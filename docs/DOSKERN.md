@@ -1847,8 +1847,13 @@ problem, the Wave and MIDI driver is not enabled“. Mit seinem Plattenabbild
 nachgestellt; Ursache ist die Einrichtung, nicht die Box: SB16SND liest
 Port/IRQ/DMA nicht aus `[sb16snd.drv]`, sondern aus **`[sndblst.drv]`**
 (Zeichenketten im Treiber). Das Hinzufügen über die Systemsteuerung hat
-den Abschnitt nicht angelegt (kein Einstellungsdialog); bei meinen Tests
-stand er noch von SNDBLST2.DRV da. Mit
+den Abschnitt nicht angelegt; bei meinen Tests stand er noch von
+SNDBLST2.DRV da. In 86Box mit dem Abbild des Nutzers nachgespielt
+(Systemsteuerung → Treiber → Hinzufügen → nicht aufgeführter Treiber):
+Windows lädt den Treiber zur Probe (schon dabei die beiden Meldungen),
+„Einrichten“ zeigt nur ein Info-Fenster (Version 3.53.0), und in die
+SYSTEM.INI kommt nur `Wave=sb16snd.drv`. Die Einstellungen schreibt also
+nur Creatives eigene Installation; unter MS-DOS wäre es genauso. Mit
 
 ```
 [sndblst.drv]
