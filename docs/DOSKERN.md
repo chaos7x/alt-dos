@@ -1838,6 +1838,33 @@ zweimal hintereinander, Menü danach bedienbar. Vermutlich war das auch
 der zweite Teil von „WIN landet in der DOS-Eingabeaufforderung“ (dort
 scheiterte nach EXIT ebenfalls das Einlagern).
 
+### Geklärt (30.11.2026): Creative-Treiber SB16/AWE32 unter Windows
+
+Vom Nutzer gemeldet (86Box P3B-F, AWE32): mit den Windows-3.1-Treibern von
+Creative (SB16SND.DRV 3.53, Diskette „AWE-WIN31“) beim Start „A
+configuration or hardware problem has occurred“ und „Configuration
+problem, the Wave and MIDI driver is not enabled“. Mit seinem Plattenabbild
+nachgestellt; Ursache ist die Einrichtung, nicht die Box: SB16SND liest
+Port/IRQ/DMA nicht aus `[sb16snd.drv]`, sondern aus **`[sndblst.drv]`**
+(Zeichenketten im Treiber). Das Hinzufügen über die Systemsteuerung hat
+den Abschnitt nicht angelegt (kein Einstellungsdialog); bei meinen Tests
+stand er noch von SNDBLST2.DRV da. Mit
+
+```
+[sndblst.drv]
+port=220
+int=5
+dma=1
+hdma=5
+midiport=330
+```
+
+lädt der Treiber, Startklang über SB16SND (86Box P3B-F mit AWE32 und mit
+SB16, auch mit 256 MB). SBAWE32.DRV braucht dagegen VSBAWE.386 – also den
+erweiterten Modus – und meldet in der Box „VSBAWE.386 not installed“ (unter
+MS-DOS mit `WIN /S` genauso). AWE-Klang unter Windows ginge nur über den
+MPU-401-Ausgang („SB16 MIDI Out“) an unseren virtuellen MPU – ungeprüft.
+
 ### Erledigt (25.11.2026): Ton unter Windows (SNDBLST2.DRV)
 
 Windows 3.11 im Standardmodus mit dem mitgelieferten Sound-Blaster-
