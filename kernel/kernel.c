@@ -556,6 +556,20 @@ pg_t __far kf_mem_get(unsigned n);
 
 pg_t __far kf_mem_get(unsigned n) { return mem_get(n); }
 
+/* wie mem_get, aber unter 16 MB (DMABUF + Kontext je Task): ohne
+   Kontextablage muesste der Task die Kernelsperre ueber jeden Treiber-
+   auftrag halten (Lock-Abbau Teil 1) */
+static pg_t mem_get_low(unsigned n)
+{
+    pg_t u;
+    unsigned k = 0;
+    while ((u = mem_alloc_low(n)) == 0 &&
+           (unpark() || swap_make_run(n) || seg_compact(n, 0) || code_drop() ||
+            seg_out(n) || (k++ < 16 && swap_out(n + 16))))
+        ;
+    return u;
+}
+
 static unsigned seg_alloc(int t, unsigned size)          /* size 0 = 64 KB */
 {
     unsigned idx, units;
@@ -1971,7 +1985,7 @@ static int task_create(const char *cmd, int session, int parent, int from)
     if (task[t].nocon)
         nocon_std(t);
     dmab_np[t] = ctx_pages();                   /* DMABUF + Kontext (Phase 6) */
-    dmab_pg[t] = mem_alloc_low(dmab_np[t]);
+    dmab_pg[t] = mem_get_low(dmab_np[t]);
     if (!dmab_pg[t])                            /* ohne Kontext: nur DMABUF */
         dmab_pg[t] = mem_alloc_low(dmab_np[t] = 1);
     else {                                      /* eigener FAT-Cache: leer */
