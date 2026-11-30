@@ -228,9 +228,9 @@ static unsigned int_fn(void __far *a)
     if (c->port == 0x17) {                      /* Drucker                */
         if (AH > 0x02 || dx > 2)
             return 0;
-        if (!bda[4 + dx])
-            SETAH(0x30);                        /* kein Port              */
-        else if (AH == 0x00 && lpt_out(t, dx, (unsigned char)c->ax))
+        if (!bda[4 + dx])                       /* kein Port: wie das BIOS */
+            return 0;                           /* AH bleibt (MSD zaehlt) */
+        if (AH == 0x00 && lpt_out(t, dx, (unsigned char)c->ax))
             SETAH(0x09);                        /* Zeitueberschreitung   */
         else
             SETAH(0x90);

@@ -2744,8 +2744,10 @@ static void svc(int n, struct v86_frame *f, int t)
         }
         break;
     case 0x14: case 0x17:                       /* COM/LPT: Modul VCOM.SYS */
-        if (vdd_svc_int(n, f, t))
-            AH = n == 0x17 ? 0x30 : 0x80;       /* ohne Modul: kein Port  */
+        if (vdd_svc_int(n, f, t) && (n == 0x14 ||
+                (DX < 3 && rd16(BDA, 8 + 2 * DX))))
+            AH = n == 0x17 ? 0x30 : 0x80;       /* ohne Modul: kein Port;
+                       LPT ohne Adresse: AH bleibt wie beim BIOS          */
         break;
     case 0x18: case 0x19:                       /* kein BASIC, kein Neustart */
     case 0x20:
