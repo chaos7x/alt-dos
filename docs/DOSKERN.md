@@ -1534,6 +1534,39 @@ erwartet.
    (Nutzer, 23.11.2026): ja, nur die NET-USE-Laufwerke (4409h Bit 12,
    CDS 8000h); alle anderen AT-DOS-Laufwerke bleiben lokal.
 
+### Geklärt (30.11.2026): Listen und Rollen mit VBESVGA zerstückelt
+
+Vom Nutzer per Video gemeldet (86Box, VBESVGA 1024×768×16): in den
+Listen von Windows-Setup und Datei-Manager bleiben beim Blättern alte
+Einträge und Fokusrahmen stehen, neue Namen landen über alten. In QEMU
+nachgestellt, genauso in Notepad: beim Rollen wird nur die neue Zeile
+gezeichnet, der übrige Inhalt bleibt stehen. Ursache ist **VBESVGA selbst**,
+nicht AT-DOS: das Bildschirm-zu-Bildschirm-Kopieren (`bltstos` in
+BLTSTOS.ASM) erzeugt je Zeile `add si,Abstand / cmp si,Abstand / adc byte
+[Seite],0`; in der eingesetzten VBESVGA.DRV (Freigabe, MD5 43bc5d07…)
+trägt die Fortschaltung statt 0 bzw. FFh den Inhalt von BL ein – dort steht
+noch eine Codeadresse (`lea bx,[di-38h]`). Im Test kam `adc …,86h`: die
+Bankseite sprang je Zeile um 86h (Seiten bis FFh bei 24 vorhandenen), der
+Kopierer schrieb ins Leere. Im Quelltext ist das berichtigt (Pull Request
+#154 „banked-bitblt-skips-copies“, September 2026: `sar bx,15`, Vorzeichen
+von Abstand + Breite). Unter MS-DOS fiel es nicht auf, weil BL von der
+Lage des Stapels abhängt – mit etwas Glück steht dort 00h.
+
+Gefunden mit einer vorübergehenden Spur (LDT-Schreibzugriffe von
+SetSelectorBase auf das Bankfenster, dann Abzug des erzeugten Kopiercodes
+beim ersten Bankwechsel über Seite 1Fh). Gegenprobe: in einer Testkopie
+der Treiberdatei die zwei Stellen `26 88 5D FF`/`26 88 5D F1` (BL) auf CH
+(Vorzeichen des Zeilenabstands) geändert – Notepad rollt dann sauber, im
+Datei-Manager verschwinden die überlagerten Namen (für rückwärts laufende
+Kopien reicht dieser Behelf nicht, die echte Korrektur schon). Abhilfe:
+eine VBESVGA.DRV, die nach PR #154 gebaut ist. AT-DOS ändert nichts; die
+Datei liefern wir nicht mit.
+
+Nebenbefund: im selben Test endete Windows zweimal mit #DE in
+SNDBLST2.DRV (Division DX:AX = FFFFFFFFh durch FFF4h – Werte wie aus einem
+DMA-Zähler, der FFFFh liefert). Nicht weiter zerlegt (Microsoft-Treiber);
+offen, ob die virtuelle SB dort etwas anders liefert als die Karte.
+
 ### Offen (25.11.2026): Programm-Manager öffnet nach dem Start eine Gruppe
 
 Vom Nutzer per Video gemeldet (86Box, VBESVGA 1024×768×16, `win` in einer
