@@ -1562,6 +1562,18 @@ Kopien reicht dieser Behelf nicht, die echte Korrektur schon). Abhilfe:
 eine VBESVGA.DRV, die nach PR #154 gebaut ist. AT-DOS ändert nichts; die
 Datei liefern wir nicht mit.
 
+Bis es eine Freigabe nach PR #154 gibt (Stand 30.11.2026: neueste ist
+v1.0-beta4 vom 25.07.2026, ohne Korrektur), gibt es einen Binärpatch der
+beta4 (nur für Tests, nicht im Repository): in Segment 1 bei 1008h werden
+`mov ax,[bp-1Ch] / mov cx,[bp-1Eh]` durch `call 7636h` + 3× NOP ersetzt;
+bei 7636h (Segment um 16 Byte verlängert, Platz hinter den Relokationen)
+steht `mov ax,[bp-1Ch] / mov cx,[bp-1Eh] / mov bx,ax / add bx,[bp-10h]
+(src_xExt_bytes) / sar bx,15 / ret` – dieselbe Rechnung wie PR #154.
+Austauschen muss man nur `WINDOWS\SYSTEM\VBESVGA.DRV`. Geprüft in QEMU
+(Notepad rollt in beide Richtungen, Datei-Manager blättert senkrecht und
+waagerecht sauber); vom Nutzer in 86Box bestätigt (30.11.2026): der
+Fehler tritt nicht mehr auf.
+
 Nebenbefund: im selben Test endete Windows zweimal mit #DE in
 SNDBLST2.DRV (Division DX:AX = FFFFFFFFh durch FFF4h – Werte wie aus einem
 DMA-Zähler, der FFFFh liefert). Nicht weiter zerlegt (Microsoft-Treiber);
