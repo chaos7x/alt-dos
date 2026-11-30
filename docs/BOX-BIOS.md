@@ -349,3 +349,15 @@ Ausweg: Dynarec der VM ausschalten (genauer Interpreter). Nachtrag
 auch mit `PVI=OFF`; auf einem x86-64-Rechner lief CKINFO hier ohne
 Absturz. In 86Box-Build 11050 ist der Fehler weg (vom Nutzer
 bestätigt) – Fehler in 86Box, behoben.
+
+### Erledigt (30.11.2026): drei LPT in MSD
+
+Vom Nutzer gemeldet (Box mit ATDOSCM.SYS, 86Box P3B-F mit einem
+Druckeranschluss): MSD zeigte „LPT Ports: 3“, LPT2/LPT3 mit Adresse 0000h
+und „On Line/Paper Out/Busy: Yes“. INT 11h meldete richtig einen Drucker;
+MSD fragt aber jeden Anschluss per INT 17h AH=02h ab. Unser INT 17h (VCOM.SYS
+und der Rückfall in v86.c ohne Modul) gab auch für Anschlüsse ohne Adresse
+im BIOS-Datenbereich den Status 30h zurück. Das BIOS kehrt dort sofort
+zurück und lässt AH unverändert – jetzt ebenso. Auch mit FreeDOS in der
+Box so (Ursache war nicht der Box-Kern). Geprüft: QEMU (MSD /S: 3 -> 1)
+und 86Box P3B-F (MSD /S in der Box: „LPT Ports: 1“).
