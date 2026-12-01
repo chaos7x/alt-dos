@@ -147,7 +147,8 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   Diskette 3
 - „Dateien“ (`DATEIEN.EXE`, 6.5, Aufbau wie der Datei-Manager, FX-Prozess
   mit langen Namen): Laufwerksleiste, Ordnerbaum mit Linien links, Inhalt
-  rechts, verschiebbare Teilung, Ordner und Dateien mit Größe und Datum,
+  rechts, verschiebbare Teilung, mehrere Verzeichnisfenster (MDI), Ordner
+  und Dateien mit Größe und Datum,
   Statuszeile mit freiem Platz; Öffnen (Programme starten, Texte in
   NOTIZEN), Kopieren und Verschieben (auch ganze Bäume), Umbenennen,
   Löschen (Entf, auch Bäume), Ordner anlegen, F5 aktualisiert, Tab
