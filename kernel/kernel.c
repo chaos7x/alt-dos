@@ -15,6 +15,9 @@
 #if MEMMAP_SEL != KSEG_IDX(0) * 8
 #error MEMMAP_SEL passt nicht zu KSEG_IDX(0)
 #endif
+#if KCODE3 != KCODE3_IDX * 8
+#error KCODE3 passt nicht zu KCODE3_IDX (auch build.sh anpassen)
+#endif
 #if KCODE2 != KCODE2_IDX * 8
 #error KCODE2 passt nicht zu KCODE2_IDX (auch build.sh anpassen)
 #endif
@@ -23,7 +26,12 @@
 #include "../include/net.h"
 
 /* LDT je Task: Eintrag 0 Code, 1 Daten/Stack, ab 2 per DosAllocSeg */
-#define NLDT        16
+#define NLDT_MAX    512             /* 5.6: LDT-Eintraege je Task (wie main) */
+#define NLDT_MIN    64              /* unter 3,5 MB RAM                    */
+unsigned nldt = NLDT_MAX;           /* ldt_init: nach Speichergroesse      */
+#define NLDT        nldt
+/* LDTs aller Tasks am Stueck im Segment LDTD (ldt_init) */
+#define LDT(t, i)   ((struct desc __far *)MK_FP(LDTD, ((unsigned)(t) * NLDT + (i)) * 8))
 #define LDT_FIRST_FREE 2
 #define USEL(idx)   (((idx) << 3) | 4 | 3)  /* TI=1 (LDT), RPL 3          */
 #define UCODE       USEL(0)
@@ -119,7 +127,6 @@ static struct task    task[NTASK];
 #define CRCAB(t)    (*(unsigned short *)&task[t].child_rc)
 static struct tss286  tss_k;
 static struct tss286  tss[NTASK];
-static struct desc    ldt[NTASK][NLDT];
 #define KSTACK 768                                 /* Worte; IFS-Module schachteln tief */
 static unsigned short kstack[NTASK][KSTACK];      /* Ring-0-Stack je Task  */
 static unsigned       alloc_units;                /* per DosAllocSeg       */
@@ -156,7 +163,7 @@ static unsigned nfiles = 20;            /* FILES=, Vorgabe 20            */
 #define NFILE nfiles
 
 /* ---- Tabellen aufbauen (wird noch im Real Mode aufgerufen) ------------- */
-static void put_desc(struct desc *d, unsigned long base, unsigned short limit,
+static void put_desc(struct desc __far *d, unsigned long base, unsigned short limit,
                      unsigned char acc)
 {
     d->limit   = limit;
@@ -205,6 +212,7 @@ void gdt_build(void)
     set_desc(0, 0, 0, 0);
     set_desc(1, KCODE_LIN, ((kcode_size + 15) & ~15u) - 1, ACC_KCODE);
     set_desc(KCODE2_IDX, KCODE2_LIN, kcode2_size ? kcode2_size - 1 : 0, ACC_KCODE);
+    set_desc(KCODE3_IDX, KCODE3_LIN, kcode3_size ? kcode3_size - 1 : 0, ACC_KCODE);
     set_desc(2, KDATA_LIN, 0xFFFF, ACC_KDATA);
     set_desc(3, 0xB8000UL, 80 * 50 * 2 - 1, ACC_KDATA);   /* bis 50 Zeilen */
 
@@ -222,7 +230,6 @@ void gdt_build(void)
     set_desc(KSEG_IDX(0), MEMMAP_LIN, 8191, ACC_KDATA); /* mem.c-Bitmap    */
     for (i = 0; i < NTASK; i++) {
         set_desc(TSS_IDX(i), LIN(&tss[i]), sizeof(struct tss286) - 1, ACC_TSS);
-        set_desc(LDT_IDX(i), LIN(ldt[i]),  sizeof(ldt[i]) - 1, ACC_LDT);
     }
 
     for (i = 0; i < 48; i++) {
@@ -573,6 +580,24 @@ static void tmsg(int t, const char *a, const char *b, const char *c)
     if (c) vio_kputs(s, c);
 }
 
+/* LDTs aller Tasks am Stueck (5.6, wie main): NTASK * NLDT * 8 = 32 KB,
+   unter 3,5 MB RAM 64 Eintraege je Task (4 KB) - mit so wenig Speicher
+   bekaeme ein Programm ohnehin nicht 512 Segmente */
+static void ldt_init(void)
+{
+    unsigned u, i, n;
+    if ((unsigned long)mem_conv_kb + mem_ext_kb < 3584)
+        nldt = NLDT_MIN;
+    n = UNITS((unsigned long)NTASK * NLDT * 8);
+    u = mem_alloc(n);
+    if (!u)
+        panic("Kein Speicher fuer die LDTs.");
+    set_desc(LDTD_IDX, (unsigned long)u << 8, NTASK * NLDT * 8 - 1, ACC_KDATA);
+    zero_seg(LDTD, NTASK * NLDT * 4);
+    for (i = 0; i < NTASK; i++)
+        set_desc(LDT_IDX(i), ((unsigned long)u << 8) + i * NLDT * 8, NLDT * 8 - 1, ACC_LDT);
+}
+
 /* ---- Segmente fuer Anwendungen ----------------------------------------- */
 static unsigned seg_alloc(int t, unsigned size)          /* size 0 = 64 KB */
 {
@@ -581,7 +606,7 @@ static unsigned seg_alloc(int t, unsigned size)          /* size 0 = 64 KB */
 
     units = size ? (size >> 8) + ((size & 0xFF) != 0) : 256;
     for (idx = LDT_FIRST_FREE; idx < NLDT; idx++)
-        if (ldt[t][idx].access == 0)
+        if (LDT(t, idx)->access == 0)
             break;
     if (idx == NLDT)
         return FAPI_ERROR;                      /* LDT voll             */
@@ -595,16 +620,15 @@ static unsigned seg_alloc(int t, unsigned size)          /* size 0 = 64 KB */
     scratch_map(base, units * MEM_UNIT - 1);
     zero_seg(SCRATCH, units * (MEM_UNIT / 2));  /* nie fremde Altdaten  */
 
-    put_desc(&ldt[t][idx], base, size ? size - 1 : 0xFFFF, ACC_UDATA);
+    put_desc(LDT(t, idx), base, size ? size - 1 : 0xFFFF, ACC_UDATA);
     alloc_units += units;
     return USEL(idx);
 }
 
 /* LDT-Eintraege, die nur auf fremden Speicher zeigen (VioGetBuf: der
    Sitzungspuffer gehoert dem Kernel) - beim Freigeben kein mem_free.
-   Die reservierten Deskriptorbytes taugen dafuer nicht: beim 386 stehen
-   dort Basis und Grenze. */
-static unsigned short ldt_alias[NTASK];
+   Merker (5.6, wie main): Bit 4 von Byte 6 (D_ALIAS) - beim 386 das
+   AVL-Bit, frei fuer Software; der 286 wertet das Wort nicht aus. */
 
 /* Alias-Eintrag umbiegen (Grafik: Bildspeicher <-> Puffer) / entfernen.
    Laeuft nur im Kernel; beim Ruecksprung laedt die CPU DS/ES neu. */
@@ -612,35 +636,35 @@ void ldt_set(int t, unsigned sel, unsigned long base, unsigned limit)
 {
     unsigned idx = sel >> 3;
     if (t < 0 || t >= NTASK || idx < LDT_FIRST_FREE || idx >= NLDT ||
-        !(ldt_alias[t] & (1u << idx)))
+        !(LDT(t, idx)->rsv & D_ALIAS))
         return;
-    put_desc(&ldt[t][idx], base, limit, ACC_UDATA);
+    put_desc(LDT(t, idx), base, limit, ACC_UDATA);
 }
 
 void ldt_drop(int t, unsigned sel)
 {
     unsigned idx = sel >> 3;
     if (t < 0 || t >= NTASK || idx < LDT_FIRST_FREE || idx >= NLDT ||
-        !(ldt_alias[t] & (1u << idx)))
+        !(LDT(t, idx)->rsv & D_ALIAS))
         return;
-    ldt[t][idx].access = 0;
-    ldt_alias[t] &= ~(1u << idx);
+    LDT(t, idx)->access = 0;
+    LDT(t, idx)->rsv = 0;
 }
 
 static unsigned seg_free(int t, unsigned sel)
 {
     unsigned idx = sel >> 3, units, start;
-    struct desc *d;
+    struct desc __far *d;
 
     if (!(sel & 4) || idx < LDT_FIRST_FREE || idx >= NLDT)
         return FAPI_ERROR;
-    d = &ldt[t][idx];
+    d = LDT(t, idx);
     if (d->access == 0)
         return FAPI_ERROR;
     if (seg_drop_sw(t, idx))                    /* ausgelagert (5.4)     */
         return 0;
-    if (ldt_alias[t] & (1u << idx)) {
-        ldt_alias[t] &= ~(1u << idx);
+    if (d->rsv & D_ALIAS) {
+        d->rsv = 0;
         d->access = 0;
         return 0;
     }
@@ -1120,12 +1144,12 @@ static int code_drop(void)
             busy = 0;
             for (k = 0; k < NTASK; k++)
                 if (code_sharer(k, t) && (k == current || CSE(k)[3] == 0 ||
-                                          (ldt[k][0].access & 1)))
+                                          (LDT(k, 0)->access & 1)))
                     busy = 1;
             if (busy) {                 /* zweite Chance: A-Bits weg     */
                 for (k = 0; k < NTASK; k++)
                     if (code_sharer(k, t) && k != current)
-                        ldt[k][0].access &= (unsigned char)~1;
+                        LDT(k, 0)->access &= (unsigned char)~1;
                 continue;
             }
             u = task[t].code_unit;
@@ -1133,11 +1157,11 @@ static int code_drop(void)
                 if (k != t && code_sharer(k, t)) {
                     task[k].code_unit = 0;
                     task[k].code_gone = 1;
-                    ldt[k][0].access &= (unsigned char)~0x80;
+                    LDT(k, 0)->access &= (unsigned char)~0x80;
                 }
             task[t].code_unit = 0;
             task[t].code_gone = 1;
-            ldt[t][0].access &= (unsigned char)~0x80;
+            LDT(t, 0)->access &= (unsigned char)~0x80;
             mem_free(u, task[t].code_cnt);
             image_units -= task[t].code_cnt;
             code_drops++;
@@ -1157,18 +1181,18 @@ static int code_drop(void)
    Task, der die Kernelsperre haelt (er koennte eine lineare Adresse
    halten); den laufenden nur aus seg_alloc (seg_cur). */
 
-static unsigned seg_start(const struct desc *d)
+static unsigned seg_start(const struct desc __far *d)
 {
     return (d->base_lo >> 8) | ((unsigned)d->base_hi << 8);
 }
 
 static int seg_movable(int t, unsigned i)
 {
-    const struct desc *d = &ldt[t][i];
+    const struct desc __far *d = LDT(t, i);
     if (task[t].state == T_FREE || t == rb_task || !(d->access & 0x80) || (d->access & 0x18) != 0x10 ||
-        (ldt_alias[t] & (1u << i)) || (!task[t].img_unit && i == 1))
+        (LDT(t, i)->rsv & D_ALIAS) || (!task[t].img_unit && i == 1))
         return 0;
-    if (i == 1 && !task[t].code_unit && !task[t].code_gone && (ldt[t][0].access & 0x80))
+    if (i == 1 && !task[t].code_unit && !task[t].code_gone && (LDT(t, 0)->access & 0x80))
         return 0;                       /* Version 1: Code im selben Block */
     if (t == current)
         return seg_cur;
@@ -1177,12 +1201,13 @@ static int seg_movable(int t, unsigned i)
 
 static unsigned seg_units(int t, unsigned i)
 {
-    return i == 1 ? task[t].img_cnt : (ldt[t][i].limit >> 8) + 1;
+    return i == 1 ? task[t].img_cnt : (LDT(t, i)->limit >> 8) + 1;
 }
 
 static int seg_compact(unsigned n)
 {
-    unsigned top = mem_top(), u, p, q, i, k, s, nu, nm = 0, oldu[NLDT], oldn[NLDT];
+    unsigned top = mem_top(), u, p, q, i, k, s, nu, nm = 0;
+    static unsigned oldu[256], oldn[256];  /* Segmente im Fenster (< n)  */
     unsigned bmu, bmn;
     unsigned char __far *bm;
     int t, r = 0;
@@ -1201,7 +1226,7 @@ static int seg_compact(unsigned n)
         for (i = 1; i < NLDT; i++) {
             if (!seg_movable(t, i) || (k = seg_units(t, i)) >= n)
                 continue;
-            for (u = seg_start(&ldt[t][i]); k; k--, u++)
+            for (u = seg_start(LDT(t, i)); k; k--, u++)
                 bm[u >> 3] |= (unsigned char)(1 << (u & 7));
         }
     for (p = 1; p + n <= top && p + n > p; p++) {
@@ -1229,13 +1254,13 @@ static int seg_compact(unsigned n)
         }
     for (t = 0; t < NTASK && r >= 0; t++)
         for (i = 1; i < NLDT; i++) {
-            struct desc *d = &ldt[t][i];
+            struct desc __far *d = LDT(t, i);
             if (!seg_movable(t, i) || (k = seg_units(t, i)) >= n)
                 continue;
             s = seg_start(d);
             if (s + k <= p || s >= p + n)
                 continue;
-            if (nm == NLDT || !(nu = mem_alloc(k))) {
+            if (nm == 256 || !(nu = mem_alloc(k))) {
                 r = -1;
                 break;
             }
@@ -1353,7 +1378,7 @@ static void sw_run_free(unsigned s, unsigned k)
         }
 }
 
-static int sw_out(const struct desc *d)  /* ausgelagert?                 */
+static int sw_out(const struct desc __far *d)  /* ausgelagert?                 */
 {
     return !(d->access & 0x80) && (d->access & 0x18) == 0x10 && d->base_hi == SW_MARK;
 }
@@ -1366,7 +1391,7 @@ static unsigned sw_k(unsigned units)
 
 static unsigned seg_ucnt(int t, unsigned i)
 {
-    return i == 1 ? task[t].img_cnt : (ldt[t][i].limit >> 8) + 1;
+    return i == 1 ? task[t].img_cnt : (LDT(t, i)->limit >> 8) + 1;
 }
 
 /* ein Segment hinausschreiben -> 1 */
@@ -1374,7 +1399,7 @@ static int seg_out(void)
 {
     unsigned look, i, units, k, j, len, st;
     int t, sl;
-    struct desc *d;
+    struct desc __far *d;
 
     if (!sw_sel || mem_noswap)
         return 0;
@@ -1388,7 +1413,7 @@ static int seg_out(void)
         i = sw_ci;
         if (t == current || !seg_movable(t, i))
             continue;
-        d = &ldt[t][i];
+        d = LDT(t, i);
         if (d->access & 1) {            /* zweite Chance                 */
             d->access &= (unsigned char)~1;
             continue;
@@ -1426,12 +1451,12 @@ static int seg_out(void)
 /* #NP/#SS fuer (t, idx): ausgelagert? -> zurueckholen, 1 */
 static int seg_np(int t, unsigned idx)
 {
-    struct desc *d;
+    struct desc __far *d;
     unsigned units, k, j, len, s, u;
 
     if (idx == 0 || idx >= NLDT || !sw_sel)
         return 0;
-    d = &ldt[t][idx];
+    d = LDT(t, idx);
     if (!sw_out(d))
         return 0;
     units = seg_ucnt(t, idx);
@@ -1470,7 +1495,7 @@ static int seg_np(int t, unsigned idx)
 /* DosFreeSeg/Programmende: ausgelagertes Segment -> Plaetze frei, 1 */
 static int seg_drop_sw(int t, unsigned idx)
 {
-    struct desc *d = &ldt[t][idx];
+    struct desc __far *d = LDT(t, idx);
     if (!sw_sel || !sw_out(d))
         return 0;
     sw_run_free(d->base_lo, sw_k(seg_ucnt(t, idx)));
@@ -1648,9 +1673,9 @@ share:
             task[k].code_key == task[t].code_key && task[k].code_fsize == task[t].code_fsize) {
             task[k].code_unit = u;
             task[k].code_gone = 0;
-            ldt[k][0].base_lo = (unsigned short)((unsigned long)u << 8);
-            ldt[k][0].base_hi = (unsigned char)(u >> 8);
-            ldt[k][0].access |= 0x80;
+            LDT(k, 0)->base_lo = (unsigned short)((unsigned long)u << 8);
+            LDT(k, 0)->base_hi = (unsigned char)(u >> 8);
+            LDT(k, 0)->access |= 0x80;
         }
     return 0;
 }
@@ -1808,16 +1833,16 @@ static int load_program(int t, int drive, const char *path)
     if (ld_cu && !ld_shared)
         image_units += ld_cn;
     for (n = 0; n < NLDT; n++)
-        ldt[t][n].access = 0;
+        LDT(t, n)->access = 0;
     task[t].code_gone = 0;
     if (ld_cu) {                                /* V2: eigenes Codesegment */
-        put_desc(&ldt[t][0], (unsigned long)ld_cu << 8, h.code_size - 1, ACC_UCODE);
-        ldt[t][0].access |= 1;                  /* zweite Chance beim Start */
+        put_desc(LDT(t, 0), (unsigned long)ld_cu << 8, h.code_size - 1, ACC_UCODE);
+        LDT(t, 0)->access |= 1;                  /* zweite Chance beim Start */
         code_note(t, drive, path, ld_sum);
     }
     else
-        put_desc(&ldt[t][0], base, h.image_size - 1, ACC_UCODE);
-    put_desc(&ldt[t][1], base, (unsigned)(seg - 1), ACC_UDATA);
+        put_desc(LDT(t, 0), base, h.image_size - 1, ACC_UCODE);
+    put_desc(LDT(t, 1), base, (unsigned)(seg - 1), ACC_UDATA);
 
     ts = &tss[t];
     for (w = (unsigned short *)ts; w < (unsigned short *)(ts + 1); w++)
@@ -2098,7 +2123,7 @@ static void task_end(int t)
     aud_task_end(t);
     ufs_task_end(t);
     for (idx = LDT_FIRST_FREE; idx < NLDT; idx++)
-        if (ldt[t][idx].access != 0)
+        if (LDT(t, idx)->access != 0)
             seg_free(t, USEL(idx));
     seg_drop_sw(t, 1);                          /* ausgelagert (5.4)     */
     if (task[t].img_unit) {
@@ -4283,12 +4308,12 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
     case FAPI_VIOGETBUF: {                      /* LVB wie bei OS/2 1.x  */
         unsigned idx;
         for (idx = LDT_FIRST_FREE; idx < NLDT; idx++)
-            if (ldt[current][idx].access == 0)
+            if (LDT(current, idx)->access == 0)
                 break;
         if (idx == NLDT)
             return FAPI_ERROR;
-        put_desc(&ldt[current][idx], vio_buf_lin(s), SBYTES - 1, ACC_UDATA);
-        ldt_alias[current] |= 1u << idx;
+        put_desc(LDT(current, idx), vio_buf_lin(s), SBYTES - 1, ACC_UDATA);
+        LDT(current, idx)->rsv |= D_ALIAS;
         return USEL(idx);
     }
 
@@ -4304,12 +4329,12 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         if (!vio_is_gfx(s))
             return FAPI_ERROR;
         for (idx = LDT_FIRST_FREE; idx < NLDT; idx++)
-            if (ldt[current][idx].access == 0)
+            if (LDT(current, idx)->access == 0)
                 break;
         if (idx == NLDT)
             return FAPI_ERROR;
-        put_desc(&ldt[current][idx], vio_gfx_base(s), vio_gfx_limit(s), ACC_UDATA);
-        ldt_alias[current] |= 1u << idx;
+        put_desc(LDT(current, idx), vio_gfx_base(s), vio_gfx_limit(s), ACC_UDATA);
+        LDT(current, idx)->rsv |= D_ALIAS;
         vio_gfx_reg(s, current, USEL(idx));
         return USEL(idx);
     }
@@ -6549,6 +6574,7 @@ void kmain(void)
     } else
         mem_init((unsigned)((KDATA_LIN + kdata_size + MEM_UNIT - 1) / MEM_UNIT),
                  pc, mem_ext_kb);
+    ldt_init();                         /* LDTs aller Tasks (5.6)     */
     for (i = 0; i < NDRIVE; i++)        /* vor dem ersten resolve()   */
         subst_drv[i] = -1;
     /* SUBST- und JOIN-Pfade teilen sich ein Kernelsegment */

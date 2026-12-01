@@ -24,6 +24,9 @@ segment _TEXTEND public class=CODE align=1 use16
 ; Selektoren der Fernaufrufe fest ein (Kernel liegt immer bei 10000h)
 segment KTEXT2 public class=CODE align=16 use16
 segment KTEXT2END public class=CODE align=1 use16
+; drittes Codesegment (KCODE3, 5.6): IPC und NE-Lader, wcc -nt=KTEXT3
+segment KTEXT3 public class=CODE align=16 use16
+segment KTEXT3END public class=CODE align=1 use16
 segment _DSTART public class=DATA align=16 use16
 segment CONST  public class=DATA align=2 use16
 segment CONST2 public class=DATA align=2 use16
@@ -32,6 +35,7 @@ segment _BSS   public class=BSS  align=2 use16
 segment _BSSEND public class=BSS align=2 use16
 group CGROUP _TEXT _TEXTEND
 group CGROUP2 KTEXT2 KTEXT2END
+group CGROUP3 KTEXT3 KTEXT3END
 group DGROUP _DSTART CONST CONST2 _DATA _BSS _BSSEND
 
 extern preload_, reboot_
@@ -54,6 +58,10 @@ _start:
         add     ax, 15
         shr     ax, 4
         mov     bx, code2_end
+        add     bx, 15
+        shr     bx, 4
+        add     ax, bx
+        mov     bx, code3_end
         add     bx, 15
         shr     bx, 4
         add     ax, bx
@@ -1776,6 +1784,9 @@ rbs_end:
 segment KTEXT2END
 code2_end:
 
+segment KTEXT3END
+code3_end:
+
 segment _DATA
 rm_idtr: dw 0x3FF, 0, 0
 rb_noidt: dw 0, 0, 0                    ; Grenze 0: jeder Interrupt -> #DF
@@ -1797,6 +1808,8 @@ global _kcode_size
 _kcode_size: dw code_end                ; Codegroesse (Offset in CGROUP)
 global _kcode2_size
 _kcode2_size: dw code2_end              ; zweites Codesegment (CGROUP2)
+global _kcode3_size
+_kcode3_size: dw code3_end              ; drittes Codesegment (CGROUP3)
 global _kdata_size
 _kdata_size: dw bss_end                 ; Datengroesse samt BSS (DGROUP)
 

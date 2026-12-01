@@ -35,7 +35,11 @@
 #define KSEG_IDX(i) (9 + 3 * NTASK + 2 * NDRV + (i))
 #define KCODE2_IDX  (9 + 3 * NTASK + 2 * NDRV + NKSEG)
 #define KCODE2      0x268           /* = KCODE2_IDX * 8; build.sh traegt ihn ein */
-#define NGDT        (KCODE2_IDX + 1)
+#define KCODE3_IDX  (KCODE2_IDX + 1)  /* 5.6: IPC, NE-Lader          */
+#define KCODE3      0x270           /* = KCODE3_IDX * 8; build.sh traegt ihn ein */
+#define LDTD_IDX    (KCODE3_IDX + 1)  /* 5.6: Fenster auf die LDTs aller Tasks */
+#define LDTD        (LDTD_IDX * 8)
+#define NGDT        (LDTD_IDX + 1)
 /* KSEG_IDX(0) ist fest die Speicher-Bitmap (MEMMAP_SEL in mem.h) */
 
 /* Lage von Kernel, DMA-Puffer und Speicher-Bitmap: ab 5.1 kopiert sich
@@ -53,12 +57,15 @@ extern unsigned char kmoved;        /* Kernel liegt ueber 1 MB           */
 extern unsigned kcode_size;         /* start.asm: Groesse von CGROUP       */
 extern unsigned kcode2_size;        /* start.asm: Groesse von CGROUP2      */
 #define KCODE2_LIN  (KCODE_LIN + ((kcode_size + 15) & ~15u))
+extern unsigned kcode3_size;        /* start.asm: Groesse von CGROUP3      */
+#define KCODE3_LIN  (KCODE2_LIN + ((kcode2_size + 15) & ~15u))
 extern unsigned kdata_seg;          /* start.asm: Real-Mode-Segment DGROUP */
 extern unsigned kdata_size;         /* start.asm: Groesse von DGROUP       */
 #define KDATA_LIN   kdata_lin
 #define LIN(p)      (KDATA_LIN + (unsigned short)(p))
 
 struct desc  { unsigned short limit, base_lo; unsigned char base_hi, access; unsigned short rsv; };
+#define D_ALIAS     0x0010          /* rsv: Alias-Eintrag (AVL beim 386)   */
 
 #define ACC_KDATA   0x92
 
