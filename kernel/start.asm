@@ -1701,10 +1701,19 @@ rm_int10_:
 segment _TEXTEND
 code_end:
 
+; KPAD2/KPAD3: Auffuellen, damit die naechste Codegruppe so liegt, dass
+; QEMU 8.2 ihre Spruenge ueber die 64-KB-Grenze richtig ausfuehrt
+; (tools/wrapcheck.py, build.sh)
 segment KTEXT2END
+%ifdef KPAD2
+        times KPAD2 db 0
+%endif
 code2_end:
 
 segment KTEXT3END
+%ifdef KPAD3
+        times KPAD3 db 0
+%endif
 code3_end:
 
 segment KTEXT4END

@@ -2065,6 +2065,8 @@ static int task_create(const char *cmd, int session, int parent, int from)
     }
     task[t].session = session;
     task[t].parent  = parent;
+    task[t].prty    = PRTYC_REGULAR << 5;       /* normal, Stufe 0 (erst hier:
+                                                   Boxen wechseln oben den Platz) */
     task[t].wake    = 0;
     task[t].cpu     = 0;
     TBORN(t)    = get_ticks();
@@ -2167,6 +2169,7 @@ static void task_end(int t)
     locks_task_end(t);
     ufs_task_end(t);                        /* Dienst eines Netzlaufwerks */
     sem_task_end(t);                        /* Semaphoren freigeben       */
+    ipc7_end(t);                            /* Zeitgeber, Warteschlangen  */
     np_task_end(t);                         /* DosCallNmPipe unterwegs    */
     for (i = 0; i < NTASK; i++)
         if (task[i].state != T_FREE && task[i].parent == t)
@@ -2612,6 +2615,7 @@ void preempt(void)
 {
     k_sti();                            /* Netz auch bei Rechenprogrammen; */
     net_poll();                         /* mit Interrupts (EOI ist durch):   */
+    tmr_poll();                         /* Zeitgeber (ipc7.c)            */
     k_cli();                            /* eine Flut verschluckte sonst Takte -
                                            ein Takt darin landet im Kernel
                                            und ruft preempt nicht erneut   */
@@ -2702,7 +2706,8 @@ static void sched(int keep)
 
 static void sched_in(int keep)
 {
-    int n, t, any;
+    int n, t, any, b;
+    unsigned bp, p;
     unsigned long now;
     unsigned f;
     struct task *tk;
@@ -2742,14 +2747,16 @@ static void sched_in(int keep)
         net_poll();                     /* Netz: Nachlauf des Stapels    */
         vio_flush();                    /* Programm wartet: Bild zeigen  */
         vio_status();
+        tmr_poll();                     /* Zeitgeber (ipc7.c)            */
         any = 0;
-        for (n = 0; n <= NTASK; n++) {
-            if (n == 0) {                       /* zuerst der Geweckte    */
-                if ((t = run_pref) < 0)
-                    continue;
-                run_pref = -1;
-            } else
-                t = (current + n + NTASK) % NTASK;
+        /* 6.5 Stufe 7: bereit ist, wer laufen kann; davon der mit der
+           hoechsten Prioritaet (Klasse << 5 | Stufe), bei gleicher der
+           von einem Treiber eben Geweckte, sonst reihum. Wer 3 s bereit
+           war, ohne dranzukommen, geht einmal vor (wie MAXWAIT bei OS/2) */
+        b = -1;
+        bp = 0;
+        for (n = 1; n <= NTASK; n++) {
+            t = (current + n + NTASK) % NTASK;
             tk = &task[t];
             if (tk->state == T_FREE)
                 continue;
@@ -2762,12 +2769,25 @@ static void sched_in(int keep)
                 }
                 irq_restore(f);
             }
-            if (tk->state != T_READY || tk->wake > now)
+            if (tk->state != T_READY || tk->wake > now) {
+                tk->seen = now;
                 continue;
+            }
             if (tk->want_lock && klock >= 0 && klock != t)
                 continue;               /* wartet auf die Kernelsperre   */
             if (lock_wait(t))
                 continue;               /* ... auf Laufwerk/Treiber      */
+            p = now - tk->seen >= 300 ? 0x200 : (unsigned)tk->prty << 1 | (t == run_pref);
+            if (p > bp || b < 0) {
+                b = t;
+                bp = p;
+            }
+        }
+        if (b >= 0) {
+            t = b;
+            tk = &task[t];
+            run_pref = -1;
+            tk->seen = now;
             if (t != current)
                 switch_to(t);
             /* hier laeuft der gewaehlte Task weiter */
@@ -3553,6 +3573,7 @@ static unsigned thread_create(unsigned usel, unsigned off)
     for (b = (unsigned char *)&task[t]; b < (unsigned char *)&task[t + 1]; b++)
         *b = 0;
     task[t].proc = (unsigned char)p;
+    task[t].prty = task[p].prty;
     task[t].session = task[p].session;
     task[t].parent = p;
     far_copy(KDATA, (unsigned)task[t].name, KDATA, (unsigned)task[p].name,
@@ -3642,6 +3663,7 @@ static int fapi_nolock(unsigned fn, unsigned a1)
     case FAPI_RANDOM: case FAPI_UFS:            /* UFS: eigenes Warten   */
     case FAPI_SEM:                              /* Semaphoren (sem.c)    */
     case FAPI_NPIPE:                            /* Named Pipes (npipe.c) */
+    case FAPI_QUEUE: case FAPI_PRTY: case FAPI_TIMER:   /* ipc7.c       */
     case FAPI_BEEP:                             /* wartet die Tondauer   */
     /* 6.5 (docs/BIGLOCK.md): schlafen nie und fassen keinen Puffer des
        Kontexts (fi_buf, fi_u ...) an - ohne Sperre und ohne dass ein
@@ -4999,6 +5021,8 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         return shr_fapi(usel, a1, a2, a3);
     case FAPI_NPIPE:                            /* Named Pipes (npipe.c)  */
         return np_fapi(usel, a1, a2, a3);
+    case FAPI_QUEUE: case FAPI_PRTY: case FAPI_TIMER:   /* Stufe 7 (ipc7.c) */
+        return ipc7_fapi(fn, usel, a1, a2, a3);
 
     case FAPI_RANDOM:                           /* Pool aus start.asm     */
         if (a2 > 34)

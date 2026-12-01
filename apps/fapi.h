@@ -148,6 +148,12 @@ unsigned short fapi_call(unsigned short fn, unsigned short a1,
 #define DosThreadState(n)    fapi_call(FAPI_THREAD, THREAD_STATE, (n), 0)
 #define DosSuspendThread(n)  fapi_call(FAPI_THREAD, THREAD_SUSPEND, (n), 0)
 #define DosResumeThread(n)   fapi_call(FAPI_THREAD, THREAD_RESUME, (n), 0)
+/* Stufe 7 (6.5): Warteschlangen (struct fapi_queue, Name), Prioritaeten
+   (struct fapi_prty), Zeitgeber (struct fapi_timer) */
+#define DosQueue(op, q, nm)  fapi_call(FAPI_QUEUE, (op), (unsigned short)(q), (unsigned short)(nm))
+#define DosSetPrty(p)        fapi_call(FAPI_PRTY, PRTY_SET, (unsigned short)(p), 0)
+#define DosGetPrty(p)        fapi_call(FAPI_PRTY, PRTY_GET, (unsigned short)(p), 0)
+#define DosTimer(op, p)      fapi_call(FAPI_TIMER, (op), (unsigned short)(p), 0)
 /* gemeinsame Segmente (6.5) -> Selektor */
 #define DosAllocShrSeg(n, nm) fapi_call(FAPI_SHRSEG, SHRSEG_ALLOC, (n), (unsigned short)(nm))
 #define DosGetShrSeg(nm)     fapi_call(FAPI_SHRSEG, SHRSEG_GET, 0, (unsigned short)(nm))

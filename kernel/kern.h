@@ -319,6 +319,9 @@ unsigned __far vdd_cbq(int t, struct vdd_call *c);
 unsigned __far ufs_fapi(unsigned usel, unsigned a1, unsigned a2, unsigned a3);
 void __far ufs_task_end(int t);
 unsigned __far sem_fapi(unsigned usel, unsigned a1, unsigned a2, unsigned a3);    /* sem.c */
+unsigned __far ipc7_fapi(unsigned fn, unsigned usel, unsigned a1, unsigned a2, unsigned a3); /* ipc7.c */
+void __far ipc7_end(int t);             /* Prozessende: Zeitgeber, Warteschlangen */
+void __far tmr_poll(void);              /* Zeitgeber faellig?             */
 void __far sem_task_end(int t);
 unsigned __far shr_fapi(unsigned usel, unsigned a1, unsigned a2, unsigned a3);    /* shrseg.c */
 void __far shr_unref(unsigned long pg);

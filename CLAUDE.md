@@ -2138,7 +2138,14 @@ unlesbare FAT 1), der Rest war schon gelöst oder passte nicht.
   vor mehr Code im ersten Segment Seltenes auslagern; Test
   `\DEMO\THRTEST`, geprüft QEMU + 86Box 386DX/40; danach Tonthread
   der GUI, `docs/GUI-WIN16.md` „Stand: Tonthread“), zuletzt
-  Warteschlangen, Prioritäten, Zeitgeber (6Ch–6Eh). 67h–6Eh sind auf
+  Warteschlangen, Prioritäten, Zeitgeber (6Ch–6Eh; erledigt 01.12.2026,
+  „Stand Stufe 7“ in `docs/FAPI-IPC.md`: `kernel/ipc7.c` in KTEXT2,
+  Scheduler nach `task.prty`, MAXWAIT 3 s, Test `\DEMO\IPCTEST`, geprüft
+  QEMU + 86Box 386DX/40; dabei gefunden: QEMU 8.2 führt 16-Bit-Sprünge
+  über die 64-KB-Grenze falsch aus, wenn das ungekürzte Ziel auf derselben
+  Seite liegt – build.sh prüft mit `tools/wrapcheck.py` und füllt KTEXT2/
+  KTEXT3 auf; für KTEXT2 selbst gibt es kein Auffüllen – meldet build.sh
+  dort „Sprünge über 64 KB“, das erste Codesegment um 16 Byte ändern). 67h–6Eh sind auf
   beiden Linien frei (5.x bis 5Eh, main bis 66h). Stufe 1 DosLoadModule
   erledigt (27.11.2026, auch für FX-Programme, Start-Routinen über
   `NE_RSTUB`; in QEMU geprüft, Stand in `docs/FAPI-IPC.md`). Stufe 2

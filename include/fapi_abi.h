@@ -529,6 +529,88 @@ struct fapi_npcall {
                                        (wartet gerade oder steckt im Kernel
                                        - spaeter nochmal) */
 #define THREAD_RESUME       5       /* CX = Nummer -> 0                   */
+#define FAPI_QUEUE          0x6C    /* Warteschlangen (6.5 Stufe 7, wie
+                                       DosCreateQueue/DosOpenQueue/
+                                       DosWriteQueue/DosReadQueue/
+                                       DosPeekQueue/DosPurgeQueue/
+                                       DosCloseQueue/DosQueryQueue von OS/2
+                                       1.x): BX = QUEUE_*, CX = struct
+                                       fapi_queue, DX = Name (CREATE/OPEN).
+                                       Nur der Prozess, der sie anlegt,
+                                       liest; andere schreiben. Ein Eintrag
+                                       traegt Kennwort, Laenge, Fernzeiger
+                                       (meist in ein gemeinsames Segment)
+                                       und Prioritaet - die Daten selbst
+                                       kopiert der Kernel nicht. 16 im
+                                       System, je 64 Eintraege */
+#define QUEUE_CREATE        0       /* order = QUE_FIFO/LIFO/PRIORITY -> hq;
+                                       FAPI_ERR_EXIST, FAPI_ERR_FULL       */
+#define QUEUE_OPEN          1       /* -> hq, pid = Besitzer               */
+#define QUEUE_WRITE         2       /* hq, request, len, data, prty ->
+                                       0, FAPI_ERR_FULL (Schlange voll)    */
+#define QUEUE_READ          3       /* hq, elem (0 = erster, sonst aus
+                                       PEEK), ms (0 = nicht warten,
+                                       FFFFFFFFh = ewig) -> request, len,
+                                       data, prty, pid; FAPI_ERR_AGAIN (leer),
+                                       FAPI_ERR_TIMEOUT, FAPI_ERR_INTR     */
+#define QUEUE_PEEK          4       /* wie READ, Eintrag bleibt; elem ->
+                                       Nummer des gezeigten (fuer den
+                                       naechsten PEEK bzw. READ)          */
+#define QUEUE_PURGE         5       /* hq: alle Eintraege weg              */
+#define QUEUE_CLOSE         6       /* hq (Besitzer: Schlange weg)         */
+#define QUEUE_QUERY         7       /* hq -> Zahl der Eintraege            */
+#define QUE_FIFO            0
+#define QUE_LIFO            1
+#define QUE_PRIORITY        2       /* hoechste prty (0-15) zuerst         */
+struct fapi_queue {
+    unsigned short hq;              /* Kennung                            */
+    unsigned short request;         /* Kennwort des Schreibers            */
+    unsigned short len;             /* Laenge der Daten                   */
+    unsigned long  data;            /* Fernzeiger                         */
+    unsigned char  prty;            /* 0-15                               */
+    unsigned char  order;           /* CREATE: QUE_*                      */
+    unsigned short pid;             /* READ/PEEK: Schreiber, OPEN: Besitzer */
+    unsigned short elem;            /* READ/PEEK                          */
+    unsigned long  ms;              /* READ/PEEK: Frist                   */
+};
+#define FAPI_PRTY           0x6D    /* Prioritaeten (6.5 Stufe 7, wie
+                                       DosSetPrty/DosGetPrty): BX = PRTY_SET
+                                       oder PRTY_GET, CX = struct
+                                       fapi_prty. Klassen: der Scheduler
+                                       nimmt immer zuerst die hoechste
+                                       Klasse, darin die hoechste Stufe;
+                                       wer 3 s nicht drankam, laeuft
+                                       einmal (wie MAXWAIT). DOS-Boxen
+                                       bleiben normal */
+#define PRTY_SET            0       /* scope, cls (0 = gleich), delta, id  */
+#define PRTY_GET            1       /* id -> (Klasse << 8) | Stufe         */
+#define PRTYS_PROCESS       0
+#define PRTYS_PROCESSTREE   1
+#define PRTYS_THREAD        2
+#define PRTYC_IDLE          1       /* nur wenn sonst niemand will        */
+#define PRTYC_REGULAR       2
+#define PRTYC_TIMECRITICAL  3
+struct fapi_prty {
+    unsigned char  scope, cls;
+    signed char    delta;           /* Stufe -31..31 dazu, Ergebnis 0..31  */
+    unsigned char  rsv;
+    unsigned short id;              /* Task/Thread, FFFFh = eigener        */
+};
+#define FAPI_TIMER          0x6E    /* Zeitgeber (6.5 Stufe 7, wie
+                                       DosTimerAsync/DosTimerStart/
+                                       DosTimerStop): BX = TIMER_*, CX =
+                                       struct fapi_timer. Bei Ablauf wird
+                                       die Systemsemaphore freigegeben
+                                       (vorher setzen, dann darauf warten).
+                                       Aufloesung 10 ms, 16 im System */
+#define TIMER_ASYNC         0       /* einmal nach ms -> ht               */
+#define TIMER_START         1       /* alle ms -> ht                       */
+#define TIMER_STOP          2       /* ht                                  */
+struct fapi_timer {
+    unsigned long  ms;
+    unsigned long  sem;             /* Systemsemaphore (\SEM\...)        */
+    unsigned short ht;              /* Kennung                            */
+};
 struct fapi_thread {
     unsigned short ip, cs;          /* Einsprung; cs 0 = CS des Aufrufers */
     unsigned short sp, ss;          /* Stapel (Ruecksprung auf ihm endet

@@ -410,6 +410,29 @@ void __far sem_task_end(int t)
     }
 }
 
+/* Zeitgeber (ipc7.c, 6.5 Stufe 7): Systemsemaphore des Aufrufers ->
+   Platz | Generation << 8, sonst FFFFh; spaeter freigeben ohne Prozess */
+unsigned __far sem_sysref(unsigned long h)
+{
+    unsigned __far *rp;
+    int i;
+    if (look(h, &rp, &i) != 2)
+        return 0xFFFF;
+    return (unsigned)i | (unsigned)K(i)->gen << 8;
+}
+void __far sem_tclear(unsigned ref)
+{
+    struct ksem __far *k;
+    unsigned i = ref & 0xFF;
+    if (!sem_sel || i >= NSEM)
+        return;
+    k = K(i);
+    if (!k->used || k->gen != (unsigned char)(ref >> 8))
+        return;
+    k->set = 0;
+    wake(EV_SYS(i));
+}
+
 /* FAPI_SEM: a1 = SEM_*, a2 = struct fapi_sem bzw. fapi_muxsem, a3 = Name */
 unsigned __far sem_fapi(unsigned usel, unsigned a1, unsigned a2, unsigned a3)
 {

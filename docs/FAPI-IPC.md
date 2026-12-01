@@ -449,6 +449,58 @@ Auftrag des Nutzers: „Ja, mach Stufe 6 und danach den Tonthread“.
   bevorzugt höhere Klassen; DOS-Boxen bleiben „normal“.
 - Zeitgeber: DosTimerAsync/Start setzen eine Systemsemaphore.
 
+### Stand Stufe 7 (01.12.2026, in QEMU und 86Box geprüft)
+
+Auftrag des Nutzers: „dann los.“ (nach der Frage, welche Stufen noch
+fehlen).
+
+- `kernel/ipc7.c` (KTEXT2), ohne Kernelsperre wie die Semaphoren
+  (`fapi_nolock`): Tabellen ändern sich nur zwischen Schlafpunkten und
+  bei gesperrten Interrupts.
+- FAPI 6Eh `FAPI_TIMER` (`struct fapi_timer`): ASYNC einmal, START
+  regelmäßig, STOP. Bei Ablauf wird eine Systemsemaphore freigegeben
+  (`sem_sysref`/`sem_tclear` in sem.c) – wie bei OS/2 1.x nur System-
+  semaphoren, so schreibt der Kernel nie in Speicher eines Programms, das
+  gerade nicht läuft. 16 Zeitgeber, geprüft in `tmr_poll` (preempt und
+  Scheduler); wer lange nicht drankam, wird nicht nachgeholt. Enden mit
+  dem Prozess (`ipc7_end` in task_end).
+- FAPI 6Ch `FAPI_QUEUE` (`struct fapi_queue`): CREATE/OPEN `\QUEUES\…`
+  (16 Schlangen zu 64 Einträgen in einem Kernelsegment, beim ersten
+  Anlegen), WRITE (Kennwort, Länge, Fernzeiger auf die Daten – wie OS/2
+  nur weitergereicht, die Daten liegen z. B. in einem gemeinsamen Segment
+  aus Stufe 3 –, Priorität 0–15), READ/PEEK (Einträge stehen in Lese-
+  reihenfolge; `elem` 0 = erster, sonst der von PEEK gezeigte; `ms`
+  0 = nicht warten -> FAPI_ERR_AGAIN, sonst FAPI_ERR_TIMEOUT), PURGE,
+  QUERY, CLOSE (der Besitzer löscht sie). Lesen nur der Besitzer, `pid`
+  meldet den Schreiber.
+- FAPI 6Dh `FAPI_PRTY` (`struct fapi_prty`): `task.prty` = Klasse << 5 |
+  Stufe (Leerlauf 1, normal 2, zeitkritisch 3; Stufe 0–31), für einen
+  Thread, den Prozess oder den Prozessbaum; neue Tasks normal/0, Threads
+  erben. DOS-Boxen bleiben normal. Scheduler (`sched_in`): unter den
+  bereiten der mit dem höchsten Wert, bei gleichem der eben Geweckte
+  (`run_pref`), sonst reihum; wer 3 s bereit war, ohne dranzukommen
+  (`task.seen`), geht einmal vor allen anderen (wie MAXWAIT bei OS/2).
+- Test `\DEMO\IPCTEST`: Zeitgeber einmal/regelmäßig/anhalten, Schlangen
+  FIFO/LIFO/PRIORITY mit PEEK und gezieltem READ, Warten mit Frist, ein
+  Thread und ein zweites Programm (`IPCTEST W`) schreiben, Leerlauf-
+  Thread neben normalem, höhere Stufe verdrängt die niedrigere. Geprüft:
+  QEMU 16 und 4 MB (dazu THRTEST, XCOPY, COMP, CHKDSK, DOS-Box; fsck
+  sauber) und 86Box 386DX/40 mit 4 MB (dasselbe).
+- Dabei gefunden (älter, nur in QEMU): ein Fehler von QEMU 8.2 (TCG).
+  Watcom springt in großen Objekten (v86.o, 63 KB) in den gemeinsamen
+  Schluss einer weit entfernten Funktion; der 16-Bit-Sprung läuft über
+  Offset 0/10000h um. QEMU kürzt den IP dabei nicht, wenn das ungekürzte
+  Ziel auf derselben 4-KB-Seite liegt wie der Sprung (`gen_jmp_rel`), und
+  landete hier mitten in `v86_destroy` – Kernel-Panik beim Ende einer
+  DOS-Box, sobald KTEXT2 um gut 2 KB wuchs (die Lage von KTEXT3 rückte
+  passend). Echte CPUs, 86Box und KVM kürzen richtig. `tools/wrapcheck.py`
+  (in build.sh) sucht solche Sprünge in KTEXT2–4 und füllt die Gruppe
+  davor auf (`KPAD2`/`KPAD3` in start.asm), bis keiner mehr gefährlich
+  liegt – am 01.12.2026 480 Byte in KTEXT2. Gefunden mit gdb an QEMU (`-s -S`,
+  Haltepunkte auf linear 80000000h + Gruppe + Offset) und `-d exec,in_asm
+  -dfilter`: der Übersetzungsblock vor dem falschen Ziel endete mit
+  `E9 37 0E`.
+
 ## Offene Fragen (vor Stufe 5/6 klären)
 
 - Kernelstapel außerhalb von DGROUP vs. „SS = DS“ im Kernel-C.

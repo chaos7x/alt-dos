@@ -48,7 +48,6 @@ pg_t __far kf_reclaim(unsigned pages);           /* mem_reclaim (Cache)   */
 void __far kf_set_desc(int i, unsigned long base, unsigned limit, unsigned char acc);
 void __far kf_ldt_set(int t, unsigned sel, unsigned long base, unsigned limit);
 void __far kf_ldt_drop(int t, unsigned sel);
-void __far kf_redraw(void);
 void __far kf_vio_flush(void);
 #define scratch_map(b, l)           kf_scratch_map((b), (l))
 #define scratch2_map(b, l)          kf_scratch2_map((b), (l))

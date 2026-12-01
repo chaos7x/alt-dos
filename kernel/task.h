@@ -52,6 +52,9 @@ struct task {
     unsigned char code_gone;                    /* Code verworfen (codeswap.c) */
     unsigned long cpu;                          /* Rechenzeit in Takten (PS/TOP) */
     unsigned short nemods;                      /* benutzte DLLs (neload.c) */
+    unsigned char prty;                         /* 6.5 Stufe 7: Klasse << 5 | Stufe */
+    unsigned long seen;                         /* zuletzt gelaufen/nicht bereit
+                                                   (MAXWAIT im Scheduler) */
     unsigned char proc;                         /* 6.5 Stufe 6: Prozess (erster
                                                    Thread) - bei Prozessen = eigener
                                                    Platz, bei Threads der Platz des
