@@ -126,7 +126,18 @@ darunter der Pfad, links der Ordnerbaum (eigene Fensterklasse `DBaum`:
 Linien, Ordnerbilder, der gewählte offen, Bildlaufleiste), rechts der
 Inhalt (Ordner zuerst als `[Name] <Ordner>`, dann Dateien mit Größe,
 Datum, Zeit; `[..]` geht im Baum eine Ebene hoch), dazwischen eine
-Teilung, die man mit der Maus zieht. Baum: Knoten in Anzeigereihenfolge
+Teilung, die man mit der Maus zieht. Wie beim Datei-Manager lassen sich
+weitere Verzeichnisfenster öffnen (Hinweis des Nutzers: „Man kann im Datei
+Manager aber noch Fenster hinzufügen“): der Rahmen hat Laufwerksleiste und
+Statuszeile, darunter MDI-Kinder (Klasse `DFenster`, bis 8) mit eigenem
+Baum (je ein DosAllocSeg-Segment, `struct dw`), eigener Liste, Teilung und
+eigenem Ordner; Titel = Pfad. Menü „Fenster“: Neues Fenster (gleicher
+Ordner wie das aktive), Schließen (Strg+F4), Überlappend (Umschalt+F5),
+Nebeneinander (Umschalt+F4), Symbole anordnen, Fensterliste; Strg+F6/
+Strg+Tab wechselt. `W` zeigt auf das Fenster, für das gerade gearbeitet
+wird – jede Fensterprozedur setzt es und stellt es danach zurück, weil ein
+Dialog andere Fenster neu zeichnen lässt; die Einträge `de[]` gehören
+dem aktiven Fenster und werden beim Aktivieren neu gelesen. Baum: Knoten in Anzeigereihenfolge
 (700, Namen in 9 KB, Lücken vom Zuklappen räumt `tree_gc` weg), Unterordner
 werden erst beim Aufklappen gelesen; beim Start und Laufwerkswechsel ist
 der Weg zum aktuellen Ordner offen. Tasten im Baum wie beim Datei-Manager:
@@ -154,7 +165,10 @@ kopieren, Umbenennen auf „Mein Protokoll.log“, Ordner mit Unterordner und
 Dateien löschen; fsck sauber. Nach dem Umbau (Baum): Auf-/Zuklappen per
 Tastatur und Menü, Ordner aus der Liste öffnen, Baumklick und Ziehen der
 Teilung mit der Maus, Strg+D auf das leere CD-Laufwerk, Ordner anlegen
-(erscheint im Baum) und im Baum löschen, 30 Unterordner mit Bildlauf.
+(erscheint im Baum) und im Baum löschen, 30 Unterordner mit Bildlauf;
+zwei Fenster in verschiedenen Ordnern, Nebeneinander, Strg+F6, Strg+F4
+bis kein Fenster mehr offen ist (Befehle danach ohne Wirkung), neues
+Fenster.
 
 ## Notizen (NOTIZEN.EXE)
 
