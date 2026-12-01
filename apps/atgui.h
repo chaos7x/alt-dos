@@ -288,6 +288,18 @@ typedef struct { POINT ptReserved, ptMaxSize, ptMaxPosition, ptMinTrackSize,
 #define IDC_ARROW 32512
 #define IDC_WAIT 32514
 #define IDI_APPLICATION 32512
+#define SB_HORZ 0
+#define SB_VERT 1
+#define SB_LINEUP 0
+#define SB_LINEDOWN 1
+#define SB_PAGEUP 2
+#define SB_PAGEDOWN 3
+#define SB_THUMBPOSITION 4
+#define SB_THUMBTRACK 5
+#define SB_TOP 6
+#define SB_BOTTOM 7
+#define VK_ADD 0x6B
+#define VK_SUBTRACT 0x6D
 #define VK_BACK 0x08
 #define VK_TAB 0x09
 #define VK_RETURN 0x0D
@@ -309,6 +321,8 @@ typedef struct { POINT ptReserved, ptMaxSize, ptMaxPosition, ptMinTrackSize,
 #define VK_F4 0x73
 #define VK_F5 0x74
 #define VK_F6 0x75
+#define VK_F7 0x76
+#define VK_F8 0x77
 
 /* ---- Verbindung ------------------------------------------------------ */
 BOOL  GuiInit(const char *name);        /* 0 = keine Oberflaeche          */
@@ -364,6 +378,9 @@ void  GuiGetCursorPos(POINT *p);
 short GuiGetKeyState(short vk);
 short GuiGetSystemMetrics(short i);
 DWORD GuiGetSysColor(short i);
+void  GuiSetScrollRange(HWND h, short bar, short lo, short hi, BOOL redraw);
+short GuiSetScrollPos(HWND h, short bar, short pos, BOOL redraw);
+short GuiGetScrollPos(HWND h, short bar);
 long  GuiSetWindowLong(HWND h, short i, long v);
 long  GuiGetWindowLong(HWND h, short i);
 WORD  GuiSetWindowWord(HWND h, short i, WORD v);

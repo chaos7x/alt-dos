@@ -145,3 +145,7 @@ IsWindowEnabled
 OpenIcon
 # Editor (01.12.2026)
 GnGetText
+# Bildlauf (Dateien wie Datei-Manager, 01.12.2026)
+SetScrollRange
+SetScrollPos
+GetScrollPos

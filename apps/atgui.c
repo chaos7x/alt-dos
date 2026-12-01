@@ -503,6 +503,9 @@ void GuiGetCursorPos(POINT *p)
 short GuiGetKeyState(short vk) { CALL(GetKeyState); gw(vk); return RW(); }
 short GuiGetSystemMetrics(short i) { CALL(GetSystemMetrics); gw(i); return RW(); }
 DWORD GuiGetSysColor(short i) { CALL(GetSysColor); gw(i); return gcall(); }
+void GuiSetScrollRange(HWND h, short bar, short lo, short hi, BOOL r) { BATCH(SetScrollRange); gw(h); gw(bar); gw(lo); gw(hi); gw(r); gv(); }
+short GuiSetScrollPos(HWND h, short bar, short pos, BOOL r) { CALL(SetScrollPos); gw(h); gw(bar); gw(pos); gw(r); return RW(); }
+short GuiGetScrollPos(HWND h, short bar) { CALL(GetScrollPos); gw(h); gw(bar); return RW(); }
 long GuiSetWindowLong(HWND h, short i, long v) { CALL(SetWindowLong); gw(h); gw(i); gl(v); return (long)gcall(); }
 long GuiGetWindowLong(HWND h, short i) { CALL(GetWindowLong); gw(h); gw(i); return (long)gcall(); }
 WORD GuiSetWindowWord(HWND h, short i, WORD v) { CALL(SetWindowWord); gw(h); gw(i); gw(v); return RW(); }
