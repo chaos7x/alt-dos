@@ -89,6 +89,7 @@ void px_reap(int t)
     struct px FAR *p;
     if (!px_sel || !(p = PX(t))->used)
         return;
+    px_send(t, GQ_QUIT, 0);                     /* Programm soll enden  */
     sq.hq = p->hq;
     DosQueue(QUEUE_CLOSE, &sq, 0);
     seg_del(p->stk);
@@ -486,14 +487,14 @@ int fx_kind(LPCSTR path)
 }
 
 static char fx_cmd[FAPI_ARGLEN + FAPI_PATHLEN];
-/* FX-Programm: fuer die Oberflaeche losgeloest, sonst eigene Sitzung.
-   -> 0 gestartet */
+/* FX-Programm der Oberflaeche losgeloest, andere FX- und DOS-Programme
+   (.EXE, .COM, .BAT) in eigener Sitzung. -> 0 gestartet */
 int fx_start(LPCSTR path, LPCSTR args)
 {
     int k = fx_kind(path);
     WORD n, a;
-    if (k <= 0)
-        return 2;
+    if (k < 0)
+        return 2;                               /* keine Datei          */
     n = fstrlen(path);
     if (n >= FAPI_PATHLEN)
         return 2;

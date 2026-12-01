@@ -86,6 +86,8 @@ static void gwait(WORD off)
         }
         if ((rq.request & 0xFF) == GQ_REPLY && (WORD)rq.data == off)
             break;
+        if ((rq.request & 0xFF) == GQ_QUIT)
+            DosExit(0);                         /* Oberflaeche endet      */
     }
     depth--;
 }
@@ -493,21 +495,28 @@ long GuiSetWindowLong(HWND h, short i, long v) { CALL(SetWindowLong); gw(h); gw(
 long GuiGetWindowLong(HWND h, short i) { CALL(GetWindowLong); gw(h); gw(i); return (long)gcall(); }
 WORD GuiSetWindowWord(HWND h, short i, WORD v) { CALL(SetWindowWord); gw(h); gw(i); gw(v); return RW(); }
 WORD GuiGetWindowWord(HWND h, short i) { CALL(GetWindowWord); gw(h); gw(i); return RW(); }
+/* lParam einer Fernprozedur zeigt mit dem eigenen Selektor ins gemeinsame
+   Segment - weitergereicht an den Server muss es dessen Selektor sein */
+static DWORD lpfix(DWORD lp)
+{
+    return HIWORD(lp) == csel && csel ? MAKELONG(LOWORD(lp), ssel) : lp;
+}
+
 long GuiCallWindowProc(DWORD p, HWND h, WORD m, WORD wp, DWORD lp)
 {
-    CALL(CallWindowProc); gl(p); gw(h); gw(m); gw(wp); gl(lp); return (long)gcall();
+    CALL(CallWindowProc); gl(p); gw(h); gw(m); gw(wp); gl(lpfix(lp)); return (long)gcall();
 }
 long GuiDefWindowProc(HWND h, WORD m, WORD wp, DWORD lp)
 {
-    CALL(DefWindowProc); gw(h); gw(m); gw(wp); gl(lp); return (long)gcall();
+    CALL(DefWindowProc); gw(h); gw(m); gw(wp); gl(lpfix(lp)); return (long)gcall();
 }
 long GuiDefFrameProc(HWND h, HWND c, WORD m, WORD wp, DWORD lp)
 {
-    CALL(DefFrameProc); gw(h); gw(c); gw(m); gw(wp); gl(lp); return (long)gcall();
+    CALL(DefFrameProc); gw(h); gw(c); gw(m); gw(wp); gl(lpfix(lp)); return (long)gcall();
 }
 long GuiDefMDIChildProc(HWND h, WORD m, WORD wp, DWORD lp)
 {
-    CALL(DefMDIChildProc); gw(h); gw(m); gw(wp); gl(lp); return (long)gcall();
+    CALL(DefMDIChildProc); gw(h); gw(m); gw(wp); gl(lpfix(lp)); return (long)gcall();
 }
 
 /* ---- Nachrichten ------------------------------------------------------ */
@@ -542,7 +551,7 @@ long GuiDispatchMessage(const MSG *m)
 }
 long GuiSendMessage(HWND h, WORD m, WORD wp, DWORD lp)
 {
-    CALL(SendMessage); gw(h); gw(m); gw(wp); gl(lp); return (long)gcall();
+    CALL(SendMessage); gw(h); gw(m); gw(wp); gl(lpfix(lp)); return (long)gcall();
 }
 long GuiSendMessageStr(HWND h, WORD m, WORD wp, const char *s)
 {
@@ -560,7 +569,7 @@ long GuiSendMessageBuf(HWND h, WORD m, WORD wp, void *b, WORD n, BOOL back)
 }
 BOOL GuiPostMessage(HWND h, WORD m, WORD wp, DWORD lp)
 {
-    BATCH(PostMessage); gw(h); gw(m); gw(wp); gl(lp); gv();
+    BATCH(PostMessage); gw(h); gw(m); gw(wp); gl(lpfix(lp)); gv();
     return 1;
 }
 void GuiPostQuitMessage(short c) { BATCH(PostQuitMessage); gw(c); gv(); }
@@ -775,3 +784,100 @@ void DlgItem(struct dlgb *d, short x, short y, short cx, short cy, WORD id,
     db_put(d, "", 1);                           /* keine Zusatzdaten     */
     (*d->cnt)++;
 }
+
+/* ---- Fenster mit Daten fuer lpCreateParams, MDI ------------------------ */
+HWND GuiCreateWindowD(DWORD ex, const char *cls, const char *title, DWORD style,
+                      short x, short y, short cx, short cy, HWND parent,
+                      WORD menu_or_id, const void *data, WORD n)
+{
+    CALL(CreateWindowEx);
+    gl(ex); gstr(cls); gstr(title ? title : ""); gl(style);
+    gw(x); gw(y); gw(cx); gw(cy); gw(parent); gw(menu_or_id); gw(hinst);
+    gdat(data, n);
+    return RW();
+}
+
+HWND GuiCreateMDIClient(HWND frame, HMENU winmenu, WORD first, WORD id)
+{
+    WORD ccs[2];
+    RECT r;
+    ccs[0] = winmenu;
+    ccs[1] = first;
+    GuiGetClientRect(frame, &r);
+    return GuiCreateWindowD(0, "MDICLIENT", 0, WS_CHILD | WS_CLIPCHILDREN | WS_VISIBLE |
+                            WS_VSCROLL | WS_HSCROLL, 0, 0, r.right, r.bottom,
+                            frame, id, ccs, sizeof(ccs));
+}
+
+HWND GuiMDICreate(HWND client, const char *cls, const char *title, short x, short y,
+                  short cx, short cy, DWORD style, DWORD lparam)
+{
+    WORD o, nc, nt;
+    BYTE __far *c;
+    CALL(SendMessage); gw(client); gw(WM_MDICREATE); gw(0);
+    o = gbuf(26);
+    c = FP(o);
+    nc = slen(cls) + 1;
+    nt = slen(title) + 1;
+    fcpy(FP(fd), (const BYTE __far *)cls, nc);
+    *(DWORD __far *)c = ((DWORD)ssel << 16) | fd;
+    fd = (fd + nc + 1) & ~1u;
+    fcpy(FP(fd), (const BYTE __far *)title, nt);
+    *(DWORD __far *)(c + 4) = ((DWORD)ssel << 16) | fd;
+    fd = (fd + nt + 1) & ~1u;
+    *(WORD __far *)(c + 8) = hinst;
+    *(short __far *)(c + 10) = x;
+    *(short __far *)(c + 12) = y;
+    *(short __far *)(c + 14) = cx;
+    *(short __far *)(c + 16) = cy;
+    *(DWORD __far *)(c + 18) = style;
+    *(DWORD __far *)(c + 22) = lparam;
+    return RW();
+}
+
+/* ---- Programme, INI, Fensterliste -------------------------------------- */
+WORD GuiWinExec(const char *cmd, WORD show) { CALL(WinExec); gstr(cmd); gw(show); return RW(); }
+HWND GuiGetWindow(HWND h, WORD cmd) { CALL(GetWindow); gw(h); gw(cmd); return RW(); }
+HMENU GuiGetMenu(HWND h) { CALL(GetMenu); gw(h); return RW(); }
+short GuiGetProfile(const char *file, const char *sec, const char *key, const char *def,
+                    char *buf, short n)
+{
+    WORD o;
+    short r;
+    if (n > 1024) n = 1024;
+    CALL(GetPrivateProfileString); gstr(sec); gstr(key); gstr(def ? def : "");
+    o = gbuf(n); gw(n); gstr(file);
+    r = (short)gcall();
+    out(buf, o, n);
+    if (n) buf[n - 1] = 0;
+    return r;
+}
+WORD GuiGetProfileInt(const char *file, const char *sec, const char *key, short def)
+{
+    CALL(GetPrivateProfileInt); gstr(sec); gstr(key); gw(def); gstr(file); return RW();
+}
+BOOL GuiWriteProfile(const char *file, const char *sec, const char *key, const char *val)
+{
+    CALL(WritePrivateProfileString); gstr(sec); gstr(key); gstr(val); gstr(file); return RW();
+}
+WORD GuiGetWindowsDirectory(char *buf, WORD n)
+{
+    WORD o, r;
+    if (n > 260) n = 260;
+    CALL(GetWindowsDirectory); o = gbuf(n); gw(n);
+    r = RW();
+    out(buf, o, n);
+    return r;
+}
+short GuiGetClassName(HWND h, char *buf, short n)
+{
+    WORD o;
+    short r;
+    if (n > 64) n = 64;
+    CALL(GetClassName); gw(h); o = gbuf(n); gw(n);
+    r = (short)gcall();
+    out(buf, o, n);
+    return r;
+}
+BOOL GuiIsWindowEnabled(HWND h) { CALL(IsWindowEnabled); gw(h); return RW(); }
+BOOL GuiOpenIcon(HWND h) { CALL(OpenIcon); gw(h); return RW(); }

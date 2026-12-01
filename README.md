@@ -136,6 +136,14 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   ein Programm hart, verschwinden seine Fenster. `mkfx --gui` markiert
   solche Programme, die GUI startet sie ohne eigene Sitzung. Test
   `\DEMO\GTEST.EXE`; Entwurf `docs/GUI-NATIV.md`
+- Shell „Programme“ (`PROGRAMM.EXE`, 6.5, eigener Entwurf, FX-Prozess):
+  `GUI` ohne Angabe startet sie. Gruppen als MDI-Fenster mit Symbolen,
+  Starten per Doppelklick oder Eingabe (Win16-, FX- und DOS-Programme,
+  Textprogramme in eigener Sitzung), Neu/Eigenschaften/Löschen,
+  Ausführen, Fenster anordnen, Strg+F6 nächste Gruppe, Oberfläche
+  beenden; Ablage `\DOS\GUI\PROGRAMM.INI`, Symbole als .ICO in `\DOS\GUI`
+  (eigene Zeichnungen, `tools/mkicons.py`). Auf der Platte und Setup-
+  Diskette 3
 - IFS-Schicht; FAT12 und FAT16 stecken wie bei OS/2 fest im Kernel, mit
   Unterverzeichnissen, Partitionstabelle und 32-Bit-Sektornummern
 - Schreiben auf FAT12/16 (Diskette, IDE, SCSI): anlegen, schreiben,

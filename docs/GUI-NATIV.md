@@ -95,6 +95,27 @@ Hauptschleife wartet auf die Schlange statt DosSleep(10).
 Lehre: in der Bibliothek nahe Zeiger erst auf NULL prüfen, dann in ferne
 umwandeln – ein naher NULL-Zeiger wird im Small-Modell zu DS:0000.
 
+## Shell „Programme“ (PROGRAMM.EXE)
+
+Eigener Entwurf, keine Nachbildung des Programm-Managers: Rahmen mit MDI,
+je Gruppe ein Fenster mit Symbolraster (100 × 66 Punkte je Zelle), Auswahl
+mit Maus und Pfeiltasten, Starten über WinExec des Servers (NE als Win16-
+Task, FX der Oberfläche losgelöst, andere FX-/DOS-Programme in eigener
+Sitzung, `.CMD` über `CMD.EXE /C`). Ablage `PROGRAMM.INI` im Verzeichnis
+der Oberfläche (Vorgabe `X:\DOS\GUI`, legt die Shell an):
+`[Gruppen] n=Name|x|y|cx|cy|zustand`, `[Gruppe n] k=Titel|Befehl|Symbol|Nr`.
+Symbol: angegebene .ICO (ohne Pfad im Verzeichnis der Oberfläche), sonst
+aus dem Programm (Win16), sonst `STANDARD.ICO`. Ohne INI zwei Gruppen
+(Hauptgruppe, Zubehör). Gruppen lassen sich nur verkleinern, Schließen des
+Rahmens beendet die Oberfläche (ExitWindows; die Kunden bekommen GQ_QUIT).
+
+Dabei im Kern behoben: ExtractIcon las bei .ICO-Dateien das Verzeichnis
+ohne zurückzuspulen – Symbole aus .ICO-Dateien kamen als 1 Punkt breite
+Striche (bisher lud niemand .ICO).
+
+Geprüft in QEMU: Start über `GUI`, Neu (Programm), Speichern, Eingabe auf
+fehlendem Programm (Meldung), CMD in eigener Sitzung, Strg+F6, Beenden.
+
 ## Grenzen
 
 - Ein Thread je Kunde spricht mit der Oberfläche.

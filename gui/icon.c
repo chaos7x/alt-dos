@@ -321,7 +321,7 @@ WORD API ExtractIcon(WORD hinst, LPCSTR file, WORD idx)
         WORD n = *(WORD FAR *)(XB + 4);
         if (idx == 0xFFFF)
             r = 1;
-        else if (!idx && n && n <= 64 && !xread(0, 6 + n * 16)) {
+        else if (!idx && n && n <= 64 && !xseek(0) && !xread(0, 6 + n * 16)) {
             const BYTE FAR *e;
             WORD i, bi = 0, bs = 0;
             for (i = 0; i < n; i++) {               /* wie grp_best, Index */

@@ -289,6 +289,7 @@ typedef struct { POINT ptReserved, ptMaxSize, ptMaxPosition, ptMinTrackSize,
 #define VK_DELETE 0x2E
 #define VK_F1 0x70
 #define VK_F5 0x74
+#define VK_F6 0x75
 
 /* ---- Verbindung ------------------------------------------------------ */
 BOOL  GuiInit(const char *name);        /* 0 = keine Oberflaeche          */
@@ -433,6 +434,39 @@ void  GuiDestroyIcon(HICON i);
 short GuiDialogBox(const void *tpl, WORD len, HWND owner, GUIPROC proc, DWORD param);
 void  GuiEndDialog(HWND h, short r);
 BOOL  GuiIsDialogMessage(HWND h, MSG *m);
+
+/* ---- Fenster mit Daten, MDI ------------------------------------------ */
+HWND  GuiCreateWindowD(DWORD ex, const char *cls, const char *title, DWORD style,
+                       short x, short y, short cx, short cy, HWND parent,
+                       WORD menu_or_id, const void *data, WORD n);
+HWND  GuiCreateMDIClient(HWND frame, HMENU winmenu, WORD first, WORD id);
+HWND  GuiMDICreate(HWND client, const char *cls, const char *title, short x, short y,
+                   short cx, short cy, DWORD style, DWORD lparam);
+
+/* ---- Programme, INI (im Windows-Verzeichnis der GUI), Fenster ---------- */
+WORD  GuiWinExec(const char *cmd, WORD show);   /* > 31 = gestartet       */
+HWND  GuiGetWindow(HWND h, WORD cmd);
+HMENU GuiGetMenu(HWND h);
+short GuiGetProfile(const char *file, const char *sec, const char *key,
+                    const char *def, char *buf, short n);   /* key 0: Schluesselliste */
+WORD  GuiGetProfileInt(const char *file, const char *sec, const char *key, short def);
+BOOL  GuiWriteProfile(const char *file, const char *sec, const char *key,
+                      const char *val);          /* key/val 0: loeschen  */
+WORD  GuiGetWindowsDirectory(char *buf, WORD n);
+short GuiGetClassName(HWND h, char *buf, short n);
+BOOL  GuiIsWindowEnabled(HWND h);
+BOOL  GuiOpenIcon(HWND h);
+#define GW_HWNDFIRST 0
+#define GW_HWNDLAST 1
+#define GW_HWNDNEXT 2
+#define GW_HWNDPREV 3
+#define GW_OWNER 4
+#define GW_CHILD 5
+#define WM_MDIGETACTIVE 0x0229
+#define WM_MDIMAXIMIZE 0x0225
+#define WM_MDIRESTORE 0x0223
+#define WM_MDINEXT 0x0224
+#define WM_ENDSESSION 0x0016
 
 /* Dialogvorlage im Speicher bauen (Format wie DLGTEMPLATE von Win16) */
 struct dlgb { BYTE *p; WORD n, max; BYTE *cnt; };

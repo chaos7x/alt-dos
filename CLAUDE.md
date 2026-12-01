@@ -2630,6 +2630,10 @@ unlesbare FAT 1), der Rest war schon gelöst oder passte nicht.
   und `GUI Programm` starten sie losgelöst. Shell ohne SYSTEM.INI:
   `PROGRAMM.EXE`. Geprüft in QEMU mit `\DEMO\GTEST.EXE` (Testskript
   /tmp/claude-0/gn/run.sh "Befehl" Wartezeit [k:taste w:s s]).
+  Shell „Programme“ erledigt (`apps/task_programm.c`, Abschnitt in
+  `docs/GUI-NATIV.md`); Symbole `tools/mkicons.py` -> \DOS\GUI (build.sh
+  `HDGUI3`). Testfalle: QEMU hart beenden verliert GUI.LOG und INI
+  (Plattencache) – zum Prüfen die Oberfläche über das Menü beenden.
 - **Auslagerungsdatei Teil 1 erledigt** (Entscheidung des Nutzers,
   15.11.2026: gehört in 6.1, vor DoubleSpace – „fällt auf bei den kleinen
   Rechnern mit 2 bis 4 MB“; in QEMU geprüft: 4 MB – sechs FreeDOS-Boxen

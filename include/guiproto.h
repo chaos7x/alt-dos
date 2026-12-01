@@ -32,6 +32,8 @@
 /* Server -> Kunde */
 #define GQ_REPLY    0x81            /* Aufruf fertig (Rahmen)             */
 #define GQ_PROC     0x82            /* Fernprozedur aufrufen (Rahmen)     */
+#define GQ_QUIT     0x83            /* Vertreter weg (ExitWindows ...):
+                                       Programm beenden                  */
 
 /* Kopf bei Offset 0 des gemeinsamen Segments */
 struct gnhdr {

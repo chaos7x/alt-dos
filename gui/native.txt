@@ -132,3 +132,14 @@ CloseClipboard
 EmptyClipboard
 SetClipboardData
 GetClipboardData
+# Shell, INI (01.12.2026)
+WinExec
+GetWindow
+GetMenu
+GetPrivateProfileString
+WritePrivateProfileString
+GetPrivateProfileInt
+GetWindowsDirectory
+GetClassName
+IsWindowEnabled
+OpenIcon
