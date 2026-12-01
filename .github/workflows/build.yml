@@ -61,7 +61,20 @@ jobs:
           gh release create latest build/atdos-fd.img build/atdos-fd2.img build/atdos-fd3.img build/atdos-hd.zip \
             --prerelease \
             --title "Aktueller Stand, Build ${GITHUB_RUN_NUMBER} (${GITHUB_SHA::7})" \
-            --notes "Weiterarbeit nach AT-DOS 6.4 (Zweig main, mit der Win16-Oberflaeche GUI.EXE), automatisch gebaut aus ${GITHUB_SHA::7} (Build ${GITHUB_RUN_NUMBER}, VER zeigt sie). Das fertige 6.4 im Release v6.4, 6.3 in v6.3, 6.2 in v6.2, 6.1 in v6.1, 6.0 in v6.0. Braucht einen 386 (AT-DOS 5.0 für den 286: Release v5.0). atdos-fd.img: Setup-Diskette 1 (startfähig, Notfalldiskette, SETUP richtet AT-DOS auf der Festplatte ein), atdos-fd2.img: Setup-Diskette 2 (DOS-Box, Packprogramme, Zeichensätze, Demos), atdos-fd3.img: Setup-Diskette 3 (COMMAND.COM 4.0 für die DOS-Box). atdos-hd.zip: startfähige IDE-Platte (130/16/63, im BIOS als Typ User eintragen)."
+            --notes "Weiterarbeit nach AT-DOS 6.4 (Zweig main, mit der Oberflaeche GUI.EXE; Testfassung von 6.5 in test-6.5), automatisch gebaut aus ${GITHUB_SHA::7} (Build ${GITHUB_RUN_NUMBER}, VER zeigt sie). Das fertige 6.4 im Release v6.4, 6.3 in v6.3, 6.2 in v6.2, 6.1 in v6.1, 6.0 in v6.0. Braucht einen 386 (AT-DOS 5.0 für den 286: Release v5.0). atdos-fd.img: Setup-Diskette 1 (startfähig, Notfalldiskette, SETUP richtet AT-DOS auf der Festplatte ein), atdos-fd2.img: Setup-Diskette 2 (DOS-Box, Packprogramme, Zeichensätze, Demos), atdos-fd3.img: Setup-Diskette 3 (COMMAND.COM 4.0 für die DOS-Box). atdos-hd.zip: startfähige IDE-Platte (130/16/63, im BIOS als Typ User eintragen)."
+
+      - name: Testfassung "test-6.5" veroeffentlichen (Zweig 6.5)
+        if: github.ref == 'refs/heads/6.5' && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd build && zip -q atdos-hd.zip atdos-hd.img)
+          BNO=$(sed -n 's/^#define ATDOS_BUILD "\(.*\)"/\1/p' build/version.h)
+          gh release delete test-6.5 --yes --cleanup-tag 2>/dev/null || true
+          gh release create test-6.5 build/atdos-fd.img build/atdos-fd2.img build/atdos-fd3.img build/atdos-hd.zip \
+            --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "AT-DOS 6.5 zur Pruefung, Build $BNO" \
+            --notes "AT-DOS 6.5 vor der Freigabe (Zweig 6.5, mit der Oberflaeche) = 6.4 plus: IPC wie OS/2 1.x (DosLoadModule, Semaphoren, gemeinsame Segmente, Named Pipes, Threads, Warteschlangen, Prioritaeten, Zeitgeber), bis 96 Tasks (TASKS= in der CONFIG.SYS), weniger Kernelsperre; Oberflaeche GUI.EXE (Befehl GUI, Setup-Diskette 3 bzw. Platte) mit eigenen Programmen als FX-Prozesse: Programme (Shell), Dateien, Notizen, Uhr, Rechner, Systeminfo; dazu Win16-Programme (Programme aus Windows 3.1 wie Notepad, Write, Programm-Manager, Datei-Manager, Systemsteuerung; Ton ueber MMSYSTEM, TrueType-Schriften, COREFONT laedt die Core Fonts). Nach der Pruefung wird daraus das Release v6.5. atdos-fd.img/atdos-fd2.img/atdos-fd3.img: Setup-Disketten 1 bis 3. atdos-hd.zip: startfaehige IDE-Platte (130/16/63, im BIOS als Typ User eintragen)."
 
       - name: Release "v6.4" veroeffentlichen (Zweig 6.4)
         if: github.ref == 'refs/heads/6.4' && github.event_name != 'pull_request'
