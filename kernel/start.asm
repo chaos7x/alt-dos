@@ -18,6 +18,7 @@ VWIN    equ 0x230                       ; = VWIN_IDX * 8 (kern.h)
 KCODE2  equ 0x228                       ; zweites Codesegment (kern.h)
 KCODE3  equ 0x238                       ; drittes Codesegment (v86.c, redir.c)
 KCODE4  equ 0x260                       ; viertes Codesegment (loop.c u. a.)
+KCODE5  equ 0x288                       ; fuenftes Codesegment (IPC, NE-Lader)
 KCODEI  equ 0x268                       ; Startcode (ITEXT, nach dem Start frei)
 KSTKPT  equ 0x278                       ; Eintrag des Stapelfensters (kern.h)
 
@@ -34,6 +35,9 @@ segment KTEXT3END public class=CODE align=1 use16
 ; viertes Codesegment (KCODE4): wcc -nt=KTEXT4 (build.sh K4MODS)
 segment KTEXT4 public class=CODE align=16 use16
 segment KTEXT4END public class=CODE align=1 use16
+; fuenftes Codesegment (KCODE5): wcc -nt=KTEXT5 (build.sh K5MODS)
+segment KTEXT5 public class=CODE align=16 use16
+segment KTEXT5END public class=CODE align=1 use16
 ; Startcode (KCODEI, docs/INIT-SEGMENT.md): Funktionen, die nur beim Start
 ; laufen (#pragma code_seg("ITEXT", "CODE")); kinit_done gibt die ganzen
 ; Seiten danach frei und macht den Deskriptor ungueltig
@@ -57,6 +61,7 @@ group CGROUP _TEXT _TEXTEND
 group CGROUP2 KTEXT2 KTEXT2END
 group CGROUP3 KTEXT3 KTEXT3END
 group CGROUP4 KTEXT4 KTEXT4END
+group CGROUP5 KTEXT5 KTEXT5END
 group CGROUPI PTEXT PTEXTEND ITEXT ITEXTEND
 group CGROUPD IDATA IDATAEND
 group DGROUP _DSTART CONST CONST2 _DATA _BSS _BSSEND
@@ -113,7 +118,7 @@ _start:
           db "Auf dem 80286 l", 0x84, "uft AT-DOS 5.x.", 13, 10, 0
 .is386:
         cli
-        ; Datensegment: erster Paragraph hinter den vier Codesegmenten
+        ; Datensegment: erster Paragraph hinter den Codesegmenten
         mov     ax, code_end
         add     ax, 15
         shr     ax, 4
@@ -126,6 +131,10 @@ _start:
         shr     bx, 4
         add     ax, bx
         mov     bx, code4_end
+        add     bx, 15
+        shr     bx, 4
+        add     ax, bx
+        mov     bx, code5_end
         add     bx, 15
         shr     bx, 4
         add     ax, bx
@@ -1717,7 +1726,13 @@ segment KTEXT3END
 code3_end:
 
 segment KTEXT4END
+%ifdef KPAD4
+        times KPAD4 db 0
+%endif
 code4_end:
+
+segment KTEXT5END
+code5_end:
 
 segment PTEXTEND
 ptext_end:
@@ -1741,6 +1756,8 @@ global _kcode3_size
 _kcode3_size: dw code3_end              ; drittes Codesegment (CGROUP3)
 global _kcode4_size
 _kcode4_size: dw code4_end              ; viertes Codesegment (CGROUP4)
+global _kcode5_size
+_kcode5_size: dw code5_end              ; fuenftes Codesegment (CGROUP5)
 global _kptext_size
 _kptext_size: dw ptext_end              ; PROCFS vorn in CGROUPI
 global _kcodei_size

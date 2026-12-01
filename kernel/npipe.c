@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
- * AT-DOS 6.5 - Named Pipes wie OS/2 1.x (KTEXT4, FAPI_NPIPE 6Ah,
+ * AT-DOS 6.5 - Named Pipes wie OS/2 1.x (KTEXT5, FAPI_NPIPE 6Ah,
  * docs/FAPI-IPC.md Stufe 4).
  *
  * Der Diener legt mit MAKE Instanzen von \PIPE\name an (je ein Handle) und
@@ -26,7 +26,7 @@
 #include "mem.h"
 #include "../include/fapi_abi.h"
 #include "task.h"
-#include "k2.h"                         /* KTEXT4: Hilfen ueber Thunks    */
+#include "k2.h"                         /* KTEXT5: Hilfen ueber Thunks    */
 
 #define NNP         8
 #define NPBUF       2048

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
- * AT-DOS 6.3 - NE-Lader (New Executable) mit DLLs (KTEXT4).
+ * AT-DOS 6.3 - NE-Lader (New Executable) mit DLLs (KTEXT5).
  *
  * Grundlage der GUI (docs/GUI-WIN16.md, Stufe 1): Programme und DLLs im
  * NE-Format (Windows 3.x, OS/2 1.x; Open Watcom `format os2`/`windows`).
@@ -49,7 +49,7 @@
 #include "ifs.h"
 #include "../include/fapi_abi.h"
 #include "task.h"
-#include "k2.h"                         /* KTEXT4, k2.h zuletzt           */
+#include "k2.h"                         /* KTEXT5, k2.h zuletzt           */
 
 pg_t __far kf_mem_get(unsigned n);
 unsigned __far kf_seg_alloc(int t, unsigned size);

@@ -454,7 +454,7 @@ Auftrag des Nutzers: „Ja, mach Stufe 6 und danach den Tonthread“.
 Auftrag des Nutzers: „dann los.“ (nach der Frage, welche Stufen noch
 fehlen).
 
-- `kernel/ipc7.c` (KTEXT2), ohne Kernelsperre wie die Semaphoren
+- `kernel/ipc7.c` (KTEXT2, seit 01.12.2026 KTEXT5), ohne Kernelsperre wie die Semaphoren
   (`fapi_nolock`): Tabellen ändern sich nur zwischen Schlafpunkten und
   bei gesperrten Interrupts.
 - FAPI 6Eh `FAPI_TIMER` (`struct fapi_timer`): ASYNC einmal, START

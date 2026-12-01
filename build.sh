@@ -92,16 +92,19 @@ echo "Kernel"
 nasm -f obj kernel/start.asm -o $B/start.o
 KOBJ="$B/start.o"
 # KTEXT2: Kernelteile im zweiten Codesegment (KCODE2, siehe kernel/k2.h)
-K2MODS="floppy vgagfx bus pnp mem paging k2misc vesa fat swap blkmnt codeswap ipc7"
+K2MODS="floppy vgagfx bus pnp mem paging k2misc vesa fat swap blkmnt codeswap"
 # KTEXT3: DOS-Boxen im dritten Codesegment (KCODE3)
 K3MODS="v86"
 # KTEXT4: viertes Codesegment (KCODE4), Erreichbarkeit wie KTEXT2 (k2.h)
-K4MODS="loop vio net redir dem vdd ufs sem shrseg npipe panic cdra cfgboot biosdisk neload"
+K4MODS="loop vio net redir dem vdd ufs panic cdra cfgboot biosdisk"
+# KTEXT5: fuenftes Codesegment (KCODE5): IPC und NE-Lader (6.5), wie KTEXT4
+K5MODS="sem shrseg npipe ipc7 neload"
 for m in kernel mem floppy fat vio kbd preload vgagfx bus pnp paging v86 redir dem k2misc vesa loop swap blkmnt codeswap net vdd ufs sem shrseg npipe ipc7 panic procfs cdra cfgboot biosdisk neload k2thunk; do
     S=""
     case " $K2MODS " in *" $m "*) S="-nt=KTEXT2" ;; esac
     case " $K3MODS " in *" $m "*) S="-nt=KTEXT3" ;; esac
     case " $K4MODS " in *" $m "*) S="-nt=KTEXT4" ;; esac
+    case " $K5MODS " in *" $m "*) S="-nt=KTEXT5" ;; esac
     # PROCFS vorn im Start-Segment (frei, wenn PROCFS= fehlt; k2misc.c)
     [ $m = procfs ] && S="-nt=PTEXT"
     # kernel.c ohne Einsetzen eigener Funktionen: sonst setzt -ox die Thunks
@@ -124,7 +127,7 @@ nrel, hdr, relo = struct.unpack('<H', d[6:8])[0], struct.unpack('<H', d[8:10])[0
 g = {}
 for l in open(sys.argv[3]):
     f = l.split()
-    if len(f) == 3 and f[0] in ('CGROUP', 'CGROUP2', 'CGROUP3', 'CGROUP4', 'CGROUPI', 'CGROUPD', 'DGROUP') and ':' in f[1]:
+    if len(f) == 3 and f[0] in ('CGROUP', 'CGROUP2', 'CGROUP3', 'CGROUP4', 'CGROUP5', 'CGROUPI', 'CGROUPD', 'DGROUP') and ':' in f[1]:
         s, o = f[1].split(':')
         g[f[0]] = (int(s, 16) * 16 + int(o, 16), int(f[2], 16))
 code, data = g['CGROUP'][1], g['DGROUP'][1]
@@ -137,9 +140,12 @@ if c3[0] != (c2[0] + c2[1] + 15) & ~15:
 c4 = g.get('CGROUP4', ((c3[0] + c3[1] + 15) & ~15, 0))
 if c4[0] != (c3[0] + c3[1] + 15) & ~15:
     sys.exit('FEHLER: CGROUP4 liegt nicht direkt hinter CGROUP3')
-ci = g.get('CGROUPI', ((c4[0] + c4[1] + 15) & ~15, 0))
-if ci[0] != (c4[0] + c4[1] + 15) & ~15:
-    sys.exit('FEHLER: CGROUPI (Startcode) liegt nicht direkt hinter CGROUP4')
+c5 = g.get('CGROUP5', ((c4[0] + c4[1] + 15) & ~15, 0))
+if c5[0] != (c4[0] + c4[1] + 15) & ~15:
+    sys.exit('FEHLER: CGROUP5 liegt nicht direkt hinter CGROUP4')
+ci = g.get('CGROUPI', ((c5[0] + c5[1] + 15) & ~15, 0))
+if ci[0] != (c5[0] + c5[1] + 15) & ~15:
+    sys.exit('FEHLER: CGROUPI (Startcode) liegt nicht direkt hinter CGROUP5')
 cd = g.get('CGROUPD', ((ci[0] + ci[1] + 15) & ~15, 0))
 if cd[0] != (ci[0] + ci[1] + 15) & ~15:
     sys.exit('FEHLER: CGROUPD (Texte des Startcodes) liegt nicht direkt hinter CGROUPI')
@@ -147,7 +153,7 @@ if g['DGROUP'][0] != (cd[0] + cd[1] + 15) & ~15:
     sys.exit('FEHLER: DGROUP liegt nicht direkt hinter dem Code')
 # Fernaufrufe zwischen CGROUP und CGROUP2: der Kernel liegt immer bei
 # 10000h, also die Segmentwerte gleich als Selektoren eintragen
-# (KCODE 08h, KCODE2 228h, KCODE3 238h, KCODE4 260h, KCODEI 268h, KIDATA 270h, siehe kern.h); alles andere ist ein Fehler
+# (KCODE 08h, KCODE2 228h, KCODE3 238h, KCODE4 260h, KCODE5 288h, KCODEI 268h, KIDATA 270h, siehe kern.h); alles andere ist ein Fehler
 img = hdr * 16
 for i in range(nrel):
     o, s = struct.unpack('<HH', d[relo + 4 * i:relo + 4 * i + 4])
@@ -161,46 +167,49 @@ for i in range(nrel):
         sel = 0x238
     elif v == c4[0] >> 4 and c4[1]:
         sel = 0x260
+    elif v == c5[0] >> 4 and c5[1]:
+        sel = 0x288
     elif v == ci[0] >> 4 and ci[1]:
         sel = 0x268
     elif v == cd[0] >> 4 and cd[1]:
         sel = 0x270
     else:
-        sys.exit('FEHLER: Segment-Relokation auf %04Xh (nur KCODE/KCODE2/KCODE3/KCODE4 erlaubt)' % v)
+        sys.exit('FEHLER: Segment-Relokation auf %04Xh (nur KCODE bis KCODE5 erlaubt)' % v)
     d[at:at + 2] = struct.pack('<H', sel)
 open(sys.argv[2], 'wb').write(d[img:])
 if code > 65520:
     sys.exit('FEHLER: erstes Kernel-Codesegment %d Bytes ueber 65520 (start.asm rundet auf 16)' % code)
-if code > 65536 or c2[1] > 65536 or c3[1] > 65536 or c4[1] > 65536 or ci[1] > 65536 or data > 65536:
-    sys.exit('FEHLER: Kernel-Code %d/%d/%d/%d oder -Daten %d Bytes ueber 64 KB' % (code, c2[1], c3[1], c4[1], data))
+if code > 65536 or c2[1] > 65536 or c3[1] > 65536 or c4[1] > 65536 or c5[1] > 65536 or ci[1] > 65536 or data > 65536:
+    sys.exit('FEHLER: Kernel-Code %d/%d/%d/%d/%d oder -Daten %d Bytes ueber 64 KB' % (code, c2[1], c3[1], c4[1], c5[1], data))
 # Stapelfenster (6.5 Stufe 5): erste ganze Seite hinter DGROUP, im selben
 # 64-KB-Segment wie DS (kernel.c kstk_off)
 dlin = 0x10000 + g['DGROUP'][0]
 koff = ((dlin + data + 4095) & ~4095) - dlin
 if koff + 4096 > 65536:
     sys.exit('FEHLER: Stapelfenster passt nicht hinter DGROUP (%d Bytes Daten, Fenster bei %d) - NTASK kleiner oder Daten aus DGROUP' % (data, koff))
-print('  kernel: %d Bytes Datei, Code %d + %d + %d + %d Bytes, Start %d + %d Bytes, Daten %d Bytes mit BSS (je max. 65536), %d Fernaufrufe'
-      % (len(d) - img, code, c2[1], c3[1], c4[1], ci[1], cd[1], data, nrel))
+print('  kernel: %d Bytes Datei, Code %d + %d + %d + %d + %d Bytes, Start %d + %d Bytes, Daten %d Bytes mit BSS (je max. 65536), %d Fernaufrufe'
+      % (len(d) - img, code, c2[1], c3[1], c4[1], c5[1], ci[1], cd[1], data, nrel))
 PYEOF
 }
 klink || exit 1
 # Spruenge ueber die 64-KB-Grenze (tools/wrapcheck.py): QEMU 8.2 kuerzt den
 # IP dabei nicht, wenn das ungekuerzte Ziel auf derselben Seite liegt - dann
-# KTEXT3 bzw. KTEXT4 durch Auffuellen der Gruppe davor verschieben
+# KTEXT3, KTEXT4 bzw. KTEXT5 durch Auffuellen der Gruppe davor verschieben
 K3OBJ=$(for m in $K3MODS; do echo -n "$B/$m.o,"; done)
 K4OBJ=$(for m in $K4MODS; do echo -n "$B/$m.o,"; done)
+K5OBJ=$(for m in $K5MODS; do echo -n "$B/$m.o,"; done)
 K2OBJ=$(for m in $K2MODS; do echo -n "$B/$m.o,"; done)
-KPAD2=0; KPAD3=0
-for pass in 1 2 3 4; do
-    W=$(python3 tools/wrapcheck.py $B/kernel.map CGROUP3=${K3OBJ%,} CGROUP4=${K4OBJ%,} CGROUP2=${K2OBJ%,}) || exit 1
+KPAD2=0; KPAD3=0; KPAD4=0
+for pass in 1 2 3 4 5; do
+    W=$(python3 tools/wrapcheck.py $B/kernel.map CGROUP3=${K3OBJ%,} CGROUP4=${K4OBJ%,} CGROUP5=${K5OBJ%,} CGROUP2=${K2OBJ%,}) || exit 1
     set -- $W
-    [ "$8" = 0 ] || { echo "FEHLER: KTEXT2 hat Spruenge ueber 64 KB, die QEMU 8.2 falsch ausfuehrt (tools/wrapcheck.py)"; exit 1; }
-    [ "$2" = 0 ] && [ "$5" = 0 ] && break
-    [ $pass = 4 ] && { echo "FEHLER: wrapcheck findet keine Lage"; exit 1; }
-    [ "$2" -ge 4096 ] || [ "$5" -ge 4096 ] && { echo "FEHLER: wrapcheck findet keine Lage"; exit 1; }
-    KPAD2=$((KPAD2 + $2)); KPAD3=$((KPAD3 + $5))
-    nasm -f obj -DKPAD2=$KPAD2 -DKPAD3=$KPAD3 kernel/start.asm -o $B/start.o
-    echo "  Spruenge ueber 64 KB (QEMU 8.2): KTEXT2 +$KPAD2, KTEXT3 +$KPAD3 Byte"
+    [ "${11}" = 0 ] || { echo "FEHLER: KTEXT2 hat Spruenge ueber 64 KB, die QEMU 8.2 falsch ausfuehrt (tools/wrapcheck.py)"; exit 1; }
+    [ "$2" = 0 ] && [ "$5" = 0 ] && [ "$8" = 0 ] && break
+    [ $pass = 5 ] && { echo "FEHLER: wrapcheck findet keine Lage"; exit 1; }
+    [ "$2" -ge 4096 ] || [ "$5" -ge 4096 ] || [ "$8" -ge 4096 ] && { echo "FEHLER: wrapcheck findet keine Lage"; exit 1; }
+    KPAD2=$((KPAD2 + $2)); KPAD3=$((KPAD3 + $5)); KPAD4=$((KPAD4 + $8))
+    nasm -f obj -DKPAD2=$KPAD2 -DKPAD3=$KPAD3 -DKPAD4=$KPAD4 kernel/start.asm -o $B/start.o
+    echo "  Spruenge ueber 64 KB (QEMU 8.2): KTEXT2 +$KPAD2, KTEXT3 +$KPAD3, KTEXT4 +$KPAD4 Byte"
     klink || exit 1
 done
 # Seitengrenze hinter den Starttexten (docs/INIT-SEGMENT.md): kinit_done gibt
@@ -219,7 +228,7 @@ for l in open(sys.argv[1]):
 PYEOF
 )
 if [ "${IPAD:-0}" -gt 0 ]; then
-    nasm -f obj -DKPAD2=$KPAD2 -DKPAD3=$KPAD3 -DIDATA_PAD=$IPAD kernel/start.asm -o $B/start.o
+    nasm -f obj -DKPAD2=$KPAD2 -DKPAD3=$KPAD3 -DKPAD4=$KPAD4 -DIDATA_PAD=$IPAD kernel/start.asm -o $B/start.o
     echo "  Starttexte bis zur Seitengrenze aufgefuellt: $IPAD Byte"
     klink || exit 1
 fi

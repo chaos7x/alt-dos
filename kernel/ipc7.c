@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
- * AT-DOS 6.5 - IPC Stufe 7 (docs/FAPI-IPC.md, KTEXT2): Zeitgeber (FAPI
+ * AT-DOS 6.5 - IPC Stufe 7 (docs/FAPI-IPC.md, KTEXT5): Zeitgeber (FAPI
  * 6Eh), Warteschlangen (6Ch) und Prioritaeten (6Dh) wie OS/2 1.x.
  *
  * Laeuft ohne Kernelsperre (fapi_nolock) wie die Semaphoren: Tabellen

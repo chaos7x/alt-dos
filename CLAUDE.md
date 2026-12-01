@@ -29,8 +29,8 @@ AT-DOS 6.4 ist fertig (Entscheidung des Nutzers, 30.11.2026: „Ok.
 Veröffentliche es.“): Zweig `6.4` = Stand der Freigabe (ohne GUI), ein
 Push dorthin baut per CI das Release `v6.4` (als neuestes markiert,
 löscht `test-6.4`); `v6.3` baut seitdem mit `--latest=false`.
-Fehlerbehebungen für 6.4 auf `6.4` und `main`. Weiter auf `main` mit
-dem Lock-Abbau / Stufe 5 (docs/BIGLOCK.md, docs/FAPI-IPC.md).
+Fehlerbehebungen für 6.4 auf `6.4` und `main`. Auf `main` ist der
+IPC-Plan von 6.5 fertig (Stufen 1–7, docs/FAPI-IPC.md).
 
 AT-DOS 6.4 zur Prüfung (Entscheidung des Nutzers, 26.11.2026: „der Stand
 ohne GUI ist gut für 6.4“): Titel/VER „AT-DOS 6.4“, `FAPI_VERSION`
@@ -112,7 +112,7 @@ NIFSMOD 2 -> 4 (mit Netz, Box-Modulen und SCSI waren 11 von 12 belegt);
 Selektoren seit 6.5 Stufe 5 (feste Einträge vorn, Taskeinträge TSS/
 LDT/SCR je NTASK und RWIN je NBOX am Ende – hängen nicht mehr an NTASK)
 MEMMAP 148h, KCODE2 228h, VWIN 230h, KCODE3 238h, KCODE4 260h, KCODEI
-268h, KIDATA 270h, KSTKPT 278h (kern.h, mem.h, start.asm, build.sh;
+268h, KIDATA 270h, KSTKPT 278h, KCODE5 288h (kern.h, mem.h, start.asm, build.sh;
 kernel.c prüft beim Übersetzen);
 CONFIG.SYS bis 8 KB (CFG_MAX, SETUP-Puffer). KTEXT2 63.649 Byte – voll.
 Stufe 4b Maus als `VMOUSE.SYS` erledigt (INT 33h im Modul, Kernel nur
@@ -2139,7 +2139,7 @@ unlesbare FAT 1), der Rest war schon gelöst oder passte nicht.
   `\DEMO\THRTEST`, geprüft QEMU + 86Box 386DX/40; danach Tonthread
   der GUI, `docs/GUI-WIN16.md` „Stand: Tonthread“), zuletzt
   Warteschlangen, Prioritäten, Zeitgeber (6Ch–6Eh; erledigt 01.12.2026,
-  „Stand Stufe 7“ in `docs/FAPI-IPC.md`: `kernel/ipc7.c` in KTEXT2,
+  „Stand Stufe 7“ in `docs/FAPI-IPC.md`: `kernel/ipc7.c` (heute KTEXT5),
   Scheduler nach `task.prty`, MAXWAIT 3 s, Test `\DEMO\IPCTEST`, geprüft
   QEMU + 86Box 386DX/40; dabei gefunden: QEMU 8.2 führt 16-Bit-Sprünge
   über die 64-KB-Grenze falsch aus, wenn das ungekürzte Ziel auf derselben
@@ -2157,8 +2157,11 @@ unlesbare FAT 1), der Rest war schon gelöst oder passte nicht.
   in QEMU geprüft). Stufe 4 Named Pipes erledigt (27.11.2026,
   `kernel/npipe.c`, FAPI 6Ah und `OF_NPIPE` ohne Kernelsperre, Kunde über
   DosOpen `\PIPE\name` -> `np_open`; Test `\DEMO\NPTEST`, in QEMU
-  geprüft). KTEXT4 danach 63.058 Byte – voll: vor dem nächsten Modul dort
-  ein fünftes Codesegment oder IPC-Module verschieben. Rückport nach 5.x
+  geprüft). KTEXT4 danach 63.058 Byte – voll; seit 01.12.2026 fünftes
+  Codesegment KTEXT5 (KCODE5 288h = KCODE3_IDX + 10, Taskeinträge
+  rücken eins nach; build.sh `K5MODS`, Gruppe CGROUP5 zwischen CGROUP4
+  und CGROUPI, `KPAD4` für wrapcheck) mit sem, shrseg, npipe, ipc7 und
+  neload (21,8 KB) – KTEXT4 danach 44,6 KB. Rückport nach 5.x
   (Durchsicht 27.11.2026): Semaphoren, gemeinsame Segmente und Named Pipes
   gingen mit kleinem Aufwand (67h–6Eh dort frei), DosLoadModule nicht
   (kein NE-Lader). Entscheidung des Nutzers, 27.11.2026: NE-Lader und

@@ -64,7 +64,9 @@
 #define KSTKPT      (KSTKPT_IDX * 8)
 #define LDTD2_IDX   (KCODE3_IDX + 9) /* LDTs der Tasks 16-31 (LDTD: 0-15)   */
 #define LDTD2       (LDTD2_IDX * 8)
-#define TASKG_IDX   (KCODE3_IDX + 10) /* ab hier je Task: TSS, LDT, Bildschirm, RWIN */
+#define KCODE5_IDX  (KCODE3_IDX + 10) /* fuenftes Codesegment (IPC, NE-Lader) */
+#define KCODE5      0x288           /* = KCODE5_IDX * 8; build.sh traegt ihn ein */
+#define TASKG_IDX   (KCODE3_IDX + 11) /* ab hier je Task: TSS, LDT, Bildschirm, RWIN */
 #define TSS_IDX(i)  (TASKG_IDX + (i))
 #define LDT_IDX(i)  (TASKG_IDX + NTASK + (i))
 #define TD_IDX(i)   (TASKG_IDX + 2 * NTASK + (i))   /* Taskbereich (6.5 Stufe 5b) */
@@ -92,7 +94,7 @@ extern unsigned long dmab_phys;
 /* Kontext je Task (Phase 6): Variablen, die eine Operation mit Kernel-
    sperre ueber einen Schlafpunkt hinweg haelt (kernel.c ctx_take) */
 struct ctxblk { void *p; unsigned n; };
-/* NE-Lader (neload.c, KTEXT4): Startwerte einer NE-EXE */
+/* NE-Lader (neload.c, KTEXT5): Startwerte einer NE-EXE */
 struct ne_start { unsigned cs, ip, ss, sp, ds; unsigned char lfn; };
 int  __far ne_load(int t, int drive, const char *path, struct ne_start *st);
 void __far ne_task_end(int t);
@@ -122,8 +124,10 @@ extern unsigned kcode3_size;        /* start.asm: Groesse von CGROUP3      */
 #define KCODE3_LIN  (KCODE2_LIN + ((kcode2_size + 15) & ~15u))
 extern unsigned kcode4_size;        /* start.asm: Groesse von CGROUP4      */
 #define KCODE4_LIN  (KCODE3_LIN + ((kcode3_size + 15) & ~15u))
+extern unsigned kcode5_size;        /* start.asm: Groesse von CGROUP5      */
+#define KCODE5_LIN  (KCODE4_LIN + ((kcode4_size + 15) & ~15u))
 extern unsigned kcodei_size;        /* start.asm: Groesse von CGROUPI      */
-#define KCODEI_LIN  (KCODE4_LIN + ((kcode4_size + 15) & ~15u))
+#define KCODEI_LIN  (KCODE5_LIN + ((kcode5_size + 15) & ~15u))
 extern unsigned kidata_size;        /* start.asm: Groesse von CGROUPD      */
 #define KIDATA_LIN  (KCODEI_LIN + ((kcodei_size + 15) & ~15u))
 extern unsigned kdata_seg;          /* start.asm: Real-Mode-Segment DGROUP */

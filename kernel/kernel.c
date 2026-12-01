@@ -72,6 +72,7 @@ typedef char gdt_chk1[KCODE2 == KCODE2_IDX * 8 ? 1 : -1];
 typedef char gdt_chk2[KCODE3 == KCODE3_IDX * 8 ? 1 : -1];
 typedef char gdt_chk4[KCODE4 == KCODE4_IDX * 8 ? 1 : -1];
 typedef char gdt_chk5[KCODEI == KCODEI_IDX * 8 ? 1 : -1];
+typedef char gdt_chk6[KCODE5 == KCODE5_IDX * 8 ? 1 : -1];
 typedef char gdt_chk6[KIDATA == KIDATA_IDX * 8 ? 1 : -1];
 typedef char gdt_chk3[VWIN == 0x230 ? 1 : -1];   /* VWIN in start.asm */
 typedef char gdt_chk7[KSTKPT == 0x278 ? 1 : -1]; /* KSTKPT in start.asm */
@@ -165,6 +166,7 @@ void gdt_build(void)
     set_desc(KCODE2_IDX, KCODE2_LIN, kcode2_size ? kcode2_size - 1 : 0, ACC_KCODE);
     set_desc(KCODE3_IDX, KCODE3_LIN, kcode3_size ? kcode3_size - 1 : 0, ACC_KCODE);
     set_desc(KCODE4_IDX, KCODE4_LIN, kcode4_size ? kcode4_size - 1 : 0, ACC_KCODE);
+    set_desc(KCODE5_IDX, KCODE5_LIN, kcode5_size ? kcode5_size - 1 : 0, ACC_KCODE);
     set_desc(KCODEI_IDX, KCODEI_LIN, kcodei_size ? kcodei_size - 1 : 0, ACC_KCODE);
     set_desc(KIDATA_IDX, KIDATA_LIN, kidata_size ? kidata_size - 1 : 0, ACC_KDATA);
     set_desc(2, KDATA_LIN, 0xFFFF, ACC_KDATA);

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
- * AT-DOS 6.5 - Semaphoren wie OS/2 1.x (KTEXT4, FAPI_SEM 68h,
+ * AT-DOS 6.5 - Semaphoren wie OS/2 1.x (KTEXT5, FAPI_SEM 68h,
  * docs/FAPI-IPC.md Stufe 2).
  *
  * Zwei Arten, eine Kennung (32 Bit):
@@ -22,7 +22,7 @@
 #include "mem.h"
 #include "../include/fapi_abi.h"
 #include "task.h"
-#include "k2.h"                         /* KTEXT4: Hilfen ueber Thunks    */
+#include "k2.h"                         /* KTEXT5: Hilfen ueber Thunks    */
 
 #define NSEM        32
 #define SLICE       20                  /* Takte je Wartestueck           */

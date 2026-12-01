@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
- * AT-DOS 6.5 - gemeinsame Segmente wie OS/2 1.x (KTEXT4, FAPI_SHRSEG 69h,
+ * AT-DOS 6.5 - gemeinsame Segmente wie OS/2 1.x (KTEXT5, FAPI_SHRSEG 69h,
  * docs/FAPI-IPC.md Stufe 3): DosAllocShrSeg/DosGetShrSeg (\SHAREMEM\name)
  * und DosGiveSeg.
  *
@@ -19,7 +19,7 @@
 #include "mem.h"
 #include "../include/fapi_abi.h"
 #include "task.h"
-#include "k2.h"                         /* KTEXT4: Hilfen ueber Thunks    */
+#include "k2.h"                         /* KTEXT5: Hilfen ueber Thunks    */
 
 #define NSHR    32
 
