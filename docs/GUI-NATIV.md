@@ -118,15 +118,30 @@ fehlendem Programm (Meldung), CMD in eigener Sitzung, Strg+F6, Beenden.
 
 ## Dateien (DATEIEN.EXE)
 
-Eigener Entwurf (kein Nachbau des Datei-Managers): oben Laufwerk
-(COMBOBOX) und Pfad, links die Ordner des aktuellen Verzeichnisses (`[..]`
-zurück), rechts die Dateien (feste Spalten: Name, Größe, Datum, Zeit),
-unten Anzahl, Summe und freier Platz. Einträge bis 700 je Verzeichnis
-(Namen in einem 16-KB-Vorrat), versteckte/System nicht gezeigt. Kopieren,
-Verschieben, Löschen über `copy_file`/`walk_tree` aus util.c wie FM;
-Verschieben auf demselben Laufwerk mit DosMove. Ziel als Verzeichnis oder
-neuer Name. Öffnen: EXE/COM/BAT direkt, CMD über `CMD.EXE /C`, Textendungen
-mit `NOTIZEN.EXE`. Neu in der Bibliothek dafür `GuiInputBox`.
+Aufbau wie der Datei-Manager von Windows 3.1 (Wunsch des Nutzers nach dem
+Test von 6.5: „nimm dir einfach winfile als vorbild“ – eigener Code, nur
+das Verhalten als Vorbild): oben die Laufwerksleiste (gezeichnet, Bilder
+für Diskette/Platte/CD/Netz/Wechselplatte, Klick oder Strg+Buchstabe),
+darunter der Pfad, links der Ordnerbaum (eigene Fensterklasse `DBaum`:
+Linien, Ordnerbilder, der gewählte offen, Bildlaufleiste), rechts der
+Inhalt (Ordner zuerst als `[Name] <Ordner>`, dann Dateien mit Größe,
+Datum, Zeit; `[..]` geht im Baum eine Ebene hoch), dazwischen eine
+Teilung, die man mit der Maus zieht. Baum: Knoten in Anzeigereihenfolge
+(700, Namen in 9 KB, Lücken vom Zuklappen räumt `tree_gc` weg), Unterordner
+werden erst beim Aufklappen gelesen; beim Start und Laufwerkswechsel ist
+der Weg zum aktuellen Ordner offen. Tasten im Baum wie beim Datei-Manager:
+Pfeile, Pos1/Ende, Bild auf/ab, Rechts/+ klappt auf, Links/- zu bzw. zum
+Elternordner, Eingabe wechselt; Rücktaste geht hoch, Tab wechselt zwischen
+Baum und Liste, F7 Verschieben, F8 Kopieren, Entf Löschen, F5 liest alles
+neu. Menü „Verzeichnisstruktur“: eine Ebene/Zweig erweitern, reduzieren.
+Befehle wirken auf den Baum (Ordner) oder die Liste, je nach Fokus; danach
+wird nur der betroffene Knoten neu gelesen. Kopieren, Verschieben, Löschen
+über `copy_file`/`walk_tree` aus util.c wie FM; Verschieben auf demselben
+Laufwerk mit DosMove. Öffnen: EXE/COM/BAT direkt, CMD über `CMD.EXE /C`,
+Textendungen mit `NOTIZEN.EXE`. Neu in der Bibliothek dafür
+`GuiSetScrollRange`/`GuiSetScrollPos`/`GuiGetScrollPos` (native.txt hinten
+angehängt). Im Server behoben: Strg+Buchstabe kam als Steuercode (Strg+D =
+VK 4) statt als Buchstabe wie bei Windows.
 
 Lehre: `GuiIsDialogMessage` für ein gewöhnliches Fenster verschluckte
 Alt+Buchstabe (das Menü ging nie auf, die folgenden Tasten landeten in der
@@ -136,7 +151,10 @@ DATEIEN selbst.
 Geprüft in QEMU: Anzeige, Laufwerkswechsel auf das leere CD-Laufwerk
 („nicht bereit“, Auswahl zurück), Ordner anlegen, Datei in den Ordner
 kopieren, Umbenennen auf „Mein Protokoll.log“, Ordner mit Unterordner und
-Dateien löschen; fsck sauber.
+Dateien löschen; fsck sauber. Nach dem Umbau (Baum): Auf-/Zuklappen per
+Tastatur und Menü, Ordner aus der Liste öffnen, Baumklick und Ziehen der
+Teilung mit der Maus, Strg+D auf das leere CD-Laufwerk, Ordner anlegen
+(erscheint im Baum) und im Baum löschen, 30 Unterordner mit Bildlauf.
 
 ## Notizen (NOTIZEN.EXE)
 

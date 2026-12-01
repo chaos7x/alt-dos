@@ -1332,6 +1332,9 @@ static void key_event(WORD k)
         vk = ch - 32;
     else if ((ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9'))
         vk = ext ? 0 : ch;
+    if (!vk && (sh & KBDSHIFT_CTRL) && ch < ' ' && scn >= 0x10 && scn < 0x10 + sizeof(altkey)
+        && altkey[scn - 0x10])
+        vk = altkey[scn - 0x10] - 32;           /* Strg+Buchstabe: VK wie Windows */
     if (scn == 0x53 && ch && !ext)
         vk = 0x6E;                              /* Ziffernblock , = VK_DECIMAL */
     if (!vk && scn < sizeof(scvk))
