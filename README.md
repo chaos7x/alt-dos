@@ -125,6 +125,17 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   waagerechtem Blättern, „kein Datenträger“ bei leerem Laufwerk).
   Beispiel
   `\DEMO\HALLOW.EXE`; Stand und Grenzen in `docs/GUI-WIN16.md`
+- Eigene Programme der Oberfläche als FX-Prozesse (6.5, wie Programme am
+  Presentation Manager von OS/2): GUI.EXE ist Server, Win16 nur ein
+  Teilsystem darauf. Ein Programm verbindet sich über die Warteschlange
+  `\QUEUES\ATGUI` und ein gemeinsames Segment (Bibliothek `apps/atgui.c`,
+  Kopf `apps/atgui.h`, Funktionen `Gui…`); je Programm führt ein Vertreter
+  in GUI.EXE die Aufrufe aus, Fenster- und Dialogprozeduren laufen im
+  Programm selbst. Aufrufe ohne Ergebnis werden gebündelt, ein Umlauf
+  kostet in QEMU ~0,1 ms. Texte ANSI, `GuiOemToAnsi` für FAPI-Namen. Endet
+  ein Programm hart, verschwinden seine Fenster. `mkfx --gui` markiert
+  solche Programme, die GUI startet sie ohne eigene Sitzung. Test
+  `\DEMO\GTEST.EXE`; Entwurf `docs/GUI-NATIV.md`
 - IFS-Schicht; FAT12 und FAT16 stecken wie bei OS/2 fest im Kernel, mit
   Unterverzeichnissen, Partitionstabelle und 32-Bit-Sektornummern
 - Schreiben auf FAT12/16 (Diskette, IDE, SCSI): anlegen, schreiben,

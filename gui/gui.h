@@ -54,6 +54,18 @@ void __cdecl tstart(void);
 void __cdecl int_entry(void);
 void __cdecl w16_stub(void);
 long __cdecl call16(void FAR *fn, WORD ds, WORD nw, WORD *w);
+/* gsrv.c: eigene FX-Programme (docs/GUI-NATIV.md) */
+void srv_init(void);
+void srv_poll(void);
+void srv_idle(void);
+int  srv_pending(void);
+int  px_waiting(int t);
+int  px_ready(int t);
+void px_reap(int t);
+int  px_is(int t);
+int  px_is_inst(WORD hinst);
+int  fx_kind(LPCSTR path);
+int  fx_start(LPCSTR path, LPCSTR args);
 /* LibEntry einer DLL: DI = DS = ds, CX = Halde, ES:SI = 0 -> AX */
 WORD __cdecl call_lib(void FAR *fn, WORD ds, WORD heap);
 WORD __cdecl fapi_sel(WORD fn, WORD sel, WORD a1, WORD a2, WORD a3);

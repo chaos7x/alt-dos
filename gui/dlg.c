@@ -464,8 +464,11 @@ static HWND dlg_from(WORD hinst, BYTE FAR *p, HWND owner, DWORD proc, DWORD para
             wptr(c)->task = w->task;
     }
     f = GetNextDlgTabItem(h, 0, 0);
-    if (call_dlgproc(d, WM_INITDIALOG, f, param) && f)
-        SetFocus(f);
+    if (call_dlgproc(d, WM_INITDIALOG, f, param) && f) {
+        SetFocus(f);                            /* wie Windows: Feld markiert */
+        if (wptr(f) && (WORD)send_msg(f, WM_GETDLGCODE, 0, 0) & DLGC_HASSETSEL)
+            send_msg(f, 0x0401, 0, MAKELONG(0, 0x7FFF));
+    }
     return h;
 }
 

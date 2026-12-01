@@ -78,6 +78,7 @@ void task_reap(int t)
         return;
     user_task_end(t);
     mm_task_end(t);
+    px_reap(t);
     if (wt[t].psp)
         seg_del(wt[t].psp);
     if (wt[t].env)
@@ -1623,7 +1624,7 @@ WORD API WinExec(LPCSTR cmd, WORD show)
     we_path[i] = 0;
     while (*a == ' ')
         a++;
-    if (!task_start(we_path, a, show))
+    if (!task_start(we_path, a, show) || !fx_start(we_path, a))
         return 33;
     if (!fstrchr_s(we_path, '\\') && !fstrchr_s(we_path, ':') &&
         !start_search(we_path, a, show))

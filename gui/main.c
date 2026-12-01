@@ -193,7 +193,9 @@ int path_find(LPCSTR name, LPSTR out, WORD n)
    WinExec ins Arbeitsverzeichnis) */
 int start_search(LPCSTR name, LPCSTR a, WORD show)
 {
-    return path_find(name, 0, 0) ? task_start(sp_full, a, show) : 2;
+    if (!path_find(name, 0, 0))
+        return 2;
+    return task_start(sp_full, a, show) && fx_start(sp_full, a) ? 2 : 0;
 }
 
 void gui_main(void)
@@ -235,17 +237,17 @@ void gui_main(void)
         puts("GUI [Programm.EXE [Argumente]]\r\n"
              "Startet ein Windows-3.x-Programm in der Oberflaeche. Ohne Angabe\r\n"
              "die Shell aus SYSTEM.INI im Windows-Verzeichnis ([boot] shell=,\r\n"
-             "Vorgabe PROGMAN.EXE) - wie Windows.\r\n");
+             "Vorgabe PROGRAMM.EXE, die eigene Shell).\r\n");
         DosExit(1);
     }
     if (!*p) {                                  /* Shell wie Windows   */
-        GetPrivateProfileString("boot", "shell", "PROGMAN.EXE", args,
+        GetPrivateProfileString("boot", "shell", "PROGRAMM.EXE", args,
                                 sizeof(args), "SYSTEM.INI");
         p = args;
         while (*p == ' ')
             p++;
         if (!*p)
-            p = "PROGMAN.EXE";
+            p = "PROGRAMM.EXE";
         glogs("Shell aus SYSTEM.INI: ", p);
     }
     q = prog;
@@ -265,9 +267,14 @@ void gui_main(void)
         DosExit(8);
     }
     user_init();
+    srv_init();
     t = task_start(prog, p, 1);
+    if (t == 2)
+        t = fx_start(prog, p) ? 2 : 0;          /* eigenes FX-Programm  */
     if (t == 2 && !fstrchr_(prog, '\\') && !fstrchr_(prog, ':'))
         t = start_search(prog, p, 1);           /* Windows-Verz., PATH   */
+    if (t == 2 && !fstricmp(prog, "PROGRAMM.EXE"))
+        t = start_search("PROGMAN.EXE", p, 1);  /* eigene Shell fehlt   */
     if (t != 0) {
         gdi_done();
         puts("GUI: Programm nicht geladen (siehe GUI.LOG)\r\n");
@@ -275,6 +282,7 @@ void gui_main(void)
         DosExit(2);
     }
     for (;;) {
+        srv_poll();
         user_input();
         user_paint_pending();
         any = 0;
@@ -289,11 +297,11 @@ void gui_main(void)
             if (wt[t].state == WT_RUN && user_task_has_work(t))
                 task_run(t);
         }
-        if (!any)
+        if (!any && !srv_pending())
             break;
         mm_pump();
         gdi_flush();
-        DosSleep(10);
+        srv_idle();                             /* = DosSleep(10)       */
     }
     gdi_done();
     glog("Ende");

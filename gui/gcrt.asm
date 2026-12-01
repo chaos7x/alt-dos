@@ -145,11 +145,11 @@ _int_entry:
         pop     bp                      ; aendert keine Flags
         retf                            ; FLAGS bleiben auf dem Stapel
 
-; long call16(void __far *fn, unsigned ds, unsigned nw, unsigned *w)  cdecl
+; long call16a(void __far *fn, unsigned ds, unsigned nw, unsigned *w)  cdecl
 ; legt nw Worte aus w (nah, in DGROUP) der Reihe nach auf den Stapel
 ; (Pascal: erstes Argument zuerst), DS = ds, ruft fn; -> DX:AX
-global _call16
-_call16:
+global _call16a
+_call16a:
         push    bp
         mov     bp, sp
         push    si

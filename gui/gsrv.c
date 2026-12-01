@@ -1,0 +1,518 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * AT-DOS GUI - Server fuer eigene FX-Programme (docs/GUI-NATIV.md).
+ *
+ * Die Oberflaeche nimmt ueber die Warteschlange \QUEUES\ATGUI Kunden an
+ * (FX-Prozesse mit apps/atgui.c). Je Kunde ein Vertreter: ein Platz in
+ * wt[] wie eine Win16-Task, mit eigenem Stapel und einem Instanzsegment
+ * (lokale Halde fuer EDIT-Felder). Aufrufe des Kunden fuehrt der Vertreter
+ * mit den Kernfunktionen aus (Tabelle gnat[] aus gui/native.txt), Fenster-
+ * und Dialogprozeduren des Kunden ruft call16 als Fernprozedur zurueck.
+ */
+#include "gui.h"
+#include "../include/guiproto.h"
+#include "../include/fx.h"
+
+struct gnat { void (__far __pascal *f)(void); unsigned char nw; unsigned short pm; };
+extern const struct gnat __far gnat[];
+extern const unsigned gnat_n;
+
+long __cdecl call16a(void FAR *fn, WORD ds, WORD nw, WORD *w);
+void user_sent(int t);
+short API DialogBoxIndirectParam(WORD hinst, WORD tpl, HWND owner, DWORD proc, DWORD param);
+
+#define PX_STK   12288u                 /* Stapel eines Vertreters       */
+#define NMB      8                      /* Briefkasten                   */
+
+struct px {
+    BYTE  used, pw;                     /* pw: wartet in px_wait          */
+    WORD  hq;                           /* Schlange des Kunden            */
+    WORD  ssel, csel;                   /* gemeinsames Segment            */
+    WORD  stk;                          /* Stapel                         */
+    WORD  ssp;                          /* freier Rahmen im Server-Teil   */
+    BYTE  mh, mt;
+    WORD  mb[NMB][3];                   /* Kennwort, Daten unten/oben     */
+};
+static WORD px_sel;
+#define PX(t)     ((struct px FAR *)MKFP(px_sel, (t) * sizeof(struct px)))
+#define FR(p, o)  ((struct gnfr FAR *)MKFP((p)->ssel, (o)))
+
+static WORD srv_hq = 0xFFFF;
+static struct fapi_queue sq, wq;
+static WORD cw[32];
+static char qn[34];
+static WORD alive_cnt;
+static WORD grace_end, grace_on;        /* gestartetes FX-Programm: warten */
+
+/* ---- Hilfen ----------------------------------------------------------- */
+static int px_send(int t, WORD code, WORD off)
+{
+    fmemset((void FAR *)&wq, 0, sizeof(wq));
+    wq.hq = PX(t)->hq;
+    wq.request = ((WORD)t << 8) | code;
+    wq.data = off;
+    return DosQueue(QUEUE_WRITE, &wq, 0) == 0;
+}
+
+static void px_kill(int t)
+{
+    if (wt[t].used && wt[t].state != WT_DEAD) {
+        glogn("Kunde weg, Vertreter ", t);
+        wt[t].state = WT_DEAD;              /* Hauptschleife raeumt auf   */
+    }
+}
+
+int px_is(int t)
+{
+    return px_sel && PX(t)->used;
+}
+int px_is_inst(WORD hinst)
+{
+    int t = task_of_inst(hinst);
+    return t >= 0 && px_is(t);
+}
+
+/* user_task_has_work: Vertreter, der auf seinen Kunden wartet */
+int px_waiting(int t)
+{
+    return px_sel && PX(t)->used && PX(t)->pw;
+}
+int px_ready(int t)
+{
+    struct px FAR *p = PX(t);
+    return p->mh != p->mt || wt[t].sent == 1;
+}
+
+/* task_reap: Vertreter weg */
+void px_reap(int t)
+{
+    struct px FAR *p;
+    if (!px_sel || !(p = PX(t))->used)
+        return;
+    sq.hq = p->hq;
+    DosQueue(QUEUE_CLOSE, &sq, 0);
+    seg_del(p->stk);
+    seg_del(p->ssel);
+    seg_del(wt[t].hinst);
+    wt[t].hinst = 0;
+    p->used = 0;
+}
+
+/* ---- Aufruf einer Kernfunktion ---------------------------------------- */
+static long px_exec(struct px FAR *p, WORD off, WORD end)
+{
+    struct gnfr FAR *f = FR(p, off);
+    WORD fn = f->fn, nw = f->nw, i, pm;
+    if (off + GN_FRHDR > end || nw > 31 || off + GN_FRHDR + nw * 2 > end)
+        return 0;
+    if (!fn || fn > gnat_n || gnat[fn].nw != nw) {
+        glogn("GN: falscher Aufruf ", fn);
+        return 0;
+    }
+    pm = gnat[fn].pm;
+    for (i = 0; i < nw; i++) {
+        WORD v = f->w[i];
+        if (i < 16 && (pm >> i & 1) && v && v != p->ssel) {
+            glogn("GN: Zeiger ausserhalb, Aufruf ", fn);
+            return 0;
+        }
+        cw[i] = v;
+    }
+    return call16a((void FAR *)gnat[fn].f, gui_ds, nw, cw);
+}
+
+static void px_call(int t, WORD off)
+{
+    struct px FAR *p = PX(t);
+    if (off >= GN_CSTACK && off < GN_SAREA)
+        FR(p, off)->res = px_exec(p, off, GN_SAREA);
+    px_send(t, GQ_REPLY, off);
+}
+
+static void px_batch(int t, WORD a, WORD e)
+{
+    struct px FAR *p = PX(t);
+    WORD o = a, s;
+    if (a >= GN_BATCH && e <= GN_BATCHEND)
+        while (o + GN_FRHDR <= e) {
+            s = FR(p, o)->size;
+            if (s < GN_FRHDR || (s & 1) || o + s > e)
+                break;
+            px_exec(p, o, o + s);
+            o += s;
+        }
+    px_send(t, GQ_REPLY, a);
+}
+
+/* Auf den Kunden warten: bis die Fernprozedur im Rahmen fo fertig ist
+   (FFFFh: immer). Neue Aufrufe des Kunden werden dabei ausgefuehrt. */
+static void px_wait(int t, WORD fo)
+{
+    struct px FAR *p = PX(t);
+    WORD c, lo, hi, old;
+    for (;;) {
+        if (fo != 0xFFFF && FR(p, fo)->done)
+            return;
+        if (p->mh != p->mt) {
+            c = p->mb[p->mt][0]; lo = p->mb[p->mt][1]; hi = p->mb[p->mt][2];
+            p->mt = (BYTE)((p->mt + 1) % NMB);
+            if (c == GQ_CALL)
+                px_call(t, lo);
+            else if (c == GQ_BATCH)
+                px_batch(t, lo, hi);
+            else if (c == GQ_PROCRET && lo >= GN_SAREA && lo < GN_SEGSIZE - GN_FRHDR)
+                FR(p, lo)->done = 1;
+            continue;
+        }
+        if (wt[t].sent == 1) {
+            user_sent(t);
+            continue;
+        }
+        old = wt[t].waiting;
+        wt[t].waiting = 1;
+        p->pw = 1;
+        task_yield_to_main();
+        p->pw = 0;
+        wt[t].waiting = old;
+    }
+}
+
+/* Einsprung des Vertreters (per tsw/RETF, DS = gui_ds, eigener Stapel) */
+static void __far px_entry(void)
+{
+    int t = cur_task;
+    for (;;)
+        px_wait(t, 0xFFFF);
+}
+
+/* ---- Fernprozeduren (Fenster-/Dialogprozeduren des Kunden) ------------- */
+/* lParam-Daten je Nachricht: Laenge, dazu Bit 14 = zurueckkopieren,
+   Bit 15 = nur hinaus (nichts hinkopieren) */
+#define LP_BACK  0x4000u
+#define LP_OUT   0xC000u
+static WORD lp_size(WORD m, WORD wp, DWORD lp)
+{
+    WORD n;
+    switch (m) {
+    case 0x0001: case 0x0081: return 34;                 /* (NC)CREATE   */
+    case 0x000C:                                         /* SETTEXT      */
+        n = fstrlen((LPCSTR)lp) + 1;
+        return n > 2048 ? 2048 : n;
+    case 0x000D: return (wp > 4096 ? 4096 : wp) | LP_OUT;   /* GETTEXT    */
+    case 0x0024: return 20 | LP_BACK;                    /* GETMINMAXINFO */
+    case 0x0083: return (wp ? 26 : 8) | LP_BACK;         /* NCCALCSIZE   */
+    case 0x0046: return 14 | LP_BACK;                    /* POSCHANGING  */
+    case 0x0047: return 14;
+    case 0x002B: return 26;                              /* DRAWITEM     */
+    case 0x002C: return 14 | LP_BACK;                    /* MEASUREITEM  */
+    case 0x002D: return 12;                              /* DELETEITEM   */
+    case 0x0039: return 18;                              /* COMPAREITEM  */
+    }
+    return 0;
+}
+
+static WORD put_str(struct px FAR *p, WORD d, LPCSTR s)
+{
+    WORD n;
+    if (SELOF(s) == 0)
+        return d;
+    n = fstrlen(s) + 1;
+    if (n > 256 || d + n > GN_SEGSIZE)
+        return d;
+    fmemcpy(MKFP(p->ssel, d), s, n);
+    return d + n;
+}
+
+static long px_proc(WORD o, WORD nw, WORD *w)
+{
+    int t = o >> 8;
+    struct px FAR *p;
+    struct gnfr FAR *f;
+    WORD off, d, n = 0, i, dir = 0;
+    DWORD lp = 0;
+    long r;
+    if (t >= NWT || !px_sel || !(p = PX(t))->used || cur_task != t || nw > 8) {
+        glogn("GN: Fernprozedur nicht erreichbar ", o);
+        return 0;
+    }
+    off = p->ssp;
+    if (off + GN_FRHDR + 16 + 64 > GN_SEGSIZE)
+        return 0;
+    f = FR(p, off);
+    f->fn = o & 0xFF;
+    f->nw = nw;
+    f->done = 0;
+    f->res = 0;
+    for (i = 0; i < nw; i++)
+        f->w[i] = w[i];
+    d = off + GN_FRHDR + nw * 2;
+    if (nw == 5) {                              /* (h, m, wp, lp)       */
+        lp = ((DWORD)w[3] << 16) | w[4];
+        if (SELOF((void FAR *)lp)) {
+            n = lp_size(w[1], w[2], lp);
+            dir = n & LP_OUT;
+            n &= ~LP_OUT;
+        }
+        if (n > GN_SEGSIZE - d)
+            n = GN_SEGSIZE - d;
+        if (n) {
+            if (dir != LP_OUT)
+                fmemcpy(MKFP(p->ssel, d), (void FAR *)lp, n);
+            f->w[3] = p->csel;
+            f->w[4] = d;
+            if (w[1] == 0x0001 || w[1] == 0x0081) {  /* Namen mitnehmen */
+                LPCSTR FAR *pp = (LPCSTR FAR *)MKFP(p->ssel, d + 22);
+                WORD e = d + n, e2;
+                for (i = 0; i < 2; i++) {
+                    e2 = put_str(p, e, pp[i]);
+                    if (e2 != e)
+                        pp[i] = (LPCSTR)MKFP(p->csel, e);
+                    else if (SELOF(pp[i]))
+                        pp[i] = 0;
+                    e = e2;
+                }
+                n = e - d;
+            }
+        }
+    }
+    f->size = (d + n - off + 1) & ~1u;
+    p->ssp = off + f->size;
+    if (!px_send(t, GQ_PROC, off)) {
+        p->ssp = off;
+        return 0;
+    }
+    px_wait(t, off);
+    r = f->res;
+    if (n && dir)
+        fmemcpy((void FAR *)lp, MKFP(p->ssel, d), n);
+    p->ssp = off;
+    return r;
+}
+
+/* Alle Rueckrufe aus dem Kern laufen hier durch */
+long __cdecl call16(void FAR *fn, WORD ds, WORD nw, WORD *w)
+{
+    if (SELOF(fn) == GN_PROCSEL)
+        return px_proc(OFFOF(fn), nw, w);
+    return call16a(fn, ds, nw, w);
+}
+
+/* ---- Verbindung ------------------------------------------------------- */
+static void px_connect(WORD sel)
+{
+    struct gnhdr FAR *h = MKFP(sel, 0);
+    struct px FAR *p;
+    WORD FAR *st;
+    WORD inst, stk;
+    int t;
+    if (!px_sel || h->magic != GN_MAGIC || h->version != GN_VERSION) {
+        seg_del(sel);
+        return;
+    }
+    for (t = 0; t < NWT && wt[t].used; t++)
+        ;
+    fstrncpy(qn, h->queue, sizeof(qn));
+    fmemset((void FAR *)&sq, 0, sizeof(sq));
+    if (t == NWT || DosQueue(QUEUE_OPEN, &sq, qn)) {
+        glog("GN: kein Platz fuer einen Kunden");
+        seg_del(sel);
+        return;
+    }
+    stk = seg_new(PX_STK);
+    inst = seg_new(0);                          /* 64 KB, lokale Halde  */
+    if (!stk || !inst || !lh_init(inst, 16, 0xFFF0)) {
+        seg_del(stk);
+        seg_del(inst);
+        DosQueue(QUEUE_CLOSE, &sq, 0);
+        seg_del(sel);
+        return;
+    }
+    p = PX(t);
+    fmemset((void FAR *)p, 0, sizeof(*p));
+    p->used = 1;
+    p->hq = sq.hq;
+    p->ssel = sel;
+    p->csel = h->csel;
+    p->stk = stk;
+    p->ssp = GN_SAREA;
+    fmemset((void FAR *)&wt[t], 0, sizeof(wt[t]));
+    wt[t].used = 1;
+    fstrncpy(wt[t].name, h->name, 9);
+    wt[t].hinst = inst;
+    st = MKFP(stk, PX_STK - 12);
+    st[0] = gui_ds; st[1] = 0; st[2] = 0; st[3] = 0;
+    st[4] = OFFOF((void FAR *)px_entry);
+    st[5] = SELOF((void FAR *)px_entry);
+    wt[t].ss = stk;
+    wt[t].sp = PX_STK - 12;
+    wt[t].state = WT_RUN;
+    h->ssel = sel;
+    h->px = t;
+    h->hinst = inst;
+    h->ok = 1;
+    grace_on = 0;
+    glogs("Kunde verbunden: ", wt[t].name);
+    glogn("  Vertreter ", t);
+    px_send(t, GQ_REPLY, 0);
+}
+
+void srv_init(void)
+{
+    px_sel = seg_new(NWT * sizeof(struct px));
+    if (!px_sel)
+        return;
+    fmemset(MKFP(px_sel, 0), 0, NWT * sizeof(struct px));
+    fmemset((void FAR *)&sq, 0, sizeof(sq));
+    sq.order = QUE_FIFO;
+    if (!DosQueue(QUEUE_CREATE, &sq, GN_QUEUE))
+        srv_hq = sq.hq;
+    else
+        glog("GN: Warteschlange \\QUEUES\\ATGUI nicht angelegt");
+}
+
+/* einen gelesenen Eintrag (sq) verteilen */
+static void srv_route(void)
+{
+    int t;
+    WORD c;
+    struct px FAR *p;
+    c = sq.request & 0xFF;
+    t = sq.request >> 8;
+    if (c == GQ_CONNECT) {
+        px_connect((WORD)(sq.data >> 16));
+        return;
+    }
+    if (t >= NWT || !(p = PX(t))->used)
+        return;
+    if (c == GQ_BYE) {
+        px_kill(t);
+        return;
+    }
+    if ((BYTE)((p->mh + 1) % NMB) == p->mt) {
+        glog("GN: Briefkasten voll");
+        return;
+    }
+    p->mb[p->mh][0] = c;
+    p->mb[p->mh][1] = (WORD)sq.data;
+    p->mb[p->mh][2] = (WORD)(sq.data >> 16);
+    p->mh = (BYTE)((p->mh + 1) % NMB);
+}
+
+/* Hauptschleife: Eintraege verteilen, Kunden pruefen */
+void srv_poll(void)
+{
+    int t;
+    if (srv_hq == 0xFFFF)
+        return;
+    for (;;) {
+        fmemset((void FAR *)&sq, 0, sizeof(sq));
+        sq.hq = srv_hq;
+        if (DosQueue(QUEUE_READ, &sq, 0))
+            break;
+        srv_route();
+    }
+    if (++alive_cnt >= 100) {                   /* etwa jede Sekunde    */
+        alive_cnt = 0;
+        for (t = 0; t < NWT; t++)
+            if (wt[t].used && PX(t)->used) {
+                fmemset((void FAR *)&sq, 0, sizeof(sq));
+                sq.hq = PX(t)->hq;
+                if (FAPI_FAILED(DosQueue(QUEUE_QUERY, &sq, 0)))
+                    px_kill(t);
+            }
+    }
+}
+
+/* Statt DosSleep(10) in der Hauptschleife: auf die Schlange warten - ein
+   Aufruf eines Kunden weckt sofort (sonst kostete jeder Umlauf bis 10 ms) */
+void srv_idle(void)
+{
+    if (srv_hq == 0xFFFF) {
+        DosSleep(10);
+        return;
+    }
+    fmemset((void FAR *)&sq, 0, sizeof(sq));
+    sq.hq = srv_hq;
+    sq.ms = 10;
+    if (!DosQueue(QUEUE_READ, &sq, 0))
+        srv_route();
+}
+
+/* Gestartetes FX-Programm hat noch nicht angeklopft (10 s) */
+int srv_pending(void)
+{
+    return grace_on && (short)(grace_end - (WORD)DosQTicks()) > 0;
+}
+
+/* ---- eigene Aufrufe (nur fuer Kunden) ---------------------------------- */
+/* Modaler Dialog aus einer Vorlage im gemeinsamen Segment: der Kern will
+   sie als Griff (Segment ab 0) */
+short API GnDialogBox(WORD hinst, const BYTE FAR *tpl, WORD len, HWND owner,
+                      DWORD proc, DWORD param)
+{
+    WORD s;
+    short r;
+    if (!len || !(s = seg_new(len)))
+        return -1;
+    fmemcpy(MKFP(s, 0), tpl, len);
+    r = DialogBoxIndirectParam(hinst, s, owner, proc, param);
+    seg_del(s);
+    return r;
+}
+
+/* ---- FX-Programme starten --------------------------------------------- */
+static char fx_path[FAPI_PATHLEN];
+static BYTE fx_buf[64];
+static unsigned long fx_pos;
+
+/* -> -1 keine Datei, 0 kein FX, 1 FX, 2 FX fuer die Oberflaeche */
+int fx_kind(LPCSTR path)
+{
+    WORD h, n;
+    int k = 0;
+    fstrncpy(fx_path, path, sizeof(fx_path));
+    h = DosOpen(fx_path);
+    if (FAPI_FAILED(h))
+        return -1;
+    n = DosRead(h, fx_buf, 64);
+    if (n == 64 && fx_buf[0] == 'M' && fx_buf[1] == 'Z') {
+        fx_pos = *(unsigned long *)(fx_buf + 0x3C);
+        if (!FAPI_FAILED(DosSeek(h, &fx_pos)) && DosRead(h, fx_buf, 16) == 16 &&
+            fx_buf[0] == 'C' && fx_buf[1] == 'H')
+            k = (*(WORD *)(fx_buf + 14) & FX_FLAG_GUI) ? 2 : 1;
+    }
+    DosClose(h);
+    return k;
+}
+
+static char fx_cmd[FAPI_ARGLEN + FAPI_PATHLEN];
+/* FX-Programm: fuer die Oberflaeche losgeloest, sonst eigene Sitzung.
+   -> 0 gestartet */
+int fx_start(LPCSTR path, LPCSTR args)
+{
+    int k = fx_kind(path);
+    WORD n, a;
+    if (k <= 0)
+        return 2;
+    n = fstrlen(path);
+    if (n >= FAPI_PATHLEN)
+        return 2;
+    fmemcpy(fx_cmd, path, n);
+    a = fstrlen(args);
+    if (a > FAPI_ARGLEN - 2)
+        a = FAPI_ARGLEN - 2;
+    if (a) {
+        fx_cmd[n++] = ' ';
+        fmemcpy(fx_cmd + n, args, a);
+        n += a;
+    }
+    fx_cmd[n] = 0;
+    if (FAPI_FAILED(DosExecPgm(fx_cmd, k == 2 ? EXEC_DETACH : EXEC_ASYNC)))
+        return 2;
+    if (k == 2) {
+        grace_on = 1;
+        grace_end = (WORD)DosQTicks() + 1000;
+    }
+    glogs("FX gestartet: ", fx_cmd);
+    return 0;
+}

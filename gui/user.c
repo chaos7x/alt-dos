@@ -667,6 +667,7 @@ static long call_proc(struct wnd *w, WNDPROC p, HWND h, WORD m, WORD wp, DWORD l
 }
 
 static void process_sent(int t);
+void user_sent(int t) { process_sent(t); }
 
 long send_msg(HWND h, WORD m, WORD wp, DWORD lp)
 {
@@ -775,6 +776,8 @@ static struct wnd *paint_win(int t)
 int user_task_has_work(int t)
 {
     struct wtask *k = &wt[t];
+    if (px_waiting(t))                          /* Vertreter eines Kunden */
+        return px_ready(t);
     if (!k->waiting)
         return 1;
     if (k->wait_reply)
@@ -1439,8 +1442,13 @@ WORD API RegisterClass(void FAR *wcp)
     BYTE FAR *p = wcp;
     LPCSTR nm = *(LPCSTR FAR *)(p + 22);
     short i;
+    /* gleicher Name nur einmal - ausser bei Programmen der Oberflaeche
+       (Vertreter, gsrv.c): deren Klassen gehoeren ihrer Instanz wie die
+       lokalen Klassen von Windows */
     for (i = 0; i < NCLS; i++)
-        if (cl[i].used && !fstricmp(cl[i].name, nm))
+        if (cl[i].used && !fstricmp(cl[i].name, nm) &&
+            (cl[i].hinst == *(WORD FAR *)(p + 10) ||
+             !(px_is_inst(cl[i].hinst) || px_is_inst(*(WORD FAR *)(p + 10)))))
             return 0;
     for (i = 0; i < NCLS && cl[i].used; i++)
         ;
@@ -1472,17 +1480,21 @@ BOOL API UnregisterClass(LPCSTR nm, WORD hinst)
     return 0;
 }
 
-static short find_class(LPCSTR nm)
+static short find_class(LPCSTR nm, WORD hinst)
 {
-    short i;
+    short i, f = -1;
     if (SELOF(nm) == 0) {
         i = OFFOF(nm) - 0xC000;
         return (i >= 0 && i < NCLS && cl[i].used) ? i : -1;
     }
     for (i = 0; i < NCLS; i++)
-        if (cl[i].used && !fstricmp(cl[i].name, nm))
-            return i;
-    return -1;
+        if (cl[i].used && !fstricmp(cl[i].name, nm)) {
+            if (cl[i].internal || cl[i].hinst == hinst)
+                return i;                       /* eigene Klasse zuerst */
+            if (f < 0 && !px_is_inst(cl[i].hinst))
+                f = i;                          /* sonst wie bisher     */
+        }
+    return f;
 }
 
 static struct { DWORD param; WORD hinst, hmenu, parent; short cy, cx, y, x; DWORD style;
@@ -1493,7 +1505,7 @@ HWND API CreateWindowEx(DWORD ex, LPCSTR cname, LPCSTR title, DWORD style,
                         short x, short y, short cx, short cy, HWND parent,
                         HMENU menu, WORD hinst, LPVOID param)
 {
-    short c = find_class(cname), i;
+    short c = find_class(cname, hinst), i;
     struct wnd *w, *p;
     HWND h;
     if (c < 0) {

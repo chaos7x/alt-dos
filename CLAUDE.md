@@ -2615,6 +2615,21 @@ unlesbare FAT 1), der Rest war schon gelöst oder passte nicht.
   COREFONT lädt jetzt über HTTP (SHA-256 prüft), HTTPS nur als Rückfall;
   offen: warum Cloudflare unseren TLS-1.2-Handshake ablehnt.
 
+- **Eigene GUI-Programme als FX-Prozesse** (6.5; Wunsch des Nutzers,
+  01.12.2026: „ich möchte, wenn es zur 6.5 geht, noch Teile der GUI drin
+  haben, unsere eigenen Programme“ – Shell „Programme“, „Dateien“, Editor,
+  Uhr/Rechner/Systeminfo, auf Platte und Setup-Diskette 3; dann „Win16 und
+  auch Win32 später sind ja nur ein Subsystem“ -> gleich eigene FX-
+  Prozesse wie am PM von OS/2, nicht in GUI.EXE eingebaut): Entwurf und
+  Stand `docs/GUI-NATIV.md`. GUI.EXE ist Server (`gui/gsrv.c`, Schlange
+  `\QUEUES\ATGUI`, je Kunde ein Vertreter in `wt[]`, `call16` erkennt
+  Fernprozeduren am Selektor 0002h), Liste `gui/native.txt` (nur hinten
+  anhängen; `tools/mknative.py` liest die Wortzahlen aus den Prototypen),
+  Bibliothek `apps/atgui.c`/`atgui.h` (`Gui…`, Texte ANSI), Programme in
+  build.sh `GUIAPPS` (mkfx `--gui --stack=8192`, `FX_FLAG_GUI`), WinExec
+  und `GUI Programm` starten sie losgelöst. Shell ohne SYSTEM.INI:
+  `PROGRAMM.EXE`. Geprüft in QEMU mit `\DEMO\GTEST.EXE` (Testskript
+  /tmp/claude-0/gn/run.sh "Befehl" Wartezeit [k:taste w:s s]).
 - **Auslagerungsdatei Teil 1 erledigt** (Entscheidung des Nutzers,
   15.11.2026: gehört in 6.1, vor DoubleSpace – „fällt auf bei den kleinen
   Rechnern mit 2 bis 4 MB“; in QEMU geprüft: 4 MB – sechs FreeDOS-Boxen

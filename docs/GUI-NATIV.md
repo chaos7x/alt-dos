@@ -1,0 +1,104 @@
+# Eigene GUI-Programme als FX-Prozesse (6.5)
+
+Entscheidung des Nutzers (01.12.2026): „Win16 und auch Win32 später sind ja nur
+ein Subsystem.“ Die eigenen Programme der Oberfläche (Shell „Programme“,
+„Dateien“, Editor, Uhr, Rechner, Systeminfo) laufen deshalb **nicht** als
+Win16-Programme und auch nicht eingebaut in GUI.EXE, sondern als eigene
+FX-Prozesse, die mit GUI.EXE über IPC sprechen – wie Programme mit dem
+Presentation Manager von OS/2.
+
+## Schichten
+
+```
+  FX-Programm (PROGRAMM.EXE …)        Win16-Programm (NE)       später Win32
+        │ atgui.c (Kundenbibliothek)        │ Importe                │
+        │ Warteschlange + gemeinsames Seg.  │ (Teilsystem Win16:     │
+        ▼                                   ▼  w16ldr, exports, INT 21h)
+  ┌───────────────────────── GUI.EXE (Server) ──────────────────────────┐
+  │ Kern: Fenster, Nachrichten, Zeichnen, Eingabe, Steuerelemente,     │
+  │ Dialoge, Menüs, Ton (user*.c, gdi.c, dlg.c, menu.c, mm*.c)          │
+  └─────────────────────────────────────────────────────────────────────┘
+```
+
+Der Kern bleibt, was er ist; seine Funktionen tragen die bekannten Namen
+(CreateWindowEx, TextOut …), weil Win16 sie 1:1 braucht. Die eigene
+Schnittstelle (`gui/native.txt`) hat aber eigene Nummern und ist von den
+Win16-Ordinalzahlen unabhängig. Win32 kommt später als weiteres Teilsystem
+daneben.
+
+## Verbindung
+
+- GUI.EXE legt die Warteschlange `\QUEUES\ATGUI` an und liest sie in der
+  Hauptschleife ohne Warten (die Schleife läuft ohnehin alle 10 ms).
+- Ein Kunde (`GuiInit`): Warteschlange öffnen (liefert den Server-Task),
+  eigene Schlange `\QUEUES\ATGUI\nnnn` anlegen, gemeinsames Segment (32 KB)
+  anlegen und mit DosGiveSeg an den Server geben, `GQ_CONNECT` schicken.
+  Aufteilung des Segments: Kopf (0), Bündel (256–4095), Rahmen des Kunden
+  (4096–24575), Rahmen des Servers für Fernprozeduren (24576–32767),
+  `include/guiproto.h`.
+- Der Server legt je Kunde einen **Vertreter** an: einen Platz in `wt[]`
+  (wie eine Win16-Task) mit eigenem Stapel und einem Instanzsegment mit
+  lokaler Halde (für EDIT-Felder der Fenster des Kunden). Alles, was der
+  Kunde aufruft, läuft im Vertreter – also mit dessen Fenstern, Schlange
+  und Zeitgebern; der Kern merkt keinen Unterschied zu einer Win16-Task.
+
+## Aufrufe
+
+- Kunde -> Server: Rahmen im gemeinsamen Segment (Nummer, Wortzahl,
+  Ergebnis, Worte in Pascal-Reihenfolge, Daten dahinter), `QUEUE_WRITE` an
+  den Server mit Kennwort `(Vertreter << 8) | GQ_CALL`. Zeiger in den Worten
+  sind schon Selektor:Offset **des Servers** im gemeinsamen Segment – der
+  Vertreter ruft die Kernfunktion unverändert über `call16`.
+- Aufrufe ohne Ergebnis (TextOut, LineTo, SetTextColor …) sammelt die
+  Bibliothek und schickt sie gebündelt (`GQ_BATCH`) mit dem nächsten
+  Aufruf, der ein Ergebnis braucht – eine Bildschirmseite Text kostet so
+  einen Umlauf statt vierzig.
+- Server -> Kunde (Fensterprozeduren, Dialogprozeduren, Zeitgeber): die
+  Bibliothek meldet ihre Prozeduren mit einer Kennung an; beim Server
+  stehen sie als **Fernprozedur** `0002:(Vertreter << 8 | Kennung)`.
+  `call16` erkennt den Selektor 0002h (ungültig, nie ein Codesegment) und
+  schickt `GQ_PROC` an die Schlange des Kunden. Zeiger in lParam (WM_CREATE,
+  WM_GETTEXT, WM_GETMINMAXINFO, WM_DRAWITEM …) werden in den Server-Teil des
+  gemeinsamen Segments kopiert und danach zurückkopiert.
+- Verschachtelt: wartet der Kunde auf eine Antwort, kann stattdessen ein
+  `GQ_PROC` kommen (z. B. WM_CREATE während CreateWindow); seine Prozedur
+  darf dabei wieder aufrufen. Ebenso bearbeitet der Vertreter, während er
+  auf das Ende einer Fernprozedur wartet, neue Aufrufe des Kunden. Beide
+  Seiten belegen Rahmen wie einen Stapel.
+- Ende: `GQ_BYE` oder – stirbt der Kunde – die Schlange verschwindet
+  (der Kernel räumt sie beim Prozessende weg); die Hauptschleife prüft das
+  jede Sekunde, der Vertreter endet, seine Fenster verschwinden.
+
+## Programme starten
+
+WinExec (Shell, Dateien) startet ein NE-Programm wie bisher als Win16-Task,
+ein FX-Programm mit `FX_FLAG_GUI` (mkfx `--gui`) losgelöst (EXEC_DETACH,
+keine eigene Sitzung) und andere FX-/DOS-Programme in eigener Sitzung.
+`GUI Programm` nimmt auch ein FX-Programm; ohne Angabe ist die Shell
+`PROGRAMM.EXE` (SYSTEM.INI `[boot] shell=` geht vor). Die Oberfläche endet,
+wenn keine Task und kein Kunde mehr da ist.
+
+## Stand (01.12.2026)
+
+Gebaut und in QEMU geprüft mit `\DEMO\GTEST.EXE` (Fenster, Menü, Knopf,
+Eingabefeld, Zeichnen, Zeitgeber, Dialog aus einer Vorlage im Speicher mit
+Dialogprozedur im Programm, MessageBox): allein, zwei GTEST gleichzeitig
+neben HALLOW.EXE (Win16), aus CMD losgelöst gestartet, `TASKMAN /K GTEST`
+mitten im Lauf (Fenster weg, GUI läuft weiter), Beenden über das Menü (GUI
+endet, wenn nichts mehr läuft). 200 Aufrufe mit Ergebnis 10–30 ms.
+
+Dabei geändert im Kern: Klassen gleichen Namens sind je Programm erlaubt
+(wie lokale Klassen von Windows, user.c `find_class` sucht zuerst die der
+eigenen Instanz); Dialoge markieren das erste Eingabefeld wie Windows; die
+Hauptschleife wartet auf die Schlange statt DosSleep(10).
+
+Lehre: in der Bibliothek nahe Zeiger erst auf NULL prüfen, dann in ferne
+umwandeln – ein naher NULL-Zeiger wird im Small-Modell zu DS:0000.
+
+## Grenzen
+
+- Ein Thread je Kunde spricht mit der Oberfläche.
+- Zeiger in Nachrichten, die der Kern nicht kennt, kommen beim Kunden
+  ungültig an (wie zwischen Prozessen bei OS/2 und NT).
+- 32-KB-Segment: Text über ~18 KB geht in Stücken (EM_REPLACESEL).
+- Text der Schnittstelle ist ANSI (Latin-1) wie in der ganzen Oberfläche.
