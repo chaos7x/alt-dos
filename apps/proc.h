@@ -93,7 +93,8 @@ static char *pr_time(char *o, unsigned long tk)
 #ifdef PR_KIND
 static const char *pr_kind(unsigned t)
 {
-    return pt[t].p.kind == 1 ? "DOS-Box" : pt[t].p.kind == 2 ? "DOS-Box (ruht)" : "";
+    return pt[t].p.kind == 1 ? "DOS-Box" : pt[t].p.kind == 2 ? "DOS-Box (ruht)" :
+           pt[t].p.kind == 3 ? "Thread" : "";
 }
 #endif
 
@@ -101,7 +102,8 @@ static const char *pr_kind(unsigned t)
 /* Zustand wie ps: R laeuft/bereit, S wartet auf ein Kind, D im Treiber */
 static char pr_stat(unsigned t)
 {
-    return pt[t].p.state == 2 ? 'S' : pt[t].p.state == 3 ? 'D' : 'R';
+    return pt[t].p.state == 2 ? 'S' : pt[t].p.state == 3 ? 'D' :
+           pt[t].p.state == 4 ? 'T' : 'R';      /* T: angehalten (Thread) */
 }
 #endif
 

@@ -177,7 +177,7 @@ void __far proc_fill(int t, struct fapi_proc __far *pi, int info2,
     pi->session = (unsigned char)task[t].session;
     pi->parent = (unsigned char)task[t].parent;
     pi->flags = (unsigned char)(hdr >> 8);
-    pi->rsv = 0;
+    pi->rsv = task[t].proc;                     /* Thread: sein Prozess */
     pi->kb = (task[t].img_cnt + task[t].code_cnt) << 2;
     for (k = 0; k < 12 && task[t].name[k]; k++)
         pi->name[k] = task[t].name[k];

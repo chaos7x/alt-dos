@@ -393,6 +393,54 @@ ein Platz erst Speicher kostet, wenn er benutzt wird.
 - Test: Programm mit zwei Threads + Semaphore, Prozessende mitten im
   Warten, Strg+C, TASKMAN zeigt Threads.
 
+### Stand Stufe 6 (01.12.2026, in QEMU und 86Box geprüft)
+
+Auftrag des Nutzers: „Ja, mach Stufe 6 und danach den Tonthread“.
+
+- Ein Thread ist ein Taskplatz wie ein Programm (eigenes TSS, Kernel-
+  stapel, 287, DMABUF/Kontext, Sperren, Zustand). `task.proc` zeigt auf
+  den ersten Thread (`PR(t)`, `ISTHR(t)` in task.h); freie Plätze und
+  Prozesse haben `proc` = eigener Platz. Was dem Prozess gehört, geht
+  über `PR`: LDT (`LDT()`), Befehlszeile, Verzeichnisse, Umgebung
+  (`TARGS`/`TCWD`/`ENVP`/`dcwd`), Laufwerk (`task[PR].drive`, auch in
+  `resolve_v` und den Belegt-Prüfungen), Standard-Handles, Besitzer in
+  der Dateitabelle, Signale (DosSetSigHandler setzt beim ersten Thread),
+  Rückgabewert, NE-Daten (`NEX`, `ne_ihnd`), Code zum Nachladen (`CSE`),
+  Ton-Clients (aud_fapi), Kennungen der Systemsemaphoren (`opens`).
+  Je Thread bleiben Besitzer einer Semaphore, Kindprozesse (EXEC aus
+  einem Thread wartet dieser Thread), Named-Pipe-Aufrufe, UFS-Dienst.
+- FAPI 6Bh `FAPI_THREAD`: CREATE (`struct fapi_thread`: IP, CS, SP, SS,
+  DS; 0 = des Aufrufers; geprüft: Code-/Datensegment der eigenen LDT,
+  keine DOS-Box), EXIT, SELF, STATE, SUSPEND (nur ein bereiter Thread
+  außerhalb des Kernels, sonst FAPI_ERR_INUSE; neuer Zustand `T_SUSP`),
+  RESUME. Neue Threads nur in den Plätzen hinter den Boxen.
+- Ende: `thread_end` gibt nur den Platz frei. `task_end` eines Prozesses
+  beendet erst alle Threads. `proc_quit` (DosExit, Ausnahme in einem
+  Thread, Code nicht nachladbar) wartet, bis kein anderer Thread mitten
+  in einer Operation steht (`pin_op`). Strg+C, TASKMAN und PROC_KILL
+  treffen immer den Prozess.
+- Auslagern (codeswap.c): Threads sind keine eigenen Kandidaten
+  (`task_ok`), „laufender Task“ heißt laufender Prozess (`CURP`),
+  `kf_in_op` prüft alle Threads ausser dem laufenden.
+- Scheduler: der zuletzt von einem Treiber geweckte Task kommt beim
+  nächsten Wechsel zuerst dran (`run_pref`). Gefunden mit zwei
+  rechnenden Threads neben XCOPY: jeder Sektor wartete, bis alle Rechner
+  ihre ganze Scheibe hatten (8 Dateien in 2 Minuten; mit zwei BUSY fiel
+  es weniger auf).
+- PROC_INFO: Art 3 = Thread, `rsv` = Prozess. TASKMAN „Thread von nn“,
+  PS/PSTREE/TOP „[Thread]“, Zustand 4 „steht“/`T`; TASKMAN und KILL
+  beenden über den Prozess.
+- Kosten: ein Thread belegt einen Taskplatz (Kernelstapel 4 KB,
+  Taskbereich 8 KB, DMABUF/Kontext). Erstes Codesegment 64.408 Byte
+  (gut 1 KB frei).
+- Test `\DEMO\THRTEST`: zwei Zähler unter einer RAM-Semaphore, Handles/
+  Verzeichnis/Segmente gemeinsam, Anhalten/Fortsetzen, 287 je Thread;
+  `W` (Prozessende mit wartendem und rechnendem Thread), `X` (DosExit
+  aus einem Thread, ERRORLEVEL 7), `E` (#GP im Thread beendet den
+  Prozess), `K` (Strg+C/TASKMAN). Geprüft: QEMU 16 und 4 MB (dazu XCOPY,
+  COMP, CHKDSK, DOS-Box neben zwei rechnenden Threads; MEM nach mehreren
+  Läufen gleich) und 86Box 386DX/40 mit 4 MB (dasselbe, fsck sauber).
+
 ## Stufe 7: Warteschlangen, Prioritäten, Zeitgeber
 
 - Warteschlangen (`\QUEUES\…`): Einträge mit Zeiger in gemeinsames

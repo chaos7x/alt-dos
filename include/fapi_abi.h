@@ -502,6 +502,41 @@ struct fapi_npcall {
     unsigned long  ms;              /* Frist, bis eine Instanz lauscht    */
     struct fapi_nptrans t;
 };
+#define FAPI_THREAD         0x6B    /* Threads (6.5 Stufe 6, wie DosCreateThread/
+                                       DosExit/DosSuspendThread/
+                                       DosResumeThread von OS/2 1.x): BX =
+                                       THREAD_*. Ein Thread teilt mit seinem
+                                       Prozess LDT, Speicher, Handles,
+                                       Umgebung, Laufwerk und Verzeichnisse;
+                                       eigen sind Register, Stapel, 287 und
+                                       Kernelstapel. Signale (Strg+C,
+                                       SHUTDOWN) gehen an den ersten Thread.
+                                       Nummern wie DosProc (Taskplatz)    */
+#define THREAD_CREATE       0       /* CX = struct fapi_thread (eigenes DS)
+                                       -> Nummer des neuen Threads,
+                                       FAPI_ERR_FULL (kein Platz/Speicher),
+                                       FAPI_ERROR (Selektoren ungueltig,
+                                       DOS-Box) */
+#define THREAD_EXIT         1       /* CX = Rueckgabewert: diesen Thread
+                                       beenden; der erste Thread beendet
+                                       den ganzen Prozess (wie DosExit)  */
+#define THREAD_SELF         2       /* -> eigene Nummer                   */
+#define THREAD_STATE        3       /* CX = Nummer -> 0 beendet (oder nicht
+                                       dieser Prozess), 1 laeuft, 2 wartet
+                                       auf ein Kind, 3 wartet, 4 angehalten */
+#define THREAD_SUSPEND      4       /* CX = Nummer (anderer Thread desselben
+                                       Prozesses) -> 0, FAPI_ERR_INUSE
+                                       (wartet gerade oder steckt im Kernel
+                                       - spaeter nochmal) */
+#define THREAD_RESUME       5       /* CX = Nummer -> 0                   */
+struct fapi_thread {
+    unsigned short ip, cs;          /* Einsprung; cs 0 = CS des Aufrufers */
+    unsigned short sp, ss;          /* Stapel (Ruecksprung auf ihm endet
+                                       den Thread nicht - THREAD_EXIT
+                                       rufen); ss 0 = ds                 */
+    unsigned short ds;              /* DS = ES beim Start, 0 = DS des
+                                       Aufrufers */
+};
 struct fapi_lock {
     unsigned long  ofs, len;
     unsigned short flags;           /* LOCK_*                            */

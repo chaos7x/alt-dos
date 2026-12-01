@@ -141,6 +141,13 @@ unsigned short fapi_call(unsigned short fn, unsigned short a1,
 #define DosSemSetWait(p)     fapi_call(FAPI_SEM, SEM_SETWAIT, (unsigned short)(p), 0)
 #define DosSemRequest(p)     fapi_call(FAPI_SEM, SEM_REQUEST, (unsigned short)(p), 0)
 #define DosMuxSemWait(m)     fapi_call(FAPI_SEM, SEM_MUXWAIT, (unsigned short)(m), 0)
+/* Threads (6.5 Stufe 6): p = struct fapi_thread * */
+#define DosCreateThread(p)   fapi_call(FAPI_THREAD, THREAD_CREATE, (unsigned short)(p), 0)
+#define DosExitThread(rc)    fapi_call(FAPI_THREAD, THREAD_EXIT, (rc), 0)
+#define DosThreadSelf()      fapi_call(FAPI_THREAD, THREAD_SELF, 0, 0)
+#define DosThreadState(n)    fapi_call(FAPI_THREAD, THREAD_STATE, (n), 0)
+#define DosSuspendThread(n)  fapi_call(FAPI_THREAD, THREAD_SUSPEND, (n), 0)
+#define DosResumeThread(n)   fapi_call(FAPI_THREAD, THREAD_RESUME, (n), 0)
 /* gemeinsame Segmente (6.5) -> Selektor */
 #define DosAllocShrSeg(n, nm) fapi_call(FAPI_SHRSEG, SHRSEG_ALLOC, (n), (unsigned short)(nm))
 #define DosGetShrSeg(nm)     fapi_call(FAPI_SHRSEG, SHRSEG_GET, 0, (unsigned short)(nm))

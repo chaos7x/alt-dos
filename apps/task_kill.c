@@ -95,7 +95,8 @@ void main(void)
         hit = 0;
         for (t = 0; t < NP; t++) {
             pr_read();
-            if (pu[t] && pr_name(t, w) && !(pt[t].p.flags & PROC_SELF)) {
+            if (pu[t] && pr_name(t, w) && !(pt[t].p.flags & PROC_SELF) &&
+                pt[t].p.kind != 3) {            /* Threads: mit dem Prozess */
                 hit = 1;
                 rc |= kill_one(t);
             }

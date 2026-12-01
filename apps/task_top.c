@@ -194,7 +194,8 @@ static void screen(void)
             o += slen(o);
         }
         if (pt[t].p.kind)
-            scopy(o, pt[t].p.kind == 2 ? " [DOS-Box, ruht]" : " [DOS-Box]", 20);
+            scopy(o, pt[t].p.kind == 2 ? " [DOS-Box, ruht]" :
+                     pt[t].p.kind == 3 ? " [Thread]" : " [DOS-Box]", 20);
         b[79] = 0;
         out(b, (pt[t].p.flags & PROC_SELF) ? 0x0F : 0x07);
     }

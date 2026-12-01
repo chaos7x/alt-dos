@@ -37,10 +37,12 @@ void __far swap_run_free(unsigned s, unsigned k);
 int __far swap_page_io(unsigned s, pg_t pg, int wr);
 static int seg_np(int t, unsigned idx);
 extern int current;
+/* laufender Prozess (Threads: der erste, 6.5 Stufe 6) */
+#define CURP    (current < 0 ? -1 : (int)PR(current))
 
 #define CS_ENT  (IFS_PATHLEN + 3)       /* Laufwerk, Pruefsumme, Pfad      */
 static unsigned cs_sel;                 /* 1 = code_note lief einmal     */
-#define CSE(t)  ((unsigned char __far *)MK_FP(TD_SEL(t), TD_CS))   /* Taskbereich */
+#define CSE(t)  ((unsigned char __far *)MK_FP(TD_SEL(PR(t)), TD_CS))   /* Taskbereich */
 typedef char cs_chk[CS_ENT <= TD_NE - TD_CS ? 1 : -1];
 
 /* Summe der Worte (Code ist ein Vielfaches von 16 Byte) */
@@ -98,12 +100,12 @@ int __far code_drop(void)
                 continue;
             busy = 0;
             for (k = 0; k < NTASK; k++)
-                if (sharer(k, t) && (k == current || CSE(k)[3] == 0 ||
+                if (sharer(k, t) && (k == CURP || CSE(k)[3] == 0 ||
                                      (LDT(k, 0)->access & 1)))
                     busy = 1;
             if (busy) {                 /* zweite Chance: A-Bits weg     */
                 for (k = 0; k < NTASK; k++)
-                    if (sharer(k, t) && k != current)
+                    if (sharer(k, t) && k != CURP)
                         LDT(k, 0)->access &= (unsigned char)~1;
                 continue;
             }
@@ -197,7 +199,7 @@ share:
    Tasks? -> 1 nachgeladen (Befehl wiederholen), 0 nicht zustaendig */
 int __far code_np(unsigned err)
 {
-    int t = current, r;
+    int t = CURP, r;
     if (t >= 0 && (err & 4) && (err & 0xFFF8) && seg_np(t, err >> 3))
         return 1;                       /* ausgelagertes Datensegment    */
     if (t < 0 || !task[t].code_gone || (err & 0xFFFC) != 4 || !cs_sel)
@@ -241,8 +243,8 @@ static int seg_movable(int t, unsigned i, int cur)
     struct desc __far *d = LDT(t, i);
     if (!(d->access & 0x80) || (d->access & 0x18) != 0x10 || (d->rsv & D_ALIAS))
         return 0;                       /* nicht da, kein Datensegment   */
-    if (t == current)
-        return cur;
+    if (t == CURP)                      /* andere Threads: s. kf_in_op */
+        return cur && !kf_in_op(t);
     return !kf_in_op(t);
 }
 
@@ -256,7 +258,7 @@ static unsigned seg_pages(int t, unsigned i)
 
 static int task_ok(int t)
 {
-    return task[t].state != T_FREE && !task[t].v86;
+    return task[t].state != T_FREE && !task[t].v86 && !ISTHR(t);  /* Threads: beim Prozess */
 }
 
 unsigned __far seg_compact(unsigned n, int cur)
@@ -402,7 +404,7 @@ unsigned __far seg_out(unsigned n)
             so_i = 1;
             so_t = (unsigned char)((so_t + 1) % NTASK);
         }
-        if (!task_ok(t) || t == current || i >= nldt || kf_in_op(t))
+        if (!task_ok(t) || t == CURP || i >= nldt || kf_in_op(t))
             continue;
         d = LDT(t, i);
         if (!(d->access & 0x80) || (d->access & 0x18) != 0x10 || (d->rsv & D_ALIAS))

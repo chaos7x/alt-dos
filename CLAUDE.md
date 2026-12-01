@@ -2130,7 +2130,13 @@ unlesbare FAT 1), der Rest war schon gelöst oder passte nicht.
   `THREADS=` von OS/2: Taskbereich je Platz (kern.h `TD_*`, TSS/LDT/
   Umgebung/dcwd … in zwei Seiten, erst beim Gebrauch), NTASK 96, `TASKS=`
   16–96 in CONFIG.SYS, Sitzungen `NSES` 32; build.sh prüft, dass DGROUP +
-  Stapelfenster in 64 KB passen) und Threads (6Bh), zuletzt
+  Stapelfenster in 64 KB passen) und Threads (6Bh; erledigt 01.12.2026,
+  „Stand Stufe 6“ in `docs/FAPI-IPC.md`: Thread = Taskplatz mit
+  `task.proc`, Prozessdaten über `PR(t)` – neue Kernelteile, die Daten
+  je Programm anfassen, immer über PR; Scheduler nimmt den zuletzt
+  geweckten Task zuerst (`run_pref`); erstes Codesegment 64.408 Byte –
+  vor mehr Code im ersten Segment Seltenes auslagern; Test
+  `\DEMO\THRTEST`, geprüft QEMU + 86Box 386DX/40), zuletzt
   Warteschlangen, Prioritäten, Zeitgeber (6Ch–6Eh). 67h–6Eh sind auf
   beiden Linien frei (5.x bis 5Eh, main bis 66h). Stufe 1 DosLoadModule
   erledigt (27.11.2026, auch für FX-Programme, Start-Routinen über

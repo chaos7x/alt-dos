@@ -110,7 +110,7 @@ struct neexe {
     unsigned short stat;                /* DLLs der EXE (Importe, Bitmaske) */
     unsigned char  dl[NEMOD];           /* DosLoadModule je DLL (Zaehler)   */
 };
-#define NEX(t) ((struct neexe __far *)MK_FP(TD_SEL(t), TD_NE))  /* Taskbereich */
+#define NEX(t) ((struct neexe __far *)MK_FP(TD_SEL(PR(t)), TD_NE))  /* Taskbereich */
 typedef char nex_chk[sizeof(struct neexe) <= TD_MISC - TD_NE ? 1 : -1];
 
 /* Ring-3-Stummel fuer die Start-Routinen der DLLs (gemeinsamer Eintrag).
@@ -1447,6 +1447,8 @@ unsigned __far ne_r3int(int t, void *fv)
     unsigned cs, ip, sp, n;
     unsigned char op;
     unsigned __far *s;
+    if (t >= 0 && t < NTASK)
+        t = PR(t);                      /* Handler gilt fuer den Prozess  */
     if (t < 0 || t >= NTASK || !ne_ihnd[t] || f->vec != 13 ||
         (f->err & 7) != 2 || (f->r.eflags & 0x20000UL))
         return 1;

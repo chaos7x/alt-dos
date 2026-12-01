@@ -87,7 +87,7 @@ static int look(unsigned long h, unsigned __far **rp, int *ip)
     if (!sem_sel || i < 0 || i >= NSEM)
         return 0;
     k = K(i);
-    if (!k->used || k->gen != (unsigned char)(off >> 8) || !k->opens[current])
+    if (!k->used || k->gen != (unsigned char)(off >> 8) || !k->opens[PR(current)])
         return 0;
     *ip = i;
     return 2;
@@ -353,9 +353,9 @@ static unsigned sys_open(unsigned usel, unsigned noff, struct fapi_sem __far *p,
     } else if (i < 0)
         return FAPI_ERROR;
     k = K(i);
-    if (k->opens[current] == 255)
+    if (k->opens[PR(current)] == 255)        /* Kennungen gelten je Prozess */
         return FAPI_ERR_FULL;
-    k->opens[current]++;
+    k->opens[PR(current)]++;
     p->sem = ((unsigned)k->gen << 8) | (unsigned)(i + 1);
     return 0;
 }
@@ -381,9 +381,9 @@ static unsigned sys_close(unsigned long h)
     if (look(h, &rp, &i) != 2)
         return FAPI_ERROR;
     k = K(i);
-    if (k->owner == current && k->opens[current] == 1)
+    if (k->owner == current && k->opens[PR(current)] == 1)
         return FAPI_ERR_INUSE;          /* erst freigeben (wie OS/2)      */
-    k->opens[current]--;
+    k->opens[PR(current)]--;
     sys_unref(i);
     return 0;
 }

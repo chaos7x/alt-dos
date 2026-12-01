@@ -10,6 +10,7 @@
 #define T_READY 1           /* laeuft oder schlaeft bis 'wake'           */
 #define T_WAIT  2           /* wartet auf das Ende eines Kindprogramms   */
 #define T_BLOCK 3           /* schlaeft in einem Treiber (DevHlp ProcBlock) */
+#define T_SUSP  4           /* Thread angehalten (THREAD_SUSPEND)        */
 struct task {
     unsigned char state;
     unsigned long wake;
@@ -51,7 +52,17 @@ struct task {
     unsigned char code_gone;                    /* Code verworfen (codeswap.c) */
     unsigned long cpu;                          /* Rechenzeit in Takten (PS/TOP) */
     unsigned short nemods;                      /* benutzte DLLs (neload.c) */
+    unsigned char proc;                         /* 6.5 Stufe 6: Prozess (erster
+                                                   Thread) - bei Prozessen = eigener
+                                                   Platz, bei Threads der Platz des
+                                                   Prozesses */
 };
+/* Was dem Prozess gehoert (LDT, Speicher, Handles, Verzeichnisse,
+   Umgebung, Laufwerk, Signale, Rueckgabewert), steht beim ersten Thread:
+   PR(t). Je Thread (Platz): TSS, Kernelstapel, 287, DMABUF/Kontext,
+   Sperren, Zustand. */
+#define PR(t)       (task[t].proc)
+#define ISTHR(t)    (task[t].proc != (unsigned char)(t))
 
 /* Tabelle der offenen Dateien (kernel.c; procfs.c liest mit) */
 struct ofile {
@@ -96,14 +107,14 @@ extern struct drvslot drv[NDRV];
 extern struct task task[NTASK];
 /* 6.5 Stufe 5: Befehlszeile und aktuelles Verzeichnis je Task im
    Taskbereich (kern.h TD_*) */
-#define TARGS(t)    ((char __far *)MK_FP(TD_SEL(t), TD_ARGS))
-#define TCWD(t)     ((char __far *)MK_FP(TD_SEL(t), TD_CWD))
+#define TARGS(t)    ((char __far *)MK_FP(TD_SEL(PR(t)), TD_ARGS))
+#define TCWD(t)     ((char __far *)MK_FP(TD_SEL(PR(t)), TD_CWD))
 extern pg_t td_pg[NTASK];                       /* Taskbereich (0 = keiner) */
 extern unsigned char ntask;                     /* TASKS= (16..NTASK)       */
 /* seltene Felder im Taskbereich (TD_MISC) statt in struct task */
 #define TSIGSAVE(t) ((unsigned short __far *)MK_FP(TD_SEL(t), TD_MISC))   /* Rahmen + AX waehrend des Handlers */
-#define TCKEY(t)    (*(unsigned long __far *)MK_FP(TD_SEL(t), TD_MISC + 32))  /* gleiches Programm? */
-#define TCFSIZE(t)  (*(unsigned long __far *)MK_FP(TD_SEL(t), TD_MISC + 36))
+#define TCKEY(t)    (*(unsigned long __far *)MK_FP(TD_SEL(PR(t)), TD_MISC + 32))  /* gleiches Programm? */
+#define TCFSIZE(t)  (*(unsigned long __far *)MK_FP(TD_SEL(PR(t)), TD_MISC + 36))
 #define TBORN(t)    (*(unsigned long __far *)MK_FP(TD_SEL(t), TD_MISC + 40))  /* Startzeit in Takten */
 extern unsigned nldt;
 extern unsigned image_units;            /* Seiten der Programmabbilder (MEM) */
@@ -111,6 +122,6 @@ extern unsigned image_units;            /* Seiten der Programmabbilder (MEM) */
 #define NLDT        nldt
 #endif
 #define D_ALIAS     0x0010          /* AVL-Bit (Byte 6): Eintrag ist Alias  */
-#define LDT(t, i)   ((struct desc __far *)MK_FP(TD_SEL(t), TD_LDT + ((unsigned)(i) << 3)))
+#define LDT(t, i)   ((struct desc __far *)MK_FP(TD_SEL(PR(t)), TD_LDT + ((unsigned)(i) << 3)))
 
 #endif

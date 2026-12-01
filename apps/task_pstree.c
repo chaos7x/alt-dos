@@ -38,7 +38,8 @@ static void node(unsigned t, unsigned depth, int last)
         puts(skip(pt[t].p.args));
     }
     if (pt[t].p.kind)
-        puts(pt[t].p.kind == 2 ? " [DOS-Box, ruht]" : " [DOS-Box]");
+        puts(pt[t].p.kind == 2 ? " [DOS-Box, ruht]" : pt[t].p.kind == 3 ? " [Thread]" :
+             " [DOS-Box]");
     puts("\r\n");
     for (c = 0, n = 0; c < NP; c++)
         if (pu[c] && c != t && pt[c].p.parent == t)

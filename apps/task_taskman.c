@@ -35,12 +35,19 @@ static void read_all(void)
 
 static const char *kind_s(unsigned t)
 {
+    static char th[] = "Thread von 00";
+    if (pr[t].kind == 3) {                      /* Thread: rsv = Prozess */
+        th[11] = (char)('0' + pr[t].rsv / 10);
+        th[12] = (char)('0' + pr[t].rsv % 10);
+        return th;
+    }
     return pr[t].kind == 1 ? "DOS-Box" : pr[t].kind == 2 ? "DOS-Box (ruht)" : "Programm";
 }
 
 static const char *state_s(unsigned t)
 {
-    return pr[t].state == 2 ? "wartet" : pr[t].state == 3 ? "Ger\x84t" : "l\x84uft";
+    return pr[t].state == 2 ? "wartet" : pr[t].state == 3 ? "Ger\x84t" :
+           pr[t].state == 4 ? "steht" : "l\x84uft";
 }
 
 /* Zeile fuer Task t in row (80 Zeichen) */
@@ -110,8 +117,10 @@ static unsigned kill_tree(unsigned t)
 {
     unsigned c, r;
     read_all();
-    for (c = 0; c < NT; c++)
-        if (used[c] && pr[c].parent == t && c != t)
+    if (pr[t].kind == 3)                        /* Thread: sein Prozess  */
+        t = pr[t].rsv;
+    for (c = 0; c < NT; c++)                    /* Threads enden mit ihm */
+        if (used[c] && pr[c].parent == t && c != t && pr[c].kind != 3)
             kill_tree(c);
     r = DosProc(PROC_KILL, t, &pr[t]);
     return r;
@@ -143,7 +152,7 @@ static void kill_cmd(char *a)
     for (t = 0; t < NT; t++) {
         char nm[16];
         unsigned i;
-        if (!used[t])
+        if (!used[t] || pr[t].kind == 3)        /* Threads: beim Prozess */
             continue;
         scopy(nm, pr[t].name, sizeof(nm));
         for (i = 0; nm[i] && nm[i] != '.'; i++)

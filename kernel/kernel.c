@@ -319,6 +319,7 @@ static void dmab_free(int t);
 static void bc_flush_some(unsigned max);
 static int blk_eject(int dev);
 static int any_in_op(void);
+static int pin_op(int p, int skip);
 static int others_in_op(void);
 static int in_op(int t);
 static void locks_task_end(int t);
@@ -853,9 +854,11 @@ static unsigned klog_read(unsigned usel, unsigned buf, unsigned len, unsigned po
 #endif
 static char __far *dcwd(int t, int d, int create)
 {
-    char __far *p = MK_FP(TD_SEL(t), TD_DCWD);
+    char __far *p;
     char __far *fr = 0;
     unsigned i;
+    t = PR(t);                              /* gehoert dem Prozess       */
+    p = MK_FP(TD_SEL(t), TD_DCWD);
     if (!subst_sel)
         return 0;
     for (i = 0; i < NDCWD; i++, p += DCWD_SZ) {
@@ -880,7 +883,7 @@ static char __far *dcwd(int t, int d, int create)
 static void dcwd_clear(int t)
 {
     unsigned i;
-    char __far *p = MK_FP(TD_SEL(t), TD_DCWD);
+    char __far *p = MK_FP(TD_SEL(PR(t)), TD_DCWD);
     if (subst_sel)
         for (i = 0; i < NDCWD; i++)
             p[i * DCWD_SZ] = (char)0xFF;
@@ -995,7 +998,11 @@ static int resolve(int t, const char *in, int *drive, char *out)
 static int resolve_v(int t, const char *in, int *drive, char *out)
 {
     const char *p = in, *q;
-    int d = t >= 0 ? task[t].drive : sys_drive, n, k;
+    int d, n, k;
+
+    if (t >= 0)
+        t = PR(t);                          /* Thread: Prozess           */
+    d = t >= 0 ? task[t].drive : sys_drive;
 
     if (p[0] && p[1] == ':') {
         if (up(p[0]) < 'A' || up(p[0]) > 'Z')
@@ -1839,7 +1846,7 @@ static int box_reuse(const char *cmd, int s)
     else
         fscopy(TARGS(y), dc_ar, FAPI_ARGLEN);       /* COMMAND: interaktiv */
     scopy(task[y].name, dc_nm, sizeof(task[y].name));
-    task[y].drive = task[current].drive;
+    task[y].drive = task[PR(current)].drive;
     fscopy(TCWD(y), TCWD(current), IFS_PATHLEN);
     dcwd_copy(y, current);
     std_set(y, current);                /* Umleitung des Aufrufers       */
@@ -1863,7 +1870,7 @@ unsigned env_sel;
 /* Umgebung von t: Systemumgebung (t < 0) im Segment env_sel, sonst im
    Taskbereich (6.5 Stufe 5b) */
 #define ENVP(t) ((t) < 0 ? (char __far *)MK_FP(env_sel, 0) : \
-                           (char __far *)MK_FP(TD_SEL(t), TD_ENV))
+                           (char __far *)MK_FP(TD_SEL(PR(t)), TD_ENV))
 
 /* Laenge des belegten Teils (ohne die abschliessende Null) */
 static unsigned env_used(int t)
@@ -1939,6 +1946,20 @@ static int env_set(int t, const char *entry)
 }
 int __far kf_env_set(const char *e) { return env_set(-1, e); }   /* cfgboot.c */
 
+/* DMABUF + Kontext je Platz (Phase 6), auch fuer Threads */
+static void dmab_new(int t)
+{
+    dmab_np[t] = ctx_pages();
+    dmab_pg[t] = mem_get_low(dmab_np[t]);
+    if (!dmab_pg[t])                            /* ohne Kontext: nur DMABUF */
+        dmab_pg[t] = mem_alloc_low(dmab_np[t] = 1);
+    else {                                      /* eigener FAT-Cache: leer */
+        set_desc(CTXWIN_IDX, PG_LIN(dmab_pg[t]) + DMABUF_SIZE + 1024, 15, ACC_KDATA);
+        zero_seg(CTXWIN, 8);
+        ((int __far *)MK_FP(CTXWIN, 0))[0] = -1;
+    }
+}
+
 /* neuen Task anlegen und laden. Laufwerk und Verzeichnis erbt er von
    'from' (oder A:\ bei from < 0). -> Tasknummer oder -(EXEC_ERR_*)    */
 static void of_ref(int k);
@@ -1947,7 +1968,7 @@ static void of_release(int k);
 static void dcwd_copy(int t, int from)
 {
     if (subst_sel)
-        far_copy(TD_SEL(t), TD_DCWD, TD_SEL(from), TD_DCWD, NDCWD * DCWD_SZ);
+        far_copy(TD_SEL(t), TD_DCWD, TD_SEL(PR(from)), TD_DCWD, NDCWD * DCWD_SZ);
 }
 
 static char tc_path[IFS_PATHLEN], tc_canon[IFS_PATHLEN];  /* Kontext */
@@ -2013,6 +2034,7 @@ static int task_create(const char *cmd, int session, int parent, int from)
         return -EXEC_ERR_NOSLOT;
     if (slot_mem(t))
         return -EXEC_ERR_NOMEM;
+    task[t].proc = (unsigned char)t;            /* eigener Prozess        */
     if (split_cmd(cmd, path, task[t].name, TARGS(t)) ||
         resolve(from, path, &d, canon))
         return -EXEC_ERR_NOTFOUND;
@@ -2032,7 +2054,7 @@ static int task_create(const char *cmd, int session, int parent, int from)
     err = load_program(t, d, canon);
     if (err)
         return -err;
-    task[t].drive = from >= 0 ? task[from].drive : (unsigned char)sys_drive;
+    task[t].drive = from >= 0 ? task[PR(from)].drive : (unsigned char)sys_drive;
     far_copy(TD_SEL(t), TD_ENV, FP_SEG(ENVP(from)), FP_OFF(ENVP(from)), FAPI_ENVSIZE);
     if (from >= 0) {
         fscopy(TCWD(t), TCWD(from), IFS_PATHLEN);
@@ -2059,15 +2081,7 @@ static int task_create(const char *cmd, int session, int parent, int from)
     std_set(t, from);                           /* Standard-Handles erben */
     if (task[t].nocon)
         nocon_std(t);
-    dmab_np[t] = ctx_pages();                   /* DMABUF + Kontext (Phase 6) */
-    dmab_pg[t] = mem_get_low(dmab_np[t]);
-    if (!dmab_pg[t])                            /* ohne Kontext: nur DMABUF */
-        dmab_pg[t] = mem_alloc_low(dmab_np[t] = 1);
-    else {                                      /* eigener FAT-Cache: leer */
-        set_desc(CTXWIN_IDX, PG_LIN(dmab_pg[t]) + DMABUF_SIZE + 1024, 15, ACC_KDATA);
-        zero_seg(CTXWIN, 8);
-        ((int __far *)MK_FP(CTXWIN, 0))[0] = -1;
-    }
+    dmab_new(t);
     if (task[t].v86)                            /* Vollbild, B800 = Puffer;  */
         v86_start(t, task[t].nocon || (from >= 0 && task[from].bg) ? -1 : session);
     task[t].state   = T_READY;
@@ -2077,11 +2091,37 @@ static int task_create(const char *cmd, int session, int parent, int from)
 #undef canon
 
 /* ---- Task-Ende --------------------------------------------------------- */
+/* Thread (6.5 Stufe 6): nur was zum Platz gehoert - LDT, Speicher, Dateien
+   usw. bleiben beim Prozess */
+static void thread_end(int t)
+{
+    int i;
+    fpu_task_end(t);
+    dmab_free(t);
+    locks_task_end(t);
+    ufs_task_end(t);
+    sem_task_end(t);
+    np_task_end(t);
+    for (i = 0; i < NTASK; i++)
+        if (task[i].state != T_FREE && task[i].parent == t)
+            task[i].parent = -1;
+    task[t].state = T_FREE;
+    vio_task_end(task[t].session, t);
+    task[t].proc = (unsigned char)t;
+}
+
 static void task_end(int t)
 {
     unsigned idx;
     int p = task[t].parent, s = task[t].session, i;
 
+    if (ISTHR(t)) {
+        thread_end(t);
+        return;
+    }
+    for (i = 0; i < NTASK; i++)             /* Prozess: erst seine Threads */
+        if (i != t && task[i].state != T_FREE && task[i].proc == (unsigned char)t)
+            thread_end(i);
     if (ISBOX(t))
         park_owner[t] = 0;
     for (i = 0; i < NBOX; i++)              /* geparkte Box des Besitzers */
@@ -2152,6 +2192,20 @@ static void task_end(int t)
         if (i == NTASK)
             vio_close(s);
     }
+}
+
+/* Prozess p beendet sich selbst (DosExit, Ausnahme in einem seiner
+   Threads): andere Threads, die mitten in einer Operation stehen, erst zu
+   Ende kommen lassen, dann alles beenden. Mit Kernelsperre; kehrt nicht
+   zurueck. */
+static void proc_quit(int p)
+{
+    while (pin_op(p, current)) {
+        task[current].wake = 0;
+        schedule_next();
+    }
+    task_end(p);
+    schedule_next();
 }
 
 /* ---- 287 je Task ----------------------------------------------------------
@@ -2251,6 +2305,7 @@ static void do_break(void)
             break;
     if (t == NTASK)
         return;
+    t = PR(t);                                  /* Thread: sein Prozess    */
     if (klock >= 0 || any_in_op()) {            /* Plattenoperation laeuft: */
         kbd_break_req = 1;                      /* spaeter nochmal          */
         return;
@@ -2305,6 +2360,12 @@ int klock = -1;                         /* Inhaber, -1 = frei            */
 unsigned klock_depth;
 static volatile unsigned char run_flag; /* ProcRun hat jemanden geweckt  */
 static volatile unsigned char resched_req;  /* ... beim naechsten FAPI-Ende wechseln */
+/* zuletzt von einem Treiber geweckter Task (ProcRun): kommt beim naechsten
+   Wechsel zuerst dran - sonst wartete ein Plattenauftrag je Sektor, bis
+   alle Rechner ihre ganze Scheibe hatten (XCOPY neben zwei rechnenden
+   Threads: 8 Dateien in 2 Minuten). Wie bei OS/2 und Linux: wer auf E/A
+   gewartet hat, darf zuerst. */
+static volatile signed char run_pref = -1;
 
 static void sched(int keep);
 
@@ -2370,6 +2431,16 @@ static void schedule_next(void)
 static int in_op(int t)                 /* mitten in einer Plattenoperation? */
 {
     return klock == t || (task[t].lock_depth && !task[t].lk_quiet);
+}
+
+/* ein Thread des Prozesses p ausser 'skip' mitten in einer Operation? */
+static int pin_op(int p, int skip)
+{
+    int i;
+    for (i = 0; i < NTASK; i++)
+        if (i != skip && task[i].state != T_FREE && PR(i) == p && in_op(i))
+            return 1;
+    return 0;
 }
 
 static int others_in_op(void)
@@ -2672,8 +2743,13 @@ static void sched_in(int keep)
         vio_flush();                    /* Programm wartet: Bild zeigen  */
         vio_status();
         any = 0;
-        for (n = 1; n <= NTASK; n++) {
-            t = (current + n + NTASK) % NTASK;
+        for (n = 0; n <= NTASK; n++) {
+            if (n == 0) {                       /* zuerst der Geweckte    */
+                if ((t = run_pref) < 0)
+                    continue;
+                run_pref = -1;
+            } else
+                t = (current + n + NTASK) % NTASK;
             tk = &task[t];
             if (tk->state == T_FREE)
                 continue;
@@ -2770,6 +2846,7 @@ unsigned proc_run(unsigned long id)
         if (task[t].state == T_BLOCK && task[t].block_id == id) {
             task[t].block_rc = 0;
             task[t].state = T_READY;
+            run_pref = (signed char)t;
             n++;
         }
     if (kblock_on && kblock_id == id) {
@@ -2848,9 +2925,9 @@ static int in_use(int d, const char *canon, int dirs)
         for (k = 0; k < NTASK; k++)
             if (task[k].state != T_FREE) {
                 char __far *oc;
-                if (task[k].drive == d && TCWD(k)[0] && path_in(TCWD(k), canon))
+                if (task[PR(k)].drive == d && TCWD(k)[0] && path_in(TCWD(k), canon))
                     return 1;
-                if (task[k].drive != d && (oc = dcwd(k, d, 0)) != 0 && oc[0] &&
+                if (task[PR(k)].drive != d && (oc = dcwd(k, d, 0)) != 0 && oc[0] &&
                     path_in(oc, canon))
                     return 1;
             }
@@ -2902,7 +2979,7 @@ static int of_alloc(void)
     for (k = 1; k < NFILE; k++)
         if (!files[k].refs) {
             files[k].refs = 1;
-            files[k].owner = (signed char)current;
+            files[k].owner = (signed char)(current < 0 ? -1 : PR(current));
             files[k].kind = OF_FILE;
             files[k].pos = 0;
             files[k].path[0] = 0;
@@ -2972,7 +3049,7 @@ static void std_set(int t, int from)
     int i;
     for (i = 0; i < 3; i++) {
         of_release(task[t].std[i]);
-        task[t].std[i] = from >= 0 ? task[from].std[i] : CONS;
+        task[t].std[i] = from >= 0 ? task[PR(from)].std[i] : CONS;
         of_ref(task[t].std[i]);
     }
 }
@@ -3090,9 +3167,9 @@ static int dasd_rw(int k, unsigned sel, unsigned off, unsigned len, int write)
 static int h2e(unsigned h)
 {
     if (h < HBASE)
-        return task[current].std[h];
+        return task[PR(current)].std[h];
     h -= HBASE;
-    if (h >= NFILE || !files[h].refs || files[h].owner != current)
+    if (h >= NFILE || !files[h].refs || files[h].owner != PR(current))
         return -1;
     return (int)h;
 }
@@ -3445,6 +3522,96 @@ static unsigned sig_deliver(unsigned r)
     return sig;                                 /* AX = Signal           */
 }
 
+/* Thread im Prozess des Aufrufers (THREAD_CREATE) -> Nummer oder FAPI_* */
+static int sel_ok(int p, unsigned sel, unsigned char want)
+{
+    struct desc __far *d;
+    if ((sel & 7) != 7 || (sel >> 3) >= nldt)
+        return 0;
+    d = LDT(p, sel >> 3);
+    return (d->access & 0x98) == want && (want == 0x98 || (d->access & 2));
+}
+
+static unsigned thread_create(unsigned usel, unsigned off)
+{
+    struct fapi_thread __far *a = MK_FP(usel, off);
+    struct tss386 __far *ts;
+    unsigned short *fr = FRAME(current);
+    unsigned cs, ds, ss;
+    int p = PR(current), t;
+    unsigned char *b;
+
+    if (task[p].v86 || !user_ok(usel, off, sizeof(*a), 0))
+        return FAPI_ERROR;
+    cs = a->cs ? a->cs : fr[11];
+    ds = a->ds ? a->ds : usel;
+    ss = a->ss ? a->ss : ds;
+    if (!sel_ok(p, cs, 0x98) || !sel_ok(p, ds, 0x90) || !sel_ok(p, ss, 0x90))
+        return FAPI_ERROR;
+    if ((t = free_slot(NBOX, ntask)) < 0 || slot_mem(t))
+        return FAPI_ERR_FULL;
+    for (b = (unsigned char *)&task[t]; b < (unsigned char *)&task[t + 1]; b++)
+        *b = 0;
+    task[t].proc = (unsigned char)p;
+    task[t].session = task[p].session;
+    task[t].parent = p;
+    far_copy(KDATA, (unsigned)task[t].name, KDATA, (unsigned)task[p].name,
+             sizeof(task[t].name));
+    task[t].lfn = task[p].lfn;
+    task[t].nocon = task[p].nocon;
+    task[t].bg = task[p].bg;
+    TBORN(t) = get_ticks();
+    dmab_new(t);
+    ts = TSS(t);
+    tss_init(t, paging_cr3());
+    ts->cs = cs;
+    ts->eip = a->ip;
+    ts->ss = ss;
+    ts->esp = a->sp;
+    ts->ds = ts->es = ds;
+    ts->ldt = LDT_SEL(p);
+    ts->eflags = 0x0202;
+    task[t].state = T_READY;
+    return (unsigned)t;
+}
+
+static unsigned thread_fapi(unsigned usel, unsigned op, unsigned a)
+{
+    int t = (int)a;
+    switch (op) {
+    case THREAD_CREATE:
+        return thread_create(usel, a);
+    case THREAD_EXIT:
+        if (!ISTHR(current)) {                  /* erster Thread: Prozess */
+            task[current].rc = (unsigned char)a;
+            proc_quit(current);
+        }
+        task_end(current);
+        schedule_next();
+        return 0;                               /* nie erreicht          */
+    case THREAD_SELF:
+        return (unsigned)current;
+    }
+    if (a >= NTASK || task[t].state == T_FREE || PR(t) != PR(current))
+        return op == THREAD_STATE ? 0 : FAPI_ERROR;
+    switch (op) {
+    case THREAD_STATE:
+        return task[t].state;
+    case THREAD_SUSPEND:
+        if (t == current)
+            return FAPI_ERROR;
+        if (task[t].state != T_READY || in_op(t))
+            return task[t].state == T_SUSP ? 0 : FAPI_ERR_INUSE;
+        task[t].state = T_SUSP;
+        return 0;
+    case THREAD_RESUME:
+        if (task[t].state == T_SUSP)
+            task[t].state = T_READY;
+        return 0;
+    }
+    return FAPI_ERROR;
+}
+
 static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
                            unsigned a3);
 
@@ -3594,9 +3761,9 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         return vio_rows(s);
 
     case FAPI_SHUTDOWNHOLD:                     /* nur waehrend SHUTDOWN */
-        if (!going_down || !(task[current].sig_mask & SIG_SHUTDOWN))
+        if (!going_down || !(task[PR(current)].sig_mask & SIG_SHUTDOWN))
             return FAPI_ERROR;
-        task[current].hold = 1;
+        task[PR(current)].hold = 1;
         vio_focus(s);
         return 0;
 
@@ -3699,7 +3866,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
     case FAPI_GETARGS:
         if (!user_ok(usel, a1, FAPI_ARGLEN, 1))
             return FAPI_ERROR;
-        far_copy(usel, a1, TD_SEL(current), TD_ARGS, FAPI_ARGLEN);
+        far_copy(usel, a1, TD_SEL(PR(current)), TD_ARGS, FAPI_ARGLEN);
         return 0;
 
     case FAPI_OPEN:
@@ -3938,7 +4105,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
                                    sizeof(struct fapi_proc), 1))
                 return FAPI_ERROR;
             proc_fill(t, pi, a1 == PROC_INFO2,
-                      (!task[t].v86 ? 0 : park_owner[t] ? 2 : 1) |
+                      (ISTHR(t) ? 3 : !task[t].v86 ? 0 : park_owner[t] ? 2 : 1) |
                       ((t == current ? PROC_SELF : 0) |
                        (proc_prot(t) ? PROC_PROT : 0)) << 8,
                       nw, t == current ? nw - slice_start : 0);
@@ -3946,9 +4113,10 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         }
         if (a1 != PROC_KILL || task[t].state == T_FREE)
             return FAPI_ERROR;
+        t = PR(t);                              /* Thread: ganzer Prozess */
         if (proc_prot(t))
             return FAPI_ERR_DENIED;
-        if (in_op(t)) {                         /* mitten in einer Platten- */
+        if (pin_op(t, current)) {               /* mitten in einer Platten- */
             task[t].kill_req = 1;               /* operation: danach       */
             return 0;
         }
@@ -3970,7 +4138,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
             if (subst_drv[a1] < 0)
                 return FAPI_ERROR;
             for (k = 0; k < NTASK; k++)
-                if (task[k].state != T_FREE && task[k].drive == a1)
+                if (task[k].state != T_FREE && task[PR(k)].drive == a1)
                     return FAPI_ERR_INUSE;      /* aktuelles Laufwerk    */
             subst_drv[a1] = -1;
             return 0;
@@ -3993,7 +4161,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
             if (join_drv[a1] < 0)
                 return FAPI_ERROR;
             for (k = 0; k < NTASK; k++)         /* steht jemand darin?   */
-                if (task[k].state != T_FREE && join_under(task[k].drive, TCWD(k), a1))
+                if (task[k].state != T_FREE && join_under(task[PR(k)].drive, TCWD(k), a1))
                     return FAPI_ERR_INUSE;
             for (k = 1; k < NFILE; k++)         /* offene Dateien dort?  */
                 if (files[k].refs && (files[k].kind == OF_FILE || files[k].kind == OF_DASD) &&
@@ -4009,7 +4177,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
             if (join_drv[k] == (signed char)a1 || (subst_drv[k] == (signed char)a1))
                 return FAPI_ERR_INUSE;
         for (k = 0; k < NTASK; k++)
-            if (task[k].state != T_FREE && task[k].drive == a1)
+            if (task[k].state != T_FREE && task[PR(k)].drive == a1)
                 return FAPI_ERR_INUSE;          /* aktuelles Laufwerk    */
         for (k = 1; k < NFILE; k++)             /* offene Dateien dort?  */
             if (files[k].refs && (files[k].kind == OF_FILE || files[k].kind == OF_DASD) &&
@@ -4118,8 +4286,8 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
 
     case FAPI_CLOSE:
         if (a1 < HBASE) {                       /* Standard-Handle: wieder Konsole */
-            of_release(task[current].std[a1]);
-            task[current].std[a1] = CONS;
+            of_release(task[PR(current)].std[a1]);
+            task[PR(current)].std[a1] = CONS;
             return 0;
         }
         if ((k = h2e(a1)) < 0)
@@ -4195,7 +4363,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
             for (k = 1; k < NFILE; k++)         /* offene Dateien dort?  */
                 if (files[k].refs && (files[k].kind == OF_FILE || files[k].kind == OF_DASD) &&
                     files[k].f.drive == a1 &&
-                    !((a2 & DRV_OPEN_OWNER) && files[k].owner == current))
+                    !((a2 & DRV_OPEN_OWNER) && files[k].owner == PR(current)))
                     return FAPI_ERR_INUSE;
         }
         k = of_alloc();
@@ -4413,8 +4581,8 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         if (k < 0)
             return FAPI_ERROR;
         of_ref(k);
-        of_release(task[current].std[a2]);
-        task[current].std[a2] = (unsigned char)k;
+        of_release(task[PR(current)].std[a2]);
+        task[PR(current)].std[a2] = (unsigned char)k;
         return 0;
 
     case FAPI_DUP: {
@@ -4494,7 +4662,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
            "\\Neuer Ordner"), verglichen wird ohne Gross/klein */
         if (subst_drv[d] < 0 && canon[1] && namepath_j(d, canon, fi_u.r.real, 0) == 0)
             scopy(canon, fi_u.r.real, IFS_PATHLEN);
-        if (d != task[current].drive) {         /* anderes Laufwerk: merken */
+        if (d != task[PR(current)].drive) {     /* anderes Laufwerk: merken */
             char __far *oc = dcwd(current, d, 1);
             fscopy(oc, (char __far *)(canon[1] ? canon : ""), IFS_PATHLEN);
             return 0;
@@ -4508,7 +4676,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
            und hoechstens 130 Bytes (so stand es bisher in fapi_abi.h) */
         /* CX = Laufwerk + 1 (0 = aktuelles): Verzeichnis dort (CD X:) */
         unsigned n;
-        d = task[current].drive;
+        d = task[PR(current)].drive;
         if (a2 && a2 - 1 != (unsigned)d) {
             char __far *oc;
             d = (int)a2 - 1;
@@ -4550,10 +4718,10 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         if (vol_present(a1) && IS_REM(vol[a1].blk) && !vol[a1].locked &&
             vol_check(a1) && blk_nomedia(vol[a1].blk))
             return FAPI_ERR_NOTREADY;           /* kein ZIP/MO-Medium    */
-        if (a1 != task[current].drive) {        /* Verzeichnisse tauschen */
-            char __far *oc = dcwd(current, task[current].drive, 1);
+        if (a1 != task[PR(current)].drive) {    /* Verzeichnisse tauschen */
+            char __far *oc = dcwd(current, task[PR(current)].drive, 1);
             fscopy(oc, TCWD(current), IFS_PATHLEN);
-            task[current].drive = (unsigned char)a1;
+            task[PR(current)].drive = (unsigned char)a1;
             TCWD(current)[0] = 0;
             if ((oc = dcwd(current, (int)a1, 0)) != 0) {
                 fscopy(TCWD(current), oc, IFS_PATHLEN);
@@ -4565,7 +4733,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         return 0;
 
     case FAPI_QCURDISK:
-        return task[current].drive;
+        return task[PR(current)].drive;
 
     case FAPI_KBDSETLAYOUT: {                   /* -> fehlende Zeichen   */
         int r;
@@ -4648,8 +4816,9 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
     case FAPI_SETSIGHANDLER:
         if (a1 && a1 > sel_limit(USEL(0)))
             return FAPI_ERROR;
-        task[current].sig_tramp = a1;
-        task[current].sig_mask = a1 ? a2 & (SIG_BREAK | SIG_SHUTDOWN) : 0;
+        t = PR(current);                        /* Signale: erster Thread */
+        task[t].sig_tramp = a1;
+        task[t].sig_mask = a1 ? a2 & (SIG_BREAK | SIG_SHUTDOWN) : 0;
         return 0;
 
     case FAPI_SIGRETURN: {
@@ -4756,13 +4925,13 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         vio_title(task[current].session, a1 && buf[0] ? buf : task[current].name);
         return 0;
     case FAPI_GETRES:                           /* Ressource (neload.c)   */
-        return ne_getres(current, a1, a2, a3);
+        return ne_getres(PR(current), a1, a2, a3);
     case FAPI_GETMOD:                           /* DLL-Kennung (neload.c) */
         if (user_str(usel, a1, buf, 16))
             return 0;
-        return ne_getmod(current, buf);
+        return ne_getmod(PR(current), buf);
     case FAPI_SEGCTL:                           /* GUI-Lader (neload.c)   */
-        return ne_segctl(current, a1, a2, a3);
+        return ne_segctl(PR(current), a1, a2, a3);
     case FAPI_MODULE:                           /* DosLoadModule (neload.c) */
         switch (a1) {
         case MODULE_LOAD: {
@@ -4787,13 +4956,13 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
                 if (j > 8 || resolve(current, buf, &d, canon))
                     d = -1, canon[0] = 0;
             }
-            r = ne_modload(current, buf, d, canon, FRAME(current), &h);
+            r = ne_modload(PR(current), buf, d, canon, FRAME(current), &h);
             if (!r)
                 *(unsigned short __far *)MK_FP(usel, a3) = h;
             return r;
         }
         case MODULE_FREE:
-            return ne_modfree(current, a2);
+            return ne_modfree(PR(current), a2);
         case MODULE_PROCADDR: {
             struct fapi_procaddr pa;            /* Kernelstapel (SS = DS) */
             unsigned r;
@@ -4801,13 +4970,13 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
                 return FAPI_ERROR;
             far_copy(KDATA, (unsigned)&pa, usel, a2, sizeof pa);
             pa.name[sizeof pa.name - 1] = 0;
-            r = ne_procaddr(current, &pa);
+            r = ne_procaddr(PR(current), &pa);
             if (!r)
                 far_copy(usel, a2, KDATA, (unsigned)&pa, sizeof pa);
             return r;
         }
         case MODULE_NAME:
-            if (!user_ok(usel, a3, FAPI_PATHLEN, 1) || ne_modname(current, a2, canon))
+            if (!user_ok(usel, a3, FAPI_PATHLEN, 1) || ne_modname(PR(current), a2, canon))
                 return FAPI_ERROR;
             for (t = 0; canon[t] && t < FAPI_PATHLEN - 1; t++)
                 ;
@@ -4863,11 +5032,13 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         sleep_ticks((a1 + 9) / 10);
         return 0;
 
-    case FAPI_EXIT:
-        task[current].rc = (unsigned char)a1;
-        task_end(current);
-        schedule_next();
+    case FAPI_EXIT:                             /* ganzer Prozess         */
+        task[PR(current)].rc = (unsigned char)a1;
+        proc_quit(PR(current));
         return 0;                               /* nie erreicht         */
+
+    case FAPI_THREAD:
+        return thread_fapi(usel, a1, a2);
     }
     return FAPI_ERROR;
 }
@@ -5066,7 +5237,7 @@ int box_ctl(unsigned op, unsigned a)
     case BOX_STDRED: {                  /* prog > datei aus CMD          */
         int m = 0, i;
         for (i = 0; i < 3; i++)
-            if (files[task[current].std[i]].kind != OF_CON)
+            if (files[task[PR(current)].std[i]].kind != OF_CON)
                 m |= 1 << i;
         return m;
     }
@@ -5169,10 +5340,9 @@ void fault(unsigned vec, unsigned err, unsigned cs, unsigned ip)
         /* Fehler in einer Anwendung oder DOS-Box: nur sie beenden */
         tmsg(current, "\n", task[current].name, ": ");
         tmsg(current, exc_name(vec), m, "\nProgramm abgebrochen.\n");
-        RCAB(current) = 0x1FF;
+        RCAB(PR(current)) = 0x1FF;
         klock_enter();                  /* task_end schliesst Dateien    */
-        task_end(current);
-        schedule_next();
+        proc_quit(PR(current));         /* mit allen Threads             */
     }
     scat(kmsg, scat(kmsg, scat(kmsg, 0, "KERNEL PANIC: ", 79), exc_name(vec), 79), m, 79);
     panic(kmsg);
@@ -6048,7 +6218,8 @@ void blk_flush(void)
 extern unsigned sw_buf;
 extern unsigned long sw_bphys;
 void __far kf_klock_enter(void) { klock_enter(); }
-int __far kf_in_op(int t) { return in_op(t); }
+/* Prozess t mitten in einer Operation? (ein Thread ausser dem laufenden) */
+int __far kf_in_op(int t) { return pin_op(t, current); }
 
 /* MSCDEX in der DOS-Box (redir.c): Laufwerk d ein CD-Laufwerk (Blockgroesse
    2048, auch ISO-Loop)? -> Bloecke, 0 = nein */
@@ -6073,11 +6244,10 @@ unsigned long __far kf_cd_blocks(int d)
    eine Ausnahme in Ring 3, auch wenn es im Kernel passiert */
 void __far kf_abort_current(void)
 {
-    int t = current;
+    int t = PR(current);
     RCAB(t) = 0x1FF;
     klock_enter();
-    task_end(t);
-    schedule_next();
+    proc_quit(t);
     halt_forever();
 }
 void __far kf_klock_leave(void) { klock_leave(); }
@@ -6387,7 +6557,8 @@ static unsigned aud_caps(void)
 
 static unsigned aud_fapi(unsigned usel, unsigned fn, unsigned a, unsigned b)
 {
-    int i = aud_find(current), w;
+    int me = PR(current);                       /* Ton gehoert dem Prozess */
+    int i = aud_find(me), w;
     struct aud_req *q;
 
     if (aud_drv < 0)
@@ -6402,7 +6573,7 @@ static unsigned aud_fapi(unsigned usel, unsigned fn, unsigned a, unsigned b)
             return FAPI_ERROR;
         if (fm && !fm_sel && !(fm_sel = kseg_alloc(NFM * 512UL)))
             return FAPI_ERR_FULL;       /* kein Kernelsegment frei        */
-        i = cl_find(fm ? fmc : mdc, current);
+        i = cl_find(fm ? fmc : mdc, me);
         if (i < 0)
             for (i = 0; i < NFM && (fm ? fmc[i].task : mdc[i].task) >= 0; i++)
                 ;
@@ -6412,7 +6583,7 @@ static unsigned aud_fapi(unsigned usel, unsigned fn, unsigned a, unsigned b)
             unsigned char __far *sh = fm_shadow(i);
             for (k = 0; k < 512; k++)
                 sh[k] = (unsigned char)(((k & 0xFF) >= 0x40 && (k & 0xFF) <= 0x55) ? 0x3F : 0);
-            fmc[i].task = (signed char)current;
+            fmc[i].task = (signed char)me;
             fmc[i].seq = ++aud_seq;
             if (fm_cur == i)
                 fm_cur = -1;
@@ -6422,7 +6593,7 @@ static unsigned aud_fapi(unsigned usel, unsigned fn, unsigned a, unsigned b)
                 mdc[i].vol[k] = 100;
             }
             mdc[i].rs = 0;
-            mdc[i].task = (signed char)current;
+            mdc[i].task = (signed char)me;
             mdc[i].seq = ++aud_seq;
             if (md_cur == i)
                 md_cur = -1;
@@ -6432,7 +6603,7 @@ static unsigned aud_fapi(unsigned usel, unsigned fn, unsigned a, unsigned b)
     case AUD_FMWRITE: {
         struct fapi_fmreg __far *f = MK_FP(usel, a);
         unsigned k;
-        i = cl_find(fmc, current);
+        i = cl_find(fmc, me);
         if (i < 0 || b > 512 || !user_ok(usel, a, b * sizeof(*f), 0))
             return FAPI_ERROR;
         for (k = 0; k < b; k++)
@@ -6454,7 +6625,7 @@ static unsigned aud_fapi(unsigned usel, unsigned fn, unsigned a, unsigned b)
     case AUD_MIDIWRITE: {
         unsigned char __far *m = MK_FP(usel, a);
         unsigned k;
-        i = cl_find(mdc, current);
+        i = cl_find(mdc, me);
         if (i < 0 || !user_ok(usel, a, b, 0))
             return FAPI_ERROR;
         for (k = 0; k < b; k++)
@@ -6476,7 +6647,7 @@ static unsigned aud_fapi(unsigned usel, unsigned fn, unsigned a, unsigned b)
     case AUD_FMCLOSE:
     case AUD_MIDICLOSE: {
         int fm = fn == AUD_FMCLOSE;
-        i = cl_find(fm ? fmc : mdc, current);
+        i = cl_find(fm ? fmc : mdc, me);
         if (i < 0)
             return FAPI_ERROR;
         if (fm) {
@@ -6521,7 +6692,7 @@ static unsigned aud_fapi(unsigned usel, unsigned fn, unsigned a, unsigned b)
         aud[i].bits = f->bits;
         aud[i].bpt = (f->rate / 100) * bytes;
         aud[i].seq = ++aud_seq;
-        aud[i].task = (signed char)current;
+        aud[i].task = (signed char)me;
         return 0;
     }
     case AUD_WRITE:
@@ -7118,7 +7289,7 @@ static unsigned drives_busy(unsigned long m, int d)
                  : (m >> files[k].f.drive) & 1))
             return FAPI_ERR_INUSE;
     for (k = 0; k < NTASK; k++)
-        if (task[k].state != T_FREE && ((m >> task[k].drive) & 1))
+        if (task[k].state != T_FREE && ((m >> task[PR(k)].drive) & 1))
             return FAPI_ERR_INUSE;
     for (x = 0; x < NDRIVE; x++)
         if ((subst_drv[x] >= 0 && ((m >> subst_drv[x]) & 1)) ||
@@ -7770,8 +7941,10 @@ static void ldt_init(void)
     td_np = (unsigned char)PAGES((unsigned long)TD_LDT + NLDT * 8);
     if (!(td_zero = mem_alloc(1)))
         pn_i(ks_64);
-    for (i = 0; i < NTASK; i++)
+    for (i = 0; i < NTASK; i++) {
         set_desc(TD_IDX(i), PG_LIN(td_zero), 4095, ACC_KDATA);
+        task[i].proc = (unsigned char)i;    /* jeder Platz sein Prozess  */
+    }
     zero_seg(TD_SEL(0), 2048);
 }
 
