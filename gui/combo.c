@@ -271,6 +271,14 @@ LONG FAR PASCAL combo_proc(HWND h, WORD m, WORD wp, DWORD lp)
     if (!c)
         return DefWindowProc(h, m, wp, lp);
     switch (m) {
+    case WM_SIZE:                               /* MoveWindow mit voller Hoehe: */
+        if (c->kind != 1 && HIWORD(lp) > FLD_H) {   /* wie Windows = Hoehe der  */
+            short cy = (short)HIWORD(lp);           /* Klappliste, das Fenster  */
+            c->droph = cy - FLD_H > 2 * FONT_H ? cy - FLD_H : 6 * FONT_H + 4;
+            w->wr.bottom = w->wr.top + FLD_H;       /* bleibt das Feld           */
+            w->cr.bottom = w->cr.top + FLD_H;
+        }
+        return 0;
     case WM_DESTROY:
         if (c->kind != 1 && wptr(c->lb))
             DestroyWindow(c->lb);               /* Popup gehoert uns      */

@@ -1064,3 +1064,19 @@ Vor Stufe 0 klären, noch nicht entschieden:
    nötig – er sitzt im GUI-Prozess, nicht im Kernel.
 7. Strg+Esc für die Fensterliste ist im Kernel frei (Alt+Esc und
    Strg+Umschalt+Esc belegt).
+
+## Fehler aus dem Test von 6.5 (01.12.2026)
+
+- Solitär (SOL.EXE) startet: Zeitgeber-Rückrufe (TimerProc über
+  DispatchMessage) bekamen 4 statt 5 Worte – die Zeit ist ein DWORD;
+  danach sprang die GUI ins Leere (#GP in gcrt.asm beim RETF). Neu in GDI:
+  GetDCOrg (79), LineDDA (100), PtVisible (103). In QEMU geprüft.
+- Klappfelder: MoveWindow mit voller Höhe gilt wie bei Windows als Höhe der
+  Klappliste, das Fenster bleibt so hoch wie das Feld (in „Dateien“ klappte
+  die Liste 160 Punkte zu tief auf).
+- send_msg: wer auf eine Antwort wartet, bearbeitet derweil an ihn gesendete
+  Nachrichten (wie Windows – sonst hängen zwei Tasks, die sich gegenseitig
+  senden); an beendete Tasks wird nichts mehr gesendet (ExitWindows hing beim
+  Abbau ihrer Fenster). Offen: PROGMAN beenden neben „Programme“
+  (ExitWindows scheitert, Warteschlange des Kunden voll), Write im
+  Öffnen-Dialog.

@@ -682,15 +682,29 @@ long send_msg(HWND h, WORD m, WORD wp, DWORD lp)
         post_msg(h, m, wp, lp);
         return 0;
     }
-    /* anderer Task: ueber die Hauptschleife */
-    while (wt[o].sent)
-        task_yield_to_main();
+    if (wt[o].state == WT_DEAD)         /* Task beendet (ExitWindows,     */
+        return 0;                       /* Abbau seiner Fenster): niemand */
+                                        /* bearbeitet das mehr            */
+    /* anderer Task: ueber die Hauptschleife. Wer wartet, bearbeitet wie
+       unter Windows derweil an ihn gesendete Nachrichten - sonst haengen
+       zwei Tasks, die sich gegenseitig etwas senden (Write und der
+       Vertreter eines FX-Programms) */
+    while (wt[o].sent) {
+        if (wt[t].sent == 1)
+            process_sent(t);
+        else
+            task_yield_to_main();
+    }
     wt[o].sent = 1;
     wt[o].s_hwnd = h; wt[o].s_msg = m; wt[o].s_wp = wp; wt[o].s_lp = lp;
     wt[o].s_from = t;
     wt[t].wait_reply = 1;
-    while (wt[o].sent == 1 && wt[o].used)
-        task_yield_to_main();
+    while (wt[o].sent == 1 && wt[o].used && wt[o].state != WT_DEAD) {
+        if (wt[t].sent == 1)
+            process_sent(t);
+        else
+            task_yield_to_main();
+    }
     wt[t].wait_reply = 0;
     wt[o].sent = 0;
     return wt[o].s_res;
@@ -2097,9 +2111,12 @@ LONG API DispatchMessage(const MSG FAR *m)
     struct wnd *w;
     if (m->message == WM_TIMER && m->lParam) {
         pq_words[0] = m->hwnd; pq_words[1] = m->message; pq_words[2] = m->wParam;
-        pq_words[3] = 0; pq_words[4] = LOWORD(ticks() * 10);
+        {   /* TimerProc(HWND, UINT, UINT, DWORD Zeit): 5 Worte (Pascal) */
+            DWORD ms = ticks() * 10;
+            pq_words[3] = HIWORD(ms); pq_words[4] = LOWORD(ms);
+        }
         w = wptr(m->hwnd);
-        return call16((void FAR *)m->lParam, w ? w->hinst : wt[cur_task].hinst, 4, pq_words);
+        return call16((void FAR *)m->lParam, w ? w->hinst : wt[cur_task].hinst, 5, pq_words);
     }
     w = wptr(m->hwnd);
     if (!w)
