@@ -170,7 +170,7 @@ void  full_path(LPCSTR n, LPSTR out, WORD max);
 /* ---- GDI (gdi.c) ---- */
 #define SCR_W   640
 #define SCR_H   480
-void gdi_init(void);
+int  gdi_init(void);
 void gdi_done(void);
 void gdi_flush(void);                            /* Schatten -> Karte  */
 void gdi_cursor(short x, short y);

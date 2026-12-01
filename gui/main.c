@@ -260,7 +260,10 @@ void gui_main(void)
     while (*p == ' ')
         p++;
     krnl_init();
-    gdi_init();
+    if (gdi_init()) {
+        puts("GUI: zu wenig Speicher f\x81r die Grafik\r\n");
+        DosExit(8);
+    }
     user_init();
     t = task_start(prog, p, 1);
     if (t == 2 && !fstrchr_(prog, '\\') && !fstrchr_(prog, ':'))

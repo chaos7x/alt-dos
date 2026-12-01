@@ -242,9 +242,24 @@ der Mindestgröße 256 KB frei) – jeder FAT- und Verzeichniszugriff geht
 an die Platte, die Kopien in den Boxen kriechen (nach 15 min ~120 von
 197 Dateien). Eine feste Untergrenze im Cache allein half nicht. Unter
 der Untergrenze 4 MB/zwei Boxen, nicht dringend. Ebenso älter: GUI.EXE
-bricht bei 4 MB neben zwei Boxen manchmal mit #GP bei 001F:0315
-(Fehlercode FFFCh) ab – auch ohne die Ladersperre; vermutlich die kleine
-LDT (64 Einträge unter 3,5 MB) gegen die DLL-Selektoren von oben.
+brach bei 4 MB neben zwei Boxen mit #GP bei 001F:0315 (Fehlercode FFFCh)
+ab – behoben (01.12.2026): `VioSetGfx(12h)` holte den Sicherungspuffer
+per `mem_alloc` ohne Auslagern und scheiterte, `VioGetPhysBuf` meldete
+FFFFh, GUI.EXE nahm das als Selektor (`fmemcpy` in main.c). Jetzt läuft
+das Einschalten der Grafik mit Kernelsperre (`fapi_nolock` nur noch bei
+Modus 0) und holt den Puffer über `kf_mem_get` (auslagern, Segmente
+verschieben …); Box-Rohgrafik bleibt ohne Sperre bei `mem_alloc`. GUI.EXE
+prüft beides und endet sonst mit „zu wenig Speicher für die Grafik“.
+Geprüft in QEMU: 4 MB, zwei Boxen mit XCOPY + eine GUI läuft, zwei GUIs:
+die zweite endet ohne #GP (alter Stand: #GP); 16 MB zwei GUIs.
+
+Cache-Untergrenze (01.12.2026, verworfen): mit 128 KB Untergrenze in
+`bc_reclaim` (nur mit Auslagerungsdatei) lief der Test 3 MB/vier Boxen
+in 86–266 s statt über 10 min, aber die erste Box brach jedes Mal mit
+„FreeCOM: XMSSwap-In: Memory allocation error“ ab – auch wenn die Grenze
+nur für Anforderungen galt, die danach noch auslagern können. Nur
+schneller nachwachsen (unter der Mindestgröße ab 80 statt 272 KB frei)
+brachte nichts: es sind dauerhaft unter 80 KB frei. Offen.
 
 ## Start des Taskwechsels (vorgemerkt 24.11.2026)
 

@@ -2173,7 +2173,11 @@ unlesbare FAT 1), der Rest war schon gelöst oder passte nicht.
   DLLs ohne Benutzer erst nach dem Laden frei). Verworfen: Laufwerks-
   sperre sofort weiterreichen (47 statt 43 s). Bleibt: DEVLOAD,
   Taskende, Auslagerung. Gefunden (älter, offen): Cache fällt bei 3 MB
-  mit vier Boxen auf 0 und wächst nie wieder. Testfalle: vor jedem
+  mit vier Boxen auf 0 und wächst nie wieder (Untergrenze versucht und
+  verworfen: FreeCOM-XMS-Auslagerung in der Box scheiterte, BIGLOCK.md).
+  Behoben (01.12.2026): GUI.EXE-#GP bei 4 MB neben Boxen – VioSetGfx holt
+  den Grafikpuffer jetzt mit Kernelsperre über mem_get (Auslagern), GUI.EXE
+  prüft VioSetGfx/VioGetPhysBuf; geprüft QEMU. Testfalle: vor jedem
   QEMU-Lauf alte Instanzen beenden (`pkill -9 -f qemu-system`) – eine
   hängengebliebene hielt die Platte gesperrt und schrieb ins selbe
   Port-E9h-Protokoll (Messungen verfälscht).

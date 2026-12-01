@@ -3394,7 +3394,7 @@ static int fapi_nolock(unsigned fn, unsigned a1)
     case FAPI_SIGRETURN: case FAPI_YIELD: case FAPI_SLEEP:
     case FAPI_SHUTDOWNHOLD: case FAPI_MOUOPEN: case FAPI_MOUREADEVENT:
     case FAPI_MOUSHOWPTR: case FAPI_CLIPPUT: case FAPI_CLIPGET:
-    case FAPI_VIOGETBUF: case FAPI_VIOSHOWBUF: case FAPI_VIOSETGFX:
+    case FAPI_VIOGETBUF: case FAPI_VIOSHOWBUF:
     case FAPI_VIOGETPHYSBUF: case FAPI_VIOSETPAL: case FAPI_VIOSETPLANE:
     case FAPI_VIOSETPAGE: case FAPI_AUDIO:     /* Ton wartet auf die Karte */
     case FAPI_QTICKS: case FAPI_NET:          /* Netz: eigene Sperren  */
@@ -3407,6 +3407,8 @@ static int fapi_nolock(unsigned fn, unsigned a1)
        Task mitten in einer Operation dafuer seinen Stand tauschen muss */
     case FAPI_QHANDTYPE: case FAPI_SEEK: case FAPI_DUP: case FAPI_CACHEINFO:
         return 1;
+    case FAPI_VIOSETGFX:                        /* einschalten holt den Puffer */
+        return a1 == 0;                         /* ueber mem_get (Auslagern) */
     case FAPI_READ:
     case FAPI_WRITE:
         k = h2e(a1);

@@ -896,6 +896,8 @@ static void def_palette(unsigned char __far *p)
 }
 
 /* VioSetGfx: mode 13h = Grafik, 0 = zurueck auf Text. 0 = ok, -1 Fehler */
+pg_t __far kf_mem_get(unsigned n);         /* kernel.c: mit Auslagern */
+
 int __far vio_setgfx(int s, int t, unsigned mode)
 {
     unsigned short w[8];
@@ -924,7 +926,10 @@ int __far vio_setgfx(int s, int t, unsigned mode)
     if (ses[s].gfx && ses[s].gfx != mode)   /* anderer Modus: neu       */
         vio_setgfx(s, t, 0);
     if (!ses[s].gfx) {
-        ses[s].gfx_save = mem_alloc(GFX_UNITS(mode));
+        /* FAPI (mit Kernelsperre): notfalls auslagern - sonst scheiterte
+           die GUI bei 4 MB neben zwei Boxen; Box (ohne Sperre): nur frei */
+        ses[s].gfx_save = mode == RAWGFX ? mem_alloc(GFX_UNITS(mode)) :
+                                           kf_mem_get(GFX_UNITS(mode));
         if (!ses[s].gfx_save && mode != RAWGFX)
             return -1;                      /* Rohgrafik (Box) auch ohne:
                                                Puffer erst beim Wegschalten

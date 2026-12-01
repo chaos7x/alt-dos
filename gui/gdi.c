@@ -1658,20 +1658,28 @@ static void font_load(void)
     pw_calc();
 }
 
-void gdi_init(void)
+/* 0 = ok; -1 = kein Speicher fuer Schattenbild oder Grafik (vorher lief
+   die GUI dann mit FFFFh als Selektor weiter und brach mit #GP ab) */
+int gdi_init(void)
 {
     int p;
     static BYTE pal[16 * 3];
     for (p = 0; p < 4; p++)
-        pl[p] = seg_new(38400U);
+        if ((pl[p] = seg_new(38400U)) == 0)
+            return -1;
     for (p = 0; p < 16; p++) {
         pal[p * 3] = (BYTE)((vga_rgb[p] & 0xFF) >> 2);
         pal[p * 3 + 1] = (BYTE)(((vga_rgb[p] >> 8) & 0xFF) >> 2);
         pal[p * 3 + 2] = (BYTE)(((vga_rgb[p] >> 16) & 0xFF) >> 2);
     }
     font_load();
-    VioSetGfx(0x12);
+    if (FAPI_FAILED(VioSetGfx(0x12)))
+        return -1;
     phys = VioGetPhysBuf();
+    if (FAPI_FAILED(phys)) {
+        VioSetGfx(0);
+        return -1;
+    }
     VioSetPal(0, 16, pal);
     /* Bestand der Objekte (GetStockObject) */
     ob[0].type = OB_BRUSH; ob[0].color = 0xFFFFFFUL;
@@ -1701,6 +1709,7 @@ void gdi_init(void)
     MouShowPtr(0);
     gdi_cursor(SCR_W / 2, SCR_H / 2);
     dx1 = -1;
+    return 0;
 }
 
 void gdi_done(void)
