@@ -2634,7 +2634,8 @@ unlesbare FAT 1), der Rest war schon gelöst oder passte nicht.
   `docs/GUI-NATIV.md`); Symbole `tools/mkicons.py` -> \DOS\GUI (build.sh
   `HDGUI3`). Testfalle: QEMU hart beenden verliert GUI.LOG und INI
   (Plattencache) – zum Prüfen die Oberfläche über das Menü beenden.
-  „Dateien“ erledigt (`apps/task_dateien.c`). Testfalle: QEMU-sendkey mit
+  „Dateien“ und „Notizen“ erledigt (`apps/task_dateien.c`,
+  `apps/task_notizen.c`). Testfalle: QEMU-sendkey mit
   deutscher Belegung – `:` = shift-dot, `\` = alt_r-minus.
 - **Auslagerungsdatei Teil 1 erledigt** (Entscheidung des Nutzers,
   15.11.2026: gehört in 6.1, vor DoubleSpace – „fällt auf bei den kleinen

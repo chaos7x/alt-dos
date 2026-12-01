@@ -915,3 +915,76 @@ BOOL GuiInputBox(HWND owner, const char *title, const char *label, char *buf, sh
     DlgItem(&d, 119, 42, 50, 14, IDCANCEL, BS_PUSHBUTTON | WS_TABSTOP, "BUTTON", "Abbrechen");
     return GuiDialogBox(t, d.n, owner, ib_proc, 0) == IDOK;
 }
+
+/* ---- Text in Stuecken, Datei-Dialoge ----------------------------------- */
+WORD GuiGetTextPart(HWND h, WORD off, char *buf, WORD n)
+{
+    WORD o, r;
+    if (n > 8192) n = 8192;
+    CALL(GnGetText); gw(h); gw(off); o = gbuf(n); gw(n);
+    r = RW();
+    out(buf, o, r);
+    return r;
+}
+
+/* Oeffnen/Speichern unter (Standarddialoge des Kerns). filter wie
+   "Texte|*.TXT|Alle Dateien|*.*", file: Vorgabe und Ergebnis (ANSI) */
+BOOL GuiFileDialog(HWND owner, BOOL save, const char *title, const char *filter,
+                   char *file, WORD n)
+{
+    WORD o, fo, i, nf;
+    BYTE __far *c;
+    BYTE __far *p;
+    if (n > 260) n = 260;
+    if (save) CALL(GetSaveFileName); else CALL(GetOpenFileName);
+    o = gbuf(72);
+    c = FP(o);
+    for (i = 0; i < 72; i++)
+        c[i] = 0;
+    *(DWORD __far *)c = 72;
+    *(WORD __far *)(c + 4) = owner;
+    *(WORD __far *)(c + 6) = hinst;
+    nf = slen(filter);                          /* Filter: | -> 0, 00 am Ende */
+    p = FP(fd);
+    for (i = 0; i < nf; i++)
+        p[i] = filter[i] == '|' ? 0 : (BYTE)filter[i];
+    p[nf] = 0;
+    p[nf + 1] = 0;
+    *(DWORD __far *)(c + 8) = ((DWORD)ssel << 16) | fd;
+    fd = (fd + nf + 3) & ~1u;
+    *(DWORD __far *)(c + 20) = 1;               /* erster Filter           */
+    {                                           /* Pfad: Startverzeichnis  */
+        WORD k, cut = 0, dl;
+        for (k = 0; file[k]; k++)
+            if (file[k] == '\\' || file[k] == ':')
+                cut = k + 1;
+        if (cut) {
+            dl = cut > 3 && file[cut - 1] == '\\' ? cut - 1 : cut;   /* C:\DEMO */
+            p = FP(fd);
+            for (k = 0; k < dl; k++)
+                p[k] = file[k];
+            p[dl] = 0;
+            *(DWORD __far *)(c + 40) = ((DWORD)ssel << 16) | fd;
+            fd = (fd + dl + 2) & ~1u;
+        }
+        fo = fd;                                /* nur der Name ins Feld   */
+        for (k = 0; file[cut + k]; k++)
+            FP(fd)[k] = file[cut + k];
+        FP(fd)[k] = 0;
+    }
+    *(DWORD __far *)(c + 24) = ((DWORD)ssel << 16) | fd;
+    *(DWORD __far *)(c + 28) = n;
+    fd = (fd + n + 1) & ~1u;
+    if (title) {
+        WORD k = slen(title) + 1;
+        fcpy(FP(fd), (const BYTE __far *)title, k);
+        *(DWORD __far *)(c + 44) = ((DWORD)ssel << 16) | fd;
+        fd = (fd + k + 1) & ~1u;
+    }
+    *(DWORD __far *)(c + 48) = save ? 0x0806UL : 0x1804UL;  /* HIDEREADONLY, ... */
+    if (!RW())
+        return 0;
+    out(file, fo, n);
+    file[n - 1] = 0;
+    return 1;
+}

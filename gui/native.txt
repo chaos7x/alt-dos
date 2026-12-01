@@ -143,3 +143,5 @@ GetWindowsDirectory
 GetClassName
 IsWindowEnabled
 OpenIcon
+# Editor (01.12.2026)
+GnGetText

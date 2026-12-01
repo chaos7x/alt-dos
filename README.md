@@ -150,6 +150,12 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   NOTIZEN), Kopieren und Verschieben (auch ganze Bäume), Umbenennen,
   Löschen (Entf, auch Bäume), Ordner anlegen, F5 aktualisiert, Tab
   wechselt zwischen den Listen
+- „Notizen“ (`NOTIZEN.EXE`, 6.5, eigener Entwurf, FX-Prozess): Texteditor
+  auf dem EDIT-Feld des Kerns (bis 60 KB), Öffnen/Speichern (unter) über
+  die Standarddialoge, Rückgängig, Zwischenablage, Alles markieren,
+  Suchen/Weitersuchen (F3), Zeichensatz DOS (Codepage, Vorgabe) oder
+  Windows (ANSI), LF-Dateien werden beim Laden zu CR LF, Nachfrage bei
+  Änderungen (auch beim Beenden der Oberfläche)
 - IFS-Schicht; FAT12 und FAT16 stecken wie bei OS/2 fest im Kernel, mit
   Unterverzeichnissen, Partitionstabelle und 32-Bit-Sektornummern
 - Schreiben auf FAT12/16 (Diskette, IDE, SCSI): anlegen, schreiben,

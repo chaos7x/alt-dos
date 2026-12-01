@@ -20,6 +20,7 @@ extern const unsigned gnat_n;
 long __cdecl call16a(void FAR *fn, WORD ds, WORD nw, WORD *w);
 void user_sent(int t);
 short API DialogBoxIndirectParam(WORD hinst, WORD tpl, HWND owner, DWORD proc, DWORD param);
+LONG API SendMessage(HWND h, WORD m, WORD wp, DWORD lp);
 
 #define PX_STK   12288u                 /* Stapel eines Vertreters       */
 #define NMB      8                      /* Briefkasten                   */
@@ -461,6 +462,21 @@ short API GnDialogBox(WORD hinst, const BYTE FAR *tpl, WORD len, HWND owner,
     return r;
 }
 
+/* Text eines Fensters ab off, hoechstens n Byte (Editor: WM_GETTEXT gibt
+   nur alles auf einmal, das passt nicht durch das gemeinsame Segment)
+   -> Byte kopiert */
+WORD API GnGetText(HWND h, WORD off, LPSTR buf, WORD n)
+{
+    WORD len = (WORD)SendMessage(h, 0x000E, 0, 0), s, k;   /* GETTEXTLENGTH */
+    if (off >= len || !n || !(s = seg_new(len + 1)))
+        return 0;
+    SendMessage(h, 0x000D, len + 1, (DWORD)MKFP(s, 0));     /* GETTEXT */
+    k = len - off < n ? len - off : n;
+    fmemcpy(buf, MKFP(s, off), k);
+    seg_del(s);
+    return k;
+}
+
 /* ---- FX-Programme starten --------------------------------------------- */
 static char fx_path[FAPI_PATHLEN];
 static BYTE fx_buf[64];
@@ -472,6 +488,8 @@ int fx_kind(LPCSTR path)
     WORD h, n;
     int k = 0;
     fstrncpy(fx_path, path, sizeof(fx_path));
+    for (n = 0; fx_path[n]; n++)                /* ANSI -> OEM (FAPI)   */
+        fx_path[n] = ansi2oem((BYTE)fx_path[n]);
     h = DosOpen(fx_path);
     if (FAPI_FAILED(h))
         return -1;
@@ -508,6 +526,8 @@ int fx_start(LPCSTR path, LPCSTR args)
         n += a;
     }
     fx_cmd[n] = 0;
+    for (a = 0; a < n; a++)                     /* WinExec kommt ANSI   */
+        fx_cmd[a] = ansi2oem((BYTE)fx_cmd[a]);
     if (FAPI_FAILED(DosExecPgm(fx_cmd, k == 2 ? EXEC_DETACH : EXEC_ASYNC)))
         return 2;
     if (k == 2) {

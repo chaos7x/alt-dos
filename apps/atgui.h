@@ -186,6 +186,13 @@ typedef struct { POINT ptReserved, ptMaxSize, ptMaxPosition, ptMinTrackSize,
 #define EM_SETMODIFY (WM_USER + 9)
 #define EM_LIMITTEXT (WM_USER + 21)
 #define EM_UNDO (WM_USER + 23)
+#define EM_CANUNDO (WM_USER + 22)
+#define EM_EMPTYUNDOBUFFER (WM_USER + 29)
+#define EM_LINEFROMCHAR (WM_USER + 25)
+#define EM_LINEINDEX (WM_USER + 11)
+#define EM_GETLINECOUNT (WM_USER + 10)
+#define EM_SETREADONLY (WM_USER + 31)
+#define WM_UNDO 0x0304
 #define LB_ADDSTRING (WM_USER + 1)
 #define LB_INSERTSTRING (WM_USER + 2)
 #define LB_DELETESTRING (WM_USER + 3)
@@ -297,6 +304,9 @@ typedef struct { POINT ptReserved, ptMaxSize, ptMaxPosition, ptMinTrackSize,
 #define VK_DOWN 0x28
 #define VK_DELETE 0x2E
 #define VK_F1 0x70
+#define VK_F2 0x71
+#define VK_F3 0x72
+#define VK_F4 0x73
 #define VK_F5 0x74
 #define VK_F6 0x75
 
@@ -476,6 +486,13 @@ BOOL  GuiOpenIcon(HWND h);
 #define WM_MDIRESTORE 0x0223
 #define WM_MDINEXT 0x0224
 #define WM_ENDSESSION 0x0016
+
+/* Text eines Fensters ab off holen (grosse EDIT-Felder) -> Byte */
+WORD  GuiGetTextPart(HWND h, WORD off, char *buf, WORD n);
+/* Oeffnen-/Speichern-Dialog: filter "Texte|*.TXT|Alle|*.*", file Vorgabe
+   und Ergebnis (ANSI, voller Pfad) */
+BOOL  GuiFileDialog(HWND owner, BOOL save, const char *title, const char *filter,
+                    char *file, WORD n);
 
 /* Text abfragen: buf ist Vorgabe und Ergebnis (ANSI), 1 = OK */
 BOOL  GuiInputBox(HWND owner, const char *title, const char *label, char *buf, short n);

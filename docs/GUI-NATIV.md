@@ -138,6 +138,25 @@ Geprüft in QEMU: Anzeige, Laufwerkswechsel auf das leere CD-Laufwerk
 kopieren, Umbenennen auf „Mein Protokoll.log“, Ordner mit Unterordner und
 Dateien löschen; fsck sauber.
 
+## Notizen (NOTIZEN.EXE)
+
+Eigener Entwurf auf dem EDIT-Feld des Kerns (Text in der lokalen Halde des
+Vertreters, Grenze 60 KB). Laden: 4-KB-Stücke, LF -> CR LF, ^Z beendet,
+OEM -> ANSI (Zeichensatz DOS, Vorgabe), per EM_REPLACESEL angehängt; zu
+große Dateien nur bis 60 KB und dann schreibgeschützt. Speichern über
+`GnGetText` (neu im Server: WM_GETTEXT in ein eigenes Segment, davon ein
+Stück – WM_GETTEXT allein passte nicht durch das gemeinsame Segment) und
+ANSI -> OEM. Öffnen/Speichern unter über `GuiFileDialog` (OPENFILENAME im
+gemeinsamen Segment; Verzeichnis der Datei als Startverzeichnis). Suchen
+ohne Groß/klein über alle Stücke mit Überlappung.
+
+WinExec rechnet seit Notizen die Befehlszeile von ANSI nach OEM um, bevor
+sie ans FAPI geht (Pfade mit Umlauten von „Dateien“).
+
+Geprüft in QEMU: Datei mit CP437-Umlauten und LF-Zeile laden, tippen,
+Suchen (Fund markiert), Speichern (Bytes wieder CP437, CR LF), Speichern
+unter neben die Datei.
+
 ## Grenzen
 
 - Ein Thread je Kunde spricht mit der Oberfläche.
