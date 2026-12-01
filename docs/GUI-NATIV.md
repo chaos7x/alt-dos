@@ -157,6 +157,23 @@ Geprüft in QEMU: Datei mit CP437-Umlauten und LF-Zeile laden, tippen,
 Suchen (Fund markiert), Speichern (Bytes wieder CP437, CR LF), Speichern
 unter neben die Datei.
 
+## Uhr, Rechner, Systeminfo
+
+- UHR: Zifferblatt, Zeiger über eine Sinustabelle (×127, alles 16 Bit),
+  gezeichnet in einen Speicher-DC und mit BitBlt kopiert. Das FAPI hat nur
+  die FAT-Zeit (2 s); die Uhr zählt mit DosQTicks weiter und gleicht sich
+  bei jeder neuen FAT-Zeit ab. Wochentag nach Zeller.
+- RECHNER: Zahlen als 36 Dezimalziffern, 12 hinter dem Komma (Addition,
+  Subtraktion, Multiplikation mit Rundung, Division Stelle für Stelle) –
+  kein Gleitkomma, weil Programme kein Laufzeitsystem haben und nicht
+  jeder Rechner einen Koprozessor. Tasten: Ziffern, + - * /, Eingabe/=,
+  Esc = C, Entf = CE, Rücktaste, Komma oder Punkt.
+- SYSINFO: DosGetVersion, DosSysInfo, DosMemInfo, DosProc (Programme,
+  Laufzeit aus `now`), DosFreeSpaceKB.
+
+Geprüft in QEMU: Uhr läuft sekundengenau weiter, Rechner 12+30=42, −7=35,
+/3=11,666666666666, Systeminfo mit allen Zeilen.
+
 ## Grenzen
 
 - Ein Thread je Kunde spricht mit der Oberfläche.

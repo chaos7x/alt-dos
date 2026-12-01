@@ -156,6 +156,11 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   Suchen/Weitersuchen (F3), Zeichensatz DOS (Codepage, Vorgabe) oder
   Windows (ANSI), LF-Dateien werden beim Laden zu CR LF, Nachfrage bei
   Änderungen (auch beim Beenden der Oberfläche)
+- Uhr, Rechner, Systeminfo (`UHR.EXE`, `RECHNER.EXE`, `SYSINFO.EXE`, 6.5,
+  eigene Entwürfe, FX-Prozesse): Zifferblatt mit drei Zeigern und Datum
+  (ohne Flackern über ein Speicherbild), Taschenrechner mit Dezimal-
+  arithmetik ohne Gleitkomma (36 Stellen, 12 hinter dem Komma; Maus und
+  Tastatur), Systemangaben alle 2 s neu
 - IFS-Schicht; FAT12 und FAT16 stecken wie bei OS/2 fest im Kernel, mit
   Unterverzeichnissen, Partitionstabelle und 32-Bit-Sektornummern
 - Schreiben auf FAT12/16 (Diskette, IDE, SCSI): anlegen, schreiben,
