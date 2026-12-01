@@ -18,7 +18,7 @@
 #include "fapi.h"
 #include "util.h"
 
-#define NT      32                      /* Plaetze (NTASK im Kernel; ein aelterer
+#define NT      96                      /* Plaetze (NTASK im Kernel; ein aelterer
                                            Kernel meldet ab 8 Fehler)     */
 
 static struct fapi_proc pr[NT];

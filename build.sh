@@ -173,6 +173,12 @@ if code > 65520:
     sys.exit('FEHLER: erstes Kernel-Codesegment %d Bytes ueber 65520 (start.asm rundet auf 16)' % code)
 if code > 65536 or c2[1] > 65536 or c3[1] > 65536 or c4[1] > 65536 or ci[1] > 65536 or data > 65536:
     sys.exit('FEHLER: Kernel-Code %d/%d/%d/%d oder -Daten %d Bytes ueber 64 KB' % (code, c2[1], c3[1], c4[1], data))
+# Stapelfenster (6.5 Stufe 5): erste ganze Seite hinter DGROUP, im selben
+# 64-KB-Segment wie DS (kernel.c kstk_off)
+dlin = 0x10000 + g['DGROUP'][0]
+koff = ((dlin + data + 4095) & ~4095) - dlin
+if koff + 4096 > 65536:
+    sys.exit('FEHLER: Stapelfenster passt nicht hinter DGROUP (%d Bytes Daten, Fenster bei %d) - NTASK kleiner oder Daten aus DGROUP' % (data, koff))
 print('  kernel: %d Bytes Datei, Code %d + %d + %d + %d Bytes, Start %d + %d Bytes, Daten %d Bytes mit BSS (je max. 65536), %d Fernaufrufe'
       % (len(d) - img, code, c2[1], c3[1], c4[1], ci[1], cd[1], data, nrel))
 PYEOF

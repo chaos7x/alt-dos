@@ -19,7 +19,11 @@
 #define DMABUF      0x38            /* DMA-Puffer fuer Laufwerke           */
 #define SCRATCH2    0x40            /* zweites Fenster, z. B. fuer Kopien   */
 
-#define NTASK       32              /* Tasks und Sitzungen hoechstens (6.5 Stufe 5: 8 -> 32) */
+#define NTASK       96              /* Taskplaetze hoechstens (6.5 Stufe 5: 8 -> 32 -> 96,
+                                       benutzbar: TASKS=, kernel.c ntask; mehr passt
+                                       nicht: DGROUP + Stapelfenster < 64 KB; ueber 127:
+                                       signed char fuer Tasks in Dateitabelle/Pipes) */
+#define NSES        32              /* Sitzungen hoechstens (6.5 Stufe 5b, vorher = NTASK) */
 #define NBOX        8               /* DOS-Boxen hoechstens: Taskplaetze 0..NBOX-1
                                        (Tabellen in v86.c, redir.c, vdd.c ...) */
 #define NDRV        16              /* Geraetetreiber und IFS-Module; 6.3:
@@ -63,13 +67,15 @@
 #define TASKG_IDX   (KCODE3_IDX + 10) /* ab hier je Task: TSS, LDT, Bildschirm, RWIN */
 #define TSS_IDX(i)  (TASKG_IDX + (i))
 #define LDT_IDX(i)  (TASKG_IDX + NTASK + (i))
-#define SCR_IDX(i)  (TASKG_IDX + 2 * NTASK + (i))   /* Bildschirmpuffer je Sitzung */
-#define RWIN_IDX(t) (TASKG_IDX + 3 * NTASK + (t))   /* Fenster je Box (redir.c), t < NBOX */
+#define TD_IDX(i)   (TASKG_IDX + 2 * NTASK + (i))   /* Taskbereich (6.5 Stufe 5b) */
+#define SCR_IDX(i)  (TASKG_IDX + 3 * NTASK + (i))   /* Bildschirmpuffer je Sitzung, i < NSES */
+#define RWIN_IDX(t) (TASKG_IDX + 3 * NTASK + NSES + (t))   /* Fenster je Box (redir.c), t < NBOX */
 #define TSS_SEL(i)  (TSS_IDX(i) * 8)
 #define LDT_SEL(i)  (LDT_IDX(i) * 8)
 #define SCR_SEL(i)  (SCR_IDX(i) * 8)
 #define RWIN_SEL(t) (RWIN_IDX(t) * 8)
-#define NGDT        (TASKG_IDX + 3 * NTASK + NBOX)
+#define TD_SEL(t)   (TD_IDX(t) * 8)
+#define NGDT        (TASKG_IDX + 3 * NTASK + NSES + NBOX)
 #define ISBOX(t)    ((unsigned)(t) < NBOX)      /* Platz kann eine Box sein */
 /* KSEG_IDX(0) ist fest die Speicher-Bitmap (MEMMAP_SEL in mem.h) */
 
@@ -150,7 +156,22 @@ struct tss386 {
     unsigned char  irb[32];             /* VME: INT n umleiten (alles 1 = Falle) */
     unsigned char  iob[126];            /* I/O-Bitmap Ports 0-3DFh + Ende (FFh) */
 };
-extern struct tss386 tss[NTASK];        /* v86.c: VGA-Ports der Box freigeben */
+/* Taskbereich (6.5 Stufe 5b): je Taskplatz ein Stueck eigener Speicher,
+   angelegt beim ersten Gebrauch des Platzes (kernel.c slot_mem), Zugriff
+   ueber TD_SEL(t). Freie Plaetze zeigen auf eine gemeinsame leere Seite.
+   kernel.c prueft die Groessen beim Uebersetzen. */
+#define TD_TSS      0                   /* struct tss386 (262)           */
+#define TD_ARGS     264                 /* Befehlszeile (FAPI_ARGLEN)    */
+#define TD_CWD      392                 /* aktuelles Verzeichnis (IFS_PATHLEN) */
+#define TD_FPU      656                 /* 287-Zustand (FNSAVE, 94)      */
+#define TD_ENV      752                 /* Umgebung (FAPI_ENVSIZE)       */
+#define TD_UNI      1776                /* Namensgedaechtnis (fat.c, 1056) */
+#define TD_CS       2832                /* Pfad zum Nachladen (codeswap.c) */
+#define TD_NE       3096                /* struct neexe (neload.c, <= 128) */
+#define TD_MISC     3224                /* sig_save[15], code_key, code_fsize, born (task.h) */
+#define TD_DCWD     3272                /* Verzeichnisse auf anderen Laufwerken (4 x 262) */
+#define TD_LDT      4320                /* LDT, NLDT Eintraege            */
+#define TSS(t)      ((struct tss386 __far *)MK_FP(TD_SEL(t), TD_TSS))
 
 void set_desc(int idx, unsigned long base, unsigned limit, unsigned char acc);
 void scratch_map(unsigned long base, unsigned limit);
@@ -207,7 +228,7 @@ void __far pn_save(const char *msg);
 extern unsigned subst_sel;              /* SUBST/JOIN-Pfade + DMESG-Ring  */
 extern unsigned klog_head, klog_len;
 extern unsigned char klog_mid;
-#define KLOG_OFF ((2u * NDRIVE * IFS_PATHLEN + NTASK * 4u * (1 + IFS_PATHLEN) + 15) & ~15u)
+#define KLOG_OFF ((2u * NDRIVE * IFS_PATHLEN + 15) & ~15u)   /* dcwd seit 6.5 im Taskbereich */
 void reboot(void);
 /* Kernelsegment ausserhalb von DGROUP (Tabellen, Puffer), genullt;
    -> Selektor oder 0. Fuer alles, was mit der Konfiguration waechst. */
@@ -438,8 +459,7 @@ int box_ctl(unsigned op, unsigned a);                  /* kernel.c, fuer v86.c *
 #define BOX_SLEEP   2                   /* a Takte schlafen              */
 #define BOX_EXIT    3                   /* Box beenden, Rueckgabewert a  */
 #define BOX_READ    4                   /* Sektor a des Startabbilds nach box_sec, 0 = ok */
-#define BOX_ARGS    5                   /* -> Befehlszeile (Offset in tstr_sel) */
-extern unsigned tstr_sel;               /* task.h TARGS/TCWD             */
+#define BOX_ARGS    5                   /* -> Befehlszeile (Offset TD_ARGS)  */
 #define BOX_DRIVES  6                   /* a=0: Laufwerke A-P, 1: Q-Z (Bitmaske) */
 #define BOX_LOCK    7                   /* a=1 Kernelsperre nehmen, 0 abgeben */
 #define BOX_SYSDRV  8                   /* -> Startlaufwerk (0 = A:)       */

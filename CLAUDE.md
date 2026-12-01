@@ -430,10 +430,9 @@ Win32s), nicht vorziehen, sondern nachfragen.
 - Jeder Task hat eine eigene LDT: Eintrag 0 Code, 1 Daten/Stack, ab 2 per
   `DosAllocSeg`. Seit 15.11.2026 512 Einträge je Task (vorher 16 in
   DGROUP – Programme kamen nur an ~900 KB): alle LDTs am Stück in einem
-  Block (`ldt_init` nach mem_init, NTASK × NLDT × 8), Zugriff über die
-  GDT-Einträge `LDTD` (Tasks 0–15) und `LDTD2` (16–31), `LDT(t, i)` als
-  Fernzeiger; seit 32 Tasks (6.5) 512 Einträge erst ab 16 MB RAM, darunter
-  256, unter 3,5 MB 64; Alias-Einträge (VioGetBuf/GetPhysBuf)
+  Block; seit 6.5 Stufe 5b liegt jede LDT im Taskbereich ihres Platzes
+  (`TD_LDT`, `LDT(t, i)` als Fernzeiger über `TD_SEL(t)`), 512 Einträge,
+  unter 3,5 MB 64; Alias-Einträge (VioGetBuf/GetPhysBuf)
   tragen das AVL-Bit (`D_ALIAS`, Byte 6 Bit 4) statt `ldt_alias[]`.
   DGROUP danach 64.296 Byte. In QEMU geprüft: Start, 7ZDEC mit 3,6-MB-
   Ring, DOS-Box, DOOM 1.9 Timedemo (DPMI). Alte Grenzen in Programmen
@@ -1488,7 +1487,9 @@ Win32s), nicht vorziehen, sondern nachfragen.
   `card()` las daraus endlos „lange Einträge 7Fh“ der Länge FFFFh, der
   Start hing nach „F8“. Jetzt Ende bei Tag FFh, Länge über 1 KB oder
   4 KB Ressourcendaten. Testfalle: in 86Box liefen alte Instanzen nach
-  `pkill` weiter (mehrere auf demselben Abbild!) – run86.sh nimmt -9.
+  `pkill` weiter (mehrere auf demselben Abbild!) – run86.sh nimmt -9, und
+  das Muster muss passen (`build/src/86Box`, nicht `86Box -P` – der Aufruf
+  lautet `86Box -N -P`; vor jedem Lauf `pgrep -af 86Box` prüfen).
 - Strg+C an der Eingabezeile (Wunsch des Nutzers, 21.11.2026, wie
   COMMAND.COM): `read_line` setzt außerhalb von Stapeldateien den
   SIG_BREAK-Handler (`on_break`), KbdCharIn kehrt beim Signal mit 0 zurück,
@@ -2125,7 +2126,11 @@ unlesbare FAT 1), der Rest war schon gelöst oder passte nicht.
   Kernelstapel je Task über Paging, Boxen nur in Plätzen 0–7, Befehlszeile/
   Verzeichnis/287-Zustand in Kernelsegmenten `TARGS(t)`/`TCWD(t)`/`fpu_sel`;
   Lehre: `(NTASK + 1) * FAPI_ENVSIZE` lief als int über – Größen mit
-  NTASK immer `unsigned long`) und Threads (6Bh), zuletzt
+  NTASK immer `unsigned long`; danach Stufe 5b auf Frage des Nutzers nach
+  `THREADS=` von OS/2: Taskbereich je Platz (kern.h `TD_*`, TSS/LDT/
+  Umgebung/dcwd … in zwei Seiten, erst beim Gebrauch), NTASK 96, `TASKS=`
+  16–96 in CONFIG.SYS, Sitzungen `NSES` 32; build.sh prüft, dass DGROUP +
+  Stapelfenster in 64 KB passen) und Threads (6Bh), zuletzt
   Warteschlangen, Prioritäten, Zeitgeber (6Ch–6Eh). 67h–6Eh sind auf
   beiden Linien frei (5.x bis 5Eh, main bis 66h). Stufe 1 DosLoadModule
   erledigt (27.11.2026, auch für FX-Programme, Start-Routinen über

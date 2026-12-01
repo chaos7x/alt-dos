@@ -683,13 +683,17 @@ static unsigned char uni437(unsigned u)
 #define UNI_OFF   (SKX_OFF + SKX_N * 4U)
 #define UNI_TS    1056U
 #define UNI_SLOT  ((unsigned)(current < 0 || current >= NTASK ? NTASK : current))
-#define UNI_CAP   (UNI_OFF + UNI_SLOT * UNI_TS)
+/* 6.5 Stufe 5b: Mitschrift und W-Puffer im Taskbereich (kern.h TD_UNI),
+   nur der Start (current < 0) hier im Segment */
+#define UNI_OWN   (current >= 0 && current < NTASK)
+#define UNI_SEL   (UNI_OWN ? TD_SEL(current) : fat_ksel())
+#define UNI_CAP   (UNI_OWN ? TD_UNI : UNI_OFF)
 #define UNI_WB    (UNI_CAP + 512U)
-#define UNI_MEM   (UNI_OFF + (NTASK + 1) * UNI_TS)
-#define UNI_HALF  uni_half                /* 12 KB, unter 4 MB RAM 4 KB   */
+#define UNI_MEM   (UNI_OFF + UNI_TS)
+#define UNI_HALF  uni_half                /* 16 KB, unter 4 MB RAM 4 KB   */
 #define UNI_KSIZE (UNI_MEM + 2UL * UNI_HALF)
-static unsigned uni_half = 12288U;      /* 32 Tasks: Segment < 64 KB      */
-typedef char uni_chk[UNI_OFF + (NTASK + 1) * (unsigned long)UNI_TS + 2 * 12288UL <= 65535UL ? 1 : -1];
+static unsigned uni_half = 16384U;
+typedef char uni_chk[UNI_TS <= TD_CS - TD_UNI ? 1 : -1];
 extern int current;                     /* kernel.c: laufender Task      */
 static unsigned uni_fill[2];
 static unsigned char uni_cur;
@@ -830,7 +834,7 @@ static int lfn_feed(const unsigned char __far *e)
         unsigned char b;
         c = e[lfn_pos[i]] | ((unsigned)e[lfn_pos[i] + 1] << 8);
         if (fat_ksel())                 /* Original mitschreiben         */
-            ((unsigned short __far *)ufp(UNI_CAP))[p + i] = (unsigned short)c;
+            ((unsigned short __far *)MK_FP(UNI_SEL, UNI_CAP))[p + i] = (unsigned short)c;
         if (c == 0) {
             lfn[p + i] = 0;
             break;
@@ -849,7 +853,7 @@ static int lfn_feed(const unsigned char __far *e)
 static void uni_take_lfn(void)
 {
     if (lfn_lossy && fat_ksel())
-        uni_note(lfn, slen_f(lfn), fat_ksel(), UNI_CAP);
+        uni_note(lfn, slen_f(lfn), UNI_SEL, UNI_CAP);
 }
 
 /* eigenes Format (Stufe 3), weiter unten */
@@ -2136,15 +2140,15 @@ static int ea_add(int d, clus_t dc, const char *n83, const char *name)
         ea_rec[6 + k] = (unsigned char)n83[k];
     ea_rec[17] = (unsigned char)len;
     if (uo) {                           /* W-Satz im Puffer des Tasks    */
-        unsigned char __far *w = ufp(UNI_WB);
+        unsigned char __far *w = MK_FP(UNI_SEL, UNI_WB);
         const unsigned char __far *src = ufp(uo);
         ea_rec[0] = 'W';
         for (k = 0; k < (need << 5); k++)
             w[k] = k < EA_HDR ? ea_rec[k] : k < EA_HDR + 2 * len ? src[k - EA_HDR] : 0;
-        rc = fat_write(EAF, at, ea_csel, UNI_WB,
+        rc = fat_write(EAF, at, UNI_SEL, UNI_WB,
                        at == ea_f.size ? need << 5 : EA_HDR + 2 * len);
     } else if (w437) {                  /* W-Satz aus der Codepage       */
-        unsigned char __far *w = ufp(UNI_WB);
+        unsigned char __far *w = MK_FP(UNI_SEL, UNI_WB);
         ea_rec[0] = 'W';
         for (k = 0; k < (need << 5); k++)
             w[k] = k < EA_HDR ? ea_rec[k] : 0;
@@ -2153,7 +2157,7 @@ static int ea_add(int d, clus_t dc, const char *n83, const char *name)
             w[EA_HDR + 2 * k] = (unsigned char)u;
             w[EA_HDR + 2 * k + 1] = (unsigned char)(u >> 8);
         }
-        rc = fat_write(EAF, at, ea_csel, UNI_WB,
+        rc = fat_write(EAF, at, UNI_SEL, UNI_WB,
                        at == ea_f.size ? need << 5 : EA_HDR + 2 * len);
     } else {
         for (k = 0; k < len; k++) {     /* 'L' immer in CP437            */

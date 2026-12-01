@@ -1096,9 +1096,9 @@ static void irb_set(int t, unsigned n)
 {
     unsigned char m = (unsigned char)(1 << (n & 7));
     if (n == 0x2F ? !b2f[t] : n != 0x2A && vec_def(n))
-        tss[t].irb[n >> 3] |= m;
+        TSS(t)->irb[n >> 3] |= m;
     else
-        tss[t].irb[n >> 3] &= (unsigned char)~m;
+        TSS(t)->irb[n >> 3] &= (unsigned char)~m;
 }
 
 /* INT n ohne Dienst: FLAGS, CS, IP auf den Stack, ueber die IVT */
@@ -1491,9 +1491,9 @@ unsigned __far v86_vsvc(int t, struct vdd_svc *k, unsigned dsel)
         for (i = 0; i < a2 && a1 + i < 0x3E0; i++) {
             m = a1 + i;
             if (k->a3)
-                tss[t].iob[m >> 3] &= (unsigned char)~(1 << (m & 7));
+                TSS(t)->iob[m >> 3] &= (unsigned char)~(1 << (m & 7));
             else
-                tss[t].iob[m >> 3] |= (unsigned char)(1 << (m & 7));
+                TSS(t)->iob[m >> 3] |= (unsigned char)(1 << (m & 7));
         }
         return 0;
     case VS_FGRES:
@@ -1612,9 +1612,9 @@ static void joy_ports(int t, int on)
         return;
     joy_open[t] = (unsigned char)on;
     if (on)
-        tss[t].iob[0x201 >> 3] &= (unsigned char)~(1 << (0x201 & 7));
+        TSS(t)->iob[0x201 >> 3] &= (unsigned char)~(1 << (0x201 & 7));
     else
-        tss[t].iob[0x201 >> 3] |= (unsigned char)(1 << (0x201 & 7));
+        TSS(t)->iob[0x201 >> 3] |= (unsigned char)(1 << (0x201 & 7));
 }
 
 static void spk_ports(int t, int on)
@@ -1625,11 +1625,11 @@ static void spk_ports(int t, int on)
         return;
     spk_open[t] = (unsigned char)on;
     if (on) {
-        tss[t].iob[0x42 >> 3] &= (unsigned char)~(1 << (0x42 & 7));
-        tss[t].iob[0x61 >> 3] &= (unsigned char)~(1 << (0x61 & 7));
+        TSS(t)->iob[0x42 >> 3] &= (unsigned char)~(1 << (0x42 & 7));
+        TSS(t)->iob[0x61 >> 3] &= (unsigned char)~(1 << (0x61 & 7));
     } else {
-        tss[t].iob[0x42 >> 3] |= (unsigned char)(1 << (0x42 & 7));
-        tss[t].iob[0x61 >> 3] |= (unsigned char)(1 << (0x61 & 7));
+        TSS(t)->iob[0x42 >> 3] |= (unsigned char)(1 << (0x42 & 7));
+        TSS(t)->iob[0x61 >> 3] |= (unsigned char)(1 << (0x61 & 7));
         outb(0x61, inb(0x61) & ~3);             /* stumm                 */
         spk[t] = 0;
     }
@@ -2920,7 +2920,7 @@ static void svc(int n, struct v86_frame *f, int t)
                 ivt_save[t][i] = ((unsigned long)rd16(0, hwvec[i] * 4 + 2) << 16) |
                                  rd16(0, hwvec[i] * 4);
             cb_prog(t);                         /* Rueckrufe, Maus (Module) */
-            a = (const char __far *)MK_FP(tstr_sel, (unsigned)kf_box_ctl(BOX_ARGS, 0));
+            a = (const char __far *)MK_FP(TD_SEL(t), TD_ARGS);
             for (i = 0; a[i] && i < 120; i++)
                 wr8((unsigned)f->r.es, DI + i, a[i]);
             CX = i;
@@ -3062,15 +3062,15 @@ static void vga_ports(int t, int on)
                                            schreibt jeden Zugriff mit    */
         return;
     for (i = 0x3B0 >> 3; i <= 0x3DF >> 3; i++)
-        tss[t].iob[i] = on ? 0 : 0xFF;
+        TSS(t)->iob[i] = on ? 0 : 0xFF;
     if (on) {                           /* VBE der Bochs-/QEMU-/Proxmox- */
-        tss[t].iob[0x1CE >> 3] &= 0x3F; /* Standard-VGA (1CEh/1CFh); ein  */
-        tss[t].iob[0x1D0 >> 3] &= 0xFE; /* Wort an 1CFh beruehrt auch 1D0h
+        TSS(t)->iob[0x1CE >> 3] &= 0x3F; /* Standard-VGA (1CEh/1CFh); ein  */
+        TSS(t)->iob[0x1D0 >> 3] &= 0xFE; /* Wort an 1CFh beruehrt auch 1D0h
                                            (sonst liest das BIOS FFFFh und
                                            4F05h scheitert)              */
     } else {
-        tss[t].iob[0x1CE >> 3] |= 0xC0;
-        tss[t].iob[0x1D0 >> 3] |= 0x01;
+        TSS(t)->iob[0x1CE >> 3] |= 0xC0;
+        TSS(t)->iob[0x1D0 >> 3] |= 0x01;
     }
 }
 
@@ -5289,7 +5289,7 @@ static void dpmi_end(int t)             /* Programm fertig / Box zu      */
         }
     al_drop(t);
     gdt[LDT_IDX(t)] = dp_oldldt[t];     /* wieder die Task-LDT          */
-    tss[t].ldt = 0;
+    TSS(t)->ldt = 0;
     if (current == t)
         k2_lldt(LDT_SEL(t));
     if (ldt_n[t]) {                     /* grosse LDT (Windows)          */
@@ -5355,7 +5355,7 @@ static unsigned dp_switch(struct v86_frame *f, int t)
     if (pvi_ok < 0)                             /* PVI: CPUID 1, EDX Bit 1 */
         pvi_ok = (signed char)(cpu_flid() && (cpu_feat() & 2));
     pvi_back[t] = get_ticks();                  /* erst 1 s lernen (POPF) */
-    tss[t].ldt = LDT_SEL(t);                    /* (das TSS der Box hatte
+    TSS(t)->ldt = LDT_SEL(t);                    /* (das TSS der Box hatte
                                                    0: nach jedem Taskwechsel
                                                    war LDTR leer -> #GP) */
     k2_lldt(LDT_SEL(t));                        /* LDTR neu laden        */
@@ -6917,7 +6917,7 @@ static unsigned dp_trap(struct v86_frame *f, int t)
 /* Port trappt? (I/O-Bitmap des TSS reicht bis 3DFh, darueber immer) */
 static int io_trap(int t, unsigned p)
 {
-    return p >= 0x3E0 || (tss[t].iob[p >> 3] & (1 << (p & 7)));
+    return p >= 0x3E0 || (TSS(t)->iob[p >> 3] & (1 << (p & 7)));
 }
 
 /* Nach einer erledigten Falle: folgt gleich die naechste (CLI/STI, IN/OUT

@@ -39,8 +39,9 @@ static int seg_np(int t, unsigned idx);
 extern int current;
 
 #define CS_ENT  (IFS_PATHLEN + 3)       /* Laufwerk, Pruefsumme, Pfad      */
-static unsigned cs_sel;
-#define CSE(t)  ((unsigned char __far *)MK_FP(cs_sel, (t) * CS_ENT))
+static unsigned cs_sel;                 /* 1 = code_note lief einmal     */
+#define CSE(t)  ((unsigned char __far *)MK_FP(TD_SEL(t), TD_CS))   /* Taskbereich */
+typedef char cs_chk[CS_ENT <= TD_NE - TD_CS ? 1 : -1];
 
 /* Summe der Worte (Code ist ein Vielfaches von 16 Byte) */
 unsigned __far code_sum(unsigned sel, unsigned n)
@@ -57,8 +58,7 @@ void __far code_note(int t, int drive, const char *path, unsigned sum)
 {
     unsigned char __far *e;
     unsigned i;
-    if (!cs_sel && !(cs_sel = kseg_alloc((unsigned long)NTASK * CS_ENT)))
-        return;
+    cs_sel = 1;                         /* es gibt Pfade (Merker)        */
     e = CSE(t);
     e[0] = (unsigned char)drive;
     e[1] = (unsigned char)sum;
@@ -148,7 +148,7 @@ static int code_load(int t)
 
     for (k = 0; k < NTASK; k++)         /* anderer Task hat ihn schon    */
         if (k != t && task[k].state != T_FREE && task[k].code_unit &&
-            task[k].code_key == task[t].code_key && task[k].code_fsize == task[t].code_fsize) {
+            TCKEY(k) == TCKEY(t) && TCFSIZE(k) == TCFSIZE(t)) {
             u = task[k].code_unit;
             goto share;
         }
@@ -161,7 +161,7 @@ static int code_load(int t)
     if (!u)
         return -1;
     win_save(w);
-    if (ifs_open(e[0], p, &f) || (op = 1, f.size != task[t].code_fsize) ||
+    if (ifs_open(e[0], p, &f) || (op = 1, f.size != TCFSIZE(t)) ||
         ifs_read(&f, 0x3C, KDATA, (unsigned)&fx, 2) != 2 ||
         ifs_read(&f, fx, KDATA, (unsigned)&h, sizeof(h)) != (int)sizeof(h))
         goto out;
@@ -185,7 +185,7 @@ out:
 share:
     for (k = 0; k < NTASK; k++)
         if (task[k].state != T_FREE && task[k].code_gone &&
-            task[k].code_key == task[t].code_key && task[k].code_fsize == task[t].code_fsize) {
+            TCKEY(k) == TCKEY(t) && TCFSIZE(k) == TCFSIZE(t)) {
             task[k].code_unit = u;
             task[k].code_gone = 0;
             desc_base_set(LDT(k, 0), PG_LIN(u));

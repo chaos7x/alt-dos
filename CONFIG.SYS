@@ -95,6 +95,10 @@ PROTSHELL=CMD.EXE /P
 REM SET NAME=WERT legt Variablen fuer alle Sitzungen an, z. B.:
 REM SET TEMP=D:\TEMP
 
+REM Programme gleichzeitig (16-96, wie THREADS= bei OS/2); ohne Angabe
+REM 32 unter 8 MB, 64 unter 32 MB, sonst 96
+REM TASKS=64
+
 REM --- DOS-Boxen ---
 REM DOS in der HMA und obere Speicherbloecke (UMB), wie OS/2
 DOS=HIGH,UMB

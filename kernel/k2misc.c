@@ -189,7 +189,7 @@ void __far proc_fill(int t, struct fapi_proc __far *pi, int info2,
         struct fapi_proc2 __far *p2 = (struct fapi_proc2 __far *)pi;
         p2->now = now;
         p2->cpu = task[t].cpu + run;
-        p2->age = task[t].state == T_FREE ? 0 : now - task[t].born;
+        p2->age = task[t].state == T_FREE ? 0 : now - TBORN(t);
     }
 }
 

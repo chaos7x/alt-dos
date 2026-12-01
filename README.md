@@ -68,9 +68,13 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   (DosMakeNmPipe, mehrere Instanzen für mehrere Kunden), Kunden öffnen den
   Namen wie eine Datei; Byte- oder Nachrichtenbetrieb, Frage/Antwort in
   einem Aufruf (DosTransactNmPipe, DosCallNmPipe). Test `\DEMO\NPTEST`
-- 32 Programme und Sitzungen gleichzeitig (ab 6.5, vorher 8), davon bis zu
-  8 DOS-Boxen; Kernelstapel je Task in einer eigenen Seite. PS, TOP, KILL,
-  PSTREE, TASKMAN und UPTIME zeigen alle 32 Plätze
+- Bis zu 96 Programme gleichzeitig (ab 6.5, vorher 8), davon bis zu 8
+  DOS-Boxen, und 32 Sitzungen. `TASKS=` in CONFIG.SYS legt die Zahl fest
+  (16–96, wie `THREADS=` bei OS/2; ohne Angabe 32 unter 8 MB, 64 unter
+  32 MB, sonst 96). Ein Platz kostet erst Speicher, wenn er benutzt wird:
+  Kernelstapel und Taskbereich (TSS, LDT, Befehlszeile, Umgebung …) je
+  Task in eigenen Seiten. PS, TOP, KILL, PSTREE, TASKMAN und UPTIME zeigen
+  alle Plätze
 - Grafische Oberfläche mit Windows-3.x-Programmen (6.x, erster Stand):
   `GUI Programm.EXE` startet die Oberfläche in einer Grafiksitzung (VGA
   640×480×16) und darin ein Win16-Programm. Alle Win16-Programme laufen
@@ -214,7 +218,7 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   EXE nachgeladen, Box-Seiten und Datensegmente von Programmen ziehen um,
   damit Programme ihre Segmente am Stück bekommen, und Datensegmente
   ruhender Programme gehen ebenfalls in die Datei – sie kommen zurück,
-  sobald das Programm sie anfasst), `LONGNAMES=AUTO|VFAT|EA`, `DOSSTART=SESSION`, `DOS=HIGH,UMB`, `RMSIZE=` und `EMS_FRAME_LOCATION=NONE` (für die DOS-Boxen, wie bei OS/2); `STACKS=`, `FCBS=`, `BREAK=`, `LASTDRIVE=`, `DOS=`, `SHELL=`,
+  sobald das Programm sie anfasst), `LONGNAMES=AUTO|VFAT|EA`, `DOSSTART=SESSION`, `TASKS=` (Programme gleichzeitig, 16–96), `DOS=HIGH,UMB`, `RMSIZE=` und `EMS_FRAME_LOCATION=NONE` (für die DOS-Boxen, wie bei OS/2); `STACKS=`, `FCBS=`, `BREAK=`, `LASTDRIVE=`, `DOS=`, `SHELL=`,
   `COUNTRY=nnn` (Land wie MS-DOS: Datum, Uhrzeit, Tausendertrenner in CMD
   und FM, auch in der DOS-Box; je Sitzung mit `SET COUNTRY=nnn` änderbar),
   `CODEPAGE=850,437` (wie OS/2: vorbereitete Codepages, die erste gilt ab

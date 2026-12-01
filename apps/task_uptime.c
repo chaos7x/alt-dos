@@ -35,7 +35,7 @@ static unsigned long sample(unsigned *ntask, unsigned long *now)
     unsigned t;
     unsigned long sum = 0;
     *ntask = 0;
-    for (t = 0; t < 32; t++)            /* Plaetze (NTASK im Kernel)      */
+    for (t = 0; t < 96; t++)            /* Plaetze (NTASK im Kernel)      */
         if (DosProc(PROC_INFO2, t, &pt) == 0 && pt.p.state) {
             sum += pt.cpu;
             (*ntask)++;

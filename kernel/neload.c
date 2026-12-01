@@ -110,8 +110,8 @@ struct neexe {
     unsigned short stat;                /* DLLs der EXE (Importe, Bitmaske) */
     unsigned char  dl[NEMOD];           /* DosLoadModule je DLL (Zaehler)   */
 };
-#define NEX(t) ((struct neexe __far *)MK_FP(ne_sel, NEMOD * NEMSZ + \
-                                            (t) * sizeof(struct neexe)))
+#define NEX(t) ((struct neexe __far *)MK_FP(TD_SEL(t), TD_NE))  /* Taskbereich */
+typedef char nex_chk[sizeof(struct neexe) <= TD_MISC - TD_NE ? 1 : -1];
 
 /* Ring-3-Stummel fuer die Start-Routinen der DLLs (gemeinsamer Eintrag).
    Stapel: je DLL Kennung, DS, Heap, IP, CS; dann 0, DS, IP, CS der EXE.
@@ -997,13 +997,14 @@ static int ne_init(void)
     int m, t;
     unsigned i;
     if (!ne_sel) {
-        ne_sel = kseg_alloc((unsigned long)NEMOD * NEMSZ +
-                            NTASK * sizeof(struct neexe));
+        ne_sel = kseg_alloc((unsigned long)NEMOD * NEMSZ);
         if (!ne_sel)
             return EXEC_ERR_NOMEM;
         for (m = 0; m < NEMOD; m++)
             M(m)->used = 0;
         for (t = 0; t < NTASK; t++) {
+            if (!td_pg[t])
+                continue;               /* (slot_mem legt 0xFF an)       */
             NEX(t)->drive = 0xFF;
             NEX(t)->stat = 0;
             for (m = 0; m < NEMOD; m++)

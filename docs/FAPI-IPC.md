@@ -13,10 +13,11 @@ bisher), der Kernel 16 Bit.
 
 ## Bestand
 
-- Tasks: `NTASK` 32 (seit 6.5 Stufe 5, vorher 8; `kernel/kern.h`), zählt
-  FAPI-Programme, DOS-Boxen (höchstens `NBOX` 8) und Sitzungen. Je Task ein
-  386-TSS in DGROUP und ein Kernelstapel von 2048 Worten in einer eigenen
-  Seite (Fenster hinter DGROUP).
+- Tasks: `NTASK` 96 (seit 6.5 Stufe 5b, vorher 8; `kernel/kern.h`),
+  benutzbar nach `TASKS=`; zählt FAPI-Programme und DOS-Boxen (höchstens
+  `NBOX` 8), Sitzungen eigene Grenze `NSES` 32. Je Task ein Kernelstapel
+  von 2048 Worten in einer eigenen Seite (Fenster hinter DGROUP) und ein
+  Taskbereich (TSS, LDT …, zwei Seiten), beides beim ersten Gebrauch.
 - Warten/Wecken: `DH_PROCBLOCK`/`DH_PROCRUN` (Ereignis = 32 Bit), Frist,
   Signale (`sig_deliver`, Rückkehr wartender Aufrufe bei SIG_BREAK).
 - Pipes: nur anonym (`FAPI_PIPE` 28h), Handles `OF_PRD`/`OF_PWR`.
@@ -332,6 +333,50 @@ Gemessen (NTASK 8 -> 9): jeder Taskplatz kostete 3.410 Byte DGROUP, davon
   AHA-154x: derselbe Test mit allen 32 Plätzen (XCOPY aus Box und vorn
   197/197, fsck sauber). DPMI (DOOM) nicht neu
   geprüft – die Box-Tabellen sind unverändert, nur auf NBOX begrenzt.
+
+### Stand Stufe 5b (01.12.2026): Taskbereich, bis 96 Tasks, `TASKS=`
+
+Anlass (Frage des Nutzers): OS/2 1.x hat `THREADS=` (Vorgabe 64, bis
+einige hundert) – mit 32 lagen wir darunter. Entscheidung: umsetzen, weil
+ein Platz erst Speicher kostet, wenn er benutzt wird.
+
+- **Taskbereich** je Platz (kern.h `TD_*`, Selektor `TD_SEL(t)`, GDT-Eintrag
+  `TD_IDX`): angelegt mit dem Kernelstapel in `slot_mem` beim ersten
+  Gebrauch des Platzes, bleibt danach. Darin TSS (`TSS(t)`), Befehlszeile
+  und Verzeichnis (`TARGS`/`TCWD`), 287-Zustand, Umgebung (`ENVP(t)`; nur
+  die Systemumgebung bleibt in `env_sel`), Mitschrift/W-Puffer des
+  Namensgedächtnisses (fat.c `UNI_SEL`), Pfad zum Nachladen (codeswap.c),
+  `struct neexe` (neload.c), `sig_save`/`code_key`/`code_fsize`/`born`
+  (`TSIGSAVE`/`TCKEY`/`TCFSIZE`/`TBORN`), Verzeichnisse auf anderen
+  Laufwerken (`TD_DCWD`), zuletzt die LDT (`LDT(t, i)`; der 64-KB-Block mit
+  LDTD/LDTD2 entfällt, die GDT-Plätze bleiben ungenutzt). Zwei Seiten je
+  Platz. Freie Plätze zeigen auf eine gemeinsame leere Seite (`td_zero`):
+  Lesen liefert leere Werte, Schreiben dorthin wäre ein Fehler.
+- **NTASK 96** (Obergrenze), benutzbar `ntask` aus `TASKS=` (16–96, ohne
+  Angabe 32 unter 8 MB, 64 unter 32 MB, sonst 96). Mehr passt nicht: DGROUP
+  (56.588 Byte) und das Stapelfenster müssen zusammen in 64 KB – build.sh
+  prüft das jetzt. Über 127 ginge es ohnehin nur mit breiteren Typen
+  (`signed char` für Tasks in Dateitabelle und Pipes).
+- **Sitzungen** eigene Grenze `NSES` 32 (`ses[]`, Maus-Warteschlangen,
+  SCR-Einträge), vorher = NTASK.
+- Gefunden: `KLOG_OFF` (DMESG-Ring im Segment von SUBST/JOIN) lag hinter
+  NTASK × 4 dcwd-Einträgen – mit 96 Plätzen jenseits von 64 KB, die
+  Ringschreiber trafen fremde Seiten (in QEMU: TSS eines Tasks genullt, #TS
+  beim Wechsel; gefunden mit gdb-Überwachungspunkt auf das TSS). dcwd liegt
+  jetzt im Taskbereich. Lehre: alles, was in einem Segment mit NTASK
+  wächst, ab 32 Plätzen nachrechnen.
+- Werkzeuge: PS/KILL/PSTREE/TOP/TASKMAN/UPTIME lesen 96 Plätze.
+- Geprüft: QEMU 64 MB mit 80 losgelösten Programmen + Box + XCOPY (alle
+  Plätze bis 90 belegt, KILL 85, XCOPY 197/197, fsck sauber), `TASKS=20`
+  („Zu viele Programme gleichzeitig.“), 4 MB mit zwei Boxen, 16 MB mit zwei
+  GUIs, 2 MB Start; 86Box 386DX/40 mit AHA-154x: 4 MB (Vorgabe 32 Plätze,
+  alle belegt, Box, XCOPY aus Box und vorn 197/197, fsck sauber) und 16 MB
+  (Vorgabe 64, 80 Programme gestartet: 64 Plätze belegt, danach „Zu viele
+  Programme“, System bleibt bedienbar bis SHUTDOWN, fsck sauber).
+- Testfalle: das Testskript run86.sh beendete alte 86Box-Instanzen nie (Muster
+  `86Box -P` passt nicht auf `86Box -N -P`) – bei den Läufen zu Schritt C/D
+  liefen ältere, nach SHUTDOWN stehende Instanzen auf demselben Abbild mit.
+  Die Läufe zu 5b sind mit genau einer Instanz wiederholt.
 
 ## Stufe 6: Threads (nach Stufe 5)
 

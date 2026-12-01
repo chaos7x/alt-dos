@@ -1,14 +1,14 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
  * Gemeinsamer Teil von PS, KILL, PSTREE und TOP: Prozessliste ueber
- * DosProc(PROC_INFO2) lesen (PIDs = Plaetze 0-31 im Kernel; ein aelterer
+ * DosProc(PROC_INFO2) lesen (PIDs = Plaetze 0-95 im Kernel; ein aelterer
  * Kernel mit 8 Plaetzen meldet fuer die anderen einen Fehler), Zeiten und
  * Zahlen ohne 32-Bit-Division ausgeben. Per #include (nach fapi.h, util.h).
  */
 #ifndef PROC_H
 #define PROC_H
 
-#define NP      32                      /* Plaetze (NTASK im Kernel)      */
+#define NP      96                      /* Plaetze (NTASK im Kernel)      */
 
 static struct fapi_proc2 pt[NP];
 static unsigned char pu[NP];            /* Platz belegt                   */

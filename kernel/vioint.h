@@ -60,7 +60,7 @@ struct session {
 #define VESAGFX     0x81            /* VESA-Modus (linearer Bildspeicher), Bild in vpg Seiten */
 #define GFX_UNITS_S(s) (ses[s].gfx == VESAGFX ? ses[s].vpg + 1u : GFX_UNITS(ses[s].gfx))
 
-extern struct session ses[NTASK];
+extern struct session ses[NSES];
 extern int fg;
 extern unsigned char cur_dirty, hw_lines, mou_nbtn;
 extern int mx, my;

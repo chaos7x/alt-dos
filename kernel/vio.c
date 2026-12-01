@@ -36,7 +36,7 @@
 #include "vioint.h"
 #include "k2.h"                      /* KTEXT4: Kernelhilfen fern, k2.h zuletzt */
 
-struct session ses[NTASK];              /* mit vgagfx.c (KCODE2) geteilt */
+struct session ses[NSES];              /* mit vgagfx.c (KCODE2) geteilt */
 int fg = -1;
 static unsigned char dlo = 0xFF, dhi; /* geaenderte Pufferzeilen dlo..dhi
                                          der Vordergrund-Sitzung (FF = keine) */
@@ -58,7 +58,7 @@ extern unsigned long cp_fontlin;        /* kernel.c: Zeichensatz der Codepage */
    Bildspeicher - der Sitzungspuffer bleibt unberuehrt. */
 #define MQ_LEN  8
 struct mouev { unsigned char b, row, col; unsigned short x, y; };
-static struct mouev mq[NTASK][MQ_LEN];
+static struct mouev mq[NSES][MQ_LEN];
 unsigned char mou_nbtn;                 /* 0 = keine Maus                */
 unsigned char mou_kind, mou_irqn;       /* Art (INT 33h 24h) und IRQ     */
 int mx, my;                             /* Mickeys                       */
@@ -373,10 +373,10 @@ int __far vio_open(const char *title)
     int s;
     pg_t u;
 
-    for (s = 0; s < NTASK; s++)
+    for (s = 0; s < NSES; s++)
         if (!ses[s].used)
             break;
-    if (s == NTASK)
+    if (s == NSES)
         return -1;
     u = mem_alloc(PAGES(SBYTES));
     if (u == 0)
@@ -448,7 +448,7 @@ int __far vio_fg(void)
 
 void __far vio_focus(int s)
 {
-    if (s < 0 || s >= NTASK || !ses[s].used || s == fg)
+    if (s < 0 || s >= NSES || !ses[s].used || s == fg)
         return;
     gfx_out();                      /* Grafik der alten Sitzung sichern */
     fg = s;
@@ -459,8 +459,8 @@ void __far vio_focus(int s)
 void __far vio_next(void)
 {
     int n, s;
-    for (n = 1; n <= NTASK; n++) {
-        s = (fg + n + NTASK) % NTASK;
+    for (n = 1; n <= NSES; n++) {
+        s = (fg + n + NSES) % NSES;
         if (ses[s].used) {
             if (s != fg)
                 vio_focus(s);

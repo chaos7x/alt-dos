@@ -19,14 +19,12 @@ struct task {
     unsigned char drive;                          /* aktuelles Laufwerk    */
     pg_t          img_unit, code_unit;      /* Seiten: Daten (V1: alles), */
     unsigned      img_cnt, code_cnt;        /* V2: Code, geteilt         */
-    unsigned long code_key, code_fsize;     /* gleiches Programm?        */
     unsigned      sig_tramp, sig_mask;          /* DosSetSigHandler      */
     unsigned char std[3];                       /* Eintraege fuer Handle 0-2 */
     unsigned char bg;                           /* EXEC_BG: weckt/schliesst nichts */
     unsigned char nocon;                        /* EXEC_DETACH: ohne Konsole (erbt) */
     unsigned char lfn;                          /* FX_FLAG_LONGNAMES         */
     unsigned char sig_pending, in_sig;
-    unsigned short sig_save[15];                /* Rahmen + AX waehrend des Handlers */
     unsigned char rc;                           /* Rueckgabewert (DosExit)  */
     unsigned char ab;                           /* abgebrochen (Strg+C, Ausnahme) */
     unsigned char child_rc;                     /* des zuletzt beendeten Kindes */
@@ -52,7 +50,6 @@ struct task {
                                                    Schlafen): kein Plattenzustand offen */
     unsigned char code_gone;                    /* Code verworfen (codeswap.c) */
     unsigned long cpu;                          /* Rechenzeit in Takten (PS/TOP) */
-    unsigned long born;                         /* Startzeit in Takten      */
     unsigned short nemods;                      /* benutzte DLLs (neload.c) */
 };
 
@@ -97,20 +94,23 @@ struct drvslot {
 extern struct drvslot drv[NDRV];
 
 extern struct task task[NTASK];
-/* 6.5 Stufe 5: Befehlszeile und aktuelles Verzeichnis je Task nicht mehr
-   in DGROUP, sondern in einem Kernelsegment (kmain, tstr_sel) */
-#define TSTR_SZ     (FAPI_ARGLEN + IFS_PATHLEN)
-extern unsigned tstr_sel;
-#define TARGS(t)    ((char __far *)MK_FP(tstr_sel, (unsigned)(t) * TSTR_SZ))
-#define TCWD(t)     ((char __far *)MK_FP(tstr_sel, (unsigned)(t) * TSTR_SZ + FAPI_ARGLEN))
+/* 6.5 Stufe 5: Befehlszeile und aktuelles Verzeichnis je Task im
+   Taskbereich (kern.h TD_*) */
+#define TARGS(t)    ((char __far *)MK_FP(TD_SEL(t), TD_ARGS))
+#define TCWD(t)     ((char __far *)MK_FP(TD_SEL(t), TD_CWD))
+extern pg_t td_pg[NTASK];                       /* Taskbereich (0 = keiner) */
+extern unsigned char ntask;                     /* TASKS= (16..NTASK)       */
+/* seltene Felder im Taskbereich (TD_MISC) statt in struct task */
+#define TSIGSAVE(t) ((unsigned short __far *)MK_FP(TD_SEL(t), TD_MISC))   /* Rahmen + AX waehrend des Handlers */
+#define TCKEY(t)    (*(unsigned long __far *)MK_FP(TD_SEL(t), TD_MISC + 32))  /* gleiches Programm? */
+#define TCFSIZE(t)  (*(unsigned long __far *)MK_FP(TD_SEL(t), TD_MISC + 36))
+#define TBORN(t)    (*(unsigned long __far *)MK_FP(TD_SEL(t), TD_MISC + 40))  /* Startzeit in Takten */
 extern unsigned nldt;
 extern unsigned image_units;            /* Seiten der Programmabbilder (MEM) */
 #ifndef NLDT
 #define NLDT        nldt
 #endif
 #define D_ALIAS     0x0010          /* AVL-Bit (Byte 6): Eintrag ist Alias  */
-/* je 16 Tasks ein Datenfenster (bei 512 Eintraegen 64 KB) */
-#define LDT(t, i)   ((struct desc __far *)MK_FP((unsigned)(t) < 16 ? LDTD : LDTD2, \
-                                                (((unsigned)(t) & 15) * NLDT + (i)) << 3))
+#define LDT(t, i)   ((struct desc __far *)MK_FP(TD_SEL(t), TD_LDT + ((unsigned)(i) << 3)))
 
 #endif

@@ -131,7 +131,7 @@ Win16 (Frage 1 unten) kommt später darauf.
 Standard-Modus – *ein* AT-DOS-Task `GUI.EXE` mit *einer* LDT, darin alle
 Win16-Programme als kooperative Tasks (Wechsel nur in GetMessage/
 PeekMessage/Yield, je Task eigener Stapel im eigenen Autodata). Grund:
-der Kernel hatte damals nur 8 Tasks (NTASK, Kernelstapel in DGROUP; seit 6.5 32), ein Task je
+der Kernel hatte damals nur 8 Tasks (NTASK, Kernelstapel in DGROUP; seit 6.5 bis 96), ein Task je
 Win16-Programm wäre zu eng; Win16 ist ohnehin kooperativ, und GMEM_SHARE,
 DDE und Zwischenablage brauchen den gemeinsamen Adressraum. Gegenüber CMD
 und den Boxen bleibt die GUI präemptiv. Wie bei Windows 3.x reißt ein

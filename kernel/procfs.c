@@ -204,7 +204,7 @@ static void g_version(void)
     PF("AT-DOS 6.4\nBuild %s (%s, %s)\n", (const char *)ATDOS_BUILD,
        (const char *)ATDOS_REV, (const char *)ATDOS_DATE);
     PF("FAPI %x\nTasks %u, Treiber %u, Kernelsegmente %u, Laufwerke %u\n",
-       FAPI_VERSION, NTASK, NDRV, NKSEG, NDRIVE);
+       FAPI_VERSION, (unsigned)ntask, NDRV, NKSEG, NDRIVE);
 }
 
 static void g_uptime(void)
@@ -582,7 +582,7 @@ struct ifs_driver pfs_driver = {
 #pragma code_seg("ITEXT", "CODE")   /* nur beim Start (INIT-SEGMENT.md) */
 void __far procfs_boot(void)
 {
-    const char __far *e = MK_FP(env_sel, NTASK * FAPI_ENVSIZE);
+    const char __far *e = MK_FP(env_sel, 0);    /* Systemumgebung */
     unsigned i = 0;
     int d = -1, b;                      /* ab Werk aus                     */
     static const char KS key[] = "PROCFS=";

@@ -83,20 +83,25 @@ unsigned short  gdtr[3], idtr[3];
 
 struct task           task[NTASK];      /* auch codeswap.c */
 static struct tss386  tss_k;
-struct tss386  tss[NTASK];
-/* LDTs aller Tasks: ein Block NTASK * 4 KB im erweiterten Speicher (ldt_init),
-   Zugriff ueber LDTD. Fruehere 16 Eintraege in DGROUP reichten nur fuer
-   rund 900 KB je Programm. */
+/* LDT jedes Tasks im Taskbereich seines Platzes (6.5 Stufe 5b, slot_mem);
+   fruehere 16 Eintraege in DGROUP reichten nur fuer rund 900 KB je
+   Programm, danach ein gemeinsamer Block ueber LDTD. */
 /* Kernelstapel je Task (6.5 Stufe 5): eine eigene Seite je Taskplatz,
    eingeblendet ueber ein Fenster in der ersten ganzen Seite hinter DGROUP
    (gleiches Segment wie DS - der Kernel-C setzt SS = DS voraus). Der
    Taskwechsel (task_jump) legt den Seitentabelleneintrag um. */
-unsigned       tstr_sel;                /* TARGS/TCWD (task.h)           */
 unsigned       kstk_off;                /* Fenster: Offset in DGROUP     */
 unsigned long  kstk_lin;                /* ... seine lineare/physische Seite */
 unsigned long  kstk_pte;                /* Eintrag fuer den naechsten Task */
 static unsigned long kstk_flags;        /* Bits des urspruenglichen Eintrags */
 pg_t           kstk_pg[NTASK];          /* Stapelseite je Platz (bleibt)  */
+pg_t           td_pg[NTASK];            /* Taskbereich je Platz (bleibt, kern.h TD_*) */
+unsigned char  ntask = 32;              /* benutzbare Plaetze (TASKS=)    */
+static unsigned char td_np;             /* ... seine Seiten (nach NLDT)   */
+static pg_t    td_zero;                 /* leere Seite fuer freie Plaetze */
+typedef char td_chk[sizeof(struct tss386) <= TD_ARGS && FAPI_ARGLEN == TD_CWD - TD_ARGS &&
+                    IFS_PATHLEN <= TD_FPU - TD_CWD && 94 <= TD_ENV - TD_FPU &&
+                    FAPI_ENVSIZE == TD_UNI - TD_ENV && TD_LDT % 8 == 0 ? 1 : -1];
 /* procfs: unberuehrte Worte am unteren Ende des Kernelstapels von t */
 unsigned __far kstk_unused(int t)
 {
@@ -149,7 +154,6 @@ void set_desc(int i, unsigned long base, unsigned limit, unsigned char acc)
     put_desc(&gdt[i], base, limit, acc);
 }
 
-/* LDTs aller Tasks am Stueck (NTASK * NLDT * 8 = 32 bzw. 4 KB), geleert */
 
 void gdt_build(void)
 {
@@ -180,9 +184,6 @@ void gdt_build(void)
     ((int __far *)MK_FP(FCACHE_SEL, 1024))[0] = -1;    /* leer (fct.drive) */
     set_desc(8, 0, 0, ACC_KDATA);               /* SCRATCH2             */
     set_desc(KSEG_IDX(0), MEMMAP_LIN, 8191, ACC_KDATA); /* mem.c-Bitmap    */
-    for (i = 0; i < NTASK; i++) {
-        set_desc(TSS_IDX(i), LIN(&tss[i]), sizeof(struct tss386) - 1, ACC_TSS);
-    }
 
     for (i = 0; i < 48; i++) {
         idt[i].off    = isr_table[i];
@@ -843,17 +844,16 @@ static unsigned klog_read(unsigned usel, unsigned buf, unsigned len, unsigned po
 }
 
 /* Aktuelles Verzeichnis anderer Laufwerke (wie MS-DOS: CD A:\\X von C:
-   aus) je Task, bis NDCWD Laufwerke; im selben Kernelsegment hinter SUBST
-   und JOIN. Satz: Laufwerk (0xFF frei) + Pfad wie task.cwd. */
+   aus) je Task, bis NDCWD Laufwerke; im Taskbereich (TD_DCWD, seit 6.5 -
+   vorher im Segment von SUBST/JOIN, mit 96 Plaetzen ueber 64 KB). Satz: Laufwerk (0xFF frei) + Pfad wie task.cwd. */
 #define NDCWD    4
 #define DCWD_SZ  (1 + IFS_PATHLEN)
-#if NDCWD * DCWD_SZ != 4 * (1 + IFS_PATHLEN)
-#error KLOG_OFF passt nicht zu NDCWD/DCWD_SZ
+#if NDCWD * DCWD_SZ != TD_LDT - TD_DCWD
+#error TD_DCWD passt nicht zu NDCWD/DCWD_SZ
 #endif
-#define DCWD_OFF (2 * NDRIVE * IFS_PATHLEN)
 static char __far *dcwd(int t, int d, int create)
 {
-    char __far *p = MK_FP(subst_sel, DCWD_OFF + (unsigned)t * NDCWD * DCWD_SZ);
+    char __far *p = MK_FP(TD_SEL(t), TD_DCWD);
     char __far *fr = 0;
     unsigned i;
     if (!subst_sel)
@@ -867,8 +867,8 @@ static char __far *dcwd(int t, int d, int create)
     if (!create)
         return 0;
     if (!fr) {                              /* voll: aeltesten ersetzen  */
-        fr = MK_FP(subst_sel, DCWD_OFF + (unsigned)t * NDCWD * DCWD_SZ);
-        far_copy(subst_sel, FP_OFF(fr), subst_sel, FP_OFF(fr) + DCWD_SZ,
+        fr = MK_FP(TD_SEL(t), TD_DCWD);
+        far_copy(TD_SEL(t), FP_OFF(fr), TD_SEL(t), FP_OFF(fr) + DCWD_SZ,
                  (NDCWD - 1) * DCWD_SZ);
         fr += (NDCWD - 1) * DCWD_SZ;
     }
@@ -880,7 +880,7 @@ static char __far *dcwd(int t, int d, int create)
 static void dcwd_clear(int t)
 {
     unsigned i;
-    char __far *p = MK_FP(subst_sel, DCWD_OFF + (unsigned)t * NDCWD * DCWD_SZ);
+    char __far *p = MK_FP(TD_SEL(t), TD_DCWD);
     if (subst_sel)
         for (i = 0; i < NDCWD; i++)
             p[i * DCWD_SZ] = (char)0xFF;
@@ -1143,7 +1143,7 @@ static int load_image(int drive, const char *path, struct fx_header *h,
         ld_fsize = f.size;
         for (k = 0; k < NTASK; k++)
             if (task[k].state != T_FREE && task[k].code_unit &&
-                task[k].code_key == ld_key && task[k].code_fsize == ld_fsize) {
+                TCKEY(k) == ld_key && TCFSIZE(k) == ld_fsize) {
                 ld_cu = task[k].code_unit;
                 ld_cn = task[k].code_cnt;
                 ld_shared = 1;
@@ -1196,15 +1196,15 @@ static int load_image(int drive, const char *path, struct fx_header *h,
    #GP) */
 static void tss_init(int t, unsigned long cr3)
 {
-    struct tss386 *ts = &tss[t];
-    unsigned short *w;
-    for (w = (unsigned short *)ts; w < (unsigned short *)(ts + 1); w++)
+    struct tss386 __far *ts = TSS(t);
+    unsigned short __far *w;
+    for (w = (unsigned short __far *)ts; w < (unsigned short __far *)(ts + 1); w++)
         *w = 0;
     ts->ss0   = KDATA;
     ts->esp0  = kstk_off + KSTACK * 2;  /* Fenster (task_jump legt es um) */
     ts->cr3   = cr3;
-    ts->iomap = (unsigned short)((char *)ts->iob - (char *)ts);
-    for (w = (unsigned short *)ts->irb; w < (unsigned short *)(ts + 1); w++)
+    ts->iomap = (unsigned short)(FP_OFF(ts->iob) - FP_OFF(ts));
+    for (w = (unsigned short __far *)ts->irb; w < (unsigned short __far *)(ts + 1); w++)
         *w = 0xFFFF;                    /* alle Ports gesperrt (#GP), jedes
                                            INT n faengt der Monitor (VME) */
 }
@@ -1220,7 +1220,7 @@ static unsigned char lcm_psp[256];                  /* Kontext */
 static int load_com(int t, int drive, const char *path)
 {
     struct ifs_file f;
-    struct tss386 *ts;
+    struct tss386 __far *ts;
     unsigned long cr3;
     pg_t tu;
     unsigned tn, i;
@@ -1267,7 +1267,7 @@ static int load_com(int t, int drive, const char *path)
     task[t].v86 = 1;
     task[t].lfn = 0;
     task[t].img_unit = task[t].code_unit = 0;
-    ts = &tss[t];
+    ts = TSS(t);
     tss_init(t, cr3);
     ts->cs = ts->ss = ts->ds = ts->es = BOX_SEG;
     ts->eip = 0x100;
@@ -1389,7 +1389,7 @@ static int ini_noframe(void)
 
 static int load_img(int t, int drive, const char *path)
 {
-    struct tss386 *ts;
+    struct tss386 __far *ts;
     unsigned long cr3;
     int i;
 
@@ -1417,7 +1417,7 @@ static int load_img(int t, int drive, const char *path)
     task[t].v86 = 1;
     task[t].lfn = 0;
     task[t].img_unit = task[t].code_unit = 0;
-    ts = &tss[t];
+    ts = TSS(t);
     tss_init(t, cr3);                   /* CS=DS=ES=SS=0, DL=0           */
     ts->esp0 -= 16;                     /* DPMI: Platz fuer den V86-Rahmen */
     ts->eip = 0x7C00;
@@ -1432,7 +1432,7 @@ static int load_img(int t, int drive, const char *path)
 #define CM_SEG  0x70                    /* wie IO.SYS (MS-DOS-MEM rechnet ab 0070h) */
 static int load_cm(int t, int drive, const char *path)
 {
-    struct tss386 *ts;
+    struct tss386 __far *ts;
     unsigned long cr3, o;
     unsigned k;
     int i;
@@ -1463,7 +1463,7 @@ static int load_cm(int t, int drive, const char *path)
     task[t].v86 = 1;
     task[t].lfn = 0;
     task[t].img_unit = task[t].code_unit = 0;
-    ts = &tss[t];
+    ts = TSS(t);
     tss_init(t, cr3);
     ts->esp0 -= 16;                     /* DPMI: Platz fuer den V86-Rahmen */
     ts->cs = ts->ds = ts->es = ts->ss = CM_SEG;
@@ -1596,7 +1596,7 @@ static int load_dos(int t, int drive, const char *path)
 static int load_program(int t, int drive, const char *path)
 {
     struct fx_header h;
-    struct tss386 *ts;
+    struct tss386 __far *ts;
     unsigned long base, seg;
     pg_t u;
     unsigned n;
@@ -1625,7 +1625,7 @@ static int load_program(int t, int drive, const char *path)
         task[t].lfn = st.lfn;
         task[t].img_unit = task[t].code_unit = 0;
         task[t].code_gone = 0;
-        ts = &tss[t];
+        ts = TSS(t);
         tss_init(t, paging_cr3());
         ts->cs = st.cs;
         ts->eip = st.ip;
@@ -1651,8 +1651,8 @@ static int load_program(int t, int drive, const char *path)
     image_units     += n;
     task[t].code_unit = ld_cu;
     task[t].code_cnt  = ld_cn;
-    task[t].code_key  = ld_key;
-    task[t].code_fsize = ld_fsize;
+    TCKEY(t)  = ld_key;
+    TCFSIZE(t) = ld_fsize;
     if (ld_cu && !ld_shared)
         image_units += ld_cn;
     for (n = 0; n < NLDT; n++) {
@@ -1669,7 +1669,7 @@ static int load_program(int t, int drive, const char *path)
         put_desc(LDT(t, 0), base, h.image_size - 1, ACC_UCODE);
     put_desc(LDT(t, 1), base, (unsigned)(seg - 1), ACC_UDATA);
 
-    ts = &tss[t];
+    ts = TSS(t);
     tss_init(t, paging_cr3());
     ts->cs    = UCODE;
     ts->eip   = h.entry;
@@ -1860,15 +1860,15 @@ static int box_reuse(const char *cmd, int s)
    CONFIG.SYS. Ein neues Programm erbt die Umgebung seines Aufrufers. */
 unsigned env_sel;
 
-static unsigned env_off(int t)
-{
-    return (t < 0 ? NTASK : t) * FAPI_ENVSIZE;
-}
+/* Umgebung von t: Systemumgebung (t < 0) im Segment env_sel, sonst im
+   Taskbereich (6.5 Stufe 5b) */
+#define ENVP(t) ((t) < 0 ? (char __far *)MK_FP(env_sel, 0) : \
+                           (char __far *)MK_FP(TD_SEL(t), TD_ENV))
 
 /* Laenge des belegten Teils (ohne die abschliessende Null) */
 static unsigned env_used(int t)
 {
-    char __far *e = MK_FP(env_sel, env_off(t));
+    char __far *e = ENVP(t);
     unsigned n = 0;
     while (e[n] && n < FAPI_ENVSIZE - 1)
         while (e[n++] && n < FAPI_ENVSIZE - 1)
@@ -1879,7 +1879,7 @@ static unsigned env_used(int t)
 /* Eintrag zu name (Laenge nl, Grossbuchstaben) suchen -> Offset im Block */
 static int env_find(int t, const char *name, unsigned nl)
 {
-    char __far *e = MK_FP(env_sel, env_off(t));
+    char __far *e = ENVP(t);
     unsigned i = 0, k;
     while (e[i]) {
         for (k = 0; k < nl && e[i + k] == name[k]; k++)
@@ -1896,7 +1896,7 @@ static int env_find(int t, const char *name, unsigned nl)
 static int env_set(int t, const char *entry)
 {
     static char name[64];
-    char __far *e = MK_FP(env_sel, env_off(t));
+    char __far *e = ENVP(t);
     unsigned nl, used, len, i;
     int at;
 
@@ -1947,8 +1947,7 @@ static void of_release(int k);
 static void dcwd_copy(int t, int from)
 {
     if (subst_sel)
-        far_copy(subst_sel, DCWD_OFF + (unsigned)t * NDCWD * DCWD_SZ, subst_sel,
-                 DCWD_OFF + (unsigned)from * NDCWD * DCWD_SZ, NDCWD * DCWD_SZ);
+        far_copy(TD_SEL(t), TD_DCWD, TD_SEL(from), TD_DCWD, NDCWD * DCWD_SZ);
 }
 
 static char tc_path[IFS_PATHLEN], tc_canon[IFS_PATHLEN];  /* Kontext */
@@ -1978,6 +1977,30 @@ static int free_slot(int von, int bis)
     return -1;
 }
 
+/* Speicher eines Taskplatzes beim ersten Gebrauch (6.5 Stufe 5): Kernel-
+   stapel und Taskbereich (TSS, LDT, Befehlszeile, Umgebung ... kern.h
+   TD_*). Beides bleibt beim Platz - ein endender Task laeuft noch auf
+   seinem Stapel. 0 = ok */
+static int slot_mem(int t)
+{
+    if (!kstk_pg[t]) {                          /* Kernelstapel             */
+        if (!(kstk_pg[t] = mem_get(1)))
+            return 1;
+        scratch_map(PG_LIN(kstk_pg[t]), 4095);
+        zero_seg(SCRATCH, 2048);                /* (procfs: Fuellstand)   */
+    }
+    if (!td_pg[t]) {                            /* Taskbereich              */
+        if (!(td_pg[t] = mem_get(td_np)))
+            return 1;
+        set_desc(TD_IDX(t), PG_LIN(td_pg[t]), (td_np << 12) - 1, ACC_KDATA);
+        zero_seg(TD_SEL(t), td_np << 11);
+        set_desc(TSS_IDX(t), PG_LIN(td_pg[t]) + TD_TSS, sizeof(struct tss386) - 1, ACC_TSS);
+        set_desc(LDT_IDX(t), PG_LIN(td_pg[t]) + TD_LDT, NLDT * 8 - 1, ACC_LDT);
+        *(unsigned char __far *)MK_FP(TD_SEL(t), TD_NE) = 0xFF;  /* neexe.drive */
+    }
+    return 0;
+}
+
 static int task_create(const char *cmd, int session, int parent, int from)
 {
     int t, err, d, b;
@@ -1985,9 +2008,11 @@ static int task_create(const char *cmd, int session, int parent, int from)
 
     /* 6.5 (Stufe 5): Boxen nur in den Plaetzen 0..NBOX-1 (Tabellen in
        v86.c usw.), andere Programme zuerst dahinter */
-    t = free_slot(NBOX, NTASK);
+    t = free_slot(NBOX, ntask);
     if (t < 0 && (t = free_slot(0, NBOX)) < 0)
         return -EXEC_ERR_NOSLOT;
+    if (slot_mem(t))
+        return -EXEC_ERR_NOMEM;
     if (split_cmd(cmd, path, task[t].name, TARGS(t)) ||
         resolve(from, path, &d, canon))
         return -EXEC_ERR_NOTFOUND;
@@ -1997,22 +2022,18 @@ static int task_create(const char *cmd, int session, int parent, int from)
         canon[n - 3] == 'I' && canon[n - 2] == 'M' && canon[n - 1] == 'G'))) {
         if ((b = free_slot(0, NBOX)) < 0)
             return -EXEC_ERR_NOSLOT;    /* alle Box-Plaetze belegt      */
+        if (slot_mem(b))
+            return -EXEC_ERR_NOMEM;
         far_copy(KDATA, (unsigned)task[b].name, KDATA, (unsigned)task[t].name,
                  sizeof(task[t].name));
         fscopy(TARGS(b), TARGS(t), FAPI_ARGLEN);
         t = b;
     }
-    if (!kstk_pg[t]) {                          /* Kernelstapel des Platzes */
-        if (!(kstk_pg[t] = mem_get(1)))
-            return -EXEC_ERR_NOMEM;
-        scratch_map(PG_LIN(kstk_pg[t]), 4095);
-        zero_seg(SCRATCH, 2048);                /* (procfs: Fuellstand)   */
-    }
     err = load_program(t, d, canon);
     if (err)
         return -err;
     task[t].drive = from >= 0 ? task[from].drive : (unsigned char)sys_drive;
-    far_copy(env_sel, env_off(t), env_sel, env_off(from), FAPI_ENVSIZE);
+    far_copy(TD_SEL(t), TD_ENV, FP_SEG(ENVP(from)), FP_OFF(ENVP(from)), FAPI_ENVSIZE);
     if (from >= 0) {
         fscopy(TCWD(t), TCWD(from), IFS_PATHLEN);
         dcwd_copy(t, from);
@@ -2024,7 +2045,7 @@ static int task_create(const char *cmd, int session, int parent, int from)
     task[t].parent  = parent;
     task[t].wake    = 0;
     task[t].cpu     = 0;
-    task[t].born    = get_ticks();
+    TBORN(t)    = get_ticks();
     task[t].sig_tramp = task[t].sig_mask = 0;
     task[t].sig_pending = task[t].in_sig = 0;
     task[t].bg = 0;
@@ -2140,21 +2161,19 @@ static void task_end(int t)
    (start.asm exc7, mit MP auch WAIT). fpu_owner: wessen Zustand gerade
    im 287 steht. */
 #define FPU_STATE 94                    /* FNSAVE im 16-Bit-Format        */
-static unsigned fpu_sel;                /* NTASK x FPU_STATE (kmain)      */
-#define FPU_OFF(t) ((unsigned)(t) * FPU_STATE)
 static int fpu_owner = -1;
 static unsigned char fpu_used[NTASK];   /* Task t hat einen Zustand       */
 
 int fpu_nm(void)                        /* aus exc7, TS ist schon geloescht */
 {
-    if (!fpu_ok || current < 0 || !fpu_sel)
+    if (!fpu_ok || current < 0)
         return 1;                       /* kein 287: Programm abbrechen  */
     if (fpu_owner == current)
         return 0;
     if (fpu_owner >= 0)
-        fpu_save(fpu_sel, FPU_OFF(fpu_owner));
+        fpu_save(TD_SEL(fpu_owner), TD_FPU);
     if (fpu_used[current])
-        fpu_restore(fpu_sel, FPU_OFF(current));
+        fpu_restore(TD_SEL(current), TD_FPU);
     else {
         fpu_reset();                    /* frischer 287 (FNINIT) ...      */
         __asm { clts }                  /* ... TS wieder weg: wir sind es */
@@ -3418,8 +3437,8 @@ static unsigned sig_deliver(unsigned r)
     tk->sig_pending &= (unsigned char)~sig;
     fr = FRAME(current);
     for (i = 0; i < 14; i++)
-        tk->sig_save[i] = fr[i];
-    tk->sig_save[14] = (unsigned short)r;
+        TSIGSAVE(current)[i] = fr[i];
+    TSIGSAVE(current)[14] = (unsigned short)r;
     tk->in_sig = 1;
     fr[10] = tk->sig_tramp;                     /* IP: Weiche            */
     fr[8] = fr[9] = USEL(1);                    /* ES, DS: Programmdaten */
@@ -3680,7 +3699,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
     case FAPI_GETARGS:
         if (!user_ok(usel, a1, FAPI_ARGLEN, 1))
             return FAPI_ERROR;
-        far_copy(usel, a1, tstr_sel, FP_OFF(TARGS(current)), FAPI_ARGLEN);
+        far_copy(usel, a1, TD_SEL(current), TD_ARGS, FAPI_ARGLEN);
         return 0;
 
     case FAPI_OPEN:
@@ -4578,12 +4597,12 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         k = env_find(current, name, nl);
         if (k < 0)
             return FAPI_ERROR;
-        e = MK_FP(env_sel, env_off(current) + k + nl + 1);
+        e = ENVP(current) + k + nl + 1;
         for (i = 0; e[i]; i++)
             ;
         if (a3 == 0 || !user_ok(usel, a2, a3, 1))
             return FAPI_ERROR;
-        far_copy(usel, a2, env_sel, FP_OFF(e), i + 1 <= a3 ? i + 1 : a3);
+        far_copy(usel, a2, FP_SEG(e), FP_OFF(e), i + 1 <= a3 ? i + 1 : a3);
         return i;
     }
 
@@ -4607,7 +4626,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         return k == 0 ? 0 : k == -2 ? FAPI_ERR_FULL : FAPI_ERROR;
 
     case FAPI_ENVENTRY: {
-        char __far *e = MK_FP(env_sel, env_off(current));
+        char __far *e = ENVP(current);
         unsigned i = 0, n = 0, l;
         while (e[i] && n < a1) {
             while (e[i++])
@@ -4618,7 +4637,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
             return FAPI_ERROR;
         for (l = 0; e[i + l]; l++)
             ;
-        far_copy(usel, a2, env_sel, FP_OFF(e) + i, l + 1 <= a3 ? l + 1 : a3);
+        far_copy(usel, a2, FP_SEG(e), FP_OFF(e) + i, l + 1 <= a3 ? l + 1 : a3);
         return l;
     }
 
@@ -4640,9 +4659,9 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         if (!tk->in_sig)
             return FAPI_ERROR;
         for (i = 0; i < 14; i++)
-            fr[i] = tk->sig_save[i];
+            fr[i] = TSIGSAVE(current)[i];
         tk->in_sig = 0;
-        return tk->sig_save[14];                /* Ergebnis des unterbrochenen Aufrufs */
+        return TSIGSAVE(current)[14];                /* Ergebnis des unterbrochenen Aufrufs */
     }
 
     case FAPI_MOUOPEN:
@@ -5033,7 +5052,7 @@ int box_ctl(unsigned op, unsigned a)
         return r;
     }
     case BOX_ARGS:
-        return (int)FP_OFF(TARGS(current));
+        return TD_ARGS;
     case BOX_DRIVES: {                  /* Laufwerke fuer den Redirector */
         unsigned m = 0, d;              /* (A:/B: ohne Zugriff aufs Medium) */
         for (d = 0; d < 26; d++)
@@ -7271,7 +7290,7 @@ static unsigned char boot_late;     /* 1: Auslagerungsdatei/LOOP= wegen
 static void swap_loop(char *msg)
 {
     int i = env_find(-1, "SWAPPATH", 8);
-    swap_boot(i < 0 ? 0 : (const char __far *)MK_FP(env_sel, env_off(-1) + i + 9),
+    swap_boot(i < 0 ? 0 : (const char __far *)(ENVP(-1) + i + 9),
               sys_drive, msg, fi_canon);
     if (msg[0])
         vio_kputs(boot_session, msg);
@@ -7335,7 +7354,7 @@ static void loop_boot(void)
     for (nm[4] = '1'; nm[4] <= '0' + NLOOP; nm[4]++) {
         if ((i = env_find(-1, nm, 5)) < 0)
             continue;
-        fscopy((char __far *)fi_buf, MK_FP(env_sel, env_off(-1) + i + 6), FAPI_PATHLEN);
+        fscopy((char __far *)fi_buf, (ENVP(-1) + i + 6), FAPI_PATHLEN);
         p = fi_buf;
         a3 = 0;
         if (p[0] && p[1] == ':' && p[2] == ',') {
@@ -7609,7 +7628,6 @@ static void __far kt_set_desc(int i, unsigned long b, unsigned l, unsigned char 
 static unsigned __far kt_rd16(unsigned s, unsigned o) { return rd16(s, o); }
 static int __far kt_blk_read(int d, unsigned long l) { return blk_read(d, l); }
 static void __far kt_scopy(char *d, const char *s, int m) { scopy(d, s, m); }
-static unsigned __far kt_env_off(int t) { return env_off(t); }
 /* Ende des Starts: kmain liegt in ITEXT - erst hier im ersten Segment den
    Startcode freigeben (kinit_done kehrt hierher zurueck), dann der
    Scheduler; zurueck nach kmain geht es nie */
@@ -7618,7 +7636,6 @@ static void __far kt_boot_end(void) { kinit_done(); sched_start(); }
 #define rd16 kt_rd16
 #define blk_read kt_blk_read
 #define scopy kt_scopy
-#define env_off kt_env_off
 #define kbd_init kt_kbd_init
 #define fpu_pm_init kt_fpu_pm_init
 #pragma code_seg("ITEXT", "CODE")
@@ -7710,6 +7727,7 @@ static const char __based(__segname("IDATA")) ks_81[] = "1,44 MB";
 static const char __based(__segname("IDATA")) ks_82[] = "  Startpartition ist nicht FAT16/FAT32\n";
 static const char __based(__segname("IDATA")) ks_83[] = "  Vorladebereich voll\n";
 static const char __based(__segname("IDATA")) ks_84[] = "  BIOS-Lesefehler beim Vorladen\n";
+static const char __based(__segname("IDATA")) ks_85[] = "TASKS";
 static const char __based(__segname("IDATA")) ks_quiet[] =
     "STACKS\0FCBS\0BREAK\0LASTDRIVE\0DOS\0SHELL\0COUNTRY\0INSTALL\0"
     "INSTALLHIGH\0NUMLOCK\0SWITCHES\0SET\0MENUITEM\0MENUDEFAULT\0"
@@ -7736,26 +7754,25 @@ static void pn_i(const char __far *t)  /* Panik mit Text aus IDATA      */
 }
 
 
-typedef char ntask_chk[NTASK == 32 ? 1 : -1];   /* ldt_init rechnet mit 32 */
+/* LDT-Groesse und Taskbereiche (6.5 Stufe 5b): jede LDT liegt im Bereich
+   ihres Taskplatzes (slot_mem). Freie Plaetze zeigen auf eine gemeinsame
+   leere Seite (nur Lesen: leere Befehlszeile, kein Verzeichnis). */
 static void ldt_init(void)
 {
-    pg_t u;
     unsigned i;
     /* mit wenig Speicher bekaeme ein Programm ohnehin nicht 512 Segmente
-       zu 64 KB: dann 64 Eintraege (4 KB fuer alle LDTs statt 32 KB) */
+       zu 64 KB: dann 64 Eintraege (eine Seite je Taskbereich statt zwei) */
     if (mem_ram_kb() < 3584)
         nldt = NLDT_MIN;
-    else if (mem_ram_kb() < 16384)      /* 32 Tasks (6.5): 256 Eintraege  */
-        nldt = NLDT_MAX / 2;            /* (16 MB je Programm), 64 KB    */
-    u = mem_alloc(PAGES((unsigned long)NLDT << 8));     /* 32 * NLDT * 8, <= 128 KB */
-    if (!u)
+    /* TASKS= (CONFIG.SYS) ohne Angabe nach Speicher, wie THREADS= bei OS/2:
+       ein Platz kostet erst etwas, wenn er benutzt wird (slot_mem) */
+    ntask = mem_ram_kb() < 8192 ? 32 : mem_ram_kb() < 32768 ? 64 : NTASK;
+    td_np = (unsigned char)PAGES((unsigned long)TD_LDT + NLDT * 8);
+    if (!(td_zero = mem_alloc(1)))
         pn_i(ks_64);
-    set_desc(LDTD_IDX, PG_LIN(u), 16 * NLDT * 8 - 1, ACC_KDATA);
-    set_desc(LDTD2_IDX, PG_LIN(u) + ((unsigned long)NLDT << 7), 16 * NLDT * 8 - 1, ACC_KDATA);
-    zero_seg(LDTD, 16 * NLDT * 4);
-    zero_seg(LDTD2, 16 * NLDT * 4);
     for (i = 0; i < NTASK; i++)
-        set_desc(LDT_IDX(i), PG_LIN(u) + ((unsigned long)(i * NLDT) << 3), NLDT * 8 - 1, ACC_LDT);
+        set_desc(TD_IDX(i), PG_LIN(td_zero), 4095, ACC_KDATA);
+    zero_seg(TD_SEL(0), 2048);
 }
 
 static void udec(unsigned v, char *b)          /* ohne fuehrende Nullen */
@@ -8014,7 +8031,7 @@ static void run_boot(int s0)
     for (nm[3] = '1'; nm[3] <= '0' + NRUN; nm[3]++) {
         if ((i = env_find(-1, nm, 4)) < 0)
             continue;
-        fscopy((char __far *)c, MK_FP(env_sel, env_off(-1) + i + 5), FAPI_ARGLEN);
+        fscopy((char __far *)c, (ENVP(-1) + i + 5), FAPI_ARGLEN);
         ks_i(s0, ks_4);
         vio_kputs(s0, c);
         for (j = 0; c[j] && c[j] != ' ' && c[j] != '\\' && c[j] != ':'; j++)
@@ -8025,7 +8042,7 @@ static void run_boot(int s0)
             scat(fi_buf, scat(fi_buf, 0, fi_buf, FAPI_ARGLEN), c, FAPI_PATHLEN);
             exec_nocon = 1;
             t = task_create(fi_buf, s0, -1, -1);
-            fscopy((char __far *)c, MK_FP(env_sel, env_off(-1) + i + 5), FAPI_ARGLEN);
+            fscopy((char __far *)c, (ENVP(-1) + i + 5), FAPI_ARGLEN);
         }
         exec_nocon = 0;
         if (t < 0) {
@@ -8143,6 +8160,9 @@ static void config_sys(void)
                 if (up(q[0]) == 'U' && up(q[1]) == 'M' && (q == v || up(q[-1]) != 'O'))
                     dos_umb = 1;
             }
+        } else if (kw(line, ks_85)) {       /* Taskplaetze, wie THREADS= */
+            n = num_arg(v);
+            ntask = (unsigned char)(n < 16 ? 16 : n > NTASK ? NTASK : n);
         } else if (kw(line, ks_45)) {       /* KB je Box, wie OS/2   */
             box_kb = num_arg(v);
             if (box_kb < 256 || box_kb > BOX_KB)
@@ -8289,12 +8309,9 @@ void __far kmain(void)
 
     enable_ints();                  /* Diskette und Tastatur per IRQ     */
     kbd_init();
-    env_sel = kseg_alloc((NTASK + 1) * (unsigned long)FAPI_ENVSIZE);   /* < 64 KB */
-    tstr_sel = kseg_alloc((unsigned long)NTASK * TSTR_SZ);  /* Befehlszeile, */
-    if (!env_sel || !tstr_sel)                              /* Verzeichnis   */
+    env_sel = kseg_alloc(FAPI_ENVSIZE);         /* Systemumgebung; die der */
+    if (!env_sel)                               /* Tasks im Taskbereich    */
         pn_i(ks_66);
-    if (fpu_ok)                                 /* 287-Zustand je Task  */
-        fpu_sel = kseg_alloc(NTASK * FPU_STATE);
     /* Disketten: Typen aus dem CMOS (10h); A: ist Geraet 0, B: Geraet 1 */
     outb(0x70, 0x10);                   /* CMOS: Diskettentypen */
     k = inb(0x71);
