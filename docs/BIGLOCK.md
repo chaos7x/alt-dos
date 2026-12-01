@@ -253,13 +253,20 @@ prüft beides und endet sonst mit „zu wenig Speicher für die Grafik“.
 Geprüft in QEMU: 4 MB, zwei Boxen mit XCOPY + eine GUI läuft, zwei GUIs:
 die zweite endet ohne #GP (alter Stand: #GP); 16 MB zwei GUIs.
 
-Cache-Untergrenze (01.12.2026, verworfen): mit 128 KB Untergrenze in
-`bc_reclaim` (nur mit Auslagerungsdatei) lief der Test 3 MB/vier Boxen
-in 86–266 s statt über 10 min, aber die erste Box brach jedes Mal mit
-„FreeCOM: XMSSwap-In: Memory allocation error“ ab – auch wenn die Grenze
-nur für Anforderungen galt, die danach noch auslagern können. Nur
-schneller nachwachsen (unter der Mindestgröße ab 80 statt 272 KB frei)
-brachte nichts: es sind dauerhaft unter 80 KB frei. Offen.
+Cache-Untergrenze (01.12.2026, verworfen): eine Untergrenze von 128 KB in
+`bc_reclaim` (nur mit Auslagerungsdatei) ließ die erste Box im Test
+3 MB/vier Boxen jedes Mal mit „FreeCOM: XMSSwap-In: Memory allocation
+error“ abbrechen (`INT 21h 48h` nach dem EXEC von XCOPY scheiterte) –
+auch, wenn die Grenze nur für Anforderungen mit Ausweichweg galt
+(`bc_keep`, je Task). Keine Seiten-, XMS- oder Dateianforderung schlug
+dabei fehl (Spur über Port E9h). Die scheinbar kürzere Laufzeit (86 s
+statt über 10 min) kam nur daher, dass eine Box weniger kopierte. Gilt
+die Grenze nur für Programme (`mem_get`) und nicht für Box-Seiten,
+laufen alle Boxen wie vorher – aber ebenso langsam. Nur schneller
+nachwachsen (ab 80 statt 272 KB frei) brachte nichts: es sind dauerhaft
+unter 80 KB frei. Ergebnis: bei 3 MB mit vier Boxen (unter der
+Untergrenze 4 MB/zwei Boxen) ist schlicht zu wenig Speicher; keine
+Änderung.
 
 ## Start des Taskwechsels (vorgemerkt 24.11.2026)
 

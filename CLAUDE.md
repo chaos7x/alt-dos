@@ -2174,7 +2174,8 @@ unlesbare FAT 1), der Rest war schon gelöst oder passte nicht.
   sperre sofort weiterreichen (47 statt 43 s). Bleibt: DEVLOAD,
   Taskende, Auslagerung. Gefunden (älter, offen): Cache fällt bei 3 MB
   mit vier Boxen auf 0 und wächst nie wieder (Untergrenze versucht und
-  verworfen: FreeCOM-XMS-Auslagerung in der Box scheiterte, BIGLOCK.md).
+  verworfen: FreeCOM in der Box scheiterte, schneller wurde es nicht –
+  unter der Untergrenze 4 MB/zwei Boxen zu wenig Speicher, BIGLOCK.md).
   Behoben (01.12.2026): GUI.EXE-#GP bei 4 MB neben Boxen – VioSetGfx holt
   den Grafikpuffer jetzt mit Kernelsperre über mem_get (Auslagern), GUI.EXE
   prüft VioSetGfx/VioGetPhysBuf; geprüft QEMU. Testfalle: vor jedem
