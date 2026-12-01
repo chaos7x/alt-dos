@@ -19,7 +19,7 @@
 #define DMABUF      0x38            /* DMA-Puffer fuer Laufwerke           */
 #define SCRATCH2    0x40            /* zweites Fenster, z. B. fuer Kopien   */
 
-#define NTASK       8               /* Tasks und Sitzungen hoechstens       */
+#define NTASK       32              /* Tasks und Sitzungen hoechstens (6.5 Stufe 5: 8 -> 32) */
 #define NBOX        8               /* DOS-Boxen hoechstens: Taskplaetze 0..NBOX-1
                                        (Tabellen in v86.c, redir.c, vdd.c ...) */
 #define NDRV        16              /* Geraetetreiber und IFS-Module; 6.3:
@@ -58,7 +58,9 @@
 #define KIDATA      0x270           /* = KIDATA_IDX * 8; build.sh traegt ihn ein */
 #define KSTKPT_IDX  (KCODE3_IDX + 8) /* Seitentabelleneintrag des Stapelfensters */
 #define KSTKPT      (KSTKPT_IDX * 8)
-#define TASKG_IDX   (KCODE3_IDX + 9) /* ab hier je Task: TSS, LDT, Bildschirm, RWIN */
+#define LDTD2_IDX   (KCODE3_IDX + 9) /* LDTs der Tasks 16-31 (LDTD: 0-15)   */
+#define LDTD2       (LDTD2_IDX * 8)
+#define TASKG_IDX   (KCODE3_IDX + 10) /* ab hier je Task: TSS, LDT, Bildschirm, RWIN */
 #define TSS_IDX(i)  (TASKG_IDX + (i))
 #define LDT_IDX(i)  (TASKG_IDX + NTASK + (i))
 #define SCR_IDX(i)  (TASKG_IDX + 2 * NTASK + (i))   /* Bildschirmpuffer je Sitzung */
@@ -436,7 +438,8 @@ int box_ctl(unsigned op, unsigned a);                  /* kernel.c, fuer v86.c *
 #define BOX_SLEEP   2                   /* a Takte schlafen              */
 #define BOX_EXIT    3                   /* Box beenden, Rueckgabewert a  */
 #define BOX_READ    4                   /* Sektor a des Startabbilds nach box_sec, 0 = ok */
-#define BOX_ARGS    5                   /* -> Befehlszeile (near, DS)    */
+#define BOX_ARGS    5                   /* -> Befehlszeile (Offset in tstr_sel) */
+extern unsigned tstr_sel;               /* task.h TARGS/TCWD             */
 #define BOX_DRIVES  6                   /* a=0: Laufwerke A-P, 1: Q-Z (Bitmaske) */
 #define BOX_LOCK    7                   /* a=1 Kernelsperre nehmen, 0 abgeben */
 #define BOX_SYSDRV  8                   /* -> Startlaufwerk (0 = A:)       */

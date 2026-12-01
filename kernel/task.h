@@ -16,9 +16,7 @@ struct task {
     int           session;
     int           parent;   /* -1: Sitzungsinhaber                       */
     char          name[13];                       /* fuer die Titelzeile   */
-    char          args[FAPI_ARGLEN];
     unsigned char drive;                          /* aktuelles Laufwerk    */
-    char          cwd[IFS_PATHLEN];               /* "" = Stamm, "\DOS"   */
     pg_t          img_unit, code_unit;      /* Seiten: Daten (V1: alles), */
     unsigned      img_cnt, code_cnt;        /* V2: Code, geteilt         */
     unsigned long code_key, code_fsize;     /* gleiches Programm?        */
@@ -99,12 +97,20 @@ struct drvslot {
 extern struct drvslot drv[NDRV];
 
 extern struct task task[NTASK];
+/* 6.5 Stufe 5: Befehlszeile und aktuelles Verzeichnis je Task nicht mehr
+   in DGROUP, sondern in einem Kernelsegment (kmain, tstr_sel) */
+#define TSTR_SZ     (FAPI_ARGLEN + IFS_PATHLEN)
+extern unsigned tstr_sel;
+#define TARGS(t)    ((char __far *)MK_FP(tstr_sel, (unsigned)(t) * TSTR_SZ))
+#define TCWD(t)     ((char __far *)MK_FP(tstr_sel, (unsigned)(t) * TSTR_SZ + FAPI_ARGLEN))
 extern unsigned nldt;
 extern unsigned image_units;            /* Seiten der Programmabbilder (MEM) */
 #ifndef NLDT
 #define NLDT        nldt
 #endif
 #define D_ALIAS     0x0010          /* AVL-Bit (Byte 6): Eintrag ist Alias  */
-#define LDT(t, i)   ((struct desc __far *)MK_FP(LDTD, ((unsigned)(t) * NLDT + (i)) << 3))
+/* je 16 Tasks ein Datenfenster (bei 512 Eintraegen 64 KB) */
+#define LDT(t, i)   ((struct desc __far *)MK_FP((unsigned)(t) < 16 ? LDTD : LDTD2, \
+                                                (((unsigned)(t) & 15) * NLDT + (i)) << 3))
 
 #endif

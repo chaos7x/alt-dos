@@ -28,7 +28,9 @@ static void node(unsigned t, unsigned depth, int last)
     puts(pt[t].p.name);
     if (show_pid) {
         puts("(");
-        putc((char)('0' + t));
+        if (t >= 10)
+            putc((char)('0' + t / 10));
+        putc((char)('0' + t % 10));
         puts(")");
     }
     if (show_args && pt[t].p.args[0]) {
@@ -77,7 +79,9 @@ void main(void)
                 (pt[t].p.parent >= NP || !pu[pt[t].p.parent] ||
                  pt[t].p.parent == t)) {
                 puts("S");
-                putc((char)('1' + s));
+                if (s >= 9)
+                    putc((char)('0' + (s + 1) / 10));
+                putc((char)('0' + (s + 1) % 10));
                 puts(" ");
                 pre[0] = 0;
                 scopy(pre, "   ", sizeof(pre));

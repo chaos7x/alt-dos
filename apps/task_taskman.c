@@ -18,7 +18,8 @@
 #include "fapi.h"
 #include "util.h"
 
-#define NT      8                       /* Plaetze (NTASK im Kernel)      */
+#define NT      32                      /* Plaetze (NTASK im Kernel; ein aelterer
+                                           Kernel meldet ab 8 Fehler)     */
 
 static struct fapi_proc pr[NT];
 static unsigned char used[NT];
@@ -51,14 +52,19 @@ static void fmt(unsigned t)
     for (i = 0; i < 80; i++)
         row[i] = ' ';
     row[80] = 0;
-    row[1] = (char)('0' + t);
+    if (t >= 10)
+        row[1] = (char)('0' + t / 10);
+    row[2] = (char)('0' + t % 10);
     p = row + 4;
     for (s = pr[t].name; *s && p < row + 17; )
         *p++ = *s++;
     p = row + 18;
     for (s = kind_s(t); *s; )
         *p++ = *s++;
-    row[34] = (char)('1' + pr[t].session);
+    i = pr[t].session + 1u;
+    if (i >= 10)
+        row[34] = (char)('0' + i / 10);
+    row[35] = (char)('0' + i % 10);
     p = row + 39;
     for (s = state_s(t); *s; )
         *p++ = *s++;
@@ -117,8 +123,10 @@ static void kill_cmd(char *a)
     char w[16];
     word(a, w, sizeof(w));
     read_all();
-    if (w[0] >= '0' && w[0] <= '9' && !w[1]) {
+    if (w[0] >= '0' && w[0] <= '9' && (!w[1] || (w[1] >= '0' && w[1] <= '9' && !w[2]))) {
         t = (unsigned)(w[0] - '0');
+        if (w[1])
+            t = t * 10 + (unsigned)(w[1] - '0');
         if (t >= NT || !used[t]) {
             puts("Kein Task mit dieser Nummer.\r\n");
             DosExit(1);
@@ -175,16 +183,27 @@ static void fill(unsigned r, unsigned a)
     put_at(r, 0, row, a);
 }
 
+static unsigned top;                    /* erste gezeigte Zeile (Rollen) */
+
 static void draw(unsigned sel, const char *msg)
 {
-    unsigned t, r = 3;
+    unsigned t, r = 3, i = 0, vis = rows - 5, pos = 0;
     fill(0, 0x70);
     put_at(0, 30, "AT-DOS Taskmanager", 0x70);
     fill(1, 0x17);
     fill(2, 0x1E);
     put_at(2, 0, head, 0x1E);
+    for (t = 0; t < NT && t != sel; t++)
+        if (used[t])
+            pos++;                      /* Zeile des gewaehlten          */
+    if (pos < top)
+        top = pos;
+    if (pos >= top + vis)
+        top = pos - vis + 1;
     for (t = 0; t < NT; t++) {
         if (!used[t])
+            continue;
+        if (i++ < top || r >= rows - 2)
             continue;
         fmt(t);
         put_at(r++, 0, row, t == sel ? 0x70 : (pr[t].flags & PROC_PROT) ? 0x18 : 0x17);

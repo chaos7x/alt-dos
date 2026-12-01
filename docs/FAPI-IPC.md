@@ -13,9 +13,10 @@ bisher), der Kernel 16 Bit.
 
 ## Bestand
 
-- Tasks: `NTASK` 8 (`kernel/kern.h`), zählt FAPI-Programme, DOS-Boxen und
-  Sitzungen. Je Task ein 386-TSS und ein Kernelstapel von 768 Worten in
-  DGROUP (gut 60 KB belegt).
+- Tasks: `NTASK` 32 (seit 6.5 Stufe 5, vorher 8; `kernel/kern.h`), zählt
+  FAPI-Programme, DOS-Boxen (höchstens `NBOX` 8) und Sitzungen. Je Task ein
+  386-TSS in DGROUP und ein Kernelstapel von 2048 Worten in einer eigenen
+  Seite (Fenster hinter DGROUP).
 - Warten/Wecken: `DH_PROCBLOCK`/`DH_PROCRUN` (Ereignis = 32 Bit), Frist,
   Signale (`sig_deliver`, Rückkehr wartender Aufrufe bei SIG_BREAK).
 - Pipes: nur anonym (`FAPI_PIPE` 28h), Handles `OF_PRD`/`OF_PWR`.
@@ -308,8 +309,29 @@ Gemessen (NTASK 8 -> 9): jeder Taskplatz kostete 3.410 Byte DGROUP, davon
 - DGROUP 61.316 -> 49.120 Byte. Geprüft: QEMU 16 MB (zwei Boxen mit XCOPY,
   zwei GUIs) und 86Box 386DX/40 4 MB mit AHA-154x (zwei Boxen mit XCOPY,
   GUI, XCOPY vorn, MEM, VESA, TASKMAN, fünf Starts, fsck sauber).
-- Noch offen (D): `task[].args/cwd`, `fpu_area` in Kernelsegmente, LDT-
-  Block über 64 KB, Namensgedächtnis (fat.c) kleiner, dann NTASK 32.
+- D: Befehlszeile und aktuelles Verzeichnis je Task (`task[].args/cwd`,
+  389 Byte) in ein Kernelsegment (`tstr_sel`, Zugriff `TARGS(t)`/`TCWD(t)`
+  als Fernzeiger), 287-Zustand (`fpu_sel`, nur mit Koprozessor) ebenso,
+  `fpu_used` als Feld statt Bitmaske; LDT-Block über zwei Datenfenster
+  (`LDTD` Tasks 0–15, `LDTD2` 16–31), je Task 512 Einträge erst ab 16 MB
+  RAM, darunter 256 (16 MB je Programm), unter 3,5 MB 64; Hälften des
+  Namensgedächtnisses (fat.c) 12 statt 16 KB (Segment < 64 KB). Danach
+  `NTASK` 32: DGROUP 58.162 Byte. Gefunden: `(NTASK + 1) * FAPI_ENVSIZE`
+  lief als `int` über (33.792) – kseg_alloc bekam einen Riesenwert, Panik
+  „Kein Speicher für die Umgebung“. Zweiter Fund, nur in 86Box (386):
+  `pvi_sw` (start.asm) liest beim Taskwechsel `pvi_t[t]` für jeden Platz,
+  das Feld war mit Schritt B auf NBOX gekürzt – ab Platz 8 kam Müll, das
+  `mov ecx, cr4` gab auf dem 386 #UD (Kernel-Panik bei 0008:0807; QEMU hat
+  CR4). `pvi_t` hat wieder NTASK Einträge. Lehre: Felder, die Assembler
+  mit beliebigem Task liest, nicht auf NBOX kürzen. Titelzeile zweistellig („Sitzung 12“),
+  PS/KILL/PSTREE/TOP/TASKMAN/UPTIME bis 32 Plätze (zweistellige PIDs,
+  TASKMAN rollt; mit einem älteren Kernel melden Plätze ab 8 einen Fehler).
+  Geprüft QEMU: alle 32 Plätze belegt (12 losgelöste, 11 Sitzungen, zwei
+  Boxen in den Boxplätzen, KILL 20, XCOPY 197/197, fsck sauber), 4 MB mit
+  zwei Boxen (COMP gleich), 16 MB mit zwei GUIs; 86Box 386DX/40 4 MB mit
+  AHA-154x: derselbe Test mit allen 32 Plätzen (XCOPY aus Box und vorn
+  197/197, fsck sauber). DPMI (DOOM) nicht neu
+  geprüft – die Box-Tabellen sind unverändert, nur auf NBOX begrenzt.
 
 ## Stufe 6: Threads (nach Stufe 5)
 

@@ -182,8 +182,8 @@ void __far proc_fill(int t, struct fapi_proc __far *pi, int info2,
     for (k = 0; k < 12 && task[t].name[k]; k++)
         pi->name[k] = task[t].name[k];
     pi->name[k] = 0;
-    for (k = 0; k < 40 && task[t].args[k]; k++)
-        pi->args[k] = task[t].args[k];
+    for (k = 0; k < 40 && TARGS(t)[k]; k++)
+        pi->args[k] = TARGS(t)[k];
     pi->args[k] = 0;
     if (info2) {
         struct fapi_proc2 __far *p2 = (struct fapi_proc2 __far *)pi;

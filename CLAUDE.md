@@ -430,9 +430,10 @@ Win32s), nicht vorziehen, sondern nachfragen.
 - Jeder Task hat eine eigene LDT: Eintrag 0 Code, 1 Daten/Stack, ab 2 per
   `DosAllocSeg`. Seit 15.11.2026 512 Einträge je Task (vorher 16 in
   DGROUP – Programme kamen nur an ~900 KB): alle LDTs am Stück in einem
-  32-KB-Block (`ldt_init` nach mem_init, NTASK × 4 KB), Zugriff über den
-  GDT-Eintrag `LDTD` (letzter, hinter WBUF – feste Selektoren bleiben),
-  `LDT(t, i)` als Fernzeiger; Alias-Einträge (VioGetBuf/GetPhysBuf)
+  Block (`ldt_init` nach mem_init, NTASK × NLDT × 8), Zugriff über die
+  GDT-Einträge `LDTD` (Tasks 0–15) und `LDTD2` (16–31), `LDT(t, i)` als
+  Fernzeiger; seit 32 Tasks (6.5) 512 Einträge erst ab 16 MB RAM, darunter
+  256, unter 3,5 MB 64; Alias-Einträge (VioGetBuf/GetPhysBuf)
   tragen das AVL-Bit (`D_ALIAS`, Byte 6 Bit 4) statt `ldt_alias[]`.
   DGROUP danach 64.296 Byte. In QEMU geprüft: Start, 7ZDEC mit 3,6-MB-
   Ring, DOS-Box, DOOM 1.9 Timedemo (DPMI). Alte Grenzen in Programmen
@@ -2120,7 +2121,11 @@ unlesbare FAT 1), der Rest war schon gelöst oder passte nicht.
   `docs/FAPI-IPC.md` – Reihenfolge DosLoadModule (FAPI 67h), Semaphoren
   (68h, RAM und `\SEM\`), gemeinsame Segmente (69h), Named Pipes (6Ah,
   `\PIPE\`), dann nach der Freigabe von 6.4 mehr Tasks (NTASK 8 ->
-  32, Kernelstapel/TSS aus DGROUP) und Threads (6Bh), zuletzt
+  32 erledigt 01.12.2026, Stand in `docs/FAPI-IPC.md` „Stand Stufe 5“:
+  Kernelstapel je Task über Paging, Boxen nur in Plätzen 0–7, Befehlszeile/
+  Verzeichnis/287-Zustand in Kernelsegmenten `TARGS(t)`/`TCWD(t)`/`fpu_sel`;
+  Lehre: `(NTASK + 1) * FAPI_ENVSIZE` lief als int über – Größen mit
+  NTASK immer `unsigned long`) und Threads (6Bh), zuletzt
   Warteschlangen, Prioritäten, Zeitgeber (6Ch–6Eh). 67h–6Eh sind auf
   beiden Linien frei (5.x bis 5Eh, main bis 66h). Stufe 1 DosLoadModule
   erledigt (27.11.2026, auch für FX-Programme, Start-Routinen über

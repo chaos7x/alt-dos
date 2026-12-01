@@ -304,7 +304,7 @@ static unsigned emb_free_pg(int t);
 #define HK_NOSHR 64                     /* SHARE=OFF: Box ohne SHARE     */
 #define CR4_VME 1
 #define CR4_PVI 2
-unsigned char pvi_t[NBOX], pvi_cur;    /* je Task / gerade in CR4       */
+unsigned char pvi_t[NTASK], pvi_cur;   /* je Task (start.asm pvi_sw liest jeden Platz!) */
 static signed char pvi_ok = -1;         /* CPU kann PVI (CPUID 1: VME)   */
 static unsigned long pvi_back[NBOX];   /* PVI erst wieder ab diesem Takt */
 static unsigned long cpu_flid(void);    /* EFLAGS.ID kippbar -> != 0     */
@@ -2911,7 +2911,7 @@ static void svc(int n, struct v86_frame *f, int t)
         break;
     case 0xE0:                                  /* Box-Schnittstelle     */
         if (AH == 0x00) {                       /* Befehlszeile -> ES:DI */
-            const char *a;
+            const char __far *a;
             v2f0[t] = rd32v(0, 0x2F * 4);       /* INT 2Fh beim Start: hat ein
                                                    Programm 1687h eingehaengt
                                                    (WINLDR), geht die Abfrage
@@ -2920,7 +2920,7 @@ static void svc(int n, struct v86_frame *f, int t)
                 ivt_save[t][i] = ((unsigned long)rd16(0, hwvec[i] * 4 + 2) << 16) |
                                  rd16(0, hwvec[i] * 4);
             cb_prog(t);                         /* Rueckrufe, Maus (Module) */
-            a = (const char *)kf_box_ctl(BOX_ARGS, 0);
+            a = (const char __far *)MK_FP(tstr_sel, (unsigned)kf_box_ctl(BOX_ARGS, 0));
             for (i = 0; a[i] && i < 120; i++)
                 wr8((unsigned)f->r.es, DI + i, a[i]);
             CX = i;

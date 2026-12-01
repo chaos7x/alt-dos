@@ -686,9 +686,10 @@ static unsigned char uni437(unsigned u)
 #define UNI_CAP   (UNI_OFF + UNI_SLOT * UNI_TS)
 #define UNI_WB    (UNI_CAP + 512U)
 #define UNI_MEM   (UNI_OFF + (NTASK + 1) * UNI_TS)
-#define UNI_HALF  uni_half                /* 16 KB, unter 4 MB RAM 4 KB   */
+#define UNI_HALF  uni_half                /* 12 KB, unter 4 MB RAM 4 KB   */
 #define UNI_KSIZE (UNI_MEM + 2UL * UNI_HALF)
-static unsigned uni_half = 16384U;
+static unsigned uni_half = 12288U;      /* 32 Tasks: Segment < 64 KB      */
+typedef char uni_chk[UNI_OFF + (NTASK + 1) * (unsigned long)UNI_TS + 2 * 12288UL <= 65535UL ? 1 : -1];
 extern int current;                     /* kernel.c: laufender Task      */
 static unsigned uni_fill[2];
 static unsigned char uni_cur;

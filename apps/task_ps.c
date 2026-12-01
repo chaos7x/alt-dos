@@ -22,7 +22,7 @@
 
 static char ln[200], args[FAPI_ARGLEN];
 static int all, full, lng;
-static unsigned pmask;
+static unsigned char psel[NP], pany;   /* -p: gewaehlte PIDs            */
 
 static void usage(void)
 {
@@ -72,9 +72,15 @@ static void opt(char *w)
 
 static void pids(const char *s)
 {
-    for (; *s; s++)
-        if (*s >= '0' && *s < '0' + NP)
-            pmask |= 1u << (*s - '0');
+    unsigned v, n;
+    while (*s) {
+        for (v = 0, n = 0; *s >= '0' && *s <= '9'; s++, n++)
+            v = v * 10 + (unsigned)(*s - '0');
+        if (n && v < NP)
+            psel[v] = pany = 1;
+        if (!n)
+            s++;                        /* Trenner (Komma)               */
+    }
 }
 
 void main(void)
@@ -120,7 +126,7 @@ void main(void)
     for (t = 0; t < NP; t++) {
         if (!pu[t])
             continue;
-        if (pmask && !(pmask & (1u << t)))
+        if (pany && !psel[t])
             continue;
         if (!all && self < NP && pt[t].p.session != pt[self].p.session)
             continue;

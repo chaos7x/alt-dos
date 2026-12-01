@@ -91,6 +91,7 @@ struct tss386  tss[NTASK];
    eingeblendet ueber ein Fenster in der ersten ganzen Seite hinter DGROUP
    (gleiches Segment wie DS - der Kernel-C setzt SS = DS voraus). Der
    Taskwechsel (task_jump) legt den Seitentabelleneintrag um. */
+unsigned       tstr_sel;                /* TARGS/TCWD (task.h)           */
 unsigned       kstk_off;                /* Fenster: Offset in DGROUP     */
 unsigned long  kstk_lin;                /* ... seine lineare/physische Seite */
 unsigned long  kstk_pte;                /* Eintrag fuer den naechsten Task */
@@ -929,7 +930,7 @@ static int join_map(int *d, char *path)
 
 /* liegt das aktuelle Verzeichnis cwd (Laufwerk d) im JOIN-Verzeichnis
    von x oder darunter? */
-static int join_under(int d, const char *cwd, unsigned x)
+static int join_under(int d, const char __far *cwd, unsigned x)
 {
     unsigned n;
     char __far *jp = MK_FP(join_sel, JOIN_OFF + x * IFS_PATHLEN);
@@ -1009,7 +1010,7 @@ static int resolve_v(int t, const char *in, int *drive, char *out)
     if (*p != '\\' && *p != '/' && t >= 0) {
         char __far *oc = 0;
         if (d == task[t].drive)
-            scopy(out, task[t].cwd, IFS_PATHLEN);   /* kanonisch = gross */
+            fscopy(out, TCWD(t), IFS_PATHLEN);      /* kanonisch = gross */
         else if ((oc = dcwd(t, d, 0)) != 0)
             fscopy((char __far *)out, oc, IFS_PATHLEN);
         for (k = 0; out[k]; k++)
@@ -1223,7 +1224,7 @@ static int load_com(int t, int drive, const char *path)
     unsigned long cr3;
     pg_t tu;
     unsigned tn, i;
-    char *a;
+    const char __far *a;
 
     if (ifs_open(drive, path, &f))
         return EXEC_ERR_NOTFOUND;
@@ -1253,7 +1254,7 @@ static int load_com(int t, int drive, const char *path)
     psp[1] = 0x20;
     psp[2] = (unsigned char)((BOX_KB * 64) & 0xFF);     /* Speicherende  */
     psp[3] = (unsigned char)((BOX_KB * 64) >> 8);
-    a = task[t].args;
+    a = TARGS(t);
     i = 0;
     if (*a)
         psp[0x81 + i++] = ' ';                  /* wie DOS: Leerzeichen vorn */
@@ -1510,7 +1511,7 @@ static int dos_kind(int drive, const char *path)
    das Abbild, laeuft ein .COM in der nackten Box (ohne DOS) wie bisher. */
 static char dl_sp[IFS_PATHLEN + 2];                 /* Kontext */
 #define sp dl_sp
-static void dos_line(int drive, const char *path, const char *ua, char *a)
+static void dos_line(int drive, const char *path, const char __far *ua, char __far *a)
 {
     unsigned i, k = 0;
 
@@ -1571,19 +1572,19 @@ static int load_dos(int t, int drive, const char *path)
     unsigned i;
     int err;
 
-    dos_line(drive, path, task[t].args, a);
+    dos_line(drive, path, TARGS(t), a);
     for (i = 0; path[i]; i++)               /* Name fuer DOSBOX.INI      */
         ;
     while (i && path[i - 1] != '\\' && path[i - 1] != ':')
         i--;
     scopy(box_prog, path + i, sizeof(box_prog));
-    scopy(keep, task[t].args, FAPI_ARGLEN);
-    scopy(task[t].args, a, FAPI_ARGLEN);
+    fscopy(keep, TARGS(t), FAPI_ARGLEN);
+    fscopy(TARGS(t), a, FAPI_ARGLEN);
     err = load_mdos(t);
     for (i = 0; path[i]; i++)
         ;
     if (err == EXEC_ERR_NOTFOUND && path[i - 1] == 'M') {
-        scopy(task[t].args, keep, FAPI_ARGLEN); /* .COM ohne Abbild     */
+        fscopy(TARGS(t), keep, FAPI_ARGLEN);    /* .COM ohne Abbild     */
         return load_com(t, drive, path);
     }
     return err;
@@ -1683,7 +1684,7 @@ static int load_program(int t, int drive, const char *path)
 
 /* Befehlszeile "PFAD\PROG ARGS" -> Pfad (mit .EXE, falls ohne Endung),
    Anzeigename und Argumente */
-static int split_cmd(const char *cmd, char *path, char *name, char *args)
+static int split_cmd(const char *cmd, char *path, char *name, char __far *args)
 {
     int i = 0, last = 0, dot = 0;
     char c;
@@ -1711,7 +1712,7 @@ static int split_cmd(const char *cmd, char *path, char *name, char *args)
     name[i] = 0;
     while (*cmd == ' ')
         cmd++;
-    scopy(args, cmd, FAPI_ARGLEN);
+    fscopy(args, cmd, FAPI_ARGLEN);
     return 0;
 }
 
@@ -1834,12 +1835,12 @@ static int box_reuse(const char *cmd, int s)
     if (!box_same(y, d ? dc_cn : "COMMAND.COM"))
         return -1;                      /* anderes DOS: neue Box         */
     if (d)
-        dos_line(dc_d, dc_cn, dc_ar, task[y].args);
+        dos_line(dc_d, dc_cn, dc_ar, TARGS(y));
     else
-        scopy(task[y].args, dc_ar, FAPI_ARGLEN);    /* COMMAND: interaktiv */
+        fscopy(TARGS(y), dc_ar, FAPI_ARGLEN);       /* COMMAND: interaktiv */
     scopy(task[y].name, dc_nm, sizeof(task[y].name));
     task[y].drive = task[current].drive;
-    scopy(task[y].cwd, task[current].cwd, IFS_PATHLEN);
+    fscopy(TCWD(y), TCWD(current), IFS_PATHLEN);
     dcwd_copy(y, current);
     std_set(y, current);                /* Umleitung des Aufrufers       */
     task[y].nocon = task[current].nocon;
@@ -1987,7 +1988,7 @@ static int task_create(const char *cmd, int session, int parent, int from)
     t = free_slot(NBOX, NTASK);
     if (t < 0 && (t = free_slot(0, NBOX)) < 0)
         return -EXEC_ERR_NOSLOT;
-    if (split_cmd(cmd, path, task[t].name, task[t].args) ||
+    if (split_cmd(cmd, path, task[t].name, TARGS(t)) ||
         resolve(from, path, &d, canon))
         return -EXEC_ERR_NOTFOUND;
     for (n = 0; canon[n]; n++)
@@ -1998,8 +1999,7 @@ static int task_create(const char *cmd, int session, int parent, int from)
             return -EXEC_ERR_NOSLOT;    /* alle Box-Plaetze belegt      */
         far_copy(KDATA, (unsigned)task[b].name, KDATA, (unsigned)task[t].name,
                  sizeof(task[t].name));
-        far_copy(KDATA, (unsigned)task[b].args, KDATA, (unsigned)task[t].args,
-                 sizeof(task[t].args));
+        fscopy(TARGS(b), TARGS(t), FAPI_ARGLEN);
         t = b;
     }
     if (!kstk_pg[t]) {                          /* Kernelstapel des Platzes */
@@ -2014,10 +2014,10 @@ static int task_create(const char *cmd, int session, int parent, int from)
     task[t].drive = from >= 0 ? task[from].drive : (unsigned char)sys_drive;
     far_copy(env_sel, env_off(t), env_sel, env_off(from), FAPI_ENVSIZE);
     if (from >= 0) {
-        scopy(task[t].cwd, task[from].cwd, IFS_PATHLEN);
+        fscopy(TCWD(t), TCWD(from), IFS_PATHLEN);
         dcwd_copy(t, from);
     } else {
-        task[t].cwd[0] = 0;
+        TCWD(t)[0] = 0;
         dcwd_clear(t);
     }
     task[t].session = session;
@@ -2140,24 +2140,25 @@ static void task_end(int t)
    (start.asm exc7, mit MP auch WAIT). fpu_owner: wessen Zustand gerade
    im 287 steht. */
 #define FPU_STATE 94                    /* FNSAVE im 16-Bit-Format        */
-static unsigned char fpu_area[NTASK][FPU_STATE];
+static unsigned fpu_sel;                /* NTASK x FPU_STATE (kmain)      */
+#define FPU_OFF(t) ((unsigned)(t) * FPU_STATE)
 static int fpu_owner = -1;
-static unsigned char fpu_used;          /* Bit t: Task t hat einen Zustand */
+static unsigned char fpu_used[NTASK];   /* Task t hat einen Zustand       */
 
 int fpu_nm(void)                        /* aus exc7, TS ist schon geloescht */
 {
-    if (!fpu_ok || current < 0)
+    if (!fpu_ok || current < 0 || !fpu_sel)
         return 1;                       /* kein 287: Programm abbrechen  */
     if (fpu_owner == current)
         return 0;
     if (fpu_owner >= 0)
-        fpu_save(KDATA, (unsigned)fpu_area[fpu_owner]);
-    if (fpu_used & (1u << current))
-        fpu_restore(KDATA, (unsigned)fpu_area[current]);
+        fpu_save(fpu_sel, FPU_OFF(fpu_owner));
+    if (fpu_used[current])
+        fpu_restore(fpu_sel, FPU_OFF(current));
     else {
         fpu_reset();                    /* frischer 287 (FNINIT) ...      */
         __asm { clts }                  /* ... TS wieder weg: wir sind es */
-        fpu_used |= 1u << current;
+        fpu_used[current] = 1;
     }
     fpu_owner = current;
     return 0;
@@ -2165,7 +2166,7 @@ int fpu_nm(void)                        /* aus exc7, TS ist schon geloescht */
 
 static void fpu_task_end(int t)
 {
-    fpu_used &= ~(1u << t);
+    fpu_used[t] = 0;
     if (fpu_owner == t) {               /* Rest (auch Fehler) wegwerfen  */
         fpu_owner = -1;
         if (fpu_ok)
@@ -2828,7 +2829,7 @@ static int in_use(int d, const char *canon, int dirs)
         for (k = 0; k < NTASK; k++)
             if (task[k].state != T_FREE) {
                 char __far *oc;
-                if (task[k].drive == d && task[k].cwd[0] && path_in(task[k].cwd, canon))
+                if (task[k].drive == d && TCWD(k)[0] && path_in(TCWD(k), canon))
                     return 1;
                 if (task[k].drive != d && (oc = dcwd(k, d, 0)) != 0 && oc[0] &&
                     path_in(oc, canon))
@@ -3679,7 +3680,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
     case FAPI_GETARGS:
         if (!user_ok(usel, a1, FAPI_ARGLEN, 1))
             return FAPI_ERROR;
-        far_copy(usel, a1, KDATA, (unsigned)task[current].args, FAPI_ARGLEN);
+        far_copy(usel, a1, tstr_sel, FP_OFF(TARGS(current)), FAPI_ARGLEN);
         return 0;
 
     case FAPI_OPEN:
@@ -3973,7 +3974,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
             if (join_drv[a1] < 0)
                 return FAPI_ERROR;
             for (k = 0; k < NTASK; k++)         /* steht jemand darin?   */
-                if (task[k].state != T_FREE && join_under(task[k].drive, task[k].cwd, a1))
+                if (task[k].state != T_FREE && join_under(task[k].drive, TCWD(k), a1))
                     return FAPI_ERR_INUSE;
             for (k = 1; k < NFILE; k++)         /* offene Dateien dort?  */
                 if (files[k].refs && (files[k].kind == OF_FILE || files[k].kind == OF_DASD) &&
@@ -4479,7 +4480,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
             fscopy(oc, (char __far *)(canon[1] ? canon : ""), IFS_PATHLEN);
             return 0;
         }
-        scopy(task[current].cwd, canon[1] ? canon : "", IFS_PATHLEN);
+        fscopy(TCWD(current), canon[1] ? canon : "", IFS_PATHLEN);
         return 0;
     }
 
@@ -4498,7 +4499,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
             if ((oc = dcwd(current, d, 0)) != 0)
                 fscopy((char __far *)fi_u.q.cw, oc, IFS_PATHLEN);
         } else
-            scopy(fi_u.q.cw, task[current].cwd, IFS_PATHLEN);
+            fscopy(fi_u.q.cw, TCWD(current), IFS_PATHLEN);
         fi_u.q.qb[0] = (char)('A' + d);
         fi_u.q.qb[1] = ':';
         scopy(fi_u.q.qb + 2, fi_u.q.cw[0] ? fi_u.q.cw : "\\", IFS_PATHLEN);
@@ -4532,14 +4533,14 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
             return FAPI_ERR_NOTREADY;           /* kein ZIP/MO-Medium    */
         if (a1 != task[current].drive) {        /* Verzeichnisse tauschen */
             char __far *oc = dcwd(current, task[current].drive, 1);
-            fscopy(oc, (char __far *)task[current].cwd, IFS_PATHLEN);
+            fscopy(oc, TCWD(current), IFS_PATHLEN);
             task[current].drive = (unsigned char)a1;
-            task[current].cwd[0] = 0;
+            TCWD(current)[0] = 0;
             if ((oc = dcwd(current, (int)a1, 0)) != 0) {
-                fscopy((char __far *)task[current].cwd, oc, IFS_PATHLEN);
-                if (task[current].cwd[0] && resolve(current, ".", &d, canon) == 0 &&
+                fscopy(TCWD(current), oc, IFS_PATHLEN);
+                if (TCWD(current)[0] && resolve(current, ".", &d, canon) == 0 &&
                     !ifs_isdir(d, canon))
-                    task[current].cwd[0] = 0;   /* gibt es nicht mehr     */
+                    TCWD(current)[0] = 0;       /* gibt es nicht mehr     */
             }
         }
         return 0;
@@ -5032,7 +5033,7 @@ int box_ctl(unsigned op, unsigned a)
         return r;
     }
     case BOX_ARGS:
-        return (int)(unsigned)task[current].args;
+        return (int)FP_OFF(TARGS(current));
     case BOX_DRIVES: {                  /* Laufwerke fuer den Redirector */
         unsigned m = 0, d;              /* (A:/B: ohne Zugriff aufs Medium) */
         for (d = 0; d < 26; d++)
@@ -7735,6 +7736,7 @@ static void pn_i(const char __far *t)  /* Panik mit Text aus IDATA      */
 }
 
 
+typedef char ntask_chk[NTASK == 32 ? 1 : -1];   /* ldt_init rechnet mit 32 */
 static void ldt_init(void)
 {
     pg_t u;
@@ -7743,13 +7745,17 @@ static void ldt_init(void)
        zu 64 KB: dann 64 Eintraege (4 KB fuer alle LDTs statt 32 KB) */
     if (mem_ram_kb() < 3584)
         nldt = NLDT_MIN;
-    u = mem_alloc(PAGES((unsigned long)(NTASK * NLDT * 8)));     /* <= 32 KB */
+    else if (mem_ram_kb() < 16384)      /* 32 Tasks (6.5): 256 Eintraege  */
+        nldt = NLDT_MAX / 2;            /* (16 MB je Programm), 64 KB    */
+    u = mem_alloc(PAGES((unsigned long)NLDT << 8));     /* 32 * NLDT * 8, <= 128 KB */
     if (!u)
         pn_i(ks_64);
-    set_desc(LDTD_IDX, PG_LIN(u), NTASK * NLDT * 8 - 1, ACC_KDATA);
-    zero_seg(LDTD, NTASK * NLDT * 4);
+    set_desc(LDTD_IDX, PG_LIN(u), 16 * NLDT * 8 - 1, ACC_KDATA);
+    set_desc(LDTD2_IDX, PG_LIN(u) + ((unsigned long)NLDT << 7), 16 * NLDT * 8 - 1, ACC_KDATA);
+    zero_seg(LDTD, 16 * NLDT * 4);
+    zero_seg(LDTD2, 16 * NLDT * 4);
     for (i = 0; i < NTASK; i++)
-        set_desc(LDT_IDX(i), PG_LIN(u) + (unsigned)(i * NLDT * 8), NLDT * 8 - 1, ACC_LDT);
+        set_desc(LDT_IDX(i), PG_LIN(u) + ((unsigned long)(i * NLDT) << 3), NLDT * 8 - 1, ACC_LDT);
 }
 
 static void udec(unsigned v, char *b)          /* ohne fuehrende Nullen */
@@ -8283,9 +8289,12 @@ void __far kmain(void)
 
     enable_ints();                  /* Diskette und Tastatur per IRQ     */
     kbd_init();
-    env_sel = kseg_alloc((NTASK + 1) * FAPI_ENVSIZE);  /* < 64 KB          */
-    if (!env_sel)
+    env_sel = kseg_alloc((NTASK + 1) * (unsigned long)FAPI_ENVSIZE);   /* < 64 KB */
+    tstr_sel = kseg_alloc((unsigned long)NTASK * TSTR_SZ);  /* Befehlszeile, */
+    if (!env_sel || !tstr_sel)                              /* Verzeichnis   */
         pn_i(ks_66);
+    if (fpu_ok)                                 /* 287-Zustand je Task  */
+        fpu_sel = kseg_alloc(NTASK * FPU_STATE);
     /* Disketten: Typen aus dem CMOS (10h); A: ist Geraet 0, B: Geraet 1 */
     outb(0x70, 0x10);                   /* CMOS: Diskettentypen */
     k = inb(0x71);

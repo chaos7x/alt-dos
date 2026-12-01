@@ -263,7 +263,7 @@ static void g_tasks(void)
         else PF("%c:    ", 'A' + w - 1);
         PF(" %5u %4u %6u ", p->lock_depth, p->kill_req, fr * 2);
         sec(p->cpu);
-        PF(" %s %S\n", p->name, (const char __far *)p->args);
+        PF(" %s %S\n", p->name, (const char __far *)TARGS(t));
     }
     P0("\nS: R bereit, W wartet auf Kind, B im Treiber; Stapel: nie benutzte Bytes\n");
 }

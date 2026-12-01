@@ -68,6 +68,9 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   (DosMakeNmPipe, mehrere Instanzen für mehrere Kunden), Kunden öffnen den
   Namen wie eine Datei; Byte- oder Nachrichtenbetrieb, Frage/Antwort in
   einem Aufruf (DosTransactNmPipe, DosCallNmPipe). Test `\DEMO\NPTEST`
+- 32 Programme und Sitzungen gleichzeitig (ab 6.5, vorher 8), davon bis zu
+  8 DOS-Boxen; Kernelstapel je Task in einer eigenen Seite. PS, TOP, KILL,
+  PSTREE, TASKMAN und UPTIME zeigen alle 32 Plätze
 - Grafische Oberfläche mit Windows-3.x-Programmen (6.x, erster Stand):
   `GUI Programm.EXE` startet die Oberfläche in einer Grafiksitzung (VGA
   640×480×16) und darin ein Win16-Programm. Alle Win16-Programme laufen
