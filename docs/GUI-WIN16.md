@@ -1077,6 +1077,20 @@ Vor Stufe 0 klären, noch nicht entschieden:
 - send_msg: wer auf eine Antwort wartet, bearbeitet derweil an ihn gesendete
   Nachrichten (wie Windows – sonst hängen zwei Tasks, die sich gegenseitig
   senden); an beendete Tasks wird nichts mehr gesendet (ExitWindows hing beim
-  Abbau ihrer Fenster). Offen: PROGMAN beenden neben „Programme“
-  (ExitWindows scheitert, Warteschlange des Kunden voll), Write im
-  Öffnen-Dialog.
+  Abbau ihrer Fenster).
+- PROGMAN beenden neben „Programme“ (#SS in GUI.EXE): vier Ursachen –
+  (1) eine gesendete Nachricht galt bis zum Ende ihrer Prozedur als
+  „steht an“; wartete die Prozedur (Vertreter eines FX-Programms), nahm der
+  Vertreter dieselbe WM_QUERYENDSESSION wieder und wieder (102-fach
+  geschachtelt) – jetzt Zustand 3 „in Arbeit“; (2) atgui.c warf Antworten
+  weg, die für einen äußeren Rahmen kamen, während ein innerer Rückruf
+  wartete (WM_PAINT, darin WM_ENDSESSION, darin WM_ERASEBKGND) – jetzt
+  `done` im Rahmen; (3) ExitWindows beendete die anderen Tasks in seinem
+  eigenen Task, das setzte cur_task um, der Aufrufer lief weiter – jetzt
+  nur markieren, die Hauptschleife räumt auf; (4) GetMessage gibt nach 16
+  Nachrichten ohne Abgabe einmal ab (sonst kam die Hauptschleife mit dem
+  Server nie dran). Gefunden mit Protokollzeilen in gsrv.c und einer
+  Kundenspur in atgui.c (CLI.LOG). In QEMU geprüft (PROGMAN starten und
+  beenden neben der Shell, GUI endet sauber; Solitär; Write mit
+  Öffnen-Dialog). Write im Öffnen-Dialog beim Nutzer vermutlich derselbe
+  Fehler (2) – nicht nachgestellt.

@@ -699,7 +699,7 @@ long send_msg(HWND h, WORD m, WORD wp, DWORD lp)
     wt[o].s_hwnd = h; wt[o].s_msg = m; wt[o].s_wp = wp; wt[o].s_lp = lp;
     wt[o].s_from = t;
     wt[t].wait_reply = 1;
-    while (wt[o].sent == 1 && wt[o].used && wt[o].state != WT_DEAD) {
+    while ((wt[o].sent == 1 || wt[o].sent == 3) && wt[o].used && wt[o].state != WT_DEAD) {
         if (wt[t].sent == 1)
             process_sent(t);
         else
@@ -715,6 +715,11 @@ static void process_sent(int t)
     struct wnd *w;
     if (wt[t].sent != 1)
         return;
+    /* 3 = in Arbeit: wartet die Prozedur (Vertreter eines FX-Programms,
+       verschachtelte Schleifen), darf dieselbe Nachricht nicht noch
+       einmal bearbeitet werden - sonst ruft sie sich ohne Ende selbst auf
+       (WM_QUERYENDSESSION von PROGMAN, #SS in GUI.EXE) */
+    wt[t].sent = 3;
     w = wptr(wt[t].s_hwnd);
     wt[t].s_res = w ? call_proc(w, w->proc, wt[t].s_hwnd, wt[t].s_msg, wt[t].s_wp, wt[t].s_lp) : 0;
     wt[t].sent = 2;
@@ -821,6 +826,14 @@ BOOL user_get_msg(MSG FAR *m, HWND filt, WORD lo, WORD hi, int remove, int wait)
     if (t < 0)
         return 0;
     k = &wt[t];
+    /* bekommt ein Task immer sofort Nachrichten, kaeme die Hauptschleife
+       nie dran (Server der FX-Programme, Eingabe, andere Tasks - PROGMAN
+       hungerte so Programme aus): nach 16 Nachrichten ohne Abgabe einmal
+       abgeben */
+    if (++k->burst >= 16) {
+        k->burst = 0;
+        task_yield_to_main();
+    }
     for (;;) {
         mm_task(t);
         process_sent(t);
@@ -860,6 +873,7 @@ BOOL user_get_msg(MSG FAR *m, HWND filt, WORD lo, WORD hi, int remove, int wait)
         if (!wait)
             return 0;
         k->waiting = 1;
+        k->burst = 0;
         task_yield_to_main();
         k->waiting = 0;
     }

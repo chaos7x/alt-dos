@@ -67,6 +67,8 @@ static void gwait(WORD off)
     WORD r;
     depth++;
     for (;;) {
+        if (FR(off)->done)                      /* Antwort kam schon, waehrend */
+            break;                              /* ein innerer Rueckruf wartete */
         rq.hq = hq_own;
         rq.elem = 0;
         rq.ms = 3000;
@@ -84,8 +86,18 @@ static void gwait(WORD off)
             doproc((WORD)rq.data);
             continue;
         }
-        if ((rq.request & 0xFF) == GQ_REPLY && (WORD)rq.data == off)
-            break;
+        if ((rq.request & 0xFF) == GQ_REPLY) {
+            /* Antworten kommen nicht immer in der Reihenfolge der Ebenen:
+               verschachtelte Rueckrufe (WM_PAINT, darin WM_ENDSESSION ...)
+               - die eines aeusseren Rahmens im Rahmen vermerken, sonst
+               wartet dessen Aufruf ewig */
+            WORD o = (WORD)rq.data;
+            if (o == off)
+                break;
+            if (o >= GN_CSTACK && o < GN_SAREA)
+                FR(o)->done = 1;
+            continue;
+        }
         if ((rq.request & 0xFF) == GQ_QUIT)
             DosExit(0);                         /* Oberflaeche endet      */
     }
