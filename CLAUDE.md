@@ -264,6 +264,18 @@ Regeln auf `main` (6.0); für `5.x` gelten weiter die 5.0-Regeln (nur
   CPU ihn erzwingt (V86-Eintritt/-Austritt), als kleine Stücke.
 - **Programme bleiben 286** (`-2`, `CFLAGS`, crt0 `cpu 286`): FAPI wie in
   5.0, sie laufen unverändert auch unter 5.x.
+  **Ab 6.6 Programme 386** (Entscheidung des Nutzers, 01.12.2026: jeder
+  Zweig wird ohnehin für sich übersetzt; „ein ifdef ist ja nicht das
+  Schlimmste“; noch nicht umgesetzt, erst nach dem Test von 6.5): auf `main`
+  `CFLAGS` `-3` und crt0 `cpu 386`; `5.x` übersetzt dieselbe Quelle weiter
+  mit `-2`. Vorher: FAPI-Einsprung (`fapi_entry_`), Signalweg (sig_save/
+  DosSigReturn) und Stub erhalten die oberen Registerhälften und FS/GS des
+  Programms. Stub (stub/fapidos.c, heute `cpu_type() < 2` -> „braucht einen
+  80286“) prüft dann auf `< 3` („braucht einen 80386“). Danach gezielt
+  32-Bit-Code in den Rechenkernen (crypto.c, pki.c, ed25519.c, lzma*.c,
+  flate.c, sha512.c) unter `#ifdef` (Watcom setzt bei `-3` `__386__` nicht
+  – eigenes Makro aus build.sh, z. B. `-DCPU386`), 286-Fassung bleibt für
+  den Rückport. Bis dahin gilt die Regel oben.
 - `start.asm` prüft ganz am Anfang mit 8086-Befehlen auf einen 386
   (Flags-Bits 12–15) und hält sonst mit Meldung an.
 - Version: Titel/VER/MSD „AT-DOS 6.0“, `FAPI_VERSION` 0600h.
