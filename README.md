@@ -72,7 +72,9 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   im eigenen Programm; sie teilen Speicher, Handles, Umgebung und
   Verzeichnisse und laufen präemptiv. Signale gehen an den ersten Thread,
   DosExit oder eine Ausnahme beendet den ganzen Prozess. TASKMAN, PS,
-  PSTREE und TOP zeigen Threads. Test `\DEMO\THRTEST`
+  PSTREE und TOP zeigen Threads. Test `\DEMO\THRTEST`. Die Win16-
+  Oberfläche spielt Ton in einem eigenen Thread – er reißt nicht mehr ab,
+  wenn ein Programm lange rechnet
 - Bis zu 96 Programme gleichzeitig (ab 6.5, vorher 8), davon bis zu 8
   DOS-Boxen, und 32 Sitzungen. `TASKS=` in CONFIG.SYS legt die Zahl fest
   (16–96, wie `THREADS=` bei OS/2; ohne Angabe 32 unter 8 MB, 64 unter

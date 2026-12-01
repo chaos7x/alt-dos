@@ -649,6 +649,42 @@ Notepad danach unverändert. Offen: Wellenform im Klangrecorder bleibt
 flach, Beschriftungen abgeschnitten (feste Schrift – kommt mit
 TrueType), Aufnahme, 86Box.
 
+### Stand: Tonthread (01.12.2026)
+
+Auftrag des Nutzers (nach 6.5 Stufe 6, Threads): „mach Stufe 6 und danach
+den Tonthread“. Vorher fütterte nur die Hauptschleife (`mm_pump`) die
+Karte nach – rechnete ein Programm, ohne GetMessage zu rufen, riss der
+Ton nach dem Vorrat von drei Abschnitten ab, der MIDI-Sequenzer stand.
+
+- `gui/mmsystem.c`: beim ersten MMSYSTEM-Aufruf (`mm_init`, auch über
+  `md_init`) startet `mm_thr_start` – wenn es einen Audiotreiber gibt –
+  einen Thread (FAPI_THREAD, Stapel
+  2 KB in eigenem Segment, DS = DGROUP der GUI). Er ruft alle 10 ms
+  (ohne Ton alle 100 ms) `mm_feed`: Sequenzer weiter, Uhr, Daten für
+  waveOut, sndPlaySound und MCI waveaudio – nur nachschieben, nichts
+  beenden. Rückrufe, MM_WOM_DONE, Ende von sndPlaySound und MCI-
+  Benachrichtigungen bleiben in `mm_pump` der Hauptschleife (sie
+  fassen Fenster und Schlangen der Programme an).
+- Sperre `mm_lock`/`mm_unlock`: RAM-Semaphore; der Hauptthread nimmt sie
+  geschachtelt (`lk_depth` – alle Win16-Programme laufen auf ihm, ein
+  Rückruf darf wieder in MMSYSTEM rufen), der Tonthread erkennt sich an
+  seinem Stapelsegment. Gesperrt sind die Aufrufe, die den Zustand
+  ändern: waveOutOpen/Close/Write/Reset/GetPosition, sndPlaySound,
+  midiOutOpen/Close/ShortMsg/LongMsg/Reset, mciSendCommand/
+  mciSendString (je eine Hülle um `name_u`), mm_pump, mm_task_end.
+  Startet der Thread mitten in einer gesperrten Stelle, nimmt der
+  Hauptthread die Semaphore sofort nach.
+- Ohne freien Taskplatz läuft alles wie vorher aus der Hauptschleife
+  (GUI.LOG „Tonthread: kein Platz“).
+- Geprüft in QEMU mit SB16- und AdLib-Mitschnitt (Testprogramme nur im
+  Scratchpad): sndPlaySound + 2,5 s Rechnen – vorher kein Ton, jetzt der
+  ganze Klang; waveOut mit zwei Puffern – vorher 0,3 s, Lücke, 0,8 s,
+  jetzt 2 s am Stück, beide Puffer WHDR_DONE; MCI-Sequenzer während 4 s
+  Rechnen – vorher ein kurzer Schwall am Ende, jetzt die Musik.
+  86Box 386DX/40 mit 4 MB und SB16 (ohne Mitschnitt): beide Programme
+  laufen durch, GUI endet sauber, fsck sauber. Ohne Audiotreiber
+  (`mm_caps` 0) startet kein Thread.
+
 ### Stand: Systemsteuerung (26.11.2026)
 
 Ziel: CONTROL.EXE mit MAIN.CPL, SND.CPL und DRIVERS.CPL aus Windows 3.1

@@ -29,6 +29,7 @@ WORD mm_sel;
 short API GetProfileString(LPCSTR sec, LPCSTR key, LPCSTR def, LPSTR buf, short n);
 int  path_find(LPCSTR name, LPSTR out, WORD n);
 
+static void mm_thr_start(void);
 int mm_init(void)
 {
     if (!mm_sel) {
@@ -36,6 +37,8 @@ int mm_init(void)
         if (!mm_sel)
             return 0;
         fmemset(S, 0, sizeof(struct mmst));
+        if (mm_caps())                  /* Tonthread, wenn es Ton gibt   */
+            mm_thr_start();
     }
     return 1;
 }
@@ -275,7 +278,7 @@ WORD API waveOutGetDevCaps(WORD dev, void FAR *p, WORD sz)
     return 0;
 }
 
-WORD API waveOutOpen(WORD FAR *ph, WORD dev, const PCMWAVEFORMAT FAR *f,
+static WORD waveOutOpen_u(WORD FAR *ph, WORD dev, const PCMWAVEFORMAT FAR *f,
                      DWORD cb, DWORD inst, DWORD flags)
 {
     WORD r;
@@ -315,10 +318,19 @@ WORD API waveOutOpen(WORD FAR *ph, WORD dev, const PCMWAVEFORMAT FAR *f,
         mm_cbfire(cb, flags, cur_task, HWO, MM_WOM_OPEN, inst, 0);
     return 0;
 }
+WORD API waveOutOpen(WORD FAR *ph, WORD dev, const PCMWAVEFORMAT FAR *f,
+                     DWORD cb, DWORD inst, DWORD flags)
+{
+    WORD r;
+    mm_lock();
+    r = waveOutOpen_u(ph, dev, f, cb, inst, flags);
+    mm_unlock();
+    return r;
+}
 
 static int wo_ok(WORD h) { return mm_sel && S->wo_open && h == HWO; }
 
-WORD API waveOutClose(WORD h)
+static WORD waveOutClose_u(WORD h)
 {
     DWORD fl;
     if (!wo_ok(h))
@@ -334,6 +346,14 @@ WORD API waveOutClose(WORD h)
     } else
         mm_cbfire(S->cb, fl, cur_task, HWO, MM_WOM_CLOSE, S->inst, 0);
     return 0;
+}
+WORD API waveOutClose(WORD h)
+{
+    WORD r;
+    mm_lock();
+    r = waveOutClose_u(h);
+    mm_unlock();
+    return r;
 }
 WORD API waveOutPrepareHeader(WORD h, LPWAVEHDR w, WORD sz)
 {
@@ -353,7 +373,7 @@ WORD API waveOutUnprepareHeader(WORD h, LPWAVEHDR w, WORD sz)
     w->dwFlags &= ~WHDR_PREPARED;
     return 0;
 }
-WORD API waveOutWrite(WORD h, LPWAVEHDR w, WORD sz)
+static WORD waveOutWrite_u(WORD h, LPWAVEHDR w, WORD sz)
 {
     (void)sz;
     if (!wo_ok(h))
@@ -376,9 +396,17 @@ WORD API waveOutWrite(WORD h, LPWAVEHDR w, WORD sz)
     wo_pump();
     return 0;
 }
+WORD API waveOutWrite(WORD h, LPWAVEHDR w, WORD sz)
+{
+    WORD r;
+    mm_lock();
+    r = waveOutWrite_u(h, w, sz);
+    mm_unlock();
+    return r;
+}
 WORD API waveOutPause(WORD h)   { if (!wo_ok(h)) return MMSYSERR_INVALHANDLE; S->paused = 1; return 0; }
 WORD API waveOutRestart(WORD h) { if (!wo_ok(h)) return MMSYSERR_INVALHANDLE; S->paused = 0; return 0; }
-WORD API waveOutReset(WORD h)
+static WORD waveOutReset_u(WORD h)
 {
     static PCMWAVEFORMAT f;
     if (!wo_ok(h))
@@ -396,6 +424,14 @@ WORD API waveOutReset(WORD h)
     S->paused = 0;
     return 0;
 }
+WORD API waveOutReset(WORD h)
+{
+    WORD r;
+    mm_lock();
+    r = waveOutReset_u(h);
+    mm_unlock();
+    return r;
+}
 WORD API waveOutBreakLoop(WORD h)
 {
     if (!wo_ok(h))
@@ -403,7 +439,7 @@ WORD API waveOutBreakLoop(WORD h)
     S->loops = 1;
     return 0;
 }
-WORD API waveOutGetPosition(WORD h, void FAR *mt, WORD sz)
+static WORD waveOutGetPosition_u(WORD h, void FAR *mt, WORD sz)
 {
     WORD FAR *t = mt;
     DWORD b;
@@ -421,6 +457,14 @@ WORD API waveOutGetPosition(WORD h, void FAR *mt, WORD sz)
         *(DWORD FAR *)(t + 1) = b;
     }
     return 0;
+}
+WORD API waveOutGetPosition(WORD h, void FAR *mt, WORD sz)
+{
+    WORD r;
+    mm_lock();
+    r = waveOutGetPosition_u(h, mt, sz);
+    mm_unlock();
+    return r;
 }
 WORD API waveOutGetVolume(WORD dev, DWORD FAR *v)
 {
@@ -622,7 +666,7 @@ static int snd_find(LPCSTR name, WORD fl)
     return S->prof[0] && path_find(S->prof, S->path, sizeof(S->path));
 }
 
-BOOL API sndPlaySound(LPCSTR name, WORD fl)
+static BOOL sndPlaySound_u(LPCSTR name, WORD fl)
 {
     static PCMWAVEFORMAT f;
     if (!mm_init())
@@ -668,6 +712,14 @@ BOOL API sndPlaySound(LPCSTR name, WORD fl)
     }
     snd_stop();
     return 1;
+}
+BOOL API sndPlaySound(LPCSTR name, WORD fl)
+{
+    BOOL r;
+    mm_lock();
+    r = sndPlaySound_u(name, fl);
+    mm_unlock();
+    return r;
 }
 
 
@@ -764,7 +816,7 @@ void mm_cbopen(DWORD cb, DWORD flags, WORD h, WORD msg, DWORD inst)
 }
 
 /* Hauptschleife */
-void mm_pump(void)
+static void mm_pump_u(void)
 {
     if (!mm_sel)
         return;
@@ -787,8 +839,127 @@ void mm_pump(void)
         }
     }
 }
+/* ---- Tonthread (6.5 Stufe 6) ------------------------------------------
+   Ein eigener Thread des GUI-Prozesses fuettert alle 10 ms die Karte nach
+   (waveOut, sndPlaySound, MCI waveaudio, MIDI-Sequenzer) - auch wenn ein
+   Programm lange rechnet und die Hauptschleife nicht drankommt (vorher
+   riss der Ton dann ab). Rueckrufe, MM_WOM_DONE und MCI-Benachrichtigungen
+   bleiben in der Hauptschleife (mm_pump), sie beruehren Fenster und
+   Schlangen der Programme. Den gemeinsamen Zustand (S, M, die MCI-Geraete)
+   schuetzt eine RAM-Semaphore; der Hauptthread nimmt sie geschachtelt -
+   alle Win16-Programme laufen auf ihm, ein Rueckruf darf wieder in
+   MMSYSTEM rufen. Gestartet wird der Thread beim ersten Aufruf (mm_init),
+   nicht erst aus der Hauptschleife - ein Programm, das gleich nach
+   sndPlaySound rechnet, kaeme sonst nie dahin. Ohne Thread (kein Platz)
+   bleibt alles wie bisher. */
+static DWORD lk_ram;
+static struct fapi_sem lk_sem;
+static WORD lk_depth;                   /* Hauptthread: Schachtelung      */
+static WORD thr_ss;                     /* Stapel des Tonthreads          */
+static BYTE thr_on;                     /* 1 laeuft, 2 ging nicht         */
+#define THR_STK 2048
+WORD mm_getss(void);
+#pragma aux mm_getss = "mov ax, ss" value [ax];
+
+void mm_lock(void)
+{
+    if (thr_on == 1 && mm_getss() == thr_ss) {  /* Tonthread             */
+        DosSemRequest(&lk_sem);
+        return;
+    }
+    if (lk_depth++ == 0 && thr_on == 1)
+        DosSemRequest(&lk_sem);
+}
+void mm_unlock(void)
+{
+    if (thr_on == 1 && mm_getss() == thr_ss) {
+        DosSemClear(&lk_sem);
+        return;
+    }
+    if (--lk_depth == 0 && thr_on == 1)
+        DosSemClear(&lk_sem);
+}
+
+/* nur Daten nachschieben - keine Rueckrufe, nichts beenden (das macht
+   die Hauptschleife, wenn sie drankommt) -> 1 = es spielt etwas */
+static int mm_feed(void)
+{
+    int on = 0;
+    if (!mm_sel)
+        return 0;
+    if (sq_playing()) {
+        sq_pump();
+        on = 1;
+    }
+    if (!S->owner)
+        return on;
+    st_clock();
+    if (S->owner == 1)
+        wo_pump();
+    else if (S->owner == 2 && S->snd)
+        snd_pump(S->fh, S->smem, S->sloop);
+    else if (S->owner == 3)
+        snd_pump(S->mw_fh, 0, 0);
+    return 1;
+}
+
+static void __far mm_thread(void)
+{
+    int on;
+    for (;;) {
+        mm_lock();
+        on = mm_feed();
+        mm_unlock();
+        DosSleep(on ? 10 : 100);        /* ohne Ton seltener nachsehen    */
+    }
+}
+
+static void mm_thr_start(void)
+{
+    static struct fapi_thread tc;
+    void (__far *fn)(void) = mm_thread;
+    WORD r;
+    thr_on = 2;
+    if ((thr_ss = seg_new(THR_STK)) == 0)
+        return;
+    lk_sem.sem = (DWORD)(void FAR *)&lk_ram;
+    lk_sem.ms = 0xFFFFFFFFUL;
+    tc.ip = OFFOF(fn);
+    tc.cs = SELOF(fn);
+    tc.sp = THR_STK;
+    tc.ss = thr_ss;
+    tc.ds = gui_ds;
+    thr_on = 1;                         /* vor dem Start: er sperrt gleich */
+    if (lk_depth)                       /* wir stehen in einer gesperrten  */
+        DosSemRequest(&lk_sem);         /* Stelle: Semaphore nachnehmen    */
+    r = DosCreateThread(&tc);
+    if (FAPI_FAILED(r)) {
+        if (lk_depth)
+            DosSemClear(&lk_sem);
+        thr_on = 2;
+        seg_del(thr_ss);
+        thr_ss = 0;
+        glog("Tonthread: kein Platz - Ton nur aus der Hauptschleife");
+    } else
+        glogn("Tonthread: Thread ", r);
+}
+
+void mm_pump(void)
+{
+    mm_lock();
+    mm_pump_u();
+    mm_unlock();
+}
+
 /* Task endet: was ihm gehoert, schliessen */
+static void mm_task_end_u(int t);
 void mm_task_end(int t)
+{
+    mm_lock();
+    mm_task_end_u(t);
+    mm_unlock();
+}
+static void mm_task_end_u(int t)
 {
     WORD i;
     if (!mm_sel)

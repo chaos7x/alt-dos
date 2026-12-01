@@ -2136,7 +2136,8 @@ unlesbare FAT 1), der Rest war schon gelöst oder passte nicht.
   je Programm anfassen, immer über PR; Scheduler nimmt den zuletzt
   geweckten Task zuerst (`run_pref`); erstes Codesegment 64.408 Byte –
   vor mehr Code im ersten Segment Seltenes auslagern; Test
-  `\DEMO\THRTEST`, geprüft QEMU + 86Box 386DX/40), zuletzt
+  `\DEMO\THRTEST`, geprüft QEMU + 86Box 386DX/40; danach Tonthread
+  der GUI, `docs/GUI-WIN16.md` „Stand: Tonthread“), zuletzt
   Warteschlangen, Prioritäten, Zeitgeber (6Ch–6Eh). 67h–6Eh sind auf
   beiden Linien frei (5.x bis 5Eh, main bis 66h). Stufe 1 DosLoadModule
   erledigt (27.11.2026, auch für FX-Programme, Start-Routinen über

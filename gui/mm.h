@@ -112,6 +112,8 @@ extern WORD mm_sel;
 
 /* mmsystem.c */
 int   mm_init(void);
+void  mm_lock(void);                    /* Tonthread: gemeinsamer Zustand */
+void  mm_unlock(void);
 WORD  mm_qticks(void);
 WORD  mm_caps(void);
 WORD  mm_errtext(WORD e, LPSTR buf, WORD n);

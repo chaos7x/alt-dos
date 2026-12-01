@@ -124,6 +124,8 @@ static WORD md_sel;
 static int md_init(void)
 {
     if (!md_sel) {
+        if (!mm_init())                 /* (startet auch den Tonthread)  */
+            return 0;
         md_sel = seg_new(sizeof(struct mdst));
         if (!md_sel)
             return 0;
@@ -409,7 +411,7 @@ WORD API midiOutGetErrorText(WORD e, LPSTR buf, WORD n)
     }
     return mm_errtext(e, buf, n);
 }
-WORD API midiOutOpen(WORD FAR *ph, WORD dev, DWORD cb, DWORD inst, DWORD flags)
+static WORD midiOutOpen_u(WORD FAR *ph, WORD dev, DWORD cb, DWORD inst, DWORD flags)
 {
     WORD r;
     if (md_sel && M->who == 2)          /* Sequenzer haelt ihn          */
@@ -425,13 +427,29 @@ WORD API midiOutOpen(WORD FAR *ph, WORD dev, DWORD cb, DWORD inst, DWORD flags)
     mm_cbopen(M->cb, flags, HMO, MM_MOM_OPEN, inst);
     return 0;
 }
-WORD API midiOutClose(WORD h)
+WORD API midiOutOpen(WORD FAR *ph, WORD dev, DWORD cb, DWORD inst, DWORD flags)
+{
+    WORD r;
+    mm_lock();
+    r = midiOutOpen_u(ph, dev, cb, inst, flags);
+    mm_unlock();
+    return r;
+}
+static WORD midiOutClose_u(WORD h)
 {
     if (!mo_ok(h))
         return MMSYSERR_INVALHANDLE;
     md_close();
     mm_cbopen(M->cb, M->flags, HMO, MM_MOM_CLOSE, M->inst);
     return 0;
+}
+WORD API midiOutClose(WORD h)
+{
+    WORD r;
+    mm_lock();
+    r = midiOutClose_u(h);
+    mm_unlock();
+    return r;
 }
 WORD API midiOutPrepareHeader(WORD h, MIDIHDR FAR *m, WORD sz)
 {
@@ -449,15 +467,23 @@ WORD API midiOutUnprepareHeader(WORD h, MIDIHDR FAR *m, WORD sz)
     m->dwFlags &= ~MHDR_PREPARED;
     return 0;
 }
-WORD API midiOutShortMsg(WORD h, DWORD m)
+static WORD midiOutShortMsg_u(WORD h, DWORD m)
 {
     if (!mo_ok(h))
         return MMSYSERR_INVALHANDLE;
     md_short(m);
     return 0;
 }
+WORD API midiOutShortMsg(WORD h, DWORD m)
+{
+    WORD r;
+    mm_lock();
+    r = midiOutShortMsg_u(h, m);
+    mm_unlock();
+    return r;
+}
 /* System-Exklusiv u. a.: gleich hinaus, dann fertig melden */
-WORD API midiOutLongMsg(WORD h, MIDIHDR FAR *m, WORD sz)
+static WORD midiOutLongMsg_u(WORD h, MIDIHDR FAR *m, WORD sz)
 {
     DWORD i;
     (void)sz;
@@ -475,12 +501,28 @@ WORD API midiOutLongMsg(WORD h, MIDIHDR FAR *m, WORD sz)
     mm_cbfire(M->cb, M->flags, M->task, HMO, MM_MOM_DONE, M->inst, (DWORD)m);
     return 0;
 }
-WORD API midiOutReset(WORD h)
+WORD API midiOutLongMsg(WORD h, MIDIHDR FAR *m, WORD sz)
+{
+    WORD r;
+    mm_lock();
+    r = midiOutLongMsg_u(h, m, sz);
+    mm_unlock();
+    return r;
+}
+static WORD midiOutReset_u(WORD h)
 {
     if (!mo_ok(h))
         return MMSYSERR_INVALHANDLE;
     md_reset();
     return 0;
+}
+WORD API midiOutReset(WORD h)
+{
+    WORD r;
+    mm_lock();
+    r = midiOutReset_u(h);
+    mm_unlock();
+    return r;
 }
 WORD API midiOutGetVolume(WORD dev, DWORD FAR *v) { (void)dev; (void)v; return MMSYSERR_NOTSUPPORTED; }
 WORD API midiOutSetVolume(WORD dev, DWORD v) { (void)dev; (void)v; return MMSYSERR_NOTSUPPORTED; }

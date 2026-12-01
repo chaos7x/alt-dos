@@ -615,9 +615,17 @@ static DWORD mci_cmd(WORD id, WORD msg, DWORD fl, DWORD FAR *p)
     return r;
 }
 
-DWORD API mciSendCommand(WORD id, WORD msg, DWORD fl, DWORD parm)
+static DWORD mciSendCommand_u(WORD id, WORD msg, DWORD fl, DWORD parm)
 {
     return mci_cmd(id, msg, fl, (DWORD FAR *)parm);
+}
+DWORD API mciSendCommand(WORD id, WORD msg, DWORD fl, DWORD parm)
+{
+    DWORD r;
+    mm_lock();
+    r = mciSendCommand_u(id, msg, fl, parm);
+    mm_unlock();
+    return r;
 }
 
 /* aus mm_pump: zu Ende gespielt? */
@@ -756,7 +764,7 @@ static int phrase(const char __far *t, WORD i)
     return -1;
 }
 
-DWORD API mciSendString(LPCSTR cmd, LPSTR ret, WORD rn, WORD wnd)
+static DWORD mciSendString_u(LPCSTR cmd, LPSTR ret, WORD rn, WORD wnd)
 {
     int c, x;
     WORD id, i = 2, msg;
@@ -932,6 +940,14 @@ DWORD API mciSendString(LPCSTR cmd, LPSTR ret, WORD rn, WORD wnd)
             fstrncpy(ret, kwget(s_bool, p[1] != 0), rn);
     }
     return 0;
+}
+DWORD API mciSendString(LPCSTR cmd, LPSTR ret, WORD rn, WORD wnd)
+{
+    DWORD r;
+    mm_lock();
+    r = mciSendString_u(cmd, ret, rn, wnd);
+    mm_unlock();
+    return r;
 }
 
 BOOL API mciExecute(LPCSTR cmd)
