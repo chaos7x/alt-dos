@@ -2094,6 +2094,58 @@ BOOL API RectVisible(HDC h, const RECT FAR *r)
             return 1;
     return 0;
 }
+/* Punkt sichtbar (Solitaer) - wie RectVisible, Punkt ueber die Abbildung */
+BOOL API PtVisible(HDC h, short x, short y)
+{
+    struct dcs *d = dptr(h);
+    short i, px, py;
+    if (!d)
+        return 0;
+    px = LX(d, x);
+    py = LY(d, y);
+    for (i = 0; i < d->c.n; i++)
+        if (px >= d->c.r[i].left && px < d->c.r[i].right &&
+            py >= d->c.r[i].top && py < d->c.r[i].bottom)
+            return 1;
+    return 0;
+}
+/* Ursprung der Zeichenflaeche in Bildschirmpunkten (Speicher-DC: 0) */
+DWORD API GetDCOrg(HDC h)
+{
+    struct dcs *d = dptr(h);
+    if (!d || d->mem)
+        return 0;
+    return MAKELONG(d->ox, d->oy);
+}
+/* Punkte einer Linie an einen Rueckruf (Bresenham, Endpunkt ausgenommen
+   wie Windows): void FAR PASCAL f(short x, short y, LPARAM data) */
+static WORD ld_w[4];
+void API LineDDA(short x1, short y1, short x2, short y2, void FAR *f, DWORD data)
+{
+    short dx = x2 - x1, dy = y2 - y1, sx = 1, sy = 1, e, n;
+    WORD ds = cur_task >= 0 ? wt[cur_task].hinst : 0;
+    if (!f)
+        return;
+    if (dx < 0) { dx = -dx; sx = -1; }
+    if (dy < 0) { dy = -dy; sy = -1; }
+    if (dx >= dy) {
+        e = dx / 2;
+        for (n = 0; n < dx; n++) {
+            ld_w[0] = x1; ld_w[1] = y1; ld_w[2] = HIWORD(data); ld_w[3] = LOWORD(data);
+            call16(f, ds, 4, ld_w);
+            x1 += sx;
+            if ((e -= dy) < 0) { e += dx; y1 += sy; }
+        }
+    } else {
+        e = dy / 2;
+        for (n = 0; n < dy; n++) {
+            ld_w[0] = x1; ld_w[1] = y1; ld_w[2] = HIWORD(data); ld_w[3] = LOWORD(data);
+            call16(f, ds, 4, ld_w);
+            y1 += sy;
+            if ((e -= dx) < 0) { e += dy; x1 += sx; }
+        }
+    }
+}
 BOOL API PlayMetaFile(HDC h, WORD mf) { (void)h; (void)mf; return 1; }
 short API MulDiv(short a, short b, short c)
 {
