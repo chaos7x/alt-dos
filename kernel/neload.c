@@ -36,8 +36,13 @@
  * DLLs werden gesucht: Verzeichnis des ladenden Moduls, dann \DOS\SYSTEM
  * und \DOS des Startlaufwerks, Name = Modulname + ".DLL".
  *
- * Waehrend des Ladens haelt der Lader die Kernelsperre (bkl_hold): die
- * Tabellen hier sind global, ein zweiter Task darf nicht dazwischen.
+ * Waehrend des Ladens haelt der Lader seine eigene Sperre (ne_lk, Lock-
+ * Abbau Teil 1; vorher die Kernelsperre ueber das ganze Laden): die
+ * Tabellen und Puffer hier sind global, ein zweiter Task darf nicht
+ * dazwischen - andere Tasks laufen aber weiter, waehrend der Lader auf die
+ * Platte wartet. Faellt dabei die Benutzerzahl einer DLL auf 0 (Ende eines
+ * anderen Tasks), gibt erst ne_ulk sie frei: der Lader kann sie schon
+ * gefunden, aber noch nicht angehaengt haben.
  */
 #include "kern.h"
 #include "mem.h"
@@ -52,6 +57,8 @@ unsigned __far kf_seg_free(int t, unsigned sel);
 extern unsigned alloc_units;
 extern unsigned char k_alias;
 extern unsigned char bkl_hold;
+void __far kf_ne_lock(int on);          /* kernel.c: Ladersperre          */
+int __far kf_ne_other(void);            /* haelt ein anderer Task sie?    */
 extern int sys_drive;
 
 #define NEMOD   15                      /* geladene DLLs                  */
@@ -375,6 +382,29 @@ static void mod_free(int m)
     p->used = 0;
 }
 
+/* Benutzer weg: frei, ausser ein anderer Task laedt gerade (ne_lk) */
+static void mod_drop(int m)
+{
+    if (--M(m)->refs == 0 && !kf_ne_other())
+        mod_free(m);
+}
+
+/* Ladersperre nehmen/abgeben; beim Abgeben DLLs ohne Benutzer frei */
+static void ne_lk(void)
+{
+    kf_ne_lock(1);
+}
+
+static void ne_ulk(void)
+{
+    int m;
+    if (ne_sel)
+        for (m = 0; m < NEMOD; m++)
+            if (M(m)->used && !M(m)->refs)
+                mod_free(m);
+    kf_ne_lock(0);
+}
+
 /* Instanzkopie eines Segments fuer Task t (Vorlage = Segment der DLL) */
 static int inst_copy(int t, struct neseg __far *g)
 {
@@ -446,8 +476,7 @@ void __far ne_task_end(int t)
         NEX(t)->dl[m] = 0;
     for (m = 0; m < NEMOD; m++)
         if (task[t].nemods & (1u << m)) {
-            if (--M(m)->refs == 0)
-                mod_free(m);
+            mod_drop(m);
         }
     task[t].nemods = 0;
 }
@@ -900,7 +929,7 @@ int __far ne_load(int t, int drive, const char *path, struct ne_start *st)
     unsigned i;
     if (ne_init())
         return EXEC_ERR_NOMEM;
-    bkl_hold++;
+    ne_lk();
     task[t].nemods = 0;
     for (i = 0; i < nldt; i++) {
         LDT(t, i)->access = 0;
@@ -926,7 +955,7 @@ int __far ne_load(int t, int drive, const char *path, struct ne_start *st)
                 mod_free(m);
     }
     ne_floor = 2;
-    bkl_hold--;
+    ne_ulk();
     return r;
 }
 
@@ -1033,8 +1062,7 @@ static void ne_detach(int t)
             LDT(t, i)->rsv = 0;
         }
         task[t].nemods &= ~(1u << m);
-        if (--p->refs == 0)
-            mod_free(m);
+        mod_drop(m);
     }
 }
 
@@ -1071,7 +1099,7 @@ unsigned __far ne_modload(int t, const char *name, int drive, const char *path,
     unsigned k, i, before, j;
     if (mname(name, nm, &hp) || ne_init())
         return FAPI_ERROR;
-    bkl_hold++;
+    ne_lk();
     for (m = 0; m < NEMOD; m++) {
         if (!M(m)->used) {
             if (fm < 0)
@@ -1085,7 +1113,7 @@ unsigned __far ne_modload(int t, const char *name, int drive, const char *path,
     }
     if (m == NEMOD) {                           /* neu laden              */
         if (fm < 0) {
-            bkl_hold--;
+            ne_ulk();
             return FAPI_ERR_FULL;
         }
         m = fm;
@@ -1136,12 +1164,12 @@ unsigned __far ne_modload(int t, const char *name, int drive, const char *path,
             for (i = 0; i < NEMOD; i++)         /* Abhaengigkeiten ohne Benutzer */
                 if (M(i)->used && !M(i)->refs)
                     mod_free(i);
-            bkl_hold--;
+            ne_ulk();
             return r == EXEC_ERR_NOMEM ? FAPI_ERR_FULL : FAPI_ERROR;
         }
     }
     if (NEX(t)->dl[m] == 0xFF) {
-        bkl_hold--;
+        ne_ulk();
         return FAPI_ERR_FULL;
     }
     before = task[t].nemods & 0x7FFF;
@@ -1152,7 +1180,7 @@ unsigned __far ne_modload(int t, const char *name, int drive, const char *path,
         for (i = 0; i < NEMOD; i++)
             if (M(i)->used && !M(i)->refs)
                 mod_free(i);
-        bkl_hold--;
+        ne_ulk();
         return FAPI_ERR_FULL;
     }
     *h = m + 1;
@@ -1168,7 +1196,7 @@ unsigned __far ne_modload(int t, const char *name, int drive, const char *path,
             ne_log("NE: kein Platz fuer DLL-Start ", M(m)->name);
             NEX(t)->dl[m]--;
             ne_detach(t);
-            bkl_hold--;
+            ne_ulk();
             return FAPI_ERR_FULL;
         }
         desc_put(t, ne_stub, PG_LIN(ne_stubpg), sizeof(ne_stubc) - 1, ACC_UCODE, 1);
@@ -1198,7 +1226,7 @@ unsigned __far ne_modload(int t, const char *name, int drive, const char *path,
         fr[11] = USEL(ne_stub);
         fr[12] = sp - w * 2;
     }
-    bkl_hold--;
+    ne_ulk();
     return 0;
 }
 
@@ -1276,7 +1304,7 @@ unsigned __far ne_getres(int t, unsigned h, unsigned type, unsigned id)
         return FAPI_ERROR;
     if (e < p + 4)
         return FAPI_ERROR;                      /* keine Ressourcen       */
-    bkl_hold++;
+    ne_lk();
     for (i = 0; path[i] && i < IFS_PATHLEN - 1; i++)
         np[i] = path[i];
     np[i] = 0;
@@ -1328,7 +1356,7 @@ bad:
     kf_seg_free(t, sel);
     sel = FAPI_ERROR;
 out:
-    bkl_hold--;
+    ne_ulk();
     return sel;
 }
 

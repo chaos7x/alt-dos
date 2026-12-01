@@ -201,6 +201,51 @@ Was Stufe 5/6 (mehr Tasks, Threads) daraus braucht:
   außer in `mem_get`; dort Eintrag erst nach dem Holen des Speichers
   schreiben, wie heute).
 
+### Lock-Abbau Teil 1 (30.11.–01.12.2026)
+
+Auftrag des Nutzers (nach der Freigabe von 6.4): die Stellen abbauen, an
+denen `klock` noch über ein Warten gehalten wird. Gemessen (Zähler je
+Grund über Port E9h, QEMU): bei 4 MB mit zwei Boxen wartet niemand
+nennenswert auf `klock`; bei 3 MB mit vier Boxen 379 Mal Auslagerung
+(zusammen 7 Takte), dazu Cache-Schreiben ohne Kontextablage.
+
+- **Kontextablage notfalls nach Auslagern** (Commit 7ab4fe7):
+  `task_create` holt DMABUF + Ablage über `mem_get_low` (Speicher unter
+  16 MB, vorher Boxen parken, auslagern, Segmente verschieben) statt nur
+  `mem_alloc_low` – ohne Ablage musste der Task `klock` über jeden
+  Treiberauftrag halten.
+- **NE-Lader mit eigener Sperre** statt `bkl_hold`: `ne_load`,
+  `ne_modload` (DosLoadModule) und `ne_getres` nehmen die Ladersperre
+  (kernel.c `kf_ne_lock`, Platz `NE_DL` hinter den Treibersperren in
+  `dl_owner`); vorher geben sie die Laufwerkssperre ab (der Lader braucht
+  sie zum Lesen – sonst Verklemmung mit einem Task, der lädt). Während
+  der Lader auf die Platte wartet, laufen andere Tasks weiter. Fällt die
+  Benutzerzahl einer DLL auf 0, während ein anderer Task lädt
+  (`mod_drop`, Ende eines Tasks), gibt erst `ne_ulk` sie frei – der Lader
+  kann sie schon gefunden, aber noch nicht angehängt haben. `SEG_REALLOC`
+  behält `bkl_hold` (nur um `mem_get`, der Eintrag gehört dem Task).
+  Geprüft in QEMU: GUI + HALLOW neben zwei Boxen mit XCOPY (4 und 16 MB),
+  zwei GUI gleichzeitig (16 MB), COMP gleich.
+- **Verworfen:** Laufwerkssperre beim Weiterreichen sofort an den
+  Wartenden geben (`resched_req` + Wechsel nach `BOX_LOCK`). Bei 4 MB mit
+  zwei Boxen im Mittel 47 statt 43 s – ein erzwungener Wechsel nach jeder
+  Box-Operation kostet mehr, als er bringt.
+- **Bleibt bei `bkl_hold`:** Treiber laden/entladen (DEVLOAD), Taskende
+  durch Strg+C/Taskmanager/`kill_pending`, `end_programs` – selten,
+  fassen viele Tabellen an.
+- **Auslagerung** bleibt unter `klock` (s. o.): nur bei starkem
+  Speicherdruck spürbar.
+
+Gefunden dabei (älter, eigener Punkt): bei 3 MB mit vier Boxen fällt der
+Platten-Cache auf 0 KB und wächst nie wieder (`bc_regrow` verlangt unter
+der Mindestgröße 256 KB frei) – jeder FAT- und Verzeichniszugriff geht
+an die Platte, die Kopien in den Boxen kriechen (nach 15 min ~120 von
+197 Dateien). Eine feste Untergrenze im Cache allein half nicht. Unter
+der Untergrenze 4 MB/zwei Boxen, nicht dringend. Ebenso älter: GUI.EXE
+bricht bei 4 MB neben zwei Boxen manchmal mit #GP bei 001F:0315
+(Fehlercode FFFCh) ab – auch ohne die Ladersperre; vermutlich die kleine
+LDT (64 Einträge unter 3,5 MB) gegen die DLL-Selektoren von oben.
+
 ## Start des Taskwechsels (vorgemerkt 24.11.2026)
 
 Der Startpfad in `kmain` läuft ohne Tasks (`current = -1`): `klock_enter`

@@ -36,7 +36,7 @@
 extern int current, klock;
 extern unsigned klock_depth;
 extern unsigned char bkl_hold, vk_owner[NDRIVE + 1];
-extern unsigned char dl_owner[NDRV + 1 + NXG], dl_depth[NDRV + 1 + NXG];
+extern unsigned char dl_owner[NDRV + 2 + NXG], dl_depth[NDRV + 2 + NXG];
 extern signed char xg_drv[NXG];
 extern unsigned char xg_grp[NXG], kseg_own[NKSEG];
 extern unsigned env_sel, alloc_units;

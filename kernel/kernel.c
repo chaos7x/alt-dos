@@ -301,7 +301,9 @@ static void vol_unlock_cur(void);
 #define VK_EA   NDRIVE                  /* Namenscache von EA DATA. SF   */
 #define NVK     (NDRIVE + 1)
 unsigned char vk_owner[NVK];            /* loop.c liest mit              */     /* Task + 1, 0 = frei            */
-unsigned char dl_owner[NDRV + 1 + NXG], dl_depth[NDRV + 1 + NXG];   /* [NDRV+1+x]: Gruppe x */
+unsigned char dl_owner[NDRV + 2 + NXG], dl_depth[NDRV + 2 + NXG];   /* [NDRV+1+x]: Gruppe x,
+                                           [NE_DL]: NE-Lader (neload.c) */
+#define NE_DL   (NDRV + 1 + NXG)
 unsigned char bkl_hold;          /* Kernelsperre nie abgeben      */
 void vol_lock(int d);
 static void drv_lock(int n);
@@ -2432,7 +2434,7 @@ static void locks_task_end(int t)       /* Sicherheitsnetz              */
     for (i = 0; i < NVK; i++)
         if (vk_owner[i] == t + 1)
             vk_owner[i] = 0;
-    for (i = 0; i < NDRV + 1 + NXG; i++)
+    for (i = 0; i <= NE_DL; i++)
         if (dl_owner[i] == t + 1)
             dl_owner[i] = 0;
     task[t].vkey = task[t].eakey = task[t].wait_k = task[t].may_rel = task[t].kill_req = 0;
@@ -5225,6 +5227,23 @@ void __far kf_fd_lock(void)
         return;
     drv_lock(NDRV);
     task[current].may_rel = (unsigned char)ctx_room(current);
+}
+/* Ladersperre des NE-Laders (statt der Kernelsperre ueber das ganze
+   Laden): vorher die Laufwerkssperre abgeben - wer gerade laedt, braucht
+   sie zum Lesen (die Dateizugriffe nehmen sie danach selbst wieder) */
+void __far kf_ne_lock(int on)
+{
+    if (current < 0)
+        return;
+    if (on) {
+        vol_unlock_cur();
+        drv_lock(NE_DL);
+    } else
+        drv_unlock(NE_DL);
+}
+int __far kf_ne_other(void)
+{
+    return dl_owner[NE_DL] && dl_owner[NE_DL] != current + 1;
 }
 void __far kf_fd_unlock(void)
 {

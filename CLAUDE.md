@@ -2166,6 +2166,17 @@ unlesbare FAT 1), der Rest war schon gelöst oder passte nicht.
   4 MB (Test /tmp/claude-0/lk2/go.sh). Damit ist der Lock-Abbau für 6.5
   abgeschlossen: `klock` ist Kontextmarke; ganz ohne erst mit 7.0. Als
   Nächstes Stufe 5 (mehr Tasks) – erst nach der Freigabe von 6.4.
+  Lock-Abbau Teil 1 (Auftrag des Nutzers nach 6.4, 30.11./01.12.2026,
+  `docs/BIGLOCK.md` „Lock-Abbau Teil 1“): Kontextablage über `mem_get_low`
+  (7ab4fe7), NE-Lader mit eigener Sperre `kf_ne_lock` (`NE_DL` in
+  dl_owner, vorher Laufwerkssperre abgeben; `mod_drop`/`ne_ulk` geben
+  DLLs ohne Benutzer erst nach dem Laden frei). Verworfen: Laufwerks-
+  sperre sofort weiterreichen (47 statt 43 s). Bleibt: DEVLOAD,
+  Taskende, Auslagerung. Gefunden (älter, offen): Cache fällt bei 3 MB
+  mit vier Boxen auf 0 und wächst nie wieder. Testfalle: vor jedem
+  QEMU-Lauf alte Instanzen beenden (`pkill -9 -f qemu-system`) – eine
+  hängengebliebene hielt die Platte gesperrt und schrieb ins selbe
+  Port-E9h-Protokoll (Messungen verfälscht).
 
 - **Befehle aus FreeCOM für CMD** – erledigt (25.11.2026, Auftrag „1, 9
   und 7 machen“): PUSHD/POPD/DIRS, HISTORY, ALIAS, WHICH, CDD/`CD /D`,
