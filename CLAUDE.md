@@ -2638,6 +2638,9 @@ unlesbare FAT 1), der Rest war schon gelöst oder passte nicht.
   (`apps/task_dateien.c`, `task_notizen.c`, `task_uhr.c`, `task_rechner.c`,
   `task_sysinfo.c`). Testfalle: QEMU-sendkey mit
   deutscher Belegung – `:` = shift-dot, `\` = alt_r-minus.
+  Vorgemerkt für 6.6 (Nutzer, 01.12.2026, „theoretisch“; kein Plan): Kern
+  und Win16-Teilsystem trennen – GUI.EXE nur Server, Win16 eigener Prozess
+  wie die FX-Programme (`docs/GUI-NATIV.md` „Vorgemerkt für 6.6“).
 - **Auslagerungsdatei Teil 1 erledigt** (Entscheidung des Nutzers,
   15.11.2026: gehört in 6.1, vor DoubleSpace – „fällt auf bei den kleinen
   Rechnern mit 2 bis 4 MB“; in QEMU geprüft: 4 MB – sechs FreeDOS-Boxen
