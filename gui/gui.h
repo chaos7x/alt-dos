@@ -101,8 +101,9 @@ struct wtask {
     BYTE  quit;                 /* WM_QUIT steht an                   */
     WORD  quitcode;
     BYTE  waiting;              /* wartet auf Nachrichten             */
+    BYTE  burst;                /* Nachrichten ohne Abgabe (GetMessage) */
     /* gesendete Nachricht (SendMessage aus einem anderen Task)      */
-    BYTE  sent;                 /* 1 steht an, 2 erledigt            */
+    BYTE  sent;                 /* 1 steht an, 3 in Arbeit, 2 erledigt */
     WORD  s_hwnd, s_msg, s_wp, s_from;
     DWORD s_lp, s_res;
     BYTE  wait_reply;

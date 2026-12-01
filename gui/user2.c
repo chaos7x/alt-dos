@@ -216,7 +216,7 @@ DWORD API GetInternalIconHeader(void) { return 0; }
 BOOL API ExitWindows(DWORD rc, WORD res)
 {
     WORD i;
-    int t;
+    int t, me = cur_task;
     (void)rc; (void)res;
     for (i = 0; i < NWND; i++)
         if (ww[i].used && !(ww[i].style & WS_CHILD) && HW(i) != desktop &&
@@ -225,11 +225,16 @@ BOOL API ExitWindows(DWORD rc, WORD res)
     for (i = 0; i < NWND; i++)
         if (ww[i].used && !(ww[i].style & WS_CHILD) && HW(i) != desktop && !ww[i].internal)
             send_msg(HW(i), WM_ENDSESSION, 1, 0);
+    /* die anderen nur als beendet markieren - aufgeraeumt wird in der
+       Hauptschleife; hier (im Task des Aufrufers) wuerde der Abbau ihrer
+       Fenster cur_task umsetzen, und der Aufrufer liefe danach weiter */
     for (t = 0; t < NWT; t++)
-        if (wt[t].used && t != cur_task && wt[t].state != WT_DEAD)
-            task_exit(t, 0);
-    if (cur_task >= 0)
-        task_exit(cur_task, 0);
+        if (wt[t].used && t != me && wt[t].state != WT_DEAD) {
+            wt[t].quitcode = 0;
+            wt[t].state = WT_DEAD;
+        }
+    if (me >= 0)
+        task_exit(me, 0);
     return 1;
 }
 
