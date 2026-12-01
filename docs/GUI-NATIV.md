@@ -181,3 +181,18 @@ Geprüft in QEMU: Uhr läuft sekundengenau weiter, Rechner 12+30=42, −7=35,
   ungültig an (wie zwischen Prozessen bei OS/2 und NT).
 - 32-KB-Segment: Text über ~18 KB geht in Stücken (EM_REPLACESEL).
 - Text der Schnittstelle ist ANSI (Latin-1) wie in der ganzen Oberfläche.
+
+## Vorgemerkt für 6.6: Kern und Win16 trennen
+
+Idee des Nutzers (01.12.2026: „theoretisch in 6.6“), noch kein Plan und
+kein Code. Heute stecken Kern (Fenster, Zeichnen, Dialoge) und das Win16-
+Teilsystem (NE-Lader w16ldr.c, Exporttabellen, INT-21h-Übersetzung,
+kooperative Win16-Tasks) zusammen in GUI.EXE. Ziel wäre die Aufteilung wie
+beim PM von OS/2: GUI.EXE nur noch Server mit dem Kern, Win16 ein eigener
+Prozess (z. B. `WIN16.EXE`), der seine Programme wie bisher kooperativ in
+einer LDT führt und den Kern über dieselbe Schnittstelle wie die FX-Programme
+erreicht – Win32 später genauso daneben. Zu klären: Rückrufe und Fenster-
+prozeduren aller Win16-Programme laufen dann über die Grenze (Tempo auf dem
+386 messen), GDI-Objekte/DCs und Zeiger in Nachrichten (heute im selben
+Adressraum), Ton (MMSYSTEM) und Ressourcen. Ein Win16-Prozess je Programm
+wäre möglich, kostet aber je Prozess die Kopien von KERNEL/USER/GDI-Daten.
