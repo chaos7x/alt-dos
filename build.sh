@@ -249,7 +249,7 @@ ALINK="option quiet format dos option nodefaultlibs \
 # Werkzeuge mit gemeinsamer Hilfsbibliothek (apps/util.c)
 ARCAPPS="gzip gunzip tar zip unzip"
 LZHAPPS="unarj unzoo unlha lha arj zoo"        # ARJ/ZOO/LHA (lzh.c, lzhenc.c)
-GUIAPPS="gtest programm"                # Programme der Oberflaeche (atgui.o, mkfx --gui)
+GUIAPPS="gtest programm dateien"                # Programme der Oberflaeche (atgui.o, mkfx --gui)
 UTILAPPS="$ARCAPPS $LZHAPPS 7zdec 7za attrib move deltree tree label choice sort fc xcopy format sys edit mode mtest grafik fputest busy joytest fdisk diskcopy subst join ansi fm diskcomp comp replace expand compress cut head tail wc uniq tr cat strings md5sum sha1sum hexdump xxd dmesg fragtest semtest shrtest nptest thrtest ipctest $GUIAPPS play mixer undel scandisk msd print at backup restore defrag setver vesa vdemo taskman convert aweload eject devload loop packdisk setup ping ipconfig nslookup dig nc netstat firewall mkdosimg wget ftp telnet sntp smbcli net kinit klist kdestroy ssh sftp domjoin logon hostname net1 ps kill pstree top diff patch tracert arp route whois curl where du df touch tee xargs seq sleep timeout uptime free uname base64 sha256sum sed hexedit corefont"
 wcc $CFLAGS -fo=$B/util.o apps/util.c
 # Programme der Oberflaeche: eigene Schnittstelle zu GUI.EXE (docs/GUI-NATIV.md)
@@ -495,14 +495,14 @@ HDSYS3="$B/task_net1.exe NET1.EXE"
 python3 tools/mkicons.py $B/icons
 HDGUI3=""
 for f in $B/icons/*.ICO; do HDGUI3="$HDGUI3 $f $(basename $f)"; done
-HDDOS3="$B/gui.exe GUI.EXE  $B/task_programm.exe PROGRAMM.EXE  $B/task_domjoin.exe DOMJOIN.EXE  $B/task_nslookup.exe NSLOOKUP.EXE  $B/task_net.exe NET.EXE  $B/task_ps.exe PS.EXE  $B/task_kill.exe KILL.EXE  $B/task_pstree.exe PSTREE.EXE  $B/task_top.exe TOP.EXE  $B/task_diff.exe DIFF.EXE  $B/task_patch.exe PATCH.EXE  $B/task_tracert.exe TRACERT.EXE  $B/task_arp.exe ARP.EXE  $B/task_route.exe ROUTE.EXE  $B/task_whois.exe WHOIS.EXE  $B/task_curl.exe CURL.EXE  $B/task_where.exe WHERE.EXE $B/task_du.exe DU.EXE $B/task_df.exe DF.EXE $B/task_touch.exe TOUCH.EXE $B/task_tee.exe TEE.EXE $B/task_xargs.exe XARGS.EXE $B/task_seq.exe SEQ.EXE $B/task_sleep.exe SLEEP.EXE $B/task_timeout.exe TIMEOUT.EXE $B/task_uptime.exe UPTIME.EXE $B/task_free.exe FREE.EXE $B/task_uname.exe UNAME.EXE $B/task_base64.exe BASE64.EXE $B/task_sha256sum.exe SHA256SUM.EXE $B/task_sed.exe SED.EXE $B/task_hexedit.exe HEXEDIT.EXE $B/task_corefont.exe COREFONT.EXE"
+HDDOS3="$B/gui.exe GUI.EXE  $B/task_programm.exe PROGRAMM.EXE  $B/task_dateien.exe DATEIEN.EXE  $B/task_domjoin.exe DOMJOIN.EXE  $B/task_nslookup.exe NSLOOKUP.EXE  $B/task_net.exe NET.EXE  $B/task_ps.exe PS.EXE  $B/task_kill.exe KILL.EXE  $B/task_pstree.exe PSTREE.EXE  $B/task_top.exe TOP.EXE  $B/task_diff.exe DIFF.EXE  $B/task_patch.exe PATCH.EXE  $B/task_tracert.exe TRACERT.EXE  $B/task_arp.exe ARP.EXE  $B/task_route.exe ROUTE.EXE  $B/task_whois.exe WHOIS.EXE  $B/task_curl.exe CURL.EXE  $B/task_where.exe WHERE.EXE $B/task_du.exe DU.EXE $B/task_df.exe DF.EXE $B/task_touch.exe TOUCH.EXE $B/task_tee.exe TEE.EXE $B/task_xargs.exe XARGS.EXE $B/task_seq.exe SEQ.EXE $B/task_sleep.exe SLEEP.EXE $B/task_timeout.exe TIMEOUT.EXE $B/task_uptime.exe UPTIME.EXE $B/task_free.exe FREE.EXE $B/task_uname.exe UNAME.EXE $B/task_base64.exe BASE64.EXE $B/task_sha256sum.exe SHA256SUM.EXE $B/task_sed.exe SED.EXE $B/task_hexedit.exe HEXEDIT.EXE $B/task_corefont.exe COREFONT.EXE"
 # Win16-Oberflaeche (GUI.EXE, HALLOW.EXE, COREFONT.EXE) auf Platte und
 # Disketten; die CI baut den Zweig 6.4 mit WITH_GUI=0 (Freigabe ohne GUI,
 # Entscheidung des Nutzers 26.11.2026). Gebaut wird sie trotzdem.
 WITH_GUI=${WITH_GUI:-1}
 if [ "$WITH_GUI" = 0 ]; then
     HDDEMO=$(echo "$HDDEMO" | sed 's|[^ ]*/hallow\.exe HALLOW\.EXE||; s|[^ ]*/task_gtest\.exe GTEST\.EXE||')
-    HDDOS3=$(echo "$HDDOS3" | sed 's|[^ ]*/gui\.exe GUI\.EXE||; s|[^ ]*/task_corefont\.exe COREFONT\.EXE||; s|[^ ]*/task_programm\.exe PROGRAMM\.EXE||')
+    HDDOS3=$(echo "$HDDOS3" | sed 's|[^ ]*/gui\.exe GUI\.EXE||; s|[^ ]*/task_corefont\.exe COREFONT\.EXE||; s|[^ ]*/task_programm\.exe PROGRAMM\.EXE||; s|[^ ]*/task_dateien\.exe DATEIEN\.EXE||')
     HDGUI3=""
     echo "ohne GUI (WITH_GUI=0)"
 fi

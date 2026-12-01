@@ -881,3 +881,37 @@ short GuiGetClassName(HWND h, char *buf, short n)
 }
 BOOL GuiIsWindowEnabled(HWND h) { CALL(IsWindowEnabled); gw(h); return RW(); }
 BOOL GuiOpenIcon(HWND h) { CALL(OpenIcon); gw(h); return RW(); }
+
+/* ---- Eingabe eines Textes (kleiner Dialog) ------------------------------ */
+static char *ib_buf;
+static short ib_n;
+static const char *ib_txt;
+static long ib_proc(HWND h, WORD m, WORD wp, DWORD lp)
+{
+    (void)lp;
+    if (m == WM_INITDIALOG) {
+        GuiSetDlgItemText(h, 10, ib_buf);
+        return 1;
+    }
+    if (m == WM_COMMAND && (wp == IDOK || wp == IDCANCEL)) {
+        if (wp == IDOK)
+            GuiGetDlgItemText(h, 10, ib_buf, ib_n);
+        GuiEndDialog(h, wp);
+        return 1;
+    }
+    return 0;
+}
+BOOL GuiInputBox(HWND owner, const char *title, const char *label, char *buf, short n)
+{
+    static BYTE t[400];
+    struct dlgb d;
+    ib_buf = buf;
+    ib_n = n;
+    ib_txt = label;
+    DlgBegin(&d, t, sizeof(t), WS_POPUP | WS_CAPTION | WS_SYSMENU, 50, 60, 230, 64, title);
+    DlgItem(&d, 8, 8, 214, 10, 0xFFFF, SS_LEFT, "STATIC", label);
+    DlgItem(&d, 8, 20, 214, 12, 10, ES_AUTOHSCROLL | WS_BORDER | WS_TABSTOP, "EDIT", "");
+    DlgItem(&d, 61, 42, 50, 14, IDOK, BS_DEFPUSHBUTTON | WS_TABSTOP, "BUTTON", "OK");
+    DlgItem(&d, 119, 42, 50, 14, IDCANCEL, BS_PUSHBUTTON | WS_TABSTOP, "BUTTON", "Abbrechen");
+    return GuiDialogBox(t, d.n, owner, ib_proc, 0) == IDOK;
+}

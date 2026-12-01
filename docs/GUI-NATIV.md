@@ -116,6 +116,28 @@ Striche (bisher lud niemand .ICO).
 Geprüft in QEMU: Start über `GUI`, Neu (Programm), Speichern, Eingabe auf
 fehlendem Programm (Meldung), CMD in eigener Sitzung, Strg+F6, Beenden.
 
+## Dateien (DATEIEN.EXE)
+
+Eigener Entwurf (kein Nachbau des Datei-Managers): oben Laufwerk
+(COMBOBOX) und Pfad, links die Ordner des aktuellen Verzeichnisses (`[..]`
+zurück), rechts die Dateien (feste Spalten: Name, Größe, Datum, Zeit),
+unten Anzahl, Summe und freier Platz. Einträge bis 700 je Verzeichnis
+(Namen in einem 16-KB-Vorrat), versteckte/System nicht gezeigt. Kopieren,
+Verschieben, Löschen über `copy_file`/`walk_tree` aus util.c wie FM;
+Verschieben auf demselben Laufwerk mit DosMove. Ziel als Verzeichnis oder
+neuer Name. Öffnen: EXE/COM/BAT direkt, CMD über `CMD.EXE /C`, Textendungen
+mit `NOTIZEN.EXE`. Neu in der Bibliothek dafür `GuiInputBox`.
+
+Lehre: `GuiIsDialogMessage` für ein gewöhnliches Fenster verschluckte
+Alt+Buchstabe (das Menü ging nie auf, die folgenden Tasten landeten in der
+Liste, Eingabe öffnete die markierte Datei) – Tab und Eingabe behandelt
+DATEIEN selbst.
+
+Geprüft in QEMU: Anzeige, Laufwerkswechsel auf das leere CD-Laufwerk
+(„nicht bereit“, Auswahl zurück), Ordner anlegen, Datei in den Ordner
+kopieren, Umbenennen auf „Mein Protokoll.log“, Ordner mit Unterordner und
+Dateien löschen; fsck sauber.
+
 ## Grenzen
 
 - Ein Thread je Kunde spricht mit der Oberfläche.

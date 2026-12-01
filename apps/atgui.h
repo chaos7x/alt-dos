@@ -167,6 +167,15 @@ typedef struct { POINT ptReserved, ptMaxSize, ptMaxPosition, ptMinTrackSize,
 #define EN_CHANGE 0x0300
 #define LBN_SELCHANGE 1
 #define LBN_DBLCLK 2
+#define LBN_SETFOCUS 4
+#define LB_GETTOPINDEX (WM_USER + 15)
+#define LB_SETTOPINDEX (WM_USER + 24)
+#define LB_FINDSTRING (WM_USER + 16)
+#define CB_GETLBTEXT (WM_USER + 8)
+#define CB_SELECTSTRING (WM_USER + 13)
+#define CB_SHOWDROPDOWN (WM_USER + 15)
+#define CBN_DBLCLK 2
+#define CBN_CLOSEUP 8
 #define CBN_SELCHANGE 1
 #define BM_GETCHECK (WM_USER + 0)
 #define BM_SETCHECK (WM_USER + 1)
@@ -467,6 +476,9 @@ BOOL  GuiOpenIcon(HWND h);
 #define WM_MDIRESTORE 0x0223
 #define WM_MDINEXT 0x0224
 #define WM_ENDSESSION 0x0016
+
+/* Text abfragen: buf ist Vorgabe und Ergebnis (ANSI), 1 = OK */
+BOOL  GuiInputBox(HWND owner, const char *title, const char *label, char *buf, short n);
 
 /* Dialogvorlage im Speicher bauen (Format wie DLGTEMPLATE von Win16) */
 struct dlgb { BYTE *p; WORD n, max; BYTE *cnt; };
