@@ -27,14 +27,14 @@ unsigned vd_call(unsigned cs, unsigned ip, unsigned ds, unsigned es, unsigned bx
     __parm [__ax] [__dx] [__si] [__es] [__bx] __value [__ax] \
     __modify [__bx __cx __dx __si __di __es];
 
-typedef char vdd_chk[VDD_NTASK == NTASK ? 1 : -1];
+typedef char vdd_chk[VDD_NTASK == NBOX ? 1 : -1];
 static struct vdd_reg vt[NVDD];         /* Kopie der Anmeldung           */
 static unsigned char vt_drv[NVDD];      /* Treiber + 1, 0 = frei         */
 static unsigned char vd_any;            /* ein Modul will "alle Ports"   */
 unsigned char vid_class;                /* Grafikmodul da: 1 CGA, 2 EGA  */
 static unsigned char vid_drv;           /* dessen Treiber + 1            */
 unsigned char vid_regs[64];             /* VS_VREGS (vgagfx.c raw_out)   */
-static unsigned char cb_mod[NTASK];     /* Modul + 1 mit Rueckruf (VS_CBARM) */
+static unsigned char cb_mod[NBOX];     /* Modul + 1 mit Rueckruf (VS_CBARM) */
 #define CS(i)   DRVC_SEL(vt_drv[i] - 1)
 #define DS(i)   DRVD_SEL(vt_drv[i] - 1)
 
@@ -84,7 +84,7 @@ void __far vdd_drop(int d)
             vt_drv[i] = 0;
     if (vid_drv == d + 1)
         vid_class = vid_drv = 0;
-    for (i = 0; i < NTASK; i++)         /* Rueckrufe: v86.c fragt, findet   */
+    for (i = 0; i < NBOX; i++)         /* Rueckrufe: v86.c fragt, findet   */
         if (cb_mod[i] && !vt_drv[cb_mod[i] - 1])    /* niemanden          */
             cb_mod[i] = 0;
     for (vd_any = 0, i = 0; i < NVDD; i++)
@@ -205,7 +205,7 @@ unsigned __far vdd_svc(int d, unsigned dsel, unsigned bx)
         fcopy(vid_regs, MK_FP(dsel, k.buf), k.len > 64 ? 64 : k.len);
         return 0;
     }
-    if (k.task >= NTASK)
+    if (k.task >= NBOX)
         return 0xFFFF;
     switch (k.fn) {
     case VS_RD:                         /* Box-Speicher -> Puffer        */

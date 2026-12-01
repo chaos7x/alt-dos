@@ -49,13 +49,13 @@ unsigned __far dem_xfer(int t, unsigned fn, unsigned h, unsigned long lin, unsig
 #define DX  (*(unsigned short *)&f->edx)
 #define DI  (*(unsigned short *)&f->edi)
 
-static unsigned sda_seg[NTASK], sda_off[NTASK];
+static unsigned sda_seg[NBOX], sda_off[NBOX];
 static struct dem_req rq;               /* Auftrag ans DEM               */
 
 /* oem: Kennung aus INT 21h 30h (BH) - FFh MS-DOS/PC-DOS, FDh FreeDOS.
    MS-DOS laesst bei einem Redirector einiges dem Redirector (Aktions-
    code von 6Ch); FreeDOS erledigt es selbst. */
-static unsigned char ms_dos[NTASK];
+static unsigned char ms_dos[NBOX];
 void __far redir_sda(int t, unsigned seg, unsigned off, unsigned oem)
 {
     sda_seg[t] = seg;

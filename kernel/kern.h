@@ -20,30 +20,28 @@
 #define SCRATCH2    0x40            /* zweites Fenster, z. B. fuer Kopien   */
 
 #define NTASK       8               /* Tasks und Sitzungen hoechstens       */
-#define TSS_IDX(i)  (9 + (i))
-#define LDT_IDX(i)  (9 + NTASK + (i))
-#define SCR_IDX(i)  (9 + 2 * NTASK + (i))   /* Bildschirmpuffer je Sitzung */
-#define TSS_SEL(i)  (TSS_IDX(i) * 8)
-#define LDT_SEL(i)  (LDT_IDX(i) * 8)
-#define SCR_SEL(i)  (SCR_IDX(i) * 8)
+#define NBOX        8               /* DOS-Boxen hoechstens: Taskplaetze 0..NBOX-1
+                                       (Tabellen in v86.c, redir.c, vdd.c ...) */
 #define NDRV        16              /* Geraetetreiber und IFS-Module; 6.3:
                                        6 -> 12 (Box-Module VCOM/VSB/VEMS/VEGA),
                                        12 -> 16 (Netz + Box-Module + SCSI) */
-#define DRVC_IDX(i) (9 + 3 * NTASK + 2 * (i))   /* Treibercode, Ring 0    */
+#define NXG         12              /* Sperrgruppen ueber 0 (alle Treiber) */
+#define KSTACK      2048            /* Kernelstapel je Task in Worten: eine
+                                       Seite, ueber das Fenster hinter DGROUP
+                                       (6.5 Stufe 5, kstk_* in kernel.c)  */
+#define NKSEG       28              /* eigene Kernelsegmente (kseg_alloc); 6.2: 20 -> 28 (acht Loops) */
+/* 6.5 (Stufe 5, mehr Tasks): erst alles Feste, die Eintraege je Task am
+   Ende - die festen Selektoren haengen so nicht mehr an NTASK */
+#define DRVC_IDX(i) (9 + 2 * (i))   /* Treibercode, Ring 0                 */
 #define DRVC_SEL(i) (DRVC_IDX(i) * 8)
 #define DRVD_SEL(i) (DRVC_SEL(i) + 8)           /* Treiberdaten           */
-#define NXG         12              /* Sperrgruppen ueber 0 (alle Treiber) */
-#define KSTACK      768             /* Kernelstapel je Task in Worten   */
-#define NKSEG       28              /* eigene Kernelsegmente (kseg_alloc); 6.2: 20 -> 28 (acht Loops) */
-#define KSEG_IDX(i) (9 + 3 * NTASK + 2 * NDRV + (i))
-#define KCODE2_IDX  (9 + 3 * NTASK + 2 * NDRV + NKSEG)
-#define KCODE2      0x2E8           /* = KCODE2_IDX * 8; build.sh traegt ihn ein */
+#define KSEG_IDX(i) (9 + 2 * NDRV + (i))
+#define KCODE2_IDX  (9 + 2 * NDRV + NKSEG)
+#define KCODE2      0x228           /* = KCODE2_IDX * 8; build.sh traegt ihn ein */
 #define VWIN_IDX    (KCODE2_IDX + 1) /* Fenster in den Speicher einer DOS-Box */
 #define VWIN        (VWIN_IDX * 8)  /* (Basis roh, ohne KALIAS; v86.c)     */
-#define RWIN_IDX(t) (KCODE2_IDX + 2 + (t))   /* Fenster je Box (redir.c) */
-#define RWIN_SEL(t) (RWIN_IDX(t) * 8)
-#define KCODE3_IDX  (KCODE2_IDX + 2 + NTASK)  /* drittes Codesegment (v86.c, redir.c) */
-#define KCODE3      0x338           /* = KCODE3_IDX * 8; build.sh traegt ihn ein */
+#define KCODE3_IDX  (KCODE2_IDX + 2) /* drittes Codesegment (v86.c)        */
+#define KCODE3      0x238           /* = KCODE3_IDX * 8; build.sh traegt ihn ein */
 #define FCACHE_IDX  (KCODE3_IDX + 1) /* FAT-Cache (fat.c), fest bei FCACHE_LIN */
 #define FCACHE_SEL  (FCACHE_IDX * 8)
 #define CTXWIN_IDX  (KCODE3_IDX + 2) /* Ablage des Kontexts je Task (Phase 6) */
@@ -53,12 +51,24 @@
 #define LDTD_IDX    (KCODE3_IDX + 4) /* Datenfenster auf die LDTs aller Tasks */
 #define LDTD        (LDTD_IDX * 8)
 #define KCODE4_IDX  (KCODE3_IDX + 5) /* viertes Codesegment (loop.c u. a.) */
-#define KCODE4      0x360           /* = KCODE4_IDX * 8; build.sh traegt ihn ein */
+#define KCODE4      0x260           /* = KCODE4_IDX * 8; build.sh traegt ihn ein */
 #define KCODEI_IDX  (KCODE3_IDX + 6) /* Startcode (ITEXT), nach dem Start frei */
-#define KCODEI      0x368           /* = KCODEI_IDX * 8; build.sh traegt ihn ein */
+#define KCODEI      0x268           /* = KCODEI_IDX * 8; build.sh traegt ihn ein */
 #define KIDATA_IDX  (KCODE3_IDX + 7) /* Texte des Startcodes (IDATA), ebenso */
-#define KIDATA      0x370           /* = KIDATA_IDX * 8; build.sh traegt ihn ein */
-#define NGDT        (KCODE3_IDX + 8)
+#define KIDATA      0x270           /* = KIDATA_IDX * 8; build.sh traegt ihn ein */
+#define KSTKPT_IDX  (KCODE3_IDX + 8) /* Seitentabelleneintrag des Stapelfensters */
+#define KSTKPT      (KSTKPT_IDX * 8)
+#define TASKG_IDX   (KCODE3_IDX + 9) /* ab hier je Task: TSS, LDT, Bildschirm, RWIN */
+#define TSS_IDX(i)  (TASKG_IDX + (i))
+#define LDT_IDX(i)  (TASKG_IDX + NTASK + (i))
+#define SCR_IDX(i)  (TASKG_IDX + 2 * NTASK + (i))   /* Bildschirmpuffer je Sitzung */
+#define RWIN_IDX(t) (TASKG_IDX + 3 * NTASK + (t))   /* Fenster je Box (redir.c), t < NBOX */
+#define TSS_SEL(i)  (TSS_IDX(i) * 8)
+#define LDT_SEL(i)  (LDT_IDX(i) * 8)
+#define SCR_SEL(i)  (SCR_IDX(i) * 8)
+#define RWIN_SEL(t) (RWIN_IDX(t) * 8)
+#define NGDT        (TASKG_IDX + 3 * NTASK + NBOX)
+#define ISBOX(t)    ((unsigned)(t) < NBOX)      /* Platz kann eine Box sein */
 /* KSEG_IDX(0) ist fest die Speicher-Bitmap (MEMMAP_SEL in mem.h) */
 
 #define DMABUF_LIN  0x8000UL        /* unter 1 MB, keine 64-KB-Grenze      */

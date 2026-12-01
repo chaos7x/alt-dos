@@ -73,7 +73,8 @@ typedef char gdt_chk2[KCODE3 == KCODE3_IDX * 8 ? 1 : -1];
 typedef char gdt_chk4[KCODE4 == KCODE4_IDX * 8 ? 1 : -1];
 typedef char gdt_chk5[KCODEI == KCODEI_IDX * 8 ? 1 : -1];
 typedef char gdt_chk6[KIDATA == KIDATA_IDX * 8 ? 1 : -1];
-typedef char gdt_chk3[VWIN == 0x2F0 ? 1 : -1];   /* VWIN in start.asm */
+typedef char gdt_chk3[VWIN == 0x230 ? 1 : -1];   /* VWIN in start.asm */
+typedef char gdt_chk7[KSTKPT == 0x278 ? 1 : -1]; /* KSTKPT in start.asm */
 struct gate     idt[48];
 unsigned short  gdtr[3], idtr[3];
 
@@ -86,7 +87,29 @@ struct tss386  tss[NTASK];
 /* LDTs aller Tasks: ein Block NTASK * 4 KB im erweiterten Speicher (ldt_init),
    Zugriff ueber LDTD. Fruehere 16 Eintraege in DGROUP reichten nur fuer
    rund 900 KB je Programm. */
-unsigned short kstack[NTASK][KSTACK];      /* procfs.c liest mit */      /* Ring-0-Stack je Task  */
+/* Kernelstapel je Task (6.5 Stufe 5): eine eigene Seite je Taskplatz,
+   eingeblendet ueber ein Fenster in der ersten ganzen Seite hinter DGROUP
+   (gleiches Segment wie DS - der Kernel-C setzt SS = DS voraus). Der
+   Taskwechsel (task_jump) legt den Seitentabelleneintrag um. */
+unsigned       kstk_off;                /* Fenster: Offset in DGROUP     */
+unsigned long  kstk_lin;                /* ... seine lineare/physische Seite */
+unsigned long  kstk_pte;                /* Eintrag fuer den naechsten Task */
+static unsigned long kstk_flags;        /* Bits des urspruenglichen Eintrags */
+pg_t           kstk_pg[NTASK];          /* Stapelseite je Platz (bleibt)  */
+/* procfs: unberuehrte Worte am unteren Ende des Kernelstapels von t */
+unsigned __far kstk_unused(int t)
+{
+    unsigned short w[8];
+    unsigned i;
+    if (!kstk_pg[t])
+        return KSTACK;
+    win_save(w);
+    scratch_map(PG_LIN(kstk_pg[t]), 4095);
+    for (i = 0; i < KSTACK && !((unsigned __far *)MK_FP(SCRATCH, 0))[i]; i++)
+        ;
+    win_restore(w);
+    return i;
+}
 unsigned              alloc_units;                /* Seiten per DosAllocSeg */
 unsigned              image_units;      /* auch codeswap.c */                /* Seiten Programmabbilder */
 int                   current = -1;   /* auch v86.c */
@@ -517,11 +540,11 @@ static void tmsg(int t, const char *a, const char *b, const char *c)
 /* Speicher fuer Programme: reicht er nicht, zuerst geparkte DOS-Boxen
    (BOX_PARK, wie NTVDM offen gehalten - je ~750 KB) aufgeben; ihr
    Besitzer startet beim naechsten DOS-Programm eben eine neue */
-static unsigned char park_owner[NTASK];
+static unsigned char park_owner[NBOX];    /* je Box: Besitzer + 1 */
 static int unpark(void)
 {
     int i;
-    for (i = 0; i < NTASK; i++)
+    for (i = 0; i < NBOX; i++)
         if (park_owner[i]) {
             park_owner[i] = 0;
             task_end(i);
@@ -1177,7 +1200,7 @@ static void tss_init(int t, unsigned long cr3)
     for (w = (unsigned short *)ts; w < (unsigned short *)(ts + 1); w++)
         *w = 0;
     ts->ss0   = KDATA;
-    ts->esp0  = (unsigned short)&kstack[t][KSTACK];
+    ts->esp0  = kstk_off + KSTACK * 2;  /* Fenster (task_jump legt es um) */
     ts->cr3   = cr3;
     ts->iomap = (unsigned short)((char *)ts->iob - (char *)ts);
     for (w = (unsigned short *)ts->irb; w < (unsigned short *)(ts + 1); w++)
@@ -1258,7 +1281,7 @@ static int load_com(int t, int drive, const char *path)
    (DL = 0); INT 13h fuer Laufwerk 0 liest aus der Datei (v86.c ueber
    box_ctl BOX_READ). So startet die Box FreeDOS und spaeter auch andere
    DOS-Versionen aus ihren Abbildern. */
-static struct ifs_file box_img[NTASK];
+static struct ifs_file box_img[NBOX];
 unsigned char box_sec[512];             /* Sektorpuffer fuer v86.c       */
 
 /* DOSBOX.INI beim Anlegen einer Box: soll sie einen EMS-Rahmen haben?
@@ -1269,7 +1292,7 @@ unsigned char box_sec[512];             /* Sektorpuffer fuer v86.c       */
 extern unsigned char ems_nf[];
 static char box_prog[13];               /* load_dos: "NAME.EXT", sonst "" */
 static char ini_img[13];                /* DOS_IMAGE= (in \DOS\MDOS), sonst "" */
-char box_iname[NTASK][13];              /* Abbild je Box (box_reuse, v86.c) */
+char box_iname[NBOX][13];              /* Abbild je Box (box_reuse, v86.c) */
 
 static int ini_key(const char __far *l, const char *k)
 {
@@ -1377,7 +1400,7 @@ static int load_img(int t, int drive, const char *path)
         return EXEC_ERR_NOTFOUND;
     if (box_sec[510] != 0x55 || box_sec[511] != 0xAA)
         return EXEC_ERR_FORMAT;
-    for (i = 0; i < NTASK; i++)         /* Speicher knapp: geparkte Boxen */
+    for (i = 0; i < NBOX; i++)          /* Speicher knapp: geparkte Boxen */
         if (park_owner[i] && mem_avail_kb() < box_kb * 4UL) {   /* zuerst */
             park_owner[i] = 0;
             task_end(i);
@@ -1417,7 +1440,7 @@ static int load_cm(int t, int drive, const char *path)
         return EXEC_ERR_NOTFOUND;
     if (box_img[t].size < 512 || box_img[t].size > 0xFE00UL)
         return EXEC_ERR_FORMAT;
-    for (i = 0; i < NTASK; i++)         /* Speicher knapp: geparkte Boxen */
+    for (i = 0; i < NBOX; i++)          /* Speicher knapp: geparkte Boxen */
         if (park_owner[i] && mem_avail_kb() < box_kb * 4UL) {   /* zuerst */
             park_owner[i] = 0;
             task_end(i);
@@ -1800,10 +1823,10 @@ static int box_same(int y, const char *name)
 static int box_reuse(const char *cmd, int s)
 {
     int y, d;
-    for (y = 0; y < NTASK; y++)
+    for (y = 0; y < NBOX; y++)
         if (park_owner[y] == current + 1 && task[y].state == T_WAIT)
             break;
-    if (y == NTASK)
+    if (y == NBOX)
         return -1;
     d = dos_cmd(cmd);
     if (!d && !(dc_d == sys_drive && !scmp_k(dc_cn, "\\DOS\\MDOS\\FREEDOS.IMG")))
@@ -1944,18 +1967,47 @@ static void nocon_std(int t)
     task[t].std[0] = (unsigned char)k;
 }
 
+/* freier Taskplatz in [von, bis) oder -1 */
+static int free_slot(int von, int bis)
+{
+    int t;
+    for (t = von; t < bis; t++)
+        if (task[t].state == T_FREE)
+            return t;
+    return -1;
+}
+
 static int task_create(const char *cmd, int session, int parent, int from)
 {
-    int t, err, d;
+    int t, err, d, b;
+    unsigned n;
 
-    for (t = 0; t < NTASK; t++)
-        if (task[t].state == T_FREE)
-            break;
-    if (t == NTASK)
+    /* 6.5 (Stufe 5): Boxen nur in den Plaetzen 0..NBOX-1 (Tabellen in
+       v86.c usw.), andere Programme zuerst dahinter */
+    t = free_slot(NBOX, NTASK);
+    if (t < 0 && (t = free_slot(0, NBOX)) < 0)
         return -EXEC_ERR_NOSLOT;
     if (split_cmd(cmd, path, task[t].name, task[t].args) ||
         resolve(from, path, &d, canon))
         return -EXEC_ERR_NOTFOUND;
+    for (n = 0; canon[n]; n++)
+        ;
+    if (!ISBOX(t) && (dos_kind(d, canon) || (n > 4 && canon[n - 4] == '.' &&
+        canon[n - 3] == 'I' && canon[n - 2] == 'M' && canon[n - 1] == 'G'))) {
+        if ((b = free_slot(0, NBOX)) < 0)
+            return -EXEC_ERR_NOSLOT;    /* alle Box-Plaetze belegt      */
+        far_copy(KDATA, (unsigned)task[b].name, KDATA, (unsigned)task[t].name,
+                 sizeof(task[t].name));
+        far_copy(KDATA, (unsigned)task[b].args, KDATA, (unsigned)task[t].args,
+                 sizeof(task[t].args));
+        t = b;
+    }
+    if (!kstk_pg[t]) {                          /* Kernelstapel des Platzes */
+        if (!(kstk_pg[t] = mem_get(1)))
+            return -EXEC_ERR_NOMEM;
+        scratch_map(PG_LIN(kstk_pg[t]), 4095);
+        zero_seg(SCRATCH, 2048);                /* (procfs: Fuellstand)   */
+    }
     err = load_program(t, d, canon);
     if (err)
         return -err;
@@ -2009,8 +2061,9 @@ static void task_end(int t)
     unsigned idx;
     int p = task[t].parent, s = task[t].session, i;
 
-    park_owner[t] = 0;
-    for (i = 0; i < NTASK; i++)             /* geparkte Box des Besitzers */
+    if (ISBOX(t))
+        park_owner[t] = 0;
+    for (i = 0; i < NBOX; i++)              /* geparkte Box des Besitzers */
         if (park_owner[i] == t + 1) {
             park_owner[i] = 0;
             task_end(i);
@@ -2157,6 +2210,7 @@ static void dmab_free(int t)
 /* ---- Scheduler (kooperativ) -------------------------------------------- */
 static void switch_to(int t)
 {
+    kstk_pte = PG_LIN(kstk_pg[t]) | kstk_flags;   /* task_jump: Stapelfenster */
     current = t;
     dmab_set(t);
     pvi_sw(t);                      /* CR4.PVI je Task (DPMI-Boxen)   */
@@ -3343,7 +3397,7 @@ static int pipe_write(int k, unsigned sel, unsigned off, unsigned len)
 /* ---- Signale ----------------------------------------------------------
    Rahmen des laufenden FAPI-Aufrufs oben auf dem Kernelstack (start.asm,
    fapi_entry_): DI SI BP SP BX DX CX AX ES DS IP CS SP SS = 14 Worte. */
-#define FRAME(t) (&kstack[t][KSTACK - 14])
+#define FRAME(t) ((unsigned short *)(kstk_off + (KSTACK - 14) * 2))   /* nur current */
 
 static unsigned sig_deliver(unsigned r)
 {
@@ -7514,6 +7568,17 @@ static char __far kt_up(char c) { return up(c); }
 static void __far kt_zero_seg(unsigned s, unsigned w) { zero_seg(s, w); }
 static void __far kt_kbd_init(void) { kbd_init(); }
 static void __far kt_fpu_pm_init(void) { fpu_pm_init(); }
+/* Stapelfenster (nach paging_init): Deskriptor KSTKPT auf den Eintrag der
+   Seitentabelle, der kstk_lin abbildet (Kernel-Alias und 1:1 teilen sich
+   die Tabellen) */
+static void __far kt_kstk_init(void)
+{
+    unsigned long pde;
+    scratch_map(paging_cr3(), 4095);
+    pde = ((unsigned long __far *)MK_FP(SCRATCH, 0))[(unsigned)(kstk_lin >> 22)] & ~0xFFFUL;
+    set_desc(KSTKPT_IDX, pde + ((kstk_lin >> 12) & 0x3FF) * 4, 3, ACC_KDATA);
+    kstk_flags = *(unsigned long __far *)MK_FP(KSTKPT, 0) & 0xFFFUL;
+}
 #define bc_chunk_get kt_bc_chunk_get
 #define bc_e kt_bc_e
 #define blk_media kt_blk_media
@@ -8169,7 +8234,11 @@ void __far kmain(void)
     /* frei ab dem Ende der Kernel-Daten (Code und Daten liegen ab 10000h) */
     /* vorgeladene Treiber bei 80000h (preload.c) erst nach CONFIG.SYS
        freigeben: bis dahin endet der konventionelle Speicher dort */
-    mem_init((KDATA_LIN + kdata_size + MEM_PAGE - 1) >> 12,
+    kstk_lin = (KDATA_LIN + kdata_size + MEM_PAGE - 1) & ~(MEM_PAGE - 1UL);
+    kstk_off = (unsigned)(kstk_lin - KDATA_LIN);    /* Stapelfenster: eine */
+    if (kstk_lin - KDATA_LIN + MEM_PAGE > 0x10000UL)    /* Seite, gehoert  */
+        panic("DGROUP zu gross fuer das Stapelfenster");   /* nie mem   */
+    mem_init((kstk_lin >> 12) + 1,
              (npre && pre_seg == 0x8000) ? 512 : mem_conv_kb);
     if (a20_ok && mem_ext_kb >= 256 && (pn_n = pn_check()) != 0)
         mem_take(PN_LIN >> 12);         /* Absturzprotokoll: bis pn_boot */
@@ -8177,6 +8246,7 @@ void __far kmain(void)
                                         /* alias_on rechnet sie um)      */
     paging_init();                      /* 1:1, Seitentabellen aus mem   */
     tss_k.cr3 = paging_cr3();           /* (die CPU schreibt CR3 nie zurueck) */
+    kt_kstk_init();
     for (i = 0; i < NDRIVE; i++)        /* vor dem ersten resolve()   */
         subst_drv[i] = -1;
     /* SUBST- und JOIN-Pfade teilen sich ein Kernelsegment */

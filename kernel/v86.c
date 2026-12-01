@@ -94,63 +94,63 @@ static unsigned long k3_ticks(void)
 #undef get_ticks
 #define get_ticks()     k3_ticks()
 
-pg_t pd_box[NTASK], pt_box[NTASK];   /* auch swap.c */
-static unsigned char wtr_n[NTASK];     /* Messung Windows: Zeilen je Box */
-static unsigned short vfl[NTASK];       /* IF/IOPL/NT der Box            */
-static signed char box_ses[NTASK] = { -1, -1, -1, -1, -1, -1, -1, -1 };
-static unsigned long vt_last[NTASK];    /* Kerneltakt der letzten Abrechnung */
-static unsigned vt_acc[NTASK];          /* Tausendstel eines BIOS-Takts  */
-static unsigned vt_pend[NTASK];         /* fehlende BIOS-Takte           */
-static unsigned char visr[NTASK], vimr[NTASK];  /* virtueller PIC: Bit 0 Takt, 1 Tastatur */
-static unsigned char kq[NTASK][16], kq_h[NTASK], kq_t[NTASK];   /* Scancodes */
-static unsigned char vcur[NTASK];       /* zuletzt an Port 60h           */
+pg_t pd_box[NBOX], pt_box[NBOX];   /* auch swap.c */
+static unsigned char wtr_n[NBOX];     /* Messung Windows: Zeilen je Box */
+static unsigned short vfl[NBOX];       /* IF/IOPL/NT der Box            */
+static signed char box_ses[NBOX] = { -1, -1, -1, -1, -1, -1, -1, -1 };
+static unsigned long vt_last[NBOX];    /* Kerneltakt der letzten Abrechnung */
+static unsigned vt_acc[NBOX];          /* Tausendstel eines BIOS-Takts  */
+static unsigned vt_pend[NBOX];         /* fehlende BIOS-Takte           */
+static unsigned char visr[NBOX], vimr[NBOX];  /* virtueller PIC: Bit 0 Takt, 1 Tastatur */
+static unsigned char kq[NBOX][16], kq_h[NBOX], kq_t[NBOX];   /* Scancodes */
+static unsigned char vcur[NBOX];       /* zuletzt an Port 60h           */
 /* Tastaturcontroller der Box (Antworten auf Befehle an 60h/64h, wie sie
    Allegro/Boom und andere Programme abfragen: LEDs EDh -> FAh) */
-static unsigned char kbr[NTASK][4];     /* [0] Anzahl, [1..3] Antworten   */
-static unsigned char kbc[NTASK];        /* 64h-Befehl wartet auf Daten 60h */
-static unsigned char vhide[NTASK];      /* Cursor aus (INT 10h 01h)      */
-static unsigned char crt_idx[NTASK], pit_ff[NTASK], tgl[NTASK];
-static unsigned char cmos_idx[NTASK];
-static unsigned shf_last[NTASK];         /* zuletzt nach 0417h gelegt    */
-static unsigned char vimr2[NTASK];       /* Maske des zweiten PIC (A1h)   */
-static unsigned char picw[NTASK][2];     /* noch erwartete ICW2-4 je PIC  */
-static unsigned char pic_isr[NTASK][2];  /* OCW3: Lesen liefert ISR statt IRR */
-static unsigned alrm[NTASK];            /* INT 1Ah 06h: Weckzeit (DOS-Zeit) */
-static unsigned char alrm_on[NTASK];     /* 1 gesetzt, 2 erst nach Mitternacht */
-static unsigned alrm_tk[NTASK];          /* zuletzt geprueft (Kerneltakt)  */
-static unsigned char cmos_ov[NTASK][128], cmos_om[NTASK][16];  /* geschriebene
+static unsigned char kbr[NBOX][4];     /* [0] Anzahl, [1..3] Antworten   */
+static unsigned char kbc[NBOX];        /* 64h-Befehl wartet auf Daten 60h */
+static unsigned char vhide[NBOX];      /* Cursor aus (INT 10h 01h)      */
+static unsigned char crt_idx[NBOX], pit_ff[NBOX], tgl[NBOX];
+static unsigned char cmos_idx[NBOX];
+static unsigned shf_last[NBOX];         /* zuletzt nach 0417h gelegt    */
+static unsigned char vimr2[NBOX];       /* Maske des zweiten PIC (A1h)   */
+static unsigned char picw[NBOX][2];     /* noch erwartete ICW2-4 je PIC  */
+static unsigned char pic_isr[NBOX][2];  /* OCW3: Lesen liefert ISR statt IRR */
+static unsigned alrm[NBOX];            /* INT 1Ah 06h: Weckzeit (DOS-Zeit) */
+static unsigned char alrm_on[NBOX];     /* 1 gesetzt, 2 erst nach Mitternacht */
+static unsigned alrm_tk[NBOX];          /* zuletzt geprueft (Kerneltakt)  */
+static unsigned char cmos_ov[NBOX][128], cmos_om[NBOX][16];  /* geschriebene
                                            CMOS-Bytes (nur fuer die Box)    */    /* Port 70h der Box              */
-static unsigned char noblink[NTASK];     /* INT 10h 1003h: Hintergrund hell */
-static unsigned pit_c[NTASK];          /* (alt, ungenutzt)              */
+static unsigned char noblink[NBOX];     /* INT 10h 1003h: Hintergrund hell */
+static unsigned pit_c[NBOX];          /* (alt, ungenutzt)              */
 /* virtueller PIT: Kanal 0 mit der Rate des Programms, Zaehler nach
    echter Zeit (in PIT-Schritten, 1,193 MHz) */
-static unsigned pit_rl[NTASK];          /* Teiler Kanal 0, 0 = 65536     */
-static unsigned pit_cnt[NTASK];         /* laufender Zaehler Kanal 0     */
-static unsigned pit_lat[NTASK];         /* gelatchter Wert               */
-static unsigned char pit_acc_m[NTASK];  /* Zugriff 1 lo, 2 hi, 3 lo/hi   */
-static unsigned char pit_latd[NTASK];   /* Latch gueltig                 */
-static unsigned char pit_wlo[NTASK];    /* lo/hi: lo schon geschrieben   */
-static unsigned long pit_acc[NTASK];
-static unsigned char k8[NTASK];         /* Box will den Achteltakt (kpit_check) */
-static unsigned pit_n0[NTASK];          /* irq0_n bei der letzten Messung */
+static unsigned pit_rl[NBOX];          /* Teiler Kanal 0, 0 = 65536     */
+static unsigned pit_cnt[NBOX];         /* laufender Zaehler Kanal 0     */
+static unsigned pit_lat[NBOX];         /* gelatchter Wert               */
+static unsigned char pit_acc_m[NBOX];  /* Zugriff 1 lo, 2 hi, 3 lo/hi   */
+static unsigned char pit_latd[NBOX];   /* Latch gueltig                 */
+static unsigned char pit_wlo[NBOX];    /* lo/hi: lo schon geschrieben   */
+static unsigned long pit_acc[NBOX];
+static unsigned char k8[NBOX];         /* Box will den Achteltakt (kpit_check) */
+static unsigned pit_n0[NBOX];          /* irq0_n bei der letzten Messung */
 static unsigned pit_lastc;              /* zuletzt gelesener echter Zaehler */    /* Schritte bis zum naechsten INT 8 */
-static unsigned long pit_t0[NTASK];     /* Takt der letzten Messung      */
-static unsigned pit_c0[NTASK];          /* Schritte seit dem Kerneltakt dabei */
+static unsigned long pit_t0[NBOX];     /* Takt der letzten Messung      */
+static unsigned pit_c0[NBOX];          /* Schritte seit dem Kerneltakt dabei */
 unsigned kpit_div, kpit_acc;            /* start.asm irq0: PIT-Teiler (0 = 11932) */
-static unsigned char spk[NTASK];        /* Lautsprecher-Bits 61h (0-1)   */
-static unsigned img_spt[NTASK], img_heads[NTASK], img_secs[NTASK];  /* Startabbild */
+static unsigned char spk[NBOX];        /* Lautsprecher-Bits 61h (0-1)   */
+static unsigned img_spt[NBOX], img_heads[NBOX], img_secs[NBOX];  /* Startabbild */
 /* Hilfen der Nachbildung, je Programm abschaltbar (DOSBOX.INI, INT E0h
    18h): gesetztes Bit = aus; 0 = alle an (Vorgabe) */
 #define HK_POPF   1                     /* POPF_PATCH:  POPF -> HLT      */
 #define HK_IDLE   2                     /* SB_IRQ_IDLE: ruhende Leitung  */
 #define HK_WDOG   4                     /* IF_WATCHDOG: IF nach 3 Takten */
-static unsigned char box_hk[NTASK];
-static unsigned xms_lim[NTASK];         /* XMS-Grenze in Seiten + 1 (0 = Vorgabe) */
-static unsigned dp_lim[NTASK];          /* DPMI-Grenze in MB + 1 (0 = nicht
+static unsigned char box_hk[NBOX];
+static unsigned xms_lim[NBOX];         /* XMS-Grenze in Seiten + 1 (0 = Vorgabe) */
+static unsigned dp_lim[NBOX];          /* DPMI-Grenze in MB + 1 (0 = nicht
                                            gesetzt, FFFFh = keine Grenze) */
-static unsigned char idle_n[NTASK];     /* Abfragen im laufenden Kerneltakt */
-static unsigned char idle_sens[NTASK];  /* IDLE_SENSITIVITY + 1, 0 = Vorgabe */
-static unsigned idle_tk[NTASK];         /* Takt, zu dem idle_n zaehlt      */
+static unsigned char idle_n[NBOX];     /* Abfragen im laufenden Kerneltakt */
+static unsigned char idle_sens[NBOX];  /* IDLE_SENSITIVITY + 1, 0 = Vorgabe */
+static unsigned idle_tk[NBOX];         /* Takt, zu dem idle_n zaehlt      */
 
 unsigned long v86_pages;                /* Seiten aller Boxen (MEM)      */
 /* reicht der Speicher nicht (auch nicht nach dem Cache), lagert swap_out
@@ -192,15 +192,15 @@ static void pte_drop(unsigned long e)   /* Seite aus einem Eintrag frei,   */
 static void xms_end(int t);
 static void vga_freeze(int t);
 /* Module (VSB.SYS u. a.): virtuelle IRQ-Leitungen, Takt, Hardware vorn */
-static unsigned char virq[NTASK];       /* Leitungen 2-7 warten (Bit n)  */
-static unsigned char vidle[NTASK];      /* Leitung ruht: kein Handler     */
-static unsigned char vtk[NTASK];        /* Bit 0 Takt, 1 auch gleich      */
-static unsigned vtl[NTASK];             /* Kerneltakt des letzten Takts   */
-static unsigned char vfgr[NTASK];       /* Modul gab Hardware (vorn)     */
+static unsigned char virq[NBOX];       /* Leitungen 2-7 warten (Bit n)  */
+static unsigned char vidle[NBOX];      /* Leitung ruht: kein Handler     */
+static unsigned char vtk[NBOX];        /* Bit 0 Takt, 1 auch gleich      */
+static unsigned vtl[NBOX];             /* Kerneltakt des letzten Takts   */
+static unsigned char vfgr[NBOX];       /* Modul gab Hardware (vorn)     */
 static void lwin(unsigned idx, unsigned long lin);
 static void kpit_set(unsigned dv);
 static void hlt_wait(int t);
-static unsigned long key_t0[NTASK];     /* Takt der letzten zugestellten Taste */
+static unsigned long key_t0[NBOX];     /* Takt der letzten zugestellten Taste */
 /* naechster Scancode darf jetzt kommen? Ein Loslassen-Code fruehestens
    3 Takte (30 ms) nach dem vorigen Code: Spiele fragen den Tastenzustand
    je Spieltakt ab (DOOM 35 Hz) - kamen Druecken und Loslassen zusammen,
@@ -229,27 +229,27 @@ static unsigned char sti_sh;
    spaeter wie bei der CPU. Ohne das wartete er bis zur naechsten
    Falle mit IF an: in Diggers Schleife "CLI; Zaehler lesen; STI"
    kamen die Takte unregelmaessig, der Ton klang verzerrt. */
-static unsigned char sti_step[NTASK];
-static unsigned char k9_def[NTASK];     /* INT 9 stand zuletzt auf dem Stummel */
-static unsigned char pm9[NTASK];        /* INT 9 im PM eingehaengt (Ring geleert) */
-static unsigned t8_last[NTASK];         /* irq0_n bei der letzten Zustellung */
+static unsigned char sti_step[NBOX];
+static unsigned char k9_def[NBOX];     /* INT 9 stand zuletzt auf dem Stummel */
+static unsigned char pm9[NBOX];        /* INT 9 im PM eingehaengt (Ring geleert) */
+static unsigned t8_last[NBOX];         /* irq0_n bei der letzten Zustellung */
 extern volatile unsigned irq0_n;        /* start.asm: zaehlt jeden irq0  */
 /* Hardware-Vektoren beim Programmstart (INT E0h 00h): bricht ein Spiel
    ab (Strg+C), ohne INT 8/9 zurueckzunehmen, zeigen sie in freigegebenen
    Speicher - die offen gehaltene Box stellt sie beim Parken wieder her */
 static const unsigned char hwvec[] = { 0x08, 0x09, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x1C,
                                        0x70, 0x71, 0x72, 0x73, 0x74, 0x75, 0x76, 0x77 };
-static unsigned long ivt_save[NTASK][sizeof(hwvec)];    /* Kerneltakt des letzten INT 8 der Box */         /* Zustellung aus irq0 (Takt erlaubt) */
+static unsigned long ivt_save[NBOX][sizeof(hwvec)];    /* Kerneltakt des letzten INT 8 der Box */         /* Zustellung aus irq0 (Takt erlaubt) */
 static int pm_hooked(int t, unsigned n);
-static unsigned pm_hk[NTASK];           /* PM-Vektor 0-15 eingehaengt (Bit n) */
+static unsigned pm_hk[NBOX];           /* PM-Vektor 0-15 eingehaengt (Bit n) */
 static void dp_hwint(struct v86_iret *r, int t);
 static void pvi_in(struct v86_iret *r, int t);
 static void vme_in(struct v86_iret *r, int t);
-static unsigned char b2f[NTASK];         /* BOXSHELL hat INT 2Fh eingehaengt */
-static unsigned long v2f0[NTASK];        /* INT 2Fh beim Programmstart    */
+static unsigned char b2f[NBOX];         /* BOXSHELL hat INT 2Fh eingehaengt */
+static unsigned long v2f0[NBOX];        /* INT 2Fh beim Programmstart    */
 #define rd32v(s, o) (((unsigned long)rd16(s, (o) + 2) << 16) | rd16(s, o))
-static unsigned char box_cm[NTASK];      /* eigener Kern ATDOSCM.SYS laeuft */
-static unsigned char vme_on[NTASK];     /* VIF gilt (letzter Ruecksprung mit VME) */
+static unsigned char box_cm[NBOX];      /* eigener Kern ATDOSCM.SYS laeuft */
+static unsigned char vme_on[NBOX];     /* VIF gilt (letzter Ruecksprung mit VME) */
 static void vme_out(struct v86_iret *r, int t);
 static void pvi_out(struct v86_iret *r, int t);
 static int box_fg(int t);
@@ -259,8 +259,8 @@ static void spk_ports(int t, int on);
 static void vdd_bg(int t);
 static void vdd_tk(int t);
 static pg_t own_page(void);
-static unsigned char spk_open[NTASK];
-static unsigned char joy_open[NTASK];   /* Gameport 201h direkt          */
+static unsigned char spk_open[NBOX];
+static unsigned char joy_open[NBOX];   /* Gameport 201h direkt          */
 static void vga_leave(int t);
 static void vga_svmap(int t, int bg);
 static void tlb(int t);
@@ -268,22 +268,22 @@ static unsigned long pte_get(int t, unsigned i);
 static void pte_set(int t, unsigned i, unsigned long e);
 static unsigned char umb_ok;
 static void umb_scan(void);
-static unsigned char vga_raw[NTASK];
-static unsigned char vga_bgk[NTASK];            /* hinten auf Schatten (Art) */
+static unsigned char vga_raw[NBOX];
+static unsigned char vga_bgk[NBOX];            /* hinten auf Schatten (Art) */
 static void dpmi_end(int t);
-static unsigned char dp_inirq[NTASK];
-static unsigned long dp_cli_t[NTASK];   /* Kerneltakt des letzten CLI im PM */
+static unsigned char dp_inirq[NBOX];
+static unsigned long dp_cli_t[NBOX];   /* Kerneltakt des letzten CLI im PM */
 #define NPATCH 24
-static unsigned long dp_patch[NTASK][NPATCH];   /* POPF -> HLT (linear)  */
+static unsigned long dp_patch[NBOX][NPATCH];   /* POPF -> HLT (linear)  */
 #define NCLID 16                        /* untersuchte CLI-Stellen       */
 static unsigned long cli_done[NCLID];
 static unsigned char cli_nd;
 static signed char cli_dt = -1;         /* fuer diese Box                */
-static unsigned char dp_npatch[NTASK], dp_popf_if[NTASK];
+static unsigned char dp_npatch[NBOX], dp_popf_if[NBOX];
 static int dp_patched(int t, unsigned long lin);
 static int dp_exstack(int t);
 static void xms_table(int t);
-static unsigned xms_snap[NTASK];        /* CMOS 30h/31h zuletzt: Seiten + 1 */
+static unsigned xms_snap[NBOX];        /* CMOS 30h/31h zuletzt: Seiten + 1 */
 static int mon2f(struct v86_frame *f);
 static unsigned emb_free_pg(int t);
 
@@ -304,9 +304,9 @@ static unsigned emb_free_pg(int t);
 #define HK_NOSHR 64                     /* SHARE=OFF: Box ohne SHARE     */
 #define CR4_VME 1
 #define CR4_PVI 2
-unsigned char pvi_t[NTASK], pvi_cur;    /* je Task / gerade in CR4       */
+unsigned char pvi_t[NBOX], pvi_cur;    /* je Task / gerade in CR4       */
 static signed char pvi_ok = -1;         /* CPU kann PVI (CPUID 1: VME)   */
-static unsigned long pvi_back[NTASK];   /* PVI erst wieder ab diesem Takt */
+static unsigned long pvi_back[NBOX];   /* PVI erst wieder ab diesem Takt */
 static unsigned long cpu_flid(void);    /* EFLAGS.ID kippbar -> != 0     */
 #pragma aux cpu_flid = "pushfd" "pop eax" "mov ecx,eax" "xor eax,200000h" \
     "push eax" "popfd" "pushfd" "pop eax" "push ecx" "popfd" "xor eax,ecx" \
@@ -322,10 +322,10 @@ static unsigned dp_back(struct v86_frame *f, int t);
 unsigned __far redir_psp(int t);
 static void ems_pick_frame(void);
 static unsigned char ems_frame;         /* erste EMS-Rahmenseite, 0 = keiner */
-unsigned char ems_nf[NTASK];            /* diese Box ohne Rahmen (DOSBOX.INI,
+unsigned char ems_nf[NBOX];            /* diese Box ohne Rahmen (DOSBOX.INI,
                                            setzt load_img in kernel.c)   */
 #define EFR(t) (ems_nf[t] ? 0 : ems_frame)
-static unsigned ems_lim[NTASK];         /* EMS: logische Seiten + 1, 0 = Vorgabe */
+static unsigned ems_lim[NBOX];         /* EMS: logische Seiten + 1, 0 = Vorgabe */
 
 
 /* Thunks (erstes Codesegment) */
@@ -349,9 +349,9 @@ void __far kf_vio_mou_show(int s, int on);
 unsigned __far kf_vio_mou_delta(int s, int *dx, int *dy);
 void __far kf_vio_mou_pos(int s, int row, int col);
 void __far kf_vio_mou_close(int s, int t);
-static unsigned cb_seg[NTASK], cb_ofs[NTASK];
-static unsigned char cb_in[NTASK];      /* Rueckruf laeuft gerade        */
-static unsigned char cb_ps2[NTASK];     /* Art PS/2-BIOS: 4 Worte auf dem Stapel */
+static unsigned cb_seg[NBOX], cb_ofs[NBOX];
+static unsigned char cb_in[NBOX];      /* Rueckruf laeuft gerade        */
+static unsigned char cb_ps2[NBOX];     /* Art PS/2-BIOS: 4 Worte auf dem Stapel */
 static void cb_prog(int t);
 static int pm_esbad(int t, unsigned es);
 static void cb_v86(struct v86_frame *f, int t, int force);
@@ -887,12 +887,12 @@ void __far v86_disk(int t, unsigned spt, unsigned heads, unsigned secs)
 int __far v86_fgbox(void)
 {
     int t, s;
-    for (t = 0; t < NTASK && (box_ses[t] < 0 || !(img_secs[t] || box_cm[t])); t++)
+    for (t = 0; t < NBOX && (box_ses[t] < 0 || !(img_secs[t] || box_cm[t])); t++)
         ;
-    if (t == NTASK)
+    if (t == NBOX)
         return 0;
     s = fg;
-    for (t = 0; t < NTASK; t++)
+    for (t = 0; t < NBOX; t++)
         if (box_ses[t] == s && (img_secs[t] || box_cm[t]))
             return 1;
     return 0;
@@ -944,7 +944,7 @@ void __far v86_poll(void)
     unsigned long e8, e9;
     int t, cur = -2;
 
-    for (t = 0; t < NTASK; t++)         /* Lautsprecher nur vorn         */
+    for (t = 0; t < NBOX; t++)         /* Lautsprecher nur vorn         */
         if ((spk_open[t] || vfgr[t]) &&
             !(box_ses[t] >= 0 && box_ses[t] == fg)) {
             spk_ports(t, 0);
@@ -952,14 +952,14 @@ void __far v86_poll(void)
         }
     if (kpit_div) {                     /* schneller Takt nur fuer die Box vorn */
         int s = fg, ok = 0;
-        for (t = 0; t < NTASK; t++)
+        for (t = 0; t < NBOX; t++)
             if (box_ses[t] == s && s >= 0 && (pit_rl[t] || k8[t]))
                 ok = 1;
         if (!ok)
             kpit_set(0);
     }
 
-    for (t = 0; t < NTASK; t++) {
+    for (t = 0; t < NBOX; t++) {
         if (box_ses[t] < 0 || !pt_box[t] || vga_raw[t])
             continue;
         win_save(w);
@@ -987,12 +987,12 @@ void __far v86_key(unsigned sc)
     int s, t;
     unsigned char n;
 
-    for (t = 0; t < NTASK && box_ses[t] < 0; t++)
+    for (t = 0; t < NBOX && box_ses[t] < 0; t++)
         ;
-    if (t == NTASK)
+    if (t == NBOX)
         return;                         /* keine Box: schnell zurueck    */
     s = fg;
-    for (t = 0; t < NTASK; t++)
+    for (t = 0; t < NBOX; t++)
         if (box_ses[t] == s && pt_box[t]) {
             n = (unsigned char)((kq_h[t] + 1) & 15);
             if (n != kq_t[t]) {
@@ -1460,7 +1460,7 @@ unsigned __far v86_noshare(int t)
 unsigned __far v86_vsvc(int t, struct vdd_svc *k, unsigned dsel)
 {
     unsigned m, i, r, a1 = k->a1, a2 = k->a2;
-    if (t < 0 || t >= NTASK || !pd_box[t])
+    if (t < 0 || t >= NBOX || !pd_box[t])
         return 0xFFFF;
     switch (k->fn) {
     case VS_IRQ:                        /* Leitung a1 der Box            */
@@ -1871,7 +1871,7 @@ static void inject(struct v86_iret *r, int t)
 void __far v86_tick(struct v86_iret *r)
 {
     int t = current;
-    if (t < 0 || !pt_box[t])
+    if (!ISBOX(t) || !pt_box[t])                /* (auch t < 0)          */
         return;
     from_tick = 1;                              /* je irq0 hoechstens ein */
     if (r->eflags & 0x20000UL) {                /* Takt (sonst schachteln */
@@ -2247,7 +2247,7 @@ static unsigned char svc_cf, svc_zf;    /* 0xFF = unveraendert          */
 
 /* PCI-Konfiguration ueber CF8h/CFCh (Mechanismus 1), nur lesend - PCI-
    Video-BIOSe lesen so ihre BARs */
-static unsigned long pci_cfg[NTASK];
+static unsigned long pci_cfg[NBOX];
 
 static unsigned long pci_pin(int t, unsigned p)
 {
@@ -2540,7 +2540,7 @@ static void int13(struct v86_frame *f, int t)
 }
 
 static int a20_set(int t, int on);
-static unsigned char a20_on[NTASK];
+static unsigned char a20_on[NBOX];
 
 /* Interrupt n an die Module (vdd.c): Register der Box hin und zurueck
    -> 0 erledigt */
@@ -3051,7 +3051,7 @@ static unsigned run_svc(int n, struct v86_frame *f, int t, unsigned fl)
 int __far vio_setgfx(int s, int t, unsigned mode);  /* vgagfx.c (KTEXT2) */
 #define RAWGFX 0x80                     /* wie vioint.h */
 extern unsigned char hw_gfx;
-static unsigned long vga_spare[NTASK];  /* Ersatzseite A0000-BFFFF       */
+static unsigned long vga_spare[NBOX];  /* Ersatzseite A0000-BFFFF       */
 
 extern unsigned char vga_ok;            /* start.asm                     */
 static void vga_ports(int t, int on)
@@ -3151,7 +3151,7 @@ unsigned long __far vio_raw_buf(int s);         /* vgagfx.c (KTEXT2) */
 #define RAW_SVBANK  0x36C
 #define RAW_SVOK    0x35A
 #define NDPP      4                             /* DPMI 0800h je Box     */
-static struct { unsigned long lpg, npg, ppg; } dp_phys[NTASK][NDPP];
+static struct { unsigned long lpg, npg, ppg; } dp_phys[NBOX][NDPP];
 static void pte_set(int t, unsigned i, unsigned long e);
 static int lpte_set(int t, unsigned long lp, unsigned long e);
 #define RAW_ST    0x340                         /* Port-Zustand hinten:  */
@@ -3983,11 +3983,11 @@ static unsigned long lpte_get(int t, unsigned long lp);
 #define XMS_PGN  (xms_lim[t] ? xms_lim[t] - 1 : XMS_KB / 4)
 #define NXH      16
 struct xmsh { unsigned base, npg; unsigned char used, lock; };
-static struct xmsh xh[NTASK][NXH];
-static pg_t hma_pg[NTASK][16];
-static unsigned char a20_glob[NTASK], a20_loc[NTASK], a20_on[NTASK], hma_used[NTASK];
+static struct xmsh xh[NBOX][NXH];
+static pg_t hma_pg[NBOX][16];
+static unsigned char a20_glob[NBOX], a20_loc[NBOX], a20_on[NBOX], hma_used[NBOX];
 static unsigned char umb_ok, umb_free[6];       /* Seiten C8..EF frei    */
-static unsigned char umb_used[NTASK][6], umb_head[NTASK][6];
+static unsigned char umb_used[NBOX][6], umb_head[NBOX][6];
 
 #define BIT(m, p)   ((m)[((p) - 0xC8) >> 3] & (1 << (((p) - 0xC8) & 7)))
 #define BSET(m, p)  ((m)[((p) - 0xC8) >> 3] |= (unsigned char)(1 << (((p) - 0xC8) & 7)))
@@ -4640,10 +4640,10 @@ static void k2_lldt(unsigned sel);
 #define CT_DOSFR  4                     /* 0101h                         */
 #define CT_MOU    5                     /* Maus-Rueckruf aus dem PM      */
 
-static unsigned char dp_on[NTASK], dp_32[NTASK], dp_dep[NTASK];
-static unsigned s40[NTASK];              /* Selektor fuer 40h (sel40)    */
-static unsigned dp_exss[NTASK];         /* Selektor des Ausnahme-Stapels  */
-static unsigned dp_cbss[NTASK];         /* Selektor fuer den RM-Stapel (Callback) */
+static unsigned char dp_on[NBOX], dp_32[NBOX], dp_dep[NBOX];
+static unsigned s40[NBOX];              /* Selektor fuer 40h (sel40)    */
+static unsigned dp_exss[NBOX];         /* Selektor des Ausnahme-Stapels  */
+static unsigned dp_cbss[NBOX];         /* Selektor fuer den RM-Stapel (Callback) */
 struct dpcb { unsigned short psel, ssel; unsigned long poff, soff; };
 #define NCB       16
 #define DP_CB     0x0700                /* Callback-Einspruenge (4 Byte) */
@@ -4654,15 +4654,15 @@ struct dpcb { unsigned short psel, ssel; unsigned long poff, soff; };
                                            und F060:0020 INT 67h) */
 #define DP_EXRET  0x0540                /* Ruecksprung aus einem Handler  */
 #define EXV(t, n) ((unsigned long __far *)MK_FP(SCRATCH, 1536 + (n) * 6))
-static unsigned dp_rmseg[NTASK], dp_stub[NTASK], dp_psp[NTASK];
-static pg_t dp_ldt[NTASK], dp_st[NTASK];        /* LDT-Seite, Zustandsseite */
-static struct desc dp_oldldt[NTASK];
-static unsigned char dp_lmap[NTASK][LDT_N / 8];
+static unsigned dp_rmseg[NBOX], dp_stub[NBOX], dp_psp[NBOX];
+static pg_t dp_ldt[NBOX], dp_st[NBOX];        /* LDT-Seite, Zustandsseite */
+static struct desc dp_oldldt[NBOX];
+static unsigned char dp_lmap[NBOX][LDT_N / 8];
 /* Windows (Erweiterung "MS-DOS") braucht wie unter DOSX bis zu 8192
    Selektoren: dann 16 Seiten LDT am Stueck, Belegung in eigener Seite */
 #define LDT_BIG   8192
-static unsigned ldt_n[NTASK];           /* Eintraege (0 = LDT_N)          */
-static pg_t dp_lbm[NTASK];              /* Belegung bei grosser LDT        */
+static unsigned ldt_n[NBOX];           /* Eintraege (0 = LDT_N)          */
+static pg_t dp_lbm[NBOX];              /* Belegung bei grosser LDT        */
 #define LDTN(t)   (ldt_n[t] ? ldt_n[t] : LDT_N)
 static int lm_get(int t, unsigned i)
 {
@@ -4672,7 +4672,7 @@ static int lm_get(int t, unsigned i)
     return *(unsigned char __far *)MK_FP(SCRATCH2, i >> 3) & (1 << (i & 7));
 }
 /* ab hier kann ein Eintrag frei sein (ldt_alloc sucht nicht von vorn) */
-static unsigned lm_hint[NTASK];
+static unsigned lm_hint[NBOX];
 static void lm_set(int t, unsigned i, int on)
 {
     unsigned char __far *b;
@@ -4843,7 +4843,7 @@ static void ldt_free(int t, unsigned i)
    werden nicht vorhanden - so kommt kein Programm an Ring 0. */
 #define AL_LP     0x7FFF0UL             /* lineare Seite (unter 2 GB)    */
 #define DP_MSDOS  0x054C                /* Einsprung: HLT; RETF          */
-static unsigned dp_alias[NTASK];        /* Selektor (0 = keiner)         */
+static unsigned dp_alias[NBOX];        /* Selektor (0 = keiner)         */
 
 static int ldt_grow(int t);
 static unsigned al_get(int t)
@@ -5318,10 +5318,10 @@ static unsigned dp_switch(struct v86_frame *f, int t)
     rip = rd16(ss, (unsigned)sp);               /* Ruecksprung (RETF)    */
     rcs = rd16(ss, (unsigned)sp + 2);
     if (!dpm_tab) {                             /* Blocktabelle (genullt) */
-        unsigned sel = kseg_alloc((unsigned long)NTASK * NDPM * sizeof(struct dpm));
+        unsigned sel = kseg_alloc((unsigned long)NBOX * NDPM * sizeof(struct dpm));
         if (sel) {
             unsigned long __far *z = MK_FP(sel, 0);
-            for (i = 0; i < NTASK * NDPM * sizeof(struct dpm) / 4; i++)
+            for (i = 0; i < NBOX * NDPM * sizeof(struct dpm) / 4; i++)
                 z[i] = 0;
             dpm_tab = MK_FP(sel, 0);
         }
@@ -6077,8 +6077,8 @@ static int pm_hooked(int t, unsigned n)
 
 /* Unterbrechung im PM nachbilden: FLAGS, CS, IP auf den Stapel des
    Programms, weiter beim Handler (wie INT n) */
-static unsigned dp_iss[NTASK];          /* Stapel vor der Unterbrechung  */
-static unsigned long dp_isp[NTASK];
+static unsigned dp_iss[NBOX];          /* Stapel vor der Unterbrechung  */
+static unsigned long dp_isp[NBOX];
 static void dp_push(struct v86_iret *r, int t, unsigned n)
 {
     unsigned long __far *v = pmvec(t, n), off = v[0], sp, b, fl;
@@ -6974,7 +6974,7 @@ unsigned __far dpmi_trap(struct v86_frame *f)
 {
     int t = current;
     unsigned rc, k;
-    if (t < 0 || !dp_on[t])
+    if (!ISBOX(t) || !dp_on[t])
         return ne_r3int(t, f);                  /* FAPI-Programm: INT n an
                                                    seinen Handler (GUI)  */
     pvi_in(&f->r, t);
@@ -7591,6 +7591,8 @@ unsigned __far v86_exc(struct v86_frame *f)
 void __far v86_pfs(int t, unsigned *v)
 {
     unsigned i, xk = 0, dk = 0;
+    if (!ISBOX(t))
+        return;
     for (i = 0; i < NXH; i++)
         if (xh[t][i].used)
             xk += xh[t][i].npg;

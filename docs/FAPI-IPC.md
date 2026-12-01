@@ -279,6 +279,38 @@ Pipes, Taskverwaltung, Speicher; Diskette mit eigener Sperre).
   `fpu_area`, Box-Tabellen je Task).
 - Prüfen in 86Box (Scheduler, Boxen): Pflicht.
 
+### Stand Stufe 5 (01.12.2026, Schritte A–C)
+
+Gemessen (NTASK 8 -> 9): jeder Taskplatz kostete 3.410 Byte DGROUP, davon
+1.536 Byte Kernelstapel; die VDD-Module VEMS 836 und VSB 616 Byte.
+
+- A: GDT umgeordnet – feste Einträge (Treiber, Kernelsegmente, KCODE2/3/4,
+  KCODEI, KIDATA, Fenster) vorn, dahinter `TASKG_IDX` mit TSS, LDT, SCR je
+  NTASK und RWIN je NBOX. Feste Selektoren hängen nicht mehr an NTASK
+  (MEMMAP 148h, KCODE2 228h, VWIN 230h, KCODE3 238h, KCODE4 260h, KCODEI
+  268h, KIDATA 270h, KSTKPT 278h).
+- B: Box-Tabellen (v86.c, redir.c, swap.c, vdd.c, dem.c, `park_owner`,
+  `box_img`, `box_iname`) nur noch für `NBOX` = 8 Plätze; Boxen laufen nur
+  in den Plätzen 0–7 (`ISBOX(t)`). `task_create` vergibt erst Plätze ab
+  NBOX, ein DOS-Programm (`dos_kind`, `.IMG`) bekommt einen Boxplatz.
+  VDD-Module: `VDD_NTASK` = NBOX.
+- C: Kernelstapel über Paging (Entscheidung des Nutzers): die erste ganze
+  Seite hinter DGROUP (`kstk_lin`/`kstk_off`) ist ein Fenster, jeder Platz
+  hat eine eigene Stapelseite (`kstk_pg[t]`, mem_get beim ersten Start,
+  bleibt). `task_jump` legt den Seitentabelleneintrag über den Selektor
+  `KSTKPT` (Alias der Seitentabelle) um und lädt CR3 neu – mit gesperrten
+  Interrupts, zwischen dem Umlegen und dem Sprung kein Stapelzugriff. Die
+  Seitentabellen des Kernel-Alias sind dieselben wie die 1:1-Tabelle, ein
+  Eintrag gilt also in allen Adressräumen (auch den Boxen). SS = DS
+  bleibt; KSTACK jetzt 2048 Worte (4 KB). mem_init beginnt eine Seite
+  später. `FRAME(t)` gilt nur noch für `current`. procfs zählt den freien
+  Stapel über `kstk_unused(t)`.
+- DGROUP 61.316 -> 49.120 Byte. Geprüft: QEMU 16 MB (zwei Boxen mit XCOPY,
+  zwei GUIs) und 86Box 386DX/40 4 MB mit AHA-154x (zwei Boxen mit XCOPY,
+  GUI, XCOPY vorn, MEM, VESA, TASKMAN, fünf Starts, fsck sauber).
+- Noch offen (D): `task[].args/cwd`, `fpu_area` in Kernelsegmente, LDT-
+  Block über 64 KB, Namensgedächtnis (fat.c) kleiner, dann NTASK 32.
+
 ## Stufe 6: Threads (nach Stufe 5)
 
 - Thread = Task-Eintrag mit eigener TSS und eigenem Kernelstapel, aber

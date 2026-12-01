@@ -37,7 +37,7 @@
 #define PTE_A   0x20UL
 #define PTE_OWN 0x200UL                 /* wie v86.c                      */
 
-extern pg_t pd_box[NTASK], pt_box[NTASK];   /* v86.c                     */
+extern pg_t pd_box[NBOX], pt_box[NBOX];   /* v86.c                     */
 extern unsigned long v86_pages;
 extern int current;                     /* kernel.c                     */
 static void k2_cr3(unsigned lo, unsigned hi);
@@ -95,7 +95,7 @@ static unsigned long pte_at(int t, unsigned long lp, unsigned long *pt)
 {
     unsigned long pde;
     *pt = 0;
-    if (!pd_box[t] || lp >= 0x80000UL)
+    if (!ISBOX(t) || !pd_box[t] || lp >= 0x80000UL)
         return 0;
     scratch2_map(PG_LIN(pd_box[t]), 4095);
     pde = rd32(SCRATCH2, (unsigned)(lp >> 10));
@@ -114,7 +114,7 @@ static void pte_put(unsigned long pt, unsigned long lp, unsigned long e)
 
 static void tlb_if(int t)               /* Tabelle der laufenden Box geaendert */
 {
-    if (t >= 0 && t == current && k2_get_cr3() == PG_LIN(pd_box[t]))
+    if (ISBOX(t) && t == current && k2_get_cr3() == PG_LIN(pd_box[t]))
         k2_cr3((unsigned)k2_get_cr3(), (unsigned)(k2_get_cr3() >> 16));
 }
 
@@ -230,17 +230,17 @@ unsigned __far swap_out(unsigned n)
     kf_klock_enter();
     win_save(w);
     h = SH;
-    for (i = 0; i < 2 * NTASK && done < n; ) {  /* zwei Runden: A-Bits  */
+    for (i = 0; i < 2 * NBOX && done < n; ) {  /* zwei Runden: A-Bits  */
         t = h->ct;
-        if (t >= NTASK || !pd_box[t]) {
-            h->ct = (t + 1) % NTASK;
+        if (t >= NBOX || !pd_box[t]) {
+            h->ct = (t + 1) % NBOX;
             h->cp = 0;
             i++;
             continue;
         }
         lp = h->cp;
         if (lp >= 0x80000UL || look > 20000) {  /* Box durch             */
-            h->ct = (t + 1) % NTASK;
+            h->ct = (t + 1) % NBOX;
             h->cp = 0;
             i++;
             look = 0;
@@ -286,7 +286,7 @@ static int box_walk(pg_t want, int *rt, unsigned long *rlp, unsigned long *rpt,
     unsigned pdi, i;
     unsigned long pde, e, lp;
     pg_t p;
-    for (t = 0; t < NTASK; t++) {
+    for (t = 0; t < NBOX; t++) {
         if (!pd_box[t])
             continue;
         for (pdi = 0; pdi < 512; pdi++) {
@@ -441,7 +441,7 @@ int __far swap_pf(void)
 
     struct desc vw;
 
-    if (t < 0 || !pd_box[t] || a >= 0x80000000UL)
+    if (!ISBOX(t) || !pd_box[t] || a >= 0x80000000UL)
         return 0;
     win_save(w);
     e = pte_at(t, a >> 12, &pt);

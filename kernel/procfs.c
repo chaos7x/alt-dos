@@ -40,7 +40,7 @@ extern unsigned char dl_owner[NDRV + 2 + NXG], dl_depth[NDRV + 2 + NXG];
 extern signed char xg_drv[NXG];
 extern unsigned char xg_grp[NXG], kseg_own[NKSEG];
 extern unsigned env_sel, alloc_units;
-extern unsigned short kstack[NTASK][KSTACK];
+unsigned __far kstk_unused(int t);     /* kernel.c: Fuellstand des Stapels */
 extern unsigned long v86_pages, bc_hits, bc_miss;
 extern unsigned bc_n, bc_ndirty, bc_nch, bc_present, bc_minch;
 extern unsigned short irq_hcs[16];
@@ -252,8 +252,7 @@ static void g_tasks(void)
         struct task *p = &task[t];
         if (p->state == T_FREE)
             continue;
-        for (fr = 0; fr < KSTACK && !kstack[t][fr]; fr++)
-            ;
+        fr = kstk_unused(t);
         PF("%2u %c %4d %3d %3u ", t, st[p->state & 3], p->session, p->parent, p->v86);
         PF("%-6s ", klock == t ? "K" : p->want_lock ? "will" : "-");
         if (p->vkey) PF("%c:", 'A' + p->vkey - 1); else P0("- ");

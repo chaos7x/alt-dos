@@ -147,7 +147,7 @@ if g['DGROUP'][0] != (cd[0] + cd[1] + 15) & ~15:
     sys.exit('FEHLER: DGROUP liegt nicht direkt hinter dem Code')
 # Fernaufrufe zwischen CGROUP und CGROUP2: der Kernel liegt immer bei
 # 10000h, also die Segmentwerte gleich als Selektoren eintragen
-# (KCODE 08h, KCODE2 2E8h, KCODE3 338h, KCODE4 360h, KCODEI 368h, KIDATA 370h, siehe kern.h); alles andere ist ein Fehler
+# (KCODE 08h, KCODE2 228h, KCODE3 238h, KCODE4 260h, KCODEI 268h, KIDATA 270h, siehe kern.h); alles andere ist ein Fehler
 img = hdr * 16
 for i in range(nrel):
     o, s = struct.unpack('<HH', d[relo + 4 * i:relo + 4 * i + 4])
@@ -156,15 +156,15 @@ for i in range(nrel):
     if v == 0:
         sel = 0x08
     elif v == c2[0] >> 4:
-        sel = 0x2E8
+        sel = 0x228
     elif v == c3[0] >> 4:
-        sel = 0x338
+        sel = 0x238
     elif v == c4[0] >> 4 and c4[1]:
-        sel = 0x360
+        sel = 0x260
     elif v == ci[0] >> 4 and ci[1]:
-        sel = 0x368
+        sel = 0x268
     elif v == cd[0] >> 4 and cd[1]:
-        sel = 0x370
+        sel = 0x270
     else:
         sys.exit('FEHLER: Segment-Relokation auf %04Xh (nur KCODE/KCODE2/KCODE3/KCODE4 erlaubt)' % v)
     d[at:at + 2] = struct.pack('<H', sel)

@@ -14,11 +14,12 @@ cpu 386
 
 KCODE   equ 0x08
 KDATA   equ 0x10
-VWIN    equ 0x2F0                       ; = VWIN_IDX * 8 (kern.h)
-KCODE2  equ 0x2E8                       ; zweites Codesegment (kern.h)
-KCODE3  equ 0x338                       ; drittes Codesegment (v86.c, redir.c)
-KCODE4  equ 0x360                       ; viertes Codesegment (loop.c u. a.)
-KCODEI  equ 0x368                       ; Startcode (ITEXT, nach dem Start frei)
+VWIN    equ 0x230                       ; = VWIN_IDX * 8 (kern.h)
+KCODE2  equ 0x228                       ; zweites Codesegment (kern.h)
+KCODE3  equ 0x238                       ; drittes Codesegment (v86.c, redir.c)
+KCODE4  equ 0x260                       ; viertes Codesegment (loop.c u. a.)
+KCODEI  equ 0x268                       ; Startcode (ITEXT, nach dem Start frei)
+KSTKPT  equ 0x278                       ; Eintrag des Stapelfensters (kern.h)
 
 segment _TEXT  public class=CODE align=1 use16
 segment _TEXTEND public class=CODE align=1 use16
@@ -1018,6 +1019,7 @@ pvi_sw_:
 
 ; void task_jump(unsigned tss_sel)  - Hardware-Taskwechsel per JMP auf TSS
 global task_jump_
+extern _kstk_pte
 ; Das 386-TSS sichert auch ES, FS und GS, und beim Zurueckwechseln laedt
 ; die CPU sie wieder. Watcom benutzt FS/GS fuer Fernzeiger (z. B. auf
 ; Sitzungspuffer); wird das Segment inzwischen freigegeben (Sitzung zu),
@@ -1035,7 +1037,20 @@ task_jump_:
         mov     fs, bx
         mov     gs, bx
         mov     [tj_sel], ax
+        pushf                           ; Stapelfenster (6.5 Stufe 5):
+        push    ebx                     ; erst alles auf den alten Stapel,
+        push    es                      ; dann Eintrag umlegen - ab dort
+        cli                             ; bis zum Sprung kein Stapelzugriff
+        mov     bx, KSTKPT              ; (EAX ist frei: tj_sel steht)
+        mov     es, bx
+        mov     ebx, [_kstk_pte]
+        mov     [es:0], ebx
+        mov     eax, cr3                ; TLB leeren: ab hier zeigt das
+        mov     cr3, eax                ; Fenster auf den neuen Stapel
         jmp     far [tj_ptr]
+        pop     es                      ; zurueck in diesem Task: eigenes
+        pop     ebx                     ; Fenster ist wieder eingeblendet
+        popf
         pop     bx                      ; hier geht es weiter, wenn dieser
         pop     ax                      ; Task wieder an der Reihe ist
         call    sanitize_sel

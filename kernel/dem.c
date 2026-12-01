@@ -221,7 +221,7 @@ int __far dem_box_init(int t)
 {
     unsigned i;
     if (!rb_sel)
-        rb_sel = kseg_alloc((unsigned long)NTASK * sizeof(struct rbx));
+        rb_sel = kseg_alloc((unsigned long)NBOX * sizeof(struct rbx));
     if (!rb_sel)
         return -1;
     for (i = 0; i < NSH; i++)

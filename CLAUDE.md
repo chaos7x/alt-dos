@@ -109,9 +109,11 @@ CMOS-Anzeige dort einstellen) und VGA-Gegenprobe (Cirrus `v386`, IBM-VGA
 `i386` – Grundlage ohne VBE; Skripte `ega_bg.sh`/`ibm_bg.sh`). Dabei: `NDRV` 6 -> 12
 (mit den Box-Modulen fiel ISO9660.IFS heraus!), am 25.11.2026 12 -> 16 und
 NIFSMOD 2 -> 4 (mit Netz, Box-Modulen und SCSI waren 11 von 12 belegt);
-Selektoren seitdem MEMMAP 208h, KCODE2 2E8h, VWIN 2F0h, KCODE3 338h,
-KCODE4 360h, KCODEI 368h, KIDATA 370h (kern.h, mem.h, start.asm,
-build.sh; kernel.c prüft beim Übersetzen);
+Selektoren seit 6.5 Stufe 5 (feste Einträge vorn, Taskeinträge TSS/
+LDT/SCR je NTASK und RWIN je NBOX am Ende – hängen nicht mehr an NTASK)
+MEMMAP 148h, KCODE2 228h, VWIN 230h, KCODE3 238h, KCODE4 260h, KCODEI
+268h, KIDATA 270h, KSTKPT 278h (kern.h, mem.h, start.asm, build.sh;
+kernel.c prüft beim Übersetzen);
 CONFIG.SYS bis 8 KB (CFG_MAX, SETUP-Puffer). KTEXT2 63.649 Byte – voll.
 Stufe 4b Maus als `VMOUSE.SYS` erledigt (INT 33h im Modul, Kernel nur
 Rückruf-Zustellung `VS_CBARM`/`VDD_CBQ` wie VDHPushFarCall, `VS_MOUSE`,
@@ -441,9 +443,12 @@ Win32s), nicht vorziehen, sondern nachfragen.
 - Blockgeräte haben eine Blockgröße (`blk[].bsize`, Treiber melden sie in
   `drv_req.bsize`): 512 für Platten/Diskette, 2048 für CD-ROMs. FAT und
   Partitionen nur auf 512er-Geräten, CDs nur lesend.
-- Kernelstack je Task 768 Worte: FAPI -> IFS-Modul -> DevHlp -> Treiber
-  schachtelt tief. Die Kernelstacks bleiben in DGROUP (Kernel-C setzt
-  SS = DS voraus). Seit der Trennung: Code ~33 KB, Daten ~27 KB, je 64 KB.
+- Kernelstack je Task (seit 6.5 Stufe 5) 2048 Worte in einer eigenen Seite
+  (`kstk_pg[t]`), eingeblendet über ein Fenster in der ersten ganzen Seite
+  hinter DGROUP (`kstk_off`) – also im Segment von DS (Kernel-C setzt
+  SS = DS voraus); `task_jump` legt den Eintrag über `KSTKPT` um. Kein
+  Stapelzugriff zwischen Umlegen und Sprung; `FRAME(t)` nur für `current`.
+  Boxen nur in den Plätzen 0..NBOX-1 (`ISBOX`).
 - Was mit der Konfiguration wächst, gehört nicht nach DGROUP, sondern in
   eigene Kernelsegmente: `kseg_alloc(bytes)` -> Selektor (GDT-Plätze
   `KSEG_IDX`, `NKSEG`), Zugriff über `__far`-Zeiger. Beispiel: Dateitabelle
