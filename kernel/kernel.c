@@ -86,8 +86,8 @@ static struct tss286  tss_k;
 static struct tss286  tss[NTASK];
 #define KSTACK 768                                 /* Worte; IFS-Module schachteln tief */
 static unsigned short kstack[NTASK][KSTACK];      /* Ring-0-Stack je Task  */
-static unsigned       alloc_units;                /* per DosAllocSeg       */
-static unsigned       image_units;                /* Programmabbilder      */
+unsigned              alloc_units;                /* per DosAllocSeg       */
+unsigned              image_units;                /* Programmabbilder      */
 int                   current = -1;   /* auch fat.c (Unicode-Gedaechtnis) */
 
 /* Tabelle der offenen Dateien: eigenes Kernelsegment, Groesse aus FILES=
@@ -533,16 +533,34 @@ static void ldt_init(void)
 }
 
 /* ---- Segmente fuer Anwendungen ----------------------------------------- */
+/* freier LDT-Eintrag (nicht einer der DLLs, neload.c) -> NLDT = voll */
+static unsigned ldt_free(int t)
+{
+    unsigned idx;
+    for (idx = LDT_FIRST_FREE; idx < NLDT; idx++)
+        if (LDT(t, idx)->access == 0 && !NE_SH(idx))
+            break;
+    return idx;
+}
+
+/* Alias-Eintrag auf fremden Speicher (D_ALIAS: seg_free gibt ihn nicht frei) */
+unsigned __far kf_seg_alias(int t, unsigned long base, unsigned limit)
+{
+    unsigned idx = ldt_free(t);
+    if (idx == NLDT)
+        return FAPI_ERROR;
+    put_desc(LDT(t, idx), base, limit, ACC_UDATA);
+    LDT(t, idx)->rsv |= D_ALIAS;
+    return USEL(idx);
+}
+
 static unsigned seg_alloc(int t, unsigned size)          /* size 0 = 64 KB */
 {
     unsigned idx, units, u;
     unsigned long base;
 
     units = size ? (size >> 8) + ((size & 0xFF) != 0) : 256;
-    for (idx = LDT_FIRST_FREE; idx < NLDT; idx++)
-        if (LDT(t, idx)->access == 0)
-            break;
-    if (idx == NLDT)
+    if ((idx = ldt_free(t)) == NLDT)
         return FAPI_ERROR;                      /* LDT voll             */
     seg_cur = 1;                                /* eigene Segmente duerfen */
     u = mem_get(units);                         /* umziehen (MEMMAN=MOVE) */
@@ -628,7 +646,7 @@ static char up(char c)
    kanonischer Pfad "\A\B" bzw. "\". Laenge der Eingabe bis 260 Zeichen. */
 /* Laufwerk fuer Kernel-Pfade ohne Task (CONFIG.SYS, PROTSHELL=) und
    erstes Laufwerk der Programme: A: oder die Startpartition */
-static int sys_drive = 0;
+int sys_drive = 0;
 
 /* SUBST: Laufwerk X: zeigt auf ein Verzeichnis eines anderen Laufwerks.
    subst_drv[X] = Ziellaufwerk (-1 = keins), Pfad (kanonisch, "\\DOS")
@@ -1746,8 +1764,17 @@ static int load_program(int t, int drive, const char *path)
     unsigned long base, seg;
     unsigned u, n;
     int err;
+    struct ne_start st;
 
     err = load_image(drive, path, &h, &u, &n, &seg);
+    if (err == EXEC_ERR_FORMAT) {               /* NE (Windows/OS/2)?    */
+        if ((err = ne_load(t, drive, path, &st)) != 0)
+            return err;
+        task[t].lfn = st.lfn;
+        task[t].img_unit = task[t].code_unit = 0;
+        task[t].code_gone = 0;
+        goto tss;
+    }
     if (err)
         return err;
     if (h.flags & FX_FLAG_DRIVER) {
@@ -1778,18 +1805,21 @@ static int load_program(int t, int drive, const char *path)
     else
         put_desc(LDT(t, 0), base, h.image_size - 1, ACC_UCODE);
     put_desc(LDT(t, 1), base, (unsigned)(seg - 1), ACC_UDATA);
-
+    st.cs = UCODE;
+    st.ip = h.entry;
+    st.ss = st.ds = UDATA;
+    st.sp = (unsigned short)seg;        /* 64 KB -> 0, Stack wickelt korrekt */
+tss:
     ts = &tss[t];
     for (w = (unsigned short *)ts; w < (unsigned short *)(ts + 1); w++)
         *w = 0;
     ts->ss0   = KDATA;
     ts->sp0   = (unsigned short)&kstack[t][KSTACK];
-    ts->cs    = UCODE;
-    ts->ip    = h.entry;
-    ts->ss    = UDATA;
-    ts->sp    = (unsigned short)seg;    /* 64 KB -> 0, Stack wickelt korrekt */
-    ts->ds    = UDATA;
-    ts->es    = UDATA;
+    ts->cs    = st.cs;
+    ts->ip    = st.ip;
+    ts->ss    = st.ss;
+    ts->sp    = st.sp;
+    ts->ds    = ts->es = st.ds;
     ts->ldt   = LDT_SEL(t);
     ts->flags = 0x0202;         /* IF=1, IOPL=0: kein I/O in Ring 3     */
     return 0;
@@ -2065,6 +2095,9 @@ static void task_end(int t)
         if (LDT(t, idx)->access != 0)
             seg_free(t, USEL(idx));
     seg_drop_sw(t, 1);                          /* ausgelagert (5.4)     */
+    if (task[t].nemods)
+        ne_task_end(t);                         /* DLLs (NE-Lader, 5.6)  */
+    ne_ihnd[t] = 0;
     if (task[t].img_unit) {
         mem_free(task[t].img_unit, task[t].img_cnt);
         image_units -= task[t].img_cnt;
@@ -3805,6 +3838,9 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
     case FAPI_UFS:                              /* NET USE (ufs.c)       */
         return ufs_fapi(usel, a1, a2, a3);
 
+    case FAPI_GETRES: case FAPI_GETMOD:         /* 5.6: NE-Lader (neload.c) */
+    case FAPI_SEGCTL: case FAPI_MODULE:
+        return ne_fapi(fn, usel, a1, a2, a3, FRAME(current));
     case FAPI_SEM:                              /* 5.6: IPC aus 6.5      */
         return sem_fapi(usel, a1, a2, a3);
     case FAPI_SHRSEG:
@@ -4278,17 +4314,8 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         vio_mou_show(s, a1);
         return 0;
 
-    case FAPI_VIOGETBUF: {                      /* LVB wie bei OS/2 1.x  */
-        unsigned idx;
-        for (idx = LDT_FIRST_FREE; idx < NLDT; idx++)
-            if (LDT(current, idx)->access == 0)
-                break;
-        if (idx == NLDT)
-            return FAPI_ERROR;
-        put_desc(LDT(current, idx), vio_buf_lin(s), SBYTES - 1, ACC_UDATA);
-        LDT(current, idx)->rsv |= D_ALIAS;
-        return USEL(idx);
-    }
+    case FAPI_VIOGETBUF:                        /* LVB wie bei OS/2 1.x  */
+        return kf_seg_alias(current, vio_buf_lin(s), SBYTES - 1);
 
     case FAPI_VIOSHOWBUF:
         vio_showbuf(s, a1, a2);
@@ -4299,17 +4326,11 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
 
     case FAPI_VIOGETPHYSBUF: {                  /* wie OS/2 VioGetPhysBuf */
         unsigned idx;
-        if (!vio_is_gfx(s))
+        if (!vio_is_gfx(s) ||
+            (idx = kf_seg_alias(current, vio_gfx_base(s), vio_gfx_limit(s))) == FAPI_ERROR)
             return FAPI_ERROR;
-        for (idx = LDT_FIRST_FREE; idx < NLDT; idx++)
-            if (LDT(current, idx)->access == 0)
-                break;
-        if (idx == NLDT)
-            return FAPI_ERROR;
-        put_desc(LDT(current, idx), vio_gfx_base(s), vio_gfx_limit(s), ACC_UDATA);
-        LDT(current, idx)->rsv |= D_ALIAS;
-        vio_gfx_reg(s, current, USEL(idx));
-        return USEL(idx);
+        vio_gfx_reg(s, current, idx);
+        return idx;
     }
 
     case FAPI_VIOSETPLANE:
@@ -6740,19 +6761,14 @@ unsigned __far kf_sig_waiting(void)
     return current >= 0 && (task[current].sig_pending & task[current].sig_mask) != 0;
 }
 unsigned __far kf_seg_alloc(int t, unsigned size) { return seg_alloc(t, size); }
-/* gemeinsame Segmente (shrseg.c): Alias-Eintrag im Task t; Speicher frei */
-unsigned __far kf_seg_alias(int t, unsigned long base, unsigned limit)
-{
-    unsigned idx;
-    for (idx = LDT_FIRST_FREE; idx < NLDT; idx++)
-        if (LDT(t, idx)->access == 0)
-            break;
-    if (idx == NLDT)
-        return FAPI_ERROR;
-    put_desc(LDT(t, idx), base, limit, ACC_UDATA);
-    LDT(t, idx)->rsv |= D_ALIAS;
-    return USEL(idx);
-}
+/* NE-Lader (neload.c, KTEXT3) */
+unsigned __far kf_mem_get(unsigned n) { return mem_get(n); }
+unsigned __far kf_seg_free(int t, unsigned sel) { return seg_free(t, sel); }
+void __far kf_klog(unsigned sel, unsigned off, unsigned n) { klog(sel, off, n); }
+int __far kf_user_str(unsigned sel, unsigned off, char *buf, int max) { return user_str(sel, off, buf, max); }
+int __far kf_resolve(int t, const char *in, int *d, char *out) { return resolve(t, in, d, out); }
+/* start.asm exc13: #GP aus Ring 3 -> INT n an den Handler (SEG_INTHND) */
+unsigned gp_r3(unsigned *f) { return current >= 0 && !ne_r3int(current, f); }
 void __far kf_shr_memfree(unsigned u, unsigned units)
 {
     mem_free(u, units);

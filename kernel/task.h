@@ -56,6 +56,7 @@ struct task {
     unsigned char code_gone;                    /* Code verworfen (5.4)     */
     unsigned char nocon;                        /* EXEC_DETACH: ohne Konsole (erbt) */
     unsigned char prty;                         /* 5.6: Klasse << 5 | Stufe (ipc7.c) */
+    unsigned short nemods;                      /* 5.6: benutzte DLLs (neload.c) */
 };
 
 extern struct task task[NTASK];

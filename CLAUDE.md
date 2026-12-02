@@ -526,7 +526,21 @@ Start); vor jedem Commit nahe Fremdaufrufe der K2/K3-Module prüfen (wdis,
 Thread-Teile, wenn DosCreateThread scheitert (gleiche Quelle auf main).
 Geprüft QEMU isapc 4 MB und 86Box SCAT (286): SEMTEST, SHRTEST S/C,
 NPTEST S/C, IPCTEST alles in Ordnung. Erstes Codesegment 65.298 Byte
-(222 frei!). Nächste Schritte: NE-Lader/FAPI 66h/DosLoadModule, GUI,
+(222 frei!).
+Schritt 3 NE-Lader (02.12.2026): `kernel/neload.c` aus main in KTEXT3
+(pg_t = 256-Byte-Einheit, PAGES/PG_LIN dafür, kein Kernel-Alias, NEX je
+Task hinter den Modulen im Segment `ne_sel`, keine Ladersperre – jeder
+FAPI-Aufruf hält ohnehin klock; NEMOD 6 statt 15 = 25 KB Tabelle, erst
+beim ersten NE-Programm). FAPI 64h–67h verteilt `ne_fapi` in neload.c
+(erstes Segment voll; Thunks kf_user_str/kf_resolve/kf_mem_get/
+kf_seg_free/kf_klog). `ldt_free` überspringt DLL-Einträge (NE_SH),
+kf_seg_alias dient jetzt auch VioGetBuf/VioGetPhysBuf. INT n aus Ring 3
+(SEG_INTHND der GUI): start.asm `exc13` -> `gp_r3` -> `ne_r3int` mit dem
+286-Rahmen (Fehlercode, IP, CS, FLAGS, SP, SS). Platz auf Diskette 1:
+COMPRESS und CUT nach HDDOS. Geprüft QEMU und 86Box SCAT mit einem NE-
+Testprogramm + DLL (format os2, nur im Scratchpad): Import, LibMain,
+DosLoadModule/GetProcAddr, SEG_INTHND mit INT 21h; viermal, MEM gleich.
+Erstes Codesegment 65.434 Byte (86 frei!). Nächste Schritte: GUI,
 Version 5.6 und Zweig, 256-Farben-Treiber ET4000/Cirrus.
 
 SMB ohne Signatur für den 286 (Frage/Wunsch des Nutzers, 22.11.2026):

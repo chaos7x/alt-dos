@@ -42,7 +42,7 @@ extern preload_, reboot_
 extern _reboot_count
 extern gdt_build_, kmain_, fapi_dispatch_, fault_, kbd_irq_, devhlp_dispatch_
 extern fdc_isr_
-extern fpu_nm_, code_np_
+extern fpu_nm_, code_np_, gp_r3_
 extern _gdtr, _idtr, _kmoved, _kcode_lin, _kmove_fail, _gdt
 
 ; ---------------------------------------------------------------------------
@@ -543,7 +543,32 @@ exc12:  pusha
         iret
 .fault: push    word 12
         jmp     exc_common
-EXC_ERR 13
+; #GP (13): aus Ring 3 vielleicht INT n eines Programms mit eigenem
+; Handler (5.6, SEG_INTHND, neload.c) - gp_r3 biegt den Rahmen (Fehler-
+; code, IP, CS, FLAGS, SP, SS) auf den Handler um und gibt 1 zurueck
+exc13:  push    bp
+        mov     bp, sp
+        test    byte [bp+6], 3          ; CS des Unterbrochenen: Ring 3?
+        jz      .fault
+        pusha
+        push    ds
+        push    es
+        mov     ax, KDATA
+        mov     ds, ax
+        mov     es, ax
+        lea     ax, [bp+2]              ; SS = KDATA (Kernelstapel)
+        call    gp_r3_
+        pop     es
+        pop     ds
+        test    ax, ax
+        popa
+        jz      .fault
+        pop     bp
+        add     sp, 2                   ; Fehlercode weg
+        iret
+.fault: pop     bp
+        push    word 13
+        jmp     exc_common
 EXC 14
 EXC 15
 EXC 16

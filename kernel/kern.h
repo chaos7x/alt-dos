@@ -279,6 +279,25 @@ void __far tmr_poll(void);              /* Zeitgeber faellig?             */
 void __far sem_task_end(int t);
 unsigned __far shr_fapi(unsigned usel, unsigned a1, unsigned a2, unsigned a3);    /* shrseg.c */
 void __far shr_unref(unsigned u);   /* 5.x: erste Einheit */
+/* NE-Lader (neload.c, KTEXT3, aus 6.5): Startwerte einer NE-EXE */
+struct ne_start { unsigned cs, ip, ss, sp, ds; unsigned char lfn; };
+int  __far ne_load(int t, int drive, const char *path, struct ne_start *st);
+void __far ne_task_end(int t);
+unsigned __far ne_getres(int t, unsigned h, unsigned type, unsigned id);
+unsigned __far ne_getmod(int t, const char *nm);
+unsigned __far ne_segctl(int t, unsigned op, unsigned a, unsigned b);
+struct fapi_procaddr;
+unsigned __far ne_modload(int t, const char *name, int drive, const char *path,
+                          unsigned short *fr, unsigned *h);
+unsigned __far ne_modfree(int t, unsigned h);
+unsigned __far ne_procaddr(int t, struct fapi_procaddr *q);
+unsigned __far ne_modname(int t, unsigned h, char *buf);
+unsigned __far ne_fapi(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
+                       unsigned a3, unsigned short *fr);
+unsigned __far ne_r3int(int t, unsigned *f);   /* exc13: INT n -> Ring 3  */
+extern unsigned long ne_ihnd[];
+extern unsigned char ne_sh[64];         /* LDT-Eintraege der DLLs (alle Tasks) */
+#define NE_SH(i) (ne_sh[(i) >> 3] & (1 << ((i) & 7)))
 unsigned __far np_fapi(unsigned usel, unsigned a1, unsigned a2, unsigned a3);     /* npipe.c */
 unsigned __far np_open(const char *buf);
 void __far np_close(unsigned first, unsigned side);
