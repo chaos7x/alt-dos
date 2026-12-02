@@ -38,6 +38,10 @@
                                        BSS (ITEXT, docs/INIT-SEGMENT.md): im
                                        Abbild fehlen bei entry bss_size Null-
                                        Bytes, der Lader setzt sie ein     */
+#define FX_FLAG_GUI     0x0010      /* Programm der Oberflaeche (eigene
+                                       Schnittstelle, docs/GUI-NATIV.md):
+                                       GUI.EXE startet es losgeloest ohne
+                                       eigene Sitzung                     */
 
 struct fx_header {
     char           sig[2];          /* "CH"                             */

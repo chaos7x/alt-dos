@@ -151,8 +151,13 @@ ALINK="option quiet format dos option nodefaultlibs \
 # Werkzeuge mit gemeinsamer Hilfsbibliothek (apps/util.c)
 ARCAPPS="gzip gunzip tar zip unzip"
 LZHAPPS="unarj unzoo unlha lha arj zoo"        # ARJ/ZOO/LHA (lzh.c, lzhenc.c)
-UTILAPPS="$ARCAPPS $LZHAPPS 7zdec 7za cat attrib move deltree tree label choice sort fc xcopy format sys edit mode mtest grafik fputest fdisk diskcopy subst join ansi fm diskcomp comp replace expand compress cut head tail wc uniq tr strings md5sum sha1sum hexdump xxd dmesg fragtest semtest shrtest nptest ipctest play mixer undel scandisk msd print defrag taskman rbox convert eject aweload devload loop packdisk mkdosimg ping ipconfig nslookup nc netstat firewall wget ftp telnet sntp smbcli net net1 kinit klist kdestroy domjoin logon hostname setup diff patch where du df touch tee xargs seq sleep timeout base64 sha256sum sed hexedit whois dig free uname at ps kill pstree top uptime tracert arp route curl backup restore"
+GUIAPPS="gtest programm dateien notizen uhr rechner sysinfo"                # Programme der Oberflaeche (5.6, atgui.o, mkfx --gui)
+UTILAPPS="$ARCAPPS $LZHAPPS 7zdec 7za cat attrib move deltree tree label choice sort fc xcopy format sys edit mode mtest grafik fputest fdisk diskcopy subst join ansi fm diskcomp comp replace expand compress cut head tail wc uniq tr strings md5sum sha1sum hexdump xxd dmesg fragtest semtest shrtest nptest ipctest play mixer undel scandisk msd print defrag taskman rbox convert eject aweload devload loop packdisk mkdosimg ping ipconfig nslookup nc netstat firewall wget ftp telnet sntp smbcli net net1 kinit klist kdestroy domjoin logon hostname setup diff patch where du df touch tee xargs seq sleep timeout base64 sha256sum sed hexedit whois dig free uname at ps kill pstree top uptime tracert arp route curl backup restore $GUIAPPS corefont"
 wcc $CFLAGS -fo=$B/util.o apps/util.c
+# Programme der Oberflaeche: eigene Schnittstelle zu GUI.EXE (docs/GUI-NATIV.md)
+python3 tools/mknative.py gui/native.txt gui $B
+wcc $CFLAGS -fo=$B/atgui.o apps/atgui.c
+wcc $CFLAGS -fo=$B/lzx.o apps/lzx.c          # LZX (Cabinet, COREFONT)
 wcc $CFLAGS -fo=$B/flate.o apps/flate.c      # Deflate, CRC-32 (Packprogramme)
 wcc $CFLAGS -fo=$B/arcutil.o apps/arcutil.c
 wcc $CFLAGS -fo=$B/tlsstub.o apps/tlsstub.c    # CURL ohne TLS
@@ -178,6 +183,8 @@ for t in cmd keyb a b c mem more find grep less chkdsk ufat $UTILAPPS; do
     [ $t = net ] && U="$U file $B/tz.o file $B/arcutil.o"
     [ $t = net1 ] && U="$U file $B/tz.o"
     [ $t = sha256sum ] && U="$U file $B/crypto.o"
+    case " $GUIAPPS " in *" $t "*) U="$U file $B/atgui.o" ;; esac
+    [ $t = corefont ] && U="$U file $B/crypto.o file $B/lzx.o"
     [ $t = curl ] && U="$U file $B/tlsstub.o"          # kein TLS auf dem 286
     [ $t = smbcli ] && U="$U file $B/smb3c.o file $B/sha512.o file $B/krb5.o file $B/krbcrypt.o file $B/rnd.o file $B/crypto.o file $B/arcutil.o"
     case " domjoin logon net1 " in *" $t "*) U="$U file $B/ldapc.o" ;; esac
@@ -208,6 +215,7 @@ for t in cmd keyb a b c mem more find grep less chkdsk ufat $UTILAPPS; do
     L=""
     case " $LFNAPPS " in *" $t "*) L="--lfn" ;; esac
     case " $BINDAPPS " in *" $t "*) L="$L --bind=$B/dstub.bin,$B/dstub.map" ;; esac
+    case " $GUIAPPS " in *" $t "*) L="$L --lfn --gui --stack=8192" ;; esac
     python3 tools/mkfx.py $L $B/stub.bin $B/task_$t.bin $B/task_$t.map $B/task_$t.exe
 done
 
@@ -228,6 +236,34 @@ for t in iso9660; do
           file $B/dcrt0.o file $B/ifs_$t.o 2>&1 | grep -v W1014 || true
     python3 tools/mkfx.py --driver $B/stub.bin $B/ifs_$t.bin $B/ifs_$t.map $B/ifs_$t.ifs
 done
+
+echo "GUI (Win16)"
+# GUI.EXE (NE, Modell medium, SS != DS) und das Win16-Beispiel HALLOW.EXE
+# (ohne Laufzeitbibliothek, Importe aus gui/ordinals.txt) - docs/GUI-WIN16.md
+python3 tools/mkexp.py gui $B >/dev/null
+python3 tools/rc2dlg.py gui/res/commdlg.rc $B/cdlgtpl.h
+GCFLAGS="-q -mm -zu -2 -s -zl -zls -zp1 -d0 -ox -wx -we -i=$B"
+for f in main krnl w16ldr gdi user menu edit dlg combo commdlg misc ole ini icon mdi user2 mmsystem mmio mmmidi mci cpl ttf gsrv exports; do
+    wcc $GCFLAGS -fo=$B/gui_$f.o gui/$f.c || exit 1
+done
+wcc $GCFLAGS -fo=$B/gui_gnatab.o $B/gnatab.c || exit 1
+# get_bp2() (DS des Aufrufers) nur in Exporten ohne gesicherte Register vor BP
+for f in $B/gui_*.o; do wdis $f; done | python3 tools/bp2check.py || exit 1
+nasm -f obj -o $B/gui_gcrt.o gui/gcrt.asm
+wlink option quiet format os2 name $B/gui.exe option stack=8192 \
+      option nodefaultlibs option map=$B/gui.map \
+      file $B/gui_gcrt.o,$B/gui_main.o,$B/gui_krnl.o,$B/gui_w16ldr.o \
+      file $B/gui_gdi.o,$B/gui_user.o,$B/gui_menu.o,$B/gui_edit.o,$B/gui_dlg.o,$B/gui_combo.o,$B/gui_commdlg.o,$B/gui_misc.o,$B/gui_ole.o,$B/gui_ini.o,$B/gui_icon.o,$B/gui_mdi.o,$B/gui_user2.o,$B/gui_mmsystem.o,$B/gui_mmio.o,$B/gui_mmmidi.o,$B/gui_mci.o,$B/gui_cpl.o,$B/gui_ttf.o,$B/gui_gsrv.o,$B/gui_gnatab.o,$B/gui_exports.o || exit 1
+wcc -q -bt=windows -zW -ms -s -zl -zls -2 -ox -wx -we -i=$WATCOM/h/win \
+    -fo=$B/hallow.o gui/demo/hallow.c || exit 1
+nasm -f obj -o $B/w16crt.o gui/demo/w16crt.asm
+python3 tools/w16imp.py $B/hallow.o $B/w16crt.o > $B/hallow.lnk
+wlink option quiet format windows name $B/hallow.exe \
+      option stack=8192, heapsize=1024 option nodefaultlibs \
+      file $B/w16crt.o,$B/hallow.o @$B/hallow.lnk || exit 1
+# Symbole der eigenen GUI-Programme (eigene Zeichnungen) fuer \DOS\GUI
+rm -rf $B/icons
+python3 tools/mkicons.py $B/icons
 
 echo "Diskette (FAT12)"
 IMG=$B/dos5.img
@@ -337,6 +373,10 @@ add_extra() { sub=$2; set -- $1; while [ $# -gt 0 ]; do EXTRA="$EXTRA $1 $sub$2"
 add_extra "$DEMOFILES" "DEMO/"
 add_extra "$CPFILES" "DOS/SYSTEM/"
 add_extra "$HDDOS" "DOS/"
+# 5.6: Oberflaeche (GUI.EXE, eigene Programme, Symbole in \DOS\GUI)
+add_extra "$B/gui.exe GUI.EXE  $B/task_programm.exe PROGRAMM.EXE  $B/task_dateien.exe DATEIEN.EXE  $B/task_notizen.exe NOTIZEN.EXE  $B/task_uhr.exe UHR.EXE  $B/task_rechner.exe RECHNER.EXE  $B/task_sysinfo.exe SYSINFO.EXE  $B/task_corefont.exe COREFONT.EXE" "DOS/"
+for f in $B/icons/*.ICO; do add_extra "$f $(basename $f)" "DOS/GUI/"; done
+add_extra "$B/hallow.exe HALLOW.EXE  $B/task_gtest.exe GTEST.EXE" "DEMO/"
 TARGET="-i $IMG" TO="::" copy_files
 mcopy -i $IMG $B/atsys.com ::ATSYS.COM
 # Startdatei der Diskette 1 ruft SETUP auf (SETUP laesst die Zeile weg)
@@ -352,7 +392,7 @@ new_fd() {
     FD=$B/dos5-$NFD.img
     rm -f $FD
     mformat -i $FD -C -f 1440 -v "AT-DOS $NFD" ::
-    mmd -i $FD ::DOS ::DOS/SYSTEM ::DEMO
+    mmd -i $FD ::DOS ::DOS/SYSTEM ::DOS/GUI ::DEMO
 }
 new_fd
 set -- $EXTRA
@@ -393,7 +433,7 @@ python3 tools/sysboot.py $HD $((63 * 512)) $B/hdboot.bin
 mcopy $B/ATDOS.SYS c:ATDOS.SYS
 mattrib +r +s +h c:ATDOS.SYS
 TARGET="" TO="c:" copy_files
-mmd c:DEMO
+mmd c:DEMO c:DOS/GUI
 set -- $EXTRA
 while [ $# -gt 0 ]; do mcopy -o "$1" "c:$2"; shift 2; done
 mdir -a c: | sed 's/^/  /'

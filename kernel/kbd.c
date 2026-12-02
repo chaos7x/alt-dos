@@ -281,7 +281,7 @@ void kbd_irq(unsigned sc)
         kbd_switch_req = 1;
         return;
     }
-    if (ctrl && code == 0x2E) {     /* Strg+C                           */
+    if (ctrl && code == 0x2E && !ctrlc_key()) { /* Strg+C (GUI: eine Taste) */
         kbd_break_req = 1;
         return;
     }

@@ -77,6 +77,8 @@
 #define FAPI_SETSIGHANDLER  0x20    /* BX = Weiche (0 = abmelden), CX = Maske SIG_* */
 #define FAPI_SIGRETURN      0x21    /* Handler fertig                   */
 #define SIG_BREAK           0x01    /* Strg+C                           */
+#define SIG_IGNORE          0x8000  /* in CX mit BX = 0: SIG_BREAK ignorieren (5.6
+                                       aus 6.5, GUI: Strg+C ist dort eine Taste) */
 #define SIG_SHUTDOWN        0x02    /* SHUTDOWN / Strg+Alt+Entf: aufraeumen, dann DosExit */
 #define FAPI_GETENV         0x22    /* BX = Name, CX = Puffer, DX = Laenge -> Laenge des Werts */
 #define FAPI_SETENV         0x23    /* BX = "NAME=WERT" (leerer Wert loescht) */

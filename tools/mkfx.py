@@ -66,6 +66,10 @@ def main():
     lfn = '--lfn' in sys.argv          # FX_FLAG_LONGNAMES
     stub_f, image_f, map_f, out_f = args[:4]
     stack = int(args[4]) if len(args) > 4 else (0 if driver else 2048)
+    gui = '--gui' in sys.argv          # FX_FLAG_GUI: Programm der Oberflaeche
+    for a in sys.argv:
+        if a.startswith('--stack='):
+            stack = int(a[8:])
 
     bind = [a[7:] for a in sys.argv if a.startswith('--bind=')]
     if bind:
@@ -129,7 +133,7 @@ def main():
         stub = bytes(stub)
     image_off = (fx_off + fx_hdr + 15) & ~15    # Abbild auf Paragraph (DOS-Stub)
 
-    flags = (1 if driver else 0) | (2 if lfn else 0) | (4 if bind else 0) | (8 if gap else 0)
+    flags = (1 if driver else 0) | (2 if lfn else 0) | (4 if bind else 0) | (8 if gap else 0) | (16 if gui else 0)
     if code_size:
         fx = struct.pack('<2sHHHHHHHH', b'CH', 2, image_off, len(image),
                          bss, stack, 0, flags, code_size)

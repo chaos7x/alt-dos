@@ -3,7 +3,22 @@
    fuer MSD (aus kernel.c verschoben, erstes Codesegment war voll). */
 #include "kern.h"
 #include "../include/fapi_abi.h"
+#include "task.h"
 #include "k2.h"                         /* KTEXT2, k2.h zuletzt           */
+
+/* Strg+C als gewoehnliche Taste? Ja, wenn ein Task der Vordergrund-
+   Sitzung es ignoriert (FAPI_SETSIGHANDLER ohne Weiche mit SIG_IGNORE,
+   so die GUI und ihre Programme: dort heisst Strg+C Kopieren). Aus dem
+   Tastatur-Interrupt (kbd.c), nur lesen. (5.6 aus 6.5) */
+int __far ctrlc_key(void)
+{
+    int s = vio_fg(), t;
+    for (t = 0; t < NTASK; t++)
+        if (task[t].state != T_FREE && task[t].session == s &&
+            (task[t].sig_mask & SIG_BREAK) && !task[t].sig_tramp)
+            return 1;
+    return 0;
+}
 
 /* Text im ROM fuer MSD: der laengste mit "BIOS", "(C)" oder "Copyright",
    sonst der laengste ueberwiegend aus Buchstaben/Ziffern (ohne '%') */

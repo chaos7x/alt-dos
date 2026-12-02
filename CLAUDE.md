@@ -540,8 +540,23 @@ kf_seg_alias dient jetzt auch VioGetBuf/VioGetPhysBuf. INT n aus Ring 3
 COMPRESS und CUT nach HDDOS. Geprüft QEMU und 86Box SCAT mit einem NE-
 Testprogramm + DLL (format os2, nur im Scratchpad): Import, LibMain,
 DosLoadModule/GetProcAddr, SEG_INTHND mit INT 21h; viermal, MEM gleich.
-Erstes Codesegment 65.434 Byte (86 frei!). Nächste Schritte: GUI,
-Version 5.6 und Zweig, 256-Farben-Treiber ET4000/Cirrus.
+Erstes Codesegment 65.434 Byte (86 frei!).
+Schritt 4 GUI (02.12.2026): `gui/`, `apps/atgui.*`, die FX-Programme
+(programm, dateien, notizen, uhr, rechner, sysinfo, gtest, corefont mit
+lzx.c), `include/guiproto.h`, `tools/mk{exp,native,icons}.py`,
+`rc2dlg.py`, `bp2check.py`, `w16imp.py`, mkfx `--gui` – gleiche Dateien
+wie main, build.sh-Abschnitt „GUI (Win16)“; GUI-Dateien kommen über
+EXTRA auf die weiteren Disketten (\DOS, \DOS\GUI, \DEMO) und die Platte.
+Kernel: SIG_IGNORE (FAPI_SETSIGHANDLER ohne Weiche), `ctrlc_key`
+(k2misc.c) für kbd.c, do_break stellt ohne Weiche nichts zu. Ohne
+Threads läuft der Ton über die Hauptschleife (mmsystem.c hat den
+Rückfall). Dabei auf main behoben (7f2e197, auch 6.5): statischer
+PAINTSTRUCT in DefWindowProc (Rechner aus der Shell mit Resten), DC-
+Generation, `gui_drive()` für Start von Diskette 1. Geprüft QEMU isapc
+4 MB (Shell, HALLOW, Rechner mit Strg+C, Dateien) und 86Box SCAT 286
+mit ET4000 (Start von Diskette, GUI von C:, Shell -> Rechner sauber).
+Erstes Codesegment 65.456 Byte (64 frei!). Nächste Schritte: Version
+5.6 und Zweig, 256-Farben-Treiber ET4000/Cirrus, Tempo auf dem SCAT.
 
 SMB ohne Signatur für den 286 (Frage/Wunsch des Nutzers, 22.11.2026):
 SMBCLI `-m SMB2` bietet nur 2.0.2/2.1 an (NEGOTIATE ohne Kontexte, 40

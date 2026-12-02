@@ -56,6 +56,13 @@ CAT und `\DOS\LINUX.MAC`. 5.2 steht im Zweig `5.2` (`v5.2`), 5.1 in `5.1`,
   DosLoadModule/DosGetProcAddr und FAPI_SEGCTL für den Lader der GUI
   (INT n aus Ring 3 an einen eigenen Handler über den #GP des 286).
   Höchstens 6 DLLs zugleich (Tabelle 25 KB, erst beim ersten NE-Programm).
+- Grafische Oberfläche (5.6, in Arbeit, aus 6.5): `GUI` startet den
+  Server mit VGA 640×480×16 und der Shell „Programme“; eigene Programme
+  als FX-Prozesse (Dateien, Notizen, Uhr, Rechner, Systeminfo) und
+  Win16-Programme (NE) im GUI-Prozess, Beispiel `\DEMO\HALLOW.EXE`;
+  Symbole in `\DOS\GUI`. Auf dem 286 ohne Tonthread (die Hauptschleife
+  füttert den Ton nach); Strg+C ist in der Oberfläche eine Taste
+  (SIG_IGNORE). Auf den weiteren Setup-Disketten und der Platte.
 - Windows-Freigaben (nach 5.5, aus 6.3; bewusst außerhalb der Zeitlinie,
   Wunsch des Nutzers – Datenaustausch übers Netz; Setup-Diskette 2 und Festplatte):
   `SMBCLI \\Rechner\Freigabe -U Name%Kennwort` (SMB 2.0.2 bis 3.1.1,

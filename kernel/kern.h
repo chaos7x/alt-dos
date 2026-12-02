@@ -279,6 +279,7 @@ void __far tmr_poll(void);              /* Zeitgeber faellig?             */
 void __far sem_task_end(int t);
 unsigned __far shr_fapi(unsigned usel, unsigned a1, unsigned a2, unsigned a3);    /* shrseg.c */
 void __far shr_unref(unsigned u);   /* 5.x: erste Einheit */
+int __far ctrlc_key(void);              /* Vordergrund ignoriert Strg+C (GUI) */
 /* NE-Lader (neload.c, KTEXT3, aus 6.5): Startwerte einer NE-EXE */
 struct ne_start { unsigned cs, ip, ss, sp, ds; unsigned char lfn; };
 int  __far ne_load(int t, int drive, const char *path, struct ne_start *st);
