@@ -91,6 +91,19 @@ static short atoi_(const char *s)
     return neg ? -v : v;
 }
 static short upc(char c) { return c >= 'a' && c <= 'z' ? c - 32 : (BYTE)c; }
+/* gleich ohne Gross/klein */
+static short ieq(const char *a, const char *b)
+{
+    for (; *a && *b; a++, b++) {
+        char x = *a, y = *b;
+        if (x >= 'a' && x <= 'z') x -= 32;
+        if (y >= 'a' && y <= 'z') y -= 32;
+        if (x != y)
+            return 0;
+    }
+    return *a == *b;
+}
+
 static short ends_with(const char *s, const char *e)
 {
     short a = slen(s), b = slen(e), i;
@@ -297,6 +310,14 @@ static void start(struct item *it)
     if (ends_with(it->cmd, ".CMD")) {          /* Stapeldatei von CMD   */
         scpy(line, "CMD.EXE /C ", sizeof(line));
         scat(line, it->cmd);
+    } else if (ieq(it->cmd, "COMMAND.COM") || ieq(it->cmd, "COMMAND")) {
+        /* COMMAND.COM liegt in \DOS\MDOS (nicht im PATH): voller Pfad auf
+           dem Startlaufwerk (Laufwerk aus COMSPEC) - gilt auch fuer schon
+           gespeicherte Gruppen */
+        static char cs[80];
+        scpy(line, "C:\\DOS\\MDOS\\COMMAND.COM", sizeof(line));
+        if (!FAPI_FAILED(DosGetEnv("COMSPEC", cs, sizeof(cs))) && cs[0] && cs[1] == ':')
+            line[0] = cs[0];
     } else
         scpy(line, it->cmd, sizeof(line));
     GuiSetCursor(GuiLoadCursor(IDC_WAIT));
