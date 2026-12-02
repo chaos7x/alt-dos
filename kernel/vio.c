@@ -217,7 +217,7 @@ static void title_bar(void)
 {
     static char n[] = "Sitzung ?";
     vfill(0, TITLE_ATTR);
-    vputs(0, 1, "AT-DOS 5.5", TITLE_ATTR);
+    vputs(0, 1, "AT-DOS 5.6", TITLE_ATTR);
     if (fg >= 0) {
         n[8] = (char)('1' + fg);
         vputs(0, 12, "\xB3", TITLE_ATTR);
@@ -1023,7 +1023,7 @@ void vio_mou_event(unsigned buttons, int dx, int dy)
     /* Grafik: virtuelles Raster wie beim Maustreiber von Microsoft -
        12h 640x480 Punkte, 13h 640x400 (halbiert 320x200), Mode X
        640x480 (halbiert 320x240) */
-    n = PLANAR(gm) ? 479 : gm == 0x13 ? 399 : hw_lines * 16 - 1;
+    n = PLANAR(gm) || gm == SVGA8 ? 479 : gm == 0x13 ? 399 : hw_lines * 16 - 1;
     if (my > (int)n) my = (int)n;
     gx = gm == 0x13 || gm == MODEX ? mx >> 1 : mx;
     gy = gm == 0x13 || gm == MODEX ? my >> 1 : my;

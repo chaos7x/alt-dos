@@ -4322,8 +4322,10 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         return idx;
     }
 
-    case FAPI_VIOSETPLANE:
-        return vio_setplane(s, a1) ? FAPI_ERROR : 0;
+    case FAPI_VIOSETPLANE: {                    /* SVGA8: 1 = neu zeichnen */
+        int r = vio_setplane(s, a1);
+        return r < 0 ? FAPI_ERROR : r;
+    }
 
     case FAPI_VIOSETPAGE:
         return vio_setpage(s, a1) ? FAPI_ERROR : 0;
@@ -6577,7 +6579,7 @@ void kmain(void)
     outb(0x3D4, 0x0A); outb(0x3D5, 0x0D);       /* Cursor: Unterstrich   */
     outb(0x3D4, 0x0B); outb(0x3D5, 0x0E);
 
-    vio_kputs(s0, "AT-DOS 5.5 - 80286 Protected Mode\n");
+    vio_kputs(s0, "AT-DOS 5.6 - 80286 Protected Mode\n");
     vio_kputs(s0, a20_ok ? "\xFE A20 frei, " : "\xFE A20 GESPERRT, nur unter 1 MB, ");
     udec(mem_free_kb(), num);
     vio_kputs(s0, num);

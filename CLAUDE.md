@@ -507,7 +507,7 @@ Systemdateien. `5.x` = Weiterarbeit, die CI
 veröffentlicht die Vorabversion `v5.x`; `main` = 6.0.
 Zweige anlegen und löschen geht aus der Umgebung (seit 13.11.2026).
 
-## Aktueller Stand: AT-DOS 5.5 fertig (Zweig 5.5, Release v5.5), Weiterarbeit in 5.x
+## Aktueller Stand: AT-DOS 5.6 zur Prüfung (Zweig 5.6, test-5.6), Weiterarbeit in 5.x
 
 5.6 in Arbeit (Auftrag des Nutzers, 01.12.2026: Rückport aus 6.5 mit
 Win16 und GUI; er nimmt auf dem 286 eine ET4000 oder Cirrus). Schritt 1
@@ -565,8 +565,33 @@ PROC-Fall ist als `proc_fill5` nach KTEXT2 gewandert (mit PROC_INFO3) –
 erstes Codesegment danach 65.198 Byte. Geprüft QEMU isapc 4 MB (zwei CMD:
 geteilter Code) und 86Box SCAT. Mit `PROTECTONLY=NO` steht der Kernel
 über 1 MB – „Konventionell frei“ ist dann fast alles.
-Nächste Schritte: Version 5.6 und Zweig, 256-Farben-Treiber ET4000/
-Cirrus, Tempo auf dem SCAT.
+256 Farben (02.12.2026, Auftrag des Nutzers: „Mach noch die 256 Farben
+fertig, dann raus mit der Fassung“): Modus `VIO_SVGA8` (5Fh, 640×480×256
+über das 64-KB-Fenster) in kernel/vgagfx.c – Chip wie main erkannt
+(Kennung im Video-BIOS, dann ein Register, das einen Wert behalten muss;
+„cirrus“ klein für das SeaVGABIOS von QEMU), Register: Zeiten von 12h,
+Chain-4 und GC5 40h wie 13h, CRTC 13h = 50h (ET4000 14h/17h = 40h/A3h,
+Cirrus SR7 Bit 0, 14h/17h = 00h/E3h, GRB = 0), Bank ET4000 3CDh, Cirrus
+GR9 in 4-KB-Schritten (`sv_setbank`); `sv_ext(0)` in vga_regs vor jedem
+anderen Modus. Kein Sichern beim Wechsel (300 KB): der Puffer ist nur eine
+64-KB-Attrappe für Schreibzugriffe im Hintergrund, VioSetPlane scheitert
+hinten und liefert nach der Rückkehr 1 = alles neu zeichnen (wie OS/2
+VioSavRedrawWait). Oberfläche (gui/gdi.c, gleiche Datei wie main): 8 Bit
+je Punkt, Schattenbild in 8 Segmenten zu 64 Zeilen, Palette 0–15 Grund-
+farben (feste Farbnummern im Code bleiben), 16–231 Würfel, 232–254 Grau,
+255 Weiß; `inv8` Gegenfarbe, `i16` nächste Grundfarbe; `SET GUICOLORS=16`.
+`\DEMO\FARBEN.EXE`, GetDeviceCaps für FX-Programme (native.txt hinten).
+Dabei aus dem 386-Video des Nutzers (6.5): schnelles BitBlt (fast_row),
+Programme/Systeminfo zeichnen weniger neu, Ausgabe in Streifen.
+Geprüft: QEMU `-vga cirrus` (FARBEN, Alt+Esc hin und zurück, Shell),
+86Box SCAT 286 mit ET4000/W32i (FARBEN mit 256 Farben) und 386DX/40
+mit GD5434 ISA (`n386`: FARBEN, Alt+Esc zur Textsitzung und zurück).
+Lehre (nur 86Box zeigte es): die Cirrus zeigt ohne CRTC 1Bh Bit 1 nur
+256 KB an – ab Zeile 409 erschien der Anfang des Bildes wieder. Version 5.6:
+Titel/VER „AT-DOS 5.6“, `FAPI_VERSION` 053Ch, Bootsektoren „5.6“; ein Push
+auf `5.6` baut per CI die Testfassung `test-5.6` (Vorabversion, nicht
+neueste); erst nach der Freigabe kommt der Schritt für `v5.6` dazu.
+Fehlerbehebungen dann auf `5.6` und `5.x`.
 
 SMB ohne Signatur für den 286 (Frage/Wunsch des Nutzers, 22.11.2026):
 SMBCLI `-m SMB2` bietet nur 2.0.2/2.1 an (NEGOTIATE ohne Kontexte, 40

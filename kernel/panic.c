@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
- * AT-DOS 5.5 - Absturzprotokoll (KTEXT2), aus 6.3 zurueckportiert
+ * AT-DOS 5.6 - Absturzprotokoll (KTEXT2), aus 6.3 zurueckportiert
  *
  * panic() (kernel.c) legt Meldung, Version, Task und das Ende des
  * DMESG-Rings in einen Puffer (2 KB, beim Start angelegt) und schreibt
@@ -95,7 +95,7 @@ int __far pn_save(const char *msg, const char *tname)
         return -1;
     p = MK_FP(pn_sel, 0);
     n = pn_put(0, msg);
-    n = pn_put(n, "\r\nAT-DOS 5.5 Build " ATDOS_BUILD " (" ATDOS_REV ")\r\n");
+    n = pn_put(n, "\r\nAT-DOS 5.6 Build " ATDOS_BUILD " (" ATDOS_REV ")\r\n");
     if (tname) {
         n = pn_put(n, "Laufender Task: ");
         n = pn_put(n, tname);

@@ -10,13 +10,23 @@
  * Mauszeiger zeichnet der Kernel.
  *
  * Farben: Palette wie die 16 Grundfarben von Windows (Nummern wie dort),
- * RGB-Werte gehen auf die naechste davon. Schrift: 8x16 aus der Codepage-
+ * RGB-Werte gehen auf die naechste davon. Mit 256 Farben (VIO_SVGA8,
+ * 640x480 ueber das 64-KB-Fenster; 5.6: ET4000 und Cirrus) ein Punkt je
+ * Byte: 0-15 dieselben Grundfarben (feste Farbnummern im Code bleiben
+ * gueltig), 16-231 ein 6x6x6-Wuerfel, 232-254 Graustufen, 255 Weiss
+ * (UND-Masken: Weiss = alle Bits). Das Schattenbild liegt dann in acht
+ * Segmenten zu 64 Zeilen. Schrift: 8x16 aus der Codepage-
  * Datei CP850.FNT (FreeDOS cpidos, GPL; \DOS\SYSTEM), Texte von Win16-
  * Programmen sind ANSI (1252) und werden auf 850 umgesetzt.
  */
 #include "gui.h"
 
 static WORD pl[4];                      /* Schattenbild, Ebenen         */
+static BYTE b8;                         /* 256 Farben (VIO_SVGA8)       */
+static WORD s8[8];                      /* ... Schattenbild, 64 Zeilen je Segment */
+static BYTE inv8[256], i16[256];        /* Gegenfarbe, naechste Grundfarbe */
+#define NPC  ((BYTE)(b8 ? 8 : 4))        /* Ebenen einer Farb-Bitmap     */
+#define SR8(y) ((BYTE FAR *)MKFP(s8[(y) >> 6], (WORD)((y) & 63) * 640u))
 static WORD phys;                       /* Bildspeicher (VioGetPhysBuf) */
 static short dx0 = 32767, dy0, dx1, dy1;   /* geaenderter Bereich       */
 static WORD fsel;                       /* Schrift 8x16, 256 Zeichen    */
@@ -28,7 +38,7 @@ static BYTE FAR *tb[4];
 static WORD tpitch = 80;
 static short tw = SCR_W, th = SCR_H;
 static BYTE tnp = 4, tscr = 1;
-static BYTE monob[16];                  /* Farbe -> Bit einfarbig (hell = 1) */
+static BYTE monob[256];                 /* Farbe -> Bit einfarbig (hell = 1) */
 
 /* Windows-16: Nummer -> RGB (0x00BBGGRR wie COLORREF) */
 DWORD vga_rgb[16] = {
@@ -50,10 +60,57 @@ const BYTE a2o[128] = {
     0xD0,0xA4,0x95,0xA2,0x93,0xE4,0x94,0xF6,0x9B,0x97,0xA3,0x96,0x81,0xEC,0xE7,0x98
 };
 
+/* Farbe einer Palettennummer (256 Farben: Aufbau siehe oben) */
+static BYTE lv6(WORD k) { return (BYTE)(k * 51); }
+static BYTE lvg(WORD k) { return (BYTE)((k + 1) * 255 / 24); }
+DWORD pal_rgb(BYTE i)
+{
+    BYTE v;
+    if (i < 16)
+        return vga_rgb[i];
+    if (i == 255)
+        return 0xFFFFFFUL;
+    if (i >= 232) {
+        v = lvg(i - 232);
+        return (DWORD)v | ((DWORD)v << 8) | ((DWORD)v << 16);
+    }
+    i -= 16;
+    return (DWORD)lv6(i / 36) | ((DWORD)lv6((i / 6) % 6) << 8) | ((DWORD)lv6(i % 6) << 16);
+}
+static long cdist(DWORD a, DWORD b)
+{
+    int dr = (int)(a & 0xFF) - (int)(b & 0xFF);
+    int dg = (int)((a >> 8) & 0xFF) - (int)((b >> 8) & 0xFF);
+    int db = (int)((a >> 16) & 0xFF) - (int)((b >> 16) & 0xFF);
+    return (long)dr * dr + (long)dg * dg + (long)db * db;
+}
+
 BYTE rgb2c(DWORD rgb)
 {
     int i, best = 0;
     long bd = 0x7FFFFFFFL;
+    rgb &= 0xFFFFFFUL;
+    if (b8) {                           /* Grundfarbe, Wuerfel, Grau    */
+        WORD r = (WORD)(rgb & 0xFF), g = (WORD)((rgb >> 8) & 0xFF), b = (WORD)(rgb >> 16);
+        WORD k = (WORD)(r + g + b) / 3, gi = (k * 24 + 127) / 255;
+        BYTE c;
+        long d;
+        for (i = 0; i < 16; i++) {
+            d = cdist(rgb, vga_rgb[i]);
+            if (d < bd) { bd = d; best = i; }
+        }
+        if (!bd)
+            return (BYTE)best;
+        c = (BYTE)(16 + ((r + 25) / 51) * 36 + ((g + 25) / 51) * 6 + (b + 25) / 51);
+        d = cdist(rgb, pal_rgb(c));
+        if (d < bd) { bd = d; best = c; }
+        if (gi >= 1 && gi <= 23) {
+            c = (BYTE)(232 + gi - 1);
+            d = cdist(rgb, pal_rgb(c));
+            if (d < bd) { bd = d; best = c; }
+        }
+        return (BYTE)best;
+    }
     for (i = 0; i < 16; i++) {
         int dr = (int)(rgb & 0xFF) - (int)(vga_rgb[i] & 0xFF);
         int dg = (int)((rgb >> 8) & 0xFF) - (int)((vga_rgb[i] >> 8) & 0xFF);
@@ -118,17 +175,95 @@ static void blit(short y0, short y1, short b0, short b1)
     if (b1 > 80) b1 = 80;
     if (y0 >= y1 || b0 >= b1)
         return;
-    for (p = 0; p < 4; p++) {
-        VioSetPlane(p);
-        for (y = y0; y < y1; y++)
-            fmemcpy(MKFP(phys, y * 80 + b0), MKFP(pl[p], y * 80 + b0), b1 - b0);
+    /* in Streifen zu 16 Zeilen, je Streifen alle Ebenen: auf langsamen
+       ISA-Karten sah man sonst lange ein Bild mit halb kopierten Ebenen
+       (falsche Farben ueber dem ganzen Bereich) */
+    for (; y0 < y1; y0 += 16) {
+        short ye = y0 + 16 < y1 ? y0 + 16 : y1;
+        for (p = 0; p < 4; p++) {
+            VioSetPlane(p);
+            for (y = y0; y < ye; y++)
+                fmemcpy(MKFP(phys, y * 80 + b0), MKFP(pl[p], y * 80 + b0), b1 - b0);
+        }
     }
+}
+
+/* 256 Farben: Zeilen y0..y1-1, Punkte x0..x1-1 auf die Karte, Abschnitt
+   fuer Abschnitt (VioSetPlane); im Hintergrund scheitert das, das erste
+   VioSetPlane danach liefert 1 -> alles neu */
+static WORD cbank = 0xFFFF;
+static BYTE b8_all;
+static int b8_bank(WORD b)
+{
+    WORD r;
+    if (b == cbank)
+        return 0;
+    r = VioSetPlane(b);
+    if (FAPI_FAILED(r)) {
+        cbank = 0xFFFF;
+        b8_all = 1;                     /* hinten: spaeter alles        */
+        return -1;
+    }
+    cbank = b;
+    if (r == 1)
+        b8_all = 1;
+    return 0;
+}
+static void blit8(short y0, short y1, short x0, short x1)
+{
+    short y;
+    if (y0 < 0) y0 = 0;
+    if (y1 > SCR_H) y1 = SCR_H;
+    if (x0 < 0) x0 = 0;
+    if (x1 > SCR_W) x1 = SCR_W;
+    for (y = y0; y < y1 && x0 < x1; y++) {
+        DWORD lin = ((DWORD)y << 9) + ((DWORD)y << 7) + x0;
+        WORD off = (WORD)lin, n = x1 - x0, k;
+        BYTE FAR *src = SR8(y) + x0;
+        if (b8_bank((WORD)(lin >> 16)))
+            return;
+        k = (WORD)(0x10000UL - off) < n && off ? (WORD)(0x10000UL - off) : n;
+        fmemcpy(MKFP(phys, off), src, k);
+        if (k < n) {
+            if (b8_bank(cbank + 1))
+                return;
+            fmemcpy(MKFP(phys, 0), src + k, n - k);
+        }
+    }
+}
+static void blitpx(short y0, short y1, short x0, short x1)
+{
+    if (b8)
+        blit8(y0, y1, x0, x1);
+    else
+        blit(y0, y1, x0 >> 3, (x1 + 7) >> 3);
 }
 
 /* Zeiger bei cnx/cny auf die Karte (Schatten bleibt unberuehrt) */
 static void cur_draw(void)
 {
     short r, p, b, x = cnx, y = cny, sh = x & 7;
+    if (b8) {
+        for (r = 0; r < 16 && y + r < SCR_H; r++) {
+            DWORD lin = ((DWORD)(y + r) << 9) + ((DWORD)(y + r) << 7) + x;
+            BYTE FAR *src = SR8(y + r) + x;
+            for (b = 0; b < 16 && x + b < SCR_W; b++, lin++) {
+                WORD bit = 0x8000u >> b;
+                BYTE v;
+                if ((cur_and[r] & bit) && !(cur_xor[r] & bit))
+                    continue;
+                v = src[b];
+                if (!(cur_and[r] & bit)) v = 0;     /* Umriss schwarz  */
+                if (cur_xor[r] & bit) v = 15;       /* Fuellung weiss  */
+                if (b8_bank((WORD)(lin >> 16)))
+                    return;
+                *(BYTE FAR *)MKFP(phys, (WORD)lin) = v;
+            }
+        }
+        cux = x;
+        cuy = y;
+        return;
+    }
     for (p = 0; p < 4; p++) {
         VioSetPlane(p);
         for (r = 0; r < 16 && y + r < SCR_H; r++) {
@@ -156,16 +291,51 @@ static void cur_draw(void)
 
 void gdi_flush(void)
 {
-    int moved = cur_on && (cnx != cux || cny != cuy);
+    static BYTE poll, held;
+    static WORD hold_t;
+    int moved = cur_on && (cnx != cux || cny != cuy), hold = 0;
+    if (dx0 < dx1 && user_busy()) {     /* erst das fertige Bild zeigen, */
+        WORD now = (WORD)DosQTicks();   /* hoechstens 0,5 s; der Zeiger  */
+        if (!held) {                    /* bewegt sich weiter            */
+            held = 1;
+            hold_t = now;
+        }
+        hold = (WORD)(now - hold_t) < 50;
+    } else
+        held = 0;
+    if (hold) {
+        if (moved && cux >= 0) {
+            blitpx(cuy, cuy + 16, cux & ~7, (cux & ~7) + 24);
+            cux = -1;
+        }
+        if (moved)
+            cur_draw();
+        return;
+    }
+    held = 0;
+    if (b8) {                           /* Rueckkehr aus dem Hintergrund */
+        cbank = 0xFFFF;
+        if (dx0 >= dx1 && !moved && !b8_all && ++poll < 10)
+            return;
+        poll = 0;
+        b8_bank(0);
+        if (b8_all) {
+            if (cbank == 0xFFFF)
+                return;                 /* noch hinten                  */
+            b8_all = 0;
+            dx0 = 0; dy0 = 0; dx1 = SCR_W; dy1 = SCR_H;
+            cux = -1;
+        }
+    }
     if (dx0 >= dx1 && !moved)
         return;
     if (cux >= 0 && (moved || (dx0 < dx1 && cux < dx1 + 8 && cux + 16 > dx0 &&
                                cuy < dy1 && cuy + 16 > dy0))) {
-        blit(cuy, cuy + 16, cux >> 3, (cux >> 3) + 3);   /* alter Zeiger weg */
+        blitpx(cuy, cuy + 16, cux & ~7, (cux & ~7) + 24);   /* alter Zeiger weg */
         cux = -1;
     }
     if (dx0 < dx1)
-        blit(dy0, dy1, dx0 >> 3, (dx1 + 7) >> 3);
+        blitpx(dy0, dy1, dx0, dx1);
     if (cur_on && cux < 0)
         cur_draw();
     dx0 = 32767;
@@ -174,13 +344,30 @@ void gdi_flush(void)
 
 /* waagerechte Strecke x0..x1-1 in Zeile y, Farbe c (rop: 0 setzen,
    1 XOR, 2 NOT Ziel) - ohne Clipping */
+static BYTE FAR *row8(short y)
+{
+    return tscr ? SR8(y) : tb[0] + (WORD)y * tpitch;
+}
 static void span(short x0, short x1, short y, BYTE c, BYTE rop)
 {
     WORD o = y * tpitch, b0 = x0 >> 3, b1 = (x1 - 1) >> 3, b, p;
     BYTE m0 = 0xFF >> (x0 & 7), m1 = 0xFF << (7 - ((x1 - 1) & 7)), m;
+    if (tnp == 8) {
+        BYTE FAR *d = row8(y) + x0;
+        WORD n = x1 - x0;
+        if (rop == 0)
+            fmemset(d, c, n);
+        else if (rop == 1)
+            while (n--) *d++ ^= c;
+        else
+            for (; n; n--, d++) *d = inv8[*d];
+        return;
+    }
+    if (tnp == 4 && c > 15)
+        c = i16[c];
     for (p = 0; p < tnp; p++) {
         BYTE FAR *d = tb[p] + o;
-        BYTE on = tnp == 1 ? monob[c & 15] : (c >> p) & 1;
+        BYTE on = tnp == 1 ? monob[c] : (c >> p) & 1;
         for (b = b0; b <= b1; b++) {
             m = 0xFF;
             if (b == b0) m &= m0;
@@ -201,8 +388,8 @@ static void tgt_scr(void)
 {
     short p;
     for (p = 0; p < 4; p++)
-        tb[p] = MKFP(pl[p], 0);
-    tpitch = 80; tw = SCR_W; th = SCR_H; tnp = 4; tscr = 1;
+        tb[p] = MKFP(b8 ? s8[0] : pl[p], 0);
+    tpitch = b8 ? 640 : 80; tw = SCR_W; th = SCR_H; tnp = NPC; tscr = 1;
 }
 
 void gfx_fill(short x0, short y0, short x1, short y1, BYTE c)
@@ -224,6 +411,8 @@ static BYTE getpx(short x, short y)
 {
     BYTE c = 0, p, m = 0x80 >> (x & 7);
     WORD o = y * tpitch + (x >> 3);
+    if (tnp == 8)
+        return row8(y)[x];
     if (tnp == 1)
         return (tb[0][o] & m) ? 15 : 0;
     for (p = 0; p < 4; p++)
@@ -244,6 +433,21 @@ static void glyph(short x, short y, BYTE ch, BYTE fg, BYTE bg, BYTE opaque,
     if (y < cy0) r0 = cy0 - y;
     if (y + FONT_H > cy1) r1 = cy1 - y;
     g = fsel ? MKFP(fsel, ch * 16) : 0;
+    if (tnp == 8) {
+        short a = x < cx0 ? cx0 - x : 0, e = x + 8 > cx1 ? cx1 - x : 8;
+        for (r = r0; r < r1; r++) {
+            BYTE bits = g ? g[r] : (BYTE)((r == 0 || r == 15) ? 0xFF : 0x81);
+            BYTE FAR *d = row8(y + r) + x;
+            for (k = a; k < e; k++)
+                if (bits & (0x80 >> k))
+                    d[k] = fg;
+                else if (opaque)
+                    d[k] = bg;
+        }
+        return;
+    }
+    if (fg > 15) fg = i16[fg];
+    if (bg > 15) bg = i16[bg];
     for (r = r0; r < r1; r++) {
         BYTE bits = g ? g[r] : (BYTE)((r == 0 || r == 15) ? 0xFF : 0x81);
         WORD o = (y + r) * tpitch;
@@ -266,8 +470,8 @@ static void glyph(short x, short y, BYTE ch, BYTE fg, BYTE bg, BYTE opaque,
             for (p = 0; p < tnp; p++) {
                 BYTE FAR *d = tb[p] + o + bx;
                 BYTE set = 0, clr = 0;
-                BYTE fon = tnp == 1 ? monob[fg & 15] : (fg >> p) & 1;
-                BYTE bon = tnp == 1 ? monob[bg & 15] : (bg >> p) & 1;
+                BYTE fon = tnp == 1 ? monob[fg] : (fg >> p) & 1;
+                BYTE bon = tnp == 1 ? monob[bg] : (bg >> p) & 1;
                 if (fon) set |= fm; else clr |= fm;
                 if (opaque) {
                     BYTE bm = cell & ~fm;
@@ -285,6 +489,22 @@ static void bits_draw(short x, short y, const BYTE FAR *src, WORD w, WORD h, WOR
                       BYTE fg, short cx0, short cy0, short cx1, short cy1)
 {
     short r, k, p, sh = x & 7;
+    if (tnp == 8) {
+        for (r = 0; r < (short)h; r++) {
+            short yy = y + r, px;
+            BYTE FAR *d;
+            if (yy < cy0 || yy >= cy1)
+                continue;
+            d = row8(yy);
+            for (k = 0; k < (short)w; k++) {
+                px = x + k;
+                if (px >= cx0 && px < cx1 && (src[r * pitch + (k >> 3)] & (0x80 >> (k & 7))))
+                    d[px] = fg;
+            }
+        }
+        return;
+    }
+    if (fg > 15) fg = i16[fg];
     for (r = 0; r < (short)h; r++) {
         short yy = y + r;
         WORD o;
@@ -316,7 +536,7 @@ static void bits_draw(short x, short y, const BYTE FAR *src, WORD w, WORD h, WOR
                     continue;
                 for (p = 0; p < tnp; p++) {
                     BYTE FAR *d = tb[p] + o + bx;
-                    BYTE on = tnp == 1 ? monob[fg & 15] : (fg >> p) & 1;
+                    BYTE on = tnp == 1 ? monob[fg] : (fg >> p) & 1;
                     *d = on ? (BYTE)(*d | fm) : (BYTE)(*d & ~fm);
                 }
             }
@@ -542,8 +762,10 @@ static HGDIOBJ bm_new(WORD w, WORD h, BYTE np)
     HGDIOBJ o;
     if (!w) w = 1;
     if (!h) h = 1;
-    pitch = ((w + 15) >> 4) << 1;
-    sz = (unsigned long)pitch * h * np;
+    if (np == 4)                        /* Farbe: wie der Bildschirm    */
+        np = NPC;
+    pitch = np == 8 ? (w + 1) & ~1 : ((w + 15) >> 4) << 1;
+    sz = (unsigned long)pitch * h * (np == 8 ? 1 : np);
     if (sz > 0xFFF0UL)
         return 0;
     for (i = 0; i < NBM && bm[i].used; i++)
@@ -656,7 +878,7 @@ static void tgt(struct dcs *d)
         return;
     }
     for (p = 0; p < 4; p++)
-        tb[p] = MKFP(b->sel, (WORD)(p < b->np ? p : 0) * b->pitch * b->h);
+        tb[p] = MKFP(b->sel, (WORD)(p < b->np && b->np != 8 ? p : 0) * b->pitch * b->h);
     tpitch = b->pitch; tw = b->w; th = b->h; tnp = b->np; tscr = 0;
 }
 static void dc_memclip(struct dcs *d)
@@ -937,7 +1159,8 @@ short API GetObject(HGDIOBJ o, short n, void FAR *buf)
         struct bmp *b = &bm[(WORD)g->color];
         WORD FAR *w = buf;
         w[0] = 0; w[1] = b->w; w[2] = b->h; w[3] = b->pitch;
-        ((BYTE FAR *)buf)[8] = b->np; ((BYTE FAR *)buf)[9] = 1;
+        ((BYTE FAR *)buf)[8] = b->np == 8 ? 1 : b->np;
+        ((BYTE FAR *)buf)[9] = b->np == 8 ? 8 : 1;
         return 14;
     }
     if (g->type == OB_FONT && n >= 2) {
@@ -1102,7 +1325,7 @@ BOOL API LPtoDP(HDC h, POINT FAR *p, short n)
     }
     return 1;
 }
-DWORD API GetNearestColor(HDC h, DWORD c) { (void)h; return vga_rgb[rgb2c(c)]; }
+DWORD API GetNearestColor(HDC h, DWORD c) { (void)h; return pal_rgb(rgb2c(c)); }
 
 short API GetDeviceCaps(HDC h, short i)
 {
@@ -1112,9 +1335,9 @@ short API GetDeviceCaps(HDC h, short i)
     case 10: return SCR_H;              /* VERTRES */
     case 4: return 208;                 /* HORZSIZE mm */
     case 6: return 156;
-    case 12: return 1;                  /* BITSPIXEL */
-    case 14: return 4;                  /* PLANES */
-    case 24: return 16;                 /* NUMCOLORS */
+    case 12: return b8 ? 8 : 1;         /* BITSPIXEL */
+    case 14: return b8 ? 1 : 4;         /* PLANES */
+    case 24: return b8 ? 256 : 16;      /* NUMCOLORS */
     case 88: case 90: return 96;        /* LOGPIXELSX/Y */
     case 0: return 0x030A;              /* DRIVERVERSION */
     case 2: return 1;                   /* TECHNOLOGY: Rasterbild */
@@ -1514,7 +1737,7 @@ DWORD API SetPixel(HDC h, short x, short y, DWORD c)
     struct dcs *d = dptr(h);
     if (!d) return 0;
     cpixel(d, LX(d, x), LY(d, y), rgb2c(c), 0);
-    return vga_rgb[rgb2c(c)];
+    return pal_rgb(rgb2c(c));
 }
 DWORD API GetPixel(HDC h, short x, short y)
 {
@@ -1525,7 +1748,7 @@ DWORD API GetPixel(HDC h, short x, short y)
     tgt(d);
     if (X < 0 || Y < 0 || X >= tw || Y >= th)
         return 0xFFFFFFFFUL;
-    return vga_rgb[getpx(X, Y)];
+    return pal_rgb(getpx(X, Y));
 }
 short API SaveDC(HDC h) { (void)h; return 1; }
 BOOL API RestoreDC(HDC h, short n) { (void)h; (void)n; return 1; }
@@ -1686,24 +1909,66 @@ static void font_load(void)
 int gdi_init(void)
 {
     int p;
-    static BYTE pal[16 * 3];
-    for (p = 0; p < 4; p++)
-        if ((pl[p] = seg_new(38400U)) == 0)
-            return -1;
-    for (p = 0; p < 16; p++) {
-        pal[p * 3] = (BYTE)((vga_rgb[p] & 0xFF) >> 2);
-        pal[p * 3 + 1] = (BYTE)(((vga_rgb[p] >> 8) & 0xFF) >> 2);
-        pal[p * 3 + 2] = (BYTE)(((vga_rgb[p] >> 16) & 0xFF) >> 2);
-    }
+    WORD i, n;
+    static BYTE pal[256 * 3];
+    static char tv[8];
+    BYTE sv;
     font_load();
-    if (FAPI_FAILED(VioSetGfx(0x12)))
-        return -1;
+    b8 = 0;
+    if ((FAPI_FAILED(DosGetEnv("GUICOLORS", tv, sizeof(tv))) || tv[0] != '1') &&
+        !FAPI_FAILED(VioSetGfx(VIO_SVGA8))) {
+        b8 = 1;                         /* 256 Farben: Schattenbild 300 KB */
+        for (p = 0; p < 8 && b8; p++) {
+            WORD sz = p < 7 ? 64u * 640u : (SCR_H - 448) * 640u;
+            if ((s8[p] = seg_new(sz)) == 0)
+                b8 = 0;
+            else
+                fmemset(MKFP(s8[p], 0), 0, sz);
+        }
+        if (!b8) {                      /* zu wenig Speicher: 16 Farben */
+            for (p = 0; p < 8; p++)
+                if (s8[p]) { seg_del(s8[p]); s8[p] = 0; }
+            VioSetGfx(0);
+        }
+    }
+    if (!b8) {
+        for (p = 0; p < 4; p++)
+            if ((pl[p] = seg_new(38400U)) == 0)
+                return -1;
+        if (FAPI_FAILED(VioSetGfx(0x12)))
+            return -1;
+    }
     phys = VioGetPhysBuf();
     if (FAPI_FAILED(phys)) {
         VioSetGfx(0);
         return -1;
     }
-    VioSetPal(0, 16, pal);
+    n = b8 ? 256 : 16;
+    for (i = 0; i < n; i++) {
+        DWORD c = pal_rgb((BYTE)i);
+        pal[i * 3] = (BYTE)((c & 0xFF) >> 2);
+        pal[i * 3 + 1] = (BYTE)(((c >> 8) & 0xFF) >> 2);
+        pal[i * 3 + 2] = (BYTE)(((c >> 16) & 0xFF) >> 2);
+    }
+    VioSetPal(0, n, pal);
+    glog(b8 ? "Bildschirm: 640x480, 256 Farben" : "Bildschirm: 640x480, 16 Farben (VGA)");
+    sv = b8;                            /* naechste Grundfarbe je Nummer */
+    b8 = 0;
+    for (i = 0; i < 256; i++) {
+        DWORD c = pal_rgb((BYTE)i);
+        i16[i] = rgb2c(c);
+        monob[i] = (BYTE)(((c & 0xFF) + ((c >> 8) & 0xFF) + ((c >> 16) & 0xFF)) >= 384);
+        if (i < 16)
+            inv8[i] = (BYTE)(15 - i);
+        else if (i < 232) {             /* Gegenfarbe im Wuerfel        */
+            WORD k = i - 16;
+            inv8[i] = (BYTE)(16 + (5 - k / 36) * 36 + (5 - (k / 6) % 6) * 6 + (5 - k % 6));
+        } else if (i < 255)
+            inv8[i] = (BYTE)(232 + 254 - i);
+        else
+            inv8[i] = 0;
+    }
+    b8 = sv;
     /* Bestand der Objekte (GetStockObject) */
     ob[0].type = OB_BRUSH; ob[0].color = 0xFFFFFFUL;
     ob[1].type = OB_BRUSH; ob[1].color = 0xC0C0C0UL;
@@ -1718,9 +1983,6 @@ int gdi_init(void)
         ob[p].type = OB_FONT;
     for (p = 0; p <= 16; p++)
         ob[p].stock = 1;
-    for (p = 0; p < 16; p++)            /* hell (Summe >= 384) -> 1      */
-        monob[p] = (BYTE)(((vga_rgb[p] & 0xFF) + ((vga_rgb[p] >> 8) & 0xFF) +
-                           ((vga_rgb[p] >> 16) & 0xFF)) >= 384);
     lf_sel = seg_new(NOBJ * 50);
     if (lf_sel)
         fmemset(MKFP(lf_sel, 0), 0, NOBJ * 50);
@@ -1740,7 +2002,9 @@ void gdi_done(void)
     int p;
     VioSetGfx(0);
     for (p = 0; p < 4; p++)
-        seg_del(pl[p]);
+        if (pl[p]) seg_del(pl[p]);
+    for (p = 0; p < 8; p++)
+        if (s8[p]) seg_del(s8[p]);
 }
 BOOL API GetTextExtentPoint(HDC h, LPCSTR s, short n, POINT FAR *sz)
 {
@@ -1776,7 +2040,7 @@ HBITMAP API CreateCompatibleBitmap(HDC h, short w, short hh)
 {
     struct dcs *d = dptr(h);
     struct bmp *b = d && d->mem ? bptr(d->bmo) : 0;
-    return bm_new(w, hh, (BYTE)(b && b->np == 1 ? 1 : 4));
+    return bm_new(w, hh, (BYTE)(b && b->np == 1 ? 1 : NPC));
 }
 HBITMAP API CreateDiscardableBitmap(HDC h, short w, short hh)
 {
@@ -1792,12 +2056,16 @@ static void bm_setbits(struct bmp *b, BYTE bpp, const BYTE FAR *bits)
         fmemcpy(MKFP(b->sel, 0), bits, b->pitch * b->h);
         return;
     }
-    if (bpp == 4) {
-        WORD lp = ((b->w * 4 + 15) >> 4) << 1;
+    if (bpp == 4 || bpp == 8) {
+        WORD lp = bpp == 8 ? (b->w + 1) & ~1 : ((b->w * 4 + 15) >> 4) << 1;
         for (y = 0; y < b->h; y++)
             for (x = 0; x < b->w; x++) {
-                BYTE v = bits[y * lp + (x >> 1)];
-                BYTE c = (x & 1) ? (v & 15) : (v >> 4);
+                BYTE v = bits[y * lp + (bpp == 8 ? x : x >> 1)];
+                BYTE c = bpp == 8 ? (b8 ? v : i16[v]) : (x & 1) ? (v & 15) : (v >> 4);
+                if (b->np == 8) {
+                    *(BYTE FAR *)MKFP(b->sel, y * b->pitch + x) = c;
+                    continue;
+                }
                 for (p = 0; p < b->np; p++) {
                     BYTE FAR *q = MKFP(b->sel, p * b->pitch * b->h + y * b->pitch + (x >> 3));
                     BYTE on = b->np == 1 ? monob[c] : (c >> p) & 1;
@@ -1808,7 +2076,7 @@ static void bm_setbits(struct bmp *b, BYTE bpp, const BYTE FAR *bits)
 }
 HBITMAP API CreateBitmap(short w, short h, BYTE planes, BYTE bpp, const void FAR *bits)
 {
-    BYTE np = (BYTE)(planes * bpp == 1 ? 1 : 4);
+    BYTE np = (BYTE)(planes * bpp == 1 ? 1 : NPC);
     HBITMAP o = bm_new(w, h, np);
     struct bmp *b = bptr(o);
     if (b && bits)
@@ -1840,6 +2108,9 @@ void gdi_bm4(HBITMAP o, BYTE FAR *dst, WORD lp)
     for (y = 0; y < b->h; y++)
         for (x = 0; x < b->w; x++) {
             BYTE c = 0, FAR *q = dst + y * lp + (x >> 1);
+            if (b->np == 8)
+                c = i16[*(BYTE FAR *)MKFP(b->sel, y * b->pitch + x)];
+            else
             for (p = 0; p < b->np; p++)
                 if (*(BYTE FAR *)MKFP(b->sel, p * b->pitch * b->h + y * b->pitch + (x >> 3))
                     & (0x80 >> (x & 7)))
@@ -1872,12 +2143,109 @@ static void rowget(short x, short y, short n, BYTE *o)
 static void rowput(short x, short y, short n, const BYTE *v)
 {
     short i, p;
+    if (tnp == 8) {
+        fmemcpy(row8(y) + x, (const void FAR *)v, n);
+        return;
+    }
     for (i = 0; i < n; i++, x++) {
         WORD o = y * tpitch + (x >> 3);
         BYTE m = 0x80 >> (x & 7);
+        BYTE c = tnp == 4 && v[i] > 15 ? i16[v[i]] : v[i];
         for (p = 0; p < tnp; p++) {
-            BYTE on = tnp == 1 ? monob[v[i] & 15] : (v[i] >> p) & 1;
+            BYTE on = tnp == 1 ? monob[c] : (c >> p) & 1;
             if (on) tb[p][o] |= m; else tb[p][o] &= ~m;
+        }
+    }
+}
+
+/* Schneller Weg fuer BitBlt ohne Streckung (Anlass: Symbole wurden auf dem
+   386 sichtbar einzeln gezeichnet - der allgemeine Weg rechnet je Punkt
+   jedes Farbbit): Ebenen byteweise, 256 Farben je Punkt ohne Umwege. */
+static BYTE FAR *fsb[4];                /* Quelle: Ebenen, Zeile, Groesse */
+static WORD fsp;
+static short fsw, fsh;
+static BYTE fsnp, fsscr;
+static BYTE mint[8], nmint;             /* gesetzte Minterme der Operation */
+
+static BYTE ropb(BYTE r3, BYTE P, BYTE S, BYTE D)
+{
+    BYTE r = 0, i, k;
+    switch (r3) {
+    case 0xCC: return S;
+    case 0x88: return (BYTE)(S & D);
+    case 0x66: return (BYTE)(S ^ D);
+    case 0xEE: return (BYTE)(S | D);
+    case 0xF0: return P;
+    case 0x5A: return (BYTE)(P ^ D);
+    case 0x22: return (BYTE)(~S & D);
+    case 0xBB: return (BYTE)(~S | D);
+    case 0x00: return 0;
+    }
+    for (i = 0; i < nmint; i++) {
+        k = mint[i];
+        r |= (BYTE)((k & 4 ? P : ~P) & (k & 2 ? S : ~S) & (k & 1 ? D : ~D));
+    }
+    return r;
+}
+
+/* 8 Quellbits ab Bitstelle pos (auch ausserhalb: 0) */
+static BYTE sget(const BYTE FAR *row, short pos)
+{
+    short i = pos >> 3, sh = pos & 7;
+    BYTE a = (i >= 0 && i < (short)fsp) ? row[i] : 0;
+    BYTE b = (i + 1 >= 0 && i + 1 < (short)fsp) ? row[i + 1] : 0;
+    return sh ? (BYTE)((a << sh) | (b >> (8 - sh))) : a;
+}
+
+static void fast_row(BYTE r3, short useS, short yy, short x0, short x1, short sx, short sy,
+                     BYTE P, BYTE dtx, BYTE dbk)
+{
+    short b, b0 = x0 >> 3, b1 = (x1 - 1) >> 3, p;
+    WORD o = (WORD)yy * tpitch;
+    if (tnp == 8) {                     /* 256 Farben: je Punkt          */
+        BYTE FAR *d = row8(yy) + x0;
+        const BYTE FAR *sr = 0;
+        short n = x1 - x0, i;
+        if (useS && fsnp == 8)
+            sr = (fsscr ? SR8(sy) : fsb[0] + (WORD)sy * fsp) + sx;
+        for (i = 0; i < n; i++) {
+            BYTE S = 0, D = d[i], r;
+            if (useS) {
+                if (sr)
+                    S = sr[i];
+                else {
+                    short q = sx + i;
+                    S = (fsb[0][(WORD)sy * fsp + (q >> 3)] & (0x80 >> (q & 7))) ? dbk : dtx;
+                }
+            }
+            if (r3 == 0x33) r = inv8[S];
+            else if (r3 == 0x55) r = inv8[D];
+            else if (r3 == 0x0F) r = inv8[P];
+            else if (r3 == 0xFF) r = 15;
+            else r = ropb(r3, P, S, D);
+            d[i] = r;
+        }
+        return;
+    }
+    for (b = b0; b <= b1; b++) {        /* Ebenen byteweise              */
+        BYTE m = 0xFF;
+        short pos = sx + (b * 8 - x0);
+        BYTE sb = 0;
+        if (b == b0) m &= (BYTE)(0xFF >> (x0 & 7));
+        if (b == b1) m &= (BYTE)(0xFF << (7 - ((x1 - 1) & 7)));
+        if (useS && fsnp == 1)
+            sb = sget(fsb[0] + (WORD)sy * fsp, pos);
+        for (p = 0; p < tnp; p++) {
+            BYTE FAR *d = tb[p] + o + b;
+            BYTE S = 0, Pb = (BYTE)((P >> p) & 1 ? 0xFF : 0), r;
+            if (useS) {
+                if (fsnp == 1)
+                    S = tnp == 1 ? sb : (BYTE)(((dbk >> p) & 1 ? sb : 0) | ((dtx >> p) & 1 ? ~sb : 0));
+                else
+                    S = sget(fsb[p] + (WORD)sy * fsp, pos);
+            }
+            r = ropb(r3, Pb, S, *d);
+            *d = (BYTE)((*d & ~m) | (r & m));
         }
     }
 }
@@ -1913,6 +2281,9 @@ static BOOL blt(HDC hd, short x, short y, short w, short h,
         tgt(s);
         smono = tnp == 1;
         sbk = rgb2c(s->bcol);
+        for (k = 0; k < 4; k++)
+            fsb[k] = tb[k];
+        fsp = tpitch; fsw = tw; fsh = th; fsnp = tnp; fsscr = tscr;
     } else {
         SX = SY = 0; SW = W; SH = H; smono = 0; sbk = 0;
     }
@@ -1921,8 +2292,33 @@ static BOOL blt(HDC hd, short x, short y, short w, short h,
     dtx = rgb2c(d->tcol); dbk = rgb2c(d->bcol);
     tgt(d);
     dmono = tnp == 1;
+    if (tnp == 8) {                     /* Weiss = alle Bits (UND-Masken) */
+        if (dtx == 15) dtx = 255;
+        if (dbk == 15) dbk = 255;
+    }
     if (dmono)
         P = monob[P] ? 15 : 0;
+    /* schneller Weg: ohne Streckung, Quelle ganz innen, Formate passen */
+    if (SW == W && SH == H &&
+        (!useS || (SX >= 0 && SY >= 0 && SX + W <= fsw && SY + H <= fsh &&
+                   (fsnp == tnp || (fsnp == 1 && tnp != 1))))) {
+        nmint = 0;
+        for (k = 0; k < 8; k++)
+            if (r3 & (1 << k))
+                mint[nmint++] = (BYTE)k;
+        for (k = 0; k < d->c.n; k++) {
+            RECT c = d->c.r[k], q;
+            q.left = X; q.top = Y; q.right = X + W; q.bottom = Y + H;
+            rect_and(&c, &q);
+            if (c.left >= c.right || c.top >= c.bottom)
+                continue;
+            for (yy = c.top; yy < c.bottom; yy++)
+                fast_row(r3, useS, yy, c.left, c.right, SX + (c.left - X), SY + (yy - Y),
+                         P, dtx, dbk);
+            gdi_dirty(c.left, c.top, c.right, c.bottom);
+        }
+        return 1;
+    }
     for (k = 0; k < d->c.n; k++) {
         RECT c = d->c.r[k], q;
         q.left = X; q.top = Y; q.right = X + W; q.bottom = Y + H;
@@ -1951,7 +2347,15 @@ static BOOL blt(HDC hd, short x, short y, short w, short h,
                 rowget(c.left, yy, n, rbd);
             for (i = 0; i < n; i++) {
                 BYTE S = useS ? rbs[i] : 0, D = useD ? rbd[i] : 0, rv = 0, b;
-                for (b = 0; b < 4; b++) {
+                if (r3 == 0xCC) { rbd[i] = S; continue; }       /* SRCCOPY */
+                if (r3 == 0xF0) { rbd[i] = P; continue; }       /* PATCOPY */
+                if (tnp == 8) {         /* Umkehren ueber die Gegenfarbe */
+                    if (r3 == 0x33) { rbd[i] = inv8[S]; continue; }
+                    if (r3 == 0x55) { rbd[i] = inv8[D]; continue; }
+                    if (r3 == 0x0F) { rbd[i] = inv8[P]; continue; }
+                    if (r3 == 0xFF) { rbd[i] = 15; continue; }
+                }
+                for (b = 0; b < (tnp == 8 ? 8 : 4); b++) {
                     BYTE ix = (BYTE)((((P >> b) & 1) << 2) | (((S >> b) & 1) << 1) | ((D >> b) & 1));
                     rv |= (BYTE)(((r3 >> ix) & 1) << b);
                 }
@@ -1994,9 +2398,15 @@ HBITMAP gdi_dib(WORD w, WORD h, WORD bpp, const BYTE FAR *map,
                 const BYTE FAR *e = row + x * 3;
                 c = rgb2c((DWORD)e[2] | ((DWORD)e[1] << 8) | ((DWORD)e[0] << 16));
             } else c = 0;
+            if (b->np == 8) {
+                *(BYTE FAR *)MKFP(b->sel, y * b->pitch + x) = c;
+                continue;
+            }
+            if (b->np == 4 && c > 15)
+                c = i16[c];
             for (p = 0; p < b->np; p++) {
                 BYTE FAR *q = MKFP(b->sel, p * b->pitch * b->h + y * b->pitch + (x >> 3));
-                BYTE on = b->np == 1 ? monob[c & 15] : (c >> p) & 1;
+                BYTE on = b->np == 1 ? monob[c] : (c >> p) & 1;
                 if (on) *q |= 0x80 >> (x & 7); else *q &= ~(0x80 >> (x & 7));
             }
         }
@@ -2045,7 +2455,7 @@ HBITMAP API LoadBitmap(WORD hinst, LPCSTR name)
     if (!r || !(sel = w16_res_load(m, r)))
         return 0;
     bits = gdi_dibhdr(MKFP(sel, 0), &w, &h, &bpp, map);
-    o = gdi_dib(w, h, bpp, map, bits, (BYTE)(bpp == 1 ? 1 : 4));
+    o = gdi_dib(w, h, bpp, map, bits, (BYTE)(bpp == 1 ? 1 : NPC));
     seg_del(sel);
     return o;
 }
@@ -2207,13 +2617,13 @@ HBITMAP API CreateDIBitmap(HDC dc, const BYTE FAR *bih, DWORD init,
         return 0;
     gdi_dibhdr(bih, &w, &h, &bpp, map);
     if (!(init & 4) || !bits || !bi)
-        return bm_new(w, h, 4);
+        return bm_new(w, h, NPC);
     gdi_dibhdr(bi, &w, &h, &bpp, map);
     if (use == 1)                                   /* DIB_PAL_COLORS */
         for (i = 0; i < 256; i++) {
             WORD k = *(const WORD FAR *)(bi + *(const WORD FAR *)bi + i * 2);
-            map[i] = (BYTE)(k & 15);
+            map[i] = (BYTE)(b8 ? k : k & 15);
             if (bpp <= 8 && i + 1 >= (1u << bpp)) break;
         }
-    return gdi_dib(w, h, bpp, map, bits, 4);
+    return gdi_dib(w, h, bpp, map, bits, NPC);
 }

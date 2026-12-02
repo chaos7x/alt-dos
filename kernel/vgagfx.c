@@ -62,10 +62,113 @@ static const unsigned char vga_modex[61] = { 0xE3,
     0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B,
     0x0C, 0x0D, 0x0E, 0x0F, 0x41, 0x00, 0x0F, 0x00, 0x00 };
 
+/* 640x480x256 (SVGA8): Zeiten wie 12h, Chain-4 und 256-Farben-Lesen wie
+   13h, Zeile 640 Byte (CRTC 13h = 50h); dazu die Erweiterung des Chips
+   (sv_ext). Werte der Register nachgelesen in 86Box (vid_svga.c,
+   vid_et4000.c, vid_cl54xx.c), keine BIOS-Tabelle. */
+static const unsigned char vga_svga[61] = { 0xE3,
+    0x03, 0x01, 0x0F, 0x00, 0x0E,
+    0x5F, 0x4F, 0x50, 0x82, 0x54, 0x80, 0x0B, 0x3E, 0x00, 0x40, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0xEA, 0x0C, 0xDF, 0x50, 0x40, 0xE7, 0x04, 0xA3, 0xFF,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x40, 0x05, 0x0F, 0xFF,
+    0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B,
+    0x0C, 0x0D, 0x0E, 0x0F, 0x01, 0x00, 0x0F, 0x00, 0x00 };
+#define SV_UNK  0
+#define SV_NONE 1
+#define SV_ET4  2
+#define SV_CL   3
+static unsigned char sv_chip, sv_bank = 0xFF;
+static unsigned char sv_on;             /* Chip-Erweiterung fuer SVGA8 an */
+
+/* Kennung im Video-BIOS (C000:0000-7FFF) */
+static int rom_has(const char *t)
+{
+    unsigned char __far *p = MK_FP(SCRATCH, 0);
+    unsigned i, k;
+    for (i = 0; i < 0x7FF0; i++) {
+        for (k = 0; t[k] && p[i + k] == (unsigned char)t[k]; k++)
+            ;
+        if (!t[k])
+            return 1;
+    }
+    return 0;
+}
+
+/* Chip erkennen wie main (erst Kennung im BIOS, dann ein Register, das
+   einen geschriebenen Wert behalten muss; alter Wert zurueck) */
+static void sv_probe(void)
+{
+    unsigned short w[8];
+    unsigned char a, b;
+    win_save(w);
+    scratch_map(0xC0000UL, 0x7FFF);
+    sv_chip = SV_NONE;
+    if (rom_has("Tseng")) {
+        outb(0x3BF, 0x03);                  /* Tseng-Schluessel          */
+        outb(0x3D8, 0xA0);
+        a = inb(0x3CD);
+        outb(0x3CD, 0x55);
+        b = inb(0x3CD);
+        outb(0x3CD, a);
+        if (b == 0x55)
+            sv_chip = SV_ET4;
+    } else if (rom_has("Cirrus") || rom_has("CIRRUS") || rom_has("cirrus")) {
+        a = inb(0x3C4);
+        outb(0x3C4, 0x06);                  /* SR6 = 12h: Erweiterungen  */
+        outb(0x3C5, 0x12);
+        b = inb(0x3C5);
+        outb(0x3C4, a);
+        if (b == 0x12)
+            sv_chip = SV_CL;
+    }
+    win_restore(w);
+}
+
+/* 64-KB-Abschnitt b fuer Lesen und Schreiben */
+static void sv_setbank(unsigned b)
+{
+    if (b == sv_bank)
+        return;
+    sv_bank = (unsigned char)b;
+    if (sv_chip == SV_ET4)
+        outb(0x3CD, (b & 15) | ((b & 15) << 4));
+    else if (sv_chip == SV_CL)
+        gcr(0x09, b << 4);                  /* Schritte zu 4 KB          */
+}
+
+/* Erweiterungen fuer 8 Bit gepackt bzw. zurueck auf Standard-VGA */
+static void sv_ext(int on)
+{
+    sv_on = (unsigned char)on;
+    if (sv_chip == SV_ET4) {
+        outb(0x3BF, 0x03);
+        outb(0x3D8, 0xA0);
+        outb(0x3CD, 0);
+        crtc(0x33, 0);                      /* Startadresse Bits 16-17   */
+        crtc(0x35, 0);                      /* kein Zeilensprung, 10 Bit */
+    } else if (sv_chip == SV_CL) {
+        seqr(0x06, 0x12);
+        outb(0x3C4, 0x07);
+        outb(0x3C5, (inb(0x3C5) & 0xF0) | (on ? 0x01 : 0));
+        gcr(0x0B, 0);                       /* ein Fenster, 4-KB-Schritte */
+        gcr(0x09, 0);
+        crtc(0x1A, 0);
+        crtc(0x1B, crtc_in(0x1B) & 0xE2);   /* Startadresse/Zeile hoch 0 */
+        if (on) {                           /* Bit 1: ueber 256 KB anzeigen */
+            crtc(0x1B, crtc_in(0x1B) | 0x02);   /* (sonst ab Zeile 409 der Anfang) */
+            crtc(0x14, 0x00);               /* gepackt: Bytebetrieb      */
+            crtc(0x17, 0xE3);
+        }
+    }
+    sv_bank = 0;
+}
+
 /* ---- Grafik ------------------------------------------------------------- */
 static void vga_regs(const unsigned char *t)
 {
     unsigned i;
+    if (sv_on && t != vga_svga)             /* erst den Chip zurueck     */
+        sv_ext(0);
     seqr(0x00, 0x01);                       /* Sequenzer anhalten       */
     outb(0x3C2, t[0]);
     for (i = 1; i < 5; i++)
@@ -195,6 +298,19 @@ int __far gfx_in(void)
         dac_io(0, 0, 64, (unsigned char __far *)text_dac);
         text_dac_ok = 1;
     }
+    if (ses[fg].gfx == SVGA8) {             /* kein Bild im Puffer: das  */
+        vga_regs(vga_svga);                 /* Programm zeichnet neu     */
+        sv_ext(1);
+        sv_setbank(ses[fg].gfx_plane);
+        ses[fg].gfx_page = 1;
+        hw_gfx = SVGA8;
+        gp_drawn = 0;
+        map_save(fg, 4);
+        dac_io(1, 0, 256, MK_FP(SCRATCH, 0));
+        win_restore(w);
+        gfx_alias(fg);
+        return 1;
+    }
     vga_regs(ses[fg].gfx == 0x12 ? vga_mode12 : ses[fg].gfx == MODEX ? vga_modex
                                                                      : vga_mode13);
     hw_gfx = ses[fg].gfx;
@@ -221,7 +337,8 @@ void __far gfx_out(void)
         return;
     gptr_remove();                          /* Zeiger nicht mitsichern  */
     win_save(w);
-    gfx_copy(fg, 1);
+    if (hw_gfx != SVGA8)                    /* SVGA8: Puffer nur Attrappe */
+        gfx_copy(fg, 1);
     win_restore(w);
     hw_gfx = 0xFF;                          /* Karte haelt nichts mehr  */
     gfx_alias(fg);
@@ -271,7 +388,9 @@ int __far vio_setgfx(int s, int t, unsigned mode)
             redraw();                       /* Karte auf Text, Bild neu */
         return 0;
     }
-    if ((mode != 0x13 && !PLANAR(mode)) || !vga_ok)
+    if (mode == SVGA8 && vga_ok && sv_chip == SV_UNK)
+        sv_probe();
+    if ((mode != 0x13 && !PLANAR(mode) && (mode != SVGA8 || sv_chip < SV_ET4)) || !vga_ok)
         return -1;
     if (ses[s].gfx && ses[s].gfx != mode)   /* anderer Modus: neu       */
         vio_setgfx(s, t, 0);
@@ -284,7 +403,7 @@ int __far vio_setgfx(int s, int t, unsigned mode)
     ses[s].gfx_plane = 0;
     ses[s].gfx_page = 0;
     win_save(w);                            /* Puffer: schwarz, Palette */
-    if (mode == 0x13) {
+    if (!PLANAR(mode)) {
         map_save(s, 0);
         zero_seg(SCRATCH, 0x8000);
     } else {
@@ -322,6 +441,19 @@ unsigned __far vio_gfx_limit(int s)
 /* VioSetPlane (12h): Ebene p (0-3) zum Schreiben und Lesen */
 int __far vio_setplane(int s, unsigned p)
 {
+    if (s >= 0 && ses[s].used && ses[s].gfx == SVGA8) {
+        if (p > 4)
+            return -1;
+        ses[s].gfx_plane = (unsigned char)p;
+        if (s != fg || hw_gfx != SVGA8)
+            return -1;                      /* hinten: nicht zeichnen    */
+        sv_setbank(p);
+        if (ses[s].gfx_page) {
+            ses[s].gfx_page = 0;
+            return 1;                       /* alles neu zeichnen        */
+        }
+        return 0;
+    }
     if (s < 0 || !ses[s].used || !PLANAR(ses[s].gfx) || p > 3)
         return -1;
     ses[s].gfx_plane = (unsigned char)p;
@@ -652,7 +784,7 @@ static int gptr_vsync(int idle)
 
 static void gptr_update_v(int idle)
 {
-    int show = fg >= 0 && ses[fg].gfx && hw_gfx == ses[fg].gfx && mou_nbtn &&
+    int show = fg >= 0 && ses[fg].gfx && hw_gfx == ses[fg].gfx && hw_gfx != SVGA8 && mou_nbtn &&
                ses[fg].mou_owner >= 0 && ses[fg].mou_show;
     int x, y;
     struct gpst *g = &gst[gci];

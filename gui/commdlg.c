@@ -680,7 +680,7 @@ static DWORD hsl2rgb(short h, short s, short l)
 static void swatch(HDC dc, short l, short t, short r, short b, DWORD rgb)
 {
     BYTE c1 = rgb2c(rgb), c2;
-    DWORD v = vga_rgb[c1];
+    DWORD v = pal_rgb(c1);
     short k, cr = 2 * (short)(BYTE)rgb - (short)(BYTE)v;
     short cg = 2 * (short)(BYTE)(rgb >> 8) - (short)(BYTE)(v >> 8);
     short cb = 2 * (short)(BYTE)(rgb >> 16) - (short)(BYTE)(v >> 16);

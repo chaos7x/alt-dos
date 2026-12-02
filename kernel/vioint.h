@@ -24,7 +24,8 @@ struct session {
     unsigned      gfx_sel;          /* ... dieser Selektor (0 = keiner) */
     unsigned      gfx_save;         /* Puffer: Bild + 768 Byte Palette  */
     unsigned char gfx_plane;        /* 12h/X: gewaehlte Ebene (VioSetPlane) */
-    unsigned char gfx_page;         /* Mode X: sichtbare Seite (VioSetPage) */
+    unsigned char gfx_page;         /* Mode X: sichtbare Seite (VioSetPage);
+                                       SVGA8: 1 = Programm muss neu zeichnen */
     unsigned char attr;             /* Textfarbe fuer TTY (ANSI ESC[..m) */
     unsigned char ansi;             /* ANSI-Folgen auswerten (ANSI ON)  */
     unsigned char ast, np;          /* ANSI: Zustand, Zahl der Parameter */
@@ -36,6 +37,7 @@ struct session {
 #define PLANE12     38400U
 #define MODEX       0x58            /* 320x240x256 unverkettet, 2 Seiten */
 #define PAGEX       19200U          /* Mode X: Seite je Ebene (80 x 240) */
+#define SVGA8       0x5F            /* 640x480x256 ueber Fenster (VIO_SVGA8) */
 #define PLANAR(m)   ((m) == 0x12 || (m) == MODEX)   /* 4 Ebenen zu 38400 */
 #define GFX_IMG(m)  (PLANAR(m) ? 4UL * PLANE12 : 65536UL)
 #define GFX_UNITS(m) ((unsigned)((GFX_IMG(m) + 768 + MEM_UNIT - 1) / MEM_UNIT))

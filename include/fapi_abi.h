@@ -1163,6 +1163,12 @@ struct fapi_label {
                                        VIO_MODEX (320x240x256, 2 Seiten),
                                        0 = Text */
 #define VIO_MODEX           0x58
+/* 640x480x256 ueber das 64-KB-Fenster (5.6: ET4000, Cirrus; der Kernel
+   stellt die Karte selbst ein). Punkt (x,y) bei y * 640 + x; VioSetPlane
+   waehlt den 64-KB-Abschnitt (0-4). Kein Sichern beim Sitzungswechsel
+   wie OS/2 VioSavRedrawWait: im Hintergrund scheitert VioSetPlane, das
+   erste VioSetPlane nach der Rueckkehr liefert 1 = alles neu zeichnen. */
+#define VIO_SVGA8           0x5F
 #define FAPI_VIOGETPHYSBUF  0x40    /* -> Selektor auf das Bild. 13h: 64 KB,
                                        Punkt (x,y) bei y * 320 + x. 12h: eine
                                        Ebene (VioSetPlane), 38400 Byte, Bit 7
@@ -1242,7 +1248,7 @@ struct fapi_fsinfo2 {
 #define FAPI_ERR_INTR       0xFFF1  /* Warten abgebrochen: Signal steht an (5.6) */
 #define FAPI_ERR_FIRST      0xFFF0
 
-#define FAPI_VERSION        0x0532  /* 5.50 (Nebenversion dezimal) */
+#define FAPI_VERSION        0x053C  /* 5.60 (Nebenversion dezimal) */
 #define FAPI_ARGLEN         128     /* Argumente bis 127 Zeichen (wie MS-DOS) */
 #define FAPI_PATHLEN        261     /* Pfade bis 260 Zeichen + Nullbyte */
 #define FAPI_CURDIRLEN      263     /* DosQCurDir-Puffer (FAPI_PATHLEN + 2) */

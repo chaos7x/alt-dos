@@ -91,6 +91,19 @@ static short atoi_(const char *s)
     return neg ? -v : v;
 }
 static short upc(char c) { return c >= 'a' && c <= 'z' ? c - 32 : (BYTE)c; }
+/* gleich ohne Gross/klein */
+static short ieq(const char *a, const char *b)
+{
+    for (; *a && *b; a++, b++) {
+        char x = *a, y = *b;
+        if (x >= 'a' && x <= 'z') x -= 32;
+        if (y >= 'a' && y <= 'z') y -= 32;
+        if (x != y)
+            return 0;
+    }
+    return *a == *b;
+}
+
 static short ends_with(const char *s, const char *e)
 {
     short a = slen(s), b = slen(e), i;
@@ -297,6 +310,14 @@ static void start(struct item *it)
     if (ends_with(it->cmd, ".CMD")) {          /* Stapeldatei von CMD   */
         scpy(line, "CMD.EXE /C ", sizeof(line));
         scat(line, it->cmd);
+    } else if (ieq(it->cmd, "COMMAND.COM") || ieq(it->cmd, "COMMAND")) {
+        /* COMMAND.COM liegt in \DOS\MDOS (nicht im PATH): voller Pfad auf
+           dem Startlaufwerk (Laufwerk aus COMSPEC) - gilt auch fuer schon
+           gespeicherte Gruppen */
+        static char cs[80];
+        scpy(line, "C:\\DOS\\MDOS\\COMMAND.COM", sizeof(line));
+        if (!FAPI_FAILED(DosGetEnv("COMSPEC", cs, sizeof(cs))) && cs[0] && cs[1] == ':')
+            line[0] = cs[0];
     } else
         scpy(line, it->cmd, sizeof(line));
     GuiSetCursor(GuiLoadCursor(IDC_WAIT));
@@ -307,6 +328,17 @@ static void start(struct item *it)
         GuiMessageBox(hframe, tmp, "Programme", MB_OK | MB_ICONEXCLAMATION);
     }
     GuiSetCursor(GuiLoadCursor(IDC_ARROW));
+}
+
+/* nur das Feld von Eintrag i neu zeichnen (Auswahl, Fokus) - das ganze
+   Fenster dauerte auf dem 386 sichtbar Symbol fuer Symbol */
+static void inv_item(HWND h, short i)
+{
+    RECT r;
+    if (i < 0)
+        return;
+    cell(h, i, &r);
+    GuiInvalidateRect(h, &r, 1);
 }
 
 static void grp_paint(HWND h, short gi)
@@ -364,14 +396,15 @@ static long grpproc(HWND h, WORD m, WORD wp, DWORD lp)
         return 0;
     case WM_SETFOCUS:
     case WM_KILLFOCUS:
-        GuiInvalidateRect(h, 0, 1);
+        inv_item(h, g[gi].sel);
         break;
     case WM_LBUTTONDOWN:
     case WM_LBUTTONDBLCLK:
         i = hit(h, gi, (short)LOWORD(lp), (short)HIWORD(lp));
         if (i >= 0 && i != g[gi].sel) {
+            inv_item(h, g[gi].sel);
             g[gi].sel = i;
-            GuiInvalidateRect(h, 0, 1);
+            inv_item(h, i);
         }
         if (m == WM_LBUTTONDBLCLK && i >= 0)
             start(&g[gi].it[i]);
@@ -399,8 +432,9 @@ static long grpproc(HWND h, WORD m, WORD wp, DWORD lp)
         }
         if (s < 0) s = 0;
         if (s != g[gi].sel) {
+            inv_item(h, g[gi].sel);
             g[gi].sel = s;
-            GuiInvalidateRect(h, 0, 1);
+            inv_item(h, s);
         }
         return 0;
     }

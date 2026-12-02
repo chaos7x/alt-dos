@@ -64,6 +64,19 @@ jobs:
             --title "AT-DOS 5.x nach 5.5 (in Arbeit), Build $BNO" \
             --notes "Weiterarbeit nach 5.5 (Zweig 5.x). Setup-Disketten: dos5.img (startfaehig, SETUP), dos5-2.img ff. Das fertige 5.5 steht im Release v5.5 (Zweig 5.5), 5.4 in v5.4, 5.3.2 in v5.3.2, 5.3.1 in v5.3.1, 5.3 in v5.3, 5.2 in v5.2, 5.1 in v5.1, 5.0 in v5.0."
 
+      - name: Testfassung "test-5.6" veroeffentlichen (Zweig 5.6)
+        if: github.ref == 'refs/heads/5.6' && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd build && zip -q atdos-hd.zip atdos-hd.img)
+          BNO=$(sed -n 's/^#define ATDOS_BUILD "\(.*\)"/\1/p' build/version.h)
+          gh release delete test-5.6 --yes --cleanup-tag 2>/dev/null || true
+          gh release create test-5.6 build/dos5*.img build/atdos-hd.zip \
+            --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "AT-DOS 5.6 zur Pruefung, Build $BNO" \
+            --notes "AT-DOS 5.6 zur Pruefung (Zweig 5.6) fuer den 286 = 5.5 plus aus 6.5: IPC wie OS/2 1.x (Semaphoren, gemeinsame Segmente, Named Pipes, Threads, Warteschlangen, Zeitgeber), NE-Lader mit DLLs, grafische Oberflaeche GUI.EXE mit eigenen Programmen (Programme, Dateien, Notizen, Uhr, Rechner, Systeminfo) und Win16-Programmen; 256 Farben (640x480) auf ET4000 und Cirrus, sonst VGA mit 16 Farben (SET GUICOLORS=16 erzwingt 16); MEM mit Bereichen, /F, /C, /P. Setup-Disketten: dos5.img (startfaehig, SETUP), dos5-2.img ff. atdos-hd.zip: startfaehige IDE-Platte (130/16/63, Typ User). Fuer den 386: AT-DOS 6.x."
+
       - name: Release "v5.2" veroeffentlichen (Zweig 5.2)
         if: github.ref == 'refs/heads/5.2' && github.event_name != 'pull_request'
         env:

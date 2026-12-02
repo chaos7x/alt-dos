@@ -194,7 +194,9 @@ void gfx_text(short x, short y, LPCSTR s, WORD n, BYTE fg, BYTE bg, BYTE opaque)
 WORD gfx_textw(LPCSTR s, WORD n);
 #define FONT_H  16
 #define FONT_W  8
-BYTE rgb2c(DWORD rgb);                           /* -> VGA-Farbe 0-15 */
+BYTE rgb2c(DWORD rgb);                           /* -> Palettennummer (16: 0-15) */
+DWORD pal_rgb(BYTE i);                           /* Nummer -> RGB */
+int   user_busy(void);                           /* Zeichnen steht aus */
 extern DWORD vga_rgb[16];
 /* Zeichenflaeche eines DC: Ursprung + Clipping-Rechtecke (Bildschirm) */
 #define NCLIP   24

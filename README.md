@@ -1,4 +1,4 @@
-# alt-dos – AT-DOS 5.5 fertig (Zweig `5.5`, Release `v5.5`), Weiterarbeit in 5.x: Samba/SMB aus 6.3 (SMBCLI, NET USE, Domäne) auf dem 286
+# alt-dos – AT-DOS 5.6 zur Prüfung (Zweig `5.6`, Testfassung `test-5.6`): IPC, NE-Lader und grafische Oberfläche aus 6.5 auf dem 286, 256 Farben auf ET4000 und Cirrus
 
 **AT-DOS** ist ein Hobby-Betriebssystem aus einer alternativen Zeitlinie.
 1986 zeigte Microsoft mit dem „Multitasking-DOS 4.0“ einen eigenen Weg zu
@@ -56,8 +56,11 @@ CAT und `\DOS\LINUX.MAC`. 5.2 steht im Zweig `5.2` (`v5.2`), 5.1 in `5.1`,
   DosLoadModule/DosGetProcAddr und FAPI_SEGCTL für den Lader der GUI
   (INT n aus Ring 3 an einen eigenen Handler über den #GP des 286).
   Höchstens 6 DLLs zugleich (Tabelle 25 KB, erst beim ersten NE-Programm).
-- Grafische Oberfläche (5.6, in Arbeit, aus 6.5): `GUI` startet den
-  Server mit VGA 640×480×16 und der Shell „Programme“; eigene Programme
+- Grafische Oberfläche (5.6, aus 6.5): `GUI` startet den Server mit
+  640×480 und der Shell „Programme“ – mit 256 Farben auf ET4000 (auch
+  W32) und Cirrus (der Kernel stellt die Karte selbst ein, Modus
+  `VIO_SVGA8`, ohne BIOS), sonst VGA mit 16 Farben; `SET GUICOLORS=16`
+  erzwingt 16, `\DEMO\FARBEN.EXE` zeigt die Palette; eigene Programme
   als FX-Prozesse (Dateien, Notizen, Uhr, Rechner, Systeminfo) und
   Win16-Programme (NE) im GUI-Prozess, Beispiel `\DEMO\HALLOW.EXE`;
   Symbole in `\DOS\GUI`. Auf dem 286 ohne Tonthread (die Hauptschleife
@@ -617,7 +620,7 @@ zurück nach dem Vorbild von GNU less (Bild/Pfeile, `g G`, `123g`, `/` `?`
 Pipe), **GREP** sucht mit regulären Ausdrücken nach dem
 Vorbild von GNU grep (`-i -v -n -c -l -h -H -r -s -E`, `. * + ? ^ $ [..] |`,
 Platzhalter in Dateinamen, erkennt Binärdateien), **MORE** blättert seitenweise, **FIND** sucht
-Text (`/V /C /N /I`, wie MS-DOS), **MEM** zeigt den Arbeitsspeicher als Tabelle wie das MEM von FreeDOS, aufgeschlüsselt nach Kernel, Kernel-Tabellen, Treibern und Dateisystemen, Taskverwaltung, Sitzungen, Seitentabellen, Programmen, DLLs, AllocSeg, gemeinsamen Segmenten, Platten-Cache und DOS-Boxen, dazu konventionell/erweitert und die Auslagerungsdatei; `/C` listet wie MS-DOS die Programme mit Code, Daten und AllocSeg (geteilter Code mit `*`), `/P` hält nach jeder Bildschirmseite an (6.5/5.6; vorher war `/C` „ohne Platten-Cache“; in der Box gilt das FreeDOS-MEM aus `\DOS\MDOS`), **TASKA**
+Text (`/V /C /N /I`, wie MS-DOS), **MEM** zeigt den Arbeitsspeicher als kurze Übersicht (passt auf einen Bildschirm), mit `/F` als volle Tabelle wie das MEM von FreeDOS, aufgeschlüsselt nach Kernel, Kernel-Tabellen, Treibern und Dateisystemen, Taskverwaltung, Sitzungen, Seitentabellen, Programmen, DLLs, AllocSeg, gemeinsamen Segmenten, Platten-Cache und DOS-Boxen, dazu konventionell/erweitert und die Auslagerungsdatei; `/C` listet wie MS-DOS die Programme mit Code, Daten und AllocSeg (geteilter Code mit `*`), `/P` hält nach jeder Bildschirmseite an (6.5/5.6; vorher war `/C` „ohne Platten-Cache“; in der Box gilt das FreeDOS-MEM aus `\DOS\MDOS`), **TASKA**
 zählt und gibt per `DosYield()` ab (schön mit `START TASKA` im Hintergrund),
 **TASKB** fordert zehn Segmente zu 64 KB an, prüft sie, gibt die Hälfte frei
 und überlässt den Rest dem Kernel, **TASKC** versucht direkt nach B800:0000 zu
