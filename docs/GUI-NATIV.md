@@ -185,6 +185,8 @@ einer Datei mit der Maus aus einem Fenster auf einen Ordner im Baum des
 anderen (Ziel umrahmt, Rückfrage, verschoben, beide Listen nachgezogen),
 Strg+C und Strg+V in den anderen Ordner, Fenster aus `DATEIEN.INI` beim
 zweiten Start wieder da; Gegenprobe Strg+C in CMD (Stapelabbruch).
+In 86Box 386DX/40 mit 4 MB (AHA-154x): „Dateien“ läuft, Strg+C in der
+Oberfläche beendet nichts, Strg+C bricht BUSY in CMD ab.
 
 ## Notizen (NOTIZEN.EXE)
 
