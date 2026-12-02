@@ -45,6 +45,11 @@ CAT und `\DOS\LINUX.MAC`. 5.2 steht im Zweig `5.2` (`v5.2`), 5.1 in `5.1`,
 
 ## Was läuft
 
+- IPC wie OS/2 1.x (5.6, in Arbeit, aus 6.5): Semaphoren (RAM und
+  `\SEM\`), gemeinsame Segmente (`\SHAREMEM\`), Named Pipes (`\PIPE\`),
+  Warteschlangen (`\QUEUES\`), Prioritäten und Zeitgeber – im dritten
+  Codesegment KTEXT3. Threads gibt es auf dem 286 nicht (ein Thread je
+  Task). Tests `\DEMO\SEMTEST`, `SHRTEST`, `NPTEST`, `IPCTEST` (Diskette 2 und Platte).
 - Windows-Freigaben (nach 5.5, aus 6.3; bewusst außerhalb der Zeitlinie,
   Wunsch des Nutzers – Datenaustausch übers Netz; Setup-Diskette 2 und Festplatte):
   `SMBCLI \\Rechner\Freigabe -U Name%Kennwort` (SMB 2.0.2 bis 3.1.1,
@@ -736,6 +741,13 @@ selbst nur 8.3 kennt.
 | 68 | DosOpenDisk     | BX = Platte, CX = DRV_OPEN_* → Handle auf die ganze Platte ab Sektor 0 (für FDISK); mit Sperre nur, wenn darauf nichts offen ist |
 | 66 | VioSetPlane     | Modus 12h: BX = Ebene 0–3 (Farbbit) zum Schreiben und Lesen; Mode X: Ebene x & 3, Punkt bei Seite + y·80 + x/4 (Seite 0 bei 0, Seite 1 bei 19200); im Hintergrund zeigt der Selektor auf die Ebene im Puffer |
 | 69 | VioSetPage      | Mode X: BX = sichtbare Seite 0/1; im Vordergrund wartet der Aufruf auf den Strahlrücklauf, danach kann das Programm in die andere Seite zeichnen |
+| 104 | DosCreateSem/DosOpenSem/DosCloseSem/DosSemSet/DosSemClear/DosSemWait/DosSemSetWait/DosSemRequest/DosMuxSemWait | Semaphoren (5.6 aus 6.5, wie OS/2 1.x): BX = 0 anlegen, 1 öffnen (DX = `\SEM\name`), 2 schließen, 3 setzen, 4 freigeben, 5 warten, 6 setzen + warten, 7 nehmen (Besitzer mit Zähler; 1 = Vorbesitzer endete ohne Freigabe), 8 auf eine von bis zu 16 warten; CX = `struct fapi_sem` (Kennung, Frist in ms) bzw. `struct fapi_muxsem`. RAM-Semaphore = Fernzeiger auf ein Doppelwort im eigenen Speicher, Systemsemaphore = Kennung aus Anlegen/Öffnen (32 im System). Frist abgelaufen FFF6h, Signal steht an FFF1h |
+| 105 | DosAllocShrSeg/DosGetShrSeg/DosGiveSeg | gemeinsame Segmente (5.6 aus 6.5, wie OS/2 1.x): BX = 0 anlegen (CX = Größe, 0 = 64 KB; DX = `\SHAREMEM\name` oder 0 = ohne Namen), 1 holen (DX = Name), 2 einem anderen Task geben (CX = Selektor, DX = Task) -> Selektor (bei 2: der im anderen Task gilt). Jeder Task hat seinen eigenen Selektor, DosFreeSeg/Programmende gibt ihn ab, der letzte den Speicher; 32 im System |
+| 108 | DosCreateQueue/DosOpenQueue/DosCloseQueue/DosWriteQueue/DosReadQueue/DosPeekQueue/DosPurgeQueue/DosQueryQueue | Warteschlangen (5.6 aus 6.5, wie OS/2 1.x): BX = 0 anlegen (DX = `\QUEUES\name`, `order` FIFO/LIFO/PRIORITY), 1 öffnen, 2 schließen (der Besitzer löscht sie), 3 schreiben (`request`, `len`, `data` als Fernzeiger, `prty` 0–15), 4 lesen (`elem` 0 = erster, sonst der von PEEK gezeigte; `ms` warten, 0 = nicht, FFFFFFFFh = ewig), 5 ansehen, 6 leeren, 7 Zahl der Einträge; CX = `struct fapi_queue`. Lesen und Leeren nur der Besitzer, höchstens 16 Schlangen zu 64 Einträgen |
+| 109 | DosSetPrty/DosGetPrty | Prioritäten (5.6 aus 6.5, wie OS/2 1.x): BX = 0 setzen (CX = `struct fapi_prty`: Bereich Prozess/Prozessbaum/Thread, Klasse 1 Leerlauf, 2 normal, 3 zeitkritisch, 0 = bleibt, Stufe ± 31, Kennung FFFFh = eigener Thread), 1 abfragen -> Klasse << 8 \| Stufe. DOS-Boxen bleiben normal |
+| 110 | DosTimerAsync/DosTimerStart/DosTimerStop | Zeitgeber (5.6 aus 6.5, wie OS/2 1.x): BX = 0 einmal, 1 regelmäßig, 2 anhalten; CX = `struct fapi_timer` (`ms`, `sem` = Systemsemaphore aus DosCreateSem, `ht` Kennung zurück). Bei Ablauf wird die Semaphore freigegeben; höchstens 16 Zeitgeber, sie enden mit dem Prozess |
+| 106 | DosMakeNmPipe/DosConnectNmPipe/DosDisConnectNmPipe/DosPeekNmPipe/DosWaitNmPipe/DosTransactNmPipe/DosCallNmPipe | Named Pipes (5.6 aus 6.5, wie OS/2 1.x): BX = 0 Instanz anlegen (CX = `\PIPE\name`, DX = 1 Nachrichtenbetrieb) -> Handle, 1 auf einen Kunden warten, 2 Kunden abhängen, 3 nachsehen (DX = `struct fapi_nppeek`: Daten, Füllstand, Zustand), 4 warten, bis eine Instanz lauscht (DX = Zeiger auf Frist in ms), 5 Nachricht hin und Antwort zurück (DX = `struct fapi_nptrans`), 6 dasselbe mit Öffnen und Schließen (CX = Name, DX = `struct fapi_npcall`). Der Kunde öffnet den Namen mit DosOpen; Lesen, Schreiben, Schließen wie bei Dateien. 8 Instanzen, 2 KB je Richtung |
+| 107 | DosExitThread | Threads: auf 5.x nur 1 (Task beenden), 2 (eigene Nummer = Task) und 3 (Zustand); Anlegen meldet FAPI_ERROR – ein Thread je Task (5.6) |
 
 Handles 0, 1, 2 sind Standardeingabe, -ausgabe und -fehler (Vorgabe:
 Konsole), eigene Dateien beginnen bei 3. Gestartete Programme erben die

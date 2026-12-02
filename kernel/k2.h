@@ -19,11 +19,14 @@ void k2_outb(unsigned port, unsigned char v);
 #pragma aux k2_outb = "out dx,al" __parm [__dx] [__al];
 unsigned k2_irq_off(void);
 #pragma aux k2_irq_off = "pushf" "pop ax" "cli" __value [__ax];
+void k2_irq_restore(unsigned f);
+#pragma aux k2_irq_restore = "push ax" "popf" __parm [__ax];
 void k2_sti(void);
 #pragma aux k2_sti = "sti";
 #define inb(p)          k2_inb(p)
 #define outb(p, v)      k2_outb((p), (unsigned char)(v))
 #define irq_off()       k2_irq_off()
+#define irq_restore(f)  k2_irq_restore(f)
 #define enable_ints()   k2_sti()
 
 /* Kernelhilfen ueber Fern-Thunks */

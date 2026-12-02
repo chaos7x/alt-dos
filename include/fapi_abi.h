@@ -337,6 +337,298 @@ struct fapi_ufsreq {
                                        Zeichen, 0 = keins; Merken: legt der
                                        Task den Namen danach an, schreibt
                                        FAT das Original */
+#define FAPI_GETRES         0x64    /* Ressource eines NE-Moduls (6.3, wie
+                                       DosGetResource von OS/2 1.x): BX =
+                                       Modulkennung (0 = eigenes Programm,
+                                       sonst FAPI_GETMOD bzw. AX beim DLL-
+                                       Start), CX = Typ, DX = Kennung (je als
+                                       Zahl) -> AX = Selektor eines neuen
+                                       Segments mit den Daten (DosFreeSeg
+                                       gibt es frei), FAPI_ERROR = nicht da */
+#define FAPI_GETMOD         0x65    /* Kennung einer DLL des eigenen Tasks
+                                       (6.3, wie DosGetModHandle): BX = Name
+                                       (ohne .DLL) -> AX = Kennung, 0 = nicht
+                                       geladen */
+#define FAPI_SEGCTL         0x66    /* Segmente fuer einen Lader im Ring 3
+                                       (GUI, Win16-Programme im GUI-Prozess):
+                                       BX = SEG_*, CX/DX siehe dort -> 0,
+                                       FAPI_ERROR */
+#define SEG_TOCODE          0       /* CX = eigenes Datensegment -> Code
+                                       (lesbar), gleicher Selektor     */
+#define SEG_TODATA          1       /* CX = Codesegment -> wieder Daten */
+#define SEG_REALLOC         2       /* CX = Datensegment, DX = neue Groesse
+                                       (0 = 64 KB), Selektor bleibt, Inhalt
+                                       bleibt, Neues ist 0              */
+#define SEG_INTHND          3       /* CX:DX = Handler fuer INT n aus dem
+                                       Programm (CX = 0 aus). Stapel beim
+                                       Handler: n, IP hinter INT, CS, FLAGS
+                                       - n selbst herunternehmen, IRET  */
+#define FAPI_MODULE         0x67    /* DLLs zur Laufzeit (6.5, wie
+                                       DosLoadModule/DosFreeModule/
+                                       DosGetProcAddr/DosGetModName von
+                                       OS/2 1.x, docs/FAPI-IPC.md): BX =
+                                       MODULE_*, CX/DX siehe dort */
+#define MODULE_LOAD         0       /* CX = Name ("FOO" sucht FOO.DLL im
+                                       Programmverzeichnis, \DOS\SYSTEM,
+                                       \DOS; mit ':' oder '\\' ein Pfad),
+                                       DX = Wort fuer die Kennung -> 0,
+                                       FAPI_ERROR (nicht da/kein NE),
+                                       FAPI_ERR_FULL (kein Platz),
+                                       FAPI_ERR_DENIED (Start-Routine
+                                       meldete Fehler). Start-Routinen
+                                       laufen vor der Rueckkehr im Ring 3 */
+#define MODULE_FREE         1       /* CX = Kennung -> 0, FAPI_ERROR      */
+#define MODULE_PROCADDR     2       /* CX = struct fapi_procaddr -> 0,
+                                       FAPI_ERROR (nicht da)             */
+#define MODULE_NAME         3       /* CX = Kennung, DX = Puffer
+                                       (FAPI_PATHLEN) -> voller Pfad    */
+struct fapi_procaddr {
+    unsigned short mod;             /* Kennung                           */
+    unsigned short ord;             /* Ordinalzahl, 0 = Name gilt        */
+    char           name[34];        /* Name (bis 33 Zeichen + 0)         */
+    unsigned short off, sel;        /* -> Einsprung                      */
+};
+#define FAPI_SEM            0x68    /* Semaphoren (6.5, wie DosCreateSem/
+                                       DosSemRequest/DosSemSet/DosSemClear/
+                                       DosSemWait/DosMuxSemWait von OS/2
+                                       1.x, docs/FAPI-IPC.md): BX = SEM_*,
+                                       CX = struct fapi_sem (MUXWAIT:
+                                       struct fapi_muxsem), DX = Name bei
+                                       CREATE/OPEN. Kennung (sem): RAM-
+                                       Semaphore = Fernzeiger auf ein
+                                       Doppelwort im eigenen Speicher (0 =
+                                       frei; kein Anlegen noetig), System-
+                                       semaphore = Wert aus CREATE/OPEN.
+                                       Frist ms: FFFFFFFFh = ohne, 0 = nur
+                                       pruefen. -> 0, FAPI_ERROR (Kennung/
+                                       Name), FAPI_ERR_TIMEOUT, _INTR
+                                       (Signal wartet), _DENIED (exklusiv,
+                                       gehoert einem anderen) */
+#define SEM_CREATE          0       /* DX = "\SEM\name", ms = SEM_EXCL
+                                       oder 0 -> sem; FAPI_ERR_EXIST,
+                                       FAPI_ERR_FULL (32 im System)      */
+#define SEM_OPEN            1       /* DX = Name -> sem                   */
+#define SEM_CLOSE           2       /* letzter Verweis loescht sie;
+                                       FAPI_ERR_INUSE = gehoert dem
+                                       Aufrufer noch                     */
+#define SEM_SET             3
+#define SEM_CLEAR           4       /* frei, Wartende laufen weiter; nach
+                                       mehrfachem REQUEST erst beim
+                                       letzten                           */
+#define SEM_WAIT            5       /* bis sie frei ist (nimmt sie nicht) */
+#define SEM_SETWAIT         6       /* setzen, dann wie WAIT              */
+#define SEM_REQUEST         7       /* warten und nehmen. Systemsemaphore:
+                                       Besitzer mit Zaehler; -> 1 statt 0,
+                                       wenn der Vorbesitzer endete, ohne
+                                       freizugeben                       */
+#define SEM_MUXWAIT         8       /* bis eine der n frei ist -> index   */
+#define SEM_EXCL            1       /* CREATE: solange sie jemandem
+                                       gehoert, setzt/loescht nur er     */
+#define FAPI_MUXSEM_MAX     16
+struct fapi_sem {
+    unsigned long  sem;             /* Kennung                           */
+    unsigned long  ms;              /* Frist; CREATE: SEM_*-Merker        */
+};
+struct fapi_muxsem {
+    unsigned short n, index;        /* Anzahl, -> Nummer der freien      */
+    unsigned long  ms;
+    unsigned long  sem[FAPI_MUXSEM_MAX];
+};
+#define FAPI_SHRSEG         0x69    /* gemeinsame Segmente (6.5, wie
+                                       DosAllocShrSeg/DosGetShrSeg/
+                                       DosGiveSeg von OS/2 1.x): BX =
+                                       SHRSEG_* -> AX = Selektor im eigenen
+                                       (GIVE: im anderen) Task. Jeder Task
+                                       hat seinen eigenen Selektor auf
+                                       denselben Speicher; DosFreeSeg bzw.
+                                       das Programmende gibt ihn ab, der
+                                       letzte den Speicher. FAPI_ERROR
+                                       (Name/Selektor/Task), FAPI_ERR_EXIST,
+                                       FAPI_ERR_FULL (kein Speicher, LDT
+                                       voll, 32 im System)               */
+#define SHRSEG_ALLOC        0       /* CX = Groesse (0 = 64 KB), DX =
+                                       "\\SHAREMEM\\name" oder 0 (ohne
+                                       Namen, nur zum Weitergeben); mit
+                                       Nullen gefuellt                   */
+#define SHRSEG_GET          1       /* DX = Name                          */
+#define SHRSEG_GIVE         2       /* CX = eigener Selektor eines
+                                       gemeinsamen Segments, DX = Task
+                                       (Nummer wie DosProc) -> Selektor,
+                                       der dort gilt (dem anderen Programm
+                                       mitteilen)                        */
+#define FAPI_NPIPE          0x6A    /* Named Pipes (6.5, wie DosMakeNmPipe/
+                                       DosConnectNmPipe/DosDisConnectNmPipe/
+                                       DosPeekNmPipe/DosWaitNmPipe/
+                                       DosTransactNmPipe/DosCallNmPipe von
+                                       OS/2 1.x): BX = NPIPE_*. Der Kunde
+                                       oeffnet "\\PIPE\\name" mit DosOpen
+                                       (FAPI_ERR_INUSE = keine Instanz
+                                       lauscht gerade); beide Seiten lesen,
+                                       schreiben und schliessen mit DosRead/
+                                       DosWrite/DosClose. Lesen wartet auf
+                                       Daten; 0 = Gegenseite hat geschlossen.
+                                       Schreiben wartet auf Platz;
+                                       FAPI_ERROR = Gegenseite weg/getrennt.
+                                       8 Instanzen im System, Puffer 2 KB je
+                                       Richtung */
+#define NPIPE_MAKE          0       /* CX = Name, DX = NP_* -> Handle einer
+                                       neuen Instanz (Diener); mehrfach mit
+                                       demselben Namen = mehrere Kunden
+                                       zugleich. FAPI_ERR_FULL            */
+#define NPIPE_CONNECT       1       /* CX = Handle: auf einen Kunden warten
+                                       -> 0, FAPI_ERR_INTR                */
+#define NPIPE_DISCONNECT    2       /* CX = Handle: Kunden abhaengen (sein
+                                       Handle ist dann tot), Puffer leer   */
+#define NPIPE_PEEK          3       /* CX = Handle, DX = struct fapi_nppeek */
+#define NPIPE_WAIT          4       /* CX = Name, DX = Zeiger auf Frist in
+                                       ms (unsigned long): bis eine Instanz
+                                       lauscht -> 0, FAPI_ERR_TIMEOUT,
+                                       FAPI_ERROR (Name unbekannt)        */
+#define NPIPE_TRANSACT      5       /* CX = Handle, DX = struct fapi_nptrans:
+                                       Nachricht schreiben, Antwort lesen
+                                       (nur NP_MSG)                       */
+#define NPIPE_CALL          6       /* CX = Name, DX = struct fapi_npcall:
+                                       oeffnen, TRANSACT, schliessen      */
+#define NP_MSG              1       /* Nachrichtenbetrieb: jedes Schreiben
+                                       (bis 2046 Byte) ist eine Nachricht,
+                                       ein Lesen liefert hoechstens eine  */
+#define NPS_DISC            1       /* Zustand: angelegt/getrennt         */
+#define NPS_LISTEN          2       /* wartet auf einen Kunden            */
+#define NPS_CONN            3       /* verbunden                          */
+#define NPS_CLOSING         4       /* Gegenseite hat geschlossen         */
+struct fapi_nppeek {
+    unsigned short buf, n;          /* Puffer (eigenes DS), Groesse       */
+    unsigned short got;             /* -> kopiert (bleibt in der Pipe)    */
+    unsigned short avail;           /* -> Byte im Puffer der Pipe         */
+    unsigned short msg;             /* -> Rest der laufenden Nachricht    */
+    unsigned short state;           /* -> NPS_*                           */
+};
+struct fapi_nptrans {
+    unsigned short wbuf, wn;        /* Nachricht                          */
+    unsigned short rbuf, rn;        /* Puffer fuer die Antwort            */
+    unsigned short got;             /* -> Laenge der Antwort              */
+};
+struct fapi_npcall {
+    unsigned long  ms;              /* Frist, bis eine Instanz lauscht    */
+    struct fapi_nptrans t;
+};
+#define FAPI_THREAD         0x6B    /* Threads (6.5 Stufe 6, wie DosCreateThread/
+                                       DosExit/DosSuspendThread/
+                                       DosResumeThread von OS/2 1.x): BX =
+                                       THREAD_*. Ein Thread teilt mit seinem
+                                       Prozess LDT, Speicher, Handles,
+                                       Umgebung, Laufwerk und Verzeichnisse;
+                                       eigen sind Register, Stapel, 287 und
+                                       Kernelstapel. Signale (Strg+C,
+                                       SHUTDOWN) gehen an den ersten Thread.
+                                       Nummern wie DosProc (Taskplatz)    */
+#define THREAD_CREATE       0       /* CX = struct fapi_thread (eigenes DS)
+                                       -> Nummer des neuen Threads,
+                                       FAPI_ERR_FULL (kein Platz/Speicher),
+                                       FAPI_ERROR (Selektoren ungueltig,
+                                       DOS-Box) */
+#define THREAD_EXIT         1       /* CX = Rueckgabewert: diesen Thread
+                                       beenden; der erste Thread beendet
+                                       den ganzen Prozess (wie DosExit)  */
+#define THREAD_SELF         2       /* -> eigene Nummer                   */
+#define THREAD_STATE        3       /* CX = Nummer -> 0 beendet (oder nicht
+                                       dieser Prozess), 1 laeuft, 2 wartet
+                                       auf ein Kind, 3 wartet, 4 angehalten */
+#define THREAD_SUSPEND      4       /* CX = Nummer (anderer Thread desselben
+                                       Prozesses) -> 0, FAPI_ERR_INUSE
+                                       (wartet gerade oder steckt im Kernel
+                                       - spaeter nochmal) */
+#define THREAD_RESUME       5       /* CX = Nummer -> 0                   */
+#define FAPI_QUEUE          0x6C    /* Warteschlangen (6.5 Stufe 7, wie
+                                       DosCreateQueue/DosOpenQueue/
+                                       DosWriteQueue/DosReadQueue/
+                                       DosPeekQueue/DosPurgeQueue/
+                                       DosCloseQueue/DosQueryQueue von OS/2
+                                       1.x): BX = QUEUE_*, CX = struct
+                                       fapi_queue, DX = Name (CREATE/OPEN).
+                                       Nur der Prozess, der sie anlegt,
+                                       liest; andere schreiben. Ein Eintrag
+                                       traegt Kennwort, Laenge, Fernzeiger
+                                       (meist in ein gemeinsames Segment)
+                                       und Prioritaet - die Daten selbst
+                                       kopiert der Kernel nicht. 16 im
+                                       System, je 64 Eintraege */
+#define QUEUE_CREATE        0       /* order = QUE_FIFO/LIFO/PRIORITY -> hq;
+                                       FAPI_ERR_EXIST, FAPI_ERR_FULL       */
+#define QUEUE_OPEN          1       /* -> hq, pid = Besitzer               */
+#define QUEUE_WRITE         2       /* hq, request, len, data, prty ->
+                                       0, FAPI_ERR_FULL (Schlange voll)    */
+#define QUEUE_READ          3       /* hq, elem (0 = erster, sonst aus
+                                       PEEK), ms (0 = nicht warten,
+                                       FFFFFFFFh = ewig) -> request, len,
+                                       data, prty, pid; FAPI_ERR_AGAIN (leer),
+                                       FAPI_ERR_TIMEOUT, FAPI_ERR_INTR     */
+#define QUEUE_PEEK          4       /* wie READ, Eintrag bleibt; elem ->
+                                       Nummer des gezeigten (fuer den
+                                       naechsten PEEK bzw. READ)          */
+#define QUEUE_PURGE         5       /* hq: alle Eintraege weg              */
+#define QUEUE_CLOSE         6       /* hq (Besitzer: Schlange weg)         */
+#define QUEUE_QUERY         7       /* hq -> Zahl der Eintraege            */
+#define QUE_FIFO            0
+#define QUE_LIFO            1
+#define QUE_PRIORITY        2       /* hoechste prty (0-15) zuerst         */
+struct fapi_queue {
+    unsigned short hq;              /* Kennung                            */
+    unsigned short request;         /* Kennwort des Schreibers            */
+    unsigned short len;             /* Laenge der Daten                   */
+    unsigned long  data;            /* Fernzeiger                         */
+    unsigned char  prty;            /* 0-15                               */
+    unsigned char  order;           /* CREATE: QUE_*                      */
+    unsigned short pid;             /* READ/PEEK: Schreiber, OPEN: Besitzer */
+    unsigned short elem;            /* READ/PEEK                          */
+    unsigned long  ms;              /* READ/PEEK: Frist                   */
+};
+#define FAPI_PRTY           0x6D    /* Prioritaeten (6.5 Stufe 7, wie
+                                       DosSetPrty/DosGetPrty): BX = PRTY_SET
+                                       oder PRTY_GET, CX = struct
+                                       fapi_prty. Klassen: der Scheduler
+                                       nimmt immer zuerst die hoechste
+                                       Klasse, darin die hoechste Stufe;
+                                       wer 3 s nicht drankam, laeuft
+                                       einmal (wie MAXWAIT). DOS-Boxen
+                                       bleiben normal */
+#define PRTY_SET            0       /* scope, cls (0 = gleich), delta, id  */
+#define PRTY_GET            1       /* id -> (Klasse << 8) | Stufe         */
+#define PRTYS_PROCESS       0
+#define PRTYS_PROCESSTREE   1
+#define PRTYS_THREAD        2
+#define PRTYC_IDLE          1       /* nur wenn sonst niemand will        */
+#define PRTYC_REGULAR       2
+#define PRTYC_TIMECRITICAL  3
+struct fapi_prty {
+    unsigned char  scope, cls;
+    signed char    delta;           /* Stufe -31..31 dazu, Ergebnis 0..31  */
+    unsigned char  rsv;
+    unsigned short id;              /* Task/Thread, FFFFh = eigener        */
+};
+#define FAPI_TIMER          0x6E    /* Zeitgeber (6.5 Stufe 7, wie
+                                       DosTimerAsync/DosTimerStart/
+                                       DosTimerStop): BX = TIMER_*, CX =
+                                       struct fapi_timer. Bei Ablauf wird
+                                       die Systemsemaphore freigegeben
+                                       (vorher setzen, dann darauf warten).
+                                       Aufloesung 10 ms, 16 im System */
+#define TIMER_ASYNC         0       /* einmal nach ms -> ht               */
+#define TIMER_START         1       /* alle ms -> ht                       */
+#define TIMER_STOP          2       /* ht                                  */
+struct fapi_timer {
+    unsigned long  ms;
+    unsigned long  sem;             /* Systemsemaphore (\SEM\...)        */
+    unsigned short ht;              /* Kennung                            */
+};
+struct fapi_thread {
+    unsigned short ip, cs;          /* Einsprung; cs 0 = CS des Aufrufers */
+    unsigned short sp, ss;          /* Stapel (Ruecksprung auf ihm endet
+                                       den Thread nicht - THREAD_EXIT
+                                       rufen); ss 0 = ds                 */
+    unsigned short ds;              /* DS = ES beim Start, 0 = DS des
+                                       Aufrufers */
+};
 #define FAPI_ERR_NONET      0xFFF7  /* kein Netz (TCPIP.SYS oder Karte fehlt) */
 #define FAPI_ERR_TIMEOUT    0xFFF6  /* Frist abgelaufen (keine Antwort)  */
 #define NET_IFINFO          1       /* struct fapi_netif, ifc vorgeben ->
@@ -933,6 +1225,7 @@ struct fapi_fsinfo2 {
 #define FAPI_ERR_INUSE      0xFFFA  /* Datei ist geoeffnet / Verzeichnis in Benutzung */
 #define FAPI_ERR_NOTREADY   0xFFF9  /* Geraet nicht bereit (Drucker aus, Papierende) */
 #define FAPI_ERR_NOCON      0xFFF3  /* losgeloest (DETACH): keine Konsole */
+#define FAPI_ERR_INTR       0xFFF1  /* Warten abgebrochen: Signal steht an (5.6) */
 #define FAPI_ERR_FIRST      0xFFF0
 
 #define FAPI_VERSION        0x0532  /* 5.50 (Nebenversion dezimal) */

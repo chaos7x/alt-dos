@@ -271,6 +271,20 @@ unsigned __far cp_from_uni(unsigned u); /* fat.c: Unicode -> aktive Codepage */
 unsigned __far cp437_uni(unsigned c);   /* fat.c: CP437 -> Unicode          */
 extern volatile unsigned char kbd_switch_req, kbd_break_req, kbd_tm_req;
 
+/* 5.6: IPC aus 6.5 (KTEXT3) */
+unsigned __far sem_fapi(unsigned usel, unsigned a1, unsigned a2, unsigned a3);    /* sem.c */
+unsigned __far ipc7_fapi(unsigned fn, unsigned usel, unsigned a1, unsigned a2, unsigned a3); /* ipc7.c */
+void __far ipc7_end(int t);             /* Prozessende: Zeitgeber, Warteschlangen */
+void __far tmr_poll(void);              /* Zeitgeber faellig?             */
+void __far sem_task_end(int t);
+unsigned __far shr_fapi(unsigned usel, unsigned a1, unsigned a2, unsigned a3);    /* shrseg.c */
+void __far shr_unref(unsigned u);   /* 5.x: erste Einheit */
+unsigned __far np_fapi(unsigned usel, unsigned a1, unsigned a2, unsigned a3);     /* npipe.c */
+unsigned __far np_open(const char *buf);
+void __far np_close(unsigned first, unsigned side);
+unsigned __far np_rw(unsigned first, unsigned side, int wr, unsigned usel, unsigned off, unsigned n);
+void __far np_task_end(int t);
+
 #endif
 
 unsigned __far ufs_fapi(unsigned usel, unsigned a1, unsigned a2, unsigned a3);

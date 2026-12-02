@@ -22,9 +22,6 @@
 #include "../include/fapi_abi.h"
 #include "k2.h"                         /* KTEXT2, k2.h zuletzt           */
 
-unsigned k2_irq_restore(unsigned f);
-#pragma aux k2_irq_restore = "push ax" "popf" __parm [__ax] __value [__ax];
-#define irq_restore(f)  k2_irq_restore(f)
 #define ifs_share       0x80
 
 #define NUFS        4

@@ -25,17 +25,8 @@
 #include "../include/drv.h"
 #include "../include/net.h"
 
-/* LDT je Task: Eintrag 0 Code, 1 Daten/Stack, ab 2 per DosAllocSeg */
-#define NLDT_MAX    512             /* 5.6: LDT-Eintraege je Task (wie main) */
-#define NLDT_MIN    64              /* unter 3,5 MB RAM                    */
+#include "task.h"
 unsigned nldt = NLDT_MAX;           /* ldt_init: nach Speichergroesse      */
-#define NLDT        nldt
-/* LDTs aller Tasks am Stueck im Segment LDTD (ldt_init) */
-#define LDT(t, i)   ((struct desc __far *)MK_FP(LDTD, ((unsigned)(t) * NLDT + (i)) * 8))
-#define LDT_FIRST_FREE 2
-#define USEL(idx)   (((idx) << 3) | 4 | 3)  /* TI=1 (LDT), RPL 3          */
-#define UCODE       USEL(0)
-#define UDATA       USEL(1)
 
 #define UNITS(n)    ((unsigned)(((n) + MEM_UNIT - 1) / MEM_UNIT))
 
@@ -81,47 +72,13 @@ struct desc     gdt[NGDT];
 struct gate     idt[48];
 unsigned short  gdtr[3], idtr[3];
 
-#define T_FREE  0
+/* T_FREE steht in task.h */
 #define T_READY 1           /* laeuft oder schlaeft bis 'wake'           */
 #define T_WAIT  2           /* wartet auf das Ende eines Kindprogramms   */
 #define T_BLOCK 3           /* schlaeft in einem Treiber (DevHlp ProcBlock) */
 
-struct task {
-    unsigned char state;
-    unsigned long wake;
-    int           session;
-    int           parent;   /* -1: Sitzungsinhaber                       */
-    char          name[13];                       /* fuer die Titelzeile   */
-    char          args[FAPI_ARGLEN];
-    unsigned char drive;                          /* aktuelles Laufwerk    */
-    char          cwd[IFS_PATHLEN];               /* "" = Stamm, "\DOS"   */
-    unsigned      img_unit, img_cnt;        /* Datensegment (V1: alles)  */
-    unsigned      code_unit, code_cnt;      /* V2: Codesegment, geteilt  */
-    unsigned long code_key, code_fsize;     /* gleiches Programm?        */
-    unsigned      sig_tramp, sig_mask;          /* DosSetSigHandler      */
-    unsigned char std[3];                       /* Eintraege fuer Handle 0-2 */
-    unsigned char bg;                           /* EXEC_BG: weckt/schliesst nichts */
-    unsigned char lfn;                          /* FX_FLAG_LONGNAMES         */
-    unsigned char sig_pending, in_sig;
-    unsigned short sig_save[15];                /* Rahmen + AX waehrend des Handlers */
-    unsigned char rc;                           /* Rueckgabewert (DosExit)  */
-    unsigned char ab;                           /* abgebrochen (Strg+C, Ausnahme) */
-    unsigned char child_rc;                     /* des zuletzt beendeten Kindes */
-    unsigned char child_ab;                     /* ... und ob abgebrochen   */
-    unsigned long cpu;                          /* Rechenzeit in Takten (PS/TOP) */
-    unsigned long born;                         /* Startzeit in Takten      */
-    unsigned char hold;                         /* haelt SHUTDOWN auf (fragt) */
-    unsigned char want_lock;                    /* braucht die Kernelsperre zurueck */
-    unsigned char lock_depth;                   /* ihre Tiefe beim Abgeben  */
-    unsigned char kwait;                        /* wartet in KbdCharIn      */
-    volatile unsigned char block_rc;            /* ProcBlock: 0 geweckt, 1 Frist */
-    unsigned long block_id;                     /* ProcBlock: Ereignis       */
-    unsigned long block_until;                  /* ProcBlock: Frist, 0 = keine */
-    unsigned char code_gone;                    /* Code verworfen (5.4)     */
-    unsigned char nocon;                        /* EXEC_DETACH: ohne Konsole (erbt) */
-};
 
-static struct task    task[NTASK];
+struct task           task[NTASK];   /* auch ipc7.c, shrseg.c (task.h) */
 /* rc/ab und child_rc/child_ab als ein Wort (spart Code im ersten Segment) */
 #define RCAB(t)     (*(unsigned short *)&task[t].rc)
 #define CRCAB(t)    (*(unsigned short *)&task[t].child_rc)
@@ -135,30 +92,7 @@ int                   current = -1;   /* auch fat.c (Unicode-Gedaechtnis) */
 
 /* Tabelle der offenen Dateien: eigenes Kernelsegment, Groesse aus FILES=
    (wie MS-DOS: fuer alle Programme zusammen) */
-struct ofile {
-    signed char     owner;  /* Task, die das Handle hat, oder -1         */
-    unsigned char   refs;   /* Verweise (Handle + Standard-Handles), 0 = frei */
-    unsigned char   kind;   /* OF_*                                      */
-    unsigned char   pipe;   /* OF_PRD/OF_PWR: Nummer der Pipe            */
-    struct ifs_file f;
-    unsigned long   pos;
-    char            path[IFS_PATHLEN];  /* kanonisch, fuer "in Benutzung" */
-};
-#define OF_FILE 0
-#define OF_PRD  1           /* Leseende einer Pipe                      */
-#define OF_PWR  2           /* Schreibende einer Pipe                   */
-#define OF_CON  3           /* Konsole (Tastatur/Bildschirm der Sitzung) */
-#define DASD_DISK 1         /* OF_DASD mit f.attr = DASD_DISK: ganze Platte,
-                               f.drive = Blockgeraet (DosOpenDisk)      */
-#define OF_DASD 5           /* Laufwerk als Ganzes (f.drive), pipe = gesperrt;
-                               4 markiert eine schon geschlossene Datei      */
-#define OF_LPT  6           /* Drucker PRN/LPT1-3 (f.drive = 0-2)        */
-#define OF_NUL  7           /* NUL                                      */
-#define OF_COM  8           /* COM1-4/AUX (f.drive = 0-3)               */
-#define OF_SOCK 9           /* Socket (TCPIP.SYS), f.first = Nummer im Stapel */
-#define HBASE   3           /* Handles 0-2: Standard, ab 3: eigene Dateien */
-#define CONS    0           /* Eintrag 0 ist die Konsole                */
-static struct ofile __far *files;
+struct ofile __far *files;          /* auch task.h */
 static unsigned nfiles = 20;            /* FILES=, Vorgabe 20            */
 #define NFILE nfiles
 
@@ -663,12 +597,13 @@ static unsigned seg_free(int t, unsigned sel)
         return FAPI_ERROR;
     if (seg_drop_sw(t, idx))                    /* ausgelagert (5.4)     */
         return 0;
+    start = (d->base_lo >> 8) | ((unsigned)d->base_hi << 8);
     if (d->rsv & D_ALIAS) {
         d->rsv = 0;
         d->access = 0;
+        shr_unref(start);                       /* gemeinsames Segment?  */
         return 0;
     }
-    start = (d->base_lo >> 8) | ((unsigned)d->base_hi << 8);
     units = (d->limit >> 8) + 1;
     mem_free(start, units);
     alloc_units -= units;
@@ -2092,6 +2027,7 @@ static int task_create(const char *cmd, int session, int parent, int from)
     task[t].sig_tramp = task[t].sig_mask = 0;
     task[t].sig_pending = task[t].in_sig = 0;
     task[t].bg = 0;
+    task[t].prty = from >= 0 ? task[from].prty : (unsigned char)(PRTYC_REGULAR << 5);
     RCAB(t) = 0;
     CRCAB(t) = 0;
     task[t].cpu = 0;
@@ -2122,6 +2058,9 @@ static void task_end(int t)
         rb_free();
     aud_task_end(t);
     ufs_task_end(t);
+    sem_task_end(t);                        /* Semaphoren freigeben (5.6) */
+    ipc7_end(t);                            /* Zeitgeber, Warteschlangen  */
+    np_task_end(t);                         /* Named Pipes               */
     for (idx = LDT_FIRST_FREE; idx < NLDT; idx++)
         if (LDT(t, idx)->access != 0)
             seg_free(t, USEL(idx));
@@ -2394,6 +2333,7 @@ static void sched(int keep)
         now = get_ticks();
         fd_tick();                      /* Diskettenmotoren aus          */
         net_poll();                     /* Netz: Nachlauf des Stapels    */
+        tmr_poll();                     /* Zeitgeber (ipc7.c, 5.6)       */
         vio_flush();                    /* Programm wartet: Bild zeigen  */
         vio_status();
         any = 0;
@@ -2668,6 +2608,8 @@ static void of_release(int k)
         }
     } else if (o->kind == OF_SOCK)
         net_sclose((unsigned)o->f.first);   /* Socket im Stapel schliessen */
+    else if (o->kind == OF_NPIPE)
+        np_close((unsigned)o->f.first, o->pipe);
     else if (o->kind == OF_LPT && ufs_lpt(o->f.drive))
         ufs_lpt_close(o->f.drive, k + 1);   /* Netzdrucker: Auftrag zu   */
     else if ((o->kind == OF_PRD && !files[pipes[o->pipe].wr].refs) ||
@@ -3133,12 +3075,15 @@ static int fapi_nolock(unsigned fn, unsigned a1)
     case FAPI_VIOSETPAGE: case FAPI_AUDIO:     /* Ton wartet auf die Karte */
     case FAPI_QTICKS: case FAPI_NET: case FAPI_UFS:          /* Netz: eigene Sperren  */
     case FAPI_RANDOM:
+    case FAPI_SEM: case FAPI_NPIPE:             /* 5.6: IPC aus 6.5      */
+    case FAPI_QUEUE: case FAPI_PRTY: case FAPI_TIMER: case FAPI_THREAD:
         return 1;
     case FAPI_READ:
     case FAPI_WRITE:
         k = h2e(a1);
         return k >= 0 && (files[k].kind == OF_CON || files[k].kind == OF_PRD ||
-                          files[k].kind == OF_PWR || files[k].kind == OF_SOCK);
+                          files[k].kind == OF_PWR || files[k].kind == OF_SOCK ||
+                          files[k].kind == OF_NPIPE);
     }
     return 0;
 }
@@ -3316,8 +3261,11 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         return 0;
 
     case FAPI_OPEN:
-        if (user_str(usel, a1, buf, sizeof(buf)) ||
-            resolve(current, buf, &d, canon))
+        if (user_str(usel, a1, buf, sizeof(buf)))
+            return FAPI_ERROR;
+        if ((buf[0] == '\\' || buf[0] == '/') && (t = (int)np_open(buf)) != (int)0xFFFE)
+            return (unsigned)t;                 /* \PIPE\name (npipe.c)  */
+        if (resolve(current, buf, &d, canon))
             return FAPI_ERROR;
         if ((t = dev_name(canon)) != 0)
             return dev_open(t);
@@ -3400,6 +3348,8 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
             return t < 0 ? FAPI_ERR_NOTREADY : (unsigned)t;
         case OF_SOCK:
             return net_srw((unsigned)files[k].f.first, 1, usel, a2, a3);
+        case OF_NPIPE:
+            return np_rw((unsigned)files[k].f.first, files[k].pipe, 1, usel, a2, a3);
         }
         t = ifs_write(&files[k].f, files[k].pos, usel, a2, a3);
         if (t < 0)
@@ -3682,6 +3632,8 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
             return (unsigned)com_io(k, usel, a2, a3, 0);
         case OF_SOCK:
             return net_srw((unsigned)files[k].f.first, 0, usel, a2, a3);
+        case OF_NPIPE:
+            return np_rw((unsigned)files[k].f.first, files[k].pipe, 0, usel, a2, a3);
         }
         t = ifs_read(&files[k].f, files[k].pos, usel, a2, a3);
         if (t < 0)
@@ -3711,6 +3663,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
             return FAPI_ERROR;
         return files[k].kind == OF_CON ? HT_CONSOLE :
                files[k].kind == OF_FILE ? HT_FILE :
+               files[k].kind == OF_NPIPE ? HT_PIPE :
                files[k].kind >= OF_LPT ? HT_DEVICE :
                files[k].kind == OF_DASD ? HT_DRIVE : HT_PIPE;
 
@@ -3851,6 +3804,26 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
 
     case FAPI_UFS:                              /* NET USE (ufs.c)       */
         return ufs_fapi(usel, a1, a2, a3);
+
+    case FAPI_SEM:                              /* 5.6: IPC aus 6.5      */
+        return sem_fapi(usel, a1, a2, a3);
+    case FAPI_SHRSEG:
+        return shr_fapi(usel, a1, a2, a3);
+    case FAPI_NPIPE:
+        return np_fapi(usel, a1, a2, a3);
+    case FAPI_QUEUE: case FAPI_PRTY: case FAPI_TIMER:
+        return ipc7_fapi(fn, usel, a1, a2, a3);
+    case FAPI_THREAD:                           /* 5.x: ein Thread je Task */
+        if (a1 == THREAD_SELF)
+            return (unsigned)current;
+        if (a1 == THREAD_STATE)
+            return a2 < NTASK && task[a2].state != T_FREE ? (a2 == (unsigned)current ? 1 : 3) : 0;
+        if (a1 == THREAD_EXIT && current >= 0) {
+            task[current].rc = (unsigned char)a2;
+            task_end(current);
+            schedule_next();
+        }
+        return FAPI_ERROR;
 
     case FAPI_RANDOM:                           /* Pool aus start.asm     */
         if (a2 > 34)
@@ -6759,4 +6732,49 @@ void kmain(void)
 
     load_tr(TSS_K);
     schedule_next();                /* kehrt nie zurueck                 */
+}
+
+/* ---- 5.6: Hilfen fuer die IPC-Module aus 6.5 (KTEXT3) -------------------- */
+unsigned __far kf_sig_waiting(void)
+{
+    return current >= 0 && (task[current].sig_pending & task[current].sig_mask) != 0;
+}
+unsigned __far kf_seg_alloc(int t, unsigned size) { return seg_alloc(t, size); }
+/* gemeinsame Segmente (shrseg.c): Alias-Eintrag im Task t; Speicher frei */
+unsigned __far kf_seg_alias(int t, unsigned long base, unsigned limit)
+{
+    unsigned idx;
+    for (idx = LDT_FIRST_FREE; idx < NLDT; idx++)
+        if (LDT(t, idx)->access == 0)
+            break;
+    if (idx == NLDT)
+        return FAPI_ERROR;
+    put_desc(LDT(t, idx), base, limit, ACC_UDATA);
+    LDT(t, idx)->rsv |= D_ALIAS;
+    return USEL(idx);
+}
+void __far kf_shr_memfree(unsigned u, unsigned units)
+{
+    mem_free(u, units);
+    alloc_units -= units;
+}
+/* Named Pipes (npipe.c): Eintrag anlegen -> Handle; Handle -> Kennung */
+unsigned __far kf_np_new(unsigned first, unsigned side)
+{
+    int k = of_alloc();
+    if (k < 0)
+        return 0xFFFF;
+    files[k].kind = OF_NPIPE;
+    files[k].pipe = (unsigned char)side;
+    files[k].f.first = first;
+    return k + HBASE;
+}
+int __far kf_np_get(unsigned h, unsigned *first, unsigned *side)
+{
+    int k = current >= 0 ? h2e(h) : -1;
+    if (k < 0 || files[k].kind != OF_NPIPE)
+        return 0;
+    *first = (unsigned)files[k].f.first;
+    *side = files[k].pipe;
+    return 1;
 }

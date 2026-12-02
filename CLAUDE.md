@@ -509,6 +509,26 @@ Zweige anlegen und löschen geht aus der Umgebung (seit 13.11.2026).
 
 ## Aktueller Stand: AT-DOS 5.5 fertig (Zweig 5.5, Release v5.5), Weiterarbeit in 5.x
 
+5.6 in Arbeit (Auftrag des Nutzers, 01.12.2026: Rückport aus 6.5 mit
+Win16 und GUI; er nimmt auf dem 286 eine ET4000 oder Cirrus). Schritt 1
+(aa5437b): drittes Codesegment KTEXT3 (KCODE3 270h), LDTs aller Tasks
+am Stück im Segment LDTD (512 Einträge, unter 3,5 MB 64), Merker D_ALIAS.
+Schritt 2 IPC (02.12.2026): `kernel/sem.c`, `shrseg.c`, `npipe.c`,
+`ipc7.c` aus main in KTEXT3 (K3MODS), `kernel/task.h` wie auf main
+(`PR(t)` = t – ein Thread je Task, THREAD_CREATE -> FAPI_ERROR, SELF/
+STATE/EXIT gehen), Speicher in 256-Byte-Einheiten statt Seiten (shrseg
+`PG_LIN(u)` = u << 8, Deskriptorbasis 24 Bit; sem.c RAM-Semaphore mit
+Basis | 80000000h), Thunks kf_* am Ende von kernel.c, QHANDTYPE meldet
+OF_NPIPE als Pipe. Lehre: k2.h hatte kein Inline-`irq_restore` – sem.c/
+ipc7.c riefen es nah aus KTEXT3 ins erste Segment (Kernel-Panik #UD beim
+Start); vor jedem Commit nahe Fremdaufrufe der K2/K3-Module prüfen (wdis,
+`E8` auf Namen, die nicht im Objekt stehen). IPCTEST überspringt die
+Thread-Teile, wenn DosCreateThread scheitert (gleiche Quelle auf main).
+Geprüft QEMU isapc 4 MB und 86Box SCAT (286): SEMTEST, SHRTEST S/C,
+NPTEST S/C, IPCTEST alles in Ordnung. Erstes Codesegment 65.298 Byte
+(222 frei!). Nächste Schritte: NE-Lader/FAPI 66h/DosLoadModule, GUI,
+Version 5.6 und Zweig, 256-Farben-Treiber ET4000/Cirrus.
+
 SMB ohne Signatur für den 286 (Frage/Wunsch des Nutzers, 22.11.2026):
 SMBCLI `-m SMB2` bietet nur 2.0.2/2.1 an (NEGOTIATE ohne Kontexte, 40
 Byte) – dann signiert es nur, wenn der Server es verlangt; bei SMB 3
