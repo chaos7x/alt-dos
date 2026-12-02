@@ -28,6 +28,7 @@
 #define A_HI    0x1E                    /* gelb auf blau                */
 #define A_BAR   0x70                    /* Statuszeile                  */
 #define K_F3    0x3D00
+#define K_F5    0x3F00
 
 static char args[FAPI_ARGLEN], path[FAPI_PATHLEN], to[FAPI_PATHLEN], cs[FAPI_PATHLEN];
 static char ln[81], nb[12], idb[64];
@@ -221,14 +222,65 @@ static unsigned run(const char *name, const char *a)
     return DosQChildRC();
 }
 
+/* erste Festplatte ohne Laufwerk (leer, keine Partition) -> Nummer,
+   sonst -1. Gemeldet vom Nutzer: eine frisch angelegte Platte neben einer
+   schon eingerichteten wurde stillschweigend uebergangen - Setup nahm das
+   vorhandene Laufwerk */
+static int empty_disk(unsigned long *mb)
+{
+    static struct fapi_diskinfo di;
+    unsigned i;
+    for (i = 0; i < 8; i++) {
+        if (DosDiskInfo(i, &di))
+            break;
+        if (di.bsize == 512 && di.sectors && !di.nvol) {
+            *mb = di.sectors >> 11;
+            return (int)i;
+        }
+    }
+    return -1;
+}
+
 /* Ziellaufwerk finden, bei Bedarf FDISK/FORMAT -> dst */
 static void find_target(void)
 {
     static char a[20];
+    static char t[80];
     unsigned d, n;
+    unsigned long mb;
+    int e, skip_empty = 0;
     for (;;) {
         for (d = 2; d < 26 && !is_target(d); d++)
             ;
+        if (d < 26 && !skip_empty && (e = empty_disk(&mb)) >= 0) {
+            screen("EINGABE=FDISK starten  F5=Ohne diese Platte weiter  F3=Setup beenden");
+            t[0] = 0;
+            scat(t, "Festplatte ", sizeof(t));
+            scat(t, ns((unsigned long)e + 1), sizeof(t));
+            scat(t, " (", sizeof(t));
+            scat(t, ns(mb), sizeof(t));
+            scat(t, " MB) ist noch leer - ohne Partition.", sizeof(t));
+            at(5, 4, t);
+            at(7, 4, "Soll AT-DOS darauf eingerichtet werden, legen Sie mit FDISK eine");
+            at(8, 4, "Partition an (Men\x81punkt 1; bei mehreren Platten erst mit Punkt 5");
+            at(9, 4, "die Platte w\x84hlen). Danach startet der Computer neu; lassen Sie");
+            at(10, 4, "die Setup-Diskette 1 im Laufwerk, Setup macht dann weiter.");
+            at(12, 4, "Mit F5 nimmt Setup ein schon vorhandenes Laufwerk.");
+            for (;;) {
+                n = key();
+                if (n == 13) {
+                    run("FDISK.EXE", "");
+                    break;
+                }
+                if (n == K_F5) {
+                    skip_empty = 1;
+                    break;
+                }
+                if (n == K_F3)
+                    leave();
+            }
+            continue;
+        }
         if (d == 26) {
             static struct fapi_diskinfo di;
             if (DosDiskInfo(0, &di)) {
