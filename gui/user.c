@@ -1386,13 +1386,12 @@ static void key_event(WORD k)
         post_msg(h, WM_SYSCHAR, ch, lp);
     if (!ext && ch && !(sh & KBDSHIFT_ALT)) {
         BYTE a = ch;
-        /* CP850-Eingabe -> ANSI fuer Win16 (nur Umlaute/ss) */
-        switch (a) {
-        case 0x84: a = 0xE4; break; case 0x94: a = 0xF6; break;
-        case 0x81: a = 0xFC; break; case 0x8E: a = 0xC4; break;
-        case 0x99: a = 0xD6; break; case 0x9A: a = 0xDC; break;
-        case 0xE1: a = 0xDF; break;
-        }
+        /* OEM-Eingabe -> ANSI fuer Win16 (ganze Tabelle, nicht nur
+           Umlaute: Umschalt+^ = Grad); Paragraph und Absatzzeichen
+           liefert der Kernel wie DOS als 15h/14h */
+        if ((a == 0x15 || a == 0x14) && !(sh & KBDSHIFT_CTRL))
+            a = a == 0x15 ? 0xA7 : 0xB6;
+        else if (a >= 0x80) a = oem2ansi(a);
         post_msg(h, WM_CHAR, a, lp);
     }
     post_msg(h, (sh & KBDSHIFT_ALT) || vk == 0x79 ? 0x0105 : WM_KEYUP, vk, lp | 0xC0000000UL);
