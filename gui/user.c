@@ -853,6 +853,13 @@ BOOL user_get_msg(MSG FAR *m, HWND filt, WORD lo, WORD hi, int remove, int wait)
                 k->qh = (k->qh + 1) % NQ;
             if (m->message >= 0x0100 && m->message <= 0x0108)
                 kmsg_lp = m->lParam;
+            else if (m->message >= 0x0200 && m->message <= 0x0209) {
+                /* Maus: Umschalttasten jetzt (Ziehen mit Strg/Umschalt) */
+                WORD sh = fapi_call(FAPI_KBDSHIFT, 0, 0, 0);
+                kmsg_lp = (sh & KBDSHIFT_SHIFT ? 0x02000000UL : 0) |
+                          (sh & KBDSHIFT_CTRL ? 0x04000000UL : 0) |
+                          (sh & KBDSHIFT_ALT ? 0x20000000UL : 0);
+            }
             return m->message != WM_QUIT;
         }
         if (k->quit) {

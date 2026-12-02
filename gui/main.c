@@ -203,6 +203,7 @@ void gui_main(void)
     char *p, *q;
     int any, t;
     gui_ds = SELOF((void FAR *)&gui_ds);
+    fapi_call(FAPI_SETSIGHANDLER, 0, SIG_IGNORE | SIG_BREAK, 0);  /* Strg+C = Taste */
     {
         static char tv[4];
         if (!FAPI_FAILED(DosGetEnv("GUITRACE", tv, sizeof(tv))) && (tv[0] == '1' || tv[0] == '2'))

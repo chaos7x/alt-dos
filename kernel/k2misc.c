@@ -201,6 +201,20 @@ void __far proc_fill(int t, struct fapi_proc __far *pi, int info2,
 extern signed char pfs_drive;           /* procfs.c, -1 = aus          */
 extern unsigned kptext_size;            /* start.asm: PROCFS vorn in ITEXT */
 unsigned kinit_pg;                      /* Seiten von ITEXT, frei      */
+/* Strg+C als gewoehnliche Taste? Ja, wenn ein Task der Vordergrund-
+   Sitzung es ignoriert (FAPI_SETSIGHANDLER ohne Weiche mit SIG_IGNORE,
+   so die GUI und ihre Programme: dort heisst Strg+C Kopieren). Aus dem
+   Tastatur-Interrupt (kbd.c), nur lesen. */
+int __far ctrlc_key(void)
+{
+    int s = vio_fg(), t;
+    for (t = 0; t < NTASK; t++)
+        if (task[t].state != T_FREE && task[t].session == s &&
+            (task[t].sig_mask & SIG_BREAK) && !task[t].sig_tramp)
+            return 1;
+    return 0;
+}
+
 #pragma code_seg("ITEXT", "CODE")
 static const char __based(__segname("IDATA")) km_3[] = "360 KB";
 static const char __based(__segname("IDATA")) km_4[] = "720 KB";
@@ -361,3 +375,4 @@ void __far list_drives(int fd_ok, int boot_session)
         kf_vio_kputs(boot_session, msg);
     }
 }
+
