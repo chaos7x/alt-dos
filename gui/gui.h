@@ -335,6 +335,7 @@ short API SetROP2(HDC h, short r);
 short API SetBkMode(HDC h, short m);
 short API MessageBox(HWND owner, LPCSTR text, LPCSTR cap, WORD type);
 BYTE  ansi2oem(BYTE c);
+BYTE  oem2ansi(BYTE c);
 
 WORD API GetWindowsDirectory(LPSTR buf, WORD n);
 short API GetPrivateProfileString(LPCSTR sec, LPCSTR key, LPCSTR def,

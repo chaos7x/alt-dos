@@ -233,8 +233,12 @@ Geprüft in QEMU: Uhr läuft sekundengenau weiter, Rechner 12+30=42, −7=35,
 /3=11,666666666666, Systeminfo mit allen Zeilen.
 Rechner danach: 3+4*5 = 23, (3+4)*5 = 35, 200+10% = 220, Wurzel 2 =
 1,414213562373, 2 x^y 10 = 1.024, MS zeigt „M“, mit „Punkt vor Strich“
-aus 3+4*5 = 35. Offen: ^ über die deutsche Tastatur (Tottaste) kommt in
-der Oberfläche nicht an – Knopf x^y benutzen.
+aus 3+4*5 = 35. Die Meldung „^ über die deutsche Tastatur kommt nicht an“
+war ein Testfehler (QEMU-`sendkey grave` statt `grave_accent`); ^ kommt
+an. Dabei behoben (02.12.2026): die Tastatur setzte nur Umlaute und ß von
+OEM nach ANSI um – Umschalt+^ ergab ø statt °. Jetzt die ganze Tabelle
+(`oem2ansi`, misc.c), § und ¶ (15h/14h vom Kernel) außer mit Strg;
+geprüft in QEMU (^ ° § ² ä ö ü ß in Notizen, 2^10 im Rechner).
 
 ## Behoben beim Rückport nach 5.6 (02.12.2026)
 

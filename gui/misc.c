@@ -8,7 +8,7 @@
 
 extern const BYTE a2o[128];
 
-static BYTE oem2ansi(BYTE c)
+BYTE oem2ansi(BYTE c)
 {
     WORD i;
     if (c < 0x80)
