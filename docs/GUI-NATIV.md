@@ -216,13 +216,25 @@ unter neben die Datei.
 - RECHNER: Zahlen als 36 Dezimalziffern, 12 hinter dem Komma (Addition,
   Subtraktion, Multiplikation mit Rundung, Division Stelle für Stelle) –
   kein Gleitkomma, weil Programme kein Laufzeitsystem haben und nicht
-  jeder Rechner einen Koprozessor. Tasten: Ziffern, + - * /, Eingabe/=,
-  Esc = C, Entf = CE, Rücktaste, Komma oder Punkt.
+  jeder Rechner einen Koprozessor. Seit dem Test von 6.5 (Nutzer: „3+4 *5
+  = 35 im Rechner“) Punkt vor Strich über zwei Stapel (Werte/Operatoren,
+  `reduce` nach Vorrang, Potenz rechtsbündig), Klammern; Optionen/„Punkt
+  vor Strich“ aus = Schritt für Schritt wie der Windows-Rechner (alle
+  Operatoren gleich stark). Dazu x^y (ganzzahliger Exponent, Quadrieren
+  und Multiplizieren), Wurzel (Heron), 1/x, Prozent wie Windows (a + b %
+  = b % von a), Speicher MC/MR/MS/M+ (Anzeige „M“), Kopieren/Einfügen
+  über die Zwischenablage (Einfügen wie getippt). Tasten: Ziffern, + - * /
+  ^ ( ), Eingabe/=, Esc = C, Entf = CE, Rücktaste, Komma oder Punkt,
+  % , @ Wurzel, R 1/x, F9 Vorzeichen, Strg+L/R/M/P Speicher.
 - SYSINFO: DosGetVersion, DosSysInfo, DosMemInfo, DosProc (Programme,
   Laufzeit aus `now`), DosFreeSpaceKB.
 
 Geprüft in QEMU: Uhr läuft sekundengenau weiter, Rechner 12+30=42, −7=35,
 /3=11,666666666666, Systeminfo mit allen Zeilen.
+Rechner danach: 3+4*5 = 23, (3+4)*5 = 35, 200+10% = 220, Wurzel 2 =
+1,414213562373, 2 x^y 10 = 1.024, MS zeigt „M“, mit „Punkt vor Strich“
+aus 3+4*5 = 35. Offen: ^ über die deutsche Tastatur (Tottaste) kommt in
+der Oberfläche nicht an – Knopf x^y benutzen.
 
 ## Grenzen
 
