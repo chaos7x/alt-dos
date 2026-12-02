@@ -935,6 +935,18 @@ struct fapi_proc2 {
     unsigned long  now;             /* Takte seit dem Systemstart       */
 };
 #define PROC_INFO2          2
+/* PROC_INFO3 (3, 6.5/5.6 MEM /C): wie PROC_INFO2, dahinter der Speicher
+   des Programms (nur die vorhandenen Segmente seiner LDT) */
+struct fapi_proc3 {
+    struct fapi_proc2 p2;
+    unsigned long  code_kb;         /* Code (bei geteiltem Code: ganz)  */
+    unsigned long  data_kb;         /* Daten und Stapel                 */
+    unsigned long  alloc_kb;        /* DosAllocSeg                      */
+    unsigned short nseg;            /* Segmente in der LDT              */
+    unsigned char  shared;          /* Code mit n anderen Tasks geteilt */
+    unsigned char  rsv;
+};
+#define PROC_INFO3          3
 #define PROC_SELF           1       /* der aufrufende Task              */
 #define PROC_PROT           2       /* nicht beendbar                   */
 struct fapi_sysinfo {
@@ -1264,8 +1276,22 @@ struct fapi_meminfo {               /* alle Angaben in KB               */
     unsigned long  box_kb;
     unsigned long  swap_kb;         /* 5.x/6.1 (CX >= 30): Auslagerungs- */
     unsigned long  swapped_kb;      /* datei und davon belegt           */
+    /* 6.5/5.6 (CX >= MEMINFO_V65): woraus "belegt" besteht (MEM) */
+    unsigned long  drv_kb;          /* Treiber und Dateisysteme (Abbild
+                                       und ihre Kernelsegmente)         */
+    unsigned long  ktab_kb;         /* Kernel-Tabellen (Kernelsegmente: Dateien,
+                                       Pfade, Umgebung, Cache-Verwaltung ...) */
+    unsigned long  task_kb;         /* Taskverwaltung (Taskbereich, LDT,
+                                       Kernelstapel, DMA-Puffer, Kontext) */
+    unsigned long  ses_kb;          /* Sitzungen (Bildschirmpuffer, Grafik) */
+    unsigned long  pgt_kb;          /* Seitentabellen, Belegungs-Bitmap */
+    unsigned long  dll_kb;          /* DLLs (NE), in apps_kb enthalten  */
+    unsigned long  shr_kb;          /* gemeinsame Segmente (DosAllocShrSeg) */
+    unsigned short conv_kb;         /* unter 640 KB vorhanden ...       */
+    unsigned short conv_free_kb;    /* ... und davon frei               */
 };
 #define MEMINFO_V60  18
+#define MEMINFO_V65  62             /* dazu drv_kb ... conv_free_kb (MEM) */
 #define MEMINFO_V61  30             /* dazu swap_kb, swapped_kb (wie 6.1) */
 
 struct fapi_dirent {                /* DosFindEntry                     */

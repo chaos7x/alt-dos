@@ -617,7 +617,7 @@ zurück nach dem Vorbild von GNU less (Bild/Pfeile, `g G`, `123g`, `/` `?`
 Pipe), **GREP** sucht mit regulären Ausdrücken nach dem
 Vorbild von GNU grep (`-i -v -n -c -l -h -H -r -s -E`, `. * + ? ^ $ [..] |`,
 Platzhalter in Dateinamen, erkennt Binärdateien), **MORE** blättert seitenweise, **FIND** sucht
-Text (`/V /C /N /I`, wie MS-DOS), **MEM** zeigt den Arbeitsspeicher als Tabelle wie das MEM von FreeDOS (`/C` ohne Platten-Cache; in der Box gilt das FreeDOS-MEM aus `\DOS\MDOS`), **TASKA**
+Text (`/V /C /N /I`, wie MS-DOS), **MEM** zeigt den Arbeitsspeicher als Tabelle wie das MEM von FreeDOS, aufgeschlüsselt nach Kernel, Kernel-Tabellen, Treibern und Dateisystemen, Taskverwaltung, Sitzungen, Seitentabellen, Programmen, DLLs, AllocSeg, gemeinsamen Segmenten, Platten-Cache und DOS-Boxen, dazu konventionell/erweitert und die Auslagerungsdatei; `/C` listet wie MS-DOS die Programme mit Code, Daten und AllocSeg (geteilter Code mit `*`), `/P` hält nach jeder Bildschirmseite an (6.5/5.6; vorher war `/C` „ohne Platten-Cache“; in der Box gilt das FreeDOS-MEM aus `\DOS\MDOS`), **TASKA**
 zählt und gibt per `DosYield()` ab (schön mit `START TASKA` im Hintergrund),
 **TASKB** fordert zehn Segmente zu 64 KB an, prüft sie, gibt die Hälfte frei
 und überlässt den Rest dem Kernel, **TASKC** versucht direkt nach B800:0000 zu
@@ -668,7 +668,7 @@ selbst nur 8.3 kennt.
 | 2  | DosYield        | –                               |
 | 3  | DosExit         | BX = Rückgabewert 0–255 (ERRORLEVEL); `main` ohne DosExit liefert 0 |
 | 4  | DosSleep        | BX = Millisekunden              |
-| 5  | DosMemInfo      | BX = `struct fapi_meminfo` (KB) |
+| 5  | DosMemInfo      | BX = `struct fapi_meminfo` (KB) Ab 6.5/5.6 mit CX ≥ 62 (`MEMINFO_V65`) dazu die Gruppen `drv_kb`, `ktab_kb`, `task_kb`, `ses_kb`, `pgt_kb`, `dll_kb`, `shr_kb` und `conv_kb`/`conv_free_kb` (der Kernel zählt sie beim Aufruf aus seinen Tabellen; MEM zeigt den Rest). |
 | 6  | DosAllocSeg     | BX = Größe, 0 = 64 KB → AX = Selektor |
 | 7  | DosFreeSeg      | BX = Selektor                   |
 | 8  | KbdCharIn       | → AX = Zeichen \| Scancode<<8   |
@@ -739,7 +739,7 @@ selbst nur 8.3 kennt.
 | 76 | DosQJoin        | BX = Laufwerk, CX = Puffer → "C:\CDROM" oder FAPI_ERROR |
 | 77 | DosCacheInfo    | BX = struct fapi_cacheinfo, CX = Größe (0 = alte Form ohne min/max) → Größe des Platten-Caches (KB), Frist für verzögertes Schreiben (s), Treffer/Fehltreffer, ungeschriebene Blöcke |
 | 79 | Aud*            | Ton (FAPI_AUDIO), BX = Unterfunktion: AudOpen (CX = struct fapi_audfmt: Rate, Kanäle, Bits), AudWrite (CX = Puffer, DX = Länge, wartet auf Platz), AudDrain, AudClose, AudMixer (CX = Regler, DX = 0–100 oder FFFFh), AudInfo (Name der Karte), AudCaps, FmOpen/FmWrite (OPL-Register direkt)/FmClose, MidiOpen/MidiWrite (rohe MIDI-Bytes)/MidiClose, AUD_BLASTER (14, 5.5: Einstellungen der Karte als BLASTER-Text für die Kompatibilitätsbox). Zu hören ist das Programm der Vordergrund-Sitzung, sonst das zuletzt geöffnete; die anderen laufen stumm im Echtzeittempo weiter |
-| 84 | DosProc         | Taskmanager (wie 6.0): BX = PROC_INFO (CX = Platz, DX = struct fapi_proc: Zustand, Sitzung, Aufrufer, Größe, Name, Befehlszeile) oder PROC_KILL (beenden wie Strg+C; nicht der Aufrufer, seine Aufrufer und die Shell der ersten Sitzung) |
+| 84 | DosProc         | Taskmanager (wie 6.0): BX = PROC_INFO (CX = Platz, DX = struct fapi_proc: Zustand, Sitzung, Aufrufer, Größe, Name, Befehlszeile) oder PROC_KILL (beenden wie Strg+C; nicht der Aufrufer, seine Aufrufer und die Shell der ersten Sitzung) BX = 3 (`PROC_INFO3`, 6.5/5.6, MEM /C): wie PROC_INFO2, dahinter `code_kb`, `data_kb`, `alloc_kb`, `nseg` und `shared` (mit wie vielen Tasks der Code geteilt ist) aus der LDT des Programms. |
 | 85 | DosRBox         | 5.1-Kompatibilitätsbox: BX = RB_LOAD (CX = Selektor, DX = Länge eines .COM), RB_BOOT (CX = Größe eines Diskettenabbilds in KB), RB_IMG (CX = Puffer, DX = Länge: nächstes Stück des Abbilds), RB_RUN (CX = Registerpuffer oder 0, DX = 1 vorher setzen; Box im Real Mode laufen lassen → RB_SWITCH Alt+Esc, RB_EXIT Ende, Rückgabewert in AH, RB_CALL INT E0h mit gefülltem Puffer), RB_REGS (CX = struct fapi_rbregs, DX = 0 holen/1 setzen), RB_MEM (CX = struct fapi_rbmem: Speicher der Box lesen/schreiben), RB_FREE |
 | 86 | DosGetCp / DosSetCp / DosCpList | BX = 0: aktive Codepage → AX; BX = FFFFh, CX = Platz: vorbereitete Codepage aus `CODEPAGE=` (0 = Ende); sonst BX = Codepage einschalten (437 immer, sonst nur vorbereitete; lädt den Zeichensatz, Dateinamen folgen) → 0 / FAPI_ERROR (5.2) |
 | 87 | DosEject        | BX = Laufwerk (0 = A:): Medium auswerfen (CD, ZIP, MO; Treiberbefehl `DRV_EJECT` = START STOP UNIT mit LoEj) → FAPI_ERR_INUSE (Dateien offen), FAPI_ERR_DENIED (kein Wechseldatenträger oder Treiber kann es nicht) (5.2) |

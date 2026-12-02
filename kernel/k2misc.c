@@ -4,7 +4,117 @@
 #include "kern.h"
 #include "../include/fapi_abi.h"
 #include "task.h"
+#include "mem.h"
+#include "vioint.h"
 #include "k2.h"                         /* KTEXT2, k2.h zuletzt           */
+
+/* ---- MEM (5.6, wie main): woraus der belegte Speicher besteht -------
+   Gezaehlt beim Aufruf aus den Tabellen des Kernels (256-Byte-Einheiten);
+   was keiner Gruppe zuzuordnen ist, zeigt MEM als Rest. */
+extern unsigned char kseg_own[NKSEG];
+extern int current;
+unsigned long __far ne_pages(void);              /* neload.c */
+unsigned long __far shr_pages(void);             /* shrseg.c */
+#define U2K(u)  (((unsigned long)(u) + 3) >> 2)  /* Einheiten -> KB    */
+#define DUNITS(d) ((unsigned)(((unsigned long)(d)->limit + 256) >> 8))
+#define NBYTES  ((SLINES_MAX - 2) * SCOLS * 2)    /* wie vio.c          */
+
+void __far mem_detail(struct fapi_meminfo __far *p)
+{
+    unsigned long dp = 0, kp = 0, sp = 0;
+    unsigned i, n, u;
+    p->total_kb32 = p->total_kb;
+    p->free_kb32 = p->free_kb;
+    p->box_kb = 0;
+    for (i = 0; i < NDRV; i++)                  /* Treiber, IFS: Abbild  */
+        if (gdt[DRVC_IDX(i) + 1].access)
+            dp += DUNITS(&gdt[DRVC_IDX(i) + 1]);
+    for (i = 0; i < NKSEG; i++) {               /* Kernelsegmente        */
+        const struct desc __far *d = &gdt[KSEG_IDX(i)];
+        if (!d->access || i == 0)
+            continue;                           /* frei, KSEG_IDX(0) = Bitmap */
+        n = DUNITS(d);
+        if (kseg_own[i])
+            dp += n;
+        else
+            kp += n;
+    }
+    for (i = 0; i < NTASK; i++) {               /* Sitzungen             */
+        if (!ses[i].used)
+            continue;
+        sp += (SBYTES + MEM_UNIT - 1) / MEM_UNIT;
+        if (ses[i].save)
+            sp += (NBYTES + MEM_UNIT - 1) / MEM_UNIT;
+        if (ses[i].gfx_save)
+            sp += GFX_UNITS(ses[i].gfx);
+    }
+    p->drv_kb = U2K(dp);
+    p->ktab_kb = U2K(kp);
+    p->task_kb = U2K(((unsigned long)NTASK * NLDT * 8 + 255) >> 8);   /* LDTD */
+    p->ses_kb = U2K(sp);
+    p->pgt_kb = 0;                              /* 286: kein Paging      */
+    p->dll_kb = U2K(ne_pages());
+    p->shr_kb = U2K(shr_pages());
+    for (u = 0, n = 0; u < 2560; u += 4)        /* unter 640 KB frei (KB) */
+        if (kf_mem_is_free(u, u + 4))
+            n++;
+    p->conv_kb = 640;
+    p->conv_free_kb = n;
+}
+
+/* PROC_INFO .. PROC_INFO3 (MEM /C, PS, TASKMAN) */
+void __far proc_fill5(int t, struct fapi_proc __far *pi, unsigned lvl,
+                      unsigned flags, unsigned long run)
+{
+    int k;
+    pi->state = task[t].state;
+    pi->kind = 0;                               /* 5.x: keine DOS-Boxen  */
+    pi->session = (unsigned char)task[t].session;
+    pi->parent = (unsigned char)task[t].parent;
+    pi->flags = (unsigned char)flags;
+    pi->rsv = 0;
+    pi->kb = (task[t].img_cnt + task[t].code_cnt) >> 2;  /* 256-Byte-Einheiten */
+    for (k = 0; k < 12 && task[t].name[k]; k++)
+        pi->name[k] = task[t].name[k];
+    pi->name[k] = 0;
+    for (k = 0; k < 40 && task[t].args[k]; k++)
+        pi->args[k] = task[t].args[k];
+    pi->args[k] = 0;
+    if (lvl >= PROC_INFO2) {                    /* Rechenzeit (aus 6.3)  */
+        struct fapi_proc2 __far *p2 = (struct fapi_proc2 __far *)pi;
+        p2->now = kf_get_ticks();
+        p2->cpu = task[t].cpu + run;
+        p2->age = task[t].state == T_FREE ? 0 : p2->now - task[t].born;
+    }
+    if (lvl == PROC_INFO3) {                    /* Speicher aus der LDT  */
+        struct fapi_proc3 __far *q = (struct fapi_proc3 __far *)pi;
+        unsigned long c = 0, d = 0, a = 0, sz;
+        unsigned i, ns = 0, sh = 0;
+        const struct desc __far *e;
+        if (task[t].state != T_FREE)
+            for (i = 0; i < NLDT; i++) {
+                e = LDT(t, i);
+                if (!(e->access & 0x80) || (e->rsv & D_ALIAS) || NE_SH(i))
+                    continue;                   /* fehlt, Alias, DLL     */
+                sz = (unsigned long)e->limit + 1;
+                ns++;
+                if (i == 0 || (e->access & 0x08)) c += sz;
+                else if (i == 1 || (task[t].nemods & 0x8000u)) d += sz;
+                else a += sz;
+            }
+        if (task[t].code_unit)
+            for (k = 0; k < NTASK; k++)
+                if (k != t && task[k].state != T_FREE &&
+                    task[k].code_unit == task[t].code_unit)
+                    sh++;
+        q->code_kb = (c + 1023) >> 10;
+        q->data_kb = (d + 1023) >> 10;
+        q->alloc_kb = (a + 1023) >> 10;
+        q->nseg = ns;
+        q->shared = (unsigned char)sh;
+        q->rsv = 0;
+    }
+}
 
 /* Strg+C als gewoehnliche Taste? Ja, wenn ein Task der Vordergrund-
    Sitzung es ignoriert (FAPI_SETSIGHANDLER ohne Weiche mit SIG_IGNORE,

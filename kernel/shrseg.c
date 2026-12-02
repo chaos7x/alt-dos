@@ -49,6 +49,17 @@ static unsigned sel_pg(int t, unsigned sel)    /* -> erste Einheit       */
 }
 #define PG_LIN(u)   ((unsigned long)(u) << 8)
 
+/* MEM: Einheiten aller gemeinsamen Segmente */
+unsigned long __far shr_pages(void)
+{
+    unsigned long n = 0;
+    int i;
+    for (i = 0; shr_sel && i < NSHR; i++)
+        if (S(i)->used)
+            n += S(i)->units;
+    return n;
+}
+
 static int by_pg(unsigned pg)
 {
     int i;

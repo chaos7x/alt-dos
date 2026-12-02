@@ -1,16 +1,53 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
- * MEM.EXE: zeigt den Arbeitsspeicher von AT-DOS ueber DosMemInfo() und
- * DosCacheInfo(), als Tabelle im Stil des MEM von FreeDOS/MS-DOS (in der
- * DOS-Box laeuft dessen MEM aus \DOS\MDOS, wie \OS2\MDOS bei OS/2).
+ * MEM.EXE: zeigt den Arbeitsspeicher von AT-DOS ueber DosMemInfo(),
+ * DosCacheInfo() und DosProc(), als Tabelle im Stil des MEM von FreeDOS/
+ * MS-DOS (in der DOS-Box laeuft dessen MEM aus \DOS\MDOS, wie \OS2\MDOS
+ * bei OS/2).
  *
- *   MEM [/C]     /C: nur die Tabelle, ohne Platten-Cache
+ *   MEM [/C] [/P]
+ *     /C  (/CLASSIFY) Programme im Speicher mit Code, Daten, AllocSeg
+ *     /P  (/PAGE)     nach jeder Bildschirmseite anhalten
+ *
+ * Gleiche Quelle fuer 6.x und 5.x. Ein Kernel ohne MEMINFO_V65 laesst die
+ * Gruppen auf 0 - dann die alte Aufteilung (alles Weitere als Rest).
  */
 #include "fapi.h"
 
+static unsigned char page, nl, rows;    /* /P: angehalten nach rows Zeilen */
+
+static void out(const char *s, unsigned n)
+{
+    DosWrite(STDOUT, s, n);
+}
+
+/* jede Ausgabe geht hier durch: zaehlt Zeilen fuer /P */
+static void put(const char *s)
+{
+    const char *b = s;
+    for (; *s; s++)
+        if (*s == '\n') {
+            out(b, (unsigned)(s - b + 1));
+            b = s + 1;
+            if (page && ++nl >= rows) {
+                static const char m[] = "Weiter mit beliebiger Taste . . .";
+                static const char c[] = "\r                                 \r";
+                out(m, sizeof(m) - 1);
+                KbdCharIn();
+                out(c, sizeof(c) - 1);
+                nl = 0;
+            }
+        }
+    if (s > b)
+        out(b, (unsigned)(s - b));
+}
+
 static void putc(char c)
 {
-    DosWrite(STDOUT, &c, 1);
+    char b[2];
+    b[0] = c;
+    b[1] = 0;
+    put(b);
 }
 
 static void spaces(int n)
@@ -51,7 +88,7 @@ static void put_num(unsigned long v, int w)
     }
     o[k] = 0;
     spaces(w - k);
-    puts(o);
+    put(o);
 }
 
 /* Anteil in Prozent, gerundet, rechtsbuendig in 4 Zeichen + " %" */
@@ -70,27 +107,92 @@ static void put_pct(unsigned long v, unsigned long total)
     p = udiv((v << 10) - (v << 4) - (v << 3) + (total >> 1), total, 0); /* v * 1000 */
     p = udiv(p + 5, 10, 0);
     put_num(p, 4);
-    puts(" %");
+    put(" %");
 }
 
-/* Zeile "Name  ....K  ...%": Name auf 24 Zeichen, KB in 10 + "K" */
+/* Zeile "Name  ....K  ...%": Name auf 34 Zeichen, KB in 10 + "K" */
 static void row(const char *name, unsigned long kb, unsigned long total)
 {
     int n = 0;
-    puts(name);
+    put(name);
     while (name[n])
         n++;
-    spaces(24 - n);
+    spaces(34 - n);
     put_num(kb, 10);
     putc('K');
     spaces(3);
     put_pct(kb, total);
-    puts("\n");
+    put("\n");
 }
 
 static void line(void)
 {
-    puts("----------------------  -----------   ------\n");
+    put("--------------------------------  -----------   ------\n");
+}
+
+/* Feld der Breite w, links (Text) */
+static void col(const char *s, int w)
+{
+    int n = 0;
+    put(s);
+    while (s[n])
+        n++;
+    spaces(w - n);
+}
+
+/* /C: Programme im Speicher (PROC_INFO3) */
+static void classify(void)
+{
+    static struct fapi_proc3 q;
+    static unsigned long sc, sd, sa, tot;
+    unsigned i, mark = 0;
+    put("\nProgramme im Speicher:\n\n"
+        "  Name          Sitzung      Code     Daten  AllocSeg    Gesamt\n"
+        "  ------------  -------  --------  --------  --------  --------\n");
+    for (i = 0; i < 255; i++) {
+        unsigned long c;
+        if (DosProc(PROC_INFO3, i, &q) == FAPI_ERROR)
+            break;                      /* hinter dem letzten Platz      */
+        if (!q.p2.p.state || q.p2.p.kind == 3)
+            continue;                   /* frei, Thread eines Programms  */
+        put("  ");
+        col(q.p2.p.name, 14);
+        put_num(q.p2.p.session + 1, 7);
+        if (q.p2.p.kind == 1 || q.p2.p.kind == 2) {
+            put(q.p2.p.kind == 1 ? "    (DOS-Box)\n" : "    (DOS-Box, geparkt)\n");
+            continue;
+        }
+        /* geteilter Code: jeder Teilhaber traegt seinen Anteil bei, in
+           der Summe steht er so genau einmal */
+        c = q.shared ? udiv(q.code_kb, q.shared + 1, 0) : q.code_kb;
+        put_num(q.code_kb, 8);
+        put(q.shared ? "K*" : "K ");
+        if (q.shared)
+            mark = 1;
+        put_num(q.data_kb, 9);
+        putc('K');
+        put_num(q.alloc_kb, 9);
+        putc('K');
+        put_num(q.code_kb + q.data_kb + q.alloc_kb, 9);
+        put("K\n");
+        sc += c;
+        sd += q.data_kb;
+        sa += q.alloc_kb;
+    }
+    tot = sc + sd + sa;
+    put("  ------------  -------  --------  --------  --------  --------\n"
+        "  Summe                ");
+    put_num(sc, 8);
+    put("K ");
+    put_num(sd, 9);
+    putc('K');
+    put_num(sa, 9);
+    putc('K');
+    put_num(tot, 9);
+    put("K\n");
+    if (mark)
+        put("\n  * Code mit anderen Sitzungen geteilt (Summe: einmal).\n");
+    put("  DLLs, gemeinsame Segmente und DOS-Boxen stehen in der Tabelle.\n");
 }
 
 void main(void)
@@ -98,101 +200,145 @@ void main(void)
     static struct fapi_meminfo mi;
     static struct fapi_cacheinfo ci;
     static char args[FAPI_ARGLEN];
-    unsigned long used, total, fr, rest, boxes;
+    unsigned long used, total, fr, rest, boxes, swk, sk, apps, grp;
     char *a;
-    int brief = 0;
+    int cls = 0, det;
 
     DosGetArgs(args);
     for (a = args; *a; a++)
-        if (a[0] == '/' && (a[1] == 'C' || a[1] == 'c'))
-            brief = 1;
-        else if (a[0] == '/' && a[1] == '?') {
-            puts("Zeigt den Arbeitsspeicher von AT-DOS.\n\n"
-                 "MEM [/C]\n\n"
-                 "  /C  nur die Tabelle, ohne Platten-Cache\n\n"
-                 "In der DOS-Box zeigt MEM den DOS-Speicher der Box (MEM von\n"
-                 "FreeDOS aus \\DOS\\MDOS).\n");
+        if (a[0] != '/')
+            continue;
+        else if ((a[1] | 0x20) == 'c')
+            cls = 1;
+        else if ((a[1] | 0x20) == 'p')
+            page = 1;
+        else if (a[1] == '?') {
+            put("Zeigt den Arbeitsspeicher von AT-DOS.\n\n"
+                "MEM [/C] [/P]\n\n"
+                "  /C  (/CLASSIFY) Programme im Speicher: Code, Daten, AllocSeg\n"
+                "  /P  (/PAGE)     nach jeder Bildschirmseite anhalten\n\n"
+                "In der DOS-Box zeigt MEM den DOS-Speicher der Box (MEM von\n"
+                "FreeDOS aus \\DOS\\MDOS).\n");
             return;
+        } else {
+            put("Ung\x81ltiger Schalter - ");
+            out(a, 2);
+            put("\n");
+            DosExit(1);
         }
+    if (page) {                         /* nur auf dem Bildschirm anhalten */
+        rows = (unsigned char)VioGetRows();
+        if (DosQHandType(STDOUT) != HT_CONSOLE || rows < 4)
+            page = 0;
+        else
+            rows--;
+    }
 
     if (DosMemInfo(&mi) == FAPI_ERROR) {
-        puts("DosMemInfo fehlgeschlagen.\n");
+        put("DosMemInfo fehlgeschlagen.\n");
         return;
     }
-#ifdef MEMINFO_V60                      /* 6.0: 32 Bit, DOS-Boxen        */
-    total = mi.total_kb32 ? mi.total_kb32 : mi.total_kb;   /* 5.0: 16 Bit */
+    total = mi.total_kb32 ? mi.total_kb32 : mi.total_kb;   /* 5.x: 16 Bit */
     fr = mi.total_kb32 ? mi.free_kb32 : mi.free_kb;
     boxes = mi.box_kb;
-#else                                   /* 5.x: 16 Bit, keine V86-Boxen  */
-    total = mi.total_kb;
-    fr = mi.free_kb;
-    boxes = 0;
-#endif
     used = total - fr;
     if (DosCacheInfo(&ci) != 0)
         ci.kb = 0;
+    det = mi.conv_kb != 0;              /* Kernel kennt die Gruppen       */
+    apps = mi.apps_kb > mi.dll_kb ? mi.apps_kb - mi.dll_kb : mi.apps_kb;
 
-    puts("\nSpeicher von AT-DOS           Gr\x94\xE1" "e   Anteil\n");
+    put("\nSpeicher von AT-DOS                     Gr\x94\xE1" "e   Anteil\n");
     line();
-    row("Kernel", mi.kernel_kb, total);
-    row("Programme", mi.apps_kb, total);
+    row("Kernel (Code und Daten)", mi.kernel_kb, total);
+    if (det) {
+        row("Kernel-Tabellen", mi.ktab_kb, total);
+        row("Treiber und Dateisysteme", mi.drv_kb, total);
+        row("Taskverwaltung (Stapel, LDT ...)", mi.task_kb, total);
+        row("Sitzungen (Bildschirm, Grafik)", mi.ses_kb, total);
+        if (mi.pgt_kb)
+            row("Seitentabellen", mi.pgt_kb, total);
+    }
+    row("Programme (Code und Daten)", apps, total);
+    if (det && mi.dll_kb)
+        row("DLLs", mi.dll_kb, total);
     row("Angefordert (AllocSeg)", mi.alloc_kb, total);
+    if (det && mi.shr_kb)
+        row("Gemeinsame Segmente", mi.shr_kb, total);
     row("Platten-Cache", ci.kb, total);
     if (boxes)
         row("DOS-Boxen", boxes, total);
-    rest = used - mi.kernel_kb - mi.apps_kb - mi.alloc_kb - ci.kb - boxes;
-    row("BIOS, Boot, Puffer", rest, total);
+    grp = mi.kernel_kb + mi.apps_kb + mi.alloc_kb + ci.kb + boxes;
+    if (det)
+        grp += mi.ktab_kb + mi.drv_kb + mi.task_kb + mi.ses_kb + mi.pgt_kb + mi.shr_kb;
+    rest = used > grp ? used - grp : 0;
+    row(det ? "BIOS, Startbereich, Sonstiges" : "BIOS, Boot, Puffer", rest, total);
     line();
     row("Belegt", used, total);
     row("Frei", fr, total);
     line();
     row("Gesamt", total, total);
     if (ci.max_kb > ci.min_kb && ci.kb > ci.min_kb) {   /* dynamischer Cache */
-        puts("Verf\x81gbar               ");
+        put("Verf\x81gbar                          ");
         put_num(fr + ci.kb - ci.min_kb, 10);
-        puts("K   (frei + Cache, den er abgibt)\n");
+        put("K   (frei + Cache, den er abgibt)\n");
     }
-    puts("\nSystembereich 640 KB - 1 MB (Video, ROMs) ist ausgespart.\n");
-#ifdef MEMINFO_V61
-    if (mi.swap_kb) {                   /* SWAPPATH=: Auslagerungsdatei  */
-        puts("Auslagerungsdatei      ");
-        put_num(mi.swap_kb, 10);
-        puts("K, davon belegt ");
-        put_num(mi.swapped_kb, 0);
-        puts("K\n");
-    }
-#endif
 
-    if (!brief && ci.kb) {
+    put("\nBereich                       Gesamt        Frei\n");
+    if (det) {
+        put("Konventionell (bis 640 KB)");
+        put_num(mi.conv_kb, 10);
+        putc('K');
+        put_num(mi.conv_free_kb, 11);
+        put("K\n");
+    }
+    put("Erweitert (ab 1 MB)       ");
+    sk = det ? total - mi.conv_kb : total;
+    put_num(sk, 10);
+    putc('K');
+    put_num(det && fr > mi.conv_free_kb ? fr - mi.conv_free_kb : fr, 11);
+    put("K\n");
+    put("Systembereich 640 KB - 1 MB (Video, ROMs) ist ausgespart.\n");
+    swk = mi.swap_kb;
+    if (swk) {                          /* Auslagerungsdatei (SWAPPATH=)  */
+        put("Auslagerungsdatei         ");
+        put_num(swk, 10);
+        putc('K');
+        put_num(swk - mi.swapped_kb, 11);
+        put("K\n");
+    }
+
+    if (ci.kb) {
         unsigned long h = ci.hits, t = ci.hits + ci.misses;
-        puts("\nPlatten-Cache (CACHE=)  ");
+        put("\nPlatten-Cache (CACHE=)  ");
         put_num(ci.kb, 0);
-        puts("K");
+        put("K");
         if (ci.max_kb > ci.min_kb) {    /* dynamisch                     */
-            puts(", dynamisch ");
+            put(", dynamisch ");
             put_num(ci.min_kb, 0);
-            puts("K - ");
+            put("K - ");
             put_num(ci.max_kb, 0);
-            puts("K");
+            put("K");
         }
-        puts("\n  Schreiben             ");
+        put("\n  Schreiben             ");
         if (ci.delay_s) {
-            puts("verz\x94gert ");
+            put("verz\x94gert ");
             put_num(ci.delay_s, 0);
-            puts(" s");
+            put(" s");
         } else
-            puts("sofort");
-        puts("\n  Treffer               ");
+            put("sofort");
+        put("\n  Treffer               ");
         if (t) {
             while (t > 0x400000UL) {
                 h >>= 1;
                 t >>= 1;
             }
             put_num(udiv((h << 6) + (h << 5) + (h << 2) + (t >> 1), t, 0), 0);
-            puts(" %");
+            put(" %");
         } else
-            puts("-");
-        puts("\n");
+            put("-");
+        put("\n");
     }
-    puts("\n");
+    if (cls)
+        classify();
+    put("\n");
 }

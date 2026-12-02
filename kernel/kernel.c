@@ -3248,6 +3248,8 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
             ((unsigned long __far *)(p + 11))[0] = sw_sel ? (unsigned long)sw_slots << 2 : 0;
             ((unsigned long __far *)(p + 11))[1] = (unsigned long)sw_used << 2;
         }                               /* SWAPPATH= (Lage wie 6.1)      */
+        if (a2 >= MEMINFO_V65 && user_ok(usel, a1, MEMINFO_V65, 1))
+            mem_detail((struct fapi_meminfo __far *)p);    /* k2misc.c (MEM) */
         return 0;
     }
 
@@ -3476,30 +3478,14 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         if (a2 >= NTASK)
             return FAPI_ERROR;
         t = (int)a2;
-        if (a1 == PROC_INFO || a1 == PROC_INFO2) {
-            if (!user_ok(usel, a3, a1 == PROC_INFO2 ? sizeof(struct fapi_proc2) :
+        if (a1 <= PROC_INFO3) {                 /* PROC_INFO .. PROC_INFO3 */
+            if (!user_ok(usel, a3, a1 == PROC_INFO3 ? sizeof(struct fapi_proc3) :
+                                   a1 == PROC_INFO2 ? sizeof(struct fapi_proc2) :
                                    sizeof(struct fapi_proc), 1))
                 return FAPI_ERROR;
-            pi->state = task[t].state;
-            pi->kind = 0;                       /* 5.x: keine DOS-Boxen  */
-            pi->session = (unsigned char)task[t].session;
-            pi->parent = (unsigned char)task[t].parent;
-            pi->flags = (unsigned char)((t == current ? PROC_SELF : 0) |
-                                        (proc_prot(t) ? PROC_PROT : 0));
-            pi->rsv = 0;
-            pi->kb = (task[t].img_cnt + task[t].code_cnt) >> 2;  /* 256-Byte-Einheiten */
-            for (k = 0; k < 12 && task[t].name[k]; k++)
-                pi->name[k] = task[t].name[k];
-            pi->name[k] = 0;
-            for (k = 0; k < 40 && task[t].args[k]; k++)
-                pi->args[k] = task[t].args[k];
-            pi->args[k] = 0;
-            if (a1 == PROC_INFO2) {             /* Rechenzeit (aus 6.3)  */
-                struct fapi_proc2 __far *p2 = (struct fapi_proc2 __far *)pi;
-                p2->now = get_ticks();
-                p2->cpu = task[t].cpu + (t == current ? p2->now - slice_start : 0);
-                p2->age = task[t].state == T_FREE ? 0 : p2->now - task[t].born;
-            }
+            proc_fill5(t, pi, a1, (t == current ? PROC_SELF : 0) |
+                                  (proc_prot(t) ? PROC_PROT : 0),
+                       t == current ? get_ticks() - slice_start : 0);
             return 0;
         }
         if (a1 != PROC_KILL || task[t].state == T_FREE)
@@ -5288,7 +5274,7 @@ static int drv_of(unsigned dsel)
 }
 
 /* DevHlp: Dienste des Kernels fuer Treiber */
-static unsigned char kseg_own[NKSEG];  /* Treiber + 1, der es holte (DevHlp) */
+unsigned char kseg_own[NKSEG];         /* Treiber + 1, der es holte (DevHlp) */
 static signed char mou_drv = -1;        /* Maustreiber (DH_MOUREG)        */
 
 unsigned devhlp_dispatch(unsigned fn, unsigned dsel, unsigned bx, unsigned cx)

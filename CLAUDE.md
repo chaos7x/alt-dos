@@ -555,8 +555,18 @@ PAINTSTRUCT in DefWindowProc (Rechner aus der Shell mit Resten), DC-
 Generation, `gui_drive()` für Start von Diskette 1. Geprüft QEMU isapc
 4 MB (Shell, HALLOW, Rechner mit Strg+C, Dateien) und 86Box SCAT 286
 mit ET4000 (Start von Diskette, GUI von C:, Shell -> Rechner sauber).
-Erstes Codesegment 65.456 Byte (64 frei!). Nächste Schritte: Version
-5.6 und Zweig, 256-Farben-Treiber ET4000/Cirrus, Tempo auf dem SCAT.
+Erstes Codesegment 65.456 Byte (64 frei!).
+MEM wie auf main (02.12.2026, „/C /P wie unter DOS und eine bessere
+Übersicht“): `MEMINFO_V65` füllt k2misc.c `mem_detail` (Einheiten statt
+Seiten, Treiber über ihre GDT-Deskriptoren, KSEG_IDX(0) = Bitmap
+ausgelassen, LDTD als Taskverwaltung, Sitzungen aus ses[], DLLs/
+gemeinsame Segmente über ne_pages/shr_pages, total/free_kb32 mit), der
+PROC-Fall ist als `proc_fill5` nach KTEXT2 gewandert (mit PROC_INFO3) –
+erstes Codesegment danach 65.198 Byte. Geprüft QEMU isapc 4 MB (zwei CMD:
+geteilter Code) und 86Box SCAT. Mit `PROTECTONLY=NO` steht der Kernel
+über 1 MB – „Konventionell frei“ ist dann fast alles.
+Nächste Schritte: Version 5.6 und Zweig, 256-Farben-Treiber ET4000/
+Cirrus, Tempo auf dem SCAT.
 
 SMB ohne Signatur für den 286 (Frage/Wunsch des Nutzers, 22.11.2026):
 SMBCLI `-m SMB2` bietet nur 2.0.2/2.1 an (NEGOTIATE ohne Kontexte, 40

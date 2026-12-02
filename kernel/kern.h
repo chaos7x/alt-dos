@@ -280,6 +280,11 @@ void __far sem_task_end(int t);
 unsigned __far shr_fapi(unsigned usel, unsigned a1, unsigned a2, unsigned a3);    /* shrseg.c */
 void __far shr_unref(unsigned u);   /* 5.x: erste Einheit */
 int __far ctrlc_key(void);              /* Vordergrund ignoriert Strg+C (GUI) */
+struct fapi_meminfo;
+struct fapi_proc;
+void __far mem_detail(struct fapi_meminfo __far *p);   /* k2misc.c (MEM) */
+void __far proc_fill5(int t, struct fapi_proc __far *pi, unsigned lvl,
+                      unsigned flags, unsigned long run);
 /* NE-Lader (neload.c, KTEXT3, aus 6.5): Startwerte einer NE-EXE */
 struct ne_start { unsigned cs, ip, ss, sp, ds; unsigned char lfn; };
 int  __far ne_load(int t, int drive, const char *path, struct ne_start *st);
