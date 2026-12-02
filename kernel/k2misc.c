@@ -193,6 +193,102 @@ void __far proc_fill(int t, struct fapi_proc __far *pi, int info2,
     }
 }
 
+/* ---- MEM (6.5): woraus der belegte Speicher besteht ---------------
+   Gezaehlt wird beim Aufruf aus den Tabellen des Kernels, nicht bei jeder
+   Vergabe - was keiner Gruppe zuzuordnen ist, zeigt MEM als Rest. */
+#include "mem.h"
+extern unsigned char kseg_own[NKSEG], td_np, dmab_np[NTASK], k_alias;
+extern pg_t kstk_pg[NTASK], dmab_pg[NTASK], mem_bm_pg;
+extern unsigned mem_bm_np;
+unsigned __far pg_tables(void);                  /* paging.c */
+unsigned long __far vio_mem_pg(void);            /* vio.c    */
+unsigned long __far ne_pages(void);              /* neload.c */
+unsigned long __far shr_pages(void);             /* shrseg.c */
+
+static unsigned long dsc_base(const struct desc __far *d)
+{
+    unsigned long b = d->base_lo | ((unsigned long)d->base_hi << 16) |
+                      ((unsigned long)(d->rsv & 0xFF00) << 16);
+    return k_alias ? b - KALIAS : b;
+}
+
+void __far mem_detail(struct fapi_meminfo __far *p)
+{
+    unsigned long dp = 0, kp = 0, tp = 0;
+    pg_t b;
+    unsigned i, n;
+    int t;
+    for (i = 0; i < NDRV; i++)                  /* Treiber, IFS: Abbild  */
+        if (drv[i].used)                        /* (Datensegment = alles, */
+            dp += PAGES((unsigned long)gdt[DRVC_IDX(i) + 1].limit + 1); /* gekuerzt) */
+    for (i = 0; i < NKSEG; i++) {               /* Kernelsegmente        */
+        const struct desc __far *d = &gdt[KSEG_IDX(i)];
+        if (!d->access || (kseg_own[i] & 0x80)) /* frei, Register (MMIO) */
+            continue;
+        b = dsc_base(d) >> 12;
+        if (b < 0x10 || (mem_bm_np && b >= mem_bm_pg && b < mem_bm_pg + mem_bm_np))
+            continue;                           /* Bitmap (9000h oder hoch) */
+        n = PAGES((unsigned long)d->limit + 1);
+        if (kseg_own[i])
+            dp += n;                            /* holte ein Treiber     */
+        else
+            kp += n;
+    }
+    for (t = 0; t < NTASK; t++) {               /* je Taskplatz          */
+        if (kstk_pg[t])
+            tp++;
+        if (td_pg[t])
+            tp += td_np;
+        if (dmab_pg[t])
+            tp += dmab_np[t];
+    }
+    p->drv_kb = dp << 2;
+    p->ktab_kb = kp << 2;
+    p->task_kb = tp << 2;
+    p->ses_kb = vio_mem_pg() << 2;
+    p->pgt_kb = ((unsigned long)pg_tables() + mem_bm_np) << 2;
+    p->dll_kb = ne_pages() << 2;
+    p->shr_kb = shr_pages() << 2;
+    for (b = 0, n = 0; b < 160; b++)            /* unter 640 KB frei     */
+        if (!mem_used(b))
+            n++;
+    p->conv_kb = 640;
+    p->conv_free_kb = n << 2;
+}
+
+/* MEM /C: Speicher eines Programms aus seiner LDT (PROC_INFO3) */
+void __far proc_mem(int t, struct fapi_proc3 __far *q)
+{
+    unsigned long c = 0, d = 0, a = 0, sz;
+    unsigned i, ns = 0, sh = 0;
+    int k, pt = PR(t);
+    const struct desc __far *e;
+    if (task[t].state == T_FREE || task[t].v86 || ISTHR(t))
+        goto out;
+    for (i = 0; i < NLDT; i++) {
+        e = LDT(pt, i);
+        if (!(e->access & 0x80) || (e->rsv & D_ALIAS) || NE_SH(i))
+            continue;                           /* fehlt, Alias, DLL     */
+        sz = (unsigned long)e->limit + 1;
+        ns++;
+        if (i == 0 || (e->access & 0x08)) c += sz;     /* Code           */
+        else if (i == 1 || (task[pt].nemods & 0x8000u)) d += sz;
+        else a += sz;                           /* DosAllocSeg           */
+    }
+    if (task[pt].code_unit)
+        for (k = 0; k < NTASK; k++)
+            if (k != pt && task[k].state != T_FREE && !ISTHR(k) &&
+                task[k].code_unit == task[pt].code_unit)
+                sh++;
+out:
+    q->code_kb = (c + 1023) >> 10;
+    q->data_kb = (d + 1023) >> 10;
+    q->alloc_kb = (a + 1023) >> 10;
+    q->nseg = ns;
+    q->shared = (unsigned char)sh;
+    q->rsv = 0;
+}
+
 /* Startcode (ITEXT, docs/INIT-SEGMENT.md) weg - das letzte, was kmain vor
    dem Scheduler ruft: Deskriptor ungueltig (ein vergessener Aufruf endet
    mit #NP statt in fremdem Code), die ganzen Seiten zurueck an die

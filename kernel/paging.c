@@ -48,6 +48,9 @@ static unsigned n_pt;                   /* Seitentabellen                */
 #define WIN_SLOTS 4                     /* SCRATCH, SCRATCH2, Cache, Rest */
 #define WIN_PG    32
 static pg_t win_pt;
+/* MEM: Seiten der Seitentabellen des Kernels (Verzeichnis, Tabellen,
+   Fenster) */
+unsigned __far pg_tables(void) { return pd_pg ? n_pt + 2 : 0; }
 static pg_t win_first[WIN_SLOTS];       /* abgebildete erste Seite (0 = keine) */
 
 static void tlb_flush(void);

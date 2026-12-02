@@ -50,6 +50,17 @@ static pg_t sel_pg(int t, unsigned sel)
     return (b - (k_alias ? KALIAS : 0)) >> 12;
 }
 
+/* MEM: Einheiten aller gemeinsamen Segmente */
+unsigned long __far shr_pages(void)
+{
+    unsigned long n = 0;
+    int i;
+    for (i = 0; shr_sel && i < NSHR; i++)
+        if (S(i)->used)
+            n += S(i)->units;
+    return n;
+}
+
 static int by_pg(pg_t pg)
 {
     int i;

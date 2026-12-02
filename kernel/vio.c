@@ -415,6 +415,23 @@ void __far vio_title(int s, const char *title)
         title_bar();
 }
 
+/* MEM: Seiten aller Sitzungen (Puffer, gesicherter Inhalt, Grafik) */
+unsigned long __far vio_mem_pg(void)
+{
+    unsigned long n = 0;
+    int s;
+    for (s = 0; s < NSES; s++) {
+        if (!ses[s].used)
+            continue;
+        n += PAGES(SBYTES);
+        if (ses[s].save)
+            n += SAVEU;
+        if (ses[s].gfx_save)
+            n += GFX_UNITS_S(s);
+    }
+    return n;
+}
+
 void __far vio_close(int s)
 {
     if (!ses[s].used)

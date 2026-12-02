@@ -1560,8 +1560,28 @@ Win32s), nicht vorziehen, sondern nachfragen.
 - MEM (Wunsch des Nutzers, Stil wie MEM von FreeDOS): Tabelle Speicher /
   Größe / Anteil (Kernel, Programme, AllocSeg, Platten-Cache, DOS-Boxen
   nur wenn belegt, BIOS/Boot/Puffer, Belegt, Frei, Gesamt, Verfügbar),
-  darunter der Cache; `/C` ohne Cache. Prozent über `udiv` (Bit-Schleife)
+  darunter der Cache. Prozent über `udiv` (Bit-Schleife)
   und Multiplikation per Schieben (sonst __U4M). Auch auf 5.x.
+  Überarbeitet (Wunsch des Nutzers, 02.12.2026: „/C /P wie unter DOS und
+  eine bessere Übersicht“): `MEMINFO_V65` (CX ≥ 62) liefert Gruppen, die
+  k2misc.c `mem_detail` beim Aufruf aus den Tabellen zählt – Treiber
+  (Datendeskriptor DRVC_IDX + 1, nach dem Start gekürzt, dazu ihre
+  Kernelsegmente über `kseg_own`), Kernel-Tabellen (alle übrigen KSEG-
+  Plätze außer der Bitmap; nicht „unter 1 MB = festes Fenster“ – die
+  normale Vergabe legt Kernelsegmente auch unter 640 KB an, damit fehlten
+  zuerst 150 KB), Taskverwaltung (kstk_pg, td_pg × td_np, dmab_pg ×
+  dmab_np), Sitzungen (vio.c `vio_mem_pg`), Seitentabellen (paging.c
+  `pg_tables`, Bitmap über 256 MB `mem_bm_pg/np`), DLLs (neload.c
+  `ne_pages`, in apps_kb enthalten), gemeinsame Segmente (shrseg.c
+  `shr_pages`), freie Seiten unter 640 KB. Der Rest (QEMU 16 MB: 51 KB) ist
+  der feste untere Bereich. `PROC_INFO3` (`struct fapi_proc3`, k2misc.c
+  `proc_mem`): Code/Daten/AllocSeg aus der LDT, `shared` = Teilhaber am
+  Code. MEM: `/C` Programme wie MS-DOS (geteilter Code `*`, in der Summe
+  anteilig = einmal), `/P` hält nach Seiten an (nur auf der Konsole,
+  `VioGetRows`); das alte `/C` („ohne Cache“) entfällt. Gleiche Quelle auf
+  5.x. Gefunden mit einer Probe, die belegte Seitenläufe und die Lage jedes
+  gezählten Postens ins DMESG schrieb. Platz: SETVER von Diskette 1 auf
+  Diskette 2 (Diskette 1 war mit dem größeren Kernel voll).
 - Verzeichnis der DOS-Boxen heißt `\DOS\MDOS` (vorher `\DOS\BOX`;
   Wunsch des Nutzers, wie OS/2 `\OS2\MDOS`, auch auf 5.x): FREEDOS.IMG,
   COMMAND.COM, MEM.EXE + MEM.DE (FreeDOS-MEM, BOXSHELL setzt
