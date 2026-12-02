@@ -98,7 +98,7 @@ static unsigned long kstk_flags;        /* Bits des urspruenglichen Eintrags */
 pg_t           kstk_pg[NTASK];          /* Stapelseite je Platz (bleibt)  */
 pg_t           td_pg[NTASK];            /* Taskbereich je Platz (bleibt, kern.h TD_*) */
 unsigned char  ntask = 32;              /* benutzbare Plaetze (TASKS=)    */
-static unsigned char td_np;             /* ... seine Seiten (nach NLDT)   */
+unsigned char td_np;                        /* ... seine Seiten (nach NLDT)   */
 static pg_t    td_zero;                 /* leere Seite fuer freie Plaetze */
 typedef char td_chk[sizeof(struct tss386) <= TD_ARGS && FAPI_ARGLEN == TD_CWD - TD_ARGS &&
                     IFS_PATHLEN <= TD_FPU - TD_CWD && 94 <= TD_ENV - TD_FPU &&
@@ -338,8 +338,8 @@ static void drv_lock(int n);
 static void drv_unlock(int n);
 static void ctx_take(int t);
 static void ctx_task_end(int t);
-static pg_t dmab_pg[NTASK];            /* DMABUF je Task (Phase 6)      */
-static unsigned char dmab_np[NTASK];   /* ... Seiten (mit Kontext)       */
+pg_t dmab_pg[NTASK];                   /* DMABUF je Task (Phase 6)      */
+unsigned char dmab_np[NTASK];     /* ... Seiten (mit Kontext)       */
 static unsigned ctx_pages(void);
 static void fpu_task_end(int t);
 static int __far mod_mount(int drive);
@@ -2348,6 +2348,8 @@ static void do_break(void)
    an (praeemptiv erst ab DOS 6.0). */
 #define SLICE 5                         /* 50 ms                         */
 static unsigned long slice_start;
+void __far mem_detail(struct fapi_meminfo __far *p);      /* k2misc.c (MEM) */
+void __far proc_mem(int t, struct fapi_proc3 __far *q);
 void __far proc_fill(int t, struct fapi_proc __far *pi, int info2,
                      unsigned hdr, unsigned long now, unsigned long run);
 
@@ -3841,6 +3843,8 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
             p->box_kb = v86_pages << 2;
         if (a2 >= MEMINFO_V61)
             swap_info(&p->swap_kb, &p->swapped_kb);
+        if (a2 >= MEMINFO_V65)
+            mem_detail(p);                      /* k2misc.c: Gruppen (MEM) */
         return 0;
     }
 
@@ -4125,12 +4129,15 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         if (a2 >= NTASK)
             return FAPI_ERROR;
         t = (int)a2;
-        if (a1 == PROC_INFO || a1 == PROC_INFO2) {
+        if (a1 == PROC_INFO || a1 == PROC_INFO2 || a1 == PROC_INFO3) {
             unsigned long nw = get_ticks();
-            if (!user_ok(usel, a3, a1 == PROC_INFO2 ? sizeof(struct fapi_proc2) :
+            if (!user_ok(usel, a3, a1 == PROC_INFO3 ? sizeof(struct fapi_proc3) :
+                                   a1 == PROC_INFO2 ? sizeof(struct fapi_proc2) :
                                    sizeof(struct fapi_proc), 1))
                 return FAPI_ERROR;
-            proc_fill(t, pi, a1 == PROC_INFO2,
+            if (a1 == PROC_INFO3)
+                proc_mem(t, (struct fapi_proc3 __far *)pi);
+            proc_fill(t, pi, a1 != PROC_INFO,
                       (ISTHR(t) ? 3 : !task[t].v86 ? 0 : park_owner[t] ? 2 : 1) |
                       ((t == current ? PROC_SELF : 0) |
                        (proc_prot(t) ? PROC_PROT : 0)) << 8,

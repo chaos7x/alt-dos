@@ -382,6 +382,19 @@ static void mod_free(int m)
     p->used = 0;
 }
 
+/* MEM: Seiten aller geladenen DLLs (in image_units enthalten) */
+unsigned long __far ne_pages(void)
+{
+    unsigned long n = ne_stubpg ? 1 : 0;
+    unsigned m, k;
+    for (m = 0; ne_sel && m < NEMOD; m++)
+        if (M(m)->used)
+            for (k = 0; k < M(m)->nseg; k++)
+                if (M(m)->seg[k].pg)
+                    n += M(m)->seg[k].pages;
+    return n;
+}
+
 /* Benutzer weg: frei, ausser ein anderer Task laedt gerade (ne_lk) */
 static void mod_drop(int m)
 {

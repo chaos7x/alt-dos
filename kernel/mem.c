@@ -301,6 +301,8 @@ static int next_range(pg_t *a, pg_t *e)
     return 0;
 }
 
+pg_t mem_bm_pg;                          /* Bitmap ueber 256 MB (MEM)    */
+unsigned mem_bm_np;
 void __far mem_init(pg_t low, unsigned conv_kb)
 {
     pg_t a, e, bm_pg = 0, bm_n = 0;
@@ -333,6 +335,8 @@ void __far mem_init(pg_t low, unsigned conv_kb)
             bm_n = 0;
             set_desc(MEMMAP_SEL >> 3, MEMMAP_LIN, MEMMAP_FIX - 1, ACC_KDATA);
         } else {
+            mem_bm_pg = bm_pg;
+            mem_bm_np = (unsigned)bm_n;
             set_desc(MEMMAP_SEL >> 3, PG_LIN(bm_pg),
                      bytes > 0x10000UL ? 0xFFFF : (unsigned)(bytes - 1), ACC_KDATA);
             if (bytes > 0x10000UL)      /* zweite Haelfte (ueber 2 GB)   */
