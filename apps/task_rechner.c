@@ -2,11 +2,15 @@
 /*
  * RECHNER - Taschenrechner der Oberflaeche (docs/GUI-NATIV.md)
  *
- * Eigener Entwurf: Grundrechenarten mit Vorzeichen, Komma, C/CE,
- * Ruecktaste, Bedienung mit Maus und Tastatur (Ziffern, + - * /, Eingabe
- * oder =, Esc, Entf, Komma oder Punkt). Ohne Gleitkomma (kein Laufzeit-
- * system, nicht jeder Rechner hat einen Koprozessor): Dezimalzahlen als
- * Ziffernfelder mit 36 Stellen, 12 davon hinter dem Komma. FX-Prozess.
+ * Eigener Entwurf: Grundrechenarten mit Punkt vor Strich und Klammern
+ * (Optionen: abschaltbar, dann Schritt fuer Schritt wie der Taschenrechner
+ * von Windows), Potenz, Wurzel, Prozent, 1/x, Vorzeichen, Speicher
+ * (MC MR MS M+), Zwischenablage. Bedienung mit Maus und Tastatur (Ziffern,
+ * + - * / ^ ( ), Eingabe oder =, Esc, Entf, Ruecktaste, % , @ Wurzel,
+ * R 1/x, F9 Vorzeichen, Strg+L/R/M/P Speicher wie Windows). Ohne Gleit-
+ * komma (kein Laufzeitsystem, nicht jeder Rechner hat einen Koprozessor):
+ * Dezimalzahlen als Ziffernfelder mit 36 Stellen, 12 davon hinter dem
+ * Komma. FX-Prozess.
  */
 #include "fapi.h"
 #include "atgui.h"
@@ -198,6 +202,108 @@ static void format(const struct num *a, char *o)
     o[k] = 0;
 }
 
+/* Potenz mit ganzzahligem Exponenten (sonst Fehler) */
+static void npow(struct num *r, const struct num *a, const struct num *b)
+{
+    static struct num x, y;
+    WORD e = 0, i;
+    for (i = ND - SC; i < ND; i++)              /* nur ganze Zahlen      */
+        if (b->d[i]) { err = 1; return; }
+    for (i = 0; i < ND - SC; i++) {
+        if (e > 99) { err = 1; return; }
+        e = e * 10 + b->d[i];
+    }
+    if (e > 999) { err = 1; return; }
+    ncopy(&x, a);
+    nzero(&y);
+    y.d[ND - SC - 1] = 1;                       /* 1                     */
+    while (e && !err) {                         /* Quadrieren und Multiplizieren */
+        if (e & 1) nmul(&y, &y, &x);
+        e >>= 1;
+        if (e) nmul(&x, &x, &x);
+    }
+    if (b->neg && !err) {
+        nzero(&x);
+        x.d[ND - SC - 1] = 1;
+        ndiv(&y, &x, &y);
+    }
+    ncopy(r, &y);
+}
+/* Wurzel nach Heron: x = (x + a/x) / 2, bis nichts mehr aendert */
+static void nsqrt(struct num *r, const struct num *a)
+{
+    static struct num x, t, h;
+    WORD i;
+    if (a->neg) { err = 1; return; }
+    if (iszero(a)) { nzero(r); return; }
+    nzero(&h);
+    h.d[ND - SC] = 5;                           /* 0,5                   */
+    ncopy(&x, a);
+    if (ucmp(&x, &h) < 0) {                     /* kleine Zahlen: mit 1  */
+        nzero(&x);
+        x.d[ND - SC - 1] = 1;
+    }
+    for (i = 0; i < 200 && !err; i++) {
+        ndiv(&t, a, &x);
+        nadd(&t, &t, &x, 0);
+        nmul(&t, &t, &h);
+        if (!ucmp(&t, &x))
+            break;
+        ncopy(&x, &t);
+    }
+    ncopy(r, &x);
+}
+
+/* ---- Rechenwerk mit Vorrang (Stapel fuer Werte und Operatoren) ---------- */
+#define NST 24
+static struct num vst[NST], mem;
+static char ost[NST];
+static short nv, no;
+static BYTE have = 1;                   /* cur ist ein fertiger Operand  */
+static BYTE prec_on = 1;                /* Punkt vor Strich              */
+static BYTE memset_;                    /* Speicher belegt               */
+static HWND hmem;
+static HMENU hopt;
+
+static short prec(char o)
+{
+    if (!prec_on)
+        return 1;                       /* Schritt fuer Schritt          */
+    return o == '^' ? 3 : (o == '*' || o == '/') ? 2 : 1;
+}
+static void apply(char o, struct num *a, const struct num *b)
+{
+    if (o == '+') nadd(a, a, b, 0);
+    else if (o == '-') nadd(a, a, b, 1);
+    else if (o == '*') nmul(a, a, b);
+    else if (o == '/') ndiv(a, a, b);
+    else if (o == '^') npow(a, a, b);
+}
+/* zusammenfassen, solange oben ein Operator mit Vorrang >= p steht
+   (p = 0: alles bis zur Klammer) */
+static void reduce(short p, char nw)
+{
+    while (no && ost[no - 1] != '(' && nv >= 2 && !err) {
+        char o = ost[no - 1];
+        short q = prec(o);
+        if (q < p || (q == p && o == '^' && nw == '^'))
+            break;
+        no--;
+        nv--;
+        apply(o, &vst[nv - 1], &vst[nv]);
+    }
+}
+static void push_cur(void)
+{
+    if (nv >= NST) { err = 1; return; }
+    ncopy(&vst[nv++], &cur);
+}
+static void clear_all(void)
+{
+    nzero(&acc); nzero(&cur); nv = no = 0; op = 0; err = 0; fresh = 1; have = 1;
+    entry[0] = 0;
+}
+
 /* ---- Bedienung ----------------------------------------------------------- */
 static void show(void)
 {
@@ -219,22 +325,32 @@ static void show(void)
         t[n] = ' '; t[n + 1] = ' '; t[n + 2] = 0;
     }
     GuiSetWindowText(hdisp, t);
+    if (hmem)
+        GuiShowWindow(hmem, memset_ ? SW_SHOW : SW_HIDE);
 }
 
-static void calc(void)
+static void binop(char c)
 {
-    if (op == '+') nadd(&acc, &acc, &cur, 0);
-    else if (op == '-') nadd(&acc, &acc, &cur, 1);
-    else if (op == '*') nmul(&acc, &acc, &cur);
-    else if (op == '/') ndiv(&acc, &acc, &cur);
-    else ncopy(&acc, &cur);
+    if (!have) {                                /* zwei Operatoren: ersetzen */
+        if (no && ost[no - 1] != '(')
+            ost[no - 1] = c;
+        return;
+    }
+    push_cur();
+    have = 0;
+    reduce(prec(c), c);
+    if (no >= NST) { err = 1; return; }
+    ost[no++] = c;
+    if (nv)
+        ncopy(&cur, &vst[nv - 1]);              /* Zwischenergebnis zeigen */
+    fresh = 1;
 }
 
 static void key(char c)
 {
     WORD n = 0;
     while (entry[n]) n++;
-    if (err && c != 'C')
+    if (err && c != 'C' && c != 'E')
         return;
     if ((c >= '0' && c <= '9') || c == ',' || c == '.') {
         if (fresh) { n = 0; entry[0] = 0; fresh = 0; }
@@ -251,17 +367,47 @@ static void key(char c)
             entry[n] = 0;
         }
         parse(&cur, entry);
-    } else if (c == '+' || c == '-' || c == '*' || c == '/' || c == '=') {
-        if (!fresh || op == 0 || c == '=') {
-            calc();
-            ncopy(&cur, &acc);
+        have = 1;
+    } else if (c == '+' || c == '-' || c == '*' || c == '/' || c == '^') {
+        binop(c);
+    } else if (c == '(') {
+        if (no >= NST) { err = 1; show(); return; }
+        ost[no++] = '(';
+        have = 0;
+        nzero(&cur);
+        fresh = 1;
+    } else if (c == ')') {
+        short k, open = 0;
+        for (k = 0; k < no; k++)
+            if (ost[k] == '(') open = 1;
+        if (!open)
+            return;
+        push_cur();                             /* letzter Operand       */
+        reduce(0, 0);
+        if (no && ost[no - 1] == '(')
+            no--;
+        ncopy(&cur, &vst[--nv]);
+        have = 1;
+        fresh = 1;
+    } else if (c == '=') {
+        if (have || !nv)
+            push_cur();
+        else if (no && ost[no - 1] != '(')       /* 3 + = : Operator weg   */
+            no--;
+        while (no && !err) {
+            reduce(0, 0);
+            if (no && ost[no - 1] == '(')
+                no--;
         }
-        op = c == '=' ? 0 : (BYTE)c;
+        if (nv)
+            ncopy(&cur, &vst[0]);
+        nv = no = 0;
+        have = 1;
         fresh = 1;
     } else if (c == 'C') {                      /* alles                */
-        nzero(&acc); nzero(&cur); op = 0; err = 0; fresh = 1; entry[0] = 0;
+        clear_all();
     } else if (c == 'E') {                      /* Eingabe              */
-        nzero(&cur); entry[0] = 0; fresh = 1;
+        nzero(&cur); entry[0] = 0; fresh = 1; have = 1; err = 0;
     } else if (c == 'B') {                      /* Ruecktaste           */
         if (!fresh && n) {
             entry[n - 1] = 0;
@@ -279,14 +425,78 @@ static void key(char c)
                 entry[0] = '-';
             }
         }
-    }
+        have = 1;
+    } else if (c == 'Q' || c == 'R' || c == '%') {  /* Wurzel, 1/x, Prozent */
+        static struct num t;
+        if (c == 'Q')
+            nsqrt(&cur, &cur);
+        else if (c == 'R') {
+            nzero(&t);
+            t.d[ND - SC - 1] = 1;
+            ndiv(&cur, &t, &cur);
+        } else {                                /* a + b %: b % von a    */
+            nzero(&t);
+            t.d[ND - SC - 3] = 1;               /* 100                   */
+            if (nv && no && (ost[no - 1] == '+' || ost[no - 1] == '-'))
+                nmul(&cur, &cur, &vst[nv - 1]);
+            ndiv(&cur, &cur, &t);
+        }
+        have = 1;
+        fresh = 1;
+    } else if (c == 'l') { nzero(&mem); memset_ = 0; }          /* MC */
+    else if (c == 'r') { ncopy(&cur, &mem); have = 1; fresh = 1; } /* MR */
+    else if (c == 'm') { ncopy(&mem, &cur); memset_ = !iszero(&mem); fresh = 1; } /* MS */
+    else if (c == 'p') { nadd(&mem, &mem, &cur, 0); memset_ = !iszero(&mem); fresh = 1; } /* M+ */
     show();
 }
 
-static const char *lab[20] = { "C", "CE", "\xAB", "/",  "7", "8", "9", "*",  "4", "5", "6", "-",
-                               "1", "2", "3", "+",  "\xB1", "0", ",", "=" };
-static const char codes[20] = { 'C', 'E', 'B', '/',  '7', '8', '9', '*',  '4', '5', '6', '-',
-                                '1', '2', '3', '+',  'N', '0', ',', '=' };
+/* Tasten wie im Windows-Rechner (nach Zeilen, 5 Spalten) */
+#define NB 30
+static const char *lab[NB] = {
+    "C", "CE", "\xAB", "sqrt", "%",
+    "MC", "7", "8", "9", "/",
+    "MR", "4", "5", "6", "*",
+    "MS", "1", "2", "3", "-",
+    "M+", "0", "\xB1", ",", "+",
+    "(", ")", "x^y", "1/x", "=" };
+static const char codes[NB] = {
+    'C', 'E', 'B', 'Q', '%',
+    'l', '7', '8', '9', '/',
+    'r', '4', '5', '6', '*',
+    'm', '1', '2', '3', '-',
+    'p', '0', 'N', ',', '+',
+    '(', ')', '^', 'R', '=' };
+
+#define ID_KOPIEREN 200
+#define ID_EINFUEGEN 201
+#define ID_VORRANG 202
+#define ID_INFO 203
+#define ID_ENDE 204
+
+static void copy_disp(void)
+{
+    static char t[60];
+    WORD n = 0;
+    if (err) return;
+    format(&cur, t);
+    while (t[n]) n++;
+    DosClipPut(0, t, n);
+}
+static void paste(void)
+{
+    static char t[200];
+    WORD n = DosClipGet(0, t, sizeof(t) - 1), i;
+    if (FAPI_FAILED(n)) return;
+    if (n > sizeof(t) - 1) n = sizeof(t) - 1;
+    for (i = 0; i < n; i++) {                   /* Zeichen wie getippt   */
+        char c = t[i];
+        if (c == '.') continue;                 /* Tausenderpunkte       */
+        if (c == '\r' || c == '\n') { key('='); continue; }
+        if ((c >= '0' && c <= '9') || c == ',' || c == '+' || c == '-' ||
+            c == '*' || c == '/' || c == '^' || c == '(' || c == ')' || c == '=' || c == '%')
+            key(c);
+    }
+}
 
 static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
 {
@@ -294,25 +504,54 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
     switch (m) {
     case WM_CREATE:
         hdisp = GuiCreateWindow(0, "STATIC", "0  ", WS_CHILD | WS_VISIBLE | WS_BORDER | SS_RIGHT,
-                                8, 8, 196, 22, h, 1, 0);
-        for (i = 0; i < 20; i++)
+                                8, 8, 246, 22, h, 1, 0);
+        hmem = GuiCreateWindow(0, "STATIC", "M", WS_CHILD | SS_CENTER,
+                               8, 34, 24, 16, h, 2, 0);
+        for (i = 0; i < NB; i++)
             GuiCreateWindow(0, "BUTTON", lab[i], WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
-                            8 + (i % 4) * 50, 40 + (i / 4) * 34, 46, 30, h, 100 + i, 0);
+                            8 + (i % 5) * 50, 54 + (i / 5) * 32, 46, 28, h, 100 + i, 0);
         return 0;
     case WM_COMMAND:
-        if (wp >= 100 && wp < 120) {
+        if (wp >= 100 && wp < 100 + NB) {
             key(codes[wp - 100]);
             GuiSetFocus(h);                     /* Tasten wieder zum Fenster */
-        }
+        } else if (wp == ID_KOPIEREN) copy_disp();
+        else if (wp == ID_EINFUEGEN) paste();
+        else if (wp == ID_VORRANG) {
+            prec_on = !prec_on;
+            GuiCheckMenuItem(hopt, ID_VORRANG, prec_on ? MF_CHECKED : MF_UNCHECKED);
+            key('C');
+        } else if (wp == ID_ENDE) GuiDestroyWindow(h);
+        else if (wp == ID_INFO)
+            GuiMessageBox(h, "Rechner - Taschenrechner der AT-DOS-Oberfl\xE4" "che\n\n"
+                          "Punkt vor Strich und Klammern (Optionen),\n"
+                          "36 Stellen, davon 12 hinter dem Komma.\n\n"
+                          "Tasten: + - * / ^ ( ) = Eingabe Esc Entf\n"
+                          "% Prozent, @ Wurzel, R 1/x, F9 Vorzeichen,\n"
+                          "Strg+L/R/M/P Speicher l\xF6schen/abrufen/\n"
+                          "speichern/addieren.", "Info", MB_OK | MB_ICONINFORMATION);
         return 0;
     case WM_CHAR:
+        if (GuiGetKeyState(VK_CONTROL) < 0)     /* Strg+Taste: KEYDOWN   */
+            return 0;
         if (wp == '\r') key('=');
         else if (wp == 8) key('B');
         else if (wp == 27) key('C');
-        else key((char)wp);
+        else if (wp == '@') key('Q');
+        else if (wp == 'r' || wp == 'R') key('R');
+        else if (wp >= ' ' && wp != 'l' && wp != 'm' && wp != 'p') key((char)wp);
         return 0;
     case WM_KEYDOWN:
         if (wp == VK_DELETE) key('E');
+        else if (wp == 0x78) key('N');          /* F9                    */
+        else if (GuiGetKeyState(VK_CONTROL) < 0) {
+            if (wp == 'L') key('l');
+            else if (wp == 'R') key('r');
+            else if (wp == 'M') key('m');
+            else if (wp == 'P') key('p');
+            else if (wp == 'C') copy_disp();
+            else if (wp == 'V') paste();
+        }
         return 0;
     case WM_DESTROY:
         GuiPostQuitMessage(0);
@@ -323,13 +562,27 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
 
 void main(void)
 {
+    HMENU mb, m1, m2, m3;
     if (!GuiInit("RECHNER")) {
         puts("RECHNER l\x84uft nur in der Oberfl\x84" "che (GUI).\r\n");
         DosExit(1);
     }
     GuiRegisterClass("Rechner", mainproc, 0, GuiGetStockObject(LTGRAY_BRUSH), 0, 0);
+    mb = GuiCreateMenu();
+    m1 = GuiCreatePopupMenu();
+    GuiAppendMenu(m1, MF_STRING, ID_KOPIEREN, "&Kopieren\tStrg+C");
+    GuiAppendMenu(m1, MF_STRING, ID_EINFUEGEN, "&Einf\xFCgen\tStrg+V");
+    GuiAppendMenu(m1, MF_SEPARATOR, 0, 0);
+    GuiAppendMenu(m1, MF_STRING, ID_ENDE, "&Beenden");
+    hopt = m2 = GuiCreatePopupMenu();
+    GuiAppendMenu(m2, MF_STRING | MF_CHECKED, ID_VORRANG, "&Punkt vor Strich");
+    m3 = GuiCreatePopupMenu();
+    GuiAppendMenu(m3, MF_STRING, ID_INFO, "&Info...");
+    GuiAppendMenu(mb, MF_POPUP, m1, "&Bearbeiten");
+    GuiAppendMenu(mb, MF_POPUP, m2, "&Optionen");
+    GuiAppendMenu(mb, MF_POPUP, m3, "&Hilfe");
     hmain = GuiCreateWindow(0, "Rechner", "Rechner", WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU |
-                            WS_MINIMIZEBOX, 200, 60, 220, 250, 0, 0, 0);
+                            WS_MINIMIZEBOX, 190, 40, 270, 304, 0, mb, 0);
     GuiShowWindow(hmain, SW_SHOWNORMAL);
     GuiUpdateWindow(hmain);
     GuiSetFocus(hmain);
