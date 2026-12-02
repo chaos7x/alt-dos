@@ -195,8 +195,10 @@ WORD gfx_textw(LPCSTR s, WORD n);
 #define FONT_H  16
 #define FONT_W  8
 BYTE rgb2c(DWORD rgb);                           /* -> Palettennummer (16: 0-15) */
+void dc_clip_update(HDC h, const RECT FAR *r);  /* Bildschirmkoordinaten */
 DWORD pal_rgb(BYTE i);                           /* Nummer -> RGB */
 int   user_busy(void);                           /* Zeichnen steht aus */
+extern BYTE pend_any;                            /* etwas ungueltig (user.c) */
 extern DWORD vga_rgb[16];
 /* Zeichenflaeche eines DC: Ursprung + Clipping-Rechtecke (Bildschirm) */
 #define NCLIP   24
@@ -222,6 +224,9 @@ struct wnd {
     RECT   cr;                   /* Client, Bildschirmkoordinaten      */
     RECT   upd;                  /* ungueltiger Bereich (Client-Koord.) */
     BYTE   need_paint, need_ncpaint, erase;
+    BYTE   ncsub;                /* Rahmen nur in ncr neu (expose)      */
+    BYTE   sbdone;               /* #MENU: Hintergrund schon gesichert  */
+    RECT   ncr;                  /* dazu: Bereich, Bildschirmkoord.     */
     BYTE   sized;                /* WM_SIZE schon geschickt             */
     int    task;                 /* Besitzer                           */
     WORD   hinst;

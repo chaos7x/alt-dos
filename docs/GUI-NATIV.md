@@ -326,6 +326,73 @@ Stichproben; „Nebeneinander“ mit zwei Gruppen auf dem 386 mit 4 MB nach
 Aufrufe der FX-Programme (gleich den nächsten Aufruf annehmen) brachte
 nichts und ist wieder draußen.
 
+## Tempo gegen Windows 3.1 (02.12.2026)
+
+Vom Nutzer: „DOS/Windows 3.1 läuft auf dem 386er definitiv flüssiger“; er
+hat sein 386-Abbild mit MS-DOS 6.22, QEMM und Windows 3.1 als Bezug
+geschickt (nur zum Testen, nicht im Repository). Messplatz in 86Box mit
+seiner Konfiguration (asus386, 386DX/40, 16 MB, ET4000/W32i, AHA-1542C):
+dieselben Abläufe in beiden Systemen (Menü, Datei → Ausführen, Uhr,
+Rechner, Editor/Notizen mit Tippen, Schließen), Bildfolge alle ~50 ms,
+gemessen bis zum fertigen Bild; dazu Stichproben von CS:EIP, LDT und CR3
+(lokale 86Box-Kopie). Befund: meist keine Wartezeit, sondern Rechenzeit
+in GUI.EXE und im Scheduler. Behoben:
+
+1. `user_paint_pending` lief bei jeder Runde der Hauptschleife (jedem
+   Fernaufruf) über alle je vergebenen Z-Ränge × 64 Fenster – `zmax`
+   wächst mit jedem Anlegen/Aktivieren und wird nie kleiner. Jetzt je
+   Durchgang das unterste wartende Fenster; dazu `pend_any`: ohne
+   ungültiges Fenster keine Suche (auch `paint_win`, `user_busy`).
+2. Scheduler (kernel.c): `sched_in`, `any_in_op`, `others_in_op`,
+   `kill_pending`, `proc_run`, `pin_op` liefen bei jedem Taskwechsel über
+   alle 96 Plätze (`NTASK`), die Auswahl mit Division je Platz. Jetzt bis
+   `task_top` (höchster je vergebener Platz + 1, `free_slot`), vertagtes
+   Beenden nur mit `kill_any`. Kernelanteil beim Neuzeichnen etwa halbiert.
+3. Ungültig machen: `invalidate` mit Löschen und `BeginPaint` erklärten
+   *alle* Kinder ganz für ungültig, nicht nur die im Bereich
+   (`inval_kids`); Rahmen werden nur im aufgedeckten Teil neu gezeichnet
+   (`nc_part`, `ncsub`/`ncr`); `EnableWindow` zeichnet Hauptfenster nicht
+   mehr neu (wie Windows – ein modaler Dialog zeichnete so sein
+   Elternfenster zweimal); ein Fenster, das nach vorn kommt oder sich
+   bewegt, zeichnet nur sich selbst (`self_new`), nicht alles unter
+   seiner neuen Lage. Menü schließen füllte 514.000 Punkte (der
+   Bildschirm hat 307.200), jetzt 35.000; Ausführen-Dialog auf und zu
+   685.000 -> 158.000.
+4. Hintergrund unter Aufklappmenüs wird beim ersten Zeichnen gesichert und
+   beim Schließen zurückkopiert (wie CS_SAVEBITS; gdi.c `gdi_save`,
+   user.c `sb_take`/`sb_touch`); zeichnet oder ändert sich darunter
+   etwas, gilt die Sicherung nicht mehr.
+5. Zeichnen: `rgb2c` mit Zwischenspeicher (32 Farben), `glyph` Ebene für
+   Ebene mit einmal verschobenen Zeilen, `rfill` mit Maschinencode für
+   Spalten (OR/AND) und Rechtecke (REP STOSB), `fast_row` richtet die
+   Quellzeile einmal je Ebene aus (eigenes Segment `rb_sel`, DGROUP von
+   GUI.EXE ist voll: 192 Byte frei).
+
+Dabei zutage gekommen (vorher vom vielen Neuzeichnen verdeckt): beim
+Aktivieren eines anderen Fensters bekam das alte Fokusfenster kein
+WM_KILLFOCUS (die Schreibmarke blieb stehen), Titel der MDI-Kinder
+wechselten nicht auf inaktiv, und eine Bildlaufleiste zeigte ihren neuen
+Bereich erst beim nächsten ganzen Neuzeichnen.
+
+Gemessen (Zeit bis zum fertigen Bild; Streuung zwischen Läufen ±0,1 s):
+
+| Ablauf | vorher | nachher | Win 3.1 |
+|---|---|---|---|
+| Menü öffnen | 0,29 s | 0,17 s | 0,08 s |
+| Menü schließen | 0,97 s | sofort | sofort |
+| Datei → Ausführen | 1,53 s | 0,45 s | 0,20 s |
+| Rechner starten | 3,55 s | 1,2 s | 0,76 s |
+| Rechner: Eingabe | 1,0 s | 0,5 s | 0,51 s |
+| Rechner schließen | 1,8 s | 0,66 s | 0,13 s |
+| Notizen starten | 1,64 s | 0,67 s | 0,61 s |
+| Notizen schließen | 1,37 s | 0,17 s | 0,08 s |
+
+Bild punktgenau wie vorher (QEMU, Abfolge mit Rechner, Notizen, Dateien,
+Systeminfo, Fenster anordnen; Cirrus; Windows-3.1-Programme), bis auf die
+drei behobenen Fehler. Offen: Laden eines Programms (~0,25 s), Neuzeichnen
+nach dem Schließen (Symbole über BitBlt), 4 Ebenen im Schattenbild statt
+Latches der Karte.
+
 ## 256 Farben (02.12.2026)
 
 Die Oberfläche versucht zuerst `VioSetGfx(VIO_SVGA8)` (640×480×256 über

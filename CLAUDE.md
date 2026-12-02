@@ -2681,6 +2681,17 @@ unlesbare FAT 1), der Rest war schon gelöst oder passte nicht.
   (`apps/task_dateien.c`, `task_notizen.c`, `task_uhr.c`, `task_rechner.c`,
   `task_sysinfo.c`). Testfalle: QEMU-sendkey mit
   deutscher Belegung – `:` = shift-dot, `\` = alt_r-minus.
+  Tempo gegen Windows 3.1 (02.12.2026, Bezug: 386-Abbild des Nutzers mit
+  MS-DOS 6.22/QEMM/Windows 3.1, in 86Box mit seiner Konfiguration – nur zum
+  Testen, nicht im Repository; Messung und Tabelle in `docs/GUI-NATIV.md`
+  „Tempo gegen Windows 3.1“): Suche in `user_paint_pending` (wuchs mit
+  `zmax`), Scheduler-Schleifen bis `task_top` statt NTASK, Kinder/Rahmen
+  nur im aufgedeckten Bereich ungültig (`inval_kids`, `nc_part`),
+  `EnableWindow`/Aktivieren zeichnen nicht mehr alles darunter neu,
+  Hintergrund unter Menüs gesichert (`gdi_save`), schnellere Zeichen-
+  routinen. Lehre: DGROUP von GUI.EXE ist voll (192 Byte frei) – neue
+  Puffer per seg_new. Messplatz /tmp/claude-0/86b/sp (cmp.sh, lat.py,
+  Stichproben mit LDT/CR3 in der lokalen 86Box-Kopie).
   Vorgemerkt für 6.6 (Nutzer, 01.12.2026, „theoretisch“; kein Plan): Kern
   und Win16-Teilsystem trennen – GUI.EXE nur Server, Win16 eigener Prozess
   wie die FX-Programme (`docs/GUI-NATIV.md` „Vorgemerkt für 6.6“).
