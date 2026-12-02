@@ -1828,6 +1828,23 @@ void API ValidateRect(HWND h, const RECT FAR *r)
 }
 
 struct paintst { HDC hdc; BOOL erase; RECT rc; BOOL res, inc; BYTE rgb[16]; };
+static short paint_open;                /* offene BeginPaint (user_busy) */
+
+/* Zeichnen steht noch aus: ein sichtbares Fenster wartet auf WM_PAINT bzw.
+   den Rahmen, oder ein Programm zeichnet gerade - gdi_flush wartet dann
+   (hoechstens eine halbe Sekunde), damit das fertige Bild auf einmal
+   erscheint statt Schritt fuer Schritt (Gruppen flackerten auf dem 386) */
+int user_busy(void)
+{
+    short i;
+    if (paint_open > 0)
+        return 1;
+    for (i = 0; i < NWND; i++)
+        if (ww[i].used && ww[i].visible && (ww[i].need_paint || ww[i].need_ncpaint))
+            return 1;
+    return 0;
+}
+
 HDC API BeginPaint(HWND h, void FAR *pv)
 {
     struct paintst FAR *ps = pv;
@@ -1838,6 +1855,8 @@ HDC API BeginPaint(HWND h, void FAR *pv)
     if (!w)
         return 0;
     dc = dc_get(h, 1, 1);
+    if (dc)
+        paint_open++;
     u = w->upd;
     if (!w->need_paint)
         rset(&u, 0, 0, 0, 0);
@@ -1876,6 +1895,8 @@ BOOL API EndPaint(HWND h, void FAR *pv)
 {
     struct paintst FAR *ps = pv;
     (void)h;
+    if (ps->hdc && paint_open > 0)
+        paint_open--;
     dc_release(ps->hdc);
     return 1;
 }
