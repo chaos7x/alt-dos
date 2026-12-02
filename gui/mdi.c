@@ -119,10 +119,10 @@ static void mdi_act(struct mdi *m, HWND h)
     if (o != h) {
         m->act = h;
         if (ow) {
-            ow->need_ncpaint = 1;
+            ow->need_ncpaint = 1, ow->ncsub = 0, pend_any = 1;
             send_msg(o, WM_MDIACTIVATE, 0, MAKELONG(h, o));
         }
-        w->need_ncpaint = 1;
+        w->need_ncpaint = 1, w->ncsub = 0, pend_any = 1;
         send_msg(h, WM_MDIACTIVATE, 1, MAKELONG(h, o));
         mdi_menu(m);
     }

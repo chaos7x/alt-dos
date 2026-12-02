@@ -17,6 +17,7 @@
 struct wnd ww[NWND];
 HWND desktop;
 static WORD zmax;
+BYTE pend_any = 1;                      /* need_paint/need_ncpaint irgendwo (Suche noetig) */
 static HWND active, focus, capture;
 
 /* ---- Klassen ------------------------------------------------------- */
@@ -351,6 +352,57 @@ static void sb_paint(HDC dc, struct wnd *w)
         dc_rawfill(dc, r, b, r + SBW, b + SBW, sc(C_BTN));
 }
 
+static const RECT *nc_clip;            /* user_paint_pending: Teilrahmen */
+/* Hintergrund unter dem Aufklappmenue (wie CS_SAVEBITS): beim ersten
+   Zeichnen des Menues gesichert, beim Schliessen zurueckkopiert. Zeichnet
+   oder aendert sich darunter etwas, gilt die Sicherung nicht mehr. */
+static HWND sb_h;
+static WORD sb_sel;
+static RECT sb_r;
+WORD gdi_save(const RECT FAR *r, int back, WORD sel);
+static void sb_drop(void)
+{
+    if (sb_h && sb_sel)
+        seg_del(sb_sel);
+    sb_h = 0;
+    sb_sel = 0;
+}
+/* vor dem ersten Zeichnen des Menues w (Rahmen oder Inhalt, was zuerst
+   kommt): Hintergrund sichern, wenn darunter nichts mehr aussteht */
+static void sb_take(struct wnd *w)
+{
+    short i;
+    if (sb_h == HW(w - ww) || w->sbdone)
+        return;
+    w->sbdone = 1;
+    sb_drop();
+    for (i = 0; i < NWND; i++) {
+        struct wnd *o = &ww[i];
+        RECT u;
+        if (!o->used || !o->visible || o == w || !rover(&o->wr, &w->wr))
+            continue;
+        if (o->need_ncpaint && !(w->wr.left >= o->cr.left && w->wr.right <= o->cr.right &&
+                                 w->wr.top >= o->cr.top && w->wr.bottom <= o->cr.bottom))
+            break;                              /* Rahmen darunter offen  */
+        if (o->need_paint) {
+            u = o->upd;
+            u.left += o->cr.left; u.right += o->cr.left;
+            u.top += o->cr.top; u.bottom += o->cr.top;
+            if (rover(&u, &w->wr))
+                break;                          /* Inhalt darunter offen  */
+        }
+    }
+    if (i == NWND && (sb_sel = gdi_save(&w->wr, 0, 0)) != 0) {
+        sb_h = HW(w - ww);
+        sb_r = w->wr;
+    }
+}
+static void sb_touch(struct wnd *w, const RECT FAR *r)   /* r: Bildschirm */
+{
+    if (sb_h && HW(w - ww) != sb_h && r->left < sb_r.right && sb_r.left < r->right &&
+        r->top < sb_r.bottom && sb_r.top < r->bottom)
+        sb_drop();
+}
 static void nc_paint(struct wnd *w)
 {
     HDC dc;
@@ -364,6 +416,12 @@ static void nc_paint(struct wnd *w)
     dc = dc_get(HW(w - ww), 0, 0);
     if (!dc)
         return;
+    if (nc_clip)                                /* nur der aufgedeckte Teil */
+        dc_clip_update(dc, nc_clip);
+    if (w->cls == 4)
+        sb_take(w);
+    else
+        sb_touch(w, &w->wr);
     if (w->style & WS_MINIMIZE) {               /* als Symbol            */
         struct wcls *c = w->cls ? &cl[w->cls - 1] : 0;
         WORD ic = c && c->icon ? c->icon : LoadIcon(0, MKFP(0, 32512));
@@ -457,6 +515,23 @@ static void nc_paint(struct wnd *w)
 /* ---- Fensterverwaltung --------------------------------------------- */
 static int task_win(struct wnd *w) { return w->task; }
 
+static void inval_kids(struct wnd *w, const RECT FAR *s);
+/* Rahmen nur im Bildschirmbereich s neu (wartet schon ein ganzer: der) */
+static void nc_part(struct wnd *w, const RECT FAR *s)
+{
+    sb_touch(w, s);
+    pend_any = 1;
+    if (!w->need_ncpaint) {
+        w->need_ncpaint = 1;
+        w->ncsub = 1;
+        w->ncr = *s;
+    } else if (w->ncsub) {
+        if (s->left < w->ncr.left) w->ncr.left = s->left;
+        if (s->top < w->ncr.top) w->ncr.top = s->top;
+        if (s->right > w->ncr.right) w->ncr.right = s->right;
+        if (s->bottom > w->ncr.bottom) w->ncr.bottom = s->bottom;
+    }
+}
 static void invalidate(struct wnd *w, const RECT FAR *r, int erase)
 {
     RECT c;
@@ -471,6 +546,12 @@ static void invalidate(struct wnd *w, const RECT FAR *r, int erase)
     }
     if (c.left >= c.right || c.top >= c.bottom)
         return;
+    if (sb_h) {
+        RECT q = c;
+        q.left += w->cr.left; q.right += w->cr.left;
+        q.top += w->cr.top; q.bottom += w->cr.top;
+        sb_touch(w, &q);
+    }
     if (!w->need_paint)
         w->upd = c;
     else {
@@ -480,16 +561,35 @@ static void invalidate(struct wnd *w, const RECT FAR *r, int erase)
         if (c.bottom > w->upd.bottom) w->upd.bottom = c.bottom;
     }
     w->need_paint = 1;
+    pend_any = 1;
     if (erase) {
-        short i;
         w->erase = 1;
-        /* der Hintergrund loescht auch die Kinder: neu zeichnen */
-        for (i = 0; i < NWND; i++)
-            if (ww[i].used && ww[i].visible && (ww[i].style & WS_CHILD) &&
-                ww[i].parent == HW(w - ww) && rover(&ww[i].wr, &w->cr)) {
-                ww[i].need_ncpaint = 1;
-                invalidate(&ww[i], 0, 1);
-            }
+        /* der Hintergrund loescht auch die Kinder: neu zeichnen - nur
+           soweit sie im neuen Bereich liegen (vorher ganz: ein Menue ueber
+           einer Gruppe zog alle Symbole und Fenster darunter mit) */
+        c.left += w->cr.left; c.right += w->cr.left;
+        c.top += w->cr.top; c.bottom += w->cr.top;
+        inval_kids(w, &c);
+    }
+}
+
+/* Kinder von w, die den Bildschirmbereich s schneiden: dort neu */
+static void inval_kids(struct wnd *w, const RECT FAR *s)
+{
+    short i;
+    for (i = 0; i < NWND; i++) {
+        struct wnd *k = &ww[i];
+        RECT r;
+        if (!k->used || !k->visible || !(k->style & WS_CHILD) ||
+            k->parent != HW(w - ww) || !rover(&k->wr, s))
+            continue;
+        if (s->left < k->cr.left || s->top < k->cr.top ||
+            s->right > k->cr.right || s->bottom > k->cr.bottom)
+            nc_part(k, s);              /* Rahmen liegt im Bereich        */
+        r = *s;
+        r.left -= k->cr.left; r.right -= k->cr.left;
+        r.top -= k->cr.top; r.bottom -= k->cr.top;
+        invalidate(k, &r, 1);
     }
 }
 
@@ -513,12 +613,20 @@ static void expose(const RECT FAR *s)
         RECT r;
         if (!w->used || !w->visible || !rover(&w->wr, s))
             continue;
-        w->need_ncpaint = 1;
+        nc_part(w, s);
         r = *s;
         r.left -= w->cr.left; r.right -= w->cr.left;
         r.top -= w->cr.top; r.bottom -= w->cr.top;
         invalidate(w, &r, 1);
     }
+}
+
+/* Fenster liegt neu oben bzw. an neuer Stelle: nur es selbst neu
+   zeichnen (Rahmen, Client, Kinder) */
+static void self_new(struct wnd *w)
+{
+    w->need_ncpaint = 1, w->ncsub = 0, pend_any = 1;
+    invalidate(w, 0, 1);
 }
 
 static void children_move(struct wnd *p, short dx, short dy)
@@ -553,7 +661,7 @@ static void win_move(struct wnd *w, short x, short y, short cx, short cy)
     children_move(w, dx, dy);
     if (w->visible) {
         expose(&old);
-        expose(&w->wr);
+        self_new(w);
     }
     send_msg(HW(w - ww), WM_MOVE, 0, MAKELONG(w->cr.left, w->cr.top));
     send_msg(HW(w - ww), WM_SIZE, size_kind,
@@ -605,8 +713,18 @@ static void wnd_state(struct wnd *w, int st)
     size_kind = st == 1 ? 1 : st == 2 ? 2 : 0;
     win_move(w, r.left, r.top, r.right - r.left, r.bottom - r.top);
     size_kind = 0;
-    w->need_ncpaint = 1;
+    w->need_ncpaint = 1, w->ncsub = 0, pend_any = 1;
     invalidate(w, 0, 1);
+}
+
+/* Kinder mit Titelleiste unter dem obersten Fenster t: Rahmen neu */
+static void nc_kids(struct wnd *t)
+{
+    short i;
+    for (i = 0; i < NWND; i++)
+        if (ww[i].used && ww[i].visible && (ww[i].style & WS_CHILD) &&
+            (ww[i].style & WS_CAPTION) == WS_CAPTION && top_of(&ww[i]) == t)
+            ww[i].need_ncpaint = 1, ww[i].ncsub = 0, pend_any = 1;
 }
 
 static void activate(HWND h)
@@ -621,17 +739,23 @@ static void activate(HWND h)
         return;
     o = wptr(active);
     active = h;
+    if (o)                              /* Titel der Kinder (MDI): aktiv/  */
+        nc_kids(o);                     /* inaktiv wechselt mit            */
+    nc_kids(w);
     if (w->z != zmax) {
         w->z = ++zmax; win_gen++;
-        expose(&w->wr);
+        self_new(w);                    /* nur es selbst: was darunter liegt,
+                                           ist jetzt ohnehin verdeckt     */
     } else
-        w->need_ncpaint = 1;
+        w->need_ncpaint = 1, w->ncsub = 0, pend_any = 1;
     if (o) {
-        o->need_ncpaint = 1;
+        o->need_ncpaint = 1, o->ncsub = 0, pend_any = 1;
         post_msg(HW(o - ww), WM_ACTIVATE, 0, 0);
     }
     post_msg(h, WM_ACTIVATE, 1, 0);
     if (!focus || !wptr(focus) || top_of(wptr(focus)) != w) {
+        if (focus && wptr(focus))       /* Eingabefeld: Marke weg         */
+            post_msg(focus, WM_KILLFOCUS, h, 0);
         focus = h;
         post_msg(h, WM_SETFOCUS, 0, 0);
     }
@@ -786,6 +910,8 @@ static int timer_due(int t, MSG FAR *out)
 static struct wnd *paint_win(int t)
 {
     short i;
+    if (!pend_any)
+        return 0;
     for (i = 0; i < NWND; i++)
         if (ww[i].used && ww[i].task == t && ww[i].need_paint && ww[i].visible)
             return &ww[i];
@@ -808,10 +934,17 @@ int user_task_has_work(int t)
 int timer_due_peek(int t)
 {
     short i;
-    DWORD now = ticks();
+    DWORD now = 0;
+    BYTE got = 0;
     for (i = 0; i < NTIM; i++)
-        if (tm[i].ms && tm[i].task == t && (long)(now - tm[i].due) >= 0)
-            return 1;
+        if (tm[i].ms && tm[i].task == t) {
+            if (!got) {                 /* Uhr erst bei Bedarf (FAPI)     */
+                now = ticks();
+                got = 1;
+            }
+            if ((long)(now - tm[i].due) >= 0)
+                return 1;
+        }
     return 0;
 }
 
@@ -1054,7 +1187,7 @@ static int sb_mouse(short x, short y, BYTE btn, int moved)
                 if (sbm.ctl)
                     invalidate(w, 0, 0);
                 else
-                    w->need_ncpaint = 1;
+                    w->need_ncpaint = 1, w->ncsub = 0, pend_any = 1;
                 sbm.code = 5;
                 sb_post();
             }
@@ -1439,7 +1572,9 @@ void user_input(void)
 void user_paint_pending(void)
 {
     short i;
-    WORD z;
+    if (!pend_any && !desk_need)        /* nichts ungueltig: keine Suche */
+        return;                         /* (lief bei jedem Fernaufruf)   */
+    pend_any = 0;
     if (desk_need) {
         HDC dc = dc_get(0, 0, 0);
         short k;
@@ -1456,17 +1591,32 @@ void user_paint_pending(void)
         }
         desk_need = 0;
     }
-    /* Rahmen von unten nach oben */
-    for (z = 0; z <= zmax; z++)
+    /* Rahmen von unten nach oben: je Durchgang das unterste wartende
+       Fenster (zmax waechst mit jedem Anlegen/Aktivieren - eine Schleife
+       ueber alle Raenge kostete im Leerlauf zigtausend Pruefungen je Runde) */
+    for (;;) {
+        short b = -1;
         for (i = 0; i < NWND; i++)
-            if (ww[i].used && ww[i].need_ncpaint && ww[i].z == z) {
-                ww[i].need_ncpaint = 0;
-                nc_paint(&ww[i]);
-            }
+            if (ww[i].used && ww[i].need_ncpaint && (b < 0 || ww[i].z < ww[b].z))
+                b = i;
+        if (b < 0)
+            break;
+        ww[b].need_ncpaint = 0;
+        nc_clip = ww[b].ncsub ? &ww[b].ncr : 0;
+        ww[b].ncsub = 0;
+        nc_paint(&ww[b]);
+        nc_clip = 0;
+    }
     /* Kinder der GUI selbst (ohne Task) sofort zeichnen */
     for (i = 0; i < NWND; i++)
         if (ww[i].used && ww[i].need_paint && ww[i].task < 0)
             send_msg(HW(i), WM_PAINT, 0, 0);
+    /* steht noch etwas aus (Fenster der Programme): weiter suchen */
+    for (i = 0; i < NWND; i++)
+        if (ww[i].used && (ww[i].need_paint || ww[i].need_ncpaint)) {
+            pend_any = 1;
+            break;
+        }
 }
 
 /* ---- Exporte USER ----------------------------------------------------- */
@@ -1668,7 +1818,7 @@ BOOL API ShowWindow(HWND h, short cmd)
     if (!was) {
         w->visible = 1; win_gen++;
         w->style |= WS_VISIBLE;
-        w->need_ncpaint = 1;
+        w->need_ncpaint = 1, w->ncsub = 0, pend_any = 1;
         invalidate(w, 0, 1);
         if (!(w->style & WS_CHILD) && cmd != 4 && cmd != 8)
             activate(h);
@@ -1712,8 +1862,16 @@ BOOL API DestroyWindow(HWND h)
     if (w->menu && !(w->style & WS_CHILD))
         menu_free(w->menu);
     w->menu = 0;
-    if (w->visible)
-        expose(&w->wr);
+    if (w->visible) {
+        if (sb_h == h && sb_sel) {              /* Hintergrund zurueck     */
+            gdi_save(&sb_r, 1, sb_sel);
+            sb_sel = 0;
+            sb_h = 0;
+        } else
+            expose(&w->wr);
+    }
+    if (sb_h == h)
+        sb_drop();
     w->used = 0;
     if (capture == h) capture = 0;
     if (focus == h) focus = 0;
@@ -1757,7 +1915,7 @@ BOOL API SetWindowPos(HWND h, HWND after, short x, short y, short cx, short cy, 
     if ((f & 0x20) && (w = wptr(h)) != 0) {     /* SWP_FRAMECHANGED: Stil */
         short ow = w->cr.right - w->cr.left, oh = w->cr.bottom - w->cr.top;
         calc_client(w);                         /* (Leisten per SetWindowLong, PROGMAN) */
-        w->need_ncpaint = 1;
+        w->need_ncpaint = 1, w->ncsub = 0, pend_any = 1;
         invalidate(w, 0, 1);
         if (w->sized && (ow != w->cr.right - w->cr.left || oh != w->cr.bottom - w->cr.top))
             send_msg(h, WM_SIZE, 0, MAKELONG(w->cr.right - w->cr.left, w->cr.bottom - w->cr.top));
@@ -1816,7 +1974,7 @@ void API InvalidateRect(HWND h, const RECT FAR *r, BOOL erase)
         invalidate(w, 0, erase);
     for (i = 0; i < NWND; i++)                  /* Kinder im Bereich    */
         if (ww[i].used && (ww[i].style & WS_CHILD) && ww[i].parent == h) {
-            ww[i].need_ncpaint = 1;
+            ww[i].need_ncpaint = 1, ww[i].ncsub = 0, pend_any = 1;
             invalidate(&ww[i], 0, 1);
         }
 }
@@ -1839,6 +1997,8 @@ int user_busy(void)
     short i;
     if (paint_open > 0)
         return 1;
+    if (!pend_any)
+        return 0;
     for (i = 0; i < NWND; i++)
         if (ww[i].used && ww[i].visible && (ww[i].need_paint || ww[i].need_ncpaint))
             return 1;
@@ -1854,6 +2014,8 @@ HDC API BeginPaint(HWND h, void FAR *pv)
     void dc_clip_update(HDC h, const RECT FAR *r);
     if (!w)
         return 0;
+    if (w->cls == 4)
+        sb_take(w);
     dc = dc_get(h, 1, 1);
     if (dc)
         paint_open++;
@@ -1878,16 +2040,10 @@ HDC API BeginPaint(HWND h, void FAR *pv)
     /* das Elternfenster zeichnet ueber seine Kinder (kein Ausschneiden
        wie ohne WS_CLIPCHILDREN): betroffene Kinder danach neu */
     if (u.left < u.right) {
-        short i;
         RECT s = u;
         s.left += w->cr.left; s.right += w->cr.left;
         s.top += w->cr.top; s.bottom += w->cr.top;
-        for (i = 0; i < NWND; i++)
-            if (ww[i].used && ww[i].visible && (ww[i].style & WS_CHILD) &&
-                ww[i].parent == h && rover(&ww[i].wr, &s)) {
-                ww[i].need_ncpaint = 1;
-                invalidate(&ww[i], 0, 1);
-            }
+        inval_kids(w, &s);
     }
     return dc;
 }
@@ -1900,8 +2056,20 @@ BOOL API EndPaint(HWND h, void FAR *pv)
     dc_release(ps->hdc);
     return 1;
 }
-HDC API GetDC(HWND h) { return dc_get(h, 1, 0); }
-HDC API GetWindowDC(HWND h) { return dc_get(h, 0, 0); }
+HDC API GetDC(HWND h)
+{
+    struct wnd *w = wptr(h);
+    if (w && sb_h)
+        sb_touch(w, &w->wr);                    /* zeichnet evtl. darunter */
+    return dc_get(h, 1, 0);
+}
+HDC API GetWindowDC(HWND h)
+{
+    struct wnd *w = wptr(h);
+    if (w && sb_h)
+        sb_touch(w, &w->wr);
+    return dc_get(h, 0, 0);
+}
 short API ReleaseDC(HWND h, HDC dc) { (void)h; dc_release(dc); return 1; }
 
 short API FillRect(HDC dc, const RECT FAR *r, HBRUSH b)
@@ -2111,7 +2279,7 @@ LONG API DefWindowProc(HWND h, WORD m, WORD wp, DWORD lp)
     }
     case WM_SETTEXT:
         fstrncpy(w->title, (LPCSTR)lp, sizeof(w->title));
-        w->need_ncpaint = 1;
+        w->need_ncpaint = 1, w->ncsub = 0, pend_any = 1;
         return 1;
     case WM_GETTEXT:
         fstrncpy((LPSTR)lp, w->title, wp);
@@ -2241,10 +2409,13 @@ BOOL API EnableWindow(HWND h, BOOL on)
     o = w->enabled;
     w->enabled = on ? 1 : 0;
     if (on) w->style &= ~WS_DISABLED; else w->style |= WS_DISABLED;
-    if (o != w->enabled) {
-        w->need_ncpaint = 1;
+    if (o != w->enabled && (w->style & WS_CHILD)) {
+        w->need_ncpaint = 1, w->ncsub = 0, pend_any = 1;      /* Steuerelement: grau  */
         invalidate(w, 0, 1);
-    }
+    }                                   /* Hauptfenster: nichts neu (wie
+                                           Windows; ein modaler Dialog
+                                           zeichnete so sein ganzes Elternfenster
+                                           zweimal neu) */
     return !o;
 }
 HWND API GetParent(HWND h)
@@ -2375,7 +2546,7 @@ BOOL API BringWindowToTop(HWND h)
         if (w->z != zmax) {
             w->z = ++zmax; win_gen++;
             if (w->visible)
-                expose(&w->wr);
+                self_new(w);
         }
         return 1;
     }
@@ -2392,11 +2563,11 @@ BOOL API SetMenu(HWND h, HMENU m)
         return 0;
     w->menu = m;
     calc_client(w);
-    w->need_ncpaint = 1;
+    w->need_ncpaint = 1, w->ncsub = 0, pend_any = 1;
     invalidate(w, 0, 1);
     return 1;
 }
-void API DrawMenuBar(HWND h) { struct wnd *w = wptr(h); if (w) w->need_ncpaint = 1; }
+void API DrawMenuBar(HWND h) { struct wnd *w = wptr(h); if (w) w->need_ncpaint = 1, w->ncsub = 0, pend_any = 1; }
 
 /* Bildlaufleisten */
 static short *sbp(HWND h, short bar)
@@ -2411,12 +2582,18 @@ static short *sbp(HWND h, short bar)
 static void sb_redraw(HWND h, short bar)
 {
     struct wnd *w = wptr(h);
+    RECT r;
     if (!w)
         return;
     if (bar == 2)
         invalidate(w, 0, 0);
-    else
-        w->need_ncpaint = 1;
+    else {                              /* nur der Streifen der Leiste    */
+        if (bar == 0)
+            rset(&r, w->wr.left, w->cr.bottom, w->wr.right, w->wr.bottom);
+        else
+            rset(&r, w->cr.right, w->wr.top, w->wr.right, w->wr.bottom);
+        nc_part(w, &r);
+    }
 }
 short API SetScrollPos(HWND h, short bar, short pos, BOOL redraw)
 {
@@ -2435,6 +2612,9 @@ void sb_setrange(HWND h, short bar, short lo, short hi, BOOL redraw)
 {
     short *s = sbp(h, bar);
     if (!s) return;
+    if (s[0] != lo || s[1] != hi)       /* Schieber aendert sich: neu     */
+        redraw = 1;                     /* (wie Windows; sonst stand er erst
+                                           beim naechsten ganzen Neuzeichnen) */
     s[0] = lo; s[1] = hi;
     if (s[2] < lo) s[2] = lo;
     if (s[2] > hi) s[2] = hi;
@@ -2458,7 +2638,7 @@ void sb_show(HWND h, WORD bar, int on)
         return;
     w->style = st;
     calc_client(w);
-    w->need_ncpaint = 1;
+    w->need_ncpaint = 1, w->ncsub = 0, pend_any = 1;
     invalidate(w, 0, 1);
     if (w->sized)
         send_msg(h, WM_SIZE, 0, MAKELONG(w->cr.right - w->cr.left, w->cr.bottom - w->cr.top));

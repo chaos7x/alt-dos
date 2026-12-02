@@ -1990,13 +1990,22 @@ static void nocon_std(int t)
     task[t].std[0] = (unsigned char)k;
 }
 
+/* Hoechster je vergebener Platz + 1: die Schleifen des Schedulers laufen
+   nur bis dorthin statt ueber alle NTASK (96) - jeder Taskwechsel ging
+   sonst dreimal durch die ganze Tabelle (GUI mit Kunden auf dem 386) */
+int task_top;
+static unsigned char kill_any;          /* ein vertagtes Beenden steht an */
+
 /* freier Taskplatz in [von, bis) oder -1 */
 static int free_slot(int von, int bis)
 {
     int t;
     for (t = von; t < bis; t++)
-        if (task[t].state == T_FREE)
+        if (task[t].state == T_FREE) {
+            if (t >= task_top)
+                task_top = t + 1;
             return t;
+        }
     return -1;
 }
 
@@ -2446,7 +2455,7 @@ static int in_op(int t)                 /* mitten in einer Plattenoperation? */
 static int pin_op(int p, int skip)
 {
     int i;
-    for (i = 0; i < NTASK; i++)
+    for (i = 0; i < task_top; i++)
         if (i != skip && task[i].state != T_FREE && PR(i) == p && in_op(i))
             return 1;
     return 0;
@@ -2455,7 +2464,7 @@ static int pin_op(int p, int skip)
 static int others_in_op(void)
 {
     int t;
-    for (t = 0; t < NTASK; t++)
+    for (t = 0; t < task_top; t++)
         if (t != current && task[t].state != T_FREE && in_op(t))
             return 1;
     return 0;
@@ -2464,7 +2473,7 @@ static int others_in_op(void)
 static int any_in_op(void)
 {
     int t;
-    for (t = 0; t < NTASK; t++)
+    for (t = 0; t < task_top; t++)
         if (task[t].state != T_FREE && in_op(t))
             return 1;
     return 0;
@@ -2678,7 +2687,10 @@ static void taskman_key(void)
 static void kill_pending(void)
 {
     int t;
-    for (t = 0; t < NTASK; t++)
+    if (!kill_any)
+        return;
+    kill_any = 0;
+    for (t = 0; t < task_top; t++)
         if (task[t].state != T_FREE && task[t].kill_req) {
             klock = current;
             klock_depth = 1;
@@ -2761,8 +2773,10 @@ static void sched_in(int keep)
            war, ohne dranzukommen, geht einmal vor (wie MAXWAIT bei OS/2) */
         b = -1;
         bp = 0;
-        for (n = 1; n <= NTASK; n++) {
-            t = (current + n + NTASK) % NTASK;
+        t = current < 0 || current >= task_top ? task_top - 1 : current;
+        for (n = 1; n <= task_top; n++) {
+            if (++t >= task_top)
+                t = 0;
             tk = &task[t];
             if (tk->state == T_FREE)
                 continue;
@@ -2868,7 +2882,7 @@ unsigned proc_run(unsigned long id)
     unsigned n = 0, f = irq_off();
     int t;
 
-    for (t = 0; t < NTASK; t++)
+    for (t = 0; t < task_top; t++)
         if (task[t].state == T_BLOCK && task[t].block_id == id) {
             task[t].block_rc = 0;
             task[t].state = T_READY;
@@ -4150,7 +4164,8 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         if (proc_prot(t))
             return FAPI_ERR_DENIED;
         if (pin_op(t, current)) {               /* mitten in einer Platten- */
-            task[t].kill_req = 1;               /* operation: danach       */
+            task[t].kill_req = 1;       /* operation: danach       */
+            kill_any = 1;
             return 0;
         }
         RCAB(t) = 0x1FF;                       /* wie Strg+C            */
