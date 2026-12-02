@@ -701,7 +701,7 @@ static void box(HDC dc, short l, short t, short r, short b, BYTE c)
 
 static void cc_paint(HWND d)
 {
-    static struct paintst ps;
+    struct paintst ps;                  /* nicht static: BeginPaint kann an andere Tasks abgeben */
     struct wnd *w = wptr(d);
     HDC dc = BeginPaint(d, (void FAR *)&ps);
     short x0 = w->cr.left, y0 = w->cr.top, i;
@@ -1005,7 +1005,7 @@ static void cf_store(HWND d)                    /* Auswahl -> LOGFONT usw. */
 
 static void cf_paint(HWND d)
 {
-    static struct paintst ps;
+    struct paintst ps;                  /* nicht static: BeginPaint kann an andere Tasks abgeben */
     struct wnd *w = wptr(d);
     HDC dc = BeginPaint(d, (void FAR *)&ps);
     short x = w->cr.left + 206, y = w->cr.top + 206, c = cf_get(d, ID_F_COLOR);

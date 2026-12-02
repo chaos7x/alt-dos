@@ -77,6 +77,7 @@ void  fmemmove(void FAR *d, const void FAR *s, WORD n);
 void  fmemset(void FAR *d, BYTE v, WORD n);
 WORD  fstrlen(LPCSTR s);
 void  fstrncpy(char FAR *d, LPCSTR s, WORD n);  /* mit 0, hoechstens n-1 */
+char  gui_drive(void);                  /* ini.c: Laufwerk von \DOS\GUI.EXE */
 int   fstricmp(LPCSTR a, LPCSTR b);
 int   fstrcmp(LPCSTR a, LPCSTR b);
 void  glog(const char *s);                       /* GUI.LOG */

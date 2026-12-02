@@ -236,6 +236,23 @@ Rechner danach: 3+4*5 = 23, (3+4)*5 = 35, 200+10% = 220, Wurzel 2 =
 aus 3+4*5 = 35. Offen: ^ über die deutsche Tastatur (Tottaste) kommt in
 der Oberfläche nicht an – Knopf x^y benutzen.
 
+## Behoben beim Rückport nach 5.6 (02.12.2026)
+
+- Rechner aus der Shell gestartet: sein Hintergrund blieb ungelöscht
+  (Reste der Shell im Fenster). Ursache: `DefWindowProc` (WM_PAINT) und
+  einige Steuerelemente hatten einen **statischen** PAINTSTRUCT. BeginPaint
+  kann beim Senden von WM_ERASEBKGND an andere Tasks abgeben – der
+  Vertreter des Rechners überschrieb `ps.hdc`, das EndPaint der Shell gab
+  dann den DC des Rechners frei, sein Löschen lief ins Leere. Jetzt lokal
+  (combo, commdlg, dlg, mdi, user). Dazu: DC-Kennungen tragen eine
+  Generation (Bits 8–11, `dgen`), eine veraltete Kennung trifft nichts
+  mehr; der Clip eines Paint-DC wird bei geänderter Fensterlage neu
+  gerechnet (auf das Neuzeichnen beschnitten, `prc`). Gefunden mit
+  Proben im GUI.LOG (DC-Freigaben mit Task).
+- Start von Diskette 1 (COMSPEC = A:): Zeichensatz, Symbole und INI-Dateien
+  wurden auf A: gesucht – Kästchen statt Schrift. `gui_drive()` (ini.c):
+  das Laufwerk mit `\DOS\GUI.EXE` (COMSPEC, aktuelles, C:).
+
 ## Grenzen
 
 - Ein Thread je Kunde spricht mit der Oberfläche.

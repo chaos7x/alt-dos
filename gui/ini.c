@@ -22,16 +22,40 @@ static char win_dir[FAPI_PATHLEN];
 
 static char up(char c) { return (char)(c >= 'a' && c <= 'z' ? c - 32 : c); }
 
+/* Laufwerk der Oberflaeche: das von COMSPEC, wenn dort \DOS\GUI.EXE
+   liegt, sonst das aktuelle (Start von Diskette 1: COMSPEC ist A:, GUI.EXE,
+   Zeichensatz und Symbole liegen auf der Platte), sonst C: */
+char gui_drive(void)
+{
+    static char drv, t[] = "C:\\DOS\\GUI.EXE";
+    static char cs[FAPI_PATHLEN];
+    WORD h, k;
+    if (drv)
+        return drv;
+    for (k = 0; k < 3; k++) {
+        if (k == 0) {
+            if (FAPI_FAILED(DosGetEnv("COMSPEC", cs, sizeof(cs))) || cs[1] != ':')
+                continue;
+            t[0] = cs[0] & 0xDF;
+        } else
+            t[0] = k == 1 ? (char)('A' + DosQCurDisk()) : 'C';
+        h = DosOpen(t);
+        if (!FAPI_FAILED(h)) {
+            DosClose(h);
+            return drv = t[0];
+        }
+    }
+    return drv = 'C';
+}
+
 static void windir(void)
 {
-    static char cs[FAPI_PATHLEN];
     if (win_dir[0])
         return;
     if (!FAPI_FAILED(DosGetEnv("WINDIR", win_dir, sizeof(win_dir))) && win_dir[0])
         return;
     fstrncpy(win_dir, "C:\\DOS\\GUI", sizeof(win_dir));
-    if (!FAPI_FAILED(DosGetEnv("COMSPEC", cs, sizeof(cs))) && cs[1] == ':')
-        win_dir[0] = cs[0];
+    win_dir[0] = gui_drive();
 }
 
 WORD API GetWindowsDirectory(LPSTR buf, WORD n)

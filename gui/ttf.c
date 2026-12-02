@@ -216,10 +216,7 @@ void tt_scan(void)
     d[n] = 0;
     scan_dir(d);
     d[1] = ':'; d[2] = 0;
-    if (!FAPI_FAILED(DosGetEnv("COMSPEC", d + 40, 40)) && d[41] == ':')
-        d[0] = d[40];
-    else
-        d[0] = 'C';
+    d[0] = gui_drive();
     fstrncpy(d + 2, "\\DOS\\FONTS", 12);
     scan_dir(d);
 }
