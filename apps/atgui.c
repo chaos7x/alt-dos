@@ -663,6 +663,7 @@ void GuiDeleteObject(HGDIOBJ o) { BATCH(DeleteObject); gw(o); gv(); }
 HGDIOBJ GuiGetStockObject(short i) { CALL(GetStockObject); gw(i); return RW(); }
 HPEN GuiCreatePen(short st, short w, DWORD c) { CALL(CreatePen); gw(st); gw(w); gl(c); return RW(); }
 HBRUSH GuiCreateSolidBrush(DWORD c) { CALL(CreateSolidBrush); gl(c); return RW(); }
+short GuiGetDeviceCaps(HDC dc, short i) { CALL(GetDeviceCaps); gw(dc); gw(i); return RW(); }
 HFONT GuiCreateFontIndirect(const LOGFONT *lf)
 {
     CALL(CreateFontIndirect); gdat(lf, sizeof(LOGFONT)); return RW();

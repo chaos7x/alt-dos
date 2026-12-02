@@ -78,7 +78,7 @@ static WORD icon_dib(const BYTE FAR *bi)
     HBITMAP xb, ab;
     h /= 2;
     lp = (WORD)((((DWORD)w * bpp + 31) >> 5) << 2);
-    xb = gdi_dib(w, h, bpp, imap, bits, (BYTE)(bpp == 1 ? 1 : 4));
+    xb = gdi_dib(w, h, bpp, imap, bits, (BYTE)(bpp == 1 ? 1 : 4));   /* 4 = wie der Bildschirm */
     ab = gdi_dib(w, h, 1, amap, bits + (DWORD)lp * h, 1);
     return icon_new(xb, ab, w, h);
 }

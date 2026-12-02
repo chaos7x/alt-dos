@@ -149,3 +149,5 @@ GnGetText
 SetScrollRange
 SetScrollPos
 GetScrollPos
+# Farbtiefe (02.12.2026)
+GetDeviceCaps

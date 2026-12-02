@@ -172,10 +172,27 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
     case WM_CREATE:
         GuiSetTimer(h, 1, 2000);
         return 0;
-    case WM_TIMER:
+    case WM_TIMER: {                    /* nur geaenderte Zeilen neu - das
+                                           ganze Fenster blinkte auf dem 386 */
+        static char old[12][96];
+        short on = nl, k;
+        RECT r;
+        for (i = 0; i < nl; i++)
+            for (k = 0; (old[i][k] = ln[i][k]) != 0; k++)
+                ;
         collect();
-        GuiInvalidateRect(h, 0, 1);
+        GuiGetClientRect(h, &r);
+        for (i = 0; i < nl || i < on; i++) {
+            for (k = 0; i < nl && i < on && ln[i][k] == old[i][k] && ln[i][k]; k++)
+                ;
+            if (i < nl && i < on && ln[i][k] == old[i][k])
+                continue;               /* gleich                        */
+            r.top = 8 + i * 18;
+            r.bottom = r.top + 18;
+            GuiInvalidateRect(h, &r, 1);
+        }
         return 0;
+    }
     case WM_PAINT:
         dc = GuiBeginPaint(h, &ps);
         GuiSetBkMode(dc, TRANSPARENT);

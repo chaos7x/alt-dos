@@ -330,6 +330,17 @@ static void start(struct item *it)
     GuiSetCursor(GuiLoadCursor(IDC_ARROW));
 }
 
+/* nur das Feld von Eintrag i neu zeichnen (Auswahl, Fokus) - das ganze
+   Fenster dauerte auf dem 386 sichtbar Symbol fuer Symbol */
+static void inv_item(HWND h, short i)
+{
+    RECT r;
+    if (i < 0)
+        return;
+    cell(h, i, &r);
+    GuiInvalidateRect(h, &r, 1);
+}
+
 static void grp_paint(HWND h, short gi)
 {
     PAINTSTRUCT ps;
@@ -385,14 +396,15 @@ static long grpproc(HWND h, WORD m, WORD wp, DWORD lp)
         return 0;
     case WM_SETFOCUS:
     case WM_KILLFOCUS:
-        GuiInvalidateRect(h, 0, 1);
+        inv_item(h, g[gi].sel);
         break;
     case WM_LBUTTONDOWN:
     case WM_LBUTTONDBLCLK:
         i = hit(h, gi, (short)LOWORD(lp), (short)HIWORD(lp));
         if (i >= 0 && i != g[gi].sel) {
+            inv_item(h, g[gi].sel);
             g[gi].sel = i;
-            GuiInvalidateRect(h, 0, 1);
+            inv_item(h, i);
         }
         if (m == WM_LBUTTONDBLCLK && i >= 0)
             start(&g[gi].it[i]);
@@ -420,8 +432,9 @@ static long grpproc(HWND h, WORD m, WORD wp, DWORD lp)
         }
         if (s < 0) s = 0;
         if (s != g[gi].sel) {
+            inv_item(h, g[gi].sel);
             g[gi].sel = s;
-            GuiInvalidateRect(h, 0, 1);
+            inv_item(h, s);
         }
         return 0;
     }
