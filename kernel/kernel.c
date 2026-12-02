@@ -2316,8 +2316,10 @@ static void do_break(void)
         return;
     }
     if (task[t].sig_mask & SIG_BREAK) {         /* Programm faengt Strg+C */
-        task[t].sig_pending |= SIG_BREAK;
-        task[t].wake = 0;
+        if (task[t].sig_tramp) {                /* ohne Weiche: ignoriert */
+            task[t].sig_pending |= SIG_BREAK;
+            task[t].wake = 0;
+        }
         return;
     }
     if (task[t].parent < 0 && s == 0)
@@ -4842,7 +4844,8 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
             return FAPI_ERROR;
         t = PR(current);                        /* Signale: erster Thread */
         task[t].sig_tramp = a1;
-        task[t].sig_mask = a1 ? a2 & (SIG_BREAK | SIG_SHUTDOWN) : 0;
+        task[t].sig_mask = a1 ? a2 & (SIG_BREAK | SIG_SHUTDOWN)
+                         : (a2 & SIG_IGNORE) ? a2 & SIG_BREAK : 0;
         return 0;
 
     case FAPI_SIGRETURN: {

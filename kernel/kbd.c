@@ -296,7 +296,7 @@ void kbd_irq(unsigned sc)
         kbd_break_req = 1;          /* haengende DOS-Box abschiessen    */
         return;
     }
-    if (ctrl && code == 0x2E && !v86_fgbox()) {   /* Strg+C (in einer Box */
+    if (ctrl && code == 0x2E && !v86_fgbox() && !ctrlc_key()) { /* Strg+C (Box: */
         kbd_break_req = 1;          /* mit DOS gehoert es dem DOS)      */
         return;
     }

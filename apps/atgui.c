@@ -282,6 +282,7 @@ BOOL GuiInit(const char *name)
     struct gnhdr __far *h;
     WORD me, i, gs;
     static const char hx[] = "0123456789ABCDEF";
+    fapi_call(FAPI_SETSIGHANDLER, 0, SIG_IGNORE | SIG_BREAK, 0);  /* Strg+C = Taste */
     rq.hq = 0;
     if (DosQueue(QUEUE_OPEN, &rq, GN_QUEUE))
         return 0;

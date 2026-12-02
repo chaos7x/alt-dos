@@ -145,14 +145,23 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   beenden; Ablage `\DOS\GUI\PROGRAMM.INI`, Symbole als .ICO in `\DOS\GUI`
   (eigene Zeichnungen, `tools/mkicons.py`). Auf der Platte und Setup-
   Diskette 3
-- „Dateien“ (`DATEIEN.EXE`, 6.5, Aufbau wie der Datei-Manager, FX-Prozess
-  mit langen Namen): Laufwerksleiste, Ordnerbaum mit Linien links, Inhalt
-  rechts, verschiebbare Teilung, mehrere Verzeichnisfenster (MDI), Ordner
-  und Dateien mit Größe und Datum,
-  Statuszeile mit freiem Platz; Öffnen (Programme starten, Texte in
-  NOTIZEN), Kopieren und Verschieben (auch ganze Bäume), Umbenennen,
-  Löschen (Entf, auch Bäume), Ordner anlegen, F5 aktualisiert, Tab
-  wechselt zwischen den Listen
+- „Dateien“ (`DATEIEN.EXE`, 6.5, nach dem Vorbild des Datei-Managers von
+  Microsoft – MIT-Quelltext – und der Fassung von H. Schinagl, eigener
+  Code, FX-Prozess mit langen Namen): Laufwerksleiste, mehrere
+  Verzeichnisfenster (MDI) mit Ordnerbaum, eigener Dateiliste (Symbole,
+  Spalten, Mehrfachauswahl mit Umschalt/Strg) und verschiebbarer Teilung,
+  Statuszeile wie WINFILE; Ziehen und Ablegen zwischen Fenstern, auf
+  Ordner, Laufwerke und Programme (Strg kopiert, Alt/Umschalt verschiebt);
+  Menüs Datei/Datenträger/Verzeichnisse/Ansicht/Optionen/Fenster wie
+  WINFILE: Öffnen, Bearbeiten (F12), Verschieben (F7), Kopieren (F8),
+  Zwischenablage (Strg+C/X/V), Löschen, Umbenennen (F2), Eigenschaften
+  (Alt+Eingabe), Ausführen, Zuordnen (WIN.INI), Verzeichnis erstellen,
+  Suchen (Strg+F), Dateien auswählen, Cmd Shell (Strg+K), Gehe zu
+  (Strg+G), Datenträger kopieren/benennen/formatieren; Ansicht Name/alle/
+  bestimmte Angaben, Sortierung nach Name/Typ/Größe/Datum (natürliche
+  Sortierung), Angaben auswählen (Muster, Typen, versteckte); Optionen
+  Bestätigen, Leisten, Symbol nach Programmstart, Einstellungen und
+  Fenster in `DATEIEN.INI`
 - „Notizen“ (`NOTIZEN.EXE`, 6.5, eigener Entwurf, FX-Prozess): Texteditor
   auf dem EDIT-Feld des Kerns (bis 60 KB), Öffnen/Speichern (unter) über
   die Standarddialoge, Rückgängig, Zwischenablage, Alles markieren,
@@ -1391,7 +1400,7 @@ selbst nur 8.3 kennt.
 | 29 | DosMove         | BX = alter, CX = neuer Pfad (gleiches Laufwerk) |
 | 30 | DosFreeSpace    | BX = Laufwerk, CX = Puffer (4 Bytes) → freie Bytes (bei 4 GB gekappt); BX \| `FREESPACE_KB` (8000h, 6.3): 8 Bytes = Bytes, dann KB (bis 4 TB) |
 | 31 | DosShutdown     | BX = 0 anhalten, 1 Neustart (kehrt nicht zurück) |
-| 32 | DosSetSigHandler | BX = Weiche (0 = abmelden), CX = `SIG_BREAK` \| `SIG_SHUTDOWN` – in C: `DosSetSigHandler(fn, maske)` |
+| 32 | DosSetSigHandler | BX = Weiche (0 = abmelden), CX = `SIG_BREAK` \| `SIG_SHUTDOWN` – in C: `DosSetSigHandler(fn, maske)`; BX = 0 mit CX = `SIG_IGNORE` \| `SIG_BREAK` (6.5): Strg+C ignorieren, die Taste kommt als gewöhnliche Taste an (GUI) |
 | 33 | DosSigReturn    | Handler fertig (macht die Weiche in `fapi.h`) |
 | 34 | DosGetEnv       | BX = Name, CX = Puffer, DX = Länge → Länge des Werts |
 | 35 | DosSetEnv       | BX = `NAME=WERT` (leerer Wert löscht), CX = 1 (`ENV_CALLER`): in der Umgebung des Aufrufers |

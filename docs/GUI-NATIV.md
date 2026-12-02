@@ -118,41 +118,49 @@ fehlendem Programm (Meldung), CMD in eigener Sitzung, Strg+F6, Beenden.
 
 ## Dateien (DATEIEN.EXE)
 
-Aufbau wie der Datei-Manager von Windows 3.1 (Wunsch des Nutzers nach dem
-Test von 6.5: „nimm dir einfach winfile als vorbild“ – eigener Code, nur
-das Verhalten als Vorbild): oben die Laufwerksleiste (gezeichnet, Bilder
-für Diskette/Platte/CD/Netz/Wechselplatte, Klick oder Strg+Buchstabe),
-darunter der Pfad, links der Ordnerbaum (eigene Fensterklasse `DBaum`:
-Linien, Ordnerbilder, der gewählte offen, Bildlaufleiste), rechts der
-Inhalt (Ordner zuerst als `[Name] <Ordner>`, dann Dateien mit Größe,
-Datum, Zeit; `[..]` geht im Baum eine Ebene hoch), dazwischen eine
-Teilung, die man mit der Maus zieht. Wie beim Datei-Manager lassen sich
-weitere Verzeichnisfenster öffnen (Hinweis des Nutzers: „Man kann im Datei
-Manager aber noch Fenster hinzufügen“): der Rahmen hat Laufwerksleiste und
-Statuszeile, darunter MDI-Kinder (Klasse `DFenster`, bis 8) mit eigenem
-Baum (je ein DosAllocSeg-Segment, `struct dw`), eigener Liste, Teilung und
-eigenem Ordner; Titel = Pfad. Menü „Fenster“: Neues Fenster (gleicher
-Ordner wie das aktive), Schließen (Strg+F4), Überlappend (Umschalt+F5),
-Nebeneinander (Umschalt+F4), Symbole anordnen, Fensterliste; Strg+F6/
-Strg+Tab wechselt. `W` zeigt auf das Fenster, für das gerade gearbeitet
-wird – jede Fensterprozedur setzt es und stellt es danach zurück, weil ein
-Dialog andere Fenster neu zeichnen lässt; die Einträge `de[]` gehören
-dem aktiven Fenster und werden beim Aktivieren neu gelesen. Baum: Knoten in Anzeigereihenfolge
-(700, Namen in 9 KB, Lücken vom Zuklappen räumt `tree_gc` weg), Unterordner
-werden erst beim Aufklappen gelesen; beim Start und Laufwerkswechsel ist
-der Weg zum aktuellen Ordner offen. Tasten im Baum wie beim Datei-Manager:
-Pfeile, Pos1/Ende, Bild auf/ab, Rechts/+ klappt auf, Links/- zu bzw. zum
-Elternordner, Eingabe wechselt; Rücktaste geht hoch, Tab wechselt zwischen
-Baum und Liste, F7 Verschieben, F8 Kopieren, Entf Löschen, F5 liest alles
-neu. Menü „Verzeichnisstruktur“: eine Ebene/Zweig erweitern, reduzieren.
-Befehle wirken auf den Baum (Ordner) oder die Liste, je nach Fokus; danach
-wird nur der betroffene Knoten neu gelesen. Kopieren, Verschieben, Löschen
-über `copy_file`/`walk_tree` aus util.c wie FM; Verschieben auf demselben
-Laufwerk mit DosMove. Öffnen: EXE/COM/BAT direkt, CMD über `CMD.EXE /C`,
-Textendungen mit `NOTIZEN.EXE`. Neu in der Bibliothek dafür
-`GuiSetScrollRange`/`GuiSetScrollPos`/`GuiGetScrollPos` (native.txt hinten
-angehängt). Im Server behoben: Strg+Buchstabe kam als Steuercode (Strg+D =
-VK 4) statt als Buchstabe wie bei Windows.
+Vorbild (Auftrag des Nutzers, 02.12.2026: „Nimm die html-Seite und den
+mit-Code von ms als Vorbild“): der Datei-Manager von Microsoft, dessen
+Quelltext unter MIT-Lizenz steht (github.com/microsoft/winfile; nur im
+Scratchpad gelesen, Menütexte nach `lang/res_de-DE.rc`), und die
+erweiterte Fassung von H. Schinagl (schinagl.priv.at/nt/winfile:
+Kontextmenü, natürliche Sortierung, Gehe zu, Strg+K, Zwischenablage für
+Dateien). Der Code ist eigen (16-Bit-Oberfläche, FX-Prozess).
+
+Aufbau: Rahmen mit Laufwerksleiste (gezeichnet; Klick wechselt, Doppelklick
+öffnet ein neues Fenster, Strg+Buchstabe bzw. Strg+Alt+Buchstabe) und
+Statuszeile („C: n KB von m KB frei“ | „Insgesamt n Datei(en)“ bzw.
+„… ausgewählt“), darin bis zu 8 Verzeichnisfenster (MDI, Klasse
+`DFenster`): links der Baum (`DBaum`: Linien, Ordnerbilder, Aufklappen
+bei Bedarf, „Verzweigungen kennzeichnen“ mit +/-), rechts eine eigene
+Liste (`DListe`: Symbole für Ordner, `..`, Programme, Dokumente, andere
+Dateien; Ansicht Name in Spalten oder Angaben Größe/Datum/Zeit/Attribute;
+Mehrfachauswahl mit Umschalt/Strg, Strg+/ alles, Strg+\ nichts,
+Buchstabe springt), dazwischen die Teilung (Maus oder „Teilen“, wächst im
+Verhältnis mit). Je Fenster ein DosAllocSeg-Segment (Baum 600 Knoten,
+Liste 700 Einträge, ~38 KB); `W` zeigt auf das Fenster, für das gerade
+gearbeitet wird, jede Fensterprozedur setzt es und stellt es zurück.
+Suchergebnisse sind eigene Fenster (volle Pfade, `kind` 1).
+
+Ziehen und Ablegen wie WINFILE (`treectl.c`): Strg kopiert, Alt oder
+Umschalt verschiebt, sonst gleiches Laufwerk verschieben, anderes kopieren;
+Ziele: Ordner im Baum oder in der Liste eines Fensters, die Liste selbst
+(sein Ordner), ein Laufwerk der Leiste (dessen aktueller Ordner), ein
+Programm (wird mit der Datei gestartet). Das Ziel wird beim Ziehen
+umrahmt, „Mausaktion bestätigen“ fragt vorher. Nach jeder Änderung zieht
+`dirty(ordner)` alle Fenster nach. Kopieren/Verschieben/Löschen über
+`copy_file`/`walk_tree` aus util.c, „Datei ersetzen?“ je nach Bestätigen.
+Zuordnungen in WIN.INI `[Extensions]` wie Windows, eingebaut NOTIZEN für
+Textendungen. Einstellungen und offene Fenster (Lage, Teilung, Ansicht,
+Ordner) in `DATEIEN.INI` im Windows-Verzeichnis der GUI.
+
+Dabei behoben: Strg+C beendete die ganze Oberfläche – der Kernel schickte
+das Abbruchsignal an den ersten Task der Sitzung (oft GUI.EXE). Neu
+`SIG_IGNORE` (FAPI_SETSIGHANDLER mit BX = 0): GUI.EXE und jedes FX-
+Programm (GuiInit) ignorieren Strg+C; solange ein Task der Vordergrund-
+Sitzung das tut, reicht kbd.c die Taste durch (`ctrlc_key`, k2misc.c) –
+in der Oberfläche heißt Strg+C Kopieren. Im Server: Mausnachrichten
+liefern den Zustand von Umschalt/Strg/Alt von jetzt (GetKeyState beim
+Ziehen), Strg+Buchstabe kommt als Buchstabe (VK) wie bei Windows.
 
 Lehre: `GuiIsDialogMessage` für ein gewöhnliches Fenster verschluckte
 Alt+Buchstabe (das Menü ging nie auf, die folgenden Tasten landeten in der
@@ -169,6 +177,14 @@ Teilung mit der Maus, Strg+D auf das leere CD-Laufwerk, Ordner anlegen
 zwei Fenster in verschiedenen Ordnern, Nebeneinander, Strg+F6, Strg+F4
 bis kein Fenster mehr offen ist (Befehle danach ohne Wirkung), neues
 Fenster.
+Nach dem Ausbau nach WINFILE (02.12.2026): Dateiliste mit Symbolen,
+Mehrfachauswahl mit Umschalt+Pfeil, Statuszeile „ausgewählt“, Ansicht
+Name (Spalten) und Sortierung nach Größe, Eigenschaften (Alt+Eingabe),
+Suchen über das ganze Laufwerk (Suchfenster, Ende der Liste), Ziehen
+einer Datei mit der Maus aus einem Fenster auf einen Ordner im Baum des
+anderen (Ziel umrahmt, Rückfrage, verschoben, beide Listen nachgezogen),
+Strg+C und Strg+V in den anderen Ordner, Fenster aus `DATEIEN.INI` beim
+zweiten Start wieder da; Gegenprobe Strg+C in CMD (Stapelabbruch).
 
 ## Notizen (NOTIZEN.EXE)
 

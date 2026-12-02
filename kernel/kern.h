@@ -476,6 +476,7 @@ unsigned box_fapi(unsigned fn, unsigned usel, unsigned a1, unsigned a2, unsigned
 extern unsigned char box_sec[512];
 void __far v86_disk(int t, unsigned spt, unsigned heads, unsigned secs);
 int __far v86_fgbox(void);              /* Vordergrund ist eine Box mit DOS */
+int __far ctrlc_key(void);              /* Vordergrund ignoriert Strg+C (GUI) */
 
 /* bus.c (KTEXT2): PCI und Belegungsliste */
 struct fapi_pcidev;
