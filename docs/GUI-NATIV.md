@@ -310,6 +310,21 @@ wartet oder ein BeginPaint offen ist (`user_busy`, user.c), höchstens
 0,5 s; der Mauszeiger bewegt sich weiter. Das fertige Bild erscheint so
 auf einmal – das Schattenbild ist der zweite Puffer. Geprüft in 86Box
 386DX/40 (Systeminfo erscheint in einem Bild statt Zeile für Zeile).
+Danach (Nutzer, 386DX 4 MB, Build 1274: Symbole im Programm-Manager
+flackern noch): gemessen dauerte das Neuzeichnen einer Gruppe 0,2–0,7 s
+(in QEMU 0–10 ms), also länger als die halbe Sekunde. Profil in 86Box
+(Stichproben von CS:EIP, nur in der lokalen 86Box-Kopie): drei Viertel
+der Zeit in `span` und `fmemcpy`. (6) fmemcpy/fmemset waren Byte-
+schleifen in C – jetzt REP MOVSW/STOSW (main.c `fm_cpy`/`fm_set`).
+(7) Rechtecke wurden Zeile für Zeile über span gefüllt; von ~72.000
+Aufrufen waren 66.000 nur 1–8 Punkte breit (senkrechte Rahmen- und
+3D-Kanten). `rfill` legt Maske und Ebene einmal fest und läuft dann nur
+die Zeilen ab, die Mitte am Stück. Bild punktgenau gleich (QEMU 16 und
+256 Farben), Rechenzeit der Oberfläche im Messfenster 8.599 -> 3.220
+Stichproben; „Nebeneinander“ mit zwei Gruppen auf dem 386 mit 4 MB nach
+~0,75 s statt ~2 s fertig. Eine zum Test eingebaute Schnellspur für
+Aufrufe der FX-Programme (gleich den nächsten Aufruf annehmen) brachte
+nichts und ist wieder draußen.
 
 ## 256 Farben (02.12.2026)
 
