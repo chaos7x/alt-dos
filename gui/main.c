@@ -15,12 +15,21 @@ WORD gui_ds;
 static WORD logh = 0xFFFF;
 static char lbuf[160];
 
+/* Kopieren und Fuellen mit REP MOVSW/STOSW (286): als Bytschleife in C
+   kosteten sie auf dem 386 den Grossteil der Zeit beim Zeichnen (Profil in
+   86Box: span und fmemcpy zusammen ueber drei Viertel) */
+void fm_cpy(void FAR *d, const void FAR *s, WORD n);
+#pragma aux fm_cpy = "push ds" "mov ds,dx" "shr cx,1" "rep movsw" \
+    "adc cx,cx" "rep movsb" "pop ds" \
+    parm [es di] [dx si] [cx] modify [si di cx];
+void fm_set(void FAR *d, BYTE v, WORD n);
+#pragma aux fm_set = "mov ah,al" "shr cx,1" "rep stosw" "adc cx,cx" "rep stosb" \
+    parm [es di] [al] [cx] modify [di cx ah];
+
 void fmemcpy(void FAR *d, const void FAR *s, WORD n)
 {
-    char FAR *a = d;
-    const char FAR *b = s;
-    while (n--)
-        *a++ = *b++;
+    if (n)
+        fm_cpy(d, s, n);
 }
 /* Bereiche duerfen sich ueberlappen */
 void fmemmove(void FAR *d, const void FAR *s, WORD n)
@@ -28,8 +37,8 @@ void fmemmove(void FAR *d, const void FAR *s, WORD n)
     char FAR *a = d;
     const char FAR *b = s;
     if (OFFOF(a) <= OFFOF(b) || SELOF(a) != SELOF(b)) {
-        while (n--)
-            *a++ = *b++;
+        if (n)
+            fm_cpy(a, b, n);
     } else {
         a += n; b += n;
         while (n--)
@@ -38,9 +47,8 @@ void fmemmove(void FAR *d, const void FAR *s, WORD n)
 }
 void fmemset(void FAR *d, BYTE v, WORD n)
 {
-    char FAR *a = d;
-    while (n--)
-        *a++ = v;
+    if (n)
+        fm_set(d, v, n);
 }
 WORD fstrlen(LPCSTR s)
 {

@@ -365,6 +365,21 @@ static void span(short x0, short x1, short y, BYTE c, BYTE rop)
     }
     if (tnp == 4 && c > 15)
         c = i16[c];
+    if (rop == 0 && b1 > b0 + 1) {      /* Mitte je Ebene am Stueck     */
+        for (p = 0; p < tnp; p++) {
+            BYTE FAR *d = tb[p] + o;
+            BYTE on = tnp == 1 ? monob[c] : (c >> p) & 1;
+            if (on) {
+                d[b0] |= m0;
+                d[b1] |= m1;
+            } else {
+                d[b0] &= ~m0;
+                d[b1] &= ~m1;
+            }
+            fmemset(d + b0 + 1, on ? 0xFF : 0, b1 - b0 - 1);
+        }
+        return;
+    }
     for (p = 0; p < tnp; p++) {
         BYTE FAR *d = tb[p] + o;
         BYTE on = tnp == 1 ? monob[c] : (c >> p) & 1;
@@ -392,9 +407,41 @@ static void tgt_scr(void)
     tpitch = b8 ? 640 : 80; tw = SCR_W; th = SCR_H; tnp = NPC; tscr = 1;
 }
 
+/* Rechteck x0..x1-1, y0..y1-1 fuellen (schon beschnitten). Maske und
+   Ebene einmal, dann nur die Zeilen: die meisten Aufrufe sind Rahmen und
+   3D-Kanten, 1-8 Punkte breit und Hunderte Zeilen hoch - Zeile fuer Zeile
+   ueber span kosteten sie auf dem 386 den Grossteil der Zeit */
+static void rfill(short x0, short y0, short x1, short y1, BYTE c, BYTE rop)
+{
+    WORD b0 = x0 >> 3, b1 = (x1 - 1) >> 3, p, o, n = y1 - y0, k;
+    BYTE m0 = 0xFF >> (x0 & 7), m1 = 0xFF << (7 - ((x1 - 1) & 7));
+    short y;
+    if (tnp == 8 || rop != 0) {
+        for (y = y0; y < y1; y++)
+            span(x0, x1, y, c, rop);
+        return;
+    }
+    if (tnp == 4 && c > 15)
+        c = i16[c];
+    if (b0 == b1)
+        m0 &= m1;
+    for (p = 0; p < tnp; p++) {
+        BYTE FAR *d = tb[p];
+        BYTE on = tnp == 1 ? monob[c] : (c >> p) & 1;
+        o = (WORD)y0 * tpitch + b0;
+        for (k = 0; k < n; k++, o += tpitch) {
+            if (on) d[o] |= m0; else d[o] &= ~m0;
+            if (b1 > b0) {
+                if (on) d[o + b1 - b0] |= m1; else d[o + b1 - b0] &= ~m1;
+                if (b1 > b0 + 1)
+                    fmemset(d + o + 1, on ? 0xFF : 0, b1 - b0 - 1);
+            }
+        }
+    }
+}
+
 void gfx_fill(short x0, short y0, short x1, short y1, BYTE c)
 {
-    short y;
     tgt_scr();
     if (x0 < 0) x0 = 0;
     if (y0 < 0) y0 = 0;
@@ -402,8 +449,7 @@ void gfx_fill(short x0, short y0, short x1, short y1, BYTE c)
     if (y1 > SCR_H) y1 = SCR_H;
     if (x0 >= x1 || y0 >= y1)
         return;
-    for (y = y0; y < y1; y++)
-        span(x0, x1, y, c, 0);
+    rfill(x0, y0, x1, y1, c, 0);
     gdi_dirty(x0, y0, x1, y1);
 }
 
@@ -995,7 +1041,7 @@ void dc_clip_update(HDC h, const RECT FAR *r)  /* r in Bildschirmkoordinaten */
 /* Rechteck (Bildschirm) mit Clipping fuellen */
 static void cfill(struct dcs *d, short x0, short y0, short x1, short y1, BYTE c, BYTE rop)
 {
-    short i, y;
+    short i;
     RECT r;
     tgt(d);
     for (i = 0; i < d->c.n; i++) {
@@ -1003,8 +1049,7 @@ static void cfill(struct dcs *d, short x0, short y0, short x1, short y1, BYTE c,
         rect_and(&r, &d->c.r[i]);
         if (r.left >= r.right || r.top >= r.bottom)
             continue;
-        for (y = r.top; y < r.bottom; y++)
-            span(r.left, r.right, y, c, rop);
+        rfill(r.left, r.top, r.right, r.bottom, c, rop);
         gdi_dirty(r.left, r.top, r.right, r.bottom);
     }
 }
