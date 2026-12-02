@@ -286,3 +286,32 @@ Vom Nutzer gemeldet: der Eintrag „DOS-Box“ (COMMAND.COM) wurde nicht
 gefunden – COMMAND.COM liegt in `\DOS\MDOS`, das nicht im PATH steht. Die
 Shell setzt beim Start den vollen Pfad ein (Laufwerk aus COMSPEC), das gilt
 auch für schon gespeicherte Gruppen. Geprüft in QEMU (6.5).
+
+## Zeichnen auf dem 386 (02.12.2026)
+
+Vom Nutzer gemeldet (Video, 386DX in 86Box, 4 und 16 MB): Fenster „mal
+da, mal nicht da“. Nachgestellt in 86Box (`n386m`, 386DX/40, GD5434):
+(1) BitBlt rechnete jeden Punkt einzeln über alle Ebenen und Farbbits –
+ein Symbol kostete eine Viertelsekunde. Jetzt ein schneller Weg ohne
+Streckung (gdi.c `fast_row`): Ebenen byteweise, gängige Operationen direkt
+(SRCCOPY, SRCAND, SRCINVERT, SRCPAINT …), Rest über die Minterme der
+Operation; der allgemeine Weg bleibt für Streckung und Farbe -> einfarbig.
+(2) „Programme“ zeichnete bei jedem Fokuswechsel und jeder Auswahl die
+ganze Gruppe neu – jetzt nur die betroffenen Felder (`inv_item`).
+(3) Systeminfo löschte alle 2 s das ganze Fenster – jetzt nur geänderte
+Zeilen. (4) Die Ausgabe auf die Karte kopierte große Bereiche Ebene für
+Ebene; auf langsamen ISA-Karten sah man lange falsche Farben. Jetzt in
+Streifen zu 16 Zeilen, je Streifen alle Ebenen. Geprüft in 86Box
+(386DX/40, vorher/nachher je 10 Bilder) und QEMU.
+
+## 256 Farben (02.12.2026)
+
+Die Oberfläche versucht zuerst `VioSetGfx(VIO_SVGA8)` (640×480×256 über
+das 64-KB-Fenster) und nimmt sonst 12h. Palette: 0–15 die Grundfarben
+(feste Farbnummern im Code gelten weiter), 16–231 Würfel 6×6×6, 232–254
+Grau, 255 Weiß (UND-Masken). Schattenbild in acht Segmenten zu 64 Zeilen;
+im Hintergrund kein Sichern, nach der Rückkehr zeichnet die Oberfläche
+alles neu (erstes VioSetPlane liefert 1). `SET GUICOLORS=16` erzwingt
+16 Farben, `\DEMO\FARBEN.EXE` zeigt die Palette. Den Modus bietet bisher
+nur der Kernel von 5.6 (ET4000, Cirrus); hier scheitert er und die
+Oberfläche bleibt bei 16 Farben.

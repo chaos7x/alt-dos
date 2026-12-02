@@ -428,6 +428,7 @@ void  GuiDeleteObject(HGDIOBJ o);
 HGDIOBJ GuiGetStockObject(short i);
 HPEN  GuiCreatePen(short style, short w, DWORD c);
 HBRUSH GuiCreateSolidBrush(DWORD c);
+short GuiGetDeviceCaps(HDC dc, short i);    /* 24 NUMCOLORS, 12 BITSPIXEL */
 HFONT GuiCreateFontIndirect(const LOGFONT *lf);
 void  GuiMoveTo(HDC dc, short x, short y);
 void  GuiLineTo(HDC dc, short x, short y);

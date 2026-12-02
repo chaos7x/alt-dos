@@ -1156,6 +1156,12 @@ struct fapi_label {
                                        VIO_MODEX (320x240x256, 2 Seiten),
                                        0 = Text */
 #define VIO_MODEX           0x58
+/* 640x480x256 ueber das 64-KB-Fenster: Punkt (x,y) bei y * 640 + x,
+   VioSetPlane waehlt den 64-KB-Abschnitt (0-4); im Hintergrund scheitert
+   VioSetPlane, das erste danach liefert 1 = alles neu zeichnen (wie OS/2
+   VioSavRedrawWait). Gebaut fuer 5.6 (ET4000, Cirrus); der Kernel dieser
+   Linie lehnt ihn noch ab - die Oberflaeche nimmt dann 12h. */
+#define VIO_SVGA8           0x5F
 #define FAPI_VIOGETPHYSBUF  0x40    /* -> Selektor auf das Bild. 13h: 64 KB,
                                        Punkt (x,y) bei y * 320 + x. 12h: eine
                                        Ebene (VioSetPlane), 38400 Byte, Bit 7
