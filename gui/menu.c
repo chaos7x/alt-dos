@@ -528,7 +528,7 @@ static void pop_open(struct wnd *w, short k)
     RECT r;
     pop_close();
     mt_cur = k;
-    w->need_ncpaint = 1;
+    w->need_ncpaint = 1, w->ncsub = 0, pend_any = 1;
     if (!m || k < 0 || k >= m->n || !(m->it[k].flags & MF_POPUP) ||
         (m->it[k].flags & MF_GRAYED))
         return;
@@ -597,7 +597,7 @@ void menu_track(HWND h, short bar, int bykey)
     if (bar >= 0)
         pop_open(w, bar);
     else
-        w->need_ncpaint = 1;
+        w->need_ncpaint = 1, w->ncsub = 0, pend_any = 1;
     if (bykey && pop)
         pop_move(1);
     while (mt_on && wptr(h)) {
@@ -650,7 +650,7 @@ void menu_track(HWND h, short bar, int bykey)
                 short n = m->n, k = (mt_cur + (sc == 0x4D ? 1 : n - 1)) % n;
                 int was = pop != 0;
                 pop_open(w, k);
-                if (!was && !pop) w->need_ncpaint = 1;
+                if (!was && !pop) w->need_ncpaint = 1, w->ncsub = 0, pend_any = 1;
                 if (pop) pop_move(1);
                 continue;
             }
@@ -711,7 +711,7 @@ void menu_track(HWND h, short bar, int bykey)
     mt_on = 0;
     mt_cur = -1;
     if (wptr(h))
-        wptr(h)->need_ncpaint = 1;
+        wptr(h)->need_ncpaint = 1, wptr(h)->ncsub = 0, pend_any = 1;
     if (cmd && wptr(h))
         post_msg(h, WM_COMMAND, cmd, 0);
 }

@@ -23,6 +23,7 @@
 
 static WORD pl[4];                      /* Schattenbild, Ebenen         */
 static BYTE b8;                         /* 256 Farben (VIO_SVGA8)       */
+static WORD rb_sel;                     /* Zeilenpuffer fast_row (4 x 84) */
 static WORD s8[8];                      /* ... Schattenbild, 64 Zeilen je Segment */
 static BYTE inv8[256], i16[256];        /* Gegenfarbe, naechste Grundfarbe */
 #define NPC  ((BYTE)(b8 ? 8 : 4))        /* Ebenen einer Farb-Bitmap     */
@@ -85,11 +86,28 @@ static long cdist(DWORD a, DWORD b)
     return (long)dr * dr + (long)dg * dg + (long)db * db;
 }
 
+static BYTE rgb2c_calc(DWORD rgb);
+/* zuletzt umgerechnete Farben (32 Plaetze): jeder Aufruf kostete 16 bzw.
+   18 Abstaende mit 32-Bit-Multiplikation - fuer jede Linie, jeden Text */
+static DWORD rc_key[32];
+static BYTE rc_val[32], rc_ok[32];
 BYTE rgb2c(DWORD rgb)
+{
+    WORD h;
+    rgb &= 0xFFFFFFUL;
+    h = (WORD)(rgb ^ (rgb >> 5) ^ (rgb >> 11) ^ (rgb >> 19)) & 31;
+    if (rc_ok[h] != (BYTE)(b8 + 1) || rc_key[h] != rgb) {
+        rc_key[h] = rgb;
+        rc_val[h] = rgb2c_calc(rgb);
+        rc_ok[h] = (BYTE)(b8 + 1);
+    }
+    return rc_val[h];
+}
+
+static BYTE rgb2c_calc(DWORD rgb)
 {
     int i, best = 0;
     long bd = 0x7FFFFFFFL;
-    rgb &= 0xFFFFFFUL;
     if (b8) {                           /* Grundfarbe, Wuerfel, Grau    */
         WORD r = (WORD)(rgb & 0xFF), g = (WORD)((rgb >> 8) & 0xFF), b = (WORD)(rgb >> 16);
         WORD k = (WORD)(r + g + b) / 3, gi = (k * 24 + 127) / 255;
@@ -289,7 +307,8 @@ static void cur_draw(void)
     cuy = y;
 }
 
-void gdi_flush(void)
+
+extern void gdi_flush(void)
 {
     static BYTE poll, held;
     static WORD hold_t;
@@ -347,6 +366,47 @@ void gdi_flush(void)
 static BYTE FAR *row8(short y)
 {
     return tscr ? SR8(y) : tb[0] + (WORD)y * tpitch;
+}
+
+/* Bildbereich sichern und zurueckkopieren (Aufklappmenues, wie
+   CS_SAVEBITS bei Windows): beim Schliessen kopiert die Oberflaeche den
+   gesicherten Hintergrund zurueck, statt alles darunter neu zu zeichnen.
+   r in Bildschirmkoordinaten; 0 = nicht gesichert (zu gross, kein Platz) */
+WORD gdi_save(const RECT FAR *r, int back, WORD sel)
+{
+    short x0 = r->left < 0 ? 0 : r->left, x1 = r->right > SCR_W ? SCR_W : r->right;
+    short y0 = r->top < 0 ? 0 : r->top, y1 = r->bottom > SCR_H ? SCR_H : r->bottom;
+    WORD bw, n, o = 0, p, np;
+    short y;
+    if (x0 >= x1 || y0 >= y1)
+        return 0;
+    if (b8) {
+        x0 &= ~1; x1 = (x1 + 1) & ~1;
+        bw = x1 - x0; np = 1;
+    } else {
+        bw = ((x1 + 7) >> 3) - (x0 >> 3); np = 4;
+    }
+    n = bw * np;
+    if ((DWORD)n * (y1 - y0) > 0xFFF0UL)
+        return 0;
+    if (!back && (sel = seg_new(n * (y1 - y0))) == 0)
+        return 0;
+    for (y = y0; y < y1; y++)
+        for (p = 0; p < np; p++, o += bw) {
+            BYTE FAR *d = b8 ? row8(y) + x0 : (BYTE FAR *)MKFP(pl[p], (WORD)y * 80 + (x0 >> 3));
+            if (back)
+                fmemcpy(d, MKFP(sel, o), bw);
+            else
+                fmemcpy(MKFP(sel, o), d, bw);
+        }
+    if (back) {
+        short ot = tscr;
+        seg_del(sel);
+        tscr = 1;
+        gdi_dirty(x0, y0, x1, y1);
+        tscr = ot;
+    }
+    return sel;
 }
 static void span(short x0, short x1, short y, BYTE c, BYTE rop)
 {
@@ -411,9 +471,27 @@ static void tgt_scr(void)
    Ebene einmal, dann nur die Zeilen: die meisten Aufrufe sind Rahmen und
    3D-Kanten, 1-8 Punkte breit und Hunderte Zeilen hoch - Zeile fuer Zeile
    ueber span kosteten sie auf dem 386 den Grossteil der Zeit */
+/* Spalte: n Zeilen ab d (Abstand pitch) mit m verodern bzw. verunden;
+   Rechteck: n Zeilen zu w Byte auf v setzen (n, w > 0) - die innersten
+   Schleifen von rfill als Maschinencode (Rahmen, Kanten, Knoepfe) */
+void col_or(BYTE FAR *d, WORD n, WORD pitch, BYTE m);
+#pragma aux col_or = "or es:[di],al" "add di,dx" 0xE2 0xF9 \
+    parm [es di] [cx] [dx] [al] modify [di cx];
+void col_and(BYTE FAR *d, WORD n, WORD pitch, BYTE m);
+#pragma aux col_and = "and es:[di],al" "add di,dx" 0xE2 0xF9 \
+    parm [es di] [cx] [dx] [al] modify [di cx];
+void rect_set(BYTE FAR *d, WORD n, WORD w, WORD pitch, BYTE v);
+#pragma aux rect_set = "mov cx,si" "push di" "rep stosb" "pop di" "add di,dx" \
+    "dec bx" 0x75 0xF5 \
+    parm [es di] [bx] [si] [dx] [al] modify [cx di bx];
+
+/* Rechteck x0..x1-1, y0..y1-1 fuellen (schon beschnitten). Maske und
+   Ebene einmal, dann nur die Zeilen: die meisten Aufrufe sind Rahmen und
+   3D-Kanten, 1-8 Punkte breit und Hunderte Zeilen hoch - Zeile fuer Zeile
+   ueber span kosteten sie auf dem 386 den Grossteil der Zeit */
 static void rfill(short x0, short y0, short x1, short y1, BYTE c, BYTE rop)
 {
-    WORD b0 = x0 >> 3, b1 = (x1 - 1) >> 3, p, o, n = y1 - y0, k;
+    WORD b0 = x0 >> 3, b1 = (x1 - 1) >> 3, p, n = y1 - y0;
     BYTE m0 = 0xFF >> (x0 & 7), m1 = 0xFF << (7 - ((x1 - 1) & 7));
     short y;
     if (tnp == 8 || rop != 0) {
@@ -421,21 +499,26 @@ static void rfill(short x0, short y0, short x1, short y1, BYTE c, BYTE rop)
             span(x0, x1, y, c, rop);
         return;
     }
+    if (!n)
+        return;
     if (tnp == 4 && c > 15)
         c = i16[c];
     if (b0 == b1)
         m0 &= m1;
     for (p = 0; p < tnp; p++) {
-        BYTE FAR *d = tb[p];
+        BYTE FAR *d = tb[p] + (WORD)y0 * tpitch + b0;
         BYTE on = tnp == 1 ? monob[c] : (c >> p) & 1;
-        o = (WORD)y0 * tpitch + b0;
-        for (k = 0; k < n; k++, o += tpitch) {
-            if (on) d[o] |= m0; else d[o] &= ~m0;
-            if (b1 > b0) {
-                if (on) d[o + b1 - b0] |= m1; else d[o + b1 - b0] &= ~m1;
-                if (b1 > b0 + 1)
-                    fmemset(d + o + 1, on ? 0xFF : 0, b1 - b0 - 1);
-            }
+        if (on)
+            col_or(d, n, tpitch, m0);
+        else
+            col_and(d, n, tpitch, (BYTE)~m0);
+        if (b1 > b0) {
+            if (on)
+                col_or(d + (b1 - b0), n, tpitch, m1);
+            else
+                col_and(d + (b1 - b0), n, tpitch, (BYTE)~m1);
+            if (b1 > b0 + 1)
+                rect_set(d + 1, n, b1 - b0 - 1, tpitch, on ? 0xFF : 0);
         }
     }
 }
@@ -494,36 +577,51 @@ static void glyph(short x, short y, BYTE ch, BYTE fg, BYTE bg, BYTE opaque,
     }
     if (fg > 15) fg = i16[fg];
     if (bg > 15) bg = i16[bg];
-    for (r = r0; r < r1; r++) {
-        BYTE bits = g ? g[r] : (BYTE)((r == 0 || r == 15) ? 0xFF : 0x81);
-        WORD o = (y + r) * tpitch;
+    /* Zellen, Beschnitt und Ebenenwerte haengen nicht von der Zeile ab;
+       die verschobenen Zeilen einmal je Zeichen, dann Ebene fuer Ebene */
+    {
+        BYTE cellk[2], nk = 0, j;
+        short bxk[2];
+        WORD gw[FONT_H];
         for (k = 0; k < 2; k++) {
-            BYTE fm, cm, cell;
             short bx = (x >> 3) + k, px0 = bx * 8, px1 = px0 + 8, a, e;
             if (k == 1 && !sh)
                 break;
             if (bx < 0 || bx >= (short)tpitch)
                 continue;
-            fm = k ? (BYTE)(bits << (8 - sh)) : (BYTE)(bits >> sh);
-            cell = k ? (BYTE)(0xFF << (8 - sh)) : (BYTE)(0xFF >> sh);
             a = px0 < cx0 ? cx0 : px0;
             e = px1 > cx1 ? cx1 : px1;
             if (a >= e)
                 continue;
-            cm = (BYTE)((0xFF >> (a - px0)) & (0xFF << (px1 - e)));
-            cell &= cm;
-            fm &= cell;
-            for (p = 0; p < tnp; p++) {
-                BYTE FAR *d = tb[p] + o + bx;
-                BYTE set = 0, clr = 0;
-                BYTE fon = tnp == 1 ? monob[fg] : (fg >> p) & 1;
-                BYTE bon = tnp == 1 ? monob[bg] : (bg >> p) & 1;
-                if (fon) set |= fm; else clr |= fm;
-                if (opaque) {
-                    BYTE bm = cell & ~fm;
-                    if (bon) set |= bm; else clr |= bm;
+            cellk[nk] = (BYTE)((k ? (BYTE)(0xFF << (8 - sh)) : (BYTE)(0xFF >> sh)) &
+                               (0xFF >> (a - px0)) & (0xFF << (px1 - e)));
+            bxk[nk] = k;
+            nk++;
+        }
+        for (r = r0; r < r1; r++)       /* Zeile: Byte 1 links, Byte 0 rechts */
+            gw[r] = (WORD)(g ? g[r] : (BYTE)((r == 0 || r == 15) ? 0xFF : 0x81)) << (8 - sh);
+        for (p = 0; p < tnp; p++) {
+            BYTE fon = tnp == 1 ? monob[fg] : (fg >> p) & 1;
+            BYTE bon = tnp == 1 ? monob[bg] : (bg >> p) & 1;
+            for (j = 0; j < nk; j++) {
+                BYTE cell = cellk[j], hi = !bxk[j];
+                BYTE FAR *d = tb[p] + (WORD)(y + r0) * tpitch + (x >> 3) + bxk[j];
+                WORD pt = tpitch;
+                if (opaque && fon == bon) {     /* ganze Zelle eine Farbe */
+                    for (r = r0; r < r1; r++, d += pt)
+                        *d = fon ? (BYTE)(*d | cell) : (BYTE)(*d & ~cell);
+                } else if (opaque) {
+                    for (r = r0; r < r1; r++, d += pt) {
+                        BYTE fm = (BYTE)(hi ? gw[r] >> 8 : gw[r]) & cell;
+                        *d = (BYTE)((*d & ~cell) | (fon ? fm : (BYTE)(cell & ~fm)));
+                    }
+                } else if (fon) {
+                    for (r = r0; r < r1; r++, d += pt)
+                        *d |= (BYTE)(hi ? gw[r] >> 8 : gw[r]) & cell;
+                } else {
+                    for (r = r0; r < r1; r++, d += pt)
+                        *d &= (BYTE)~((BYTE)(hi ? gw[r] >> 8 : gw[r]) & cell);
                 }
-                *d = (*d & ~clr) | set;
             }
         }
     }
@@ -1959,6 +2057,7 @@ int gdi_init(void)
     static char tv[8];
     BYTE sv;
     font_load();
+    rb_sel = seg_new(4 * 84);
     b8 = 0;
     if ((FAPI_FAILED(DosGetEnv("GUICOLORS", tv, sizeof(tv))) || tv[0] != '1') &&
         !FAPI_FAILED(VioSetGfx(VIO_SVGA8))) {
@@ -2242,10 +2341,38 @@ static BYTE sget(const BYTE FAR *row, short pos)
     return sh ? (BYTE)((a << sh) | (b >> (8 - sh))) : a;
 }
 
+/* alter Weg (ohne Zeilenpuffer): je Byte und Ebene ausrichten */
+static void slow_row(BYTE r3, short useS, WORD o, short b0, short b1, short x0, short x1,
+                     short sx, short sy, BYTE P, BYTE dtx, BYTE dbk)
+{
+    short b, p;
+    for (b = b0; b <= b1; b++) {
+        BYTE m = 0xFF;
+        short pos = sx + (b * 8 - x0);
+        BYTE sb = 0;
+        if (b == b0) m &= (BYTE)(0xFF >> (x0 & 7));
+        if (b == b1) m &= (BYTE)(0xFF << (7 - ((x1 - 1) & 7)));
+        if (useS && fsnp == 1)
+            sb = sget(fsb[0] + (WORD)sy * fsp, pos);
+        for (p = 0; p < tnp; p++) {
+            BYTE FAR *d = tb[p] + o + b;
+            BYTE S = 0, Pb = (BYTE)((P >> p) & 1 ? 0xFF : 0), r;
+            if (useS) {
+                if (fsnp == 1)
+                    S = tnp == 1 ? sb : (BYTE)(((dbk >> p) & 1 ? sb : 0) | ((dtx >> p) & 1 ? ~sb : 0));
+                else
+                    S = sget(fsb[p] + (WORD)sy * fsp, pos);
+            }
+            r = ropb(r3, Pb, S, *d);
+            *d = (BYTE)((*d & ~m) | (r & m));
+        }
+    }
+}
+
 static void fast_row(BYTE r3, short useS, short yy, short x0, short x1, short sx, short sy,
                      BYTE P, BYTE dtx, BYTE dbk)
 {
-    short b, b0 = x0 >> 3, b1 = (x1 - 1) >> 3, p;
+    short b0 = x0 >> 3, b1 = (x1 - 1) >> 3, p;
     WORD o = (WORD)yy * tpitch;
     if (tnp == 8) {                     /* 256 Farben: je Punkt          */
         BYTE FAR *d = row8(yy) + x0;
@@ -2272,25 +2399,54 @@ static void fast_row(BYTE r3, short useS, short yy, short x0, short x1, short sx
         }
         return;
     }
-    for (b = b0; b <= b1; b++) {        /* Ebenen byteweise              */
-        BYTE m = 0xFF;
-        short pos = sx + (b * 8 - x0);
-        BYTE sb = 0;
-        if (b == b0) m &= (BYTE)(0xFF >> (x0 & 7));
-        if (b == b1) m &= (BYTE)(0xFF << (7 - ((x1 - 1) & 7)));
-        if (useS && fsnp == 1)
-            sb = sget(fsb[0] + (WORD)sy * fsp, pos);
-        for (p = 0; p < tnp; p++) {
-            BYTE FAR *d = tb[p] + o + b;
-            BYTE S = 0, Pb = (BYTE)((P >> p) & 1 ? 0xFF : 0), r;
-            if (useS) {
-                if (fsnp == 1)
-                    S = tnp == 1 ? sb : (BYTE)(((dbk >> p) & 1 ? sb : 0) | ((dtx >> p) & 1 ? ~sb : 0));
-                else
-                    S = sget(fsb[p] + (WORD)sy * fsp, pos);
+    {                                   /* Ebenen byteweise              */
+        short nb = b1 - b0 + 1, i, q, nq;
+        BYTE mf = (BYTE)(0xFF >> (x0 & 7)), ml = (BYTE)(0xFF << (7 - ((x1 - 1) & 7)));
+        BYTE FAR *sv[4];
+        if (!rb_sel || nb > 84) {       /* ohne Puffer: der alte Weg     */
+            slow_row(r3, useS, o, b0, b1, x0, x1, sx, sy, P, dtx, dbk);
+            return;
+        }
+        if (nb == 1)
+            mf &= ml;
+        /* Quellzeile(n) einmal ausrichten: Byte i gehoert zu Ziel b0 + i */
+        nq = !useS ? 0 : fsnp == 1 ? 1 : tnp;
+        for (q = 0; q < nq; q++) {
+            const BYTE FAR *row = fsb[q] + (WORD)sy * fsp;
+            short pos = sx - (x0 & 7), j = pos >> 3, sh = pos & 7;
+            BYTE FAR *o2 = (BYTE FAR *)MKFP(rb_sel, q * 84);
+            BYTE a = (j >= 0 && j < (short)fsp) ? row[j] : 0, c;
+            for (i = 0; i < nb; i++) {
+                j++;
+                c = (j >= 0 && j < (short)fsp) ? row[j] : 0;
+                o2[i] = sh ? (BYTE)((a << sh) | (c >> (8 - sh))) : a;
+                a = c;
             }
-            r = ropb(r3, Pb, S, *d);
-            *d = (BYTE)((*d & ~m) | (r & m));
+        }
+        for (q = 0; q < 4; q++)
+            sv[q] = (BYTE FAR *)MKFP(rb_sel, (fsnp == 1 ? 0 : q) * 84);
+        for (p = 0; p < tnp; p++) {
+            BYTE FAR *d = tb[p] + o + b0;
+            BYTE FAR *S = sv[p];
+            BYTE Pb = (BYTE)((P >> p) & 1 ? 0xFF : 0), sxr = 0, sor = 0;
+            if (useS && fsnp == 1 && tnp != 1) {    /* einfarbig -> Ebene */
+                BYTE kb = (dbk >> p) & 1, kt = (dtx >> p) & 1;
+                if (kb && kt) sor = 0xFF;           /* immer 1             */
+                else if (!kb && kt) sxr = 0xFF;     /* invertiert          */
+                else if (!kb) sor = 0, S = 0;       /* immer 0             */
+            }
+            for (i = 0; i < nb; i++) {
+                BYTE m = i == 0 ? mf : i == nb - 1 ? ml : 0xFF;
+                BYTE Sb = !useS ? 0 : S ? (BYTE)((S[i] ^ sxr) | sor) : sor, Db = d[i], r;
+                switch (r3) {
+                case 0xCC: r = Sb; break;
+                case 0x88: r = (BYTE)(Sb & Db); break;
+                case 0x66: r = (BYTE)(Sb ^ Db); break;
+                case 0xEE: r = (BYTE)(Sb | Db); break;
+                default:   r = ropb(r3, Pb, Sb, Db); break;
+                }
+                d[i] = (BYTE)((Db & ~m) | (r & m));
+            }
         }
     }
 }
