@@ -279,3 +279,10 @@ prozeduren aller Win16-Programme laufen dann über die Grenze (Tempo auf dem
 386 messen), GDI-Objekte/DCs und Zeiger in Nachrichten (heute im selben
 Adressraum), Ton (MMSYSTEM) und Ressourcen. Ein Win16-Prozess je Programm
 wäre möglich, kostet aber je Prozess die Kopien von KERNEL/USER/GDI-Daten.
+
+## DOS-Box aus „Programme“ (02.12.2026)
+
+Vom Nutzer gemeldet: der Eintrag „DOS-Box“ (COMMAND.COM) wurde nicht
+gefunden – COMMAND.COM liegt in `\DOS\MDOS`, das nicht im PATH steht. Die
+Shell setzt beim Start den vollen Pfad ein (Laufwerk aus COMSPEC), das gilt
+auch für schon gespeicherte Gruppen. Geprüft in QEMU (6.5).

@@ -1576,7 +1576,9 @@ Win32s), nicht vorziehen, sondern nachfragen.
   `shr_pages`), freie Seiten unter 640 KB. Der Rest (QEMU 16 MB: 51 KB) ist
   der feste untere Bereich. `PROC_INFO3` (`struct fapi_proc3`, k2misc.c
   `proc_mem`): Code/Daten/AllocSeg aus der LDT, `shared` = Teilhaber am
-  Code. MEM: `/C` Programme wie MS-DOS (geteilter Code `*`, in der Summe
+  Code. MEM ohne Schalter: kurze Übersicht (Gruppen zusammengefasst, eine
+  Zeile Konventionell/Auslagerung – vom Nutzer gemeldet: die volle Tabelle
+  lief über den Bildschirm), `/F` alles einzeln. MEM: `/C` Programme wie MS-DOS (geteilter Code `*`, in der Summe
   anteilig = einmal), `/P` hält nach Seiten an (nur auf der Konsole,
   `VioGetRows`); das alte `/C` („ohne Cache“) entfällt. Gleiche Quelle auf
   5.x. Gefunden mit einer Probe, die belegte Seitenläufe und die Lage jedes

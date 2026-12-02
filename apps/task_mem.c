@@ -5,7 +5,9 @@
  * MS-DOS (in der DOS-Box laeuft dessen MEM aus \DOS\MDOS, wie \OS2\MDOS
  * bei OS/2).
  *
- *   MEM [/C] [/P]
+ *   MEM [/F] [/C] [/P]
+ *     ohne            kurze Uebersicht (passt auf einen Bildschirm)
+ *     /F  (/FULL)     alle Bereiche einzeln, Speicherarten, Cache
  *     /C  (/CLASSIFY) Programme im Speicher mit Code, Daten, AllocSeg
  *     /P  (/PAGE)     nach jeder Bildschirmseite anhalten
  *
@@ -202,7 +204,7 @@ void main(void)
     static char args[FAPI_ARGLEN];
     unsigned long used, total, fr, rest, boxes, swk, sk, apps, grp;
     char *a;
-    int cls = 0, det;
+    int cls = 0, det, full = 0;
 
     DosGetArgs(args);
     for (a = args; *a; a++)
@@ -212,9 +214,13 @@ void main(void)
             cls = 1;
         else if ((a[1] | 0x20) == 'p')
             page = 1;
+        else if ((a[1] | 0x20) == 'f')
+            full = 1;
         else if (a[1] == '?') {
             put("Zeigt den Arbeitsspeicher von AT-DOS.\n\n"
-                "MEM [/C] [/P]\n\n"
+                "MEM [/F] [/C] [/P]\n\n"
+                "  ohne            kurze \x9A" "bersicht\n"
+                "  /F  (/FULL)     alle Bereiche einzeln, Speicherarten, Cache\n"
                 "  /C  (/CLASSIFY) Programme im Speicher: Code, Daten, AllocSeg\n"
                 "  /P  (/PAGE)     nach jeder Bildschirmseite anhalten\n\n"
                 "In der DOS-Box zeigt MEM den DOS-Speicher der Box (MEM von\n"
@@ -247,6 +253,50 @@ void main(void)
     det = mi.conv_kb != 0;              /* Kernel kennt die Gruppen       */
     apps = mi.apps_kb > mi.dll_kb ? mi.apps_kb - mi.dll_kb : mi.apps_kb;
 
+    grp = mi.kernel_kb + mi.apps_kb + mi.alloc_kb + ci.kb + boxes;
+    if (det)
+        grp += mi.ktab_kb + mi.drv_kb + mi.task_kb + mi.ses_kb + mi.pgt_kb + mi.shr_kb;
+    rest = used > grp ? used - grp : 0;
+    if (!full) {                        /* kurz: Gruppen zusammengefasst */
+        put("\nSpeicher von AT-DOS                     Gr\x94\xE1" "e   Anteil\n");
+        line();
+        row("Kernel und Kernel-Tabellen", mi.kernel_kb + mi.ktab_kb, total);
+        if (det)
+            row("Treiber und Dateisysteme", mi.drv_kb, total);
+        row("Programme, DLLs, AllocSeg", mi.apps_kb + mi.alloc_kb + mi.shr_kb, total);
+        row("Platten-Cache", ci.kb, total);
+        if (boxes)
+            row("DOS-Boxen", boxes, total);
+        row("System (Tasks, Bildschirm, BIOS)", mi.task_kb + mi.ses_kb + mi.pgt_kb + rest, total);
+        line();
+        row("Belegt", used, total);
+        row("Frei", fr, total);
+        row("Gesamt", total, total);
+        if (ci.max_kb > ci.min_kb && ci.kb > ci.min_kb) {
+            put("Verf\x81gbar                          ");
+            put_num(fr + ci.kb - ci.min_kb, 10);
+            put("K   (frei + Cache, den er abgibt)\n");
+        }
+        if (det) {
+            put("\nKonventionell ");
+            put_num(mi.conv_kb, 0);
+            put("K, frei ");
+            put_num(mi.conv_free_kb, 0);
+            put("K");
+        } else
+            put("\n");
+        if (mi.swap_kb) {
+            put(" - Auslagerungsdatei ");
+            put_num(mi.swap_kb, 0);
+            put("K, belegt ");
+            put_num(mi.swapped_kb, 0);
+            put("K");
+        }
+        put("\nMEM /F zeigt alle Bereiche einzeln, MEM /C die Programme.\n");
+        if (cls)
+            classify();
+        return;
+    }
     put("\nSpeicher von AT-DOS                     Gr\x94\xE1" "e   Anteil\n");
     line();
     row("Kernel (Code und Daten)", mi.kernel_kb, total);
@@ -267,10 +317,6 @@ void main(void)
     row("Platten-Cache", ci.kb, total);
     if (boxes)
         row("DOS-Boxen", boxes, total);
-    grp = mi.kernel_kb + mi.apps_kb + mi.alloc_kb + ci.kb + boxes;
-    if (det)
-        grp += mi.ktab_kb + mi.drv_kb + mi.task_kb + mi.ses_kb + mi.pgt_kb + mi.shr_kb;
-    rest = used > grp ? used - grp : 0;
     row(det ? "BIOS, Startbereich, Sonstiges" : "BIOS, Boot, Puffer", rest, total);
     line();
     row("Belegt", used, total);
