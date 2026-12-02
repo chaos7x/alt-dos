@@ -303,6 +303,13 @@ Zeilen. (4) Die Ausgabe auf die Karte kopierte große Bereiche Ebene für
 Ebene; auf langsamen ISA-Karten sah man lange falsche Farben. Jetzt in
 Streifen zu 16 Zeilen, je Streifen alle Ebenen. Geprüft in 86Box
 (386DX/40, vorher/nachher je 10 Bilder) und QEMU.
+Danach (zweites Video des Nutzers, Build 1272: Gruppen flackerten beim
+Verkleinern/Wiederherstellen weiter): (5) gdi_flush hält die Ausgabe
+zurück, solange ein sichtbares Fenster auf WM_PAINT oder seinen Rahmen
+wartet oder ein BeginPaint offen ist (`user_busy`, user.c), höchstens
+0,5 s; der Mauszeiger bewegt sich weiter. Das fertige Bild erscheint so
+auf einmal – das Schattenbild ist der zweite Puffer. Geprüft in 86Box
+386DX/40 (Systeminfo erscheint in einem Bild statt Zeile für Zeile).
 
 ## 256 Farben (02.12.2026)
 

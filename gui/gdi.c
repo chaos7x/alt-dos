@@ -291,8 +291,28 @@ static void cur_draw(void)
 
 void gdi_flush(void)
 {
-    static BYTE poll;
-    int moved = cur_on && (cnx != cux || cny != cuy);
+    static BYTE poll, held;
+    static WORD hold_t;
+    int moved = cur_on && (cnx != cux || cny != cuy), hold = 0;
+    if (dx0 < dx1 && user_busy()) {     /* erst das fertige Bild zeigen, */
+        WORD now = (WORD)DosQTicks();   /* hoechstens 0,5 s; der Zeiger  */
+        if (!held) {                    /* bewegt sich weiter            */
+            held = 1;
+            hold_t = now;
+        }
+        hold = (WORD)(now - hold_t) < 50;
+    } else
+        held = 0;
+    if (hold) {
+        if (moved && cux >= 0) {
+            blitpx(cuy, cuy + 16, cux & ~7, (cux & ~7) + 24);
+            cux = -1;
+        }
+        if (moved)
+            cur_draw();
+        return;
+    }
+    held = 0;
     if (b8) {                           /* Rueckkehr aus dem Hintergrund */
         cbank = 0xFFFF;
         if (dx0 >= dx1 && !moved && !b8_all && ++poll < 10)
