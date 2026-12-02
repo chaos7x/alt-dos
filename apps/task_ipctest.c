@@ -134,11 +134,14 @@ static void queues(void)
     q.ms = 300;
     q.elem = 0;
     res("leer, 300 ms warten", DosQueue(QUEUE_READ, &q, 0), FAPI_ERR_TIMEOUT);
-    start(writer, 0);
-    q.ms = 0xFFFFFFFFUL;
-    res("Thread schreibt, Lesen wartet", DosQueue(QUEUE_READ, &q, 0), 0);
-    res("  Kennwort", q.request, 77);
-    res("  Daten", q.len == 5 && *(char __far *)q.data == 'H', 1);
+    if (start(writer, 0) >= 0xFF00u)    /* 5.x: keine Threads           */
+        puts("Thread schreibt: uebersprungen (keine Threads)\n");
+    else {
+        q.ms = 0xFFFFFFFFUL;
+        res("Thread schreibt, Lesen wartet", DosQueue(QUEUE_READ, &q, 0), 0);
+        res("  Kennwort", q.request, 77);
+        res("  Daten", q.len == 5 && *(char __far *)q.data == 'H', 1);
+    }
     DosExecPgm("IPCTEST.EXE W", EXEC_BG);
     for (i = 0; i < 2; i++) {
         q.ms = 5000;
@@ -157,6 +160,10 @@ static void prios(void)
     res("eigene Prioritaet normal/0", DosGetPrty(&pr), PRTYC_REGULAR << 8);
     stop = 0;
     a = start(spin_a, 1);
+    if (a >= 0xFF00u) {                 /* 5.x: keine Threads           */
+        puts("Prioritaeten der Threads: uebersprungen (keine Threads)\n");
+        goto out;
+    }
     b = start(spin_b, 2);
     pr.scope = PRTYS_THREAD;
     pr.cls = PRTYC_IDLE;
@@ -181,6 +188,7 @@ static void prios(void)
     stop = 1;
     DosSleep(100);
     res("A rechnet, B wartet", cb < (ca >> 4), 1);
+out:
     pr.id = 0xFFFF;
     pr.scope = PRTYS_PROCESS;
     pr.cls = 0;
