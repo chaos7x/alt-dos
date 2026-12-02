@@ -740,7 +740,7 @@ LONG FAR PASCAL button_proc(HWND h, WORD m, WORD wp, DWORD lp)
     case WM_ERASEBKGND:
         return 1;
     case WM_PAINT: {
-        static struct paintst ps;
+        struct paintst ps;                  /* nicht static: BeginPaint kann an andere Tasks abgeben */
         HDC dc = BeginPaint(h, (void FAR *)&ps);
         short l = w->cr.left, t = w->cr.top, r = w->cr.right, b = w->cr.bottom;
         short ty = (t + b - FONT_H) / 2, tw = mwid(w->title);
@@ -869,7 +869,7 @@ LONG FAR PASCAL static_proc(HWND h, WORD m, WORD wp, DWORD lp)
         return 1;
     }
     if (m == WM_PAINT) {
-        static struct paintst ps;
+        struct paintst ps;                  /* nicht static: BeginPaint kann an andere Tasks abgeben */
         HDC dc = BeginPaint(h, (void FAR *)&ps);
         short l = w->cr.left, t = w->cr.top, r = w->cr.right, b = w->cr.bottom;
         WORD ss = (WORD)(w->style & 0x1F);
@@ -1190,7 +1190,7 @@ LONG FAR PASCAL listbox_proc(HWND h, WORD m, WORD wp, DWORD lp)
     case WM_ERASEBKGND:
         return 1;
     case WM_PAINT: {
-        static struct paintst ps;
+        struct paintst ps;                  /* nicht static: BeginPaint kann an andere Tasks abgeben */
         static WORD di[13];
         HDC dc = BeginPaint(h, (void FAR *)&ps);
         WORD i, p = lb_page(l, w);

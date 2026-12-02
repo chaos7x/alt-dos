@@ -2084,7 +2084,7 @@ LONG API DefWindowProc(HWND h, WORD m, WORD wp, DWORD lp)
         return 1;
     }
     case WM_PAINT: {
-        static struct paintst ps;
+        struct paintst ps;                  /* nicht static: BeginPaint kann an andere Tasks abgeben */
         BeginPaint(h, &ps);
         EndPaint(h, &ps);
         return 0;
@@ -2693,7 +2693,7 @@ static LONG FAR PASCAL mb_proc(HWND h, WORD m, WORD wp, DWORD lp)
         return 1;
     }
     case WM_PAINT: {
-        static struct paintst ps;
+        struct paintst ps;                  /* nicht static: BeginPaint kann an andere Tasks abgeben */
         HDC dc = BeginPaint(h, &ps);
         LPCSTR s = *(LPCSTR *)w->extra;
         short y = w->cr.top + 14, n;

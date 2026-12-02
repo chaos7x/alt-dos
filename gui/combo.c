@@ -287,7 +287,7 @@ LONG FAR PASCAL combo_proc(HWND h, WORD m, WORD wp, DWORD lp)
     case WM_ERASEBKGND:
         return 1;
     case WM_PAINT: {
-        static struct paintst ps;
+        struct paintst ps;                  /* nicht static: BeginPaint kann an andere Tasks abgeben */
         static char t[260];
         HDC dc = BeginPaint(h, (void FAR *)&ps);
         short l = w->cr.left, tp = w->cr.top, r = w->cr.right, b = tp + FLD_H;

@@ -293,7 +293,7 @@ LONG FAR PASCAL mdi_client_proc(HWND h, WORD msg, WORD wp, DWORD lp)
     case WM_ERASEBKGND:
         return 1;
     case WM_PAINT: {
-        static struct paintst ps;
+        struct paintst ps;                  /* nicht static: BeginPaint kann an andere Tasks abgeben */
         HDC dc = BeginPaint(h, (void FAR *)&ps);
         if (w)
             dc_rawfill(dc, w->cr.left, w->cr.top, w->cr.right, w->cr.bottom,

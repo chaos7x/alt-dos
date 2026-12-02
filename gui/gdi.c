@@ -569,6 +569,8 @@ struct dcs {
     BYTE  used, paint, ropx, mem;
     BYTE  client;                       /* Ursprung/Clip: Arbeitsbereich */
     WORD  gen;                          /* win_gen bei der letzten Rechnung */
+    BYTE  hasp;                         /* prc gilt (BeginPaint)         */
+    RECT  prc;                          /* Neuzeichnen, zum Ursprung     */
     HGDIOBJ bmo;                        /* Speicher-DC: gewaehlte Bitmap */
     HWND  hwnd;
     short ox, oy;                       /* Ursprung (Bildschirm)        */
@@ -585,23 +587,40 @@ struct dcs {
     struct dcs *saved;
 };
 static struct dcs dcv[NDC];
-#define HDCV(i)  ((HDC)(0x7000u + ((i) << 2)))
+void clip_and(struct clip FAR *c, const RECT FAR *r);
+/* Kennung mit Generation (Bits 8-11): ein FX-Programm schickt EndPaint/
+   ReleaseDC gebuendelt, also spaet - war sein DC inzwischen frei und an
+   ein anderes Programm vergeben, traf die alte Kennung dessen DC (Rechner
+   aus der Shell gestartet: sein Hintergrund wurde nie geloescht) */
+static BYTE dgen[NDC];
+#define HDCV(i)  ((HDC)(0x7000u + ((WORD)dgen[i] << 8) + ((i) << 2)))
 static struct dcs *dptr(HDC h)
 {
-    WORD i = (((WORD)h) - 0x7000u) >> 2;
+    WORD i = (((WORD)h) & 0xFF) >> 2;
     struct dcs *d;
-    if (h < 0x7000u || i >= NDC || !dcv[i].used)
+    if ((h & 0xF000u) != 0x7000u || (h & 3) || i >= NDC || !dcv[i].used ||
+        ((h >> 8) & 15) != dgen[i])
         return 0;
     d = &dcv[i];
     /* ein gehaltener DC (Write holt ihn einmal beim Start, CS_OWNDC):
-       haben sich Fenster bewegt oder gezeigt, Ursprung und Clip neu */
-    if (d->gen != win_gen && d->hwnd && !d->paint && !d->mem) {
+       haben sich Fenster bewegt oder gezeigt, Ursprung und Clip neu.
+       Ebenso der DC von BeginPaint (dann wieder auf das Neuzeichnen
+       beschnitten): ein FX-Programm zeichnet ueber viele Aufrufe, in der
+       Zeit kann ein anderes ein Fenster darueber oeffnen - sonst malte es
+       hinein (Rechner aus der Shell gestartet) */
+    if (d->gen != win_gen && d->hwnd && !d->mem) {
         struct wnd *w = wptr(d->hwnd);
         d->gen = win_gen;
         if (w) {
             d->ox = d->client ? w->cr.left : w->wr.left;
             d->oy = d->client ? w->cr.top : w->wr.top;
             clip_window(d->hwnd, d->client, &d->c);
+            if (d->paint && d->hasp) {
+                RECT r = d->prc;
+                r.left += d->ox; r.right += d->ox;
+                r.top += d->oy; r.bottom += d->oy;
+                clip_and(&d->c, &r);
+            }
         }
     }
     return d;
@@ -707,6 +726,7 @@ HDC dc_get(HWND h, int client, int paint)
         return 0;
     d = &dcv[i];
     fmemset((void FAR *)d, 0, sizeof(*d));
+    dgen[i] = (BYTE)((dgen[i] + 1) & 15);
     d->used = 1;
     d->hwnd = h;
     d->paint = (BYTE)paint;
@@ -739,8 +759,15 @@ void dc_release(HDC h)
 void dc_clip_update(HDC h, const RECT FAR *r)  /* r in Bildschirmkoordinaten */
 {
     struct dcs *d = dptr(h);
-    if (d)
+    if (d) {
         clip_and(&d->c, r);
+        if (d->paint && !d->hasp) {         /* zum Ursprung merken (dptr) */
+            d->hasp = 1;
+            d->prc = *r;
+            d->prc.left -= d->ox; d->prc.right -= d->ox;
+            d->prc.top -= d->oy; d->prc.bottom -= d->oy;
+        }
+    }
 }
 
 /* Rechteck (Bildschirm) mit Clipping fuellen */
@@ -1635,12 +1662,8 @@ static char fpath[80];
 static void font_load(void)
 {
     WORD h, r;
-    static char cs[80];
-    char d = 'C';
-    if (!FAPI_FAILED(DosGetEnv("COMSPEC", cs, sizeof(cs))) && cs[1] == ':')
-        d = cs[0];
     fstrncpy(fpath, "C:\\DOS\\SYSTEM\\CP850.FNT", sizeof(fpath));
-    fpath[0] = d;
+    fpath[0] = gui_drive();
     h = DosOpen(fpath);
     if (FAPI_FAILED(h)) {
         glogs("Schrift fehlt: ", fpath);
