@@ -33,6 +33,13 @@ Oberfläche (WITH_GUI=1: GUI.EXE, eigene FX-Programme PROGRAMM/DATEIEN/
 NOTIZEN/UHR/RECHNER/SYSINFO, HALLOW, COREFONT). Erst nach der Freigabe
 kommt der Schritt für `v6.5` dazu. Fehlerbehebungen dann auf `6.5` und
 `main`.
+Aufteilung danach (Entscheidung des Nutzers, 02.12.2026): kleine Tempo-
+Verbesserungen der GUI (Laden beim Programmstart, Neuzeichnen beim
+Schließen) und Fehlerbehebungen auf `6.5` und `main` -> bei Bedarf
+**6.5.1** (wie 5.3.1/5.3.2); der große Umbau der Zeichenschicht (direkt
+in den Bildspeicher mit den VGA-Latches statt Schattenbild, Abstand zu
+Windows 3.1, `docs/GUI-NATIV.md` „Tempo gegen Windows 3.1“) nur auf
+`main` für **6.6**.
 
 AT-DOS 6.4 ist fertig (Entscheidung des Nutzers, 30.11.2026: „Ok.
 Veröffentliche es.“): Zweig `6.4` = Stand der Freigabe (ohne GUI), ein
