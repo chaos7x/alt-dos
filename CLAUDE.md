@@ -2708,7 +2708,8 @@ unlesbare FAT 1), der Rest war schon gelöst oder passte nicht.
   sein Hauptfenster mit Menüs und Symbolleisten. Word 6: Lader trägt Importe einer DLL aus dem
   Programm nach (`pend_add`/`pend_apply`), 21 Funktionen, TOOLHELP,
   INT 21h 45h/46h/5Ch, Systembitmaps, GetSystemMenu, Klassennamen bis 47 –
-  Word zeigt sein Hauptfenster (Stand „Word 6“ in `docs/GUI-WIN16.md`;
+  Word zeigt sein Hauptfenster, Excel läuft bis zum leeren Arbeitsblatt
+  (Stand „Word 6“ in `docs/GUI-WIN16.md`;
   Testabbild `/tmp/claude-0/wd6`, xrun.sh wie xl5). Testlauf: `xrun.sh 'GUI /REG
   C:\\WINDOWS\\SYSTEM\\OLE2.REG\nGUI /REG C:\\EXCEL\\EXCEL5.REG\nGUI
   C:\\EXCEL\\EXCEL.EXE' 60 w:30 s w:30 s`, Spur entschlüsseln mit

@@ -901,6 +901,10 @@ des Nutzers, nur im Scratchpad): fehlten 21 Importe und ein Laderschritt.
 Word zeigt damit sein Hauptfenster mit Menüleiste (QEMU); danach meldet ein
 SDM-Dialog „Nicht ausreichender Arbeitsspeicher …“ (zu breit gezeichnet) –
 nächster Punkt.
+Excel 5 läuft mit demselben Stand bis zum leeren Arbeitsblatt („Mappe1“,
+Gitter, Blattregister, Arial 10, „Bereit“; QEMU) – Startbild-Salat,
+Warnung in der Statuszeile und AX=45BFh sind weg (Handle-Kopie und
+Systembitmaps).
 
 ### Stand: Datei-Manager (26.11.2026)
 
