@@ -2705,7 +2705,11 @@ unlesbare FAT 1), der Rest war schon gelöst oder passte nicht.
   die 190-KB-Typbibliothek der .OLB so). Excel registriert seine
   Typbibliothek, VBA startet (MMSYSTEM timeSetEvent, gefunden mit
   `GUITRACEDLL=VBA`), Menütabelle 128 statt 32, Klasse COMBOLBOX – Excel zeigt
-  sein Hauptfenster mit Menüs und Symbolleisten. Testlauf: `xrun.sh 'GUI /REG
+  sein Hauptfenster mit Menüs und Symbolleisten. Word 6: Lader trägt Importe einer DLL aus dem
+  Programm nach (`pend_add`/`pend_apply`), 21 Funktionen, TOOLHELP,
+  INT 21h 45h/46h/5Ch, Systembitmaps, GetSystemMenu, Klassennamen bis 47 –
+  Word zeigt sein Hauptfenster (Stand „Word 6“ in `docs/GUI-WIN16.md`;
+  Testabbild `/tmp/claude-0/wd6`, xrun.sh wie xl5). Testlauf: `xrun.sh 'GUI /REG
   C:\\WINDOWS\\SYSTEM\\OLE2.REG\nGUI /REG C:\\EXCEL\\EXCEL5.REG\nGUI
   C:\\EXCEL\\EXCEL.EXE' 60 w:30 s w:30 s`, Spur entschlüsseln mit
   `/tmp/claude-0/xl5/tools/dec.py GUI.LOG`. Danach (03.12.2026, „weiter

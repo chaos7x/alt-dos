@@ -167,6 +167,81 @@ void API InvalidateRgn(HWND h, WORD rgn, BOOL erase)
         InvalidateRect(h, &r, erase);
 }
 
+/* ---- fuer Word 6 ---------------------------------------------------- */
+void API GetClientRect(HWND h, LPRECT r);
+void API UpdateWindow(HWND h);
+void API ValidateRgn(HWND h, WORD rgn);
+void API ValidateRect(HWND h, const RECT FAR *r);
+void API ClientToScreen(HWND h, POINT FAR *p);
+/* ScrollWindowEx: wie ScrollWindow (das immer neu zeichnen laesst), der
+   aufgedeckte Bereich wird als ganzer Ausschnitt gemeldet */
+short API ScrollWindowEx(HWND h, short dx, short dy, const RECT FAR *r,
+                         const RECT FAR *clip, WORD rgn, RECT FAR *upd, WORD fl)
+{
+    (void)rgn; (void)fl;
+    ScrollWindow(h, dx, dy, r, clip);
+    if (upd) {
+        if (r)
+            *upd = *r;
+        else
+            GetClientRect(h, upd);
+    }
+    return 2;                                   /* SIMPLEREGION          */
+}
+/* RedrawWindow: RDW_INVALIDATE 1, RDW_ERASE 4, RDW_VALIDATE 8,
+   RDW_UPDATENOW 100h, RDW_ERASENOW 200h */
+BOOL API RedrawWindow(HWND h, const RECT FAR *r, WORD rgn, WORD fl)
+{
+    if (!wptr(h))
+        return 0;
+    if (fl & 1) {
+        if (rgn)
+            InvalidateRgn(h, rgn, (fl & 4) != 0);
+        else
+            InvalidateRect(h, r, (fl & 4) != 0);
+    } else if (fl & 8) {
+        if (rgn)
+            ValidateRgn(h, rgn);
+        else
+            ValidateRect(h, r);
+    }
+    if (fl & 0x300)
+        UpdateWindow(h);
+    return 1;
+}
+HWND API GetNextWindow(HWND h, WORD fl) { return GetWindow(h, fl); }
+/* Punkte von einem Fenster ins andere (0 = Bildschirm) */
+void API MapWindowPoints(HWND from, HWND to, POINT FAR *p, WORD n)
+{
+    WORD i;
+    for (i = 0; i < n; i++) {
+        if (from)
+            ClientToScreen(from, &p[i]);
+        if (to)
+            ScreenToClient(to, &p[i]);
+    }
+}
+/* Fenster, die h gehoeren (Aufklapp-/Werkzeugfenster), aus- und wieder
+   einblenden */
+void API ShowOwnedPopups(HWND h, BOOL show)
+{
+    WORD i;
+    for (i = 0; i < NWND; i++)
+        if (ww[i].used && ww[i].owner == h && !(ww[i].style & WS_CHILD)
+            && (show ? !ww[i].visible : ww[i].visible))
+            ShowWindow(HW(i), show ? 8 : 0);    /* SW_SHOWNA / SW_HIDE   */
+}
+DWORD API GetMenuCheckMarkDimensions(void) { return MAKELONG(13, 13); }
+BOOL API SetMenuItemBitmaps(HMENU m, WORD pos, WORD fl, WORD bu, WORD bc)
+{
+    (void)m; (void)pos; (void)fl; (void)bu; (void)bc;
+    return 1;                                   /* eigenes Haekchen bleibt */
+}
+BOOL API IsCharLower(BYTE c)
+{
+    return (c >= 'a' && c <= 'z') || (c >= 0xDF && c != 0xF7);
+}
+
 /* ---- Zeichnen ------------------------------------------------------ */
 void API DrawFocusRect(HDC dc, const RECT FAR *r)
 {

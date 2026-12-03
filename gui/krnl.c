@@ -1363,6 +1363,39 @@ static void dos_int1(void FAR *rv)
         else { ok(r); fsc(0x4100, fbuf); fsc(0x3C00, to); }
         return;
     }
+    case 0x45:                                  /* Handle verdoppeln     */
+    case 0x46:                                  /* ... auf CX            */
+        /* Word 6 und Excel 5 (Datei wegschreiben ueber eine Kopie des
+           Handles, ohne das Original zu schliessen). Stelle und Groesse
+           fuehrt die GUI je Handle selbst - die Kopie uebernimmt sie */
+        x = ah == 0x45 ? DosDup(r->bx) : fapi_call(FAPI_DUP2, r->bx, r->cx, 0);
+        if (FAPI_FAILED(x)) { err(r, ah == 0x45 ? 4 : 6); return; }
+        if (ah == 0x46)
+            x = r->cx;
+        if (x < NFH && r->bx < NFH) {
+            fh[x] = fh[r->bx];
+            if (hp_sel)
+                fmemcpy(HP(x), HP(r->bx), HP_SZ);
+        }
+        if (ah == 0x45)
+            r->ax = x;
+        ok(r);
+        return;
+    case 0x5C: {                                /* Bereich sperren (SHARE) */
+        /* Word 6 prueft damit, ob SHARE geladen ist ("Sie muessen Windows
+           verlassen und SHARE.EXE laden"). Kernel: FAPI_FILELOCK (lokal
+           immer erfolgreich, auf NET-USE-Laufwerken beim Server) */
+        static struct fapi_lock lk;
+        if ((r->ax & 0xFF) > 1) { err(r, 1); return; }
+        lk.ofs = MAKELONG(r->dx, r->cx);
+        lk.len = MAKELONG(r->di, r->si);
+        lk.flags = (r->ax & 0xFF) ? LOCK_UNLOCK : 0;
+        x = DosFileLock(r->bx, (WORD)(void __near *)&lk);
+        if (x == FAPI_ERR_LOCKED) err(r, 0x21);
+        else if (FAPI_FAILED(x)) err(r, 6);
+        else ok(r);
+        return;
+    }
     case 0x57:                                  /* Datum/Zeit ueber Handle */
         if (!hp_sel || r->bx >= NFH || !HP(r->bx)[0]) { err(r, 6); return; }
         if ((r->ax & 0xFF) == 0) {
@@ -1580,6 +1613,45 @@ void API FreeLibrary(WORD h)
     if (h >= 0x100 && h < 0x110)
         return;
     lib_release(mod_of_inst(h));
+}
+
+BOOL API FreeModule(WORD h)                     /* KERNEL.46, Word 6 */
+{
+    FreeLibrary(h);
+    return 1;
+}
+
+/* TOOLHELP.65 TaskFindHandle(TASKENTRY FAR *, HTASK): Angaben zu einer
+   Task (Word 6 fragt die eigene ab). TASKENTRY: dwSize, hTask, hTask-
+   Parent, hInst, hModule, wSS, wSP, wStackTop, wStackMinimum,
+   wStackBottom, wcEvents, hQueue, szModule[10], wPSPOffset, hNext */
+BOOL API TaskFindHandle(WORD FAR *te, WORD task)
+{
+    struct wtask *k;
+    WORD i;
+    if (!task || task > NWT || !wt[task - 1].used)
+        return 0;
+    k = &wt[task - 1];
+    te[2] = task;
+    te[3] = 0;
+    te[4] = k->hinst;
+    te[5] = k->hmod;
+    te[6] = k->ss;
+    te[7] = k->sp;
+    te[8] = te[9] = te[10] = 0;
+    te[11] = 0;                                 /* wcEvents              */
+    te[12] = 0;                                 /* hQueue                */
+    for (i = 0; i < 9 && k->name[i]; i++)
+        ((char FAR *)(te + 13))[i] = k->name[i];
+    ((char FAR *)(te + 13))[i] = 0;
+    te[18] = 0x100;                             /* wPSPOffset            */
+    te[19] = 0;                                 /* hNext                 */
+    for (i = task; i < NWT; i++)
+        if (wt[i].used) {
+            te[19] = i + 1;
+            break;
+        }
+    return 1;
 }
 
 /* Modul m einmal freigeben (FreeLibrary, beim Laden nachgeladene DLLs) */

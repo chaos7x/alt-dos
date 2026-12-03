@@ -3440,6 +3440,77 @@ BOOL API SetWindowOrgEx(HDC h, short x, short y, POINT FAR *o)
     if (o) { o->x = LOWORD(v); o->y = HIWORD(v); }
     return dptr(h) != 0;
 }
+/* Ex-Fassungen fuer Word 6 (Windows 3.1: altes Ergebnis in den Zeiger) */
+DWORD API ScaleViewportExt(HDC h, short xn, short xd, short yn, short yd);
+BOOL API GetWindowExtEx(HDC h, SIZE FAR *o)
+{
+    DWORD v = GetWindowExt(h);
+    o->cx = LOWORD(v); o->cy = HIWORD(v);
+    return dptr(h) != 0;
+}
+BOOL API GetWindowOrgEx(HDC h, POINT FAR *o)
+{
+    DWORD v = GetWindowOrg(h);
+    o->x = LOWORD(v); o->y = HIWORD(v);
+    return dptr(h) != 0;
+}
+BOOL API SetViewportExtEx(HDC h, short x, short y, SIZE FAR *o)
+{
+    DWORD v = SetViewportExt(h, x, y);
+    if (o) { o->cx = LOWORD(v); o->cy = HIWORD(v); }
+    return dptr(h) != 0;
+}
+BOOL API SetViewportOrgEx(HDC h, short x, short y, POINT FAR *o)
+{
+    DWORD v = SetViewportOrg(h, x, y);
+    if (o) { o->x = LOWORD(v); o->y = HIWORD(v); }
+    return dptr(h) != 0;
+}
+BOOL API ScaleViewportExtEx(HDC h, short xn, short xd, short yn, short yd, SIZE FAR *o)
+{
+    DWORD v = ScaleViewportExt(h, xn, xd, yn, yd);
+    if (o) { o->cx = LOWORD(v); o->cy = HIWORD(v); }
+    return dptr(h) != 0;
+}
+BOOL API GetBrushOrgEx(HDC h, POINT FAR *o)
+{
+    o->x = o->y = 0;                    /* SetBrushOrg wirkt noch nicht */
+    return dptr(h) != 0;
+}
+/* ABC-Breiten (TrueType): A = C = 0, B = Vorschub - die Rasterung kennt
+   keine Ueberhaenge; Struktur je Zeichen 3 short */
+BOOL API GetCharABCWidths(HDC h, WORD first, WORD last, short FAR *abc)
+{
+    struct dcs *d = dptr(h);
+    int t = d ? font_tt(d->font, 0) : -1;
+    WORD c;
+    if (t < 0)
+        return 0;                       /* wie Windows: nur TrueType    */
+    for (c = first; c <= last && c < 256; c++, abc += 3) {
+        abc[0] = abc[2] = 0;
+        abc[1] = (short)tt_adv(t, (BYTE)c);
+    }
+    return 1;
+}
+/* Umrisse einzelner Zeichen: nicht unterstuetzt (GDI_ERROR) */
+DWORD API GetGlyphOutline(HDC h, WORD c, WORD fmt, void FAR *gm, DWORD n,
+                          void FAR *buf, const void FAR *mat)
+{
+    (void)h; (void)c; (void)fmt; (void)gm; (void)n; (void)buf; (void)mat;
+    return 0xFFFFFFFFUL;
+}
+/* Unterschneidungspaare: keine */
+short API GetKerningPairs(HDC h, short n, void FAR *kp)
+{
+    (void)h; (void)n; (void)kp;
+    return 0;
+}
+/* Drucken gibt es noch nicht (StartDoc scheitert) */
+short API SetAbortProc(HDC h, DWORD proc)
+{
+    (void)h; (void)proc;
+    return 1;
+}
 BOOL API GetBitmapDimensionEx(HBITMAP b, SIZE FAR *s) { (void)b; s->cx = s->cy = 0; return 1; }
 BOOL API SetBitmapDimensionEx(HBITMAP b, short x, short y, SIZE FAR *s)
 {

@@ -248,7 +248,7 @@ void gui_main(void)
         DosClose(logh);
     glog("AT-DOS GUI");
     if (w16_trace && tr_dlls[0])
-        glogs("Spur-DLLs (Modul 13..15): ", tr_dlls);
+        glogs("Spur-DLLs (Modul 14..15): ", tr_dlls);
     if (w16_trace) {                            /* Absturzstellen zuordnen */
         void FAR *seg2 = (void FAR *)path_find;   /* Code 2 (krnl, user, gdi) */
         void FAR *seg3 = (void FAR *)glog;

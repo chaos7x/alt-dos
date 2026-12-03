@@ -641,8 +641,8 @@ Gemeinsame Definitionen in `gui/mm.h`.
   (Bit 15 = Aufruf ohne Rückkehr), ausgegeben wie bisher als Modul << 12.
   Gespurt werden nur Importe aus eingebauten Modulen – echte DLLs
   exportieren auch Daten, oft im Codesegment (die IIDs von COMPOBJ wurden
-  sonst zum Spur-Thunk). `SET GUITRACEDLL=VBA,…` nimmt bis zu drei echte
-  DLLs dazu (Modul 13–15, Zeile „Spur-DLLs“ im GUI.LOG; nur Module mit
+  sonst zum Spur-Thunk). `SET GUITRACEDLL=VBA,…` nimmt bis zu zwei echte
+  DLLs dazu (Modul 14–15, Zeile „Spur-DLLs“ im GUI.LOG; nur Module mit
   Funktions-Importen nennen).
 
 Geprüft in QEMU (`-device sb16` + AdLib, Mitschnitte): Testprogramm –
@@ -873,6 +873,34 @@ Werkzeugleisten selbst an) – jetzt eine gewöhnliche Liste. Excel zeigt
 damit sein Hauptfenster mit Menüleiste und Symbolleisten (QEMU); offen:
 Startbild (Bitmap zerstört gezeichnet), „Für Hilfe über die Warnung …“ in
 der Statuszeile, INT 21h AX=45BFh im GUI.LOG.
+
+Word 6 (03.12.2026, Testabbild aus den installierten Dateien der Disketten
+des Nutzers, nur im Scratchpad): fehlten 21 Importe und ein Laderschritt.
+- Lader: WWINTL.DLL importiert 54 Einsprünge aus WINWORD.EXE selbst.
+  Windows legt das Modul des Programms vor seinen DLLs an; hier laden die
+  DLLs zuerst – solche Importe merkt der Lader (`pend_add`: Selektor,
+  Stelle, Art, Ordinalzahl) und trägt sie nach dem Laden des Programms
+  ein (`pend_apply`, Codesegmente kurz zu Daten). `patch_chain` aus
+  reloc_seg herausgelöst.
+- Neu: GDI GetCharABCWidths (A = C = 0), GetGlyphOutline (GDI_ERROR),
+  GetKerningPairs (0), SetAbortProc, GetBrushOrgEx, Get/SetWindow-/
+  ViewportExt-/OrgEx, ScaleViewportExtEx; USER GetMessageTime,
+  GetNextWindow, MapWindowPoints, ShowOwnedPopups, RedrawWindow,
+  ScrollWindowEx, GetMenuCheckMarkDimensions, SetMenuItemBitmaps,
+  IsCharLower, GetSystemMenu (eigenes Systemmenü je Fenster, vorher immer
+  0 – Word hielt das für Speichermangel); KERNEL FreeModule; neues
+  eingebautes Modul TOOLHELP (65 TaskFindHandle; Spurnummer 13,
+  GUITRACEDLL deshalb 14–15).
+- INT 21h 45h/46h (Handle verdoppeln – auch Excels `AX=45BFh`) und 5Ch
+  (Bereich sperren über FAPI_FILELOCK; ohne: „SHARE.EXE laden“).
+- Systembitmaps (eigene Zeichnung): OBM_REDUCE/ZOOM/RESTORE und gedrückt,
+  OBM_CLOSE, OBM_CHECK, OBM_CHECKBOXES (4 × 3 Felder zu 13 Punkten),
+  OBM_MNARROW, OBM_COMBO.
+- Klassennamen bis 47 Zeichen (SDM registriert „bosa_sdm_Microsoft Word
+  6.0“).
+Word zeigt damit sein Hauptfenster mit Menüleiste (QEMU); danach meldet ein
+SDM-Dialog „Nicht ausreichender Arbeitsspeicher …“ (zu breit gezeichnet) –
+nächster Punkt.
 
 ### Stand: Datei-Manager (26.11.2026)
 

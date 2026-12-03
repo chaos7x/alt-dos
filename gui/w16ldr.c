@@ -124,12 +124,13 @@ static void modname(WORD k, char *d)
    zu Code wird. */
 BYTE  w16_trace;
 char  tr_dlls[40];      /* SET GUITRACEDLL=VBA,TYPELIB: auch diese DLLs */
-/* Spurnummer 13..15 fuer eine echte DLL aus GUITRACEDLL, sonst 0. Vorsicht:
+/* Spurnummer 14..15 fuer eine echte DLL aus GUITRACEDLL, sonst 0 (1..13
+   sind die eingebauten Module). Vorsicht:
    DLLs exportieren auch Daten (GUIDs) - nur Module nennen, deren Importe
    Funktionen sind. */
 static WORD tr_dllid(const char *mn)
 {
-    WORD k = 13, i = 0, j;
+    WORD k = 14, i = 0, j;
     while (tr_dlls[i] && k <= 15) {
         for (j = 0; tr_dlls[i + j] && tr_dlls[i + j] != ',' && mn[j]
              && (tr_dlls[i + j] | 0x20) == (mn[j] | 0x20); j++)
@@ -204,10 +205,44 @@ void tr_dump(const char *why)
     }
 }
 
+/* Kette (nicht additiv) bzw. einmal (additiv) eintragen */
+static void patch_chain(WORD sel, WORD cur, BYTE src, BYTE fl, WORD tsg, WORD toff)
+{
+    WORD nxt;
+    for (;;) {
+        BYTE FAR *p = MKFP(sel, cur);
+        nxt = *(WORD FAR *)p;
+        switch (src & 0x0F) {
+        case 0:
+            if (fl & 4) *p += (BYTE)toff; else *p = (BYTE)toff;
+            break;
+        case 2:
+            *(WORD FAR *)p = tsg;
+            break;
+        case 3:
+            if (fl & 4)
+                *(WORD FAR *)p += toff;
+            else
+                *(WORD FAR *)p = toff;
+            *(WORD FAR *)(p + 2) = tsg;
+            break;
+        case 5:
+            if (fl & 4) *(WORD FAR *)p += toff; else *(WORD FAR *)p = toff;
+            break;
+        default:
+            break;
+        }
+        if (fl & 4 || nxt == 0xFFFF || (src & 0x0F) == 0)
+            break;
+        cur = nxt;
+    }
+}
+static void pend_add(WORD sel, WORD cur, BYTE src, BYTE fl, WORD ord, BYTE code);
+static char pend_name[9];
 static int reloc_seg(struct w16mod FAR *w, int s)
 {
     static WORD cnt;
-    WORD i, j, src, fl, a, b, tsg, toff, cur, nxt;
+    WORD i, j, src, fl, a, b, tsg, toff, cur;
     static char mn[10];
     WORD isc;
     void FAR *fp;
@@ -243,6 +278,10 @@ static int reloc_seg(struct w16mod FAR *w, int s)
                 fp = exp_find(mn, b, &isc);
                 if (!fp && !isc)
                     fp = w16_entry(w16_byname(mn), b);
+                if (!fp && !isc && pend_name[0] && !fstricmp(mn, pend_name)) {
+                    pend_add(sel, cur, (BYTE)src, (BYTE)fl, b, !(w->seg[s].flags & 1));
+                    continue;
+                }
                 /* Spur nur fuer eingebaute Module: echte DLLs exportieren
                    auch Daten, oft im Codesegment (z. B. die IIDs von
                    COMPOBJ) - ein Spur-Thunk davor wurde zur GUID */
@@ -296,37 +335,48 @@ static int reloc_seg(struct w16mod FAR *w, int s)
             default:
                 continue;                       /* OSFIXUP               */
             }
-            /* Kette (nicht additiv) bzw. einmal (additiv) */
-            for (;;) {
-                BYTE FAR *p = MKFP(sel, cur);
-                nxt = *(WORD FAR *)p;
-                switch (src & 0x0F) {
-                case 0:
-                    if (fl & 4) *p += (BYTE)toff; else *p = (BYTE)toff;
-                    break;
-                case 2:
-                    *(WORD FAR *)p = tsg;
-                    break;
-                case 3:
-                    if (fl & 4)
-                        *(WORD FAR *)p += toff;
-                    else
-                        *(WORD FAR *)p = toff;
-                    *(WORD FAR *)(p + 2) = tsg;
-                    break;
-                case 5:
-                    if (fl & 4) *(WORD FAR *)p += toff; else *(WORD FAR *)p = toff;
-                    break;
-                default:
-                    break;
-                }
-                if (fl & 4 || nxt == 0xFFFF || (src & 0x0F) == 0)
-                    break;
-                cur = nxt;
-            }
+            patch_chain(sel, cur, src, fl, tsg, toff);
         }
     }
     return 0;
+}
+
+/* Importe einer DLL aus dem Programm, das sie gerade nachlaedt (Word 6:
+   WWINTL.DLL ruft 54 Funktionen von WINWORD.EXE). Windows legt das Modul
+   des Programms vor seinen DLLs an; hier laden die DLLs zuerst, also
+   merken und nach dem Laden des Programms eintragen (pend_apply) */
+struct pend { WORD sel, cur, ord; BYTE src, fl, code; };
+#define NPEND 256
+static WORD pend_sel, pend_n;
+static void pend_add(WORD sel, WORD cur, BYTE src, BYTE fl, WORD ord, BYTE code)
+{
+    struct pend FAR *p;
+    if (!pend_sel && !(pend_sel = seg_new(NPEND * sizeof(struct pend))))
+        return;
+    if (pend_n >= NPEND)
+        return;
+    p = (struct pend FAR *)MKFP(pend_sel, pend_n * sizeof(struct pend));
+    p->sel = sel; p->cur = cur; p->ord = ord;
+    p->src = src; p->fl = fl; p->code = code;
+    pend_n++;
+}
+static void pend_apply(int m)
+{
+    WORD i;
+    for (i = 0; i < pend_n; i++) {
+        struct pend FAR *p = (struct pend FAR *)MKFP(pend_sel, i * sizeof(struct pend));
+        void FAR *fp = w16_entry(m, p->ord);
+        if (!fp) {
+            glogn("Import aus dem Programm fehlt: ", p->ord);
+            fp = (void FAR *)w16_stub;
+        }
+        if (p->code)
+            fapi_call(FAPI_SEGCTL, SEG_TODATA, p->sel, 0);
+        patch_chain(p->sel, p->cur, p->src, p->fl, SELOF(fp), OFFOF(fp));
+        if (p->code)
+            fapi_call(FAPI_SEGCTL, SEG_TOCODE, p->sel, 0);
+    }
+    pend_n = 0;
 }
 
 /* Prologe exportierter Funktionen einer DLL wie der Lader von Windows:
@@ -444,6 +494,17 @@ int w16_load(LPCSTR path0)
     BYTE dl[NDEP];
     int nd = 0;
     LPCSTR path = dsel ? (LPCSTR)MKFP(dsel, 0) : path0;
+    BYTE top = 0;                       /* aeusserster Aufruf: Name des   */
+    if (!pend_name[0]) {                /* Programms fuer pend_add merken */
+        WORD j, k = 0, e;
+        for (j = 0; path0[j]; j++)
+            if (path0[j] == '\\' || path0[j] == ':')
+                k = j + 1;
+        for (e = 0; e < 8 && path0[k + e] && path0[k + e] != '.'; e++)
+            pend_name[e] = path0[k + e];
+        pend_name[e] = 0;
+        top = 1;
+    }
     if (dsel) {                                 /* DLLs zuerst          */
         BYTE FAR *d = MKFP(dsel, 0);
         LPCSTR old = ld_dir;
@@ -642,6 +703,12 @@ deps:
         lib_release(dl[i]);
     if (dsel)
         seg_del(dsel);
+    if (top) {
+        if (rc >= 0 && pend_n)
+            pend_apply(rc);
+        pend_n = 0;
+        pend_name[0] = 0;
+    }
     return rc;
 }
 

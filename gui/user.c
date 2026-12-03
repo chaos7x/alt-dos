@@ -26,7 +26,7 @@ static HWND active, focus, capture;
 #define NCLS 96                 /* Excel 5 legt allein ueber 24 an      */
 struct wcls {
     BYTE used, internal;
-    char name[24];
+    char name[48];              /* Word 6: "bosa_sdm_Microsoft Word 6.0" */
     WNDPROC proc;
     WORD style, hinst, cbwnd;
     HBRUSH bg;
@@ -331,6 +331,101 @@ HBITMAP API CreateBitmap(short w, short h, BYTE planes, BYTE bpp, const void FAR
 HDC API CreateCompatibleDC(HDC h);
 BOOL API DeleteDC(HDC h);
 HGDIOBJ API SelectObject(HDC h, HGDIOBJ o);
+/* weitere Systembitmaps (Word 6, Excel 5): Titelknoepfe wie in der
+   eigenen Titelleiste, Systemfeld, Pfeile, Haekchen, Kontrollkaestchen.
+   Masse nach der eigenen Oberflaeche, nicht nach Windows */
+#define OBM_CLOSE       32754
+#define OBM_CHECK       32760
+#define OBM_CHECKBOXES  32759
+#define OBM_MNARROW     32739
+#define OBM_COMBO       32738
+static void cbox(HDC dc, short x, short y, int kind, int st)
+{                                       /* kind 0 Kaestchen 1 rund 2 dreifach */
+    short k;
+    BYTE in = (st & 2) ? sc(C_BTN) : 15;
+    if (kind == 1) {                    /* rund: Kreis aus Zeilen       */
+        static const BYTE rw[13] = { 4, 2, 1, 1, 0, 0, 0, 0, 0, 1, 1, 2, 4 };
+        for (k = 0; k < 13; k++) {
+            dc_rawfill(dc, x + rw[k], y + k, x + 13 - rw[k], y + k + 1, 0);
+            if (k && k < 12)
+                dc_rawfill(dc, x + rw[k] + 1, y + k, x + 12 - rw[k], y + k + 1, in);
+        }
+        if (st & 1)
+            dc_rawfill(dc, x + 4, y + 4, x + 9, y + 9, 0);
+        return;
+    }
+    dc_rawfill(dc, x, y, x + 13, y + 13, 0);
+    dc_rawfill(dc, x + 1, y + 1, x + 12, y + 12, in);
+    if (st & 1)                         /* Kreuz wie Windows 3.1        */
+        for (k = 0; k < 9; k++) {
+            BYTE c = kind == 2 ? sc(C_SHADOW) : 0;
+            dc_rawfill(dc, x + 2 + k, y + 2 + k, x + 3 + k, y + 3 + k, c);
+            dc_rawfill(dc, x + 10 - k, y + 2 + k, x + 11 - k, y + 3 + k, c);
+        }
+}
+static HBITMAP sys_bitmap2(WORD id)
+{
+    HDC dc;
+    HBITMAP b, o;
+    short w, h, k, x, y;
+    int cap = id >= 32744 && id <= 32749;   /* REDUCE..RESTORED      */
+    if (cap) w = h = CAPH - 1;
+    else if (id == OBM_CLOSE) w = 2 * (CAPH - 1), h = CAPH - 1;
+    else if (id == OBM_CHECK) w = h = 13;
+    else if (id == OBM_CHECKBOXES) w = 4 * 13, h = 3 * 13;
+    else if (id == OBM_MNARROW) w = 7, h = 11;
+    else if (id == OBM_COMBO) w = 9, h = 6;
+    else return 0;
+    b = CreateBitmap(w, h, 1, 4, 0);
+    dc = CreateCompatibleDC(0);
+    if (!b || !dc) {
+        if (dc) DeleteDC(dc);
+        return b;
+    }
+    o = SelectObject(dc, b);
+    dc_rawfill(dc, 0, 0, w, h, id == OBM_CHECKBOXES || id == OBM_CHECK ? 15 : sc(C_BTN));
+    if (cap) {
+        int dn = id <= 32746, t = (id - 32744) % 3;     /* 0 RESTORE 1 ZOOM 2 REDUCE */
+        short d = dn ? 1 : 0;
+        ui_bevel(dc, 0, 0, w, h, dn);
+        for (k = 0; k < 4; k++)
+            if (t == 2)                 /* Pfeil runter                 */
+                dc_rawfill(dc, 5 + k + d, 7 + k + d, 12 - k + d, 8 + k + d, 0);
+            else if (t == 1)            /* Pfeil hoch                   */
+                dc_rawfill(dc, 8 - k + d, 7 + k + d, 9 + k + d, 8 + k + d, 0);
+            else {                      /* beide                        */
+                dc_rawfill(dc, 8 - k + d, 2 + k + d, 9 + k + d, 3 + k + d, 0);
+                dc_rawfill(dc, 5 + k + d, 10 + k + d, 12 - k + d, 11 + k + d, 0);
+            }
+    } else if (id == OBM_CLOSE) {       /* Systemfeld: Fenster, MDI-Kind */
+        for (k = 0; k < 2; k++) {
+            x = k * (CAPH - 1);
+            ui_bevel(dc, x, 0, x + CAPH - 1, h, 0);
+            dc_rawfill(dc, x + 4, 8, x + CAPH - 5, 11, sc(C_SHADOW));
+            dc_rawfill(dc, x + 3, 7, x + CAPH - 6, 10, k ? sc(C_BTN) : 15);
+            if (k)
+                dc_rawfill(dc, x + 3, 7, x + CAPH - 6, 8, 0);
+        }
+    } else if (id == OBM_CHECK) {
+        for (k = 0; k < 4; k++)
+            dc_rawfill(dc, 2 + k, 6 + k, 3 + k, 8 + k, 0);
+        for (k = 0; k < 6; k++)
+            dc_rawfill(dc, 6 + k, 8 - k, 7 + k, 10 - k, 0);
+    } else if (id == OBM_CHECKBOXES) {
+        for (y = 0; y < 3; y++)
+            for (x = 0; x < 4; x++)
+                cbox(dc, x * 13, y * 13, y, (x & 1) | ((x & 2) ? 2 : 0));
+    } else if (id == OBM_MNARROW) {
+        for (k = 0; k < 4; k++)
+            dc_rawfill(dc, 2 + k, 2 + k, 3 + k, 9 - k, 0);
+    } else {                            /* OBM_COMBO                    */
+        for (k = 0; k < 4; k++)
+            dc_rawfill(dc, 1 + k, 1 + k, 8 - k, 2 + k, 0);
+    }
+    SelectObject(dc, o);
+    DeleteDC(dc);
+    return b;
+}
 HBITMAP sys_bitmap(WORD id)
 {
     static const BYTE dirs[4] = { 2, 3, 1, 0 };     /* LF RG DN UP      */
@@ -340,7 +435,7 @@ HBITMAP sys_bitmap(WORD id)
     if (id >= 32750 && id <= 32753) dir = dirs[id - 32750];
     else if (id >= 32740 && id <= 32743) dir = dirs[id - 32740], down = 1;
     else if (id >= 32734 && id <= 32737) dir = dirs[id - 32734];
-    else return 0;
+    else return sys_bitmap2(id);
     b = CreateBitmap(SBW, SBW, 1, 4, 0);
     dc = CreateCompatibleDC(0);
     if (!b || !dc) {
@@ -1944,6 +2039,9 @@ BOOL API DestroyWindow(HWND h)          /* selbst gleich verschwindet      */
     if (w->menu && !(w->style & WS_CHILD))
         menu_free(w->menu);
     w->menu = 0;
+    if (w->sysm)
+        menu_free(w->sysm);
+    w->sysm = 0;
     if (w->visible) {
         if (sb_h == h && sb_sel) {              /* Hintergrund zurueck     */
             gdi_save(&sb_r, 1, sb_sel);
@@ -2238,6 +2336,33 @@ short API GetSystemMetrics(short i)
     }
 }
 
+/* Punkte des Systemmenues; upd = nur Grau-Stand der vorhandenen setzen */
+BOOL API EnableMenuItem(HMENU h, WORD id, WORD fl);
+static void sys_fill(struct wnd *w, HMENU m, int upd)
+{
+    short mdi = (w->style & WS_CHILD) != 0;
+    WORD r = (w->style & (WS_MINIMIZE | WS_MAXIMIZE)) ? 0 : 1;
+    WORD n = (w->style & WS_MINIMIZEBOX) && !(w->style & WS_MINIMIZE) ? 0 : 1;
+    WORD x = (w->style & WS_MAXIMIZEBOX) && !(w->style & WS_MAXIMIZE) ? 0 : 1;
+    if (upd) {
+        EnableMenuItem(m, SC_RESTORE, r);
+        EnableMenuItem(m, SC_MINIMIZE, n);
+        EnableMenuItem(m, SC_MAXIMIZE, x);
+        return;
+    }
+    AppendMenu(m, r, SC_RESTORE, "&Wiederherstellen");
+    AppendMenu(m, 1, SC_MOVE, "&Verschieben");
+    AppendMenu(m, 1, SC_SIZE, "&Gr\xF6\xDF" "e \xE4" "ndern");
+    AppendMenu(m, n, SC_MINIMIZE, "Mi&nimieren");
+    AppendMenu(m, x, SC_MAXIMIZE, "Ma&ximieren");
+    AppendMenu(m, 0x800, 0, 0);
+    AppendMenu(m, 0, SC_CLOSE, mdi ? "S&chlie\xDF" "en\tStrg+F4" : "S&chlie\xDF" "en\tAlt+F4");
+    if (mdi) {
+        AppendMenu(m, 0x800, 0, 0);
+        AppendMenu(m, 0, SC_NEXTWINDOW, "&N\xE4" "chstes\tStrg+F6");
+    }
+}
+
 /* Systemmenue (Klick aufs Systemfeld, Alt+Leertaste): wie Windows 3.1,
    Verschieben/Groesse per Tastatur fehlen noch (grau) */
 static void sys_menu(HWND h, int mouse)
@@ -2252,19 +2377,14 @@ static void sys_menu(HWND h, int mouse)
         return;
     b = wnd_border(w);
     mdi = (w->style & WS_CHILD) != 0;
-    m = CreatePopupMenu();
-    if (!m)
-        return;
-    AppendMenu(m, (w->style & (WS_MINIMIZE | WS_MAXIMIZE)) ? 0 : 1, SC_RESTORE, "&Wiederherstellen");
-    AppendMenu(m, 1, SC_MOVE, "&Verschieben");
-    AppendMenu(m, 1, SC_SIZE, "&Gr\xF6\xDF" "e \xE4" "ndern");
-    AppendMenu(m, (w->style & WS_MINIMIZEBOX) && !(w->style & WS_MINIMIZE) ? 0 : 1, SC_MINIMIZE, "Mi&nimieren");
-    AppendMenu(m, (w->style & WS_MAXIMIZEBOX) && !(w->style & WS_MAXIMIZE) ? 0 : 1, SC_MAXIMIZE, "Ma&ximieren");
-    AppendMenu(m, 0x800, 0, 0);
-    AppendMenu(m, 0, SC_CLOSE, mdi ? "S&chlie\xDF" "en\tStrg+F4" : "S&chlie\xDF" "en\tAlt+F4");
-    if (mdi) {
-        AppendMenu(m, 0x800, 0, 0);
-        AppendMenu(m, 0, SC_NEXTWINDOW, "&N\xE4" "chstes\tStrg+F6");
+    if (w->sysm) {                              /* vom Programm geholt    */
+        m = w->sysm;                            /* (GetSystemMenu): Stand */
+        sys_fill(w, m, 1);                      /* der Punkte nachziehen  */
+    } else {
+        m = CreatePopupMenu();
+        if (!m)
+            return;
+        sys_fill(w, m, 0);
     }
     if (w->style & WS_MINIMIZE) {               /* ueber dem Symbol       */
         box = w->wr;
@@ -2276,7 +2396,8 @@ static void sys_menu(HWND h, int mouse)
         y = box.bottom;
     }
     c = menu_popup(h, m, x, y, mouse ? &box : 0, mouse);
-    DestroyMenu(m);
+    if (m != w->sysm)
+        DestroyMenu(m);
     if (c == 0xFFFF)                            /* zweiter Klick aufs Feld */
         c = (ticks() - t0 < 50 && !(w->style & WS_MINIMIZE)) ? SC_CLOSE : 0;
     if (c && wptr(h))
@@ -2812,7 +2933,24 @@ void API ShowScrollBar(HWND h, WORD bar, BOOL show)
     else
         sb_show(h, bar, show);
 }
-HMENU API GetSystemMenu(HWND h, BOOL r) { (void)h; (void)r; return 0; }
+/* GetSystemMenu: eigenes Systemmenue je Fenster, beim ersten Aufruf mit
+   den Standardpunkten angelegt (Word 6 haengt Punkte an und haelt 0 fuer
+   Speichermangel); r = TRUE verwirft es */
+HMENU API GetSystemMenu(HWND h, BOOL r)
+{
+    struct wnd *w = wptr(h);
+    if (!w || !(w->style & WS_SYSMENU))
+        return 0;
+    if (r) {
+        if (w->sysm)
+            DestroyMenu(w->sysm);
+        w->sysm = 0;
+        return 0;
+    }
+    if (!w->sysm && (w->sysm = CreatePopupMenu()) != 0)
+        sys_fill(w, w->sysm, 0);
+    return w->sysm;
+}
 HWND API GetDlgItem(HWND p, short id)
 {
     short i;
@@ -3328,6 +3466,7 @@ WORD API ArrangeIconicWindows(HWND h) { (void)h; return 0; }
 
 /* Mausstelle der letzten Nachricht - hier die aktuelle */
 DWORD API GetMessagePos(void) { return MAKELONG(mpos.x, mpos.y); }
+DWORD API GetMessageTime(void) { return ticks() * 10; }  /* Word 6: ungefaehr */
 void API GetCursorPos(POINT FAR *p)
 {
     if (p) { p->x = mpos.x; p->y = mpos.y; }

@@ -254,6 +254,7 @@ struct wnd {
     BYTE   extra[16];            /* GetWindowWord/Long ab 0            */
     WORD   z;                    /* Rang (groesser = oben)             */
     HMENU  menu;                 /* Menueleiste (oberste Fenster)      */
+    HMENU  sysm;                 /* GetSystemMenu: eigenes Systemmenue */
     short  sb[2][3];             /* Bildlauf waagerecht/senkrecht: min, max, Stelle */
     RECT   norm;                 /* Lage vor Minimieren/Maximieren (wie fuer MoveWindow) */
 };
