@@ -242,33 +242,36 @@ static void redraw(struct ed *e)
         InvalidateRect(e->h, 0, 0);
 }
 
-/* Textbereich (Client-Koordinaten): ganze Zeilen, ohne den Rest unten */
-static void rows_rect(struct ed *e, RECT *r, short k0, short k1)
+/* Textbereich (Client-Koordinaten): ganze Zeilen, ohne den Rest unten;
+   txt: nur die Zeichenspalten (zum waagerechten Verschieben) */
+static void rows_rect(struct ed *e, RECT *r, short k0, short k1, int txt)
 {
     struct wnd *w = wptr(e->h);
-    r->left = 0;
+    r->left = txt ? 2 : 0;
     r->top = 1 + k0 * FONT_H;
-    r->right = w ? w->cr.right - w->cr.left : 0;
+    r->right = txt ? 2 + cols(e) * FONT_W : w ? w->cr.right - w->cr.left : 0;
     r->bottom = 1 + k1 * FONT_H;
 }
 
-/* Nach Rollen (e->ptop -> e->top) bzw. Bewegen der Schreibmarke: nur was sich
-   geaendert hat neu - Bits verschieben (win_scroll), dazu die Zeilen der
-   alten und neuen Schreibmarke. Text, Markierung oder waagerecht
-   anders: alles neu. */
+/* Nach Rollen (e->ptop -> e->top bzw. ol -> e->left, eines von beiden)
+   oder Bewegen der Schreibmarke: nur was sich geaendert hat neu - Bits
+   verschieben (win_scroll), dazu die Zeilen der alten und neuen
+   Schreibmarke. Text geaendert oder Markierung zu sehen: alles neu. */
 static void update(struct ed *e, WORD ol, int caret)
 {
     struct wnd *w = wptr(e->h);
     static RECT r;                      /* -zu: nicht auf dem Stapel     */
     short dt = (short)(e->top - e->ptop), rr = rows(e), k;
-    if (!w || !e->ml || (e->pfl & (PF_DIRTY | PF_SEL)) || ol != e->left ||
-        (caret && e->sa != e->sc) || w->need_paint || dt >= rr || -dt >= rr) {
+    short dc = (short)(ol - e->left), cc = cols(e);
+    if (!w || !e->ml || (e->pfl & (PF_DIRTY | PF_SEL)) || (dt && dc) ||
+        (caret && e->sa != e->sc) || w->need_paint || dt >= rr || -dt >= rr ||
+        dc >= cc || -dc >= cc) {
         redraw(e);
         return;
     }
-    if (dt) {
-        rows_rect(e, &r, 0, rr);
-        if (!win_scroll(e->h, -dt * FONT_H, (const RECT FAR *)&r, 0)) {
+    if (dt || dc) {
+        rows_rect(e, &r, 0, rr, dc != 0);
+        if (!win_scroll(e->h, dc * FONT_W, -dt * FONT_H, (const RECT FAR *)&r, 0)) {
             redraw(e);
             return;
         }
@@ -276,12 +279,12 @@ static void update(struct ed *e, WORD ol, int caret)
     if (caret) {                        /* alte und neue Schreibmarke    */
         k = (short)(e->pln - e->top);
         if (k >= 0 && k < rr) {
-            rows_rect(e, &r, k, k + 1);
+            rows_rect(e, &r, k, k + 1, 0);
             InvalidateRect(e->h, (const RECT FAR *)&r, 0);
         }
         k = (short)(line_of(e, e->sc) - e->top);
         if (k >= 0 && k < rr) {
-            rows_rect(e, &r, k, k + 1);
+            rows_rect(e, &r, k, k + 1, 0);
             InvalidateRect(e->h, (const RECT FAR *)&r, 0);
         }
     }
@@ -893,9 +896,12 @@ LONG FAR PASCAL edit_proc(HWND h, WORD m, WORD wp, DWORD lp)
         }
         if (nl > (long)e->maxw) nl = e->maxw;
         if (nl < 0) nl = 0;
-        e->left = (WORD)nl;
-        sbars(e);
-        redraw(e);
+        {
+            WORD ol = e->left;
+            e->left = e->wrap ? 0 : (WORD)nl;
+            sbars(e);
+            update(e, ol, 0);
+        }
         return 0;
     }
     case WM_CUT: copy_sel(e); if (!e->ro) repl(e, e->sa, e->sc, "", 0, 0); return 0;

@@ -284,19 +284,37 @@ static void dfill(short x0, short y0, short x1, short y1, BYTE c, BYTE rop);
 #define DB(x0, y0, x1, y1) do { if (tscr && gdir) dbeg((x0), (y0), (x1), (y1)); } while (0)
 #define PL(p) do { if (tscr && gdir) plsel((BYTE)(p)); } while (0)
 
-/* Bildschirmbereich x0..x1, y0..y1 um dy Zeilen verschieben (Inhalt
-   wandert mit, was hinausfaellt, ist weg; der frei werdende Streifen
-   bleibt stehen - der Aufrufer zeichnet ihn neu). Nur beim Direkt-
-   zeichnen mit 16 Farben -> 1, sonst 0 (Aufrufer zeichnet alles neu).
-   Volle Bytes ueber die Latches (Schreibmodus 1: Lesen laedt alle vier
-   Ebenen, Schreiben legt sie ab - ein Befehl je Byte fuer alle Ebenen),
-   Randbytes Ebene fuer Ebene. Wie der VGA-Treiber von Windows 3.1. */
+/* Bildschirmbereich x0..x1, y0..y1 um dx Punkte (Vielfaches von 8) bzw.
+   dy Zeilen verschieben - eines von beiden (Inhalt wandert mit, was
+   hinausfaellt, ist weg; der frei werdende Streifen bleibt stehen - der
+   Aufrufer zeichnet ihn neu). Nur beim Direktzeichnen (16 Farben) -> 1,
+   sonst 0 (Aufrufer zeichnet alles neu). Volle Bytes ueber die Latches
+   (Schreibmodus 1: Lesen laedt alle vier Ebenen, Schreiben legt sie ab -
+   ein Befehl je Byte fuer alle Ebenen), Randbytes Ebene fuer Ebene. Wie
+   der VGA-Treiber von Windows 3.1. */
 #pragma aux vmovs = "push ds" "mov ds,dx" "rep movsb" "pop ds" \
     parm [dx si] [es di] [cx] modify [si di cx];
 void vmovs(const BYTE FAR *s, BYTE FAR *d, WORD n);
-int gdi_scroll(short x0, short y0, short x1, short y1, short dy)
+#pragma aux vmovsb = "push ds" "mov ds,dx" "std" "rep movsb" "cld" "pop ds" \
+    parm [dx si] [es di] [cx] modify [si di cx];
+void vmovsb(const BYTE FAR *s, BYTE FAR *d, WORD n);    /* rueckwaerts */
+/* Randbyte b in allen Zeilen ya..ye (Schritt st) aus Byte b - sb der
+   Zeile y - dy, Maske m, Ebene fuer Ebene */
+static void sc_edge(short ya, short ye, short st, short dy, short b, short sb, BYTE m)
 {
-    short y, ya, ye, st, b0, b1, bm0, bm1, p;
+    short p, y;
+    for (p = 0; p < 4; p++) {
+        plsel((BYTE)p);
+        for (y = ya; y != ye; y += st) {
+            BYTE FAR *d = (BYTE FAR *)MKFP(phys, (WORD)y * 80 + b);
+            BYTE q = *(BYTE FAR *)MKFP(phys, (WORD)(y - dy) * 80 + b - sb);
+            *d = (BYTE)((*d & ~m) | (q & m));
+        }
+    }
+}
+int gdi_scroll(short x0, short y0, short x1, short y1, short dx, short dy)
+{
+    short y, ya, ye, st, b0, b1, bm0, bm1, sb = 0;
     BYTE mf, ml;
     if (!gdir)                          /* Direktzeichnen = 16 Farben */
         return 0;
@@ -304,9 +322,14 @@ int gdi_scroll(short x0, short y0, short x1, short y1, short dy)
     if (y0 < 0) y0 = 0;
     if (x1 > SCR_W) x1 = SCR_W;
     if (y1 > SCR_H) y1 = SCR_H;
-    if (x0 >= x1 || y0 >= y1 || !dy || (dy < 0 ? -dy : dy) >= y1 - y0)
+    if (x0 >= x1 || y0 >= y1 || (dx && dy) || (!dx && !dy) || (dx & 7) ||
+        (dy < 0 ? -dy : dy) >= y1 - y0 || (dx < 0 ? -dx : dx) >= x1 - x0)
         return 0;
     dbeg(x0, y0, x1, y1);
+    if (dx) {                           /* Ziel innerhalb der Zeile      */
+        sb = dx / 8;
+        if (dx > 0) x0 += dx; else x1 += dx;
+    }
     b0 = x0 >> 3; b1 = (x1 - 1) >> 3;
     mf = (BYTE)(0xFF >> (x0 & 7));
     ml = (BYTE)(0xFF << (7 - ((x1 - 1) & 7)));
@@ -314,28 +337,33 @@ int gdi_scroll(short x0, short y0, short x1, short y1, short dy)
     bm0 = mf == 0xFF ? b0 : b0 + 1;         /* volle Bytes bm0..bm1-1     */
     bm1 = (b0 != b1 && ml == 0xFF) ? b1 + 1 : b1;
     if (dy < 0) { ya = y0; ye = y1 + dy; st = 1; }      /* nach oben    */
-    else { ya = y1 - 1; ye = y0 + dy - 1; st = -1; }     /* nach unten   */
+    else if (dy > 0) { ya = y1 - 1; ye = y0 + dy - 1; st = -1; }
+    else { ya = y0; ye = y1; st = 1; }                   /* waagerecht   */
+    /* Reihenfolge bei Ueberlappung in der Zeile: nach rechts erst das
+       rechte Randbyte, dann die Mitte von rechts, zuletzt links; nach
+       links umgekehrt - so liest keiner ein schon geschriebenes Byte */
+    if (sb > 0 && ml && ml != 0xFF)
+        sc_edge(ya, ye, st, dy, b1, sb, ml);
+    if (sb < 0 && mf != 0xFF)
+        sc_edge(ya, ye, st, dy, b0, sb, mf);
     if (bm1 > bm0) {
+        WORD n = (WORD)(bm1 - bm0);
         GCW(5, 1);                          /* Schreibmodus 1            */
         SQW(2, 0x0F);
         for (y = ya; y != ye; y += st)
-            vmovs((const BYTE FAR *)MKFP(phys, (WORD)(y - dy) * 80 + bm0),
-                  (BYTE FAR *)MKFP(phys, (WORD)y * 80 + bm0), (WORD)(bm1 - bm0));
+            if (sb > 0)
+                vmovsb((const BYTE FAR *)MKFP(phys, (WORD)(y - dy) * 80 + bm1 - 1 - sb),
+                       (BYTE FAR *)MKFP(phys, (WORD)y * 80 + bm1 - 1), n);
+            else
+                vmovs((const BYTE FAR *)MKFP(phys, (WORD)(y - dy) * 80 + bm0 - sb),
+                      (BYTE FAR *)MKFP(phys, (WORD)y * 80 + bm0), n);
         vdef = 0;                           /* plsel stellt neu ein      */
         cpl = -1;
     }
-    if (mf != 0xFF || (ml && ml != 0xFF))
-        for (p = 0; p < 4; p++) {
-            plsel((BYTE)p);
-            for (y = ya; y != ye; y += st) {
-                BYTE FAR *d = (BYTE FAR *)MKFP(phys, (WORD)y * 80);
-                const BYTE FAR *q = (const BYTE FAR *)MKFP(phys, (WORD)(y - dy) * 80);
-                if (mf != 0xFF)
-                    d[b0] = (BYTE)((d[b0] & ~mf) | (q[b0] & mf));
-                if (ml && ml != 0xFF)
-                    d[b1] = (BYTE)((d[b1] & ~ml) | (q[b1] & ml));
-            }
-        }
+    if (sb >= 0 && mf != 0xFF)
+        sc_edge(ya, ye, st, dy, b0, sb, mf);
+    if (sb <= 0 && ml && ml != 0xFF)
+        sc_edge(ya, ye, st, dy, b1, sb, ml);
     gd.busy = 0;
     return 1;
 }

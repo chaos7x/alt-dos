@@ -1039,7 +1039,7 @@ static void lb_upd(struct lb *l, struct wnd *w)
     if (dt) {
         rc.left = 0; rc.top = 0;
         rc.right = w->cr.right - w->cr.left; rc.bottom = r * l->ih;
-        if (!win_scroll(l->h, -dt * (short)l->ih, (const RECT FAR *)&rc, 0)) {
+        if (!win_scroll(l->h, 0, -dt * (short)l->ih, (const RECT FAR *)&rc, 0)) {
             InvalidateRect(l->h, 0, 0);
             return;
         }

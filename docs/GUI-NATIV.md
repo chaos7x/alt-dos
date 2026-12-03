@@ -537,6 +537,19 @@ Regressionsbilder gleich; 86Box asus386 – Endbilder alt gegen neu gleich,
 eine Zeile rollen (Pfeil am unteren Rand) 0,33–0,44 s -> 0,1 s (= Tasten-
 latenz der Messung), Bild ab/auf unverändert ~0,4 s (fast alles neu).
 
+Waagerecht (03.12.2026): `gdi_scroll(x0, y0, x1, y1, dx, dy)` nimmt auch
+dx in Vielfachen von 8 (ganze Bytes); in der Zeile überlappen Quelle und
+Ziel, daher bei Bewegung nach rechts erst das rechte Randbyte, dann die
+Mitte rückwärts (`std; rep movsb`), zuletzt das linke Randbyte – nach
+links umgekehrt. `win_scroll(h, dx, dy, …)` (eines von beiden),
+`ScrollWindow` nimmt beide Richtungen, EDIT verschiebt beim waagerechten
+Rollen nur die Zeichenspalten (WM_HSCROLL und Schreibmarke über den
+Rand). Geprüft: QEMU – Notizen mit 150 Zeichen langen Zeilen (Ende,
+Pos1, Pfeil rechts über den Rand, danach Pfeil/Bild ab) pixelgleich mit
+dem Schattenbild, Regression gleich; 86Box asus386 – Endbilder alt gegen
+neu gleich, 8 × Pfeil rechts am Rand 1,28–1,38 s -> 1,0–1,17 s (Tippen
+allein ~0,5 s).
+
 Listen (LISTBOX, gui/dlg.c `lb_upd`) ebenso: einspaltig mit Einzel-
 auswahl Bits verschieben, dazu altes und neues Caret; mehrspaltig,
 Mehrfachauswahl oder Ausstehendes: alles neu; `WM_PAINT` zeichnet bzw.

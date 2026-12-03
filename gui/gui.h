@@ -207,7 +207,7 @@ struct clip { short n; RECT r[NCLIP]; };
 void clip_window(HWND h, int client, struct clip FAR *c);
 void clip_sub(struct clip FAR *c, const RECT FAR *s);
 HDC  dc_get(HWND h, int client, int paint);
-int  win_scroll(HWND h, short dy, const RECT FAR *r, int erase);  /* Bits verschieben */
+int  win_scroll(HWND h, short dx, short dy, const RECT FAR *r, int erase);  /* Bits verschieben */
 void dc_release(HDC dc);
 
 /* ---- MDI (mdi.c) ---- */

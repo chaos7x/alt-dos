@@ -3295,19 +3295,20 @@ BOOL API GetUpdateRect(HWND h, LPRECT r, BOOL erase)
     }
     return 1;
 }
-/* Client-Bereich (r in Client-Koordinaten, 0 = ganz) um dy Zeilen
-   verschieben und nur den frei gewordenen Streifen ungueltig machen ->
-   1. Nur wenn der Bereich ganz sichtbar ist, nichts aussteht (sonst
-   muesste der ungueltige Bereich mitwandern) und keine Kinder darin
-   liegen; sonst 0 - der Aufrufer zeichnet alles neu. */
-int gdi_scroll(short x0, short y0, short x1, short y1, short dy);
-int win_scroll(HWND h, short dy, const RECT FAR *r, int erase)
+/* Client-Bereich (r in Client-Koordinaten, 0 = ganz) um dx Punkte
+   (Vielfaches von 8) oder dy Zeilen verschieben und nur den frei
+   gewordenen Streifen ungueltig machen -> 1. Nur wenn der Bereich ganz
+   sichtbar ist, nichts aussteht (sonst muesste der ungueltige Bereich
+   mitwandern) und keine Kinder darin liegen; sonst 0 - der Aufrufer
+   zeichnet alles neu. */
+int gdi_scroll(short x0, short y0, short x1, short y1, short dx, short dy);
+int win_scroll(HWND h, short dx, short dy, const RECT FAR *r, int erase)
 {
     struct wnd *w = wptr(h);
     struct clip c;
     RECT s, st;
-    short i, hgt;
-    if (!w || !w->visible || w->need_paint || !dy)
+    short i;
+    if (!w || !w->visible || w->need_paint || (!dx == !dy))
         return 0;
     if (r) {
         rset(&s, w->cr.left + r->left, w->cr.top + r->top,
@@ -3318,8 +3319,7 @@ int win_scroll(HWND h, short dy, const RECT FAR *r, int erase)
         if (s.bottom > w->cr.bottom) s.bottom = w->cr.bottom;
     } else
         s = w->cr;
-    hgt = s.bottom - s.top;
-    if (s.left >= s.right || hgt <= 0 || (dy < 0 ? -dy : dy) >= hgt)
+    if (s.left >= s.right || s.top >= s.bottom)
         return 0;
     clip_window(h, 1, (struct clip FAR *)&c);
     if (c.n != 1 || c.r[0].left > s.left || c.r[0].top > s.top ||
@@ -3329,13 +3329,13 @@ int win_scroll(HWND h, short dy, const RECT FAR *r, int erase)
         if (ww[i].used && ww[i].visible && (ww[i].style & WS_CHILD) &&
             ww[i].parent == h && rover(&ww[i].wr, &s))
             return 0;
-    if (!gdi_scroll(s.left, s.top, s.right, s.bottom, dy))
+    if (!gdi_scroll(s.left, s.top, s.right, s.bottom, dx, dy))
         return 0;
     st = s;                             /* frei gewordener Streifen      */
-    if (dy < 0)
-        st.top = s.bottom + dy;
-    else
-        st.bottom = s.top + dy;
+    if (dy < 0) st.top = s.bottom + dy;
+    else if (dy > 0) st.bottom = s.top + dy;
+    else if (dx < 0) st.left = s.right + dx;
+    else st.right = s.left + dx;
     st.left -= w->cr.left; st.right -= w->cr.left;
     st.top -= w->cr.top; st.bottom -= w->cr.top;
     InvalidateRect(h, &st, erase);
