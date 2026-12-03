@@ -3,7 +3,8 @@
  * AT-DOS GUI - Menues (USER): Menueleiste im Rahmen, Aufklappmenues,
  * Laden aus Ressourcen (RT_MENU), Tastenkuerzel (RT_ACCELERATOR).
  *
- * Menues liegen in einem eigenen Segment (mt), Handle = 7000h + 4 * i. Die
+ * Menues liegen in bis zu MSEGS Segmenten zu MPERSEG (mts), Handle = 8000h
+ * + 4 * i (bis 6.6: 7000h, teilte den Bereich mit den DC-Handles). Die
  * Bedienung laeuft wie unter Windows im Task des Fensters: ein Klick in die
  * Leiste (bzw. Alt+Buchstabe, F10) wird zu WM_SYSCOMMAND SC_MOUSEMENU /
  * SC_KEYMENU, DefWindowProc ruft menu_track(); waehrend des Verfolgens
@@ -14,14 +15,17 @@
  */
 #include "gui.h"
 
-#define NMENU   32
-#define NMI     24
+#define MPERSEG 32                      /* Menues je Segment              */
+#define MSEGS   4
+#define NMENU   (MPERSEG * MSEGS)       /* Excel 5 braucht ueber 32       */
+#define NMI     32
 #define MTXT    40
 struct mitem { WORD flags, id; char text[MTXT]; };
 struct menu { BYTE used, n; short task; struct mitem it[NMI]; };
-static struct menu FAR *mt;
-#define HM(i)   ((HMENU)(0x7000u + ((i) << 2)))
-#define MI(h)   ((((WORD)(h)) - 0x7000u) >> 2)
+static struct menu FAR *mts[MSEGS];
+#define MT(i)   (&mts[(i) / MPERSEG][(i) % MPERSEG])
+#define HM(i)   ((HMENU)(0x8000u + ((i) << 2)))
+#define MI(h)   ((((WORD)(h)) - 0x8000u) >> 2)
 
 #define MF_GRAYED       0x0001
 #define MF_DISABLED     0x0002
@@ -46,27 +50,30 @@ static struct menu FAR *mt;
 static struct menu FAR *mptr(HMENU h)
 {
     WORD i = MI(h);
-    if (!mt || h < 0x7000u || i >= NMENU || !mt[i].used)
+    if (h < 0x8000u || (h & 3) || i >= NMENU || !mts[i / MPERSEG] || !MT(i)->used)
         return 0;
-    return &mt[i];
+    return MT(i);
 }
 
 static HMENU mnew(void)
 {
     short i;
-    if (!mt) {
-        WORD s = seg_new(sizeof(struct menu) * NMENU);
-        if (!s)
-            return 0;
-        mt = MKFP(s, 0);
-    }
-    for (i = 0; i < NMENU; i++)
-        if (!mt[i].used) {
-            fmemset(&mt[i], 0, sizeof(struct menu));
-            mt[i].used = 1;
-            mt[i].task = cur_task;
+    for (i = 0; i < NMENU; i++) {
+        if (!mts[i / MPERSEG]) {
+            WORD s = seg_new(sizeof(struct menu) * MPERSEG);
+            if (!s)
+                break;
+            mts[i / MPERSEG] = MKFP(s, 0);
+            fmemset(mts[i / MPERSEG], 0, sizeof(struct menu) * MPERSEG);
+        }
+        if (!MT(i)->used) {
+            fmemset(MT(i), 0, sizeof(struct menu));
+            MT(i)->used = 1;
+            MT(i)->task = cur_task;
             return HM(i);
         }
+    }
+    glog("Menue: kein Platz mehr");
     return 0;
 }
 
@@ -85,11 +92,9 @@ void menu_free(HMENU h)
 void menu_task_end(int t)
 {
     short i;
-    if (!mt)
-        return;
     for (i = 0; i < NMENU; i++)
-        if (mt[i].used && mt[i].task == t)
-            mt[i].used = 0;
+        if (mts[i / MPERSEG] && MT(i)->used && MT(i)->task == t)
+            MT(i)->used = 0;
 }
 
 static void iset(struct mitem FAR *it, WORD fl, WORD id, LPCSTR s)
@@ -135,11 +140,10 @@ static BYTE FAR *mparse(HMENU h, BYTE FAR *p)
             p++;
         p++;
         if (fl & MF_POPUP) {
-            HMENU sub = mnew();
-            if (!sub)
-                return p;
+            HMENU sub = mnew();       /* ohne Platz: Ebene ueberlesen  */
             p = mparse(sub, p);
-            madd(h, fl, sub, s, -1);
+            if (sub)
+                madd(h, fl, sub, s, -1);
         } else
             madd(h, fl, id, s, -1);
         if (fl & MF_END)

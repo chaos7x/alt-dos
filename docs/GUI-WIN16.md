@@ -864,8 +864,15 @@ timeBeginPeriod, timeSetEvent). Jetzt bis 8 Zeitgeber, einmalig oder
 periodisch, Rückruf TimeProc(id, 0, dwUser, 0, 0) wie die übrigen
 MMSYSTEM-Rückrufe beim Abholen von Nachrichten der anlegenden Task
 (Auflösung 10 ms), timeKillEvent, frei beim Ende der Task. Excel lädt danach
-VBAINTL und meldet „Nicht genügend Arbeitsspeicher, um Microsoft Excel
-auszuführen“ – nächster Punkt.
+VBAINTL und meldete „Nicht genügend Arbeitsspeicher, um Microsoft Excel
+auszuführen“: LoadMenu scheiterte, die Menütabelle hatte 32 Plätze. Jetzt
+128 Menüs in bis zu vier Segmenten zu 32 (`mts`, `MT(i)`), je 32 Einträge;
+Handles ab 8000h (vorher 7000h – derselbe Bereich wie die DC-Handles).
+Danach fehlte die Klasse `COMBOLBOX` (Klappliste, Excel legt sie für die
+Werkzeugleisten selbst an) – jetzt eine gewöhnliche Liste. Excel zeigt
+damit sein Hauptfenster mit Menüleiste und Symbolleisten (QEMU); offen:
+Startbild (Bitmap zerstört gezeichnet), „Für Hilfe über die Warnung …“ in
+der Statuszeile, INT 21h AX=45BFh im GUI.LOG.
 
 ### Stand: Datei-Manager (26.11.2026)
 

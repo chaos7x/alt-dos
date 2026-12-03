@@ -3242,6 +3242,10 @@ void user_init(void)
     cl[8].proc = combo_proc;
     cl[9].used = 1; cl[9].internal = 1; fstrncpy(cl[9].name, "SCROLLBAR", 24);
     cl[9].proc = sbctl_proc;
+    /* Klappliste eines Kombifelds: Excel 5 legt sie selbst an (Werkzeug-
+       leisten); hier eine gewoehnliche Liste */
+    cl[10].used = 1; cl[10].internal = 1; fstrncpy(cl[10].name, "COMBOLBOX", 24);
+    cl[10].proc = listbox_proc;
     rset(&r, 0, 0, SCR_W, SCR_H);
     expose(&r);
     user_paint_pending();

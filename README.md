@@ -130,8 +130,8 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   von Windows 3.1 (SHELL Reg*, Ablage `%WINDIR%\ATREG.REG`, übernimmt eine
   vorhandene REG.DAT; `GUI /REG Datei.REG` trägt .REG-Dateien ein wie
   `REGEDIT /S`; innen schon benannte, typisierte Werte wie Win95/NT,
-  Ablage im Format REGEDIT4) – Excel 5 registriert seine Typbibliothek und kommt bis zur
-  VBA (MMSYSTEM-Zeitgeber über timeSetEvent), ab 15 MB hat die GUI 2048 LDT-Einträge;
+  Ablage im Format REGEDIT4) – Excel 5 registriert seine Typbibliothek und startet
+  VBA (MMSYSTEM-Zeitgeber über timeSetEvent) und zeigt sein Hauptfenster, ab 15 MB hat die GUI 2048 LDT-Einträge;
   TrueType-Schriftressourcen wie Windows 3.1: .FOT aus WIN.INI `[fonts]`,
   AddFontResource, CreateScalableFontResource, VER liest Ressourcen und
   Versionsdaten – der Schriftarten-Bereich der Systemsteuerung erkennt
