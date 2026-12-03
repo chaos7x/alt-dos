@@ -177,11 +177,108 @@ def i_programm():
     return p
 
 
+
+# ---- Systemsteuerung (CONTROL.EXE) ----
+def i_control():
+    p = Pic()
+    window(p, 1, 3, 30, 28, DBLU)
+    p.rect(5, 11, 12, 18, RED, BLK)
+    p.rect(14, 11, 21, 18, YEL, BLK)
+    p.circle(25, 14.5, 3, LGRY, BLK)
+    p.rect(5, 20, 26, 23, LGRY, BLK)
+    p.rect(9, 19, 11, 24, DGRY, BLK)
+    return p
+
+
+def i_cpfarbe():
+    p = Pic()
+    p.circle(15.5, 16, 13, LGRY, BLK)
+    for (x, y, c) in ((10, 10, RED), (17, 8, YEL), (23, 13, GRN), (21, 20, BLU), (11, 19, MAG)):
+        p.circle(x, y, 2.6, c, BLK)
+    p.circle(15, 25, 2, WHT, BLK)
+    return p
+
+
+def i_cpmaus():
+    p = Pic()
+    p.line(16, 1, 16, 6, BLK)
+    p.circle(15.5, 18, 11, WHT, BLK)
+    p.rect(8, 7, 23, 16, WHT, BLK)
+    p.vline(15, 7, 16, BLK)
+    p.vline(16, 7, 16, BLK)
+    p.rect(9, 8, 14, 15, LGRY)
+    return p
+
+
+def i_cptast():
+    p = Pic()
+    p.rect(1, 9, 30, 24, LGRY, BLK)
+    for r in range(3):
+        for c in range(6):
+            x = 3 + c * 4 + (r % 2)
+            p.rect(x, 11 + r * 4, x + 2, 13 + r * 4, WHT, DGRY)
+    p.rect(8, 20, 23, 22, WHT, DGRY)
+    return p
+
+
+def i_cpzeit():
+    p = Pic()
+    p.rect(1, 4, 20, 26, WHT, BLK)
+    p.rect(1, 4, 20, 9, RED, BLK)
+    for r in range(3):
+        for c in range(4):
+            p.rect(3 + c * 4, 12 + r * 4, 4 + c * 4, 13 + r * 4, DGRY)
+    p.circle(22, 21, 8.5, WHT, BLK)
+    p.line(22, 21, 22, 15, DBLU)
+    p.line(22, 21, 26, 23, DRED)
+    return p
+
+
+def i_cpland():
+    p = Pic()
+    p.circle(15.5, 15.5, 14, CYN, DBLU)
+    for (x0, y0, x1, y1) in ((7, 7, 13, 12), (9, 13, 12, 22), (17, 6, 22, 11), (18, 13, 24, 19), (20, 20, 22, 24)):
+        p.rect(x0, y0, x1, y1, DGRN)
+    p.hline(2, 29, 15, DBLU)
+    p.vline(15, 2, 29, DBLU)
+    return p
+
+
+def i_cpklang():
+    p = Pic()
+    p.rect(4, 11, 10, 20, DGRY, BLK)
+    p.line(10, 11, 17, 4, BLK)
+    p.line(10, 20, 17, 27, BLK)
+    p.vline(17, 4, 27, BLK)
+    for y in range(6, 26):
+        p.hline(11, 16 if 6 <= y <= 25 else 11, y, DGRY)
+    for r in (4, 8):
+        for a in range(-6, 7):
+            p.px(20 + r - abs(a) // 3, 15 + a, BLK)
+    return p
+
+
+def i_cpschr():
+    p = Pic()
+    p.rect(3, 3, 28, 28, WHT, BLK)
+    # "A"
+    p.line(6, 24, 12, 6, DBLU)
+    p.line(7, 24, 13, 6, DBLU)
+    p.line(13, 6, 19, 24, DBLU)
+    p.line(14, 6, 20, 24, DBLU)
+    p.hline(9, 17, 17, DBLU)
+    # "a"
+    p.circle(23, 21, 3, WHT, DRED)
+    p.vline(26, 17, 24, DRED)
+    return p
+
 ICONS = {
     'PROGMAN': i_programme, 'GRUPPE': i_gruppe, 'WINFILE': i_dateien,
     'NOTEPAD': i_notizen, 'CLOCK': i_uhr, 'CALC': i_rechner,
     'SYSINFO': i_sysinfo, 'FENSTER': i_fenster, 'DOS': i_dos,
-    'STANDARD': i_programm,
+    'STANDARD': i_programm, 'CONTROL': i_control, 'CPFARBE': i_cpfarbe,
+    'CPMAUS': i_cpmaus, 'CPTAST': i_cptast, 'CPZEIT': i_cpzeit,
+    'CPLAND': i_cpland, 'CPKLANG': i_cpklang, 'CPSCHR': i_cpschr,
 }
 
 

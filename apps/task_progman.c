@@ -234,6 +234,7 @@ static void defaults(void)
     add_item(0, "Befehlszeile", "CMD.EXE", "FENSTER.ICO");
     add_item(0, "DOS-Box", "COMMAND.COM", "DOS.ICO");
     add_item(0, "Systeminfo", "SYSINFO.EXE", "SYSINFO.ICO");
+    add_item(0, "Systemsteuerung", "CONTROL.EXE", "CONTROL.ICO");
     scpy(g[1].name, "Zubeh\xF6r", sizeof(g[1].name));
     g[1].x = 60; g[1].y = 160; g[1].cx = 360; g[1].cy = 160;
     add_item(1, "Uhr", "CLOCK.EXE", "CLOCK.ICO");

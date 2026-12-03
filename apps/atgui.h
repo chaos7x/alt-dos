@@ -293,6 +293,10 @@ typedef struct { POINT ptReserved, ptMaxSize, ptMaxPosition, ptMinTrackSize,
 #define IDI_APPLICATION 32512
 #define SB_HORZ 0
 #define SB_VERT 1
+#define SBS_HORZ 0x0000L
+#define SB_CTL 2
+#define SB_LEFT 6
+#define SB_RIGHT 7
 #define SB_LINEUP 0
 #define SB_LINEDOWN 1
 #define SB_PAGEUP 2
@@ -383,6 +387,10 @@ void  GuiGetCursorPos(POINT *p);
 short GuiGetKeyState(short vk);
 short GuiGetSystemMetrics(short i);
 DWORD GuiGetSysColor(short i);
+void  GuiSetSysColors(short n, const short *idx, const DWORD *val);  /* Systemsteuerung */
+void  GuiSetDoubleClickTime(WORD ms);
+WORD  GuiGetDoubleClickTime(void);
+BOOL  GuiSwapMouseButton(BOOL on);
 void  GuiSetScrollRange(HWND h, short bar, short lo, short hi, BOOL redraw);
 short GuiSetScrollPos(HWND h, short bar, short pos, BOOL redraw);
 short GuiGetScrollPos(HWND h, short bar);

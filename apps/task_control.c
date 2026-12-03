@@ -1,0 +1,866 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * CONTROL - Systemsteuerung der Oberflaeche (docs/GUI-NATIV.md)
+ *
+ * Eigener Entwurf, FX-Prozess. Fenster mit Symbolen wie die Gruppen der
+ * Shell; Doppelklick oder Eingabe oeffnet den Bereich:
+ *   Farben        Farbschema -> SetSysColors + WIN.INI [colors]
+ *   Maus          Doppelklick, Tasten tauschen -> WIN.INI [windows]
+ *   Tastatur      Wiederholrate/-verzoegerung -> FAPI KbdRate + WIN.INI
+ *   Datum/Uhrzeit DosSetDateTime (Format des Landes)
+ *   Land          COUNTRY= in der CONFIG.SYS (gilt nach dem Neustart)
+ *   Klang         Lautstaerke (AudMixer), Warnton -> WIN.INI
+ *   Schriftarten  TrueType-Schriften in \DOS\FONTS, Core Fonts laden
+ * Die Schluessel in WIN.INI sind die von Windows 3.1 (MAIN.CPL liest und
+ * schreibt dieselben); GUI.EXE uebernimmt sie beim Start.
+ */
+#include "fapi.h"
+#include "atgui.h"
+#include "country.h"
+
+#define NAPP    7
+#define CW      112                     /* Zelle eines Symbols            */
+#define CH      64
+#define COLS    4
+#define ID_ITEM 100                     /* Menue: 100 + Bereich           */
+#define ID_ENDE 200
+#define ID_INFO 201
+
+static HWND hmain;
+static HICON ico[NAPP];
+static short sel;
+static char windir[80], line[300], tmp[300];
+static BYTE tpl[1200];
+
+static const char *const app_name[NAPP] = {
+    "Farben", "Maus", "Tastatur", "Datum/Uhrzeit", "Land", "Klang", "Schriftarten" };
+static const char *const app_ico[NAPP] = {
+    "CPFARBE.ICO", "CPMAUS.ICO", "CPTAST.ICO", "CPZEIT.ICO", "CPLAND.ICO",
+    "CPKLANG.ICO", "CPSCHR.ICO" };
+
+/* ---- kleine Hilfen ------------------------------------------------------ */
+static short slen(const char *s) { short n = 0; while (s[n]) n++; return n; }
+static void scpy(char *d, const char *s, short n)
+{
+    while (--n > 0 && *s)
+        *d++ = *s++;
+    *d = 0;
+}
+static void scat(char *d, const char *s) { scpy(d + slen(d), s, 300); }
+static char *num(char *d, WORD v)
+{
+    char t[6];
+    short n = 0;
+    do { t[n++] = (char)('0' + v % 10); v /= 10; } while (v);
+    while (n) *d++ = t[--n];
+    *d = 0;
+    return d;
+}
+static WORD atou(const char *s)
+{
+    WORD v = 0;
+    while (*s == ' ') s++;
+    while (*s >= '0' && *s <= '9') v = v * 10 + (*s++ - '0');
+    return v;
+}
+static short upc(char c) { return c >= 'a' && c <= 'z' ? c - 32 : (BYTE)c; }
+
+static void okcancel(struct dlgb *d, short y, short w)
+{
+    DlgItem(d, w / 2 - 54, y, 50, 14, IDOK, BS_DEFPUSHBUTTON | WS_TABSTOP, "BUTTON", "OK");
+    DlgItem(d, w / 2 + 4, y, 50, 14, IDCANCEL, BS_PUSHBUTTON | WS_TABSTOP, "BUTTON",
+            "Abbrechen");
+}
+static void lb_add(HWND h, short id, const char *s)
+{
+    GuiSendMessageStr(GuiGetDlgItem(h, id), LB_ADDSTRING, 0, s);
+}
+static short lb_cur(HWND h, short id)
+{
+    return (short)GuiSendDlgItemMessage(h, id, LB_GETCURSEL, 0, 0);
+}
+/* Regler (waagerechte Bildlaufleiste) */
+static void sb_init(HWND h, short id, short lo, short hi, short v)
+{
+    HWND c = GuiGetDlgItem(h, id);
+    GuiSetScrollRange(c, SB_CTL, lo, hi, 0);
+    GuiSetScrollPos(c, SB_CTL, v, 1);
+}
+/* WM_HSCROLL im Dialog: neue Stellung des Reglers (lo..hi), -1 = keiner */
+static short sb_move(HWND h, WORD wp, DWORD lp, short lo, short hi, short page)
+{
+    HWND c = HIWORD(lp);
+    short v = GuiGetScrollPos(c, SB_CTL);
+    (void)h;
+    switch (wp) {
+    case SB_LINEUP: v--; break;
+    case SB_LINEDOWN: v++; break;
+    case SB_PAGEUP: v -= page; break;
+    case SB_PAGEDOWN: v += page; break;
+    case SB_THUMBPOSITION: case SB_THUMBTRACK: v = (short)LOWORD(lp); break;
+    case SB_LEFT: v = lo; break;
+    case SB_RIGHT: v = hi; break;
+    default: return -1;
+    }
+    if (v < lo) v = lo;
+    if (v > hi) v = hi;
+    GuiSetScrollPos(c, SB_CTL, v, 1);
+    return v;
+}
+static void win_int(const char *key, WORD v)
+{
+    num(tmp, v);
+    GuiWriteProfile("WIN.INI", "windows", key, tmp);
+}
+
+/* ---- Farben ------------------------------------------------------------ */
+/* Schemata in der Reihenfolge der COLOR_-Nummern (COLORREF 00BBGGRR) */
+#define NSCH 6
+static const char *const sch_name[NSCH] = {
+    "AT-DOS (Vorgabe)", "Ozean", "Petrol", "W\xFCste", "Graustufen",
+    "Hoher Kontrast" };
+static const DWORD sch[NSCH][21] = {
+    { 0xC0C0C0UL, 0x808000UL, 0x800000UL, 0xFFFFFFUL, 0xFFFFFFUL, 0xFFFFFFUL,
+      0x000000UL, 0x000000UL, 0x000000UL, 0xFFFFFFUL, 0xC0C0C0UL, 0xC0C0C0UL,
+      0xC0C0C0UL, 0x800000UL, 0xFFFFFFUL, 0xC0C0C0UL, 0x808080UL, 0x808080UL,
+      0x000000UL, 0x000000UL, 0xFFFFFFUL },
+    { 0xC0C0C0UL, 0x800000UL, 0x808000UL, 0xFFFFFFUL, 0xFFFFFFUL, 0xFFFFFFUL,
+      0x000000UL, 0x000000UL, 0x000000UL, 0xFFFFFFUL, 0xC0C0C0UL, 0xC0C0C0UL,
+      0x808000UL, 0x808000UL, 0xFFFFFFUL, 0xC0C0C0UL, 0x808080UL, 0x808080UL,
+      0x000000UL, 0x000000UL, 0xFFFFFFUL },
+    { 0xC0C0C0UL, 0x808000UL, 0x808000UL, 0xC0C0C0UL, 0xFFFFFFUL, 0xFFFFFFUL,
+      0x000000UL, 0x000000UL, 0x000000UL, 0xFFFFFFUL, 0x808000UL, 0xC0C0C0UL,
+      0xC0C0C0UL, 0x808000UL, 0xFFFFFFUL, 0xC0C0C0UL, 0x808080UL, 0x808080UL,
+      0x000000UL, 0x000000UL, 0xFFFFFFUL },
+    { 0xC0C0C0UL, 0x004080UL, 0x000080UL, 0xC0C0C0UL, 0xFFFFFFUL, 0xFFFFFFUL,
+      0x000000UL, 0x000000UL, 0x000000UL, 0xFFFFFFUL, 0xC0C0C0UL, 0xC0C0C0UL,
+      0xC0C0C0UL, 0x000080UL, 0xFFFFFFUL, 0xC0C0C0UL, 0x808080UL, 0x808080UL,
+      0x000000UL, 0x000000UL, 0xFFFFFFUL },
+    { 0xC0C0C0UL, 0x808080UL, 0x000000UL, 0xC0C0C0UL, 0xFFFFFFUL, 0xFFFFFFUL,
+      0x000000UL, 0x000000UL, 0x000000UL, 0xFFFFFFUL, 0xC0C0C0UL, 0xC0C0C0UL,
+      0x808080UL, 0x808080UL, 0xFFFFFFUL, 0xC0C0C0UL, 0x808080UL, 0x808080UL,
+      0x000000UL, 0x000000UL, 0xFFFFFFUL },
+    { 0x000000UL, 0x000000UL, 0x800080UL, 0x000000UL, 0x000000UL, 0x000000UL,
+      0xFFFFFFUL, 0xFFFFFFUL, 0xFFFFFFUL, 0xFFFFFFUL, 0xFFFFFFUL, 0x808080UL,
+      0x000000UL, 0x008000UL, 0xFFFFFFUL, 0xC0C0C0UL, 0x808080UL, 0x00FF00UL,
+      0x000000UL, 0xFFFFFFUL, 0xFFFFFFUL } };
+static const char *const col_key[21] = {
+    "Scrollbar", "Background", "ActiveTitle", "InactiveTitle", "Menu", "Window",
+    "WindowFrame", "MenuText", "WindowText", "TitleText", "ActiveBorder",
+    "InactiveBorder", "AppWorkspace", "Hilight", "HilightText", "ButtonFace",
+    "ButtonShadow", "GrayText", "ButtonText", "InactiveTitleText", "ButtonHilight" };
+static short cur_sch;
+
+static long d_farben(HWND h, WORD m, WORD wp, DWORD lp)
+{
+    short i;
+    (void)lp;
+    if (m == WM_INITDIALOG) {
+        for (i = 0; i < NSCH; i++)
+            lb_add(h, 11, sch_name[i]);
+        GuiSendDlgItemMessage(h, 11, LB_SETCURSEL, cur_sch, 0);
+        return 1;
+    }
+    if (m == WM_COMMAND && wp == 11 && HIWORD(lp) == LBN_DBLCLK)
+        wp = IDOK;
+    if (m == WM_COMMAND && (wp == IDOK || wp == IDCANCEL)) {
+        if (wp == IDOK && (i = lb_cur(h, 11)) >= 0)
+            cur_sch = i;
+        GuiEndDialog(h, wp);
+        return 1;
+    }
+    return 0;
+}
+
+static void a_farben(void)
+{
+    struct dlgb d;
+    static short idx[21];
+    char *p;
+    short i, k;
+    for (k = 0; k < NSCH; k++) {                /* welches gilt gerade?   */
+        for (i = 0; i < 21 && GuiGetSysColor(i) == sch[k][i]; i++)
+            ;
+        if (i == 21)
+            break;
+    }
+    cur_sch = k < NSCH ? k : 0;
+    DlgBegin(&d, tpl, sizeof(tpl), WS_POPUP | WS_CAPTION | WS_SYSMENU, 60, 40, 180, 110,
+             "Farben");
+    DlgItem(&d, 8, 6, 164, 10, 0xFFFF, SS_LEFT, "STATIC", "&Farbschema:");
+    DlgItem(&d, 8, 18, 164, 64, 11, LBS_NOTIFY | WS_BORDER | WS_VSCROLL | WS_TABSTOP,
+            "LISTBOX", "");
+    okcancel(&d, 88, 180);
+    if (GuiDialogBox(tpl, d.n, hmain, d_farben, 0) != IDOK)
+        return;
+    for (i = 0; i < 21; i++)
+        idx[i] = i;
+    GuiSetSysColors(21, idx, sch[cur_sch]);
+    for (i = 0; i < 21; i++) {
+        DWORD c = sch[cur_sch][i];
+        p = num(tmp, (WORD)(c & 255));
+        *p++ = ' ';
+        p = num(p, (WORD)((c >> 8) & 255));
+        *p++ = ' ';
+        num(p, (WORD)((c >> 16) & 255));
+        GuiWriteProfile("WIN.INI", "colors", col_key[i], tmp);
+    }
+}
+
+/* ---- Maus -------------------------------------------------------------- */
+static short m_dbl, m_swap;
+
+static long d_maus(HWND h, WORD m, WORD wp, DWORD lp)
+{
+    short v;
+    if (m == WM_INITDIALOG) {
+        sb_init(h, 11, 1, 20, m_dbl);
+        GuiCheckDlgButton(h, 12, m_swap);
+        return 1;
+    }
+    if (m == WM_HSCROLL) {
+        if ((v = sb_move(h, wp, lp, 1, 20, 4)) >= 0)
+            m_dbl = v;
+        return 1;
+    }
+    if (m == WM_COMMAND && (wp == IDOK || wp == IDCANCEL)) {
+        if (wp == IDOK)
+            m_swap = GuiIsDlgButtonChecked(h, 12) != 0;
+        GuiEndDialog(h, wp);
+        return 1;
+    }
+    return 0;
+}
+
+static void a_maus(void)
+{
+    struct dlgb d;
+    WORD ms = GuiGetDoubleClickTime();
+    short osw;
+    if (ms < 100) ms = 100;
+    if (ms > 2000) ms = 2000;
+    m_dbl = 21 - ms / 100;                      /* 1 langsam .. 20 schnell */
+    osw = m_swap = GuiSwapMouseButton(0);
+    GuiSwapMouseButton(osw);
+    DlgBegin(&d, tpl, sizeof(tpl), WS_POPUP | WS_CAPTION | WS_SYSMENU, 60, 40, 200, 96,
+             "Maus");
+    DlgItem(&d, 8, 6, 184, 10, 0xFFFF, SS_LEFT, "STATIC", "&Doppelklickgeschwindigkeit:");
+    DlgItem(&d, 8, 30, 40, 10, 0xFFFF, SS_LEFT, "STATIC", "Langsam");
+    DlgItem(&d, 152, 30, 40, 10, 0xFFFF, SS_RIGHT, "STATIC", "Schnell");
+    DlgItem(&d, 8, 18, 184, 10, 11, SBS_HORZ | WS_TABSTOP, "SCROLLBAR", "");
+    DlgItem(&d, 8, 50, 184, 12, 12, BS_AUTOCHECKBOX | WS_TABSTOP, "BUTTON",
+            "Linke und rechte &Taste vertauschen");
+    okcancel(&d, 74, 200);
+    if (GuiDialogBox(tpl, d.n, hmain, d_maus, 0) != IDOK)
+        return;
+    ms = (21 - m_dbl) * 100;
+    GuiSetDoubleClickTime(ms);
+    GuiSwapMouseButton(m_swap);
+    win_int("DoubleClickSpeed", ms);
+    win_int("SwapMouseButtons", m_swap);
+}
+
+/* ---- Tastatur ---------------------------------------------------------- */
+static short k_spd, k_dly;
+
+static long d_tast(HWND h, WORD m, WORD wp, DWORD lp)
+{
+    short v;
+    if (m == WM_INITDIALOG) {
+        sb_init(h, 11, 0, 3, 3 - k_dly);
+        sb_init(h, 12, 0, 31, k_spd);
+        return 1;
+    }
+    if (m == WM_HSCROLL) {
+        HWND c = HIWORD(lp);
+        if (c == GuiGetDlgItem(h, 11)) {
+            if ((v = sb_move(h, wp, lp, 0, 3, 1)) >= 0)
+                k_dly = 3 - v;
+        } else if ((v = sb_move(h, wp, lp, 0, 31, 4)) >= 0) {
+            k_spd = v;
+            KbdRate((k_dly << 5) | (31 - k_spd));   /* gleich probieren  */
+        }
+        return 1;
+    }
+    if (m == WM_COMMAND && (wp == IDOK || wp == IDCANCEL)) {
+        GuiEndDialog(h, wp);
+        return 1;
+    }
+    return 0;
+}
+
+static void a_tast(void)
+{
+    struct dlgb d;
+    WORD old = KbdRate(0xFFFF);
+    k_spd = 31 - (old & 31);
+    k_dly = (old >> 5) & 3;
+    DlgBegin(&d, tpl, sizeof(tpl), WS_POPUP | WS_CAPTION | WS_SYSMENU, 60, 40, 200, 132,
+             "Tastatur");
+    DlgItem(&d, 8, 6, 184, 10, 0xFFFF, SS_LEFT, "STATIC", "&Verz\xF6gerung vor der Wiederholung:");
+    DlgItem(&d, 8, 18, 184, 10, 11, SBS_HORZ | WS_TABSTOP, "SCROLLBAR", "");
+    DlgItem(&d, 8, 30, 40, 10, 0xFFFF, SS_LEFT, "STATIC", "Lang");
+    DlgItem(&d, 152, 30, 40, 10, 0xFFFF, SS_RIGHT, "STATIC", "Kurz");
+    DlgItem(&d, 8, 46, 184, 10, 0xFFFF, SS_LEFT, "STATIC", "&Wiederholrate:");
+    DlgItem(&d, 8, 58, 184, 10, 12, SBS_HORZ | WS_TABSTOP, "SCROLLBAR", "");
+    DlgItem(&d, 8, 70, 40, 10, 0xFFFF, SS_LEFT, "STATIC", "Langsam");
+    DlgItem(&d, 152, 70, 40, 10, 0xFFFF, SS_RIGHT, "STATIC", "Schnell");
+    DlgItem(&d, 8, 86, 50, 10, 0xFFFF, SS_LEFT, "STATIC", "&Probieren:");
+    DlgItem(&d, 60, 84, 132, 12, 13, ES_AUTOHSCROLL | WS_BORDER | WS_TABSTOP, "EDIT", "");
+    okcancel(&d, 110, 200);
+    if (GuiDialogBox(tpl, d.n, hmain, d_tast, 0) != IDOK) {
+        KbdRate(old);
+        return;
+    }
+    KbdRate((k_dly << 5) | (31 - k_spd));
+    win_int("KeyboardSpeed", k_spd);
+    win_int("KeyboardDelay", k_dly);
+}
+
+/* ---- Datum/Uhrzeit ------------------------------------------------------ */
+static char t_date[16], t_time[16];
+
+/* Zahlen in der Reihenfolge des Landes lesen: v[0..2] */
+static short three(const char *s, WORD *v)
+{
+    short k;
+    for (k = 0; k < 3; k++) {
+        while (*s && (*s < '0' || *s > '9'))
+            s++;
+        if (!*s)
+            return k;
+        v[k] = atou(s);
+        while (*s >= '0' && *s <= '9')
+            s++;
+    }
+    return 3;
+}
+
+static long d_zeit(HWND h, WORD m, WORD wp, DWORD lp)
+{
+    (void)lp;
+    if (m == WM_INITDIALOG) {
+        GuiSetDlgItemText(h, 11, t_date);
+        GuiSetDlgItemText(h, 12, t_time);
+        return 1;
+    }
+    if (m == WM_COMMAND && (wp == IDOK || wp == IDCANCEL)) {
+        if (wp == IDOK) {
+            GuiGetDlgItemText(h, 11, t_date, sizeof(t_date));
+            GuiGetDlgItemText(h, 12, t_time, sizeof(t_time));
+        }
+        GuiEndDialog(h, wp);
+        return 1;
+    }
+    return 0;
+}
+
+static void a_zeit(void)
+{
+    struct dlgb d;
+    static WORD dt[2];
+    WORD v[3], y, mo, dd, hh, mi, ss;
+    short n;
+    DosGetDateTime(dt);
+    ctry_date(t_date, dt[0]);
+    ctry_time(t_time, dt[1], 1);
+    ctry_dpat(tmp);
+    scpy(line, "&Datum (", sizeof(line));
+    scat(line, tmp);
+    scat(line, "):");
+    DlgBegin(&d, tpl, sizeof(tpl), WS_POPUP | WS_CAPTION | WS_SYSMENU, 60, 40, 190, 80,
+             "Datum/Uhrzeit");
+    DlgItem(&d, 8, 10, 90, 10, 0xFFFF, SS_LEFT, "STATIC", line);
+    DlgItem(&d, 100, 8, 82, 12, 11, ES_AUTOHSCROLL | WS_BORDER | WS_TABSTOP, "EDIT", "");
+    DlgItem(&d, 8, 30, 90, 10, 0xFFFF, SS_LEFT, "STATIC", "&Uhrzeit:");
+    DlgItem(&d, 100, 28, 82, 12, 12, ES_AUTOHSCROLL | WS_BORDER | WS_TABSTOP, "EDIT", "");
+    okcancel(&d, 56, 190);
+    if (GuiDialogBox(tpl, d.n, hmain, d_zeit, 0) != IDOK)
+        return;
+    if (three(t_date, v) != 3)
+        goto bad;
+    if (ctry.dfmt == 0) { mo = v[0]; dd = v[1]; y = v[2]; }
+    else if (ctry.dfmt == 2) { y = v[0]; mo = v[1]; dd = v[2]; }
+    else { dd = v[0]; mo = v[1]; y = v[2]; }
+    if (y < 100)
+        y += y < 80 ? 2000 : 1900;
+    n = three(t_time, v);
+    if (n < 2)
+        goto bad;
+    hh = v[0]; mi = v[1]; ss = n == 3 ? v[2] : 0;
+    if (ctry.h12) {                             /* 12 Stunden: a/p       */
+        const char *p;
+        for (p = t_time; *p; p++)
+            if (upc(*p) == 'P' && hh < 12) hh += 12;
+            else if (upc(*p) == 'A' && hh == 12) hh = 0;
+    }
+    if (y < 1980 || y > 2107 || mo < 1 || mo > 12 || dd < 1 || dd > 31 ||
+        hh > 23 || mi > 59 || ss > 59)
+        goto bad;
+    dt[0] = ((y - 1980) << 9) | (mo << 5) | dd;
+    dt[1] = (hh << 11) | (mi << 5) | (ss / 2);
+    if (!FAPI_FAILED(DosSetDateTime(dt)))
+        return;
+bad:
+    GuiMessageBox(hmain, "Datum oder Uhrzeit ung\xFCltig.", "Datum/Uhrzeit",
+                  MB_OK | MB_ICONEXCLAMATION);
+}
+
+/* ---- Land --------------------------------------------------------------- */
+static const char *const land_name[CTRY_N] = {
+    "USA", "Kanada (franz\xF6sisch)", "Lateinamerika", "Russland", "Griechenland",
+    "Niederlande", "Belgien", "Frankreich", "Spanien", "Ungarn", "Italien",
+    "Schweiz", "Tschechoslowakei", "\xD6sterreich", "Gro\xDF" "britannien",
+    "D\xE4nemark", "Schweden", "Norwegen", "Polen", "Deutschland", "Brasilien",
+    "Australien", "T\xFCrkei", "Portugal", "Finnland", "Tschechien", "Slowakei" };
+static short l_sel;
+
+static long d_land(HWND h, WORD m, WORD wp, DWORD lp)
+{
+    WORD i;
+    if (m == WM_INITDIALOG) {
+        for (i = 0; i < CTRY_N; i++) {
+            char *p;
+            scpy(line, land_name[i], 40);
+            p = line + slen(line);
+            *p++ = ' '; *p++ = '(';
+            if (ctry_tab[i].code < 100) *p++ = '0';
+            if (ctry_tab[i].code < 10) *p++ = '0';
+            p = num(p, ctry_tab[i].code);
+            *p++ = ')'; *p = 0;
+            lb_add(h, 11, line);
+        }
+        GuiSendDlgItemMessage(h, 11, LB_SETCURSEL, l_sel, 0);
+        return 1;
+    }
+    if (m == WM_COMMAND && wp == 11 && HIWORD(lp) == LBN_DBLCLK)
+        wp = IDOK;
+    if (m == WM_COMMAND && (wp == IDOK || wp == IDCANCEL)) {
+        if (wp == IDOK && (short)(i = lb_cur(h, 11)) >= 0)
+            l_sel = i;
+        GuiEndDialog(h, wp);
+        return 1;
+    }
+    return 0;
+}
+
+/* COUNTRY=nnn in X:\CONFIG.SYS ersetzen oder anhaengen (bis 8 KB) */
+static short cfg_country(WORD code)
+{
+    WORD h, n, sel, i, ls, k;
+    char __far *b;
+    static char path[] = "C:\\CONFIG.SYS";
+    static char nl[24];
+    if (!FAPI_FAILED(DosGetEnv("COMSPEC", tmp, sizeof(tmp))) && tmp[1] == ':')
+        path[0] = tmp[0];
+    sel = DosAllocSeg(0);
+    if (FAPI_FAILED(sel))
+        return 0;
+    b = (char __far *)((unsigned long)sel << 16);
+    n = 0;
+    h = DosOpen(path);
+    if (!FAPI_FAILED(h)) {
+        while (n < 8192) {                      /* ueber DS-Puffer lesen */
+            WORD r = DosRead(h, tmp, 256);
+            if (FAPI_FAILED(r) || !r)
+                break;
+            for (i = 0; i < r; i++)
+                b[n + i] = tmp[i];
+            n += r;
+        }
+        DosClose(h);
+    }
+    scpy(nl, "COUNTRY=", sizeof(nl));
+    if (code < 100) scat(nl, "0");
+    if (code < 10) scat(nl, "0");
+    num(nl + slen(nl), code);
+    k = slen(nl);
+    for (ls = 0; ls < n; ) {                    /* Zeile COUNTRY= suchen */
+        for (i = ls; i < n && (b[i] == ' ' || b[i] == '\t'); i++)
+            ;
+        if (n - i >= 8) {
+            static const char key[] = "COUNTRY";
+            short j;
+            for (j = 0; j < 7 && upc(b[i + j]) == key[j]; j++)
+                ;
+            if (j == 7) {
+                WORD e = i + 7, rest;
+                while (e < n && b[e] == ' ') e++;
+                if (e < n && b[e] == '=') {
+                    for (e = ls; e < n && b[e] != '\r' && b[e] != '\n'; e++)
+                        ;
+                    rest = n - e;               /* Zeile ls..e ersetzen  */
+                    if (k > e - ls) {           /* laenger: nach hinten  */
+                        WORD d2 = k - (e - ls);
+                        for (j = (short)rest - 1; j >= 0; j--)
+                            b[e + d2 + j] = b[e + j];
+                        n += d2;
+                    } else {
+                        WORD d2 = (e - ls) - k;
+                        for (j = 0; j < (short)rest; j++)
+                            b[ls + k + j] = b[e + j];
+                        n -= d2;
+                    }
+                    for (j = 0; j < (short)k; j++)
+                        b[ls + j] = nl[j];
+                    goto write;
+                }
+            }
+        }
+        while (ls < n && b[ls] != '\n')
+            ls++;
+        ls++;
+    }
+    if (n && b[n - 1] != '\n') { b[n++] = '\r'; b[n++] = '\n'; }
+    for (i = 0; i < k; i++)
+        b[n++] = nl[i];
+    b[n++] = '\r'; b[n++] = '\n';
+write:
+    h = DosCreate(path);
+    if (FAPI_FAILED(h)) {
+        DosFreeSeg(sel);
+        return 0;
+    }
+    for (i = 0; i < n; i += k) {                /* ueber DS-Puffer        */
+        k = n - i > 256 ? 256 : n - i;
+        for (ls = 0; ls < k; ls++)
+            tmp[ls] = b[i + ls];
+        DosWrite(h, tmp, k);
+    }
+    DosClose(h);
+    DosFreeSeg(sel);
+    return 1;
+}
+
+static void a_land(void)
+{
+    struct dlgb d;
+    WORD i;
+    l_sel = CTRY_DE;
+    for (i = 0; i < CTRY_N; i++)
+        if (ctry_tab[i].code == ctry.code)
+            l_sel = i;
+    DlgBegin(&d, tpl, sizeof(tpl), WS_POPUP | WS_CAPTION | WS_SYSMENU, 60, 30, 190, 130,
+             "Land");
+    DlgItem(&d, 8, 6, 174, 10, 0xFFFF, SS_LEFT, "STATIC", "&Land (Datum, Uhrzeit, Zahlen):");
+    DlgItem(&d, 8, 18, 174, 76, 11, LBS_NOTIFY | WS_BORDER | WS_VSCROLL | WS_TABSTOP,
+            "LISTBOX", "");
+    DlgItem(&d, 8, 96, 174, 10, 0xFFFF, SS_LEFT, "STATIC",
+            "Gilt nach dem Neustart (CONFIG.SYS).");
+    okcancel(&d, 110, 190);
+    if (GuiDialogBox(tpl, d.n, hmain, d_land, 0) != IDOK ||
+        ctry_tab[l_sel].code == ctry.code)
+        return;
+    if (!cfg_country(ctry_tab[l_sel].code))
+        GuiMessageBox(hmain, "CONFIG.SYS l\xE4\xDF" "t sich nicht schreiben.", "Land",
+                      MB_OK | MB_ICONEXCLAMATION);
+    else
+        GuiMessageBox(hmain, "Das Land ist in der CONFIG.SYS eingetragen und gilt "
+                      "nach dem n\xE4" "chsten Start.", "Land", MB_OK);
+}
+
+/* ---- Klang -------------------------------------------------------------- */
+static const BYTE mix_ch[3] = { AUDMIX_MASTER, AUDMIX_WAVE, AUDMIX_FM };
+static WORD mix_old[3];
+static short beep;
+
+static long d_klang(HWND h, WORD m, WORD wp, DWORD lp)
+{
+    short i, v;
+    if (m == WM_INITDIALOG) {
+        for (i = 0; i < 3; i++) {
+            v = (short)AudMixer(mix_ch[i], 0xFFFF);
+            if (FAPI_FAILED((WORD)v)) {
+                GuiEnableWindow(GuiGetDlgItem(h, 11 + i), 0);
+                v = 0;
+            }
+            sb_init(h, 11 + i, 0, 100, v);
+        }
+        GuiCheckDlgButton(h, 15, beep);
+        return 1;
+    }
+    if (m == WM_HSCROLL) {
+        HWND c = HIWORD(lp);
+        for (i = 0; i < 3 && c != GuiGetDlgItem(h, 11 + i); i++)
+            ;
+        if (i < 3 && (v = sb_move(h, wp, lp, 0, 100, 10)) >= 0)
+            AudMixer(mix_ch[i], v);             /* gleich hoeren          */
+        return 1;
+    }
+    if (m == WM_COMMAND && (wp == IDOK || wp == IDCANCEL)) {
+        if (wp == IDOK)
+            beep = GuiIsDlgButtonChecked(h, 15) != 0;
+        GuiEndDialog(h, wp);
+        return 1;
+    }
+    return 0;
+}
+
+static void a_klang(void)
+{
+    struct dlgb d;
+    static char info[64];
+    short i;
+    for (i = 0; i < 3; i++)
+        mix_old[i] = AudMixer(mix_ch[i], 0xFFFF);
+    GuiGetProfile("WIN.INI", "windows", "Beep", "yes", tmp, sizeof(tmp));
+    beep = upc(tmp[0]) != 'N';
+    if (FAPI_FAILED(AudInfo(info)))
+        scpy(info, "Keine Soundkarte (DEVICE=SB16.SYS)", sizeof(info));
+    DlgBegin(&d, tpl, sizeof(tpl), WS_POPUP | WS_CAPTION | WS_SYSMENU, 60, 30, 210, 128,
+             "Klang");
+    DlgItem(&d, 8, 6, 194, 10, 0xFFFF, SS_LEFT, "STATIC", info);
+    DlgItem(&d, 8, 24, 60, 10, 0xFFFF, SS_LEFT, "STATIC", "&Gesamt:");
+    DlgItem(&d, 70, 24, 132, 10, 11, SBS_HORZ | WS_TABSTOP, "SCROLLBAR", "");
+    DlgItem(&d, 8, 42, 60, 10, 0xFFFF, SS_LEFT, "STATIC", "&Digital:");
+    DlgItem(&d, 70, 42, 132, 10, 12, SBS_HORZ | WS_TABSTOP, "SCROLLBAR", "");
+    DlgItem(&d, 8, 60, 60, 10, 0xFFFF, SS_LEFT, "STATIC", "&FM-Musik:");
+    DlgItem(&d, 70, 60, 132, 10, 13, SBS_HORZ | WS_TABSTOP, "SCROLLBAR", "");
+    DlgItem(&d, 8, 80, 194, 12, 15, BS_AUTOCHECKBOX | WS_TABSTOP, "BUTTON",
+            "&Warnton bei Fehlern");
+    okcancel(&d, 106, 210);
+    if (GuiDialogBox(tpl, d.n, hmain, d_klang, 0) != IDOK) {
+        for (i = 0; i < 3; i++)
+            if (!FAPI_FAILED(mix_old[i]))
+                AudMixer(mix_ch[i], mix_old[i]);
+        return;
+    }
+    GuiWriteProfile("WIN.INI", "windows", "Beep", beep ? "yes" : "no");
+}
+
+/* ---- Schriftarten ------------------------------------------------------- */
+static char f_dir[80];
+static struct fapi_dirent fe;
+
+static void f_fill(HWND h)
+{
+    WORD n;
+    GuiSendDlgItemMessage(h, 11, LB_RESETCONTENT, 0, 0);
+    scpy(line, f_dir, sizeof(line));
+    scat(line, "\\*.TTF");
+    for (n = 0; n < 200 && !FAPI_FAILED(DosFindEntry(&fe, n, line)); n++) {
+        GuiOemToAnsi(fe.name, tmp);
+        lb_add(h, 11, tmp);
+    }
+    if (!n)
+        lb_add(h, 11, "(keine - Core Fonts laden)");
+}
+
+static long d_schr(HWND h, WORD m, WORD wp, DWORD lp)
+{
+    short i;
+    (void)lp;
+    if (m == WM_INITDIALOG) {
+        f_fill(h);
+        return 1;
+    }
+    if (m == WM_COMMAND && wp == 21) {          /* Core Fonts laden       */
+        if (GuiWinExec("COREFONT.EXE", SW_SHOWNORMAL) < 32)
+            GuiMessageBox(h, "COREFONT.EXE fehlt (Setup-Diskette 3).", "Schriftarten",
+                          MB_OK | MB_ICONEXCLAMATION);
+        return 1;
+    }
+    if (m == WM_COMMAND && wp == 22) {          /* entfernen              */
+        if ((i = lb_cur(h, 11)) < 0)
+            return 1;
+        GuiSendMessageBuf(GuiGetDlgItem(h, 11), LB_GETTEXT, i, tmp, sizeof(tmp), 1);
+        if (tmp[0] == '(')
+            return 1;
+        scpy(line, "Schriftdatei ", sizeof(line));
+        scat(line, tmp);
+        scat(line, " l\xF6schen?");
+        if (GuiMessageBox(h, line, "Schriftarten", MB_YESNO | MB_ICONEXCLAMATION) != IDYES)
+            return 1;
+        scpy(line, f_dir, sizeof(line));
+        scat(line, "\\");
+        GuiAnsiToOem(tmp, tmp);
+        scat(line, tmp);
+        if (FAPI_FAILED(DosDelete(line)))
+            GuiMessageBox(h, "Die Datei ist in Benutzung (Oberfl\xE4" "che neu starten).",
+                          "Schriftarten", MB_OK | MB_ICONEXCLAMATION);
+        f_fill(h);
+        return 1;
+    }
+    if (m == WM_COMMAND && (wp == IDOK || wp == IDCANCEL)) {
+        GuiEndDialog(h, wp);
+        return 1;
+    }
+    return 0;
+}
+
+static void a_schr(void)
+{
+    struct dlgb d;
+    scpy(f_dir, "C:\\DOS\\FONTS", sizeof(f_dir));
+    if (!FAPI_FAILED(DosGetEnv("COMSPEC", tmp, sizeof(tmp))) && tmp[1] == ':')
+        f_dir[0] = tmp[0];
+    DlgBegin(&d, tpl, sizeof(tpl), WS_POPUP | WS_CAPTION | WS_SYSMENU, 50, 30, 220, 140,
+             "Schriftarten");
+    DlgItem(&d, 8, 6, 204, 10, 0xFFFF, SS_LEFT, "STATIC", "&TrueType-Schriften in \\DOS\\FONTS:");
+    DlgItem(&d, 8, 18, 144, 84, 11, WS_BORDER | WS_VSCROLL | WS_TABSTOP, "LISTBOX", "");
+    DlgItem(&d, 158, 18, 54, 14, 21, BS_PUSHBUTTON | WS_TABSTOP, "BUTTON", "&Laden...");
+    DlgItem(&d, 158, 36, 54, 14, 22, BS_PUSHBUTTON | WS_TABSTOP, "BUTTON", "&Entfernen");
+    DlgItem(&d, 8, 104, 204, 10, 0xFFFF, SS_LEFT, "STATIC",
+            "Neue Schriften gelten nach dem Neustart der Oberfl\xE4" "che.");
+    DlgItem(&d, 85, 120, 50, 14, IDOK, BS_DEFPUSHBUTTON | WS_TABSTOP, "BUTTON", "Schlie\xDF" "en");
+    GuiDialogBox(tpl, d.n, hmain, d_schr, 0);
+}
+
+/* ---- Hauptfenster ------------------------------------------------------- */
+static void open_app(short i)
+{
+    switch (i) {
+    case 0: a_farben(); break;
+    case 1: a_maus(); break;
+    case 2: a_tast(); break;
+    case 3: a_zeit(); break;
+    case 4: a_land(); break;
+    case 5: a_klang(); break;
+    case 6: a_schr(); break;
+    }
+}
+
+static void cell(short i, RECT *r)
+{
+    r->left = (i % COLS) * CW;
+    r->top = (i / COLS) * CH;
+    r->right = r->left + CW;
+    r->bottom = r->top + CH;
+}
+
+static void paint(HWND h)
+{
+    PAINTSTRUCT ps;
+    HDC dc = GuiBeginPaint(h, &ps);
+    RECT r, t;
+    short i;
+    GuiGetClientRect(h, &r);
+    GuiFillRect(dc, &r, GuiGetStockObject(WHITE_BRUSH));
+    GuiSetBkMode(dc, TRANSPARENT);
+    for (i = 0; i < NAPP; i++) {
+        cell(i, &r);
+        if (ico[i])
+            GuiDrawIcon(dc, r.left + (CW - 32) / 2, r.top + 6, ico[i]);
+        t = r;
+        t.top += 42;
+        t.bottom = t.top + 16;
+        if (i == sel) {
+            short w = (short)LOWORD(GuiGetTextExtent(dc, app_name[i], -1)) + 4;
+            RECT q = t;
+            q.left = t.left + (CW - w) / 2;
+            q.right = q.left + w;
+            GuiFillRect(dc, &q, GuiGetStockObject(BLACK_BRUSH));
+            GuiSetTextColor(dc, 0xFFFFFFUL);
+        } else
+            GuiSetTextColor(dc, 0x000000UL);
+        GuiDrawTextB(dc, app_name[i], -1, &t, DT_CENTER | DT_SINGLELINE);
+    }
+    GuiEndPaint(h, &ps);
+}
+
+static void select(HWND h, short i)
+{
+    RECT r;
+    if (i < 0 || i >= NAPP || i == sel)
+        return;
+    cell(sel, &r);
+    GuiInvalidateRect(h, &r, 0);
+    sel = i;
+    cell(sel, &r);
+    GuiInvalidateRect(h, &r, 0);
+}
+
+static short hit(short x, short y)
+{
+    short i = (y / CH) * COLS + x / CW;
+    return x >= 0 && x < COLS * CW && i < NAPP ? i : -1;
+}
+
+static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
+{
+    short i;
+    switch (m) {
+    case WM_PAINT:
+        paint(h);
+        return 0;
+    case WM_ERASEBKGND:
+        return 1;
+    case WM_LBUTTONDOWN:
+        select(h, hit((short)LOWORD(lp), (short)HIWORD(lp)));
+        return 0;
+    case WM_LBUTTONDBLCLK:
+        if ((i = hit((short)LOWORD(lp), (short)HIWORD(lp))) >= 0) {
+            select(h, i);
+            open_app(i);
+        }
+        return 0;
+    case WM_KEYDOWN:
+        if (wp == VK_LEFT) select(h, sel - 1);
+        else if (wp == VK_RIGHT) select(h, sel + 1);
+        else if (wp == VK_UP) select(h, sel - COLS);
+        else if (wp == VK_DOWN) select(h, sel + COLS);
+        else if (wp == VK_RETURN) open_app(sel);
+        return 0;
+    case WM_COMMAND:
+        if (wp >= ID_ITEM && wp < ID_ITEM + NAPP) {
+            select(h, wp - ID_ITEM);
+            open_app(wp - ID_ITEM);
+        } else if (wp == ID_ENDE)
+            GuiDestroyWindow(h);
+        else if (wp == ID_INFO)
+            GuiMessageBox(h, "Systemsteuerung f\xFCr AT-DOS\n\nEinstellungen der "
+                          "Oberfl\xE4" "che und des Systems.", "Info", MB_OK);
+        return 0;
+    case WM_DESTROY:
+        GuiPostQuitMessage(0);
+        return 0;
+    }
+    return GuiDefWindowProc(h, m, wp, lp);
+}
+
+void main(void)
+{
+    HMENU mb, m1, m2;
+    RECT w, c;
+    short i;
+    if (!GuiInit("CONTROL")) {
+        puts("CONTROL l\x84uft nur in der Oberfl\x84" "che (GUI).\r\n");
+        DosExit(1);
+    }
+    ctry_init();
+    GuiGetWindowsDirectory(windir, sizeof(windir) - 16);
+    for (i = 0; i < NAPP; i++) {
+        scpy(line, windir, sizeof(line));
+        scat(line, "\\");
+        scat(line, app_ico[i]);
+        ico[i] = GuiExtractIcon(line, 0);
+        if (ico[i] <= 1)
+            ico[i] = GuiLoadIcon(IDI_APPLICATION);
+    }
+    mb = GuiCreateMenu();
+    m1 = GuiCreatePopupMenu();
+    for (i = 0; i < NAPP; i++) {
+        scpy(line, app_name[i], sizeof(line));
+        scat(line, "...");
+        GuiAppendMenu(m1, 0, ID_ITEM + i, line);
+    }
+    GuiAppendMenu(m1, MF_SEPARATOR, 0, 0);
+    GuiAppendMenu(m1, 0, ID_ENDE, "&Beenden");
+    GuiAppendMenu(mb, MF_POPUP, m1, "&Einstellungen");
+    m2 = GuiCreatePopupMenu();
+    GuiAppendMenu(m2, 0, ID_INFO, "&Info...");
+    GuiAppendMenu(mb, MF_POPUP, m2, "&Hilfe");
+    GuiRegisterClass("Systemsteuerung", mainproc, CS_DBLCLKS, 0, 0, 0);
+    hmain = GuiCreateWindow(0, "Systemsteuerung", "Systemsteuerung",
+                            WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX,
+                            120, 60, COLS * CW + 8, 2 * CH + 50, 0, mb, 0);
+    GuiGetWindowRect(hmain, &w);
+    GuiGetClientRect(hmain, &c);
+    GuiSetWindowPos(hmain, 0, 0, 0, (w.right - w.left) - c.right + COLS * CW,
+                    (w.bottom - w.top) - c.bottom + 2 * CH, SWP_NOMOVE | SWP_NOZORDER);
+    GuiShowWindow(hmain, SW_SHOWNORMAL);
+    GuiUpdateWindow(hmain);
+    GuiRun();
+    GuiTerm();
+    DosExit(0);
+}

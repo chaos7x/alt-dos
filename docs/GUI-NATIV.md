@@ -355,6 +355,35 @@ zurück, BGTEST schaltet ins Vollbild, EXIT schließt, „DOS-Box“ aus
 PROGMAN) und 86Box 386DX/40 mit 16 MB und Cirrus GD5434 (COMMAND.COM im
 Fenster, Tippen, Vollbild und zurück, EXIT).
 
+## Systemsteuerung (CONTROL.EXE, 6.6, 03.12.2026)
+
+Wunsch des Nutzers: eine eigene Systemsteuerung (die von Windows 3.1 darf
+nicht mitgeliefert werden). `apps/task_control.c`, eigener Entwurf, FX-
+Programm; Dateiname wie Windows, damit `WinExec("CONTROL.EXE")` aus
+Windows-Programmen ankommt. Fenster mit Symbolen (`CP*.ICO`, mkicons.py),
+Doppelklick, Eingabe oder Menü „Einstellungen“ öffnet einen Bereich:
+
+| Bereich | Wirkung | Ablage |
+|---|---|---|
+| Farben | sechs Schemata, sofort (SetSysColors) | WIN.INI `[colors]` wie Windows 3.1 („R G B“) |
+| Maus | Doppelklickgeschwindigkeit, Tasten tauschen | `[windows]` DoubleClickSpeed, SwapMouseButtons |
+| Tastatur | Verzögerung, Wiederholrate (FAPI KbdRate, gleich zu spüren, Feld zum Probieren) | `[windows]` KeyboardDelay 0–3, KeyboardSpeed 0–31 |
+| Datum/Uhrzeit | DosSetDateTime, Eingabe im Format des Landes | – |
+| Land | Liste aus `apps/country.h` | `COUNTRY=` in X:\CONFIG.SYS (Zeile ersetzt oder angehängt), gilt nach dem Neustart |
+| Klang | Gesamt, Digital, FM (AudMixer, sofort hörbar), Warnton | `[windows]` Beep |
+| Schriftarten | TrueType-Dateien in `\DOS\FONTS`, „Laden…“ startet COREFONT (im Fenster), Entfernen löscht die Datei | – |
+
+GUI.EXE liest die Schlüssel beim Start (`win_ini` in gui/user.c; Namen im
+fernen Segment, DGROUP ist voll) – dieselben, die MAIN.CPL von Windows 3.1
+schreibt. Neue Kernaufrufe für FX-Programme: SetSysColors,
+Set/GetDoubleClickTime, SwapMouseButton (native.txt, hinten angehängt).
+PROGMAN legt den Eintrag „Systemsteuerung“ in neuen Gruppen an (eine
+vorhandene PROGRAMM.INI bekommt ihn nicht von selbst).
+
+Geprüft in QEMU: alle Dialoge, Schema „Ozean“ sofort und nach dem Neustart
+der GUI, WIN.INI-Einträge, COUNTRY=043 an Stelle von COUNTRY=049, Datum
+gesetzt. 86Box: siehe unten.
+
 ## Zeichnen auf dem 386 (02.12.2026)
 
 Vom Nutzer gemeldet (Video, 386DX in 86Box, 4 und 16 MB): Fenster „mal

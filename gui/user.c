@@ -3370,6 +3370,8 @@ static const char __far colname[] =
     "ButtonShadow\0GrayText\0ButtonText\0InactiveTitleText\0ButtonHilight\0";
 static const char __far k_dbl[] = "DoubleClickSpeed";
 static const char __far k_swp[] = "SwapMouseButtons";
+static const char __far k_ksp[] = "KeyboardSpeed";
+static const char __far k_kdl[] = "KeyboardDelay";
 static const char __far k_win[] = "windows";
 static const char __far k_col[] = "colors";
 short API GetProfileString(LPCSTR sec, LPCSTR key, LPCSTR def, LPSTR buf, short n);
@@ -3398,6 +3400,9 @@ static void win_ini(void)
     if (k >= 100 && k <= 2000)
         SetDoubleClickTime(k);
     SwapMouseButton(GetProfileInt(k_win, k_swp, 0) != 0);
+    k = GetProfileInt(k_win, k_ksp, 99);        /* Tastatur: 31 = schnell */
+    if (k <= 31)
+        fapi_call(FAPI_KBDRATE, ((GetProfileInt(k_win, k_kdl, 1) & 3) << 5) | (31 - k), 0, 0);
 }
 
 void user_init(void)

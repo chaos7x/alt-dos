@@ -151,3 +151,8 @@ SetScrollPos
 GetScrollPos
 # Farbtiefe (02.12.2026)
 GetDeviceCaps
+# Systemsteuerung CONTROL.EXE (03.12.2026)
+SetSysColors
+SetDoubleClickTime
+GetDoubleClickTime
+SwapMouseButton

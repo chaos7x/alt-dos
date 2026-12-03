@@ -515,6 +515,13 @@ void GuiGetCursorPos(POINT *p)
 short GuiGetKeyState(short vk) { CALL(GetKeyState); gw(vk); return RW(); }
 short GuiGetSystemMetrics(short i) { CALL(GetSystemMetrics); gw(i); return RW(); }
 DWORD GuiGetSysColor(short i) { CALL(GetSysColor); gw(i); return gcall(); }
+void GuiSetSysColors(short n, const short *idx, const DWORD *val)
+{
+    BATCH(SetSysColors); gw(n); gdat(idx, n * 2); gdat(val, n * 4); gv();
+}
+void GuiSetDoubleClickTime(WORD ms) { BATCH(SetDoubleClickTime); gw(ms); gv(); }
+WORD GuiGetDoubleClickTime(void) { CALL(GetDoubleClickTime); return RW(); }
+BOOL GuiSwapMouseButton(BOOL on) { CALL(SwapMouseButton); gw(on); return RW(); }
 void GuiSetScrollRange(HWND h, short bar, short lo, short hi, BOOL r) { BATCH(SetScrollRange); gw(h); gw(bar); gw(lo); gw(hi); gw(r); gv(); }
 short GuiSetScrollPos(HWND h, short bar, short pos, BOOL r) { CALL(SetScrollPos); gw(h); gw(bar); gw(pos); gw(r); return RW(); }
 short GuiGetScrollPos(HWND h, short bar) { CALL(GetScrollPos); gw(h); gw(bar); return RW(); }

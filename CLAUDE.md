@@ -2752,7 +2752,12 @@ unlesbare FAT 1), der Rest war schon gelöst oder passte nicht.
   `docs/GUI-NATIV.md` „Textsitzungen im Fenster“; geprüft QEMU + 86Box
   386DX/40 16 MB (Test /tmp/claude-0/86b/conw.sh VM). Lehre: eine neue
   Sitzung erbte die NUL-Handles eines losgelösten Aufrufers – task_create
-  gibt ihr jetzt die Konsole. 5.x: offen (dort kein `kfg`). Geprüft in QEMU mit `\DEMO\GTEST.EXE` (Testskript
+  gibt ihr jetzt die Konsole. 5.x: offen (dort kein `kfg`). Systemsteuerung `CONTROL.EXE` (`apps/task_control.c`, Wunsch des
+  Nutzers, 03.12.2026; Symbole CP*.ICO): Farben, Maus, Tastatur, Datum/
+  Uhrzeit, Land (COUNTRY= in der CONFIG.SYS), Klang, Schriftarten; WIN.INI
+  mit den Schlüsseln von Windows 3.1, GUI.EXE liest sie beim Start
+  (`win_ini`); neue Kernaufrufe SetSysColors/Set-/GetDoubleClickTime/
+  SwapMouseButton. Stand in `docs/GUI-NATIV.md` „Systemsteuerung“. Geprüft in QEMU mit `\DEMO\GTEST.EXE` (Testskript
   /tmp/claude-0/gn/run.sh "Befehl" Wartezeit [k:taste w:s s]).
   Shell „Programme“ erledigt (`apps/task_progman.c`, Abschnitt in
   `docs/GUI-NATIV.md`); Symbole `tools/mkicons.py` -> \DOS\GUI (build.sh

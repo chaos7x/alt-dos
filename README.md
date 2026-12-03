@@ -203,6 +203,12 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   einem Fenster; Tasten gehen an die Sitzung, solange ihr Fenster den Fokus
   hat; Alt+Eingabe schaltet ins Vollbild und zurück, Grafik geht von selbst
   ins Vollbild; EXIT schließt das Fenster (FAPI 6Fh, `EXEC_WINDOW`)
+- Systemsteuerung (`CONTROL.EXE`, 6.6, eigener Entwurf, FX-Prozess):
+  Farben (sechs Schemata), Maus (Doppelklick, Tasten tauschen), Tastatur
+  (Verzögerung, Wiederholrate), Datum/Uhrzeit, Land (COUNTRY= in der
+  CONFIG.SYS), Klang (Lautstärke, Warnton), Schriftarten (TrueType in
+  `\DOS\FONTS`, Core Fonts laden); Ablage in WIN.INI mit den Schlüsseln von
+  Windows 3.1, die GUI übernimmt sie beim Start
 - IFS-Schicht; FAT12 und FAT16 stecken wie bei OS/2 fest im Kernel, mit
   Unterverzeichnissen, Partitionstabelle und 32-Bit-Sektornummern
 - Schreiben auf FAT12/16 (Diskette, IDE, SCSI): anlegen, schreiben,
