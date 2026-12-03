@@ -546,8 +546,11 @@ GUI.EXE hat 16 Byte frei). Geprüft: QEMU – Öffnen-Dialog mit \DOS\*.*
 (Pfeile, Bild ab/auf, Pos1/Ende) pixelgleich mit dem Schattenbild und dem
 alten Stand; 86Box asus386 – Endbilder alt gegen neu gleich, die kleine
 Liste des Dialogs war schon vorher schneller fertig als die Messung
-auflöst. Bemerkt (älter, offen): im Öffnen-Dialog springt nach `*.*` +
-Enter, Tab und Pfeil runter die Auswahl auf den letzten Eintrag.
+auflöst. Dabei behoben (älter): ohne Auswahl sprang Pfeil runter in einer Liste
+auf den letzten Eintrag – `long c = cur == 0xFFFF ? -1 : cur` hat den Typ
+`unsigned` (-1 wird 65535), +1 lag hinter dem Ende und wurde gekappt.
+Lehre: im Bedingungsausdruck mit `unsigned`-Zweig `-1L`/`(long)`
+schreiben.
 
 Sitzungswechsel in 86Box geprüft (asus386, GUI per START neben CMD):
 Rechner offen, Alt+Esc zu CMD, VER, zurück – Bild pixelgleich wie vorher;

@@ -1290,7 +1290,7 @@ LONG FAR PASCAL listbox_proc(HWND h, WORD m, WORD wp, DWORD lp)
         lb_notify(w, l, 2);
         return 0;
     case WM_KEYDOWN: {
-        long c = l->cur == 0xFFFF ? -1 : l->cur;
+        long c = l->cur == 0xFFFF ? -1L : (long)l->cur;   /* -1 sonst unsigned */
         short r = lb_rows(l, w), pg = lb_page(l, w);
         WORD keys = (GetKeyState(0x10) < 0 ? 4 : 0) | (GetKeyState(0x11) < 0 ? 8 : 0);
         switch (wp) {
