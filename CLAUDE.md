@@ -1614,6 +1614,13 @@ Win32s), nicht vorziehen, sondern nachfragen.
   5.x. Gefunden mit einer Probe, die belegte Seitenläufe und die Lage jedes
   gezählten Postens ins DMESG schrieb. Platz: SETVER von Diskette 1 auf
   Diskette 2 (Diskette 1 war mit dem größeren Kernel voll).
+  Konventionell zuletzt (Wunsch des Nutzers, 03.12.2026, nach `MEM /F` auf
+  dem P3B-F mit 256 MB: „Konventionell frei 16K“): mem.c `alloc_in` sucht
+  erst ab 1 MB (`CONV_TOP`), Seiten unter 640 KB nur, wenn darüber nichts
+  mehr passt – physisch braucht sie nach dem Start niemand (Boxen haben
+  eigene Seiten, ISA-DMA nur unter 16 MB). Geprüft QEMU 16 MB und isapc
+  4 MB, 86Box 386DX/40 mit AHA-154x (XCOPY, COMP, Box): konventionell
+  300K frei (= alles außer dem Kernel).
 - Verzeichnis der DOS-Boxen heißt `\DOS\MDOS` (vorher `\DOS\BOX`;
   Wunsch des Nutzers, wie OS/2 `\OS2\MDOS`, auch auf 5.x): FREEDOS.IMG,
   COMMAND.COM, MEM.EXE + MEM.DE (FreeDOS-MEM, BOXSHELL setzt

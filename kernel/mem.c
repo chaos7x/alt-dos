@@ -87,6 +87,7 @@ static pg_t try_alloc(unsigned n, pg_t from, pg_t to)
     return 0;
 }
 
+#define CONV_TOP 0x100                  /* 1 MB in Seiten                */
 static pg_t alloc_in(unsigned n, pg_t to)
 {
     pg_t p;
@@ -96,9 +97,21 @@ static pg_t alloc_in(unsigned n, pg_t to)
         to = max_pg;
     if (to > MEM_LOW_PG)                /* darueber nur ueber Fenster    */
         to = MEM_LOW_PG;
-    p = try_alloc(n, hint, to);         /* ab dem Merker, dann von vorn  */
-    if (!p && hint > 1)
-        p = try_alloc(n, 1, hint + n < to ? hint + n : to);
+    /* erst ab 1 MB (ab dem Merker, dann von 1 MB an), den konventionellen
+       Speicher zuletzt: physisch braucht ihn nach dem Start niemand mehr
+       (Boxen haben eigene Seiten, ISA-DMA nur unter 16 MB), er bleibt so
+       fuer den Fall frei, dass sonst nichts mehr da ist - und MEM zeigt
+       nicht 16K frei bei 256 MB (Wunsch des Nutzers, 03.12.2026) */
+    p = 0;
+    if (to > CONV_TOP) {
+        if (hint < CONV_TOP)
+            hint = CONV_TOP;
+        p = try_alloc(n, hint, to);
+        if (!p && hint > CONV_TOP)
+            p = try_alloc(n, CONV_TOP, hint + n < to ? hint + n : to);
+    }
+    if (!p)
+        p = try_alloc(n, 1, to < CONV_TOP ? to : CONV_TOP);
     return p;
 }
 
