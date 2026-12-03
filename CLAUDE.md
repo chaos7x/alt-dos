@@ -517,6 +517,17 @@ Auslagerungsdatei, 0 belegt). Für später, noch nicht untersucht.
 Verdacht: Wiederherstellen des Grafikmodus/Schattenbilds nach der Box
 (Real-Mode-Ausflug, wenig Speicher).
 
+Beim nächsten Rückport mitnehmen (Wunsch des Nutzers, 03.12.2026): (1) die
+Zeichenschicht von 6.6 Stufe 1 (main b315ef8 und folgende: VioDirect, Rollen
+über die Latches, Symbol-Zwischenspeicher) – Kernel ohne I/O-Bitmap: der
+GUI-Task bekommt vorn IOPL 3 in seinem TSS, hinten IOPL 0 (Portzugriff ->
+#GP -> warten wie auf main); nur 640×480×16, 256 Farben (ET4000/Cirrus)
+bleiben vorerst beim alten Weg; kein Schattenbild mehr (~150 KB). Danach
+den Hänger oben neu prüfen. (2) die Win16-API seit fa0d81a (Registrierung
+REGEDIT4, TrueType-Ressourcen, VER, WM_ENTERIDLE, UnicodeToAnsi,
+timeSetEvent, 128 Menüs, COMBOLBOX, GUITRACEDLL) per Cherry-Pick; Excel 5
+selbst nicht (braucht 2048 LDT-Einträge und mehr Speicher).
+
 5.6 in Arbeit (Auftrag des Nutzers, 01.12.2026: Rückport aus 6.5 mit
 Win16 und GUI; er nimmt auf dem 286 eine ET4000 oder Cirrus). Schritt 1
 (aa5437b): drittes Codesegment KTEXT3 (KCODE3 270h), LDTs aller Tasks
