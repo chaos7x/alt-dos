@@ -150,7 +150,11 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   ein Programm hart, verschwinden seine Fenster. `mkfx --gui` markiert
   solche Programme, die GUI startet sie ohne eigene Sitzung. Test
   `\DEMO\GTEST.EXE`; Entwurf `docs/GUI-NATIV.md`
-- Shell „Programme“ (`PROGRAMM.EXE`, 6.5, eigener Entwurf, FX-Prozess):
+- Shell „Programme“ (`PROGMAN.EXE`, bis 03.12.2026 `PROGRAMM.EXE`, 6.5,
+  eigener Entwurf, FX-Prozess; die eigenen GUI-Programme tragen die
+  Dateinamen von Windows 3.1, damit Aufrufe aus Windows-Programmen sie
+  finden – eine vorhandene Windows-Installation geht beim Suchen vor;
+  alte Einträge in PROGRAMM.INI werden umgesetzt):
   `GUI` ohne Angabe startet sie. Gruppen als MDI-Fenster mit Symbolen,
   Starten per Doppelklick oder Eingabe (Win16-, FX- und DOS-Programme,
   Textprogramme in eigener Sitzung), Neu/Eigenschaften/Löschen,
@@ -158,7 +162,7 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   beenden; Ablage `\DOS\GUI\PROGRAMM.INI`, Symbole als .ICO in `\DOS\GUI`
   (eigene Zeichnungen, `tools/mkicons.py`). Auf der Platte und Setup-
   Diskette 3
-- „Dateien“ (`DATEIEN.EXE`, 6.5, nach dem Vorbild des Datei-Managers von
+- „Dateien“ (`WINFILE.EXE`, vorher `DATEIEN.EXE`, 6.5, nach dem Vorbild des Datei-Managers von
   Microsoft – MIT-Quelltext – und der Fassung von H. Schinagl, eigener
   Code, FX-Prozess mit langen Namen): Laufwerksleiste, mehrere
   Verzeichnisfenster (MDI) mit Ordnerbaum, eigener Dateiliste (Symbole,
@@ -175,13 +179,13 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   Sortierung), Angaben auswählen (Muster, Typen, versteckte); Optionen
   Bestätigen, Leisten, Symbol nach Programmstart, Einstellungen und
   Fenster in `DATEIEN.INI`
-- „Notizen“ (`NOTIZEN.EXE`, 6.5, eigener Entwurf, FX-Prozess): Texteditor
+- „Notizen“ (`NOTEPAD.EXE`, vorher `NOTIZEN.EXE`, 6.5, eigener Entwurf, FX-Prozess): Texteditor
   auf dem EDIT-Feld des Kerns (bis 60 KB), Öffnen/Speichern (unter) über
   die Standarddialoge, Rückgängig, Zwischenablage, Alles markieren,
   Suchen/Weitersuchen (F3), Zeichensatz DOS (Codepage, Vorgabe) oder
   Windows (ANSI), LF-Dateien werden beim Laden zu CR LF, Nachfrage bei
   Änderungen (auch beim Beenden der Oberfläche)
-- Uhr, Rechner, Systeminfo (`UHR.EXE`, `RECHNER.EXE`, `SYSINFO.EXE`, 6.5,
+- Uhr, Rechner, Systeminfo (`CLOCK.EXE`, `CALC.EXE`, `SYSINFO.EXE`, 6.5,
   eigene Entwürfe, FX-Prozesse): Zifferblatt mit drei Zeigern und Datum
   (ohne Flackern über ein Speicherbild), Taschenrechner mit Dezimal-
   arithmetik ohne Gleitkomma (36 Stellen, 12 hinter dem Komma; Maus und

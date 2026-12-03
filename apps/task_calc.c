@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
- * RECHNER - Taschenrechner der Oberflaeche (docs/GUI-NATIV.md)
+ * CALC - Taschenrechner der Oberflaeche (docs/GUI-NATIV.md)
  *
  * Eigener Entwurf: Grundrechenarten mit Punkt vor Strich und Klammern
  * (Optionen: abschaltbar, dann Schritt fuer Schritt wie der Taschenrechner

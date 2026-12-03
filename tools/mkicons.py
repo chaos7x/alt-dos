@@ -178,8 +178,8 @@ def i_programm():
 
 
 ICONS = {
-    'PROGRAMM': i_programme, 'GRUPPE': i_gruppe, 'DATEIEN': i_dateien,
-    'NOTIZEN': i_notizen, 'UHR': i_uhr, 'RECHNER': i_rechner,
+    'PROGMAN': i_programme, 'GRUPPE': i_gruppe, 'WINFILE': i_dateien,
+    'NOTEPAD': i_notizen, 'CLOCK': i_uhr, 'CALC': i_rechner,
     'SYSINFO': i_sysinfo, 'FENSTER': i_fenster, 'DOS': i_dos,
     'STANDARD': i_programm,
 }

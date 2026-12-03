@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
- * UHR - Uhr der Oberflaeche (docs/GUI-NATIV.md)
+ * CLOCK - Uhr der Oberflaeche (docs/GUI-NATIV.md)
  *
  * Eigener Entwurf: Zifferblatt mit Stunden-, Minuten- und Sekundenzeiger,
  * darunter Uhrzeit und Datum. Gezeichnet in ein Speicherbild und dann auf

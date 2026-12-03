@@ -263,7 +263,7 @@ void gui_main(void)
         puts("GUI [Programm.EXE [Argumente]]\r\n"
              "Startet ein Windows-3.x-Programm in der Oberflaeche. Ohne Angabe\r\n"
              "die Shell aus SYSTEM.INI im Windows-Verzeichnis ([boot] shell=,\r\n"
-             "Vorgabe PROGRAMM.EXE, die eigene Shell).\r\n"
+             "Vorgabe PROGMAN.EXE, die eigene Shell aus X:\\DOS).\r\n"
              "GUI /REG Datei.REG  traegt eine .REG-Datei in die\r\n"
              "Registrierungsdatenbank ein (wie REGEDIT /S).\r\n");
         DosExit(1);
@@ -282,13 +282,13 @@ void gui_main(void)
         DosExit(0);
     }
     if (!*p) {                                  /* Shell wie Windows   */
-        GetPrivateProfileString("boot", "shell", "PROGRAMM.EXE", args,
+        GetPrivateProfileString("boot", "shell", "", args,
                                 sizeof(args), "SYSTEM.INI");
         p = args;
         while (*p == ' ')
             p++;
         if (!*p)
-            p = "PROGRAMM.EXE";
+            p = "PROGMAN.EXE";
         glogs("Shell aus SYSTEM.INI: ", p);
     }
     q = prog;
@@ -309,7 +309,16 @@ void gui_main(void)
     }
     user_init();
     srv_init();
-    isprg = !fstricmp(prog, "PROGRAMM.EXE");
+    /* eigene Shell: ohne Angabe bzw. alter Name PROGRAMM.EXE (bis
+       03.12.2026) -> X:\DOS\PROGMAN.EXE; shell=PROGMAN.EXE einer
+       Windows-Installation sucht wie Windows (Windows-Verzeichnis zuerst) */
+    isprg = !fstricmp(prog, "PROGRAMM.EXE") || (!*args && !fstricmp(prog, "PROGMAN.EXE"));
+    if (isprg) {
+        fstrncpy(prog, "C:\\DOS\\PROGMAN.EXE", sizeof(prog));
+        prog[0] = gui_drive();
+        if (fx_kind(prog) <= 0)                 /* eigene Shell fehlt    */
+            fstrncpy(prog, "PROGMAN.EXE", sizeof(prog));
+    }
     /* wie WinExec: erst suchen, dann am Kopf erkennen (ein FX-Programm
        nicht erst dem Win16-Lader geben) */
     if (!fstrchr_(prog, '\\') && !fstrchr_(prog, ':'))
@@ -321,8 +330,6 @@ void gui_main(void)
         if (t == 2)
             t = fx_start(prog, p) ? 2 : 0;
     }
-    if (t == 2 && isprg)
-        t = start_search("PROGMAN.EXE", p, 1);  /* eigene Shell fehlt   */
     if (t != 0) {
         gdi_done();
         puts("GUI: Programm nicht geladen (siehe GUI.LOG)\r\n");

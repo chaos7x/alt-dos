@@ -41,7 +41,8 @@ einmal die 6.5 zum Test fertig“): Titel/VER „AT-DOS 6.5“, `FAPI_VERSION`
 0632h (VER zeigt „6.50“), Bootsektoren „6.5“. Ein Push auf `6.5` baut per
 CI die Testfassung `test-6.5` (Vorabversion, nicht neueste) **mit** der
 Oberfläche (WITH_GUI=1: GUI.EXE, eigene FX-Programme PROGRAMM/DATEIEN/
-NOTIZEN/UHR/RECHNER/SYSINFO, HALLOW, COREFONT). Erst nach der Freigabe
+NOTIZEN/UHR/RECHNER/SYSINFO – auf `main` seit 03.12.2026 PROGMAN/WINFILE/
+NOTEPAD/CLOCK/CALC, HALLOW, COREFONT). Erst nach der Freigabe
 kommt der Schritt für `v6.5` dazu. Fehlerbehebungen dann auf `6.5` und
 `main`.
 Aufteilung danach (Entscheidung des Nutzers, 02.12.2026): kleine Tempo-
@@ -2737,14 +2738,19 @@ unlesbare FAT 1), der Rest war schon gelöst oder passte nicht.
   Bibliothek `apps/atgui.c`/`atgui.h` (`Gui…`, Texte ANSI), Programme in
   build.sh `GUIAPPS` (mkfx `--gui --stack=8192`, `FX_FLAG_GUI`), WinExec
   und `GUI Programm` starten sie losgelöst. Shell ohne SYSTEM.INI:
-  `PROGRAMM.EXE`. Geprüft in QEMU mit `\DEMO\GTEST.EXE` (Testskript
+  `X:\DOS\PROGMAN.EXE`. Dateinamen wie Windows 3.1 (Entscheidung des
+  Nutzers, 03.12.2026, für die eigene Systemsteuerung CONTROL.EXE): PROGMAN,
+  WINFILE, NOTEPAD, CLOCK, CALC (vorher PROGRAMM, DATEIEN, NOTIZEN, UHR,
+  RECHNER), Quellen `apps/task_progman.c` usw.; INI-Namen bleiben, alte
+  Einträge setzt PROGMAN um; Titel deutsch, kein Microsoft-Produktname
+  (`docs/GUI-NATIV.md` „Programme starten“). Rückport nach 5.x offen. Geprüft in QEMU mit `\DEMO\GTEST.EXE` (Testskript
   /tmp/claude-0/gn/run.sh "Befehl" Wartezeit [k:taste w:s s]).
-  Shell „Programme“ erledigt (`apps/task_programm.c`, Abschnitt in
+  Shell „Programme“ erledigt (`apps/task_progman.c`, Abschnitt in
   `docs/GUI-NATIV.md`); Symbole `tools/mkicons.py` -> \DOS\GUI (build.sh
   `HDGUI3`). Testfalle: QEMU hart beenden verliert GUI.LOG und INI
   (Plattencache) – zum Prüfen die Oberfläche über das Menü beenden.
   „Dateien“, „Notizen“, Uhr, Rechner, Systeminfo erledigt
-  (`apps/task_dateien.c`, `task_notizen.c`, `task_uhr.c`, `task_rechner.c`,
+  (`apps/task_winfile.c`, `task_notepad.c`, `task_clock.c`, `task_calc.c`,
   `task_sysinfo.c`). Testfalle: QEMU-sendkey mit
   deutscher Belegung – `:` = shift-dot, `\` = alt_r-minus.
   Tempo gegen Windows 3.1 (02.12.2026, Bezug: 386-Abbild des Nutzers mit

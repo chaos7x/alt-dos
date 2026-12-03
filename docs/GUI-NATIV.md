@@ -10,7 +10,7 @@ Presentation Manager von OS/2.
 ## Schichten
 
 ```
-  FX-Programm (PROGRAMM.EXE …)        Win16-Programm (NE)       später Win32
+  FX-Programm (PROGMAN.EXE …)         Win16-Programm (NE)       später Win32
         │ atgui.c (Kundenbibliothek)        │ Importe                │
         │ Warteschlange + gemeinsames Seg.  │ (Teilsystem Win16:     │
         ▼                                   ▼  w16ldr, exports, INT 21h)
@@ -75,7 +75,23 @@ WinExec (Shell, Dateien) startet ein NE-Programm wie bisher als Win16-Task,
 ein FX-Programm mit `FX_FLAG_GUI` (mkfx `--gui`) losgelöst (EXEC_DETACH,
 keine eigene Sitzung) und andere FX-/DOS-Programme in eigener Sitzung.
 `GUI Programm` nimmt auch ein FX-Programm; ohne Angabe ist die Shell
-`PROGRAMM.EXE` (SYSTEM.INI `[boot] shell=` geht vor). Die Oberfläche endet,
+`X:\DOS\PROGMAN.EXE` (SYSTEM.INI `[boot] shell=` geht vor).
+
+Dateinamen (03.12.2026, Entscheidung des Nutzers): die eigenen Programme
+heißen wie ihre Gegenstücke in Windows 3.1 – PROGMAN (vorher PROGRAMM),
+WINFILE (DATEIEN), NOTEPAD (NOTIZEN), CLOCK (UHR), CALC (RECHNER);
+SYSINFO bleibt (kein Gegenstück), dazu kommt CONTROL (Systemsteuerung).
+Dateinamen sind funktional und nicht geschützt (Wine und ReactOS machen es
+ebenso); Titel bleiben deutsch und nennen kein Microsoft-Produkt. So finden
+WinExec-Aufrufe aus Windows-Programmen (`NOTEPAD.EXE datei`, `CONTROL.EXE`)
+unsere Programme, wenn kein Windows da ist; mit Windows sucht WinExec wie
+Windows zuerst im Windows-Verzeichnis. Ohne `shell=` startet GUI fest
+`X:\DOS\PROGMAN.EXE`; `shell=PROGRAMM.EXE` gilt als die eigene Shell. Die
+INI-Dateien behalten ihre Namen (PROGRAMM.INI, DATEIEN.INI – PROGMAN.INI
+und WINFILE.INI gehören Windows, falls WINDIR dorthin zeigt); PROGMAN setzt
+alte Programm- und Symbolnamen beim Laden um (`renamed`). Symbole in
+`\DOS\GUI` heißen wie die Programme. In QEMU geprüft: Start, Uhr aus der
+Shell, alte PROGRAMM.INI mit `NOTIZEN.EXE C:\CONFIG.SYS`. Die Oberfläche endet,
 wenn keine Task und kein Kunde mehr da ist.
 
 ## Stand (01.12.2026)
@@ -95,7 +111,7 @@ Hauptschleife wartet auf die Schlange statt DosSleep(10).
 Lehre: in der Bibliothek nahe Zeiger erst auf NULL prüfen, dann in ferne
 umwandeln – ein naher NULL-Zeiger wird im Small-Modell zu DS:0000.
 
-## Shell „Programme“ (PROGRAMM.EXE)
+## Shell „Programme“ (PROGMAN.EXE)
 
 Eigener Entwurf, keine Nachbildung des Programm-Managers: Rahmen mit MDI,
 je Gruppe ein Fenster mit Symbolraster (100 × 66 Punkte je Zelle), Auswahl
@@ -116,7 +132,7 @@ Striche (bisher lud niemand .ICO).
 Geprüft in QEMU: Start über `GUI`, Neu (Programm), Speichern, Eingabe auf
 fehlendem Programm (Meldung), CMD in eigener Sitzung, Strg+F6, Beenden.
 
-## Dateien (DATEIEN.EXE)
+## Dateien (WINFILE.EXE)
 
 Vorbild (Auftrag des Nutzers, 02.12.2026: „Nimm die html-Seite und den
 mit-Code von ms als Vorbild“): der Datei-Manager von Microsoft, dessen
@@ -188,7 +204,7 @@ zweiten Start wieder da; Gegenprobe Strg+C in CMD (Stapelabbruch).
 In 86Box 386DX/40 mit 4 MB (AHA-154x): „Dateien“ läuft, Strg+C in der
 Oberfläche beendet nichts, Strg+C bricht BUSY in CMD ab.
 
-## Notizen (NOTIZEN.EXE)
+## Notizen (NOTEPAD.EXE)
 
 Eigener Entwurf auf dem EDIT-Feld des Kerns (Text in der lokalen Halde des
 Vertreters, Grenze 60 KB). Laden: 4-KB-Stücke, LF -> CR LF, ^Z beendet,

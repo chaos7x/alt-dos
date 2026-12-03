@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
- * DATEIEN - Dateiverwaltung der Oberflaeche (docs/GUI-NATIV.md)
+ * WINFILE - Dateiverwaltung der Oberflaeche (docs/GUI-NATIV.md)
  *
  * Vorbild ist der Datei-Manager (WINFILE) von Microsoft, dessen Quelltext
  * unter MIT-Lizenz steht (github.com/microsoft/winfile, Copyright (c)
@@ -293,7 +293,7 @@ static int assoc(const char *file, char *cmd, WORD n)
         return 1;
     }
     if (ext_is(file, docs)) {
-        scopy(cmd, ext_is(file, "WAV MID") ? "MPLAYER.EXE" : "NOTIZEN.EXE", n);
+        scopy(cmd, ext_is(file, "WAV MID") ? "MPLAYER.EXE" : "NOTEPAD.EXE", n);
         return 1;
     }
     return 0;
@@ -1699,7 +1699,7 @@ static void cmd_edit(void)
     if (!W || i >= nent || (de[i].attr & 0x10))
         return;
     full(path, i);
-    scopy(line, "NOTIZEN.EXE ", sizeof(line));
+    scopy(line, "NOTEPAD.EXE ", sizeof(line));
     scat(line, path, sizeof(line));
     GuiOemToAnsi(line, an);
     run(an);

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
- * PROGRAMM - Shell der Oberflaeche ("Programme", docs/GUI-NATIV.md)
+ * PROGMAN - Shell der Oberflaeche ("Programme", docs/GUI-NATIV.md)
  *
  * Eigener Entwurf: Gruppen als MDI-Fenster mit Symbolen, Starten per
  * Doppelklick oder Eingabe, Gruppen und Programme anlegen, aendern,
@@ -9,6 +9,10 @@
  *   [Gruppen]   1=Name|x|y|cx|cy|zustand ...
  *   [Gruppe n]  1=Titel|Befehl|Symboldatei|Nummer ...
  * Laeuft als FX-Prozess neben GUI.EXE; Texte sind ANSI.
+ * Dateinamen wie Windows 3.1 (PROGMAN, WINFILE, NOTEPAD, CLOCK, CALC,
+ * 03.12.2026); Eintraege mit den alten Namen (PROGRAMM.EXE ...) nimmt
+ * load() mit den neuen. Die INI behaelt ihren Namen (PROGMAN.INI waere
+ * die von Windows, falls WINDIR dorthin zeigt).
  */
 #include "fapi.h"
 #include "atgui.h"
@@ -225,17 +229,38 @@ static void defaults(void)
     ng = 2;
     scpy(g[0].name, "Hauptgruppe", sizeof(g[0].name));
     g[0].x = 10; g[0].y = 10; g[0].cx = 430; g[0].cy = 220;
-    add_item(0, "Dateien", "DATEIEN.EXE", "DATEIEN.ICO");
-    add_item(0, "Notizen", "NOTIZEN.EXE", "NOTIZEN.ICO");
+    add_item(0, "Dateien", "WINFILE.EXE", "WINFILE.ICO");
+    add_item(0, "Notizen", "NOTEPAD.EXE", "NOTEPAD.ICO");
     add_item(0, "Befehlszeile", "CMD.EXE", "FENSTER.ICO");
     add_item(0, "DOS-Box", "COMMAND.COM", "DOS.ICO");
     add_item(0, "Systeminfo", "SYSINFO.EXE", "SYSINFO.ICO");
     scpy(g[1].name, "Zubeh\xF6r", sizeof(g[1].name));
     g[1].x = 60; g[1].y = 160; g[1].cx = 360; g[1].cy = 160;
-    add_item(1, "Uhr", "UHR.EXE", "UHR.ICO");
-    add_item(1, "Rechner", "RECHNER.EXE", "RECHNER.ICO");
+    add_item(1, "Uhr", "CLOCK.EXE", "CLOCK.ICO");
+    add_item(1, "Rechner", "CALC.EXE", "CALC.ICO");
     save_grp(0);
     save_grp(1);
+}
+
+/* alte Dateinamen der eigenen Programme (bis 03.12.2026) */
+static void renamed(char *s, short n)
+{
+    static const char *const tab[] = {
+        "PROGRAMM", "PROGMAN", "DATEIEN", "WINFILE", "NOTIZEN", "NOTEPAD",
+        "UHR", "CLOCK", "RECHNER", "CALC" };
+    short i, k, l;
+    for (i = 0; i < 10; i += 2) {
+        const char *o = tab[i];
+        l = slen(o);
+        for (k = 0; k < l && upc(s[k]) == o[k]; k++)
+            ;
+        if (k == l && s[l] == '.') {
+            scpy(tmp, s + l, sizeof(tmp));
+            scpy(s, tab[i + 1], n);
+            scpy(s + slen(s), tmp, n - slen(s));
+            return;
+        }
+    }
 }
 
 static void load(void)
@@ -264,6 +289,8 @@ static void load(void)
             s = field(line, it->title, sizeof(it->title));
             s = field(s, it->cmd, sizeof(it->cmd));
             s = field(s, it->icon, sizeof(it->icon));
+            renamed(it->cmd, sizeof(it->cmd));
+            renamed(it->icon, sizeof(it->icon));
             field(s, f, sizeof(f));
             it->idx = (BYTE)atoi_(f);
             it->hi = 0;
