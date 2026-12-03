@@ -54,6 +54,7 @@ DWORD GetSysColor_c(WORD i) { return i < 21 ? syscol[i] : 0; }
 static BYTE sc(WORD i) { return rgb2c(GetSysColor_c(i)); }
 
 #define WS_CHILD        0x40000000UL
+#define WS_CLIPCHILDREN 0x02000000UL
 #define WS_POPUP        0x80000000UL
 #define WS_VISIBLE      0x10000000UL
 #define WS_DISABLED     0x08000000UL
@@ -256,6 +257,30 @@ void clip_window(HWND h, int client, struct clip FAR *c)
         if (!o->used || !o->visible || (o->style & WS_CHILD) || o == t || o->z <= t->z)
             continue;
         clip_sub(c, &o->wr);
+    }
+    /* WS_CLIPCHILDREN: nicht unter die eigenen Kinder zeichnen - die
+       zeichnen sich selbst (vorher fuellte z. B. die Shell den Hinter-
+       grund von Rahmen, MDI-Client und Gruppe uebereinander). Wird die
+       Liste zu lang, bleibt es beim alten Bereich (lieber doppelt als
+       Loecher - clip_sub laesst sonst Stuecke fallen). */
+    if ((w->style & WS_CLIPCHILDREN) && c->n) {
+        struct clip k;
+        short j;
+        HWND me = HW(w - ww);
+        k = *c;
+        for (i = 0; i < NWND; i++) {
+            struct wnd *o = &ww[i];
+            if (!o->used || !o->visible || !(o->style & WS_CHILD) || o->parent != me)
+                continue;
+            for (j = 0; j < k.n && !rover(&k.r[j], &o->wr); j++)
+                ;
+            if (j == k.n)
+                continue;
+            clip_sub((struct clip FAR *)&k, &o->wr);
+            if (k.n >= NCLIP)
+                return;
+        }
+        *c = k;
     }
 }
 
