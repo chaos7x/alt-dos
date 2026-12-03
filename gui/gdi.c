@@ -1197,12 +1197,30 @@ BOOL API FillRgn(HDC dc, WORD rgn, HBRUSH b)
     return 1;
 }
 
-/* Schriften: die Systemsteuerung (Schriftarten) traegt Dateien ein und
-   fragt den TrueType-Rasterer - es gibt noch keinen (wFlags 0) */
-short API AddFontResource(LPCSTR f) { (void)f; return 1; }
-BOOL API RemoveFontResource(LPCSTR f) { (void)f; return 1; }
+/* Schriften: .FOT/.TTF nimmt der TrueType-Teil (ttf.c) auf; Rasterschriften
+   (.FON) gibt es nicht - sie gelten als geladen, gezeichnet wird mit der
+   Systemschrift. Rueckgabe: Zahl der Schriften (0 = Fehler) */
+short API AddFontResource(LPCSTR f)
+{
+    WORD l;
+    if (!SELOF(f))                              /* Modulhandle (geladen) */
+        return 1;
+    l = fstrlen(f);
+    if (l > 4 && (!fstricmp(f + l - 4, ".FOT") || !fstricmp(f + l - 4, ".TTF")))
+        return tt_addres(f) >= 0 ? 1 : 0;
+    return 1;
+}
+BOOL API RemoveFontResource(LPCSTR f)
+{
+    if (SELOF(f))
+        tt_remres(f);
+    return 1;
+}
 BOOL API CreateScalableFontResource(WORD hid, LPCSTR fot, LPCSTR ttf, LPCSTR path)
-{ (void)hid; (void)fot; (void)ttf; (void)path; return 0; }
+{
+    (void)hid;
+    return fot && ttf && !tt_mkfot(fot, ttf, SELOF(path) ? path : 0);
+}
 BOOL API GetRasterizerCaps(WORD FAR *rs, short n)
 {
     if (n >= 6) {

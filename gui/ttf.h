@@ -20,4 +20,9 @@ int   tt_realize(int face, short lfh, BYTE bold);   /* -> Schrift oder -1 */
 const struct ttm FAR *tt_metrics(int rf);
 const BYTE FAR *tt_glyph(int rf, BYTE ch, const struct ttg FAR * FAR *g);
 WORD  tt_adv(int rf, BYTE ch);
+void  tt_full(LPCSTR f, char FAR *out);   /* ohne Pfad: SYSTEM */
+int   tt_addres(LPCSTR f);      /* AddFontResource: .FOT/.TTF -> Gesicht */
+int   tt_remres(LPCSTR f);
+int   tt_fotname(LPCSTR fot, char FAR *out, WORD n);
+int   tt_mkfot(LPCSTR fot, LPCSTR ttf, LPCSTR dir);   /* CreateScalableFontResource */
 #endif

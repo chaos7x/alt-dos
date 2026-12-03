@@ -2696,7 +2696,13 @@ unlesbare FAT 1), der Rest war schon gelöst oder passte nicht.
   ist ein Fehler aufgetreten“. Testlauf: `xrun.sh 'GUI /REG
   C:\\WINDOWS\\SYSTEM\\OLE2.REG\nGUI /REG C:\\EXCEL\\EXCEL5.REG\nGUI
   C:\\EXCEL\\EXCEL.EXE' 60 w:30 s w:30 s`, Spur entschlüsseln mit
-  `/tmp/claude-0/xl5/tools/dec.py GUI.LOG`. Wine-20020228 (X11-Lizenz) liegt als Vorlage unter
+  `/tmp/claude-0/xl5/tools/dec.py GUI.LOG`. Danach (03.12.2026, „weiter
+  mit TrueType und co.“): .FOT/AddFontResource/CreateScalableFontResource,
+  VER GetFileResource/VerQueryValue, COMMDLG-Hook wie Windows, Fenstertexte
+  bis 255 – Stand „Schriftressourcen und Schriftarten-Bereich“ in
+  `docs/GUI-WIN16.md`; offen: Liste in „Schriftarten hinzufügen“. Testumgebung
+  `/tmp/claude-0/ct` (xrun.sh mit `m:x,y` Maus, `c`/`cc` Klick/Doppelklick;
+  F11 = Vollspur an/aus). Wine-20020228 (X11-Lizenz) liegt als Vorlage unter
   /tmp/claude-0/wine02/src; Herkunft je Übernahme im Code vermerkt.
 
 - **Eigene GUI-Programme als FX-Prozesse** (6.5; Wunsch des Nutzers,

@@ -669,9 +669,9 @@ static void frame(HDC dc, short l, short t, short r, short b, BYTE c)
 }
 static void mtxt(HDC dc, short x, short y, LPCSTR s, BYTE fg)
 {
-    static char b[64];
+    static char b[96];                  /* wie lb in static_proc       */
     short n = 0, ul = -1;
-    for (; *s && n < 63; s++) {
+    for (; *s && n < 95; s++) {
         if (*s == '&' && s[1] && s[1] != '&') { ul = n; continue; }
         if (*s == '&') s++;
         b[n++] = *s;
@@ -685,9 +685,9 @@ static void mtxt(HDC dc, short x, short y, LPCSTR s, BYTE fg)
 /* Breite in Punkten ohne die &-Zeichen (proportional wie mtxt) */
 static short mwid(LPCSTR s)
 {
-    static char b[64];
+    static char b[96];
     short n = 0;
-    for (; *s && n < 63; s++) {
+    for (; *s && n < 95; s++) {
         if (*s == '&' && s[1] && s[1] != '&') continue;
         if (*s == '&') s++;
         b[n++] = *s;
@@ -879,13 +879,14 @@ LONG FAR PASCAL static_proc(HWND h, WORD m, WORD wp, DWORD lp)
             if (ss <= 6) dc_rawfill(dc, l, t, r, b, c);
             else frame(dc, l, t, r, b, c);
         } else if (ss != 3) {                   /* Text, mit Umbruch     */
-            LPCSTR s = w->title;
+            LPCSTR s = w_text(w);
             short y = t, maxw = r - l;
+            BYTE one = (b - t) < 2 * FONT_H;    /* eine Zeile: nicht umbrechen */
             dc_rawfill(dc, l, t, r, b, 15);
-            {                                   /* erstes Wort passt nicht: eng */
-                static char wb[64];
+            {                                   /* erstes Wort (bei einer Zeile: */
+                static char wb[96];             /* die Zeile) passt nicht: eng  */
                 short k;
-                for (k = 0; s[k] && s[k] != ' ' && s[k] != '\n' && k < 63; k++)
+                for (k = 0; s[k] && (one || s[k] != ' ') && s[k] != '\n' && k < 95; k++)
                     wb[k] = s[k];
                 wb[k] = 0;
                 gfx_ptight(mwid(wb) > maxw);
@@ -897,7 +898,7 @@ LONG FAR PASCAL static_proc(HWND h, WORD m, WORD wp, DWORD lp)
                     if (q[n] == ' ') br = n;
                     if (q[n] != '&' || (w->style & 0x80))
                         px += gfx_ptextw(q + n, 1);
-                    if (px > maxw && n && ss != 0xC && ss != 0xB) {
+                    if (px > maxw && n && ss != 0xC && ss != 0xB && !one) {
                         if (br) n = br;
                         break;
                     }

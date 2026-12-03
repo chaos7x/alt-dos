@@ -763,7 +763,7 @@ LONG FAR PASCAL edit_proc(HWND h, WORD m, WORD wp, DWORD lp)
         e->len = 0;
         recalc(e);
         if (w->title[0])
-            set_text(e, w->title);
+            set_text(e, w_text(w));
         return 0;
     }
     if (!e)
@@ -797,8 +797,10 @@ LONG FAR PASCAL edit_proc(HWND h, WORD m, WORD wp, DWORD lp)
     case WM_ENABLE:
         redraw(e);
         return 0;
-    case WM_SETTEXT:
+    case WM_SETTEXT:                            /* wie Windows: meldet EN_CHANGE */
         set_text(e, (LPCSTR)lp);
+        notify(e, EN_UPDATE);
+        notify(e, EN_CHANGE);
         return 1;
     case WM_GETTEXT: {
         WORD n = e->len < wp ? e->len : (wp ? wp - 1 : 0);

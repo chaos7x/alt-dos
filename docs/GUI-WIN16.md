@@ -735,7 +735,8 @@ Klang und Treiber; Drucker öffnet („Kein Standarddrucker“) und meldet
 danach, die Informationsdatei für die Druckerliste fehle (Drucken gibt es
 noch nicht).
 PROGMAN und Notepad danach unverändert. Offen: GDI.UnicodeToAnsi (Signatur
-unbekannt), Schriftarten installieren (TrueType), Felder mit fester
+unbekannt), Schriftarten installieren (TrueType; Stand in „Schriftressourcen
+und Schriftarten-Bereich“), Felder mit fester
 Schrift zu schmal, Desktop braucht beim Öffnen einige Sekunden, 86Box.
 
 Nachgezogen (vom Nutzer in 86Box P3B-F gemeldet: „Schriftarten“ ->
@@ -793,8 +794,57 @@ Scratchpad): Testprogramm mit Arial 10/18 fett, Times 20/30 kursiv,
 Courier New unterstrichen, Arial 60, Symbol, Wingdings – Maße plausibel;
 Write schreibt in Arial, ChooseFont listet alle sechs Familien, Times 20
 gewählt wirkt im Text. PROGMAN unverändert. Offen: Hinting, Drehung
-(lfEscapement), Unterschneidung, Schriftarten-Bereich der Systemsteuerung
-(trägt in WIN.INI `[fonts]` ein, die Suche schaut nur in die Verzeichnisse).
+(lfEscapement), Unterschneidung.
+
+#### Schriftressourcen und Schriftarten-Bereich (03.12.2026)
+
+Gebaut (in QEMU geprüft mit CONTROL.EXE/MAIN.CPL und den Schriften der
+Windows-3.1-CD, `[fonts]` wie SETUP sie einträgt; Notepad, Shell, HALLOW
+unverändert):
+
+- **.FOT** (Schriftressource von Windows 3.1): NE-Datei ohne Segmente mit
+  FONTDIR (Typ 7) und Ressource 0CCh = Name der TTF-Datei (ohne Pfad neben
+  der .FOT, sonst im SYSTEM-Verzeichnis). `ttf.c` liest beim ersten
+  Gebrauch zuerst WIN.INI `[fonts]` (.FOT/.TTF) und danach wie bisher die
+  Verzeichnisse; bis 48 Gesichter. `AddFontResource`/`RemoveFontResource`
+  nehmen .FOT/.TTF zur Laufzeit auf bzw. heraus (.FON: angenommen, gezeichnet
+  wird weiter mit der Systemschrift).
+- **CreateScalableFontResource** legt eine .FOT im Aufbau von Windows an
+  (MZ, NE-Bibliothek ohne Segmente, FONTDIR mit den Maßen aus head/hhea/OS/2
+  in Schrifteinheiten, Familie/voller Name/Stil aus `name`, 0CCh mit dem
+  TTF-Namen, „FONTRES:Familie“). Nachgemessen an den .FOT der CD – mit
+  WINGDING.TTF erzeugt stimmt sie bis auf Kleinigkeiten (dfMaxWidth,
+  Stilname) überein.
+- **VER**: `GetFileResourceSize`/`GetFileResource` lesen Ressourcen einer
+  NE-Datei ohne sie zu laden – MAIN.CPL holt so aus der .FOT den TTF-Namen
+  (ohne ihn: „Bildschirm- oder Plotterschriftart“, Größe der .FOT statt der
+  TTF). Dazu `GetFileVersionInfo(Size)` (Typ 16) und `VerQueryValue`
+  (Blöcke im Win16-Aufbau, Pfade wie `\StringFileInfo\040704E4\…`).
+- Ergebnis: MAIN.CPL zeigt Arial als „skalierbare TrueType-Schriftart“ mit
+  67 KB und Muster in Arial.
+- Nebenbei: Fenstertexte bis 255 Zeichen (title[] bleibt 64 für Titel und
+  Knöpfe, der volle Text je Fenster in einem eigenen Segment, `w_text`/
+  `w_settext` – die Erklärung in MAIN.CPL ist 110 Zeichen lang); statische
+  Texte messen beim Umbruch mit derselben Breite, mit der sie zeichnen;
+  einzeilige Felder brechen nicht um, sondern setzen eng.
+- COMMDLG wie Windows: der Hook bekommt WM_INITDIALOG erst nach der
+  eigenen Einrichtung (alle vier Standarddialoge), Owner-Draw-Listen fremder
+  Vorlagen zeichnet der Dialog selbst (Verzeichnisliste von MAIN.CPL),
+  `commdlg_LBSelChangedNotify` nach Verzeichnis-/Laufwerkswechsel und
+  Auswahl, `commdlg_FileNameOK` vor OK; nach Verzeichniswechsel steht das
+  Muster wieder im Eingabefeld. EDIT meldet bei WM_SETTEXT EN_UPDATE/
+  EN_CHANGE wie Windows.
+- Werkzeug: **F11** schaltet bei `GUITRACE=1` die Vollspur (=2) ein und aus
+  – nur um den interessanten Moment, sonst ist sie zu langsam. Testfalle:
+  ohne `CACHE=…,0` geht beim harten Beenden von QEMU das Ende von GUI.LOG
+  verloren.
+
+Offen: „Schriftarten hinzufügen“ in MAIN.CPL füllt seine Liste nicht – der
+Suchlauf („Sucht nach Schriftartennamen“) startet nie, auch nicht mit dem
+echten COMMDLG.DLL der CD unter unserer GUI (Testbau). Der Auslöser liegt
+also nicht im Dateidialog; unbekannt. Installieren geht deshalb bisher nur
+über WIN.INI `[fonts]` oder Programme, die CreateScalableFontResource/
+AddFontResource selbst rufen.
 
 ### Stand: Datei-Manager (26.11.2026)
 

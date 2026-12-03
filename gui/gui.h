@@ -265,6 +265,8 @@ extern struct wnd ww[NWND];
 #define HW(i)    ((HWND)(0x4000u + ((i) << 2)))
 #define WI(h)    ((((WORD)(h)) - 0x4000u) >> 2)
 struct wnd *wptr(HWND h);
+void  w_settext(struct wnd *w, LPCSTR s);      /* Fenstertext (bis 255) */
+LPCSTR w_text(struct wnd *w);
 void user_init(void);
 void user_input(void);           /* Maus/Tastatur abholen, zustellen   */
 void user_paint_pending(void);   /* NC zeichnen, WM_PAINT anstossen     */

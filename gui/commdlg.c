@@ -13,6 +13,9 @@ BOOL API DeleteObject(HGDIOBJ o);
 DWORD API SetTextColor(HDC h, DWORD c);
 HGDIOBJ API CreateFontIndirect(const void FAR *lf);
 short API DrawText(HDC dc, LPCSTR s, short n, LPRECT r, WORD fmt);
+short API FillRect(HDC dc, const RECT FAR *r, HBRUSH b);
+HGDIOBJ API GetStockObject(short i);
+BOOL API TextOut(HDC h, short x, short y, LPCSTR s, short n);
 
 #define WM_COMMAND  0x0111
 #define IDOK        1
@@ -83,12 +86,61 @@ static const BYTE FAR *cd_tpl(DWORD fl, DWORD f_tpl, DWORD f_hnd, WORD hinst,
 
 /* Hook des Programms (ENABLEHOOK): bekommt jede Nachricht zuerst */
 static WORD hq[5];
-static BOOL cd_hook(DWORD hook, WORD hinst, HWND d, WORD m, WORD wp, DWORD lp)
+/* Hook des Programms: zuerst, ausser WM_INITDIALOG - den bekommt er wie
+   bei Windows erst, wenn der Dialog eingerichtet ist (MAIN.CPL liest dann
+   die schon gefuellte Dateiliste). Rueckgabe != 0: Aufrufer gibt cd_ret
+   zurueck. */
+static BYTE cd_init;
+static BOOL cd_ret;
+static BOOL cd_hook(DWORD hook, WORD hinst, HWND d, WORD m, WORD wp, DWORD lp, IDLGPROC self)
 {
     if (!hook)
         return 0;
+    if (m == WM_INITDIALOG && !cd_init) {
+        BOOL r;
+        cd_init = 1;
+        r = self(d, m, wp, lp);                 /* eigene Einrichtung    */
+        cd_init = 0;
+        hq[0] = d; hq[1] = m; hq[2] = wp; hq[3] = HIWORD(lp); hq[4] = LOWORD(lp);
+        if ((short)call16((void FAR *)hook, hinst, 5, hq))
+            r = 1;
+        cd_ret = r;
+        return 1;
+    }
+    if (m == WM_INITDIALOG)
+        return 0;
     hq[0] = d; hq[1] = m; hq[2] = wp; hq[3] = HIWORD(lp); hq[4] = LOWORD(lp);
+    cd_ret = 1;
     return (short)call16((void FAR *)hook, hinst, 5, hq) != 0;
+}
+
+/* Owner-Draw-Listen in fremden Vorlagen (MAIN.CPL: Verzeichnisse mit
+   LBS_OWNERDRAWFIXED|LBS_HASSTRINGS) - bei Windows zeichnet COMMDLG sie
+   selbst: Text, gewaehlt hervorgehoben. DRAWITEMSTRUCT (Win16): Art, Id,
+   Eintrag, Aktion, Zustand, Fenster, DC, Rechteck, Daten */
+static BOOL cd_drawitem(DWORD lp)
+{
+    static char t[80];
+    WORD FAR *di = (WORD FAR *)lp;
+    HWND h = di[5];
+    HDC dc = di[6];
+    RECT r;
+    BYTE sel = (BYTE)(di[4] & 1);
+    if ((short)di[2] < 0)
+        return 1;
+    t[0] = 0;
+    if (di[0] == 2)                             /* ODT_LISTBOX           */
+        send_msg(h, LB_GETTEXT, di[2], (DWORD)(void FAR *)t);
+    else if (di[0] == 3)                        /* ODT_COMBOBOX          */
+        send_msg(h, 0x0148, di[2], (DWORD)(void FAR *)t);   /* CB_GETLBTEXT */
+    else
+        return 0;
+    r.left = di[7]; r.top = di[8]; r.right = di[9]; r.bottom = di[10];
+    FillRect(dc, (const RECT FAR *)&r, GetStockObject(sel ? 4 : 0));  /* BLACK/WHITE_BRUSH */
+    SetBkMode(dc, 1);
+    SetTextColor(dc, sel ? 0x00FFFFFFUL : 0);
+    TextOut(dc, r.left + 2, r.top, t, fstrlen(t));
+    return 1;
 }
 
 static void hide(HWND d, short id)
@@ -313,10 +365,29 @@ static int fd_ok(HWND d)
     return 1;
 }
 
+/* registrierte Nachrichten an den Hook wie Windows: nach Verzeichnis-/
+   Laufwerkswechsel und Auswahl in der Dateiliste LBSELCHSTRING (wParam =
+   Liste, lParam = Eintrag | CD_LBSELCHANGE << 16), vor OK FILEOKSTRING -
+   MAIN.CPL fuellt daraufhin seine Schriftliste */
+static BOOL fd_proc(HWND d, WORD m, WORD wp, DWORD lp);
+static void fd_notify(HWND d, WORD ctl, short idx)
+{
+    if (fd.hook)
+        cd_hook(fd.hook, fd.hinst, d, RegisterWindowMessage("commdlg_LBSelChangedNotify"),
+                ctl, MAKELONG(idx, 0), (IDLGPROC)fd_proc);
+}
+static BOOL fd_fileok(HWND d)                   /* TRUE: Hook lehnt ab   */
+{
+    return fd.hook && cd_hook(fd.hook, fd.hinst, d, RegisterWindowMessage("commdlg_FileNameOK"),
+                              0, (DWORD)fd.ofn, (IDLGPROC)fd_proc) && cd_ret;
+}
+
 static BOOL fd_proc(HWND d, WORD m, WORD wp, DWORD lp)
 {
-    if (cd_hook(fd.hook, fd.hinst, d, m, wp, m == WM_INITDIALOG ? (DWORD)fd.ofn : lp))
-        return 1;
+    if (cd_hook(fd.hook, fd.hinst, d, m, wp, m == WM_INITDIALOG ? (DWORD)fd.ofn : lp, (IDLGPROC)fd_proc))
+        return cd_ret;
+    if (m == 0x002B)                            /* WM_DRAWITEM           */
+        return cd_drawitem(lp);
     if (m == WM_INITDIALOG) {
         DWORD fl = *(DWORD FAR *)(fd.ofn + 48);
         LPSTR file = *(LPSTR FAR *)(fd.ofn + 24);
@@ -352,8 +423,9 @@ static BOOL fd_proc(HWND d, WORD m, WORD wp, DWORD lp)
             if (s >= 0) {
                 SendDlgItemMessage(d, ID_FILES, LB_GETTEXT, s, (DWORD)(void FAR *)fd.buf);
                 SetDlgItemText(d, ID_NAME, fd.buf);
+                fd_notify(d, ID_FILES, s);
             }
-            if (HIWORD(lp) == 2 && fd_ok(d))
+            if (HIWORD(lp) == 2 && fd_ok(d) && !fd_fileok(d))
                 EndDialog(d, 1);
         }
         return 1;
@@ -366,7 +438,9 @@ static BOOL fd_proc(HWND d, WORD m, WORD wp, DWORD lp)
                 n = fstrlen(fd.buf);
                 fd.buf[n - 1] = 0;
                 DosChDir(fd.buf + 1);
+                SetDlgItemText(d, ID_NAME, fd.pat);   /* wie Windows: Muster */
                 fd_fill(d);
+                fd_notify(d, ID_DIRS, s);
             }
         }
         return 1;
@@ -378,7 +452,9 @@ static BOOL fd_proc(HWND d, WORD m, WORD wp, DWORD lp)
                 if (FAPI_FAILED(DosSelectDisk(fd.buf[0] - 'a')))
                     MessageBox(d, "Laufwerk nicht bereit.", "Laufwerke", 0x30);
             }
+            SetDlgItemText(d, ID_NAME, fd.pat);
             fd_fill(d);
+            fd_notify(d, ID_DRIVES, s);
         }
         return 1;
     case ID_TYPES:
@@ -386,7 +462,7 @@ static BOOL fd_proc(HWND d, WORD m, WORD wp, DWORD lp)
             fd_type_sel(d);
         return 1;
     case IDOK:
-        if (fd_ok(d)) {
+        if (fd_ok(d) && !fd_fileok(d)) {
             DWORD FAR *fl = (DWORD FAR *)(fd.ofn + 48);
             if (IsWindowVisible(GetDlgItem(d, ID_RO))) {
                 if (SendDlgItemMessage(d, ID_RO, BM_GETCHECK, 0, 0)) *fl |= OFN_READONLY;
@@ -498,8 +574,8 @@ static void fr_send(HWND d, WORD flags)
 
 static BOOL fr_proc(HWND d, WORD m, WORD wp, DWORD lp)
 {
-    if (cd_hook(fr_hook, *(WORD FAR *)(fr + 6), d, m, wp, m == WM_INITDIALOG ? (DWORD)fr : lp))
-        return 1;
+    if (cd_hook(fr_hook, *(WORD FAR *)(fr + 6), d, m, wp, m == WM_INITDIALOG ? (DWORD)fr : lp, (IDLGPROC)fr_proc))
+        return cd_ret;
     if (m == WM_INITDIALOG) {
         DWORD fl = *(DWORD FAR *)(fr + 8);
         SetDlgItemText(d, ID_WHAT, *(LPSTR FAR *)(fr + 12));
@@ -777,8 +853,8 @@ static void cc_full(HWND d, int on)
 
 static BOOL cc_proc(HWND d, WORD m, WORD wp, DWORD lp)
 {
-    if (cd_hook(cl.hook, *(WORD FAR *)(cl.cc + 6), d, m, wp, m == WM_INITDIALOG ? (DWORD)cl.cc : lp))
-        return 1;
+    if (cd_hook(cl.hook, *(WORD FAR *)(cl.cc + 6), d, m, wp, m == WM_INITDIALOG ? (DWORD)cl.cc : lp, (IDLGPROC)cc_proc))
+        return cd_ret;
     switch (m) {
     case WM_INITDIALOG: {
         DWORD fl = *(DWORD FAR *)(cl.cc + 16);
@@ -1042,8 +1118,8 @@ static void cf_paint(HWND d)
 static BOOL cf_proc(HWND d, WORD m, WORD wp, DWORD lp)
 {
     BYTE FAR *p = cf.cf;
-    if (cd_hook(cf.hook, *(WORD FAR *)(p + 34), d, m, wp, m == WM_INITDIALOG ? (DWORD)p : lp))
-        return 1;
+    if (cd_hook(cf.hook, *(WORD FAR *)(p + 34), d, m, wp, m == WM_INITDIALOG ? (DWORD)p : lp, (IDLGPROC)cf_proc))
+        return cd_ret;
     switch (m) {
     case WM_INITDIALOG: {
         DWORD fl = *(DWORD FAR *)(p + 14);
@@ -1056,7 +1132,7 @@ static BOOL cf_proc(HWND d, WORD m, WORD wp, DWORD lp)
         }
         SendDlgItemMessage(d, ID_F_FACE, CB_ADDSTRING, 0, (DWORD)(void FAR *)"System");
         for (i = 0; i < tt_nface(); i++)        /* TrueType-Familien, jede einmal */
-            if ((short)SendDlgItemMessage(d, ID_F_FACE, CB_FINDSTRINGEXACT, (WORD)-1,
+            if (tt_facename(i)[0] && (short)SendDlgItemMessage(d, ID_F_FACE, CB_FINDSTRINGEXACT, (WORD)-1,
                     (DWORD)tt_facename(i)) < 0)
                 SendDlgItemMessage(d, ID_F_FACE, CB_ADDSTRING, 0, (DWORD)tt_facename(i));
         i = -1;

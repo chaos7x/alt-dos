@@ -165,19 +165,178 @@ short API GetExpandedName(LPCSTR src, LPSTR dst)
 }
 
 /* ---- VER -------------------------------------------------------------
-   Versionsdaten liest niemand mit (VS_VERSION_INFO bleibt unbekannt);
+   Ressourcen einer NE-Datei ohne sie zu laden (GetFileResource): die
+   Systemsteuerung holt so aus einer .FOT den Namen der TTF-Datei
+   (Typ 0CCh) - ohne ihn gilt eine TrueType-Schrift als Raster- oder
+   Plotterschrift. Versionsdaten (Typ 16, VS_VERSION_INFO im Win16-
+   Aufbau: Wort Blockgroesse, Wort Wertgroesse, Schluessel mit 0 auf 4
+   Byte aufgefuellt, Wert auf 4 aufgefuellt, Kinder) liest VerQueryValue.
    VerFindFile schlaegt das Systemverzeichnis vor, VerInstallFile kopiert
    (und entpackt) Quelle -> Ziel. */
-WORD API GetFileResourceSize(LPCSTR f, LPCSTR t, LPCSTR id, DWORD FAR *off)
-{ (void)f; (void)t; (void)id; if (off) *off = 0; return 0; }
+
+/* Ressource in einer NE-Datei suchen -> Stelle in der Datei, 0 = fehlt;
+   *len = Groesse. Typ/Kennung: Zahl (Selektor 0), Name oder "#nnn". */
+static int rid_eq(const BYTE FAR *rt, WORD rtl, WORD id, LPCSTR want)
+{
+    WORD v = 0, i, l;
+    if (!SELOF(want))
+        return id == (OFFOF(want) | 0x8000u);
+    if (want[0] == '#') {
+        for (i = 1; want[i] >= '0' && want[i] <= '9'; i++)
+            v = v * 10 + (want[i] - '0');
+        return id == (v | 0x8000u);
+    }
+    if ((id & 0x8000u) || id >= rtl)
+        return 0;
+    l = rt[id];
+    if (id + 1 + l > rtl)
+        return 0;
+    for (i = 0; i < l; i++) {
+        char a = rt[id + 1 + i], c = want[i];
+        if (a >= 'a' && a <= 'z') a -= 32;
+        if (c >= 'a' && c <= 'z') c -= 32;
+        if (a != c)
+            return 0;
+    }
+    return want[l] == 0;
+}
+static DWORD ne_res(LPCSTR f, LPCSTR t, LPCSTR id, DWORD FAR *len)
+{
+    static BYTE hd[64];
+    static BYTE of[136];
+    WORD h, ne, rtl, sel, o, cnt, k, sh;
+    DWORD r = 0;
+    BYTE FAR *rt;
+    h = OpenFile(f, (BYTE FAR *)of, 0);         /* sucht wie Windows     */
+    if (h == 0xFFFF)
+        return 0;
+    if (_lread(h, (LPVOID)hd, 64) != 64 || hd[0] != 'M' || hd[1] != 'Z')
+        goto out;
+    ne = *(WORD *)(hd + 0x3C);
+    if (_llseek(h, ne, 0) != ne || _lread(h, (LPVOID)hd, 64) != 64 || hd[0] != 'N' || hd[1] != 'E')
+        goto out;
+    o = *(WORD *)(hd + 0x24);                   /* Ressourcentabelle     */
+    rtl = *(WORD *)(hd + 0x26) - o;             /* bis residente Namen   */
+    if (!rtl || rtl > 0xF000u || !(sel = seg_new(rtl)))
+        goto out;
+    rt = (BYTE FAR *)MKFP(sel, 0);
+    if (_llseek(h, (DWORD)ne + o, 0) == (DWORD)ne + o && _lread(h, rt, rtl) == rtl) {
+        sh = *(WORD FAR *)rt;
+        for (o = 2; o + 8 <= rtl && *(WORD FAR *)(rt + o); o += 8 + cnt * 12) {
+            cnt = *(WORD FAR *)(rt + o + 2);
+            if (!rid_eq(rt, rtl, *(WORD FAR *)(rt + o), t))
+                continue;
+            for (k = 0; k < cnt && o + 8 + k * 12 + 12 <= rtl; k++) {
+                BYTE FAR *e = rt + o + 8 + k * 12;
+                if (rid_eq(rt, rtl, *(WORD FAR *)(e + 6), id)) {
+                    r = (DWORD)*(WORD FAR *)e << sh;
+                    if (len)
+                        *len = (DWORD)*(WORD FAR *)(e + 2) << sh;
+                    break;
+                }
+            }
+            break;
+        }
+    }
+    seg_del(sel);
+out:
+    _lclose(h);
+    return r;
+}
+
+DWORD API GetFileResourceSize(LPCSTR f, LPCSTR t, LPCSTR id, DWORD FAR *off)
+{
+    DWORD n = 0, o = ne_res(f, t, id, (DWORD FAR *)&n);
+    if (off)
+        *off = o;
+    return o ? n : 0;
+}
 BOOL API GetFileResource(LPCSTR f, LPCSTR t, LPCSTR id, DWORD off, DWORD n, LPVOID p)
-{ (void)f; (void)t; (void)id; (void)off; (void)n; (void)p; return 0; }
-DWORD API GetFileVersionInfoSize(LPCSTR f, DWORD FAR *h) { (void)f; if (h) *h = 0; return 0; }
-BOOL API GetFileVersionInfo(LPCSTR f, DWORD h, DWORD n, LPVOID p)
-{ (void)f; (void)h; (void)n; (void)p; return 0; }
-WORD API VerLanguageName(WORD lang, LPSTR p, WORD n) { (void)lang; if (n) p[0] = 0; return 0; }
+{
+    static BYTE of[136];
+    DWORD len = 0;
+    WORD h, k;
+    if (!off) {
+        off = ne_res(f, t, id, (DWORD FAR *)&len);
+        if (!off)
+            return 0;
+        if (n > len)
+            n = len;
+    }
+    h = OpenFile(f, (BYTE FAR *)of, 0);
+    if (h == 0xFFFF)
+        return 0;
+    k = n > 0xFFF0u ? 0xFFF0u : (WORD)n;
+    if (_llseek(h, off, 0) != off || _lread(h, p, k) != k) {
+        _lclose(h);
+        return 0;
+    }
+    _lclose(h);
+    return 1;
+}
+/* Versionsdaten = Ressource Typ 16 (RT_VERSION), Kennung 1 */
+DWORD API GetFileVersionInfoSize(LPCSTR f, DWORD FAR *hdl)
+{
+    DWORD o;
+    if (hdl)
+        *hdl = 0;
+    return GetFileResourceSize(f, MKFP(0, 16), MKFP(0, 1), (DWORD FAR *)&o);
+}
+BOOL API GetFileVersionInfo(LPCSTR f, DWORD hdl, DWORD n, LPVOID p)
+{
+    (void)hdl;
+    return GetFileResource(f, MKFP(0, 16), MKFP(0, 1), 0, n, p);
+}
+/* Pfad "\StringFileInfo\040704E4\FileVersion" in den Bloecken suchen.
+   Block: +0 Groesse, +2 Wertgroesse, +4 Schluessel, Wert auf 4 Byte. */
+static WORD vq_pad(WORD o) { return (o + 3) & ~3; }
 BOOL API VerQueryValue(const void FAR *b, LPCSTR s, LPVOID FAR *p, WORD FAR *n)
-{ (void)b; (void)s; if (p) *p = 0; if (n) *n = 0; return 0; }
+{
+    const BYTE FAR *base = (const BYTE FAR *)b;
+    WORD o = 0, end, kl, vo, i;
+    if (p) *p = 0;
+    if (n) *n = 0;
+    if (!b || !s)
+        return 0;
+    end = *(const WORD FAR *)base;              /* Wurzelblock           */
+    for (;;) {
+        LPCSTR key;
+        while (*s == '\\')
+            s++;
+        kl = fstrlen((LPCSTR)(base + o + 4));
+        vo = vq_pad(o + 4 + kl + 1);
+        if (!*s) {                              /* Ziel erreicht         */
+            if (p) *p = (LPVOID)(base + vo);
+            if (n) *n = *(const WORD FAR *)(base + o + 2);
+            return *(const WORD FAR *)(base + o + 2) != 0;
+        }
+        /* Kinder hinter dem Wert */
+        end = o + *(const WORD FAR *)(base + o);
+        o = vq_pad(vo + *(const WORD FAR *)(base + o + 2));
+        for (i = 0; s[i] && s[i] != '\\'; i++)
+            ;
+        while (o + 4 < end) {
+            WORD bl = *(const WORD FAR *)(base + o), j;
+            key = (LPCSTR)(base + o + 4);
+            for (j = 0; j < i; j++) {
+                char a = key[j], c = s[j];
+                if (a >= 'a' && a <= 'z') a -= 32;
+                if (c >= 'a' && c <= 'z') c -= 32;
+                if (a != c)
+                    break;
+            }
+            if (j == i && !key[i])
+                break;
+            if (!bl)
+                return 0;
+            o = vq_pad(o + bl);
+        }
+        if (o + 4 >= end)
+            return 0;
+        s += i;
+    }
+}
+WORD API VerLanguageName(WORD lang, LPSTR p, WORD n) { (void)lang; if (n) p[0] = 0; return 0; }
 
 static void dir_put(LPSTR d, WORD FAR *n, LPCSTR s)
 {

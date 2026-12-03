@@ -1543,6 +1543,11 @@ static void key_event(WORD k)
         tr_dump("Aufrufspur (F12):");
         return;
     }
+    if (w16_trace && scn == 0x57) {             /* F11: Vollspur an/aus  */
+        w16_trace ^= 3;                         /* 1 <-> 2               */
+        glogn("F11: GUITRACE ", w16_trace);
+        return;
+    }
     if (!h)
         return;
     if (menu_input_key(k))
@@ -1800,8 +1805,7 @@ HWND API CreateWindowEx(DWORD ex, LPCSTR cname, LPCSTR title, DWORD style,
             w->menu = LoadMenu(hinst, cl[c].menu);
     }
     w->sb[0][1] = w->sb[1][1] = 100;
-    if (title)
-        fstrncpy(w->title, title, sizeof(w->title));
+    w_settext(w, title && SELOF(title) ? title : "");
     p = parent ? wptr(parent) : 0;
     cs.x = x; cs.y = y;                         /* wie uebergeben (Kinder: */
     if (style & WS_CHILD) {                     /* relativ zum Elternteil) */
@@ -2357,14 +2361,14 @@ LONG API DefWindowProc(HWND h, WORD m, WORD wp, DWORD lp)
         return 0;
     }
     case WM_SETTEXT:
-        fstrncpy(w->title, (LPCSTR)lp, sizeof(w->title));
+        w_settext(w, (LPCSTR)lp);
         w->need_ncpaint = 1, w->ncsub = 0, pend_any = 1;
         return 1;
     case WM_GETTEXT:
-        fstrncpy((LPSTR)lp, w->title, wp);
+        fstrncpy((LPSTR)lp, w_text(w), wp);
         return fstrlen((LPSTR)lp);
     case WM_GETTEXTLENGTH:
-        return fstrlen(w->title);
+        return fstrlen(w_text(w));
     case WM_SYSKEYDOWN:
         if (wp == 0x79) {                       /* F10                  */
             struct wnd *t = top_of(w);
@@ -3188,9 +3192,29 @@ short API MessageBox(HWND owner, LPCSTR text, LPCSTR cap, WORD type)
     return mb_result;
 }
 
+/* Fenstertexte: title[] haelt die ersten 63 Zeichen (Titelleisten,
+   Knoepfe), der volle Text (bis 255, statische Felder mit Erklaerungen)
+   steht je Fenster in einem eigenen Segment - in DGROUP waeren es 12 KB */
+#define LTXN 256
+static WORD ltx_sel;
+#define LTX(w)  ((char FAR *)MKFP(ltx_sel, (WORD)((w) - ww) * LTXN))
+void w_settext(struct wnd *w, LPCSTR s)
+{
+    if (!s)
+        s = "";
+    fstrncpy(w->title, s, sizeof(w->title));
+    if (ltx_sel)
+        fstrncpy(LTX(w), s, LTXN);
+}
+LPCSTR w_text(struct wnd *w)
+{
+    return ltx_sel ? (LPCSTR)LTX(w) : (LPCSTR)w->title;
+}
+
 void user_init(void)
 {
     RECT r;
+    ltx_sel = seg_new(NWND * LTXN);
     {
         WORD cs_ = seg_new(NCLS * sizeof(struct wcls));
         if (!cs_)

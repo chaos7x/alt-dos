@@ -16,13 +16,16 @@
 #include "ttf.h"
 
 WORD  API _lopen(LPCSTR name, WORD mode);
+WORD  API _lcreat(LPCSTR name, WORD attr);
+WORD  API _lwrite(WORD h, LPCSTR p, WORD n);
 WORD  API _lclose(WORD h);
 WORD  API _lread(WORD h, LPVOID p, WORD n);
 DWORD API _llseek(WORD h, DWORD pos, short how);
 WORD  API GetWindowsDirectory(LPSTR buf, WORD n);
+short API GetProfileString(LPCSTR sec, LPCSTR key, LPCSTR def, LPSTR buf, short n);
 
 /* ---- Gesichter ------------------------------------------------------ */
-#define NFACE   24
+#define NFACE   48
 struct face {
     char  fam[32];              /* Familienname (name-Tabelle ID 1)     */
     char  path[64];
@@ -119,19 +122,21 @@ static DWORD tbl(const char *tag, DWORD FAR *len)
 }
 
 /* ---- Gesichter suchen ------------------------------------------------ */
-static void face_name(struct face FAR *f)
+/* Name nameID id (Microsoft UTF-16BE vor Macintosh) -> out (ANSI, n) */
+static void name_id(WORD id, char FAR *out, WORD n)
 {
     static BYTE r[12];
     DWORD o = tbl("name", 0), so;
-    WORD n, i, k, best = 0xFFFF, bl = 0, bo = 0;
+    WORD c, i, k, best = 0xFFFF, bl = 0, bo = 0;
+    out[0] = 0;
     if (!o)
         return;
-    n = f_rd16(o + 2);
+    c = f_rd16(o + 2);
     so = o + f_rd16(o + 4);
-    for (i = 0; i < n && i < 64; i++) {
+    for (i = 0; i < c && i < 64; i++) {
         if (f_rd(o + 6 + (DWORD)i * 12, (void FAR *)r, 12))
             return;
-        if (be16(r + 6) != 1)                   /* nameID 1 = Familie   */
+        if (be16(r + 6) != id)
             continue;
         if (be16(r) == 3 && best != 3) {        /* Microsoft, UTF-16BE  */
             best = 3; bl = be16(r + 8); bo = be16(r + 10);
@@ -141,15 +146,59 @@ static void face_name(struct face FAR *f)
     }
     if (best == 0xFFFF)
         return;
-    if (bl > 62)
-        bl = 62;
+    if (bl > 126)
+        bl = 126;
     if (f_rd(so + bo, MKFP(ws, W_BUF), bl))
         return;
-    for (i = k = 0; i < bl && k < 31; i += best == 3 ? 2 : 1) {
-        BYTE c = ((BYTE FAR *)MKFP(ws, W_BUF))[best == 3 ? i + 1 : i];
-        f->fam[k++] = (char)c;
+    for (i = k = 0; i < bl && k + 1 < n; i += best == 3 ? 2 : 1) {
+        BYTE ch = ((BYTE FAR *)MKFP(ws, W_BUF))[best == 3 ? i + 1 : i];
+        out[k++] = (char)ch;
     }
-    f->fam[k] = 0;
+    out[k] = 0;
+}
+static void face_name(struct face FAR *f) { name_id(1, f->fam, sizeof(f->fam)); }
+
+/* eine TTF-Datei (voller Pfad) als Gesicht aufnehmen -> Gesicht, -1 */
+static int add_ttf(LPCSTR path)
+{
+    struct face FAR *f;
+    WORD i;
+    if (fc_n >= NFACE || fstrlen(path) > 63)
+        return -1;
+    for (i = 0; i < fc_n; i++)                  /* schon bekannt         */
+        if (!fstricmp(FC(i)->path, path))
+            return FC(i)->fam[0] ? i : -1;
+    f = FC(fc_n);
+    fmemset((void FAR *)f, 0, sizeof(*f));
+    fstrncpy(f->path, path, sizeof(f->path));
+    if (f_open(fc_n))
+        return -1;
+    {
+        DWORD h = tbl("head", 0), c = tbl("cmap", 0), p = tbl("post", 0);
+        WORD k, nt;
+        if (!h || !c)
+            return -1;
+        f->style = (BYTE)(f_rd16(h + 44) & 3);
+        nt = f_rd16(c + 2);
+        for (k = 0; k < nt && k < 16; k++)
+            if (f_rd16(c + 4 + k * 8) == 3 && f_rd16(c + 6 + k * 8) == 0)
+                f->sym = 1;
+        if (p)
+            f->pitch = f_rd16(p + 14) || f_rd16(p + 12) ? 1 : 0;   /* isFixedPitch */
+    }
+    face_name(f);
+    if (!f->fam[0])
+        return -1;
+    return fc_n++;
+}
+
+static void f_done(void)
+{
+    if (fh != 0xFFFF) {
+        _lclose(fh);
+        fh = 0xFFFF;
+        fh_face = 0xFF;
+    }
 }
 
 static void scan_dir(LPCSTR dir)
@@ -161,42 +210,121 @@ static void scan_dir(LPCSTR dir)
         pat[n] = dir[n];
     pat[n] = 0;
     for (i = 0; fc_n < NFACE; i++) {
-        struct face FAR *f;
         x = fapi_call(FAPI_FINDENTRY, (WORD)&e, i, (WORD)pat);
         if (FAPI_FAILED(x))
             break;
         x = fstrlen(e.name);
         if (x < 5 || (e.attr & 0x10) || fstricmp(e.name + x - 4, ".TTF") || n + x + 2 > 63)
             continue;
-        f = FC(fc_n);
-        fmemset((void FAR *)f, 0, sizeof(*f));
-        fmemcpy(f->path, pat, n);
-        f->path[n] = '\\';
-        fstrncpy(f->path + n + 1, e.name, 62 - n);
-        if (f_open(fc_n))
-            continue;
-        {
-            DWORD h = tbl("head", 0), c = tbl("cmap", 0), p = tbl("post", 0);
-            WORD k, nt;
-            if (!h || !c)
-                continue;
-            f->style = (BYTE)(f_rd16(h + 44) & 3);
-            nt = f_rd16(c + 2);
-            for (k = 0; k < nt && k < 16; k++)
-                if (f_rd16(c + 4 + k * 8) == 3 && f_rd16(c + 6 + k * 8) == 0)
-                    f->sym = 1;
-            if (p)
-                f->pitch = f_rd16(p + 14) || f_rd16(p + 12) ? 1 : 0;   /* isFixedPitch */
+        pat[n] = '\\';
+        fstrncpy(pat + n + 1, e.name, 62 - n);
+        add_ttf(pat);
+        pat[n] = 0;
+    }
+    f_done();
+}
+
+/* ---- .FOT (Schriftressource von Windows 3.1) -------------------------
+   NE-Datei ohne Segmente mit einer Ressource FONTDIR (Typ 7) und einer
+   vom Typ 0CCh: Name der TTF-Datei (ohne Pfad = im SYSTEM-Verzeichnis
+   von Windows bzw. neben der .FOT). Name -> W_BUF. */
+static int fot_ttf(LPCSTR fot, char FAR *out, WORD n)
+{
+    BYTE FAR *b = (BYTE FAR *)MKFP(ws, W_BUF);
+    WORD h, ne, rt, sh, o, cnt, k, i;
+    DWORD pos;
+    h = _lopen(fot, 0);
+    if (h == 0xFFFF)
+        return -1;
+    i = 0xFFFF;
+    if (_lread(h, b, 64) == 64 && b[0] == 'M' && b[1] == 'Z') {
+        ne = *(WORD FAR *)(b + 0x3C);
+        if (_llseek(h, ne, 0) == ne && _lread(h, b, 64) == 64 && b[0] == 'N' && b[1] == 'E') {
+            rt = ne + *(WORD FAR *)(b + 0x24);
+            if (_llseek(h, rt, 0) == rt && _lread(h, b, 512) > 16) {
+                sh = *(WORD FAR *)b;
+                for (o = 2; o + 8 <= 512 && *(WORD FAR *)(b + o); o += 8 + cnt * 12) {
+                    cnt = *(WORD FAR *)(b + o + 2);
+                    if (*(WORD FAR *)(b + o) == 0x80CC && cnt) {
+                        pos = (DWORD)*(WORD FAR *)(b + o + 8) << sh;
+                        if (_llseek(h, pos, 0) == pos && _lread(h, b, 128) == 128)
+                            i = 0;
+                        break;
+                    }
+                }
+            }
         }
-        face_name(f);
-        if (f->fam[0])
-            fc_n++;
     }
-    if (fh != 0xFFFF) {
-        _lclose(fh);
-        fh = 0xFFFF;
-        fh_face = 0xFF;
+    _lclose(h);
+    if (i)
+        return -1;
+    b[127] = 0;
+    for (k = 0; b[k] && b[k] != '\\' && b[k] != ':'; k++)
+        ;
+    if (b[k]) {                                 /* mit Pfad              */
+        fstrncpy(out, (LPCSTR)b, n);
+        return 0;
     }
+    /* ohne Pfad: neben der .FOT, sonst im SYSTEM-Verzeichnis */
+    for (k = i = 0; fot[k]; k++)
+        if (fot[k] == '\\' || fot[k] == ':')
+            i = k + 1;
+    if (i + fstrlen((LPCSTR)b) + 1 > n)
+        return -1;
+    fmemcpy(out, fot, i);
+    fstrncpy(out + i, (LPCSTR)b, n - i);
+    h = _lopen(out, 0);
+    if (h != 0xFFFF) {
+        _lclose(h);
+        return 0;
+    }
+    if (n < 80)
+        return 0;
+    {
+        static char t[84];
+        fstrncpy(t, (LPCSTR)b, sizeof(t));
+        tt_full(t, out);                        /* SYSTEM\name           */
+    }
+    return 0;
+}
+
+/* Datei aus [fonts] bzw. AddFontResource: .FOT oder .TTF (voller Pfad)
+   -> Gesicht, -1 = keine TrueType-Schrift */
+static int add_res(LPCSTR path)
+{
+    static char t[80];
+    WORD l = fstrlen(path);
+    int r;
+    if (l > 4 && !fstricmp(path + l - 4, ".TTF"))
+        r = add_ttf(path);
+    else if (l > 4 && !fstricmp(path + l - 4, ".FOT") && !fot_ttf(path, t, sizeof(t)))
+        r = add_ttf(t);
+    else
+        r = -1;
+    f_done();
+    return r;
+}
+
+/* [fonts] in WIN.INI: Werte, die auf .FOT/.TTF zeigen (ohne Pfad im
+   SYSTEM-Verzeichnis von Windows) */
+static void scan_ini(void)
+{
+    WORD seg = seg_new(4096), o, n;
+    char FAR *k;
+    static char v[80];
+    if (!seg)
+        return;
+    k = (char FAR *)MKFP(seg, 0);
+    GetProfileString("fonts", 0, "", k, 4000);
+    for (o = 0; o < 4000 && k[o]; o += fstrlen(k + o) + 1) {
+        GetProfileString("fonts", k + o, "", v, 64);
+        n = fstrlen(v);
+        if (n < 5 || (fstricmp(v + n - 4, ".FOT") && fstricmp(v + n - 4, ".TTF")))
+            continue;
+        tt_full(v, (char FAR *)MKFP(seg, 4000));
+        add_res((LPCSTR)MKFP(seg, 4000));
+    }
+    seg_del(seg);
 }
 
 void tt_scan(void)
@@ -210,6 +338,7 @@ void tt_scan(void)
     ws = seg_new(W_END);
     if (!fc_sel || !ws)
         return;
+    scan_ini();                                 /* wie Windows: [fonts] */
     n = GetWindowsDirectory(d, 60);
     fstrncpy(d + n, "\\SYSTEM", 10);
     scan_dir(d);
@@ -219,6 +348,221 @@ void tt_scan(void)
     d[0] = gui_drive();
     fstrncpy(d + 2, "\\DOS\\FONTS", 12);
     scan_dir(d);
+}
+
+/* AddFontResource/RemoveFontResource (gdi.c): Name ohne Pfad im
+   SYSTEM-Verzeichnis, sonst wie angegeben */
+void tt_full(LPCSTR f, char FAR *out)
+{
+    WORD i, n;
+    for (i = 0; f[i]; i++)
+        if (f[i] == '\\' || f[i] == ':') {
+            fstrncpy(out, f, 80);
+            return;
+        }
+    n = GetWindowsDirectory(out, 60);
+    fstrncpy(out + n, "\\SYSTEM\\", 10);
+    fstrncpy(out + n + 8, f, 80 - n - 8);
+}
+int tt_addres(LPCSTR f)
+{
+    static char p[84];
+    tt_scan();
+    if (!fc_sel)
+        return -1;
+    tt_full(f, p);
+    return add_res(p);
+}
+int tt_remres(LPCSTR f)
+{
+    static char p[84], t[80];
+    WORD l, i;
+    int r = -1;
+    tt_scan();
+    tt_full(f, p);
+    l = fstrlen(p);
+    if (l > 4 && !fstricmp(p + l - 4, ".FOT")) {
+        if (fot_ttf(p, t, sizeof(t)))
+            return -1;
+        fstrncpy(p, t, sizeof(p));
+    }
+    for (i = 0; i < fc_n; i++)
+        if (FC(i)->fam[0] && !fstricmp(FC(i)->path, p)) {
+            FC(i)->fam[0] = 0;                  /* Platz bleibt (Pfad)  */
+            for (l = 0; l < NRF; l++)
+                if (rf[l].used && rf[l].face == i)
+                    rf[l].used = 0;
+            r = i;
+        }
+    return r;
+}
+
+/* CreateScalableFontResource: .FOT im Aufbau von Windows 3.1 anlegen -
+   MZ-Kopf, NE-Kopf ohne Segmente (Bibliothek), Ressourcen FONTDIR (Typ 7,
+   ein FONTDIRENTRY mit den Massen der Schrift in Schrifteinheiten, Geraet,
+   Familie, voller Name, Stil) und Typ 0CCh (Name der TTF-Datei, 128 Byte),
+   nicht residenter Name "FONTRES:Familie". Aufbau nachgemessen an den
+   .FOT-Dateien von Windows 3.1; Text und Code eigen. */
+#define FOT_TTF  1024u                  /* Stelle der Ressource 0CCh     */
+#define FOT_DIR  1152u                  /* Stelle von FONTDIR            */
+static void pw(BYTE FAR *b, WORD o, WORD v) { b[o] = (BYTE)v; b[o + 1] = (BYTE)(v >> 8); }
+static void pd(BYTE FAR *b, WORD o, DWORD v) { pw(b, o, (WORD)v); pw(b, o + 2, (WORD)(v >> 16)); }
+
+int tt_mkfot(LPCSTR fot, LPCSTR ttf, LPCSTR dir)
+{
+    static char p[84], fam[32], full[64], sty[32];
+    BYTE FAR *b;
+    DWORD hd, hh, os;
+    WORD i, n, o, rt, w, upem, asc, desc, avg, mx, wt, h, ln, ne = 0x80;
+    BYTE ital, sym, fixed, pf;
+    tt_scan();
+    if (!ws || !fc_sel || fc_n >= NFACE)
+        return -1;
+    /* TTF lesen: ueber einen freien Gesichtsplatz (f_open) */
+    if (dir && dir[0]) {
+        n = fstrlen(dir);
+        fstrncpy(p, dir, 70);
+        if (n && p[n - 1] != '\\')
+            p[n++] = '\\';
+        fstrncpy(p + n, ttf, 80 - n);
+    } else
+        fstrncpy(p, ttf, sizeof(p));
+    fstrncpy(FC(fc_n)->path, p, sizeof(FC(fc_n)->path));
+    FC(fc_n)->fam[0] = 0;
+    if (f_open(fc_n))
+        return -1;
+    hd = tbl("head", 0); hh = tbl("hhea", 0); os = tbl("OS/2", 0);
+    if (!hd || !hh) {
+        f_done();
+        return -1;
+    }
+    upem = f_rd16(hd + 18);
+    ital = (BYTE)((f_rd16(hd + 44) & 2) ? 1 : 0);
+    mx = f_rd16(hh + 10);
+    asc = f_rd16(hh + 4); desc = (WORD)-(short)f_rd16(hh + 6);
+    avg = mx / 2; wt = (f_rd16(hd + 44) & 1) ? 700 : 400;
+    if (os) {
+        avg = f_rd16(os + 2);
+        wt = f_rd16(os + 4);
+        asc = f_rd16(os + 74);
+        desc = f_rd16(os + 76);
+    }
+    {
+        DWORD po = tbl("post", 0), c = tbl("cmap", 0);
+        WORD k, nt;
+        fixed = (BYTE)(po && (f_rd16(po + 14) || f_rd16(po + 12)));
+        sym = 0;
+        nt = c ? f_rd16(c + 2) : 0;
+        for (k = 0; k < nt && k < 16; k++)
+            if (f_rd16(c + 4 + k * 8) == 3 && f_rd16(c + 6 + k * 8) == 0)
+                sym = 1;
+    }
+    name_id(1, fam, sizeof(fam));
+    name_id(4, full, sizeof(full));
+    name_id(2, sty, sizeof(sty));
+    f_done();
+    if (!fam[0])
+        return -1;
+    /* Familie wie die .FOT von Windows 3.1: Times/Roman/Symbol FF_ROMAN,
+       andere Symbolschriften FF_DONTCARE, feste Breite FF_MODERN, sonst
+       FF_SWISS; dfType 2003h bei FF_ROMAN, sonst 4003h */
+    pf = fixed ? 0x30 : sym ? 0x00 : 0x20;
+    for (i = 0; fam[i]; i++)
+        if ((fam[i] == 'T' && fam[i + 1] == 'i') || (fam[i] == 'R' && fam[i + 1] == 'o')
+            || (fam[i] == 'S' && fam[i + 1] == 'y'))
+            pf = 0x10;
+    pf |= (BYTE)(6 | (fixed ? 0 : 1));          /* TrueType, Vektor, Breite */
+    b = (BYTE FAR *)MKFP(ws, W_ROW);
+    fmemset(b, 0, 1536);
+    /* MZ */
+    b[0] = 'M'; b[1] = 'Z'; pw(b, 2, 1); pw(b, 4, 2); pw(b, 8, 4); pw(b, 10, 15);
+    pw(b, 12, 0xFFFF); pw(b, 16, 0xB8); pw(b, 24, 0x40); pw(b, 0x3C, ne);
+    /* Ressourcentabelle bei NE+40h */
+    rt = ne + 0x40;
+    pw(b, rt, 4);                               /* Verschiebung (16 Byte) */
+    o = rt + 2;
+    pw(b, o, 0x8007); pw(b, o + 2, 1); o += 8;  /* FONTDIR                */
+    pw(b, o, FOT_DIR >> 4); pw(b, o + 4, 0x0C50); pw(b, o + 6, 44); o += 12;
+    pw(b, o, 0x80CC); pw(b, o + 2, 1); o += 8;  /* Name der TTF           */
+    pw(b, o, FOT_TTF >> 4); pw(b, o + 2, 8); pw(b, o + 4, 0x0C50); pw(b, o + 6, 0x8001);
+    o += 12;
+    o += 2;                                     /* Ende der Typen         */
+    b[o] = 7; fmemcpy(b + o + 1, "FONTDIR", 7); o += 8;
+    o++;                                        /* Ende der Namen         */
+    /* residente Namen: Modulname = Dateiname ohne Endung */
+    pw(b, ne + 0x26, o - ne);
+    for (i = n = 0; fot[i]; i++)
+        if (fot[i] == '\\' || fot[i] == ':')
+            n = i + 1;
+    for (i = 0; fot[n + i] && fot[n + i] != '.' && i < 8; i++)
+        b[o + 1 + i] = (BYTE)(fot[n + i] >= 'a' && fot[n + i] <= 'z' ? fot[n + i] - 32 : fot[n + i]);
+    b[o] = (BYTE)i;
+    o += i + 1 + 2 + 1;                         /* Name, Ordinal 0, Ende  */
+    pw(b, ne + 0x28, o - ne);                   /* Modulverweise (keine) */
+    pw(b, ne + 0x2A, o - ne);                   /* importierte Namen      */
+    o++;
+    pw(b, ne + 0x04, o - ne);                   /* Eintragstabelle        */
+    pw(b, ne + 0x06, 2);
+    o += 2;
+    /* nicht residente Namen: "FONTRES:Familie" */
+    pd(b, ne + 0x2C, o);
+    ln = fstrlen(fam);
+    b[o] = (BYTE)(8 + ln);
+    fmemcpy(b + o + 1, "FONTRES:", 8);
+    fmemcpy(b + o + 9, fam, ln);
+    pw(b, ne + 0x20, 8 + ln + 4);
+    o += 9 + ln + 2 + 1;
+    /* NE-Kopf */
+    b[ne] = 'N'; b[ne + 1] = 'E'; b[ne + 2] = 5; b[ne + 3] = 0x10;
+    pw(b, ne + 0x0C, 0x8000);                   /* Bibliothek             */
+    pw(b, ne + 0x22, 0x40); pw(b, ne + 0x24, 0x40);
+    pw(b, ne + 0x32, 4); pw(b, ne + 0x34, 2);
+    b[ne + 0x36] = 2;                           /* Windows                */
+    pw(b, ne + 0x3E, 0x0300);
+    /* Ressource 0CCh: Name der TTF-Datei, wie angegeben */
+    fstrncpy((char FAR *)b + FOT_TTF, ttf, 128);
+    /* FONTDIR */
+    o = FOT_DIR;
+    pw(b, o, 1); pw(b, o + 2, 0);
+    w = o + 4;                                  /* FONTDIRENTRY           */
+    pw(b, w, 0x200); pd(b, w + 2, 0x95);
+    fstrncpy((char FAR *)b + w + 6, "TrueType (AT-DOS)", 60);
+    pw(b, w + 66, (pf & 0xF0) == 0x10 ? 0x2003 : 0x4003);
+    pw(b, w + 68, upem); pw(b, w + 70, 72); pw(b, w + 72, 72);
+    pw(b, w + 74, asc); pw(b, w + 76, asc + desc > upem ? asc + desc - upem : 0);
+    b[w + 80] = ital;
+    pw(b, w + 83, wt); b[w + 85] = (BYTE)(sym ? 2 : 0);
+    pw(b, w + 88, asc + desc); b[w + 90] = pf;
+    pw(b, w + 91, avg); pw(b, w + 93, mx);
+    b[w + 95] = 30; b[w + 96] = 255; b[w + 97] = 1; b[w + 98] = 2;
+    pd(b, w + 109, sym ? 0xF000000BUL : 0x0000000BUL);
+    h = w + 113 + 1;                            /* Geraet: leer          */
+    pd(b, w + 105, h - o);                      /* dfFace ab FONTDIR     */
+    ln = fstrlen(fam); fmemcpy(b + h, fam, ln); h += ln + 1;
+    ln = fstrlen(full); fmemcpy(b + h, full, ln); h += ln + 1;
+    ln = fstrlen(sty); fmemcpy(b + h, sty, ln); h += ln + 1;
+    ln = h - FOT_DIR;
+    pw(b, rt + 2 + 8 + 2, (ln + 15) >> 4);      /* Laenge FONTDIR         */
+    n = h > FOT_DIR + 160 ? h : FOT_DIR + 160;
+    i = _lcreat(fot, 0);
+    if (i == 0xFFFF)
+        return -1;
+    w = _lwrite(i, (LPCSTR)b, n);
+    _lclose(i);
+    return w == n ? 0 : -1;
+}
+
+/* Name der TTF-Datei zu einer .FOT (MAIN.CPL zeigt ihre Groesse) */
+int tt_fotname(LPCSTR fot, char FAR *out, WORD n)
+{
+    static char p[84];
+    int r;
+    tt_scan();
+    if (!ws)
+        return -1;
+    tt_full(fot, p);
+    r = fot_ttf(p, out, n);
+    return r;
 }
 
 int tt_nface(void) { tt_scan(); return fc_n; }
