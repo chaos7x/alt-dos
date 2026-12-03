@@ -639,6 +639,11 @@ Gemeinsame Definitionen in `gui/mm.h`.
 - Spur: `SET GUITRACE=2` schreibt jeden Import sofort ins GUI.LOG
   („T xxxx“) – für Hänger ohne MessageBox. Spurkennung jetzt Modul << 11
   (Bit 15 = Aufruf ohne Rückkehr), ausgegeben wie bisher als Modul << 12.
+  Gespurt werden nur Importe aus eingebauten Modulen – echte DLLs
+  exportieren auch Daten, oft im Codesegment (die IIDs von COMPOBJ wurden
+  sonst zum Spur-Thunk). `SET GUITRACEDLL=VBA,…` nimmt bis zu drei echte
+  DLLs dazu (Modul 13–15, Zeile „Spur-DLLs“ im GUI.LOG; nur Module mit
+  Funktions-Importen nennen).
 
 Geprüft in QEMU (`-device sb16` + AdLib, Mitschnitte): Testprogramm –
 FM A4/A5 je 1 s, Sequenzer ODE.MID, MCI waveaudio AKKORD.WAV (Länge

@@ -181,6 +181,7 @@ extern WORD tr_ring[128], tr_pos, tr_dseg;
    in Bit 0-10 (MMSYSTEM ist Modul 8); INT 21h als F000h | AH. Ins GUI.LOG
    als Modul << 12 | Nummer. */
 #define TR_ID(m, o)     (((WORD)(m) << 11) | ((o) & 0x7FF))
+extern char tr_dlls[40];
 #define TR_SHOW(v)      ((v) >= 0xF000u ? (v) : (((v) >> 11) & 15) << 12 | ((v) & 0x7FF))
 void  tr_dump(const char *why);                   /* Aufrufspur ins GUI.LOG */
 int   exp_builtin(LPCSTR mod);                    /* 1.. oder 0 */

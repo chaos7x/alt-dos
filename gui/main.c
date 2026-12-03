@@ -229,6 +229,8 @@ void gui_main(void)
         static char tv[4];
         if (!FAPI_FAILED(DosGetEnv("GUITRACE", tv, sizeof(tv))) && (tv[0] == '1' || tv[0] == '2'))
             w16_trace = tv[0] - '0';
+        if (w16_trace && FAPI_FAILED(DosGetEnv("GUITRACEDLL", tr_dlls, sizeof(tr_dlls))))
+            tr_dlls[0] = 0;
     }
     {
         WORD n;
@@ -245,6 +247,8 @@ void gui_main(void)
     else
         DosClose(logh);
     glog("AT-DOS GUI");
+    if (w16_trace && tr_dlls[0])
+        glogs("Spur-DLLs (Modul 13..15): ", tr_dlls);
     if (w16_trace) {                            /* Absturzstellen zuordnen */
         void FAR *seg2 = (void FAR *)path_find;   /* Code 2 (krnl, user, gdi) */
         void FAR *seg3 = (void FAR *)glog;

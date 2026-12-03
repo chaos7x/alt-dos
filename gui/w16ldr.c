@@ -123,6 +123,27 @@ static void modname(WORD k, char *d)
    Stummel liegen je Modul in einem eigenen Segment, das nach dem Laden
    zu Code wird. */
 BYTE  w16_trace;
+char  tr_dlls[40];      /* SET GUITRACEDLL=VBA,TYPELIB: auch diese DLLs */
+/* Spurnummer 13..15 fuer eine echte DLL aus GUITRACEDLL, sonst 0. Vorsicht:
+   DLLs exportieren auch Daten (GUIDs) - nur Module nennen, deren Importe
+   Funktionen sind. */
+static WORD tr_dllid(const char *mn)
+{
+    WORD k = 13, i = 0, j;
+    while (tr_dlls[i] && k <= 15) {
+        for (j = 0; tr_dlls[i + j] && tr_dlls[i + j] != ',' && mn[j]
+             && (tr_dlls[i + j] | 0x20) == (mn[j] | 0x20); j++)
+            ;
+        if (!mn[j] && (!tr_dlls[i + j] || tr_dlls[i + j] == ','))
+            return k;
+        while (tr_dlls[i] && tr_dlls[i] != ',')
+            i++;
+        if (tr_dlls[i])
+            i++;
+        k++;
+    }
+    return 0;
+}
 WORD  tr_ring[128], tr_pos;
 WORD  tr_dseg;          /* Rueckgaben + Schattenstapel (gcrt.asm TR_*) */
 void __far __cdecl tr_common(void);
@@ -234,6 +255,8 @@ static int reloc_seg(struct w16mod FAR *w, int s)
                          fstricmp(mn, "WIN87EM"))
                     fp = tr_thunk(fp, TR_ID(exp_builtin(mn), b)
                                   | (!fstricmp(mn, "KERNEL") && (b == 55 || b == 56) ? 0x8000u : 0));
+                else if (w16_trace && !isc && tr_dllid(mn))
+                    fp = tr_thunk(fp, TR_ID(tr_dllid(mn), b));
                 tsg = SELOF(fp);
                 toff = OFFOF(fp);
                 if (isc)
