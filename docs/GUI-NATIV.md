@@ -493,6 +493,11 @@ Posten):
   In 86Box ohne messbaren Unterschied (Streuung ±0,05 s), im Profil
   weniger Suchen.
 
+Sitzungswechsel in 86Box geprüft (asus386, GUI per START neben CMD):
+Rechner offen, Alt+Esc zu CMD, VER, zurück – Bild pixelgleich wie vorher;
+Notizen starten und 0,4 s danach mitten im Zeichnen wegschalten, zurück
+– Fenster vollständig (`lost` -> alles neu), zweiter Wechsel pixelgleich.
+
 Übrig beim Schließen: Rechtecke und Zeichen (`dfill`, `dglyph`) und der
 Weg über den Kernel; die Zeit bis zum ersten Bild hängt am Ende des
 Programms, nicht an der GUI.
