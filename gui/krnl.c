@@ -890,6 +890,14 @@ static WORD f_create(LPCSTR name)
 static WORD f_rw(WORD fn, WORD h, void FAR *p, WORD n)
 {
     WORD got = 0, k, r;
+    if (!n && fn == FAPI_WRITE && h < NFH) {    /* wie DOS: 0 Byte schreiben */
+        static unsigned long ns;                /* = Groesse auf die Stelle */
+        ns = fh[h].pos;                         /* (Word 6: Hilfsdatei)    */
+        if (FAPI_FAILED(fapi_call(FAPI_NEWSIZE, h, (WORD)&ns, 0)))
+            return 0xFFFF;
+        fh[h].size = ns;
+        return 0;
+    }
     while (n) {
         k = n > 0x7000 ? 0x7000 : n;
         r = fapi_sel(fn, SELOF(p), h, OFFOF(p) + got, k);
@@ -2012,6 +2020,8 @@ void API hmemcpy(void FAR *d, const void FAR *s, DWORD n)
 static DWORD h_rw(WORD fn, WORD h, void FAR *p, DWORD n)
 {
     DWORD got = 0;
+    if (!n)                                     /* 0 Byte: Groesse setzen */
+        return f_rw(fn, h, p, 0) == 0xFFFF ? 0xFFFFFFFFUL : 0;
     while (n) {
         WORD k = hpart(p, p, n), r = f_rw(fn, h, p, k);
         if (r == 0xFFFF)

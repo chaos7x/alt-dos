@@ -898,9 +898,22 @@ des Nutzers, nur im Scratchpad): fehlten 21 Importe und ein Laderschritt.
   OBM_MNARROW, OBM_COMBO.
 - Klassennamen bis 47 Zeichen (SDM registriert „bosa_sdm_Microsoft Word
   6.0“).
-Word zeigt damit sein Hauptfenster mit Menüleiste (QEMU); danach meldet ein
-SDM-Dialog „Nicht ausreichender Arbeitsspeicher …“ (zu breit gezeichnet) –
-nächster Punkt.
+Word zeigte damit sein Hauptfenster mit Menüleiste; danach meldete ein
+SDM-Dialog „Nicht ausreichender Arbeitsspeicher …“. Ursache: Word legt sein
+Dokumentfenster an (Kindfenster, aber nicht in einem MDICLIENT), benennt in
+dessen Systemmenü „Wechseln zu…“ (SC_TASKLIST F130h) um und zerstört das
+Fenster, wenn der Punkt fehlt. Jetzt: Systemmenü wie Windows 3.1 mit
+„Wechseln zu… Strg+Esc“ (startet TASKMAN.EXE), das MDI-Systemmenü nur für
+Kinder eines MDICLIENT. Dabei auch: `_lwrite`/`_hwrite`/INT 21h 40h mit 0
+Byte setzen die Dateigröße auf die Stelle (wie DOS; Word verlängert so seine
+Hilfsdatei), Bitmaps über 64 KB (4 Ebenen) je Ebene in einem eigenen
+Segment (`bpl`, `bps_sel`; CreateCompatibleBitmap in Bildschirmgröße
+scheiterte). Gefunden mit der Spur (GUITRACE=2) und Meldungen in
+ModifyMenu: Word wandelt in einer Schleife alle Trennstriche (Kennung 0)
+um, bis ModifyMenu scheitert – diese Fehlschläge sind normal.
+Word 6 läuft damit bis zum leeren Dokument („Dokument1“, Lineal,
+Symbolleisten, Statuszeile; QEMU). Offen: Tippen kommt nicht im Dokument
+an, Reste des Tipp-Dialogs in der Formatleiste.
 Excel 5 läuft mit demselben Stand bis zum leeren Arbeitsblatt („Mappe1“,
 Gitter, Blattregister, Arial 10, „Bereit“; QEMU) – Startbild-Salat,
 Warnung in der Statuszeile und AX=45BFh sind weg (Handle-Kopie und

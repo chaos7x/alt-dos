@@ -1278,6 +1278,26 @@ static struct bmp *bptr(HGDIOBJ o)
         return 0;
     return &bm[(WORD)g->color];
 }
+/* grosse Bitmaps (ueber 64 KB, z. B. ein Puffer in Bildschirmgroesse wie
+   bei Word 6): je Ebene ein eigenes Segment, used = 2, Selektoren in
+   bps_sel (4 Worte je Bitmap); sel = Ebene 0 */
+static WORD bps_sel;
+#define BPS(i)  ((WORD FAR *)MKFP(bps_sel, (WORD)(i) * 8))
+static BYTE FAR *bpl(struct bmp *b, WORD p)
+{
+    if (b->used == 2)
+        return MKFP(BPS(b - bm)[p], 0);
+    return MKFP(b->sel, p * b->pitch * b->h);
+}
+static void bm_segfree(struct bmp *b)
+{
+    WORD p;
+    if (b->used == 2)
+        for (p = 0; p < 4; p++)
+            seg_del(BPS(b - bm)[p]);
+    else
+        seg_del(b->sel);
+}
 static HGDIOBJ bm_new(WORD w, WORD h, BYTE np)
 {
     WORD i, pitch;
@@ -1289,24 +1309,46 @@ static HGDIOBJ bm_new(WORD w, WORD h, BYTE np)
         np = NPC;
     pitch = np == 8 ? (w + 1) & ~1 : ((w + 15) >> 4) << 1;
     sz = (unsigned long)pitch * h * (np == 8 ? 1 : np);
-    if (sz > 0xFFF0UL)
+    if (sz > 0xFFF0UL && (np != 4 || sz / 4 > 0xFFF0UL))
         return 0;
     for (i = 0; i < NBM && bm[i].used; i++)
         ;
     if (i == NBM)
         return 0;
     bmgen++;
-    bm[i].sel = seg_new((WORD)sz);
-    if (!bm[i].sel)
-        return 0;
-    fmemset(MKFP(bm[i].sel, 0), 0, (WORD)sz);
+    bm[i].used = 1;
+    if (sz > 0xFFF0UL) {                        /* Ebenen einzeln       */
+        WORD p, k;
+        if (!bps_sel && !(bps_sel = seg_new(NBM * 8)))
+            goto fail;
+        sz /= 4;
+        for (p = 0; p < 4; p++) {
+            BPS(i)[p] = seg_new((WORD)sz);
+            if (!BPS(i)[p]) {
+                for (k = 0; k < p; k++)
+                    seg_del(BPS(i)[k]);
+                goto fail;
+            }
+            fmemset(MKFP(BPS(i)[p], 0), 0, (WORD)sz);
+        }
+        bm[i].used = 2;
+        bm[i].sel = BPS(i)[0];
+    } else {
+        bm[i].sel = seg_new((WORD)sz);
+        if (!bm[i].sel)
+            goto fail;
+        fmemset(MKFP(bm[i].sel, 0), 0, (WORD)sz);
+    }
+    bm[i].np = np; bm[i].w = w; bm[i].h = h; bm[i].pitch = pitch;
     o = onew(OB_BITMAP, 0, 0, i);
     if (!o) {
-        seg_del(bm[i].sel);
-        return 0;
+        bm_segfree(&bm[i]);
+        goto fail;
     }
-    bm[i].used = 1; bm[i].np = np; bm[i].w = w; bm[i].h = h; bm[i].pitch = pitch;
     return o;
+fail:
+    bm[i].used = 0;
+    return 0;
 }
 
 /* ---- Geraetekontexte ---------------------------------------------- */
@@ -1403,7 +1445,7 @@ static void tgt(struct dcs *d)
     }
     bmgen++;                            /* Bitmap wird Ziel: Symbolspeicher alt */
     for (p = 0; p < 4; p++)
-        tb[p] = MKFP(b->sel, (WORD)(p < b->np && b->np != 8 ? p : 0) * b->pitch * b->h);
+        tb[p] = bpl(b, p < b->np && b->np != 8 ? p : 0);
     tpitch = b->pitch; tw = b->w; th = b->h; tnp = b->np; tscr = 0;
 }
 static void dc_memclip(struct dcs *d)
@@ -1614,7 +1656,7 @@ BOOL API DeleteObject(HGDIOBJ o)
         return 0;
     if (g->type == OB_BITMAP) {
         struct bmp *b = &bm[(WORD)g->color];
-        seg_del(b->sel);
+        bm_segfree(b);
         b->used = 0;
     }
     if (g->type == OB_RGN)
@@ -2611,7 +2653,7 @@ static void bm_setbits(struct bmp *b, BYTE bpp, const BYTE FAR *bits)
                     continue;
                 }
                 for (p = 0; p < b->np; p++) {
-                    BYTE FAR *q = MKFP(b->sel, p * b->pitch * b->h + y * b->pitch + (x >> 3));
+                    BYTE FAR *q = (bpl(b, p) + y * b->pitch + (x >> 3));
                     BYTE on = b->np == 1 ? monob[c] : (c >> p) & 1;
                     if (on) *q |= 0x80 >> (x & 7); else *q &= ~(0x80 >> (x & 7));
                 }
@@ -2656,7 +2698,7 @@ void gdi_bm4(HBITMAP o, BYTE FAR *dst, WORD lp)
                 c = i16[*(BYTE FAR *)MKFP(b->sel, y * b->pitch + x)];
             else
             for (p = 0; p < b->np; p++)
-                if (*(BYTE FAR *)MKFP(b->sel, p * b->pitch * b->h + y * b->pitch + (x >> 3))
+                if (*(BYTE FAR *)(bpl(b, p) + y * b->pitch + (x >> 3))
                     & (0x80 >> (x & 7)))
                     c |= 1 << p;
             if (b->np == 1 && c)
@@ -3058,7 +3100,7 @@ static BYTE FAR *icc_get(struct bmp *a, struct bmp *c, short s)
         ic_align((const BYTE FAR *)MKFP(a->sel, sy * a->pitch), a->pitch, -s,
                  base + sy * 12, nbf);
         for (p = 0; p < 4; p++)
-            ic_align((const BYTE FAR *)MKFP(c->sel, (WORD)p * c->pitch * c->h + sy * c->pitch),
+            ic_align((const BYTE FAR *)(bpl(c, p) + sy * c->pitch),
                      c->pitch, -s, base + ((p + 1) * IC_ROWS + sy) * 12, nbf);
     }
     h[k].a = a->sel; h[k].c = c->sel; h[k].gen = bmgen; h[k].s = (BYTE)s; h[k].ok = 1;
@@ -3112,7 +3154,7 @@ int gdi_icon(HDC hd, short x, short y, HGDIOBJ abm, HGDIOBJ xbm)
                     ic_align((const BYTE FAR *)MKFP(a->sel, sy * a->pitch), a->pitch, pos,
                              IC_BUF(0, yy - y0), nb);
                     for (p = 0; p < 4; p++)
-                        ic_align((const BYTE FAR *)MKFP(c->sel, (WORD)p * c->pitch * c->h + sy * c->pitch),
+                        ic_align((const BYTE FAR *)(bpl(c, p) + sy * c->pitch),
                                  c->pitch, pos, IC_BUF(p + 1, yy - y0), nb);
                 }
             for (p = 0; p < 4; p++) {
@@ -3183,7 +3225,7 @@ HBITMAP gdi_dib(WORD w, WORD h, WORD bpp, const BYTE FAR *map,
             if (b->np == 4 && c > 15)
                 c = i16[c];
             for (p = 0; p < b->np; p++) {
-                BYTE FAR *q = MKFP(b->sel, p * b->pitch * b->h + y * b->pitch + (x >> 3));
+                BYTE FAR *q = (bpl(b, p) + y * b->pitch + (x >> 3));
                 BYTE on = b->np == 1 ? monob[c] : (c >> p) & 1;
                 if (on) *q |= 0x80 >> (x & 7); else *q &= ~(0x80 >> (x & 7));
             }

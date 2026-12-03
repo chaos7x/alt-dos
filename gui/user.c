@@ -109,6 +109,7 @@ static BYTE sc(WORD i) { return rgb2c(GetSysColor_c(i)); }
 #define SC_MINIMIZE     0xF020
 #define SC_MAXIMIZE     0xF030
 #define SC_NEXTWINDOW   0xF040
+#define SC_TASKLIST     0xF130
 #define SC_RESTORE      0xF120
 #define ICW             72      /* Fenster als Symbol            */
 #define ICH             52
@@ -2340,7 +2341,12 @@ short API GetSystemMetrics(short i)
 BOOL API EnableMenuItem(HMENU h, WORD id, WORD fl);
 static void sys_fill(struct wnd *w, HMENU m, int upd)
 {
-    short mdi = (w->style & WS_CHILD) != 0;
+    /* MDI-Menue (Strg+F4, Naechstes) nur fuer Kinder eines MDICLIENT; andere
+       Kindfenster haben wie bei Windows das volle Systemmenue mit "Wechseln
+       zu" - Word 6 benennt es in seinem Dokumentfenster um und haelt das
+       Fehlen fuer Speichermangel */
+    struct wnd *pw = (w->style & WS_CHILD) ? wptr(w->parent) : 0;
+    short mdi = pw && pw->cls == 8;             /* cl[7] = MDICLIENT    */
     WORD r = (w->style & (WS_MINIMIZE | WS_MAXIMIZE)) ? 0 : 1;
     WORD n = (w->style & WS_MINIMIZEBOX) && !(w->style & WS_MINIMIZE) ? 0 : 1;
     WORD x = (w->style & WS_MAXIMIZEBOX) && !(w->style & WS_MAXIMIZE) ? 0 : 1;
@@ -2357,10 +2363,11 @@ static void sys_fill(struct wnd *w, HMENU m, int upd)
     AppendMenu(m, x, SC_MAXIMIZE, "Ma&ximieren");
     AppendMenu(m, 0x800, 0, 0);
     AppendMenu(m, 0, SC_CLOSE, mdi ? "S&chlie\xDF" "en\tStrg+F4" : "S&chlie\xDF" "en\tAlt+F4");
-    if (mdi) {
-        AppendMenu(m, 0x800, 0, 0);
+    AppendMenu(m, 0x800, 0, 0);
+    if (mdi)
         AppendMenu(m, 0, SC_NEXTWINDOW, "&N\xE4" "chstes\tStrg+F6");
-    }
+    else                                        /* wie Windows 3.1; Word 6 */
+        AppendMenu(m, 0, SC_TASKLIST, "&Wechseln zu...\tStrg+Esc");  /* benennt es um */
 }
 
 /* Systemmenue (Klick aufs Systemfeld, Alt+Leertaste): wie Windows 3.1,
@@ -2407,6 +2414,7 @@ static void sys_menu(HWND h, int mouse)
 DWORD API SetBkColor(HDC h, DWORD c);
 DWORD API SetTextColor(HDC h, DWORD c);
 HGDIOBJ API GetStockObject(short i);
+WORD API WinExec(LPCSTR cmd, WORD show);
 LONG API DefWindowProc(HWND h, WORD m, WORD wp, DWORD lp)
 {
     struct wnd *w = wptr(h);
@@ -2444,6 +2452,8 @@ LONG API DefWindowProc(HWND h, WORD m, WORD wp, DWORD lp)
             ShowWindow(h, 3);
         else if ((wp & 0xFFF0) == SC_RESTORE)
             ShowWindow(h, 9);
+        else if ((wp & 0xFFF0) == SC_TASKLIST)  /* wie Windows: TASKMAN.EXE */
+            WinExec("TASKMAN.EXE", 1);
         else if ((wp & 0xFFF0) == SC_MOUSEMENU) {
             short ht = hittest(w, LOWORD(lp), HIWORD(lp));
             if (ht == HTSYSMENU || (ht == HTCAPTION && (w->style & WS_MINIMIZE)))
