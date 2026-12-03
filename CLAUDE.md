@@ -2704,7 +2704,7 @@ unlesbare FAT 1), der Rest war schon gelöst oder passte nicht.
   mit TrueType und co.“): .FOT/AddFontResource/CreateScalableFontResource,
   VER GetFileResource/VerQueryValue, COMMDLG-Hook wie Windows, Fenstertexte
   bis 255 – Stand „Schriftressourcen und Schriftarten-Bereich“ in
-  `docs/GUI-WIN16.md`; offen: Liste in „Schriftarten hinzufügen“. Testumgebung
+  `docs/GUI-WIN16.md`; Liste in „Schriftarten hinzufügen“ geht (WM_ENTERIDLE im Dialog, GDI.467 UnicodeToAnsi). Testumgebung
   `/tmp/claude-0/ct` (xrun.sh mit `m:x,y` Maus, `c`/`cc` Klick/Doppelklick;
   F11 = Vollspur an/aus). Wine-20020228 (X11-Lizenz) liegt als Vorlage unter
   /tmp/claude-0/wine02/src; Herkunft je Übernahme im Code vermerkt.

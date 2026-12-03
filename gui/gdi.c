@@ -3604,6 +3604,38 @@ BOOL API RectInRegion(WORD rgn, const RECT FAR *q)
         return 0;
     return q->left < bx.right && q->right > bx.left && q->top < bx.bottom && q->bottom > bx.top;
 }
+/* UnicodeToAnsi (GDI.467, nicht dokumentiert): MAIN.CPL wandelt damit
+   die Namen aus der name-Tabelle von TrueType-Dateien (Plattform 3,
+   UCS-2) für die Liste in "Schriftarten hinzufügen". Bis zur Null, ein
+   Wort zur Zeit; die Tabelle ist big-endian, ein Aufrufer kann aber auch
+   schon gedrehte Wörter geben - erkannt am ersten Zeichen (oberes Byte 0).
+   Zeichen über 255 aus Windows-1252 (80h-9Fh), sonst '?'. Rückgabe: Länge. */
+int API UnicodeToAnsi(const BYTE FAR *src, char FAR *dst)
+{
+    static const WORD w1252[] = {
+        0x20AC, 0x80, 0x201A, 0x82, 0x0192, 0x83, 0x201E, 0x84, 0x2026, 0x85,
+        0x2020, 0x86, 0x2021, 0x87, 0x02C6, 0x88, 0x2030, 0x89, 0x0160, 0x8A,
+        0x2039, 0x8B, 0x0152, 0x8C, 0x017D, 0x8E, 0x2018, 0x91, 0x2019, 0x92,
+        0x201C, 0x93, 0x201D, 0x94, 0x2022, 0x95, 0x2013, 0x96, 0x2014, 0x97,
+        0x02DC, 0x98, 0x2122, 0x99, 0x0161, 0x9A, 0x203A, 0x9B, 0x0153, 0x9C,
+        0x017E, 0x9E, 0x0178, 0x9F, 0
+    };
+    int be = src[0] == 0 && src[1] != 0, n = 0, k;
+    WORD c;
+    for (;; src += 2) {
+        c = be ? (src[0] << 8) | src[1] : src[0] | (src[1] << 8);
+        if (!c || n >= 255)
+            break;
+        if (c > 0xFF) {
+            for (k = 0; w1252[k] && w1252[k] != c; k += 2)
+                ;
+            c = w1252[k] ? w1252[k + 1] : '?';
+        }
+        dst[n++] = (char)c;
+    }
+    dst[n] = 0;
+    return n;
+}
 BOOL API PaintRgn(HDC h, WORD rgn)
 {
     struct dcs *d = dptr(h);

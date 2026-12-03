@@ -839,12 +839,17 @@ unverändert):
   ohne `CACHE=…,0` geht beim harten Beenden von QEMU das Ende von GUI.LOG
   verloren.
 
-Offen: „Schriftarten hinzufügen“ in MAIN.CPL füllt seine Liste nicht – der
-Suchlauf („Sucht nach Schriftartennamen“) startet nie, auch nicht mit dem
-echten COMMDLG.DLL der CD unter unserer GUI (Testbau). Der Auslöser liegt
-also nicht im Dateidialog; unbekannt. Installieren geht deshalb bisher nur
-über WIN.INI `[fonts]` oder Programme, die CreateScalableFontResource/
-AddFontResource selbst rufen.
+„Schriftarten hinzufügen“ in MAIN.CPL (03.12.2026): die Liste blieb leer,
+weil der Dialog kein WM_ENTERIDLE schickte – MAIN.CPL sucht die
+Schriftartennamen genau dort („Sucht nach Schriftartennamen“). dlg.c
+`dlg_run` schickt es jetzt wie Windows dem Besitzer, sobald die Schlange
+leer ist (einmal je Leerlauf, nicht bei DS_NOIDLEMSG). Danach fehlte GDI.467
+`UnicodeToAnsi` (nicht dokumentiert, MAIN.CPL wandelt die UCS-2-Namen der
+name-Tabelle damit; Parameter Quelle, Ziel; big-endian am ersten Zeichen
+erkannt, 80h–9Fh nach Windows-1252). Der Lader nennt fehlende Importe im
+GUI.LOG (Modul + Ordinalzahl hex, z. B. `GDI01D3`). In QEMU: Liste in
+C:\WINDOWS\SYSTEM zeigt alle Schriften („Arial (TrueType)“, „Courier 10,12,15
+(VGA res)“ …), im leeren C:\WINDOWS „Es wurden keine Schriftarten gefunden“.
 
 ### Stand: Datei-Manager (26.11.2026)
 

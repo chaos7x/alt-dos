@@ -45,6 +45,8 @@
 #define WS_TABSTOP      0x00010000UL
 #define DS_SETFONT      0x0040
 #define DS_MODALFRAME   0x0080
+#define DS_NOIDLEMSG    0x0100
+#define WM_ENTERIDLE    0x0121
 
 #define DLGC_WANTARROWS 0x0001
 #define DLGC_WANTTAB    0x0002
@@ -494,6 +496,7 @@ short dlg_run(HWND h, HWND owner)
     struct dlg *d = dptr_(h);
     struct wnd *ow = wptr(owner);
     short r;
+    int idle = 0;
     if (!d)
         return -1;
     if (ow)
@@ -505,10 +508,21 @@ short dlg_run(HWND h, HWND owner)
     }
     while (!d->ended && wptr(h)) {
         if (cur_task >= 0) {
+            /* wie Windows: wird die Schlange leer, einmal WM_ENTERIDLE
+               (MSGF_DIALOGBOX, lParam = Dialog) an den Besitzer, ausser
+               mit DS_NOIDLEMSG - MAIN.CPL sucht darin die Schriftarten
+               fuer "Schriftarten hinzufuegen" */
+            if (!idle && ow && !(wptr(h)->style & DS_NOIDLEMSG)
+                && !user_get_msg(&msg, 0, 0, 0, 0, 0)) {
+                idle = 1;
+                send_msg(owner, WM_ENTERIDLE, 0, MAKELONG(h, 0));
+                continue;
+            }
             if (!user_get_msg(&msg, 0, 0, 0, 1, 1)) {
                 PostQuitMessage(msg.wParam);
                 break;
             }
+            idle = 0;
             if (!IsDialogMessage(h, &msg)) {
                 TranslateMessage(&msg);
                 DispatchMessage(&msg);
