@@ -2743,7 +2743,16 @@ unlesbare FAT 1), der Rest war schon gelöst oder passte nicht.
   WINFILE, NOTEPAD, CLOCK, CALC (vorher PROGRAMM, DATEIEN, NOTIZEN, UHR,
   RECHNER), Quellen `apps/task_progman.c` usw.; INI-Namen bleiben, alte
   Einträge setzt PROGMAN um; Titel deutsch, kein Microsoft-Produktname
-  (`docs/GUI-NATIV.md` „Programme starten“). Rückport nach 5.x offen. Geprüft in QEMU mit `\DEMO\GTEST.EXE` (Testskript
+  (`docs/GUI-NATIV.md` „Programme starten“). Rückport nach 5.x offen. Textsitzungen im Fenster (Wunsch des Nutzers, 03.12.2026: „Dos-Box und
+  die Eingabeaufforderung gibt es nur im Vollbild“): `CONHOST.EXE`
+  (`apps/task_conhost.c`), Kernel `kfg` (Sitzung mit den Tasten, `vio_fg()`
+  liefert sie; `fg` nur noch Bildschirm), `EXEC_WINDOW`, FAPI 6Fh
+  `FAPI_VIOWIN`, Alt+Eingabe, Grafik -> Vollbild, GDI OEM_FIXED_FONT; GUI
+  startet Text-/DOS-Programme über CONHOST. Stand und Grenzen in
+  `docs/GUI-NATIV.md` „Textsitzungen im Fenster“; geprüft QEMU + 86Box
+  386DX/40 16 MB (Test /tmp/claude-0/86b/conw.sh VM). Lehre: eine neue
+  Sitzung erbte die NUL-Handles eines losgelösten Aufrufers – task_create
+  gibt ihr jetzt die Konsole. 5.x: offen (dort kein `kfg`). Geprüft in QEMU mit `\DEMO\GTEST.EXE` (Testskript
   /tmp/claude-0/gn/run.sh "Befehl" Wartezeit [k:taste w:s s]).
   Shell „Programme“ erledigt (`apps/task_progman.c`, Abschnitt in
   `docs/GUI-NATIV.md`); Symbole `tools/mkicons.py` -> \DOS\GUI (build.sh
