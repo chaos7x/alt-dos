@@ -3005,15 +3005,20 @@ static const char *mbt[] = { "OK", "Abbrechen", "Abbruch", "Wiederholen", "Ignor
 
 /* Zeilen wie Windows an Wortgrenzen umbrechen, damit das Fenster auf
    den Bildschirm passt (Write meldet einen Satz ueber 90 Zeichen) */
-static char mb_txt[1024];
+#define MB_TXTN 1024
+static WORD mb_sel;                     /* Puffer, eigenes Segment (DGROUP voll) */
 static LPCSTR mb_wrap(LPCSTR t)
 {
     WORD i = 0, col = 0, sp = 0xFFFF, lim = (SCR_W - 60) / FONT_W;
+    char FAR *o;
     if (!t)
         return "";
-    for (; *t && i < sizeof(mb_txt) - 1; t++) {
+    if (!mb_sel && (mb_sel = seg_new(MB_TXTN)) == 0)
+        return t;                       /* ohne Umbruch                  */
+    o = (char FAR *)MKFP(mb_sel, 0);
+    for (; *t && i < MB_TXTN - 1; t++) {
         char c = *t;
-        mb_txt[i] = c;
+        o[i] = c;
         if (c == '\n') {
             col = 0;
             sp = 0xFFFF;
@@ -3021,15 +3026,15 @@ static LPCSTR mb_wrap(LPCSTR t)
             if (c == ' ')
                 sp = i;
             if (++col > lim && sp != 0xFFFF) {
-                mb_txt[sp] = '\n';
+                o[sp] = '\n';
                 col = i - sp;
                 sp = 0xFFFF;
             }
         }
         i++;
     }
-    mb_txt[i] = 0;
-    return mb_txt;
+    o[i] = 0;
+    return o;
 }
 short API MessageBox(HWND owner, LPCSTR text, LPCSTR cap, WORD type)
 {

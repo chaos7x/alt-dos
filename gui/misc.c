@@ -182,16 +182,22 @@ short API wvsprintf(LPSTR out, LPCSTR fmt, const BYTE FAR *args)
 
 /* ---- USER: registrierte Nachrichten (C000h..) ---- */
 #define NRMSG 16
-static char rmsg[NRMSG][32];
+static WORD rmsg_sel;                   /* Namen [NRMSG][32], eigenes Segment */
+#define RMSG(i) ((char FAR *)MKFP(rmsg_sel, (i) * 32))
 WORD API RegisterWindowMessage(LPCSTR name)
 {
     short i;
-    for (i = 0; i < NRMSG && rmsg[i][0]; i++)
-        if (!fstricmp(rmsg[i], name))
+    if (!rmsg_sel) {                    /* DGROUP ist voll: erst bei Bedarf */
+        if ((rmsg_sel = seg_new(NRMSG * 32)) == 0)
+            return 0;
+        fmemset(MKFP(rmsg_sel, 0), 0, NRMSG * 32);
+    }
+    for (i = 0; i < NRMSG && RMSG(i)[0]; i++)
+        if (!fstricmp(RMSG(i), name))
             return 0xC100 + i;
     if (i == NRMSG)
         return 0;
-    fstrncpy(rmsg[i], name, 32);
+    fstrncpy(RMSG(i), name, 32);
     return 0xC100 + i;
 }
 

@@ -565,6 +565,13 @@ auf den letzten Eintrag – `long c = cur == 0xFFFF ? -1 : cur` hat den Typ
 Lehre: im Bedingungsausdruck mit `unsigned`-Zweig `-1L`/`(long)`
 schreiben.
 
+Platz in DGROUP von GUI.EXE (03.12.2026; vorher 16 Byte frei): der
+Umbruchpuffer von MessageBox (`mb_wrap`, 1 KB) und die Namen aus
+RegisterWindowMessage (512 Byte) liegen in Segmenten, die erst beim
+ersten Gebrauch entstehen – danach 1.536 Byte frei. Größte verbleibende
+Posten: Fenstertabelle `ww` (10,6 KB), DC-Tabelle `dcv` (6 KB). QEMU:
+Regression und Öffnen-Dialog gleich.
+
 Sitzungswechsel in 86Box geprüft (asus386, GUI per START neben CMD):
 Rechner offen, Alt+Esc zu CMD, VER, zurück – Bild pixelgleich wie vorher;
 Notizen starten und 0,4 s danach mitten im Zeichnen wegschalten, zurück
