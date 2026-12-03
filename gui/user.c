@@ -894,6 +894,22 @@ static void activate(HWND h)
     }
 }
 
+/* aktives Fenster verschwindet (zerstoert, versteckt): das oberste
+   sichtbare Fenster ohne WS_CHILD wird aktiv (Word 6 versteckt nach dem
+   Tipp-Dialog ein Fenster - danach ging jede Taste ins Leere) */
+static void activate_next(void)
+{
+    struct wnd *b = 0;
+    short i;
+    active = 0;
+    for (i = 0; i < NWND; i++)
+        if (ww[i].used && ww[i].visible && !(ww[i].style & WS_CHILD) &&
+            (!b || ww[i].z > b->z))
+            b = &ww[i];
+    if (b)
+        activate(HW(b - ww));
+}
+
 void user_task_end(int t)
 {
     short i;
@@ -2010,8 +2026,10 @@ BOOL API ShowWindow(HWND h, short cmd)
         if (was) {
             w->visible = 0; win_gen++;
             expose(&w->wr);
-            if (active == h)
-                active = 0;
+            if (focus && wptr(focus) && top_of(wptr(focus)) == w)
+                focus = 0;
+            if (active == h)            /* wie Windows: das naechste      */
+                activate_next();        /* sichtbare Fenster wird aktiv   */
         }
         return was;
     }
@@ -2082,16 +2100,8 @@ BOOL API DestroyWindow(HWND h)          /* selbst gleich verschwindet      */
     prop_drop(h);
     if (capture == h) capture = 0;
     if (focus == h) focus = 0;
-    if (active == h) {
-        struct wnd *b = 0;
-        active = 0;
-        for (i = 0; i < NWND; i++)
-            if (ww[i].used && ww[i].visible && !(ww[i].style & WS_CHILD) &&
-                (!b || ww[i].z > b->z))
-                b = &ww[i];
-        if (b)
-            activate(HW(b - ww));
-    }
+    if (active == h)
+        activate_next();
     return 1;
 }
 
