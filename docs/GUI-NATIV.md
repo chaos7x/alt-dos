@@ -387,6 +387,23 @@ Gemessen (Zeit bis zum fertigen Bild; Streuung zwischen Läufen ±0,1 s):
 | Notizen starten | 1,64 s | 0,67 s | 0,61 s |
 | Notizen schließen | 1,37 s | 0,17 s | 0,08 s |
 
+Nachgezogen für die Freigabe von 6.5 (03.12.2026, Wunsch des Nutzers:
+Programmstart und Schließen): `DestroyWindow` deckt beim Zerstören der
+Kinder nichts mehr einzeln auf (das Elternfenster deckt sein ganzes
+Rechteck ohnehin auf; vorher wurde jedes Steuerelement des Rechners
+einzeln neu gezeichnet), Zeitgeber nur bis zum höchsten belegten Platz
+(`tm_hi`), `rgb2c` erkennt die 16 Grundfarben ohne Rechnung, Textausgabe
+zeichnet je Ausschnitt nur die Zeichen, die hineinragen, Symbole
+(`DrawIcon`) über `gdi_icon` in einem Durchgang (Maske und vier Ebenen
+je Zeile einmal ausgerichtet) statt zwei BitBlt. Gemessen gegen den
+Stand davor (gleicher Messplatz, je ein Lauf, ±0,1 s): Uhr schließen
+0,99 -> 0,39 s, Rechner schließen 0,67 -> 0,51 s, Notizen starten 0,78
+-> 0,71 s, Notizen schließen 0,22 -> 0,20 s, Rechner starten gleich
+(1,37/1,45 s, in der Streuung). Belegte Stichproben beim Schließen des
+Rechners 1.470 -> 902. Übrig beim Schließen: `glyph`, `rfill`,
+Symbole – also das Zeichnen selbst über das Schattenbild; das ist der
+Umbau für 6.6.
+
 Bild punktgenau wie vorher (QEMU, Abfolge mit Rechner, Notizen, Dateien,
 Systeminfo, Fenster anordnen; Cirrus; Windows-3.1-Programme), bis auf die
 drei behobenen Fehler. Offen: Laden eines Programms (~0,25 s), Neuzeichnen

@@ -889,12 +889,16 @@ BOOL post_msg(HWND h, WORD m, WORD wp, DWORD lp)
 /* Zeitgeber */
 #define NTIM 16
 static struct { HWND h; WORD id, ms; int task; DWORD due; DWORD proc; } tm[NTIM];
+static short tm_hi;                     /* hoechster belegter Platz + 1    */
 
 static int timer_due(int t, MSG FAR *out)
 {
     short i;
-    DWORD now = ticks();
-    for (i = 0; i < NTIM; i++)
+    DWORD now;
+    if (!tm_hi)
+        return 0;
+    now = ticks();
+    for (i = 0; i < tm_hi; i++)
         if (tm[i].ms && tm[i].task == t && (long)(now - tm[i].due) >= 0) {
             tm[i].due = now + (tm[i].ms + 9) / 10;
             if (out) {
@@ -936,7 +940,7 @@ int timer_due_peek(int t)
     short i;
     DWORD now = 0;
     BYTE got = 0;
-    for (i = 0; i < NTIM; i++)
+    for (i = 0; i < tm_hi; i++)
         if (tm[i].ms && tm[i].task == t) {
             if (!got) {                 /* Uhr erst bei Bedarf (FAPI)     */
                 now = ticks();
@@ -1847,7 +1851,8 @@ void API UpdateWindow(HWND h)
         send_msg(h, WM_PAINT, 0, 0);
 }
 
-BOOL API DestroyWindow(HWND h)
+static BYTE dw_sub;                     /* > 0: Kinder eines Fensters, das */
+BOOL API DestroyWindow(HWND h)          /* selbst gleich verschwindet      */
 {
     struct wnd *w = wptr(h);
     short i;
@@ -1855,9 +1860,11 @@ BOOL API DestroyWindow(HWND h)
     if (!w)
         return 0;
     send_msg(h, WM_DESTROY, 0, 0);
+    dw_sub++;
     for (i = 0; i < NWND; i++)
         if (ww[i].used && (ww[i].parent == h || ww[i].owner == h))
             DestroyWindow(HW(i));
+    dw_sub--;
     send_msg(h, WM_NCDESTROY, 0, 0);
     if (w->menu && !(w->style & WS_CHILD))
         menu_free(w->menu);
@@ -1867,10 +1874,10 @@ BOOL API DestroyWindow(HWND h)
             gdi_save(&sb_r, 1, sb_sel);
             sb_sel = 0;
             sb_h = 0;
-        } else
-            expose(&w->wr);
-    }
-    if (sb_h == h)
+        } else if (!dw_sub || !(w->style & WS_CHILD))
+            expose(&w->wr);             /* Kinder deckt das Elternfenster */
+    }                                   /* mit auf (je Kind war es ein    */
+    if (sb_h == h)                      /* Lauf ueber alle Fenster)       */
         sb_drop();
     w->used = 0;
     if (capture == h) capture = 0;
@@ -2704,6 +2711,8 @@ WORD API SetTimer(HWND h, WORD id, WORD ms, DWORD proc)
     tm[f].h = h; tm[f].id = h ? id : (WORD)(f + 1); tm[f].ms = ms;
     tm[f].task = cur_task; tm[f].proc = proc;
     tm[f].due = ticks() + (ms + 9) / 10;
+    if (f >= tm_hi)
+        tm_hi = f + 1;
     return tm[f].id ? tm[f].id : 1;
 }
 BOOL API KillTimer(HWND h, WORD id)
@@ -2712,6 +2721,8 @@ BOOL API KillTimer(HWND h, WORD id)
     for (i = 0; i < NTIM; i++)
         if (tm[i].ms && tm[i].h == h && tm[i].id == id) {
             tm[i].ms = 0;
+            while (tm_hi && !tm[tm_hi - 1].ms)
+                tm_hi--;
             return 1;
         }
     return 0;

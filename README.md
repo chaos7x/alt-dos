@@ -1,4 +1,4 @@
-# alt-dos – AT-DOS 6.5 zur Prüfung (Zweig `6.5`, Testfassung `test-6.5`, mit der Oberfläche GUI und eigenen Programmen; freigegeben: 6.4 auf `6.4` ohne Oberfläche, 6.3 auf `6.3`, 6.2 auf `6.2`, 6.1 auf `6.1`, 6.0 auf `6.0`, 286-Linie 5.4 auf `5.4`, 5.5 im Test auf `5.5`): Netzwerk mit TCP/IP und IPv6, Firewall, WGET, FTP, TELNET, SNTP, Karten NE2000/RTL8139/PCnet/e1000, Sperren je Laufwerk auch für CD-Dateisysteme, acht Loop-Laufwerke
+# alt-dos – AT-DOS 6.5 freigegeben (Zweig `6.5`, Release `v6.5`, mit der Oberfläche GUI und eigenen Programmen; Weiterarbeit auf `main` für 6.6; ebenso freigegeben: 6.4 auf `6.4` ohne Oberfläche, 6.3 auf `6.3`, 6.2 auf `6.2`, 6.1 auf `6.1`, 6.0 auf `6.0`, 286-Linie 5.4 auf `5.4`, 5.5 im Test auf `5.5`): Netzwerk mit TCP/IP und IPv6, Firewall, WGET, FTP, TELNET, SNTP, Karten NE2000/RTL8139/PCnet/e1000, Sperren je Laufwerk auch für CD-Dateisysteme, acht Loop-Laufwerke
 
 **AT-DOS** ist ein Hobby-Betriebssystem aus einer alternativen Zeitlinie.
 1986 zeigte Microsoft mit dem „Multitasking-DOS 4.0“ einen eigenen Weg zu
@@ -30,8 +30,8 @@ Geschrieben in C (Open Watcom) und Assembler (NASM), Lizenz
 **GPL-2.0-or-later**. „AT“ steht doppelt: für die Rechnerklasse, die es
 voraussetzt, und für die Alternative – wie bei DR-DOS und PC-DOS.
 
-Zweige: `main` = Weiterarbeit, `6.5` = Stand zur Prüfung vor der Freigabe
-(CI baut die Testfassung `test-6.5` mit der Oberfläche), `6.4` = freigegebener
+Zweige: `main` = Weiterarbeit (6.6), `6.5` = freigegebener Stand mit der
+Oberfläche (ein Push baut das Release `v6.5`), `6.4` = freigegebener
 Stand ohne die Oberfläche (ein Push baut das Release `v6.4`), `6.3`/`6.2`/`6.1`/`6.0` = freigegebene 386-Fassungen (ein
 Push baut das jeweilige Release), `5.x` = Weiterarbeit
 der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).

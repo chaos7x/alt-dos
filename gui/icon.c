@@ -34,6 +34,7 @@ WORD API CreateIcon(WORD hinst, short w, short h, BYTE planes, BYTE bpp,
 static struct icn { BYTE used; HBITMAP xb, ab; WORD w, h, sel; } ic[NICON];
 static BYTE imap[256];
 void gdi_bm4(HBITMAP o, BYTE FAR *dst, WORD lp);
+int gdi_icon(HDC hd, short x, short y, HGDIOBJ abm, HGDIOBJ xbm);
 DWORD API GetBitmapBits(HBITMAP o, DWORD n, void FAR *bits);
 
 static struct icn *iptr(WORD h)
@@ -212,6 +213,8 @@ BOOL API DrawIcon(HDC hdc, short x, short y, WORD h)
     DWORD tc, bc;
     if (!c)
         return 0;
+    if (gdi_icon(hdc, x, y, c->ab, c->xb))
+        return 1;
     if (!mdc && !(mdc = CreateCompatibleDC(0)))
         return 0;
     tc = SetTextColor(hdc, 0);                  /* einfarbig: 0 schwarz, */
