@@ -508,8 +508,8 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
         hmem = GuiCreateWindow(0, "STATIC", "M", WS_CHILD | SS_CENTER,
                                8, 34, 24, 16, h, 2, 0);
         for (i = 0; i < NB; i++)
-            GuiCreateWindow(0, "BUTTON", lab[i], WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
-                            8 + (i % 5) * 50, 54 + (i / 5) * 32, 46, 28, h, 100 + i, 0);
+            GuiCreateChild("BUTTON", lab[i], WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+                           8 + (i % 5) * 50, 54 + (i / 5) * 32, 46, 28, h, 100 + i);
         return 0;
     case WM_COMMAND:
         if (wp >= 100 && wp < 100 + NB) {

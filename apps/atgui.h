@@ -339,6 +339,8 @@ void  GuiAnsiToOem(const char *s, char *d);
 /* ---- Fenster --------------------------------------------------------- */
 WORD  GuiRegisterClass(const char *name, GUIPROC proc, WORD style,
                        HBRUSH bg, HICON icon, WORD cbwnd);
+void  GuiCreateChild(const char *cls, const char *title, DWORD style,
+                     short x, short y, short cx, short cy, HWND parent, WORD id);
 HWND  GuiCreateWindow(DWORD ex, const char *cls, const char *title, DWORD style,
                       short x, short y, short cx, short cy, HWND parent,
                       WORD menu_or_id, DWORD param);

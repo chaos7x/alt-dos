@@ -405,6 +405,17 @@ HWND GuiCreateWindow(DWORD ex, const char *cls, const char *title, DWORD style,
     gl(param);
     return RW();
 }
+/* Kindfenster ohne Rueckgabe im Buendel (viele Knoepfe: ein Umlauf statt
+   einer je Fenster); das Handle holt GuiGetDlgItem bei Bedarf */
+void GuiCreateChild(const char *cls, const char *title, DWORD style,
+                    short x, short y, short cx, short cy, HWND parent, WORD id)
+{
+    BATCH(CreateWindowEx);
+    gl(0); gstr(cls); gstr(title ? title : ""); gl(style);
+    gw(x); gw(y); gw(cx); gw(cy); gw(parent); gw(id); gw(hinst);
+    gl(0);
+    gv();
+}
 BOOL GuiDestroyWindow(HWND h) { CALL(DestroyWindow); gw(h); return RW(); }
 BOOL GuiShowWindow(HWND h, short c) { CALL(ShowWindow); gw(h); gw(c); return RW(); }
 void GuiUpdateWindow(HWND h) { BATCH(UpdateWindow); gw(h); gv(); }
