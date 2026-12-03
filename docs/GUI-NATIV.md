@@ -493,6 +493,19 @@ Posten):
   In 86Box ohne messbaren Unterschied (Streuung ±0,05 s), im Profil
   weniger Suchen.
 
+Warten beim Schließen untersucht (03.12.2026): eine Zeitspur im GUI.LOG
+(Taste, Fernaufrufe, DestroyWindow, Programmende, Füllflächen, Symbole –
+vorübergehend, nicht eingecheckt) zeigt kein Warten auf den Takt: Rechner
+ist 10 ms nach der Taste zerstört, nach 60–80 ms beendet, danach zeichnet
+die Shell drei Fenster neu (Hintergrund 2 × 32.000 Bildpunkte, Symbole);
+fertig nach 90–280 ms Gastzeit je Lauf. 86Box läuft dabei nur mit etwa
+einem Drittel der Echtzeit – die scheinbare Leerlaufphase im Profil war
+die Verschiebung zwischen Gastzeit und Uhr. Im Zeitraum mit Zeichnen
+rechnet zu ~70 % die GUI selbst, ~30 % der Kernel (FAPI-Aufrufe, Wechsel
+zwischen GUI und Programm). Der Abstand zu Windows 3.1 ist also Rechen-
+arbeit beim Zeichnen, kein Warten; Messwerte von „Rechner schließen“
+streuen in 86Box zwischen 0,08 und 0,5 s.
+
 Sitzungswechsel in 86Box geprüft (asus386, GUI per START neben CMD):
 Rechner offen, Alt+Esc zu CMD, VER, zurück – Bild pixelgleich wie vorher;
 Notizen starten und 0,4 s danach mitten im Zeichnen wegschalten, zurück
