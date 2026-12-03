@@ -2113,8 +2113,8 @@ HDC API BeginPaint(HWND h, void FAR *pv)
     }
     /* das Elternfenster zeichnet ueber seine Kinder (kein Ausschneiden
        wie ohne WS_CLIPCHILDREN): betroffene Kinder danach neu */
-    if (u.left < u.right) {
-        RECT s = u;
+    if (u.left < u.right && !(w->style & WS_CLIPCHILDREN)) {
+        RECT s = u;                     /* (mit WS_CLIPCHILDREN nicht)    */
         s.left += w->cr.left; s.right += w->cr.left;
         s.top += w->cr.top; s.bottom += w->cr.top;
         inval_kids(w, &s);
@@ -3295,6 +3295,53 @@ BOOL API GetUpdateRect(HWND h, LPRECT r, BOOL erase)
     }
     return 1;
 }
+/* Client-Bereich (r in Client-Koordinaten, 0 = ganz) um dy Zeilen
+   verschieben und nur den frei gewordenen Streifen ungueltig machen ->
+   1. Nur wenn der Bereich ganz sichtbar ist, nichts aussteht (sonst
+   muesste der ungueltige Bereich mitwandern) und keine Kinder darin
+   liegen; sonst 0 - der Aufrufer zeichnet alles neu. */
+int gdi_scroll(short x0, short y0, short x1, short y1, short dy);
+int win_scroll(HWND h, short dy, const RECT FAR *r, int erase)
+{
+    struct wnd *w = wptr(h);
+    struct clip c;
+    RECT s, st;
+    short i, hgt;
+    if (!w || !w->visible || w->need_paint || !dy)
+        return 0;
+    if (r) {
+        rset(&s, w->cr.left + r->left, w->cr.top + r->top,
+             w->cr.left + r->right, w->cr.top + r->bottom);
+        if (s.left < w->cr.left) s.left = w->cr.left;
+        if (s.top < w->cr.top) s.top = w->cr.top;
+        if (s.right > w->cr.right) s.right = w->cr.right;
+        if (s.bottom > w->cr.bottom) s.bottom = w->cr.bottom;
+    } else
+        s = w->cr;
+    hgt = s.bottom - s.top;
+    if (s.left >= s.right || hgt <= 0 || (dy < 0 ? -dy : dy) >= hgt)
+        return 0;
+    clip_window(h, 1, (struct clip FAR *)&c);
+    if (c.n != 1 || c.r[0].left > s.left || c.r[0].top > s.top ||
+        c.r[0].right < s.right || c.r[0].bottom < s.bottom)
+        return 0;
+    for (i = 0; i < NWND; i++)
+        if (ww[i].used && ww[i].visible && (ww[i].style & WS_CHILD) &&
+            ww[i].parent == h && rover(&ww[i].wr, &s))
+            return 0;
+    if (!gdi_scroll(s.left, s.top, s.right, s.bottom, dy))
+        return 0;
+    st = s;                             /* frei gewordener Streifen      */
+    if (dy < 0)
+        st.top = s.bottom + dy;
+    else
+        st.bottom = s.top + dy;
+    st.left -= w->cr.left; st.right -= w->cr.left;
+    st.top -= w->cr.top; st.bottom -= w->cr.top;
+    InvalidateRect(h, &st, erase);
+    return 1;
+}
+
 /* Bits werden nicht verschoben: der ganze Bereich gilt als neu zu
    zeichnen (das Programm malt ihn nach ScrollDC selbst) */
 BOOL API ScrollDC(HDC dc, short dx, short dy, const RECT FAR *scr,

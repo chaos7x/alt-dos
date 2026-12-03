@@ -517,6 +517,26 @@ freigewordenen Bereich beschnitten (`expose`/`inval_kids` mit Rechteck,
 Symbole und Text nur im Clip); das doppelte Füllen kostete wenig, weil
 `dfill` mit Set/Reset billig ist.
 
+Rollen über die Latches (03.12.2026): `gdi_scroll` (gui/gdi.c) verschiebt
+einen Bildschirmbereich senkrecht – volle Bytes im Schreibmodus 1 mit
+`rep movsb` (ein Lese- und ein Schreibzugriff je Byte für alle vier
+Ebenen), Randbytes Ebene für Ebene; nur beim Direktzeichnen, sonst 0.
+`win_scroll` (gui/user.c) nimmt es nur, wenn der Bereich ganz sichtbar
+ist, nichts aussteht (der ungültige Bereich müsste sonst mitwandern) und
+keine Kinder darin liegen, und macht dann nur den frei gewordenen Streifen
+ungültig; sonst zeichnet der Aufrufer alles neu. Benutzer: `ScrollWindow`
+(ohne Clip, nur senkrecht) und EDIT (`update`: Rollen und Bewegen der
+Schreibmarke – Bits verschieben, dazu nur die Zeilen der alten und neuen
+Marke; Text geändert, Markierung sichtbar oder waagerecht gerollt: alles
+neu; `paint` zeichnet nur Zeilen im ungültigen Bereich; Stand des
+letzten Bildes in `ptop`/`pln`/`pfl`). Dabei: `BeginPaint` macht bei
+`WS_CLIPCHILDREN` die Kinder nicht mehr ungültig. Geprüft: QEMU –
+Notizen mit 120 Zeilen (Bild ab/auf, Pfeile am Rand, Strg+Ende/Pos1)
+pixelgleich mit dem Schattenbild (`GUIDIRECT=0`, dort alles neu), die 16
+Regressionsbilder gleich; 86Box asus386 – Endbilder alt gegen neu gleich,
+eine Zeile rollen (Pfeil am unteren Rand) 0,33–0,44 s -> 0,1 s (= Tasten-
+latenz der Messung), Bild ab/auf unverändert ~0,4 s (fast alles neu).
+
 Sitzungswechsel in 86Box geprüft (asus386, GUI per START neben CMD):
 Rechner offen, Alt+Esc zu CMD, VER, zurück – Bild pixelgleich wie vorher;
 Notizen starten und 0,4 s danach mitten im Zeichnen wegschalten, zurück

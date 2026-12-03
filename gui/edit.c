@@ -29,7 +29,11 @@ struct ed {
     WORD  useg, ulen, uc;       /* Rueckgaengig: Kopie, Laenge, Marke     */
     BYTE  ml, wrap, ro, mod, drag, ucan, utyp, pwc;
     WORD  xgoal;
+    WORD  pln, ptop;            /* Zeile der Schreibmarke, erste Zeile beim Zeichnen */
+    BYTE  pfl;                  /* PF_*: Stand des letzten Bildes          */
 };
+#define PF_DIRTY 1              /* Text geaendert: alles neu               */
+#define PF_SEL   2              /* Markierung war zu sehen                 */
 static struct ed ed[NED];
 
 #define ES_CENTER       0x0001
@@ -137,6 +141,7 @@ static void recalc(struct ed *e)
     char FAR *t = T(e);
     WORD FAR *ls = LS(e);
     WORD i = 0, n = 1, col = 0, st = 0, sp = 0xFFFF, vc = cols(e), mw = 0;
+    e->pfl |= PF_DIRTY;
     ls[0] = 0;
     if (!e->ml) {
         e->nl = 1;
@@ -237,6 +242,51 @@ static void redraw(struct ed *e)
         InvalidateRect(e->h, 0, 0);
 }
 
+/* Textbereich (Client-Koordinaten): ganze Zeilen, ohne den Rest unten */
+static void rows_rect(struct ed *e, RECT *r, short k0, short k1)
+{
+    struct wnd *w = wptr(e->h);
+    r->left = 0;
+    r->top = 1 + k0 * FONT_H;
+    r->right = w ? w->cr.right - w->cr.left : 0;
+    r->bottom = 1 + k1 * FONT_H;
+}
+
+/* Nach Rollen (e->ptop -> e->top) bzw. Bewegen der Schreibmarke: nur was sich
+   geaendert hat neu - Bits verschieben (win_scroll), dazu die Zeilen der
+   alten und neuen Schreibmarke. Text, Markierung oder waagerecht
+   anders: alles neu. */
+static void update(struct ed *e, WORD ol, int caret)
+{
+    struct wnd *w = wptr(e->h);
+    static RECT r;                      /* -zu: nicht auf dem Stapel     */
+    short dt = (short)(e->top - e->ptop), rr = rows(e), k;
+    if (!w || !e->ml || (e->pfl & (PF_DIRTY | PF_SEL)) || ol != e->left ||
+        (caret && e->sa != e->sc) || w->need_paint || dt >= rr || -dt >= rr) {
+        redraw(e);
+        return;
+    }
+    if (dt) {
+        rows_rect(e, &r, 0, rr);
+        if (!win_scroll(e->h, -dt * FONT_H, (const RECT FAR *)&r, 0)) {
+            redraw(e);
+            return;
+        }
+    }
+    if (caret) {                        /* alte und neue Schreibmarke    */
+        k = (short)(e->pln - e->top);
+        if (k >= 0 && k < rr) {
+            rows_rect(e, &r, k, k + 1);
+            InvalidateRect(e->h, (const RECT FAR *)&r, 0);
+        }
+        k = (short)(line_of(e, e->sc) - e->top);
+        if (k >= 0 && k < rr) {
+            rows_rect(e, &r, k, k + 1);
+            InvalidateRect(e->h, (const RECT FAR *)&r, 0);
+        }
+    }
+}
+
 static void show_caret(struct ed *e)
 {
     WORD k = line_of(e, e->sc), c = col_of(e, k, e->sc);
@@ -254,7 +304,7 @@ static void show_caret(struct ed *e)
     if (ot != e->top) notify(e, EN_VSCROLL);
     if (ol != e->left) notify(e, EN_HSCROLL);
     sbars(e);
-    redraw(e);
+    update(e, ol, 1);
 }
 
 /* Rueckgaengig: ganze Kopie vor einer Aenderungsfolge */
@@ -510,6 +560,8 @@ static void paint(struct ed *e, struct wnd *w)
     for (k = 0; k < r && e->top + k < e->nl; k++) {
         WORD ln = e->top + k, i = LS(e)[ln], en = line_end(e, ln), c = 0, n = 0, cc = cols(e);
         short y = y0 + k * FONT_H;
+        if (y + FONT_H <= w->cr.top + ps.rc.top || y >= w->cr.top + ps.rc.bottom)
+            continue;                   /* Zeile nicht im neuen Bereich  */
         /* in Spalten aufloesen, ab e->left */
         while (i < en && c < e->left + cc) {
             char ch = e->pwc ? (char)e->pwc : t[i];
@@ -540,6 +592,9 @@ static void paint(struct ed *e, struct wnd *w)
             dc_rawfill(dc, x0 + cx * FONT_W, y0 + cy * FONT_H, x0 + cx * FONT_W + 2,
                        y0 + cy * FONT_H + FONT_H, 0);
     }
+    e->pln = line_of(e, e->sc);
+    e->ptop = e->top;
+    e->pfl = (BYTE)((foc || nohide) && a < b ? PF_SEL : 0);
     EndPaint(e->h, (void FAR *)&ps);
 }
 
@@ -822,7 +877,7 @@ LONG FAR PASCAL edit_proc(HWND h, WORD m, WORD wp, DWORD lp)
         if (nt < 0) nt = 0;
         e->top = (WORD)nt;
         sbars(e);
-        redraw(e);
+        update(e, e->left, 0);          /* Marke wandert mit dem Text     */
         return 0;
     }
     case WM_HSCROLL: {

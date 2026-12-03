@@ -142,8 +142,10 @@ void API ShowCaret(HWND h)
 void API ScrollWindow(HWND h, short dx, short dy, const RECT FAR *r, const RECT FAR *clip)
 {
     WORD i;
-    (void)clip;
+    int win_scroll(HWND h, short dy, const RECT FAR *r, int erase);
     ct_off();
+    if (!dx && !clip && win_scroll(h, dy, r, 1))    /* Bits verschieben */
+        return;
     if (!r)                                     /* nur ohne r: Kinder mit */
         for (i = 0; i < NWND; i++) {
             RECT wr;
