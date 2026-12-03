@@ -613,6 +613,26 @@ struct fapi_timer {
     unsigned long  sem;             /* Systemsemaphore (\SEM\...)        */
     unsigned short ht;              /* Kennung                            */
 };
+#define FAPI_VIOWIN         0x6F    /* Textsitzung im Fenster (6.6, Wirt
+                                       CONHOST in der GUI): BX = VW_*, CX =
+                                       Sitzung (EXEC_WINDOW), DX = Puffer */
+#define VW_INFO             0       /* -> struct fapi_viowin bei DX        */
+#define VW_GETBUF           1       /* -> Selektor auf den Textpuffer      */
+#define VW_FOCUS            2       /* CX | 8000h: Tasten an die Sitzung,
+                                       ohne: an die GUI zurueck            */
+#define VW_FULL             3       /* Sitzung ins Vollbild (Alt+Eingabe) */
+#define VW_FONT             4       /* 8x16-Zeichensatz der Codepage, 4096
+                                       Byte nach DX (CX egal)             */
+struct fapi_viowin {
+    unsigned char  rows, cols;      /* Zeilen des Puffers, 80             */
+    unsigned char  row, col;        /* Cursor                             */
+    unsigned char  hidecur;         /* Cursor aus                         */
+    unsigned char  gfx;             /* Grafikmodus (dann nur im Vollbild)  */
+    unsigned char  focus;           /* Tasten gehen an die Sitzung        */
+    unsigned char  full;            /* Sitzung steht im Vollbild vorn     */
+    unsigned short task;            /* erster Task der Sitzung (Beenden)  */
+    char           title[13];
+};
 struct fapi_thread {
     unsigned short ip, cs;          /* Einsprung; cs 0 = CS des Aufrufers */
     unsigned short sp, ss;          /* Stapel (Ruecksprung auf ihm endet
@@ -1265,6 +1285,9 @@ struct fapi_fsinfo {
 #define EXEC_BG             2       /* diese Sitzung, laeuft nebenher (Pipes) */
 #define EXEC_DETACH         3       /* losgeloest (DETACH): ohne Konsole, Eingabe
                                        NUL, Kbd/Mou -> FAPI_ERR_NOCON; Kinder erben */
+#define EXEC_WINDOW         4       /* eigene Sitzung im Fenster (6.6): nicht
+                                       nach vorn, Tasten ueber FAPI_VIOWIN;
+                                       Ergebnis 8000h | Sitzung          */
 #define EXEC_ERR_NOTFOUND   1
 #define EXEC_ERR_NOMEM      2
 #define EXEC_ERR_FORMAT     3

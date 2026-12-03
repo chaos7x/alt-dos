@@ -3359,6 +3359,47 @@ LPCSTR w_text(struct wnd *w)
     return ltx_sel ? (LPCSTR)LTX(w) : (LPCSTR)w->title;
 }
 
+/* Einstellungen der Systemsteuerung aus WIN.INI wie Windows 3.1: [colors]
+   (Namen in der Reihenfolge der COLOR_-Nummern, Wert "R G B"), [windows]
+   DoubleClickSpeed, SwapMouseButtons - geschrieben von CONTROL.EXE (eigene
+   Systemsteuerung) oder MAIN.CPL. Namen im fernen Segment (DGROUP voll). */
+static const char __far colname[] =
+    "Scrollbar\0Background\0ActiveTitle\0InactiveTitle\0Menu\0Window\0"
+    "WindowFrame\0MenuText\0WindowText\0TitleText\0ActiveBorder\0"
+    "InactiveBorder\0AppWorkspace\0Hilight\0HilightText\0ButtonFace\0"
+    "ButtonShadow\0GrayText\0ButtonText\0InactiveTitleText\0ButtonHilight\0";
+static const char __far k_dbl[] = "DoubleClickSpeed";
+static const char __far k_swp[] = "SwapMouseButtons";
+static const char __far k_win[] = "windows";
+static const char __far k_col[] = "colors";
+short API GetProfileString(LPCSTR sec, LPCSTR key, LPCSTR def, LPSTR buf, short n);
+WORD API GetProfileInt(LPCSTR sec, LPCSTR key, short def);
+static void win_ini(void)
+{
+    static char v[24];
+    char *p;
+    const char __far *n = colname;
+    WORD i, k, c[3];
+    for (i = 0; i < 21; i++, n += fstrlen(n) + 1) {
+        if (GetProfileString(k_col, n, "", v, sizeof(v)) <= 0)
+            continue;
+        for (p = v, k = 0; k < 3; k++) {
+            while (*p == ' ')
+                p++;
+            if (*p < '0' || *p > '9')
+                break;
+            for (c[k] = 0; *p >= '0' && *p <= '9'; p++)
+                c[k] = c[k] * 10 + (*p - '0');
+        }
+        if (k == 3 && c[0] < 256 && c[1] < 256 && c[2] < 256)
+            syscol[i] = (DWORD)c[0] | ((DWORD)c[1] << 8) | ((DWORD)c[2] << 16);
+    }
+    k = GetProfileInt(k_win, k_dbl, 0);
+    if (k >= 100 && k <= 2000)
+        SetDoubleClickTime(k);
+    SwapMouseButton(GetProfileInt(k_win, k_swp, 0) != 0);
+}
+
 void user_init(void)
 {
     RECT r;
@@ -3394,6 +3435,7 @@ void user_init(void)
        leisten); hier eine gewoehnliche Liste */
     cl[10].used = 1; cl[10].internal = 1; fstrncpy(cl[10].name, "COMBOLBOX", 24);
     cl[10].proc = listbox_proc;
+    win_ini();
     rset(&r, 0, 0, SCR_W, SCR_H);
     expose(&r);
     user_paint_pending();

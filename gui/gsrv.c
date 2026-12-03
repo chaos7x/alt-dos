@@ -531,6 +531,20 @@ int fx_start(LPCSTR path, LPCSTR args)
     fx_cmd[n] = 0;
     for (a = 0; a < n; a++)                     /* WinExec kommt ANSI   */
         fx_cmd[a] = ansi2oem((BYTE)fx_cmd[a]);
+    if (k != 2) {           /* Text-/DOS-Programm: im Fenster ueber CONHOST
+                               (6.6), ohne CONHOST in eigener Sitzung   */
+        static char ch[] = "C:\\DOS\\CONHOST.EXE ";
+        WORD l = sizeof(ch) - 1;
+        ch[0] = gui_drive();
+        ch[l - 1] = 0;
+        if (fx_kind(ch) == 2 && n + l < sizeof(fx_cmd)) {
+            fmemmove(fx_cmd + l, fx_cmd, n + 1);
+            fmemcpy(fx_cmd, ch, l);
+            fx_cmd[l - 1] = ' ';
+            k = 2;
+        }
+        ch[l - 1] = ' ';
+    }
     if (FAPI_FAILED(DosExecPgm(fx_cmd, k == 2 ? EXEC_DETACH : EXEC_ASYNC)))
         return 2;
     if (k == 2) {

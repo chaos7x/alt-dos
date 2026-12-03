@@ -303,6 +303,58 @@ gefunden – COMMAND.COM liegt in `\DOS\MDOS`, das nicht im PATH steht. Die
 Shell setzt beim Start den vollen Pfad ein (Laufwerk aus COMSPEC), das gilt
 auch für schon gespeicherte Gruppen. Geprüft in QEMU (6.5).
 
+## Textsitzungen im Fenster (6.6, 03.12.2026)
+
+Wunsch des Nutzers: Befehlszeile und DOS-Box nicht nur im Vollbild. Vorbild
+ist das Fenster einer DOS-Anwendung im erweiterten Modus von Windows 3.x
+(auch OS/2 2.x): Text im Fenster, Grafik nur im Vollbild.
+
+- **Kernel** (vio.c): Neben der Sitzung vorn (`fg`, Bildschirm) gibt es die
+  Sitzung mit den Tasten (`kfg`). Sie ist `fg`, außer die GUI ist vorn und
+  das Fenster einer Textsitzung hat dort den Fokus (`kwin`). `vio_fg()`
+  liefert jetzt `kfg` – alle Aufrufer wollten Tasten, Strg+C oder den Ton
+  (KbdCharIn/KbdPeek, Konsole, do_break, ctrlc_key, aud_pick); v86.c nimmt
+  `kfg` für Tasten, Ton, Takt und Ports der Box (`box_fg`), `fg` nur noch
+  für die Grafik.
+- **EXEC_WINDOW** (4): neue Sitzung wie EXEC_ASYNC, kommt aber nicht nach
+  vorn; Ergebnis 8000h | Sitzung. Der Aufrufer ist ihr Wirt (`ses[].wtask`,
+  Sitzung des Wirts `wses`). Endet der Wirt, läuft die Sitzung als
+  gewöhnliche Sitzung weiter (Alt+Esc).
+- **FAPI_VIOWIN** (6Fh, ohne Kernelsperre): VW_INFO (Zeilen, Cursor,
+  Grafik, Fokus, Vollbild, Task), VW_GETBUF (Alias auf den Textpuffer wie
+  VioGetBuf), VW_FOCUS (Tasten an die Sitzung bzw. zurück), VW_FULL
+  (Vollbild), VW_FONT (8x16-Zeichensatz der Codepage – ROM oder CPnnn.FNT).
+- **Alt+Eingabe** (kbd.c, nur wenn eine Fenster-Sitzung beteiligt ist):
+  Fenster -> Vollbild, Vollbild -> zurück in die GUI. Die Box bekommt die
+  Tasten dabei nicht (wie Alt+Esc).
+- **Grafik**: will eine Box im Fenster mit dem Fokus auf Grafik schalten,
+  wechselt sie von selbst ins Vollbild (`vga_wait`); sonst zeigt das Fenster
+  „Grafik läuft nur im Vollbild“, ein Klick schaltet um.
+- **CONHOST.EXE** (`apps/task_conhost.c`, FX-Programm der GUI, eigener
+  Entwurf): startet das Programm mit EXEC_WINDOW, liest den Puffer alle
+  100 ms, vergleicht ihn mit seiner Kopie und zeichnet nur geänderte Stellen
+  (Läufe gleicher Farbe, OEM_FIXED_FONT, Farben der VGA-Standardpalette,
+  Blinken als heller Hintergrund), Cursor als blinkender Unterstrich. Ohne
+  Angabe startet es COMSPEC. Fenster schließen fragt nach und beendet alle
+  Tasks der Sitzung (Kinder zuerst); EXIT schließt das Fenster.
+- **GUI**: WinExec/fx_start startet Text- und DOS-Programme über
+  `X:\DOS\CONHOST.EXE`, ohne CONHOST wie bisher in eigener Sitzung. GDI kennt
+  OEM_FIXED_FONT (Stock 10): Zeichen ohne ANSI->OEM-Umsetzung mit dem
+  Zeichensatz vom Kernel (Rahmenzeichen wie im Textmodus).
+- Dabei behoben: eine neue Sitzung eines losgelösten Aufrufers (CONHOST
+  läuft per EXEC_DETACH) erbte dessen NUL-Handles – COMMAND.COM las von NUL
+  und nahm keine Tasten an; eine Box mit losgelöstem Aufrufer in einer
+  anderen Sitzung bekommt jetzt ihren Bildschirm.
+
+Grenzen: Fenster 640 × Zeilen·16 Punkte (bei 640×480 bleibt wenig Platz;
+43/50 Zeilen ragen unten hinaus), keine Maus für das Programm im Fenster,
+kein Markieren/Einfügen, Tasten nur, solange das Fenster den Fokus hat
+(Tastenkürzel der GUI wirken dann nicht – Mausklick daneben oder Alt+Esc).
+Geprüft: QEMU (CMD und COMMAND.COM im Fenster, DIR, Alt+Eingabe hin und
+zurück, BGTEST schaltet ins Vollbild, EXIT schließt, „DOS-Box“ aus
+PROGMAN) und 86Box 386DX/40 mit 16 MB und Cirrus GD5434 (COMMAND.COM im
+Fenster, Tippen, Vollbild und zurück, EXIT).
+
 ## Zeichnen auf dem 386 (02.12.2026)
 
 Vom Nutzer gemeldet (Video, 386DX in 86Box, 4 und 16 MB): Fenster „mal

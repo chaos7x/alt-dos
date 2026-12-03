@@ -2090,12 +2090,15 @@ static int task_create(const char *cmd, int session, int parent, int from)
     CRCAB(t) = 0;
     task[t].hold = 0;
     task[t].want_lock = 0;
-    std_set(t, from);                           /* Standard-Handles erben */
+    std_set(t, from >= 0 && task[from].nocon && task[from].session != session ?
+               -1 : from);                      /* Standard-Handles erben; neue
+                                                   Sitzung eines losgeloesten
+                                                   Aufrufers (CONHOST): Konsole */
     if (task[t].nocon)
         nocon_std(t);
     dmab_new(t);
     if (task[t].v86)                            /* Vollbild, B800 = Puffer;  */
-        v86_start(t, task[t].nocon || (from >= 0 && task[from].bg) ? -1 : session);
+        v86_start(t, task[t].nocon || (from >= 0 && task[from].bg && task[from].session == session) ? -1 : session);
     task[t].state   = T_READY;
     return t;
 }
@@ -2743,8 +2746,12 @@ static void sched_in(int keep)
     for (;;) {
         run_flag = 0;
         if (kbd_switch_req) {
+            unsigned char k = kbd_switch_req;
             kbd_switch_req = 0;
-            vio_next();
+            if (k == 2)
+                vio_winfull();          /* Alt+Eingabe (6.6)        */
+            else
+                vio_next();
         }
         if (kbd_break_req) {
             kbd_break_req = 0;
@@ -3675,7 +3682,7 @@ static int fapi_nolock(unsigned fn, unsigned a1)
     case FAPI_SIGRETURN: case FAPI_YIELD: case FAPI_SLEEP:
     case FAPI_SHUTDOWNHOLD: case FAPI_MOUOPEN: case FAPI_MOUREADEVENT:
     case FAPI_MOUSHOWPTR: case FAPI_CLIPPUT: case FAPI_CLIPGET:
-    case FAPI_VIOGETBUF: case FAPI_VIOSHOWBUF:
+    case FAPI_VIOGETBUF: case FAPI_VIOSHOWBUF: case FAPI_VIOWIN:
     case FAPI_VIOGETPHYSBUF: case FAPI_VIOSETPAL: case FAPI_VIOSETPLANE:
     case FAPI_VIOSETPAGE: case FAPI_AUDIO:     /* Ton wartet auf die Karte */
     case FAPI_QTICKS: case FAPI_NET:          /* Netz: eigene Sperren  */
@@ -3872,7 +3879,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
             return EXEC_ERR_NOTFOUND;
         if (a2 == EXEC_SYNC && dos_session && dos_cmd(buf))
             a2 = EXEC_ASYNC;                    /* DOSSTART=SESSION      */
-        if (a2 == EXEC_ASYNC) {
+        if (a2 == EXEC_ASYNC || a2 == EXEC_WINDOW) {
             int ns = vio_open("");
             if (ns < 0)
                 return EXEC_ERR_NOMEM;
@@ -3885,6 +3892,10 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
                 return -t;
             }
             vio_title(ns, task[t].name);
+            if (a2 == EXEC_WINDOW) {            /* 6.6: im Fenster der GUI */
+                vio_winexec(ns, current, s);
+                return 0x8000 | ns;
+            }
             vio_focus(ns);
             return 0;
         }
@@ -4909,6 +4920,19 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         vio_mou_show(s, a1);
         return 0;
 
+    case FAPI_VIOWIN:                           /* 6.6: Sitzung im Fenster */
+        k = a1 == VW_INFO ? sizeof(struct fapi_viowin) : a1 == VW_FONT ? 4096 : 0;
+        if (k && !user_ok(usel, a3, k, 1))
+            return FAPI_ERROR;
+        for (t = 0; t < NTASK && !(task[t].state != T_FREE &&
+                                   task[t].session == (int)(a2 & 0x7FFF)); t++)
+            ;
+        if (vio_win(a1, a2, MK_FP(usel, a3), current, t))
+            return FAPI_ERROR;
+        if (a1 != VW_GETBUF)
+            return 0;
+        s = a2 & 0x7FFF;                        /* Alias wie VIOGETBUF   */
+        /* weiter */
     case FAPI_VIOGETBUF: {                      /* LVB wie bei OS/2 1.x  */
         unsigned idx = ldt_free(current);
         if (idx == NLDT)

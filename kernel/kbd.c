@@ -230,6 +230,7 @@ void kbd_irq(unsigned sc)
     if (led_ack(sc))                /* Antwort auf ED: nicht an die Box */
         return;
     if (!(alt && code == 0x01) &&   /* Alt+Esc (Sitzungswechsel) und     */
+        !(alt && code == 0x1C && vio_winkey()) &&   /* Alt+Eingabe (Fenster) */
         !(ctrl && shift && code == 0x01))   /* Strg+Umschalt+Esc (Task- */
         v86_key(sc);                /* manager) gehoeren dem Kernel, sonst
                                        DOS-Box: Port 60h */
@@ -290,6 +291,10 @@ void kbd_irq(unsigned sc)
     }
     if (alt && code == 0x01) {      /* Alt+Esc                          */
         kbd_switch_req = 1;
+        return;
+    }
+    if (alt && code == 0x1C && vio_winkey()) {  /* Alt+Eingabe: Sitzung   */
+        kbd_switch_req = 2;         /* im Fenster <-> Vollbild (6.6)    */
         return;
     }
     if (ctrl && alt && code == 0x4F && v86_fgbox()) {  /* Strg+Alt+Ende:  */

@@ -1994,11 +1994,26 @@ static BOOL tt_text(struct dcs *d, int t, BYTE FAR *l, short X, short Y, WORD op
     return 1;
 }
 
+/* OEM_FIXED_FONT (10): Zeichen ohne ANSI->OEM-Umsetzung mit dem 8x16-
+   Zeichensatz der Codepage vom Kernel (FAPI_VIOWIN VW_FONT) - fuer CONHOST
+   (Textsitzung im Fenster: Rahmenzeichen wie im Textmodus) */
+static WORD osel;
+static WORD oem_font(void)
+{
+    if (!osel && (osel = seg_new(4096)) != 0 &&
+        FAPI_FAILED(fapi_sel(FAPI_VIOWIN, osel, VW_FONT, 0, 0))) {
+        seg_del(osel);
+        osel = 0;
+    }
+    return osel;
+}
+
 BOOL API ExtTextOut(HDC h, short x, short y, WORD opt, LPRECT r, LPCSTR s, WORD n, short FAR *dx)
 {
     struct dcs *d = dptr(h);
     short i, k, X, Y;
-    BYTE fg, bg, op;
+    BYTE fg, bg, op, oem;
+    WORD fsv = fsel;
     (void)dx;
     if (!d)
         return 0;
@@ -2024,6 +2039,9 @@ BOOL API ExtTextOut(HDC h, short x, short y, WORD opt, LPRECT r, LPCSTR s, WORD 
     fg = rgb2c(d->tcol);
     bg = rgb2c(d->bcol);
     op = d->bkmode == 2;
+    oem = d->font == HO(10);
+    if (oem && oem_font())
+        fsel = osel;
     tgt(d);
     if (r && (opt & 2))                 /* ETO_OPAQUE                   */
         cfill(d, LX(d, r->left), LY(d, r->top), LX(d, r->right), LY(d, r->bottom), bg, 0);
@@ -2045,13 +2063,14 @@ BOOL API ExtTextOut(HDC h, short x, short y, WORD opt, LPRECT r, LPCSTR s, WORD 
             if (c.right < X + (short)n * FONT_W) i1 = (c.right - X + FONT_W - 1) / FONT_W;
             for (i = i0; i < i1; i++) {
                 BYTE ch = s[i];
-                if (ch >= 0x80)
+                if (ch >= 0x80 && !oem)
                     ch = a2o[ch - 0x80];
                 glyph(X + i * FONT_W, Y, ch, fg, bg, op, c.left, c.top, c.right, c.bottom);
             }
         }
         gdi_dirty(c.left, c.top, c.right, c.bottom);
     }
+    fsel = fsv;
     if (d->talign & 1)
         d->cx += n * FONT_W;
     return 1;

@@ -83,6 +83,7 @@ extern unsigned char bios_fdpt[32];
    auf dem 486 trappt jedes CLI/STI einer Box, tausende Male je Sekunde */
 extern volatile unsigned long ticks;    /* start.asm                     */
 extern int fg;                          /* vio.c: Vordergrund-Sitzung    */
+extern int kfg;                         /* vio.c: Sitzung mit den Tasten     */
 extern int current;                     /* kernel.c: laufender Task      */
 static unsigned long k3_ticks(void)
 {
@@ -891,7 +892,7 @@ int __far v86_fgbox(void)
         ;
     if (t == NBOX)
         return 0;
-    s = fg;
+    s = kfg;                            /* Tasten: auch Box im Fenster   */
     for (t = 0; t < NBOX; t++)
         if (box_ses[t] == s && (img_secs[t] || box_cm[t]))
             return 1;
@@ -946,12 +947,12 @@ void __far v86_poll(void)
 
     for (t = 0; t < NBOX; t++)         /* Lautsprecher nur vorn         */
         if ((spk_open[t] || vfgr[t]) &&
-            !(box_ses[t] >= 0 && box_ses[t] == fg)) {
+            !(box_ses[t] >= 0 && box_ses[t] == kfg)) {
             spk_ports(t, 0);
             vdd_bg(t);
         }
     if (kpit_div) {                     /* schneller Takt nur fuer die Box vorn */
-        int s = fg, ok = 0;
+        int s = kfg, ok = 0;
         for (t = 0; t < NBOX; t++)
             if (box_ses[t] == s && s >= 0 && (pit_rl[t] || k8[t]))
                 ok = 1;
@@ -991,7 +992,7 @@ void __far v86_key(unsigned sc)
         ;
     if (t == NBOX)
         return;                         /* keine Box: schnell zurueck    */
-    s = fg;
+    s = kfg;
     for (t = 0; t < NBOX; t++)
         if (box_ses[t] == s && pt_box[t]) {
             n = (unsigned char)((kq_h[t] + 1) & 15);
@@ -1376,7 +1377,7 @@ static unsigned char pit_in(int t, unsigned p)
 /* Lautsprecher gehoert der Box nur im Vordergrund */
 static int box_fg(int t)
 {
-    return box_ses[t] >= 0 && fg == box_ses[t];
+    return box_ses[t] >= 0 && kfg == box_ses[t];   /* auch im Fenster (6.6) */
 }
 
 /* ---- Dienste fuer die Module (VSB.SYS: Ton) -------------------------------
@@ -2382,7 +2383,7 @@ static long key(int t, int wait)       /* -1L: keine Taste (FFFFh ist eine) */
                 wr16(BDA, 0x1A, kb_next(h));
             return (long)(unsigned)k;
         }
-        if (fg == s) {
+        if (kfg == s) {
             k = wait ? kf_kbd_get() : kf_kbd_peek();
             if (k >= 0 && (k & 0xFF) == 0xE0 && ((unsigned)k >> 8 < 0x47 ||
                                                 (unsigned)k >> 8 > 0x53))
@@ -3313,6 +3314,9 @@ static void vga_wait(int t)
                                            Zurueckholen ewig auf den Block-
                                            IRQ (DOOM ohne Effekte) */
         enable_ints();
+        if (kfg == box_ses[t] && fg != kfg)
+            vio_winfull();              /* Box im Fenster mit dem Fokus:
+                                           Grafik geht nur im Vollbild */
         while (vga_raw[t] && (fg != box_ses[t] || hw_gfx != RAWGFX))
             kf_box_ctl(BOX_SLEEP, 2);
         irq_off();

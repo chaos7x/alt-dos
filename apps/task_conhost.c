@@ -1,0 +1,311 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * CONHOST - Textsitzung im Fenster der Oberflaeche (docs/GUI-NATIV.md)
+ *
+ * Startet ein Text- oder DOS-Programm (CMD.EXE, COMMAND.COM, ...) mit
+ * EXEC_WINDOW in einer eigenen Sitzung, die nicht nach vorn kommt, und
+ * zeigt deren Textpuffer in einem Fenster - wie das Fenster einer DOS-
+ * Anwendung im erweiterten Modus von Windows 3.x. Der Kernel gibt der
+ * Sitzung die Tasten, solange das Fenster den Fokus hat (FAPI_VIOWIN);
+ * Alt+Eingabe schaltet ins Vollbild und zurueck, Grafik geht nur im
+ * Vollbild. Gezeichnet wird mit dem 8x16-Zeichensatz der Codepage (GDI:
+ * OEM_FIXED_FONT). Endet das Programm, schliesst sich das Fenster.
+ * Eigener Entwurf, FX-Prozess.
+ */
+#include "fapi.h"
+#include "atgui.h"
+
+#define CW          8                   /* Zelle                          */
+#define CH          16
+#define MAXR        50
+#define OEM_FIXED_FONT 10
+#define VioWin(sub, s, p) fapi_call(FAPI_VIOWIN, (sub), (s), (unsigned short)(p))
+
+static HWND hmain;
+static WORD ses, bsel;                  /* Sitzung, Alias auf ihren Puffer */
+static struct fapi_viowin vi;
+static WORD shadow[MAXR * 80];          /* zuletzt gezeichnet              */
+static BYTE rows = 25, full, gfx, alive = 1;
+static BYTE cur_on, cur_r, cur_c, blink;
+static char args[FAPI_ARGLEN + 2], title[64];
+static HFONT oem;
+
+/* Farben der Textmodi (Attribut 0-15) wie die Standardpalette der VGA */
+static const DWORD col[16] = {
+    0x000000UL, 0x800000UL, 0x008000UL, 0x808000UL,
+    0x000080UL, 0x800080UL, 0x008080UL, 0xC0C0C0UL,
+    0x808080UL, 0xFF0000UL, 0x00FF00UL, 0xFFFF00UL,
+    0x0000FFUL, 0xFF00FFUL, 0x00FFFFUL, 0xFFFFFFUL };
+/* als COLORREF (0x00BBGGRR) */
+
+static WORD __far *buf(void) { return (WORD __far *)((unsigned long)bsel << 16); }
+
+static void cells(HDC dc, short r, short c0, short c1)
+{
+    WORD __far *b = buf() + r * 80;
+    static char t[81];
+    short c, k;
+    BYTE a;
+    for (c = c0; c < c1; ) {
+        a = (BYTE)(b[c] >> 8);
+        for (k = 0; c + k < c1 && (BYTE)(b[c + k] >> 8) == a; k++) {
+            t[k] = (char)b[c + k];
+            shadow[r * 80 + c + k] = b[c + k];
+        }
+        GuiSetTextColor(dc, col[a & 15]);
+        GuiSetBkColor(dc, col[(a >> 4) & 15]);   /* Blinken als hell */
+        GuiTextOut(dc, c * CW, r * CH, t, k);
+        c += k;
+    }
+}
+
+static void cur_inv(HDC dc)             /* Cursor: Unterstrich invertiert */
+{
+    RECT q;
+    q.left = cur_c * CW;
+    q.right = q.left + CW;
+    q.top = cur_r * CH + CH - 3;
+    q.bottom = q.top + 2;
+    GuiInvertRect(dc, &q);
+}
+
+static void msg(HDC dc, const char *a, const char *b)
+{
+    RECT r, q;
+    GuiGetClientRect(hmain, &r);
+    GuiFillRect(dc, &r, GuiGetStockObject(BLACK_BRUSH));
+    GuiSelectObject(dc, GuiGetStockObject(SYSTEM_FONT));   /* ANSI-Text */
+    GuiSetTextColor(dc, 0xFFFFFFUL);
+    GuiSetBkMode(dc, TRANSPARENT);
+    q = r;
+    q.bottom = r.bottom / 2;
+    q.top = q.bottom - 20;
+    GuiDrawTextB(dc, a, -1, &q, DT_CENTER | DT_SINGLELINE);
+    q.top = q.bottom;
+    q.bottom += 20;
+    GuiDrawTextB(dc, b, -1, &q, DT_CENTER | DT_SINGLELINE);
+    GuiSetBkMode(dc, OPAQUE);
+    GuiSelectObject(dc, oem);
+}
+
+static void draw_all(HDC dc)
+{
+    short r;
+    if (gfx || full) {
+        if (gfx)
+            msg(dc, "Grafik l\xE4uft nur im Vollbild.",
+                "Klicken oder Alt+Eingabe dr\xFC" "cken.");
+        else
+            msg(dc, "Im Vollbild.", "Alt+Eingabe kehrt zur\xFC" "ck.");
+        cur_on = 0;
+        return;
+    }
+    if (!bsel)
+        return;
+    for (r = 0; r < rows; r++)
+        cells(dc, r, 0, 80);
+    cur_on = 0;
+}
+
+static void poll(void)
+{
+    HDC dc;
+    short r, c0, c1;
+    WORD __far *b;
+    BYTE ng, nf, show;
+    if (FAPI_FAILED(VioWin(VW_INFO, ses, &vi))) {
+        alive = 0;                      /* Programm zu Ende             */
+        GuiDestroyWindow(hmain);
+        return;
+    }
+    ng = vi.gfx != 0;
+    nf = vi.full;
+    if (vi.rows != rows && vi.rows <= MAXR) {
+        RECT w, c;
+        rows = vi.rows;
+        GuiGetWindowRect(hmain, &w);
+        GuiGetClientRect(hmain, &c);
+        GuiSetWindowPos(hmain, 0, 0, 0, w.right - w.left,
+                        (w.bottom - w.top) - c.bottom + rows * CH, SWP_NOMOVE | SWP_NOZORDER);
+        GuiInvalidateRect(hmain, 0, 0);
+        gfx = ng; full = nf;
+        return;
+    }
+    if (ng != gfx || nf != full) {
+        gfx = ng; full = nf;
+        GuiInvalidateRect(hmain, 0, 0);
+        return;
+    }
+    if (gfx || full || !bsel)
+        return;
+    dc = GuiGetDC(hmain);
+    GuiSelectObject(dc, oem);
+    GuiSetBkMode(dc, OPAQUE);
+    blink = (BYTE)!blink;
+    show = vi.focus && !vi.hidecur && (blink || vi.row != cur_r || vi.col != cur_c);
+    if (cur_on && (!show || vi.row != cur_r || vi.col != cur_c)) {
+        cur_inv(dc);
+        cur_on = 0;
+    }
+    b = buf();
+    for (r = 0; r < rows; r++) {
+        WORD __far *p = b + r * 80;
+        WORD *q = shadow + r * 80;
+        for (c0 = 0; c0 < 80 && p[c0] == q[c0]; c0++)
+            ;
+        if (c0 == 80)
+            continue;
+        for (c1 = 80; p[c1 - 1] == q[c1 - 1]; c1--)
+            ;
+        if (cur_on && r == cur_r && cur_c >= c0 && cur_c < c1)
+            cur_on = 0;                 /* wird uebermalt               */
+        cells(dc, r, c0, c1);
+    }
+    if (show && !cur_on) {
+        cur_r = vi.row;
+        cur_c = vi.col;
+        if (cur_r < rows && cur_c < 80) {
+            cur_inv(dc);
+            cur_on = 1;
+        }
+    }
+    GuiReleaseDC(hmain, dc);
+}
+
+/* alle Tasks der Sitzung beenden, Kinder zuerst */
+static void kill_all(void)
+{
+    static struct fapi_proc p[96];
+    static BYTE use[96];
+    WORD t, n, k, any, pass;
+    for (pass = 0; pass < 8; pass++) {
+        for (n = 0; n < 96; n++) {
+            use[n] = 0;
+            if (FAPI_FAILED(DosProc(PROC_INFO, n, &p[n])))
+                break;
+            use[n] = p[n].state && p[n].session == (BYTE)ses;
+        }
+        any = 0;
+        for (t = 0; t < n; t++) {
+            if (!use[t])
+                continue;
+            any = 1;
+            for (k = 0; k < n && !(use[k] && p[k].parent == (BYTE)t); k++)
+                ;
+            if (k == n)
+                DosProc(PROC_KILL, t, &p[t]);
+        }
+        if (!any)
+            return;
+        DosSleep(100);
+    }
+}
+
+static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
+{
+    PAINTSTRUCT ps;
+    HDC dc;
+    switch (m) {
+    case WM_CREATE:
+        GuiSetTimer(h, 1, 100);
+        return 0;
+    case WM_TIMER:
+        if (alive)
+            poll();
+        return 0;
+    case WM_ERASEBKGND:
+        return 1;
+    case WM_PAINT:
+        dc = GuiBeginPaint(h, &ps);
+        GuiSelectObject(dc, oem);
+        GuiSetBkMode(dc, OPAQUE);
+        draw_all(dc);
+        GuiEndPaint(h, &ps);
+        return 0;
+    case WM_SETFOCUS:
+        VioWin(VW_FOCUS, ses | 0x8000, 0);
+        return 0;
+    case WM_KILLFOCUS:
+        VioWin(VW_FOCUS, ses, 0);
+        return 0;
+    case WM_KEYDOWN: case WM_SYSKEYDOWN: case WM_CHAR:
+        VioWin(VW_FOCUS, ses | 0x8000, 0);  /* Tasten kamen hier an: */
+        return 0;                           /* zurueck an die Sitzung */
+    case WM_LBUTTONDOWN:
+        if (gfx)
+            VioWin(VW_FULL, ses, 0);
+        return 0;
+    case WM_CLOSE:
+        if (alive && GuiMessageBox(h, "Das Programm l\xE4uft noch. Beenden?",
+                                   title, MB_YESNO | MB_ICONEXCLAMATION) != IDYES)
+            return 0;
+        if (alive)
+            kill_all();
+        alive = 0;
+        GuiDestroyWindow(h);
+        return 0;
+    case WM_DESTROY:
+        GuiKillTimer(h, 1);
+        GuiPostQuitMessage(0);
+        return 0;
+    }
+    return GuiDefWindowProc(h, m, wp, lp);
+}
+
+void main(void)
+{
+    WORD r, i, k;
+    RECT w, c;
+    char *p;
+    DosGetArgs(args);
+    for (p = args; *p == ' '; p++)
+        ;
+    if (!*p) {                          /* ohne Angabe: Befehlszeile    */
+        if (FAPI_FAILED(DosGetEnv("COMSPEC", args, sizeof(args))) || !args[0]) {
+            args[0] = 'C'; args[1] = 'M'; args[2] = 'D'; args[3] = 0;
+        }
+        p = args;
+    }
+    if (!GuiInit("CONHOST")) {
+        puts("CONHOST l\x84uft nur in der Oberfl\x84" "che (GUI).\r\n");
+        DosExit(1);
+    }
+    r = DosExecPgm(p, EXEC_WINDOW);
+    if (!(r & 0x8000)) {
+        GuiMessageBox(0, "Das Programm l\xE4\xDF" "t sich nicht starten.", p,
+                      MB_OK | MB_ICONEXCLAMATION);
+        GuiTerm();
+        DosExit(2);
+    }
+    ses = r & 0xFF;
+    bsel = VioWin(VW_GETBUF, ses, 0);
+    if (FAPI_FAILED(bsel))
+        bsel = 0;
+    if (!FAPI_FAILED(VioWin(VW_INFO, ses, &vi)) && vi.rows && vi.rows <= MAXR)
+        rows = vi.rows;
+    k = 0;                              /* Titel: Programmname (ANSI)   */
+    for (i = 0; i < 12 && vi.title[i]; i++)
+        title[k++] = vi.title[i];
+    if (!k)
+        for (i = 0; p[i] && p[i] != ' ' && k < 40; i++)
+            title[k++] = p[i];
+    title[k] = 0;
+    GuiOemToAnsi(title, title);
+    oem = GuiGetStockObject(OEM_FIXED_FONT);
+    for (i = 0; i < MAXR * 80; i++)
+        shadow[i] = 0xFFFF;             /* erstes Bild ganz zeichnen    */
+    GuiRegisterClass("ConHost", mainproc, 0, 0, 0, 0);
+    hmain = GuiCreateWindow(0, "ConHost", title,
+                            WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX,
+                            -1, 0, 80 * CW + 2, rows * CH + 24, 0, 0, 0);
+    GuiGetWindowRect(hmain, &w);        /* Rahmen dazurechnen           */
+    GuiGetClientRect(hmain, &c);
+    GuiSetWindowPos(hmain, 0, 0, 0, (w.right - w.left) - c.right + 80 * CW,
+                    (w.bottom - w.top) - c.bottom + rows * CH, SWP_NOMOVE | SWP_NOZORDER);
+    GuiShowWindow(hmain, SW_SHOWNORMAL);
+    GuiUpdateWindow(hmain);
+    GuiSetFocus(hmain);
+    GuiRun();
+    GuiTerm();
+    DosExit(0);
+}
