@@ -168,10 +168,17 @@ void mm_cbcall(DWORD fn, WORD h, WORD msg, DWORD inst, DWORD p1, DWORD p2, int t
     call16((void FAR *)fn, wt[t].hinst, 8, cbw);
 }
 /* aus GetMessage (Zusammenhang des Programms t): Funktionsrueckrufe */
+/* Multimedia-Zeitgeber (timeSetEvent, unten) */
+#define NTE 8
+#define TIME_PERIODIC 1
+#define TIMERR_NOCANDO 97
+static struct { DWORD fn, user; WORD per, due; BYTE on, rep, t; } te[NTE];
+static int te_due(int t, int run);
 void mm_task(int t)
 {
     static struct mmcb c;
     WORD i;
+    te_due(t, 1);
     if (!mm_sel)
         return;
     for (i = 0; i < S->qn; ) {
@@ -188,6 +195,8 @@ void mm_task(int t)
 int mm_has_work(int t)
 {
     WORD i;
+    if (te_due(t, 0))
+        return 1;
     if (!mm_sel)
         return 0;
     for (i = 0; i < S->qn; i++)
@@ -962,6 +971,9 @@ void mm_task_end(int t)
 static void mm_task_end_u(int t)
 {
     WORD i;
+    for (i = 0; i < NTE; i++)
+        if (te[i].t == (BYTE)t)
+            te[i].on = 0;
     if (!mm_sel)
         return;
     if (S->wo_open && S->wo_task == t) {
@@ -1018,10 +1030,55 @@ WORD API auxGetNumDevs(void) { return 0; }
 WORD API joyGetNumDevs(void) { return 0; }
 WORD API midiInGetNumDevs(void) { return 0; }
 
-/* Multimedia-Zeitgeber mit Rueckruf: noch nicht (0 = Fehler) */
+/* Multimedia-Zeitgeber mit Rueckruf. Windows ruft ihn aus dem Interrupt;
+   hier wie die anderen Funktionsrueckrufe beim Abholen von Nachrichten im
+   Zusammenhang der Task, die ihn angelegt hat (mm_task) - Aufloesung also
+   ein Takt (10 ms) und nur, wenn die Task Nachrichten abholt. VBA.DLL legt
+   beim Start von Excel 5 einen an und bricht ohne ihn ab ("Beim
+   Initialisieren der VBA-Bibliotheken ..."). Rueckruf: TimeProc(id, msg,
+   dwUser, dw1, dw2). */
 WORD API timeSetEvent(WORD delay, WORD res, DWORD proc, DWORD user, WORD fl)
 {
-    (void)delay; (void)res; (void)proc; (void)user; (void)fl;
+    WORD i;
+    (void)res;
+    if (cur_task < 0 || !proc)
+        return 0;
+    for (i = 0; i < NTE && te[i].on; i++)
+        ;
+    if (i == NTE)
+        return 0;
+    te[i].fn = proc;
+    te[i].user = user;
+    te[i].per = delay < 10 ? 1 : (delay + 9) / 10;
+    te[i].due = mm_qticks() + te[i].per;
+    te[i].rep = (fl & TIME_PERIODIC) != 0;
+    te[i].t = (BYTE)cur_task;
+    te[i].on = 1;
+    return i + 1;
+}
+WORD API timeKillEvent(WORD id)
+{
+    if (!id || id > NTE || !te[id - 1].on)
+        return TIMERR_NOCANDO;
+    te[id - 1].on = 0;
     return 0;
 }
-WORD API timeKillEvent(WORD id) { (void)id; return 0; }
+/* faellige Zeitgeber der Task t: 1 = einer steht an (rufen: run = 1) */
+static int te_due(int t, int run)
+{
+    WORD i, now = mm_qticks();
+    int any = 0;
+    for (i = 0; i < NTE; i++) {
+        if (!te[i].on || te[i].t != (BYTE)t || (int)(now - te[i].due) < 0)
+            continue;
+        any = 1;
+        if (!run)
+            break;
+        if (te[i].rep)
+            te[i].due = now + te[i].per;
+        else
+            te[i].on = 0;
+        mm_cbcall(te[i].fn, i + 1, 0, te[i].user, 0, 0, t);
+    }
+    return any;
+}

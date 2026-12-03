@@ -856,6 +856,17 @@ GUI.LOG (Modul + Ordinalzahl hex, z. B. `GDI01D3`). In QEMU: Liste in
 C:\WINDOWS\SYSTEM zeigt alle Schriften („Arial (TrueType)“, „Courier 10,12,15
 (VGA res)“ …), im leeren C:\WINDOWS „Es wurden keine Schriftarten gefunden“.
 
+Excel 5, VBA (03.12.2026): die Meldung „Beim Initialisieren der VBA-
+Bibliotheken ist ein Fehler aufgetreten“ kam von `timeSetEvent` (MMSYSTEM),
+das bisher immer 0 lieferte – VBA.DLL legt beim Start einen Zeitgeber an
+(gefunden mit `GUITRACEDLL=VBA`: VBA.1 ruft timeGetDevCaps,
+timeBeginPeriod, timeSetEvent). Jetzt bis 8 Zeitgeber, einmalig oder
+periodisch, Rückruf TimeProc(id, 0, dwUser, 0, 0) wie die übrigen
+MMSYSTEM-Rückrufe beim Abholen von Nachrichten der anlegenden Task
+(Auflösung 10 ms), timeKillEvent, frei beim Ende der Task. Excel lädt danach
+VBAINTL und meldet „Nicht genügend Arbeitsspeicher, um Microsoft Excel
+auszuführen“ – nächster Punkt.
+
 ### Stand: Datei-Manager (26.11.2026)
 
 Wunsch des Nutzers: WINFILE.EXE aus Windows 3.1 in der GUI (Datei nur im

@@ -2696,8 +2696,9 @@ unlesbare FAT 1), der Rest war schon gelöst oder passte nicht.
   nur Windows 3.1. Volle Win32-Registrierung (HKLM/HKCU, Ex-Aufrufe,
   eigener Dienst) erst mit 7.0, Plan in `docs/GUI-WIN16.md`. Dazu AccessResource und Ressourcen über 64 KB (TYPELIB liest
   die 190-KB-Typbibliothek der .OLB so). Excel registriert seine
-  Typbibliothek und meldet jetzt „Beim Initialisieren der VBA-Bibliotheken
-  ist ein Fehler aufgetreten“. Testlauf: `xrun.sh 'GUI /REG
+  Typbibliothek, VBA startet (MMSYSTEM timeSetEvent, gefunden mit
+  `GUITRACEDLL=VBA`), danach „Nicht genügend Arbeitsspeicher, um Microsoft
+  Excel auszuführen“. Testlauf: `xrun.sh 'GUI /REG
   C:\\WINDOWS\\SYSTEM\\OLE2.REG\nGUI /REG C:\\EXCEL\\EXCEL5.REG\nGUI
   C:\\EXCEL\\EXCEL.EXE' 60 w:30 s w:30 s`, Spur entschlüsseln mit
   `/tmp/claude-0/xl5/tools/dec.py GUI.LOG`. Danach (03.12.2026, „weiter
