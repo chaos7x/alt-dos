@@ -58,7 +58,8 @@ static int px_send(int t, WORD code, WORD off)
 static void px_kill(int t)
 {
     if (wt[t].used && wt[t].state != WT_DEAD) {
-        glogn("Kunde weg, Vertreter ", t);
+        if (w16_trace)
+            glogn("Kunde weg, Vertreter ", t);
         wt[t].state = WT_DEAD;              /* Hauptschleife raeumt auf   */
     }
 }
@@ -353,8 +354,10 @@ static void px_connect(WORD sel)
     h->hinst = inst;
     h->ok = 1;
     grace_on = 0;
-    glogs("Kunde verbunden: ", wt[t].name);
-    glogn("  Vertreter ", t);
+    if (w16_trace) {                    /* GUI.LOG nur mit GUITRACE      */
+        glogs("Kunde verbunden: ", wt[t].name);
+        glogn("  Vertreter ", t);
+    }
     px_send(t, GQ_REPLY, 0);
 }
 
@@ -534,6 +537,7 @@ int fx_start(LPCSTR path, LPCSTR args)
         grace_on = 1;
         grace_end = (WORD)DosQTicks() + 1000;
     }
-    glogs("FX gestartet: ", fx_cmd);
+    if (w16_trace)
+        glogs("FX gestartet: ", fx_cmd);
     return 0;
 }

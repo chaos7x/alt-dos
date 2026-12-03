@@ -1624,10 +1624,15 @@ WORD API WinExec(LPCSTR cmd, WORD show)
     we_path[i] = 0;
     while (*a == ' ')
         a++;
-    if (!task_start(we_path, a, show) || !fx_start(we_path, a))
-        return 33;
-    if (!fstrchr_s(we_path, '\\') && !fstrchr_s(we_path, ':') &&
-        !start_search(we_path, a, show))
+    /* erst die Datei suchen (wie LoadModule: aktuelles Verzeichnis,
+       Windows-Verzeichnis, Aufrufer, PATH), dann am Kopf erkennen: ein
+       FX-Programm gleich starten - vorher versuchte der Win16-Lader jede
+       Stelle, scheiterte und schrieb jedes Mal ins GUI.LOG (Rechner: 60 ms
+       auf dem 386) */
+    if (!fstrchr_s(we_path, '\\') && !fstrchr_s(we_path, ':'))
+        path_find(we_path, we_path, sizeof(we_path));
+    if (fx_kind(we_path) > 0 ? !fx_start(we_path, a) :
+        (!task_start(we_path, a, show) || !fx_start(we_path, a)))
         return 33;
     glogs("WinExec gescheitert: ", we_path);
     return 2;

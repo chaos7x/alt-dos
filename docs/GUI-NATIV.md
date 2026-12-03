@@ -466,7 +466,7 @@ asus386 (386DX/40, ET4000/W32i, 16 Farben):
 |---|---|---|---|---|
 | Menü öffnen | 0,17 s | 0,08 s | 0,08 s | 0,08 s |
 | Datei → Ausführen | 0,45 s | 0,24 s | 0,24 s | 0,20 s |
-| Rechner starten | 1,2–1,45 s | 1,18 s | 0,92 s | 0,76 s |
+| Rechner starten | 1,2–1,45 s | 1,18 s | 0,92 s (danach 0,67 s) | 0,76 s |
 | Rechner schließen | 0,51 s | 0,44 s | 0,32 s | 0,13 s |
 | Notizen starten | 0,71 s | 0,75 s | 0,56 s | 0,61 s |
 | Notizen schließen | 0,20 s | 0,13 s | 0,08 s | 0,08 s |
@@ -571,6 +571,24 @@ RegisterWindowMessage (512 Byte) liegen in Segmenten, die erst beim
 ersten Gebrauch entstehen – danach 1.536 Byte frei. Größte verbleibende
 Posten: Fenstertabelle `ww` (10,6 KB), DC-Tabelle `dcv` (6 KB). QEMU:
 Regression und Öffnen-Dialog gleich.
+
+Programmstart (03.12.2026; Zeitspur im GUI.LOG, vorübergehend): Rechner
+starten kostete in Gastzeit ~610 ms – Enter bis WinExec 60 ms, WinExec
+bis DosExecPgm 60 ms, DosExecPgm 40 ms, Fenster anlegen ~190 ms,
+Zeichnen ~200 ms. Gefunden: (1) WinExec gab ein FX-Programm ohne Pfad
+erst dem Win16-Lader (scheiterte), dann fx_start (scheiterte), dann der
+Suche – und dort wieder dem Win16-Lader; jeder Fehlschlag schrieb ins
+GUI.LOG (Datei öffnen, anhängen, schließen). Jetzt: erst `path_find`,
+dann am Kopf erkennen (`fx_kind`), FX gleich starten; ebenso beim Start
+der Shell. „FX gestartet“, „Kunde verbunden/weg“ nur noch mit
+`GUITRACE`. (2) Beim Zeichnen holte das Programm jedes WM_PAINT seiner
+30 Knöpfe über GetMessage und gab es per DispatchMessage zurück – zwei
+Umläufe über die Warteschlangen je Knopf. GetMessage eines FX-Programms
+zeichnet Fenster mit einer Prozedur der Oberfläche jetzt gleich selbst
+(Unterklassen des Programms und Win16-Programme wie bisher). Danach
+~390 ms Gastzeit; 86Box asus386: Rechner starten 0,96 -> 0,67 s
+(Win 3.1 0,76 s), Notizen starten 0,56 -> 0,50 s (0,61 s). QEMU:
+Regression gleich, HALLOW (Win16) über Ausführen wie vorher.
 
 Sitzungswechsel in 86Box geprüft (asus386, GUI per START neben CMD):
 Rechner offen, Alt+Esc zu CMD, VER, zurück – Bild pixelgleich wie vorher;

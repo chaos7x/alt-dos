@@ -209,7 +209,7 @@ int start_search(LPCSTR name, LPCSTR a, WORD show)
 void gui_main(void)
 {
     char *p, *q;
-    int any, t;
+    int any, t, isprg;
     gui_ds = SELOF((void FAR *)&gui_ds);
     fapi_call(FAPI_SETSIGHANDLER, 0, SIG_IGNORE | SIG_BREAK, 0);  /* Strg+C = Taste */
     {
@@ -277,12 +277,19 @@ void gui_main(void)
     }
     user_init();
     srv_init();
-    t = task_start(prog, p, 1);
-    if (t == 2)
+    isprg = !fstricmp(prog, "PROGRAMM.EXE");
+    /* wie WinExec: erst suchen, dann am Kopf erkennen (ein FX-Programm
+       nicht erst dem Win16-Lader geben) */
+    if (!fstrchr_(prog, '\\') && !fstrchr_(prog, ':'))
+        path_find(prog, prog, sizeof(prog));    /* Windows-Verz., PATH   */
+    if (fx_kind(prog) > 0)
         t = fx_start(prog, p) ? 2 : 0;          /* eigenes FX-Programm  */
-    if (t == 2 && !fstrchr_(prog, '\\') && !fstrchr_(prog, ':'))
-        t = start_search(prog, p, 1);           /* Windows-Verz., PATH   */
-    if (t == 2 && !fstricmp(prog, "PROGRAMM.EXE"))
+    else {
+        t = task_start(prog, p, 1);
+        if (t == 2)
+            t = fx_start(prog, p) ? 2 : 0;
+    }
+    if (t == 2 && isprg)
         t = start_search("PROGMAN.EXE", p, 1);  /* eigene Shell fehlt   */
     if (t != 0) {
         gdi_done();

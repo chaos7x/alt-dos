@@ -2379,7 +2379,26 @@ LONG API CallWindowProc(WNDPROC p, HWND h, WORD m, WORD wp, DWORD lp)
     return call_proc(w, p, h, m, wp, lp);
 }
 
-BOOL API GetMessage(MSG FAR *m, HWND h, WORD lo, WORD hi) { return user_get_msg(m, h, lo, hi, 1, 1); }
+/* FX-Programme (Vertreter): WM_PAINT fuer Fenster mit einer Prozedur der
+   Oberflaeche (Knoepfe, Listen ... des Programms) gleich hier zeichnen -
+   sonst kostete jedes zwei Umlaeufe GetMessage/DispatchMessage ueber die
+   Warteschlangen (Rechner: 30 Knoepfe, beim Start ~150 ms auf dem 386).
+   Unterklassen des Programms (Prozedur beim Programm) gehen den normalen
+   Weg; Win16-Programme sehen weiter jedes WM_PAINT. */
+#define GN_PROCSEL_ 0x0002u             /* = GN_PROCSEL (guiproto.h)     */
+BOOL API GetMessage(MSG FAR *m, HWND h, WORD lo, WORD hi)
+{
+    for (;;) {
+        BOOL r = user_get_msg(m, h, lo, hi, 1, 1);
+        struct wnd *w;
+        if (r && m->message == WM_PAINT && cur_task >= 0 && px_is(cur_task) &&
+            (w = wptr(m->hwnd)) != 0 && SELOF((void FAR *)w->proc) != GN_PROCSEL_) {
+            DispatchMessage(m);
+            continue;
+        }
+        return r;
+    }
+}
 BOOL API PeekMessage(MSG FAR *m, HWND h, WORD lo, WORD hi, WORD rem)
 {
     BOOL r = user_get_msg(m, h, lo, hi, rem & 1, 0);
