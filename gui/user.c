@@ -18,6 +18,8 @@ struct wnd ww[NWND];
 HWND desktop;
 static WORD zmax;
 BYTE pend_any = 1;                      /* need_paint/need_ncpaint irgendwo (Suche noetig) */
+static WORD pend_pt = 0xFFFF;           /* Tasks mit need_paint (Bit t, 15 = GUI); */
+                                        /* Obermenge, jede Runde neu gezaehlt   */
 static HWND active, focus, capture;
 
 /* ---- Klassen ------------------------------------------------------- */
@@ -562,6 +564,7 @@ static void invalidate(struct wnd *w, const RECT FAR *r, int erase)
     }
     w->need_paint = 1;
     pend_any = 1;
+    pend_pt |= w->task >= 0 && w->task < 15 ? 1u << w->task : 0x8000u;
     if (erase) {
         w->erase = 1;
         /* der Hintergrund loescht auch die Kinder: neu zeichnen - nur
@@ -923,7 +926,7 @@ static int timer_due(int t, MSG FAR *out)
 static struct wnd *paint_win(int t)
 {
     short i;
-    if (!pend_any)
+    if (!pend_any || !(pend_pt & (t < 15 ? 1u << t : 0x8000u)))
         return 0;
     for (i = 0; i < NWND; i++)
         if (ww[i].used && ww[i].task == t && ww[i].need_paint && ww[i].visible)
@@ -1606,30 +1609,60 @@ void user_paint_pending(void)
     }
     /* Rahmen von unten nach oben: je Durchgang das unterste wartende
        Fenster (zmax waechst mit jedem Anlegen/Aktivieren - eine Schleife
-       ueber alle Raenge kostete im Leerlauf zigtausend Pruefungen je Runde) */
+       ueber alle Raenge kostete im Leerlauf zigtausend Pruefungen je Runde);
+       alle wartenden einmal gesammelt und nach Rang sortiert (vorher eine
+       Suche ueber alle Plaetze je Fenster - beim Rechner 30 Knoepfe).
+       Derselbe Durchgang zaehlt, wer noch WM_PAINT braucht (pend_pt) - so
+       reicht meist eine Suche statt drei (lief, solange ein Programm noch
+       nicht gezeichnet hatte, in jeder Runde der Hauptschleife). */
     for (;;) {
-        short b = -1;
-        for (i = 0; i < NWND; i++)
-            if (ww[i].used && ww[i].need_ncpaint && (b < 0 || ww[i].z < ww[b].z))
-                b = i;
-        if (b < 0)
-            break;
-        ww[b].need_ncpaint = 0;
-        nc_clip = ww[b].ncsub ? &ww[b].ncr : 0;
-        ww[b].ncsub = 0;
-        nc_paint(&ww[b]);
-        nc_clip = 0;
-    }
-    /* Kinder der GUI selbst (ohne Task) sofort zeichnen */
-    for (i = 0; i < NWND; i++)
-        if (ww[i].used && ww[i].need_paint && ww[i].task < 0)
-            send_msg(HW(i), WM_PAINT, 0, 0);
-    /* steht noch etwas aus (Fenster der Programme): weiter suchen */
-    for (i = 0; i < NWND; i++)
-        if (ww[i].used && (ww[i].need_paint || ww[i].need_ncpaint)) {
-            pend_any = 1;
+        BYTE lst[NWND];
+        short n = 0, j;
+        WORD m = 0;
+        for (i = 0; i < NWND; i++) {
+            struct wnd *w = &ww[i];
+            if (!w->used)
+                continue;
+            if (w->need_ncpaint) {      /* nach Rang einsortieren          */
+                for (j = n++; j > 0 && ww[lst[j - 1]].z > w->z; j--)
+                    lst[j] = lst[j - 1];
+                lst[j] = (BYTE)i;
+            }
+            if (w->need_paint)
+                m |= w->task >= 0 && w->task < 15 ? 1u << w->task : 0x8000u;
+        }
+        if (!n) {
+            pend_pt = m;
             break;
         }
+        for (j = 0; j < n; j++) {       /* nc_paint kann Neues anstossen: */
+            struct wnd *w = &ww[lst[j]];/* das kommt im naechsten Durchgang */
+            if (!w->used || !w->need_ncpaint)
+                continue;
+            w->need_ncpaint = 0;
+            nc_clip = w->ncsub ? &w->ncr : 0;
+            w->ncsub = 0;
+            nc_paint(w);
+            nc_clip = 0;
+        }
+    }
+    if (pend_pt & 0x8000u) {            /* Kinder der GUI selbst sofort   */
+        WORD m = 0;
+        for (i = 0; i < NWND; i++)
+            if (ww[i].used && ww[i].need_paint && ww[i].task < 0)
+                send_msg(HW(i), WM_PAINT, 0, 0);
+        for (i = 0; i < NWND; i++) {    /* WM_PAINT kann Neues anstossen  */
+            struct wnd *w = &ww[i];
+            if (!w->used)
+                continue;
+            if (w->need_ncpaint)
+                m |= 0x8000u;
+            if (w->need_paint)
+                m |= w->task >= 0 && w->task < 15 ? 1u << w->task : 0x8000u;
+        }
+        pend_pt = m;
+    }
+    pend_any = pend_pt != 0;
 }
 
 /* ---- Exporte USER ----------------------------------------------------- */

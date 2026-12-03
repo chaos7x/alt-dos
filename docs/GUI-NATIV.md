@@ -485,6 +485,13 @@ Posten):
   Rand (Symbol nicht auf Bytegrenze) über einen gepolsterten Puffer statt
   Byte für Byte mit Prüfungen.
 - Zeiger: Masken einmal statt je Ebene, ohne 32-Bit-Schiebungen.
+- `user_paint_pending`: wartende Rahmen einmal gesammelt und nach Rang
+  sortiert (vorher eine Suche über alle 64 Plätze je Fenster), derselbe
+  Durchgang merkt je Task, wer noch WM_PAINT braucht (`pend_pt`) –
+  `paint_win` sucht nur noch bei gesetztem Bit. Kernel: der Scheduler
+  prüft `any_in_op` nur, wenn ein vertagtes Beenden ansteht (`kill_any`).
+  In 86Box ohne messbaren Unterschied (Streuung ±0,05 s), im Profil
+  weniger Suchen.
 
 Übrig beim Schließen: Rechtecke und Zeichen (`dfill`, `dglyph`) und der
 Weg über den Kernel; die Zeit bis zum ersten Bild hängt am Ende des

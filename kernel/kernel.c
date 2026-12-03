@@ -2757,7 +2757,7 @@ static void sched_in(int keep)
         }
         if (reboot_count && klock < 0 && !any_in_op())  /* nicht mitten in */
             shutdown();                 /* einer Plattenoperation         */
-        if (klock < 0 && current >= 0 && !any_in_op())
+        if (kill_any && klock < 0 && current >= 0 && !any_in_op())
             kill_pending();             /* Taskmanager: vertagtes Beenden */
         now = get_ticks();
         fd_tick();                      /* Diskettenmotoren aus          */
