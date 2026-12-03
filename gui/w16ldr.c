@@ -15,6 +15,13 @@
  */
 #include "gui.h"
 
+
+/* Spur nur fuer Code: Win16-DLLs exportieren auch Daten (z. B. die IIDs
+   von COMPOBJ) - ein Spur-Thunk davor machte aus der GUID Code-Bytes */
+#pragma aux sel_is_code = 0x0F 0x02 0xC3 0x74 0x02 0x31 0xC0 0x25 0x00 0x08 \
+    __parm [__bx] __value [__ax];
+unsigned sel_is_code(unsigned sel);
+
 #define STK_EXTRA 8192u           /* zusaetzlicher Stapel je Programm */
 
 struct w16mod FAR *wm;
@@ -226,7 +233,7 @@ static int reloc_seg(struct w16mod FAR *w, int s)
                     nmiss++;
                     fp = (void FAR *)w16_stub;
                 }
-                else if (w16_trace && !isc && !(!fstricmp(mn, "KERNEL") && (b == 91 || b == 102 || b == 55 || b == 56)) &&
+                else if (w16_trace && !isc && sel_is_code(SELOF(fp)) && !(!fstricmp(mn, "KERNEL") && (b == 91 || b == 102 || b == 55 || b == 56)) &&
                          fstricmp(mn, "WIN87EM"))
                     fp = tr_thunk(fp, TR_ID(exp_builtin(mn), b)
                                   | (!fstricmp(mn, "KERNEL") && (b == 55 || b == 56) ? 0x8000u : 0));
