@@ -506,6 +506,17 @@ zwischen GUI und Programm). Der Abstand zu Windows 3.1 ist also Rechen-
 arbeit beim Zeichnen, kein Warten; Messwerte von „Rechner schließen“
 streuen in 86Box zwischen 0,08 und 0,5 s.
 
+`WS_CLIPCHILDREN` (03.12.2026): `clip_window` zieht bei diesem Stil die
+sichtbaren Kinder ab (Rahmen und MDI-Client der Shell setzen ihn; vorher
+füllten Rahmen, MDI-Client und Gruppe denselben Hintergrund übereinander).
+Wird die Clipliste zu lang (NCLIP 24), bleibt der alte Bereich. QEMU
+pixelgleich; Rechenarbeit im Gast (Profilproben im Zeitraum mit
+Zeichnen, 86Box asus386): Rechner schließen 681 -> 656, Uhr schließen
+713 -> 724 – im Rahmen der Streuung. Das Neuzeichnen ist schon auf den
+freigewordenen Bereich beschnitten (`expose`/`inval_kids` mit Rechteck,
+Symbole und Text nur im Clip); das doppelte Füllen kostete wenig, weil
+`dfill` mit Set/Reset billig ist.
+
 Sitzungswechsel in 86Box geprüft (asus386, GUI per START neben CMD):
 Rechner offen, Alt+Esc zu CMD, VER, zurück – Bild pixelgleich wie vorher;
 Notizen starten und 0,4 s danach mitten im Zeichnen wegschalten, zurück
