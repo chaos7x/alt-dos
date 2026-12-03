@@ -1417,7 +1417,26 @@ LONG FAR PASCAL sbctl_proc(HWND h, WORD m, WORD wp, DWORD lp)
             return 0;
         sb_down(w, (w->style & SBS_VERT) != 0,
                 (short)LOWORD(lp) + w->cr.left, (short)HIWORD(lp) + w->cr.top, 1);
+        SetFocus(h);
         return 0;
+    case 0x0087:                        /* WM_GETDLGCODE: Pfeile selbst  */
+        return 1;                       /* DLGC_WANTARROWS               */
+    case WM_KEYDOWN: {                  /* Tastatur wie Windows: Pfeile,  */
+        WORD c = 0xFFFF;                /* Bild, Pos1/Ende -> WM_xSCROLL */
+        if (wp == 0x25 || wp == 0x26) c = 0;            /* SB_LINEUP     */
+        else if (wp == 0x27 || wp == 0x28) c = 1;       /* SB_LINEDOWN   */
+        else if (wp == 0x21) c = 2;                     /* SB_PAGEUP     */
+        else if (wp == 0x22) c = 3;                     /* SB_PAGEDOWN   */
+        else if (wp == 0x24) c = 6;                     /* SB_TOP        */
+        else if (wp == 0x23) c = 7;                     /* SB_BOTTOM     */
+        if (c != 0xFFFF && !(w->style & SBS_SIZEBOX)) {
+            send_msg(w->parent, (w->style & SBS_VERT) ? WM_VSCROLL : WM_HSCROLL, c,
+                     MAKELONG(0, h));
+            send_msg(w->parent, (w->style & SBS_VERT) ? WM_VSCROLL : WM_HSCROLL, 8,
+                     MAKELONG(0, h));           /* SB_ENDSCROLL          */
+        }
+        return 0;
+    }
     }
     return DefWindowProc(h, m, wp, lp);
 }
