@@ -6974,9 +6974,19 @@ unsigned __far dpmi_trap(struct v86_frame *f)
 {
     int t = current;
     unsigned rc, k;
-    if (!ISBOX(t) || !dp_on[t])
+    if (!ISBOX(t) || !dp_on[t]) {
+        if (f->vec == 13 && vio_gdir_bg(t) >= 0) {
+            enable_ints();                      /* zeichnet direkt, Sitzung
+                                                   hinten: warten, bis sie
+                                                   vorn ist, dann nochmal */
+            while (vio_gdir_bg(t) >= 0)
+                kf_box_ctl(BOX_SLEEP, 2);
+            irq_off();
+            return 0;
+        }
         return ne_r3int(t, f);                  /* FAPI-Programm: INT n an
                                                    seinen Handler (GUI)  */
+    }
     pvi_in(&f->r, t);
     enable_ints();
     rc = dp_trap(f, t);

@@ -410,6 +410,73 @@ drei behobenen Fehler. Offen: Laden eines Programms (~0,25 s), Neuzeichnen
 nach dem Schließen (Symbole über BitBlt), 4 Ebenen im Schattenbild statt
 Latches der Karte.
 
+## Direkt in den Bildspeicher (6.6, 03.12.2026)
+
+Auftrag des Nutzers („direkt mit dem großen Umbau der 6.6 weitermachen“):
+mit 16 Farben zeichnet die GUI ohne Schattenbild direkt in den Bild-
+speicher, wie der VGA-Treiber von Windows 3.1. Das Profil vorher (86Box,
+Rechner schließen) zeigte: das Kopieren auf die Karte war klein, teuer
+war das Zeichnen ins Schattenbild – jede Ebene einzeln (`glyph`, `rfill`,
+Symbole).
+
+Kernel (`kernel/vgagfx.c`, FAPI `VioSetPlane(VIOPL_DIRECT)` = `VioDirect`,
+`struct fapi_gdir` in `include/fapi_abi.h`):
+
+- Solange die Sitzung vorn ist, gibt die I/O-Bitmap des Tasks 3C4h/3C5h
+  und 3CEh/3CFh frei, der Selektor aus VioGetPhysBuf reicht über die
+  ganzen 64 KB je Ebene (`gdir_ports`, `gfx_alias`).
+- Wegschalten (`gfx_out`): Ports zu, Lesemodus 0, dann wie bisher das
+  Bild sichern. Steht im Merker des Programms `busy` (mitten in einer
+  Zeichenoperation), setzt der Kernel beim Zurückholen `lost` – die GUI
+  zeichnet dann alles neu (`user_repaint_all`). `gen` zählt jedes
+  Zurückholen (Register und alles hinter dem Bild gelten nicht mehr).
+- Hinten: der erste Portzugriff löst #GP aus; `dpmi_trap` lässt den Task
+  warten, bis die Sitzung vorn ist (`vio_gdir_bg`), dann läuft der Befehl
+  noch einmal. So startet die GUI auch hinter einer anderen Sitzung.
+- Ältere Kernel lehnen VIOPL_DIRECT ab, die GUI nimmt dann das
+  Schattenbild; `SET GUIDIRECT=0` erzwingt es.
+
+GUI (`gui/gdi.c`):
+
+- Grundform `plsel(p)`: Read Map und Map Mask auf dieselbe Ebene,
+  Schreibmodus 0 ohne Set/Reset, Bitmaske FFh – dann verhält sich der
+  Bildspeicher wie eine Ebene im Speicher, und alle Ebenen-Routinen
+  (Punkte, BitBlt, Symbole, Menü-Sicherung) laufen unverändert, `tb[p]`
+  zeigt für den Bildschirm auf den Bildspeicher. Register merkt sich die
+  GUI (`vdef`, `cpl`), ein OUT nur bei Änderung.
+- Schnelle Wege: Rechtecke (`dfill`) über Set/Reset – ein Schreibzugriff
+  für alle vier Ebenen, Randbytes und XOR über die Latches (`XCHG` liest
+  und schreibt in einem Befehl); Zeichen (`dglyph`) deckend mit Set/Reset
+  für Ebenen, in denen Vorder- und Hintergrund gleich sind, sonst Zeichen-
+  bits bzw. umgekehrte – meist ein Zugriff je Zeile; durchsichtig und
+  TrueType (`bits_draw`) über Schreibmodus 3. BitBlt liest das Ziel nur,
+  wo die Rasteroperation es braucht.
+- Zeiger: die GUI sichert den Hintergrund (3 Byte × 16 Zeilen je Ebene)
+  und nimmt den Zeiger vor jedem Zeichnen in seinem Bereich weg (`dbeg`);
+  `gdi_flush` zeichnet ihn wieder.
+- Das Schattenbild (150 KB) wird nicht mehr angelegt.
+- Watcom lässt `(void)*(volatile …)` weg – das Lesen für die Latches
+  steht als Maschinenbefehl da (`latch`).
+
+Geprüft: QEMU – die 16 Bilder des Regressionslaufs pixelgleich mit dem
+Schattenbild, Sitzungswechsel CMD ↔ GUI, GUI startet hinter CMD; 86Box
+asus386 (386DX/40, ET4000/W32i, 16 Farben):
+
+| Ablauf | Schattenbild (6.5) | direkt | Win 3.1 |
+|---|---|---|---|
+| Menü öffnen | 0,17 s | 0,08 s | 0,08 s |
+| Datei → Ausführen | 0,45 s | 0,24 s | 0,20 s |
+| Rechner starten | 1,2–1,45 s | 1,18 s | 0,76 s |
+| Rechner schließen | 0,51 s | 0,44 s | 0,13 s |
+| Notizen starten | 0,71 s | 0,75 s | 0,61 s |
+| Notizen schließen | 0,20 s | 0,13 s | 0,08 s |
+| erste Änderung im Bild | 0,4–0,9 s | ~0,1 s | – |
+
+Offen: Programmstart (Laden, Server) und Schließen des Rechners (Symbole
+und Neuzeichnen darunter) bleiben hinter Windows; Menü-Sicherung über
+den freien Bildspeicher hinter dem Bild (Latch-Kopie), Symbole mit den
+Latches, Verschieben im Bildspeicher (BitBlt Bildschirm → Bildschirm).
+
 ## 256 Farben (02.12.2026)
 
 Die Oberfläche versucht zuerst `VioSetGfx(VIO_SVGA8)` (640×480×256 über

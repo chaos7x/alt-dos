@@ -4940,7 +4940,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
     }
 
     case FAPI_VIOSETPLANE:
-        return vio_setplane(s, a1) ? FAPI_ERROR : 0;
+        return vio_setplane(s, a1, current, usel, a2) ? FAPI_ERROR : 0;
 
     case FAPI_VIOSETPAGE:
         return vio_setpage(s, a1) ? FAPI_ERROR : 0;

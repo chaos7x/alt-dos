@@ -513,7 +513,8 @@ int __far res_get(unsigned i, unsigned *type, unsigned *start, unsigned *len);
 int __far vio_setgfx(int s, int t, unsigned mode);   /* 13h / 0 = Text        */
 unsigned long __far vio_gfx_base(int s);
 unsigned __far vio_gfx_limit(int s);
-int __far vio_setplane(int s, unsigned p);
+int __far vio_setplane(int s, unsigned p, int t, unsigned sel, unsigned off);
+int __far vio_gdir_bg(int t);
 int __far vio_setpage(int s, unsigned p);
 void __far vio_idle(void);
 int __far vio_gfx_reg(int s, int t, unsigned sel);

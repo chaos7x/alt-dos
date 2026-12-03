@@ -1173,6 +1173,22 @@ struct fapi_label {
                                        x & 3, Punkt (x,y) bei Seite +
                                        y * 80 + x / 4, Seite 0 bei 0,
                                        Seite 1 bei 19200 */
+/* 6.6: Direktzeichnen (12h). BX = VIOPL_DIRECT, CX = struct fapi_gdir im
+   eigenen DS. Solange die Sitzung vorn ist, gehoeren dem Programm die
+   Register 3C4h/3C5h (Sequencer) und 3CEh/3CFh (Graphics Controller) und
+   der ganze Bildspeicher (64 KB je Ebene, hinter dem Bild 27.136 Byte
+   frei); VioSetPlane ist dann nicht mehr noetig. Hinten wartet ein
+   Portzugriff, bis die Sitzung wieder vorn ist. busy setzt das Programm
+   fuer die Dauer einer Zeichenoperation; wechselt die Sitzung mittendrin,
+   setzt der Kernel beim Zurueckholen lost (Bild neu zeichnen). gen zaehlt
+   jedes Zurueckholen: gesichert wird nur das Bild, nicht der Platz
+   dahinter. Aeltere Kernel lehnen BX = VIOPL_DIRECT ab. */
+#define VIOPL_DIRECT        0x100
+struct fapi_gdir {
+    unsigned char  busy;            /* Programm: mitten im Zeichnen     */
+    unsigned char  lost;            /* Kernel: Bild neu zeichnen        */
+    unsigned short gen;             /* Kernel: zaehlt jedes Zurueckholen */
+};
 #define FAPI_VIOSETPAGE     0x45    /* Mode X: BX = sichtbare Seite 0/1;
                                        wartet vorn auf den Strahlruecklauf */
 struct fapi_mouevent {

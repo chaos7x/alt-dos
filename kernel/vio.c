@@ -395,6 +395,7 @@ int __far vio_open(const char *title)
     ses[s].gfx = 0;
     ses[s].gfx_sel = 0;
     ses[s].gfx_save = 0;
+    ses[s].gfx_dir = 0;
     ses[s].attr = ATTR;
     ses[s].ansi = 1;                /* wie OS/2: ANSI ist an          */
     ses[s].ast = 0;

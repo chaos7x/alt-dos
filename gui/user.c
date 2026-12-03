@@ -621,6 +621,15 @@ static void expose(const RECT FAR *s)
     }
 }
 
+/* ganzen Bildschirm neu (Direktzeichnen: Sitzung wechselte mitten in
+   einer Zeichenoperation, gdi.c) */
+void user_repaint_all(void)
+{
+    RECT r;
+    r.left = 0; r.top = 0; r.right = SCR_W; r.bottom = SCR_H;
+    expose(&r);
+}
+
 /* Fenster liegt neu oben bzw. an neuer Stelle: nur es selbst neu
    zeichnen (Rahmen, Client, Kinder) */
 static void self_new(struct wnd *w)

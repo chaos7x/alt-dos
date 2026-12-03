@@ -198,6 +198,7 @@ BYTE rgb2c(DWORD rgb);                           /* -> Palettennummer (16: 0-15)
 void dc_clip_update(HDC h, const RECT FAR *r);  /* Bildschirmkoordinaten */
 DWORD pal_rgb(BYTE i);                           /* Nummer -> RGB */
 int   user_busy(void);                           /* Zeichnen steht aus */
+void  user_repaint_all(void);                    /* alles neu zeichnen */
 extern BYTE pend_any;                            /* etwas ungueltig (user.c) */
 extern DWORD vga_rgb[16];
 /* Zeichenflaeche eines DC: Ursprung + Clipping-Rechtecke (Bildschirm) */

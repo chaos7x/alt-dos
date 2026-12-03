@@ -8,9 +8,11 @@
 #include "kern.h"
 #include "mem.h"
 #include "vioint.h"
+#include "ifs.h"
 #include "../include/fapi_abi.h"
 #include "../include/vdd.h"
 #include "k2.h"                         /* zuletzt: lenkt Kernelhilfen um */
+#include "task.h"
 
 static void crtc(unsigned i, unsigned v) { outb(0x3D4, i); outb(0x3D5, v); }
 static void seqr(unsigned i, unsigned v) { outb(0x3C4, i); outb(0x3C5, v); }
@@ -333,10 +335,67 @@ static void gfx_alias(int s)
         ldt_set(ses[s].gfx_task, ses[s].gfx_sel, save_part(s, 0), vesa_limit(s));
     else if (s == fg && hw_gfx == ses[s].gfx)
         ldt_set(ses[s].gfx_task, ses[s].gfx_sel, 0xA0000UL,
-                PLANAR(ses[s].gfx) ? PLANE12 - 1 : 0xFFFF);
+                PLANAR(ses[s].gfx) && !ses[s].gfx_dir ? PLANE12 - 1 : 0xFFFF);
     else
         ldt_set(ses[s].gfx_task, ses[s].gfx_sel, save_part(s, ses[s].gfx_plane),
                 PLANAR(ses[s].gfx) ? PLANE12 - 1 : 0xFFFF);
+}
+
+/* 6.6: Direktzeichnen (VIOPL_DIRECT, fapi_abi.h). Vorn gehoeren dem Task
+   die Register 3C4h/3C5h und 3CEh/3CFh (I/O-Bitmap seines TSS) und der
+   ganze Bildspeicher; hinten loest der erste Portzugriff #GP aus, und
+   dpmi_trap laesst ihn warten (vio_gdir_bg). Gesichert wird beim Wechsel
+   wie bisher nur das Bild. */
+static void gdir_ports(int s, int on)
+{
+    static const unsigned pp[4] = { 0x3C4, 0x3C5, 0x3CE, 0x3CF };
+    struct tss386 __far *ts;
+    unsigned i;
+    if (ses[s].gfx_task < 0)
+        return;
+    ts = TSS(ses[s].gfx_task);
+    for (i = 0; i < 4; i++)
+        if (on)
+            ts->iob[pp[i] >> 3] &= (unsigned char)~(1 << (pp[i] & 7));
+        else
+            ts->iob[pp[i] >> 3] |= (unsigned char)(1 << (pp[i] & 7));
+}
+
+/* Merker des Programms (struct fapi_gdir) ueber SCRATCH2 - der Kernel
+   laeuft dabei meist im Zusammenhang eines anderen Tasks, also ueber den
+   Deskriptor in dessen LDT. 0 = nicht erreichbar (ausgelagert) */
+static struct fapi_gdir __far *gdir_lk(int s)
+{
+    struct desc __far *d;
+    unsigned long b;
+    int t = ses[s].gfx_task;
+    if (!ses[s].gfx_dir || t < 0 || !ses[s].gfx_lsel)
+        return 0;
+    d = LDT(t, ses[s].gfx_lsel >> 3);
+    if (!(d->access & 0x80) || d->limit < ses[s].gfx_loff + 3u)
+        return 0;
+    b = d->base_lo | ((unsigned long)d->base_hi << 16) |
+        ((unsigned long)(d->rsv & 0xFF00) << 16);
+    if (k_alias)
+        b -= KALIAS;
+    scratch2_map(b + ses[s].gfx_loff, 3);
+    return MK_FP(SCRATCH2, 0);
+}
+
+/* dpmi_trap (Ring-3-#GP eines FAPI-Programms): Task t zeichnet direkt
+   und seine Sitzung ist hinten? -> Sitzung (Bild gilt dann nicht mehr),
+   sonst -1 */
+int __far vio_gdir_bg(int t)
+{
+    int s;
+    for (s = 0; s < NSES; s++)
+        if (ses[s].used && ses[s].gfx_dir && ses[s].gfx_task == t) {
+            if (s == fg && hw_gfx == ses[s].gfx)
+                return -1;
+            ses[s].gfx_lost = 1;
+            return s;
+        }
+    return -1;
 }
 
 /* Karte auf Text zurueck: Register, Palette, Zeichensatz (hw_lines = 0
@@ -837,6 +896,16 @@ int __far gfx_in(void)
         set_start(ses[fg].gfx_page ? PAGEX : 0);
     map_save(fg, 4);
     dac_io(1, 0, 256, MK_FP(SCRATCH, 0));
+    if (ses[fg].gfx_dir) {                  /* Direktzeichnen: Ports frei, */
+        struct fapi_gdir __far *g;          /* Zurueckholen zaehlen        */
+        gdir_ports(fg, 1);
+        if ((g = gdir_lk(fg)) != 0) {
+            g->gen++;
+            if (ses[fg].gfx_lost)
+                g->lost = 1;
+            ses[fg].gfx_lost = 0;
+        }
+    }
     win_restore(w);
     gfx_alias(fg);
     return 1;
@@ -850,6 +919,15 @@ void __far gfx_out(void)
         return;
     gptr_remove();                          /* Zeiger nicht mitsichern  */
     win_save(w);
+    if (ses[fg].gfx_dir) {                  /* Direktzeichnen: mitten in   */
+        struct fapi_gdir __far *g = gdir_lk(fg);    /* einer Operation?    */
+        if (!g || g->busy)
+            ses[fg].gfx_lost = 1;
+        gdir_ports(fg, 0);
+        gcr(0x05, 0);                       /* Lesemodus 0 fuers Sichern   */
+        gcr(0x03, 0);
+        gcr(0x08, 0xFF);
+    }
     if (hw_gfx == RAWGFX) {
         if (!ses[fg].gfx_save &&            /* erst jetzt: Puffer holen  */
             (ses[fg].gfx_save = mem_alloc(GFX_UNITS(RAWGFX))) != 0)
@@ -906,6 +984,9 @@ int __far vio_setgfx(int s, int t, unsigned mode)
     if (mode == 0) {
         if (!ses[s].gfx)
             return 0;
+        if (ses[s].gfx_dir)
+            gdir_ports(s, 0);
+        ses[s].gfx_dir = 0;
         if (ses[s].gfx_sel)
             ldt_drop(ses[s].gfx_task, ses[s].gfx_sel);
         ses[s].gfx_sel = 0;
@@ -1035,9 +1116,23 @@ unsigned __far vio_gfx_limit(int s)
     return PLANAR(ses[s].gfx) ? PLANE12 - 1 : 0xFFFF;
 }
 
-/* VioSetPlane (12h): Ebene p (0-3) zum Schreiben und Lesen */
-int __far vio_setplane(int s, unsigned p)
+/* VioSetPlane (12h): Ebene p (0-3) zum Schreiben und Lesen; p =
+   VIOPL_DIRECT: Direktzeichnen, Merker bei sel:off (Task t) */
+int __far vio_setplane(int s, unsigned p, int t, unsigned sel, unsigned off)
 {
+    if (p == VIOPL_DIRECT) {
+        if (s < 0 || !ses[s].used || ses[s].gfx != 0x12 || !ses[s].gfx_sel ||
+            ses[s].gfx_task != t)
+            return -1;
+        ses[s].gfx_lsel = sel;
+        ses[s].gfx_loff = off;
+        ses[s].gfx_lost = 0;
+        ses[s].gfx_dir = 1;
+        gfx_alias(s);
+        if (s == fg && hw_gfx == ses[s].gfx)
+            gdir_ports(s, 1);
+        return 0;
+    }
     if (s >= 0 && ses[s].used && ses[s].gfx == VESAGFX) {   /* Bank */
         if (p >= vesa_banks(s))
             return -1;
