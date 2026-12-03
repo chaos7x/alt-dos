@@ -108,6 +108,9 @@ static BYTE rgb2c_calc(DWORD rgb)
 {
     int i, best = 0;
     long bd = 0x7FFFFFFFL;
+    for (i = 0; i < 16; i++)            /* Grundfarbe genau: ohne die      */
+        if (vga_rgb[i] == rgb)          /* 32-Bit-Multiplikationen         */
+            return (BYTE)i;
     if (b8) {                           /* Grundfarbe, Wuerfel, Grau    */
         WORD r = (WORD)(rgb & 0xFF), g = (WORD)((rgb >> 8) & 0xFF), b = (WORD)(rgb >> 16);
         WORD k = (WORD)(r + g + b) / 3, gi = (k * 24 + 127) / 255;
@@ -1610,13 +1613,19 @@ BOOL API ExtTextOut(HDC h, short x, short y, WORD opt, LPRECT r, LPCSTR s, WORD 
             q.right = LX(d, r->right); q.bottom = LY(d, r->bottom);
             rect_and(&c, &q);
         }
-        if (c.left >= c.right || c.top >= c.bottom)
+        if (c.left >= c.right || c.top >= c.bottom ||
+            Y >= c.bottom || Y + FONT_H <= c.top)
             continue;
-        for (i = 0; i < (short)n; i++) {
-            BYTE ch = s[i];
-            if (ch >= 0x80)
-                ch = a2o[ch - 0x80];
-            glyph(X + i * FONT_W, Y, ch, fg, bg, op, c.left, c.top, c.right, c.bottom);
+        {                               /* nur Zeichen im Beschnitt (das   */
+            short i0 = 0, i1 = (short)n;    /* Rechteck ist oft ein Teil) */
+            if (c.left > X) i0 = (c.left - X) / FONT_W;
+            if (c.right < X + (short)n * FONT_W) i1 = (c.right - X + FONT_W - 1) / FONT_W;
+            for (i = i0; i < i1; i++) {
+                BYTE ch = s[i];
+                if (ch >= 0x80)
+                    ch = a2o[ch - 0x80];
+                glyph(X + i * FONT_W, Y, ch, fg, bg, op, c.left, c.top, c.right, c.bottom);
+            }
         }
         gdi_dirty(c.left, c.top, c.right, c.bottom);
     }
@@ -2568,6 +2577,85 @@ static BOOL blt(HDC hd, short x, short y, short w, short h,
     }
     return 1;
 }
+/* Quellzeile ab Bitstelle pos ausrichten: o[i] = 8 Bit ab pos + 8 i */
+static void ic_align(const BYTE FAR *row, WORD pitch, short pos, BYTE FAR *o, short nb)
+{
+    short j = pos >> 3, sh = pos & 7, i;
+    BYTE a, c;
+    if (j >= 0 && j + nb <= (short)pitch) { /* ganz innen: ohne Pruefungen */
+        const BYTE FAR *q = row + j;
+        if (!sh) {
+            for (i = 0; i < nb; i++)
+                o[i] = q[i];
+            return;
+        }
+        for (i = 0; i < nb - 1; i++)
+            o[i] = (BYTE)((q[i] << sh) | (q[i + 1] >> (8 - sh)));
+        o[i] = (BYTE)((q[i] << sh) | (j + nb < (short)pitch ? q[i + 1] >> (8 - sh) : 0));
+        return;
+    }
+    a = (j >= 0 && j < (short)pitch) ? row[j] : 0;
+    for (i = 0; i < nb; i++) {
+        j++;
+        c = (j >= 0 && j < (short)pitch) ? row[j] : 0;
+        o[i] = sh ? (BYTE)((a << sh) | (c >> (8 - sh))) : a;
+        a = c;
+    }
+}
+
+/* DrawIcon in einem Durchgang je Zeile und Ebene: Ziel = (Ziel UND Maske)
+   XOR Farbe (vorher zwei BitBlt mit je eigener Ausrichtung - beim
+   Neuzeichnen nach dem Schliessen eines Programms der groesste Posten).
+   Nur 16 Farben ohne Streckung, sonst 0: der Aufrufer nimmt BitBlt. */
+int gdi_icon(HDC hd, short x, short y, HGDIOBJ abm, HGDIOBJ xbm)
+{
+    struct dcs *d = dptr(hd);
+    struct bmp *a = bptr(abm), *c = bptr(xbm);
+    short X, Y, W, H, k, yy, p, i;
+    BYTE am[12], cm[4][12];
+    if (!d || !a || !c || a->np != 1 || c->np != 4 || a->w != c->w || a->h != c->h)
+        return 0;
+    W = a->w; H = a->h;
+    X = LX(d, x); Y = LY(d, y);
+    if (LX(d, x + W) - X != W || LY(d, y + H) - Y != H || W > 80)
+        return 0;
+    tgt(d);
+    if (tnp != 4)
+        return 0;
+    for (k = 0; k < d->c.n; k++) {
+        RECT r = d->c.r[k], q;
+        short b0, b1, nb, pos;
+        BYTE mf, ml;
+        q.left = X; q.top = Y; q.right = X + W; q.bottom = Y + H;
+        rect_and(&r, &q);
+        if (r.left >= r.right || r.top >= r.bottom)
+            continue;
+        b0 = r.left >> 3; b1 = (r.right - 1) >> 3; nb = b1 - b0 + 1;
+        mf = (BYTE)(0xFF >> (r.left & 7));
+        ml = (BYTE)(0xFF << (7 - ((r.right - 1) & 7)));
+        if (nb == 1)
+            mf &= ml;
+        pos = (r.left - X) - (r.left & 7);
+        for (yy = r.top; yy < r.bottom; yy++) {
+            WORD sy = (WORD)(yy - Y), o = (WORD)yy * tpitch + b0;
+            ic_align((const BYTE FAR *)MKFP(a->sel, sy * a->pitch), a->pitch, pos, (BYTE FAR *)am, nb);
+            for (p = 0; p < 4; p++)
+                ic_align((const BYTE FAR *)MKFP(c->sel, (WORD)p * c->pitch * c->h + sy * c->pitch),
+                         c->pitch, pos, (BYTE FAR *)cm[p], nb);
+            for (p = 0; p < 4; p++) {
+                BYTE FAR *dp = tb[p] + o;
+                BYTE FAR *cp = cm[p];
+                for (i = 0; i < nb; i++) {
+                    BYTE m = i == 0 ? mf : i == nb - 1 ? ml : 0xFF, v = dp[i];
+                    dp[i] = (BYTE)((v & ~m) | (((v & am[i]) ^ cp[i]) & m));
+                }
+            }
+        }
+        gdi_dirty(r.left, r.top, r.right, r.bottom);
+    }
+    return 1;
+}
+
 BOOL API BitBlt(HDC hd, short x, short y, short w, short h, HDC hs, short sx, short sy, DWORD rop)
 {
     return blt(hd, x, y, w, h, hs, sx, sy, w, h, rop);

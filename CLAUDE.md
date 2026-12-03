@@ -23,7 +23,15 @@ neben dem Kernel. Grundsatz bleibt: fremder Code passt selten zum
 
 Produktname in der Zeitlinie: **AT-DOS** (AT = Rechnerklasse und Alternative).
 
-## Aktueller Stand: AT-DOS 6.4 fertig (Zweig `6.4`, Release `v6.4`), 6.5 zur Prüfung (Zweig `6.5`), Weiterarbeit auf `main`
+## Aktueller Stand: AT-DOS 6.5 fertig (Zweig `6.5`, Release `v6.5`), Weiterarbeit auf `main` (6.6)
+
+AT-DOS 6.5 ist fertig (Entscheidung des Nutzers, 03.12.2026: „Mach die
+temp Verbesserung noch rein und gib dann die 6.5 frei“): Zweig `6.5` =
+Stand der Freigabe mit der Oberfläche, ein Push dorthin baut per CI das
+Release `v6.5` (als neuestes markiert, löscht `test-6.5`); `v6.4` baut
+seitdem mit `--latest=false`. Fehlerbehebungen für 6.5 auf `6.5` und
+`main` (bei Bedarf 6.5.1). Auf `main` als Nächstes der Umbau der
+Zeichenschicht für 6.6.
 
 AT-DOS 6.5 zur Prüfung (Entscheidung des Nutzers, 01.12.2026: „Mach erst
 einmal die 6.5 zum Test fertig“): Titel/VER „AT-DOS 6.5“, `FAPI_VERSION`
