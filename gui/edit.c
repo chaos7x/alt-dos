@@ -730,11 +730,14 @@ LONG FAR PASCAL edit_proc(HWND h, WORD m, WORD wp, DWORD lp)
         return 0;
     if (m == WM_CREATE) {
         short i;
-        WORD hinst = *(WORD FAR *)((BYTE FAR *)lp + 4);
+        WORD hinst = w->hinst != gui_ds ? w->hinst :    /* GWW_HINSTANCE, */
+                     *(WORD FAR *)((BYTE FAR *)lp + 4); /* sonst CreateWindow */
         for (i = 0; i < NED && ed[i].h; i++)
             ;
-        if (i == NED)
+        if (i == NED) {
+            if (w16_trace) glogs("ED voll", "");
             return -1;
+        }
         e = &ed[i];
         fmemset((void FAR *)e, 0, sizeof(*e));
         e->h = h;
@@ -757,6 +760,11 @@ LONG FAR PASCAL edit_proc(HWND h, WORD m, WORD wp, DWORD lp)
         }
         e->ht = lh_hnew(e->ds, 64, 1);
         if (!e->ht || !e->lseg) {
+            if (w16_trace) {
+                glogn("ED-Platz ", e->ds);
+                glogn(" i ", hinst);
+                lh_dump(e->ds);
+            }
             e->h = 0;
             return -1;
         }

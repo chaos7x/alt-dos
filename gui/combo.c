@@ -38,6 +38,9 @@
 #define LBS_NOTIFY      0x0001
 #define LBS_SORT        0x0002
 #define CBS_SORT        0x0100
+#define CBS_OD          0x0030                  /* OWNERDRAWFIXED/VARIABLE */
+#define CBS_HASSTRINGS  0x0200
+#define LBS_HASSTRINGS  0x0040
 #define DLGC_WANTARROWS 0x0001
 #define DLGC_WANTCHARS  0x0080
 
@@ -121,11 +124,13 @@ static void drop(struct cb *c, struct wnd *w, int mouse)
     struct wnd *lw = wptr(c->lb);
     short x = w->wr.left, y = w->wr.bottom, cx = w->wr.right - w->wr.left;
     short cy = c->droph, old = cursel(c), n = (short)send_msg(c->lb, 0x040C, 0, 0);
+    short ih = (short)send_msg(c->lb, 0x0422, 0, 0);
     BYTE lbtn = mouse ? 1 : 0, moved = 0, ok = 0;
     if (!lw || c->drop)
         return;
-    if (n * FONT_H + 4 < cy)                    /* nicht laenger als noetig */
-        cy = (n ? n : 1) * FONT_H + 4;
+    if (ih < 1) ih = FONT_H;
+    if (n * ih + 4 < cy)                        /* nicht laenger als noetig */
+        cy = (n ? n : 1) * ih + 4;
     if (y + cy > SCR_H)
         y = w->wr.top - cy;
     if (!track_on(c->h))
@@ -157,7 +162,7 @@ static void drop(struct cb *c, struct wnd *w, int mouse)
                     continue;
                 }
                 if (my >= lw->cr.top && my < lw->cr.bottom && (btn || moved || mouse)) {
-                    short k = (short)send_msg(c->lb, 0x040F, 0, 0) + (my - lw->cr.top) / FONT_H;
+                    short k = (short)send_msg(c->lb, 0x040F, 0, 0) + (my - lw->cr.top) / ih;
                     if (k < n && k != cursel(c))
                         send_msg(c->lb, 0x0407, k, 0);
                     moved = 1;
@@ -200,6 +205,7 @@ static void drop(struct cb *c, struct wnd *w, int mouse)
         DispatchMessage(&msg);
     }
     track_off();
+    if (w16_trace) { glogn("CB zu ", ok); glogn(" m ", msg.message); }
     c->drop = 0;
     if (wptr(c->lb))
         ShowWindow(c->lb, 0);
@@ -231,7 +237,8 @@ LONG FAR PASCAL combo_proc(HWND h, WORD m, WORD wp, DWORD lp)
         return 0;
     if (m == WM_CREATE) {
         short i, cx = w->wr.right - w->wr.left, cy = w->wr.bottom - w->wr.top;
-        DWORD ls = LBS_NOTIFY | WS_VSCROLL | WS_BORDER | ((w->style & CBS_SORT) ? LBS_SORT : 0);
+        DWORD ls = LBS_NOTIFY | WS_VSCROLL | WS_BORDER | ((w->style & CBS_SORT) ? LBS_SORT : 0) |
+                   (w->style & CBS_OD) | ((w->style & CBS_HASSTRINGS) ? LBS_HASSTRINGS : 0);
         for (i = 0; i < NCB && cbt[i].h; i++)
             ;
         if (i == NCB)
@@ -303,6 +310,18 @@ LONG FAR PASCAL combo_proc(HWND h, WORD m, WORD wp, DWORD lp)
             dc_rawfill(dc, l, b - 1, r - BTN_W, b, 0);
             dc_rawfill(dc, l, tp, l + 1, b, 0);
             t[0] = 0;
+            if (w->style & CBS_OD) {            /* Feld zeichnet der Elternteil */
+                static WORD di[13];
+                if (foc)
+                    dc_rawfill(dc, l + 2, tp + 2, r - BTN_W - 1, b - 2, 4);
+                di[0] = 3; di[1] = w->id; di[2] = s; di[3] = 1;
+                di[4] = 0x1000 | (foc ? 0x11 : 0) | (w->enabled ? 0 : 4);
+                di[5] = h; di[6] = dc;
+                di[7] = 2; di[8] = 2; di[9] = r - BTN_W - l - 1; di[10] = FLD_H - 2;
+                *(DWORD *)&di[11] = s >= 0 ? send_msg(c->lb, 0x041A, s, 0) : 0;
+                send_msg(w->parent, 0x002B, w->id, (DWORD)(void FAR *)di);
+                goto btn;
+            }
             if (s >= 0)
                 send_msg(c->lb, 0x040A, s, (DWORD)(void FAR *)t);
             n = (short)fstrlen(t);
@@ -311,6 +330,7 @@ LONG FAR PASCAL combo_proc(HWND h, WORD m, WORD wp, DWORD lp)
                 dc_rawfill(dc, l + 2, tp + 2, r - BTN_W - 1, b - 2, 4);
             dc_rawtext(dc, l + 3, tp + 3, t, n, foc ? 15 : (w->enabled ? 0 : 8));
         }
+    btn:
         ui_bevel(dc, r - BTN_W, tp, r, b, c->drop);
         tri(dc, r - BTN_W, tp + 3);
         EndPaint(h, (void FAR *)&ps);
@@ -335,6 +355,7 @@ LONG FAR PASCAL combo_proc(HWND h, WORD m, WORD wp, DWORD lp)
     case WM_GETDLGCODE:
         return DLGC_WANTARROWS | DLGC_WANTCHARS;
     case WM_LBUTTONDOWN:
+        if (w16_trace) { glogn("CB dn ", LOWORD(lp)); glogn(" k ", c->kind); }
         if (GetFocus() != h && (!c->ed || GetFocus() != c->ed))
             SetFocus(h);
         if (c->kind == 3 || (c->kind == 2 && (short)LOWORD(lp) >= w->cr.right - w->cr.left - BTN_W))
@@ -375,6 +396,16 @@ LONG FAR PASCAL combo_proc(HWND h, WORD m, WORD wp, DWORD lp)
             }
         }
         return 0;
+    case 0x002B:                                /* WM_DRAWITEM der Liste  */
+    case 0x002C:                                /* WM_MEASUREITEM         */
+    case 0x0039: {                              /* WM_COMPAREITEM         */
+        WORD FAR *d = (WORD FAR *)lp;           /* wie Windows: Art 3,    */
+        d[0] = 3;                               /* Nummer und Fenster des */
+        d[1] = w->id;                           /* Kombinationsfelds      */
+        if (m == 0x002B) d[5] = h;
+        if (m == 0x0039) d[2] = h;
+        return send_msg(w->parent, m, w->id, lp);
+    }
     case WM_COMMAND:                            /* vom Feld oder der Liste */
         if (wp == ID_ED) {
             if (HIWORD(lp) == 0x0300) notify(w, CBN_EDITCHANGE);
@@ -457,8 +488,11 @@ LONG FAR PASCAL combo_proc(HWND h, WORD m, WORD wp, DWORD lp)
         r->top = w->wr.top; r->bottom = w->wr.bottom + (c->kind == 1 ? 0 : c->droph);
         return 1;
     }
-    case 0x0413: return 0;                                               /* SETITEMHEIGHT */
-    case 0x0414: return FONT_H;                                          /* GETITEMHEIGHT */
+    case 0x0413:                                                         /* SETITEMHEIGHT */
+        if ((short)wp >= 0) send_msg(c->lb, 0x0421, 0, lp);
+        return 0;
+    case 0x0414:                                                         /* GETITEMHEIGHT */
+        return (short)wp == -1 ? FLD_H - 6 : send_msg(c->lb, 0x0422, 0, 0);
     case 0x0415: case 0x0416: return 0;                                  /* EXTENDEDUI   */
     case 0x0417: return c->drop;                                         /* GETDROPPEDSTATE */
     }

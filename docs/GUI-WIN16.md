@@ -912,8 +912,32 @@ scheiterte). Gefunden mit der Spur (GUITRACE=2) und Meldungen in
 ModifyMenu: Word wandelt in einer Schleife alle Trennstriche (Kennung 0)
 um, bis ModifyMenu scheitert – diese Fehlschläge sind normal.
 Word 6 läuft damit bis zum leeren Dokument („Dokument1“, Lineal,
-Symbolleisten, Statuszeile; QEMU). Offen: Tippen kommt nicht im Dokument
-an, Reste des Tipp-Dialogs in der Formatleiste.
+Symbolleisten, Statuszeile; QEMU).
+Danach (03.12.2026, „weiter mit Word 6, Tippen ins Dokument“): Tippen kommt
+an (SW_HIDE auf das aktive Fenster aktiviert das nächste sichtbare, wie
+Windows). Formatleiste: Word unterklasst seine Kombinationsfelder und ruft
+`ValidateRect` mit einem Rechteck in Bildschirmkoordinaten – unser
+ValidateRect erklärte das ganze Fenster für gültig, die Felder blieben
+leer (Rest des Tipp-Dialogs). Jetzt nur der getroffene Teil des
+Änderungsbereichs. „Nicht genügend Arbeitsspeicher“ beim Anklicken der
+Formatvorlage hatte drei Ursachen: (1) Word legt mit
+`SetWindowWord(GWW_HINSTANCE)` die Halde seines Eingabefelds (Klasse
+OpusFedt, Oberklasse von EDIT) in ein eigenes Segment – das ignorierten
+wir; EDIT nimmt jetzt die Instanz des Fensters. (2) Word schreibt nach
+`GlobalSize` an die Stapelobergrenze (DS:SP des Starts), wo unser
+Haldenkopf lag – die Halde beginnt jetzt 16 Byte dahinter. (3)
+`IsBadCodePtr` prüft wie Windows auf ein vorhandenes Codesegment mit DPL 3
+(LAR), nicht nur VERR. Dazu: Owner-Draw-Kombinationsfelder (Klappliste
+meldet WM_DRAWITEM/MEASUREITEM/COMPAREITEM über das Feld mit CtlType 3 an
+dessen Elternteil, DROPDOWNLIST-Feld mit ODS_COMBOBOXEDIT,
+CB_SET/GETITEMHEIGHT), Klassennamen in der Schreibweise von Windows
+(„ComboBox“, „Edit“ … für GetClassName). Speichern unter geht (DOK1.DOC).
+Werkzeuge: `GUITRACE=1` + F10 schreibt die Fensterliste (Klasse, Stil,
+Lage) ins GUI.LOG; scheitert ein WM_CREATE, steht die Klasse dabei, ein
+EDIT ohne Platz schreibt den Zustand der Halde (`lh_dump`).
+Offen: Klick auf den Pfeil der Formatvorlage/Schriftart öffnet die Liste
+nicht – Words Unterklasse behandelt WM_LBUTTONDOWN selbst und reicht ihn
+nicht an unser Kombinationsfeld weiter.
 Excel 5 läuft mit demselben Stand bis zum leeren Arbeitsblatt („Mappe1“,
 Gitter, Blattregister, Arial 10, „Bereit“; QEMU) – Startbild-Salat,
 Warnung in der Statuszeile und AX=45BFh sind weg (Handle-Kopie und

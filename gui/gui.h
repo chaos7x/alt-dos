@@ -191,6 +191,8 @@ WORD  exp_byname(WORD i, LPCSTR name);           /* 0 = unbekannt */
 BOOL  lh_init(WORD ds, WORD start, WORD end);
 WORD  lh_alloc(WORD ds, WORD n, WORD zero);
 WORD  lh_ptr(WORD ds, WORD x);
+void  lh_dump(WORD ds);
+void  lh_check(WORD ds);
 WORD  lh_hnew(WORD ds, WORD n, WORD zero);
 WORD  lh_realloc(WORD ds, WORD h, WORD n);
 WORD  lh_size(WORD ds, WORD a);

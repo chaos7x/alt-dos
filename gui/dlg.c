@@ -1106,6 +1106,13 @@ static WORD lb_hit(struct lb *l, struct wnd *w, short x, short y)
         c = x / l->colw;
     return l->top + c * r + y / l->ih;
 }
+/* Empfaenger der Owner-Draw-Nachrichten: Elternteil, bei der Klappliste
+   eines Kombinationsfelds (Popup ohne Elternteil) der Besitzer = das Feld,
+   das sie mit CtlType 3 an seinen Elternteil weiterreicht (combo.c) */
+static HWND lb_own(struct wnd *w)
+{
+    return w->parent ? w->parent : w->owner;
+}
 static short lb_cmp(struct lb *l, struct wnd *w, WORD i, LPCSTR s)
 {
     if (LB_NOSTR(w)) {                          /* WM_COMPAREITEM        */
@@ -1113,7 +1120,7 @@ static short lb_cmp(struct lb *l, struct wnd *w, WORD i, LPCSTR s)
         ci[0] = 2; ci[1] = w->id; ci[2] = l->h;
         ci[3] = i; *(DWORD *)&ci[4] = LBD(l)[i];
         ci[6] = 0xFFFF; *(DWORD *)&ci[7] = (DWORD)s;
-        return (short)send_msg(w->parent, 0x0039, w->id, (DWORD)(void FAR *)ci);
+        return (short)send_msg(lb_own(w), 0x0039, w->id, (DWORD)(void FAR *)ci);
     }
     return fstricmp(LBS(l, i), s);
 }
@@ -1218,7 +1225,7 @@ LONG FAR PASCAL listbox_proc(HWND h, WORD m, WORD wp, DWORD lp)
             static WORD mi[7];
             mi[0] = 2; mi[1] = w->id; mi[2] = 0; mi[3] = 0; mi[4] = FONT_H;
             mi[5] = mi[6] = 0;
-            send_msg(w->parent, 0x002C, w->id, (DWORD)(void FAR *)mi);
+            send_msg(lb_own(w), 0x002C, w->id, (DWORD)(void FAR *)mi);
             if (mi[4] > 0 && mi[4] < 256) l->ih = mi[4];
         }
         if (!(w->style & WS_BORDER))
@@ -1253,7 +1260,7 @@ LONG FAR PASCAL listbox_proc(HWND h, WORD m, WORD wp, DWORD lp)
                 di[5] = h; di[6] = dc;
                 di[7] = rc.left; di[8] = rc.top; di[9] = rc.right; di[10] = rc.bottom;
                 *(DWORD *)&di[11] = LBD(l)[i];
-                send_msg(w->parent, 0x002B, w->id, (DWORD)(void FAR *)di);
+                send_msg(lb_own(w), 0x002B, w->id, (DWORD)(void FAR *)di);
                 continue;
             }
             {

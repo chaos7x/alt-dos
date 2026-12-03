@@ -268,6 +268,8 @@ WORD lh_alloc(WORD ds, WORD n, WORD zero)
     if (!hs)
         return 0;
     h = MKFP(ds, hs);
+    if (w16_trace)
+        lh_check(ds);
     need = (n + 2 + 3) & ~3u;
     if (need < 4)
         need = 4;
@@ -370,6 +372,50 @@ found:
     return t + 2 + 4 * i;
 }
 
+/* Spur: Zustand einer lokalen Halde ins GUI.LOG */
+void lh_dump(WORD ds)
+{
+    WORD hs = lh_of(ds), p, sz, fr = 0, us = 0, big = 0, nb = 0;
+    struct lheap FAR *h;
+    glogn("LH ", ds);
+    glogn(" k ", hs);
+    if (!hs)
+        return;
+    h = MKFP(ds, hs);
+    glogn(" a ", h->start);
+    glogn(" e ", h->end);
+    glogn(" g ", lsl_(ds));
+    for (p = h->start; p < h->end; p += sz) {
+        sz = *(WORD FAR *)MKFP(ds, p) & ~1u;
+        if (!sz)
+            break;
+        nb++;
+        if (*(WORD FAR *)MKFP(ds, p) & 1)
+            us += sz;
+        else {
+            fr += sz;
+            if (sz > big) big = sz;
+        }
+    }
+    glogn(" n ", nb);
+    glogn(" b ", us);
+    glogn(" f ", fr);
+    glogn(" m ", big);
+    glogn(" x ", p);
+}
+
+void lh_check(WORD ds)
+{
+    WORD hs = lh_of(ds);
+    static BYTE once;
+    if (hs && !once && ((struct lheap FAR *)MKFP(ds, hs))->start >
+                       ((struct lheap FAR *)MKFP(ds, hs))->end) {
+        once = 1;
+        lh_dump(ds);
+        tr_dump("LH!");
+    }
+}
+
 WORD lh_size(WORD ds, WORD a)
 {
     return raw_size(ds, lh_ptr(ds, a));
@@ -400,9 +446,9 @@ void init_task_c(void)
     hd[5] = w->sp - w->stack;           /* pStackTop (oberste Grenze) */
     hd[6] = top;                        /* pStackMin                  */
     hd[7] = top;                        /* pStackBot                  */
-    hs = w->sp;
-    he = hs + w->heap;
-    if (he < hs || w->heap == 0)
+    hs = w->sp + 16;                    /* Abstand: Word 6 schreibt an */
+    he = w->sp + w->heap;               /* die Stapelobergrenze        */
+    if (he < hs + 64 || w->heap == 0)
         he = hs + 512;
     lh_init(ds, hs, he);
     ts_ax = 1;
@@ -1973,7 +2019,23 @@ BOOL API IsBadReadPtr(const void FAR *p, WORD cb) { return cb && bad_rng(SELOF(p
 BOOL API IsBadWritePtr(void FAR *p, WORD cb) { return cb && bad_rng(SELOF(p), OFFOF(p), cb, 1); }
 BOOL API IsBadHugeReadPtr(const void FAR *p, DWORD cb) { return cb && bad_rng(SELOF(p), OFFOF(p), cb, 0); }
 BOOL API IsBadHugeWritePtr(void FAR *p, DWORD cb) { return cb && bad_rng(SELOF(p), OFFOF(p), cb, 1); }
-BOOL API IsBadCodePtr(void FAR *p) { return bad_rng(SELOF(p), OFFOF(p), 1, 0); }
+/* IsBadCodePtr wie Windows: nur ein vorhandenes Codesegment des Programms
+   (LAR: Bit 15 vorhanden, 13-14 DPL 3, 11 Code) mit der Stelle innerhalb.
+   Word 6 haelt Fensterprozeduren als Segmentnummer:Stelle in seinen Daten
+   und rechnet sie nur um, wenn IsBadCodePtr sie ablehnt - 0090h ist bei
+   uns ein lesbarer Kernel-Selektor (VERR allein liess ihn durch) */
+#pragma aux lar_ = 0x0F 0x02 0xC3 0x74 0x02 0x31 0xC0 __parm [__bx] __value [__ax];
+unsigned lar_(unsigned sel);    /* LAR ax,bx; bei Fehler 0             */
+BOOL API IsBadCodePtr(void FAR *p)
+{
+    WORD sel = SELOF(p), ar;
+    if (!sel || (sel & 3) != 3)
+        return 1;
+    ar = lar_(sel);
+    if ((ar & 0xE800u) != 0xE800u)
+        return 1;
+    return lsl_(sel) < OFFOF(p);
+}
 BOOL API IsBadStringPtr(const void FAR *p, WORD cb)
 {
     WORD sel = SELOF(p), off = OFFOF(p), lim;

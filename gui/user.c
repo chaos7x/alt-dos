@@ -1525,6 +1525,7 @@ static void mouse_event(short x, short y, BYTE btn)
     ht = hittest(w, x, y);
     if (capture)
         ht = HTCLIENT;
+    if (down && w16_trace) { glogn("Klick ", h); glogn(" ht ", ht); glogn(" cap ", capture); }
     if (down) {
         struct wnd *tw = top_of(w);
         /* modale Sperre: deaktivierte Fenster bekommen nichts */
@@ -1677,6 +1678,28 @@ static void key_event(WORD k)
     if (w16_trace && scn == 0x57) {             /* F11: Vollspur an/aus  */
         w16_trace ^= 3;                         /* 1 <-> 2               */
         glogn("F11: GUITRACE ", w16_trace);
+        return;
+    }
+    if (w16_trace && scn == 0x44) {             /* F10: Fensterliste     */
+        short i;
+        static char ln[96];
+        glogs("Fensterliste (F10):", "");
+        for (i = 0; i < NWND; i++) {
+            struct wnd *x = &ww[i];
+            if (!x->used)
+                continue;
+            glogn("Fenster ", HW(i));
+            glogs("  Klasse ", x->cls ? cl[x->cls - 1].name : (LPCSTR)"?");
+            glogn("  Eltern ", x->parent);
+            glogn("  Stil hi ", (WORD)(x->style >> 16));
+            glogn("  Stil lo ", (WORD)x->style);
+            glogn("  sichtbar ", x->visible);
+            glogn("  links ", x->wr.left);
+            glogn("  oben ", x->wr.top);
+            glogn("  rechts ", x->wr.right);
+            glogn("  unten ", x->wr.bottom);
+        }
+        (void)ln;
         return;
     }
     if (w16_trace == 2) {                       /* Vollspur: Ziel der Taste */
@@ -1979,6 +2002,7 @@ HWND API CreateWindowEx(DWORD ex, LPCSTR cname, LPCSTR title, DWORD style,
     }
     if (send_msg(h, WM_CREATE, 0, (DWORD)(void FAR *)&cs) == -1) {
         glogs("WM_CREATE meldet Fehler: ", w->title);
+        glogs("  Klasse ", cl[w->cls - 1].name);
         w->used = 0;
         return 0;
     }
@@ -2195,11 +2219,41 @@ void API InvalidateRect(HWND h, const RECT FAR *r, BOOL erase)
             invalidate(&ww[i], 0, 1);
         }
 }
+/* ValidateRect: nur den angegebenen Teil fuer gueltig erklaeren. Der
+   Aenderungsbereich ist ein Rechteck (upd): deckt r ihn ganz, ist nichts
+   mehr zu zeichnen; deckt r eine ganze Seite, schrumpft er; sonst bleibt
+   er (Word 6 unterklasst seine Kombinationsfelder und uebergibt dabei ein
+   Rechteck in Bildschirmkoordinaten - vorher galt dann das ganze Feld als
+   gezeichnet und blieb leer) */
 void API ValidateRect(HWND h, const RECT FAR *r)
 {
     struct wnd *w = wptr(h);
-    (void)r;
-    if (w) w->need_paint = 0;
+    RECT *u;
+    if (!w || !w->need_paint)
+        return;
+    if (!r) {
+        w->need_paint = 0;
+        return;
+    }
+    u = &w->upd;
+    if (r->left >= u->right || r->right <= u->left ||
+        r->top >= u->bottom || r->bottom <= u->top)
+        return;                                 /* trifft ihn nicht       */
+    if (r->left <= u->left && r->right >= u->right) {
+        if (r->top <= u->top && r->bottom >= u->bottom) {
+            w->need_paint = 0;
+            return;
+        }
+        if (r->top <= u->top)
+            u->top = r->bottom;
+        else if (r->bottom >= u->bottom)
+            u->bottom = r->top;
+    } else if (r->top <= u->top && r->bottom >= u->bottom) {
+        if (r->left <= u->left)
+            u->left = r->right;
+        else if (r->right >= u->right)
+            u->right = r->left;
+    }
 }
 
 struct paintst { HDC hdc; BOOL erase; RECT rc; BOOL res, inc; BYTE rgb[16]; };
@@ -3069,6 +3123,12 @@ WORD API SetWindowWord(HWND h, short i, WORD v)
 {
     struct wnd *w = wptr(h);
     WORD o;
+    if (w && i == -6) {                         /* GWW_HINSTANCE: Word 6  */
+        o = w->hinst;                           /* legt so die Halde des  */
+        w->hinst = v;                           /* Eingabefelds in ein    */
+        return o;                               /* eigenes Segment        */
+    }
+    if (w && i == -12) { o = w->id; w->id = v; return o; }
     if (!w || i < 0 || i >= 15) return 0;
     o = *(WORD *)(w->extra + i);
     *(WORD *)(w->extra + i) = v;
@@ -3451,29 +3511,31 @@ void user_init(void)
         cl = MKFP(cs_, 0);
         fmemset((void FAR *)cl, 0, NCLS * sizeof(struct wcls));
     }
-    cl[0].used = 1; cl[0].internal = 1; fstrncpy(cl[0].name, "BUTTON", 24);
+    /* Namen in der Schreibweise von Windows (GetClassName): Word 6
+       vergleicht sie selbst mit Gross/klein */
+    cl[0].used = 1; cl[0].internal = 1; fstrncpy(cl[0].name, "Button", 24);
     cl[0].proc = button_proc; cl[0].bg = 0;
-    cl[1].used = 1; cl[1].internal = 1; fstrncpy(cl[1].name, "STATIC", 24);
+    cl[1].used = 1; cl[1].internal = 1; fstrncpy(cl[1].name, "Static", 24);
     cl[1].proc = static_proc;
     cl[2].used = 1; cl[2].internal = 1; fstrncpy(cl[2].name, "#MSGBOX", 24);
     cl[2].proc = mb_proc;
     cl[3].used = 1; cl[3].internal = 1; fstrncpy(cl[3].name, "#MENU", 24);
     cl[3].proc = menu_pop_proc;
-    cl[4].used = 1; cl[4].internal = 1; fstrncpy(cl[4].name, "EDIT", 24);
+    cl[4].used = 1; cl[4].internal = 1; fstrncpy(cl[4].name, "Edit", 24);
     cl[4].proc = edit_proc;
     cl[5].used = 1; cl[5].internal = 1; fstrncpy(cl[5].name, "#32770", 24);
     cl[5].proc = dlg_proc;
-    cl[6].used = 1; cl[6].internal = 1; fstrncpy(cl[6].name, "LISTBOX", 24);
+    cl[6].used = 1; cl[6].internal = 1; fstrncpy(cl[6].name, "ListBox", 24);
     cl[6].proc = listbox_proc;
-    cl[7].used = 1; cl[7].internal = 1; fstrncpy(cl[7].name, "MDICLIENT", 24);
+    cl[7].used = 1; cl[7].internal = 1; fstrncpy(cl[7].name, "MDIClient", 24);
     cl[7].proc = mdi_client_proc;
-    cl[8].used = 1; cl[8].internal = 1; fstrncpy(cl[8].name, "COMBOBOX", 24);
+    cl[8].used = 1; cl[8].internal = 1; fstrncpy(cl[8].name, "ComboBox", 24);
     cl[8].proc = combo_proc;
-    cl[9].used = 1; cl[9].internal = 1; fstrncpy(cl[9].name, "SCROLLBAR", 24);
+    cl[9].used = 1; cl[9].internal = 1; fstrncpy(cl[9].name, "ScrollBar", 24);
     cl[9].proc = sbctl_proc;
     /* Klappliste eines Kombifelds: Excel 5 legt sie selbst an (Werkzeug-
        leisten); hier eine gewoehnliche Liste */
-    cl[10].used = 1; cl[10].internal = 1; fstrncpy(cl[10].name, "COMBOLBOX", 24);
+    cl[10].used = 1; cl[10].internal = 1; fstrncpy(cl[10].name, "ComboLBox", 24);
     cl[10].proc = listbox_proc;
     win_ini();
     rset(&r, 0, 0, SCR_W, SCR_H);
