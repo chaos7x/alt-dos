@@ -1784,6 +1784,11 @@ Win32s), nicht vorziehen, sondern nachfragen.
   SHUTDOWN, fsck sauber, Inhalte gleich. Vom Nutzer in 86Box (386,
   4 MB) bestätigt: Cache wächst auf 1.856 KB, mit zwei Boxen (1.800 KB)
   schrumpft er auf 1.312 KB, frei 12 KB, verfügbar 1.068 KB.
+  Suche nach verzögert Geschriebenem (03.12.2026): `bc_flush_some` sieht
+  je Aufruf höchstens 256 Einträge an (`BC_FSCAN`, Zähler `bc_fmiss` über
+  Aufrufe) – vorher lief sie bei wenigen geänderten Blöcken in einem
+  FAPI-Aufruf über den ganzen Cache (8 MB: ~40 ms auf dem 386, bezahlt
+  vom zufälligen Aufrufer, z. B. der GUI). Geprüft QEMU + 86Box 386DX/40.
   Seiten statt 16-KB-Stücke und bis 32 MB (25.11.2026, Auftrag des
   Nutzers): Einheit ist eine Seite (2 Blöcke), ihre Nummer steht im
   geraden Eintrag (`struct bce.pg`, 14 Byte; `bc_unit[]` in DGROUP

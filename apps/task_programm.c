@@ -296,13 +296,16 @@ static short cols_of(HWND h)
     return c < 1 ? 1 : c;
 }
 
-static void cell(HWND h, short i, RECT *r)
+static void cell_c(short c, short i, RECT *r)
 {
-    short c = cols_of(h);
     r->left = (i % c) * CW;
     r->top = (i / c) * CH + 4;
     r->right = r->left + CW;
     r->bottom = r->top + CH;
+}
+static void cell(HWND h, short i, RECT *r)
+{
+    cell_c(cols_of(h), i, r);
 }
 
 static void start(struct item *it)
@@ -346,18 +349,23 @@ static void grp_paint(HWND h, short gi)
     PAINTSTRUCT ps;
     HDC dc = GuiBeginPaint(h, &ps);
     struct grp *p = &g[gi];
-    short i;
+    short i, c = cols_of(h);            /* Spalten, Fokus, Farbe einmal: */
+    HWND foc = GuiGetFocus();           /* jeder Aufruf mit Ergebnis     */
+    DWORD hl = GuiGetSysColor(COLOR_HIGHLIGHTTEXT);     /* leert das Buendel */
     RECT r, t;
     GuiSetBkMode(dc, TRANSPARENT);
     for (i = 0; p && i < p->n; i++) {
         struct item *it = &p->it[i];
-        cell(h, i, &r);
+        cell_c(c, i, &r);
+        if (r.right <= ps.rcPaint.left || r.left >= ps.rcPaint.right ||
+            r.bottom <= ps.rcPaint.top || r.top >= ps.rcPaint.bottom)
+            continue;                   /* nicht im neuen Bereich        */
         if (!it->hi)
             it->hi = icon_for(it);
         GuiDrawIcon(dc, r.left + (CW - 32) / 2, r.top + 2, it->hi);
         t.left = r.left + 2; t.right = r.right - 2;
         t.top = r.top + 36; t.bottom = r.bottom;
-        if (i == p->sel && GuiGetFocus() == h) {
+        if (i == p->sel && foc == h) {
             RECT m;
             short tw = LOWORD(GuiGetTextExtent(dc, it->title, -1));
             m.left = r.left + (CW - tw) / 2 - 2;
@@ -366,7 +374,7 @@ static void grp_paint(HWND h, short gi)
             m.top = t.top;
             m.bottom = t.top + 18;
             GuiFillRect(dc, &m, hsel);
-            GuiSetTextColor(dc, GuiGetSysColor(COLOR_HIGHLIGHTTEXT));
+            GuiSetTextColor(dc, hl);
         } else
             GuiSetTextColor(dc, RGB(0, 0, 0));
         GuiDrawTextB(dc, it->title, -1, &t, DT_CENTER | DT_WORDBREAK | DT_NOPREFIX);

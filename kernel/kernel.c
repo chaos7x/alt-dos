@@ -5916,20 +5916,31 @@ static void bc_flush(void)
 
 /* im Leerlauf: hoechstens max Bloecke schreiben (reihum ab bc_fpos) */
 static unsigned bc_fpos;
+/* Je Aufruf hoechstens BC_FSCAN Eintraege ansehen: bei wenigen
+   geaenderten Bloecken lief die Suche sonst in einem FAPI-Aufruf ueber den
+   ganzen Cache (8 MB = 4.096 Eintraege, ~40 ms auf dem 386) - bezahlt hat
+   der, der gerade zufaellig rief (in 86Box: die GUI beim Neuzeichnen).
+   bc_fmiss zaehlt ueber Aufrufe hinweg; erst eine ganze Runde ohne Fund
+   heisst: nichts mehr geaendert. */
+#define BC_FSCAN 256
+static unsigned bc_fmiss;
 static void bc_flush_some(unsigned max)
 {
     unsigned n;
-    for (n = 0; n < bc_n && max; n++) {
+    for (n = 0; n < BC_FSCAN && max; n++) {
         unsigned i = bc_fpos;
         if (++bc_fpos >= bc_n)
             bc_fpos = 0;
         if (BCE(i)->dev >= 0 && BCE(i)->dirty && !(BCE(i)->ref & 0x80)) {
             bc_wb(i);
             max--;
+            bc_fmiss = 0;
+        } else if (++bc_fmiss >= bc_n) {    /* ganze Runde ohne Fund     */
+            bc_ndirty = 0;
+            bc_fmiss = 0;
+            return;
         }
     }
-    if (max)                            /* nichts mehr gefunden          */
-        bc_ndirty = 0;
 }
 
 /* Frist abgelaufen? Dann schreiben (mit Kernelsperre gerufen) */

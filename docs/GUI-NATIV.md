@@ -466,9 +466,9 @@ asus386 (386DX/40, ET4000/W32i, 16 Farben):
 |---|---|---|---|---|
 | Menü öffnen | 0,17 s | 0,08 s | 0,08 s | 0,08 s |
 | Datei → Ausführen | 0,45 s | 0,24 s | 0,24 s | 0,20 s |
-| Rechner starten | 1,2–1,45 s | 1,18 s | 0,92 s (danach 0,66 s) | 0,76 s |
-| Rechner schließen | 0,51 s | 0,44 s | 0,32 s | 0,13 s |
-| Notizen starten | 0,71 s | 0,75 s | 0,56 s | 0,61 s |
+| Rechner starten | 1,2–1,45 s | 1,18 s | 0,92 s (danach 0,48–0,56 s) | 0,76 s |
+| Rechner schließen | 0,51 s | 0,44 s | 0,32 s (danach 0,15–0,17 s) | 0,13 s |
+| Notizen starten | 0,71 s | 0,75 s | 0,56 s (danach 0,36–0,40 s) | 0,61 s |
 | Notizen schließen | 0,20 s | 0,13 s | 0,08 s | 0,08 s |
 | erste Änderung im Bild | 0,4–0,9 s | ~0,1 s | ~0,1 s | – |
 
@@ -597,6 +597,21 @@ Bündel ohne Rückgabe – der Rechner legt seine 30 Knöpfe so in ein bis
 zwei Umläufen statt 30 an (das Handle holt GuiGetDlgItem bei Bedarf).
 86Box asus386: Rechner starten 0,74–0,79 -> 0,66 s (Win 3.1 0,76 s);
 QEMU: Regression gleich.
+
+Schließen und Schreib-Cache (03.12.2026): die Zeitspur zeigte beim
+Neuzeichnen der Shell nach „Rechner schließen“ (a) je Symbol einen
+Fernaufruf GetClientRect/GetFocus/GetSysColor, der das Zeichenbündel
+leerte – `grp_paint` holt sie jetzt einmal und zeichnet nur Symbole im
+ungültigen Bereich (14 -> 5 Bündel); (b) im Profil ~40 ms
+`bc_flush_some`/`bc_e` im Zusammenhang der GUI: der Plattencache suchte
+bei wenigen verzögert geschriebenen Blöcken in einem FAPI-Aufruf über
+alle Einträge (8 MB = 4.096). Jetzt höchstens 256 je Aufruf, Zähler über
+Aufrufe hinweg (`bc_fmiss`), erst eine ganze Runde ohne Fund heißt
+„nichts geändert“. Geprüft: QEMU XCOPY \DOS + Kopie + SHUTDOWN, fsck
+sauber, Inhalte gleich; 86Box asus386 (AHA-154x) ebenso; GUI-Regression
+gleich. 86Box asus386, zwei Läufe: Rechner starten 0,61–0,66 -> 0,48–
+0,56 s, schließen 0,21 -> 0,15–0,17 s, Notizen starten 0,36–0,40 s,
+Uhr schließen 0,21–0,51 s (vorher ~0,5 s).
 
 Sitzungswechsel in 86Box geprüft (asus386, GUI per START neben CMD):
 Rechner offen, Alt+Esc zu CMD, VER, zurück – Bild pixelgleich wie vorher;
