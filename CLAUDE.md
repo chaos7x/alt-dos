@@ -2690,7 +2690,11 @@ unlesbare FAT 1), der Rest war schon gelöst oder passte nicht.
   Registry kommen wir nicht herum“): `gui/reg.c`, SHELL Reg* 1–7 auf einem
   Baum, Ablage `%WINDIR%\ATREG.REG` als Text im REGEDIT-Format, liest eine
   REG.DAT von Windows 3.1 (Format nach Wine misc/registry.c), `GUI /REG
-  Datei.REG`. Dazu AccessResource und Ressourcen über 64 KB (TYPELIB liest
+  Datei.REG`. Innen seit 03.12.2026 (Wunsch des Nutzers) wie Win95/NT:
+  unsichtbare Wurzel, Hauptschlüssel, je Schlüssel benannte typisierte
+  Werte (`struct rv`), ATREG.REG als REGEDIT4 (liest auch 3.1); nach außen
+  nur Windows 3.1. Volle Win32-Registrierung (HKLM/HKCU, Ex-Aufrufe,
+  eigener Dienst) erst mit 7.0, Plan in `docs/GUI-WIN16.md`. Dazu AccessResource und Ressourcen über 64 KB (TYPELIB liest
   die 190-KB-Typbibliothek der .OLB so). Excel registriert seine
   Typbibliothek und meldet jetzt „Beim Initialisieren der VBA-Bibliotheken
   ist ein Fehler aufgetreten“. Testlauf: `xrun.sh 'GUI /REG

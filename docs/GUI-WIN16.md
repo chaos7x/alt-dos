@@ -979,8 +979,8 @@ registriert die Typbibliothek. Gebaut (in QEMU geprüft):
   Bedarf zusammengeschoben) in je einem Segment, Handles = Knoten + 2
   (0/1 = Wurzel), Namen ohne Groß/klein, RegEnumKey in der Reihenfolge des
   Anlegens. Fehlercodes wie SHELL.H (2 BADKEY, 259 NO_MORE_ITEMS).
-- Ablage `%WINDIR%\ATREG.REG`: Text im Format von REGEDIT 3.1 (`REGEDIT`,
-  dann `HKEY_CLASSES_ROOT\pfad = wert`), lesbar und mit EDIT zu ändern.
+- Ablage `%WINDIR%\ATREG.REG`: Text (seit dem Umbau unten REGEDIT4; zuerst
+  REGEDIT 3.1 `HKEY_CLASSES_ROOT\pfad = wert`), lesbar und mit EDIT zu ändern.
   Geschrieben 2 s nach einer Änderung (Hauptschleife, `reg_idle`) und am
   Ende der GUI. Fehlt sie, übernimmt die GUI eine REG.DAT von Windows 3.1
   (Kopf „SHCC3.10“, Tabelle aus Verzeichnis-/Schlüssel-/Werteinträgen,
@@ -997,6 +997,36 @@ registriert die Typbibliothek. Gebaut (in QEMU geprüft):
   lehnt über 64 KB ab. `mod_of_inst` erkennt jetzt das hInstance einer DLL
   ohne Datensegment (seg_sel) – vorher suchte FindResource auf der .OLB im
   Modul von Excel.
+
+**Datenaufbau wie Win95/NT** (Wunsch des Nutzers, 03.12.2026: „schon auf
+mehrere Werte je Schlüssel umstellen, nach außen weiter nur Windows 3.1“):
+innen gibt es jetzt eine unsichtbare Wurzel (Knoten 0), darunter die
+Hauptschlüssel (heute nur `HKEY_CLASSES_ROOT`), je Schlüssel eine Liste
+benannter, typisierter Werte (`struct rv`: Name, Typ REG_SZ/EXPAND_SZ/
+BINARY/DWORD/…, Daten; eigenes Segment, bis 6.000 Werte; der unbenannte
+Wert ist der von Windows 3.1). Nach außen unverändert die sieben Aufrufe
+von SHELL: RegSetValue schreibt den unbenannten REG_SZ, RegQueryValue
+liest ihn (andere Typen ergeben „“), Hauptschlüssel lassen sich nicht
+löschen. Ablage `ATREG.REG` jetzt im Format **REGEDIT4** (`[Schlüssel]`,
+`@="…"`, `"Name"=…`, `dword:`, `hex:`/`hex(n):` mit `\`-Fortsetzung,
+`[-Schlüssel]` und `"Name"=-` löschen); gelesen werden beide Formate, auch
+gemischt in einer Datei (`GUI /REG`). Geprüft in QEMU: OLE2.REG +
+EXCEL5.REG + Excel-Start (857 Schlüssel, Typbibliothek wie vorher), eine
+REGEDIT4-Datei mit DWORD/Binär/REG_MULTI_SZ, Löschen von Wert und
+Schlüssel, `[-HKEY_CLASSES_ROOT]` abgewiesen, zweites Einlesen der
+geschriebenen Datei gleich, Shell startet.
+
+**Plan für 7.0 (Win32, noch kein Code):** die volle Registrierung von
+Win32 – weitere Hauptschlüssel (`HKEY_LOCAL_MACHINE`, `HKEY_CURRENT_USER`,
+`HKEY_USERS`; `HKEY_CLASSES_ROOT` dann als Sicht auf
+`HKLM\Software\Classes`), die Ex-Aufrufe (RegOpenKeyEx, RegQueryValueEx,
+RegSetValueEx, RegEnumValue, RegQueryInfoKey, RegNotifyChangeKeyValue)
+und Zugriffsrechte – baut auf diesem Datenaufbau auf. Sie gehört dann
+nicht mehr in GUI.EXE, sondern in einen eigenen Dienst (Prozess wie die
+GUI, Zugriff über Warteschlange/IPC), damit Win32-, Win16- und FX-
+Programme dieselbe Datenbank sehen; `HKEY_CURRENT_USER` je Benutzer
+(Datei im Benutzerverzeichnis, geladen bei der Anmeldung über LOGON),
+`HKLM` im Systemverzeichnis. Das Win16-SHELL ruft dann diesen Dienst.
 
 Stand: Excel registriert die Typbibliothek (ATREG.REG danach 858 Zeilen)
 und meldet „Beim Initialisieren der VBA-Bibliotheken ist ein Fehler

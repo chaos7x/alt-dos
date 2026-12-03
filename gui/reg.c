@@ -1,30 +1,36 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
- * AT-DOS GUI - Registrierungsdatenbank von Windows 3.1 (SHELL Ordinal 1-7:
- * RegOpenKey, RegCreateKey, RegCloseKey, RegDeleteKey, RegSetValue,
- * RegQueryValue, RegEnumKey). Eigener Code.
+ * AT-DOS GUI - Registrierungsdatenbank. Nach aussen wie Windows 3.1
+ * (SHELL Ordinal 1-7: RegOpenKey, RegCreateKey, RegCloseKey, RegDeleteKey,
+ * RegSetValue, RegQueryValue, RegEnumKey: nur HKEY_CLASSES_ROOT, je
+ * Schluessel der unbenannte Wert als Zeichenkette). Eigener Code.
+ * Gebraucht von OLE 2 (CLSID, TypeLib, Interface - Excel 5 und Word 6
+ * finden ihre Typbibliotheken nur hier), Dateizuordnungen, OLE-1-Servern.
  *
- * Wie bei Windows 3.1 gibt es nur HKEY_CLASSES_ROOT: einen Baum von
- * Schluesseln, jeder mit hoechstens einem Wert (Zeichenkette). Gebraucht
- * von OLE 2 (CLSID, TypeLib, Interface - Excel 5 und Word 6 finden ihre
- * Typbibliotheken nur hier), Dateizuordnungen und OLE-1-Servern.
+ * Innen schon wie Windows 95/NT (fuer ein spaeteres Win32): ueber allem
+ * ein unsichtbarer Wurzelknoten, darunter die Hauptschluessel (heute nur
+ * HKEY_CLASSES_ROOT; HKEY_LOCAL_MACHINE/HKEY_CURRENT_USER kommen daneben),
+ * je Schluessel beliebig viele Werte mit Name, Typ und Daten (v_*). Der
+ * Wert von Windows 3.1 ist der unbenannte vom Typ REG_SZ.
  *
- * Ablage: Textdatei %WINDIR%\ATREG.REG im Format von REGEDIT 3.1
- * ("REGEDIT", dann Zeilen "HKEY_CLASSES_ROOT\pfad = wert") - lesbar und
- * mit EDIT zu bearbeiten. Fehlt sie, wird eine vorhandene REG.DAT von
+ * Ablage: Textdatei %WINDIR%\ATREG.REG im Format von REGEDIT4
+ * ("[HKEY_CLASSES_ROOT\pfad]", dann @="wert", "Name"="text",
+ * "Name"=dword:0000002a, "Name"=hex(n):01,02,...) - lesbar und mit EDIT zu
+ * bearbeiten. Gelesen werden beide Formate, auch das von REGEDIT 3.1
+ * ("HKEY_CLASSES_ROOT\pfad = wert"). Fehlt die Datei, wird eine REG.DAT von
  * Windows 3.1 uebernommen (nur gelesen; Format nach der Beschreibung in
  * Wine 20020228 misc/registry.c, Tor Sjoewall, nachgelesen, Code eigen).
- * Geschrieben wird die Datei, wenn sich etwas geaendert hat: spaetestens
- * 2 s danach aus der Hauptschleife (reg_idle) und am Ende der GUI.
+ * Geschrieben wird, wenn sich etwas geaendert hat: spaetestens 2 s danach
+ * aus der Hauptschleife (reg_idle) und am Ende der GUI.
  *
  * Einlesen von .REG-Dateien wie "REGEDIT /S datei.reg": GUI /REG datei.reg
  * (reg_import), so laesst sich z. B. OLE2.REG/EXCEL5.REG eintragen, wie es
  * SETUP taete.
  *
- * Speicher: Knoten (struct rn, 10 Byte) in einem Segment, Namen und Werte
- * in einem zweiten (Zeichenketten mit 0, Stelle 0 frei = "keiner"); wird
- * es voll, wird es zusammengeschoben. Handles = Knotennummer + 2
- * (0 und 1 = HKEY_CLASSES_ROOT).
+ * Speicher: Knoten (struct rn, 10 Byte) und Werte (struct rv, 10 Byte) in
+ * je einem Segment, Namen und Daten in einem dritten (mit 0 dahinter,
+ * Stelle 0 = keiner); wird es voll, wird es zusammengeschoben. Handles =
+ * Knotennummer + 2 (0 und 1 = HKEY_CLASSES_ROOT).
  */
 #include "gui.h"
 
@@ -37,30 +43,48 @@
 #define ERROR_INVALID_PARAMETER 7L
 #define ERROR_NO_MORE_ITEMS 259L
 
+#define REG_SZ          1
+#define REG_EXPAND_SZ   2
+#define REG_BINARY      3
+#define REG_DWORD       4
+
 #define NNODE   6000u                   /* 60.000 Byte                   */
-#define PMAX    65000u                  /* Zeichenkettenspeicher         */
+#define NVAL    6000u
+#define PMAX    65000u                  /* Namen und Daten               */
 #define NONE    0xFFFFu
 #define FREE    0xFFFEu                 /* parent eines freien Knotens   */
 
 struct rn {
     WORD parent, child, next;           /* Baum (NONE = keiner)          */
-    WORD name, val;                     /* Stellen in P (0 = keiner)     */
+    WORD name;                          /* Stelle in P                   */
+    WORD val;                           /* erster Wert (NONE = keiner)   */
+};
+struct rv {
+    WORD next;                          /* naechster Wert des Schluessels */
+    WORD name;                          /* Stelle in P, 0 = unbenannt    */
+    WORD data, len;                     /* Stelle in P, Laenge in Byte   */
+    BYTE type, rsv;
 };
 
-static WORD nsel, psel, wsel;           /* Knoten, Zeichen, Arbeit       */
-static WORD ptop, nfree, ntop;          /* Pool belegt, freie Liste, ... */
+static WORD nsel, vsel, psel, wsel;     /* Knoten, Werte, Zeichen, Arbeit */
+static WORD ptop, nfree, ntop, vfree, vtop;
+static WORD hk_cr;                      /* Knoten HKEY_CLASSES_ROOT      */
 static BYTE st;                         /* 0 neu, 1 geladen, 2 kein Speicher */
-static BYTE dirty, armed;              /* geaendert, Frist laeuft       */
+static BYTE dirty, armed;               /* geaendert, Frist laeuft       */
 static DWORD dtime;
 
 #define N(i)    (((struct rn FAR *)MKFP(nsel, 0))[i])
+#define V(i)    (((struct rv FAR *)MKFP(vsel, 0))[i])
 #define P(o)    ((char FAR *)MKFP(psel, (o)))
-/* Arbeitssegment: Pfad, Zeile, E/A-Puffer */
+/* Arbeitssegment: Pfad, Zeile, E/A-Puffer, Daten und Name eines Werts */
 #define W_PATH  0u
 #define W_LINE  512u
 #define W_IO    2048u
 #define W_IOSZ  4096u
-#define W_SIZE  (W_IO + W_IOSZ)
+#define W_DAT   6144u                   /* entschluesselte Daten         */
+#define W_DATSZ 1536u
+#define W_NAM   7680u                   /* Name eines Werts              */
+#define W_SIZE  7936u
 #define WP(o)   ((char FAR *)MKFP(wsel, (o)))
 
 DWORD API GetTickCount(void);
@@ -74,35 +98,36 @@ DWORD API _llseek(WORD h, DWORD pos, short how);
 
 static char upc(char c) { return (char)(c >= 'a' && c <= 'z' ? c - 32 : c); }
 
-/* ---- Zeichenketten ---- */
+/* ---- Namen und Daten ---- */
+static WORD p_copy(WORD t, WORD o, WORD FAR *at, WORD l)
+{
+    fmemcpy(MKFP(t, o), P(*at), l);
+    *at = o;
+    return o + l;
+}
 static void p_compact(void)
 {
-    WORD t, i, o, l;
+    WORD t, i, o;
     if (!(t = seg_new(PMAX)))
         return;
     o = 1;
-    for (i = 0; i < ntop; i++) {
-        if (N(i).parent == FREE && i)
-            continue;
-        if (N(i).name) {
-            l = fstrlen(P(N(i).name)) + 1;
-            fmemcpy(MKFP(t, o), P(N(i).name), l);
-            N(i).name = o;
-            o += l;
-        }
-        if (N(i).val) {
-            l = fstrlen(P(N(i).val)) + 1;
-            fmemcpy(MKFP(t, o), P(N(i).val), l);
-            N(i).val = o;
-            o += l;
-        }
+    for (i = 0; i < ntop; i++)
+        if (N(i).parent != FREE && N(i).name)
+            o = p_copy(t, o, &N(i).name, fstrlen(P(N(i).name)) + 1);
+    for (i = 0; i < vtop; i++) {
+        if (V(i).type == 0xFF)
+            continue;                           /* frei                  */
+        if (V(i).name)
+            o = p_copy(t, o, &V(i).name, fstrlen(P(V(i).name)) + 1);
+        if (V(i).data)
+            o = p_copy(t, o, &V(i).data, V(i).len + 1);
     }
     seg_del(psel);
     psel = t;
     ptop = o;
 }
 
-/* s mit Laenge n ablegen -> Stelle, 0 = kein Platz */
+/* s mit Laenge n ablegen (0 dahinter) -> Stelle, 0 = kein Platz */
 static WORD p_add(LPCSTR s, WORD n)
 {
     WORD o;
@@ -116,6 +141,79 @@ static WORD p_add(LPCSTR s, WORD n)
     P(o)[n] = 0;
     ptop += n + 1;
     return o;
+}
+
+/* ---- Werte ---- */
+/* Wert name (0 oder "" = unbenannt) von k -> Index, NONE */
+static WORD v_find(WORD k, LPCSTR name)
+{
+    WORD i;
+    for (i = N(k).val; i != NONE; i = V(i).next) {
+        if (!name || !name[0]) {
+            if (!V(i).name)
+                return i;
+        } else if (V(i).name && !fstricmp(P(V(i).name), name))
+            return i;
+    }
+    return NONE;
+}
+
+/* Wert setzen (Daten d, Laenge n; bei Zeichenketten mit der 0) */
+static int v_set(WORD k, LPCSTR name, BYTE type, const void FAR *d, WORD n)
+{
+    WORD i = v_find(k, name), nm = 0, dt;
+    if (i == NONE) {
+        if (name && name[0] && !(nm = p_add(name, fstrlen(name))))
+            return -1;
+        if (vfree != NONE) {
+            i = vfree;
+            vfree = V(i).next;
+        } else if (vtop < NVAL)
+            i = vtop++;
+        else
+            return -1;
+        V(i).name = nm;
+        V(i).next = N(k).val;               /* vorn; Ausgabe dreht um   */
+        N(k).val = i;
+        V(i).data = 0;
+        V(i).len = 0;
+        V(i).type = REG_SZ;
+    }
+    if (!(dt = p_add((LPCSTR)d, n)))
+        return -1;
+    V(i).data = dt;
+    V(i).len = n;
+    V(i).type = type;
+    dirty = 1;
+    return 0;
+}
+
+static void v_unlink(WORD k, WORD i)
+{
+    WORD FAR *q = &N(k).val;
+    while (*q != NONE && *q != i)
+        q = &V(*q).next;
+    if (*q == i)
+        *q = V(i).next;
+    V(i).type = 0xFF;
+    V(i).name = V(i).data = 0;
+    V(i).next = vfree;
+    vfree = i;
+    dirty = 1;
+}
+
+/* n-ter Wert in der Reihenfolge des Anlegens, NONE */
+static WORD v_nth(WORD k, WORD n)
+{
+    WORD i, c = 0;
+    for (i = N(k).val; i != NONE; i = V(i).next)
+        c++;
+    if (n >= c)
+        return NONE;
+    n = c - 1 - n;
+    for (i = N(k).val; n; n--)
+        i = V(i).next;
+    return i;
 }
 
 /* ---- Knoten ---- */
@@ -134,7 +232,7 @@ static WORD n_new(WORD parent, LPCSTR name, WORD len)
     N(i).parent = parent;
     N(i).child = NONE;
     N(i).name = nm;
-    N(i).val = 0;
+    N(i).val = NONE;
     N(i).next = N(parent).child;        /* vorn einhaengen; Ausgabe und  */
     N(parent).child = i;                /* RegEnumKey drehen es um       */
     return i;
@@ -144,6 +242,8 @@ static void n_free(WORD i)
 {
     while (N(i).child != NONE)
         n_free(N(i).child);
+    while (N(i).val != NONE)
+        v_unlink(i, N(i).val);
     {
         WORD FAR *q = &N(N(i).parent).child;
         while (*q != NONE && *q != i)
@@ -152,7 +252,7 @@ static void n_free(WORD i)
             *q = N(i).next;
     }
     N(i).parent = FREE;
-    N(i).name = N(i).val = 0;
+    N(i).name = 0;
     N(i).next = nfree;
     nfree = i;
 }
@@ -211,13 +311,21 @@ static WORD n_path(WORD k, LPCSTR s, int mk)
     return k;
 }
 
+/* unbenannter Wert als Zeichenkette (Windows 3.1) */
 static void n_setval(WORD k, LPCSTR v, WORD n)
 {
-    WORD o = p_add(v, n);               /* auch "" (Wert gesetzt, leer)  */
-    if (!o)
+    static char z;
+    if (!n) {
+        v_set(k, 0, REG_SZ, (const void FAR *)&z, 1);
         return;
-    N(k).val = o;
-    dirty = 1;
+    }
+    /* mit 0 ablegen: Daten liegen in p_add ohnehin mit 0 dahinter */
+    v_set(k, 0, REG_SZ, v, n);
+    if (N(k).val != NONE) {
+        WORD i = v_find(k, 0);
+        if (i != NONE)
+            V(i).len = n + 1;
+    }
 }
 
 /* ---- Datei ---- */
@@ -236,26 +344,21 @@ static void w_name(LPCSTR f)
     fstrncpy(WP(W_PATH) + i, f, 300 - i);
 }
 
-static int hk_pref(LPCSTR s)
+/* ---- Lesen: REGEDIT 3.1 und REGEDIT4 ---- */
+static int fstrncmp_i(LPCSTR a, LPCSTR b, WORD n);
+static WORD cur_key = NONE;             /* [Abschnitt] von REGEDIT4      */
+
+static int hk_pref(LPCSTR s)            /* beginnt mit "HKEY_"?          */
 {
-    static const char hk[] = "HKEY_CLASSES_ROOT";
-    WORD i;
-    for (i = 0; hk[i]; i++)
-        if (upc(s[i]) != hk[i])
-            return 0;
-    return i;
+    return upc(s[0]) == 'H' && upc(s[1]) == 'K' && upc(s[2]) == 'E'
+        && upc(s[3]) == 'Y' && s[4] == '_';
 }
 
-/* Zeile "HKEY_CLASSES_ROOT\pfad [= wert]" eintragen */
-static void line_in(char FAR *s)
+/* REGEDIT 3.1: "HKEY_CLASSES_ROOT\pfad [= wert]" */
+static void line31(char FAR *s)
 {
     WORD i, k, e;
     char FAR *v = 0;
-    if (!(i = hk_pref(s)))
-        return;
-    s += i;
-    if (*s && *s != '\\' && *s != ' ' && *s != '=')
-        return;
     /* Trenner: erstes " = ", sonst erstes '=' */
     for (e = 0; s[e]; e++)
         if (s[e] == ' ' && s[e + 1] == '=' && (s[e + 2] == ' ' || !s[e + 2]))
@@ -281,6 +384,137 @@ static void line_in(char FAR *s)
     n_setval(k, v, i);
 }
 
+/* "..." mit \\ und \" ab s+1 nach d -> Laenge, *end = hinter dem " */
+static WORD q_str(char FAR *s, char FAR *d, WORD max, char FAR * FAR *end)
+{
+    WORD n = 0;
+    s++;
+    while (*s && *s != '"') {
+        if (*s == '\\' && s[1])
+            s++;
+        if (n < max)
+            d[n++] = *s;
+        s++;
+    }
+    *end = *s ? s + 1 : s;
+    return n;
+}
+static int hexv(char c)
+{
+    if (c >= '0' && c <= '9') return c - '0';
+    c = upc(c);
+    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+    return -1;
+}
+
+/* REGEDIT4: Wertzeile @=... oder "Name"=... unter cur_key */
+static void line4(char FAR *s)
+{
+    char FAR *nm = WP(W_NAM);
+    char FAR *d = WP(W_DAT);
+    WORD n = 0;
+    BYTE type = REG_SZ;
+    if (cur_key == NONE)
+        return;
+    if (*s == '@') {
+        nm[0] = 0;
+        s++;
+    } else {
+        n = q_str(s, nm, 254, &s);
+        nm[n] = 0;
+    }
+    while (*s == ' ')
+        s++;
+    if (*s++ != '=')
+        return;
+    while (*s == ' ')
+        s++;
+    if (*s == '-') {                            /* Wert loeschen         */
+        n = v_find(cur_key, nm);
+        if (n != NONE)
+            v_unlink(cur_key, n);
+        return;
+    }
+    if (*s == '"') {
+        n = q_str(s, d, W_DATSZ - 1, &s);
+        d[n++] = 0;
+    } else if (!fstrncmp_i(s, "dword:", 6)) {
+        DWORD v = 0;
+        int h;
+        for (s += 6; (h = hexv(*s)) >= 0; s++)
+            v = (v << 4) | h;
+        *(DWORD FAR *)d = v;
+        n = 4;
+        type = REG_DWORD;
+    } else if (!fstrncmp_i(s, "hex", 3)) {
+        int h1, h2;
+        s += 3;
+        type = REG_BINARY;
+        if (*s == '(') {
+            for (type = 0, s++; hexv(*s) >= 0; s++)
+                type = (BYTE)(type * 16 + hexv(*s));
+            if (*s == ')')
+                s++;
+        }
+        if (*s++ != ':')
+            return;
+        for (n = 0; n < W_DATSZ; ) {
+            while (*s == ' ' || *s == ',')
+                s++;
+            if ((h1 = hexv(s[0])) < 0 || (h2 = hexv(s[1])) < 0)
+                break;
+            d[n++] = (char)(h1 * 16 + h2);
+            s += 2;
+        }
+    } else
+        return;
+    v_set(cur_key, nm, type, d, n);
+}
+
+static int fstrncmp_i(LPCSTR a, LPCSTR b, WORD n)
+{
+    while (n--) {
+        if (upc(*a) != upc(*b))
+            return 1;
+        a++, b++;
+    }
+    return 0;
+}
+
+/* eine Zeile: [Abschnitt], [-Abschnitt], Wertzeile, Zeile von 3.1 */
+static void line_in(char FAR *s)
+{
+    WORD e;
+    while (*s == ' ' || *s == '\t')
+        s++;
+    if (*s == '[') {
+        int del = s[1] == '-';
+        s += del ? 2 : 1;
+        for (e = 0; s[e] && s[e] != ']'; e++)
+            ;
+        s[e] = 0;
+        cur_key = NONE;
+        if (!hk_pref(s))
+            return;
+        if (del) {
+            e = n_path(0, s, 0);
+            if (e != NONE && N(e).parent != 0)  /* Hauptschluessel bleiben */
+                n_free(e), dirty = 1;
+            return;
+        }
+        cur_key = n_path(0, s, 1);
+        return;
+    }
+    if (*s == '@' || *s == '"') {
+        line4(s);
+        return;
+    }
+    if (hk_pref(s)) {
+        cur_key = NONE;
+        line31(s);
+    }
+}
+
 /* Textdatei im Format von REGEDIT (Name in W_PATH) -> Zahl der Zeilen,
    -1 = nicht zu oeffnen */
 #define LMAX 1500
@@ -289,9 +523,11 @@ static int text_in(void)
     WORD h, r, o = 0, l = 0, n = 0;
     int lines = 0;
     char c;
+    BYTE cont = 0;
     h = _lopen(WP(W_PATH), 0);
     if (h == 0xFFFF)
         return -1;
+    cur_key = NONE;
     for (;;) {
         if (o >= l) {
             r = _lread(h, WP(W_IO), W_IOSZ);
@@ -302,6 +538,13 @@ static int text_in(void)
         }
         c = WP(W_IO)[o++];
         if (c == '\r' || c == '\n' || c == 0x1A) {
+            if (cont)                           /* Zeilenende nach "\\"  */
+                continue;
+            if (n && WP(W_LINE)[n - 1] == '\\' && n < LMAX) {
+                n--;                            /* Fortsetzung (hex:)    */
+                cont = 1;
+                continue;
+            }
             if (n && n < LMAX) {
                 WP(W_LINE)[n] = 0;
                 line_in(WP(W_LINE));
@@ -310,6 +553,7 @@ static int text_in(void)
             n = 0;
             continue;
         }
+        cont = 0;
         if (n < LMAX)
             WP(W_LINE)[n++] = c;
     }
@@ -403,7 +647,7 @@ static int dat_in(void)
         && _lread(h, MKFP(dat_tab, 0), dat_n * 8) == dat_n * 8
         && _llseek(h, toff, 0) == toff
         && _lread(h, MKFP(dat_txt, 0), dat_tl) == dat_tl) {
-        dat_tree(DT(0).child, 0, 0);
+        dat_tree(DT(0).child, hk_cr, 0);
         ok = 1;
     }
     _lclose(h);
@@ -435,7 +679,7 @@ static void io_put(LPCSTR s, WORD n)
     }
 }
 
-/* Pfad von k nach W_LINE (ohne Wurzel), -> Laenge */
+/* voller Pfad von k (ab dem Hauptschluessel) nach W_LINE -> Laenge */
 static WORD path_of(WORD k)
 {
     WORD stk[32], d = 0, l = 0, n;
@@ -447,27 +691,85 @@ static WORD path_of(WORD k)
         n = fstrlen(P(N(stk[d]).name));
         if (l + n + 2 >= LMAX)
             break;
-        WP(W_LINE)[l++] = '\\';
+        if (l)
+            WP(W_LINE)[l++] = '\\';
         fmemcpy(WP(W_LINE) + l, P(N(stk[d]).name), n);
         l += n;
     }
     return l;
 }
 
+/* Zeichenkette in "...", \\ und \" maskiert */
+static void put_q(LPCSTR s, WORD n)
+{
+    WORD i;
+    io_put("\"", 1);
+    for (i = 0; i < n; i++) {
+        if (s[i] == '\\' || s[i] == '"')
+            io_put("\\", 1);
+        io_put(s + i, 1);
+    }
+    io_put("\"", 1);
+}
+
+static void put_hex(BYTE v, int comma)
+{
+    static char h[3];
+    h[0] = "0123456789abcdef"[v >> 4];
+    h[1] = "0123456789abcdef"[v & 15];
+    h[2] = ',';
+    io_put(h, comma ? 3 : 2);
+}
+
+static void save_val(WORD i)
+{
+    const BYTE FAR *d = (const BYTE FAR *)P(V(i).data);
+    WORD n = V(i).len, k;
+    if (V(i).name)
+        put_q(P(V(i).name), fstrlen(P(V(i).name)));
+    else
+        io_put("@", 1);
+    io_put("=", 1);
+    if (V(i).type == REG_SZ) {
+        if (n && !d[n - 1])                     /* ohne die 0            */
+            n--;
+        put_q((LPCSTR)d, n);
+    } else if (V(i).type == REG_DWORD && n == 4) {
+        io_put("dword:", 6);
+        for (k = 4; k--; )
+            put_hex(d[k], 0);
+    } else {
+        if (V(i).type == REG_BINARY)
+            io_put("hex:", 4);
+        else {
+            io_put("hex(", 4);
+            if (V(i).type >= 16)
+                put_hex(V(i).type, 0);
+            else
+                io_put("0123456789abcdef" + V(i).type, 1);
+            io_put("):", 2);
+        }
+        for (k = 0; k < n; k++) {
+            put_hex(d[k], k + 1 < n);
+            if ((k & 15) == 15 && k + 1 < n)
+                io_put("\\\r\n  ", 5);       /* Zeilen wie REGEDIT4   */
+        }
+    }
+    io_put("\r\n", 2);
+}
+
+/* Abschnitt je Schluessel mit Werten oder ohne Kinder (sonst ginge ein
+   leerer Schluessel verloren) */
 static void save_node(WORD k)
 {
     WORD i, l;
-    if (k) {
-        if (N(k).val || N(k).child == NONE) {
-            io_put("HKEY_CLASSES_ROOT", 17);
-            l = path_of(k);
-            io_put(WP(W_LINE), l);
-            if (N(k).val) {
-                io_put(" = ", 3);
-                io_put(P(N(k).val), fstrlen(P(N(k).val)));
-            }
-            io_put("\r\n", 2);
-        }
+    if (k && (N(k).val != NONE || N(k).child == NONE)) {
+        io_put("\r\n[", 3);
+        l = path_of(k);
+        io_put(WP(W_LINE), l);
+        io_put("]\r\n", 3);
+        for (i = 0; (l = v_nth(k, i)) != NONE; i++)
+            save_val(l);
     }
     for (i = 0; (l = n_child(k, i)) != NONE; i++)
         save_node(l);
@@ -484,7 +786,7 @@ static void reg_save(void)
         return;
     }
     io_n = 0;
-    io_put("REGEDIT\r\n", 9);
+    io_put("REGEDIT4\r\n", 10);
     save_node(0);
     if (io_n)
         _lwrite(io_h, WP(W_IO), io_n);
@@ -498,22 +800,28 @@ static int reg_load(void)
     if (st)
         return st == 1;
     st = 2;
-    if (!(nsel = seg_new(NNODE * sizeof(struct rn))) || !(psel = seg_new(PMAX))
-        || !(wsel = seg_new(W_SIZE))) {
+    if (!(nsel = seg_new(NNODE * sizeof(struct rn))) || !(vsel = seg_new(NVAL * sizeof(struct rv)))
+        || !(psel = seg_new(PMAX)) || !(wsel = seg_new(W_SIZE))) {
         glog("Registry: zu wenig Speicher");
         return 0;
     }
     ntop = 1;
-    nfree = NONE;
+    nfree = vfree = NONE;
+    vtop = 0;
     ptop = 1;
-    N(0).parent = NONE;
+    N(0).parent = NONE;                         /* Wurzel ueber allem    */
     N(0).child = NONE;
     N(0).next = NONE;
-    N(0).name = N(0).val = 0;
+    N(0).name = 0;
+    N(0).val = NONE;
+    hk_cr = n_new(0, "HKEY_CLASSES_ROOT", 17);
     st = 1;
     w_name("ATREG.REG");
-    if (text_in() < 0) {
+    if (text_in() >= 0)
+        dirty = 0;                      /* Laden ist keine Aenderung    */
+    else {
         w_name("REG.DAT");              /* von Windows 3.1 uebernehmen  */
+        dirty = 0;
         if (!dat_in()) {
             glogs("Registry aus ", WP(W_PATH));
             dirty = 1;
@@ -552,7 +860,7 @@ void reg_idle(void)
 }
 void reg_done(void) { reg_save(); }
 
-/* ---- SHELL ---- */
+/* ---- SHELL (Windows 3.1) ---- */
 /* Handle -> Knoten (0/1 = HKEY_CLASSES_ROOT), NONE = ungueltig */
 static WORD hkey(DWORD h)
 {
@@ -560,11 +868,11 @@ static WORD hkey(DWORD h)
     if (!reg_load())
         return NONE;
     if (h <= 1)
-        return 0;
+        return hk_cr;
     if (h - 2 >= ntop)
         return NONE;
     k = (WORD)(h - 2);
-    return N(k).parent == FREE ? NONE : k;
+    return N(k).parent == FREE || !k ? NONE : k;
 }
 LONG API RegOpenKey(DWORD key, LPCSTR sub, DWORD FAR *res)
 {
@@ -600,8 +908,8 @@ LONG API RegCloseKey(DWORD key)
 LONG API RegDeleteKey(DWORD key, LPCSTR sub)
 {
     WORD k = hkey(key);
-    if (k == NONE || (k = n_path(k, sub, 0)) == NONE || !k)
-        return ERROR_BADKEY;
+    if (k == NONE || (k = n_path(k, sub, 0)) == NONE || N(k).parent == 0)
+        return ERROR_BADKEY;                    /* Hauptschluessel bleiben */
     n_free(k);
     dirty = 1;
     return ERROR_SUCCESS;
@@ -610,7 +918,7 @@ LONG API RegSetValue(DWORD key, LPCSTR sub, DWORD type, LPCSTR val, DWORD n)
 {
     WORD k = hkey(key);
     (void)n;
-    if (type != 1)                      /* REG_SZ                        */
+    if (type != REG_SZ)
         return ERROR_INVALID_PARAMETER;
     if (k == NONE)
         return ERROR_BADKEY;
@@ -620,20 +928,23 @@ LONG API RegSetValue(DWORD key, LPCSTR sub, DWORD type, LPCSTR val, DWORD n)
     n_setval(k, val ? val : "", val ? fstrlen(val) : 0);
     return ERROR_SUCCESS;
 }
+/* unbenannter Wert; fehlt er oder ist er keine Zeichenkette: "" */
 LONG API RegQueryValue(DWORD key, LPCSTR sub, LPSTR val, LONG FAR *n)
 {
-    WORD k = hkey(key), l;
-    LPCSTR v;
+    WORD k = hkey(key), l = 0, i;
+    LPCSTR v = "";
     if (k == NONE || (k = n_path(k, sub, 0)) == NONE) {
         if (val && n && *n > 0)
             val[0] = 0;
         return ERROR_BADKEY;
     }
-    v = N(k).val ? P(N(k).val) : "";
-    l = fstrlen(v);
-    if (val && n && *n > 0) {
-        fstrncpy(val, v, *n > 0x7FFF ? 0x7FFF : (WORD)*n);
+    i = v_find(k, 0);
+    if (i != NONE && (V(i).type == REG_SZ || V(i).type == REG_EXPAND_SZ)) {
+        v = P(V(i).data);
+        l = fstrlen(v);
     }
+    if (val && n && *n > 0)
+        fstrncpy(val, v, *n > 0x7FFF ? 0x7FFF : (WORD)*n);
     if (n)
         *n = l + 1;
     return ERROR_SUCCESS;
