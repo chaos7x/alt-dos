@@ -863,6 +863,63 @@ Offen: Ziehen mit der Maus, Formatieren/Diskette kopieren (INT 25h/26h),
 Programme starten aus dem Datei-Manager (beim Nutzer, wenn es soweit
 ist), 86Box.
 
+### Stand: Excel 5 / Word 6 (03.12.2026, begonnen)
+
+Disketten des Nutzers (Excel 5.0a und Word 6.0a deutsch, nur im
+Scratchpad, nie ins Repository). Ohne SETUP entpackt: die Dateien sind
+KWAJ (MSZIP), ein kleines Python-Werkzeug liest die INF und legt die
+Dateien nach APP/ und SYSTEM/ (Testabbild: `C:\EXCEL`, `C:\WINDOWS\SYSTEM`).
+
+Gebaut (in QEMU mit Excel geprüft; Shell, HALLOW, DOS-Box unverändert,
+auch mit 4 MB):
+
+- **DLLs laden sich selbst nach** (w16ldr.c `dep_scan`): vorher löste der
+  Lader Importe nur gegen eingebaute oder schon geladene Module auf -
+  Excel meldete 1.755 fehlende Importe. Jetzt wie Windows: vor dem Modul
+  alle importierten Module, die nicht eingebaut sind, über LoadLibrary
+  (eigene Importe zuerst, LibEntry), gesucht auch im Verzeichnis des
+  ladenden Moduls (`ld_dir`); je Modul gemerkt (`dep[]`), w16_free gibt
+  sie frei (`lib_release`). Modultabelle 32 statt 8 Plätze in eigenem
+  Segment (DGROUP voll), Klassentabelle 96 statt 24 (ebenso).
+- **Importe über Namen** (VBA exportiert so) - waren nie aufgelöst.
+  Dabei: `lpos` zählt jetzt jedes Lesen mit (w16_ord_byname springt
+  mitten im Laden zurück; vorher an die letzte Suchstelle - der Lader las
+  die Relokationen endlos).
+- **Prologe exportierter DLL-Funktionen** wie der Lader von Windows:
+  `push ds; pop ax; nop` bzw. `mov ax,ds; nop` wird bei Einträgen mit
+  gemeinsamen Daten zu `mov ax,DGROUP` (`fix_prologs`, Vorlage Wine
+  `NE_FixupSegmentPrologs`). Vorher lief XLINTL mit dem DS von Excel.
+- **Prozedur nach Selektor**: eingebaute Steuerelemente, deren Prozedur
+  ein Programm ersetzt (SetWindowLong GWL_WNDPROC), und Klassen mit
+  unserer Prozedur (GetClassInfo) - `call_proc` ruft direkt, wenn der
+  Selektor ein Codesegment der GUI ist (`gui_code`), sonst über call16.
+- **Ressourcen-DLLs ohne Segmente** (XLEN50.OLB) werden angenommen.
+- **Kernel: LDT 2048 Einträge ab 15 MB** (vorher 512; die GUI ist ein
+  Task für alle Win16-Programme - Excel hat mit seinen DLLs 462
+  Segmente). Taskbereich dann 6 statt 3 Seiten. Gemeinsame DLL-Einträge
+  (`ne_sh`) bleiben unter 512. codeswap.c: Schleifengrenze lief in 16 Bit
+  über (bei 2048 wäre sie 0 gewesen). build.sh füllt IDATA auf, wenn das
+  Stapelfenster sonst nicht hinter DGROUP passt.
+- Neue Funktionen (48 + 43): WIN87EM (`__fpMath` in gcrt.asm, Info/Save/
+  Restore; Vorlage Wine win87em.c), KERNEL Catch/Throw (gcrt.asm),
+  IsBad*Ptr, hmemcpy, _hread/_hwrite, GetCurrentPDB, LoadModule, IsTask,
+  DirectedYield, GetCodeHandle u. a.; USER Get/Set/RemoveProp,
+  SetWindowsHookEx (angenommen, nicht gerufen), GetClassInfo,
+  GetQueueStatus, WaitMessage, FindWindow, SetParent, DeferWindowPos,
+  Get/SetKeyboardState, GetUpdateRgn u. a.; KEYBOARD ToAscii; GDI
+  Paletten (merken nur), StretchDIBits, SetDIBits, GetClipBox,
+  ...Ex-Fassungen, Regionen als Hülle, Metadateien als Speicherblock,
+  StartDoc meldet Fehler (kein Drucker). GetDIBits, timeSetEvent, Arc
+  fehlen noch (melden Fehler bzw. zeichnen nichts).
+
+Stand: Excel startet, lädt alle DLLs ohne fehlenden Import, legt seine
+Fenster an und zeigt den eigenen Dialog „Eine der Objektbibliotheken
+(C:\EXCEL\XLEN50.OLB) fehlt oder ist …“. Nächste Schritte: Registrier-
+datenbank (REG.DAT, OLE2.REG/EXCEL5.REG wie SETUP eintragen), Lage des
+Dialogs (rechts abgeschnitten), Systembitmaps 7FF7/7FE2. Word braucht
+dazu die Module SYSTEM und TOOLHELP (Ordinalzahlen aus Wine
+`dlls/kernel/system.spec`/`toolhelp.spec`, wine-20020228).
+
 ### Regeln für die Win16-Schicht (damit Win32 später thunken kann)
 
 - Kern von USER/GDI getrennt von der Win16-API-Schicht (dünne Schicht

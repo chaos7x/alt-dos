@@ -19,7 +19,7 @@ for f in sorted(glob.glob(os.path.join(gui, '*.c'))):
         if mm:
             names.append(mm.group(2))
             conv[mm.group(2)] = mm.group(1)
-MODS = ('KERNEL', 'USER', 'GDI', 'KEYBOARD', 'COMMDLG', 'SHELL', 'OLECLI', 'MMSYSTEM', 'OLESVR', 'LZEXPAND', 'VER')
+MODS = ('KERNEL', 'USER', 'GDI', 'KEYBOARD', 'COMMDLG', 'SHELL', 'OLECLI', 'MMSYSTEM', 'OLESVR', 'LZEXPAND', 'VER', 'WIN87EM')
 out = dict((m, []) for m in MODS)
 miss = []
 for n in names:
@@ -30,6 +30,8 @@ for n in names:
     out[k[0]].append((k[1], n))
 # Register-Schnittstellen in Assembler
 out['KERNEL'] += [(91, 'InitTask'), (102, 'Dos3Call')]
+out['WIN87EM'] += [(1, 'FpMath')]
+out['KERNEL'] += [(55, 'Catch'), (56, 'Throw')]
 with open(os.path.join(out_dir, 'exp_all.h'), 'w') as f:
     f.write('/* erzeugt von tools/mkexp.py */\n')
     for m in MODS:

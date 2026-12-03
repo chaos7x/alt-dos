@@ -263,6 +263,134 @@ _Dos3Call:
         int     0x21
         retf
 
+; __fpMath (WIN87EM.1): Register-Schnittstelle der Microsoft-C-Laufzeit,
+; BX = Funktion. Es gibt immer einen Koprozessor - nur die Verwaltung:
+; 0/1/2 einrichten/zuruecksetzen/abmelden (Steuerwort 1332h, AX = 0),
+; 4 Steuerwort setzen (AX & FF3Ch, zurueck in AX), 5 Steuerwort lesen,
+; 6 ST runden nach AX & 0C00h, 7 ST als Ganzzahl nach DX:AX nehmen,
+; 8 Status (AX & 3Fh), 9 Ausnahmen loeschen, 10 Stapeltiefe 0,
+; 11 vorhanden (DX:AX = 1). Vorlage: Wine win87em.c (wine-20020228).
+; Catch (KERNEL.55) / Throw (KERNEL.56), Pascal, fern: CATCHBUF = 9 Worte
+; IP, CS, SP (nach dem Ruecksprung), BP, SI, DI, DS, SS, 0. Catch liefert 0,
+; Throw kehrt mit seinem Wert aus dem passenden Catch zurueck.
+global _Catch
+_Catch:
+        push    bp
+        mov     bp, sp
+        push    es
+        push    bx
+        les     bx, [bp+6]              ; CATCHBUF
+        mov     ax, [bp+2]
+        mov     [es:bx], ax             ; IP
+        mov     ax, [bp+4]
+        mov     [es:bx+2], ax           ; CS
+        lea     ax, [bp+10]
+        mov     [es:bx+4], ax           ; SP nach RETF 4
+        mov     ax, [bp]
+        mov     [es:bx+6], ax           ; BP des Aufrufers
+        mov     [es:bx+8], si
+        mov     [es:bx+10], di
+        mov     [es:bx+12], ds
+        mov     [es:bx+14], ss
+        mov     word [es:bx+16], 0
+        pop     bx
+        pop     es
+        pop     bp
+        xor     ax, ax
+        retf    4
+
+global _Throw
+_Throw:
+        mov     bx, sp
+        mov     ax, [ss:bx+4]           ; Wert
+        les     bx, [ss:bx+6]           ; CATCHBUF
+        mov     si, [es:bx+8]
+        mov     di, [es:bx+10]
+        mov     ds, [es:bx+12]
+        mov     bp, [es:bx+6]
+        mov     ss, [es:bx+14]
+        mov     sp, [es:bx+4]
+        push    word [es:bx+2]          ; CS
+        push    word [es:bx]            ; IP
+        retf
+
+global _FpMath
+_FpMath:
+        push    bp
+        mov     bp, sp
+        sub     sp, 6
+        cmp     bx, 2
+        ja      .f3
+        fninit
+        mov     word [ss:bp-2], 1330h
+        fldcw   [ss:bp-2]
+        fclex
+        xor     ax, ax
+        jmp     .done
+.f3:    cmp     bx, 4
+        jne     .f5
+        and     ax, 0FF3Ch
+        mov     [ss:bp-2], ax
+        fldcw   [ss:bp-2]
+        jmp     .done
+.f5:    cmp     bx, 5
+        jne     .f6
+        fstcw   [ss:bp-2]
+        fwait
+        mov     ax, [ss:bp-2]
+        jmp     .done
+.f6:    cmp     bx, 6
+        jne     .f7
+        fstcw   [ss:bp-2]
+        fwait
+        mov     dx, [ss:bp-2]
+        and     ax, 0C00h
+        and     dx, 0F3FFh
+        or      dx, ax
+        mov     [ss:bp-4], dx
+        fldcw   [ss:bp-4]
+        frndint
+        fldcw   [ss:bp-2]
+        mov     ax, [ss:bp-2]
+        jmp     .done
+.f7:    cmp     bx, 7
+        jne     .f8
+        fstcw   [ss:bp-2]
+        fwait
+        mov     dx, [ss:bp-2]
+        and     ax, 0C00h
+        and     dx, 0F3FFh
+        or      dx, ax
+        mov     [ss:bp-4], dx
+        fldcw   [ss:bp-4]
+        fistp   dword [ss:bp-6]         ; belegt -6..-3
+        fwait
+        fldcw   [ss:bp-2]
+        mov     ax, [ss:bp-6]
+        mov     dx, [ss:bp-4]
+        jmp     .done
+.f8:    cmp     bx, 8
+        jne     .f9
+        fstsw   ax
+        and     ax, 3Fh
+        jmp     .done
+.f9:    cmp     bx, 9
+        jne     .f10
+        fclex
+        xor     ax, ax
+        jmp     .done
+.f10:   cmp     bx, 10
+        jne     .f11
+        xor     ax, ax
+        jmp     .done
+.f11:   cmp     bx, 11
+        jne     .done
+        xor     dx, dx
+        mov     ax, 1
+.done:  mov     sp, bp
+        pop     bp
+        retf
+
 ; 32-Bit-Multiplikation und -Division fuer den Compiler (Watcom ruft sie
 ; im Modell medium fern): DX:AX * CX:BX -> DX:AX; DX:AX / CX:BX ->
 ; DX:AX Quotient, CX:BX Rest. Eigene Fassung statt der Watcom-Bibliothek.

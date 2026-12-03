@@ -23,7 +23,7 @@ static WORD pend_pt = 0xFFFF;           /* Tasks mit need_paint (Bit t, 15 = GUI
 static HWND active, focus, capture;
 
 /* ---- Klassen ------------------------------------------------------- */
-#define NCLS 24
+#define NCLS 96                 /* Excel 5 legt allein ueber 24 an      */
 struct wcls {
     BYTE used, internal;
     char name[24];
@@ -33,7 +33,7 @@ struct wcls {
     LPCSTR menu;                /* Menuename aus WNDCLASS           */
     WORD icon;                  /* hIcon aus WNDCLASS               */
 };
-static struct wcls cl[NCLS];
+static struct wcls FAR *cl;     /* NCLS Plaetze in eigenem Segment (DGROUP voll) */
 
 static DWORD syscol[21] = {
     0xC0C0C0UL, 0x808000UL, 0x800000UL, 0xFFFFFFUL, 0xFFFFFFUL, 0xFFFFFFUL,
@@ -450,7 +450,7 @@ static void nc_paint(struct wnd *w)
     else
         sb_touch(w, &w->wr);
     if (w->style & WS_MINIMIZE) {               /* als Symbol            */
-        struct wcls *c = w->cls ? &cl[w->cls - 1] : 0;
+        struct wcls FAR *c = w->cls ? &cl[w->cls - 1] : 0;
         WORD ic = c && c->icon ? c->icon : LoadIcon(0, MKFP(0, 32512));
         short n = fstrlen(w->title), tw, ty = t + 36;
         BYTE bg = (w->style & WS_CHILD) ? sc(12) : sc(1);
@@ -818,9 +818,13 @@ void user_task_end(int t)
 
 /* ---- Nachrichten ------------------------------------------------------ */
 static WORD pq_words[5];
+/* eigene Prozedur (Code der GUI) direkt, sonst ueber call16 - nach dem
+   Selektor, nicht nach der Fensterart: Excel ersetzt die Prozedur
+   eingebauter Steuerelemente (SetWindowLong GWL_WNDPROC) und legt Klassen
+   mit unserer Prozedur an (GetClassInfo, "superclassing") */
 static long call_proc(struct wnd *w, WNDPROC p, HWND h, WORD m, WORD wp, DWORD lp)
 {
-    if (w->internal)
+    if (gui_code(SELOF((void FAR *)p)))
         return p(h, m, wp, lp);
     pq_words[0] = h; pq_words[1] = m; pq_words[2] = wp;
     pq_words[3] = HIWORD(lp); pq_words[4] = LOWORD(lp);
@@ -1947,6 +1951,7 @@ BOOL API DestroyWindow(HWND h)          /* selbst gleich verschwindet      */
     if (sb_h == h)                      /* Lauf ueber alle Fenster)       */
         sb_drop();
     w->used = 0;
+    prop_drop(h);
     if (capture == h) capture = 0;
     if (focus == h) focus = 0;
     if (active == h) {
@@ -2337,7 +2342,7 @@ LONG API DefWindowProc(HWND h, WORD m, WORD wp, DWORD lp)
             send_msg(h, WM_SYSCOMMAND, SC_KEYMENU, wp);
         return 0;
     case WM_ERASEBKGND: {
-        struct wcls *c = w->cls ? &cl[w->cls - 1] : 0;
+        struct wcls FAR *c = w->cls ? &cl[w->cls - 1] : 0;
         RECT r;
         if (!c || !c->bg)
             return 0;
@@ -2468,7 +2473,54 @@ void API PostQuitMessage(short code)
 }
 
 WORD API LoadCursor(WORD hinst, LPCSTR id) { (void)hinst; (void)id; return 0x5001; }
-WORD API SetCursor(WORD c) { (void)c; return 0x5001; }
+static WORD cur_cursor = 0x5001;
+WORD API SetCursor(WORD c) { WORD o = cur_cursor; cur_cursor = c; return o; }
+WORD API GetCursor(void) { return cur_cursor; }
+
+/* Klasse nach Name (GetClassInfo, Excel/Word fragen ihre eigenen und die
+   eingebauten ab) -> WNDCLASS (26 Byte) */
+BOOL API GetClassInfo(WORD hinst, LPCSTR nm, void FAR *wcp)
+{
+    BYTE FAR *p = wcp;
+    short i = find_class(nm, hinst);
+    if (i < 0)
+        return 0;
+    fmemset(p, 0, 26);
+    *(WORD FAR *)p = cl[i].style;
+    *(WNDPROC FAR *)(p + 2) = cl[i].proc;
+    *(WORD FAR *)(p + 8) = cl[i].cbwnd;
+    *(WORD FAR *)(p + 10) = cl[i].hinst;
+    *(WORD FAR *)(p + 12) = cl[i].icon;
+    *(WORD FAR *)(p + 14) = 0x5001;
+    *(WORD FAR *)(p + 16) = cl[i].bg;
+    *(LPCSTR FAR *)(p + 18) = cl[i].menu;
+    *(LPCSTR FAR *)(p + 22) = SELOF(nm) ? nm : (LPCSTR)cl[i].name;
+    return 1;
+}
+WORD API GetWindowTask(HWND h)
+{
+    struct wnd *w = wptr(h);
+    return w && w->task >= 0 ? w->task + 1 : 0;
+}
+/* warten, bis eine Nachricht da ist (ohne sie zu nehmen) */
+void API WaitMessage(void)
+{
+    static MSG wm_tmp;
+    user_get_msg(&wm_tmp, 0, 0, 0, 0, 1);
+}
+/* Bits wie GetQueueStatus: Hochwort = was in der Schlange liegt; ohne
+   eigene Buchfuehrung je Art: liegt etwas an, alle erfragten Bits */
+DWORD API GetQueueStatus(WORD fl)
+{
+    static MSG qs_tmp;
+    int t = cur_task;
+    if (t < 0)
+        return 0;
+    if (wt[t].qh != wt[t].qt || user_task_has_work(t))
+        return ((DWORD)fl << 16) | fl;
+    (void)qs_tmp;
+    return 0;
+}
 void MessageBeep_c(void) { fapi_call(FAPI_BEEP, 880, 80, 0); }
 void API MessageBeep(WORD t) { mm_beep(t); }
 
@@ -3139,6 +3191,13 @@ short API MessageBox(HWND owner, LPCSTR text, LPCSTR cap, WORD type)
 void user_init(void)
 {
     RECT r;
+    {
+        WORD cs_ = seg_new(NCLS * sizeof(struct wcls));
+        if (!cs_)
+            return;
+        cl = MKFP(cs_, 0);
+        fmemset((void FAR *)cl, 0, NCLS * sizeof(struct wcls));
+    }
     cl[0].used = 1; cl[0].internal = 1; fstrncpy(cl[0].name, "BUTTON", 24);
     cl[0].proc = button_proc; cl[0].bg = 0;
     cl[1].used = 1; cl[1].internal = 1; fstrncpy(cl[1].name, "STATIC", 24);
@@ -3385,4 +3444,54 @@ BOOL API ScrollDC(HDC dc, short dx, short dy, const RECT FAR *scr,
         }
     }
     return 1;
+}
+
+/* ---- fuer Excel/Word (Office 4.x) ---------------------------------- */
+HWND API FindWindow(LPCSTR cls, LPCSTR title)
+{
+    short i;
+    for (i = 0; i < NWND; i++) {
+        struct wnd *w = &ww[i];
+        if (!w->used || (w->style & WS_CHILD))
+            continue;
+        if (cls && (SELOF(cls) ? (!w->cls || fstricmp(cl[w->cls - 1].name, cls))
+                               : w->cls != OFFOF(cls) - 0xC000 + 1))
+            continue;
+        if (title && SELOF(title) && fstricmp(w->title, title))
+            continue;
+        return HW(i);
+    }
+    return 0;
+}
+/* neues Elternfenster: Lage bleibt auf dem Bildschirm gleich */
+HWND API SetParent(HWND h, HWND np)
+{
+    struct wnd *w = wptr(h), *p = wptr(np), *o;
+    HWND old;
+    short x, y;
+    if (!w)
+        return 0;
+    old = w->parent;
+    x = w->wr.left;
+    y = w->wr.top;
+    w->parent = np;
+    if (p && (w->style & WS_CHILD)) {
+        x -= p->cr.left;
+        y -= p->cr.top;
+    }
+    o = wptr(h);
+    win_move(o, x, y, w->wr.right - w->wr.left, w->wr.bottom - w->wr.top);
+    return old;
+}
+/* DeferWindowPos: sofort ausfuehren, Kennung ist nur ein Merker */
+WORD API BeginDeferWindowPos(short n) { (void)n; return 0x5FF0; }
+WORD API DeferWindowPos(WORD hd, HWND h, HWND after, short x, short y, short cx, short cy, WORD f)
+{
+    return SetWindowPos(h, after, x, y, cx, cy, f) ? hd : 0;
+}
+BOOL API EndDeferWindowPos(WORD hd) { (void)hd; return 1; }
+HWND API GetTopWindow(HWND h)
+{
+    HWND API GetWindow(HWND h, WORD cmd);
+    return h ? GetWindow(h, 5) : GetWindow(GetDesktopWindow(), 5);
 }

@@ -110,7 +110,7 @@ unsigned __far ne_modname(int t, unsigned h, char *buf);
 unsigned __far ne_r3int(int t, void *f);       /* dpmi_trap: INT n -> Ring 3 */
 extern unsigned long ne_ihnd[];
 extern unsigned char ne_sh[64];         /* LDT-Eintraege der DLLs (alle Tasks) */
-#define NE_SH(i) (ne_sh[(i) >> 3] & (1 << ((i) & 7)))
+#define NE_SH(i) ((i) < 512 && (ne_sh[(i) >> 3] & (1 << ((i) & 7))))
 extern const struct ctxblk fat_ctx[], redir_ctx[], dem_ctx[];
 extern const unsigned fat_nctx, redir_nctx, dem_nctx;
 unsigned long __far dem_cd_size(int d);     /* dem.c: CD-Groesse aus dem PVD */

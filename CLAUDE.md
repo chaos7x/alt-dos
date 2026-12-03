@@ -2681,6 +2681,15 @@ unlesbare FAT 1), der Rest war schon gelöst oder passte nicht.
   COREFONT lädt jetzt über HTTP (SHA-256 prüft), HTTPS nur als Rückfall;
   offen: warum Cloudflare unseren TLS-1.2-Handshake ablehnt.
 
+- **Excel 5 / Word 6 im Win16-Teilsystem** (Wunsch des Nutzers, 03.12.2026,
+  Disketten von ihm, nur im Scratchpad `/tmp/claude-0/xl5`, `wd6`; danach
+  laut Nutzer zurück zu TrueType, Systemsteuerung, Rest von Win16): Stand
+  in `docs/GUI-WIN16.md` „Stand: Excel 5 / Word 6“. Lader lädt DLLs selbst
+  nach, Importe über Namen, DLL-Prologe wie Windows, LDT 2048 ab 15 MB.
+  Excel startet bis zu seinem ersten Dialog (Objektbibliothek, braucht
+  REG.DAT). Wine-20020228 (X11-Lizenz) liegt als Vorlage unter
+  /tmp/claude-0/wine02/src; Herkunft je Übernahme im Code vermerkt.
+
 - **Eigene GUI-Programme als FX-Prozesse** (6.5; Wunsch des Nutzers,
   01.12.2026: „ich möchte, wenn es zur 6.5 geht, noch Teile der GUI drin
   haben, unsere eigenen Programme“ – Shell „Programme“, „Dateien“, Editor,

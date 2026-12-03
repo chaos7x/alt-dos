@@ -97,7 +97,7 @@ struct nemod {
 #define NE_TABOFF ((unsigned)((char *)((struct nemod *)0)->tab - (char *)0))
 #define NE_TABMAX (NEMSZ - NE_TABOFF)
 
-unsigned char ne_sh[64];                /* LDT-Eintraege der DLLs (512)   */
+unsigned char ne_sh[64];                /* LDT-Eintraege der DLLs (unter 512) */
 static unsigned ne_sel;                 /* Kernelsegment der Modultabelle */
 #define M(m) ((struct nemod __far *)MK_FP(ne_sel, (m) * NEMSZ))
 
@@ -197,7 +197,7 @@ static char np[IFS_PATHLEN];
 #define ACC_UCODE  0xFA
 #define ACC_UDATA  0xF2
 #define USEL(i)    (((i) << 3) | 4 | 3)
-#define SH(i)      (ne_sh[(i) >> 3] & (1 << ((i) & 7)))
+#define SH(i)      ((i) < 512 && (ne_sh[(i) >> 3] & (1 << ((i) & 7))))
 
 static void ne_log(const char *a, const char __far *b)
 {
@@ -353,7 +353,8 @@ static unsigned sh_alloc(void)
 {
     unsigned i;
     int t;
-    for (i = nldt - 1; i >= ne_floor && i >= 2; i--) {
+    /* gemeinsame Eintraege nur unter 512 (ne_sh, Platz in DGROUP) */
+    for (i = (nldt > 512 ? 512 : nldt) - 1; i >= ne_floor && i >= 2; i--) {
         if (SH(i))
             continue;
         for (t = 0; t < NTASK; t++)

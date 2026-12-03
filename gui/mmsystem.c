@@ -1017,3 +1017,11 @@ void API OutputDebugStr(LPCSTR s) { glogs("OutputDebugStr: ", s); }
 WORD API auxGetNumDevs(void) { return 0; }
 WORD API joyGetNumDevs(void) { return 0; }
 WORD API midiInGetNumDevs(void) { return 0; }
+
+/* Multimedia-Zeitgeber mit Rueckruf: noch nicht (0 = Fehler) */
+WORD API timeSetEvent(WORD delay, WORD res, DWORD proc, DWORD user, WORD fl)
+{
+    (void)delay; (void)res; (void)proc; (void)user; (void)fl;
+    return 0;
+}
+WORD API timeKillEvent(WORD id) { (void)id; return 0; }

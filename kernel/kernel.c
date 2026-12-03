@@ -21,9 +21,8 @@
 #include "../include/vdd.h"
 
 /* LDT je Task: Eintrag 0 Code, 1 Daten/Stack, ab 2 per DosAllocSeg */
-#define NLDT_MAX    512             /* LDT-Eintraege je Task (bis 32 MB)   */
 #define NLDT_MIN    64              /* unter 4 MB RAM: 4 MB je Programm    */
-unsigned nldt = NLDT_MAX;               /* auch codeswap.c */        /* ldt_init: nach Speichergroesse  */
+unsigned nldt = 2048;                   /* NLDT_MAX (task.h); auch codeswap.c */        /* ldt_init: nach Speichergroesse  */
 #define NLDT        nldt
 #define LDT_FIRST_FREE 2
 #define USEL(idx)   (((idx) << 3) | 4 | 3)  /* TI=1 (LDT), RPL 3          */
@@ -7997,6 +7996,11 @@ static void ldt_init(void)
        zu 64 KB: dann 64 Eintraege (eine Seite je Taskbereich statt zwei) */
     if (mem_ram_kb() < 3584)
         nldt = NLDT_MIN;
+    /* unter 15 MB 512 Eintraege (zwei Seiten je Taskbereich); darueber
+       2048 (sechs Seiten): die GUI ist ein Task fuer alle Win16-Programme
+       wie Windows 3.x - Excel 5 hat mit seinen DLLs allein 462 Segmente */
+    else if (mem_ram_kb() < 15360)
+        nldt = 512;
     /* TASKS= (CONFIG.SYS) ohne Angabe nach Speicher, wie THREADS= bei OS/2:
        ein Platz kostet erst etwas, wenn er benutzt wird (slot_mem) */
     ntask = mem_ram_kb() < 8192 ? 32 : mem_ram_kb() < 32768 ? 64 : NTASK;

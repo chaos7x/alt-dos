@@ -120,7 +120,7 @@ wlink option quiet format dos option nodefaultlibs \
       option map order clname CODE clname FAR_DATA clname DATA clname BSS \
       name $B/kernel.exe option map=$B/kernel.map file $KOBJ 2>&1 | grep -v W1014 || true
 python3 - $B/kernel.exe $B/kernel.bin $B/kernel.map <<'PYEOF'
-import struct, sys
+import struct, sys, os
 d = bytearray(open(sys.argv[1], 'rb').read())
 nrel, hdr, relo = struct.unpack('<H', d[6:8])[0], struct.unpack('<H', d[8:10])[0], \
                   struct.unpack('<H', d[0x18:0x1A])[0]
@@ -186,11 +186,15 @@ if code > 65536 or c2[1] > 65536 or c3[1] > 65536 or c4[1] > 65536 or c5[1] > 65
 dlin = 0x10000 + g['DGROUP'][0]
 koff = ((dlin + data + 4095) & ~4095) - dlin
 if koff + 4096 > 65536:
-    sys.exit('FEHLER: Stapelfenster passt nicht hinter DGROUP (%d Bytes Daten, Fenster bei %d) - NTASK kleiner oder Daten aus DGROUP' % (data, koff))
+    if os.environ.get('KSTK_SOFT'):             # Auffuellen von IDATA folgt
+        print('  Stapelfenster passt noch nicht hinter DGROUP - IDATA wird aufgefuellt')
+    else:
+        sys.exit('FEHLER: Stapelfenster passt nicht hinter DGROUP (%d Bytes Daten, Fenster bei %d) - NTASK kleiner oder Daten aus DGROUP' % (data, koff))
 print('  kernel: %d Bytes Datei, Code %d + %d + %d + %d + %d Bytes, Start %d + %d Bytes, Daten %d Bytes mit BSS (je max. 65536), %d Fernaufrufe'
       % (len(d) - img, code, c2[1], c3[1], c4[1], c5[1], ci[1], cd[1], data, nrel))
 PYEOF
 }
+export KSTK_SOFT=1                      # Pruefung des Stapelfensters erst am Ende
 klink || exit 1
 # Spruenge ueber die 64-KB-Grenze (tools/wrapcheck.py): QEMU 8.2 kuerzt den
 # IP dabei nicht, wenn das ungekuerzte Ziel auf derselben Seite liegt - dann
@@ -218,20 +222,33 @@ done
 # auffuellen (DGROUP rueckt nach) - es wird mehr frei, als die Datei waechst
 IPAD=$(python3 - $B/kernel.map <<'PYEOF'
 import sys
+e = data = None
 for l in open(sys.argv[1]):
     f = l.split()
     if len(f) == 3 and f[0] == 'CGROUPD' and ':' in f[1]:
         s, o = f[1].split(':')
         e = 0x10000 + int(s, 16) * 16 + int(o, 16) + int(f[2], 16)
-        r = e & 4095
-        print(4096 - r if r > 2048 else 0)
+    if len(f) == 3 and f[0] == 'DGROUP' and ':' in f[1]:
+        data = int(f[2], 16)
+r = e & 4095
+pad = 4096 - r if r > 2048 else 0
+# Stapelfenster (erste ganze Seite hinter DGROUP) muss ins 64-KB-Segment
+# von DS passen - sonst bis zur Seitengrenze auffuellen (DGROUP beginnt
+# dann auf einer Seite)
+def fits(p):
+    dl = ((e + p + 15) & ~15)
+    return ((dl + data + 4095) & ~4095) - dl + 4096 <= 65536
+if not fits(pad) and r and fits(4096 - r):
+    pad = 4096 - r
+print(pad)
 PYEOF
 )
 if [ "${IPAD:-0}" -gt 0 ]; then
     nasm -f obj -DKPAD2=$KPAD2 -DKPAD3=$KPAD3 -DKPAD4=$KPAD4 -DIDATA_PAD=$IPAD kernel/start.asm -o $B/start.o
     echo "  Starttexte bis zur Seitengrenze aufgefuellt: $IPAD Byte"
-    klink || exit 1
 fi
+unset KSTK_SOFT
+klink || exit 1
 # der Diskettenbootsektor laedt 160 Sektoren; BSS dahinter nullt der Kernel selbst
 # der Diskettenbootsektor laedt nach Dateigroesse ab 1000:0000; Platz bis
 # 80000h (darueber Real-Mode-Reste, ab 9FC00h das EBDA)

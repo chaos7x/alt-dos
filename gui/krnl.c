@@ -109,7 +109,7 @@ int task_start(LPCSTR path, LPCSTR args, WORD show)
     WORD ds, sp, n;
     WORD FAR *st;
     char FAR *psp;
-    struct w16mod *w;
+    struct w16mod FAR *w;
     for (t = 0; t < NWT && wt[t].used; t++)
         ;
     if (t == NWT)
@@ -393,7 +393,7 @@ void lh_free(WORD ds, WORD a)
 void init_task_c(void)
 {
     int t = cur_task;
-    struct w16mod *w = &wm[wt[t].hmod - 1];
+    struct w16mod FAR *w = &wm[wt[t].hmod - 1];
     WORD ds = wt[t].hinst, top = w->sp, hs, he;
     WORD FAR *hd = MKFP(ds, 0);
     hd[5] = w->sp - w->stack;           /* pStackTop (oberste Grenze) */
@@ -1576,12 +1576,17 @@ WORD w16_lib_load(LPCSTR name) { return LoadLibrary(name); }
 /* Freigeben: WEP rufen und das Modul loswerden, wenn keiner es mehr hat */
 void API FreeLibrary(WORD h)
 {
-    int m = mod_of_inst(h);
-    WORD o, ds;
-    void FAR *wep;
     if (h >= 0x100 && h < 0x110)
         return;
-    if (m < 0 || !(wm[m].flags & 0x8000u))
+    lib_release(mod_of_inst(h));
+}
+
+/* Modul m einmal freigeben (FreeLibrary, beim Laden nachgeladene DLLs) */
+void lib_release(int m)
+{
+    WORD o, ds;
+    void FAR *wep;
+    if (m < 0 || m >= NMOD || !wm[m].used || !(wm[m].flags & 0x8000u))
         return;
     if (wm[m].refs > 1) {
         wm[m].refs--;
@@ -1858,3 +1863,152 @@ DWORD API LongPtrAdd(DWORD p, DWORD n)
     DWORD o = (DWORD)LOWORD(p) + n;
     return MAKELONG(LOWORD(o), HIWORD(p) + HIWORD(o) * 8);
 }
+
+/* ---- Zeigerpruefungen wie Windows 3.1 (Excel/OLE pruefen damit jeden
+   uebergebenen Zeiger): Selektor gueltig und lesbar/beschreibbar (VERR/
+   VERW), Bereich innerhalb der Grenze (LSL); Huge-Bereiche ueber die
+   Selektorkette (__AHINCR = 8) ---- */
+#pragma aux verr_ = 0xB8 0x01 0x00 0x0F 0x00 0xE3 0x74 0x02 0x31 0xC0 __parm [__bx] __value [__ax];
+#pragma aux verw_ = 0xB8 0x01 0x00 0x0F 0x00 0xEB 0x74 0x02 0x31 0xC0 __parm [__bx] __value [__ax];
+unsigned verr_(unsigned sel);   /* 1 = lesbar                          */
+unsigned verw_(unsigned sel);   /* 1 = beschreibbar                    */
+static BOOL bad_rng(WORD sel, WORD off, DWORD cb, int wr)
+{
+    for (;;) {
+        DWORD room;
+        if (!sel || !(wr ? verw_(sel) : verr_(sel)))
+            return 1;
+        room = (DWORD)lsl_(sel) + 1 - off;
+        if ((DWORD)lsl_(sel) < off)
+            return 1;
+        if (cb <= room)
+            return 0;
+        cb -= room;
+        sel += 8;
+        off = 0;
+    }
+}
+BOOL API IsBadReadPtr(const void FAR *p, WORD cb) { return cb && bad_rng(SELOF(p), OFFOF(p), cb, 0); }
+BOOL API IsBadWritePtr(void FAR *p, WORD cb) { return cb && bad_rng(SELOF(p), OFFOF(p), cb, 1); }
+BOOL API IsBadHugeReadPtr(const void FAR *p, DWORD cb) { return cb && bad_rng(SELOF(p), OFFOF(p), cb, 0); }
+BOOL API IsBadHugeWritePtr(void FAR *p, DWORD cb) { return cb && bad_rng(SELOF(p), OFFOF(p), cb, 1); }
+BOOL API IsBadCodePtr(void FAR *p) { return bad_rng(SELOF(p), OFFOF(p), 1, 0); }
+BOOL API IsBadStringPtr(const void FAR *p, WORD cb)
+{
+    WORD sel = SELOF(p), off = OFFOF(p), lim;
+    const char FAR *s = p;
+    if (!cb)
+        return 0;
+    if (!sel || !verr_(sel) || (lim = lsl_(sel)) < off)
+        return 1;
+    while (cb--) {
+        if (!*s)
+            return 0;
+        if (OFFOF(s) == lim)
+            return 1;
+        s++;
+    }
+    return 0;
+}
+
+/* Huge-Zeiger weiterruecken (Selektorkette) */
+static void FAR *hstep(void FAR *p, WORD k)
+{
+    WORD o = OFFOF(p) + k;
+    return MKFP(SELOF(p) + (o < OFFOF(p) ? 8 : 0), o);
+}
+/* Stueck bis zur Segmentgrenze, hoechstens 32 KB */
+static WORD hpart(void FAR *a, void FAR *b, DWORD n)
+{
+    DWORD m = 0x8000UL, ra = 0x10000UL - OFFOF(a), rb = 0x10000UL - OFFOF(b);
+    if (ra < m) m = ra;
+    if (rb < m) m = rb;
+    if (n < m) m = n;
+    return (WORD)m;
+}
+void API hmemcpy(void FAR *d, const void FAR *s, DWORD n)
+{
+    while (n) {
+        WORD k = hpart(d, (void FAR *)s, n);
+        fmemmove(d, s, k);
+        d = hstep(d, k);
+        s = hstep((void FAR *)s, k);
+        n -= k;
+    }
+}
+static DWORD h_rw(WORD fn, WORD h, void FAR *p, DWORD n)
+{
+    DWORD got = 0;
+    while (n) {
+        WORD k = hpart(p, p, n), r = f_rw(fn, h, p, k);
+        if (r == 0xFFFF)
+            return got ? got : 0xFFFFFFFFUL;
+        got += r;
+        if (r < k)
+            break;
+        p = hstep(p, k);
+        n -= k;
+    }
+    return got;
+}
+DWORD API _hread(WORD h, void FAR *p, DWORD n) { return h_rw(FAPI_READ, h, p, n); }
+DWORD API _hwrite(WORD h, const void FAR *p, DWORD n) { return h_rw(FAPI_WRITE, h, (void FAR *)p, n); }
+
+WORD API GetCurrentPDB(void) { return cur_task >= 0 ? wt[cur_task].psp : 0; }
+BOOL API IsTask(WORD t) { return t && t <= NWT && wt[t - 1].used; }
+void API DirectedYield(WORD t) { (void)t; task_yield_to_main(); }
+/* NetBIOS gibt es nicht: Register-Schnittstelle, AX unveraendert */
+void API NetBIOSCall(void) { }
+/* LoadModule(Name, LOADPARAMS): Befehlszeile mit Laengenbyte -> WinExec */
+WORD API LoadModule(LPCSTR name, void FAR *lp)
+{
+    static char lm_cmd[FAPI_PATHLEN + 130];
+    WORD i = 0, n, show = 1;
+    while (name[i] && i < FAPI_PATHLEN)
+        lm_cmd[i] = name[i], i++;
+    if (lp && SELOF(lp)) {
+        LPCSTR c = *(LPCSTR FAR *)((BYTE FAR *)lp + 2);
+        WORD FAR *sh = *(WORD FAR * FAR *)((BYTE FAR *)lp + 6);
+        if (c && SELOF(c)) {
+            n = (BYTE)c[0];
+            lm_cmd[i++] = ' ';
+            while (n-- && *++c && *c != '\r' && i < sizeof(lm_cmd) - 1)
+                lm_cmd[i++] = *c;
+        }
+        if (sh && SELOF(sh) && sh[0] == 2)
+            show = sh[1];
+    }
+    lm_cmd[i] = 0;
+    return WinExec(lm_cmd, show);
+}
+
+/* ---- WIN87EM: Gleitkomma-Schnittstelle der Microsoft-C-Laufzeit. Der
+   Rechner hat immer einen Koprozessor (287/387 oder eingebaut) - die
+   Programme benutzen ihn direkt (OSFIXUPs bleiben unangewendet), es
+   bleiben Verwaltungsaufrufe: __fpMath (Register, gcrt.asm), Info,
+   Sichern/Laden des Zustands. Vorlage: Wine dlls/kernel/win87em.c
+   (wine-20020228, X11-Lizenz) ---- */
+WORD API __Win87EmInfo(void FAR *p, WORD n)
+{
+    WORD FAR *w = p;
+    if (n < 12)
+        return 1;
+    w[0] = 0x0650;                              /* Version             */
+    w[1] = 94;                                  /* FSAVE-Bereich       */
+    w[2] = gui_ds;
+    w[3] = 0;
+    w[4] = 1;                                   /* 80x87 vorhanden     */
+    w[5] = 0;
+    return 0;
+}
+#pragma aux fpu_save = "fsave es:[bx]" "fwait" __parm [__es __bx];
+#pragma aux fpu_rest = "frstor es:[bx]" __parm [__es __bx];
+void fpu_save(void FAR *p);
+void fpu_rest(void FAR *p);
+WORD API __Win87EmSave(void FAR *p, WORD n) { if (n < 94) return 1; fpu_save(p); return 0; }
+WORD API __Win87EmRestore(void FAR *p, WORD n) { if (n < 94) return 1; fpu_rest(p); return 0; }
+
+WORD API GetCodeHandle(DWORD fp) { return HIWORD(fp); }
+short API AccessResource(WORD hinst, WORD hres) { (void)hinst; (void)hres; return -1; }
+DWORD API SetSwapAreaSize(WORD n) { return MAKELONG(n, n); }
+WORD API PrestoChangoSelector(WORD src, WORD dst) { (void)src; return dst; }

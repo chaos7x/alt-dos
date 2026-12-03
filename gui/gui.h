@@ -37,6 +37,7 @@ typedef void FAR      *LPVOID;
 typedef struct { short left, top, right, bottom; } RECT;
 typedef RECT FAR      *LPRECT;
 typedef struct { short x, y; } POINT;
+typedef struct { short cx, cy; } SIZE;
 typedef struct { HWND hwnd; WORD message, wParam; DWORD lParam; DWORD time; POINT pt; } MSG;
 typedef MSG FAR       *LPMSG;
 typedef long (FAR PASCAL *WNDPROC)(HWND, WORD, WORD, DWORD);
@@ -86,6 +87,8 @@ void  glogs(const char *s, LPCSTR t);
 WORD  seg_new(WORD bytes);                       /* DosAllocSeg, 0 = Fehler */
 void  seg_del(WORD sel);
 extern WORD gui_ds;
+extern WORD gcs_lo, gcs_hi;                     /* Codeselektoren der GUI */
+#define gui_code(s) (((s) | 7) >= gcs_lo && ((s) | 7) <= gcs_hi)
 
 /* ---- Win16-Tasks (krnl.c) ---- */
 #define NWT     12
@@ -131,7 +134,8 @@ void dos_int(void FAR *r);
 void krnl_init(void);
 
 /* ---- Lader (w16ldr.c) ---- */
-#define NMOD    8
+#define NMOD    32
+#define NDEP    15              /* DLLs, die ein Modul selbst nachlaedt */
 struct w16seg { WORD sel, flags, minalloc; };
 struct w16mod {
     BYTE  used, refs;
@@ -144,8 +148,14 @@ struct w16mod {
     WORD  ent_len;
     WORD  res_sel, res_len;     /* Ressourcentabelle (Segment)          */
     WORD  rsh;                  /* Ausrichtung der Ressourcen           */
+    BYTE  ndep;                 /* beim Laden nachgeladene DLLs (Modul) */
+    BYTE  dep[NDEP];
 };
-extern struct w16mod wm[NMOD];
+extern struct w16mod FAR *wm;   /* NMOD Plaetze in eigenem Segment */
+int   w16_init(void);
+extern LPCSTR ld_dir;                           /* Verzeichnis beim Laden */
+extern WORD   ld_dlen;
+void  lib_release(int m);                        /* krnl.c: wie FreeLibrary */
 int   w16_load(LPCSTR path);                     /* -> Modul 0.. oder -1 */
 void  w16_free(int m);
 DWORD w16_res_find(int m, LPCSTR type, LPCSTR name);  /* Lage<<?: s.u. */
@@ -255,6 +265,7 @@ void user_input(void);           /* Maus/Tastatur abholen, zustellen   */
 void user_paint_pending(void);   /* NC zeichnen, WM_PAINT anstossen     */
 int  user_task_has_work(int t);
 short wnd_border(struct wnd *w);
+void prop_drop(HWND h);                 /* user2.c */
 BOOL user_get_msg(MSG FAR *m, HWND filt, WORD lo, WORD hi, int remove, int wait);
 void dc_rawfill(HDC h, short x0, short y0, short x1, short y1, BYTE c);
 void dc_rawtext(HDC h, short x, short y, LPCSTR s, WORD n, BYTE fg);

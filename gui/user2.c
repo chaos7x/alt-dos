@@ -205,6 +205,101 @@ DWORD API DefHookProc(short code, WORD wp, DWORD lp, DWORD FAR *next)
     (void)code; (void)wp; (void)lp; (void)next;
     return 0;
 }
+/* SetWindowsHookEx: angenommen (eigene Kennung, nicht 0 - Excel/Word
+   pruefen das Ergebnis), gerufen werden die Haken noch nicht */
+static WORD hk_next = 0x6000;
+DWORD API SetWindowsHookEx(short id, DWORD proc, WORD hinst, WORD task)
+{
+    (void)id; (void)proc; (void)hinst; (void)task;
+    return MAKELONG(++hk_next, 0x6000);
+}
+BOOL API UnhookWindowsHookEx(DWORD hk) { (void)hk; return 1; }
+DWORD API CallNextHookEx(DWORD hk, short code, WORD wp, DWORD lp)
+{
+    (void)hk; (void)code; (void)wp; (void)lp;
+    return 0;
+}
+BOOL API CallMsgFilter(MSG FAR *m, short code) { (void)m; (void)code; return 0; }
+/* SendMessage wartet hier ohnehin auf die Antwort der Prozedur */
+void API ReplyMessage(DWORD r) { (void)r; }
+/* freie Systemressourcen (GDI/USER-Halden) in Prozent */
+WORD API GetFreeSystemResources(WORD what) { (void)what; return 80; }
+HWND API GetOpenClipboardWindow(void) { return 0; }
+short API GetClipboardFormatName(WORD fmt, LPSTR buf, short n)
+{
+    WORD API GlobalGetAtomName(WORD a, LPSTR s, short n);
+    return fmt >= 0xC000 ? GlobalGetAtomName(fmt, buf, n) : 0;
+}
+void API GetCaretPos(POINT FAR *p) { p->x = ct_x; p->y = ct_y; }
+
+/* ---- Fenster-Eigenschaften (SetProp/GetProp): Name als Atom, eine
+   Tabelle fuer alle Fenster in eigenem Segment ----------------------- */
+#define NPROP 256
+struct prop { HWND h; WORD atom, val; };
+static WORD prop_sel;
+#define PROP(i) (((struct prop FAR *)MKFP(prop_sel, 0))[i])
+static WORD prop_key(LPCSTR s, int add)
+{
+    WORD API GlobalAddAtom(LPCSTR s);
+    WORD API GlobalFindAtom(LPCSTR s);
+    if (!SELOF(s))
+        return OFFOF(s);
+    return add ? GlobalAddAtom(s) : GlobalFindAtom(s);
+}
+static short prop_find(HWND h, WORD a)
+{
+    short i;
+    if (!prop_sel || !a)
+        return -1;
+    for (i = 0; i < NPROP; i++)
+        if (PROP(i).h == h && PROP(i).atom == a)
+            return i;
+    return -1;
+}
+BOOL API SetProp(HWND h, LPCSTR name, WORD v)
+{
+    WORD a = prop_key(name, 1);
+    short i = prop_find(h, a);
+    if (!a || !wptr(h))
+        return 0;
+    if (!prop_sel && (prop_sel = seg_new(NPROP * sizeof(struct prop))) == 0)
+        return 0;
+    if (i < 0)
+        for (i = 0; i < NPROP && PROP(i).h; i++)
+            ;
+    if (i >= NPROP)
+        return 0;
+    PROP(i).h = h;
+    PROP(i).atom = a;
+    PROP(i).val = v;
+    return 1;
+}
+WORD API GetProp(HWND h, LPCSTR name)
+{
+    short i = prop_find(h, prop_key(name, 0));
+    return i < 0 ? 0 : PROP(i).val;
+}
+WORD API RemoveProp(HWND h, LPCSTR name)
+{
+    short i = prop_find(h, prop_key(name, 0));
+    WORD v;
+    if (i < 0)
+        return 0;
+    v = PROP(i).val;
+    PROP(i).h = 0;
+    return v;
+}
+/* beim Zerstoeren des Fensters (Windows verlangt RemoveProp vorher -
+   bleibt etwas stehen, traefe es sonst ein spaeteres Fenster gleicher
+   Nummer) */
+void prop_drop(HWND h)
+{
+    short i;
+    if (prop_sel)
+        for (i = 0; i < NPROP; i++)
+            if (PROP(i).h == h)
+                PROP(i).h = 0;
+}
 HWND API SetSysModalWindow(HWND h) { (void)h; return 0; }
 /* Schlangen haben feste Groesse - Wunsch angenommen */
 BOOL API SetMessageQueue(short n) { (void)n; return 1; }
@@ -498,4 +593,68 @@ LPSTR API FindEnvironmentString(LPCSTR name)
     if (!i || FAPI_FAILED(DosGetEnv(nm, val, sizeof(val))))
         return 0;
     return (LPSTR)val;
+}
+
+/* ---- fuer Excel/Word (Office 4.x) ---------------------------------- */
+short API GetKeyState(short vk);
+void API GetKeyboardState(BYTE FAR *k)
+{
+    short i;
+    for (i = 0; i < 256; i++)
+        k[i] = (BYTE)(GetKeyState(i) >> 8 ? 0x80 : 0) | (BYTE)(GetKeyState(i) & 1);
+}
+void API SetKeyboardState(BYTE FAR *k) { (void)k; }
+BOOL API GetInputState(void) { return 0; }
+BOOL API IsCharUpper(BYTE c)
+{
+    return (c >= 'A' && c <= 'Z') || (c >= 0xC0 && c <= 0xDE && c != 0xD7);
+}
+WORD API AnsiLowerBuff(LPSTR s, WORD n)
+{
+    WORD i;
+    for (i = 0; i < n; i++) {
+        BYTE c = s[i];
+        if ((c >= 'A' && c <= 'Z') || (c >= 0xC0 && c <= 0xDE && c != 0xD7))
+            s[i] = c + 32;
+    }
+    return n;
+}
+short API GetRgnBox(WORD h, LPRECT r);
+void API ValidateRect(HWND h, const RECT FAR *r);
+void API ValidateRgn(HWND h, WORD rgn)
+{
+    static RECT vr;
+    if (!rgn) { ValidateRect(h, 0); return; }
+    if (GetRgnBox(rgn, &vr))
+        ValidateRect(h, &vr);
+}
+BOOL API GetUpdateRect(HWND h, LPRECT r, BOOL erase);
+void API SetRectRgn(WORD h, short l, short t, short r, short b);
+short API GetUpdateRgn(HWND h, WORD rgn, BOOL erase)
+{
+    static RECT ur;
+    if (!GetUpdateRect(h, &ur, erase)) {
+        SetRectRgn(rgn, 0, 0, 0, 0);
+        return 1;                               /* NULLREGION          */
+    }
+    SetRectRgn(rgn, ur.left, ur.top, ur.right, ur.bottom);
+    return 2;
+}
+short API ExcludeUpdateRgn(HDC dc, HWND h) { (void)dc; (void)h; return 2; }
+/* Tastatur: virtuelle Taste -> Zeichen (nur Buchstaben, Ziffern, Leer) */
+short API ToAscii(WORD vk, WORD sc, BYTE FAR *ks, DWORD FAR *out, WORD fl)
+{
+    BYTE c = 0;
+    int sh = ks && (ks[0x10] & 0x80), cap = ks && (ks[0x14] & 1);
+    (void)sc; (void)fl;
+    if (vk >= 'A' && vk <= 'Z')
+        c = (BYTE)((sh != cap) ? vk : vk + 32);
+    else if (vk >= '0' && vk <= '9' && !sh)
+        c = (BYTE)vk;
+    else if (vk == ' ' || vk == 13 || vk == 8 || vk == 27 || vk == 9)
+        c = (BYTE)vk;
+    if (!c)
+        return 0;
+    *out = c;
+    return 1;
 }

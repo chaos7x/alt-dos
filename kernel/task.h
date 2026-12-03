@@ -119,6 +119,7 @@ extern unsigned char ntask;                     /* TASKS= (16..NTASK)       */
 #define TCKEY(t)    (*(unsigned long __far *)MK_FP(TD_SEL(PR(t)), TD_MISC + 32))  /* gleiches Programm? */
 #define TCFSIZE(t)  (*(unsigned long __far *)MK_FP(TD_SEL(PR(t)), TD_MISC + 36))
 #define TBORN(t)    (*(unsigned long __far *)MK_FP(TD_SEL(t), TD_MISC + 40))  /* Startzeit in Takten */
+#define NLDT_MAX    2048            /* LDT-Eintraege je Task (ab 15 MB)    */
 extern unsigned nldt;
 extern unsigned image_units;            /* Seiten der Programmabbilder (MEM) */
 #ifndef NLDT

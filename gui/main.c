@@ -12,6 +12,7 @@
 #include "gui.h"
 
 WORD gui_ds;
+WORD gcs_lo, gcs_hi;
 static WORD logh = 0xFFFF;
 static char lbuf[160];
 
@@ -185,6 +186,9 @@ int path_find(LPCSTR name, LPSTR out, WORD n)
                 k = j;
         ok = k && sp_try(p, k, name);
     }
+    if (!ok && !name[i] && ld_dir)              /* Verzeichnis des Moduls,
+                                                   dessen DLLs gerade kommen */
+        ok = sp_try(ld_dir, ld_dlen, name);
     if (!ok && !name[i] && !FAPI_FAILED(DosGetEnv("PATH", sp_path, sizeof(sp_path))))
         for (s = sp_path; *s && !ok; s = *e ? e + 1 : e) {
             for (e = s; *e && *e != ';'; e++)
@@ -211,6 +215,15 @@ void gui_main(void)
     char *p, *q;
     int any, t, isprg;
     gui_ds = SELOF((void FAR *)&gui_ds);
+    {   /* Codesegmente der GUI: erstes (gcrt) bis letztes (exports) */
+        void __cdecl InitTask(void);
+        int exp_builtin(LPCSTR mod);
+        gcs_lo = SELOF((void FAR *)InitTask) | 7;
+        gcs_hi = SELOF((void FAR *)exp_builtin) | 7;
+        if (gcs_hi < gcs_lo) { WORD t = gcs_lo; gcs_lo = gcs_hi; gcs_hi = t; }
+    }
+    if (w16_init())
+        return;
     fapi_call(FAPI_SETSIGHANDLER, 0, SIG_IGNORE | SIG_BREAK, 0);  /* Strg+C = Taste */
     {
         static char tv[4];

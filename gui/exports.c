@@ -16,6 +16,9 @@ struct ex { WORD ord; void FAR *fn; };
 
 void __cdecl InitTask(void);
 void __cdecl Dos3Call(void);
+void __cdecl FpMath(void);
+void __cdecl Catch(void);
+void __cdecl Throw(void);
 
 #include "exp_all.h"
 

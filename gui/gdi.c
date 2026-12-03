@@ -1586,9 +1586,12 @@ HGDIOBJ API SelectObject(HDC h, HGDIOBJ o)
     }
     return old;
 }
+int pal_delete(WORD hp);
 BOOL API DeleteObject(HGDIOBJ o)
 {
     struct gobj *g = optr(o);
+    if (pal_delete(o))
+        return 1;
     if (!g || g->stock)
         return 0;
     if (g->type == OB_BITMAP) {
@@ -3383,4 +3386,269 @@ HBITMAP API CreateDIBitmap(HDC dc, const BYTE FAR *bih, DWORD init,
             if (bpp <= 8 && i + 1 >= (1u << bpp)) break;
         }
     return gdi_dib(w, h, bpp, map, bits, NPC);
+}
+
+/* ---- fuer Excel/Word (Office 4.x) ---------------------------------- */
+/* Begrenzung der Beschneidung in logischen Koordinaten */
+short API GetClipBox(HDC h, LPRECT r)
+{
+    struct dcs *d = dptr(h);
+    short i, l = 32767, t = 32767, rr = -32768, b = -32768;
+    if (!d)
+        return 0;
+    for (i = 0; i < d->c.n; i++) {
+        if (d->c.r[i].left < l) l = d->c.r[i].left;
+        if (d->c.r[i].top < t) t = d->c.r[i].top;
+        if (d->c.r[i].right > rr) rr = d->c.r[i].right;
+        if (d->c.r[i].bottom > b) b = d->c.r[i].bottom;
+    }
+    if (!d->c.n) {
+        r->left = r->top = r->right = r->bottom = 0;
+        return 1;                               /* NULLREGION          */
+    }
+    r->left = DX_(d, l); r->top = DY_(d, t);
+    r->right = DX_(d, rr); r->bottom = DY_(d, b);
+    return d->c.n > 1 ? 3 : 2;
+}
+BOOL API SetWindowExtEx(HDC h, short x, short y, SIZE FAR *o)
+{
+    DWORD v = SetWindowExt(h, x, y);
+    if (o) { o->cx = LOWORD(v); o->cy = HIWORD(v); }
+    return dptr(h) != 0;
+}
+BOOL API SetWindowOrgEx(HDC h, short x, short y, POINT FAR *o)
+{
+    DWORD v = SetWindowOrg(h, x, y);
+    if (o) { o->x = LOWORD(v); o->y = HIWORD(v); }
+    return dptr(h) != 0;
+}
+BOOL API GetBitmapDimensionEx(HBITMAP b, SIZE FAR *s) { (void)b; s->cx = s->cy = 0; return 1; }
+BOOL API SetBitmapDimensionEx(HBITMAP b, short x, short y, SIZE FAR *s)
+{
+    (void)b; (void)x; (void)y;
+    if (s) s->cx = s->cy = 0;
+    return 1;
+}
+
+/* Paletten: das Bild hat 16 feste Farben - eine Palette merkt sich nur
+   ihre Eintraege (GetPaletteEntries), Auswaehlen/Realisieren ohne Wirkung */
+#define NPAL 8
+#define HPAL(i) ((WORD)(0x5800u + ((i) << 2)))
+static WORD pal_sel[NPAL];
+WORD API CreatePalette(const void FAR *lp)
+{
+    WORD i, n = ((const WORD FAR *)lp)[1];
+    for (i = 0; i < NPAL && pal_sel[i]; i++)
+        ;
+    if (i == NPAL || n > 256 || (pal_sel[i] = seg_new(4 + n * 4)) == 0)
+        return 0;
+    fmemcpy(MKFP(pal_sel[i], 0), lp, 4 + n * 4);
+    return HPAL(i);
+}
+WORD API GetPaletteEntries(WORD hp, WORD start, WORD n, void FAR *out)
+{
+    WORD i = (hp - 0x5800u) >> 2, cnt;
+    BYTE FAR *o = out;
+    if (hp == GetStockObject(15) || i >= NPAL || !pal_sel[i]) {
+        for (i = 0; i < n && start + i < 16; i++) {     /* Grundfarben */
+            DWORD c = pal_rgb((BYTE)(start + i));
+            o[i * 4] = (BYTE)c; o[i * 4 + 1] = (BYTE)(c >> 8);
+            o[i * 4 + 2] = (BYTE)(c >> 16); o[i * 4 + 3] = 0;
+        }
+        return i;
+    }
+    cnt = *(WORD FAR *)MKFP(pal_sel[i], 2);
+    if (start >= cnt)
+        return 0;
+    if (n > cnt - start)
+        n = cnt - start;
+    fmemcpy(out, MKFP(pal_sel[i], 4 + start * 4), n * 4);
+    return n;
+}
+/* aus DeleteObject: Paletten gehoeren nicht zu den GDI-Objekten */
+int pal_delete(WORD hp)
+{
+    WORD i = (hp - 0x5800u) >> 2;
+    if ((hp & 0xFF00u) != 0x5800u || i >= NPAL || !pal_sel[i])
+        return 0;
+    seg_del(pal_sel[i]);
+    pal_sel[i] = 0;
+    return 1;
+}
+WORD API SelectPalette(HDC h, WORD hp, BOOL bg)
+{
+    (void)h; (void)hp; (void)bg;
+    return GetStockObject(15);
+}
+WORD API RealizePalette(HDC h) { (void)h; return 0; }
+
+/* DIB auf ein Ziel strecken: ueber eine Bitmap und StretchBlt (die Zeilen
+   des DIB stehen von unten nach oben) */
+short API StretchDIBits(HDC hd, short x, short y, short w, short h,
+                        short xs, short ys, short ws, short hs,
+                        const void FAR *bits, const void FAR *bi, WORD use, DWORD rop)
+{
+    HBITMAP b;
+    HDC m;
+    HGDIOBJ o;
+    short bh;
+    if (!bi || !bits)
+        return 0;
+    bh = (short)*(const DWORD FAR *)((const BYTE FAR *)bi + 8);
+    if (bh < 0) bh = -bh;
+    b = CreateDIBitmap(hd, bi, 4, bits, bi, use);
+    if (!b)
+        return 0;
+    m = CreateCompatibleDC(hd);
+    o = SelectObject(m, b);
+    StretchBlt(hd, x, y, w, h, m, xs, bh - ys - hs, ws, hs, rop);
+    SelectObject(m, o);
+    DeleteDC(m);
+    DeleteObject(b);
+    return hs;
+}
+/* Bitmap -> DIB: noch nicht (Kopf ohne Daten: nur Groesse) */
+short API GetDIBits(HDC hd, HBITMAP b, WORD start, WORD n, void FAR *bits,
+                    void FAR *bi, WORD use)
+{
+    (void)hd; (void)b; (void)start; (void)n; (void)bits; (void)bi; (void)use;
+    glog("GetDIBits: noch nicht");
+    return 0;
+}
+
+/* Metadateien: Bytes im Speicherblock (Handle = Block) */
+DWORD API GlobalSize(WORD h);
+WORD API CopyMetaFile(WORD mf, LPCSTR name)
+{
+    DWORD n = GlobalSize(mf);
+    WORD c;
+    (void)name;
+    if (!n || n > 0xFFF0UL || (c = GlobalAlloc(0x0042, n)) == 0)
+        return 0;
+    fmemcpy((void FAR *)GlobalLock(c), (void FAR *)GlobalLock(mf), (WORD)n);
+    return c;
+}
+WORD API GetMetaFileBits(WORD mf) { return mf; }
+WORD API SetMetaFileBits(WORD m) { return m; }
+WORD API SetMetaFileBitsBetter(WORD m) { return m; }
+BOOL API EnumMetaFile(HDC h, WORD mf, DWORD proc, DWORD lp)
+{
+    (void)h; (void)mf; (void)proc; (void)lp;
+    return 1;
+}
+void API PlayMetaFileRecord(HDC h, void FAR *tab, void FAR *rec, WORD n)
+{
+    (void)h; (void)tab; (void)rec; (void)n;
+}
+
+DWORD API ScaleViewportExt(HDC h, short xn, short xd, short yn, short yd)
+{
+    DWORD o = GetViewportExt(h);
+    if (xd && yd)
+        SetViewportExt(h, (short)((long)(short)LOWORD(o) * xn / xd),
+                       (short)((long)(short)HIWORD(o) * yn / yd));
+    return o;
+}
+/* Boegen/Tortenstuecke: noch nicht gezeichnet */
+BOOL API Arc(HDC h, short l, short t, short r, short b, short x1, short y1, short x2, short y2)
+{
+    (void)h; (void)l; (void)t; (void)r; (void)b; (void)x1; (void)y1; (void)x2; (void)y2;
+    return 1;
+}
+BOOL API Pie(HDC h, short l, short t, short r, short b, short x1, short y1, short x2, short y2)
+{
+    (void)x1; (void)y1; (void)x2; (void)y2;
+    return Ellipse(h, l, t, r, b);
+}
+/* Regionen sind Rechtecke (gdi.c): Ellipse/Vieleck/runde Ecken = Huelle */
+WORD API CreateEllipticRgnIndirect(const RECT FAR *r) { return CreateRectRgnIndirect(r); }
+WORD API CreateRoundRectRgn(short l, short t, short r, short b, short w, short h)
+{
+    (void)w; (void)h;
+    return CreateRectRgn(l, t, r, b);
+}
+WORD API CreatePolygonRgn(const POINT FAR *p, short n, short mode)
+{
+    short i, l = 32767, t = 32767, r = -32768, b = -32768;
+    (void)mode;
+    for (i = 0; i < n; i++) {
+        if (p[i].x < l) l = p[i].x;
+        if (p[i].x > r) r = p[i].x;
+        if (p[i].y < t) t = p[i].y;
+        if (p[i].y > b) b = p[i].y;
+    }
+    return n ? CreateRectRgn(l, t, r, b) : CreateRectRgn(0, 0, 0, 0);
+}
+BOOL API RectInRegion(WORD rgn, const RECT FAR *q)
+{
+    static RECT bx;
+    if (!GetRgnBox(rgn, &bx))
+        return 0;
+    return q->left < bx.right && q->right > bx.left && q->top < bx.bottom && q->bottom > bx.top;
+}
+BOOL API PaintRgn(HDC h, WORD rgn)
+{
+    struct dcs *d = dptr(h);
+    return d ? FillRgn(h, rgn, d->brush) : 0;
+}
+BOOL API InvertRgn(HDC h, WORD rgn)
+{
+    static RECT ir;
+    void dc_invert(HDC dc, const RECT FAR *r);
+    if (!GetRgnBox(rgn, &ir))
+        return 0;
+    dc_invert(h, &ir);
+    return 1;
+}
+short API EnumObjects(HDC h, short type, DWORD proc, DWORD lp)
+{
+    (void)h; (void)type; (void)proc; (void)lp;
+    return 0;
+}
+WORD API GetOutlineTextMetrics(HDC h, WORD n, void FAR *p) { (void)h; (void)n; (void)p; return 0; }
+DWORD API SetMapperFlags(HDC h, DWORD f) { (void)h; (void)f; return 0; }
+WORD API GetSystemPaletteEntries(HDC h, WORD start, WORD n, void FAR *out)
+{
+    (void)h;
+    return GetPaletteEntries(GetStockObject(15), start, n, out);
+}
+HDC API ResetDC(HDC h, const void FAR *dm) { (void)dm; return h; }
+/* Drucken: es gibt (noch) keinen Druckertreiber */
+short API StartDoc(HDC h, const void FAR *di) { (void)h; (void)di; return -1; }
+short API EndDoc(HDC h) { (void)h; return -1; }
+short API AbortDoc(HDC h) { (void)h; return -1; }
+BOOL API GetCurrentPositionEx(HDC h, POINT FAR *p)
+{
+    DWORD c = GetCurrentPosition(h);
+    p->x = LOWORD(c);
+    p->y = HIWORD(c);
+    return dptr(h) != 0;
+}
+/* DIB in eine vorhandene Bitmap: ueber eine neue Bitmap und BitBlt */
+short API SetDIBits(HDC hd, HBITMAP b, WORD start, WORD n, const void FAR *bits,
+                    const void FAR *bi, WORD use)
+{
+    HBITMAP t = CreateDIBitmap(hd, bi, 4, bits, bi, use);
+    HDC m1, m2;
+    HGDIOBJ o1, o2;
+    struct bmp *p = bptr(b);
+    (void)start;
+    if (!t || !p)
+        return 0;
+    m1 = CreateCompatibleDC(hd);
+    m2 = CreateCompatibleDC(hd);
+    o1 = SelectObject(m1, b);
+    o2 = SelectObject(m2, t);
+    BitBlt(m1, 0, 0, p->w, p->h, m2, 0, 0, 0x00CC0020UL);
+    SelectObject(m1, o1);
+    SelectObject(m2, o2);
+    DeleteDC(m1);
+    DeleteDC(m2);
+    DeleteObject(t);
+    return n;
+}
+HBRUSH API CreateDIBPatternBrush(WORD hg, WORD use)
+{
+    (void)hg; (void)use;
+    return CreatePatternBrush(0);
 }

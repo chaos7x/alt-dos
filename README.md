@@ -123,7 +123,11 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   Rasterer – Write und ChooseFont benutzen Arial, Times New Roman usw.;
   der Datei-Manager aus Windows 3.1 läuft: Baum, Dateiliste, Kopieren,
   Umbenennen, Löschen, Verzeichnis anlegen, alle Dateiangaben mit
-  waagerechtem Blättern, „kein Datenträger“ bei leerem Laufwerk).
+  waagerechtem Blättern, „kein Datenträger“ bei leerem Laufwerk; der
+  Lader lädt importierte DLLs selbst nach, löst Importe über Namen auf und
+  setzt die Prologe exportierter DLL-Funktionen wie Windows, dazu WIN87EM,
+  Catch/Throw und Fenster-Eigenschaften – Excel 5 startet bis zu seinem
+  ersten eigenen Dialog, ab 15 MB hat die GUI 2048 LDT-Einträge).
   Beispiel
   `\DEMO\HALLOW.EXE`; Stand und Grenzen in `docs/GUI-WIN16.md`
 - Eigene Programme der Oberfläche als FX-Prozesse (6.5, wie Programme am

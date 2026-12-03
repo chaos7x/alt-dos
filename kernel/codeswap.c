@@ -391,13 +391,16 @@ static unsigned so_i = 1;
 
 unsigned __far seg_out(unsigned n)
 {
-    unsigned look, i, k, j;
+    unsigned long look, lim = 2UL * NTASK;
+    unsigned i, k, j;
     struct desc __far *d;
     pg_t b;
     int t, sl;
 
     (void)n;
-    for (look = 0; look < 2u * NTASK * nldt; look++) {
+    for (i = nldt; i > 1; i >>= 1)          /* nldt ist 2^n, ohne __U4M */
+        lim <<= 1;
+    for (look = 0; look < lim; look++) {
         t = so_t;
         i = so_i;
         if (++so_i >= nldt) {
