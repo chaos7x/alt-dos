@@ -2686,8 +2686,17 @@ unlesbare FAT 1), der Rest war schon gelöst oder passte nicht.
   laut Nutzer zurück zu TrueType, Systemsteuerung, Rest von Win16): Stand
   in `docs/GUI-WIN16.md` „Stand: Excel 5 / Word 6“. Lader lädt DLLs selbst
   nach, Importe über Namen, DLL-Prologe wie Windows, LDT 2048 ab 15 MB.
-  Excel startet bis zu seinem ersten Dialog (Objektbibliothek, braucht
-  REG.DAT). Wine-20020228 (X11-Lizenz) liegt als Vorlage unter
+  Registrierungsdatenbank (Wunsch des Nutzers, 03.12.2026: „um eine
+  Registry kommen wir nicht herum“): `gui/reg.c`, SHELL Reg* 1–7 auf einem
+  Baum, Ablage `%WINDIR%\ATREG.REG` als Text im REGEDIT-Format, liest eine
+  REG.DAT von Windows 3.1 (Format nach Wine misc/registry.c), `GUI /REG
+  Datei.REG`. Dazu AccessResource und Ressourcen über 64 KB (TYPELIB liest
+  die 190-KB-Typbibliothek der .OLB so). Excel registriert seine
+  Typbibliothek und meldet jetzt „Beim Initialisieren der VBA-Bibliotheken
+  ist ein Fehler aufgetreten“. Testlauf: `xrun.sh 'GUI /REG
+  C:\\WINDOWS\\SYSTEM\\OLE2.REG\nGUI /REG C:\\EXCEL\\EXCEL5.REG\nGUI
+  C:\\EXCEL\\EXCEL.EXE' 60 w:30 s w:30 s`, Spur entschlüsseln mit
+  `/tmp/claude-0/xl5/tools/dec.py GUI.LOG`. Wine-20020228 (X11-Lizenz) liegt als Vorlage unter
   /tmp/claude-0/wine02/src; Herkunft je Übernahme im Code vermerkt.
 
 - **Eigene GUI-Programme als FX-Prozesse** (6.5; Wunsch des Nutzers,

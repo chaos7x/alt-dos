@@ -691,28 +691,40 @@ DWORD w16_res_find(int m, LPCSTR type, LPCSTR name)
     return 0;
 }
 
-WORD w16_res_size(DWORD id)
+/* Groesse (32 Bit - Typbibliotheken haben 190 KB) */
+DWORD w16_res_size(DWORD id)
 {
     int m = HIWORD(id) - 1;
     if (m < 0 || m >= NMOD || !wm[m].used)
         return 0;
-    return *(WORD FAR *)MKFP(wm[m].res_sel, LOWORD(id) + 2) << wm[m].rsh;
+    return (DWORD)*(WORD FAR *)MKFP(wm[m].res_sel, LOWORD(id) + 2) << wm[m].rsh;
+}
+
+/* Stelle in der Datei (AccessResource) */
+DWORD w16_res_pos(DWORD id)
+{
+    int m = HIWORD(id) - 1;
+    if (m < 0 || m >= NMOD || !wm[m].used)
+        return 0;
+    return (DWORD)*(WORD FAR *)MKFP(wm[m].res_sel, LOWORD(id)) << wm[m].rsh;
 }
 
 WORD w16_res_load(int m, DWORD id)
 {
     struct w16mod FAR *w;
     unsigned long pos;
+    DWORD l32;
     WORD len, sel;
     (void)m;
     m = HIWORD(id) - 1;
     if (m < 0 || m >= NMOD || !wm[m].used)
         return 0;
     w = &wm[m];
-    pos = (unsigned long)*(WORD FAR *)MKFP(w->res_sel, LOWORD(id)) << w->rsh;
-    len = w16_res_size(id);
-    if (!len)
+    pos = w16_res_pos(id);
+    l32 = w16_res_size(id);
+    if (!l32 || l32 > 0xFFF0u)          /* ueber 64 KB: nur AccessResource */
         return 0;
+    len = (WORD)l32;
     sel = seg_new(len);
     if (!sel)
         return 0;

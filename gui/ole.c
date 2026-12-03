@@ -1,15 +1,13 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
- * AT-DOS GUI - OLECLI (OLE 1.0, Client-Seite) und die Registrierungs-
- * datenbank von SHELL (Windows 3.1, REG.DAT).
+ * AT-DOS GUI - OLECLI (OLE 1.0, Client-Seite) (die Registrierungsdatenbank
+ * steht in reg.c).
  *
  * Es gibt keine OLE-Server: Dokumente lassen sich anmelden (Write, Paint-
  * brush und Cardfile tun das bei jedem Oeffnen und Speichern), Objekte
  * aber weder anlegen noch laden. Was ein Objekt braucht, meldet
  * OLE_ERROR_GENERIC; die Programme zeigen dann einen leeren Platzhalter
  * bzw. lassen den Menuepunkt aus. Die Zwischenablage hat nie ein Objekt.
- * Die Registrierungsdatenbank ist leer (ERROR_BADKEY) - Write sucht dort
- * nur die OLE-Server.
  *
  * Parameterlisten nach der OLE-1.0-Schnittstelle (OLE.H des Windows 3.1
  * SDK): bei Pascal raeumt die Funktion den Stapel ab, die Zahl und Groesse
@@ -177,39 +175,7 @@ WORD API OleRename(LPOBJ ob, LPCSTR name) { (void)ob; (void)name; return OLE_ERR
 WORD API OleQuerySize(LPOBJ ob, DWORD FAR *n) { (void)ob; if (n) *n = 0; return OLE_ERROR_OBJECT; }
 BOOL API OleIsDcMeta(HDC dc) { (void)dc; return 0; }
 
-/* ---- SHELL: Registrierungsdatenbank (leer) ---- */
-#define ERROR_BADKEY    2L
-LONG API RegOpenKey(DWORD key, LPCSTR sub, DWORD FAR *res)
-{
-    (void)key; (void)sub;
-    if (res) *res = 0;
-    return ERROR_BADKEY;
-}
-LONG API RegCreateKey(DWORD key, LPCSTR sub, DWORD FAR *res)
-{
-    (void)key; (void)sub;
-    if (res) *res = 0;
-    return ERROR_BADKEY;
-}
-LONG API RegCloseKey(DWORD key) { (void)key; return 0; }
-LONG API RegDeleteKey(DWORD key, LPCSTR sub) { (void)key; (void)sub; return ERROR_BADKEY; }
-LONG API RegSetValue(DWORD key, LPCSTR sub, DWORD type, LPCSTR val, DWORD n)
-{
-    (void)key; (void)sub; (void)type; (void)val; (void)n;
-    return ERROR_BADKEY;
-}
-LONG API RegQueryValue(DWORD key, LPCSTR sub, LPSTR val, LONG FAR *n)
-{
-    (void)key; (void)sub; (void)n;
-    if (val) val[0] = 0;
-    return ERROR_BADKEY;
-}
-LONG API RegEnumKey(DWORD key, DWORD i, LPSTR buf, DWORD n)
-{
-    (void)key; (void)i; (void)n;
-    if (buf) buf[0] = 0;
-    return ERROR_BADKEY;
-}
+/* SHELL Reg* (Registrierungsdatenbank): reg.c */
 
 /* ---- OLESVR (OLE 1.0, Server-Seite) -----------------------------------
    Programme wie der Klangrecorder melden sich als Server an. Ohne OLE-

@@ -126,8 +126,11 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   waagerechtem Blättern, „kein Datenträger“ bei leerem Laufwerk; der
   Lader lädt importierte DLLs selbst nach, löst Importe über Namen auf und
   setzt die Prologe exportierter DLL-Funktionen wie Windows, dazu WIN87EM,
-  Catch/Throw und Fenster-Eigenschaften – Excel 5 startet bis zu seinem
-  ersten eigenen Dialog, ab 15 MB hat die GUI 2048 LDT-Einträge).
+  Catch/Throw und Fenster-Eigenschaften, dazu die Registrierungsdatenbank
+  von Windows 3.1 (SHELL Reg*, Ablage `%WINDIR%\ATREG.REG`, übernimmt eine
+  vorhandene REG.DAT; `GUI /REG Datei.REG` trägt .REG-Dateien ein wie
+  `REGEDIT /S`) – Excel 5 registriert seine Typbibliothek und kommt bis zur
+  Initialisierung von VBA, ab 15 MB hat die GUI 2048 LDT-Einträge).
   Beispiel
   `\DEMO\HALLOW.EXE`; Stand und Grenzen in `docs/GUI-WIN16.md`
 - Eigene Programme der Oberfläche als FX-Prozesse (6.5, wie Programme am

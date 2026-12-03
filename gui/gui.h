@@ -78,6 +78,10 @@ void  fmemmove(void FAR *d, const void FAR *s, WORD n);
 void  fmemset(void FAR *d, BYTE v, WORD n);
 WORD  fstrlen(LPCSTR s);
 void  fstrncpy(char FAR *d, LPCSTR s, WORD n);  /* mit 0, hoechstens n-1 */
+/* reg.c: Registrierungsdatenbank */
+int   reg_import(LPCSTR f);
+void  reg_idle(void);
+void  reg_done(void);
 char  gui_drive(void);                  /* ini.c: Laufwerk von \DOS\GUI.EXE */
 int   fstricmp(LPCSTR a, LPCSTR b);
 int   fstrcmp(LPCSTR a, LPCSTR b);
@@ -160,7 +164,8 @@ int   w16_load(LPCSTR path);                     /* -> Modul 0.. oder -1 */
 void  w16_free(int m);
 DWORD w16_res_find(int m, LPCSTR type, LPCSTR name);  /* Lage<<?: s.u. */
 WORD  w16_res_load(int m, DWORD id);             /* -> Selektor */
-WORD  w16_res_size(DWORD id);
+DWORD w16_res_size(DWORD id);
+DWORD w16_res_pos(DWORD id);
 void  w16_missing(void);
 int   w16_byname(LPCSTR name);                    /* geladenes Modul -> 0.. */
 void FAR *w16_entry(int m, WORD ord);

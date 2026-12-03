@@ -63,10 +63,11 @@ int mod_of_inst(WORD hinst)
     if (t >= 0)
         return wt[t].hmod - 1;
     for (m = 0; m < NMOD; m++)
-        if (wm[m].used && wm[m].autodata && wm[m].seg_sel &&
-            wm[m].seg[wm[m].autodata - 1].sel == hinst)
-            return m;
-    return -1;
+        if (wm[m].used && wm[m].seg_sel &&
+            (wm[m].autodata ? wm[m].seg[wm[m].autodata - 1].sel == hinst
+                            : (wm[m].seg_sel | 3) == (hinst | 3)))
+            return m;                   /* ohne Autodata (Ressourcen-DLL, */
+    return -1;                          /* .OLB): Kennung = seg_sel       */
 }
 
 /* Task t endet (INT 21h 4Ch, Absturz). Laeuft er gerade, steht er noch
@@ -2009,6 +2010,25 @@ WORD API __Win87EmSave(void FAR *p, WORD n) { if (n < 94) return 1; fpu_save(p);
 WORD API __Win87EmRestore(void FAR *p, WORD n) { if (n < 94) return 1; fpu_rest(p); return 0; }
 
 WORD API GetCodeHandle(DWORD fp) { return HIWORD(fp); }
-short API AccessResource(WORD hinst, WORD hres) { (void)hinst; (void)hres; return -1; }
+/* Datei des Moduls, an der Stelle der Ressource geoeffnet (TYPELIB liest
+   die Typbibliothek einer .OLB - 190 KB - so mit _lread) */
+short API AccessResource(WORD hinst, WORD hres)
+{
+    DWORD r;
+    WORD h;
+    int m;
+    (void)hinst;
+    if (!hres || hres > NRSRC || !(r = rs_tab[hres - 1]))
+        return -1;
+    m = HIWORD(r) - 1;
+    h = f_open(wm[m].path, 0);
+    if (FAPI_FAILED(h))
+        return -1;
+    if (f_seek(h, w16_res_pos(r), 0) == 0xFFFFFFFFUL) {
+        h_close(h);
+        return -1;
+    }
+    return h;
+}
 DWORD API SetSwapAreaSize(WORD n) { return MAKELONG(n, n); }
 WORD API PrestoChangoSelector(WORD src, WORD dst) { (void)src; return dst; }

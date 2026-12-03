@@ -912,13 +912,49 @@ auch mit 4 MB):
   StartDoc meldet Fehler (kein Drucker). GetDIBits, timeSetEvent, Arc
   fehlen noch (melden Fehler bzw. zeichnen nichts).
 
-Stand: Excel startet, lädt alle DLLs ohne fehlenden Import, legt seine
-Fenster an und zeigt den eigenen Dialog „Eine der Objektbibliotheken
-(C:\EXCEL\XLEN50.OLB) fehlt oder ist …“. Nächste Schritte: Registrier-
-datenbank (REG.DAT, OLE2.REG/EXCEL5.REG wie SETUP eintragen), Lage des
-Dialogs (rechts abgeschnitten), Systembitmaps 7FF7/7FE2. Word braucht
-dazu die Module SYSTEM und TOOLHELP (Ordinalzahlen aus Wine
-`dlls/kernel/system.spec`/`toolhelp.spec`, wine-20020228).
+Stand danach: Excel startet, lädt alle DLLs ohne fehlenden Import, legt
+seine Fenster an und zeigte den eigenen Dialog „Eine der Objektbibliotheken
+(C:\EXCEL\XLEN50.OLB) fehlt oder ist …“.
+
+#### Registrierungsdatenbank (03.12.2026)
+
+Die Spur zeigte: TYPELIB sucht `TypeLib\{00020813-…}`, findet nichts
+(8002801Dh, nicht registriert), lädt dann XLEN50.OLB selbst und
+registriert die Typbibliothek. Gebaut (in QEMU geprüft):
+
+- `gui/reg.c`: SHELL Ordinal 1–7 (RegOpenKey, RegCreateKey, RegCloseKey,
+  RegDeleteKey, RegSetValue, RegQueryValue, RegEnumKey) wie Windows 3.1 –
+  nur HKEY_CLASSES_ROOT, je Schlüssel höchstens eine Zeichenkette.
+  Knoten (10 Byte, bis 6.000) und Zeichenketten (bis 65.000 Byte, wird bei
+  Bedarf zusammengeschoben) in je einem Segment, Handles = Knoten + 2
+  (0/1 = Wurzel), Namen ohne Groß/klein, RegEnumKey in der Reihenfolge des
+  Anlegens. Fehlercodes wie SHELL.H (2 BADKEY, 259 NO_MORE_ITEMS).
+- Ablage `%WINDIR%\ATREG.REG`: Text im Format von REGEDIT 3.1 (`REGEDIT`,
+  dann `HKEY_CLASSES_ROOT\pfad = wert`), lesbar und mit EDIT zu ändern.
+  Geschrieben 2 s nach einer Änderung (Hauptschleife, `reg_idle`) und am
+  Ende der GUI. Fehlt sie, übernimmt die GUI eine REG.DAT von Windows 3.1
+  (Kopf „SHCC3.10“, Tabelle aus Verzeichnis-/Schlüssel-/Werteinträgen,
+  `.classes` auf oberster Ebene = Wurzel; Format nach der Beschreibung in
+  Wine misc/registry.c, eigener Code) – die REG.DAT selbst bleibt
+  unberührt.
+- `GUI /REG Datei.REG` trägt eine .REG-Datei ein (wie `REGEDIT /S`) und
+  endet ohne Grafik – so kommen OLE2.REG und EXCEL5.REG hinein, wie es
+  SETUP täte. Trenner wie REGEDIT: erstes „ = “, sonst erstes „=“; Zeilen,
+  die nicht mit HKEY_CLASSES_ROOT beginnen, sind Kommentar.
+- KERNEL `AccessResource` (Datei des Moduls an der Stelle der Ressource
+  geöffnet, Lesen mit _lread) und Ressourcengrößen 32 Bit: die
+  Typbibliothek ist eine Ressource `TYPELIB` mit 190 KB, LoadResource
+  lehnt über 64 KB ab. `mod_of_inst` erkennt jetzt das hInstance einer DLL
+  ohne Datensegment (seg_sel) – vorher suchte FindResource auf der .OLB im
+  Modul von Excel.
+
+Stand: Excel registriert die Typbibliothek (ATREG.REG danach 858 Zeilen)
+und meldet „Beim Initialisieren der VBA-Bibliotheken ist ein Fehler
+aufgetreten“. Offen: diese Meldung, Lage der Dialoge (rechts
+abgeschnitten), Systembitmaps 7FF7/7FE2. Word braucht dazu die Module
+SYSTEM und TOOLHELP (Ordinalzahlen aus Wine `dlls/kernel/system.spec`/
+`toolhelp.spec`, wine-20020228). REG.DAT schreiben (für ein echtes
+Windows daneben) gibt es nicht.
 
 ### Regeln für die Win16-Schicht (damit Win32 später thunken kann)
 

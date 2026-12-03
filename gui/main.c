@@ -259,8 +259,23 @@ void gui_main(void)
         puts("GUI [Programm.EXE [Argumente]]\r\n"
              "Startet ein Windows-3.x-Programm in der Oberflaeche. Ohne Angabe\r\n"
              "die Shell aus SYSTEM.INI im Windows-Verzeichnis ([boot] shell=,\r\n"
-             "Vorgabe PROGRAMM.EXE, die eigene Shell).\r\n");
+             "Vorgabe PROGRAMM.EXE, die eigene Shell).\r\n"
+             "GUI /REG Datei.REG  traegt eine .REG-Datei in die\r\n"
+             "Registrierungsdatenbank ein (wie REGEDIT /S).\r\n");
         DosExit(1);
+    }
+    if (*p == '/' && (p[1] | 0x20) == 'r' && (p[2] | 0x20) == 'e'
+        && (p[3] | 0x20) == 'g' && (p[4] == ' ' || p[4] == ':')) {
+        int n;
+        for (p += 5; *p == ' '; p++)
+            ;
+        n = *p ? reg_import(p) : -1;
+        if (n < 0) {
+            puts("GUI: .REG-Datei nicht lesbar oder kein Speicher\r\n");
+            DosExit(1);
+        }
+        puts("Registrierungsdatenbank aktualisiert\r\n");
+        DosExit(0);
     }
     if (!*p) {                                  /* Shell wie Windows   */
         GetPrivateProfileString("boot", "shell", "PROGRAMM.EXE", args,
@@ -330,8 +345,10 @@ void gui_main(void)
             break;
         mm_pump();
         gdi_flush();
+        reg_idle();
         srv_idle();                             /* = DosSleep(10)       */
     }
+    reg_done();
     gdi_done();
     glog("Ende");
     DosExit(0);
