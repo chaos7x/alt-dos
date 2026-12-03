@@ -382,7 +382,12 @@ vorhandene PROGRAMM.INI bekommt ihn nicht von selbst).
 
 Geprüft in QEMU: alle Dialoge, Schema „Ozean“ sofort und nach dem Neustart
 der GUI, WIN.INI-Einträge, COUNTRY=043 an Stelle von COUNTRY=049, Datum
-gesetzt. 86Box: siehe unten.
+gesetzt. 86Box 386DX/40 mit 16 MB, ET4000/W32i und SB16: Tastatur
+(Verzögerung und Rate per Tastatur gestellt, an die Tastatur geschickt,
+WIN.INI KeyboardSpeed/KeyboardDelay), Klang (Gesamt 100 -> 94 %, MIXER
+danach gleich), Warnton. Dabei gefunden: das SCROLLBAR-Steuerelement kannte
+keine Tastatur – jetzt wie Windows (DLGC_WANTARROWS, Pfeile/Bild/Pos1/Ende
+-> WM_xSCROLL ans Elternfenster).
 
 ## Zeichnen auf dem 386 (02.12.2026)
 
