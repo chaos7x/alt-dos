@@ -509,6 +509,14 @@ Zweige anlegen und löschen geht aus der Umgebung (seit 13.11.2026).
 
 ## Aktueller Stand: AT-DOS 5.6 zur Prüfung (Zweig 5.6, test-5.6), Weiterarbeit in 5.x
 
+Vorgemerkt (vom Nutzer gemeldet, 03.12.2026, 86Box SCAT, 286 mit 4 MB,
+Build 240.184): wechselt man von der Kompatibilitätsbox zurück zur GUI,
+hängt die GUI; das Bild ist zerstört (senkrechte Streifen über dem oberen
+Teil, Fenster halb neu gezeichnet – Systeminfo zeigt 110 KB frei, 2 MB
+Auslagerungsdatei, 0 belegt). Für später, noch nicht untersucht.
+Verdacht: Wiederherstellen des Grafikmodus/Schattenbilds nach der Box
+(Real-Mode-Ausflug, wenig Speicher).
+
 5.6 in Arbeit (Auftrag des Nutzers, 01.12.2026: Rückport aus 6.5 mit
 Win16 und GUI; er nimmt auf dem 286 eine ET4000 oder Cirrus). Schritt 1
 (aa5437b): drittes Codesegment KTEXT3 (KCODE3 270h), LDTs aller Tasks
