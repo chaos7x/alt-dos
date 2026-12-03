@@ -537,6 +537,18 @@ Regressionsbilder gleich; 86Box asus386 – Endbilder alt gegen neu gleich,
 eine Zeile rollen (Pfeil am unteren Rand) 0,33–0,44 s -> 0,1 s (= Tasten-
 latenz der Messung), Bild ab/auf unverändert ~0,4 s (fast alles neu).
 
+Listen (LISTBOX, gui/dlg.c `lb_upd`) ebenso: einspaltig mit Einzel-
+auswahl Bits verschieben, dazu altes und neues Caret; mehrspaltig,
+Mehrfachauswahl oder Ausstehendes: alles neu; `WM_PAINT` zeichnet bzw.
+schickt WM_DRAWITEM nur für Einträge im ungültigen Bereich. Stand des
+letzten Bildes im Segment der Liste (`LBPS`, vor den Texten; DGROUP von
+GUI.EXE hat 16 Byte frei). Geprüft: QEMU – Öffnen-Dialog mit \DOS\*.*
+(Pfeile, Bild ab/auf, Pos1/Ende) pixelgleich mit dem Schattenbild und dem
+alten Stand; 86Box asus386 – Endbilder alt gegen neu gleich, die kleine
+Liste des Dialogs war schon vorher schneller fertig als die Messung
+auflöst. Bemerkt (älter, offen): im Öffnen-Dialog springt nach `*.*` +
+Enter, Tab und Pfeil runter die Auswahl auf den letzten Eintrag.
+
 Sitzungswechsel in 86Box geprüft (asus386, GUI per START neben CMD):
 Rechner offen, Alt+Esc zu CMD, VER, zurück – Bild pixelgleich wie vorher;
 Notizen starten und 0,4 s danach mitten im Zeichnen wegschalten, zurück

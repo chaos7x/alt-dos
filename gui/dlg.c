@@ -961,7 +961,9 @@ static struct lb {
 #define LBS(l, i) ((char FAR *)MKFP((l)->seg, LBO(l)[i]))
 #define LBD(l)  ((DWORD FAR *)MKFP((l)->seg, 1024))      /* Elementdaten  */
 #define LBSEL(l) ((BYTE FAR *)MKFP((l)->seg, 3072))      /* Auswahl-Bits  */
-#define LB_TXT  3136                            /* Texte dahinter        */
+#define LBPS(l) ((WORD FAR *)MKFP((l)->seg, 3136))  /* letztes Bild: oben, */
+                                                /* Caret, gueltig         */
+#define LB_TXT  3144                            /* Texte dahinter        */
 #define LB_OD(w)   ((w)->style & (LBS_ODFIXED | LBS_ODVAR))
 #define LB_NOSTR(w) (LB_OD(w) && !((w)->style & LBS_HASSTR))
 #define LB_MSEL(w) ((w)->style & (LBS_MULTISEL_ | LBS_EXTSEL))
@@ -1019,6 +1021,34 @@ static void lb_sb(struct lb *l, struct wnd *w)
         SetScrollPos(l->h, 1, l->top, 1);
     }
 }
+static int lb_rect(struct lb *l, struct wnd *w, WORD i, RECT FAR *rc);
+/* Nach Rollen bzw. Bewegen des Carets: nur was sich geaendert hat neu -
+   Bits verschieben (win_scroll), dazu altes und neues Caret. Nur
+   einspaltig, Einzelauswahl, nach einem gueltigen Bild ohne Ausstehendes;
+   sonst alles neu. Stand des letzten Bildes in LBPS (DGROUP ist voll). */
+static void lb_upd(struct lb *l, struct wnd *w)
+{
+    static RECT rc;                     /* -zu: nicht auf dem Stapel     */
+    WORD FAR *ps = LBPS(l);
+    short r = lb_rows(l, w), dt = (short)(l->top - ps[0]);
+    if (!ps[2] || w->need_paint || LB_MSEL(w) || (w->style & LBS_MULTICOL) ||
+        dt >= r || -dt >= r) {
+        InvalidateRect(l->h, 0, 0);
+        return;
+    }
+    if (dt) {
+        rc.left = 0; rc.top = 0;
+        rc.right = w->cr.right - w->cr.left; rc.bottom = r * l->ih;
+        if (!win_scroll(l->h, -dt * (short)l->ih, (const RECT FAR *)&rc, 0)) {
+            InvalidateRect(l->h, 0, 0);
+            return;
+        }
+    }
+    if (ps[1] != l->cur && ps[1] < l->n && lb_rect(l, w, ps[1], (RECT FAR *)&rc))
+        InvalidateRect(l->h, (const RECT FAR *)&rc, 0);
+    if (l->cur < l->n && lb_rect(l, w, l->cur, (RECT FAR *)&rc))
+        InvalidateRect(l->h, (const RECT FAR *)&rc, 0);
+}
 static void lb_show(struct lb *l, struct wnd *w)
 {
     WORD r = lb_rows(l, w), p = lb_page(l, w), st = (w->style & LBS_MULTICOL) ? r : 1;
@@ -1032,7 +1062,7 @@ static void lb_show(struct lb *l, struct wnd *w)
         if (t < l->top) l->top = t;
     }
     lb_sb(l, w);
-    InvalidateRect(l->h, 0, 0);
+    lb_upd(l, w);
 }
 /* Rechteck eines Eintrags (Client-Koordinaten), 0 = nicht sichtbar */
 static int lb_rect(struct lb *l, struct wnd *w, WORD i, RECT FAR *rc)
@@ -1166,7 +1196,7 @@ LONG FAR PASCAL listbox_proc(HWND h, WORD m, WORD wp, DWORD lp)
         if (!l->seg)
             return -1;
         l->h = h;
-        l->n = 0; l->used = LB_TXT; l->cur = 0xFFFF; l->top = 0; l->last = 0;
+        l->n = 0; l->used = LB_TXT; LBPS(l)[2] = 0; l->cur = 0xFFFF; l->top = 0; l->last = 0;
         l->anchor = 0xFFFF; l->ih = FONT_H; l->colw = 15 * FONT_W; l->hext = 0; l->xoff = 0;
         lb_selnone(l);
         if (LB_OD(w)) {                         /* WM_MEASUREITEM        */
@@ -1200,6 +1230,8 @@ LONG FAR PASCAL listbox_proc(HWND h, WORD m, WORD wp, DWORD lp)
         for (i = l->top; i < l->n && i < l->top + p; i++) {
             BYTE sel = LB_MSEL(w) ? lb_issel(l, i) : i == l->cur;
             lb_rect(l, w, i, &rc);
+            if (rc.bottom <= ps.rc.top || rc.top >= ps.rc.bottom)
+                continue;                       /* nicht im neuen Bereich */
             if (LB_OD(w)) {                     /* WM_DRAWITEM           */
                 di[0] = 2; di[1] = w->id; di[2] = i; di[3] = 1;   /* ODA_DRAWENTIRE */
                 di[4] = (sel ? 1 : 0) | (foc && i == l->cur ? 0x10 : 0);
@@ -1223,6 +1255,9 @@ LONG FAR PASCAL listbox_proc(HWND h, WORD m, WORD wp, DWORD lp)
                     dc_rawtext(dc, x + 2, y, LBS(l, i) + sk, n, sel && foc ? 15 : 0);
             }
         }
+        LBPS(l)[0] = l->top;
+        LBPS(l)[1] = l->cur;
+        LBPS(l)[2] = 1;
         EndPaint(h, (void FAR *)&ps);
         return 0;
     }
@@ -1345,7 +1380,7 @@ LONG FAR PASCAL listbox_proc(HWND h, WORD m, WORD wp, DWORD lp)
         t -= t % st;
         l->top = (WORD)t;
         lb_sb(l, w);
-        InvalidateRect(h, 0, 0);
+        lb_upd(l, w);
         return 0;
     }
     case 0x0401: case 0x0402:                   /* LB_ADDSTRING/INSERT   */
@@ -1357,7 +1392,7 @@ LONG FAR PASCAL listbox_proc(HWND h, WORD m, WORD wp, DWORD lp)
         lb_show(l, w);
         return l->n;
     case 0x0405:                                /* LB_RESETCONTENT       */
-        l->n = 0; l->used = LB_TXT; l->cur = 0xFFFF; l->top = 0; l->anchor = 0xFFFF; l->xoff = 0;
+        l->n = 0; l->used = LB_TXT; LBPS(l)[2] = 0; l->cur = 0xFFFF; l->top = 0; l->anchor = 0xFFFF; l->xoff = 0;
         lb_selnone(l);
         lb_show(l, w);
         return 0;
