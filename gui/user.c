@@ -1663,6 +1663,12 @@ static void key_event(WORD k)
         glogn("F11: GUITRACE ", w16_trace);
         return;
     }
+    if (w16_trace == 2) {                       /* Vollspur: Ziel der Taste */
+        glogn("Taste an Fenster ", h);
+        glogn("  Fokus ", focus);
+        glogn("  aktiv ", active);
+        glogn("  Task ", wptr(h) ? task_win(wptr(h)) : 0xFFFF);
+    }
     if (!h)
         return;
     if (menu_input_key(k))
