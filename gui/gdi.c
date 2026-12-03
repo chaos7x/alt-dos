@@ -222,6 +222,10 @@ static BYTE cur_on;
 /* Direktzeichnen: Zeiger mit gesichertem Hintergrund (3 Byte x 16 Zeilen
    je Ebene) */
 #define CUS(p, i) (((BYTE FAR *)MKFP(rb_sel, 4 * 84))[(p) * 48 + (i)])  /* DGROUP ist voll */
+/* Puffer der Symbole (gdi_icon) dahinter */
+#define IC_OFF (4 * 84 + 4 * 48)
+#define IC_ROWS 32
+#define IC_BUF(k, r) ((BYTE FAR *)MKFP(rb_sel, IC_OFF + ((k) * IC_ROWS + (r)) * 12))
 static void dcur_hide(void)
 {
     short r, p, b, bx = cux >> 3;
@@ -235,20 +239,26 @@ static void dcur_hide(void)
 }
 static void dcur_draw(void)
 {
-    short r, p, b, x = cnx, y = cny, sh = x & 7, bx = x >> 3;
+    short r, p, b, x = cnx, y = cny, sh = x & 7, bx = x >> 3, nr, nb;
+    BYTE mk[48], vk[48];
+    nr = SCR_H - y < 16 ? SCR_H - y : 16;
+    nb = 80 - bx < 3 ? 80 - bx : 3;
+    for (r = 0; r < nr; r++) {          /* Masken einmal, nicht je Ebene */
+        WORD am = (WORD)~cur_and[r], xm = cur_xor[r], a = am >> sh, v = xm >> sh;
+        mk[r * 3] = (BYTE)(a >> 8); mk[r * 3 + 1] = (BYTE)a;
+        mk[r * 3 + 2] = (BYTE)(am << (8 - sh));
+        vk[r * 3] = (BYTE)(v >> 8); vk[r * 3 + 1] = (BYTE)v;
+        vk[r * 3 + 2] = (BYTE)(xm << (8 - sh));
+    }
     for (p = 0; p < 4; p++) {
         plsel((BYTE)p);
-        for (r = 0; r < 16 && y + r < SCR_H; r++) {
-            WORD o = (WORD)(y + r) * 80 + bx;
-            unsigned long am = (unsigned long)(WORD)~cur_and[r] << 8 >> sh;
-            unsigned long xm = (unsigned long)cur_xor[r] << 8 >> sh;
-            for (b = 0; b < 3 && bx + b < 80; b++) {
-                BYTE FAR *q = (BYTE FAR *)MKFP(phys, o + b);
-                BYTE m = (BYTE)(am >> (16 - 8 * b)), v = (BYTE)(xm >> (16 - 8 * b));
-                BYTE d = *q;
+        for (r = 0; r < nr; r++) {
+            BYTE FAR *q = (BYTE FAR *)MKFP(phys, (WORD)(y + r) * 80 + bx);
+            for (b = 0; b < nb; b++) {
+                BYTE m = mk[r * 3 + b], v = vk[r * 3 + b], d = q[b];
                 CUS(p, r * 3 + b) = d;
-                if (m || v)
-                    *q = (BYTE)((d & ~m) | v);
+                if (m | v)
+                    q[b] = (BYTE)((d & ~m) | v);
             }
         }
     }
@@ -1158,6 +1168,7 @@ int gdi_rgnbox(WORD h, RECT FAR *r)
 #define NBM 128
 static HGDIOBJ bm_stock;
 static struct bmp { BYTE used, np; WORD w, h, pitch, sel; } bm[NBM];
+static WORD bmgen;                      /* zaehlt jedes Beschreiben einer Bitmap */
 static struct bmp *bptr(HGDIOBJ o)
 {
     struct gobj *g = optr(o);
@@ -1182,6 +1193,7 @@ static HGDIOBJ bm_new(WORD w, WORD h, BYTE np)
         ;
     if (i == NBM)
         return 0;
+    bmgen++;
     bm[i].sel = seg_new((WORD)sz);
     if (!bm[i].sel)
         return 0;
@@ -1287,6 +1299,7 @@ static void tgt(struct dcs *d)
         tgt_scr();
         return;
     }
+    bmgen++;                            /* Bitmap wird Ziel: Symbolspeicher alt */
     for (p = 0; p < 4; p++)
         tb[p] = MKFP(b->sel, (WORD)(p < b->np && b->np != 8 ? p : 0) * b->pitch * b->h);
     tpitch = b->pitch; tw = b->w; th = b->h; tnp = b->np; tscr = 0;
@@ -2329,7 +2342,7 @@ int gdi_init(void)
     static char tv[8];
     BYTE sv;
     font_load();
-    rb_sel = seg_new(4 * 84 + 4 * 48);   /* + Hintergrund des Zeigers */
+    rb_sel = seg_new(IC_OFF + 5 * IC_ROWS * 12); /* + Zeiger, Symbole */
     b8 = 0;
     if ((FAPI_FAILED(DosGetEnv("GUICOLORS", tv, sizeof(tv))) || tv[0] != '1') &&
         !FAPI_FAILED(VioSetGfx(VIO_SVGA8))) {
@@ -2477,6 +2490,7 @@ HBITMAP API CreateDiscardableBitmap(HDC h, short w, short hh)
 static void bm_setbits(struct bmp *b, BYTE bpp, const BYTE FAR *bits)
 {
     WORD y, x, p;
+    bmgen++;
     if (bpp == 1) {
         fmemcpy(MKFP(b->sel, 0), bits, b->pitch * b->h);
         return;
@@ -2865,11 +2879,17 @@ static BOOL blt(HDC hd, short x, short y, short w, short h,
     }
     return 1;
 }
+/* n Byte ab q um sh Bit nach links ausrichten (liest q[0..n]) */
+#pragma aux ic_sh = "push ds" "mov ds,dx" "mov ah,[si]" "inc si" \
+    "mov al,[si]" "inc si" "mov dx,ax" "shl dx,cl" "mov es:[di],dh" \
+    "inc di" "mov ah,al" "dec bh" 0x75 0xEF "pop ds" \
+    parm [dx si] [es di] [bh] [cl] modify [ax dx si di bh];
+void ic_sh(const BYTE FAR *q, BYTE FAR *o, BYTE n, BYTE sh);
+
 /* Quellzeile ab Bitstelle pos ausrichten: o[i] = 8 Bit ab pos + 8 i */
 static void ic_align(const BYTE FAR *row, WORD pitch, short pos, BYTE FAR *o, short nb)
 {
     short j = pos >> 3, sh = pos & 7, i;
-    BYTE a, c;
     if (j >= 0 && j + nb <= (short)pitch) { /* ganz innen: ohne Pruefungen */
         const BYTE FAR *q = row + j;
         if (!sh) {
@@ -2877,31 +2897,83 @@ static void ic_align(const BYTE FAR *row, WORD pitch, short pos, BYTE FAR *o, sh
                 o[i] = q[i];
             return;
         }
-        for (i = 0; i < nb - 1; i++)
-            o[i] = (BYTE)((q[i] << sh) | (q[i + 1] >> (8 - sh)));
+        i = nb - 1;
+        if (i)
+            ic_sh(q, o, (BYTE)i, (BYTE)sh);
         o[i] = (BYTE)((q[i] << sh) | (j + nb < (short)pitch ? q[i + 1] >> (8 - sh) : 0));
         return;
     }
-    a = (j >= 0 && j < (short)pitch) ? row[j] : 0;
-    for (i = 0; i < nb; i++) {
-        j++;
-        c = (j >= 0 && j < (short)pitch) ? row[j] : 0;
-        o[i] = sh ? (BYTE)((a << sh) | (c >> (8 - sh))) : a;
-        a = c;
+    {                                   /* Rand: gepolstert, dann wie innen */
+        BYTE t[16];
+        for (i = 0; i <= nb; i++, j++)
+            t[i] = (j >= 0 && j < (short)pitch) ? row[j] : 0;
+        if (!sh) {
+            for (i = 0; i < nb; i++)
+                o[i] = t[i];
+            return;
+        }
+        ic_sh((const BYTE FAR *)t, o, (BYTE)nb, (BYTE)sh);
     }
+}
+
+/* Zwischenspeicher fuer ausgerichtete Symbole: je Eintrag Maske und vier
+   Farbebenen, ausgerichtet auf das Bytegitter des Ziels (Versatz s = x & 7).
+   Beim Neuzeichnen nach dem Schliessen eines Programms kommen dieselben
+   Symbole an dieselben Stellen - vorher war das Ausrichten der groesste
+   Posten. Gilt, bis irgendeine Bitmap beschrieben wird (bmgen). */
+#define NICC 24
+#define ICC_SZ (5 * IC_ROWS * 12)
+#define ICC_DAT 256
+struct icch { WORD a, c, gen; BYTE s, ok; };
+static WORD icc_sel;
+static BYTE icc_next, icc_fail;
+static BYTE FAR *icc_get(struct bmp *a, struct bmp *c, short s)
+{
+    struct icch FAR *h;
+    BYTE FAR *base;
+    short k, sy, p, nbf = ((a->w + 7) >> 3) + 1;
+    if (a->h > IC_ROWS || nbf > 12 || icc_fail)
+        return 0;
+    if (!icc_sel) {
+        icc_sel = seg_new(ICC_DAT + NICC * ICC_SZ);
+        if (!icc_sel) {
+            icc_fail = 1;
+            return 0;
+        }
+        fmemset(MKFP(icc_sel, 0), 0, ICC_DAT);
+    }
+    h = (struct icch FAR *)MKFP(icc_sel, 0);
+    for (k = 0; k < NICC; k++)
+        if (h[k].ok && h[k].a == a->sel && h[k].c == c->sel && h[k].gen == bmgen && h[k].s == (BYTE)s)
+            return (BYTE FAR *)MKFP(icc_sel, ICC_DAT + k * ICC_SZ);
+    k = icc_next;
+    icc_next = (BYTE)((icc_next + 1) % NICC);
+    base = (BYTE FAR *)MKFP(icc_sel, ICC_DAT + k * ICC_SZ);
+    for (sy = 0; sy < (short)a->h; sy++) {
+        ic_align((const BYTE FAR *)MKFP(a->sel, sy * a->pitch), a->pitch, -s,
+                 base + sy * 12, nbf);
+        for (p = 0; p < 4; p++)
+            ic_align((const BYTE FAR *)MKFP(c->sel, (WORD)p * c->pitch * c->h + sy * c->pitch),
+                     c->pitch, -s, base + ((p + 1) * IC_ROWS + sy) * 12, nbf);
+    }
+    h[k].a = a->sel; h[k].c = c->sel; h[k].gen = bmgen; h[k].s = (BYTE)s; h[k].ok = 1;
+    return base;
 }
 
 /* DrawIcon in einem Durchgang je Zeile und Ebene: Ziel = (Ziel UND Maske)
    XOR Farbe (vorher zwei BitBlt mit je eigener Ausrichtung - beim
    Neuzeichnen nach dem Schliessen eines Programms der groesste Posten).
-   Nur 16 Farben ohne Streckung, sonst 0: der Aufrufer nimmt BitBlt. */
+   Nur 16 Farben ohne Streckung, sonst 0: der Aufrufer nimmt BitBlt.
+   Ausgerichtet aus dem Zwischenspeicher (icc_get), sonst Stueck fuer
+   Stueck in IC_BUF; dann Ebene fuer Ebene schreiben - auf der Karte nur
+   4 Ebenenwechsel je Stueck. */
 int gdi_icon(HDC hd, short x, short y, HGDIOBJ abm, HGDIOBJ xbm)
 {
     struct dcs *d = dptr(hd);
     struct bmp *a = bptr(abm), *c = bptr(xbm);
-    short X, Y, W, H, k, yy, p, i;
-    BYTE am[12], cm[4][12];
-    if (!d || !a || !c || a->np != 1 || c->np != 4 || a->w != c->w || a->h != c->h)
+    short X, Y, W, H, k, yy, y0, y1, p, i;
+    BYTE FAR *cb;
+    if (!d || !a || !c || a->np != 1 || c->np != 4 || a->w != c->w || a->h != c->h || !rb_sel)
         return 0;
     W = a->w; H = a->h;
     X = LX(d, x); Y = LY(d, y);
@@ -2910,9 +2982,10 @@ int gdi_icon(HDC hd, short x, short y, HGDIOBJ abm, HGDIOBJ xbm)
     tgt(d);
     if (tnp != 4)
         return 0;
+    cb = icc_get(a, c, X & 7);
     for (k = 0; k < d->c.n; k++) {
         RECT r = d->c.r[k], q;
-        short b0, b1, nb, pos;
+        short b0, b1, nb, pos, off;
         BYTE mf, ml;
         q.left = X; q.top = Y; q.right = X + W; q.bottom = Y + H;
         rect_and(&r, &q);
@@ -2924,20 +2997,41 @@ int gdi_icon(HDC hd, short x, short y, HGDIOBJ abm, HGDIOBJ xbm)
         if (nb == 1)
             mf &= ml;
         pos = (r.left - X) - (r.left & 7);
+        off = b0 - (X >> 3);
         DB(r.left, r.top, r.right, r.bottom);
-        for (yy = r.top; yy < r.bottom; yy++) {
-            WORD sy = (WORD)(yy - Y), o = (WORD)yy * tpitch + b0;
-            ic_align((const BYTE FAR *)MKFP(a->sel, sy * a->pitch), a->pitch, pos, (BYTE FAR *)am, nb);
-            for (p = 0; p < 4; p++)
-                ic_align((const BYTE FAR *)MKFP(c->sel, (WORD)p * c->pitch * c->h + sy * c->pitch),
-                         c->pitch, pos, (BYTE FAR *)cm[p], nb);
+        for (y0 = r.top; y0 < r.bottom; y0 = y1) {
+            y1 = y0 + IC_ROWS < r.bottom ? y0 + IC_ROWS : r.bottom;
+            if (!cb)
+                for (yy = y0; yy < y1; yy++) {
+                    WORD sy = (WORD)(yy - Y);
+                    ic_align((const BYTE FAR *)MKFP(a->sel, sy * a->pitch), a->pitch, pos,
+                             IC_BUF(0, yy - y0), nb);
+                    for (p = 0; p < 4; p++)
+                        ic_align((const BYTE FAR *)MKFP(c->sel, (WORD)p * c->pitch * c->h + sy * c->pitch),
+                                 c->pitch, pos, IC_BUF(p + 1, yy - y0), nb);
+                }
             for (p = 0; p < 4; p++) {
-                BYTE FAR *dp = tb[p] + o;
-                BYTE FAR *cp = cm[p];
                 PL(p);
-                for (i = 0; i < nb; i++) {
-                    BYTE m = i == 0 ? mf : i == nb - 1 ? ml : 0xFF, v = dp[i];
-                    dp[i] = (BYTE)((v & ~m) | (((v & am[i]) ^ cp[i]) & m));
+                for (yy = y0; yy < y1; yy++) {
+                    BYTE FAR *dp = tb[p] + (WORD)yy * tpitch + b0;
+                    BYTE FAR *cp;
+                    BYTE FAR *am;
+                    BYTE v;
+                    if (cb) {
+                        cp = cb + ((p + 1) * IC_ROWS + (yy - Y)) * 12 + off;
+                        am = cb + (yy - Y) * 12 + off;
+                    } else {
+                        cp = IC_BUF(p + 1, yy - y0);
+                        am = IC_BUF(0, yy - y0);
+                    }
+                    v = dp[0];
+                    dp[0] = (BYTE)((v & ~mf) | (((v & am[0]) ^ cp[0]) & mf));
+                    if (nb > 1) {
+                        for (i = 1; i < nb - 1; i++)
+                            dp[i] = (BYTE)((dp[i] & am[i]) ^ cp[i]);
+                        v = dp[i];
+                        dp[i] = (BYTE)((v & ~ml) | (((v & am[i]) ^ cp[i]) & ml));
+                    }
                 }
             }
         }

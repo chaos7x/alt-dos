@@ -462,15 +462,33 @@ Geprüft: QEMU – die 16 Bilder des Regressionslaufs pixelgleich mit dem
 Schattenbild, Sitzungswechsel CMD ↔ GUI, GUI startet hinter CMD; 86Box
 asus386 (386DX/40, ET4000/W32i, 16 Farben):
 
-| Ablauf | Schattenbild (6.5) | direkt | Win 3.1 |
-|---|---|---|---|
-| Menü öffnen | 0,17 s | 0,08 s | 0,08 s |
-| Datei → Ausführen | 0,45 s | 0,24 s | 0,20 s |
-| Rechner starten | 1,2–1,45 s | 1,18 s | 0,76 s |
-| Rechner schließen | 0,51 s | 0,44 s | 0,13 s |
-| Notizen starten | 0,71 s | 0,75 s | 0,61 s |
-| Notizen schließen | 0,20 s | 0,13 s | 0,08 s |
-| erste Änderung im Bild | 0,4–0,9 s | ~0,1 s | – |
+| Ablauf | Schattenbild (6.5) | direkt | + Symbole/Zeiger | Win 3.1 |
+|---|---|---|---|---|
+| Menü öffnen | 0,17 s | 0,08 s | 0,08 s | 0,08 s |
+| Datei → Ausführen | 0,45 s | 0,24 s | 0,24 s | 0,20 s |
+| Rechner starten | 1,2–1,45 s | 1,18 s | 0,92 s | 0,76 s |
+| Rechner schließen | 0,51 s | 0,44 s | 0,32 s | 0,13 s |
+| Notizen starten | 0,71 s | 0,75 s | 0,56 s | 0,61 s |
+| Notizen schließen | 0,20 s | 0,13 s | 0,08 s | 0,08 s |
+| erste Änderung im Bild | 0,4–0,9 s | ~0,1 s | ~0,1 s | – |
+
+Zweiter Schritt (03.12.2026, Profil in 86Box: nach dem Direktzeichnen
+waren Symbole – `ic_align`, `gdi_icon` – und der Zeiger die größten
+Posten):
+
+- Symbole: ausgerichtete Masken und Farbebenen in einem Zwischenspeicher
+  (`icc_get`, 24 Einträge, 46 KB in einem eigenen Segment, erst beim
+  ersten Symbol), Schlüssel Bitmaps + Versatz `x & 7`; ungültig, sobald
+  irgendeine Bitmap beschrieben wird (`bmgen`: bm_new, bm_setbits, jede
+  Bitmap als Ziel). Danach Ebene für Ebene geschrieben (4 Ebenenwechsel
+  statt 4 je Zeile). Ausrichten selbst in Maschinensprache (`ic_sh`), der
+  Rand (Symbol nicht auf Bytegrenze) über einen gepolsterten Puffer statt
+  Byte für Byte mit Prüfungen.
+- Zeiger: Masken einmal statt je Ebene, ohne 32-Bit-Schiebungen.
+
+Übrig beim Schließen: Rechtecke und Zeichen (`dfill`, `dglyph`) und der
+Weg über den Kernel; die Zeit bis zum ersten Bild hängt am Ende des
+Programms, nicht an der GUI.
 
 Offen: Programmstart (Laden, Server) und Schließen des Rechners (Symbole
 und Neuzeichnen darunter) bleiben hinter Windows; Menü-Sicherung über
