@@ -31,6 +31,7 @@ struct ed {
     WORD  xgoal;
     WORD  pln, ptop;            /* Zeile der Schreibmarke, erste Zeile beim Zeichnen */
     BYTE  pfl;                  /* PF_*: Stand des letzten Bildes          */
+    BYTE  prop;                 /* Dialogschrift: proportional (Punkte)    */
 };
 #define PF_DIRTY 1              /* Text geaendert: alles neu               */
 #define PF_SEL   2              /* Markierung war zu sehen                 */
@@ -135,12 +136,56 @@ static short cols(struct ed *e)
     return c < 1 ? 1 : c;
 }
 
+/* ---- proportionale Felder (in Dialogen, wie die Dialogschrift von
+   Windows): e->left zaehlt dann Zeichen ab Zeilenanfang, Lage in Punkten */
+static char pch[2];
+static short chw(struct ed *e, char c)          /* Breite eines Zeichens */
+{
+    if (!e->prop)
+        return FONT_W;
+    if (e->pwc) c = (char)e->pwc;
+    if (c == '\t') c = ' ';
+    pch[0] = c;
+    return (short)gfx_ptextw(pch, 1);
+}
+static short xw(struct ed *e, WORD a, WORD b)    /* Breite T[a..b)       */
+{
+    char FAR *t = T(e);
+    short x = 0;
+    for (; a < b; a++)
+        x += t[a] == '\t' ? 4 * chw(e, ' ') : chw(e, t[a]);
+    return x;
+}
+/* Innenrand: ohne WS_BORDER keiner (wie Windows - die Datumsfelder der
+   Systemsteuerung sind genau zwei Ziffern breit) */
+static short pm(struct wnd *w) { return (w->style & 0x00800000UL) ? 2 : 0; }
+static short tw(struct ed *e)                    /* Breite des Textbereichs */
+{
+    struct wnd *w = wptr(e->h);
+    return w ? w->cr.right - w->cr.left - 2 * pm(w) : 0;
+}
+
+/* Versatz fuer ES_CENTER/ES_RIGHT (nur proportional, Text passt) */
+static WORD line_end(struct ed *e, WORD k);
+static short pal(struct ed *e, struct wnd *w, WORD ln)
+{
+    WORD i = LS(e)[ln] + (e->wrap ? 0 : e->left), en = line_end(e, ln);
+    short full, room = tw(e);
+    if (!(w->style & 3) || en < i)
+        return 0;
+    full = xw(e, i, en);
+    if (full >= room)
+        return 0;
+    return (w->style & 3) == 1 ? (room - full) / 2 : room - full;
+}
+
 /* Zeilenanfaenge (harte Umbrueche CR LF bzw. LF, weiche bei Umbruch) */
 static void recalc(struct ed *e)
 {
     char FAR *t = T(e);
     WORD FAR *ls = LS(e);
     WORD i = 0, n = 1, col = 0, st = 0, sp = 0xFFFF, vc = cols(e), mw = 0;
+    short px = 0, pw = tw(e);
     e->pfl |= PF_DIRTY;
     ls[0] = 0;
     if (!e->ml) {
@@ -152,19 +197,20 @@ static void recalc(struct ed *e)
         char c = t[i];
         if (c == '\r' && i + 1 < e->len && t[i + 1] == '\n') {
             if (col > mw) mw = col;
-            i += 2; ls[n++] = i; st = i; col = 0; sp = 0xFFFF;
+            i += 2; ls[n++] = i; st = i; col = 0; px = 0; sp = 0xFFFF;
             continue;
         }
         if (c == '\n') {
             if (col > mw) mw = col;
-            i++; ls[n++] = i; st = i; col = 0; sp = 0xFFFF;
+            i++; ls[n++] = i; st = i; col = 0; px = 0; sp = 0xFFFF;
             continue;
         }
-        if (e->wrap && col >= vc) {
+        if (e->wrap && (e->prop ? col && px + chw(e, c) > pw : col >= vc)) {
             WORD b = (sp != 0xFFFF && sp > st) ? sp : i;
             ls[n++] = b;
             st = b;
             col = 0;
+            px = 0;
             sp = 0xFFFF;
             i = b;
             continue;
@@ -172,6 +218,8 @@ static void recalc(struct ed *e)
         if (c == ' ')
             sp = i + 1;
         col = c == '\t' ? (col + 8) & ~7u : col + 1;
+        if (e->prop)
+            px += c == '\t' ? 4 * chw(e, ' ') : chw(e, c);
         i++;
     }
     if (col > mw) mw = col;
@@ -263,7 +311,7 @@ static void update(struct ed *e, WORD ol, int caret)
     static RECT r;                      /* -zu: nicht auf dem Stapel     */
     short dt = (short)(e->top - e->ptop), rr = rows(e), k;
     short dc = (short)(ol - e->left), cc = cols(e);
-    if (!w || !e->ml || (e->pfl & (PF_DIRTY | PF_SEL)) || (dt && dc) ||
+    if (!w || !e->ml || e->prop || (e->pfl & (PF_DIRTY | PF_SEL)) || (dt && dc) ||
         (caret && e->sa != e->sc) || w->need_paint || dt >= rr || -dt >= rr ||
         dc >= cc || -dc >= cc) {
         redraw(e);
@@ -299,7 +347,12 @@ static void show_caret(struct ed *e)
         if (k < e->top) e->top = k;
         if (k >= e->top + r) e->top = k - r + 1;
     }
-    if (!e->wrap) {
+    if (e->prop && !e->wrap) {                  /* Zeichen ab Zeilenanfang */
+        WORD ls0 = LS(e)[k], p = e->sc - ls0;
+        if (p < e->left) e->left = p > 4 ? p - 4 : 0;
+        while (e->left < p && xw(e, ls0 + e->left, e->sc) > tw(e))
+            e->left++;
+    } else if (!e->wrap) {
         if (c < e->left) e->left = c > 8 ? c - 8 : 0;
         if (c >= e->left + cc) e->left = c - cc + (e->ml ? 8 : 1);
     } else
@@ -565,6 +618,26 @@ static void paint(struct ed *e, struct wnd *w)
         short y = y0 + k * FONT_H;
         if (y + FONT_H <= w->cr.top + ps.rc.top || y >= w->cr.top + ps.rc.bottom)
             continue;                   /* Zeile nicht im neuen Bereich  */
+        if (e->prop) {                  /* proportional, in Punkten      */
+            short x = w->cr.left + pm(w) + pal(e, w, ln), xe = w->cr.right - pm(w);
+            if (!e->wrap) i += e->left;
+            for (; i < en && x < xe; i++) {
+                char ch = e->pwc ? (char)e->pwc : t[i];
+                short cw = ch == '\t' ? 4 * chw(e, ' ') : chw(e, ch);
+                BYTE sel = (foc || nohide) && i >= a && i < b;
+                if (sel)
+                    dc_rawfill(dc, x, y, x + cw, y + FONT_H, 4);
+                if (ch != '\t') {
+                    lb[0] = ch;
+                    dc_ptext(dc, x, y, lb, 1, sel ? 15 : (w->enabled ? 0 : 8));
+                }
+                x += cw;
+            }
+            if ((foc || nohide) && a < b && en < (ln + 1 < e->nl ? LS(e)[ln + 1] : e->len) &&
+                en >= a && en < b && x < xe)
+                dc_rawfill(dc, x, y, x + 4, y + FONT_H, 4);
+            continue;
+        }
         /* in Spalten aufloesen, ab e->left */
         while (i < en && c < e->left + cc) {
             char ch = e->pwc ? (char)e->pwc : t[i];
@@ -588,7 +661,17 @@ static void paint(struct ed *e, struct wnd *w)
             en >= a && en < b && n < cc)
             dc_rawfill(dc, x0 + n * FONT_W, y, x0 + n * FONT_W + 4, y + FONT_H, 4);
     }
-    if (foc) {                                  /* Schreibmarke          */
+    if (foc && e->prop) {                       /* Schreibmarke (Punkte) */
+        WORD ln = line_of(e, e->sc), s0 = LS(e)[ln] + (e->wrap ? 0 : e->left);
+        short cy = ln - e->top, cx;
+        if (cy >= 0 && cy < r && e->sc >= s0) {
+            cx = w->cr.left + pm(w) + pal(e, w, ln) + xw(e, s0, e->sc);
+            if (cx > w->cr.right - 2)
+                cx = w->cr.right - 2;           /* Marke am Ende sichtbar */
+            if (cx >= w->cr.left)
+                dc_rawfill(dc, cx, y0 + cy * FONT_H, cx + 2, y0 + cy * FONT_H + FONT_H, 0);
+        }
+    } else if (foc) {                           /* Schreibmarke          */
         WORD ln = line_of(e, e->sc);
         short cx = col_of(e, ln, e->sc) - e->left, cy = ln - e->top;
         if (cy >= 0 && cy < r && cx >= 0 && cx <= cols(e))
@@ -609,6 +692,18 @@ static WORD hit(struct ed *e, struct wnd *w, short x, short y)
     if (c < 0) c = 0;
     ln = e->top + k;
     if (ln >= e->nl) ln = e->nl - 1;
+    if (e->prop) {                              /* Punkte ablaufen       */
+        char FAR *t = T(e);
+        WORD i = LS(e)[ln] + (e->wrap ? 0 : e->left), en = line_end(e, ln);
+        short px = pm(w) + pal(e, w, ln), cw;
+        for (; i < en; i++) {
+            cw = t[i] == '\t' ? 4 * chw(e, ' ') : chw(e, t[i]);
+            if (x < px + cw / 2)
+                break;
+            px += cw;
+        }
+        return i;
+    }
     (void)w;
     return pos_at(e, ln, e->left + c);
 }
@@ -742,6 +837,17 @@ LONG FAR PASCAL edit_proc(HWND h, WORD m, WORD wp, DWORD lp)
         fmemset((void FAR *)e, 0, sizeof(*e));
         e->h = h;
         e->ml = (w->style & ES_MULTILINE) ? 1 : 0;
+        {                                       /* in einem Dialog:      */
+            struct wnd *p = w;                  /* Dialogschrift         */
+            short d;
+            for (d = 0; d < 4 && p && (p->style & 0x40000000UL); d++) {
+                p = wptr(p->parent);
+                if (p && p->cls == 6) {         /* cl[5] = #32770        */
+                    e->prop = 1;
+                    break;
+                }
+            }
+        }
         e->wrap = e->ml && !(w->style & (WS_HSCROLL | ES_AUTOHSCROLL));
         e->ro = (w->style & ES_READONLY) ? 1 : 0;
         e->pwc = (w->style & ES_PASSWORD) && !e->ml ? '*' : 0;
