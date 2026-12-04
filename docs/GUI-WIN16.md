@@ -1165,6 +1165,9 @@ Font Format“ und TN 5177 (`gui/t1.c`, Abschnitt „Ausrichtung“):
   aktiven Stiele wirklich um (Nummer je Stiel, Maske je Umschaltung, die
   Abbildung wird neu gebaut; überlappen kann ein Stiel nur noch einen
   genommenen), CID-Schriften haben Blue Zones je Font-DICT (bis drei).
+  Geprüft auf dem Rechner (Inter: Glyphen mit bis zu 7 Umschaltungen
+  geschlossen) und in QEMU mit Word 6: Inter bei 10, 16, 24 Punkt mit
+  B, R, S, s, 8 und Umlauten sauber.
 - **Abbildung**: y jedes Punkts (auch Kontrollpunkte) stückweise linear
   zwischen den Kanten, darüber/darunter wie die nächste Kante; x bleibt.
   Weil sich die Abbildung mitten im Umriss ändern kann (Hint-Austausch),
