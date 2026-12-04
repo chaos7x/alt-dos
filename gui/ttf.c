@@ -572,6 +572,9 @@ void tt_scan(void)
     fstrncpy(d + 2, "\\PSFONTS", 10);        /* Ablage von ATM        */
     scan_dir(d);
     f_done();
+    glogn("Schriften gefunden: ", fc_n);        /* GUI.LOG: was geladen ist */
+    for (n = 0; n < fc_n; n++)
+        glogs("  ", ((struct face FAR *)MKFP(fc_sel, 0))[n].path);
 }
 
 /* AddFontResource/RemoveFontResource (gdi.c): Name ohne Pfad im
