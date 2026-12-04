@@ -137,7 +137,7 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   Versionsdaten – der Schriftarten-Bereich der Systemsteuerung erkennt
   TrueType-Schriften, „Schriftarten hinzufügen“ listet die Schriften
   eines Verzeichnisses; Rasterschriften .FON wie MS Sans Serif/MS Serif, OpenType .OTF mit
-  TrueType-Umrissen, Adobe Type 1 .PFB/.PFA wie ATM).
+  TrueType- und CFF-Umrissen, Adobe Type 1 .PFB/.PFA wie ATM).
   Beispiel
   `\DEMO\HALLOW.EXE`; Stand und Grenzen in `docs/GUI-WIN16.md`
 - Eigene Programme der Oberfläche als FX-Prozesse (6.5, wie Programme am

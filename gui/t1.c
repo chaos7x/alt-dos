@@ -869,3 +869,444 @@ void t1_setglyphs(WORD xs, const WORD FAR *gid)
     for (k = 0; k < 224; k++)
         X->glyph[k] = gid[k];
 }
+
+/* ======================================================================
+ * OpenType mit CFF-Umrissen (Compact Font Format, Type-2-Zeichenbefehle;
+ * eigene Umsetzung nach Adobe TN 5176 und TN 5177). Zuordnung Zeichen ->
+ * Glyphe kommt aus cmap (ttf.c), die Vorschuebe aus hmtx; hier nur die
+ * Umrisse. Kopf wie Type 1 (struct t1x), dahinter die Tabellen der
+ * globalen und lokalen Unterprogramme, ihre Daten und die Zeichenbefehle
+ * der Zeichen 32..255 ([Laenge][Daten], Stelle in X->glyph[]). CID-
+ * Schriften (ROS) werden abgewiesen.
+ * ==================================================================== */
+static WORD cfh;
+static int cf_rd(DWORD pos, void FAR *p, WORD n)
+{
+    if (_llseek(cfh, pos, 0) != pos)
+        return -1;
+    return _lread(cfh, p, n) == n ? 0 : -1;
+}
+static DWORD cf_off(BYTE FAR *b, WORD sz)
+{
+    DWORD v = 0;
+    while (sz--)
+        v = v << 8 | *b++;
+    return v;
+}
+
+/* INDEX ab pos: Zahl, Groesse der Stellen; -> Ende des INDEX, 0 = Fehler */
+static DWORD idx_end(DWORD pos, BYTE FAR *wk, WORD FAR *cnt, BYTE FAR *osz)
+{
+    WORD n;
+    if (cf_rd(pos, wk, 3))
+        return 0;
+    n = (WORD)wk[0] << 8 | wk[1];
+    *cnt = n;
+    if (!n)
+        return pos + 2;
+    *osz = wk[2];
+    if (*osz < 1 || *osz > 4 || cf_rd(pos + 3 + (DWORD)n * *osz, wk, *osz))
+        return 0;
+    return pos + 3 + (DWORD)(n + 1) * *osz - 1 + cf_off(wk, *osz);
+}
+
+/* INDEX ganz ins Segment: Tabelle (n+1 Stellen im Segment) + Daten */
+static int idx_load(WORD xs, DWORD pos, BYTE FAR *wk, WORD FAR *tab, WORD FAR *cnt)
+{
+    WORD n, k, t;
+    BYTE osz;
+    DWORD dat, len, o;
+    if (!idx_end(pos, wk, &n, &osz))
+        return -1;
+    *cnt = n;
+    *tab = 0;
+    if (!n)
+        return 0;
+    if ((DWORD)(n + 1) * osz > RBUF || cf_rd(pos + 3, wk, (n + 1) * osz))
+        return -1;
+    t = X->dtop;
+    dat = t + 2UL * (n + 1);
+    len = cf_off(wk + (DWORD)n * osz, osz) - 1;
+    if (dat + len > XS_END)
+        return -1;
+    for (k = 0; k <= n; k++) {
+        o = cf_off(wk + (DWORD)k * osz, osz) - 1;
+        ((WORD FAR *)MKFP(xs, t))[k] = (WORD)(dat + o);
+    }
+    *tab = t;
+    for (o = 0; o < len; ) {                    /* Daten am Stueck      */
+        WORD c = len - o > RBUF ? RBUF : (WORD)(len - o);
+        if (cf_rd(pos + 3 + (DWORD)(n + 1) * osz + o, MKFP(xs, (WORD)(dat + o)), c))
+            return -1;
+        o += c;
+    }
+    X->dtop = (WORD)(dat + len);
+    if (X->dtop & 1)
+        X->dtop++;
+    return 0;
+}
+
+/* DICT: Werte der Schluessel 17 (CharStrings), 18 (Private), 19 (Subrs),
+   12 6 (CharstringType), 12 30 (ROS) */
+static void dict(BYTE FAR *b, WORD n, long FAR *out)
+{
+    long op[48];
+    WORD i = 0, sp = 0;
+    while (i < n) {
+        BYTE v = b[i];
+        if (v <= 21) {
+            WORD key = v;
+            i++;
+            if (v == 12 && i < n)
+                key = 0x100 | b[i++];
+            if (key == 17 && sp) out[0] = op[sp - 1];
+            else if (key == 18 && sp >= 2) { out[1] = op[sp - 2]; out[2] = op[sp - 1]; }
+            else if (key == 19 && sp) out[3] = op[sp - 1];
+            else if (key == 0x106 && sp) out[4] = op[sp - 1];
+            else if (key == 0x11E) out[5] = 1;
+            sp = 0;
+            continue;
+        }
+        if (sp >= 48)
+            sp = 0;
+        if (v == 28 && i + 2 < n) { op[sp++] = (short)((WORD)b[i + 1] << 8 | b[i + 2]); i += 3; }
+        else if (v == 29 && i + 4 < n) { op[sp++] = (long)cf_off(b + i + 1, 4); i += 5; }
+        else if (v == 30) {                     /* Realzahl: ueberlesen  */
+            i++;
+            while (i < n && (b[i] & 15) != 15 && (b[i] >> 4) != 15)
+                i++;
+            i++;
+            op[sp++] = 0;
+        } else if (v >= 32 && v <= 246) { op[sp++] = (long)v - 139; i++; }
+        else if (v >= 247 && v <= 250 && i + 1 < n) { op[sp++] = ((long)v - 247) * 256 + b[i + 1] + 108; i += 2; }
+        else if (v >= 251 && v <= 254 && i + 1 < n) { op[sp++] = -((long)v - 251) * 256 - b[i + 1] - 108; i += 2; }
+        else i++;
+    }
+}
+
+int cff_load(LPCSTR path, DWORD cff, WORD xs, const WORD FAR *gids, BYTE FAR *wk)
+{
+    long dv[6];
+    WORD n, k;
+    BYTE osz;
+    DWORD p, e, csx;
+    int rc = -1;
+    fmemset(MKFP(xs, 0), 0, XS_SUB);
+    X->dtop = XS_SUB;
+    cfh = _lopen(path, 0);
+    if (cfh == 0xFFFF)
+        return -1;
+    for (k = 0; k < 6; k++)
+        dv[k] = 0;
+    dv[4] = 2;
+    if (cf_rd(cff, wk, 4))
+        goto out;
+    p = cff + wk[2];                            /* hdrSize              */
+    if (!(p = idx_end(p, wk, &n, &osz)))        /* Name INDEX           */
+        goto out;
+    /* Top DICT INDEX: erster Eintrag */
+    if (!(e = idx_end(p, wk, &n, &osz)) || !n)
+        goto out;
+    {
+        DWORD a, b;
+        if (cf_rd(p + 3, wk, 2 * osz))
+            goto out;
+        a = cf_off(wk, osz); b = cf_off(wk + osz, osz);
+        if (b <= a || b - a > 1024 || cf_rd(p + 3 + 2 * osz + a - 1, wk, (WORD)(b - a)))
+            goto out;
+        dict(wk, (WORD)(b - a), (long FAR *)dv);
+    }
+    if (dv[5] || dv[4] != 2 || !dv[0])          /* CID oder nicht Typ 2  */
+        goto out;
+    if (!(p = idx_end(e, wk, &n, &osz)))        /* String INDEX         */
+        goto out;
+    if (idx_load(xs, p, wk, &X->gtab, &X->ng))  /* Global Subrs         */
+        goto out;
+    if (dv[1] > 0 && dv[1] <= 1024 && !cf_rd(cff + dv[2], wk, (WORD)dv[1])) {
+        long pv[6];
+        for (k = 0; k < 6; k++)
+            pv[k] = 0;
+        dict(wk, (WORD)dv[1], (long FAR *)pv);
+        if (pv[3] && idx_load(xs, cff + dv[2] + pv[3], wk, &X->ltab, &X->nl))
+            goto out;
+    }
+    /* CharStrings: nur die gebrauchten Glyphen */
+    csx = cff + dv[0];
+    if (!idx_end(csx, wk, &n, &osz))
+        goto out;
+    for (k = 0; k < 224; k++) {
+        WORD g = gids[k];
+        DWORD a, b;
+        X->glyph[k] = 0;
+        if (!g || g >= n || cf_rd(csx + 3 + (DWORD)g * osz, wk, 2 * osz))
+            continue;
+        a = cf_off(wk, osz); b = cf_off(wk + osz, osz);
+        if (b <= a || b - a > 4096 || (DWORD)X->dtop + 2 + (b - a) > XS_END)
+            continue;
+        if (cf_rd(csx + 3 + (DWORD)(n + 1) * osz - 1 + a, MKFP(xs, X->dtop + 2), (WORD)(b - a)))
+            continue;
+        *(WORD FAR *)MKFP(xs, X->dtop) = (WORD)(b - a);
+        X->glyph[k] = X->dtop;
+        X->dtop += 2 + (WORD)(b - a);
+        if (X->dtop & 1)
+            X->dtop++;
+    }
+    rc = 0;
+out:
+    _lclose(cfh);
+    return rc;
+}
+
+/* ---- Type-2-Zeichenbefehle ------------------------------------------- */
+static WORD bias(WORD n) { return n < 1240 ? 107 : n < 33900u ? 1131 : 32768u; }
+
+#define S2(i)   (XX->st[i])
+
+static void rcurve(long dx1, long dy1, long dx2, long dy2, long dx3, long dy3)
+{
+    long x1 = XX->cx + dx1, y1 = XX->cy + dy1, x2 = x1 + dx2, y2 = y1 + dy2;
+    cubic(x1, y1, x2, y2, x2 + dx3, y2 + dy3);
+}
+
+/* Stiele zaehlen, Breite (erstes Argument) wegwerfen */
+static void stems(void)
+{
+    if (XX->sp & 1 && !XX->wdone) {
+        WORD k;
+        for (k = 1; k < XX->sp; k++)
+            XX->st[k - 1] = XX->st[k];
+        XX->sp--;
+    }
+    XX->wdone = 1;
+    XX->nstem += XX->sp / 2;
+    XX->sp = 0;
+}
+static WORD base0(WORD want)                    /* Breite vorn? -> Start */
+{
+    WORD b = (!XX->wdone && XX->sp > want) ? 1 : 0;
+    XX->wdone = 1;
+    return b;
+}
+
+static int run2(WORD s, WORD e, WORD depth)
+{
+    BYTE FAR *p = (BYTE FAR *)MKFP(xs0, 0);
+    if (depth > 10)
+        return 2;
+    while (s < e) {
+        BYTE v = p[s++];
+        WORD i, b;
+        if (v >= 32 || v == 28) {               /* Zahlen               */
+            long a;
+            if (v == 28) { a = (short)((WORD)p[s] << 8 | p[s + 1]) * 64L; s += 2; }
+            else if (v <= 246) a = ((long)v - 139) << 6;
+            else if (v <= 250) { a = (((long)v - 247) * 256 + p[s++] + 108) << 6; }
+            else if (v <= 254) { a = (-((long)v - 251) * 256 - p[s++] - 108) << 6; }
+            else {                              /* 16.16                */
+                a = (long)cf_off(p + s, 4) >> 10;
+                s += 4;
+            }
+            if (XX->sp < 48)
+                XX->st[XX->sp++] = a;
+            continue;
+        }
+        switch (v) {
+        case 1: case 3: case 18: case 23:       /* Stiele               */
+            stems();
+            break;
+        case 19: case 20:                       /* hintmask, cntrmask   */
+            stems();
+            s += (XX->nstem + 7) >> 3;
+            break;
+        case 21:                                /* rmoveto              */
+            b = base0(2);
+            move_to(XX->cx + S2(b), XX->cy + S2(b + 1));
+            XX->sp = 0;
+            break;
+        case 22:                                /* hmoveto              */
+            b = base0(1);
+            move_to(XX->cx + S2(b), XX->cy);
+            XX->sp = 0;
+            break;
+        case 4:                                 /* vmoveto              */
+            b = base0(1);
+            move_to(XX->cx, XX->cy + S2(b));
+            XX->sp = 0;
+            break;
+        case 5:                                 /* rlineto              */
+            for (i = 0; i + 1 < XX->sp; i += 2)
+                line_to(XX->cx + S2(i), XX->cy + S2(i + 1));
+            XX->sp = 0;
+            break;
+        case 6: case 7:                         /* hlineto, vlineto     */
+            for (i = 0; i < XX->sp; i++) {
+                if ((i & 1) == (v == 7))
+                    line_to(XX->cx + S2(i), XX->cy);
+                else
+                    line_to(XX->cx, XX->cy + S2(i));
+            }
+            XX->sp = 0;
+            break;
+        case 8:                                 /* rrcurveto            */
+            for (i = 0; i + 5 < XX->sp; i += 6)
+                rcurve(S2(i), S2(i + 1), S2(i + 2), S2(i + 3), S2(i + 4), S2(i + 5));
+            XX->sp = 0;
+            break;
+        case 24:                                /* rcurveline           */
+            for (i = 0; i + 7 < XX->sp; i += 6)
+                rcurve(S2(i), S2(i + 1), S2(i + 2), S2(i + 3), S2(i + 4), S2(i + 5));
+            if (i + 1 < XX->sp)
+                line_to(XX->cx + S2(i), XX->cy + S2(i + 1));
+            XX->sp = 0;
+            break;
+        case 25:                                /* rlinecurve           */
+            for (i = 0; i + 7 < XX->sp; i += 2)
+                line_to(XX->cx + S2(i), XX->cy + S2(i + 1));
+            if (i + 5 < XX->sp)
+                rcurve(S2(i), S2(i + 1), S2(i + 2), S2(i + 3), S2(i + 4), S2(i + 5));
+            XX->sp = 0;
+            break;
+        case 26:                                /* vvcurveto            */
+            i = 0;
+            {
+                long dx1 = 0;
+                if (XX->sp & 1) dx1 = S2(i++);
+                for (; i + 3 < XX->sp; i += 4) {
+                    rcurve(dx1, S2(i), S2(i + 1), S2(i + 2), 0, S2(i + 3));
+                    dx1 = 0;
+                }
+            }
+            XX->sp = 0;
+            break;
+        case 27:                                /* hhcurveto            */
+            i = 0;
+            {
+                long dy1 = 0;
+                if (XX->sp & 1) dy1 = S2(i++);
+                for (; i + 3 < XX->sp; i += 4) {
+                    rcurve(S2(i), dy1, S2(i + 1), S2(i + 2), S2(i + 3), 0);
+                    dy1 = 0;
+                }
+            }
+            XX->sp = 0;
+            break;
+        case 30: case 31: {                     /* vhcurveto, hvcurveto */
+            WORD h = v == 31;
+            for (i = 0; i + 3 < XX->sp; i += 4) {
+                long last = (i + 5 == XX->sp) ? S2(i + 4) : 0;
+                if (h)
+                    rcurve(S2(i), 0, S2(i + 1), S2(i + 2), last, S2(i + 3));
+                else
+                    rcurve(0, S2(i), S2(i + 1), S2(i + 2), S2(i + 3), last);
+                h = !h;
+            }
+            XX->sp = 0;
+            break;
+        }
+        case 10: case 29: {                     /* callsubr, callgsubr  */
+            WORD tab = v == 10 ? XX->ltab : XX->gtab, n = v == 10 ? XX->nl : XX->ng;
+            long k = (XX->sp ? (XX->st[--XX->sp] >> 6) : 0) + bias(n);
+            WORD FAR *t = (WORD FAR *)MKFP(xs0, tab);
+            if (!tab || k < 0 || k >= (long)n)
+                return 2;
+            if (run2(t[(WORD)k], t[(WORD)k + 1], depth + 1) == 2)
+                return 2;
+            break;
+        }
+        case 11:                                /* return               */
+            return 1;
+        case 14:                                /* endchar              */
+            close_sub();
+            return 2;
+        case 12:
+            if (s >= e)
+                return 2;
+            v = p[s++];
+            switch (v) {
+            case 35:                            /* flex                 */
+                if (XX->sp >= 12) {
+                    rcurve(S2(0), S2(1), S2(2), S2(3), S2(4), S2(5));
+                    rcurve(S2(6), S2(7), S2(8), S2(9), S2(10), S2(11));
+                }
+                break;
+            case 34:                            /* hflex                */
+                if (XX->sp >= 7) {
+                    rcurve(S2(0), 0, S2(1), S2(2), S2(3), 0);
+                    rcurve(S2(4), 0, S2(5), -S2(2), S2(6), 0);
+                }
+                break;
+            case 36:                            /* hflex1               */
+                if (XX->sp >= 9) {
+                    rcurve(S2(0), S2(1), S2(2), S2(3), S2(4), 0);
+                    rcurve(S2(5), 0, S2(6), S2(7), S2(8), -(S2(1) + S2(3) + S2(7)));
+                }
+                break;
+            case 37:                            /* flex1                */
+                if (XX->sp >= 11) {
+                    long dx = S2(0) + S2(2) + S2(4) + S2(6) + S2(8);
+                    long dy = S2(1) + S2(3) + S2(5) + S2(7) + S2(9);
+                    long ax = dx < 0 ? -dx : dx, ay = dy < 0 ? -dy : dy;
+                    rcurve(S2(0), S2(1), S2(2), S2(3), S2(4), S2(5));
+                    if (ax > ay)
+                        rcurve(S2(6), S2(7), S2(8), S2(9), S2(10), -dy);
+                    else
+                        rcurve(S2(6), S2(7), S2(8), S2(9), -dx, S2(10));
+                }
+                break;
+            case 9:                             /* abs                  */
+                if (XX->sp && S2(XX->sp - 1) < 0) S2(XX->sp - 1) = -S2(XX->sp - 1);
+                continue;
+            case 10:                            /* add                  */
+                if (XX->sp >= 2) { XX->sp--; S2(XX->sp - 1) += S2(XX->sp); }
+                continue;
+            case 11:                            /* sub                  */
+                if (XX->sp >= 2) { XX->sp--; S2(XX->sp - 1) -= S2(XX->sp); }
+                continue;
+            case 12:                            /* div                  */
+                if (XX->sp >= 2) {
+                    XX->sp--;
+                    S2(XX->sp - 1) = S2(XX->sp) ? S2(XX->sp - 1) * 64 / S2(XX->sp) : 0;
+                }
+                continue;
+            case 14:                            /* neg                  */
+                if (XX->sp) S2(XX->sp - 1) = -S2(XX->sp - 1);
+                continue;
+            case 18:                            /* drop                 */
+                if (XX->sp) XX->sp--;
+                continue;
+            case 27:                            /* dup                  */
+                if (XX->sp && XX->sp < 48) { S2(XX->sp) = S2(XX->sp - 1); XX->sp++; }
+                continue;
+            case 28:                            /* exch                 */
+                if (XX->sp >= 2) {
+                    long t = S2(XX->sp - 1);
+                    S2(XX->sp - 1) = S2(XX->sp - 2); S2(XX->sp - 2) = t;
+                }
+                continue;
+            default:
+                break;
+            }
+            XX->sp = 0;
+            break;
+        default:
+            XX->sp = 0;
+            break;
+        }
+    }
+    return 0;
+}
+
+/* Umriss des Zeichens c (32..255) als Kanten */
+void cff_glyph(WORD xs, WORD c, WORD ppem, WORD upem)
+{
+    WORD off;
+    xs0 = xs; ppm = ppem; upm = upem ? upem : 1000;
+    XX->sp = 0; XX->nstem = 0; XX->wdone = 0;
+    XX->cx = XX->cy = XX->sx = XX->sy = 0;
+    XX->ox = XX->oy = 0;
+    XX->open = XX->flex = 0;
+    off = c < 224 ? XX->glyph[c] : 0;
+    if (off)
+        run2(off + 2, off + 2 + *(WORD FAR *)MKFP(xs, off), 0);
+    close_sub();
+}

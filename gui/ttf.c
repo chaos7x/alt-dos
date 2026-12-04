@@ -35,7 +35,7 @@ struct face {
     BYTE  pitch;                /* 1 = feste Breite (post isFixedPitch) */
     BYTE  raster;               /* 1 = Rasterschrift (.FON)             */
     WORD  wgt;                  /* .FON: dfWeight der Groessen          */
-    BYTE  t1;                   /* 1 = Type 1 (.PFB/.PFA, gui/t1.c)     */
+    BYTE  t1;                   /* 1 = Type 1 (.PFB/.PFA), 2 = CFF (t1.c) */
     WORD  upem;                 /* Type 1: 1/FontMatrix                 */
     short ya, yd;               /* Type 1: FontBBox oben, unten         */
 };
@@ -203,8 +203,13 @@ static int add_ttf(LPCSTR path)
     {
         DWORD h = tbl("head", 0), c = tbl("cmap", 0), p = tbl("post", 0);
         WORD k, nt;
-        if (!h || !c || !tbl("glyf", 0))
+        if (!h || !c)
             return -1;
+        if (!tbl("glyf", 0)) {                  /* OpenType mit CFF     */
+            if (!tbl("CFF ", 0))
+                return -1;
+            f->t1 = 2;
+        }
         f->style = (BYTE)(f_rd16(h + 44) & 3);
         nt = f_rd16(c + 2);
         for (k = 0; k < nt && k < 16; k++)
@@ -783,7 +788,7 @@ int tt_fotname(LPCSTR fot, char FAR *out, WORD n)
 
 int tt_nface(void) { tt_scan(); return fc_n; }
 LPCSTR tt_facename(int i) { return i < fc_n ? FC(i)->fam : 0; }
-BYTE tt_facestyle(int i) { return i < fc_n ? FC(i)->style | (FC(i)->pitch << 4) | (FC(i)->sym << 5) | (FC(i)->raster << 6) | (FC(i)->t1 << 7) : 0; }
+BYTE tt_facestyle(int i) { return i < fc_n ? FC(i)->style | (FC(i)->pitch << 4) | (FC(i)->sym << 5) | (FC(i)->raster << 6) | ((FC(i)->t1 == 1) << 7) : 0; }
 
 /* Gesicht zu Familie und Wunschstil: genau passender Stil zuerst */
 int tt_find(LPCSTR fam, BYTE style)
@@ -853,7 +858,8 @@ static int rf_load(struct rfont *r, int with_cmap)
     h = tbl("head", 0); hh = tbl("hhea", 0); mx = tbl("maxp", 0);
     cm = tbl("cmap", 0); os = tbl("OS/2", 0);
     r->o_loca = tbl("loca", 0); r->o_glyf = tbl("glyf", &len); r->o_hmtx = tbl("hmtx", 0);
-    if (!h || !hh || !mx || !cm || !r->o_loca || !r->o_glyf || !r->o_hmtx)
+    if (!h || !hh || !mx || !cm || !r->o_hmtx ||
+        (FC(r->face)->t1 != 2 && (!r->o_loca || !r->o_glyf)))
         return -1;
     r->upem = f_rd16(h + 18);
     r->locl = f_rd16(h + 50);
@@ -1131,7 +1137,7 @@ int tt_realize(int face, short lfh, BYTE bold)
         return -1;
     if (FC(face)->raster)
         return rs_realize(face, lfh, bold);
-    if (FC(face)->t1)
+    if (FC(face)->t1 == 1)
         return t1_realize(face, lfh, bold);
     if (lfh == 0)
         lfh = -13;                              /* wie 10 Punkt          */
@@ -1151,7 +1157,7 @@ int tt_realize(int face, short lfh, BYTE bold)
     if (ppem > 200) ppem = 200;
     for (i = 0; i < NRF; i++)
         if (rf[i].used && rf[i].face == face && rf[i].ppem == ppem && rf[i].bold == bold &&
-            !IS_RASTER(&rf[i]) && !rf[i].kind) {
+            !IS_RASTER(&rf[i]) && rf[i].kind != 1) {
             rf[i].stamp = ++rf_clock;
             return i;
         }
@@ -1163,6 +1169,19 @@ int tt_realize(int face, short lfh, BYTE bold)
     r->sel = seg_new(0xC000u);
     if (!r->sel)
         return -1;
+    if (FC(face)->t1 == 2) {                    /* CFF-Umrisse laden     */
+        DWORD co;
+        r->kind = 2;
+        r->xsel = seg_new(0xFFF0u);
+        if (f_open(face) || !(co = tbl("CFF ", 0)) || !r->xsel ||
+            cff_load(FC(face)->path, co, r->xsel, (const WORD FAR *)r->gid,
+                     (BYTE FAR *)MKFP(ws, W_BUF))) {
+            seg_del(r->sel);
+            if (r->xsel) seg_del(r->xsel);
+            r->sel = r->xsel = 0;
+            return -1;
+        }
+    }
     fmemset(MKFP(r->sel, 0), 0, GC_HEAD);
     r->top = GC_HEAD;
     r->used = 1;
@@ -1439,9 +1458,18 @@ const BYTE FAR *tt_glyph(int ri, BYTE ch, const struct ttg FAR * FAR *gout)
         return (const BYTE FAR *)MKFP(r->sel, g->off);
     if (IS_RASTER(r))
         return rs_glyph(r, g, (BYTE)(ch < 32 ? 32 : ch));
-    if (r->kind == 1) {                         /* Type 1 (t1.c)         */
+    if (r->kind) {                              /* Type 1, CFF (t1.c)    */
         nedge = 0;
-        adv = (WORD)((t1_glyph(r->xsel, r->gid[c], r->ppem, r->upem) + 32) >> 6) + r->bold;
+        if (r->kind == 1)
+            adv = (WORD)((t1_glyph(r->xsel, r->gid[c], r->ppem, r->upem) + 32) >> 6) + r->bold;
+        else {
+            if (f_open(r->face))
+                return 0;
+            gid = r->gid[c];
+            adv = f_rd16(r->o_hmtx + (DWORD)(gid < r->nhm ? gid : r->nhm - 1) * 4);
+            adv = (WORD)scl(r, (short)adv) + r->bold;
+            cff_glyph(r->xsel, c, r->ppem, r->upem);
+        }
         for (i = 0; i < nedge; i++) {
             short FAR *e = ED(i);
             WORD k;

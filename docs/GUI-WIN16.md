@@ -999,6 +999,19 @@ stehen, das nächste F bekam dessen Steuerzeichen. Geprüft QEMU: Word mit
 Bitstream Charter (Normal, Bold) und Courier 10 Pitch (Type 1 aus Xorg,
 nur im Scratchpad) – Text mit Ä, Fett, 12 und 24 Punkt; Notepad
 unverändert. Ungeprüft: `.PFM`, `ATM.INI`, `.PFA`.
+OpenType mit CFF-Umrissen (04.12.2026): ebenfalls `gui/t1.c`, eigene
+Umsetzung nach Adobe TN 5176 (CFF) und TN 5177 (Type 2). `add_ttf` nimmt
+sfnt-Dateien mit Tabelle `CFF ` statt `glyf` an (Gesicht Art 2). Name,
+Stil, `cmap`, `hmtx` und Metriken kommen wie bei TrueType aus ttf.c. Beim
+Anfordern liest `cff_load` den Top DICT (CharStrings, Private,
+CharstringType), die globalen und lokalen Unterprogramme (INDEX am Stück)
+und die Zeichenbefehle der 224 Zeichen in ein eigenes Segment. Der
+Type-2-Deuter kennt Stiele/Hintmask (übergangen), alle Strecken- und
+Kurvenbefehle, flex/hflex/hflex1/flex1, callsubr/callgsubr mit Versatz
+und die einfache Arithmetik. CID-Schriften (ROS) werden abgewiesen. Die
+Familien erscheinen wie unter Windows 2000 als TrueType/OpenType.
+Geprüft QEMU: Word mit Inter Regular/Bold (aus Debian, nur im Scratchpad)
+in 10 und 24 Punkt, Umlaut, Fett; Charter und Notepad unverändert.
 Excel 5 läuft mit demselben Stand bis zum leeren Arbeitsblatt („Mappe1“,
 Gitter, Blattregister, Arial 10, „Bereit“; QEMU) – Startbild-Salat,
 Warnung in der Statuszeile und AX=45BFh sind weg (Handle-Kopie und
