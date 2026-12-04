@@ -395,6 +395,10 @@ BOOL  GuiSwapMouseButton(BOOL on);
 /* Anzeige wechseln (16/256 Farben, Breite, Hoehe): 0 = ok, 1 = ging
    nicht (alter Modus bleibt), -1 = Fehler */
 short GuiChangeDisplay(WORD colors, WORD cx, WORD cy);
+/* Registry (HKEY_LOCAL_MACHINE\..., voller Pfad): DWORD-Wert schreiben
+   (0 = ok) bzw. lesen (sonst def) */
+long  GuiRegSetDword(const char *path, const char *name, DWORD v);
+DWORD GuiRegGetDword(const char *path, const char *name, DWORD def);
 void  GuiSetScrollRange(HWND h, short bar, short lo, short hi, BOOL redraw);
 short GuiSetScrollPos(HWND h, short bar, short pos, BOOL redraw);
 short GuiGetScrollPos(HWND h, short bar);

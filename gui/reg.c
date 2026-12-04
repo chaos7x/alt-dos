@@ -8,8 +8,11 @@
  * finden ihre Typbibliotheken nur hier), Dateizuordnungen, OLE-1-Servern.
  *
  * Innen schon wie Windows 95/NT (fuer ein spaeteres Win32): ueber allem
- * ein unsichtbarer Wurzelknoten, darunter die Hauptschluessel (heute nur
- * HKEY_CLASSES_ROOT; HKEY_LOCAL_MACHINE/HKEY_CURRENT_USER kommen daneben),
+ * ein unsichtbarer Wurzelknoten, darunter die Hauptschluessel
+ * (HKEY_CLASSES_ROOT, seit 6.6 HKEY_LOCAL_MACHINE fuer die Einstellungen
+ * der Oberflaeche selbst - RegGetDword/RegSetDword, nur fuer GUI.EXE und
+ * eigene FX-Programme; Win16-Programme sehen weiter nur
+ * HKEY_CLASSES_ROOT; HKEY_CURRENT_USER kommt mit Win32),
  * je Schluessel beliebig viele Werte mit Name, Typ und Daten (v_*). Der
  * Wert von Windows 3.1 ist der unbenannte vom Typ REG_SZ.
  *
@@ -948,6 +951,30 @@ LONG API RegQueryValue(DWORD key, LPCSTR sub, LPSTR val, LONG FAR *n)
     if (n)
         *n = l + 1;
     return ERROR_SUCCESS;
+}
+/* ---- eigene Aufrufe (Kernaufrufe fuer FX-Programme, nicht Win16) ----
+   Wert als DWORD unter einem vollen Pfad "HKEY_LOCAL_MACHINE\..." (wie
+   RegQueryValueEx/RegSetValueEx mit REG_DWORD bei Win32) */
+LONG API RegSetDword(LPCSTR path, LPCSTR name, DWORD v)
+{
+    static DWORD sv;                    /* -zu: kein Zeiger auf den Stapel */
+    WORD k;
+    if (!path || !hk_pref(path) || !reg_load()) {
+        glogs("RegSetDword: Pfad/Registry ", path ? path : "");
+        return ERROR_BADKEY;
+    }
+    if ((k = n_path(0, path, 1)) == NONE)
+        return ERROR_OUTOFMEMORY;
+    sv = v;
+    return v_set(k, name, REG_DWORD, (const void FAR *)&sv, 4) ? ERROR_OUTOFMEMORY : ERROR_SUCCESS;
+}
+DWORD API RegGetDword(LPCSTR path, LPCSTR name, DWORD def)
+{
+    WORD k, i;
+    if (!path || !hk_pref(path) || !reg_load() || (k = n_path(0, path, 0)) == NONE ||
+        (i = v_find(k, name)) == NONE || V(i).type != REG_DWORD || V(i).len != 4)
+        return def;
+    return *(DWORD FAR *)P(V(i).data);
 }
 LONG API RegEnumKey(DWORD key, DWORD i, LPSTR buf, DWORD n)
 {

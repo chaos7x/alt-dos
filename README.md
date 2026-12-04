@@ -219,7 +219,9 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   Color mit 16 Bit je Punkt) und Bildschirmbereich (640×480 bis
   1280×1024, was die Karte über VESA meldet) mit Bild des Bildschirms,
   „Erweitert…“ mit allen Modi der Karte, Umstellen sofort ohne Neustart,
-  15 s zum Bestätigen, sonst zurück; Ablage in SYSTEM.INI `[display]`
+  15 s zum Bestätigen, sonst zurück; Ablage wie bei Windows NT in der
+  Registry (`HKEY_LOCAL_MACHINE\System\CurrentControlSet\Services\VESA\
+  Device0`, `DefaultSettings.BitsPerPel`/`XResolution`/`YResolution`)
 - IFS-Schicht; FAT12 und FAT16 stecken wie bei OS/2 fest im Kernel, mit
   Unterverzeichnissen, Partitionstabelle und 32-Bit-Sektornummern
 - Schreiben auf FAT12/16 (Diskette, IDE, SCSI): anlegen, schreiben,

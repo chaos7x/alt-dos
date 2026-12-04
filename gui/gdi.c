@@ -2684,6 +2684,12 @@ static void font_load(void)
    Sitzungswechsel einstellen (VESA_SETNS - die GUI zeichnet danach neu) */
 static const char __far k_dsp[] = "display";
 static const char __far k_sys[] = "SYSTEM.INI";
+static const char __far k_reg[] = "HKEY_LOCAL_MACHINE\\System\\CurrentControlSet\\Services\\VESA\\Device0";
+static const char __far k_bpp[] = "DefaultSettings.BitsPerPel";
+static const char __far k_xr[] = "DefaultSettings.XResolution";
+static const char __far k_yr[] = "DefaultSettings.YResolution";
+LONG API RegSetDword(LPCSTR path, LPCSTR name, DWORD v);
+DWORD API RegGetDword(LPCSTR path, LPCSTR name, DWORD def);
 static WORD rbx_sel;
 WORD API GetPrivateProfileInt(LPCSTR sec, LPCSTR key, short def, LPCSTR f);
 /* gibt es irgendeinen 15-Bit-Modus? */
@@ -2895,13 +2901,26 @@ int gdi_init(void)
        BitsPerPixel = 4 (16 Farben), 8 (256), 16 (High Color), width,
        height (aeltere Fassung: colors = 16/256); ohne Angabe wie bisher (256
        Farben ueber VIO_SVGA8, wo der Kernel es kann, sonst 16) */
-    want = GetPrivateProfileInt(k_dsp, "BitsPerPixel", 0, k_sys);
-    if (!want) {
-        want = GetPrivateProfileInt(k_dsp, "colors", 0, k_sys);
-        want = want == 16 ? 4 : want == 256 ? 8 : 0;
+    /* zuerst die Registry wie NT (DefaultSettings.* unter dem Dienst des
+       Grafiktreibers); fehlt dort etwas, SYSTEM.INI (erste Fassung) und
+       einmal in die Registry uebernehmen */
+    want = (WORD)RegGetDword(k_reg, k_bpp, 0);
+    ww = (WORD)RegGetDword(k_reg, k_xr, 0);
+    hh = (WORD)RegGetDword(k_reg, k_yr, 0);
+    if (!want || !ww || !hh) {
+        want = GetPrivateProfileInt(k_dsp, "BitsPerPixel", 0, k_sys);
+        if (!want) {
+            want = GetPrivateProfileInt(k_dsp, "colors", 0, k_sys);
+            want = want == 16 ? 4 : want == 256 ? 8 : 0;
+        }
+        ww = GetPrivateProfileInt(k_dsp, "width", 640, k_sys);
+        hh = GetPrivateProfileInt(k_dsp, "height", 480, k_sys);
+        if (want) {
+            RegSetDword(k_reg, k_bpp, want);
+            RegSetDword(k_reg, k_xr, ww);
+            RegSetDword(k_reg, k_yr, hh);
+        }
     }
-    ww = GetPrivateProfileInt(k_dsp, "width", 640, k_sys);
-    hh = GetPrivateProfileInt(k_dsp, "height", 480, k_sys);
     if (!FAPI_FAILED(DosGetEnv("GUICOLORS", tv, sizeof(tv))) && tv[0] == '1')
         want = 4;
     if (gdi_setup(want, ww, hh))

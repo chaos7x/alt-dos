@@ -523,6 +523,14 @@ void GuiSetSysColors(short n, const short *idx, const DWORD *val)
 void GuiSetDoubleClickTime(WORD ms) { BATCH(SetDoubleClickTime); gw(ms); gv(); }
 WORD GuiGetDoubleClickTime(void) { CALL(GetDoubleClickTime); return RW(); }
 BOOL GuiSwapMouseButton(BOOL on) { CALL(SwapMouseButton); gw(on); return RW(); }
+long GuiRegSetDword(const char *path, const char *name, DWORD v)
+{
+    CALL(RegSetDword); gstr(path); gstr(name); gl(v); return (long)gcall();
+}
+DWORD GuiRegGetDword(const char *path, const char *name, DWORD def)
+{
+    CALL(RegGetDword); gstr(path); gstr(name); gl(def); return gcall();
+}
 short GuiChangeDisplay(WORD colors, WORD cx, WORD cy)
 {
     CALL(ChangeDisplay); gw(colors); gw(cx); gw(cy); return (short)RW();

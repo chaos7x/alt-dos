@@ -409,7 +409,7 @@ Doppelklick, Eingabe oder Menü „Einstellungen“ öffnet einen Bereich:
 | Bereich | Wirkung | Ablage |
 |---|---|---|
 | Farben | sechs Schemata, sofort (SetSysColors) | WIN.INI `[colors]` wie Windows 3.1 („R G B“) |
-| Anzeige | Farben und Bildschirmbereich, sofort (ChangeDisplay), siehe unten | SYSTEM.INI `[display]` BitsPerPixel, width, height |
+| Anzeige | Farben und Bildschirmbereich, sofort (ChangeDisplay), siehe unten | Registry wie NT: `HKEY_LOCAL_MACHINE\System\CurrentControlSet\Services\VESA\Device0`, `DefaultSettings.BitsPerPel`/`XResolution`/`YResolution` |
 | Maus | Doppelklickgeschwindigkeit, Tasten tauschen | `[windows]` DoubleClickSpeed, SwapMouseButtons |
 | Tastatur | Verzögerung, Wiederholrate (FAPI KbdRate, gleich zu spüren, Feld zum Probieren) | `[windows]` KeyboardDelay 0–3, KeyboardSpeed 0–31 |
 | Datum/Uhrzeit | DosSetDateTime, Eingabe im Format des Landes | – |
@@ -882,3 +882,30 @@ danach unverändert. 86Box 386DX/40 16 MB: Cirrus GD5434 (VBE 1.0, 5-6-5)
 und ET4000/W32i (VBE 1.2) je 800×600 High Color mit richtigen Farben.
 Nebenbei gesehen (älter, auch mit 16 Farben): Solitär zeichnet die roten
 Karo-/Herz-Symbole der Zahlkarten schwarz.
+
+### Ablage in der Registry (04.12.2026)
+
+Frage des Nutzers, ob Windows Auflösung und Farbtiefe in der Registry
+hält: Windows 3.1 in SYSTEM.INI (`display.drv`, Auflösung je Treiber),
+Windows 95/98 unter `HKEY_CURRENT_CONFIG\Display\Settings`
+(`Resolution`, `BitsPerPixel`), NT 3.51 bis 2000 unter
+`HKLM\SYSTEM\CurrentControlSet\Services\<Treiber>\Device0` mit
+`DefaultSettings.XResolution`/`YResolution`/`BitsPerPel`/`VRefresh`
+(2000 zusätzlich unter `Control\Video\{GUID}`). Entscheidung des Nutzers:
+schon jetzt in die Registry, das macht 7.0 einfacher. Ablage daher wie NT
+unter `HKEY_LOCAL_MACHINE\System\CurrentControlSet\Services\VESA\
+Device0` als REG_DWORD (`BitsPerPel` 4/8/16).
+
+reg.c hat dafür einen zweiten Hauptschlüssel HKEY_LOCAL_MACHINE (innen
+war der Baum schon wie bei Windows 95/NT) und die Kernaufrufe
+`RegGetDword`/`RegSetDword(Pfad, Name, Wert)` mit vollem Pfad ab `HKEY_` –
+für GUI.EXE und eigene FX-Programme (`GuiRegGetDword`/`GuiRegSetDword`);
+Win16-Programme sehen weiter nur HKEY_CLASSES_ROOT wie unter Windows 3.1.
+GUI.EXE liest beim Start die Registry; fehlt dort etwas, SYSTEM.INI
+`[display]` (erste Fassung) und übernimmt es einmal in die Registry.
+CONTROL schreibt nur noch in die Registry. Dabei behoben: der Wert lag
+für v_set als Zeiger auf dem Stapel – GUI.EXE ist mit `-zu` gebaut
+(SS ≠ DS), aus gdi_init kam so Unsinn an; jetzt eine statische Kopie.
+Geprüft in QEMU: Wechsel im Dialog -> ATREG.REG mit den drei Werten,
+Neustart der GUI in High Color aus der Registry; alte SYSTEM.INI mit
+800×600 High Color -> Start so und Übernahme in ATREG.REG.

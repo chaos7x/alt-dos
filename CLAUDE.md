@@ -2702,7 +2702,11 @@ unlesbare FAT 1), der Rest war schon gelöst oder passte nicht.
   unsichtbare Wurzel, Hauptschlüssel, je Schlüssel benannte typisierte
   Werte (`struct rv`), ATREG.REG als REGEDIT4 (liest auch 3.1); nach außen
   nur Windows 3.1. Volle Win32-Registrierung (HKLM/HKCU, Ex-Aufrufe,
-  eigener Dienst) erst mit 7.0, Plan in `docs/GUI-WIN16.md`. Dazu AccessResource und Ressourcen über 64 KB (TYPELIB liest
+  eigener Dienst) erst mit 7.0, Plan in `docs/GUI-WIN16.md`. Seit
+  04.12.2026 (Entscheidung des Nutzers: „macht es später einfacher“)
+  legen GUI.EXE und eigene Programme ihre Einstellungen schon unter
+  HKEY_LOCAL_MACHINE ab (RegGetDword/RegSetDword, voller Pfad), z. B. die
+  Anzeige wie NT unter `...\Services\VESA\Device0` `DefaultSettings.*`. Dazu AccessResource und Ressourcen über 64 KB (TYPELIB liest
   die 190-KB-Typbibliothek der .OLB so). Excel registriert seine
   Typbibliothek, VBA startet (MMSYSTEM timeSetEvent, gefunden mit
   `GUITRACEDLL=VBA`), Menütabelle 128 statt 32, Klasse COMBOLBOX – Excel zeigt

@@ -719,8 +719,10 @@ static void a_schr(void)
    (Grafikkarte und Modi). 256 Farben und High Color (16 Bit je Punkt) gehen
    ueber VESA (Modi, die die Karte meldet); 16 Farben nur 640x480 (VGA).
    Uebernehmen stellt sofort um, danach 15 s Zeit zum Bestaetigen, sonst
-   zurueck. Ablage: SYSTEM.INI [display] BitsPerPixel/width/height (GUI.EXE
-   liest sie beim Start). Farben: 0 = 16, 1 = 256, 2 = High Color. */
+   zurueck. Ablage wie Windows NT in der Registry: HKEY_LOCAL_MACHINE\System\
+   CurrentControlSet\Services\VESA\Device0, DefaultSettings.BitsPerPel/
+   XResolution/YResolution (GUI.EXE liest sie beim Start, SYSTEM.INI
+   [display] nur noch als Rueckfall). Farben: 0 = 16, 1 = 256, 2 = HC. */
 #define NRES 8
 static WORD r_w[NRES], r_h[NRES];
 static BYTE r_f[NRES];                   /* Bit 1: 256 Farben, Bit 2: High Color */
@@ -729,6 +731,9 @@ static short o_res, o_col;               /* gilt gerade                     */
 static BYTE c_has[3], c_n, c_idx[3];     /* Farben in der Klappliste        */
 static const char *const col_name[3] = { "16 Farben", "256 Farben", "High Color (16 Bit)" };
 static short wait_s;
+/* Ablage wie Windows NT: DefaultSettings.* unter dem Dienst des Treibers */
+static const char k_dev[] =
+    "HKEY_LOCAL_MACHINE\\System\\CurrentControlSet\\Services\\VESA\\Device0";
 static struct fapi_vesamode vm;
 /* a * b / c ohne Bibliothek (Ergebnis < 65536) und a * b als DWORD */
 WORD muldiv(WORD a, WORD b, WORD c);
@@ -959,12 +964,9 @@ static short anz_apply(HWND h)
     }
     o_res = a_res;
     o_col = a_col;
-    GuiWriteProfile("SYSTEM.INI", "display", "BitsPerPixel",
-                    a_col == 2 ? "16" : a_col ? "8" : "4");
-    num(tmp, r_w[a_res]);
-    GuiWriteProfile("SYSTEM.INI", "display", "width", tmp);
-    num(tmp, r_h[a_res]);
-    GuiWriteProfile("SYSTEM.INI", "display", "height", tmp);
+    GuiRegSetDword(k_dev, "DefaultSettings.BitsPerPel", a_col == 2 ? 16 : a_col ? 8 : 4);
+    GuiRegSetDword(k_dev, "DefaultSettings.XResolution", r_w[a_res]);
+    GuiRegSetDword(k_dev, "DefaultSettings.YResolution", r_h[a_res]);
     return 1;
 }
 
