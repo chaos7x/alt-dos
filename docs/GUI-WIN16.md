@@ -955,8 +955,10 @@ ohne sie. (2) WM_CHAR/WM_SYSCHAR entstehen erst in `TranslateMessage`
 (vorn in die Schlange, vor WM_KEYUP), wie Windows – Word ruft es für
 eigene Kürzel nicht auf; vorher ersetzte z. B. Strg+Umschalt+F (Fett) die
 Markierung durch das Zeichen 06h. FX-Programme und Fenster der GUI
-bekommen das Zeichen weiter sofort. (3) `\b` in Menütexten (Word:
-„\t\bStrg+N“) wird nicht als Zeichen gezeichnet. Geprüft QEMU: Word
+bekommen das Zeichen weiter sofort. (3) `\b` (08h) in Menütexten ist wie in
+Win16 ein Trenner „Rest rechtsbündig“ (Word: „Neu...\bStrg+N“) – beim
+Messen und Zeichnen wie der Tab, der Text bleibt für GetMenuString
+unverändert (Word liest ihn zurück und setzt ihn neu). Geprüft QEMU: Word
 markiert mit Umschalt+Pfeil, Strg+Umschalt+F/Strg+Umschalt+S, Tippen;
 Notepad 3.1 Tippen mit Umlaut, Öffnen-Dialog.
 Excel 5 läuft mit demselben Stand bis zum leeren Arbeitsblatt („Mappe1“,

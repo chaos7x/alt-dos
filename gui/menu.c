@@ -20,6 +20,10 @@
 #define NMENU   (MPERSEG * MSEGS)       /* Excel 5 braucht ueber 32       */
 #define NMI     32
 #define MTXT    40
+/* Trenner zum Kuerzel: Tab oder \b (08h, Win16 "Rest rechtsbuendig" -
+   Word 6 schreibt "Neu...\bStrg+N"); der Text bleibt fuer
+   GetMenuString unveraendert */
+#define ISSEP(c) ((c) == '\t' || (c) == 0x08)
 struct mitem { WORD flags, id; char text[MTXT]; };
 struct menu { BYTE used, n; short task; struct mitem it[NMI]; };
 static struct menu FAR *mts[MSEGS];
@@ -102,18 +106,8 @@ static void iset(struct mitem FAR *it, WORD fl, WORD id, LPCSTR s)
     it->flags = fl;
     it->id = id;
     it->text[0] = 0;
-    if (!(fl & (MF_SEPARATOR | MF_BITMAP | MF_OWNERDRAW)) && s && SELOF(s)) {
-        /* \b (08h) heisst in Win16-Menues "rechtsbuendig" (Word 6 schreibt
-           "\t\bStrg+N") - nicht als Zeichen uebernehmen */
-        char FAR *d = it->text;
-        short n = 0;
-        while (*s && n < MTXT - 1) {
-            if (*s != 0x08)
-                d[n++] = *s;
-            s++;
-        }
-        d[n] = 0;
-    }
+    if (!(fl & (MF_SEPARATOR | MF_BITMAP | MF_OWNERDRAW)) && s && SELOF(s))
+        fstrncpy(it->text, s, MTXT);
     if (!(fl & MF_POPUP) && !it->text[0] && !(fl & (MF_BITMAP | MF_OWNERDRAW)))
         it->flags |= MF_SEPARATOR;
 }
@@ -322,7 +316,7 @@ BOOL API HiliteMenuItem(HWND w, HMENU h, WORD id, WORD fl)
 static WORD tlen(LPCSTR s, int left)             /* Zeichen ohne '&'      */
 {
     WORD n = 0;
-    for (; *s && !(left && *s == '\t'); s++)
+    for (; *s && !(left && ISSEP(*s)); s++)
         if (*s != '&' || s[1] == '&')
             n++;
         else if (s[1] == '&')
@@ -336,7 +330,7 @@ static void mtext(HDC dc, short x, short y, LPCSTR s, BYTE fg, int left)
     static char b[MTXT];
     WORD n = 0;
     short ul = -1;
-    for (; *s && !(left && *s == '\t') && n < MTXT; s++) {
+    for (; *s && !(left && ISSEP(*s)) && n < MTXT; s++) {
         if (*s == '&' && s[1] && s[1] != '&') {
             ul = n;
             continue;
@@ -448,9 +442,11 @@ static void pop_size(HMENU h, short FAR *cx, short FAR *cy)
     for (k = 0; m && k < m->n; k++) {
         LPCSTR s = m->it[k].text, t = s;
         short a = tlen(s, 1), b = 0;
-        while (*t && *t != '\t')
+        while (*t && !ISSEP(*t))
             t++;
-        if (*t == '\t')
+        while (ISSEP(*t) && ISSEP(t[1]))
+            t++;
+        if (ISSEP(*t))
             b = fstrlen(t + 1);
         if (a > lw) lw = a;
         if (b > rw) rw = b;
@@ -510,9 +506,11 @@ LONG FAR PASCAL menu_pop_proc(HWND h, WORD msg, WORD wp, DWORD lp)
                         dc_rawfill(dc, cx + 3 + i, cy + 1 - i, cx + 5 + i, cy + 3 - i, fg);
                 }
                 mtext(dc, x + 20, y + 1, t, fg, 1);
-                while (*t && *t != '\t')
+                while (*t && !ISSEP(*t))
                     t++;
-                if (*t == '\t') {
+                while (ISSEP(*t) && ISSEP(t[1]))
+                    t++;
+                if (ISSEP(*t)) {
                     short n = fstrlen(t + 1);
                     dc_rawtext(dc, w->cr.right - 10 - n * FONT_W, y + 1, t + 1, n, fg);
                 }
