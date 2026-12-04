@@ -1047,6 +1047,47 @@ meisten, je 4 Zeilen ein Punkt, Zeichen entsprechend breiter). Die
 verwirklichte Schrift trägt das als eigenes Merkmal (`ital`), tt_realize
 bekommt es in Bit 1. Geprüft QEMU, Word 6: Courier 10 Pitch (Type 1),
 Inter (CFF), Arsenal SC (TrueType), MS Sans Serif (Raster).
+
+### TrueType-Hinting (04.12.2026)
+
+Frage des Nutzers nach den Grenzen der Schriften („kann man das fixen?“);
+die Patente auf den Bytecode-Interpreter sind um 2010 abgelaufen.
+`gui/ttint.c`, eigene Umsetzung nach der TrueType-Spezifikation (Apple
+TrueType Reference Manual, Microsoft OpenType „TrueType instructions“).
+Verhalten wie der Rasterer von Windows 3.1: GETINFO meldet Version 3,
+zwei Phantompunkte (Ursprung, Vorschub), schwarzweiß. Wo Spezifikation
+und Windows auseinandergehen, nach dem, was FreeType für den Modus v35
+dokumentiert (nur nachgelesen).
+- **Einrichten** (`tt_hint` in ttf.c beim Anfordern einer TrueType-Schrift):
+  eigenes Segment je verwirklichter Schrift mit Kopf (Grafikzustand,
+  Ausführung, Aufrufstapel 32), FDEF/IDEF-Tabellen, Speicher, CVT (26.6),
+  Stapel, Zwielichtzone (plus Abzug nach `prep`, vor jeder Glyphe
+  zurückgeholt), Glyphenzone (x/y Original und aktuell als long, Merker
+  berührt/auf der Kurve), `fpgm`, `prep`, Breiten aus `hdmx` für die
+  Zeichen 32..255. CVT skalieren, `fpgm` und `prep` ausführen. Scheitert
+  etwas oder passt es nicht in 64 KB, bleibt die Schrift ungehintet.
+- **Glyphe** (`add_simple`): Punkte in Schrifteinheiten → 26.6, Befehle
+  der Glyphe ausführen, Ursprung auf den gerundeten Phantompunkt pp1,
+  Vorschub aus `hdmx` oder gehintetem pp2. Zusammengesetzte Glyphen:
+  jede Komponente wird mit ihren eigenen Befehlen gehintet, der Versatz
+  mit ROUND_XY_TO_GRID aufs Raster gelegt; die Befehle der
+  zusammengesetzten Glyphe selbst laufen nicht (offen).
+- **Befehle**: alle der Spezifikation außer Schräglage/Graustufen
+  (SANGW, AA, SCANCTRL/SCANTYPE werden geschluckt): Vektoren (auch
+  schräg, SDPVTL), Runden (alle Arten, SROUND/S45ROUND), MDAP/MIAP/MDRP/
+  MIRP mit Cut-in, Mindestabstand, Single Width, Auto-Flip; IP, IUP,
+  SHP/SHC/SHZ/SHPIX, ALIGNRP/ALIGNPTS, ISECT, DELTAP/DELTAC, Funktionen
+  und LOOPCALL, IF/ELSE, Sprünge, Speicher, Arithmetik (MulDiv mit
+  64-Bit-Zwischenwert aus 16-Bit-Teilen, DIV abgeschnitten).
+- **Geprüft** gegen FreeType im Modus v35 (`/tmp/claude-0/tti`: `ttint.c`
+  auf dem Rechner übersetzt, `ftpts` liefert FreeTypes gehintete Punkte):
+  Arial von der Windows-3.1-CD, a–z, A–Z, 0–9 bei 9–24 Pixeln – alle
+  Vorschübe gleich, alle Punkte innerhalb 3/64 Pixel (Rest: FreeType
+  rechnet IUP/IP mit den ungerundeten Originalkoordinaten). Gefunden
+  dabei: MD mit vertauschten Punkten (W/w völlig verzerrt), Funktionsende
+  ohne ENDF. In QEMU mit Word 6: Arial, Times New Roman, Courier New von
+  der CD mit und ohne Hinting nebeneinander – gleichmäßige Stämme;
+  Notepad unverändert.
 Excel 5 läuft mit demselben Stand bis zum leeren Arbeitsblatt („Mappe1“,
 Gitter, Blattregister, Arial 10, „Bereit“; QEMU) – Startbild-Salat,
 Warnung in der Statuszeile und AX=45BFh sind weg (Handle-Kopie und

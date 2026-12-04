@@ -15,6 +15,7 @@
 #include "gui.h"
 #include "ttf.h"
 #include "t1.h"
+#include "ttint.h"
 
 WORD  API _lopen(LPCSTR name, WORD mode);
 WORD  API _lcreat(LPCSTR name, WORD attr);
@@ -75,6 +76,8 @@ static struct rfont rf[NRF];
 #define GBASE(r)     (IS_RASTER(r) ? RS_GBASE(r) : GC_HEAD)
 static WORD rf_clock;
 static BYTE rq_ital;            /* tt_realize: kursiv nachbilden        */
+static BYTE ti_rxy;             /* Komponente: Versatz aufs Raster      */
+static short ti_adv;            /* gehinteter Vorschub (26.6), -1 keiner */
 
 /* Arbeitsspeicher fuer einen Umriss (ein Segment) */
 #define NPT     1200
@@ -933,7 +936,8 @@ static int rf_slot(void)
     if (rf[old].used && rf[old].sel)
         seg_del(rf[old].sel);
     if (rf[old].used && rf[old].xsel) {
-        t1_free(rf[old].xsel);
+        if (rf[old].kind)
+            t1_free(rf[old].xsel);
         seg_del(rf[old].xsel);
     }
     fmemset((void FAR *)&rf[old], 0, sizeof(rf[old]));
@@ -1149,6 +1153,48 @@ static int t1_realize(int face, short lfh, BYTE bold)
     return i;
 }
 
+/* TrueType-Hinting einrichten (ttint.c): fpgm, prep, cvt, maxp, hdmx.
+   Scheitert etwas, bleibt die Schrift ungehintet (xsel = 0). */
+static void tt_hint(struct rfont *r)
+{
+    DWORD fp, pp, cv, mx, hd, lf = 0, lp = 0, lc = 0, hl;
+    WORD k;
+    if (f_open(r->face))
+        return;
+    fp = tbl("fpgm", &lf); pp = tbl("prep", &lp); cv = tbl("cvt ", &lc);
+    mx = tbl("maxp", 0);
+    if (!mx || lf > 0x4000 || lp > 0x4000 || lc > 0x4000)
+        return;
+    r->xsel = seg_new(0xFFF0u);
+    if (!r->xsel)
+        return;
+    if (ti_layout(r->xsel, fp ? (WORD)lf : 0, pp ? (WORD)lp : 0, cv ? (WORD)(lc / 2) : 0,
+                  f_rd16(mx + 6), f_rd16(mx + 16), f_rd16(mx + 18), f_rd16(mx + 20),
+                  f_rd16(mx + 22), f_rd16(mx + 24)) ||
+        (fp && lf && f_rd(fp, ti_fpgm(r->xsel), (WORD)lf)) ||
+        (pp && lp && f_rd(pp, ti_prep(r->xsel), (WORD)lp)) ||
+        (cv && lc && f_rd(cv, ti_cvtraw(r->xsel), (WORD)lc)) ||
+        ti_init(r->xsel, r->ppem, r->upem)) {
+        seg_del(r->xsel);
+        r->xsel = 0;
+        return;
+    }
+    if ((hd = tbl("hdmx", &hl)) != 0 && f_rd16(hd) == 0) {  /* Breiten   */
+        WORD nr = f_rd16(hd + 2), i;
+        DWORD rs = (DWORD)f_rd16(hd + 4) << 16 | f_rd16(hd + 6), rec = hd + 8;
+        BYTE FAR *w = ti_hdmx(r->xsel);
+        for (i = 0; i < nr && rs; i++, rec += rs) {
+            static BYTE pb[2];
+            if (f_rd(rec, (void FAR *)pb, 2) || pb[0] != r->ppem)
+                continue;
+            for (k = 0; k < 224; k++)
+                if (r->gid[k] && !f_rd(rec + 2 + r->gid[k], (void FAR *)pb, 1))
+                    w[k] = pb[0];
+            break;
+        }
+    }
+}
+
 /* Pixelgroesse aus lfHeight: > 0 Zellenhoehe, < 0 Zeichenhoehe (em) */
 int tt_realize(int face, short lfh, BYTE bold)
 {
@@ -1194,6 +1240,8 @@ int tt_realize(int face, short lfh, BYTE bold)
     r->sel = seg_new(0xC000u);
     if (!r->sel)
         return -1;
+    if (!FC(face)->t1)                          /* TrueType: Hinting     */
+        tt_hint(r);
     if (FC(face)->t1 == 2) {                    /* CFF-Umrisse laden     */
         DWORD co;
         r->kind = 2;
@@ -1268,6 +1316,7 @@ static int add_simple(struct rfont *r, WORD g, short dx, short dy, WORD FAR *nc)
                 WORD rl = len - o > 256 ? 256 : len - o, k;
                 for (k = 0; k < rl; k++)
                     rest[k] = b[o + k];
+                ti_rxy = (BYTE)((f & 4) != 0);  /* ROUND_XY_TO_GRID      */
                 if (add_simple(r, cg, dx + a1, dy + a2, nc) < 0)
                     return -1;
                 for (k = 0; k < rl; k++)
@@ -1276,6 +1325,7 @@ static int add_simple(struct rfont *r, WORD g, short dx, short dy, WORD FAR *nc)
                 o = 0;
             }
         } while ((f & 0x20) && ++depth < 16 && o + 4 <= len);
+        ti_adv = -1;                            /* Vorschub linear/hdmx  */
         return 0;
     }
     if (*nc + nct > 255)
@@ -1311,6 +1361,29 @@ static int add_simple(struct rfont *r, WORD g, short dx, short dy, WORD FAR *nc)
         else if (!(fl & 32)) { v += (short)be16(b + p); p += 2; }
         PY(base + i) = v;
     }
+    if (!r->kind && r->xsel && n) {             /* TrueType-Hinting      */
+        WORD FAR *re = (WORD FAR *)MKFP(ws, W_ROW);     /* Konturenden ab 0 */
+        WORD hi = g < r->nhm ? g : r->nhm - 1, adu;
+        short lsb, a26, sx, sy;
+        long t;
+        for (i = 0; i < nct; i++)
+            re[i] = be16(b + 10 + i * 2);
+        adu = f_rd16(r->o_hmtx + (DWORD)hi * 4);
+        lsb = (short)(g < r->nhm ? f_rd16(r->o_hmtx + (DWORD)g * 4 + 2) :
+                      f_rd16(r->o_hmtx + (DWORD)r->nhm * 4 + (DWORD)(g - r->nhm) * 2));
+        ti_glyph(r->xsel, &PX(base), &PY(base), &PFL(base), n, re, nct,
+                 b + 12 + nct * 2, ninst, lsb, adu, (short)be16(b + 2), (short FAR *)&a26);
+        t = (long)dx * r->ppem * 64;            /* Versatz der Komponente */
+        sx = (short)((t >= 0 ? t + r->upem / 2 : t - r->upem / 2) / (long)r->upem);
+        t = (long)dy * r->ppem * 64;
+        sy = (short)((t >= 0 ? t + r->upem / 2 : t - r->upem / 2) / (long)r->upem);
+        if (ti_rxy) { sx = (sx + 32) & ~63; sy = (sy + 32) & ~63; }
+        for (i = 0; i < n; i++) {               /* y nach unten          */
+            PX(base + i) += sx;
+            PY(base + i) = -(PY(base + i) + sy);
+        }
+        ti_adv = a26;
+    } else
     for (i = 0; i < n; i++) {                   /* 26.6, y nach unten    */
         long x = (long)(PX(base + i) + dx) * r->ppem * 64, y = (long)(PY(base + i) + dy) * r->ppem * 64;
         PX(base + i) = (short)((x >= 0 ? x + r->upem / 2 : x - r->upem / 2) / (long)r->upem);
@@ -1519,8 +1592,16 @@ const BYTE FAR *tt_glyph(int ri, BYTE ch, const struct ttg FAR * FAR *gout)
     adv = f_rd16(r->o_hmtx + (DWORD)(gid < r->nhm ? gid : r->nhm - 1) * 4);
     adv = (WORD)scl(r, (short)adv) + r->bold;
     npt = 0;
+    ti_adv = -1; ti_rxy = 0;
     if (gid && add_simple(r, gid, 0, 0, &nc) < 0)
         nc = 0;
+    if (r->xsel) {                              /* gehintet: hdmx/pp2    */
+        BYTE hw = ti_hdmx(r->xsel)[c];
+        if (hw)
+            adv = hw + r->bold;
+        else if (ti_adv >= 0)
+            adv = ((ti_adv + 32) >> 6) + r->bold;
+    }
     if (nc && r->ital)                          /* kursiv: scheren       */
         for (i = 0; i < npt; i++)
             PX(i) += (short)(((long)-PY(i) * 54) >> 8);
