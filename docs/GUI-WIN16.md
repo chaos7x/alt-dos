@@ -979,6 +979,26 @@ Dateien ohne Tabelle `glyf` (CFF, Kennung „OTTO“) weist `add_ttf` vorerst
 ab. AddFontResource nimmt jetzt auch .FON. Geprüft QEMU: Word listet eine
 OpenType-Datei mit TrueType-Umrissen (Arsenal SC) und zeichnet Text darin,
 Inter (CFF) erscheint nicht.
+Type 1 wie ATM (04.12.2026): `gui/t1.c`, eigene Umsetzung nach „Adobe Type 1
+Font Format“. Gesucht wird in den Schriftverzeichnissen, in `X:\PSFONTS`
+(Ablage von ATM) und über `ATM.INI` `[Fonts]` (Name=PFM,PFB). Liest `.PFB`
+(Abschnitte 80h) und `.PFA` (Hex), entschlüsselt eexec (55665) und die
+Zeichenbefehle (4330, lenIV). Name und Stil kommen aus der `.PFM` daneben
+bzw. in `PFM\`, sonst aus FamilyName/Weight/ItalicAngle. Beim Anfordern
+landen Unterprogramme und die Zeichenbefehle der Zeichen 32..255 (über
+Glyphennamen nach Windows-ANSI, Symbolschriften nach ihrer eigenen
+Kodierung) entschlüsselt in einem eigenen Segment je Schrift. Der Deuter
+kennt hsbw/sbw, Strecken, Kurven, Unterprogramme, Flex (OtherSubrs 0–2)
+und seac (Akzente). Hinweise werden übergangen. Kubische Kurven werden
+als Strecken an den Rasterer von ttf.c gegeben (`tt_edge`). EnumFonts
+meldet Type-1-Familien ohne TrueType-Merker. Grenzen: höchstens 64 KB
+Zeichenbefehle je Schrift, kein Hinting, Kursiv/Fett nur aus vorhandenen
+Dateien bzw. Fett durch Verbreitern. Dabei behoben: ein von Word nicht
+übersetztes Kürzel (Strg+Umschalt+F) ließ seinen Eintrag im Zeichenring
+stehen, das nächste F bekam dessen Steuerzeichen. Geprüft QEMU: Word mit
+Bitstream Charter (Normal, Bold) und Courier 10 Pitch (Type 1 aus Xorg,
+nur im Scratchpad) – Text mit Ä, Fett, 12 und 24 Punkt; Notepad
+unverändert. Ungeprüft: `.PFM`, `ATM.INI`, `.PFA`.
 Excel 5 läuft mit demselben Stand bis zum leeren Arbeitsblatt („Mappe1“,
 Gitter, Blattregister, Arial 10, „Bereit“; QEMU) – Startbild-Salat,
 Warnung in der Statuszeile und AX=45BFh sind weg (Handle-Kopie und

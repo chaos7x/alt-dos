@@ -14,6 +14,7 @@
  */
 #include "gui.h"
 #include "ttf.h"
+#include "t1.h"
 
 WORD  API _lopen(LPCSTR name, WORD mode);
 WORD  API _lcreat(LPCSTR name, WORD attr);
@@ -34,6 +35,9 @@ struct face {
     BYTE  pitch;                /* 1 = feste Breite (post isFixedPitch) */
     BYTE  raster;               /* 1 = Rasterschrift (.FON)             */
     WORD  wgt;                  /* .FON: dfWeight der Groessen          */
+    BYTE  t1;                   /* 1 = Type 1 (.PFB/.PFA, gui/t1.c)     */
+    WORD  upem;                 /* Type 1: 1/FontMatrix                 */
+    short ya, yd;               /* Type 1: FontBBox oben, unten         */
 };
 static WORD fc_sel;             /* Segment: struct face[NFACE]          */
 static BYTE fc_n, fc_done;
@@ -45,6 +49,8 @@ static BYTE fc_n, fc_done;
 #define GC_HEAD (NCH * sizeof(struct ttg))
 struct rfont {
     BYTE  used, face, bold;     /* bold: nachgebildet                    */
+    BYTE  kind;                 /* 0 TrueType/Raster, 1 Type 1           */
+    WORD  xsel;                 /* Type 1: Zeichenbefehle (t1.c)         */
     WORD  ppem, sel, top;       /* Glyphensegment, erstes freies Byte    */
     WORD  stamp;
     struct ttm m;
@@ -332,6 +338,38 @@ static void add_fon(LPCSTR path)
     fon_close();
 }
 
+/* Type 1: .PFB/.PFA (pfm: zugehoerige .PFM oder 0 = daneben suchen) */
+#define T1I     ((struct t1info FAR *)MKFP(ws, W_ROW + 4096))
+static int add_t1(LPCSTR pfb, LPCSTR pfm)
+{
+    struct face FAR *f;
+    struct t1info FAR *fi = T1I;
+    WORD i;
+    if (fc_n >= NFACE || fstrlen(pfb) > 63)
+        return -1;
+    for (i = 0; i < fc_n; i++)
+        if (!fstricmp(FC(i)->path, pfb))
+            return FC(i)->fam[0] ? i : -1;
+    if (t1_face(pfb, pfm, fi, (BYTE FAR *)MKFP(ws, W_BUF)))
+        return -1;
+    f = FC(fc_n);
+    fmemset((void FAR *)f, 0, sizeof(*f));
+    fstrncpy(f->path, pfb, sizeof(f->path));
+    fstrncpy(f->fam, fi->fam, sizeof(f->fam));
+    f->style = fi->style & 3;
+    f->pitch = fi->pitch;
+    f->sym = fi->sym;
+    f->t1 = 1;
+    f->upem = fi->upem;
+    f->ya = fi->bbox[3];
+    f->yd = fi->bbox[1];
+    return fc_n++;
+}
+static int is_t1(LPCSTR n, WORD l)
+{
+    return l > 4 && (!fstricmp(n + l - 4, ".PFB") || !fstricmp(n + l - 4, ".PFA"));
+}
+
 static void scan_dir(LPCSTR dir)
 {
     static struct fapi_dirent e;
@@ -346,12 +384,14 @@ static void scan_dir(LPCSTR dir)
             break;
         x = fstrlen(e.name);
         if (x < 5 || (e.attr & 0x10) || n + x + 2 > 63 ||
-            (!is_ttx(e.name, x) && fstricmp(e.name + x - 4, ".FON")))
+            (!is_ttx(e.name, x) && !is_t1(e.name, x) && fstricmp(e.name + x - 4, ".FON")))
             continue;
         pat[n] = '\\';
         fstrncpy(pat + n + 1, e.name, 62 - n);
         if (!fstricmp(e.name + x - 4, ".FON"))
             add_fon(pat);
+        else if (is_t1(e.name, x))
+            add_t1(pat, 0);
         else
             add_ttf(pat);
         pat[n] = 0;
@@ -432,6 +472,8 @@ static int add_res(LPCSTR path)
     int r;
     if (is_ttx(path, l))
         r = add_ttf(path);
+    else if (is_t1(path, l))
+        r = add_t1(path, 0);
     else if (l > 4 && !fstricmp(path + l - 4, ".FON")) {
         WORD n0 = fc_n;
         add_fon(path);
@@ -471,6 +513,30 @@ static void scan_ini(void)
     seg_del(seg);
 }
 
+/* ATM.INI [Fonts]: Name=PFM,PFB (Adobe Type Manager) */
+static void scan_atm(LPCSTR ini)
+{
+    WORD seg = seg_new(4096), o, n, c;
+    char FAR *k;
+    if (!seg)
+        return;
+    k = (char FAR *)MKFP(seg, 0);
+    GetPrivateProfileString("Fonts", 0, "", k, 3600, ini);
+    for (o = 0; o < 3600 && k[o]; o += fstrlen(k + o) + 1) {
+        char FAR *v = (char FAR *)MKFP(seg, 3600);
+        GetPrivateProfileString("Fonts", k + o, "", v, 160, ini);
+        for (c = 0; v[c] && v[c] != ','; c++)
+            ;
+        if (!v[c])
+            continue;
+        v[c] = 0;
+        n = fstrlen(v + c + 1);
+        if (is_t1(v + c + 1, n))
+            add_t1(v + c + 1, v);
+    }
+    seg_del(seg);
+}
+
 void tt_scan(void)
 {
     static char d[80];
@@ -487,11 +553,17 @@ void tt_scan(void)
     fstrncpy(d + n, "\\SYSTEM", 10);
     scan_dir(d);
     d[n] = 0;
+    fstrncpy(d + n, "\\ATM.INI", 10);       /* Adobe Type Manager    */
+    scan_atm(d);
+    d[n] = 0;
     scan_dir(d);
     d[1] = ':'; d[2] = 0;
     d[0] = gui_drive();
     fstrncpy(d + 2, "\\DOS\\FONTS", 12);
     scan_dir(d);
+    fstrncpy(d + 2, "\\PSFONTS", 10);        /* Ablage von ATM        */
+    scan_dir(d);
+    f_done();
 }
 
 /* AddFontResource/RemoveFontResource (gdi.c): Name ohne Pfad im
@@ -711,7 +783,7 @@ int tt_fotname(LPCSTR fot, char FAR *out, WORD n)
 
 int tt_nface(void) { tt_scan(); return fc_n; }
 LPCSTR tt_facename(int i) { return i < fc_n ? FC(i)->fam : 0; }
-BYTE tt_facestyle(int i) { return i < fc_n ? FC(i)->style | (FC(i)->pitch << 4) | (FC(i)->sym << 5) | (FC(i)->raster << 6) : 0; }
+BYTE tt_facestyle(int i) { return i < fc_n ? FC(i)->style | (FC(i)->pitch << 4) | (FC(i)->sym << 5) | (FC(i)->raster << 6) | (FC(i)->t1 << 7) : 0; }
 
 /* Gesicht zu Familie und Wunschstil: genau passender Stil zuerst */
 int tt_find(LPCSTR fam, BYTE style)
@@ -852,6 +924,8 @@ static int rf_slot(void)
     }
     if (rf[old].used && rf[old].sel)
         seg_del(rf[old].sel);
+    if (rf[old].used && rf[old].xsel)
+        seg_del(rf[old].xsel);
     fmemset((void FAR *)&rf[old], 0, sizeof(rf[old]));
     return old;
 }
@@ -988,6 +1062,64 @@ static const BYTE FAR *rs_glyph(struct rfont *r, struct ttg FAR *g, BYTE ch)
     return d;
 }
 
+/* Type 1: Groesse wie TrueType (Zelle ueber die FontBBox) */
+static int t1_realize(int face, short lfh, BYTE bold)
+{
+    struct face FAR *f = FC(face);
+    struct t1info FAR *fi = T1I;
+    struct rfont *r;
+    WORD ppem, a = f->ya - f->yd;
+    int i;
+    if (lfh == 0)
+        lfh = -13;
+    if (lfh < 0)
+        ppem = -lfh;
+    else
+        ppem = (WORD)(a ? ((long)lfh * f->upem + a / 2) / a : lfh);
+    if (ppem < 4) ppem = 4;
+    if (ppem > 200) ppem = 200;
+    for (i = 0; i < NRF; i++)
+        if (rf[i].used && rf[i].face == face && rf[i].ppem == ppem && rf[i].bold == bold &&
+            rf[i].kind == 1) {
+            rf[i].stamp = ++rf_clock;
+            return i;
+        }
+    i = rf_slot();
+    r = &rf[i];
+    r->face = (BYTE)face; r->ppem = ppem; r->bold = bold; r->kind = 1;
+    r->upem = f->upem;
+    r->xsel = seg_new(0xFFF0u);
+    r->sel = seg_new(0xC000u);
+    if (!r->xsel || !r->sel ||
+        t1_load(f->path, r->xsel, (WORD FAR *)r->gid, fi, (BYTE FAR *)MKFP(ws, W_BUF))) {
+        if (r->xsel) seg_del(r->xsel);
+        if (r->sel) seg_del(r->sel);
+        r->xsel = r->sel = 0;
+        return -1;
+    }
+    t1_setglyphs(r->xsel, (const WORD FAR *)r->gid);
+    fmemset(MKFP(r->sel, 0), 0, GC_HEAD);
+    r->top = GC_HEAD;
+    r->m.asc = scl(r, f->ya);
+    r->m.desc = -scl(r, f->yd);
+    if (r->m.desc < 0)
+        r->m.desc = -r->m.desc;
+    r->m.height = r->m.asc + r->m.desc;
+    r->m.intlead = r->m.height - ppem;
+    if (r->m.intlead < 0)
+        r->m.intlead = 0;
+    r->m.extlead = 0;
+    r->m.maxw = scl(r, fi->bbox[2] - fi->bbox[0]) + bold;
+    nedge = 0;                                  /* Breite des x         */
+    r->m.avgw = (short)((t1_glyph(r->xsel, r->gid['x' - 32], ppem, r->upem) + 32) >> 6) + bold;
+    nedge = 0;
+    if (r->m.avgw <= bold)
+        r->m.avgw = ppem / 2;
+    r->used = 1;
+    r->stamp = ++rf_clock;
+    return i;
+}
+
 /* Pixelgroesse aus lfHeight: > 0 Zellenhoehe, < 0 Zeichenhoehe (em) */
 int tt_realize(int face, short lfh, BYTE bold)
 {
@@ -999,6 +1131,8 @@ int tt_realize(int face, short lfh, BYTE bold)
         return -1;
     if (FC(face)->raster)
         return rs_realize(face, lfh, bold);
+    if (FC(face)->t1)
+        return t1_realize(face, lfh, bold);
     if (lfh == 0)
         lfh = -13;                              /* wie 10 Punkt          */
     if (lfh < 0)
@@ -1017,19 +1151,12 @@ int tt_realize(int face, short lfh, BYTE bold)
     if (ppem > 200) ppem = 200;
     for (i = 0; i < NRF; i++)
         if (rf[i].used && rf[i].face == face && rf[i].ppem == ppem && rf[i].bold == bold &&
-            !IS_RASTER(&rf[i])) {
+            !IS_RASTER(&rf[i]) && !rf[i].kind) {
             rf[i].stamp = ++rf_clock;
             return i;
         }
-    for (i = 0; i < NRF; i++) {
-        if (!rf[i].used) { old = i; break; }
-        if (rf[i].stamp < rf[old].stamp)
-            old = i;
-    }
+    old = rf_slot();
     r = &rf[old];
-    if (r->used && r->sel)
-        seg_del(r->sel);
-    fmemset((void FAR *)r, 0, sizeof(*r));
     r->face = (BYTE)face; r->ppem = ppem; r->bold = bold;
     if (rf_load(r, 1))
         return -1;
@@ -1093,7 +1220,7 @@ static int add_simple(struct rfont *r, WORD g, short dx, short dy, WORD FAR *nc)
                 a1 = a2 = 0;
             {
                 /* Puffer wird ueberschrieben: Rest sichern */
-                static BYTE rest[256];
+                BYTE FAR *rest = (BYTE FAR *)MKFP(ws, W_END - 256);  /* Bitmap erst in fill() */
                 WORD rl = len - o > 256 ? 256 : len - o, k;
                 for (k = 0; k < rl; k++)
                     rest[k] = b[o + k];
@@ -1158,6 +1285,7 @@ static void edge(short x0, short y0, short x1, short y1)
     e = ED(nedge++);
     e[0] = x0; e[1] = y0; e[2] = x1; e[3] = y1;
 }
+void tt_edge(short x0, short y0, short x1, short y1) { edge(x0, y0, x1, y1); }
 static void quad(short x0, short y0, short cx, short cy, short x1, short y1)
 {
     short n, i, dx = x1 - x0, dy = y1 - y0, px = x0, py = y0;
@@ -1311,6 +1439,20 @@ const BYTE FAR *tt_glyph(int ri, BYTE ch, const struct ttg FAR * FAR *gout)
         return (const BYTE FAR *)MKFP(r->sel, g->off);
     if (IS_RASTER(r))
         return rs_glyph(r, g, (BYTE)(ch < 32 ? 32 : ch));
+    if (r->kind == 1) {                         /* Type 1 (t1.c)         */
+        nedge = 0;
+        adv = (WORD)((t1_glyph(r->xsel, r->gid[c], r->ppem, r->upem) + 32) >> 6) + r->bold;
+        for (i = 0; i < nedge; i++) {
+            short FAR *e = ED(i);
+            WORD k;
+            for (k = 0; k < 4; k += 2) {
+                if (e[k] < xmin) xmin = e[k];
+                if (e[k] > xmax) xmax = e[k];
+                if (e[k + 1] < ymin) ymin = e[k + 1];
+                if (e[k + 1] > ymax) ymax = e[k + 1];
+            }
+        }
+    } else {
     if (f_open(r->face))
         return 0;
     gid = r->gid[c];
@@ -1329,6 +1471,7 @@ const BYTE FAR *tt_glyph(int ri, BYTE ch, const struct ttg FAR * FAR *gout)
         if (PX(i) > xmax) xmax = PX(i);
         if (PY(i) < ymin) ymin = PY(i);
         if (PY(i) > ymax) ymax = PY(i);
+    }
     }
     g->adv = (BYTE)(adv > 255 ? 255 : adv);
     g->ok = 1;

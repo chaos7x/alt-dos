@@ -1713,6 +1713,9 @@ static void key_char(HWND h, WORD m, BYTE ch, DWORD lp)
         post_msg(h, m, ch, lp);
         return;
     }
+    for (t = 0; t < NPCH; t++)          /* nicht uebersetzte Taste davor */
+        if (pch[t].h == h && pch[t].scn == (BYTE)(lp >> 16))   /* verfaellt */
+            pch[t].h = 0;
     pch[pch_n].h = h;
     pch[pch_n].scn = (BYTE)(lp >> 16);
     pch[pch_n].ch = ch;

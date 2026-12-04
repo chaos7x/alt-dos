@@ -337,7 +337,7 @@ short API EnumFonts(HDC h, LPCSTR face, DWORD proc, DWORD data)
         r = (short)call16((void FAR *)proc,
                           cur_task >= 0 ? wt[cur_task].hinst : 0, 7, ef_w);
     }
-    /* TrueType-Familien (gui/ttf.c), jede einmal */
+    /* TrueType- und Type-1-Familien (gui/ttf.c, t1.c), jede einmal */
     for (i = 0; (short)i < tt_nface() && r; i++) {
         LPCSTR fam = tt_facename(i);
         BYTE st = tt_facestyle(i), pf;
@@ -362,11 +362,11 @@ short API EnumFonts(HDC h, LPCSTR face, DWORD proc, DWORD data)
         ef_lf[17] = pf;
         fstrncpy((LPSTR)(ef_lf + 18), fam, 32);
         tm_fill(ef_tm);
-        ef_tm[23] = (BYTE)((pf & 0xF0) | ((st & 0x10) ? 0 : 1) | 2 | 4);
+        ef_tm[23] = (BYTE)((pf & 0xF0) | ((st & 0x10) ? 0 : 1) | ((st & 0x80) ? 2 : 2 | 4));
         ef_tm[24] = ef_lf[13];
         ef_w[0] = SELOF((void FAR *)ef_lf); ef_w[1] = OFFOF((void FAR *)ef_lf);
         ef_w[2] = SELOF((void FAR *)ef_tm); ef_w[3] = OFFOF((void FAR *)ef_tm);
-        ef_w[4] = 4;                            /* TRUETYPE_FONTTYPE    */
+        ef_w[4] = (st & 0x80) ? 0 : 4;          /* Type 1: kein TrueType */
         ef_w[5] = HIWORD(data); ef_w[6] = LOWORD(data);
         r = (short)call16((void FAR *)proc,
                           cur_task >= 0 ? wt[cur_task].hinst : 0, 7, ef_w);

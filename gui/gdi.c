@@ -2134,7 +2134,7 @@ void tt_tmfill(int t, BYTE FAR *l, BYTE FAR *tm)
     v[7] = *(short FAR *)(l + 8) ? *(short FAR *)(l + 8) : 400;
     tm[16] = l[10]; tm[17] = l[11]; tm[18] = l[12];
     /* Bit 0 = variable Breite, 2 = Vektor, 4 = TrueType; Familie oben */
-    tm[23] = (BYTE)((l[17] & 0xF0) | ((st & 0x10) ? 0 : 1) | ((st & 0x40) ? 0 : 2 | 4));
+    tm[23] = (BYTE)((l[17] & 0xF0) | ((st & 0x10) ? 0 : 1) | ((st & 0x40) ? 0 : (st & 0x80) ? 2 : 2 | 4));
     tm[24] = (st & 0x20) ? 2 : 0;
 }
 BOOL API GetTextMetrics(HDC h, void FAR *tm)
