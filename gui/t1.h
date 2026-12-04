@@ -40,6 +40,10 @@ struct t1x {                    /* Kopf im Segment einer Schrift        */
     long  sl[16], sh[16];       /* Stiele unten/oben (Einheiten * 64)   */
     long  ho[32], hh[32];       /* Kanten: Pixel 26.6 vorher/nachher    */
     short pcx, pcy, psx, psy;   /* Pixel des Punkts/Starts (Hint-Austausch) */
+    BYTE  sidx[16], sa[16];     /* CFF: Nummer des Stiels, aktiv (hintmask) */
+    short fbl[3][24];           /* CFF: Blue Zones je Font-DICT (CID)   */
+    BYTE  fnbl[3], fnob[3];
+    WORD  fbsc[3];
 };
 #define T1_NSUB  1600             /* Unterprogramme (Type 1)              */
 #define T1_XSIZE (sizeof(struct t1x) + 2 * T1_NSUB + 224 * 24)   /* Kopfsegment */

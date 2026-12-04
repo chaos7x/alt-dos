@@ -43,6 +43,7 @@ struct idf { BYTE op, prog; WORD start, end; };
 #define NCALL   32
 struct tih {
     WORD  ppem, upem;
+    long  scl;                          /* Massstab 16.16 wie FreeType  */
     WORD  o_fdef, o_idef, o_stor, o_cvt, o_stack, o_tw, o_tws, o_gz, o_fpgm, o_prep, o_hdmx;
     WORD  nfdef, nidef, nstor, ncvt, nstack, ntw, ngz, nfpgm, nprep;
     struct gst g, gdef;
@@ -124,12 +125,17 @@ static void zone_set(WORD z, WORD base, WORD n)
    sonst aus den skalierten Originalen */
 static long muldiv(long a, long b, long c);
 static long dproj(long dx, long dy);
+/* Schrifteinheiten -> 26.6 wie FreeType: FT_MulFix mit dem auf 16.16
+   gerundeten Massstab (FT_DivFix(ppem * 64, upem)) - zwei Rundungen; mit
+   einer genauen Rechnung lagen einzelne Punkte 1/64 daneben, und das
+   kann ueber eine spaetere Rundung ein ganzes Pixel werden */
+#define SCL(v)  muldiv((v), C->scl, 0x10000L)
+static BYTE g_raw;
 static long odist(struct zs FAR *a, WORD p, struct zs FAR *b, WORD q)
 {
-    if (a == &C->z[0] || b == &C->z[0])
+    if (a == &C->z[0] || b == &C->z[0] || g_raw)
         return dproj(a->ox[p] - b->ox[q], a->oy[p] - b->oy[q]);
-    return muldiv(dproj((long)a->ux[p] - b->ux[q], (long)a->uy[p] - b->uy[q]),
-                  (long)C->ppem * 64, C->upem);
+    return SCL(dproj((long)a->ux[p] - b->ux[q], (long)a->uy[p] - b->uy[q]));
 }
 
 /* ---- Rechnen ------------------------------------------------------------ */
@@ -183,31 +189,63 @@ static long divt(long a, long b)
     return neg ? -(long)q : (long)q;
 }
 
-static DWORD isqrt(DWORD v)
-{
-    DWORD r = 0, b = 0x40000000UL;
-    while (b > v) b >>= 2;
-    while (b) {
-        if (v >= r + b) { v -= r + b; r = (r >> 1) + b; }
-        else r >>= 1;
-        b >>= 2;
-    }
-    return r;
-}
-
 static long labs_(long v) { return v < 0 ? -v : v; }
 
-/* Vektor (dx, dy) auf Laenge 0x4000 (2.14) */
+/* Vektor (dx, dy) auf Laenge 0x4000 (2.14). Uebernommen aus FreeType
+   2.13.2, src/base/ftcalc.c FT_Vector_NormLen und src/truetype/
+   ttinterp.c Normalize (FreeType Project, Lizenz: FTL oder GPLv2;
+   hier unter der GPLv2) - Laengenschaetzung, Newton-Schritte, 16.16 /
+   4 abgeschnitten: genau so, weil die Ergebnisse von der exakten Laenge
+   um 1 abweichen und das in den Punkten bis 1/64 Pixel ausmacht. Der
+   Nullvektor laesst den Vektor unveraendert (wie FreeType). */
+static WORD msb32(DWORD z)
+{
+    WORD k = 0;
+    while (z >>= 1)
+        k++;
+    return k;
+}
 static void norm(long dx, long dy, short FAR *vx, short FAR *vy)
 {
-    long l;
-    if (!dx && !dy) { *vx = 0x4000; *vy = 0; return; }
-    while (labs_(dx) > 0x7FFF || labs_(dy) > 0x7FFF) { dx /= 2; dy /= 2; }
-    while (labs_(dx) < 0x2000 && labs_(dy) < 0x2000) { dx *= 2; dy *= 2; }
-    l = (long)isqrt((DWORD)(dx * dx + dy * dy));
-    if (!l) { *vx = 0x4000; *vy = 0; return; }
-    *vx = (short)(dx * 0x4000L / l);
-    *vy = (short)(dy * 0x4000L / l);
+    DWORD x, y, u, v, l;
+    long b, z, x_, y_;
+    short sh;
+    int sx = 1, sy = 1;
+    if (!dx && !dy)
+        return;
+    if (dx < 0) { x = (DWORD)-dx; sx = -1; } else x = (DWORD)dx;
+    if (dy < 0) { y = (DWORD)-dy; sy = -1; } else y = (DWORD)dy;
+    if (!x) { *vx = 0; *vy = (short)(sy * 0x4000); return; }
+    if (!y) { *vy = 0; *vx = (short)(sx * 0x4000); return; }
+    l = x > y ? x + (y >> 1) : y + (x >> 1);
+    sh = (short)(31 - msb32(l));
+    sh -= 15 + (l >= (0xAAAAAAAAUL >> sh) ? 1 : 0);
+    if (sh > 0) {
+        x <<= sh; y <<= sh;
+        l = x > y ? x + (y >> 1) : y + (x >> 1);
+    } else {
+        x >>= -sh; y >>= -sh; l >>= -sh;
+    }
+    b = 0x10000L - (long)l;
+    x_ = (long)x; y_ = (long)y;
+    do {
+        u = (DWORD)(x_ + ((x_ * b) >> 16));
+        v = (DWORD)(y_ + ((y_ * b) >> 16));
+        z = -(long)(u * u + v * v) / 0x200;
+        z = z * ((0x10000L + b) >> 8) / 0x10000L;
+        b += z;
+    } while (z > 0);
+    *vx = (short)((sx < 0 ? -(long)u : (long)u) / 4);
+    *vy = (short)((sy < 0 ? -(long)v : (long)v) / 4);
+}
+
+/* Skalarprodukt mit 2.14, gerundet wie FreeType TT_DotFix14 (negative
+   Haelften zur Null) */
+static long dot14(long ax, long ay, long bx, long by)
+{
+    long t = ax * bx + ay * by;
+    t += t < 0 ? 0x1FFF : 0x2000;
+    return t >> 14;
 }
 
 static void fdp(void)
@@ -222,13 +260,13 @@ static long proj(long dx, long dy)
 {
     if (G.pvy == 0 && G.pvx == 0x4000) return dx;
     if (G.pvx == 0 && G.pvy == 0x4000) return dy;
-    return (dx * G.pvx + dy * G.pvy + 0x2000) >> 14;
+    return dot14(dx, dy, G.pvx, G.pvy);
 }
 static long dproj(long dx, long dy)
 {
     if (G.dvy == 0 && G.dvx == 0x4000) return dx;
     if (G.dvx == 0 && G.dvy == 0x4000) return dy;
-    return (dx * G.dvx + dy * G.dvy + 0x2000) >> 14;
+    return dot14(dx, dy, G.dvx, G.dvy);
 }
 
 /* Punkt entlang fv um d (gemessen entlang pv) verschieben */
@@ -387,9 +425,12 @@ static void iup_run(int xd, WORD s, WORD e, WORD t1, WORD t2)
     short FAR *u = xd ? z->ux : z->uy;
     WORD ra = t1, rb = t2, p;           /* Bezugspunkte nach u geordnet */
     long o1, o2, c1, c2, d1, d2, u1, u2;
-    if (u[ra] > u[rb]) { ra = t2; rb = t1; }
-    o1 = o[ra]; o2 = o[rb]; c1 = c[ra]; c2 = c[rb]; u1 = u[ra]; u2 = u[rb];
+#define UV(i) (g_raw ? o[i] : (long)u[i])  /* zusammengesetzt: Original */
+    if (UV(ra) > UV(rb)) { ra = t2; rb = t1; }
+    o1 = o[ra]; o2 = o[rb]; c1 = c[ra]; c2 = c[rb]; u1 = UV(ra); u2 = UV(rb);
     d1 = c1 - o1; d2 = c2 - o2;
+    {
+        long sf = u2 != u1 ? muldiv(c2 - c1, 0x10000L, u2 - u1) : 0;  /* FT_DivFix */
     p = t1;
     for (;;) {
         p = p == e ? s : p + 1;
@@ -398,7 +439,8 @@ static void iup_run(int xd, WORD s, WORD e, WORD t1, WORD t2)
         if (o[p] <= o1) c[p] = o[p] + d1;
         else if (o[p] >= o2) c[p] = o[p] + d2;
         else if (u1 == u2 || c1 == c2) c[p] = c1;
-        else c[p] = c1 + muldiv((long)u[p] - u1, c2 - c1, u2 - u1);
+        else c[p] = c1 + muldiv(UV(p) - u1, sf, 0x10000L);    /* FT_MulFix */
+    }
     }
 }
 static void iup(int xd)
@@ -518,13 +560,16 @@ static int run(BYTE prog, WORD start, WORD end)
                 if (G.swci > 0 && labs_(cvd - G.swv) < G.swci)
                     cvd = cvd >= 0 ? G.swv : -G.swv;
                 if (C->z1 == &C->z[0]) {        /* Zwielicht: anlegen  */
-                    C->z1->ox[p] = C->z0->ox[G.rp0] + muldiv(cvd, G.fvx, 0x4000);
-                    C->z1->oy[p] = C->z0->oy[G.rp0] + muldiv(cvd, G.fvy, 0x4000);
+                    C->z1->ox[p] = C->z0->ox[G.rp0] + dot14(cvd, 0, G.fvx, 0);  /* TT_MulFix14 */
+                    C->z1->oy[p] = C->z0->oy[G.rp0] + dot14(cvd, 0, G.fvy, 0);
                     C->z1->cx[p] = C->z1->ox[p];
                     C->z1->cy[p] = C->z1->oy[p];
                 }
             }
-            od = odist(C->z1, p, C->z0, G.rp0);
+            /* wie FreeType v35: MIRP aus den skalierten Originalen, MDRP
+               aus den Schrifteinheiten */
+            od = mirp ? dproj(C->z1->ox[p] - C->z0->ox[G.rp0], C->z1->oy[p] - C->z0->oy[G.rp0])
+                      : odist(C->z1, p, C->z0, G.rp0);
             cd = proj(C->z1->cx[p] - C->z0->cx[G.rp0], C->z1->cy[p] - C->z0->cy[G.rp0]);
             if (mirp) {
                 if (G.flip && ((od ^ cvd) < 0))
@@ -613,7 +658,9 @@ static int run(BYTE prog, WORD start, WORD end)
             dx = C->z0->cx[b0] - C->z1->cx[a0]; dy = C->z0->cy[b0] - C->z1->cy[a0];
             den = muldiv(dax, -dby, 64) + muldiv(day, dbx, 64);
             num = muldiv(dx, -dby, 64) + muldiv(dy, dbx, 64);
-            if (den) {
+            /* fast parallel (unter etwa 3 Grad): Mitte der Mitten, wie
+               FreeType (tan < 1/19 ueber Kreuz- und Skalarprodukt) */
+            if (19L * labs_(den) > labs_(muldiv(dax, dbx, 64) + muldiv(day, dby, 64))) {
                 C->z2->cx[p] = C->z1->cx[a0] + muldiv(dax, num, den);
                 C->z2->cy[p] = C->z1->cy[a0] + muldiv(day, num, den);
             } else {
@@ -643,7 +690,7 @@ static int run(BYTE prog, WORD start, WORD end)
         case 0x1D: G.cutin = pop(); break;      /* SCVTCI              */
         case 0x1E: G.swci = pop(); break;       /* SSWCI               */
         case 0x1F:                              /* SSW (Schrifteinheiten) */
-            G.swv = muldiv(pop(), (long)C->ppem * 64, C->upem);
+            G.swv = SCL(pop());
             break;
         case 0x20: a = pop(); push(a); push(a); break;    /* DUP       */
         case 0x21: pop(); break;                /* POP                 */
@@ -784,7 +831,7 @@ static int run(BYTE prog, WORD start, WORD end)
             /* wie FreeType v35: ohne Zwielicht Verhaeltnis ganz in
                Schrifteinheiten; Originalbereich 0 -> Punkt bleibt */
             long orr, crr;
-            int tw = C->z0 == &C->z[0] || C->z1 == &C->z[0] || C->z2 == &C->z[0];
+            int tw = C->z0 == &C->z[0] || C->z1 == &C->z[0] || C->z2 == &C->z[0] || g_raw;
             if (!pt_ok(C->z0, G.rp1) || !pt_ok(C->z1, G.rp2)) break;
             orr = tw ? dproj(C->z1->ox[G.rp2] - C->z0->ox[G.rp1], C->z1->oy[G.rp2] - C->z0->oy[G.rp1])
                      : dproj((long)C->z1->ux[G.rp2] - C->z0->ux[G.rp1], (long)C->z1->uy[G.rp2] - C->z0->uy[G.rp1]);
@@ -837,8 +884,8 @@ static int run(BYTE prog, WORD start, WORD end)
             if (n >= C->ncvt || !pt_ok(C->z0, p)) { C->err = 1; break; }
             d = CVT[n];
             if (C->z0 == &C->z[0]) {
-                C->z0->ox[p] = C->z0->cx[p] = muldiv(d, G.fvx, 0x4000);
-                C->z0->oy[p] = C->z0->cy[p] = muldiv(d, G.fvy, 0x4000);
+                C->z0->ox[p] = C->z0->cx[p] = dot14(d, 0, G.fvx, 0);   /* TT_MulFix14 */
+                C->z0->oy[p] = C->z0->cy[p] = dot14(d, 0, G.fvy, 0);
             }
             a = proj(C->z0->cx[p], C->z0->cy[p]);
             if (op & 1) {
@@ -871,7 +918,7 @@ static int run(BYTE prog, WORD start, WORD end)
             break;
         case 0x44: case 0x70: b = pop(); a = pop();   /* WCVTP, WCVTF  */
             if (a < 0 || a >= (long)C->ncvt) { C->err = 1; break; }
-            CVT[(WORD)a] = op == 0x70 ? muldiv(b, (long)C->ppem * 64, C->upem) : b;
+            CVT[(WORD)a] = op == 0x70 ? SCL(b) : b;
             break;
         case 0x45: a = pop();                   /* RCVT                */
             if (a < 0 || a >= (long)C->ncvt) { C->err = 1; break; }
@@ -1043,10 +1090,11 @@ int ti_init(WORD xs, WORD ppem, WORD upem)
     xs0 = xs;
     C->ppem = ppem;
     C->upem = upem;
+    C->scl = muldiv((long)ppem * 64, 0x10000L, upem);
     raw = (BYTE FAR *)MKFP(xs, C->o_gz);
     for (k = 0; k < C->ncvt; k++) {             /* CVT skalieren        */
         short v = (short)((WORD)raw[2 * k] << 8 | raw[2 * k + 1]);
-        CVT[k] = muldiv(v, (long)ppem * 64, upem);
+        CVT[k] = SCL(v);
     }
     zone_set(0, C->o_tw, C->ntw);
     zone_set(1, C->o_gz, C->ngz);
@@ -1078,34 +1126,43 @@ int ti_init(WORD xs, WORD ppem, WORD upem)
     return C->gdef.inhib ? 1 : 0;
 }
 
-static BYTE g_raw;              /* Punkte schon 26.6 (zusammengesetzt)  */
-static short FAR *g_ux, FAR *g_uy;  /* dann: Originale in Schrifteinheiten */
+/* Glyphe hinten. Einfach (ti_glyph): x/y in Schrifteinheiten rein,
+   Phantompunkte aus lsb/adv/xmin. Zusammengesetzt (ti_comp, g_raw): x/y
+   schon 26.6 = die gehinteten Komponenten, pp[] die Phantompunkte des
+   Aufrufers; wie FreeType v35 sind dann Original und "orus" die Punkte
+   selbst (Massstab 1, TT_Hint_Glyph: "Hinting instructions of a composite
+   glyph completely refer to the (already) hinted subglyphs"). Die Punkte
+   kommen unverschoben zurueck, pp[0]/pp[1] = Phantompunkte nach dem
+   Hinten - verschoben wird erst die fertige Glyphe (ttf.c) */
 int ti_glyph(WORD xs, short FAR *x, short FAR *y, BYTE FAR *fl, WORD n,
              WORD FAR *ends, WORD nc, BYTE FAR *ins, WORD ni,
-             short lsb, WORD adv, short xmin, short FAR *adv26)
+             short lsb, WORD adv, short xmin, long FAR *pp)
 {
     struct zs FAR *z;
-    long sc;
     WORD k;
     int rc = 0;
     xs0 = xs;
-    sc = (long)C->ppem * 64;
     if (n + 2 > C->ngz)
         return -1;
     z = &C->z[1];
     z->n = n + 2;
     for (k = 0; k < n; k++) {
-        z->ox[k] = z->cx[k] = g_raw ? x[k] : muldiv(x[k], sc, C->upem);
-        z->oy[k] = z->cy[k] = g_raw ? y[k] : muldiv(y[k], sc, C->upem);
+        z->ox[k] = z->cx[k] = g_raw ? x[k] : SCL(x[k]);
+        z->oy[k] = z->cy[k] = g_raw ? y[k] : SCL(y[k]);
         z->fl[k] = (BYTE)(fl[k] & ONC);
-        z->ux[k] = g_raw ? g_ux[k] : x[k];
-        z->uy[k] = g_raw ? g_uy[k] : y[k];
+        z->ux[k] = x[k];
+        z->uy[k] = y[k];
     }
     /* Phantompunkte: Ursprung und Vorschub (x gerundet) */
-    z->ox[n] = muldiv((long)xmin - lsb, sc, C->upem);
-    z->ox[n + 1] = z->ox[n] + muldiv(adv, sc, C->upem);
+    if (g_raw) {
+        z->ox[n] = pp[0];
+        z->ox[n + 1] = pp[1];
+    } else {
+        z->ox[n] = SCL((long)xmin - lsb);
+        z->ox[n + 1] = SCL((long)xmin - lsb + adv);
+        z->ux[n] = xmin - lsb; z->ux[n + 1] = z->ux[n] + (short)adv;
+    }
     z->oy[n] = z->oy[n + 1] = 0;
-    z->ux[n] = xmin - lsb; z->ux[n + 1] = z->ux[n] + (short)adv;
     z->uy[n] = z->uy[n + 1] = 0;
     z->cx[n] = (z->ox[n] + 32) & -64L;
     z->cx[n + 1] = (z->ox[n + 1] + 32) & -64L;
@@ -1124,33 +1181,29 @@ int ti_glyph(WORD xs, short FAR *x, short FAR *y, BYTE FAR *fl, WORD n,
         z->cx[n] = (z->ox[n] + 32) & -64L;
         z->cx[n + 1] = (z->ox[n + 1] + 32) & -64L;
     }
-    /* Ergebnis: Ursprung auf pp1 (gerundet), Vorschub gerundet */
-    {
-        long o = (z->cx[n] + 32) & -64L;
-        long ov = g_raw ? o - ((z->ox[n] + 32) & -64L) : o;  /* Komponenten
-                                   liegen schon am Ursprung: nur Verschiebung */
-        for (k = 0; k < n; k++) {
-            x[k] = (short)(z->cx[k] - ov);
-            y[k] = (short)z->cy[k];
-            fl[k] = (BYTE)((fl[k] & ~ONC) | (z->fl[k] & ONC));
-        }
-        *adv26 = (short)(((z->cx[n + 1] + 32) & -64L) - o);
+    for (k = 0; k < n; k++) {
+        x[k] = (short)z->cx[k];
+        y[k] = (short)z->cy[k];
+        fl[k] = (BYTE)((fl[k] & ~ONC) | (z->fl[k] & ONC));
     }
+    pp[0] = z->cx[n];
+    pp[1] = z->cx[n + 1];
     return rc;
 }
 
-/* zusammengesetzte Glyphe: die Punkte der (schon gehinteten) Komponenten
-   in 26.6 sind Original und Ausgangslage zugleich, Beruehrt-Merker leer
-   (wie im TrueType Reference Manual, "compound glyphs"); Abstaende und IUP
-   rechnen mit den ungehinteten Punkten ux/uy (Schrifteinheiten samt
-   Versatz der Komponenten) wie FreeType v35 */
-int ti_comp(WORD xs, short FAR *x, short FAR *y, short FAR *ux, short FAR *uy,
-            BYTE FAR *fl, WORD n, WORD FAR *ends, WORD nc, BYTE FAR *ins, WORD ni,
-            short lsb, WORD adv, short xmin, short FAR *adv26)
+int ti_comp(WORD xs, short FAR *x, short FAR *y, BYTE FAR *fl, WORD n,
+            WORD FAR *ends, WORD nc, BYTE FAR *ins, WORD ni, long FAR *pp)
 {
     int rc;
-    g_raw = 1; g_ux = ux; g_uy = uy;
-    rc = ti_glyph(xs, x, y, fl, n, ends, nc, ins, ni, lsb, adv, xmin, adv26);
+    g_raw = 1;
+    rc = ti_glyph(xs, x, y, fl, n, ends, nc, ins, ni, 0, 0, 0, pp);
     g_raw = 0;
     return rc;
+}
+
+/* Schrifteinheiten -> 26.6 mit demselben Massstab (Versatz von Komponenten) */
+long ti_scale(WORD xs, long v)
+{
+    xs0 = xs;
+    return SCL(v);
 }

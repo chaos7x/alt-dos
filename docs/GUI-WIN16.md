@@ -1096,36 +1096,50 @@ dokumentiert (nur nachgelesen).
   ohne ENDF. In QEMU mit Word 6: Arial, Times New Roman, Courier New von
   der CD mit und ohne Hinting nebeneinander – gleichmäßige Stämme;
   Notepad unverändert.
-- **Nachtrag** (04.12.2026, Auftrag des Nutzers „mach sie alle fertig“):
+- **Nachtrag** (04.12.2026, Aufträge des Nutzers „mach sie alle fertig“,
+  „die letzten Punkte auch noch lösen“). Verglichen mit FreeType 2.13.2 im
+  Modus v35 (Quelltext nur gelesen; eine Übernahme s. unten):
   - *Befehle zusammengesetzter Glyphen* (WE_HAVE_INSTRUCTIONS, `ti_comp`):
-    die schon gehinteten Punkte der Komponenten sind Original und
-    Ausgangslage, Berührt-Merker leer, Phantompunkte aus den Maßen der
-    zusammengesetzten Glyphe; der Ursprung wird nicht noch einmal
-    abgezogen (die Komponenten liegen schon richtig – sonst Courier „Ö“
-    ein Pixel zu weit rechts). Geschachtelte zusammengesetzte Glyphen:
-    der Datensatz wird nach jeder Komponente neu gelesen (vorher teilten
-    sich alle Ebenen einen Puffer für den Rest).
-  - *Originale in Schrifteinheiten* wie FreeType v35 („orus“): Abstände
-    zwischen Glyphenpunkten (MDRP, MIRP, MD) aus den unskalierten Punkten
-    skaliert, IP ganz in Schrifteinheiten (Originalbereich 0: Punkt bleibt),
-    IUP vergleicht mit den Originalen und rechnet das Verhältnis aus den
-    Schrifteinheiten. Bei zusammengesetzten Glyphen sind das die
-    ungehinteten Punkte samt Versatz (`PUX`/`PUY` in ttf.c), sonst wäre
-    das Original schon gehintet. Glyphenzone dafür 21 statt 17 Byte je
-    Punkt, Größe aus max(maxPoints, maxCompositePoints).
+    Original, „orus“ und Ausgangslage sind die schon gehinteten Punkte der
+    Komponenten, Maßstab 1, Berührt-Merker leer (FreeType: „Hinting
+    instructions of a composite glyph completely refer to the (already)
+    hinted subglyphs“).
+  - *Ursprung wie FreeType*: keine Komponente wird um ihren eigenen
+    Ursprung verschoben; die Phantompunkte wandern mit (`ph[]` in ttf.c),
+    USE_MY_METRICS übernimmt die der Komponente, die fertige Glyphe wird
+    am Ende einmal um pp1 verschoben. Versatz je Ebene skaliert und mit
+    ROUND_XY_TO_GRID gerundet (vorher als Summe über alle Ebenen); neu
+    auch Versatz über Punktnummern (ARGS_ARE_XY_VALUES = 0). Damit
+    stimmt Courier „Ö“ (Trema vorher ein Pixel daneben). Geschachtelte
+    zusammengesetzte Glyphen: Datensatz nach jeder Komponente neu gelesen.
+  - *Originale in Schrifteinheiten* („orus“, `ux`/`uy` in der Glyphenzone,
+    21 statt 17 Byte je Punkt; Größe max(maxPoints, maxCompositePoints)):
+    MDRP und MD skalieren den Abstand aus den Schrifteinheiten, IP rechnet
+    das Verhältnis ganz in Schrifteinheiten (Originalbereich 0: Punkt
+    bleibt), IUP vergleicht mit den Originalen und nimmt das Verhältnis
+    aus den Schrifteinheiten; MIRP dagegen aus den skalierten Originalen.
+  - *Rundung wie FreeType*: Maßstab als 16.16 (`FT_DivFix(ppem·64,
+    upem)`), skaliert wird mit `FT_MulFix` (Punkte, CVT, WCVTF, SSW,
+    Phantompunkte, Versätze); IUP über DivFix/MulFix; Projektionen mit
+    der Rundung von `TT_DotFix14`, Zwielicht-MIAP/MIRP mit
+    `TT_MulFix14`; ISECT nimmt bei fast parallelen Geraden (unter ~3°)
+    die Mitte. Normieren von Vektoren übernommen aus FreeType
+    (`FT_Vector_NormLen`, Lizenz FTL/GPLv2, hier unter der GPLv2; Herkunft
+    in ttint.c vermerkt) – die exakte Länge wich in 12 % der Fälle ab.
+    Lehre: eine um 1/64 andere Stelle wird über eine spätere Rundung ein
+    ganzes Pixel (Times „ä“ bei 20 px: Trema 5,5 px neben Punkt 30 des
+    „a“, der 1/64 daneben lag).
   - *INSTCTRL*: schaltet `prep` die Glyphenbefehle ab (Times New Roman
-    kursiv bei 9 px), bleibt die Schrift bei dieser Größe ganz ungehintet
-    – auch kein gerundeter Ursprung, keine gerundeten Versätze (FreeType
-    behandelt das wie FT_LOAD_NO_HINTING).
-  - *Geprüft* gegen FreeType v35 (`/tmp/claude-0/tti/h/tth3.c`, lädt
-    zusammengesetzte Glyphen wie ttf.c; `cmpp3.py` mit Toleranz 3/64):
-    elf Schriften der Windows-3.1-CD, 26 Umlaute/Akzentbuchstaben bei
-    9–24 px – vorher 150–200 von 260 abweichend, jetzt 0–1 je Schrift,
-    außer Courier „Ö“ (Punkte des Trema eine Pixelbreite daneben bei
-    9 Größen; FreeTypes SHC macht dasselbe wie unseres – Ursache nicht
-    gefunden). Einfache Glyphen a–z, A–Z, 0–9: alle innerhalb 3/64,
-    genau gleich jetzt etwa doppelt so viele wie vorher (Arial: 589 von
-    620 statt 144).
+    kursiv bei 9 px), bleibt die Größe ganz ungehintet – auch kein
+    gerundeter Ursprung, keine gerundeten Versätze.
+  - *Geprüft* (`/tmp/claude-0/tti/h/tth3.c` lädt wie ttf.c, `cmpp3.py`
+    vergleicht mit FreeTypes Punkten): 12 Schriften der Windows-3.1-CD
+    (Arial, Times New Roman, Courier New je normal/fett/kursiv/fett
+    kursiv), a–z, A–Z, 0–9 und 26 Umlaute/Akzentbuchstaben bei 6–48 px –
+    17.000 Glyphenbilder, davon 3 mit Punkten 1/64 daneben (Times fett
+    „x“ 18/20 px, Courier fett kursiv „t“ 48 px), alle übrigen
+    bitgleich. Vorher: zusammengesetzte Glyphen 150–200 von 260 falsch,
+    einfache bis 3/64 daneben.
 ### Ausrichtung Type 1/CFF (04.12.2026)
 
 Punkt 4 des mit dem Nutzer abgestimmten Plans: Type-1- und CFF-Schriften
@@ -1135,7 +1149,7 @@ Font Format“ und TN 5177 (`gui/t1.c`, Abschnitt „Ausrichtung“):
 - **Blue Zones** aus `/BlueValues`, `/OtherBlues`, `/BlueScale` (Type 1,
   Klartext im Private-Teil, nur Zahlen der obersten Ebene) bzw. DICT-
   Schlüssel 6, 7, 12 9 im Private DICT (CFF, Deltas, Realzahlen über
-  `creal`; bei CID nur das erste Font-DICT). Erstes Paar der BlueValues
+  `creal`; bei CID je Font-DICT). Erstes Paar der BlueValues
   und alle OtherBlues sind untere Zonen (flache Kante oben), die übrigen
   obere; BlueFuzz fest 1.
 - **Stiele**: hstem (Type 1, relativ zu sby, im Akzent eines seac mit
@@ -1146,7 +1160,10 @@ Font Format“ und TN 5177 (`gui/t1.c`, Abschnitt „Ausrichtung“):
   Raster. Geisterstiele (−20 oben, −21 unten) nur die Kante. Überlappt
   ein Stiel einen früheren, fällt er weg (so geht CFF-hintmask ohne
   Umschalten); Type-1-Hint-Austausch (OtherSubr 3) und der Akzent eines
-  seac fangen neu an.
+  seac fangen neu an. Nachtrag (04.12.2026): CFF-hintmask schaltet die
+  aktiven Stiele wirklich um (Nummer je Stiel, Maske je Umschaltung, die
+  Abbildung wird neu gebaut; überlappen kann ein Stiel nur noch einen
+  genommenen), CID-Schriften haben Blue Zones je Font-DICT (bis drei).
 - **Abbildung**: y jedes Punkts (auch Kontrollpunkte) stückweise linear
   zwischen den Kanten, darüber/darunter wie die nächste Kante; x bleibt.
   Weil sich die Abbildung mitten im Umriss ändern kann (Hint-Austausch),

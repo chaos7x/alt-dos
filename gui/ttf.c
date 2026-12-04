@@ -76,8 +76,6 @@ static struct rfont rf[NRF];
 #define GBASE(r)     (IS_RASTER(r) ? RS_GBASE(r) : GC_HEAD)
 static WORD rf_clock;
 static BYTE rq_ital;            /* tt_realize: kursiv nachbilden        */
-static BYTE ti_rxy;             /* Komponente: Versatz aufs Raster      */
-static short ti_adv;            /* gehinteter Vorschub (26.6), -1 keiner */
 
 /* Arbeitsspeicher fuer einen Umriss (ein Segment) */
 #define NPT     1200
@@ -90,16 +88,12 @@ static short ti_adv;            /* gehinteter Vorschub (26.6), -1 keiner */
 #define W_BUF   (W_ED + 8 * NEDGE)      /* Rohdaten eines Glyphs        */
 #define W_BUFN  8192
 #define W_ROW   (W_BUF + W_BUFN)        /* Bitmap im Bau (256 Zeilen*32) */
-#define W_UX    (W_ROW + 8192)          /* short ux[NPT]: ungehintet,   */
-#define W_UY    (W_UX + 2 * NPT)        /*   Schrifteinheiten (Hinting) */
-#define W_END   (W_UY + 2 * NPT)
+#define W_END   (W_ROW + 8192)
 static WORD ws;                         /* Arbeitssegment               */
 static WORD npt, nedge;
 #define PX(i)   (((short FAR *)MKFP(ws, W_PX))[i])
 #define PY(i)   (((short FAR *)MKFP(ws, W_PY))[i])
 #define PFL(i)  (((BYTE FAR *)MKFP(ws, W_FL))[i])
-#define PUX(i)  (((short FAR *)MKFP(ws, W_UX))[i])
-#define PUY(i)  (((short FAR *)MKFP(ws, W_UY))[i])
 #define ED(i)   ((short FAR *)MKFP(ws, W_ED + (i) * 8))
 
 static WORD fh = 0xFFFF;                /* offene Datei                 */
@@ -1301,8 +1295,33 @@ static DWORD glyph_at(struct rfont *r, WORD g, WORD FAR *len)
     return r->o_glyf + a;
 }
 
-/* einfache Glyphe nach Punkten (Konturenden in W_EP), dx/dy in Einheiten */
-static int add_simple(struct rfont *r, WORD g, short dx, short dy, WORD FAR *nc)
+/* Schrifteinheiten -> 26.6 (gerundet) */
+static long sc26(struct rfont *r, long v)
+{
+    long t = v * r->ppem * 64;
+    if (!r->kind && r->xsel)                    /* gehintet: wie FreeType */
+        return ti_scale(r->xsel, v);
+    return (t >= 0 ? t + r->upem / 2 : t - r->upem / 2) / (long)r->upem;
+}
+static WORD hm_adv(struct rfont *r, WORD g)
+{
+    return f_rd16(r->o_hmtx + (DWORD)(g < r->nhm ? g : r->nhm - 1) * 4);
+}
+static short hm_lsb(struct rfont *r, WORD g)
+{
+    return (short)(g < r->nhm ? f_rd16(r->o_hmtx + (DWORD)g * 4 + 2) :
+                   f_rd16(r->o_hmtx + (DWORD)r->nhm * 4 + (DWORD)(g - r->nhm) * 2));
+}
+
+/* Glyphe nach Punkten (Konturenden in W_EP), am eigenen Ursprung (26.6,
+   y nach unten). Wie FreeType: Phantompunkte des zuletzt geladenen
+   Teils in ph[] (Ursprung, Vorschub); Komponenten werden erst nach dem
+   Laden um ihren Versatz verschoben (je Ebene gerundet), USE_MY_METRICS
+   uebernimmt deren Phantompunkte, verschoben wird die fertige Glyphe
+   erst in tt_glyph um ph[0] */
+static long ph[2];
+static BYTE ph_ok;
+static int add_simple(struct rfont *r, WORD g, WORD FAR *nc, WORD depth)
 {
     WORD len, nct, i, n, ninst, p;
     BYTE FAR *b = MKFP(ws, W_BUF), fl = 0;
@@ -1310,52 +1329,69 @@ static int add_simple(struct rfont *r, WORD g, short dx, short dy, WORD FAR *nc)
     DWORD at = glyph_at(r, g, &len);
     short v;
     WORD base = npt;
-    if (!at || len < 10)
+    BYTE hint = (BYTE)(!r->kind && r->xsel);
+    ph_ok = 0;
+    if (!at || len < 10 || depth > 8)
         return 0;
     if (f_rd(at, b, len))
         return -1;
     nct = be16(b);
     if (nct & 0x8000u) {                        /* zusammengesetzt       */
-        WORD o = 10, f, cg, depth = 0, nc0 = *nc;
-        short cxmin = (short)be16(b + 2);
+        WORD o = 10, f, cg, cnt = 0, nc0 = *nc, k;
+        long own0, own1;
+        BYTE own_ok = 1;
+        own0 = sc26(r, (long)(short)be16(b + 2) - hm_lsb(r, g));
+        own1 = sc26(r, (long)(short)be16(b + 2) - hm_lsb(r, g) + hm_adv(r, g));
         do {
             short a1, a2;
+            WORD cb = npt;
+            long ox, oy;
             f = be16(b + o); cg = be16(b + o + 2); o += 4;
             if (f & 1) { a1 = (short)be16(b + o); a2 = (short)be16(b + o + 2); o += 4; }
-            else { a1 = (signed char)b[o]; a2 = (signed char)b[o + 1]; o += 2; }
+            else if (f & 2) { a1 = (signed char)b[o]; a2 = (signed char)b[o + 1]; o += 2; }
+            else { a1 = b[o]; a2 = b[o + 1]; o += 2; }   /* Punktnummern */
             if (f & 8) o += 2;
             else if (f & 0x40) o += 4;
             else if (f & 0x80) o += 8;
-            if (!(f & 2))                       /* Punkte statt Versatz  */
-                a1 = a2 = 0;
-            ti_rxy = (BYTE)((f & 4) != 0);      /* ROUND_XY_TO_GRID      */
-            if (add_simple(r, cg, dx + a1, dy + a2, nc) < 0)
+            if (add_simple(r, cg, nc, depth + 1) < 0)
                 return -1;
-            /* der Puffer gehoert jetzt der Komponente: neu lesen (auch
-               bei geschachtelten zusammengesetzten Glyphen richtig) */
+            if (f & 0x200) {                    /* USE_MY_METRICS        */
+                own0 = ph[0]; own1 = ph[1]; own_ok = ph_ok;
+            }
+            /* Versatz: Werte (skaliert, mit ROUND_XY_TO_GRID gerundet)
+               oder Punkt a1 der bisherigen auf Punkt a2 der neuen */
+            if (f & 2) {
+                ox = sc26(r, a1);
+                oy = -sc26(r, a2);
+                if ((f & 4) && hint) { ox = (ox + 32) & ~63L; oy = (oy + 32) & ~63L; }
+            } else if (base + (WORD)a1 < cb && cb + (WORD)a2 < npt) {
+                ox = (long)PX(base + a1) - PX(cb + a2);
+                oy = (long)PY(base + a1) - PY(cb + a2);
+            } else
+                ox = oy = 0;
+            for (k = cb; k < npt; k++) {
+                PX(k) += (short)ox;
+                PY(k) += (short)oy;
+            }
+            /* der Puffer gehoert jetzt der Komponente: neu lesen */
             if (f_rd(at, b, len))
                 return -1;
-        } while ((f & 0x20) && ++depth < 16 && o + 4 <= len);
-        ti_adv = -1;                            /* Vorschub linear/hdmx  */
+        } while ((f & 0x20) && ++cnt < 64 && o + 4 <= len);
+        ph[0] = own0; ph[1] = own1; ph_ok = own_ok;
         /* Befehle der zusammengesetzten Glyphe (WE_HAVE_INSTRUCTIONS) */
-        if ((f & 0x100) && !r->kind && r->xsel && npt > base && o + 2 <= len &&
+        if ((f & 0x100) && hint && npt > base && o + 2 <= len &&
             o + 2 + be16(b + o) <= len) {
             WORD FAR *re = (WORD FAR *)MKFP(ws, W_ROW);
-            WORD hi = g < r->nhm ? g : r->nhm - 1, adu, np = npt - base, k;
-            short lsb, a26;
+            WORD np = npt - base;
             for (k = 0; k < *nc - nc0; k++)
                 re[k] = ep[nc0 + k] - base;
-            adu = f_rd16(r->o_hmtx + (DWORD)hi * 4);
-            lsb = (short)(g < r->nhm ? f_rd16(r->o_hmtx + (DWORD)g * 4 + 2) :
-                          f_rd16(r->o_hmtx + (DWORD)r->nhm * 4 + (DWORD)(g - r->nhm) * 2));
             for (k = 0; k < np; k++)            /* y nach oben           */
                 PY(base + k) = -PY(base + k);
-            if (!ti_comp(r->xsel, &PX(base), &PY(base), &PUX(base), &PUY(base),
-                         &PFL(base), np, re, *nc - nc0,
-                         b + o + 2, be16(b + o), lsb, adu, cxmin, (short FAR *)&a26))
-                ti_adv = a26;
+            ti_comp(r->xsel, &PX(base), &PY(base), &PFL(base), np, re, *nc - nc0,
+                    b + o + 2, be16(b + o), (long FAR *)ph);
             for (k = 0; k < np; k++)
                 PY(base + k) = -PY(base + k);
+            ph_ok = 1;
         }
         return 0;
     }
@@ -1392,38 +1428,24 @@ static int add_simple(struct rfont *r, WORD g, short dx, short dy, WORD FAR *nc)
         else if (!(fl & 32)) { v += (short)be16(b + p); p += 2; }
         PY(base + i) = v;
     }
-    if (!r->kind && r->xsel && n) {             /* TrueType-Hinting      */
+    if (hint && n) {                            /* TrueType-Hinting      */
         WORD FAR *re = (WORD FAR *)MKFP(ws, W_ROW);     /* Konturenden ab 0 */
-        WORD hi = g < r->nhm ? g : r->nhm - 1, adu;
-        short lsb, a26, sx, sy;
-        long t;
         for (i = 0; i < nct; i++)
             re[i] = be16(b + 10 + i * 2);
-        for (i = 0; i < n; i++) {               /* fuer zusammengesetzte */
-            PUX(base + i) = PX(base + i) + dx;
-            PUY(base + i) = PY(base + i) + dy;
-        }
-        adu = f_rd16(r->o_hmtx + (DWORD)hi * 4);
-        lsb = (short)(g < r->nhm ? f_rd16(r->o_hmtx + (DWORD)g * 4 + 2) :
-                      f_rd16(r->o_hmtx + (DWORD)r->nhm * 4 + (DWORD)(g - r->nhm) * 2));
         ti_glyph(r->xsel, &PX(base), &PY(base), &PFL(base), n, re, nct,
-                 b + 12 + nct * 2, ninst, lsb, adu, (short)be16(b + 2), (short FAR *)&a26);
-        t = (long)dx * r->ppem * 64;            /* Versatz der Komponente */
-        sx = (short)((t >= 0 ? t + r->upem / 2 : t - r->upem / 2) / (long)r->upem);
-        t = (long)dy * r->ppem * 64;
-        sy = (short)((t >= 0 ? t + r->upem / 2 : t - r->upem / 2) / (long)r->upem);
-        if (ti_rxy) { sx = (sx + 32) & ~63; sy = (sy + 32) & ~63; }
-        for (i = 0; i < n; i++) {               /* y nach unten          */
-            PX(base + i) += sx;
-            PY(base + i) = -(PY(base + i) + sy);
+                 b + 12 + nct * 2, ninst, hm_lsb(r, g), hm_adv(r, g),
+                 (short)be16(b + 2), (long FAR *)ph);
+        for (i = 0; i < n; i++)                 /* y nach unten          */
+            PY(base + i) = -PY(base + i);
+    } else {
+        for (i = 0; i < n; i++) {               /* 26.6, y nach unten    */
+            PX(base + i) = (short)sc26(r, PX(base + i));
+            PY(base + i) = -(short)sc26(r, PY(base + i));
         }
-        ti_adv = a26;
-    } else
-    for (i = 0; i < n; i++) {                   /* 26.6, y nach unten    */
-        long x = (long)(PX(base + i) + dx) * r->ppem * 64, y = (long)(PY(base + i) + dy) * r->ppem * 64;
-        PX(base + i) = (short)((x >= 0 ? x + r->upem / 2 : x - r->upem / 2) / (long)r->upem);
-        PY(base + i) = -(short)((y >= 0 ? y + r->upem / 2 : y - r->upem / 2) / (long)r->upem);
+        ph[0] = sc26(r, (long)(short)be16(b + 2) - hm_lsb(r, g));
+        ph[1] = sc26(r, (long)(short)be16(b + 2) - hm_lsb(r, g) + hm_adv(r, g));
     }
+    ph_ok = 1;
     npt = base + n;
     *nc += nct;
     return 0;
@@ -1627,15 +1649,18 @@ const BYTE FAR *tt_glyph(int ri, BYTE ch, const struct ttg FAR * FAR *gout)
     adv = f_rd16(r->o_hmtx + (DWORD)(gid < r->nhm ? gid : r->nhm - 1) * 4);
     adv = (WORD)scl(r, (short)adv) + r->bold;
     npt = 0;
-    ti_adv = -1; ti_rxy = 0;
-    if (gid && add_simple(r, gid, 0, 0, &nc) < 0)
+    if (gid && add_simple(r, gid, &nc, 0) < 0)
         nc = 0;
+    if (gid && ph_ok) {                         /* Ursprung auf pp1      */
+        for (i = 0; i < npt; i++)
+            PX(i) -= (short)ph[0];
+    }
     if (r->xsel) {                              /* gehintet: hdmx/pp2    */
         BYTE hw = ti_hdmx(r->xsel)[c];
         if (hw)
             adv = hw + r->bold;
-        else if (ti_adv >= 0)
-            adv = ((ti_adv + 32) >> 6) + r->bold;
+        else if (gid && ph_ok)
+            adv = (WORD)((ph[1] - ph[0] + 32) >> 6) + r->bold;
     }
     if (nc && r->ital)                          /* kursiv: scheren       */
         for (i = 0; i < npt; i++)

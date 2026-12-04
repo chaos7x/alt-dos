@@ -678,7 +678,10 @@ static WORD xs0;
  * auf ganze Pixel, Ueberhaenge unter BlueScale fallen weg. Jeder
  * waagerechte Stiel bekommt eine ganze Pixelbreite (mindestens 1) und
  * liegt an seiner Zone bzw. mittig auf dem Raster; Geisterstiele (-20 oben,
- * -21 unten) nur die Kante. Alle Punkte dazwischen werden stueckweise
+ * -21 unten) nur die Kante. CFF-hintmask schaltet die aktiven Stiele
+ * um (die Abbildung wird neu gebaut; Kanten beginnen am schon abgebildeten
+ * Punkt), Type-1-Hint-Austausch (OtherSubr 3) faengt neu an; CID-Schriften
+ * haben je Font-DICT eigene Blue Zones. Alle Punkte dazwischen werden stueckweise
  * linear zwischen den Kanten verschoben, darueber/darunter wie die
  * naechste Kante. Waagerecht bleibt alles, wie es ist (wie "leicht").
  */
@@ -733,17 +736,23 @@ static void hbuild(void)
     WORD i, k;
     XX->hn = 0;
     XX->hdirty = 0;
+    for (i = 0; i < XX->ns; i++)
+        XX->sa[i] &= 1;
     for (i = 0; i < XX->ns; i++) {
         long lo = XX->sl[i], hi = XX->sh[i], w = hi - lo, hl, hh, el;
         int ghost = 0;
+        if (!(XX->sa[i] & 1))                   /* per hintmask aus      */
+            continue;
         if (w == -21 * 64L) { ghost = 2; lo = hi = lo + w; }      /* unten */
         else if (w == -20 * 64L) { ghost = 1; hi = lo; }         /* oben  */
         else if (w < 0) { el = lo; lo = hi; hi = el; }
-        for (k = 0; k < i; k++)                 /* ueberlappt: weglassen */
-            if (!(hi < XX->sl[k] && hi < XX->sh[k]) && !(lo > XX->sl[k] && lo > XX->sh[k]))
+        for (k = 0; k < i; k++)                 /* ueberlappt einen genommenen: weg */
+            if ((XX->sa[k] & 2) &&
+                !(hi < XX->sl[k] && hi < XX->sh[k]) && !(lo > XX->sl[k] && lo > XX->sh[k]))
                 break;
         if (k < i)
             continue;
+        XX->sa[i] |= 2;
         if (ghost) {
             if (!zone(lo, ghost == 2, (long FAR *)&hl))
                 hl = rnd(sc(lo));
@@ -788,12 +797,14 @@ static long hmap(long v)
 }
 
 /* waagerechter Stiel (absolut, Einheiten * 64) merken */
-static void hstem_add(long lo, long w)
+static void hstem_add(long lo, long w, WORD idx)
 {
     if (!t1_hinton || XX->ns >= 16)
         return;
     XX->sl[XX->ns] = lo;
     XX->sh[XX->ns] = lo + w;
+    XX->sidx[XX->ns] = (BYTE)idx;         /* Nummer fuer hintmask         */
+    XX->sa[XX->ns] = 1;                 /* aktiv, bis hintmask anders sagt */
     XX->ns++;
     XX->hdirty = 1;
 }
@@ -895,7 +906,7 @@ static int run(WORD off, WORD depth)
         switch (v) {
         case 1:                                 /* hstem                */
             if (XX->sp >= 2)
-                hstem_add(ST(0) + XX->sby + XX->oy, ST(1));
+                hstem_add(ST(0) + XX->sby + XX->oy, ST(1), 0);
             XX->sp = 0;
             break;
         case 3:                                 /* vstem                */
@@ -1244,8 +1255,8 @@ fin:
     return neg ? -m : m;
 }
 
-/* Blue Zones und BlueScale aus einem Private DICT */
-static void cff_blues(WORD xs, BYTE FAR *b, WORD n)
+/* Blue Zones und BlueScale aus dem Private DICT von Font-DICT f (0..2) */
+static void cff_blues(WORD xs, WORD f, BYTE FAR *b, WORD n)
 {
     long op[48];
     WORD i = 0, sp = 0, k;
@@ -1257,7 +1268,7 @@ static void cff_blues(WORD xs, BYTE FAR *b, WORD n)
             if (v == 12 && i < n)
                 key = 0x100 | b[i++];
             if (key == 6 || key == 7) {         /* Deltas               */
-                short FAR *d = X->bl + (key == 7 ? 14 : 0);
+                short FAR *d = X->fbl[f] + (key == 7 ? 14 : 0);
                 WORD mx = key == 7 ? 10 : 14;
                 long a = 0;
                 for (k = 0; k < sp && k < mx; k++) {
@@ -1265,9 +1276,9 @@ static void cff_blues(WORD xs, BYTE FAR *b, WORD n)
                     d[k] = (short)a;
                 }
                 k &= ~1;
-                if (key == 7) X->nob = (BYTE)k; else X->nbl = (BYTE)k;
+                if (key == 7) X->fnob[f] = (BYTE)k; else X->fnbl[f] = (BYTE)k;
             } else if (key == 0x109 && sp)
-                X->bsc = (WORD)op[sp - 1];
+                X->fbsc[f] = (WORD)op[sp - 1];
             sp = 0;
             continue;
         }
@@ -1293,8 +1304,8 @@ static int priv_load(WORD xs, WORD slot, DWORD cff, long psz, long poff, BYTE FA
     for (k = 0; k < 8; k++)
         pv[k] = 0;
     dict(wk, (WORD)psz, (long FAR *)pv);
-    if (slot == 1)
-        cff_blues(xs, wk, (WORD)psz);
+    if (slot >= 1 && slot <= 3)
+        cff_blues(xs, slot - 1, wk, (WORD)psz);
     if (pv[3])
         return idx_load(xs, slot, cff + poff + pv[3], wk, &X->nl[slot]);
     return 0;
@@ -1332,7 +1343,7 @@ int cff_load(LPCSTR path, DWORD cff, WORD xs, const WORD FAR *gids, BYTE FAR *wk
     DWORD p, e, csx;
     int rc = -1;
     fmemset(MKFP(xs, 0), 0, XS_SUB);
-    X->bsc = 3962;
+    X->fbsc[0] = X->fbsc[1] = X->fbsc[2] = 3962;
     cfh = _lopen(path, 0);
     if (cfh == 0xFFFF)
         return -1;
@@ -1450,7 +1461,7 @@ static void stems(int h)
         long y = 0;
         for (k = 0; k + 1 < XX->sp; k += 2) {
             y += XX->st[k];
-            hstem_add(y, XX->st[k + 1]);
+            hstem_add(y, XX->st[k + 1], XX->nstem + k / 2);
             y += XX->st[k + 1];
         }
     }
@@ -1493,6 +1504,15 @@ static int run2(WORD sg, WORD s, WORD e, WORD depth)
             break;
         case 19: case 20:                       /* hintmask, cntrmask   */
             stems(0);
+            if (v == 19) {                      /* aktive Stiele umschalten */
+                WORD k;
+                for (k = 0; k < XX->ns; k++) {
+                    WORD n = XX->sidx[k];
+                    XX->sa[k] = (BYTE)((n >> 3) < ((XX->nstem + 7) >> 3) &&
+                                       (p[s + (n >> 3)] & (0x80 >> (n & 7))) ? 1 : 0);
+                }
+                XX->hdirty = 1;
+            }
             s += (XX->nstem + 7) >> 3;
             break;
         case 21:                                /* rmoveto              */
@@ -1689,6 +1709,12 @@ void cff_glyph(WORD xs, WORD c, WORD ppem, WORD upem)
         BYTE FAR *d = dptr(xs, off);
         WORD o = (off & 0x1FFF) << 3;
         XX->cfd = XX->gfd[c];
+        if (XX->cfd >= 1 && XX->cfd <= 3) {     /* Blue Zones des Font-DICT */
+            WORD f = XX->cfd - 1, k;
+            for (k = 0; k < 24; k++)
+                XX->bl[k] = XX->fbl[f][k];
+            XX->nbl = XX->fnbl[f]; XX->nob = XX->fnob[f]; XX->bsc = XX->fbsc[f];
+        }
         run2(XX->dsel[off >> 13], o + 2, o + 2 + *(WORD FAR *)d, 0);
     }
     close_sub();

@@ -14,15 +14,16 @@ BYTE FAR *ti_hdmx(WORD xs);     /* Breiten der Zeichen 32..255 (0 = keine) */
    1 = prep schaltet die Glyphenbefehle ab (dann auch ohne Hinting) */
 int  ti_init(WORD xs, WORD ppem, WORD upem);
 /* eine einfache Glyphe: x/y in Schrifteinheiten (y nach oben) rein,
-   26.6 (y nach oben) raus; ends[] Konturenden ab 0; lsb/adv/xmin in
-   Schrifteinheiten; *adv26 bekommt den gehinteten Vorschub (26.6).
-   0 = gehintet, -1 = Fehler (Punkte dann nur skaliert) */
+   26.6 (y nach oben) raus, unverschoben; ends[] Konturenden ab 0;
+   lsb/adv/xmin in Schrifteinheiten; pp[0]/pp[1] bekommen die gehinteten
+   Phantompunkte (Ursprung, Vorschub; 26.6). 0 = gehintet, -1 = Fehler */
 int  ti_glyph(WORD xs, short FAR *x, short FAR *y, BYTE FAR *fl, WORD n,
               WORD FAR *ends, WORD nc, BYTE FAR *ins, WORD ni,
-              short lsb, WORD adv, short xmin, short FAR *adv26);
-/* zusammengesetzte Glyphe: x/y schon 26.6 (y nach oben), ux/uy die
-   ungehinteten Punkte in Schrifteinheiten (y nach oben), sonst wie oben */
-int  ti_comp(WORD xs, short FAR *x, short FAR *y, short FAR *ux, short FAR *uy,
-             BYTE FAR *fl, WORD n, WORD FAR *ends, WORD nc, BYTE FAR *ins, WORD ni,
-             short lsb, WORD adv, short xmin, short FAR *adv26);
+              short lsb, WORD adv, short xmin, long FAR *pp);
+/* zusammengesetzte Glyphe: x/y = gehintete Komponenten (26.6, y nach
+   oben), pp[] = Phantompunkte (rein und raus), sonst wie oben */
+int  ti_comp(WORD xs, short FAR *x, short FAR *y, BYTE FAR *fl, WORD n,
+             WORD FAR *ends, WORD nc, BYTE FAR *ins, WORD ni, long FAR *pp);
+/* Schrifteinheiten -> 26.6 wie beim Hinten (FT_MulFix, 16.16-Massstab) */
+long ti_scale(WORD xs, long v);
 #endif
