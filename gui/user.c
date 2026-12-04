@@ -2819,14 +2819,23 @@ static void kbd_track(HWND h, int sz)
         (sz && !(w->style & WS_THICKFRAME)) || !track_on(h))
         return;
     minmax(w);
+    /* erst fertig zeichnen (unter dem eben geschlossenen Systemmenue - bei
+       FX-Programmen kommt das ueber den Server spaeter), dann nur noch
+       Maus und Tasten wie Windows: sonst uebermalt ein spaetes WM_PAINT
+       den Umriss */
+    while (user_get_msg(&msg, 0, 0x000F, 0x000F, 1, 0))
+        DispatchMessage(&msg);
     dgr = w->wr;
     r0 = dgr;
     drag_xor();
     SetCursor(cursor_sys(5));             /* vier Richtungen       */
     while (track_busy() && wptr(h)) {
-        if (!user_get_msg(&msg, 0, 0, 0, 1, 1)) {
-            PostQuitMessage(msg.wParam);
-            break;
+        if (!user_get_msg(&msg, 0, MT_MOUSE, MT_KEY, 1, 1)) {
+            if (msg.message == WM_QUIT) {       /* Programm endet        */
+                PostQuitMessage(msg.wParam);
+                break;
+            }
+            continue;
         }
         dx = dy = 0;
         if (msg.hwnd == h && msg.message == MT_KEY) {

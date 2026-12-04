@@ -20,7 +20,7 @@
 #define NGRP    8
 #define NITEM   24
 #define CW      100                     /* Zelle eines Symbols            */
-#define CH      66
+#define CH      70                      /* Platz fuer zwei Titelzeilen   */
 
 #define ID_NEU      100
 #define ID_OEFFNEN  101

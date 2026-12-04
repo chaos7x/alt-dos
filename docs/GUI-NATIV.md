@@ -114,7 +114,7 @@ umwandeln – ein naher NULL-Zeiger wird im Small-Modell zu DS:0000.
 ## Shell „Programme“ (PROGMAN.EXE)
 
 Eigener Entwurf, keine Nachbildung des Programm-Managers: Rahmen mit MDI,
-je Gruppe ein Fenster mit Symbolraster (100 × 66 Punkte je Zelle), Auswahl
+je Gruppe ein Fenster mit Symbolraster (100 × 70 Punkte je Zelle), Auswahl
 mit Maus und Pfeiltasten, Starten über WinExec des Servers (NE als Win16-
 Task, FX der Oberfläche losgelöst, andere FX-/DOS-Programme in eigener
 Sitzung, `.CMD` über `CMD.EXE /C`). Ablage `PROGRAMM.INI` im Verzeichnis
@@ -166,9 +166,14 @@ die Eckmarken; Systemfeld flach mit schwarz umrandetem Balken wie im
 Original (Pixelvergleich mit einem Bildschirmfoto aus Windows 3.1).
 `GuiIsZoomed` neu in der Bibliothek.
 
-Geprüft in QEMU: Menüs, Häkchen, F7-Dialog mit Gruppenliste, Größe per
-Tastatur, Beenden → `[Settings]` in PROGRAMM.INI, zweiter Start mit der
-gespeicherten Lage.
+Geprüft in QEMU und 86Box (386DX/40, 16 MB, ET4000/W32i; Test
+/tmp/claude-0/86b/pm.sh): Menüs, Häkchen, F7-Dialog mit Gruppenliste, Größe
+per Tastatur, Beenden → `[Settings]` in PROGRAMM.INI, zweiter Start mit der
+gespeicherten Lage; Rahmen pixelgleich im Aufbau mit Windows 3.1. Dabei:
+Zellen 70 statt 66 Punkte hoch (die zweite Titelzeile ragte hinaus und fiel
+bei 256 Farben ganz weg); Verschieben/Größe per Tastatur zeichnet erst alles
+Ausstehende und nimmt danach nur Maus und Tasten (wie Windows) – ein spätes
+WM_PAINT eines FX-Programms konnte sonst den Umriss übermalen.
 
 ## Dateien (WINFILE.EXE)
 
