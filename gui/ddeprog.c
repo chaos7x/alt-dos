@@ -63,7 +63,8 @@ static BYTE dd_chg;                     /* PROGRAMM.INI geaendert        */
 #define ARG(i) ((LPSTR)MKFP(dd_sel, 292 + (i) * 128))
 #define TMP    ((LPSTR)MKFP(dd_sel, 292 + 8 * 128))
 #define TB     ((LPSTR)MKFP(dd_sel, 292 + 8 * 128 + 284))
-#define DD_SIZE (292 + 8 * 128 + 308)
+#define ENT    ((LPSTR)MKFP(dd_sel, 292 + 8 * 128 + 308))
+#define DD_SIZE (292 + 8 * 128 + 308 + 160)
 
 static void numstr(LPSTR d, WORD v)
 {
@@ -163,11 +164,43 @@ static void sec_copy(short from, short to)
     dd_chg = 1;
 }
 
+/* Vorgaben der Shell, wenn es noch keine PROGRAMM.INI gibt - wie
+   defaults() in apps/task_progman.c (dort aendern, hier nachziehen):
+   sonst saehe die Shell nur die neue Gruppe und legte Hauptgruppe und
+   Zubehoer nie an */
+static const char __far *const __far dflt[] = {
+    "Hauptgruppe|10|10|430|220|0",
+    "Dateien|WINFILE.EXE|WINFILE.ICO|0", "Notizen|NOTEPAD.EXE|NOTEPAD.ICO|0",
+    "Befehlszeile|CMD.EXE|FENSTER.ICO|0", "DOS-Box|COMMAND.COM|DOS.ICO|0",
+    "Systeminfo|SYSINFO.EXE|SYSINFO.ICO|0", "Systemsteuerung|CONTROL.EXE|CONTROL.ICO|0", 0,
+    "Zubeh\xF6r|60|160|360|160|0",
+    "Uhr|CLOCK.EXE|CLOCK.ICO|0", "Rechner|CALC.EXE|CALC.ICO|0", 0, 0
+};
+static void defaults(void)
+{
+    short i = 0, gi = 0, k;
+    while (dflt[i]) {
+        keyname(gi);
+        fstrncpy(LINE, dflt[i++], 260);
+        ini_put(k_grps, LINE);
+        secname(gi);
+        for (k = 0; dflt[i]; k++) {
+            keyname(k);
+            fstrncpy(LINE, dflt[i++], 260);
+            ini_put(SEC, LINE);
+        }
+        i++;
+        gi++;
+    }
+}
+
 static void cmd_create(LPCSTR name)
 {
     short n;
     if (!*name)
         return;
+    if (!grp_count())
+        defaults();
     dd_cur = grp_find(name);
     if (dd_cur >= 0)
         return;
@@ -266,7 +299,7 @@ static void cmd_additem(short na)
         TB[k] = 0;
         title = TB;
     }
-    p = put_field(LINE, title, 24);
+    p = put_field(ENT, title, 24);   /* nicht LINE: item_count liest dorthin */
     *p++ = '|';
     p = put_field(p, cmd, 72);
     *p++ = '|';
@@ -287,7 +320,7 @@ static void cmd_additem(short na)
     dd_repl = -1;
     secname(dd_cur);
     keyname(n);
-    ini_put(SEC, LINE);
+    ini_put(SEC, ENT);
 }
 
 /* ein Befehl "[Name(a,b,...)]": Name nach ARG(7), Argumente nach ARG(0..)

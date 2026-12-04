@@ -1722,6 +1722,15 @@ Behoben auf dem Weg:
   Kennung), `OpenFile` und unbekannte Interrupts stehen mit Namen bzw. AX
   im GUI.LOG.
 
-Offen: Enter im Willkommensdialog, Symbol in den Setup-Meldungen (statt
-Ausrufezeichen ein Fenster), Abschluss der Installation (Gruppe in der
-Shell, Excel danach starten) – in Arbeit.
+Danach (vom Nutzer bemerkt: Programmgruppe fehlte): AddItem schrieb leere
+Einträge (der gebaute Eintrag lag im Puffer, in den item_count liest), und
+ohne PROGRAMM.INI legte der Server nur die neue Gruppe an – die Shell
+erzeugte ihre Vorgaben dann nie. Jetzt eigener Puffer und die Vorgaben der
+Shell vorweg. In QEMU: ganze Installation von zehn Disketten-Verzeichnissen,
+87 Dateien in C:\EXCEL, Gruppe „Microsoft Office“ mit drei Einträgen neben
+Hauptgruppe und Zubehör.
+
+Offen: „Windows neu starten“ am Ende (Setup ersetzt gesperrte Systemdateien
+über ExitWindowsExec – fehlt noch), Enter im Willkommensdialog, Symbol in
+den Setup-Meldungen (statt Ausrufezeichen ein Fenster), Titel über 23
+Zeichen kürzt die Shell.
