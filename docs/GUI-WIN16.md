@@ -1121,7 +1121,8 @@ Font Format“ und TN 5177 (`gui/t1.c`, Abschnitt „Ausrichtung“):
   x-Höhe, „O“ ohne Überhang bei 11 und 14 px, „e“ oben geschlossen,
   Querstrich von „E“/„e“ bei Inter 11 px jetzt da, „z“ volle Oberkante;
   alle übrigen Type-1-Schriften (Aachen, Fraktur, Symbol, Dingbats, MM)
-  ohne Fehler.
+  ohne Fehler; QEMU mit Word 6: Courier 10 Pitch (Type 1) und
+  Inter (CFF) normal und kursiv bei 16 Punkt sauber, keine offenen Umrisse.
 
 Excel 5 läuft mit demselben Stand bis zum leeren Arbeitsblatt („Mappe1“,
 Gitter, Blattregister, Arial 10, „Bereit“; QEMU) – Startbild-Salat,
