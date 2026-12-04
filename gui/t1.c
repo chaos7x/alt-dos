@@ -6,8 +6,9 @@
  * (Adobe, oeffentlich): .PFB (Abschnitte 80h 01/02/03) oder .PFA (Hex),
  * eexec-Verschluesselung (55665), Zeichenbefehle (4330, lenIV), Befehle
  * hsbw/sbw, Strecken, Kurven, Unterprogramme, Flex ueber OtherSubrs 0-2,
- * seac (Akzente). Hinweise (hstem/vstem, Hint-Austausch) werden
- * uebergangen. Die Umrisse gehen als Kanten (26.6) an den Rasterer in
+ * seac (Akzente). Waagerechte Stiele (hstem) und Blue Zones richten die
+ * Umrisse senkrecht am Pixelraster aus ("leichte" Ausrichtung wie die
+ * Hinter der Zeit, nur y; Abschnitt "Ausrichtung" unten). Die Umrisse gehen als Kanten (26.6) an den Rasterer in
  * ttf.c (tt_edge), gefuellt wird dort.
  *
  * Gesicht (t1_face): Klartextteil (FamilyName, Weight, ItalicAngle,
@@ -81,6 +82,9 @@ static const char __far K_RD[] = "RD";
 static const char __far K_RD2[] = "-|";
 static const char __far K_A[] = "/A";
 static const char __far K_WV[] = "/WeightVector";
+static const char __far K_BLUE[] = "/BlueValues";
+static const char __far K_OBLUE[] = "/OtherBlues";
+static const char __far K_BSC[] = "/BlueScale";
 static const char __far W_BOLD[] = "BOLD";
 static const char __far W_BLACK[] = "BLACK";
 static const char __far W_HEAVY[] = "HEAVY";
@@ -558,6 +562,25 @@ static WORD store(WORD xs, WORD len)            /* Daten lesen, entschl. */
     return a;
 }
 
+/* /BlueValues bzw. /OtherBlues [ ... ]: Zahlen der obersten Ebene */
+static void rd_blues(WORD xs, int other)
+{
+    WORD d = 0, n = 0, mx = other ? 10 : 14, b = other ? 14 : 0;
+    BYTE seen = other ? X->nob : X->nbl;
+    while (gt()) {
+        if (R->tok[0] == '[' || R->tok[0] == '{') { d++; continue; }
+        if (R->tok[0] == ']' || R->tok[0] == '}') { if (d <= 1) break; d--; continue; }
+        if (!d)
+            break;
+        if (d == 1 && isnum() && n < mx && !seen)
+            X->bl[b + n++] = (short)tnum();
+    }
+    if (seen)
+        return;
+    n &= ~1;
+    if (other) X->nob = (BYTE)n; else X->nbl = (BYTE)n;
+}
+
 int t1_load(LPCSTR pfb, WORD xs, WORD FAR *gid, struct t1info FAR *fi, BYTE FAR *wk)
 {
     WORD mode = 0, k;
@@ -566,6 +589,7 @@ int t1_load(LPCSTR pfb, WORD xs, WORD FAR *gid, struct t1info FAR *fi, BYTE FAR 
     for (k = 0; k < 224; k++)
         gid[k] = 0;
     X->leniv = 4;
+    X->bsc = 3962;
     if (rd_open(pfb, wk))
         return -1;
     fmemset((void FAR *)fi, 0, sizeof(*fi));
@@ -583,7 +607,11 @@ int t1_load(LPCSTR pfb, WORD xs, WORD FAR *gid, struct t1info FAR *fi, BYTE FAR 
     while (!(mode == 2 && cs_seen >= cs_n) && gt()) {
         if (isnum()) {
             n2 = n1; n1 = tnum();
-        } else if (teq(K_LENIV) && gt() && isnum())
+        } else if (teq(K_BLUE) || teq(K_OBLUE))
+            rd_blues(xs, teq(K_OBLUE));
+        else if (teq(K_BSC) && gt() && isnum())
+            X->bsc = (WORD)(tnum8() / 1000);
+        else if (teq(K_LENIV) && gt() && isnum())
             X->leniv = (short)tnum();
         else if (teq(K_SUBRS) && gt() && isnum()) {
             X->nsub = (WORD)(tnum() > NSUB ? NSUB : tnum());
@@ -643,19 +671,156 @@ static WORD ppm, upm;
 static WORD xs0;
 #define XX ((struct t1x FAR *)MKFP(xs0, 0))
 
-static short tx(long x) { x += XX->ox; return (short)(x * ppm / (long)upm); }
-static short ty(long y) { y += XX->oy; return (short)-(y * ppm / (long)upm); }
+/* ---- Ausrichtung (senkrecht) ------------------------------------------
+ * Eigene, einfache Fassung nach der Beschreibung der Hinweise in "Adobe
+ * Type 1 Font Format" Kap. 5/8 und TN 5177: Blue Zones (BlueValues: erstes
+ * Paar unten, weitere oben; OtherBlues unten) bekommen ihre flache Kante
+ * auf ganze Pixel, Ueberhaenge unter BlueScale fallen weg. Jeder
+ * waagerechte Stiel bekommt eine ganze Pixelbreite (mindestens 1) und
+ * liegt an seiner Zone bzw. mittig auf dem Raster; Geisterstiele (-20 oben,
+ * -21 unten) nur die Kante. Alle Punkte dazwischen werden stueckweise
+ * linear zwischen den Kanten verschoben, darueber/darunter wie die
+ * naechste Kante. Waagerecht bleibt alles, wie es ist (wie "leicht").
+ */
+int t1_hinton = 1;
+static long sc(long v) { return v * ppm / (long)upm; }
+static long rnd(long v) { return (v + 32) & ~63L; }
 
+/* Kante e (Einheiten * 64) in einer Zone? unten = 1: untere Zonen.
+   -> ausgerichtete Kante (26.6) in *h; 0 = keine Zone */
+static int zone(long e, int unten, long FAR *h)
+{
+    WORD k, n = unten ? 1 : XX->nbl / 2, a = unten ? 0 : 1;
+    WORD pass;
+    for (pass = 0; pass < 2; pass++) {
+        const short FAR *z = pass ? XX->bl + 14 : XX->bl;
+        if (pass) { if (!unten) break; a = 0; n = XX->nob / 2; }
+        else if (!XX->nbl) continue;
+        for (k = a; k < n; k++) {
+            long lo = ((long)z[2 * k] - 1) << 6, hi = ((long)z[2 * k + 1] + 1) << 6;
+            long ref = (long)(unten ? z[2 * k + 1] : z[2 * k]) << 6, r;
+            if (e < lo || e > hi)
+                continue;
+            r = rnd(sc(ref));
+            if ((WORD)ppm * 100u < XX->bsc)     /* Ueberhang weg     */
+                *h = r;
+            else
+                *h = r + rnd(sc(e) - sc(ref));
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static void hpair(long o, long h)
+{
+    WORD i, j;
+    if (XX->hn >= 32)
+        return;
+    for (i = 0; i < XX->hn && XX->ho[i] < o; i++)
+        ;
+    if (i < XX->hn && XX->ho[i] == o)
+        return;
+    for (j = XX->hn; j > i; j--) {
+        XX->ho[j] = XX->ho[j - 1]; XX->hh[j] = XX->hh[j - 1];
+    }
+    XX->ho[i] = o; XX->hh[i] = h;
+    XX->hn++;
+}
+
+static void hbuild(void)
+{
+    WORD i, k;
+    XX->hn = 0;
+    XX->hdirty = 0;
+    for (i = 0; i < XX->ns; i++) {
+        long lo = XX->sl[i], hi = XX->sh[i], w = hi - lo, hl, hh, el;
+        int ghost = 0;
+        if (w == -21 * 64L) { ghost = 2; lo = hi = lo + w; }      /* unten */
+        else if (w == -20 * 64L) { ghost = 1; hi = lo; }         /* oben  */
+        else if (w < 0) { el = lo; lo = hi; hi = el; }
+        for (k = 0; k < i; k++)                 /* ueberlappt: weglassen */
+            if (!(hi < XX->sl[k] && hi < XX->sh[k]) && !(lo > XX->sl[k] && lo > XX->sh[k]))
+                break;
+        if (k < i)
+            continue;
+        if (ghost) {
+            if (!zone(lo, ghost == 2, (long FAR *)&hl))
+                hl = rnd(sc(lo));
+            hpair(sc(lo), hl);
+            continue;
+        }
+        w = rnd(sc(hi) - sc(lo));
+        if (w < 64)
+            w = 64;
+        if (zone(lo, 1, (long FAR *)&hl))
+            hh = hl + w;
+        else if (zone(hi, 0, (long FAR *)&hh))
+            hl = hh - w;
+        else {
+            hl = rnd((sc(lo) + sc(hi) - w) / 2);
+            hh = hl + w;
+        }
+        hpair(sc(lo), hl);
+        hpair(sc(hi), hh);
+    }
+    for (i = 1; i < XX->hn; i++)                /* Reihenfolge halten   */
+        if (XX->hh[i] < XX->hh[i - 1])
+            XX->hh[i] = XX->hh[i - 1];
+}
+
+static long hmap(long v)
+{
+    WORD i;
+    long a, b;
+    if (XX->hdirty)
+        hbuild();
+    if (!XX->hn)
+        return v;
+    if (v <= XX->ho[0])
+        return v + XX->hh[0] - XX->ho[0];
+    for (i = 1; i < XX->hn && v > XX->ho[i]; i++)
+        ;
+    if (i == XX->hn)
+        return v + XX->hh[i - 1] - XX->ho[i - 1];
+    a = XX->ho[i - 1]; b = XX->ho[i];
+    return XX->hh[i - 1] + (v - a) * (XX->hh[i] - XX->hh[i - 1]) / (b - a);
+}
+
+/* waagerechter Stiel (absolut, Einheiten * 64) merken */
+static void hstem_add(long lo, long w)
+{
+    if (!t1_hinton || XX->ns >= 16)
+        return;
+    XX->sl[XX->ns] = lo;
+    XX->sh[XX->ns] = lo + w;
+    XX->ns++;
+    XX->hdirty = 1;
+}
+
+static short tx(long x) { x += XX->ox; return (short)(x * ppm / (long)upm); }
+static short ty(long y)
+{
+    long v = sc(y + XX->oy);
+    if (XX->ns)
+        v = hmap(v);
+    return (short)-v;
+}
+
+/* Kanten beginnen am schon abgebildeten Punkt (pcx/pcy): wechseln die
+   Hinweise mitten im Umriss, bleibt er geschlossen */
 static void line_to(long x, long y)
 {
-    tt_edge(tx(XX->cx), ty(XX->cy), tx(x), ty(y));
+    short a = tx(x), b = ty(y);
+    tt_edge(XX->pcx, XX->pcy, a, b);
+    XX->pcx = a; XX->pcy = b;
     XX->cx = x; XX->cy = y;
     XX->open = 1;
 }
 
 static void cubic(long x1, long y1, long x2, long y2, long x3, long y3)
 {
-    short a0 = tx(XX->cx), b0 = ty(XX->cy), a1 = tx(x1), b1 = ty(y1);
+    short a0 = XX->pcx, b0 = XX->pcy, a1 = tx(x1), b1 = ty(y1);
     short a2 = tx(x2), b2 = ty(y2), a3 = tx(x3), b3 = ty(y3);
     short la, lb, n, i;
     long l = 0;
@@ -673,14 +838,15 @@ static void cubic(long x1, long y1, long x2, long y2, long x3, long y3)
         tt_edge(la, lb, x, y);
         la = x; lb = y;
     }
+    XX->pcx = a3; XX->pcy = b3;
     XX->cx = x3; XX->cy = y3;
     XX->open = 1;
 }
 
 static void close_sub(void)
 {
-    if (XX->open && (XX->cx != XX->sx || XX->cy != XX->sy))
-        tt_edge(tx(XX->cx), ty(XX->cy), tx(XX->sx), ty(XX->sy));
+    if (XX->open && (XX->pcx != XX->psx || XX->pcy != XX->psy))
+        tt_edge(XX->pcx, XX->pcy, XX->psx, XX->psy);
     XX->open = 0;
 }
 
@@ -694,6 +860,8 @@ static void move_to(long x, long y)
     close_sub();
     XX->cx = XX->sx = x;
     XX->cy = XX->sy = y;
+    XX->pcx = XX->psx = tx(x);
+    XX->pcy = XX->psy = ty(y);
 }
 
 #define ST(i)   (XX->st[i])
@@ -725,7 +893,12 @@ static int run(WORD off, WORD depth)
             continue;
         }
         switch (v) {
-        case 1: case 3:                         /* hstem, vstem         */
+        case 1:                                 /* hstem                */
+            if (XX->sp >= 2)
+                hstem_add(ST(0) + XX->sby + XX->oy, ST(1));
+            XX->sp = 0;
+            break;
+        case 3:                                 /* vstem                */
             XX->sp = 0;
             break;
         case 4:                                 /* vmoveto              */
@@ -764,6 +937,7 @@ static int run(WORD off, WORD depth)
             return 1;
         case 13:                                /* hsbw                 */
             XX->cx = XX->sx = ST(0); XX->cy = XX->sy = 0;
+            XX->sby = 0;
             if (!XX->inseac)
                 XX->wx = ST(1);
             XX->sbx = ST(0);
@@ -811,6 +985,7 @@ static int run(WORD off, WORD depth)
                     run(bo, depth + 1);
                 close_sub();
                 XX->sp = 0;
+                XX->ns = 0; XX->hn = 0; XX->hdirty = 0;   /* Akzent: eigene */
                 XX->ox = adx + sbx - asb;
                 XX->oy = ady;
                 if (ao)
@@ -822,6 +997,7 @@ static int run(WORD off, WORD depth)
             }
             case 7:                             /* sbw                  */
                 XX->cx = XX->sx = ST(0); XX->cy = XX->sy = ST(1);
+                XX->sby = ST(1);
                 if (!XX->inseac)
                     XX->wx = ST(2);
                 XX->sbx = ST(0);
@@ -856,7 +1032,9 @@ static int run(WORD off, WORD depth)
                 for (k = 0; k < n && XX->sp; k++)
                     if (XX->pp < 8)
                         XX->ps[XX->pp++] = POP();
-                if (os == 1) {                  /* Flex beginnen        */
+                if (os == 3) {                  /* Hint-Austausch       */
+                    XX->ns = 0; XX->hn = 0; XX->hdirty = 0;
+                } else if (os == 1) {           /* Flex beginnen        */
                     XX->flex = 1; XX->fn = 0;
                     XX->f0x = XX->cx; XX->f0y = XX->cy;
                 } else if (os == 0 && XX->flex) {   /* Flex: zwei Kurven */
@@ -909,6 +1087,8 @@ long t1_glyph(WORD xs, WORD off, WORD ppem, WORD upem)
     XX->ox = XX->oy = 0;
     XX->open = XX->flex = XX->inseac = 0;
     XX->wx = 0;
+    XX->ns = XX->hn = XX->hdirty = 0;
+    XX->sby = 0;
     if (off)
         run(off, 0);
     close_sub();
@@ -1035,6 +1215,74 @@ static void dict(BYTE FAR *b, WORD n, long FAR *out)
     }
 }
 
+/* Realzahl (Nibbles) -> Wert * 1e5 */
+static long creal(BYTE FAR *b, WORD FAR *pi, WORD n)
+{
+    long m = 0;
+    short dec = 0, ex = 0, exs = 0, inex = 0, dot = 0, neg = 0, sh;
+    WORD i = *pi + 1;
+    for (; i < n; i++) {
+        WORD h;
+        for (h = 0; h < 2; h++) {
+            BYTE d = h ? b[i] & 15 : b[i] >> 4;
+            if (d == 15) { i++; goto fin; }
+            if (d <= 9) {
+                if (inex) ex = ex * 10 + d;
+                else if (m < 100000000L) { m = m * 10 + d; if (dot) dec++; }
+                else if (!dot) dec--;
+            } else if (d == 10) dot = 1;
+            else if (d == 11) inex = 1;
+            else if (d == 12) { inex = 1; exs = 1; }
+            else if (d == 14) neg = 1;
+        }
+    }
+fin:
+    *pi = i;
+    sh = 5 - dec + (exs ? -ex : ex);
+    for (; sh > 0; sh--) m *= 10;
+    for (; sh < 0; sh++) m /= 10;
+    return neg ? -m : m;
+}
+
+/* Blue Zones und BlueScale aus einem Private DICT */
+static void cff_blues(WORD xs, BYTE FAR *b, WORD n)
+{
+    long op[48];
+    WORD i = 0, sp = 0, k;
+    while (i < n) {
+        BYTE v = b[i];
+        if (v <= 21) {
+            WORD key = v;
+            i++;
+            if (v == 12 && i < n)
+                key = 0x100 | b[i++];
+            if (key == 6 || key == 7) {         /* Deltas               */
+                short FAR *d = X->bl + (key == 7 ? 14 : 0);
+                WORD mx = key == 7 ? 10 : 14;
+                long a = 0;
+                for (k = 0; k < sp && k < mx; k++) {
+                    a += op[k];
+                    d[k] = (short)a;
+                }
+                k &= ~1;
+                if (key == 7) X->nob = (BYTE)k; else X->nbl = (BYTE)k;
+            } else if (key == 0x109 && sp)
+                X->bsc = (WORD)op[sp - 1];
+            sp = 0;
+            continue;
+        }
+        if (sp >= 48)
+            sp = 0;
+        if (v == 28 && i + 2 < n) { op[sp++] = (short)((WORD)b[i + 1] << 8 | b[i + 2]); i += 3; }
+        else if (v == 29 && i + 4 < n) { op[sp++] = (long)cf_off(b + i + 1, 4); i += 5; }
+        else if (v == 30) op[sp++] = creal(b, (WORD FAR *)&i, n);
+        else if (v >= 32 && v <= 246) { op[sp++] = (long)v - 139; i++; }
+        else if (v >= 247 && v <= 250 && i + 1 < n) { op[sp++] = ((long)v - 247) * 256 + b[i + 1] + 108; i += 2; }
+        else if (v >= 251 && v <= 254 && i + 1 < n) { op[sp++] = -((long)v - 251) * 256 - b[i + 1] - 108; i += 2; }
+        else i++;
+    }
+}
+
 /* Private DICT (Groesse, Stelle) -> lokale Unterprogramme in Platz slot */
 static int priv_load(WORD xs, WORD slot, DWORD cff, long psz, long poff, BYTE FAR *wk)
 {
@@ -1045,6 +1293,8 @@ static int priv_load(WORD xs, WORD slot, DWORD cff, long psz, long poff, BYTE FA
     for (k = 0; k < 8; k++)
         pv[k] = 0;
     dict(wk, (WORD)psz, (long FAR *)pv);
+    if (slot == 1)
+        cff_blues(xs, wk, (WORD)psz);
     if (pv[3])
         return idx_load(xs, slot, cff + poff + pv[3], wk, &X->nl[slot]);
     return 0;
@@ -1082,6 +1332,7 @@ int cff_load(LPCSTR path, DWORD cff, WORD xs, const WORD FAR *gids, BYTE FAR *wk
     DWORD p, e, csx;
     int rc = -1;
     fmemset(MKFP(xs, 0), 0, XS_SUB);
+    X->bsc = 3962;
     cfh = _lopen(path, 0);
     if (cfh == 0xFFFF)
         return -1;
@@ -1185,14 +1436,23 @@ static void rcurve(long dx1, long dy1, long dx2, long dy2, long dx3, long dy3)
     cubic(x1, y1, x2, y2, x2 + dx3, y2 + dy3);
 }
 
-/* Stiele zaehlen, Breite (erstes Argument) wegwerfen */
-static void stems(void)
+/* Stiele zaehlen, Breite (erstes Argument) wegwerfen; waagerechte merken */
+static void stems(int h)
 {
     if (XX->sp & 1 && !XX->wdone) {
         WORD k;
         for (k = 1; k < XX->sp; k++)
             XX->st[k - 1] = XX->st[k];
         XX->sp--;
+    }
+    if (h) {
+        WORD k;
+        long y = 0;
+        for (k = 0; k + 1 < XX->sp; k += 2) {
+            y += XX->st[k];
+            hstem_add(y, XX->st[k + 1]);
+            y += XX->st[k + 1];
+        }
     }
     XX->wdone = 1;
     XX->nstem += XX->sp / 2;
@@ -1229,10 +1489,10 @@ static int run2(WORD sg, WORD s, WORD e, WORD depth)
         }
         switch (v) {
         case 1: case 3: case 18: case 23:       /* Stiele               */
-            stems();
+            stems(v == 1 || v == 18);
             break;
         case 19: case 20:                       /* hintmask, cntrmask   */
-            stems();
+            stems(0);
             s += (XX->nstem + 7) >> 3;
             break;
         case 21:                                /* rmoveto              */
@@ -1420,6 +1680,7 @@ void cff_glyph(WORD xs, WORD c, WORD ppem, WORD upem)
     WORD off;
     xs0 = xs; ppm = ppem; upm = upem ? upem : 1000;
     XX->sp = 0; XX->nstem = 0; XX->wdone = 0;
+    XX->ns = XX->hn = XX->hdirty = 0;
     XX->cx = XX->cy = XX->sx = XX->sy = 0;
     XX->ox = XX->oy = 0;
     XX->open = XX->flex = 0;

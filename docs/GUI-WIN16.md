@@ -989,10 +989,11 @@ landen Unterprogramme und die Zeichenbefehle der Zeichen 32..255 (über
 Glyphennamen nach Windows-ANSI, Symbolschriften nach ihrer eigenen
 Kodierung) entschlüsselt in einem eigenen Segment je Schrift. Der Deuter
 kennt hsbw/sbw, Strecken, Kurven, Unterprogramme, Flex (OtherSubrs 0–2)
-und seac (Akzente). Hinweise werden übergangen. Kubische Kurven werden
+und seac (Akzente). Hinweise: nur die waagerechten (s. „Ausrichtung
+Type 1/CFF“). Kubische Kurven werden
 als Strecken an den Rasterer von ttf.c gegeben (`tt_edge`). EnumFonts
 meldet Type-1-Familien ohne TrueType-Merker. Grenzen: höchstens 64 KB
-Zeichenbefehle je Schrift, kein Hinting, Kursiv/Fett nur aus vorhandenen
+Zeichenbefehle je Schrift (später behoben), Kursiv/Fett nur aus vorhandenen
 Dateien bzw. Fett durch Verbreitern. Dabei behoben: ein von Word nicht
 übersetztes Kürzel (Strg+Umschalt+F) ließ seinen Eintrag im Zeichenring
 stehen, das nächste F bekam dessen Steuerzeichen. Geprüft QEMU: Word mit
@@ -1088,6 +1089,40 @@ dokumentiert (nur nachgelesen).
   ohne ENDF. In QEMU mit Word 6: Arial, Times New Roman, Courier New von
   der CD mit und ohne Hinting nebeneinander – gleichmäßige Stämme;
   Notepad unverändert.
+### Ausrichtung Type 1/CFF (04.12.2026)
+
+Punkt 4 des mit dem Nutzer abgestimmten Plans: Type-1- und CFF-Schriften
+senkrecht ans Pixelraster legen („leicht“ wie die Hinter der Zeit, nur
+y). Eigene Umsetzung nach den Kapiteln über Hinweise in „Adobe Type 1
+Font Format“ und TN 5177 (`gui/t1.c`, Abschnitt „Ausrichtung“):
+- **Blue Zones** aus `/BlueValues`, `/OtherBlues`, `/BlueScale` (Type 1,
+  Klartext im Private-Teil, nur Zahlen der obersten Ebene) bzw. DICT-
+  Schlüssel 6, 7, 12 9 im Private DICT (CFF, Deltas, Realzahlen über
+  `creal`; bei CID nur das erste Font-DICT). Erstes Paar der BlueValues
+  und alle OtherBlues sind untere Zonen (flache Kante oben), die übrigen
+  obere; BlueFuzz fest 1.
+- **Stiele**: hstem (Type 1, relativ zu sby, im Akzent eines seac mit
+  dessen Versatz) und hstem/hstemhm (CFF, Deltas). Breite auf ganze
+  Pixel, mindestens 1; liegt die untere Kante in einer unteren Zone bzw.
+  die obere in einer oberen, hängt der Stiel an deren gerundeter flacher
+  Kante (Überhang unter BlueScale weg, sonst gerundet), sonst mittig aufs
+  Raster. Geisterstiele (−20 oben, −21 unten) nur die Kante. Überlappt
+  ein Stiel einen früheren, fällt er weg (so geht CFF-hintmask ohne
+  Umschalten); Type-1-Hint-Austausch (OtherSubr 3) und der Akzent eines
+  seac fangen neu an.
+- **Abbildung**: y jedes Punkts (auch Kontrollpunkte) stückweise linear
+  zwischen den Kanten, darüber/darunter wie die nächste Kante; x bleibt.
+  Weil sich die Abbildung mitten im Umriss ändern kann (Hint-Austausch),
+  beginnt jede Kante am schon abgebildeten Punkt (`pcx`/`pcy`, Start
+  `psx`/`psy`) – vorher blieb der Umriss offen (Charter „n“ bei 19 px:
+  ganze Zeile gefüllt).
+- **Geprüft** auf dem Rechner (t1.c mit gcc, Zeilen je Glyphe): Bitstream
+  Charter (Type 1) und Inter (CFF) bei 9–24 px – x/n/o/u/s gleiche
+  x-Höhe, „O“ ohne Überhang bei 11 und 14 px, „e“ oben geschlossen,
+  Querstrich von „E“/„e“ bei Inter 11 px jetzt da, „z“ volle Oberkante;
+  alle übrigen Type-1-Schriften (Aachen, Fraktur, Symbol, Dingbats, MM)
+  ohne Fehler.
+
 Excel 5 läuft mit demselben Stand bis zum leeren Arbeitsblatt („Mappe1“,
 Gitter, Blattregister, Arial 10, „Bereit“; QEMU) – Startbild-Salat,
 Warnung in der Statuszeile und AX=45BFh sind weg (Handle-Kopie und

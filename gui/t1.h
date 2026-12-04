@@ -31,6 +31,15 @@ struct t1x {                    /* Kopf im Segment einer Schrift        */
     long  ps[8];
     long  cx, cy, sx, sy, ox, oy, wx, sbx, f0x, f0y;
     long  fx[8], fy[8];
+    /* Ausrichtung (senkrecht): Blue Zones, waagerechte Stiele, Abbildung */
+    short bl[24];               /* BlueValues (0..13), OtherBlues (14..) */
+    BYTE  nbl, nob;
+    WORD  bsc;                  /* BlueScale * 1e5                      */
+    BYTE  ns, hdirty, hn;
+    long  sby;
+    long  sl[16], sh[16];       /* Stiele unten/oben (Einheiten * 64)   */
+    long  ho[32], hh[32];       /* Kanten: Pixel 26.6 vorher/nachher    */
+    short pcx, pcy, psx, psy;   /* Pixel des Punkts/Starts (Hint-Austausch) */
 };
 #define T1_NSUB  1600             /* Unterprogramme (Type 1)              */
 #define T1_XSIZE (sizeof(struct t1x) + 2 * T1_NSUB + 224 * 24)   /* Kopfsegment */

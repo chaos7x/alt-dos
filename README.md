@@ -139,7 +139,8 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   eines Verzeichnisses; Rasterschriften .FON wie MS Sans Serif/MS Serif, OpenType .OTF mit
   TrueType- und CFF-Umrissen, Adobe Type 1 .PFB/.PFA wie ATM
   samt Multiple Master und ATM.INI, CID-OpenType; TrueType mit eigenem
-  Bytecode-Interpreter gehintet wie Windows 3.1, Kursiv/Fett nachgebildet).
+  Bytecode-Interpreter gehintet wie Windows 3.1, Type 1/CFF senkrecht
+  an Blue Zones und Stielen ausgerichtet, Kursiv/Fett nachgebildet).
   Beispiel
   `\DEMO\HALLOW.EXE`; Stand und Grenzen in `docs/GUI-WIN16.md`
 - Eigene Programme der Oberfläche als FX-Prozesse (6.5, wie Programme am
