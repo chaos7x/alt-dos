@@ -3702,8 +3702,19 @@ const BYTE FAR *gdi_dibhdr(const BYTE FAR *bi, WORD FAR *w, WORD FAR *h, WORD FA
     return bi + hs + ncol * (core ? 3 : 4);
 }
 
-/* LoadBitmap: DIB-Ressource (RT_BITMAP) 1/4/8/24 Bit -> Bitmap; 1 Bit
-   bleibt einfarbig, sonst 16 Farben (naechste Grundfarbe) */
+/* 1-Bit-DIB mit Farbtabelle genau Schwarz, dann Weiss? Nur dann legt
+   Windows eine einfarbige Bitmap an, sonst eine farbige (Solitaer hat
+   Karo/Herz als 1-Bit-DIB mit Rot/Weiss - einfarbig wurde Rot schwarz).
+   Regel wie Wine user32 is_dib_monochrome (LGPL, nur gelesen). */
+static BYTE dib_bw(const BYTE FAR *bi)
+{
+    WORD hs = *(const WORD FAR *)bi, n = hs == 12 ? 3 : 4;
+    const BYTE FAR *e = bi + hs;
+    return (BYTE)(!e[0] && !e[1] && !e[2] && e[n] == 0xFF && e[n + 1] == 0xFF && e[n + 2] == 0xFF);
+}
+
+/* LoadBitmap: DIB-Ressource (RT_BITMAP) 1/4/8/24 Bit -> Bitmap; 1 Bit mit
+   Schwarz/Weiss bleibt einfarbig, sonst Farben des Bildschirms */
 HBITMAP API LoadBitmap(WORD hinst, LPCSTR name)
 {
     int m = mod_of_inst(hinst);
@@ -3724,7 +3735,8 @@ HBITMAP API LoadBitmap(WORD hinst, LPCSTR name)
     if (!r || !(sel = w16_res_load(m, r)))
         return 0;
     bits = gdi_dibhdr(MKFP(sel, 0), &w, &h, &bpp, map);
-    o = gdi_dib(w, h, bpp, map, bits, (BYTE)(bpp == 1 ? 1 : NPC));
+    o = gdi_dib(w, h, bpp, map, bits,
+                (BYTE)(bpp == 1 && dib_bw(MKFP(sel, 0)) ? 1 : NPC));
     seg_del(sel);
     return o;
 }

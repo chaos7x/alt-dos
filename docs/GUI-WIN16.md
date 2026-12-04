@@ -1677,3 +1677,11 @@ Vor Stufe 0 klären, noch nicht entschieden:
   beenden neben der Shell, GUI endet sauber; Solitär; Write mit
   Öffnen-Dialog). Write im Öffnen-Dialog beim Nutzer vermutlich derselbe
   Fehler (2) – nicht nachgestellt.
+- Solitär: Zahlen und Zeichen auf Karo und Herz waren schwarz (in allen
+  Farbtiefen; Bildkarten richtig). SOL.EXE hat diese Karten als 1-Bit-DIB
+  mit Farbtabelle Rot/Weiß, Kreuz und Pik mit Schwarz/Weiß. LoadBitmap
+  legte jede 1-Bit-Bitmap einfarbig an und verlor so das Rot. Jetzt wie
+  Windows (Regel nachgelesen in Wine user32 `is_dib_monochrome`):
+  einfarbig nur bei Farbtabelle genau Schwarz, dann Weiß (`dib_bw`),
+  sonst eine farbige Bitmap. In QEMU geprüft (16 und 256 Farben, High
+  Color; 04.12.2026).
