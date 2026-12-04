@@ -739,10 +739,10 @@ Ländereinstellungen (mit Beispielen für Datum, Zeit, Währung, Zahl),
 Klang und Treiber; Drucker öffnet („Kein Standarddrucker“) und meldet
 danach, die Informationsdatei für die Druckerliste fehle (Drucken gibt es
 noch nicht).
-PROGMAN und Notepad danach unverändert. Offen: Felder mit fester Schrift zu
-schmal, 86Box (GDI.UnicodeToAnsi und Schriftarten installieren inzwischen
-erledigt, s. „Schriftressourcen und Schriftarten-Bereich“; Desktop öffnet
-inzwischen in unter 3 s).
+PROGMAN und Notepad danach unverändert. Offen: 86Box (GDI.UnicodeToAnsi
+und Schriftarten installieren inzwischen erledigt, s. „Schriftressourcen und
+Schriftarten-Bereich“; Desktop öffnet inzwischen in unter 3 s; zu schmale
+Felder s. u.).
 
 Nachgezogen (04.12.2026, in QEMU geprüft):
 
@@ -759,6 +759,14 @@ Nachgezogen (04.12.2026, in QEMU geprüft):
   beenden, Kritischer Abbruch, Frage, Sternchen mit DING/CHORD/TADA/CHIMES);
   MessageBeep spielt sie, wenn die Dateien da sind. DlgDirList zeigte als
   Verzeichnis „c:\c:\windows“ (DosQCurDir liefert das Laufwerk schon mit).
+- **Datum/Uhrzeit** zeigte „4 . 2 . 6“: die Felder sind randlose EDITs mit
+  ES_CENTER, genau 8 Dialogeinheiten (zwei Ziffern) breit – unser EDIT
+  zeichnete in festen 8-Punkt-Zellen mit 2 Punkten Rand und rollte. Jetzt
+  zeichnen EDITs in Dialogen (Elternkette bis #32770) proportional in der
+  Dialogschrift wie Windows (`e->prop` in edit.c: Zeichnen, Schreibmarke,
+  Klicken, Rollen in Zeichen ab Zeilenanfang, Umbruch nach Punkten,
+  ES_CENTER/ES_RIGHT); ohne WS_BORDER kein Innenrand. Notepad und andere
+  Hauptfenster-EDITs bleiben bei der festen Schrift.
 
 Nachgezogen (vom Nutzer in 86Box P3B-F gemeldet: „Schriftarten“ ->
 #GP 001F:0312 in `fmemcpy`): MAIN.CPL öffnet die Dateien aus `[fonts]`
