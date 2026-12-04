@@ -763,8 +763,21 @@ void wset(WORD FAR *d, WORD v, WORD n);
 #pragma aux wset = "rep stosw" parm [es di] [ax] [cx] modify [di cx];
 static void span(short x0, short x1, short y, PIX c, BYTE rop)
 {
-    WORD o = y * tpitch, b0 = x0 >> 3, b1 = (x1 - 1) >> 3, b, p;
-    BYTE m0 = 0xFF >> (x0 & 7), m1 = 0xFF << (7 - ((x1 - 1) & 7)), m;
+    WORD o, b0, b1, b, p;
+    BYTE m0, m1, m;
+    /* Aufrufer schneiden zu; als letzte Sicherung (falsche Glyphmasse
+       einer kaputten Schrift trafen sonst einen leeren Selektor - #GP
+       beim Start auf dem P3B-F) */
+    if (y < 0 || y >= th)
+        return;
+    if (x0 < 0)
+        x0 = 0;
+    if (x1 > tw)
+        x1 = tw;
+    if (x0 >= x1)
+        return;
+    o = y * tpitch; b0 = x0 >> 3; b1 = (x1 - 1) >> 3;
+    m0 = 0xFF >> (x0 & 7); m1 = 0xFF << (7 - ((x1 - 1) & 7));
     if (tnp == 16) {
         WORD FAR *d = (WORD FAR *)row8(y) + x0;
         WORD n = x1 - x0;
