@@ -2196,8 +2196,10 @@ unlesbare FAT 1), der Rest war schon gelöst oder passte nicht.
   `docs/REGISTRY.md` – Dienst `REGSRV.EXE` im Ring 3 über
   `\PIPE\REGISTRY` wie wineserver, Protokoll nach den `Nt*Key`-Aufrufen
   (damit ntdll von Wine/ReactOS in 7.0 direkt dranhängt; Unicode-Namen,
-  Zeit/Klasse/Verweise je Schlüssel, ohne feste Größe), Ablage als Text
-  im Format von Wine (sicher geschrieben), Kundenbibliothek mit
+  Zeit/Klasse/Verweise je Schlüssel, ohne feste Größe; Entscheidung des
+  Nutzers: nah an NT – UTF-16, FILETIME, Hives und Baum wie NT,
+  Sicherheitsbeschreibungen gespeichert, geprüft ab 7.0), Ablage je Hive
+  als Text im Format von Wine (sicher geschrieben; regf offen für 7.0), Kundenbibliothek mit
   Win32-Namen, `REG.EXE`; CONFIG.SYS
   bleibt fürs Starten; Einzeldateien (Netz, Firewall, Systemsteuerung)
   Schritt für Schritt umstellen.

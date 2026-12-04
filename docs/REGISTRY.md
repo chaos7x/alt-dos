@@ -114,7 +114,7 @@ umbauen muss):
    und Daten) reichen nicht: Speicher über viele Segmente, Tabellen mit
    32-Bit-Nummern; in 7.0 ohne Grenze.
 3. **Unicode-Namen:** Schlüssel- und Wertnamen innen als Unicode (UTF-16
-   wie NT oder UTF-8), Vergleich ohne Groß/klein nach Unicode (zuerst
+   wie NT), Vergleich ohne Groß/klein nach Unicode (zuerst
    Latin-1/Latin Extended-A/Griechisch/Kyrillisch wie `up_uni` der
    Tastatur, später die volle Tabelle). FAPI-Programme in 6.x bekommen
    ANSI in ihrer Codepage über die vorhandene Umsetzung (Unicode Stufe 1).
@@ -201,24 +201,67 @@ Dienst.
 
 ### Ablage
 
-- `HKEY_LOCAL_MACHINE` in `\DOS\SYSTEM\SYSTEM.REG`, später je Benutzer
-  `HKEY_CURRENT_USER` in seinem Profil (`USER.REG`).
+Aufteilung wie NT in Hives, je Hive eine Datei; Inhalt im Textformat von
+Wine (siehe unten), die Struktur der Hives wie NT:
+
+| Hive (NT) | eingehängt als | Datei |
+|---|---|---|
+| SYSTEM | `HKEY_LOCAL_MACHINE\SYSTEM` | `\DOS\SYSTEM\CONFIG\SYSTEM.REG` |
+| SOFTWARE | `HKEY_LOCAL_MACHINE\SOFTWARE` | `\DOS\SYSTEM\CONFIG\SOFTWARE.REG` |
+| DEFAULT | `HKEY_USERS\.DEFAULT` | `\DOS\SYSTEM\CONFIG\DEFAULT.REG` |
+| SAM, SECURITY | `HKEY_LOCAL_MACHINE\SAM`, `\SECURITY` | erst mit Benutzerkonten (7.0) |
+| NTUSER | `HKEY_USERS\<SID>` | im Profil des Benutzers, `NTUSER.REG` |
+| HARDWARE | `HKEY_LOCAL_MACHINE\HARDWARE` | keine – flüchtig, beim Start gefüllt |
+
+- Hives sind die Einheit für LOAD/UNLOAD/SAVE (`NtLoadKey`), Schreiben
+  und Wiederherstellen – ein kaputtes SOFTWARE lässt SYSTEM heil.
 - Format wie Wine („WINE REGISTRY Version 2“, eigene Umsetzung – neues
   Wine ist LGPL, das Format selbst nicht): ASCII-Datei, Unicode als
-  Escape, je Schlüssel Schreibzeit, `#class`, `#link` für Verweise,
-  flüchtige Schlüssel werden nicht geschrieben. REGEDIT4 kennt weder
-  Zeiten noch Klassen noch Verweise und ist ANSI – es bleibt für
-  `REG IMPORT`/`EXPORT` und den Austausch mit Windows (REGEDIT5 =
-  UTF-16 ebenso). Nebeneffekt: `system.reg`/`user.reg` eines Wine-
-  Prefixes lassen sich direkt einlesen. Weiter mit EDIT bearbeitbar.
+  Escape, je Schlüssel Schreibzeit als FILETIME (`#time=` wie neuere
+  Wine-Fassungen, entspricht der LastWriteTime von NT), `#class`, `#link`
+  für Verweise; flüchtige Schlüssel werden nicht geschrieben. REGEDIT4
+  kennt weder Zeiten noch Klassen noch Verweise und ist ANSI – es bleibt
+  mit REGEDIT5 (UTF-16) für `REG IMPORT`/`EXPORT` und den Austausch mit
+  Windows. Nebeneffekt: `system.reg`/`user.reg` eines Wine-Prefixes
+  lassen sich einlesen (Wine teilt anders auf: `system.reg` =
+  `HKEY_LOCAL_MACHINE`, `user.reg` = Benutzer). Mit EDIT bearbeitbar.
   `ATREG.REG` (REGEDIT4) wird beim ersten Start übernommen.
-- Sicher schreiben: erst `SYSTEM.NEW` ganz schreiben, dann
-  `SYSTEM.REG` → `SYSTEM.OLD`, `SYSTEM.NEW` → `SYSTEM.REG` (DosMove).
+- Sicher schreiben je Hive (NT nimmt dafür `.LOG` bzw. bei 3.51 die
+  Spiegeldatei `SYSTEM.ALT`): erst `SYSTEM.NEW` ganz schreiben, dann
+  `SYSTEM.REG` → `SYSTEM.ALT`, `SYSTEM.NEW` → `SYSTEM.REG` (DosMove).
   Beim Start: fehlt `SYSTEM.REG`, aber `SYSTEM.NEW` ist vollständig
-  (Endzeile), gilt diese, sonst `SYSTEM.OLD`. Schreiben 2 s nach der
+  (Endzeile), gilt diese, sonst `SYSTEM.ALT`. Schreiben 2 s nach der
   letzten Änderung und bei SIG_SHUTDOWN.
 - Größe: Text ist etwa doppelt so groß wie ein Binärformat – bei einigen
-  hundert Schlüsseln unerheblich.
+  hundert Schlüsseln unerheblich, bei einem Wine-Prefix einige MB.
+
+### Baum wie NT
+
+- `HKEY_LOCAL_MACHINE\SYSTEM`: `ControlSet001`, `Select` (Current,
+  Default, LastKnownGood), `CurrentControlSet` als Verweis
+  (`REG_LINK`) auf den gewählten Satz. Ein zweiter Satz
+  (`ControlSet002` = „letzte als funktionierend bekannte“) erst, wenn
+  Treiber/Dienste dort stehen – heute steht das Starten in der
+  CONFIG.SYS. Darunter `Control` (u. a. `ComputerName`, `TimeZoneInformation`,
+  `Nls`) und `Services\<Name>` (z. B. `Services\VESA\Device0`, wie die
+  Anzeige seit 04.12.2026, `Services\Tcpip\Parameters` für das Netz).
+- `HKEY_LOCAL_MACHINE\SOFTWARE`: `Classes` (= `HKEY_CLASSES_ROOT`, Verweis
+  wie NT), `Microsoft\Windows NT\CurrentVersion` und
+  `Microsoft\Windows\CurrentVersion` mit den Werten, die Programme
+  abfragen (Version, Pfade) – nötig für Wine/Win32, Inhalt beim Anlegen
+  aus einer Vorlage wie `wine.inf` bzw. `hivesft.inf` von ReactOS.
+  Eigene Einstellungen unter `SOFTWARE\AT-DOS\…`.
+- `HKEY_LOCAL_MACHINE\HARDWARE`: flüchtig, beim Start des Dienstes aus
+  DosSysInfo/DosBusInfo gefüllt (`DESCRIPTION\System`, CPU, PCI, wie
+  NTDETECT unter NT) – MSD und Win32-Programme lesen dort.
+- `HKEY_CURRENT_USER` = Verweis auf `HKEY_USERS\<SID>` des angemeldeten
+  Benutzers (bis es Profile gibt: `.DEFAULT`); `HKEY_CURRENT_CONFIG` =
+  Verweis auf `SYSTEM\CurrentControlSet\Hardware Profiles\Current`.
+- Sicherheitsbeschreibung je Schlüssel wie NT: in 6.x eine gemeinsame
+  Vorgabe je Hive, nicht geprüft (jeder darf, wie Windows 95); geprüft
+  ab 7.0 mit Benutzerkonten. Format schon jetzt das von NT
+  (SECURITY_DESCRIPTOR, selbstbezüglich), damit nichts umgewandelt
+  werden muss.
 
 ### Werkzeuge
 
@@ -256,19 +299,37 @@ Nicht in die Registry (bleibt Datei): CONFIG.SYS, AUTOEXEC.CMD,
 DOSBOX.INI (je Programm von BOXSHELL in der Box gelesen), AT.LST (eigene
 Liste des Dienstes), PANIC.LOG/DMESG.
 
+## Entscheidungen (nach NT, 04.12.2026)
+
+Vorgabe des Nutzers zu den offenen Fragen: „näher an NT orientieren“.
+
+- **Unicode innen UTF-16** wie NT (Namen und REG_SZ-Daten); Vergleich der
+  Namen ohne Groß/klein über eine Großbuchstabentabelle wie
+  `RtlUpcaseUnicodeChar` (zuerst die Bereiche von `up_uni`, später die
+  volle Tabelle von NT/Wine `l_intl.nls`).
+- **Zeiten als FILETIME** (100 ns seit 1601) je Schlüssel, in der Datei
+  als `#time=` wie neuere Wine-Fassungen.
+- **Hives und Baum wie NT** (siehe Ablage, Baum wie NT); Hauptschlüssel
+  und Verweise wie NT, `HKEY_CLASSES_ROOT` und `HKEY_CURRENT_USER` sind
+  Verweise.
+- **Rechte**: Sicherheitsbeschreibungen im Format von NT von Anfang an
+  gespeichert, geprüft erst ab 7.0.
+- **Fehler** als NTSTATUS im Protokoll, Win32-Codes nur in der Bibliothek.
+
 ## Offene Fragen
 
-- Unicode innen als UTF-16 (wie NT, Vergleich einfach) oder UTF-8
-  (halber Platz bei ASCII-Namen)?
-- Welche Fassung des Wine-Formats genau (Zeit als Sekunden oder
-  `#time=` FILETIME, wie neuere Wine schreiben) – am aktuellen Wine
-  nachsehen, bevor die Ablage entsteht.
-
+- Ablage als Text (Format von Wine) oder als echte NT-Hive (regf, Blöcke
+  zu 4 KB, Vorlage `cmlib` von ReactOS – Lizenz je Datei prüfen)? Text
+  ist mit EDIT reparierbar und einfacher; regf wäre ganz NT (Hives
+  zwischen AT-DOS und Windows NT/ReactOS austauschbar, LOAD einer
+  fremden Hive ohne Umweg) und braucht Journal (`.LOG`) gegen Abbrüche.
+  Vorschlag: Text in 6.x, regf als Wahl für 7.0 – Protokoll und Baum sind
+  davon unabhängig.
 - Eine Instanz mit TRANSACT reihum oder je Kunde ein Thread? (Speicher
-  gegen Wartezeit messen, 386 mit 4 MB.)
-- Rechte: Wer darf `HKEY_LOCAL_MACHINE` schreiben? In 6.x gibt es keine
-  Benutzerrechte – vorerst jeder, wie Windows 95.
+  gegen Wartezeit messen, 386 mit 4 MB.) Bei NT liegt die Registry im
+  Kernel; das kommt für 6.x nicht in Frage (DGROUP voll), für 7.0 ist es
+  eine Option.
 - `NOTIFY` für die Systemsteuerung (GUI liest WIN.INI heute nur beim
   Start und bei WM_WININICHANGE).
-- Name des Dienstes (`REGSRV.EXE`) und der Ablage (`SYSTEM.REG`) –
-  Vorschlag, beides wählt der Nutzer.
+- Name des Dienstes (`REGSRV.EXE`) und der Ablage (`\DOS\SYSTEM\CONFIG`)
+  – Vorschlag, beides wählt der Nutzer.
