@@ -172,6 +172,13 @@ static void name_id(WORD id, char FAR *out, WORD n)
 }
 static void face_name(struct face FAR *f) { name_id(1, f->fam, sizeof(f->fam)); }
 
+/* Endung einer Umrissschrift: .TTF oder .OTF (OpenType mit TrueType-
+   Umrissen; mit CFF-Umrissen weist add_ttf sie ab) */
+static int is_ttx(LPCSTR n, WORD l)
+{
+    return l > 4 && (!fstricmp(n + l - 4, ".TTF") || !fstricmp(n + l - 4, ".OTF"));
+}
+
 /* eine TTF-Datei (voller Pfad) als Gesicht aufnehmen -> Gesicht, -1 */
 static int add_ttf(LPCSTR path)
 {
@@ -190,7 +197,7 @@ static int add_ttf(LPCSTR path)
     {
         DWORD h = tbl("head", 0), c = tbl("cmap", 0), p = tbl("post", 0);
         WORD k, nt;
-        if (!h || !c)
+        if (!h || !c || !tbl("glyf", 0))
             return -1;
         f->style = (BYTE)(f_rd16(h + 44) & 3);
         nt = f_rd16(c + 2);
@@ -339,7 +346,7 @@ static void scan_dir(LPCSTR dir)
             break;
         x = fstrlen(e.name);
         if (x < 5 || (e.attr & 0x10) || n + x + 2 > 63 ||
-            (fstricmp(e.name + x - 4, ".TTF") && fstricmp(e.name + x - 4, ".FON")))
+            (!is_ttx(e.name, x) && fstricmp(e.name + x - 4, ".FON")))
             continue;
         pat[n] = '\\';
         fstrncpy(pat + n + 1, e.name, 62 - n);
@@ -416,15 +423,24 @@ static int fot_ttf(LPCSTR fot, char FAR *out, WORD n)
     return 0;
 }
 
-/* Datei aus [fonts] bzw. AddFontResource: .FOT oder .TTF (voller Pfad)
-   -> Gesicht, -1 = keine TrueType-Schrift */
+/* Datei aus [fonts] bzw. AddFontResource: .FOT, .TTF, .OTF oder .FON
+   (voller Pfad) -> Gesicht, -1 = keine Schrift */
 static int add_res(LPCSTR path)
 {
     static char t[80];
     WORD l = fstrlen(path);
     int r;
-    if (l > 4 && !fstricmp(path + l - 4, ".TTF"))
+    if (is_ttx(path, l))
         r = add_ttf(path);
+    else if (l > 4 && !fstricmp(path + l - 4, ".FON")) {
+        WORD n0 = fc_n;
+        add_fon(path);
+        for (r = -1; n0 > 0 && r < 0; n0--)     /* auch schon bekannt     */
+            if (FC(n0 - 1)->raster && !fstricmp(FC(n0 - 1)->path, path))
+                r = n0 - 1;
+        if (fc_n > n0 && r < 0)
+            r = fc_n - 1;
+    }
     else if (l > 4 && !fstricmp(path + l - 4, ".FOT") && !fot_ttf(path, t, sizeof(t)))
         r = add_ttf(t);
     else
@@ -447,7 +463,7 @@ static void scan_ini(void)
     for (o = 0; o < 4000 && k[o]; o += fstrlen(k + o) + 1) {
         GetProfileString("fonts", k + o, "", v, 64);
         n = fstrlen(v);
-        if (n < 5 || (fstricmp(v + n - 4, ".FOT") && fstricmp(v + n - 4, ".TTF")))
+        if (n < 5 || (fstricmp(v + n - 4, ".FOT") && !is_ttx(v, n)))
             continue;
         tt_full(v, (char FAR *)MKFP(seg, 4000));
         add_res((LPCSTR)MKFP(seg, 4000));

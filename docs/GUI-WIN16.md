@@ -971,6 +971,14 @@ um einen Punkt; die Schrift belegt einen der vier Plätze des Zeichencaches,
 die gemerkte Höhe (`RS_LFH`) spart erneutes Öffnen der .FON. Word zeigt
 Statuszeile und Text in MS Sans Serif/MS Serif wie unter Windows (QEMU,
 Notepad unverändert).
+OpenType (04.12.2026, Frage des Nutzers nach Adobe-Schriften und
+OpenType; Reihenfolge abgestimmt: .OTF mit TrueType-Umrissen, dann Type 1
+wie ATM, dann OpenType mit CFF-Umrissen): `.OTF` wird wie `.TTF` gesucht
+(Verzeichnisse, WIN.INI `[fonts]`, AddFontResource, Systemsteuerung);
+Dateien ohne Tabelle `glyf` (CFF, Kennung „OTTO“) weist `add_ttf` vorerst
+ab. AddFontResource nimmt jetzt auch .FON. Geprüft QEMU: Word listet eine
+OpenType-Datei mit TrueType-Umrissen (Arsenal SC) und zeichnet Text darin,
+Inter (CFF) erscheint nicht.
 Excel 5 läuft mit demselben Stand bis zum leeren Arbeitsblatt („Mappe1“,
 Gitter, Blattregister, Arial 10, „Bereit“; QEMU) – Startbild-Salat,
 Warnung in der Statuszeile und AX=45BFh sind weg (Handle-Kopie und

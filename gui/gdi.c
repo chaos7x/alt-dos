@@ -1197,16 +1197,16 @@ BOOL API FillRgn(HDC dc, WORD rgn, HBRUSH b)
     return 1;
 }
 
-/* Schriften: .FOT/.TTF nimmt der TrueType-Teil (ttf.c) auf; Rasterschriften
-   (.FON) gibt es nicht - sie gelten als geladen, gezeichnet wird mit der
-   Systemschrift. Rueckgabe: Zahl der Schriften (0 = Fehler) */
+/* Schriften: .FOT/.TTF/.OTF und Rasterschriften (.FON) nimmt ttf.c auf;
+   anderes gilt als geladen. Rueckgabe: Zahl der Schriften (0 = Fehler) */
 short API AddFontResource(LPCSTR f)
 {
     WORD l;
     if (!SELOF(f))                              /* Modulhandle (geladen) */
         return 1;
     l = fstrlen(f);
-    if (l > 4 && (!fstricmp(f + l - 4, ".FOT") || !fstricmp(f + l - 4, ".TTF")))
+    if (l > 4 && (!fstricmp(f + l - 4, ".FOT") || !fstricmp(f + l - 4, ".TTF") ||
+                  !fstricmp(f + l - 4, ".OTF") || !fstricmp(f + l - 4, ".FON")))
         return tt_addres(f) >= 0 ? 1 : 0;
     return 1;
 }

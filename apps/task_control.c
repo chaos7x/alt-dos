@@ -634,15 +634,17 @@ static struct fapi_dirent fe;
 
 static void f_fill(HWND h)
 {
-    WORD n;
+    WORD n, k, c = 0;
     GuiSendDlgItemMessage(h, 11, LB_RESETCONTENT, 0, 0);
-    scpy(line, f_dir, sizeof(line));
-    scat(line, "\\*.TTF");
-    for (n = 0; n < 200 && !FAPI_FAILED(DosFindEntry(&fe, n, line)); n++) {
-        GuiOemToAnsi(fe.name, tmp);
-        lb_add(h, 11, tmp);
+    for (k = 0; k < 2; k++) {                   /* TrueType und OpenType  */
+        scpy(line, f_dir, sizeof(line));
+        scat(line, k ? "\\*.OTF" : "\\*.TTF");
+        for (n = 0; c < 200 && !FAPI_FAILED(DosFindEntry(&fe, n, line)); n++, c++) {
+            GuiOemToAnsi(fe.name, tmp);
+            lb_add(h, 11, tmp);
+        }
     }
-    if (!n)
+    if (!c)
         lb_add(h, 11, "(keine - Core Fonts laden)");
 }
 
