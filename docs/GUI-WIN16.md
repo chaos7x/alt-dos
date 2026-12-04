@@ -998,7 +998,11 @@ Dateien bzw. Fett durch Verbreitern. Dabei behoben: ein von Word nicht
 stehen, das nächste F bekam dessen Steuerzeichen. Geprüft QEMU: Word mit
 Bitstream Charter (Normal, Bold) und Courier 10 Pitch (Type 1 aus Xorg,
 nur im Scratchpad) – Text mit Ä, Fett, 12 und 24 Punkt; Notepad
-unverändert. Ungeprüft: `.PFM`, `ATM.INI`, `.PFA`.
+unverändert. Danach ebenso geprüft (QEMU, Testdateien im Scratchpad): eine
+in `WINDOWS\ATM.INI` `[Fonts]` eingetragene Schrift außerhalb der
+Suchverzeichnisse (`C:\TYPE1`, PFM in `C:\TYPE1\PFM`) erscheint unter dem
+Familiennamen aus der PFM („Test Charter“, fett kursiv) und wird
+gezeichnet; Courier 10 Pitch als `.PFA` (Hex) gezeichnet.
 OpenType mit CFF-Umrissen (04.12.2026): ebenfalls `gui/t1.c`, eigene
 Umsetzung nach Adobe TN 5176 (CFF) und TN 5177 (Type 2). `add_ttf` nimmt
 sfnt-Dateien mit Tabelle `CFF ` statt `glyf` an (Gesicht Art 2). Name,
