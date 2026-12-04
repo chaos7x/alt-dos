@@ -85,9 +85,11 @@ static struct cb *cbp(HWND h)
     return 0;
 }
 
+/* Meldungen wie Windows sofort (SendMessage): Word fuellt die Liste erst
+   bei CBN_DROPDOWN und erwartet sie danach gefuellt */
 static void notify(struct wnd *w, WORD code)
 {
-    post_msg(w->parent, WM_COMMAND, w->id, MAKELONG(HW(w - ww), code));
+    send_msg(w->parent, WM_COMMAND, w->id, MAKELONG(HW(w - ww), code));
 }
 
 static short cursel(struct cb *c) { return (short)send_msg(c->lb, 0x0409, 0, 0); }
@@ -122,12 +124,16 @@ static void drop(struct cb *c, struct wnd *w, int mouse)
 {
     static MSG msg;
     struct wnd *lw = wptr(c->lb);
-    short x = w->wr.left, y = w->wr.bottom, cx = w->wr.right - w->wr.left;
-    short cy = c->droph, old = cursel(c), n = (short)send_msg(c->lb, 0x040C, 0, 0);
-    short ih = (short)send_msg(c->lb, 0x0422, 0, 0);
+    short x, y, cx, cy, old, n, ih;
     BYTE lbtn = mouse ? 1 : 0, moved = 0, ok = 0;
     if (!lw || c->drop)
         return;
+    notify(w, CBN_DROPDOWN);                    /* fuellt evtl. die Liste */
+    if (!wptr(c->h) || !(lw = wptr(c->lb)))
+        return;
+    x = w->wr.left; y = w->wr.bottom; cx = w->wr.right - w->wr.left;
+    cy = c->droph; old = cursel(c); n = (short)send_msg(c->lb, 0x040C, 0, 0);
+    ih = (short)send_msg(c->lb, 0x0422, 0, 0);
     if (ih < 1) ih = FONT_H;
     if (n * ih + 4 < cy)                        /* nicht laenger als noetig */
         cy = (n ? n : 1) * ih + 4;
@@ -135,7 +141,6 @@ static void drop(struct cb *c, struct wnd *w, int mouse)
         y = w->wr.top - cy;
     if (!track_on(c->h))
         return;
-    notify(w, CBN_DROPDOWN);
     MoveWindow(c->lb, x, y, cx, cy, 0);
     send_msg(c->lb, 0x0407, old, 0);
     wnd_raise(c->lb);

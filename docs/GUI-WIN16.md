@@ -935,9 +935,17 @@ CB_SET/GETITEMHEIGHT), Klassennamen in der Schreibweise von Windows
 Werkzeuge: `GUITRACE=1` + F10 schreibt die Fensterliste (Klasse, Stil,
 Lage) ins GUI.LOG; scheitert ein WM_CREATE, steht die Klasse dabei, ein
 EDIT ohne Platz schreibt den Zustand der Halde (`lh_dump`).
-Offen: Klick auf den Pfeil der Formatvorlage/Schriftart öffnet die Liste
-nicht – Words Unterklasse behandelt WM_LBUTTONDOWN selbst und reicht ihn
-nicht an unser Kombinationsfeld weiter.
+Klappliste der Formatvorlage/Schriftart (04.12.2026): Word holt sich nach
+einem Klick auf seine Werkzeugleiste die Mausnachrichten mit Filter aus der
+Schlange (`PeekMessage` mit Fenster/Bereich) – unser `user_get_msg`
+ignorierte Filter, Word bekam Zeichnen/Zeitgeber und brach ab. Jetzt
+Filter wie Windows (Fenster samt Kindern, Nummernbereich; passende
+Nachricht auch mitten aus der Schlange; WM_PAINT/WM_TIMER nur, wenn sie
+passen). Dazu schickt das Kombinationsfeld seine CBN-Meldungen sofort
+(SendMessage) und misst die Klappliste erst nach CBN_DROPDOWN – Word füllt
+sie dort. Beide Listen klappen auf, Word zeichnet die Einträge selbst
+(Schriften mit TrueType-Zeichen), Pfeiltasten wählen; Notepad 3.1:
+Laufwerksliste im Öffnen-Dialog unverändert (QEMU).
 Excel 5 läuft mit demselben Stand bis zum leeren Arbeitsblatt („Mappe1“,
 Gitter, Blattregister, Arial 10, „Bereit“; QEMU) – Startbild-Salat,
 Warnung in der Statuszeile und AX=45BFh sind weg (Handle-Kopie und

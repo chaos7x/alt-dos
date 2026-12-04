@@ -1106,13 +1106,26 @@ int timer_due_peek(int t)
 }
 
 static DWORD kmsg_lp;                   /* Umschalttasten der letzten Taste */
+BOOL API IsChild(HWND p, HWND h);
+/* Filter von GetMessage/PeekMessage wie Windows: Fenster (samt Kindern)
+   und Nummernbereich (0, 0 = alle). Word 6 holt sich nach einem Klick auf
+   seine Werkzeugleiste die Mausnachrichten so gezielt aus der Schlange -
+   ohne Filter bekam es Zeichnen/Zeitgeber und brach die Verfolgung ab */
+static int msg_ok(HWND filt, WORD lo, WORD hi, HWND h, WORD msg)
+{
+    if (filt && h != filt && !IsChild(filt, h))
+        return 0;
+    if ((lo || hi) && lo <= hi && (msg < lo || msg > hi))
+        return 0;
+    return 1;
+}
 BOOL user_get_msg(MSG FAR *m, HWND filt, WORD lo, WORD hi, int remove, int wait)
 {
     int t = cur_task;
     struct wtask *k;
     struct wnd *w;
     MSG tmsg;
-    (void)filt; (void)lo; (void)hi;
+    int any = !filt && !lo && !hi;
     if (t < 0)
         return 0;
     k = &wt[t];
@@ -1138,9 +1151,24 @@ BOOL user_get_msg(MSG FAR *m, HWND filt, WORD lo, WORD hi, int remove, int wait)
                 k->qh = (k->qh + 1) % NQ;
                 continue;
             }
-            *m = *q;
-            if (remove)
-                k->qh = (k->qh + 1) % NQ;
+            if (!any) {                         /* erste passende suchen  */
+                WORD i = k->qh, j;
+                while (i != k->qt && !msg_ok(filt, lo, hi, TQ(k)[i].hwnd, TQ(k)[i].message))
+                    i = (i + 1) % NQ;
+                if (i == k->qt)
+                    goto no_q;
+                q = &TQ(k)[i];
+                *m = *q;
+                if (remove) {                   /* herausnehmen, Rest ruecken */
+                    for (j = i; j != k->qh; j = (j + NQ - 1) % NQ)
+                        TQ(k)[j] = TQ(k)[(j + NQ - 1) % NQ];
+                    k->qh = (k->qh + 1) % NQ;
+                }
+            } else {
+                *m = *q;
+                if (remove)
+                    k->qh = (k->qh + 1) % NQ;
+            }
             if (m->message >= 0x0100 && m->message <= 0x0108)
                 kmsg_lp = m->lParam;
             else if (m->message >= 0x0200 && m->message <= 0x0209) {
@@ -1152,18 +1180,19 @@ BOOL user_get_msg(MSG FAR *m, HWND filt, WORD lo, WORD hi, int remove, int wait)
             }
             return m->message != WM_QUIT;
         }
+    no_q:
         if (k->quit) {
             m->hwnd = 0; m->message = WM_QUIT; m->wParam = k->quitcode; m->lParam = 0;
             if (remove)
                 k->quit = 0;
             return 0;
         }
-        if ((w = paint_win(t)) != 0) {
+        if ((w = paint_win(t)) != 0 && msg_ok(filt, lo, hi, HW(w - ww), WM_PAINT)) {
             m->hwnd = HW(w - ww); m->message = WM_PAINT; m->wParam = 0; m->lParam = 0;
             m->time = ticks() * 10; m->pt = mpos;
             return 1;
         }
-        if (timer_due(t, &tmsg)) {
+        if (!filt && msg_ok(0, lo, hi, 0, WM_TIMER) && timer_due(t, &tmsg)) {
             *m = tmsg;
             return 1;
         }
@@ -2605,6 +2634,7 @@ LONG API CallWindowProc(WNDPROC p, HWND h, WORD m, WORD wp, DWORD lp)
     struct wnd *w = wptr(h);
     if (!w)
         return 0;
+    if (w16_trace == 2) { glogn("CWP ", h); glogn(" m ", m); }
     return call_proc(w, p, h, m, wp, lp);
 }
 
@@ -2652,6 +2682,7 @@ LONG API DispatchMessage(const MSG FAR *m)
         w = wptr(m->hwnd);
         return call16((void FAR *)m->lParam, w ? w->hinst : wt[cur_task].hinst, 5, pq_words);
     }
+    if (w16_trace == 2) { glogn("DM ", m->hwnd); glogn(" m ", m->message); }
     w = wptr(m->hwnd);
     if (!w)
         return 0;
