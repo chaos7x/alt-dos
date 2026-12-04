@@ -4963,7 +4963,10 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
     }
 
     case FAPI_VIOSETPLANE:
-        return vio_setplane(s, a1, current, usel, a2) ? FAPI_ERROR : 0;
+        {                               /* VESA_SETNS: 1 = neu zeichnen */
+            int r = vio_setplane(s, a1, current, usel, a2);
+            return r < 0 ? FAPI_ERROR : (unsigned)r;
+        }
 
     case FAPI_VIOSETPAGE:
         return vio_setpage(s, a1) ? FAPI_ERROR : 0;

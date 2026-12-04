@@ -63,7 +63,13 @@ struct session {
 #define RAW_STATE   0x400           /* 4F04h-Zustand (bis 3 KB, im RAW_REGS-Bereich) */
 #define GFX_UNITS(m) ((m) == RAWGFX ? PAGES(RAW_LIN + 0x10000UL) : PAGES(GFX_IMG(m) + 768))
 #define VESAGFX     0x81            /* VESA-Modus (linearer Bildspeicher), Bild in vpg Seiten */
-#define GFX_UNITS_S(s) (ses[s].gfx == VESAGFX ? ses[s].vpg + 1u : GFX_UNITS(ses[s].gfx))
+/* VESA ohne Sicherung (VESA_SETNS, fuer die Oberflaeche): gfx_page = 1 (gilt
+   sonst nur fuer Mode X). Der Puffer ist dann nur eine Bank (Ziel der
+   Schreibzugriffe im Hintergrund) + Palette; Bild geht beim Wechsel verloren,
+   das erste VioSetPlane danach liefert 1 = alles neu zeichnen */
+#define VNOSAVE(s)  (ses[s].gfx == VESAGFX && ses[s].gfx_page)
+#define VIMGPG(s)   (VNOSAVE(s) ? 16u : ses[s].vpg)    /* Bildteil des Puffers */
+#define GFX_UNITS_S(s) (ses[s].gfx == VESAGFX ? VIMGPG(s) + 1u : GFX_UNITS(ses[s].gfx))
 
 extern struct session ses[NSES];
 extern int fg;

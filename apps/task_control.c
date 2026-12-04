@@ -5,6 +5,7 @@
  * Eigener Entwurf, FX-Prozess. Fenster mit Symbolen wie die Gruppen der
  * Shell; Doppelklick oder Eingabe oeffnet den Bereich:
  *   Farben        Farbschema -> SetSysColors + WIN.INI [colors]
+ *   Anzeige       Aufloesung/Farben -> ChangeDisplay + SYSTEM.INI [display]
  *   Maus          Doppelklick, Tasten tauschen -> WIN.INI [windows]
  *   Tastatur      Wiederholrate/-verzoegerung -> FAPI KbdRate + WIN.INI
  *   Datum/Uhrzeit DosSetDateTime (Format des Landes)
@@ -18,7 +19,7 @@
 #include "atgui.h"
 #include "country.h"
 
-#define NAPP    7
+#define NAPP    8
 #define CW      112                     /* Zelle eines Symbols            */
 #define CH      64
 #define COLS    4
@@ -33,9 +34,10 @@ static char windir[80], line[300], tmp[300];
 static BYTE tpl[1200];
 
 static const char *const app_name[NAPP] = {
-    "Farben", "Maus", "Tastatur", "Datum/Uhrzeit", "Land", "Klang", "Schriftarten" };
+    "Farben", "Anzeige", "Maus", "Tastatur", "Datum/Uhrzeit", "Land", "Klang",
+    "Schriftarten" };
 static const char *const app_ico[NAPP] = {
-    "CPFARBE.ICO", "CPMAUS.ICO", "CPTAST.ICO", "CPZEIT.ICO", "CPLAND.ICO",
+    "CPFARBE.ICO", "CPANZ.ICO", "CPMAUS.ICO", "CPTAST.ICO", "CPZEIT.ICO", "CPLAND.ICO",
     "CPKLANG.ICO", "CPSCHR.ICO" };
 
 /* ---- kleine Hilfen ------------------------------------------------------ */
@@ -709,16 +711,334 @@ static void a_schr(void)
 }
 
 /* ---- Hauptfenster ------------------------------------------------------- */
+/* ---- Anzeige ------------------------------------------------------------ */
+/* Aufloesung und Farbtiefe wie "Eigenschaften von Anzeige" bei Windows 98:
+   Bild des Bildschirms (Fenster darin so gross, wie es bei der gewaehlten
+   Aufloesung waere), Farben als Klappliste mit Farbleiste, Bildschirm-
+   bereich als Regler "Weniger - Mehr". 256 Farben und mehr als 640x480
+   gehen ueber VESA (8 Bit je Punkt, Modi, die die Karte meldet); 16 Farben
+   nur 640x480 (VGA). Uebernehmen stellt sofort um, danach 15 s Zeit zum
+   Bestaetigen, sonst zurueck. Ablage: SYSTEM.INI [display] colors/width/
+   height (GUI.EXE liest sie beim Start). */
+#define NRES 8
+static WORD r_w[NRES], r_h[NRES];
+static short r_n, a_res, a_col, a_c256;  /* Liste, Wahl, 256 Farben moeglich */
+static short o_res, o_col;               /* gilt gerade                     */
+static short wait_s;
+static struct fapi_vesamode vm;
+/* a * b / c ohne Bibliothek (Ergebnis < 65536) und a * b als DWORD */
+WORD muldiv(WORD a, WORD b, WORD c);
+#pragma aux muldiv = "mul dx" "div cx" parm [ax] [dx] [cx] value [ax] modify [dx];
+DWORD mulw(WORD a, WORD b);
+#pragma aux mulw = "mul dx" parm [ax] [dx] value [dx ax];
+
+static void res_scan(void)
+{
+    WORD i, k, j;
+    r_n = 1;
+    r_w[0] = 640; r_h[0] = 480;
+    a_c256 = GuiGetDeviceCaps(0, 24) >= 256;
+    for (i = 0; i < 128 && !FAPI_FAILED(VioVesa(VESA_MODE, i, &vm)); i++) {
+        if (vm.bpp != 8 || (vm.model & 0x7F) != 4 || vm.width < 640 || vm.height < 480 ||
+            vm.width > 1280 || vm.height > 1024)
+            continue;
+        a_c256 = 1;
+        for (k = 0; k < (WORD)r_n && (r_w[k] != vm.width || r_h[k] != vm.height); k++)
+            ;
+        if (k < (WORD)r_n || r_n >= NRES)
+            continue;
+        for (k = r_n; k > 0 && mulw(r_w[k - 1], r_h[k - 1]) > mulw(vm.width, vm.height); k--) {
+            r_w[k] = r_w[k - 1];
+            r_h[k] = r_h[k - 1];
+        }
+        r_w[k] = vm.width;
+        r_h[k] = vm.height;
+        r_n++;
+    }
+    j = GuiGetSystemMetrics(0);
+    for (o_res = 0, k = 0; k < (WORD)r_n; k++)
+        if (r_w[k] == j && r_h[k] == (WORD)GuiGetSystemMetrics(1))
+            o_res = k;
+    o_col = GuiGetDeviceCaps(0, 24) >= 256;
+}
+
+static void fill(HDC dc, short l, short t, short r, short b, DWORD c)
+{
+    RECT q;
+    HBRUSH br = GuiCreateSolidBrush(c);
+    q.left = l; q.top = t; q.right = r; q.bottom = b;
+    GuiFillRect(dc, &q, br);
+    GuiDeleteObject(br);
+}
+/* 3D-Kante: hell oben/links, dunkel unten/rechts */
+static void edge3(HDC dc, short l, short t, short r, short b, DWORD hi, DWORD lo)
+{
+    fill(dc, l, t, r, t + 1, hi);
+    fill(dc, l, t, l + 1, b, hi);
+    fill(dc, l, b - 1, r, b, lo);
+    fill(dc, r - 1, t, r, b, lo);
+}
+
+/* Bildschirm mit Fenster: Breite des Fensters ~ 400 Punkte der Aufloesung */
+static long anz_bild(HWND h, WORD m, WORD wp, DWORD lp)
+{
+    PAINTSTRUCT ps;
+    RECT c;
+    HDC dc;
+    short w, ht, ml, mr, mb, sl, st, sr, sb, fw, fh, fx, fy;
+    if (m == WM_ERASEBKGND)
+        return 1;
+    if (m != WM_PAINT)
+        return GuiDefWindowProc(h, m, wp, lp);
+    dc = GuiBeginPaint(h, &ps);
+    GuiGetClientRect(h, &c);
+    w = c.right; ht = c.bottom;
+    fill(dc, 0, 0, w, ht, GuiGetSysColor(5));      /* wie der Dialog    */
+    ml = w / 8; mr = w - w / 8; mb = ht * 4 / 5;
+    fill(dc, ml, 0, mr, mb, 0xC0C0C0UL);                /* Gehaeuse     */
+    edge3(dc, ml, 0, mr, mb, 0xFFFFFFUL, 0x000000UL);
+    edge3(dc, ml + 1, 1, mr - 1, mb - 1, 0xDFDFDFUL, 0x808080UL);
+    sl = ml + 9; st = 9; sr = mr - 9; sb = mb - 12;
+    edge3(dc, sl - 1, st - 1, sr + 1, sb + 1, 0x808080UL, 0xFFFFFFUL);
+    fill(dc, sl, st, sr, sb, GuiGetSysColor(1));        /* Desktop      */
+    /* Fenster 400x300 bei der gewaehlten Aufloesung, verkleinert */
+    fw = (short)muldiv(sr - sl, 400, r_w[a_res]);
+    fh = (short)muldiv(sb - st, 300, r_h[a_res]);
+    fx = sl + (sr - sl) / 8; fy = st + (sb - st) / 8;
+    fill(dc, fx, fy, fx + fw, fy + fh, 0xC0C0C0UL);
+    edge3(dc, fx, fy, fx + fw, fy + fh, 0xFFFFFFUL, 0x000000UL);
+    fill(dc, fx + 2, fy + 2, fx + fw - 2, fy + 2 + fh / 8 + 1, GuiGetSysColor(2));
+    fill(dc, fx + 2, fy + fh / 8 + 5, fx + fw - 2, fy + fh - 2, 0xFFFFFFUL);
+    fill(dc, sr - 7, sb + 4, sr - 3, sb + 6, 0x00C000UL);   /* Lampe    */
+    fill(dc, w / 2 - w / 12, mb, w / 2 + w / 12, ht - 6, 0x808080UL);   /* Fuss */
+    fill(dc, w / 2 - w / 4, ht - 6, w / 2 + w / 4, ht, 0xC0C0C0UL);
+    edge3(dc, w / 2 - w / 4, ht - 6, w / 2 + w / 4, ht, 0xFFFFFFUL, 0x000000UL);
+    GuiEndPaint(h, &ps);
+    return 0;
+}
+
+/* Farbleiste: 16 Grundfarben bzw. Regenbogen */
+static const DWORD vga16[16] = {
+    0x000000UL, 0x000080UL, 0x008000UL, 0x008080UL, 0x800000UL, 0x800080UL,
+    0x808000UL, 0xC0C0C0UL, 0x808080UL, 0x0000FFUL, 0x00FF00UL, 0x00FFFFUL,
+    0xFF0000UL, 0xFF00FFUL, 0xFFFF00UL, 0xFFFFFFUL };
+static DWORD hue(short i, short n)              /* 0..n-1 -> Farbe     */
+{
+    WORD k = muldiv(i, 1530, n), s = k / 255, v = k % 255, r, g, b;
+    switch (s) {
+    case 0: r = 255; g = v; b = 0; break;
+    case 1: r = 255 - v; g = 255; b = 0; break;
+    case 2: r = 0; g = 255; b = v; break;
+    case 3: r = 0; g = 255 - v; b = 255; break;
+    case 4: r = v; g = 0; b = 255; break;
+    default: r = 255; g = 0; b = 255 - v; break;
+    }
+    return (DWORD)r | ((DWORD)g << 8) | ((DWORD)b << 16);
+}
+static long anz_farb(HWND h, WORD m, WORD wp, DWORD lp)
+{
+    PAINTSTRUCT ps;
+    RECT c;
+    HDC dc;
+    short i, n;
+    if (m == WM_ERASEBKGND)
+        return 1;
+    if (m != WM_PAINT)
+        return GuiDefWindowProc(h, m, wp, lp);
+    dc = GuiBeginPaint(h, &ps);
+    GuiGetClientRect(h, &c);
+    n = a_col ? 32 : 16;
+    for (i = 0; i < n; i++)
+        fill(dc, (short)muldiv(c.right, i, n), 0, (short)muldiv(c.right, i + 1, n),
+             c.bottom, a_col ? hue(i, n) : vga16[i]);
+    GuiEndPaint(h, &ps);
+    return 0;
+}
+
+static void anz_show(HWND h)
+{
+    char *p = num(tmp, r_w[a_res]);
+    *p++ = ' '; *p++ = 'x'; *p++ = ' ';
+    p = num(p, r_h[a_res]);
+    scpy(p, " Bildpunkte", 20);
+    GuiSetDlgItemText(h, 14, tmp);
+    GuiSetScrollPos(GuiGetDlgItem(h, 13), SB_CTL, a_res, 1);
+    GuiSendDlgItemMessage(h, 11, CB_SETCURSEL, a_col, 0);
+    GuiInvalidateRect(GuiGetDlgItem(h, 10), 0, 0);
+    GuiInvalidateRect(GuiGetDlgItem(h, 12), 0, 0);
+    GuiEnableWindow(GuiGetDlgItem(h, 15), a_res != o_res || a_col != o_col);
+}
+
+/* Rueckfrage nach dem Umstellen, zurueck nach 15 s */
+static long d_keep(HWND h, WORD m, WORD wp, DWORD lp)
+{
+    (void)lp;
+    if (m == WM_INITDIALOG) {
+        wait_s = 15;
+        GuiSetTimer(h, 1, 1000);
+        return 1;
+    }
+    if (m == WM_TIMER) {
+        char *p = num(tmp, --wait_s > 0 ? wait_s : 0);
+        scpy(p, " Sekunden bis zur alten Einstellung.", 40);
+        GuiSetDlgItemText(h, 11, tmp);
+        if (wait_s <= 0) {
+            GuiKillTimer(h, 1);
+            GuiEndDialog(h, IDNO);
+        }
+        return 1;
+    }
+    if (m == WM_COMMAND && (wp == IDYES || wp == IDNO || wp == IDCANCEL)) {
+        GuiKillTimer(h, 1);
+        GuiEndDialog(h, wp == IDYES ? IDYES : IDNO);
+        return 1;
+    }
+    return 0;
+}
+
+/* gewaehlte Einstellung einstellen und bestaetigen lassen; 1 = gilt */
+static short anz_apply(HWND h)
+{
+    struct dlgb d;
+    static BYTE kt[400];
+    short r;
+    if (a_res == o_res && a_col == o_col)
+        return 1;
+    r = GuiChangeDisplay(a_col ? 256 : 16, r_w[a_res], r_h[a_res]);
+    if (r) {
+        GuiMessageBox(h, "Diese Einstellung l\xE4\xDFt sich mit der Grafikkarte nicht "
+                      "verwenden (oder es fehlt Arbeitsspeicher). Die alte Einstellung "
+                      "bleibt.", "Anzeige", MB_OK | MB_ICONEXCLAMATION);
+        return 0;
+    }
+    DlgBegin(&d, kt, sizeof(kt), WS_POPUP | WS_CAPTION, -1, -1, 200, 64,
+             "Anzeige");
+    DlgItem(&d, 8, 6, 184, 10, 0xFFFF, SS_LEFT, "STATIC",
+            "M\xF6" "chten Sie diese Einstellung beibehalten?");
+    DlgItem(&d, 8, 20, 184, 10, 11, SS_LEFT, "STATIC",
+            "15 Sekunden bis zur alten Einstellung.");
+    DlgItem(&d, 46, 42, 50, 14, IDYES, BS_DEFPUSHBUTTON | WS_TABSTOP, "BUTTON", "&Ja");
+    DlgItem(&d, 104, 42, 50, 14, IDNO, BS_PUSHBUTTON | WS_TABSTOP, "BUTTON", "&Nein");
+    if (GuiDialogBox(kt, d.n, h, d_keep, 0) != IDYES) {
+        GuiChangeDisplay(o_col ? 256 : 16, r_w[o_res], r_h[o_res]);
+        return 0;
+    }
+    o_res = a_res;
+    o_col = a_col;
+    GuiWriteProfile("SYSTEM.INI", "display", "colors", a_col ? "256" : "16");
+    num(tmp, r_w[a_res]);
+    GuiWriteProfile("SYSTEM.INI", "display", "width", tmp);
+    num(tmp, r_h[a_res]);
+    GuiWriteProfile("SYSTEM.INI", "display", "height", tmp);
+    return 1;
+}
+
+static long d_anz(HWND h, WORD m, WORD wp, DWORD lp)
+{
+    short v;
+    if (m == WM_INITDIALOG) {
+        GuiSendMessageStr(GuiGetDlgItem(h, 11), CB_ADDSTRING, 0, "16 Farben");
+        if (a_c256)
+            GuiSendMessageStr(GuiGetDlgItem(h, 11), CB_ADDSTRING, 0, "256 Farben");
+        sb_init(h, 13, 0, r_n - 1, a_res);
+        anz_show(h);
+        return 1;
+    }
+    if (m == WM_HSCROLL) {
+        if ((v = sb_move(h, wp, lp, 0, r_n - 1, 1)) >= 0 && v != a_res) {
+            a_res = v;
+            if (a_res && !a_col)                /* mehr als 640x480: 256  */
+                a_col = 1;
+            anz_show(h);
+        }
+        return 1;
+    }
+    if (m == WM_COMMAND && wp == 11 && HIWORD(lp) == CBN_SELCHANGE) {
+        v = (short)GuiSendDlgItemMessage(h, 11, CB_GETCURSEL, 0, 0);
+        if (v >= 0 && v != a_col) {
+            a_col = v;
+            if (!a_col)                         /* 16 Farben: nur VGA     */
+                a_res = 0;
+            anz_show(h);
+        }
+        return 1;
+    }
+    if (m == WM_COMMAND && wp == 15) {          /* Uebernehmen            */
+        anz_apply(h);
+        a_res = o_res; a_col = o_col;
+        anz_show(h);
+        return 1;
+    }
+    if (m == WM_COMMAND && (wp == IDOK || wp == IDCANCEL)) {
+        if (wp == IDOK && !anz_apply(h)) {
+            a_res = o_res; a_col = o_col;
+            anz_show(h);
+            return 1;
+        }
+        GuiEndDialog(h, wp);
+        return 1;
+    }
+    return 0;
+}
+
+static void a_anz(void)
+{
+    struct dlgb d;
+    static BYTE reg;
+    char *p;
+    res_scan();
+    a_res = o_res;
+    a_col = o_col;
+    if (!reg) {
+        GuiRegisterClass("AnzBild", anz_bild, 0, 0, 0, 0);
+        GuiRegisterClass("AnzFarb", anz_farb, 0, 0, 0, 0);
+        reg = 1;
+    }
+    /* Grafikkarte: VESA-Version und Bildspeicher, sonst VGA */
+    if (!FAPI_FAILED(VioVesa(VESA_MODE, 0, &vm)) && vm.version) {
+        scpy(line, "VESA ", 300);
+        p = line + 5;
+        *p++ = (char)('0' + ((vm.version >> 8) & 15));
+        *p++ = '.';
+        *p++ = (char)('0' + ((vm.version >> 4) & 15));
+        scpy(p, ", ", 4);
+        p = num(p + 2, vm.mem_kb);
+        scpy(p, " KB Bildspeicher", 20);
+    } else
+        scpy(line, "VGA (640 x 480, 16 Farben)", 300);
+    DlgBegin(&d, tpl, sizeof(tpl), WS_POPUP | WS_CAPTION | WS_SYSMENU, -1, -1, 224, 208,
+             "Anzeige");
+    DlgItem(&d, 56, 6, 112, 84, 10, 0, "AnzBild", "");
+    DlgItem(&d, 8, 96, 60, 10, 0xFFFF, SS_LEFT, "STATIC", "Grafikkarte:");
+    DlgItem(&d, 8, 106, 208, 10, 0xFFFF, SS_LEFT, "STATIC", line);
+    DlgItem(&d, 6, 122, 104, 58, 0xFFFF, BS_GROUPBOX, "BUTTON", "Farben");
+    DlgItem(&d, 12, 136, 92, 48, 11, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP,
+            "COMBOBOX", "");
+    DlgItem(&d, 12, 158, 92, 10, 12, 0, "AnzFarb", "");
+    DlgItem(&d, 114, 122, 104, 58, 0xFFFF, BS_GROUPBOX, "BUTTON", "Bildschirmbereich");
+    DlgItem(&d, 120, 136, 92, 10, 13, SBS_HORZ | WS_TABSTOP, "SCROLLBAR", "");
+    DlgItem(&d, 120, 148, 40, 10, 0xFFFF, SS_LEFT, "STATIC", "Weniger");
+    DlgItem(&d, 172, 148, 40, 10, 0xFFFF, SS_RIGHT, "STATIC", "Mehr");
+    DlgItem(&d, 118, 164, 96, 10, 14, SS_CENTER, "STATIC", "");
+    DlgItem(&d, 50, 188, 50, 14, IDOK, BS_DEFPUSHBUTTON | WS_TABSTOP, "BUTTON", "OK");
+    DlgItem(&d, 106, 188, 50, 14, IDCANCEL, BS_PUSHBUTTON | WS_TABSTOP, "BUTTON",
+            "Abbrechen");
+    DlgItem(&d, 162, 188, 56, 14, 15, BS_PUSHBUTTON | WS_TABSTOP, "BUTTON",
+            "\xDC" "&bernehmen");
+    GuiDialogBox(tpl, d.n, hmain, d_anz, 0);
+}
+
 static void open_app(short i)
 {
     switch (i) {
     case 0: a_farben(); break;
-    case 1: a_maus(); break;
-    case 2: a_tast(); break;
-    case 3: a_zeit(); break;
-    case 4: a_land(); break;
-    case 5: a_klang(); break;
-    case 6: a_schr(); break;
+    case 1: a_anz(); break;
+    case 2: a_maus(); break;
+    case 3: a_tast(); break;
+    case 4: a_zeit(); break;
+    case 5: a_land(); break;
+    case 6: a_klang(); break;
+    case 7: a_schr(); break;
     }
 }
 

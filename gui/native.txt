@@ -156,3 +156,5 @@ SetSysColors
 SetDoubleClickTime
 GetDoubleClickTime
 SwapMouseButton
+# Anzeige: Aufloesung/Farben (04.12.2026)
+ChangeDisplay

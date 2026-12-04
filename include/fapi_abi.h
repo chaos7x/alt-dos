@@ -1338,6 +1338,11 @@ struct fapi_meminfo {               /* alle Angaben in KB               */
                                    VioGetPhysBuf = 64-KB-Fenster aufs Bild,
                                    VioSetPlane(n) = n-ter 64-KB-Abschnitt,
                                    VioSetPal fuer 8 Bit, VioSetGfx(0) = Text */
+#define VESA_SETNS      2       /* wie VESA_SET, aber das Bild wird beim
+                                   Sitzungswechsel nicht gesichert (spart den
+                                   Puffer, bei 1024x768x256 768 KB): hinten
+                                   scheitert VioSetPlane, das erste danach
+                                   liefert 1 = alles neu zeichnen (GUI) */
 #define VESA_BANKED     0x80
 struct fapi_vesamode {
     unsigned short mode;            /* VBE-Modusnummer                  */

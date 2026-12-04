@@ -31,11 +31,18 @@
 static WORD pl[4];                      /* Schattenbild, Ebenen         */
 static BYTE b8;                         /* 256 Farben (VIO_SVGA8)       */
 static WORD rb_sel;                     /* Zeilenpuffer fast_row (4 x 84) */
-static WORD s8[8];                      /* ... Schattenbild, 64 Zeilen je Segment */
+static WORD s8[48];                     /* ... Schattenbild, s8n Zeilen je Segment */
+static BYTE s8sh = 6;                   /* ... log2 der Zeilen je Segment */
+static WORD vpitch = 640;               /* Byte je Zeile auf der Karte  */
+short scr_w = 640, scr_h = 480;
+DWORD mulw(WORD a, WORD b);
+#pragma aux mulw = "mul dx" parm [ax] [dx] value [dx ax];
 static BYTE inv8[256], i16[256];        /* Gegenfarbe, naechste Grundfarbe */
 #define NPC  ((BYTE)(b8 ? 8 : 4))        /* Ebenen einer Farb-Bitmap     */
-#define SR8(y) ((BYTE FAR *)MKFP(s8[(y) >> 6], (WORD)((y) & 63) * 640u))
+#define SR8(y) ((BYTE FAR *)MKFP(s8[(y) >> s8sh], (WORD)((y) & ((1 << s8sh) - 1)) * (WORD)scr_w))
 static WORD phys;                       /* Bildspeicher (VioGetPhysBuf) */
+static BYTE FAR *rbs;                   /* Zeilen fuer StretchBlt/ROP,  */
+static BYTE FAR *rbd;                   /* je SCR_WMAX (rbx_sel)        */
 
 /* 6.6: Direktzeichnen (VioDirect). Registerwerte merkt sich die GUI
    selbst; nach jedem Zurueckholen der Sitzung (gd.gen) gelten sie nicht
@@ -73,7 +80,7 @@ static WORD fsel;                       /* Schrift 8x16, 256 Zeichen    */
    gesetzt von tgt() am Anfang jeder DC-Operation */
 static BYTE FAR *tb[4];
 static WORD tpitch = 80;
-static short tw = SCR_W, th = SCR_H;
+static short tw = 640, th = 480;
 static BYTE tnp = 4, tscr = 1;
 static BYTE monob[256];                 /* Farbe -> Bit einfarbig (hell = 1) */
 
@@ -481,7 +488,7 @@ static void blit8(short y0, short y1, short x0, short x1)
     if (x0 < 0) x0 = 0;
     if (x1 > SCR_W) x1 = SCR_W;
     for (y = y0; y < y1 && x0 < x1; y++) {
-        DWORD lin = ((DWORD)y << 9) + ((DWORD)y << 7) + x0;
+        DWORD lin = mulw(y, vpitch) + x0;
         WORD off = (WORD)lin, n = x1 - x0, k;
         BYTE FAR *src = SR8(y) + x0;
         if (b8_bank((WORD)(lin >> 16)))
@@ -513,7 +520,7 @@ static void cur_draw(void)
     cuy = y;
     if (b8) {
         for (r = 0; r < cun; r++) {
-            DWORD lin = ((DWORD)(y + r) << 9) + ((DWORD)(y + r) << 7) + x;
+            DWORD lin = mulw(y + r, vpitch) + x;
             BYTE FAR *src = SR8(y + r) + x;
             DWORD v = cs_bits(ty + r), a = cs_a << lx;
             v <<= lx;
@@ -749,7 +756,7 @@ static void tgt_scr(void)
     short p;
     for (p = 0; p < 4; p++)
         tb[p] = MKFP(b8 ? s8[0] : gdir ? phys : pl[p], 0);
-    tpitch = b8 ? 640 : 80; tw = SCR_W; th = SCR_H; tnp = NPC; tscr = 1;
+    tpitch = b8 ? scr_w : 80; tw = SCR_W; th = SCR_H; tnp = NPC; tscr = 1;
 }
 
 /* Rechteck x0..x1-1, y0..y1-1 fuellen (schon beschnitten). Maske und
@@ -2564,44 +2571,75 @@ static void font_load(void)
     pw_calc();
 }
 
-/* 0 = ok; -1 = kein Speicher fuer Schattenbild oder Grafik (vorher lief
-   die GUI dann mit FFFFh als Selektor weiter und brach mit #GP ab) */
-int gdi_init(void)
+/* 256 Farben ueber VESA: Modus w x h x 8 suchen und ohne Sicherung beim
+   Sitzungswechsel einstellen (VESA_SETNS - die GUI zeichnet danach neu) */
+static const char __far k_dsp[] = "display";
+static const char __far k_sys[] = "SYSTEM.INI";
+static WORD rbx_sel;
+WORD API GetPrivateProfileInt(LPCSTR sec, LPCSTR key, short def, LPCSTR f);
+static int vesa_pick(WORD w, WORD h)
+{
+    static struct fapi_vesamode vm;
+    WORD i;
+    if (w > SCR_WMAX || h > SCR_HMAX || w < 640 || h < 480)
+        return 0;
+    for (i = 0; i < 128; i++) {
+        if (FAPI_FAILED(VioVesa(VESA_MODE, i, &vm)))
+            return 0;
+        if (vm.width == w && vm.height == h && vm.bpp == 8 && (vm.model & 0x7F) == 4) {
+            if (FAPI_FAILED(VioVesa(VESA_SETNS, vm.mode, &vm)))
+                return 0;
+            scr_w = w; scr_h = h; vpitch = vm.pitch;
+            return 1;
+        }
+    }
+    return 0;
+}
+/* Schattenbild fuer 256 Farben: Segmente zu 64 (ab 1024 Punkten Breite 32)
+   Zeilen; 0 = ok */
+static void s8_free(void)
+{
+    int p;
+    for (p = 0; p < 48; p++)
+        if (s8[p]) { seg_del(s8[p]); s8[p] = 0; }
+}
+static int s8_alloc(void)
+{
+    WORD y, n, sz;
+    int p;
+    s8sh = (BYTE)(scr_w < 1024 ? 6 : 5);
+    for (p = 0, y = 0; y < (WORD)scr_h; p++, y += n) {
+        n = 1 << s8sh;
+        if (y + n > (WORD)scr_h)
+            n = scr_h - y;
+        sz = n * (WORD)scr_w;
+        if (p >= 48 || (s8[p] = seg_new(sz)) == 0)
+            return -1;
+        fmemset(MKFP(s8[p], 0), 0, sz);
+    }
+    return 0;
+}
+
+/* Grafikmodus einstellen: want = 0 (wie bisher), 16 oder 256 Farben,
+   ww x hh; Schattenbild bzw. Direktzeichnen, Palette. 0 = ok */
+static int gdi_setup(WORD want, WORD ww, WORD hh)
 {
     int p;
     WORD i, n;
     static BYTE pal[256 * 3];
     static char tv[8];
-    BYTE sv;
-    font_load();
-    rb_sel = seg_new(CS_OFF + CS_SIZE);         /* + Symbole, Zeiger     */
-    if (rb_sel) {                               /* Vorgabe: Pfeil        */
-        for (p = 0; p < 32; p++) {
-            WORD a = p < 16 ? cur_and[p] : 0xFFFF, v = p < 16 ? cur_xor[p] : 0;
-            CS_AND(p)[0] = (BYTE)(a >> 8); CS_AND(p)[1] = (BYTE)a;
-            CS_AND(p)[2] = CS_AND(p)[3] = 0xFF;
-            CS_XOR(p)[0] = (BYTE)(v >> 8); CS_XOR(p)[1] = (BYTE)v;
-            CS_XOR(p)[2] = CS_XOR(p)[3] = 0;
-        }
-        CS_W(1) = CS_W(2) = 0;
-        CS_W(3) = 16;
-    }
     b8 = 0;
-    if ((FAPI_FAILED(DosGetEnv("GUICOLORS", tv, sizeof(tv))) || tv[0] != '1') &&
-        !FAPI_FAILED(VioSetGfx(VIO_SVGA8))) {
-        b8 = 1;                         /* 256 Farben: Schattenbild 300 KB */
-        for (p = 0; p < 8 && b8; p++) {
-            WORD sz = p < 7 ? 64u * 640u : (SCR_H - 448) * 640u;
-            if ((s8[p] = seg_new(sz)) == 0)
-                b8 = 0;
-            else
-                fmemset(MKFP(s8[p], 0), 0, sz);
-        }
-        if (!b8) {                      /* zu wenig Speicher: 16 Farben */
-            for (p = 0; p < 8; p++)
-                if (s8[p]) { seg_del(s8[p]); s8[p] = 0; }
-            VioSetGfx(0);
-        }
+    if (want != 16 && (want == 256 || ww != 640 || hh != 480))
+        b8 = vesa_pick(ww, hh);
+    if (!b8 && want != 16 && !FAPI_FAILED(VioSetGfx(VIO_SVGA8)))
+        b8 = 1;                         /* 640x480 ueber das Fenster    */
+    if (b8 && s8_alloc()) {             /* zu wenig Speicher: 16 Farben */
+        s8_free();
+        VioSetGfx(0);
+        b8 = 0;
+    }
+    if (!b8) {
+        scr_w = 640; scr_h = 480; vpitch = 640;
     }
     if (!b8 && FAPI_FAILED(VioSetGfx(0x12)))
         return -1;
@@ -2631,8 +2669,85 @@ int gdi_init(void)
         pal[i * 3 + 2] = (BYTE)(((c >> 16) & 0xFF) >> 2);
     }
     VioSetPal(0, n, pal);
-    glog(b8 ? "Bildschirm: 640x480, 256 Farben" : gdir ?
+    if (b8) {
+        glogn("Bildschirm: 256 Farben, Breite (hex) ", scr_w);
+        glogn("Bildschirm: Hoehe (hex) ", scr_h);
+    } else
+    glog(gdir ?
          "Bildschirm: 640x480, 16 Farben (VGA), direkt" : "Bildschirm: 640x480, 16 Farben (VGA)");
+    return 0;
+}
+
+/* Systemsteuerung "Anzeige" (ChangeDisplay): Modus zur Laufzeit wechseln.
+   Altes Schattenbild weg, neu einstellen; geht der Wunsch nicht, der
+   alte Modus, zuletzt 640x480 mit 16 Farben. 0 = wie gewuenscht */
+int gdi_mode(WORD want, WORD ww, WORD hh)
+{
+    WORD ow = scr_w, oh = scr_h, oc = b8 ? 256 : 16;
+    int p, r = 0;
+    s8_free();
+    for (p = 0; p < 4; p++)
+        if (pl[p]) { seg_del(pl[p]); pl[p] = 0; }
+    VioSetGfx(0);
+    if (gdi_setup(want, ww, hh) || (want == 256) != (b8 != 0) ||
+        (b8 && (scr_w != (short)ww || scr_h != (short)hh))) {
+        r = 1;
+        s8_free();
+        for (p = 0; p < 4; p++)
+            if (pl[p]) { seg_del(pl[p]); pl[p] = 0; }
+        VioSetGfx(0);
+        if (gdi_setup(oc, ow, oh) && gdi_setup(16, 640, 480))
+            return -1;
+    }
+    cbank = 0xFFFF;
+    b8_all = 0;
+    vdef = 0;
+    cpl = -1;
+    cux = -1;
+    tgt_scr();
+    MouOpen();
+    MouShowPtr(0);
+    gdi_cursor(SCR_W / 2, SCR_H / 2);
+    dx0 = 0; dy0 = 0; dx1 = SCR_W; dy1 = SCR_H;
+    return r;
+}
+
+/* 0 = ok; -1 = kein Speicher fuer Schattenbild oder Grafik (vorher lief
+   die GUI dann mit FFFFh als Selektor weiter und brach mit #GP ab) */
+int gdi_init(void)
+{
+    int p;
+    WORD i;
+    static char tv[8];
+    BYTE sv;
+    WORD want, ww, hh;
+    font_load();
+    rb_sel = seg_new(CS_OFF + CS_SIZE);         /* + Symbole, Zeiger     */
+    if (rb_sel) {                               /* Vorgabe: Pfeil        */
+        for (p = 0; p < 32; p++) {
+            WORD a = p < 16 ? cur_and[p] : 0xFFFF, v = p < 16 ? cur_xor[p] : 0;
+            CS_AND(p)[0] = (BYTE)(a >> 8); CS_AND(p)[1] = (BYTE)a;
+            CS_AND(p)[2] = CS_AND(p)[3] = 0xFF;
+            CS_XOR(p)[0] = (BYTE)(v >> 8); CS_XOR(p)[1] = (BYTE)v;
+            CS_XOR(p)[2] = CS_XOR(p)[3] = 0;
+        }
+        CS_W(1) = CS_W(2) = 0;
+        CS_W(3) = 16;
+    }
+    if (!rbx_sel && (rbx_sel = seg_new(2 * SCR_WMAX)) == 0)
+        return -1;
+    rbs = (BYTE FAR *)MKFP(rbx_sel, 0);
+    rbd = (BYTE FAR *)MKFP(rbx_sel, SCR_WMAX);
+    /* Bildschirm aus SYSTEM.INI [display] (Systemsteuerung "Anzeige"):
+       colors = 16 oder 256, width/height; ohne Angabe wie bisher (256 Farben
+       ueber VIO_SVGA8, wo der Kernel es kann, sonst 16) */
+    want = GetPrivateProfileInt(k_dsp, "colors", 0, k_sys);
+    ww = GetPrivateProfileInt(k_dsp, "width", 640, k_sys);
+    hh = GetPrivateProfileInt(k_dsp, "height", 480, k_sys);
+    if (!FAPI_FAILED(DosGetEnv("GUICOLORS", tv, sizeof(tv))) && tv[0] == '1')
+        want = 16;
+    if (gdi_setup(want, ww, hh))
+        return -1;
     sv = b8;                            /* naechste Grundfarbe je Nummer */
     b8 = 0;
     for (i = 0; i < 256; i++) {
@@ -2684,8 +2799,7 @@ void gdi_done(void)
     VioSetGfx(0);
     for (p = 0; p < 4; p++)
         if (pl[p]) seg_del(pl[p]);
-    for (p = 0; p < 8; p++)
-        if (s8[p]) seg_del(s8[p]);
+    s8_free();
 }
 BOOL API GetTextExtentPoint(HDC h, LPCSTR s, short n, POINT FAR *sz)
 {
@@ -2815,14 +2929,13 @@ DWORD API GetBitmapBits(HBITMAP o, DWORD n, void FAR *bits)
 }
 
 /* Zeilen der aktuellen Flaeche als Farbnummern lesen/schreiben */
-static BYTE rbs[SCR_W], rbd[SCR_W];
-static void rowget(short x, short y, short n, BYTE *o)
+static void rowget(short x, short y, short n, BYTE FAR *o)
 {
     short i;
     for (i = 0; i < n; i++, x++)
         o[i] = (x < 0 || y < 0 || x >= tw || y >= th) ? 0 : getpx(x, y);
 }
-static void rowput(short x, short y, short n, const BYTE *v)
+static void rowput(short x, short y, short n, const BYTE FAR *v)
 {
     short i, p;
     if (tnp == 8) {

@@ -409,6 +409,7 @@ Doppelklick, Eingabe oder Menü „Einstellungen“ öffnet einen Bereich:
 | Bereich | Wirkung | Ablage |
 |---|---|---|
 | Farben | sechs Schemata, sofort (SetSysColors) | WIN.INI `[colors]` wie Windows 3.1 („R G B“) |
+| Anzeige | Farben und Bildschirmbereich, sofort (ChangeDisplay), siehe unten | SYSTEM.INI `[display]` colors, width, height |
 | Maus | Doppelklickgeschwindigkeit, Tasten tauschen | `[windows]` DoubleClickSpeed, SwapMouseButtons |
 | Tastatur | Verzögerung, Wiederholrate (FAPI KbdRate, gleich zu spüren, Feld zum Probieren) | `[windows]` KeyboardDelay 0–3, KeyboardSpeed 0–31 |
 | Datum/Uhrzeit | DosSetDateTime, Eingabe im Format des Landes | – |
@@ -782,4 +783,61 @@ im Hintergrund kein Sichern, nach der Rückkehr zeichnet die Oberfläche
 alles neu (erstes VioSetPlane liefert 1). `SET GUICOLORS=16` erzwingt
 16 Farben, `\DEMO\FARBEN.EXE` zeigt die Palette. Den Modus bietet bisher
 nur der Kernel von 5.6 (ET4000, Cirrus); hier scheitert er und die
-Oberfläche bleibt bei 16 Farben.
+Oberfläche bleibt bei 16 Farben – auf `main` gehen 256 Farben über VESA
+(siehe „Anzeige“).
+
+## Anzeige: Auflösung und Farben (6.6, 04.12.2026)
+
+Wunsch des Nutzers: Auflösung und Farbtiefe in der Systemsteuerung, „so
+wie hier“ (Bild von „Eigenschaften von Anzeige“, Windows 98). Bereich
+„Anzeige“ in CONTROL.EXE (`a_anz`, eigenes Symbol CPANZ.ICO): Bild des
+Bildschirms (eigene Fensterklasse `AnzBild`: Gehäuse, Desktop in der
+Systemfarbe, ein Fenster von 400×300 Punkten der gewählten Auflösung
+verkleinert – bei mehr Bildpunkten wird es kleiner), darunter Grafikkarte
+(VESA-Version und Bildspeicher, sonst VGA), Gruppe „Farben“ (Klappliste
+16/256 Farben, Farbleiste `AnzFarb`: 16 Grundfarben bzw. Regenbogen) und
+„Bildschirmbereich“ (Regler Weniger–Mehr, „800 x 600 Bildpunkte“), OK,
+Abbrechen, Übernehmen. Die Auflösungen sind die 8-Bit-Modi, die die Karte
+über VESA meldet (640×480 bis 1280×1024, höchstens acht); 16 Farben gibt es
+nur mit 640×480 (VGA 12h, direkt) – wer den Regler hochschiebt, bekommt
+256 Farben, wer 16 Farben wählt, 640×480. Übernehmen/OK stellt sofort um
+(neuer Kernaufruf `ChangeDisplay(Farben, Breite, Höhe)`, wie
+ChangeDisplaySettings bei Windows 95), danach fragt ein Dialog „Möchten
+Sie diese Einstellung beibehalten?“ mit 15 s Frist (WM_TIMER), Nein oder
+Ablauf stellt zurück. Erst nach Ja landet die Einstellung in SYSTEM.INI
+`[display]` `colors`/`width`/`height`; GUI.EXE liest sie beim Start
+(ohne Eintrag wie bisher: VIO_SVGA8, sonst 16 Farben; `GUICOLORS=1`
+erzwingt weiter 16).
+
+GUI.EXE (gdi.c): `SCR_W`/`SCR_H` sind Variablen (`scr_w`/`scr_h`, Größt-
+werte `SCR_WMAX` 1280/`SCR_HMAX` 1024). 256 Farben über VESA: Modus
+suchen (`vesa_pick`, VESA_MODE, 8 Bit, Palette), einstellen mit dem neuen
+`VESA_SETNS`; Schattenbild in Segmenten zu 64 Zeilen (ab 1024 Punkten
+Breite 32, `s8sh`, bis 48 Segmente), Zeile auf der Karte bei y · Pitch der
+Karte (`vpitch`, `mulw`), sonst unverändert über das 64-KB-Fenster. Die
+Zeilenpuffer von StretchBlt (rbs/rbd) liegen dafür in einem eigenen
+Segment (DGROUP ist voll). `gdi_mode` wechselt zur Laufzeit (altes
+Schattenbild frei, neu einstellen; geht der Wunsch nicht, der alte Modus,
+zuletzt 640×480×16); `ChangeDisplay` (user.c) maximiert maximierte
+Fenster neu, rückt Fenster und Symbole außerhalb herein und schickt allen
+WM_DISPLAYCHANGE (007Eh).
+
+Kernel: `VESA_SETNS` (FAPI 53h, BX = 2) wie VESA_SET, aber ohne Sicherung
+beim Sitzungswechsel – der Puffer ist nur eine Bank (Ziel der Schreib-
+zugriffe hinten) + Palette statt des ganzen Bildes (bei 1024×768 768 KB
+gespart; die GUI hält ihr Schattenbild ohnehin selbst). Merker
+`gfx_page = 1` (gilt sonst nur für Mode X, `VNOSAVE`), hinten scheitert
+VioSetPlane, nach dem Zurückholen liefert das erste 1 (FAPI VioSetPlane
+gibt den Wert jetzt weiter) – wie VIO_SVGA8 auf 5.6.
+
+Geprüft in QEMU (Standard-VGA, VBE 3.0): Start mit 800×600 und 1024×768
+aus SYSTEM.INI, im Dialog 640×480×16 -> 800×600×256 übernommen und
+bestätigt, -> 1024×768, Eintrag in SYSTEM.INI, Neustart der GUI in
+1024×768; Frist abgelaufen -> zurück auf 640×480×16.
+Sitzungswechsel mit 1024×768 (START CMD, Alt+Esc hin und zurück): Bild
+danach vollständig neu gezeichnet. 86Box 386DX/40 mit 16 MB und ET4000/W32i
+(VBE 1.0 im BIOS, 2 MB, nur Fenster – Banken über 3CDh): Start mit
+800×600×256 aus SYSTEM.INI, im Dialog auf 1024×768 übernommen und
+bestätigt, Eintrag gespeichert; dasselbe mit Cirrus GD5434 ISA (VBE 1.0,
+4 MB). Offen: S3 Trio3D/2X (linearer Bildspeicher) in 86Box, Win16-Programme unter 1024×768,
+High Color (16 Bit je Punkt – heißt eine zweite Zeichenschicht).

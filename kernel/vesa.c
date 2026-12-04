@@ -229,11 +229,11 @@ unsigned __far vesa_fapi(int s, int t, unsigned sub, unsigned n,
 {
     unsigned long list;
     unsigned mem_kb, ver, m, k = 0, i, pages;
-    if (sub == VESA_SET) {
+    if (sub == VESA_SET || sub == VESA_SETNS) {
         if (!vbe_info(&list, &mem_kb) || !vbe_mode(n, o))
             return FAPI_ERROR;
         pages = (unsigned)((mul16(o->pitch, o->height) + 4095) >> 12);
-        if (pages > 880 || vio_setvesa(s, t, o, pages, vb_phys, vb_gmul))
+        if (pages > 880 || vio_setvesa(s, t, o, pages, vb_phys, vb_gmul, sub == VESA_SETNS))
             return FAPI_ERROR;
         o->mem_kb = mem_kb;
         o->version = 0;

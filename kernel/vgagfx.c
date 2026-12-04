@@ -258,8 +258,8 @@ static unsigned long save_part(int s, int part)
 {
     unsigned long b = PG_LIN(ses[s].gfx_save);
     if (ses[s].gfx == VESAGFX)
-        return part == 4 ? b + PG_LIN(ses[s].vpg) :
-               b + ((unsigned long)ses[s].gfx_plane << 16);
+        return part == 4 ? b + PG_LIN(VIMGPG(s)) :
+               VNOSAVE(s) ? b : b + ((unsigned long)ses[s].gfx_plane << 16);
     if (part == 4)
         return b + GFX_IMG(ses[s].gfx);
     if (PLANAR(ses[s].gfx))
@@ -279,6 +279,11 @@ static void vesa_copy(int s, int out)
 {
     unsigned b, n = vesa_banks(s), rest;
     unsigned long base = PG_LIN(ses[s].gfx_save);
+    if (VNOSAVE(s)) {                   /* ohne Sicherung: Bild verloren */
+        if (!out)
+            ses[s].gfx_lost = 1;
+        return;
+    }
     for (b = 0; b < n; b++) {
         rest = b + 1 < n ? 16 : ses[s].vpg - (b << 4);  /* Seiten       */
         set_desc(SCRATCH2 >> 3, vesa_at(b), 0xFFFF, ACC_KDATA);
@@ -331,8 +336,9 @@ static void gfx_alias(int s)
         return;
     if (ses[s].gfx == VESAGFX && s == fg && hw_gfx == VESAGFX)
         ldt_set(ses[s].gfx_task, ses[s].gfx_sel, vesa_at(ses[s].gfx_plane), vesa_limit(s));
-    else if (ses[s].gfx == VESAGFX)
-        ldt_set(ses[s].gfx_task, ses[s].gfx_sel, save_part(s, 0), vesa_limit(s));
+    else if (ses[s].gfx == VESAGFX)         /* ohne Sicherung: eine Bank */
+        ldt_set(ses[s].gfx_task, ses[s].gfx_sel, save_part(s, 0),
+                VNOSAVE(s) ? 0xFFFF : vesa_limit(s));
     else if (s == fg && hw_gfx == ses[s].gfx)
         ldt_set(ses[s].gfx_task, ses[s].gfx_sel, 0xA0000UL,
                 PLANAR(ses[s].gfx) && !ses[s].gfx_dir ? PLANE12 - 1 : 0xFFFF);
@@ -1057,7 +1063,7 @@ int __far vio_setgfx(int s, int t, unsigned mode)
    Sitzung s: Puffer anlegen (schwarz, Vorgabepalette); vorn stellt
    redraw -> gfx_in das BIOS um. 0 = ok, -1 Fehler (kein Speicher) */
 int __far vio_setvesa(int s, int t, struct fapi_vesamode __far *o, unsigned pages,
-                      unsigned long phys, unsigned gmul)
+                      unsigned long phys, unsigned gmul, int nosave)
 {
     unsigned short w[8];
     unsigned __far *vi;
@@ -1066,20 +1072,22 @@ int __far vio_setvesa(int s, int t, struct fapi_vesamode __far *o, unsigned page
         return -1;
     if (ses[s].gfx)
         vio_setgfx(s, t, 0);
-    ses[s].gfx_save = mem_alloc(pages + 1);
+    ses[s].gfx_save = mem_alloc((nosave && pages > 16 ? 16 : pages) + 1);
     if (!ses[s].gfx_save)
         return -1;
     ses[s].gfx = VESAGFX;
     ses[s].vmode = o->mode;
     ses[s].vpg = pages;
     ses[s].gfx_plane = 0;
-    ses[s].gfx_page = 0;
+    ses[s].gfx_page = (unsigned char)(nosave && pages > 16);
+    ses[s].gfx_lost = 0;
     if (phys)
         vesa_phys = phys;
     win_save(w);
-    for (b = 0; b < vesa_banks(s); b++) {
+    for (b = 0; b < vesa_banks(s) && (b == 0 || !VNOSAVE(s)); b++) {
         scratch_map(PG_LIN(ses[s].gfx_save) + ((unsigned long)b << 16), 0xFFFF);
-        zero_seg(SCRATCH, b + 1 < vesa_banks(s) ? 0x8000 : (pages - (b << 4)) << 11);
+        zero_seg(SCRATCH, b + 1 < vesa_banks(s) && !VNOSAVE(s) ? 0x8000 :
+                 (VIMGPG(s) - (b << 4)) << 11);
     }
     scratch_map(save_part(s, 4), 4095);
     def_palette(MK_FP(SCRATCH, 0));
@@ -1138,6 +1146,14 @@ int __far vio_setplane(int s, unsigned p, int t, unsigned sel, unsigned off)
             return -1;
         ses[s].gfx_plane = (unsigned char)p;
         gfx_alias(s);
+        if (VNOSAVE(s)) {                   /* hinten: Fehler; vorn nach   */
+            if (s != fg || hw_gfx != VESAGFX)   /* dem Zurueckholen 1 =    */
+                return -1;                  /* alles neu zeichnen          */
+            if (ses[s].gfx_lost) {
+                ses[s].gfx_lost = 0;
+                return 1;
+            }
+        }
         return 0;
     }
     if (s < 0 || !ses[s].used || !PLANAR(ses[s].gfx) || p > 3)

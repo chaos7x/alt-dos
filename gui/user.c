@@ -2685,7 +2685,8 @@ DWORD API GetSysColor(short i) { return GetSysColor_c(i); }
 void API SetSysColors(short n, const short FAR *idx, const DWORD FAR *val)
 {
     short i;
-    static RECT all = { 0, 0, 640, 480 };
+    RECT all;
+    rset(&all, 0, 0, SCR_W, SCR_H);
     for (i = 0; i < n; i++)
         if ((WORD)idx[i] < 21)
             syscol[idx[i]] = val[i];
@@ -2693,6 +2694,47 @@ void API SetSysColors(short n, const short FAR *idx, const DWORD FAR *val)
         if (ww[i].used && !(ww[i].style & WS_CHILD))
             post_msg(HW(i), 0x0015, 0, 0);       /* WM_SYSCOLORCHANGE    */
     expose(&all);
+}
+/* Systemsteuerung "Anzeige": Aufloesung/Farben zur Laufzeit (wie
+   ChangeDisplaySettings bei Windows 95, ohne Neustart). Maximierte Fenster
+   fuellen danach den neuen Bildschirm, Fenster und Symbole ausserhalb
+   ruecken herein, alle bekommen WM_DISPLAYCHANGE (007Eh) und werden neu
+   gezeichnet. 0 = eingestellt, 1 = ging nicht (alter Modus), -1 = Fehler */
+short API ChangeDisplay(WORD colors, WORD cx, WORD cy)
+{
+    short i, oh = SCR_H, r;
+    RECT all;
+    r = (short)gdi_mode(colors, cx, cy);
+    for (i = 0; i < NWND; i++) {
+        struct wnd *w = &ww[i];
+        if (!w->used || (w->style & WS_CHILD))
+            continue;
+        if (w->style & WS_MAXIMIZE) {
+            minmax(w);
+            size_kind = 2;
+            win_move(w, mmc[2].x, mmc[2].y, mmc[1].x, mmc[1].y);
+            size_kind = 0;
+        } else if (w->style & WS_MINIMIZE) {    /* Symbole: Abstand unten */
+            short y = w->wr.top + (SCR_H - oh);
+            if (y < 0) y = 0;
+            win_move(w, w->wr.left < SCR_W - ICW ? w->wr.left : SCR_W - ICW, y,
+                     w->wr.right - w->wr.left, w->wr.bottom - w->wr.top);
+        } else if (w->wr.left > SCR_W - 32 || w->wr.top > SCR_H - 16) {
+            short x = w->wr.left, y = w->wr.top;
+            if (x > SCR_W - 32) x = SCR_W - (w->wr.right - w->wr.left);
+            if (y > SCR_H - 16) y = SCR_H - (w->wr.bottom - w->wr.top);
+            if (x < 0) x = 0;
+            if (y < 0) y = 0;
+            win_move(w, x, y, w->wr.right - w->wr.left, w->wr.bottom - w->wr.top);
+        }
+        w->need_ncpaint = 1, w->ncsub = 0, pend_any = 1;
+        post_msg(HW(i), 0x007E, r == 0 && colors == 256 ? 8 : 4,
+                 ((DWORD)(WORD)SCR_H << 16) | (WORD)SCR_W);
+    }
+    win_gen++;
+    rset(&all, 0, 0, SCR_W, SCR_H);
+    expose(&all);
+    return r;
 }
 void API SetDoubleClickTime(WORD ms) { dbl_t = ms ? (ms + 9) / 10 : 50; }
 WORD API GetDoubleClickTime(void) { return dbl_t * 10; }

@@ -200,9 +200,15 @@ void  lh_free(WORD ds, WORD a);
 void  full_path(LPCSTR n, LPSTR out, WORD max);
 
 /* ---- GDI (gdi.c) ---- */
-#define SCR_W   640
-#define SCR_H   480
+/* Bildgroesse: 640x480 mit 16 Farben, mit 256 Farben ueber VESA auch
+   groesser (SYSTEM.INI [display], gdi_init) */
+extern short scr_w, scr_h;
+#define SCR_W   scr_w
+#define SCR_H   scr_h
+#define SCR_WMAX 1280                   /* groesste Breite (Puffer)     */
+#define SCR_HMAX 1024
 int  gdi_init(void);
+int  gdi_mode(WORD colors, WORD w, WORD h);   /* Anzeige wechseln */
 void gdi_done(void);
 void gdi_flush(void);                            /* Schatten -> Karte  */
 void gdi_cursor(short x, short y);

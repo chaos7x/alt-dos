@@ -272,6 +272,19 @@ def i_cpschr():
     p.vline(26, 17, 24, DRED)
     return p
 
+def i_cpanz():
+    """Anzeige: Bildschirm mit Fenster und Farbleiste"""
+    p = Pic()
+    p.rect(2, 3, 29, 23, LGRY, BLK)
+    p.rect(5, 6, 26, 20, DCYN, BLK)
+    window(p, 8, 8, 21, 16)
+    for x, c in ((6, RED), (9, YEL), (12, GRN), (15, CYN), (18, BLU), (21, MAG)):
+        p.rect(x, 18, x + 2, 19, c)
+    p.rect(13, 24, 18, 25, DGRY, BLK)
+    p.rect(8, 26, 23, 28, LGRY, BLK)
+    return p
+
+
 ICONS = {
     'PROGMAN': i_programme, 'GRUPPE': i_gruppe, 'WINFILE': i_dateien,
     'NOTEPAD': i_notizen, 'CLOCK': i_uhr, 'CALC': i_rechner,
@@ -279,6 +292,7 @@ ICONS = {
     'STANDARD': i_programm, 'CONTROL': i_control, 'CPFARBE': i_cpfarbe,
     'CPMAUS': i_cpmaus, 'CPTAST': i_cptast, 'CPZEIT': i_cpzeit,
     'CPLAND': i_cpland, 'CPKLANG': i_cpklang, 'CPSCHR': i_cpschr,
+    'CPANZ': i_cpanz,
 }
 
 
