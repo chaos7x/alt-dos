@@ -1238,7 +1238,16 @@ unsigned fapi_dos(unsigned fn, unsigned a1, unsigned a2, unsigned a3)
         }
         break;
     case FAPI_FREESEG:      dos_free(a1); rc = (r.flags & CF) ? FAPI_ERROR : 0; break;
-    case FAPI_EXECPGM:      rc = exec(a1, a2); break;
+    case FAPI_EXECPGM:                  /* EXEC_REPLACE: DOS kann es nicht -
+                                           warten und mit dem Wert enden  */
+        rc = exec(a1, a2 == EXEC_REPLACE ? EXEC_SYNC : a2);
+        if (a2 == EXEC_REPLACE && rc == 0) {
+            rclr();
+            r.ax = 0x4D00;
+            dos();
+            exit_now((r.ax >> 8) ? 255 : (r.ax & 0xFF));
+        }
+        break;
     case FAPI_QCHILDRC:
         rclr();
         r.ax = 0x4D00;

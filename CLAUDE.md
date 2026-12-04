@@ -1456,6 +1456,15 @@ Win32s), nicht vorziehen, sondern nachfragen.
   Unschärfe. Lehren: `(unsigned)(0x10000UL - 0)` ist 0 (Endlosschleife
   beim Laden); die zurückgelegte Patchzeile darf nicht im selben Puffer
   wie die Dateizeilen stehen. Geprüft in QEMU gegen GNU diff/patch.
+- `EXEC_REPLACE` (DosExecPgm 5, Wunsch des Nutzers, 04.12.2026: „etwas
+  moderner als OS/2“, wie `execve`): kernel.c FAPI_EXECPGM legt das neue
+  Programm mit dem Elternteil des Aufrufers an (task_create erbt
+  Sitzung, Handles, Umgebung, Verzeichnis), setzt beim Aufrufer `bg` (er
+  weckt niemanden) und parent -2, dann `proc_quit`. Stub: warten, mit dem
+  Rückgabewert enden. Nutzer: GUI ExitWindowsExec (neue GUI.EXE ersetzt
+  die alte), CMD `EXEC Programm`, dazu `EXIT n` wie NT. In QEMU geprüft
+  (Rückgabewert kommt beim Wartenden an, PS ohne den ersetzten CMD,
+  Fehler kehrt zurück, MEM ohne Leck). Auf `5.x` noch nicht.
 - Kleinwerkzeuge (Wunsch des Nutzers, 23.11.2026; Setup-Diskette 3):
   WHERE, DU, DF, TOUCH, TEE, XARGS (über COMSPEC /C), SEQ, SLEEP, TIMEOUT,
   UPTIME (Last über PROC_INFO2), FREE, UNAME (build/version.h), BASE64,

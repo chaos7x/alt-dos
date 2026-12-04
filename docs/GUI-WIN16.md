@@ -1739,8 +1739,10 @@ GUI.EXE ohne Argumente (Shell, wie WIN nach dem Neustart; mit den alten
 Argumenten kam Setup als Wartungsprogramm wieder). Die Warteschlange
 \QUEUES\ATGUI wird vorher geschlossen. ExitWindows fragt wie Windows den
 Aufrufer nicht mit WM_QUERYENDSESSION (Setup lehnte sonst ab: „nicht über
-den Programm-Manager beenden“). Grenze: die alte GUI.EXE bleibt bis zum
-Ende der neuen im Speicher (DosExecPgm ersetzt keinen Prozess). Titel in
+den Programm-Manager beenden“). Die neue GUI.EXE startet mit `EXEC_REPLACE`
+(DosExecPgm 5, neu: wie `execve` tritt sie an die Stelle der alten, CMD
+wartet auf sie; Wunsch des Nutzers „etwas moderner als OS/2“) – die alte
+bleibt nicht im Speicher. Titel in
 der Shell bis 40 Zeichen (vorher 23). In QEMU: Setup bis zum Ende,
 danach Shell mit der Gruppe „Microsoft Office“.
 

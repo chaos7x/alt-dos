@@ -1288,6 +1288,13 @@ struct fapi_fsinfo {
 #define EXEC_WINDOW         4       /* eigene Sitzung im Fenster (6.6): nicht
                                        nach vorn, Tasten ueber FAPI_VIOWIN;
                                        Ergebnis 8000h | Sitzung          */
+#define EXEC_REPLACE        5       /* wie execve: das neue Programm tritt an
+                                       die Stelle des Aufrufers (Eltern-
+                                       teil, Sitzung, Handles, Umgebung,
+                                       Verzeichnis); der Aufrufer endet,
+                                       wer auf ihn wartet, wartet weiter
+                                       auf das neue Programm. Kehrt nur
+                                       mit Fehler zurueck.              */
 #define EXEC_ERR_NOTFOUND   1
 #define EXEC_ERR_NOMEM      2
 #define EXEC_ERR_FORMAT     3

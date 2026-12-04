@@ -3899,6 +3899,18 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
             vio_focus(ns);
             return 0;
         }
+        if (a2 == EXEC_REPLACE) {               /* wie execve            */
+            int me = PR(current);
+            t = task_create(buf, s, task[me].parent, current);
+            if (t < 0)
+                return -t;
+            task[t].bg = task[me].bg;           /* Pipe-Teil bleibt einer */
+            task[me].bg = 1;                    /* Aufrufer nicht wecken  */
+            task[me].parent = -2;               /* Sitzung nicht schliessen
+                                                   (t lebt darin)         */
+            proc_quit(me);
+            return 0;                           /* nie erreicht          */
+        }
         if (a2 == EXEC_SYNC && box_reuse(buf, s) >= 0) {
             task[current].state = T_WAIT;       /* geparkte Box macht's  */
             schedule_next();

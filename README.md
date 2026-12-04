@@ -736,7 +736,7 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   bleiben ein Wort; Strg+C fragt „Stapelverarbeitung abbrechen (J/N)?“.
   Außerdem `TRUENAME` (echter Pfad hinter SUBST/JOIN), `BREAK`, `VERIFY`,
   `CHCP`, `CTTY COM1` (Bedienung über die serielle Leitung), `KEYS
-  ON|OFF|LIST`, `LH`, `DETACH` (Programm im Hintergrund, ohne Konsole: es nimmt keine Tasten weg, liest von der Tastatur Dateiende wie `< NUL`; bei `DETACH Prog > Datei` gehört die Umleitung dem Programm, die Meldung von CMD kommt auf den Bildschirm), `CD A:\X` von C:
+  ON|OFF|LIST`, `LH`, `EXEC Programm` (wie bash: das Programm tritt an die Stelle von CMD, Sitzung und Umleitungen bleiben; DosExecPgm `EXEC_REPLACE`), `EXIT n` (wie NT: Rückgabewert an den Aufrufer, z. B. `CMD /C EXIT 7`), `DETACH` (Programm im Hintergrund, ohne Konsole: es nimmt keine Tasten weg, liest von der Tastatur Dateiende wie `< NUL`; bei `DETACH Prog > Datei` gehört die Umleitung dem Programm, die Meldung von CMD kommt auf den Bildschirm), `CD A:\X` von C:
   aus (jedes Programm merkt sich das Verzeichnis weiterer Laufwerke),
   `PROMPT $E` für ANSI-Farben; `DIR` zeigt JOIN-Verzeichnisse als
   `<JUNCTION>`. Aus FreeCOM/NT (eigener Code): `PUSHD`/`POPD`/`DIRS`,
@@ -1429,7 +1429,7 @@ selbst nur 8.3 kennt.
 | 9  | KbdPeek         | wie 8, wartet nicht, 0 = nichts |
 | 10 | VioWrtTTY       | BX = Text, CX = Länge           |
 | 11 | VioCls          | –                               |
-| 12 | DosExecPgm      | BX = Befehlszeile, CX = 0 warten / 1 eigene Sitzung / 2 nebenher in dieser Sitzung (Teil einer Pipe, behält die Konsole) / 3 `EXEC_DETACH` losgelöst: ohne Konsole – Eingabe von der Konsole wird NUL (Dateiende), KbdCharIn/MouOpen melden `FAPI_ERR_NOCON` (FFF3h), KbdPeek nichts; Kinder in derselben Sitzung erben es |
+| 12 | DosExecPgm      | BX = Befehlszeile, CX = 0 warten / 1 eigene Sitzung / 2 nebenher in dieser Sitzung (Teil einer Pipe, behält die Konsole) / 3 `EXEC_DETACH` losgelöst: ohne Konsole – Eingabe von der Konsole wird NUL (Dateiende), KbdCharIn/MouOpen melden `FAPI_ERR_NOCON` (FFF3h), KbdPeek nichts; Kinder in derselben Sitzung erben es / 4 `EXEC_WINDOW` (s. FAPI 6Fh) / 5 `EXEC_REPLACE` wie `execve`: das neue Programm tritt an die Stelle des Aufrufers (Elternteil, Sitzung, Handles, Umgebung, Verzeichnis), der Aufrufer endet, kehrt nur mit Fehler zurück (gebunden unter MS-DOS: warten, dann mit dem Rückgabewert enden) |
 | 13 | DosGetArgs      | BX = Puffer (81 Bytes)          |
 | 14 | DosOpen         | BX = Pfad, CX = 0 lesen / 2 lesen+schreiben (`DosOpenRW`, Datei muss da sein), dazu `OPEN_DENY*` (Bits 4–6 wie INT 21h 3Dh, wirkt beim SMB-Server) → Handle |
 | 15 | DosRead         | BX = Handle, CX = Puffer, DX = Länge → Bytes |

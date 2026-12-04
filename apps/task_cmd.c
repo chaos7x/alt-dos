@@ -24,6 +24,7 @@ static char line[LINE + 1];
 static char buf[256];
 static int  permanent;
 static unsigned errorlevel;             /* Rueckgabewert des letzten Programms */
+static unsigned char exit_n;          /* EXIT n: Wert an den Aufrufer */
 static int  break_on, verify_on, keys_on = 1, ctty; /* BREAK, VERIFY, KEYS, CTTY */
 static int  ran_prog;                   /* letzte Zeile startete ein Programm */
 
@@ -203,7 +204,7 @@ static unsigned char cand_dir[NCAND];
 static const char *const builtin[] = {
     "ALIAS", "BEEP", "BREAK", "CALL", "CD", "CDD", "CHCP", "CHDIR", "CLS", "COPY",
     "CTTY", "DATE", "DEL", "DETACH", "DIR", "DIRS", "DOSKEY", "ECHO", "ENDLOCAL",
-    "ERASE", "EXIT", "FOR", "GOTO", "HILFE", "HISTORY", "IF", "KEYS", "LH",
+    "ERASE", "EXEC", "EXIT", "FOR", "GOTO", "HILFE", "HISTORY", "IF", "KEYS", "LH",
     "LOADHIGH", "MD", "MKDIR", "PATH", "PAUSE", "POPD", "POWEROFF", "PROMPT",
     "PUSHD", "RD", "REBOOT", "REM", "REN", "RENAME", "RMDIR", "SET", "SETLOCAL",
     "SHIFT", "SHUTDOWN", "START", "TIME", "TITLE", "TRUENAME", "TYPE", "VER",
@@ -2575,6 +2576,7 @@ static void cmd_help(void)
          "  DOSKEY n=text   Makro anlegen ($1-$9, $*, $T); /MACROS zeigt alle\n"
          "  ECHO Text       Text ausgeben\n"
          "  START Programm  Programm in eigener Sitzung starten, DETACH: im Hintergrund\n"
+         "  EXEC Programm   Programm statt CMD (wie bash), Fenster bleibt\n"
          "  SET [Name=Wert] Umgebung anzeigen/setzen, PATH [Pfade], PROMPT [Text]\n"
          "  SET /A Ausdruck rechnen, SET /P Name=Frage einlesen, SET /E Name=Befehl\n"
          "  HISTORY [n], ALIAS [n=text], WHICH Name, BEEP [Hz [ms]], TITLE [Text]\n"
@@ -4482,7 +4484,8 @@ static int run_program(char *cmd, int sync, int call)
         return 1;
     }
     k = sync != 2 && mac_pass(path, args);   /* CMD erbt die Makros   */
-    r = DosExecPgm(cl, sync == 2 ? EXEC_DETACH : sync ? EXEC_SYNC : EXEC_ASYNC);
+    r = DosExecPgm(cl, sync == 3 ? EXEC_REPLACE : sync == 2 ? EXEC_DETACH :
+                       sync ? EXEC_SYNC : EXEC_ASYNC);
     if (k)
         set_var("DOSKEYF", "");
     if (r) {
@@ -4840,6 +4843,11 @@ static int execute(char *l)
             arg = next_word(arg);
         if (*arg)
             return run_program(arg, 1, 0);
+    } else if (same(cmd, "EXEC")) {             /* wie bash: CMD wird ersetzt */
+        if (*arg)
+            run_program(arg, 3, 0);             /* kehrt nur mit Fehler zurueck */
+        else
+            puts("Syntax: EXEC Programm [Argumente]\n");
     } else if (same(cmd, "DETACH")) {
         if (*arg)
             run_program(arg, 2, 0);
@@ -4884,8 +4892,14 @@ static int execute(char *l)
         else
             run_program(arg, 0, 0);
     } else if (same(cmd, "EXIT")) {
-        if (!permanent)
+        if (!permanent) {
+            unsigned v[3];
+            if (nums(arg, v)) {                 /* EXIT n wie NT: Rueck-  */
+                errorlevel = v[0] & 0xFF;       /* gabewert der Sitzung   */
+                exit_n = 1;
+            }
             return 0;
+        }
         puts("Dieser Befehlsinterpreter ist permanent (/P) und kann nicht beendet werden.\n");
     } else
         return run_program(cmd, 1, 0);
@@ -5138,4 +5152,6 @@ void main(void)
         if (!run_chain(mac_expand(line, mx, sizeof(mx)) ? mx : line))
             break;
     }
+    if (exit_n)
+        DosExit(errorlevel);
 }

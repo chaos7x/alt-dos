@@ -585,11 +585,13 @@ WORD ewx_run(void)
     }
     fx_cmd[n] = 0;
     glogs("ExitWindowsExec: ", fx_cmd);
-    if (FAPI_FAILED(DosExecPgm(fx_cmd, EXEC_SYNC)))
+    if (DosExecPgm(fx_cmd, EXEC_SYNC))          /* EXEC_ERR_* (1..5)     */
         glog("ExitWindowsExec: Programm nicht gestartet");
     fstrncpy(fx_cmd, "C:\\DOS\\GUI.EXE", sizeof(fx_cmd));
     fx_cmd[0] = gui_drive();
-    if (FAPI_FAILED(DosExecPgm(fx_cmd, EXEC_SYNC)))
+    /* tritt an unsere Stelle; kehrt nur mit Fehler zurueck - oder ein
+       Kernel ohne EXEC_REPLACE hat synchron gestartet (dann 0) */
+    if (DosExecPgm(fx_cmd, EXEC_REPLACE))
         return 2;
     return DosQChildRC();
 }
