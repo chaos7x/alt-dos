@@ -32,6 +32,8 @@ struct face {
     BYTE  style;                /* Bit 0 fett, Bit 1 kursiv (macStyle)  */
     BYTE  sym;                  /* cmap 3/0 (Symbol)                    */
     BYTE  pitch;                /* 1 = feste Breite (post isFixedPitch) */
+    BYTE  raster;               /* 1 = Rasterschrift (.FON)             */
+    WORD  wgt;                  /* .FON: dfWeight der Groessen          */
 };
 static WORD fc_sel;             /* Segment: struct face[NFACE]          */
 static BYTE fc_n, fc_done;
@@ -52,6 +54,18 @@ struct rfont {
     WORD  gid[NCH];
 };
 static struct rfont rf[NRF];
+/* Rasterschrift (.FON): upem = 0; statt der Zeichennummern (gid) stehen
+   in gid[] die Angaben zur geladenen FNT-Ressource (im Glyphensegment ab
+   GC_HEAD, dahinter die umgesetzten Zeichen) */
+#define RS_GBASE(r)  (r)->gid[0]        /* erstes Byte fuer Zeichen     */
+#define RS_VER(r)    (r)->gid[1]        /* 200h oder 300h               */
+#define RS_FIRST(r)  (r)->gid[2]
+#define RS_LAST(r)   (r)->gid[3]
+#define RS_DEF(r)    (r)->gid[4]
+#define RS_LEN(r)    (r)->gid[5]        /* Laenge der FNT-Daten         */
+#define RS_LFH(r)    (r)->gid[6]        /* angefragte lfHeight          */
+#define IS_RASTER(r) (!(r)->upem)
+#define GBASE(r)     (IS_RASTER(r) ? RS_GBASE(r) : GC_HEAD)
 static WORD rf_clock;
 
 /* Arbeitsspeicher fuer einen Umriss (ein Segment) */
@@ -201,6 +215,116 @@ static void f_done(void)
     }
 }
 
+/* ---- Rasterschriften (.FON) ----------------------------------------
+   NE-Datei mit Ressourcen FONT (8008h), je Groesse eine im FNT-Format
+   2.0/3.0 (Windows 3.x SDK: Kopf mit dfAscent 74, dfInternalLeading 76,
+   dfExternalLeading 78, dfItalic 80, dfWeight 83, dfCharSet 85,
+   dfPixHeight 88, dfPitchAndFamily 90, dfAvgWidth 91, dfMaxWidth 93,
+   dfFirstChar 95, dfLastChar 96, dfDefaultChar 97, dfFace 105; Zeichen-
+   tabelle ab 118 (2.0: Breite, Stelle je 2 Byte) bzw. 148 (3.0: Breite
+   2, Stelle 4 Byte); Bitmap spaltenweise zu 8 Punkten, je dfPixHeight
+   Byte). Vektorschriften (dfType Bit 0) bleiben draussen. Eigene
+   Umsetzung nach der Formatbeschreibung. */
+static WORD fon_h = 0xFFFF;
+static WORD fon_sh, fon_n;              /* Ausrichtung, Zahl der FONT    */
+static DWORD fon_rt;                    /* Stelle der Eintraege          */
+/* Datei oeffnen, FONT-Ressourcen suchen -> Zahl, 0 = keine */
+static WORD fon_open(LPCSTR path)
+{
+    BYTE FAR *b = (BYTE FAR *)MKFP(ws, W_BUF);
+    WORD ne, o, cnt;
+    DWORD rt;
+    fon_n = 0;
+    fon_h = _lopen(path, 0);
+    if (fon_h == 0xFFFF)
+        return 0;
+    if (_lread(fon_h, b, 64) != 64 || b[0] != 'M' || b[1] != 'Z')
+        return 0;
+    ne = *(WORD FAR *)(b + 0x3C);
+    if (_llseek(fon_h, ne, 0) != ne || _lread(fon_h, b, 64) != 64 || b[0] != 'N' || b[1] != 'E')
+        return 0;
+    rt = ne + *(WORD FAR *)(b + 0x24);
+    if (_llseek(fon_h, rt, 0) != rt || _lread(fon_h, b, 2048) < 16)
+        return 0;
+    fon_sh = *(WORD FAR *)b;
+    for (o = 2; o + 8 <= 2048 && *(WORD FAR *)(b + o); o += 8 + cnt * 12) {
+        cnt = *(WORD FAR *)(b + o + 2);
+        if (*(WORD FAR *)(b + o) == 0x8008) {
+            fon_rt = rt + o + 8;
+            fon_n = cnt;
+            break;
+        }
+    }
+    return fon_n;
+}
+static void fon_close(void)
+{
+    if (fon_h != 0xFFFF)
+        _lclose(fon_h);
+    fon_h = 0xFFFF;
+}
+/* Kopf (118 Byte) und Name der k-ten FONT-Ressource nach W_BUF;
+   -> Stelle in der Datei, 0 = unbrauchbar */
+static DWORD fon_head(WORD k, WORD FAR *len)
+{
+    BYTE FAR *b = (BYTE FAR *)MKFP(ws, W_BUF);
+    WORD FAR *e = (WORD FAR *)MKFP(ws, W_BUF + 200);
+    DWORD pos, fo, l;
+    WORD v;
+    if (_llseek(fon_h, fon_rt + k * 12, 0) != fon_rt + k * 12 || _lread(fon_h, e, 12) != 12)
+        return 0;
+    pos = (DWORD)e[0] << fon_sh;
+    l = (DWORD)e[1] << fon_sh;
+    *len = l > 0x8000UL ? 0x8000U : (WORD)l;
+    if (_llseek(fon_h, pos, 0) != pos || _lread(fon_h, b, 118) != 118)
+        return 0;
+    v = *(WORD FAR *)b;
+    if ((v != 0x200 && v != 0x300) || (b[66] & 1))
+        return 0;                               /* Vektorschrift         */
+    fo = pos + *(DWORD FAR *)(b + 105);
+    b[118] = 0;
+    if (_llseek(fon_h, fo, 0) == fo)
+        _lread(fon_h, b + 118, 31);
+    b[149] = 0;
+    return pos;
+}
+/* .FON: je Familie und Stil ein Gesicht */
+static void add_fon(LPCSTR path)
+{
+    BYTE FAR *b = (BYTE FAR *)MKFP(ws, W_BUF);
+    WORD k, n, i, len;
+    if (fstrlen(path) > 63 || !(n = fon_open(path))) {
+        fon_close();
+        return;
+    }
+    for (k = 0; k < n && fc_n < NFACE; k++) {
+        struct face FAR *f;
+        BYTE st;
+        WORD wgt;
+        if (!fon_head(k, &len) || !b[118])
+            continue;
+        wgt = *(WORD FAR *)(b + 83);
+        st = (BYTE)((wgt >= 600 ? 1 : 0) | (b[80] ? 2 : 0));
+        for (i = 0; i < fc_n; i++)
+            if (FC(i)->raster && FC(i)->style == st &&
+                !fstricmp(FC(i)->path, path) && !fstricmp(FC(i)->fam, (LPCSTR)(b + 118)))
+                break;
+        if (i < fc_n)
+            continue;
+        f = FC(fc_n);
+        fmemset((void FAR *)f, 0, sizeof(*f));
+        fstrncpy(f->path, path, sizeof(f->path));
+        fstrncpy(f->fam, (LPCSTR)(b + 118), sizeof(f->fam));
+        f->style = st;
+        f->wgt = wgt;
+        f->raster = 1;
+        f->pitch = (b[90] & 1) ? 0 : 1;
+        f->sym = b[85] == 2;
+        fc_n++;
+    }
+    fon_close();
+}
+
 static void scan_dir(LPCSTR dir)
 {
     static struct fapi_dirent e;
@@ -214,11 +338,15 @@ static void scan_dir(LPCSTR dir)
         if (FAPI_FAILED(x))
             break;
         x = fstrlen(e.name);
-        if (x < 5 || (e.attr & 0x10) || fstricmp(e.name + x - 4, ".TTF") || n + x + 2 > 63)
+        if (x < 5 || (e.attr & 0x10) || n + x + 2 > 63 ||
+            (fstricmp(e.name + x - 4, ".TTF") && fstricmp(e.name + x - 4, ".FON")))
             continue;
         pat[n] = '\\';
         fstrncpy(pat + n + 1, e.name, 62 - n);
-        add_ttf(pat);
+        if (!fstricmp(e.name + x - 4, ".FON"))
+            add_fon(pat);
+        else
+            add_ttf(pat);
         pat[n] = 0;
     }
     f_done();
@@ -567,7 +695,7 @@ int tt_fotname(LPCSTR fot, char FAR *out, WORD n)
 
 int tt_nface(void) { tt_scan(); return fc_n; }
 LPCSTR tt_facename(int i) { return i < fc_n ? FC(i)->fam : 0; }
-BYTE tt_facestyle(int i) { return i < fc_n ? FC(i)->style | (FC(i)->pitch << 4) | (FC(i)->sym << 5) : 0; }
+BYTE tt_facestyle(int i) { return i < fc_n ? FC(i)->style | (FC(i)->pitch << 4) | (FC(i)->sym << 5) | (FC(i)->raster << 6) : 0; }
 
 /* Gesicht zu Familie und Wunschstil: genau passender Stil zuerst */
 int tt_find(LPCSTR fam, BYTE style)
@@ -697,6 +825,153 @@ static int rf_load(struct rfont *r, int with_cmap)
     return 0;
 }
 
+/* freier Platz fuer eine verwirklichte Schrift (der aelteste) */
+static int rf_slot(void)
+{
+    int i, old = 0;
+    for (i = 0; i < NRF; i++) {
+        if (!rf[i].used) { old = i; break; }
+        if (rf[i].stamp < rf[old].stamp)
+            old = i;
+    }
+    if (rf[old].used && rf[old].sel)
+        seg_del(rf[old].sel);
+    fmemset((void FAR *)&rf[old], 0, sizeof(rf[old]));
+    return old;
+}
+
+/* Rasterschrift: Groesse wie Windows - die groesste, die nicht hoeher
+   ist als verlangt (lfHeight > 0 Zelle, < 0 Zeichen ohne internen
+   Abstand, 0 = Zeichen 13), sonst die kleinste */
+static int rs_realize(int face, short lfh, BYTE bold)
+{
+    struct face FAR *f = FC(face);
+    BYTE FAR *b = (BYTE FAR *)MKFP(ws, W_BUF);
+    WORD n, k, len, best = 0xFFFF, bh = 0, sm = 0xFFFF, smh = 0xFFFF, h, blen = 0, smlen = 0;
+    WORD want = lfh > 0 ? lfh : lfh < 0 ? -lfh : 13;
+    DWORD pos, bpos = 0, smpos = 0;
+    struct rfont *r;
+    int i;
+    for (i = 0; i < NRF; i++)                   /* gleiche Anfrage: ohne Datei */
+        if (rf[i].used && rf[i].face == face && rf[i].bold == bold &&
+            IS_RASTER(&rf[i]) && RS_LFH(&rf[i]) == (WORD)lfh) {
+            rf[i].stamp = ++rf_clock;
+            return i;
+        }
+    if (!(n = fon_open(f->path))) {
+        fon_close();
+        return -1;
+    }
+    for (k = 0; k < n; k++) {
+        if (!(pos = fon_head(k, &len)) || fstricmp((LPCSTR)(b + 118), f->fam) ||
+            *(WORD FAR *)(b + 83) != f->wgt || (b[80] ? 2 : 0) != (f->style & 2))
+            continue;
+        h = *(WORD FAR *)(b + 88);
+        if (lfh <= 0)
+            h -= *(WORD FAR *)(b + 76);         /* ohne internen Abstand */
+        if (h <= want && (best == 0xFFFF || h > bh)) { best = k; bh = h; bpos = pos; blen = len; }
+        if (h < smh) { sm = k; smh = h; smpos = pos; smlen = len; }
+    }
+    if (best == 0xFFFF) {
+        best = sm; bpos = smpos; blen = smlen;
+    }
+    if (best == 0xFFFF || blen < 118) {
+        fon_close();
+        return -1;
+    }
+    for (i = 0; i < NRF; i++)                   /* schon da (gleiche Stelle) */
+        if (rf[i].used && rf[i].face == face && rf[i].bold == bold &&
+            IS_RASTER(&rf[i]) && rf[i].ppem == (WORD)(bpos >> 4) &&
+            RS_LFH(&rf[i]) == (WORD)lfh) {
+            rf[i].stamp = ++rf_clock;
+            fon_close();
+            return i;
+        }
+    i = rf_slot();
+    r = &rf[i];
+    r->face = (BYTE)face; r->bold = bold; r->ppem = (WORD)(bpos >> 4);
+    r->sel = seg_new(0xC000u);
+    if (!r->sel || _llseek(fon_h, bpos, 0) != bpos ||
+        _lread(fon_h, MKFP(r->sel, GC_HEAD), blen) < 118) {
+        fon_close();
+        return -1;
+    }
+    fon_close();
+    b = (BYTE FAR *)MKFP(r->sel, GC_HEAD);
+    fmemset(MKFP(r->sel, 0), 0, GC_HEAD);
+    RS_VER(r) = *(WORD FAR *)b;
+    RS_FIRST(r) = b[95]; RS_LAST(r) = b[96]; RS_DEF(r) = b[97];
+    RS_LEN(r) = blen;
+    RS_LFH(r) = (WORD)lfh;
+    RS_GBASE(r) = GC_HEAD + ((blen + 1) & ~1u);
+    r->top = RS_GBASE(r);
+    r->m.height = *(WORD FAR *)(b + 88);
+    r->m.asc = *(WORD FAR *)(b + 74);
+    r->m.desc = r->m.height - r->m.asc;
+    r->m.intlead = *(WORD FAR *)(b + 76);
+    r->m.extlead = *(WORD FAR *)(b + 78);
+    r->m.avgw = *(WORD FAR *)(b + 91) + bold;
+    r->m.maxw = *(WORD FAR *)(b + 93) + bold;
+    r->used = 1;
+    r->stamp = ++rf_clock;
+    return i;
+}
+
+/* Zeichen einer Rasterschrift: Spalten zu 8 Punkten -> Zeilen */
+static const BYTE FAR *rs_glyph(struct rfont *r, struct ttg FAR *g, BYTE ch)
+{
+    BYTE FAR *f = (BYTE FAR *)MKFP(r->sel, GC_HEAD);
+    WORD c = ch, w, h = r->m.height, pitch, cols, k, y, sz;
+    DWORD off;
+    BYTE FAR *d;
+    if (c < RS_FIRST(r) || c > RS_LAST(r))
+        c = RS_FIRST(r) + RS_DEF(r);
+    c -= RS_FIRST(r);
+    if (RS_VER(r) == 0x300) {
+        w = *(WORD FAR *)(f + 148 + c * 6);
+        off = *(DWORD FAR *)(f + 150 + c * 6);
+    } else {
+        w = *(WORD FAR *)(f + 118 + c * 4);
+        off = *(WORD FAR *)(f + 120 + c * 4);
+    }
+    cols = (w + 7) >> 3;
+    g->ok = 1;
+    g->adv = (BYTE)(w + r->bold > 255 ? 255 : w + r->bold);
+    g->xo = 0;
+    g->yo = -r->m.asc;
+    if (!w || off + (DWORD)cols * h > RS_LEN(r) || w + r->bold > 255 || h > 255) {
+        g->w = g->h = 0;
+        g->off = 0;
+        return (const BYTE FAR *)MKFP(r->sel, 0);
+    }
+    w += r->bold;
+    pitch = (w + 7) >> 3;
+    sz = pitch * h;
+    if ((DWORD)r->top + sz > 0xC000u) {         /* voll: Zeichen verwerfen */
+        fmemset(MKFP(r->sel, 0), 0, GC_HEAD);
+        r->top = RS_GBASE(r);
+        g->adv = (BYTE)w; g->ok = 1; g->xo = 0; g->yo = -r->m.asc;
+    }
+    d = (BYTE FAR *)MKFP(r->sel, r->top);
+    fmemset(d, 0, sz);
+    for (k = 0; k < cols; k++)
+        for (y = 0; y < h; y++)
+            d[y * pitch + k] = f[(WORD)off + k * h + y];
+    if (r->bold)                                /* fett nachbilden        */
+        for (y = 0; y < h; y++) {
+            BYTE carry = 0;
+            for (k = 0; k < pitch; k++) {
+                BYTE v = d[y * pitch + k], nv = (BYTE)(v >> 1 | carry);
+                carry = (BYTE)(v << 7);
+                d[y * pitch + k] = v | nv;
+            }
+        }
+    g->off = r->top;
+    g->w = (BYTE)w; g->h = (BYTE)h;
+    r->top += sz;
+    return d;
+}
+
 /* Pixelgroesse aus lfHeight: > 0 Zellenhoehe, < 0 Zeichenhoehe (em) */
 int tt_realize(int face, short lfh, BYTE bold)
 {
@@ -706,6 +981,8 @@ int tt_realize(int face, short lfh, BYTE bold)
     long a;
     if (face < 0 || face >= fc_n)
         return -1;
+    if (FC(face)->raster)
+        return rs_realize(face, lfh, bold);
     if (lfh == 0)
         lfh = -13;                              /* wie 10 Punkt          */
     if (lfh < 0)
@@ -723,7 +1000,8 @@ int tt_realize(int face, short lfh, BYTE bold)
     if (ppem < 4) ppem = 4;
     if (ppem > 200) ppem = 200;
     for (i = 0; i < NRF; i++)
-        if (rf[i].used && rf[i].face == face && rf[i].ppem == ppem && rf[i].bold == bold) {
+        if (rf[i].used && rf[i].face == face && rf[i].ppem == ppem && rf[i].bold == bold &&
+            !IS_RASTER(&rf[i])) {
             rf[i].stamp = ++rf_clock;
             return i;
         }
@@ -1015,6 +1293,8 @@ const BYTE FAR *tt_glyph(int ri, BYTE ch, const struct ttg FAR * FAR *gout)
     *gout = g;
     if (g->ok)
         return (const BYTE FAR *)MKFP(r->sel, g->off);
+    if (IS_RASTER(r))
+        return rs_glyph(r, g, (BYTE)(ch < 32 ? 32 : ch));
     if (f_open(r->face))
         return 0;
     gid = r->gid[c];

@@ -342,8 +342,8 @@ short API EnumFonts(HDC h, LPCSTR face, DWORD proc, DWORD data)
         LPCSTR fam = tt_facename(i);
         BYTE st = tt_facestyle(i), pf;
         WORD k;
-        if (!fam[0])                            /* RemoveFontResource   */
-            continue;
+        if (!fam[0] || (st & 0x40))             /* RemoveFontResource,  */
+            continue;                           /* Raster: Liste oben   */
         for (k = 0; k < i; k++)
             if (!fstricmp(tt_facename(k), fam))
                 break;

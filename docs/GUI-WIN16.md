@@ -813,7 +813,7 @@ unverändert):
   Gebrauch zuerst WIN.INI `[fonts]` (.FOT/.TTF) und danach wie bisher die
   Verzeichnisse; bis 48 Gesichter. `AddFontResource`/`RemoveFontResource`
   nehmen .FOT/.TTF zur Laufzeit auf bzw. heraus (.FON: angenommen, gezeichnet
-  wird weiter mit der Systemschrift).
+  aus den beim Start gelesenen .FON-Dateien).
 - **CreateScalableFontResource** legt eine .FOT im Aufbau von Windows an
   (MZ, NE-Bibliothek ohne Segmente, FONTDIR mit den Maßen aus head/hhea/OS/2
   in Schrifteinheiten, Familie/voller Name/Stil aus `name`, 0CCh mit dem
@@ -961,6 +961,16 @@ Messen und Zeichnen wie der Tab, der Text bleibt für GetMenuString
 unverändert (Word liest ihn zurück und setzt ihn neu). Geprüft QEMU: Word
 markiert mit Umschalt+Pfeil, Strg+Umschalt+F/Strg+Umschalt+S, Tippen;
 Notepad 3.1 Tippen mit Umlaut, Öffnen-Dialog.
+Rasterschriften (04.12.2026, „weiter“): `ttf.c` liest auch .FON (NE mit
+FONT-Ressourcen, FNT 2.0/3.0 – eigene Umsetzung nach der Formatbeschreibung
+von Windows 3.x; Vektorschriften übergangen), je Familie und Stil ein
+Gesicht (Stilbit 40h, EnumFonts meldet sie nicht doppelt als TrueType).
+Beim Anfordern die größte Größe, die in die verlangte Höhe passt (sonst die
+kleinste), Zeichen spaltenweise in Zeilen umgesetzt, Fett durch Verbreitern
+um einen Punkt; die Schrift belegt einen der vier Plätze des Zeichencaches,
+die gemerkte Höhe (`RS_LFH`) spart erneutes Öffnen der .FON. Word zeigt
+Statuszeile und Text in MS Sans Serif/MS Serif wie unter Windows (QEMU,
+Notepad unverändert).
 Excel 5 läuft mit demselben Stand bis zum leeren Arbeitsblatt („Mappe1“,
 Gitter, Blattregister, Arial 10, „Bereit“; QEMU) – Startbild-Salat,
 Warnung in der Statuszeile und AX=45BFh sind weg (Handle-Kopie und

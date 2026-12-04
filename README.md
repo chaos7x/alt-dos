@@ -136,7 +136,7 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   AddFontResource, CreateScalableFontResource, VER liest Ressourcen und
   Versionsdaten – der Schriftarten-Bereich der Systemsteuerung erkennt
   TrueType-Schriften, „Schriftarten hinzufügen“ listet die Schriften
-  eines Verzeichnisses).
+  eines Verzeichnisses; Rasterschriften .FON wie MS Sans Serif/MS Serif).
   Beispiel
   `\DEMO\HALLOW.EXE`; Stand und Grenzen in `docs/GUI-WIN16.md`
 - Eigene Programme der Oberfläche als FX-Prozesse (6.5, wie Programme am
