@@ -32,6 +32,8 @@ struct gst {                            /* Grafikzustand                */
 struct zs {                             /* eine Zone                    */
     long FAR *ox, FAR *oy, FAR *cx, FAR *cy;
     BYTE FAR *fl;
+    short FAR *ux, FAR *uy;             /* Glyphenzone: Original in Schrift-
+                                           einheiten (FreeType "orus")  */
     WORD n;
 };
 struct frm { BYTE prog; WORD ip, end, cnt, fs; };
@@ -88,7 +90,7 @@ int ti_layout(WORD xs, WORD nfpgm, WORD nprep, WORD ncvt, WORD maxpts,
     h->o_stack = (WORD)o; o += 4UL * maxstack;
     h->o_tw = (WORD)o;    o += 17UL * maxtw;
     h->o_tws = (WORD)o;   o += 17UL * maxtw;   /* Zwielicht nach prep   */
-    h->o_gz = (WORD)o;    o += 17UL * ngz;
+    h->o_gz = (WORD)o;    o += 21UL * ngz;   /* dazu ux/uy             */
     if (2UL * ncvt > 17UL * ngz)                /* cvt roh liest dorthin */
         o += 2UL * ncvt;
     h->o_hdmx = (WORD)o;  o += 224;
@@ -112,6 +114,22 @@ static void zone_set(WORD z, WORD base, WORD n)
     q->cx = q->oy + n;
     q->cy = q->cx + n;
     q->fl = (BYTE FAR *)(q->cy + n);
+    q->ux = (short FAR *)(q->fl + n);   /* nur Glyphenzone (21 Byte)   */
+    q->uy = q->ux + n;
+}
+
+/* Abstand zweier Originalpunkte auf dem Dualvektor. Wie FreeType v35:
+   liegt keiner in der Zwielichtzone, aus den Schrifteinheiten skaliert
+   (bei zusammengesetzten Glyphen ist das Original sonst schon gehintet),
+   sonst aus den skalierten Originalen */
+static long muldiv(long a, long b, long c);
+static long dproj(long dx, long dy);
+static long odist(struct zs FAR *a, WORD p, struct zs FAR *b, WORD q)
+{
+    if (a == &C->z[0] || b == &C->z[0])
+        return dproj(a->ox[p] - b->ox[q], a->oy[p] - b->oy[q]);
+    return muldiv(dproj((long)a->ux[p] - b->ux[q], (long)a->uy[p] - b->uy[q]),
+                  (long)C->ppem * 64, C->upem);
 }
 
 /* ---- Rechnen ------------------------------------------------------------ */
@@ -362,15 +380,15 @@ static void skip_if(int want_else)
 /* ---- IUP ------------------------------------------------------------- */
 static void iup_run(int xd, WORD s, WORD e, WORD t1, WORD t2)
 {
+    /* wie FreeType v35: Lage gegen die Originale, Verhaeltnis aus den
+       Schrifteinheiten */
     struct zs FAR *z = &C->z[1];
     long FAR *o = xd ? z->ox : z->oy, FAR *c = xd ? z->cx : z->cy;
-    long o1 = o[t1], o2 = o[t2], c1 = c[t1], c2 = c[t2], d1, d2;
-    WORD p;
-    if (o1 > o2) {
-        long t;
-        t = o1; o1 = o2; o2 = t;
-        t = c1; c1 = c2; c2 = t;
-    }
+    short FAR *u = xd ? z->ux : z->uy;
+    WORD ra = t1, rb = t2, p;           /* Bezugspunkte nach u geordnet */
+    long o1, o2, c1, c2, d1, d2, u1, u2;
+    if (u[ra] > u[rb]) { ra = t2; rb = t1; }
+    o1 = o[ra]; o2 = o[rb]; c1 = c[ra]; c2 = c[rb]; u1 = u[ra]; u2 = u[rb];
     d1 = c1 - o1; d2 = c2 - o2;
     p = t1;
     for (;;) {
@@ -379,7 +397,8 @@ static void iup_run(int xd, WORD s, WORD e, WORD t1, WORD t2)
             break;
         if (o[p] <= o1) c[p] = o[p] + d1;
         else if (o[p] >= o2) c[p] = o[p] + d2;
-        else c[p] = c1 + muldiv(o[p] - o1, c2 - c1, o2 - o1);
+        else if (u1 == u2 || c1 == c2) c[p] = c1;
+        else c[p] = c1 + muldiv((long)u[p] - u1, c2 - c1, u2 - u1);
     }
 }
 static void iup(int xd)
@@ -505,7 +524,7 @@ static int run(BYTE prog, WORD start, WORD end)
                     C->z1->cy[p] = C->z1->oy[p];
                 }
             }
-            od = dproj(C->z1->ox[p] - C->z0->ox[G.rp0], C->z1->oy[p] - C->z0->oy[G.rp0]);
+            od = odist(C->z1, p, C->z0, G.rp0);
             cd = proj(C->z1->cx[p] - C->z0->cx[G.rp0], C->z1->cy[p] - C->z0->cy[G.rp0]);
             if (mirp) {
                 if (G.flip && ((od ^ cvd) < 0))
@@ -762,22 +781,25 @@ static int run(BYTE prog, WORD start, WORD end)
             G.loop = 1;
             break;
         case 0x39: {                            /* IP                  */
-            long ob, cb, orr, crr;
+            /* wie FreeType v35: ohne Zwielicht Verhaeltnis ganz in
+               Schrifteinheiten; Originalbereich 0 -> Punkt bleibt */
+            long orr, crr;
+            int tw = C->z0 == &C->z[0] || C->z1 == &C->z[0] || C->z2 == &C->z[0];
             if (!pt_ok(C->z0, G.rp1) || !pt_ok(C->z1, G.rp2)) break;
-            orr = dproj(C->z1->ox[G.rp2] - C->z0->ox[G.rp1], C->z1->oy[G.rp2] - C->z0->oy[G.rp1]);
+            orr = tw ? dproj(C->z1->ox[G.rp2] - C->z0->ox[G.rp1], C->z1->oy[G.rp2] - C->z0->oy[G.rp1])
+                     : dproj((long)C->z1->ux[G.rp2] - C->z0->ux[G.rp1], (long)C->z1->uy[G.rp2] - C->z0->uy[G.rp1]);
             crr = proj(C->z1->cx[G.rp2] - C->z0->cx[G.rp1], C->z1->cy[G.rp2] - C->z0->cy[G.rp1]);
             while (G.loop--) {
                 WORD p = (WORD)pop();
                 long od, cd, nd;
                 if (!pt_ok(C->z2, p)) break;
-                ob = 0; cb = 0;
-                od = dproj(C->z2->ox[p] - C->z0->ox[G.rp1], C->z2->oy[p] - C->z0->oy[G.rp1]);
+                od = tw ? dproj(C->z2->ox[p] - C->z0->ox[G.rp1], C->z2->oy[p] - C->z0->oy[G.rp1])
+                        : dproj((long)C->z2->ux[p] - C->z0->ux[G.rp1], (long)C->z2->uy[p] - C->z0->uy[G.rp1]);
                 cd = proj(C->z2->cx[p] - C->z0->cx[G.rp1], C->z2->cy[p] - C->z0->cy[G.rp1]);
                 if (!od) nd = 0;
                 else if (orr) nd = muldiv(od, crr, orr);
-                else nd = od;
+                else nd = cd;
                 mvp(C->z2, p, nd - cd, 1);
-                (void)ob; (void)cb;
             }
             G.loop = 1;
             break;
@@ -876,7 +898,7 @@ static int run(BYTE prog, WORD start, WORD end)
             if (op & 1)
                 d = proj(C->z0->cx[l] - C->z1->cx[k], C->z0->cy[l] - C->z1->cy[k]);
             else
-                d = dproj(C->z0->ox[l] - C->z1->ox[k], C->z0->oy[l] - C->z1->oy[k]);
+                d = odist(C->z0, l, C->z1, k);
             push(d);
             break;
         }
@@ -1049,9 +1071,15 @@ int ti_init(WORD xs, WORD ppem, WORD upem)
         return -1;
     C->gdef = C->g;                             /* Zustand fuer Glyphen */
     fmemcpy(MKFP(xs, C->o_tws), MKFP(xs, C->o_tw), 17 * C->ntw);
-    return 0;
+    /* prep schaltet die Glyphenbefehle ab (INSTCTRL Bit 0): bei dieser
+       Groesse gar nicht hinten - auch kein gerundeter Ursprung, keine
+       gerundeten Versaetze der Komponenten (wie FreeType v35; Times New
+       Roman kursiv bei 9 px) */
+    return C->gdef.inhib ? 1 : 0;
 }
 
+static BYTE g_raw;              /* Punkte schon 26.6 (zusammengesetzt)  */
+static short FAR *g_ux, FAR *g_uy;  /* dann: Originale in Schrifteinheiten */
 int ti_glyph(WORD xs, short FAR *x, short FAR *y, BYTE FAR *fl, WORD n,
              WORD FAR *ends, WORD nc, BYTE FAR *ins, WORD ni,
              short lsb, WORD adv, short xmin, short FAR *adv26)
@@ -1067,14 +1095,18 @@ int ti_glyph(WORD xs, short FAR *x, short FAR *y, BYTE FAR *fl, WORD n,
     z = &C->z[1];
     z->n = n + 2;
     for (k = 0; k < n; k++) {
-        z->ox[k] = z->cx[k] = muldiv(x[k], sc, C->upem);
-        z->oy[k] = z->cy[k] = muldiv(y[k], sc, C->upem);
+        z->ox[k] = z->cx[k] = g_raw ? x[k] : muldiv(x[k], sc, C->upem);
+        z->oy[k] = z->cy[k] = g_raw ? y[k] : muldiv(y[k], sc, C->upem);
         z->fl[k] = (BYTE)(fl[k] & ONC);
+        z->ux[k] = g_raw ? g_ux[k] : x[k];
+        z->uy[k] = g_raw ? g_uy[k] : y[k];
     }
     /* Phantompunkte: Ursprung und Vorschub (x gerundet) */
     z->ox[n] = muldiv((long)xmin - lsb, sc, C->upem);
     z->ox[n + 1] = z->ox[n] + muldiv(adv, sc, C->upem);
     z->oy[n] = z->oy[n + 1] = 0;
+    z->ux[n] = xmin - lsb; z->ux[n + 1] = z->ux[n] + (short)adv;
+    z->uy[n] = z->uy[n + 1] = 0;
     z->cx[n] = (z->ox[n] + 32) & -64L;
     z->cx[n + 1] = (z->ox[n + 1] + 32) & -64L;
     z->cy[n] = z->cy[n + 1] = 0;
@@ -1095,12 +1127,30 @@ int ti_glyph(WORD xs, short FAR *x, short FAR *y, BYTE FAR *fl, WORD n,
     /* Ergebnis: Ursprung auf pp1 (gerundet), Vorschub gerundet */
     {
         long o = (z->cx[n] + 32) & -64L;
+        long ov = g_raw ? o - ((z->ox[n] + 32) & -64L) : o;  /* Komponenten
+                                   liegen schon am Ursprung: nur Verschiebung */
         for (k = 0; k < n; k++) {
-            x[k] = (short)(z->cx[k] - o);
+            x[k] = (short)(z->cx[k] - ov);
             y[k] = (short)z->cy[k];
             fl[k] = (BYTE)((fl[k] & ~ONC) | (z->fl[k] & ONC));
         }
         *adv26 = (short)(((z->cx[n + 1] + 32) & -64L) - o);
     }
+    return rc;
+}
+
+/* zusammengesetzte Glyphe: die Punkte der (schon gehinteten) Komponenten
+   in 26.6 sind Original und Ausgangslage zugleich, Beruehrt-Merker leer
+   (wie im TrueType Reference Manual, "compound glyphs"); Abstaende und IUP
+   rechnen mit den ungehinteten Punkten ux/uy (Schrifteinheiten samt
+   Versatz der Komponenten) wie FreeType v35 */
+int ti_comp(WORD xs, short FAR *x, short FAR *y, short FAR *ux, short FAR *uy,
+            BYTE FAR *fl, WORD n, WORD FAR *ends, WORD nc, BYTE FAR *ins, WORD ni,
+            short lsb, WORD adv, short xmin, short FAR *adv26)
+{
+    int rc;
+    g_raw = 1; g_ux = ux; g_uy = uy;
+    rc = ti_glyph(xs, x, y, fl, n, ends, nc, ins, ni, lsb, adv, xmin, adv26);
+    g_raw = 0;
     return rc;
 }

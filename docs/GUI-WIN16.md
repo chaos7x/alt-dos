@@ -1071,8 +1071,8 @@ dokumentiert (nur nachgelesen).
   der Glyphe ausführen, Ursprung auf den gerundeten Phantompunkt pp1,
   Vorschub aus `hdmx` oder gehintetem pp2. Zusammengesetzte Glyphen:
   jede Komponente wird mit ihren eigenen Befehlen gehintet, der Versatz
-  mit ROUND_XY_TO_GRID aufs Raster gelegt; die Befehle der
-  zusammengesetzten Glyphe selbst laufen nicht (offen).
+  mit ROUND_XY_TO_GRID aufs Raster gelegt; danach laufen die Befehle der
+  zusammengesetzten Glyphe selbst (s. „Nachtrag“ unten).
 - **Befehle**: alle der Spezifikation außer Schräglage/Graustufen
   (SANGW, AA, SCANCTRL/SCANTYPE werden geschluckt): Vektoren (auch
   schräg, SDPVTL), Runden (alle Arten, SROUND/S45ROUND), MDAP/MIAP/MDRP/
@@ -1089,6 +1089,36 @@ dokumentiert (nur nachgelesen).
   ohne ENDF. In QEMU mit Word 6: Arial, Times New Roman, Courier New von
   der CD mit und ohne Hinting nebeneinander – gleichmäßige Stämme;
   Notepad unverändert.
+- **Nachtrag** (04.12.2026, Auftrag des Nutzers „mach sie alle fertig“):
+  - *Befehle zusammengesetzter Glyphen* (WE_HAVE_INSTRUCTIONS, `ti_comp`):
+    die schon gehinteten Punkte der Komponenten sind Original und
+    Ausgangslage, Berührt-Merker leer, Phantompunkte aus den Maßen der
+    zusammengesetzten Glyphe; der Ursprung wird nicht noch einmal
+    abgezogen (die Komponenten liegen schon richtig – sonst Courier „Ö“
+    ein Pixel zu weit rechts). Geschachtelte zusammengesetzte Glyphen:
+    der Datensatz wird nach jeder Komponente neu gelesen (vorher teilten
+    sich alle Ebenen einen Puffer für den Rest).
+  - *Originale in Schrifteinheiten* wie FreeType v35 („orus“): Abstände
+    zwischen Glyphenpunkten (MDRP, MIRP, MD) aus den unskalierten Punkten
+    skaliert, IP ganz in Schrifteinheiten (Originalbereich 0: Punkt bleibt),
+    IUP vergleicht mit den Originalen und rechnet das Verhältnis aus den
+    Schrifteinheiten. Bei zusammengesetzten Glyphen sind das die
+    ungehinteten Punkte samt Versatz (`PUX`/`PUY` in ttf.c), sonst wäre
+    das Original schon gehintet. Glyphenzone dafür 21 statt 17 Byte je
+    Punkt, Größe aus max(maxPoints, maxCompositePoints).
+  - *INSTCTRL*: schaltet `prep` die Glyphenbefehle ab (Times New Roman
+    kursiv bei 9 px), bleibt die Schrift bei dieser Größe ganz ungehintet
+    – auch kein gerundeter Ursprung, keine gerundeten Versätze (FreeType
+    behandelt das wie FT_LOAD_NO_HINTING).
+  - *Geprüft* gegen FreeType v35 (`/tmp/claude-0/tti/h/tth3.c`, lädt
+    zusammengesetzte Glyphen wie ttf.c; `cmpp3.py` mit Toleranz 3/64):
+    elf Schriften der Windows-3.1-CD, 26 Umlaute/Akzentbuchstaben bei
+    9–24 px – vorher 150–200 von 260 abweichend, jetzt 0–1 je Schrift,
+    außer Courier „Ö“ (Punkte des Trema eine Pixelbreite daneben bei
+    9 Größen; FreeTypes SHC macht dasselbe wie unseres – Ursache nicht
+    gefunden). Einfache Glyphen a–z, A–Z, 0–9: alle innerhalb 3/64,
+    genau gleich jetzt etwa doppelt so viele wie vorher (Arial: 589 von
+    620 statt 144).
 ### Ausrichtung Type 1/CFF (04.12.2026)
 
 Punkt 4 des mit dem Nutzer abgestimmten Plans: Type-1- und CFF-Schriften

@@ -90,12 +90,16 @@ static short ti_adv;            /* gehinteter Vorschub (26.6), -1 keiner */
 #define W_BUF   (W_ED + 8 * NEDGE)      /* Rohdaten eines Glyphs        */
 #define W_BUFN  8192
 #define W_ROW   (W_BUF + W_BUFN)        /* Bitmap im Bau (256 Zeilen*32) */
-#define W_END   (W_ROW + 8192)
+#define W_UX    (W_ROW + 8192)          /* short ux[NPT]: ungehintet,   */
+#define W_UY    (W_UX + 2 * NPT)        /*   Schrifteinheiten (Hinting) */
+#define W_END   (W_UY + 2 * NPT)
 static WORD ws;                         /* Arbeitssegment               */
 static WORD npt, nedge;
 #define PX(i)   (((short FAR *)MKFP(ws, W_PX))[i])
 #define PY(i)   (((short FAR *)MKFP(ws, W_PY))[i])
 #define PFL(i)  (((BYTE FAR *)MKFP(ws, W_FL))[i])
+#define PUX(i)  (((short FAR *)MKFP(ws, W_UX))[i])
+#define PUY(i)  (((short FAR *)MKFP(ws, W_UY))[i])
 #define ED(i)   ((short FAR *)MKFP(ws, W_ED + (i) * 8))
 
 static WORD fh = 0xFFFF;                /* offene Datei                 */
@@ -921,6 +925,18 @@ static int rf_load(struct rfont *r, int with_cmap)
             r->gid[c] = u ? cmap_lookup(u) : 0;
         }
     }
+    /* feste Breite: mittlere Breite = Breite der Zelle ('0'). Unifont
+       meldet in OS/2 die doppelte (CJK-)Breite 64 bei ASCII-Zellen von
+       32 - Word setzt Text fester Breite nach tmAveCharWidth und lief
+       doppelt so breit */
+    if (FC(r->face)->pitch && r->gid['0' - 32]) {
+        WORD g = r->gid['0' - 32];
+        short cw = scl(r, f_rd16(r->o_hmtx + (DWORD)(g < r->nhm ? g : r->nhm - 1) * 4));
+        if (r->bold)
+            cw++;
+        if (cw > 0 && cw < r->m.avgw)
+            r->m.avgw = cw;
+    }
     return 0;
 }
 
@@ -1169,7 +1185,8 @@ static void tt_hint(struct rfont *r)
     if (!r->xsel)
         return;
     if (ti_layout(r->xsel, fp ? (WORD)lf : 0, pp ? (WORD)lp : 0, cv ? (WORD)(lc / 2) : 0,
-                  f_rd16(mx + 6), f_rd16(mx + 16), f_rd16(mx + 18), f_rd16(mx + 20),
+                  f_rd16(mx + 6) > f_rd16(mx + 10) ? f_rd16(mx + 6) : f_rd16(mx + 10),
+                  f_rd16(mx + 16), f_rd16(mx + 18), f_rd16(mx + 20),
                   f_rd16(mx + 22), f_rd16(mx + 24)) ||
         (fp && lf && f_rd(fp, ti_fpgm(r->xsel), (WORD)lf)) ||
         (pp && lp && f_rd(pp, ti_prep(r->xsel), (WORD)lp)) ||
@@ -1299,7 +1316,8 @@ static int add_simple(struct rfont *r, WORD g, short dx, short dy, WORD FAR *nc)
         return -1;
     nct = be16(b);
     if (nct & 0x8000u) {                        /* zusammengesetzt       */
-        WORD o = 10, f, cg, depth = 0;
+        WORD o = 10, f, cg, depth = 0, nc0 = *nc;
+        short cxmin = (short)be16(b + 2);
         do {
             short a1, a2;
             f = be16(b + o); cg = be16(b + o + 2); o += 4;
@@ -1310,22 +1328,35 @@ static int add_simple(struct rfont *r, WORD g, short dx, short dy, WORD FAR *nc)
             else if (f & 0x80) o += 8;
             if (!(f & 2))                       /* Punkte statt Versatz  */
                 a1 = a2 = 0;
-            {
-                /* Puffer wird ueberschrieben: Rest sichern */
-                BYTE FAR *rest = (BYTE FAR *)MKFP(ws, W_END - 256);  /* Bitmap erst in fill() */
-                WORD rl = len - o > 256 ? 256 : len - o, k;
-                for (k = 0; k < rl; k++)
-                    rest[k] = b[o + k];
-                ti_rxy = (BYTE)((f & 4) != 0);  /* ROUND_XY_TO_GRID      */
-                if (add_simple(r, cg, dx + a1, dy + a2, nc) < 0)
-                    return -1;
-                for (k = 0; k < rl; k++)
-                    b[k] = rest[k];
-                len = rl;
-                o = 0;
-            }
+            ti_rxy = (BYTE)((f & 4) != 0);      /* ROUND_XY_TO_GRID      */
+            if (add_simple(r, cg, dx + a1, dy + a2, nc) < 0)
+                return -1;
+            /* der Puffer gehoert jetzt der Komponente: neu lesen (auch
+               bei geschachtelten zusammengesetzten Glyphen richtig) */
+            if (f_rd(at, b, len))
+                return -1;
         } while ((f & 0x20) && ++depth < 16 && o + 4 <= len);
         ti_adv = -1;                            /* Vorschub linear/hdmx  */
+        /* Befehle der zusammengesetzten Glyphe (WE_HAVE_INSTRUCTIONS) */
+        if ((f & 0x100) && !r->kind && r->xsel && npt > base && o + 2 <= len &&
+            o + 2 + be16(b + o) <= len) {
+            WORD FAR *re = (WORD FAR *)MKFP(ws, W_ROW);
+            WORD hi = g < r->nhm ? g : r->nhm - 1, adu, np = npt - base, k;
+            short lsb, a26;
+            for (k = 0; k < *nc - nc0; k++)
+                re[k] = ep[nc0 + k] - base;
+            adu = f_rd16(r->o_hmtx + (DWORD)hi * 4);
+            lsb = (short)(g < r->nhm ? f_rd16(r->o_hmtx + (DWORD)g * 4 + 2) :
+                          f_rd16(r->o_hmtx + (DWORD)r->nhm * 4 + (DWORD)(g - r->nhm) * 2));
+            for (k = 0; k < np; k++)            /* y nach oben           */
+                PY(base + k) = -PY(base + k);
+            if (!ti_comp(r->xsel, &PX(base), &PY(base), &PUX(base), &PUY(base),
+                         &PFL(base), np, re, *nc - nc0,
+                         b + o + 2, be16(b + o), lsb, adu, cxmin, (short FAR *)&a26))
+                ti_adv = a26;
+            for (k = 0; k < np; k++)
+                PY(base + k) = -PY(base + k);
+        }
         return 0;
     }
     if (*nc + nct > 255)
@@ -1368,6 +1399,10 @@ static int add_simple(struct rfont *r, WORD g, short dx, short dy, WORD FAR *nc)
         long t;
         for (i = 0; i < nct; i++)
             re[i] = be16(b + 10 + i * 2);
+        for (i = 0; i < n; i++) {               /* fuer zusammengesetzte */
+            PUX(base + i) = PX(base + i) + dx;
+            PUY(base + i) = PY(base + i) + dy;
+        }
         adu = f_rd16(r->o_hmtx + (DWORD)hi * 4);
         lsb = (short)(g < r->nhm ? f_rd16(r->o_hmtx + (DWORD)g * 4 + 2) :
                       f_rd16(r->o_hmtx + (DWORD)r->nhm * 4 + (DWORD)(g - r->nhm) * 2));

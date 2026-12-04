@@ -10,7 +10,8 @@ BYTE FAR *ti_fpgm(WORD xs);     /* dorthin fpgm lesen                   */
 BYTE FAR *ti_prep(WORD xs);     /* dorthin prep lesen                   */
 BYTE FAR *ti_cvtraw(WORD xs);   /* dorthin cvt (FWORD, big endian) lesen */
 BYTE FAR *ti_hdmx(WORD xs);     /* Breiten der Zeichen 32..255 (0 = keine) */
-/* CVT skalieren, fpgm und prep ausfuehren; 0 = gut, -1 = ohne Hinting */
+/* CVT skalieren, fpgm und prep ausfuehren; 0 = gut, -1 = ohne Hinting,
+   1 = prep schaltet die Glyphenbefehle ab (dann auch ohne Hinting) */
 int  ti_init(WORD xs, WORD ppem, WORD upem);
 /* eine einfache Glyphe: x/y in Schrifteinheiten (y nach oben) rein,
    26.6 (y nach oben) raus; ends[] Konturenden ab 0; lsb/adv/xmin in
@@ -19,4 +20,9 @@ int  ti_init(WORD xs, WORD ppem, WORD upem);
 int  ti_glyph(WORD xs, short FAR *x, short FAR *y, BYTE FAR *fl, WORD n,
               WORD FAR *ends, WORD nc, BYTE FAR *ins, WORD ni,
               short lsb, WORD adv, short xmin, short FAR *adv26);
+/* zusammengesetzte Glyphe: x/y schon 26.6 (y nach oben), ux/uy die
+   ungehinteten Punkte in Schrifteinheiten (y nach oben), sonst wie oben */
+int  ti_comp(WORD xs, short FAR *x, short FAR *y, short FAR *ux, short FAR *uy,
+             BYTE FAR *fl, WORD n, WORD FAR *ends, WORD nc, BYTE FAR *ins, WORD ni,
+             short lsb, WORD adv, short xmin, short FAR *adv26);
 #endif

@@ -2444,25 +2444,92 @@ short API FrameRect(HDC dc, const RECT FAR *r, HBRUSH b)
     q = *r; q.left = q.right - 1; dc_fillrect(dc, &q, b);
     return 1;
 }
+/* DrawText wie Windows 3.1: mit der Schrift des DC gemessen, mehrere
+   Zeilen (CR/LF), DT_WORDBREAK bricht an Leerzeichen um, DT_CALCRECT
+   liefert Breite und Hoehe aller Zeilen (Word baut seine Meldungen damit
+   - vorher immer eine Zeile, die Meldung ragte ueber den Bildschirm),
+   '&' unterstreicht den naechsten Buchstaben (ausser DT_NOPREFIX),
+   Tabulatoren (DT_EXPANDTABS) auf 8 Zeichen */
+DWORD API GetTextExtent(HDC h, LPCSTR s, short n);
+BOOL  API GetTextMetrics(HDC h, void FAR *tm);
+DWORD API MoveTo(HDC h, short x, short y);
+BOOL  API LineTo(HDC h, short x, short y);
+#define DTL_MAX 160
+static short dt_line(LPCSTR s, short n, WORD fmt, char FAR *o, short FAR *ul)
+{
+    short i, k = 0;
+    *ul = -1;
+    for (i = 0; i < n && k < DTL_MAX - 8; i++) {
+        char c = s[i];
+        if (c == '&' && !(fmt & 0x800)) {
+            if (i + 1 < n && s[i + 1] == '&') { o[k++] = '&'; i++; }
+            else *ul = k;
+            continue;
+        }
+        if (c == '\t' && (fmt & 0x40)) {
+            do o[k++] = ' '; while (k & 7);
+            continue;
+        }
+        o[k++] = c;
+    }
+    return k;
+}
 short API DrawText(HDC dc, LPCSTR s, short n, LPRECT r, WORD fmt)
 {
-    short x, y, w;
+    char lb[DTL_MAX];
+    short tm[16], lh, y, wmax = 0, maxw = r->right - r->left, total = 0;
+    BYTE single = (fmt & 0x20) != 0, wrap = (fmt & 0x10) && !single;
     if (n < 0)
         n = fstrlen(s);
-    w = n * FONT_W;
-    x = r->left;
+    GetTextMetrics(dc, (void FAR *)tm);
+    lh = tm[0] + ((fmt & 0x200) ? tm[4] : 0);  /* DT_EXTERNALLEADING */
     y = r->top;
-    if (fmt & 1) x = (r->left + r->right - w) / 2;          /* DT_CENTER  */
-    else if (fmt & 2) x = r->right - w;                      /* DT_RIGHT   */
-    if (fmt & 4) y = (r->top + r->bottom - FONT_H) / 2;      /* DT_VCENTER */
-    else if (fmt & 8) y = r->bottom - FONT_H;                /* DT_BOTTOM  */
-    if (fmt & 0x400) {                                       /* DT_CALCRECT */
-        r->right = r->left + w;
-        r->bottom = r->top + FONT_H;
-        return FONT_H;
+    if (single) {                               /* senkrecht nur so      */
+        if (fmt & 4) y = (r->top + r->bottom - lh) / 2;
+        else if (fmt & 8) y = r->bottom - lh;
     }
-    ExtTextOut(dc, x, y, (fmt & 0x100) ? 0 : 4, r, s, n, 0);
-    return FONT_H;
+    do {
+        short len = 0, br = -1, k, ul, w, x;
+        if (single)
+            len = n;
+        else {
+            while (len < n && s[len] != '\r' && s[len] != '\n') {
+                if (s[len] == ' ')
+                    br = len;
+                if (wrap && br > 0 && s[len] != ' ' &&
+                    LOWORD(GetTextExtent(dc, s, len + 1)) > maxw) {
+                    len = br;
+                    break;
+                }
+                len++;
+            }
+        }
+        k = dt_line(s, len, fmt, (char FAR *)lb, (short FAR *)&ul);
+        w = LOWORD(GetTextExtent(dc, (LPCSTR)lb, k));
+        if (w > wmax)
+            wmax = w;
+        if (!(fmt & 0x400)) {
+            x = (fmt & 1) ? (r->left + r->right - w) / 2 : (fmt & 2) ? r->right - w : r->left;
+            ExtTextOut(dc, x, y, (fmt & 0x100) ? 0 : 4, r, (LPCSTR)lb, k, 0);
+            if (ul >= 0 && ul < k) {
+                short u0 = x + LOWORD(GetTextExtent(dc, (LPCSTR)lb, ul));
+                short u1 = x + LOWORD(GetTextExtent(dc, (LPCSTR)lb, ul + 1));
+                MoveTo(dc, u0, y + tm[1] + 1);
+                LineTo(dc, u1, y + tm[1] + 1);
+            }
+        }
+        y += lh;
+        total += lh;
+        s += len; n -= len;
+        if (n && *s == ' ' && wrap) { s++; n--; }
+        if (n && *s == '\r') { s++; n--; }
+        if (n && *s == '\n') { s++; n--; }
+    } while (n > 0 && !single);
+    if (fmt & 0x400) {                          /* DT_CALCRECT           */
+        r->right = r->left + wmax;              /* breiteste Zeile       */
+        r->bottom = r->top + total;
+    }
+    return total;
 }
 
 DWORD API GetSysColor(short i) { return GetSysColor_c(i); }
