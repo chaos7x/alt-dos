@@ -205,9 +205,10 @@ void gdi_dirty(short x0, short y0, short x1, short y1)
     if (y1 > dy1) dy1 = y1;
 }
 
-/* Mauszeiger (Pfeil 11x16, eigener Entwurf): vom GUI-Prozess selbst
-   gezeichnet - auf die Karte nach dem Schattenbild, beim Bewegen oder
-   Neuzeichnen kommt der Bereich aus dem Schatten zurueck */
+/* Mauszeiger: Form bis 32x32 mit Hotspot (gdi_setshape, Zeigerformen in
+   user.c), vom GUI-Prozess selbst gezeichnet - auf die Karte nach dem
+   Schattenbild, beim Bewegen oder Neuzeichnen kommt der Bereich aus dem
+   Schatten zurueck. Ohne Puffersegment nur der eingebaute Pfeil. */
 static const WORD cur_and[16] = {
     0x3FFF, 0x1FFF, 0x0FFF, 0x07FF, 0x03FF, 0x01FF, 0x00FF, 0x007F,
     0x003F, 0x001F, 0x01FF, 0x10FF, 0x30FF, 0xF87F, 0xF87F, 0xFC7F
@@ -216,54 +217,107 @@ static const WORD cur_xor[16] = {
     0x0000, 0x4000, 0x6000, 0x7000, 0x7800, 0x7C00, 0x7E00, 0x7F00,
     0x7F80, 0x7C00, 0x6C00, 0x4600, 0x0600, 0x0300, 0x0300, 0x0000
 };
-static short cux = -1, cuy, cnx, cny;
+static short cux = -1, cuy, cnx, cny;   /* gezeichnet (Ecke) / Maus      */
+static short cpx, cpy;                  /* Mausstelle beim Zeichnen      */
+static BYTE cun, cur_new;               /* Zeilen gezeichnet, neue Form  */
 static BYTE cur_on;
+static BYTE crm[5], crv[5];             /* Masken einer Zeile (cur_row)  */
 
-/* Direktzeichnen: Zeiger mit gesichertem Hintergrund (3 Byte x 16 Zeilen
-   je Ebene) */
-#define CUS(p, i) (((BYTE FAR *)MKFP(rb_sel, 4 * 84))[(p) * 48 + (i)])  /* DGROUP ist voll */
-/* Puffer der Symbole (gdi_icon) dahinter */
+/* Puffer hinter den Symbolen: Form (Hotspot, Zeilen, je Zeile 4 Byte
+   UND- und XOR-Maske, links = hoechstes Bit) und gesicherter Hintergrund
+   beim Direktzeichnen (5 Byte x 32 Zeilen je Ebene) */
 #define IC_OFF (4 * 84 + 4 * 48)
 #define IC_ROWS 32
 #define IC_BUF(k, r) ((BYTE FAR *)MKFP(rb_sel, IC_OFF + ((k) * IC_ROWS + (r)) * 12))
+#define CS_OFF (IC_OFF + 5 * IC_ROWS * 12)
+#define CS_W(i) (((short FAR *)MKFP(rb_sel, CS_OFF))[i])    /* -, hx, hy, Zeilen */
+#define CS_AND(r) ((BYTE FAR *)MKFP(rb_sel, CS_OFF + 8 + (r) * 4))
+#define CS_XOR(r) ((BYTE FAR *)MKFP(rb_sel, CS_OFF + 136 + (r) * 4))
+#define CUS(p, i) (((BYTE FAR *)MKFP(rb_sel, CS_OFF + 264))[(p) * 160 + (i)])
+#define CS_SIZE (264 + 4 * 160)
+
+static short cs_hx(void) { return rb_sel ? CS_W(1) : 0; }
+static short cs_hy(void) { return rb_sel ? CS_W(2) : 0; }
+static short cs_h(void) { return rb_sel ? CS_W(3) : 16; }
+static DWORD cs_row(const BYTE FAR *p)
+{
+    return ((DWORD)p[0] << 24) | ((DWORD)p[1] << 16) | ((WORD)p[2] << 8) | p[3];
+}
+/* Zeile r als 32 Bit: cs_a = deckend (UND-Maske 0), Rueckgabe XOR
+   (Ergebnisse statisch: SS ist nicht DS) */
+static DWORD cs_a;
+static short co_lx, co_ty, co_y;
+static DWORD cs_bits(short r)
+{
+    if (!rb_sel) {
+        cs_a = r < 16 ? ~((DWORD)cur_and[r] << 16 | 0xFFFF) : 0;
+        return r < 16 ? (DWORD)cur_xor[r] << 16 : 0;
+    }
+    cs_a = ~cs_row(CS_AND(r));
+    return cs_row(CS_XOR(r));
+}
+/* Masken der Zeile r nach crm/crv (5 Byte): lx Spalten links abgeschnitten,
+   um sh nach rechts verschoben */
+static void cur_row(short r, short lx, short sh)
+{
+    DWORD v = cs_bits(r), m, x;
+    m = cs_a << lx; x = v << lx;
+    crm[0] = (BYTE)(m >> (24 + sh)); crv[0] = (BYTE)(x >> (24 + sh));
+    crm[1] = (BYTE)(m >> (16 + sh)); crv[1] = (BYTE)(x >> (16 + sh));
+    crm[2] = (BYTE)(m >> (8 + sh));  crv[2] = (BYTE)(x >> (8 + sh));
+    crm[3] = (BYTE)(m >> sh);        crv[3] = (BYTE)(x >> sh);
+    crm[4] = sh ? (BYTE)(m << (8 - sh)) : 0;
+    crv[4] = sh ? (BYTE)(x << (8 - sh)) : 0;
+}
+/* Ursprung der Form fuer die Mausstelle: Ecke x (geclippt, Rueckgabe),
+   co_y, abgeschnittene Spalten co_lx/Zeilen co_ty, Zahl der Zeilen cun */
+static short cur_org(void)
+{
+    short x = cnx - cs_hx(), h = cs_h();
+    co_y = cny - cs_hy();
+    co_lx = x < 0 ? -x : 0;
+    co_ty = co_y < 0 ? -co_y : 0;
+    if (co_lx >= 32) co_ty = h;         /* ganz links draussen           */
+    co_y += co_ty;
+    h -= co_ty;
+    if (h > SCR_H - co_y) h = SCR_H - co_y;
+    cun = (BYTE)(h > 0 ? h : 0);
+    return x + co_lx;
+}
+
+/* Direktzeichnen: Zeiger mit gesichertem Hintergrund */
 static void dcur_hide(void)
 {
     short r, p, b, bx = cux >> 3;
     for (p = 0; p < 4; p++) {
         plsel((BYTE)p);
-        for (r = 0; r < 16 && cuy + r < SCR_H; r++)
-            for (b = 0; b < 3 && bx + b < 80; b++)
-                *(BYTE FAR *)MKFP(phys, (WORD)(cuy + r) * 80 + bx + b) = CUS(p, r * 3 + b);
+        for (r = 0; r < cun; r++)
+            for (b = 0; b < 5 && bx + b < 80; b++)
+                *(BYTE FAR *)MKFP(phys, (WORD)(cuy + r) * 80 + bx + b) = CUS(p, r * 5 + b);
     }
     cux = -1;
 }
 static void dcur_draw(void)
 {
-    short r, p, b, x = cnx, y = cny, sh = x & 7, bx = x >> 3, nr, nb;
-    BYTE mk[48], vk[48];
-    nr = SCR_H - y < 16 ? SCR_H - y : 16;
-    nb = 80 - bx < 3 ? 80 - bx : 3;
-    for (r = 0; r < nr; r++) {          /* Masken einmal, nicht je Ebene */
-        WORD am = (WORD)~cur_and[r], xm = cur_xor[r], a = am >> sh, v = xm >> sh;
-        mk[r * 3] = (BYTE)(a >> 8); mk[r * 3 + 1] = (BYTE)a;
-        mk[r * 3 + 2] = (BYTE)(am << (8 - sh));
-        vk[r * 3] = (BYTE)(v >> 8); vk[r * 3 + 1] = (BYTE)v;
-        vk[r * 3 + 2] = (BYTE)(xm << (8 - sh));
-    }
-    for (p = 0; p < 4; p++) {
-        plsel((BYTE)p);
-        for (r = 0; r < nr; r++) {
+    short r, p, b, x = cur_org(), lx = co_lx, ty = co_ty, y = co_y, sh = x & 7, bx = x >> 3, nb;
+    nb = 80 - bx < 5 ? 80 - bx : 5;
+    cpx = cnx; cpy = cny;
+    cur_new = 0;
+    cux = x;
+    cuy = y;
+    for (r = 0; r < cun; r++) {
+        cur_row(ty + r, lx, sh);
+        for (p = 0; p < 4; p++) {
             BYTE FAR *q = (BYTE FAR *)MKFP(phys, (WORD)(y + r) * 80 + bx);
+            plsel((BYTE)p);
             for (b = 0; b < nb; b++) {
-                BYTE m = mk[r * 3 + b], v = vk[r * 3 + b], d = q[b];
-                CUS(p, r * 3 + b) = d;
+                BYTE m = crm[b], v = crv[b], d = q[b];
+                CUS(p, r * 5 + b) = d;
                 if (m | v)
-                    q[b] = (BYTE)((d & ~m) | v);
+                    q[b] = (BYTE)((d & ~m) ^ v);
             }
         }
     }
-    cux = x;
-    cuy = y;
 }
 
 /* vor jedem Zugriff auf den Bildschirm (Bereich x0..x1, y0..y1): mitten
@@ -277,7 +331,7 @@ static void dbeg(short x0, short y0, short x1, short y1)
         vdef = 0;
         cpl = -1;
     }
-    if (cux >= 0 && x0 < (cux & ~7) + 24 && x1 > (cux & ~7) && y0 < cuy + 16 && y1 > cuy)
+    if (cux >= 0 && x0 < (cux & ~7) + 40 && x1 > (cux & ~7) && y0 < cuy + cun && y1 > cuy)
         dcur_hide();
 }
 static void dfill(short x0, short y0, short x1, short y1, BYTE c, BYTE rop);
@@ -452,59 +506,70 @@ static void blitpx(short y0, short y1, short x0, short x1)
 /* Zeiger bei cnx/cny auf die Karte (Schatten bleibt unberuehrt) */
 static void cur_draw(void)
 {
-    short r, p, b, x = cnx, y = cny, sh = x & 7;
+    short r, p, b, x = cur_org(), lx = co_lx, ty = co_ty, y = co_y, sh = x & 7;
+    cpx = cnx; cpy = cny;
+    cur_new = 0;
+    cux = x;
+    cuy = y;
     if (b8) {
-        for (r = 0; r < 16 && y + r < SCR_H; r++) {
+        for (r = 0; r < cun; r++) {
             DWORD lin = ((DWORD)(y + r) << 9) + ((DWORD)(y + r) << 7) + x;
             BYTE FAR *src = SR8(y + r) + x;
-            for (b = 0; b < 16 && x + b < SCR_W; b++, lin++) {
-                WORD bit = 0x8000u >> b;
-                BYTE v;
-                if ((cur_and[r] & bit) && !(cur_xor[r] & bit))
+            DWORD v = cs_bits(ty + r), a = cs_a << lx;
+            v <<= lx;
+            for (b = 0; b < 32 - lx && x + b < SCR_W; b++, lin++) {
+                DWORD bit = 0x80000000UL >> b;
+                BYTE c;
+                if (!(a & bit) && !(v & bit))
                     continue;
-                v = src[b];
-                if (!(cur_and[r] & bit)) v = 0;     /* Umriss schwarz  */
-                if (cur_xor[r] & bit) v = 15;       /* Fuellung weiss  */
+                c = src[b];
+                if (a & bit) c = 0;             /* Umriss schwarz  */
+                if (v & bit) c ^= 15;           /* Fuellung weiss  */
                 if (b8_bank((WORD)(lin >> 16)))
                     return;
-                *(BYTE FAR *)MKFP(phys, (WORD)lin) = v;
+                *(BYTE FAR *)MKFP(phys, (WORD)lin) = c;
             }
         }
-        cux = x;
-        cuy = y;
         return;
     }
-    for (p = 0; p < 4; p++) {
-        VioSetPlane(p);
-        for (r = 0; r < 16 && y + r < SCR_H; r++) {
-            WORD o = (y + r) * 80 + (x >> 3);
-            unsigned long am = (unsigned long)(WORD)~cur_and[r] << 8 >> sh;
-            unsigned long xm = (unsigned long)cur_xor[r] << 8 >> sh;
-            for (b = 0; b < 3; b++) {
-                BYTE m, v, d;
+    for (r = 0; r < cun; r++) {
+        WORD o = (y + r) * 80 + (x >> 3);
+        cur_row(ty + r, lx, sh);
+        for (p = 0; p < 4; p++) {
+            VioSetPlane(p);
+            for (b = 0; b < 5; b++) {
+                BYTE m = crm[b], v = crv[b], d;
                 if ((x >> 3) + b >= 80)
                     break;
-                m = (BYTE)(am >> (16 - 8 * b));
-                v = (BYTE)(xm >> (16 - 8 * b));
                 if (!m && !v)
                     continue;
                 d = *(BYTE FAR *)MKFP(pl[p], o + b);
                 d &= ~m;                        /* Umriss schwarz      */
-                d |= v;                         /* Fuellung weiss (15) */
+                d ^= v;                         /* Fuellung weiss (15) */
                 *(BYTE FAR *)MKFP(phys, o + b) = d;
             }
         }
     }
-    cux = x;
-    cuy = y;
 }
 
+/* neue Zeigerform aus einem Formsegment (user.c: Kopf 8 Byte = Kennung,
+   Hotspot, Zeilen; je 32 Zeilen UND/XOR zu 4 Byte), 0 = kein Zeiger */
+void gdi_setshape(WORD sel)
+{
+    if (!rb_sel)
+        return;
+    if (sel)
+        fmemcpy(MKFP(rb_sel, CS_OFF), MKFP(sel, 0), 264);
+    else
+        CS_W(3) = 0;
+    cur_new = 1;
+}
 
 extern void gdi_flush(void)
 {
     static BYTE poll, held;
     static WORD hold_t;
-    int moved = cur_on && (cnx != cux || cny != cuy), hold = 0;
+    int moved = cur_on && (cnx != cpx || cny != cpy || cur_new), hold = 0;
     if (gdir) {                         /* Direktzeichnen: nur der Zeiger */
         gd.busy = 0;
         if (gd.lost) {                  /* beim Wechsel mitten im Zeichnen */
@@ -534,7 +599,7 @@ extern void gdi_flush(void)
         held = 0;
     if (hold) {
         if (moved && cux >= 0) {
-            blitpx(cuy, cuy + 16, cux & ~7, (cux & ~7) + 24);
+            blitpx(cuy, cuy + cun, cux & ~7, (cux & ~7) + 40);
             cux = -1;
         }
         if (moved)
@@ -558,9 +623,9 @@ extern void gdi_flush(void)
     }
     if (dx0 >= dx1 && !moved)
         return;
-    if (cux >= 0 && (moved || (dx0 < dx1 && cux < dx1 + 8 && cux + 16 > dx0 &&
-                               cuy < dy1 && cuy + 16 > dy0))) {
-        blitpx(cuy, cuy + 16, cux & ~7, (cux & ~7) + 24);   /* alter Zeiger weg */
+    if (cux >= 0 && (moved || (dx0 < dx1 && cux < dx1 + 8 && cux + 40 > dx0 &&
+                               cuy < dy1 && cuy + cun > dy0))) {
+        blitpx(cuy, cuy + cun, cux & ~7, (cux & ~7) + 40);  /* alter Zeiger weg */
         cux = -1;
     }
     if (dx0 < dx1)
@@ -2509,7 +2574,18 @@ int gdi_init(void)
     static char tv[8];
     BYTE sv;
     font_load();
-    rb_sel = seg_new(IC_OFF + 5 * IC_ROWS * 12); /* + Zeiger, Symbole */
+    rb_sel = seg_new(CS_OFF + CS_SIZE);         /* + Symbole, Zeiger     */
+    if (rb_sel) {                               /* Vorgabe: Pfeil        */
+        for (p = 0; p < 32; p++) {
+            WORD a = p < 16 ? cur_and[p] : 0xFFFF, v = p < 16 ? cur_xor[p] : 0;
+            CS_AND(p)[0] = (BYTE)(a >> 8); CS_AND(p)[1] = (BYTE)a;
+            CS_AND(p)[2] = CS_AND(p)[3] = 0xFF;
+            CS_XOR(p)[0] = (BYTE)(v >> 8); CS_XOR(p)[1] = (BYTE)v;
+            CS_XOR(p)[2] = CS_XOR(p)[3] = 0;
+        }
+        CS_W(1) = CS_W(2) = 0;
+        CS_W(3) = 16;
+    }
     b8 = 0;
     if ((FAPI_FAILED(DosGetEnv("GUICOLORS", tv, sizeof(tv))) || tv[0] != '1') &&
         !FAPI_FAILED(VioSetGfx(VIO_SVGA8))) {

@@ -32,6 +32,7 @@ struct wcls {
     HBRUSH bg;
     LPCSTR menu;                /* Menuename aus WNDCLASS           */
     WORD icon;                  /* hIcon aus WNDCLASS               */
+    WORD cursor;                /* hCursor aus WNDCLASS (cursor.c)  */
 };
 static struct wcls FAR *cl;     /* NCLS Plaetze in eigenem Segment (DGROUP voll) */
 
@@ -804,6 +805,8 @@ static void win_move(struct wnd *w, short x, short y, short cx, short cy)
 /* Minimieren (st 1), Maximieren (2), Wiederherstellen (0). Oberste
    Fenster auf dem Bildschirm, Kinder (MDI) im Client des Elternfensters;
    Symbole unten in Reihen zu ICW x ICH. */
+static void minmax(struct wnd *w);
+static POINT __far mmc[5];              /* Ergebnis von minmax (mm_h)    */
 static void wnd_state(struct wnd *w, int st)
 {
     int cur = (w->style & WS_MINIMIZE) ? 1 : (w->style & WS_MAXIMIZE) ? 2 : 0;
@@ -837,10 +840,11 @@ static void wnd_state(struct wnd *w, int st)
         }
         w->style |= WS_MINIMIZE;
         rset(&r, x, y, x + ICW, y + ICH);
-    } else if (st == 2) {
-        short b = p ? wnd_border(w) : 0;       /* oben: Rahmen sichtbar */
+    } else if (st == 2) {                     /* oben: Rahmen sichtbar */
+        minmax(w);                              /* WM_GETMINMAXINFO      */
         w->style |= WS_MAXIMIZE;
-        rset(&r, -b, -b, pw + b, ph + b);
+        rset(&r, mmc[2].x, mmc[2].y, mmc[2].x + mmc[1].x, mmc[2].y + mmc[1].y);
+        (void)pw; (void)ph;
     } else
         r = w->norm;
     size_kind = st == 1 ? 1 : st == 2 ? 2 : 0;
@@ -1075,6 +1079,7 @@ static struct wnd *paint_win(int t)
     return 0;
 }
 
+static int cur_wants(int t);
 int user_task_has_work(int t)
 {
     struct wtask *k = &wt[t];
@@ -1085,7 +1090,7 @@ int user_task_has_work(int t)
     if (k->wait_reply)
         return 0 || k->sent == 1;
     return k->qh != k->qt || k->quit || k->sent == 1 || paint_win(t) || timer_due_peek(t) ||
-           mm_has_work(t);
+           mm_has_work(t) || cur_wants(t);
 }
 
 int timer_due_peek(int t)
@@ -1119,6 +1124,111 @@ static int msg_ok(HWND filt, WORD lo, WORD hi, HWND h, WORD msg)
         return 0;
     return 1;
 }
+/* ---- Zeigerform und Groessengrenzen ----------------------------------
+   Die Hauptschleife kann einem Programm nichts synchron senden: sie merkt
+   WM_SETCURSOR (und WM_GETMINMAXINFO beim Ziehen am Rahmen) vor, der Task
+   des Fensters schickt es sich beim naechsten Nachrichtenabruf selbst -
+   wie unter Windows behaelt ein beschaeftigtes Programm so seinen Zeiger
+   (Sanduhr). */
+#define WM_SETCURSOR     0x0020
+#define WM_GETMINMAXINFO 0x0024
+#define HTCLIENT_ 1                     /* wie HTCLIENT/HTSIZE unten     */
+#define HTSIZE_   0x100
+static HWND sc_h;                       /* WM_SETCURSOR vorgemerkt       */
+static WORD sc_ht, sc_msg;
+static HWND mm_req, mm_h;               /* MINMAXINFO angefragt / gilt   */
+static POINT __far mmi[5];              /* MINMAXINFO (Puffer fuer Prog.) */
+
+/* interne Trefferstelle (HTSIZE | Kanten) -> HT* von Windows */
+static WORD ht_win(short ht)
+{
+    static const BYTE __far ed[16] = {
+        0, 10, 11, 0, 12, 13, 14, 0, 15, 16, 17, 0, 0, 0, 0, 0 };
+    if (ht & HTSIZE_)
+        return ed[ht & 15];
+    return (WORD)ht;
+}
+/* Vorgaben wie Windows, dann WM_GETMINMAXINFO an das Fenster (nur im
+   eigenen Task); Ergebnis in mmc */
+static void minmax(struct wnd *w)
+{
+    struct wnd *p = (w->style & WS_CHILD) ? wptr(w->parent) : 0;
+    short b = p ? wnd_border(w) : 0;
+    short pw = p ? p->cr.right - p->cr.left : SCR_W;
+    short ph = p ? p->cr.bottom - p->cr.top : SCR_H;
+    mmi[0].x = mmi[0].y = 0;
+    mmi[1].x = pw + 2 * b; mmi[1].y = ph + 2 * b;       /* MaxSize       */
+    mmi[2].x = mmi[2].y = -b;                           /* MaxPosition   */
+    mmi[3].x = 3 * CAPH + 2 * wnd_border(w) + 8;        /* MinTrackSize  */
+    mmi[3].y = CAPH + 2 * wnd_border(w) + 8;
+    mmi[4].x = SCR_W + 2 * wnd_border(w);               /* MaxTrackSize  */
+    mmi[4].y = SCR_H + 2 * wnd_border(w);
+    if (cur_task >= 0 && task_win(w) == cur_task)
+        send_msg(HW(w - ww), WM_GETMINMAXINFO, 0, (DWORD)(void FAR *)mmi);
+    fmemcpy(mmc, mmi, sizeof(mmi));
+    mm_h = HW(w - ww);
+}
+/* liegt fuer Task t etwas vor (weckt ihn) */
+static int cur_wants(int t)
+{
+    struct wnd *w;
+    return (sc_h && (w = wptr(sc_h)) != 0 && task_win(w) == t) ||
+           (mm_req && (w = wptr(mm_req)) != 0 && task_win(w) == t);
+}
+/* Vorgemerktes fuer Task t erledigen */
+static void cur_pending(int t)
+{
+    struct wnd *w;
+    if (mm_req && (w = wptr(mm_req)) != 0 && task_win(w) == t) {
+        mm_req = 0;
+        minmax(w);
+    }
+    if (sc_h && (w = wptr(sc_h)) != 0 && task_win(w) == t) {
+        HWND h = sc_h;
+        sc_h = 0;
+        send_msg(h, WM_SETCURSOR, h, MAKELONG(sc_ht, sc_msg));
+    } else if (sc_h && !wptr(sc_h))
+        sc_h = 0;
+}
+/* DefWindowProc: Zeiger nach der Trefferstelle; im Arbeitsbereich der
+   Klassenzeiger des Fensters unter der Maus (hw) */
+static LONG def_cursor(HWND hw, short ht)
+{
+    struct wnd *u = wptr(hw);
+    int i = 0;
+    switch (ht) {
+    case HTCLIENT_: {
+        WORD c = u && u->cls ? cl[u->cls - 1].cursor : 0;
+        if (!c)
+            return 0;
+        SetCursor(c);
+        return 1;
+    }
+    case 10: case 11: i = 9; break;             /* links/rechts: W-O     */
+    case 12: case 15: i = 10; break;            /* oben/unten: N-S       */
+    case 13: case 17: i = 7; break;             /* NW-SO                 */
+    case 14: case 16: i = 8; break;             /* NO-SW                 */
+    }
+    SetCursor(cursor_sys(i));
+    return 1;
+}
+/* aus der Hauptschleife: Maus ueber h (Trefferstelle ht, Nachricht msg) */
+static void cur_req(HWND h, struct wnd *w, short ht, WORD msg)
+{
+    struct wnd *tw = top_of(w);
+    if (tw && (tw->style & WS_DISABLED)) {      /* modal gesperrt        */
+        SetCursor(cursor_sys(0));
+        return;
+    }
+    if (task_win(w) < 0 || px_is_inst(w->hinst)) {  /* ohne Task, FX-Prog. */
+        def_cursor(h, (short)ht_win(ht));
+        return;
+    }
+    sc_h = h;
+    sc_ht = ht_win(ht);
+    sc_msg = msg;
+}
+
 BOOL user_get_msg(MSG FAR *m, HWND filt, WORD lo, WORD hi, int remove, int wait)
 {
     int t = cur_task;
@@ -1140,6 +1250,8 @@ BOOL user_get_msg(MSG FAR *m, HWND filt, WORD lo, WORD hi, int remove, int wait)
     for (;;) {
         mm_task(t);
         process_sent(t);
+        if (sc_h || mm_req)
+            cur_pending(t);
         if (k->qh != k->qt) {
             MSG FAR *q = &TQ(k)[k->qh];
             /* veraltet: Windows schickt WM_ACTIVATE/WM_SETFOCUS sofort, hier
@@ -1301,6 +1413,28 @@ static short hittest(struct wnd *w, short x, short y)
         return HTCAPTION;
     }
     return 0;
+}
+
+/* Groesse dgr an die Grenzen (WM_GETMINMAXINFO, sonst Vorgaben) halten;
+   e = gezogene Kanten wie dg_edge */
+static void size_clamp(struct wnd *w, BYTE e)
+{
+    short mw, mh, xw, xh;
+    if (mm_h != HW(w - ww))
+        minmax(w);                              /* nur Vorgaben (Hauptschl.) */
+    mw = mmc[3].x; mh = mmc[3].y; xw = mmc[4].x; xh = mmc[4].y;
+    if (dgr.right - dgr.left < mw) {
+        if (e & 1) dgr.left = dgr.right - mw; else dgr.right = dgr.left + mw;
+    }
+    if (dgr.right - dgr.left > xw) {
+        if (e & 1) dgr.left = dgr.right - xw; else dgr.right = dgr.left + xw;
+    }
+    if (dgr.bottom - dgr.top < mh) {
+        if (e & 4) dgr.top = dgr.bottom - mh; else dgr.bottom = dgr.top + mh;
+    }
+    if (dgr.bottom - dgr.top > xh) {
+        if (e & 4) dgr.top = dgr.bottom - xh; else dgr.bottom = dgr.top + xh;
+    }
 }
 
 static void drag_xor(void)
@@ -1520,21 +1654,12 @@ static void mouse_event(short x, short y, BYTE btn)
             if (!dg_edge) {
                 dgr.left += x - dgx; dgr.right += x - dgx;
                 dgr.top += y - dgy; dgr.bottom += y - dgy;
-            } else {                    /* Groesse: Kanten mitziehen,    */
-                short mw = 3 * CAPH + 2 * wnd_border(w) + 8;  /* Mindestmass */
-                short mh = CAPH + 2 * wnd_border(w) + 8;
+            } else {                    /* Groesse: Kanten mitziehen     */
                 if (dg_edge & 1) dgr.left += x - dgx;
                 if (dg_edge & 2) dgr.right += x - dgx;
                 if (dg_edge & 4) dgr.top += y - dgy;
                 if (dg_edge & 8) dgr.bottom += y - dgy;
-                if (dgr.right - dgr.left < mw) {
-                    if (dg_edge & 1) dgr.left = dgr.right - mw;
-                    else dgr.right = dgr.left + mw;
-                }
-                if (dgr.bottom - dgr.top < mh) {
-                    if (dg_edge & 4) dgr.top = dgr.bottom - mh;
-                    else dgr.bottom = dgr.top + mh;
-                }
+                size_clamp(w, dg_edge);
             }
             drag_xor();
             dg_shown = 1;
@@ -1553,11 +1678,16 @@ static void mouse_event(short x, short y, BYTE btn)
     }
     h = capture ? capture : win_at(x, y);
     w = wptr(h);
-    if (!w)
+    if (!w) {
+        if (moved && !capture)                  /* Hintergrund: Pfeil    */
+            SetCursor(cursor_sys(0));
         return;
+    }
     ht = hittest(w, x, y);
     if (capture)
         ht = HTCLIENT;
+    else if (moved || down)
+        cur_req(h, w, ht, (down & 1) ? WM_LBUTTONDOWN : (down & 2) ? WM_RBUTTONDOWN : WM_MOUSEMOVE);
     if (down) {
         struct wnd *tw = top_of(w);
         /* modale Sperre: deaktivierte Fenster bekommen nichts */
@@ -1613,6 +1743,9 @@ static void mouse_event(short x, short y, BYTE btn)
         dgx = x; dgy = y;
         dg_shown = 0;
         dg_edge = (BYTE)ht;
+        def_cursor(h, (short)ht_win(ht));      /* Groessenzeiger halten */
+        mm_h = 0;                               /* Grenzen beim Task     */
+        mm_req = task_win(w) >= 0 && !px_is_inst(w->hinst) ? h : 0;  /* anfragen */
         return;
     }
     if (ht == HTMENU && (down & 1)) {
@@ -1811,7 +1944,9 @@ static void key_event(WORD k)
     post_msg(h, (sh & KBDSHIFT_ALT) || vk == 0x79 ? WM_SYSKEYDOWN : WM_KEYDOWN, vk, lp);
     if ((sh & KBDSHIFT_ALT) && ch <= ' ' && scn >= 0x10 && scn <= 0x32)
         ch = altkey[scn - 0x10];                /* Alt+Buchstabe: nur Scancode */
-    if ((sh & KBDSHIFT_ALT) && ch > ' ')
+    if ((sh & KBDSHIFT_ALT) && scn == 0x39)
+        ch = ' ';                               /* Alt+Leertaste         */
+    if ((sh & KBDSHIFT_ALT) && ch >= ' ')      /* auch Alt+Leertaste   */
         key_char(h, WM_SYSCHAR, ch, lp);
     if (!ext && ch && !(sh & KBDSHIFT_ALT)) {
         BYTE a = ch;
@@ -1977,6 +2112,7 @@ WORD API RegisterClass(void FAR *wcp)
     cl[i].hinst = *(WORD FAR *)(p + 10);
     cl[i].bg = *(WORD FAR *)(p + 16);
     cl[i].icon = *(WORD FAR *)(p + 12);
+    cl[i].cursor = *(WORD FAR *)(p + 14);
     cl[i].menu = *(LPCSTR FAR *)(p + 18);
     fstrncpy(cl[i].name, nm, sizeof(cl[i].name));
     return 0xC000 + i;
@@ -2592,15 +2728,19 @@ static void sys_fill(struct wnd *w, HMENU m, int upd)
     WORD r = (w->style & (WS_MINIMIZE | WS_MAXIMIZE)) ? 0 : 1;
     WORD n = (w->style & WS_MINIMIZEBOX) && !(w->style & WS_MINIMIZE) ? 0 : 1;
     WORD x = (w->style & WS_MAXIMIZEBOX) && !(w->style & WS_MAXIMIZE) ? 0 : 1;
+    WORD mv = (w->style & WS_MAXIMIZE) || (w->style & WS_MINIMIZE) ? 1 : 0;  /* Symbol:  */
+    WORD sz = mv || !(w->style & WS_THICKFRAME) ? 1 : 0;   /* noch nicht   */
     if (upd) {
         EnableMenuItem(m, SC_RESTORE, r);
+        EnableMenuItem(m, SC_MOVE, mv);
+        EnableMenuItem(m, SC_SIZE, sz);
         EnableMenuItem(m, SC_MINIMIZE, n);
         EnableMenuItem(m, SC_MAXIMIZE, x);
         return;
     }
     AppendMenu(m, r, SC_RESTORE, "&Wiederherstellen");
-    AppendMenu(m, 1, SC_MOVE, "&Verschieben");
-    AppendMenu(m, 1, SC_SIZE, "&Gr\xF6\xDF" "e \xE4" "ndern");
+    AppendMenu(m, mv, SC_MOVE, "&Verschieben");
+    AppendMenu(m, sz, SC_SIZE, "&Gr\xF6\xDF" "e \xE4" "ndern");
     AppendMenu(m, n, SC_MINIMIZE, "Mi&nimieren");
     AppendMenu(m, x, SC_MAXIMIZE, "Ma&ximieren");
     AppendMenu(m, 0x800, 0, 0);
@@ -2612,8 +2752,8 @@ static void sys_fill(struct wnd *w, HMENU m, int upd)
         AppendMenu(m, 0, SC_TASKLIST, "&Wechseln zu...\tStrg+Esc");  /* benennt es um */
 }
 
-/* Systemmenue (Klick aufs Systemfeld, Alt+Leertaste): wie Windows 3.1,
-   Verschieben/Groesse per Tastatur fehlen noch (grau) */
+/* Systemmenue (Klick aufs Systemfeld, Alt+Leertaste): wie Windows 3.1
+   (Verschieben/Groesse aendern: kbd_track) */
 static void sys_menu(HWND h, int mouse)
 {
     struct wnd *w = wptr(h);
@@ -2653,6 +2793,97 @@ static void sys_menu(HWND h, int mouse)
         send_msg(h, WM_SYSCOMMAND, c, 0);
 }
 
+/* Verschieben/Groesse aendern aus dem Systemmenue wie Windows 3.1: Umriss
+   mit den Pfeiltasten (8 Punkte) oder der Maus, Eingabe oder Klick
+   uebernimmt, Esc bricht ab. Beim Groessenaendern waehlt der erste Pfeil
+   die Kante (dann die zweite Richtung dazu fuer eine Ecke). */
+BOOL API TranslateMessage(const MSG FAR *m);
+static void kbd_track(HWND h, int sz)
+{
+    struct wnd *w = wptr(h);
+    static MSG msg;
+    BYTE e = 0, ok = 0, lb = 0;
+    short lx = mpos.x, ly = mpos.y, dx, dy;
+    RECT r0;
+    if (!w || (w->style & (WS_MAXIMIZE | WS_MINIMIZE)) ||
+        (sz && !(w->style & WS_THICKFRAME)) || !track_on(h))
+        return;
+    minmax(w);
+    dgr = w->wr;
+    r0 = dgr;
+    drag_xor();
+    SetCursor(cursor_sys(5));             /* vier Richtungen       */
+    while (track_busy() && wptr(h)) {
+        if (!user_get_msg(&msg, 0, 0, 0, 1, 1)) {
+            PostQuitMessage(msg.wParam);
+            break;
+        }
+        dx = dy = 0;
+        if (msg.hwnd == h && msg.message == MT_KEY) {
+            BYTE sc = (BYTE)(msg.wParam >> 8), ch = (BYTE)msg.wParam;
+            if (sc == 0x01)
+                break;                          /* Esc                   */
+            if (ch == 0x0D) {
+                ok = 1;
+                break;
+            }
+            if (sc == 0x4B) dx = -8;
+            else if (sc == 0x4D) dx = 8;
+            else if (sc == 0x48) dy = -8;
+            else if (sc == 0x50) dy = 8;
+            else
+                continue;
+            if (sz && ((dx && !(e & 3)) || (dy && !(e & 12)))) {
+                e |= dx < 0 ? 1 : dx > 0 ? 2 : dy < 0 ? 4 : 8;
+                def_cursor(h, (short)ht_win(HTSIZE_ | e));
+                continue;                       /* Kante gewaehlt        */
+            }
+        } else if (msg.hwnd == h && msg.message == MT_MOUSE) {
+            short x = LOWORD(msg.lParam), y = HIWORD(msg.lParam);
+            BYTE btn = (BYTE)msg.wParam, dn = btn & ~lb;
+            lb = btn;
+            if (dn) {
+                ok = 1;
+                break;
+            }
+            dx = x - lx; dy = y - ly;
+            lx = x; ly = y;
+            if (sz && !e) {                     /* Maus ohne Kante:      */
+                e = (BYTE)((dx < 0 ? 1 : dx > 0 ? 2 : 0) | (dy < 0 ? 4 : dy > 0 ? 8 : 0));
+                if (e)
+                    def_cursor(h, (short)ht_win(HTSIZE_ | e));
+                continue;
+            }
+        } else {
+            TranslateMessage(&msg);
+            DispatchMessage(&msg);
+            continue;
+        }
+        if (!dx && !dy)
+            continue;
+        drag_xor();
+        if (!sz) {
+            OffsetRect(&dgr, dx, dy);
+        } else {
+            if (e & 1) dgr.left += dx;
+            if (e & 2) dgr.right += dx;
+            if (e & 4) dgr.top += dy;
+            if (e & 8) dgr.bottom += dy;
+            size_clamp(w, e);
+        }
+        drag_xor();
+    }
+    drag_xor();
+    track_off();
+    SetCursor(cursor_sys(0));
+    if (ok && wptr(h) && (dgr.left != r0.left || dgr.top != r0.top ||
+                          dgr.right != r0.right || dgr.bottom != r0.bottom)) {
+        struct wnd *pp = (w->style & WS_CHILD) ? wptr(w->parent) : 0;
+        short ox = pp ? pp->cr.left : 0, oy = pp ? pp->cr.top : 0;
+        win_move(w, dgr.left - ox, dgr.top - oy, dgr.right - dgr.left, dgr.bottom - dgr.top);
+    }
+}
+
 DWORD API SetBkColor(HDC h, DWORD c);
 DWORD API SetTextColor(HDC h, DWORD c);
 HGDIOBJ API GetStockObject(short i);
@@ -2685,8 +2916,14 @@ LONG API DefWindowProc(HWND h, WORD m, WORD wp, DWORD lp)
     case WM_CLOSE:
         DestroyWindow(h);
         return 0;
+    case WM_SETCURSOR:                          /* erst das Elternfenster */
+        if ((w->style & WS_CHILD) && w->parent && send_msg(w->parent, WM_SETCURSOR, wp, lp))
+            return 1;
+        return def_cursor(wp, (short)LOWORD(lp));
     case WM_SYSCOMMAND:
-        if ((wp & 0xFFF0) == SC_CLOSE)
+        if ((wp & 0xFFF0) == SC_MOVE || (wp & 0xFFF0) == SC_SIZE)
+            kbd_track(h, (wp & 0xFFF0) == SC_SIZE);
+        else if ((wp & 0xFFF0) == SC_CLOSE)
             send_msg(h, WM_CLOSE, 0, 0);
         else if ((wp & 0xFFF0) == SC_MINIMIZE)
             ShowWindow(h, 6);
@@ -2876,10 +3113,6 @@ void API PostQuitMessage(short code)
     }
 }
 
-WORD API LoadCursor(WORD hinst, LPCSTR id) { (void)hinst; (void)id; return 0x5001; }
-static WORD cur_cursor = 0x5001;
-WORD API SetCursor(WORD c) { WORD o = cur_cursor; cur_cursor = c; return o; }
-WORD API GetCursor(void) { return cur_cursor; }
 
 /* Klasse nach Name (GetClassInfo, Excel/Word fragen ihre eigenen und die
    eingebauten ab) -> WNDCLASS (26 Byte) */
@@ -2895,7 +3128,7 @@ BOOL API GetClassInfo(WORD hinst, LPCSTR nm, void FAR *wcp)
     *(WORD FAR *)(p + 8) = cl[i].cbwnd;
     *(WORD FAR *)(p + 10) = cl[i].hinst;
     *(WORD FAR *)(p + 12) = cl[i].icon;
-    *(WORD FAR *)(p + 14) = 0x5001;
+    *(WORD FAR *)(p + 14) = cl[i].cursor;
     *(WORD FAR *)(p + 16) = cl[i].bg;
     *(LPCSTR FAR *)(p + 18) = cl[i].menu;
     *(LPCSTR FAR *)(p + 22) = SELOF(nm) ? nm : (LPCSTR)cl[i].name;
@@ -3339,6 +3572,8 @@ WORD API GetClassWord(HWND h, short i)
     struct wnd *w = wptr(h);
     if (!w || !w->cls) return 0;
     if (i == -10) return cl[w->cls - 1].bg;
+    if (i == -12) return cl[w->cls - 1].cursor;
+    if (i == -14) return cl[w->cls - 1].icon;
     if (i == -16) return cl[w->cls - 1].hinst;
     if (i == -26) return cl[w->cls - 1].style;
     return 0;
@@ -3349,6 +3584,8 @@ WORD API SetClassWord(HWND h, short i, WORD v)
     WORD o = 0;
     if (!w || !w->cls) return 0;
     if (i == -10) { o = cl[w->cls - 1].bg; cl[w->cls - 1].bg = v; }
+    if (i == -12) { o = cl[w->cls - 1].cursor; cl[w->cls - 1].cursor = v; }
+    if (i == -14) { o = cl[w->cls - 1].icon; cl[w->cls - 1].icon = v; }
     return o;
 }
 LONG API GetClassLong(HWND h, short i)
@@ -3684,6 +3921,7 @@ static void win_ini(void)
 void user_init(void)
 {
     RECT r;
+    short i;
     ltx_sel = seg_new(NWND * LTXN);
     {
         WORD cs_ = seg_new(NCLS * sizeof(struct wcls));
@@ -3718,6 +3956,9 @@ void user_init(void)
        leisten); hier eine gewoehnliche Liste */
     cl[10].used = 1; cl[10].internal = 1; fstrncpy(cl[10].name, "ComboLBox", 24);
     cl[10].proc = listbox_proc;
+    cursor_init();
+    for (i = 0; i < 11; i++)                    /* eingebaute: Pfeil,    */
+        cl[i].cursor = cursor_sys(i == 4 ? 1 : 0);  /* Edit: I-Balken    */
     win_ini();
     rset(&r, 0, 0, SCR_W, SCR_H);
     expose(&r);
@@ -3817,9 +4058,6 @@ void API SetCursorPos(short x, short y)
     mpos.x = x; mpos.y = y;
     gdi_cursor(x, y);
 }
-static short cur_cnt;
-short API ShowCursor(BOOL show) { return show ? ++cur_cnt : --cur_cnt; }
-BOOL API DestroyCursor(WORD c) { (void)c; return 1; }
 
 void API AdjustWindowRect(RECT FAR *r, DWORD style, BOOL menu)
 {

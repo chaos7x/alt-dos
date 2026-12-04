@@ -206,6 +206,10 @@ int  gdi_init(void);
 void gdi_done(void);
 void gdi_flush(void);                            /* Schatten -> Karte  */
 void gdi_cursor(short x, short y);
+void gdi_setshape(WORD sel);            /* Zeigerform (cursor.c), 0 = keiner */
+WORD cursor_sys(int i);                 /* eingebaute Form (IDC_* der Reihe nach) */
+void cursor_init(void);
+WORD API SetCursor(WORD c);
 void gdi_dirty(short x0, short y0, short x1, short y1);
 void gfx_fill(short x0, short y0, short x1, short y1, BYTE c);   /* ohne Clip */
 void gfx_text(short x, short y, LPCSTR s, WORD n, BYTE fg, BYTE bg, BYTE opaque);

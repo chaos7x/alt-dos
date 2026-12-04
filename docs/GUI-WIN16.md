@@ -739,10 +739,10 @@ Ländereinstellungen (mit Beispielen für Datum, Zeit, Währung, Zahl),
 Klang und Treiber; Drucker öffnet („Kein Standarddrucker“) und meldet
 danach, die Informationsdatei für die Druckerliste fehle (Drucken gibt es
 noch nicht).
-PROGMAN und Notepad danach unverändert. Offen: GDI.UnicodeToAnsi (Signatur
-unbekannt), Schriftarten installieren (TrueType; Stand in „Schriftressourcen
-und Schriftarten-Bereich“), Felder mit fester
-Schrift zu schmal, Desktop braucht beim Öffnen einige Sekunden, 86Box.
+PROGMAN und Notepad danach unverändert. Offen: Felder mit fester Schrift zu
+schmal, Desktop braucht beim Öffnen einige Sekunden, 86Box (GDI.UnicodeToAnsi
+und Schriftarten installieren inzwischen erledigt, s. „Schriftressourcen und
+Schriftarten-Bereich“).
 
 Nachgezogen (vom Nutzer in 86Box P3B-F gemeldet: „Schriftarten“ ->
 #GP 001F:0312 in `fmemcpy`): MAIN.CPL öffnet die Dateien aus `[fonts]`
@@ -763,8 +763,53 @@ einen Ziehbereich (`hittest` -> `HTSIZE` | Kanten, Ecken 16 Punkte), das
 Ziehen zeigt wie beim Verschieben einen Umriss (`dg_edge` in user.c),
 Mindestmaß drei Titelknöpfe breit, Titel hoch; beim Loslassen `win_move`
 (WM_SIZE). In QEMU geprüft: PROGMAN rechts unten größer, links und oben
-kleiner. Offen: Zeigerform an den Kanten, „Größe ändern“ im Systemmenü
-(Tastatur), WM_GETMINMAXINFO.
+kleiner. Zeigerform, Tastatur und WM_GETMINMAXINFO: siehe „Zeigerformen
+und Fenstergröße“.
+
+#### Zeigerformen und Fenstergröße (04.12.2026)
+
+Gebaut (in QEMU geprüft mit Notepad aus Windows 3.1 und den eigenen
+FX-Programmen):
+
+- **Mauszeiger mit Formen** (`gui/cursor.c`): vorher gab es nur den Pfeil,
+  LoadCursor lieferte immer 5001h. Jetzt ist ein Zeiger ein Segment (Kennung
+  `CU`, Hotspot, Zeilen, je 32 Zeilen UND-/XOR-Maske); eingebaut sind die
+  elf IDC_*-Formen als eigener Entwurf (Pfeil, I-Balken, Sanduhr, Kreuz,
+  Pfeil hoch, Größenpfeile in vier Richtungen und je Achse). LoadCursor mit
+  Instanz liest RT_GROUP_CURSOR/RT_CURSOR (einfarbiges DIB, 32 breit
+  bevorzugt), dazu CreateCursor, CopyCursor, DestroyCursor, ShowCursor
+  (Zähler). gdi.c zeichnet Formen bis 32×32 mit Hotspot, auch über den
+  linken/oberen Rand, mit UND/XOR wie Windows (XOR invertiert – der I-Balken
+  ist auf Weiß schwarz); Hintergrund beim Direktzeichnen 5 Byte × 32 Zeilen
+  je Ebene im Puffersegment (DGROUP ist voll). Die Klasse merkt hCursor
+  (GetClassInfo, Get/SetClassWord GCW_HCURSOR/GCW_HICON); eingebaute Klassen
+  den Pfeil, EDIT den I-Balken.
+- **WM_SETCURSOR** wie Windows: die Hauptschleife kann einem Programm nicht
+  synchron senden, sie merkt Fenster, Trefferstelle (HT* von Windows, auch
+  HTLEFT … HTBOTTOMRIGHT) und Mausnachricht vor; der Task schickt es sich
+  beim nächsten Nachrichtenabruf selbst (`cur_pending`, der Task wird dafür
+  geweckt). Ein beschäftigtes Programm behält so seinen Zeiger (Sanduhr).
+  DefWindowProc fragt erst das Elternfenster, dann: Arbeitsbereich =
+  Klassenzeiger des Fensters unter der Maus, Rahmen = Größenpfeil, sonst
+  Pfeil. Fenster ohne Task und FX-Programme (über den Server) bekommen den
+  Vorgabezeiger direkt – sonst zwei Umläufe je Mausbewegung. Modal gesperrte
+  Fenster: Pfeil.
+- **WM_GETMINMAXINFO**: Vorgaben wie Windows (Maximalgröße/-lage,
+  MinTrackSize drei Titelknöpfe, MaxTrackSize Bildschirm), beim Maximieren
+  und beim Ziehen am Rahmen. Beim Ziehen mit der Maus fragt die Hauptschleife
+  beim Drücken vor (wie WM_SETCURSOR), bis die Antwort da ist gelten die
+  Vorgaben.
+- **Verschieben / Größe ändern** im Systemmenü (vorher grau): Umriss mit den
+  Pfeiltasten in Schritten zu 8 Punkten oder mit der Maus, Eingabe oder
+  Klick übernimmt, Esc bricht ab; beim Größenändern wählt der erste Pfeil
+  die Kante, die zweite Richtung macht eine Ecke daraus (wie Windows 3.1).
+  Grau bei maximierten/minimierten Fenstern, „Größe ändern“ nur mit
+  WS_THICKFRAME.
+- Nebenbei: **Alt+Leertaste** öffnete das Systemmenü nicht – der Kernel
+  liefert bei Alt das Zeichen 0, WM_SYSCHAR kam für die Leertaste nie.
+
+Offen: farbige Zeiger (Windows 3.x kennt nur einfarbige), Verschieben von
+Symbolen per Tastatur, ClipCursor.
 
 ### Stand: TrueType (26.11.2026)
 

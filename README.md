@@ -106,7 +106,9 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   Symbolen und INI-Dateien auch der osFree-Programm-Manager (startet
   Programme per WinExec; `GUI` ohne Angabe nimmt wie Windows die Shell
   aus `[boot] shell=` der SYSTEM.INI; Fenster minimieren/maximieren,
-  Systemmenü; Standarddialoge auf den Vorlagen von Wine mit COMBOBOX;
+  Systemmenü mit Verschieben/Größe ändern per Tastatur, Mauszeiger mit
+  Formen (I-Balken, Sanduhr, Größenpfeile, Zeiger der Programme,
+  WM_SETCURSOR, WM_GETMINMAXINFO); Standarddialoge auf den Vorlagen von Wine mit COMBOBOX;
   OLECLI ohne Server, Atome, Steuerelement SCROLLBAR, Aufrufspur mit
   Rückgaben über `SET GUITRACE=1` – Write aus Windows 3.1 läuft; der
   Programm-Manager aus Windows 3.1 legt Gruppen und Programme an, holt
