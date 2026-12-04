@@ -384,6 +384,8 @@ short API SetROP2(HDC h, short r);
 short API SetBkMode(HDC h, short m);
 short API MessageBox(HWND owner, LPCSTR text, LPCSTR cap, WORD type);
 BYTE  ansi2oem(BYTE c);
+extern WORD ewx_sel;                    /* ExitWindowsExec      */
+WORD  ewx_run(void);
 BYTE  oem2ansi(BYTE c);
 
 WORD API GetWindowsDirectory(LPSTR buf, WORD n);

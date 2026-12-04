@@ -389,12 +389,15 @@ BOOL API ExitWindows(DWORD rc, WORD res)
     WORD i;
     int t, me = cur_task;
     (void)rc; (void)res;
+    /* wie Windows: den Aufrufer selbst nicht fragen (SETUP lehnt sonst
+       mit "nicht ueber den Programm-Manager beenden" ab) */
     for (i = 0; i < NWND; i++)
         if (ww[i].used && !(ww[i].style & WS_CHILD) && HW(i) != desktop &&
-            !ww[i].internal && !send_msg(HW(i), WM_QUERYENDSESSION, 0, 0))
+            !ww[i].internal && ww[i].task != me && !send_msg(HW(i), WM_QUERYENDSESSION, 0, 0))
             return 0;
     for (i = 0; i < NWND; i++)
-        if (ww[i].used && !(ww[i].style & WS_CHILD) && HW(i) != desktop && !ww[i].internal)
+        if (ww[i].used && !(ww[i].style & WS_CHILD) && HW(i) != desktop &&
+            !ww[i].internal && ww[i].task != me)
             send_msg(HW(i), WM_ENDSESSION, 1, 0);
     /* die anderen nur als beendet markieren - aufgeraeumt wird in der
        Hauptschleife; hier (im Task des Aufrufers) wuerde der Abbau ihrer
@@ -407,6 +410,34 @@ BOOL API ExitWindows(DWORD rc, WORD res)
     if (me >= 0)
         task_exit(me, 0);
     return 1;
+}
+
+/* Windows beenden, DOS-Programm laufen lassen, Windows neu starten
+   (SETUP ersetzt so Dateien, die offen sind). Den Befehl merkt sich
+   ewx_sel, ausgefuehrt wird er nach der Hauptschleife (ewx_run). */
+BOOL API ExitWindowsExec(LPCSTR exe, LPCSTR par)
+{
+    LPSTR d;
+    WORD n = 0;
+    if (!exe || !*exe)
+        return 0;
+    if (!ewx_sel && !(ewx_sel = seg_new(FAPI_PATHLEN + FAPI_ARGLEN)))
+        return 0;
+    d = MKFP(ewx_sel, 0);
+    while (*exe && n < FAPI_PATHLEN - 1)
+        d[n++] = *exe++;
+    if (par && *par) {
+        d[n++] = ' ';
+        while (*par && n < FAPI_PATHLEN + FAPI_ARGLEN - 1)
+            d[n++] = *par++;
+    }
+    d[n] = 0;
+    glogs("ExitWindowsExec ", d);
+    if (ExitWindows(0, 0))
+        return 1;
+    seg_del(ewx_sel);                           /* abgelehnt            */
+    ewx_sel = 0;
+    return 0;
 }
 
 /* ---- Zeichenklassen (ANSI = Windows-Latin-1) ------------------------ */

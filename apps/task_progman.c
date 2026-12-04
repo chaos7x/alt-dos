@@ -45,7 +45,7 @@
 #define ID_FIRST    500                 /* Fenster-Menue: Gruppen         */
 
 struct item {
-    char  title[24];
+    char  title[40];                    /* wie Windows 3.1 */
     char  cmd[72];
     char  icon[40];
     BYTE  idx;

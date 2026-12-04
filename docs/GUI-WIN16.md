@@ -1730,7 +1730,19 @@ Shell vorweg. In QEMU: ganze Installation von zehn Disketten-Verzeichnissen,
 87 Dateien in C:\EXCEL, Gruppe „Microsoft Office“ mit drei Einträgen neben
 Hauptgruppe und Zubehör.
 
-Offen: „Windows neu starten“ am Ende (Setup ersetzt gesperrte Systemdateien
-über ExitWindowsExec – fehlt noch), Enter im Willkommensdialog, Symbol in
-den Setup-Meldungen (statt Ausrufezeichen ein Fenster), Titel über 23
-Zeichen kürzt die Shell.
+„Windows neu starten“ am Ende: ExitWindowsExec (USER.246) merkt den
+Befehl in einem Segment (`ewx_sel`), ruft ExitWindows und lässt nach der
+Hauptschleife (`ewx_run`, gsrv.c) das Programm synchron in derselben
+Sitzung laufen – bei Excel `C:\<WINDIR>\_MSRSTRT.EXE`, das
+`_MSSETUP.BAT` abarbeitet und `C:\~MSSTFQF.T` löscht –, danach startet
+GUI.EXE ohne Argumente (Shell, wie WIN nach dem Neustart; mit den alten
+Argumenten kam Setup als Wartungsprogramm wieder). Die Warteschlange
+\QUEUES\ATGUI wird vorher geschlossen. ExitWindows fragt wie Windows den
+Aufrufer nicht mit WM_QUERYENDSESSION (Setup lehnte sonst ab: „nicht über
+den Programm-Manager beenden“). Grenze: die alte GUI.EXE bleibt bis zum
+Ende der neuen im Speicher (DosExecPgm ersetzt keinen Prozess). Titel in
+der Shell bis 40 Zeichen (vorher 23). In QEMU: Setup bis zum Ende,
+danach Shell mit der Gruppe „Microsoft Office“.
+
+Offen: Enter im Willkommensdialog, Symbol in den Setup-Meldungen (statt
+Ausrufezeichen ein Fenster).

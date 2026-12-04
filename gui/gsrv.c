@@ -562,3 +562,34 @@ int fx_start(LPCSTR path, LPCSTR args)
         glogs("FX gestartet: ", fx_cmd);
     return 0;
 }
+
+/* ---- ExitWindowsExec: nach dem Ende der Oberflaeche ---------------- */
+/* Windows 3.1 beendet sich, laesst ein DOS-Programm laufen (SETUP
+   ersetzt damit Dateien, die Windows offen haelt) und startet danach
+   wieder. Hier: Befehl im Segment ewx_sel (ANSI), synchron in dieser
+   Sitzung, danach GUI.EXE ohne Argumente (Shell) - wie WIN nach dem
+   Neustart, nicht das Programm des ersten Aufrufs. */
+WORD ewx_sel;
+WORD ewx_run(void)
+{
+    LPSTR s = MKFP(ewx_sel, 0);
+    WORD n = 0;
+    if (srv_hq != 0xFFFF) {                     /* der neue GUI-Server  */
+        sq.hq = srv_hq;                         /* braucht die Schlange */
+        DosQueue(QUEUE_CLOSE, &sq, 0);
+        srv_hq = 0xFFFF;
+    }
+    while (s[n] && n < sizeof(fx_cmd) - 1) {
+        fx_cmd[n] = ansi2oem((BYTE)s[n]);
+        n++;
+    }
+    fx_cmd[n] = 0;
+    glogs("ExitWindowsExec: ", fx_cmd);
+    if (FAPI_FAILED(DosExecPgm(fx_cmd, EXEC_SYNC)))
+        glog("ExitWindowsExec: Programm nicht gestartet");
+    fstrncpy(fx_cmd, "C:\\DOS\\GUI.EXE", sizeof(fx_cmd));
+    fx_cmd[0] = gui_drive();
+    if (FAPI_FAILED(DosExecPgm(fx_cmd, EXEC_SYNC)))
+        return 2;
+    return DosQChildRC();
+}

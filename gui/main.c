@@ -362,5 +362,5 @@ void gui_main(void)
     reg_done();
     gdi_done();
     glog("Ende");
-    DosExit(0);
+    DosExit(ewx_sel ? ewx_run() : 0);
 }

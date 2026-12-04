@@ -299,7 +299,7 @@ static void cmd_additem(short na)
         TB[k] = 0;
         title = TB;
     }
-    p = put_field(ENT, title, 24);   /* nicht LINE: item_count liest dorthin */
+    p = put_field(ENT, title, 40);   /* nicht LINE: item_count liest dorthin */
     *p++ = '|';
     p = put_field(p, cmd, 72);
     *p++ = '|';
