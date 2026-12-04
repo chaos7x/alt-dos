@@ -210,7 +210,6 @@ static void drop(struct cb *c, struct wnd *w, int mouse)
         DispatchMessage(&msg);
     }
     track_off();
-    if (w16_trace) { glogn("CB zu ", ok); glogn(" m ", msg.message); }
     c->drop = 0;
     if (wptr(c->lb))
         ShowWindow(c->lb, 0);
@@ -360,7 +359,6 @@ LONG FAR PASCAL combo_proc(HWND h, WORD m, WORD wp, DWORD lp)
     case WM_GETDLGCODE:
         return DLGC_WANTARROWS | DLGC_WANTCHARS;
     case WM_LBUTTONDOWN:
-        if (w16_trace) { glogn("CB dn ", LOWORD(lp)); glogn(" k ", c->kind); }
         if (GetFocus() != h && (!c->ed || GetFocus() != c->ed))
             SetFocus(h);
         if (c->kind == 3 || (c->kind == 2 && (short)LOWORD(lp) >= w->cr.right - w->cr.left - BTN_W))

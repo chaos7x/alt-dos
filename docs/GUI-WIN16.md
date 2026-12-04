@@ -946,6 +946,19 @@ passen). Dazu schickt das Kombinationsfeld seine CBN-Meldungen sofort
 sie dort. Beide Listen klappen auf, Word zeichnet die Einträge selbst
 (Schriften mit TrueType-Zeichen), Pfeiltasten wählen; Notepad 3.1:
 Laufwerksliste im Öffnen-Dialog unverändert (QEMU).
+Tastatur wie Windows (04.12.2026): (1) Umschalt/Strg kommen als eigene
+WM_KEYDOWN/WM_KEYUP (VK_SHIFT, VK_CONTROL; lParam mit dem Zustand danach) –
+Word merkt sich daraus, ob markiert wird; vorher markierte Umschalt+Pfeil
+erst ab der zweiten Taste. Der Kernel meldet sie nicht einzeln: „gedrückt“
+vor der nächsten Taste, „los“ beim nächsten Tasten- oder Mausereignis
+ohne sie. (2) WM_CHAR/WM_SYSCHAR entstehen erst in `TranslateMessage`
+(vorn in die Schlange, vor WM_KEYUP), wie Windows – Word ruft es für
+eigene Kürzel nicht auf; vorher ersetzte z. B. Strg+Umschalt+F (Fett) die
+Markierung durch das Zeichen 06h. FX-Programme und Fenster der GUI
+bekommen das Zeichen weiter sofort. (3) `\b` in Menütexten (Word:
+„\t\bStrg+N“) wird nicht als Zeichen gezeichnet. Geprüft QEMU: Word
+markiert mit Umschalt+Pfeil, Strg+Umschalt+F/Strg+Umschalt+S, Tippen;
+Notepad 3.1 Tippen mit Umlaut, Öffnen-Dialog.
 Excel 5 läuft mit demselben Stand bis zum leeren Arbeitsblatt („Mappe1“,
 Gitter, Blattregister, Arial 10, „Bereit“; QEMU) – Startbild-Salat,
 Warnung in der Statuszeile und AX=45BFh sind weg (Handle-Kopie und

@@ -102,8 +102,18 @@ static void iset(struct mitem FAR *it, WORD fl, WORD id, LPCSTR s)
     it->flags = fl;
     it->id = id;
     it->text[0] = 0;
-    if (!(fl & (MF_SEPARATOR | MF_BITMAP | MF_OWNERDRAW)) && s && SELOF(s))
-        fstrncpy(it->text, s, MTXT);
+    if (!(fl & (MF_SEPARATOR | MF_BITMAP | MF_OWNERDRAW)) && s && SELOF(s)) {
+        /* \b (08h) heisst in Win16-Menues "rechtsbuendig" (Word 6 schreibt
+           "\t\bStrg+N") - nicht als Zeichen uebernehmen */
+        char FAR *d = it->text;
+        short n = 0;
+        while (*s && n < MTXT - 1) {
+            if (*s != 0x08)
+                d[n++] = *s;
+            s++;
+        }
+        d[n] = 0;
+    }
     if (!(fl & MF_POPUP) && !it->text[0] && !(fl & (MF_BITMAP | MF_OWNERDRAW)))
         it->flags |= MF_SEPARATOR;
 }

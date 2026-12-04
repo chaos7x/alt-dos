@@ -1486,6 +1486,8 @@ LONG FAR PASCAL sbctl_proc(HWND h, WORD m, WORD wp, DWORD lp)
     return DefWindowProc(h, m, wp, lp);
 }
 
+static BYTE moddn;
+static void mod_sync(HWND h, WORD sh);
 static void mouse_event(short x, short y, BYTE btn)
 {
     HWND h;
@@ -1496,6 +1498,8 @@ static void mouse_event(short x, short y, BYTE btn)
     if (mswap)
         btn = (btn & ~3) | ((btn & 1) << 1) | ((btn & 2) >> 1);
     down = btn & ~mbtn; up = mbtn & ~btn;
+    if (down && moddn)                          /* Umschalt/Strg los?    */
+        mod_sync(focus ? focus : active, fapi_call(FAPI_KBDSHIFT, 0, 0, 0));
     mpos.x = x; mpos.y = y;
     if (moved)
         gdi_cursor(x, y);
@@ -1554,7 +1558,6 @@ static void mouse_event(short x, short y, BYTE btn)
     ht = hittest(w, x, y);
     if (capture)
         ht = HTCLIENT;
-    if (down && w16_trace) { glogn("Klick ", h); glogn(" ht ", ht); glogn(" cap ", capture); }
     if (down) {
         struct wnd *tw = top_of(w);
         /* modale Sperre: deaktivierte Fenster bekommen nichts */
@@ -1667,6 +1670,56 @@ static const BYTE scvk[0x59] = {
 /* Alt+Buchstabe liefert die Tastatur nur als Scancode (deutsche Lage) */
 static const char altkey[0x23] = "qwertzuiop\0\0\0\0asdfghjkl\0\0\0\0\0yxcvbnm";
 
+/* Umschalt/Strg als eigene Tasten wie Windows (VK_SHIFT 10h, VK_CONTROL
+   11h): Word 6 merkt sich den Zustand daraus - ohne sie markierte
+   Umschalt+Pfeil erst ab der zweiten Taste. Der Kernel meldet sie nicht
+   einzeln: gedrueckt vor der naechsten Taste, losgelassen beim naechsten
+   Tasten- oder Mausereignis ohne sie */
+static void mod_sync(HWND h, WORD sh)
+{
+    static const BYTE mvk[2] = { 0x10, 0x11 }, msc[2] = { 0x2A, 0x1D };
+    BYTE now = (BYTE)((sh & KBDSHIFT_SHIFT ? 1 : 0) | (sh & KBDSHIFT_CTRL ? 2 : 0));
+    WORD i;
+    DWORD st = (now & 1 ? 0x02000000UL : 0) | (now & 2 ? 0x04000000UL : 0);
+    if (now == moddn || !h)
+        return;
+    for (i = 0; i < 2; i++) {               /* lParam mit dem Zustand danach: */
+        BYTE b = (BYTE)(1 << i);            /* GetKeyState liest ihn daraus   */
+        if ((now & b) && !(moddn & b)) {
+            keystate[mvk[i]] = 0x80;
+            post_msg(h, WM_KEYDOWN, mvk[i], st | 1 | ((DWORD)msc[i] << 16));
+        } else if (!(now & b) && (moddn & b)) {
+            keystate[mvk[i]] = 0;
+            post_msg(h, WM_KEYUP, mvk[i], st | 0xC0000001UL | ((DWORD)msc[i] << 16));
+        }
+    }
+    moddn = now;
+}
+
+/* WM_CHAR wie Windows erst in TranslateMessage: Win16-Programme rufen es
+   nur fuer Tasten, die sie nicht selbst als Kuerzel behandeln - vorher
+   kam z. B. nach Strg+Umschalt+F in Word das Zeichen 06h zusaetzlich an
+   und ersetzte die Markierung. Zeichen je Tastendruck gemerkt (Fenster,
+   Scancode); FX-Programme und Fenster der GUI bekommen es wie bisher
+   sofort. */
+#define NPCH 8
+static struct { HWND h; BYTE scn, ch; WORD m; } pch[NPCH];
+static BYTE pch_n;
+static void key_char(HWND h, WORD m, BYTE ch, DWORD lp)
+{
+    struct wnd *w = wptr(h);
+    int t = w ? task_win(w) : -1;
+    if (t < 0 || px_is(t)) {
+        post_msg(h, m, ch, lp);
+        return;
+    }
+    pch[pch_n].h = h;
+    pch[pch_n].scn = (BYTE)(lp >> 16);
+    pch[pch_n].ch = ch;
+    pch[pch_n].m = m;
+    pch_n = (BYTE)((pch_n + 1) % NPCH);
+}
+
 static void key_event(WORD k)
 {
     BYTE ch = (BYTE)k, scn = k >> 8, vk = 0;
@@ -1712,21 +1765,21 @@ static void key_event(WORD k)
     if (w16_trace && scn == 0x44) {             /* F10: Fensterliste     */
         short i;
         static char ln[96];
-        glogs("Fensterliste (F10):", "");
+        glogs("F10:", "");
         for (i = 0; i < NWND; i++) {
             struct wnd *x = &ww[i];
             if (!x->used)
                 continue;
             glogn("Fenster ", HW(i));
-            glogs("  Klasse ", x->cls ? cl[x->cls - 1].name : (LPCSTR)"?");
-            glogn("  Eltern ", x->parent);
-            glogn("  Stil hi ", (WORD)(x->style >> 16));
-            glogn("  Stil lo ", (WORD)x->style);
-            glogn("  sichtbar ", x->visible);
-            glogn("  links ", x->wr.left);
-            glogn("  oben ", x->wr.top);
-            glogn("  rechts ", x->wr.right);
-            glogn("  unten ", x->wr.bottom);
+            glogs(" K ", x->cls ? cl[x->cls - 1].name : (LPCSTR)"?");
+            glogn(" E ", x->parent);
+            glogn(" S ", (WORD)(x->style >> 16));
+            glogn(" s ", (WORD)x->style);
+            glogn(" v ", x->visible);
+            glogn(" l ", x->wr.left);
+            glogn(" o ", x->wr.top);
+            glogn(" r ", x->wr.right);
+            glogn(" u ", x->wr.bottom);
         }
         (void)ln;
         return;
@@ -1745,6 +1798,7 @@ static void key_event(WORD k)
         post_msg(active, WM_SYSCOMMAND, SC_CLOSE, 0);
         return;
     }
+    mod_sync(h, sh);
     lp = 1 | ((DWORD)scn << 16);
     if (sh & KBDSHIFT_SHIFT) lp |= 0x02000000UL;    /* eigene Bits 25/26 */
     if (sh & KBDSHIFT_CTRL) lp |= 0x04000000UL;
@@ -1755,7 +1809,7 @@ static void key_event(WORD k)
     if ((sh & KBDSHIFT_ALT) && ch <= ' ' && scn >= 0x10 && scn <= 0x32)
         ch = altkey[scn - 0x10];                /* Alt+Buchstabe: nur Scancode */
     if ((sh & KBDSHIFT_ALT) && ch > ' ')
-        post_msg(h, WM_SYSCHAR, ch, lp);
+        key_char(h, WM_SYSCHAR, ch, lp);
     if (!ext && ch && !(sh & KBDSHIFT_ALT)) {
         BYTE a = ch;
         /* OEM-Eingabe -> ANSI fuer Win16 (ganze Tabelle, nicht nur
@@ -1764,7 +1818,7 @@ static void key_event(WORD k)
         if ((a == 0x15 || a == 0x14) && !(sh & KBDSHIFT_CTRL))
             a = a == 0x15 ? 0xA7 : 0xB6;
         else if (a >= 0x80) a = oem2ansi(a);
-        post_msg(h, WM_CHAR, a, lp);
+        key_char(h, WM_CHAR, a, lp);
     }
     post_msg(h, (sh & KBDSHIFT_ALT) || vk == 0x79 ? 0x0105 : WM_KEYUP, vk, lp | 0xC0000000UL);
     keystate[vk] = 0;
@@ -2669,7 +2723,32 @@ BOOL API PeekMessage(MSG FAR *m, HWND h, WORD lo, WORD hi, WORD rem)
     }
     return r || m->message == WM_QUIT;
 }
-BOOL API TranslateMessage(const MSG FAR *m) { (void)m; return 0; }
+BOOL API TranslateMessage(const MSG FAR *m)
+{
+    WORD i, k;
+    struct wtask *q;
+    if (!m || (m->message != WM_KEYDOWN && m->message != WM_SYSKEYDOWN) || cur_task < 0)
+        return 0;
+    for (i = 0; i < NPCH; i++) {
+        k = (pch_n + i) % NPCH;                 /* aelteste zuerst        */
+        if (pch[k].h && pch[k].h == m->hwnd && pch[k].scn == (BYTE)(m->lParam >> 16))
+            break;
+    }
+    if (i == NPCH)
+        return 0;
+    pch[k].h = 0;
+    q = &wt[cur_task];
+    if ((WORD)(q->qt + 1) % NQ == q->qh)
+        return 0;
+    q->qh = (q->qh + NQ - 1) % NQ;              /* vorn einreihen: als    */
+    TQ(q)[q->qh].hwnd = m->hwnd;                /* naechste Nachricht     */
+    TQ(q)[q->qh].message = pch[k].m;            /* (vor dem WM_KEYUP)     */
+    TQ(q)[q->qh].wParam = pch[k].ch;
+    TQ(q)[q->qh].lParam = m->lParam;
+    TQ(q)[q->qh].time = m->time;
+    TQ(q)[q->qh].pt = m->pt;
+    return 1;
+}
 LONG API DispatchMessage(const MSG FAR *m)
 {
     struct wnd *w;
@@ -3450,6 +3529,7 @@ short API MessageBox(HWND owner, LPCSTR text, LPCSTR cap, WORD type)
                 PostQuitMessage(msg.wParam);
                 break;
             }
+            TranslateMessage(&msg);
             DispatchMessage(&msg);
         } else {
             user_input();
