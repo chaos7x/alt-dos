@@ -1139,7 +1139,8 @@ dokumentiert (nur nachgelesen).
     17.000 Glyphenbilder, davon 3 mit Punkten 1/64 daneben (Times fett
     „x“ 18/20 px, Courier fett kursiv „t“ 48 px), alle übrigen
     bitgleich. Vorher: zusammengesetzte Glyphen 150–200 von 260 falsch,
-    einfache bis 3/64 daneben.
+    einfache bis 3/64 daneben; QEMU mit Word 6: Arial, Times New Roman,
+    Courier New mit Umlauten und Akzenten sauber.
 ### Ausrichtung Type 1/CFF (04.12.2026)
 
 Punkt 4 des mit dem Nutzer abgestimmten Plans: Type-1- und CFF-Schriften
