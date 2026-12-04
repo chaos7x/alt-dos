@@ -16,7 +16,7 @@ int   tt_nface(void);
 LPCSTR tt_facename(int i);
 BYTE  tt_facestyle(int i);      /* Bit 0 fett, 1 kursiv, 4 feste Breite, 5 Symbol */
 int   tt_find(LPCSTR fam, BYTE style);          /* -> Gesicht oder -1   */
-int   tt_realize(int face, short lfh, BYTE bold);   /* -> Schrift oder -1 */
+int   tt_realize(int face, short lfh, BYTE bold);   /* Bit 0 fett, 1 kursiv nachbilden -> Schrift, -1 */
 const struct ttm FAR *tt_metrics(int rf);
 const BYTE FAR *tt_glyph(int rf, BYTE ch, const struct ttg FAR * FAR *g);
 WORD  tt_adv(int rf, BYTE ch);

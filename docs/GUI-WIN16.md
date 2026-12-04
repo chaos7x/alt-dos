@@ -1039,6 +1039,14 @@ Segmente und Dateiaufrufe) und zeigt die Kanten eines Zeichens als Bild
 Schrift meldet feste Breite, mittlere Breite aus `OS/2` – vermutlich
 Eigenheit der Schrift, nicht geprüft); MessageBox bricht lange Texte
 nicht um (Word: „Schriftart … nicht verfügbar“ ragt über den Bildschirm).
+Kursiv nachbilden (04.12.2026): verlangt das LOGFONT kursiv und hat das
+Gesicht keinen kursiven Schnitt, schert der Rasterer die Umrisse um etwa
+12° (x += -y · 54/256; TrueType an den Punkten, Type 1/CFF an den
+Kanten), Rasterschriften verschieben ihre Zeilen nach rechts (oben am
+meisten, je 4 Zeilen ein Punkt, Zeichen entsprechend breiter). Die
+verwirklichte Schrift trägt das als eigenes Merkmal (`ital`), tt_realize
+bekommt es in Bit 1. Geprüft QEMU, Word 6: Courier 10 Pitch (Type 1),
+Inter (CFF), Arsenal SC (TrueType), MS Sans Serif (Raster).
 Excel 5 läuft mit demselben Stand bis zum leeren Arbeitsblatt („Mappe1“,
 Gitter, Blattregister, Arial 10, „Bereit“; QEMU) – Startbild-Salat,
 Warnung in der Statuszeile und AX=45BFh sind weg (Handle-Kopie und

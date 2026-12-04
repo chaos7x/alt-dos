@@ -50,6 +50,7 @@ static BYTE fc_n, fc_done;
 struct rfont {
     BYTE  used, face, bold;     /* bold: nachgebildet                    */
     BYTE  kind;                 /* 0 TrueType/Raster, 1 Type 1           */
+    BYTE  ital;                 /* kursiv nachgebildet (geschert)        */
     WORD  xsel;                 /* Type 1: Zeichenbefehle (t1.c)         */
     WORD  ppem, sel, top;       /* Glyphensegment, erstes freies Byte    */
     WORD  stamp;
@@ -73,6 +74,7 @@ static struct rfont rf[NRF];
 #define IS_RASTER(r) (!(r)->upem)
 #define GBASE(r)     (IS_RASTER(r) ? RS_GBASE(r) : GC_HEAD)
 static WORD rf_clock;
+static BYTE rq_ital;            /* tt_realize: kursiv nachbilden        */
 
 /* Arbeitsspeicher fuer einen Umriss (ein Segment) */
 #define NPT     1200
@@ -951,7 +953,7 @@ static int rs_realize(int face, short lfh, BYTE bold)
     struct rfont *r;
     int i;
     for (i = 0; i < NRF; i++)                   /* gleiche Anfrage: ohne Datei */
-        if (rf[i].used && rf[i].face == face && rf[i].bold == bold &&
+        if (rf[i].used && rf[i].face == face && rf[i].bold == bold && rf[i].ital == rq_ital &&
             IS_RASTER(&rf[i]) && RS_LFH(&rf[i]) == (WORD)lfh) {
             rf[i].stamp = ++rf_clock;
             return i;
@@ -978,7 +980,7 @@ static int rs_realize(int face, short lfh, BYTE bold)
         return -1;
     }
     for (i = 0; i < NRF; i++)                   /* schon da (gleiche Stelle) */
-        if (rf[i].used && rf[i].face == face && rf[i].bold == bold &&
+        if (rf[i].used && rf[i].face == face && rf[i].bold == bold && rf[i].ital == rq_ital &&
             IS_RASTER(&rf[i]) && rf[i].ppem == (WORD)(bpos >> 4) &&
             RS_LFH(&rf[i]) == (WORD)lfh) {
             rf[i].stamp = ++rf_clock;
@@ -987,7 +989,7 @@ static int rs_realize(int face, short lfh, BYTE bold)
         }
     i = rf_slot();
     r = &rf[i];
-    r->face = (BYTE)face; r->bold = bold; r->ppem = (WORD)(bpos >> 4);
+    r->face = (BYTE)face; r->bold = bold; r->ital = rq_ital; r->ppem = (WORD)(bpos >> 4);
     r->sel = seg_new(0xC000u);
     if (!r->sel || _llseek(fon_h, bpos, 0) != bpos ||
         _lread(fon_h, MKFP(r->sel, GC_HEAD), blen) < 118) {
@@ -1042,13 +1044,18 @@ static const BYTE FAR *rs_glyph(struct rfont *r, struct ttg FAR *g, BYTE ch)
         g->off = 0;
         return (const BYTE FAR *)MKFP(r->sel, 0);
     }
-    w += r->bold;
-    pitch = (w + 7) >> 3;
-    sz = pitch * h;
-    if ((DWORD)r->top + sz > 0xC000u) {         /* voll: Zeichen verwerfen */
-        fmemset(MKFP(r->sel, 0), 0, GC_HEAD);
-        r->top = RS_GBASE(r);
-        g->adv = (BYTE)w; g->ok = 1; g->xo = 0; g->yo = -r->m.asc;
+    {
+        BYTE ad = g->adv;
+        w += r->bold + (r->ital ? (h - 1) / 4 : 0); /* kursiv: breiter   */
+        if (w > 255)
+            w = 255;
+        pitch = (w + 7) >> 3;
+        sz = pitch * h;
+        if ((DWORD)r->top + sz > 0xC000u) {     /* voll: Zeichen verwerfen */
+            fmemset(MKFP(r->sel, 0), 0, GC_HEAD);
+            r->top = RS_GBASE(r);
+            g->adv = ad; g->ok = 1; g->xo = 0; g->yo = -r->m.asc;
+        }
     }
     d = (BYTE FAR *)MKFP(r->sel, r->top);
     fmemset(d, 0, sz);
@@ -1062,6 +1069,20 @@ static const BYTE FAR *rs_glyph(struct rfont *r, struct ttg FAR *g, BYTE ch)
                 BYTE v = d[y * pitch + k], nv = (BYTE)(v >> 1 | carry);
                 carry = (BYTE)(v << 7);
                 d[y * pitch + k] = v | nv;
+            }
+        }
+    if (r->ital)                                /* kursiv: Zeilen nach   */
+        for (y = 0; y < h; y++) {               /* rechts, oben am meisten */
+            WORD sh = (h - 1 - y) / 4, bs = sh >> 3, bt = sh & 7;
+            BYTE FAR *row = d + y * pitch;
+            for (k = pitch; k-- > 0; ) {
+                BYTE v = 0;
+                if (k >= bs) {
+                    v = (BYTE)(row[k - bs] >> bt);
+                    if (bt && k > bs)
+                        v |= (BYTE)(row[k - bs - 1] << (8 - bt));
+                }
+                row[k] = v;
             }
         }
     g->off = r->top;
@@ -1087,14 +1108,14 @@ static int t1_realize(int face, short lfh, BYTE bold)
     if (ppem < 4) ppem = 4;
     if (ppem > 200) ppem = 200;
     for (i = 0; i < NRF; i++)
-        if (rf[i].used && rf[i].face == face && rf[i].ppem == ppem && rf[i].bold == bold &&
+        if (rf[i].used && rf[i].face == face && rf[i].ppem == ppem && rf[i].bold == bold && rf[i].ital == rq_ital &&
             rf[i].kind == 1) {
             rf[i].stamp = ++rf_clock;
             return i;
         }
     i = rf_slot();
     r = &rf[i];
-    r->face = (BYTE)face; r->ppem = ppem; r->bold = bold; r->kind = 1;
+    r->face = (BYTE)face; r->ppem = ppem; r->bold = bold; r->ital = rq_ital; r->kind = 1;
     r->upem = f->upem;
     r->xsel = seg_new(T1_XSIZE);
     r->sel = seg_new(0xC000u);
@@ -1135,6 +1156,8 @@ int tt_realize(int face, short lfh, BYTE bold)
     WORD ppem;
     struct rfont *r;
     long a;
+    rq_ital = (BYTE)(bold >> 1 & 1);            /* Bit 1: kursiv nachbilden */
+    bold &= 1;
     if (face < 0 || face >= fc_n)
         return -1;
     if (FC(face)->raster)
@@ -1158,14 +1181,14 @@ int tt_realize(int face, short lfh, BYTE bold)
     if (ppem < 4) ppem = 4;
     if (ppem > 200) ppem = 200;
     for (i = 0; i < NRF; i++)
-        if (rf[i].used && rf[i].face == face && rf[i].ppem == ppem && rf[i].bold == bold &&
+        if (rf[i].used && rf[i].face == face && rf[i].ppem == ppem && rf[i].bold == bold && rf[i].ital == rq_ital &&
             !IS_RASTER(&rf[i]) && rf[i].kind != 1) {
             rf[i].stamp = ++rf_clock;
             return i;
         }
     old = rf_slot();
     r = &rf[old];
-    r->face = (BYTE)face; r->ppem = ppem; r->bold = bold;
+    r->face = (BYTE)face; r->ppem = ppem; r->bold = bold; r->ital = rq_ital;
     if (rf_load(r, 1))
         return -1;
     r->sel = seg_new(0xC000u);
@@ -1472,6 +1495,12 @@ const BYTE FAR *tt_glyph(int ri, BYTE ch, const struct ttg FAR * FAR *gout)
             adv = (WORD)scl(r, (short)adv) + r->bold;
             cff_glyph(r->xsel, c, r->ppem, r->upem);
         }
+        if (r->ital)                            /* kursiv: scheren       */
+            for (i = 0; i < nedge; i++) {
+                short FAR *e = ED(i);
+                e[0] += (short)(((long)-e[1] * 54) >> 8);
+                e[2] += (short)(((long)-e[3] * 54) >> 8);
+            }
         for (i = 0; i < nedge; i++) {
             short FAR *e = ED(i);
             WORD k;
@@ -1492,6 +1521,9 @@ const BYTE FAR *tt_glyph(int ri, BYTE ch, const struct ttg FAR * FAR *gout)
     npt = 0;
     if (gid && add_simple(r, gid, 0, 0, &nc) < 0)
         nc = 0;
+    if (nc && r->ital)                          /* kursiv: scheren       */
+        for (i = 0; i < npt; i++)
+            PX(i) += (short)(((long)-PY(i) * 54) >> 8);
     if (nc)
         outline(nc);
     else

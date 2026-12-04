@@ -1113,8 +1113,9 @@ static int font_tt(HGDIOBJ f, BYTE FAR * FAR *lfo)
     fc = tt_find((LPCSTR)(l + 18), (BYTE)((*(short FAR *)(l + 8) >= 600) | (l[10] ? 2 : 0)));
     if (fc < 0)
         return -1;
-    return tt_realize(fc, *(short FAR *)l,
-                      (BYTE)(*(short FAR *)(l + 8) >= 600 && !(tt_facestyle(fc) & 1)));
+    return tt_realize(fc, *(short FAR *)l,      /* Bit 0 fett, 1 kursiv nachbilden */
+                      (BYTE)((*(short FAR *)(l + 8) >= 600 && !(tt_facestyle(fc) & 1)) |
+                             (l[10] && !(tt_facestyle(fc) & 2) ? 2 : 0)));
 }
 
 /* ---- Regionen: nur ein Rechteck (Vereinigung = umschliessendes Rechteck);
