@@ -44,3 +44,17 @@ das Wine-Erbe und der Crosscompiler-Weg ohne Linux-Annahmen.
 - 86Box: Aufruf wie in CLAUDE.md („86Box in der Umgebung“), ROM-Pfad
   `$AT32/roms`. Weitere Boards per `git sparse-checkout add`.
 - Ablage ändern: `AT32=/pfad tools/setup-32.sh`.
+
+## Prüfstufen für Win32-Programme (04.12.2026)
+
+Aktuelle Win32-Programme wie Firefox verlangen SSE2 (Pentium 4/Athlon 64
+und neuer), mehrere hundert MB Speicher, viele Threads und mehrere
+Prozesse. Die 86Box-Maschinen reichen dafür nicht – die Obergrenze P3B-F
+(Pentium II/III) hat kein SSE2. Entscheidung des Nutzers: für solche
+Programme sind **QEMU und Proxmox/KVM** die Prüfstufe (`-cpu` mit SSE2,
+z. B. `pentium4` oder `host`, 1–4 GB). 86Box bleibt Pflicht für alles,
+was Hardware anfasst (Treiber, Ports, Zeitverhalten). Reihenfolge der
+Prüfsteine: Win32-Programme der Zeit von Windows 95/NT 4, dann ein
+älteres Firefox (ESR), dann ein aktuelles. Voraussetzung ist die
+Registry nach `Nt*Key` (`docs/REGISTRY.md`) und der wineserver-Teil
+(Objekte, Warten, Sections, asynchrone E/A, SEH).
