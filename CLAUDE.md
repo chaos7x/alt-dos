@@ -2191,6 +2191,14 @@ unlesbare FAT 1), der Rest war schon gelöst oder passte nicht.
 
 ## Geplant (noch nicht umgesetzt)
 
+- **Registry als Systemdienst** (Frage des Nutzers, 04.12.2026; Entwurf,
+  noch kein Code, Umfang/Version entscheidet der Nutzer):
+  `docs/REGISTRY.md` – Dienst `REGSRV.EXE` im Ring 3 über
+  `\PIPE\REGISTRY` wie wineserver, Ablage als Text (REGEDIT4, sicher
+  geschrieben), Kundenbibliothek mit Win32-Namen, `REG.EXE`; CONFIG.SYS
+  bleibt fürs Starten; Einzeldateien (Netz, Firewall, Systemsteuerung)
+  Schritt für Schritt umstellen.
+
 - **AT-DOS 6.5: IPC wie OS/2 1.x** (Entscheidung des Nutzers, 27.11.2026:
   auf `main`, erscheint mit 6.5; 6.4 nur Fehlerbehebungen): Entwurf in
   `docs/FAPI-IPC.md` – Reihenfolge DosLoadModule (FAPI 67h), Semaphoren
