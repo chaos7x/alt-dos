@@ -2,8 +2,10 @@
 # Entwurf: Registrierungsdatenbank als Systemdienst (6.x)
 
 Stand: 04.12.2026, Entwurf auf Wunsch des Nutzers („was spricht dagegen,
-eine echte Registry schon für 6.x zu nutzen?“). Noch kein Code, Umfang
-und Version entscheidet der Nutzer.
+eine echte Registry schon für 6.x zu nutzen?“), ergänzt um die
+Anforderungen von Wine und ReactOS (Frage des Nutzers: „das aktuelle Wine
+oder auch ReactOS müssen damit auch umgehen können?“). Noch kein Code,
+Umfang und Version entscheidet der Nutzer.
 
 ## Heute
 
@@ -81,6 +83,53 @@ werden (mit GPL verträglich), Herkunft je Übernahme vermerken. Neuere
 Wine-Fassungen sind LGPL – als abgegrenztes Teilsystem möglich, im
 Dienst selbst lieber nur nachlesen.
 
+## Anforderungen von Wine und ReactOS (für 7.0)
+
+Weder Wine noch ReactOS lesen die Registry-Dateien selbst. Ihre DLLs
+gehen immer über eine Schicht darunter – entscheidend ist deren
+Verhalten, nicht das Dateiformat:
+
+- **Wine:** `advapi32` → `kernelbase` → `ntdll` (`NtOpenKey`,
+  `NtQueryValueKey`, `NtEnumerateKey` …) → Anfrage an den `wineserver`.
+  Den wineserver selbst können wir nicht übernehmen (Unix-Sockets,
+  Weitergabe von Dateideskriptoren, `mmap`). In 7.0 lenken wir die
+  `Nt*Key`-Aufrufe von `ntdll` auf unseren Dienst; ab `advapi32`
+  aufwärts bleibt Wine unverändert.
+- **ReactOS:** echter NT-Kernelteil (Configuration Manager, `cmlib`) mit
+  regf-Hives; Hives entstehen beim Bauen mit `mkhive` aus `.inf`-
+  Dateien. Die Programme und DLLs oben drüber stammen größtenteils von
+  Wine und sehen nur die `Nt*`-/Win32-Schnittstelle – für uns gilt also
+  dasselbe wie bei Wine. Sollten wir je echte Hives brauchen, ist `cmlib`
+  die Vorlage (Lizenz je Datei prüfen).
+
+Daraus folgt für den Dienst (schon in 6.x so anlegen, damit 7.0 nicht
+umbauen muss):
+
+1. **Protokoll nach `Nt*Key`**, nicht nach den `Reg*`-Aufrufen von Win32.
+   Die Kundenbibliothek für 6.x setzt `Reg*` darauf um (wie `kernelbase`
+   bei Wine); in 7.0 hängt `ntdll` direkt am selben Dienst.
+2. **Größe:** Ein frisches Wine-Prefix bringt Tausende Schlüssel mit
+   (`system.reg` einige MB, vor allem COM-Klassen – nach Erinnerung,
+   nachmessen). Die Grenzen von `gui/reg.c` (6.000 Knoten, 64 KB Namen
+   und Daten) reichen nicht: Speicher über viele Segmente, Tabellen mit
+   32-Bit-Nummern; in 7.0 ohne Grenze.
+3. **Unicode-Namen:** Schlüssel- und Wertnamen innen als Unicode (UTF-16
+   wie NT oder UTF-8), Vergleich ohne Groß/klein nach Unicode (zuerst
+   Latin-1/Latin Extended-A/Griechisch/Kyrillisch wie `up_uni` der
+   Tastatur, später die volle Tabelle). FAPI-Programme in 6.x bekommen
+   ANSI in ihrer Codepage über die vorhandene Umsetzung (Unicode Stufe 1).
+   Namen bis 255 Zeichen (Schlüssel) bzw. 16.383 (Werte).
+4. **Je Schlüssel:** letzte Schreibzeit (FILETIME), Klasse, Merker
+   „flüchtig“ (nur im Speicher, `REG_OPTION_VOLATILE`), symbolischer
+   Verweis (`REG_LINK`, z. B. `CurrentControlSet` → `ControlSet001`),
+   Platz für eine Sicherheitsbeschreibung (vorerst leer, jeder darf).
+5. **Werte:** Typ als DWORD, Daten undurchsichtig – jeder Typ geht durch
+   (`REG_SZ`, `REG_EXPAND_SZ`, `REG_MULTI_SZ`, `REG_BINARY`, `REG_DWORD`,
+   `REG_QWORD` …). Zeichenketten innen UTF-16 wie NT. Daten über eine
+   Nachricht hinaus (NT bis ~1 MB) in Stücken übertragen.
+6. **Benachrichtigung** (`NtNotifyChangeKey`) gleich in Stufe 1 – Wine,
+   der Explorer und die Systemsteuerung warten darauf.
+
 ## Aufbau
 
 ```
@@ -104,26 +153,35 @@ Dienst selbst lieber nur nachlesen.
   Win16-Schicht (SHELL 1–7) bleibt dort und reicht weiter.
 - Handles je Kunde im Dienst (Tabelle Kunde → Knoten); endet ein Kunde,
   gibt `NPIPE_DISCONNECT` seine Handles frei.
-- Speicher: heute bis 6.000 Schlüssel/Werte und 64 KB Namen/Daten. Für
-  das System reicht das zunächst; später mehrere Segmente je Art.
+- Speicher: Knoten, Werte, Namen und Daten in Segmenten, die bei Bedarf
+  dazukommen (Nummern 32 Bit, Segment = obere Bits); Grenze nur der
+  Speicher. Der Baum aus `gui/reg.c` (6.000 Knoten, 64 KB) dient als
+  Ausgangspunkt, nicht als Grenze (siehe Anforderungen).
 
 ### Protokoll
 
-Eine Nachricht je Aufruf, Antwort mit Fehlercode wie Win32
-(`ERROR_SUCCESS`, `ERROR_FILE_NOT_FOUND` …), Zeichenketten ANSI (CP der
-Sitzung; Unicode erst mit 7.0):
+Eine Nachricht je Aufruf nach den `Nt*Key`-Aufrufen von NT, Antwort mit
+NTSTATUS (`STATUS_SUCCESS`, `STATUS_OBJECT_NAME_NOT_FOUND`,
+`STATUS_BUFFER_OVERFLOW` …); die Bibliothek setzt für `Reg*` in die
+Fehlercodes von Win32 um wie `kernelbase`. Namen und Zeichenketten in
+der Nachricht als UTF-16 (die Bibliothek wandelt für 6.x-Programme von
+und nach ANSI):
 
-| Befehl | entspricht |
-|---|---|
-| OPEN / CREATE | RegOpenKeyEx / RegCreateKeyEx |
-| CLOSE | RegCloseKey |
-| QUERY / SET | RegQueryValueEx / RegSetValueEx (Typ, Daten bis 4 KB) |
-| DELVAL / DELKEY | RegDeleteValue / RegDeleteKey |
-| ENUMKEY / ENUMVAL | RegEnumKeyEx / RegEnumValue |
-| INFO | RegQueryInfoKey |
-| FLUSH | RegFlushKey |
-| IMPORT / EXPORT | `REG IMPORT`, `REG EXPORT` (Datei im REGEDIT4-Format) |
-| NOTIFY | RegNotifyChangeKeyValue (über eine Semaphore, später) |
+| Befehl | entspricht (NT) | Win32 darüber |
+|---|---|---|
+| OPEN / CREATE | NtOpenKey / NtCreateKey (Klasse, Optionen) | RegOpenKeyEx / RegCreateKeyEx |
+| CLOSE | NtClose | RegCloseKey |
+| QUERYVAL / SETVAL | NtQueryValueKey / NtSetValueKey | RegQueryValueEx / RegSetValueEx |
+| DELVAL / DELKEY | NtDeleteValueKey / NtDeleteKey | RegDeleteValue / RegDeleteKey |
+| ENUMKEY / ENUMVAL | NtEnumerateKey / NtEnumerateValueKey | RegEnumKeyEx / RegEnumValue |
+| QUERYKEY | NtQueryKey (Zahl, Längen, Zeit, Klasse) | RegQueryInfoKey |
+| FLUSH | NtFlushKey | RegFlushKey |
+| NOTIFY | NtNotifyChangeKey (Semaphore, siehe Stufe 6 der IPC) | RegNotifyChangeKeyValue |
+| LOAD / UNLOAD / SAVE | NtLoadKey / NtUnloadKey / NtSaveKey (Datei im eigenen Format) | RegLoadKey / RegSaveKey |
+| IMPORT / EXPORT | – | `REG IMPORT` / `REG EXPORT` (REGEDIT4/5) |
+
+Daten über eine Nachricht hinaus (Grenze der Pipe, z. B. 4 KB) gehen in
+Stücken mit Stelle und Gesamtlänge.
 
 Hauptschlüssel als feste Handles wie Win32 (`HKEY_CLASSES_ROOT`
 80000000h, `HKEY_CURRENT_USER` 80000001h, `HKEY_LOCAL_MACHINE`
@@ -145,8 +203,15 @@ Dienst.
 
 - `HKEY_LOCAL_MACHINE` in `\DOS\SYSTEM\SYSTEM.REG`, später je Benutzer
   `HKEY_CURRENT_USER` in seinem Profil (`USER.REG`).
-- Format REGEDIT4 wie heute `ATREG.REG` (Windows liest und schreibt es
-  selbst, mit EDIT bearbeitbar).
+- Format wie Wine („WINE REGISTRY Version 2“, eigene Umsetzung – neues
+  Wine ist LGPL, das Format selbst nicht): ASCII-Datei, Unicode als
+  Escape, je Schlüssel Schreibzeit, `#class`, `#link` für Verweise,
+  flüchtige Schlüssel werden nicht geschrieben. REGEDIT4 kennt weder
+  Zeiten noch Klassen noch Verweise und ist ANSI – es bleibt für
+  `REG IMPORT`/`EXPORT` und den Austausch mit Windows (REGEDIT5 =
+  UTF-16 ebenso). Nebeneffekt: `system.reg`/`user.reg` eines Wine-
+  Prefixes lassen sich direkt einlesen. Weiter mit EDIT bearbeitbar.
+  `ATREG.REG` (REGEDIT4) wird beim ersten Start übernommen.
 - Sicher schreiben: erst `SYSTEM.NEW` ganz schreiben, dann
   `SYSTEM.REG` → `SYSTEM.OLD`, `SYSTEM.NEW` → `SYSTEM.REG` (DosMove).
   Beim Start: fehlt `SYSTEM.REG`, aber `SYSTEM.NEW` ist vollständig
@@ -182,14 +247,22 @@ Dienst.
    eigene Datei – Zugriffsschutz gibt es in der Registry noch nicht.
 4. **Profile:** `HKEY_CURRENT_USER` je Benutzer mit LOGON und
    `docs/SYSTEM-DATEN.md`.
-5. **7.0:** Der Dienst zieht um oder wird von Wine-advapi32 direkt
-   angesprochen; Schnittstelle und Inhalt bleiben.
+5. **7.0:** `ntdll` von Wine/ReactOS spricht die `Nt*Key`-Aufrufe direkt
+   über den Dienst (statt wineserver bzw. Kernel); Protokoll, Inhalt und
+   Ablage bleiben. Ein frisches Prefix (wine.inf) lässt sich per LOAD
+   oder Einlesen von `system.reg` übernehmen.
 
 Nicht in die Registry (bleibt Datei): CONFIG.SYS, AUTOEXEC.CMD,
 DOSBOX.INI (je Programm von BOXSHELL in der Box gelesen), AT.LST (eigene
 Liste des Dienstes), PANIC.LOG/DMESG.
 
 ## Offene Fragen
+
+- Unicode innen als UTF-16 (wie NT, Vergleich einfach) oder UTF-8
+  (halber Platz bei ASCII-Namen)?
+- Welche Fassung des Wine-Formats genau (Zeit als Sekunden oder
+  `#time=` FILETIME, wie neuere Wine schreiben) – am aktuellen Wine
+  nachsehen, bevor die Ablage entsteht.
 
 - Eine Instanz mit TRANSACT reihum oder je Kunde ein Thread? (Speicher
   gegen Wartezeit messen, 386 mit 4 MB.)

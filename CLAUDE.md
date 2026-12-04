@@ -2194,8 +2194,11 @@ unlesbare FAT 1), der Rest war schon gelöst oder passte nicht.
 - **Registry als Systemdienst** (Frage des Nutzers, 04.12.2026; Entwurf,
   noch kein Code, Umfang/Version entscheidet der Nutzer):
   `docs/REGISTRY.md` – Dienst `REGSRV.EXE` im Ring 3 über
-  `\PIPE\REGISTRY` wie wineserver, Ablage als Text (REGEDIT4, sicher
-  geschrieben), Kundenbibliothek mit Win32-Namen, `REG.EXE`; CONFIG.SYS
+  `\PIPE\REGISTRY` wie wineserver, Protokoll nach den `Nt*Key`-Aufrufen
+  (damit ntdll von Wine/ReactOS in 7.0 direkt dranhängt; Unicode-Namen,
+  Zeit/Klasse/Verweise je Schlüssel, ohne feste Größe), Ablage als Text
+  im Format von Wine (sicher geschrieben), Kundenbibliothek mit
+  Win32-Namen, `REG.EXE`; CONFIG.SYS
   bleibt fürs Starten; Einzeldateien (Netz, Firewall, Systemsteuerung)
   Schritt für Schritt umstellen.
 
