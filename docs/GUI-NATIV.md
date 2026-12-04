@@ -132,6 +132,44 @@ Striche (bisher lud niemand .ICO).
 Geprüft in QEMU: Start über `GUI`, Neu (Programm), Speichern, Eingabe auf
 fehlendem Programm (Meldung), CMD in eigener Sitzung, Strg+F6, Beenden.
 
+Menüs und Speichern wie der Programm-Manager (Wunsch des Nutzers,
+04.12.2026; Menütexte aus den Ressourcen des PROGMAN.EXE von Windows 3.1
+aus der VM des Nutzers gelesen, Code eigen):
+
+- Datei: Neu, Öffnen (Eingabetaste), **Verschieben (F7) / Kopieren (F8)**
+  eines Programms in eine andere Gruppe (Dialog „Programm verschieben“ mit
+  „Aus Gruppe“ und Klappliste „In Gruppe“), Löschen (Entf), Eigenschaften
+  (Alt+Eingabetaste), Ausführen, „Oberfläche beenden…“.
+- **Optionen**: Automatisch anordnen (unser Raster ordnet immer an – die
+  Einstellung wird nur gespeichert), Symbol nach Programmstart (Rahmen wird
+  nach dem Start eines Programms zum Symbol), Einstellungen beim Beenden
+  speichern.
+- Fenster: Überlappend (Umschalt+F5), Nebeneinander (Umschalt+F4), Symbole
+  anordnen, Gruppenliste. Hilfe: Inhalt/Suchen/Hilfe benutzen/Lernprogramm
+  grau (keine Hilfedateien), Info.
+- **Speichern wie das Original**: Gruppen und Einträge sofort; Lage und
+  Größe der Gruppenfenster, Rahmen (`[Settings] Window=links oben rechts
+  unten Zustand`, 3 = maximiert) und Stapelfolge der Gruppen (`Order=`, von
+  unten nach oben – beim Start in dieser Folge geöffnet) nur beim Beenden mit
+  „Einstellungen beim Beenden speichern“, oder **Umschalt + Datei/Beenden**:
+  speichert, ohne zu beenden. Optionen in `SaveSettings`, `AutoArrange`,
+  `MinOnRun`.
+- Titel, die als ein Wort nicht in die Zelle passen („Systemsteuerung“),
+  werden wie beim Original zweizeilig geteilt; die Markierung deckt beide
+  Zeilen.
+
+Im Kern dazu: Rahmen mit WS_THICKFRAME wie Windows 3.1 – außen schwarz,
+zwei Punkte grau, innen eine zweite schwarze Linie um Titel und
+Arbeitsbereich (vorher fehlte sie, der graue Ziehrand lief ins Systemfeld
+und Menü über; man sah nicht, wo man zum Verkleinern greifen muss), dazu
+die Eckmarken; Systemfeld flach mit schwarz umrandetem Balken wie im
+Original (Pixelvergleich mit einem Bildschirmfoto aus Windows 3.1).
+`GuiIsZoomed` neu in der Bibliothek.
+
+Geprüft in QEMU: Menüs, Häkchen, F7-Dialog mit Gruppenliste, Größe per
+Tastatur, Beenden → `[Settings]` in PROGRAMM.INI, zweiter Start mit der
+gespeicherten Lage.
+
 ## Dateien (WINFILE.EXE)
 
 Vorbild (Auftrag des Nutzers, 02.12.2026: „Nimm die html-Seite und den

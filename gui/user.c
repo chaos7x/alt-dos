@@ -576,6 +576,12 @@ static void nc_paint(struct wnd *w)
             dc_rawfill(dc, r - b, t + 1, r - 1, bt - 1, c);
             if (w->style & WS_THICKFRAME) {    /* Eckmarken            */
                 BYTE f = sc(C_FRAME);
+                /* innere Linie wie Windows 3.1: schwarz, 2 grau, schwarz -
+                   man sieht, wo der Ziehrand endet */
+                dc_rawfill(dc, l + b - 1, t + b - 1, r - b + 1, t + b, f);
+                dc_rawfill(dc, l + b - 1, bt - b, r - b + 1, bt - b + 1, f);
+                dc_rawfill(dc, l + b - 1, t + b - 1, l + b, bt - b + 1, f);
+                dc_rawfill(dc, r - b, t + b - 1, r - b + 1, bt - b + 1, f);
                 dc_rawfill(dc, l, t + CAPH + b - 1, l + b, t + CAPH + b, f);
                 dc_rawfill(dc, r - b, t + CAPH + b - 1, r, t + CAPH + b, f);
                 dc_rawfill(dc, l, bt - CAPH - b, l + b, bt - CAPH - b + 1, f);
@@ -593,9 +599,11 @@ static void nc_paint(struct wnd *w)
         dc_rawfill(dc, cl, ct, cr, cb - 1, bg);
         dc_rawfill(dc, cl, cb - 1, cr, cb, sc(C_FRAME));
         if (w->style & WS_SYSMENU) {           /* Systemfeld: Balken   */
-            ui_bevel(dc, cl, ct, cl + CAPH - 1, cb - 1, 0);
-            dc_rawfill(dc, cl + 4, ct + 8, cl + CAPH - 5, ct + 11, sc(C_SHADOW));
-            dc_rawfill(dc, cl + 3, ct + 7, cl + CAPH - 6, ct + 10, 15);
+            /* wie Windows 3.1: flach, Balken schwarz umrandet mit Schatten */
+            dc_rawfill(dc, cl, ct, cl + CAPH - 1, cb - 1, sc(C_BTN));
+            dc_rawfill(dc, cl + 3, ct + 8, cl + CAPH - 4, ct + 11, sc(C_SHADOW));
+            dc_rawfill(dc, cl + 2, ct + 7, cl + CAPH - 5, ct + 10, 0);
+            dc_rawfill(dc, cl + 3, ct + 8, cl + CAPH - 6, ct + 9, 15);
             dc_rawfill(dc, cl + CAPH - 1, ct, cl + CAPH, cb - 1, sc(C_FRAME));
             cl += CAPH;
         }

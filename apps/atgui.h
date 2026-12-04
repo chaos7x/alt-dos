@@ -368,6 +368,7 @@ BOOL  GuiEnableWindow(HWND h, BOOL on);
 BOOL  GuiIsWindow(HWND h);
 BOOL  GuiIsWindowVisible(HWND h);
 BOOL  GuiIsIconic(HWND h);
+BOOL  GuiIsZoomed(HWND h);
 HWND  GuiGetParent(HWND h);
 HWND  GuiGetDlgItem(HWND h, short id);
 void  GuiSetDlgItemText(HWND h, short id, const char *s);

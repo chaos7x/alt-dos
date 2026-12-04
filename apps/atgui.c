@@ -465,6 +465,7 @@ BOOL GuiEnableWindow(HWND h, BOOL on) { CALL(EnableWindow); gw(h); gw(on); retur
 BOOL GuiIsWindow(HWND h) { CALL(IsWindow); gw(h); return RW(); }
 BOOL GuiIsWindowVisible(HWND h) { CALL(IsWindowVisible); gw(h); return RW(); }
 BOOL GuiIsIconic(HWND h) { CALL(IsIconic); gw(h); return RW(); }
+BOOL GuiIsZoomed(HWND h) { CALL(IsZoomed); gw(h); return RW(); }
 HWND GuiGetParent(HWND h) { CALL(GetParent); gw(h); return RW(); }
 HWND GuiGetDlgItem(HWND h, short id) { CALL(GetDlgItem); gw(h); gw(id); return RW(); }
 void GuiSetDlgItemText(HWND h, short id, const char *s)
