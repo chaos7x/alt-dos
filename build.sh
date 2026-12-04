@@ -88,6 +88,12 @@ nasm -f bin tools/atsys.asm -o $B/atsys.com     # braucht hdboot.bin
 echo "Tastaturbelegungen"
 python3 tools/mkkbl.py $B
 
+# Watcom liest Hex-Escapes beliebig lang: "\x81ber" ist \x81be -> BEh.
+# Hinter \xNN keine weitere Hex-Ziffer (mit " " trennen).
+if grep -rnE '\\x[0-9A-Fa-f]{3}' --include=*.c --include=*.h apps gui kernel drivers net ifs stub atdoscm 2>/dev/null; then
+    echo "build.sh: Hex-Escape mit folgender Hex-Ziffer (s. oben)"; exit 1
+fi
+
 echo "Kernel"
 nasm -f obj kernel/start.asm -o $B/start.o
 KOBJ="$B/start.o"

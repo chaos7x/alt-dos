@@ -575,7 +575,7 @@ void main(void)
             cmd = same(w, "USER") || same(w, "USERS") ? 1 :
                   same(w, "GROUP") ? 2 : same(w, "ACCOUNTS") ? 3 : 0;
             if (!cmd)
-                fail("NET1 USER|GROUP|ACCOUNTS ... /DOMAIN (Aufruf \x81ber NET)", 2);
+                fail("NET1 USER|GROUP|ACCOUNTS ... /DOMAIN (Aufruf \x81" "ber NET)", 2);
         } else if (w[0] == '/') {
             for (k = 1; w[k] && w[k] != ':'; k++)
                 ;

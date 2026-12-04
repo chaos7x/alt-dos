@@ -995,7 +995,7 @@ void main(void)
     GuiAppendMenu(hoptmenu, MF_STRING | (o_save ? MF_CHECKED : 0), ID_SAVE,
                   "&Einstellungen beim Beenden speichern");
     hwinmenu = GuiCreatePopupMenu();
-    GuiAppendMenu(hwinmenu, MF_STRING, ID_UEBER, "\xDCber&lappend\tUmschalt+F5");
+    GuiAppendMenu(hwinmenu, MF_STRING, ID_UEBER, "\xDC" "ber&lappend\tUmschalt+F5");
     GuiAppendMenu(hwinmenu, MF_STRING, ID_NEBEN, "&Nebeneinander\tUmschalt+F4");
     GuiAppendMenu(hwinmenu, MF_STRING, ID_ANORD, "&Symbole anordnen");
     m3 = GuiCreatePopupMenu();                  /* keine Hilfedateien:  */

@@ -14,6 +14,7 @@ struct paintst { HDC hdc; BOOL erase; RECT rc; BOOL res, inc; BYTE rgb[16]; };
 BOOL API RemoveMenu(HMENU h, WORD pos, WORD fl);
 BOOL API AppendMenu(HMENU h, WORD fl, WORD id, LPCSTR s);
 BOOL API BringWindowToTop(HWND h);
+WORD API ArrangeIconicWindows(HWND h);
 BOOL API MoveWindow(HWND h, short x, short y, short cx, short cy, BOOL rep);
 void API OffsetRect(LPRECT r, short x, short y);
 HMENU API GetMenu(HWND h);
@@ -410,6 +411,7 @@ LONG FAR PASCAL mdi_client_proc(HWND h, WORD msg, WORD wp, DWORD lp)
         if (m) mdi_arrange(m, 0);
         return 0;
     case WM_MDIICONARRANGE:
+        ArrangeIconicWindows(h);
         return 0;
     case WM_MDISETMENU: {
         HWND fr = w ? w->parent : 0;

@@ -4142,7 +4142,39 @@ void API SwitchToThisWindow(HWND h, BOOL restore)
 /* Symbolgroesse gibt es noch nicht: Schliessen = Verkleinern bleibt aus */
 void API CloseWindow(HWND h) { (void)h; }
 BOOL API OpenIcon(HWND h) { return ShowWindow(h, 9); }      /* SW_RESTORE */
-WORD API ArrangeIconicWindows(HWND h) { (void)h; return 0; }
+/* Symbole (minimierte Kinder von h, oben: Desktop) unten links in
+   Reihen anordnen wie wnd_state sie vergibt; Ergebnis Hoehe einer Reihe */
+WORD API ArrangeIconicWindows(HWND h)
+{
+    struct wnd *p = h && h != desktop ? wptr(h) : 0;
+    short ox = p ? p->cr.left : 0, oy = p ? p->cr.top : 0;
+    short pw = p ? p->cr.right - p->cr.left : SCR_W;
+    short ph = p ? p->cr.bottom - p->cr.top : SCR_H;
+    short i, k = 0, nx = (pw - 4) / (ICW + 4);
+    int any = 0;
+    if (nx < 1)
+        nx = 1;
+    for (i = 0; i < NWND; i++) {
+        struct wnd *o = &ww[i];
+        short x, y;
+        if (!o->used || !o->visible || !(o->style & WS_MINIMIZE))
+            continue;
+        if (p ? (!(o->style & WS_CHILD) || o->parent != h)
+              : ((o->style & WS_CHILD) || o->internal))
+            continue;
+        x = 4 + (k % nx) * (ICW + 4);
+        y = ph - (k / nx + 1) * (ICH + 4);
+        k++;
+        if (o->wr.left - ox != x || o->wr.top - oy != y) {
+            win_move(o, x, y, ICW, ICH);
+            o->need_ncpaint = 1, o->ncsub = 0, pend_any = 1;
+            any = 1;
+        }
+    }
+    if (any && p)
+        invalidate(p, 0, 1);
+    return k ? ICH + 4 : 0;
+}
 
 /* Mausstelle der letzten Nachricht - hier die aktuelle */
 DWORD API GetMessagePos(void) { return MAKELONG(mpos.x, mpos.y); }

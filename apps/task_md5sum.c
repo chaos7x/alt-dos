@@ -519,7 +519,7 @@ void main(void)
                      "  -c       Summen aus der Liste pr\x81" "fen (auch Listen von Linux)\r\n"
                      "  --quiet  kein OK melden          --status  gar nichts, nur ERRORLEVEL\r\n"
                      "  -w       Zeilen mit falschem Format melden\r\n"
-                     "  --ignore-missing  fehlende Dateien \x81bergehen\r\n"
+                     "  --ignore-missing  fehlende Dateien \x81" "bergehen\r\n"
                      "Ohne Datei oder mit - die Standardeingabe; Platzhalter gehen.\r\n"
                      "Beispiel: " PROG " *.EXE > LISTE.TXT, sp\x84ter " PROG " -c LISTE.TXT\r\n");
             return;

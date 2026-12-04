@@ -23,7 +23,7 @@ void main(void)
         if (w[0] == '/' && w[1] == '?') {
             puts("SHARE ist in AT-DOS eingebaut: Freigabemodi und Sperren macht der Kernel.\r\n"
                  "Diese Datei gibt es nur f\x81r Programme, die SHARE.EXE suchen.\r\n\r\n"
-                 "SHARE [/F:Platz] [/L:Sperren]   (Schalter werden \x81bergangen)\r\n");
+                 "SHARE [/F:Platz] [/L:Sperren]   (Schalter werden \x81" "bergangen)\r\n");
             return;
         }
     }
