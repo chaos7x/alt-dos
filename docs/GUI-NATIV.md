@@ -409,7 +409,7 @@ Doppelklick, Eingabe oder Menü „Einstellungen“ öffnet einen Bereich:
 | Bereich | Wirkung | Ablage |
 |---|---|---|
 | Farben | sechs Schemata, sofort (SetSysColors) | WIN.INI `[colors]` wie Windows 3.1 („R G B“) |
-| Anzeige | Farben und Bildschirmbereich, sofort (ChangeDisplay), siehe unten | SYSTEM.INI `[display]` colors, width, height |
+| Anzeige | Farben und Bildschirmbereich, sofort (ChangeDisplay), siehe unten | SYSTEM.INI `[display]` BitsPerPixel, width, height |
 | Maus | Doppelklickgeschwindigkeit, Tasten tauschen | `[windows]` DoubleClickSpeed, SwapMouseButtons |
 | Tastatur | Verzögerung, Wiederholrate (FAPI KbdRate, gleich zu spüren, Feld zum Probieren) | `[windows]` KeyboardDelay 0–3, KeyboardSpeed 0–31 |
 | Datum/Uhrzeit | DosSetDateTime, Eingabe im Format des Landes | – |
@@ -839,5 +839,46 @@ danach vollständig neu gezeichnet. 86Box 386DX/40 mit 16 MB und ET4000/W32i
 (VBE 1.0 im BIOS, 2 MB, nur Fenster – Banken über 3CDh): Start mit
 800×600×256 aus SYSTEM.INI, im Dialog auf 1024×768 übernommen und
 bestätigt, Eintrag gespeichert; dasselbe mit Cirrus GD5434 ISA (VBE 1.0,
-4 MB). Offen: S3 Trio3D/2X (linearer Bildspeicher) in 86Box, Win16-Programme unter 1024×768,
-High Color (16 Bit je Punkt – heißt eine zweite Zeichenschicht).
+4 MB). Offen: S3 Trio3D/2X (linearer Bildspeicher) in 86Box, Win16-Programme unter 1024×768.
+
+### High Color (04.12.2026)
+
+Wunsch des Nutzers (Bild „Windows 2000 Anzeigeeinstellungen“, „Ja“ zu
+High Color): Farbliste 16 Farben / 256 Farben / High Color (16 Bit), dazu
+wie bei Windows 2000 „Bildschirm: Standardbildschirm an VESA x.y (n KB)“
+und „Erweitert…“ (Grafikkarte, alle VESA-Modi mit Bit, Palette/direkt,
+linear/Fenster). Ablage jetzt `BitsPerPixel` = 4/8/16 (`colors` = 16/256
+der ersten Fassung wird weiter gelesen); `ChangeDisplay` nimmt Bit je
+Punkt (4/8/16).
+
+GUI.EXE (gdi.c): jeder Punktwert ist innen ein Wort (`PIX`): bei 16 und
+256 Farben wie bisher die Palettennummer, bei High Color RGB 5-6-5 (bzw.
+5-5-5, `f555`). Nach außen (gfx_fill, dc_rawfill, dc_rawtext, dc_ptext,
+gfx_text, rgb2c – die Aufrufer in user.c, menu.c, dlg.c … geben feste
+Nummern) bleiben es Nummern, `XC()` setzt sie über `pal565` um. Farben aus
+DCs (Stift, Pinsel, Text, Hintergrund) über `rp()`: High Color genau,
+sonst nächste Palettenfarbe. Schattenbild mit 2 Byte je Punkt (`bpx`,
+`rowb`, Segmente zu 64/32/16 Zeilen, bis 64 Segmente: 1280×1024 = 2,5 MB),
+Bitmaps mit `np` = 16 (2 Byte je Punkt), alle 256-Farben-Pfade haben
+einen 16-Bit-Zwilling (span, glyph, bits_draw, fast_row, StretchBlt-
+Weg, rowget/rowput, DIBs: 24-Bit-DIBs und DIB-Farbtabellen kommen genau
+an, `dmap16`), Umkehren = NOT, einfarbige Ziele über `pmono` (Helligkeit).
+Bitmaps aus einem anderen Modus (nach einem Wechsel zur Laufzeit) setzt
+der allgemeine Weg um (`px_conv`). GetDeviceCaps: BITSPIXEL 16, NUMCOLORS
+-1 wie Windows.
+
+Kernel (vesa.c): ab VBE 1.2 meldet die Modusbeschreibung die Feldgrößen –
+ein „16-Bit“-Modus mit 5 Bit Grün kommt als 15 Bit an. Befund in 86Box:
+die ET4000/W32i (Tseng-BIOS, VBE 1.2, ATT-DAC) hat je Auflösung zwei
+„16-Bit“-Modi, 5-5-5 und 5-6-5; die Oberfläche nahm vorher den ersten
+(Desktop dunkelblau statt türkis). Die Oberfläche nimmt 16 Bit (5-6-5)
+zuerst, sonst 15 Bit (5-5-5); hat ein BIOS unter VBE 1.2 gar keinen
+15-Bit-Modus, gilt sein „16 Bit“ als 5-5-5.
+
+Geprüft: QEMU (VBE 3.0) Start in 800×600 High Color, im Dialog 640×480×16 ->
+High Color übernommen und bestätigt, „Erweitert…“, Solitär aus Windows 3.1
+in High Color 800×600 (Karten, Rückseite, BitBlt); 16 und 256 Farben
+danach unverändert. 86Box 386DX/40 16 MB: Cirrus GD5434 (VBE 1.0, 5-6-5)
+und ET4000/W32i (VBE 1.2) je 800×600 High Color mit richtigen Farben.
+Nebenbei gesehen (älter, auch mit 16 Farben): Solitär zeichnet die roten
+Karo-/Herz-Symbole der Zahlkarten schwarz.

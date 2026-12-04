@@ -208,7 +208,8 @@ extern short scr_w, scr_h;
 #define SCR_WMAX 1280                   /* groesste Breite (Puffer)     */
 #define SCR_HMAX 1024
 int  gdi_init(void);
-int  gdi_mode(WORD colors, WORD w, WORD h);   /* Anzeige wechseln */
+short API GetDeviceCaps(HDC h, short i);
+int  gdi_mode(WORD bits, WORD w, WORD h);     /* Anzeige wechseln (4/8/16 Bit) */
 void gdi_done(void);
 void gdi_flush(void);                            /* Schatten -> Karte  */
 void gdi_cursor(short x, short y);

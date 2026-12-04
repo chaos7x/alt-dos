@@ -168,6 +168,8 @@ static int vbe_mode(unsigned m, struct fapi_vesamode __far *o)
     if (!o->pitch)
         o->pitch = rd16(RM_BUF + 0x200 + 16);
     o->bpp = bpp;
+    if (bpp == 16 && vb_ver >= 0x102 && rd8(RM_BUF + 0x200 + 33) == 5)
+        o->bpp = 15;                            /* Gruen 5 Bit: 5-5-5    */
     o->model = model;
     return 1;
 }

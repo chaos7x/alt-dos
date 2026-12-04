@@ -2696,15 +2696,16 @@ void API SetSysColors(short n, const short FAR *idx, const DWORD FAR *val)
     expose(&all);
 }
 /* Systemsteuerung "Anzeige": Aufloesung/Farben zur Laufzeit (wie
-   ChangeDisplaySettings bei Windows 95, ohne Neustart). Maximierte Fenster
+   ChangeDisplaySettings bei Windows 95, ohne Neustart); bits = Bit je
+   Punkt: 4 (16 Farben), 8 (256), 16 (High Color). Maximierte Fenster
    fuellen danach den neuen Bildschirm, Fenster und Symbole ausserhalb
    ruecken herein, alle bekommen WM_DISPLAYCHANGE (007Eh) und werden neu
    gezeichnet. 0 = eingestellt, 1 = ging nicht (alter Modus), -1 = Fehler */
-short API ChangeDisplay(WORD colors, WORD cx, WORD cy)
+short API ChangeDisplay(WORD bits, WORD cx, WORD cy)
 {
     short i, oh = SCR_H, r;
     RECT all;
-    r = (short)gdi_mode(colors, cx, cy);
+    r = (short)gdi_mode(bits, cx, cy);
     for (i = 0; i < NWND; i++) {
         struct wnd *w = &ww[i];
         if (!w->used || (w->style & WS_CHILD))
@@ -2728,7 +2729,7 @@ short API ChangeDisplay(WORD colors, WORD cx, WORD cy)
             win_move(w, x, y, w->wr.right - w->wr.left, w->wr.bottom - w->wr.top);
         }
         w->need_ncpaint = 1, w->ncsub = 0, pend_any = 1;
-        post_msg(HW(i), 0x007E, r == 0 && colors == 256 ? 8 : 4,
+        post_msg(HW(i), 0x007E, GetDeviceCaps(0, 12) * GetDeviceCaps(0, 14),
                  ((DWORD)(WORD)SCR_H << 16) | (WORD)SCR_W);
     }
     win_gen++;

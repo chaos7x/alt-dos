@@ -215,10 +215,11 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   CONFIG.SYS), Klang (Lautstärke, Warnton), Schriftarten (TrueType in
   `\DOS\FONTS`, Core Fonts laden); Ablage in WIN.INI mit den Schlüsseln von
   Windows 3.1, die GUI übernimmt sie beim Start; Anzeige (6.6) wie
-  „Eigenschaften von Anzeige“ bei Windows 98: Farben (16/256) und
-  Bildschirmbereich (640×480 bis 1280×1024, was die Karte über VESA
-  meldet) mit Bild des Bildschirms, Umstellen sofort ohne Neustart, 15 s
-  zum Bestätigen, sonst zurück; Ablage in SYSTEM.INI `[display]`
+  „Eigenschaften von Anzeige“ bei Windows 98/2000: Farben (16, 256, High
+  Color mit 16 Bit je Punkt) und Bildschirmbereich (640×480 bis
+  1280×1024, was die Karte über VESA meldet) mit Bild des Bildschirms,
+  „Erweitert…“ mit allen Modi der Karte, Umstellen sofort ohne Neustart,
+  15 s zum Bestätigen, sonst zurück; Ablage in SYSTEM.INI `[display]`
 - IFS-Schicht; FAT12 und FAT16 stecken wie bei OS/2 fest im Kernel, mit
   Unterverzeichnissen, Partitionstabelle und 32-Bit-Sektornummern
 - Schreiben auf FAT12/16 (Diskette, IDE, SCSI): anlegen, schreiben,
@@ -1492,7 +1493,7 @@ selbst nur 8.3 kennt.
 | 79 | Aud*            | Ton (FAPI_AUDIO), BX = Unterfunktion: AudOpen (CX = struct fapi_audfmt: Rate, Kanäle, Bits; Bits | `AUD_SMALL` = kurzer Puffer, Abschnitte ~1/32 s statt 4 KB, `AUD_NOWAIT` = AudWrite wartet nie, was nicht passt, fällt weg – für DOS-Boxen), AudWrite (CX = Puffer, DX = Länge, wartet auf Platz), AudDrain, AudClose, AudMixer (CX = Regler, DX = 0–100 oder FFFFh), AudInfo (Name der Karte), AudCaps, FmOpen/FmWrite (OPL-Register direkt)/FmClose, MidiOpen/MidiWrite (rohe MIDI-Bytes)/MidiClose, AweCmd (AUD_AWE, CX = struct fapi_awecmd: SoundFont-Bank laden – Info, Zonen, Presets, Samples). Zu hören ist das Programm der Vordergrund-Sitzung, sonst das zuletzt geöffnete; die anderen laufen stumm im Echtzeittempo weiter |
 | 80 | DosQTicks       | → Systemtakt (100 Hz), untere 16 Bit – Zeitmessung für Spieler und Spiele |
 | 81 | DosBusInfo      | BX = 0 PCI-Gerät / 1 Belegungsliste / 2 ISA-PnP-Gerät, CX = Nummer, DX = struct fapi_pcidev, fapi_res bzw. fapi_pnpdev → 0, FAPI_ERROR am Ende (MSD) |
-| 83 | VioVesa         | BX = 0 (`VESA_MODE`): CX = n → n-ter brauchbare VESA-Modus mit linearem Bildspeicher (8/15/16/24/32 Bit, bis 3,4 MB Bild) oder bei VBE 1.2 mit 64-KB-Fenster (ohne 24 Bit; `model` Bit 7 = `VESA_BANKED`) in `struct fapi_vesamode` bei DX (Nummer, Breite, Höhe, Byte je Zeile, Bit, Farbmodell, Bildspeicher der Karte, VBE-Version), Fehler hinter dem letzten; BX = 1 (`VESA_SET`): CX = Modusnummer einstellen (DX wie oben). Danach VioGetPhysBuf = 64-KB-Fenster aufs Bild, VioSetPlane(n) = n-ter 64-KB-Abschnitt, VioSetPal für 8 Bit, VioSetGfx(0) = zurück auf Text. Sitzungswechsel sichert das Bild, im Hintergrund zeichnet das Programm in den Puffer; BX = 2 (`VESA_SETNS`, 6.6): wie VESA_SET ohne Sicherung (kein Puffer fürs ganze Bild) – hinten scheitert VioSetPlane, das erste danach liefert 1 = alles neu zeichnen (die GUI) |
+| 83 | VioVesa         | BX = 0 (`VESA_MODE`): CX = n → n-ter brauchbare VESA-Modus mit linearem Bildspeicher (8/15/16/24/32 Bit, bis 3,4 MB Bild) oder bei VBE 1.2 mit 64-KB-Fenster (ohne 24 Bit; `model` Bit 7 = `VESA_BANKED`; ab 6.6 meldet ein „16-Bit“-Modus mit 5 Bit Grün als 15) in `struct fapi_vesamode` bei DX (Nummer, Breite, Höhe, Byte je Zeile, Bit, Farbmodell, Bildspeicher der Karte, VBE-Version), Fehler hinter dem letzten; BX = 1 (`VESA_SET`): CX = Modusnummer einstellen (DX wie oben). Danach VioGetPhysBuf = 64-KB-Fenster aufs Bild, VioSetPlane(n) = n-ter 64-KB-Abschnitt, VioSetPal für 8 Bit, VioSetGfx(0) = zurück auf Text. Sitzungswechsel sichert das Bild, im Hintergrund zeichnet das Programm in den Puffer; BX = 2 (`VESA_SETNS`, 6.6): wie VESA_SET ohne Sicherung (kein Puffer fürs ganze Bild) – hinten scheitert VioSetPlane, das erste danach liefert 1 = alles neu zeichnen (die GUI) |
 | 82 | DosNewSize      | BX = Handle (schreibend), CX = Zeiger auf neue Größe (4 Byte) → 0: kürzen oder mit Nullen verlängern (wie OS/2) |
 | 85 | –               | in 6.0 frei (in 5.1/5.2 DosRBox, Kompatibilitätsbox) |
 | 86 | DosGetCp / DosSetCp / DosCpList | BX = 0: aktive Codepage → AX; BX = FFFFh, CX = Platz: vorbereitete Codepage aus `CODEPAGE=` (0 = Ende); sonst BX = Codepage einschalten (437 immer, sonst nur vorbereitete; lädt den Zeichensatz, Dateinamen folgen) → 0 / FAPI_ERROR |
