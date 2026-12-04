@@ -116,6 +116,7 @@ struct wtask {
     DWORD s_lp, s_res;
     BYTE  wait_reply;
     char  name[9];
+    BYTE  show0;                /* WinExec-Anzeige + 1 fuers erste Hauptfenster (FX) */
 };
 #define WT_RUN  1               /* bereit                             */
 #define WT_DEAD 2
@@ -128,7 +129,10 @@ extern int  cur_task;           /* -1 = GUI selbst (Hauptschleife)    */
 extern WORD main_ss, main_sp;
 void task_yield_to_main(void);  /* aus einem Task zur Hauptschleife   */
 void task_run(int t);           /* aus der Hauptschleife in Task t    */
-int  task_start(LPCSTR path, LPCSTR args, WORD show);   /* -> 0 ok */
+extern BYTE fx_wait;           /* WinExec wartet auf das erste Fenster (FX) */
+extern BYTE fx_show;           /* WinExec: Anzeige + 1 fuer das naechste FX-Programm */
+int  task_start(LPCSTR path, LPCSTR args, WORD show);
+void user_mod_free(WORD hinst);                 /* Klassen eines Moduls weg */   /* -> 0 ok */
 int  start_search(LPCSTR name, LPCSTR args, WORD show); /* Windows-Verz., Aufrufer, PATH */
 void task_exit(int t, WORD code);
 void task_reap(int t);
@@ -183,6 +187,7 @@ extern WORD tr_ring[128], tr_pos, tr_dseg;
 #define TR_ID(m, o)     (((WORD)(m) << 11) | ((o) & 0x7FF))
 extern char tr_dlls[40];
 #define TR_SHOW(v)      ((v) >= 0xF000u ? (v) : (((v) >> 11) & 15) << 12 | ((v) & 0x7FF))
+void  tr_tasks(void);                             /* F12: offene Aufrufe je Task */
 void  tr_dump(const char *why);                   /* Aufrufspur ins GUI.LOG */
 int   exp_builtin(LPCSTR mod);                    /* 1.. oder 0 */
 void FAR *exp_ord(WORD i, WORD ord, WORD FAR *isconst);
@@ -333,6 +338,8 @@ LONG FAR PASCAL button_proc(HWND h, WORD msg, WORD wp, DWORD lp);
 LONG FAR PASCAL static_proc(HWND h, WORD msg, WORD wp, DWORD lp);
 LONG FAR PASCAL dlg_proc(HWND h, WORD msg, WORD wp, DWORD lp);
 LONG FAR PASCAL listbox_proc(HWND h, WORD msg, WORD wp, DWORD lp);
+LONG FAR PASCAL ddeprog_proc(HWND h, WORD msg, WORD wp, DWORD lp);  /* ddeprog.c */
+void ddeprog_initiate(HWND client, DWORD lp);
 LONG FAR PASCAL combo_proc(HWND h, WORD msg, WORD wp, DWORD lp);
 void  ui_bevel(HDC dc, short l, short t, short r, short b, int down);
 HBITMAP sys_bitmap(WORD id);

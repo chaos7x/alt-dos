@@ -1685,3 +1685,43 @@ Vor Stufe 0 klären, noch nicht entschieden:
   einfarbig nur bei Farbtabelle genau Schwarz, dann Weiß (`dib_bw`),
   sonst eine farbige Bitmap. In QEMU geprüft (16 und 256 Farben, High
   Color; 04.12.2026).
+
+### Setup von Excel 5 / Office 4.3 (04.12.2026, Frage des Nutzers)
+
+Das Setup der Disketten (ACME, Excel 5.0a deutsch; Office 4.3 benutzt
+dasselbe) läuft unter GUI.EXE bis zum Kopieren. In QEMU geprüft mit einem
+Testaufbau `C:\XLS\DISK1..DISK10` (Setup erwartet weitere Disketten als
+`..\diskN` neben der ersten, sonst Diskettenwechsel; nur im Scratchpad).
+Behoben auf dem Weg:
+
+- `GetModuleUsage` nimmt wie Windows auch eine hInstance; `WinExec` gibt die
+  hInstance der neuen Task zurück (vorher fest 33). Das Startprogramm
+  SETUP.EXE wartet so auf ACMSETUP – vorher hielt es das Setup für beendet
+  und löschte dessen Hilfsverzeichnis.
+- `RegisterClass`: Klassen eines entladenen Moduls werden mit dem Modul
+  abgemeldet (`user_mod_free`) – Setup lädt EXCEL_BB.DLL zweimal.
+- `GetModuleHandle` nimmt Dateinamen (Pfad bzw. Grundname).
+- Dialoge: `WM_CTLCOLOR` (und WM_COMPAREITEM/VKEYTOITEM/CHARTOITEM/
+  QUERYDRAGICON) gibt den Wert der Dialogprozedur direkt zurück, STATIC
+  fragt das Elternfenster nach Farben (CTLCOLOR_STATIC) – Setup-Dialoge
+  grau statt weiß.
+- Win16-Tasks bekommen die Umgebung der GUI (PATH, COMSPEC, TEMP) im PSP,
+  `GetDOSEnvironment` liefert sie (vorher leer).
+- SHARE: INT 2Fh AX=1000h meldet „geladen“; neu `\DOS\SHARE.EXE` (nur
+  Meldung, die Freigabemodi macht der Kernel) – Setup sucht die Datei im
+  PATH, um sie in die AUTOEXEC.BAT einzutragen, und bricht sonst ab.
+- `WinExec` eines FX-Programms wartet (höchstens 5 s), bis es sein erstes
+  Fenster zeigt, und gibt ihm den Anzeigewert mit (wie nCmdShow) – sonst
+  verdeckte die später erscheinende Shell den nächsten Dialog.
+- `SendMessage(HWND_BROADCAST)` gibt es jetzt; dazu ein DDE-Server
+  „PROGMAN“ in GUI.EXE (`gui/ddeprog.c`): CreateGroup, ShowGroup,
+  AddItem, ReplaceItem, DeleteItem, DeleteGroup und die Gruppenliste per
+  WM_DDE_REQUEST. Die Befehle ändern PROGRAMM.INI der Shell, die laufende
+  Shell liest mit `PM_RELOAD` (0450h) neu ein.
+- Spur: F12 zeigt je Task die offenen Aufrufe (Schattenstapel mit
+  Kennung), `OpenFile` und unbekannte Interrupts stehen mit Namen bzw. AX
+  im GUI.LOG.
+
+Offen: Enter im Willkommensdialog, Symbol in den Setup-Meldungen (statt
+Ausrufezeichen ein Fenster), Abschluss der Installation (Gruppe in der
+Shell, Excel danach starten) – in Arbeit.

@@ -104,6 +104,9 @@ void task_exit(int t, WORD code)
 }
 
 /* ---- Start eines Programms ------------------------------------------ */
+extern char fbuf[260];
+WORD ts_hinst;                          /* hInstance der zuletzt gestarteten Task (WinExec) */
+
 int task_start(LPCSTR path, LPCSTR args, WORD show)
 {
     int t, m;
@@ -129,6 +132,7 @@ int task_start(LPCSTR path, LPCSTR args, WORD show)
     fstrncpy(wt[t].name, w->name, 9);
     ds = w->seg[w->autodata - 1].sel;
     wt[t].hinst = ds;
+    ts_hinst = ds;
     /* PSP: 256 Byte, Befehlszeile bei 80h (Laenge, Text, CR, 0) */
     wt[t].psp = seg_new(256);
     psp = MKFP(wt[t].psp, 0);
@@ -147,16 +151,33 @@ int task_start(LPCSTR path, LPCSTR args, WORD show)
         psp[0x80] = 0;
         psp[0x81] = 0;
     }
-    /* Umgebung wie DOS: leer (0 0), Zaehler 1, Programmpfad. Die
+    /* Umgebung wie DOS: die Eintraege der Umgebung von GUI.EXE (PATH,
+       COMSPEC, TEMP ... - vorher leer: das Setup von Office 4.3/Excel 5
+       sucht SHARE.EXE im PATH), 0, Zaehler 1, Programmpfad. Die
        Startroutinen der C-Laufzeit durchsuchen PSP:2Ch - ein Selektor 0
        gibt dort #GP (QEMU laesst es durch, 86Box und echte CPUs nicht). */
     n = fstrlen(w->path);
-    wt[t].env = seg_new(n + 16);
+    wt[t].env = seg_new(FAPI_ENVSIZE + n + 16);
     if (wt[t].env) {
+        char *eb = fbuf;                        /* DGROUP ist voll      */
         char FAR *e = MKFP(wt[t].env, 0);
-        e[0] = 0; e[1] = 0; e[2] = 1; e[3] = 0;
-        fmemcpy(e + 4, w->path, n);
-        e[4 + n] = 0;
+        WORD o = 0, i, l;
+        for (i = 0; i < 64; i++) {
+            l = DosEnvEntry(i, eb, sizeof(fbuf));
+            if (FAPI_FAILED(l) || !eb[0])
+                break;
+            l = fstrlen(eb);
+            if (o + l + 2 > FAPI_ENVSIZE)
+                break;
+            fmemcpy(e + o, eb, l + 1);
+            o += l + 1;
+        }
+        if (!o)
+            e[o++] = 0;                         /* leer: zwei Nullen    */
+        e[o++] = 0;
+        e[o++] = 1; e[o++] = 0;
+        fmemcpy(e + o, w->path, n);
+        e[o + n] = 0;
         *(WORD FAR *)(psp + 0x2C) = wt[t].env;
     }
     wt[t].dta_s = wt[t].psp;
@@ -494,7 +515,34 @@ WORD API GetModuleHandle(LPCSTR name)
         if (wm[m].used && !fstricmp(wm[m].name, name))
             return m + 1;
     m = exp_builtin(name);
-    return m ? 0x100 + m - 1 : 0;
+    if (m)
+        return 0x100 + m - 1;
+    {   /* wie Windows (Regeln nachgelesen in Wine GetModuleHandle16): auch
+           ein Dateiname geht - voller Pfad gegen den Pfad des Moduls, sonst
+           der Grundname (ohne Pfad und Endung) gegen den Modulnamen. Das
+           SETUP von Office 4.3/Excel 5 wartet so auf ACMSETUP.EXE; mit 0
+           hielt es das Setup fuer beendet und loeschte dessen Dateien. */
+        static char bn[9];
+        LPCSTR p = name, q;
+        WORD k = 0;
+        for (q = name; *q; q++)
+            if (*q == '\\' || *q == '/' || *q == ':')
+                p = q + 1;
+        for (m = 0; m < NMOD; m++)
+            if (wm[m].used && p != name && !fstricmp(wm[m].path, name))
+                return m + 1;
+        while (p[k] && p[k] != '.' && k < 8) {
+            bn[k] = p[k];
+            k++;
+        }
+        bn[k] = 0;
+        if (k && (p != name || p[k] == '.'))
+            for (m = 0; m < NMOD; m++)
+                if (wm[m].used && !fstricmp(wm[m].name, bn))
+                    return m + 1;
+    }
+    if (w16_trace) glogs("GetModuleHandle 0: ", name);
+    return 0;
 }
 
 void API OutputDebugString(LPCSTR s) { glogs("Debug: ", s); }
@@ -555,7 +603,14 @@ DWORD API SizeofResource(WORD hinst, WORD hr)
 BOOL API FreeResource(WORD h) { if (h) seg_del(h); return 0; }
 WORD API LocalShrink(WORD seg, WORD n) { (void)seg; return n ? n : 0x1000; }
 
-short API GetModuleUsage(WORD h) { return h && h <= NMOD ? wm[h - 1].refs : 0; }
+/* wie Windows (GetExePtr): Modul-Handle oder hInstance einer Task/DLL -
+   das Setup von Office 4.3/Excel 5 fragt mit der hInstance aus WinExec,
+   ob ACMSETUP noch laeuft; mit 0 loeschte es dessen Dateien sofort */
+short API GetModuleUsage(WORD h)
+{
+    int m = mod_of_inst(h);
+    return m >= 0 && m < NMOD && wm[m].used ? wm[m].refs : 0;
+}
 
 WORD API GetCurrentTask(void) { return cur_task + 1; }
 BOOL API Yield(void)
@@ -801,9 +856,13 @@ BOOL API LocalInit(WORD seg, WORD start, WORD end)
 
 DWORD API MakeProcInstance(DWORD fn, WORD hinst) { (void)hinst; return fn; }
 void API FreeProcInstance(DWORD fn) { (void)fn; }
+/* wie Windows: die Umgebung der laufenden Task (PSP:2Ch) - vorher immer
+   leer; das Setup von Office 4.3/Excel 5 sucht so SHARE.EXE im PATH */
 DWORD API GetDOSEnvironment(void)
 {
     static WORD envsel;
+    if (cur_task >= 0 && wt[cur_task].env)
+        return MAKELONG(0, wt[cur_task].env);
     if (!envsel && (envsel = seg_new(16)) != 0)
         fmemset(MKFP(envsel, 0), 0, 16);
     return MAKELONG(0, envsel);
@@ -1069,6 +1128,7 @@ WORD API OpenFile(LPCSTR name, BYTE FAR *of, WORD st)
         if (FAPI_FAILED(h) && !(st & 0x8000) && path_find(name, p, 128))
             h = f_open(p, st & 3);
     }
+    if (w16_trace == 2) { glogs("OpenFile ", name); glogs(" -> ", FAPI_FAILED(h) ? "fehlt" : p); }
     if (FAPI_FAILED(h)) {
         *(WORD FAR *)(of + 2) = derr(h) == 5 ? 5 : 2;
         return 0xFFFF;
@@ -1250,6 +1310,10 @@ static void dos_int1(void FAR *rv)
             r->ax &= 0xFF00;
             return;
         }
+        if (r->n == 0x2F && r->ax == 0x1000) {  /* SHARE geladen? ja: die */
+            r->ax |= 0x00FF;                    /* Freigabemodi macht der  */
+            return;                             /* Kernel (Setup von Excel 5/Office 4.3 bricht sonst ab) */
+        }
         if (r->n == 0x2F && (r->ax == 0x1500 || r->ax == 0x150B)) {
             /* MSCDEX: CD-Laufwerke sind die mit 2048-Byte-Bloecken */
             static struct fapi_fsinfo fi;
@@ -1277,7 +1341,7 @@ static void dos_int1(void FAR *rv)
             r->fl |= 1;                         /* Flags bleiben (gcrt.asm) */
             return;
         }
-        glogn("INT ", r->n);
+        glogn("INT ", r->n); glogn(" AX ", r->ax);
         return;                                 /* unbekannt: nichts   */
     }
     if (w16_trace == 2) {                       /* GUITRACE=2: jeder Aufruf */
@@ -1763,9 +1827,28 @@ WORD API WinExec(LPCSTR cmd, WORD show)
        auf dem 386) */
     if (!fstrchr_s(we_path, '\\') && !fstrchr_s(we_path, ':'))
         path_find(we_path, we_path, sizeof(we_path));
-    if (fx_kind(we_path) > 0 ? !fx_start(we_path, a) :
-        (!task_start(we_path, a, show) || !fx_start(we_path, a)))
+    /* wie Windows: Erfolg = hInstance der neuen Task (> 32) - das Setup
+       von Office 4.3/Excel 5 wartet mit GetModuleUsage darauf (vorher fest
+       33: es hielt ACMSETUP fuer beendet und loeschte dessen Dateien);
+       FX-Programme haben keine hInstance, dort weiter 33 */
+    if (fx_kind(we_path) <= 0 && !task_start(we_path, a, show))
+        return ts_hinst > 32 ? ts_hinst : 33;
+    fx_show = (BYTE)(show + 1);                 /* wie nCmdShow (gsrv.c) */
+    if (!fx_start(we_path, a)) {
+        /* wie Windows: ein mit WinExec gestartetes Programm laeuft, bis
+           es sein Fenster zeigt, dann kehrt WinExec zurueck - sonst
+           erschien die Shell (FX, nebenlaeufig) erst nach dem naechsten
+           Dialog des Aufrufers und verdeckte ihn (Setup von Office 4.3/
+           Excel 5). Hoechstens 5 s. */
+        if (cur_task >= 0) {
+            WORD t0 = (WORD)DosQTicks();
+            fx_wait = 1;
+            while (fx_wait && (WORD)((WORD)DosQTicks() - t0) < 500)
+                task_yield_to_main();
+            fx_wait = 0;
+        }
         return 33;
+    }
     glogs("WinExec gescheitert: ", we_path);
     return 2;
 }

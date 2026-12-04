@@ -310,6 +310,13 @@ static LONG dlg_core(HWND h, WORD m, WORD wp, DWORD lp)
         return 0;
     if (d && m != WM_DESTROY) {
         r = call_dlgproc(d, m, wp, lp);
+        /* wie Windows: bei diesen Nachrichten gilt der Rueckgabewert der
+           Dialogprozedur selbst, nicht DWL_MSGRESULT - WM_CTLCOLOR (Pinsel),
+           WM_COMPAREITEM, WM_VKEYTOITEM, WM_CHARTOITEM, WM_QUERYDRAGICON
+           (vorher kam bei WM_CTLCOLOR 0 zurueck: Dialoge, die ihren Grund
+           grau faerben - Setup von Office -, blieben weiss) */
+        if (r && (m == 0x0019 || m == 0x0039 || m == 0x002E || m == 0x002F || m == 0x0037))
+            return r;
         if (r && m != WM_PAINT && m != WM_ERASEBKGND)
             return m == WM_INITDIALOG || m == WM_GETDLGCODE ? r : *(LONG *)w->extra;
         if (r && m == WM_ERASEBKGND)
@@ -539,12 +546,14 @@ short dlg_run(HWND h, HWND owner)
     return r;
 }
 
+DWORD API GetTextColor(HDC h);
 short API DialogBoxParam(WORD hinst, LPCSTR name, HWND owner, DWORD proc, DWORD param)
 {
     WORD sel = load_tpl(hinst, name);
     HWND h;
     if (!sel) {
         glogs("Dialog fehlt: ", SELOF(name) ? name : "(Zahl)");
+        glogn(" Nr ", OFFOF(name)); glogn(" hinst ", hinst); glogn(" mod ", (WORD)mod_of_inst(hinst)); glogn(" task ", (WORD)task_of_inst(hinst)); glogn(" find ", (WORD)w16_res_find(mod_of_inst(hinst), MKFP(0, 5), name));
         return -1;
     }
     h = dlg_from(hinst, MKFP(sel, 0), owner, proc, param, 0);
@@ -888,6 +897,15 @@ LONG FAR PASCAL static_proc(HWND h, WORD m, WORD wp, DWORD lp)
         short l = w->cr.left, t = w->cr.top, r = w->cr.right, b = w->cr.bottom;
         WORD ss = (WORD)(w->style & 0x1F);
         BYTE fg = w->enabled ? 0 : 8;
+        HBRUSH cb = 0;
+        if (w->parent && ss != 0x0A && (ss < 4 || ss > 9)) {
+            /* wie Windows: Farben beim Elternfenster erfragen
+               (WM_CTLCOLOR, CTLCOLOR_STATIC); DefWindowProc gibt Weiss
+               und Schwarz wie bisher */
+            cb = (HBRUSH)send_msg(w->parent, 0x0019, (WORD)dc, MAKELONG(h, 6));
+            if (cb && w->enabled)
+                fg = rgb2c(GetTextColor(dc));
+        }
         if (ss == 0x0A) {                       /* SS_USERITEM: zeichnet */
             ;                                   /* das Elternfenster     */
         } else if (ss >= 4 && ss <= 9) {        /* Rechtecke/Rahmen      */
@@ -898,7 +916,12 @@ LONG FAR PASCAL static_proc(HWND h, WORD m, WORD wp, DWORD lp)
             LPCSTR s = w_text(w);
             short y = t, maxw = r - l;
             BYTE one = (b - t) < 2 * FONT_H;    /* eine Zeile: nicht umbrechen */
-            dc_rawfill(dc, l, t, r, b, 15);
+            if (cb) {
+                RECT rc;
+                GetClientRect(h, &rc);
+                FillRect(dc, &rc, cb);
+            } else
+                dc_rawfill(dc, l, t, r, b, 15);
             {                                   /* erstes Wort (bei einer Zeile: */
                 static char wb[96];             /* die Zeile) passt nicht: eng  */
                 short k;

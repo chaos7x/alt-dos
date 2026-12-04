@@ -585,7 +585,7 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   [/F] [/T] Muster` wie Windows (PATH, .COM/.EXE/.CMD/.BAT; `which` in
   LINUX.MAC), `DU [-s] [-a] [-h] [-c]`, `DF [-h] [-T]`, `TOUCH [-c] [-d
   Datum Zeit] [-r Bezug]`, `TEE [-a]`, `XARGS [-n] [-I {}] [-t] [-r]`,
-  `SEQ [-w] [-s]`, `SLEEP 1.5`/`2m`, `TIMEOUT /T s [/NOBREAK]` wie
+  `SEQ [-w] [-s]`, `SLEEP 1.5`/`2m`, `SHARE` (nur Meldung: Freigabemodi macht der Kernel; für Setup-Programme, die SHARE.EXE suchen), `TIMEOUT /T s [/NOBREAK]` wie
   Windows, `UPTIME [-p] [-s]` (Last aus der Rechenzeit), `FREE [-m|-h]`,
   `UNAME [-a]`, `BASE64 [-d] [-w]`, `SHA256SUM` (wie MD5SUM/SHA1SUM, mit
   `-c`), `SED` (Teilmenge von GNU sed: s mit g/p/I/n, y, d, p, q, =, a,

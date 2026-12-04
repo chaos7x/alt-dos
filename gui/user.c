@@ -1901,6 +1901,7 @@ static void key_event(WORD k)
     }
     if (w16_trace && scn == 0x58) {             /* F12: Spur ins GUI.LOG */
         tr_dump("Aufrufspur (F12):");
+        tr_tasks();
         return;
     }
     if (w16_trace && scn == 0x57) {             /* F11: Vollspur an/aus  */
@@ -2104,6 +2105,10 @@ WORD API RegisterClass(void FAR *wcp)
        (Vertreter, gsrv.c): deren Klassen gehoeren ihrer Instanz wie die
        lokalen Klassen von Windows */
     for (i = 0; i < NCLS; i++)
+        if (cl[i].used && !cl[i].internal && !fstricmp(cl[i].name, nm) &&
+            cl[i].hinst > NMOD && mod_of_inst(cl[i].hinst) < 0 && !px_is_inst(cl[i].hinst))
+            cl[i].used = 0;                     /* Besitzer ist weg       */
+    for (i = 0; i < NCLS; i++)
         if (cl[i].used && !fstricmp(cl[i].name, nm) &&
             (cl[i].hinst == *(WORD FAR *)(p + 10) ||
              !(px_is_inst(cl[i].hinst) || px_is_inst(*(WORD FAR *)(p + 10)))))
@@ -2127,6 +2132,17 @@ WORD API RegisterClass(void FAR *wcp)
     fstrncpy(cl[i].name, nm, sizeof(cl[i].name));
     return 0xC000 + i;
 }
+/* Modul wird entladen (w16_free): wie Windows seine Klassen abmelden -
+   Setup von Office 4.3/Excel 5 laedt EXCEL_BB.DLL zweimal, beim zweiten
+   Mal scheiterte RegisterClass in LibEntry ("Ungueltiger DLL-Datenwert") */
+void user_mod_free(WORD hinst)
+{
+    short i;
+    for (i = 0; i < NCLS; i++)
+        if (cl[i].used && !cl[i].internal && cl[i].hinst == hinst)
+            cl[i].used = 0;
+}
+
 BOOL API UnregisterClass(LPCSTR nm, WORD hinst)
 {
     short i;
@@ -2272,6 +2288,19 @@ BOOL API ShowWindow(HWND h, short cmd)
     if (!w)
         return 0;
     was = w->visible;
+    /* wie nCmdShow: das erste Hauptfenster eines per WinExec gestarteten
+       FX-Programms zeigt sich so, wie der Aufrufer es wollte (Setup von
+       Office 4.3/Excel 5 startet den Programm-Manager minimiert und ohne
+       ihn zu aktivieren - sonst verdeckte die Shell seinen Dialog) */
+    if (!(w->style & WS_CHILD) && w->task >= 0 && w->task < NWT && wt[w->task].show0) {
+        short s0 = wt[w->task].show0 - 1;
+        wt[w->task].show0 = 0;
+        fx_wait = 0;                            /* WinExec darf zurueck */
+        if (w16_trace) { glogn("Startanzeige ", s0); glogn(" statt ", cmd); }
+        if (cmd != 0 && (cmd == 1 || cmd == 5 || cmd == 10 || s0 == 2 || s0 == 4 || s0 == 6
+                         || s0 == 7 || s0 == 8))
+            cmd = s0 == 10 ? 1 : s0;
+    }
     if (cmd == 2 || cmd == 6 || cmd == 7)       /* SW_*MINIMIZE*        */
         wnd_state(w, 1);
     else if (cmd == 3)                          /* SW_MAXIMIZE          */
@@ -2294,7 +2323,7 @@ BOOL API ShowWindow(HWND h, short cmd)
         w->style |= WS_VISIBLE;
         w->need_ncpaint = 1, w->ncsub = 0, pend_any = 1;
         invalidate(w, 0, 1);
-        if (!(w->style & WS_CHILD) && cmd != 4 && cmd != 8)
+        if (!(w->style & WS_CHILD) && cmd != 4 && cmd != 7 && cmd != 8)
             activate(h);
         send_msg(h, WM_SHOWWINDOW, 1, 0);
         if (!w->sized) {
@@ -3165,6 +3194,16 @@ BOOL API PostMessage(HWND h, WORD m, WORD wp, DWORD lp)
 LONG API SendMessage(HWND h, WORD m, WORD wp, DWORD lp)
 {
     if (w16_trace == 2 && m >= 0x0400 && m < 0x0600) { glogn("SM m ", m); glogn("SM w ", wp); glogn("SM l ", LOWORD(lp)); }
+    if (h == 0xFFFF) {                          /* HWND_BROADCAST: alle   */
+        short i;                                /* obersten Fenster (wie  */
+        for (i = 0; i < NWND; i++)              /* PostMessage) - DDE     */
+            if (ww[i].used && !(ww[i].style & WS_CHILD) && !ww[i].internal &&
+                (m != 0x03E0 || ww[i].task != cur_task))
+                send_msg(HW(i), m, wp, lp);
+        if (m == 0x03E0)                        /* WM_DDE_INITIATE: der   */
+            ddeprog_initiate(wp, lp);           /* Programm-Manager       */
+        return 0;
+    }
     return send_msg(h, m, wp, lp);
 }
 void API PostQuitMessage(short code)
@@ -4018,8 +4057,11 @@ void user_init(void)
        leisten); hier eine gewoehnliche Liste */
     cl[10].used = 1; cl[10].internal = 1; fstrncpy(cl[10].name, "ComboLBox", 24);
     cl[10].proc = listbox_proc;
+    /* DDE-Server "PROGMAN" fuer Setup-Programme (ddeprog.c), unsichtbar */
+    cl[11].used = 1; cl[11].internal = 1; fstrncpy(cl[11].name, "#DDEPROG", 24);
+    cl[11].proc = ddeprog_proc;
     cursor_init();
-    for (i = 0; i < 11; i++)                    /* eingebaute: Pfeil,    */
+    for (i = 0; i < 12; i++)                    /* eingebaute: Pfeil,    */
         cl[i].cursor = cursor_sys(i == 4 ? 1 : 0);  /* Edit: I-Balken    */
     win_ini();
     rset(&r, 0, 0, SCR_W, SCR_H);

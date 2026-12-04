@@ -861,11 +861,36 @@ static void cmd_ausf(void)
     start(&it);
 }
 
+/* PM_RELOAD: Gruppen neu aus PROGRAMM.INI - der DDE-Server der Oberflaeche
+   (gui/ddeprog.c) hat sie geaendert (Setup-Programme legen so ihre
+   Programmgruppen an, wie beim Programm-Manager von Windows) */
+#define PM_RELOAD 0x0450
+static void reload(void)
+{
+    short i, k;
+    for (i = 0; i < ng; i++) {
+        for (k = 0; k < g[i].n; k++)
+            if (g[i].it[k].hi) {
+                GuiDestroyIcon(g[i].it[k].hi);
+                g[i].it[k].hi = 0;
+            }
+        if (g[i].h)
+            GuiSendMessage(hclient, WM_MDIDESTROY, g[i].h, 0);
+        g[i].h = 0;
+    }
+    load();
+    for (i = 0; i < ng; i++)
+        open_grp(i);
+}
+
 /* ---- Rahmen ---------------------------------------------------------------- */
 static long frameproc(HWND h, WORD m, WORD wp, DWORD lp)
 {
     short gi;
     switch (m) {
+    case PM_RELOAD:
+        reload();
+        return 0;
     case WM_CREATE:
         hclient = GuiCreateMDIClient(h, hwinmenu, ID_FIRST, ID_CLIENT);
         return 0;

@@ -205,6 +205,24 @@ void tr_dump(const char *why)
     }
 }
 
+/* F12: je Task die offenen Aufrufe (Schattenstapel, innerster zuletzt) -
+   zeigt, worin eine haengende Task steckt */
+void tr_tasks(void)
+{
+    WORD t, i, d;
+    if (!w16_trace || !tr_dseg)
+        return;
+    for (t = 0; t < NWT; t++) {
+        if (!wt[t].used)
+            continue;
+        d = ((WORD FAR *)MKFP(tr_dseg, 768))[t + 1];
+        glogs("Task ", wt[t].name);
+        glogn(" offene Aufrufe ", d);
+        for (i = 0; i < d && i < 32; i++)
+            glogn("   ", TR_SHOW(*(WORD FAR *)MKFP(tr_dseg, 800 + (t + 1) * 256 + i * 8 + 6) & 0x7FFF));
+    }
+}
+
 /* Kette (nicht additiv) bzw. einmal (additiv) eintragen */
 static void patch_chain(WORD sel, WORD cur, BYTE src, BYTE fl, WORD tsg, WORD toff)
 {
@@ -718,6 +736,8 @@ void w16_free(int m)
     int s;
     if (!w->used || --w->refs)
         return;
+    if (w->seg_sel && w->autodata)
+        user_mod_free(w->seg[w->autodata - 1].sel);
     for (s = 0; w->seg_sel && s < w->nseg; s++)
         if (w->seg[s].sel) {
             fapi_call(FAPI_SEGCTL, SEG_TODATA, w->seg[s].sel, 0);
@@ -825,6 +845,7 @@ WORD w16_res_load(int m, DWORD id)
     fstrncpy(lpath, w->path, sizeof(lpath));
     lh = DosOpen(lpath);
     if (FAPI_FAILED(lh) || lseek(pos) || lread_sel(sel, 0, len)) {
+        glogs("Ressource nicht lesbar: ", lpath); glogn(" h ", lh);
         if (!FAPI_FAILED(lh))
             DosClose(lh);
         seg_del(sel);

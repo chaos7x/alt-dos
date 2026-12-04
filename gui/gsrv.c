@@ -44,6 +44,9 @@ static WORD cw[32];
 static char qn[34];
 static WORD alive_cnt;
 static WORD grace_end, grace_on;        /* gestartetes FX-Programm: warten */
+BYTE fx_wait;                           /* WinExec wartet (user.c ShowWindow) */
+BYTE fx_show;                           /* WinExec: Anzeige + 1 (wie nCmdShow) */
+static BYTE fx_pshow;                   /* gilt fuer den naechsten Kunden  */
 
 /* ---- Hilfen ----------------------------------------------------------- */
 static int px_send(int t, WORD code, WORD off)
@@ -342,6 +345,8 @@ static void px_connect(WORD sel)
     wt[t].used = 1;
     fstrncpy(wt[t].name, h->name, 9);
     wt[t].hinst = inst;
+    wt[t].show0 = fx_pshow;                     /* erstes Hauptfenster  */
+    fx_pshow = 0;
     st = MKFP(stk, PX_STK - 12);
     st[0] = gui_ds; st[1] = 0; st[2] = 0; st[3] = 0;
     st[4] = OFFOF((void FAR *)px_entry);
@@ -529,6 +534,8 @@ int fx_start(LPCSTR path, LPCSTR args)
         n += a;
     }
     fx_cmd[n] = 0;
+    fx_pshow = fx_show;                         /* nur fuer diesen Start */
+    fx_show = 0;
     for (a = 0; a < n; a++)                     /* WinExec kommt ANSI   */
         fx_cmd[a] = ansi2oem((BYTE)fx_cmd[a]);
     if (k != 2) {           /* Text-/DOS-Programm: im Fenster ueber CONHOST

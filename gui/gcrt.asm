@@ -530,6 +530,7 @@ _tr_common:
         shl     bx, 3
         shl     si, 7                           ; 256 s
         add     bx, si
+        mov     [es:TR_SHAD+bx+6], ax           ; Kennung (F12: offene Aufrufe)
         mov     ax, [bp+12]
         mov     [es:TR_SHAD+bx], ax
         mov     ax, [bp+14]
