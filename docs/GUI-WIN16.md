@@ -1036,10 +1036,17 @@ Fraktur BT, Ä über seac, Symbol (αβγδπθρσ), ZapfDingbats, Adobe Sans/S
 MM, Inter, Unifont (CID, aus Debian); Notepad unverändert. Werkzeug: ein
 Prüfprogramm auf dem Rechner übersetzt `t1.c` mit gcc (Ersatz für
 Segmente und Dateiaufrufe) und zeigt die Kanten eines Zeichens als Bild
-– `/tmp/claude-0/t1w/h`. Offen: Unifont läuft in Word zu breit (die
-Schrift meldet feste Breite, mittlere Breite aus `OS/2` – vermutlich
-Eigenheit der Schrift, nicht geprüft); MessageBox bricht lange Texte
-nicht um (Word: „Schriftart … nicht verfügbar“ ragt über den Bildschirm).
+– `/tmp/claude-0/t1w/h`. Behoben (04.12.2026): Unifont lief in Word zu
+breit – die Schrift meldet feste Breite, in `OS/2` aber die doppelte
+(CJK-)Breite 64 als Mittel, ASCII-Zellen sind 32; Word setzt Text fester
+Breite nach tmAveCharWidth. Bei fester Breite gilt jetzt die Breite der
+Zelle „0“ (`rf_load`). Word: „Schriftart … nicht verfügbar“ ragte über den
+Bildschirm – kein MessageBox, sondern Words eigener Dialog, bemessen mit
+`DrawText(DT_CALCRECT | DT_WORDBREAK)`; DrawText (user.c) misst jetzt mit
+der Schrift des DC, bricht an Leerzeichen um, kennt mehrere Zeilen,
+Präfix „&“ (unterstrichen), DT_EXPANDTABS, DT_EXTERNALLEADING, senkrecht
+nur bei DT_SINGLELINE. Geprüft QEMU, Word 6: Meldung in zwei Zeilen,
+Unifont mit richtiger Breite neben Inter.
 Kursiv nachbilden (04.12.2026): verlangt das LOGFONT kursiv und hat das
 Gesicht keinen kursiven Schnitt, schert der Rasterer die Umrisse um etwa
 12° (x += -y · 54/256; TrueType an den Punkten, Type 1/CFF an den
