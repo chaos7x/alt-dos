@@ -930,8 +930,10 @@ static int rf_slot(void)
     }
     if (rf[old].used && rf[old].sel)
         seg_del(rf[old].sel);
-    if (rf[old].used && rf[old].xsel)
+    if (rf[old].used && rf[old].xsel) {
+        t1_free(rf[old].xsel);
         seg_del(rf[old].xsel);
+    }
     fmemset((void FAR *)&rf[old], 0, sizeof(rf[old]));
     return old;
 }
@@ -1094,11 +1096,11 @@ static int t1_realize(int face, short lfh, BYTE bold)
     r = &rf[i];
     r->face = (BYTE)face; r->ppem = ppem; r->bold = bold; r->kind = 1;
     r->upem = f->upem;
-    r->xsel = seg_new(0xFFF0u);
+    r->xsel = seg_new(T1_XSIZE);
     r->sel = seg_new(0xC000u);
     if (!r->xsel || !r->sel ||
         t1_load(f->path, r->xsel, (WORD FAR *)r->gid, fi, (BYTE FAR *)MKFP(ws, W_BUF))) {
-        if (r->xsel) seg_del(r->xsel);
+        if (r->xsel) { t1_free(r->xsel); seg_del(r->xsel); }
         if (r->sel) seg_del(r->sel);
         r->xsel = r->sel = 0;
         return -1;
@@ -1172,12 +1174,12 @@ int tt_realize(int face, short lfh, BYTE bold)
     if (FC(face)->t1 == 2) {                    /* CFF-Umrisse laden     */
         DWORD co;
         r->kind = 2;
-        r->xsel = seg_new(0xFFF0u);
+        r->xsel = seg_new(T1_XSIZE);
         if (f_open(face) || !(co = tbl("CFF ", 0)) || !r->xsel ||
             cff_load(FC(face)->path, co, r->xsel, (const WORD FAR *)r->gid,
                      (BYTE FAR *)MKFP(ws, W_BUF))) {
             seg_del(r->sel);
-            if (r->xsel) seg_del(r->xsel);
+            if (r->xsel) { t1_free(r->xsel); seg_del(r->xsel); }
             r->sel = r->xsel = 0;
             return -1;
         }

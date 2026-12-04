@@ -80,6 +80,7 @@ static const char __far K_CS[] = "/CharStrings";
 static const char __far K_RD[] = "RD";
 static const char __far K_RD2[] = "-|";
 static const char __far K_A[] = "/A";
+static const char __far K_WV[] = "/WeightVector";
 static const char __far W_BOLD[] = "BOLD";
 static const char __far W_BLACK[] = "BLACK";
 static const char __far W_HEAVY[] = "HEAVY";
@@ -374,14 +375,18 @@ static void clear_part(struct t1info FAR *fi, char FAR *names)
             long v = tnum8();
             if (v > 0)
                 fi->upem = (WORD)((100000000L + v / 2) / v);
+        } else if (teq(K_WV) && !fi->nm && gt() && R->tok[0] == '[') {
+            /* Multiple Master: Gewichte der Standardinstanz, 16.16 */
+            while (gt() && isnum() && fi->nm < 16)
+                fi->wv[fi->nm++] = tnum8() / 10000 * 65536L / 10000;
         } else if (teq(K_BBOX) && gt()) {
             WORD k;
             for (k = 0; k < 4 && gt() && isnum(); k++)
                 fi->bbox[k] = (short)tnum();
         } else if (teq(K_ENC) && gt()) {
             long code = -1;
-            if (teq(K_STD))
-                continue;
+            if (teq(K_STD) || !isnum() || R->cust)  /* nur "/Encoding n   */
+                continue;                           /* array": eigene     */
             R->cust = 1;                            /* eigene Kodierung   */
             while (gt()) {
                 if (teq(K_DEF) || teq(K_READONLY))
@@ -469,10 +474,9 @@ int t1_face(LPCSTR pfb, LPCSTR pfm, struct t1info FAR *fi, BYTE FAR *wk)
 
 /* ---- Laden ------------------------------------------------------------- */
 #define XS_SUB   sizeof(struct t1x)
-#define NSUB     1600
+#define NSUB     T1_NSUB
 #define XS_NAMES (XS_SUB + 2 * NSUB)
 #define XS_DATA  (XS_NAMES + 224 * 24)
-#define XS_END   0xFFE0u
 
 #define X       ((struct t1x FAR *)MKFP(xs, 0))
 #define SUBR(i) (((WORD FAR *)MKFP(xs, XS_SUB))[i])
@@ -493,17 +497,49 @@ static WORD name_eq(LPCSTR lst, WORD pos, LPCSTR n)
     return (i + 1) | (eq ? 0x8000u : 0);
 }
 
+/* Platz in den Datensegmenten (bis NDS zu 64 KB): Adresse als WORD =
+   Segment << 13 | Stelle / 8; 0 = keine (jedes Segment beginnt bei 8) */
+static WORD dalloc(WORD xs, WORD n)
+{
+    WORD top, k;
+    if (n > 0xFFF0u - 16)
+        return 0;
+    k = X->dk;
+    if (!X->dsel[k] || (DWORD)X->dtop + n > 0xFFF0u) {
+        if (X->dsel[k])
+            k++;
+        if (k >= NDS || !(X->dsel[k] = seg_new(0xFFF0u)))
+            return 0;
+        X->dk = (BYTE)k;
+        X->dtop = 8;
+    }
+    top = X->dtop;
+    X->dtop = (top + n + 7) & ~7u;
+    return k << 13 | top >> 3;
+}
+static BYTE FAR *dptr(WORD xs, WORD a)
+{
+    return (BYTE FAR *)MKFP(X->dsel[a >> 13], (a & 0x1FFF) << 3);
+}
+void t1_free(WORD xs)
+{
+    WORD k;
+    for (k = 0; k < NDS; k++)
+        if (X->dsel[k])
+            seg_del(X->dsel[k]);
+}
+
 static WORD store(WORD xs, WORD len)            /* Daten lesen, entschl. */
 {
-    WORD top = X->dtop, k, iv = X->leniv < 0 ? 0 : (WORD)X->leniv, n = 0;
+    WORD k, iv = X->leniv < 0 ? 0 : (WORD)X->leniv, n = 0, a;
     BYTE FAR *d;
     WORD r = 4330u;
-    if (len <= iv || (DWORD)top + 2 + len > XS_END) {
+    if (len <= iv || !(a = dalloc(xs, len + 2))) {
         for (k = 0; k < len; k++)                 /* ueberlesen          */
             nb();
         return 0;
     }
-    d = (BYTE FAR *)MKFP(xs, top + 2);
+    d = dptr(xs, a) + 2;
     for (k = 0; k < len; k++) {
         short c = nb();
         BYTE p;
@@ -518,11 +554,8 @@ static WORD store(WORD xs, WORD len)            /* Daten lesen, entschl. */
         if (k >= iv)
             d[n++] = p;
     }
-    *(WORD FAR *)MKFP(xs, top) = n;
-    X->dtop = top + 2 + n;
-    if (X->dtop & 1)
-        X->dtop++;
-    return top;
+    *(WORD FAR *)(d - 2) = n;
+    return a;
 }
 
 int t1_load(LPCSTR pfb, WORD xs, WORD FAR *gid, struct t1info FAR *fi, BYTE FAR *wk)
@@ -533,12 +566,14 @@ int t1_load(LPCSTR pfb, WORD xs, WORD FAR *gid, struct t1info FAR *fi, BYTE FAR 
     for (k = 0; k < 224; k++)
         gid[k] = 0;
     X->leniv = 4;
-    X->dtop = XS_DATA;
     if (rd_open(pfb, wk))
         return -1;
     fmemset((void FAR *)fi, 0, sizeof(*fi));
     clear_part(fi, (char FAR *)MKFP(xs, XS_NAMES));
     X->sym = R->cust == 1;
+    X->nm = fi->nm;
+    for (k = 0; k < fi->nm; k++)
+        X->wv[k] = fi->wv[k];
     fi->sym = X->sym;
     if (R->eof) {
         rd_close();
@@ -671,8 +706,9 @@ static int run(WORD off, WORD depth)
     WORD len, i = 0;
     if (!off || depth > 10)
         return 2;
-    len = *(WORD FAR *)MKFP(xs0, off);
-    p = (BYTE FAR *)MKFP(xs0, off + 2);
+    p = dptr(xs0, off);
+    len = *(WORD FAR *)p;
+    p += 2;
     while (i < len) {
         BYTE v = p[i++];
         long a;
@@ -800,6 +836,23 @@ static int run(WORD off, WORD depth)
             case 16: {                          /* callothersubr        */
                 WORD os = (WORD)(POP() >> 6), n = (WORD)(POP() >> 6), k;
                 XX->pp = 0;
+                if (os >= 14 && os <= 18 && XX->nm > 1) {
+                    /* Multiple Master: n = r * Master Werte; r Ergebnisse
+                       = Wert des ersten Masters + Summe w[j] * Abstand j */
+                    WORD r = os == 18 ? 6 : os - 13, m = XX->nm, j, b;
+                    if (n != r * m || n > XX->sp || r > 8)
+                        return 2;
+                    b = XX->sp - n;
+                    for (k = 0; k < r; k++) {
+                        long v = XX->st[b + k];
+                        for (j = 1; j < m; j++)
+                            v += (XX->st[b + r + k * (m - 1) + j - 1] * (XX->wv[j] >> 4)) >> 12;
+                        XX->ps[r - 1 - k] = v;      /* pop liefert r0 zuerst */
+                    }
+                    XX->pp = r;
+                    XX->sp = b;
+                    break;
+                }
                 for (k = 0; k < n && XX->sp; k++)
                     if (XX->pp < 8)
                         XX->ps[XX->pp++] = POP();
@@ -874,10 +927,10 @@ void t1_setglyphs(WORD xs, const WORD FAR *gid)
  * OpenType mit CFF-Umrissen (Compact Font Format, Type-2-Zeichenbefehle;
  * eigene Umsetzung nach Adobe TN 5176 und TN 5177). Zuordnung Zeichen ->
  * Glyphe kommt aus cmap (ttf.c), die Vorschuebe aus hmtx; hier nur die
- * Umrisse. Kopf wie Type 1 (struct t1x), dahinter die Tabellen der
- * globalen und lokalen Unterprogramme, ihre Daten und die Zeichenbefehle
- * der Zeichen 32..255 ([Laenge][Daten], Stelle in X->glyph[]). CID-
- * Schriften (ROS) werden abgewiesen.
+ * Umrisse. Kopf wie Type 1 (struct t1x); globale Unterprogramme in
+ * Datensegment 0, lokale in 1..3 (CID: je Font-DICT, hoechstens drei),
+ * die Zeichenbefehle der Zeichen 32..255 ab Segment 4 ([Laenge][Daten],
+ * Adresse in X->glyph[], Font-DICT in X->gfd[]).
  * ==================================================================== */
 static WORD cfh;
 static int cf_rd(DWORD pos, void FAR *p, WORD n)
@@ -910,44 +963,40 @@ static DWORD idx_end(DWORD pos, BYTE FAR *wk, WORD FAR *cnt, BYTE FAR *osz)
     return pos + 3 + (DWORD)(n + 1) * *osz - 1 + cf_off(wk, *osz);
 }
 
-/* INDEX ganz ins Segment: Tabelle (n+1 Stellen im Segment) + Daten */
-static int idx_load(WORD xs, DWORD pos, BYTE FAR *wk, WORD FAR *tab, WORD FAR *cnt)
+/* INDEX ganz in ein eigenes Datensegment (Platz slot): ab Stelle 8 die
+   Tabelle (n+1 Stellen im Segment), dahinter die Daten */
+static int idx_load(WORD xs, WORD slot, DWORD pos, BYTE FAR *wk, WORD FAR *cnt)
 {
-    WORD n, k, t;
+    WORD n, k, sg;
     BYTE osz;
     DWORD dat, len, o;
     if (!idx_end(pos, wk, &n, &osz))
         return -1;
     *cnt = n;
-    *tab = 0;
     if (!n)
         return 0;
     if ((DWORD)(n + 1) * osz > RBUF || cf_rd(pos + 3, wk, (n + 1) * osz))
         return -1;
-    t = X->dtop;
-    dat = t + 2UL * (n + 1);
+    dat = 8 + 2UL * (n + 1);
     len = cf_off(wk + (DWORD)n * osz, osz) - 1;
-    if (dat + len > XS_END)
-        return -1;
+    if (dat + len > 0xFFF0u || !(sg = seg_new(0xFFF0u)))
+        return -1;                              /* (zu gross: weglassen) */
+    X->dsel[slot] = sg;
     for (k = 0; k <= n; k++) {
         o = cf_off(wk + (DWORD)k * osz, osz) - 1;
-        ((WORD FAR *)MKFP(xs, t))[k] = (WORD)(dat + o);
+        ((WORD FAR *)MKFP(sg, 8))[k] = (WORD)(dat + o);
     }
-    *tab = t;
     for (o = 0; o < len; ) {                    /* Daten am Stueck      */
         WORD c = len - o > RBUF ? RBUF : (WORD)(len - o);
-        if (cf_rd(pos + 3 + (DWORD)(n + 1) * osz + o, MKFP(xs, (WORD)(dat + o)), c))
+        if (cf_rd(pos + 3 + (DWORD)(n + 1) * osz + o, MKFP(sg, (WORD)(dat + o)), c))
             return -1;
         o += c;
     }
-    X->dtop = (WORD)(dat + len);
-    if (X->dtop & 1)
-        X->dtop++;
     return 0;
 }
 
 /* DICT: Werte der Schluessel 17 (CharStrings), 18 (Private), 19 (Subrs),
-   12 6 (CharstringType), 12 30 (ROS) */
+   12 6 (CharstringType), 12 30 (ROS), 12 36 (FDArray), 12 37 (FDSelect) */
 static void dict(BYTE FAR *b, WORD n, long FAR *out)
 {
     long op[48];
@@ -964,6 +1013,8 @@ static void dict(BYTE FAR *b, WORD n, long FAR *out)
             else if (key == 19 && sp) out[3] = op[sp - 1];
             else if (key == 0x106 && sp) out[4] = op[sp - 1];
             else if (key == 0x11E) out[5] = 1;
+            else if (key == 0x124 && sp) out[6] = op[sp - 1];   /* FDArray  */
+            else if (key == 0x125 && sp) out[7] = op[sp - 1];   /* FDSelect */
             sp = 0;
             continue;
         }
@@ -984,19 +1035,57 @@ static void dict(BYTE FAR *b, WORD n, long FAR *out)
     }
 }
 
+/* Private DICT (Groesse, Stelle) -> lokale Unterprogramme in Platz slot */
+static int priv_load(WORD xs, WORD slot, DWORD cff, long psz, long poff, BYTE FAR *wk)
+{
+    long pv[8];
+    WORD k;
+    if (psz <= 0 || psz > 1024 || cf_rd(cff + poff, wk, (WORD)psz))
+        return 0;                               /* ohne Private: nichts */
+    for (k = 0; k < 8; k++)
+        pv[k] = 0;
+    dict(wk, (WORD)psz, (long FAR *)pv);
+    if (pv[3])
+        return idx_load(xs, slot, cff + poff + pv[3], wk, &X->nl[slot]);
+    return 0;
+}
+
+/* FDSelect: Font-DICT der Glyphe g (Format 0 und 3) */
+static int fd_of(DWORD fs, WORD g, BYTE FAR *wk)
+{
+    WORD nr, k;
+    if (cf_rd(fs, wk, 1))
+        return -1;
+    if (!wk[0])
+        return cf_rd(fs + 1 + g, wk, 1) ? -1 : wk[0];
+    if (wk[0] != 3 || cf_rd(fs + 1, wk, 2))
+        return -1;
+    nr = (WORD)wk[0] << 8 | wk[1];
+    if ((DWORD)nr * 3 + 2 > RBUF || cf_rd(fs + 3, wk, nr * 3 + 2))
+        return -1;
+    for (k = 0; k < nr; k++) {
+        WORD f = (WORD)wk[k * 3] << 8 | wk[k * 3 + 1];
+        WORD l = (WORD)wk[k * 3 + 3] << 8 | wk[k * 3 + 4];     /* naechster */
+        if (g >= f && g < l)
+            return wk[k * 3 + 2];
+    }
+    return -1;
+}
+
+/* Laden: Platz 0 globale Unterprogramme, 1..3 lokale (je Font-DICT bei
+   CID, sonst 1), ab 4 die Zeichenbefehle (dalloc) */
 int cff_load(LPCSTR path, DWORD cff, WORD xs, const WORD FAR *gids, BYTE FAR *wk)
 {
-    long dv[6];
-    WORD n, k;
-    BYTE osz;
+    long dv[8];
+    WORD n, k, j;
+    BYTE osz, nfd = 0;
     DWORD p, e, csx;
     int rc = -1;
     fmemset(MKFP(xs, 0), 0, XS_SUB);
-    X->dtop = XS_SUB;
     cfh = _lopen(path, 0);
     if (cfh == 0xFFFF)
         return -1;
-    for (k = 0; k < 6; k++)
+    for (k = 0; k < 8; k++)
         dv[k] = 0;
     dv[4] = 2;
     if (cf_rd(cff, wk, 4))
@@ -1016,40 +1105,68 @@ int cff_load(LPCSTR path, DWORD cff, WORD xs, const WORD FAR *gids, BYTE FAR *wk
             goto out;
         dict(wk, (WORD)(b - a), (long FAR *)dv);
     }
-    if (dv[5] || dv[4] != 2 || !dv[0])          /* CID oder nicht Typ 2  */
-        goto out;
+    if (dv[4] != 2 || !dv[0] || (dv[5] && (!dv[6] || !dv[7])))
+        goto out;                               /* nicht Typ 2 / CID ohne FD */
     if (!(p = idx_end(e, wk, &n, &osz)))        /* String INDEX         */
         goto out;
-    if (idx_load(xs, p, wk, &X->gtab, &X->ng))  /* Global Subrs         */
+    if (idx_load(xs, 0, p, wk, &X->ng))         /* Global Subrs         */
         goto out;
-    if (dv[1] > 0 && dv[1] <= 1024 && !cf_rd(cff + dv[2], wk, (WORD)dv[1])) {
-        long pv[6];
-        for (k = 0; k < 6; k++)
-            pv[k] = 0;
-        dict(wk, (WORD)dv[1], (long FAR *)pv);
-        if (pv[3] && idx_load(xs, cff + dv[2] + pv[3], wk, &X->ltab, &X->nl))
-            goto out;
-    }
+    if (!dv[5] && priv_load(xs, 1, cff, dv[1], dv[2], wk))
+        goto out;
     /* CharStrings: nur die gebrauchten Glyphen */
     csx = cff + dv[0];
     if (!idx_end(csx, wk, &n, &osz))
         goto out;
+    X->dk = 4;
     for (k = 0; k < 224; k++) {
-        WORD g = gids[k];
-        DWORD a, b;
+        WORD g = gids[k], a, cn;
+        DWORD ga, gb;
+        BYTE fs = 1;
         X->glyph[k] = 0;
-        if (!g || g >= n || cf_rd(csx + 3 + (DWORD)g * osz, wk, 2 * osz))
+        if (!g || g >= n)
             continue;
-        a = cf_off(wk, osz); b = cf_off(wk + osz, osz);
-        if (b <= a || b - a > 4096 || (DWORD)X->dtop + 2 + (b - a) > XS_END)
+        if (dv[5]) {                            /* CID: Font-DICT holen  */
+            int fd = fd_of(cff + dv[7], g, wk);
+            if (fd < 0)
+                continue;
+            for (j = 0; j < nfd && X->fdn[j] != fd; j++)
+                ;
+            if (j == nfd) {
+                long fv[8];
+                WORD fc;
+                BYTE fo;
+                DWORD fe, fa, fb;
+                if (nfd >= 3)
+                    continue;                   /* mehr als 3: weglassen */
+                if (!(fe = idx_end(cff + dv[6], wk, &fc, &fo)) || fd >= fc ||
+                    cf_rd(cff + dv[6] + 3 + (DWORD)fd * fo, wk, 2 * fo))
+                    continue;
+                fa = cf_off(wk, fo); fb = cf_off(wk + fo, fo);
+                if (fb <= fa || fb - fa > 512 ||
+                    cf_rd(cff + dv[6] + 3 + (DWORD)(fc + 1) * fo - 1 + fa, wk, (WORD)(fb - fa)))
+                    continue;
+                for (j = 0; j < 8; j++)
+                    fv[j] = 0;
+                dict(wk, (WORD)(fb - fa), (long FAR *)fv);
+                j = nfd++;
+                X->fdn[j] = (BYTE)fd;
+                priv_load(xs, 1 + j, cff, fv[1], fv[2], wk);
+            }
+            fs = (BYTE)(1 + j);
+        }
+        if (cf_rd(csx + 3 + (DWORD)g * osz, wk, 2 * osz))
             continue;
-        if (cf_rd(csx + 3 + (DWORD)(n + 1) * osz - 1 + a, MKFP(xs, X->dtop + 2), (WORD)(b - a)))
+        ga = cf_off(wk, osz); gb = cf_off(wk + osz, osz);
+        if (gb <= ga || gb - ga > 8192)
             continue;
-        *(WORD FAR *)MKFP(xs, X->dtop) = (WORD)(b - a);
-        X->glyph[k] = X->dtop;
-        X->dtop += 2 + (WORD)(b - a);
-        if (X->dtop & 1)
-            X->dtop++;
+        cn = (WORD)(gb - ga);
+        if (!(a = dalloc(xs, cn + 2)))
+            continue;
+        if (cf_rd(csx + 3 + (DWORD)(n + 1) * osz - 1 + ga, dptr(xs, a) + 2, cn))
+            continue;
+        *(WORD FAR *)dptr(xs, a) = cn;
+        X->glyph[k] = a;
+        X->gfd[k] = fs;
     }
     rc = 0;
 out:
@@ -1088,9 +1205,9 @@ static WORD base0(WORD want)                    /* Breite vorn? -> Start */
     return b;
 }
 
-static int run2(WORD s, WORD e, WORD depth)
+static int run2(WORD sg, WORD s, WORD e, WORD depth)
 {
-    BYTE FAR *p = (BYTE FAR *)MKFP(xs0, 0);
+    BYTE FAR *p = (BYTE FAR *)MKFP(sg, 0);
     if (depth > 10)
         return 2;
     while (s < e) {
@@ -1204,12 +1321,13 @@ static int run2(WORD s, WORD e, WORD depth)
             break;
         }
         case 10: case 29: {                     /* callsubr, callgsubr  */
-            WORD tab = v == 10 ? XX->ltab : XX->gtab, n = v == 10 ? XX->nl : XX->ng;
+            WORD sl = v == 10 ? XX->cfd : 0, n = v == 10 ? XX->nl[XX->cfd] : XX->ng;
+            WORD su = XX->dsel[sl];
             long k = (XX->sp ? (XX->st[--XX->sp] >> 6) : 0) + bias(n);
-            WORD FAR *t = (WORD FAR *)MKFP(xs0, tab);
-            if (!tab || k < 0 || k >= (long)n)
+            WORD FAR *t = (WORD FAR *)MKFP(su, 8);
+            if (!su || k < 0 || k >= (long)n)
                 return 2;
-            if (run2(t[(WORD)k], t[(WORD)k + 1], depth + 1) == 2)
+            if (run2(su, t[(WORD)k], t[(WORD)k + 1], depth + 1) == 2)
                 return 2;
             break;
         }
@@ -1306,7 +1424,11 @@ void cff_glyph(WORD xs, WORD c, WORD ppem, WORD upem)
     XX->ox = XX->oy = 0;
     XX->open = XX->flex = 0;
     off = c < 224 ? XX->glyph[c] : 0;
-    if (off)
-        run2(off + 2, off + 2 + *(WORD FAR *)MKFP(xs, off), 0);
+    if (off) {
+        BYTE FAR *d = dptr(xs, off);
+        WORD o = (off & 0x1FFF) << 3;
+        XX->cfd = XX->gfd[c];
+        run2(XX->dsel[off >> 13], o + 2, o + 2 + *(WORD FAR *)d, 0);
+    }
     close_sub();
 }

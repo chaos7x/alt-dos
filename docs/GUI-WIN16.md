@@ -1016,6 +1016,29 @@ und die einfache Arithmetik. CID-Schriften (ROS) werden abgewiesen. Die
 Familien erscheinen wie unter Windows 2000 als TrueType/OpenType.
 Geprüft QEMU: Word mit Inter Regular/Bold (aus Debian, nur im Scratchpad)
 in 10 und 24 Punkt, Umlaut, Fett; Charter und Notepad unverändert.
+Mit den ATM-Schriften aus dem 386-Abbild des Nutzers (04.12.2026; nur im
+Scratchpad: ATM 3.01, `ATM.INI` mit Aachen BT, Fraktur BT von Bitstream,
+Symbol, ZapfDingbats und den Multiple-Master-Schriften von Acrobat):
+(1) **Multiple Master**: OtherSubrs 14–18 mischen die Master mit dem
+`/WeightVector` der Schrift (Standardinstanz wie ATM ohne eigene
+Einstellung). (2) **Kodierung**: `/Encoding` zählte als eigene Kodierung,
+sobald das Wort irgendwo stand (MM-Schriften haben es in einer
+PostScript-Prozedur) – jetzt nur bei `/Encoding n array`. (3) **Grenze
+64 KB weg**: Zeichenbefehle und Unterprogramme liegen in bis zu acht
+Datensegmenten je Schrift (`dalloc`, Adresse als WORD = Segment << 13 |
+Stelle / 8). Adobe Serif MM (95 KB) verlor vorher 108 Zeichen. (4)
+**CID-OpenType**: FDSelect (Format 0/3) und FDArray, lokale
+Unterprogramme je Font-DICT (bis drei), globale Unterprogramme in einem
+eigenen Segment, Zeichenbefehle über denselben Verteiler. Geprüft QEMU,
+Word 6: Aachen BT normal und fett (Name und Stil aus der PFM),
+Fraktur BT, Ä über seac, Symbol (αβγδπθρσ), ZapfDingbats, Adobe Sans/Serif
+MM, Inter, Unifont (CID, aus Debian); Notepad unverändert. Werkzeug: ein
+Prüfprogramm auf dem Rechner übersetzt `t1.c` mit gcc (Ersatz für
+Segmente und Dateiaufrufe) und zeigt die Kanten eines Zeichens als Bild
+– `/tmp/claude-0/t1w/h`. Offen: Unifont läuft in Word zu breit (die
+Schrift meldet feste Breite, mittlere Breite aus `OS/2` – vermutlich
+Eigenheit der Schrift, nicht geprüft); MessageBox bricht lange Texte
+nicht um (Word: „Schriftart … nicht verfügbar“ ragt über den Bildschirm).
 Excel 5 läuft mit demselben Stand bis zum leeren Arbeitsblatt („Mappe1“,
 Gitter, Blattregister, Arial 10, „Bereit“; QEMU) – Startbild-Salat,
 Warnung in der Statuszeile und AX=45BFh sind weg (Handle-Kopie und

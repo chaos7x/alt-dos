@@ -7,7 +7,10 @@ struct t1info {                 /* aus dem Klartextteil bzw. der PFM    */
     BYTE  style, pitch, sym;    /* Bit 0 fett, Bit 1 kursiv             */
     WORD  upem;                 /* 1/FontMatrix                         */
     short bbox[4];              /* FontBBox xmin ymin xmax ymax         */
+    BYTE  nm;                   /* Multiple Master: Zahl der Master     */
+    long  wv[16];               /* WeightVector (16.16)                 */
 };
+#define NDS 8                   /* Datensegmente je Schrift (64 KB)     */
 struct t1x {                    /* Kopf im Segment einer Schrift        */
     short leniv;
     WORD  nsub, dtop;
@@ -16,15 +19,24 @@ struct t1x {                    /* Kopf im Segment einer Schrift        */
     WORD  glyph[224];           /* = gid der Schrift (seac)             */
     long  st[48];
     WORD  sp, pp, fn;
-    WORD  gtab, ltab, ng, nl;   /* CFF: Unterprogramme global, lokal    */
+    WORD  ng, nl[4];            /* CFF: Zahl der Unterprogramme         */
+    BYTE  fdn[3], cfd;          /* CFF: Font-DICTs (CID), aktuelles     */
+    BYTE  gfd[224];             /* CFF: Font-DICT je Zeichen            */
+    WORD  dsel[NDS];            /* Datensegmente (dalloc)               */
+    BYTE  dk;
     WORD  nstem;
     BYTE  wdone;
+    BYTE  nm;                   /* Multiple Master                      */
+    long  wv[16];
     long  ps[8];
     long  cx, cy, sx, sy, ox, oy, wx, sbx, f0x, f0y;
     long  fx[8], fy[8];
 };
+#define T1_NSUB  1600             /* Unterprogramme (Type 1)              */
+#define T1_XSIZE (sizeof(struct t1x) + 2 * T1_NSUB + 224 * 24)   /* Kopfsegment */
 int  t1_face(LPCSTR pfb, LPCSTR pfm, struct t1info FAR *fi, BYTE FAR *wk);
 int  t1_load(LPCSTR pfb, WORD xs, WORD FAR *gid, struct t1info FAR *fi, BYTE FAR *wk);
+void t1_free(WORD xs);           /* Datensegmente freigeben  */
 void t1_setglyphs(WORD xs, const WORD FAR *gid);
 WORD t1_stdglyph(WORD xs, WORD c);
 long t1_glyph(WORD xs, WORD off, WORD ppem, WORD upem);
