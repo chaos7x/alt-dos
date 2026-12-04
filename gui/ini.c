@@ -243,7 +243,10 @@ static const char __far v_boot[] = "SYSTEM.INI\0boot\0language.dll\0langger.dll\
 static const char __far v_bdesc[] = "SYSTEM.INI\0boot.description\0language.dll\0Deutsch\0keyboard.typ\0Erweiterte 101-/102-Tasten-US oder andere\0\0";
 /* Anschluesse wie nach Setup (Drucker der Systemsteuerung) */
 static const char __far v_ports[] = "WIN.INI\0ports\0LPT1:\0\0LPT2:\0\0LPT3:\0\0COM1:\09600,n,8,1,x\0COM2:\09600,n,8,1,x\0COM3:\09600,n,8,1,x\0COM4:\09600,n,8,1,x\0FILE:\0\0\0";
-static const char __far *const __far v_tab[] = { v_mci, v_ext, v_intl, v_kbd, v_boot, v_bdesc, v_ports };
+/* Systemklaenge wie nach Setup (Klang der Systemsteuerung zeigt die
+   Ereignisse aus diesem Abschnitt; Namen hinter dem Komma) */
+static const char __far v_snd[] = "WIN.INI\0sounds\0SystemDefault\0ding.wav,Standard\0SystemExclamation\0chord.wav,Hinweis\0SystemStart\0tada.wav,Windows-Start\0SystemExit\0chimes.wav,Windows beenden\0SystemHand\0chord.wav,Kritischer Abbruch\0SystemQuestion\0chord.wav,Frage\0SystemAsterisk\0chord.wav,Sternchen\0\0";
+static const char __far *const __far v_tab[] = { v_mci, v_ext, v_intl, v_kbd, v_boot, v_bdesc, v_ports, v_snd };
 static int fseq(const char __far *a, const char FAR *b)
 {
     while (*a && up(*a) == up(*b))

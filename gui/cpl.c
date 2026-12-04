@@ -501,8 +501,7 @@ short API DlgDirList(HWND d, LPSTR spec, short idl, short ids, WORD attr)
             }
     }
     if (ids) {
-        vi_b[0] = (char)('A' + DosQCurDisk()); vi_b[1] = ':'; vi_b[2] = '\\';
-        DosQCurDir(vi_b + 3);
+        DosQCurDir(vi_b);                       /* mit Laufwerk          */
         for (x = 0; vi_b[x]; x++)
             if (vi_b[x] >= 'A' && vi_b[x] <= 'Z') vi_b[x] += 32;
         SetDlgItemText(d, ids, vi_b);

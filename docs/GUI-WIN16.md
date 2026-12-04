@@ -740,9 +740,25 @@ Klang und Treiber; Drucker öffnet („Kein Standarddrucker“) und meldet
 danach, die Informationsdatei für die Druckerliste fehle (Drucken gibt es
 noch nicht).
 PROGMAN und Notepad danach unverändert. Offen: Felder mit fester Schrift zu
-schmal, Desktop braucht beim Öffnen einige Sekunden, 86Box (GDI.UnicodeToAnsi
-und Schriftarten installieren inzwischen erledigt, s. „Schriftressourcen und
-Schriftarten-Bereich“).
+schmal, 86Box (GDI.UnicodeToAnsi und Schriftarten installieren inzwischen
+erledigt, s. „Schriftressourcen und Schriftarten-Bereich“; Desktop öffnet
+inzwischen in unter 3 s).
+
+Nachgezogen (04.12.2026, in QEMU geprüft):
+
+- **Farben**: Vorschau und Farbpalette blieben grau. MAIN.CPL zeichnet sie
+  selbst in WM_PAINT des Dialogs unter Statics mit `SS_USERITEM` (0Ah) –
+  die zeichnen unter Windows nichts, unsere malten Hintergrund darüber.
+  Dazu sind Statics wie unter Windows für die Maus durchsichtig
+  (HTTRANSPARENT): Klicks auf Vorschau und Farbfelder gehen an den Dialog.
+  Schemata und Muster kommen aus der CONTROL.INI (Setup legt sie aus
+  CONTROL.SRC an; die deutsche Fassung kennt kein „Windows-Standard“, die
+  Liste beginnt dann mit Arizona).
+- **Klang**: Ereignisliste war leer – WIN.INI `[sounds]` fehlt ohne Setup;
+  jetzt Vorgaben wie nach Setup (Standard, Hinweis, Windows-Start, Windows
+  beenden, Kritischer Abbruch, Frage, Sternchen mit DING/CHORD/TADA/CHIMES);
+  MessageBeep spielt sie, wenn die Dateien da sind. DlgDirList zeigte als
+  Verzeichnis „c:\c:\windows“ (DosQCurDir liefert das Laufwerk schon mit).
 
 Nachgezogen (vom Nutzer in 86Box P3B-F gemeldet: „Schriftarten“ ->
 #GP 001F:0312 in `fmemcpy`): MAIN.CPL öffnet die Dateien aus `[fonts]`

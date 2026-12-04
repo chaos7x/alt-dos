@@ -888,7 +888,9 @@ LONG FAR PASCAL static_proc(HWND h, WORD m, WORD wp, DWORD lp)
         short l = w->cr.left, t = w->cr.top, r = w->cr.right, b = w->cr.bottom;
         WORD ss = (WORD)(w->style & 0x1F);
         BYTE fg = w->enabled ? 0 : 8;
-        if (ss >= 4 && ss <= 9) {               /* Rechtecke/Rahmen      */
+        if (ss == 0x0A) {                       /* SS_USERITEM: zeichnet */
+            ;                                   /* das Elternfenster     */
+        } else if (ss >= 4 && ss <= 9) {        /* Rechtecke/Rahmen      */
             BYTE c = (ss == 4 || ss == 7) ? 0 : (ss == 5 || ss == 8) ? 8 : 15;
             if (ss <= 6) dc_rawfill(dc, l, t, r, b, c);
             else frame(dc, l, t, r, b, c);

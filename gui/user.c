@@ -1339,6 +1339,8 @@ static HWND child_at(HWND h, short x, short y)
         struct wnd *c = &ww[i];
         if (!c->used || !c->visible || !(c->style & WS_CHILD) || c->parent != h)
             continue;
+        if (c->cls == 2 && c->proc == static_proc)  /* STATIC: wie Windows   */
+            continue;                               /* HTTRANSPARENT         */
         if (rhit(&c->wr, x, y) && (!b || c->z > b->z))
             b = c;
     }
