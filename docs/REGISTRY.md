@@ -318,11 +318,42 @@ mit CLI aus dem Treiber lief die Uhr nicht weiter (auch die 5-s-Frist
 nicht, `reboot_count` ist da schon 0). `system_down` setzt den Task jetzt
 bereit und gibt die Interrupts frei.
 
-Grenzen von Stufe 1: `RQ_NOTIFY` fehlt (Stufe 2); höchstens 65.535
+Grenzen von Stufe 1: `RQ_NOTIFY` fehlt; höchstens 65.535
 Schlüssel und Werte, ein Wert bis knapp 64 KB; REGEDIT5 (UTF-16) wird
 nicht eingelesen; Sicherheitsbeschreibungen noch nicht; ohne Diskette 3
 (Start von Diskette 1) meldet `RUN=REGSRV.EXE` „nicht gefunden“, die
 Oberfläche nimmt dann ATREG.REG.
+
+## Stand Stufe 2 (05.12.2026)
+
+INI-Zuordnung der WIN.INI wie NT (`IniFileMapping\win.ini`) in der
+Oberfläche (`gui/ini.c` `ini_map`, Hilfen `reg_get_str`/`reg_set_str` in
+`gui/reg.c`) – gilt für jeden Aufruf von Get/WritePrivateProfileString,
+also für eigene FX-Programme (Systemsteuerung) und Win16-Programme:
+
+| WIN.INI | Registry |
+|---|---|
+| `[colors]` | `HKEY_CURRENT_USER\Control Panel\Colors` |
+| `[desktop]` | `…\Control Panel\Desktop` |
+| `[intl]` | `…\Control Panel\International` |
+| `[sounds]` | `…\Control Panel\Sounds` |
+| `[windows]` DoubleClickSpeed, SwapMouseButtons | `…\Control Panel\Mouse` |
+| `[windows]` KeyboardSpeed, KeyboardDelay | `…\Control Panel\Keyboard` |
+| `[windows]` Beep | `…\Control Panel\Sound` |
+| `[windows]` übrige | `HKEY_CURRENT_USER\Software\Microsoft\Windows NT\CurrentVersion\Windows` |
+
+Lesen eines Schlüssels: zuerst die Registry (sie gilt wie bei NT), fehlt
+er dort, die WIN.INI. Schreiben: Registry und WIN.INI (Win16-Programme,
+die die Datei selbst lesen, und der Rückfall ohne REGSRV sehen dasselbe).
+Einen ganzen Abschnitt lesen (Schlüssel 0) geht nur über die Datei.
+Übernommen wird nichts beim ersten Start – was nur in der WIN.INI steht,
+gilt weiter, bis es einmal geschrieben wird; wer danach die WIN.INI von
+Hand ändert, muss den Wert in der Registry löschen (`REG DELETE`). Ohne
+Dienst landen die Werte im eigenen Baum der Oberfläche (ATREG.REG).
+In QEMU geprüft: Systemsteuerung → Tastatur schreibt
+`HKCU\Control Panel\Keyboard` und die WIN.INI; `REG ADD "HKCU\Control
+Panel\Colors" /v AppWorkspace /d "0 128 0"` vor dem Start färbt den
+Arbeitsbereich grün, obwohl die WIN.INI nichts enthält.
 
 ## Umstellung (Reihenfolge, jede Stufe für sich nutzbar)
 

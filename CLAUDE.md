@@ -2204,7 +2204,7 @@ unlesbare FAT 1), der Rest war schon gelöst oder passte nicht.
   erledigt 05.12.2026 – REGSRV, regcli, REG.EXE, GUI als Kunde, Stand in
   `docs/REGISTRY.md` „Stand Stufe 1“; Test /tmp/claude-0/o43/xrun.sh; dabei
   Kernel: Strg+Alt+Entf hing, wenn der laufende Task wartete – system_down
-  setzt ihn bereit + STI; als Nächstes Stufe 2, dann True Color):
+  setzt ihn bereit + STI; Stufe 2 erledigt 05.12.2026 – WIN.INI-Zuordnung wie NT IniFileMapping, `gui/ini.c` `ini_map`, Registry gilt, WIN.INI mitgeführt, „Stand Stufe 2“; als Nächstes True Color):
   `docs/REGISTRY.md` – Dienst `REGSRV.EXE` im Ring 3 über
   `\PIPE\REGISTRY` wie wineserver, Protokoll nach den `Nt*Key`-Aufrufen
   (damit ntdll von Wine/ReactOS in 7.0 direkt dranhängt; Unicode-Namen,

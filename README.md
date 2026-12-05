@@ -236,7 +236,10 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   übernommen. `REG QUERY|ADD|DELETE|IMPORT|EXPORT|FLUSH` wie bei NT
   (REGEDIT4 und REGEDIT von Windows 3.1 lesen, REGEDIT4 schreiben),
   `REGSRV /STOP` sichert und beendet. Die Oberfläche ist Kunde, sobald
-  der Dienst läuft (sonst wie bisher ATREG.REG)
+  der Dienst läuft (sonst wie bisher ATREG.REG). Stufe 2: WIN.INI-
+  Abschnitte der Systemsteuerung (Farben, Maus, Tastatur, Land, Klang)
+  liegen wie bei NT unter `HKEY_CURRENT_USER\Control Panel`; die
+  Registry gilt, die WIN.INI wird für Win16-Programme mitgeführt
 - IFS-Schicht; FAT12 und FAT16 stecken wie bei OS/2 fest im Kernel, mit
   Unterverzeichnissen, Partitionstabelle und 32-Bit-Sektornummern
 - Schreiben auf FAT12/16 (Diskette, IDE, SCSI): anlegen, schreiben,

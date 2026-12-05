@@ -94,6 +94,7 @@ DWORD rc_get_dword(LPCSTR path, LPCSTR name, DWORD def);
 long rc_set_dword(LPCSTR path, LPCSTR name, DWORD v);
 long rc_get_sz(DWORD h, LPCSTR name, LPSTR buf, DWORD FAR *n);
 long rc_set_sz(DWORD h, LPCSTR name, LPCSTR s, DWORD n);
+long rc_delval(DWORD k, LPCSTR name);
 #define RC_HKCR 0x80000000UL
 #define RC_NOMORE 259L
 #define RH(k) ((k) <= 1 ? RC_HKCR : (k))
@@ -1110,6 +1111,56 @@ DWORD API RegGetDword(LPCSTR path, LPCSTR name, DWORD def)
         (i = v_find(k, name)) == NONE || V(i).type != REG_DWORD || V(i).len != 4)
         return def;
     return *(DWORD FAR *)P(V(i).data);
+}
+/* Zeichenkette unter vollem Pfad (INI-Zuordnung, ini.c) -> 0 gefunden;
+   ohne Dienst im eigenen Baum */
+LONG reg_get_str(LPCSTR path, LPCSTR name, LPSTR buf, WORD n)
+{
+    WORD k, i;
+    if (!n || !reg_load())
+        return ERROR_BADKEY;
+    if (rem) {
+        long e = rc_open(0, path, 0, &rk);
+        if (e)
+            return rc_err(e);
+        rn = n;
+        e = rc_get_sz(rk, name, buf, &rn);
+        return e == 234L ? ERROR_SUCCESS : rc_err(e);
+    }
+    if ((k = n_path(0, path, 0)) == NONE || (i = v_find(k, name)) == NONE ||
+        (V(i).type != REG_SZ && V(i).type != REG_EXPAND_SZ))
+        return ERROR_BADKEY;
+    fstrncpy(buf, P(V(i).data), n);
+    buf[n - 1] = 0;
+    return ERROR_SUCCESS;
+}
+LONG reg_set_str(LPCSTR path, LPCSTR name, LPCSTR s)
+{
+    static char z;
+    WORD k, i, l;
+    if (!reg_load())
+        return ERROR_BADKEY;
+    if (rem) {
+        long e = rc_create(0, path, 0, 0, &rk, 0);
+        if (!e)
+            e = s ? rc_set_sz(rk, name, s, (DWORD)-1L) : rc_delval(rk, name);
+        return rc_err(e);
+    }
+    if ((k = n_path(0, path, s != 0)) == NONE)
+        return s ? ERROR_OUTOFMEMORY : ERROR_SUCCESS;
+    if (!s) {
+        if ((i = v_find(k, name)) != NONE) {
+            v_unlink(k, i);
+            dirty = 1;
+        }
+        return ERROR_SUCCESS;
+    }
+    l = fstrlen(s);
+    if (v_set(k, name, REG_SZ, l ? (const void FAR *)s : (const void FAR *)&z, l ? l : 1))
+        return ERROR_OUTOFMEMORY;
+    if (l && (i = v_find(k, name)) != NONE)
+        V(i).len = l + 1;                       /* mit der 0 wie n_setval */
+    return ERROR_SUCCESS;
 }
 LONG API RegEnumKey(DWORD key, DWORD i, LPSTR buf, DWORD n)
 {

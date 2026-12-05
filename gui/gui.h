@@ -82,6 +82,8 @@ void  fstrncpy(char FAR *d, LPCSTR s, WORD n);  /* mit 0, hoechstens n-1 */
 int   reg_import(LPCSTR f);
 void  reg_idle(void);
 void  reg_done(void);
+LONG  reg_get_str(LPCSTR path, LPCSTR name, LPSTR buf, WORD n);   /* 0 = da */
+LONG  reg_set_str(LPCSTR path, LPCSTR name, LPCSTR s);           /* s 0: loeschen */
 char  gui_drive(void);                  /* ini.c: Laufwerk von \DOS\GUI.EXE */
 int   fstricmp(LPCSTR a, LPCSTR b);
 int   fstrcmp(LPCSTR a, LPCSTR b);

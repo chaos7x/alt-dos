@@ -293,6 +293,62 @@ static short ini_virt(LPCSTR sec, LPCSTR key, LPSTR buf, short n)
     return -1;
 }
 
+/* INI-Zuordnung wie NT (IniFileMapping\win.ini): diese Abschnitte der
+   WIN.INI stehen unter HKEY_CURRENT_USER. Gelesen wird zuerst die
+   Registry (sie gilt, wie bei NT), fehlt der Wert dort, die WIN.INI;
+   geschrieben wird beides - Win16-Programme und der Rueckfall ohne
+   REGSRV lesen weiter die Datei. Abschnitt "windows": einzelne
+   Schluessel wie bei NT unter Mouse/Keyboard/Sound, der Rest unter
+   ...\Windows. Abschnitte ganz lesen (Schluessel 0) nur aus der Datei. */
+static const char __far m_hk[] = "HKEY_CURRENT_USER\\";
+static const char __far m_cp[] = "Control Panel\\";
+/* Paare Name\0Ziel\0 ..., Ende \0 (keine Zeiger: Texte bleiben aus DGROUP) */
+static const char __far m_sec[] = "colors\0Colors\0desktop\0Desktop\0intl\0International\0sounds\0Sounds\0";
+static const char __far m_win[] = "DoubleClickSpeed\0Mouse\0SwapMouseButtons\0Mouse\0KeyboardSpeed\0Keyboard\0KeyboardDelay\0Keyboard\0Beep\0Sound\0";
+static const char __far m_wini[] = "WIN.INI", m_wsec[] = "windows";
+static const char __far m_wnt[] = "Software\\Microsoft\\Windows NT\\CurrentVersion\\Windows";
+static char __far m_path[96];
+static void fcat(char __far *d, const char __far *s)
+{
+    while (*d)
+        d++;
+    while ((*d++ = *s++) != 0)
+        ;
+}
+/* -> Pfad in m_path, 0 = nicht zugeordnet */
+static int ini_map(LPCSTR f, LPCSTR sec, LPCSTR key)
+{
+    WORD l;
+    const char __far *t;
+    const char FAR *fn = f;
+    if (!f || !sec || !key)
+        return 0;
+    for (l = 0; f[l]; l++)
+        if (f[l] == '\\' || f[l] == ':')
+            fn = f + l + 1;
+    if (!fseq(m_wini, fn))
+        return 0;
+    m_path[0] = 0;
+    fcat(m_path, m_hk);
+    if (fseq(m_wsec, sec)) {
+        for (t = m_win; *t; t = fskip(fskip(t)))
+            if (fseq(t, key)) {
+                fcat(m_path, m_cp);
+                fcat(m_path, fskip(t));
+                return 1;
+            }
+        fcat(m_path, m_wnt);
+        return 1;
+    }
+    for (t = m_sec; *t; t = fskip(fskip(t)))
+        if (fseq(t, sec)) {
+            fcat(m_path, m_cp);
+            fcat(m_path, fskip(t));
+            return 1;
+        }
+    return 0;
+}
+
 short API GetPrivateProfileString(LPCSTR sec, LPCSTR key, LPCSTR def,
                                   LPSTR buf, short n, LPCSTR f)
 {
@@ -305,6 +361,8 @@ short API GetPrivateProfileString(LPCSTR sec, LPCSTR key, LPCSTR def,
     if (!buf || n <= 0)
         return 0;
     buf[0] = 0;
+    if (ini_map(f, sec, key) && !reg_get_str(m_path, key, buf, n))
+        return fstrlen(buf);
     ini_load(f);
     if (!sec) {                                 /* alle Abschnitte       */
         for (o = 0; o < ini_len; o = lnext(o)) {
@@ -379,6 +437,8 @@ BOOL API WritePrivateProfileString(LPCSTR sec, LPCSTR key, LPCSTR val, LPCSTR f)
     WORD o, v, ln, k;
     if (!sec)                                   /* Puffer leeren: sofort geschrieben */
         return 1;
+    if (ini_map(f, sec, key))                   /* Registry mitfuehren  */
+        reg_set_str(m_path, key, val);
     ini_load(f);
     if (!ini_sel)
         return 0;
