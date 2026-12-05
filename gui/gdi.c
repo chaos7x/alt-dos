@@ -710,9 +710,12 @@ extern void gdi_flush(void)
 
 /* waagerechte Strecke x0..x1-1 in Zeile y, Farbe c (rop: 0 setzen,
    1 XOR, 2 NOT Ziel) - ohne Clipping */
+static BYTE FAR *bandrow(const BYTE FAR *t, WORD y, WORD pitch);
 static BYTE FAR *row8(short y)
 {
-    return tscr ? SR8(y) : tb[0] + (WORD)y * tpitch;
+    if (tscr)
+        return SR8(y);
+    return SELOF(tb[0]) ? tb[0] + (WORD)y * tpitch : bandrow(tb[1], y, tpitch);
 }
 
 /* Bildbereich sichern und zurueckkopieren (Aufklappmenues, wie
@@ -1464,6 +1467,19 @@ int gdi_rgnbox(WORD h, RECT FAR *r)
 #define NBM 128
 static HGDIOBJ bm_stock;
 static struct bmp { BYTE used, np; WORD w, h, pitch, sel; } bm[NBM];
+/* used: 1 ein Segment, 2 vier Ebenen je ein Segment, BM_BAND | sh:
+   256 Farben/High Color ueber 64 KB in Streifen zu 2^sh Zeilen (sel =
+   Segment mit den Streifen-Selektoren; Anlass: die Uhr blieb bei
+   1024x768x16 schwarz, ihr Bild hat ~93 KB) */
+#define BM_BAND  0x10
+#define ISBAND(b) ((b)->used & BM_BAND)
+/* Zeile y einer Streifen-Bitmap: t = Tabelle:sh, Breite pitch */
+static BYTE FAR *bandrow(const BYTE FAR *t, WORD y, WORD pitch)
+{
+    WORD sh = OFFOF(t);
+    WORD FAR *v = (WORD FAR *)MKFP(SELOF(t), 0);
+    return (BYTE FAR *)MKFP(v[y >> sh], (y & ((1u << sh) - 1)) * pitch);
+}
 static WORD bmgen;                      /* zaehlt jedes Beschreiben einer Bitmap */
 static struct bmp *bptr(HGDIOBJ o)
 {
@@ -1477,8 +1493,16 @@ static struct bmp *bptr(HGDIOBJ o)
    bps_sel (4 Worte je Bitmap); sel = Ebene 0 */
 static WORD bps_sel;
 #define BPS(i)  ((WORD FAR *)MKFP(bps_sel, (WORD)(i) * 8))
+static BYTE FAR *bmrow(struct bmp *b, WORD y)
+{
+    if (ISBAND(b))
+        return bandrow((BYTE FAR *)MKFP(b->sel, b->used & 15), y, b->pitch);
+    return (BYTE FAR *)MKFP(b->sel, y * b->pitch);
+}
 static BYTE FAR *bpl(struct bmp *b, WORD p)
 {
+    if (ISBAND(b))
+        return bmrow(b, 0);
     if (b->used == 2)
         return MKFP(BPS(b - bm)[p], 0);
     return MKFP(b->sel, p * b->pitch * b->h);
@@ -1486,7 +1510,13 @@ static BYTE FAR *bpl(struct bmp *b, WORD p)
 static void bm_segfree(struct bmp *b)
 {
     WORD p;
-    if (b->used == 2)
+    if (ISBAND(b)) {
+        WORD FAR *v = (WORD FAR *)MKFP(b->sel, 0);
+        WORD n = (b->h + (1u << (b->used & 15)) - 1) >> (b->used & 15);
+        for (p = 0; p < n; p++)
+            seg_del(v[p]);
+        seg_del(b->sel);
+    } else if (b->used == 2)
         for (p = 0; p < 4; p++)
             seg_del(BPS(b - bm)[p]);
     else
@@ -1503,7 +1533,9 @@ static HGDIOBJ bm_new(WORD w, WORD h, BYTE np)
         np = NPC;
     pitch = np == 16 ? w * 2 : np == 8 ? (w + 1) & ~1 : ((w + 15) >> 4) << 1;
     sz = (unsigned long)pitch * h * (np >= 8 ? 1 : np);
-    if (sz > 0xFFF0UL && (np != 4 || sz / 4 > 0xFFF0UL))
+    if (sz > 0xFFF0UL && np != 4 && (np < 8 || (DWORD)pitch * 2 > 0xFFF0UL))
+        return 0;
+    if (sz > 0xFFF0UL && np == 4 && sz / 4 > 0xFFF0UL)
         return 0;
     for (i = 0; i < NBM && bm[i].used; i++)
         ;
@@ -1511,7 +1543,29 @@ static HGDIOBJ bm_new(WORD w, WORD h, BYTE np)
         return 0;
     bmgen++;
     bm[i].used = 1;
-    if (sz > 0xFFF0UL) {                        /* Ebenen einzeln       */
+    if (sz > 0xFFF0UL && np >= 8) {             /* Streifen             */
+        WORD sh = 0, n, k, r;
+        WORD FAR *v;
+        while (((DWORD)pitch << (sh + 1)) <= 0xFFF0UL && sh < 14)
+            sh++;
+        n = (h + (1u << sh) - 1) >> sh;
+        if (!(bm[i].sel = seg_new(n * 2)))
+            goto fail;
+        v = (WORD FAR *)MKFP(bm[i].sel, 0);
+        for (k = 0; k < n; k++) {
+            r = h - (k << sh);
+            if (r > (1u << sh))
+                r = 1u << sh;
+            if (!(v[k] = seg_new(r * pitch))) {
+                while (k)
+                    seg_del(v[--k]);
+                seg_del(bm[i].sel);
+                goto fail;
+            }
+            fmemset(MKFP(v[k], 0), 0, r * pitch);
+        }
+        bm[i].used = (BYTE)(BM_BAND | sh);
+    } else if (sz > 0xFFF0UL) {                 /* Ebenen einzeln       */
         WORD p, k;
         if (!bps_sel && !(bps_sel = seg_new(NBM * 8)))
             goto fail;
@@ -1640,6 +1694,10 @@ static void tgt(struct dcs *d)
     bmgen++;                            /* Bitmap wird Ziel: Symbolspeicher alt */
     for (p = 0; p < 4; p++)
         tb[p] = bpl(b, p < b->np && b->np < 8 ? p : 0);
+    if (ISBAND(b)) {                    /* row8: tb[0] = 0, tb[1] = Tabelle */
+        tb[0] = 0;
+        tb[1] = (BYTE FAR *)MKFP(b->sel, b->used & 15);
+    }
     tpitch = b->pitch; tw = b->w; th = b->h; tnp = b->np; tscr = 0;
 }
 static void dc_memclip(struct dcs *d)
@@ -3049,11 +3107,11 @@ static void bm_setbits(struct bmp *b, BYTE bpp, const BYTE FAR *bits)
                 BYTE v = bits[y * lp + (bpp == 8 ? x : x >> 1)];
                 BYTE c = bpp == 8 ? (b8 ? v : i16[v]) : (x & 1) ? (v & 15) : (v >> 4);
                 if (b->np == 16) {
-                    *(WORD FAR *)MKFP(b->sel, y * b->pitch + x * 2) = pal565[c];
+                    ((WORD FAR *)bmrow(b, y))[x] = pal565[c];
                     continue;
                 }
                 if (b->np == 8) {
-                    *(BYTE FAR *)MKFP(b->sel, y * b->pitch + x) = c;
+                    bmrow(b, y)[x] = c;
                     continue;
                 }
                 for (p = 0; p < b->np; p++) {
@@ -3099,9 +3157,9 @@ void gdi_bm4(HBITMAP o, BYTE FAR *dst, WORD lp)
         for (x = 0; x < b->w; x++) {
             BYTE c = 0, FAR *q = dst + y * lp + (x >> 1);
             if (b->np == 16)
-                c = i16[rgb2c(px_rgb16(*(WORD FAR *)MKFP(b->sel, y * b->pitch + x * 2)))];
+                c = i16[rgb2c(px_rgb16(((WORD FAR *)bmrow(b, y))[x]))];
             else if (b->np == 8)
-                c = i16[*(BYTE FAR *)MKFP(b->sel, y * b->pitch + x)];
+                c = i16[bmrow(b, y)[x]];
             else
             for (p = 0; p < b->np; p++)
                 if (*(BYTE FAR *)(bpl(b, p) + y * b->pitch + (x >> 3))
@@ -3165,6 +3223,13 @@ static WORD fsp;
 static short fsw, fsh;
 static BYTE fsnp, fsscr;
 static BYTE mint[8], nmint;             /* gesetzte Minterme der Operation */
+
+static BYTE FAR *srow8(short y)          /* Quellzeile (8/16 Bit)  */
+{
+    if (fsscr)
+        return SR8(y);
+    return SELOF(fsb[0]) ? fsb[0] + (WORD)y * fsp : bandrow(fsb[1], y, fsp);
+}
 
 static WORD ropb(BYTE r3, WORD P, WORD S, WORD D)
 {
@@ -3238,7 +3303,7 @@ static void fast_row(BYTE r3, short useS, short yy, short x0, short x1, short sx
         const WORD FAR *sr = 0;
         short n = x1 - x0, i;
         if (useS && fsnp == 16)
-            sr = (const WORD FAR *)(fsscr ? SR8(sy) : fsb[0] + (WORD)sy * fsp) + sx;
+            sr = (const WORD FAR *)srow8(sy) + sx;
         if (r3 == 0xCC && sr) {         /* SRCCOPY: Zeile am Stueck      */
             fmemcpy(d, sr, n * 2);
             return;
@@ -3267,7 +3332,7 @@ static void fast_row(BYTE r3, short useS, short yy, short x0, short x1, short sx
         const BYTE FAR *sr = 0;
         short n = x1 - x0, i;
         if (useS && fsnp == 8)
-            sr = (fsscr ? SR8(sy) : fsb[0] + (WORD)sy * fsp) + sx;
+            sr = srow8(sy) + sx;
         for (i = 0; i < n; i++) {
             BYTE S = 0, D = d[i], r;
             if (useS) {
@@ -3674,11 +3739,11 @@ HBITMAP gdi_dib(WORD w, WORD h, WORD bpp, const BYTE FAR *map,
                     v = dmap16[k];
                 } else
                     v = pal565[c];
-                *(WORD FAR *)MKFP(b->sel, y * b->pitch + x * 2) = v;
+                ((WORD FAR *)bmrow(b, y))[x] = v;
                 continue;
             }
             if (b->np == 8) {
-                *(BYTE FAR *)MKFP(b->sel, y * b->pitch + x) = c;
+                bmrow(b, y)[x] = c;
                 continue;
             }
             if (b->np == 4 && c > 15)

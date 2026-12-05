@@ -26,7 +26,7 @@ static WORD ses, bsel;                  /* Sitzung, Alias auf ihren Puffer */
 static struct fapi_viowin vi;
 static WORD shadow[MAXR * 80];          /* zuletzt gezeichnet              */
 static BYTE rows = 25, full, gfx, alive = 1;
-static BYTE cur_on, cur_r, cur_c, blink;
+static BYTE cur_on, cur_r, cur_c, blink, bcnt;
 static char args[FAPI_ARGLEN + 2], title[64];
 static HFONT oem;
 
@@ -138,16 +138,30 @@ static void poll(void)
     }
     if (gfx || full || !bsel)
         return;
+    if (++bcnt >= 5) {                  /* Cursor blinkt je 0,5 s       */
+        bcnt = 0;
+        blink = (BYTE)!blink;
+    }
+    show = vi.focus && !vi.hidecur && (blink || vi.row != cur_r || vi.col != cur_c);
+    b = buf();
+    /* nichts geaendert: kein Weg in die Oberflaeche (Anlass: zwei
+       Konsolenfenster holten 10-mal je Sekunde einen DC - die Oberflaeche
+       wurde zaeh) */
+    if (!(cur_on && (!show || vi.row != cur_r || vi.col != cur_c)) && !(show && !cur_on)) {
+        WORD __far *p = b;
+        WORD *q = shadow, n = rows * 80;
+        while (n && *p == *q)
+            p++, q++, n--;
+        if (!n)
+            return;
+    }
     dc = GuiGetDC(hmain);
     GuiSelectObject(dc, oem);
     GuiSetBkMode(dc, OPAQUE);
-    blink = (BYTE)!blink;
-    show = vi.focus && !vi.hidecur && (blink || vi.row != cur_r || vi.col != cur_c);
     if (cur_on && (!show || vi.row != cur_r || vi.col != cur_c)) {
         cur_inv(dc);
         cur_on = 0;
     }
-    b = buf();
     for (r = 0; r < rows; r++) {
         WORD __far *p = b + r * 80;
         WORD *q = shadow + r * 80;

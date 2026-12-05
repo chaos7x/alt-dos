@@ -70,6 +70,9 @@ static void hand(HDC dc, short cx, short cy, short pos, short len, short w, DWOR
     GuiDeleteObject(p);
 }
 
+static HBITMAP cbm;                     /* Bild der Uhr (wird behalten) */
+static short cbw, cbh;
+
 static void paint(HWND h)
 {
     static const char *wt[] = { "Sonntag", "Montag", "Dienstag", "Mittwoch",
@@ -88,8 +91,21 @@ static void paint(HWND h)
     w = r.right;
     hgt = r.bottom;
     md = GuiCreateCompatibleDC(dc);
-    bm = GuiCreateCompatibleBitmap(dc, w, hgt);
-    ob = GuiSelectObject(md, bm);
+    if (cbm && (cbw != w || cbh != hgt)) {
+        GuiDeleteObject(cbm);
+        cbm = 0;
+    }
+    if (!cbm) {                                 /* Bild behalten, solange */
+        cbm = GuiCreateCompatibleBitmap(dc, w, hgt);   /* die Groesse gilt */
+        cbw = w;
+        cbh = hgt;
+    }
+    bm = cbm;
+    if (!bm) {                                  /* kein Speicher: direkt */
+        GuiDeleteDC(md);
+        md = dc;
+    } else
+        ob = GuiSelectObject(md, bm);
     GuiFillRect(md, &r, GuiGetStockObject(LTGRAY_BRUSH));
     cx = w / 2;
     cy = (hgt - 40) / 2 + 4;
@@ -137,10 +153,11 @@ static void paint(HWND h)
     t[k] = 0;
     f.top = hgt - 18; f.bottom = hgt - 2;
     GuiDrawTextB(md, t, -1, &f, DT_CENTER | DT_SINGLELINE);
-    GuiBitBlt(dc, 0, 0, w, hgt, md, 0, 0, SRCCOPY);
-    GuiSelectObject(md, ob);
-    GuiDeleteObject(bm);
-    GuiDeleteDC(md);
+    if (bm) {
+        GuiBitBlt(dc, 0, 0, w, hgt, md, 0, 0, SRCCOPY);
+        GuiSelectObject(md, ob);
+        GuiDeleteDC(md);
+    }
     GuiEndPaint(h, &ps);
 }
 
@@ -168,6 +185,8 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
         return 0;
     case WM_DESTROY:
         GuiKillTimer(h, 1);
+        if (cbm)
+            GuiDeleteObject(cbm);
         GuiPostQuitMessage(0);
         return 0;
     }

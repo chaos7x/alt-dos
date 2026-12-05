@@ -909,3 +909,21 @@ für v_set als Zeiger auf dem Stapel – GUI.EXE ist mit `-zu` gebaut
 Geprüft in QEMU: Wechsel im Dialog -> ATREG.REG mit den drei Werten,
 Neustart der GUI in High Color aus der Registry; alte SYSTEM.INI mit
 800×600 High Color -> Start so und Übernahme in ATREG.REG.
+
+## Bitmaps über 64 KB bei 256 Farben/High Color (05.12.2026)
+
+Vom Nutzer gemeldet: bei 1024×768×16 blieb die Uhr schwarz, die
+Oberfläche wurde mit zwei Konsolenfenstern zäh. Ursache der schwarzen Uhr:
+ihr Zwischenbild (~212×224 Punkte × 2 Byte ≈ 93 KB) passte nicht in ein
+Segment, `CreateCompatibleBitmap` gab still 0 zurück. Jetzt legt
+`bm_new` (gui/gdi.c) solche Bitmaps in Streifen zu 2^sh Zeilen an
+(`used = BM_BAND | sh`, `sel` = Segment mit den Streifen-Selektoren),
+Zeilen über `bmrow`/`bandrow`; als Ziel setzt `tgt` `tb[0] = 0` und
+`tb[1]` = Tabelle (row8), als Quelle ebenso (`srow8`). Kein Byte mehr in
+DGROUP. Die Uhr behält ihre Bitmap, solange die Größe gilt (vorher je
+Sekunde neu: zwei Segmente anfordern, 93 KB nullen), und zeichnet ohne
+Bitmap direkt. CONHOST fragt weiter alle 100 ms, holt einen DC aber nur
+noch, wenn sich Text oder Cursor geändert haben; der Cursor blinkt je
+0,5 s statt je 100 ms. Geprüft in QEMU (1024×768×16, Uhr allein und neben
+Befehlszeile, DOS-Box, Systemsteuerung, Rechner).
+
