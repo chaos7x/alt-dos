@@ -490,11 +490,14 @@ static char fx_path[FAPI_PATHLEN];
 static BYTE fx_buf[64];
 static unsigned long fx_pos;
 
-/* -> -1 keine Datei, 0 kein FX, 1 FX, 2 FX fuer die Oberflaeche */
+/* -> -1 keine Datei, 0 Win16 (NE), 1 FX, 2 FX fuer die Oberflaeche,
+   3 DOS (.COM, .BAT, MZ ohne NE/FX) - so bekommt der Win16-Lader nur
+   NE-Dateien (vorher stand beim Start der DOS-Box "Laden abgebrochen:
+   ...COMMAND.COM" im GUI.LOG) */
 int fx_kind(LPCSTR path)
 {
     WORD h, n;
-    int k = 0;
+    int k = 3;                                  /* DOS (.COM/.BAT/MZ)   */
     fstrncpy(fx_path, path, sizeof(fx_path));
     for (n = 0; fx_path[n]; n++)                /* ANSI -> OEM (FAPI)   */
         fx_path[n] = ansi2oem((BYTE)fx_path[n]);
@@ -504,9 +507,12 @@ int fx_kind(LPCSTR path)
     n = DosRead(h, fx_buf, 64);
     if (n == 64 && fx_buf[0] == 'M' && fx_buf[1] == 'Z') {
         fx_pos = *(unsigned long *)(fx_buf + 0x3C);
-        if (!FAPI_FAILED(DosSeek(h, &fx_pos)) && DosRead(h, fx_buf, 16) == 16 &&
-            fx_buf[0] == 'C' && fx_buf[1] == 'H')
-            k = (*(WORD *)(fx_buf + 14) & FX_FLAG_GUI) ? 2 : 1;
+        if (!FAPI_FAILED(DosSeek(h, &fx_pos)) && DosRead(h, fx_buf, 16) == 16) {
+            if (fx_buf[0] == 'C' && fx_buf[1] == 'H')
+                k = (*(WORD *)(fx_buf + 14) & FX_FLAG_GUI) ? 2 : 1;
+            else if (fx_buf[0] == 'N' && fx_buf[1] == 'E')
+                k = 0;                          /* Win16 (NE)           */
+        }
     }
     DosClose(h);
     return k;

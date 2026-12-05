@@ -207,7 +207,9 @@ int start_search(LPCSTR name, LPCSTR a, WORD show)
 {
     if (!path_find(name, 0, 0))
         return 2;
-    return task_start(sp_full, a, show) && fx_start(sp_full, a) ? 2 : 0;
+    if (fx_kind(sp_full) == 0 && !task_start(sp_full, a, show))
+        return 0;                               /* Win16: nur dann der Lader */
+    return fx_start(sp_full, a) ? 2 : 0;
 }
 
 void gui_main(void)

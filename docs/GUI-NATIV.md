@@ -910,6 +910,19 @@ Geprüft in QEMU: Wechsel im Dialog -> ATREG.REG mit den drei Werten,
 Neustart der GUI in High Color aus der Registry; alte SYSTEM.INI mit
 800×600 High Color -> Start so und Übernahme in ATREG.REG.
 
+## Programme starten: nur NE an den Win16-Lader (05.12.2026)
+
+Beim Start der DOS-Box aus „Programme“ stand „Laden abgebrochen:
+C:\DOS\MDOS\COMMAND.COM“ im GUI.LOG – WinExec gab jede Datei, die kein
+FX-Programm war, zuerst dem Win16-Lader, der bei .COM/.BAT/DOS-.EXE
+scheiterte, und erst dann CONHOST. Jetzt erkennt `fx_kind` (gsrv.c) auch
+NE (0) und DOS (3: kein MZ, oder MZ ohne NE/FX); den Win16-Lader bekommt
+nur noch NE (WinExec, `start_search`, Start von GUI.EXE). In QEMU geprüft:
+DOS-Box im Fenster, HALLOW (NE) und Rechner (FX) über „Ausführen“, GUI.LOG
+ohne Meldung. Strg+F6 in „Programme“ (zweite Meldung) schaltet die
+Gruppen richtig um, die neue Gruppe mit aktiver Titelleiste – nicht
+nachzustellen, keine Änderung.
+
 ## Bitmaps über 64 KB bei 256 Farben/High Color (05.12.2026)
 
 Vom Nutzer gemeldet: bei 1024×768×16 blieb die Uhr schwarz, die
