@@ -135,7 +135,6 @@ extern BYTE fx_wait;           /* WinExec wartet auf das erste Fenster (FX) */
 extern BYTE fx_show;           /* WinExec: Anzeige + 1 fuer das naechste FX-Programm */
 int  task_start(LPCSTR path, LPCSTR args, WORD show);
 void user_mod_free(WORD hinst);                 /* Klassen eines Moduls weg */   /* -> 0 ok */
-int  start_search(LPCSTR name, LPCSTR args, WORD show); /* Windows-Verz., Aufrufer, PATH */
 void task_exit(int t, WORD code);
 void task_reap(int t);
 int  task_of_inst(WORD hinst);

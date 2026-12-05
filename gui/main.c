@@ -199,19 +199,6 @@ int path_find(LPCSTR name, LPSTR out, WORD n)
         fstrncpy(out, sp_full, n);
     return ok;
 }
-/* Programm ohne Pfad starten wie Windows (LoadModule): aktuelles
-   Verzeichnis, Windows-Verzeichnis, Verzeichnis des aufrufenden Programms,
-   PATH (GUI aus C:\ mit PROGMAN in C:\DOS\GUI; PROGMAN wechselt vor
-   WinExec ins Arbeitsverzeichnis) */
-int start_search(LPCSTR name, LPCSTR a, WORD show)
-{
-    if (!path_find(name, 0, 0))
-        return 2;
-    if (fx_kind(sp_full) == 0 && !task_start(sp_full, a, show))
-        return 0;                               /* Win16: nur dann der Lader */
-    return fx_start(sp_full, a) ? 2 : 0;
-}
-
 void gui_main(void)
 {
     char *p, *q;
@@ -329,7 +316,7 @@ void gui_main(void)
         t = fx_start(prog, p) ? 2 : 0;          /* eigenes FX-Programm  */
     else {
         t = task_start(prog, p, 1);
-        if (t == 2)
+        if (t == 2 && fx_kind(prog) != 0)       /* NE: nicht an CONHOST  */
             t = fx_start(prog, p) ? 2 : 0;
     }
     if (t != 0) {

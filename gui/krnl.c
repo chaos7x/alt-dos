@@ -1831,8 +1831,22 @@ WORD API WinExec(LPCSTR cmd, WORD show)
        von Office 4.3/Excel 5 wartet mit GetModuleUsage darauf (vorher fest
        33: es hielt ACMSETUP fuer beendet und loeschte dessen Dateien);
        FX-Programme haben keine hInstance, dort weiter 33 */
-    if (fx_kind(we_path) <= 0 && !task_start(we_path, a, show))
-        return ts_hinst > 32 ? ts_hinst : 33;
+    if ((i = fx_kind(we_path)) <= 0) {
+        i = task_start(we_path, a, show);
+        if (!i)
+            return ts_hinst > 32 ? ts_hinst : 33;
+        /* NE, aber keine Task: nie an CONHOST weiterreichen (das meldete
+           irrefuehrend "Das Programm laesst sich nicht starten", Test des
+           Nutzers mit MSCPYDIS.DLL). Wie LoadModule von Windows: eine DLL
+           wird als Bibliothek geladen (hInstance), sonst Fehler 8 (zu
+           wenig Speicher - haeufigster Grund, Einzelheiten im GUI.LOG) */
+        if (i == 3)
+            return LoadLibrary(we_path);
+        if (i != 2 || fx_kind(we_path) == 0) {
+            i = 8;
+            goto fail;
+        }
+    }
     fx_show = (BYTE)(show + 1);                 /* wie nCmdShow (gsrv.c) */
     if (!fx_start(we_path, a)) {
         /* wie Windows: ein mit WinExec gestartetes Programm laeuft, bis
@@ -1849,8 +1863,10 @@ WORD API WinExec(LPCSTR cmd, WORD show)
         }
         return 33;
     }
+    i = 2;
+fail:
     glogs("WinExec gescheitert: ", we_path);
-    return 2;
+    return i;
 }
 
 /* ---- Atome: eine Tabelle fuer lokale und globale (wie USER.EXE es fuer
