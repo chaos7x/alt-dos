@@ -2697,6 +2697,16 @@ unlesbare FAT 1), der Rest war schon gelöst oder passte nicht.
   `SET GUITRACE=1` schreibt vor jeder MessageBox die letzten 128 Importe
   (Modul<<12|Nummer, INT 21h als F000h|AH) ins GUI.LOG. Lehre: WRITE.EXE
   nicht zerlegen – Ursachen nur über Spur und eigene Rückgabewerte.
+  Freie Schriften (Wunsch des Nutzers, 05.12.2026: „ganz ohne geht es
+  nicht“): `fonts/` AT Sans/Serif/Mono = Teilmenge von Liberation 2.1.5
+  (SIL OFL 1.1, reservierter Name -> umbenannt; `tools/mkfonts.py` mit
+  fontTools aus fonts-liberation), Setup-Diskette 4 (`atdos-fd4.img`,
+  SETUP.ID mit vier Größen) und Platte `\DOS\FONTS`; gui/ttf.c `tt_find`
+  ersetzt fehlende Familien (WIN.INI [FontSubstitutes], dann feste Liste;
+  nicht die Rasternamen Helv/Tms Rmn/MS Sans Serif/Courier). Dabei
+  behoben: CONTROL „Schriftarten“ fragte DosFindEntry mit `*.TTF` ab – es
+  nimmt nur ein Verzeichnis, die Liste blieb immer leer (vom Nutzer
+  gemeldet). In QEMU geprüft (GTEST zeigt Arial/Times/Courier New).
   Schriften (Wunsch des Nutzers: „einen Installer wie Debian“): `COREFONT.EXE`
   (`apps/task_corefont.c`, Diskette 3) lädt die elf Pakete der Core Fonts
   per WGET von SourceForge, prüft SHA-256 (Liste aus Debians

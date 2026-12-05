@@ -98,6 +98,26 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
         num(b, ticks);
         GuiTextOut(dc, 10, 92, "Sekunden: ", -1);
         GuiTextOut(dc, 100, 92, b, -1);
+        {   /* TrueType: Core Fonts bzw. freie Gegenstuecke (fonts/) */
+            static const char *fn[3] = { "Arial", "Times New Roman", "Courier New" };
+            static LOGFONT lf;
+            HFONT f, o;
+            WORD j, k;
+            for (j = 0; j < 3; j++) {
+                for (k = 0; k < sizeof(lf); k++)
+                    ((char *)&lf)[k] = 0;
+                lf.lfHeight = -20;
+                lf.lfWeight = j == 1 ? 700 : 400;
+                lf.lfItalic = (BYTE)(j == 2);
+                strcpy_(lf.lfFaceName, fn[j]);
+                f = GuiCreateFontIndirect(&lf);
+                o = GuiSelectObject(dc, f);
+                GuiTextOut(dc, 10, 140 + j * 26, fn[j], -1);
+                GuiTextOut(dc, 190, 140 + j * 26, "\xC4\xD6\xDC\xE4\xF6\xFC\xDF \x80", -1);
+                GuiSelectObject(dc, o);
+                GuiDeleteObject(f);
+            }
+        }
         GuiEndPaint(h, &ps);
         return 0;
     case WM_COMMAND:
@@ -163,7 +183,7 @@ void main(void)
     GuiAppendMenu(m2, MF_STRING, ID_INFO, "&Info...");
     GuiAppendMenu(mb, MF_POPUP, m1, "&Datei");
     GuiAppendMenu(mb, MF_POPUP, m2, "&Hilfe");
-    hmain = GuiCreateWindow(0, "GTest", title, WS_OVERLAPPEDWINDOW, 60 + k * 30, 40 + k * 30, 340, 220,
+    hmain = GuiCreateWindow(0, "GTest", title, WS_OVERLAPPEDWINDOW, 60 + k * 30, 40 + k * 30, 340, 290,
                             0, mb, 0);
     GuiShowWindow(hmain, SW_SHOWNORMAL);
     GuiUpdateWindow(hmain);

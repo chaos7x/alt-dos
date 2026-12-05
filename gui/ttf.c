@@ -796,8 +796,47 @@ int tt_nface(void) { tt_scan(); return fc_n; }
 LPCSTR tt_facename(int i) { return i < fc_n ? FC(i)->fam : 0; }
 BYTE tt_facestyle(int i) { return i < fc_n ? FC(i)->style | (FC(i)->pitch << 4) | (FC(i)->sym << 5) | (FC(i)->raster << 6) | ((FC(i)->t1 == 1) << 7) : 0; }
 
-/* Gesicht zu Familie und Wunschstil: genau passender Stil zuerst */
+/* Ersatz wie Windows [FontSubstitutes]: fehlt die verlangte Familie,
+   die aus WIN.INI [FontSubstitutes], sonst die freien Gegenstuecke mit
+   gleichen Massen (fonts/README.txt, X:\DOS\FONTS; nicht die Namen der
+   Rasterschriften Helv/Tms Rmn/MS Sans Serif/Courier - die bleiben bei
+   der eingebauten Schrift wie bisher) - ohne die Core Fonts
+   fiel sonst jeder Text auf die eingebaute Rasterschrift zurueck. Paare
+   Name\0Ersatz\0, Ende \0 (FAR: DGROUP ist voll) */
+static const char __far ts_tab[] =
+    "Arial\0AT Sans\0Helvetica\0AT Sans\0"
+    "Arial Narrow\0AT Sans\0Verdana\0AT Sans\0Tahoma\0AT Sans\0Trebuchet MS\0AT Sans\0"
+    "Univers\0AT Sans\0Swiss\0AT Sans\0"
+    "Times New Roman\0AT Serif\0Times\0AT Serif\0"
+    "Georgia\0AT Serif\0Book Antiqua\0AT Serif\0"
+    "Courier New\0AT Mono\0Andale Mono\0AT Mono\0Lucida Console\0AT Mono\0";
+static const char __far ts_sec[] = "FontSubstitutes", ts_ini[] = "WIN.INI";
+static char __far ts_buf[34];
+static const char __far *ts_skip(const char __far *t)
+{
+    while (*t++)
+        ;
+    return t;
+}
+static int tt_find1(LPCSTR fam, BYTE style);
 int tt_find(LPCSTR fam, BYTE style)
+{
+    const char __far *t;
+    int i = tt_find1(fam, style);
+    if (i >= 0 || !fam || !fam[0])
+        return i;
+    if (GetPrivateProfileString(ts_sec, fam, ts_ini + 7, ts_buf, sizeof(ts_buf),
+                                ts_ini) && fstricmp(ts_buf, fam)
+        && (i = tt_find1(ts_buf, style)) >= 0)
+        return i;
+    for (t = ts_tab; *t; t = ts_skip(ts_skip(t)))
+        if (!fstricmp(t, fam))
+            return tt_find1(ts_skip(t), style);
+    return -1;
+}
+
+/* Gesicht zu Familie und Wunschstil: genau passender Stil zuerst */
+static int tt_find1(LPCSTR fam, BYTE style)
 {
     int i, best = -1, bs = 99;
     tt_scan();

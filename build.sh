@@ -585,22 +585,36 @@ TARGET="-i $IMG3" TO="::" copy_list "$HDGUI3" "DOS/GUI/"
 TARGET="-i $IMG3" TO="::" copy_list "$HDMDOS" "DOS/MDOS/"
 TARGET="-i $IMG3" TO="::" copy_list "$HDDOS3" "DOS/"
 TARGET="-i $IMG3" TO="::" copy_list "$HDSYS3" "DOS/SYSTEM/"
+# Diskette 4: freie Schriften der Oberflaeche (fonts/, SIL OFL 1.1,
+# Wunsch des Nutzers 05.12.2026: ganz ohne Core Fonts geht es nicht)
+FONTFILES=""
+for f in fonts/*.TTF fonts/OFL.TXT fonts/README.txt; do
+    FONTFILES="$FONTFILES $f $(basename $f | tr a-z A-Z)"
+done
+IMG4=$B/atdos-fd4.img
+rm -f $IMG4
+mformat -i $IMG4 -C -f 1440 -v 'AT-DOS 4' ::
+mmd -i $IMG4 ::DOS ::DOS/FONTS
+TARGET="-i $IMG4" TO="::" copy_list "$FONTFILES" "DOS/FONTS/"
 # SETUP.ID: Nummer, belegte KB aller Disketten (Fortschritt, Platz; SETUP
 # fordert so viele Disketten an, wie Groessen dastehen)
 used_kb() { mdu -s -i "$1" :: | awk '{print int($2 / 2)}'; }
-KB1=$(used_kb $IMG); KB2=$(used_kb $IMG2); KB3=$(used_kb $IMG3)
-for n in 1 2 3; do
-    printf 'ATDOS %s %s %s %s\r\n' $n $KB1 $KB2 $KB3 > $B/setup$n.id
+KB1=$(used_kb $IMG); KB2=$(used_kb $IMG2); KB3=$(used_kb $IMG3); KB4=$(used_kb $IMG4)
+for n in 1 2 3 4; do
+    printf 'ATDOS %s %s %s %s %s\r\n' $n $KB1 $KB2 $KB3 $KB4 > $B/setup$n.id
 done
 mcopy -i $IMG $B/setup1.id ::SETUP.ID
 mcopy -i $IMG2 $B/setup2.id ::SETUP.ID
 mcopy -i $IMG3 $B/setup3.id ::SETUP.ID
+mcopy -i $IMG4 $B/setup4.id ::SETUP.ID
 mdir -a -i $IMG :: | sed 's/^/  /'
 mdir -i $IMG ::DOS | sed 's/^/  /'
 echo "Setup-Diskette 2 (atdos-fd2.img)"
 mdir -i $IMG2 :: | tail -2 | sed 's/^/  /'
 echo "Setup-Diskette 3 (atdos-fd3.img)"
 mdir -i $IMG3 :: | tail -2 | sed 's/^/  /'
+echo "Setup-Diskette 4 (atdos-fd4.img)"
+mdir -i $IMG4 :: | tail -2 | sed 's/^/  /'
 
 echo "Festplatte (atdos-hd.img, 130/16/63 = 63 MB, FAT16)"
 HD=$B/atdos-hd.img
@@ -621,6 +635,8 @@ TARGET="" TO="c:" copy_list "$HDDOS3" "DOS/"
 TARGET="" TO="c:" copy_list "$HDSYS3" "DOS/SYSTEM/"
 [ -n "$HDGUI3" ] && mmd c:DOS/GUI
 TARGET="" TO="c:" copy_list "$HDGUI3" "DOS/GUI/"
+mmd c:DOS/FONTS
+TARGET="" TO="c:" copy_list "$FONTFILES" "DOS/FONTS/"
 mdir -a c: | sed 's/^/  /'
 mdir c:DOS | sed 's/^/  /'
 unset MTOOLSRC

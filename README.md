@@ -487,6 +487,14 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   Gültigkeit; `--ca-certificate=Datei` nimmt eine andere Liste,
   `--no-check-certificate` lässt die Prüfung weg. Weiterleitungsziele bis
   511 Zeichen (SourceForge leitet auf lange Spiegel-URLs um)
+- Freie Schriften (`fonts/`, Setup-Diskette 4, `\DOS\FONTS`): AT Sans, AT
+  Serif, AT Mono je in vier Schnitten – Teilmenge der Liberation Fonts 2.1.5
+  (SIL OFL 1.1, wegen des reservierten Namens umbenannt, `tools/mkfonts.py`),
+  massgleich mit Arial, Times New Roman und Courier New. Verlangt ein
+  Programm eine fehlende Schrift (Arial, Helvetica, Times New Roman, Courier
+  New, Verdana, Georgia …), nimmt die GUI das Gegenstück; eigene Zuordnungen
+  in WIN.INI `[FontSubstitutes]` wie bei Windows. Die Core Fonts (COREFONT)
+  gehen vor
 - `COREFONT [/Y] [/S:Verz] [/K] [/Z:Ziel]` installiert die „Core fonts for
   the Web“ von Microsoft wie `ttf-mscorefonts-installer` von Debian: lädt
   die elf unveränderten Pakete (`arial32.exe` …) per WGET von SourceForge

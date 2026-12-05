@@ -636,15 +636,24 @@ static struct fapi_dirent fe;
 
 static void f_fill(HWND h)
 {
-    WORD n, k, c = 0;
+    WORD n, l, c = 0;
+    const char *x;
     GuiSendDlgItemMessage(h, 11, LB_RESETCONTENT, 0, 0);
-    for (k = 0; k < 2; k++) {                   /* TrueType und OpenType  */
-        scpy(line, f_dir, sizeof(line));
-        scat(line, k ? "\\*.OTF" : "\\*.TTF");
-        for (n = 0; c < 200 && !FAPI_FAILED(DosFindEntry(&fe, n, line)); n++, c++) {
-            GuiOemToAnsi(fe.name, tmp);
-            lb_add(h, 11, tmp);
-        }
+    /* DosFindEntry nimmt ein Verzeichnis, kein Muster (vorher stand hier
+       \\*.TTF - die Liste blieb immer leer, vom Nutzer gemeldet) */
+    for (n = 0; c < 200 && !FAPI_FAILED(DosFindEntry(&fe, n, f_dir)); n++) {
+        if (fe.attr & 0x18)                     /* Verzeichnis, Bezeichnung */
+            continue;
+        l = slen(fe.name);
+        if (l < 5 || fe.name[l - 4] != '.')
+            continue;
+        x = fe.name + l - 3;
+        if (!((upc(x[0]) == 'T' || upc(x[0]) == 'O') && upc(x[1]) == 'T' &&
+              upc(x[2]) == 'F'))                /* TrueType und OpenType  */
+            continue;
+        GuiOemToAnsi(fe.name, tmp);
+        lb_add(h, 11, tmp);
+        c++;
     }
     if (!c)
         lb_add(h, 11, "(keine - Core Fonts laden)");
