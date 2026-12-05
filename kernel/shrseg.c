@@ -24,6 +24,7 @@
 #define NSHR    32
 
 extern int current;
+pg_t __far kf_mem_get(unsigned n);
 unsigned __far kf_seg_alloc(int t, unsigned size);              /* kernel.c */
 unsigned __far kf_seg_alias(int t, unsigned long base, unsigned limit);
 void __far kf_shr_memfree(pg_t pg, unsigned units);
@@ -94,7 +95,7 @@ static int own_seg(unsigned sel)
     unsigned idx = sel >> 3;
     struct desc __far *d;
 
-    if (!(sel & 4) || idx < 2 || idx >= NLDT)
+    if (!(sel & 4) || idx < 2 || idx >= LDTN(current))
         return -1;
     d = LDT(current, idx);
     if (!(d->access & 0x80) || !(d->rsv & D_ALIAS))
@@ -182,3 +183,67 @@ unsigned __far shr_fapi(unsigned usel, unsigned a1, unsigned a2, unsigned a3)
     }
     return FAPI_ERROR;
 }
+
+
+/* ---- LDT wachsen (05.12.2026; hier, weil das erste Codesegment voll ist) */
+#define ACC_TSS     0x89                /* wie kernel.c */
+#define ACC_LDT     0x82
+static void ldt_ltr(unsigned sel);
+#pragma aux ldt_ltr = "ltr ax" parm [ax] modify exact [];
+static void ldt_lldt(unsigned sel);
+#pragma aux ldt_lldt = "lldt ax" parm [ax] modify exact [];
+/* ES/FS/GS neu laden: ihr Zwischenspeicher haelt sonst die alte Basis */
+static void seg_reload(void);
+#pragma aux seg_reload = "mov ax,es" "mov es,ax" "push fs" "pop fs" \
+                         "push gs" "pop gs" modify exact [ax];
+
+/* LDT des Prozesses p vergroessern (512 -> 2048, unter 3,5 MB erst 64 ->
+   512): Wie Windows 3.x laufen alle Win16-Programme in GUI.EXE - Excel hat
+   mit seinen DLLs allein 462 Segmente; alle anderen Programme kommen mit
+   512 aus. Der Taskbereich (TSS, LDT, Umgebung ...) zieht in einen
+   groesseren Block um; laeuft p gerade, laden TR/LDTR die neue Basis.
+   Der Kernel wird nie unterbrochen - dazwischen wechselt kein Task.
+   0 = gewachsen (oder schon gross genug) */
+int __far kf_ldt_grow(int p)
+{
+    unsigned on = LDTN(p), nn, onp, nnp;
+    pg_t u, old;
+
+    if (on >= NLDT_MAX || task[p].v86 || !td_pg[p])
+        return 1;
+    nn = on < 512 ? 512 : NLDT_MAX;
+    onp = (gdt[TD_IDX(p)].limit + 1) >> 12;
+    nnp = PAGES((unsigned long)TD_LDT + nn * 8);
+    if (!(u = kf_mem_get(nnp)))
+        return 1;
+    if (LDTN(p) != on || !td_pg[p]) {           /* derweil gewachsen     */
+        mem_free(u, nnp);
+        return 0;
+    }
+    old = td_pg[p];
+    scratch_map(PG_LIN(u), (nnp << 12) - 1);
+    zero_seg(SCRATCH, nnp << 11);
+    far_copy(SCRATCH, 0, TD_SEL(p), 0, onp << 12);
+    td_pg[p] = u;
+    set_desc(TD_IDX(p), PG_LIN(u), (nnp << 12) - 1, ACC_KDATA);
+    set_desc(TSS_IDX(p), PG_LIN(u) + TD_TSS, sizeof(struct tss386) - 1, ACC_TSS);
+    set_desc(LDT_IDX(p), PG_LIN(u) + TD_LDT, nn * 8 - 1, ACC_LDT);
+    LDTN(p) = nn;
+    if (current == p)
+        ldt_ltr(TSS_SEL(p));                    /* frei -> belegt, neue Basis */
+    if (current >= 0 && PR(current) == p)
+        ldt_lldt(LDT_SEL(p));
+    seg_reload();
+    mem_free(old, onp);
+    return 0;
+}
+
+/* LDT von t auf mindestens n Eintraege (NE-Lader: Segmente ab 2) */
+int __far kf_ldt_need(int t, unsigned n)
+{
+    while (LDTN(t) < n)
+        if (kf_ldt_grow(PR(t)))
+            return 0;
+    return 1;
+}
+

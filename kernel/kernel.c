@@ -22,7 +22,7 @@
 
 /* LDT je Task: Eintrag 0 Code, 1 Daten/Stack, ab 2 per DosAllocSeg */
 #define NLDT_MIN    64              /* unter 4 MB RAM: 4 MB je Programm    */
-unsigned nldt = 2048;                   /* NLDT_MAX (task.h); auch codeswap.c */        /* ldt_init: nach Speichergroesse  */
+unsigned nldt = 512;                    /* LDT am Anfang (ldt_init); waechst bis NLDT_MAX */
 #define NLDT        nldt
 #define LDT_FIRST_FREE 2
 #define USEL(idx)   (((idx) << 3) | 4 | 3)  /* TI=1 (LDT), RPL 3          */
@@ -584,17 +584,22 @@ static pg_t mem_get(unsigned n)
     return u;
 }
 
-/* freier LDT-Eintrag (nicht einer der DLLs, neload.c) oder NLDT */
+int __far kf_ldt_grow(int p);                   /* shrseg.c */
+pg_t __far kf_mem_get(unsigned n);
+/* freier LDT-Eintrag (nicht einer der DLLs, neload.c) oder LDT_NONE;
+   ist die LDT voll, waechst sie */
+#define LDT_NONE 0xFFFFu
 static unsigned ldt_free(int t)
 {
-    unsigned idx;
-    for (idx = LDT_FIRST_FREE; idx < NLDT; idx++)
-        if (LDT(t, idx)->access == 0 && !NE_SH(idx))
-            break;
-    return idx;
+    unsigned idx = LDT_FIRST_FREE, n;
+    for (;;) {
+        for (n = LDTN(t); idx < n; idx++)
+            if (LDT(t, idx)->access == 0 && !NE_SH(idx))
+                return idx;
+        if (kf_ldt_grow(PR(t)))
+            return LDT_NONE;
+    }
 }
-
-pg_t __far kf_mem_get(unsigned n);
 
 pg_t __far kf_mem_get(unsigned n) { return mem_get(n); }
 
@@ -620,7 +625,7 @@ static unsigned seg_alloc(int t, unsigned size)          /* size 0 = 64 KB */
 
     units = size ? PAGES(size) : 16;
     idx = ldt_free(t);
-    if (idx == NLDT)
+    if (idx == LDT_NONE)
         return FAPI_ERROR;                      /* LDT voll             */
     seg_cur = 1;
     u = mem_get(units);
@@ -648,7 +653,7 @@ unsigned __far kf_seg_alloc(int t, unsigned size) { return seg_alloc(t, size); }
 void ldt_set(int t, unsigned sel, unsigned long base, unsigned limit)
 {
     unsigned idx = sel >> 3;
-    if (t < 0 || t >= NTASK || idx < LDT_FIRST_FREE || idx >= NLDT ||
+    if (t < 0 || t >= NTASK || idx < LDT_FIRST_FREE || idx >= LDTN(t) ||
         !(LDT(t, idx)->rsv & D_ALIAS))
         return;
     put_desc(LDT(t, idx), base, limit, ACC_UDATA);
@@ -658,7 +663,7 @@ void ldt_set(int t, unsigned sel, unsigned long base, unsigned limit)
 void ldt_drop(int t, unsigned sel)
 {
     unsigned idx = sel >> 3;
-    if (t < 0 || t >= NTASK || idx < LDT_FIRST_FREE || idx >= NLDT ||
+    if (t < 0 || t >= NTASK || idx < LDT_FIRST_FREE || idx >= LDTN(t) ||
         !(LDT(t, idx)->rsv & D_ALIAS))
         return;
     LDT(t, idx)->access = 0;
@@ -670,7 +675,7 @@ static unsigned seg_free(int t, unsigned sel)
     unsigned idx = sel >> 3, units;
     struct desc __far *d;
 
-    if (!(sel & 4) || idx < LDT_FIRST_FREE || idx >= NLDT)
+    if (!(sel & 4) || idx < LDT_FIRST_FREE || idx >= LDTN(t))
         return FAPI_ERROR;
     d = LDT(t, idx);
     if (d->access == 0)
@@ -696,7 +701,7 @@ unsigned __far kf_seg_free(int t, unsigned sel) { return seg_free(t, sel); }
 unsigned __far kf_seg_alias(int t, unsigned long base, unsigned limit)
 {
     unsigned idx = ldt_free(t);
-    if (idx == NLDT)
+    if (idx == LDT_NONE)
         return FAPI_ERROR;
     put_desc(LDT(t, idx), base, limit, ACC_UDATA);
     LDT(t, idx)->rsv |= D_ALIAS;
@@ -1676,7 +1681,7 @@ static int load_program(int t, int drive, const char *path)
     TCFSIZE(t) = ld_fsize;
     if (ld_cu && !ld_shared)
         image_units += ld_cn;
-    for (n = 0; n < NLDT; n++) {
+    for (n = LDTN(t); n--; ) {
         LDT(t, n)->access = 0;
         LDT(t, n)->rsv = 0;
     }
@@ -2038,6 +2043,7 @@ static int slot_mem(int t)
             return 1;
         set_desc(TD_IDX(t), PG_LIN(td_pg[t]), (td_np << 12) - 1, ACC_KDATA);
         zero_seg(TD_SEL(t), td_np << 11);
+        *(unsigned __far *)MK_FP(TD_SEL(t), TD_MISC + 44) = nldt; /* LDTN */
         set_desc(TSS_IDX(t), PG_LIN(td_pg[t]) + TD_TSS, sizeof(struct tss386) - 1, ACC_TSS);
         set_desc(LDT_IDX(t), PG_LIN(td_pg[t]) + TD_LDT, NLDT * 8 - 1, ACC_LDT);
         *(unsigned char __far *)MK_FP(TD_SEL(t), TD_NE) = 0xFF;  /* neexe.drive */
@@ -2162,7 +2168,7 @@ static void task_end(int t)
     if (task[t].v86) {                      /* DOS-Box: Speicher, CR3   */
         v86_destroy(t);                     /* (merkt sich ihren Text)  */
     }
-    for (idx = LDT_FIRST_FREE; idx < NLDT; idx++)
+    for (idx = LDT_FIRST_FREE; idx < LDTN(t); idx++)
         if (LDT(t, idx)->access != 0)
             seg_free(t, USEL(idx));
     if (!task[t].v86)
@@ -3583,7 +3589,7 @@ static unsigned sig_deliver(unsigned r)
 static int sel_ok(int p, unsigned sel, unsigned char want)
 {
     struct desc __far *d;
-    if ((sel & 7) != 7 || (sel >> 3) >= nldt)
+    if ((sel & 7) != 7 || (sel >> 3) >= LDTN(p))
         return 0;
     d = LDT(p, sel >> 3);
     return (d->access & 0x98) == want && (want == 0x98 || (d->access & 2));
@@ -4958,7 +4964,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         /* weiter */
     case FAPI_VIOGETBUF: {                      /* LVB wie bei OS/2 1.x  */
         unsigned idx = ldt_free(current);
-        if (idx == NLDT)
+        if (idx == LDT_NONE)
             return FAPI_ERROR;
         put_desc(LDT(current, idx), vio_buf_lin(s), SBYTES - 1, ACC_UDATA);
         LDT(current, idx)->rsv |= D_ALIAS;
@@ -4977,7 +4983,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         if (!vio_is_gfx(s))
             return FAPI_ERROR;
         idx = ldt_free(current);
-        if (idx == NLDT)
+        if (idx == LDT_NONE)
             return FAPI_ERROR;
         put_desc(LDT(current, idx), vio_gfx_base(s), vio_gfx_limit(s), ACC_UDATA);
         LDT(current, idx)->rsv |= D_ALIAS;
@@ -8046,11 +8052,8 @@ static void ldt_init(void)
        zu 64 KB: dann 64 Eintraege (eine Seite je Taskbereich statt zwei) */
     if (mem_ram_kb() < 3584)
         nldt = NLDT_MIN;
-    /* unter 15 MB 512 Eintraege (zwei Seiten je Taskbereich); darueber
-       2048 (sechs Seiten): die GUI ist ein Task fuer alle Win16-Programme
-       wie Windows 3.x - Excel 5 hat mit seinen DLLs allein 462 Segmente */
-    else if (mem_ram_kb() < 15360)
-        nldt = 512;
+    /* sonst 512 (drei Seiten je Taskbereich); wer mehr braucht (GUI.EXE
+       mit Excel), dem waechst sie bis 2048 (ldt_grow) */
     /* TASKS= (CONFIG.SYS) ohne Angabe nach Speicher, wie THREADS= bei OS/2:
        ein Platz kostet erst etwas, wenn er benutzt wird (slot_mem) */
     ntask = mem_ram_kb() < 8192 ? 32 : mem_ram_kb() < 32768 ? 64 : NTASK;

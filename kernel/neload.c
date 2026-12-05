@@ -53,6 +53,7 @@
 
 pg_t __far kf_mem_get(unsigned n);
 unsigned __far kf_seg_alloc(int t, unsigned size);
+int __far kf_ldt_need(int t, unsigned n);       /* kernel.c: LDT wachsen */
 unsigned __far kf_seg_free(int t, unsigned sel);
 extern unsigned alloc_units;
 extern unsigned char k_alias;
@@ -723,7 +724,7 @@ static int ne_do(int t, int drive, const char *path, int m, struct ne_start *st)
     if (!al)
         al = 9;
     if (ns == 0 || ns > NESEG || nmod > NEMODS || al > 15 ||
-        (m < 0 && ns + 2 > nldt)) {
+        (m < 0 && !kf_ldt_need(t, ns + 2))) {
         ne_log("NE: zu viele Segmente/Module ", 0);
         goto out;
     }
@@ -945,7 +946,7 @@ int __far ne_load(int t, int drive, const char *path, struct ne_start *st)
         return EXEC_ERR_NOMEM;
     ne_lk();
     task[t].nemods = 0;
-    for (i = 0; i < nldt; i++) {
+    for (i = 0; i < LDTN(t); i++) {
         LDT(t, i)->access = 0;
         LDT(t, i)->rsv = 0;
     }
@@ -953,7 +954,7 @@ int __far ne_load(int t, int drive, const char *path, struct ne_start *st)
     r = ne_do(t, drive, path, -1, st);
     NEX(t)->stat = r ? 0 : task[t].nemods & 0x7FFF;
     if (r) {
-        for (i = ne_floor; i < nldt; i++)       /* Instanzkopien der DLLs */
+        for (i = ne_floor; i < LDTN(t); i++)    /* Instanzkopien der DLLs */
             if (LDT(t, i)->access && !(LDT(t, i)->rsv & D_ALIAS)) {
                 unsigned n = PAGES((unsigned long)LDT(t, i)->limit + 1);
                 mem_free(dbase(LDT(t, i)) >> 12, n);
@@ -961,7 +962,7 @@ int __far ne_load(int t, int drive, const char *path, struct ne_start *st)
                 LDT(t, i)->access = 0;
             }
         ne_task_end(t);                         /* schon angehaengte DLLs */
-        for (i = 2; i < nldt; i++)              /* Aliase wieder weg      */
+        for (i = 2; i < LDTN(t); i++)           /* Aliase wieder weg      */
             if (LDT(t, i)->rsv & D_ALIAS)
                 LDT(t, i)->access = 0, LDT(t, i)->rsv = 0;
         for (m = 0; m < NEMOD; m++)             /* dabei geladen, ohne Benutzer */
@@ -1384,7 +1385,7 @@ static struct desc __far *own_seg(int t, unsigned sel)
 {
     unsigned idx = sel >> 3;
     struct desc __far *d;
-    if (!(sel & 4) || idx < 2 || idx >= nldt || SH(idx))
+    if (!(sel & 4) || idx < 2 || idx >= LDTN(t) || SH(idx))
         return 0;
     d = LDT(t, idx);
     if (!(d->access & 0x80) || (d->rsv & D_ALIAS))

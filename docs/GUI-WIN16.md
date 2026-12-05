@@ -1354,7 +1354,8 @@ auch mit 4 MB):
   unserer Prozedur (GetClassInfo) - `call_proc` ruft direkt, wenn der
   Selektor ein Codesegment der GUI ist (`gui_code`), sonst über call16.
 - **Ressourcen-DLLs ohne Segmente** (XLEN50.OLB) werden angenommen.
-- **Kernel: LDT 2048 Einträge ab 15 MB** (vorher 512; die GUI ist ein
+- **Kernel: LDT 2048 Einträge ab 15 MB** (seit 05.12.2026 wächst sie
+  stattdessen je Prozess nach Bedarf, s. „LDT wächst nach Bedarf“; vorher 512; die GUI ist ein
   Task für alle Win16-Programme - Excel hat mit seinen DLLs 462
   Segmente). Taskbereich dann 6 statt 3 Seiten. Gemeinsame DLL-Einträge
   (`ne_sh`) bleiben unter 512. codeswap.c: Schleifengrenze lief in 16 Bit
@@ -1748,3 +1749,33 @@ danach Shell mit der Gruppe „Microsoft Office“.
 
 Offen: Enter im Willkommensdialog, Symbol in den Setup-Meldungen (statt
 Ausrufezeichen ein Fenster).
+
+## LDT wächst nach Bedarf (05.12.2026)
+
+Wunsch des Nutzers („4 MB waren damals eher Standard“): Excel/Word sollen
+nicht erst ab 15 MB laufen. Vorher hatte jede LDT ab 15 MB 2048 Einträge
+(12 KB mehr je benutztem Taskplatz), darunter 512. Jetzt beginnt jede LDT
+mit 512 (unter 3,5 MB 64); ist sie voll, wächst sie in `ldt_free` über
+`kf_ldt_grow` (kernel/shrseg.c, KTEXT5 – das erste Codesegment ist voll)
+auf 512 bzw. 2048: neuer Block für den ganzen Taskbereich (TSS, LDT,
+Umgebung …), Inhalt kopieren, Deskriptoren TD/TSS/LDT umsetzen, läuft der
+Prozess gerade, LTR/LLDT neu (der Kernel wird nie unterbrochen, dazwischen
+wechselt kein Task), ES/FS/GS neu laden, alten Block frei. Die Größe steht
+im Taskbereich (`LDTN(t)`, TD_MISC + 44; freie Plätze -> 0); alle Schleifen
+über LDT-Einträge (kernel.c, codeswap.c, neload.c, k2misc.c, shrseg.c)
+nehmen sie. Der NE-Lader im Kernel ruft `kf_ldt_need` für EXEs mit vielen
+Segmenten. Ein gewachsener Platz bleibt groß (wie die Taskbereiche sonst).
+MEM zählt die echte Größe je Platz.
+
+Geprüft QEMU: 32 MB – GUI wächst beim Laden von Excel auf 2048, Excel
+startet; 4 MB – Start, Box, MEM, GUI.
+
+**Nächste Grenze: Speicher.** Mit 8 MB bricht Excel beim Laden ab
+(„Laden abgebrochen“, noch vor dem Wachsen der LDT): unser Lader holt alle
+Segmente von EXCEL.EXE (4 MB Datei) und seinen DLLs sofort in den Speicher,
+Codesegmente lassen sich nicht auslagern, und seg_out lagert Segmente des
+laufenden Tasks nie aus – alles gehört aber GUI.EXE. Windows 3.1 lädt
+LOADONCALL-Segmente erst beim ersten Aufruf und verwirft DISCARDABLE-Code
+bei Bedarf (neu aus der EXE, Relokationen neu) – so lief Excel 5 dort ab
+4 MB. Vorschlag: genau das im Win16-Lader (Eintrag „nicht vorhanden“, #NP
+an den Lader der GUI, verwerfen nach dem Zugriffsbit).

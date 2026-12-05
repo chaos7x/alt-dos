@@ -2718,7 +2718,10 @@ unlesbare FAT 1), der Rest war schon gelöst oder passte nicht.
   Disketten von ihm, nur im Scratchpad `/tmp/claude-0/xl5`, `wd6`; danach
   laut Nutzer zurück zu TrueType, Systemsteuerung, Rest von Win16): Stand
   in `docs/GUI-WIN16.md` „Stand: Excel 5 / Word 6“. Lader lädt DLLs selbst
-  nach, Importe über Namen, DLL-Prologe wie Windows, LDT 2048 ab 15 MB.
+  nach, Importe über Namen, DLL-Prologe wie Windows, LDT wächst je Prozess
+  bis 2048 (05.12.2026, Wunsch des Nutzers: „4 MB waren damals Standard“;
+  vorher 2048 für alle erst ab 15 MB; `kf_ldt_grow` in shrseg.c, `LDTN(t)`
+  im Taskbereich; nächste Grenze bei 8 MB: Speicher, s. GUI-WIN16.md).
   Registrierungsdatenbank (Wunsch des Nutzers, 03.12.2026: „um eine
   Registry kommen wir nicht herum“): `gui/reg.c`, SHELL Reg* 1–7 auf einem
   Baum, Ablage `%WINDIR%\ATREG.REG` als Text im REGEDIT-Format, liest eine

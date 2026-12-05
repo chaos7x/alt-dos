@@ -286,7 +286,7 @@ unsigned __far seg_compact(unsigned n, int cur)
     for (t = 0; t < NTASK; t++) {
         if (!task_ok(t))
             continue;
-        for (i = 1; i < nldt; i++) {
+        for (i = 1; i < LDTN(t); i++) {
             if (!seg_movable(t, i, cur))
                 continue;
             b = seg_base(LDT(t, i)) >> 12;
@@ -328,7 +328,7 @@ unsigned __far seg_compact(unsigned n, int cur)
     for (t = 0; t < NTASK && r >= 0; t++) {
         if (!task_ok(t))
             continue;
-        for (i = 1; i < nldt; i++) {
+        for (i = 1; i < LDTN(t); i++) {
             struct desc __far *d = LDT(t, i);
             if (!seg_movable(t, i, cur))
                 continue;
@@ -398,16 +398,16 @@ unsigned __far seg_out(unsigned n)
     int t, sl;
 
     (void)n;
-    for (i = nldt; i > 1; i >>= 1)          /* nldt ist 2^n, ohne __U4M */
+    for (i = NLDT_MAX; i > 1; i >>= 1)      /* 2^n, ohne __U4M        */
         lim <<= 1;
     for (look = 0; look < lim; look++) {
         t = so_t;
         i = so_i;
-        if (++so_i >= nldt) {
+        if (++so_i >= NLDT_MAX || so_i >= LDTN(t)) {
             so_i = 1;
             so_t = (unsigned char)((so_t + 1) % NTASK);
         }
-        if (!task_ok(t) || t == CURP || i >= nldt || kf_in_op(t))
+        if (!task_ok(t) || t == CURP || i >= LDTN(t) || kf_in_op(t))
             continue;
         d = LDT(t, i);
         if (!(d->access & 0x80) || (d->access & 0x18) != 0x10 || (d->rsv & D_ALIAS))
@@ -448,7 +448,7 @@ static int seg_np(int t, unsigned idx)
     pg_t u;
     int r = 0;
 
-    if (idx >= nldt)
+    if (idx >= LDTN(t))
         return 0;
     d = LDT(t, idx);
     if (!seg_swapped(d))

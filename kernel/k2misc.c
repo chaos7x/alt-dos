@@ -238,7 +238,7 @@ void __far mem_detail(struct fapi_meminfo __far *p)
         if (kstk_pg[t])
             tp++;
         if (td_pg[t])
-            tp += td_np;
+            tp += (gdt[TD_IDX(t)].limit + 1) >> 12;     /* LDT waechst */
         if (dmab_pg[t])
             tp += dmab_np[t];
     }
@@ -265,7 +265,7 @@ void __far proc_mem(int t, struct fapi_proc3 __far *q)
     const struct desc __far *e;
     if (task[t].state == T_FREE || task[t].v86 || ISTHR(t))
         goto out;
-    for (i = 0; i < NLDT; i++) {
+    for (i = 0; i < LDTN(pt); i++) {
         e = LDT(pt, i);
         if (!(e->access & 0x80) || (e->rsv & D_ALIAS) || NE_SH(i))
             continue;                           /* fehlt, Alias, DLL     */

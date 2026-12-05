@@ -172,9 +172,9 @@ struct tss386 {
 #define TD_UNI      1776                /* Namensgedaechtnis (fat.c, 1056) */
 #define TD_CS       2832                /* Pfad zum Nachladen (codeswap.c) */
 #define TD_NE       3096                /* struct neexe (neload.c, <= 128) */
-#define TD_MISC     3224                /* sig_save[15], code_key, code_fsize, born (task.h) */
+#define TD_MISC     3224                /* sig_save[15], code_key, code_fsize, born, LDTN (task.h) */
 #define TD_DCWD     3272                /* Verzeichnisse auf anderen Laufwerken (4 x 262) */
-#define TD_LDT      4320                /* LDT, NLDT Eintraege            */
+#define TD_LDT      4320                /* LDT, LDTN Eintraege (waechst)  */
 #define TSS(t)      ((struct tss386 __far *)MK_FP(TD_SEL(t), TD_TSS))
 
 void set_desc(int idx, unsigned long base, unsigned limit, unsigned char acc);
