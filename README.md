@@ -222,6 +222,21 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   15 s zum Bestätigen, sonst zurück; Ablage wie bei Windows NT in der
   Registry (`HKEY_LOCAL_MACHINE\System\CurrentControlSet\Services\VESA\
   Device0`, `DefaultSettings.BitsPerPel`/`XResolution`/`YResolution`)
+- Registrierungsdatenbank als Dienst wie NT (`docs/REGISTRY.md`, Stufe 1):
+  `REGSRV.EXE` (`RUN=REGSRV.EXE` in der CONFIG.SYS) hält den Baum von NT
+  (`\Registry\Machine\SYSTEM`, `SOFTWARE`, `HARDWARE`,
+  `\Registry\User\.DEFAULT`; `HKEY_CLASSES_ROOT` und
+  `CurrentControlSet` als Verweise) mit UTF-16-Namen, Zeit je Schlüssel,
+  allen Werttypen und flüchtigen Schlüsseln; Programme sprechen ihn über
+  `\PIPE\REGISTRY` (Bibliothek `apps/regcli.c` mit Win32-Namen
+  `RegOpenKeyEx` usw.). Ablage je Hive als Text im Format von Wine in
+  `\DOS\SYSTEM\CONFIG\SYSTEM.REG`/`SOFTWARE.REG`/`DEFAULT.REG`, sicher
+  geschrieben (.NEW, dann umbenennen) 2 s nach einer Änderung und beim
+  Herunterfahren; beim ersten Start wird `ATREG.REG` der Oberfläche
+  übernommen. `REG QUERY|ADD|DELETE|IMPORT|EXPORT|FLUSH` wie bei NT
+  (REGEDIT4 und REGEDIT von Windows 3.1 lesen, REGEDIT4 schreiben),
+  `REGSRV /STOP` sichert und beendet. Die Oberfläche ist Kunde, sobald
+  der Dienst läuft (sonst wie bisher ATREG.REG)
 - IFS-Schicht; FAT12 und FAT16 stecken wie bei OS/2 fest im Kernel, mit
   Unterverzeichnissen, Partitionstabelle und 32-Bit-Sektornummern
 - Schreiben auf FAT12/16 (Diskette, IDE, SCSI): anlegen, schreiben,

@@ -273,7 +273,7 @@ ALINK="option quiet format dos option nodefaultlibs \
 ARCAPPS="gzip gunzip tar zip unzip"
 LZHAPPS="unarj unzoo unlha lha arj zoo"        # ARJ/ZOO/LHA (lzh.c, lzhenc.c)
 GUIAPPS="gtest progman winfile notepad clock calc sysinfo conhost control farben"                # Programme der Oberflaeche (atgui.o, mkfx --gui)
-UTILAPPS="$ARCAPPS $LZHAPPS 7zdec 7za attrib move deltree tree label choice sort fc xcopy format sys edit mode mtest grafik fputest busy joytest fdisk diskcopy subst join ansi fm diskcomp comp replace expand compress cut head tail wc uniq tr cat strings md5sum sha1sum hexdump xxd dmesg fragtest semtest shrtest nptest thrtest ipctest $GUIAPPS play mixer undel scandisk msd print at backup restore defrag setver vesa vdemo taskman convert aweload eject devload loop packdisk setup ping ipconfig nslookup dig nc netstat firewall mkdosimg wget ftp telnet sntp smbcli net kinit klist kdestroy ssh sftp domjoin logon hostname net1 ps kill pstree top diff patch tracert arp route whois curl where du df touch tee xargs seq sleep share timeout uptime free uname base64 sha256sum sed hexedit corefont"
+UTILAPPS="$ARCAPPS $LZHAPPS 7zdec 7za attrib move deltree tree label choice sort fc xcopy format sys edit mode mtest grafik fputest busy joytest fdisk diskcopy subst join ansi fm diskcomp comp replace expand compress cut head tail wc uniq tr cat strings md5sum sha1sum hexdump xxd dmesg fragtest semtest shrtest nptest thrtest ipctest $GUIAPPS play mixer undel scandisk msd print at backup restore defrag setver vesa vdemo taskman convert aweload eject devload loop packdisk setup ping ipconfig nslookup dig nc netstat firewall mkdosimg wget ftp telnet sntp smbcli net kinit klist kdestroy ssh sftp domjoin logon hostname net1 ps kill pstree top diff patch tracert arp route whois curl where du df touch tee xargs seq sleep share timeout uptime free uname base64 sha256sum sed hexedit corefont regsrv reg"
 wcc $CFLAGS -fo=$B/util.o apps/util.c
 # Programme der Oberflaeche: eigene Schnittstelle zu GUI.EXE (docs/GUI-NATIV.md)
 python3 tools/mknative.py gui/native.txt gui $B
@@ -298,6 +298,7 @@ wcc $CFLAGS -fo=$B/lzma.o apps/lzma.c        # LZMA/LZMA2, Delta (7ZDEC)
 wcc $CFLAGS -fo=$B/bcj.o apps/bcj.c          # BCJ x86 (7ZDEC, 7ZA)
 wcc $CFLAGS -fo=$B/lzmaenc.o apps/lzmaenc.c  # LZMA-Packer (7ZA)
 wcc $CFLAGS -fo=$B/lzx.o apps/lzx.c          # LZX (Cabinet, COREFONT)
+wcc $CFLAGS -fo=$B/regcli.o apps/regcli.c    # Registrierung: Kunde von REGSRV
 for t in cmd keyb a b c mem more find grep less chkdsk ufat ufat32 $UTILAPPS; do
     U=""
     case " $UTILAPPS " in *" $t "*) U="file $B/util.o" ;; esac
@@ -316,6 +317,7 @@ for t in cmd keyb a b c mem more find grep less chkdsk ufat ufat32 $UTILAPPS; do
     case " kinit klist kdestroy domjoin logon net1 " in *" $t "*) U="$U file $B/krb5.o file $B/krbcrypt.o file $B/rnd.o file $B/crypto.o file $B/arcutil.o" ;; esac
     [ $t = sha256sum ] && U="$U file $B/crypto.o"
     [ $t = corefont ] && U="$U file $B/crypto.o file $B/lzx.o"
+    [ $t = reg ] && U="$U file $B/regcli.o"
     [ $t = 7za ] && U="$U file $B/lzmaenc.o file $B/bcj.o file $B/arcutil.o"  # 7z-Packer
     wcc $CFLAGS -fo=$B/task_$t.o apps/task_$t.c
     wlink $ALINK name $B/task_$t.bin option map=$B/task_$t.map \
@@ -385,6 +387,7 @@ for t in cmd keyb a b c mem more find grep less chkdsk ufat ufat32 $UTILAPPS; do
     case " $LFNAPPS " in *" $t "*) L="--lfn" ;; esac
     case " $BINDAPPS " in *" $t "*) L="$L --bind=$B/dstub.bin,$B/dstub.map" ;; esac
     case " $GUIAPPS " in *" $t "*) L="$L --lfn --gui --stack=8192" ;; esac
+    [ $t = regsrv ] && L="$L --stack=4096"
     python3 tools/mkfx.py $L $B/stub.bin $B/task_$t.bin $B/task_$t.map $B/task_$t.exe
 done
 
@@ -433,13 +436,14 @@ for f in main krnl w16ldr gdi user cursor menu edit dlg combo commdlg misc ole r
     wcc $GCFLAGS -fo=$B/gui_$f.o gui/$f.c
 done
 wcc $GCFLAGS -fo=$B/gui_gnatab.o $B/gnatab.c
+wcc $GCFLAGS -DRC_SEGDS -DRC_NO_OEM -DRC_NO_STR -DREGCLI_NO_WIN32 -fo=$B/gui_regcli.o apps/regcli.c  # Kunde von REGSRV
 # get_bp2() (DS des Aufrufers) nur in Exporten ohne gesicherte Register vor BP
 for f in $B/gui_*.o; do wdis $f; done | python3 tools/bp2check.py
 nasm -f obj -o $B/gui_gcrt.o gui/gcrt.asm
 wlink option quiet format os2 name $B/gui.exe option stack=8192 \
       option nodefaultlibs option map=$B/gui.map \
       file $B/gui_gcrt.o,$B/gui_main.o,$B/gui_krnl.o,$B/gui_w16ldr.o \
-      file $B/gui_gdi.o,$B/gui_user.o,$B/gui_cursor.o,$B/gui_menu.o,$B/gui_edit.o,$B/gui_dlg.o,$B/gui_combo.o,$B/gui_commdlg.o,$B/gui_misc.o,$B/gui_ole.o,$B/gui_reg.o,$B/gui_ini.o,$B/gui_icon.o,$B/gui_mdi.o,$B/gui_user2.o,$B/gui_mmsystem.o,$B/gui_mmio.o,$B/gui_mmmidi.o,$B/gui_mci.o,$B/gui_cpl.o,$B/gui_ttf.o,$B/gui_t1.o,$B/gui_ttint.o,$B/gui_ddeprog.o,$B/gui_gsrv.o,$B/gui_gnatab.o,$B/gui_exports.o
+      file $B/gui_gdi.o,$B/gui_user.o,$B/gui_cursor.o,$B/gui_menu.o,$B/gui_edit.o,$B/gui_dlg.o,$B/gui_combo.o,$B/gui_commdlg.o,$B/gui_misc.o,$B/gui_ole.o,$B/gui_reg.o,$B/gui_ini.o,$B/gui_icon.o,$B/gui_mdi.o,$B/gui_user2.o,$B/gui_mmsystem.o,$B/gui_mmio.o,$B/gui_mmmidi.o,$B/gui_mci.o,$B/gui_cpl.o,$B/gui_ttf.o,$B/gui_t1.o,$B/gui_ttint.o,$B/gui_ddeprog.o,$B/gui_gsrv.o,$B/gui_gnatab.o,$B/gui_exports.o,$B/gui_regcli.o
 wcc -q -bt=windows -zW -ms -s -zl -zls -2 -ox -wx -we -i=$WATCOM/h/win \
     -fo=$B/hallow.o gui/demo/hallow.c
 nasm -f obj -o $B/w16crt.o gui/demo/w16crt.asm
@@ -512,13 +516,13 @@ BOXFILES="$B/atdoscm.sys ATDOSCM.SYS  atdoscm/CONFIG.SYS CONFIG.SYS  atdoscm/CON
 HDMDOS="$B/freedos.img FREEDOS.IMG  msdos4/COMMAND4.COM COMMAND4.COM  msdos4/README.txt COMMAND4.TXT  msdos4/LICENSE COMMAND4.LIC  $B/lock.com LOCK.COM  $B/unlock.com UNLOCK.COM"
 # Diskette 3, \DOS (Disketten 1 und 2 sind voll): NET mit Unterbefehlen
 # Hilfsprogramme, die nur andere aufrufen (wie U*.EXE): \DOS\SYSTEM
-HDSYS3="$B/task_net1.exe NET1.EXE"
+HDSYS3="$B/task_net1.exe NET1.EXE  $B/task_regsrv.exe REGSRV.EXE"
 # Symbole der eigenen GUI-Programme (eigene Zeichnungen, tools/mkicons.py)
 # im Verzeichnis der Oberflaeche \DOS\GUI (dort auch PROGRAMM.INI, die Einstellungen von PROGMAN)
 python3 tools/mkicons.py $B/icons
 HDGUI3=""
 for f in $B/icons/*.ICO; do HDGUI3="$HDGUI3 $f $(basename $f)"; done
-HDDOS3="$B/gui.exe GUI.EXE  $B/task_progman.exe PROGMAN.EXE  $B/task_winfile.exe WINFILE.EXE  $B/task_notepad.exe NOTEPAD.EXE  $B/task_clock.exe CLOCK.EXE  $B/task_calc.exe CALC.EXE  $B/task_sysinfo.exe SYSINFO.EXE  $B/task_conhost.exe CONHOST.EXE  $B/task_control.exe CONTROL.EXE  $B/task_domjoin.exe DOMJOIN.EXE  $B/task_nslookup.exe NSLOOKUP.EXE  $B/task_net.exe NET.EXE  $B/task_ps.exe PS.EXE  $B/task_kill.exe KILL.EXE  $B/task_pstree.exe PSTREE.EXE  $B/task_top.exe TOP.EXE  $B/task_diff.exe DIFF.EXE  $B/task_patch.exe PATCH.EXE  $B/task_tracert.exe TRACERT.EXE  $B/task_arp.exe ARP.EXE  $B/task_route.exe ROUTE.EXE  $B/task_whois.exe WHOIS.EXE  $B/task_curl.exe CURL.EXE  $B/task_where.exe WHERE.EXE $B/task_du.exe DU.EXE $B/task_df.exe DF.EXE $B/task_touch.exe TOUCH.EXE $B/task_tee.exe TEE.EXE $B/task_xargs.exe XARGS.EXE $B/task_seq.exe SEQ.EXE $B/task_sleep.exe SLEEP.EXE $B/task_share.exe SHARE.EXE $B/task_timeout.exe TIMEOUT.EXE $B/task_uptime.exe UPTIME.EXE $B/task_free.exe FREE.EXE $B/task_uname.exe UNAME.EXE $B/task_base64.exe BASE64.EXE $B/task_sha256sum.exe SHA256SUM.EXE $B/task_sed.exe SED.EXE $B/task_hexedit.exe HEXEDIT.EXE $B/task_corefont.exe COREFONT.EXE"
+HDDOS3="$B/gui.exe GUI.EXE  $B/task_progman.exe PROGMAN.EXE  $B/task_winfile.exe WINFILE.EXE  $B/task_notepad.exe NOTEPAD.EXE  $B/task_clock.exe CLOCK.EXE  $B/task_calc.exe CALC.EXE  $B/task_sysinfo.exe SYSINFO.EXE  $B/task_conhost.exe CONHOST.EXE  $B/task_control.exe CONTROL.EXE  $B/task_domjoin.exe DOMJOIN.EXE  $B/task_nslookup.exe NSLOOKUP.EXE  $B/task_net.exe NET.EXE  $B/task_ps.exe PS.EXE  $B/task_kill.exe KILL.EXE  $B/task_pstree.exe PSTREE.EXE  $B/task_top.exe TOP.EXE  $B/task_diff.exe DIFF.EXE  $B/task_patch.exe PATCH.EXE  $B/task_tracert.exe TRACERT.EXE  $B/task_arp.exe ARP.EXE  $B/task_route.exe ROUTE.EXE  $B/task_whois.exe WHOIS.EXE  $B/task_curl.exe CURL.EXE  $B/task_where.exe WHERE.EXE $B/task_du.exe DU.EXE $B/task_df.exe DF.EXE $B/task_touch.exe TOUCH.EXE $B/task_tee.exe TEE.EXE $B/task_xargs.exe XARGS.EXE $B/task_seq.exe SEQ.EXE $B/task_sleep.exe SLEEP.EXE $B/task_share.exe SHARE.EXE $B/task_timeout.exe TIMEOUT.EXE $B/task_uptime.exe UPTIME.EXE $B/task_free.exe FREE.EXE $B/task_uname.exe UNAME.EXE $B/task_base64.exe BASE64.EXE $B/task_sha256sum.exe SHA256SUM.EXE $B/task_sed.exe SED.EXE $B/task_hexedit.exe HEXEDIT.EXE $B/task_corefont.exe COREFONT.EXE $B/task_reg.exe REG.EXE"
 # Win16-Oberflaeche (GUI.EXE, HALLOW.EXE, COREFONT.EXE) auf Platte und
 # Disketten; die CI baut den Zweig 6.4 mit WITH_GUI=0 (Freigabe ohne GUI,
 # Entscheidung des Nutzers 26.11.2026). Gebaut wird sie trotzdem.

@@ -273,6 +273,57 @@ Wine (siehe unten), die Struktur der Hives wie NT:
   NT-Hives lesen, nach REGEDIT4 umsetzen. Formate nach Wine
   `misc/registry.c` (X11-Fassung).
 
+## Stand Stufe 1 (05.12.2026)
+
+Gebaut und in QEMU geprüft; der Kernelfix beim Neustart zusätzlich in 86Box 386DX/40 (REGSRV + GUI, Strg+Alt+Entf: alles geschrieben):
+
+- `apps/task_regsrv.c` -> `\DOS\SYSTEM\REGSRV.EXE`, gestartet über
+  `RUN=REGSRV.EXE` (mitgelieferte CONFIG.SYS). Ein Thread bedient
+  `\PIPE\REGISTRY` (Nachrichtenbetrieb, eine Instanz, Kunden je Aufruf
+  über DosCallNmPipe, kein Zustand je Kunde); ein zweiter schickt 2 s
+  nach der letzten Änderung `RQ_FLUSH`. SIG_SHUTDOWN und `REGSRV /STOP`
+  sichern und beenden. Protokoll in `include/regproto.h` (Befehle nach
+  `Nt*Key`, NTSTATUS, Handles = Knoten | Generation << 16).
+- Baum wie NT: `\Registry\Machine\{SYSTEM, SOFTWARE, HARDWARE}` (HARDWARE
+  flüchtig), `\Registry\User\.DEFAULT`; `HKEY_CLASSES_ROOT` =
+  `SOFTWARE\Classes`, `HKEY_CURRENT_USER` = `.DEFAULT`, `CurrentControlSet`
+  ist ein Verweis (`SymbolicLinkValue`, REG_LINK) auf `ControlSet001`.
+  Namen UTF-16 ohne Groß/klein, Unterschlüssel sortiert, Werte in der
+  Reihenfolge des Anlegens, FILETIME je Schlüssel, Klasse.
+- Ablage je Hive als Text im Format von Wine (`WINE REGISTRY Version 2`,
+  `#time=`, `#class=`, `#link`) in `\DOS\SYSTEM\CONFIG\SYSTEM.REG`,
+  `SOFTWARE.REG`, `DEFAULT.REG`; geschrieben nach `.NEW`, die alte Datei
+  wird `.ALT`, dann umbenannt (Abbruch zwischen den beiden Umbenennungen:
+  fehlt `.REG`, lädt der Dienst die schon vollständige `.NEW`, sonst
+  `.ALT`).
+- Erster Start: Vorgaben (Microsoft\Windows[ NT]\CurrentVersion,
+  ControlSet001, AT-DOS) und Übernahme von `ATREG.REG` der Oberfläche
+  (`%WINDIR%` bzw. `X:\DOS\GUI`).
+- `apps/regcli.c`/`regcli.h`: Bibliothek mit `rc_*` und den Win32-Namen
+  als Makros, ANSI = Windows-1252, wahlweise OEM (437/850), Fehler als
+  Win32-Codes; läuft kein Dienst: `ERROR_SERVICE_NOT_ACTIVE` (gemerkt,
+  kein Warten bei jedem Aufruf). GUI.EXE bindet sie mit eigenem Segment
+  ein (`RC_SEGDS` – DGROUP der GUI ist voll) und leitet die SHELL-Reg*-
+  Aufrufe, `GUI /REG` und `RegGetDword`/`RegSetDword` an den Dienst.
+- `REG.EXE` (`apps/task_reg.c`): QUERY [/v Name | /ve] [/s], ADD [/v|/ve]
+  [/t Typ] [/d Daten] [/f], DELETE [/v|/ve|/va] [/f], IMPORT, EXPORT,
+  FLUSH; Hauptschlüssel lang oder kurz (HKLM, HKCU, HKCR, HKU).
+  Einlesen: REGEDIT4 und REGEDIT von Windows 3.1 (auch Löschen mit `-`).
+
+Dabei gefunden (Kernel, alter Fehler): Strg+Alt+Entf hing für immer und
+schrieb nichts, wenn ein Programm SIG_SHUTDOWN abfängt (REGSRV) und der
+gerade laufende Task in einem Treiber oder auf eine Pipe wartete (GUI) –
+der Neustart läuft auf dessen Stapel, `schedule_next` kam nie zurück, und
+mit CLI aus dem Treiber lief die Uhr nicht weiter (auch die 5-s-Frist
+nicht, `reboot_count` ist da schon 0). `system_down` setzt den Task jetzt
+bereit und gibt die Interrupts frei.
+
+Grenzen von Stufe 1: `RQ_NOTIFY` fehlt (Stufe 2); höchstens 65.535
+Schlüssel und Werte, ein Wert bis knapp 64 KB; REGEDIT5 (UTF-16) wird
+nicht eingelesen; Sicherheitsbeschreibungen noch nicht; ohne Diskette 3
+(Start von Diskette 1) meldet `RUN=REGSRV.EXE` „nicht gefunden“, die
+Oberfläche nimmt dann ATREG.REG.
+
 ## Umstellung (Reihenfolge, jede Stufe für sich nutzbar)
 
 1. **Dienst + Bibliothek + REG.EXE.** GUI.EXE wird Kunde; läuft kein

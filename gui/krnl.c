@@ -104,7 +104,7 @@ void task_exit(int t, WORD code)
 }
 
 /* ---- Start eines Programms ------------------------------------------ */
-extern char fbuf[260];
+extern char fbuf[264];
 WORD ts_hinst;                          /* hInstance der zuletzt gestarteten Task (WinExec) */
 
 int task_start(LPCSTR path, LPCSTR args, WORD show)
@@ -890,7 +890,7 @@ LPSTR API lstrcat(LPSTR d, LPCSTR s)
 /* ---- Dateien (KERNEL _lopen & Co., auch fuer INT 21h) ----------------
    FAPI_SEEK kennt nur die Stelle vom Anfang: Stelle und Groesse fuehrt
    die GUI je Handle selbst. */
-char fbuf[260];                         /* auch cpl.c (Arbeitspuffer)   */
+char fbuf[264];                         /* auch cpl.c (Arbeitspuffer)   */
 #define NFH 48
 static struct { DWORD pos, size; } fh[NFH];
 static struct fapi_dirent fd_e;

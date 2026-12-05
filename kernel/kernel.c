@@ -346,6 +346,8 @@ static unsigned aud_fapi(unsigned usel, unsigned fn, unsigned a, unsigned b);
 static void aud_task_end(int t);
 static void schedule_next(void);
 static void klock_enter(void);
+void k_sti(void);
+#pragma aux k_sti = "sti";
 
 /* Programme mit SIG_SHUTDOWN-Handler duerfen aufraeumen (bis 5 s), danach
    werden alle uebrigen Programme regulaer beendet. Ein Programm, das den
@@ -380,6 +382,7 @@ static void end_programs(void)
                 until = get_ticks() + 500;
         }
     }
+    outb(0xE9,'1');
     /* die Sitzung, in der die Abschlussmeldung steht, bleibt stehen;
        Dateien schliessen nur mit der Kernelsperre (niemand darf mitten in
        einer Plattenoperation beendet werden) - sie bleibt bis zum Ende */
@@ -392,7 +395,9 @@ static void end_programs(void)
         task[current].wake = 0;
         schedule_next();
     }
+    outb(0xE9,'2');
     klock_enter();
+    outb(0xE9,'3');
     bkl_hold++;                                 /* ab hier keiner mehr   */
     for (t = 0; t < NTASK; t++)
         if (t != current && task[t].state != T_FREE && task[t].session != boot_session)
@@ -420,11 +425,19 @@ static void system_down(int restart)
 {
     int k;
     reboot_count = 0;
-    going_down = 1;
+    going_down = 1; outb(0xE9,'S'); outb(0xE9,(char)('0'+task[current].state)); outb(0xE9,task[current].name[0]);
+    /* der Neustart laeuft auf dem Stapel des Tasks, der gerade dran war -
+       wartete der (Pipe, Semaphore, Kind), kaeme schedule_next in
+       end_programs nie hierher zurueck; im Treiber wartete er mit CLI -
+       ohne STI liefe die Uhr nicht, die Frist dort endete nie */
+    if (current >= 0)
+        task[current].state = T_READY;
+    k_sti();
     vio_focus(boot_session);
     if (current >= 0)
         end_programs();
     vio_focus(boot_session);
+    outb(0xE9,'4');
     vio_kputs(boot_session, "\n\xFE Dateien werden geschlossen ...\n");
     for (k = 0; k < NFILE; k++)
         if (files[k].refs && files[k].kind == OF_FILE) {
@@ -2621,8 +2634,6 @@ static int lock_wait(int t)
 /* Takt-Interrupt hat ein Programm in Ring 3 unterbrochen (start.asm irq0,
    EOI ist schon geschickt): wie beim Ruecksprung aus der FAPI wechseln,
    wenn die Scheibe um ist oder Strg+C/Alt+Esc/Neustart/Wecken anstehen */
-void k_sti(void);
-#pragma aux k_sti = "sti";
 void k_cli(void);
 #pragma aux k_cli = "cli";
 void k_hlt(void);

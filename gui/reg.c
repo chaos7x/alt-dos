@@ -30,6 +30,11 @@
  * (reg_import), so laesst sich z. B. OLE2.REG/EXCEL5.REG eintragen, wie es
  * SETUP taete.
  *
+ * Dienst (6.6, docs/REGISTRY.md Stufe 1): laeuft REGSRV.EXE, gehen alle
+ * Aufrufe ueber apps/regcli.c dorthin (HKEY_CLASSES_ROOT = HKLM\SOFTWARE\
+ * Classes wie NT, RegSetDword/RegGetDword mit vollem Pfad); der eigene
+ * Baum und ATREG.REG bleiben nur der Rueckfall ohne Dienst.
+ *
  * Speicher: Knoten (struct rn, 10 Byte) und Werte (struct rv, 10 Byte) in
  * je einem Segment, Namen und Daten in einem dritten (mit 0 dahinter,
  * Stelle 0 = keiner); wird es voll, wird es zusammengeschoben. Handles =
@@ -75,6 +80,30 @@ static WORD hk_cr;                      /* Knoten HKEY_CLASSES_ROOT      */
 static BYTE st;                         /* 0 neu, 1 geladen, 2 kein Speicher */
 static BYTE dirty, armed;               /* geaendert, Frist laeuft       */
 static DWORD dtime;
+static BYTE rem;                        /* 1 = Dienst REGSRV             */
+extern char fbuf[264];                  /* krnl.c, Arbeitspuffer         */
+
+/* Kunde des Dienstes (apps/regcli.c, mit RC_SEGDS uebersetzt) */
+int  rc_avail(void);
+long rc_open(DWORD k, LPCSTR sub, DWORD opt, DWORD FAR *res);
+long rc_create(DWORD k, LPCSTR sub, LPCSTR cls, DWORD opt, DWORD FAR *res, DWORD FAR *disp);
+long rc_delkey(DWORD k, LPCSTR sub);
+long rc_enumkey(DWORD k, DWORD i, LPSTR name, DWORD n, DWORD FAR *ft);
+long rc_import(LPCSTR path, DWORD FAR *nkeys);
+DWORD rc_get_dword(LPCSTR path, LPCSTR name, DWORD def);
+long rc_set_dword(LPCSTR path, LPCSTR name, DWORD v);
+long rc_get_sz(DWORD h, LPCSTR name, LPSTR buf, DWORD FAR *n);
+long rc_set_sz(DWORD h, LPCSTR name, LPCSTR s, DWORD n);
+#define RC_HKCR 0x80000000UL
+#define RC_NOMORE 259L
+#define RH(k) ((k) <= 1 ? RC_HKCR : (k))
+static LONG rc_err(long e)              /* Win32 -> Win16-Fehler         */
+{
+    return !e ? ERROR_SUCCESS : e == RC_NOMORE ? ERROR_NO_MORE_ITEMS :
+           e == 14 ? ERROR_OUTOFMEMORY : ERROR_BADKEY;
+}
+static DWORD rk, rk2;                   /* -zu: keine Zeiger auf den Stapel */
+static DWORD rn;
 
 #define N(i)    (((struct rn FAR *)MKFP(nsel, 0))[i])
 #define V(i)    (((struct rv FAR *)MKFP(vsel, 0))[i])
@@ -802,6 +831,12 @@ static int reg_load(void)
 {
     if (st)
         return st == 1;
+    if (rc_avail()) {                   /* Dienst REGSRV laeuft          */
+        rem = 1;
+        st = 1;
+        glog("Registry: Dienst REGSRV");
+        return 1;
+    }
     st = 2;
     if (!(nsel = seg_new(NNODE * sizeof(struct rn))) || !(vsel = seg_new(NVAL * sizeof(struct rv)))
         || !(psel = seg_new(PMAX)) || !(wsel = seg_new(W_SIZE))) {
@@ -839,6 +874,29 @@ int reg_import(LPCSTR f)
     int r;
     if (!reg_load())
         return -1;
+    if (rem) {                          /* Dienst: voller Pfad noetig    */
+        WORD n = 0, sg = seg_new(FAPI_CURDIRLEN + 80);
+        char FAR *fp = (char FAR *)MKFP(sg, 0);
+        if (!sg)
+            return -1;
+        if (f[1] != ':') {
+            fp[0] = (char)('A' + DosQCurDisk());
+            fp[1] = ':';
+            n = 2;
+            if (f[0] != '\\') {
+                fp[2] = '\\';
+                if (!FAPI_FAILED(DosQCurDir(fbuf)))
+                    fstrncpy(fp + 3, fbuf, FAPI_CURDIRLEN);
+                n = fstrlen(fp);
+                if (fp[n - 1] != '\\')
+                    fp[n++] = '\\';
+            }
+        }
+        fstrncpy(fp + n, f, FAPI_CURDIRLEN + 80 - n);
+        r = rc_import(fp, &rn) ? -1 : (int)rn;
+        seg_del(sg);
+        return r;
+    }
     w_name(f);
     r = text_in();
     if (r >= 0) {
@@ -852,7 +910,7 @@ int reg_import(LPCSTR f)
 void reg_idle(void)
 {
     DWORD t;
-    if (st != 1 || !dirty)
+    if (st != 1 || !dirty || rem)
         return;
     t = GetTickCount();
     if (!armed) {
@@ -861,7 +919,7 @@ void reg_idle(void)
     } else if (t - dtime >= 2000)
         reg_save();
 }
-void reg_done(void) { reg_save(); }
+void reg_done(void) { if (!rem) reg_save(); }
 
 /* ---- SHELL (Windows 3.1) ---- */
 /* Handle -> Knoten (0/1 = HKEY_CLASSES_ROOT), NONE = ungueltig */
@@ -879,7 +937,14 @@ static WORD hkey(DWORD h)
 }
 LONG API RegOpenKey(DWORD key, LPCSTR sub, DWORD FAR *res)
 {
-    WORD k = hkey(key);
+    WORD k;
+    if (reg_load() && rem) {
+        LONG e = rc_err(rc_open(RH(key), sub ? sub : "", 0, &rk));
+        if (res)
+            *res = e ? 0 : rk;
+        return e;
+    }
+    k = hkey(key);
     if (res)
         *res = 0;
     if (k == NONE)
@@ -892,7 +957,14 @@ LONG API RegOpenKey(DWORD key, LPCSTR sub, DWORD FAR *res)
 }
 LONG API RegCreateKey(DWORD key, LPCSTR sub, DWORD FAR *res)
 {
-    WORD k = hkey(key);
+    WORD k;
+    if (reg_load() && rem) {
+        LONG e = rc_err(rc_create(RH(key), sub ? sub : "", 0, 0, &rk, 0));
+        if (res)
+            *res = e ? 0 : rk;
+        return e;
+    }
+    k = hkey(key);
     if (res)
         *res = 0;
     if (k == NONE)
@@ -906,11 +978,41 @@ LONG API RegCreateKey(DWORD key, LPCSTR sub, DWORD FAR *res)
 }
 LONG API RegCloseKey(DWORD key)
 {
+    if (reg_load() && rem)
+        return ERROR_SUCCESS;
     return hkey(key) == NONE ? ERROR_BADKEY : ERROR_SUCCESS;
+}
+/* Windows 3.1 loescht mit allen Unterschluesseln */
+static LONG rem_deltree(DWORD key, LPCSTR sub)
+{
+    static DWORD hs[16];
+    char *nm = fbuf;                    /* 260 Byte, gemeinsam           */
+    WORD d = 0;
+    long e;
+    if ((e = rc_open(RH(key), sub ? sub : "", 8, &rk)) != 0)
+        return rc_err(e);
+    hs[0] = rk;
+    for (;;) {
+        if (!rc_enumkey(hs[d], 0, nm, 260, 0)) {
+            if (d + 1 >= 16 || rc_open(hs[d], nm, 8, &rk2))
+                return ERROR_BADKEY;
+            hs[++d] = rk2;
+            continue;
+        }
+        if ((e = rc_delkey(hs[d], "")) != 0)
+            return rc_err(e);
+        if (!d)
+            break;
+        d--;
+    }
+    return ERROR_SUCCESS;
 }
 LONG API RegDeleteKey(DWORD key, LPCSTR sub)
 {
-    WORD k = hkey(key);
+    WORD k;
+    if (reg_load() && rem)
+        return rem_deltree(key, sub);
+    k = hkey(key);
     if (k == NONE || (k = n_path(k, sub, 0)) == NONE || N(k).parent == 0)
         return ERROR_BADKEY;                    /* Hauptschluessel bleiben */
     n_free(k);
@@ -919,8 +1021,17 @@ LONG API RegDeleteKey(DWORD key, LPCSTR sub)
 }
 LONG API RegSetValue(DWORD key, LPCSTR sub, DWORD type, LPCSTR val, DWORD n)
 {
-    WORD k = hkey(key);
+    WORD k;
     (void)n;
+    if (reg_load() && rem) {
+        long e;
+        if (type != REG_SZ)
+            return ERROR_INVALID_PARAMETER;
+        if ((e = rc_create(RH(key), sub ? sub : "", 0, 0, &rk, 0)) == 0)
+            e = rc_set_sz(rk, "", val ? val : "", (DWORD)-1L);
+        return rc_err(e);
+    }
+    k = hkey(key);
     if (type != REG_SZ)
         return ERROR_INVALID_PARAMETER;
     if (k == NONE)
@@ -934,8 +1045,28 @@ LONG API RegSetValue(DWORD key, LPCSTR sub, DWORD type, LPCSTR val, DWORD n)
 /* unbenannter Wert; fehlt er oder ist er keine Zeichenkette: "" */
 LONG API RegQueryValue(DWORD key, LPCSTR sub, LPSTR val, LONG FAR *n)
 {
-    WORD k = hkey(key), l = 0, i;
+    WORD k, l = 0, i;
     LPCSTR v = "";
+    if (reg_load() && rem) {
+        long e = rc_open(RH(key), sub ? sub : "", 0, &rk);
+        if (e) {
+            if (val && n && *n > 0)
+                val[0] = 0;
+            return ERROR_BADKEY;
+        }
+        rn = val && n && *n > 0 ? (DWORD)*n : 0;
+        e = rc_get_sz(rk, "", val, &rn);
+        if (e == 2L || e == 87L) {      /* kein bzw. kein Text-Wert: ""  */
+            if (val && n && *n > 0)
+                val[0] = 0;
+            rn = 1;
+            e = 0;
+        }
+        if (n)
+            *n = (LONG)rn;
+        return e == 234L ? ERROR_SUCCESS : rc_err(e);  /* gekuerzt wie 3.1 */
+    }
+    k = hkey(key);
     if (k == NONE || (k = n_path(k, sub, 0)) == NONE) {
         if (val && n && *n > 0)
             val[0] = 0;
@@ -959,6 +1090,8 @@ LONG API RegSetDword(LPCSTR path, LPCSTR name, DWORD v)
 {
     static DWORD sv;                    /* -zu: kein Zeiger auf den Stapel */
     WORD k;
+    if (path && reg_load() && rem)
+        return rc_err(rc_set_dword(path, name, v));
     if (!path || !hk_pref(path) || !reg_load()) {
         glogs("RegSetDword: Pfad/Registry ", path ? path : "");
         return ERROR_BADKEY;
@@ -971,6 +1104,8 @@ LONG API RegSetDword(LPCSTR path, LPCSTR name, DWORD v)
 DWORD API RegGetDword(LPCSTR path, LPCSTR name, DWORD def)
 {
     WORD k, i;
+    if (path && reg_load() && rem)
+        return rc_get_dword(path, name, def);
     if (!path || !hk_pref(path) || !reg_load() || (k = n_path(0, path, 0)) == NONE ||
         (i = v_find(k, name)) == NONE || V(i).type != REG_DWORD || V(i).len != 4)
         return def;
@@ -978,7 +1113,15 @@ DWORD API RegGetDword(LPCSTR path, LPCSTR name, DWORD def)
 }
 LONG API RegEnumKey(DWORD key, DWORD i, LPSTR buf, DWORD n)
 {
-    WORD k = hkey(key), c;
+    WORD k, c;
+    if (reg_load() && rem) {
+        long e;
+        if (buf && n)
+            buf[0] = 0;
+        e = rc_enumkey(RH(key), i, buf, n, 0);
+        return e == RC_NOMORE ? ERROR_NO_MORE_ITEMS : rc_err(e);
+    }
+    k = hkey(key);
     if (buf && n)
         buf[0] = 0;
     if (k == NONE)
