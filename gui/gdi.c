@@ -3596,6 +3596,13 @@ static BOOL blt(HDC hd, short x, short y, short w, short h,
     if (H < 0) { Y += H; H = -H; }
     if (!W || !H)
         return 1;
+    if (rop == 0x00F00021UL) {          /* PATCOPY: Pinsel (gerastert)  */
+        br = optr(d->brush);
+        if (br && br->style != 1) {
+            bfill(d, X, Y, X + W, Y + H, br->color);
+            return 1;
+        }
+    }
     if (s) {
         SX = LX(s, sx); SY = LY(s, sy);
         SW = LX(s, sx + sw) - SX; SH = LY(s, sy + sh) - SY;

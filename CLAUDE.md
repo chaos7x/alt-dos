@@ -2709,7 +2709,7 @@ unlesbare FAT 1), der Rest war schon gelöst oder passte nicht.
   gemeldet). In QEMU geprüft (GTEST zeigt Arial/Times/Courier New).
   Gerasterte Pinsel (vom Nutzer gemeldet, 05.12.2026: Farbverlauf im
   Office-Setup „gruselig“, nur breite Streifen): gui/gdi.c `bfill` für
-  Pinselfüllungen (FillRect, PatBlt PATCOPY, Rectangle) – im 16-Farben-
+  Pinselfüllungen (FillRect, PatBlt/BitBlt PATCOPY – so malt das Office-Setup, Rectangle) – im 16-Farben-
   Betrieb `dpick` (Paar Grundfarben, Anteil k/16 aus der Projektion auf die
   Verbindungslinie, Cache 16 Plätze FAR) und `rfill_d` (4x4-Bayer;
   Direktzeichnen: Ebenen mit gleichem Bit über Set/Reset, sonst höchstens
