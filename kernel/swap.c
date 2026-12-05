@@ -51,6 +51,8 @@ static unsigned long k2_cr2(void);
     __value [__dx __ax] __modify [__ax __dx];
 void __far kf_blk_flush(void);
 void __far kf_klock_enter(void);            /* kernel.c                   */
+unsigned __far kf_ufs_block(unsigned long id, unsigned t);  /* kernel.c */
+extern unsigned char dl_owner[];        /* kernel.c: Sperren je Treiber  */
 void __far kf_klock_leave(void);
 int __far kf_swap_rw(int dev, unsigned long lba, unsigned n, unsigned off, int wr);
 struct ifs_file __far * __far kf_kopen(int d, const char *canon, int create);
@@ -638,10 +640,43 @@ void __far swap_run_free(unsigned s, unsigned k)
 }
 
 /* Seite pg nach Platz s schreiben (wr = 1) bzw. von dort lesen; 0 = ok */
+/* Riegel ueber sw_buf und das Zurueckholen eines Segments: wartet ein
+   Auslagernder auf die Laufwerkssperre, gibt drv_lock die Kernelsperre ab -
+   ohne Riegel fuellte ein anderer derweil sw_buf oder holte dasselbe
+   Segment ein zweites Mal. Wer die Laufwerkssperre des Geraets selbst haelt,
+   bekommt -1 (er wuerde auf sich warten). -> 0 gut */
+static unsigned char sw_own, sw_dep;
+#define SW_DLB(dev) (blk[dev].grp ? NDRV + blk[dev].grp : blk[dev].drv)
+int __far swap_excl(int on)
+{
+    if (current < 0 || !sw_sel)
+        return 0;
+    if (!on) {
+        if (sw_own == current + 1 && !--sw_dep)
+            sw_own = 0;
+        return 0;
+    }
+    if (dl_owner[SW_DLB(SH->dev)] == current + 1)
+        return -1;
+    while (sw_own && sw_own != current + 1) {
+        k2_irq_off();                   /* ein Takt; die Kernelsperre geht
+                                           an andere wie im Treiber (der
+                                           Inhaber braucht sie nach seinem
+                                           Plattenwarten), Laufwerks- und
+                                           Treibersperren bleiben       */
+        kf_ufs_block(0x53570000UL, 1);
+    }
+    sw_own = (unsigned char)(current + 1);
+    sw_dep++;
+    return 0;
+}
+
 int __far swap_page_io(unsigned s, pg_t pg, int wr)
 {
     unsigned short w[8];
     int r;
+    if (swap_excl(1))
+        return -1;
     win_save(w);
     if (wr) {
         scratch_map(PG_LIN(pg), 4095);
@@ -657,5 +692,6 @@ int __far swap_page_io(unsigned s, pg_t pg, int wr)
     else if (!r)
         SH->ins++;
     win_restore(w);
+    swap_excl(0);
     return r;
 }

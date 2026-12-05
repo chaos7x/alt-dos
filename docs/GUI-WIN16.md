@@ -1750,6 +1750,24 @@ danach Shell mit der Gruppe „Microsoft Office“.
 Offen: Enter im Willkommensdialog, Symbol in den Setup-Meldungen (statt
 Ausrufezeichen ein Fenster).
 
+Office 4.2c/4.3 vom 386 mit 4 MB (05.12.2026, vom Nutzer gemeldet: zäh,
+dann „Objekt-ID 278: CustomAction-Objekt: Ungültiger DLL-Datenwert“; in
+QEMU mit 4 und 16 MB nachgestellt): die Meldung kam auch mit 16 MB. Die
+Spur (`tr_dump` jetzt auch bei „LibEntry gescheitert“) zeigte in LibEntry
+von EXCEL_BB.DLL GetSystemMetrics, GetSysColor, CreateSolidBrush,
+LoadCursor, dann `RegisterClass` → 0. Unser RegisterClass behandelte jede
+Win16-Klasse wie eine globale: gab es den Namen schon aus einem anderen
+Modul (das Setup hat seine Billboard-Klasse), scheiterte es. Wie Windows
+3.1 sind Klassen jetzt lokal je Modul (`same_mod`), ein gleicher Name ist
+nur mit CS_GLOBALCLASS auf beiden Seiten ein Fehler; `find_class` nahm die
+eigene Klasse schon zuerst. Danach geht das Setup bis zur Wahl der
+Installationsart (QEMU 16 MB). Mit 4 MB in QEMU meldet das Setup nach der
+Seriennummer „Kein Speicher“ (die 64-KB-Anforderungen der GUI scheitern;
+die GUI ist dort fast allein und kann ihre eigenen Segmente nicht
+auslagern – versucht und verworfen, s. CLAUDE.md „Auslagerung unter
+Last“). Auf dem 386 des Nutzers kam das Setup mit 4 MB bis zur
+CustomAction-Meldung, also weiter als in QEMU.
+
 ## LDT wächst nach Bedarf (05.12.2026)
 
 Wunsch des Nutzers („4 MB waren damals eher Standard“): Excel/Word sollen

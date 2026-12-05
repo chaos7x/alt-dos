@@ -2963,6 +2963,32 @@ unlesbare FAT 1), der Rest war schon gelöst oder passte nicht.
   nur 64 LDT-Einträge – dort wird die LDT eher voll als der Speicher.
   Nicht geprüft: 286/5.x (Rückport für 5.4), DPMI-Boxen daneben,
   verworfener Code bei geänderter EXE.
+  Auslagerung unter Last (05.12.2026, Anlass: Office-4.2c-Setup auf dem
+  386 mit 4 MB, in QEMU mit 4 MB nachgestellt): (1) alter Fehler, jede
+  Auslagerung auf IDE – `kf_swap_rw` schickte 8 Sektoren je Auftrag,
+  IDE.SYS schreibt aber nur einen; von jeder ausgelagerten Seite kam nur der
+  erste Sektor an (Prüfsummen über Port E9h: Zurücklesen direkt nach dem
+  Schreiben lieferte die alten Daten). Schreiben jetzt je Sektor wie
+  blk_write. (2) seg_out setzt den Eintrag vor dem Schreiben auf „nicht
+  da“ (während des Plattenwartens laufen andere Tasks; ein Zugriff gibt #NP
+  und wartet in seg_np – vorher ging dabei Geschriebenes verloren). (3)
+  Riegel `swap_excl` (swap.c) über sw_buf und das Zurückholen eines
+  Segments: drv_lock gibt beim Warten die Kernelsperre ab, sonst füllte ein
+  anderer derweil sw_buf oder holte dasselbe Segment doppelt; gewartet
+  wird je Takt über kf_ufs_block; wer die Laufwerkssperre des Geräts
+  selbst hält, bekommt sofort einen Fehler. (4) SEG_REALLOC (ne_segctl)
+  holt den Speicher vor `bkl_hold` – vorher Verklemmung (Kernelsperre
+  festgehalten, Auslagern wartet auf die Laufwerkssperre, deren Inhaber
+  auf die Kernelsperre), und holt ein ausgelagertes Segment vor SEG_TOCODE/
+  REALLOC zurück (`seg_in`; vorher „gescheitert“). Versucht und verworfen:
+  auch Segmente des gerade anfordernden Programms auslagern (GUI.EXE ist
+  mit 4 MB fast allein) – FRAGTEST füllte damit RAM und Datei und konnte
+  danach nichts mehr zurückholen; Segmente brauchen Seiten bzw. Plätze am
+  Stück, das lässt sich so nicht sicher machen.
+  Geprüft: QEMU 4 MB IDE (FRAGTEST allein; zwei Sitzungen – die zweite
+  hält 69 × 16 KB, die erste holt 36 × 64 KB, 1,4 MB ausgelagert, beide
+  prüfen fehlerfrei), 86Box 386DX/40 4 MB AHA-154x (FRAGTEST fehlerfrei,
+  280 KB ausgelagert).
 
 - **MSCDEX in der DOS-Box** erledigt (17.11.2026, für 6.1 abgestimmt;
   in QEMU mit einer genisoimage-CD und einem Testprogramm geprüft – nur

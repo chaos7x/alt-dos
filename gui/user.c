@@ -2096,6 +2096,16 @@ void user_paint_pending(void)
 
 WORD API InitApp(WORD hinst) { (void)hinst; return 1; }
 
+static int same_mod(WORD a, WORD b)
+{
+    int ma, mb;
+    if (a == b)
+        return 1;
+    ma = mod_of_inst(a);
+    mb = mod_of_inst(b);
+    return ma >= 0 && ma == mb;
+}
+
 WORD API RegisterClass(void FAR *wcp)
 {
     BYTE FAR *p = wcp;
@@ -2108,10 +2118,15 @@ WORD API RegisterClass(void FAR *wcp)
         if (cl[i].used && !cl[i].internal && !fstricmp(cl[i].name, nm) &&
             cl[i].hinst > NMOD && mod_of_inst(cl[i].hinst) < 0 && !px_is_inst(cl[i].hinst))
             cl[i].used = 0;                     /* Besitzer ist weg       */
-    for (i = 0; i < NCLS; i++)
+    for (i = 0; i < NCLS; i++)          /* wie Windows 3.1: lokale Klassen
+                                           je Modul, gleicher Name nur mit
+                                           CS_GLOBALCLASS (4000h) auf beiden
+                                           Seiten ein Fehler - Office-Setup:
+                                           EXCEL_BB.DLL meldet eine Klasse an,
+                                           die ACMSETUP schon hat */
         if (cl[i].used && !fstricmp(cl[i].name, nm) &&
-            (cl[i].hinst == *(WORD FAR *)(p + 10) ||
-             !(px_is_inst(cl[i].hinst) || px_is_inst(*(WORD FAR *)(p + 10)))))
+            (same_mod(cl[i].hinst, *(WORD FAR *)(p + 10)) ||
+             (!cl[i].internal && (cl[i].style & *(WORD FAR *)p & 0x4000))))
             return 0;
     for (i = 0; i < NCLS && cl[i].used; i++)
         ;

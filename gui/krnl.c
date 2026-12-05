@@ -1717,6 +1717,7 @@ WORD API LoadLibrary(LPCSTR name)
         if (!call_lib(MKFP(wm[m].seg[wm[m].entcs - 1].sel, wm[m].entip), ds,
                       wm[m].heap)) {
             glogs("LibEntry gescheitert: ", name);
+            tr_dump("LE");                  /* Spur (GUITRACE=1) */
             w16_free(m);
             return 14;
         }

@@ -367,6 +367,8 @@ void __far swap_boot(const char __far *spec, int sys, char *msg, char *sw_path);
 int __far code_drop(void);
 unsigned __far seg_compact(unsigned n, int cur); /* Datensegmente verschieben */
 unsigned __far seg_out(unsigned n);              /* ein Datensegment auslagern */
+int __far seg_in(int t, unsigned idx);           /* ausgelagertes zurueckholen */
+int __far swap_excl(int on);                     /* swap.c: Riegel        */
 int __far seg_drop_sw(int t, unsigned idx);      /* ausgelagert: Plaetze frei  */
 int __far code_np(unsigned err);
 unsigned __far code_sum(unsigned sel, unsigned n);

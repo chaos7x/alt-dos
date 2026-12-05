@@ -389,10 +389,10 @@ int __far seg_swapped(struct desc __far *d)
 static unsigned char so_t;              /* Uhr: Task, Eintrag            */
 static unsigned so_i = 1;
 
-unsigned __far seg_out(unsigned n)
+static unsigned seg_out_i(unsigned n)
 {
     unsigned long look, lim = 2UL * NTASK;
-    unsigned i, k, j;
+    unsigned i, k, j, bl, bh, rv;
     struct desc __far *d;
     pg_t b;
     int t, sl;
@@ -422,15 +422,27 @@ unsigned __far seg_out(unsigned n)
         k = seg_pages(t, i);
         if ((sl = swap_run_alloc(k)) < 0)
             return 0;                   /* Datei voll                    */
-        for (j = 0; j < k; j++)
-            if (swap_page_io((unsigned)sl + j, b + j, 1)) {
-                swap_run_free((unsigned)sl, k);
-                return 0;
-            }
+        bl = d->base_lo;                /* erst weg, dann schreiben: waehrend
+                                           der Plattenauftrag wartet, laufen
+                                           andere Tasks - auch dieser; ein
+                                           Zugriff gibt #NP und wartet in
+                                           seg_np am Riegel (sonst ging
+                                           Geschriebenes verloren) */
+        bh = d->base_hi;
+        rv = d->rsv;
         d->access &= (unsigned char)~0x80;
         d->base_lo = (unsigned short)sl;
         d->base_hi = SW_MARK;
         d->rsv &= 0x00FF;
+        for (j = 0; j < k; j++)
+            if (swap_page_io((unsigned)sl + j, b + j, 1)) {
+                swap_run_free((unsigned)sl, k);
+                d->base_lo = bl;        /* Lesefehler: bleibt, wo es war */
+                d->base_hi = bh;
+                d->rsv = rv;
+                d->access |= 0x80;
+                return 0;
+            }
         if (i == 1)
             task[t].img_unit = 0;
         mem_free(b, k);
@@ -440,12 +452,23 @@ unsigned __far seg_out(unsigned n)
     return 0;
 }
 
+/* Riegel (swap.c swap_excl) ueber Auswahl, Markieren und Schreiben */
+unsigned __far seg_out(unsigned n)
+{
+    unsigned r;
+    if (swap_excl(1))
+        return 0;                       /* Laufwerk der Datei gehoert uns */
+    r = seg_out_i(n);
+    swap_excl(0);
+    return r;
+}
+
 /* Segment idx von t zurueckholen -> 1 */
 static int seg_np(int t, unsigned idx)
 {
     struct desc __far *d;
     unsigned k, j, sl;
-    pg_t u;
+    pg_t u = 0;
     int r = 0;
 
     if (idx >= LDTN(t))
@@ -454,7 +477,13 @@ static int seg_np(int t, unsigned idx)
     if (!seg_swapped(d))
         return 0;
     kf_klock_enter();
-    if (!seg_swapped(d)) {              /* inzwischen geholt             */
+    if (swap_excl(1)) {                 /* Laufwerk der Datei gehoert uns */
+        kf_klock_leave();
+        goto fail;
+    }
+    if (!seg_swapped(d)) {              /* inzwischen geholt (Riegel: ein
+                                           anderer Thread war schneller) */
+        swap_excl(0);
         kf_klock_leave();
         return 1;
     }
@@ -478,13 +507,24 @@ static int seg_np(int t, unsigned idx)
         } else
             mem_free(u, k);
     }
+    swap_excl(0);
     kf_klock_leave();
+fail:
     if (!r) {
-        kf_vio_kputs(task[t].session, "\n\xFE Ausgelagertes Datensegment nicht "
-                                      "zur\x81" "ckzuholen (kein Speicher, Lesefehler)\n");
+        kf_vio_kputs(task[t].session, u ? "\n\xFE Ausgelagertes Datensegment nicht "
+                                          "zur\x81" "ckzuholen (Lesefehler)\n"
+                                        : "\n\xFE Ausgelagertes Datensegment nicht "
+                                          "zur\x81" "ckzuholen (kein Speicher)\n");
         kf_abort_current();
     }
     return r;
+}
+
+/* ausgelagertes Segment idx von t sofort zurueckholen (neload.c
+   ne_segctl: SEG_TOCODE/REALLOC auf ein Segment, das gerade weg ist) */
+int __far seg_in(int t, unsigned idx)
+{
+    return seg_np(t, idx);
 }
 
 /* Programmende/DosFreeSeg: ausgelagertes Segment -> Plaetze frei, 1 */

@@ -487,6 +487,12 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   Gültigkeit; `--ca-certificate=Datei` nimmt eine andere Liste,
   `--no-check-certificate` lässt die Prüfung weg. Weiterleitungsziele bis
   511 Zeichen (SourceForge leitet auf lange Spiegel-URLs um)
+- Auslagerung: behoben, dass auf IDE-Platten von jeder ausgelagerten Seite
+  nur der erste Sektor in der Datei ankam; dazu eine Verklemmung und zwei
+  Wettläufe beim Auslagern unter Last
+- Win16: Fensterklassen sind wie unter Windows 3.1 lokal je Modul (das
+  Office-4.3-Setup meldete sonst „CustomAction-Objekt: Ungültiger
+  DLL-Datenwert“)
 - Gerasterte Pinsel im 16-Farben-Betrieb wie der VGA-Treiber von Windows
   3.1: Pinselfarben außerhalb der 16 Grundfarben werden aus zwei Grundfarben
   im 4x4-Raster gemischt (Farbverläufe in Setup-Programmen ohne Streifen)

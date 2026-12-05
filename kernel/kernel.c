@@ -382,7 +382,6 @@ static void end_programs(void)
                 until = get_ticks() + 500;
         }
     }
-    outb(0xE9,'1');
     /* die Sitzung, in der die Abschlussmeldung steht, bleibt stehen;
        Dateien schliessen nur mit der Kernelsperre (niemand darf mitten in
        einer Plattenoperation beendet werden) - sie bleibt bis zum Ende */
@@ -395,9 +394,7 @@ static void end_programs(void)
         task[current].wake = 0;
         schedule_next();
     }
-    outb(0xE9,'2');
     klock_enter();
-    outb(0xE9,'3');
     bkl_hold++;                                 /* ab hier keiner mehr   */
     for (t = 0; t < NTASK; t++)
         if (t != current && task[t].state != T_FREE && task[t].session != boot_session)
@@ -425,7 +422,7 @@ static void system_down(int restart)
 {
     int k;
     reboot_count = 0;
-    going_down = 1; outb(0xE9,'S'); outb(0xE9,(char)('0'+task[current].state)); outb(0xE9,task[current].name[0]);
+    going_down = 1;
     /* der Neustart laeuft auf dem Stapel des Tasks, der gerade dran war -
        wartete der (Pipe, Semaphore, Kind), kaeme schedule_next in
        end_programs nie hierher zurueck; im Treiber wartete er mit CLI -
@@ -437,7 +434,6 @@ static void system_down(int restart)
     if (current >= 0)
         end_programs();
     vio_focus(boot_session);
-    outb(0xE9,'4');
     vio_kputs(boot_session, "\n\xFE Dateien werden geschlossen ...\n");
     for (k = 0; k < NFILE; k++)
         if (files[k].refs && files[k].kind == OF_FILE) {
@@ -6384,6 +6380,12 @@ int __far kf_swap_rw(int dev, unsigned long lba, unsigned n, unsigned off, int w
     r = DRQB(dev);
     while (n) {
         k = n < drv[d].maxcnt || !drv[d].maxcnt ? n : drv[d].maxcnt;
+        if (wr)
+            k = 1;                      /* Schreiben je Sektor wie blk_write:
+                                           IDE.SYS schreibt nur einen je
+                                           Auftrag (frueher kam von jeder
+                                           ausgelagerten Seite nur der
+                                           erste Sektor an) */
         r->cmd = wr ? DRV_WRITE : DRV_READ;
         r->unit = blk[dev].unit;
         r->count = (unsigned char)k;

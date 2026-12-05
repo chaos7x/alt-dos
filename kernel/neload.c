@@ -1388,8 +1388,10 @@ static struct desc __far *own_seg(int t, unsigned sel)
     if (!(sel & 4) || idx < 2 || idx >= LDTN(t) || SH(idx))
         return 0;
     d = LDT(t, idx);
+    if (!(d->access & 0x80) && d->access && !(d->rsv & D_ALIAS))
+        seg_in(t, idx);                 /* ausgelagert: erst zurueckholen */
     if (!(d->access & 0x80) || (d->rsv & D_ALIAS))
-        return 0;                       /* frei, ausgelagert, Alias       */
+        return 0;                       /* frei, Alias                    */
     return d;
 }
 
@@ -1421,12 +1423,16 @@ unsigned __far ne_segctl(int t, unsigned op, unsigned a, unsigned b)
         oldn = PAGES((unsigned long)d->limit + 1);
         newn = b ? PAGES(b) : 16;
         if (newn != oldn) {
-            bkl_hold++;
-            u = kf_mem_get(newn);
-            if (!u) {
-                bkl_hold--;
+            u = kf_mem_get(newn);       /* vor bkl_hold: wartet das Aus-
+                                           lagern auf die Platte, braucht
+                                           ein anderer die Kernelsperre  */
+            if (!u)
+                return FAPI_ERROR;
+            if (!(d->access & 0x80) || PAGES((unsigned long)d->limit + 1) != oldn) {
+                mem_free(u, newn);      /* derweil veraendert            */
                 return FAPI_ERROR;
             }
+            bkl_hold++;
             scratch_map(PG_LIN(u), newn * MEM_PAGE - 1);
             zero_seg(SCRATCH, newn * (MEM_PAGE / 2));
             {                           /* far_copy zaehlt Bytes  */
