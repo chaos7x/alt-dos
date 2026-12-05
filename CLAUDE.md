@@ -2707,6 +2707,14 @@ unlesbare FAT 1), der Rest war schon gelöst oder passte nicht.
   behoben: CONTROL „Schriftarten“ fragte DosFindEntry mit `*.TTF` ab – es
   nimmt nur ein Verzeichnis, die Liste blieb immer leer (vom Nutzer
   gemeldet). In QEMU geprüft (GTEST zeigt Arial/Times/Courier New).
+  Gerasterte Pinsel (vom Nutzer gemeldet, 05.12.2026: Farbverlauf im
+  Office-Setup „gruselig“, nur breite Streifen): gui/gdi.c `bfill` für
+  Pinselfüllungen (FillRect, PatBlt PATCOPY, Rectangle) – im 16-Farben-
+  Betrieb `dpick` (Paar Grundfarben, Anteil k/16 aus der Projektion auf die
+  Verbindungslinie, Cache 16 Plätze FAR) und `rfill_d` (4x4-Bayer;
+  Direktzeichnen: Ebenen mit gleichem Bit über Set/Reset, sonst höchstens
+  zwei Durchgänge mit Raster bzw. Gegenraster). Stifte und Text bleiben
+  nächste Grundfarbe. In QEMU geprüft (GTEST-Verlauf).
   Schriften (Wunsch des Nutzers: „einen Installer wie Debian“): `COREFONT.EXE`
   (`apps/task_corefont.c`, Diskette 3) lädt die elf Pakete der Core Fonts
   per WGET von SourceForge, prüft SHA-256 (Liste aus Debians

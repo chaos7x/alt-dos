@@ -1811,6 +1811,157 @@ void dc_clip_update(HDC h, const RECT FAR *r)  /* r in Bildschirmkoordinaten */
     }
 }
 
+/* Gerasterte Pinsel (16 Farben): wie der VGA-Treiber von Windows 3.1
+   mischt ein Pinsel, dessen Farbe keine der 16 Grundfarben ist, zwei
+   Grundfarben in einem 4x4-Raster (Bayer) - sonst wird jeder Farbverlauf
+   (Setup-Hintergrund von Office, Word) zu wenigen breiten Streifen.
+   Gewaehlt wird das Paar, auf dessen Verbindungslinie die Farbe am
+   naechsten liegt, k/16 = Anteil der zweiten Farbe. */
+static const BYTE __far bayer[4][4] = {
+    { 0, 8, 2, 10 }, { 12, 4, 14, 6 }, { 3, 11, 1, 9 }, { 15, 7, 13, 5 } };
+static DWORD __far dk_key[16];
+static BYTE __far dk_v[16][4];          /* a, b, k, gueltig             */
+static BYTE dpick(DWORD rgb, BYTE FAR *pa, BYTE FAR *pb)
+{
+    WORD h = (WORD)(rgb ^ (rgb >> 7) ^ (rgb >> 17)) & 15;
+    int i, j, ba = 0, bb = 0, bk = 0;
+    long bd = 0x7FFFFFFFL;
+    if (dk_v[h][3] && dk_key[h] == rgb) {
+        *pa = dk_v[h][0]; *pb = dk_v[h][1];
+        return dk_v[h][2];
+    }
+    for (i = 0; i < 16; i++)
+        for (j = i; j < 16; j++) {
+            DWORD a = vga_rgb[i], b = vga_rgb[j];
+            int dr = (int)(b & 0xFF) - (int)(a & 0xFF);
+            int dg = (int)((b >> 8) & 0xFF) - (int)((a >> 8) & 0xFF);
+            int db = (int)((b >> 16) & 0xFF) - (int)((a >> 16) & 0xFF);
+            int er = (int)(rgb & 0xFF) - (int)(a & 0xFF);
+            int eg = (int)((rgb >> 8) & 0xFF) - (int)((a >> 8) & 0xFF);
+            int eb = (int)((rgb >> 16) & 0xFF) - (int)((a >> 16) & 0xFF);
+            long nn = (long)dr * dr + (long)dg * dg + (long)db * db;
+            long dt = (long)dr * er + (long)dg * eg + (long)db * eb;
+            int k = 0;
+            long d;
+            if (nn) {
+                k = (int)((dt * 16 + nn / 2) / nn);
+                if (k < 0) k = 0;
+                if (k > 16) k = 16;
+            }
+            er -= dr * k / 16; eg -= dg * k / 16; eb -= db * k / 16;
+            d = (long)er * er + (long)eg * eg + (long)eb * eb;
+            if (d < bd) { bd = d; ba = i; bb = j; bk = k; }
+        }
+    if (bk == 16) { ba = bb; bk = 0; }
+    dk_key[h] = rgb;
+    dk_v[h][0] = (BYTE)ba; dk_v[h][1] = (BYTE)bb; dk_v[h][2] = (BYTE)bk;
+    dk_v[h][3] = 1;
+    *pa = (BYTE)ba; *pb = (BYTE)bb;
+    return (BYTE)bk;
+}
+/* Rechteck (schon beschnitten) im Raster aus a und b fuellen, 16 Farben */
+static void rfill_d(short x0, short y0, short x1, short y1, BYTE a, BYTE b, BYTE k)
+{
+    WORD b0 = x0 >> 3, b1 = (x1 - 1) >> 3, p, w;
+    BYTE m0 = 0xFF >> (x0 & 7), m1 = 0xFF << (7 - ((x1 - 1) & 7)), pm[4], r, x;
+    short y;
+    for (r = 0; r < 4; r++) {           /* Zeile r: Punkte mit Farbe b  */
+        pm[r] = 0;
+        for (x = 0; x < 8; x++)
+            if (bayer[r][x & 3] < k)
+                pm[r] |= 0x80 >> x;
+    }
+    if (b0 == b1)
+        m0 &= m1;
+    w = b1 - b0;
+    if (tscr && gdir) {
+        /* Ebenen mit gleichem Bit in a und b ueber Set/Reset; die mit
+           b = 1 bekommen das Raster, die mit a = 1 das umgekehrte -
+           hoechstens zwei Durchgaenge statt vier */
+        BYTE sr = 0, sv = 0, pos = 0, neg = 0, pass, mk, v;
+        BYTE FAR *d0 = (BYTE FAR *)MKFP(phys, (WORD)y0 * 80 + b0), FAR *d;
+        for (p = 0; p < 4; p++) {
+            BYTE ia = (a >> p) & 1, ib = (b >> p) & 1;
+            if (ia == ib) { sr |= 1 << p; sv |= ia << p; }
+            else if (ib) pos |= 1 << p;
+            else neg |= 1 << p;
+        }
+        dbeg(x0, y0, x1, y1);
+        vdef = 0;
+        cpl = -1;
+        GCW(5, 0);
+        GCW(3, 0);
+        GCW(0, sv);
+        GCW(1, sr);
+        for (pass = 0; pass < 2; pass++) {
+            mk = pass ? neg : (BYTE)(pos | sr);
+            if (!mk)
+                continue;
+            SQW(2, mk);
+            GCW(8, m0);
+            for (y = y0, d = d0; y < y1; y++, d += 80) {
+                v = pm[y & 3];
+                latch(d);
+                *d = pass ? (BYTE)~v : v;
+            }
+            if (w) {
+                GCW(8, m1);
+                for (y = y0, d = d0 + w; y < y1; y++, d += 80) {
+                    v = pm[y & 3];
+                    latch(d);
+                    *d = pass ? (BYTE)~v : v;
+                }
+                if (w > 1) {
+                    GCW(8, 0xFF);
+                    for (y = y0, d = d0 + 1; y < y1; y++, d += 80) {
+                        v = pm[y & 3];
+                        fmemset(d, pass ? (BYTE)~v : v, w - 1);
+                    }
+                }
+            }
+        }
+        GCW(1, 0);
+        GCW(8, 0xFF);
+        return;
+    }
+    DB(x0, y0, x1, y1);
+    for (p = 0; p < 4; p++) {
+        BYTE ia = (a >> p) & 1 ? 0xFF : 0, ib = (b >> p) & 1 ? 0xFF : 0, v;
+        PL(p);
+        for (y = y0; y < y1; y++) {
+            BYTE FAR *d = tb[p] + (WORD)y * tpitch + b0;
+            v = (BYTE)((ia & ~pm[y & 3]) | (ib & pm[y & 3]));
+            d[0] = (BYTE)((d[0] & ~m0) | (v & m0));
+            if (w) {
+                d[w] = (BYTE)((d[w] & ~m1) | (v & m1));
+                if (w > 1)
+                    fmemset(d + 1, v, w - 1);
+            }
+        }
+    }
+}
+static void cfill(struct dcs *d, short x0, short y0, short x1, short y1, PIX c, BYTE rop);
+/* Pinselfuellung: im 16-Farben-Betrieb gerastert, sonst einfarbig */
+static void bfill(struct dcs *d, short x0, short y0, short x1, short y1, DWORD rgb)
+{
+    BYTE a, b, k;
+    short i;
+    RECT r;
+    tgt(d);
+    if (tnp != 4 || hc || b8 || (k = dpick(rgb & 0xFFFFFFUL, &a, &b)) == 0) {
+        cfill(d, x0, y0, x1, y1, rp(rgb), 0);
+        return;
+    }
+    for (i = 0; i < d->c.n; i++) {
+        r.left = x0; r.top = y0; r.right = x1; r.bottom = y1;
+        rect_and(&r, &d->c.r[i]);
+        if (r.left >= r.right || r.top >= r.bottom)
+            continue;
+        rfill_d(r.left, r.top, r.right, r.bottom, a, b, k);
+        gdi_dirty(r.left, r.top, r.right, r.bottom);
+    }
+}
+
 /* Rechteck (Bildschirm) mit Clipping fuellen */
 static void cfill(struct dcs *d, short x0, short y0, short x1, short y1, PIX c, BYTE rop)
 {
@@ -2497,7 +2648,7 @@ BOOL API Rectangle(HDC h, short l, short t, short r, short b)
     pn = optr(d->pen);
     l = LX(d, l); r = LX(d, r); t = LY(d, t); b = LY(d, b);
     if (br && br->style != 1)           /* BS_NULL/BS_HOLLOW            */
-        cfill(d, l + 1, t + 1, r - 1, b - 1, rp(br->color), 0);
+        bfill(d, l + 1, t + 1, r - 1, b - 1, br->color);
     if (pn && pn->style != 5) {
         PIX c = rp(pn->color);
         BYTE ro = ropof(d);
@@ -2559,8 +2710,14 @@ BOOL API PatBlt(HDC h, short x, short y, short w, short hh, DWORD rop)
     BYTE ro = 0;
     if (!d) return 0;
     br = optr(d->brush);
-    if (rop == 0x00F00021UL)            /* PATCOPY                      */
-        c = br ? rp(br->color) : PWHITE;
+    if (rop == 0x00F00021UL && br && br->style != 1) {  /* PATCOPY  */
+        short x0 = LX(d, x), y0 = LY(d, y), x1 = LX(d, x + w), y1 = LY(d, y + hh), t;
+        if (x1 < x0) { t = x0; x0 = x1; x1 = t; }
+        if (y1 < y0) { t = y0; y0 = y1; y1 = t; }
+        bfill(d, x0, y0, x1, y1, br->color);
+        return 1;
+    } else if (rop == 0x00F00021UL)
+        c = PWHITE;
     else if (rop == 0x00000042UL)       /* BLACKNESS                    */
         c = 0;
     else if (rop == 0x00FF0062UL)       /* WHITENESS                    */
@@ -2625,16 +2782,16 @@ void dc_fillrect(HDC h, const RECT FAR *r, HBRUSH b)
 {
     struct dcs *d = dptr(h);
     struct gobj *g;
-    PIX c;
+    DWORD c;
     if (!d) return;
     if (b > 0 && b <= 31)               /* COLOR_xxx + 1                */
-        c = rp(GetSysColor_c(b - 1));
+        c = GetSysColor_c(b - 1);
     else {
         g = optr(b);
         if (!g) return;
-        c = rp(g->color);
+        c = g->color;
     }
-    cfill(d, LX(d, r->left), LY(d, r->top), LX(d, r->right), LY(d, r->bottom), c, 0);
+    bfill(d, LX(d, r->left), LY(d, r->top), LX(d, r->right), LY(d, r->bottom), c);
 }
 void dc_invert(HDC h, const RECT FAR *r)
 {

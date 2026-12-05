@@ -118,6 +118,18 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
                 GuiDeleteObject(f);
             }
         }
+        {   /* Farbverlauf: 16 Farben gerastert wie Windows 3.1 */
+            RECT r;
+            HBRUSH br;
+            WORD j;
+            for (j = 0; j < 32; j++) {
+                r.left = 10 + j * 8; r.right = r.left + 8;
+                r.top = 222; r.bottom = 250;
+                br = GuiCreateSolidBrush(RGB(0, 0, 255 - j * 8));
+                GuiFillRect(dc, &r, br);
+                GuiDeleteObject(br);
+            }
+        }
         GuiEndPaint(h, &ps);
         return 0;
     case WM_COMMAND:
