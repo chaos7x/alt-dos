@@ -196,6 +196,15 @@ static long st2err(DWORD st)
     return ERROR_INVALID_PARAMETER;
 }
 
+/* Frist, bis der Dienst wieder lauscht: ohne Dienst kehrt NPIPE_CALL
+   sofort zurueck; auf dem 386 mit 4 MB muss REGSRV unter Last erst aus
+   der Auslagerungsdatei zurueck (3 s reichten nicht, Office-Setup) */
+#define RC_WAIT 30000u
+
+#ifdef RC_SEGDS
+void rc_trace(WORD op, DWORD key, DWORD st);    /* gui/reg.c, GUITRACE=2 */
+#endif
+
 static long call(WORD len)
 {
 #ifdef RC_SEGDS
@@ -203,19 +212,25 @@ static long call(WORD len)
 #else
     struct fapi_npcall *c = &rc_c;
 #endif
+#ifdef RC_SEGDS
+    WORD op, op2;
+    DWORD key;
+#endif
     if (rc_dead || !len)
         return ERROR_SERVICE_NOT_ACTIVE;
 #ifdef RC_SEGDS
+    op = RQ->op;                        /* Antwort liegt im selben Puffer */
+    key = RQ->key;
     c = (struct fapi_npcall FAR *)MK_FP(rc_seg, SG_CALL);
-    c->ms = 3000;
+    c->ms = RC_WAIT;
     c->t.wbuf = SG_BUF;
     c->t.wn = len;
     c->t.rbuf = SG_BUF;
     c->t.rn = RC_BUFSZ;
-    if (fapi_ds(rc_seg, FAPI_NPIPE, NPIPE_CALL, SG_NAME, SG_CALL) ||
+    if ((op2 = fapi_ds(rc_seg, FAPI_NPIPE, NPIPE_CALL, SG_NAME, SG_CALL)) != 0 ||
         c->t.got < sizeof(struct reg_rp)) {
 #else
-    c->ms = 3000;
+    c->ms = RC_WAIT;
     c->t.wbuf = (unsigned)rc_b;
     c->t.wn = len;
     c->t.rbuf = (unsigned)rc_b;
@@ -223,8 +238,14 @@ static long call(WORD len)
     if (DosCallNmPipe(REG_PIPE, c) || c->t.got < sizeof(struct reg_rp)) {
 #endif
         rc_dead = 1;                    /* nicht jedes Mal 3 s warten    */
+#ifdef RC_SEGDS
+        rc_trace(op | 0x8000, key, ((DWORD)op2 << 16) | c->t.got);
+#endif
         return ERROR_SERVICE_NOT_ACTIVE;
     }
+#ifdef RC_SEGDS
+    rc_trace(op, key, RP->status);
+#endif
     return st2err(RP->status);
 }
 

@@ -5711,13 +5711,19 @@ unsigned blk_cache_kb(void)
 
 /* Speichermangel: saubere Seiten von hinten freigeben, bis units Platz
    gemacht sind. Nur Tabellen, keine Plattenzugriffe. */
+/* so viele Seiten behaelt der Cache auch bei Speichermangel: FAT, Stamm
+   und die oft gelesenen Verzeichnisse - ohne sie ging mit 4 MB jede
+   Namenssuche auf die Platte (Office-Setup: 220.000 Lesezugriffe je
+   Minute auf dieselben Sektoren, 06.12.2026) */
+#define BC_FLOOR 16
+
 static pg_t bc_reclaim(unsigned units)
 {
     unsigned c, k, freed = 0;
     struct bce __far *e;
     if (bc_growing)
         return 0;
-    for (c = bc_nch; c-- > 0 && freed < units; ) {
+    for (c = bc_nch; c-- > 0 && freed < units && bc_present > BC_FLOOR; ) {
         if (!BC_PG(c) || (mem_low_req && BC_PG(c) >= 0x1000))
             continue;                   /* fehlt / hilft ISA-DMA nicht   */
         for (k = 0; k < 2; k++)

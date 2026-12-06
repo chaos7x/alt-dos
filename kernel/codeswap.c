@@ -40,6 +40,22 @@ extern int current;
 extern unsigned np_frm;                 /* start.asm kx_call: Rahmen     */
 /* laufender Prozess (Threads: der erste, 6.5 Stufe 6) */
 #define CURP    (current < 0 ? -1 : (int)PR(current))
+/* Kein Platz zum Zurueckholen: oft haelt ein anderer Prozess den Speicher
+   und steht gerade mitten in einer Operation (Plattenwarten) - dann darf
+   von ihm nichts weg (kf_in_op). Statt das Programm sofort abzubrechen
+   einen Takt schlafen (ohne Sperren) und es erneut versuchen, hoechstens
+   NP_WAIT Takte (Office-Setup mit 4 MB: der Speicher-Thread von REGSRV
+   wachte auf, waehrend die GUI eine Datei schrieb, 06.12.2026) */
+#define NP_WAIT 3000u                   /* 30 s                          */
+unsigned __far kf_ufs_block(unsigned long id, unsigned t);  /* kernel.c */
+static int np_nap(unsigned *n)
+{
+    if (current < 0 || ++*n > NP_WAIT)
+        return 0;
+    k2_irq_off();
+    kf_ufs_block(0x534E0000UL, 1);      /* "SN", ein Takt                */
+    return 1;
+}
 
 #define CS_ENT  (IFS_PATHLEN + 3)       /* Laufwerk, Pruefsumme, Pfad      */
 static unsigned cs_sel;                 /* 1 = code_note lief einmal     */
@@ -201,15 +217,19 @@ share:
 int __far code_np(unsigned err)
 {
     int t = CURP, r;
-    unsigned f = np_frm;                /* nur fuer diesen Fehler gueltig */
+    unsigned f = np_frm, w = 0;                /* nur fuer diesen Fehler gueltig */
     np_frm = 0;
     if (t >= 0 && (err & 4) && (err & 0xFFF8) && seg_np(t, err >> 3, f))
         return 1;                       /* ausgelagertes Datensegment    */
     if (t < 0 || !task[t].code_gone || (err & 0xFFFC) != 4 || !cs_sel)
         return 0;
-    kf_klock_enter();
-    r = task[t].code_gone ? code_load(t) : 0;   /* vielleicht schon da   */
-    kf_klock_leave();
+    for (;;) {
+        kf_klock_enter();
+        r = task[t].code_gone ? code_load(t) : 0;   /* vielleicht schon da */
+        kf_klock_leave();
+        if (!r || !np_nap(&w))
+            break;
+    }
     if (r) {
         kf_vio_kputs(task[t].session, "\n\xFE Programmcode nicht nachladbar "
                                       "(EXE ge\x84ndert oder fehlt, kein Speicher)\n");
@@ -457,7 +477,10 @@ static unsigned seg_out_i(unsigned n)
         b = seg_base(d) >> 12;
         k = seg_pages(t, i);
         if ((sl = swap_run_alloc(k)) < 0)
-            return 0;                   /* Datei voll                    */
+            continue;                   /* kein Lauf frei: kleinere versuchen
+                                           (vorher Abbruch beim ersten -
+                                           eine zerstueckelte Datei nahm
+                                           dann gar nichts mehr) */
         bl = d->base_lo;                /* erst weg, dann schreiben: waehrend
                                            der Plattenauftrag wartet, laufen
                                            andere Tasks - auch dieser; ein
@@ -509,12 +532,14 @@ static int seg_np(int t, unsigned idx, unsigned frm)
     unsigned k, j, sl;
     pg_t u = 0;
     int r = 0, r3;
+    unsigned w = 0;
 
     if (idx >= LDTN(t))
         return 0;
     d = LDT(t, idx);
     if (!seg_swapped(d))
         return 0;
+again:
     kf_klock_enter();
     if (swap_excl(1)) {                 /* Laufwerk der Datei gehoert uns */
         kf_klock_leave();
@@ -566,6 +591,8 @@ static int seg_np(int t, unsigned idx, unsigned frm)
     }
     swap_excl(0);
     kf_klock_leave();
+    if (!u && np_nap(&w))
+        goto again;                     /* kein Platz: ein Takt, nochmal */
 fail:
     if (!r) {
         kf_vio_kputs(task[t].session, u ? "\n\xFE Ausgelagertes Datensegment nicht "

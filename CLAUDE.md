@@ -3011,6 +3011,25 @@ unlesbare FAT 1), der Rest war schon gelöst oder passte nicht.
   Kopieren, FRAGTEST zwei Sitzungen fehlerfrei), QEMU 16 MB (Office Minimal
   bis zum Neustart, Shell zeigt die Gruppe), 86Box 386DX/40 4 MB AHA-154x
   (FRAGTEST fehlerfrei; Office-Setup s. docs/GUI-WIN16.md).
+  Office 4.2c mit 4 MB bis zum Ende (06.12.2026, Auftrag des Nutzers
+  „Probier es aus“): (1) das Setup las ganze Verzeichnisse immer wieder neu
+  – der Platten-Cache schrumpfte unter Druck auf 0 (`bc_reclaim` jetzt mit
+  Untergrenze `BC_FLOOR` 16 Seiten), und die GUI bestimmte die Dateigröße
+  beim Öffnen über eine Suche im ganzen Verzeichnis (gui/krnl.c `f_open`
+  jetzt über FAPI_SEEK ans Ende). (2) „Problem bei der Registrierung des
+  OLE-Servers“: der Kernel hatte REGSRV abgebrochen („Programmcode nicht
+  nachladbar“ bzw. „Ausgelagertes Datensegment nicht zurückzuholen“) – sein
+  Speicher-Thread wachte auf, während die GUI eine Datei schrieb; die GUI
+  hielt fast den ganzen Speicher und durfte mitten in der Operation nichts
+  abgeben (gemessen über Port E9h: 16 KB frei, Datei zu einem Drittel
+  belegt, alle Kandidaten `kf_in_op`). Jetzt warten seg_np und code_np ohne
+  Sperren je einen Takt und versuchen es erneut (`np_nap`, höchstens 30 s),
+  und seg_out_i übergeht ein Segment, für das kein Lauf in der Datei frei
+  ist, statt aufzugeben. regcli.c wartet bis 30 s auf den Dienst (vorher
+  3 s, danach galt er als tot); mit GUITRACE=2 schreibt die GUI jeden
+  Auftrag an REGSRV ins GUI.LOG (`rc_trace`). Geprüft: QEMU 4 MB (Office
+  Minimal bis zum Neustart, Gruppe mit Word/Excel/PowerPoint), 86Box
+  386DX/40 4 MB AHA-154x (ebenso, ~40 min ab Start, Kopieren ~7 min).
 
 - **MSCDEX in der DOS-Box** erledigt (17.11.2026, für 6.1 abgestimmt;
   in QEMU mit einer genisoimage-CD und einem Testprogramm geprüft – nur

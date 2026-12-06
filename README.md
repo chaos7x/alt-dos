@@ -494,6 +494,10 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   verschoben, auch vom laufenden Programm; beim Zurückholen darf das
   Programm eigene Segmente abgeben, die es gerade nicht benutzt (das
   Office-4.2c-Setup lief mit 4 MB sonst in einen Abbruch der Oberfläche)
+- Auslagerung: braucht ein Programm ausgelagerten Code oder Daten zurück und
+  hält ein anderes gerade den Speicher mitten in einer Plattenoperation,
+  wartet der Kernel, statt das Programm abzubrechen; der Platten-Cache
+  behält eine Untergrenze (Office 4.2c installiert jetzt mit 4 MB)
 - Win16: GetModuleHandle findet die eingebauten Module auch mit Endung
   („GDI.EXE“), Enter drückt einen Knopf mit dem Fokus auch aus einer
   eigenen Klasse

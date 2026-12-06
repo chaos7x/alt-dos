@@ -973,6 +973,7 @@ static void hp_note(WORD h)
     HP(h)[85] = 0;
 }
 
+static unsigned long f_sp;              /* FAPI_SEEK (f_open, f_seek)   */
 static WORD f_open(LPCSTR name, WORD mode)
 {
     WORD h;
@@ -980,8 +981,20 @@ static WORD f_open(LPCSTR name, WORD mode)
     h = (mode & 3) ? fapi_call(FAPI_OPEN, (WORD)fbuf, OPEN_RW, 0)
                    : fapi_call(FAPI_OPEN, (WORD)fbuf, 0, 0);
     if (!FAPI_FAILED(h) && h < NFH) {
+                                        /* Groesse: hinter das Ende setzen,
+                                           FAPI_SEEK gibt die echte Stelle
+                                           zurueck (vorher f_size: das ganze
+                                           Verzeichnis Eintrag fuer Eintrag
+                                           ueber DosFindEntry - mit 4 MB
+                                           ohne Plattencache Tausende
+                                           Lesezugriffe je Oeffnen) */
+        f_sp = 0xFFFFFFFFUL;
+        if (FAPI_FAILED(fapi_call(FAPI_SEEK, h, (WORD)&f_sp, 0)))
+            f_sp = f_size();
+        fh[h].size = f_sp;
+        f_sp = 0;
+        fapi_call(FAPI_SEEK, h, (WORD)&f_sp, 0);
         fh[h].pos = 0;
-        fh[h].size = f_size();
         hp_note(h);
     }
     return h;
@@ -1027,15 +1040,14 @@ static WORD f_rw(WORD fn, WORD h, void FAR *p, WORD n)
 }
 static DWORD f_seek(WORD h, DWORD pos, WORD how)
 {
-    static unsigned long sp;
     if (h >= NFH)
         return 0xFFFFFFFFUL;
     if (how == 1)
         pos += fh[h].pos;
     else if (how == 2)
         pos += fh[h].size;
-    sp = pos;
-    if (FAPI_FAILED(fapi_call(FAPI_SEEK, h, (WORD)&sp, 0)))
+    f_sp = pos;
+    if (FAPI_FAILED(fapi_call(FAPI_SEEK, h, (WORD)&f_sp, 0)))
         return 0xFFFFFFFFUL;
     fh[h].pos = pos;
     return pos;

@@ -1801,6 +1801,21 @@ PowerPoint), mit 4 MB bis zum Kopieren (C: des Testabbilds zu klein für
 breiter als 640 Punkte, links bleiben Reste des vorigen Dialogs stehen;
 einmal #GP bei 048F:2078 am Ende (16 MB, nicht wieder aufgetreten).
 
+Danach mit 4 MB bis zum Ende (06.12.2026, in 86Box selbst durchgeklickt,
+Auftrag des Nutzers „Probier es aus“): die zweite Komponentensuche dauerte
+über eine Stunde – das Setup liest Verzeichnisse immer wieder, der Platten-
+Cache war auf 0 geschrumpft und f_open suchte die Dateigröße im ganzen
+Verzeichnis (jetzt Cache-Untergrenze und Größe über FAPI_SEEK; Suche in
+86Box danach ~5 min). Am Ende des Kopierens kam „Problem bei der
+Registrierung des OLE-Servers“: der Kernel hatte REGSRV abgebrochen, weil
+er dessen verworfenen Code nicht nachladen konnte – die GUI hielt den
+Speicher und stand mitten in einer Plattenoperation (Einzelheiten
+CLAUDE.md „Office 4.2c mit 4 MB bis zum Ende“). Jetzt wartet das Nachladen.
+Geprüft: QEMU 4 MB „Minimal“ bis zum Neustart, „Programme“ zeigt die Gruppe
+Microsoft Office; 86Box 386DX/40 mit 4 MB ebenso (~40 min ab Start). Weiter offen: Optionen-Dialog von „Minimal“
+breiter als 640 Punkte, Symbole der Setup-Meldungen zeigen ein Fenster
+statt eines Fragezeichens.
+
 ## LDT wächst nach Bedarf (05.12.2026)
 
 Wunsch des Nutzers („4 MB waren damals eher Standard“): Excel/Word sollen

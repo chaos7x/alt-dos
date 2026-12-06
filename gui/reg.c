@@ -103,6 +103,19 @@ static LONG rc_err(long e)              /* Win32 -> Win16-Fehler         */
     return !e ? ERROR_SUCCESS : e == RC_NOMORE ? ERROR_NO_MORE_ITEMS :
            e == 14 ? ERROR_OUTOFMEMORY : ERROR_BADKEY;
 }
+/* GUITRACE=2: jeder Auftrag an REGSRV (Art, Schluessel, NTSTATUS) */
+void rc_trace(WORD op, DWORD key, DWORD st)
+{
+    if (w16_trace == 2) {
+        char *t = fbuf;                 /* ohne Literale: DGROUP ist voll */
+        t[0] = 'R'; t[1] = 0;
+        glogn(t, op);
+        t[0] = ' ';
+        glogn(t, (WORD)key);
+        glogn(t, HIWORD(st));
+        glogn(t, LOWORD(st));
+    }
+}
 static DWORD rk, rk2;                   /* -zu: keine Zeiger auf den Stapel */
 static DWORD rn;
 
