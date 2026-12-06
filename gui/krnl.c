@@ -1185,6 +1185,7 @@ static WORD derr(WORD f)
 static struct { char dir[80]; char pat[14]; } fs_t[NFS];
 static BYTE fs_next;
 
+static struct fapi_label f_lb;          /* Bezeichnung (find, FCB 11h)  */
 static void find(struct iregs FAR *r, int first)
 {
     int t = cur_task;
@@ -1212,6 +1213,29 @@ static void find(struct iregs FAR *r, int first)
         }
         n = 0;
         at = (BYTE)r->cx;
+        if (at == 8) {                          /* nur die Bezeichnung wie
+                                                   DOS: Word nannte sonst die
+                                                   erste Datei (WINWORD.EXE)
+                                                   im Laufwerksfeld          */
+            WORD dr = dir[0] && dir[1] == ':' ? up(dir[0]) - 'A' : DosQCurDisk();
+            if (FAPI_FAILED(DosLabel(dr, &f_lb, 0)) || !f_lb.label[0]) {
+                err(r, 18);
+                return;
+            }
+            dta[0] = 'L';                       /* FINDNEXT: keine weiteren */
+            dta[21] = 8;
+            *(WORD FAR *)(dta + 22) = 0;
+            *(WORD FAR *)(dta + 24) = 0;
+            *(DWORD FAR *)(dta + 26) = 0;
+            for (i = n = 0; f_lb.label[i] && i < 11; i++) {
+                if (i == 8)
+                    dta[30 + n++] = '.';
+                dta[30 + n++] = f_lb.label[i];
+            }
+            dta[30 + n] = 0;
+            ok(r);
+            return;
+        }
         dta[0] = 'S';
         dta[1] = sl;
         dta[12] = at;
@@ -1607,19 +1631,18 @@ static void dos_int1(void FAR *rv)
     case 0x11: case 0x12: {                     /* FCB-Suche: nur die    */
         BYTE FAR *f = MKFP(r->ds, r->dx);       /* Bezeichnung (Attr. 8) */
         BYTE FAR *d = MKFP(wt[t].dta_s, wt[t].dta_o);
-        static struct fapi_label lb;
         BYTE dr, i;
         r->ax |= 0xFF;
         if (ah == 0x12 || f[0] != 0xFF || !(f[6] & 8))
             return;
         dr = f[7] ? f[7] - 1 : (BYTE)DosQCurDisk();
-        if (FAPI_FAILED(DosLabel(dr, &lb, 0)) || !lb.label[0])
+        if (FAPI_FAILED(DosLabel(dr, &f_lb, 0)) || !f_lb.label[0])
             return;
         fmemset(d, 0, 44);
         d[0] = 0xFF; d[6] = 8; d[7] = dr + 1;
         for (i = 0; i < 11; i++) {
-            BYTE c = lb.label[i] && lb.label[i] != '.' ? lb.label[i] : ' ';
-            if (!lb.label[i]) { for (; i < 11; i++) d[8 + i] = ' '; break; }
+            BYTE c = f_lb.label[i] && f_lb.label[i] != '.' ? f_lb.label[i] : ' ';
+            if (!f_lb.label[i]) { for (; i < 11; i++) d[8 + i] = ' '; break; }
             d[8 + i] = c;
         }
         d[8 + 11] = 8;                          /* Attribut im Eintrag   */
@@ -2136,8 +2159,8 @@ BOOL API IsBadReadPtr(const void FAR *p, WORD cb) { return cb && bad_rng(SELOF(p
 BOOL API IsBadWritePtr(void FAR *p, WORD cb) { return cb && bad_rng(SELOF(p), OFFOF(p), cb, 1); }
 BOOL API IsBadHugeReadPtr(const void FAR *p, DWORD cb) { return cb && bad_rng(SELOF(p), OFFOF(p), cb, 0); }
 BOOL API IsBadHugeWritePtr(void FAR *p, DWORD cb) { return cb && bad_rng(SELOF(p), OFFOF(p), cb, 1); }
-/* IsBadCodePtr wie Windows: nur ein vorhandenes Codesegment des Programms
-   (LAR: Bit 15 vorhanden, 13-14 DPL 3, 11 Code) mit der Stelle innerhalb.
+/* IsBadCodePtr wie Windows: nur ein Codesegment des Programms (LAR:
+   13-14 DPL 3, 11 Code; auch ausgelagert) mit der Stelle innerhalb.
    Word 6 haelt Fensterprozeduren als Segmentnummer:Stelle in seinen Daten
    und rechnet sie nur um, wenn IsBadCodePtr sie ablehnt - 0090h ist bei
    uns ein lesbarer Kernel-Selektor (VERR allein liess ihn durch) */
@@ -2149,7 +2172,12 @@ BOOL API IsBadCodePtr(void FAR *p)
     if (!sel || (sel & 3) != 3)
         return 1;
     ar = lar_(sel);
-    if ((ar & 0xE800u) != 0xE800u)
+    if ((ar & 0x6800u) != 0x6800u)             /* ohne Bit 15: ein ausge-
+                                                   lagertes Codesegment (P = 0,
+                                                   #NP holt es) gilt wie unter
+                                                   Windows - Excel hielt es mit
+                                                   4 MB sonst fuer eine Segment-
+                                                   nummer und rechnete um */
         return 1;
     return lsl_(sel) < OFFOF(p);
 }

@@ -3030,6 +3030,22 @@ unlesbare FAT 1), der Rest war schon gelöst oder passte nicht.
   Auftrag an REGSRV ins GUI.LOG (`rc_trace`). Geprüft: QEMU 4 MB (Office
   Minimal bis zum Neustart, Gruppe mit Word/Excel/PowerPoint), 86Box
   386DX/40 4 MB AHA-154x (ebenso, ~40 min ab Start, Kopieren ~7 min).
+  Office-Programme mit 4 MB (06.12.2026, „Kannst du es testen“; Stand
+  in `docs/GUI-WIN16.md` vor „LDT wächst nach Bedarf“): codeswap.c – beim
+  Zurückholen aus Ring 0 darf der Prozess wie aus Ring 3 eigene Segmente
+  abgeben (außer dem geholten und denen in DS/ES/FS/GS des Kernelcodes),
+  `seg_out` (mem_get) nimmt eigene Segmente, solange ein Viertel der
+  Auslagerungsdatei frei bleibt; `seg_pin` hält das Segment von
+  SEG_REALLOC fest. GUI: IsBadCodePtr ohne P-Bit (Excel hielt ausgelagerte
+  Codesegmente für Segmentnummern -> kaputte Fensterprozeduren), GetFree-
+  Space mit Auslagerungsdatei, call16 bricht bei Zeigern ohne LDT/RPL 3 ab
+  statt #GP, Suche mit Attribut 08h = Bezeichnung, PowerPoint-Funktionen.
+  Geprüft QEMU 4 MB (Word: Tippen, Speichern, Beenden; Excel bis zur Mappe
+  mit SWAPPATH 16 MB) und 86Box 386DX/40 4 MB (Word). Offen: Laden bei
+  Bedarf (LOADONCALL – der Lader liest heute alle Segmente, Word 3,2 MB,
+  Excel 3,5 MB), Zellinhalte in Excel, PowerPoint ab „Tips und Tricks“.
+  Testumgebung /tmp/claude-0/o43 (`qp.sh "GUI-Befehl"`, IMG=, M=; inst.img
+  = installierte Platte aus 86Box).
 
 - **MSCDEX in der DOS-Box** erledigt (17.11.2026, für 6.1 abgestimmt;
   in QEMU mit einer genisoimage-CD und einem Testprogramm geprüft – nur

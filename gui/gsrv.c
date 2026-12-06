@@ -300,6 +300,20 @@ long __cdecl call16(void FAR *fn, WORD ds, WORD nw, WORD *w)
 {
     if (SELOF(fn) == GN_PROCSEL)
         return px_proc(OFFOF(fn), nw, w);
+    if ((SELOF(fn) & 7) != 7) {                 /* kein Selektor der LDT mit
+                                                   RPL 3: das RETF in call16a
+                                                   braeche die ganze GUI mit
+                                                   #GP ab - lieber melden (mit
+                                                   GUITRACE die Spur) und 0 */
+        extern char fbuf[264];
+        static const char __based(__segname("_CODE")) dg[] = "call16 Zeiger ";
+        WORD i;
+        for (i = 0; i < sizeof(dg); i++) fbuf[i] = dg[i];
+        glogn(fbuf, SELOF(fn));
+        glogn(fbuf, OFFOF(fn));
+        tr_dump(fbuf);
+        return 0;
+    }
     return call16a(fn, ds, nw, w);
 }
 

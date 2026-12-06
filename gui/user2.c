@@ -300,6 +300,11 @@ void API ReplyMessage(DWORD r) { (void)r; }
 /* freie Systemressourcen (GDI/USER-Halden) in Prozent */
 WORD API GetFreeSystemResources(WORD what) { (void)what; return 80; }
 HWND API GetOpenClipboardWindow(void) { return 0; }
+/* Zwischenablage-Betrachter (PowerPoint 4): keine Kette - niemand bekommt
+   WM_DRAWCLIPBOARD, der vorige Betrachter ist immer keiner */
+HWND API SetClipboardViewer(HWND h) { (void)h; return 0; }
+BOOL API ChangeClipboardChain(HWND h, HWND next) { (void)h; (void)next; return 0; }
+DWORD API GetMessageExtraInfo(void) { return 0; }
 short API GetClipboardFormatName(WORD fmt, LPSTR buf, short n)
 {
     WORD API GlobalGetAtomName(WORD a, LPSTR s, short n);
@@ -490,6 +495,11 @@ DWORD API GetFreeSpace(WORD fl)
     fmemset(&mi, 0, sizeof mi);
     if (FAPI_FAILED(DosMemInfo(&mi)))
         return 0x100000UL;
+    if (mi.swap_kb > mi.swapped_kb)             /* wie Windows: freier Platz
+                                                   der Auslagerungsdatei zaehlt
+                                                   mit (Excel meldete mit 4 MB
+                                                   sonst "zu wenig Speicher") */
+        mi.free_kb32 += mi.swap_kb - mi.swapped_kb;
     return (mi.free_kb32 > 0x3FFFFFUL ? 0x3FFFFFUL : mi.free_kb32) << 10;
 }
 BOOL API IsRomModule(WORD h) { (void)h; return 0; }

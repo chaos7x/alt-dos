@@ -596,6 +596,12 @@ HWND API CreateDialogIndirect(WORD hinst, LPCSTR tpl, HWND owner, DWORD proc)
     return dlg_from(hinst, (BYTE FAR *)tpl, owner, proc, 0, 0);
 }
 
+HWND API CreateDialogIndirectParam(WORD hinst, LPCSTR tpl, HWND owner, DWORD proc,
+                                   DWORD param)
+{
+    return dlg_from(hinst, (BYTE FAR *)tpl, owner, proc, param, 0);
+}
+
 BOOL API EndDialog(HWND h, short r)
 {
     struct dlg *d = dptr_(h);

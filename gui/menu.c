@@ -58,6 +58,7 @@ static struct menu FAR *mptr(HMENU h)
         return 0;
     return MT(i);
 }
+BOOL API IsMenu(HMENU h) { return mptr(h) != 0; }
 
 static HMENU mnew(void)
 {

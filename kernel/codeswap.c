@@ -423,6 +423,7 @@ static unsigned so_i = 1;
    (Office-Setup, 06.12.2026). Neue Anforderungen (mem_get) nehmen den
    eigenen Prozess weiter nicht - sonst liefe die Datei voll und nichts
    liesse sich mehr zurueckholen. */
+unsigned seg_pin;                       /* neload.c: bleibt beim Auslagern */
 static int so_self = -1;                /* Prozess, -1 = keiner          */
 static unsigned so_keep[7];             /* LDT-Eintraege, die bleiben    */
 
@@ -477,7 +478,7 @@ static unsigned seg_out_i(unsigned n)
         b = seg_base(d) >> 12;
         k = seg_pages(t, i);
         if ((sl = swap_run_alloc(k)) < 0)
-            continue;                   /* kein Lauf frei: kleinere versuchen
+            continue;                  /* kein Lauf frei: kleinere versuchen
                                            (vorher Abbruch beim ersten -
                                            eine zerstueckelte Datei nahm
                                            dann gar nichts mehr) */
@@ -517,7 +518,24 @@ unsigned __far seg_out(unsigned n)
     unsigned r;
     if (swap_excl(1))
         return 0;                       /* Laufwerk der Datei gehoert uns */
+    if (so_self < 0 && CURP >= 0) {     /* neue Anforderung: eigene Segmente
+                                           nur, solange ein Viertel der Datei
+                                           frei bleibt - sonst fuellte ein
+                                           Programm sie (FRAGTEST) und nichts
+                                           liesse sich mehr zurueckholen; ohne
+                                           das lud Word mit 4 MB nicht (die
+                                           GUI hielt allen Speicher) */
+        unsigned long tk, uk;
+        swap_info(&tk, &uk);
+        if (tk > uk && tk - uk > (tk >> 2) + ((unsigned long)n << 2)) {
+            for (r = 1; r < 7; r++)
+                so_keep[r] = 0;
+            so_keep[0] = seg_pin;       /* SEG_REALLOC: das Segment selbst */
+            so_self = CURP;
+        }
+    }
     r = seg_out_i(n);
+    so_self = -1;
     swap_excl(0);
     return r;
 }
@@ -564,6 +582,23 @@ again:
         so_keep[0] = idx;
         so_keep[1] = FRM(frm, 50) >> 3;     /* CS                        */
         so_keep[2] = FRM(frm, 62) >> 3;     /* SS                        */
+        so_keep[3] = FRM(frm, 6) >> 3;      /* DS                        */
+        so_keep[4] = FRM(frm, 4) >> 3;      /* ES                        */
+        so_keep[5] = FRM(frm, 2) >> 3;      /* FS                        */
+        so_keep[6] = FRM(frm, 0) >> 3;      /* GS                        */
+        so_self = t;
+    } else if (frm && t == CURP) {      /* aus Ring 0: der Kernel fasst
+                                           Programmsegmente nur ueber
+                                           Selektoren an (far_copy, DMA
+                                           ueber eigene Puffer) - bleiben
+                                           muessen das geholte und die in
+                                           seinen Segmentregistern; ohne
+                                           das scheiterte Word mit 4 MB:
+                                           die GUI hielt allen Speicher,
+                                           ein Dateiaufruf traf ein
+                                           ausgelagertes Segment */
+        so_keep[0] = idx;
+        so_keep[1] = so_keep[2] = 0;
         so_keep[3] = FRM(frm, 6) >> 3;      /* DS                        */
         so_keep[4] = FRM(frm, 4) >> 3;      /* ES                        */
         so_keep[5] = FRM(frm, 2) >> 3;      /* FS                        */

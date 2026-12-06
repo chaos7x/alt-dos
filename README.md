@@ -498,6 +498,17 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   hält ein anderes gerade den Speicher mitten in einer Plattenoperation,
   wartet der Kernel, statt das Programm abzubrechen; der Platten-Cache
   behält eine Untergrenze (Office 4.2c installiert jetzt mit 4 MB)
+- Auslagerung: ein Programm darf auch bei neuen Anforderungen und beim
+  Zurückholen aus dem Kernel eigene Segmente abgeben, solange ein Viertel
+  der Auslagerungsdatei frei bleibt – Word 6 und Excel 5 aus Office 4.2c
+  laufen damit auf 4 MB (Excel mit `SWAPPATH=C:\SWAP 16384`)
+- Win16: IsBadCodePtr nimmt auch ausgelagerte Codesegmente (Excel hielt sie
+  sonst für Segmentnummern), GetFreeSpace zählt die Auslagerungsdatei mit,
+  die Suche nach der Datenträgerbezeichnung (Attribut 08h) liefert die
+  Bezeichnung; neu für PowerPoint 4: GetTextAlign, Paletten ändern,
+  GetNearestPaletteIndex, SetDIBitsToDevice, GetFontData (meldet Fehler),
+  CreateDialogIndirectParam, IsMenu, GetMessageExtraInfo,
+  Zwischenablage-Betrachter
 - Win16: GetModuleHandle findet die eingebauten Module auch mit Endung
   („GDI.EXE“), Enter drückt einen Knopf mit dem Fokus auch aus einer
   eigenen Klasse

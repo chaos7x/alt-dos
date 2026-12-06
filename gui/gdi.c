@@ -2183,6 +2183,11 @@ short API SetROP2(HDC h, short r)
     o = d->rop2; d->rop2 = (BYTE)r;
     return o;
 }
+WORD API GetTextAlign(HDC h)
+{
+    struct dcs *d = dptr(h);
+    return d ? d->talign : 0;
+}
 WORD API SetTextAlign(HDC h, WORD a)
 {
     struct dcs *d = dptr(h);
@@ -4317,6 +4322,73 @@ WORD API SelectPalette(HDC h, WORD hp, BOOL bg)
 }
 WORD API RealizePalette(HDC h) { (void)h; return 0; }
 
+/* PowerPoint 4: Paletten aendern (im 16-Farben-Bild ohne Wirkung auf die
+   Anzeige - nur die gemerkten Eintraege) */
+static BYTE FAR *pal_ent(WORD hp, WORD FAR * FAR *cnt)
+{
+    WORD i = (hp - 0x5800u) >> 2;
+    if ((hp & 0xFF00u) != 0x5800u || i >= NPAL || !pal_sel[i])
+        return 0;
+    *cnt = MKFP(pal_sel[i], 2);
+    return MKFP(pal_sel[i], 4);
+}
+WORD API SetPaletteEntries(WORD hp, WORD start, WORD n, const void FAR *in)
+{
+    WORD FAR *cnt;
+    BYTE FAR *e = pal_ent(hp, &cnt);
+    if (!e || start >= *cnt)
+        return 0;
+    if (n > *cnt - start)
+        n = *cnt - start;
+    fmemcpy(e + start * 4, in, n * 4);
+    return n;
+}
+void API AnimatePalette(WORD hp, WORD start, WORD n, const void FAR *in)
+{
+    SetPaletteEntries(hp, start, n, in);
+}
+BOOL API ResizePalette(WORD hp, WORD n)
+{
+    WORD i = (hp - 0x5800u) >> 2, s, o;
+    WORD FAR *cnt;
+    if (!pal_ent(hp, &cnt) || n > 256)
+        return 0;
+    o = *cnt;
+    if ((s = seg_new(4 + n * 4)) == 0)
+        return 0;
+    fmemcpy(MKFP(s, 0), MKFP(pal_sel[i], 0), 4 + (o < n ? o : n) * 4);
+    *(WORD FAR *)MKFP(s, 2) = n;
+    seg_del(pal_sel[i]);
+    pal_sel[i] = s;
+    return 1;
+}
+WORD API GetNearestPaletteIndex(WORD hp, DWORD c)
+{
+    WORD FAR *cnt;
+    BYTE FAR *e = pal_ent(hp, &cnt);
+    WORD i, n, best = 0;
+    DWORD bd = 0xFFFFFFFFUL;
+    n = e ? *cnt : 16;
+    for (i = 0; i < n; i++) {
+        DWORD p = e ? MAKELONG(e[i * 4] | (WORD)e[i * 4 + 1] << 8, e[i * 4 + 2])
+                    : pal_rgb((BYTE)i);
+        short dr = (short)(BYTE)p - (short)(BYTE)c;
+        short dg = (short)(BYTE)(p >> 8) - (short)(BYTE)(c >> 8);
+        short db = (short)(BYTE)(p >> 16) - (short)(BYTE)(c >> 16);
+        DWORD d = (DWORD)((long)dr * dr) + (DWORD)((long)dg * dg) + (DWORD)((long)db * db);
+        if (d < bd) { bd = d; best = i; }
+    }
+    return best;
+}
+short API UpdateColors(HDC h) { (void)h; return 1; }
+/* keine TrueType-Tabellen an Programme (Einbetten): GDI_ERROR wie
+   Windows bei Rasterschriften */
+DWORD API GetFontData(HDC h, DWORD tab, DWORD off, void FAR *b, DWORD n)
+{
+    (void)h; (void)tab; (void)off; (void)b; (void)n;
+    return 0xFFFFFFFFUL;
+}
+
 /* DIB auf ein Ziel strecken: ueber eine Bitmap und StretchBlt (die Zeilen
    des DIB stehen von unten nach oben) */
 short API StretchDIBits(HDC hd, short x, short y, short w, short h,
@@ -4341,6 +4413,43 @@ short API StretchDIBits(HDC hd, short x, short y, short w, short h,
     DeleteDC(m);
     DeleteObject(b);
     return hs;
+}
+/* DIB 1:1 aufs Ziel (PowerPoint 4); in Baendern: die Daten enthalten
+   nur die Zeilen start..start+n-1 (von unten gezaehlt) - Kopf mit dieser
+   Hoehe kopieren, Quelle um start verschieben */
+short API SetDIBitsToDevice(HDC hd, short x, short y, short w, short h,
+                            short xs, short ys, WORD start, WORD n,
+                            const void FAR *bits, const void FAR *bi, WORD use)
+{
+    const BYTE FAR *b = bi;
+    DWORD sz, hgt;
+    WORD hs, nc, k;
+    BYTE FAR *c;
+    if (!bi || !bits || !n)
+        return 0;
+    sz = *(const DWORD FAR *)b;
+    if (sz < 40) {                              /* BITMAPCOREHEADER: ganz */
+        StretchDIBits(hd, x, y, w, h, xs, ys, w, h, bits, bi, use, 0x00CC0020UL);
+        return n;
+    }
+    hgt = *(const DWORD FAR *)(b + 8);
+    if ((long)hgt < 0 || (start == 0 && n >= (WORD)hgt)) {
+        StretchDIBits(hd, x, y, w, h, xs, ys, w, h, bits, bi, use, 0x00CC0020UL);
+        return n;
+    }
+    nc = *(const WORD FAR *)(b + 32);
+    if (!nc && b[14] <= 8)
+        nc = 1 << b[14];
+    k = (WORD)sz + nc * (use == 1 ? 2 : 4);
+    if ((hs = seg_new(k)) == 0)
+        return 0;
+    c = MKFP(hs, 0);
+    fmemcpy(c, bi, k);
+    *(DWORD FAR *)(c + 8) = n;
+    *(DWORD FAR *)(c + 20) = 0;                 /* biSizeImage           */
+    StretchDIBits(hd, x, y, w, h, xs, ys - (short)start, w, h, bits, c, use, 0x00CC0020UL);
+    seg_del(hs);
+    return n;
 }
 /* Bitmap -> DIB: noch nicht (Kopf ohne Daten: nur Groesse) */
 short API GetDIBits(HDC hd, HBITMAP b, WORD start, WORD n, void FAR *bits,

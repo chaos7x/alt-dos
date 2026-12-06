@@ -52,6 +52,7 @@
 #include "k2.h"                         /* KTEXT5, k2.h zuletzt           */
 
 pg_t __far kf_mem_get(unsigned n);
+extern unsigned seg_pin;                /* codeswap.c */
 unsigned __far kf_seg_alloc(int t, unsigned size);
 int __far kf_ldt_need(int t, unsigned n);       /* kernel.c: LDT wachsen */
 unsigned __far kf_seg_free(int t, unsigned sel);
@@ -1423,9 +1424,11 @@ unsigned __far ne_segctl(int t, unsigned op, unsigned a, unsigned b)
         oldn = PAGES((unsigned long)d->limit + 1);
         newn = b ? PAGES(b) : 16;
         if (newn != oldn) {
+            seg_pin = a >> 3;           /* nicht dieses Segment auslagern */
             u = kf_mem_get(newn);       /* vor bkl_hold: wartet das Aus-
                                            lagern auf die Platte, braucht
                                            ein anderer die Kernelsperre  */
+            seg_pin = 0;
             if (!u)
                 return FAPI_ERROR;
             if (!(d->access & 0x80) || PAGES((unsigned long)d->limit + 1) != oldn) {

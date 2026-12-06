@@ -1816,6 +1816,39 @@ Microsoft Office; 86Box 386DX/40 mit 4 MB ebenso (~40 min ab Start). Weiter offe
 breiter als 640 Punkte, Symbole der Setup-Meldungen zeigen ein Fenster
 statt eines Fragezeichens.
 
+Danach die installierten Programme mit 4 MB (06.12.2026, „Kannst du es
+testen“): Word 6 lud nicht – der Kernel brach die GUI mit „Ausgelagertes
+Datensegment nicht zurückzuholen (kein Speicher)“ ab. Der Lader liest alle
+Segmente gleich (Word: 21 KB PRELOAD, 3,2 MB LOADONCALL; Excel 472 KB und
+3,5 MB), die GUI hält damit fast allen Speicher, und eigene Segmente durfte
+sie nur beim Zurückholen aus Ring 3 abgeben. Jetzt auch beim Zurückholen
+aus Ring 0 (der Kernel fasst Programmsegmente nur über Selektoren an;
+bleiben müssen das geholte und die in seinen Segmentregistern) und bei
+neuen Anforderungen, solange ein Viertel der Auslagerungsdatei frei bleibt
+(sonst füllte ein Programm sie, s. FRAGTEST); SEG_REALLOC hält sein
+Segment dabei fest (`seg_pin`). Excel zeigte danach einen leeren Kasten:
+es hält Fensterprozeduren teils als Segmentnummer:Stelle (0066h, 00B3h) und
+rechnet nur um, wenn IsBadCodePtr ablehnt – das verlangte das P-Bit, ein
+ausgelagertes echtes Codesegment galt so als Segmentnummer. Jetzt nur noch
+Codesegment mit DPL 3 (wie Windows: nicht vorhanden heißt ladbar).
+GetFreeSpace zählt den freien Platz der Auslagerungsdatei mit. call16 gibt
+bei einem Zeiger ohne LDT/RPL 3 0 zurück und schreibt ihn (mit GUITRACE die
+Spur) ins GUI.LOG, statt die ganze GUI mit #GP zu beenden. Die Suche mit
+Attribut 08h liefert die Bezeichnung (Word zeigte „winwordexe“ im Feld
+Laufwerke). Geprüft QEMU 4 MB: Word bis zum Dokument, Tippen, „Speichern
+unter“ (TEST.DOC und NORMAL.DOT auf der Platte), Beenden; Excel bis zur
+leeren Mappe mit `SWAPPATH=C:\SWAP 16384` (mit der Vorgabe 7 MB reicht die
+Datei für das Laden aller Segmente nicht). Offen: Zellinhalte erscheinen in
+Excel weder in der Zelle noch in der Bearbeitungsleiste (auch mit 8 MB,
+also nicht der Speicher); Laden bei Bedarf (LOADONCALL) wie Windows –
+spart bei Word/Excel über 3 MB und viel Ladezeit; PowerPoint 4: mit den
+neuen Funktionen (GetTextAlign, SetPaletteEntries, AnimatePalette,
+ResizePalette, GetNearestPaletteIndex, UpdateColors, GetFontData,
+SetDIBitsToDevice, CreateDialogIndirectParam, IsMenu, GetMessageExtraInfo,
+SetClipboardViewer, ChangeClipboardChain) startet es bis „Tips und
+Tricks“, dort fehlen die Knöpfe, Felder der Symbolleisten liegen über der
+Titelleiste.
+
 ## LDT wächst nach Bedarf (05.12.2026)
 
 Wunsch des Nutzers („4 MB waren damals eher Standard“): Excel/Word sollen
