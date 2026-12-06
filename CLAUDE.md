@@ -2989,6 +2989,28 @@ unlesbare FAT 1), der Rest war schon gelöst oder passte nicht.
   hält 69 × 16 KB, die erste holt 36 × 64 KB, 1,4 MB ausgelagert, beide
   prüfen fehlerfrei), 86Box 386DX/40 4 MB AHA-154x (FRAGTEST fehlerfrei,
   280 KB ausgelagert).
+  Win16-Code und Zurückholen (06.12.2026, Auftrag des Nutzers nach dem
+  Office-4.2c-Setup von CD auf dem 386 mit 4 MB: Kernel brach die GUI mit
+  „Ausgelagertes Datensegment nicht zurückzuholen (kein Speicher)“ ab):
+  (1) Codesegmente (Win16, per SEG_TOCODE) werden ausgelagert und
+  verschoben wie Daten – der Kernel hält nie Zeiger in Programmcode, auch
+  der laufende Prozess darf ihn abgeben (wie Windows seinen DISCARDABLE-
+  Code); ein Sprung hinein gibt #NP, seg_np holt ihn. Nie: Einträge, die in
+  allen LDTs gleich sind (`NE_SH`, DLLs des Kernel-Laders – fehlte auch für
+  Daten), Eintrag 0 (code_drop). (2) Zurückholen aus Ring 3: start.asm
+  kx_call legt den Rahmen in `np_frm` ab (gs fs es ds PUSHAD Vektor
+  Fehler(4) EIP CS(50) EFLAGS ESP SS(62)); seg_np darf dann eigene
+  Segmente verschieben (seg_compact cur = 1) und – außer dem geholten und
+  denen in CS/SS/DS/ES/FS/GS (`so_keep`) – auslagern (`so_self`); die Uhr
+  sieht Code und Daten zusammen, kalte Daten gehen vor heißem Code. Neue
+  Anforderungen (mem_get) lagern Daten des eigenen Prozesses weiter nicht
+  aus (s. oben). Gemessen über Port E9h (QEMU 4 MB): vorher pendelten zwei
+  64-KB-Codesegmente (je 16 Seiten am Stück, nur das andere Segment gab so
+  eine Lücke frei), danach 2,2 MB GUI-Daten fest und 1,7 MB Code im Kreis;
+  jetzt kaum noch Pendeln. Geprüft: QEMU 4 MB (Office-Setup bis zum
+  Kopieren, FRAGTEST zwei Sitzungen fehlerfrei), QEMU 16 MB (Office Minimal
+  bis zum Neustart, Shell zeigt die Gruppe), 86Box 386DX/40 4 MB AHA-154x
+  (FRAGTEST fehlerfrei; Office-Setup s. docs/GUI-WIN16.md).
 
 - **MSCDEX in der DOS-Box** erledigt (17.11.2026, für 6.1 abgestimmt;
   in QEMU mit einer genisoimage-CD und einem Testprogramm geprüft – nur

@@ -35,8 +35,9 @@ void __far kf_seg_acct(int img, int pages); /* MEM-Zaehler                 */
 int __far swap_run_alloc(unsigned k);       /* swap.c                      */
 void __far swap_run_free(unsigned s, unsigned k);
 int __far swap_page_io(unsigned s, pg_t pg, int wr);
-static int seg_np(int t, unsigned idx);
+static int seg_np(int t, unsigned idx, unsigned frm);
 extern int current;
+extern unsigned np_frm;                 /* start.asm kx_call: Rahmen     */
 /* laufender Prozess (Threads: der erste, 6.5 Stufe 6) */
 #define CURP    (current < 0 ? -1 : (int)PR(current))
 
@@ -200,7 +201,9 @@ share:
 int __far code_np(unsigned err)
 {
     int t = CURP, r;
-    if (t >= 0 && (err & 4) && (err & 0xFFF8) && seg_np(t, err >> 3))
+    unsigned f = np_frm;                /* nur fuer diesen Fehler gueltig */
+    np_frm = 0;
+    if (t >= 0 && (err & 4) && (err & 0xFFF8) && seg_np(t, err >> 3, f))
         return 1;                       /* ausgelagertes Datensegment    */
     if (t < 0 || !task[t].code_gone || (err & 0xFFFC) != 4 || !cs_sel)
         return 0;
@@ -241,8 +244,13 @@ static unsigned long seg_base(struct desc __far *d)
 static int seg_movable(int t, unsigned i, int cur)
 {
     struct desc __far *d = LDT(t, i);
-    if (!(d->access & 0x80) || (d->access & 0x18) != 0x10 || (d->rsv & D_ALIAS))
-        return 0;                       /* nicht da, kein Datensegment   */
+    if (!(d->access & 0x80) || !(d->access & 0x10) || (d->rsv & D_ALIAS) ||
+        NE_SH(i))
+        return 0;                       /* nicht da, kein Code/Daten,
+                                           Alias, DLL in allen LDTs;
+                                           Code (Win16) zieht mit um: CS
+                                           wird bei jedem Ruecksprung neu
+                                           geladen                       */
     if (t == CURP)                      /* andere Threads: s. kf_in_op */
         return cur && !kf_in_op(t);
     return !kf_in_op(t);
@@ -382,12 +390,30 @@ out:
 
 int __far seg_swapped(struct desc __far *d)
 {
-    return d->access && !(d->access & 0x80) && (d->access & 0x18) == 0x10 &&
+    return d->access && !(d->access & 0x80) && (d->access & 0x10) &&
            d->base_hi == SW_MARK;
 }
 
 static unsigned char so_t;              /* Uhr: Task, Eintrag            */
 static unsigned so_i = 1;
+/* Zurueckholen (seg_np) aus Ring 3: Segmente des eigenen Prozesses duerfen
+   mit raus, ausser dem geholten und denen in seinen Segmentregistern
+   (ein Zugriff darauf gaebe sofort wieder #NP). Ohne das scheiterte die
+   GUI mit 4 MB: fast allein, ihr ausgelagertes Segment fand keinen Platz
+   (Office-Setup, 06.12.2026). Neue Anforderungen (mem_get) nehmen den
+   eigenen Prozess weiter nicht - sonst liefe die Datei voll und nichts
+   liesse sich mehr zurueckholen. */
+static int so_self = -1;                /* Prozess, -1 = keiner          */
+static unsigned so_keep[7];             /* LDT-Eintraege, die bleiben    */
+
+static int so_kept(unsigned i)
+{
+    unsigned j;
+    for (j = 0; j < 7; j++)
+        if (so_keep[j] == i)
+            return 1;
+    return 0;
+}
 
 static unsigned seg_out_i(unsigned n)
 {
@@ -407,10 +433,20 @@ static unsigned seg_out_i(unsigned n)
             so_i = 1;
             so_t = (unsigned char)((so_t + 1) % NTASK);
         }
-        if (!task_ok(t) || t == CURP || i >= LDTN(t) || kf_in_op(t))
-            continue;
+        if (!task_ok(t) || i >= LDTN(t) || NE_SH(i))
+            continue;                   /* NE_SH: in allen LDTs gleich   */
         d = LDT(t, i);
-        if (!(d->access & 0x80) || (d->access & 0x18) != 0x10 || (d->rsv & D_ALIAS))
+        if (!(d->access & 0x80) || !(d->access & 0x10) || (d->rsv & D_ALIAS))
+            continue;                   /* nicht da, kein Code/Daten     */
+        if (d->access & 8) {            /* Code (Win16-Segmente): der
+                                           Kernel haelt nie Zeiger hinein,
+                                           auch der laufende Prozess darf
+                                           ihn abgeben - wie Windows seinen
+                                           DISCARDABLE-Code; ein Sprung
+                                           hinein gibt #NP, seg_np holt ihn */
+            if (t == CURP ? so_self == t && so_kept(i) : kf_in_op(t))
+                continue;
+        } else if (kf_in_op(t) || (t == CURP && (t != so_self || so_kept(i))))
             continue;
         if (i == 1 && !task[t].code_unit)
             continue;                   /* Version 1: Code im selben Block */
@@ -463,13 +499,16 @@ unsigned __far seg_out(unsigned n)
     return r;
 }
 
+/* Wort im Rahmen von kx_call (Kernelstapel, im Segment von DS) */
+#define FRM(f, o)   (*(unsigned *)((f) + (o)))
+
 /* Segment idx von t zurueckholen -> 1 */
-static int seg_np(int t, unsigned idx)
+static int seg_np(int t, unsigned idx, unsigned frm)
 {
     struct desc __far *d;
     unsigned k, j, sl;
     pg_t u = 0;
-    int r = 0;
+    int r = 0, r3;
 
     if (idx >= LDTN(t))
         return 0;
@@ -489,9 +528,27 @@ static int seg_np(int t, unsigned idx)
     }
     sl = d->base_lo;
     k = idx == 1 ? task[t].img_cnt : PAGES((unsigned long)d->limit + 1);
-    while (!(u = mem_alloc(k)) && (seg_compact(k, 0) || code_drop() ||
-                                    seg_out(k) || swap_out(k + 16)))
+    r3 = frm && (FRM(frm, 50) & 3);     /* aus Ring 3: alle Segment-
+                                           register laden beim Ruecksprung
+                                           neu - eigene Segmente duerfen
+                                           umziehen und, ausser den
+                                           benutzten, mit hinaus; die Uhr
+                                           sieht Code und Daten zusammen
+                                           (kalte Daten vor heissem Code) */
+    if (r3) {
+        so_keep[0] = idx;
+        so_keep[1] = FRM(frm, 50) >> 3;     /* CS                        */
+        so_keep[2] = FRM(frm, 62) >> 3;     /* SS                        */
+        so_keep[3] = FRM(frm, 6) >> 3;      /* DS                        */
+        so_keep[4] = FRM(frm, 4) >> 3;      /* ES                        */
+        so_keep[5] = FRM(frm, 2) >> 3;      /* FS                        */
+        so_keep[6] = FRM(frm, 0) >> 3;      /* GS                        */
+        so_self = t;
+    }
+    while (!(u = mem_alloc(k)) && (seg_compact(k, r3) || code_drop() ||
+                                    seg_out_i(k) || swap_out(k + 16)))
         ;
+    so_self = -1;
     if (u) {
         for (j = 0; j < k; j++)
             if (swap_page_io(sl + j, u + j, 0))
@@ -524,7 +581,7 @@ fail:
    ne_segctl: SEG_TOCODE/REALLOC auf ein Segment, das gerade weg ist) */
 int __far seg_in(int t, unsigned idx)
 {
-    return seg_np(t, idx);
+    return seg_np(t, idx, 0);
 }
 
 /* Programmende/DosFreeSeg: ausgelagertes Segment -> Plaetze frei, 1 */

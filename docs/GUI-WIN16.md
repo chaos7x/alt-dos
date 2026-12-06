@@ -1784,6 +1784,23 @@ scheitert) – trotz 7,4 MB SWAPPER.DAT. Grund: die GUI ist fast allein, ihre
 Segmente werden nicht ausgelagert, und alle Win16-Codesegmente der Setup-
 DLLs bleiben geladen (Windows verwirft DISCARDABLE-Code und lädt ihn neu).
 
+Office 4.2c von CD (06.12.2026, Hinweis des Nutzers „Ich sehe aber excel
+statt Office“ – getestet war das Excel-5-Setup): auf dem 386 mit 4 MB
+brach der Kernel die GUI bei der Komponentensuche ab („Ausgelagertes
+Datensegment nicht zurückzuholen“). Behoben im Kernel (CLAUDE.md
+„Win16-Code und Zurückholen“): Codesegmente werden ausgelagert und
+verschoben, beim Zurückholen aus Ring 3 darf die GUI eigene Segmente
+abgeben. Dazu im Win16-Teil: GetModuleHandle("GDI.EXE") fand die
+eingebauten Module nicht (Grundname nur gegen geladene Module) – die
+OLE-Registrierung meldete „Problem mit REG.DAT, SHELL.DLL oder dem
+Speicher“; Enter drückt einen fokussierten Knopf mit DLGC_UNDEFPUSHBUTTON
+(„m“ + Enter wählt „Minimal“). In QEMU mit 16 MB läuft „Minimal“ bis zum
+Ende (Neustart der GUI, Gruppe „Microsoft Office“ mit Word, Excel,
+PowerPoint), mit 4 MB bis zum Kopieren (C: des Testabbilds zu klein für
+„Standard“: 71 MB). Gesehen, offen: der Optionen-Dialog von „Minimal“ ist
+breiter als 640 Punkte, links bleiben Reste des vorigen Dialogs stehen;
+einmal #GP bei 048F:2078 am Ende (16 MB, nicht wieder aufgetreten).
+
 ## LDT wächst nach Bedarf (05.12.2026)
 
 Wunsch des Nutzers („4 MB waren damals eher Standard“): Excel/Word sollen

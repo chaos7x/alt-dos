@@ -536,10 +536,15 @@ WORD API GetModuleHandle(LPCSTR name)
             k++;
         }
         bn[k] = 0;
-        if (k && (p != name || p[k] == '.'))
+        if (k && (p != name || p[k] == '.')) {
             for (m = 0; m < NMOD; m++)
                 if (wm[m].used && !fstricmp(wm[m].name, bn))
                     return m + 1;
+            m = exp_builtin(bn);        /* "GDI.EXE" (OLE-Registrierung
+                                           im Office-Setup)              */
+            if (m)
+                return 0x100 + m - 1;
+        }
     }
     if (w16_trace) glogs("GetModuleHandle 0: ", name);
     return 0;

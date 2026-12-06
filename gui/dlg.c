@@ -241,7 +241,7 @@ BOOL API IsDialogMessage(HWND d, MSG FAR *m)
             if (m->message == WM_KEYDOWN) {
                 struct wnd *fw = wptr(f);
                 if (fw && ((fw->cls == 1 && (fw->style & 0x0F) <= 1) ||
-                           (code & DLGC_DEFPUSH)))
+                           (code & (DLGC_DEFPUSH | DLGC_UNDEFPUSH))))
                     dlg_cmd(d, fw->id, f);
                 else {
                     HWND b = def_button(d);

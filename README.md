@@ -490,6 +490,13 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
 - Auslagerung: behoben, dass auf IDE-Platten von jeder ausgelagerten Seite
   nur der erste Sektor in der Datei ankam; dazu eine Verklemmung und zwei
   Wettläufe beim Auslagern unter Last
+- Auslagerung: Win16-Codesegmente werden wie Daten ausgelagert und
+  verschoben, auch vom laufenden Programm; beim Zurückholen darf das
+  Programm eigene Segmente abgeben, die es gerade nicht benutzt (das
+  Office-4.2c-Setup lief mit 4 MB sonst in einen Abbruch der Oberfläche)
+- Win16: GetModuleHandle findet die eingebauten Module auch mit Endung
+  („GDI.EXE“), Enter drückt einen Knopf mit dem Fokus auch aus einer
+  eigenen Klasse
 - Win16: Fensterklassen sind wie unter Windows 3.1 lokal je Modul (das
   Office-4.3-Setup meldete sonst „CustomAction-Objekt: Ungültiger
   DLL-Datenwert“); Enter in Dialogen nimmt wie Windows auch einen

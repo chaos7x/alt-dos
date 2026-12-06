@@ -720,6 +720,8 @@ kx_call:
         cmp     word [bp+4+40], 12
         jne     .pf
 .np:
+        lea     ax, [bp+4]              ; Rahmen fuer seg_np (Segment-
+        mov     [_np_frm], ax           ; register des Programms)
         mov     ax, [bp+4+42]           ; Fehlercode = Selektor
         call    KCODE2:code_np_
         pop     bp
@@ -1806,6 +1808,8 @@ _devhlp_dx:  resw 1
 _boot_drive: resb 1
 subtick:     resb 1
 kpend:       resb 1                     ; irq0: noch zu zaehlende Kerneltakte
+_np_frm:     resw 1                     ; kx_call: Rahmen (gs fs es ds PUSHAD Vektor Fehler EIP CS ...)
+global _np_frm
 swap_rc:     resb 1                     ; Ring-0-Seitenfehler: eingelagert?
 _ticks:      resw 2
 global _ent_pool, _ent_i
