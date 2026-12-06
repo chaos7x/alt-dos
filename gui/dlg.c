@@ -160,9 +160,10 @@ static HWND def_button(HWND d)
 {
     short i;
     for (i = 0; i < NWND; i++)
-        if (ww[i].used && ww[i].parent == d && ww[i].cls == 1 &&
-            (ww[i].style & 0x0F) == 1)
-            return HW(i);
+        if (ww[i].used && ww[i].parent == d &&
+            (WORD)send_msg(HW(i), WM_GETDLGCODE, 0, 0) & DLGC_DEFPUSH)
+            return HW(i);               /* wie Windows: DLGC_DEFPUSHBUTTON,
+                                           auch eigene Klassen (ACME)    */
     return 0;
 }
 
@@ -239,7 +240,8 @@ BOOL API IsDialogMessage(HWND d, MSG FAR *m)
         if (k == 0x0D && !(code & DLGC_WANTALLKEYS)) {
             if (m->message == WM_KEYDOWN) {
                 struct wnd *fw = wptr(f);
-                if (fw && fw->cls == 1 && (fw->style & 0x0F) <= 1)
+                if (fw && ((fw->cls == 1 && (fw->style & 0x0F) <= 1) ||
+                           (code & DLGC_DEFPUSH)))
                     dlg_cmd(d, fw->id, f);
                 else {
                     HWND b = def_button(d);

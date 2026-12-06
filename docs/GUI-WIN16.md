@@ -1747,8 +1747,7 @@ bleibt nicht im Speicher. Titel in
 der Shell bis 40 Zeichen (vorher 23). In QEMU: Setup bis zum Ende,
 danach Shell mit der Gruppe „Microsoft Office“.
 
-Offen: Enter im Willkommensdialog, Symbol in den Setup-Meldungen (statt
-Ausrufezeichen ein Fenster).
+Offen: Symbol in den Setup-Meldungen (statt Ausrufezeichen ein Fenster).
 
 Office 4.2c/4.3 vom 386 mit 4 MB (05.12.2026, vom Nutzer gemeldet: zäh,
 dann „Objekt-ID 278: CustomAction-Objekt: Ungültiger DLL-Datenwert“; in
@@ -1767,6 +1766,23 @@ die GUI ist dort fast allein und kann ihre eigenen Segmente nicht
 auslagern – versucht und verworfen, s. CLAUDE.md „Auslagerung unter
 Last“). Auf dem 386 des Nutzers kam das Setup mit 4 MB bis zur
 CustomAction-Meldung, also weiter als in QEMU.
+
+Danach (06.12.2026, Excel-5-Setup selbst in 86Box auf dem 386DX/40 mit
+4 MB und AHA-154x, Wunsch des Nutzers „Probier es aus“): keine
+CustomAction-Meldung mehr; Seriennummer, Zielverzeichnis, „sucht nach
+bereits installierten Komponenten“ (dort ~8 Minuten), Installationsart,
+Lotus-Frage, Programmgruppe gehen durch. Enter in der Installationsart
+beendete das Setup (auch in QEMU): der Knopf „Standard“ ist ein eigenes
+Steuerelement des Setups (Klasse `sbutton`, Stil 1); unser Dialog suchte
+den Standardknopf nur unter BUTTONs und schickte ohne Fund IDOK. Jetzt wie
+Windows über WM_GETDLGCODE (DLGC_DEFPUSHBUTTON, auch beim Element mit dem
+Fokus; gui/dlg.c `def_button`). In QEMU mit 16 MB läuft das Setup damit
+bis „Windows neu starten“, C:\EXCEL hat 11 MB. Auf dem 386 mit 4 MB fehlt
+im Gruppendialog die Liste (LISTBOX nicht angelegt), beim Kopieren der
+ersten Datei kommt „Kein Speicher mehr vorhanden“ (GlobalAlloc 32 KB
+scheitert) – trotz 7,4 MB SWAPPER.DAT. Grund: die GUI ist fast allein, ihre
+Segmente werden nicht ausgelagert, und alle Win16-Codesegmente der Setup-
+DLLs bleiben geladen (Windows verwirft DISCARDABLE-Code und lädt ihn neu).
 
 ## LDT wächst nach Bedarf (05.12.2026)
 

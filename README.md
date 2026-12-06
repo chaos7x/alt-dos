@@ -492,7 +492,8 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   Wettläufe beim Auslagern unter Last
 - Win16: Fensterklassen sind wie unter Windows 3.1 lokal je Modul (das
   Office-4.3-Setup meldete sonst „CustomAction-Objekt: Ungültiger
-  DLL-Datenwert“)
+  DLL-Datenwert“); Enter in Dialogen nimmt wie Windows auch einen
+  Standardknopf aus einer eigenen Klasse (Installationsart im Setup)
 - Gerasterte Pinsel im 16-Farben-Betrieb wie der VGA-Treiber von Windows
   3.1: Pinselfarben außerhalb der 16 Grundfarben werden aus zwei Grundfarben
   im 4x4-Raster gemischt (Farbverläufe in Setup-Programmen ohne Streifen)
