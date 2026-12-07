@@ -430,6 +430,7 @@ static HWND dlg_from(WORD hinst, BYTE FAR *p, HWND owner, DWORD proc, DWORD para
     HMENU hm = 0;
     struct wnd *w;
     struct dlg *d;
+    DWORD vis = st & WS_VISIBLE;
     p += 13;
     mn = tstr(&p);                              /* Menue                 */
     cls = tstr(&p);                             /* Klasse                */
@@ -442,7 +443,21 @@ static HWND dlg_from(WORD hinst, BYTE FAR *p, HWND owner, DWORD proc, DWORD para
         p += 2;
         tstr(&p);
     }
-    {
+    if (st & WS_CHILD) {
+        /* Kind-Dialog (PowerPoint 4: Symbolleisten, Tipps): Stil und
+           Lage wie in der Vorlage, im Arbeitsbereich des Elternfensters,
+           Rahmen nur, wenn die Vorlage einen verlangt. Vorher wurde auch
+           er ein Popup mit Dialograhmen - PowerPoint hielt Arbeitsbereich
+           und Fenster fuer gleich gross und verkleinerte Leiste und
+           Halter im Wechsel, bis der Stapel ueberlief */
+        short b;
+        if (st & DS_MODALFRAME)
+            st |= WS_DLGFRAME;
+        b = (st & 0x00040000UL) ? 4 : (st & WS_DLGFRAME) ? 3 : (st & WS_BORDER) ? 1 : 0;
+        wx = cx + 2 * b;
+        wy = cy + 2 * b + ((st & WS_CAPTION) == WS_CAPTION ? CAPH : 0);
+        st &= ~(WS_VISIBLE | 0xFFFFUL);
+    } else {
         int cap = (st & WS_CAPTION) == WS_CAPTION;
         wx = cx + 6;
         wy = cy + 6 + (cap ? CAPH : 0) + (hm ? MENUH : 0);
@@ -498,6 +513,8 @@ static HWND dlg_from(WORD hinst, BYTE FAR *p, HWND owner, DWORD proc, DWORD para
         if (wptr(f) && (WORD)send_msg(f, WM_GETDLGCODE, 0, 0) & DLGC_HASSETSEL)
             send_msg(f, 0x0401, 0, MAKELONG(0, 0x7FFF));
     }
+    if (vis && wptr(h))                 /* wie Windows: WS_VISIBLE der   */
+        ShowWindow(h, 1);               /* Vorlage nach WM_INITDIALOG    */
     return h;
 }
 

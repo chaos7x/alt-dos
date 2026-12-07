@@ -3207,6 +3207,20 @@ unlesbare FAT 1), der Rest war schon gelöst oder passte nicht.
   kann DGROUP wachsen lassen – PowerPoint stürzte dann mit #GP ab, und
   der Fehler sah aus wie eine Folge der eigentlichen Änderung. Vor jeder
   Bewertung eines Laufs DGROUP in der Map prüfen (FDA0h).
+  Danach (07.12.2026, „Machen wir erst Office fertig … Danach das
+  Drucken“): Kind-Dialoge (dlg.c `dlg_from`) behalten Stil/Lage/Rahmen der
+  Vorlage statt Popup mit Dialograhmen – PowerPoints Leiste und Halter
+  schrumpften sonst gegenseitig in WM_SIZE, bis der Stapel des Programms in
+  seine Daten lief (das waren die „ungültigen Farben“ und CallWindowProc
+  mit 0); „#32770“ mit 30 Zusatzbytes, Fensterbytes bis 64 (`wxt` fern),
+  win_move ohne Änderung ohne Meldungen und WM_MOVE der Kinder relativ zum
+  Elternfenster, WM_NCCALCSIZE an Programmfenster, GWL_STYLE-Hälften,
+  EnumFonts mit Arial/Times New Roman/Courier New über den Ersatz
+  (`tt_alias`). PowerPoint bis zur leeren Präsentation. Geprüft QEMU
+  (PowerPoint, Excel, Word, Shell, W16TEST 89 OK), 86Box 386DX/40
+  (W16TEST). Offen: „Unzureichende Systemressourcen“ nach der leeren
+  Präsentation, leere AutoLayout-Auswahl – `docs/GUI-WIN16.md`. Danach
+  laut Nutzer: Drucken.
 
 - **MSCDEX in der DOS-Box** erledigt (17.11.2026, für 6.1 abgestimmt;
   in QEMU mit einer genisoimage-CD und einem Testprogramm geprüft – nur

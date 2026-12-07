@@ -540,6 +540,12 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   WM_NCACTIVATE, eigene DCs (CS_OWNDC), Regionen aus mehreren Rechtecken,
   SelectClipRgn mit Region, ScrollDC meldet den neu zu zeichnenden Bereich,
   SetWindowPos ordnet Kindfenster nach dem gewünschten Rang
+- Win16: PowerPoint 4 mit Symbolleisten und grauen 3D-Dialogen – Kind-
+  Dialoge behalten Stil und Rahmen der Vorlage, Dialoge haben 30 Zusatzbytes
+  (DLGWINDOWEXTRA), Fensterbytes bis 64, MoveWindow ohne Änderung schickt
+  keine Meldungen, WM_NCCALCSIZE an Programmfenster, Hälften von
+  GWL_STYLE per Get/SetWindowWord; Arial/Times New Roman/Courier New
+  erscheinen in der Schriftliste, wenn es sie über den Ersatz gibt
 - Win16: IsBadCodePtr nimmt auch ausgelagerte Codesegmente (Excel hielt sie
   sonst für Segmentnummern), GetFreeSpace zählt die Auslagerungsdatei mit,
   die Suche nach der Datenträgerbezeichnung (Attribut 08h) liefert die

@@ -337,17 +337,27 @@ short API EnumFonts(HDC h, LPCSTR face, DWORD proc, DWORD data)
         r = (short)call16((void FAR *)proc,
                           cur_task >= 0 ? wt[cur_task].hinst : 0, 7, ef_w);
     }
-    /* TrueType- und Type-1-Familien (gui/ttf.c, t1.c), jede einmal */
-    for (i = 0; (short)i < tt_nface() && r; i++) {
-        LPCSTR fam = tt_facename(i);
-        BYTE st = tt_facestyle(i), pf;
+    /* TrueType- und Type-1-Familien (gui/ttf.c, t1.c), jede einmal;
+       dahinter die Grundschriften, die nur ueber den Ersatz da sind */
+    for (i = 0; r; i++) {
+        LPCSTR fam;
+        BYTE st, pf;
         WORD k;
-        if (!fam[0] || (st & 0x40))             /* RemoveFontResource,  */
-            continue;                           /* Raster: Liste oben   */
-        for (k = 0; k < i; k++)
-            if (!fstricmp(tt_facename(k), fam))
-                break;
-        if (k < i || (face && fstricmp(face, fam)))
+        if ((short)i < tt_nface()) {
+            fam = tt_facename(i);
+            st = tt_facestyle(i);
+            if (!fam[0] || (st & 0x40))         /* RemoveFontResource,  */
+                continue;                       /* Raster: Liste oben   */
+            for (k = 0; k < i; k++)
+                if (!fstricmp(tt_facename(k), fam))
+                    break;
+            if (k < i)
+                continue;
+        } else if ((fam = tt_alias(i - tt_nface(), &st)) == 0)
+            break;
+        else if (!fam[0])
+            continue;
+        if (face && fstricmp(face, fam))
             continue;
         pf = (st & 0x20) ? 0x50 : (st & 0x10) ? 0x30 :
              (fstrstr_i(fam, "Times") || fstrstr_i(fam, "Roman")) ? 0x10 : 0x20;

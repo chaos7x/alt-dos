@@ -170,11 +170,33 @@ static void nc_calc(struct wnd *w, RECT FAR *r)
     if (r->right < r->left) r->right = r->left;
     if (r->bottom < r->top) r->bottom = r->top;
 }
+/* Arbeitsbereich neu: Fenster mit eigener Prozedur des Programms fragen
+   wie Windows per WM_NCCALCSIZE (Rechteck in Koordinaten des Eltern-
+   fensters), DefWindowProc rechnet nach dem Stil. PowerPoint 4 nimmt den
+   Rahmen seiner angedockten Symbolleisten so weg - ohne die Frage
+   schrumpften Leiste und Halter gegenseitig, bis der Stapel ueberlief */
+static RECT __far ncq;
 static void calc_client(struct wnd *w)
 {
-    w->cr = w->wr;
+    HWND h = HW(w - ww);
+    struct wnd *p;
+    short ox, oy;
     win_gen++;
-    nc_calc(w, &w->cr);
+    if (gui_code(SELOF((void FAR *)w->proc))) {
+        w->cr = w->wr;
+        nc_calc(w, &w->cr);
+        return;
+    }
+    p = (w->style & WS_CHILD) ? wptr(w->parent) : 0;
+    ox = p ? p->cr.left : 0;
+    oy = p ? p->cr.top : 0;
+    ncq = w->wr;
+    ncq.left -= ox; ncq.right -= ox; ncq.top -= oy; ncq.bottom -= oy;
+    send_msg(h, 0x0083, 0, (DWORD)(RECT FAR *)&ncq);
+    if ((w = wptr(h)) == 0)
+        return;
+    w->cr = ncq;
+    w->cr.left += ox; w->cr.right += ox; w->cr.top += oy; w->cr.bottom += oy;
 }
 
 static struct wnd *top_of(struct wnd *w)
@@ -779,7 +801,7 @@ static void children_move(struct wnd *p, short dx, short dy)
         if (!c->used || !(c->style & WS_CHILD) || c->parent != HW(p - ww))
             continue;
         c->wr.left += dx; c->wr.right += dx; c->wr.top += dy; c->wr.bottom += dy;
-        calc_client(c);
+        c->cr.left += dx; c->cr.right += dx; c->cr.top += dy; c->cr.bottom += dy;
         children_move(c, dx, dy);
     }
 }
@@ -789,7 +811,8 @@ static WORD size_kind;                  /* wParam von WM_SIZE        */
 static void win_move(struct wnd *w, short x, short y, short cx, short cy)
 {
     RECT old = w->wr;
-    short dx, dy;
+    short dx, dy, sz;
+    HWND h = HW(w - ww);
     struct wnd *p;
     win_gen++;                                  /* Lage/Sichtbarkeit: DCs neu */
     if ((w->style & WS_CHILD) && (p = wptr(w->parent)) != 0) {
@@ -798,6 +821,15 @@ static void win_move(struct wnd *w, short x, short y, short cx, short cy)
     }
     dx = x - w->wr.left;
     dy = y - w->wr.top;
+    /* wie SetWindowPos von Windows: gleiche Lage -> kein WM_MOVE, gleiche
+       Groesse -> kein WM_SIZE, beides gleich -> gar nichts. PowerPoint 4
+       ruft in WM_SIZE seiner Symbolleisten MoveWindow mit derselben Lage -
+       mit Meldungen wurde daraus eine Rekursion, bis der Stapel des
+       Programms in seine Daten lief */
+    if (!dx && !dy && cx == w->wr.right - w->wr.left && cy == w->wr.bottom - w->wr.top &&
+        !size_kind)
+        return;
+    sz = cx != w->wr.right - w->wr.left || cy != w->wr.bottom - w->wr.top || size_kind;
     rset(&w->wr, x, y, x + cx, y + cy);
     calc_client(w);
     children_move(w, dx, dy);
@@ -805,9 +837,14 @@ static void win_move(struct wnd *w, short x, short y, short cx, short cy)
         expose(&old);
         self_new(w);
     }
-    send_msg(HW(w - ww), WM_MOVE, 0, MAKELONG(w->cr.left, w->cr.top));
-    send_msg(HW(w - ww), WM_SIZE, size_kind,
-             MAKELONG(w->cr.right - w->cr.left, w->cr.bottom - w->cr.top));
+    if (dx || dy) {                     /* Kinder: Lage im Elternfenster */
+        p = (w->style & WS_CHILD) ? wptr(w->parent) : 0;
+        send_msg(HW(w - ww), WM_MOVE, 0, MAKELONG(w->cr.left - (p ? p->cr.left : 0),
+                                                  w->cr.top - (p ? p->cr.top : 0)));
+    }
+    if (sz && (w = wptr(h)) != 0)
+        send_msg(h, WM_SIZE, size_kind,
+                 MAKELONG(w->cr.right - w->cr.left, w->cr.bottom - w->cr.top));
 }
 
 /* Minimieren (st 1), Maximieren (2), Wiederherstellen (0). Oberste
@@ -2312,6 +2349,29 @@ static short find_class(LPCSTR nm, WORD hinst)
         }
     return f;
 }
+/* Fensterbytes (GetWindowWord/Long): 0..15 in w->extra, 16..63 fern
+   daneben (DGROUP voll). Windows gibt Dialogen 30 Bytes (DLGWINDOWEXTRA);
+   Programme, die "#32770" erweitern, legen ihre Daten dahinter - mit 0
+   gemeldeten Bytes ueberschrieb PowerPoint 4 DWL_DLGPROC und DWL_USER */
+#define WXN 64
+static BYTE __far wxt[NWND][WXN - 16];
+static BYTE FAR *wxb(struct wnd *w, short k)
+{
+    return k < 16 ? (BYTE FAR *)(w->extra + k) : &wxt[w - ww][k - 16];
+}
+static DWORD wx_get(struct wnd *w, short i, short n)
+{
+    DWORD v = 0;
+    while (n--)
+        v = (v << 8) | *wxb(w, i + n);
+    return v;
+}
+static void wx_set(struct wnd *w, short i, short n, DWORD v)
+{
+    short k;
+    for (k = 0; k < n; k++, v >>= 8)
+        *wxb(w, i + k) = (BYTE)v;
+}
 
 static struct { DWORD param; WORD hinst, hmenu, parent; short cy, cx, y, x; DWORD style;
                 LPCSTR name, cls; DWORD exstyle; } cs;
@@ -2336,6 +2396,7 @@ HWND API CreateWindowEx(DWORD ex, LPCSTR cname, LPCSTR title, DWORD style,
         return 0;
     w = &ww[i];
     fmemset((void FAR *)w, 0, sizeof(*w));
+    fmemset(wxt[i], 0, WXN - 16);
     h = HW(i);
     w->used = 1;
     w->cls = c + 1;
@@ -2380,7 +2441,8 @@ HWND API CreateWindowEx(DWORD ex, LPCSTR cname, LPCSTR title, DWORD style,
     if (p && !(style & WS_CHILD) && p->task >= 0 && w->task < 0)
         w->task = p->task;
     rset(&w->wr, x, y, x + cx, y + cy);
-    calc_client(w);
+    w->cr = w->wr;                      /* WM_NCCALCSIZE erst nach      */
+    nc_calc(w, &w->cr);                 /* WM_NCCREATE (wie Windows)    */
     cs.param = (DWORD)param; cs.hinst = hinst; cs.parent = parent;
     cs.hmenu = (style & WS_CHILD) ? menu : w->menu;   /* wie Windows: das geladene Klassenmenue */
     cs.cy = cy; cs.cx = cx; cs.style = style;
@@ -2389,6 +2451,11 @@ HWND API CreateWindowEx(DWORD ex, LPCSTR cname, LPCSTR title, DWORD style,
     if (!send_msg(h, WM_NCCREATE, 0, (DWORD)(void FAR *)&cs) && !w->internal) {
         /* DefWindowProc liefert 1 - 0 heisst abbrechen */
     }
+    if ((w = wptr(h)) == 0)
+        return 0;
+    calc_client(w);
+    if ((w = wptr(h)) == 0)
+        return 0;
     if (send_msg(h, WM_CREATE, 0, (DWORD)(void FAR *)&cs) == -1) {
         glogs("WM_CREATE meldet Fehler: ", w->title);
         glogs("  Klasse ", cl[w->cls - 1].name);
@@ -3815,7 +3882,11 @@ WORD API GetWindowWord(HWND h, short i)
     if (i == -6) return w->hinst;               /* GWW_HINSTANCE        */
     if (i == -8) return GetParent(h);
     if (i == -12) return w->id;                 /* GWW_ID               */
-    if (i >= 0 && i < 15) return *(WORD *)(w->extra + i);
+    if (i == -16 || i == -14)                   /* Haelften von GWL_STYLE */
+        return i == -16 ? LOWORD(w->style) : HIWORD(w->style);
+    if (i == -20 || i == -18)                   /* ... GWL_EXSTYLE      */
+        return i == -20 ? LOWORD(w->exstyle) : HIWORD(w->exstyle);
+    if (i >= 0 && i <= WXN - 2) return (WORD)wx_get(w, i, 2);
     return 0;
 }
 WORD API SetWindowWord(HWND h, short i, WORD v)
@@ -3828,9 +3899,21 @@ WORD API SetWindowWord(HWND h, short i, WORD v)
         return o;                               /* eigenes Segment        */
     }
     if (w && i == -12) { o = w->id; w->id = v; return o; }
-    if (!w || i < 0 || i >= 15) return 0;
-    o = *(WORD *)(w->extra + i);
-    *(WORD *)(w->extra + i) = v;
+    /* Haelften von GWL_STYLE/GWL_EXSTYLE: Programme fuer Windows 3.0
+       setzen oft nur das hohe Wort (GWL_STYLE + 2) */
+    if (w && (i == -16 || i == -14)) {
+        o = i == -16 ? LOWORD(w->style) : HIWORD(w->style);
+        w->style = i == -16 ? MAKELONG(v, HIWORD(w->style)) : MAKELONG(LOWORD(w->style), v);
+        return o;
+    }
+    if (w && (i == -20 || i == -18)) {
+        o = i == -20 ? LOWORD(w->exstyle) : HIWORD(w->exstyle);
+        w->exstyle = i == -20 ? MAKELONG(v, HIWORD(w->exstyle)) : MAKELONG(LOWORD(w->exstyle), v);
+        return o;
+    }
+    if (!w || i < 0 || i > WXN - 2) return 0;
+    o = (WORD)wx_get(w, i, 2);
+    wx_set(w, i, 2, v);
     return o;
 }
 LONG API GetWindowLong(HWND h, short i)
@@ -3845,7 +3928,7 @@ LONG API GetWindowLong(HWND h, short i)
         if (dlg_dwlproc(h, 0, &v))
             return (LONG)v;
     }
-    if (i >= 0 && i < 13) return *(LONG *)(w->extra + i);
+    if (i >= 0 && i <= WXN - 4) return (LONG)wx_get(w, i, 4);
     return 0;
 }
 LONG API SetWindowLong(HWND h, short i, LONG v)
@@ -3855,12 +3938,13 @@ LONG API SetWindowLong(HWND h, short i, LONG v)
     if (!w) return 0;
     if (i == -4) { o = (LONG)w->proc; w->proc = (WNDPROC)v; return o; }
     if (i == -16) { o = w->style; w->style = v; return o; }
+    if (i == -20) { o = w->exstyle; w->exstyle = v; return o; }
     if (i == 4) {                               /* DWL_DLGPROC          */
         DWORD q = (DWORD)v;
         if (dlg_dwlproc(h, 1, &q))
             return (LONG)q;
     }
-    if (i >= 0 && i < 13) { o = *(LONG *)(w->extra + i); *(LONG *)(w->extra + i) = v; return o; }
+    if (i >= 0 && i <= WXN - 4) { o = (LONG)wx_get(w, i, 4); wx_set(w, i, 4, (DWORD)v); return o; }
     return 0;
 }
 WORD API GetClassWord(HWND h, short i)
@@ -4251,7 +4335,7 @@ void user_init(void)
     cl[4].used = 1; cl[4].internal = 1; fstrncpy(cl[4].name, "Edit", 24);
     cl[4].proc = edit_proc;
     cl[5].used = 1; cl[5].internal = 1; fstrncpy(cl[5].name, "#32770", 24);
-    cl[5].proc = dlg_proc;
+    cl[5].proc = dlg_proc; cl[5].cbwnd = 30;    /* DLGWINDOWEXTRA        */
     cl[6].used = 1; cl[6].internal = 1; fstrncpy(cl[6].name, "ListBox", 24);
     cl[6].proc = listbox_proc;
     cl[7].used = 1; cl[7].internal = 1; fstrncpy(cl[7].name, "MDIClient", 24);

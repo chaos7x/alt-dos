@@ -835,6 +835,26 @@ int tt_find(LPCSTR fam, BYTE style)
     return -1;
 }
 
+/* Grundschriften von Windows 3.1, die EnumFonts auch dann meldet, wenn
+   sie nur ueber den Ersatz da sind (PowerPoint 4 sucht Arial/Times New
+   Roman unter den aufgezaehlten Familien; ohne sie nahm es "System" und
+   meldete "Unzureichende Systemressourcen"). k-ter Name, "" = nicht
+   noetig (echt vorhanden oder kein Ersatz), 0 = Ende */
+static const char __far ta_tab[] = "Arial\0Times New Roman\0Courier New\0", ta_none[] = "";
+LPCSTR tt_alias(int k, BYTE FAR *st)
+{
+    const char __far *t = ta_tab;
+    int i;
+    while (k-- > 0 && *t)
+        t = ts_skip(t);
+    if (!*t)
+        return 0;
+    if (tt_find1(t, 0) >= 0 || (i = tt_find(t, 0)) < 0)
+        return ta_none;
+    *st = tt_facestyle(i);
+    return t;
+}
+
 /* Gesicht zu Familie und Wunschstil: genau passender Stil zuerst */
 static int tt_find1(LPCSTR fam, BYTE style)
 {

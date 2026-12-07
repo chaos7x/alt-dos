@@ -2195,6 +2195,45 @@ Noch kommen einige ungültige Farben an (Text: C690xxxx), dazu Aufrufe von
 CallWindowProc mit Prozedur 0 am Symbolleisten-Dialog. Die Eigenschaften
 (SetProp/GetProp) und DWL_USER arbeiten dabei richtig.
 
+Danach (07.12.2026, „Machen wir erst Office fertig“): **Kind-Dialoge.** Die
+Symbolleisten sind Dialoge mit WS_CHILD ohne Rahmen; `dlg_from` (dlg.c)
+legte jeden Dialog als Popup mit Dialograhmen an. PowerPoint passt den
+Halter einer Leiste an den Arbeitsbereich des Dialogs an und den Dialog an
+den Halter – mit 3 Punkten Rahmen je Seite schrumpften beide in WM_SIZE
+immer weiter, bis der Stapel des Programms in seine Daten lief (daher die
+„ungültigen Farben“ und CallWindowProc mit 0: Atome und Farben in seinem
+DS waren überschrieben). Jetzt behalten Kind-Dialoge Stil und Lage der
+Vorlage im Elternfenster, Rahmen nur, wenn die Vorlage ihn verlangt
+(DS_MODALFRAME, WS_DLGFRAME, WS_BORDER, WS_THICKFRAME); WS_VISIBLE der
+Vorlage zeigt den Dialog nach WM_INITDIALOG wie Windows. Dazu, wie Windows:
+- Klasse „#32770“ mit 30 Zusatzbytes (DLGWINDOWEXTRA); Fensterbytes bis
+  64 (16 wie bisher im Fenster, der Rest fern daneben – DGROUP ist voll).
+- MoveWindow/SetWindowPos: ohne Änderung keine Meldungen, WM_MOVE nur bei
+  neuer Lage (bei Kindern in Koordinaten des Elternfensters statt des
+  Bildschirms), WM_SIZE nur bei neuer Größe.
+- Arbeitsbereich über WM_NCCALCSIZE an Fenster mit Prozedur des Programms
+  (nach WM_NCCREATE); beim Verschieben des Elternfensters rücken die
+  Arbeitsbereiche der Kinder nur mit.
+- Get/SetWindowWord für die Hälften von GWL_STYLE/GWL_EXSTYLE (-16/-14,
+  -20/-18), SetWindowLong(GWL_EXSTYLE).
+- EnumFonts/EnumFontFamilies melden Arial, Times New Roman und Courier New,
+  wenn es sie nur über den Ersatz gibt (ttf.c `tt_alias`) – PowerPoint nahm
+  sonst „System“ für den Folientext (auch Word zeigt jetzt Times New Roman).
+
+Ergebnis: Symbolleisten mit Schaltflächen, graue Dialoge mit Beschrif-
+tungen, Startdialog, „Neue Folie“, leere Präsentation mit Platzhaltern und
+Text. Geprüft QEMU 8 MB (PowerPoint, Excel, Word, Shell), 4 MB (W16TEST 89
+OK), 86Box 386DX/40 4 MB (W16TEST).
+
+Weiter offen: nach dem Öffnen der leeren Präsentation meldet PowerPoint
+„Unzureichende Systemressourcen. Einige Elemente wurden nicht korrekt
+gezeichnet“ (Ursache noch unbekannt – kein GDI-Aufruf meldet einen Fehler;
+GetFreeSystemResources liefert 80); die AutoLayout-Auswahl in „Neue Folie“
+bleibt leer; Texte im Tipps-Dialog und im Startdialog sind etwas zu breit
+für ihre Felder (unsere Dialogschrift); unter einem geschlossenen Dialog
+bleibt im Präsentationsfenster ein Rest stehen; das Schriftfeld der
+Symbolleiste ist leer.
+
 Ursprünglicher Befund: PowerPoint unterklasst die
 Steuerelemente seiner Dialoge für einen 3D-Look (Eigenschaften über
 SetProp, Prozeduren über SetWindowLong) und zeichnet sie selbst. Dabei
