@@ -240,6 +240,7 @@ short API GetDeviceCaps(HDC h, short i);
 int  gdi_mode(WORD bits, WORD w, WORD h);     /* Anzeige wechseln (4/8/16 Bit) */
 void gdi_done(void);
 void gdi_flush(void);                            /* Schatten -> Karte  */
+void gdi_dsflush(void);                          /* DIB-Abschnitte: Bitmap -> Bits */
 void gdi_cursor(short x, short y);
 void gdi_setshape(WORD sel);            /* Zeigerform (cursor.c), 0 = keiner */
 WORD cursor_sys(int i);                 /* eingebaute Form (IDC_* der Reihe nach) */

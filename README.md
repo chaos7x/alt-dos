@@ -534,6 +534,8 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   (RegQueryValueEx & Co.), MapSL/MapLS, __0040H mit laufendem Takt
 - Win16-Registeraufrufe: keybd_event/mouse_event (Eingaben einspeisen),
   SwitchStackTo/SwitchStackBack, HandleParamError, NetBIOSCall
+- Win16-GDI: GetDCState/SetDCState, CreateDIBSection (DIB-Abschnitte bis
+  64 KB, 1/4/8/24 Bit), GetDIBits
 - Win16: IsBadCodePtr nimmt auch ausgelagerte Codesegmente (Excel hielt sie
   sonst für Segmentnummern), GetFreeSpace zählt die Auslagerungsdatei mit,
   die Suche nach der Datenträgerbezeichnung (Attribut 08h) liefert die

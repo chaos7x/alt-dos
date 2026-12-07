@@ -622,6 +622,7 @@ short API GetModuleUsage(WORD h)
 WORD API GetCurrentTask(void) { return cur_task + 1; }
 BOOL API Yield(void)
 {
+    gdi_dsflush();
     task_yield_to_main();
     return 0;
 }

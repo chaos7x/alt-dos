@@ -107,6 +107,9 @@ LPSTR WINAPI inet_ntoa(DWORD);
 int   WINAPI gethostname(LPSTR, int);
 void FAR * WINAPI getservbyname(LPCSTR, LPCSTR);
 UINT  WINAPI htons(UINT);
+HBITMAP WINAPI CreateDIBSection(HDC, void FAR *, UINT, DWORD FAR *, UINT, DWORD);
+HDC   WINAPI GetDCState(HDC);
+void  WINAPI SetDCState(HDC, HDC);
 
 /* Register-Schnittstellen (Windows): Werte in AX, BX, CX, DX */
 #pragma aux regcall "^" __parm [__ax] [__bx] [__cx] [__dx] __value [__ax] __modify []
@@ -451,6 +454,93 @@ static void t_sock(void)
 
 /* Metadatei: Rechteck, Linie, Text aufzeichnen, dann abspielen */
 static HANDLE mf;
+/* GetDCState/SetDCState, CreateDIBSection, GetDIBits */
+static struct { BITMAPINFOHEADER h; RGBQUAD c[4]; } dbi;
+static void t_dib(void)
+{
+    HDC m = CreateCompatibleDC(0), st, m2;
+    HBITMAP hb, ob, b2, ob2;
+    DWORD bp = 0, org;
+    BYTE FAR *bits;
+    HBRUSH k;
+    MSG msg;
+    BITMAP bmo;
+    static struct { BITMAPINFOHEADER h; RGBQUAD c[256]; } gi;
+    static BYTE row[64];
+    int x, y, ok;
+    /* DC-Zustand */
+    SetTextColor(m, RGB(255, 0, 0));
+    SetWindowOrg(m, 5, 7);
+    st = GetDCState(m);
+    res(st != 0, "GetDCState");
+    SetTextColor(m, 0);
+    SetWindowOrg(m, 0, 0);
+    SetDCState(m, st);
+    org = GetWindowOrg(m);
+    res(GetTextColor(m) == RGB(255, 0, 0) && LOWORD(org) == 5 && HIWORD(org) == 7,
+        "SetDCState (Farbe, Ursprung)");
+    res(GetTextColor(st) == RGB(255, 0, 0), "GetDCState (Kopie)");
+    DeleteDC(st);
+    SetWindowOrg(m, 0, 0);
+    /* DIB-Abschnitt 32x16x8, Farben schwarz, rot, eine Mischfarbe */
+    dbi.h.biSize = sizeof(BITMAPINFOHEADER);
+    dbi.h.biWidth = 32;
+    dbi.h.biHeight = 16;
+    dbi.h.biPlanes = 1;
+    dbi.h.biBitCount = 8;
+    dbi.h.biClrUsed = 3;
+    dbi.c[1].rgbRed = 255;
+    dbi.c[2].rgbRed = 37; dbi.c[2].rgbGreen = 91; dbi.c[2].rgbBlue = 140;
+    hb = CreateDIBSection(m, &dbi, 0, &bp, 0, 0);
+    res(hb != 0 && bp != 0, "CreateDIBSection");
+    if (!hb || !bp)
+        return;
+    bits = (BYTE FAR *)bp;
+    for (y = 0; y < 16; y++)
+        for (x = 0; x < 32; x++)
+            bits[y * 32 + x] = (BYTE)(x < 16 ? 2 : 1);
+    ob = SelectObject(m, hb);
+    /* Zeile 0 der Bits ist die unterste */
+    res(GetPixel(m, 20, 15) == RGB(255, 0, 0), "DIB-Abschnitt: Bits -> Bitmap");
+    k = SelectObject(m, GetStockObject(BLACK_BRUSH));
+    PatBlt(m, 0, 0, 8, 4, PATCOPY);             /* oben links schwarz */
+    SelectObject(m, k);
+    PeekMessage(&msg, 0, 0, 0, PM_NOREMOVE);    /* Abgleich           */
+    ok = bits[15 * 32 + 0] == 0 && bits[15 * 32 + 7] == 0 && bits[12 * 32 + 7] == 0;
+    res(ok, "DIB-Abschnitt: Gezeichnetes in den Bits");
+    ok = bits[11 * 32 + 0] == 2 && bits[15 * 32 + 8] == 2 && bits[0] == 2 &&
+         bits[15 * 32 + 20] == 1;
+    res(ok, "DIB-Abschnitt: Mischfarbe unveraendert");
+    /* Programm schreibt, BitBlt holt es */
+    bits[0 * 32 + 3] = 1;
+    m2 = CreateCompatibleDC(0);
+    b2 = CreateCompatibleBitmap(m, 32, 16);
+    ob2 = SelectObject(m2, b2);
+    BitBlt(m2, 0, 0, 32, 16, m, 0, 0, SRCCOPY);
+    res(GetPixel(m2, 3, 15) == RGB(255, 0, 0), "DIB-Abschnitt: BitBlt liest Bits");
+    GetObject(hb, sizeof bmo, &bmo);
+    res((DWORD)bmo.bmBits == bp, "GetObject bmBits");
+    /* GetDIBits: Kopf und 24 Bit */
+    gi.h.biSize = sizeof(BITMAPINFOHEADER);
+    gi.h.biBitCount = 0;
+    res(GetDIBits(m2, b2, 0, 16, 0, (BITMAPINFO FAR *)&gi, 0) != 0 &&
+        gi.h.biWidth == 32 && gi.h.biHeight == 16 && gi.h.biBitCount != 0,
+        "GetDIBits (Kopf)");
+    SelectObject(m2, ob2);
+    gi.h.biBitCount = 24;
+    gi.h.biCompression = 0;
+    ok = GetDIBits(m2, b2, 0, 1, row, (BITMAPINFO FAR *)&gi, 0) == 1;
+    /* unterste Zeile (DIB-Zeile 0): Punkt 3 und 20 rot (BGR) */
+    res(ok && row[9] == 0 && row[11] == 255 && row[60] == 0 && row[62] == 255,
+        "GetDIBits (24 Bit)");
+    hex("Punkt 3 BGR", ((DWORD)row[9] << 16) | ((DWORD)row[10] << 8) | row[11]);
+    DeleteDC(m2);
+    DeleteObject(b2);
+    SelectObject(m, ob);
+    DeleteDC(m);
+    res(DeleteObject(hb), "DeleteObject(DIB-Abschnitt)");
+}
+
 static void t_meta(void)
 {
     HDC m = CreateMetaFile(0);
@@ -594,6 +684,7 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     t_misc();
     t_sock();
     t_stack();
+    t_dib();
     wc.style = CS_HREDRAW | CS_VREDRAW;
     wc.lpfnWndProc = WndProc;
     wc.cbClsExtra = wc.cbWndExtra = 0;

@@ -3164,6 +3164,16 @@ unlesbare FAT 1), der Rest war schon gelöst oder passte nicht.
   FloodFill behoben (füllte Zeilen bis zur Notbremse neu – auf dem 386 2
   min). W16TEST 77 OK in QEMU und 86Box 386DX/40. Lehre: in 86Box
   „hängende“ Tests erst mit Zeitstempeln messen – oft nur langsam.
+  Danach (07.12.2026, Wunsch des Nutzers): GetDCState/SetDCState,
+  GetDIBits und CreateDIBSection in gdi.c – DIB-Abschnitt = eigenes
+  Segment im DIB-Format neben einer Bitmap, Abgleich Bits -> Bitmap vor
+  dem Zeichnen/BitBlt (`tgt`, `blt`-Hülle mit `blt_src`), zurück bei
+  GetMessage/PeekMessage/Yield/GetDIBits (`gdi_dsflush`), nur geänderte
+  Punkte. W16TEST 89 OK in QEMU und 86Box 386DX/40. Lehre: drei
+  Meldungstexte in gdi.c (Texte in DGROUP) ließen Excel 5 mit #GP an
+  wechselnden Stellen enden – DGROUP von GUI.EXE hat keinen Spielraum;
+  neue Texte in gdi.c/user.c/krnl.c fern (`__far`, `glogfn`), DGROUP in
+  der Map (FDC0h) vor und nach jeder Änderung vergleichen.
 
 - **MSCDEX in der DOS-Box** erledigt (17.11.2026, für 6.1 abgestimmt;
   in QEMU mit einer genisoimage-CD und einem Testprogramm geprüft – nur

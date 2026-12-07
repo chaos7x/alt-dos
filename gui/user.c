@@ -3222,6 +3222,7 @@ LONG API CallWindowProc(WNDPROC p, HWND h, WORD m, WORD wp, DWORD lp)
 #define GN_PROCSEL_ 0x0002u             /* = GN_PROCSEL (guiproto.h)     */
 BOOL API GetMessage(MSG FAR *m, HWND h, WORD lo, WORD hi)
 {
+    gdi_dsflush();                      /* DIB-Abschnitte abgleichen     */
     for (;;) {
         BOOL r = user_get_msg(m, h, lo, hi, 1, 1);
         struct wnd *w;
@@ -3235,7 +3236,9 @@ BOOL API GetMessage(MSG FAR *m, HWND h, WORD lo, WORD hi)
 }
 BOOL API PeekMessage(MSG FAR *m, HWND h, WORD lo, WORD hi, WORD rem)
 {
-    BOOL r = user_get_msg(m, h, lo, hi, rem & 1, 0);
+    BOOL r;
+    gdi_dsflush();
+    r = user_get_msg(m, h, lo, hi, rem & 1, 0);
     if (!r && w16_trace && tr_pos && (tr_ring[(tr_pos - 1) & 127] & 0x7FFF) == TR_ID(2, 0x6D))
         tr_pos--;               /* Spur: Leerlauf ohne Nachricht weglassen */
     if (!r && cur_task >= 0 && m->message != WM_QUIT) {

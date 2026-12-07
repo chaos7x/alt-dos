@@ -1371,7 +1371,7 @@ auch mit 4 MB):
   Paletten (merken nur), StretchDIBits, SetDIBits, GetClipBox,
   ...Ex-Fassungen, Regionen als Hülle, Metadateien als Speicherblock,
   StartDoc meldet Fehler (kein Drucker). GetDIBits, timeSetEvent, Arc
-  fehlen noch (melden Fehler bzw. zeichnen nichts).
+  fehlten damals noch (inzwischen alle drei da).
 
 Stand danach: Excel startet, lädt alle DLLs ohne fehlenden Import, legt
 seine Fenster an und zeigte den eigenen Dialog „Eine der Objektbibliotheken
@@ -2016,8 +2016,8 @@ waren 965 von 1213 Ordinalzahlen umgesetzt.
 
 Nicht gebaut (auch bei Wine nur „stub“ oder in GUI.EXE nicht sinnvoll):
 die Gerätetreiber-Hilfen von GDI (DM*, Engine*, Spooler-Interna), interne
-Haken von KERNEL/USER (SetTaskSwitchProc, WinOldAp*, BEAR*, …),
-GetDCState/SetDCState und CreateDIBSection.
+Haken von KERNEL/USER (SetTaskSwitchProc, WinOldAp*, BEAR*, …).
+GetDCState/SetDCState und CreateDIBSection kamen danach (s. unten).
 
 ### Registeraufrufe (07.12.2026, Wunsch des Nutzers)
 
@@ -2058,7 +2058,50 @@ W16TEST prüft Taste/Maus (Nachrichten am eigenen Fenster, Position),
 SwitchStackTo/Back (SS, Rahmen auf dem neuen Stapel, Lokale danach) und
 NetBIOSCall: QEMU 4 MB und 86Box 386DX/40 4 MB AHA-154x je 77 OK, Excel 5
 weiter bis zur Mappe. Stand danach: von 1213
-Ordinalzahlen fehlen noch 86, alle aus dieser Liste.
+Ordinalzahlen fehlen noch 86, alle aus dieser Liste (nach dem folgenden
+Abschnitt 83).
+
+### DC-Zustand und DIB-Abschnitte (07.12.2026, Wunsch des Nutzers)
+
+In `gui/gdi.c`:
+- **GetDCState** (GDI.179): neuer DC (dc_get) mit einer Kopie des Zustands
+  (Ursprung, Abbildung, Clipping, Objekte, Farben); freigeben mit DeleteDC.
+  **SetDCState** (GDI.180): Zustand von src nach dst wie RestoreDC ohne
+  Stapel – Fenster, Art (Speicher-DC, Neuzeichnen) und gewählte Bitmap von
+  dst bleiben, Ursprung/Clip rechnet dptr neu.
+- **GetDIBits** (GDI.441, vorher leer): Bitmap -> DIB mit 1/4/8/24 Bit,
+  Kopf allein bei bits = 0 (Bitzahl 0 = Format der Bitmap), Farbtabelle
+  schwarz/weiß, die 16 Grundfarben bzw. die Palette, Zeilen von unten
+  (negative Höhe: von oben), DIB_PAL_COLORS = Nummern.
+- **CreateDIBSection** (GDI.489, Windows 95/WinG): 1/4/8/24 Bit, BI_RGB,
+  auch mit negativer Höhe, bis 64 KB (Kopf + Farbtabelle + Bits in einem
+  eigenen Segment, Zeiger seg:off zurück, auch in GetObject als bmBits),
+  höchstens 8 zugleich; Dateiabbildung (section) nicht. Unsere Bitmaps
+  liegen im Format des Bildschirms (Ebenen bzw. Nummern), daher eine
+  Bitmap daneben und Abgleich an festen Stellen: vor dem Zeichnen in die
+  Bitmap (`tgt`) und vor jedem BitBlt/StretchBlt aus ihr Bits -> Bitmap
+  (`ds_in`, nur solange die Bitmap nicht neuer ist); gezeichnet = Bitmap
+  neuer, zurück bei GetMessage, PeekMessage, Yield und GetDIBits
+  (`gdi_dsflush`). Zurück wird nur geschrieben, wo der Punkt nicht mehr zu
+  seinem DIB-Wert passt – Farben, die die 16 Grundfarben nicht haben,
+  bleiben bytegleich, Gezeichnetes bekommt die nächste Farbe der Tabelle.
+  Grenze wie GdiFlush bei Win32: Gezeichnetes sieht das Programm erst nach
+  dem Abgleich; schreibt es zwischen zwei Zeichenaufrufen ohne
+  Nachrichtenabfrage in die Bits, gilt das bis zum Abgleich nicht.
+
+W16TEST prüft Zustand kopieren/übertragen, DIB-Abschnitt (Bits -> Bitmap,
+Gezeichnetes in den Bits, Mischfarbe unverändert, BitBlt liest danach
+geschriebene Bits, bmBits, Freigabe) und GetDIBits (Kopf, 24 Bit): QEMU
+4 MB 89 OK, 86Box 386DX/40 4 MB AHA-154x 89 OK.
+
+Lehre: der erste Bau ließ Excel 5 mit #GP an wechselnden Stellen enden,
+obwohl Excel keine der neuen Funktionen rief – die drei Meldungstexte in
+gdi.c (Modell medium: Texte in DGROUP) hatten DGROUP von GUI.EXE um
+144 Byte wachsen lassen. Die Texte liegen jetzt fern (`glogfn`), DGROUP
+ist wieder bei FDC0h; Excel danach zweimal bis zur Mappe. Neue Texte in
+gdi.c/user.c/krnl.c immer `__far` anlegen. Dazu: GetDIBits schreibt bei
+einer reinen Kopfabfrage (bits = 0, Bitzahl 0) keine Farbtabelle (wie
+Windows – der Puffer hat oft nur Platz für den Kopf).
 
 Test `\DEMO\W16TEST.EXE` erweitert (geprüft QEMU 4 MB mit RTL8139 und
 Echo-Dienst auf dem Rechner: 71 OK; 86Box 386DX/40 4 MB AHA-154x ohne
