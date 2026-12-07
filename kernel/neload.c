@@ -77,6 +77,8 @@ struct neseg {
     unsigned short size;                /* Bytes - 1 (Grenze)            */
     unsigned char  acc;
     unsigned char  inst;                /* Instanzdaten: Kopie je Task    */
+    unsigned char  sa;                  /* pg = lineare Seite im Programm-
+                                           bereich (DLL, dll_move)       */
 };
 struct nemod {
     char           name[9];
@@ -375,7 +377,10 @@ static void mod_free(int m)
     unsigned k;
     for (k = 0; k < p->nseg; k++) {
         if (p->seg[k].pg) {
-            mem_free(p->seg[k].pg, p->seg[k].pages);
+            if (p->seg[k].sa)
+                sa_free(p->seg[k].pg);
+            else
+                mem_free(p->seg[k].pg, p->seg[k].pages);
             image_units -= p->seg[k].pages;
         }
         if (p->seg[k].idx)
@@ -392,8 +397,8 @@ unsigned long __far ne_pages(void)
     for (m = 0; ne_sel && m < NEMOD; m++)
         if (M(m)->used)
             for (k = 0; k < M(m)->nseg; k++)
-                if (M(m)->seg[k].pg)
-                    n += M(m)->seg[k].pages;
+                if (M(m)->seg[k].pg && !M(m)->seg[k].sa)
+                    n += M(m)->seg[k].pages;    /* Programmbereich: dort */
     return n;
 }
 
@@ -441,6 +446,29 @@ static void exe_move(int t, struct neseg *g)
     g->pg = 0;
 }
 
+/* fertig geladenes, gemeinsames DLL-Segment in den Programmbereich: alle
+   Tasks sehen dieselbe lineare Adresse (das Verzeichnis ab 1 GB teilen
+   sie), Seiten einzeln und auslagerbar; geht das nicht, bleibt es am
+   Stueck. Vorlagen der Instanzdaten bleiben (inst_copy liest physisch) */
+static void dll_move(struct neseg __far *g)
+{
+    unsigned long lp, n = (unsigned long)g->size + 1;
+    unsigned h;
+    if (!g->pg || g->inst || g->sa || !(lp = sa_new(g->pages, 0)))
+        return;
+    scratch_map(PG_LIN(g->pg), g->pages * MEM_PAGE - 1);
+    h = n > 0x8000UL ? 0x8000U : (unsigned)n;
+    if (sa_fill(lp, 0, SCRATCH, 0, h) ||
+        (n > h && (scratch_map(PG_LIN(g->pg), g->pages * MEM_PAGE - 1),
+                   sa_fill(lp, h, SCRATCH, h, (unsigned)(n - h))))) {
+        sa_free(lp);
+        return;
+    }
+    mem_free(g->pg, g->pages);
+    g->pg = lp;
+    g->sa = 1;
+}
+
 /* Instanzkopie eines Segments fuer Task t (Vorlage = Segment der DLL) */
 static int inst_copy(int t, struct neseg __far *g)
 {
@@ -473,7 +501,10 @@ static int attach(int t, int m)
         if (p->seg[k].inst) {
             if (inst_copy(t, &p->seg[k]))
                 return -1;
-        } else
+        } else if (p->seg[k].sa)
+            sa_desc(LDT(t, p->seg[k].idx), p->seg[k].pg, p->seg[k].size,
+                    p->seg[k].acc, D_ALIAS);
+        else
             desc_put(t, p->seg[k].idx, PG_LIN(p->seg[k].pg), p->seg[k].size,
                      p->seg[k].acc, 1);
     for (k = 0; k < p->ndep; k++)
@@ -788,6 +819,7 @@ static int ne_do(int t, int drive, const char *path, int m, struct ne_start *st)
         len = t16(o + 2);
         mn = t16(o + 6);
         g.acc = (t16(o + 4) & 1) ? ACC_UDATA : ACC_UCODE;
+        g.sa = 0;
         g.inst = (unsigned char)(m >= 0 && (fl & NEF_MULTI) && (t16(o + 4) & 1) &&
                                  (k + 1 == auto_s || !(t16(o + 4) & NESF_SHARE)));
         sz = mn ? mn : 0x10000UL;
@@ -878,6 +910,8 @@ static int ne_do(int t, int drive, const char *path, int m, struct ne_start *st)
         for (i = 0; path[i] && i < sizeof(M(m)->path) - 1; i++)
             M(m)->path[i] = path[i];
         M(m)->path[i] = 0;
+        for (k = 0; k < ns; k++)        /* in den Programmbereich         */
+            dll_move(&M(m)->seg[k]);
     } else {                                    /* EXE: Task einrichten  */
         unsigned cs = H16(c, NE_CS), ss = H16(c, NE_SS), sp = H16(c, NE_SP);
         if (cs == 0 || cs > ns || ss > ns || auto_s > ns)
@@ -1449,6 +1483,11 @@ unsigned __far ne_segctl(int t, unsigned op, unsigned a, unsigned b)
         return 0;
     case SEG_ABSENT:
         d->access &= 0x7F;
+        return 0;
+    case SEG_DISCARD:
+        if ((d->access & 0x18) != 0x18 || !sa_is(d))
+            return FAPI_ERROR;
+        sa_discard(sa_lp(d));
         return 0;
     case SEG_REALLOC:
         if ((d->access & 0x18) != 0x10)

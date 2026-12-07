@@ -3113,9 +3113,30 @@ unlesbare FAT 1), der Rest war schon gelöst oder passte nicht.
   zu viel). Geprüft QEMU 4 MB: Excel bis zur Mappe in 12 statt 18 s, Word
   bis „Tips und Tricks“ und Menü Extras; 86Box 386DX/40 4 MB AHA-154x: Excel
   bis zur leeren Mappe.
-  Offen: DLL-Segmente des Kernel-NE-Laders in den Bereich (klein, die
-  Win16-Segmente liegen schon dort); Code verwerfen statt auslagern (wie
-  Windows DISCARDABLE – heute geht kalter Code in die Auslagerungsdatei).
+  Danach (07.12.2026, „Ok. Mach beides“): (1) Code verwerfen wie Windows
+  DISCARDABLE – die GUI meldet fertig geladene Codesegmente mit NE-Flag
+  1000h aus der Datei per `SEG_DISCARD` (6); segpg.c merkt den Platz
+  (`SA_DB`, 2 KB hinter den Seitentabellen in `sa_sel`). Findet `sa_out`
+  eine kalte Seite in so einem Platz, gibt `sa_disc` das ganze Segment
+  frei (P = 0, Seiten wieder „beim ersten Zugriff“, nichts in die Datei),
+  das #NP-Nachladen holt es neu (`np_load` erkennt Codesegmente an `fpos`,
+  nicht mehr nur `lazy`). Nur Prozesse mit SEG_NPHND, nur Code mit P = 1,
+  nicht wenn der Selektor in den obersten 512 Byte eines Kernelstapels
+  eines Threads des Prozesses steht (Rücksprung nach Ring 3, gesicherte
+  DS/ES: dort gäbe es #NP im Ring 0, das niemand nachlädt). pend_apply
+  übergeht verworfene Segmente (beim Neuladen löst der Lader direkt auf).
+  (2) DLL-Segmente des Kernel-NE-Laders ziehen nach dem Laden in den
+  Programmbereich (neload.c `dll_move`, `neseg.sa`: `pg` ist dann die
+  lineare Seite; attach legt den Alias per `sa_desc` mit D_ALIAS an,
+  mod_free gibt per `sa_free` frei, ne_pages zählt sie nicht mehr – sie
+  stehen bei den Programmen). Vorlagen der Instanzdaten (MULTIPLEDATA)
+  bleiben am Stück (inst_copy liest physisch). Geprüft QEMU 4 MB: Excel bis
+  zur Mappe (14 Segmente verworfen, 12 s), Word mit Tipps-Dialog und den
+  Menüs Extras/Datei/Ansicht (52 verworfen); QEMU 16 MB: Test-DLL (Code +
+  gemeinsame Daten, zwei Aufrufe, zweimal geladen) liegt im Programmbereich
+  und rechnet richtig; 86Box 386DX/40 4 MB AHA-154x: Word bis zum Dokument
+  und durch die Menüs. Mit GUITRACE legt jedes
+  Neuladen ein neues Stummel-Segment an (LDT-Einträge).
 
 - **MSCDEX in der DOS-Box** erledigt (17.11.2026, für 6.1 abgestimmt;
   in QEMU mit einer genisoimage-CD und einem Testprogramm geprüft – nur

@@ -378,7 +378,8 @@ void __far sa_desc(struct desc __far *d, unsigned long lp, unsigned limit,
                    unsigned char acc, unsigned rsvbits);
 void __far sa_box_pd(unsigned sel);
 extern unsigned sa_used;
-extern unsigned long sa_res, sa_lazy, sa_swp, sa_outs, sa_ins;
+extern unsigned long sa_res, sa_lazy, sa_swp, sa_outs, sa_ins, sa_drops;
+void __far sa_discard(unsigned long lp);            /* SEG_DISCARD */
 void vol_lock(int d);                       /* Phase 6: Laufwerkssperre */
 int  blk_read(int dev, unsigned long lba);  /* -> DMABUF, 0 = ok         */
 int  blk_read_n(int dev, unsigned long lba, unsigned n);  /* dazu n-1 voraus */

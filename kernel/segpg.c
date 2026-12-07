@@ -48,6 +48,7 @@ void __far swap_run_free(unsigned s, unsigned k);
 int __far swap_page_io(unsigned s, pg_t pg, int wr);
 extern unsigned sw_sel;
 unsigned long __far kf_mem_avail_kb(void);
+extern pg_t kstk_pg[];                 /* kernel.c: Stapelseite je Platz */
 
 /* Zusage: n weitere Seiten erst beim ersten Zugriff - passen sie noch in
    freien Speicher und freie Plaetze der Auslagerungsdatei (abzueglich
@@ -65,14 +66,17 @@ static int sa_room(unsigned n)
 static void sa_tlb(void);
 #pragma aux sa_tlb = "mov eax,cr3" "mov cr3,eax" __modify [__ax];
 
-/* Kernelsegment: Belegung der Plaetze (2 KB), Seitentabellen (256 x 4) */
+/* Kernelsegment: Belegung der Plaetze (2 KB), Seitentabellen (256 x 4),
+   verwerfbare Plaetze (2 KB, SEG_DISCARD) */
 static unsigned sa_sel;
 #define SA_BM(s)  (((unsigned char __far *)MK_FP(sa_sel, 0))[(s) >> 3])
 #define SA_PT(i)  (((pg_t __far *)MK_FP(sa_sel, 2048))[i])
+#define SA_DB(s)  (((unsigned char __far *)MK_FP(sa_sel, 3072))[(s) >> 3])
+#define SA_SIZE   (3072UL + 2048)
 static unsigned sa_hint, sa_hand;
 static unsigned char sa_hpg;
 unsigned sa_used;                       /* Plaetze                       */
-unsigned long sa_res, sa_lazy, sa_swp, sa_outs, sa_ins;  /* MEM, PROCFS     */
+unsigned long sa_res, sa_lazy, sa_swp, sa_outs, sa_ins, sa_drops;  /* MEM, PROCFS     */
 
 static unsigned long rd32(unsigned sel, unsigned i)
 {
@@ -95,9 +99,9 @@ static int sa_init(void)
     unsigned long cr3 = paging_cr3();
     if (sa_sel)
         return 0;
-    if (!cr3 || !(sa_sel = kseg_alloc(2048 + SA_NPT * 4UL)))
+    if (!cr3 || !(sa_sel = kseg_alloc(SA_SIZE)))
         return -1;
-    zero_seg(sa_sel, (2048 + SA_NPT * 4) / 2);
+    zero_seg(sa_sel, (unsigned)(SA_SIZE / 2));
     scratch2_map(cr3, 4095);
     for (i = 0; i < SA_NPT; i++)
         wr32(SCRATCH2, SA_PDE + i, 0);
@@ -289,6 +293,7 @@ static void sa_trim(unsigned long lp, unsigned k)
     win_restore(w);
     if (!k && (SA_BM(s) & (1 << (s & 7)))) {
         SA_BM(s) &= (unsigned char)~(1 << (s & 7));
+        SA_DB(s) &= (unsigned char)~(1 << (s & 7));
         sa_used--;
     }
 }
@@ -421,6 +426,73 @@ int __far sa_fill(unsigned long lp, unsigned off, unsigned ssel, unsigned soff, 
     return r;
 }
 
+/* Codesegment im Platz lp verwerfbar (FAPI_SEGCTL SEG_DISCARD) */
+void __far sa_discard(unsigned long lp)
+{
+    unsigned s = (unsigned)((lp - SA_LP) >> 4);
+    if (sa_sel && lp >= SA_LP && s < SA_SLOTS)
+        SA_DB(s) |= (unsigned char)(1 << (s & 7));
+}
+
+/* Verwerfen wie Windows (DISCARDABLE): statt eine Seite eines verwerf-
+   baren Codesegments auszulagern, das ganze Segment frei geben - P = 0,
+   Seiten wieder "beim ersten Zugriff"; der naechste Zugriff gibt #NP,
+   der Lader des Prozesses (SEG_NPHND, GUI np_load) liest es neu aus der
+   EXE. Nur Prozesse mit #NP-Handler, nur Code mit P = 1, und nicht, wenn
+   der Selektor oben auf einem Kernelstapel eines Threads liegt (Ruecksprung
+   nach Ring 3, gesicherte Segmentregister: dort gaebe es #NP im Ring 0).
+   -> frei gewordene Seiten, 0 = nicht verworfen */
+static unsigned sa_disc(unsigned long lp0)
+{
+    unsigned i, q, n = 0;
+    int p;
+    struct desc __far *d = 0;
+    unsigned long e;
+    pg_t pt;
+    for (p = 0; p < NTASK && !d; p++) {
+        if (task[p].state == T_FREE || PR(p) != p || !ne_nphnd[p])
+            continue;
+        for (i = 2; i < LDTN(p); i++) {
+            struct desc __far *x = LDT(p, i);
+            if ((x->access & 0x98) == 0x98 && !(x->rsv & D_ALIAS) &&
+                sa_is(x) && sa_lp(x) == lp0) {
+                d = x;
+                break;
+            }
+        }
+    }
+    if (!d)
+        return 0;
+    p--;
+    for (q = 0; q < NTASK; q++) {               /* Threads des Prozesses */
+        unsigned __far *w;
+        if (task[q].state == T_FREE || PR(q) != p || !kstk_pg[q])
+            continue;
+        scratch_map(PG_LIN(kstk_pg[q]), 4095);
+        w = MK_FP(SCRATCH, 4096 - 512);
+        for (n = 0; n < 256; n++)
+            if ((w[n] & 0xFFFC) == ((i << 3) | 4))
+                return 0;
+    }
+    d->access &= 0x7F;
+    n = 0;
+    for (q = 0; q < 16; q++) {
+        e = sa_pte(lp0 + q, &pt);
+        if (!pt)
+            break;
+        if (!(e & (PTE_P | PTE_SWP)))
+            continue;
+        if (e & PTE_P)
+            n++;
+        sa_drop(e);
+        sa_put(pt, lp0 + q, PTE_LAZY | (e & (PTE_W | PTE_U)));
+        sa_lazy++;
+    }
+    sa_tlb();
+    sa_drops++;
+    return n;
+}
+
 /* n Seiten des Programmbereichs auslagern (Uhr ueber das Zugriffsbit);
    -> ausgelagert */
 unsigned __far sa_out(unsigned n)
@@ -430,6 +502,7 @@ unsigned __far sa_out(unsigned n)
     unsigned short w[8];
     pg_t pt;
     int sl;
+    unsigned k;
 
     if (!sa_sel || !sw_sel || current < 0 || !sa_res)
         return 0;
@@ -453,6 +526,11 @@ unsigned __far sa_out(unsigned n)
             continue;
         if (e & PTE_A) {                            /* zweite Chance        */
             sa_put(pt, lp, e & ~PTE_A);
+            continue;
+        }
+        if ((SA_DB(s) & (1 << (s & 7))) &&
+            (k = sa_disc(lp - (lp & 15))) != 0) {   /* Code: verwerfen  */
+            done += k;
             continue;
         }
         if ((sl = swap_run_alloc(1)) < 0)

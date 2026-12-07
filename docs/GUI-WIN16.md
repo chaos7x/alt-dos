@@ -1878,7 +1878,19 @@ sichert np_load dessen Puffer. Excel 5 mit 4 MB in QEMU: 12 statt 18 s bis
 zur leeren Mappe; Word 6 bis „Tips und Tricks“ und Menüs; 86Box 386DX/40
 mit 4 MB (AHA-154x): Excel bis zur leeren Mappe, 4–5 min ab dem
 Einschalten. `SET GUILAZY=0`
-schaltet ab. Offen: Code verwerfen statt auslagern (DISCARDABLE).
+schaltet ab.
+
+Code verwerfen (07.12.2026): Codesegmente mit dem NE-Flag DISCARDABLE
+(1000h) meldet der Lader nach dem Laden mit `SEG_DISCARD`. Braucht der
+Kernel Speicher und trifft seine Uhr eine kalte Seite in so einem Segment,
+gibt er das ganze Segment frei, statt die Seite in die Auslagerungsdatei
+zu schreiben – wie Windows 3.1 seinen DISCARDABLE-Code; der nächste
+Aufruf lädt es über #NP neu aus der EXE (samt Relokationen). Ausgenommen
+sind Segmente, deren Selektor gerade oben auf einem Kernelstapel des
+Prozesses liegt (Rücksprung aus dem Kernel). QEMU 4 MB: Excel verwirft
+beim Start 14 Segmente, Word mit Menüs 52; beide laufen weiter. 86Box
+386DX/40 mit 4 MB (AHA-154x): Word bis zum Dokument, danach die Menüs
+Extras, Datei, Ansicht, Format.
 
 ## LDT wächst nach Bedarf (05.12.2026)
 

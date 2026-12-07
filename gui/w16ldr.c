@@ -380,6 +380,8 @@ static void pend_add(WORD sel, WORD cur, BYTE src, BYTE fl, WORD ord, BYTE code)
     p->src = src; p->fl = fl; p->code = code;
     pend_n++;
 }
+#pragma aux lar_p = 0x0F 0x02 0xC3 0x74 0x02 0x31 0xC0 __parm [__bx] __value [__ax];
+unsigned lar_p(unsigned sel);           /* LAR ax,bx; Fehler 0           */
 static void pend_apply(int m)
 {
     WORD i;
@@ -390,6 +392,9 @@ static void pend_apply(int m)
             glogn("Import aus dem Programm fehlt: ", p->ord);
             fp = (void FAR *)w16_stub;
         }
+        if (p->code && !(lar_p(p->sel) & 0x8000u))
+            continue;                   /* verworfen: np_load loest beim
+                                           Neuladen direkt auf           */
         if (p->code)
             fapi_call(FAPI_SEGCTL, SEG_TODATA, p->sel, 0);
         patch_chain(p->sel, p->cur, p->src, p->fl, SELOF(fp), OFFOF(fp));
@@ -504,6 +509,16 @@ out:
     return sel;
 }
 
+/* fertig geladenes Codesegment zu Code; DISCARDABLE (NE-Flag 1000h) und
+   aus der Datei: der Kernel darf es bei Speichermangel verwerfen statt
+   auslagern (SEG_DISCARD), np_load laedt es beim naechsten Zugriff neu */
+static void seg_code(struct w16seg FAR *g)
+{
+    fapi_call(FAPI_SEGCTL, SEG_TOCODE, g->sel, 0);
+    if (w16_lazy && g->fpos && (g->flags & 0x1000))
+        fapi_call(FAPI_SEGCTL, SEG_DISCARD, g->sel, 0);
+}
+
 /* MZ- und NE-Kopf der offenen Datei (lh) lesen, Tabellen vom Kopf bis
    zum Ende der Eintragstabelle in ein Segment (tsel) */
 static int hdr_read(void)
@@ -561,7 +576,8 @@ int np_load(WORD sel)
         if (!w->used || !w->seg_sel)
             continue;
         for (s = 0; s < w->nseg; s++)
-            if ((w->seg[s].sel | 7) == (sel | 7) && w->seg[s].lazy)
+            if ((w->seg[s].sel | 7) == (sel | 7) && w->seg[s].fpos &&
+                !(w->seg[s].flags & 1))
                 goto found;
     }
     np_busy = 0;
@@ -611,11 +627,11 @@ static int np_read(struct w16mod FAR *w, int s)
     if (!sh)
         sh = 9;
     fapi_call(FAPI_SEGCTL, SEG_TODATA, w->seg[s].sel, 0);
-    if (seg_read(w, s, w->seg[s].lazy, w->seg[s].flen, sh))
+    if (seg_read(w, s, w->seg[s].fpos, w->seg[s].flen, sh))
         goto out;
     fix_prologs(w, s);
     w->seg[s].lazy = 0;
-    fapi_call(FAPI_SEGCTL, SEG_TOCODE, w->seg[s].sel, 0);
+    seg_code(&w->seg[s]);
     rc = 0;
 out:
     if (tsel)
@@ -784,6 +800,7 @@ int w16_load(LPCSTR path0)
         if (!o)
             continue;
         w->seg[s].flen = len;
+        w->seg[s].fpos = o;
         if (w16_lazy && !(w->seg[s].flags & 0x41)) {
             w->seg[s].lazy = o;                 /* Code ohne PRELOAD     */
             continue;
@@ -795,9 +812,11 @@ int w16_load(LPCSTR path0)
     for (s = 0; s < w->nseg; s++)
         if (!(w->seg[s].flags & 1)) {           /* erst Code (die CPU prueft
                                                    den Typ vor P), dann P = 0 */
-            fapi_call(FAPI_SEGCTL, SEG_TOCODE, w->seg[s].sel, 0);
-            if (w->seg[s].lazy)
+            if (w->seg[s].lazy) {
+                fapi_call(FAPI_SEGCTL, SEG_TOCODE, w->seg[s].sel, 0);
                 fapi_call(FAPI_SEGCTL, SEG_ABSENT, w->seg[s].sel, 0);
+            } else
+                seg_code(&w->seg[s]);
         }
     if (tr_sel) {                               /* Spur: Stummel zu Code */
         fapi_call(FAPI_SEGCTL, SEG_TOCODE, tr_sel, 0);

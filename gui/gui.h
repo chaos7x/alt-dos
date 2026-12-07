@@ -146,8 +146,11 @@ void krnl_init(void);
 /* ---- Lader (w16ldr.c) ---- */
 #define NMOD    32
 #define NDEP    15              /* DLLs, die ein Modul selbst nachlaedt */
-struct w16seg { WORD sel, flags, minalloc, lazy, flen; };  /* lazy: Sektor in der
-                                   Datei, solange nicht geladen (LOADONCALL) */
+struct w16seg { WORD sel, flags, minalloc, lazy, flen, fpos; };
+                                /* fpos/flen: Stelle (Sektoren) und Laenge in
+                                   der Datei; lazy: noch nie geladen
+                                   (LOADONCALL). Codesegmente mit fpos laedt
+                                   np_load bei #NP (neu) - auch verworfene */
 struct w16mod {
     BYTE  used, refs;
     char  name[9];

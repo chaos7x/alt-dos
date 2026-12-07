@@ -364,6 +364,13 @@ struct fapi_joy {
 #define SEG_ABSENT          5       /* CX = eigenes Segment -> P = 0 (Zugriff
                                        gibt #NP); SEG_TOCODE/TODATA setzen
                                        P wieder                          */
+#define SEG_DISCARD         6       /* CX = eigenes Codesegment im
+                                       Programmbereich: verwerfbar (wie
+                                       DISCARDABLE bei Windows) - braucht
+                                       Speicher, gibt der Kernel es ganz
+                                       frei (P = 0, nichts in die Aus-
+                                       lagerungsdatei), der #NP-Handler
+                                       (SEG_NPHND) laedt es neu        */
 #define FAPI_MODULE         0x67    /* DLLs zur Laufzeit (6.5, wie
                                        DosLoadModule/DosFreeModule/
                                        DosGetProcAddr/DosGetModName von
