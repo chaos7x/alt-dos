@@ -112,8 +112,17 @@ static pg_t sa_ptab(unsigned i, int make)
     unsigned b;
     if (p || !make)
         return p;
-    if (!(p = mem_alloc(1)))
+    /* unter dem Alias (MEM_LOW_PG); ist nichts frei, wie jede andere
+       Anforderung erst auslagern - mem_alloc allein liess Excel bei
+       vollem Speicher zufaellig scheitern ("Nicht genuegend Arbeits-
+       speicher": DosAllocSeg fuer ein Menue, wenn gerade die naechste
+       4-MB-Tabelle faellig war) */
+    if (!(p = kf_mem_get(1)))
         return 0;
+    if (SA_PT(i)) {                     /* derweil von einem anderen      */
+        mem_free(p, 1);
+        return SA_PT(i);
+    }
     scratch2_map(PG_LIN(p), 4095);
     zero_seg(SCRATCH2, 2048);
     SA_PT(i) = p;
@@ -209,14 +218,17 @@ unsigned long __far sa_new(unsigned n, int lazy)
     }
     if (i == SA_SLOTS)
         return 0;
+    SA_BM(s) |= (unsigned char)(1 << (s & 7));   /* vor sa_ptab: das kann
+                                                   schlafen (auslagern) */
+    sa_hint = s + 1;
+    sa_used++;
     win_save(w);
     if (!sa_ptab(s >> 6, 1)) {
+        SA_BM(s) &= (unsigned char)~(1 << (s & 7));
+        sa_used--;
         win_restore(w);
         return 0;
     }
-    SA_BM(s) |= (unsigned char)(1 << (s & 7));
-    sa_hint = s + 1;
-    sa_used++;
     lp = SA_LP + ((unsigned long)s << 4);
     for (i = 0; i < n; i++) {
         if (lazy) {

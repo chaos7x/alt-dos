@@ -1855,8 +1855,15 @@ in 4-KB-Seiten im Programmbereich (1–2 GB linear, `kernel/segpg.c`),
 Seiten erst beim ersten Zugriff, kalte Seiten in die Auslagerungsdatei.
 Die Sonderregeln oben (eigene Segmente abgeben, `seg_pin`, Warten beim
 Zurückholen) entfallen damit auf `main`. Word 6 und Excel 5 laufen in QEMU
-mit 4 MB; Excel meldete in einem Teil der Läufe beim Start „Nicht genügend
-Arbeitsspeicher“ (Ursache offen, mit vollständiger Spur nie gesehen).
+mit 4 MB. Excel meldete zuerst in einem Teil der Läufe beim Start „Nicht
+genügend Arbeitsspeicher“: LoadMenu bekam kein Segment, weil die Seite für
+eine neue Seitentabelle des Programmbereichs ohne Auslagern geholt wurde
+(`sa_ptab`); behoben 07.12.2026, danach 6 von 6 Läufen in QEMU. In
+86Box (386DX/40, 4 MB) brach GUI.EXE danach noch mit #GP in `gdi_dib` ab:
+Excel lädt RLE-gepackte Bitmaps (BI_RLE4), die als ungepackt über das
+Segmentende gelesen wurden – QEMU prüft die Grenze nicht. `dib_unrle`
+entpackt RLE4/RLE8 jetzt vorher; Excel erreicht in 86Box die leere Mappe.
+StretchDIBits/SetDIBits kennen RLE noch nicht.
 
 ## LDT wächst nach Bedarf (05.12.2026)
 

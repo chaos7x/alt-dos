@@ -3075,10 +3075,24 @@ unlesbare FAT 1), der Rest war schon gelöst oder passte nicht.
   zieht zugesagte und ausgelagerte Seiten von Programmen/AllocSeg ab.
   Geprüft QEMU 4 MB: FRAGTEST (500 kleine + 64 × 64 KB, fehlerfrei), Word
   6 mit 7-MB-Datei (Laden ~2 min, Tippen, Speichern, Beenden), Excel 5 mit
-  16-MB-Datei bis zur leeren Mappe (4 von 6 Läufen). Offen: Excel meldete in 2 von 6
-  Läufen beim Start „Nicht genügend Arbeitsspeicher“ (zeitabhängig, mit
-  vollständiger Spur nie – Ursache noch nicht gefunden); DLL-Segmente in
-  den Bereich; Laden bei Bedarf (LOADONCALL).
+  16-MB-Datei bis zur leeren Mappe. Danach (07.12.2026, Auftrag des
+  Nutzers „Ok. Los.“): Excel meldete in einem Teil der Läufe beim Start
+  „Nicht genügend Arbeitsspeicher“ – die Spur zeigte LoadMenu = 0 davor,
+  dessen DosAllocSeg scheiterte (über Port E9h nach Grund unterschieden)
+  in `sa_ptab`: die Seite für eine neue Seitentabelle des Programmbereichs
+  (je 4 MB linear) kam aus `mem_alloc` ohne Auslagern. Jetzt über
+  `kf_mem_get` (lagert aus, kann schlafen – der Platz ist vorher belegt,
+  eine derweil angelegte Tabelle wird genommen). Geprüft QEMU 4 MB:
+  6 von 6 Läufen bis zur leeren Mappe (vorher 1 von 4 bzw. 2 von 6
+  gescheitert), 86Box 386DX/40 4 MB AHA-154x: Excel bis zur leeren Mappe
+  in unter 5 min. Dort zeigte sich vorher ein zweiter, älterer Fehler
+  (QEMU prüft Segmentgrenzen nicht): GUI.EXE #GP in gdi_dib – Excel hat
+  RLE-gepackte Bitmaps (BI_RLE4), gdi_dib las sie als ungepackt über das
+  Segmentende. Jetzt entpackt `dib_unrle` (gui/gdi.c) RLE4/RLE8 in ein
+  eigenes Segment (gdi_dibhdr merkt die Art in `dib_rle`); StretchDIBits/
+  SetDIBits kennen RLE noch nicht. Offen:
+  DLL-Segmente des Kernel-NE-Laders in den Bereich (klein, die Win16-
+  Segmente liegen schon dort); Laden bei Bedarf (LOADONCALL).
 
 - **MSCDEX in der DOS-Box** erledigt (17.11.2026, für 6.1 abgestimmt;
   in QEMU mit einer genisoimage-CD und einem Testprogramm geprüft – nur
