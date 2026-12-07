@@ -342,12 +342,12 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   nicht – auch nicht, nachdem der Platten-Cache abgegeben hat –, gehen
   selten benutzte Seiten der Boxen in die Datei und kommen beim nächsten
   Zugriff zurück; so laufen z. B. sechs Boxen auf einem 4-MB-Rechner,
-  drei auf 2 MB. MEM zeigt Größe und Belegung. Wie bei OS/2 1.x wird
-  außerdem der Code ruhender Programme verworfen und bei Bedarf aus der
-  EXE nachgeladen, Box-Seiten und Datensegmente von Programmen ziehen um,
-  damit Programme ihre Segmente am Stück bekommen, und Datensegmente
-  ruhender Programme gehen ebenfalls in die Datei – sie kommen zurück,
-  sobald das Programm sie anfasst), `LONGNAMES=AUTO|VFAT|EA`, `DOSSTART=SESSION`, `TASKS=` (Programme gleichzeitig, 16–96), `DOS=HIGH,UMB`, `RMSIZE=` und `EMS_FRAME_LOCATION=NONE` (für die DOS-Boxen, wie bei OS/2); `STACKS=`, `FCBS=`, `BREAK=`, `LASTDRIVE=`, `DOS=`, `SHELL=`,
+  drei auf 2 MB. MEM zeigt Größe und Belegung. Seit 6.6 liegen auch die
+  Segmente der Programme in 4-KB-Seiten (Programmbereich bei 1–2 GB
+  linear): neue Segmente bekommen ihre Seiten erst beim ersten Zugriff,
+  selten benutzte Seiten gehen in die Datei und kommen beim nächsten
+  Zugriff zurück – kein Segment braucht mehr Speicher am Stück; die
+  Segment-Auslagerung wie OS/2 1.x gibt es nur noch auf `5.x`), `LONGNAMES=AUTO|VFAT|EA`, `DOSSTART=SESSION`, `TASKS=` (Programme gleichzeitig, 16–96), `DOS=HIGH,UMB`, `RMSIZE=` und `EMS_FRAME_LOCATION=NONE` (für die DOS-Boxen, wie bei OS/2); `STACKS=`, `FCBS=`, `BREAK=`, `LASTDRIVE=`, `DOS=`, `SHELL=`,
   `COUNTRY=nnn` (Land wie MS-DOS: Datum, Uhrzeit, Tausendertrenner in CMD
   und FM, auch in der DOS-Box; je Sitzung mit `SET COUNTRY=nnn` änderbar),
   `CODEPAGE=850,437` (wie OS/2: vorbereitete Codepages, die erste gilt ab
@@ -502,6 +502,9 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   Zurückholen aus dem Kernel eigene Segmente abgeben, solange ein Viertel
   der Auslagerungsdatei frei bleibt – Word 6 und Excel 5 aus Office 4.2c
   laufen damit auf 4 MB (Excel mit `SWAPPATH=C:\SWAP 16384`)
+- Auslagerung seitenweise auch für Programme (Programmbereich 1–2 GB,
+  Seiten erst beim ersten Zugriff, kalte Seiten in `SWAPPER.DAT`); die
+  Segment-Auslagerung bleibt nur auf `5.x` – Word 6 und Excel 5 auf 4 MB
 - Win16: IsBadCodePtr nimmt auch ausgelagerte Codesegmente (Excel hielt sie
   sonst für Segmentnummern), GetFreeSpace zählt die Auslagerungsdatei mit,
   die Suche nach der Datenträgerbezeichnung (Attribut 08h) liefert die

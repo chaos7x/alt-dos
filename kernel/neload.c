@@ -7,8 +7,8 @@
  *
  * Aufteilung wie OS/2 1.x (Entwurfsfrage 1, Vorschlag A): jeder Task
  * behaelt seine LDT. Segment k einer EXE liegt im Eintrag k + 1 (0 und 1
- * bleiben frei - dort haengen bei FX-Programmen Code-Verwerfen und Daten-
- * segment, codeswap.c). Eine DLL wird einmal geladen; ihre Segmente
+ * bleiben frei - bei FX-Programmen Code und Daten). Die Segmente der EXE
+ * ziehen nach dem Laden in den Programmbereich (segpg.c, exe_move). Eine DLL wird einmal geladen; ihre Segmente
  * bekommen Eintraege von oben aus der LDT, in allen Tasks dieselben
  * (`ne_sh`, seg_alloc und VioGetBuf nehmen sie nie). Jeder Task, der die
  * DLL (auch mittelbar) benutzt, bekommt die Deskriptoren als Alias
@@ -52,7 +52,6 @@
 #include "k2.h"                         /* KTEXT5, k2.h zuletzt           */
 
 pg_t __far kf_mem_get(unsigned n);
-extern unsigned seg_pin;                /* codeswap.c */
 unsigned __far kf_seg_alloc(int t, unsigned size);
 int __far kf_ldt_need(int t, unsigned n);       /* kernel.c: LDT wachsen */
 unsigned __far kf_seg_free(int t, unsigned sel);
@@ -419,6 +418,27 @@ static void ne_ulk(void)
             if (M(m)->used && !M(m)->refs)
                 mod_free(m);
     kf_ne_lock(0);
+}
+
+/* fertig geladenes EXE-Segment in den Programmbereich (segpg.c): Seiten
+   einzeln, auslagerbar; geht das nicht, bleibt es am Stueck */
+static void exe_move(int t, struct neseg *g)
+{
+    unsigned long lp, n = (unsigned long)g->size + 1;
+    unsigned h;
+    if (!g->pg || !(lp = sa_new(g->pages, 0)))
+        return;
+    scratch_map(PG_LIN(g->pg), g->pages * MEM_PAGE - 1);
+    h = n > 0x8000UL ? 0x8000U : (unsigned)n;
+    if (sa_fill(lp, 0, SCRATCH, 0, h) ||
+        (n > h && (scratch_map(PG_LIN(g->pg), g->pages * MEM_PAGE - 1),
+                   sa_fill(lp, h, SCRATCH, h, (unsigned)(n - h))))) {
+        sa_free(lp);
+        return;
+    }
+    sa_desc(LDT(t, g->idx), lp, g->size, g->acc, 0);
+    mem_free(g->pg, g->pages);
+    g->pg = 0;
 }
 
 /* Instanzkopie eines Segments fuer Task t (Vorlage = Segment der DLL) */
@@ -917,6 +937,8 @@ static int ne_do(int t, int drive, const char *path, int m, struct ne_start *st)
             st->ip = 0;
             st->sp = sp2;
         }
+        for (k = 0; k < ns; k++)        /* in den Programmbereich         */
+            exe_move(t, &xseg[k]);
     }
     err = 0;
 out:
@@ -1217,8 +1239,9 @@ unsigned __far ne_modload(int t, const char *name, int drive, const char *path,
             return FAPI_ERR_FULL;
         }
         desc_put(t, ne_stub, PG_LIN(ne_stubpg), sizeof(ne_stubc) - 1, ACC_UCODE, 1);
-        scratch2_map(dbase(sd), sd->limit);
-        s = MK_FP(SCRATCH2, sp - w * 2);
+        s = MK_FP(ss, sp - w * 2);      /* Stapel des Aufrufers ueber seinen
+                                           Selektor (Programmbereich: die
+                                           Seiten sind nicht am Stueck) */
         for (i = 0, q = 0; i < nil; i++) {
             struct nemod __far *p = M(ilist[i]);
             s[q++] = ilist[i] + 1;
@@ -1389,8 +1412,6 @@ static struct desc __far *own_seg(int t, unsigned sel)
     if (!(sel & 4) || idx < 2 || idx >= LDTN(t) || SH(idx))
         return 0;
     d = LDT(t, idx);
-    if (!(d->access & 0x80) && d->access && !(d->rsv & D_ALIAS))
-        seg_in(t, idx);                 /* ausgelagert: erst zurueckholen */
     if (!(d->access & 0x80) || (d->rsv & D_ALIAS))
         return 0;                       /* frei, Alias                    */
     return d;
@@ -1423,12 +1444,31 @@ unsigned __far ne_segctl(int t, unsigned op, unsigned a, unsigned b)
             return FAPI_ERROR;          /* nur Daten                       */
         oldn = PAGES((unsigned long)d->limit + 1);
         newn = b ? PAGES(b) : 16;
+        if (sa_is(d)) {                 /* Programmbereich: im eigenen
+                                           64-KB-Platz, ohne Kopie; neue
+                                           Seiten beim ersten Zugriff
+                                           genullt, der Rest der letzten
+                                           alten Seite hier */
+            unsigned o = d->limit, e = b ? b - 1 : 0xFFFF;
+            if (newn > oldn && sa_resize(sa_lp(d), newn))
+                return FAPI_ERROR;      /* zugesagt waere mehr als da ist */
+            if (newn <= oldn)
+                sa_resize(sa_lp(d), newn);
+            d->limit = e;
+            if (e > o) {
+                unsigned char __far *q = MK_FP(a, 0);
+                unsigned z = (o | 0xFFF) < e ? (o | 0xFFF) : e;
+                while (o < z)
+                    q[++o] = 0;
+            }
+            alloc_units += newn;
+            alloc_units -= oldn;
+            return 0;
+        }
         if (newn != oldn) {
-            seg_pin = a >> 3;           /* nicht dieses Segment auslagern */
             u = kf_mem_get(newn);       /* vor bkl_hold: wartet das Aus-
                                            lagern auf die Platte, braucht
                                            ein anderer die Kernelsperre  */
-            seg_pin = 0;
             if (!u)
                 return FAPI_ERROR;
             if (!(d->access & 0x80) || PAGES((unsigned long)d->limit + 1) != oldn) {

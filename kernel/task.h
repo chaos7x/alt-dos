@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
  * AT-DOS - Taskverwaltung: struct task und LDT-Zugriff, gemeinsam fuer
- * kernel.c und codeswap.c (KTEXT2). Vorher nur in kernel.c.
+ * die Kernelteile. Vorher nur in kernel.c.
  */
 #ifndef TASK_H
 #define TASK_H
@@ -49,7 +49,6 @@ struct task {
     unsigned char kill_req;                     /* beenden, sobald die Operation fertig */
     unsigned char lk_quiet;                     /* Sperre freiwillig abgegeben (EXEC,
                                                    Schlafen): kein Plattenzustand offen */
-    unsigned char code_gone;                    /* Code verworfen (codeswap.c) */
     unsigned long cpu;                          /* Rechenzeit in Takten (PS/TOP) */
     unsigned short nemods;                      /* benutzte DLLs (neload.c) */
     unsigned char prty;                         /* 6.5 Stufe 7: Klasse << 5 | Stufe */

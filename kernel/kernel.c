@@ -79,9 +79,9 @@ struct gate     idt[48];
 unsigned short  gdtr[3], idtr[3];
 
 
-#include "task.h"                       /* struct task (auch codeswap.c) */
+#include "task.h"                       /* struct task */
 
-struct task           task[NTASK];      /* auch codeswap.c */
+struct task           task[NTASK];
 static struct tss386  tss_k;
 /* LDT jedes Tasks im Taskbereich seines Platzes (6.5 Stufe 5b, slot_mem);
    fruehere 16 Eintraege in DGROUP reichten nur fuer rund 900 KB je
@@ -117,7 +117,7 @@ unsigned __far kstk_unused(int t)
     return i;
 }
 unsigned              alloc_units;                /* Seiten per DosAllocSeg */
-unsigned              image_units;      /* auch codeswap.c */                /* Seiten Programmabbilder */
+unsigned              image_units;      /* Seiten Programmabbilder (logisch) */
 int                   current = -1;   /* auch v86.c */
 
 /* Tabelle der offenen Dateien: eigenes Kernelsegment, Groesse aus FILES=
@@ -566,16 +566,15 @@ static int unpark(void)
     return 0;
 }
 
-/* seg_cur: der laufende Task darf seine eigenen Datensegmente verschieben
-   lassen (nur DosAllocSeg - der Kernel haelt dabei keinen Zeiger hinein) */
-static unsigned char seg_cur;
+/* Speicher am Stueck; reicht er nicht: geparkte Boxen, Seiten der Boxen
+   umziehen, Seiten der Programme und der Boxen auslagern */
 static pg_t mem_get(unsigned n)
 {
     pg_t u;
     unsigned k = 0;
     while ((u = mem_alloc(n)) == 0 &&
-           (unpark() || swap_make_run(n) || seg_compact(n, seg_cur) || code_drop() ||
-            seg_out(n) || (k++ < 16 && swap_out(n + 16))))
+           (unpark() || swap_make_run(n) ||
+            (k++ < 16 && (sa_out(n + 16) || swap_out(n + 16)))))
         ;
     return u;
 }
@@ -607,8 +606,8 @@ static pg_t mem_get_low(unsigned n)
     pg_t u;
     unsigned k = 0;
     while ((u = mem_alloc_low(n)) == 0 &&
-           (unpark() || swap_make_run(n) || seg_compact(n, 0) || code_drop() ||
-            seg_out(n) || (k++ < 16 && swap_out(n + 16))))
+           (unpark() || swap_make_run(n) ||
+            (k++ < 16 && (sa_out(n + 16) || swap_out(n + 16)))))
         ;
     return u;
 }
@@ -616,24 +615,15 @@ static pg_t mem_get_low(unsigned n)
 static unsigned seg_alloc(int t, unsigned size)          /* size 0 = 64 KB */
 {
     unsigned idx, units;
-    pg_t u;
-    unsigned long base;
+    unsigned long lp;
 
     units = size ? PAGES(size) : 16;
     idx = ldt_free(t);
     if (idx == LDT_NONE)
         return FAPI_ERROR;                      /* LDT voll             */
-    seg_cur = 1;
-    u = mem_get(units);
-    seg_cur = 0;
-    if (u == 0)
-        return FAPI_ERROR;                      /* kein Speicher        */
-
-    base = PG_LIN(u);
-    scratch_map(base, units * MEM_PAGE - 1);
-    zero_seg(SCRATCH, units * (MEM_PAGE / 2));  /* nie fremde Altdaten  */
-
-    put_desc(LDT(t, idx), base, size ? size - 1 : 0xFFFF, ACC_UDATA);
+    if ((lp = sa_new(units, 1)) == 0)           /* Seiten beim ersten   */
+        return FAPI_ERROR;                      /* Zugriff, genullt     */
+    sa_desc(LDT(t, idx), lp, size ? size - 1 : 0xFFFF, ACC_UDATA, 0);
     alloc_units += units;
     return USEL(idx);
 }
@@ -676,8 +666,6 @@ static unsigned seg_free(int t, unsigned sel)
     d = LDT(t, idx);
     if (d->access == 0)
         return FAPI_ERROR;
-    if (seg_drop_sw(t, idx))                    /* ausgelagert: nur Plaetze */
-        return 0;
     if (d->rsv & D_ALIAS) {
         unsigned long pg = desc_base(d) >> 12;
         d->rsv = 0;
@@ -686,7 +674,10 @@ static unsigned seg_free(int t, unsigned sel)
         return 0;
     }
     units = PAGES((unsigned long)d->limit + 1);
-    mem_free(desc_base(d) >> 12, units);
+    if (sa_is(d))                               /* Programmbereich       */
+        sa_free(sa_lp(d));
+    else
+        mem_free(desc_base(d) >> 12, units);
     alloc_units -= units;
     d->access = 0;
     return 0;
@@ -1171,26 +1162,41 @@ static int load_image(int drive, const char *path, struct fx_header *h,
                 ld_shared = 1;
                 break;
             }
-        if (!ld_shared) {
+        if (!ld_shared) {               /* Programmbereich (segpg.c)     */
             ld_cn = UNITS(csz);
-            ld_cu = mem_get(ld_cn);
-            if (ld_cu == 0) {
+            if ((ld_cu = sa_new(ld_cn, 0)) == 0 ||
+                sa_fill(ld_cu, 0, SCRATCH, h->image_off, csz)) {
+                if (ld_cu)
+                    sa_free(ld_cu);
+                ld_cu = 0;
                 mem_free(tu, tn);
                 return EXEC_ERR_NOMEM;
             }
-            scratch2_map(PG_LIN(ld_cu), ld_cn * MEM_PAGE - 1);
-            far_copy(SCRATCH2, 0, SCRATCH, h->image_off, csz);
         }
     }
     n = UNITS(seg);
-    u = 0;                              /* Treiber unter 16 MB: ISA-     */
-    if (h->flags & FX_FLAG_DRIVER)      /* Busmaster (AHA-154x) holen    */
-        u = mem_alloc_low(n);           /* Mailboxen/CCBs aus ihrem DS   */
-    if (!u)
-        u = mem_get(n);
+    if (!(h->flags & FX_FLAG_DRIVER)) { /* Programm: Seiten im Programm- */
+        u = sa_new(n, 1);               /* bereich, BSS/Stapel beim      */
+        if (u && sa_fill(u, 0, SCRATCH, h->image_off + csz, h->image_size - csz)) {
+            sa_free(u);                 /* ersten Zugriff genullt        */
+            u = 0;
+        }
+        if (u == 0) {
+            if (csz && !ld_shared)
+                sa_free(ld_cu);
+            mem_free(tu, tn);
+            return EXEC_ERR_NOMEM;
+        }
+        mem_free(tu, tn);
+        *unit = u;
+        *cnt = n;
+        *segsize = seg;
+        return 0;
+    }
+    u = mem_alloc_low(n);               /* Treiber unter 16 MB: ISA-     */
+    if (!u)                             /* Busmaster (AHA-154x) holen    */
+        u = mem_get(n);                 /* Mailboxen/CCBs aus ihrem DS   */
     if (u == 0) {
-        if (csz && !ld_shared)
-            mem_free(ld_cu, ld_cn);
         mem_free(tu, tn);
         return EXEC_ERR_NOMEM;
     }
@@ -1205,7 +1211,7 @@ static int load_image(int drive, const char *path, struct fx_header *h,
         far_copy(SCRATCH2, h->entry + h->bss_size, SCRATCH, h->image_off + h->entry,
                  h->image_size - h->entry);
     } else
-        far_copy(SCRATCH2, 0, SCRATCH, h->image_off + csz, h->image_size - csz);
+        far_copy(SCRATCH2, 0, SCRATCH, h->image_off, h->image_size);
     mem_free(tu, tn);
     *unit = u;
     *cnt = n;
@@ -1619,7 +1625,7 @@ static int load_program(int t, int drive, const char *path)
 {
     struct fx_header h;
     struct tss386 __far *ts;
-    unsigned long base, seg;
+    unsigned long seg;
     pg_t u;
     unsigned n;
     int err;
@@ -1646,7 +1652,6 @@ static int load_program(int t, int drive, const char *path)
             return err;
         task[t].lfn = st.lfn;
         task[t].img_unit = task[t].code_unit = 0;
-        task[t].code_gone = 0;
         ts = TSS(t);
         tss_init(t, paging_cr3());
         ts->cs = st.cs;
@@ -1662,11 +1667,8 @@ static int load_program(int t, int drive, const char *path)
         return err;
     if (h.flags & FX_FLAG_DRIVER) {
         mem_free(u, n);
-        if (ld_cu && !ld_shared)
-            mem_free(ld_cu, ld_cn);
         return EXEC_ERR_FORMAT;                 /* Treiber, kein Programm */
     }
-    base = PG_LIN(u);
     task[t].lfn = (h.flags & FX_FLAG_LONGNAMES) != 0;
     task[t].img_unit = u;
     task[t].img_cnt  = n;
@@ -1681,15 +1683,9 @@ static int load_program(int t, int drive, const char *path)
         LDT(t, n)->access = 0;
         LDT(t, n)->rsv = 0;
     }
-    task[t].code_gone = 0;
-    if (ld_cu) {                                /* V2: eigenes Codesegment */
-        put_desc(LDT(t, 0), PG_LIN(ld_cu), h.code_size - 1, ACC_UCODE);
-        scratch_map(PG_LIN(ld_cu), ld_cn * MEM_PAGE - 1);   /* verwerfbar: */
-        code_note(t, drive, path, code_sum(SCRATCH, h.code_size));
-    }
-    else
-        put_desc(LDT(t, 0), base, h.image_size - 1, ACC_UCODE);
-    put_desc(LDT(t, 1), base, (unsigned)(seg - 1), ACC_UDATA);
+    sa_desc(LDT(t, 0), ld_cu ? ld_cu : u,       /* Programmbereich       */
+            (ld_cu ? h.code_size : h.image_size) - 1, ACC_UCODE, 0);
+    sa_desc(LDT(t, 1), u, (unsigned)(seg - 1), ACC_UDATA, 0);
 
     ts = TSS(t);
     tss_init(t, paging_cr3());
@@ -2167,12 +2163,10 @@ static void task_end(int t)
     for (idx = LDT_FIRST_FREE; idx < LDTN(t); idx++)
         if (LDT(t, idx)->access != 0)
             seg_free(t, USEL(idx));
-    if (!task[t].v86)
-        seg_drop_sw(t, 1);                  /* Daten ausgelagert         */
     if (task[t].nemods)
         ne_task_end(t);                     /* DLLs (NE-Lader)           */
-    if (task[t].img_unit) {
-        mem_free(task[t].img_unit, task[t].img_cnt);
+    if (task[t].img_unit) {                 /* Programmbereich (segpg.c) */
+        sa_free(task[t].img_unit);
         image_units -= task[t].img_cnt;
         task[t].img_unit = 0;
     }
@@ -2182,7 +2176,7 @@ static void task_end(int t)
                 task[i].code_unit == task[t].code_unit)
                 break;
         if (i == NTASK) {
-            mem_free(task[t].code_unit, task[t].code_cnt);
+            sa_free(task[t].code_unit);
             image_units -= task[t].code_cnt;
         }
         task[t].code_unit = 0;
@@ -3866,8 +3860,17 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         p->free_kb = fk > 0xFFFFUL ? 0xFFFF : (unsigned)fk;
         p->kernel_kb = (unsigned)((KDATA_LIN + kdata_size - KCODE_LIN + 1023) >> 10) -
                        (kinit_pg << 2);         /* Startcode frei (ITEXT) */
-        p->apps_kb = image_units * 4;
-        p->alloc_kb = alloc_units * 4;
+        {   /* Programmbereich: nur vorhandene Seiten zaehlen */
+            unsigned long a = alloc_units, i = image_units, n = sa_lazy + sa_swp;
+            if (a >= n)
+                a -= n;
+            else {
+                i -= n - a;
+                a = 0;
+            }
+            p->apps_kb = (unsigned)i * 4;
+            p->alloc_kb = (unsigned)a * 4;
+        }
         if (a2 >= MEMINFO_V60) {        /* 6.0: CX = Groesse, 32 Bit    */
             p->total_kb32 = tk;
             p->free_kb32 = fk;
@@ -6357,7 +6360,6 @@ unsigned long __far kf_cd_blocks(int d)
 }
 
 /* kf_cd_read steht in cdra.c */
-/* kf_seg_acct steht in cdra.c (Platz im ersten Segment) */
 
 /* laufendes Programm beenden (Segment/Code nicht zurueckzuholen) - wie
    eine Ausnahme in Ring 3, auch wenn es im Kernel passiert */
@@ -7076,13 +7078,18 @@ static int load_driver(const char *line, int is_ifs)
                                                         ": kein Treiber\n");
         return -1;
     }
-    if (ld_cu && !ld_shared)            /* Programm (V2) statt Treiber   */
-        mem_free(ld_cu, ld_cn);
+    if (!(h.flags & FX_FLAG_DRIVER)) {  /* Programm statt Treiber: Seiten */
+        if (ld_cu && !ld_shared)        /* im Programmbereich             */
+            sa_free(ld_cu);
+        sa_free(u);
+        u = 0;
+    }
     /* Kopf am Anfang des Abbilds: "DRV1", Einsprung */
-    if (!(h.flags & FX_FLAG_DRIVER) || h.version != FX_VERSION ||
+    if (!u || h.version != FX_VERSION ||
         rd16(SCRATCH2, 0) != 0x5244 ||
         rd16(SCRATCH2, 2) != 0x3156 || (entry = rd16(SCRATCH2, 4)) >= h.image_size) {
-        mem_free(u, n);
+        if (u)
+            mem_free(u, n);
         vio_kputs(boot_session, "  ");
         vio_kputs(boot_session, path);
         vio_kputs(boot_session, ": kein Treiber\n");

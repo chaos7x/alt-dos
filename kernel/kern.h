@@ -170,7 +170,7 @@ struct tss386 {
 #define TD_FPU      656                 /* 287-Zustand (FNSAVE, 94)      */
 #define TD_ENV      752                 /* Umgebung (FAPI_ENVSIZE)       */
 #define TD_UNI      1776                /* Namensgedaechtnis (fat.c, 1056) */
-#define TD_CS       2832                /* Pfad zum Nachladen (codeswap.c) */
+#define TD_CS       2832                /* frei (bis 6.5 Pfad zum Nachladen von Code) */
 #define TD_NE       3096                /* struct neexe (neload.c, <= 128) */
 #define TD_MISC     3224                /* sig_save[15], code_key, code_fsize, born, LDTN (task.h) */
 #define TD_DCWD     3272                /* Verzeichnisse auf anderen Laufwerken (4 x 262) */
@@ -363,16 +363,22 @@ int __far swap_need(int t, unsigned long lp);
 void __far swap_slot_free(unsigned long e);
 void __far swap_info(unsigned long __far *total_kb, unsigned long __far *used_kb);
 void __far swap_boot(const char __far *spec, int sys, char *msg, char *sw_path);
-/* Codesegmente verwerfen und nachladen (codeswap.c, KTEXT2) */
-int __far code_drop(void);
-unsigned __far seg_compact(unsigned n, int cur); /* Datensegmente verschieben */
-unsigned __far seg_out(unsigned n);              /* ein Datensegment auslagern */
-int __far seg_in(int t, unsigned idx);           /* ausgelagertes zurueckholen */
 int __far swap_excl(int on);                     /* swap.c: Riegel        */
-int __far seg_drop_sw(int t, unsigned idx);      /* ausgelagert: Plaetze frei  */
-int __far code_np(unsigned err);
-unsigned __far code_sum(unsigned sel, unsigned n);
-void __far code_note(int t, int drive, const char *path, unsigned sum);
+/* Programmspeicher in Seiten (segpg.c, KTEXT5): Segmente der Programme im
+   Programmbereich linear 1-2 GB, je 64-KB-Platz, Seiten einzeln */
+unsigned long __far sa_new(unsigned n, int lazy);   /* -> lineare Seite, 0 */
+void __far sa_free(unsigned long lp);
+int __far sa_resize(unsigned long lp, unsigned n);  /* -1 kein Platz */
+int __far sa_fill(unsigned long lp, unsigned off, unsigned ssel, unsigned soff, unsigned n);
+int __far sa_pf(unsigned long a);                   /* Seitenfehler       */
+unsigned __far sa_out(unsigned n);                  /* n Seiten auslagern */
+int __far sa_is(const struct desc __far *d);
+unsigned long __far sa_lp(const struct desc __far *d);
+void __far sa_desc(struct desc __far *d, unsigned long lp, unsigned limit,
+                   unsigned char acc, unsigned rsvbits);
+void __far sa_box_pd(unsigned sel);
+extern unsigned sa_used;
+extern unsigned long sa_res, sa_lazy, sa_swp, sa_outs, sa_ins;
 void vol_lock(int d);                       /* Phase 6: Laufwerkssperre */
 int  blk_read(int dev, unsigned long lba);  /* -> DMABUF, 0 = ok         */
 int  blk_read_n(int dev, unsigned long lba, unsigned n);  /* dazu n-1 voraus */

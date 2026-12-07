@@ -3046,6 +3046,39 @@ unlesbare FAT 1), der Rest war schon gelöst oder passte nicht.
   Excel 3,5 MB), Zellinhalte in Excel, PowerPoint ab „Tips und Tricks“.
   Testumgebung /tmp/claude-0/o43 (`qp.sh "GUI-Befehl"`, IMG=, M=; inst.img
   = installierte Platte aus 86Box).
+  Seitenweise Auslagerung für Programme (07.12.2026, Frage des Nutzers
+  „man kann linear auslagern, wenn man es auf den 386er optimiert?“ und
+  Entscheidung: „der 286er ist ja hier obsolet“ – **Segment-Auslagerung
+  (codeswap.c: Code verwerfen, Segmente verschieben, `seg_out`/`seg_np`)
+  gibt es nur noch auf `5.x`, für den Rückport; `main` lagert Seiten aus**):
+  `kernel/segpg.c` (KTEXT5). Programmbereich linear 1–2 GB (PDE 256–511,
+  die 1:1-Einträge dort löscht `sa_init`; Boxen bekommen die Einträge ohne
+  U-Bit, `sa_box_pd`), je Segment ein Platz zu 64 KB (16 Seiten, 16.384
+  Plätze, Bitmap + Seitentabellen in einem Kernelsegment), Deskriptorbasis
+  roh ohne KALIAS (`sa_is`: Basis 40000000h–7FFFFFFFh, `sa_lp`, `sa_desc`).
+  Seiten: vorhanden, `PTE_LAZY` (genullte Seite beim ersten Zugriff),
+  `PTE_SWP` (Platz der Auslagerungsdatei in Bit 12–31). DosAllocSeg und
+  SEG_REALLOC (`sa_resize`, an Ort und Stelle) geben nur Zusagen
+  (`sa_room`: Zugesagtes + neu <= verfügbarer Speicher + freie Plätze der
+  Datei, sonst Fehler beim Anlegen statt beim Zugriff); Programmcode und
+  -daten lädt `load_image` Seite für Seite (`sa_fill` über SCRATCH2),
+  EXE-Segmente des NE-Laders zieht `exe_move` in den Bereich, Treiber und
+  DLL-Segmente des Kernels bleiben physisch am Stück. Seitenfehler aus
+  Ring 3 und Ring 0 -> swap_pf -> `sa_pf`/`sa_in` (Riegel `swap_excl` wie
+  die Boxen); ein Zugriff auf eine nie belegte Seite (alter Deskriptor im
+  Segmentregister nach Freigabe/Verkleinern) bekommt eine genullte Seite.
+  Auslagern `sa_out(n)`: Uhr über die Plätze und das Zugriffsbit, Platz in
+  der Datei je Seite (`swap_run_alloc(1)`). mem_get: unpark,
+  swap_make_run, dann bis 16 Runden sa_out/swap_out. Damit braucht kein
+  Segment mehr Seiten am Stück, nichts wird verschoben, und das Programm,
+  das Speicher anfordert, gibt einfach seine kalten Seiten ab. MEMINFO
+  zieht zugesagte und ausgelagerte Seiten von Programmen/AllocSeg ab.
+  Geprüft QEMU 4 MB: FRAGTEST (500 kleine + 64 × 64 KB, fehlerfrei), Word
+  6 mit 7-MB-Datei (Laden ~2 min, Tippen, Speichern, Beenden), Excel 5 mit
+  16-MB-Datei bis zur leeren Mappe (4 von 6 Läufen). Offen: Excel meldete in 2 von 6
+  Läufen beim Start „Nicht genügend Arbeitsspeicher“ (zeitabhängig, mit
+  vollständiger Spur nie – Ursache noch nicht gefunden); DLL-Segmente in
+  den Bereich; Laden bei Bedarf (LOADONCALL).
 
 - **MSCDEX in der DOS-Box** erledigt (17.11.2026, für 6.1 abgestimmt;
   in QEMU mit einer genisoimage-CD und einem Testprogramm geprüft – nur

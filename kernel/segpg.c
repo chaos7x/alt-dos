@@ -1,0 +1,469 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * AT-DOS 6.6 - Programmspeicher in Seiten (KTEXT5)
+ *
+ * Bis 6.5 lag jedes Programmsegment auf Seiten am Stueck, der Deskriptor
+ * zeigte ueber den Kernel-Alias direkt auf den physischen Speicher, und
+ * ausgelagert wurde je Segment (codeswap.c, wie OS/2 1.x). Auf dem 386
+ * geht es wie bei OS/2 2.0: die Segmente der Programme liegen im
+ * Programmbereich linear 40000000h-7FFFFFFFh (Seitenverzeichnis 256-511,
+ * in allen Adressraeumen gleich - die Boxen uebernehmen die Eintraege ohne
+ * U-Bit), jedes in einem Platz zu 64 KB, dahinter einzelne Seiten. Seiten
+ * am Stueck braucht es nicht mehr, ausgelagert wird je Seite (Uhr ueber das
+ * Zugriffsbit), zurueck holt der Seitenfehler (swap.c swap_pf -> sa_pf).
+ * Neue Daten bekommen ihre Seite erst beim ersten Zugriff (PTE_LAZY,
+ * genullt). Ein Segment waechst und schrumpft in seinem Platz, ohne
+ * Kopieren (SEG_REALLOC).
+ *
+ * Der Kernel fasst Programmspeicher nur ueber Selektoren an (far_copy,
+ * DMA ueber eigene Puffer) - ein Seitenfehler im Kernel holt die Seite wie
+ * einer aus dem Programm. Beim Laden fuellt sa_fill Seite fuer Seite ueber
+ * SCRATCH2 auf die physische Adresse (die Fenster bleiben so, wie der
+ * Kontexttausch sie kennt).
+ *
+ * Die Segment-Auslagerung von 6.1-6.5 gibt es nur noch auf 5.x (286).
+ */
+#include "kern.h"
+#include "ifs.h"
+#include "k2.h"
+#include "task.h"
+
+#define PTE_P   1UL
+#define PTE_W   2UL
+#define PTE_U   4UL
+#define PTE_A   0x20UL
+#define SA_PDE  256u                    /* erster Verzeichniseintrag     */
+#define SA_NPT  256u                    /* Tabellen (1 GB)               */
+#define SA_SLOTS 16384u                 /* Plaetze zu 64 KB              */
+#define SA_LP   0x40000UL               /* erste lineare Seite           */
+
+extern pg_t pd_box[NBOX];               /* v86.c                         */
+extern int current;
+unsigned long __far paging_cr3(void);
+void __far kf_klock_enter(void);
+void __far kf_klock_leave(void);
+pg_t __far kf_mem_get(unsigned n);
+int __far swap_run_alloc(unsigned k);   /* swap.c                        */
+void __far swap_run_free(unsigned s, unsigned k);
+int __far swap_page_io(unsigned s, pg_t pg, int wr);
+extern unsigned sw_sel;
+unsigned long __far kf_mem_avail_kb(void);
+
+/* Zusage: n weitere Seiten erst beim ersten Zugriff - passen sie noch in
+   freien Speicher und freie Plaetze der Auslagerungsdatei (abzueglich
+   schon zugesagter, auch der DPMI-Seiten der Boxen)? Sonst schlaegt das
+   Anlegen fehl statt spaeter der Zugriff (wie die Zusagegrenze von
+   Windows) */
+static int sa_room(unsigned n)
+{
+    unsigned long tk, uk, av;
+    swap_info(&tk, &uk);
+    av = (kf_mem_avail_kb() >> 2) + (tk > uk ? (tk - uk) >> 2 : 0);
+    return sa_lazy + lazy_pg + n + 16 <= av;
+}
+
+static void sa_tlb(void);
+#pragma aux sa_tlb = "mov eax,cr3" "mov cr3,eax" __modify [__ax];
+
+/* Kernelsegment: Belegung der Plaetze (2 KB), Seitentabellen (256 x 4) */
+static unsigned sa_sel;
+#define SA_BM(s)  (((unsigned char __far *)MK_FP(sa_sel, 0))[(s) >> 3])
+#define SA_PT(i)  (((pg_t __far *)MK_FP(sa_sel, 2048))[i])
+static unsigned sa_hint, sa_hand;
+static unsigned char sa_hpg;
+unsigned sa_used;                       /* Plaetze                       */
+unsigned long sa_res, sa_lazy, sa_swp, sa_outs, sa_ins;  /* MEM, PROCFS     */
+
+static unsigned long rd32(unsigned sel, unsigned i)
+{
+    unsigned __far *p = MK_FP(sel, i << 2);
+    return p[0] | ((unsigned long)p[1] << 16);
+}
+
+static void wr32(unsigned sel, unsigned i, unsigned long v)
+{
+    unsigned __far *p = MK_FP(sel, i << 2);
+    p[0] = (unsigned)v;
+    p[1] = (unsigned)(v >> 16);
+}
+
+/* einmal: Kernelsegment, 1:1-Abbildung oberhalb 1 GB (nur bei mehr RAM;
+   nach dem Alias braucht sie niemand) aus dem Verzeichnis nehmen */
+static int sa_init(void)
+{
+    unsigned i;
+    unsigned long cr3 = paging_cr3();
+    if (sa_sel)
+        return 0;
+    if (!cr3 || !(sa_sel = kseg_alloc(2048 + SA_NPT * 4UL)))
+        return -1;
+    zero_seg(sa_sel, (2048 + SA_NPT * 4) / 2);
+    scratch2_map(cr3, 4095);
+    for (i = 0; i < SA_NPT; i++)
+        wr32(SCRATCH2, SA_PDE + i, 0);
+    sa_tlb();
+    return 0;
+}
+
+/* Seitentabelle fuer Tabelle i (physisch), bei Bedarf anlegen */
+static pg_t sa_ptab(unsigned i, int make)
+{
+    pg_t p = SA_PT(i);
+    unsigned b;
+    if (p || !make)
+        return p;
+    if (!(p = mem_alloc(1)))
+        return 0;
+    scratch2_map(PG_LIN(p), 4095);
+    zero_seg(SCRATCH2, 2048);
+    SA_PT(i) = p;
+    scratch2_map(paging_cr3(), 4095);
+    wr32(SCRATCH2, SA_PDE + i, PG_LIN(p) | PTE_P | PTE_W | PTE_U);
+    for (b = 0; b < NBOX; b++)          /* Boxen: nur fuer den Kernel     */
+        if (pd_box[b]) {
+            scratch2_map(PG_LIN(pd_box[b]), 4095);
+            wr32(SCRATCH2, SA_PDE + i, PG_LIN(p) | PTE_P | PTE_W);
+        }
+    sa_tlb();
+    return p;
+}
+
+/* neue Box (v86.c): Eintraege des Programmbereichs ohne U uebernehmen */
+void __far sa_box_pd(unsigned sel)
+{
+    unsigned i;
+    if (!sa_sel)
+        return;
+    for (i = 0; i < SA_NPT; i++)
+        wr32(sel, SA_PDE + i, SA_PT(i) ? PG_LIN(SA_PT(i)) | PTE_P | PTE_W : 0);
+}
+
+/* Eintrag fuer lineare Seite lp; *pt = Tabelle (0 = keine) */
+static unsigned long sa_pte(unsigned long lp, pg_t *pt)
+{
+    unsigned long r = lp - SA_LP;
+    *pt = lp < SA_LP || r >= (unsigned long)SA_NPT << 10 ? 0 : SA_PT((unsigned)(r >> 10));
+    if (!*pt)
+        return 0;
+    scratch2_map(PG_LIN(*pt), 4095);
+    return rd32(SCRATCH2, (unsigned)(lp & 0x3FF));
+}
+
+static void sa_put(pg_t pt, unsigned long lp, unsigned long e)
+{
+    scratch2_map(PG_LIN(pt), 4095);
+    wr32(SCRATCH2, (unsigned)(lp & 0x3FF), e);
+}
+
+int __far sa_is(const struct desc __far *d)
+{
+    unsigned b = (d->rsv >> 8) & 0xFF;      /* Basis Bits 24-31            */
+    return d->access && b >= 0x40 && b < 0x80;
+}
+
+/* lineare Seite des Platzes aus einem Deskriptor des Programmbereichs */
+unsigned long __far sa_lp(const struct desc __far *d)
+{
+    return ((unsigned long)d->base_hi | ((unsigned long)(d->rsv & 0xFF00))) << 4 |
+           (d->base_lo >> 12);
+}
+
+/* Deskriptor auf den Platz lp (roh, ohne Kernel-Alias) */
+void __far sa_desc(struct desc __far *d, unsigned long lp, unsigned limit,
+                   unsigned char acc, unsigned rsvbits)
+{
+    unsigned long b = lp << 12;
+    d->limit = limit;
+    d->base_lo = (unsigned short)b;
+    d->base_hi = (unsigned char)(b >> 16);
+    d->access = acc;
+    d->rsv = (unsigned short)(((b >> 16) & 0xFF00) | rsvbits);
+}
+
+static void sa_drop(unsigned long e);
+
+/* eine freie Seite (fuer den Programmbereich: auch ueber 2 GB) */
+static pg_t sa_page(void)
+{
+    pg_t p = mem_alloc_hi(1);
+    if (!p)
+        p = kf_mem_get(1);
+    return p;
+}
+
+/* Platz mit n Seiten (n <= 16); lazy: erst beim ersten Zugriff ->
+   lineare Seite, 0 = nichts frei */
+unsigned long __far sa_new(unsigned n, int lazy)
+{
+    unsigned s, i;
+    unsigned long lp, e;
+    unsigned short w[8];
+    pg_t pt, p;
+
+    if (n > 16 || sa_init() || (lazy && !sa_room(n)))
+        return 0;
+    for (i = 0; i < SA_SLOTS; i++) {
+        s = (sa_hint + i) & (SA_SLOTS - 1);
+        if (!(SA_BM(s) & (1 << (s & 7))))
+            break;
+    }
+    if (i == SA_SLOTS)
+        return 0;
+    win_save(w);
+    if (!sa_ptab(s >> 6, 1)) {
+        win_restore(w);
+        return 0;
+    }
+    SA_BM(s) |= (unsigned char)(1 << (s & 7));
+    sa_hint = s + 1;
+    sa_used++;
+    lp = SA_LP + ((unsigned long)s << 4);
+    for (i = 0; i < n; i++) {
+        if (lazy) {
+            e = PTE_LAZY | PTE_W | PTE_U;
+            sa_lazy++;
+        } else {
+            if (!(p = sa_page())) {
+                win_restore(w);
+                sa_free(lp);
+                return 0;
+            }
+            scratch2_map(PG_LIN(p), 4095);
+            zero_seg(SCRATCH2, 2048);
+            e = PG_LIN(p) | PTE_P | PTE_W | PTE_U;
+            sa_res++;
+        }
+        sa_drop(sa_pte(lp + i, &pt));   /* Rest eines alten Zugriffs     */
+        sa_put(pt, lp + i, e);
+    }
+    win_restore(w);
+    return lp;
+}
+
+/* Eintrag e frei machen (Seite, Platz in der Datei, Reservierung) */
+static void sa_drop(unsigned long e)
+{
+    if (e & PTE_P) {
+        mem_free((pg_t)(e >> 12), 1);
+        sa_res--;
+    } else if (e & PTE_SWP) {
+        swap_slot_free(e);
+        sa_swp--;
+    }
+    else if (e & PTE_LAZY)
+        sa_lazy--;
+}
+
+/* Seiten ab k des Platzes lp frei (k = 0: alles, Platz frei) */
+static void sa_trim(unsigned long lp, unsigned k)
+{
+    unsigned i, s = (unsigned)((lp - SA_LP) >> 4);
+    unsigned long e;
+    unsigned short w[8];
+    pg_t pt;
+    if (!sa_sel || lp < SA_LP || s >= SA_SLOTS)
+        return;
+    win_save(w);
+    for (i = k; i < 16; i++) {
+        e = sa_pte(lp + i, &pt);
+        if (!pt)
+            break;
+        if (e) {
+            sa_put(pt, lp + i, 0);
+            sa_drop(e);
+        }
+    }
+    sa_tlb();
+    win_restore(w);
+    if (!k && (SA_BM(s) & (1 << (s & 7)))) {
+        SA_BM(s) &= (unsigned char)~(1 << (s & 7));
+        sa_used--;
+    }
+}
+
+void __far sa_free(unsigned long lp)
+{
+    sa_trim(lp, 0);
+}
+
+/* auf n Seiten bringen (SEG_REALLOC): mehr -> reserviert, weniger -> frei */
+int __far sa_resize(unsigned long lp, unsigned n)
+{
+    unsigned i;
+    unsigned long e;
+    unsigned short w[8];
+    pg_t pt;
+    if (n > 16)
+        n = 16;
+    if (!sa_room(n))                    /* grob: alle als neu gerechnet */
+        return -1;
+    win_save(w);
+    for (i = 0; i < n; i++) {
+        e = sa_pte(lp + i, &pt);
+        if (pt && !e) {
+            sa_put(pt, lp + i, PTE_LAZY | PTE_W | PTE_U);
+            sa_lazy++;
+        }
+    }
+    win_restore(w);
+    sa_trim(lp, n);
+    return 0;
+}
+
+/* Seite lp sicher da (Fehler: 0). Unter der Kernelsperre. */
+static int sa_in(unsigned long lp)
+{
+    unsigned long e;
+    pg_t pt, p;
+    unsigned s;
+
+    e = sa_pte(lp, &pt);
+    if (!pt || (e & PTE_P))
+        return pt && (e & PTE_P);
+    if (!(e & (PTE_LAZY | PTE_SWP))) {  /* nie belegt: Zugriff ueber einen
+                                           alten Deskriptor im Segment-
+                                           register (frei/verkleinert) -
+                                           bis 6.5 las er die freigegebenen
+                                           Seiten weiter; jetzt eine
+                                           genullte */
+        sa_put(pt, lp, e = PTE_LAZY | PTE_W | PTE_U);
+        sa_lazy++;
+    }
+    if (!(p = sa_page()))
+        return 0;
+    e = sa_pte(lp, &pt);                /* sa_page kann auslagern/schlafen */
+    if (e & PTE_P) {
+        mem_free(p, 1);
+        return 1;
+    }
+    if (e & PTE_SWP) {
+        s = (unsigned)(e >> 12);
+        if (swap_page_io(s, p, 0)) {
+            mem_free(p, 1);
+            return 0;
+        }
+        e = sa_pte(lp, &pt);            /* derweil geaendert?            */
+        if (!(e & PTE_SWP) || (unsigned)(e >> 12) != s) {
+            mem_free(p, 1);
+            return (e & PTE_P) != 0;
+        }
+        swap_run_free(s, 1);
+        sa_swp--;
+        sa_ins++;
+    } else if (e & PTE_LAZY) {
+        scratch2_map(PG_LIN(p), 4095);
+        zero_seg(SCRATCH2, 2048);
+        sa_lazy--;
+    } else {
+        mem_free(p, 1);
+        return 0;
+    }
+    sa_put(pt, lp, PG_LIN(p) | PTE_P | PTE_A | (e & (PTE_W | PTE_U)));
+    sa_res++;
+    sa_tlb();
+    return 1;
+}
+
+/* Seitenfehler an a (linear) -> 1 erledigt, 0 nicht zustaendig/Fehler */
+int __far sa_pf(unsigned long a)
+{
+    unsigned short w[8];
+    int r;
+    if (!sa_sel || a < (SA_LP << 12) || a >= ((SA_LP + ((unsigned long)SA_NPT << 10)) << 12))
+        return 0;
+    kf_klock_enter();
+    win_save(w);
+    r = sa_in(a >> 12);
+    win_restore(w);
+    kf_klock_leave();
+    return r;
+}
+
+/* n Bytes ab off in Platz lp aus (ssel:soff) fuellen (Laden) */
+int __far sa_fill(unsigned long lp, unsigned off, unsigned ssel, unsigned soff, unsigned n)
+{
+    unsigned short w[8];
+    unsigned k;
+    unsigned long e;
+    pg_t pt;
+    int r = 0;
+    kf_klock_enter();
+    win_save(w);
+    while (n) {
+        k = 4096 - (off & 4095);
+        if (k > n)
+            k = n;
+        if (!sa_in(lp + (off >> 12))) {
+            r = -1;
+            break;
+        }
+        e = sa_pte(lp + (off >> 12), &pt);
+        scratch2_map(e & ~0xFFFUL, 4095);
+        far_copy(SCRATCH2, off & 4095, ssel, soff, k);
+        off += k;
+        soff += k;
+        n -= k;
+    }
+    win_restore(w);
+    kf_klock_leave();
+    return r;
+}
+
+/* n Seiten des Programmbereichs auslagern (Uhr ueber das Zugriffsbit);
+   -> ausgelagert */
+unsigned __far sa_out(unsigned n)
+{
+    unsigned done = 0, s;
+    unsigned long lp, e, look;
+    unsigned short w[8];
+    pg_t pt;
+    int sl;
+
+    if (!sa_sel || !sw_sel || current < 0 || !sa_res)
+        return 0;
+    kf_klock_enter();
+    win_save(w);
+    for (look = 0; look < 2UL * 16 * SA_SLOTS && done < n; look++) {
+        s = sa_hand;
+        if (!(SA_BM(s) & (1 << (s & 7)))) {         /* freier Platz: weiter */
+            sa_hand = (s + 1) & (SA_SLOTS - 1);
+            sa_hpg = 0;
+            look += 15;
+            continue;
+        }
+        lp = SA_LP + ((unsigned long)s << 4) + sa_hpg;
+        if (++sa_hpg >= 16) {
+            sa_hpg = 0;
+            sa_hand = (s + 1) & (SA_SLOTS - 1);
+        }
+        e = sa_pte(lp, &pt);
+        if (!pt || !(e & PTE_P))
+            continue;
+        if (e & PTE_A) {                            /* zweite Chance        */
+            sa_put(pt, lp, e & ~PTE_A);
+            continue;
+        }
+        if ((sl = swap_run_alloc(1)) < 0)
+            break;                                  /* Datei voll           */
+        sa_put(pt, lp, ((unsigned long)sl << 12) | PTE_SWP | (e & (PTE_W | PTE_U)));
+        sa_tlb();                                   /* erst weg, dann
+                                                       schreiben: wer sie
+                                                       derweil braucht,
+                                                       wartet am Riegel   */
+        if (swap_page_io((unsigned)sl, (pg_t)(e >> 12), 1)) {
+            sa_pte(lp, &pt);
+            sa_put(pt, lp, e);                      /* bleibt da          */
+            sa_tlb();
+            swap_run_free((unsigned)sl, 1);
+            break;
+        }
+        mem_free((pg_t)(e >> 12), 1);
+        sa_res--;
+        sa_swp++;
+        sa_outs++;
+        done++;
+    }
+    win_restore(w);
+    kf_klock_leave();
+    return done;
+}

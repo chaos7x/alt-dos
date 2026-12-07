@@ -443,6 +443,8 @@ int __far swap_pf(void)
 
     struct desc vw;
 
+    if (a >= 0x40000000UL && a < 0x80000000UL)
+        return sa_pf(a);                /* Programmbereich (segpg.c)      */
     if (!ISBOX(t) || !pd_box[t] || a >= 0x80000000UL)
         return 0;
     win_save(w);
@@ -608,7 +610,8 @@ void __far swap_boot(const char __far *spec, int sys, char *msg, char *sw_path)
     }
 }
 
-/* ---- Teil 2, Schritt 3: Datensegmente von Programmen (codeswap.c) ------
+/* ---- Plaetze am Stueck (bis 6.5 fuer ganze Segmente; segpg.c nimmt je
+   Seite einen) ------
    k Plaetze am Stueck (ein ausgelagertes Segment merkt sich nur den
    ersten im Deskriptor) -> erster Platz, -1 = keiner */
 int __far swap_run_alloc(unsigned k)

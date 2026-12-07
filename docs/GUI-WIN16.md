@@ -1849,6 +1849,15 @@ SetClipboardViewer, ChangeClipboardChain) startet es bis „Tips und
 Tricks“, dort fehlen die Knöpfe, Felder der Symbolleisten liegen über der
 Titelleiste.
 
+Danach seitenweise (07.12.2026, Entscheidung des Nutzers: Segment-
+Auslagerung nur noch für den Rückport nach 5.x): Programmsegmente liegen
+in 4-KB-Seiten im Programmbereich (1–2 GB linear, `kernel/segpg.c`),
+Seiten erst beim ersten Zugriff, kalte Seiten in die Auslagerungsdatei.
+Die Sonderregeln oben (eigene Segmente abgeben, `seg_pin`, Warten beim
+Zurückholen) entfallen damit auf `main`. Word 6 und Excel 5 laufen in QEMU
+mit 4 MB; Excel meldete in einem Teil der Läufe beim Start „Nicht genügend
+Arbeitsspeicher“ (Ursache offen, mit vollständiger Spur nie gesehen).
+
 ## LDT wächst nach Bedarf (05.12.2026)
 
 Wunsch des Nutzers („4 MB waren damals eher Standard“): Excel/Word sollen

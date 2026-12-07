@@ -64,7 +64,8 @@ Tasks):
 | linear | Inhalt |
 |---|---|
 | 00000000h – 003FFFFFh | im Kernel-Adressraum 1:1; in einer DOS-Box deren eigener Adressraum (s. u.) |
-| bis `mem_top_pg()` | 1:1-Abbildung allen RAMs (Seitentabellen aus `mem_alloc`, mindestens das erste MB) |
+| bis `mem_top_pg()` | 1:1-Abbildung allen RAMs (seit 6.6 nur noch unter 1 GB; darüber Programmbereich) (Seitentabellen aus `mem_alloc`, mindestens das erste MB) |
+| 40000000h – 7FFFFFFFh | Programmbereich (seit 6.6, `segpg.c`): je Segment eines Programms ein Platz zu 64 KB (16 Seiten), Seiten vorhanden, `PTE_LAZY` (genullt beim ersten Zugriff) oder `PTE_SWP` (in `SWAPPER.DAT`); Deskriptorbasis roh (ohne KALIAS). Boxen sehen die Einträge ohne U-Bit |
 | 80000000h – FFBFFFFFh | Kernel-Alias `KALIAS`: Verzeichniseinträge 512 + i zeigen auf dieselben Seitentabellen, also physisch 0 bis knapp 2 GB. Alle Speicherdeskriptoren der GDT (und die Basis in `put_desc`) rechnen mit KALIAS + physisch; physische Adressen für DMA bleiben physisch |
 | FFC00000h – FFFFFFFFh | Verzeichniseintrag 1023 = Fenster-Seitentabelle `win_pt`: vier Plätze zu 32 Seiten (SCRATCH, SCRATCH2, Cache-Fenster, Rest) für Speicher über `MEM_LOW_PG`, dahinter linearer VESA-Bildspeicher (bis 880 Seiten, PTE mit U), die letzten 16 Seiten Geräteregister (`pg_mmio`, z. B. AHCI, PCD/PWT) |
 

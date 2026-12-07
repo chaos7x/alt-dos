@@ -155,7 +155,7 @@ int __far mem_used(pg_t p)
     return p == 0 || p >= max_pg || USED(p);
 }
 
-/* eine bestimmte freie Seite belegen (codeswap.c, Umzug) */
+/* eine bestimmte freie Seite belegen */
 void __far mem_take(pg_t p)
 {
     if (p && p < max_pg && !USED(p)) {

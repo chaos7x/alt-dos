@@ -662,6 +662,7 @@ unsigned long __far v86_create(int t, unsigned kb)
         scratch2_map(PG_LIN(pd_box[t]), 4095);
         put32(SCRATCH2, i, e);
     }
+    sa_box_pd(SCRATCH2);                /* Programmbereich (nur Ring 0)   */
     /* Seitentabelle: erst leer und ROM, dann eigene Seiten */
     scratch2_map(PG_LIN(pt_box[t]), 4095);
     for (i = 0; i < 1024; i++)

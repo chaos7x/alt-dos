@@ -8,8 +8,8 @@
  * LDT-Eintrag darauf (die LDTs sind je Task, die Selektoren also
  * verschieden). Die Eintraege tragen D_ALIAS: seg_free gibt dann nur den
  * Eintrag frei und meldet es hier (shr_unref), der letzte Verweis gibt den
- * Speicher zurueck; seg_compact/seg_out lassen Alias-Eintraege in Ruhe
- * (sonst stimmten die Deskriptoren der anderen nicht mehr).
+ * Speicher zurueck. Der Speicher liegt am Stueck ueber dem Kernel-Alias
+ * (nicht im Programmbereich von segpg.c) und wird nicht ausgelagert.
  *
  * Laeuft mit Kernelsperre wie DosAllocSeg (die Speicherverwaltung steht
  * noch darunter, docs/BIGLOCK.md).

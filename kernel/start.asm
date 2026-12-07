@@ -72,7 +72,7 @@ extern gdt_build_, kmain_, fapi_dispatch_, fault_, kbd_irq_, devhlp_dispatch_
 extern fdc_isr_, preempt_
 extern fpu_nm_
 extern _gdtr, _idtr
-extern v86_exc_, v86_tick_, _fault_vm, dpmi_trap_, swap_pf_, code_np_
+extern v86_exc_, v86_tick_, _fault_vm, dpmi_trap_, swap_pf_
 extern _kpit_div, _kpit_acc
 
 ; ---------------------------------------------------------------------------
@@ -720,11 +720,8 @@ kx_call:
         cmp     word [bp+4+40], 12
         jne     .pf
 .np:
-        lea     ax, [bp+4]              ; Rahmen fuer seg_np (Segment-
-        mov     [_np_frm], ax           ; register des Programms)
-        mov     ax, [bp+4+42]           ; Fehlercode = Selektor
-        call    KCODE2:code_np_
-        pop     bp
+        xor     al, al                  ; #NP/#SS: seit 6.6 gibt es keine
+        pop     bp                      ; ausgelagerten Segmente mehr
         ret
 .pf:    call    KCODE2:swap_pf_
         pop     bp

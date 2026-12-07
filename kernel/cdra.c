@@ -86,13 +86,3 @@ int __far kf_cd_read(int d, unsigned long lba, unsigned sel, unsigned off)
     return r;
 }
 
-/* codeswap.c: Seiten der Programmabbilder/DosAllocSeg zaehlen (hier nur,
-   weil das erste Codesegment voll ist) */
-extern unsigned alloc_units;
-void __far kf_seg_acct(int img, int pages)
-{
-    if (img)
-        image_units += pages;
-    else
-        alloc_units += pages;
-}
