@@ -2157,3 +2157,24 @@ kästchen), Word 6, NOTEPAD, W16TEST 89 OK; 86Box 386DX/40 4 MB AHA-154x
 (Excel: Text und Zahl in den Zellen, W16TEST 89 OK). Offen: ScrollDC
 verschiebt keine Bits (Blättern zeichnet alles neu), Fehlermeldungen von
 Excel liegen teils außerhalb des Bildschirms (Lage der Dialoge).
+
+## PowerPoint 4: Symbolleisten (07.12.2026)
+
+PowerPoint legt jede Symbolleiste als Popup-Dialog (#32770, WS_POPUP) an
+und hängt sie mit SetParent in ein Kindfenster. Windows behandelt ein so
+umgehängtes Fenster wie ein Kind (Lage und Beschneidung im Eltern-
+fenster), bei uns blieb es oberstes Fenster mit Bildschirmkoordinaten –
+die folgenden MoveWindow-Aufrufe legten alle Leisten nach (0,0) über die
+Titelleiste. SetParent macht ein Fenster mit Elternfenster jetzt zum Kind
+(WS_POPUP weg, WS_CHILD dazu), ohne Elternfenster zum obersten. Geprüft
+QEMU 8/4 MB: Titelleiste frei, Leisten an ihrem Platz; Excel und W16TEST
+(89 OK) unverändert.
+
+Offen (gefunden, noch nicht behoben): PowerPoint unterklasst die
+Steuerelemente seiner Dialoge für einen 3D-Look (Eigenschaften über
+SetProp, Prozeduren über SetWindowLong) und zeichnet sie selbst. Dabei
+kommen bei SetTextColor/SetBkColor Zeiger statt Farben an (z. B. C690:06EF,
+„\GUI“) – direkt nach CallWindowProc mit WM_CTLCOLOR an den Dialog und
+GetWindowLong. Folge: Schaltflächen der Symbolleisten und die Knöpfe im
+Tipps-Dialog fehlen, Flächen sind blaugrün, Rahmen rot. Vermutlich erwartet
+der 3D-Code bei WM_CTLCOLOR mehr als nur den Pinsel in AX.

@@ -3190,6 +3190,12 @@ unlesbare FAT 1), der Rest war schon gelöst oder passte nicht.
   QEMU vor dem Lesen des GUI.LOG mit Strg+Alt+Entf beenden (sonst fehlt
   der Rest im Plattencache); das Testabbild fragt nach einem harten Ende
   erst nach CHKDSK (J/N) – die erste Taste geht dorthin.
+  PowerPoint 4 (07.12.2026, „Ok“ des Nutzers zum Vorschlag): SetParent
+  macht ein Fenster mit Elternfenster zum Kind (PowerPoint hängt seine
+  Symbolleisten-Dialoge so ein, sie lagen bei (0,0) über der Titelleiste).
+  Offen: der 3D-Code von PowerPoint setzt Zeiger als Text-/Hintergrund-
+  farbe (nach WM_CTLCOLOR per CallWindowProc) – Knöpfe fehlen; Stand in
+  `docs/GUI-WIN16.md` „PowerPoint 4: Symbolleisten“.
 
 - **MSCDEX in der DOS-Box** erledigt (17.11.2026, für 6.1 abgestimmt;
   in QEMU mit einer genisoimage-CD und einem Testprogramm geprüft – nur

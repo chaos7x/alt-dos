@@ -4560,6 +4560,16 @@ HWND API SetParent(HWND h, HWND np)
     x = w->wr.left;
     y = w->wr.top;
     w->parent = np;
+    /* wie Windows: mit Elternfenster ist es ein Kind (Lage und Beschneidung
+       im Elternfenster), auch wenn der Stil noch WS_POPUP sagt; ohne wird
+       es ein oberstes. PowerPoint legt seine Symbolleisten als Popup-
+       Dialoge an und haengt sie so ein - sie lagen sonst oben links auf
+       dem Bildschirm ueber der Titelleiste */
+    if (p && np != desktop)
+        w->style = (w->style & ~0x80000000UL) | WS_CHILD;
+    else if (!np || np == desktop)
+        w->style &= ~WS_CHILD;
+    win_gen++;
     if (p && (w->style & WS_CHILD)) {
         x -= p->cr.left;
         y -= p->cr.top;
@@ -4580,3 +4590,4 @@ HWND API GetTopWindow(HWND h)
     HWND API GetWindow(HWND h, WORD cmd);
     return h ? GetWindow(h, 5) : GetWindow(GetDesktopWindow(), 5);
 }
+
