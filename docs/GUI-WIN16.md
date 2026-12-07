@@ -2021,6 +2021,8 @@ Registeraufrufe keybd_event/mouse_event/SwitchStackTo/SwitchStackBack,
 GetDCState/SetDCState und CreateDIBSection. Stand danach: von 1213
 Ordinalzahlen fehlen noch 105, fast alle aus dieser Liste.
 
-Test `\DEMO\W16TEST.EXE` erweitert (DDEML mit Server und Kunde in einer
+Test `\DEMO\W16TEST.EXE` erweitert (geprüft QEMU 4 MB mit RTL8139 und
+Echo-Dienst auf dem Rechner: 71 OK; 86Box 386DX/40 4 MB AHA-154x ohne
+Netz: 64 OK; DDEML mit Server und Kunde in einer
 Task und mit dem Programm-Manager, TOOLHELP, SOUND, KEYBOARD, Registry,
 MapSL/MapLS, WINSOCK-Hilfen, WindowFromDC).
