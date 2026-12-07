@@ -95,6 +95,11 @@ long rc_set_dword(LPCSTR path, LPCSTR name, DWORD v);
 long rc_get_sz(DWORD h, LPCSTR name, LPSTR buf, DWORD FAR *n);
 long rc_set_sz(DWORD h, LPCSTR name, LPCSTR s, DWORD n);
 long rc_delval(DWORD k, LPCSTR name);
+long rc_query(DWORD k, LPCSTR name, DWORD FAR *type, BYTE FAR *data, DWORD FAR *len);
+long rc_set(DWORD k, LPCSTR name, DWORD type, const BYTE FAR *data, DWORD len);
+long rc_enumval(DWORD k, DWORD i, LPSTR name, DWORD FAR *nlen, DWORD FAR *type,
+                BYTE FAR *data, DWORD FAR *dlen);
+long rc_flush(void);
 #define RC_HKCR 0x80000000UL
 #define RC_NOMORE 259L
 #define RH(k) ((k) <= 1 ? RC_HKCR : (k))
@@ -937,13 +942,19 @@ void reg_done(void) { if (!rem) reg_save(); }
 
 /* ---- SHELL (Windows 3.1) ---- */
 /* Handle -> Knoten (0/1 = HKEY_CLASSES_ROOT), NONE = ungueltig */
+static const char __far hk_nm[6][24] = {
+    "HKEY_CLASSES_ROOT", "HKEY_CURRENT_USER", "HKEY_LOCAL_MACHINE",
+    "HKEY_USERS", "HKEY_PERFORMANCE_DATA", "HKEY_CURRENT_CONFIG"
+};
 static WORD hkey(DWORD h)
 {
     WORD k;
     if (!reg_load())
         return NONE;
-    if (h <= 1)
+    if (h <= 1 || h == RC_HKCR)
         return hk_cr;
+    if (h > RC_HKCR && h <= RC_HKCR + 5)        /* Hauptschluessel (Windows 95) */
+        return n_path(0, hk_nm[(WORD)(h - RC_HKCR)], 0);
     if (h - 2 >= ntop)
         return NONE;
     k = (WORD)(h - 2);
@@ -1194,5 +1205,120 @@ LONG API RegEnumKey(DWORD key, DWORD i, LPSTR buf, DWORD n)
         return ERROR_NO_MORE_ITEMS;
     if (buf && n)
         fstrncpy(buf, P(N(c).name), n > 0x7FFF ? 0x7FFF : (WORD)n);
+    return ERROR_SUCCESS;
+}
+
+/* ---- KERNEL von Windows 95: benannte Werte (RegQueryValueEx & Co.),
+   Fehler wie Win32 (234 = ERROR_MORE_DATA) ---- */
+LONG API RegQueryValueEx(DWORD key, LPCSTR name, DWORD FAR *res, DWORD FAR *type,
+                         BYTE FAR *data, DWORD FAR *len)
+{
+    WORD k, i, l;
+    (void)res;
+    if (reg_load() && rem) {
+        long e = rc_query(RH(key), name ? name : "", type, data, len);
+        return e == 234L ? 234L : rc_err(e);
+    }
+    k = hkey(key);
+    if (k == NONE)
+        return ERROR_BADKEY;
+    if ((i = v_find(k, name)) == NONE)
+        return 2L;                              /* ERROR_FILE_NOT_FOUND  */
+    l = V(i).len;
+    if (type)
+        *type = V(i).type;
+    if (data && len && *len < l) {
+        *len = l;
+        return 234L;
+    }
+    if (data && l)
+        fmemcpy(data, P(V(i).data), l);
+    if (len)
+        *len = l;
+    return ERROR_SUCCESS;
+}
+LONG API RegSetValueEx(DWORD key, LPCSTR name, DWORD res, DWORD type,
+                       const BYTE FAR *data, DWORD len)
+{
+    WORD k;
+    (void)res;
+    if (len > 0x7FF0UL)
+        return ERROR_INVALID_PARAMETER;
+    if (reg_load() && rem)
+        return rc_err(rc_set(RH(key), name ? name : "", type, data, len));
+    k = hkey(key);
+    if (k == NONE)
+        return ERROR_BADKEY;
+    if (!data || !len) {                        /* leer: p_add braucht ein Byte */
+        WORD i;
+        if (v_set(k, name, (BYTE)type, (const void FAR *)(hk_nm[0] + 17), 1))
+            return ERROR_OUTOFMEMORY;
+        if ((i = v_find(k, name)) != NONE)
+            V(i).len = 0;
+        return ERROR_SUCCESS;
+    }
+    return v_set(k, name, (BYTE)type, data, (WORD)len) ? ERROR_OUTOFMEMORY : ERROR_SUCCESS;
+}
+LONG API RegDeleteValue(DWORD key, LPCSTR name)
+{
+    WORD k, i;
+    if (reg_load() && rem)
+        return rc_err(rc_delval(RH(key), name ? name : ""));
+    k = hkey(key);
+    if (k == NONE)
+        return ERROR_BADKEY;
+    if ((i = v_find(k, name)) == NONE)
+        return 2L;
+    v_unlink(k, i);
+    dirty = 1;
+    return ERROR_SUCCESS;
+}
+LONG API RegEnumValue(DWORD key, DWORD idx, LPSTR name, DWORD FAR *nlen, DWORD FAR *res,
+                      DWORD FAR *type, BYTE FAR *data, DWORD FAR *dlen)
+{
+    WORD k, i, n = 0, l;
+    LPCSTR nm;
+    (void)res;
+    if (reg_load() && rem) {
+        long e = rc_enumval(RH(key), idx, name, nlen, type, data, dlen);
+        return e == RC_NOMORE ? ERROR_NO_MORE_ITEMS : e == 234L ? 234L : rc_err(e);
+    }
+    k = hkey(key);
+    if (k == NONE)
+        return ERROR_BADKEY;
+    for (i = N(k).val; i != NONE && n < idx; i = V(i).next)
+        n++;
+    if (i == NONE)
+        return ERROR_NO_MORE_ITEMS;
+    nm = V(i).name ? P(V(i).name) : hk_nm[0] + 17;
+    l = V(i).name ? fstrlen(nm) : 0;
+    if (nlen) {
+        if (name && *nlen <= l) {
+            *nlen = l;
+            return 234L;
+        }
+        if (name)
+            fstrncpy(name, nm, l + 1);
+        *nlen = l;
+    }
+    if (type)
+        *type = V(i).type;
+    if (data && dlen && *dlen < V(i).len) {
+        *dlen = V(i).len;
+        return 234L;
+    }
+    if (data && V(i).len)
+        fmemcpy(data, P(V(i).data), V(i).len);
+    if (dlen)
+        *dlen = V(i).len;
+    return ERROR_SUCCESS;
+}
+LONG API RegFlushKey(DWORD key)
+{
+    (void)key;
+    if (reg_load() && rem)
+        return rc_err(rc_flush());
+    if (dirty)
+        reg_save();
     return ERROR_SUCCESS;
 }

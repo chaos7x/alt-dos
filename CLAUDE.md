@@ -3148,7 +3148,16 @@ unlesbare FAT 1), der Rest war schon gelöst oder passte nicht.
   `sa_new_run`), COM lesen ohne Warten (retry Bit 1). Metadateien, Pfade,
   Bögen, SaveDC, Selektoren, große Blöcke, Systemzeitgeber, Zeichenhilfen
   aus Windows 95. Test `\DEMO\W16TEST.EXE`, geprüft QEMU 4 MB und 86Box
-  386DX/40 4 MB (26 OK). Offen: SOUND, TOOLHELP, DDEML, WINSOCK.
+  386DX/40 4 MB (26 OK). Zweiter Teil (07.12.2026, 86Box 386DX/40 4 MB: 64 OK ohne Netz): WINSOCK
+  (`gui/wsock.c`, Kernel-Sockets nicht blockierend, Warten mit Yield),
+  DDEML (`gui/ddeml.c` auf echten DDE-Nachrichten, Klasse `#DDEML`,
+  Broadcast-Haken `ddeml_initiate`), TOOLHELP (`gui/thelp.c`), SOUND/
+  KEYBOARD/DISPLAY/MOUSE (`gui/s16x.c`), MMSYSTEM-Rest (`gui/mm16x.c`),
+  Reg*Ex in reg.c, MapSL/MapLS, __0040H. Diskette 3 war voll: COREFONT,
+  DIFF, PATCH, SED, HEXEDIT auf Diskette 4 (`HDDOS4`). W16TEST in QEMU
+  4 MB 71 OK (mit RTL8139 und Echo-Dienst auf dem Rechner), Excel 5 bis
+  zur Mappe. Nicht gebaut: was Wine nur als „stub“ führt, dazu
+  keybd_event/mouse_event, SwitchStackTo, GetDCState, CreateDIBSection.
 
 - **MSCDEX in der DOS-Box** erledigt (17.11.2026, für 6.1 abgestimmt;
   in QEMU mit einer genisoimage-CD und einem Testprogramm geprüft – nur

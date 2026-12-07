@@ -1963,5 +1963,64 @@ waren 965 von 1213 Ordinalzahlen umgesetzt.
   weiter bis zur Mappe in 6 s) und 86Box 386DX/40 4 MB AHA-154x (26 OK,
   Zeichnung richtig).
 
-Als Nächstes: SOUND, SYSTEM-Rest, KEYBOARD, MMSYSTEM-Rest, TOOLHELP,
-DDEML, WINSOCK über die FAPI-Sockets.
+### Zweiter Teil: Module (07.12.2026)
+
+- **WINSOCK** (`gui/wsock.c`, Windows Sockets 1.1, 48 Aufrufe) über die
+  Sockets des Kernels: alle Sockets stehen im Kernel nicht blockierend;
+  ein „blockierender“ Aufruf schaut nach und gibt sonst an die anderen
+  Tasks ab (bzw. ruft den Blockier-Haken des Programms), so steht die
+  Oberfläche nie. Auftrag und Datenpuffer liegen in einem fernen Segment
+  (der Kernel liest nur im DS des Aufrufers, `fapi_sel`). WSAAsyncSelect
+  und WSAAsyncGet* melden sich aus der Hauptschleife (`ws_poll`), die
+  Get*-Aufträge werden gleich erledigt (DNS mit Frist im Kernel), die
+  Nachricht kommt danach. Nur IPv4 (AF_INET), gethostbyaddr ohne
+  Rückwärtsauflösung (Name = Zahlenadresse), Dienste und Protokolle aus
+  einer kleinen Tabelle. Sockets einer Task schließen bei WSACleanup und
+  beim Taskende.
+- **DDEML** (`gui/ddeml.c`, 27 Aufrufe) wie bei Windows auf den
+  gewöhnlichen DDE-Nachrichten: je Instanz ein Horchfenster, je
+  Unterhaltung ein Fenster der Klasse `#DDEML` (user.c); SendMessage
+  HWND_BROADCAST mit WM_DDE_INITIATE reicht an die Horchfenster weiter
+  (`ddeml_initiate`). Damit reden DDEML-Programme auch mit Programmen,
+  die DDE direkt sprechen, und mit dem eingebauten Programm-Manager
+  (ddeprog.c). Synchrone Aufträge warten mit PeekMessage nur auf
+  DDE-Nachrichten; asynchrone melden XTYP_XACT_COMPLETE. HSZ = globales
+  Atom, HDDEDATA = globaler Block mit 12-Byte-Kopf.
+- **TOOLHELP** (`gui/thelp.c`, 28 Aufrufe): GlobalFirst/Next über die LDT
+  der GUI (LAR, Basis über SEG_GETDESC), LocalFirst/Next/Info über die
+  Halde aus krnl.c, Module und Tasks aus `wm[]`/`wt[]`, MemoryRead/Write
+  mit Grenzprüfung, TerminateApp, Zähler; Stapelablauf und Benachrichtigungen
+  angenommen, aber ohne Wirkung.
+- **SOUND** (Notenschlange von Windows 3.0) über den PC-Lautsprecher
+  (FAPI_BEEP; StartSound spielt die Schlange ab und wartet so lange),
+  **KEYBOARD** (Inquire, OemKeyScan, GetKeyboardType …), **DISPLAY** und
+  **MOUSE** (Treiberabfragen), SHELL DriveType (`gui/s16x.c`),
+  COMMDLG-Dialogprozeduren als Exporte (commdlg.c).
+- **MMSYSTEM-Rest** (`gui/mm16x.c`): Joystick über FAPI_JOYSTICK
+  (joyGetPos/PosEx/DevCaps, joySetCapture mit MM_JOY*-Nachrichten aus der
+  Hauptschleife), AUX = CD-Lautstärke über den Mischer der Karte,
+  DriverCallback, PlaySound, MCI-Treiberhilfen, mmTask; MIDI-Eingang,
+  Mixer- und midiStream-Geräte gibt es nicht („kein Gerät“). DrvOpen &
+  Co. sind dieselben Funktionen wie OpenDriver (USER).
+- **KERNEL** von Windows 95: RegQueryValueEx/SetValueEx/EnumValue/
+  DeleteValue/FlushKey (reg.c, über REGSRV oder im eigenen Baum, Haupt-
+  schlüssel 80000000h–80000005h), MapSL/MapLS/UnMapLS, GetModuleName
+  (KERNEL.27), THHOOK, die Konstanten __0040H (Abbild des BIOS-Daten-
+  bereichs, den die Hauptschleife fortschreibt: Takt bei 6Ch) und
+  __A000H/__B800H/… (Ersatzsegment mit Nullen).
+- **USER/GDI**: EnumProps, WindowFromDC, CreateIconFromResourceEx,
+  CreateCursorIconIndirect, MsgWaitForMultipleObjects, OldSetDeskPattern.
+- Platz: GUI.EXE wuchs um 30 KB, Setup-Diskette 3 war voll – COREFONT,
+  DIFF, PATCH, SED, HEXEDIT liegen jetzt auf Diskette 4 in `\DOS`
+  (build.sh `HDDOS4`).
+
+Nicht gebaut (auch bei Wine nur „stub“ oder in GUI.EXE nicht sinnvoll):
+die Gerätetreiber-Hilfen von GDI (DM*, Engine*, Spooler-Interna), interne
+Haken von KERNEL/USER (SetTaskSwitchProc, WinOldAp*, BEAR*, …), die
+Registeraufrufe keybd_event/mouse_event/SwitchStackTo/SwitchStackBack,
+GetDCState/SetDCState und CreateDIBSection. Stand danach: von 1213
+Ordinalzahlen fehlen noch 105, fast alle aus dieser Liste.
+
+Test `\DEMO\W16TEST.EXE` erweitert (DDEML mit Server und Kunde in einer
+Task und mit dem Programm-Manager, TOOLHELP, SOUND, KEYBOARD, Registry,
+MapSL/MapLS, WINSOCK-Hilfen, WindowFromDC).

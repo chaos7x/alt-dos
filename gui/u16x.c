@@ -1057,3 +1057,24 @@ short API BuildCommDCB(LPCSTR s, struct dcb16 FAR *d)
     }
     return 0;
 }
+
+/* MsgWaitForMultipleObjects (Windows 95): Objekte gibt es in Win16 nicht -
+   gewartet wird auf Eingang in der Schlange oder die Frist */
+DWORD API MsgWaitForMultipleObjects(DWORD n, const DWORD FAR *h, BOOL all,
+                                    DWORD ms, DWORD mask)
+{
+    DWORD API GetQueueStatus(WORD fl);
+    DWORD API GetTickCount(void);
+    BOOL API Yield(void);
+    DWORD t0 = GetTickCount();
+    (void)h; (void)all;
+    for (;;) {
+        if (HIWORD(GetQueueStatus((WORD)mask)))
+            return n;                           /* WAIT_OBJECT_0 + n     */
+        if (ms != 0xFFFFFFFFUL && GetTickCount() - t0 >= ms)
+            return 0x102;                       /* WAIT_TIMEOUT          */
+        if (cur_task < 0)
+            return 0x102;
+        Yield();
+    }
+}

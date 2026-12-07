@@ -40,6 +40,73 @@ UINT  WINAPI LocalCountFree(void);
 UINT  WINAPI GetExePtr(HANDLE);
 BOOL  WINAPI SubtractRect(RECT FAR *, const RECT FAR *, const RECT FAR *);
 int   WINAPI FormatMessage(DWORD, LPCSTR, UINT, UINT, LPSTR, UINT, DWORD FAR *);
+/* Windows 95: Registry im KERNEL, Thunks */
+LONG  WINAPI RegCreateKey(DWORD, LPCSTR, DWORD FAR *);
+LONG  WINAPI RegCloseKey(DWORD);
+LONG  WINAPI RegDeleteKey(DWORD, LPCSTR);
+LONG  WINAPI RegSetValueEx(DWORD, LPCSTR, DWORD, DWORD, const BYTE FAR *, DWORD);
+LONG  WINAPI RegQueryValueEx(DWORD, LPCSTR, DWORD FAR *, DWORD FAR *, BYTE FAR *, DWORD FAR *);
+LONG  WINAPI RegEnumValue(DWORD, DWORD, LPSTR, DWORD FAR *, DWORD FAR *, DWORD FAR *, BYTE FAR *, DWORD FAR *);
+LONG  WINAPI RegDeleteValue(DWORD, LPCSTR);
+DWORD WINAPI MapSL(DWORD);
+DWORD WINAPI MapLS(DWORD);
+void  WINAPI UnMapLS(DWORD);
+HWND  WINAPI WindowFromDC(HDC);
+/* DDEML */
+typedef DWORD (FAR PASCAL *DDECB)(UINT, UINT, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD);
+UINT  WINAPI DdeInitialize(DWORD FAR *, DDECB, DWORD, DWORD);
+BOOL  WINAPI DdeUninitialize(DWORD);
+DWORD WINAPI DdeCreateStringHandle(DWORD, LPCSTR, int);
+BOOL  WINAPI DdeFreeStringHandle(DWORD, DWORD);
+DWORD WINAPI DdeNameService(DWORD, DWORD, DWORD, UINT);
+DWORD WINAPI DdeConnect(DWORD, DWORD, DWORD, void FAR *);
+BOOL  WINAPI DdeDisconnect(DWORD);
+DWORD WINAPI DdeClientTransaction(const BYTE FAR *, DWORD, DWORD, DWORD, UINT, UINT, DWORD, DWORD FAR *);
+DWORD WINAPI DdeCreateDataHandle(DWORD, const BYTE FAR *, DWORD, DWORD, DWORD, UINT, UINT);
+DWORD WINAPI DdeGetData(DWORD, BYTE FAR *, DWORD, DWORD);
+BOOL  WINAPI DdeFreeDataHandle(DWORD);
+BOOL  WINAPI DdePostAdvise(DWORD, DWORD, DWORD);
+int   WINAPI DdeCmpStringHandles(DWORD, DWORD);
+/* TOOLHELP */
+BOOL  WINAPI TaskFirst(void FAR *);
+BOOL  WINAPI TaskNext(void FAR *);
+BOOL  WINAPI ModuleFirst(void FAR *);
+BOOL  WINAPI ModuleNext(void FAR *);
+BOOL  WINAPI GlobalFirst(void FAR *, UINT);
+BOOL  WINAPI GlobalNext(void FAR *, UINT);
+BOOL  WINAPI LocalInfo(void FAR *, UINT);
+DWORD WINAPI MemoryRead(UINT, DWORD, void FAR *, DWORD);
+BOOL  WINAPI TimerCount(void FAR *);
+/* SOUND, KEYBOARD, MMSYSTEM */
+int   WINAPI OpenSound(void);
+void  WINAPI CloseSound(void);
+int   WINAPI SetVoiceAccent(int, int, int, int, int);
+int   WINAPI SetVoiceNote(int, int, int, int);
+int   WINAPI StartSound(void);
+int   WINAPI CountVoiceNotes(int);
+int   WINAPI GetKeyboardType(int);
+DWORD WINAPI OemKeyScan(UINT);
+UINT  WINAPI joyGetNumDevs(void);
+UINT  WINAPI auxGetNumDevs(void);
+BOOL  WINAPI DriverCallback(DWORD, UINT, UINT, UINT, DWORD, DWORD, DWORD);
+/* WINSOCK */
+int   WINAPI WSAStartup(UINT, void FAR *);
+int   WINAPI WSACleanup(void);
+int   WINAPI WSAGetLastError(void);
+UINT  WINAPI socket(int, int, int);
+int   WINAPI closesocket(UINT);
+int   WINAPI bind(UINT, const void FAR *, int);
+int   WINAPI listen(UINT, int);
+int   WINAPI getsockname(UINT, void FAR *, int FAR *);
+int   WINAPI connect(UINT, const void FAR *, int);
+int   WINAPI send(UINT, const char FAR *, int, int);
+int   WINAPI recv(UINT, char FAR *, int, int);
+void FAR * WINAPI gethostbyname(LPCSTR);
+DWORD WINAPI inet_addr(LPCSTR);
+LPSTR WINAPI inet_ntoa(DWORD);
+int   WINAPI gethostname(LPSTR, int);
+void FAR * WINAPI getservbyname(LPCSTR, LPCSTR);
+UINT  WINAPI htons(UINT);
 
 static HFILE lf;
 static int nok, nerr;
@@ -142,6 +209,206 @@ static void t_kernel(void)
     }
 }
 
+/* ---- DDEML: Server und Kunde in dieser Task ---- */
+static DWORD d_srv, d_cli, h_svc, h_top, h_item;
+static int d_exec, d_poke, d_adv;
+DWORD FAR PASCAL __export ddecb(UINT type, UINT fmt, DWORD hc, DWORD s1, DWORD s2,
+                                DWORD hd, DWORD x1, DWORD x2)
+{
+    static BYTE b[32];
+    (void)fmt; (void)hc; (void)x1; (void)x2;
+    switch (type) {
+    case 0x1062:                                /* XTYP_CONNECT          */
+        return DdeCmpStringHandles(s1, h_top) == 0;
+    case 0x20B0:                                /* XTYP_REQUEST          */
+        return DdeCreateDataHandle(d_srv, (const BYTE FAR *)"Antwort", 8, 0, s2, CF_TEXT, 0);
+    case 0x4050:                                /* XTYP_EXECUTE          */
+        DdeGetData(hd, b, sizeof(b), 0);
+        d_exec = b[0] == '[' && b[1] == 'T';
+        return 0x8000;
+    case 0x4090:                                /* XTYP_POKE             */
+        DdeGetData(hd, b, sizeof(b), 0);
+        d_poke = b[0] == '4' && b[1] == '2';
+        return 0x8000;
+    case 0x1030:                                /* XTYP_ADVSTART         */
+        return 1;
+    case 0x2022:                                /* XTYP_ADVREQ           */
+        return DdeCreateDataHandle(d_srv, (const BYTE FAR *)"Neu", 4, 0, s2, CF_TEXT, 0);
+    case 0x4010:                                /* XTYP_ADVDATA          */
+        DdeGetData(hd, b, sizeof(b), 0);
+        d_adv = b[0] == 'N';
+        return 0x8000;
+    }
+    return 0;
+}
+
+static void t_dde(void)
+{
+    DWORD hc, hd, r;
+    static BYTE b[64];
+    MSG m;
+    int i;
+    res(DdeInitialize(&d_srv, ddecb, 0, 0) == 0, "DdeInitialize Server");
+    res(DdeInitialize(&d_cli, ddecb, 0x10, 0) == 0, "DdeInitialize Kunde");
+    h_svc = DdeCreateStringHandle(d_srv, "W16SRV", 0);
+    h_top = DdeCreateStringHandle(d_srv, "Thema", 0);
+    h_item = DdeCreateStringHandle(d_srv, "Wert", 0);
+    res(h_svc && h_top && h_item, "DdeCreateStringHandle");
+    res(DdeNameService(d_srv, h_svc, 0, 1) != 0, "DdeNameService");
+    hc = DdeConnect(d_cli, h_svc, h_top, 0);
+    res(hc != 0, "DdeConnect");
+    if (hc) {
+        hd = DdeClientTransaction(0, 0, hc, h_item, CF_TEXT, 0x20B0, 3000, &r);
+        b[0] = 0;
+        if (hd) {
+            DdeGetData(hd, b, sizeof(b), 0);
+            DdeFreeDataHandle(hd);
+        }
+        res(b[0] == 'A' && b[6] == 't', "DDE REQUEST");
+        res(DdeClientTransaction((const BYTE FAR *)"[Test]", 7, hc, 0, 0, 0x4050, 3000, &r)
+            && d_exec, "DDE EXECUTE");
+        res(DdeClientTransaction((const BYTE FAR *)"42", 3, hc, h_item, CF_TEXT, 0x4090, 3000, &r)
+            && d_poke, "DDE POKE");
+        res(DdeClientTransaction(0, 0, hc, h_item, CF_TEXT, 0x1030, 3000, &r) != 0,
+            "DDE ADVSTART");
+        DdePostAdvise(d_srv, h_top, h_item);
+        for (i = 0; i < 50 && !d_adv; i++)
+            if (PeekMessage(&m, 0, 0x3E0, 0x3E8, PM_REMOVE))
+                DispatchMessage(&m);
+        res(d_adv, "DDE Advise-Daten");
+        res(DdeClientTransaction(0, 0, hc, h_item, CF_TEXT, 0x8040, 3000, &r) != 0,
+            "DDE ADVSTOP");
+        res(DdeDisconnect(hc), "DdeDisconnect");
+    }
+    /* mit dem eingebauten Programm-Manager (rohes DDE) */
+    {
+        DWORD a = DdeCreateStringHandle(d_cli, "PROGMAN", 0);
+        hc = DdeConnect(d_cli, a, a, 0);
+        res(hc != 0, "DdeConnect PROGMAN");
+        if (hc) {
+            hd = DdeClientTransaction(0, 0, hc, a, CF_TEXT, 0x20B0, 3000, &r);
+            res(hd != 0, "DDE REQUEST PROGMAN (Gruppen)");
+            if (hd)
+                DdeFreeDataHandle(hd);
+            DdeDisconnect(hc);
+        }
+        DdeFreeStringHandle(d_cli, a);
+    }
+    DdeFreeStringHandle(d_srv, h_svc);
+    DdeFreeStringHandle(d_srv, h_top);
+    DdeFreeStringHandle(d_srv, h_item);
+    res(DdeUninitialize(d_cli) && DdeUninitialize(d_srv), "DdeUninitialize");
+}
+
+/* ---- TOOLHELP, SOUND, KEYBOARD, MMSYSTEM, Registry, Thunks ---- */
+static void t_misc(void)
+{
+    static BYTE te[40], me[276], ge[36], li[6], ti[12];
+    static char nm[16];
+    static BYTE dat[8];
+    DWORD k, v, t, n, l, lin, sp;
+    UINT h;
+    char FAR *p;
+    *(DWORD FAR *)te = 40;
+    for (n = 0, h = TaskFirst(te); h && n < 20; h = TaskNext(te), n++)
+        if (te[26] == 'W' && te[27] == '1')
+            break;
+    res(h, "TaskFirst/TaskNext (W16TEST gefunden)");
+    *(DWORD FAR *)me = 276;
+    res(ModuleFirst(me) && me[4] != 0, "ModuleFirst");
+    *(DWORD FAR *)ge = 36;
+    for (n = 0, h = GlobalFirst(ge, 0); h && n < 5000; h = GlobalNext(ge, 0))
+        n++;
+    res(n > 10, "GlobalFirst/GlobalNext");
+    hex("Bloecke", n);
+    *(DWORD FAR *)li = 6;
+    res(LocalInfo(li, SELECTOROF((void FAR *)li)) &&
+        *(WORD FAR *)(li + 4) > 0, "LocalInfo");
+    *(DWORD FAR *)ti = 12;
+    res(TimerCount(ti) && *(DWORD FAR *)(ti + 4) > 0, "TimerCount");
+    h = GlobalAlloc(GMEM_FIXED, 64);
+    p = (char FAR *)GlobalLock(h);
+    p[5] = 'x';
+    res(MemoryRead(SELECTOROF(p), 5, dat, 1) == 1 && dat[0] == 'x', "MemoryRead");
+    /* Thunk-Hilfen */
+    lin = MapSL((DWORD)(void FAR *)p);
+    sp = MapLS(lin + 5);
+    res(lin != 0 && sp != 0 && *(char FAR *)sp == 'x', "MapSL/MapLS");
+    UnMapLS(sp);
+    GlobalFree(h);
+
+    res(OpenSound() == 1, "OpenSound");
+    SetVoiceAccent(1, 240, 128, 0, 0);
+    SetVoiceNote(1, 37, 32, 0);
+    res(CountVoiceNotes(1) == 1, "SetVoiceNote");
+    StartSound();
+    CloseSound();
+    res(GetKeyboardType(0) == 4, "GetKeyboardType");
+    res((OemKeyScan('A') & 0xFF) == 0x1E, "OemKeyScan");
+    hex("Joysticks", joyGetNumDevs());
+    hex("AUX", auxGetNumDevs());
+
+    /* Registry wie Windows 95 */
+    res(RegCreateKey(1, "W16Test", &k) == 0, "RegCreateKey");
+    v = 0x12345678UL;
+    res(RegSetValueEx(k, "Zahl", 0, 4, (BYTE FAR *)&v, 4) == 0, "RegSetValueEx");
+    v = 0; l = 4;
+    res(RegQueryValueEx(k, "Zahl", 0, &t, (BYTE FAR *)&v, &l) == 0 && t == 4 &&
+        v == 0x12345678UL, "RegQueryValueEx");
+    n = sizeof(nm); l = 4;
+    res(RegEnumValue(k, 0, nm, &n, 0, &t, (BYTE FAR *)&v, &l) == 0 && nm[0] == 'Z',
+        "RegEnumValue");
+    res(RegDeleteValue(k, "Zahl") == 0, "RegDeleteValue");
+    RegCloseKey(k);
+    RegDeleteKey(1, "W16Test");
+}
+
+/* ---- WINSOCK (ohne Netz nur die Hilfen) ---- */
+static void t_sock(void)
+{
+    static BYTE wd[400], sa[16];
+    static char hn[64];
+    UINT s;
+    int l;
+    void FAR *se;
+    res(WSAStartup(0x0101, wd) == 0 && *(UINT FAR *)wd == 0x0101, "WSAStartup");
+    res(inet_addr("10.0.2.15") == 0x0F02000AUL, "inet_addr");
+    res(inet_ntoa(0x0F02000AUL)[0] == '1' && inet_ntoa(0x0F02000AUL)[8] == '5', "inet_ntoa");
+    res(gethostname(hn, sizeof(hn)) == 0 && hn[0], "gethostname");
+    se = getservbyname("http", "tcp");
+    res(se && ((short FAR *)se)[4] == (short)htons(80), "getservbyname");
+    s = socket(2, 1, 0);
+    if (s == (UINT)-1) {
+        hex("socket ohne Netz, Fehler", WSAGetLastError());
+    } else {
+        sa[0] = 2; sa[1] = 0;
+        *(UINT FAR *)(sa + 2) = htons(5557);
+        res(bind(s, sa, 16) == 0, "bind");
+        res(listen(s, 2) == 0, "listen");
+        l = 16;
+        res(getsockname(s, sa, &l) == 0 && sa[3] == (5557 & 255), "getsockname");
+        res(closesocket(s) == 0, "closesocket");
+        /* Echo-Dienst des Testrechners (10.0.2.2:7777), wenn er laeuft */
+        se = gethostbyname("10.0.2.2");
+        res(se != 0, "gethostbyname");
+        s = socket(2, 1, 0);
+        sa[0] = 2; sa[1] = 0;
+        *(UINT FAR *)(sa + 2) = htons(7777);
+        sa[4] = 10; sa[5] = 0; sa[6] = 2; sa[7] = 2;
+        if (connect(s, sa, 16) == 0) {
+            static char eb[16];
+            int n = 0, k;
+            res(send(s, "Hallo Welt", 10, 0) == 10, "send");
+            while (n < 10 && (k = recv(s, eb + n, 10 - n, 0)) > 0)
+                n += k;
+            res(n == 10 && eb[0] == 'H' && eb[9] == 't', "recv (Echo)");
+        } else
+            hex("connect 10.0.2.2:7777, Fehler", WSAGetLastError());
+        closesocket(s);
+    }
+    res(WSACleanup() == 0, "WSACleanup");
+}
+
 /* Metadatei: Rechteck, Linie, Text aufzeichnen, dann abspielen */
 static HANDLE mf;
 static void t_meta(void)
@@ -172,7 +439,6 @@ static void paint(HWND hw, HDC dc)
     static POINT pp[16];
     static BYTE pt[16];
     int n;
-    (void)hw;
     /* Metadatei abspielen bei (10,10) */
     SaveDC(dc);
     SetViewportOrg(dc, 10, 10);
@@ -217,6 +483,7 @@ static void paint(HWND hw, HDC dc)
         res(GetPixel(dc, 400, 115) == RGB(0, 128, 0), "FloodFill");
         res(GetPixel(dc, 30, 25) == RGB(255, 0, 0), "PlayMetaFile (rotes Rechteck)");
         res(IsGDIObject(dc) == 7, "IsGDIObject(DC)");
+        res(WindowFromDC(dc) == hw, "WindowFromDC");
     }
 }
 
@@ -253,6 +520,9 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     lf = _lcreat("W16TEST.TXT", 0);
     t_kernel();
     t_meta();
+    t_dde();
+    t_misc();
+    t_sock();
     wc.style = CS_HREDRAW | CS_VREDRAW;
     wc.lpfnWndProc = WndProc;
     wc.cbClsExtra = wc.cbWndExtra = 0;

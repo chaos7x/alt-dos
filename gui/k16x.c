@@ -726,3 +726,52 @@ void sys_timers(void)
 WORD API Get80x87SaveSize(void) { return 94; }
 void API Save80x87State(LPSTR p) { (void)p; }
 void API Restore80x87State(LPCSTR p) { (void)p; }
+
+/* GetModuleName (KERNEL.27, Windows 3.0): Name eines Moduls */
+BOOL API GetModuleName(WORD hinst, LPSTR buf, short n)
+{
+    int m = mod_of_inst(hinst);
+    if (m < 0 || !buf || n < 1)
+        return 0;
+    fstrncpy(buf, wm[m].name, n);
+    return 1;
+}
+
+/* DebugBreak: kein Debugger - nur vermerkt */
+void API DebugBreak(void) { glogfn("DebugBreak", cur_task); }
+
+/* Thunk-Hilfen von Windows 95: Segmentzeiger <-> lineare Adresse (die rohe
+   Basis im Programmbereich) */
+DWORD API MapSL(DWORD sp)
+{
+    WORD s = HIWORD(sp);
+    if (!s || !getdesc(s))
+        return 0;
+    return sd.base + LOWORD(sp);
+}
+DWORD API MapLS(DWORD lin)
+{
+    WORD s;
+    DWORD lim;
+    if (!lin)
+        return 0;
+    s = AllocSelector(0);
+    if (!s)
+        return 0;
+    /* Grenze so gross wie moeglich, aber im eigenen Speicher (der Kernel
+       lehnt sonst ab): von 64 KB abwaerts halbieren */
+    for (lim = 0xFFFFUL; lim; lim >>= 1) {
+        sd.base = lin;
+        sd.limit = lim;
+        sd.acc = 0xF2;
+        if (setdesc(s))
+            return MAKELONG(0, s);
+    }
+    FreeSelector(s);
+    return 0;
+}
+void API UnMapLS(DWORD sp)
+{
+    if (HIWORD(sp))
+        FreeSelector(HIWORD(sp));
+}

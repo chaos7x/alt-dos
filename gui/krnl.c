@@ -77,6 +77,8 @@ void task_reap(int t)
 {
     if (!wt[t].used)
         return;
+    ws_task_end(t);                             /* WINSOCK: Sockets zu  */
+    dde_task_end(t);                            /* DDEML: Instanzen weg */
     user_task_end(t);
     mm_task_end(t);
     px_reap(t);

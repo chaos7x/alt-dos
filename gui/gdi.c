@@ -4926,3 +4926,10 @@ HBRUSH API CreateDIBPatternBrush(WORD hg, WORD use)
     (void)hg; (void)use;
     return CreatePatternBrush(0);
 }
+
+/* WindowFromDC: Fenster eines DC (0 = Speicher-DC/Bildschirm) */
+HWND API WindowFromDC(HDC h)
+{
+    struct dcs *d = dptr(h);
+    return d ? d->hwnd : 0;
+}

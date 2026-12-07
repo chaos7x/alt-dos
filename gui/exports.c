@@ -32,6 +32,33 @@ int exp_builtin(LPCSTR mod)
     return 0;
 }
 
+/* KERNEL-Konstanten fuer feste Speicherbereiche (__0040H ...): Windows
+   gibt Selektoren auf den echten Speicher - hier Ersatzsegmente. __0040H
+   ist ein Abbild des BIOS-Datenbereichs, das die Hauptschleife fortschreibt
+   (Takt bei 6Ch, Tastaturmerker, Bildschirm 80x25), damit Programme, die
+   dort auf den Takt warten, weiterkommen. */
+static WORD __far thhook[8];
+static DWORD bda_t;
+static WORD bda_last;
+static WORD bda_sel;
+void bda_tick(void)
+{
+    BYTE FAR *b;
+    WORD n;
+    if (!bda_sel)
+        return;
+    b = (BYTE FAR *)MKFP(bda_sel, 0);
+    n = DosQTicks();                            /* 1/100 s               */
+    bda_t += (WORD)(n - bda_last);
+    bda_last = n;
+    *(DWORD FAR *)(b + 0x6C) = bda_t * 182UL / 1000UL;
+    b[0x49] = 3;                                /* Bildmodus             */
+    *(WORD FAR *)(b + 0x4A) = 80;
+    b[0x84] = 24;
+    *(WORD FAR *)(b + 0x10) = 0x0021;           /* Ausstattung           */
+    *(WORD FAR *)(b + 0x13) = 640;              /* KB unten              */
+}
+
 void FAR *exp_find(LPCSTR mod, WORD ord, WORD FAR *isconst)
 {
     const struct ex __far *t;
@@ -41,7 +68,23 @@ void FAR *exp_find(LPCSTR mod, WORD ord, WORD FAR *isconst)
         if (ord == 114) { *isconst = 1; return MKFP(0, 8); }        /* __AHINCR  */
         if (ord == 113) { *isconst = 1; return MKFP(0, 3); }        /* __AHSHIFT */
         if (ord == 178) { *isconst = 1; return MKFP(0, 0x0413); }   /* __WINFLAGS */
-        if (ord == 173) {                                           /* __ROMBIOS */
+        if (ord == 332)                                             /* THHOOK    */
+            return (void FAR *)thhook;
+        if (ord == 193) {                                           /* __0040H   */
+            if (!bda_sel && (bda_sel = seg_new(0x300)) != 0)
+                bda_tick();
+            *isconst = 1;
+            return MKFP(0, bda_sel);
+        }
+        if (ord == 174 || ord == 179 || ord == 181 || ord == 182 ||   /* __A000H __D000H */
+            ord == 183 || ord == 190 || ord == 195) {               /* __B000H __B800H __0000H __E000H __C000H */
+            static WORD zsel;                   /* Ersatz: 64 KB Nullen   */
+            if (!zsel)
+                zsel = seg_new(0);
+            *isconst = 1;
+            return MKFP(0, zsel);
+        }
+        if (ord == 173 || ord == 194) {                             /* __ROMBIOS, __F000H */
             static WORD rom;                    /* Ersatz: Nullen, Modell AT */
             if (!rom && (rom = seg_new(0)) != 0) {
                 fmemset(MKFP(rom, 0), 0, 0xFFFF);

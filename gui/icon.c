@@ -379,3 +379,28 @@ WORD API InternalExtractIcon(WORD hinst, LPCSTR file, WORD idx, WORD n)
             p[i] = ExtractIcon(hinst, file, idx + i);
     return g;
 }
+
+/* CreateIconFromResourceEx (Windows 95): Daten eines Symbols (DIB) bzw.
+   Zeigers (vorn 4 Byte Brennpunkt) aus einer Ressource */
+WORD API CreateIconFromResourceEx(const BYTE FAR *bits, DWORD size, BOOL icon,
+                                  DWORD ver, short cx, short cy, WORD fl)
+{
+    (void)ver; (void)cx; (void)cy; (void)fl;
+    if (!bits || size < 44)
+        return 0;
+    return icon_dib(icon ? bits : bits + 4);
+}
+/* CreateCursorIconIndirect: CURSORICONINFO (Brennpunkt, Breite, Hoehe,
+   Bytes je Zeile, Ebenen, Bits) + AND- und XOR-Bild */
+WORD API CreateCursorIconIndirect(WORD hinst, const BYTE FAR *ci, const void FAR *andb,
+                                  const void FAR *xorb)
+{
+    WORD API CreateCursor(WORD hinst, short hx, short hy, short w, short h,
+                          const void FAR *andb, const void FAR *xorb);
+    const short FAR *s = (const short FAR *)ci;
+    if (!ci)
+        return 0;
+    if ((s[0] || s[1]) && ci[10] == 1 && ci[11] == 1)
+        return CreateCursor(hinst, s[0], s[1], s[2], s[3], andb, xorb);
+    return CreateIcon(hinst, s[2], s[3], ci[10], ci[11], andb, xorb);
+}

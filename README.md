@@ -524,6 +524,14 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   OpenComm/ReadComm/WriteComm, Zeichenhilfen aus Windows 95 (DrawEdge,
   DrawFrameControl, DrawState), Systemzeitgeber, Profile-Abschnitte;
   Testprogramm `\DEMO\W16TEST.EXE` (schreibt W16TEST.TXT)
+- Win16-Module nach Wine: WINSOCK (Windows Sockets 1.1 über die Sockets
+  des Kernels, blockierende Aufrufe ohne stehende Oberfläche,
+  WSAAsyncSelect), DDEML (auf echten DDE-Nachrichten – spricht auch mit
+  dem eingebauten Programm-Manager), TOOLHELP (Halden, Module, Tasks,
+  Speicher lesen), SOUND (Notenschlange über den PC-Lautsprecher),
+  KEYBOARD/DISPLAY/MOUSE-Abfragen, MMSYSTEM-Rest (Joystick, AUX,
+  PlaySound, DriverCallback, mmTask), Registry-Aufrufe von Windows 95
+  (RegQueryValueEx & Co.), MapSL/MapLS, __0040H mit laufendem Takt
 - Win16: IsBadCodePtr nimmt auch ausgelagerte Codesegmente (Excel hielt sie
   sonst für Segmentnummern), GetFreeSpace zählt die Auslagerungsdatei mit,
   die Suche nach der Datenträgerbezeichnung (Attribut 08h) liefert die

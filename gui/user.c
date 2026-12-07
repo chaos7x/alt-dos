@@ -3236,6 +3236,8 @@ LONG API SendMessage(HWND h, WORD m, WORD wp, DWORD lp)
                 send_msg(HW(i), m, wp, lp);
         if (m == 0x03E0)                        /* WM_DDE_INITIATE: der   */
             ddeprog_initiate(wp, lp);           /* Programm-Manager       */
+        if (m == 0x03E0)
+            ddeml_initiate(wp, lp);             /* DDEML-Server (ddeml.c) */
         return 0;
     }
     return send_msg(h, m, wp, lp);
@@ -4106,8 +4108,11 @@ void user_init(void)
     /* DDE-Server "PROGMAN" fuer Setup-Programme (ddeprog.c), unsichtbar */
     cl[11].used = 1; cl[11].internal = 1; fstrncpy(cl[11].name, "#DDEPROG", 24);
     cl[11].proc = ddeprog_proc;
+    /* Fenster der DDEML-Unterhaltungen (ddeml.c), unsichtbar */
+    cl[12].used = 1; cl[12].internal = 1; fstrncpy(cl[12].name, "#DDEML", 24);
+    cl[12].proc = ddeml_proc;
     cursor_init();
-    for (i = 0; i < 12; i++)                    /* eingebaute: Pfeil,    */
+    for (i = 0; i < 13; i++)                    /* eingebaute: Pfeil,    */
         cl[i].cursor = cursor_sys(i == 4 ? 1 : 0);  /* Edit: I-Balken    */
     win_ini();
     rset(&r, 0, 0, SCR_W, SCR_H);

@@ -774,3 +774,30 @@ short API ToAscii(WORD vk, WORD sc, BYTE FAR *ks, DWORD FAR *out, WORD fl)
     *out = c;
     return 1;
 }
+
+/* EnumProps: Rueckruf (Fenster, Name, Wert) je Eigenschaft; Name als
+   Zeichenkette (fbuf) oder Atom im unteren Wort */
+extern char fbuf[264];                  /* krnl.c, Arbeitspuffer         */
+short API EnumProps(HWND h, DWORD proc)
+{
+    WORD API GlobalGetAtomName(WORD a, LPSTR s, short n);
+    short i, r = -1;
+    WORD w[4];
+    if (!prop_sel || !proc)
+        return -1;
+    for (i = 0; i < NPROP; i++) {
+        LPCSTR nm;
+        if (PROP(i).h != h)
+            continue;
+        if (PROP(i).atom >= 0xC000 && GlobalGetAtomName(PROP(i).atom, fbuf, 64))
+            nm = (LPCSTR)fbuf;
+        else
+            nm = (LPCSTR)MKFP(0, PROP(i).atom);
+        w[0] = h; w[1] = SELOF(nm); w[2] = OFFOF(nm); w[3] = PROP(i).val;
+        r = (short)call16f((void FAR *)proc, cur_task >= 0 ? wt[cur_task].hinst : gui_ds,
+                           4, (const WORD FAR *)w);
+        if (!r)
+            break;
+    }
+    return r;
+}

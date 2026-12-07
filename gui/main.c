@@ -353,6 +353,9 @@ void gui_main(void)
             break;
         mm_pump();
         sys_timers();                           /* SYSTEM.CreateSystemTimer */
+        ws_poll();                              /* WINSOCK: Async-Meldungen */
+        joy_poll();                             /* MMSYSTEM joySetCapture */
+        bda_tick();                             /* KERNEL __0040H         */
         gdi_flush();
         reg_idle();
         srv_idle();                             /* = DosSleep(10)       */

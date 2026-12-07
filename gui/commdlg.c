@@ -1250,3 +1250,21 @@ BOOL API PrintDlg(BYTE FAR *p)
                    (fl & 0x40) ? "Druckereinrichtung" : "Drucken", 0x30);
     return 0;
 }
+
+/* Dialogprozeduren von COMMDLG als Exporte (wie Wine): Programme, die
+   eigene Vorlagen mit einer fremden Prozedur verbinden, rufen sie direkt.
+   Drucken gibt es nicht ("kein Drucker") - die Druckdialoge lehnen ab. */
+BOOL API FileOpenDlgProc(HWND d, WORD m, WORD wp, DWORD lp) { return fd_proc(d, m, wp, lp); }
+BOOL API FileSaveDlgProc(HWND d, WORD m, WORD wp, DWORD lp) { return fd_proc(d, m, wp, lp); }
+BOOL API ColorDlgProc(HWND d, WORD m, WORD wp, DWORD lp) { return cc_proc(d, m, wp, lp); }
+BOOL API FindTextDlgProc(HWND d, WORD m, WORD wp, DWORD lp) { return fr_proc(d, m, wp, lp); }
+BOOL API ReplaceTextDlgProc(HWND d, WORD m, WORD wp, DWORD lp) { return fr_proc(d, m, wp, lp); }
+BOOL API FormatCharDlgProc(HWND d, WORD m, WORD wp, DWORD lp) { return cf_proc(d, m, wp, lp); }
+BOOL API PrintDlgProc(HWND d, WORD m, WORD wp, DWORD lp)
+{ (void)d; (void)m; (void)wp; (void)lp; return 0; }
+BOOL API PrintSetupDlgProc(HWND d, WORD m, WORD wp, DWORD lp)
+{ (void)d; (void)m; (void)wp; (void)lp; return 0; }
+short API FontStyleEnumProc(DWORD lf, DWORD tm, short type, DWORD lp)
+{ (void)lf; (void)tm; (void)type; (void)lp; return 1; }
+short API FontFamilyEnumProc(DWORD lf, DWORD tm, short type, DWORD lp)
+{ (void)lf; (void)tm; (void)type; (void)lp; return 1; }

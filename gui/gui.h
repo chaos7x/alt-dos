@@ -222,6 +222,10 @@ int   g_hfree(WORD h);
 DWORD g_hsize(WORD h);
 WORD  g_hrealloc(WORD h, DWORD size);
 void  sys_timers(void);
+void  ws_poll(void);                    /* wsock.c: WINSOCK */
+void  ws_task_end(int t);
+void  joy_poll(void);                   /* mm16x.c */
+void  bda_tick(void);                   /* exports.c: __0040H */
 
 /* ---- GDI (gdi.c) ---- */
 /* Bildgroesse: 640x480 mit 16 Farben, mit 256 Farben ueber VESA auch
@@ -359,6 +363,9 @@ LONG FAR PASCAL dlg_proc(HWND h, WORD msg, WORD wp, DWORD lp);
 LONG FAR PASCAL listbox_proc(HWND h, WORD msg, WORD wp, DWORD lp);
 LONG FAR PASCAL ddeprog_proc(HWND h, WORD msg, WORD wp, DWORD lp);  /* ddeprog.c */
 void ddeprog_initiate(HWND client, DWORD lp);
+LONG FAR PASCAL ddeml_proc(HWND h, WORD msg, WORD wp, DWORD lp);    /* ddeml.c */
+void ddeml_initiate(HWND client, DWORD lp);
+void dde_task_end(int t);
 LONG FAR PASCAL combo_proc(HWND h, WORD msg, WORD wp, DWORD lp);
 void  ui_bevel(HDC dc, short l, short t, short r, short b, int down);
 HBITMAP sys_bitmap(WORD id);

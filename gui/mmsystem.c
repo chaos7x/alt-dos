@@ -1026,8 +1026,6 @@ WORD API timeGetDevCaps(WORD FAR *tc, WORD sz)
 WORD API timeBeginPeriod(WORD p) { (void)p; return 0; }
 WORD API timeEndPeriod(WORD p) { (void)p; return 0; }
 void API OutputDebugStr(LPCSTR s) { glogs("OutputDebugStr: ", s); }
-WORD API auxGetNumDevs(void) { return 0; }
-WORD API joyGetNumDevs(void) { return 0; }
 WORD API midiInGetNumDevs(void) { return 0; }
 
 /* Multimedia-Zeitgeber mit Rueckruf. Windows ruft ihn aus dem Interrupt;
