@@ -2170,7 +2170,32 @@ Titelleiste. SetParent macht ein Fenster mit Elternfenster jetzt zum Kind
 QEMU 8/4 MB: Titelleiste frei, Leisten an ihrem Platz; Excel und W16TEST
 (89 OK) unverändert.
 
-Offen (gefunden, noch nicht behoben): PowerPoint unterklasst die
+Danach (07.12.2026, „Ok. Mach“): zwei Ursachen der falschen Farben behoben.
+(1) **Datensegment der Rückrufe:** call16 nahm das DS, das der Aufrufer
+mitgab – meist die Instanz des Fensters. Unterklasst ein Modul Fenster
+eines anderen (der 3D-Code von PowerPoint die Steuerelemente der Dialoge),
+lief seine Prozedur mit fremdem DS und las Farben aus fremdem Speicher (es
+kamen Teile von Pfaden aus GUI.EXE als Farbe an). Jetzt bestimmt call16 das
+DS aus dem Codesegment der Prozedur (`ds_of_code`, krnl.c): DLL – ihr
+Autodata, Programm – die Instanz der laufenden Task (sonst die erste des
+Moduls), unbekannt – wie bisher; wie unter Windows Prolog bzw. Thunk von
+MakeProcInstance. Zwischenspeicher für 8 Selektoren, verworfen beim Laden
+und Freigeben von Modulen und am Taskende. Nebenbei zeigt Excel jetzt
+Schriftart und -größe in seiner Symbolleiste (vorher leere Felder).
+(2) **DWL_DLGPROC:** GetWindowLong/SetWindowLong mit Versatz 4 lesen bzw.
+setzen bei Programmdialogen die Dialogprozedur (vorher 0 – der 3D-Code gibt
+WM_CTLCOLOR darüber an die Dialogprozedur weiter). Danach zeichnet
+PowerPoint die Knöpfe des Tipps-Dialogs als graue 3D-Flächen und das
+Kontrollkästchen. Geprüft QEMU 8/4 MB (PowerPoint, Excel, Word, W16TEST
+89 OK), 86Box 386DX/40 4 MB (W16TEST 89 OK).
+
+Weiter offen: Beschriftungen der Knöpfe, Hintergrund der Dialoge und der
+Symbolleisten blaugrün statt grau, Schaltflächen der Symbolleisten fehlen.
+Noch kommen einige ungültige Farben an (Text: C690xxxx), dazu Aufrufe von
+CallWindowProc mit Prozedur 0 am Symbolleisten-Dialog. Die Eigenschaften
+(SetProp/GetProp) und DWL_USER arbeiten dabei richtig.
+
+Ursprünglicher Befund: PowerPoint unterklasst die
 Steuerelemente seiner Dialoge für einen 3D-Look (Eigenschaften über
 SetProp, Prozeduren über SetWindowLong) und zeichnet sie selbst. Dabei
 kommen bei SetTextColor/SetBkColor Zeiger statt Farben an (z. B. C690:06EF,

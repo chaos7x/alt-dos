@@ -3840,6 +3840,11 @@ LONG API GetWindowLong(HWND h, short i)
     if (i == -4) return (LONG)w->proc;          /* GWL_WNDPROC          */
     if (i == -16) return w->style;
     if (i == -20) return w->exstyle;
+    if (i == 4) {                               /* DWL_DLGPROC          */
+        DWORD v;
+        if (dlg_dwlproc(h, 0, &v))
+            return (LONG)v;
+    }
     if (i >= 0 && i < 13) return *(LONG *)(w->extra + i);
     return 0;
 }
@@ -3850,6 +3855,11 @@ LONG API SetWindowLong(HWND h, short i, LONG v)
     if (!w) return 0;
     if (i == -4) { o = (LONG)w->proc; w->proc = (WNDPROC)v; return o; }
     if (i == -16) { o = w->style; w->style = v; return o; }
+    if (i == 4) {                               /* DWL_DLGPROC          */
+        DWORD q = (DWORD)v;
+        if (dlg_dwlproc(h, 1, &q))
+            return (LONG)q;
+    }
     if (i >= 0 && i < 13) { o = *(LONG *)(w->extra + i); *(LONG *)(w->extra + i) = v; return o; }
     return 0;
 }

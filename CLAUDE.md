@@ -3193,9 +3193,20 @@ unlesbare FAT 1), der Rest war schon gelöst oder passte nicht.
   PowerPoint 4 (07.12.2026, „Ok“ des Nutzers zum Vorschlag): SetParent
   macht ein Fenster mit Elternfenster zum Kind (PowerPoint hängt seine
   Symbolleisten-Dialoge so ein, sie lagen bei (0,0) über der Titelleiste).
-  Offen: der 3D-Code von PowerPoint setzt Zeiger als Text-/Hintergrund-
-  farbe (nach WM_CTLCOLOR per CallWindowProc) – Knöpfe fehlen; Stand in
-  `docs/GUI-WIN16.md` „PowerPoint 4: Symbolleisten“.
+  Danach (07.12.2026, „Ok. Mach“): call16 setzt DS nach dem Codesegment
+  der Prozedur (`ds_of_code`, krnl.c – DLL: Autodata, Programm: Instanz
+  der laufenden Task; Zwischenspeicher 8 Einträge, verworfen bei
+  w16_load/w16_free/task_reap) statt nach der Instanz des Fensters, und
+  DWL_DLGPROC (Versatz 4) liefert/setzt die Dialogprozedur (`dlg_dwlproc`).
+  PowerPoint zeichnet damit die Knöpfe als 3D-Flächen, Excel zeigt Schrift
+  und Größe in der Symbolleiste. Geprüft QEMU (PowerPoint, Excel, Word,
+  W16TEST 89 OK) und 86Box 386DX/40 (W16TEST). Offen: Beschriftungen,
+  grauer Grund, Schaltflächen der Symbolleisten – Stand in
+  `docs/GUI-WIN16.md` „PowerPoint 4: Symbolleisten“. Lehre (wieder):
+  jede Prüfausgabe mit einem Text oder einer Variable in user.c/gdi.c
+  kann DGROUP wachsen lassen – PowerPoint stürzte dann mit #GP ab, und
+  der Fehler sah aus wie eine Folge der eigentlichen Änderung. Vor jeder
+  Bewertung eines Laufs DGROUP in der Map prüfen (FDA0h).
 
 - **MSCDEX in der DOS-Box** erledigt (17.11.2026, für 6.1 abgestimmt;
   in QEMU mit einer genisoimage-CD und einem Testprogramm geprüft – nur

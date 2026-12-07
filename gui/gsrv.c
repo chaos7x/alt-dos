@@ -314,7 +314,7 @@ long __cdecl call16(void FAR *fn, WORD ds, WORD nw, WORD *w)
         tr_dump(fbuf);
         return 0;
     }
-    return call16a(fn, ds, nw, w);
+    return call16a(fn, ds_of_code(SELOF(fn), ds), nw, w);
 }
 
 /* Rueckruf aus Dateien mit Modell large: Argumente aus einem fernen Feld

@@ -108,6 +108,24 @@ static LONG call_dlgproc(struct dlg *d, WORD m, WORD wp, DWORD lp)
     return (short)call16((void FAR *)d->proc, d->hinst, 5, dq);
 }
 
+/* DWL_DLGPROC (Versatz 4 der Fensterbytes, wie Windows): Dialogprozedur
+   eines Programmdialogs lesen bzw. setzen. Der 3D-Code von PowerPoint 4
+   gibt WM_CTLCOLOR darueber an die Dialogprozedur - vorher stand dort 0,
+   CallWindowProc(0) lieferte Unsinn, und Knoepfe bekamen Zeiger als
+   Farben. Rueckgabe 0: kein Programmdialog (dann gelten die Fensterbytes) */
+int dlg_dwlproc(HWND h, int set, DWORD FAR *v)
+{
+    struct dlg *d = dptr_(h);
+    DWORD o;
+    if (!d || d->internal)
+        return 0;
+    o = d->proc;
+    if (set)
+        d->proc = *v;
+    *v = o;
+    return 1;
+}
+
 /* Steuerelemente eines Dialogs in Reihenfolge */
 static HWND child_n(HWND d, short n)
 {

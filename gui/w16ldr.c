@@ -650,6 +650,7 @@ int w16_load(LPCSTR path0)
     int nd = 0;
     LPCSTR path = dsel ? (LPCSTR)MKFP(dsel, 0) : path0;
     BYTE top = 0;                       /* aeusserster Aufruf: Name des   */
+    ds_cache_clear();                   /* neue Codesegmente (call16)     */
     if (!pend_name[0]) {                /* Programms fuer pend_add merken */
         WORD j, k = 0, e;
         for (j = 0; path0[j]; j++)
@@ -862,6 +863,7 @@ void w16_free(int m)
 {
     struct w16mod FAR *w = &wm[m];
     int s;
+    ds_cache_clear();                   /* Codesegmente werden frei      */
     if (!w->used || --w->refs)
         return;
     if (w->seg_sel && w->autodata)

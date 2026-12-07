@@ -70,11 +70,64 @@ int mod_of_inst(WORD hinst)
     return -1;                          /* .OLB): Kennung = seg_sel       */
 }
 
+/* Datensegment fuer einen Rueckruf nach dem Codesegment der Prozedur:
+   wie unter Windows der Prolog einer DLL-Funktion bzw. der Thunk von
+   MakeProcInstance - DLL: ihr Autodata, Programm: die Instanz der
+   laufenden Task (sonst die erste Task des Moduls). Unbekannt: fb.
+   Vorher bekam jeder Rueckruf das DS der Instanz des Fensters - der
+   3D-Code von PowerPoint unterklasst Steuerelemente eines anderen Moduls
+   und las seine Farben dann aus fremdem Speicher */
+static WORD __far dsc_sel[8], __far dsc_ds[8];
+static BYTE __far dsc_task[8];
+static BYTE dsc_n;
+void ds_cache_clear(void)
+{
+    BYTE i;
+    for (i = 0; i < 8; i++)
+        dsc_sel[i] = 0;
+}
+static WORD ds_find(WORD sel, WORD fb);
+WORD ds_of_code(WORD sel, WORD fb)
+{
+    BYTE i, ct = (BYTE)(cur_task + 1);
+    WORD r;
+    sel |= 3;
+    for (i = 0; i < 8; i++)
+        if (dsc_sel[i] == sel && dsc_task[i] == ct)
+            return dsc_ds[i] ? dsc_ds[i] : fb;
+    r = ds_find(sel, 0);
+    i = dsc_n++ & 7;
+    dsc_sel[i] = sel; dsc_task[i] = ct; dsc_ds[i] = r;
+    return r ? r : fb;
+}
+static WORD ds_find(WORD sel, WORD fb)
+{
+    int m, i, t;
+    for (m = 0; m < NMOD; m++) {
+        if (!wm[m].used || !wm[m].seg_sel)
+            continue;
+        for (i = 0; i < (int)wm[m].nseg; i++)
+            if ((wm[m].seg[i].sel | 3) == (sel | 3) && !(wm[m].seg[i].flags & 1))
+                goto found;                     /* Codesegment (Bit 0 = Daten) */
+    }
+    return fb;
+found:
+    if (cur_task >= 0 && wt[cur_task].hmod == m + 1)
+        return wt[cur_task].hinst;
+    for (t = 0; t < NWT; t++)
+        if (wt[t].used && wt[t].hmod == m + 1)
+            return wt[t].hinst;
+    if (wm[m].autodata)
+        return wm[m].seg[wm[m].autodata - 1].sel;
+    return fb;
+}
+
 /* Task t endet (INT 21h 4Ch, Absturz). Laeuft er gerade, steht er noch
    auf seinem eigenen Stapel (im Autodata, das hier frei wird): dann erst
    zur Hauptschleife, die raeumt ihn mit task_reap auf. */
 void task_reap(int t)
 {
+    ds_cache_clear();
     if (!wt[t].used)
         return;
     ws_task_end(t);                             /* WINSOCK: Sockets zu  */
