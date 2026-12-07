@@ -28,6 +28,9 @@ _fapi_gate:
         dw      0x0000, 0x0023
 
 segment _DATA
+global _rg_ss, _rg_sp
+_rg_ss: dw 0
+_rg_sp: dw 0
 global _ts_ax, _ts_bx, _ts_cx, _ts_dx, _ts_si, _ts_di, _ts_es, _ts_ds, _ts_ip, _ts_cs
 _ts_ax: dw 0
 _ts_bx: dw 0
@@ -292,6 +295,162 @@ _InitTask:
 global _Dos3Call
 _Dos3Call:
         int     0x21
+        retf
+
+; Register-Schnittstellen nach Wine (docs/GUI-WIN16.md "Registeraufrufe"):
+; alle Register bleiben erhalten; der C-Teil liest den Rahmen bei
+; rg_ss:rg_sp (DS ES DI SI BP SP BX DX CX AX).
+%macro REGCALL 2
+extern %2
+global %1
+%1:
+        pusha
+        push    es
+        push    ds
+        mov     ax, DGROUP
+        mov     ds, ax
+        mov     [_rg_ss], ss
+        mov     [_rg_sp], sp
+        call    far %2
+        pop     ds
+        pop     es
+        popa
+        retf
+%endmacro
+REGCALL _keybd_event, rg_keybd_         ; USER.289
+REGCALL _mouse_event, rg_mouse_         ; USER.299
+REGCALL _K327, rg_paramerr_             ; KERNEL.327 HandleParamError
+REGCALL _DebugBreak, rg_debug_          ; KERNEL.203
+
+; NetBIOSCall (KERNEL.103): wie INT 5Ch, NCB bei ES:BX. Es gibt kein
+; NetBIOS: Rueckgabe FBh ("nicht geladen") in AL und im NCB (Byte 1),
+; wenn ES:BX beschreibbar ist.
+global _NetBIOSCall
+_NetBIOSCall:
+        push    ax
+        push    cx
+        mov     ax, es
+        verw    ax
+        jnz     .nb
+        lsl     cx, ax
+        cmp     cx, bx
+        jbe     .nb
+        mov     byte [es:bx+1], 0xFB
+.nb:    pop     cx
+        pop     ax
+        mov     al, 0xFB
+        retf
+
+; SwitchStackTo (KERNEL.108), Pascal (seg, ptr, top): die laufende Funktion
+; arbeitet ab hier auf dem Stapel seg:ptr. Kopiert werden ihr Rahmen (von
+; SP bis BP + 6: Lokale, gesichertes BP, Ruecksprung); ihre Argumente nicht
+; (wie Windows). In seg wie INSTANCEDATA: +2 alter Stapel (Zeiger auf das
+; dort abgelegte BP), +0Ah top, +0Ch/+0Eh ptr.
+global _SwitchStackTo
+_SwitchStackTo:
+        push    si
+        push    di
+        push    ds
+        mov     bx, sp                  ; [bx]=ds [2]=di [4]=si [6]=IP [8]=CS
+        mov     es, [ss:bx+14]          ; [10]=top [12]=ptr [14]=seg
+        lea     si, [bx+16]             ; SP der Funktion vor dem Aufruf
+        mov     [ss:si-2], bp           ; BP auf den alten Stapel
+        lea     ax, [si-2]
+        mov     [es:2], ax
+        mov     [es:4], ss
+        mov     ax, [ss:bx+10]
+        mov     [es:0x0A], ax
+        mov     di, [ss:bx+12]
+        mov     [es:0x0C], di
+        mov     [es:0x0E], di
+        mov     cx, bp                  ; Laenge = BP + 6 - SP
+        add     cx, 6
+        sub     cx, si
+        jb      .nf
+        cmp     cx, 0x1000
+        jbe     .cp
+.nf:    xor     cx, cx
+.cp:    sub     di, cx                  ; neuer SP
+        mov     ax, bp
+        sub     ax, si
+        add     ax, di
+        mov     bp, ax                  ; neuer BP
+        mov     dx, di
+        mov     ax, [ss:bx]             ; DS, DI, SI, IP, CS unter den neuen SP
+        mov     [es:di-10], ax
+        mov     ax, [ss:bx+2]
+        mov     [es:di-8], ax
+        mov     ax, [ss:bx+4]
+        mov     [es:di-6], ax
+        mov     ax, [ss:bx+6]
+        mov     [es:di-4], ax
+        mov     ax, [ss:bx+8]
+        mov     [es:di-2], ax
+        push    ss
+        pop     ds
+        cld
+        rep     movsb
+        sub     dx, 10
+        mov     ax, es
+        mov     ss, ax
+        mov     sp, dx
+        pop     ds
+        pop     di
+        pop     si
+        retf
+
+; SwitchStackBack (KERNEL.109), Register: zurueck auf den Stapel aus
+; SwitchStackTo (Zeiger bei SS:2, dort das alte BP); alle Register ausser
+; BP bleiben, BP = das alte.
+global _SwitchStackBack
+_SwitchStackBack:
+        push    bp
+        mov     bp, sp                  ; [bp+2]=IP [bp+4]=CS
+        push    ds
+        push    es
+        push    bx
+        push    ax
+        push    cx
+        mov     ax, ss
+        mov     ds, ax
+        mov     cx, [4]
+        jcxz    .none
+        les     bx, [2]
+        mov     word [2], 0
+        mov     word [4], 0
+        mov     ax, [es:bx]             ; altes BP
+        mov     [es:bx-14], ax
+        mov     ax, [bp+4]
+        mov     [es:bx], ax             ; CS
+        mov     ax, [bp+2]
+        mov     [es:bx-2], ax           ; IP
+        mov     ax, [bp-2]
+        mov     [es:bx-4], ax           ; DS
+        mov     ax, [bp-4]
+        mov     [es:bx-6], ax           ; ES
+        mov     ax, [bp-6]
+        mov     [es:bx-8], ax           ; BX
+        mov     ax, [bp-8]
+        mov     [es:bx-10], ax          ; AX
+        mov     ax, [bp-10]
+        mov     [es:bx-12], ax          ; CX
+        lea     bx, [bx-14]
+        mov     ax, es
+        mov     ss, ax
+        mov     sp, bx
+        pop     bp
+        pop     cx
+        pop     ax
+        pop     bx
+        pop     es
+        pop     ds
+        retf
+.none:  pop     cx
+        pop     ax
+        pop     bx
+        pop     es
+        pop     ds
+        pop     bp
         retf
 
 ; __fpMath (WIN87EM.1): Register-Schnittstelle der Microsoft-C-Laufzeit,

@@ -16,6 +16,13 @@ struct ex { WORD ord; void FAR *fn; };
 
 void __cdecl InitTask(void);
 void __cdecl Dos3Call(void);
+void __cdecl NetBIOSCall(void);
+void __cdecl SwitchStackTo(void);
+void __cdecl SwitchStackBack(void);
+void __cdecl DebugBreak(void);
+void __cdecl K327(void);
+void __cdecl keybd_event(void);
+void __cdecl mouse_event(void);
 void __cdecl FpMath(void);
 void __cdecl Catch(void);
 void __cdecl Throw(void);

@@ -2010,6 +2010,95 @@ static int key_room(void)
     return (WORD)((k->qt + NQ - k->qh) % NQ) < NQ - 5;
 }
 
+/* ---- keybd_event/mouse_event (USER.289/299, Register-Schnittstelle,
+   Einsprung gcrt.asm): Eingabe wie von Tastatur und Maus. Rahmen bei
+   rg_ss:rg_sp: DS ES DI SI BP SP BX DX CX AX ---- */
+extern WORD rg_ss, rg_sp;
+WORD API MapVirtualKey(WORD code, WORD type);
+#define RG(i)   (((WORD FAR *)MKFP(rg_ss, rg_sp))[i])
+
+/* AL = virtuelle Taste, AH Bit 7 = losgelassen, BL = Scancode,
+   BH Bit 0 = erweiterte Taste (wie Wine keybd_event16) */
+void rg_keybd(void)
+{
+    BYTE vk = (BYTE)RG(9), scn = (BYTE)RG(6), up = (RG(9) & 0x8000) != 0;
+    HWND h = focus ? focus : active;
+    WORD m;
+    DWORD lp;
+    BYTE ch = 0;
+    if (!scn)
+        scn = (BYTE)MapVirtualKey(vk, 0);
+    lp = 1 | ((DWORD)scn << 16);
+    if (RG(6) & 0x100)
+        lp |= 0x01000000UL;
+    if (up) {
+        lp |= 0xC0000000UL;
+        keystate[vk] = 0;
+    } else
+        keystate[vk] = 0x80;
+    if (!h)
+        return;
+    m = keystate[0x12] & 0x80 ? (up ? 0x0105 : WM_SYSKEYDOWN)
+                              : (up ? WM_KEYUP : WM_KEYDOWN);
+    post_msg(h, m, vk, lp);
+    if (up || (keystate[0x12] & 0x80))
+        return;
+    if (vk >= 'A' && vk <= 'Z')
+        ch = keystate[0x10] & 0x80 ? vk : vk + 32;
+    else if ((vk >= '0' && vk <= '9') || vk == ' ' || vk == 8 || vk == 9 ||
+             vk == 13 || vk == 27)
+        ch = vk;
+    if (keystate[0x11] & 0x80) {
+        if (vk >= 'A' && vk <= 'Z')
+            ch = vk - 'A' + 1;          /* Strg+Buchstabe                */
+        else if (ch != 8 && ch != 9 && ch != 13 && ch != 27)
+            ch = 0;
+    }
+    if (ch)
+        key_char(h, WM_CHAR, ch, lp);
+}
+
+/* AX = MOUSEEVENTF_* (1 Bewegung, 2/4 links, 8/10h rechts, 20h/40h
+   Mitte, 8000h absolut 0..65535), BX/CX = dx/dy */
+void rg_mouse(void)
+{
+    WORD f = RG(9);
+    short x = mpos.x, y = mpos.y;
+    BYTE b = mbtn;
+    if (mswap)                          /* mouse_event tauscht zurueck   */
+        b = (b & ~3) | ((b & 1) << 1) | ((b & 2) >> 1);
+    if (f & 1) {
+        if (f & 0x8000) {
+            x = (short)(((DWORD)RG(6) * SCR_W) >> 16);
+            y = (short)(((DWORD)RG(8) * SCR_H) >> 16);
+        } else {
+            x += (short)RG(6);
+            y += (short)RG(8);
+        }
+        if (x < 0) x = 0;
+        if (y < 0) y = 0;
+        if (x >= SCR_W) x = SCR_W - 1;
+        if (y >= SCR_H) y = SCR_H - 1;
+    }
+    if (f & 0x02) b |= 1;
+    if (f & 0x04) b &= ~1;
+    if (f & 0x08) b |= 2;
+    if (f & 0x10) b &= ~2;
+    if (f & 0x20) b |= 4;
+    if (f & 0x40) b &= ~4;
+    if (mswap)
+        b = (b & ~3) | ((b & 1) << 1) | ((b & 2) >> 1);
+    mouse_event(x, y, b);
+}
+
+/* K327 = HandleParamError (Parameterpruefung von Windows 3.1): BX =
+   Fehler, CX:AX = Wert - vermerkt, kehrt zurueck wie bei einer Warnung */
+void rg_paramerr(void)
+{
+    glogn("HandleParamError ", RG(6));
+    glogn("  Wert ", RG(9));
+}
+
 void user_input(void)
 {
     static struct fapi_mouevent ev;

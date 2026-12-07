@@ -2016,10 +2016,49 @@ waren 965 von 1213 Ordinalzahlen umgesetzt.
 
 Nicht gebaut (auch bei Wine nur „stub“ oder in GUI.EXE nicht sinnvoll):
 die Gerätetreiber-Hilfen von GDI (DM*, Engine*, Spooler-Interna), interne
-Haken von KERNEL/USER (SetTaskSwitchProc, WinOldAp*, BEAR*, …), die
-Registeraufrufe keybd_event/mouse_event/SwitchStackTo/SwitchStackBack,
-GetDCState/SetDCState und CreateDIBSection. Stand danach: von 1213
-Ordinalzahlen fehlen noch 105, fast alle aus dieser Liste.
+Haken von KERNEL/USER (SetTaskSwitchProc, WinOldAp*, BEAR*, …),
+GetDCState/SetDCState und CreateDIBSection.
+
+### Registeraufrufe (07.12.2026, Wunsch des Nutzers)
+
+In `gui/gcrt.asm`; Makro `REGCALL`: alle Register sichern (PUSHA, ES,
+DS), DS = DGROUP, Rahmen bei `rg_ss:rg_sp` (DS ES DI SI BP SP BX DX CX
+AX), fern in den C-Teil, alles zurück. Exporte trägt `tools/mkexp.py` fest
+ein (wie InitTask/Dos3Call).
+- **keybd_event** (USER.289): AL = virtuelle Taste, AH Bit 7 = los, BL =
+  Scancode (0: aus MapVirtualKey), BH Bit 0 = erweitert (Belegung wie Wine
+  keybd_event16) -> `rg_keybd` (user.c): WM_KEYDOWN/UP bzw. SYS* bei
+  gedrückter Alt-Taste an das Fokusfenster, Tastenzustand, WM_CHAR für
+  Buchstaben/Ziffern/Steuerzeichen (Umschalt, Strg).
+- **mouse_event** (USER.299): AX = MOUSEEVENTF_* (Bewegung, Tasten,
+  8000h absolut 0..65535), BX/CX = dx/dy -> `rg_mouse` über dieselbe
+  Behandlung wie die echte Maus.
+- **SwitchStackTo** (KERNEL.108, Pascal seg/ptr/top): kopiert den Rahmen
+  der laufenden Funktion (SP bis BP + 6, ohne ihre Argumente – wie
+  Windows) ans Ende von seg:ptr, merkt den alten Stapel in seg:2 (dort
+  liegt das alte BP), top/ptr bei 0Ah/0Ch/0Eh wie INSTANCEDATA.
+- **SwitchStackBack** (KERNEL.109): zurück auf den gemerkten Stapel, BP =
+  altes BP, alle anderen Register bleiben.
+- **K327 = HandleParamError**: vermerkt Fehler und Wert im GUI.LOG und
+  kehrt zurück (wie eine Warnung).
+- **NetBIOSCall** (KERNEL.103) und **DebugBreak** (KERNEL.203) waren C-
+  Funktionen und zerstörten Register: jetzt in Assembler. NetBIOSCall
+  meldet FBh („nicht geladen“) in AL und im NCB bei ES:BX, wenn es
+  beschreibbar ist.
+
+Dabei behoben (Teil 1): FloodFill füllte bis zur Randfarbe immer wieder
+dieselben Zeilen (gefüllte Punkte bleiben „füllbar“, wenn der Pinsel nicht
+die Randfarbe hat) – bis zur Notbremse von 20.000 Durchgängen; auf dem 386
+dauerte das Füllen von 80×50 Punkten 2 min 15 s (in QEMU fiel es nicht
+auf). Jetzt Merkliste mit einem Bit je Punkt der Clip-Fläche. Lehre aus der
+Fehlersuche: W16TEST schien in 86Box „zu hängen“ – es war nur langsam;
+Zeitstempel (GetTickCount) in die Prüfdatei zeigten die Stelle.
+
+W16TEST prüft Taste/Maus (Nachrichten am eigenen Fenster, Position),
+SwitchStackTo/Back (SS, Rahmen auf dem neuen Stapel, Lokale danach) und
+NetBIOSCall: QEMU 4 MB und 86Box 386DX/40 4 MB AHA-154x je 77 OK, Excel 5
+weiter bis zur Mappe. Stand danach: von 1213
+Ordinalzahlen fehlen noch 98, fast alle aus dieser Liste.
 
 Test `\DEMO\W16TEST.EXE` erweitert (geprüft QEMU 4 MB mit RTL8139 und
 Echo-Dienst auf dem Rechner: 71 OK; 86Box 386DX/40 4 MB AHA-154x ohne

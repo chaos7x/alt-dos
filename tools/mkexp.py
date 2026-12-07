@@ -38,6 +38,10 @@ for n in names:
 out['KERNEL'] += [(91, 'InitTask', 'INITTASK'), (102, 'Dos3Call', 'DOS3CALL')]
 out['WIN87EM'] += [(1, 'FpMath', '__FPMATH')]
 out['KERNEL'] += [(55, 'Catch', 'CATCH'), (56, 'Throw', 'THROW')]
+out['KERNEL'] += [(103, 'NetBIOSCall', 'NETBIOSCALL'), (108, 'SwitchStackTo', 'SWITCHSTACKTO'),
+                  (109, 'SwitchStackBack', 'SWITCHSTACKBACK'), (203, 'DebugBreak', 'DEBUGBREAK'),
+                  (327, 'K327', 'K327')]
+out['USER'] += [(289, 'keybd_event', 'KEYBD_EVENT'), (299, 'mouse_event', 'MOUSE_EVENT')]
 with open(os.path.join(out_dir, 'exp_all.h'), 'w') as f:
     f.write('/* erzeugt von tools/mkexp.py */\n')
     for m in MODS:

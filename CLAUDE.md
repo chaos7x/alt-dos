@@ -3157,7 +3157,13 @@ unlesbare FAT 1), der Rest war schon gelöst oder passte nicht.
   DIFF, PATCH, SED, HEXEDIT auf Diskette 4 (`HDDOS4`). W16TEST in QEMU
   4 MB 71 OK (mit RTL8139 und Echo-Dienst auf dem Rechner), Excel 5 bis
   zur Mappe. Nicht gebaut: was Wine nur als „stub“ führt, dazu
-  keybd_event/mouse_event, SwitchStackTo, GetDCState, CreateDIBSection.
+  GetDCState, CreateDIBSection. Registeraufrufe danach (07.12.2026,
+  Wunsch des Nutzers): keybd_event, mouse_event, SwitchStackTo/Back, K327,
+  NetBIOSCall, DebugBreak in `gui/gcrt.asm` (Makro `REGCALL`, Rahmen bei
+  `rg_ss:rg_sp`, C-Teil `rg_*` in user.c), Exporte fest in mkexp.py. Dabei
+  FloodFill behoben (füllte Zeilen bis zur Notbremse neu – auf dem 386 2
+  min). W16TEST 77 OK in QEMU und 86Box 386DX/40. Lehre: in 86Box
+  „hängende“ Tests erst mit Zeitstempeln messen – oft nur langsam.
 
 - **MSCDEX in der DOS-Box** erledigt (17.11.2026, für 6.1 abgestimmt;
   in QEMU mit einer genisoimage-CD und einem Testprogramm geprüft – nur

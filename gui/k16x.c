@@ -738,7 +738,7 @@ BOOL API GetModuleName(WORD hinst, LPSTR buf, short n)
 }
 
 /* DebugBreak: kein Debugger - nur vermerkt */
-void API DebugBreak(void) { glogfn("DebugBreak", cur_task); }
+void rg_debug(void) { glogfn("DebugBreak", cur_task); }    /* gcrt.asm */
 
 /* Thunk-Hilfen von Windows 95: Segmentzeiger <-> lineare Adresse (die rohe
    Basis im Programmbereich) */

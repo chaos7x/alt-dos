@@ -2288,7 +2288,6 @@ WORD API GetCurrentPDB(void) { return cur_task >= 0 ? wt[cur_task].psp : 0; }
 BOOL API IsTask(WORD t) { return t && t <= NWT && wt[t - 1].used; }
 void API DirectedYield(WORD t) { (void)t; task_yield_to_main(); }
 /* NetBIOS gibt es nicht: Register-Schnittstelle, AX unveraendert */
-void API NetBIOSCall(void) { }
 /* LoadModule(Name, LOADPARAMS): Befehlszeile mit Laengenbyte -> WinExec */
 WORD API LoadModule(LPCSTR name, void FAR *lp)
 {

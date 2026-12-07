@@ -108,6 +108,21 @@ int   WINAPI gethostname(LPSTR, int);
 void FAR * WINAPI getservbyname(LPCSTR, LPCSTR);
 UINT  WINAPI htons(UINT);
 
+/* Register-Schnittstellen (Windows): Werte in AX, BX, CX, DX */
+#pragma aux regcall "^" __parm [__ax] [__bx] [__cx] [__dx] __value [__ax] __modify []
+void __far keybd_event(UINT ax, UINT bx);
+void __far mouse_event(UINT ax, UINT bx, UINT cx, UINT dx);
+void __far SwitchStackBack(void);
+UINT __far NetBIOSCall(BYTE FAR *ncb);
+#pragma aux nbcall "^" __parm [__es __bx] __value [__ax] __modify []
+#pragma aux (regcall) keybd_event
+#pragma aux (regcall) mouse_event
+#pragma aux (regcall) SwitchStackBack
+#pragma aux (nbcall) NetBIOSCall
+void  WINAPI SwitchStackTo(UINT, UINT, UINT);
+UINT get_ss(void);
+#pragma aux get_ss = "mov ax, ss" __value [__ax]
+
 static HFILE lf;
 static int nok, nerr;
 static char lb[120];
@@ -300,6 +315,31 @@ static void t_dde(void)
     res(DdeUninitialize(d_cli) && DdeUninitialize(d_srv), "DdeUninitialize");
 }
 
+/* ---- SwitchStackTo/SwitchStackBack ---- */
+static UINT ss_old, ss_new, ss_back;
+static int ss_sum;
+static int deep(int n) { return n ? n + deep(n - 1) : 0; }
+static void t_stack(void)
+{
+    UINT h = GlobalAlloc(GMEM_FIXED, 8192);
+    UINT s = SELECTOROF(GlobalLock(h));
+    volatile int lokal = 1234;
+    ss_old = get_ss();
+    SwitchStackTo(s, 8000, 256);
+    ss_new = get_ss();
+    ss_sum = deep(100) + lokal;                 /* Lokale auf dem neuen Stapel */
+    SwitchStackBack();
+    ss_back = get_ss();
+    res(ss_new == s && ss_old != s, "SwitchStackTo (SS gewechselt)");
+    res(ss_sum == 5050 + 1234, "Rahmen auf dem neuen Stapel");
+    res(ss_back == ss_old && lokal == 1234, "SwitchStackBack");
+    GlobalFree(h);
+    {
+        static BYTE ncb[64];                    /* NCB, Rueckgabe bei +1 */
+        res((NetBIOSCall(ncb) & 0xFF) == 0xFB && ncb[1] == 0xFB, "NetBIOSCall (kein NetBIOS)");
+    }
+}
+
 /* ---- TOOLHELP, SOUND, KEYBOARD, MMSYSTEM, Registry, Thunks ---- */
 static void t_misc(void)
 {
@@ -487,16 +527,46 @@ static void paint(HWND hw, HDC dc)
     }
 }
 
-static int done;
+/* absolute Mauskoordinate (0..65535) fuer Punkt 50 bei Bildgroesse sz,
+   aufgerundet - ohne 32-Bit-Division */
+static UINT absk(UINT sz)
+{
+    UINT q = 65535u / sz, r = 65535u % sz + 1;
+    return 50 * q + (50 * r + sz - 1) / sz;
+}
+static int done, n_kd, n_ku, n_ch, n_lb;
+static POINT cpos;
 LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l)
 {
     PAINTSTRUCT ps;
     switch (m) {
+    case WM_USER:                               /* Eingabe einspeisen     */
+        SetFocus(h);
+        keybd_event('Q', 0);                    /* Q druecken             */
+        keybd_event(0x8000 | 'Q', 0);           /* und los                */
+        mouse_event(0x8001, absk(GetSystemMetrics(SM_CXSCREEN)),
+                    absk(GetSystemMetrics(SM_CYSCREEN)), 0);
+        GetCursorPos(&cpos);
+        mouse_event(0x0002, 0, 0, 0);           /* links runter           */
+        mouse_event(0x0004, 0, 0, 0);           /* links hoch             */
+        PostMessage(h, WM_USER + 1, 0, 0);
+        return 0;
+    case WM_USER + 1:
+        res(cpos.x == 50 && cpos.y == 50, "mouse_event (Position)");
+        res(n_lb == 1, "mouse_event (Klick)");
+        res(n_kd == 1 && n_ku == 1, "keybd_event (KEYDOWN/KEYUP)");
+        res(n_ch == 1, "keybd_event (WM_CHAR q)");
+        InvalidateRect(h, 0, TRUE);
+        return 0;
+    case WM_KEYDOWN: if (w == 'Q') n_kd++; return 0;
+    case WM_KEYUP: if (w == 'Q') n_ku++; return 0;
+    case WM_CHAR: if (w == 'q') n_ch++; return 0;
+    case WM_LBUTTONDOWN: n_lb++; return 0;
     case WM_PAINT:
         BeginPaint(h, &ps);
         paint(h, ps.hdc);
         EndPaint(h, &ps);
-        if (lf && !done) {
+        if (lf && !done && n_kd + n_ku + n_lb) {
             done = 1;
             wsprintf(lb, "Ende: %d OK, %d FEHLER\r\n", nok, nerr);
             out(lb);
@@ -523,6 +593,7 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     t_dde();
     t_misc();
     t_sock();
+    t_stack();
     wc.style = CS_HREDRAW | CS_VREDRAW;
     wc.lpfnWndProc = WndProc;
     wc.cbClsExtra = wc.cbWndExtra = 0;
@@ -537,6 +608,7 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
                      10, 10, 470, 220, 0, 0, hi, 0);
     ShowWindow(h, show);
     UpdateWindow(h);
+    PostMessage(h, WM_USER, 0, 0);
     while (GetMessage(&msg, 0, 0, 0)) {
         TranslateMessage(&msg);
         DispatchMessage(&msg);

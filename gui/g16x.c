@@ -955,17 +955,51 @@ BOOL API PolyBezierTo(HDC h, POINT FAR *p, short n)
 /* ---- Fuellen (FloodFill): Zeilen ueber GetPixel/PatBlt ------------------ */
 #define NFS 512
 static short fsx[NFS], fsy[NFS];
+/* Merkliste von ExtFloodFill: Bit je Punkt (x, y) der Flaeche cb */
+static BOOL seen(WORD bm, WORD bw, const RECT FAR *cb, short x, short y)
+{
+    DWORD i;
+    if (!bm || x < cb->left || y < cb->top || x >= cb->right || y >= cb->bottom)
+        return 0;
+    i = (DWORD)(WORD)(y - cb->top) * bw + (WORD)(x - cb->left);
+    return (((BYTE FAR *)MKFP(bm, 0))[(WORD)(i >> 3)] & (1 << ((WORD)i & 7))) != 0;
+}
+static void mark(WORD bm, WORD bw, const RECT FAR *cb, short l, short r, short y)
+{
+    DWORD i;
+    if (!bm)
+        return;
+    for (; l <= r; l++) {
+        if (l < cb->left || l >= cb->right || y < cb->top || y >= cb->bottom)
+            continue;
+        i = (DWORD)(WORD)(y - cb->top) * bw + (WORD)(l - cb->left);
+        ((BYTE FAR *)MKFP(bm, 0))[(WORD)(i >> 3)] |= (BYTE)(1 << ((WORD)i & 7));
+    }
+}
 BOOL API ExtFloodFill(HDC h, short x, short y, DWORD c, WORD type)
 {
     RECT cb;
     short sp = 0, l, r, xx;
-    DWORD v;
+    WORD bw, bh, bm = 0;
+    DWORD v, bits;
     long guard = 0;
     GetClipBox(h, &cb);
-#define FILLABLE(px, py) ((v = GetPixel(h, px, py)) != 0xFFFFFFFFUL && \
+    /* Merkliste gefuellter Punkte (1 Bit je Punkt der Clip-Flaeche): bei
+       FloodFill bleibt Gefuelltes "fuellbar" (Pinsel != Randfarbe) - ohne
+       sie fuellte die Schleife dieselben Zeilen bis zur Notbremse (auf dem
+       386 2 min fuer 80x50 Punkte) */
+    bw = cb.right > cb.left ? cb.right - cb.left : 0;
+    bh = cb.bottom > cb.top ? cb.bottom - cb.top : 0;
+    bits = (DWORD)bw * bh;
+    if (bits && bits <= 0x7FFF8UL)
+        bm = seg_new((WORD)((bits + 7) >> 3));
+#define FILLABLE(px, py) (!seen(bm, bw, &cb, px, py) && \
+                          (v = GetPixel(h, px, py)) != 0xFFFFFFFFUL && \
                           (type ? v == c : v != c))
-    if (!FILLABLE(x, y))
+    if (!FILLABLE(x, y)) {
+        if (bm) seg_del(bm);
         return 0;
+    }
     fsx[sp] = x; fsy[sp++] = y;
     while (sp && guard++ < 20000) {
         x = fsx[--sp]; y = fsy[sp];
@@ -976,6 +1010,7 @@ BOOL API ExtFloodFill(HDC h, short x, short y, DWORD c, WORD type)
         for (r = x; r + 1 < cb.right && FILLABLE(r + 1, y); r++)
             ;
         PatBlt(h, l, y, r - l + 1, 1, 0x00F00021UL);
+        mark(bm, bw, &cb, l, r, y);
         if (type && GetPixel(h, l, y) == c)
             break;                              /* Pinsel = Flaechenfarbe */
         for (xx = l; xx <= r; xx++) {
@@ -990,6 +1025,8 @@ BOOL API ExtFloodFill(HDC h, short x, short y, DWORD c, WORD type)
         }
     }
 #undef FILLABLE
+    if (bm)
+        seg_del(bm);
     return 1;
 }
 BOOL API FloodFill(HDC h, short x, short y, DWORD c) { return ExtFloodFill(h, x, y, c, 0); }
