@@ -4977,7 +4977,7 @@ short API GetDIBits(HDC hd, HBITMAP hb, WORD start, WORD n, void FAR *bits,
     return (short)n;
 }
 
-/* CreateDIBSection (GDI.489, Windows 3.1 mit WinG bzw. Windows 95): das
+/* CreateDIBSection (GDI.489, nur Windows 95; WinG hat eigene WING.DLL): das
    Programm schreibt die Bits selbst, GDI zeichnet in die Bitmap. Bei uns
    liegt jede Bitmap im Format des Bildschirms (Ebenen bzw. Nummern) -
    daher bekommt der Abschnitt ein eigenes Segment im DIB-Format (Kopf +

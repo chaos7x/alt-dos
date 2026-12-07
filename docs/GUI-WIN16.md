@@ -2073,7 +2073,7 @@ In `gui/gdi.c`:
   Kopf allein bei bits = 0 (Bitzahl 0 = Format der Bitmap), Farbtabelle
   schwarz/weiß, die 16 Grundfarben bzw. die Palette, Zeilen von unten
   (negative Höhe: von oben), DIB_PAL_COLORS = Nummern.
-- **CreateDIBSection** (GDI.489, Windows 95/WinG): 1/4/8/24 Bit, BI_RGB,
+- **CreateDIBSection** (GDI.489, nur Windows 95 – WinG nutzt eigene WING.DLL): 1/4/8/24 Bit, BI_RGB,
   auch mit negativer Höhe, bis 64 KB (Kopf + Farbtabelle + Bits in einem
   eigenen Segment, Zeiger seg:off zurück, auch in GetObject als bmBits),
   höchstens 8 zugleich; Dateiabbildung (section) nicht. Unsere Bitmaps
