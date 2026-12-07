@@ -2225,11 +2225,31 @@ tungen, Startdialog, „Neue Folie“, leere Präsentation mit Platzhaltern und
 Text. Geprüft QEMU 8 MB (PowerPoint, Excel, Word, Shell), 4 MB (W16TEST 89
 OK), 86Box 386DX/40 4 MB (W16TEST).
 
+Danach: **AutoLayout-Auswahl in „Neue Folie“.** Über ihr liegt ein
+Rahmen-Static (SS_BLACKFRAME) mit höherem Rang; unsere Geschwister schneiden
+einander immer aus (Windows nur mit WS_CLIPSIBLINGS), die Auswahl blieb ganz
+weggeschnitten. Rahmen-Statics (SS_BLACKFRAME..SS_WHITEFRAME, auch
+unterklasst) schneiden jetzt nicht mehr (`clip_window`), sie zeichnen nur
+ihren Rand. Dazu behält ein DC die mit SelectClipRgn gewählte Region, wenn
+der sichtbare Bereich neu gerechnet wird (`dcrg`/`dcrh` in gdi.c, fern) –
+die Folienansicht hat einen eigenen DC (CS_OWNDC) und wählt die Region schon
+in WM_CREATE. Hinweis: PowerPoint wählt beim Zeichnen absichtlich
+„Arbeitsbereich minus Änderungsbereich“ (RGN_DIFF) – NULLREGION ist dort
+richtig, kein Fehler.
+
+Dazu Schriften im Abbildungsmodus wie Windows: die Höhe im LOGFONT ist
+logisch und wird beim Verwirklichen nach dem Maßstab des DC in Gerätepunkte
+umgerechnet; GetTextExtent, GetCharWidth, GetCharABCWidths und
+GetTextMetrics liefern logische Werte, die dx-Abstände von ExtTextOut sind
+logisch (gdi.c `font_tt_`, `LSX`/`DSX`). Ergebnis: leere Präsentation mit
+„Titel durch Klicken hinzufügen“ und Untertitel bei 40 %, Times New Roman 24
+im Schriftfeld.
+
 Weiter offen: nach dem Öffnen der leeren Präsentation meldet PowerPoint
 „Unzureichende Systemressourcen. Einige Elemente wurden nicht korrekt
 gezeichnet“ (Ursache noch unbekannt – kein GDI-Aufruf meldet einen Fehler;
-GetFreeSystemResources liefert 80); die AutoLayout-Auswahl in „Neue Folie“
-bleibt leer; Texte im Tipps-Dialog und im Startdialog sind etwas zu breit
+GetFreeSystemResources liefert 80; nach OK steht die Folie richtig da);
+Texte im Tipps-Dialog und im Startdialog sind etwas zu breit
 für ihre Felder (unsere Dialogschrift); unter einem geschlossenen Dialog
 bleibt im Präsentationsfenster ein Rest stehen; das Schriftfeld der
 Symbolleiste ist leer.

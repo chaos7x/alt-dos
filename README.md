@@ -545,7 +545,10 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   (DLGWINDOWEXTRA), Fensterbytes bis 64, MoveWindow ohne Änderung schickt
   keine Meldungen, WM_NCCALCSIZE an Programmfenster, Hälften von
   GWL_STYLE per Get/SetWindowWord; Arial/Times New Roman/Courier New
-  erscheinen in der Schriftliste, wenn es sie über den Ersatz gibt
+  erscheinen in der Schriftliste, wenn es sie über den Ersatz gibt;
+  Rahmen-Statics verdecken nichts mehr, die gewählte Clip-Region eines DC
+  bleibt bei Fensteränderungen erhalten; Schriftgrößen und Textmaße
+  richten sich nach dem Abbildungsmodus
 - Win16: IsBadCodePtr nimmt auch ausgelagerte Codesegmente (Excel hielt sie
   sonst für Segmentnummern), GetFreeSpace zählt die Auslagerungsdatei mit,
   die Suche nach der Datenträgerbezeichnung (Attribut 08h) liefert die

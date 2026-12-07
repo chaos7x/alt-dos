@@ -3219,8 +3219,15 @@ unlesbare FAT 1), der Rest war schon gelöst oder passte nicht.
   (`tt_alias`). PowerPoint bis zur leeren Präsentation. Geprüft QEMU
   (PowerPoint, Excel, Word, Shell, W16TEST 89 OK), 86Box 386DX/40
   (W16TEST). Offen: „Unzureichende Systemressourcen“ nach der leeren
-  Präsentation, leere AutoLayout-Auswahl – `docs/GUI-WIN16.md`. Danach
-  laut Nutzer: Drucken.
+  Präsentation – `docs/GUI-WIN16.md`. Danach laut Nutzer: Drucken.
+  AutoLayout-Auswahl danach erledigt: Rahmen-Statics (SS_*FRAME) schneiden
+  Geschwister nicht mehr aus (`clip_window`; unsere Geschwister schneiden
+  sich sonst immer, Windows nur mit WS_CLIPSIBLINGS), ein DC behält die mit
+  SelectClipRgn gewählte Region über die Neuberechnung (`dcrg`, gdi.c).
+  Schriften im Abbildungsmodus: LOGFONT-Höhe logisch -> Gerät beim
+  Verwirklichen, Textmaße logisch (`font_tt_`, `LSX`/`DSX`). PowerPoint
+  zeigt die leere Präsentation mit Platzhaltertexten; die Meldung
+  „Unzureichende Systemressourcen“ davor bleibt offen.
 
 - **MSCDEX in der DOS-Box** erledigt (17.11.2026, für 6.1 abgestimmt;
   in QEMU mit einer genisoimage-CD und einem Testprogramm geprüft – nur

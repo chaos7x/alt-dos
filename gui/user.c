@@ -261,11 +261,17 @@ void clip_window(HWND h, int client, struct clip FAR *c)
         struct wnd *q = wptr(p->parent);
         if (!q)
             break;
-        /* Geschwister mit hoeherem Rang liegen darueber */
+        /* Geschwister mit hoeherem Rang liegen darueber - ausser
+           Rahmen-Statics (SS_BLACKFRAME..SS_WHITEFRAME): sie zeichnen nur
+           ihren Rand (PowerPoint 4 legt einen ueber die AutoLayout-Auswahl
+           in "Neue Folie" und unterklasst ihn - die Auswahl blieb sonst
+           ganz weggeschnitten) */
         for (i = 0; i < NWND; i++) {
             struct wnd *o = &ww[i];
             if (o->used && o->visible && (o->style & WS_CHILD) && o != p &&
-                o->parent == p->parent && o->z > p->z && rover(&o->wr, &p->wr))
+                o->parent == p->parent && o->z > p->z && rover(&o->wr, &p->wr) &&
+                !(o->cls == 2 && (WORD)(o->style & 0x1F) >= 7 &&
+                  (WORD)(o->style & 0x1F) <= 9))
                 clip_sub(c, &o->wr);
         }
         p = q;

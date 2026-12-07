@@ -1294,11 +1294,35 @@ static WORD lf_sel;
 #define LF(i)   ((BYTE FAR *)MKFP(lf_sel, (i) * 50))
 #define LFH(i)  (*(short FAR *)LF(i))
 /* TrueType-Schrift fuer einen Font-Griff, -1 = eingebaute */
-static int font_tt(HGDIOBJ f, BYTE FAR * FAR *lfo)
+/* Groessen zwischen logischen und Geraeteeinheiten (Abbildungsmodus,
+   nur Massstab, Betrag): v * a / b */
+static short scl(short v, short a, short b)
+{
+    long r;
+    if (!a || !b)
+        return v;
+    r = (long)v * (a < 0 ? -a : a) / (b < 0 ? -b : b);
+    return (short)r;
+}
+#define LSX(d, v) ((d)->mm != 1 ? scl(v, (d)->vex, (d)->wex) : (v))   /* logisch -> Geraet */
+#define LSY(d, v) ((d)->mm != 1 ? scl(v, (d)->vey, (d)->wey) : (v))
+#define DSX(d, v) ((d)->mm != 1 ? scl(v, (d)->wex, (d)->vex) : (v))   /* Geraet -> logisch */
+#define DSY(d, v) ((d)->mm != 1 ? scl(v, (d)->wey, (d)->vey) : (v))
+/* Schrift des DC als TrueType-Gesicht. Die Hoehe im LOGFONT ist wie
+   unter Windows logisch - mit Abbildungsmodus in Geraetepunkte umgerechnet
+   (PowerPoint 4 zeichnet die Folie in MM_ANISOTROPIC; der Titel kam sonst
+   dreimal zu gross, nur "Tit" passte, und es meldete "Unzureichende
+   Systemressourcen. Einige Elemente wurden nicht korrekt gezeichnet") */
+struct dcs;
+static short dc_lsy(struct dcs *d, short v);
+static int font_tt_(HGDIOBJ f, BYTE FAR * FAR *lfo, struct dcs *d);
+#define font_tt(f, lfo) font_tt_(f, lfo, d)
+static int font_tt_(HGDIOBJ f, BYTE FAR * FAR *lfo, struct dcs *d)
 {
     WORD i = OI(f);
     BYTE FAR *l;
     int fc;
+    short ht;
     if (!lf_sel || f < 0x6000u || i >= NOBJ || ob[i].type != OB_FONT || ob[i].stock)
         return -1;
     l = LF(i);
@@ -1309,7 +1333,15 @@ static int font_tt(HGDIOBJ f, BYTE FAR * FAR *lfo)
     fc = tt_find((LPCSTR)(l + 18), (BYTE)((*(short FAR *)(l + 8) >= 600) | (l[10] ? 2 : 0)));
     if (fc < 0)
         return -1;
-    return tt_realize(fc, *(short FAR *)l,      /* Bit 0 fett, 1 kursiv nachbilden */
+    ht = *(short FAR *)l;
+    if (d && ht) {
+        short a = ht < 0 ? -ht : ht;
+        a = dc_lsy(d, a);
+        if (!a)
+            a = 1;
+        ht = ht < 0 ? -a : a;
+    }
+    return tt_realize(fc, ht,                   /* Bit 0 fett, 1 kursiv nachbilden */
                       (BYTE)((*(short FAR *)(l + 8) >= 600 && !(tt_facestyle(fc) & 1)) |
                              (l[10] && !(tt_facestyle(fc) & 2) ? 2 : 0)));
 }
@@ -1695,6 +1727,15 @@ struct dcs {
     struct dcs *saved;
 };
 static struct dcs dcv[NDC];
+static short dc_lsy(struct dcs *d, short v) { return LSY(d, v); }
+/* Mit SelectClipRgn gewaehlte Region je DC (Geraetepunkte zum Ursprung,
+   fern: DGROUP ist voll). Wie Windows gilt sie weiter, wenn der sichtbare
+   Bereich neu gerechnet wird - PowerPoint 4 waehlt sie fuer den eigenen
+   DC (CS_OWNDC) der Folienansicht schon in WM_CREATE, noch unsichtbar;
+   ohne die Kopie blieb der Bereich leer und die Folie ungezeichnet
+   ("Unzureichende Systemressourcen") */
+static struct clip __far dcrg[NDC];
+static BYTE __far dcrh[NDC];
 static void dsv_drop(WORD slot, short from);
 void clip_and(struct clip FAR *c, const RECT FAR *r);
 /* Kennung mit Generation (Bits 8-11): ein FX-Programm schickt EndPaint/
@@ -1730,6 +1771,8 @@ static struct dcs *dptr(HDC h)
                 r.top += d->oy; r.bottom += d->oy;
                 clip_and(&d->c, &r);
             }
+            if (dcrh[i])
+                clip_isect(&d->c, &dcrg[i], d->ox, d->oy);
         }
     }
     return d;
@@ -1849,6 +1892,7 @@ HDC dc_get(HWND h, int client, int paint)
         return 0;
     d = &dcv[i];
     fmemset((void FAR *)d, 0, sizeof(*d));
+    dcrh[i] = 0;
     dsv_drop(i, 0);
     dgen[i] = (BYTE)((dgen[i] + 1) & 15);
     d->used = 1;
@@ -2549,9 +2593,11 @@ static BOOL tt_text(struct dcs *d, int t, BYTE FAR *l, short X, short Y, WORD op
                     LPRECT r, LPCSTR s, WORD n, short FAR *dx)
 {
     const struct ttm FAR *m = tt_metrics(t);
-    short w = tt_width(t, s, n, dx), base, top, k, px;
+    short w = tt_width(t, s, n, dx), base, top, k, px, acc;
     WORD i;
     PIX fg = rp(d->tcol), bg = rp(d->bcol);
+    if (dx)                             /* Abstaende logisch            */
+        w = LSX(d, w);
     if ((d->talign & 6) == 2)           /* TA_RIGHT                     */
         X -= w;
     else if ((d->talign & 6) == 6)      /* TA_CENTER                    */
@@ -2579,13 +2625,18 @@ static BOOL tt_text(struct dcs *d, int t, BYTE FAR *l, short X, short Y, WORD op
         if (c.left >= c.right || c.top >= c.bottom)
             continue;
         px = X;
+        acc = 0;
         for (i = 0; i < n; i++) {
             const struct ttg FAR *g;
             const BYTE FAR *b = tt_glyph(t, (BYTE)s[i], &g);
             if (b && g->w)
                 bits_draw(px + g->xo, base + g->yo, b, g->w, g->h, (g->w + 7) >> 3, fg,
                           c.left, c.top, c.right, c.bottom);
-            px += dx ? dx[i] : (short)g->adv;
+            if (dx) {
+                acc += dx[i];
+                px = X + LSX(d, acc);
+            } else
+                px += (short)g->adv;
         }
         if (l[11] || l[12]) {           /* unterstrichen, durchgestrichen */
             short th = m->height / 16 + 1, ly;
@@ -2699,7 +2750,7 @@ DWORD API GetTextExtent(HDC h, LPCSTR s, short n)
     struct dcs *d = dptr(h);
     int t = d ? font_tt(d->font, 0) : -1;
     if (t >= 0)
-        return MAKELONG(tt_width(t, s, n, 0), tt_metrics(t)->height);
+        return MAKELONG(DSX(d, tt_width(t, s, n, 0)), DSY(d, tt_metrics(t)->height));
     return MAKELONG(n * FONT_W, FONT_H);
 }
 short API GetTextFace(HDC h, short n, LPSTR buf)
@@ -2757,9 +2808,15 @@ BOOL API GetTextMetrics(HDC h, void FAR *tm)
     struct dcs *d = dptr(h);
     BYTE FAR *l;
     int t = d ? font_tt(d->font, &l) : -1;
-    if (t >= 0)
+    if (t >= 0) {
+        short FAR *v = (short FAR *)tm;
+        short k;
         tt_tmfill(t, l, tm);
-    else
+        for (k = 0; k < 5; k++)         /* Hoehen und Breiten logisch   */
+            v[k] = DSY(d, v[k]);
+        v[5] = DSX(d, v[5]);
+        v[6] = DSX(d, v[6]);
+    } else
         tm_fill(tm);
     return 1;
 }
@@ -4558,11 +4615,16 @@ short API SelectClipRgn(HDC h, WORD rgn)
             clip_and(&d->c, &q);
         }
     }
+    dcrh[d - dcv] = 0;
     if (rgn) {
         struct clip FAR *p = rptr(rgn);
         if (!p)
             return 0;
         clip_isect(&d->c, p, d->ox, d->oy);
+        if (!d->mem) {
+            fmemcpy(&dcrg[d - dcv], p, sizeof(struct clip));
+            dcrh[d - dcv] = 1;
+        }
     }
     return d->c.n ? (d->c.n > 1 ? 3 : 2) : 1;
 }
@@ -4655,7 +4717,7 @@ BOOL API GetCharWidth(HDC h, WORD first, WORD last, short FAR *buf)
     int t = d ? font_tt(d->font, 0) : -1;
     WORD c;
     for (c = first; c <= last && c < 256; c++)
-        *buf++ = t >= 0 ? (short)tt_adv(t, (BYTE)c) : FONT_W;
+        *buf++ = t >= 0 ? DSX(d, (short)tt_adv(t, (BYTE)c)) : FONT_W;
     return 1;
 }
 
@@ -4764,7 +4826,7 @@ BOOL API GetCharABCWidths(HDC h, WORD first, WORD last, short FAR *abc)
         return 0;                       /* wie Windows: nur TrueType    */
     for (c = first; c <= last && c < 256; c++, abc += 3) {
         abc[0] = abc[2] = 0;
-        abc[1] = (short)tt_adv(t, (BYTE)c);
+        abc[1] = DSX(d, (short)tt_adv(t, (BYTE)c));
     }
     return 1;
 }
