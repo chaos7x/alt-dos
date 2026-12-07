@@ -1453,8 +1453,120 @@ static struct desc __far *own_seg(int t, unsigned sel)
     return d;
 }
 
-unsigned __far ne_segctl(int t, unsigned op, unsigned a, unsigned b)
+/* ---- Selektoren fuer Win16 (KERNEL.AllocSelector, SetSelectorBase, grosse
+   Bloecke): nur eigene Eintraege, Basis/Grenze nur innerhalb eigenen
+   Speichers im Programmbereich ---- */
+unsigned __far kf_user_ok(unsigned sel, unsigned off, unsigned n, int wr);
+#define LDT_FIRST 2
+/* lineare Seite lp in einem eigenen Segment (kein Alias) des Programmbereichs? */
+static int own_lp(int t, unsigned long lp)
 {
+    unsigned i, n = LDTN(t);
+    struct desc __far *d;
+    for (i = LDT_FIRST; i < n; i++) {
+        d = LDT(t, i);
+        if (d->access && !(d->rsv & D_ALIAS) && !SH(i) && sa_is(d) &&
+            (sa_lp(d) >> 4) == (lp >> 4))
+            return 1;
+    }
+    return 0;
+}
+/* k freie LDT-Eintraege am Stueck (waechst die LDT bei Bedarf) */
+static unsigned ldt_run(int t, unsigned k)
+{
+    unsigned i, j, n;
+    for (;;) {
+        n = LDTN(t);
+        for (i = LDT_FIRST; i + k <= n; i++) {
+            for (j = 0; j < k && !LDT(t, i + j)->access && !SH(i + j); j++)
+                ;
+            if (j == k)
+                return i;
+            i += j;
+        }
+        if (!kf_ldt_need(t, n + k + 8) || LDTN(t) == n)
+            return 0;
+    }
+}
+static unsigned sel_ops(int t, unsigned op, unsigned a, unsigned b, unsigned ds)
+{
+    struct desc __far *d;
+    struct fapi_segdesc __far *q = MK_FP(ds, b);
+    unsigned i, k;
+    unsigned long lp;
+    if (op == SEG_NEWSEL) {             /* a Eintraege, P = 0 (Daten)    */
+        if (!a || a > 64 || !(i = ldt_run(t, a)))
+            return FAPI_ERROR;
+        for (k = 0; k < a; k++) {
+            d = LDT(t, i + k);
+            d->limit = 0; d->base_lo = 0; d->base_hi = 0;
+            d->access = ACC_UDATA & 0x7F;
+            d->rsv = D_ALIAS;
+        }
+        return USEL(i);
+    }
+    if (op == SEG_HUGE) {               /* a * 256 Byte, Kacheln zu 64 KB */
+        unsigned long sz = (unsigned long)a << 8, rest;
+        unsigned nt = (unsigned)((sz + 0xFFFFUL) >> 16), last;
+        if (a < 2 || nt > 64 || !(i = ldt_run(t, nt)))
+            return FAPI_ERROR;
+        last = (unsigned)(((sz - 1) & 0xFFFFUL) >> 12) + 1;
+        if (!(lp = sa_new_run(nt, last)))
+            return FAPI_ERROR;
+        rest = sz;
+        for (k = 0; k < nt; k++, rest -= 0x10000UL) {
+            sa_desc(LDT(t, i + k), lp + ((unsigned long)k << 4),
+                    rest > 0x10000UL ? 0xFFFF : (unsigned)(rest - 1), ACC_UDATA, 0);
+            alloc_units += k + 1 < nt ? 16 : last;
+        }
+        return USEL(i);
+    }
+    k = a >> 3;
+    if (!(a & 4) || k < LDT_FIRST || k >= LDTN(t) || SH(k))
+        return FAPI_ERROR;
+    d = LDT(t, k);
+    if (!d->access)
+        return FAPI_ERROR;
+    switch (op) {
+    case SEG_ALIAS:                     /* Alias (Daten/Code) auf a       */
+        if (!(i = ldt_run(t, 1)))
+            return FAPI_ERROR;
+        *LDT(t, i) = *d;
+        LDT(t, i)->access = (b ? ACC_UCODE : ACC_UDATA) | (d->access & 0x80);
+        LDT(t, i)->rsv |= D_ALIAS;
+        return USEL(i);
+    case SEG_GETDESC:
+        if (!kf_user_ok(ds, b, sizeof(*q), 1))
+            return FAPI_ERROR;
+        q->base = d->base_lo | ((unsigned long)d->base_hi << 16) |
+                  ((unsigned long)(d->rsv & 0xFF00) << 16);   /* roh, wie das Programm sie sieht */
+        q->limit = d->limit;
+        q->acc = d->access;
+        return 0;
+    case SEG_SETDESC:                   /* nur eigene Alias-Eintraege     */
+        if (!(d->rsv & D_ALIAS) || !kf_user_ok(ds, b, sizeof(*q), 0) ||
+            q->limit > 0xFFFFUL || (q->acc & 0x7F) != (ACC_UDATA & 0x7F) &&
+            (q->acc & 0x7F) != (ACC_UCODE & 0x7F))
+            return FAPI_ERROR;
+        if (q->acc & 0x80) {            /* sichtbar: Speicher muss eigen sein */
+            if (!own_lp(t, q->base >> 12) || !own_lp(t, (q->base + q->limit) >> 12))
+                return FAPI_ERROR;
+        }
+        d->limit = (unsigned)q->limit;  /* roh (Programmbereich ohne KALIAS) */
+        d->base_lo = (unsigned short)q->base;
+        d->base_hi = (unsigned char)(q->base >> 16);
+        d->access = (unsigned char)q->acc;
+        d->rsv = (unsigned short)(((q->base >> 16) & 0xFF00) | D_ALIAS);
+        return 0;
+    }
+    return FAPI_ERROR;
+}
+
+unsigned __far ne_segctl(int t, unsigned op, unsigned a, unsigned b, unsigned ds)
+{
+    if (op >= SEG_ALIAS && op <= SEG_HUGE)
+        return sel_ops(t, op, a, b, ds);
+    {
     struct desc __far *d;
     unsigned long base;
     unsigned oldn, newn;
@@ -1549,6 +1661,7 @@ unsigned __far ne_segctl(int t, unsigned op, unsigned a, unsigned b)
         return 0;
     }
     return FAPI_ERROR;
+}
 }
 
 /* dpmi_trap (v86.c) fuer FAPI-Programme: INT n aus Ring 3 (#GP mit

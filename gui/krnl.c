@@ -665,9 +665,11 @@ static void disc_set(WORD h, int on)
 WORD API GlobalAlloc(WORD flags, DWORD size)
 {
     WORD s;
-    if (size > 0x10000UL) {
-        glogn("GlobalAlloc ueber 64 KB, KB: ", (WORD)(size >> 10));
-        return 0;
+    if (size > 0x10000UL) {                     /* Kacheln (k16x.c)       */
+        s = g_huge(size);
+        if (!s)
+            glogn("GlobalAlloc ueber 64 KB gescheitert, KB: ", (WORD)(size >> 10));
+        return s;
     }
     s = seg_new(size ? (WORD)size : 1);          /* Kernel nullt immer */
     if (!s)
@@ -680,7 +682,9 @@ WORD API GlobalReAlloc(WORD h, DWORD size, WORD flags)
 {
     if (flags & 0x80)                           /* GMEM_MODIFY: nur Merker */
         return h;
-    if (size > 0x10000UL || !h) {
+    if (h && (size > 0x10000UL || g_hsize(h)))  /* grosser Block: neu     */
+        return g_hrealloc(h, size);
+    if (!h) {
         glogn("GlobalReAlloc gescheitert, KB: ", (WORD)(size >> 10));
         return 0;
     }
@@ -693,10 +697,10 @@ WORD API GlobalReAlloc(WORD h, DWORD size, WORD flags)
     }
     return h;
 }
-WORD API GlobalFree(WORD h) { disc_set(h, 0); seg_del(h & ~3u | 7); return 0; }
+WORD API GlobalFree(WORD h) { disc_set(h, 0); if (!g_hfree(h)) seg_del(h & ~3u | 7); return 0; }
 DWORD API GlobalLock(WORD h) { return h && disc_at(h) < 0 ? MAKELONG(0, h | 7) : 0; }
 BOOL API GlobalUnlock(WORD h) { (void)h; return 0; }
-DWORD API GlobalSize(WORD h) { return h && disc_at(h) < 0 ? (DWORD)lsl_(h | 7) + 1 : 0; }
+DWORD API GlobalSize(WORD h) { DWORD g = g_hsize(h); return g ? g : h && disc_at(h) < 0 ? (DWORD)lsl_(h | 7) + 1 : 0; }
 DWORD API GlobalHandle(WORD sel) { return MAKELONG(sel, sel); }
 WORD API GlobalFlags(WORD h) { return disc_at(h) >= 0 ? 0x4000 : 0; }   /* GMEM_DISCARDED */
 DWORD API GlobalCompact(DWORD n) { (void)n; return 0x100000UL; }
@@ -704,8 +708,6 @@ WORD API LockSegment(WORD s) { return s; }
 void API UnlockSegment(WORD s) { (void)s; }
 DWORD API GlobalWire(WORD h) { return GlobalLock(h); }
 BOOL API GlobalUnWire(WORD h) { (void)h; return 1; }
-WORD API AllocSelector(WORD s) { (void)s; return 0; }
-WORD API FreeSelector(WORD s) { (void)s; return 0; }
 
 static WORD la_impl(WORD ds, WORD flags, WORD n)
 {
@@ -826,6 +828,26 @@ static WORD lh_largest(WORD ds)
     return best > 2 ? best - 2 : 0;
 }
 WORD API LocalCompact(WORD n) { WORD ds = get_bp2(); (void)n; return lh_largest(ds); }
+/* freie Bytes der lokalen Halde (k16x.c: LocalCountFree, GetHeapSpaces);
+   *tot = Groesse der Halde */
+WORD lh_free_bytes(WORD ds, WORD FAR *tot)
+{
+    WORD hs = lh_of(ds), p, sz, fr = 0;
+    struct lheap FAR *h;
+    *tot = 0;
+    if (!hs)
+        return 0;
+    h = MKFP(ds, hs);
+    *tot = h->end - h->start;
+    for (p = h->start; p < h->end; p += sz) {
+        sz = *(WORD FAR *)MKFP(ds, p) & ~1u;
+        if (!sz)
+            break;
+        if (!(*(WORD FAR *)MKFP(ds, p) & 1))
+            fr += sz;
+    }
+    return fr;
+}
 /* Griffe je Erweiterung der Grifftabelle: wir legen sie in festen
    Bloecken an (LH_NHE), der Wert wird nur gemerkt */
 static WORD lh_delta = 32;
@@ -1307,6 +1329,20 @@ static void fsc(WORD op, LPCSTR path)
 
 static void dos_int1(void FAR *rv);
 static WORD err_mode;                           /* SetErrorMode         */
+/* INT 21h aus der GUI (k16x.c: Datei-Aufrufe von Windows 95) wie aus dem
+   Programm: rg = ax bx cx dx si di ds es, zurueck geschrieben -> CF */
+int dos_call(WORD FAR *rg)
+{
+    struct iregs r;                 /* auf dem Stapel: DGROUP ist voll */
+    r.ax = rg[0]; r.bx = rg[1]; r.cx = rg[2]; r.dx = rg[3];
+    r.si = rg[4]; r.di = rg[5]; r.ds = rg[6]; r.es = rg[7];
+    r.n = 0x21; r.fl = 0; r.bp = 0;
+    dos_int((void FAR *)&r);
+    rg[0] = r.ax; rg[1] = r.bx; rg[2] = r.cx; rg[3] = r.dx;
+    rg[4] = r.si; rg[5] = r.di; rg[6] = r.ds; rg[7] = r.es;
+    return r.fl & CF;
+}
+
 
 /* Wie der Windows-Kern mit seinem INT-24h-Handler: meldet ein DOS-Aufruf
    "nicht bereit", fragt ein Systemfenster Wiederholen/Abbrechen (ausser
@@ -2322,4 +2358,3 @@ short API AccessResource(WORD hinst, WORD hres)
     return h;
 }
 DWORD API SetSwapAreaSize(WORD n) { return MAKELONG(n, n); }
-WORD API PrestoChangoSelector(WORD src, WORD dst) { (void)src; return dst; }

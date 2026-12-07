@@ -515,6 +515,15 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   nächste Aufruf lädt sie neu aus der EXE (FAPI_SEGCTL `SEG_DISCARD`)
 - NE-Lader: DLL-Segmente liegen nach dem Laden im Programmbereich (Seiten
   einzeln, auslagerbar) statt am Stück
+- Win16 nach dem Umfang von Wine (Ordinalzahlen aus den 16-Bit-Specs von
+  Wine 2002): Selektorfunktionen (AllocSelector, SetSelectorBase/Limit,
+  PrestoChangoSelector, AllocCStoDSAlias …), große Blöcke über 64 KB
+  (GlobalAlloc mit `__AHINCR`-Kacheln), Metadateien aufzeichnen und
+  abspielen, Pfade, Bögen/Kreisausschnitte/abgerundete Rechtecke,
+  Bézierkurven, FloodFill, echtes SaveDC/RestoreDC, Kommunikation über
+  OpenComm/ReadComm/WriteComm, Zeichenhilfen aus Windows 95 (DrawEdge,
+  DrawFrameControl, DrawState), Systemzeitgeber, Profile-Abschnitte;
+  Testprogramm `\DEMO\W16TEST.EXE` (schreibt W16TEST.TXT)
 - Win16: IsBadCodePtr nimmt auch ausgelagerte Codesegmente (Excel hielt sie
   sonst für Segmentnummern), GetFreeSpace zählt die Auslagerungsdatei mit,
   die Suche nach der Datenträgerbezeichnung (Attribut 08h) liefert die
@@ -1556,7 +1565,7 @@ selbst nur 8.3 kennt.
 | 65 | VioSetPal       | BX = erster Eintrag, CX = Anzahl, DX = Puffer (je R, G, B, 0–63) |
 | 67 | DosDiskInfo     | BX = Platte (0 = erste Festplatte), CX = Puffer: Sektoren, Sektorgröße, Treiber, Einheit, Zahl der Laufwerke darauf |
 | 70 | DosFmtTrack     | BX = Handle aus DosOpenDrive (Diskette, mit Sperre), CX = struct fapi_fmttrack (Zylinder, Kopf, Format als Sektorzahl 720/1440/2400/2880/5760) → 0, FAPI_ERR_WP, FAPI_ERROR |
-| 74 | DosComCtl       | BX = COM 0–3 oder 10h+LPT 0–2, CX = struct fapi_comcfg (Teiler, LCR, Wiederholen, Status), DX = 1 einstellen / 0 abfragen → 0, FAPI_ERROR, FAPI_ERR_INUSE (Port gehört einem Treiber) |
+| 74 | DosComCtl       | BX = COM 0–3 oder 10h+LPT 0–2, CX = struct fapi_comcfg (Teiler, LCR, Wiederholen – Bit 1: Lesen ohne Warten –, Status), DX = 1 einstellen / 0 abfragen → 0, FAPI_ERROR, FAPI_ERR_INUSE (Port gehört einem Treiber) |
 | 73 | DosSysInfo      | BX = struct fapi_sysinfo: Prozessor (286/386+), Koprozessor, VGA, BIOS-Datum/-Modell/-Name, Video-BIOS-Name, COM/LPT-Ports, Speicher, Kernelgröße, freigegebene IRQs, Treiber, Diskettentypen |
 | 71 | DosSubst        | BX = Laufwerk, CX = Pfad oder 0 (aufheben) → 0, FAPI_ERROR, FAPI_ERR_INUSE |
 | 72 | DosQSubst       | BX = Laufwerk, CX = Puffer (130 Byte) → "C:\DOS" oder FAPI_ERROR |
@@ -1585,7 +1594,7 @@ selbst nur 8.3 kennt.
 | 99 | DosUniName      | Unicode-Original eines Namens (6.3, BACKUP/RESTORE): BX = 0 lesen / 1 merken, CX = Pfadteil wie das Programm ihn sieht (Fremdes als `_`), DX = UTF-16 (bis 255 Zeichen + 0); Lesen liefert, was der Kernel diesem Task zuletzt zu dem Namen gab -> Zeichenzahl (0 = keins), Merken: legt der Task den Namen danach an, schreibt FAT das Original |
 | 100 | DosGetResource | Ressource eines NE-Moduls (6.3, wie OS/2 1.x): BX = Modulkennung (0 = eigenes Programm, sonst von DosGetModHandle bzw. AX beim DLL-Start), CX = Typ, DX = Kennung (je als Zahl) -> neues Segment mit den Daten (DosFreeSeg gibt es frei), FFFFh = nicht da |
 | 101 | DosGetModHandle | Kennung einer DLL des eigenen Programms (6.3): BX = Name ohne `.DLL` -> Kennung, 0 = nicht geladen |
-| 102 | DosSegCtl | Segmente für einen Lader im Ring 3 (GUI): BX = 0 Datensegment CX wird Code (gleicher Selektor), 1 zurück zu Daten, 2 Größe ändern (CX = Segment, DX = Größe, Inhalt bleibt), 3 Handler für INT n aus dem Programm (CX:DX, Stapel: n, IP, CS, FLAGS), 4 Handler für #NP auf ein Segment mit P = 0 (CX:DX, Stapel: Selektor, IP des Befehls, CS, FLAGS – IRET wiederholt ihn), 5 Segment CX auf „nicht vorhanden“ (0/1 setzen P wieder), 6 Codesegment CX verwerfbar (der Kernel gibt es bei Speichermangel frei, der #NP-Handler lädt es neu) |
+| 102 | DosSegCtl | Segmente für einen Lader im Ring 3 (GUI): BX = 0 Datensegment CX wird Code (gleicher Selektor), 1 zurück zu Daten, 2 Größe ändern (CX = Segment, DX = Größe, Inhalt bleibt), 3 Handler für INT n aus dem Programm (CX:DX, Stapel: n, IP, CS, FLAGS), 4 Handler für #NP auf ein Segment mit P = 0 (CX:DX, Stapel: Selektor, IP des Befehls, CS, FLAGS – IRET wiederholt ihn), 5 Segment CX auf „nicht vorhanden“ (0/1 setzen P wieder), 6 Codesegment CX verwerfbar (der Kernel gibt es bei Speichermangel frei, der #NP-Handler lädt es neu), 7 `SEG_ALIAS` (CX = Selektor → neuer Alias-Eintrag), 8 `SEG_GETDESC`/9 `SEG_SETDESC` (CX = Selektor, DX = `struct fapi_segdesc`: Basis roh, Grenze, Zugriff; Setzen nur auf Alias-Einträgen, Bereich muss in eigenen Segmenten liegen), 10 `SEG_NEWSEL` (CX = Anzahl → Selektoren ohne Speicher), 11 `SEG_HUGE` (CX:DX = Größe → erster von n Selektoren im Abstand 8) |
 | 103 | DosLoadModule/DosFreeModule/DosGetProcAddr/DosGetModName | DLLs zur Laufzeit (6.5, wie OS/2 1.x, auch für FX-Programme): BX = 0 laden (CX = Name, ohne Pfad gesucht im aktuellen Verzeichnis, Verzeichnis des NE-Programms, `\DOS\SYSTEM`, `\DOS`; DX = Wort für die Kennung; Start-Routinen laufen vor der Rückkehr, Fehler dort -> FFFBh), 1 freigeben (CX = Kennung, gezählt), 2 Einsprung (CX = `struct fapi_procaddr`: Ordinalzahl oder Name -> Selektor:Offset), 3 Pfad (CX = Kennung, DX = Puffer) |
 | 104 | DosCreateSem/DosOpenSem/DosCloseSem/DosSemSet/DosSemClear/DosSemWait/DosSemSetWait/DosSemRequest/DosMuxSemWait | Semaphoren (6.5, wie OS/2 1.x): BX = 0 anlegen, 1 öffnen (DX = `\SEM\name`), 2 schließen, 3 setzen, 4 freigeben, 5 warten, 6 setzen + warten, 7 nehmen (Besitzer mit Zähler; 1 = Vorbesitzer endete ohne Freigabe), 8 auf eine von bis zu 16 warten; CX = `struct fapi_sem` (Kennung, Frist in ms) bzw. `struct fapi_muxsem`. RAM-Semaphore = Fernzeiger auf ein Doppelwort im eigenen Speicher, Systemsemaphore = Kennung aus Anlegen/Öffnen (32 im System). Frist abgelaufen FFF6h, Signal steht an FFF1h |
 | 105 | DosAllocShrSeg/DosGetShrSeg/DosGiveSeg | gemeinsame Segmente (6.5, wie OS/2 1.x): BX = 0 anlegen (CX = Größe, 0 = 64 KB; DX = `\SHAREMEM\name` oder 0 = ohne Namen), 1 holen (DX = Name), 2 einem anderen Task geben (CX = Selektor, DX = Task) -> Selektor (bei 2: der im anderen Task gilt). Jeder Task hat seinen eigenen Selektor, DosFreeSeg/Programmende gibt ihn ab, der letzte den Speicher; 32 im System |

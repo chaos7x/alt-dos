@@ -436,6 +436,14 @@ for f in main krnl w16ldr gdi user cursor menu edit dlg combo commdlg misc ole r
     wcc $GCFLAGS -fo=$B/gui_$f.o gui/$f.c
 done
 wcc $GCFLAGS -fo=$B/gui_gnatab.o $B/gnatab.c
+# Win16-Zusaetze nach dem Umfang von Wine (docs/GUI-WIN16.md "Win16 nach
+# Wine"): Modell large mit -zc -zt0 -zdp - Texte im Code, Daten in eigenen
+# Segmenten, nichts in DGROUP (dort sind nur noch wenige Bytes frei)
+GXFLAGS="-q -ml -zc -zt0 -zdp -zu -2 -s -zl -zls -zp1 -d0 -ox -wx -we -i=$B"
+GXFILES="k16x u16x g16x s16x thelp ddeml"
+for f in $GXFILES; do
+    wcc $GXFLAGS -fo=$B/gui_$f.o gui/$f.c
+done
 wcc $GCFLAGS -DRC_SEGDS -DRC_NO_OEM -DRC_NO_STR -DREGCLI_NO_WIN32 -fo=$B/gui_regcli.o apps/regcli.c  # Kunde von REGSRV
 # get_bp2() (DS des Aufrufers) nur in Exporten ohne gesicherte Register vor BP
 for f in $B/gui_*.o; do wdis $f; done | python3 tools/bp2check.py
@@ -443,7 +451,8 @@ nasm -f obj -o $B/gui_gcrt.o gui/gcrt.asm
 wlink option quiet format os2 name $B/gui.exe option stack=8192 \
       option nodefaultlibs option map=$B/gui.map \
       file $B/gui_gcrt.o,$B/gui_main.o,$B/gui_krnl.o,$B/gui_w16ldr.o \
-      file $B/gui_gdi.o,$B/gui_user.o,$B/gui_cursor.o,$B/gui_menu.o,$B/gui_edit.o,$B/gui_dlg.o,$B/gui_combo.o,$B/gui_commdlg.o,$B/gui_misc.o,$B/gui_ole.o,$B/gui_reg.o,$B/gui_ini.o,$B/gui_icon.o,$B/gui_mdi.o,$B/gui_user2.o,$B/gui_mmsystem.o,$B/gui_mmio.o,$B/gui_mmmidi.o,$B/gui_mci.o,$B/gui_cpl.o,$B/gui_ttf.o,$B/gui_t1.o,$B/gui_ttint.o,$B/gui_ddeprog.o,$B/gui_gsrv.o,$B/gui_gnatab.o,$B/gui_exports.o,$B/gui_regcli.o
+      file $B/gui_gdi.o,$B/gui_user.o,$B/gui_cursor.o,$B/gui_menu.o,$B/gui_edit.o,$B/gui_dlg.o,$B/gui_combo.o,$B/gui_commdlg.o,$B/gui_misc.o,$B/gui_ole.o,$B/gui_reg.o,$B/gui_ini.o,$B/gui_icon.o,$B/gui_mdi.o,$B/gui_user2.o,$B/gui_mmsystem.o,$B/gui_mmio.o,$B/gui_mmmidi.o,$B/gui_mci.o,$B/gui_cpl.o,$B/gui_ttf.o,$B/gui_t1.o,$B/gui_ttint.o,$B/gui_ddeprog.o,$B/gui_gsrv.o,$B/gui_gnatab.o,$B/gui_exports.o,$B/gui_regcli.o \
+      file $B/gui_k16x.o,$B/gui_u16x.o,$B/gui_g16x.o,$B/gui_s16x.o,$B/gui_thelp.o,$B/gui_ddeml.o
 wcc -q -bt=windows -zW -ms -s -zl -zls -2 -ox -wx -we -i=$WATCOM/h/win \
     -fo=$B/hallow.o gui/demo/hallow.c
 nasm -f obj -o $B/w16crt.o gui/demo/w16crt.asm
@@ -451,6 +460,13 @@ python3 tools/w16imp.py $B/hallow.o $B/w16crt.o > $B/hallow.lnk
 wlink option quiet format windows name $B/hallow.exe \
       option stack=8192, heapsize=1024 option nodefaultlibs \
       file $B/w16crt.o,$B/hallow.o @$B/hallow.lnk
+# Pruefprogramm der Win16-Ergaenzungen nach Wine (nur Platte)
+wcc -q -bt=windows -zW -ms -s -zl -zls -2 -ox -wx -we -i=$WATCOM/h/win \
+    -fo=$B/w16test.o gui/demo/w16test.c
+python3 tools/w16imp.py $B/w16test.o $B/w16crt.o > $B/w16test.lnk
+wlink option quiet format windows name $B/w16test.exe \
+      option stack=8192, heapsize=4096 option nodefaultlibs \
+      file $B/w16crt.o,$B/w16test.o @$B/w16test.lnk
 
 echo "Diskette (FAT12)"
 IMG=$B/atdos-fd.img
@@ -494,7 +510,7 @@ DEMOFILES="$B/bioscmp.com BIOSCMP.COM  $B/task_a.exe TASKA.EXE  $B/task_b.exe TA
 # Werkzeuge der Setup-Diskette 2 (Packprogramme, GNU-Textwerkzeuge, ...)
 HDDOS="$B/task_setver.exe SETVER.EXE  $B/task_logon.exe LOGON.EXE  $B/task_dig.exe DIG.EXE  $B/task_hostname.exe HOSTNAME.EXE  $B/task_backup.exe BACKUP.EXE  $B/task_restore.exe RESTORE.EXE  $B/task_klist.exe KLIST.EXE  $B/task_kdestroy.exe KDESTROY.EXE  $B/task_gzip.exe GZIP.EXE  $B/task_gunzip.exe GUNZIP.EXE  $B/task_tar.exe TAR.EXE  $B/task_zip.exe ZIP.EXE  $B/task_unzip.exe UNZIP.EXE  $B/task_unarj.exe UNARJ.EXE  $B/task_unzoo.exe UNZOO.EXE  $B/task_unlha.exe UNLHA.EXE  $B/task_7zdec.exe 7ZDEC.EXE  $B/task_lha.exe LHA.EXE  $B/task_arj.exe ARJ.EXE  $B/task_zoo.exe ZOO.EXE  $B/task_7za.exe 7ZA.EXE  $B/task_cat.exe CAT.EXE  $B/task_strings.exe STRINGS.EXE  $B/task_md5sum.exe MD5SUM.EXE  $B/task_sha1sum.exe SHA1SUM.EXE  $B/task_hexdump.exe HEXDUMP.EXE  $B/task_xxd.exe XXD.EXE  $B/task_loop.exe LOOP.EXE  $B/task_packdisk.exe PACKDISK.EXE  $B/task_mkdosimg.exe MKDOSIMG.EXE  $B/task_aweload.exe AWELOAD.EXE  $B/task_cut.exe CUT.EXE  $B/task_head.exe HEAD.EXE  $B/task_tail.exe TAIL.EXE  $B/task_wc.exe WC.EXE  $B/task_uniq.exe UNIQ.EXE  $B/task_tr.exe TR.EXE  $B/task_compress.exe COMPRESS.EXE  $B/task_ssh.exe SSH.EXE  $B/task_sftp.exe SFTP.EXE"
 # Testprogramme (Setup-Diskette 2)
-HDDEMO="$B/hallow.exe HALLOW.EXE  $B/dosbench.com DOSBENCH.COM  $B/dosstruc.com DOSSTRUC.COM  $B/task_fragtest.exe FRAGTEST.EXE  $B/task_semtest.exe SEMTEST.EXE  $B/task_shrtest.exe SHRTEST.EXE  $B/task_nptest.exe NPTEST.EXE  $B/task_thrtest.exe THRTEST.EXE  $B/task_ipctest.exe IPCTEST.EXE  $B/task_gtest.exe GTEST.EXE  $B/task_farben.exe FARBEN.EXE  $B/task_mtest.exe MAUSTEST.EXE  $B/task_fputest.exe FPUTEST.EXE  $B/task_busy.exe BUSY.EXE  $B/task_joytest.exe JOYTEST.EXE  $B/bgtest.com BGTEST.COM $B/bankt.com BANKT.COM  $B/svbg.com SVBG.COM  $B/opltest.com OPLTEST.COM  $B/vbetest.com VBETEST.COM  $B/task_vdemo.exe VDEMO.EXE"
+HDDEMO="$B/hallow.exe HALLOW.EXE  $B/w16test.exe W16TEST.EXE  $B/dosbench.com DOSBENCH.COM  $B/dosstruc.com DOSSTRUC.COM  $B/task_fragtest.exe FRAGTEST.EXE  $B/task_semtest.exe SEMTEST.EXE  $B/task_shrtest.exe SHRTEST.EXE  $B/task_nptest.exe NPTEST.EXE  $B/task_thrtest.exe THRTEST.EXE  $B/task_ipctest.exe IPCTEST.EXE  $B/task_gtest.exe GTEST.EXE  $B/task_farben.exe FARBEN.EXE  $B/task_mtest.exe MAUSTEST.EXE  $B/task_fputest.exe FPUTEST.EXE  $B/task_busy.exe BUSY.EXE  $B/task_joytest.exe JOYTEST.EXE  $B/bgtest.com BGTEST.COM $B/bankt.com BANKT.COM  $B/svbg.com SVBG.COM  $B/opltest.com OPLTEST.COM  $B/vbetest.com VBETEST.COM  $B/task_vdemo.exe VDEMO.EXE"
 # Startabbild der DOS-Box (Phase 3): 360-KB-Diskette mit FreeDOS-Bootsektor,
 # KERNEL.SYS zuerst (der Bootsektor folgt der FAT-Kette), FreeCOM, BOXSHELL
 echo "DOS-Box: Startabbild freedos.img"
@@ -528,7 +544,7 @@ HDDOS3="$B/gui.exe GUI.EXE  $B/task_progman.exe PROGMAN.EXE  $B/task_winfile.exe
 # Entscheidung des Nutzers 26.11.2026). Gebaut wird sie trotzdem.
 WITH_GUI=${WITH_GUI:-1}
 if [ "$WITH_GUI" = 0 ]; then
-    HDDEMO=$(echo "$HDDEMO" | sed 's|[^ ]*/hallow\.exe HALLOW\.EXE||; s|[^ ]*/task_gtest\.exe GTEST\.EXE||')
+    HDDEMO=$(echo "$HDDEMO" | sed 's|[^ ]*/hallow\.exe HALLOW\.EXE||; s|[^ ]*/w16test\.exe W16TEST\.EXE||; s|[^ ]*/task_gtest\.exe GTEST\.EXE||')
     HDDOS3=$(echo "$HDDOS3" | sed 's|[^ ]*/gui\.exe GUI\.EXE||; s|[^ ]*/task_corefont\.exe COREFONT\.EXE||; s|[^ ]*/task_progman\.exe PROGMAN\.EXE||; s|[^ ]*/task_winfile\.exe WINFILE\.EXE||; s|[^ ]*/task_notepad\.exe NOTEPAD\.EXE||; s|[^ ]*/task_clock\.exe CLOCK\.EXE||; s|[^ ]*/task_calc\.exe CALC\.EXE||; s|[^ ]*/task_sysinfo\.exe SYSINFO\.EXE||; s|[^ ]*/task_conhost\.exe CONHOST\.EXE||; s|[^ ]*/task_control\.exe CONTROL\.EXE||')
     HDGUI3=""
     echo "ohne GUI (WITH_GUI=0)"

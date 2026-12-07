@@ -3371,8 +3371,8 @@ static int com_io(int k, unsigned sel, unsigned off, unsigned len, int write)
             if (spin > 100) {
                 if (!write && i)
                     return (int)i;          /* gelesen, was da war       */
-                if (get_ticks() - t0 > (write ? 3000UL : 500UL) &&
-                    (!write || !com_retry[n]))
+                if (get_ticks() - t0 > (write ? 3000UL : (com_retry[n] & 2) ? 0UL : 500UL) &&
+                    (!write || !(com_retry[n] & 1)))
                     return i ? (int)i : (write ? -1 : 0);
                 yield();
                 spin = 0;
@@ -5034,7 +5034,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
             return 0;
         return ne_getmod(PR(current), buf);
     case FAPI_SEGCTL:                           /* GUI-Lader (neload.c)   */
-        return ne_segctl(PR(current), a1, a2, a3);
+        return ne_segctl(PR(current), a1, a2, a3, usel);
     case FAPI_MODULE:                           /* DosLoadModule (neload.c) */
         switch (a1) {
         case MODULE_LOAD: {

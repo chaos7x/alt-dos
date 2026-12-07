@@ -24,6 +24,9 @@
 #define PASCAL  __pascal
 #define API     __far __pascal __loadds            /* von Win16 gerufen */
 #define APIC    __far __cdecl __loadds             /* ... mit cdecl (wsprintf) */
+/* Zeiger nach DGROUP: in Dateien mit Modell large (-ml, Win16-Zusaetze)
+   muessen sie ausdruecklich nah bleiben */
+#define NP      __near
 typedef unsigned char  BYTE;
 typedef unsigned short WORD;
 typedef unsigned long  DWORD;
@@ -55,7 +58,8 @@ void __cdecl tstart(void);
 void __cdecl int_entry(void);
 void __cdecl np_entry(void);             /* #NP: Laden bei Bedarf */
 void __cdecl w16_stub(void);
-long __cdecl call16(void FAR *fn, WORD ds, WORD nw, WORD *w);
+long __cdecl call16(void FAR *fn, WORD ds, WORD nw, WORD NP *w);
+long  call16f(void FAR *fn, WORD ds, WORD nw, const WORD FAR *w);   /* gsrv.c */
 /* gsrv.c: eigene FX-Programme (docs/GUI-NATIV.md) */
 void srv_init(void);
 void srv_poll(void);
@@ -88,9 +92,10 @@ LONG  reg_set_str(LPCSTR path, LPCSTR name, LPCSTR s);           /* s 0: loesche
 char  gui_drive(void);                  /* ini.c: Laufwerk von \DOS\GUI.EXE */
 int   fstricmp(LPCSTR a, LPCSTR b);
 int   fstrcmp(LPCSTR a, LPCSTR b);
-void  glog(const char *s);                       /* GUI.LOG */
-void  glogn(const char *s, WORD v);              /* s + hex */
-void  glogs(const char *s, LPCSTR t);
+void  glog(const char NP *s);                       /* GUI.LOG */
+void  glogn(const char NP *s, WORD v);              /* s + hex */
+void  glogs(const char NP *s, LPCSTR t);
+void  glogfn(LPCSTR s, WORD v);                  /* fern: s + hex */
 WORD  seg_new(WORD bytes);                       /* DosAllocSeg, 0 = Fehler */
 void  seg_del(WORD sel);
 extern WORD gui_ds;
@@ -196,7 +201,7 @@ extern WORD tr_ring[128], tr_pos, tr_dseg;
 extern char tr_dlls[40];
 #define TR_SHOW(v)      ((v) >= 0xF000u ? (v) : (((v) >> 11) & 15) << 12 | ((v) & 0x7FF))
 void  tr_tasks(void);                             /* F12: offene Aufrufe je Task */
-void  tr_dump(const char *why);                   /* Aufrufspur ins GUI.LOG */
+void  tr_dump(const char NP *why);                   /* Aufrufspur ins GUI.LOG */
 int   exp_builtin(LPCSTR mod);                    /* 1.. oder 0 */
 void FAR *exp_ord(WORD i, WORD ord, WORD FAR *isconst);
 WORD  exp_byname(WORD i, LPCSTR name);           /* 0 = unbekannt */
@@ -211,6 +216,12 @@ WORD  lh_realloc(WORD ds, WORD h, WORD n);
 WORD  lh_size(WORD ds, WORD a);
 void  lh_free(WORD ds, WORD a);
 void  full_path(LPCSTR n, LPSTR out, WORD max);
+/* k16x.c: grosse Bloecke (GlobalAlloc ueber 64 KB), Zeitgeber von SYSTEM */
+WORD  g_huge(DWORD size);
+int   g_hfree(WORD h);
+DWORD g_hsize(WORD h);
+WORD  g_hrealloc(WORD h, DWORD size);
+void  sys_timers(void);
 
 /* ---- GDI (gdi.c) ---- */
 /* Bildgroesse: 640x480 mit 16 Farben, mit 256 Farben ueber VESA auch
@@ -292,14 +303,14 @@ struct wnd {
 extern struct wnd ww[NWND];
 #define HW(i)    ((HWND)(0x4000u + ((i) << 2)))
 #define WI(h)    ((((WORD)(h)) - 0x4000u) >> 2)
-struct wnd *wptr(HWND h);
-void  w_settext(struct wnd *w, LPCSTR s);      /* Fenstertext (bis 255) */
-LPCSTR w_text(struct wnd *w);
+struct wnd NP *wptr(HWND h);
+void  w_settext(struct wnd NP *w, LPCSTR s);      /* Fenstertext (bis 255) */
+LPCSTR w_text(struct wnd NP *w);
 void user_init(void);
 void user_input(void);           /* Maus/Tastatur abholen, zustellen   */
 void user_paint_pending(void);   /* NC zeichnen, WM_PAINT anstossen     */
 int  user_task_has_work(int t);
-short wnd_border(struct wnd *w);
+short wnd_border(struct wnd NP *w);
 void prop_drop(HWND h);                 /* user2.c */
 BOOL user_get_msg(MSG FAR *m, HWND filt, WORD lo, WORD hi, int remove, int wait);
 void dc_rawfill(HDC h, short x0, short y0, short x1, short y1, BYTE c);
@@ -321,9 +332,9 @@ BOOL API EndPaint(HWND h, void FAR *ps);
 /* ---- Menues (menu.c) ---- */
 void  menu_free(HMENU h);
 void  menu_task_end(int t);
-void  menu_bar_paint(HDC dc, struct wnd *w);
-void  menu_bar_rect(struct wnd *w, RECT FAR *r);
-short menu_bar_hit(struct wnd *w, short x, short y);
+void  menu_bar_paint(HDC dc, struct wnd NP *w);
+void  menu_bar_rect(struct wnd NP *w, RECT FAR *r);
+short menu_bar_hit(struct wnd NP *w, short x, short y);
 short menu_mnemonic(HMENU h, BYTE ch);
 void  menu_track(HWND h, short bar, int bykey);
 HMENU API CreatePopupMenu(void);
@@ -351,7 +362,7 @@ void ddeprog_initiate(HWND client, DWORD lp);
 LONG FAR PASCAL combo_proc(HWND h, WORD msg, WORD wp, DWORD lp);
 void  ui_bevel(HDC dc, short l, short t, short r, short b, int down);
 HBITMAP sys_bitmap(WORD id);
-typedef BOOL (*IDLGPROC)(HWND h, WORD m, WORD wp, DWORD lp);
+typedef BOOL (FAR *IDLGPROC)(HWND h, WORD m, WORD wp, DWORD lp);
 HWND  dlg_new(HWND owner, LPCSTR title, short x, short y, short cx, short cy,
               IDLGPROC proc, WORD hinst);           /* interner Dialog     */
 HWND  dlg_item(HWND d, LPCSTR cls, LPCSTR text, DWORD style, short x, short y,
@@ -370,7 +381,7 @@ BOOL API SetWindowText(HWND h, LPCSTR s);
 short API GetWindowText(HWND h, LPSTR s, short n);
 HWND API SetFocus(HWND h);
 HWND API GetFocus(void);
-int   wmatch(const char *p, const char FAR *n);
+int   wmatch(const char NP *p, const char FAR *n);
 void user_task_end(int t);
 long send_msg(HWND h, WORD m, WORD wp, DWORD lp);
 void sb_show(HWND h, WORD bar, int on);          /* Bildlaufleiste ein/aus */

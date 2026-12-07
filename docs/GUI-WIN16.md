@@ -1921,3 +1921,47 @@ LOADONCALL-Segmente erst beim ersten Aufruf und verwirft DISCARDABLE-Code
 bei Bedarf (neu aus der EXE, Relokationen neu) – so lief Excel 5 dort ab
 4 MB. Vorschlag: genau das im Win16-Lader (Eintrag „nicht vorhanden“, #NP
 an den Lader der GUI, verwerfen nach dem Zugriffsbit).
+
+## Win16 nach Wine (07.12.2026)
+
+Auftrag des Nutzers: „Das offensichtliche was noch fehlt sollte auch noch
+rein. Das was wine unterstützt.“ Grundlage: die 16-Bit-Specs von Wine
+(Stand 28.02.2002, X11-Lizenz, nur als Liste gelesen, Code eigen). Vorher
+waren 965 von 1213 Ordinalzahlen umgesetzt.
+
+- `gui/ordinals.txt` hat jetzt eine vierte Spalte (C-Funktion): eine
+  Funktion kann unter mehreren Namen und in mehreren Modulen stehen
+  (`tools/mkexp.py`); Pascal-Stummel dürfen nur Exporte gleicher
+  Argumentgröße teilen. Neue Module SOUND, SYSTEM, DDEML, WINSOCK,
+  DISPLAY, MOUSE (Exporttabelle und Modulnamen in fernen Segmenten).
+- DGROUP von GUI.EXE ist voll: neuer Code liegt in `gui/k16x.c`,
+  `u16x.c`, `g16x.c` (und `s16x.c`, `thelp.c`, `ddeml.c`), übersetzt mit
+  `GXFLAGS` (Modell large, `-zc -zt0 -zdp` – Texte im Code, Statisches in
+  fernen Segmenten, DS bleibt DGROUP; ohne `-zdp` wurde DS überschrieben,
+  #GP in GUI.EXE). Nahe Zeiger in DGROUP über `NP`, Rückrufe über
+  `call16f`.
+- Kernel: FAPI_SEGCTL 7–11 (`SEG_ALIAS`, `SEG_GETDESC`, `SEG_SETDESC`,
+  `SEG_NEWSEL`, `SEG_HUGE`), Basis roh im Programmbereich; SETDESC nur auf
+  Alias-Einträgen und nur innerhalb eigener Segmente (kein Weg an fremden
+  Speicher); SEG_HUGE holt aufeinanderfolgende 64-KB-Plätze (`sa_new_run`)
+  mit Kacheln im Abstand 8 (`__AHINCR`). COM lesen ohne Warten:
+  `fapi_comcfg.retry` Bit 1.
+- KERNEL: Selektoren, große Blöcke in GlobalAlloc/ReAlloc/Free/Size,
+  DOS3Call/NetBIOSCall über `dos_call`, Profile-Abschnitte, Atome, Ressourcen-
+  und Modulreste, Debug-Stummel wie Wine.
+- USER: Systemzeitgeber, PostAppMessage, SetClassLong, Zeichenhilfen aus
+  Windows 95 (DrawEdge, DrawFrameControl, DrawState, DrawAnimatedRects),
+  Kommunikation (OpenComm … über COMn), Fensterreste.
+- GDI: Haken `gx_hook` für Aufzeichnung (Metadateien mit den
+  Satznummern von Windows, Pfade), PlayMetaFile/EnumMetaFile, Arc/Chord/Pie/
+  RoundRect über eine Sinustabelle, PolyBezier, FloodFill, echtes
+  SaveDC/RestoreDC (16 Ebenen), GetROP2, SetDCOrg, OffsetClipRgn,
+  IsGDIObject.
+- Test `\DEMO\W16TEST.EXE`: 26 Prüfungen (Selektoren, große Blöcke,
+  Profile, Metadatei aufnehmen/abspielen, Pfade, SaveDC …), schreibt
+  W16TEST.TXT und zeichnet das Ergebnis. Geprüft QEMU 4 MB (26 OK, Excel 5
+  weiter bis zur Mappe in 6 s) und 86Box 386DX/40 4 MB AHA-154x (26 OK,
+  Zeichnung richtig).
+
+Als Nächstes: SOUND, SYSTEM-Rest, KEYBOARD, MMSYSTEM-Rest, TOOLHELP,
+DDEML, WINSOCK über die FAPI-Sockets.

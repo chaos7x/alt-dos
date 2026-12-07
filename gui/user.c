@@ -1051,6 +1051,25 @@ BOOL post_msg(HWND h, WORD m, WORD wp, DWORD lp)
     return 1;
 }
 
+/* Nachricht an eine Task ohne Fenster (hwnd 0), wie PostAppMessage */
+BOOL API PostAppMessage(WORD task, WORD m, WORD wp, DWORD lp)
+{
+    struct wtask *k;
+    if (!task || task > NWT || !wt[task - 1].used)
+        return 0;
+    k = &wt[task - 1];
+    if ((WORD)(k->qt + 1) % NQ == k->qh)
+        return 0;
+    TQ(k)[k->qt].hwnd = 0;
+    TQ(k)[k->qt].message = m;
+    TQ(k)[k->qt].wParam = wp;
+    TQ(k)[k->qt].lParam = lp;
+    TQ(k)[k->qt].time = ticks() * 10;
+    TQ(k)[k->qt].pt = mpos;
+    k->qt = (k->qt + 1) % NQ;
+    return 1;
+}
+
 /* Zeitgeber */
 #define NTIM 16
 static struct { HWND h; WORD id, ms; int task; DWORD due; DWORD proc; } tm[NTIM];
@@ -3703,6 +3722,18 @@ WORD API SetClassWord(HWND h, short i, WORD v)
     if (i == -12) { o = cl[w->cls - 1].cursor; cl[w->cls - 1].cursor = v; }
     if (i == -14) { o = cl[w->cls - 1].icon; cl[w->cls - 1].icon = v; }
     return o;
+}
+LONG API SetClassLong(HWND h, short i, LONG v)
+{
+    struct wnd *w = wptr(h);
+    LONG o;
+    if (!w || !w->cls) return 0;
+    if (i == -24) {                     /* GCL_WNDPROC                    */
+        o = (LONG)cl[w->cls - 1].proc;
+        cl[w->cls - 1].proc = (WNDPROC)v;
+        return o;
+    }
+    return (LONG)SetClassWord(h, i, LOWORD(v));
 }
 LONG API GetClassLong(HWND h, short i)
 {

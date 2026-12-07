@@ -154,7 +154,7 @@ struct fapi_diskinfo {
 struct fapi_comcfg {
     unsigned short divisor;         /* COM: 115200 / Baud               */
     unsigned char  lcr;             /* COM: Datenbits-5 | Stopp<<2 | Paritaet (UART-LCR) */
-    unsigned char  retry;           /* 1 = endlos warten (MODE ...,P)    */
+    unsigned char  retry;           /* Bit 0: endlos warten (MODE ...,P), Bit 1: Lesen ohne Warten (Win16 ReadComm) */
     unsigned char  lsr, msr;        /* Status (LPT: Druckerstatus in lsr) */
     unsigned short base;            /* Portadresse                      */
 };
@@ -371,6 +371,21 @@ struct fapi_joy {
                                        frei (P = 0, nichts in die Aus-
                                        lagerungsdatei), der #NP-Handler
                                        (SEG_NPHND) laedt es neu        */
+#define SEG_ALIAS           7       /* CX = eigener Selektor, DX = 0 Daten,
+                                       1 Code -> neuer Alias-Eintrag (gleiche
+                                       Basis/Grenze; frei mit DosFreeSeg) */
+#define SEG_GETDESC         8       /* CX = Selektor, DS:DX = struct
+                                       fapi_segdesc <- Basis, Grenze, Zugriff */
+#define SEG_SETDESC         9       /* CX = eigener Alias-Eintrag, DS:DX =
+                                       struct fapi_segdesc: Basis/Grenze nur
+                                       in eigenem Speicher (Programmbereich),
+                                       Zugriff F2h/FAh, mit P = 0 beliebig */
+#define SEG_NEWSEL          10      /* CX = Anzahl (bis 64) -> erster von CX
+                                       Alias-Eintraegen am Stueck, P = 0  */
+#define SEG_HUGE            11      /* CX = Groesse / 256 -> erster Selektor
+                                       von Kacheln zu 64 KB (Abstand 8, wie
+                                       __AHINCR), jede mit DosFreeSeg frei */
+struct fapi_segdesc { unsigned long base, limit; unsigned short acc; };
 #define FAPI_MODULE         0x67    /* DLLs zur Laufzeit (6.5, wie
                                        DosLoadModule/DosFreeModule/
                                        DosGetProcAddr/DosGetModName von

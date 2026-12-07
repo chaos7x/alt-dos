@@ -100,7 +100,7 @@ int  __far ne_load(int t, int drive, const char *path, struct ne_start *st);
 void __far ne_task_end(int t);
 unsigned __far ne_getres(int t, unsigned h, unsigned type, unsigned id);
 unsigned __far ne_getmod(int t, const char *nm);
-unsigned __far ne_segctl(int t, unsigned op, unsigned a, unsigned b);
+unsigned __far ne_segctl(int t, unsigned op, unsigned a, unsigned b, unsigned ds);
 struct fapi_procaddr;
 unsigned __far ne_modload(int t, const char *name, int drive, const char *path,
                           unsigned short *fr, unsigned *h);
@@ -367,6 +367,7 @@ int __far swap_excl(int on);                     /* swap.c: Riegel        */
 /* Programmspeicher in Seiten (segpg.c, KTEXT5): Segmente der Programme im
    Programmbereich linear 1-2 GB, je 64-KB-Platz, Seiten einzeln */
 unsigned long __far sa_new(unsigned n, int lazy);   /* -> lineare Seite, 0 */
+unsigned long __far sa_new_run(unsigned k, unsigned nl); /* k Plaetze am Stueck */
 void __far sa_free(unsigned long lp);
 int __far sa_resize(unsigned long lp, unsigned n);  /* -1 kein Platz */
 int __far sa_fill(unsigned long lp, unsigned off, unsigned ssel, unsigned soff, unsigned n);

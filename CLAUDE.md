@@ -3137,6 +3137,18 @@ unlesbare FAT 1), der Rest war schon gelöst oder passte nicht.
   und rechnet richtig; 86Box 386DX/40 4 MB AHA-154x: Word bis zum Dokument
   und durch die Menüs. Mit GUITRACE legt jedes
   Neuladen ein neues Stummel-Segment an (LDT-Einträge).
+  Win16 nach Wine (07.12.2026, Auftrag des Nutzers: „Das was wine
+  unterstützt.“; Stand in `docs/GUI-WIN16.md` „Win16 nach Wine“):
+  Ordinalzahlen aus den 16-Bit-Specs von Wine 2002 (`ordinals.txt` mit
+  vierter Spalte = C-Funktion, mehrere Module je Funktion), neuer Code in
+  `gui/k16x.c`/`u16x.c`/`g16x.c` mit `GXFLAGS` (large, `-zc -zt0 -zdp` –
+  DGROUP von GUI.EXE ist voll; ohne `-zdp` überschrieb der Code DS),
+  Kernel FAPI_SEGCTL 7–11 (Alias, Deskriptor lesen/setzen nur auf Alias
+  in eigenen Segmenten, Selektoren ohne Speicher, große Blöcke über
+  `sa_new_run`), COM lesen ohne Warten (retry Bit 1). Metadateien, Pfade,
+  Bögen, SaveDC, Selektoren, große Blöcke, Systemzeitgeber, Zeichenhilfen
+  aus Windows 95. Test `\DEMO\W16TEST.EXE`, geprüft QEMU 4 MB und 86Box
+  386DX/40 4 MB (26 OK). Offen: SOUND, TOOLHELP, DDEML, WINSOCK.
 
 - **MSCDEX in der DOS-Box** erledigt (17.11.2026, für 6.1 abgestimmt;
   in QEMU mit einer genisoimage-CD und einem Testprogramm geprüft – nur

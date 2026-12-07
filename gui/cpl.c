@@ -394,8 +394,6 @@ DWORD API VerInstallFile(WORD fl, LPCSTR sf, LPCSTR df, LPCSTR sd, LPCSTR dd,
 }
 
 /* ---- Comm, WNet, installierbare Treiber ----------------------------- */
-short API OpenComm(LPCSTR name, WORD inq, WORD outq) { (void)name; (void)inq; (void)outq; return -10; }
-short API CloseComm(short id) { (void)id; return -1; }
 LONG API EscapeCommFunction(short id, short fn) { (void)id; (void)fn; return -1; }
 
 WORD API WNetGetCaps(WORD idx) { (void)idx; return 0; }       /* kein Netz */

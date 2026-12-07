@@ -8,7 +8,7 @@ ords = {}
 for l in open(os.path.join(os.path.dirname(__file__), '..', 'gui', 'ordinals.txt')):
     if l.startswith('#') or not l.strip():
         continue
-    m, o, n = l.split()
+    m, o, n = l.split()[:3]
     ords.setdefault(n, (m, o))
 seen = []
 for f in sys.argv[1:]:

@@ -113,6 +113,12 @@ void glogn(const char *s, WORD v)
     lput(h);
     lput("\r\n");
 }
+/* fern (Dateien mit Modell large: Texte im Code) */
+void glogfn(LPCSTR s, WORD v)
+{
+    fstrncpy(lbuf, s, sizeof(lbuf));
+    glogn(lbuf, v);
+}
 void glogs(const char *s, LPCSTR t)
 {
     fstrncpy(lbuf, t, sizeof(lbuf));
@@ -346,6 +352,7 @@ void gui_main(void)
         if (!any && !srv_pending())
             break;
         mm_pump();
+        sys_timers();                           /* SYSTEM.CreateSystemTimer */
         gdi_flush();
         reg_idle();
         srv_idle();                             /* = DosSleep(10)       */

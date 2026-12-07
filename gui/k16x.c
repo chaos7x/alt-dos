@@ -1,0 +1,728 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * AT-DOS GUI - KERNEL-Ergaenzungen nach dem Umfang von Wine (docs/GUI-WIN16.md
+ * "Win16 nach Wine"). Welche Aufrufe es gibt, steht in den 16-Bit-Specs von
+ * Wine-20020228 (dlls/kernel/kernel.spec, X11-Lizenz, nur nachgelesen); der
+ * Code ist eigener.
+ *
+ * Uebersetzt mit -ml -zc -zt0 (build.sh GXFLAGS): Texte im Code, Daten in
+ * eigenen Segmenten - DGROUP der GUI ist voll. Nahe Zeiger nach DGROUP nur
+ * ueber die mit NP markierten Hilfen aus gui.h.
+ *
+ * Inhalt: Selektoren (AllocSelector, Alias, Basis/Grenze ueber FAPI_SEGCTL
+ * SEG_ALIAS/GETDESC/SETDESC/NEWSEL), grosse Bloecke ueber 64 KB (SEG_HUGE,
+ * Kacheln im Abstand __AHINCR), Profile-Abschnitte und -Strukturen, die
+ * Datei-Aufrufe aus dem KERNEL von Windows 95 (CreateDirectory,
+ * FindFirstFile ...), Task-/Modul-Abfragen und die vielen Aufrufe, die
+ * schon unter Windows 3.1 nichts mehr taten.
+ */
+#include "gui.h"
+
+int  dos_call(WORD FAR *rg);                    /* krnl.c                */
+WORD lh_free_bytes(WORD ds, WORD FAR *tot);     /* krnl.c                */
+WORD API GlobalAlloc(WORD flags, DWORD size);
+WORD API GlobalFree(WORD h);
+DWORD API GlobalSize(WORD h);
+WORD API GetModuleHandle(LPCSTR name);
+short API GetPrivateProfileString(LPCSTR sec, LPCSTR key, LPCSTR def,
+                                  LPSTR buf, short n, LPCSTR f);
+BOOL API WritePrivateProfileString(LPCSTR sec, LPCSTR key, LPCSTR val, LPCSTR f);
+short API GetPrivateProfileSection(LPCSTR sec, LPSTR buf, WORD n, LPCSTR f);
+DWORD API GetTickCount(void);
+void API OutputDebugString(LPCSTR s);
+BOOL API Yield(void);
+LPSTR API lstrcat(LPSTR d, LPCSTR s);
+#pragma aux get_bp2 = 0x8B 0x46 0x02 __value [__ax];    /* mov ax,[bp+2] */
+unsigned get_bp2(void);
+unsigned lsl_(unsigned sel);
+#pragma aux lsl_ = 0x0F 0x03 0xC3 __parm [__bx] __value [__ax];
+#pragma aux lar_k = 0x0F 0x02 0xC3 0x74 0x02 0x31 0xC0 __parm [__bx] __value [__ax];
+unsigned lar_k(unsigned sel);
+
+static char up(char c) { return (char)(c >= 'a' && c <= 'z' ? c - 32 : c); }
+
+/* ---- Selektoren ---------------------------------------------------------- */
+static struct fapi_segdesc sd;          /* fern (-zt0), ueber fapi_sel    */
+
+static int getdesc(WORD sel)
+{
+    return !FAPI_FAILED(fapi_sel(FAPI_SEGCTL, SELOF((void FAR *)&sd), SEG_GETDESC,
+                                 sel, OFFOF((void FAR *)&sd)));
+}
+static int setdesc(WORD sel)
+{
+    return !FAPI_FAILED(fapi_sel(FAPI_SEGCTL, SELOF((void FAR *)&sd), SEG_SETDESC,
+                                 sel, OFFOF((void FAR *)&sd)));
+}
+
+/* AllocSelector(s): neuer Eintrag wie s (s = 0: leer, P = 0) */
+WORD API AllocSelector(WORD s)
+{
+    WORD n;
+    if (s && lar_k(s))
+        n = fapi_call(FAPI_SEGCTL, SEG_ALIAS, s, (lar_k(s) & 0x0800) ? 1 : 0);
+    else
+        n = fapi_call(FAPI_SEGCTL, SEG_NEWSEL, 1, 0);
+    return FAPI_FAILED(n) ? 0 : n;
+}
+WORD API AllocSelectorArray(WORD n)
+{
+    WORD s = fapi_call(FAPI_SEGCTL, SEG_NEWSEL, n, 0);
+    return FAPI_FAILED(s) ? 0 : s;
+}
+WORD API FreeSelector(WORD s)
+{
+    return FAPI_FAILED(fapi_call(FAPI_FREESEG, s, 0, 0)) ? s : 0;
+}
+WORD API AllocCStoDSAlias(WORD s)
+{
+    WORD n = fapi_call(FAPI_SEGCTL, SEG_ALIAS, s, 0);
+    return FAPI_FAILED(n) ? 0 : n;
+}
+WORD API AllocDStoCSAlias(WORD s)
+{
+    WORD n = fapi_call(FAPI_SEGCTL, SEG_ALIAS, s, 1);
+    return FAPI_FAILED(n) ? 0 : n;
+}
+/* Ziel dst bekommt Basis/Grenze von src, Art umgedreht (Code <-> Daten) */
+WORD API PrestoChangoSelector(WORD src, WORD dst)
+{
+    WORD code;
+    if (!getdesc(src))
+        return 0;
+    code = (sd.acc & 0x08) != 0;
+    sd.acc = (sd.acc & 0x80) | (code ? 0x72 : 0x7A);
+    return setdesc(dst) ? dst : 0;
+}
+DWORD API GetSelectorBase(WORD s)
+{
+    return getdesc(s) ? sd.base : 0;
+}
+WORD API SetSelectorBase(WORD s, DWORD base)
+{
+    if (!getdesc(s))
+        return 0;
+    sd.base = base;
+    sd.acc |= 0x80;
+    return setdesc(s) ? s : 0;
+}
+DWORD API GetSelectorLimit(WORD s)
+{
+    return lar_k(s) ? (DWORD)lsl_(s) : 0;
+}
+WORD API SetSelectorLimit(WORD s, DWORD lim)
+{
+    if (!getdesc(s))
+        return 0;
+    sd.limit = lim > 0xFFFFUL ? 0xFFFFUL : lim;
+    return setdesc(s) ? s : 0;
+}
+/* op 0: Zugriffsrechte lesen (wie LAR, Byte 5 + Bit 4-7 von Byte 6),
+   op 1: setzen - nur Code/Daten umschalten */
+WORD API SelectorAccessRights(WORD s, WORD op, WORD val)
+{
+    if (!op)
+        return lar_k(s) >> 8;
+    if (!getdesc(s))
+        return 0;
+    sd.acc = (sd.acc & 0x80) | ((val & 0x08) ? 0x7A : 0x72);
+    setdesc(s);
+    return 0;
+}
+BOOL API IsSharedSelector(WORD s) { (void)s; return 0; }
+
+/* ---- grosse Bloecke (GlobalAlloc ueber 64 KB) ---------------------------- */
+#define NHUGE 32
+static WORD  hg_sel[NHUGE];
+static DWORD hg_size[NHUGE];
+
+static int hg_at(WORD h)
+{
+    int i;
+    h = h | 7;
+    for (i = 0; i < NHUGE; i++)
+        if (hg_sel[i] && hg_sel[i] == h)
+            return i;
+    return -1;
+}
+WORD g_huge(DWORD size)
+{
+    int i;
+    WORD s, n;
+    if (size > 0x400000UL)                      /* bis 4 MB (64 Kacheln)  */
+        return 0;
+    for (i = 0; i < NHUGE && hg_sel[i]; i++)
+        ;
+    if (i == NHUGE)
+        return 0;
+    n = (WORD)((size + 255) >> 8);
+    s = fapi_call(FAPI_SEGCTL, SEG_HUGE, n, 0);
+    if (FAPI_FAILED(s))
+        return 0;
+    hg_sel[i] = s | 7;
+    hg_size[i] = size;
+    return s;
+}
+/* 1 = war ein grosser Block */
+int g_hfree(WORD h)
+{
+    int i = hg_at(h);
+    WORD k, n;
+    if (i < 0)
+        return 0;
+    n = (WORD)((hg_size[i] + 0xFFFFUL) >> 16);
+    for (k = 0; k < n; k++)
+        fapi_call(FAPI_FREESEG, hg_sel[i] + k * 8, 0, 0);
+    hg_sel[i] = 0;
+    return 1;
+}
+DWORD g_hsize(WORD h)
+{
+    int i = hg_at(h);
+    return i < 0 ? 0 : hg_size[i];
+}
+/* neu anlegen und umkopieren (der Griff aendert sich - GlobalReAlloc
+   liefert ihn zurueck) */
+WORD g_hrealloc(WORD h, DWORD size)
+{
+    DWORD old = g_hsize(h), n;
+    WORD nh, k;
+    if (!old)
+        old = (DWORD)lsl_(h | 7) + 1;
+    nh = size > 0x10000UL ? g_huge(size) : GlobalAlloc(0, size);
+    if (!nh)
+        return 0;
+    n = old < size ? old : size;
+    for (k = 0; n; k++) {                       /* Kachel fuer Kachel     */
+        WORD c = n > 0x8000UL ? 0x8000 : (WORD)n;
+        WORD o = (k & 1) ? 0x8000 : 0;
+        fmemcpy(MKFP((nh | 7) + (k >> 1) * 8, o), MKFP((h | 7) + (k >> 1) * 8, o), c);
+        n -= c;
+    }
+    if (!g_hfree(h))
+        GlobalFree(h);
+    return nh;
+}
+
+/* ---- Speicher und Tasks -------------------------------------------------- */
+WORD API GlobalHandleNoRIP(WORD s) { return s; }
+WORD API GlobalPageLock(WORD h) { (void)h; return 1; }
+WORD API GlobalPageUnlock(WORD h) { (void)h; return 0; }
+WORD API GlobalFix(WORD h) { (void)h; return 1; }
+void API GlobalUnfix(WORD h) { (void)h; }
+void API GlobalFreeAll(WORD owner) { (void)owner; }
+WORD API GlobalLRUOldest(WORD h) { return h; }
+WORD API GlobalLRUNewest(WORD h) { return h; }
+WORD API GlobalMasterHandle(void) { return 0; }
+DWORD API GlobalNotify(DWORD proc) { (void)proc; return 0; }
+DWORD API LocalNotify(DWORD proc) { (void)proc; return 0; }
+WORD API AllocResource(WORD hinst, WORD hrsrc, DWORD size)
+{
+    (void)hinst; (void)hrsrc;
+    return GlobalAlloc(0, size ? size : 1);
+}
+WORD API DirectResAlloc(WORD hinst, WORD id, WORD size)
+{
+    (void)hinst; (void)id;
+    return GlobalAlloc(0, size ? size : 1);
+}
+DWORD API SetResourceHandler(WORD hinst, LPCSTR type, DWORD proc)
+{
+    (void)hinst; (void)type; (void)proc;
+    return 0;
+}
+DWORD API LimitEMSPages(DWORD n) { (void)n; return 0; }
+WORD API A20Proc(WORD on) { (void)on; return 0; }
+BOOL API DefineHandleTable(WORD off) { (void)off; return 1; }
+WORD API PatchCodeHandle(WORD h) { return h; }
+WORD API GetAtomHandle(WORD a) { (void)a; return 0; }
+/* freie Bytes der lokalen Halde des Aufrufers */
+WORD API LocalCountFree(void)
+{
+    WORD ds = get_bp2(), tot;
+    return lh_free_bytes(ds, &tot);
+}
+WORD API LocalHeapSize(void)
+{
+    WORD ds = get_bp2(), tot;
+    lh_free_bytes(ds, &tot);
+    return tot;
+}
+/* Halde des Moduls/der Instanz: HIWORD Groesse, LOWORD frei */
+DWORD API GetHeapSpaces(WORD h)
+{
+    WORD ds = h, fr, tot;
+    int t = task_of_inst(h);
+    if (t >= 0)
+        ds = wt[t].hinst;
+    if (!lar_k(ds | 7))
+        return 0;
+    fr = lh_free_bytes(ds | 7, &tot);
+    return MAKELONG(fr, tot);
+}
+/* GetFreeMemInfo: HIWORD = alle Seiten, LOWORD = freie (4 KB) */
+DWORD API GetFreeMemInfo(void)
+{
+    static struct fapi_meminfo mi;
+    WORD r = fapi_sel(FAPI_MEMINFO, SELOF((void FAR *)&mi), OFFOF((void FAR *)&mi),
+                      sizeof(mi), 0);
+    if (FAPI_FAILED(r))
+        return 0xFFFFFFFFUL;
+    return MAKELONG(mi.free_kb32 >> 2 > 0xFFFFUL ? 0xFFFF : (WORD)(mi.free_kb32 >> 2),
+                    mi.total_kb32 >> 2 > 0xFFFFUL ? 0xFFFF : (WORD)(mi.total_kb32 >> 2));
+}
+
+/* Modul-Handle (1.. bzw. 100h+ eingebaut) zu Instanz/Task/Modul */
+WORD API GetExePtr(WORD h)
+{
+    int m;
+    if (h >= 0x100 && h < 0x120)
+        return h;
+    if (h && h <= NMOD && wm[h - 1].used)
+        return h;
+    if (h && h <= NWT && wt[h - 1].used)        /* Task-Handle            */
+        return wt[h - 1].hmod;
+    m = mod_of_inst(h);
+    return m >= 0 ? m + 1 : 0;
+}
+/* erwartete Windows-Version aus dem NE-Kopf (wir lesen ihn nicht nach:
+   alle Programme der Zeit bekommen 3.10) */
+WORD API GetExpWinVer(WORD h) { (void)h; return 0x030A; }
+WORD API GetExeVersion(void) { return 0x030A; }
+DWORD API GetAppCompatFlags(WORD task) { (void)task; return 0; }
+
+WORD API GetTaskDS(void) { return cur_task >= 0 ? wt[cur_task].hinst : 0; }
+WORD API GetTaskQueue(WORD task)
+{
+    if (!task)
+        task = cur_task + 1;
+    return task;                                /* Schlange = Task        */
+}
+WORD API SetTaskQueue(WORD task, WORD q) { (void)task; (void)q; return 0; }
+WORD API GetTaskQueueDS(void) { return gui_ds; }
+WORD API GetTaskQueueES(void) { return gui_ds; }
+void API PostEvent(WORD task)
+{
+    if (task && task <= NWT && wt[task - 1].used)
+        wt[task - 1].waiting = 0;
+}
+short API SetPriority(WORD task, short d) { (void)task; (void)d; return 0; }
+WORD API LockCurrentTask(WORD on) { (void)on; return 0; }
+BOOL API IsTaskLocked(void) { return 0; }
+DWORD API SetTaskSignalProc(WORD task, DWORD proc) { (void)task; (void)proc; return 0; }
+WORD API SetSigHandler(DWORD h, DWORD FAR *old, WORD FAR *oldact, WORD act, WORD sig)
+{
+    (void)h; (void)act; (void)sig;
+    if (old) *old = 0;
+    if (oldact) *oldact = 0;
+    return 0;
+}
+void API OldYield(void) { Yield(); }
+DWORD API GetCurPID(DWORD x) { (void)x; return 0; }
+BOOL API IsWinOldApTask(WORD task) { (void)task; return 0; }
+BOOL API IsRomFile(WORD h) { (void)h; return 0; }
+DWORD API HasGPHandler(DWORD a) { (void)a; return 0; }
+DWORD API ToolHelpHook(DWORD a) { (void)a; return 0; }
+DWORD API GetSetKernelDOSProc(DWORD p) { (void)p; return 0; }
+void API ExitKernel(void) { }
+void API KERNEL_nop(void) { }
+void API LogError(WORD e, LPVOID p) { (void)p; glogfn("LogError ", e); }
+void API LogParamError(WORD e, DWORD fn, DWORD p) { (void)fn; (void)p; glogfn("LogParamError ", e); }
+BOOL API DiagQuery(void) { return 0; }
+WORD API DiagOutput(LPCSTR s) { OutputDebugString(s); return 0; }
+void API DebugFillBuffer(LPSTR b, WORD n) { fmemset(b, 0xF9, n); }
+BOOL API GetWinDebugInfo(LPVOID p, WORD f) { (void)p; (void)f; return 0; }
+BOOL API SetWinDebugInfo(LPVOID p) { (void)p; return 0; }
+void API FarSetOwner(WORD h, WORD owner) { (void)h; (void)owner; }
+WORD API FarGetOwner(WORD h) { (void)h; return cur_task >= 0 ? wt[cur_task].hmod : 0; }
+
+/* GetCodeInfo(lpProc, SEGINFO): Lage eines Codesegments */
+struct seginfo { WORD offs, len, flags, minalloc, h, align, rsv[2]; };
+BOOL API GetCodeInfo(DWORD proc, struct seginfo FAR *si)
+{
+    int m;
+    WORD s, sel = HIWORD(proc);
+    for (m = 0; m < NMOD; m++) {
+        if (!wm[m].used)
+            continue;
+        for (s = 0; s < wm[m].nseg; s++)
+            if ((wm[m].seg[s].sel | 7) == (sel | 7)) {
+                si->offs = wm[m].seg[s].fpos;
+                si->len = wm[m].seg[s].flen;
+                si->flags = wm[m].seg[s].flags;
+                si->minalloc = wm[m].seg[s].minalloc;
+                si->h = wm[m].seg[s].sel;
+                si->align = 9;
+                si->rsv[0] = si->rsv[1] = 0;
+                return 1;
+            }
+    }
+    return 0;
+}
+
+/* ---- Zeichenketten ------------------------------------------------------- */
+LPSTR API lstrcatn(LPSTR d, LPCSTR s, short n)
+{
+    LPSTR p = d;
+    while (*p) {
+        p++;
+        n--;
+    }
+    if (n <= 0)
+        return d;
+    while (--n > 0 && *s)
+        *p++ = *s++;
+    *p = 0;
+    return d;
+}
+
+/* ---- Profile (Windows 95) ------------------------------------------------ */
+static const char winini[] = "WIN.INI";
+
+/* Namen aller Abschnitte, je mit 0, am Ende 0 */
+WORD API GetPrivateProfileSectionNames(LPSTR buf, WORD n, LPCSTR f)
+{
+    return GetPrivateProfileString(0, 0, "", buf, n, f);
+}
+WORD API GetProfileSectionNames(LPSTR buf, WORD n)
+{
+    return GetPrivateProfileString(0, 0, "", buf, n, winini);
+}
+short API GetProfileSection(LPCSTR sec, LPSTR buf, WORD n)
+{
+    return GetPrivateProfileSection(sec, buf, n, winini);
+}
+/* Abschnitt neu: "Schluessel=Wert\0...\0" */
+BOOL API WritePrivateProfileSection(LPCSTR sec, LPCSTR s, LPCSTR f)
+{
+    static char key[80];
+    LPCSTR p, q;
+    WORD k;
+    WritePrivateProfileString(sec, 0, 0, f);    /* Abschnitt weg          */
+    for (p = s; p && *p; p = q + 1) {
+        for (q = p; *q; q++)
+            ;
+        for (k = 0; p[k] && p[k] != '=' && k < sizeof(key) - 1; k++)
+            key[k] = p[k];
+        key[k] = 0;
+        if (p[k] == '=')
+            WritePrivateProfileString(sec, key, p + k + 1, f);
+    }
+    return 1;
+}
+BOOL API WriteProfileSection(LPCSTR sec, LPCSTR s)
+{
+    return WritePrivateProfileSection(sec, s, winini);
+}
+/* Strukturen wie Windows 95: Hexziffern, dahinter die Summe der Bytes */
+BOOL API WritePrivateProfileStruct(LPCSTR sec, LPCSTR key, const void FAR *p,
+                                   WORD n, LPCSTR f)
+{
+    static char b[520];
+    const BYTE FAR *q = p;
+    BYTE sum = 0;
+    WORD i;
+    static const char hx[] = "0123456789ABCDEF";
+    if (!p)
+        return WritePrivateProfileString(sec, key, 0, f);
+    if (n > 255)
+        return 0;
+    for (i = 0; i < n; i++) {
+        b[2 * i] = hx[q[i] >> 4];
+        b[2 * i + 1] = hx[q[i] & 15];
+        sum = (BYTE)(sum + q[i]);
+    }
+    b[2 * n] = hx[sum >> 4];
+    b[2 * n + 1] = hx[sum & 15];
+    b[2 * n + 2] = 0;
+    return WritePrivateProfileString(sec, key, b, f);
+}
+static int hexd(char c)
+{
+    c = up(c);
+    return c >= '0' && c <= '9' ? c - '0' : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1;
+}
+BOOL API GetPrivateProfileStruct(LPCSTR sec, LPCSTR key, void FAR *p, WORD n, LPCSTR f)
+{
+    static char b[520];
+    BYTE FAR *q = p;
+    BYTE sum = 0, v;
+    WORD i;
+    int a, c;
+    if (n > 255 || (WORD)GetPrivateProfileString(sec, key, "", b, sizeof(b), f) != 2 * n + 2)
+        return 0;
+    for (i = 0; i <= n; i++) {
+        a = hexd(b[2 * i]);
+        c = hexd(b[2 * i + 1]);
+        if (a < 0 || c < 0)
+            return 0;
+        v = (BYTE)(a * 16 + c);
+        if (i == n)
+            return v == sum;
+        q[i] = v;
+        sum = (BYTE)(sum + v);
+    }
+    return 0;
+}
+
+/* ---- Dateien wie im KERNEL von Windows 95 -------------------------------- */
+static WORD last_error;
+void API SetLastError(DWORD e) { last_error = (WORD)e; }
+DWORD API GetLastError(void) { return last_error; }
+
+/* INT 21h mit DS:DX = Name */
+static int dname(WORD ax, LPCSTR name, WORD cx)
+{
+    WORD rg[8];
+    rg[0] = ax; rg[1] = 0; rg[2] = cx; rg[3] = OFFOF(name);
+    rg[4] = rg[5] = 0; rg[6] = SELOF(name); rg[7] = 0;
+    if (dos_call(rg)) {
+        last_error = rg[0];
+        return 0;
+    }
+    return 1;
+}
+BOOL API CreateDirectory(LPCSTR p, LPVOID sa) { (void)sa; return dname(0x3900, p, 0); }
+BOOL API RemoveDirectory(LPCSTR p) { return dname(0x3A00, p, 0); }
+BOOL API DeleteFile(LPCSTR p) { return dname(0x4100, p, 0); }
+BOOL API SetCurrentDirectory(LPCSTR p)
+{
+    if (p[0] && p[1] == ':') {                  /* Laufwerk mitwechseln   */
+        WORD rg[8];
+        rg[0] = 0x0E00; rg[3] = (WORD)(up(p[0]) - 'A');
+        rg[1] = rg[2] = rg[4] = rg[5] = rg[6] = rg[7] = 0;
+        dos_call(rg);
+    }
+    return dname(0x3B00, p, 0);
+}
+DWORD API GetCurrentDirectory(DWORD n, LPSTR buf)
+{
+    WORD rg[8], l;
+    static char cd[FAPI_CURDIRLEN + 4];
+    rg[0] = 0x1900;
+    rg[1] = rg[2] = rg[3] = rg[4] = rg[5] = rg[6] = rg[7] = 0;
+    dos_call(rg);
+    cd[0] = (char)('A' + (rg[0] & 0xFF));
+    cd[1] = ':';
+    cd[2] = '\\';
+    rg[0] = 0x4700; rg[3] = 0; rg[4] = OFFOF((LPSTR)cd + 3); rg[6] = SELOF((LPSTR)cd);
+    if (dos_call(rg))
+        cd[3] = 0;
+    l = fstrlen(cd);
+    if (n <= l)
+        return l + 1;
+    fstrncpy(buf, cd, (WORD)n);
+    return l;
+}
+DWORD API GetFileAttributes(LPCSTR p)
+{
+    WORD rg[8];
+    rg[0] = 0x4300; rg[1] = rg[2] = 0; rg[3] = OFFOF(p);
+    rg[4] = rg[5] = 0; rg[6] = SELOF(p); rg[7] = 0;
+    if (dos_call(rg)) {
+        last_error = rg[0];
+        return 0xFFFFFFFFUL;
+    }
+    return rg[2] ? rg[2] : 0x80;                /* FILE_ATTRIBUTE_NORMAL  */
+}
+BOOL API SetFileAttributes(LPCSTR p, DWORD a)
+{
+    return dname(0x4301, p, (WORD)a & 0x27);
+}
+BOOL API GetDiskFreeSpace(LPCSTR root, DWORD FAR *spc, DWORD FAR *bps,
+                          DWORD FAR *nfree, DWORD FAR *ntot)
+{
+    WORD rg[8];
+    rg[0] = 0x3600;
+    rg[3] = root && root[0] && root[1] == ':' ? (WORD)(up(root[0]) - 'A' + 1) : 0;
+    rg[1] = rg[2] = rg[4] = rg[5] = rg[6] = rg[7] = 0;
+    dos_call(rg);
+    if (rg[0] == 0xFFFF)
+        return 0;
+    if (spc) *spc = rg[0];
+    if (bps) *bps = rg[2];
+    if (nfree) *nfree = rg[1];
+    if (ntot) *ntot = rg[3];
+    return 1;
+}
+/* GetVersionEx (OSVERSIONINFO, Windows 3.1 wie GetVersion) */
+struct osvi { DWORD size, major, minor, build, plat; char csd[128]; };
+BOOL API GetVersionEx(struct osvi FAR *v)
+{
+    if (!v || v->size < 20)
+        return 0;
+    v->major = 3;
+    v->minor = 10;
+    v->build = 0;
+    v->plat = 0;                                /* VER_PLATFORM_WIN32s    */
+    if (v->size >= sizeof(*v))
+        v->csd[0] = 0;
+    return 1;
+}
+
+/* FindFirstFile/FindNextFile (WIN32_FIND_DATA) ueber INT 21h 4Eh/4Fh mit
+   eigener DTA je Suche */
+#define NFIND 8
+struct dta { BYTE r[21], attr; WORD time, date; DWORD size; char name[13]; };
+static struct dta fdta[NFIND];
+static BYTE fused[NFIND];
+struct w32find {
+    DWORD attr, ct[2], at[2], wt[2], szhi, szlo, r0, r1;
+    char name[260], alt[14];
+};
+/* DOS-Datum/Zeit -> FILETIME (100 ns seit 1601), Ortszeit wie bei Win32s */
+static void ft_dos(WORD date, WORD time, DWORD FAR *ft)
+{
+    static const WORD md[] = { 0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334 };
+    WORD y = (date >> 9) + 1980, mo = (date >> 5) & 15, d = date & 31;
+    DWORD days, secs, hi, lo, a, b;
+    if (!mo || mo > 12) mo = 1;
+    if (!d) d = 1;
+    /* Tage von 1601 bis 1980: 138426 */
+    days = 138426UL + (DWORD)(y - 1980) * 365 + (y - 1977) / 4 + md[mo - 1] + d - 1;
+    if (mo > 2 && !(y & 3))
+        days++;
+    secs = (DWORD)(time >> 11) * 3600 + ((time >> 5) & 63) * 60 + (time & 31) * 2;
+    /* (days * 86400 + secs) * 10^7 in 64 Bit: x = days * 86400 + secs */
+    a = days * 675UL;                           /* days * 86400 = a * 128 */
+    hi = a >> 25;                               /* a * 128 als hi:lo      */
+    lo = a << 7;
+    lo += secs;
+    if (lo < secs)
+        hi++;
+    /* * 10^7 = * 10000 * 1000 */
+    {
+        DWORD m[2] = { 10000UL, 1000UL };
+        int k;
+        for (k = 0; k < 2; k++) {
+            DWORD l0 = (lo & 0xFFFF) * m[k], l1 = (lo >> 16) * m[k];
+            b = l0 + (l1 << 16);
+            hi = hi * m[k] + (l1 >> 16) + (b < l0 ? 1 : 0);
+            lo = b;
+        }
+    }
+    ft[0] = lo;
+    ft[1] = hi;
+}
+static void fill_find(int i, struct w32find FAR *f)
+{
+    struct dta *d = &fdta[i];
+    WORD k;
+    fmemset(f, 0, sizeof(*f));
+    f->attr = d->attr ? d->attr : 0x80;
+    ft_dos(d->date, d->time, f->wt);
+    f->ct[0] = f->at[0] = f->wt[0];
+    f->ct[1] = f->at[1] = f->wt[1];
+    f->szlo = d->size;
+    for (k = 0; k < 12 && d->name[k]; k++)
+        f->name[k] = f->alt[k] = d->name[k];
+}
+/* Suche mit der DTA von Platz i (DTA der Task bleibt) */
+static int fsearch(int i, WORD ax, LPCSTR pat)
+{
+    WORD rg[8], os, oo, cf;
+    rg[0] = 0x2F00;
+    rg[1] = rg[2] = rg[3] = rg[4] = rg[5] = rg[6] = rg[7] = 0;
+    dos_call(rg);
+    os = rg[7]; oo = rg[1];
+    rg[0] = 0x1A00; rg[3] = OFFOF((void FAR *)&fdta[i]); rg[6] = SELOF((void FAR *)&fdta[i]);
+    dos_call(rg);
+    rg[0] = ax; rg[2] = 0x37;
+    rg[3] = pat ? OFFOF(pat) : 0; rg[6] = pat ? SELOF(pat) : 0;
+    cf = dos_call(rg);
+    if (cf)
+        last_error = rg[0];
+    rg[0] = 0x1A00; rg[3] = oo; rg[6] = os;
+    dos_call(rg);
+    return !cf;
+}
+WORD API FindFirstFile(LPCSTR pat, struct w32find FAR *f)
+{
+    int i;
+    for (i = 0; i < NFIND && fused[i]; i++)
+        ;
+    if (i == NFIND || !fsearch(i, 0x4E00, pat))
+        return 0xFFFF;                          /* INVALID_HANDLE_VALUE   */
+    fused[i] = 1;
+    fill_find(i, f);
+    return 0x4000 + i;
+}
+BOOL API FindNextFile(WORD h, struct w32find FAR *f)
+{
+    int i = h - 0x4000;
+    if (i < 0 || i >= NFIND || !fused[i] || !fsearch(i, 0x4F00, 0))
+        return 0;
+    fill_find(i, f);
+    return 1;
+}
+BOOL API FindClose(WORD h)
+{
+    int i = h - 0x4000;
+    if (i < 0 || i >= NFIND || !fused[i])
+        return 0;
+    fused[i] = 0;
+    return 1;
+}
+
+/* ---- SYSTEM.DRV ---------------------------------------------------------- */
+/* InquireSystem(code, drive): 0 Zeitgeber (Aufloesung in us), 1 Laufwerk
+   (Art: 2 Wechsel, 3 fest, 4 fern), 2 Bildschirmwechsel moeglich */
+DWORD API InquireSystem(WORD code, WORD drive)
+{
+    WORD rg[8];
+    switch (code) {
+    case 0:
+        return 54925UL;                         /* 18,2 Hz wie Windows    */
+    case 1:
+        rg[0] = 0x4408; rg[1] = drive + 1;
+        rg[2] = rg[3] = rg[4] = rg[5] = rg[6] = rg[7] = 0;
+        if (dos_call(rg))
+            return 0;
+        return rg[0] ? 3 : 2;
+    case 2:
+        return 0;
+    }
+    return 0;
+}
+/* Zeitgeber des Systemtreibers: Rueckruf alle n ms, aus der Haupt-
+   schleife (sys_timers) - wie die Zeitgeber von USER, nur ohne Fenster */
+#define NSYST 4
+static DWORD st_proc[NSYST], st_due[NSYST];
+static WORD  st_rate[NSYST], st_on = 1;
+WORD API CreateSystemTimer(WORD rate, DWORD proc)
+{
+    int i;
+    for (i = 0; i < NSYST && st_proc[i]; i++)
+        ;
+    if (i == NSYST || !proc)
+        return 0;
+    st_proc[i] = proc;
+    st_rate[i] = rate ? rate : 55;
+    st_due[i] = GetTickCount() + st_rate[i];
+    return i + 1;
+}
+WORD API SysKillSystemTimer(WORD id)
+{
+    if (id && id <= NSYST)
+        st_proc[id - 1] = 0;
+    return 0;
+}
+void API EnableSystemTimers(void) { st_on = 1; }
+void API DisableSystemTimers(void) { st_on = 0; }
+/* aus der Hauptschleife (main.c) */
+void sys_timers(void)
+{
+    int i;
+    DWORD now;
+    if (!st_on)
+        return;
+    now = GetTickCount();
+    for (i = 0; i < NSYST; i++)
+        if (st_proc[i] && (long)(now - st_due[i]) >= 0) {
+            st_due[i] = now + st_rate[i];
+            call16((void FAR *)st_proc[i], gui_ds, 0, (WORD NP *)0);
+        }
+}
+WORD API Get80x87SaveSize(void) { return 94; }
+void API Save80x87State(LPSTR p) { (void)p; }
+void API Restore80x87State(LPCSTR p) { (void)p; }

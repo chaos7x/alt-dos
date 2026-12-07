@@ -505,6 +505,30 @@ BOOL API WritePrivateProfileString(LPCSTR sec, LPCSTR key, LPCSTR val, LPCSTR f)
     return 1;
 }
 
+/* Windows 95: ganzer Abschnitt als "Schluessel=Wert\0...\0" (Kommentare
+   und Leerzeilen weg) */
+short API GetPrivateProfileSection(LPCSTR sec, LPSTR buf, WORD n, LPCSTR f)
+{
+    WORD o, e, a, k = 0;
+    if (!buf || n < 2)
+        return 0;
+    ini_load(f);
+    o = sec ? sec_find(sec) : 0xFFFF;
+    for (; o != 0xFFFF && o < ini_len && !is_sec(o); o = lnext(o)) {
+        e = lend(o);
+        a = skipsp(o, e);
+        if (a >= e || IB[a] == ';')
+            continue;
+        if (e - a + 2 > n - k)
+            break;
+        while (a < e)
+            buf[k++] = IB[a++];
+        buf[k++] = 0;
+    }
+    buf[k] = 0;
+    return k;                                   /* ohne die letzte Null   */
+}
+
 short API GetProfileString(LPCSTR sec, LPCSTR key, LPCSTR def, LPSTR buf, short n)
 {
     return GetPrivateProfileString(sec, key, def, buf, n, "WIN.INI");

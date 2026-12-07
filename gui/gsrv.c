@@ -317,6 +317,19 @@ long __cdecl call16(void FAR *fn, WORD ds, WORD nw, WORD *w)
     return call16a(fn, ds, nw, w);
 }
 
+/* Rueckruf aus Dateien mit Modell large: Argumente aus einem fernen Feld
+   (call16a nimmt sie aus DGROUP) */
+long call16f(void FAR *fn, WORD ds, WORD nw, const WORD FAR *w)
+{
+    static WORD cw[16];
+    WORD i;
+    if (nw > 16)
+        nw = 16;
+    for (i = 0; i < nw; i++)
+        cw[i] = w[i];
+    return call16(fn, ds, nw, cw);
+}
+
 /* ---- Verbindung ------------------------------------------------------- */
 static void px_connect(WORD sel)
 {

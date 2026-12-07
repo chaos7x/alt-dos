@@ -1623,6 +1623,7 @@ struct dcs {
     struct dcs *saved;
 };
 static struct dcs dcv[NDC];
+static void dsv_drop(WORD slot, short from);
 void clip_and(struct clip FAR *c, const RECT FAR *r);
 /* Kennung mit Generation (Bits 8-11): ein FX-Programm schickt EndPaint/
    ReleaseDC gebuendelt, also spaet - war sein DC inzwischen frei und an
@@ -1767,6 +1768,7 @@ HDC dc_get(HWND h, int client, int paint)
         return 0;
     d = &dcv[i];
     fmemset((void FAR *)d, 0, sizeof(*d));
+    dsv_drop(i, 0);
     dgen[i] = (BYTE)((dgen[i] + 1) & 15);
     d->used = 1;
     d->hwnd = h;
@@ -1793,8 +1795,10 @@ HDC dc_get(HWND h, int client, int paint)
 void dc_release(HDC h)
 {
     struct dcs *d = dptr(h);
-    if (d)
+    if (d) {
         d->used = 0;
+        dsv_drop((((WORD)h) & 0xFF) >> 2, 0);
+    }
 }
 
 void dc_clip_update(HDC h, const RECT FAR *r)  /* r in Bildschirmkoordinaten */
@@ -2029,6 +2033,14 @@ HGDIOBJ API GetStockObject(short i)
         return 0;
     return HO(i);
 }
+/* Metadateien und Pfade (g16x.c): gx_hook != 0, solange ein Metadatei-DC
+   offen ist oder ein Pfad aufgezeichnet wird. gx_rec bekommt die Werte in
+   der Reihenfolge der Schnittstelle; 1 = verbraucht (Pfad: nicht zeichnen) */
+BYTE gx_hook;
+int gx_rec(HDC h, WORD fn, WORD n, const short FAR *p);
+int gx_text(HDC h, short x, short y, WORD opt, const RECT FAR *r, LPCSTR s, WORD n, const short FAR *dx);
+#define GXR(h, fn, n, a)  (gx_hook && gx_rec(h, fn, n, (const short FAR *)(a)))
+
 HGDIOBJ API SelectObject(HDC h, HGDIOBJ o)
 {
     struct dcs *d = dptr(h);
@@ -2036,6 +2048,11 @@ HGDIOBJ API SelectObject(HDC h, HGDIOBJ o)
     HGDIOBJ old = 0;
     if (!d || !g)
         return 0;
+    if (gx_hook) {
+        short a[1];
+        a[0] = o;
+        gx_rec(h, 0x012D, 1, a);
+    }
     switch (g->type) {
     case OB_PEN: old = d->pen; d->pen = o; break;
     case OB_BRUSH: old = d->brush; d->brush = o; break;
@@ -2152,6 +2169,12 @@ DWORD API SetTextColor(HDC h, DWORD c)
 {
     struct dcs *d = dptr(h);
     DWORD o;
+    if (gx_hook) {
+        short gxa[2];
+        gxa[0] = (short)c;
+        gxa[1] = (short)(c >> 16);
+        gx_rec(h, 0x0209, 2, gxa);
+    }
     if (!d) return 0;
     o = d->tcol; d->tcol = c;
     return o;
@@ -2160,6 +2183,12 @@ DWORD API SetBkColor(HDC h, DWORD c)
 {
     struct dcs *d = dptr(h);
     DWORD o;
+    if (gx_hook) {
+        short gxa[2];
+        gxa[0] = (short)c;
+        gxa[1] = (short)(c >> 16);
+        gx_rec(h, 0x0201, 2, gxa);
+    }
     if (!d) return 0;
     o = d->bcol; d->bcol = c;
     return o;
@@ -2170,6 +2199,11 @@ short API SetBkMode(HDC h, short m)
 {
     struct dcs *d = dptr(h);
     short o;
+    if (gx_hook) {
+        short gxa[1];
+        gxa[0] = m;
+        gx_rec(h, 0x0102, 1, gxa);
+    }
     if (!d) return 0;
     o = d->bkmode; d->bkmode = (BYTE)m;
     return o;
@@ -2179,6 +2213,11 @@ short API SetROP2(HDC h, short r)
 {
     struct dcs *d = dptr(h);
     short o;
+    if (gx_hook) {
+        short gxa[1];
+        gxa[0] = r;
+        gx_rec(h, 0x0104, 1, gxa);
+    }
     if (!d) return 0;
     o = d->rop2; d->rop2 = (BYTE)r;
     return o;
@@ -2192,6 +2231,11 @@ WORD API SetTextAlign(HDC h, WORD a)
 {
     struct dcs *d = dptr(h);
     WORD o;
+    if (gx_hook) {
+        short gxa[1];
+        gxa[0] = a;
+        gx_rec(h, 0x012E, 1, gxa);
+    }
     if (!d) return 0;
     o = d->talign; d->talign = a;
     return o;
@@ -2200,6 +2244,11 @@ short API SetMapMode(HDC h, short m)
 {
     struct dcs *d = dptr(h);
     short o;
+    if (gx_hook) {
+        short gxa[1];
+        gxa[0] = m;
+        gx_rec(h, 0x0103, 1, gxa);
+    }
     if (!d) return 0;
     o = d->mm;
     d->mm = (BYTE)m;
@@ -2217,6 +2266,12 @@ DWORD API SetWindowExt(HDC h, short x, short y)
 {
     struct dcs *d = dptr(h);
     DWORD o;
+    if (gx_hook) {
+        short gxa[2];
+        gxa[0] = x;
+        gxa[1] = y;
+        gx_rec(h, 0x020C, 2, gxa);
+    }
     if (!d) return 0;
     o = MAKELONG(d->wex, d->wey);
     if (d->mm == 7 || d->mm == 8) {     /* nur ISO-/ANISOTROPIC          */
@@ -2230,6 +2285,12 @@ DWORD API SetViewportExt(HDC h, short x, short y)
 {
     struct dcs *d = dptr(h);
     DWORD o;
+    if (gx_hook) {
+        short gxa[2];
+        gxa[0] = x;
+        gxa[1] = y;
+        gx_rec(h, 0x020E, 2, gxa);
+    }
     if (!d) return 0;
     o = MAKELONG(d->vex, d->vey);
     if (d->mm == 7 || d->mm == 8) {
@@ -2265,6 +2326,12 @@ DWORD API SetWindowOrg(HDC h, short x, short y)
 {
     struct dcs *d = dptr(h);
     DWORD o;
+    if (gx_hook) {
+        short gxa[2];
+        gxa[0] = x;
+        gxa[1] = y;
+        gx_rec(h, 0x020B, 2, gxa);
+    }
     if (!d) return 0;
     o = MAKELONG(d->wox, d->woy);
     d->wox = x; d->woy = y;
@@ -2274,6 +2341,12 @@ DWORD API SetViewportOrg(HDC h, short x, short y)
 {
     struct dcs *d = dptr(h);
     DWORD o;
+    if (gx_hook) {
+        short gxa[2];
+        gxa[0] = x;
+        gxa[1] = y;
+        gx_rec(h, 0x020D, 2, gxa);
+    }
     if (!d) return 0;
     o = MAKELONG(d->vox, d->voy);
     d->vox = x; d->voy = y;
@@ -2423,6 +2496,8 @@ BOOL API ExtTextOut(HDC h, short x, short y, WORD opt, LPRECT r, LPCSTR s, WORD 
     PIX fg, bg;
     BYTE op, oem;
     WORD fsv = fsel;
+    if (gx_hook && gx_text(h, x, y, opt, r, s, n, dx))
+        return 1;
     (void)dx;
     if (!d)
         return 0;
@@ -2562,6 +2637,12 @@ DWORD API MoveTo(HDC h, short x, short y)
 {
     struct dcs *d = dptr(h);
     DWORD o;
+    if (gx_hook) {
+        short gxa[2];
+        gxa[0] = x;
+        gxa[1] = y;
+        gx_rec(h, 0x0214, 2, gxa);
+    }
     if (!d) return 0;
     o = MAKELONG(d->cx, d->cy);
     d->cx = x; d->cy = y;
@@ -2581,6 +2662,13 @@ DWORD API GetCurrentPosition(HDC h)
 BOOL API LineTo(HDC h, short x, short y)
 {
     struct dcs *d = dptr(h);
+    if (gx_hook) {
+        short gxa[2];
+        gxa[0] = x;
+        gxa[1] = y;
+        if (gx_rec(h, 0x0213, 2, gxa))
+            return 1;
+    }
     if (!d) return 0;
     cline(d, LX(d, d->cx), LY(d, d->cy), LX(d, x), LY(d, y));
     d->cx = x; d->cy = y;
@@ -2590,6 +2678,8 @@ BOOL API Polyline(HDC h, POINT FAR *p, short n)
 {
     short i;
     struct dcs *d = dptr(h);
+    if (GXR(h, 0x0325, n, p))
+        return 1;
     if (!d || n < 2) return 0;
     for (i = 1; i < n; i++)
         cline(d, LX(d, p[i - 1].x), LY(d, p[i - 1].y), LX(d, p[i].x), LY(d, p[i].y));
@@ -2597,8 +2687,10 @@ BOOL API Polyline(HDC h, POINT FAR *p, short n)
 }
 /* gefuelltes Vieleck (Pinsel), Gerade-Ungerade-Regel; Punkte in
    Geraetekoordinaten, hoechstens PMAX Ecken */
-#define PMAX 64
-static short pfx[PMAX], pfy[PMAX], pxs[PMAX];
+#define PMAX 256
+static short __far pfx[PMAX];           /* fern: DGROUP ist voll         */
+static short __far pfy[PMAX];
+static short __far pxs[PMAX];
 static void pfill(struct dcs *d, short n, PIX c)
 {
     short y0 = 32767, y1 = -32767, y, i, j, k, m;
@@ -2629,6 +2721,8 @@ BOOL API Polygon(HDC h, POINT FAR *p, short n)
     struct dcs *d = dptr(h);
     struct gobj *br;
     short i;
+    if (GXR(h, 0x0324, n, p))
+        return 1;
     if (!d || n < 2)
         return 0;
     br = optr(d->brush);
@@ -2639,8 +2733,8 @@ BOOL API Polygon(HDC h, POINT FAR *p, short n)
         }
         pfill(d, n, rp(br->color));
     }
-    if (!Polyline(h, p, n))
-        return 0;
+    for (i = 1; i < n; i++)
+        cline(d, LX(d, p[i - 1].x), LY(d, p[i - 1].y), LX(d, p[i].x), LY(d, p[i].y));
     cline(d, LX(d, p[n - 1].x), LY(d, p[n - 1].y), LX(d, p[0].x), LY(d, p[0].y));
     return 1;
 }
@@ -2648,6 +2742,15 @@ BOOL API Rectangle(HDC h, short l, short t, short r, short b)
 {
     struct dcs *d = dptr(h);
     struct gobj *br, *pn;
+    if (gx_hook) {
+        short gxa[4];
+        gxa[0] = l;
+        gxa[1] = t;
+        gxa[2] = r;
+        gxa[3] = b;
+        if (gx_rec(h, 0x041B, 4, gxa))
+            return 1;
+    }
     if (!d) return 0;
     br = optr(d->brush);
     pn = optr(d->pen);
@@ -2664,17 +2767,21 @@ BOOL API Rectangle(HDC h, short l, short t, short r, short b)
     }
     return 1;
 }
-BOOL API RoundRect(HDC h, short l, short t, short r, short b, short w, short hh)
-{
-    (void)w; (void)hh;
-    return Rectangle(h, l, t, r, b);
-}
 BOOL API Ellipse(HDC h, short l, short t, short r, short b)
 {
     struct dcs *d = dptr(h);
     struct gobj *br, *pn;
     long a, bb, x, y, a2, b2;
     short cx2, cy2, yy;
+    if (gx_hook) {
+        short gxa[4];
+        gxa[0] = l;
+        gxa[1] = t;
+        gxa[2] = r;
+        gxa[3] = b;
+        if (gx_rec(h, 0x0418, 4, gxa))
+            return 1;
+    }
     if (!d) return 0;
     br = optr(d->brush);
     pn = optr(d->pen);
@@ -2713,6 +2820,17 @@ BOOL API PatBlt(HDC h, short x, short y, short w, short hh, DWORD rop)
     struct gobj *br;
     PIX c = 0;
     BYTE ro = 0;
+    if (gx_hook) {
+        short gxa[6];
+        gxa[0] = x;
+        gxa[1] = y;
+        gxa[2] = w;
+        gxa[3] = hh;
+        gxa[4] = (short)rop;
+        gxa[5] = (short)(rop >> 16);
+        if (gx_rec(h, 0x061D, 6, gxa))
+            return 1;
+    }
     if (!d) return 0;
     br = optr(d->brush);
     if (rop == 0x00F00021UL && br && br->style != 1) {  /* PATCOPY  */
@@ -2746,6 +2864,15 @@ BOOL API PatBlt(HDC h, short x, short y, short w, short hh, DWORD rop)
 DWORD API SetPixel(HDC h, short x, short y, DWORD c)
 {
     struct dcs *d = dptr(h);
+    if (gx_hook) {
+        short gxa[4];
+        gxa[0] = x;
+        gxa[1] = y;
+        gxa[2] = (short)c;
+        gxa[3] = (short)(c >> 16);
+        if (gx_rec(h, 0x041F, 4, gxa))
+            return 1;
+    }
     if (!d) return 0;
     cpixel(d, LX(d, x), LY(d, y), rp(c), 0);
     return px_rgb(rp(c));
@@ -2761,12 +2888,86 @@ DWORD API GetPixel(HDC h, short x, short y)
         return 0xFFFFFFFFUL;
     return px_rgb(getpx(X, Y));
 }
-short API SaveDC(HDC h) { (void)h; return 1; }
-BOOL API RestoreDC(HDC h, short n) { (void)h; (void)n; return 1; }
+/* SaveDC/RestoreDC: Zustand des DC (Ursprung, Abbildung, Clipping,
+   Objekte, Farben) in einem fernen Stapel, Stufen je DC ab 1 */
+#define NSAVE 16
+static struct dcs __far dsave[NSAVE];
+static BYTE __far dsv_dc[NSAVE];        /* DC-Platz + 1, 0 = frei        */
+static BYTE __far dsv_lv[NSAVE];
+static void dsv_drop(WORD slot, short from)
+{
+    short k;
+    for (k = 0; k < NSAVE; k++)
+        if (dsv_dc[k] == slot + 1 && dsv_lv[k] >= from)
+            dsv_dc[k] = 0;
+}
+short API SaveDC(HDC h)
+{
+    struct dcs *d = dptr(h);
+    WORD slot = (((WORD)h) & 0xFF) >> 2;
+    short k, f = -1, lv = 0;
+    if (!d)
+        return 0;
+    if (gx_hook)
+        gx_rec(h, 0x001E, 0, 0);
+    for (k = 0; k < NSAVE; k++) {
+        if (dsv_dc[k] == slot + 1 && dsv_lv[k] > lv)
+            lv = dsv_lv[k];
+        if (!dsv_dc[k] && f < 0)
+            f = k;
+    }
+    if (f < 0)
+        return 0;
+    fmemcpy((void FAR *)&dsave[f], (void FAR *)d, sizeof(*d));
+    dsv_dc[f] = (BYTE)(slot + 1);
+    dsv_lv[f] = (BYTE)(lv + 1);
+    return lv + 1;
+}
+BOOL API RestoreDC(HDC h, short n)
+{
+    struct dcs *d = dptr(h);
+    WORD slot = (((WORD)h) & 0xFF) >> 2;
+    short k, top = 0;
+    BYTE used, paint, mem, client;
+    HWND hw;
+    HGDIOBJ bmo;
+    if (!d)
+        return 0;
+    if (gx_hook) {
+        short a[1];
+        a[0] = n;
+        gx_rec(h, 0x0127, 1, a);
+    }
+    for (k = 0; k < NSAVE; k++)
+        if (dsv_dc[k] == slot + 1 && dsv_lv[k] > top)
+            top = dsv_lv[k];
+    if (n < 0)
+        n = top + 1 + n;
+    for (k = 0; k < NSAVE; k++)
+        if (dsv_dc[k] == slot + 1 && dsv_lv[k] == n)
+            break;
+    if (k == NSAVE)
+        return 0;
+    used = d->used; paint = d->paint; mem = d->mem; client = d->client;
+    hw = d->hwnd; bmo = d->bmo;
+    fmemcpy((void FAR *)d, (void FAR *)&dsave[k], sizeof(*d));
+    d->used = used; d->paint = paint; d->mem = mem; d->client = client;
+    d->hwnd = hw; d->bmo = bmo;
+    dsv_drop(slot, n);
+    return 1;
+}
 short API ExcludeClipRect(HDC h, short l, short t, short r, short b)
 {
     struct dcs *d = dptr(h);
     RECT q;
+    if (gx_hook) {
+        short gxa[4];
+        gxa[0] = l;
+        gxa[1] = t;
+        gxa[2] = r;
+        gxa[3] = b;
+        gx_rec(h, 0x0415, 4, gxa);
+    }
     if (!d) return 0;
     q.left = LX(d, l); q.top = LY(d, t); q.right = LX(d, r); q.bottom = LY(d, b);
     clip_sub(&d->c, &q);
@@ -2776,10 +2977,71 @@ short API IntersectClipRect(HDC h, short l, short t, short r, short b)
 {
     struct dcs *d = dptr(h);
     RECT q;
+    if (gx_hook) {
+        short gxa[4];
+        gxa[0] = l;
+        gxa[1] = t;
+        gxa[2] = r;
+        gxa[3] = b;
+        gx_rec(h, 0x0416, 4, gxa);
+    }
     if (!d) return 0;
     q.left = LX(d, l); q.top = LY(d, t); q.right = LX(d, r); q.bottom = LY(d, b);
     clip_and(&d->c, &q);
     return d->c.n ? 2 : 1;
+}
+
+/* ---- Ergaenzungen nach Wine (docs/GUI-WIN16.md "Win16 nach Wine") ---- */
+short API GetROP2(HDC h) { struct dcs *d = dptr(h); return d ? d->rop2 : 0; }
+/* Ursprung des DC in Bildschirmkoordinaten (USER-intern) */
+DWORD API SetDCOrg(HDC h, short x, short y)
+{
+    struct dcs *d = dptr(h);
+    DWORD o;
+    if (!d) return 0;
+    o = MAKELONG(d->ox, d->oy);
+    d->ox = x; d->oy = y;
+    return o;
+}
+/* Clipping verschieben (Geraeteeinheiten), danach auf das Fenster begrenzt */
+short API OffsetClipRgn(HDC h, short x, short y)
+{
+    struct dcs *d = dptr(h);
+    struct wnd *w;
+    short i;
+    RECT q;
+    if (!d) return 0;
+    for (i = 0; i < d->c.n; i++) {
+        d->c.r[i].left += x; d->c.r[i].right += x;
+        d->c.r[i].top += y; d->c.r[i].bottom += y;
+    }
+    if (!d->mem && (w = wptr(d->hwnd)) != 0) {
+        q = d->client ? w->cr : w->wr;
+        clip_and(&d->c, &q);
+    }
+    return d->c.n ? (d->c.n > 1 ? 3 : 2) : 1;
+}
+/* Art eines Griffs wie Windows (1 Stift, 2 Pinsel, 3 Schrift, 4 Palette,
+   5 Bitmap, 6 Region, 7 DC), 0 = keiner */
+WORD API IsGDIObject(WORD h)
+{
+    static const BYTE ty[] = { 0, 1, 2, 3, 5, 6 };
+    struct gobj *g;
+    if ((h & 0xF000u) == 0x7000u)
+        return dptr(h) ? 7 : 0;
+    if ((h & 0xF800u) == 0x5800u)
+        return 4;
+    g = optr(h);
+    return g && g->type <= OB_RGN ? ty[g->type] : 0;
+}
+/* Farbe eines eigenen festen Pinsels aendern (USER, Systemfarben) */
+BOOL API SetSolidBrush(HBRUSH h, DWORD c)
+{
+    struct gobj *g = optr(h);
+    if (!g || g->type != OB_BRUSH || g->stock)
+        return 0;
+    g->color = c;
+    return 1;
 }
 
 /* USER-Seite: Rechteck mit Pinsel fuellen (FillRect) und Rahmen */
@@ -4075,33 +4337,9 @@ HBITMAP API LoadBitmap(WORD hinst, LPCSTR name)
 WORD  API GlobalAlloc(WORD flags, DWORD size);
 WORD  API GlobalFree(WORD h);
 DWORD API GlobalLock(WORD h);
-HDC API CreateMetaFile(LPCSTR name)
-{
-    (void)name;
-    return CreateCompatibleDC(0);
-}
-WORD API CloseMetaFile(HDC h)
-{
-    WORD m, FAR *w;
-    DeleteDC(h);
-    m = GlobalAlloc(0x0042, 24);                /* GHND               */
-    if (!m)
-        return 0;
-    w = (WORD FAR *)GlobalLock(m);
-    if (!w)
-        return m;
-    w[0] = 1; w[1] = 9; w[2] = 0x0300;          /* Speicher, Kopf, Version */
-    w[3] = 12; w[4] = 0;                        /* Groesse in Worten  */
-    w[5] = 0;                                   /* Objekte            */
-    w[6] = 3; w[7] = 0;                         /* groesster Satz     */
-    w[8] = 0;
-    w[9] = 3; w[10] = 0; w[11] = 0;             /* Endsatz            */
-    return m;
-}
 WORD API DeleteMetaFile(WORD m) { if (m) GlobalFree(m); return 1; }
 
 /* ---- fuer Write & Co.: Kleinkram ohne eigene Wirkung ---- */
-short API SetStretchBltMode(HDC h, short m) { (void)h; (void)m; return 1; }
 short API SetTextJustification(HDC h, short extra, short n)
 {
     (void)h; (void)extra; (void)n;
@@ -4187,7 +4425,6 @@ void API LineDDA(short x1, short y1, short x2, short y2, void FAR *f, DWORD data
         }
     }
 }
-BOOL API PlayMetaFile(HDC h, WORD mf) { (void)h; (void)mf; return 1; }
 short API MulDiv(short a, short b, short c)
 {
     long p;
@@ -4555,15 +4792,6 @@ WORD API CopyMetaFile(WORD mf, LPCSTR name)
 WORD API GetMetaFileBits(WORD mf) { return mf; }
 WORD API SetMetaFileBits(WORD m) { return m; }
 WORD API SetMetaFileBitsBetter(WORD m) { return m; }
-BOOL API EnumMetaFile(HDC h, WORD mf, DWORD proc, DWORD lp)
-{
-    (void)h; (void)mf; (void)proc; (void)lp;
-    return 1;
-}
-void API PlayMetaFileRecord(HDC h, void FAR *tab, void FAR *rec, WORD n)
-{
-    (void)h; (void)tab; (void)rec; (void)n;
-}
 
 DWORD API ScaleViewportExt(HDC h, short xn, short xd, short yn, short yd)
 {
@@ -4574,16 +4802,6 @@ DWORD API ScaleViewportExt(HDC h, short xn, short xd, short yn, short yd)
     return o;
 }
 /* Boegen/Tortenstuecke: noch nicht gezeichnet */
-BOOL API Arc(HDC h, short l, short t, short r, short b, short x1, short y1, short x2, short y2)
-{
-    (void)h; (void)l; (void)t; (void)r; (void)b; (void)x1; (void)y1; (void)x2; (void)y2;
-    return 1;
-}
-BOOL API Pie(HDC h, short l, short t, short r, short b, short x1, short y1, short x2, short y2)
-{
-    (void)x1; (void)y1; (void)x2; (void)y2;
-    return Ellipse(h, l, t, r, b);
-}
 /* Regionen sind Rechtecke (gdi.c): Ellipse/Vieleck/runde Ecken = Huelle */
 WORD API CreateEllipticRgnIndirect(const RECT FAR *r) { return CreateRectRgnIndirect(r); }
 WORD API CreateRoundRectRgn(short l, short t, short r, short b, short w, short h)

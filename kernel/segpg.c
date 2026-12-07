@@ -206,25 +206,14 @@ static pg_t sa_page(void)
 
 /* Platz mit n Seiten (n <= 16); lazy: erst beim ersten Zugriff ->
    lineare Seite, 0 = nichts frei */
-unsigned long __far sa_new(unsigned n, int lazy)
+/* Platz s (frei, schon im Bitmap belegt) mit n Seiten anlegen -> lp, 0 */
+static unsigned long sa_mk(unsigned s, unsigned n, int lazy)
 {
-    unsigned s, i;
+    unsigned i;
     unsigned long lp, e;
     unsigned short w[8];
     pg_t pt, p;
 
-    if (n > 16 || sa_init() || (lazy && !sa_room(n)))
-        return 0;
-    for (i = 0; i < SA_SLOTS; i++) {
-        s = (sa_hint + i) & (SA_SLOTS - 1);
-        if (!(SA_BM(s) & (1 << (s & 7))))
-            break;
-    }
-    if (i == SA_SLOTS)
-        return 0;
-    SA_BM(s) |= (unsigned char)(1 << (s & 7));   /* vor sa_ptab: das kann
-                                                   schlafen (auslagern) */
-    sa_hint = s + 1;
     sa_used++;
     win_save(w);
     if (!sa_ptab(s >> 6, 1)) {
@@ -253,6 +242,58 @@ unsigned long __far sa_new(unsigned n, int lazy)
         sa_put(pt, lp + i, e);
     }
     win_restore(w);
+    return lp;
+}
+
+unsigned long __far sa_new(unsigned n, int lazy)
+{
+    unsigned s, i;
+
+    if (n > 16 || sa_init() || (lazy && !sa_room(n)))
+        return 0;
+    for (i = 0; i < SA_SLOTS; i++) {
+        s = (sa_hint + i) & (SA_SLOTS - 1);
+        if (!(SA_BM(s) & (1 << (s & 7))))
+            break;
+    }
+    if (i == SA_SLOTS)
+        return 0;
+    SA_BM(s) |= (unsigned char)(1 << (s & 7));   /* vor sa_ptab: das kann
+                                                   schlafen (auslagern) */
+    sa_hint = s + 1;
+    return sa_mk(s, n, lazy);
+}
+
+/* k Plaetze am Stueck (grosse Bloecke von Win16, GlobalAlloc ueber 64 KB:
+   Kacheln im Abstand __AHINCR, linear lueckenlos), alle Seiten beim
+   ersten Zugriff; der letzte Platz bekommt nl Seiten. -> lp des ersten */
+unsigned long __far sa_new_run(unsigned k, unsigned nl)
+{
+    unsigned s, i, j;
+    unsigned long lp;
+
+    if (!k || nl > 16 || !nl || sa_init() || !sa_room((k - 1) * 16 + nl))
+        return 0;
+    for (s = 0; s + k <= SA_SLOTS; s++) {
+        for (j = 0; j < k && !(SA_BM(s + j) & (1 << ((s + j) & 7))); j++)
+            ;
+        if (j == k)
+            break;
+        s += j;                         /* hinter den belegten weiter    */
+    }
+    if (s + k > SA_SLOTS)
+        return 0;
+    for (j = 0; j < k; j++)
+        SA_BM(s + j) |= (unsigned char)(1 << ((s + j) & 7));
+    for (j = 0; j < k; j++)
+        if (!sa_mk(s + j, j + 1 < k ? 16 : nl, 1)) {
+            for (i = 0; i < j; i++)
+                sa_free(SA_LP + ((unsigned long)(s + i) << 4));
+            for (i = j + 1; i < k; i++)
+                SA_BM(s + i) &= (unsigned char)~(1 << ((s + i) & 7));
+            return 0;
+        }
+    lp = SA_LP + ((unsigned long)s << 4);
     return lp;
 }
 
