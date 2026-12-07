@@ -19,7 +19,6 @@ BOOL API TextOut(HDC h, short x, short y, LPCSTR s, short n);
 DWORD API SetTextColor(HDC h, DWORD c);
 BOOL API IsIconic(HWND h);
 BOOL API IsZoomed(HWND h);
-int gdi_rgnbox(WORD h, RECT FAR *r);
 
 #define WS_CHILD        0x40000000UL
 #define WS_MINIMIZE     0x20000000UL
@@ -161,10 +160,12 @@ void API ScrollWindow(HWND h, short dx, short dy, const RECT FAR *r, const RECT 
 void API InvalidateRgn(HWND h, WORD rgn, BOOL erase)
 {
     RECT r;
+    short i;
     if (!rgn)
         InvalidateRect(h, 0, erase);
-    else if (gdi_rgnbox(rgn, &r))
-        InvalidateRect(h, &r, erase);
+    else
+        for (i = 0; gdi_rgnrect(rgn, i, &r); i++)
+            InvalidateRect(h, &r, erase);
 }
 
 /* ---- fuer Word 6 ---------------------------------------------------- */
@@ -173,19 +174,23 @@ void API UpdateWindow(HWND h);
 void API ValidateRgn(HWND h, WORD rgn);
 void API ValidateRect(HWND h, const RECT FAR *r);
 void API ClientToScreen(HWND h, POINT FAR *p);
+void API SetRectRgn(WORD h, short l, short t, short r, short b);
 /* ScrollWindowEx: wie ScrollWindow (das immer neu zeichnen laesst), der
    aufgedeckte Bereich wird als ganzer Ausschnitt gemeldet */
 short API ScrollWindowEx(HWND h, short dx, short dy, const RECT FAR *r,
                          const RECT FAR *clip, WORD rgn, RECT FAR *upd, WORD fl)
 {
-    (void)rgn; (void)fl;
+    RECT a;
+    (void)fl;
     ScrollWindow(h, dx, dy, r, clip);
-    if (upd) {
-        if (r)
-            *upd = *r;
-        else
-            GetClientRect(h, upd);
-    }
+    if (r)
+        a = *r;
+    else
+        GetClientRect(h, &a);
+    if (upd)
+        *upd = a;
+    if (rgn)                                    /* wie ScrollDC: alles   */
+        SetRectRgn(rgn, a.left, a.top, a.right, a.bottom);
     return 2;                                   /* SIMPLEREGION          */
 }
 /* RedrawWindow: RDW_INVALIDATE 1, RDW_ERASE 4, RDW_VALIDATE 8,

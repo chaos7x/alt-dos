@@ -1314,25 +1314,81 @@ static int font_tt(HGDIOBJ f, BYTE FAR * FAR *lfo)
                              (l[10] && !(tt_facestyle(fc) & 2) ? 2 : 0)));
 }
 
-/* ---- Regionen: nur ein Rechteck (Vereinigung = umschliessendes Rechteck);
-   reicht fuer PROGMAN & Co., die damit Bereiche neu zeichnen lassen ---- */
+/* ---- Regionen: Listen von Rechtecken wie die Beschneidung des DC
+   (struct clip, bis NCLIP; was darueber hinaus geht, faellt weg). Fern
+   abgelegt (DGROUP voll). Vorher war jede Region ein Rechteck (Differenz
+   blieb das ganze Rechteck) - Excel baut den Rahmen der aktiven Zelle als
+   "aussen minus innen" und fuellte damit die ganze Zelle schwarz ---- */
+void clip_and(struct clip FAR *c, const RECT FAR *r);
 #define NRGN 24
-static RECT rg[NRGN];
+static struct clip __far rg[NRGN];
 static BYTE rgu[NRGN];
-static RECT *rptr(WORD h)
+static struct clip __far rgt1, rgt2;            /* Zwischenergebnisse    */
+static struct clip FAR *rptr(WORD h)
 {
     struct gobj *g = optr(h);
     return g && g->type == OB_RGN ? &rg[(WORD)g->color] : 0;
 }
-static short rkind(const RECT *r)
+static short rkind(const struct clip FAR *c)
 {
-    return r->left < r->right && r->top < r->bottom ? 2 : 1;   /* SIMPLE/NULL */
+    return c->n ? (c->n > 1 ? 3 : 2) : 1;      /* COMPLEX/SIMPLE/NULL   */
 }
-static void rset(RECT *r, short l, short t, short rr, short b)
+static void rcset(struct clip FAR *c, short l, short t, short rr, short b)
 {
-    if (l >= rr || t >= b)
-        l = t = rr = b = 0;
-    r->left = l; r->top = t; r->right = rr; r->bottom = b;
+    c->n = 0;
+    if (l < rr && t < b) {
+        c->n = 1;
+        c->r[0].left = l; c->r[0].top = t; c->r[0].right = rr; c->r[0].bottom = b;
+    }
+}
+static void rbox(const struct clip FAR *c, RECT FAR *r)
+{
+    short i;
+    r->left = r->top = r->right = r->bottom = 0;
+    for (i = 0; i < c->n; i++) {
+        if (!i || c->r[i].left < r->left) r->left = c->r[i].left;
+        if (!i || c->r[i].top < r->top) r->top = c->r[i].top;
+        if (!i || c->r[i].right > r->right) r->right = c->r[i].right;
+        if (!i || c->r[i].bottom > r->bottom) r->bottom = c->r[i].bottom;
+    }
+}
+static void rcpy(struct clip FAR *d, const struct clip FAR *s)
+{
+    fmemcpy(d, s, 2 + s->n * sizeof(RECT));
+}
+/* d += s (Rechtecke anhaengen, soweit Platz) */
+static void radd(struct clip FAR *d, const struct clip FAR *s)
+{
+    short i;
+    for (i = 0; i < s->n && d->n < NCLIP; i++)
+        d->r[d->n++] = s->r[i];
+}
+/* d -= s */
+static void rsub(struct clip FAR *d, const struct clip FAR *s)
+{
+    short i;
+    for (i = 0; i < s->n && d->n; i++)
+        clip_sub(d, &s->r[i]);
+}
+/* c = c geschnitten mit s (verschoben um dx, dy) */
+void clip_isect(struct clip FAR *c, const struct clip FAR *s, short dx, short dy)
+{
+    short i, k;
+    rcpy(&rgt2, c);
+    c->n = 0;
+    for (k = 0; k < s->n; k++) {
+        RECT q = s->r[k];
+        q.left += dx; q.right += dx; q.top += dy; q.bottom += dy;
+        for (i = 0; i < rgt2.n && c->n < NCLIP; i++) {
+            RECT t = rgt2.r[i];
+            if (q.left > t.left) t.left = q.left;
+            if (q.top > t.top) t.top = q.top;
+            if (q.right < t.right) t.right = q.right;
+            if (q.bottom < t.bottom) t.bottom = q.bottom;
+            if (t.left < t.right && t.top < t.bottom)
+                c->r[c->n++] = t;
+        }
+    }
 }
 WORD API CreateRectRgn(short l, short t, short r, short b)
 {
@@ -1343,7 +1399,7 @@ WORD API CreateRectRgn(short l, short t, short r, short b)
     if (i == NRGN || !(o = onew(OB_RGN, 0, 0, i)))
         return 0;
     rgu[i] = 1;
-    rset(&rg[i], l, t, r, b);
+    rcset(&rg[i], l, t, r, b);
     return o;
 }
 WORD API CreateRectRgnIndirect(const RECT FAR *r)
@@ -1352,45 +1408,44 @@ WORD API CreateRectRgnIndirect(const RECT FAR *r)
 }
 void API SetRectRgn(WORD h, short l, short t, short r, short b)
 {
-    RECT *p = rptr(h);
+    struct clip FAR *p = rptr(h);
     if (p)
-        rset(p, l, t, r, b);
+        rcset(p, l, t, r, b);
 }
+/* RGN_AND 1, OR 2, XOR 3, DIFF 4, COPY 5 */
 short API CombineRgn(WORD d, WORD a, WORD b, short mode)
 {
-    static RECT x;
-    RECT *pd = rptr(d), *pa = rptr(a), *pb = rptr(b);
+    struct clip FAR *pd = rptr(d), FAR *pa = rptr(a), FAR *pb = rptr(b);
     if (!pd || !pa || (mode != 5 && !pb))
         return 0;
-    fmemcpy(&x, pa, sizeof x);
-    if (mode == 1)                              /* AND                  */
-        rset(&x, pa->left > pb->left ? pa->left : pb->left,
-             pa->top > pb->top ? pa->top : pb->top,
-             pa->right < pb->right ? pa->right : pb->right,
-             pa->bottom < pb->bottom ? pa->bottom : pb->bottom);
-    else if (mode == 2 || mode == 3) {          /* OR, XOR              */
-        if (rkind(pa) == 1)
-            fmemcpy(&x, pb, sizeof x);
-        else if (rkind(pb) == 2)
-            rset(&x, pa->left < pb->left ? pa->left : pb->left,
-                 pa->top < pb->top ? pa->top : pb->top,
-                 pa->right > pb->right ? pa->right : pb->right,
-                 pa->bottom > pb->bottom ? pa->bottom : pb->bottom);
-    } else if (mode == 4 && rkind(pb) == 2 &&    /* DIFF: nur ganz bedeckt */
-               pb->left <= pa->left && pb->right >= pa->right &&
-               pb->top <= pa->top && pb->bottom >= pa->bottom)
-        rset(&x, 0, 0, 0, 0);
-    fmemcpy(pd, &x, sizeof x);
+    rcpy(&rgt1, pa);
+    if (mode == 1)
+        clip_isect(&rgt1, pb, 0, 0);
+    else if (mode == 2) {                       /* a + (b - a)           */
+        static struct clip __far x;
+        rcpy(&x, pb);
+        rsub(&x, pa);
+        radd(&rgt1, &x);
+    } else if (mode == 3) {                     /* (a - b) + (b - a)     */
+        static struct clip __far x;
+        rcpy(&x, pb);
+        rsub(&x, pa);
+        rsub(&rgt1, pb);
+        radd(&rgt1, &x);
+    } else if (mode == 4)
+        rsub(&rgt1, pb);
+    rcpy(pd, &rgt1);
     return rkind(pd);
 }
-/* Regionen sind hier Rechtecke: FillRgn = FillRect */
 short API FillRect(HDC dc, const RECT FAR *r, HBRUSH b);
 BOOL API FillRgn(HDC dc, WORD rgn, HBRUSH b)
 {
-    RECT *p = rptr(rgn);
+    struct clip FAR *p = rptr(rgn);
+    short i;
     if (!p)
         return 0;
-    FillRect(dc, (const RECT FAR *)p, b);
+    for (i = 0; i < p->n; i++)
+        FillRect(dc, &p->r[i], b);
     return 1;
 }
 
@@ -1431,33 +1486,50 @@ short API GetSpoolJob(short fn, long lp) { (void)fn; (void)lp; return 0; }
 
 short API GetRgnBox(WORD h, LPRECT r)
 {
-    RECT *p = rptr(h);
+    struct clip FAR *p = rptr(h);
     if (!p)
         return 0;
-    fmemcpy(r, p, sizeof *r);
+    rbox(p, r);
     return rkind(p);
 }
 short API OffsetRgn(WORD h, short x, short y)
 {
-    RECT *p = rptr(h);
+    struct clip FAR *p = rptr(h);
+    short i;
     if (!p)
         return 0;
-    if (rkind(p) == 2) {
-        p->left += x; p->right += x; p->top += y; p->bottom += y;
+    for (i = 0; i < p->n; i++) {
+        p->r[i].left += x; p->r[i].right += x;
+        p->r[i].top += y; p->r[i].bottom += y;
     }
     return rkind(p);
 }
 BOOL API PtInRegion(WORD h, short x, short y)
 {
-    RECT *p = rptr(h);
-    return p && x >= p->left && x < p->right && y >= p->top && y < p->bottom;
+    struct clip FAR *p = rptr(h);
+    short i;
+    if (p)
+        for (i = 0; i < p->n; i++)
+            if (x >= p->r[i].left && x < p->r[i].right &&
+                y >= p->r[i].top && y < p->r[i].bottom)
+                return 1;
+    return 0;
+}
+/* Rechteck i der Region (fuer user.c/g16x.c), 0 = keins mehr */
+int gdi_rgnrect(WORD h, short i, RECT FAR *r)
+{
+    struct clip FAR *p = rptr(h);
+    if (!p || i >= p->n)
+        return 0;
+    *r = p->r[i];
+    return 1;
 }
 int gdi_rgnbox(WORD h, RECT FAR *r)
 {
-    RECT *p = rptr(h);
-    if (!p || rkind(p) == 1)
+    struct clip FAR *p = rptr(h);
+    if (!p || !p->n)
         return 0;
-    fmemcpy(r, p, sizeof *r);
+    rbox(p, r);
     return 1;
 }
 
@@ -1804,10 +1876,56 @@ HDC dc_get(HWND h, int client, int paint)
 void dc_release(HDC h)
 {
     struct dcs *d = dptr(h);
+    if (d && (d->client & 2)) {         /* eigener DC: nur Neuzeichnen aus */
+        d->paint = 0;
+        d->hasp = 0;
+        d->gen = win_gen - 1;           /* Beschneidung neu (dptr)      */
+        return;
+    }
     if (d) {
         d->used = 0;
         dsv_drop((((WORD)h) & 0xFF) >> 2, 0);
     }
+}
+
+/* Eigener DC eines Fensters (Klassenstil CS_OWNDC/CS_CLASSDC): angelegt
+   beim ersten GetDC/BeginPaint, danach immer derselbe mit allen
+   Einstellungen; BeginPaint beschneidet ihn auf das Neuzuzeichnende,
+   EndPaint/ReleaseDC heben das wieder auf (dc_release). Merker: Bit 1
+   in client (DGROUP hat keinen Platz fuer ein Feld). Vorher bekam ein
+   solches Fenster bei BeginPaint einen fremden DC - Excel zeichnet aber
+   mit seinem gehaltenen DC, ohne Beschneidung: jedes Neuzeichnen einer
+   Zelle loeschte die ganze Tabelle */
+HDC dc_own(HWND h, int paint)
+{
+    struct dcs *d;
+    WORD i;
+    HDC r;
+    for (i = 0; i < NDC; i++)
+        if (dcv[i].used && (dcv[i].client & 2) && dcv[i].hwnd == h)
+            break;
+    if (i < NDC)
+        r = HDCV(i);
+    else {
+        if (!(r = dc_get(h, 1, 0)))
+            return 0;
+        dptr(r)->client |= 2;
+    }
+    d = dptr(r);
+    d->paint = (BYTE)paint;
+    d->hasp = 0;
+    d->gen = win_gen - 1;
+    dptr(r);                            /* Ursprung und Beschneidung neu */
+    return r;
+}
+void dc_own_drop(HWND h)
+{
+    WORD i;
+    for (i = 0; i < NDC; i++)
+        if (dcv[i].used && (dcv[i].client & 2) && dcv[i].hwnd == h) {
+            dcv[i].used = 0;
+            dsv_drop(i, 0);
+        }
 }
 
 void dc_clip_update(HDC h, const RECT FAR *r)  /* r in Bildschirmkoordinaten */
@@ -2984,6 +3102,7 @@ HDC API GetDCState(HDC h)
     fmemcpy((void FAR *)n, (void FAR *)d, sizeof(*d));
     n->paint = 0;
     n->saved = 0;
+    n->client &= 1;                     /* Kopie ist kein eigener DC    */
     return r;
 }
 void API SetDCState(HDC dst, HDC src)
@@ -4422,11 +4541,30 @@ short API SelectClipRgn(HDC h, WORD rgn)
     struct wnd *w;
     if (!d)
         return 0;
-    if (!rgn && !d->mem) {
+    /* erst der sichtbare Bereich (Fenster, bei BeginPaint nur das Neu-
+       zuzeichnende), dann die Region in Geraetepunkten zum Ursprung des DC.
+       Vorher wirkte eine Region gar nicht - GetClipBox meldete dann das
+       ganze Fenster, und Excel (zeichnet nach Regionen) malte zu viel bzw.
+       nach seiner Rechnung an falsche Stellen */
+    if (d->mem)
+        dc_memclip(d);
+    else {
         w = wptr(d->hwnd);
         clip_window(d->hwnd, w && d->ox == w->cr.left && d->oy == w->cr.top, &d->c);
+        if (d->paint && d->hasp) {
+            RECT q = d->prc;
+            q.left += d->ox; q.right += d->ox;
+            q.top += d->oy; q.bottom += d->oy;
+            clip_and(&d->c, &q);
+        }
     }
-    return d->c.n ? 2 : 1;
+    if (rgn) {
+        struct clip FAR *p = rptr(rgn);
+        if (!p)
+            return 0;
+        clip_isect(&d->c, p, d->ox, d->oy);
+    }
+    return d->c.n ? (d->c.n > 1 ? 3 : 2) : 1;
 }
 /* sichtbar = schneidet eines der Clip-Rechtecke (logisch -> Geraet grob
    ueber den Ursprung; Abbildungsmodi spielen hier keine Rolle) */
@@ -5225,7 +5363,7 @@ DWORD API ScaleViewportExt(HDC h, short xn, short xd, short yn, short yd)
     return o;
 }
 /* Boegen/Tortenstuecke: noch nicht gezeichnet */
-/* Regionen sind Rechtecke (gdi.c): Ellipse/Vieleck/runde Ecken = Huelle */
+/* Ellipse/Vieleck/runde Ecken: als umschliessendes Rechteck */
 WORD API CreateEllipticRgnIndirect(const RECT FAR *r) { return CreateRectRgnIndirect(r); }
 WORD API CreateRoundRectRgn(short l, short t, short r, short b, short w, short h)
 {
@@ -5246,10 +5384,14 @@ WORD API CreatePolygonRgn(const POINT FAR *p, short n, short mode)
 }
 BOOL API RectInRegion(WORD rgn, const RECT FAR *q)
 {
-    static RECT bx;
-    if (!GetRgnBox(rgn, &bx))
-        return 0;
-    return q->left < bx.right && q->right > bx.left && q->top < bx.bottom && q->bottom > bx.top;
+    struct clip FAR *p = rptr(rgn);
+    short i;
+    if (p)
+        for (i = 0; i < p->n; i++)
+            if (q->left < p->r[i].right && q->right > p->r[i].left &&
+                q->top < p->r[i].bottom && q->bottom > p->r[i].top)
+                return 1;
+    return 0;
 }
 /* UnicodeToAnsi (GDI.467, nicht dokumentiert): MAIN.CPL wandelt damit
    die Namen aus der name-Tabelle von TrueType-Dateien (Plattform 3,
@@ -5290,11 +5432,13 @@ BOOL API PaintRgn(HDC h, WORD rgn)
 }
 BOOL API InvertRgn(HDC h, WORD rgn)
 {
-    static RECT ir;
+    struct clip FAR *p = rptr(rgn);
+    short i;
     void dc_invert(HDC dc, const RECT FAR *r);
-    if (!GetRgnBox(rgn, &ir))
+    if (!p)
         return 0;
-    dc_invert(h, &ir);
+    for (i = 0; i < p->n; i++)
+        dc_invert(h, &p->r[i]);
     return 1;
 }
 short API EnumObjects(HDC h, short type, DWORD proc, DWORD lp)

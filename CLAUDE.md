@@ -3043,7 +3043,8 @@ unlesbare FAT 1), der Rest war schon gelöst oder passte nicht.
   Geprüft QEMU 4 MB (Word: Tippen, Speichern, Beenden; Excel bis zur Mappe
   mit SWAPPATH 16 MB) und 86Box 386DX/40 4 MB (Word). Offen: Laden bei
   Bedarf (LOADONCALL – der Lader liest heute alle Segmente, Word 3,2 MB,
-  Excel 3,5 MB), Zellinhalte in Excel, PowerPoint ab „Tips und Tricks“.
+  Excel 3,5 MB), Zellinhalte in Excel (erledigt 07.12.2026, s. unten),
+  PowerPoint ab „Tips und Tricks“.
   Testumgebung /tmp/claude-0/o43 (`qp.sh "GUI-Befehl"`, IMG=, M=; inst.img
   = installierte Platte aus 86Box).
   Seitenweise Auslagerung für Programme (07.12.2026, Frage des Nutzers
@@ -3174,6 +3175,21 @@ unlesbare FAT 1), der Rest war schon gelöst oder passte nicht.
   wechselnden Stellen enden – DGROUP von GUI.EXE hat keinen Spielraum;
   neue Texte in gdi.c/user.c/krnl.c fern (`__far`, `glogfn`), DGROUP in
   der Map (FDC0h) vor und nach jeder Änderung vergleichen.
+  Excel-Zellinhalte (07.12.2026, Auftrag des Nutzers; `docs/GUI-WIN16.md`
+  „Excel: Zellinhalte“): fünf Lücken in USER/GDI – WM_ACTIVATEAPP und
+  WM_NCACTIVATE fehlten (Excel hielt sich für inaktiv, verwarf jede
+  Eingabe, Zeichen kamen doppelt), ScrollDC füllte die Region nicht,
+  SelectClipRgn mit Region wirkte nicht, CS_OWNDC fehlte (`dc_own`,
+  Merker Bit 1 in `dcs.client`), SetWindowPos ignorierte den Rang (jetzt
+  für Kindfenster); Regionen sind Rechtecklisten (`struct clip`, fern).
+  Geprüft QEMU 8/4 MB (Text, Zahl, Formel, Blättern, Zellrahmen), Word,
+  NOTEPAD, W16TEST 89 OK; 86Box 386DX/40 4 MB (Excel, W16TEST). Lehren:
+  vorübergehende Ausgaben ins GUI.LOG als eine Zeile über einen fernen
+  Puffer und `glogfn` (Hexziffern ohne Textkonstante – auch ein
+  "0123456789ABCDEF" landet in DGROUP und ließ GUI.EXE mit #GP enden);
+  QEMU vor dem Lesen des GUI.LOG mit Strg+Alt+Entf beenden (sonst fehlt
+  der Rest im Plattencache); das Testabbild fragt nach einem harten Ende
+  erst nach CHKDSK (J/N) – die erste Taste geht dorthin.
 
 - **MSCDEX in der DOS-Box** erledigt (17.11.2026, für 6.1 abgestimmt;
   in QEMU mit einer genisoimage-CD und einem Testprogramm geprüft – nur

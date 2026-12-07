@@ -264,9 +264,14 @@ extern DWORD vga_rgb[16];
 struct clip { short n; RECT r[NCLIP]; };
 void clip_window(HWND h, int client, struct clip FAR *c);
 void clip_sub(struct clip FAR *c, const RECT FAR *s);
+void clip_isect(struct clip FAR *c, const struct clip FAR *s, short dx, short dy);
+int  gdi_rgnrect(WORD h, short i, RECT FAR *r);   /* Rechteck i einer Region */
+int  gdi_rgnbox(WORD h, RECT FAR *r);
 HDC  dc_get(HWND h, int client, int paint);
 int  win_scroll(HWND h, short dx, short dy, const RECT FAR *r, int erase);  /* Bits verschieben */
 void dc_release(HDC dc);
+HDC  dc_own(HWND h, int paint);      /* CS_OWNDC/CS_CLASSDC */
+void dc_own_drop(HWND h);
 
 /* ---- MDI (mdi.c) ---- */
 LONG FAR PASCAL mdi_client_proc(HWND h, WORD m, WORD wp, DWORD lp);

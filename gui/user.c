@@ -893,10 +893,27 @@ static void activate(HWND h)
                                            ist jetzt ohnehin verdeckt     */
     } else
         w->need_ncpaint = 1, w->ncsub = 0, pend_any = 1;
+    /* wie Windows vor WM_ACTIVATE: WM_ACTIVATEAPP an alle obersten
+       Fenster der Programme, wenn das aktive Programm wechselt, und
+       WM_NCACTIVATE (Excel haelt sich sonst fuer inaktiv) */
+    if (!o || o->task != w->task) {
+        short i;
+        for (i = 0; i < NWND; i++) {
+            struct wnd *t = &ww[i];
+            if (!t->used || (t->style & WS_CHILD))
+                continue;
+            if (o && t->task == o->task)
+                post_msg(HW(i), 0x001C, 0, 0);
+            else if (t->task == w->task)
+                post_msg(HW(i), 0x001C, 1, 0);
+        }
+    }
     if (o) {
         o->need_ncpaint = 1, o->ncsub = 0, pend_any = 1;
+        post_msg(HW(o - ww), 0x0086, 0, 0);     /* WM_NCACTIVATE */
         post_msg(HW(o - ww), WM_ACTIVATE, 0, 0);
     }
+    post_msg(h, 0x0086, 1, 0);
     post_msg(h, WM_ACTIVATE, 1, 0);
     if (!focus || !wptr(focus) || top_of(wptr(focus)) != w) {
         if (focus && wptr(focus))       /* Eingabefeld: Marke weg         */
@@ -1946,6 +1963,7 @@ static void key_event(WORD k)
             glogn(" o ", x->wr.top);
             glogn(" r ", x->wr.right);
             glogn(" u ", x->wr.bottom);
+            { static const char __far zt[] = " z "; glogfn(zt, x->z); }
         }
         (void)ln;
         return;
@@ -2505,6 +2523,7 @@ BOOL API DestroyWindow(HWND h)          /* selbst gleich verschwindet      */
     if (sb_h == h)                      /* Lauf ueber alle Fenster)       */
         sb_drop();
     w->used = 0;
+    dc_own_drop(h);
     prop_drop(h);
     if (capture == h) capture = 0;
     if (focus == h) focus = 0;
@@ -2524,9 +2543,42 @@ BOOL API MoveWindow(HWND h, short x, short y, short cx, short cy, BOOL rep)
 BOOL API SetWindowPos(HWND h, HWND after, short x, short y, short cx, short cy, WORD f)
 {
     struct wnd *w = wptr(h), *p;
-    (void)after;
     if (!w) return 0;
     p = (w->style & WS_CHILD) ? wptr(w->parent) : 0;
+    /* Rang unter Geschwistern (Kindfenster; oberste ordnet activate):
+       ohne SWP_NOZORDER nach vorn (HWND_TOP/HWND_TOPMOST), ganz nach
+       hinten (HWND_BOTTOM) oder direkt hinter ein Geschwister. Vorher
+       blieb der Rang wie beim Anlegen - Excel legt sein Eingabefenster
+       ueber die Zelle mit HWND_TOP, es lag aber unter dem Tabellenfenster
+       und blieb unsichtbar (Zellinhalte erschienen nie) */
+    if (!(f & 4) && p) {
+        struct wnd *a = after > 1 && after < 0xFFFEu ? wptr(after) : 0;
+        WORD i;
+        if (after == 0 || after == 0xFFFFu) {
+            if (w->z != zmax) {
+                w->z = ++zmax; win_gen++;
+                if (w->visible)
+                    self_new(w);
+            }
+        } else if (after == 1 || (a && a->parent == w->parent && a != w)) {
+            /* Rang t (ganz hinten bzw. der von a), alle ab t ruecken auf */
+            WORD t = a ? a->z : 0xFFFFu;
+            if (!a)
+                for (i = 0; i < NWND; i++)
+                    if (ww[i].used && &ww[i] != w && ww[i].parent == w->parent &&
+                        (ww[i].style & WS_CHILD) && ww[i].z < t)
+                        t = ww[i].z;
+            if (t != 0xFFFFu) {
+                for (i = 0; i < NWND; i++)
+                    if (ww[i].used && &ww[i] != w && ww[i].parent == w->parent &&
+                        (ww[i].style & WS_CHILD) && ww[i].z >= t &&
+                        ++ww[i].z > zmax)
+                        zmax = ww[i].z;
+                w->z = t;
+                win_gen++;
+            }
+        }
+    }
     if (f & 2) {                                /* SWP_NOMOVE           */
         x = w->wr.left - (p ? p->cr.left : 0);
         y = w->wr.top - (p ? p->cr.top : 0);
@@ -2660,6 +2712,11 @@ int user_busy(void)
     return 0;
 }
 
+/* Klasse mit CS_OWNDC (20h) oder CS_CLASSDC (40h, hier je Fenster) */
+static int own_dc(struct wnd *w)
+{
+    return w->cls && (cl[w->cls - 1].style & 0x60);
+}
 HDC API BeginPaint(HWND h, void FAR *pv)
 {
     struct paintst FAR *ps = pv;
@@ -2671,7 +2728,7 @@ HDC API BeginPaint(HWND h, void FAR *pv)
         return 0;
     if (w->cls == 4)
         sb_take(w);
-    dc = dc_get(h, 1, 1);
+    dc = own_dc(w) ? dc_own(h, 1) : dc_get(h, 1, 1);
     if (dc)
         paint_open++;
     u = w->upd;
@@ -2716,7 +2773,7 @@ HDC API GetDC(HWND h)
     struct wnd *w = wptr(h);
     if (w && sb_h)
         sb_touch(w, &w->wr);                    /* zeichnet evtl. darunter */
-    return dc_get(h, 1, 0);
+    return w && own_dc(w) ? dc_own(h, 0) : dc_get(h, 1, 0);
 }
 HDC API GetWindowDC(HWND h)
 {
@@ -4446,22 +4503,31 @@ int win_scroll(HWND h, short dx, short dy, const RECT FAR *r, int erase)
 
 /* Bits werden nicht verschoben: der ganze Bereich gilt als neu zu
    zeichnen (das Programm malt ihn nach ScrollDC selbst) */
+short API GetClipBox(HDC h, LPRECT r);
+void  API SetRectRgn(WORD h, short l, short t, short r, short b);
+/* ScrollDC: verschiebt keine Bits, meldet aber den ganzen Bereich (scr und
+   clip geschnitten, ohne beide die Beschneidung des DC) als neu zu zeichnen
+   - in rgn und upd. Excel blaettert damit und zeichnet nur, was dort steht
+   (vorher blieb rgn leer: die Tabelle blieb nach jedem Blaettern leer) */
 BOOL API ScrollDC(HDC dc, short dx, short dy, const RECT FAR *scr,
                   const RECT FAR *clip, WORD rgn, LPRECT upd)
 {
-    (void)dc; (void)dx; (void)dy; (void)rgn;
-    if (upd) {
-        if (scr)
-            *upd = *scr;
-        else
-            rset(upd, -32000, -32000, 32000, 32000);
-        if (clip) {
-            if (clip->left > upd->left) upd->left = clip->left;
-            if (clip->top > upd->top) upd->top = clip->top;
-            if (clip->right < upd->right) upd->right = clip->right;
-            if (clip->bottom < upd->bottom) upd->bottom = clip->bottom;
-        }
+    RECT a;
+    (void)dx; (void)dy;
+    if (scr)
+        a = *scr;
+    else if (!GetClipBox(dc, &a))
+        return 0;
+    if (clip) {
+        if (clip->left > a.left) a.left = clip->left;
+        if (clip->top > a.top) a.top = clip->top;
+        if (clip->right < a.right) a.right = clip->right;
+        if (clip->bottom < a.bottom) a.bottom = clip->bottom;
     }
+    if (rgn)
+        SetRectRgn(rgn, a.left, a.top, a.right, a.bottom);
+    if (upd)
+        *upd = a;
     return 1;
 }
 

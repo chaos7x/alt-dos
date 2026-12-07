@@ -1840,7 +1840,7 @@ unter“ (TEST.DOC und NORMAL.DOT auf der Platte), Beenden; Excel bis zur
 leeren Mappe mit `SWAPPATH=C:\SWAP 16384` (mit der Vorgabe 7 MB reicht die
 Datei für das Laden aller Segmente nicht). Offen: Zellinhalte erscheinen in
 Excel weder in der Zelle noch in der Bearbeitungsleiste (auch mit 8 MB,
-also nicht der Speicher); Laden bei Bedarf (LOADONCALL) wie Windows –
+also nicht der Speicher; erledigt 07.12.2026, s. „Excel: Zellinhalte“); Laden bei Bedarf (LOADONCALL) wie Windows –
 spart bei Word/Excel über 3 MB und viel Ladezeit; PowerPoint 4: mit den
 neuen Funktionen (GetTextAlign, SetPaletteEntries, AnimatePalette,
 ResizePalette, GetNearestPaletteIndex, UpdateColors, GetFontData,
@@ -2108,3 +2108,52 @@ Echo-Dienst auf dem Rechner: 71 OK; 86Box 386DX/40 4 MB AHA-154x ohne
 Netz: 64 OK; DDEML mit Server und Kunde in einer
 Task und mit dem Programm-Manager, TOOLHELP, SOUND, KEYBOARD, Registry,
 MapSL/MapLS, WINSOCK-Hilfen, WindowFromDC).
+
+## Excel: Zellinhalte (07.12.2026, Auftrag des Nutzers)
+
+Excel 5 zeigte nach dem Start ein Blatt ohne Gitter, getippte Werte
+erschienen nur in der Bearbeitungsleiste und waren nach Enter weg. Gesucht
+mit der Vollspur (F11) und vorübergehenden Ausgaben der Argumente ins
+GUI.LOG (Regionen, ExtTextOut mit Beschneidung, invalidate/BeginPaint,
+SetWindowPos, Tastennachrichten). Fünf Lücken, alle in USER/GDI:
+
+1. **Keine Aktivierungsnachrichten.** Excel bekam weder WM_ACTIVATEAPP
+   noch WM_NCACTIVATE, hielt sich für inaktiv und verwarf jede Eingabe
+   (Enter wie Klick auf das Häkchen); dazu kam jedes Zeichen doppelt in
+   die Bearbeitungsleiste. `activate` schickt jetzt wie Windows vor
+   WM_ACTIVATE: WM_ACTIVATEAPP an alle obersten Fenster beider Programme,
+   wenn das aktive Programm wechselt, und WM_NCACTIVATE an das alte und
+   das neue Fenster.
+2. **ScrollDC war ein Platzhalter.** Excel blättert mit ScrollDC und
+   zeichnet nur, was in der Aktualisierungsregion steht – die blieb leer,
+   das Blatt nach jedem Blättern leer. ScrollDC verschiebt weiter keine
+   Bits, meldet aber den ganzen Bereich in `rgn` und `upd`, ScrollWindowEx
+   ebenso (Excel zeichnet dann alles neu – richtig, nur nicht schnell).
+3. **SelectClipRgn mit Region wirkte nicht** – GetClipBox meldete das ganze
+   Fenster. Jetzt: sichtbarer Bereich (bei BeginPaint nur das Neuzu-
+   zeichnende), geschnitten mit der Region in Gerätepunkten.
+4. **CS_OWNDC fehlte.** Excel zeichnet mit seinem gehaltenen DC; BeginPaint
+   gab einen fremden DC – das Löschen einer Zelle traf das ganze Blatt.
+   Klassen mit CS_OWNDC/CS_CLASSDC haben jetzt je Fenster einen eigenen DC
+   (`dc_own`, gdi.c; Merker Bit 1 in `dcs.client`, DGROUP hat keinen Platz
+   für ein Feld): GetDC und BeginPaint liefern ihn, BeginPaint beschneidet
+   ihn, EndPaint/ReleaseDC heben das auf, DestroyWindow gibt ihn frei.
+5. **SetWindowPos ignorierte den Rang.** Excels Eingabefenster über der
+   Zelle (Klasse EXCEL7) wird mit HWND_TOP nach vorn geholt, lag bei uns
+   aber unter dem Tabellenfenster. Für Kindfenster jetzt HWND_TOP/TOPMOST,
+   HWND_BOTTOM und „hinter Fenster x“ (oberste Fenster ordnet weiter
+   `activate`).
+
+Dazu **Regionen als Rechtecklisten** (`struct clip`, bis 24 Rechtecke, fern
+abgelegt): vorher war jede Region ein Rechteck, eine Differenz blieb das
+ganze Rechteck – der Rahmen der aktiven Zelle („außen minus innen“) füllte
+die Zelle schwarz. CombineRgn mit allen Arten, FillRgn/PaintRgn/InvertRgn,
+InvalidateRgn, PtInRegion/RectInRegion und SelectClipRgn je Rechteck.
+Ellipsen, Vielecke und runde Ecken bleiben die umschließenden Rechtecke.
+
+Geprüft: QEMU 8 und 4 MB (Text, Zahl 123,5 rechtsbündig, Formel
+=A1*A2+1 wird gerechnet, Blättern mit Bild auf/ab, Rahmen mit Ausfüll-
+kästchen), Word 6, NOTEPAD, W16TEST 89 OK; 86Box 386DX/40 4 MB AHA-154x
+(Excel: Text und Zahl in den Zellen, W16TEST 89 OK). Offen: ScrollDC
+verschiebt keine Bits (Blättern zeichnet alles neu), Fehlermeldungen von
+Excel liegen teils außerhalb des Bildschirms (Lage der Dialoge).
