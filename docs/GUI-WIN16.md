@@ -2058,7 +2058,7 @@ W16TEST prüft Taste/Maus (Nachrichten am eigenen Fenster, Position),
 SwitchStackTo/Back (SS, Rahmen auf dem neuen Stapel, Lokale danach) und
 NetBIOSCall: QEMU 4 MB und 86Box 386DX/40 4 MB AHA-154x je 77 OK, Excel 5
 weiter bis zur Mappe. Stand danach: von 1213
-Ordinalzahlen fehlen noch 89, alle aus dieser Liste.
+Ordinalzahlen fehlen noch 86, alle aus dieser Liste.
 
 Test `\DEMO\W16TEST.EXE` erweitert (geprüft QEMU 4 MB mit RTL8139 und
 Echo-Dienst auf dem Rechner: 71 OK; 86Box 386DX/40 4 MB AHA-154x ohne
