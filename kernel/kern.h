@@ -108,7 +108,7 @@ unsigned __far ne_modfree(int t, unsigned h);
 unsigned __far ne_procaddr(int t, struct fapi_procaddr *q);
 unsigned __far ne_modname(int t, unsigned h, char *buf);
 unsigned __far ne_r3int(int t, void *f);       /* dpmi_trap: INT n -> Ring 3 */
-extern unsigned long ne_ihnd[];
+extern unsigned long ne_ihnd[], ne_nphnd[];
 extern unsigned char ne_sh[64];         /* LDT-Eintraege der DLLs (alle Tasks) */
 #define NE_SH(i) ((i) < 512 && (ne_sh[(i) >> 3] & (1 << ((i) & 7))))
 extern const struct ctxblk fat_ctx[], redir_ctx[], dem_ctx[];

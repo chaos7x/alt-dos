@@ -1404,6 +1404,7 @@ out:
    Ring 3 (Win16-Programme im GUI-Prozess) ---------------------------- */
 #include "v86int.h"
 unsigned long ne_ihnd[NTASK];           /* SEG_INTHND: CS << 16 | IP, 0 aus */
+unsigned long ne_nphnd[NTASK];          /* SEG_NPHND (Laden bei Bedarf)   */
 
 static struct desc __far *own_seg(int t, unsigned sel)
 {
@@ -1412,8 +1413,9 @@ static struct desc __far *own_seg(int t, unsigned sel)
     if (!(sel & 4) || idx < 2 || idx >= LDTN(t) || SH(idx))
         return 0;
     d = LDT(t, idx);
-    if (!(d->access & 0x80) || (d->rsv & D_ALIAS))
-        return 0;                       /* frei, Alias                    */
+    if (!d->access || (d->rsv & D_ALIAS))
+        return 0;                       /* frei, Alias (P = 0 nach
+                                           SEG_ABSENT gilt als belegt)   */
     return d;
 }
 
@@ -1429,6 +1431,12 @@ unsigned __far ne_segctl(int t, unsigned op, unsigned a, unsigned b)
             ne_ihnd[t] = 0;
         return a && !ne_ihnd[t] ? FAPI_ERROR : 0;
     }
+    if (op == SEG_NPHND) {
+        ne_nphnd[t] = ((unsigned long)a << 16) | b;
+        if (a && (a & 7) != 7)
+            ne_nphnd[t] = 0;
+        return a && !ne_nphnd[t] ? FAPI_ERROR : 0;
+    }
     d = own_seg(t, a);
     if (!d)
         return FAPI_ERROR;
@@ -1438,6 +1446,9 @@ unsigned __far ne_segctl(int t, unsigned op, unsigned a, unsigned b)
         return 0;
     case SEG_TODATA:
         d->access = ACC_UDATA;
+        return 0;
+    case SEG_ABSENT:
+        d->access &= 0x7F;
         return 0;
     case SEG_REALLOC:
         if ((d->access & 0x18) != 0x10)
@@ -1505,6 +1516,35 @@ unsigned __far ne_segctl(int t, unsigned op, unsigned a, unsigned b)
    Fehlercode n * 8 + 2) an den Handler des Programms (SEG_INTHND).
    Stapel des Programms danach: n, IP hinter dem INT, CS, FLAGS - der
    Handler nimmt n herunter und endet mit IRET. -> 0 weiter, 1 Fehler */
+/* #NP aus Ring 3: Segment mit P = 0 (SEG_ABSENT) -> Handler des Prozesses
+   (SEG_NPHND) mit dem Selektor statt n; IP bleibt auf dem Befehl, das
+   IRET des Handlers wiederholt ihn */
+static unsigned ne_r3np(int t, struct v86_frame *f)
+{
+    unsigned sel = ((unsigned)f->err & 0xFFF8u) | 7, sp;
+    unsigned __far *s;
+    struct desc __far *d;
+    if (!ne_nphnd[t] || (f->err & 3) || !(f->err & 4) || (f->r.eflags & 0x20000UL))
+        return 1;
+    d = own_seg(t, sel);
+    if (!d || (d->access & 0x80))
+        return 1;
+    sp = (unsigned)f->r.esp;
+    if (sp < 16)
+        return 1;
+    sp -= 8;
+    s = MK_FP((unsigned)f->r.ss, sp);
+    s[0] = sel;
+    s[1] = (unsigned)f->r.eip;
+    s[2] = (unsigned)f->r.cs;
+    s[3] = (unsigned)f->r.eflags;
+    f->r.esp = (f->r.esp & 0xFFFF0000UL) | sp;
+    f->r.cs = ne_nphnd[t] >> 16;
+    f->r.eip = (unsigned)ne_nphnd[t];
+    f->r.eflags &= ~0x100UL;
+    return 0;
+}
+
 unsigned __far ne_r3int(int t, void *fv)
 {
     struct v86_frame *f = fv;
@@ -1513,6 +1553,8 @@ unsigned __far ne_r3int(int t, void *fv)
     unsigned __far *s;
     if (t >= 0 && t < NTASK)
         t = PR(t);                      /* Handler gilt fuer den Prozess  */
+    if (t >= 0 && t < NTASK && f->vec == 11)
+        return ne_r3np(t, f);
     if (t < 0 || t >= NTASK || !ne_ihnd[t] || f->vec != 13 ||
         (f->err & 7) != 2 || (f->r.eflags & 0x20000UL))
         return 1;

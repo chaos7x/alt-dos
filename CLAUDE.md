@@ -3090,9 +3090,32 @@ unlesbare FAT 1), der Rest war schon gelöst oder passte nicht.
   RLE-gepackte Bitmaps (BI_RLE4), gdi_dib las sie als ungepackt über das
   Segmentende. Jetzt entpackt `dib_unrle` (gui/gdi.c) RLE4/RLE8 in ein
   eigenes Segment (gdi_dibhdr merkt die Art in `dib_rle`); StretchDIBits/
-  SetDIBits kennen RLE noch nicht. Offen:
-  DLL-Segmente des Kernel-NE-Laders in den Bereich (klein, die Win16-
-  Segmente liegen schon dort); Laden bei Bedarf (LOADONCALL).
+  SetDIBits kennen RLE noch nicht.
+  Laden bei Bedarf (07.12.2026, „Ok. Weiter.“): Codesegmente ohne PRELOAD
+  (NE-Flag 40h) legt gui/w16ldr.c nur an (Seiten erst beim Zugriff), macht
+  sie zu Code und dann „nicht vorhanden“ (FAPI_SEGCTL `SEG_ABSENT` – Code
+  zuerst, die CPU prüft den Typ vor P: als Daten gab es #GP statt #NP).
+  Kernel neload.c `ne_r3np` (aus dpmi_trap über ne_r3int): #NP aus Ring 3
+  auf ein eigenes Segment mit P = 0 -> Handler des Prozesses (`SEG_NPHND`,
+  `ne_nphnd[]`), Stapel Selektor/IP/CS/FLAGS, IP auf dem Befehl. GUI
+  `np_entry` (gcrt.asm) -> `np_load`: Datei neu öffnen (`hdr_read`),
+  Inhalt + Relokationen (`seg_read`), Prologe nur dieses Segments
+  (`fix_prologs(w, s)`), SEG_TOCODE. Kommt der Zugriff mitten aus dem
+  Lader (LibEntry), sichert np_load nh/tsel/lh/Stelle/Spur-Stummel und
+  stellt sie her; `np_busy` lässt den Tonthread warten. Lehren: DosOpen
+  nimmt einen Pfad im DS (fernen Modulpfad erst nach `lpath` kopieren);
+  Spur-Stummel (GUITRACE) aus dem Nachladen brauchen ebenfalls TOCODE.
+  `SET GUILAZY=0` lädt alles beim Start. own_seg (neload.c) nimmt jetzt
+  auch Einträge mit P = 0 (belegt = access ≠ 0). Ein #NP im Ring 0 (Kernel
+  liest über einen Zeiger in ein nie benutztes Codesegment) bliebe ein
+  Abbruch – Programme laden einen Selektor vorher immer selbst. GUI-DGROUP:
+  ein gemeinsamer MZ-Puffer für dep_scan/hdr_read/ord_byname (sonst 48 Byte
+  zu viel). Geprüft QEMU 4 MB: Excel bis zur Mappe in 12 statt 18 s, Word
+  bis „Tips und Tricks“ und Menü Extras; 86Box 386DX/40 4 MB AHA-154x: Excel
+  bis zur leeren Mappe.
+  Offen: DLL-Segmente des Kernel-NE-Laders in den Bereich (klein, die
+  Win16-Segmente liegen schon dort); Code verwerfen statt auslagern (wie
+  Windows DISCARDABLE – heute geht kalter Code in die Auslagerungsdatei).
 
 - **MSCDEX in der DOS-Box** erledigt (17.11.2026, für 6.1 abgestimmt;
   in QEMU mit einer genisoimage-CD und einem Testprogramm geprüft – nur

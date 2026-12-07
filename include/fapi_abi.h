@@ -355,6 +355,15 @@ struct fapi_joy {
                                        Programm (CX = 0 aus). Stapel beim
                                        Handler: n, IP hinter INT, CS, FLAGS
                                        - n selbst herunternehmen, IRET  */
+#define SEG_NPHND           4       /* CX:DX = Handler fuer #NP (Selektor
+                                       eines Segments mit P = 0 geladen,
+                                       Laden bei Bedarf), CX = 0 aus. Stapel
+                                       wie SEG_INTHND, statt n der Selektor;
+                                       IP zeigt auf den Befehl selbst
+                                       (IRET wiederholt ihn)              */
+#define SEG_ABSENT          5       /* CX = eigenes Segment -> P = 0 (Zugriff
+                                       gibt #NP); SEG_TOCODE/TODATA setzen
+                                       P wieder                          */
 #define FAPI_MODULE         0x67    /* DLLs zur Laufzeit (6.5, wie
                                        DosLoadModule/DosFreeModule/
                                        DosGetProcAddr/DosGetModName von

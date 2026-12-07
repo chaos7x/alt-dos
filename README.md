@@ -505,6 +505,11 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
 - Auslagerung seitenweise auch für Programme (Programmbereich 1–2 GB,
   Seiten erst beim ersten Zugriff, kalte Seiten in `SWAPPER.DAT`); die
   Segment-Auslagerung bleibt nur auf `5.x` – Word 6 und Excel 5 auf 4 MB
+- Win16: Laden bei Bedarf wie Windows (LOADONCALL) – Codesegmente ohne
+  PRELOAD liest die Oberfläche erst beim ersten Aufruf (Segment „nicht
+  vorhanden“, der Kernel meldet den Zugriff über FAPI_SEGCTL `SEG_NPHND`);
+  Excel 5 mit 4 MB in 12 statt 18 s bis zur Mappe. `SET GUILAZY=0` lädt
+  wieder alles beim Start
 - Win16: IsBadCodePtr nimmt auch ausgelagerte Codesegmente (Excel hielt sie
   sonst für Segmentnummern), GetFreeSpace zählt die Auslagerungsdatei mit,
   die Suche nach der Datenträgerbezeichnung (Attribut 08h) liefert die
@@ -1575,7 +1580,7 @@ selbst nur 8.3 kennt.
 | 99 | DosUniName      | Unicode-Original eines Namens (6.3, BACKUP/RESTORE): BX = 0 lesen / 1 merken, CX = Pfadteil wie das Programm ihn sieht (Fremdes als `_`), DX = UTF-16 (bis 255 Zeichen + 0); Lesen liefert, was der Kernel diesem Task zuletzt zu dem Namen gab -> Zeichenzahl (0 = keins), Merken: legt der Task den Namen danach an, schreibt FAT das Original |
 | 100 | DosGetResource | Ressource eines NE-Moduls (6.3, wie OS/2 1.x): BX = Modulkennung (0 = eigenes Programm, sonst von DosGetModHandle bzw. AX beim DLL-Start), CX = Typ, DX = Kennung (je als Zahl) -> neues Segment mit den Daten (DosFreeSeg gibt es frei), FFFFh = nicht da |
 | 101 | DosGetModHandle | Kennung einer DLL des eigenen Programms (6.3): BX = Name ohne `.DLL` -> Kennung, 0 = nicht geladen |
-| 102 | DosSegCtl | Segmente für einen Lader im Ring 3 (GUI): BX = 0 Datensegment CX wird Code (gleicher Selektor), 1 zurück zu Daten, 2 Größe ändern (CX = Segment, DX = Größe, Inhalt bleibt), 3 Handler für INT n aus dem Programm (CX:DX, Stapel: n, IP, CS, FLAGS) |
+| 102 | DosSegCtl | Segmente für einen Lader im Ring 3 (GUI): BX = 0 Datensegment CX wird Code (gleicher Selektor), 1 zurück zu Daten, 2 Größe ändern (CX = Segment, DX = Größe, Inhalt bleibt), 3 Handler für INT n aus dem Programm (CX:DX, Stapel: n, IP, CS, FLAGS), 4 Handler für #NP auf ein Segment mit P = 0 (CX:DX, Stapel: Selektor, IP des Befehls, CS, FLAGS – IRET wiederholt ihn), 5 Segment CX auf „nicht vorhanden“ (0/1 setzen P wieder) |
 | 103 | DosLoadModule/DosFreeModule/DosGetProcAddr/DosGetModName | DLLs zur Laufzeit (6.5, wie OS/2 1.x, auch für FX-Programme): BX = 0 laden (CX = Name, ohne Pfad gesucht im aktuellen Verzeichnis, Verzeichnis des NE-Programms, `\DOS\SYSTEM`, `\DOS`; DX = Wort für die Kennung; Start-Routinen laufen vor der Rückkehr, Fehler dort -> FFFBh), 1 freigeben (CX = Kennung, gezählt), 2 Einsprung (CX = `struct fapi_procaddr`: Ordinalzahl oder Name -> Selektor:Offset), 3 Pfad (CX = Kennung, DX = Puffer) |
 | 104 | DosCreateSem/DosOpenSem/DosCloseSem/DosSemSet/DosSemClear/DosSemWait/DosSemSetWait/DosSemRequest/DosMuxSemWait | Semaphoren (6.5, wie OS/2 1.x): BX = 0 anlegen, 1 öffnen (DX = `\SEM\name`), 2 schließen, 3 setzen, 4 freigeben, 5 warten, 6 setzen + warten, 7 nehmen (Besitzer mit Zähler; 1 = Vorbesitzer endete ohne Freigabe), 8 auf eine von bis zu 16 warten; CX = `struct fapi_sem` (Kennung, Frist in ms) bzw. `struct fapi_muxsem`. RAM-Semaphore = Fernzeiger auf ein Doppelwort im eigenen Speicher, Systemsemaphore = Kennung aus Anlegen/Öffnen (32 im System). Frist abgelaufen FFF6h, Signal steht an FFF1h |
 | 105 | DosAllocShrSeg/DosGetShrSeg/DosGiveSeg | gemeinsame Segmente (6.5, wie OS/2 1.x): BX = 0 anlegen (CX = Größe, 0 = 64 KB; DX = `\SHAREMEM\name` oder 0 = ohne Namen), 1 holen (DX = Name), 2 einem anderen Task geben (CX = Selektor, DX = Task) -> Selektor (bei 2: der im anderen Task gilt). Jeder Task hat seinen eigenen Selektor, DosFreeSeg/Programmende gibt ihn ab, der letzte den Speicher; 32 im System |

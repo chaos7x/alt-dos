@@ -1865,6 +1865,21 @@ Segmentende gelesen wurden – QEMU prüft die Grenze nicht. `dib_unrle`
 entpackt RLE4/RLE8 jetzt vorher; Excel erreicht in 86Box die leere Mappe.
 StretchDIBits/SetDIBits kennen RLE noch nicht.
 
+Laden bei Bedarf (07.12.2026): wie Windows liest der Lader Codesegmente
+ohne PRELOAD erst beim ersten Zugriff. w16_load legt sie an (Seiten erst
+beim Zugriff), macht sie zu Code und setzt P = 0 (FAPI_SEGCTL
+`SEG_ABSENT`). Der erste Aufruf gibt #NP; der Kernel (neload.c `ne_r3np`)
+legt Selektor, IP, CS, FLAGS auf den Stapel des Programms und springt zum
+Handler der GUI (`SEG_NPHND`, gcrt.asm `np_entry`); `np_load` öffnet die
+Datei neu, liest Inhalt und Relokationen, setzt die Prologe dieses
+Segments und macht es zu Code, das IRET wiederholt den Befehl. Gegen den
+Lader selbst (LibEntry einer DLL läuft, während w16_load noch Köpfe hält)
+sichert np_load dessen Puffer. Excel 5 mit 4 MB in QEMU: 12 statt 18 s bis
+zur leeren Mappe; Word 6 bis „Tips und Tricks“ und Menüs; 86Box 386DX/40
+mit 4 MB (AHA-154x): Excel bis zur leeren Mappe, 4–5 min ab dem
+Einschalten. `SET GUILAZY=0`
+schaltet ab. Offen: Code verwerfen statt auslagern (DISCARDABLE).
+
 ## LDT wächst nach Bedarf (05.12.2026)
 
 Wunsch des Nutzers („4 MB waren damals eher Standard“): Excel/Word sollen

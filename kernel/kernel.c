@@ -2612,7 +2612,7 @@ static void locks_task_end(int t)       /* Sicherheitsnetz              */
         if (dl_owner[i] == t + 1)
             dl_owner[i] = 0;
     task[t].vkey = task[t].eakey = task[t].wait_k = task[t].may_rel = task[t].kill_req = 0;
-    ne_ihnd[t] = 0;                             /* SEG_INTHND (neload.c) */
+    ne_ihnd[t] = ne_nphnd[t] = 0;               /* SEG_INTHND/NPHND (neload.c) */
     task[t].lock_depth = 0;
 }
 

@@ -19,7 +19,7 @@ segment STACK  stack  class=STACK align=16 use16
 group DGROUP BEGDATA _DATA _BSS STACK
 segment GCRT_TEXT public class=CODE align=1 use16
 
-extern gui_main_, dos_int_
+extern gui_main_, dos_int_, np_load_
 
 segment BEGDATA
         dw      0
@@ -94,6 +94,37 @@ _tstart:
 
 ; INT n aus einem Win16-Programm. Stapel: n, IP, CS, FLAGS (Kernel).
 ; Rahmen fuer C (struct iregs, von unten): di si dx cx bx ax es ds bp n ip cs fl
+; np_entry: #NP auf ein noch nicht geladenes Segment (FAPI_SEGCTL
+; SEG_NPHND): Stapel Selektor, IP, CS, FLAGS - IP zeigt auf den Befehl,
+; IRET wiederholt ihn, nachdem np_load das Segment geladen hat
+global _np_entry
+_np_entry:
+        push    bp
+        push    ds
+        push    es
+        push    ax
+        push    bx
+        push    cx
+        push    dx
+        push    si
+        push    di
+        mov     bp, sp
+        mov     ax, DGROUP
+        mov     ds, ax
+        mov     ax, [bp+18]             ; Selektor
+        call    far np_load_
+        pop     di
+        pop     si
+        pop     dx
+        pop     cx
+        pop     bx
+        pop     ax
+        pop     es
+        pop     ds
+        pop     bp
+        add     sp, 2
+        iret
+
 global _int_entry
 _int_entry:
         push    bp

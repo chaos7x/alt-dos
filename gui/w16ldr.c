@@ -39,6 +39,8 @@ static BYTE nh[64];                     /* NE-Kopf                       */
 static WORD tsel;                       /* Kopftabellen (Segment)        */
 static WORD tbase;                      /* Dateistelle des NE-Kopfes     */
 static BYTE rb[8 * 32];
+static BYTE mz[64];                     /* MZ-Kopf, nur beim Lesen des
+                                           Kopfes gebraucht (gemeinsam) */
 static WORD nmiss;
 
 #define W(p)    (*(WORD *)(p))
@@ -404,7 +406,7 @@ static void pend_apply(int m)
    Datensegment von Excel). Vorlage: Wine NE_FixupSegmentPrologs
    (wine-20020228, X11-Lizenz). Programme (EXE) bleiben, wie sie sind:
    ihre Rueckrufe bekommen DS ueber call16. */
-static void fix_prologs(struct w16mod FAR *w)
+static void fix_prologs(struct w16mod FAR *w, int only)
 {
     BYTE FAR *e = MKFP(w->ent_sel, 0);
     WORD p = 0, n, i, dg;
@@ -430,6 +432,7 @@ static void fix_prologs(struct w16mod FAR *w)
                 p += 3;
             }
             if (!(fl & 2) || !sg || sg > w->nseg || (w->seg[sg - 1].flags & 1) ||
+                (only < 0 ? w->seg[sg - 1].lazy != 0 : sg - 1 != only) ||
                 (DWORD)off + 3 > (w->seg[sg - 1].minalloc ? (DWORD)w->seg[sg - 1].minalloc : 0x10000UL))
                 continue;
             f = MKFP(w->seg[sg - 1].sel, off);
@@ -452,7 +455,6 @@ static void fix_prologs(struct w16mod FAR *w)
 #define DS_MAX   20
 static WORD dep_scan(LPCSTR path)
 {
-    static BYTE mz[64];
     WORD sel, n, i, o, l, k, t0, tl, ts = 0;
     BYTE FAR *d;
     sel = seg_new(DS_NAMES + 1 + DS_MAX * 13);
@@ -502,12 +504,131 @@ out:
     return sel;
 }
 
+/* MZ- und NE-Kopf der offenen Datei (lh) lesen, Tabellen vom Kopf bis
+   zum Ende der Eintragstabelle in ein Segment (tsel) */
+static int hdr_read(void)
+{
+    WORD tlen;
+    if (lread_near(mz, 64) || mz[0] != 'M' || mz[1] != 'Z')
+        return 1;
+    tbase = W(mz + 0x3C);
+    if (lseek(tbase) || lread_near(nh, 64) || nh[0] != 'N' || nh[1] != 'E')
+        return 1;
+    tlen = W(nh + 4) + W(nh + 6);
+    if (W(nh + 0x2A) > tlen)
+        tlen = W(nh + 0x2A) + 0x400;
+    if (tlen < 0x40)
+        tlen = 0x40;
+    tsel = seg_new(tlen);
+    return !tsel || lseek(tbase) || lread_sel(tsel, 0, tlen);
+}
+
+/* Inhalt und Relokationen eines Segments (Datei offen, Kopf in nh/tsel) */
+static int seg_read(struct w16mod FAR *w, int s, WORD o, WORD len, WORD sh)
+{
+    if (lseek((unsigned long)o << sh))
+        return 1;
+    if (len ? lread_sel(w->seg[s].sel, 0, len) :
+              (lread_sel(w->seg[s].sel, 0, 0x8000U) ||
+               lread_sel(w->seg[s].sel, 0x8000U, 0x8000U)))
+        return 1;
+    if (w->seg[s].flags & 0x100)
+        return lseek(((unsigned long)o << sh) + (len ? len : 0x10000UL)) ||
+               reloc_seg(w, s);
+    return 0;
+}
+
+/* Laden bei Bedarf wie Windows (LOADONCALL): Codesegmente ohne PRELOAD
+   (Flag 40h) legt w16_load nur an (Seiten erst beim Zugriff) und setzt
+   P = 0; der erste Zugriff gibt #NP, der Kernel ruft np_entry (gcrt.asm,
+   FAPI_SEGCTL SEG_NPHND) und np_load liest Inhalt und Relokationen nach.
+   Kommt der Zugriff mitten aus dem Lader (LibEntry einer DLL), sichert
+   np_load dessen Kopfpuffer (nh, tsel, lh, Stelle) und stellt sie danach
+   her; np_busy laesst einen zweiten Thread (Ton) warten. Word 6 und
+   Excel 5 lasen vorher 3,2/3,5 MB beim Start. */
+BYTE w16_lazy = 1;                      /* SET GUILAZY=0 schaltet ab      */
+static BYTE np_busy;
+static int np_read(struct w16mod FAR *w, int s);
+int np_load(WORD sel)
+{
+    int m, s;
+    struct w16mod FAR *w;
+    while (np_busy)
+        DosSleep(1);
+    np_busy = 1;
+    for (m = 0; m < NMOD; m++) {
+        w = &wm[m];
+        if (!w->used || !w->seg_sel)
+            continue;
+        for (s = 0; s < w->nseg; s++)
+            if ((w->seg[s].sel | 7) == (sel | 7) && w->seg[s].lazy)
+                goto found;
+    }
+    np_busy = 0;
+    glogn("  Segment/Selektor ", sel);   /* #NP auf Fremdes */
+    fapi_call(FAPI_EXIT, 255, 0, 0);
+    return 1;
+found:
+    {
+        WORD olh = lh, otsel = tsel, otbase = tbase, onm = nmiss, otr = tr_sel, oto = tr_off, sv;
+        unsigned long olpos = lpos;
+        int rc;
+        sv = seg_new(64);
+        if (!sv)
+            goto bad;
+        fmemcpy(MKFP(sv, 0), (void FAR *)nh, 64);
+        tr_sel = 0;                             /* eigene Spur-Stummel   */
+        rc = np_read(w, s);
+        if (tr_sel)
+            fapi_call(FAPI_SEGCTL, SEG_TOCODE, tr_sel, 0);
+        tr_sel = otr;
+        tr_off = oto;
+        fmemcpy((void FAR *)nh, MKFP(sv, 0), 64);
+        seg_del(sv);
+        lh = olh; tsel = otsel; tbase = otbase; nmiss = onm; lpos = olpos;
+        if (rc)
+            goto bad;
+    }
+    np_busy = 0;
+    return 0;
+bad:
+    glogs("Laden abgebrochen: ", w->path);
+    fapi_call(FAPI_EXIT, 255, 0, 0);
+    return 1;
+}
+static int np_read(struct w16mod FAR *w, int s)
+{
+    WORD sh;
+    int rc = 1;
+    fstrncpy(lpath, w->path, sizeof(lpath));    /* DosOpen nimmt DS */
+    lh = DosOpen(lpath);
+    tsel = 0;
+    if (FAPI_FAILED(lh))
+        return 1;
+    if (hdr_read())
+        goto out;
+    sh = W(nh + 0x32);
+    if (!sh)
+        sh = 9;
+    fapi_call(FAPI_SEGCTL, SEG_TODATA, w->seg[s].sel, 0);
+    if (seg_read(w, s, w->seg[s].lazy, w->seg[s].flen, sh))
+        goto out;
+    fix_prologs(w, s);
+    w->seg[s].lazy = 0;
+    fapi_call(FAPI_SEGCTL, SEG_TOCODE, w->seg[s].sel, 0);
+    rc = 0;
+out:
+    if (tsel)
+        seg_del(tsel);
+    DosClose(lh);
+    return rc;
+}
+
 int w16_load(LPCSTR path0)
 {
     int m, s, rc = -1;
     struct w16mod FAR *w;
-    WORD tlen, sh, o, len, min, sz, i;
-    static BYTE mz[64];
+    WORD sh, o, len, min, sz, i;
     WORD dsel = dep_scan(path0);
     BYTE dl[NDEP];
     int nd = 0;
@@ -580,19 +701,7 @@ int w16_load(LPCSTR path0)
     }
     tsel = 0;
     nmiss = 0;
-    if (lread_near(mz, 64) || mz[0] != 'M' || mz[1] != 'Z')
-        goto out;
-    tbase = W(mz + 0x3C);
-    if (lseek(tbase) || lread_near(nh, 64) || nh[0] != 'N' || nh[1] != 'E')
-        goto out;
-    /* Tabellen vom Kopf bis zum Ende der Eintragstabelle in ein Segment */
-    tlen = W(nh + 4) + W(nh + 6);
-    if (W(nh + 0x2A) > tlen)
-        tlen = W(nh + 0x2A) + 0x400;
-    if (tlen < 0x40)
-        tlen = 0x40;
-    tsel = seg_new(tlen);
-    if (!tsel || lseek(tbase) || lread_sel(tsel, 0, tlen))
+    if (hdr_read())
         goto out;
     w->used = 1;
     w->refs = 1;
@@ -674,22 +783,22 @@ int w16_load(LPCSTR path0)
         len = TW(e + 2);
         if (!o)
             continue;
-        if (lseek((unsigned long)o << sh))
-            goto out;
-        if (len ? lread_sel(w->seg[s].sel, 0, len) :
-                  (lread_sel(w->seg[s].sel, 0, 0x8000U) ||
-                   lread_sel(w->seg[s].sel, 0x8000U, 0x8000U)))
-            goto out;
-        if (w->seg[s].flags & 0x100) {
-            if (lseek(((unsigned long)o << sh) + (len ? len : 0x10000UL)) ||
-                reloc_seg(w, s))
-                goto out;
+        w->seg[s].flen = len;
+        if (w16_lazy && !(w->seg[s].flags & 0x41)) {
+            w->seg[s].lazy = o;                 /* Code ohne PRELOAD     */
+            continue;
         }
+        if (seg_read(w, s, o, len, sh))
+            goto out;
     }
-    fix_prologs(w);
+    fix_prologs(w, -1);
     for (s = 0; s < w->nseg; s++)
-        if (!(w->seg[s].flags & 1))
+        if (!(w->seg[s].flags & 1)) {           /* erst Code (die CPU prueft
+                                                   den Typ vor P), dann P = 0 */
             fapi_call(FAPI_SEGCTL, SEG_TOCODE, w->seg[s].sel, 0);
+            if (w->seg[s].lazy)
+                fapi_call(FAPI_SEGCTL, SEG_ABSENT, w->seg[s].sel, 0);
+        }
     if (tr_sel) {                               /* Spur: Stummel zu Code */
         fapi_call(FAPI_SEGCTL, SEG_TOCODE, tr_sel, 0);
         tr_sel = 0;
@@ -915,7 +1024,6 @@ WORD w16_ord_byname(int m, LPCSTR name)
 }
 static WORD ord_byname(int m, LPCSTR name)
 {
-    static BYTE mz[64];
     WORD ord = 0, sel = 0, len;
     unsigned long base;
     if (m < 0 || m >= NMOD || !wm[m].used)

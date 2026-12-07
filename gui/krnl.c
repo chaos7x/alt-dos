@@ -1680,6 +1680,8 @@ void krnl_init(void)
     q_sel = seg_new(NWT * NQ * sizeof(MSG));
     fapi_call(FAPI_SEGCTL, SEG_INTHND, SELOF((void FAR *)int_entry),
               OFFOF((void FAR *)int_entry));
+    fapi_call(FAPI_SEGCTL, SEG_NPHND, SELOF((void FAR *)np_entry),
+              OFFOF((void FAR *)np_entry));
 }
 
 /* ---- Stufe 1 fuer die osFree-Programme (25.11.2026) ---- */

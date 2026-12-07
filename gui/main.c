@@ -220,6 +220,8 @@ void gui_main(void)
             w16_trace = tv[0] - '0';
         if (w16_trace && FAPI_FAILED(DosGetEnv("GUITRACEDLL", tr_dlls, sizeof(tr_dlls))))
             tr_dlls[0] = 0;
+        if (!FAPI_FAILED(DosGetEnv("GUILAZY", tv, sizeof(tv))) && tv[0] == '0')
+            w16_lazy = 0;                       /* alles beim Start laden */
     }
     {
         WORD n;

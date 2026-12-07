@@ -53,6 +53,7 @@ typedef long (FAR PASCAL *WNDPROC)(HWND, WORD, WORD, DWORD);
 void __cdecl tsw(WORD FAR *save, WORD ss, WORD sp);
 void __cdecl tstart(void);
 void __cdecl int_entry(void);
+void __cdecl np_entry(void);             /* #NP: Laden bei Bedarf */
 void __cdecl w16_stub(void);
 long __cdecl call16(void FAR *fn, WORD ds, WORD nw, WORD *w);
 /* gsrv.c: eigene FX-Programme (docs/GUI-NATIV.md) */
@@ -145,7 +146,8 @@ void krnl_init(void);
 /* ---- Lader (w16ldr.c) ---- */
 #define NMOD    32
 #define NDEP    15              /* DLLs, die ein Modul selbst nachlaedt */
-struct w16seg { WORD sel, flags, minalloc; };
+struct w16seg { WORD sel, flags, minalloc, lazy, flen; };  /* lazy: Sektor in der
+                                   Datei, solange nicht geladen (LOADONCALL) */
 struct w16mod {
     BYTE  used, refs;
     char  name[9];
@@ -175,6 +177,8 @@ void  w16_missing(void);
 int   w16_byname(LPCSTR name);                    /* geladenes Modul -> 0.. */
 void FAR *w16_entry(int m, WORD ord);
 WORD  w16_ord_byname(int m, LPCSTR name);
+extern BYTE w16_lazy;                            /* LOADONCALL an      */
+int   np_load(WORD sel);                         /* #NP (gcrt np_entry) */
 WORD  w16_lib_load(LPCSTR name);                  /* LoadLibrary (krnl.c) */
 
 /* ---- Exporte (exports.c) ---- */
