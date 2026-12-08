@@ -39,7 +39,6 @@ HGDIOBJ API GetStockObject(short i);
 HBITMAP API CreateBitmap(short w, short h, BYTE planes, BYTE bpp, const void FAR *bits);
 HFONT API CreateFont(short h, short w, short e, short o, short wt, BYTE it, BYTE ul,
                      BYTE so, BYTE cs, BYTE op, BYTE cp, BYTE q, BYTE pf, LPCSTR face);
-BOOL  API PatBlt(HDC h, short x, short y, short w, short hh, DWORD rop);
 HDC   dc_get(HWND h, int client, int paint);
 WORD  API GlobalAlloc(WORD flags, DWORD size);
 WORD  API GlobalFree(WORD h);
@@ -266,8 +265,13 @@ static int page_new(struct prn *p)
 }
 static void page_clear(struct prn *p)
 {
+    WORD y, pitch;
+    BYTE FAR *r;
+    /* direkt in der Bitmap: PatBlt rechnete im Abbildungsmodus des
+       Programms (Access: Twips) und loeschte nur eine Ecke */
     if (!p->ic)
-        PatBlt(p->dc, 0, 0, p->w, p->h, 0x00FF0062UL);  /* WHITENESS */
+        for (y = 0; y < p->h && (r = gdi_bmrow(p->bm, y, &pitch)) != 0; y++)
+            fmemset(r, 0xFF, pitch);            /* weiss = 1              */
     p->page = 1;
     p->band = 0;
 }
