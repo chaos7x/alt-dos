@@ -1494,6 +1494,8 @@ static void dos_int1(void FAR *rv)
             r->fl |= 1;                         /* Flags bleiben (gcrt.asm) */
             return;
         }
+        if (r->n == 0x31 && dpmi31(rv))         /* DPMI (k16x.c)        */
+            return;
         glogn("INT ", r->n); glogn(" AX ", r->ax);
         return;                                 /* unbekannt: nichts   */
     }

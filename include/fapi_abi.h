@@ -379,7 +379,10 @@ struct fapi_joy {
 #define SEG_SETDESC         9       /* CX = eigener Alias-Eintrag, DS:DX =
                                        struct fapi_segdesc: Basis/Grenze nur
                                        in eigenem Speicher (Programmbereich),
-                                       Zugriff F2h/FAh, mit P = 0 beliebig */
+                                       Zugriff F2h/FAh, mit P = 0 beliebig;
+                                       acc Bit 14 = D (32 Bit). Eigenes
+                                       Codesegment: nur D umschalten, sonst
+                                       alles gleich (6.6, WinG/CMACRO32) */
 #define SEG_NEWSEL          10      /* CX = Anzahl (bis 64) -> erster von CX
                                        Alias-Eintraegen am Stueck, P = 0  */
 #define SEG_HUGE            11      /* CX = Groesse / 256 -> erster Selektor

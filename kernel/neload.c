@@ -1541,9 +1541,19 @@ static unsigned sel_ops(int t, unsigned op, unsigned a, unsigned b, unsigned ds)
         q->base = d->base_lo | ((unsigned long)d->base_hi << 16) |
                   ((unsigned long)(d->rsv & 0xFF00) << 16);   /* roh, wie das Programm sie sieht */
         q->limit = d->limit;
-        q->acc = d->access;
+        q->acc = d->access | ((d->rsv & 0x40) << 8);   /* D-Bit: 4000h  */
         return 0;
     case SEG_SETDESC:                   /* nur eigene Alias-Eintraege     */
+        if (!(d->rsv & D_ALIAS) && kf_user_ok(ds, b, sizeof(*q), 0) &&
+            (d->access & 0x98) == 0x98 && q->limit == d->limit &&
+            (unsigned char)q->acc == d->access &&
+            q->base == (d->base_lo | ((unsigned long)d->base_hi << 16) |
+                        ((unsigned long)(d->rsv & 0xFF00) << 16))) {
+            /* eigenes Codesegment: nur 16/32 Bit umschalten (CMACRO32
+               _fix_cs, WinG-Beispiele mit 32-Bit-Code) */
+            d->rsv = (d->rsv & ~0x40) | ((q->acc >> 8) & 0x40);
+            return 0;
+        }
         if (!(d->rsv & D_ALIAS) || !kf_user_ok(ds, b, sizeof(*q), 0) ||
             q->limit > 0xFFFFUL || (q->acc & 0x7F) != (ACC_UDATA & 0x7F) &&
             (q->acc & 0x7F) != (ACC_UCODE & 0x7F))
@@ -1556,7 +1566,8 @@ static unsigned sel_ops(int t, unsigned op, unsigned a, unsigned b, unsigned ds)
         d->base_lo = (unsigned short)q->base;
         d->base_hi = (unsigned char)(q->base >> 16);
         d->access = (unsigned char)q->acc;
-        d->rsv = (unsigned short)(((q->base >> 16) & 0xFF00) | D_ALIAS);
+        d->rsv = (unsigned short)(((q->base >> 16) & 0xFF00) | D_ALIAS |
+                                  ((q->acc >> 8) & 0x40));
         return 0;
     }
     return FAPI_ERROR;

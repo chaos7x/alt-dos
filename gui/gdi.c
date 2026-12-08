@@ -5302,24 +5302,25 @@ short API GetDIBits(HDC hd, HBITMAP hb, WORD start, WORD n, void FAR *bits,
 #define NDS 8
 static struct dsec {
     HGDIOBJ bm;
-    WORD sel, bsel, w, h, bpp, ncol, lp;   /* sel: Kopf, bsel: Bits        */
+    WORD sel, bsel, ssel, w, h, bpp, ncol, lp; /* Kopf, Bits, Abzug der Bits */
     BYTE td, use, dirty, tiled;          /* tiled: Bits in Kacheln (g_huge) */
 } __far dsv[NDS];
 /* Bits ueber 64 KB (WinG-Puffer in Fenstergroesse) liegen wie GlobalAlloc
    in Kacheln im Abstand __AHINCR (8); eine Zeile ueber die Kachelgrenze
    geht ueber ds_rb (ds_rowput schreibt sie zurueck) */
-static BYTE __far ds_rb[4096];
-static BYTE FAR *ds_row(struct dsec FAR *q, WORD r)   /* r: Zeile der Datei */
+static BYTE __far ds_rb[4096], __far ds_rs[4096];
+static BYTE FAR *ds_rowx(struct dsec FAR *q, WORD sel, BYTE FAR *buf, WORD r)
 {
     DWORD l = mulw(r, q->lp);
-    WORD sl = q->bsel + (WORD)(l >> 16) * 8, o = (WORD)l, a;
+    WORD sl = sel + (WORD)(l >> 16) * 8, o = (WORD)l, a;
     if ((DWORD)o + q->lp <= 0x10000UL)
         return (BYTE FAR *)MKFP(sl, o);
     a = (WORD)(0x10000UL - o);
-    fmemcpy(ds_rb, MKFP(sl, o), a);
-    fmemcpy(ds_rb + a, MKFP(sl + 8, 0), q->lp - a);
-    return ds_rb;
+    fmemcpy(buf, MKFP(sl, o), a);
+    fmemcpy(buf + a, MKFP(sl + 8, 0), q->lp - a);
+    return buf;
 }
+#define ds_row(q, r) ds_rowx(q, (q)->bsel, ds_rb, r)  /* r: Zeile der Datei */
 static void ds_rowput(struct dsec FAR *q, WORD r, BYTE FAR *p)
 {
     DWORD l = mulw(r, q->lp);
@@ -5329,6 +5330,20 @@ static void ds_rowput(struct dsec FAR *q, WORD r, BYTE FAR *p)
     a = (WORD)(0x10000UL - o);
     fmemcpy(MKFP(sl, o), ds_rb, a);
     fmemcpy(MKFP(sl + 8, 0), ds_rb + a, q->lp - a);
+}
+/* Bits kopieren bzw. nullen (Kachel fuer Kachel; src 0 = nullen) */
+static void ds_copy(WORD dst, WORD src, DWORD n)
+{
+    WORD k;
+    for (k = 0; n; k++) {
+        WORD c = n > 0x8000UL ? 0x8000 : (WORD)n;
+        WORD o = (k & 1) ? 0x8000 : 0;
+        if (src)
+            fmemcpy(MKFP(dst + (k >> 1) * 8, o), MKFP(src + (k >> 1) * 8, o), c);
+        else
+            fmemset(MKFP(dst + (k >> 1) * 8, o), 0, c);
+        n -= c;
+    }
 }
 static BYTE __far ds_map[256];
 static PIX __far ds_ex[256];            /* DIB-Nummer -> Punktwert       */
@@ -5370,19 +5385,38 @@ static void ds_in(int i)
     for (r = 0; r < q->h; r++)
         dib_rows(b, q->w, q->h, q->bpp, ds_map, ds_row(q, r), q->td, r, 1);
 }
+/* GDI zeichnet in den Abschnitt: vorher Bits -> Bitmap und ein Abzug der
+   Bits - was das Programm danach selbst schreibt, erkennt ds_out daran
+   und behaelt es (WinG: PatBlt zum Loeschen, dann eigene Punkte) */
 static void ds_dst(HGDIOBJ o)
 {
     int i = ds_find(o);
-    if (i >= 0 && !dsv[i].dirty) {
-        ds_in(i);
-        dsv[i].dirty = 1;
+    struct dsec FAR *q;
+    if (i < 0 || dsv[i].dirty)
+        return;
+    q = &dsv[i];
+    ds_in(i);
+    if (!q->ssel) {
+        DWORD sz = mulw(q->lp, q->h);
+        q->ssel = q->tiled ? g_huge(sz) : seg_new((WORD)sz);
+        if (q->ssel && q->tiled)
+            q->ssel |= 7;
     }
+    if (q->ssel)
+        ds_copy(q->ssel, q->bsel, mulw(q->lp, q->h));
+    q->dirty = 1;
 }
+static void ds_out(int i);
+/* Quelle eines BitBlt: Gezeichnetes erst in die Bits, dann die Bits
+   (auch die des Programms) in die Bitmap */
 static void ds_src(HGDIOBJ o)
 {
     int i = ds_find(o);
-    if (i >= 0 && !dsv[i].dirty)
-        ds_in(i);
+    if (i < 0)
+        return;
+    if (dsv[i].dirty)
+        ds_out(i);
+    ds_in(i);
 }
 /* Punktwert, den dib_fill aus Nummer k bzw. Farbe rgb macht */
 static PIX ds_pix(struct bmp *b, BYTE c, PIX hcv)
@@ -5410,11 +5444,15 @@ static void ds_out(int i)
     for (y = 0; y < q->h; y++) {
         WORD fr = q->td ? y : q->h - 1 - y;
         BYTE FAR *row = ds_row(q, fr);
+        const BYTE FAR *snap = q->ssel ? ds_rowx(q, q->ssel, ds_rs, fr) : 0;
         for (x = 0; x < q->w; x++) {
             PIX v = bm_px(b, x, y);
             if (q->bpp == 24) {
                 BYTE FAR *e = row + x * 3;
                 DWORD c = (DWORD)e[2] | ((DWORD)e[1] << 8) | ((DWORD)e[0] << 16);
+                if (snap && (e[0] != snap[x * 3] || e[1] != snap[x * 3 + 1] ||
+                             e[2] != snap[x * 3 + 2]))
+                    continue;           /* vom Programm geschrieben      */
                 if (ds_pix(b, rgb2c(c), b->np == 16 ? to565(c) : 0) == v)
                     continue;
                 c = bm_rgb(b, v);
@@ -5424,6 +5462,8 @@ static void ds_out(int i)
             k = dib_get(row, x, q->bpp);
             if (k < q->ncol && ds_ex[k] == v)
                 continue;
+            if (snap && k != dib_get(snap, x, q->bpp))
+                continue;               /* vom Programm geschrieben      */
             for (j = 0; j < q->ncol && ds_ex[j] != v; j++)
                 ;
             if (j == q->ncol) {         /* naechste Farbe der Tabelle    */
@@ -5464,6 +5504,8 @@ static void ds_drop(HGDIOBJ o)
     seg_del(dsv[i].sel);
     if (!dsv[i].tiled || !g_hfree(dsv[i].bsel))
         seg_del(dsv[i].bsel);
+    if (dsv[i].ssel && (!dsv[i].tiled || !g_hfree(dsv[i].ssel)))
+        seg_del(dsv[i].ssel);
     dsv[i].sel = 0;
     dsn--;
 }
@@ -5534,15 +5576,8 @@ HBITMAP API CreateDIBSection(HDC hd, const BYTE FAR *bi, WORD use,
         DeleteObject(o);
         return 0;
     }
-    {                                   /* Bits nullen, Kachel fuer Kachel */
-        DWORD n = sz;
-        WORD k;
-        for (k = 0; n; k++) {
-            WORD c = n > 0x8000UL ? 0x8000 : (WORD)n;
-            fmemset(MKFP(q->bsel + (k >> 1) * 8, (k & 1) ? 0x8000 : 0), 0, c);
-            n -= c;
-        }
-    }
+    ds_copy(q->bsel, 0, sz);            /* Bits nullen                   */
+    q->ssel = 0;
     fmemcpy(MKFP(q->sel, 0), bi, hdr);
     q->bm = o;
     q->w = w; q->bpp = bpp; q->ncol = ncol; q->lp = lp;

@@ -117,6 +117,81 @@ WORD API SetSelectorLimit(WORD s, DWORD lim)
     sd.limit = lim > 0xFFFFUL ? 0xFFFFUL : lim;
     return setdesc(s) ? s : 0;
 }
+/* INT 31h (DPMI) fuer Win16-Programme, so weit Windows es Anwendungen
+   anbietet: Selektoren anlegen/freigeben, Basis/Grenze/Rechte, Alias,
+   Deskriptor lesen/schreiben (DOGGIE aus dem WinG-SDK schiebt so ein
+   Fenster ueber seine Bits). Register wie struct iregs in krnl.c.
+   1 = bearbeitet */
+struct dregs { WORD di, si, dx, cx, bx, ax, es, ds, bp, n, ip, cs, fl; };
+int dpmi31(void FAR *rv)
+{
+    struct dregs FAR *r = rv;
+    BYTE FAR *d;
+    WORD v;
+    r->fl &= ~1;
+    switch (r->ax) {
+    case 0x0000:                                /* Selektoren anlegen    */
+        v = AllocSelectorArray(r->cx ? r->cx : 1);
+        if (!v) goto fail;
+        r->ax = v;
+        return 1;
+    case 0x0001:
+        if (FreeSelector(r->bx)) goto fail;
+        return 1;
+    case 0x0003:
+        r->ax = 8;
+        return 1;
+    case 0x0006:
+        if (!getdesc(r->bx)) goto fail;
+        r->cx = (WORD)(sd.base >> 16); r->dx = (WORD)sd.base;
+        return 1;
+    case 0x0007:
+        if (!SetSelectorBase(r->bx, ((DWORD)r->cx << 16) | r->dx)) goto fail;
+        return 1;
+    case 0x0008:
+        if (!SetSelectorLimit(r->bx, ((DWORD)r->cx << 16) | r->dx)) goto fail;
+        return 1;
+    case 0x0009:
+        if (!getdesc(r->bx)) goto fail;
+        sd.acc = r->cx & 0xFF;
+        if (!setdesc(r->bx)) goto fail;
+        return 1;
+    case 0x000A:
+        if (!(v = AllocCStoDSAlias(r->bx))) goto fail;
+        r->ax = v;
+        return 1;
+    case 0x000B:                                /* Deskriptor nach ES:DI */
+        if (!getdesc(r->bx)) goto fail;
+        d = MKFP(r->es, r->di);
+        {
+            DWORD lim = sd.limit;
+            BYTE g = 0;
+            if (lim > 0xFFFFFUL) { lim >>= 12; g = 0x80; }
+            d[0] = (BYTE)lim; d[1] = (BYTE)(lim >> 8);
+            d[2] = (BYTE)sd.base; d[3] = (BYTE)(sd.base >> 8); d[4] = (BYTE)(sd.base >> 16);
+            d[5] = (BYTE)sd.acc;
+            d[6] = (BYTE)(((lim >> 16) & 0x0F) | g | ((sd.acc >> 8) & 0x40));
+            d[7] = (BYTE)(sd.base >> 24);
+        }
+        return 1;
+    case 0x000C:                                /* Deskriptor aus ES:DI  */
+        d = MKFP(r->es, r->di);
+        sd.base = d[2] | ((DWORD)d[3] << 8) | ((DWORD)d[4] << 16) | ((DWORD)d[7] << 24);
+        sd.limit = d[0] | ((DWORD)d[1] << 8) | ((DWORD)(d[6] & 0x0F) << 16);
+        if (d[6] & 0x80)
+            sd.limit = (sd.limit << 12) | 0xFFF;
+        sd.acc = d[5] | ((WORD)(d[6] & 0x40) << 8);
+        if (sd.limit > 0xFFFFUL)                /* nur 16 Bit (Kernel)   */
+            sd.limit = 0xFFFFUL;
+        if (!setdesc(r->bx)) goto fail;
+        return 1;
+    }
+    return 0;
+fail:
+    r->fl |= 1;
+    r->ax = 0x8022;                             /* ungueltiger Selektor  */
+    return 1;
+}
 /* op 0: Zugriffsrechte lesen (wie LAR, Byte 5 + Bit 4-7 von Byte 6),
    op 1: setzen - nur Code/Daten umschalten */
 WORD API SelectorAccessRights(WORD s, WORD op, WORD val)

@@ -241,6 +241,7 @@ void  lh_free(WORD ds, WORD a);
 void  full_path(LPCSTR n, LPSTR out, WORD max);
 /* k16x.c: grosse Bloecke (GlobalAlloc ueber 64 KB), Zeitgeber von SYSTEM */
 WORD  g_huge(DWORD size);
+int   dpmi31(void FAR *rv);                       /* k16x.c: INT 31h */
 int   g_hfree(WORD h);
 DWORD g_hsize(WORD h);
 WORD  g_hrealloc(WORD h, DWORD size);
