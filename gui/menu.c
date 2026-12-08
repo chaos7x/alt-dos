@@ -613,6 +613,10 @@ void menu_track(HWND h, short bar, int bykey)
         w->need_ncpaint = 1, w->ncsub = 0, pend_any = 1;
     if (bykey && pop)
         pop_move(1);
+    if (bykey && bar >= 0 && bar < m->n && !(m->it[bar].flags & (MF_POPUP | MF_GRAYED))) {
+        cmd = m->it[bar].id;            /* Alt+Buchstabe auf einen Befehl */
+        mt_on = 0;                      /* der Leiste: wie Windows sofort */
+    }
     while (mt_on && wptr(h)) {
         if (!user_get_msg(&msg, 0, 0, 0, 1, 1)) {
             PostQuitMessage(msg.wParam);

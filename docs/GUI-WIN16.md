@@ -2460,3 +2460,49 @@ wird nur übergangen.
   DispatchMessage gelöscht; DefWindowProc tut dabei nichts mehr). Unter dem
   kleineren Titel von Access bleiben ein, zwei Punktzeilen unseres Titels
   stehen. W16TEST danach 96 OK.
+
+### WinG 1.0 (08.12.2026, Upload des Nutzers)
+
+Das WinG-SDK (WING10.EXE, nur im Scratchpad, nicht im Repository) bringt
+WING.DLL, WINGDIB.DRV und DVA.386 mit – die braucht es bei uns nicht:
+`gui/wing.c` ist ein eingebautes Modul WING (Ordinalzahlen 1001–1010 aus der
+Namenstabelle der WING.DLL), der Lader nimmt eingebaute Module vor einer
+DLL im Programmverzeichnis. Abgebildet wie bei Wine (nur nachgelesen):
+WinGDC = Speicher-DC, WinGBitmap = DIB-Abschnitt (CreateDIBSection),
+WinGBitBlt/WinGStretchBlt = BitBlt/StretchBlt, WinGRecommendDIBFormat 8 Bit
+oben zuerst. WinGCreateHalftonePalette baut die Halbtonpalette in der
+Anordnung von WinG (20 Systemfarben auf 0–9/246–255, Würfel 6×6×6 auf
+festen Plätzen, nachgelesen in HTTABLES.C des SDK) – HALFTONE rastert
+selbst gegen diese Nummern, mit unserer alten Halbtonpalette kamen falsche
+Farben heraus.
+
+Nötig waren dafür:
+- DIB-Abschnitte über 64 KB (Puffer in Fenstergröße): Kopf in einem eigenen
+  Segment, Bits als Kacheln wie GlobalAlloc (`g_huge`, Abstand 8), Zeilen
+  über die Kachelgrenze über einen fernen Zeilenpuffer (`ds_row`/`ds_rowput`).
+  SetDIBColorTable/GetDIBColorTable für Abschnitte (vorher Stummel).
+- Abgleich Bitmap ↔ Bits: WinG-Programme löschen den Puffer mit GDI und
+  schreiben dann selbst hinein. Vorher galt die Bitmap danach als neuer, die
+  Bits des Programms gingen verloren (schwarzes oder leeres Bild). Jetzt
+  merkt sich `ds_dst` beim ersten GDI-Zeichnen einen Abzug der Bits; `ds_out`
+  lässt Punkte stehen, die das Programm seitdem geändert hat. BitBlt aus
+  einem gezeichneten Abschnitt gleicht erst ab (Bitmap → Bits → Bitmap).
+- INT 31h für Win16-Programme (`dpmi31` in k16x.c: 0000–000C – Selektoren,
+  Basis/Grenze/Rechte, Alias, Deskriptor lesen/schreiben). DOGGIE (32-Bit-
+  Code aus FAST32 mit CMACRO32) schaltet sein Codesegment mit 000Bh/000Ch
+  auf 32 Bit: Kernel SEG_SETDESC erlaubt auf eigenem Codesegment nur das
+  D-Bit (acc Bit 14), alles andere muss gleich bleiben.
+- CreateDIBitmap/StretchDIBits: Bits über 64 KB als großer Zeiger
+  (`dib_rows`), DIB_PAL_COLORS über die in der DC gewählte Palette
+  (SelectPalette merkt sie sich jetzt in einer fernen Tabelle), GetObject
+  auf eine Palette liefert die Zahl der Einträge (TIMEWING/DibMapToPalette
+  verlor sonst alle Punkte).
+- Alt+Buchstabe auf einen Befehl der Menüleiste ohne Untermenü löst ihn wie
+  Windows sofort aus (TIMEWING „Time All“); MessageBox setzt Tabulatoren um.
+
+Geprüft in QEMU (8 MB, 16 Farben): CUBE dreht sich, DOGGIE zeigt den Hund,
+HALFTONE rastert COW2.BMP, TIMEWING misst alle vier Wege (StretchBlt 62/s,
+StretchDIBits 19/s, WinGStretchBlt 11/s); W16TEST 96 OK. PALANIM verlangt
+256 Farben (Palettenanimation) und meldet das im 16-Farben-Betrieb wie
+unter Windows. Offen: 256-Farben-Betrieb mit WinG, Tempo (jedes WinGBitBlt
+baut die Bitmap aus den Bits neu).

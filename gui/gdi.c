@@ -1948,6 +1948,8 @@ HDC dc_get(HWND h, int client, int paint)
     return HDCV(i);
 }
 
+void gdi_dcpal_drop(HDC h);
+static long dc_palrgb(HDC h, WORD k);
 void dc_release(HDC h)
 {
     struct dcs *d = dptr(h);
@@ -1960,6 +1962,7 @@ void dc_release(HDC h)
     if (d) {
         d->used = 0;
         dsv_drop((((WORD)h) & 0xFF) >> 2, 0);
+        gdi_dcpal_drop(h);
     }
 }
 
@@ -2331,9 +2334,18 @@ HFONT API CreateFont(short h, short w, short e, short o, short wt, BYTE it, BYTE
         fstrncpy((LPSTR)(l + 18), face, 32);
     return CreateFontIndirect((void FAR *)l);
 }
+short pal_count(WORD hp);
 short API GetObject(HGDIOBJ o, short n, void FAR *buf)
 {
-    struct gobj *g = optr(o);
+    struct gobj *g;
+    if (((o & 0xFF00u) == 0x5800u || o == GetStockObject(15)) && buf && n >= 2) {
+        short c = pal_count(o);
+        if (c < 0)
+            return 0;
+        *(WORD FAR *)buf = c;
+        return 2;
+    }
+    g = optr(o);
     if (!g || !buf)
         return 0;
     fmemset(buf, 0, n);
@@ -4524,6 +4536,7 @@ static WORD dib_unrle(const BYTE FAR *src, WORD w, WORD h, WORD bpp, WORD lp)
    dib_fill = alle. Streifen fuer Bitmaps ueber 64 KB (LoadBitmap) */
 static void dib_rows(struct bmp *b, WORD w, WORD h, WORD bpp, const BYTE FAR *map,
                      const BYTE FAR *bits, BYTE td, WORD r0, WORD nr);
+static BYTE __far dr_rb[4096];          /* Zeile ueber eine Kachelgrenze */
 static void dib_fill(struct bmp *b, WORD w, WORD h, WORD bpp, const BYTE FAR *map,
                      const BYTE FAR *bits, BYTE td)
 {
@@ -4534,7 +4547,15 @@ static void dib_rows(struct bmp *b, WORD w, WORD h, WORD bpp, const BYTE FAR *ma
 {
     WORD lp = (WORD)((((DWORD)w * bpp + 31) >> 5) << 2), x, y, p, r;
     for (r = r0; r < r0 + nr && r < h; r++) {
-        const BYTE FAR *row = bits + (DWORD)(r - r0) * lp;
+        /* grosser Zeiger (Bits ueber 64 KB: Kacheln im Abstand 8) */
+        DWORD l = (DWORD)OFFOF(bits) + mulw(r - r0, lp);
+        const BYTE FAR *row = MKFP(SELOF(bits) + (WORD)(l >> 16) * 8, (WORD)l);
+        if ((WORD)l + (DWORD)lp > 0x10000UL && lp <= sizeof dr_rb) {
+            WORD a = (WORD)(0x10000UL - (WORD)l);
+            fmemcpy(dr_rb, row, a);
+            fmemcpy(dr_rb + a, MKFP(SELOF(row) + 8, 0), lp - a);
+            row = dr_rb;
+        }
         y = td ? r : h - 1 - r;
         for (x = 0; x < w; x++) {
             BYTE c;
@@ -4841,7 +4862,6 @@ HBITMAP API CreateDIBitmap(HDC dc, const BYTE FAR *bih, DWORD init,
 {
     static BYTE map[256];
     WORD w, h, bpp, i;
-    (void)dc;
     if (!bih)
         return 0;
     gdi_dibhdr(bih, &w, &h, &bpp, map);
@@ -4851,7 +4871,8 @@ HBITMAP API CreateDIBitmap(HDC dc, const BYTE FAR *bih, DWORD init,
     if (use == 1)                                   /* DIB_PAL_COLORS */
         for (i = 0; i < 256; i++) {
             WORD k = *(const WORD FAR *)(bi + *(const WORD FAR *)bi + i * 2);
-            map[i] = (BYTE)(b8 ? k : k & 15);
+            long c = dc_palrgb(dc, k);              /* Palette der DC    */
+            map[i] = c >= 0 ? rgb2c((DWORD)c) : (BYTE)(b8 ? k : k & 15);
             dm16for = 0;                            /* Nummern, kein RGB */
             if (bpp <= 8 && i + 1 >= (1u << bpp)) break;
         }
@@ -5000,6 +5021,16 @@ WORD API GetPaletteEntries(WORD hp, WORD start, WORD n, void FAR *out)
     fmemcpy(out, MKFP(pal_sel[i], 4 + start * 4), n * 4);
     return n;
 }
+/* GetObject auf eine Palette: Zahl der Eintraege (-1 = keine Palette) */
+short pal_count(WORD hp)
+{
+    WORD i = (hp - 0x5800u) >> 2;
+    if (hp == GetStockObject(15))
+        return 20;
+    if (i >= NPAL || !pal_sel[i])
+        return -1;
+    return *(WORD FAR *)MKFP(pal_sel[i], 2);
+}
 /* aus DeleteObject: Paletten gehoeren nicht zu den GDI-Objekten */
 int pal_delete(WORD hp)
 {
@@ -5010,10 +5041,49 @@ int pal_delete(WORD hp)
     pal_sel[i] = 0;
     return 1;
 }
+/* gewaehlte Palette je DC (fern: DGROUP ist voll) - nur fuer
+   DIB_PAL_COLORS (StretchDIBits/CreateDIBitmap, WinG TIMEWING) */
+#define NDCP 16
+static struct { HDC dc; WORD hp; } __far dcp[NDCP];
 WORD API SelectPalette(HDC h, WORD hp, BOOL bg)
 {
-    (void)h; (void)hp; (void)bg;
-    return GetStockObject(15);
+    WORD i, f = NDCP, o = GetStockObject(15);
+    (void)bg;
+    for (i = 0; i < NDCP; i++) {
+        if (dcp[i].dc == h) {
+            o = dcp[i].hp;
+            dcp[i].hp = hp;
+            return o;
+        }
+        if (!dcp[i].dc && f == NDCP)
+            f = i;
+    }
+    if (f == NDCP)                              /* voll: aeltesten nehmen */
+        f = 0;
+    dcp[f].dc = h;
+    dcp[f].hp = hp;
+    return o;
+}
+/* Farbe des Paletteneintrags k der in DC h gewaehlten Palette, oder -1 */
+static long dc_palrgb(HDC h, WORD k)
+{
+    WORD i, j;
+    for (i = 0; i < NDCP && dcp[i].dc != h; i++)
+        ;
+    if (i == NDCP)
+        return -1;
+    j = (dcp[i].hp - 0x5800u) >> 2;
+    if ((dcp[i].hp & 0xFF00u) != 0x5800u || j >= NPAL || !pal_sel[j] ||
+        k >= *(WORD FAR *)MKFP(pal_sel[j], 2))
+        return -1;
+    return *(DWORD FAR *)MKFP(pal_sel[j], 4 + k * 4) & 0xFFFFFFUL;
+}
+void gdi_dcpal_drop(HDC h)
+{
+    WORD i;
+    for (i = 0; i < NDCP; i++)
+        if (dcp[i].dc == h)
+            dcp[i].dc = 0;
 }
 WORD API RealizePalette(HDC h) { (void)h; return 0; }
 

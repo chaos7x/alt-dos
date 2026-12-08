@@ -542,6 +542,11 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   StartDoc/StartPage/EndPage/EndDoc/AbortDoc/SetAbortProc/ResetDC, PrintDlg mit
   den Dialogen „Drucken“ und „Druckereinrichtung“, ExtDeviceMode/
   DeviceCapabilities im eingebauten Modul ATPCL
+- Win16: WinG 1.0 als eingebautes Modul WING (WinGCreateDC/-Bitmap/-BitBlt/
+  -StretchBlt, Farbtabellen, Halbtonpalette in der Anordnung von WinG) auf
+  DIB-Abschnitten, auch über 64 KB; dazu INT 31h (DPMI-Selektoren) für
+  Win16-Programme und 32-Bit-Codesegmente. Die Beispiele des WinG-SDK CUBE,
+  DOGGIE, HALFTONE und TIMEWING laufen
 - Win16-Registeraufrufe: keybd_event/mouse_event (Eingaben einspeisen),
   SwitchStackTo/SwitchStackBack, HandleParamError, NetBIOSCall
 - Win16-GDI: GetDCState/SetDCState, CreateDIBSection (DIB-Abschnitte bis

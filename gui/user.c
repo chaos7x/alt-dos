@@ -4223,6 +4223,14 @@ static LPCSTR mb_wrap(LPCSTR t)
     o = (char FAR *)MKFP(mb_sel, 0);
     for (; *t && i < MB_TXTN - 1; t++) {
         char c = *t;
+        if (c == '\t') {               /* wie Windows: bis Spalte 8n  */
+            do {
+                o[i++] = ' ';
+                col++;
+            } while ((col & 7) && i < MB_TXTN - 1);
+            sp = i - 1;
+            continue;
+        }
         o[i] = c;
         if (c == '\n') {
             col = 0;
