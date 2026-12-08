@@ -2520,5 +2520,30 @@ die Grenze jeder Kachel eines großen Blocks (SEG_HUGE) bis zum Blockende
 FFFFh (LSL mit 16 Bit gäbe nur das untere Wort), DosFreeSeg zählt solche
 Kacheln mit 16 Seiten, SEG_GETDESC und GetSelectorLimit melden die volle
 Grenze. Danach DOGGIE in 86Box richtig, QEMU wie vorher, W16TEST 97 OK.
-Offen: Palettenverwaltung (PALANIM), Tempo (jedes WinGBitBlt baut die
-Bitmap aus den Bits neu).
+Offen: Tempo (jedes WinGBitBlt baut die Bitmap aus den Bits neu).
+
+### Palettenverwaltung (256 Farben)
+
+Wunsch des Nutzers (08.12.2026, „Das und mehr Farben“): `gui/pal.c`
+(Modell large wie g16x.c, nichts in DGROUP) – Systempalette wie der
+Palettenmanager von Windows 3.x. Fest bleiben 0–15 (Grundfarben, Nummern
+im Code) und 255 (Weiß); RealizePalette im Vordergrund gibt die Plätze
+16–254 an die Palette (PC_RESERVED/PC_NOCOLLAPSE immer eigener Platz,
+sonst zuerst eine gleiche Farbe), PC_EXPLICIT nimmt die Nummer, ist alles
+voll, die nächste belegte Farbe; mit `SetSystemPaletteUse(SYSPAL_NOSTATIC)`
+1–254. Hintergrund (SelectPalette mit bg) bildet nur ab. Geänderte Plätze
+gehen per VioSetPal in den DAC (`gdi_dac`, verwirft auch den Farbspeicher
+von rgb2c), dann WM_PALETTECHANGED an die obersten Fenster; beim Aktivieren
+bekommt das Fenster WM_QUERYNEWPALETTE. AnimatePalette ändert nur
+PC_RESERVED-Einträge und schreibt sie sofort in den DAC. Farben: mit
+realisierter Palette sucht rgb2c in der Systempalette (gleiche Farbe auch
+auf reservierten Plätzen – WinG setzt die DIB-Farben auf die animierten –,
+nächste ohne reservierte), PALETTEINDEX(k) nimmt den Platz von Eintrag k
+der Palette des DC (`pal_cur`, gesetzt in tgt). Wird die realisierte
+Palette gelöscht oder endet ihr Task, gilt wieder die feste Palette
+(SYSPAL_STATIC, alles neu gezeichnet). GetDeviceCaps meldet RC_PALETTE,
+SIZEPALETTE 256, NUMRESERVED 20, COLORRES 18 und wie Windows NUMCOLORS 20
+(PALANIM baut daraus seine Identitätspalette – mit 256 hatte kein Eintrag
+PC_RESERVED); GetSystemPaletteEntries liefert die echte Systempalette.
+Geprüft in QEMU (256 Farben): PALANIM animiert (Animation > Palette),
+CUBE, DOGGIE, HALFTONE, TIMEWING wie vorher.

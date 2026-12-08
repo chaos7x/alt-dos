@@ -122,7 +122,12 @@ const BYTE a2o[128] = {
 /* Farbe einer Palettennummer (256 Farben: Aufbau siehe oben) */
 static BYTE lv6(WORD k) { return (BYTE)(k * 51); }
 static BYTE lvg(WORD k) { return (BYTE)((k + 1) * 255 / 24); }
+/* Grundpalette; mit realisierter Palette (pal.c) gilt die Systempalette */
 DWORD pal_rgb(BYTE i)
+{
+    return pal_live ? sysp[i] : pal_def(i);
+}
+DWORD pal_def(BYTE i)
 {
     BYTE v;
     if (i < 16)
@@ -161,11 +166,29 @@ BYTE rgb2c(DWORD rgb)
     }
     return rc_val[h];
 }
+/* Systempalette geaendert (pal.c): Farbspeicher verwerfen, DAC laden */
+static BYTE dacb[256 * 3];
+void gdi_dac(WORD f, WORD n)
+{
+    WORD i;
+    for (i = 0; i < 32; i++)
+        rc_ok[i] = 0;
+    for (i = 0; i < n; i++) {
+        DWORD c = pal_rgb((BYTE)(f + i));
+        dacb[i * 3] = (BYTE)((c & 0xFF) >> 2);
+        dacb[i * 3 + 1] = (BYTE)(((c >> 8) & 0xFF) >> 2);
+        dacb[i * 3 + 2] = (BYTE)(((c >> 16) & 0xFF) >> 2);
+    }
+    if (n && b8 && !hc)
+        VioSetPal(f, n, dacb);
+}
 
 static BYTE rgb2c_calc(DWORD rgb)
 {
     int i, best = 0;
     long bd = 0x7FFFFFFFL;
+    if (b8 && pal_live)                 /* realisierte Palette (pal.c)  */
+        return pal_near(rgb);
     for (i = 0; i < 16; i++)            /* Grundfarbe genau: ohne die      */
         if (vga_rgb[i] == rgb)          /* 32-Bit-Multiplikationen         */
             return (BYTE)i;
@@ -212,7 +235,23 @@ static PIX to565(DWORD rgb)            /* bzw. 5-5-5 (f555)            */
     return (PIX)(((WORD)(rgb & 0xF8) << 8) | ((WORD)((rgb >> 8) & 0xFC) << 3) |
                  (WORD)((rgb >> 19) & 0x1F));
 }
-static PIX rp(DWORD rgb) { return hc ? to565(rgb) : rgb2c(rgb); }
+static long dc_palrgb(HDC h, WORD k);
+static int dc_palj(HDC h);
+/* PALETTEINDEX(k): Eintrag k der Palette des DC (pal_cur, tgt) - mit
+   realisierter Palette ihr Platz in der Systempalette */
+static PIX rp(DWORD rgb)
+{
+    if ((BYTE)(rgb >> 24) == 1) {
+        int j = dc_palj(pal_cur);
+        WORD s = j >= 0 && b8 && !hc ? pal_map((WORD)j, (WORD)rgb & 0xFF) : 0xFFFF;
+        long c;
+        if (s < 256)
+            return (PIX)s;
+        c = dc_palrgb(pal_cur, (WORD)rgb & 0xFF);
+        rgb = c >= 0 ? (DWORD)c : 0;
+    }
+    return hc ? to565(rgb) : rgb2c(rgb);
+}
 static DWORD px_rgb16(PIX c)
 {
     WORD r, g, b;
@@ -1841,6 +1880,7 @@ static void tgt(struct dcs *d)
 {
     struct bmp *b;
     short p;
+    pal_cur = HDCV(d - dcv);
     if (dsn && d->mem && d != blt_src)
         ds_dst(d->bmo);
     if (!d->mem || !(b = bptr(d->bmo))) {
@@ -2157,7 +2197,7 @@ static void bfill(struct dcs *d, short x0, short y0, short x1, short y1, DWORD r
     short i;
     RECT r;
     tgt(d);
-    if (tnp != 4 || hc || b8 || (k = dpick(rgb & 0xFFFFFFUL, &a, &b)) == 0) {
+    if (tnp != 4 || hc || b8 || (BYTE)(rgb >> 24) == 1 || (k = dpick(rgb & 0xFFFFFFUL, &a, &b)) == 0) {
         cfill(d, x0, y0, x1, y1, rp(rgb), 0);
         return;
     }
@@ -2611,7 +2651,7 @@ short API GetDeviceCaps(HDC h, short i)
     case 6: return 156;
     case 12: return hc ? 16 : b8 ? 8 : 1;   /* BITSPIXEL */
     case 14: return b8 ? 1 : 4;         /* PLANES */
-    case 24: return hc ? -1 : b8 ? 256 : 16;    /* NUMCOLORS */
+    case 24: return hc ? -1 : b8 ? 20 : 16;     /* NUMCOLORS (256: die statischen) */
     case 88: case 90: return 96;        /* LOGPIXELSX/Y */
     case 0: return 0x030A;              /* DRIVERVERSION */
     case 2: return 1;                   /* TECHNOLOGY: Rasterbild */
@@ -2622,7 +2662,11 @@ short API GetDeviceCaps(HDC h, short i)
     case 32: return 0x0008;             /* POLYGONALCAPS: Rechteck */
     case 34: return 0x0004;             /* TEXTCAPS: Strich-genau */
     case 36: return 1;                  /* CLIPCAPS: Rechteck */
-    case 38: return 0x0001 | 0x0008 | 0x0080 | 0x0400;  /* RASTERCAPS */
+    case 38: return 0x0001 | 0x0008 | 0x0080 | 0x0400 | (b8 && !hc ? 0x0100 : 0);
+                                        /* RASTERCAPS (+ RC_PALETTE)    */
+    case 104: return b8 && !hc ? 256 : 0;   /* SIZEPALETTE */
+    case 106: return b8 && !hc ? 20 : 0;    /* NUMRESERVED */
+    case 108: return b8 && !hc ? 18 : 0;    /* COLORRES */
     case 40: case 42: return 36;        /* ASPECTX/Y (quadratische Punkte) */
     case 44: return 51;                 /* ASPECTXY */
     default: return 0;
@@ -3546,9 +3590,9 @@ static int gdi_setup(WORD want, WORD ww, WORD hh)
 {
     int p;
     WORD i, n;
-    static BYTE pal[256 * 3];
     static char tv[8];
     b8 = 0; hc = 0; bpx = 1; f555 = 0;
+    pal_clear();
     if (want == 16 && vesa_pick(ww, hh, 16)) {
         b8 = 1; hc = 1; bpx = 2;
         for (i = 0; i < 256; i++)       /* Nummern im Format der Karte  */
@@ -3592,12 +3636,12 @@ static int gdi_setup(WORD want, WORD ww, WORD hh)
     n = b8 ? 256 : 16;
     for (i = 0; i < n && !hc; i++) {
         DWORD c = pal_rgb((BYTE)i);
-        pal[i * 3] = (BYTE)((c & 0xFF) >> 2);
-        pal[i * 3 + 1] = (BYTE)(((c >> 8) & 0xFF) >> 2);
-        pal[i * 3 + 2] = (BYTE)(((c >> 16) & 0xFF) >> 2);
+        dacb[i * 3] = (BYTE)((c & 0xFF) >> 2);
+        dacb[i * 3 + 1] = (BYTE)(((c >> 8) & 0xFF) >> 2);
+        dacb[i * 3 + 2] = (BYTE)(((c >> 16) & 0xFF) >> 2);
     }
     if (!hc)
-        VioSetPal(0, n, pal);
+        VioSetPal(0, n, dacb);
     if (b8) {
         glogn(hc ? (f555 ? "Bildschirm: High Color 5-5-5, Breite (hex) " :
                     "Bildschirm: High Color, Breite (hex) ") :
@@ -4986,8 +5030,8 @@ BOOL API SetBitmapDimensionEx(HBITMAP b, short x, short y, SIZE FAR *s)
     return 1;
 }
 
-/* Paletten: das Bild hat 16 feste Farben - eine Palette merkt sich nur
-   ihre Eintraege (GetPaletteEntries), Auswaehlen/Realisieren ohne Wirkung */
+/* Paletten: eine Palette merkt sich ihre Eintraege; mit 256 Farben bildet
+   RealizePalette sie auf die Systempalette ab (pal.c), sonst ohne Wirkung */
 #define NPAL 8
 #define HPAL(i) ((WORD)(0x5800u + ((i) << 2)))
 static WORD pal_sel[NPAL];
@@ -5039,20 +5083,22 @@ int pal_delete(WORD hp)
         return 0;
     seg_del(pal_sel[i]);
     pal_sel[i] = 0;
+    if (pal_drop(i))                    /* war im Vordergrund realisiert */
+        user_palchg(0);
     return 1;
 }
 /* gewaehlte Palette je DC (fern: DGROUP ist voll) - nur fuer
    DIB_PAL_COLORS (StretchDIBits/CreateDIBitmap, WinG TIMEWING) */
 #define NDCP 16
-static struct { HDC dc; WORD hp; } __far dcp[NDCP];
+static struct { HDC dc; WORD hp; BYTE bg; } __far dcp[NDCP];
 WORD API SelectPalette(HDC h, WORD hp, BOOL bg)
 {
     WORD i, f = NDCP, o = GetStockObject(15);
-    (void)bg;
     for (i = 0; i < NDCP; i++) {
         if (dcp[i].dc == h) {
             o = dcp[i].hp;
             dcp[i].hp = hp;
+            dcp[i].bg = (BYTE)(bg != 0);
             return o;
         }
         if (!dcp[i].dc && f == NDCP)
@@ -5062,19 +5108,27 @@ WORD API SelectPalette(HDC h, WORD hp, BOOL bg)
         f = 0;
     dcp[f].dc = h;
     dcp[f].hp = hp;
+    dcp[f].bg = (BYTE)(bg != 0);
     return o;
 }
-/* Farbe des Paletteneintrags k der in DC h gewaehlten Palette, oder -1 */
-static long dc_palrgb(HDC h, WORD k)
+/* Nummer der in DC h gewaehlten eigenen Palette, oder -1 */
+static int dc_palj(HDC h)
 {
     WORD i, j;
     for (i = 0; i < NDCP && dcp[i].dc != h; i++)
         ;
-    if (i == NDCP)
+    if (i == NDCP || !h)
         return -1;
     j = (dcp[i].hp - 0x5800u) >> 2;
-    if ((dcp[i].hp & 0xFF00u) != 0x5800u || j >= NPAL || !pal_sel[j] ||
-        k >= *(WORD FAR *)MKFP(pal_sel[j], 2))
+    if ((dcp[i].hp & 0xFF00u) != 0x5800u || j >= NPAL || !pal_sel[j])
+        return -1;
+    return (int)j;
+}
+/* Farbe des Paletteneintrags k der in DC h gewaehlten Palette, oder -1 */
+static long dc_palrgb(HDC h, WORD k)
+{
+    int j = dc_palj(h);
+    if (j < 0 || k >= *(WORD FAR *)MKFP(pal_sel[j], 2))
         return -1;
     return *(DWORD FAR *)MKFP(pal_sel[j], 4 + k * 4) & 0xFFFFFFUL;
 }
@@ -5085,7 +5139,24 @@ void gdi_dcpal_drop(HDC h)
         if (dcp[i].dc == h)
             dcp[i].dc = 0;
 }
-WORD API RealizePalette(HDC h) { (void)h; return 0; }
+/* Vordergrund: Eintraege belegen freie Plaetze der Systempalette (Hardware-
+   DAC), Hintergrund (SelectPalette bg): naechste vorhandene Farbe. Danach
+   WM_PALETTECHANGED an die obersten Fenster (user_palchg) */
+WORD API RealizePalette(HDC h)
+{
+    int j = dc_palj(h);
+    WORD i, r;
+    struct dcs *d = dptr(h);
+    if (j < 0 || !b8 || hc || !d)
+        return 0;
+    for (i = 0; i < NDCP && dcp[i].dc != h; i++)
+        ;
+    r = pal_realize((WORD)j, (BYTE FAR *)MKFP(pal_sel[j], 4),
+                    *(WORD FAR *)MKFP(pal_sel[j], 2), dcp[i].bg);
+    if (r)
+        user_palchg(d->hwnd);
+    return r;
+}
 
 /* PowerPoint 4: Paletten aendern (im 16-Farben-Bild ohne Wirkung auf die
    Anzeige - nur die gemerkten Eintraege) */
@@ -5108,9 +5179,16 @@ WORD API SetPaletteEntries(WORD hp, WORD start, WORD n, const void FAR *in)
     fmemcpy(e + start * 4, in, n * 4);
     return n;
 }
+/* nur Eintraege mit PC_RESERVED; realisiert: sofort im DAC (pal.c) */
 void API AnimatePalette(WORD hp, WORD start, WORD n, const void FAR *in)
 {
-    SetPaletteEntries(hp, start, n, in);
+    WORD FAR *cnt;
+    BYTE FAR *e = pal_ent(hp, &cnt);
+    if (!e || start >= *cnt)
+        return;
+    if (n > *cnt - start)
+        n = *cnt - start;
+    pal_anim((hp - 0x5800u) >> 2, e, start, n, in, (BYTE)(b8 && !hc));
 }
 BOOL API ResizePalette(WORD hp, WORD n)
 {
@@ -5836,8 +5914,17 @@ WORD API GetOutlineTextMetrics(HDC h, WORD n, void FAR *p) { (void)h; (void)n; (
 DWORD API SetMapperFlags(HDC h, DWORD f) { (void)h; (void)f; return 0; }
 WORD API GetSystemPaletteEntries(HDC h, WORD start, WORD n, void FAR *out)
 {
+    BYTE FAR *o = out;
+    WORD i;
     (void)h;
-    return GetPaletteEntries(GetStockObject(15), start, n, out);
+    if (!b8 || hc)
+        return GetPaletteEntries(GetStockObject(15), start, n, out);
+    for (i = 0; i < n && start + i < 256; i++) {
+        DWORD c = pal_rgb((BYTE)(start + i));
+        o[i * 4] = (BYTE)c; o[i * 4 + 1] = (BYTE)(c >> 8);
+        o[i * 4 + 2] = (BYTE)(c >> 16); o[i * 4 + 3] = 0;
+    }
+    return i;
 }
 BOOL API GetCurrentPositionEx(HDC h, POINT FAR *p)
 {

@@ -3269,7 +3269,9 @@ unlesbare FAT 1), der Rest war schon gelöst oder passte nicht.
   Kacheln großer Blöcke mit Grenze bis zum Blockende wie Windows 3.1
   (DOGGIE #GP nur in 86Box), `sel_limit` 32 Bit; REGSRV startet bei Bedarf
   über regcli (Wunsch des Nutzers, nicht mehr RUN= in der CONFIG.SYS,
-  `docs/REGISTRY.md`); PALANIM braucht Palettenverwaltung (offen).
+  `docs/REGISTRY.md`); Palettenverwaltung für 256 Farben in `gui/pal.c`
+  (Wunsch des Nutzers, `docs/GUI-WIN16.md` „Palettenverwaltung“; PALANIM
+  läuft, NUMCOLORS jetzt 20 wie Windows).
 
 - **MSCDEX in der DOS-Box** erledigt (17.11.2026, für 6.1 abgestimmt;
   in QEMU mit einer genisoimage-CD und einem Testprogramm geprüft – nur

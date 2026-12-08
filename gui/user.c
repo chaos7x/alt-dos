@@ -984,6 +984,7 @@ static void activate(HWND h)
     }
     post_msg(h, 0x0086, 1, 0);
     post_msg(h, WM_ACTIVATE, 1, 0);
+    post_msg(h, 0x030F, 0, 0);          /* WM_QUERYNEWPALETTE */
     if (!focus || !wptr(focus) || top_of(wptr(focus)) != w) {
         if (focus && wptr(focus))       /* Eingabefeld: Marke weg         */
             post_msg(focus, WM_KILLFOCUS, h, 0);
@@ -2999,6 +3000,22 @@ short API DrawText(HDC dc, LPCSTR s, short n, LPRECT r, WORD fmt)
 }
 
 DWORD API GetSysColor(short i) { return GetSysColor_c(i); }
+
+/* Systempalette geaendert (pal.c): WM_PALETTECHANGED (0311h) an die
+   obersten Fenster, wParam = Verursacher; 0 = feste Palette zurueck, dann
+   alles neu zeichnen */
+void user_palchg(HWND h)
+{
+    short i;
+    RECT all;
+    for (i = 0; i < NWND; i++)
+        if (ww[i].used && !(ww[i].style & WS_CHILD))
+            post_msg(HW(i), 0x0311, h, 0);
+    if (!h) {
+        rset(&all, 0, 0, SCR_W, SCR_H);
+        expose(&all);
+    }
+}
 
 /* Systemsteuerung (Farben, Maus): Farben setzen, alles neu zeichnen und
    WM_SYSCOLORCHANGE an die obersten Fenster */

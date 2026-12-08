@@ -242,6 +242,21 @@ void  full_path(LPCSTR n, LPSTR out, WORD max);
 /* k16x.c: grosse Bloecke (GlobalAlloc ueber 64 KB), Zeitgeber von SYSTEM */
 WORD  g_huge(DWORD size);
 int   dpmi31(void FAR *rv);                       /* k16x.c: INT 31h */
+/* pal.c: Systempalette im 256-Farben-Betrieb (gdi.c ruft) */
+extern DWORD __far sysp[256];
+extern BYTE  __far pal_live;
+extern HDC   __far pal_cur;
+DWORD pal_def(BYTE i);                              /* gdi.c: feste Palette */
+void  gdi_dac(WORD f, WORD n);                      /* gdi.c: DAC laden    */
+void  pal_clear(void);
+BYTE  pal_near(DWORD rgb);
+WORD  pal_map(WORD j, WORD k);
+WORD  pal_realize(WORD j, BYTE FAR *e, WORD n, BYTE bg);
+void  pal_anim(WORD j, BYTE FAR *e, WORD start, WORD n, const BYTE FAR *q, BYTE dev);
+extern WORD __far sys_pal_use;                      /* pal.c: SetSystemPaletteUse */
+int   pal_drop(WORD j);
+void  pal_task_end(int t);
+void  user_palchg(HWND h);                          /* user.c */
 int   g_hfree(WORD h);
 DWORD g_hsize(WORD h);
 WORD  g_hrealloc(WORD h, DWORD size);

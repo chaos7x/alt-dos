@@ -135,6 +135,7 @@ void task_reap(int t)
     dde_task_end(t);                            /* DDEML: Instanzen weg */
     user_task_end(t);
     mm_task_end(t);
+    pal_task_end(t);                            /* Systempalette        */
     px_reap(t);
     if (wt[t].psp)
         seg_del(wt[t].psp);
