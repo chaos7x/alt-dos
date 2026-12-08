@@ -9,7 +9,9 @@ mkdir -p $B
 
 # Programme: 286-Befehle (-2), laufen so auch unter AT-DOS 5.x;
 # Kernel, Treiber, IFS: 386 (-3) ab AT-DOS 6.0
-CFLAGS="-q -ms -2 -s -zl -zls -zp1 -d0 -ox -wx -we"
+# Programme (6.6): 386-Code. Watcom setzt bei -3 kein __386__ - eigenes
+# Makro CPU386 fuer 32-Bit-Stellen; 5.x uebersetzt dieselbe Quelle mit -2.
+CFLAGS="-q -ms -3 -s -zl -zls -zp1 -d0 -ox -wx -we -DCPU386"
 KCFLAGS="-q -ms -3 -s -zl -zls -zp1 -d0 -ox -wx -we"
 LINK="option quiet format raw bin option offset=0 option nodefaultlibs \
       option map order clname CODE clname DATA clname BSS clname ICODE"
@@ -264,7 +266,7 @@ python3 tools/initcheck.py -q --roots kmain_,gdt_build_,preload_ --seg ITEXT $B/
 [ $(stat -c %s $B/kernel.bin) -le 458752 ] || { echo "FEHLER: ATDOS.SYS groesser als 448 KB"; exit 1; }
 
 echo "Anwendungen"
-nasm -f obj apps/crt0.asm -o $B/crt0.o
+nasm -f obj -DCPU386 apps/crt0.asm -o $B/crt0.o
 # Programme (FX-Version 2): Code und Daten getrennt, als DOS-EXE gelinkt
 # wie der Kernel (gruppenrelative Offsets), mkfx.py nimmt den Kopf ab
 ALINK="option quiet format dos option nodefaultlibs \
@@ -325,8 +327,8 @@ for t in cmd keyb a b c mem more find grep less chkdsk ufat ufat32 $UTILAPPS; do
 done
 
 echo "DOS-Stub mit FAPI-Uebersetzung (stub/)"
-nasm -f obj stub/scrt.asm -o $B/scrt.o
-wcc -q -ms -0 -s -zl -zls -zp1 -d0 -os -wx -we -fo=$B/fapidos.o stub/fapidos.c
+nasm -f obj -DCPU386 stub/scrt.asm -o $B/scrt.o
+wcc -q -ms -0 -s -zl -zls -zp1 -d0 -os -wx -we -DCPU386 -fo=$B/fapidos.o stub/fapidos.c
 wlink $LINK name $B/dstub.bin option map=$B/dstub.map \
       file $B/scrt.o file $B/fapidos.o 2>&1 | grep -v W1014 || true
 
@@ -408,7 +410,7 @@ wlink $LINK name $B/drv_vcga.bin option map=$B/drv_vcga.map \
 python3 tools/mkfx.py --driver $B/stub.bin $B/drv_vcga.bin $B/drv_vcga.map $B/drv_vcga.sys
 
 echo "Netzwerk"
-# 286-Befehle ($CFLAGS): NE2000.SYS und TCPIP.SYS sollen auch auf 5.x laufen
+# $CFLAGS wie Programme (main 386, 5.x 286): NE2000.SYS und TCPIP.SYS gibt es auch auf 5.x
 for t in tcpip ne2000; do
     S=net; [ $t = ne2000 ] && S=drivers
     wcc $CFLAGS -zu -fo=$B/net_$t.o $S/$t.c

@@ -2374,6 +2374,7 @@ static void do_break(void)
 static unsigned long slice_start;
 void __far mem_detail(struct fapi_meminfo __far *p);      /* k2misc.c (MEM) */
 void __far proc_mem(int t, struct fapi_proc3 __far *q);
+void __far sig_frame(int t, int save);
 void __far proc_fill(int t, struct fapi_proc __far *pi, int info2,
                      unsigned hdr, unsigned long now, unsigned long run);
 
@@ -3552,12 +3553,13 @@ static int pipe_write(int k, unsigned sel, unsigned off, unsigned len)
    Rahmen des laufenden FAPI-Aufrufs oben auf dem Kernelstack (start.asm,
    fapi_entry_): DI SI BP SP BX DX CX AX ES DS IP CS SP SS = 14 Worte. */
 #define FRAME(t) ((unsigned short *)(kstk_off + (KSTACK - 14) * 2))   /* nur current */
+/* darunter (6.6) PUSHAD/FS/GS: sig_frame (k2misc.c) sichert beides */
 
 static unsigned sig_deliver(unsigned r)
 {
     struct task *tk;
     unsigned short *fr;
-    unsigned sig, i;
+    unsigned sig;
 
     if (current < 0)
         return r;
@@ -3570,8 +3572,7 @@ static unsigned sig_deliver(unsigned r)
     sig = (sig & SIG_SHUTDOWN) ? SIG_SHUTDOWN : SIG_BREAK;
     tk->sig_pending &= (unsigned char)~sig;
     fr = FRAME(current);
-    for (i = 0; i < 14; i++)
-        TSIGSAVE(current)[i] = fr[i];
+    sig_frame(current, 1);
     TSIGSAVE(current)[14] = (unsigned short)r;
     tk->in_sig = 1;
     fr[10] = tk->sig_tramp;                     /* IP: Weiche            */
@@ -4914,12 +4915,9 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
 
     case FAPI_SIGRETURN: {
         struct task *tk = &task[current];
-        unsigned short *fr = FRAME(current);
-        unsigned i;
         if (!tk->in_sig)
             return FAPI_ERROR;
-        for (i = 0; i < 14; i++)
-            fr[i] = TSIGSAVE(current)[i];
+        sig_frame(current, 0);
         tk->in_sig = 0;
         return TSIGSAVE(current)[14];                /* Ergebnis des unterbrochenen Aufrufs */
     }

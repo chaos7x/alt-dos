@@ -81,20 +81,18 @@ Regeln auf `main` (6.0); für `5.x` gelten weiter die 5.0-Regeln (nur
   WBINVD, INVLPG). Code bleibt 16 Bit und segmentiert; 32-Bit-Register
   und -Portzugriffe (PCI CF8h/CFCh) sind erlaubt, 32-Bit-Code nur wo die
   CPU ihn erzwingt (V86-Eintritt/-Austritt), als kleine Stücke.
-- **Programme bleiben 286** (`-2`, `CFLAGS`, crt0 `cpu 286`): FAPI wie in
-  5.0, sie laufen unverändert auch unter 5.x.
-  **Ab 6.6 Programme 386** (Entscheidung des Nutzers, 01.12.2026: jeder
-  Zweig wird ohnehin für sich übersetzt; „ein ifdef ist ja nicht das
-  Schlimmste“; noch nicht umgesetzt, erst nach dem Test von 6.5): auf `main`
-  `CFLAGS` `-3` und crt0 `cpu 386`; `5.x` übersetzt dieselbe Quelle weiter
-  mit `-2`. Vorher: FAPI-Einsprung (`fapi_entry_`), Signalweg (sig_save/
-  DosSigReturn) und Stub erhalten die oberen Registerhälften und FS/GS des
-  Programms. Stub (stub/fapidos.c, heute `cpu_type() < 2` -> „braucht einen
-  80286“) prüft dann auf `< 3` („braucht einen 80386“). Danach gezielt
-  32-Bit-Code in den Rechenkernen (crypto.c, pki.c, ed25519.c, lzma*.c,
-  flate.c, sha512.c) unter `#ifdef` (Watcom setzt bei `-3` `__386__` nicht
-  – eigenes Makro aus build.sh, z. B. `-DCPU386`), 286-Fassung bleibt für
-  den Rückport. Bis dahin gilt die Regel oben.
+- **Programme sind 386-Code** (seit 08.12.2026, Entscheidung des Nutzers
+  vom 01.12.2026): `CFLAGS` `-3 -DCPU386`, crt0 und Stub mit `-DCPU386`
+  (`cpu 386`); `5.x` übersetzt dieselbe Quelle mit `-2` (ohne CPU386).
+  Code bleibt 16 Bit und segmentiert, FAPI wie in 5.0. `fapi_entry_`
+  legt unter den 14-Wort-Rahmen PUSHAD/FS/GS und stellt sie beim
+  Rücksprung her (FS/GS über `sanitize_sel`); Signale sichern beides
+  (`sig_frame` in k2misc.c, Ablage `TSIGSAVEX` bei TD_CS); der gebundene
+  Stub erhält sie ebenso und verlangt einen 386. GUI.EXE (`GCFLAGS`/
+  `GXFLAGS`) bleibt vorerst `-2`: sie ruft Win16-Code, der die oberen
+  Hälften nicht erhalten muss. Nächster Schritt: gezielt 32-Bit-Code in den
+  Rechenkernen (crypto.c, pki.c, ed25519.c, lzma*.c, flate.c, sha512.c)
+  unter `#ifdef CPU386`, die 286-Fassung bleibt für `5.x`.
 - `start.asm` prüft ganz am Anfang mit 8086-Befehlen auf einen 386
   (Flags-Bits 12–15) und hält sonst mit Meldung an.
 - Version: Titel/VER/MSD „AT-DOS 6.0“, `FAPI_VERSION` 0600h.
@@ -530,7 +528,8 @@ Was erledigt ist, steht mit Prüfung in den Dokumenten unter `docs/`
 - **6.6 auf `main`**: Zeichenschicht Stufe 2 (BitBlt/Rollen/Verschieben
   über die VGA-Latches, `docs/GUI-NATIV.md`); Win16 als eigener Prozess,
   GUI.EXE nur Server (`docs/GUI-NATIV.md` „Vorgemerkt für 6.6“);
-  Programme als 386-Code (Regel oben unter „Regeln auf `main`“).
+  Rechenkerne der Programme mit 32-Bit-Code unter `CPU386` (Programme
+  sind seit 08.12.2026 386-Code, Regel oben).
 - **GUI/Win16 offen**: GUI.EXE-DGROUP entlasten (Tabellen wie `ww[]`,
   DC-, Klassen-, Menütabellen in ferne Segmente); Dialogschrift breiter
   als bei Windows; PowerPoint „Unzureichende Systemressourcen“ bei leerer
@@ -635,7 +634,7 @@ Was zu einer späteren Version gehört, nicht vorziehen, sondern nachfragen.
 | Dokument | Inhalt |
 |---|---|
 | `docs/VERSIONEN.md` | Freigaben 5.x–6.5, Meilensteine, Plan 6.0, Setup-Disketten |
-| `docs/KERNEL.md` | Codesegmente, Zeitscheibe/präemptiv, Panik/PROCFS, RUN=, F8, 287 |
+| `docs/KERNEL.md` | Codesegmente, Zeitscheibe/präemptiv, Panik/PROCFS, RUN=, F8, 287, Programme als 386-Code |
 | `docs/SPEICHER.md` | Paging, Speicher bis 4 GB, Auslagerung, Programmbereich, 2-MB-Sparen |
 | `docs/SPEICHERKARTE.md` | Speicherkarte physisch/linear |
 | `docs/BIGLOCK.md` | Sperren, Kontext je Task, Phase 6, Lock-Abbau |

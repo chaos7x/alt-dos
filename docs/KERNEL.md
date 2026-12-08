@@ -229,3 +229,42 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   nur beim ersten Mal aus (IGNNE nach dem Schreiben auf F0h) – Eigenheit
   von QEMU, nicht des Kernels. Auf dem 286 dauern 300.000 Schritte
   einige Minuten.
+
+## Programme als 386-Code (6.6, 08.12.2026)
+
+Entscheidung des Nutzers (01.12.2026), umgesetzt nach der Freigabe von 6.5.
+Programme werden auf `main` mit `-3 -DCPU386` übersetzt, crt0 und der
+DOS-Stub mit `-DCPU386` (`cpu 386`); `5.x` übersetzt dieselbe Quelle mit
+`-2`.
+
+- `fapi_entry_` (start.asm): unter dem bisherigen Rahmen (14 Worte, FRAME)
+  liegen PUSHAD, FS, GS (18 Worte). Rücksprung: GS, FS, POPAD (obere
+  Hälften und alles andere wie beim Aufruf), dann POPA (untere Hälften aus
+  dem Rahmen – AX = Ergebnis, Signalweiche). FS/GS gehen wie ES/DS durch
+  `sanitize_sel`. Vorher gab der Kernel (selbst `-3`) die oberen Hälften
+  verändert zurück.
+- Signale: `sig_frame(t, save)` (k2misc.c – das erste Codesegment war
+  44 Byte zu voll) kopiert Rahmen und PUSHAD/FS/GS nach TSIGSAVE bzw.
+  `TSIGSAVEX` (Taskbereich TD_CS, 36 Byte) und zurück.
+- Stub (stub/scrt.asm `gate_entry_`): mit CPU386 PUSHAD/FS/GS am Anfang,
+  am Ende EAX im PUSHAD mit dem Ergebnis überschrieben, POPAD; ein Signal
+  lässt den Block unter seinem Rahmen stehen. fapidos.c verlangt einen
+  80386 („Dieses Programm braucht einen 80386 oder neuer.“).
+- GUI.EXE bleibt vorerst `-2` (ruft Win16-Code, der obere Hälften nicht
+  erhalten muss); ihre eigenen FX-Programme (PROGMAN usw.) sind 386-Code.
+
+Größen: die Programme werden etwas kleiner (CMD 46.698 -> 46.394 Byte,
+SMBCLI 54.674 -> 54.402), DGROUP von GUI.EXE unverändert FA00h.
+
+Geprüft mit einem Prüfprogramm (nur im Scratchpad: setzt die oberen
+Hälften von EAX–EBP und FS/GS, ruft 60–300-mal DosSleep, der Signal-
+Handler zerstört alle Register): alter Kernel meldet Fehler (EAX-Hochwort,
+nach jedem Signal alle Register), neuer keine, auch über vier Strg+C und
+gebunden in der DOS-Box. QEMU: 7ZA/7ZDEC, GZIP/GUNZIP + COMP, SHA256SUM,
+SORT/FIND-Pipe, gebundenes FIND in der Box, MEM /C in der Box, THRTEST,
+IPCTEST, CHKDSK, W16TEST 96 OK / 0 FEHLER, Strg+C an der Eingabezeile.
+86Box 386DX/40 4 MB (AHA-154x): Prüfprogramm direkt und gebunden in der
+Box, 7ZA/7ZDEC, GZIP + COMP, SHA256SUM, FIND in der Box, THRTEST, IPCTEST,
+MEM, CHKDSK. Bemerkt (alt wie neu): IPCTEST aus einem anderen Verzeichnis
+als `\DEMO` meldet „zweites Programm schreibt: FEHLER“ – der Test startet
+sich selbst ohne Pfad.

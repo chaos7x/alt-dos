@@ -487,10 +487,18 @@ kbc_wait:
 ; Die CPU hat bereits auf den Ring-0-Stack aus dem TSS gewechselt.
 ; Eingang: AX = Funktion, BX/CX = Argumente, DS = Daten des Aufrufers
 global fapi_entry_
+; Rahmen (kernel.c FRAME/FRAMEX): oben die 14 Worte DI SI BP SP BX DX CX AX
+; ES DS IP CS SP SS, darunter (6.6, Programme sind 386-Code) PUSHAD, FS, GS:
+; Kernel-C (-3) benutzt die oberen Registerhaelften und FS/GS, das Programm
+; bekommt sie unveraendert zurueck. POPAD stellt die oberen Haelften her,
+; das POPA danach die unteren (AX = Ergebnis, Signal-Weiche).
 fapi_entry_:
         push    ds
         push    es
         pusha
+        pushad
+        push    fs
+        push    gs
         mov     si, ds                  ; Selektor des Aufrufers merken
         mov     di, KDATA
         mov     ds, di
@@ -499,15 +507,24 @@ fapi_entry_:
         mov     dx, si
         call    fapi_dispatch_          ; (fn, usel, a1, a2) -> AX
         mov     bp, sp
-        mov     [bp+14], ax             ; Rueckgabewert in gesichertes AX
-        ; ES/DS des Aufrufers koennen auf ein gerade freigegebenes Segment
-        ; zeigen - dann beim Zurueckladen nicht abstuerzen, sondern nullen
-        mov     ax, [bp+16]
+        mov     [bp+36+14], ax          ; Rueckgabewert in gesichertes AX
+        ; ES/DS/FS/GS des Aufrufers koennen auf ein gerade freigegebenes
+        ; Segment zeigen - dann beim Zurueckladen nicht abstuerzen, nullen
+        mov     ax, [bp+36+16]
         call    sanitize_sel
-        mov     [bp+16], ax
-        mov     ax, [bp+18]
+        mov     [bp+36+16], ax
+        mov     ax, [bp+36+18]
         call    sanitize_sel
-        mov     [bp+18], ax
+        mov     [bp+36+18], ax
+        mov     ax, [bp]
+        call    sanitize_sel
+        mov     [bp], ax
+        mov     ax, [bp+2]
+        call    sanitize_sel
+        mov     [bp+2], ax
+        pop     gs
+        pop     fs
+        popad
         popa
         pop     es
         pop     ds

@@ -19,8 +19,9 @@ diese Linie weitergeführt worden wäre?
   virtuelle VGA und eine virtuelle Sound Blaster, darin laufen Spiele wie
   DOOM. Dazu kommen FAT32, VESA-Grafik, PCI-SCSI (NCR 53C8xx),
   IDE-Busmaster, APM und Speicher bis knapp 4 GB. Der Kernel bleibt dabei
-  bewusst 16 Bit und schlank; Programme bleiben 16 Bit und laufen auf
-  beiden Linien. 6.1 brachte Setup-Disketten, Auslagerung wie OS/2 1.x,
+  bewusst 16 Bit und schlank; Programme bleiben 16 Bit, dieselbe Quelle
+  übersetzt für beide Linien (ab 6.6 als 386-Code, auf der 286-Linie
+  weiter für den 286). 6.1 brachte Setup-Disketten, Auslagerung wie OS/2 1.x,
   Loop-Laufwerke und DoubleSpace/DriveSpace, 6.2 das Netzwerk (TCP/IP
   mit IPv6 und Firewall, WGET, FTP, TELNET, SNTP).
 
@@ -38,6 +39,11 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
 
 ## Was läuft
 
+- Programme als 386-Code (6.6): FAPI-Programme werden auf `main` für den
+  386 übersetzt (16 Bit, segmentiert); der Kernel erhält beim FAPI-Aufruf
+  und bei Signalen die oberen Registerhälften und FS/GS, gebundene
+  Programme verlangen unter MS-DOS einen 80386. Die 286-Linie übersetzt
+  dieselbe Quelle weiter für den 286.
 - Standard-FAT12-Diskette: Der Kernel ist die Datei `ATDOS.SYS` (versteckt,
   System), die wie einst `IO.SYS` als erste Datei zusammenhängend liegt
 - Diskettentreiber im Kernel (Controller 765/82077, DMA-Kanal 2, IRQ 6) –

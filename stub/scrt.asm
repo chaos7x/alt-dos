@@ -59,6 +59,16 @@ run_app_:
 ; ---- Gate: call far aus dem Programm, AX = Funktion, BX/CX/DX ----------
 global gate_entry_
 gate_entry_:
+%ifdef CPU386
+; 6.6 (main): Programme sind 386-Code - obere Registerhaelften und FS/GS
+; wie im Kernel (fapi_entry_) erhalten; DOS/BIOS duerfen sie veraendern.
+; Liegt unter dem Rahmen, ein Signal (.sig) laesst ihn stehen.
+cpu 386
+        pushad
+        push    fs
+        push    gs
+cpu 8086
+%endif
         push    bp
         push    si
         push    di
@@ -107,6 +117,15 @@ gate_entry_:
         pop     di
         pop     si
         pop     bp
+%ifdef CPU386
+cpu 386
+        pop     gs
+        pop     fs
+        mov     bp, sp
+        mov     [bp+28], ax             ; EAX im PUSHAD: unten das Ergebnis
+        popad                           ; (BP und die anderen wie zuvor)
+cpu 8086
+%endif
         retf
 ; wie der Kernel (sig_deliver): Rahmen und Ergebnis merken, in die Weiche
 ; des Programms springen (AX = Signal); DosSigReturn kehrt nach .out zurueck

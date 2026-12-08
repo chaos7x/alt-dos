@@ -168,6 +168,25 @@ void __far rom_str(unsigned long lin, unsigned len, char __far *out, unsigned ma
 /* FAPI_PROC PROC_INFO/PROC_INFO2: Platz t beschreiben (aus kernel.c, das
    erste Codesegment war voll). hdr = Art | Merker << 8, run = Rechenzeit
    der laufenden Scheibe (nur beim aufrufenden Task) */
+/* Rahmen des laufenden FAPI-Aufrufs (start.asm fapi_entry_) fuer Signale
+   sichern (save 1) oder zurueckholen: oben 14 Worte, darunter 18 Worte
+   PUSHAD/FS/GS (6.6 - obere Registerhaelften der 386-Programme). Liegt
+   hier, weil das erste Codesegment voll ist. */
+extern unsigned kstk_off;
+void __far sig_frame(int t, int save)
+{
+    unsigned short *fr = (unsigned short *)(kstk_off + (KSTACK - 14 - 18) * 2);
+    unsigned short __far *a = TSIGSAVEX(t), __far *b = TSIGSAVE(t);
+    unsigned i;
+    for (i = 0; i < 32; i++) {
+        unsigned short __far *s = i < 18 ? a + i : b + (i - 18);
+        if (save)
+            *s = fr[i];
+        else
+            fr[i] = *s;
+    }
+}
+
 void __far proc_fill(int t, struct fapi_proc __far *pi, int info2,
                      unsigned hdr, unsigned long now, unsigned long run)
 {

@@ -1547,8 +1547,13 @@ void stub_main(void)
     unsigned cs = get_cs(), app, dseg, dinit, need;
     unsigned long total;
 
+#ifdef CPU386
+    if (cpu_type() < 3) {                       /* 6.6: Programme sind 386-Code */
+        out("Dieses Programm braucht einen 80386 oder neuer.\r\n");
+#else
     if (cpu_type() < 2) {
         out("Dieses Programm braucht einen 80286 oder neuer.\r\n");
+#endif
         rclr();
         r.ax = 0x4C01;
         dos();

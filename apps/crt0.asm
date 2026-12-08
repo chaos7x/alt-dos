@@ -15,7 +15,11 @@
 ; Uebersetzungsschicht ein - so laeuft dieselbe .EXE auf beiden (wie die
 ; Family API von OS/2 mit BIND).
 
-cpu 286
+%ifdef CPU386
+cpu 386                                 ; 6.6 (main): Programme sind 386-Code
+%else
+cpu 286                                 ; 5.x: dieselbe Quelle fuer den 286
+%endif
 
 segment _TEXT  public class=CODE align=1 use16
 segment BEGDATA public class=BEGDATA align=16 use16

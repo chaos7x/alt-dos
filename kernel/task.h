@@ -115,6 +115,7 @@ extern pg_t td_pg[NTASK];                       /* Taskbereich (0 = keiner) */
 extern unsigned char ntask;                     /* TASKS= (16..NTASK)       */
 /* seltene Felder im Taskbereich (TD_MISC) statt in struct task */
 #define TSIGSAVE(t) ((unsigned short __far *)MK_FP(TD_SEL(t), TD_MISC))   /* Rahmen + AX waehrend des Handlers */
+#define TSIGSAVEX(t) ((unsigned short __far *)MK_FP(TD_SEL(t), TD_CS))   /* PUSHAD/FS/GS des Rahmens (6.6, 36 Byte) */
 #define TCKEY(t)    (*(unsigned long __far *)MK_FP(TD_SEL(PR(t)), TD_MISC + 32))  /* gleiches Programm? */
 #define TCFSIZE(t)  (*(unsigned long __far *)MK_FP(TD_SEL(PR(t)), TD_MISC + 36))
 #define TBORN(t)    (*(unsigned long __far *)MK_FP(TD_SEL(t), TD_MISC + 40))  /* Startzeit in Takten */
