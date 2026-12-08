@@ -301,3 +301,22 @@ Adaptec-Platte über BASEDEV=AHA154X.SYS).
 ## Offene Punkte
 
 Keine – alle Fragen des Entwurfs sind entschieden (24.11.2026).
+
+## Verlauf aus CLAUDE.md
+
+Aus CLAUDE.md hierher verschoben (08.12.2026, Wunsch des Nutzers: CLAUDE.md
+nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
+
+- **F5-Notstart und `BASEDEV=`** (vorgemerkt vom Nutzer, 24.11.2026;
+  Stufe 1 gebaut 25.11.2026 – F5, BASEDEV=, Notstart in Kernel/CMD/Box,
+  `kernel/cfgboot.c`; Stufe 2 INT-13h-Rückfall gebaut 25.11.2026 –
+  `kernel/biosdisk.c` (DRV_BIOS, bios_rw sichert SCRATCH/SCRATCH2),
+  rm_int10 mit BIOS-PIC/PIT; geprüft QEMU + 86Box 386DX/40 (AHA-BIOS)): F5 beim Start lässt DEVICE=/IFS=/LOOP=/RUN=, die
+  Auslagerungsdatei und AUTOEXEC.CMD weg, startet CMD statt PROTSHELL und
+  Boxen mit den Vorgaben (ATDOSCM.SYS, ohne DOSBOX.INI). Treiber des
+  Startlaufwerks stehen in neuen `BASEDEV=`-Zeilen (wie OS/2), die auch
+  F5 lädt; fehlt das Startlaufwerk danach, Rückfall auf INT 13h über
+  einen Real-Mode-Ausflug (`DRV_BIOS`). Heute gibt es weder F5 noch einen
+  INT-13h-Rückfall zur Laufzeit. Auf 5.x nur F5 und BASEDEV=, ohne
+  INT-13h-Rückfall (Entscheidung des Nutzers, 24.11.2026: Rückweg nur
+  über CPU-Reset). Entwurf in `docs/NOTSTART.md`.

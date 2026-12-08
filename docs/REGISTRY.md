@@ -427,3 +427,24 @@ Vorgabe des Nutzers zu den offenen Fragen: „näher an NT orientieren“.
   Start und bei WM_WININICHANGE).
 - Name des Dienstes (`REGSRV.EXE`) und der Ablage (`\DOS\SYSTEM\CONFIG`)
   – Vorschlag, beides wählt der Nutzer.
+
+## Verlauf aus CLAUDE.md
+
+Aus CLAUDE.md hierher verschoben (08.12.2026, Wunsch des Nutzers: CLAUDE.md
+nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
+
+- **Registry als Systemdienst** (Frage des Nutzers, 04.12.2026; Stufe 1
+  erledigt 05.12.2026 – REGSRV, regcli, REG.EXE, GUI als Kunde, Stand in
+  `docs/REGISTRY.md` „Stand Stufe 1“; Test /tmp/claude-0/o43/xrun.sh; dabei
+  Kernel: Strg+Alt+Entf hing, wenn der laufende Task wartete – system_down
+  setzt ihn bereit + STI; Stufe 2 erledigt 05.12.2026 – WIN.INI-Zuordnung wie NT IniFileMapping, `gui/ini.c` `ini_map`, Registry gilt, WIN.INI mitgeführt, „Stand Stufe 2“; als Nächstes True Color):
+  `docs/REGISTRY.md` – Dienst `REGSRV.EXE` im Ring 3 über
+  `\PIPE\REGISTRY` wie wineserver, Protokoll nach den `Nt*Key`-Aufrufen
+  (damit ntdll von Wine/ReactOS in 7.0 direkt dranhängt; Unicode-Namen,
+  Zeit/Klasse/Verweise je Schlüssel, ohne feste Größe; Entscheidung des
+  Nutzers: nah an NT – UTF-16, FILETIME, Hives und Baum wie NT,
+  Sicherheitsbeschreibungen gespeichert, geprüft ab 7.0), Ablage je Hive
+  als Text im Format von Wine (sicher geschrieben; regf offen für 7.0), Kundenbibliothek mit
+  Win32-Namen, `REG.EXE`; CONFIG.SYS
+  bleibt fürs Starten; Einzeldateien (Netz, Firewall, Systemsteuerung)
+  Schritt für Schritt umstellen.

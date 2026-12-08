@@ -107,3 +107,19 @@ SET /P, CALL /Y, TITLE), 86Box 386DX/40 bzw. 486 (BEEP läuft – hörbar
 nicht geprüft, 86Box hier ohne Ton).
 Platz: CMD.EXE Code 36 KB, Daten 61 KB; Diskette 1 wurde dafür voll –
 DOMJOIN.EXE liegt jetzt auf Diskette 3.
+
+## Verlauf aus CLAUDE.md
+
+Aus CLAUDE.md hierher verschoben (08.12.2026, Wunsch des Nutzers: CLAUDE.md
+nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
+
+- **Befehle aus FreeCOM für CMD** – erledigt (25.11.2026, Auftrag „1, 9
+  und 7 machen“): PUSHD/POPD/DIRS, HISTORY, ALIAS, WHICH, CDD/`CD /D`,
+  BEEP (FAPI 61h `FAPI_BEEP`), TITLE (FAPI 62h `FAPI_SETTITLE`), COPY
+  /Y /-Y /V /A /B + COPYCMD, DEL /P /Q /S, SET /P /E /A, IF /I/DEFINED/
+  EQU…, FOR /D /R /L /F geschachtelt, CALL /Y, DATE/TIME /T, DIR /L; eigener
+  Code. Stand und Grenzen in `docs/CMD-FREECOM.md` „Stand“. Lehre: ein
+  Python-Skript, das beim Schreiben an einem Zeichen außerhalb Latin-1
+  scheitert, hinterlässt die Datei leer – erst kodieren, dann schreiben.
+  Diskette 1 war danach voll: DOMJOIN.EXE auf Diskette 3 (seit 08.12.2026
+  auf Diskette 4, Diskette 3 war voll).

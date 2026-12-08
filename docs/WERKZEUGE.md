@@ -1,0 +1,796 @@
+<!-- SPDX-License-Identifier: GPL-2.0-or-later -->
+# Werkzeuge und Befehlsinterpreter
+
+Aus CLAUDE.md hierher verschoben (08.12.2026, Wunsch des Nutzers: CLAUDE.md
+nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
+
+- Dateimanager `FM.EXE` (`apps/task_fm.c`, Wunsch des Nutzers „so etwas wie
+  der Norton Commander“ – eigener Entwurf, kein Nachbau; in QEMU geprüft):
+  Ansicht (Wunsch des Nutzers „so wie beim echten NC“): Fenster ab Zeile 0,
+  Pfad mittig im oberen Rahmen (aktiv: cyan hinterlegt), Spalten Name
+  (8.3 als „NAME     EXT“, lange Namen gekürzt mit »), Größe (ohne
+  Punkte, Verzeichnisse ►VERZ◄/►HOCH◄), Datum, Zeit mit gelben Köpfen und
+  ╤/│/┴-Strichen, Kurzanzeige unter ╟──╢, Befehlszeile R-2, Tastenleiste
+  (Ziffer weiß auf schwarz, Text schwarz auf cyan, 6 Zeichen).
+  Vollbild über VioGetBuf/VioShowBuf wie EDIT, zwei Fenster (`struct
+  panel`, je 350 Einträge + 8-KB-Namenspool, Shellsort, Verzeichnisse
+  zuerst, versteckte/System nicht gezeigt), Befehlszeile und Programme
+  über `COMSPEC /C` im Verzeichnis des aktiven Fensters (VioSetMode(0)
+  davor, danach VioSetMode(1), MouOpen neu, alles neu einlesen), CD in der
+  Befehlszeile wechselt das Fenster. Kopieren/Löschen von Bäumen über
+  `walk_tree` (`copy_visit`/`del_visit`), Verschieben auf demselben
+  Laufwerk per DosMove, sonst kopieren + löschen. Alt+F1/F2: der
+  Tastaturtreiber liefert Alt+F-Taste als normalen Scancode (nicht 68h/
+  69h wie das BIOS) -> `KbdShift()` prüfen. Zahlen ohne 32-Bit-Division
+  (`fmt_num` über Zehnerpotenzen).
+  Betrachter F3 (Wunsch des Nutzers: wie mcview, nur Verhalten nach-
+  gebaut): 32-KB-Fenster in einem DosAllocSeg-Segment, `vb(off)` lädt
+  nach. Lehre: DosRead liest nur ins eigene DS (der Puffer ist nur ein
+  Offset) – in fremde Segmente über einen DS-Puffer kopieren, sonst
+  überschreibt der Kernel Programmdaten. Text mit Umbruch (`vnext`/`vprev`,
+  CR LF nach genau 80 Zeichen ist kein Umbruch) oder waagerecht blättern,
+  Hex (16 Byte je Zeile), Suchen (Text ohne Groß/klein, Hex-Bytes) mit
+  Hervorhebung, Gehe zu Zeile/0x-Offset, Prozent ohne 32-Bit-Division.
+  Dialoge mit Mausknöpfen (`buttons`/`button_hit`; aktiver Knopf hervor-
+  gehoben, Tab/Pfeile wechseln, Enter drückt – `btn_key`, vom Nutzer
+  vermisst, 23.11.2026); `box()` hat einen
+  eigenen Puffer, weil der Text des Dialogs oft in `line` steht (Fehler
+  vom Nutzer gemeldet). Vom Nutzer in 86Box bestätigt: Kopieren und
+  Verschieben, CHKDSK danach ohne Fehler.
+  Abbrechen (Wunsch des Nutzers): `abort_check` (Esc oder Klick auf den
+  Knopf im Fortschrittsfenster, Rückfrage) zwischen Dateien und über den
+  neuen util-Rückruf `copy_abort` auch zwischen den 4-KB-Blöcken von
+  copy_file (gibt -8, das Ziel wird gelöscht); `op_abort` statt op_err,
+  Verschieben löscht die Quelle nur, wenn alles ankam. Vom Nutzer in 86Box
+  bestätigt: Abbruch mitten in NWIND.MDB (Access) – die halbe Datei ist
+  weg, vorher Kopiertes bleibt.
+
+- DISKCOMP, COMP, REPLACE, EXPAND (in QEMU geprüft): DISKCOMP wie
+  DISKCOPY (Quelle in 64-KB-Segmente, mehrere Durchgänge, ein Laufwerk
+  mit Wechsel; Seriennummer 27h–2Ah im Bootsektor wird übergangen), COMP
+  (Muster auf Datei 2 übertragen, `apply_pat` in `apps/namepat.h`, auch
+  FC – Platzhalter vom Nutzer beim DMA-Test vermisst; in QEMU geprüft:
+  Verzeichnis gegen Verzeichnis, `*.txt` -> `*.bak`, fehlende Datei
+  wird genannt), REPLACE (/S über
+  walk_tree im Ziel), EXPAND (SZDD: Kopf `SZDD 88 F0 27 33`, 'A', letztes
+  Zeichen, Größe; LZSS 4 KB, Fenster mit Leerzeichen, Start 4096-16;
+  getestet mit einer in Python gepackten Datei mit Rückverweisen; bei
+  mehreren Quellen erst zählen, dann prüfen, ob das Ziel ein Verzeichnis
+  ist). COMPRESS (Wunsch des Nutzers): eigener LZSS-Packer, Hash der
+  3-Byte-Anfänge mit Ketten (48 Schritte), Treffer höchstens so lang wie
+  der Abstand (sonst läse der Entpacker gerade Geschriebenes); /R ->
+  letztes Zeichen '_'; Größe wird am Ende per DosSeek in den Kopf
+  geschrieben. Geprüft: Hin und zurück mit EXPAND + COMP, und ein
+  unabhängiger Python-Entpacker liefert das Original.
+
+- CUT (Wunsch des Nutzers, „wie unter Linux“; in QEMU gegen GNU cut auf
+  dem Host verglichen): -c/-b/-f, -d, -s, --complement,
+  --output-delimiter=, Listen N/N-M/N-/-M; Zeilen bis 4 KB (länger wird
+  gekürzt), CR LF bleibt erhalten, ^Z beendet. Testfalle q.py: `|` ist
+  auf der deutschen Tastatur AltGr+< (`alt_r-less`).
+
+- HEAD, TAIL, WC, UNIQ, TR (Wunsch des Nutzers, GNU-Vorbild; in QEMU mit
+  den GNU-Werkzeugen auf dem Host verglichen – gleich bis auf CR LF und
+  die Spaltenbreite von WC): gemeinsamer gepufferter Ein-/Ausgabeteil
+  `apps/textin.h` (per `#include`, je 2 KB; `ti_num`/`ti_file` nur mit
+  `TI_NUM`/`TI_FILE`, sonst W202). TAIL liest durch einen 64-KB-Ring
+  (DosAllocSeg). Lehre bei `tail -f`: die Dateigröße steht je offenem
+  Handle (`struct ifs_file`), Angehängtes eines anderen Tasks sieht ein
+  offenes Handle nicht – TAIL öffnet daher alle 500 ms neu und springt
+  per DosSeek an die alte Stelle (wie `tail -F`).
+  CAT (Wunsch des Nutzers, 15.11.2026: `cat` eigenständig, weil es mehr
+  kann als TYPE; `apps/task_cat.c`, nur auf der Platte): -A -b -e -E -n -s
+  -t -T -u -v wie GNU, Dateien hintereinander, `-` = Standardeingabe,
+  Platzhalter selbst aufgelöst (DosFindEntry), ohne Schalter direkt
+  durchgereicht; CR LF ist Zeilenende (-E schreibt `$` vor das CR, -v
+  zeigt es nicht als ^M), Zeilennummern 6 Stellen + Tab ohne 32-Bit-
+  Division. In QEMU geprüft (-n, -A, -sb über zwei Dateien, `\t*.txt`,
+  Pipe, fehlende Datei).
+  STRINGS (Wunsch des Nutzers, 17.11.2026, „das Hacker-Tool“;
+  `apps/task_strings.c`, nur auf der Platte, gebunden + LFN): wie GNU
+  strings ohne Objektformat (immer ganze Datei, -a/-d ohne Wirkung), -n N
+  / -N / --bytes= (bis 1024), -t d|o|x / --radix= / -o (Stelle `%7`
+  + Leerzeichen, ohne 32-Bit-Division), -f, -w, -e s|S|l|b; Platzhalter,
+  `-` und Pipe. Wie GNU rückt ein ungültiges 16-Bit-Zeichen nur um ein
+  Byte weiter (zweites Byte zurückgelegt). In QEMU gegen GNU strings auf
+  dem Rechner verglichen (CMD.EXE, UTF-16 LE/BE, Zufallsdaten mit
+  ungerade versetzten UTF-16-Ketten, -w, -f mit Platzhalter, Pipe):
+  gleich bis auf CR LF.
+  MD5SUM/SHA1SUM, HEXDUMP/XXD (Vorschlag von mir als Hilfe beim Testen
+  in 86Box, vom Nutzer gewünscht, 17.11.2026; nur auf der Platte,
+  gebunden + LFN): `task_md5sum.c` (eigenes MD5 nach RFC 1321 und SHA-1
+  nach FIPS 180-1, 32-Bit-Addition/Rotation ohne Mul/Div; task_sha1sum.c
+  = mit SHA1), Ausgabe `Summe  Name` / `-b` ` *` / `--tag`, `-c` liest
+  alle drei Formen, GNU-Escape `\` vorn und `/` als Trenner (Listen von
+  Linux), --quiet/--status/-w/--ignore-missing, ERRORLEVEL 1.
+  `task_hexdump.c` (task_xxd.c = mit XXD): hexdump wie util-linux
+  (Vorgabe 16-Bit-Worte, -C/-b/-c/-d/-o/-x, -n/-s, '*' für gleiche
+  Zeilen außer -v, Schlussstelle; mehrere Dateien je für sich, nicht als
+  ein Strom wie util-linux), xxd wie vim (-a mit den Regeln von xxd: erste
+  Nullzeile, ab der dritten '*', die letzte bei genau zwei bzw. am
+  Dateiende; -b -c -e -g -i -l -o -p -s -u, Ausgabedatei; -r und -r -p:
+  vorhandene Ausgabedatei wird an den Stellen überschrieben, hinter dem
+  Ende mit Nullen aufgefüllt). textin.h: Ausgabe über `to_h` (Vorgabe
+  STDOUT). Zahlen 0x/0-oktal/k/m. Werte als eigenes Wort (`-s 5`) werden
+  im zweiten Durchgang übersprungen (`VALOPT`). In QEMU gegen md5sum/
+  sha1sum/hexdump/xxd des Rechners verglichen (42 Fälle: leere Datei,
+  300 KB Zufall, alle Formate, -s/-n/-l/-o, Pipe, -c mit OK/FEHLER/
+  fehlender Datei/kaputter Zeile, xxd -p | xxd -r -p und xxd -r über die
+  Hexansicht bytegleich, Patch gleich wie xxd -r): gleich bis auf CR LF.
+  Bemerkt: TYPE hängt ein Zeilenende an, wenn die Datei keins hat.
+  DMESG (Vorschlag von mir, damit Meldungen aus 86Box nicht verloren
+  gehen – Port E9h gibt es dort nicht; 17.11.2026; auch auf Diskette 1):
+  kernel.c `klog(sel, off, n)` schreibt in einen Ring von 8 KB
+  (`KLOG_SIZE`) hinter den SUBST/JOIN/dcwd-Pfaden im Segment `subst_sel`
+  (`KLOG_OFF`, kein eigener GDT-Platz; Prüfung per #error, dass er zu
+  NDCWD/DCWD_SZ passt), jede Zeile mit `[h:mm:ss] ` aus uptime_m/up60
+  (Leerzeilen ohne), LF -> CR LF. Gefüttert von vio_kputs (vio.c, über
+  Thunk kf_klog) – also allen Kernelmeldungen inkl. tmsg/Abbrüchen –,
+  DH_PUTS der Treiber und fault() für DOS-Boxen („DOS-Box abgebrochen:
+  …“, sonst nur im Vollbild). FAPI 5Ah `FAPI_KLOG` (mit Sperre). In QEMU
+  geprüft: Startzeilen ab der Titelzeile, Box mit `mov eax,cr0`,
+  `DMESG > D:\DM.TXT`, `-n 4`, Pipe. Kosten: 8 KB im Kernelsegment, 514
+  Byte Code im ersten Segment, 26 Byte DGROUP.
+  `\DOS\LINUX.MAC` (Wunsch des Nutzers, Linux-Admin): DOSKEY-Makros ll,
+  la, ls, l, .., pwd, cp, mv, rm, clear, diff, man, free, ps, kill, uname,
+  history, nano, vi, mc – nicht aktiv, AUTOEXEC.CMD nennt den Aufruf. In
+  QEMU geprüft (ll, ps, .., pwd, uname).
+
+- Packprogramme (Wunsch des Nutzers, 15.11.2026; abgestimmt: TAR,
+  gzip/Deflate, ZIP zuerst, danach nur Entpacken von 7z/LZMA, ZOO, ARJ;
+  bzip2 zurückgestellt; packende ARJ/7z-Fassungen laufen in der Box):
+  `apps/flate.c` – eigener Deflate-Kern nach RFC 1951 (kein zlib-/gzip-
+  Code; gzip ist GPLv3): inflate mit 9-Bit-Schnelltabelle + Bit-für-Bit-
+  Rückfall, 16-Bit-Bitpuffer, Fenster 32 KB in DGROUP (zugleich Ausgabe-
+  puffer); nach dem Strom werden ganze Bytes im Bitpuffer zurückgegeben
+  (`pb`, für gzip-Schluss/nächstes Glied). deflate: Hash-Ketten (15 Bit),
+  verzögerte Suche, Stufen 1–9 wie die bekannten Tabellen, dynamische/
+  feste/gespeicherte Blöcke nach Kosten, Huffman mit Längengrenze durch
+  Halbieren der Häufigkeiten; vier DosAllocSeg-Segmente (Fenster 64 KB,
+  Kopf, Kette, Symbole), Puffer des Packers im Fenster des Entpackers
+  (nie gleichzeitig) – sonst war DGROUP von GZIP bei 63 KB. Ziehen
+  (`deflate`, fl_read) oder Schieben (`deflate_begin/feed/end`, für TAR
+  -z). CRC-32 über Tabelle; Multiplikationen über `fl_mul` (sonst __U4M).
+  Auf dem Entwicklungsrechner gegen zlib geprüft (Text 119.448 Byte bei
+  Stufe 6, zlib 9: 118.983; Zufall, Nullen, leer, 1 Byte; zlib-Daten
+  entpackt; Schieben in Zufallsstücken bitgleich). `apps/arcutil.c`:
+  FAT <-> Unix-Zeit (Ortszeit, `au_mul16`/`au_div`), Prozent, Oktal.
+  Programme (build.sh `ARCAPPS`, gebunden + LFN, nur auf der Platte –
+  `HDDOS`): `GZIP`/`GUNZIP` (task_gunzip.c = task_gzip.c mit -DGUNZIP)
+  wie GNU gzip, `.gz`-Name lang, sonst 8.3-Rückfall wie gzip für DOS
+  (MIX.BIN -> MIX.BIZ); Quelle gelöscht außer -k/-c, Ziel bekommt ihr
+  Datum. `TAR` (ustar, Namen über 100: Vorsilbe oder GNU 'L', liest auch
+  pax 'x' path=; Lesen als Datenstrom `feed`, damit inflate direkt
+  hineinschreiben kann; gzip am Kopf erkannt, beim Anlegen an .tgz/.gz;
+  ".." in Namen übergangen; Links übergangen). `ZIP` (lokaler Kopf mit
+  Nullen, Daten, Kopf per DosSeek nachgetragen; Zentralverzeichnis in bis
+  zu 8 Segmenten; vorhandenes Archiv: Verzeichnis einlesen, ab seiner
+  Stelle weiterschreiben, gleicher Name ersetzt den Satz – alte Daten
+  bleiben als Lücke; DosNewSize schneidet ab). `UNZIP` (Ende des
+  Verzeichnisses rückwärts suchen, Methode 0/8, CRC, -d/-j/-o/-n,
+  Rückfrage J/N/A/K, UTF-8-Namen -> `_`). In QEMU geprüft: gzip -k/-9/
+  -l/-t/-c/Filter/mehrteilig (GNU gzip -t sauber), TAR cvf/tvf/czf/xzvf
+  (GNU tar liest sie; GNU-, ustar- und pax-Archive mit 120-Zeichen-
+  Pfaden, Leerzeichen, leerer Datei entpackt – über TAR zurück auf den
+  Entwicklungsrechner: diff gleich), ZIP -r + Ergänzen + Ersetzen (Info-
+  ZIP und Python: fehlerfrei), UNZIP -t/-l/-v/-d eines Python-Archivs.
+  Dabei behoben (util.c, CMD, GREP): Muster wurden am ersten Punkt
+  geteilt, Namen am letzten – `text.bin.gz` passte nie auf sich selbst.
+  Lehre: DosWrite nimmt höchstens 7FFFh Byte – größer in Stücken.
+  In der DOS-Box (gebundener Stub unter FreeDOS) geprüft: `gzip -k`
+  legt per 8.3-Rückfall MIX.BIZ an (GNU gzip entpackt es), `zip`, `unzip
+  -t`, `tar tzf` laufen; fsck nach allem sauber.
+  Entpacker ARJ/ZOO/LHA (abgestimmt: nur entpacken): `apps/lzh.c` –
+  eigener Kern, ein 64-KB-Ring (DosAllocSeg, 16-Bit-Stellen laufen von
+  selbst um), Bits MSB zuerst wie ar002: statischer Huffman (lh4–lh7,
+  ARJ 1–3 = np 17/pbit 5, ZOO lh5; kanonische Tabelle 12/8 Bit + Bit-für-
+  Bit-Rückfall), adaptiver Huffman lh1 wie LZHUF (Positionen: feste
+  Längen 3–8 der oberen 6 Bit), ARJ 4, LArc lzs/lz5 (absolute Ring-
+  stellen, Schreibstelle 17/18 vor dem Ringende, lz5-Vorbelegung wie
+  LArc 3.33), ZOO-LZW (9–13 Bit, LSB zuerst, 256 = CLEAR, 257 = Ende);
+  Vorbelegung mit Leerzeichen vor Stelle 0 (LHarc verweist darauf);
+  CRC-16 (A001h) und CRC-32. `apps/unarc.c` = Rahmen (Bedienung wie
+  UNZIP, dazu Befehlsbuchstabe e/x/l/v/t vorn und `Ziel\` wie UNARJ/LHA),
+  `task_unarj.c`/`task_unzoo.c`/`task_unlha.c` setzen nur PROG/DEFEXT –
+  alle drei erkennen alle Formate (ZOO-Kennung bei 20, sonst bis 256 KB
+  nach ARJ-Kopf mit gültiger CRC bzw. LHA-Kopf suchen: Selbstentpacker).
+  ARJ für UNIX (Host-OS 2/8) speichert Unix-Zeit statt DOS-Zeit. build.sh
+  `LZHAPPS` (lzh.o + arcutil.o, nicht flate.o – dessen 32-KB-Fenster
+  läge sonst in DGROUP). Geprüft: Kern auf dem Entwicklungsrechner (gcc,
+  `unsigned` -> 16 Bit per sed) gegen arj 3.10 (-m0..-m4), jlha (lh5–7,
+  Kopfstufen 0–2), die Testarchive von lhasa (LHarc 1.13 lh1, LArc 3.33
+  lz5 inkl. initial.lzs, Rohströme lh1/5/6/7/lzs/lz5 mit CRC-32) und
+  sample.zoo (LZW) aus Zoo 2.10; in QEMU alle entpackten Bäume gleich
+  (diff -r), Selbstentpacker sfx.exe, in der Box `unarj e a1 \x\box\`
+  und `unlha x`, CHKDSK sauber. Test-Archive nur im Scratchpad. Kein
+  zoo-Packer auf dem Rechner (Bau aus fremdem Quelltext nicht erlaubt) –
+  ZOO lh5 ungeprüft (gleicher Kern wie LHA lh5).
+  Vom Nutzer in 86Box bestätigt (15.11.2026): mit den FreeDOS-Packern
+  angelegte LHA-, ZOO-, ZIP- und ARJ-Archive (ARJ -m2 und -m4) entpackt,
+  das entpackte Programm lief danach.
+  Packer LHA/ARJ (Wunsch des Nutzers: packen auch, schwere Fälle auf dem
+  P3B-F): `apps/lzhenc.c` – Suche wie flate.c (Fenster 32 KB in 64 KB,
+  Hash-Ketten, verzögerte Suche, Stufen 1–9), Ausgabe im Format von
+  lzh.c (Block: 16 Bit Symbolzahl, Codelängenbaum mit Sonderstelle 3,
+  Literal/Länge-Baum NC 510, Abstandsbaum np/pbit; ein einziges Symbol =
+  Länge 0 wie ar002), kanonische MSB-Codes, Längen bis 16 durch Halbieren.
+  lh5 8 KB, lh6/lh7 32 KB (lh7 nur np 17), ARJ Abstand bis 26.112 (Ring
+  der Entpacker 26.624). `apps/lzpack.c` = Rahmen (task_lha.c/task_arj.c,
+  FMT_LHA/FMT_ARJ), bindet unarc.c mit `UNARC_LIB` ein (unarc_main für x/e/
+  l/v/t, Parser liefern `e_hstart`): Dateien sammeln wie ZIP (fernes
+  Verzeichnis `nf`, 4.096 Einträge, Namen in bis zu 3 Segmenten), Archiv
+  immer über NAME.$$$ neu – alte Einträge roh kopiert (e_hstart..apos),
+  ersetzt bei a/m, u/f nach Datum, d über Pfad oder bloßen Dateinamen;
+  Kopf erst mit Nullen, nach den Daten neu geschrieben; nicht kleiner ->
+  zurückspulen und speichern (lh0/m0), am Ende DosNewSize. LHA Kopfstufe
+  1 (Vorgabe, Verzeichnis 0x02 mit FFh, Attribut 0x40, Packgröße mit
+  Zusatzköpfen) oder 2 (Unix-Zeit, Größe mit Low-Byte 0 -> ein Füllbyte),
+  ARJ Hauptkopf neu (Datum auch bei +12 = geändert), Pfade mit '/' und
+  Flag 10h. Verzeichnisse und ARJ-Bezeichnungen werden nicht abgelegt.
+  Geprüft in QEMU, danach auf dem Rechner: lhasa t/v (lh5/6/7, Stufe 1/2,
+  lh0), arj t/l (m0/m1/m3, nach u/m/d), entpackte Bäume gleich, in der
+  Box (FreeCOM-Stapeldatei) LHA a/l und ARJ a.
+  ZOO (`apps/task_zoo.c`, FMT_ZOO in lzpack.c): Archivkopf 42 Byte wie
+  Zoo 2.10 (Start 42, -42, Version 2.0, Typ 1, Generationen 3), Einträge
+  Typ 2 (56 Byte + Namenslänge, Verzeichnislänge – beide mit Null –,
+  langer Name nur wenn der 8.3-Name nicht passt, Verzeichnis ohne '/', System 1, Zeitzone 127,
+  CRC-16 über den Eintrag mit 0 bei 54), Daten direkt hinter dem Eintrag,
+  `next` = Stelle danach, Ende = leerer Typ-2-Eintrag. Immer lh5 mit
+  Endmarke (`lze_end(1)`), nicht kleiner -> Methode 0. Alte Einträge:
+  `zoo_copy` schreibt den Kopf (hb, Länge `e_zhl` aus zoo_next) mit neuen
+  Stellen und neuer CRC, dahinter die Daten. Kein LZW-Packer. Geprüft
+  in QEMU: a -r (langer Name, Unterverzeichnis, Zufall, leere Datei), l/
+  t/x, d, u, Anhängen an sample.zoo (LZW bleibt lesbar), x in der Box;
+  auf dem Rechner ein Python-Prüfer (Kopf, Verkettung, Eintrags-CRC) und
+  lhasa t auf die in ein LZH umgesetzten lh5-Daten. Mit dem Zoo-
+  Original nicht geprüft (Bau aus fremdem Quelltext nicht erlaubt).
+  Vom Nutzer in 86Box bestätigt (15.11.2026): ein mit dem FreeDOS-zoo
+  angelegtes stunts.zoo entpackt, das Spiel startete und ließ sich
+  spielen. Gegenprobe vom Nutzer: FreeDOS-zoo listete unser Archiv
+  richtig, `zoo x` scheiterte aber an „STUNTS↑↑↑…“ – Zoo zählt Namens-
+  und Verzeichnislänge mit abschließender Null (zooadd2.c strlen + 1),
+  wir schrieben sie ohne. Jetzt mit Null (`zoo_mkhdr`); unarc liest
+  beides. Danach vom Nutzer bestätigt (15.11.2026): mit unserem ZOO a
+  gepacktes Archiv entpackt das FreeDOS-zoo fehlerfrei.
+  7ZDEC (`apps/task_7zdec.c` + `apps/lzma.c`, eigene Umsetzung nach
+  lzma-specification.txt/7zFormat.txt, gemeinfrei, nur gelesen): Bereichs-
+  decoder mit `mul16` (zwei 16x16-Multiplikationen statt __U4M), Wahr-
+  scheinlichkeiten in DGROUP (lc + lp <= 4, 28 KB), Wörterbuch = Ring aus
+  ganzen 64-KB-Segmenten (`lm_ring`, Stelle als Segment/Offset). Liegt
+  ein Rückgriff weiter zurück als der Ring, liest `lm_back` aus dem schon
+  Ausgegebenen: ist der Ordner größer als der Ring, geht sein LZ-Strom in
+  `7ZDEC$$.TMP` (Zielverzeichnis, DosOpenRW, Lesen per Seek und zurück),
+  danach Filter + Verteilung auf die Dateien; `.LZMA` nimmt die Ausgabe-
+  datei selbst. LZMA2: Stücke (ungepackt 1/2, LZMA 80h–FFh mit Reset-Art,
+  Eigenschaften), Bereichsdecoder je Stück neu, gelesene Bytes gegen die
+  Packgröße abgeglichen. BCJ x86 auf einem 4-KB-Puffer (Rest < 5 Byte
+  bleibt), Delta mit 256-Byte-Verlauf. 7z-Kopf bis 128 KB (2 Segmente;
+  gepackter Kopf = Ordner 0 in dieselben Segmente), Zahlen 32 Bit (sonst
+  Fehler), Tabellen in 3 Segmenten (Pack-/Teilströme, 1.920 Ordner zu
+  34 Byte, 2.730 Dateien), Ordner: 1 Coder oder Filter <- LZ (Bindepaar),
+  sonst „nicht unterstützt“ (BCJ2, PPMd, AES); nichts Gewähltes im Ordner
+  -> nicht entpackt. Namen UTF-16 -> ASCII/Latin-1 nach CP437, sonst `_`.
+  FILETIME -> FAT über `dv16` (div 32/16, zweimal) und Abzug 2:B6109100h.
+  Nicht in LZHAPPS (lzh.o brächte 16 KB BSS), eigene `lm_crc32`.
+  Geprüft: Kern auf dem Entwicklungsrechner gegen 7-Zip 23.01 und Python
+  lzma (gepackte Köpfe, LZMA2 inkl. ungepackter Stücke, Ring 64 KB mit
+  Rückgriffen über 300 KB); in QEMU def/mx9/LZMA/LZMA2 einzeln/Copy/Delta/
+  BCJ/4-MB-Wörterbuch über die Zwischendatei, 2-MB-Quellbaum mit -mx=9
+  (131 Dateien gleich), `.LZMA` (xz --format=lzma), BCJ2 sauber abgelehnt,
+  in der Box `command /c 7zdec x def.7z \x\box\`; CHKDSK sauber.
+  Vom Nutzer in 86Box bestätigt (15.11.2026): ein unter FreeDOS mit
+  dessen 7za gepacktes Archiv entpackt 7ZDEC unter AT-DOS; umgekehrt ein
+  mit 7ZA gepacktes Stunts mit dem 7za von FreeDOS entpackt, das Spiel
+  startet.
+  7ZA (`apps/task_7za.c` + `apps/lzmaenc.c`, eigener LZMA-Packer nach
+  lzma-specification.txt): Bereichscoder mit 32-Bit-`low` + Übertrag,
+  Grenze über mul16; Modell wie der Decoder (Zustände, Literal mit
+  Treffer-Byte, Längen, posSlot/Align, rep0–3, ShortRep). Wörterbuch
+  128 KB als Ring in 2 Segmenten, Hash-Köpfe 32 K × 32 Bit (2 Segmente),
+  Kette 16-Bit-Abstände (4 Segmente), Stufen 1–9 (Tiefe 4–512, verzögerte
+  Suche ab 4, 3-Byte-Treffer nur bis 32 KB Abstand). Archiv: Dateien
+  sammeln wie lzpack (3.640), ein fester Ordner (LZMA 030101, Eigen-
+  schaften 5D/128 KB; -mx=0 Copy), Kopf mit SubStreams-CRCs, EmptyStream/
+  EmptyFile, Namen UTF-16 (cp437u), MTime, Attribute; Startkopf zuletzt
+  per Seek. x/e/l/t startet 7ZDEC aus dem PATH. Geprüft: Kern auf dem
+  Entwicklungsrechner gegen Python lzma (Stufen 1/5/9, leer, 1 Byte,
+  Zufall, Nullen, 1 MB Quelltext: 241 KB, xz -9 204 KB); in QEMU Stufen
+  0/1/5/9 mit -r/Unterverzeichnis/leerer Datei, 7ZDEC l/t/x, 7-Zip 23.01
+  `t` „Everything is Ok“, Inhalte gleich. BCJ: `apps/bcj.c` (aus lzma.c
+  herausgelöst, `enc` 1 = packen, für 7ZDEC und 7ZA): Dateien mit Endung
+  EXE/DLL/DRV/SYS/OCX/CPL/SCR/VXD/386/OVL/BIN werden geöffnet, PE/LE/LX
+  bei e_lfanew oder ELF -> Flag 2, `ord[]` legt erst die übrigen, dann
+  diese ab; zweiter Ordner mit zwei Codern (BCJ 03030103 <- LZMA,
+  Bindepaar Eingang 0 <- Ausgang 1), am Stromende Rest wie der Entpacker
+  (umrechnen, was geht, alles ausgeben). 16-Bit-Programme bleiben im
+  ersten Ordner (BCJ kennt nur 32-Bit-Abstände). Geprüft in QEMU mit
+  einem ELF als LS.BIN: 7ZDEC t/x, 7-Zip `t` „Everything is Ok“, 7-Zip
+  zeigt „LZMA:17 BCJ“, Inhalt gleich. Offen: gepackter Kopf, Ergänzen. 7ZDEC nimmt die Zwischendatei nur noch, wenn der Ring kleiner
+  ist als das Wörterbuch (bzw. der Ordner) – Abstände sind nie größer.
+  Mit den großen LDTs: Ring bis 256 Segmente (`LM_NSEG`, 16 MB); reicht
+  der Speicher nicht für das ganze Wörterbuch, gibt lm_ring bis auf
+  `LM_NSMALL` (12) zurück und es geht über die Zwischendatei. 7ZA:
+  `lme_open(level)` – Ring wn = 2/8/16/32/64 Segmente (128 KB–4 MB),
+  Kette 2·wn Segmente, Kopf 64K Einträge (4 Segmente, 16-Bit-Hash), bei
+  Speichermangel halbiert; Eigenschaften = wn << 16. Gebundene DOS/4GW-
+  Programme (MZ, dann „BW“, LE-Kopf ohne Verweis bei e_lfanew – DOOM.EXE
+  bei 27ACCh): BCJ, wenn in den ersten 512 KB `LE`/`LX` + 6 Nullbytes
+  steht. In QEMU (32 MB): DOOM 1.9 mit -mx=9 (1.837.506 Byte, 7-Zip -mx=9
+  1.657.143 – keine Preisrechnung), 7ZDEC t/x, das entpackte DOOM läuft
+  `-timedemo demo1`; 7-Zip-Archiv mit 4-MB-Wörterbuch ohne Zwischendatei.
+  Bemerkt, erledigt (15.11.2026, in QEMU geprüft): `DIR /S` in CMD
+  (`dir_one` = Ausgabe eines Verzeichnisses, Kopf erst beim ersten
+  Treffer, Summe je Verzeichnis; Baumgang ohne Rekursion über einen
+  Stapel in einem DosAllocSeg-Segment – Pfade + Index je Ebene, bis 32
+  Ebenen –, am Ende „Anzahl angezeigter Dateien“, `/B /S` volle Pfade;
+  geprüft: `dir \dos\*.ini /s`, `dir /s /b c:\demo\*.mid`, `dir c:\ /s
+  /b` = alle 130 Einträge). Umleitung für DOS-Programme: ATBOX.SYS hat
+  neben EMMXXXX0 drei Zeichengeräte ATIN$/ATOUT$/ATERR$ (Kette in einer
+  Datei, Lesen/Schreiben über INT E0h 1Eh -> redir.c `redir_std` ->
+  FAPI READ/WRITE auf Handle 0/1/2 des Box-Tasks; Schreiben wartet bei
+  voller Pipe, 5 s ohne Fortschritt = Abbruch). BOXSHELL fragt vor jedem
+  Programm INT E0h 1Dh (`BOX_STDRED`: Bit i = Handle i nicht Konsole),
+  öffnet die Geräte, stellt sie roh (4401h Bit 5) und legt sie per 46h
+  auf 0–2, danach CON zurück (`std_on`/`std_off`; Lehre: DX = Dateiname
+  von 4B00h vorher sichern). Eine Box, deren Aufrufer ein Pipe-Teil im
+  Hintergrund ist (`task[from].bg`, CMD startet Pipe-Teile per EXEC_BG),
+  bekommt keinen Bildschirm (`v86_start(t, -1)`, B800 = Ersatzseite, kein
+  Zurückspielen) – sonst deckte das Vollbild der Box die Ausgabe des
+  Lesers (FIND) zu und stellte beim Ende den alten Inhalt her. Geprüft:
+  `command /c ver > v.txt`, MEM von FreeDOS `>`/`>>`/`| find`/`| more`,
+  `command /c dir c:\dos | find "MEM"`, eigenes UPCASE.COM mit `<` und
+  in der Mitte einer Pipe. Grenzen: FreeCOM interaktiv (`command <
+  datei`) liest die Tastatur über das BIOS, nicht die Datei; was ein
+  Programm über INT 10h/B800 schreibt, lässt sich nicht umleiten (wie
+  bei MS-DOS).
+
+- BACKUP/RESTORE (beauftragt vom Nutzer, 23.11.2026, Punkt 8;
+  `apps/task_backup.c`, `apps/task_restore.c`, Format `apps/bkfmt.h`,
+  Diskette 2/Platte): Format von MS-DOS 3.3–5.0, nachgelesen in MS-DOS 4.0
+  CMD/BACKUP/BACKUP.H (MIT, Code eigen) – je Datenträger `BACKUP.nnn`
+  (Daten hintereinander) und `CONTROL.nnn` (Kopf 139 Byte, je Verzeichnis
+  ein Block 70 Byte, je Dateiteil ein Kopf 34 Byte; Dateien über Disketten
+  geteilt, Teil 1/2/…, Bit 0 = letzter Teil); Disketten/Wechselplatten im
+  Stamm (Bezeichnung „BACKUP  nnn“, Dateien danach R), Festplatten in
+  `\BACKUP`. BACKUP: /S /M /A /F /D /T /L wie MS-DOS 5, Systemdateien im
+  Stamm und `EA DATA. SF` übergangen, Archivbit gelöscht, Rückfragen auf
+  Standardfehler (Umleitung `> DATEI` fängt sie nicht). Lange Namen:
+  `NAMES.nnn` je Datenträger („8.3-Pfad<Tab>langer Pfad“, Kopf
+  `ATDOS-NAMES 1 CP=nnn`), RESTORE von MS-DOS übergeht die Datei und
+  stellt 8.3 her. Den 8.3-Namen zu einem langen liefert FAPI FINDENTRY mit
+  `FIND_SNAME` (Bit 15 in CX, Puffer `struct fapi_dirent_s`; CD-Module
+  kennen ihn nicht – BACKUP bildet dann NAME~k). RESTORE: /S /P /B /A /E
+  /L /M /N /D, Pfad ist Filter wie bei MS-DOS (ohne Platzhalter gilt er
+  auch als Verzeichnis: `RESTORE A: C:\SPIELE` nach dem Löschen). Dabei
+  gefunden (Box): bei voller Platte schrieb der DEM den Teil, der noch
+  passte – MS-DOS legt erst alle Cluster an und schreibt sonst nichts
+  (DISK3.ASM ALLOCATE/WRTERR, CX = 0), BACKUP von MS-DOS zählt einen
+  Teil-Schreibvorgang nicht mit (CONTROL.nnn um den Rest zu kurz). Jetzt
+  setzt `d_rw` (dem.c) die Datei bei kurzem Schreiben auf die alte Größe
+  zurück und meldet 0. Geprüft: QEMU (Platte ↔ Platte mit langen Namen,
+  VFAT und EA als Ziel; zwei Disketten mit geteilter Datei; unser BACKUP
+  -> RESTORE von MS-DOS 5/6 in der Box und BACKUP von MS-DOS 5.00 in der
+  Box -> unser RESTORE, je Platte und zwei Disketten; /M /A /D /N, zwei
+  Fassungen: die spätere gewinnt; fsck sauber, alle Inhalte gleich),
+  86Box 386DX/40 mit AHA-154x (zwei Disketten mit geteilter Datei hin und
+  zurück, langer Name, fsck sauber). Testfalle: der 86Box-Monitor nimmt
+  `fddload` nur mit `run86t.sh` (Terminal) an – sonst schreibt man
+  Diskette 2 auf Diskette 1. QEMU-Tests mit Diskettenwechsel: QMP statt
+  Text-Monitor (dessen Echo hakt), Bildschirm per `pmemsave 0xb8000`
+  (/tmp/claude-0/bk/drv.py).
+
+- AT-Zeitplaner (beauftragt vom Nutzer, 23.11.2026, Punkt 6;
+  `apps/task_at.c`, Diskette 1): Bedienung wie AT von NT (`AT`, `AT n`,
+  `AT n /DELETE`, `AT /DELETE [/YES]`, `AT Zeit [/INTERACTIVE]
+  [/EVERY:Tage | /NEXT:Tage] "Befehl"`; Wochentage deutsch und englisch,
+  Monatstage 1–31, Zeit auch mit AM/PM, Ausgabe im Format von COUNTRY=).
+  Liste `\DOS\SYSTEM\AT.LST` (Textzeilen: Kennung, Art, Merker, Masken,
+  Minute, nächster Tag als Tage seit 1.1.1980, Befehl), Dienst `AT
+  /SERVICE` ohne Konsole (`RUN=AT.EXE /SERVICE` in der mitgelieferten
+  CONFIG.SYS, endet ohne Aufträge sofort; AT startet ihn beim Anlegen per
+  EXEC_DETACH, läuft-Merker AT.LCK wie PRINT), schläft bis zur nächsten
+  Minute, startet `COMSPEC /C Befehl` losgelöst bzw. /INTERACTIVE per
+  EXEC_ASYNC in eigener Sitzung, im Stamm des Startlaufwerks; verpasste
+  Zeiten bis 60 min nachgeholt; /NEXT streicht den getroffenen Tag;
+  Protokoll AT.LOG (ab 16 KB neu). Lehre: der per EXEC_DETACH gestartete
+  Dienst erbt die Standard-Handles – `AT … > DATEI` hielt die Datei offen,
+  das nächste `AT … >> DATEI` scheiterte (Umleitung „wird benutzt“), daher
+  legt AT vor dem Start seine Handles auf NUL. Dabei gefunden (alter
+  Kernelfehler): starteten drei Aufträge in derselben Minute, verlor der
+  erste seinen ersten Schreibvorgang (Datei mit Größe 0). `of_release`
+  setzte `refs` auf 0, bevor `ifs_close` fertig war – das wartet auf die
+  Laufwerkssperre, in der Zeit vergab `of_alloc` denselben Eintrag an den
+  nächsten Task, und das Schließen traf dessen Datei. Jetzt bleibt refs 1
+  bis zum Ende des Schließens. Gefunden mit einer Spur über Port E9h
+  (Handle -> Eintrag je DosWrite/DosDup2). In QEMU geprüft (Uhr per
+  `-rtc base`, Test /tmp/claude-0/at/run.sh; Gegenprobe Pipe, XCOPY +
+  COMP, Box, fsck sauber).
+
+- PS/KILL/PSTREE/TOP (Wunsch des Nutzers, 23.11.2026; gemeinsamer Teil
+  `apps/proc.h`, Teile per PR_*-Makros wegen W202): Kernel zählt in
+  `sched_in` die Scheibe des abgebenden Tasks (`task.cpu`, ab dem ersten
+  gesetzten `slice_start`), `task.born` in task_create; FAPI_PROC
+  `PROC_INFO2` (struct fapi_proc2: cpu, age, now) füllt `proc_fill`
+  (k2misc.c – das erste Codesegment war 155 Byte zu voll, danach 65.447).
+  LINUX.MAC ohne ps/kill-Makros (sie verdeckten die Programme). Setup-
+  Diskette 3 (HDDOS3). Geprüft in QEMU.
+
+- DIFF/PATCH (Wunsch des Nutzers, 23.11.2026): `apps/lines.h` (Datei in
+  bis zu 4 DosAllocSeg-Segmenten, Zeilenanfänge u32 in einem Segment,
+  16.000 Zeilen), DIFF mit Zeilenklassen (Hash + Vergleich) und Myers mit
+  mittlerer Schlange (`diag`/`compareseq` wie GNU diff, eigene Umsetzung,
+  auf dem Rechner gegen eine C-Kopie geprüft), Änderungsmerker je Zeile,
+  daraus normale und vereinheitlichte Ausgabe. PATCH Abschnitt für
+  Abschnitt in eine Zwischendatei (PATCH$$$.TMP), Versatzsuche ohne
+  Unschärfe. Lehren: `(unsigned)(0x10000UL - 0)` ist 0 (Endlosschleife
+  beim Laden); die zurückgelegte Patchzeile darf nicht im selben Puffer
+  wie die Dateizeilen stehen. Geprüft in QEMU gegen GNU diff/patch.
+
+- Kleinwerkzeuge (Wunsch des Nutzers, 23.11.2026; Setup-Diskette 3):
+  WHERE, DU, DF, TOUCH, TEE, XARGS (über COMSPEC /C), SEQ, SLEEP, TIMEOUT,
+  UPTIME (Last über PROC_INFO2), FREE, UNAME (build/version.h), BASE64,
+  SHA256SUM (task_md5sum.c mit `SHA256`, sha256 aus crypto.o), SED (Regex
+  als Backtracking über eigenen Code: R_CHAR/ANY/CLASS/SPLIT/SAVE/BREF,
+  `insert` verschiebt Sprungziele; BTMAX 2200), HEXEDIT. LINUX.MAC ohne
+  free/uname-Makros, neu `which=WHERE $*`. Nicht gebaut: LOGGER (kein
+  FAPI zum Schreiben ins DMESG – erstes Codesegment hat 77 Byte frei),
+  LOCATE (WHERE /R deckt es ab). Geprüft in QEMU (Test /tmp/claude-0/kw).
+
+- Strg+C an der Eingabezeile (Wunsch des Nutzers, 21.11.2026, wie
+  COMMAND.COM): `read_line` setzt außerhalb von Stapeldateien den
+  SIG_BREAK-Handler (`on_break`), KbdCharIn kehrt beim Signal mit 0 zurück,
+  die Zeile wird mit `^C` verworfen; beim Verlassen Handler wieder weg (ein
+  laufendes Kind bekommt Strg+C weiter vom Kernel). Vorher war CMD in
+  Sitzung 1 taub (do_break übergeht die erste Shell), in START-Sitzungen
+  hätte der Kernel CMD beendet. In QEMU geprüft (Zeile, danach VER; BUSY
+  per Strg+C beendet). CHKDSK auf NET-USE-Laufwerken: „kann Netzlaufwerke
+  nicht prüfen“ über `FSI_REMOTE` (20h) aus DosQFSInfo (blk drv DRV_UFS).
+  Freier Platz über 4 GB (vom Nutzer bemerkt: 1 TB frei auf dem Netz-
+  laufwerk, DIR zeigte 2 GB; 21.11.2026): `struct ifs_driver.space` füllt
+  r[0] Bytes (gekappt) und r[1] KB; fat_space lief bei FAT32 über 4 GB
+  vorher über (shl). FAPI 1Eh mit BX | `FREESPACE_KB` (8000h) liefert
+  8 Byte (alter Kernel: Fehler -> Rückfall auf Bytes), UFSOP_SPACE `size`
+  = KB (SMBCLI aus 64-Bit-Einheiten × Sektoren × Bytes), Stub rechnet KB
+  aus den DOS-Bytes. DIR ab 2 GB in MB (SMBCLI kappt die Bytes für alte
+  Programme bei 2 GB). DOS-Box bleibt bei 36h (2 GB). In QEMU geprüft:
+  6-GB-FAT32 „6.131 MB frei“, Samba-Freigabe 3.814 MB (Server 3.815).
+
+- Stapelsprache (Wunsch des Nutzers: komplett, MS-DOS 6.22 + OS/2 CMD;
+  in QEMU geprüft): `cmd_for` (FOR %v/%%v IN (...) DO, Platzhalter über
+  DosFindEntry, nur sichtbare Dateien, nicht schachtelbar), `run_chain`
+  (& && || ^, statt execute_line in Hauptschleife, Stapel und /C;
+  && prüft ERRORLEVEL 0, nicht gefundener Befehl setzt ERRORLEVEL 1),
+  `setlocal`/`endlocal` (Umgebung + aktuelles Verzeichnis in DosAllocSeg,
+  bis 4 tief, Ende der Stapeldatei räumt auf), EXTPROC (erste Zeile),
+  GOTO :EOF, Strg+C: SIG_BREAK-Handler während Stapeldateien bzw. Kind
+  mit Rückgabewert 255 -> „Stapelverarbeitung abbrechen (J/N)?“ (vor der
+  nächsten Zeile; `ran_prog` wird am Anfang und Ende jeder Stapeldatei
+  gelöscht – sonst fragte der nächste Aufruf, Fehler vom Nutzer gemeldet)
+  (`batch_abort` über alle Ebenen), TRUENAME (Pfad normalisieren, SUBST
+  und JOIN auflösen), BREAK/VERIFY (nur Merker), CHCP (437), CTTY
+  (Handles 0–2 auf das Gerät, `read_line_tty`), KEYS ON/OFF/LIST, LH,
+  DETACH (EXEC_BG). Argumente in "..." bleiben ein Wort. COMMAND ist bei
+  ~62 KB (cbuf auf 4 KB verkleinert) – auf „mehr als 64 KB“ achten.
+
+- ANSI wie OS/2 fest in der Bildschirmausgabe statt ANSI.SYS (Wunsch des
+  Nutzers, in QEMU geprüft): `tty_char` -> `ansi_char` (vio.c) wertet in
+  jeder TTY-Ausgabe (DosWrite auf die Konsole, VioWrtTTY) ESC[ Zeile;Spalte
+  H/f, n A/B/C/D, s/u, J (ganz löschen), K und m (0/1/22/5/25/7/8/30–37/39/
+  40–47/49) aus; Tastenbelegung (`p`, auch mit "..."), Modi (h/l, `=`/`?`)
+  und anderes ESC x werden geschluckt. Je Sitzung `attr` (Textfarbe, auch
+  für Löschen und Rollen), `ansi`, Zustand/Parameter. Vorgabe ANSI ON,
+  `ANSI [ON|OFF]` (ANSI.EXE, FAPI 4Eh VioSetAnsi, 2 = abfragen), OFF setzt
+  die Farbe zurück. COMMAND: `PROMPT $E` = ESC (`$e[1;33m$p$e[0m$g`).
+  Vom Nutzer in 86Box bestätigt: farbiger Prompt geht.
+
+- XCOPY setzt wie NT das Attribut Schreibgeschützt am Ziel zurück, `/K`
+  behält die Attribute (vom Nutzer gemeldet: Kopien von CD waren alle
+  schreibgeschützt – ISO9660.IFS meldet jede Datei mit R). COPY, MOVE und
+  FM übernehmen ohnehin keine Attribute.
+  Ziel mit Platzhaltern (vom Nutzer gemeldet: `XCOPY … C:\X\*.*` legte
+  ein Verzeichnis `*.*` an, MD ebenso): XCOPY nimmt das Verzeichnis davor,
+  `*.BAK` u. Ä. gilt als Muster für die Namen (`apply_pat`, namepat.h);
+  fat.c `name_for` lehnt `"*?/:<>|\` und Steuerzeichen in langen Namen ab
+  (8.3 prüfte to83 schon). MD meldet wie MS-DOS „Verzeichnis kann nicht
+  erstellt werden“. In QEMU geprüft.
+  `/I` (Wunsch des Nutzers, 19.11.2026, für Stapeldateien aus NT/Windows):
+  angenommen ohne eigene Wirkung – fehlt das Ziel, ist es bei /S oder
+  Platzhaltern hier ohnehin ein Verzeichnis; dazu wie NT: Ziel mit `\` am
+  Ende ist ein Verzeichnis (keine D/V-Frage). In QEMU geprüft.
+
+- MEM (Wunsch des Nutzers, Stil wie MEM von FreeDOS): Tabelle Speicher /
+  Größe / Anteil (Kernel, Programme, AllocSeg, Platten-Cache, DOS-Boxen
+  nur wenn belegt, BIOS/Boot/Puffer, Belegt, Frei, Gesamt, Verfügbar),
+  darunter der Cache. Prozent über `udiv` (Bit-Schleife)
+  und Multiplikation per Schieben (sonst __U4M). Auch auf 5.x.
+  Überarbeitet (Wunsch des Nutzers, 02.12.2026: „/C /P wie unter DOS und
+  eine bessere Übersicht“): `MEMINFO_V65` (CX ≥ 62) liefert Gruppen, die
+  k2misc.c `mem_detail` beim Aufruf aus den Tabellen zählt – Treiber
+  (Datendeskriptor DRVC_IDX + 1, nach dem Start gekürzt, dazu ihre
+  Kernelsegmente über `kseg_own`), Kernel-Tabellen (alle übrigen KSEG-
+  Plätze außer der Bitmap; nicht „unter 1 MB = festes Fenster“ – die
+  normale Vergabe legt Kernelsegmente auch unter 640 KB an, damit fehlten
+  zuerst 150 KB), Taskverwaltung (kstk_pg, td_pg × td_np, dmab_pg ×
+  dmab_np), Sitzungen (vio.c `vio_mem_pg`), Seitentabellen (paging.c
+  `pg_tables`, Bitmap über 256 MB `mem_bm_pg/np`), DLLs (neload.c
+  `ne_pages`, in apps_kb enthalten), gemeinsame Segmente (shrseg.c
+  `shr_pages`), freie Seiten unter 640 KB. Der Rest (QEMU 16 MB: 51 KB) ist
+  der feste untere Bereich. `PROC_INFO3` (`struct fapi_proc3`, k2misc.c
+  `proc_mem`): Code/Daten/AllocSeg aus der LDT, `shared` = Teilhaber am
+  Code. MEM ohne Schalter: kurze Übersicht (Gruppen zusammengefasst, eine
+  Zeile Konventionell/Auslagerung – vom Nutzer gemeldet: die volle Tabelle
+  lief über den Bildschirm), `/F` alles einzeln. MEM: `/C` Programme wie MS-DOS (geteilter Code `*`, in der Summe
+  anteilig = einmal), `/P` hält nach Seiten an (nur auf der Konsole,
+  `VioGetRows`); das alte `/C` („ohne Cache“) entfällt. Gleiche Quelle auf
+  5.x. Gefunden mit einer Probe, die belegte Seitenläufe und die Lage jedes
+  gezählten Postens ins DMESG schrieb. Platz: SETVER von Diskette 1 auf
+  Diskette 2 (Diskette 1 war mit dem größeren Kernel voll).
+  Konventionell zuletzt (Wunsch des Nutzers, 03.12.2026, nach `MEM /F` auf
+  dem P3B-F mit 256 MB: „Konventionell frei 16K“): mem.c `alloc_in` sucht
+  erst ab 1 MB (`CONV_TOP`), Seiten unter 640 KB nur, wenn darüber nichts
+  mehr passt – physisch braucht sie nach dem Start niemand (Boxen haben
+  eigene Seiten, ISA-DMA nur unter 16 MB). Geprüft QEMU 16 MB und isapc
+  4 MB, 86Box 386DX/40 mit AHA-154x (XCOPY, COMP, Box): konventionell
+  300K frei (= alles außer dem Kernel).
+
+- DIR in CMD (vom Nutzer beim DOSKEY-Test bemerkt: `dir /w /o` -> „Datei
+  nicht gefunden“, /O galt als Dateimuster): `/O[[:]Folge]` wie MS-DOS
+  (N, E, S, D, G, `-` davor kehrt um, `/O` allein = GN, `/-O` hebt auf),
+  Sätze zu 64 Byte in einem DosAllocSeg-Segment (`ds_*`, bis 980 Einträge,
+  darüber unsortiert; Namen über 51 Zeichen beim Ausgeben neu geholt),
+  Shellsort; DIRCMD wird vor der Befehlszeile gelesen; unbekannter Schalter
+  -> „Ungültiger Schalter - /X“, `DIR /?` zeigt die Schalter (vom Nutzer
+  gemeldet: /? galt als Dateimuster); Muster ohne Endung bekommt `.*` (DIR C* =
+  C*.*). In QEMU geprüft. Diskette war dafür voll: die Testprogramme
+  MAUSTEST, FPUTEST, BUSY, BGTEST, BANKT, SVBG, OPLTEST, VBETEST, VDEMO
+  liegen nur noch auf atdos-hd.img (`HDDEMO` in build.sh), Diskette danach
+  15 KB frei.
+
+- DOSKEY-Makros (Wunsch des Nutzers, auch 5.2; in QEMU geprüft): in
+  CMD (apps/task_cmd.c, `mac_*`) – `DOSKEY name=text`, `name=`,
+  `/MACROS`, `/MACROFILE=` (Zeilen name=text, `;` Kommentar), im Text
+  `$1`–`$9`, `$*`, `$T` (-> `&`), `$G`, `$G$G`, `$L`, `$B`, `$$`.
+  Speicher 4 KB per DosAllocSeg erst beim ersten Makro. Ersetzt wird nur
+  die getippte Zeile in der Hauptschleife (nicht in Stapeldateien, nicht
+  bei CMD /C), führendes Leerzeichen umgeht es. Je Sitzung (wie NT);
+  run_program gibt sie an eine gestartete CMD-Sitzung (nicht /C) weiter:
+  `%TEMP%\DKxxxx.MAC` + Variable DOSKEYF, die neue Sitzung lädt und
+  löscht die Datei (`mac_pass`/`mac_inherit`). Geprüft: anlegen, $1/$2/$*,
+  $T, $G, Liste, Löschen, Leerzeichen, Stapeldatei, MACROFILE, START CMD
+  erbt, Datei danach weg.
+
+- SHUTDOWN/POWEROFF/REBOOT (Wunsch des Nutzers): ohne Schalter Rückfrage
+  J/N, `/NOW` sofort, `/T:n` Countdown (Esc bricht ab), `/R` Neustart
+  (`cmd_shutdown` in task_cmd.c, in QEMU geprüft).
+
+- **BACKUP/RESTORE**: erledigt (s. Konventionen), die Reste am 25.11.2026
+  (Auftrag des Nutzers): (1) Namen außerhalb der Codepage – FAPI 63h
+  `FAPI_UNINAME` (fat.c `uni_fapi`, auf das Namensgedächtnis von Unicode
+  Stufe 1): BACKUP holt zu einem Pfadteil mit `_` das UTF-16-Original und
+  schreibt es als dritte Spalte (UTF-8, nur letzter Pfadteil, jede Stufe
+  hat ihre Zeile) in NAMES.nnn; RESTORE meldet es vor dem Anlegen an
+  (BX = 1), FAT schreibt dann VFAT bzw. Satz `W`. (2) Bezeichnung aus der
+  Box: MS-DOS-BACKUP setzt sie wie DosSetFsInfo (FCB 13h mit erweitertem
+  FCB Attribut 08h löschen, dann 3Ch mit CX = 08h „A:BACKUP.001“) – neu
+  `DEM_LABEL` (26), Box-Kern fcb.c/file.c (3Ch mit 08h gibt ein NUL-Handle
+  zurück). (3) `/F:Größe` formatiert auch eine anders formatierte Diskette
+  (`wrong_size`: Sektoren aus DosQFSInfo gegen die Größe), FORMAT neu mit
+  `/BACKUP` (wie MS-DOS 5: keine Rückfrage). Geprüft: QEMU (Griechisch/
+  Kyrillisch auf VFAT- und EA-Ziel zurück; BACKUP ruft FORMAT – das
+  Umformatieren selbst geht in QEMU nicht, die Abbildgröße bestimmt das
+  Format) und 86Box 386DX/40 (MS-DOS-5-BACKUP in der Box -> Bezeichnung
+  „BACKUP  001“). Die beauftragten Punkte 5, 7, 6, 8 (MODE CON
+  RATE/DELAY, Netzdrucker, AT, BACKUP/RESTORE) sind damit alle erledigt.
+
+- EDIT ist da (`apps/task_edit.c`): Lückenpuffer über bis zu 8
+  DosAllocSeg-Segmente (512 KB, Wunsch des Nutzers: über 64 KB), erst bei
+  Bedarf: Positionen 32 Bit (`tpos`, Segment = obere 16 Bit), `TBP(p)`,
+  `move_to` kopiert in Läufen innerhalb der Segmente, `grow()` hängt ein
+  Segment an und rückt alles hinter der Lücke um 64 KB (gleicher Offset,
+  nächstes Segment). Zwischenablage bleibt bis 64 KB, Zeilennummern 16
+  Bit. In QEMU geprüft (352 KB, 8.000 Zeilen: ans Ende/an den Anfang,
+  tippen, Suchen bis Zeile 7.777, Strg+Y + Einfügen oben, Speichern –
+  Inhalt genau wie erwartet, fsck sauber). Offen: horizontale
+  Bildlaufleiste. Erledigt: Öffnen-Dialog mit Dateiliste
+  (`open_dialog`, Verzeichnisse zuerst, `..`, Muster, Laufwerk `D:`),
+  Nachfrage bei SIG_SHUTDOWN: Signal setzt nur `shut_req`, `getkey()`
+  (statt KbdCharIn überall in EDIT) ruft `shutdown_now()` beim nächsten
+  Warten; bei Änderungen `DosShutdownHold` (FAPI 37h: Sitzung nach vorn,
+  `end_programs` wartet ohne Frist, solange ein Task `hold` hat; zweites
+  Strg+Alt+Entf während `going_down` startet sofort neu). Danach nächster
+  Schritt mit dem Nutzer absprechen. FORMAT, SYS, FDISK, DISKCOPY, SUBST, UNDELETE und SCANDISK sind da. Später (vom
+  Nutzer nach hinten gestellt): DEFRAG mit Clusterkarte und Verzeichnissen.
+  MODE COM/LPT (in QEMU mit `-serial file:`/`-parallel file:` geprüft):
+  FAPI 4Ah DosComCtl stellt den UART ein (Teiler aus Tabelle, LCR) bzw.
+  liest ihn zurück, LPT nur Wiederholen + Status. COM1-4/AUX als Geräte
+  (`OF_COM`, Abfragebetrieb mit yield, Senden 30 s Frist, mit RETRY=P
+  endlos; Lesen wartet bis 5 s aufs erste Zeichen). Belegt ein Treiber den
+  IRQ des Ports (COM1/3: 4, COM2/4: 3 – z. B. serielle Maus), lehnt der
+  Kernel ab. MODE LPT schickt SI/DC2 und ESC 0/ESC 2 an den Drucker.
+  In 86Box vom Nutzer geprüft: `ver > com2` geht, COM1 mit serieller Maus
+  gesperrt, `MODE LPT1:132,8,P` meldet „Drucker: bereit“.
+  DEFRAG (in QEMU an einer absichtlich fragmentierten Diskette geprüft,
+  danach fsck sauber, Inhalte gleich; vom Nutzer in 86Box an einer
+  Diskette bestätigt, 4 Dateien verschoben, CHKDSK danach ohne Fehler): `apps/ufat_defrag.c`, Belegung als
+  Bitmap in `used`, Dateien (Eintragssektor, Startcluster, Länge) in einem
+  DosAllocSeg-Segment; Reihenfolge kopieren -> FAT -> Eintrag -> alte
+  Kette frei. UFAT ist knapp an 64 KB (VCHUNK auf 16 gesenkt) – beim
+  Bauen auf „mehr als 64 KB“ achten, build.sh bricht dann still ab.
+  Drucker (Nutzer hat keinen, gehört aber rein; in QEMU mit `-parallel
+  file:` geprüft): `dev_name()` in OPEN/CREATE erkennt PRN/LPT1-3/NUL
+  (Basisname, Endung egal), `OF_LPT`/`OF_NUL`, Ports aus dem BIOS-
+  Datenbereich (`bios_ports`, start.asm). `lpt_write` wartet auf BUSY mit
+  `yield()`, Status Bit 5/3 -> FAPI_ERR_NOTREADY (0xFFF9), HT_DEVICE.
+  PRINT: Schlange `\DOS\SYSTEM\PRINT.QUE` („Gerät Pfad“ je Zeile),
+  Hintergrund-Task `PRINT /WORK` über EXEC_BG, läuft-Merker PRINT.LCK
+  (offen gehalten -> DosCreate meldet INUSE); prüft vor jedem 2-KB-Stück,
+  ob seine Zeile noch vorne steht (/T, /C). util `same()` vergleicht nur
+  das erste Wort – für ganze Zeilen eigener Vergleich.
+  MSD (in QEMU geprüft): FAPI 49h DosSysInfo – start.asm fragt im Real
+  Mode 286/386 (FLAGS Bit 12–15), Koprozessor (FNINIT/FNSTSW; 287 oder
+  387-Kern wie 287XL über +inf = -inf nach FNINIT, nur beim 287 gleich), INT 11h,
+  BIOS-Datenbereich (COM/LPT), BIOS-Datum/Modellbyte ab; der Kernel sucht
+  in F000 und C000:0000–07FF den Namen (`rom_str`: „(C)“/„Copyright“ vor
+  „BIOS“ vor dem längsten Text, mit Leerzeichen, ohne '%'). 386 und 486
+  unterscheiden ginge nur mit 32-Bit-Befehlen – Anzeige „80386 oder neuer“.
+  `MSD /S` Bericht, sonst Vollbild mit Knöpfen.
+  UNDELETE (in QEMU geprüft): Verteiler `task_undel.c` -> `UFAT X:
+  /UNDELETE \Pfad\Muster [/LIST] [/ALL]` (`apps/ufat_undel.c`), ohne
+  Löschschutz wie MS-DOS 5: Startcluster frei -> Startcluster + nächste
+  freie Cluster nach Größe. SCANDISK (Entscheidung des Nutzers: gehört in
+  CHKDSK, wie NT): `CHKDSK /R` = /F + Oberflächentest (`apps/ufat_scan.c`):
+  freie defekte Cluster FFF7h, belegte verlegt (Vorgänger in der FAT
+  suchen, neuer Cluster, Unlesbares als Nullen), erster Cluster einer
+  Datei nur gemeldet. `SCANDISK.EXE` ruft `CHKDSK X: /F /R`. In QEMU mit
+  `blkdebug` (Lesefehler auf festen Sektoren einer IDE-Testplatte)
+  geprüft, danach fsck sauber.
+  SUBST (in QEMU geprüft): `subst_drv[]`/`subst_sel` in kernel.c,
+  `resolve()` = `resolve_v()` (Sicht des Programms) + `subst_map()`;
+  CHDIR speichert die X:-Sicht, prüft am Ziel. FREESPACE und LABEL-Lesen
+  nehmen das Ziel (`subst_real`), DosOpenDrive/QFSInfo lehnen SUBST-
+  Laufwerke ab (CHKDSK/FORMAT also auch). Initialisierung ganz am Anfang
+  von kmain – sonst zeigt jedes Laufwerk auf A: (statische Null).
+  Disketten (Wunsch des Nutzers: „old-school“, alle Formate bis 2,88 MB),
+  in QEMU geprüft: `floppy.c` neu – A:/B: aus CMOS 10h (B: ist Geräte-
+  nummer 1, `IS_FLOPPY(dev)` = `blk[].drv < 0`, `floppy_lazy` Bit 0/1),
+  Formattabelle `fmts` (Rate, GAP3, Format-GAP, Doppelschritt, ED mit
+  PERPENDICULAR MODE 12h), Erkennung: READ ID je möglicher Rate + letzter
+  Sektor der Spur 0 lesbar (QEMU prüft die Rate bei READ ID nicht), ohne
+  Diskette Controller-Reset (`ctl_reset`). Wechselleitung DIR Bit 7 (Typ 1
+  = 360-KB-Laufwerk hat keine: jedes Mal neu erkennen). Spurpuffer 18 KB
+  über `kseg_dma` (doppelt belegen, Stück ohne 64-KB-Grenze), Spur einer
+  Seite mit einem Befehl lesen, Schreiben verzögert bis `fd_sync` – das
+  läuft in `fat_flush`, nach DASD-Schreiben, in `blk_flush` und nach jedem
+  FAPI-Aufruf mit Sperre (`fapi_dispatch`); vor dem Lesen einer Spur wird
+  Geändertes zuerst geschrieben. Motoren 3 s nach dem letzten Zugriff aus
+  (`fd_tick` im Scheduler). FAPI 46h DosFmtTrack (FORMAT ohne /Q, DISKCOPY
+  formatiert beim Kopieren). In QEMU geprüft: Lesen/Schreiben aller fünf
+  Formate (auch 360 KB im 1,2-MB-Laufwerk), FORMAT 1,44/2,88, DISKCOPY
+  A: A: mit 2 MB RAM (mehrere Durchgänge) und A: -> B: 2,88 MB mit /V.
+  QEMU kennt keine unformatierten Disketten und keinen Doppelschritt
+  wirklich – beides nur in 86Box prüfbar.
+  Vom Nutzer in 86Box bestätigt (SCAT, zwei 1,44-MB-Laufwerke): B: wird
+  erkannt, `DISKCOPY A: B: /V` kopiert.
+  FDISK (apps/task_fdisk.c), in QEMU geprüft: Menü wie MS-DOS 5/6
+  (anlegen primär/erweitert/logisch, aktiv, löschen, anzeigen, nächste
+  Platte), `/STATUS`, `/MBR` (Startcode aus build/mbrcode.h = mbr.asm).
+  Kernel: FAPI 43h/44h DosDiskInfo/DosOpenDisk (OF_DASD mit f.attr =
+  DASD_DISK, ganze Platte ab Sektor 0; Sperre nur ohne offene Dateien auf
+  ihren Laufwerken, sperrt alle bis zum Schließen, dann vol_reset).
+  Logische Laufwerke in erweiterten Partitionen (05h/0Fh, EBR-Kette)
+  hängt mount_disk nach den primären ein („logisch n“). Ausrichtung wie
+  MS-DOS (erste Partition Spur 1, sonst Zylindergrenze, EBR eine Spur vor
+  dem logischen Laufwerk), Typ nach Größe (01h < 16 MB, 04h < 32 MB, 06h,
+  höchstens 2 GB); 32-Bit über mul/div-Inline. Geschrieben wird sofort,
+  Laufwerksbuchstaben erst nach Neustart (FDISK bietet ihn an).
+  Geometrie: Erster Test in 86Box am Adaptec – MS-DOS-FDISK sah das
+  logische Laufwerk nicht, weil FDISK auf der leeren Platte 16/63 annahm,
+  der Adaptec aber 64/32 übersetzt (logisches Laufwerk nicht auf einer
+  Spurgrenze, CHS in der EBR-Kette falsch). Jetzt wie MS-DOS/FreeDOS:
+  start.asm fragt im Real Mode INT 13h/08h für 80h–83h (`bios_geo_*`),
+  `disk_geo()` ordnet die BIOS-Platten über die Größe zu (Zyl×Köpfe×Sekt.
+  höchstens 4 Zylinder unter der echten Größe, bei 1024 Zylindern gekappt),
+  DosDiskInfo liefert heads/spt; FDISK nimmt BIOS-Geometrie, sonst die aus
+  vorhandenen Einträgen, sonst 16/63 bzw. 255/63. In QEMU mit 8/32 geprüft
+  (CHS = LBA in MBR und EBR). FreeDOS-FDISK (GPL) nur gelesen. Vom
+  Nutzer in 86Box bestätigt: MS-DOS erkennt das mit AT-DOS-FDISK angelegte
+  logische Laufwerk (D: und E: unter MS-DOS).
+  Oberfläche (Wunsch des Nutzers) wie das deutsche MS-DOS-6-FDISK:
+  Vollbild, zentrierte Titel, Felder in [ ] (nach „…ein:“ direkt
+  dahinter, sonst Punkte bis Spalte 66), Fehler Zeile 22, „ESC drücken,
+  um zu den FDISK-Optionen zurückzukehren“, Tabellen mit Laufwerks-
+  buchstabe (über DosQFSInfo Start/Größe), Bezeichnung und System aus dem
+  Bootsektor, eigene Bildschirme für logische Laufwerke und Plattenwechsel,
+  „maximal und aktiv (J/N)“, Größe in MByte oder %, Löschen mit
+  Datenträgerbezeichnung, nach Änderungen Neustart-Bildschirm. Bedienung
+  nachgebildet, kein fremder Code; Copyright-Zeile weggelassen.
+  Schon da: CHKDSK, XCOPY, ATTRIB, LABEL, MORE, FIND, SORT, FC, TREE,
+  MOVE, DELTREE, CHOICE; VOL/DATE/TIME in COMMAND.
+  Grundsatz: alles, was zur Kompatibilität gehört, wie bei MS-DOS (Namen,
+  Schalter mit `/`, Meldungen, Verhalten). GNU-Vorbild nur für Werkzeuge, die
+  MS-DOS nicht hatte. Wichtigste Werkzeuge für den Nutzer: `LESS` und `GREP`. `MORE` bleibt aus
+  Kompatibilität (einfach, nur vorwärts, wie MS-DOS); `FIND` ebenso neben `GREP`.
+  Vorbild für das Verhalten sind die GNU-Werkzeuge, besonders `less`:
+  vor- und zurückblättern, Suche mit `/` und `n`, Sprung an Anfang/Ende,
+  Zeilennummern – statt des einfachen MORE von MS-DOS. Nur Verhalten und
+  Bedienung übernehmen, keinen GNU-Code (Lizenz offen, siehe oben).
+  `DIR /P` blättert seitenweise.
+
+- `EDIT` gehört zu den wichtigsten Werkzeugen (neben `LESS`, `GREP`).
+
+- `COPY` mit Verketten (`A+B [Ziel]`, ohne Ziel an A anhängen) und Datum/
+  Uhrzeit der Quelle (wie MS-DOS) – erledigt, in QEMU geprüft. Verketten
+  binär (kein ^Z-Textmodus). `HELP Befehl` = `Befehl /?`, `HELP` zeigt
+  interne Befehle und die Programme in `\DOS`.
+
+- `ATSYS`: CHS-Anfang der Partition im MBR gegen die BIOS-Geometrie prüfen
+  und warnen (siehe Falle oben). Erledigt: `mbr.asm` (nur `atdos-hd.img`)
+  rechnet den Startsektor aus LBA und INT-13h/08h-Geometrie um, CHS aus der
+  Tabelle nur als Rückfall – in QEMU mit 16/32 statt 16/63 geprüft (alter
+  MBR hängt, neuer startet). Auf dem SCAT bestätigt: `atdos-hd.img` startet
+  direkt am Adaptec (64/32). Ein eigener FDISK sollte denselben MBR schreiben.
+
+- FAPI unter MS-DOS (Wunsch des Nutzers, „EXE darf größer werden“), wie
+  die Family API von OS/2 mit BIND, erledigt: Programme rufen die FAPI
+  über `call far [2]` (apps/fapi.h, 4 Byte); crt0 beginnt mit `jmp short`
+  über den Gate-Zeiger bei Offset 2 (`dw 0, 0023h`) – crt0.o muss zuerst
+  gelinkt werden. `mkfx.py --bind=dstub.bin,dstub.map`: statt tools/
+  stub.asm kommt `stub/` davor (scrt.asm + fapidos.c, Real Mode, `-0`),
+  aufgefüllt um BSS und 1,5 KB Stack (MZ-SS:SP zeigt ans Stubende),
+  Stub-Offset 2 = Abstand zum FX-Kopf, FX-Flag `FX_FLAG_DOS`, MZ-minalloc
+  bis zum Ende des 64-KB-Programmsegments. DOS lädt den ganzen Rumpf;
+  der Stub nimmt das Abbild an Ort und Stelle (image_off - 64 ab CS),
+  verkleinert seinen Block (4Ah), nullt BSS, trägt `gate_entry` in den
+  Gate-Zeiger ein, setzt INT 23h (Strg+C nur merken) und INT 24h (ohne
+  Rückfrage „Fehler“, Code merken -> NOTREADY/WP) und springt hinein.
+  `gate_entry` wechselt auf den Stub-Stack und ruft `fapi_dos()`;
+  Signale wie im Kernel (Rahmen merken, in sig_tramp springen,
+  DosSigReturn stellt zurück). Übersetzt: Dateien (Konsole: LF -> CR LF),
+  FindEntry (fortlaufend 4Fh), QCurDir, Umgebung aus dem PSP, ExecPgm
+  (4Bh, .EXE anhängen, BG geht nicht), Kbd über INT 16h (Strg+C/Untbr ->
+  SIG_BREAK oder Ende 255), Vio direkt in B800/B000, VioSetMode(1)
+  sichert den Bildschirm, VioGetBuf als DOS-Block, Grafik über INT 10h +
+  Register (Mode X wie im Kernel), Maus INT 33h, QFSInfo (MSCDEX für CD),
+  SysInfo aus BIOS. Nicht: Sitzungen, Pipes, DASD, SUBST/JOIN, SetEnv,
+  Tastaturbelegung, Zwischenablage (liefert 0). `BINDAPPS` in build.sh.
+  Geprüft in DOSBox (Textwerkzeuge mit Umleitung; DOSBox-Shell kann keine
+  `|`, ATTRIB ist dort ein interner Befehl) und DOSBox-X mit `autotype`
+  und `tools/snap.asm` (TSR: F12 schreibt B800 nach SNAPn.BIN, Anzeige
+  `tools/snapshow.py`): EDIT, FM (Betrachter, Befehlszeile über COMSPEC),
+  LESS, GRAFIK in allen drei Modi. Unter AT-DOS unverändert.
+  Strg+C und Maus unter DOS noch nicht geprüft.
+  Alt allein (EDIT-Menü) unter MS-DOS (vom Nutzer gemeldet: ging nicht –
+  das BIOS meldet bloßes Alt nicht): Stub `alt_poll`/`kbd_peek_a` liest
+  die linke Alt-Taste aus 0418h Bit 1 (ohne erweiterte Tastatur 0417h
+  Bit 3), Alt allein unten und wieder los ohne Taste dazwischen ->
+  KEY_ALT, erst zwei BIOS-Takte nach dem Loslassen (kommt bis dahin
+  eine Taste, verfällt es); eine gelesene Taste bei gedrücktem Alt
+  macht das Loslassen wirkungslos (sonst schloss es das eben mit
+  Alt+B geöffnete Menü wieder). In QEMU in der Box (FreeCOM, gebundenes
+  EDIT) geprüft: Alt, Alt+B/D/S, Esc, Tippen, je zweimal.
+  Nachgezogen (vom Nutzer vermisst: XCOPY ging in der Box nicht):
+  XCOPY, MOVE, DELTREE, CHOICE, REPLACE, LABEL, MSD gebunden (beide
+  Zweige). Auf main dafür MAUSTEST/FPUTEST nicht mehr gebunden und
+  KLANG.WAV nur auf der Platte – sonst war die Diskette voll (danach
+  11,5 KB frei). Stub `disk_free`: Phantomlaufwerk B: (440Eh meldet einen
+  anderen Buchstaben) nicht anfassen – MSD fragte sonst in der Box
+  „Insert diskette in drive B:“. In QEMU in der Box (6.0) und in RBOX
+  (5.2) geprüft: XCOPY /S, MOVE, DELTREE, REPLACE /A, CHOICE, LABEL,
+  MSD /S.
+
+- Taskmanager (Wunsch des Nutzers: hängende DOS-Box beenden; in QEMU
+  geprüft: START DOSBOX, TASKMAN /L zeigt sie, im Vollbild Entf + J ->
+  beendet): FAPI 54h DosProc (kernel.c, mit Kernelsperre) PROC_INFO
+  liefert `struct fapi_proc` je Platz, PROC_KILL = `task_end` wie
+  end_programs (rc 255); `proc_prot`: eigener Task, seine Aufrufer und
+  die Shell der ersten Sitzung nicht. `TASKMAN.EXE` (apps/task_taskman.c):
+  Vollbild mit Liste (jede Sekunde neu), Entf mit Rückfrage, `/L`, `/K n|
+  Name` (auch ohne Endung); beendet Kinder zuerst (`kill_tree`).
+  Vom Nutzer auf dem P3B-F bestätigt. Taste (Wunsch des Nutzers):
+  Strg+Umschalt+Esc wie Windows NT (Strg+Esc wäre OS/2/Win 3.1, der
+  Nutzer verwechselt es mit Alt+Esc) – kbd.c setzt `kbd_tm_req` (geht wie
+  Alt+Esc nie an die Box), sched ruft `taskman_key` wie do_break, wenn
+  die Kernelsperre frei ist: läuft TASKMAN, dessen Sitzung nach vorn,
+  sonst X:\DOS\TASKMAN.EXE vom Startlaufwerk in neuer Sitzung. In QEMU
+  mit HANG.COM (`CLI; JMP $` in der Box vorn) geprüft: Taste, Box
+  beendet, CMD macht weiter. Vom Nutzer auf dem P3B-F bestätigt.

@@ -507,3 +507,106 @@ fehlen).
 - Wie viele Tasks auf dem 386 mit 4 MB sinnvoll sind (Speicher je Task:
   LDT 4 KB, DMABUF/Kontext-Seite 4 KB, Kernelstapel).
 - Gerätemonitore (DosMon*) für Tastatur/Maus – erst mit Bedarf.
+
+## Verlauf aus CLAUDE.md
+
+Aus CLAUDE.md hierher verschoben (08.12.2026, Wunsch des Nutzers: CLAUDE.md
+nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
+
+- **AT-DOS 6.5: IPC wie OS/2 1.x** (Entscheidung des Nutzers, 27.11.2026:
+  auf `main`, erscheint mit 6.5; 6.4 nur Fehlerbehebungen): Entwurf in
+  `docs/FAPI-IPC.md` – Reihenfolge DosLoadModule (FAPI 67h), Semaphoren
+  (68h, RAM und `\SEM\`), gemeinsame Segmente (69h), Named Pipes (6Ah,
+  `\PIPE\`), dann nach der Freigabe von 6.4 mehr Tasks (NTASK 8 ->
+  32 erledigt 01.12.2026, Stand in `docs/FAPI-IPC.md` „Stand Stufe 5“:
+  Kernelstapel je Task über Paging, Boxen nur in Plätzen 0–7, Befehlszeile/
+  Verzeichnis/287-Zustand in Kernelsegmenten `TARGS(t)`/`TCWD(t)`/`fpu_sel`;
+  Lehre: `(NTASK + 1) * FAPI_ENVSIZE` lief als int über – Größen mit
+  NTASK immer `unsigned long`; danach Stufe 5b auf Frage des Nutzers nach
+  `THREADS=` von OS/2: Taskbereich je Platz (kern.h `TD_*`, TSS/LDT/
+  Umgebung/dcwd … in zwei Seiten, erst beim Gebrauch), NTASK 96, `TASKS=`
+  16–96 in CONFIG.SYS, Sitzungen `NSES` 32; build.sh prüft, dass DGROUP +
+  Stapelfenster in 64 KB passen) und Threads (6Bh; erledigt 01.12.2026,
+  „Stand Stufe 6“ in `docs/FAPI-IPC.md`: Thread = Taskplatz mit
+  `task.proc`, Prozessdaten über `PR(t)` – neue Kernelteile, die Daten
+  je Programm anfassen, immer über PR; Scheduler nimmt den zuletzt
+  geweckten Task zuerst (`run_pref`); erstes Codesegment 64.408 Byte –
+  vor mehr Code im ersten Segment Seltenes auslagern; Test
+  `\DEMO\THRTEST`, geprüft QEMU + 86Box 386DX/40; danach Tonthread
+  der GUI, `docs/GUI-WIN16.md` „Stand: Tonthread“), zuletzt
+  Warteschlangen, Prioritäten, Zeitgeber (6Ch–6Eh; erledigt 01.12.2026,
+  „Stand Stufe 7“ in `docs/FAPI-IPC.md`: `kernel/ipc7.c` (heute KTEXT5),
+  Scheduler nach `task.prty`, MAXWAIT 3 s, Test `\DEMO\IPCTEST`, geprüft
+  QEMU + 86Box 386DX/40; dabei gefunden: QEMU 8.2 führt 16-Bit-Sprünge
+  über die 64-KB-Grenze falsch aus, wenn das ungekürzte Ziel auf derselben
+  Seite liegt – build.sh prüft mit `tools/wrapcheck.py` und füllt KTEXT2/
+  KTEXT3 auf; für KTEXT2 selbst gibt es kein Auffüllen – meldet build.sh
+  dort „Sprünge über 64 KB“, das erste Codesegment um 16 Byte ändern). 67h–6Eh sind auf
+  beiden Linien frei (5.x bis 5Eh, main bis 66h). Stufe 1 DosLoadModule
+  erledigt (27.11.2026, auch für FX-Programme, Start-Routinen über
+  `NE_RSTUB`; in QEMU geprüft, Stand in `docs/FAPI-IPC.md`). Stufe 2
+  Semaphoren erledigt (27.11.2026, `kernel/sem.c` in KTEXT4, FAPI 68h ohne
+  Kernelsperre, `FAPI_ERR_INTR` FFF1h, Test `\DEMO\SEMTEST`, in QEMU
+  geprüft – Test /tmp/claude-0/sem/go.sh). Stufe 3 gemeinsame Segmente
+  erledigt (27.11.2026, `kernel/shrseg.c`, FAPI 69h mit Kernelsperre,
+  Einträge mit `D_ALIAS`, seg_free -> `shr_unref`; Test `\DEMO\SHRTEST`,
+  in QEMU geprüft). Stufe 4 Named Pipes erledigt (27.11.2026,
+  `kernel/npipe.c`, FAPI 6Ah und `OF_NPIPE` ohne Kernelsperre, Kunde über
+  DosOpen `\PIPE\name` -> `np_open`; Test `\DEMO\NPTEST`, in QEMU
+  geprüft). KTEXT4 danach 63.058 Byte – voll; seit 01.12.2026 fünftes
+  Codesegment KTEXT5 (KCODE5 288h = KCODE3_IDX + 10, Taskeinträge
+  rücken eins nach; build.sh `K5MODS`, Gruppe CGROUP5 zwischen CGROUP4
+  und CGROUPI, `KPAD4` für wrapcheck) mit sem, shrseg, npipe, ipc7 und
+  neload (21,8 KB) – KTEXT4 danach 44,6 KB. Rückport nach 5.x
+  (Durchsicht 27.11.2026): Semaphoren, gemeinsame Segmente und Named Pipes
+  gingen mit kleinem Aufwand (67h–6Eh dort frei), DosLoadModule nicht
+  (kein NE-Lader). Entscheidung des Nutzers, 27.11.2026: NE-Lader und
+  GUI auf 5.x vorerst nicht geplant; über den IPC-Rückport ist noch nicht
+  entschieden. Idee des Nutzers dazu (27.11.2026, kein Plan): die eigene GUI
+  könnte nach 5.x, Windows-3.1-Programme auf dem 286 eher noch nicht –
+  technisch dieselben Voraussetzungen (GUI.EXE ist NE: NE-Lader, FAPI 66h,
+  größere LDT als 16 Einträge; sparen ließe sich nur das Lauffähigmachen
+  der großen Windows-Programme). Tempo des Schattenbilds auf dem 286
+  ungemessen. Reihenfolge (Entscheidung des
+  Nutzers, 27.11.2026): Stufen 3–4 ebenfalls ohne `klock`, dann der Rest
+  des Lock-Abbaus aus `docs/BIGLOCK.md` (Dateitabelle/Handles, Pipes,
+  Taskverwaltung, Speicher, Diskette), erst danach mehr Tasks und Threads.
+  Lock-Abbau Schritt 1 (28.11.2026, `docs/BIGLOCK.md` „Stand 6.5“):
+  Bestandsaufnahme – `klock` ist seit Phase 6 vor allem die Marke für den
+  Kontexttausch (`ctx_take`); über ein Warten gehalten wurde sie nur noch
+  von der Diskette, der Auslagerungsdatei (`kf_swap_rw`, gemeinsamer
+  `sw_buf`), `bc_wb` ohne eigene Ablage und `bkl_hold`. Diskette erledigt:
+  eigene Sperre `kf_fd_lock` (dl_owner[NDRV]), Einsprünge von floppy.c mit
+  Sperre, innen `*_i`; Besitzer des geänderten Spurpuffers `tb_own`,
+  `fd_sync_own` am Ende eines Aufrufs (fat_flush, fapi_dispatch, box_fapi,
+  dasd), `fd_sync` nur noch für blk_flush. Geprüft QEMU und 86Box
+  386DX/40 (Test /tmp/claude-0/fdl/go.sh; 86Box-VM `nfd` mit
+  fdd_01_turbo = 0 und Ketten-Startsektor auf der Testdiskette, damit das
+  BIOS von der Platte startet). Schritt 2 (28.11.2026): Auslagerungsdatei
+  bleibt unter `klock` (Befund in BIGLOCK.md: Seitentabellen aller Boxen,
+  halb aufgebaute Boxen, codeswap.c – eine Sperre nur für `sw_buf` reicht
+  nicht; zurückgestellt). Durchsicht der Aufrufe: QHANDTYPE, SEEK, DUP,
+  CACHEINFO jetzt in `fapi_nolock` (Regel: schläft nie und fasst keinen
+  Kontextpuffer wie fi_buf/fi_u an); `box_fapi` nimmt den Weg ohne Sperre
+  nur für SEEK/QHANDTYPE/DUP (dem.c hält Zustand über mehrere Aufrufe im
+  Kontext – ein schlafender Aufruf ohne Sperre tauschte ihn nicht);
+  `fapi_kcall` gilt nur noch für den einen Aufruf. Geprüft QEMU 16 und
+  4 MB (Test /tmp/claude-0/lk2/go.sh). Damit ist der Lock-Abbau für 6.5
+  abgeschlossen: `klock` ist Kontextmarke; ganz ohne erst mit 7.0. Als
+  Nächstes Stufe 5 (mehr Tasks) – erst nach der Freigabe von 6.4.
+  Lock-Abbau Teil 1 (Auftrag des Nutzers nach 6.4, 30.11./01.12.2026,
+  `docs/BIGLOCK.md` „Lock-Abbau Teil 1“): Kontextablage über `mem_get_low`
+  (7ab4fe7), NE-Lader mit eigener Sperre `kf_ne_lock` (`NE_DL` in
+  dl_owner, vorher Laufwerkssperre abgeben; `mod_drop`/`ne_ulk` geben
+  DLLs ohne Benutzer erst nach dem Laden frei). Verworfen: Laufwerks-
+  sperre sofort weiterreichen (47 statt 43 s). Bleibt: DEVLOAD,
+  Taskende, Auslagerung. Gefunden (älter, offen): Cache fällt bei 3 MB
+  mit vier Boxen auf 0 und wächst nie wieder (Untergrenze versucht und
+  verworfen: FreeCOM in der Box scheiterte, schneller wurde es nicht –
+  unter der Untergrenze 4 MB/zwei Boxen zu wenig Speicher, BIGLOCK.md).
+  Behoben (01.12.2026): GUI.EXE-#GP bei 4 MB neben Boxen – VioSetGfx holt
+  den Grafikpuffer jetzt mit Kernelsperre über mem_get (Auslagern), GUI.EXE
+  prüft VioSetGfx/VioGetPhysBuf; geprüft QEMU. Testfalle: vor jedem
+  QEMU-Lauf alte Instanzen beenden (`pkill -9 -f qemu-system`) – eine
+  hängengebliebene hielt die Platte gesperrt und schrieb ins selbe
+  Port-E9h-Protokoll (Messungen verfälscht).

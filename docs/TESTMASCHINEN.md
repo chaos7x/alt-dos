@@ -1,0 +1,86 @@
+<!-- SPDX-License-Identifier: GPL-2.0-or-later -->
+# Testmaschinen und 86Box
+
+Aus CLAUDE.md hierher verschoben (08.12.2026, Wunsch des Nutzers: CLAUDE.md
+nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
+
+- Schreiben auf dem SCAT bestätigt: IDE-Master, IDE-Slave und Adaptec,
+  danach ScanDisk unter MS-DOS ohne Fehler. Alle Platten der Testmaschine
+  sind Kopien, Schreiben ist überall erlaubt. Den Adaptec emuliert QEMU
+  nicht – Änderungen an `AHA154X.SYS` nur in 86Box prüfbar.
+
+Referenzmaschine in 86Box (Konfiguration: `86box/scat-286.cfg`): GW-286CT
+GEAR, SCAT-Chipsatz (C&T 82C235), SCAT-BIOS 1.5.0, 286 mit 25 MHz (genauer
+Interpreter, kein Dynarec; laut cfg des Nutzers, zeitweise auch 12 MHz
+probiert), 287XL, 2 MB RAM (vom Nutzer von 16 MB auf zeitgemäße Werte für
+1988/89 verkleinert; MEM: 1.664 KB), vier Everex EV-159 als EMS
+(zusammen 11 MB, Ports 208h/218h, 258h/268h, 2A8h/2B8h, 2E8h; von DOS 5.0
+nicht genutzt, erst für V86-Sitzungen in DOS 6.0 interessant), NE2000,
+Tseng ET4000/W32i, Diskette A: 3,5" 1,44 MB, SCSI Adaptec AHA-154xC
+(Port 334h, IRQ 11, DMA 6, BIOS C800h), Sound Blaster 16 (220h, MPU-401 330h,
+IRQ 5, DMA 1/5, DSP 4.05), ROM-Karte mit IBM BASIC für Nachbauten bei
+CC000h, Diskette B: 5,25" 1,2 MB. Mit 16 MB meldete das SCAT-BIOS
+640 KB + 15232 KB erweitert (384 KB Shadow-RAM für System- und Video-BIOS).
+Platten (Stand der cfg): IDE am Board, Master `atdos-hd.img` (130/16/63),
+Slave 100 MB (776/8/33); am Adaptec SCSI-ID 6 CD-ROM (für Adaptec-Tests
+hängt der Nutzer zeitweise eine SCSI-Platte an ID 0).
+
+86Box in der Umgebung (Erlaubnis des Nutzers, 12.11.2026): Quelltext
+nach /tmp/claude-0/ref/86Box (git clone), gebaut ohne Qt: apt
+libsdl2-dev libfreetype-dev libpng-dev libopenal-dev libslirp-dev
+libsndfile1-dev libevdev-dev libxkbcommon-dev libzstd-dev, dann `cmake
+-G Ninja -DQT=OFF -DSDL2=ON -DRTMIDI=OFF -DFLUIDSYNTH=OFF`, ninja (~10
+min). ROMs aus github.com/86Box/roms als sparse checkout (nur
+machines/<Board>, sound/creative, video/…, floppy, hdd, scsi; 13 MB).
+Testfalle (vom Nutzer, 21.11.2026): eine im 86Box-Manager geklonte VM
+behält die MAC der RTL8139 – sie steht im EEPROM `nvr/nmc93cxx_eeprom_
+rtl8139c_plus_1.nvr`, nicht in der cfg; der Klon bekam per DHCP dieselbe
+IP. Nach dem Klonen (86Box zu) diese Datei löschen, 86Box legt sie mit
+der MAC aus der cfg neu an.
+Lauf unter `Xvfb :99` mit `86Box -P <vm-Ordner> -R <roms>`, 86box.cfg
+im vm-Ordner (`vid_renderer = sdl_software`), Monitor-Befehle über
+stdin (fifo: fddload, screenshot, hardreset, exit), Tasten mit
+`xdotool key/type --window`, Bild mit `import -window root`. Nach dem
+Start meldet das BIOS einen CMOS-Fehler -> F1. Nicht ins Repository.
+Erster Test: 486 PVI-4SP3 (`486sp3`, Award 07/22/94, kein PnP-BIOS),
+16 MB, ET4000/W32p PCI, AWE32 PnP – ISA-PnP schaltet CTL0031 (220h/
+330h/388h, IRQ 5, DMA 1/5), CTL2011 (IDE 168h/36Eh, IRQ 10), CTL7001
+(200h) und CTL0021 (620h) ein, SB16.SYS findet „DSP 4.13 an 220h“.
+Dabei gesehen: dieses Board (Intel 420TX) nutzt PCI-Mechanismus 2
+(auch PCI/I-486SP3G, 420ZX; der Nutzer nimmt meist ASUS-Boards) –
+inzwischen unterstützt, s. Busdienste; FM-Erkennung meldet auf der
+AWE32 „OPL2“ (behoben, s. AWE). Tippen (Vorschlag des Nutzers): zuerst
+`keyb us` (über typ.py mit deutscher Zuordnung: y/z vertauscht), danach
+`xdotool type` direkt – alle Zeichen inkl. \ | * " kommen richtig an.
+
+Untergrenze in 86Box (vom Nutzer, 15.11.2026): `86box/386dx.cfg` (ASUS
+ISA-386C `asus386`, 386DX/40, 4 MB, 387, Cirrus GD5434 ISA, AHA-154xC
+mit atdos-hd.img an ID 0, AWE32) und `86box/386sx.cfg` (`arb1374`,
+386SX/40, 2 MB – für Digger braucht es dort 4 MB –, ET4000/W32i,
+AHA-154xC). ROMs dafür lokal per sparse checkout (machines/asus386,
+machines/arb1374). Beobachtungen des Nutzers auf dem 386: FAT32 mit
+4 MB ist zäh (CHKDSK lange), XCOPY aus der Box auf die Platte langsam,
+zwei Plattenaufträge gleichzeitig bringen ohne DMA nichts (PIO
+lastet die CPU aus).
+Obergrenze in 86Box (Konfiguration: `86box/p3bf.cfg`, vom Nutzer,
+15.11.2026): ASUS P3B-F (`p3bf`),
+Pentium II Deschutes 233 MHz, Dynarec, 256 MB, PS/2-Tastatur und -Maus,
+S3 Trio3D/2X AGP (8 MB), Sound Blaster AWE32 (28 MB Karten-RAM),
+Adaptec AHA-2944UW: ID 0 `atdos-hd.img` (130/16/63), ID 1 Spiele.vhd
+(4158/16/63, ~2 GB), ID 2 OS.vhd (1219/16/63, ~600 MB), ID 5 ZIP 250,
+ID 6 DVD/CD; zwei 2,88-MB-Diskettenlaufwerke; Netzwerk RTL8139C+ über
+pcap am echten LAN des Nutzers (dort läuft sein Samba-AD) – damit
+lassen sich DHCP, TCP/IP und später die Domäne direkt testen. Der C+
+kennt neben dem Deskriptorbetrieb den klassischen 8139-Betrieb
+(10ECh:8139h) – der Treiber nimmt den klassischen.
+
+- Zweite Referenzmaschine: 286 mit 10–12 MHz für zeitgemäße Geschwindigkeit.
+  Nutzer: SCAT mit 12 MHz in 86Box bootet AT-DOS schnell.
+
+- Testplan DOS 6.0 (bis Phase 2; ab Phase 3 siehe „Testmaschinen 6.0“
+  oben): Messmaschine 386SX mit 2 MB in 86Box, sonst gleiche
+  Ausstattung wie der SCAT (ET4000, Adaptec, IDE, SB16), damit Ergebnisse
+  vergleichbar sind; erste Phase auf 386SX (24 Adressleitungen, 16-MB-Grenze)
+  und 386DX in 86Box, danach Umstieg auf 486DX. Build mit `cpu 386` / `-3`,
+  damit keine 486-Befehle (`BSWAP`, `XADD`, `CMPXCHG`, `INVD`, `WBINVD`,
+  `INVLPG`) hineinrutschen.

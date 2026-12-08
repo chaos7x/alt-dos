@@ -275,3 +275,34 @@ Code nur als Vorlage, und nur mit passender Lizenz:
   statt zu warten. Dasselbe gilt für das neue Fenster hinter dem LFB.
 - Ob der S3-Treiber im Standardmodus etwas von VxDs erwartet (VDD für
   Enhanced Mode). Das zeigt erst der Test.
+
+## Verlauf aus CLAUDE.md
+
+Aus CLAUDE.md hierher verschoben (08.12.2026, Wunsch des Nutzers: CLAUDE.md
+nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
+
+- **Grafiktreiber der Karte für Windows 3.1 in der Box** (vorgemerkt vom
+  Nutzer, 24.11.2026: „VGA 17 Farben sind langweilig“; noch kein Code):
+  I/O-Bitmap der Box auf alle 64K Ports verlängern (heute 0–3DFh – die
+  Port-Einheit älterer S3 bei x2E8h liest FFh; die Trio3D/2X ist ViRGE
+  und hat ihre 2D-Einheit nur als MMIO bei A0000h bzw. LFB + 16 MB,
+  dazu Ports 3A0h–3AFh und E8h), freigegeben nach einer Tabelle je
+  Chip (Ports, zusätzlich zu sichernde Register, Leerlauf der 2D-
+  Einheit), zuerst S3 Trio3D/2X, später Cirrus, Tseng, ATI, Matrox;
+  Karten nur mit VBE/LFB brauchen nichts davon. Vorlage und Testweg je
+  Chip: 86Box (`src/video/vid_*.c`, GPL-2.0-or-later laut README).
+  VBESVGA.DRV nur als Rückfall, den der Nutzer selbst installiert (ohne
+  Lizenz, nicht mitgeliefert). Entwurf in `docs/WIN31-GRAFIK.md`.
+  Erster Test (25.11.2026, 86Box P3B-F mit Trio3D/2X, S3T3D2X.DRV 2.00.02
+  nur im Scratchpad): der Treiber läuft nur im erweiterten Modus – unter
+  echtem MS-DOS 6.22 mit `WIN /S` meldet er das selbst; mit vorgetäuschtem
+  erweitertem Modus verlangt er die private Schnittstelle seines VxD
+  (1684h BX=000Ah), nachbaubar nur durch Zerlegen (ausgeschlossen). Für
+  die Trio3D/2X also kein Weg im Standardmodus; jede weitere Karte zuerst
+  unter MS-DOS mit `WIN /S` prüfen, bevor Code entsteht („Befund“ im
+  Dokument). Die Spur (Ports, DPMI, INT 10h/2Fh ins DMESG) war nur
+  vorübergehend. VBESVGA.DRV (vom Nutzer als Abbild, nicht im Repository)
+  läuft dagegen in der Box ohne Kernel-Änderung: 800×600×8 und
+  1024×768×16, Alt+Esc hin und zurück, Beenden – geprüft 86Box P3B-F
+  mit Trio3D/2X (KRNL386 allein hilft dem S3-Treiber nicht: er will
+  WIN386 + seinen VxD).

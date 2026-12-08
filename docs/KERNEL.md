@@ -1,0 +1,231 @@
+<!-- SPDX-License-Identifier: GPL-2.0-or-later -->
+# Kernel: Aufbau und Verlauf
+
+Aus CLAUDE.md hierher verschoben (08.12.2026, Wunsch des Nutzers: CLAUDE.md
+nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
+
+- Zweites Kernel-Codesegment KCODE2 (Selektor 208h, vorher 1E8h bzw. 1C8h, `KCODE2_IDX` am Ende
+  der GDT): selten gebrauchte, abgeschlossene Teile werden mit
+  `wcc -nt=KTEXT2` übersetzt (build.sh `K2MODS`, heute `floppy`, `vgagfx`, `bus`, `pnp`, `mem`, `paging`, `vesa`, `fat`,
+  `k2misc` – Echtzeituhr `rtc_stamp`/`rtc_set` und `rom_str` für MSD; erstes
+  Segment damit 62,0 KB).
+  Ihre Einsprünge sind `__far`; sie selbst erreichen Kernelhilfen des
+  ersten Segments nur über Fern-Thunks (`kernel/k2thunk.c`, umgelenkt per
+  `#define` in `kernel/k2.h` – k2.h als letztes Include!), Ports und
+  CLI/STI inline. Gleiche Daten (DS). start.asm: Segmente KTEXT2/KTEXT2END
+  in Gruppe CGROUP2 hinter CGROUP, DS = CS + beide Größen. build.sh setzt
+  die Segmentwerte der Fernaufrufe fest auf KCODE (08h) bzw. KCODE2 ein
+  (Kernel liegt immer bei 10000h) und bricht bei anderen Relokationen ab.
+  Nahe Aufrufe aus KTEXT2 ins erste Segment fängt der Linker nicht immer
+  ab – neue Hilfen immer über k2.h. Grafik aus vio.c steht in
+  `kernel/vgagfx.c`, gemeinsame Sitzungsdaten in `kernel/vioint.h`.
+  Drittes Codesegment KCODE3 (Selektor 258h, vorher 238h/218h, `KCODE3_IDX` = letzter
+  GDT-Eintrag): `v86.c` (`redir.c` seit 18.11.2026 in KTEXT4; build.sh `K3MODS`, `-nt=KTEXT3`,
+  Gruppe CGROUP3 hinter CGROUP2, DS = CS + alle drei Größen; start.asm
+  ruft v86_exc/dpmi_trap/v86_tick über KCODE3). Vorher prüfen, dass ein
+  verschobenes Modul nah nur eigene Funktionen ruft (dmpobj: „Self“-
+  Fixups auf globale EXTDEFs). Stand danach: Code 65.463 + 13.823 +
+  44.510 Byte – das erste Segment bleibt voll, KTEXT2 hat wieder ~50 KB
+  frei (Ziel für Seltenes aus kernel.c), KTEXT3 ~20 KB für die Boxen.
+  Stand vorher: Code 48 + 8 KB (vorher 56 KB in einem Segment).
+  Viertes Codesegment KCODE4 (16.11.2026, Selektor 280h, `KCODE4_IDX` =
+  KCODE3_IDX + 5 hinter LDTD, NGDT + 1; build.sh `K4MODS`, `-nt=KTEXT4`,
+  Gruppe CGROUP4 hinter CGROUP3, DS = CS + alle vier Größen; Anlass:
+  erstes Segment 65.502, KTEXT2 65.323 Byte nach DriveSpace schreibend).
+  Darin `loop.c` und `vio.c` – vio.c bindet k2.h ein (Kernelhilfen über
+  die Thunks, Ports/CLI inline; neu `kbd_flush` -> kf_kbd_flush), alle
+  exportierten vio-Funktionen und `redraw` sind `__far` (kern.h,
+  vioint.h); kernel.c/kbd.c rufen sie fern, vgagfx.c ruft redraw/
+  vio_flush direkt statt über kf_redraw/kf_vio_flush. Geprüft mit
+  dmpobj (globale EXTDEFs von loop.o/vio.o nur ferne Funktionen). Stand
+  danach: Code 58.425 + 56.628 + 60.526 + 16.070 Byte, DGROUP 65.502
+  (GDT-Eintrag + kcode4_size: 34 Byte frei!) – danach Platz in DGROUP
+  (16.11.2026): der gemerkte Bildschirmtext einer beendeten Box (v86.c
+  `cap`, 25 × 80 Worte für v86_replay) liegt in einer eigenen Seite
+  (`cap_pg`, mem_alloc beim capture, frei nach dem Ausgeben; kein
+  Speicher -> Text geht verloren), DGROUP 61.506 Byte (4 KB frei). In
+  QEMU geprüft: HALLO und `command /c dir` aus CMD – Text steht danach
+  da; nach fünf Läufen MEM gleich (kein Leck). Wer DGROUP misst: wdis
+  zeigt je Objekt die BSS-Symbole mit Offsets (`wdis build/x.o`), die
+  Map nur öffentliche. Weitere Kandidaten: v86.c `dp_mem` (1,5 KB),
+  `sb_buf` (1 KB), `xh`/`dp_patch` (je 768 Byte). In QEMU geprüft: Start
+  von Platte und Diskette, MODE CON LINES=50, START GRAFIK 12 mit Maus
+  + Alt+Esc zurück, Box, EDIT, MEM, LOOP/DriveSpace schreibend (COMP
+  gleich), SHUTDOWN, fsck sauber.
+  Dabei gefunden (alter Fehler, seit der Auslagerungsdatei): beim Start
+  von Platte meldete `MODE CON LINES=50` „kann die Grafikkarte nicht“.
+  Der Startstapel (start.asm `kstack`, 1 KB, liegt im BSS direkt hinter
+  `vga_ok` und den ROM-Zeichensatz-Zeigern) lief in `swap_boot` über
+  (Pfad mit 261 Byte auf dem Stapel, darunter Anlegen der Datei über
+  FAT und IDE.SYS) und löschte vga_ok. Gemessen über Port E9h (unbe-
+  rührte Bytes am Stapelende): vorher 366 frei vor swap_boot, danach 0;
+  jetzt bekommt swap_boot den Puffer `fi_canon` von kmain, Rest 218–
+  284 Byte. Lehre: im Startpfad (kmain) keine großen Puffer auf den
+  Stapel – der Startstapel bleibt der Stapel des Leerlaufs.
+  6.0, vor FAT32 (in QEMU geprüft: Start von C:, XCOPY \DOS, CHKDSK /F,
+  SHUTDOWN, fsck sauber, Kopien gleich): `fat.c` (14 KB) nach KTEXT2 –
+  `struct ifs_driver` hat `__far`-Funktionszeiger, fat_*/mod_*/pre_*
+  und die IFS-Einsprünge (ifs_*, vol_move/present/reset) sind `__far`,
+  blk_read/blk_read_n/blk_write/blk_media/blk_nomedia/blk_invalidate/
+  kseg_alloc über Thunks (k2.h). Danach Code 51.258 + 34.408 + 51.526,
+  DGROUP 65.176 (die Fernzeiger der drei Treibertabellen kosten 102 Byte).
+
+- Absturzprotokoll (Wunsch des Nutzers, 23.11.2026): `panic()` legt
+  Meldung, Version, Task und das Ende des DMESG-Rings bei physisch
+  `PN_LIN` 120000h ab („ATPN“, Länge, Summe; hinter der Bitmap, die bei
+  über 256 MB ab 1 MB liegt), schreibt es mit `pn_disk` (kernel/panic.c,
+  KTEXT4) direkt über den Treiber nach `\DOS\SYSTEM\PANIC.DAT` und
+  wartet auf eine Taste -> Warmstart. `PANIC.DAT` (4 KB, SH) legt
+  `pd_prepare` bei jedem Start an: Kennung „ATPNDAT1“ + Zeit in Sektor 0,
+  Sektoren über ifs_bmap (bis 4 Bereiche), Datei bleibt zu (CHKDSK/DEFRAG
+  frei); in der Panik nur, wenn die Kennung noch dort steht und niemand
+  im Treiber steckt (`kf_pn_io`, current = -1, EOI, Interrupts an – der
+  Treiber wartet in der HLT-Schleife). Beim Start: `pn_check` gleich nach
+  mem_init (Seite per mem_take bis pn_boot), sonst PANIC.DAT; `pn_boot`
+  hängt an `PANIC.LOG` an (ab 32 KB neu), erste Zeile unter den
+  Startmeldungen. Gemessen: SeaBIOS löscht 7000h–FFFFh, lässt den
+  erweiterten Speicher stehen; das AMI-BIOS des 386 in 86Box löscht beim
+  Warmstart (trotz 1234h) allen Speicher – daher der Plattenweg. Geprüft:
+  QEMU (RAM und Platte allein), 86Box 386DX/40 mit AHA-154x (Platte),
+  fsck sauber. Dabei behoben (älter): nach einem unsauberen Ende konnte
+  AUTOCHECK C: nicht sperren (Auslagerungsdatei offen), merkte die
+  Prüfung für den nächsten Start vor – und dort war die Datei wieder
+  offen. Jetzt bleiben Auslagerungsdatei und LOOP= zu, wenn das Start-
+  laufwerk nicht sauber war oder AUTOCHK.LST eine Prüfung nennt
+  (`conv_pending` 2). Auch auf `6.3` und `5.x` (dort `chk_pending`,
+  23.11.2026, in QEMU geprüft).
+
+- PROCFS (Vorschlag von mir als Hilfe bei der Fehlersuche, vom Nutzer
+  gewünscht, 23.11.2026): `kernel/procfs.c` (seit 25.11.2026 Segment
+  PTEXT vorn im Start-Segment – ohne `SET PROCFS=` gibt kinit_done es mit
+  frei, sonst bleibt KCODEI dafür; Texte `MK_FP(KCODEI, …)`) – `struct
+  ifs_driver pfs_driver`, Laufwerk nach Wahl (Blockgerät DRV_UFS ohne Blöcke,
+  wie NET USE), `procfs_boot` nach pn_boot in kmain (5 Byte im ersten
+  Segment), ab Werk aus (Wunsch des Nutzers), nur mit `SET PROCFS=X:` in der
+  CONFIG.SYS (Systemumgebung). Jede
+  Datei entsteht beim Öffnen in einem 24-KB-Kernelsegment (erst beim
+  ersten Öffnen), Lesen eines anderen Handles erzeugt sie neu. Mini-
+  printf `pf` (Teilen über DIV 32/16, kein __U4D). Texte im Codesegment
+  über `__based(__segname("_CODE"))` (CS-relativ, KCODE4 lesbar) – mit
+  `__segname("KTEXT4")` legte Watcom ein FAR_DATA-Segment hinter DGROUP
+  an (build.sh brach ab); Fernzeiger auf solche Texte: `MK_FP(KCODE4,
+  (unsigned)p)`. Tabellen direkt (kernel.c: static weg bei klock,
+  dl_owner, xg_*, kseg_own, env_sel, kstack, bc_*, files; struct ofile
+  und struct drvslot jetzt in task.h, NXG/KSTACK in kern.h), Box-Werte
+  über `v86_pfs` (v86.c, Zahlen). Lehre: ein IFS-Treiber setzt
+  `f->drive` in open selbst (sonst liest ifs_read ein anderes
+  Laufwerk). Erstes Codesegment 65.452, DGROUP 63.152. Geprüft QEMU
+  (alle Dateien, DIR/TYPE/COPY/FIND, aus der Box, Schreiben abgewiesen)
+  und 86Box 386DX/40.
+
+- `EXEC_REPLACE` (DosExecPgm 5, Wunsch des Nutzers, 04.12.2026: „etwas
+  moderner als OS/2“, wie `execve`): kernel.c FAPI_EXECPGM legt das neue
+  Programm mit dem Elternteil des Aufrufers an (task_create erbt
+  Sitzung, Handles, Umgebung, Verzeichnis), setzt beim Aufrufer `bg` (er
+  weckt niemanden) und parent -2, dann `proc_quit`. Stub: warten, mit dem
+  Rückgabewert enden. Nutzer: GUI ExitWindowsExec (neue GUI.EXE ersetzt
+  die alte), CMD `EXEC Programm`, dazu `EXIT n` wie NT. In QEMU geprüft
+  (Rückgabewert kommt beim Wartenden an, PS ohne den ersetzten CMD,
+  Fehler kehrt zurück, MEM ohne Leck). Auf `5.x` noch nicht.
+
+- `RUN=` in der CONFIG.SYS (Wunsch des Nutzers, 23.11.2026, wie OS/2):
+  `cfg_nth` legt die Zeilen als RUN1..RUN8 in die Systemumgebung (auch
+  LOOP= nimmt jetzt cfg_nth), `run_boot` startet sie nach PROTSHELL in
+  Sitzung 1: `exec_nocon` (keine Tastatur, Eingabe NUL), Ausgabe und
+  Fehler nach NUL, bg, kein Elternteil; ohne Pfad Stamm, \DOS,
+  \DOS\SYSTEM. Meldung „■ RUN=…“ bzw. „- nicht gefunden“. In QEMU
+  geprüft (CMD /C DIR > Datei, MEM, fehlendes Programm, TAIL -f läuft
+  weiter und steht in TASKMAN /L, CMD bleibt bedienbar). Platz: pn_save
+  nach panic.c (klog_head/len/mid, subst_sel, KLOG_OFF jetzt in kern.h);
+  erstes Codesegment danach 65.129 Byte.
+
+- F8 beim Start (Wunsch des Nutzers, 20.11.2026, „überall“, auch für
+  AUTOEXEC.CMD; Anlass: eine in EDIT gespeicherte CONFIG.SYS von 6.2 –
+  ausgeliefert mit LF, EDIT schreibt CR LF – wurde über 4 KB und still
+  übergangen, Start ohne Treiber): start.asm sammelt im Real Mode die
+  BIOS-Tasten ab (F8 = Scancode 42h -> `boot_f8`), kernel.c `f8_wait`
+  gibt vor config_sys eine Sekunde (Zeile „F8: Startdateien
+  schrittweise“), `cfg_ask` fragt jede Zeile (J/Eingabe, N, Esc =
+  Rest ohne Fragen -> boot_f8 2), `step_arg` hängt an eine PROTSHELL
+  mit CMD `/STEP` an; CMD fragt „AUTOEXEC.CMD ausführen“ und jede Zeile
+  (F8 gilt nur für die AUTOEXEC.CMD beim Start – CMD setzt `step` danach
+  zurück; vom Nutzer gemeldet: ein späterer Aufruf fragte weiter.)
+  außer REM (`step`, nur oberste Stapelebene). read_cfg meldet eine zu
+  große Datei. Geprüft: QEMU, 86Box P3B-F (F8 ab dem Einschalten
+  gedrückt, NVRAM ohne CMOS-Halt – der Start ist nach ~30 s durch).
+  Auf `6.2` dazu CONFIG.SYS bis 8 KB (wie main seit 6d6a088).
+
+- CONFIG.SYS bis 4 KB (Fehler, beim 5.1-Test gefunden: `startup[512]` in
+  DGROUP – eine längere Datei wurde ganz übergangen, Start dann ohne
+  Treiber: „Startpartition nicht gefunden“): `read_cfg` liest in ein
+  vorübergehendes Kernelsegment (`cfg_sel`, kseg_alloc 4 KB), next_line
+  gibt es nach der letzten Zeile zurück (`cfg_release`: Seiten frei,
+  GDT-Platz leer). In QEMU mit 1.283 Byte geprüft.
+
+- TEMP/TMP (Wunsch des Nutzers): Kernel setzt sie neben COMSPEC/PATH in
+  der Systemumgebung auf X:\TEMP (Startlaufwerk; Start von Diskette und
+  C: eingehängt -> C:), nur wenn CONFIG.SYS sie nicht per SET setzt;
+  CMD /P macht DosMkDir(%TEMP%). Bisher nutzt kein AT-DOS-Werkzeug
+  temporäre Dateien (Pipes laufen im Kernel) – gedacht für DOS-Box/
+  Compiler.
+
+- Zeitscheibe: `fapi_dispatch` ruft nach jedem FAPI-Aufruf
+  `schedule_next()`, wenn die Scheibe (`SLICE`, 50 ms seit `slice_start`)
+  um ist oder Strg+C/Alt+Esc/Neustart anstehen. So bleiben Strg+C und der
+  Sitzungswechsel auch bei `grep -r` über große Platten bedienbar. Rechnen
+  ohne FAPI-Aufrufe hält das System weiter an (präemptiv erst 6.0).
+  6.0, Phase 2 Schritt 1 (in QEMU geprüft): präemptiv. start.asm `irq0`
+  prüft nach dem EOI, ob der unterbrochene Code in Ring 3 lief (CS-Bits
+  0–1 im Rahmen); nur dann pusha/es, CLD, `preempt()` (kernel.c): bei
+  abgelaufener Scheibe oder Strg+C/Alt+Esc/Neustart/resched_req
+  `schedule_next()` – wie beim FAPI-Rücksprung. Begründung: ein Task in
+  Ring 3 hält nie die Kernelsperre, alle anderen stehen an normalen
+  Wartepunkten, also braucht der 16-Bit-Kernel keine Wiedereintritts-
+  festigkeit (Kernel wird nie unterbrochen, wie OS/2 1.x). Der
+  unterbrochene Task wird im ISR-Zustand (IF=0, EOI schon geschickt) im
+  TSS gesichert und läuft später dort weiter bis zum IRET. Programme
+  sind 286-Code: keine 32-Bit-Register, FS/GS – das 286-TSS reicht (für
+  V86 später 386-TSS). Demo `\DEMO\BUSY [Runden] [/W]` (65536 Schritte
+  je Runde, ohne FAPI). Geprüft: BUSY in Sitzung 2, Alt+Esc und VER in
+  Sitzung 1 sofort; Strg+C bricht BUSY ab; zwei BUSY gleichzeitig kommen
+  beide voran (Vordergrund 12 statt 8 s, nicht genau halbe-halbe –
+  QEMU-Messung grob); zwei BUSY per DETACH + XCOPY über NCR8XX in 22 s,
+  SHUTDOWN beendet sie, fsck sauber. Vom Nutzer auf dem 486 in 86Box
+  bestätigt: mit zwei BUSY lässt sich weiter gut tippen und EDIT starten
+  (eine Bevorzugung interaktiver Tasks war daher nicht nötig).
+  Auf dem 386SX/2 MB in 86Box bestätigt: `grep -r` über die 2-GB-Platte im
+  Hintergrund, Vordergrund bleibt bedienbar, Alt+Esc schnell, Strg+C bricht ab.
+  `MEM` dort: 1.664 KB erkannt, 231 KB belegt, 1.433 KB frei.
+
+- Statuszeile rechts: Laufzeit wie `uptime -p` (Wunsch des Nutzers):
+  „seit 2 Tagen, 3 Std., 5 Min.“, Teile mit 0 fallen weg, neu je Minute
+  (vio.c `vio_status`). Zähler `uptime_m` (Minuten, 45 Tage) + `up60` im
+  Takt-Interrupt (start.asm), weil `uptime_s` 16 Bit ist und nach gut
+  18 h überlief (bleibt für DosSysInfo/MSD). Auf 5.x zählt rbox.c die
+  Zeit in der Box auch in Minuten nach.
+
+- Strg+Alt+Entf ist zweistufig: Die Taste setzt `reboot_count`, der
+  Scheduler schließt beim nächsten Durchlauf alle Dateien, ruft `blk_flush()`
+  und startet neu; IRQ 0 startet nach 5 s trotzdem neu.
+
+- 287 je Task (in QEMU geprüft): Der 286 setzt bei jedem Hardware-
+  Taskwechsel MSW.TS – vorher führte daher jeder 287-Befehl eines
+  Programms zu #NM und Abbruch. Jetzt `exc7` (start.asm): CLTS,
+  `fpu_nm()` (kernel.c) speichert den Zustand des bisherigen Besitzers
+  (`fpu_owner`, FNSAVE 94 Byte in `fpu_area[NTASK]`) und lädt den eigenen
+  bzw. FNINIT beim ersten Mal (`fpu_used`); ohne 287 Abbruch wie bisher.
+  `fpu_pm_init` beim Start: MSW.MP (auch WAIT prüft TS), FSETPM (der 287
+  muss den Protected Mode kennen), IRQ 13 frei. `irq13`: Port F0h
+  beschreiben (sonst hält das AT-Latch BUSY und der nächste 287-Befehl
+  wartet ewig), aus Ring 3 wie Ausnahme 16 „#MF Koprozessorfehler“ –
+  Programm wird beendet. `task_end` -> `fpu_task_end` (Besitz weg,
+  `fpu_reset` = CLTS, FNINIT, TS wieder setzen). Demo `\DEMO\FPUTEST
+  Start Schritte [/W] [/E]`: zählt im 287 abwechselnd +1/-1 mit DosYield
+  dazwischen; zwei gleichzeitig (Stapeldatei mit `start fputest 100
+  300000 /w` + `fputest 7 300000`) – Gegenprobe ohne Tausch meldet FEHLER
+  bei Schritt 1. `/E`: 1/0 mit unmaskierter Ausnahme -> Abbruch, 287 geht
+  danach weiter. Vom Nutzer auf dem SCAT (287XL) bestätigt: 300.000
+  Schritte OK, `/e` dreimal hintereinander jeweils #MF. QEMU löst IRQ 13
+  nur beim ersten Mal aus (IGNNE nach dem Schreiben auf F0h) – Eigenheit
+  von QEMU, nicht des Kernels. Auf dem 286 dauern 300.000 Schritte
+  einige Minuten.

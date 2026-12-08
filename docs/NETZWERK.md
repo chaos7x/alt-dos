@@ -976,3 +976,608 @@ NET passen – Windows NT hat ebenfalls NET.EXE und NET1.EXE) und liegt
 seit 27.11.2026 wie die U*.EXE in `\DOS\SYSTEM` (`HDSYS3`, Wunsch des
 Nutzers); NET sucht dort zuerst, dann in `\DOS` und im PATH (auch dessen
 `SYSTEM\`). In QEMU geprüft: `NET USER /DOMAIN` startet NET1 von dort.
+
+## Verlauf aus CLAUDE.md
+
+Aus CLAUDE.md hierher verschoben (08.12.2026, Wunsch des Nutzers: CLAUDE.md
+nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
+
+- Netzdrucker (beauftragt vom Nutzer, 23.11.2026, Punkt 7): `NET USE
+  LPT1: \\server\drucker` -> NET startet `SMBCLI --serve LPT1:`, das per
+  UFS_REG einen Platz mit drive = `UFS_LPT` (80h) + n anmeldet (ufs.c:
+  kein Laufwerk/Blockgerät). kernel.c: dev_open nimmt LPTn auch ohne
+  Anschluss, wenn `ufs_lpt(n)`; lpt_write -> `ufs_lpt_write(n, k + 1, …)`
+  (UFSOP_WRITE, h = Eintrag der Dateitabelle + 1, mehrere Handles warten
+  über `lpt_slot`), of_release -> `ufs_lpt_close` (UFSOP_CLOSE). SMBCLI:
+  je Handle ein Auftrag (CREATE „AT-DOS“ auf der Druckfreigabe, schreiben,
+  CLOSE = drucken), anderes Handle beendet den laufenden; neu `UFS_GETT`
+  (wartet höchstens rq.n s -> `UFSOP_IDLE`), damit endet ein Auftrag nach
+  15 s ohne Daten (`PTMO`; DOS-Boxen halten LPTn offen, wie NT). Lehre:
+  c_open benutzt BODY – die Daten des ersten WRITE vorher retten (hseg
+  WOFF), sonst stand „A T - D O S“ am Anfang jedes Auftrags. NET: `ldrv`
+  versteht LPT1–3/PRN, NETUSE.LST merkt „LPT1: …“. Test-Samba mit
+  Druckfreigabe: /etc/samba/smb.conf = Kopie von /tmp/sbprn/smb.conf
+  (Spool/Zustand unter /tmp/sbprn – /tmp/claude-0 ist 700, der Benutzer
+  test kommt dort nicht hin; samba-dcerpcd liest nur /etc/samba), ohne
+  valid users/force user in [drucker], Ausgabe /tmp/sbprn/out; Test
+  /tmp/claude-0/prn/run.sh. Geprüft: QEMU und 86Box 386DX/40 (NE2000):
+  COPY CONFIG.SYS LPT1 byte-gleich, ECHO > PRN, zwei INT-17h-Läufe aus der
+  Box in einem Auftrag (Ende nach 15 s), DIR > PRN, NET USE /D. Erstes
+  Codesegment danach 65.471 Byte (49 frei!).
+
+- TRACERT/ARP/ROUTE/WHOIS/CURL (Wunsch des Nutzers, 23.11.2026; Setup-
+  Diskette 3): TRACERT über NET_PING mit ttl_out (Typ 11 = Router),
+  PTR über dnsq.h (`DQ_MIN` lässt die Teile für DIG weg), ARP über neues
+  `NET_NEIGH` (8, `struct fapi_neigh`, tcpip.c `net_neigh` aus `arpc[]`),
+  ROUTE nur Anzeige aus NET_IFINFO (eigene Routen kennt TCPIP.SYS nicht),
+  CURL eigenes Programm mit dem HTTP-Teil von WGET (DGROUP 65 KB – voll),
+  `-w` auf die Standardausgabe. Testserver `/tmp/claude-0/cu/srv.py`
+  (HTTP-Echo 8081, Whois 4343). Ungeprüft: HTTPS bei CURL, mehrere Hops.
+  ARP zeigt wie Windows nur IPv4 (`-6` IPv6) – vom Nutzer gemeldet (25.11.
+  2026: „nur ein Rechner“): PING mit Namen nimmt bei globaler IPv6-Adresse
+  AAAA zuerst, die Nachbarn stehen dann unter `ARP -a -6`; ARP nennt jetzt
+  die Zahl der Nachbarn der anderen Familie. `IPCONFIG /WAIT` nahm schon
+  eine IPv6-Adresse (fe80:: steht sofort) – jetzt IPv4, erst nach der
+  halben Zeit reicht IPv6 außer link-lokal. In QEMU geprüft (Testfalle:
+  `-netdev user,ipv6=on` ohne `ipv4=on` hat kein DHCP).
+
+- DIG/NSLOOKUP (Wunsch des Nutzers, 23.11.2026; `apps/dnsq.h` gemeinsamer
+  DNS-Teil, task_dig.c wie BIND-dig, task_nslookup.c wie Windows) und
+  HOSTNAME gebunden mit Netz in der Box: Stub (stub/fapidos.c `net_box`)
+  ruft in einer AT-DOS-Box (IVT E0h -> F000, ARPL-Stummel) INT E0h 23h
+  (CX = NET_*, ES:DI Block, DX Größe; CX = FFFFh schließt Socket DX),
+  v86.c ruft net_fapi über RWIN; Socket-Handles tragen im Stub Bit 4000h
+  (DosClose). Testserver `/tmp/claude-0/dig/dnssrv.py` (dnspython,
+  127.0.0.1:5353, im Gast @10.0.2.2 -p 5353). Geprüft QEMU + 86Box 386.
+  MSD 2.11 in der Box (vom Nutzer gemeldet): „No Network“ -> INT 2Ah
+  AH=00h im Box-Kern (`int2a_entry`, `net_st`); NET-USE-Laufwerk als
+  Festplatte -> 4408h/440Dh scheitern für NET-USE-Laufwerke (E_FUNC);
+  B: fehlte -> BDA 0410h mit zwei Disketten, INT 13h 08h für A:/B: aus
+  CMOS 10h (`flop_geo`); INT 41h/46h zeigen auf `bios_fdpt` bei
+  F000:08C0. Gemessen mit einer Spur über `wtr_want`/`wtrace` (v86.c,
+  vorübergehend auf Port E9h), MSD /P schreibt den Bericht in eine Datei.
+
+- **SSH und SFTP** (Wunsch des Nutzers, 20.11.2026, 6.3 auf `main`):
+  `apps/ssh.c` (Transport/Anmeldung/Kanal, eine Verbindung), `apps/vt.h`
+  (xterm-Teilmenge in den LVB), `apps/ed25519.c` (Prüfung nach RFC 8032,
+  fe_* aus crypto.c exportiert; auf dem Rechner gegen Python geprüft),
+  `gcm_keyl` (AES-256-GCM). Puffer je 8 KB (`SSH_MAXDATA`, DGROUP: SSH
+  60 KB, SFTP knapp 64 KB). Testserver: paramiko im Scratchpad
+  (`/tmp/claude-0/sshd/srv.py`, Benutzer test/Geheim123!, Optionen hk=/ci=/
+  mac=/kbd) – ein Systembenutzer + sshd war hier nicht erlaubt. In QEMU
+  geprüft: ed25519+aes128-gcm (Shell, Farben, exec), ecdsa+aes256-gcm,
+  rsa-sha2-512+aes128-ctr+etm, rsa-sha2-256+aes256-ctr+hmac; Fingerabdruck
+  gleich `ssh-keygen -lf`. SFTP (Befehlsdatei mit ls, get, put, mkdir,
+  mget, rename, chmod, rm, !dir) in QEMU, Dateien MD5-gleich. 86Box P3B-F
+  (RTL8139, SLiRP): Anmeldung, `top` im Terminal, SFTP 300 KB in 2,6 s
+  (~107 KB/s je Richtung). Dabei gefunden (Mitschnitt per QEMU
+  filter-dump + dpkt): `get()` wartete nach Kanaldaten bis zur Frist
+  (500 ms je SFTP-Anfrage, 7 KB/s) – kehrt jetzt nach Daten/Fenster
+  zurück. Offen: Ed25519-Zeit auf 286/386, echtes OpenSSH, Umlaute über
+  die Tastatur, mehrere SFTP-Anfragen gleichzeitig.
+
+- Netzwerk in 6.x (Wunsch des Nutzers, 15.11.2026; noch nicht begonnen,
+  nach dem Release von 6.0): erst die Grundlage, die Domäne zuletzt.
+  (1) Netzwerkkartentreiber mit IRQ (RTL8139 zuerst – läuft in
+  86Box, QEMU und Proxmox –, dann PCnet – auch VMware (vlance, Vorgabe
+  bei DOS-Gästen) und VirtualBox –, dann Intel e1000 – VMware,
+  VirtualBox, QEMU/Proxmox –, NE2000 ISA/ne2k_pci zuletzt) und TCP/IP (ARP, IP,
+  ICMP, UDP, TCP) als Treiber/Modul mit eigenen Segmenten – DGROUP des
+  Kernels ist voll; FAPI-Sockets für Programme. (2) DHCP-Client, DNS,
+  SNTP, `PING`, `IPCONFIG`. (3) `WGET` und `CURL` (HTTP/1.1, FTP); HTTPS
+  braucht TLS 1.2 (ECDHE/RSA, AES-GCM, SHA-256 – große Zahlen ohne
+  32-Bit-Multiplikation in C, also mul16-Hilfen oder Assembler) – als
+  eigene Stufe. (4) Als Letztes für 6.x: AD-Beitritt mit Kerberos an
+  das Samba-AD des Nutzers: DNS-SRV (`_kerberos._tcp`, `_ldap._tcp`),
+  Kerberos v5 (AES-CTS/HMAC-SHA1, RC4-HMAC als Rückfall, Tickets,
+  Keytab), LDAP mit SASL/GSSAPI und kpasswd/SAMR für das Rechnerkonto
+  (`DOMJOIN`), SMB2/3-Client als `.IFS` (SPNEGO, Signierung HMAC-SHA256/
+  AES-CMAC; NTLMv2 als Zwischenschritt, `NET USE`), Anmeldung des
+  Domänenbenutzers beim Start, Wechsel des Maschinenkennworts. Kerberos,
+  LDAP und Beitritt als FAPI-Programme im Ring 3 (wie die Dienste von
+  OS/2 LAN Server), damit sie unter 7.0 unverändert laufen; dort neu nur
+  Treiber, TCP/IP und IFS. Später: Netzwerkkarte für die DOS-Boxen
+  (virtueller NE2000 oder Packet-Driver-Schnittstelle).
+  Entwurf abgestimmt (18.11.2026): `docs/NETZWERK.md` – TCP/IP als
+  Ring-0-Modul, eigene Kartenschnittstelle (Muster wie Packet Driver:
+  Platz holen, kopieren, fertig melden; Nachlauf wie Linux 2.0), Sockets
+  als Handles, IPv6 von Anfang an mitgedacht (Adressen innen 16 Byte,
+  sockaddr mit Länge/Familie, net_reg mit Version/Merkmalen).
+  Stufe 1 erledigt (18.11.2026; in QEMU geprüft: `-netdev user` – DHCP
+  10.0.2.15/Gateway/DNS, PING 10.0.2.2, nicht vorhandene Adresse ->
+  Frist; zwei AT-DOS-VMs über `-netdev socket,mcast=230.0.0.1:12345`
+  mit festen Adressen – ARP und Echo in beide Richtungen, 1.472 Byte;
+  DEVLOAD laden/entladen (Karte abgelehnt, solange TCPIP daran hängt),
+  Start über CONFIG.SYS mit 4 MB, isapc ohne PCI): Kernel `kernel/net.c`
+  (KTEXT4, ~1,3 KB) – DevHlp 23–30 (`include/net.h`: DH_NETREG/PROTO/RX/
+  RXDONE/SEND/CTL/INFO/KICK), Weiterleitung per `nf_call` (fern, DS =
+  Treiberdaten, ES:BX = Struktur), `net_poll` aus dem Scheduler-Durchlauf
+  und preempt, `FAPI_NET` (5Bh, ohne Kernelsperre) -> call_off des
+  Stapels; drv_unload/fehlgeschlagenes INIT -> net_drop, net_inuse.
+  Treiber: ferne Einsprünge über `fent0`–`fent4` in dcrt0.asm
+  (`drivers/netlib.h`: fent(n, f), inl/outl, fmove). `RTL8139.SYS`
+  (drivers/rtl8139.c, 3,4 KB): Ring 8 KB + WRAP, vier Sendepuffer im
+  DH_DMABUF-Puffer, IRQ, Mehrfachfilter über CRC-32, NC_LINK/STATS.
+  `TCPIP.SYS` (net/tcpip.c, 9 KB): Empfangsring 16 × 1.536 in einem
+  DH_KSEG-Segment, ARP (Cache 16, 4 wartende Rahmen), IPv4 ohne
+  Zerlegen, ICMP Echo + NET_PING (Warten per proc_block), DHCP (DISCOVER/
+  REQUEST/ACK, Erneuern bei T1, Release), NET_IFINFO/NET_DHCP. Programme
+  `PING`, `IPCONFIG` (apps/net.h: net_pton/net_ntop mit IPv6/RFC 5952).
+  Lehre: in Treibern liegen lokale Felder auf dem Kernelstapel (SS ≠
+  DS) – Hilfsfunktionen, die Zeiger darauf bekommen, brauchen `__far`
+  (Watcom warnt mit W112 „Pointer truncated“). CONFIG.SYS jetzt 4.009
+  Byte (Grenze 4 KB!). Nicht geprüft: 86Box, Proxmox. Weiter: UDP/TCP-
+  Sockets als Handles (OF_SOCK), DNS, dann IPv6.
+  NE2000 und 286 (Entscheidung des Nutzers, 18.11.2026: auch der SCAT
+  soll ins Netz – NE2000.SYS und TCPIP.SYS 286-tauglich, später nach 5.x
+  zurück, Version entscheidet der Nutzer): beide mit `$CFLAGS` (-2)
+  übersetzt (build.sh Abschnitt „Netzwerk“, Objekt net_*.o), netlib.h
+  nur noch 286 (fmove mit movsw, getds), inl/outl stehen in rtl8139.c.
+  `NE2000.SYS` (drivers/ne2000.c, 4,5 KB): DP8390, Senden Seiten 40h–45h,
+  Ring 46h–7Fh (NE1000 8 Bit: 20h/26h–3Fh), Remote-DMA per insw/outsw
+  direkt in den Platz des Stapels, Überlauf nach Datenblatt, Mehrfach-
+  filter; Suche /P:, dann PCI-Klone (10EC:8029 …), dann ISA 300h/280h/
+  320h/340h/360h/240h – Befehlsregister lesen (QEMU meldet 00h statt
+  21h!), Zähler-Probe wie Linux, Reset, PROM mit „WW“ (16 Bit: Bytes
+  doppelt); IRQ-Suche: Remote-DMA mit 0 Byte löst RDC aus, IRR der PICs.
+  Neu `NC_POLL` (net.h): Karten ohne IRQ (net_reg.irq = 0) holt TCPIP im
+  Nachlauf ab. In QEMU geprüft: isapc 4 MB mit ne2k_isa 300h/IRQ 9
+  (gefunden) und 320h /NOIRQ, ne2k_pci mit 20 × PING 1.472 Byte (Ring
+  läuft mehrfach um) – DHCP, PING, keine Fehler. Nicht geprüft: 86Box
+  (NE2000, RTL8019AS PnP), echte 8-Bit-NE1000.
+  Firewall (abgestimmt 18.11.2026, `docs/NETZWERK.md`): in TCPIP.SYS,
+  zustandsbehaftet, eingehend nur Antworten, Regeln je Programm,
+  FIREWALL.INI + FIREWALL.EXE; Entscheidung des Nutzers: ab Werk an,
+  PING von außen nur aus dem eigenen Netz. Kommt mit Stufe 2 (TCP).
+  Stufe 2a erledigt (18.11.2026; in QEMU geprüft mit einem DNS- und
+  UDP-Echo-Dienst auf dem Rechner hinter 10.0.2.2 – Skript im Scratch-
+  pad: NSLOOKUP Name/mehrere Adressen/NXDOMAIN, PING mit Namen, NC -u
+  Hin und Rück, Port ohne Antwort -> Frist; Firewall: hostfwd udp an
+  einen lauschenden NC -l wird abgewiesen, mit /NOFW kommt es an;
+  Strg+C beendet ein wartendes NC und gibt das Socket frei, danach
+  DEVLOAD /U TCPIP): Kernel `OF_SOCK` (9, f.first = Nummer im Stapel) –
+  DosRead/DosWrite ohne Kernelsperre (fapi_nolock) -> `net_srw`,
+  of_release -> `net_sclose`; `kf_sock_new`/`kf_sock_id` (kernel.c,
+  of_alloc ohne Sperre – schläft nicht). net.c: Socket-Aufrufe tragen
+  vorn das Handle, net_fapi übersetzt es (lsl-Prüfung) in `net_call.sock`;
+  SOCKET/ACCEPT -> Handle. Stapel `net/sock.h` (in tcpip.c eingebunden):
+  16 Sockets, Puffer 16 × 4 KB in einem DH_KSEG-Segment (64 KB),
+  Datagramm-Ring je Socket, Absenderports ab 49152, sockaddr wie BSD
+  (Port in Netzbytefolge), DNS-Aufloeser (eine Anfrage zur Zeit,
+  Puffer static – Kernelstapel knapp!, Cache 8, Suffix aus DHCP-Option
+  15), Firewall: Peer-Liste je Socket (4, 2 min). Programme NSLOOKUP,
+  NC (-u), PING mit Namen; apps/net.h net_lookup (NET_RESOLVE_FN).
+  Lehre: Wer im Ring-0-Modul wartet (proc_block ohne Kernelsperre), kann
+  per Strg+C beendet werden – Zustand im Modul darf nicht an der
+  wartenden Funktion hängen (Freigabe über NETK_CLOSE beim Schließen).
+  Firewall-Regeln je Programm erledigt (18.11.2026, Wunsch des Nutzers
+  „baue Werkzeuge, die du brauchst“; in QEMU und 86Box 386/NE2000
+  geprüft: eingehend TCP ohne Regel abgewiesen – gezählt, DMESG
+  gedrosselt einmal je Sekunde –, mit `ALLOW NC.EXE TCP 5556 FROM
+  LOCAL` angenommen (Treffer gezählt), nur 192.168.0.0/16 erlaubt ->
+  10.0.2.2 abgewiesen, UDP ohne/mit Regel, `/LOAD` mit Fehlerzeilen
+  (Zeilennummer, Rest gilt), OFF/ON, Start mit `FIREWALL /LOAD /Q` in
+  AUTOEXEC.CMD still ohne Netz): `net/fw.h` (in tcpip.c hinter
+  same_net) – 16 Regeln `struct fapi_fwrule` (Programm, „*“ = jedes,
+  Protokoll, Ports, Netz/Präfix oder FWR_LOCAL), nur Erlaubnisse;
+  `fw_allow` beim SYN an einen Listener (Programm des Listeners), bei UDP
+  ohne Peer-Eintrag, bei ICMP-Echo von außerhalb des eigenen Netzes
+  (Programm „“, trifft nur „*“-Regeln). Geschlossene Ports zählen still
+  (sonst flutet jeder Rundruf das DMESG). Programmname: der Kernel legt
+  ihn in `net_call.prog` (task[current].name, net.c ncall), der Socket
+  merkt ihn (`sk[].prog`, Kinder von ACCEPT erben). DevHlp 31 `DH_KLOG`
+  (Text nur ins Protokoll, nicht auf den Bildschirm wie DH_PUTS). FAPI
+  NET_FWCTL (FW_GET/SET/ADD/DEL/CLEAR/LOG), NET_SOCKLIST. Werkzeuge
+  `FIREWALL.EXE` (gleiche Befehle in `\DOS\SYSTEM\FIREWALL.INI`, nur
+  Kommentare ab Werk), `NETSTAT [-a]` (Zustände wie im deutschen
+  Windows, Programm-Spalte; lokale Adresse einer Verbindung = Adresse
+  der Karte über route4), `IPCONFIG /WAIT[:s]` (Stapeldateien warten
+  auf DHCP). Testfalle: ein Programm im Hintergrund (DETACH) liest die
+  Tastatur der Sitzung mit – NC im Hintergrund interaktiv schluckte die
+  Tasten; dort `< NUL` geben. Offen: Regeln je Programm ausgehend,
+  Härtung (zufällige ISN, Grenze halboffener Verbindungen).
+  86Box-Gegenprobe der Stufen 1–2b (18.11.2026, 386DX/40 4 MB mit
+  NE2000 ISA und P3B-F mit RTL8139, SLiRP): DHCP, PING, NSLOOKUP, NC
+  UDP/TCP, 1 MB herunter und hinauf (MD5 gleich) neben DETACH XCOPY
+  \DOS, eingehend per Weiterleitung mit /NOFW, CHKDSK sauber. Drei
+  Funde, die QEMU nicht zeigte: (1) **FAT zerstört** beim Download
+  (verlorene Ketten, auch unbeteiligte Dateien): `irq_common` und
+  `devhlp_entry_` (start.asm) sicherten FS/GS nicht – bisher riefen
+  IRQ-Routinen nur kleine DevHlp, die NE2000 läuft aus dem IRQ durch
+  net.c (Fernzeiger in FS/GS) bis in den Stapel; unterbrach sie fat.c,
+  schrieb der FAT-Code danach in ein falsches Segment. Jetzt beide
+  gesichert, zurückgeladen nur, was `verr` noch als gültig meldet (ein
+  DevHlp kann Segmente freigeben – sonst Kernel-Panik beim Start, #GP
+  0190h). Lehre: Wer aus einer Interruptroutine Kernel-C ruft, braucht
+  FS/GS gesichert. (2) NE2000-IRQ nicht gefunden: 86Box gibt beim
+  Remote-DMA mit 0 Byte nur einen Puls (DP8390_FLAG_CLEAR_IRQ), im PIC
+  bleibt nichts – find_irq stellt erst RDC her und gibt dann IMR frei
+  (INT = ISR & IMR bleibt oben, wie bei der echten Karte), Takt/
+  Tastatur/Kaskade ausgeblendet. Auf IRQ 3 (86Box-Vorgabe) kam in
+  dieser VM gar nichts an (COM2 sitzt dort) – VM auf IRQ 10. (3)
+  `/DNS:` ging bei DHCP verloren, gilt jetzt vor dem DHCP-DNS. Dazu
+  vorsorglich: net_poll läuft auf eigenem Stapel (`net_stk`, 1 KB in
+  DGROUP; gemessen ~400 Byte), weil er aus dem Scheduler auf dem
+  Kernelstapel eines Tasks mitten im Plattenauftrag liefe. Testfalle:
+  NC mit Konsole als Eingabe schickt Getipptes an den Server – der
+  schließt mit ungelesenen Daten per RST (Download bricht ab).
+  Stufe 2b TCP erledigt (18.11.2026; in QEMU geprüft mit Diensten auf
+  dem Rechner – Echo 7777, 1-MB-Sender 7780, MD5-Senke 7781, Skript im
+  Scratchpad: NC Echo, 1 MB herunter (`NC … > DATEI`, MD5 gleich) und
+  hinauf (`NC … < DATEI`, Senke meldet gleiche MD5), eingehend per
+  hostfwd: mit Firewall „Keine Verbindung“, mit /NOFW angenommen, Daten
+  in beide Richtungen): `net/tcp.h` (in sock.h eingebunden) – Zustände
+  wie RFC 793, Senden go-back-N aus dem 4-KB-Puffer des Sockets, RTO
+  nach Jacobson in Takten (Rückzug verdoppelt, 60 s Schluss), Slow
+  Start/Congestion Avoidance, schnelles Wiederholen nach 3 doppelten
+  ACKs, Nagle, verzögertes ACK, Fenster 4 KB, MSS 1460 (aus SYN
+  übernommen), TIME_WAIT 2 s, verwaistes FIN_WAIT2 60 s. LISTEN legt
+  Kinder an (Rückstau bis 7, Vorgabe 4), ACCEPT liefert ein neues
+  Handle. Eingehendes SYN bei Firewall an: verworfen (RST nur ohne
+  Firewall). TCPIP.SYS danach 21,9 KB. Nächster Schritt (abgestimmt):
+  Firewall-Regeln je Programm (NET_FWCTL, FIREWALL.INI, FIREWALL.EXE)
+  vor allem, was lauscht; dann SELECT, IPv6.
+  Härtung und SELECT erledigt (18.11.2026, „Ok. Los.“ des Nutzers; in
+  QEMU und 86Box (386DX/40 4 MB, NE2000) geprüft: `NC -l -k 5556` mit drei gleichzeitigen Verbindungen vom
+  Rechner – Eingänge mit Absender, Trennen einer lässt die anderen
+  weiterlaufen, getippte Zeile kommt bei beiden Gegenstellen an;
+  NETSTAT -a zeigt zufällige UDP-Ports (53538, 62471); 1 MB hin und
+  zurück MD5 gleich, PING): tcpip.c Zufall `rnd32` (xorshift, gemischt
+  mit Takt und Länge/IP-Kennung jedes Rahmens), IP-Kopf nur 20 Byte
+  (Optionen -> verworfen), Absender 0/127/224+/eigene verworfen, kein
+  Echo auf 255.255.255.255. tcp.h: `isn_new` = Takt · 2500 + Hash aus
+  `isn_key` (beim ersten Gebrauch aus rnd32) und Adressen/Ports;
+  `HALFMAX` 4 halboffene über alle Listener (`syn_drop` zählt); RST
+  schließt nur bei seq == rcv_nxt, im Fenster -> ACK (RFC 5961).
+  sock.h: Absenderport je Aufruf zufällig 49152–65535; `wake(i)` statt
+  proc_run(SEV) weckt zusätzlich die SELECT-Warter (`SEL_EV`, `sel_n`);
+  `sk_ready`/`sk_select` (NET_SELECT 1Eh, `struct fapi_select`, bis
+  `NSEL_MAX` 8, Frist in ms, FFFFh ohne). Kernel net.c übersetzt die
+  Handles auf eine Kopie im Kernelstapel (kf_sock_id) und legt ready
+  zurück. NC `-k` (`serve_multi`, Rückstau 7). Testfalle: ein vorher
+  hängender NC-Lauf ließ einen Test scheitern – vor jedem Lauf mit
+  TASKMAN /K NC aufräumen; eine noch laufende QEMU mit hostfwd auf 5556
+  fängt die Verbindungen für 86Box ab (in 86Box kam „nichts an“) – vor
+  dem 86Box-Test QEMU beenden. Dabei behoben: NC gab bei zwei Meldungen
+  feste, falsche Längen an VioWrtTTY (2 Byte Müll „ S“ bzw. ein Zeichen
+  zu wenig). Nicht geprüft: SYN-Flut (kein Werkzeug).
+  DETACH ohne Konsole (Meldung des Nutzers: ein NC im Hintergrund nahm
+  die getippten Befehle weg; abgestimmt 18.11.2026 – Besitz der Konsole
+  wie bei Unix, Verhalten beim Lesen wie OS/2 DETACH, kein Anhalten ohne
+  `fg`): DosExecPgm `EXEC_DETACH` (3) statt EXEC_BG nur für DETACH (CMD
+  run_program sync 2) und PRINT /WORK; Pipe-Teile (run_bg) bleiben
+  EXEC_BG und behalten die Tastatur (MORE). kernel.c: `task.nocon`
+  (task.h), gesetzt über `exec_nocon` in task_create, geerbt von Kindern
+  in derselben Sitzung (START = eigene Sitzung bekommt wieder eine
+  Konsole), auch für eine wiederverwendete Box (box_reuse); `nocon_std`
+  ersetzt eine Konsolen-Standardeingabe durch einen NUL-Eintrag (also
+  DosQHandType = Gerät, Lesen 0 Byte – NC nimmt dann den Weg ohne
+  Tastatur); con_read liefert 0, KbdCharIn/MouOpen `FAPI_ERR_NOCON`
+  (FFF3h), KbdPeek 0; eine Box ohne Konsole bekommt keinen Bildschirm
+  (v86_start -1). Ausgaben auf den Bildschirm bleiben. In QEMU geprüft:
+  `DETACH NC -l -w 60 5556` ohne `< NUL`, Verbindung vom Rechner offen,
+  währenddessen VER/DIR im Vordergrund richtig; `DIR | MORE` blättert;
+  `DETACH MEM > X`, `DETACH COMMAND /C DIR > X`, PRINT. Stub (MS-DOS):
+  EXEC_DETACH wie EXEC_BG abgelehnt. Testfalle: qkde3.py setzt die
+  deutsche Belegung voraus – nach `keyb us` tippt es `-` als `/`.
+  DETACH mit Umleitung (vom Nutzer gemeldet, 23.11.2026: `DETACH CMD /C
+  DIR C:\ > D.TXT` – auf `main` stand in D.TXT nur „ Datenträger in
+  Laufwerk “ + „ergrund (DETACH).“): die Umleitung gilt für die ganze
+  Zeile, also auch für die Meldung „Das Programm läuft im Hintergrund
+  (DETACH).“ von CMD selbst – sie landete in der Datei (in QEMU auch auf
+  `6.3`, dort davor statt mitten hinein; ein Bisect hat so keine Grenze).
+  CMD schreibt sie jetzt auf `con_out` = Standardausgabe vor der
+  Umleitung der Zeile (execute_line). Dazu im Kernel: FAPI READ/WRITE
+  lasen `files[k].pos`, bevor ifs_read/ifs_write in VLOCK auf die
+  Laufwerkssperre warten konnten – teilen sich zwei Tasks einen Eintrag
+  (CMD und das losgelöste Kind), schrieb der Wartende an der alten Stelle
+  über den anderen (passt zum Bild beim Nutzer). Jetzt erst `vol_lock`,
+  dann die Stelle. Den Wettlauf selbst hat QEMU nicht gezeigt (auch nicht
+  mit gedrosselter Platte, 150 ECHO-Zeilen neben DETACH DIR /S in einen
+  Eintrag). In QEMU geprüft: D.TXT nur mit der DIR-Ausgabe, Meldung auf
+  dem Bildschirm, `TYPE | FIND`, fsck sauber.
+  bg/fg wie bei Linux (Frage des Nutzers, 18.11.2026; Entscheidung:
+  jetzt nicht bauen, vormerken): volle Jobsteuerung (Strg+Z anhalten –
+  kollidiert mit Strg+Z = Dateiende –, Zustand „angehalten“, SIGTSTP/
+  SIGCONT, Jobliste in CMD) lohnt nicht, Sitzungen (START, Alt+Esc)
+  decken den Fall ab wie bei OS/2/NT. Bei Bedarf die kleine Fassung:
+  `JOBS` (losgelöste Programme der Sitzung) und `FG n` (Kernelaufruf
+  nimmt nocon zurück, CMD wartet) – wirkt nur bei Programmen, die über
+  KbdCharIn lesen, nicht bei schon gelesenem Dateiende der Eingabe.
+  Bis dahin in LINUX.MAC `bg=DETACH $*`, `jobs=TASKMAN /L` (in QEMU
+  geprüft: `bg mem`, `jobs`).
+  IPv6 mit zwei Präfixen (vom Nutzer gemeldet, 20.11.2026: PING -6
+  ins Internet ging am echten LAN nicht, IPCONFIG zeigte nur fd00::):
+  ip6.h nahm je RA das zuletzt genannte Präfix. Erster Fix (öffentlich
+  geht vor) machte ULA-Rechner im LAN unerreichbar (vom Nutzer gemeldet:
+  WGET zu seinem Webserver mit fd00:: hing) – jetzt zwei Adressen je
+  Karte: `ga` (global) und `ua` (ULA, `IS_ULA` fc00::/7, eigene DAD/
+  Lebensdauer), v6_src wählt ULA für ULA-Ziele, sonst global, ohne
+  globale die ULA; v6_onlink, Annahme in ip6_in, nd_mine und IFINFO
+  kennen beide. sock.h fragt bei Familie 0 AAAA nur zuerst, wenn es
+  eine globale gibt. In QEMU mit v6peer2.py (RA mit fd00::/64 und
+  2001:db8:1::/64) geprüft: IPCONFIG zeigt beide, PING an fd00::99 geht
+  mit fd00-Absender. WGET `/?` brach die Hilfe ab (feste Länge 116).
+  IPv6 erledigt (18.11.2026, „weiter mit IPv6“; ohne DHCPv6, MLD,
+  Fragmente, Pfad-MTU, Datenschutzadressen): `net/ip6.h` (in tcpip.c
+  vor sock.h) – link-lokal fe80::EUI-64 beim Anmelden der Karte, DAD
+  (NS von ::, 1 s), RS bis 3 × je 4 s, RA: Standard-Router, Präfix /64
+  mit A-Bit -> globale Adresse (auch mit DAD), RDNSS (Option 25) als
+  DNS, SLLA des Routers; NS/NA (`nd_mine`, Zustände je Adresse 0 keine,
+  1 DAD, 2 gilt, 3 doppelt -> DMESG); ICMPv6-Echo beantworten (nicht an
+  Multicast, von außerhalb der eigenen Netze nur per Regel) und senden
+  (`ping6`, Fehler 1/3 als 3/11 wie IPv4); `route6`/`v6_src`/`ip6_out`
+  (Multicast -> 33:33:xx, sonst Nachbar oder Router). tcpip.c: ein
+  Nachbarcache für ARP und ND (Schlüssel 16 Byte, `arp_request` ->
+  `nd_ask` bei IPv6, `arp_upd`), `l4sum` für beide (Pseudokopf aus 4
+  bzw. 16 Byte), `rx_s`/`rx_d`/`rx_hl` für das Paket in Arbeit (udp_in/
+  tcp_in bekommen nur noch Segment + Länge), `ip6_in` (Hop-by-Hop/
+  Zieloptionen überspringen, Rest verwerfen; angenommen an eigene
+  gültige Adressen, ff02::1, Solicited-Node), `route_any`/`ip_send`/
+  `L4OFF` (Nutzdaten ab 34 bzw. 54), Mehrfachliste der Karte 33:33:0:0:
+  0:1 und 33:33:ff:xx:xx:xx, IFINFO mit globaler/link-lokaler Adresse,
+  gw6, IPv6-DNS, `/NOIPV6`. Rahmen mit der eigenen MAC als Absender
+  werden verworfen (QEMUs Socketnetz spiegelt sie zurück, DAD hielt die
+  eigene NS für einen Widerspruch – RFC 7527 beschreibt das Problem).
+  sock.h: Familienprüfung `fam_ok` (AF_INET nur IPv4, AF_INET6 beide,
+  außer V6ONLY), Gegenstellen der Firewall 16 Byte, udp_tx für beide,
+  DNS mit AAAA (`dns_ask(name, qt, …)`; Familie 0: AAAA zuerst, wenn es
+  eine globale IPv6-Adresse gibt, dann A), Server = IPv4-DNS der Karte,
+  dann RDNSS; Cache je Familie. tcp.h: route_any, MSS 1440 bei IPv6.
+  fw.h: 16-Byte-Adressen, Präfix über alle 128 Bit, LOCAL = link-lokal
+  oder eigenes Präfix, DMESG `[a:b:…]`. Programme: NC dual (AF_INET6-
+  Socket, `-4`/`-6`), net_lookup nimmt IPv6-Zahlenadressen (net_pton),
+  PING `-4`/`-6` ohne TTL bei IPv6, NSLOOKUP fragt AAAA und A, IPCONFIG
+  Einrückung des zweiten Gateways/DNS, FIREWALL-Text „…nach diesen
+  Regeln:“. TCPIP.SYS danach 46,8 KB (von 64). Lehre: W112 „Pointer
+  truncated“ in Treibern ernst nehmen – snm() bekam einen nahen Zeiger
+  auf ein Feld auf dem Stapel (SS ≠ DS).
+  Geprüft: QEMU mit Slirp (PING an fec0::2/fe80::2, SLAAC + IPv4 per
+  DHCP nebeneinander, IPv4 1 MB hin/zurück, eingehend IPv4 an den
+  zweisprachigen NC) und mit einer eigenen Gegenstelle am Socketnetz
+  (`v6peer.py` im Scratchpad: RA mit fd00::/64 + RDNSS, ND, Echo, DNS,
+  UDP-Echo, kleiner TCP mit Echo/100 KB senden/MD5-Senke, Verbinden zum
+  Gast): SLAAC, PING beide Richtungen, NSLOOKUP AAAA+A, NC UDP/TCP,
+  100 KB hin und zurück MD5 gleich, eingehend ohne Regel abgewiesen
+  (DMESG), mit `FROM LOCAL` angenommen. 86Box (386DX/40 NE2000 und
+  P3B-F RTL8139, Mehrfachfilter der Karten): SLAAC, PING global und
+  link-lokal, IPv4 1 MB MD5 gleich, CHKDSK sauber. Testfallen: QEMU
+  `-netdev user,ipv6=on` ohne `ipv4=on` schaltet IPv4 ab (DHCP schweigt);
+  die Umgebung hier hat kein IPv6 im Kernel – Slirp kann IPv6 nicht zum
+  Rechner weiterleiten (daher v6peer.py); 86Box schaltet IPv6 für SLiRP
+  nur beim Modem ein – in der lokalen Testkopie per Umgebungsvariable
+  `SLIRP_V6` (net_slirp.c, run86.sh). Offen: Durchsatz TCP ~14 KB/s in
+  QEMU (alter Stand gleich: 730 Segmente in 72 s) – Fenster 4 KB und
+  Abarbeitung je Takt; DHCPv6, MLD, Fragmente, Pfad-MTU.
+  Störsender (Anregung über eine andere Claude-Instanz, vom Nutzer
+  beauftragt, 18.11.2026): `tools/netfuzz.py` (Python, QEMU `-netdev
+  socket,mcast=…` mit rtl8139; Gegenstelle mit ARP/ND/DHCP/RA/DNS – DNS
+  teils absichtlich kaputt: Zeigerschleifen, Längen über das Ende,
+  65.535 Antworten –, dann Runden mit 22 Arten verstümmelter Rahmen:
+  verbogene IPv4-/UDP-/TCP-Längen mit richtiger Prüfsumme, TCP-Optionen
+  mit Länge 0/1/255 und MSS 0/1, Datenoffset 0/15, SYN-Flut von
+  wechselnden Absendern, ICMP-Fehler mit Müll innen, IPv6-Kopfketten,
+  ND/RA mit kaputten Optionen, Absender ::, ::1, ::a.b.c.d,
+  ::ffff:a.b.c.d, Multicast, TCP an Rundruf/Gruppen, DHCP-Antworten
+  ohne Anfrage, Riesen-/Kurzrahmen; nach jeder Runde PING v4/v6 und
+  TCP-Handshake). Im Gast TCPIP.SYS /NOFW, DHCP, `DETACH NC -l -k 5556`,
+  NSLOOKUP-Schleife. Zwei Läufe mit 12.300 und 20.300 Rahmen: danach
+  PING, TCP, DNS, XCOPY, Box, CHKDSK in Ordnung. Gefunden und behoben:
+  (1) **RTL8139 empfing nach einem Rahmen unter 64 Byte nie wieder**:
+  rx() hielt ihn für einen kaputten Ring, startete den Empfang neu,
+  setzte CAPR aber nicht zurück – die Karte hielt den Ring für voll.
+  Jetzt erst unter 18 Byte ein Fehler, CAPR = FFF0h beim Neustart.
+  (2) **Leck je halboffener Verbindung**: lief ein SYN_EMPFANGEN ab
+  oder kam ein RST, blieb der Kind-Socket mit zwei 4-KB-Blöcken für
+  immer belegt (ACCEPT nimmt nur verbundene) – gefälschte SYN füllten
+  so alle 16 Sockets. tcp_closed gibt nie angenommene Kinder frei (außer
+  mit FIN). (3) SYN-Flut: statt neue SYN zu verwerfen (4 gefälschte
+  sperrten den Port eine Minute), wird ein zufälliger halboffener
+  geopfert (SYN-Cache), SYN_EMPFANGEN nur noch 3 Wiederholungen. (4)
+  **Takte gingen unter Last verloren** (Uptime 2 statt 9 Min.):
+  preempt rief net_poll im Takt-Interrupt bei gesperrten Interrupts –
+  jetzt mit STI (EOI ist durch; ein Takt darin trifft Ring 0 und ruft
+  preempt nicht erneut). (5) DHCP: ACK/NAK im gebundenen Zustand nur
+  nach eigener Erneuerung (`dwait`, sonst konnte jeder per Rundruf
+  Adresse/Maske tauschen), Kennung (xid) zufällig je Anfrage, Adresse
+  0/127/224+ abgelehnt, Erneuerung nur vom bisherigen Server. (6) DNS:
+  Antwort nur vom gefragten Server, Port und Kennung je Anfrage zufällig
+  (gegen Fälschung), Satzlänge über das Ende -> Abbruch. (7) IPv6:
+  Absender ::1, ::a.b.c.d, ::ffff:a.b.c.d (täuschte sonst eine IPv4-
+  Gegenstelle vor – Firewall, Sockets) und Absender = Ziel verworfen,
+  von :: nur ICMPv6 (DAD), TCP an Gruppen verworfen; IPv4 an Rundruf
+  oder in der DHCP-Phase nur UDP. (8) MSS unter 64 gilt als 64 (sonst
+  Flut winziger Segmente). Testfallen: QEMUs rtl8139 nimmt ungepolsterte
+  Rahmen unter 60 Byte an, die Karte im 86Box wohl nicht; nach einer
+  Flut bleibt der Empfangsring (16 Plätze) kurz voll – PING direkt
+  danach geht verloren, die Wiederholung kommt an. In 86Box (P3B-F,
+  RTL8139) danach DHCP, PING, NSLOOKUP, NC UDP/TCP, 1 MB hin und zurück
+  MD5 gleich. Bekannt: `nc -u Name` nimmt die IPv6-Adresse zuerst und
+  fällt nicht auf IPv4 zurück (`-4` hilft).
+  WGET (6.2, 19.11.2026; `apps/task_wget.c`, LFN): HTTP/1.1 mit
+  Connection: close, Content-Length/chunked/bis Verbindungsende,
+  Weiterleitungen 301/302/303/307/308 (relativ und absolut, bis 5),
+  `-c` über Range + DosOpenRW/DosSeek (Größe per DosFindEntry), 416 =
+  schon vollständig, User-Agent `Wget/1.0 (AT-DOS)`, Zahlen ohne
+  32-Bit-Mul/Div (`udiv`, `mul10`/`mul100`). In QEMU (Testserver
+  `/tmp/claude-0/wg/srv.py` im Scratch: Range, chunked in Zufalls-
+  stücken, Weiterleitungen, ohne Länge, 404) und 86Box 386DX/40 mit
+  NE2000 (~90–150 KB/s) geprüft: 1 MB je Weg bytegleich, Fortsetzen ab
+  400.000, langer Name „Mein Text.txt“, ERRORLEVEL 8/3/1. Testfalle: in
+  Stapeldateien `%%20` statt `%20` (sonst ersetzt CMD `%2`).
+  FTP und TELNET (6.2, 19.11.2026; `apps/task_ftp.c` mit LFN,
+  `apps/task_telnet.c`): FTP wie das ftp von MS-DOS/Windows (Befehle,
+  eindeutige Abkürzungen, `-s:Datei`, `-n -v -i -d -A -4 -6`), Antworten
+  mehrzeilig (`123-` … `123 `), passiv PASV/EPSV (PASV mit privater
+  Adresse, die nicht zur Steuerverbindung passt, -> Adresse der
+  Steuerverbindung, NAT), aktiv PORT/EPRT über NET_BIND Port 0 +
+  NET_GETNAME. Platzhalter bei mget/mdelete selbst (`gmatch` wie Unix,
+  NLST des Verzeichnisteils – pyftpdlib und viele Server kennen keine
+  Platzhalter bei NLST), Ausgabe über STDOUT, Tastatur-Echo über
+  VioWrtTTY. TELNET: Optionen nur bei Zustandsänderung beantworten
+  (keine Schleifen), ECHO/SGA vom Server, TTYPE „ANSI“, NAWS 80 × Zeilen
+  der Sitzung, Zeilenbetrieb ohne Server-ECHO, Zeichenbetrieb sonst
+  (Enter = CR NUL), Tasten als VT100. In QEMU geprüft (pyftpdlib auf dem
+  Rechner im Scratchpad, eigener Telnet-Testserver): 700 KB hin/zurück
+  bytegleich, mget/mput/mdelete, ASCII, rename/mkdir/rmdir/delete/size,
+  550 für fehlende Datei, Mitschrift per `> DATEI`, anonym mit
+  umgeleiteter Eingabe; TELNET Verhandlung, Zeichen, ANSI-Farbe, Ende
+  durch den Server. Nicht geprüft: aktiver Modus (QEMU-SLiRP leitet die
+  Rückverbindung nicht weiter), IPv6/EPSV, 86Box (reine Programmlogik).
+  PCNET.SYS und E1000.SYS (6.2, 19.11.2026; `drivers/pcnet.c`,
+  `drivers/e1000.c`, Muster RTL8139): PCnet-PCI 1022:2000 (Chip aus
+  CSR88/89: Am79C970/970A/971/972/973/975), 16-Bit-Ports (WIO), Reset
+  durch Lesen von +14h, erst CSR0 = STOP lesen (Erkennung), BCR20 = 2
+  (32-Bit-Deskriptoren zu 16 Byte), Ringe 16/8 zu 1.536 Byte und Init-
+  Block in einem DH_DMABUF-Puffer, CSR4 APAD_XMT, Adressfilter ganz
+  offen (NF_ALLMULTI), RAP bleibt immer auf CSR0 (IRQ und Senden nur
+  dort, Senden unter CLI). E1000: Intel 8254x (100E, 100F, 1004 …),
+  Register über BAR 0 mit DH_PHYSMAP (24 KB) – den I/O-Zugang IOADDR/
+  IODATA bildet QEMU nicht nach (lieferte nur Nullen); MAC aus RAL0/RAH0
+  (sonst EERD), Ringe 8 × 2 KB / 8 × 1,5 KB, RCTL EN|BAM|MPE|SECRC, TCTL
+  wie im Handbuch, ein Sendeplatz bleibt frei. Lehre: QEMU schreibt beim
+  Empfang das Fehlerbyte nicht neu – Deskriptoren beim Anlegen und nach
+  jedem Rahmen ganz nullen, nur Rahmenfehler (97h) zählen (vorher wurde
+  das DHCP-Angebot verworfen). IPCONFIG zeigt „I/O“ nur, wenn es Ports
+  gibt, ohne IRQ „ohne IRQ (Abfrage)“. DEVLOAD: Meldung, wenn TCPIP
+  wegen noch offener Verbindungen (TIME_WAIT) nicht entladen werden kann.
+  CONFIG.SYS: Netzkarten in einer REM-Zeile (Grenze 4 KB, jetzt 4.054).
+  Geprüft: QEMU `-device pcnet` und `-device e1000` (DHCP, IPv6, PING,
+  je 1 MB über FTP hin/zurück und WGET bytegleich, ~3 MB/s, DEVLOAD /U
+  und neu laden); PCnet in 86Box (P3B-F, `pcnetpci` = Am79C970A, SLiRP:
+  DHCP, IPv6, PING, WGET und FTP je 1 MB bytegleich, ~1 MB/s, entladen/
+  neu laden, fsck nach SHUTDOWN sauber – CHKDSK > Datei meldet die
+  eigene, noch offene Ausgabedatei als verlorene Kette).
+  86Box hat kein e1000 (nur i8255x) – E1000 ungeprüft in 86Box, VMware,
+  VirtualBox und auf echter Hardware.
+  SNTP (6.2, 19.11.2026; `apps/task_sntp.c` + arcutil.o): eine Anfrage
+  (Version 4, Modus 3) an UDP 123, drei Versuche, Antwort Modus 4, Stratum
+  0 oder LI 3 = ungültig; Zeit = Sendezeit des Servers + halbe Laufzeit
+  (DosQTicks). TZ nach POSIX (Name auch `<+0530>`, Versatz hh[:mm[:ss]],
+  Regeln nur `Mm.w.d[/Zeit]`, Süd-Halbkugel über Beginn > Ende); ohne TZ
+  CET/CEST. Stellen: auf die nächste gerade Sekunde warten (FAT-Zeit hat
+  2-s-Schritte), DosSetDateTime. In QEMU gegen einen NTP-Testserver
+  (Python, feste Zeiten) geprüft: Juli/Januar in CET, UTC0, EST5EDT,
+  AEST/AEDT, IST-5:30; Umschalten MEZ/MESZ am 29.3. und 25.10.2026,
+  EDT/EST am 1.11.; nach dem Stellen Abweichung 0 s; ohne Server
+  ERRORLEVEL 1. Testfalle: in CMD ist `<` Umleitung – `SET TZ=<+0530>…`
+  geht nur in der CONFIG.SYS. Kein Kernelteil geändert, DosSetDateTime
+  wie bei DATE/TIME – kein 86Box-Lauf. Offen: DHCP-Option 42 (NTP-Server).
+  Big Lock Teil 6.2 (19.11.2026, docs/BIGLOCK.md „Stand 6.2“): das
+  meiste war mit Phase 6 schon da; übrig war die IFS-Brücke. `ireq` liegt
+  jetzt im Kontext je Task (kern_ctx), `MOD_DL` entfällt (Laufwerkssperre
+  genügt, dl_owner[NDRV] ist frei), ISO9660.IFS hält seinen Zustand in
+  vier Plätzen je Gerät (`struct st`, Zeiger `S`, nach jedem rd() neu
+  gesetzt, Felder per #define wie bisher benannt; verdrängter Platz hängt
+  beim nächsten Auftrag neu ein). Lehre: in QEMU fiel die alte Sperre nicht
+  auf (zwei gedrosselte CDs alt wie neu 61 s) – Gewinn ist Struktur, nicht
+  Tempo. In QEMU geprüft (s. BIGLOCK.md), kein 86Box (keine Hardware).
+  NLOOP 4 -> 8 (Wunsch des Nutzers, 19.11.2026): NBLK 12 -> 16, NKSEG
+  20 -> 28 (jedes Abbild braucht ein Kernelsegment; mit 20 waren nach dem
+  Start nur 6 frei), Selektoren KCODE2 248h, VWIN 250h, KCODE3 298h,
+  KCODE4 2C0h (kern.h, start.asm, build.sh, Prüfung in kernel.c), LOOP=
+  in CONFIG.SYS bis LOOP8. Dabei gefunden (alter Fehler): fat.c holte den
+  Selektor des EA-Namenscaches (`eac_sel`) erst bei Bedarf – waren die
+  Plätze schon von Abbildern belegt, fand fat.c lange Namen nicht mehr
+  (XCOPY legte `Ordner 5` zweimal an: ORDNER~1, ~2, dann „Ziel nicht
+  anlegbar“). Jetzt holt fat_ksel beide Segmente beim ersten Einhängen.
+  In QEMU geprüft: acht ISO-Abbilder + CD, alle Dateien bytegleich, XCOPY
+  mit langen Namen, Box auf L:, DOOM 1.9 mit SB (Timedemo läuft), Start
+  von Diskette, DriveSpace schreibend (PACKDISK /CHECK sauber), fsck
+  sauber; 86Box 386DX/40 4 MB (NE2000, AHA-154x).
+  Vom Nutzer in 86Box bestätigt (20.11.2026, P3B-F mit RTL8139 per pcap
+  am echten LAN, test-6.2): DHCP, SLAAC, PING -6 www.google.com, TELNET
+  zu seinem Postfix über fd00::, FTP passiv gegen test.rebex.net mit
+  Binärdownload (MD5 gleich), WGET http über IPv6, SNTP gegen
+  de.pool.ntp.org, Kopieren von zwei CD-Laufwerken gleichzeitig (Sperren
+  je Gerät), F8, Setup-Disketten (FORMAT C:, SETUP). Dabei: RTL8139 „IRQ
+  5 belegt“ – das BIOS gab der PCI-Karte den IRQ der ISA-SB16; mit IRQ 5
+  als „Legacy ISA“ im BIOS bekam sie IRQ 9.
+  Bemerkt, alt wie neu: in AUTOEXEC.CMD erscheint nach `COMMAND /C DIR F:\
+  > X` die Ausgabe eines zweiten `COMMAND /C TYPE … >> X` nicht.
+
+- SMB Stufe 1 erledigt (20.11.2026, `docs/NETZWERK.md` „SMB Stufe 1“):
+  `SMBCLI.EXE` (SMB 2.0.2/2.1, NTLMv2 in SPNEGO, Signatur HMAC-SHA256,
+  dir/cd/get/put/del/md/rd), `crypto.c` + MD4/MD5/HMAC-MD5, Zufall in
+  `apps/rnd.c`; in QEMU gegen Samba 4.19 (signing mandatory) geprüft –
+  Testserver: `smbd -D -s /tmp/claude-0/smb/smb.conf` (ncalrpc dir und
+  /run/samba anlegen). Offen: Domäne, SMB 3.
+
+- NET USE erledigt (20.11.2026, Entscheidung des Nutzers „Ring 3“ wie
+  FUSE; `docs/NETZWERK.md` „SMB Stufe 2“): Kernel `kernel/ufs.c` (KTEXT4,
+  FAPI 5Dh `FAPI_UFS`, Laufwerk mit `ufs_driver`, Blockgerät `DRV_UFS`),
+  Dienst `SMBCLI --serve X:` (Verzeichnisliste mit 8.3-Ersatznamen im
+  Segment, Handles 0–2 zu), `NET.EXE` (Kennwort über eine Datei in
+  %TEMP%, EXEC_DETACH). Testskript QEMU `/tmp/claude-0/smb/run2.sh`.
+  Wiederverbinden erledigt (Wunsch des Nutzers, Reihenfolge danach:
+  Domäne, Sperren, SMB 3): `sconnect`/`reconnect` in SMBCLI, offene Dateien
+  neu geöffnet, Auftrag einmal wiederholt; Tests run3.sh/run4.sh (Samba
+  mit `pkill smbd` ganz beenden – `-x` trifft das Kind nicht).
+  Domäne Stufe 1 Kerberos erledigt (20.11.2026, `docs/NETZWERK.md`
+  „Domäne Stufe 1“): `apps/krbcrypt.c` (SHA-1, PBKDF2, AES-256-CTS, RFC
+  3961/3962; Rechner-Test `tools/krbtest.*`), `apps/krb5.c` (AS/TGS,
+  GSS, Ablage %TEMP%\KRB5CC.DAT, Uhr vom KDC), KINIT/KLIST/KDESTROY,
+  SMBCLI `-k`, NET USE von selbst mit Kerberos. Test-DC im Scratchpad
+  (Samba-AD ATDOS.TEST, `samba-tool` nur mit `python3.12`, Start
+  `/tmp/claude-0/ad/start.sh`, QEMU-Tests `/tmp/claude-0/ad/q/k*.sh`,
+  Benutzer test/administrator, Kennwort Geheim123!). SMBCLI-DGROUP danach
+  60.618 Byte + 4 KB Stapel – voll. Stufe 2 DOMJOIN erledigt
+  (`apps/task_domjoin.c`, LDAP + SASL GSSAPI mit Vertraulichkeit,
+  `krb_wrap`/`krb_unwrap`, Ablage `\DOS\SYSTEM\DOMAIN.KEY`; TCPIP gibt
+  Puffer im TIME_WAIT ohne Handle sofort frei; Test-DC braucht die SPN
+  `ldap/dc1.atdos.test` – `samba-tool spn add` mit python3.12; Test
+  `/tmp/claude-0/ad/q/j1.sh`). RC4-HMAC als Rückfall (Konto des Nutzers
+  hatte nur RC4: KRB-Fehler 14; geprüft per Testbau nur mit Etype 23).
+  Stufe 3 Anmeldung erledigt (21.11.2026, `docs/NETZWERK.md` „Domäne
+  Stufe 3“): `LOGON.EXE` (Ticket, KDC-Prüfung über das host-Ticket mit dem
+  Rechnerschlüssel, Umgebung über FAPI_SETENV `ENV_CALLER`, Heimlaufwerk
+  per LDAP + NET USE), LDAP-Teil von DOMJOIN in `apps/ldapc.c`, DOMJOIN
+  setzt msDS-SupportedEncryptionTypes 24, KINIT-Realm aus DOMAIN.KEY/DHCP.
+  Test `/tmp/claude-0/ad/q/l1.sh` (homeDirectory des Benutzers test per
+  ldbmodify, Freigabe `daten`). HOSTS/HOSTNAME (Anregung des Nutzers,
+  21.11.2026): `\DOS\SYSTEM\HOSTS` bzw. `%ETC%\HOSTS` in net_lookup
+  (Ring 3, vor dem DNS), `HOSTNAME.EXE` + Datei `HOSTNAME`, FAPI_NET
+  `NET_HOSTNAME` (7), COMPUTERNAME; LOGON/HOSTNAME nur auf Diskette 2
+  (Diskette 1 voll). Stufe 4 erledigt: `DOMJOIN /RENEW` (Kennwortänderung
+  delete+add als Rechner selbst, `pwnew` in DOMAIN.KEY gegen Abbruch,
+  LOGON nach 30 Tagen und bei unterbrochenem Wechsel; DOMAIN.KEY 576 Byte,
+  524 weiter lesbar). Ausweichen auf andere DCs (krb5.c `krb_kdc_list`/
+  `krb_kdc_next`, Adressen des Domänennamens, je 4 s; `docs/NETZWERK.md`
+  „Domäne: Ausweichen“; Test mit DC2 + FS1 an der Brücke: `/tmp/claude-0/
+  fs/start.sh` (nach Neustart des Containers `net.sh`), `/tmp/claude-0/lk/
+  fo/fo.sh`). Sperren über das Netz Stufe 1 erledigt
+  (`docs/NETZWERK.md` „SMB Stufe 3“): FAPI 5Eh `FAPI_FILELOCK` -> ufs.c
+  `ufs_lock` -> `UFSOP_LOCK` -> SMB2 LOCK, `IFS_LOCKED`/`FAPI_ERR_LOCKED`
+  (FFF2h), Box 110Ah reicht an den Kernel weiter (21h). Test zwei QEMU
+  gleichzeitig mit `/tmp/claude-0/lk` (LK.COM A/B, go2.sh gegen den
+  eigenständigen smbd – der Test-DC verliert Freigabeeinträge, AD-Samba
+  dafür anhalten). NET USE /PERSISTENT + /RESTORE (LOGON stellt wieder her, `NETUSE.LST`, ohne Kennwortliste) erledigt (21.11.2026, `docs/NETZWERK.md`, Test `/tmp/claude-0/ad/q/p1.sh 1|2`). Freigabemodi beim Server erledigt (21.11.2026, `docs/NETZWERK.md` „SMB Stufe 4“: `OPEN_DENY*` in CX von FAPI_OPEN/CREATE, `ifs_share` -> `fapi_ufsreq.mask`, SMBCLI `share_of`, `IFS_INUSE`; Test `/tmp/claude-0/sh/go.sh`). SRV (`NET_FAM_SRV`), Ticket erneuern (`krb_renew`/`krb_tgt_fresh`, `KINIT /R`) und SMBCLI -k ausweichen erledigt (21.11.2026, `docs/NETZWERK.md`, Test `/tmp/claude-0/lk/srv/srv.sh`). DOSKERN Stufe 1 (DEM herauslösen) erledigt (21.11.2026): `include/dem.h`, `kernel/dem.c` (KTEXT4), `kernel/redir.c` nur noch Eingang, `kernel/dembox.h`; Kontext `dem_ctx` (4. Block in ctx_tab). DOSKERN Stufe 2 erledigt (21.11.2026): `atdoscm/` -> `\DOS\MDOS\ATDOSCM.SYS` (Real Mode, tiny, an 0060:0000; Verteiler, MCB, SFT/JFT/CDS, EXEC/Ende, CON, Strg+C über `ctrlc_stub`), Dateien über INT E0h 30h (redir.c `redir_cm`), E0h 31h = eigener Kern (`box_cm`, v86_fgbox zählt ihn als DOS-Box), kernel.c `load_cm`, DOSBOX.INI `DOS_KERNEL=ATDOSCM.SYS` (Vorgabe bleibt FreeDOS), BOXSHELL `owncm` ohne Redirector/CDS-Abgleich; geprüft QEMU (FreeCOM, MEM, Digger, DOOM 1.9 Timedemo mit SB) und 86Box 386DX/40 – Test-VM `/tmp/claude-0/86b/cm386`. Lehre: FreeDOS-MEM fragt UMBs mit 5803h BX=1 – ohne UMBs Fehler 1, sonst „UMB Kette beschädigt“. Stufe 3 erster Teil (21.11.2026): `tools/bioscmp.sh DIR cm` – DOS-Teil gleich MS-DOS 6.22; FCB (`atdoscm/fcb.c`), DPB-Liste LoL+0 (fehlte: `MEM /D` hing), UMBs per XMS 10h wie DOS=UMB (SC-Block 9FFFh, 5803h); geprüft QEMU + 86Box 386DX/40. Stufe 5 (Entscheidung des Nutzers, 21.11.2026: „Stufe 5“): ATDOSCM.SYS ist Vorgabe aller Boxen (kernel.c `BOX_DOS`), FreeDOS über `DOS_KERNEL=FREEDOS.IMG` in DOSBOX.INI (Rückfall, wenn die Datei fehlt); dafür DOS=HIGH vorgezogen – ATDOSCM als DOS-EXE gelinkt (CGROUP Code ab Offset 10h nach FFFF:0010, DGROUP mit Segment LTEXT = Eingänge unten bei 0060), A20 beim Programmstart aus (EXEPACK), INT-21h-Eingang schaltet bei Umlauf ein; MSCDEX im INT-2Fh-Eingang von ATDOSCM (BOXSHELL hängt sich bei `owncm` nicht ein); `tools/bioscmp.sh DIR fd` = FreeDOS-Box. Stufe 3 Rest (21.11.2026): 5Eh/5Fh, INT 2Fh 12xxh (`atdoscm/dosint.c`), Rahmen wie SAVE_WORLD, Kern ab 0070h, LoL bei DS:0026h (MS-DOS-MEM liest über 2F 1203h an festen Stellen), LoL+63/66/68 wie FreeDOS. Lehre: MS-DOS-MEM als Maßstab in derselben Box laufen lassen (MKDOSIMG aus `/tmp/claude-0/vcmp/s-ms622.img`, `[MEM.EXE] DOS_KERNEL=V.IMG`). Lehre: in Watcom-C stehen Eingänge aus LTEXT als `extern char x[]` (Datensymbol `_x`), nicht als Funktion – sonst falscher Bezug. Stufe 4 (21.11.2026): INT 24h/25h/26h, `\DOS\MDOS\CONFIG.SYS` der Box (`atdoscm/config.c`: DEVICE=/DEVICEHIGH= für Zeichentreiber, BUFFERS=, BREAK=), LOADHIGH über `mem_alloc_prog`; geprüft QEMU, 86Box 386DX/40 und DX4-100 (Test-VM `/tmp/claude-0/86b/cmdx`). Lehre: DOS/4GW sucht in der IVT zwei gleiche benachbarte Vektoren als freie Plätze und kreist sonst ewig – 60h–66h stehen wie beim BIOS auf 0. DOSKEY (von MS-DOS) und COMMAND.COM 4.0 (`msdos4/COMMAND4.COM`, MIT, gebaut mit `tools/msdos4.sh` in dosbox-x, Patch nur der Versionsprüfung; Platte und Setup-Diskette 3, `HDMDOS`) erledigt, Stufe 4 abgeschlossen. Netz in der Box Teil 1 (23.11.2026, `docs/DOSKERN.md` „Stand N1“): `DEM_NETINFO` (24), Box-Kern beantwortet 2Fh 1100h/B800h/B809h, 21h 5E00h, 5F02h/05h und 4409h für NET-USE-Laufwerke (fern, CDS 8000h) – nur mit Netz, Stand je EXEC (`net_sync`); geprüft QEMU + 86Box 386DX/40 NE2000 gegen Samba (Testprogramm im Scratchpad). COMMAND.COM 4.0 deutsch (`msdos4/patches/german.patch`, eigene Übersetzung; `<DIR>` bleibt wie im deutschen MS-DOS, Wunsch des Nutzers), dafür im Box-Kern 6523h, 2F 122Eh, INT-24h-Fehler vorab, Abbrechen bei eigenem Elternprozess; `drive_ok` legte die CDS beim Start bekannter Laufwerke nie an (DIR A: ohne Diskette zeigte C:). PATH aus der AUTOEXEC.BAT ohne `\DOS\MDOS`: BOXSHELL stellt es voran (`ab_mdos`, `BOXAUTO.BAT` bei /K). Lehre: Fehler in COMMAND 4.0 vorher mit der englischen Fassung gegenprüfen – alle drei Hänger lagen im Kern. Box-Kern auf dem 386 schneller (vom Nutzer gemeldet, 22.11.2026: MEM träge, Build 1008): FreeDOS-MEM liest MEM.DE byteweise, jedes Byte war ein Weg über INT E0h 30h in den Kernel – `atdoscm/file.c` hat jetzt einen Lesepuffer (1 KB, `rc_buf`; Lesen unter 512 Byte, jeder andere DEM-Aufruf verwirft ihn), `entry.asm` schaltet beim Stapelwechsel nicht mehr CLI/STI (MOV SS sperrt den nächsten Befehl ohnehin; ohne VME je eine Falle). Gezählt in QEMU: Fallen je MEM 50.177 -> 27.401, DEM-Aufrufe 5.200 -> 86; 86Box 386DX/40 4 MB: vier MEM 46 s -> 22 s, Ausgabe gleich, BIOSCMP unverändert, Box-Kern 1 KB größer. Danach (Nutzer: „Gedenksekunde“ vor der Ausgabe): FreeDOS-MEM liest MEM.DE in kitten.c Byte für Byte – `freedos/patches/mem-kitten.patch` (512-Byte-Blöcke, tools/freedos.sh wendet ihn an); Box-Kern ohne STI beim Eintritt (IF nur beim Warten auf Tasten, con.c `vsti`) und ohne CLI beim Rücksprung (erst Stapel zurück, dann InDOS), `bint` holt die Flags per LAHF statt PUSHF. Fallen je MEM 27.401 -> 3.172; 86Box 386DX/40: vier MEM 22 s -> 6 s. Dabei behoben (Fehler aus Build 1010): der Lesepuffer lieferte bei Lesen über sein Ende nur den Rest – Programme werten das als Dateiende (DOOM: „W_ReadLump: only read 96 of 132“); jetzt Schleife bis voll. Geprüft QEMU (DOOM-Timedemo, MEM, BIOSCMP gleich, Strg+C wie vorher) und 86Box 386DX/40. INT 25h/26h fertig wie MS-DOS 7 (Nutzer, 22.11.2026): Laufwerkssperre 440Dh 4Ah/6Ah (DEM `DEM_DLOCK` = FAPI_OPENDRIVE mit Sperre, Handle je Box in `struct rbx`), Schreiben `DEM_ABSWRITE`, 7305h, INT 25h/26h auf FAT32 0207h; Box-Kern `dlock_fn`/`dlock_end`/`abs7305` (dosint.c). Einzelheiten und Prüfung in `docs/DOSKERN.md` (INT 25h/26h). Grenze: Laufwerk mit SWAPPER.DAT oder LOOP-Abbild nicht sperrbar. LOCK/UNLOCK wie MS-DOS 7 (Hinweis des Nutzers: NT-Installation über eine Win98-Startdiskette): `apps/lock.asm` (Diskette 3), Sperre gehört der Shell (DX 4C4Bh), DEM sperrt mit `DRV_OPEN_OWNER` – der Besitzer darf weiter Dateien benutzen (`vol[].locked` = Task + 2). Lange Dateinamen in der Box (INT 21h 71xxh) und 440Dh 0871h (Wunsch des Nutzers, 22.11.2026): `atdoscm/lfn.c`, DEM `DEM_LPATH`/`DEM_LFIND`/`DEM_FCLUS`, alte Aufrufe nehmen lange Pfadteile wie Windows 95 (`is_long`); Einzelheiten und Prüfung (QEMU, 86Box 386DX/40 FAT32) in `docs/DOSKERN.md`. Dafür FREEDOS.IMG auf Setup-Diskette 3 (Diskette 2 war voll). DEFRAG von MS-DOS 6.22 in der Box (Frage des Nutzers, 22.11.2026): 2Bh/2Dh prüfen das Datum (DESQview-Abfrage), echter DPB/BPB aus dem Bootsektor, 440Dh 0867h, 21h 55h, Blocktreiber im DPB, FASTOPEN-Tabelle bei DS:0D30h – DEFRAG liest FAT und Verzeichnisse, meldet dann aber noch „FASTOPEN entdeckt“ (zurückgestellt – Entscheidung des Nutzers, 25.11.2026: „nicht wichtig“; `docs/DOSKERN.md`). Testprogramm im Scratchpad `/tmp/claude-0/s5/abs` (DSK.COM, r86.sh). SMB 3 kommt in 6.4 (Entscheidung des Nutzers, 21.11.2026), zusammen mit dem eigenen Box-Kern – SMBCLI/NET USE können 3.0/3.0.2/3.1.1 mit AES-GMAC/-CMAC, Prüfung der Server-Signaturen, VALIDATE_NEGOTIATE (3.0.x) und Verschlüsselung AES-128/-256 GCM/CCM (`apps/smb3c.c`, SHA-512 in `apps/sha512.c`; `docs/NETZWERK.md` „SMB 3“; Test `/tmp/claude-0/smb/go3.sh` mit smb.conf-Zusätzen, nach Container-Neustart vor dem Test-DC `/tmp/claude-0/fs/net.sh`). Lehre: DGROUP von SMBCLI ist voll – große Puffer, die nur kurz leben, hinten in `tx` legen. NET wie Windows (Wunsch des Nutzers, 22.11.2026; `docs/NETZWERK.md` „NET wie unter Windows“): HELP/HELPMSG/CONFIG/STATISTICS/TIME in NET.EXE (Zeitzone über `apps/tz.c`, aus SNTP), VIEW über `SMBCLI --view` (srvsvc per DCE/RPC), USER/GROUP/ACCOUNTS /DOMAIN in `NET1.EXE` (LDAP); NET/NET1 auf Setup-Diskette 3 (`HDDOS3`; NET1 seit 27.11.2026 als Hilfsprogramm in `\DOS\SYSTEM`, `HDSYS3`, Wunsch des Nutzers). SMBCLI `-m SMB2` / NET USE `/NOSIGN` (22.11.2026, für 5.x gebaut, gleiche Dateien): nur SMB 2.0.2/2.1, signiert nur auf Verlangen des Servers – auf dem SCAT 1 MB in 38 s statt ~9 min (SMB 3.1.1); SMBCLI danach 64.428 Byte. NET sucht SMBCLI/NET1 zuerst in \DOS des COMSPEC-Laufwerks, dann im PATH (`prog_path`; vorher scheiterte NET USE nach dem Start von Diskette 1, gefunden auf 5.x, 22.11.2026). Tests `/tmp/claude-0/ad/q/kn.sh`, `ku.sh` (Test-DC). Z: als Netzlaufwerk (auf 5.x gemeldet, 22.11.2026): das Vorlade-Laufwerk der CONFIG.SYS (PRE_DRIVE) blieb nach dem Start gesperrt (DIR Z: „Ungültiges Laufwerk“) – die Prüfungen gelten nur noch, solange `pre_on` steht (`IS_PRE`, kern.h); in QEMU geprüft. ISA-DMA über 16 MB (Frage des Nutzers, 22.11.2026: 386/486 mit mehr als
+16 MB und ISA-Karten): alles, was ein ISA-Gerät per DMA anfasst, kommt
+aus mem_alloc_low/kseg_dma (DMABUF je Task, Schreibpuffer, Spurpuffer,
+SB-Puffer, Auslagerungspuffer). Zwei Lücken für ISA-Busmaster (AHA-154x/
+BusLogic, 24 Bit) behoben: Treiber kommen jetzt unter 16 MB (load_image
+nimmt für FX_FLAG_DRIVER mem_alloc_low, sonst Rückfall) – AHA154X.SYS legt
+Mailboxen/CCBs in sein DS; bc_wb ohne Task-Kontext schreibt Blöcke über
+16 MB über einen eigenen 512-Byte-Puffer unter 16 MB (`bc_bsel`, nur bei
+mehr als 16 MB RAM angelegt). Geprüft in 86Box (486SP3C, 32 MB, AHA-1542C,
+Start von der Adaptec-Platte) mit einem Testbau, der alles ab 20 MB
+vergibt und bc_wb immer ohne Kontext schreibt: vorher „Startpartition
+nicht gefunden“, jetzt XCOPY \DOS (158 Dateien) gleich, fsck sauber.
+Testfalle: das Board 486SP3 hat einen NCR 53C810 eingebaut – eine Platte
+an „SCSI-Bus 0“ hängt dort am NCR, nicht am Adaptec.
+Startmeldung der Auslagerungsdatei (Wunsch des Nutzers, 22.11.2026: auf den 386 mit 2/4 MB überraschte die von selbst angelegte Datei): ohne SWAPPATH= steht darunter „(wenig RAM; SWAPPATH=OFF in CONFIG.SYS schaltet sie ab)“ (swap.c); in QEMU mit 4 MB geprüft.
+
+- TLS Stufe 1 erledigt (20.11.2026, Stand und Prüfung in
+  `docs/NETZWERK.md` „TLS“): `apps/crypto.c` (SHA-256, HMAC, PRF, AES-GCM,
+  X25519 – 286-Code, `mul16`, auf dem Rechner per `tools/cryptotest.*`
+  gegen Python geprüft), `apps/tls.c` (TLS 1.2 ECDHE-X25519 + AES-128-GCM,
+  EMS, SNI), WGET https mit `--no-check-certificate`; FAPI 5Ch
+  `DosRandom` (Entropie-Pool, start.asm `ENTMIX` in irq1/irq_common).
+  Testfalle: für ECDSA-Zertifikate muss secp256r1 in supported_groups
+  stehen. Stufe 2 erledigt (`apps/pki.c`: SHA-384/512, Montgomery-RSA
+  bis 4096 PKCS#1/PSS, ECDSA P-256/P-384, X.509; Kette gegen
+  `\DOS\SYSTEM\CACERT.PEM` aus `certs/cacert.pem` – Mozilla über curl,
+  MPL-2.0 –, Name, Gültigkeit ±1 Tag; WGET prüft jetzt standardmäßig,
+  `--ca-certificate=`; geprüft Rechner `tools/pkitest.*` 469 Fälle, QEMU
+  mit Test-CA, 86Box 386). Testfalle: in Watcom gilt `__far` in
+  `const u8 FAR *a, *b;` nur für `a` – jeden Zeiger einzeln vereinbaren.

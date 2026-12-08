@@ -294,3 +294,189 @@ erst danach auf Sperren achten (Kernelsperre + Gerätesperre).
 - Die GUI (GUI-WIN16.md) braucht unabhängig davon ihre eigene Sperre für
   die Win16-Programme (Win16Mutex im GUI-Prozess).
 - Gemeinsamer Fahrplan der Pläne: CLAUDE.md, „Fahrplan nach 6.0“.
+
+## Verlauf aus CLAUDE.md
+
+Aus CLAUDE.md hierher verschoben (08.12.2026, Wunsch des Nutzers: CLAUDE.md
+nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
+
+- **`sched_start()`** (vorgemerkt vom Nutzer, 24.11.2026; gebaut
+  25.11.2026, in QEMU geprüft – vor ihm laufen BASEDEV=-Treiber und der
+  künftige INT-13h-Rückfall des Notstarts ohne Tasks): der Start läuft
+  heute schon ohne Tasks (`current = -1`, keine Kernelsperre,
+  irq0 wechselt nicht), der Taskwechsel beginnt erst mit den letzten
+  Zeilen von `kmain` (kernel.c `load_tr(TSS_K)` + erstes
+  `schedule_next()`). Diese kommen in eine kernelinterne Funktion
+  `sched_start()` – für 6.x und 7.0 gleich, kein Systemaufruf (anders
+  als sysemt bei TRDOS 386), Verhalten unverändert. In 7.0 startet
+  sie später die weiteren CPU-Kerne. Siehe `docs/BIGLOCK.md`.
+
+- Phase 6, Sperren je Laufwerk statt der einen Kernelsperre (Entwurf,
+  Stufe 1 erledigt). Bestandsaufnahme: der Kernel wird nie unterbrochen,
+  geschützt werden muss nur, was über einen Schlafpunkt hinweg lebt
+  (ProcBlock im Treiber, yield/sleep_ticks). Das sind DMABUF (Zeiger aus
+  dir_entry, Daten des laufenden Treiberauftrags), `req`, SCRATCH/
+  SCRATCH2, die statischen Puffer in fapi_inner/task_create (Pfade,
+  ifs_dirent), die laufenden Variablen in fat.c (lfn-Sammler, ln_buf,
+  ea_rec/ea_tmp, sp_comp, nt_case, ferr, de_lba, lc_*), redir.c und die
+  Treiber selbst (nicht wiedereintrittsfest). Gemeinsame Caches (FCACHE
+  mit fc_drive, Verzeichnis-/EA-Cache, Sprungindex, Platten-Cache) sind
+  nach Laufwerk markiert, dürfen aber nicht mitten in einer Operation
+  wechseln. Entwurf: (1) DMABUF je Task (erledigt); (2) die laufenden
+  Variablen als Kontext je Task – zusammengefasst und beim Wechsel der
+  Sperre nur bei Bedarf getauscht (wie der 287: erst, wenn ein anderer
+  die Sperre wirklich nimmt); (3) Sperren: L_vol je Laufwerk über die
+  ganze IFS-Operation (auch über Schlaf), L_drv je Treiber/IFS-Modul,
+  die globale Sperre wird wie der „Big Kernel Lock“ von Linux 2.0 beim
+  Schlafen abgegeben und danach mit Kontext zurückgeholt; Platten-Cache:
+  Block „in Arbeit“ nicht verdrängen, erst nach dem Lesen eintragen;
+  task_end/Strg+C nur für Tasks außerhalb einer Operation; (4) Test:
+  zwei XCOPY auf verschiedenen Laufwerken (IDE + NCR) gleichzeitig.
+  Stufe 1 (in QEMU geprüft: XCOPY \DOS, zwei XCOPY gleichzeitig per
+  START, CHKDSK, DIR A:, HALLO und COMMAND /C in der Box, SHUTDOWN, fsck
+  sauber, Kopien gleich): jeder Task bekommt in task_create eine Seite
+  unter 16 MB (`dmab_pg`, mem_alloc_low), `switch_to` -> `dmab_set` legt
+  den DMABUF-Deskriptor um und vergisst `lc_dev` (gilt je Task);
+  `dmab_phys` statt DMABUF_LIN für Treiber und Disketten-Format; ohne
+  Speicher der gemeinsame Puffer bei 8000h. Der FAT-Cache hat einen
+  eigenen Selektor `FCACHE_SEL` (letzter GDT-Eintrag, linear 8800h) –
+  er bleibt gemeinsam. Kosten: 4 KB je Task. Vom Nutzer auf dem P3B-F
+  bestätigt: Kopieren und CHKDSK ohne Probleme.
+  Stufe 2 erledigt (in QEMU geprüft, Tausch über Port E9h mitgezählt:
+  CMD wird gesichert, sobald sein XCOPY/CHKDSK/die Box die Sperre nimmt,
+  und danach zurückgeholt, auch geschachtelt; XCOPY, zwei XCOPY per
+  START, CHKDSK, HALLO und COMMAND /C in der Box, SHUTDOWN, fsck sauber,
+  Kopien gleich; 2 MB): Kontext je Task = Tabellen `struct ctxblk`
+  (Zeiger, Länge) in kernel.c (`kern_ctx`), fat.c (`fat_ctx`) und redir.c
+  (`redir_ctx`). Statische Puffer aus Funktionen stehen dafür vor ihrer
+  Funktion (Präfix, z. B. `nj_tp`, `tc_path`, `sp_pbuf`, `op_dir`) und
+  werden per `#define` innerhalb der Funktion umgelenkt (`#undef`
+  danach); die Puffer der einzelnen Fälle von fapi_inner teilen sich die
+  Union `fi_u` (DGROUP 1,3 KB kleiner). `swin` merkt sich die Fenster
+  SCRATCH/SCRATCH2 (`scr_b`/`scr_l`), beim Zurückholen werden sie neu
+  gelegt. Ablage hinter dem DMABUF des Tasks (gleiche Zuteilung,
+  `dmab_np` Seiten, `ctx_pages`), Zugriff über den GDT-Eintrag `CTXWIN`;
+  fehlt der Speicher dafür, nur DMABUF und kein Tausch (wie bisher).
+  `ctx_take(t)` beim Vergeben der Sperre (klock_enter, Scheduler; do_break
+  und taskman_key als Kernel = -2): steht der bisherige Besitzer mitten
+  in einer Operation (`want_lock`), wird sein Stand gesichert, der eigene
+  zurückgeholt – wie beim 287 nur bei Bedarf. Dabei behoben: QCURDIR lief
+  ohne Sperre, liest für Programme ohne LFN-Merker aber über namepath_j
+  die Platte – jetzt mit Sperre. Neue Variablen, die eine Operation über
+  einen Plattenzugriff hinweg hält, gehören in die Tabelle; gemeinsame
+  Caches nicht.
+  Vom Nutzer in 86Box bestätigt (Stufe 2): Kopieren und CHKDSK ohne
+  Fehler, DOS-Box im Hintergrund.
+  Stufe 3 erledigt (in QEMU geprüft mit IDE C: FAT16, NCR D: FAT32 – auch
+  mit `throttling.bps-total=300000` gedrosselt, damit Tasks wirklich lange
+  im Treiber schlafen –, CD am IDE: XCOPY C:->D: neben C:->C:, D:->D:
+  neben C:, CD->D: (ISO-Modul) + DOS-Box (COPY über den Redirector) +
+  XCOPY vorn gleichzeitig; über Port E9h gezählt: 1.031 Abgaben der
+  Sperre im Treiber, 41-mal arbeitete ein anderer derweil; TASKMAN /K und
+  Strg+C mitten im Kopieren, SHUTDOWN mitten im Kopieren, CHKDSK /F C:
+  und COPY auf A: neben dem Kopieren auf D:; CMD bleibt bedienbar (VER,
+  DIR, CHKDSK); fsck sauber, alle Kopien gleich; 2 MB mit Box):
+  - `proc_block` gibt die Kernelsperre ab (sched-Modus 2: abgeben, aber
+    Laufwerks-/Treibersperren behalten), wenn der Auftrag in eigene Puffer
+    des Tasks geht (`may_rel` über `drv_request_rel`: dev_read, blk_write
+    ohne Cache, FLUSH, bc_wb) und der Task seine volle Ablage hat
+    (`ctx_room`); Diskette (floppy.c) und Hausarbeit (`bkl_hold`) nie.
+  - Laufwerkssperre `vol_lock(d)` (Schlüssel `vol_key`: FAT12/16 teilen
+    `VK_FAT` – der EA-Namenscache ist gemeinsam –, FAT32/Module je
+    Laufwerk): in `resolve()` und an jedem `ifs_*`-Einstieg (fat.c
+    `VLOCK`, Thunk kf_vol_lock), nicht in vol_present (der Kernel fragt
+    damit reihum alle ab). Höchstens eine je Task (vor einer anderen gibt
+    er seine ab – keine Verklemmung), frei am Ende des FAPI-Aufrufs
+    (klock_leave Tiefe 0) und bei freiwilligem Schlafen (sched-Modus 0:
+    EXEC-Warten). Neu genommen -> `fat_op_begin` verwirft den FAT-Cache.
+    DosOpenDrive/DosOpenDisk mit Sperre nehmen sie vorher (nichts mehr
+    unterwegs).
+  - Treibersperre `drv_lock(n)` je Treiber, `MOD_DL` für alle IFS-Module
+    (gemeinsames `ireq`; Wrapper um mod_*); Auftrag je Treiber nur der
+    Kopf bis `count` (`drq[NDRV][28]`, `DRQ(d)`), INIT behält `req`.
+    Reihenfolge Laufwerk -> Modul -> Treiber, gewartet wird immer ohne
+    Kernelsperre (`wait_k`, der Scheduler überspringt Wartende,
+    `lock_wait`); freigeben reicht direkt an einen Wartenden weiter
+    (`lock_waiter`, reihum) – sonst verhungerte CMD neben XCOPY.
+  - Je Task in seiner Seite (`dmab_pg`, `CTX_OFF` 4096): DMABUF 2 KB,
+    FAT-Cache 1 KB + Kennung `struct fct` (fc_drive/sec/dirty, `FCACHE_SEL`
+    in dmab_set umgelegt; vorher wechselte fat_load den gemeinsamen Cache
+    über einen Plattenzugriff hinweg), Schreibpuffer 512 Byte (`WBUF`,
+    `WBUF_OFF` 3584) für bc_wb, Kontext. GDT: CTXWIN, WBUF.
+  - Platten-Cache: bc_wb markiert den Block belegt (ref Bit 7: kein
+    Verdrängen, kein bc_reclaim), löscht das Geändert-Bit vor dem
+    Schreiben (wer derweil schreibt, setzt es neu), schreibt über WBUF;
+    bc_put prüft nach dem Verdrängen neu (`while`), von der Platte
+    Gelesenes (stream Bit 1) überschreibt nie Geändertes. bc_flush geht
+    über alle Blöcke und zählt bc_ndirty danach neu. Am Ende jedes
+    FAPI-Aufrufs und im Tasten-Leerlauf nur `bc_flush_some(4)` (Leerlauf
+    nur, wenn kein anderer mitten in einer Operation steht) – sonst schrieb
+    CMD für den Prompt sekundenlang die Daten von XCOPY weg.
+  - `in_op(t)`: hält die Kernelsperre oder hat sie mitten im Aufruf
+    abgegeben (`lock_depth`) und nicht freiwillig (`lk_quiet` – sonst galt
+    CMD beim Warten auf sein Kind als beschäftigt, Strg+C kam nie an).
+    Strg+C (do_break), Strg+Umschalt+Esc, Neustart und vertagtes Beenden
+    (`kill_req`, `kill_pending`) nur ohne laufende Operation; PROC_KILL
+    eines Tasks in einer Operation setzt kill_req. end_programs wartet,
+    bis die anderen fertig sind, dann `bkl_hold`. `box_sec` im Kontext.
+  Fenster beim Schlafen (vom Nutzer gemeldet, 386DX mit 4 MB: XCOPY aus
+  zwei Boxen, dann MEM in CMD „Kein FAPI-Programm“, START CMD -> Kernel-
+  Panik #GP in far_copy, eine Box abgebrochen; in QEMU mit 4 MB nach-
+  gestellt): SCRATCH/SCRATCH2 gehören dem, der gerade läuft – auch den
+  Fallen der Boxen, die ohne Sperre laufen. Ein Task, der mitten in
+  einer Operation schläft (ProcBlock im Treiber, mit oder ohne Sperre),
+  fand beim Aufwachen fremde Fenster vor; der Kontexttausch half nicht,
+  weil er erst sichert, wenn ein anderer die Sperre nimmt – dazwischen
+  hatte eine Box scr_b schon umgelegt. Und win_save/win_restore stellten
+  nur die rohen Deskriptoren zurück, die Merker scr_b/scr_l blieben auf
+  dem Wert des Zwischenaufrufs. Jetzt: win_save sichert die Merker,
+  win_restore legt per swin neu (auch den pg_win-Platz über 2 GB); sched()
+  sichert die Fenster beim Eintritt und stellt sie beim Aufwachen her
+  (sched_in = alter Rumpf). In QEMU (4 MB, zwei Boxen mit XCOPY, MEM
+  mehrmals, START CMD): MEM läuft, keine Panik, Kopien gleich.
+  Vom Nutzer in 86Box bestätigt: DOTT-CD gleichzeitig auf die NCR- und
+  die IDE-Platte kopiert (beide liefen gleichzeitig, die Plattensymbole
+  blinkten im Wechsel), dabei VER/DIR/TASKMAN bedienbar und DELTREE auf
+  der IDE-Platte mitten im Kopieren; CHKDSK auf beiden ohne Fehler.
+  IDE je Kanal (Wunsch des Nutzers): Treiber melden je Einheit eine
+  Sperrgruppe in `bsize` Bits 12–14 (`DRV_BS_GROUP`, IDE: Kanal), Kernel
+  `blk[].grp`, Sperre `DLB(dev)` (Gruppe 1: dl_owner[NDRV+1+d]) und
+  Auftrag `DRQB(dev)` (drq[NDRV+d]); FLUSH nimmt beide. IDE.SYS nimmt REQ
+  nur beim Eintritt (xfer/dma_xfer bekommen r), PRD-Tabelle, ATAPI-
+  Paket/Sense und issue() Sektor/Kopf je Kanal. In QEMU geprüft (zwei
+  gedrosselte FAT32-Platten an primär/sekundär, zwei XCOPY gleichzeitig:
+  Kopien gleich, fsck sauber) – QEMU zeigt den Gewinn nicht (auch der alte
+  Kernel schrieb dort auf beide gleichzeitig: die gedrosselten Aufträge
+  kommen ohne langes Warten im Treiber zurück); nur in 86Box messbar.
+  Phase 6 Rest, FAT12/16 je Laufwerk (in QEMU geprüft: zwei frische
+  FAT16-Laufwerke im EA-Format gleichzeitig per START beschrieben –
+  C:\DOS und Unicode-Namen –, Inhalte gleich, je 6 W-Sätze richtig, fsck
+  sauber; zwei Sitzungen auf demselben EA-Laufwerk mit MD langer Namen,
+  CHKDSK sauber): `vol_key` = Laufwerk für alle Dateisysteme (VK_FAT
+  entfällt), der gemeinsame EA-Namenscache hat seine eigene Sperre
+  `VK_EA` (`ea_lock`, Thunk kf_ea_lock in ea_load/ea_add/ea_del/
+  ea_forget, `task.eakey`), abgegeben mit der Laufwerkssperre – auch beim
+  Wechsel auf ein anderes Laufwerk, sonst Verklemmung (A hält EA und
+  wartet auf das Laufwerk von B, B wartet auf EA). Nebenbei geschlossen:
+  zwei FAT32-Laufwerke mit LONGNAMES=EA teilten den Cache ohne Schutz.
+  Laufwerke ohne EA DATA. SF (VFAT, nur 8.3) nehmen die EA-Sperre nie.
+  Messbar nur in 86Box (QEMU: Schreiben landet im Cache, gleiche 23 s).
+  Vom Nutzer in 86Box bestätigt (14.11.2026): zwei FAT16-Laufwerke
+  gleichzeitig mit langen Namen beschrieben (Dateien aus einem lokalen
+  Repo), CHKDSK auf beiden ohne Fehler.
+  SCSI je Gerät beim NCR: geprüft und bewusst nicht gebaut (12.11.2026; für den
+  AIC-7xxx inzwischen gebaut, s. „SCSI je Gerät für den Adaptec“). Gewinn gäbe
+  es nur, wenn sich ein Ziel während des Befehls vom Bus trennt; NCR8XX
+  schickt IDENTIFY 80h (ohne Trennerlaubnis), echte Platten trennen sich
+  dann nie, und 86Box bildet beim 53C8xx gar keine Wiederauswahl nach
+  (scsi_ncr53c8xx.c: kein Weg, über den ein Ziel sich wieder meldet) –
+  nur QEMU trennt sich trotzdem. Mit C0h müsste der Treiber außerdem ein
+  Trennen mitten in den Daten können (Phasenfehler, Restzähler DBC/DNAD,
+  SAVE/RESTORE DATA POINTER) und je Ziel ein SCRIPTS-Programm mit
+  Wiederauswahl über SSID führen; der Kernel bräuchte mehr als eine
+  Zusatzgruppe je Treiber (heute 0/1). Erst sinnvoll mit echter Hardware.
+  Grenzen: zwei Laufwerke am selben IDE-Kanal (ATA: ein Befehl je Kanal,
+  da gibt es nichts zu holen) oder SCSI-Treiber laufen weiter nacheinander;
+  Diskette behält die Sperre; ein Task, der in einer Operation im Treiber
+  hängt, ist erst nach deren Ende beendbar. Kanäle/Geräte einzeln sperren
+  wäre der nächste Schritt (Treiber müssten wiedereintrittsfest werden).

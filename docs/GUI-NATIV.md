@@ -968,3 +968,64 @@ noch, wenn sich Text oder Cursor geändert haben; der Cursor blinkt je
 0,5 s statt je 100 ms. Geprüft in QEMU (1024×768×16, Uhr allein und neben
 Befehlszeile, DOS-Box, Systemsteuerung, Rechner).
 
+## Verlauf aus CLAUDE.md
+
+Aus CLAUDE.md hierher verschoben (08.12.2026, Wunsch des Nutzers: CLAUDE.md
+nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
+
+- **Eigene GUI-Programme als FX-Prozesse** (6.5; Wunsch des Nutzers,
+  01.12.2026: „ich möchte, wenn es zur 6.5 geht, noch Teile der GUI drin
+  haben, unsere eigenen Programme“ – Shell „Programme“, „Dateien“, Editor,
+  Uhr/Rechner/Systeminfo, auf Platte und Setup-Diskette 3; dann „Win16 und
+  auch Win32 später sind ja nur ein Subsystem“ -> gleich eigene FX-
+  Prozesse wie am PM von OS/2, nicht in GUI.EXE eingebaut): Entwurf und
+  Stand `docs/GUI-NATIV.md`. GUI.EXE ist Server (`gui/gsrv.c`, Schlange
+  `\QUEUES\ATGUI`, je Kunde ein Vertreter in `wt[]`, `call16` erkennt
+  Fernprozeduren am Selektor 0002h), Liste `gui/native.txt` (nur hinten
+  anhängen; `tools/mknative.py` liest die Wortzahlen aus den Prototypen),
+  Bibliothek `apps/atgui.c`/`atgui.h` (`Gui…`, Texte ANSI), Programme in
+  build.sh `GUIAPPS` (mkfx `--gui --stack=8192`, `FX_FLAG_GUI`), WinExec
+  und `GUI Programm` starten sie losgelöst. Shell ohne SYSTEM.INI:
+  `X:\DOS\PROGMAN.EXE`. Dateinamen wie Windows 3.1 (Entscheidung des
+  Nutzers, 03.12.2026, für die eigene Systemsteuerung CONTROL.EXE): PROGMAN,
+  WINFILE, NOTEPAD, CLOCK, CALC (vorher PROGRAMM, DATEIEN, NOTIZEN, UHR,
+  RECHNER), Quellen `apps/task_progman.c` usw.; INI-Namen bleiben, alte
+  Einträge setzt PROGMAN um; Titel deutsch, kein Microsoft-Produktname
+  (`docs/GUI-NATIV.md` „Programme starten“). Rückport nach 5.x offen. Textsitzungen im Fenster (Wunsch des Nutzers, 03.12.2026: „Dos-Box und
+  die Eingabeaufforderung gibt es nur im Vollbild“): `CONHOST.EXE`
+  (`apps/task_conhost.c`), Kernel `kfg` (Sitzung mit den Tasten, `vio_fg()`
+  liefert sie; `fg` nur noch Bildschirm), `EXEC_WINDOW`, FAPI 6Fh
+  `FAPI_VIOWIN`, Alt+Eingabe, Grafik -> Vollbild, GDI OEM_FIXED_FONT; GUI
+  startet Text-/DOS-Programme über CONHOST. Stand und Grenzen in
+  `docs/GUI-NATIV.md` „Textsitzungen im Fenster“; geprüft QEMU + 86Box
+  386DX/40 16 MB (Test /tmp/claude-0/86b/conw.sh VM). Lehre: eine neue
+  Sitzung erbte die NUL-Handles eines losgelösten Aufrufers – task_create
+  gibt ihr jetzt die Konsole. 5.x: offen (dort kein `kfg`). Systemsteuerung `CONTROL.EXE` (`apps/task_control.c`, Wunsch des
+  Nutzers, 03.12.2026; Symbole CP*.ICO): Farben, Maus, Tastatur, Datum/
+  Uhrzeit, Land (COUNTRY= in der CONFIG.SYS), Klang, Schriftarten; WIN.INI
+  mit den Schlüsseln von Windows 3.1, GUI.EXE liest sie beim Start
+  (`win_ini`); neue Kernaufrufe SetSysColors/Set-/GetDoubleClickTime/
+  SwapMouseButton. Stand in `docs/GUI-NATIV.md` „Systemsteuerung“. Geprüft in QEMU mit `\DEMO\GTEST.EXE` (Testskript
+  /tmp/claude-0/gn/run.sh "Befehl" Wartezeit [k:taste w:s s]).
+  Shell „Programme“ erledigt (`apps/task_progman.c`, Abschnitt in
+  `docs/GUI-NATIV.md`); Symbole `tools/mkicons.py` -> \DOS\GUI (build.sh
+  `HDGUI3`). Testfalle: QEMU hart beenden verliert GUI.LOG und INI
+  (Plattencache) – zum Prüfen die Oberfläche über das Menü beenden.
+  „Dateien“, „Notizen“, Uhr, Rechner, Systeminfo erledigt
+  (`apps/task_winfile.c`, `task_notepad.c`, `task_clock.c`, `task_calc.c`,
+  `task_sysinfo.c`). Testfalle: QEMU-sendkey mit
+  deutscher Belegung – `:` = shift-dot, `\` = alt_r-minus.
+  Tempo gegen Windows 3.1 (02.12.2026, Bezug: 386-Abbild des Nutzers mit
+  MS-DOS 6.22/QEMM/Windows 3.1, in 86Box mit seiner Konfiguration – nur zum
+  Testen, nicht im Repository; Messung und Tabelle in `docs/GUI-NATIV.md`
+  „Tempo gegen Windows 3.1“): Suche in `user_paint_pending` (wuchs mit
+  `zmax`), Scheduler-Schleifen bis `task_top` statt NTASK, Kinder/Rahmen
+  nur im aufgedeckten Bereich ungültig (`inval_kids`, `nc_part`),
+  `EnableWindow`/Aktivieren zeichnen nicht mehr alles darunter neu,
+  Hintergrund unter Menüs gesichert (`gdi_save`), schnellere Zeichen-
+  routinen. Lehre: DGROUP von GUI.EXE ist voll (192 Byte frei) – neue
+  Puffer per seg_new. Messplatz /tmp/claude-0/86b/sp (cmp.sh, lat.py,
+  Stichproben mit LDT/CR3 in der lokalen 86Box-Kopie).
+  Vorgemerkt für 6.6 (Nutzer, 01.12.2026, „theoretisch“; kein Plan): Kern
+  und Win16-Teilsystem trennen – GUI.EXE nur Server, Win16 eigener Prozess
+  wie die FX-Programme (`docs/GUI-NATIV.md` „Vorgemerkt für 6.6“).

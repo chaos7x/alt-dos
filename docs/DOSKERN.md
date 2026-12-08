@@ -1947,3 +1947,78 @@ Testprogramm (Scratchpad, nicht im Repository): holt 1-MB-Blöcke, bis
 keiner mehr kommt – vorher 23, jetzt 250 (Grenze des Tests). Geprüft:
 QEMU (Testprogramm, DOOM 1.9 Timedemo), 86Box P3B-F (Windows 3.11 bis
 zum Programm-Manager).
+
+## Verlauf aus CLAUDE.md
+
+Aus CLAUDE.md hierher verschoben (08.12.2026, Wunsch des Nutzers: CLAUDE.md
+nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
+
+- **Windows 3.1 in der Box, Weg B** (vorgemerkt vom Nutzer, 23.11.2026;
+  „mach einfach weiter“): Lader `WINLDR.COM` (apps/winldr.asm,
+  \DOS\MDOS) statt DOSX.EXE, KRNL286 auf unserem DPMI (Erweiterung
+  „MS-DOS“ mit LDT-Alias, LDT bis 8192), DOS-/BIOS-Übersetzung im Lader.
+  Stand: Windows 3.11 deutsch startet bis zum ersten SETUP-Fenster,
+  geprüft QEMU und 86Box P3B-F; seit 24.11.2026 ersetzt der Box-Kern
+  DOSX.EXE selbst durch WINLDR, das SETUP von CD läuft durch Kopieren
+  und REGEDIT (Fehler dabei: Bit 7 „nicht vererben“ im SFT, INT 25h/26h
+  und XMS aus dem PM, 56h/60h in WINLDR, PSP vor 4Ch); Windows endete
+  nach jedem Programm (auch REGEDIT im SETUP): KRNL beendet den DOS-Teil
+  einer Task mit INT 21h 00h, WINLDR machte daraus das Ende von Windows –
+  00h beantwortet WINLDR jetzt wie MS-DOS unter DOSX (CS ≠ aktueller PSP:
+  Rücksprung alter Art, nichts freigegeben – MS-DOS 4.0 CTRLC.ASM); der
+  Box-Kern legt wie DISP.ASM bei jedem INT 21h den Rahmen in PSP:2Eh ab;
+  verschachtelte DPMI-Ausnahmen auf dem Ausnahme-Stapel unter die
+  laufende Stelle. SETUP kommt damit nach REGEDIT weiter; `sel_ok` nimmt jede RPL
+  (PROGMAN übergibt Puffer mit RPL 2) – SETUP läuft ganz durch, WIN.COM
+  und die Gruppen entstehen. WINLDR meldet 2Fh 1605h/1606h. `WIN` über
+  WIN.COM startet normal (zweimal sporadisch in einer DOS-Eingabe-
+  aufforderung von WSWAP gelandet, nicht nachstellbar).
+  KRNL386 (nur von Hand, Standard-Modus nimmt immer KRNL286): Ausnahme-
+  Stapel jetzt gleich in dp_switch (KRNL386 übernimmt nach 168Ah alle
+  freien LDT-Einträge selbst), al_write kann BTS/BTR/BTC; in QEMU bis zum
+  Programm-Manager, in 86Box Kollision beim 0002h-Selektor – zurückgestellt
+  (docs/DOSKERN.md „KRNL386“). Vom Nutzer gemeldet (24.11.2026, offen):
+  WIN langsamer als unter DOS (24.11.2026 verbessert: DPMI 0501h holt
+  Seiten erst beim ersten Zugriff – `PTE_LAZY`, swap.c `lazy_in` –,
+  `al_more` erledigt Folge-MOVs auf den LDT-Alias mit, PM-1680h schläft;
+  86Box P3B-F 4,5 -> 1,9–2,0 s (MS-DOS 6.22: 1,9–2,6 s): `ldt_alloc` mit Merker `lm_hint`, far_copy mit rep movsd, MSCDEX-Abfrage ohne Diskettenzugriff (`kf_cd_blocks`, auch Laufwerkswechsel im Datei-Manager); CD-Laufwerke lesen 32 KB je Befehl (`kernel/cdra.c` `cd_ra`, Treiber melden Bit 80h in count: IDE.SYS, AIC7XXX.SYS) – Windows-SETUP von CD ~5× schneller (vom Nutzer in 86Box bestätigt); Leerlauf 1689h offen, docs/DOSKERN.md
+  „Startzeit von Windows“), nach WIN öffnen sich Programme von selbst
+  (in QEMU mit getipptem WIN nicht nachgestellt; Verdacht Maus/Tasten),
+  „Windows kann nicht eingelagert werden“ (WSWAP; behoben 27.11.2026:
+  WinOldAp schreibt die Auslagerungsdatei ab Stelle 4 einer leeren Datei,
+  FAPI_SEEK setzte die Stelle aufs Ende – jetzt gibt FAPI_SEEK die echte
+  Stelle zurück und der DEM verlängert vor dem Schreiben, wie DOS; in QEMU
+  geprüft, docs/DOSKERN.md). Behoben: Bezeichnung
+  im Datei-Manager „[????1“ (WINLDR übersetzt FCB 11h/12h/13h), leeres
+  Laufwerk im Datei-Manager ohne Meldung (25.11.2026: 47h prüft im
+  Box-Kern das Medium über `DEM_MEDIA` wie MS-DOS, WINLDR übersetzt
+  5D0Ah – KRNL stellt damit den Fehler 15h für WINFILE wieder her) und
+  „Fehler beim Lesen von Laufwerk D:“ als Textabfrage mit stehendem
+  Windows (WINLDR antwortet im Real Mode auf INT 24h mit „Fehler“).
+  Lücken gegenüber MS-DOS 4.0 geschlossen (27.11.2026, docs/DOSKERN.md):
+  INT 21h 26h, 53h, 64h, 6Bh, CP/M-Platzhalter, 4B05h, alle Vorlagentasten
+  der Zeileneingabe 0Ah; in QEMU geprüft.
+  DOSBOX.INI `SHARE=OFF` (Vorschlag des Nutzers): Box wie MS-DOS ohne
+  SHARE, ab Werk für `[SETUP.EXE]` – Windows-SETUP überschreibt geladene
+  Schriften (SCRIPT.FON) ohne Rückfrage.
+  Ton unter Windows (25.11.2026): SNDBLST2.DRV auf der virtuellen SB –
+  Test-IRQ (DSP F2h) kam beim zweiten Mal nicht an: `vidle` nur ohne
+  PM-Handler, Modul-IRQs in `dp_hwint` vor dem Takt; geprüft 86Box P3B-F
+  (Startklang), DOOM-Gegenprobe DX4-100 (docs/DOSKERN.md).
+  Maus unter Windows: MOUSE.DRV über das PS/2-BIOS (INT 15h C2xxh in
+  VMOUSE.SYS, Rückruf `VS_CBARM` a3 = 1, WINLDR meldet auf 24h PS/2,
+  übersetzt C207h per DPMI 0303h und löst danach INT 74h aus);
+  `X:\CONFIG.SYS` des Startlaufwerks lenkt der Box-Kern auf
+  `\DOS\MDOS\CONFIG.WIN` um (Entscheidung des Nutzers, 24.11.2026, wie
+  CONFIG.NT; SETUP trug dort HIMEM/SMARTDRV ein). CONFIG.WIN liegt seit 25.11.2026 bei
+  (BOXFILES) – vorher fand EDIT in der Box `C:\CONFIG.SYS` nicht.
+  Mauszeiger ruckelte mit VBESVGA (vom Nutzer gemeldet, behoben
+  26.11.2026): nicht die Rückrufe, sondern der Takt – fiel er in einen
+  DOS-Aufruf, schluckte ihn der Real-Mode-Stummel, Windows bekam im PM ~5
+  statt 18,2 Takte/s (VBESVGA zeichnet den Zeiger im Takt). Jetzt wartet
+  er auf den PM, `v86_exc` stellt beim Rücksprung RM -> PM zu (`dp_hwint`);
+  geprüft QEMU, 86Box P3B-F (TK.COM 91/91 statt 0/91, DOOM unverändert). Danach (27.11.2026) ohne 100-Hz-Raster: hat die Box INT 8 selbst und keinen eigenen Teiler, läuft der echte Kanal 0 vorn mit 8192 (ein Achtel, `k8`), jeder achte irq0 ist ein Takt – Abstände vorher 89–111 %, jetzt 100 % (86Box P3B-F); VBESVGA ruckelt unter MS-DOS genauso (Nutzer). ZIP im Datei-Manager als Wechselplatte: DEM-Laufwerksinfo Art 3, 4408h 0, auch ohne Medium (86Box-ZIP läuft beim Start erst an; docs/DOSKERN.md). „Zu viele Dateien“ mit vielen Programmen: Dateitabelle des Kernels gilt für alle zusammen, FILES= jetzt mindestens 64 (ab 4 MB) bzw. 120 (ab 8 MB); eigentliche Ursache war ein Leck: KRNL beendet eine Task mit INT 21h 00h, DOSX macht daraus 4Ch (Handles der Task zu, PSP zurück auf den Kern) – WINLDR `pmterm` bildet das jetzt nach, sonst blieben je Programmstart Moduldatei-Handles offen (Spur, Vergleich mit MS-DOS per TSR, docs/DOSKERN.md). MSNET.DRV („Microsoft Network oder 100% kompatibel“): WINLDR übersetzt 5Eh/5Fh wie DOSX (`f_net`), sonst hing der Datei-Manager in einer 5F02h-Schleife; Verbinden/Trennen aus Windows (5F03h/04h) offen. Graue Tasten bei NumLock (Cursor links tippte „4“): der Stummel-INT-9 pflegt jetzt 0040:0096 Bit 1/4 wie das BIOS (86Box P3B-F, docs/DOSKERN.md). Datei-Dialoge (COMMDLG „Öffnen“/„Speichern unter“, „Durchsuchen“ der Systemsteuerung) ließen das Programm verschwinden: WINLDR reichte INT 21h 1Bh/1Ch/1Fh/32h (DS:BX zurück) unübersetzt durch – jetzt DS -> Selektor wie DOSX (`f_dsbx`; 86Box P3B-F). Windows nach mehreren DOS-Eingabeaufforderungen langsamer: unter MS-DOS + QEMM mit `WIN /S` genauso (Nutzer) – Verhalten des Standardmodus; WINLDR begrenzt Windows deshalb auf 64 MB DPMI (`DPMI_MEMORY_LIMIT=` in DOSBOX.INI, wie OS/2), docs/DOSKERN.md. KRNL286 holt bei uns 100 × 1 MB (102 MB frei bei 256 MB) – mehr als MS-DOS mit HIMEM (60 MB), die 256 MB unter MS-DOS kommen von QEMM (Nutzer). Seitenfehler beim Blättern in Listen (Windows-Setup, Datei-Manager): ein Treiber blendet mit DPMI 0800h nur das sichtbare Bild ein (1,5 MB) und greift ~7 MB dahinter zu – 0800h blendet jetzt mindestens 16 MB ein, ab 768 MB linear (`DPHYS_LP`); ohne Grenze traf der Zugriff vorher still KRNL-Blöcke (86Box P3B-F, docs/DOSKERN.md).
+  Einzelheiten in
+  `docs/DOSKERN.md` „Stand Weg B“. Testumgebung /tmp/claude-0/w31 (ISO
+  des Nutzers, nur zum Testen). Lehre: QEMU prüft Segmentgrenzen nicht –
+  zwei Fehler (3Fh über die Grenze, INT 15h C0h) zeigte nur 86Box.

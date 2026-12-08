@@ -109,3 +109,15 @@ in allen drei Fällen dieselben.
 - Geteilter Code und mehrere Instanzen: Zugriffsbit aus allen LDTs
   zusammenführen.
 - Gebundene Programme unter MS-DOS (Stub) betrifft das nicht.
+
+## Verlauf aus CLAUDE.md
+
+Aus CLAUDE.md hierher verschoben (08.12.2026, Wunsch des Nutzers: CLAUDE.md
+nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
+
+- **Segmente auslagern auf dem 286** (Baustein für 5.4 neben DEVLOAD,
+  vom Nutzer freigegeben 15.11.2026): `docs/SWAP-5X.md` – #NP/#SS-
+  Handler, zuerst verwerfbare Code-Segmente (neu aus der EXE), dann
+  Auslagerungsdatei über den Extent-Weg (`ifs_bmap`), Auswahl über das
+  Zugriffsbit; Vorbilder OS/2 1.x SWAPPATH, Windows 3.x Standardmodus.
+  Noch kein Code.

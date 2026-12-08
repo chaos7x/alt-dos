@@ -1,0 +1,814 @@
+<!-- SPDX-License-Identifier: GPL-2.0-or-later -->
+# Treiber und Hardware
+
+Aus CLAUDE.md hierher verschoben (08.12.2026, Wunsch des Nutzers: CLAUDE.md
+nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
+
+- VGA-Grafik, Stufe 1 (Modus 13h), in QEMU geprüft: FAPI 3Fh–41h
+  VioSetGfx/VioGetPhysBuf/VioSetPal. Register aus den IBM-Standardtabellen
+  (`vga_mode13`, `vga_mode03`, `vga_regs`), kein BIOS. Anders als OS/2 1.x
+  (VioSavRedrawWait: Programm muss selbst sichern/neu zeichnen) sichert der
+  Kernel beim Wechsel (`gfx_out` in vio_focus vor dem fg-Wechsel) 64 KB
+  Bild + 768 Byte Palette in `gfx_save` und biegt den LDT-Alias aus
+  VioGetPhysBuf mit `ldt_set` in den Puffer um; `gfx_in` (in redraw)
+  stellt Karte, Bild, Palette und Selektor wieder her. Zurück auf Text:
+  `hw_text` (Register 03h, Text-DAC 0–63 von der ersten Umschaltung,
+  `hw_lines = 0` -> set_hw_lines lädt den Zeichensatz neu, 13h überschreibt
+  Ebene 2). Textausgaben einer Grafiksitzung landen im Textpuffer.
+  Programmende/VioSetGfx(0): `ldt_drop`. Demo `\DEMO\GRAFIK.EXE` (zeichnet
+  im Hintergrund weiter). In 86Box vom Nutzer bestätigt (Grafik und
+  Sitzungswechsel; ET4000 und Diamond SpeedStar 24X).
+  Stufe 2, Modus 12h (640×480×16), in QEMU geprüft: vier Ebenen zu 38400
+  Byte, FAPI 42h VioSetPlane(p) = Map Mask (SEQ 2) und Read Map (GC 4) im
+  Vordergrund, im Hintergrund biegt `gfx_alias` den Selektor auf die Ebene
+  im Puffer (`save_part`, ohne 32-Bit-Multiplikation). Attributregister
+  0–15 direkt durchgeschaltet (Farbe n = DAC n), daher VioSetPal in beiden
+  Modi gleich. Sichern/Zurückladen Ebene für Ebene (`gfx_copy`). Demo
+  `GRAFIK 12` (16 Balken, wachsender Balken wechselt je Runde die Farbe –
+  im Hintergrund weitergezeichnet geprüft). In 86Box vom Nutzer bestätigt
+  (Farbbalken und Sitzungswechsel).
+  Maus in Grafik, in QEMU geprüft: `MouReadEvent(&ev, MOU_XY)` liefert
+  zusätzlich x/y in Bildpunkten (Mickeys 1:1 bei 12h, halbiert bei 13h).
+  Zeiger (Pfeil 10×16, weiß/schwarz) zeichnet der Kernel in vio_flush
+  (`gptr_update`) direkt in den Bildspeicher; 12h über Bitmaske GC 8 und
+  Latches, danach Map Mask/Read Map auf die Ebene des Programms zurück.
+  Beim Entfernen kommt je Punkt nur zurück, was noch genau wie der Zeiger
+  aussieht (Programm darf jederzeit selbst malen). `gfx_out` entfernt ihn
+  vor dem Sichern. Gegen Flackern (vom Nutzer auf dem SCAT gemeldet):
+  Entfernen und neu Zeichnen in einem Durchgang über beide Flächen
+  (`gcomb`, zwei Zustände `gst[2]` im Wechsel, jeder Punkt höchstens
+  einmal geschrieben; ohne Überlappung erst neu, dann alt). Mode X: beim
+  Seitenwechsel erst auf die neue Seite malen, umschalten, dann die alte
+  aufräumen. Alle 50 ms ohne Bewegung derselbe Durchgang an derselben
+  Stelle: übermalte Zeigerpunkte werden neuer Hintergrund, der Zeiger
+  kommt zurück. Danach flackerte es auf dem SCAT weiter unten im Bild
+  (Strahl kreuzt den halb gezeichneten Zeiger): gezeichnet wird jetzt im
+  Strahlrücklauf (3DAh Bit 3) – im Leerlauf des Schedulers (`vio_idle`
+  vor HLT) wartet der Kernel auf dessen Beginn (höchstens 2 Takte), aus
+  vio_flush nur, wenn gerade Rücklauf ist oder die Änderung 30 ms wartet. Demo: GRAFIK malt mit links, rechts wechselt die Farbe.
+  Stufe 3, Mode X (`VIO_MODEX` = 58h, 320×240×256), in QEMU geprüft:
+  Register aus 13h ohne Chain-4, CRTC im Bytebetrieb, 480 Rasterzeilen
+  (`vga_modex`); Speicher wie 12h (vier Ebenen zu 38400 = zwei Seiten zu
+  19200, `PLANAR()`), daher gleiche Sicherung und VioSetPlane. FAPI 45h
+  VioSetPage(0/1): CRTC 0Ch/0Dh, wartet vorn auf den Strahlrücklauf
+  (Frist 2 Takte über get_ticks), Zeiger zieht mit (`gp_page`). Demo
+  `GRAFIK X` (Farbverlauf + Quadrat, je Bild verdeckt gezeichnet, Klick
+  setzt das Quadrat). In 86Box vom Nutzer bestätigt (Bild und
+  Sitzungswechsel). Mauszeiger nimmt in 256-Farben-Modi die Farben 15
+  und 0 der Palette (wie der Microsoft-Treiber) – liegen die zu dicht
+  beieinander (GRAFIK X: beide Cyan im Regenbogen, der Zeiger „ver-
+  schwand“ im Farbband; vom Nutzer gemeldet, 17.11.2026), die hellste
+  und die dunkelste Farbe der Palette (vgagfx.c `gp_colors`, je Sitzung
+  gemerkt, VioSetPal verwirft es; Farben stehen in `struct gpst`, damit
+  das Entfernen dieselben vergleicht). Gilt für 13h, Mode X, VESA 8 Bit.
+  In QEMU geprüft (GRAFIK X weiß mit dunklem Rand, 13h/12h unverändert).
+  Danach (Build 755, vom Nutzer: „nach dem oberen Drittel verschwindet
+  der Mauszeiger“; in 86Box P3B-F mit Trio3D/2X nachgestellt): VioSetPage
+  nahm den Zeiger über gptr_to sofort auch von der alten, noch sichtbaren
+  Seite – bis zum Umschalten zeigte die Karte sie ohne Zeiger, unterhalb
+  der Strahlstelle fehlte er. Jetzt `gptr_to_k(..., keep = 1)`: erst neu
+  malen, umschalten, dann alt entfernen. Dazu die Fristen beim Warten auf
+  den Rücklauf je 4 statt zusammen 2 Takte (2 Takte konnten gut 10 ms
+  sein – Bild zerriss unten). In 86Box und QEMU geprüft.
+
+- MODE CON RATE=/DELAY= (beauftragt vom Nutzer, 23.11.2026, Punkt 5):
+  kbd.c schickt Befehle mit Datenbyte über eine Folge (`k_send`, wartend
+  in `k_pend` Bit 0 LEDs/ED, Bit 1 Rate/F3, Antworten in `led_ack`),
+  `kbd_rate(v)` (FFFFh = abfragen, Vorgabe 2Bh = 10,9/s, 500 ms), FAPI 60h
+  `FAPI_KBDRATE` (ohne Sperre, `KbdRate`), Stub über INT 16h 0305h/
+  0306h, Box: INT 16h 0305h nur im Vordergrund (Thunk `kf_kbd_rate`),
+  0306h liefert den Stand, 09h meldet beides. MODE: RATE 1–32 (Code
+  32 - r), DELAY 1–4, eines allein geht (anders als MS-DOS), Anzeige mit
+  Zeichen/s. Geprüft: QEMU (`-trace ps2_write_keyboard`: F3 00), 86Box
+  386DX/40 (RATE=1 DELAY=4 -> 2,0/s 1000 ms, NumLock und Tippen danach,
+  INT 16h 0305h aus der Box). Platz: KLIST/KDESTROY von Diskette 1 auf
+  Diskette 2 (Diskette 1 hatte 3 KB frei, jetzt 49 KB).
+
+- MFM/RLL (WD1003) und ESDI (WD1007) in `IDE.SYS`: IDENTIFY abgebrochen
+  (ERR + ABRT, keine ATAPI-Signatur) -> `old_disk()`: Geometrie aus der
+  BIOS-Tabelle (`DH_BIOSDISK`; `start.asm` kopiert INT 41h/46h und
+  0040:0075 im Real Mode nach `bios_fdpt`/`bios_hdcount`, weil die Tabelle
+  im vergebenen RAM liegen kann), 91h einstellen, Sektor 0 und letzten
+  Sektor der ersten Spur lesen. Kein FLUSH an diese Platten (`unit.old`).
+  CHS ohne Wort 53: BIOS-Geometrie, wenn sie in die Platte passt (ESDI),
+  sonst Grundgeometrie, beides per 91h eingestellt. In QEMU nachgestellt,
+  indem `IDE.SYS` testweise 00h statt ECh schickt (QEMU bricht ab wie der
+  WD1003): Start, CHKDSK, Kopieren über CHS mit SeaBIOS-Geometrie 130/16/63
+  geprüft. ESDI in 86Box bestätigt (WD1007V, Master 504 MB + Slave
+  63 MB, beide „(CHS, BIOS)“, also INT 41h und 46h gültig): FORMAT der
+  500-MB-Platte unter AT-DOS ohne Fehler (jeder Sektor gelesen), Start von
+  der ESDI-Platte (Bootsektor per BIOS, danach IDE.SYS). WD1003 ebenfalls
+  bestätigt (Weg ohne IDENTIFY): Master 130/16/63 und Slave 1024/16/63 aus
+  INT 41h/46h, Start von C:. Anzeige MFM (≤17 Sektoren/Spur), RLL (≤26),
+  sonst „MFM/RLL-Platte“ – im BIOS (Typ 47) und in 86Box geht auch 63.
+  Lehre: `line[]` im Treiber war 80 Byte, eine lange Meldung überschrieb
+  die Einheitentabelle (jetzt 128).
+
+- BusLogic ISA (laut Nutzer alle ISA-Modelle, die das aktuelle 86Box-
+  master zeigt) wird von `AHA154X.SYS` erkannt. Die Startmeldung nennt die
+  Karte (Wunsch des Nutzers): Befehl 8Bh (Modellnummer) kennt nur BusLogic
+  -> „BusLogic BT-545C“; ein Adaptec lehnt ihn sofort ab (HACC + ungültig,
+  dann kein Längenbyte nachschicken – es gälte als Befehl 04h), dann
+  Board-ID aus 04h: A = 1540/1542A/B, D = 1542C, E = 1542CF, F = 1542CP.
+  Die Board-ID allein unterscheidet nicht (BusLogic meldet auch „A…“).
+  In 86Box bestätigt: Adaptec-Modell wird richtig erkannt; BusLogic wird
+  als BusLogic erkannt, die Modellnummer kam aber leer – 86Box nimmt sie
+  aus dem NVRAM der Karte (alte NVR-Datei). Rückfall: „BusLogic BT-54x“ und
+  Firmware aus 04h (Haupt-, erste Nebenziffer), 84h (zweite), 85h
+  (Buchstabe), z. B. „3.35“ (2.xx = BT-542B). Nach dem Löschen der NVR-
+  Datei in 86Box wird auch das BusLogic-Modell erkannt (vom Nutzer
+  bestätigt).
+
+- BusLogic BT-545C (86Box) läuft mit `AHA154X.SYS` im Adaptec-Kompatibilitätsmodus:
+  Platte (2 GB, D:) und CD erkannt und eingehängt; Schreiben bestätigt
+  (COPY nach D:, Datei von dort ausgeführt). Meldung
+  lautet noch „Adaptec 154x“ – BusLogic-Erkennung (Board-ID aus INQUIRY)
+  wäre nur Kosmetik; der native BusLogic-Modus lohnt erst ab 6.0.
+
+- CD über den Adaptec (SCSI-ID 6) auf dem SCAT bestätigt: ISO9660.IFS
+  liest eine echte CD von 1994/95 mit korrekten Datumsangaben.
+
+- Maus, Stand: `MOUSE.SYS` (drivers/mouse.c) sucht zuerst PS/2 (Wunsch des
+  Nutzers: die verbreitetste Maus), dann seriell (Microsoft 2 Tasten,
+  Logitech `M3` mit 3. Taste im 4. Byte) an COM1/COM2; `/PS2`, `/COM1`,
+  `/COM2`. PS/2: DevHlp `DH_KBDLOCK` maskiert IRQ 1 während der Erkennung
+  (Takt läuft weiter, Fristen über DH_TICKS); A9h vor A8h (AT-Controller
+  ohne Hilfsport kennen A8h nicht), bei Fehlschlag A7h; Bit 1 von
+  DH_KBDLOCK sagt dem Kernel, dass der AUX-Kanal an ist – erst dann lässt
+  `irq1` Bytes mit Statusbit 5 liegen (beim AT-Controller heißt Bit 5
+  Sende-Zeitüberschreitung!). In QEMU geprüft (PS/2 und seriell). SCAT
+  (GW-286CT) hat vermutlich keinen PS/2-Hilfsport – Test auf 386SX/P3B-F. Treiber ohne Blockgeräte melden beim INIT `DRV_OK` mit
+  0 Einheiten (load_driver behält sie). DevHlp `DH_MOUREG`/`DH_MOUEVENT`
+  -> vio.c: Position in Mickeys (8 je Spalte, 16 je Zeile wie Microsoft),
+  Warteschlange je Sitzung (8, nur Vordergrund mit MouOpen), Zeiger als
+  Zelle mit Attribut XOR 77h nur im Bildspeicher (`ptr_remove`/`ptr_draw`
+  in vio_flush und redraw). FAPI 38h–3Ah MouOpen/MouReadEvent/MouShowPtr
+  (ohne Kernelsperre), `vio_task_end` gibt die Maus frei. Test:
+  `\DEMO\MAUSTEST.EXE`; in QEMU mit `-serial msmouse` und Monitor
+  `mouse_move`/`mouse_button` geprüft. Serielle Microsoft-Maus an COM1
+  in 86Box erkannt (IRQ 4). Vom Nutzer auf dem ASUS P3B-F in
+  86Box bestätigt: Maus wird erkannt. EDIT nutzt sie: Klick setzt den
+  Cursor, Ziehen markiert (über den Rand: rollen), Menüleiste per Klick,
+  Loslassen über einem Eintrag führt ihn aus, Klick daneben schließt,
+  Bildlaufleiste (Pfeile zeilenweise, Fläche seitenweise). `getkey_m(1)`
+  liefert `K_MOUSE` (Hauptfenster, Menüs, Öffnen-Dialog: Klick wählt,
+  zweiter Klick öffnet; msgbox-Knöpfe per `button_hit`); `input()`
+  (Suchen/Ändern/Speichern unter): Klick ins Feld setzt den Cursor,
+  Klick auf OK/Abbrechen drückt (in QEMU geprüft).
+  Seriell schneller (17.11.2026; Anlass: Messung in 86Box, MOUSE.SYS
+  kostete beim Start 0,9 s – je Port 150 ms stromlos + 300 ms Warten):
+  `probe_all` prüft COM1 und COM2 zugleich (eine gemeinsame Pause, dann
+  bis 250 ms auf 'M', nach dem ersten 'M' nur noch 50 ms für die '3'),
+  Ports ohne Maus bekommen DTR/RTS wieder weg; ohne UART gar kein
+  Warten. Höchstens 0,4 s statt 0,9 s, mit Maus ~0,2 s. In QEMU geprüft
+  (/COM1 und /COM2 mit `-serial msmouse` „Logitech, 3 Tasten“, /COM1
+  ohne Maus „keine Maus gefunden“, Bewegung). Auch auf 5.x.
+  Busmaus (nach seriell, `/BUS`), in 86Box vom Nutzer bestätigt (wird
+  erkannt; QEMU hat keine): InPort an 23Ch/238h über
+  die Kennung (Basis+2 abwechselnd DEh/Version, nur lesen), Modus 11h
+  (30 Hz, Interrupt), beim Lesen 31h (halten); Logitech (8255) an 23Ch
+  erst lesen (alles FFh = nichts), dann A5h/5Ah ins Kennungsregister.
+  Werte wie im Linux-Treiber (nur gelesen). IRQ: IRR beider PICs ohne
+  und mit Interrupt der Karte vergleichen (2, 3, 4, 5, 7; 2 = 9), genau
+  ein neuer -> der; sonst `/IRQ:n`, Rückfall 5.
+  Lehre (Flackern des Öffnen-Dialogs auf dem SCAT): `getkey_m` meldet
+  bloßes Bewegen ohne Taste nicht (den Zeiger zeichnet der Kernel), und
+  Dialoge, in denen nur Drücken zählt, überspringen Loslassen/Ziehen ohne
+  Neuzeichnen – sonst baut sich der Dialog bei jeder Bewegung neu auf, und
+  vio_flush zeigt auf dem 286 halbfertige Zustände.
+
+- Konsolenmaus wie gpm (Wunsch des Nutzers), erledigt: Hat in der
+  Vordergrund-Sitzung niemand MouOpen gerufen, gehört die Maus dem Kernel
+  (vio.c): Zeiger nach der ersten Bewegung, linke Taste ziehen markiert
+  (Zellen XOR 77h, `sel_paint` nur auf frisch kopierten Zeilen, Änderungen
+  über `mark()`), Loslassen -> `sel_finish` in vio_flush: Text aus dem
+  Sitzungspuffer in die Zwischenablage (Kernelsegment 16 KB, CR LF,
+  Leerzeichen am Zeilenende weg; bloßer Klick kopiert nichts). Rechte oder
+  mittlere Taste: `vio_paste` liefert die Zeichen über kbd_get/kbd_peek,
+  solange die Sitzung im Vordergrund ist (kein Überlauf des 32er-Tasten-
+  puffers); CR/LF/CR LF -> Enter. FAPI 3Bh/3Ch DosClipPut/DosClipGet
+  (Selektor 0 = eigenes DS); EDIT kopiert dorthin und fügt von dort ein
+  (über 16 KB nur intern, Kernel-Ablage dann leer). In QEMU geprüft:
+  Markieren in COMMAND, Einfügen in COMMAND und in EDIT. Vom Nutzer auf
+  dem ASUS P3B-F (PS/2-Maus) bestätigt: Kopieren aus der Konsole geht.
+  Testfalle: `ver` gibt vor dem Text eine Leerzeile aus – Bildschirm-
+  ausgaben beim Testen nicht mit `grep -v "^$"` filtern.
+
+- Maus: ein Treiber `MOUSE.SYS`, der wie MOUSE.COM von Microsoft/Logitech
+  selbst sucht und nimmt, was da ist: PS/2 (Hilfsport des Tastatur-
+  controllers, IRQ 12), Busmaus (InPort/Logitech, 23Ch, ID-Register lesen),
+  seriell (COM1/COM2: UART erst lesend prüfen, dann DTR/RTS umschalten, die
+  Maus antwortet mit 'M'). Optional per Argument festlegen
+  (`DEVICE=MOUSE.SYS /COM2`). Braucht Treiber mit Interrupt (DevHlp SetIRQ).
+  FAPI wie das Mou-API von OS/2: Ereignisse je Sitzung (nur Vordergrund),
+  Zeiger als invertierte Textzelle. Erster Nutzer: EDIT. Test zuerst mit
+  serieller Microsoft-Maus in 86Box.
+
+- Leeres Diskettenlaufwerk (vom Nutzer in 86Box gemeldet: A:/B: ohne
+  Diskette „zugreifbar“): `floppy.c` merkt `nomedia` (Wechselleitung
+  bleibt nach dem Schritt gesetzt, oder READ ID ohne Index), `fd_read`/
+  `fd_write` scheitern dann. `revalidate` und `vol_present` setzen
+  `ifs_notready`, `fapi_dispatch` macht aus jedem Fehler dann
+  FAPI_ERR_NOTREADY; QFSInfo meldet FSI_NOMEDIA, SELECTDISK lehnt ab.
+  COMMAND/CHKDSK/MSD: „Laufwerk nicht bereit - keine Diskette
+  eingelegt.“ In QEMU mit `eject`/`change` geprüft. Dabei behoben:
+  `disk_blk` zählte B: (Gerät 1) als „Platte 1“ (MSD, FDISK!).
+
+- Treiber mit Interrupt: Grundlage und IDE erledigt (siehe Konventionen).
+  `AHA154X.SYS` mit IRQ auf dem SCAT bestätigt (Anzeige „IRQ 11, DMA 6“,
+  Start von der Adaptec-Platte über den Interrupt, 3× zwei XCOPY
+  gleichzeitig über IDE/Adaptec/CD ohne Fehler). IRQ aus Befehl 0Bh
+  (Byte 2: Bit 0–3 IRQ 9–12, Bit 5/6 IRQ 14/15), Routine quittiert bei
+  INTV mit IRST (sonst bleibt die ISA-Leitung oben) und weckt; fertig ist,
+  wenn `mb[1].status` gesetzt ist (`wait_mbox`). In 86Box (`scsi_x54x.c`)
+  löst START kein HACC aus, MBIF kommt nach HACC erst nach IRST.
+  Diskette schläft ebenfalls (proc_block), `MOUSE.SYS` erledigt. `has_opt()` und `hex()` in drvlib.h.
+
+- `NCR5380.SYS` (drivers/ncr5380.c), erste Stufe, in 86Box vom Nutzer
+  bestätigt (auf Anhieb): T130B an 350h, zwei IBM-Platten (63/504 MB) und
+  CD erkannt, Start von der Trantor-Platte (C:). Das Trantor-BIOS hängt
+  bei einer 2-GB-Platte (BIOS-Übersetzung 64/32, 1 GB) – AT-DOS braucht
+  das Karten-BIOS nicht (in 86Box „Disabled“). Trantor T130B (53C400,
+  Ports 350h/340h/250h/240h, 5380-Register ab Basis+8), PIO mit REQ/ACK je
+  Byte, Arbitrierung + Auswahl ohne ATN, Phasen nach CSBS, langes Warten
+  mit ProcBlock-Schlaf (1 Takt). Erkennung lesend (MR Bit 6 und TCR Bit
+  4–6 = 0), dann TCR als Probe (wirkt nur im Zielmodus). `/P:340` usw.
+  86Box-Karten (scsi_ncr53c400.c, scsi_t128.c, scsi_aic6360.c): T130B per
+  I/O; LCS-6821N, RT1000B, LS2000, T128 mit Registern im 16-KB-Fenster
+  des Karten-BIOS (C800h–DC00h) -> braucht DevHlp für physischen Speicher
+  (OS/2: PhysToVirt/PhysToGDTSelector); AHA-1520A und SB16-SCSI: AIC-6360.
+  Zweite Stufe (Nutzer: PIO zu langsam). Erster Test in 86Box: Busfehler
+  auf D: (Lesen 40h, Schreiben 4F8h) – Reihenfolge war falsch: 86Box (und
+  das Datenblatt) beginnen beim Laden des Blockzählers nur, wenn der 5380
+  schon im DMA-Betrieb ist. Jetzt wie Linux: MR=DMA|Busüberwachung, DMA-
+  Start, dann Richtung, dann Blockzähler. Nach einem gescheiterten Block-
+  versuch bleibt der 53C400 in 86Box auf „Zähler geladen“, dann scheitert
+  auch PIO (tx_mode bleibt DMA). Nach der Korrektur vom Nutzer in 86Box
+  bestätigt: XCOPY von 28 Dateien auf die Trantor-Platte fehlerfrei, in
+  annehmbarer Geschwindigkeit.
+  Datenphasen in Vielfachen von 128 Byte im 53C400-Blockbetrieb – Richtung
+  in Basis+0 (Bit 6 lesen), Blockzahl in Basis+1, 5380 MR=DMA und Start
+  über Register 7 (empfangen) bzw. 5 (senden, ICR mit DBUS), je Block
+  warten bis Status Bit 2 = 0, dann `rep insb/outsb` über Basis+4; am Ende
+  auf Bit 7 (5380 erreichbar) warten, MR=0. Scheitert es: Bus-Reset,
+  `blockmode = 0`, Meldung, Wiederholung per PIO; `/PIO` erzwingt PIO.
+  Ohne IRQ (Pufferwechsel je 128 Byte sind kurz). Nächste Stufen:
+  Speicherfenster-Karten, AIC6360.SYS. NDRV auf 6 erhöht (MEMMAP_SEL 168h).
+
+- `NCR8XX.SYS` (drivers/ncr8xx.c, 6.0, in QEMU mit `-device lsi53c810`
+  und `lsi53c895a` geprüft: Platte + CD, XCOPY auf die SCSI-Platte,
+  CHKDSK, SHUTDOWN, fsck sauber, Inhalte gleich). PCI Mechanismus 1 mit
+  Suche über den PCI-Dienst des Kernels (bus.c), Chiptabelle Hersteller
+  1000h, BAR 0 = I/O, Befehlsregister I/O + Busmaster. SCRIPTS in `scr[]`
+  (je Befehl neu gebaut, `build()`): SELECT ATN -> Phasenschleife (JUMP
+  WHEN) -> MSG OUT IDENTIFY 80h, Befehl, Daten (Busmaster direkt nach
+  `buf_phys`), Status, MSG IN: 00h fertig (INT 1), 04h DISCONNECT ->
+  WAIT DISCONNECT, WAIT RESELECT, IDENTIFY lesen, weiter; anderes
+  quittieren. Lehren aus QEMU: der LSI geht nach der Auswahl immer nach
+  MSG OUT (ohne IDENTIFY INT 2) und trennt vor den Daten trotz 80h
+  (ohne Wiederauswahl Zeitüberschreitung). Abfragebetrieb über ISTAT,
+  Frist über DH_TICKS; STO (SIST1 Bit 2) = kein Gerät. IRQ (in QEMU
+  geprüft, `info irq`: 1.185 Interrupts auf IRQ 11 bei XCOPY): PCI-IRQ
+  aus Register 3Ch, `ncr_irq` -> `collect()` liest ISTAT, DSTAT/DSPS,
+  SIST0/1 (löscht den pegelgesteuerten Interrupt), sammelt per ODER,
+  `done`, proc_run; `run()` schläft je 2 Takte und prüft danach selbst
+  (wie IDE: verlorener/geteilter IRQ hält nichts auf). `/NOIRQ` oder
+  belegter IRQ: Abfragebetrieb wie vorher (Startmeldung nennt den
+  Grund). Vom Nutzer auf dem 486 in 86Box bestätigt: MSD zeigt „IRQ 9
+  belegt NCR8XX.SYS“ (vorher altes Abbild ohne IRQ – Release `latest`
+  neu laden!); mit IRQ den DOS-Ordner per FM mehrfach auf D: (250 MB,
+  1.128 Dateien) kopiert und per DELTREE gelöscht, CHKDSK /F ohne
+  Fehler. Offen: synchrone/Wide-Übertragung. Vom Nutzer auf seiner 486 in 86Box
+  bestätigt: Platte und ZIP-Laufwerk am NCR erkannt, `\DEMO` aufs ZIP
+  kopiert (Programme laufen von dort), CHKDSK ohne Fehler.
+  Vorladen beim Plattenstart dafür vergrößert: preload.c nimmt bei
+  >= 600 KB konventionell 8000:0000 (60 KB, 16 Dateien) statt 0060:0000
+  (30 KB, 8); kmain gibt der Speicherverwaltung erst nach CONFIG.SYS den
+  Bereich ab 80000h (`mem_init(..., 512, ...)`, dann `mem_free`).
+  Seit AHCI.SYS (17.11.2026) reichten 60 KB nicht mehr (ISO9660.IFS
+  „nicht gefunden“, 66,8 KB vorgeladen): Stellen in `pre[]` sind jetzt
+  Paragraphen (`off`, `pre_used`, `pre_max`), Bereich bei >= 600 KB
+  von 8000:0000 bis vor die EBDA (0040:0013 · 64 − 8000h, ~127 KB),
+  sonst wie bisher 0060:0000 (`pre_max` 760h); `pre_read` blendet
+  SCRATCH2 auf die Datei ein.
+
+- Busdienste (Vorschlag mit dem Nutzer abgestimmt: im Kernel statt
+  PCI.SYS/ISA.SYS, wie OEMHLP$ bei OS/2), in QEMU geprüft (PC mit NCR
+  und SB16, `isapc` ohne PCI): `kernel/bus.c` in KTEXT2 (erstes
+  Codesegment ist mit ~61 KB fast voll). `pci_init` beim Start nach
+  fd_init: CF8h erst lesen – Bits 0–1 ungleich 0 = kein PCI-Host,
+  nichts schreiben (ISA dekodiert 10 Bit, CF8h wäre 0F8h =
+  Koprozessor); Tabelle `pci_tab` (32, Bus 0 + hinter Brücken,
+  Mehrfunktion). DevHlp 14–18: PCIFIND (Hersteller/Gerät, n),
+  PCICLASS, PCIREAD/PCIWRITE (Wert über 4 Byte im Treiber-DS), CLAIM
+  (RES_IO/RES_DMA; DH_SETIRQ trägt RES_IRQ ein, UNSETIRQ und
+  gescheitertes INIT löschen). drvlib: `claim`, `pci_find`, `pci_rd`,
+  `pci_wr`. Alle Treiber melden ihre Ports an. FAPI 51h DosBusInfo
+  (BUS_PCI/BUS_RES) -> MSD: Computer-Seite PCI-Liste mit Hersteller-
+  und Klassennamen, IRQ-Seite Besitzer, Treiber-Seite Ports/DMA/IRQ.
+  PCI-Mechanismus 2 (frühe Intel-Boards 420TX/ZX, z. B. ASUS PCI/I-
+  486SP3/SP3G; in 86Box geprüft: PCI/I-486SP3 zeigt Host-Brücke, den
+  eingebauten NCR 53C810 (IRQ 9), ISA-Brücke und ET4000/W32p; NCR8XX.SYS
+  startet von der SCSI-Platte, XCOPY + CHKDSK sauber; QEMU mit
+  Mechanismus 1 unverändert): bus.c `pci_ok` 1/2, `m2_on` (CF8h = F0h |
+  Funktion << 1, CFAh = Bus, Register bei C000h + Gerät · 100h, danach
+  CF8h = 0), 16 Geräte je Bus. Erkennung erst nach Mechanismus 1 (sonst
+  läse der Kernel auf Mechanismus-1-Boards bei C000h – dort kann ein
+  Gerät sitzen): CF8h und CFAh byteweise 00h, dann Kennung der Host-
+  Brücke bei C000h. Lehre: 86Box liefert auf Mechanismus-2-Boards beim
+  32-Bit-Lesen von CF8h FFFFFFFFh – das galt vorher als „kein PCI“.
+  ISA-PnP erledigt (Reihenfolge des Nutzers nach dem SVGA-Zustand; im
+  Kernel statt ISAPNP.SYS, passend zu den Busdiensten): `kernel/pnp.c`
+  (KTEXT2), `pnp_start` in kernel.c ruft `pnp_init` vor der CONFIG.SYS-
+  Schleife (PNP=OFF wird vorab im Puffer gesucht, darf überall stehen).
+  Ablauf nach der Spezifikation 1.0a: Initiation Key (LFSR ab 6Ah) an
+  279h, CSN zurücksetzen (02h = 04h), Wake[0], Lese-Port aus einer Liste
+  (nur einer, der FFh liest), serielle Isolation (72 Paare 55h/AAh,
+  Prüfsumme), CSN vergeben; dann zwei Durchgänge über die Ressourcen-
+  daten (Status 05h Bit 0, Daten 04h): erst Geräte merken, die ein PnP-
+  BIOS schon eingeschaltet hat (30h Bit 0, act = 2, Ressourcen gelten
+  als belegt), dann je logischem Gerät die erste abhängige Funktion, die
+  ganz passt (`want_io`: Ports frei = alle Bytes FFh bei ausgeschalteter
+  Karte und nicht an ein anderes PnP-Gerät vergeben; `want_irq` nach
+  Rangfolge 5, 7, 10, 9, 11 …, nie 0/1/2/6/8/12/13/14/15, IRQs der COM-
+  Ports aus dem BDA und der PCI-Geräte; `want_dma` 1, 3, 5, 6, 7, 0 zuletzt
+  – Refresh –, nie 2/4), schreiben (60h+2k, 70h/71h Flanke steigend,
+  74h+k), 30h = 1. Passt keine Funktion, bleibt das Gerät aus. Zuletzt
+  02h = 02h (Wait for Key). Tabelle `pnp[8]` in DGROUP (danach 64.990
+  Byte), Startmeldung „ISA-PnP: CTL0031 220h 330h 388h, IRQ 5, DMA 1,
+  DMA 5“, FAPI_BUSINFO `BUS_PNP` (`struct fapi_pnpdev`), MSD zeigt die
+  Geräte auf der Computer-Seite. Ausnahme von „erst lesen“: 279h/A79h
+  sind nach der Spezifikation reine Schreibports (279h = Status von
+  LPT2, Schreiben harmlos). Geprüft: auf dem Entwicklungsrechner gegen
+  eine nachgebildete SB16 PnP (3 abhängige Funktionen + Gameport) und
+  ein Modem (`tools/pnptest`, Aufruf im Kopf von sim.c): Normalfall
+  220h/IRQ 5/DMA 1+5, 220h belegt -> 240h/300h, vom BIOS eingeschaltet
+  -> bleibt, das Modem weicht dessen IRQ aus; in QEMU (keine PnP-Karten)
+  Start unverändert, SB16 (nicht PnP) weiter erkannt, isapc mit 4 MB.
+  86Box: SB16 PnP / AWE32 PnP starten dort ohne Ressourcen (nur PnP-BIOS
+  oder Betriebssystem stellen sie ein, src/sound/snd_sb.c) – Test nur
+  beim Nutzer. Danach in 86Box (hier gebaut, s. „Bauen und testen“)
+  bestätigt: AWE32 PnP auf dem 486 PVI-4SP3 – alle vier logischen Geräte
+  eingeschaltet, SB16.SYS findet die Karte, MSD listet sie. Offen:
+  AWE32-Wavetable (620h), Einstellungen von Hand.
+
+- Weitere SCSI-Treiber, Ziel NCR-Familie (in 86Box vorhanden): zeitlich
+  passend für 5.0 der ISA-NCR 53C400 (z. B. Trantor T130B, PIO); die
+  PCI-Chips 53C810/825/875 (SCRIPTS-Prozessor, PCI-Konfiguration mit
+  32-Bit-Portzugriffen) gehören zu 6.0 auf dem 386/486. Die 53C8xx sind
+  die Standard-SCSI-Controller des Nutzers auf PCI-Maschinen: für 6.0 der
+  wichtigste neue Plattentreiber (`NCR8XX.SYS`, mit Interrupt).
+
+- Adaptec AIC-7xxx (PCI), geplant für 6.0 (Wunsch des Nutzers,
+  14.11.2026; 86Box bildet AHA-2940 / AIC-7870, AHA-2940 Ultra /
+  AIC-7880 und AHA-2944UW nach): eigener Treiber `AIC7XXX.SYS`, der
+  AHA154X-Code passt nicht (anderer Chip: programmierbarer Sequenzer mit
+  eigenem Programm im Chip-RAM, SCBs statt Mailboxen). Vorgehen wie
+  NCR8XX: PCI-Suche über die Busdienste (Hersteller 9004h, Geräte-IDs
+  aus 86Box), BAR I/O, Busmaster; Sequenzer-Programm selbst schreiben
+  (einfach: ein Befehl zur Zeit, ohne Trennen/Tagged Queuing), dann IRQ,
+  Wechselplatten/CD (DRV_MEDIA, DRV_EJECT, Sense), Sperrgruppe. Register
+  und Ablauf aus dem Datenblatt bzw. der 86Box-Nachbildung lesen; Linux
+  aic7xxx (GPLv2 bzw. BSD-dual) und FreeBSD ahc nur als Nachschlagewerk,
+  deren Sequenzer-Assembler nicht übernehmen. Zuerst prüfen, wie
+  vollständig 86Box den Sequenzer nachbildet.
+  Stand (14.11.2026, erste Stufe in 86Box geprüft): 86Box (seit Nov. 2026,
+  src/scsi/scsi_aic7xxx.c) bildet den Sequenzer Befehl für Befehl nach,
+  Bus und DMA laufen über eigene Zeitgeber – also auch bei angehaltenem
+  Sequenzer. Erste Stufe `drivers/aic7xxx.c` daher ohne Sequenzer-
+  Programm: HCNTRL PAUSE, Auswahl mit ENSELO|ENAUTOATNO, IDENTIFY 80h,
+  CDB/Status/Meldungen per automatischem PIO (SPIOEN, SCSIDATL), Daten
+  per Chip-DMA (STCNT/HCNT/HADDR, DFCNTRL SCSIEN|SDMAEN|HDMAEN, am Ende
+  FIFOFLUSH), Überzähliges per BITBUCKET; Abfragebetrieb (erst pausenlos,
+  dann je Takt schlafen). PCI 9004h: 7078/7178/7278/7478 (AIC-7870),
+  8078/8178/8278/8478 (AIC-7880). Schmal (IDs 0–7). Test-VM: P3B-F mit
+  `scsicard_1 = aha2940u` (Karten-BIOS aus, Vorgabe), SCSI-Platte
+  `hdd_02_scsi_location = 0:00`. Geprüft (P3B-F, AHA-2940 Ultra, 100-MB-
+  Platte an ID 0): auf Anhieb erkannt und eingehängt (D:), XCOPY C:\DOS
+  (86 Dateien), CHKDSK sauber, COMP alle gleich, nach SHUTDOWN fsck
+  sauber. IRQ (danach, ebenso geprüft): PCI-IRQ aus 3Ch, `later2(sm0,
+  sm1)` – erst 2.000 Abfragen, dann CLRINT SCSIINT, SIMODE0/1 auf die
+  erwarteten Ereignisse (Auswahl: SELDO/SELTO, DMA: DMADONE/PHASEMIS/
+  BUSFREE, sonst REQINIT/BUSFREE), HCNTRL INTEN, schlafen (höchstens 2
+  Takte); `aic_irq` prüft INTEN + INTSTAT (geteilter IRQ), nimmt INTEN weg
+  und weckt. `/NOIRQ`. Vom Nutzer in 86Box bestätigt (P3B-F, statt
+  NCR8XX): alle vier Platten (63 MB, 2 GB, 600 MB, eine unformatiert) und
+  das CD-ROM (ID 6) am Adaptec erkannt, Start von der Adaptec-Platte C:.
+  Danach (15.11.2026) ebenso bestätigt: XCOPY von der CD G: gleichzeitig
+  auf D: und E: (beide am Adaptec), CHKDSK auf beiden ohne Fehler, DIR G:
+  richtig.
+  Wide (Wunsch des Nutzers, 15.11.2026; in 86Box geprüft mit AHA-2944UW,
+  Platten an ID 0 und ID 9: beide „(Wide)“, XCOPY C:->D:->E:, CHKDSK
+  beider sauber, COMP gleich): chip_reset liest beim ersten Mal SBLKCTL
+  – SELWIDE ohne SELBUSB = Karte mit 16-Bit-Anschluss (so meldet die
+  Karte ihre Verdrahtung nach dem Reset, 86Box wie das Datenbuch) – und
+  schreibt danach SELWIDE zurück; Suche dann über IDs 0–15, `/ID:` bis
+  15. Je Ziel `wd[id]` (0 offen, 1 Wide, 2 schmal): beim ersten Befehl
+  nach IDENTIFY die WDTR-Meldung 01 02 03 01 (ATN erst vor dem letzten
+  Byte weg, `mo`/`mon`/`moi`), Antwort in MSG IN als erweiterte Meldung
+  (`mi`/`mii`, eine 00 darin ist kein COMMAND COMPLETE), MESSAGE REJECT
+  oder keine Antwort = schmal; vor jeder Auswahl SCSIRATE WIDEXFER nach
+  wd. chip_reset nach Fehlern setzt wd zurück (neu verhandeln).
+  `/NOWIDE`. Alle Längen sind gerade (INQUIRY 36, Sense 18, Sektoren) –
+  WIDEODD braucht es nicht. Units weiter höchstens 8 (DRV_MAXUNITS).
+  Vom Nutzer in 86Box bestätigt (15.11.2026): Wide-Karte mit einer
+  Platte an ID 14 (F:), XCOPY von der CD auf F:, CHKDSK ohne Fehler.
+  Offen: synchron/Ultra (SDTR; 86Box überträgt ohnehin ohne Takt), echte
+  Hardware.
+
+- Ton (Wunsch des Nutzers: lieber SB16 als AIC-6360; Vorrang Vordergrund
+  für Spiele), Stufe 1 und 2 erledigt, in QEMU mit `-device sb16` und
+  `-audiodev wav` geprüft (Mitschnitt nach Frequenz je Viertelsekunde
+  ausgewertet): `SB16.SYS` (drivers/sb16.c) – DSP-Reset (vorher lesen:
+  alle Leseports FFh = nichts), Version E1h, beim SB16 IRQ/DMA aus Mixer
+  80h/81h; 16-KB-DMA-Puffer (neuer DevHlp `DH_DMABUF` = kseg_dma, physische
+  Adresse in den Treiber), zwei Hälften (seit dem DX4-Test vier Abschnitte),
+  Auto-Init (SB16 41h + B6h/C6h,
+  DSP 2/3: Zeitkonstante 40h + 48h + 1Ch), IRQ füllt eine nicht volle
+  Hälfte mit Stille. Mixer SB16 30h–3Ah, SB Pro 22h/04h/26h/28h/2Eh.
+  Kernel: `DH_AUDREG`, `FAPI_AUDIO` (4Fh, ohne Kernelsperre – Schreiben
+  wartet im Treiber per ProcBlock), `DRV_AUDIO` mit `struct aud_req` (je
+  Programm eine, ein schlafender Schreiber behält seine; Treiber prüft
+  `gen` nach dem Aufwachen). Mehrere Programme (NAUD 4): `aud_pick` =
+  Vordergrund-Sitzung, sonst zuletzt geöffnet; beim Wechsel AR_STOP +
+  AR_START; wer nicht dran ist, schläft Länge / Bytes je Takt (Echtzeit,
+  Daten verworfen) – geprüft: Hintergrund 6 s 440 Hz + Vordergrund 2 s
+  880 Hz -> 880, dann 440 ab der Echtzeitstelle, zusammen 6 s.
+  `PLAY.EXE` (WAV PCM 8/16, VOC Block 1/2/9; nur Esc bricht ab, damit ein
+  DETACH-PLAY COMMAND die Tasten nicht wegnimmt), `MIXER.EXE`. Testfalle:
+  q.py tippt ~0,45 s je Taste – zeitkritische Abläufe per Stapeldatei.
+  Stufe 3/4 erledigt (FM in QEMU mit `-device adlib,iobase=0x380` geprüft
+  – QEMU legt die AdLib auf iobase+8 = 388h; MPU-401 nur in 86Box
+  prüfbar): `SB16.SYS` erkennt OPL an 388h (Zeitgeber-Test, Status 06h =
+  OPL2, sonst OPL3 – QEMU meldet fälschlich OPL3) und MPU-401 (`/M:`,
+  Reset FFh mit Bestätigung FEh, UART 3Fh), lädt auch ohne DSP; `/NOFM`,
+  `/NOMPU`. FAPI: AUD_CAPS, AUD_FMOPEN/FMWRITE (struct fapi_fmreg)/
+  FMCLOSE, AUD_MIDIOPEN/MIDIWRITE/MIDICLOSE, FAPI_QTICKS (50h, Stub:
+  BIOS-Takt * 5,5). Kernel: `struct aclient` fmc/mdc, gleiche Vorrangregel
+  (`cl_pick`); FM: 512 Register je Programm in einem Kernelsegment
+  (`fm_sel`), beim Wechsel `fm_load` (AR_FMRESET, Register mit Tasten
+  los) und danach immer auch der laufende Auftrag (sonst fehlt die erste
+  Note – Fehler beim ersten Test); MIDI: Programm/Lautstärke je Kanal aus
+  dem Strom mitgelesen (`md_track`, laufender Status), beim Wechsel
+  AR_MIDIRESET + neuer Stand. PLAY: `apps/midiplay.h` – SMF 0/1 (bis 64 KB,
+  32 Spuren, Tempo, SysEx an den MPU), eigene FM-Instrumente (16
+  Familien nach GM-Programm/8, 5 Schlagzeugklänge auf Kanal 10), 9/18
+  Stimmen, älteste wird abgelöst; IMF (560/700 Hz). Zeit in 10 ms über
+  DosQTicks, Rest in µs (`time_add_us`, mul16/div32, `sdiv` begrenzt).
+  Geprüft: IMF 440 Hz 1 s, MIDI A3/E4/A4 mit richtigen Frequenzen.
+  Klangbeispiele in `\DEMO` (tools/mkaudio.py, beim Bauen erzeugt):
+  KLANG.WAV (Arpeggio, 11 kHz 8 Bit), ODE.MID / ODE.IMF (Ode an die
+  Freude, gemeinfrei, mit Bass) – in QEMU alle drei hörbar.
+  Vom Nutzer auf dem SCAT in 86Box bestätigt: `PLAY AKKORD.WAV` (aus
+  Windows 3.1) spielt über den SB16, ebenso über Sound Blaster 2.0;
+  nach dem Umbau für alte DSP auch ohne Endlosschleife, FM auf SB 2.0.
+  Alte Karten (vom Nutzer gemeldet: SB 1.5 spielte endlos, SB 1.0 stumm):
+  DSP 1.xx kennt kein Auto-Init (1Ch) und keine Blockgröße (48h) ->
+  `single_block` (14h je Hälfte, im IRQ neu gestartet, der 8237 läuft im
+  Auto-Init weiter); vor dem SB16 hält D0h Auto-Init bei DSP 2.00 nicht an
+  (DAh erst ab 2.01) -> Anhalten per DSP-Reset. In QEMU mit dem
+  Testschalter `/V:105` bzw. `/V:200` (alte DSP-Version vortäuschen)
+  nachgestellt: Ton 1 s, danach Stille. Auf SB 1.0/1.5 in 86Box noch zu
+  bestätigen (86Box: SB 1.0 = DSP 1.05, SB 1.5 = DSP 2.00).
+  Vom Nutzer bestätigt: SB 1.5 spielt und endet sauber. SB 1.0 brach
+  nach einer Sekunde ab: 86Box steckt ihn auf IRQ 7, SB16.SYS nahm vor
+  dem SB16 fest 5 an – nur der erste Einzelblock lief. Jetzt `find_irq`:
+  DSP F2h löst einen Interrupt aus, mit CLI das IRR beider PICs ver-
+  gleichen (Kandidaten 9, 3, 5, 7, 10, genau einer neu -> der), danach
+  Basis+0Eh lesen; `/I:` geht vor. In 86Box mit SB 1.0 und 2.0 geprüft
+  (KLANG.WAV volle 2 s im Mitschnitt).
+  IMF/MID auf SB16/AWE in 86Box stumm (vom Nutzer gemeldet): echter OPL3 –
+  im OPL3-Betrieb (105h = 1) braucht jeder Kanal in C0h die Ausgänge L/R
+  (Bits 4–5); IMF ist für den OPL2 geschrieben -> PLAY schaltet für IMF
+  den OPL3-Betrieb nicht ein (`fm_start(0)`), MIDI über FM nutzt ihn mit
+  C0h | 30h. QEMUs AdLib (OPL2, 38Ah fehlt) zeigte das nicht. MIDI geht
+  bei erkanntem MPU-401 dorthin – in 86Box nur hörbar mit eingestelltem
+  MIDI-Ausgang, sonst `PLAY /FM`. SB16.SYS stellt einen FM-Regler, der
+  beim Start auf 0 steht, auf 75 %. Danach vom Nutzer in 86Box bestätigt:
+  IMF/MID spielen auf SB16/AWE.
+  ATDOS.SYS jetzt 73,6 KB (Grenze 80 KB des Diskettenladers) – Platz wird
+  knapp, Seltenes nach KTEXT2 verschieben.
+  ISA-PnP erledigt (s. Busdienste). Offen:
+  (SB16 PnP/AWE32 PnP, nach der Intel/Microsoft-Spezifikation), AWE32-
+  Wavetable (6.0). SBEMU/VSBHDA (GPL) nur als Nachschlagewerk für die
+  virtuelle SB der DOS-Boxen in 6.0.
+
+- SCSI-Wechselplatten (vom Nutzer auf dem 486 gemeldet: ZIP ohne Medium
+  beim Start ließ sich danach nicht mehr einlegen), erledigt für
+  NCR8XX.SYS (in QEMU mit `scsi-hd,removable=on` am lsi53c895a geprüft:
+  Start mit und ohne Medium, `eject`/`change` im Monitor, Superfloppy
+  und ZIP-Abbild mit Partition 4, DIR/TYPE/Schreiben, CHKDSK, fsck
+  sauber). Treiber: INQUIRY Byte 1 Bit 7 (RMB, auch Typ 7 = MO) -> Einheit
+  auch ohne Medium (blocks 0), `bsize | DRV_BS_REMOVABLE` (8000h);
+  neuer Befehl `DRV_MEDIA` (5): TEST UNIT READY, 6/xx -> gewechselt,
+  2/3Ah -> DRV_ERR_NOTREADY, nach Wechsel READ CAPACITY (lba = Sektoren,
+  count = 1); Unit Attention mitten im Lesen/Schreiben -> neuer Status
+  `DRV_ERR_CHANGED` (6). Kernel: `blk[].rem`, `rem_media` (höchstens
+  alle 2 s, ohne Medium 1 s, sofort nach DRV_ERR_CHANGED – `blk_chg`),
+  Wechsel -> Cache des Geräts weg; kein verzögertes Schreiben
+  (bc_writeback); mount_disk gibt einer Wechselplatte genau einen
+  Buchstaben (present, eingehängt bei Bedarf). fat.c `revalidate` gilt
+  auch für Wechselplatten: `rem_locate` (Sektor 0 mit BPB = ganzes
+  Medium, sonst erste FAT-Partition der Tabelle), dann fat_mount;
+  `vol_check` (fern) für SELECTDISK/QFSInfo. Meldung „kein Medium
+  eingelegt“ (CMD, CHKDSK, FM) für C: und dahinter. AHA154X.SYS und
+  NCR5380.SYS genauso umgebaut (`capacity`, `media`, rem/chg, Unit
+  Attention -> DRV_ERR_CHANGED; AHA aus dem Auto-Sense `last_sense`,
+  NCR5380 per req_sense) – nur in 86Box prüfbar, in QEMU nur der Start
+  ohne Karte. Offen: EJECT-Befehl (START STOP UNIT; die Laufwerke haben
+  eine Auswurftaste).
+  Vom Nutzer auf der 486 in 86Box bestätigt: ZIP ohne Medium gestartet,
+  danach eingelegt – das Laufwerk war da.
+  Anzeige und Auswerfen (vom Nutzer am 2944UW gemeldet: das leere ZIP
+  hieß beim Start „Partition 0, nicht formatiert, 0 MB“; in 86Box
+  geprüft): die Laufwerksliste zeigt eine nicht eingehängte Wechsel-
+  platte als „Wechselplatte, kein Medium“ bzw. mit Größe. DosEject
+  setzt vorher das Sauber-Bit (`ifs_clean(d)` in fat.c, aus
+  ifs_shutdown herausgelöst) – ein beschriebenes, ausgeworfenes ZIP galt
+  sonst beim nächsten Einlegen als „nicht ordnungsgemäß abgemeldet“
+  (AUTOCHECK). Geprüft: Datei aufs ZIP, EJECT, FAT[1] = FFFFh, fsck
+  sauber.
+
+- IDE-Busmaster (Phase 5, Rest; in QEMU mit `DEVICE=IDE.SYS /DMA` geprüft:
+  Start, XCOPY \DOS (64 Dateien), CHKDSK, SHUTDOWN, fsck sauber, Kopien
+  gleich): drivers/ide.c `bm_find` – PCI-Klasse 01/01, Prog-IF Bit 7
+  (Busmaster) und Bits 0/2 = 0 (Kompatibilitätsmodus, sonst nichts),
+  BAR 4 I/O, Befehlsregister Busmaster an; `dma_xfer`: PRD-Tabelle im
+  Treiber-DS (16-Byte-ausgerichtet in `prdbuf`, physisch über r->base),
+  Einträge an 64-KB-Grenzen geteilt, Befehl/Status/Adresse (+0/+2/+4,
+  `outl` 32 Bit), READ/WRITE DMA C8h/CAh über `issue`, Warten wie PIO
+  (`wait_irq`, BSY weg und DRQ 0), dann Busmaster stoppen, Status
+  Bit 1 oder ERR -> Fehler; zwei Fehlversuche -> `u->dma = 0`, PIO.
+  DMA nur, wenn IDENTIFY Wort 49 Bit 8 und ein Modus eingestellt ist
+  (Wort 63 Bits 8–10 oder Wort 88 Bits 8–14 bei Wort 53 Bit 2) – das macht
+  das BIOS (Award auf dem P3B-F); `/DMA` stellt sonst MWDMA 2 per SET
+  FEATURES ein (SeaBIOS tut es nicht, ohne /DMA bleibt QEMU bei PIO).
+  `/NODMA`. CD-ROMs bleiben PIO. Vom Nutzer auf dem P3B-F bestätigt:
+  „IDE-Busmaster an D800h, Einheit 0: Busmaster-DMA“ (Award stellt den
+  Modus ein); CD -> IDE-Platte kopiert (744 MB, 1.054 Dateien), FC /B
+  auf die 200-MB-Datei gleich, CHKDSK ohne Fehler.
+  LBA48 (in QEMU geprüft: 200-GB-Platte, FAT32-Partition ab Sektor
+  300.000.000 = 143 GB, vorher mit mtools beschriebene Datei gelesen,
+  XCOPY \DOS hin, Inhalte gleich, fsck sauber): IDENTIFY Wort 83 Bit
+  10 + Wort 100–103 (`u->lba48` nur über 0FFFFFFFh Sektoren, über
+  2^32 gekappt – der Kernel zählt 32 Bit, also bis 2 TB). `issue`
+  nimmt die EXT-Befehle (24h/34h/25h/35h) nur, wenn der Auftrag über die
+  28-Bit-Grenze reicht; Register doppelt, hohe Bytes zuerst. Start-
+  meldung ab 64 GB in GB („(LBA48)“).
+  UDMA selbst einstellen (`/DMA`, nur wenn das BIOS keinen Modus gesetzt
+  hat): am Intel PIIX4 (8086:7111, `bm_piix4`) UDMA 0–2 – SET FEATURES
+  03h mit 40h+n (`set_xfer`, früher set_mwdma2) und Chipsatz: 48h Bit
+  Kanal·2+Platte (UDMACTL), 4Ah Feld bei Kanal·8 + Platte·4 (UDMATIM);
+  sonst Multiword-DMA 2 wie bisher. Ohne Chipsatz-Umstellung liefe die
+  Platte in UDMA und der PIIX im alten Takt – deshalb nur dieser
+  Controller. Startmeldung nennt den Modus (`u->mode` aus Wort 88/63,
+  auch wenn das BIOS ihn gesetzt hat). In QEMU (PIIX3) nur der Weg
+  Multiword-DMA 2 geprüft (XCOPY, fsck sauber); UDMA am PIIX4 nur in
+  86Box mit abgeschaltetem DMA im BIOS prüfbar.
+  EJECT (in QEMU geprüft: CD am IDE und Wechselplatte `scsi-hd,
+  removable=on` am lsi53c895a – `info block` zeigt danach „tray open“,
+  DIR meldet „keine CD/kein Medium eingelegt“, nach `change` wieder da,
+  vorher geschriebene Datei erhalten; C: abgelehnt): Treiberbefehl
+  `DRV_EJECT` (6): NCR8XX/AHA154X/NCR5380 PREVENT ALLOW (1Eh, 0), dann
+  START STOP UNIT (1Bh, Byte 4 = 02h), `chg` gesetzt; IDE.SYS dasselbe als
+  ATAPI-Paket (nur CDs). FAPI 55h `DosEject` (kernel.c): nur Wechsel-
+  platten und CDs, FAPI_ERR_INUSE bei offenen Dateien, vol_lock, dann
+  `blk_eject` (Cache des Geräts weg, blk_nm/blk_chg), FAT-Volumes neu
+  einhängen (das CD-Modul prüft selbst – vol_reset machte daraus
+  „Ungültiges Laufwerk“). `EJECT.EXE` (apps/task_eject.c).
+  Nummer 57h (vorher 55h – das ist in 5.1/5.2 `FAPI_RBOX`; Nummern
+  bleiben über beide Linien eindeutig, damit ein Programm der anderen
+  Linie nie eine fremde Funktion trifft).
+  NCR synchron/Wide: geprüft und zurückgestellt (12.11.2026) – 86Box und
+  QEMU beantworten SDTR immer mit Offset 0 (asynchron, scsi_ncr53c8xx.c
+  `ncr53c8xx_do_sdtr(dev, arg, 0x00)`), Wide nur am 875 mit „wide“, und
+  die Emulation wird dadurch nicht schneller. Erst mit echter Hardware.
+
+- APM (Phase 5, Rest; in QEMU geprüft: SHUTDOWN /NOW schaltet aus, QEMU
+  endet, fsck sauber; mit `APM=OFF` die alte Meldung; VESA unverändert):
+  Ausschalten über die Real-Mode-Schnittstelle des APM-BIOS wie POWER.EXE
+  (statt der 16-Bit-PM-Schnittstelle – der Rechner geht ohnehin aus) –
+  derselbe Ausflug wie für das Video-BIOS: `struct rmregs` hat `intno`
+  (rm_call setzt 10h, außer 15h), start.asm wählt per [RMR+20] INT 10h
+  oder 15h. vesa.c `apm_off`: 5300h (BX = 'PM'), 5301h verbinden, 530Eh
+  Version 1.2/1.1, 5308h an, 5307h BX = 1 CX = 3; kehrt nur bei Fehler
+  zurück. system_down ruft es nach allem Schreiben, nicht bei Neustart.
+  CONFIG.SYS `APM=OFF` (`apm_none`). SeaBIOS schaltet dabei per ACPI ab.
+  Vom Nutzer auf dem P3B-F in 86Box bestätigt: SHUTDOWN schaltet aus
+  (das 86Box-Fenster schließt sich).
+  Ausschalten über ACPI (17.11.2026; Anlass: in Proxmox/KVM blieb
+  POWEROFF über das APM von SeaBIOS hängen – q35 11.1/8.0 und i440fx
+  8.2, nicht nachstellbar ohne KVM): vesa.c `acpi_off` vor apm_off,
+  ohne Real-Mode-Ausflug. RSDP im ersten KB der EBDA bzw. E0000h–FFFFFh
+  (Prüfsumme), RSDT -> FADT („FACP“): PM1a/PM1b_CNT (+64/+68, bei 0
+  X_PM1a_CNT +176, nur I/O), SMI_CMD +48, ACPI_ENABLE +52, DSDT +40; in
+  der DSDT NameOp „_S5_“ (auch \_S5_), PackageOp, PkgLength, Elemente
+  (BytePrefix 0Ah, Zero/One). SCI_EN aus -> ACPI_ENABLE an SMI_CMD (bis
+  3 s warten), dann SLP_TYP << 10 | 2000h an PM1a/PM1b, 1 s warten,
+  sonst weiter mit APM. Gelesen über SCRATCH, über 1 MB immer über
+  pg_win (die Tabellen liegen hinter dem RAM – über den Alias gab es
+  #PF); unter 1 MB nicht über pg_win (win_first 0 heißt dort „leer“,
+  Seite 0 würde nie eingeblendet). CONFIG.SYS `ACPI=OFF` (apm_none Bit
+  1) nimmt nur APM, `APM=OFF` schaltet gar nicht aus. In QEMU geprüft:
+  ACPI allein (APM testweise aus) und mit Rückfall bei i440fx/q35 mit
+  16 MB, 2 GB, 3,5 GB, jeweils aus. isapc (kein ACPI) hängt wie vorher
+  im APM von SeaBIOS (es hält ohne PM1a-Port an) – Eigenheit des BIOS.
+  Vom Nutzer in Proxmox (KVM) bestätigt (17.11.2026): POWEROFF schaltet
+  i440fx und q35 (je Version 11) ohne APM=OFF aus.
+  Anzeige in MSD erledigt (in QEMU geprüft: „APM: 1.2 (SHUTDOWN
+  schaltet aus)“): `apm_ver` (vesa.c, 5300h über rm_call) legt die
+  Version ins bisher freie Byte `fapi_sysinfo.rsv` (12h = 1.2, Bit 7 =
+  APM=OFF) – Strukturgröße unverändert, alte Programme passen.
+  Leerlauf über APM (CPU Idle 5305h) geprüft und zurückgestellt
+  (12.11.2026): der Kernel erreicht das APM-BIOS nur per Real-Mode-
+  Ausflug (PIC gesperrt, Paging aus) – je Leerlauf viel teurer als das
+  HLT, das der Scheduler schon macht, und Interrupts warteten so lange.
+  Billig ginge es nur über die 16-Bit-PM-Schnittstelle (5302h, eigene
+  Code-/Datendeskriptoren), deren BIOS-Code aber den Selektor 40h als
+  BIOS-Datenbereich annehmen darf – bei uns ist 40h SCRATCH2. Wirkung
+  hätte es nur auf echten Notebooks (Takt drosseln), in 86Box/QEMU
+  keine.
+
+- SCSI je Gerät für den Adaptec – erledigt (Wunsch des Nutzers, 15.11.2026:
+  der AHA-2940UW ist sein Haupt-Controller, damals im echten Pentium
+  166). 86Box bildet beim AIC-7xxx Trennen und Wiederauswahl nach
+  (scsi_aic7xxx.c `AFTER_DISC`, `aic_reselect_try`, Gerätezeit über
+  `timed_dev`), aber nur beim Lesen mit Trennerlaubnis (`disc_ok`);
+  Schreiben bleibt verbunden (ein Puffer je Gerät in der Nachbildung).
+  Die AHA-154x-Nachbildung (scsi_x54x.c) arbeitet Mailboxen streng
+  nacheinander ab – dort kein Gewinn in 86Box (echte 1542-Firmware
+  trennt selbst: dort reichten mehrere CCBs gleichzeitig; offen). Am
+  15.11.2026 gegen 86Box-master (6619b5dac) geprüft: unverändert.
+  Absprache mit dem Nutzer: ab und zu in master nachsehen (vor dem
+  Release von 6.0 noch einmal); kommt Trennen dort dazu, AHA154X.SYS mit
+  mehreren CCBs nachziehen.
+  Kernel: Sperrgruppen 0–7 je Treiber (`DRV_BS_GROUP`, bsize Bits 12–14);
+  jedes Paar (Treiber, Gruppe 1–7) bekommt einen von `NXG` (12) Plätzen
+  (`xg_slot`, `xg_drv`/`xg_grp`; blk[].grp = Platz + 1) mit eigener
+  Sperre (`dl_owner[NDRV+1+x]`) und eigenem Auftrag (`drq[NDRV+x]`);
+  alle belegt -> Sperre des Treibers. FLUSH nimmt alle Plätze des
+  Treibers (aufsteigend). DRV_MEDIA und DRV_EJECT gehen jetzt über
+  `drv_request_rel` (eigener DMABUF) – sonst hielte ein ZIP-Mediencheck
+  die Kernelsperre, während ein anderer Task im Treiber auf den Bus
+  wartet. DGROUP 65.060. AIC7XXX.SYS: Einheit n = Gruppe n; Befehl je
+  Ziel in `cm[id]` (CDB, Puffer, Zeiger `done`/`sdp`, Meldungen, Frist),
+  `run()` kopiert den CDB vor dem ersten Warten; Bus-Besitzer `own`,
+  getrennte Befehle `ndisc`. `serve()` führt die Phasen bis Bus frei:
+  02h SAVE DATA POINTER, 03h RESTORE, 04h DISCONNECT -> ST_DISC, Bus
+  frei (`bus_release`: SCSISEQ ENRSELI, Wartende wecken). Wiederauswahl:
+  SSTAT0 SELDI, SELID Bits 4–7, IDENTIFY in MSG IN überlesen, Zeiger
+  zurück (`done = sdp`) – `resel()` bedient sie, wer gerade im Treiber
+  läuft, auch für einen schlafenden Task (alles steht in cm[], Daten per
+  DMA an die physische Adresse). Auswahl bricht bei SELDI ab und versucht
+  es danach neu. Interrupt: `rearm()` = Ereignisse des Besitzers
+  (own_sm0/1) bzw. bei freiem Bus und ndisc ENSELDI; die Routine nimmt
+  INTEN weg und weckt alle (EV_AIC), jeder legt vor dem Schlafen neu an.
+  Unerwartete Wiederauswahl oder ein Gerät, das nicht zurückkommt
+  (Frist) -> Bus-Reset, alle getrennten Befehle scheitern. chip_reset
+  lässt wd[] getrennter Ziele stehen. IDENTIFY C0h nur mit IRQ (im
+  Abfragebetrieb kostete jede Wiederauswahl einen Takt Schlaf – FC von
+  der CD lief dadurch mehrfach langsamer), `/NODISC` schaltet es ab;
+  Startzeile „, Trennen“. Geprüft in 86Box (P3B-F): mit Zählern im
+  Treiber – jeder Lesebefehl trennt und kommt zurück; Plattenzugriffe
+  sind in 86Box so kurz, dass zwei Platten nichts gewinnen (die Platte
+  ist zurück, bevor der andere Task läuft; Suchzeiten zählen dort kaum).
+  Mit einer CD am selben Adaptec (2-fach, 12 MB) + 60 MB von der Platte
+  gleichzeitig: 42 s statt 50 s mit `/NODISC` (CD 42 s wie allein,
+  Platte 14 s nebenher), 29.000 Auswahlen, während ein anderer Befehl
+  getrennt war. Belastung (danach fsck sauber, Inhalte gleich): XCOPY
+  \DOS nach D: neben CD->E: + XCOPY nach E:; dasselbe mit /NOIRQ;
+  2944UW (Wide) mit Platten an ID 0 und ID 9, ZIP an ID 5 (XCOPY drauf,
+  CHKDSK, EJECT -> „kein Medium eingelegt“) und CD an ID 6 gleichzeitig.
+  QEMU: IDE zweiter Kanal + NCR8XX gleichzeitig, fsck sauber.
+
+- Treiber zur Laufzeit laden wie modprobe (Wunsch des Nutzers,
+  15.11.2026, vor dem Netzwerk): Stufe 1 Laden – FAPI `DosLoadDriver`
+  (mit Kernelsperre) über das vorhandene `load_driver()`, neue Block-
+  geräte bekommen gleich den nächsten freien Buchstaben (Partitionen
+  einhängen, CDs an ISO9660), Werkzeug `DEVLOAD Treiber [Argumente]`,
+  `DEVLOAD /L` listet; `modprobe`/`lsmod` als Makros in LINUX.MAC.
+  Stufe 1 erledigt (in QEMU geprüft: Start ohne NCR8XX/ISO9660, beide
+  per DEVLOAD nachgeladen – SCSI-Platte und CD bekommen D:/E: in der
+  Reihenfolge des Ladens, XCOPY \DOS auf die SCSI-Platte, CHKDSK, DIR
+  der CD, SHUTDOWN, fsck sauber, Inhalte gleich; doppelt -> „ist schon
+  geladen“, AIC7XXX ohne Karte -> „kein Gerät gefunden“, Platz wieder
+  frei): FAPI 58h `FAPI_DRIVER` (`drv_fapi` in kernel.c) – `DRVL_LOAD`
+  mit vollem Pfad (die Suche in \DOS\SYSTEM/\DOS macht DEVLOAD, der
+  Name kommt groß), `DRVL_IFS` vom Programm nach der Endung; während des
+  Ladens `bkl_hold` und `boot_session` = Sitzung des Aufrufers (Meldungen
+  von Kernel und Treiber landen dort), danach mount_disk für die neuen
+  Geräte und cd_drives (überspringt CDs, die schon einen Buchstaben
+  haben). `nd_free()` sucht den nächsten freien Buchstaben (nicht
+  belegt, kein SUBST, nicht Z:) – zur Laufzeit liegen Lücken dazwischen.
+  `DRVL_INFO` -> `struct fapi_drvinfo` (Name, Art, Geräte, Laufwerke
+  als Bitmaske; ein IDE-CD erscheint bei IDE.SYS und bei ISO9660.IFS).
+  load_driver nimmt `resolve(current, …)` (mit Laufwerkssperre zur
+  Laufzeit). Ein eigenes IFSLOAD gibt es nicht – DEVLOAD erkennt `.IFS`
+  (wie modprobe für alle Module). Grenzen: NDRV 6, NIFSMOD 2 (dritter
+  IFS -> „kein Treiberplatz“). Erstes Codesegment danach 63.140 Byte.
+  Stufe 2 Entladen erledigt (`DEVLOAD /U Name`, in QEMU geprüft: NCR8XX
+  mit aktuellem Laufwerk D: abgelehnt, sonst entladen und wieder geladen
+  – gleicher Buchstabe, Treiberplatz wiederverwendet –, SB16/MOUSE/
+  ISO9660 entladen und neu geladen, PLAY danach, IDE.SYS abgelehnt; zwei
+  Runden Laden/Entladen, MEM danach genau gleich): Treiberbefehl
+  `DRV_DEINIT` (7, drv.h) – der Treiber hält nur die Hardware an
+  (NCR8XX SIEN0/1, DIEN = 0; AIC7XXX SCSISEQ 0, HCNTRL PAUSE ohne INTEN;
+  SB16 stop_play, OPL/AWE still, DSP-Reset; MOUSE PS/2 F5h + A7h, seriell
+  IER/MCR 0, Bus bus_irqs(0)), wer ihn nicht kennt (DRV_ERR_CMD), bleibt
+  geladen. kernel.c `drv_unload` (FAPI 58h `DRVL_UNLOAD`, Name mit oder
+  ohne Endung, `drv_byname`): prüft Startlaufwerk (DENIED), offene
+  Dateien/DASD, aktuelles Laufwerk jedes Tasks, SUBST/JOIN, offene
+  Ton-Clients (aud/fmc/mdc), dann ifs_clean + blk_flush, DEINIT unter
+  allen Sperren des Treibers; danach `vol_drop` (fat.c: Caches weg,
+  vol[] genullt), Blockgeräte werden Lücken (bsize 0, drv = NDRV –
+  load_driver füllt sie wieder, `ld_new` merkt die neuen Geräte, Laden
+  zur Laufzeit beginnt bei next_drive = 2), xg-Plätze, IRQs die noch auf
+  den Treiber zeigen, `res_free`, Kernelsegmente aus DH_KSEG/DH_DMABUF
+  (`kseg_own[NKSEG]` = Treiber + 1), aud_drv, Maus (`mou_drv`,
+  `vio_mou_unreg`), Speicher und GDT-Einträge. IFS-Module ohne DEINIT
+  (keine Hardware), Platz in ifsmod wird frei. MOUSE.SYS holt nach dem
+  Einschalten des Hilfsports alte Bytes ab (sonst scheiterte das erste
+  Neuladen). Zur Laufzeit meldet cd_drives „CD-ROM ohne Dateisystem“
+  nicht mehr. Erstes Codesegment danach 64.448 Byte (~1 KB frei – vor
+  weiterem Code im ersten Segment Seltenes nach KTEXT2), DGROUP 65.128.
+  DEINIT für IDE (nIEN, Busmaster aus), AHA154X (IRST) und NCR5380
+  (Bus los) seit 25.11.2026, NDRV 16, NIFSMOD 4; geprüft 86Box 486 (AHA-
+  154x mit CD neben IDE-Start: entladen, neu laden, DIR D:) und 486 mit
+  T130B (NCR5380 entladen und neu laden). Vom Nutzer auf dem P3B-F bestätigt:
+  SB16 und MOUSE entladen/neu laden, AIC7XXX mit Startplatte abgelehnt.
+  Danach: `DEVLOAD mouse` hängt .SYS an, wenn der Name ohne Endung
+  nicht gefunden wird; Startlaufwerk (FAPI_ERR_DENIED) und „Treiber
+  kennt DRV_DEINIT nicht“ (FAPI_ERR_NOTREADY) getrennt gemeldet.
+  86Box auf dem Mac (vom Nutzer, 15.11.2026): EJECT eines ZIP stürzt
+  86Box ab (`MediaMenu::rdiskUpdateMenu` aus dem Emulationsfaden, AppKit
+  bricht ab) – Fehler in 86Box, CD-EJECT geht; ZIP dort über das Menü
+  auswerfen.
+
+- **AHCI** erledigt (Anregung des Nutzers, 17.11.2026: „für einen guten
+  VM-Betrieb“, vor VirtIO; selbstständig gebaut und in QEMU geprüft –
+  86Box hat kein AHCI): `drivers/ahci.c` -> `AHCI.SYS` (CONFIG.SYS nach
+  AIC7XXX, `/NOIRQ`). PCI-Klasse 01/06/01, ABAR = BAR 5 (Speicher, 64-
+  Bit-BAR mit Hochteil 0 geht), Befehlsregister Speicher + Busmaster,
+  GHC.AE. Neuer DevHlp `DH_PHYSMAP` (22, drv.h): DX:CX physisch, BX
+  Größe (0 = 64 KB) -> Selektor; kernel.c nimmt einen freien KSEG-Platz,
+  paging.c `pg_mmio` blendet die Seiten in die letzten 16 Plätze der
+  Fenster-Seitentabelle (PDE 1023, in allen Adressräumen, auch den
+  Boxen) mit PCD|PWT ohne U ein, `kseg_own` Bit 7 = MMIO (drv_unload
+  ruft `pg_mmio_free` statt mem_free). Dafür VESA-Bild höchstens 880
+  statt 896 Seiten (`WIN_LFB` rückt 16 Plätze nach vorn). Zugriffe
+  32 Bit über ECX (pragma `mrd`/`mwr`, nie zwei 16-Bit-Hälften). Je
+  Port (bis 8 Einheiten) 2 KB im Treiber-DS: Befehlsliste (nur Platz 0),
+  FIS-Empfang, Befehlstabelle mit einem PRD-Eintrag, 512 Byte Puffer
+  (Bereich auf 1 KB ausgerichtet). Port: DET = 3 in SSTS, SIG 101h ATA
+  bzw. EB140101h ATAPI; Start = CLB/FB, SUD|POD, `port_run` (erst FRE,
+  SERR/IS löschen, auf TFD BSY/DRQ warten, dann ST). Befehl: H2D-FIS
+  (27h, C = 80h; LBA48 25h/35h/EAh, sonst C8h/CAh/E7h, Gerät 40h),
+  Kopf 5 Dwords + A (ATAPI, Paket A0h mit CDB bei 40h, Features Bit 0 =
+  DMA) + W, CI = 1, Warten mit ProcBlock auf den IRQ (je 2 Takte, danach
+  CI selbst prüfen) bzw. Abfrage; Fehler/Frist -> Port neu starten,
+  ATAPI R_CHECK -> REQUEST SENSE. Lehre: der Neustart nach einem ATAPI-
+  Fehler löschte FRE und setzte es nicht wieder – danach lief jeder
+  Befehl 10 s in die Frist (DIR auf leeres Laufwerk hing); `port_run`
+  setzt FRE jetzt immer. Sperrgruppe je Port (`DRV_BS_GROUP`), REQ nur
+  bis zum ersten Schlafen gültig. CD 2048 + Medienwechsel/Sense/EJECT,
+  ATAPI-Typ 0 als Wechselplatte, FLUSH, DRV_DEINIT (GHC.IE, Port-IE,
+  Ports anhalten). In QEMU geprüft: q35 Start von SATA (über SeaBIOS,
+  danach AHCI.SYS), zwei Platten + DVD, XCOPY \DOS auf beide Platten
+  gleichzeitig (START + vorn) neben XCOPY von der CD, CHKDSK, FC /B,
+  EJECT/`change`, `DEVLOAD /U AHCI` + neu laden (dreimal, gleicher
+  Buchstabe, gleiche ABAR-Einblendung), SHUTDOWN, fsck sauber, Inhalte
+  gleich; i440fx mit IDE + `-device ahci`; Start von IDE und Diskette
+  (isapc 4 MB) unverändert. Vom Nutzer in Proxmox 9.2 bestätigt
+  (17.11.2026, VM mit SATA-Platte, Controller an PCI 00:07, IRQ 11):
+  Start von C: (63 MB, AHCI.SYS Einheit 0), CD am IDE als D:; danach
+  XCOPY von der SATA-CD auf die SATA-Platte, CHKDSK sauber, CD jetzt
+  auch am SATA (AHCI.SYS Einheit 1). POWEROFF blieb dort nach „Dateien
+  werden geschlossen“ stehen (q35 11.1 und 8.0, i440fx 8.2, alle unter
+  KVM; in QEMU ohne KVM ging es) – siehe ACPI-Ausschalten unter APM.
+  Ungeprüft:
+  echte Hardware, VirtualBox/VMware, Port-Multiplier, NCQ (nicht benutzt).
+
+- VirtIO Stufe 1 erledigt (20.11.2026; in QEMU geprüft, 86Box hat kein
+  VirtIO): `drivers/virtio.h` (Legacy-Register im I/O-BAR 0, `vq_setup`
+  per DH_DMABUF, `vq_desc`/`vq_put`/`vq_get`, `vio_begin`), `VIOBLK.SYS`
+  (1AF4:1001, je Gerät Einheit + Sperrgruppe, Kette Kopf/Daten/Status,
+  16 Sektoren je Lesen, F_RO -> WP, F_FLUSH) und `VIONET.SYS` (1AF4:1000,
+  Schlange 0 Empfang/1 Senden, Kopf 10 Byte als eigener Deskriptor, F_MAC/
+  F_STATUS). Geprüft: zweite VirtIO-Platte (XCOPY \DOS, CHKDSK, fsck,
+  Inhalte gleich), Start von VirtIO mit zwei VirtIO-Platten (fsck beider
+  sauber), virtio-net mit dem WGET-Testlauf aus 6.2 (DHCP, IPv6, 1 MB
+  mehrfach byte-gleich, chunked, Fortsetzen, Weiterleitungen). Offen:
+  virtio-scsi, -balloon, -serial/Gastagent, -rng, VirtIO 1.0 ohne Legacy.
+
+- VirtIO für Proxmox/QEMU (Wunsch des Nutzers, „letzter Schmankerl“ von
+  6.x, nach dem Netzwerk): legacy/transitional-Geräte (1AF4h:1000h–103Fh,
+  I/O-BAR, Warteschlange am Stück im Speicher, Seitennummer 32 Bit) –
+  bei i440fx (Vorgabe in Proxmox) haben die Geräte den Legacy-Teil; q35
+  mit PCIe-Ports schaltet ihn ab, dann nur VirtIO 1.0 über MMIO-BARs,
+  evtl. 64 Bit über 4 GB (ohne PAE nicht erreichbar) – zuerst nur
+  legacy, Startmeldung bei reinem 1.0-Gerät. Reihenfolge: virtio-blk
+  (Platte), virtio-scsi (Platten + CD, Sperrgruppe), virtio-net,
+  virtio-balloon (passt zum dynamischen Cache: Seiten abgeben/zurück-
+  holen), virtio-serial mit qemu-guest-agent (Proxmox: Herunterfahren,
+  IP-Anzeige), virtio-rng. Start von virtio-blk braucht das SeaBIOS-
+  INT 13h nur für Bootsektor/preload.

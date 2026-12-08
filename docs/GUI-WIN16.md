@@ -2618,3 +2618,230 @@ SIZEPALETTE 256, NUMRESERVED 20, COLORRES 18 und wie Windows NUMCOLORS 20
 PC_RESERVED); GetSystemPaletteEntries liefert die echte Systempalette.
 Geprüft in QEMU (256 Farben): PALANIM animiert (Animation > Palette),
 CUBE, DOGGIE, HALFTONE, TIMEWING wie vorher.
+
+## Verlauf aus CLAUDE.md
+
+Aus CLAUDE.md hierher verschoben (08.12.2026, Wunsch des Nutzers: CLAUDE.md
+nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
+
+- **GUI und Win16** (abgestimmt 15.11.2026): `docs/GUI-WIN16.md` –
+  Win16 nativ auch unter 5.x, GUI als eigener Prozess, CUA-Look (eigene
+  Symbole; Stil als austauschbares Modul CUA/MINI (nach fvwm2)/95 und Shell
+  austauschbar, Wunsch des Nutzers 25.11.2026), Desktop/Eigene Dateien, Treiber VGA/ET4000-W32/GD5434/Trio3D,
+  frühes Wine als Vorlage (Lizenzstände!), Win32 später. **System und
+  Daten trennen**: `docs/SYSTEM-DATEN.md` (Variablen, MOUNT wie /home,
+  Netzlaufwerk). Verzeichnis `gui/` (kernel, user, gdi,
+  style, shell, drv, res, include), NE-Lader nach `kernel/`.
+  NE-Lader Stufe 1 erledigt (25.11.2026, Variante A des Nutzers: DLL-
+  Selektoren wie OS/2 1.x von oben in der LDT, in allen Tasks gleich;
+  gemeinsame Win16-LDT später): `kernel/neload.c` (KTEXT4), `ne_sh`/
+  `ldt_free` (DosAllocSeg überspringt DLL-Plätze), `task.nemods`,
+  `EXEC_ERR_DLL` (5); `dos_kind` nimmt NE nicht mehr als DOS-Programm.
+  Geprüft QEMU (Watcom `format os2`, DLL mit `__loadds`; Test
+  /tmp/claude-0/ne/q/go.sh): Importe Ordinal/Name, DLL-Daten, zwei Tasks
+  teilen eine DLL, Freigabe ohne Leck. Stand und Offenes in
+  `docs/GUI-WIN16.md` „Stand: NE-Lader Stufe 1“.
+  Stufe 2 erledigt (25.11.2026): DLL-Start über einen Ring-3-Stummel
+  (`ne_stub`, Liste auf dem Stapel der EXE), MULTIPLEDATA-Kopien je Task,
+  FAPI 64h DosGetResource / 65h DosGetModHandle (Zahlen als Kennung).
+  In QEMU geprüft, Stand in `docs/GUI-WIN16.md` „Stufe 2“.
+  GUI-Prozess erledigt (25.11.2026, „mach mit dem kompletten Plan
+  weiter“): Entscheidung zu Frage 1 – wie Windows 3.x ein Task `GUI.EXE`
+  mit einer LDT, alle Win16-Programme kooperativ darin (NTASK ist 8).
+  `gui/` (NE, medium, `-zu`; build.sh „GUI (Win16)“): Lader im Ring 3,
+  KERNEL/USER/GDI als eigener Code mit Exporttabellen aus `gui/ordinals.txt`
+  (`tools/mkexp.py`), VGA 640×480×16 über ein Schattenbild, eigener
+  Mauszeiger, INT 21h der Programme über FAPI 66h `FAPI_SEGCTL`
+  (SEG_INTHND -> `ne_r3int`, auch SEG_TOCODE/TODATA/REALLOC). Beispiel
+  `\DEMO\HALLOW.EXE` ohne Watcom-Bibliothek. Stand, Lehren und Offenes
+  in `docs/GUI-WIN16.md` „Stand: GUI-Prozess“.
+  Notepad 3.1 läuft (25.11.2026, „Stand: Notepad“): Menüs, Bildlauf-
+  leisten, EDIT, Dialoge, LISTBOX, COMMDLG; verschiebbare Griffe der
+  lokalen Halde (LMEM_MOVEABLE), Umgebung je Task (PSP:2Ch – Selektor 0
+  fiel nur in 86Box auf), Tasten bleiben im Kernelpuffer bei voller
+  Schlange; Kernel SEG_REALLOC kopiert Bytes. Geprüft QEMU + 86Box
+  386DX/40. Lehre: `get_bp2()` nur als `WORD ds = get_bp2();` vorn in
+  einer Exportfunktion, die vor BP nichts sichert. Write und
+  PROGMAN (Wunsch des Nutzers) laufen seit 26.11.2026.
+  osFree-Programme als Prüfstand (25.11.2026, docs/GUI-WIN16.md „Stand:
+  osFree-Programme“): Stufe 1 (Kleinkram) und 2 (Bitmaps, Zielfläche,
+  BitBlt mit allen ROPs, Abbildungsmodi) gebaut; Minesweeper, Clock,
+  Reversi, Taskman, Winver, osFree-Notepad laufen in QEMU. Stufe 3 (MDI
+  `gui/mdi.c`, Symbole `gui/icon.c`, INI `gui/ini.c`): osFree-PROGMAN
+  (mit -ml) legt Gruppen/Einträge an und startet Minesweeper. Lehre:
+  `task_run` nur aus der Hauptschleife – aus einer Task (WinExec) per tsw
+  direkt in die neue springen, sonst ist mainsave überschrieben. `GUI`
+  ohne Programm: Shell aus SYSTEM.INI `[boot] shell=` (Wunsch des Nutzers).
+  Danach (Test des Nutzers in 86Box): Minimieren/Maximieren, Systemmenü,
+  TrackPopupMenu; Programme bekommen 8 KB Stapel zusätzlich (w16ldr.c
+  `STK_EXTRA` – PROGMAN lief beim Durchsuchen-Dialog über); Shell auch im
+  Windows-Verzeichnis/PATH. Lehre: Rahmen mit negativen Bildschirm-
+  koordinaten zeichnet GDI nicht – oberste Fenster maximiert ohne Versatz.
+  Standarddialoge (25.11.2026, Frage des Nutzers nach ReactOS): Vorlagen
+  aus Wine comdlg32.rc deutsch in `gui/res/commdlg.rc` (LGPL-2.1+),
+  `tools/rc2dlg.py` -> `build/cdlgtpl.h`; COMBOBOX `gui/combo.c`;
+  Öffnen/Speichern/Suchen/Ersetzen, Farbe, Schriftart darauf (Drucken:
+  „kein Drucker“), Hooks/eigene Vorlagen. Stand
+  in `docs/GUI-WIN16.md` „Standarddialoge“.
+  PROGMAN aus Windows 3.1 läuft (26.11.2026, „Stand: PROGMAN“; in QEMU:
+  Gruppe + Programm anlegen, Notepad starten, Windows beenden, Gruppe
+  aus der .GRP wieder geladen): `gui/user2.c` (GetWindow, WindowPlacement,
+  Caret, Hooks, ExitWindows, KEYBOARD/SHELL-Reste), Symbole = Selektor
+  eines CURSORICONINFO-Segments (DumpIcon/LockResource), Regionen als
+  Rechteck, verworfene Blöcke (GlobalAlloc 0 + MOVEABLE -> GlobalLock
+  NULL), veraltete gepostete WM_ACTIVATE/WM_SETFOCUS fallen weg, WM_PAINT
+  ohne BeginPaint wird nach DispatchMessage gültig, WinExec sucht wie
+  Windows (Windows-Verz., Aufrufer, PATH), Exporttabellen in fernem
+  Segment (DGROUP), Schattenstapel der Spur je Task. Lehre: GUI.LOG und
+  Modulpfade voll angeben – Programme wechseln das Verzeichnis.
+  Offene Punkte danach erledigt (26.11.2026, docs/GUI-WIN16.md): Leisten
+  nur bei Bedarf (SetScrollRange lo == hi, SWP_FRAMECHANGED, WM_NCCALCSIZE,
+  CalcChildScroll in mdi.c), UnionRect übergeht leere Rechtecke,
+  proportionale Dialogschrift (`pwt`, `dc_ptext`), Zuordnungen (WIN.INI
+  [Extensions] + Vorgaben, `path_find`), DragObject, Pfeiltasten in
+  Dialoggruppen. Testfalle: Pfeil im Dialog wandert jetzt wie Windows auch
+  zwischen Knöpfen – Testskripte nicht mehr darauf verlassen.
+  MMSYSTEM Stufe 1 (26.11.2026, Wunsch des Nutzers: Ton vor Systemsteuerung
+  und TrueType; „Stand: MMSYSTEM“): `gui/mmsystem.c`, ein Strom über
+  FAPI_AUDIO für die ganze GUI, Vorrat selbst gezählt (AUD_WRITE wartet,
+  AUD_NOWAIT verwirft), waveOut mit Rückrufen, sndPlaySound, MessageBeep
+  aus WIN.INI [sounds]; in QEMU mit SB16-Mitschnitt geprüft. Testfalle:
+  run2.sh nimmt die gui.exe aus /tmp/claude-0/gt – vorher aus build/
+  kopieren (sonst fehlen neue Exporte).
+  Menü-Durchgang danach (26.11.2026): Enter auf gesperrtem Standard-
+  knopf ohne Wirkung, Satzzeichen als VK_OEM_* statt ASCII („.“ war
+  VK_DELETE), TranslateAccelerator prüft den Menüpunkt (WM_INITMENU-
+  POPUP), DefWindowProc WM_QUERYENDSESSION = 1 („Windows beenden“).
+  MMSYSTEM Stufe 2 (26.11.2026, „Stand: MMSYSTEM Stufe 2“): midiOut
+  (MPU/FM, `gui/mmmidi.c` mit Sequenzer), `gui/mmio.c`, `gui/mci.c`
+  (waveaudio/sequencer, mciSendString), Vorgaben für [mci]/[intl] in
+  ini.c; MPLAYER und SOUNDREC spielen in QEMU. `SET GUITRACE=2` schreibt
+  jeden Import sofort ins GUI.LOG. Testfalle: Maus in der GUI über
+  /tmp/claude-0/gt/goto.py (absolut), msmouse-Bewegung ist unzuverlässig;
+  QEMU beendet sich mit `-device adlib` ohne audiodev.
+  Systemsteuerung (26.11.2026, „Stand: Systemsteuerung“): CONTROL.EXE mit
+  MAIN/SND/DRIVERS.CPL – DLLs zur Laufzeit (LoadLibrary + LibEntry,
+  `mod_of_inst`, GetProcAddress mit Namen), `gui/cpl.c` (LZEXPAND, VER,
+  Stummel), LocalInit(DS, 0, n) wie Windows ans Segmentende. Lehre:
+  get_bp2 nur in Exporten ohne gesicherte Register vor BP – build.sh prüft
+  mit tools/bp2check.py. Test /tmp/claude-0/gt/ctl.sh, ctl1.sh N (Applet N,
+  S=/W= Wartezeiten, PRE2= ohne Spur). Lehre: Python-Skripte, die Dateien
+  mit Latin-1 schreiben, erst kodieren (`.encode`), dann öffnen.
+  Danach (vom Nutzer in 86Box gemeldet, #GP bei „Schriftarten“): OpenFile
+  ohne Pfad sucht wie Windows (`path_find`, jetzt mit WINDIR\SYSTEM),
+  CreateFontIndirect(NULL) gibt 0. Lehre: Absturz nur in 86Box -> in QEMU
+  eine Grenzprüfung (LSL) in fmemcpy einbauen, sie zeigt die Stelle.
+  Test mit voller Windows-Installation: run2.sh mit PROG=CONTROL.EXE
+  CDIR='\WINDOWS' und POST, das wtree/WINDOWS kopiert.
+  Fenstergröße am Rahmen ziehen (WS_THICKFRAME, `HTSIZE`, `dg_edge`;
+  vom Nutzer vermisst, 26.11.2026; in QEMU geprüft).
+  Datei-Manager (26.11.2026, „Stand: Datei-Manager“; Vorschlag Punkt 1,
+  vom Nutzer gewünscht): WINFILE.EXE aus Windows 3.1 läuft in QEMU –
+  LISTBOX mit Owner-Draw/Mehrfachauswahl/Spalten, LBN_SETFOCUS, Kürzel
+  ohne Alt im Dialog, INT 21h 11h/36h/39h/3Ah/56h/57h/6Ch, Suchzustand im
+  DTA, INT 25h/26h mit Flags auf dem Stapel, MSCDEX 1500h/150Bh, FileCDR
+  (Rückruf mit DOS-AX, 3900h usw. – durch Probieren). Test /tmp/claude-
+  0/gt/ttt.sh WINFILE.EXE (XF="winfile.exe test.dat", QX="-cdrom t.iso";
+  laufende EXE und GUI.LOG nicht kopieren – sie sind offen). Der MIT-
+  Quelltext liegt nur als Nachschlagewerk im Scratchpad.
+  Danach (26.11.2026): leeres Laufwerk „kein Datenträger“ (INT 21h 47h
+  prüft das Medium, 59h, Systemfenster Wiederholen/Abbrechen ohne
+  SetErrorMode(1)), DosQFSInfo meldet bei CDs die Größe aus dem PVD,
+  LISTBOX LB_SETHORIZONTALEXTENT. Ziehen, Formatieren, Programme starten
+  prüft der Nutzer. Absturz in 86Box (fstrlen auf den Datenwert von
+  LB_SELECTSTRING bei Owner-Draw-Listen) behoben, geprüft 86Box P3B-F.
+  TrueType (26.11.2026, „Stand: TrueType“): `gui/ttf.c` eigener Rasterer
+  (glyf/cmap, 26.6, Nicht-Null, Ausfallschutz Zeilen + Spalten, 4 Schriften
+  mit je 48-KB-Glyphensegment), Suche WINDIR\SYSTEM, WINDIR, \DOS\FONTS;
+  GDI/EnumFonts/ChooseFont kennen die Familien. Test /tmp/claude-0/gt/ttt.sh
+  PROG [s] [png] (XF= Programmdateien, TTFs von der Win-3.1-CD nur dort).
+  Write läuft (26.11.2026, „Stand: Write“; in QEMU: Menüs, Tippen):
+  INT 21h 47h liefert AX = 0100h wie MS-DOS (Write prüft es – daher
+  „Nicht genügend Arbeitsspeicher“), Steuerelement SCROLLBAR, WM_SIZE für
+  Hauptfenster erst bei ShowWindow, gehaltene DCs rechnen Ursprung/Clip
+  nach `win_gen` neu, INT 21h 43h; Spur jetzt mit Rückgaben (DX:AX) und
+  F12. Davor (25.11.2026): lädt (84
+  Segmente – Segmenttabelle je Modul jetzt eigenes Segment), OLECLI
+  (`gui/ole.c`), Atome, LocalHandleDelta, Halde auf 4 Byte, TEXTMETRIC
+  korrigiert (lag ab Byte 19 verschoben), Schriftliste wie Windows 3.1;
+  Werkzeug:
+  `SET GUITRACE=1` schreibt vor jeder MessageBox die letzten 128 Importe
+  (Modul<<12|Nummer, INT 21h als F000h|AH) ins GUI.LOG. Lehre: WRITE.EXE
+  nicht zerlegen – Ursachen nur über Spur und eigene Rückgabewerte.
+  Freie Schriften (Wunsch des Nutzers, 05.12.2026: „ganz ohne geht es
+  nicht“): `fonts/` AT Sans/Serif/Mono = Teilmenge von Liberation 2.1.5
+  (SIL OFL 1.1, reservierter Name -> umbenannt; `tools/mkfonts.py` mit
+  fontTools aus fonts-liberation), Setup-Diskette 4 (`atdos-fd4.img`,
+  SETUP.ID mit vier Größen) und Platte `\DOS\FONTS`; gui/ttf.c `tt_find`
+  ersetzt fehlende Familien (WIN.INI [FontSubstitutes], dann feste Liste;
+  nicht die Rasternamen Helv/Tms Rmn/MS Sans Serif/Courier). Dabei
+  behoben: CONTROL „Schriftarten“ fragte DosFindEntry mit `*.TTF` ab – es
+  nimmt nur ein Verzeichnis, die Liste blieb immer leer (vom Nutzer
+  gemeldet). In QEMU geprüft (GTEST zeigt Arial/Times/Courier New).
+  Gerasterte Pinsel (vom Nutzer gemeldet, 05.12.2026: Farbverlauf im
+  Office-Setup „gruselig“, nur breite Streifen): gui/gdi.c `bfill` für
+  Pinselfüllungen (FillRect, PatBlt/BitBlt PATCOPY – so malt das Office-Setup, Rectangle) – im 16-Farben-
+  Betrieb `dpick` (Paar Grundfarben, Anteil k/16 aus der Projektion auf die
+  Verbindungslinie, Cache 16 Plätze FAR) und `rfill_d` (4x4-Bayer;
+  Direktzeichnen: Ebenen mit gleichem Bit über Set/Reset, sonst höchstens
+  zwei Durchgänge mit Raster bzw. Gegenraster). Stifte und Text bleiben
+  nächste Grundfarbe. In QEMU geprüft (GTEST-Verlauf).
+  Schriften (Wunsch des Nutzers: „einen Installer wie Debian“): `COREFONT.EXE`
+  (`apps/task_corefont.c`, Diskette 3) lädt die elf Pakete der Core Fonts
+  per WGET von SourceForge, prüft SHA-256 (Liste aus Debians
+  msttcorefonts 3.8.1), entpackt mit `apps/lzx.c` (LZX, eigene Umsetzung,
+  auf dem Rechner byte-gleich mit cabextract) nach `\DOS\FONTS`. Die
+  Schriften nie ins Repository/auf Disketten. Dabei behoben: WGET hielt
+  Weiterleitungsziele in 128 Byte – SourceForge leitet auf ~170 Zeichen
+  um, gekürzt kam eine neue Weiterleitung („Zu viele Weiterleitungen“);
+  jetzt 512 (`URLLEN`). Testfalle: der TLS-Proxy dieser Umgebung stellt
+  eigene Zertifikate aus – für QEMU-Tests dessen CA
+  (/root/.ccr/ca-bundle.crt) an die CACERT.PEM des Testabbilds hängen.
+  Vom Nutzer in 86Box (echtes Netz) gemeldet: SourceForge (Cloudflare)
+  lehnt den TLS-Handshake von WGET ab, und die Spiegelnamen aus Debians
+  Liste (jaist/netcologne/… .dl.sourceforge.net) gibt es nicht mehr.
+  COREFONT lädt jetzt über HTTP (SHA-256 prüft), HTTPS nur als Rückfall;
+  offen: warum Cloudflare unseren TLS-1.2-Handshake ablehnt.
+
+- **Excel 5 / Word 6 im Win16-Teilsystem** (Wunsch des Nutzers, 03.12.2026,
+  Disketten von ihm, nur im Scratchpad `/tmp/claude-0/xl5`, `wd6`; danach
+  laut Nutzer zurück zu TrueType, Systemsteuerung, Rest von Win16): Stand
+  in `docs/GUI-WIN16.md` „Stand: Excel 5 / Word 6“. Lader lädt DLLs selbst
+  nach, Importe über Namen, DLL-Prologe wie Windows, LDT wächst je Prozess
+  bis 2048 (05.12.2026, Wunsch des Nutzers: „4 MB waren damals Standard“;
+  vorher 2048 für alle erst ab 15 MB; `kf_ldt_grow` in shrseg.c, `LDTN(t)`
+  im Taskbereich; nächste Grenze bei 8 MB: Speicher, s. GUI-WIN16.md).
+  Registrierungsdatenbank (Wunsch des Nutzers, 03.12.2026: „um eine
+  Registry kommen wir nicht herum“): `gui/reg.c`, SHELL Reg* 1–7 auf einem
+  Baum, Ablage `%WINDIR%\ATREG.REG` als Text im REGEDIT-Format, liest eine
+  REG.DAT von Windows 3.1 (Format nach Wine misc/registry.c), `GUI /REG
+  Datei.REG`. Innen seit 03.12.2026 (Wunsch des Nutzers) wie Win95/NT:
+  unsichtbare Wurzel, Hauptschlüssel, je Schlüssel benannte typisierte
+  Werte (`struct rv`), ATREG.REG als REGEDIT4 (liest auch 3.1); nach außen
+  nur Windows 3.1. Volle Win32-Registrierung (HKLM/HKCU, Ex-Aufrufe,
+  eigener Dienst) erst mit 7.0, Plan in `docs/GUI-WIN16.md`. Seit
+  04.12.2026 (Entscheidung des Nutzers: „macht es später einfacher“)
+  legen GUI.EXE und eigene Programme ihre Einstellungen schon unter
+  HKEY_LOCAL_MACHINE ab (RegGetDword/RegSetDword, voller Pfad), z. B. die
+  Anzeige wie NT unter `...\Services\VESA\Device0` `DefaultSettings.*`. Dazu AccessResource und Ressourcen über 64 KB (TYPELIB liest
+  die 190-KB-Typbibliothek der .OLB so). Excel registriert seine
+  Typbibliothek, VBA startet (MMSYSTEM timeSetEvent, gefunden mit
+  `GUITRACEDLL=VBA`), Menütabelle 128 statt 32, Klasse COMBOLBOX – Excel zeigt
+  sein Hauptfenster mit Menüs und Symbolleisten. Word 6: Lader trägt Importe einer DLL aus dem
+  Programm nach (`pend_add`/`pend_apply`), 21 Funktionen, TOOLHELP,
+  INT 21h 45h/46h/5Ch, Systembitmaps, GetSystemMenu, Klassennamen bis 47 –
+  danach Systemmenü mit „Wechseln zu…“ für Nicht-MDI-Kinder, 0-Byte-
+  Schreiben, Bitmaps über 64 KB – Word läuft bis zum leeren Dokument,
+  Excel bis zum leeren Arbeitsblatt
+  (Stand „Word 6“ in `docs/GUI-WIN16.md`;
+  Testabbild `/tmp/claude-0/wd6`, xrun.sh wie xl5). Testlauf: `xrun.sh 'GUI /REG
+  C:\\WINDOWS\\SYSTEM\\OLE2.REG\nGUI /REG C:\\EXCEL\\EXCEL5.REG\nGUI
+  C:\\EXCEL\\EXCEL.EXE' 60 w:30 s w:30 s`, Spur entschlüsseln mit
+  `/tmp/claude-0/xl5/tools/dec.py GUI.LOG`. Danach (03.12.2026, „weiter
+  mit TrueType und co.“): .FOT/AddFontResource/CreateScalableFontResource,
+  VER GetFileResource/VerQueryValue, COMMDLG-Hook wie Windows, Fenstertexte
+  bis 255 – Stand „Schriftressourcen und Schriftarten-Bereich“ in
+  `docs/GUI-WIN16.md`; Liste in „Schriftarten hinzufügen“ geht (WM_ENTERIDLE im Dialog, GDI.467 UnicodeToAnsi). Testumgebung
+  `/tmp/claude-0/ct` (xrun.sh mit `m:x,y` Maus, `c`/`cc` Klick/Doppelklick;
+  F11 = Vollspur an/aus). Wine-20020228 (X11-Lizenz) liegt als Vorlage unter
+  /tmp/claude-0/wine02/src; Herkunft je Übernahme im Code vermerkt.

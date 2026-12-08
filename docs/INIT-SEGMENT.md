@@ -479,3 +479,66 @@ PROCFS; PROCFS geprüft mit DIR, TYPE VERSION/FILES/LOCKS, FIND über TASKS.
 ## Offene Punkte
 
 - keine.
+
+## Verlauf aus CLAUDE.md
+
+Aus CLAUDE.md hierher verschoben (08.12.2026, Wunsch des Nutzers: CLAUDE.md
+nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
+
+- **Startcode nach dem Booten freigeben** (Wunsch des Nutzers,
+  17.11.2026, für eine der nächsten Versionen; noch kein Code): Init-Code
+  und Tabellen, die nur beim Start gebraucht werden, in einen eigenen
+  Abschnitt (wie `__init` bei Linux, INIT-Segmente bei OS/2-Treibern),
+  den der Kernel nach dem Start wieder abgibt. Kandidaten: preload.c
+  (Real Mode, CONFIG.SYS vorladen), Auswertung der CONFIG.SYS, pnp.c,
+  Teile von kmain, Startmeldungen. Vorsicht: was DEVLOAD zur Laufzeit
+  braucht (load_driver, mount_disk, cd_drives, Busdienste), bleibt.
+  Gewinn erst messen (wdis/Map je Funktion), dann entscheiden: eigenes
+  Codesegment KTEXTI hinter den anderen, Daten in einem Kernelsegment,
+  beides nach dem Start mem_free; Thunks wie bei KTEXT2.
+  Gemessen und ausgearbeitet in `docs/INIT-SEGMENT.md` (~18 KB Code +
+  ~2 KB Texte im Kernel, 27–59 % je Treiber; Vorschlag dort: Segment vorn
+  bei 10000h statt hinter DGROUP, Treiber-INIT mit Antwort `keep`).
+  Treiber erledigt (25.11.2026, Auftrag des Nutzers; „Stand Treiber“ in
+  `docs/INIT-SEGMENT.md`): Startfunktionen zwischen `#pragma code_seg(
+  "ITEXT", "ICODE")` und `#pragma code_seg("_TEXT", "CODE")`, ITEXT
+  hinter dem BSS, dcrt0 meldet `_init_start` nach INIT in `buf_off`,
+  load_driver kürzt beide Deskriptoren und gibt die Seiten dahinter frei;
+  mkfx `FX_FLAG_GAP` (8) lässt die BSS-Nullen aus der Datei (sonst liefen
+  die Disketten voll), load_image setzt sie ein. `tools/initcheck.py`
+  (Aufrufgraph aus wdis) prüft in build.sh je Treiber, dass Laufzeitcode
+  nichts in ITEXT ruft. Neue Startfunktionen in Treibern gehören in
+  ITEXT – initcheck ohne `--seg` zeigt Kandidaten. Geprüft: QEMU (IDE,
+  NCR8XX, AHCI, SB16 mit Mitschnitt, MOUSE, RTL8139+TCPIP, Box, DEVLOAD
+  /U und neu laden ohne Leck) und 86Box 386DX/40 (AHA-154x mit ZIP/CD,
+  NE2000, AWE32, XCOPY, fsck sauber).
+  Kernel Stufe 1 erledigt (25.11.2026; „Stand Kernel“ im Dokument):
+  fünfte Codegruppe CGROUPI (ITEXT) zwischen KTEXT4 und DGROUP, Selektor
+  KCODEI 328h (KCODE3_IDX + 6, NGDT + 1), `kinit_done` (k2misc.c) gibt
+  am Ende von kmain die ganzen Seiten frei und macht den Deskriptor
+  ungültig. Startfunktionen aus KTEXT2/KTEXT4 per `#pragma code_seg(
+  "ITEXT", "CODE")` (pnp.c, cfgboot.c, PANIC-Startprüfung, procfs_boot)
+  – 6,5 KB. build.sh prüft mit initcheck, dass Aufrufe über die Grenze
+  von ITEXT fern sind und nur Startcode ITEXT ruft. Neue Startfunktionen
+  dort hinein; was nah Laufzeit-Hilfen ruft, bleibt draußen.
+  Stufe 2 erledigt (25.11.2026): kmain, config_sys & Co. stehen am Ende
+  von kernel.c im ITEXT-Block (davor Thunks `kt_*` + `#define`), kernel.c
+  mit `-oe=0` (sonst setzt -ox die Thunks ein), start.asm `call
+  KCODEI:kmain_`, Ende über `kt_boot_end` (kinit_done, sched_start).
+  Erstes Codesegment 59.164 Byte (6,2 KB frei). Neue Startfunktionen in
+  kernel.c in diesen Block; ruft er eine neue Laufzeitfunktion des ersten
+  Segments, braucht sie einen Thunk (initcheck meldet es).
+  Stufe 3 erledigt (25.11.2026): Startfunktionen aus KTEXT2 (mem_init,
+  paging_init, fd_init, pci_init, list_drives, bios_attach) am Ende ihrer
+  Dateien in ITEXT (Thunks + `-oe=0` je Datei in build.sh; fat.c bleibt
+  draußen); MEM/MSD zählen das freigegebene Start-Segment nicht mehr zum
+  Kernel (`kinit_pg`); Texte der `vio_kputs`-Aufrufe im Startcode in
+  IDATA (Gruppe CGROUPD hinter CGROUPI, Selektor KIDATA 330h, NGDT + 1),
+  danach auch der Rest der Starttexte (scopy -> fscopy, panic -> pn_i,
+  kw fern, stille Wörter als `ks_quiet`, k2misc/cfgboot/biosdisk/panic),
+  DGROUP zusammen 62.118 -> 59.926 Byte. Falle: `c ? ks_1 : ks_2` mit `__based`-Feldern liest
+  aus DS – beide Zweige auf `const char __far *` casten.
+  Danach (25.11.2026): build.sh füllt das Ende von IDATA bis zur Seiten-
+  grenze auf, wenn das mehr frei macht als es kostet (`IDATA_PAD`, zweites
+  Binden); KTEXTP mit Nachladen bewertet und verworfen, nur PROCFS (PTEXT)
+  wird ohne PROCFS= mit freigegeben – MEM „Kernel“ 290K -> 279K.

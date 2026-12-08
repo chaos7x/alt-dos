@@ -1,0 +1,287 @@
+<!-- SPDX-License-Identifier: GPL-2.0-or-later -->
+# Versionen und Freigaben
+
+Aus CLAUDE.md hierher verschoben (08.12.2026, Wunsch des Nutzers: CLAUDE.md
+nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
+
+AT-DOS 6.5 zur Prüfung (Entscheidung des Nutzers, 01.12.2026: „Mach erst
+einmal die 6.5 zum Test fertig“): Titel/VER „AT-DOS 6.5“, `FAPI_VERSION`
+0632h (VER zeigt „6.50“), Bootsektoren „6.5“. Ein Push auf `6.5` baut per
+CI die Testfassung `test-6.5` (Vorabversion, nicht neueste) **mit** der
+Oberfläche (WITH_GUI=1: GUI.EXE, eigene FX-Programme PROGRAMM/DATEIEN/
+NOTIZEN/UHR/RECHNER/SYSINFO – auf `main` seit 03.12.2026 PROGMAN/WINFILE/
+NOTEPAD/CLOCK/CALC, HALLOW, COREFONT). Erst nach der Freigabe
+kommt der Schritt für `v6.5` dazu. Fehlerbehebungen dann auf `6.5` und
+`main`.
+Aufteilung danach (Entscheidung des Nutzers, 02.12.2026): kleine Tempo-
+Verbesserungen der GUI (Laden beim Programmstart, Neuzeichnen beim
+Schließen) und Fehlerbehebungen auf `6.5` und `main` -> bei Bedarf
+**6.5.1** (wie 5.3.1/5.3.2); der große Umbau der Zeichenschicht (direkt
+in den Bildspeicher mit den VGA-Latches statt Schattenbild, Abstand zu
+Windows 3.1, `docs/GUI-NATIV.md` „Tempo gegen Windows 3.1“) nur auf
+`main` für **6.6**.
+
+AT-DOS 6.4 ist fertig (Entscheidung des Nutzers, 30.11.2026: „Ok.
+Veröffentliche es.“): Zweig `6.4` = Stand der Freigabe (ohne GUI), ein
+Push dorthin baut per CI das Release `v6.4` (als neuestes markiert,
+löscht `test-6.4`); `v6.3` baut seitdem mit `--latest=false`.
+Fehlerbehebungen für 6.4 auf `6.4` und `main`. Auf `main` ist der
+IPC-Plan von 6.5 fertig (Stufen 1–7, docs/FAPI-IPC.md).
+
+AT-DOS 6.4 zur Prüfung (Entscheidung des Nutzers, 26.11.2026: „der Stand
+ohne GUI ist gut für 6.4“): Titel/VER „AT-DOS 6.4“, `FAPI_VERSION`
+0628h (VER zeigt „6.40“), Bootsektoren „6.4“. Ein Push auf `6.4` baut per
+CI die Testfassung `test-6.4` (Vorabversion, nicht neueste) mit
+`WITH_GUI=0` (build.sh: GUI.EXE, HALLOW.EXE, COREFONT.EXE nicht auf Platte
+und Disketten; gebaut werden sie trotzdem, der NE-Lader im Kernel bleibt).
+Erst nach der Freigabe kommt der Schritt für `v6.4` dazu. Fehlerbehebungen
+dann auf `6.4` und `main`. In QEMU geprüft: Start von Platte, VER.
+
+AT-DOS 6.3 ist fertig (Entscheidung des Nutzers, 21.11.2026: keine
+Fehler gefunden, Anmeldung am Samba-AD geht – „so wie immer“): Zweig
+`6.3` = Stand der Freigabe (mit FreeDOS in der Box; der eigene Box-Kern
+ATDOSCM.SYS, COMMAND.COM 4.0 und Diskette 3 kommen erst mit der nächsten
+Version), ein Push dorthin baut per CI das Release `v6.3` (als neuestes
+markiert, löscht `test-6.3`); `v6.2` baut seitdem mit `--latest=false`.
+Fehlerbehebungen für 6.3 auf `6.3` und `main`.
+
+AT-DOS 6.3 zur Prüfung (Wunsch des Nutzers, 21.11.2026: „Mach eine
+Version noch zum testen fertig“, vor dem eigenen Box-Kern): Titel/VER
+„AT-DOS 6.3“, `FAPI_VERSION` 061Eh (VER zeigt „6.30“), Bootsektoren
+„6.3“. Ein Push auf `6.3` baut per CI die Testfassung `test-6.3`
+(Vorabversion, nicht neueste); erst nach der Freigabe kommt der Schritt
+für `v6.3` dazu. Fehlerbehebungen dann auf `6.3` und `main`. In QEMU
+geprüft: Start von Platte, VER.
+
+AT-DOS 6.2 ist fertig (Entscheidung des Nutzers, 20.11.2026: „kannst die
+6.2 freigeben“): Zweig `6.2` = Stand der Freigabe, ein Push dorthin baut
+per CI das Release `v6.2` (als neuestes markiert, löscht `test-6.2`);
+`v6.1` baut seitdem mit `--latest=false`. Fehlerbehebungen für 6.2 auf
+`6.2` und `main`.
+
+AT-DOS 6.2 zur Prüfung (Wunsch des Nutzers, 19.11.2026: „Setz schon mal
+die Version hoch und mach einen branch dazu“ – er testet, findet er
+Fehler, werden sie auf `6.2` behoben und danach freigegeben): Titel/VER
+„AT-DOS 6.2“, `FAPI_VERSION` 0614h (VER zeigt „6.20“), Bootsektoren
+„6.2“. Ein Push auf `6.2` baut per CI die Testfassung `test-6.2`
+(Vorabversion, nicht neueste, Tag ohne `v` wegen des Rulesets); erst
+nach der Freigabe kommt ein Schritt für das Release `v6.2` dazu (wie
+bei 6.1, als neuestes). Fehlerbehebungen dann auf `6.2` und `main`.
+
+Rückport 6.3/6.4 -> `5.x` (Auftrag des Nutzers, 27.11.2026: „nimm das,
+was aus 6.x wichtig für 5.x ist, rüber“; erledigt 28.11.2026, Einzelheiten
+in der CLAUDE.md von `5.x`, Teile 1–7): Fehlerbehebungen, Kleinwerkzeuge,
+DIFF/PATCH/SED, PS/KILL/TOP, CMD-Befehle aus FreeCOM, ARP/TRACERT/ROUTE/
+CURL (ohne TLS), LEDs, RUN=, MODE CON RATE, BACKUP/RESTORE, Netzdrucker,
+NDRV 10 + DEINIT, Treiber-Startcode freigeben, PANIC.LOG (dort nur über
+die Platte). Nicht übernommen: CD-Vorauslesen, NE-Lader/GUI, IPC (nicht
+entschieden).
+
+AT-DOS 5.5 ist fertig (Entscheidung des Nutzers, 20.11.2026): Zweig
+`5.5` mit dem Netz aus 6.2 für den 286, ein Push dorthin baut per CI das
+Release `v5.5` (`--latest=false`). Einzelheiten in der CLAUDE.md von
+`5.x`.
+
+6.3 begonnen (Auftrag des Nutzers, 19.11.2026: „Dann kannst du mit dem
+großen Umbau in 6.3 beginnen“; zu PIC/Zeitgeber/CMOS: „schauen, was an
+Vorteilen überwiegt“ – Abwägung in `docs/VDD.md`: bleiben als Basis im
+Kernel, Gewinn < 3 KB, heißer Pfad). Stufe 1 (Modulrahmen + VCOM.SYS)
+erledigt, Stand und Prüfung in `docs/VDD.md` „Stand: Stufe 1“. Neue
+Module: Treiber mit `DH_VDDREG`, Kernelseite `kernel/vdd.c` (KTEXT4),
+Box-Speicher lesen über `v86_xfer(..., 1)` (`v86_copy` SCHREIBT in die
+Box – beim ersten Versuch überschrieb VS_RD so den BDA der Box). Stufe 2
+(Ton als `VSB.SYS`: SB16/OPL/MPU/AWE, Dienste VS_IRQ/VS_TICK/VS_IOPERM/
+VS_FGRES/VS_AUD, KTEXT3 56.350 Byte) erledigt, geprüft QEMU + 86Box DX4
+(DOOM-Timedemo mit Mitschnitt). Stufe 3a EMS als `VEMS.SYS` erledigt
+(VS_PGALLOC/PGFREE/MAP/COPY/INFO, vdd_call mit CS:IP/SS:SP, KTEXT3
+52.382 Byte, DGROUP 59.274). XMS bleibt Basis im Kernel (Abwägung in
+`docs/VDD.md`: HMA/A20/UMB braucht der Start des DOS, EMBs hängen an
+CMOS/4309h/DPMI-Aufteilung, Gewinn ~4–5 KB). Nächste Stufe: 4 (VGA-
+Hintergrund, Maus). Module heißen
+`.SYS` wie bei OS/2 und liegen in `\DOS\SYSTEM`. Stufe 4 (Grafikmodule
+`VEGA.SYS`/`VCGA.SYS` für EGA/CGA, Abwägung und Stand in `docs/VDD.md`)
+erledigt, geprüft 86Box 386 mit IBM-EGA und CGA (VMs `e386`/`c386`,
+CMOS-Anzeige dort einstellen) und VGA-Gegenprobe (Cirrus `v386`, IBM-VGA
+`i386` – Grundlage ohne VBE; Skripte `ega_bg.sh`/`ibm_bg.sh`). Dabei: `NDRV` 6 -> 12
+(mit den Box-Modulen fiel ISO9660.IFS heraus!), am 25.11.2026 12 -> 16 und
+NIFSMOD 2 -> 4 (mit Netz, Box-Modulen und SCSI waren 11 von 12 belegt);
+Selektoren seit 6.5 Stufe 5 (feste Einträge vorn, Taskeinträge TSS/
+LDT/SCR je NTASK und RWIN je NBOX am Ende – hängen nicht mehr an NTASK)
+MEMMAP 148h, KCODE2 228h, VWIN 230h, KCODE3 238h, KCODE4 260h, KCODEI
+268h, KIDATA 270h, KSTKPT 278h, KCODE5 288h (kern.h, mem.h, start.asm, build.sh;
+kernel.c prüft beim Übersetzen);
+CONFIG.SYS bis 8 KB (CFG_MAX, SETUP-Puffer). KTEXT2 63.649 Byte – voll.
+Stufe 4b Maus als `VMOUSE.SYS` erledigt (INT 33h im Modul, Kernel nur
+Rückruf-Zustellung `VS_CBARM`/`VDD_CBQ` wie VDHPushFarCall, `VS_MOUSE`,
+`VDD_EV_PROG`, NVDD 8; geprüft QEMU + 86Box `v386` mit serieller Maus,
+Bewegung/Klick per xdotool mousedown/mouseup, Testprogramme MT/MCB im
+Scratch). Stufe 5 DPMI: bleibt im Kernel (Abwägung in `docs/VDD.md`, ~15 KB, hängt an jeder PM-Falle) – Modulplan damit abgeschlossen. Vorgemerkt (Nutzer, 20.11.2026): DOS-Kern wie `DOSKRNL` von OS/2 (INT 21h großteils im Kernel statt FreeDOS in der Box) – Idee, kein Plan, Abwägung in `docs/VDD.md`. Konzept (vom Nutzer freigegeben, 21.11.2026; noch kein Code): `docs/DOSKERN.md` – eigener Kern in der Box als Kompatibilitätsmodus wie NTVDM (`ATDOSCM.SYS` in `\DOS\MDOS`, direkt geladen ohne Abbild; Dateiarbeit per Falle an ein DEM aus redir.c), FreeDOS als Vorlage, MS-DOS 4.0 für Strukturen, meldet 6.22, Shells FreeCOM + COMMAND.COM 4.0 (ohne Versionsprüfung); Abbilder bleiben gleichwertig. Stufe 0 gemessen (21.11.2026, `docs/DOSKERN.md` „Stufe 0: Messung“, Werkzeuge `tools/dosbench.{asm,sh}`, `tools/dosstruc.asm`, Bezug `docs/dosstruc/`; 86Box DX4-100 und P3B-F, QEMU): Speicher und DOOM kein Grund, kleine Dateiaufrufe 10–40× teurer als direkt (~17 Fallen je Aufruf ohne VME), große Übertragungen ~7× langsamer – Ursache im Kernel, eigener Punkt. Entschieden außerdem: INT 25h/26h wie MS-DOS 7, INI-Schlüssel `DOS_KERNEL=Datei`. Testfalle: von
+Diskette 1 gestartet fehlt `\DOS\MDOS` (seit 6.1 auf Diskette 2) –
+DOS-Programme melden dann „Befehl oder Dateiname nicht gefunden“.
+
+AT-DOS 6.1 ist fertig (Entscheidung des Nutzers, 17.11.2026: „dann
+spricht eigentlich nichts gegen die 6.1“): Zweig `6.1` = Stand der
+Freigabe, ein Push dorthin baut per CI das Release `v6.1` (als neuestes
+markiert; `v6.0` baut seitdem mit `--latest=false`). Titel/VER „AT-DOS
+6.1“, `FAPI_VERSION` 060Ah (VER zeigt „6.10“), Bootsektoren „6.1“.
+Inhalt gegenüber 6.0: Setup-Disketten, Code verwerfen/Segmente
+verschieben/auslagern, Loop, DoubleSpace/DriveSpace/PACKDISK, CONVERT
+FAT32 -> FAT16 und beim Neustart, MSCDEX, AHCI, ACPI-Ausschalten, DMESG,
+STRINGS/MD5SUM/SHA1SUM/HEXDUMP/XXD.
+
+Prüfstufen (Entscheidung des Nutzers, 17.11.2026: „86Box ist das
+beste, was wir haben“ – echte Hardware hat praktisch niemand mehr):
+QEMU (schnell, nachsichtig), **86Box (Referenz)**, Proxmox/KVM (VMs).
+In der Doku nicht „ungeprüft auf echter Hardware“ schreiben, sondern
+nennen, auf welcher dieser Stufen geprüft ist.
+Regel (Entscheidung des Nutzers, 18.11.2026): QEMU zum schnellen
+Ausprobieren während der Arbeit; **86Box ist Pflicht vor dem Commit**,
+sobald Hardware im Spiel ist (Treiber, Ports, IRQ/DMA, Zeitverhalten,
+BIOS-Aufrufe, Boxen) – reine Programmlogik braucht es nicht. Commit und
+Doku nennen die Stufe. Werkzeug: 86Box hier gebaut (siehe „Bauen und
+testen“), VMs unter /tmp/claude-0/86b (`n386` = 386DX/40, 4 MB,
+AHA-154xC, NE2000 an 300h/IRQ 10, SLiRP mit Weiterleitung 5556;
+`p3n` = P3B-F mit RTL8139), `run86.sh`, `typ.py` (tippt mit deutscher
+Zuordnung). Der Start dauert in 86Box ~2 min (Auslagerungsdatei).
+Der SCAT (286) läuft nicht mit `main` (386-Kernel) – für ihn erst der
+Rückport nach 5.x.
+Umfang 6.2 (Entscheidung des Nutzers, 19.11.2026): Netz fertig machen –
+WGET, FTP, TELNET, Karten PCnet und e1000, SNTP – und der 6.2-Teil von
+docs/BIGLOCK.md (Sperren je Objekt, ISO9660.IFS/Redirector je
+Operation). In 6.3: Module für die DOS-Box nach dem Vorbild der VDDs
+von OS/2 (v86.c in KTEXT3 mit 61.980 Byte fast voll; Bestand und Vorlage in
+`docs/VDD.md`), TLS, VirtIO,
+SMB/Domäne.
+
+AT-DOS 6.0 ist fertig (Entscheidung des Nutzers, 15.11.2026: „da wir
+nichts mehr auf der Liste haben“): Zweig `6.0` = Stand der Freigabe, ein
+Push dorthin baut per CI das Release `v6.0` (als neuestes markiert).
+`main` geht weiter (Weiterarbeit nach 6.0; „latest“ ist dort die
+Vorabversion). Vor der Freigabe in 86Box-master (3446231b4) nachgesehen:
+die AHA-154x-Nachbildung (scsi_x54x.c) trennt weiter nicht – AHA154X.SYS
+bleibt bei einem Auftrag zur Zeit. Als Nächstes im Plan (6.x): Netzwerk,
+DoubleSpace (6.1), VirtIO; danach evtl. 5.4 mit DEVLOAD.
+
+Meilensteine (Zählung des Nutzers): 7 = Werkzeuge wie MS-DOS 5/6 und
+Treiber; 8 = lange Namen komplett (Stufen 1–4, EDIT), Platten-Cache im
+Kernel, ANSI, JOIN, CD auf andere Laufwerke, Stapelsprache komplett
+(MS-DOS 6.22 + OS/2 CMD), Dateimanager FM, DISKCOMP/COMP/REPLACE/EXPAND;
+9 = 5.0 fertig: Textwerkzeuge nach GNU (CUT, HEAD, TAIL, WC, UNIQ, TR),
+287 je Task, CD ohne Medium „nicht bereit“, FAPI-Programme unter MS-DOS
+(gebundener Stub), gemeinsame Codesegmente (FX-Version 2), Joliet, Ton
+(SB16.SYS: digital SB 1.0–SB16/AWE, FM OPL2/OPL3, MPU-401, Mixer; PLAY,
+MIXER), Lizenz GPL-2.0-or-later. Zweig `5.x` = Stand 5.0 für
+Fehlerbehebungen (Tag `v5.0` konnte aus der Umgebung nicht gepusht
+werden – HTTP 403 –, der Nutzer legt ihn in GitHub an).
+
+**Plan 6.0** (vom Nutzer abgestimmt): Phase 0 Umstellung (erledigt, s. u.)
+-> **NCR8XX.SYS** (PCI-SCSI 53C8xx, vom Nutzer vorgezogen: sein Standard
+auf PCI-Maschinen, steckt in seiner 486) -> Phase 1 Speicher (E820h,
+4-KB-Seiten, Paging 1:1; erledigt) -> Phase 2 präemptiv (erledigt) +
+NCR8XX mit IRQ (erledigt)
+-> Phase 3 DOS-Boxen (Stufe 1 V86-Grundlage erledigt; DOS darin: **FreeDOS-Kernel** mit INT-2Fh-
+Redirector auf die AT-DOS-Laufwerke, vom Nutzer gewählt; später echtes
+MS-DOS aus Abbildern) -> Phase 4 EMS/XMS/DPMI, virtuelle VGA und SB,
+mehrere Boxen (Rest, abgestimmt: Platz im ersten Codesegment, XMS über
+3 MB je Box, IDLE_SENSITIVITY, Grafik-Boxen im Hintergrund mit Schatten,
+AdLib-Registerkopie der Box, Kleinkram nach Bedarf) -> Phase 5 zuerst
+Fenster statt voller Spiegelung (Kernel-Alias reicht nur für 2 GB) mit
+Speicher bis ~3,5 GB (Wunsch des Nutzers: AT-DOS auf einer 4-GB-VM; heute
+startet es dort schon und nutzt 1 GB), gleich danach VESA mit linearem
+Bildspeicher (braucht denselben Umbau), dann FAT32 + VFAT-Schreiben,
+IDE-Busmaster, APM -> Phase 6 (Entscheidung des Nutzers: Rest von Phase 2 ans Ende)
+Sperren je Gerät statt der einen Kernelsperre (DMABUF, `req`,
+SCRATCH-Fenster und statische FAPI-Puffer je Task/Gerät), echt parallele
+Plattenzugriffe auf verschiedenen Laufwerken; danach nach `5.x` zurück.
+
+Diskettenabbild heißt seit 6.0 `build/atdos-fd.img` (vorher `dos5.img`,
+Wunsch des Nutzers), OEM-Kennung `ALTDOS60`.
+
+Zwei Setup-Disketten + SETUP (6.1, Wunsch des Nutzers „wie MS-DOS oder
+FreeDOS, das schafft Luft“; in QEMU geprüft: leere 100-MB-Platte ->
+SETUP -> FDISK -> Neustart -> FORMAT -> Kopieren beider Disketten ->
+Start von C: (nur gefundene Treiber vorgeladen), Inhalt gleich
+atdos-hd.img, fsck sauber; zweiter Lauf mit 4 MB aktualisiert, legt
+CONFIG.NEW/AUTOEXEC.NEW an): build.sh `copy_files` (Diskette 1 =
+Stamm, `DOSFILES`, `SYSFILES`) und `copy_extra` (Diskette 2 = BOXFILES
+-> \DOS\MDOS, CPFILES, HDDOS, DEMOFILES, KLANG.WAV, HDDEMO); die Platte
+bekommt beides. Diskette 1 hat statt AUTOEXEC.CMD `build/autoexec.fd`
+(+ `SETUP /START`), Bezeichnungen „AT-DOS 1“/„AT-DOS 2“, `SETUP.ID` im
+Stamm „ATDOS n kb1 kb2“ (mdu, belegte KB). `apps/task_setup.c`: Quelle
+= COMSPEC-Laufwerk, Ziel = erste feste Platte mit 512er-Sektoren (mehrere:
+wählen), keine -> FDISK, RAW -> `FORMAT X: /Q /V:AT-DOS` (fragt J/N im
+Textbetrieb), CONFIG.SYS gefiltert (DEVICE=/IFS= nicht geladener Treiber
+-> `REM `, DosDrvInfo), AUTOEXEC.CMD ohne `SETUP /START`; Hardware-Erkennung (Wunsch des Nutzers, 22.11.2026): `detect` vor find_target lädt VIOBLK und die erste gefundene Netzkarte (RTL8139, PCNET, E1000, VIONET, NE2000) per DosLoadDriver von \DOS\SYSTEM der Diskette, write_cfg schaltet `REM DEVICE=x` frei (TCPIP bei Karte; nur Namen aus den Listen), in QEMU mit rtl8139 geprüft; dann `SYS A:
+X:` (kopiert ATDOS.SYS, CMD, \DOS\SYSTEM), danach walk_tree über beide
+Disketten (Stamm und \DOS\SYSTEM von Disk 1 übersprungen, Attribute und
+Datum übernommen). Code von Wechselmedien (Diskette, CD, ZIP, Loop)
+verwirft der Kernel nie (codeswap.c `removable`, Wunsch des Nutzers) –
+SETUP fragt am Ende nicht mehr nach Diskette 1. Diskette 1 danach ~615 KB frei, Diskette 2 ~300 KB.
+Neues Werkzeug nur auf Diskette 2: in `HDDOS`/`HDDEMO` eintragen.
+Diskette 3 (21.11.2026, Erlaubnis des Nutzers: „wenn 2 Disketten nicht
+reichen, mach mehr“): `atdos-fd3.img` mit `HDMDOS` (COMMAND4) in
+\DOS\MDOS; SETUP.ID trägt so viele KB-Zahlen wie Disketten, SETUP
+(`ndisk`, bis 8) fragt alle der Reihe nach ab.
+CI veröffentlicht `atdos-fd2.img` und `atdos-fd3.img` mit im Release `latest`. Ungeprüft:
+86Box, echte Disketten.
+
+AT-DOS 5.1 ist fertig (Release `v5.1`). Zweige (Entscheidung des
+Nutzers, 13.11.2026, wie bei 5.0): `5.0` und `5.1` halten den
+freigegebenen Stand fest (`5.1` = Tag `v5.1`, b7a9c89), weitergearbeitet
+wird in `5.x` – die Commits nach v5.1 (RBOX-XMS, DIRCMD, Laufzeit wie
+uptime) gehören damit zu 5.2. AT-DOS 5.2 ist fertig (Entscheidung des Nutzers,
+14.11.2026): Zweig `5.2` (b273531) – ein Push dorthin erzeugt per CI das
+Release `v5.2`; `5.x` geht weiter, Fehlerbehebungen werden 5.2.1, die CI
+veröffentlicht dort die Vorabversion `v5.x`. AT-DOS 5.3 ist fertig
+(Entscheidung des Nutzers, 15.11.2026, „Tools sind ja hinzugekommen“):
+Zweig `5.3` (a9da8ea, Release `v5.3`) = 5.2 plus Packprogramme (GZIP,
+TAR, ZIP, LHA/ARJ/ZOO, 7ZDEC/7ZA), CAT, LINUX.MAC, Lesemerker in
+fat_readdir; 7z dort mit 16 LDT-Einträgen (7ZA 128 KB Wörterbuch, 7ZDEC
+über die Zwischendatei). AT-DOS 5.3.1 (Entscheidung des Nutzers,
+15.11.2026): Zweig `5.3.1` (7acd6ae, Release `v5.3.1`) = 5.3 plus
+Fehlerbehebungen aus 6.0 (Speicherleck im Treiberlader, EJECT mit
+Sauber-Bit, „Wechselplatte, kein Medium“); nachgezogen (vom Nutzer
+gemeldet: `dir /?` -> „Datei nicht gefunden“, auf 5.x fehlte die ganze
+DIR-Überarbeitung aus 6.0) DIR /O, DIRCMD, /?, „Ungültiger Schalter“,
+C* = C*.* (9537827, Zweig 5.3.1 neu gesetzt, CI baut v5.3.1 neu).
+Dabei gefunden (auch 6.0): `"\x94\xE1e"` und `"\x81ber"` – Watcom
+liest e/b als weitere Hex-Ziffer; Escape vor Hex-Buchstaben immer mit
+`" "` trennen (Suche: `grep -rnE '\\x[0-9A-Fa-f]{3}'`). AT-DOS 5.3.2
+(Entscheidung des Nutzers, 15.11.2026): Zweig `5.3.2` (aa5442f, Release
+`v5.3.2`) = 5.3.1 plus DIR /S aus 6.0; die 5.x-Releases setzen seitdem
+`--latest=false` („neueste“ ist `v6.0`). AT-DOS 5.4 (Entscheidung des
+Nutzers, 17.11.2026): Zweig `5.4` (091c738, Release `v5.4`; nachgezogen mit den Korrekturen unten, SYS /A, LTEMM in der Kompatibilitätsbox, STACKS=9,256, Kopfzeilen 5.4) = 5.3.2 plus
+Rückportierungen aus 6.1 – Code verwerfen, Segmente verschieben,
+SWAPPATH= (dort nur mit Angabe), LOOP/DoubleSpace/DriveSpace/PACKDISK,
+DEVLOAD, DMESG, STRINGS, MD5SUM/SHA1SUM, HEXDUMP/XXD, Maussuche, Mode-X-
+Zeiger. Behoben nach dem Release (auf 5.x und main, 17.11.2026): lief
+ein DriveSpace-Container beim Kopieren voll, blieben innen verlorene
+Ketten (41 bzw. 50). Ursache in loop.c: scheiterte das Packen eines
+gepufferten Clusters (voll), blieb er gepuffert, und jeder Zugriff auf
+einen anderen Cluster (auch Verzeichnisse, Löschen der halben Kopie)
+scheiterte – die FAT (direkt geschrieben) bekam die Ketten, die
+Einträge nicht. Jetzt fragt fat.c `alloc_cluster` vorher `loop_room`
+(Platz für den gepufferten und einen neuen Cluster, je ungepackt am
+Stück – `bf_room` wie bf_alloc ohne zu belegen; sonst „voll“, nichts
+belegt), und dbl_load verwirft einen Cluster, der nicht mehr passt
+(nur noch beim Überschreiben mit schlechter Packbarem möglich), statt
+das Laufwerk zu blockieren; alloc_cluster belegt nichts mehr, wenn
+ferr schon steht. In QEMU geprüft (main 16 MB, 5.x isapc 4 MB):
+2-MB-Container, XCOPY \DOS bis voll („unzureichender Speicherplatz“),
+CHKDSK innen sauber, PACKDISK /CHECK, danach DEL + COPY geht, cvfchk 0
+Fehler, fsck innen/außen sauber, alle Dateien gleich. `5.x` geht weiter. Tags legt die CI an (aus der
+Umgebung weiter nicht geprüft). Entscheidung des Nutzers (11.11.2026): Die 5.x-Linie ist mit 5.1 vorerst
+abgeschlossen. Was später aus 6.0 zurückportiert wird, wird AT-DOS 5.2
+(Zweig `5.x`, dann Titel/VER „5.2“ und Release `v5.2`).
+Entscheidung des Nutzers (12.11.2026): Zurückportiert wird erst, wenn
+Phase 6 ganz fertig ist. Vorher alles Offene von 6.0 abarbeiten, außer
+DoubleSpace (6.1): Unicode Stufe 1, Phase 6 Rest (Sperren je IDE-Kanal/
+SCSI-Gerät), Ton (Aufnahme, SB-Pro-Stereo, DSP-MIDI), Platten (NCR
+synchron/Wide, IDE LBA48/UDMA, EJECT), APM-Leerlauf, Grafik-Boxen hinten
+(Latch-Kopien, SVGA), CD (ISO 9660:1999, Rock Ridge), Box (A:/B:, Maus-
+Rückruf im DPMI), COUNTRY=/Codepages. Der DOOM-Nachbau ist ebenfalls
+zurückgestellt (Entscheidung des Nutzers, 12.11.2026).
+Neu im Plan für 6.0 (Wunsch des Nutzers, 14.11.2026): `AIC7XXX.SYS`
+für die Adaptec-PCI-Controller AHA-2940 (AIC-7870), AHA-2940 Ultra
+(AIC-7880) und AHA-2944UW, die 86Box jetzt nachbildet – siehe „Weitere
+SCSI-Treiber“. Nur 6.0 (PCI, 386), nicht 5.x.

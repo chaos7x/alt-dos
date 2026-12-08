@@ -361,3 +361,150 @@ im BIOS-Datenbereich den Status 30h zurück. Das BIOS kehrt dort sofort
 zurück und lässt AH unverändert – jetzt ebenso. Auch mit FreeDOS in der
 Box so (Ursache war nicht der Box-Kern). Geprüft: QEMU (MSD /S: 3 -> 1)
 und 86Box P3B-F (MSD /S in der Box: „LPT Ports: 1“).
+
+## Verlauf aus CLAUDE.md
+
+Aus CLAUDE.md hierher verschoben (08.12.2026, Wunsch des Nutzers: CLAUDE.md
+nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
+
+- **Vergleichstest BIOSCMP** (Wunsch des Nutzers, 18.11.2026: „das BIOS
+  komplett durchgehen“, abgestimmt: Vergleichstest + Bestandsliste):
+  `tools/bioscmp.asm` (8086, `\DEMO\BIOSCMP.COM`) + `tools/bioscmp.sh`
+  (QEMU: FreeDOS direkt gegen Box, `diff`; `rbox` für 5.x über den
+  QEMU-Monitor eingetippt), Liste und Funde in `docs/BOX-BIOS.md`. In
+  86Box von Hand: Platte mit einem Ketten-MBR, der den Startsektor der
+  Diskette lädt (das AMI-BIOS des 386 startet sonst von C:), FreeDOS-
+  Diskette als Bezug; SCAT ohne Festplatte im BIOS: beide Läufe auf B:.
+  Behoben (6.x redir.c/v86.c, fat.c `IFS_F_TIME`/`IFS_F_ATTR` über
+  kernel.c `kf_hmeta`, 5.x rbox_redir.c mit Pfad je Handle): Datum aus
+  5701h und Attribut beim Anlegen gingen beim Schließen verloren, 5Bh
+  überschrieb (FreeDOS schickt 1117h mit Attribut | 100h), Fehlercodes
+  03h/05h/10h, INT 1Eh zeigte auf Code und die Tabelle bei F000:0800 war
+  um ein Byte verschoben (alter Fehler), INT 10h/13h/14h/15h/16h/17h-
+  Lücken. Geprüft: QEMU 6.x/5.x, 86Box 386DX/40 (6.x) und SCAT (5.x);
+  Word 5.5 und Lotus Works danach in QEMU wie vorher, Word-Dateien
+  behalten ihr Datum (1991). Lehre: SeaVGABIOS ist kein Maßstab (INT 10h
+  1Bh Zeilen 24 statt 25) – mehrere echte BIOSe vergleichen. Offen
+  (Entscheidung des Nutzers, s. Liste): zweimal schreibend öffnen,
+  Laufwerke als „fern“ (4409h). Drucken aus der Box danach erledigt
+  (Vorschlag des Nutzers: Dateidrucker in 86Box): v86.c `lpt_out` –
+  INT 17h 00h über FAPI OPEN/WRITE auf `LPTn` im Task der Box (Handle
+  `lpt_h[t]` bis zum Ende der Box), Status 90h/30h; in QEMU
+  (`-parallel file:`) und 86Box 386DX/40 (`lpt1_device = text_prt` in
+  `[Ports (COM & LPT)]`, Ausgabe in `printer\` des VM-Ordners) geprüft.
+  VBE-Abfrage 4F00h in der Box (vom Nutzer gemeldet, 19.11.2026: MSD 2.11
+  brach bei „MSD is examining your system“ ab, #UD bei 0000:0043, auch
+  mit FreeDOS; per git bisect auf 791fe04 zurückgeführt): `vbe_box`
+  schrieb immer 512 Byte zurück – nur mit „VBE2“ vorn im Puffer sind es
+  512, sonst 256 (MSD legt 256 an, der Rest traf seine Daten). In QEMU
+  und 86Box (P3B-F, ET4000/W32p: Video-Seite zeigt VESA 1.02) geprüft.
+  Platz: `redir.c` nach KTEXT4 (K4MODS, nur ferne Aufrufe – dmpobj),
+  KTEXT3 danach 58.741 Byte. BIOSCMP liegt auch auf Diskette 2
+  (\DEMO, DEMOFILES) zum Testen unter MS-DOS.
+  SHARE danach (Wunsch des Nutzers, „SHARE als Stub“): im Redirector
+  (redir.c `sh[NTASK][12]`/`lk[NTASK][4]`, DGROUP danach 64.872 Byte –
+  ~660 frei!; 5.x rbox_redir.c `sh[16]`/`lk[8]`): gleiche Datei (Hash
+  des vollen Pfads) -> gleicher Kernel-Handle, SFT+0Bh = E000h | Platz;
+  wird ein lesend geteilter Handle zum Schreiben gebraucht, schließt und
+  öffnet ihn der Redirector neu (RW); Freigabe-Zähler rd/wr/dr/dw aus dem
+  Modus im SFT (+2), Sperren über 110Ah (FreeDOS: BL = entsperren, DS:DX
+  -> Stelle/Länge, CX = 1). BOXSHELL/RBSHELL: INT 2Fh 1000h -> FFh,
+  10A0h–10A6h -> 0 (FreeDOS fragt sie dann für lokale Dateien).
+  Tabellen leert redir_sda (Start der Box). Geprüft in QEMU (BIOSCMP
+  6.x/5.x: 20h bei Konflikt, Größe über zwei Handles, Sperren 0/21h),
+  Word 5.5 danach wieder vollständig installiert. Reine Programmlogik –
+  kein 86Box-Lauf.
+  Bezug MS-DOS 6.22 (vom Nutzer, mit und ohne SHARE):
+  `docs/bioscmp/msdos622*.txt`; daraus übernommen: Freigabekonflikt beim
+  Öffnen 05h statt 20h (beide Linien). FreeDOS-Abweichung gefunden: FCB-
+  Suche mit normalem FCB findet versteckte Dateien (fcbfns.c `wAttr =
+  D_ALL`) – offen (Kern neu bauen).
+  Danach (Entscheidung des Nutzers, „FCB-Fehler beheben und LW als lokal
+  melden“): FreeDOS-Kern beider Linien neu gebaut mit
+  `freedos/patches/fcb-search.patch` (normales FCB sucht mit Attribut 0
+  statt D_ALL; tools/freedos.sh wendet ihn an, README.txt nennt es).
+  BOXSHELL/RBSHELL fangen die Laufwerks-IOCTL (4408h/4409h/440Ah/440Dh
+  60h/66h/46h/440Eh/440Fh/6900h/6901h) für AT-DOS-Laufwerke ab, Werte
+  vom Kernel (6.x INT E0h 21h -> redir.c `redir_dinfo`; 5.x INT E0h 18h
+  -> RBOX `dinfo` – 20h–25h ist dort XMS von RBHMA und geht am Programm
+  vorbei an den Kernel!). Geprüft: BIOSCMP in QEMU (6.x/5.x) und 86Box
+  386DX/40 (6.x, zweimal gleich) und SCAT (5.x, Diskette B: als Wechsel-
+  medium FAT12) – DOS-Teil gleich MS-DOS 6.22 bis auf Version, Box-eigene
+  Treiber und Kleinigkeiten von FreeDOS (59h-Klasse, 5Ah-Länge); Word 5.5
+  in QEMU vollständig. Ein automatischer Lauf auf dem 386 endete einmal
+  mit „Stapelverarbeitung abbrechen“ ohne Ergebnis, zweimal danach nicht
+  – Ursache offen (vermutlich das F1 gegen die CMOS-Meldung, das in die
+  Box ging).
+  Platz danach (Wunsch des Nutzers, „Kernel freischaufeln“): die Tabellen
+  je Box des Redirectors (Suchverzeichnisse 2,5 KB, SHARE 1,9 KB) liegen
+  in einem Kernelsegment für alle Boxen (`struct rbx`, `RBX(t)`, angelegt
+  in redir_sda beim ersten Start einer Box; ohne Platz ist der Redirector
+  aus), Pfade für FAPI über `fn_dir` (Kontext). DGROUP 64.872 -> 60.502
+  Byte. Weitere Kandidaten in v86.c: `dp_mem` 1,5 KB, `sb_buf` 1 KB,
+  `xh`/`dp_patch` je 768 Byte.
+
+- **CheckIt Pro 1.11 in der DOS-Box** (Upload des Nutzers, 19.11.2026,
+  „zum Ausreizen der DOS-Emulation“; nur zum Testen, nicht im
+  Repository): Funde und Ergebnis in `docs/BOX-BIOS.md`. Behoben: fat.c
+  nimmt Bootsektoren ohne 55AAh mit Sprung EBh/E9h (beide Linien;
+  DUPLICAT-Disketten); v86.c `monitor` 0F 20–23 (MOV r32,CRn/DRn lesen,
+  Schreiben verworfen), 0F 06/08/09 ohne Wirkung; `rom_skip` (Befehl
+  bei Schreibfehler auf Seite F0 decodieren und überspringen); `lpt_reg`/
+  `com_reg` (virtuelle LPT-/8250-Register je Box, Basis aus dem BDA,
+  Ausgabe über `lpt_out` = FAPI LPTn/COMn); CMOS-Kopie `cmos_ov` (ab 0Eh,
+  01h/03h/05h, 0Bh); INT 1Ah 06h/07h (`alrm`, INT 4Ah aus inject);
+  `vimr2`/`picw` (zweiter PIC, ICW-Folgen); 0417h nur bei Änderung
+  (`shf_last`); `account` stellt 46Ch nach mehr als 1 s Pause aus der
+  Echtzeituhr. Absturzmeldung der Box zeigt jetzt 8 Befehlsbytes bei
+  CS:IP (`trc_code`) – so war `0F 20 C0` sofort zu sehen. Geprüft: QEMU
+  und 86Box 386DX/40 (SYSINFO, Platinen-, Port-, Drucker-, Speicher-,
+  Videotest), BIOSCMP unverändert, DOOM 1.9 Timedemo. Lehre: SYSINFO.EXE
+  ist gepackt – Befehle nur zur Laufzeit lesbar (Spur über Port E9h mit
+  Codebytes).
+  Danach DOOM-Effekte kaputt (vom Nutzer gemeldet: „hängt im Echo, dann
+  nichts“, Musik heil): DOS/4GW unterscheidet bei Vektor 08h–0Fh Hard-
+  ware-IRQ und Ausnahme über OCW3 0Bh + ISR lesen an 20h/A0h. Port 20h
+  lieferte immer 00h; vorher rettete es das FFh von A0h (Port gab es
+  nicht), mit 00h dort hielt DOS/4GW den SB-IRQ nicht mehr für einen.
+  Jetzt OCW3 nachgebildet (`pic_isr`: 20h liest danach `visr`, IRR = 0;
+  A0h 00h, kein zweiter PIC), Maske A1h beginnt mit FFh. Gefunden per
+  Halbierung des Commits mit `-timedemo demo1` und WAV-Mitschnitt (gute
+  Läufe haben leise Abschnitte, kaputte einen Dauerbrei; Lehre: zwei
+  QEMU gleichzeitig verfälschten einzelne Läufe – nur Ergebnisse aus
+  wiederholten Läufen zählen). Geprüft: QEMU (2 Läufe), 86Box DX4-100.
+  Vom Nutzer in 86Box bestätigt (19.11.2026): DOOM mit Effekten,
+  Kurztest mit ein paar Schüssen.
+  Zweiter Durchgang mit allen Menüs und MS-DOS 6.22 des Nutzers als
+  Bezug (86Box 386, Ketten-MBR, Abbild als 1,2-MB-Kopie – CMOS sagt 5¼"):
+  BOXSHELL setzt COMSPEC (fehlte bei direkt gestarteten Programmen),
+  INT 15h C0h übernimmt Modell/Untermodell/Revision von F000:E6F5,
+  LPT bidirektional, COM 2400 Baud, BREAK=OFF in freedos/CONFIG.SYS,
+  MSCDEX 1501h mit Treiberkopf bei F000:0AE0. Der Koprozessorfehler
+  tritt unter MS-DOS auf derselben VM genauso auf (86Box). Lehre: in
+  SYSINFO öffnet Esc wieder das zuletzt benutzte Menü – Tastenfolgen
+  dort enden sonst auf „Exit to DOS“.
+  NumLock (Wunsch des Nutzers, 19.11.2026): kbd.c kannte keine Num-
+  Taste – Ziffernblock gab immer Pfeile, `-`/`+`/`/` fehlten, Pause
+  (E1 1D 45) setzte Strg. Jetzt `num` (Start aus 0040:0017 Bit 5 im
+  Real Mode, start.asm `bios_kbf`), 45h schaltet, Ziffern bei NumLock
+  ungleich Umschalt, Dezimalzeichen `,` bei GR/SP/DK/NO/SV/PL (`kp_dec`),
+  E1-Folge übersprungen; KbdShift meldet `KBDSHIFT_NUM`/`_CAPS` (20h/
+  40h wie BIOS), bios_shift schreibt sie in 0417h der Box. In QEMU (SeaBIOS: aus) und 86Box 386 (AMI: an,
+  Box `20`, nach Num `00`) geprüft.
+  Tastatur-LEDs (Wunsch des Nutzers, 23.11.2026): kbd.c `led_go` schickt
+  bei Num/Feststell/Rollen ED + Wert (Bit 0 Rollen, 1 Num, 2 Feststell);
+  die Antworten FA/FE fängt `led_ack` am Anfang von kbd_irq ab (gehen nicht
+  an die Box), FE = nochmal (bis 3), ohne Antwort gilt der Auftrag nach
+  0,5 s als erledigt; Tasten während des Auftrags -> danach nochmal
+  (`led_more`). Feststell/Rollen beim Start aus 0040:0017 (die LEDs stehen
+  schon so), `KBDSHIFT_SCROLL` 10h, bios_shift trägt Bit 4 in die Box.
+  Geprüft: QEMU (`-trace ps2_set_ledstate`: 2, 6, 7, 3) und 86Box 386
+  (Tasten danach normal).
+  Dritter Durchgang mit MSCDEX 2.23 des Nutzers (ASPI4DOS /P334, ASPICD):
+  CD-Laufwerke der Box haben jetzt eine CDS wie MSCDEX (`\\X.\A.`,
+  C080h, Offset 7; BOXSHELL `cds_sync` fragt INT E0h 200Bh), redir.c
+  `get_fn` macht daraus `X:\…`, 0Ch liest den Buchstaben an Stelle 2 und
+  meldet für CDs 0 frei und die Größe aus dem PVD (`cd_size`). CheckIt
+  nennt das CD auch unter MS-DOS „Network“. Testfalle: mtools verweigert
+  ein Abbild, dessen FAT16-Sauber-Bit gelöscht ist („Error reading FAT“)
+  – `MTOOLS_SKIP_CHECK=1`.
