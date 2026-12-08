@@ -4425,6 +4425,21 @@ int gdi_icon(HDC hd, short x, short y, HGDIOBJ abm, HGDIOBJ xbm)
 
 BOOL API BitBlt(HDC hd, short x, short y, short w, short h, HDC hs, short sx, short sy, DWORD rop)
 {
+    /* Wie Windows: aus einer Speicher-DC nur, was die Bitmap hat -
+       ausserhalb bleibt das Ziel unveraendert (Cue Cards von Access). */
+    struct dcs *q = hs ? dptr(hs) : 0, *z = dptr(hd);
+    BYTE r3 = (BYTE)(rop >> 16);
+    struct bmp *bb = q && q->mem && q->mm == 1 && (((r3 >> 2) ^ r3) & 0x33) && z && z->mm == 1
+                     ? bptr(q->bmo) : 0;
+    if (bb) {
+        short px = LX(q, sx), py = LY(q, sy), k;
+        if (px < 0) { k = -px; x += k; sx += k; w -= k; px = 0; }
+        if (py < 0) { k = -py; y += k; sy += k; h -= k; py = 0; }
+        if (px + w > (short)bb->w) w = (short)bb->w - px;
+        if (py + h > (short)bb->h) h = (short)bb->h - py;
+        if (w <= 0 || h <= 0)
+            return 1;
+    }
     return blt(hd, x, y, w, h, hs, sx, sy, w, h, rop);
 }
 BOOL API StretchBlt(HDC hd, short x, short y, short w, short h, HDC hs,

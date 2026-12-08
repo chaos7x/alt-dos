@@ -2445,3 +2445,8 @@ wird nur übergangen.
 - Knöpfe mit BS_OWNERDRAW (0Bh) schicken WM_DRAWITEM (ODT_BUTTON) ans
   Elternfenster (dlg.c) – die Cue Cards von Access zeichnen ihre großen
   Knöpfe so; vorher leer.
+- BitBlt aus einer Speicher-DC (beide MM_TEXT) nimmt nur, was die Bitmap
+  hat; außerhalb bleibt das Ziel unverändert wie bei Windows (gdi.c). Die
+  Cue Cards kopieren 281×70 Punkte aus einer DC mit einem 16×13-Symbol –
+  vorher wurde der Rest schwarz und verdeckte den Text. In QEMU geprüft:
+  Willkommensbild mit allen Texten.
