@@ -360,7 +360,10 @@ short API GetPrivateProfileString(LPCSTR sec, LPCSTR key, LPCSTR def,
     }
     if (!buf || n <= 0)
         return 0;
-    buf[0] = 0;
+    /* buf erst beschreiben, wenn feststeht was hinein kommt: Programme
+       geben oft denselben Puffer als Vorgabe und Ziel (Access 2.0: der
+       Titel "Microsoft Access" steht schon im Puffer, TitleBar fehlt in
+       MSACC20.INI) - vorher war der Titel danach leer */
     if (ini_map(f, sec, key) && !reg_get_str(m_path, key, buf, n))
         return fstrlen(buf);
     ini_load(f);
@@ -399,7 +402,12 @@ short API GetPrivateProfileString(LPCSTR sec, LPCSTR key, LPCSTR def,
         return copy_val(v, buf, n);
     if (o == 0xFFFF && (e = ini_virt(sec, key, buf, n)) != 0xFFFF)
         return e;
-    fstrncpy(buf, def ? def : "", n);
+    if (!def)
+        buf[0] = 0;
+    else if (def != buf)
+        fstrncpy(buf, def, n);
+    else if (fstrlen(buf) >= (WORD)n)          /* Vorgabe = Ziel        */
+        buf[n - 1] = 0;
     return fstrlen(buf);
 }
 

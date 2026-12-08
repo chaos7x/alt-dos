@@ -516,8 +516,23 @@ LONG API DefMDIChildProc(HWND h, WORD msg, WORD wp, DWORD lp)
     return DefWindowProc(h, msg, wp, lp);
 }
 
+/* wie Windows: Strg+F4 schliesst das aktive Kind, Strg+F6/Strg+Tab
+   wechselt (Access 2.0 schliesst Formulare so) */
+short API GetKeyState(short vk);
 LONG API TranslateMDISysAccel(HWND client, const MSG FAR *msg)
 {
-    (void)client; (void)msg;
-    return 0;
+    HWND a;
+    if (!msg || (msg->message != 0x0100 && msg->message != 0x0104) ||
+        GetKeyState(0x11) >= 0 || GetKeyState(0x12) < 0)
+        return 0;                               /* nur Strg, ohne Alt    */
+    if (msg->wParam != 0x73 && msg->wParam != 0x75 && msg->wParam != 0x09)
+        return 0;                               /* F4, F6, Tab           */
+    a = (HWND)send_msg(client, WM_MDIGETACTIVE, 0, 0);
+    if (!a)
+        return 0;
+    if (msg->wParam == 0x73)
+        send_msg(a, WM_SYSCOMMAND, SC_CLOSE, 0);
+    else
+        send_msg(client, WM_MDINEXT, a, GetKeyState(0x10) < 0);
+    return 1;
 }

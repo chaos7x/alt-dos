@@ -301,7 +301,11 @@ BOOL API IsDialogMessage(HWND d, MSG FAR *m)
             if (cw && cw->visible && cw->enabled && mnem_of(cw->title) == u) {
                 if (cw->cls == 2) {             /* STATIC: naechstes     */
                     HWND nx = GetNextDlgTabItem(d, c, 0);
-                    if (nx) SetFocus(nx);
+                    if (nx) {                   /* wie Windows: Eingabe- */
+                        SetFocus(nx);           /* feld ganz markiert    */
+                        if (wptr(nx) && (WORD)send_msg(nx, WM_GETDLGCODE, 0, 0) & DLGC_HASSETSEL)
+                            send_msg(nx, 0x0401, 0, MAKELONG(0, 0x7FFF));
+                    }
                 } else if (cw->cls == 1 && (cw->style & 0x0F) != 7) {
                     SetFocus(c);
                     send_msg(c, WM_KEYDOWN, 0x20, 0);

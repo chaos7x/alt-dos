@@ -132,7 +132,8 @@ static BOOL cd_drawitem(DWORD lp)
     if (di[0] == 2)                             /* ODT_LISTBOX           */
         send_msg(h, LB_GETTEXT, di[2], (DWORD)(void FAR *)t);
     else if (di[0] == 3)                        /* ODT_COMBOBOX          */
-        send_msg(h, 0x0148, di[2], (DWORD)(void FAR *)t);   /* CB_GETLBTEXT */
+        send_msg(h, 0x0408, di[2], (DWORD)(void FAR *)t);   /* CB_GETLBTEXT (Win16:
+                                                   WM_USER+8, nicht 148h)    */
     else
         return 0;
     r.left = di[7]; r.top = di[8]; r.right = di[9]; r.bottom = di[10];

@@ -320,9 +320,9 @@ short API GetPriorityClipboardFormat(WORD FAR *list, short n)
 }
 
 /* ---- Dialoge: Verzeichnislisten in Kombinationsfeldern -------------------- */
-/* DlgDirList fuellt die Liste mit LB_*-Nachrichten; ein Kombinationsfeld
-   nimmt dieselben als CB_* (Nummern + 0x0180 - 0x0140): Liste per
-   temporaerem Umweg, Inhalt von Hand */
+/* Kombinationsfeld ueber CB_* - Win16-Nummern WM_USER + n (0x0400 + n),
+   nicht die von Win32 (0x0140 + n; vorher hier benutzt, das Feld blieb
+   leer) */
 short API DlgDirListComboBox(HWND d, LPSTR spec, short idc, short ids, WORD attr)
 {
     WORD c = GetDlgItem(d, idc);
@@ -330,8 +330,8 @@ short API DlgDirListComboBox(HWND d, LPSTR spec, short idc, short ids, WORD attr
     (void)ids;
     if (!c)
         return 0;
-    SendMessage(c, 0x014B, 0, 0);                       /* CB_RESETCONTENT */
-    n = (short)SendMessage(c, 0x0145, attr & 0x7FFF,    /* CB_DIR          */
+    SendMessage(c, 0x040B, 0, 0);                       /* CB_RESETCONTENT */
+    n = (short)SendMessage(c, 0x0405, attr & 0x7FFF,    /* CB_DIR          */
                            (DWORD)(spec ? spec : (LPSTR)"*.*"));
     return n >= 0;
 }
@@ -339,9 +339,9 @@ BOOL API DlgDirSelectComboBox(HWND d, LPSTR out, short idc)
 {
     WORD c = GetDlgItem(d, idc);
     short i;
-    if (!c || (i = (short)SendMessage(c, 0x0147, 0, 0)) < 0)   /* CB_GETCURSEL */
+    if (!c || (i = (short)SendMessage(c, 0x0407, 0, 0)) < 0)   /* CB_GETCURSEL */
         return 0;
-    SendMessage(c, 0x0148, i, (DWORD)out);              /* CB_GETLBTEXT    */
+    SendMessage(c, 0x0408, i, (DWORD)out);              /* CB_GETLBTEXT    */
     if (out[0] == '[') {                                /* Verzeichnis     */
         short k = 0, j;
         for (j = 1; out[j] && out[j] != ']'; j++)
@@ -1187,4 +1187,6 @@ void hook_cwp(HWND FAR *h, WORD FAR *m, WORD FAR *wp, DWORD FAR *lp)
     *lp = cwp.lp; *wp = cwp.wp; *m = cwp.msg; *h = cwp.hwnd;
     cwp_in = 0;
 }
+
+
 

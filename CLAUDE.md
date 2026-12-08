@@ -3240,7 +3240,12 @@ unlesbare FAT 1), der Rest war schon gelöst oder passte nicht.
   auf 32 Byte, Haken WH_CBT/WH_CALLWNDPROC werden gerufen (MFC 2.x),
   GetModuleFileName für eingebaute Module = Systemverzeichnis, WS_VISIBLE
   und WM_SETREDRAW wie Windows – Access öffnet NWIND.MDB und zeigt
-  Tabellen (QEMU 8 MB). Lehre: Daten-Haltepunkt über `-s` + gdb (`watch
+  Tabellen (QEMU 8 MB). Danach Titel (GetPrivateProfileString mit
+  Vorgabe = Ziel), WS_MAXIMIZE beim Anlegen, Laufwerksliste (COMMDLG
+  schickte Win32-CB_GETLBTEXT 148h statt 408h), Strg+F4 im MDI –
+  Formulare laufen; Berichte brauchen einen Drucker (als Nächstes laut
+  Nutzer: Drucken). Lehre: Win16-CB_*/LB_* sind WM_USER + n, nie die
+  Win32-Nummern 14xh/18xh. Lehre: Daten-Haltepunkt über `-s` + gdb (`watch
   *(unsigned short*)linear`) findet, wer einen Stapelwert schreibt, ohne
   fremden Code zu zerlegen.
 

@@ -2329,11 +2329,31 @@ Danach Access selbst (08.12.2026, Nachfrage des Nutzers):
   SWP_HIDEWINDOW|SWP_NOREDRAW und macht sie mit WM_SETREDRAW wieder
   sichtbar – vorher blieb der Bildschirm leer.
 
-Stand: Setup läuft ganz durch; MSACCESS.EXE startet mit Willkommensbild,
-öffnet `D:\ACCESS\BEISPIEL\NWIND.MDB` (Datenbankfenster mit den Tabellen)
-und zeigt die Tabelle „Artikel“ als Datenblatt (77 Datensätze). Offen:
-Titel des Hauptfensters leer, Knöpfe im Willkommensbild ohne Text (die
-Cue Cards finden MSACCARD.DLL nicht), Laufwerksliste im Öffnen-Dialog leer.
+Danach (08.12.2026, „Ok. Los“ des Nutzers):
+
+- Fenstertitel: Access holt ihn mit GetPrivateProfileString aus
+  MSACC20.INI `[Run-Time Options] TitleBar` und gibt denselben Puffer als
+  Vorgabe und Ziel („Microsoft Access“ steht schon darin). Unser
+  GetPrivateProfileString löschte das Ziel vorab – der Titel war leer.
+  Jetzt wird erst geschrieben, wenn feststeht, was hinein kommt.
+- CreateWindowEx wertet WS_MAXIMIZE/WS_MINIMIZE aus (nach WM_CREATE über
+  `wnd_state`) – Access legt sein Hauptfenster bei `Maximized=1` so an.
+- Öffnen-Dialog: die Laufwerksliste blieb leer, weil unsere COMMDLG beim
+  Zeichnen von Kombinationsfeldern (WM_DRAWITEM) CB_GETLBTEXT mit der
+  Win32-Nummer 148h schickte – unter Win16 ist es WM_USER + 8 = 408h.
+  Derselbe Fehler in DlgDirListComboBox/DlgDirSelectComboBox (u16x.c).
+- Dialoge: ein Kürzel auf einer Beschriftung markiert das folgende
+  Eingabefeld ganz (wie Windows; vorher hängte Tippen an „*.mdb“ an).
+- TranslateMDISysAccel: Strg+F4 schließt das aktive MDI-Kind,
+  Strg+F6/Strg+Tab wechselt (vorher immer 0).
+
+Stand: Setup läuft ganz durch; MSACCESS.EXE startet maximiert mit Titel,
+öffnet `D:\ACCESS\BEISPIEL\NWIND.MDB` über den Öffnen-Dialog (Laufwerke,
+Verzeichnisse), zeigt Tabellen als Datenblatt und Formulare (Formular
+„Artikel“ mit Datensätzen), Strg+F4 schließt sie. Berichte melden „Kein
+Standarddrucker vorhanden“ – kommt mit dem Drucken. Offen: Beschriftungen
+in Formularen abgeschnitten (Ersatzschrift für MS Sans Serif breiter),
+Knöpfe im Willkommensbild ohne Text (Cue Cards), Abfragen nicht geprüft.
 W16TEST prüft jetzt auch WinExec eines sofort endenden Programms und
 NFY_EXITTASK (91 OK). Geprüft QEMU 8 MB (Setup, W16TEST, Excel, Word,
 PowerPoint wie vorher).

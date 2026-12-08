@@ -2425,8 +2425,8 @@ HWND API CreateWindowEx(DWORD ex, LPCSTR cname, LPCSTR title, DWORD style,
     h = HW(i);
     w->used = 1;
     w->cls = c + 1;
-    w->style = style & ~WS_VISIBLE;
-    w->exstyle = ex;
+    w->style = style & ~(WS_VISIBLE | WS_MINIMIZE | WS_MAXIMIZE);   /* erst nach */
+    w->exstyle = ex;                            /* WM_CREATE (wnd_state) */
     w->internal = cl[c].internal;
     w->proc = cl[c].proc;
     w->hinst = cl[c].internal ? gui_ds : hinst;
@@ -2509,6 +2509,10 @@ HWND API CreateWindowEx(DWORD ex, LPCSTR cname, LPCSTR title, DWORD style,
                                              w->cr.top - (pw ? pw->cr.top : 0)));
         }
     }
+    /* wie Windows: WS_MAXIMIZE/WS_MINIMIZE beim Anlegen (Access 2.0 legt
+       sein Hauptfenster so maximiert an, MSACC20.INI Maximized=1) */
+    if ((style & (WS_MAXIMIZE | WS_MINIMIZE)) && (w = wptr(h)) != 0)
+        wnd_state(w, (style & WS_MAXIMIZE) ? 2 : 1);
     if (style & WS_VISIBLE)
         ShowWindow(h, 1);
     return h;
