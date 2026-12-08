@@ -2298,7 +2298,9 @@ USER- oder KERNEL-Funktion gibt im Zeitraum einen Fehler zurück (volle Spur
 mit F11); GetFreeSystemResources liefert 80 %. Eine vorhandene Präsentation
 (ASSIST\ALLGEM.PPT) öffnet in der Gliederungsansicht ohne Meldung – sie hängt
 an der leeren neuen Präsentation (nach „Neue Folie“ in ALLGEM.PPT kommt sie
-nicht). Weiter offen: waagerechte Linien unter den Zeilen der Gliederung nach
+nicht, ebenso wenig bei STANDARD.PPT in 50 % und 33 %). Im Zoom-Dialog fehlen
+die Option „Passend“ und das Eingabefeld neben „Prozent:“. Weiter offen:
+waagerechte Linien unter den Zeilen der Gliederung nach
 Enter; ExcludeUpdateRgn tut nichts (gibt nur SIMPLEREGION zurück).
 
 Ursprünglicher Befund: PowerPoint unterklasst die
