@@ -2110,7 +2110,11 @@ void dc_clip_update(HDC h, const RECT FAR *r)  /* r in Bildschirmkoordinaten */
    Grundfarben in einem 4x4-Raster (Bayer) - sonst wird jeder Farbverlauf
    (Setup-Hintergrund von Office, Word) zu wenigen breiten Streifen.
    Gewaehlt wird das Paar, auf dessen Verbindungslinie die Farbe am
-   naechsten liegt, k/16 = Anteil der zweiten Farbe. */
+   naechsten liegt, k/16 = Anteil der zweiten Farbe - gewichtet (R 3,
+   G 4, B 2) und mit einem Aufschlag fuer weit auseinanderliegende Paare
+   (Abstand x k(16-k)/10, wie Yliluomas Musterrasterung): ohne ihn nahm
+   ein Verlauf Schwarz/Weiss fuer Grau oder Dunkelblau/Dunkeltuerkis fuer
+   Blautoene - unruhig und grünstichig. Offline mit Python verglichen. */
 static const BYTE __far bayer[4][4] = {
     { 0, 8, 2, 10 }, { 12, 4, 14, 6 }, { 3, 11, 1, 9 }, { 15, 7, 13, 5 } };
 static DWORD __far dk_key[16];
@@ -2127,14 +2131,14 @@ static BYTE dpick(DWORD rgb, BYTE FAR *pa, BYTE FAR *pb)
     for (i = 0; i < 16; i++)
         for (j = i; j < 16; j++) {
             DWORD a = vga_rgb[i], b = vga_rgb[j];
-            int dr = (int)(b & 0xFF) - (int)(a & 0xFF);
-            int dg = (int)((b >> 8) & 0xFF) - (int)((a >> 8) & 0xFF);
-            int db = (int)((b >> 16) & 0xFF) - (int)((a >> 16) & 0xFF);
-            int er = (int)(rgb & 0xFF) - (int)(a & 0xFF);
-            int eg = (int)((rgb >> 8) & 0xFF) - (int)((a >> 8) & 0xFF);
-            int eb = (int)((rgb >> 16) & 0xFF) - (int)((a >> 16) & 0xFF);
-            long nn = (long)dr * dr + (long)dg * dg + (long)db * db;
-            long dt = (long)dr * er + (long)dg * eg + (long)db * eb;
+            long dr = (int)(b & 0xFF) - (int)(a & 0xFF);
+            long dg = (int)((b >> 8) & 0xFF) - (int)((a >> 8) & 0xFF);
+            long db = (int)((b >> 16) & 0xFF) - (int)((a >> 16) & 0xFF);
+            long er = (int)(rgb & 0xFF) - (int)(a & 0xFF);
+            long eg = (int)((rgb >> 8) & 0xFF) - (int)((a >> 8) & 0xFF);
+            long eb = (int)((rgb >> 16) & 0xFF) - (int)((a >> 16) & 0xFF);
+            long nn = 3 * dr * dr + 4 * dg * dg + 2 * db * db;
+            long dt = 3 * dr * er + 4 * dg * eg + 2 * db * eb;
             int k = 0;
             long d;
             if (nn) {
@@ -2142,8 +2146,9 @@ static BYTE dpick(DWORD rgb, BYTE FAR *pa, BYTE FAR *pb)
                 if (k < 0) k = 0;
                 if (k > 16) k = 16;
             }
-            er -= dr * k / 16; eg -= dg * k / 16; eb -= db * k / 16;
-            d = (long)er * er + (long)eg * eg + (long)eb * eb;
+            er = er * 16 - dr * k; eg = eg * 16 - dg * k; eb = eb * 16 - db * k;
+            d = 3 * er * er + 4 * eg * eg + 2 * eb * eb
+                + nn * (long)(k * (16 - k)) / 10;
             if (d < bd) { bd = d; ba = i; bb = j; bk = k; }
         }
     if (bk == 16) { ba = bb; bk = 0; }

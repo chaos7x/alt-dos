@@ -2289,9 +2289,14 @@ aus ASSIST: Hintergrund mit Verlauf blieb oben ungezeichnet, unten Streifen):
   Der gerasterte Rand um die Folie erscheint jetzt wie unter Windows, und
   der Rest des Dialogs „Neue Folie“ oben im Präsentationsfenster ist weg.
 
-Offen dabei: unsere Zwei-Farben-Rasterung (`dpick`) macht aus mittleren
-Blautönen Dunkelblau + Dunkeltürkis – Verläufe wirken grünlich gestreift;
-Windows rastert die Farbanteile einzeln.
+Rasterung danach (08.12.2026): `dpick` wählte das Paar nur nach dem Abstand
+des Mittelwerts – Grau kam oft als Schwarz/Weiß, Blau mit Türkis- oder
+Grünpunkten. Jetzt gewichtet (R 3, G 4, B 2) und mit Aufschlag für weit
+auseinanderliegende Paare (Abstand · k(16−k)/10, nach Yliluomas
+Musterrasterung; Stärke offline in Python an fünf Verläufen verglichen).
+Die Verläufe in ALLGEM.PPT sind tatsächlich leicht grünstichig (z. B.
+RGB 7/35/113) – dort wechseln Dunkelblau+Dunkelgrün und Dunkelblau+Türkis
+weiter sichtbar, rechnerisch richtig.
 
 **Fenstertabelle voll** (08.12.2026): im Zoom-Dialog fehlten das Eingabefeld
 neben „Prozent:“ und PowerPoints Drehfeld (Klasse `UserControl`) – die
