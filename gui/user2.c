@@ -285,20 +285,7 @@ DWORD API DefHookProc(short code, WORD wp, DWORD lp, DWORD FAR *next)
     (void)code; (void)wp; (void)lp; (void)next;
     return 0;
 }
-/* SetWindowsHookEx: angenommen (eigene Kennung, nicht 0 - Excel/Word
-   pruefen das Ergebnis), gerufen werden die Haken noch nicht */
-static WORD hk_next = 0x6000;
-DWORD API SetWindowsHookEx(short id, DWORD proc, WORD hinst, WORD task)
-{
-    (void)id; (void)proc; (void)hinst; (void)task;
-    return MAKELONG(++hk_next, 0x6000);
-}
-BOOL API UnhookWindowsHookEx(DWORD hk) { (void)hk; return 1; }
-DWORD API CallNextHookEx(DWORD hk, short code, WORD wp, DWORD lp)
-{
-    (void)hk; (void)code; (void)wp; (void)lp;
-    return 0;
-}
+/* SetWindowsHookEx, UnhookWindowsHookEx, CallNextHookEx: u16x.c */
 BOOL API CallMsgFilter(MSG FAR *m, short code) { (void)m; (void)code; return 0; }
 /* SendMessage wartet hier ohnehin auf die Antwort der Prozedur */
 void API ReplyMessage(DWORD r) { (void)r; }

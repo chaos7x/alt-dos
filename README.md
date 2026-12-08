@@ -533,6 +533,8 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   KEYBOARD/DISPLAY/MOUSE-Abfragen, MMSYSTEM-Rest (Joystick, AUX,
   PlaySound, DriverCallback, mmTask), Registry-Aufrufe von Windows 95
   (RegQueryValueEx & Co.), MapSL/MapLS, __0040H mit laufendem Takt
+- Win16: Access 2.0 (Setup, NWIND.MDB öffnen, Tabellen) – Haken WH_CBT/
+  WH_CALLWNDPROC (MFC 2.x), WM_SETREDRAW, GlobalAlloc in 32-Byte-Schritten
 - Win16-Registeraufrufe: keybd_event/mouse_event (Eingaben einspeisen),
   SwitchStackTo/SwitchStackBack, HandleParamError, NetBIOSCall
 - Win16-GDI: GetDCState/SetDCState, CreateDIBSection (DIB-Abschnitte bis

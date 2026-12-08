@@ -1078,3 +1078,113 @@ DWORD API MsgWaitForMultipleObjects(DWORD n, const DWORD FAR *h, BOOL all,
         Yield();
     }
 }
+
+/* ---- Haken (SetWindowsHookEx) ----------------------------------------
+   Gemerkt je Haken: Art, Prozedur, Task (0 = alle). Gerufen werden bisher
+   WH_CBT mit HCBT_CREATEWND aus CreateWindowEx vor WM_NCCREATE (Access
+   2.0) und WH_CALLWNDPROC bei jedem SendMessage (send_msg) - MFC 2.x
+   (Cue Cards von Access 2.0) haengt so neue Fenster an ihr CWnd-Objekt;
+   ohne den Aufruf fand AfxWndProc kein Objekt und lief ins Leere. Der
+   zuletzt angemeldete Haken kommt zuerst, CallNextHookEx ruft den
+   naechsten aelteren derselben Art. Die Kennung bleibt wie vorher
+   (Excel/Word pruefen sie nur auf 0). */
+#define NHK 16
+#define WH_CBT 5
+#define HCBT_CREATEWND 3
+#define WH_CALLWNDPROC 4
+static struct { short id; WORD task; DWORD proc; WORD h; } hk[NHK];
+static WORD hk_cwp;                     /* WH_CALLWNDPROC-Haken angemeldet */
+static WORD hk_seq = 0x6000;
+
+DWORD API SetWindowsHookEx(short id, DWORD proc, WORD hinst, WORD task)
+{
+    short i;
+    (void)hinst;
+    for (i = 0; i < NHK && hk[i].h; i++)
+        ;
+    if (i < NHK && proc) {
+        hk[i].id = id;
+        hk[i].task = task;
+        hk[i].proc = proc;
+        hk[i].h = ++hk_seq;
+        if (id == WH_CALLWNDPROC)
+            hk_cwp++;
+        return MAKELONG(hk[i].h, 0x6000);
+    }
+    return MAKELONG(++hk_seq, 0x6000);          /* voll: nur angenommen  */
+}
+
+BOOL API UnhookWindowsHookEx(DWORD hh)
+{
+    short i;
+    for (i = 0; i < NHK; i++)
+        if (hk[i].h && hk[i].h == LOWORD(hh)) {
+            if (hk[i].id == WH_CALLWNDPROC && hk_cwp)
+                hk_cwp--;
+            hk[i].h = 0;
+        }
+    return 1;
+}
+
+/* naechster Haken der Art id, der fuer die laufende Task gilt und aelter
+   ist als Kennung vor (0 = der juengste) -> Platz, -1 */
+static short hk_find(short id, WORD vor)
+{
+    short i, b = -1;
+    WORD t = (WORD)(cur_task + 1);
+    for (i = 0; i < NHK; i++)
+        if (hk[i].h && hk[i].id == id && (!hk[i].task || hk[i].task == t) &&
+            (!vor || hk[i].h < vor) && (b < 0 || hk[i].h > hk[b].h))
+            b = i;
+    return b;
+}
+
+static DWORD hk_call(short i, short code, WORD wp, DWORD lp)
+{
+    static WORD w[4];
+    WORD t = hk[i].task ? hk[i].task - 1 : (WORD)cur_task;
+    w[0] = (WORD)code; w[1] = wp; w[2] = HIWORD(lp); w[3] = LOWORD(lp);
+    return (DWORD)call16f((void FAR *)hk[i].proc,
+                          t < NWT && wt[t].used ? wt[t].hinst : 0, 4, w);
+}
+
+DWORD API CallNextHookEx(DWORD hh, short code, WORD wp, DWORD lp)
+{
+    short i, j;
+    for (i = 0; i < NHK; i++)
+        if (hk[i].h && hk[i].h == LOWORD(hh)) {
+            j = hk_find(hk[i].id, hk[i].h);
+            return j >= 0 ? hk_call(j, code, wp, lp) : 0;
+        }
+    return 0;
+}
+
+/* CreateWindowEx: HCBT_CREATEWND, lParam -> CBT_CREATEWND {lpcs,
+   hwndInsertAfter}. Nicht 0 = Fenster nicht anlegen */
+static struct { DWORD lpcs; WORD after; } cbt_cw;
+BOOL hook_cbt_create(HWND h, void FAR *cs)
+{
+    short i = hk_find(WH_CBT, 0);
+    if (i < 0)
+        return 0;
+    cbt_cw.lpcs = (DWORD)cs;
+    cbt_cw.after = 0;
+    return hk_call(i, HCBT_CREATEWND, h, (DWORD)(void FAR *)&cbt_cw) != 0;
+}
+
+/* SendMessage: WH_CALLWNDPROC mit CWPSTRUCT {lParam, wParam, message,
+   hwnd}; der Haken darf die Werte aendern */
+static struct { DWORD lp; WORD wp, msg, hwnd; } cwp;
+static BYTE cwp_in;
+void hook_cwp(HWND FAR *h, WORD FAR *m, WORD FAR *wp, DWORD FAR *lp)
+{
+    short i;
+    if (!hk_cwp || cwp_in || (i = hk_find(WH_CALLWNDPROC, 0)) < 0)
+        return;
+    cwp_in = 1;                         /* Haken sendet selbst: nicht nochmal */
+    cwp.lp = *lp; cwp.wp = *wp; cwp.msg = *m; cwp.hwnd = *h;
+    hk_call(i, 0, 1, (DWORD)(void FAR *)&cwp);
+    *lp = cwp.lp; *wp = cwp.wp; *m = cwp.msg; *h = cwp.hwnd;
+    cwp_in = 0;
+}
+

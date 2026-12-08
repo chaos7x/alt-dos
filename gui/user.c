@@ -1038,9 +1038,10 @@ void user_sent(int t) { process_sent(t); }
 
 long send_msg(HWND h, WORD m, WORD wp, DWORD lp)
 {
-    struct wnd *w = wptr(h);
+    struct wnd *w;
     int t = cur_task, o;
-    if (!w)
+    hook_cwp((HWND FAR *)&h, (WORD FAR *)&m, (WORD FAR *)&wp, (DWORD FAR *)&lp);
+    if ((w = wptr(h)) == 0)
         return 0;
     if (w->internal || task_win(w) == t)
         return call_proc(w, w->proc, h, m, wp, lp);
@@ -2472,6 +2473,12 @@ HWND API CreateWindowEx(DWORD ex, LPCSTR cname, LPCSTR title, DWORD style,
     cs.cy = cy; cs.cx = cx; cs.style = style;
     if (!(style & WS_CHILD)) { cs.x = x; cs.y = y; }
     cs.name = title; cs.cls = cname; cs.exstyle = ex;
+    if (hook_cbt_create(h, (void FAR *)&cs)) {  /* WH_CBT: abgelehnt     */
+        w->used = 0;
+        return 0;
+    }
+    if ((w = wptr(h)) == 0)
+        return 0;
     if (!send_msg(h, WM_NCCREATE, 0, (DWORD)(void FAR *)&cs) && !w->internal) {
         /* DefWindowProc liefert 1 - 0 heisst abbrechen */
     }
@@ -2540,6 +2547,7 @@ BOOL API ShowWindow(HWND h, short cmd)
     else if (cmd == 9 || (cmd == 1 && (w->style & (WS_MINIMIZE | WS_MAXIMIZE)) && was))
         wnd_state(w, 0);                        /* SW_RESTORE           */
     if (cmd == 0) {                             /* SW_HIDE              */
+        w->style &= ~WS_VISIBLE;                /* wie Windows          */
         if (was) {
             w->visible = 0; win_gen++;
             expose(&w->wr);
@@ -3250,6 +3258,7 @@ DWORD API SetBkColor(HDC h, DWORD c);
 DWORD API SetTextColor(HDC h, DWORD c);
 HGDIOBJ API GetStockObject(short i);
 WORD API WinExec(LPCSTR cmd, WORD show);
+static void vis_sync(struct wnd *w);
 LONG API DefWindowProc(HWND h, WORD m, WORD wp, DWORD lp)
 {
     struct wnd *w = wptr(h);
@@ -3258,6 +3267,15 @@ LONG API DefWindowProc(HWND h, WORD m, WORD wp, DWORD lp)
     switch (m) {
     case WM_NCCREATE:
         return 1;
+    case 0x000B:                                /* WM_SETREDRAW wie Windows: */
+        if (wp) {                               /* nur das Bit WS_VISIBLE -  */
+            w->style |= WS_VISIBLE;             /* Access 2.0 macht so Rahmen */
+            vis_sync(w);                        /* und Datenbankfenster nach  */
+        } else {                                /* dem Laden wieder sichtbar  */
+            w->style &= ~WS_VISIBLE;            /* (Bild bleibt stehen)       */
+            if (w->visible) { w->visible = 0; win_gen++; }
+        }
+        return 0;
     case 0x0011:                                /* WM_QUERYENDSESSION: wie Windows ja */
         return 1;
     case 0x0019:                                /* WM_CTLCOLOR: Farben + Pinsel */
@@ -3913,6 +3931,22 @@ WORD API GetWindowWord(HWND h, short i)
     if (i >= 0 && i <= WXN - 2) return (WORD)wx_get(w, i, 2);
     return 0;
 }
+/* WS_VISIBLE per SetWindowLong/SetWindowWord (Stil) wie Windows: nur
+   das Bit, ohne Nachrichten - Access 2.0 versteckt Rahmen und
+   Datenbankfenster mit SWP_HIDEWINDOW|SWP_NOREDRAW und macht sie so
+   wieder sichtbar; vorher blieben sie unsichtbar */
+static void vis_sync(struct wnd *w)
+{
+    BYTE v = (w->style & WS_VISIBLE) != 0;
+    if (v == w->visible)
+        return;
+    w->visible = v; win_gen++;
+    if (v) {
+        w->need_ncpaint = 1, w->ncsub = 0, pend_any = 1;
+        invalidate(w, 0, 1);
+    } else
+        expose(&w->wr);
+}
 WORD API SetWindowWord(HWND h, short i, WORD v)
 {
     struct wnd *w = wptr(h);
@@ -3928,6 +3962,7 @@ WORD API SetWindowWord(HWND h, short i, WORD v)
     if (w && (i == -16 || i == -14)) {
         o = i == -16 ? LOWORD(w->style) : HIWORD(w->style);
         w->style = i == -16 ? MAKELONG(v, HIWORD(w->style)) : MAKELONG(LOWORD(w->style), v);
+        vis_sync(w);
         return o;
     }
     if (w && (i == -20 || i == -18)) {
@@ -3961,7 +3996,7 @@ LONG API SetWindowLong(HWND h, short i, LONG v)
     LONG o;
     if (!w) return 0;
     if (i == -4) { o = (LONG)w->proc; w->proc = (WNDPROC)v; return o; }
-    if (i == -16) { o = w->style; w->style = v; return o; }
+    if (i == -16) { o = w->style; w->style = v; vis_sync(w); return o; }
     if (i == -20) { o = w->exstyle; w->exstyle = v; return o; }
     if (i == 4) {                               /* DWL_DLGPROC          */
         DWORD q = (DWORD)v;

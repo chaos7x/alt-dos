@@ -29,6 +29,15 @@ void __cdecl Throw(void);
 
 #include "exp_all.h"
 
+/* Name des eingebauten Moduls i (1..) - GetModuleFileName (k16x.c) */
+LPCSTR exp_modname(int i)
+{
+    short n;
+    for (n = 0; modtab[n].name; n++)
+        ;
+    return i >= 1 && i <= n ? modtab[i - 1].name : 0;
+}
+
 /* eingebautes Modul? (fuer LoadLibrary/GetModuleHandle) */
 int exp_builtin(LPCSTR mod)
 {

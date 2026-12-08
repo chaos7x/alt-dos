@@ -3236,8 +3236,13 @@ unlesbare FAT 1), der Rest war schon gelöst oder passte nicht.
   Danach: TOOLHELP NotifyRegister meldet NFY_STARTTASK/EXITTASK/
   DELMODULE (`th_notify`, thelp.c), TASKENTRY.hTaskParent stimmt
   (`th_set_parent`) – das Setup wartete darauf und läuft jetzt ganz
-  durch; CATCHBUF wie Windows. Offen: MSACCESS.EXE bricht nach dem
-  Hauptfenster in MSABC200 mit #GP ab (POP DS holt 030Bh).
+  durch; CATCHBUF wie Windows. Danach Access selbst: GlobalAlloc rundet
+  auf 32 Byte, Haken WH_CBT/WH_CALLWNDPROC werden gerufen (MFC 2.x),
+  GetModuleFileName für eingebaute Module = Systemverzeichnis, WS_VISIBLE
+  und WM_SETREDRAW wie Windows – Access öffnet NWIND.MDB und zeigt
+  Tabellen (QEMU 8 MB). Lehre: Daten-Haltepunkt über `-s` + gdb (`watch
+  *(unsigned short*)linear`) findet, wer einen Stapelwert schreibt, ohne
+  fremden Code zu zerlegen.
 
 - **MSCDEX in der DOS-Box** erledigt (17.11.2026, für 6.1 abgestimmt;
   in QEMU mit einer genisoimage-CD und einem Testprogramm geprüft – nur

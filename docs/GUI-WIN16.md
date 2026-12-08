@@ -2303,11 +2303,37 @@ Gefunden und behoben:
 - CATCHBUF wie Windows (nachgelesen in Wine thunk.c): SS an Stelle 8
   (vorher 7), SP minus 4 Worte. Programme lesen den Puffer selbst.
 
-Stand: Setup läuft ganz durch (Dateien, Gruppe, DAO, SYSTEM.MDA,
-Neustart). MSACCESS.EXE lädt, legt sein Hauptfenster an und bricht dann
-in MSABC200.DLL (Access Basic) mit #GP ab: ein `POP DS` holt den Wert
-030Bh statt eines Selektors – vermutlich ein Wert, den wir anders
-liefern als Windows; noch nicht gefunden (nächster Schritt).
+Danach Access selbst (08.12.2026, Nachfrage des Nutzers):
+
+- GlobalAlloc/GlobalReAlloc runden wie Windows auf 32 Byte (GlobalSize
+  lieferte genau die angeforderte Größe). Access Basic (MSABC200.DLL) brach
+  sonst nach dem Hauptfenster mit #GP ab (`POP DS` holte 030Bh – mit einem
+  Daten-Haltepunkt über den gdb-Anschluss von QEMU gefunden, ohne den Code
+  von Access anzusehen).
+- Haken (u16x.c): SetWindowsHookEx merkt Art, Prozedur und Task (16
+  Plätze), CallNextHookEx ruft den nächsten älteren. Gerufen werden WH_CBT
+  mit HCBT_CREATEWND (CreateWindowEx vor WM_NCCREATE, Access) und
+  WH_CALLWNDPROC bei jedem SendMessage (CWPSTRUCT, darf geändert werden) –
+  MFC 2.x (Cue Cards, CCARD200.EXE) hängt neue Fenster so an sein
+  CWnd-Objekt, ohne den Aufruf lud es den Selektor F000h. Vorher wurden
+  Haken nur angenommen.
+- GetModuleFileName für eingebaute Module (Griff 100h + n) liefert wie
+  Windows die Datei im Systemverzeichnis (KRNL386.EXE, USER.EXE, GDI.EXE,
+  sonst NAME.DLL) – vorher den Pfad der laufenden Task; Access las mit VER
+  die Version von MSACCESS.EXE statt COMMDLG.DLL und meldete „Veraltete
+  COMMDLG.DLL“.
+- WS_VISIBLE wie Windows: SW_HIDE löscht das Bit im Stil, SetWindowLong/
+  SetWindowWord auf den Stil gleichen die Sichtbarkeit an (`vis_sync`),
+  DefWindowProc WM_SETREDRAW setzt bzw. löscht nur das Bit. Access
+  versteckt beim Öffnen einer Datenbank Rahmen und Datenbankfenster mit
+  SWP_HIDEWINDOW|SWP_NOREDRAW und macht sie mit WM_SETREDRAW wieder
+  sichtbar – vorher blieb der Bildschirm leer.
+
+Stand: Setup läuft ganz durch; MSACCESS.EXE startet mit Willkommensbild,
+öffnet `D:\ACCESS\BEISPIEL\NWIND.MDB` (Datenbankfenster mit den Tabellen)
+und zeigt die Tabelle „Artikel“ als Datenblatt (77 Datensätze). Offen:
+Titel des Hauptfensters leer, Knöpfe im Willkommensbild ohne Text (die
+Cue Cards finden MSACCARD.DLL nicht), Laufwerksliste im Öffnen-Dialog leer.
 W16TEST prüft jetzt auch WinExec eines sofort endenden Programms und
 NFY_EXITTASK (91 OK). Geprüft QEMU 8 MB (Setup, W16TEST, Excel, Word,
 PowerPoint wie vorher).

@@ -564,6 +564,8 @@ short API GetModuleFileName(WORD hinst, LPSTR buf, short n)
     int m = mod_of_inst(hinst);
     if (m >= 0)
         ;
+    else if (hinst >= 0x100 && (m = mod_builtin_path(hinst, buf, n)) > 0)
+        return m;
     else if (cur_task >= 0)
         m = wt[cur_task].hmod - 1;
     else
@@ -738,6 +740,8 @@ WORD API GlobalAlloc(WORD flags, DWORD size)
             glogn("GlobalAlloc ueber 64 KB gescheitert, KB: ", (WORD)(size >> 10));
         return s;
     }
+    if (size && size <= 0xFFE0UL)               /* wie Windows: 32 Byte */
+        size = (size + 31) & ~31UL;
     s = seg_new(size ? (WORD)size : 1);          /* Kernel nullt immer */
     if (!s)
         glogn("GlobalAlloc gescheitert: ", (WORD)size);
@@ -758,6 +762,8 @@ WORD API GlobalReAlloc(WORD h, DWORD size, WORD flags)
     disc_set(h, !size && (flags & 0x02));       /* 0 + MOVEABLE: verwerfen */
     if (!size)
         size = 1;
+    else if (size <= 0xFFE0UL)
+        size = (size + 31) & ~31UL;
     if (FAPI_FAILED(fapi_call(FAPI_SEGCTL, SEG_REALLOC, h, (WORD)size))) {
         glogn("GlobalReAlloc gescheitert: ", (WORD)size);
         return 0;

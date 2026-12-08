@@ -775,3 +775,34 @@ void API UnMapLS(DWORD sp)
     if (HIWORD(sp))
         FreeSelector(HIWORD(sp));
 }
+
+/* GetModuleFileName fuer eingebaute Module (Griff 100h + Nummer): wie
+   Windows die Datei im Systemverzeichnis (KERNEL = KRNL386.EXE, USER/GDI
+   .EXE, sonst .DLL). Access 2.0 prueft so mit VER die Version von
+   COMMDLG.DLL - vorher kam der Pfad der laufenden Task (MSACCESS.EXE),
+   Access meldete "Veraltete COMMDLG.DLL". -> Laenge, 0 = kein solches */
+WORD API GetSystemDirectory(LPSTR buf, WORD n);
+short mod_builtin_path(WORD h, LPSTR buf, short n)
+{
+    LPCSTR nm;
+    static char p[80];
+    WORD l, exe;
+    if (h < 0x100 || !(nm = exp_modname(h - 0x100 + 1)) || n < 1)
+        return 0;
+    l = GetSystemDirectory(p, 64);
+    if (l && p[l - 1] != '\\')
+        p[l++] = '\\';
+    exe = !fstricmp(nm, "USER") || !fstricmp(nm, "GDI");
+    if (!fstricmp(nm, "KERNEL")) {
+        nm = "KRNL386";
+        exe = 1;
+    }
+    while (*nm && l < 75)
+        p[l++] = *nm++;
+    nm = exe ? ".EXE" : ".DLL";
+    while (*nm)
+        p[l++] = *nm++;
+    p[l] = 0;
+    fstrncpy(buf, p, n);
+    return fstrlen(buf);
+}

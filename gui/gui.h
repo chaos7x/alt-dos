@@ -145,6 +145,10 @@ void task_exit(int t, WORD code);
 void task_reap(int t);
 int  task_of_inst(WORD hinst);
 int  mod_of_inst(WORD hinst);
+BOOL hook_cbt_create(HWND h, void FAR *cs);  /* u16x.c: WH_CBT */
+void hook_cwp(HWND FAR *h, WORD FAR *m, WORD FAR *wp, DWORD FAR *lp);
+short mod_builtin_path(WORD h, LPSTR buf, short n);   /* k16x.c */
+LPCSTR exp_modname(int i);                   /* exports.c */
 void th_notify(WORD id, DWORD d);            /* TOOLHELP-Meldung (thelp.c) */
 void th_drop_task(int t);
 void th_drop_sel(WORD sel);
