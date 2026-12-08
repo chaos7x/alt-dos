@@ -855,6 +855,16 @@ LONG FAR PASCAL button_proc(HWND h, WORD m, WORD wp, DWORD lp)
                 mtxt(dc, l + 8, t, w->title, fg);
             }
             break;
+        case 0x0B: {                                        /* BS_OWNERDRAW: */
+            WORD di[13];                    /* das Elternfenster zeichnet   */
+            di[0] = 4; di[1] = w->id; di[2] = 0; di[3] = 1;     /* ODT_BUTTON, ODA_DRAWENTIRE */
+            di[4] = (dn ? 1 : 0) | (foc ? 0x10 : 0) | (w->enabled ? 0 : 4);
+            di[5] = h; di[6] = dc;
+            di[7] = 0; di[8] = 0; di[9] = r - l; di[10] = b - t;
+            di[11] = di[12] = 0;
+            send_msg(GetParent(h), 0x002B, w->id, (DWORD)(void FAR *)di);
+            break;
+        }
         default:                                            /* Druckknopf    */
             ui_bevel(dc, l, t, r, b, dn);
             if (BS_TYPE(w) == 1 || foc)

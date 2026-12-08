@@ -798,9 +798,9 @@ BYTE tt_facestyle(int i) { return i < fc_n ? FC(i)->style | (FC(i)->pitch << 4) 
 
 /* Ersatz wie Windows [FontSubstitutes]: fehlt die verlangte Familie,
    die aus WIN.INI [FontSubstitutes], sonst die freien Gegenstuecke mit
-   gleichen Massen (fonts/README.txt, X:\DOS\FONTS; nicht die Namen der
-   Rasterschriften Helv/Tms Rmn/MS Sans Serif/Courier - die bleiben bei
-   der eingebauten Schrift wie bisher) - ohne die Core Fonts
+   gleichen Massen (fonts/README.txt, X:\DOS\FONTS; die Namen der
+   Rasterschriften Helv/Tms Rmn/MS Sans Serif/Courier ueber ts_ras) -
+   ohne die Core Fonts
    fiel sonst jeder Text auf die eingebaute Rasterschrift zurueck. Paare
    Name\0Ersatz\0, Ende \0 (FAR: DGROUP ist voll) */
 static const char __far ts_tab[] =
@@ -810,6 +810,14 @@ static const char __far ts_tab[] =
     "Times New Roman\0AT Serif\0Times\0AT Serif\0"
     "Georgia\0AT Serif\0Book Antiqua\0AT Serif\0"
     "Courier New\0AT Mono\0Andale Mono\0AT Mono\0Lucida Console\0AT Mono\0";
+/* Rasterschriften von Windows (MS Sans Serif ...): nur wenn ihre .FON
+   fehlt, die TrueType-Familie wie beim Schriftzuordner von Windows -
+   vorher fiel Text in diesen Schriften auf die eingebaute 8x16-Schrift
+   zurueck (Access-Formulare: Beschriftungen abgeschnitten) */
+static const char __far ts_ras[] =
+    "MS Sans Serif\0Arial\0Helv\0Arial\0Small Fonts\0Arial\0"
+    "MS Serif\0Times New Roman\0Tms Rmn\0Times New Roman\0"
+    "Courier\0Courier New\0";
 static const char __far ts_sec[] = "FontSubstitutes", ts_ini[] = "WIN.INI";
 static char __far ts_buf[34];
 static const char __far *ts_skip(const char __far *t)
@@ -832,6 +840,16 @@ int tt_find(LPCSTR fam, BYTE style)
     for (t = ts_tab; *t; t = ts_skip(ts_skip(t)))
         if (!fstricmp(t, fam))
             return tt_find1(ts_skip(t), style);
+    for (t = ts_ras; *t; t = ts_skip(ts_skip(t)))
+        if (!fstricmp(t, fam)) {
+            const char __far *a = ts_skip(t), __far *u;
+            if ((i = tt_find1(a, style)) >= 0)
+                return i;
+            for (u = ts_tab; *u; u = ts_skip(ts_skip(u)))
+                if (!fstricmp(u, a))
+                    return tt_find1(ts_skip(u), style);
+            return -1;
+        }
     return -1;
 }
 

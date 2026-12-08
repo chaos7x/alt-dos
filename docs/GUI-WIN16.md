@@ -2433,3 +2433,15 @@ werden direkt in der Bitmap gelöscht (PatBlt rechnete in Twips).
 Offen: Word/Excel/PowerPoint, Druck auf echtes LPT in 86Box, Graustufen
 (heute Schwelle hell/dunkel), Stiftbreiten, INT 3Dh (FWAIT-Emulator)
 wird nur übergangen.
+
+### Access-Rest (08.12.2026, nach dem Drucken)
+
+- Rasterschriften (MS Sans Serif, Helv, Small Fonts, MS Serif, Tms Rmn,
+  Courier): fehlt ihre .FON, nimmt ttf.c `ts_ras` die TrueType-Familie
+  (Arial/Times New Roman/Courier New bzw. AT Sans/Serif/Mono) wie der
+  Schriftzuordner von Windows. Vorher fiel Text in diesen Schriften auf die
+  eingebaute 8×16-Schrift – die Beschriftungen in Access-Formularen waren
+  abgeschnitten. Ist die .FON installiert, bleibt die Rasterschrift.
+- Knöpfe mit BS_OWNERDRAW (0Bh) schicken WM_DRAWITEM (ODT_BUTTON) ans
+  Elternfenster (dlg.c) – die Cue Cards von Access zeichnen ihre großen
+  Knöpfe so; vorher leer.
