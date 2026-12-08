@@ -2450,3 +2450,10 @@ wird nur übergangen.
   Cue Cards kopieren 281×70 Punkte aus einer DC mit einem 16×13-Symbol –
   vorher wurde der Rest schwarz und verdeckte den Text. In QEMU geprüft:
   Willkommensbild mit allen Texten.
+- Abfragen laufen: „Artikel und Lieferanten“ als Datenblatt (77 Sätze)
+  und in der Entwurfsansicht (Feldlisten mit Beziehung, Raster mit Feld,
+  Tabelle, Sortierung, Anzeigen). Offen: die Titelleisten der Feldlisten
+  bleiben ohne Text – Access zeichnet sie selbst (Leiste 13 Punkte hoch,
+  nicht unsere Titelleiste), in der Spur kommt dafür kein Textaufruf an
+  (ExtTextOut mitgeschrieben: nur die Einträge der Listen). W16TEST danach
+  96 OK.
