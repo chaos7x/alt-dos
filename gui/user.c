@@ -688,6 +688,14 @@ static void nc_paint(struct wnd *w)
         menu_bar_paint(dc, w);
     sb_paint(dc, w);
     dc_release(dc);
+    /* Kindfenster mit Titelleiste und eigener Prozedur: danach wie Windows
+       WM_NCPAINT ans Programm - Access zeichnet so die kleinen Titel
+       seiner Feldlisten (sized Bit 1: liegt schon in der Schlange) */
+    if ((w->style & (WS_CHILD | WS_CAPTION)) == (WS_CHILD | WS_CAPTION) &&
+        !(w->sized & 2) && w->task >= 0 && !gui_code(SELOF((void FAR *)w->proc))) {
+        w->sized |= 2;
+        post_msg(HW(w - ww), 0x0085, 1, 0);
+    }
 }
 
 /* ---- Fensterverwaltung --------------------------------------------- */
@@ -2570,7 +2578,7 @@ BOOL API ShowWindow(HWND h, short cmd)
         if (!(w->style & WS_CHILD) && cmd != 4 && cmd != 7 && cmd != 8)
             activate(h);
         send_msg(h, WM_SHOWWINDOW, 1, 0);
-        if (!w->sized) {
+        if (!(w->sized & 1)) {
             w = wptr(h);
             if (!w)
                 return 0;
@@ -2697,7 +2705,7 @@ BOOL API SetWindowPos(HWND h, HWND after, short x, short y, short cx, short cy, 
         calc_client(w);                         /* (Leisten per SetWindowLong, PROGMAN) */
         w->need_ncpaint = 1, w->ncsub = 0, pend_any = 1;
         invalidate(w, 0, 1);
-        if (w->sized && (ow != w->cr.right - w->cr.left || oh != w->cr.bottom - w->cr.top))
+        if ((w->sized & 1) && (ow != w->cr.right - w->cr.left || oh != w->cr.bottom - w->cr.top))
             send_msg(h, WM_SIZE, 0, MAKELONG(w->cr.right - w->cr.left, w->cr.bottom - w->cr.top));
     }
     if (f & 0x40) ShowWindow(h, 5);             /* SWP_SHOWWINDOW       */
@@ -3354,6 +3362,8 @@ LONG API DefWindowProc(HWND h, WORD m, WORD wp, DWORD lp)
         EndPaint(h, &ps);
         return 0;
     }
+    case 0x0085:                            /* WM_NCPAINT: Rahmen steht schon */
+        return 0;
     case WM_SETTEXT:
         w_settext(w, (LPCSTR)lp);
         w->need_ncpaint = 1, w->ncsub = 0, pend_any = 1;
@@ -3458,6 +3468,8 @@ LONG API DispatchMessage(const MSG FAR *m)
         w = wptr(m->hwnd);
         return call16((void FAR *)m->lParam, w ? w->hinst : wt[cur_task].hinst, 5, pq_words);
     }
+    if (m->message == 0x0085 && (w = wptr(m->hwnd)) != 0)
+        w->sized &= ~2;                     /* WM_NCPAINT ausgeliefert   */
     if (w16_trace == 2) { glogn("DM ", m->hwnd); glogn(" m ", m->message); }
     w = wptr(m->hwnd);
     if (!w)
@@ -3824,7 +3836,7 @@ void sb_show(HWND h, WORD bar, int on)
     calc_client(w);
     w->need_ncpaint = 1, w->ncsub = 0, pend_any = 1;
     invalidate(w, 0, 1);
-    if (w->sized)
+    if (w->sized & 1)
         send_msg(h, WM_SIZE, 0, MAKELONG(w->cr.right - w->cr.left, w->cr.bottom - w->cr.top));
 }
 /* wie Windows: Bereich leer (lo = hi) blendet die Leiste aus, sonst ein */

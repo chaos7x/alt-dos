@@ -2452,8 +2452,11 @@ wird nur übergangen.
   Willkommensbild mit allen Texten.
 - Abfragen laufen: „Artikel und Lieferanten“ als Datenblatt (77 Sätze)
   und in der Entwurfsansicht (Feldlisten mit Beziehung, Raster mit Feld,
-  Tabelle, Sortierung, Anzeigen). Offen: die Titelleisten der Feldlisten
-  bleiben ohne Text – Access zeichnet sie selbst (Leiste 13 Punkte hoch,
-  nicht unsere Titelleiste), in der Spur kommt dafür kein Textaufruf an
-  (ExtTextOut mitgeschrieben: nur die Einträge der Listen). W16TEST danach
-  96 OK.
+  Tabelle, Sortierung, Anzeigen). Die Feldlisten (Klasse `OEcl`, Kind mit
+  WS_CAPTION, eigenes WM_NCCALCSIZE) zeichnen ihren kleinen Titel in
+  WM_NCPAINT selbst – das bekamen Programmfenster bei uns nie. Jetzt legt
+  nc_paint (user.c) Kindfenstern mit Titelleiste und Programmprozedur nach
+  dem eigenen Rahmen WM_NCPAINT in die Schlange (Merker `sized` Bit 1, in
+  DispatchMessage gelöscht; DefWindowProc tut dabei nichts mehr). Unter dem
+  kleineren Titel von Access bleiben ein, zwei Punktzeilen unseres Titels
+  stehen. W16TEST danach 96 OK.
