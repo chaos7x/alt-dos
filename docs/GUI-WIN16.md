@@ -2314,9 +2314,16 @@ USER- oder KERNEL-Funktion gibt im Zeitraum einen Fehler zurück (volle Spur
 mit F11); GetFreeSystemResources liefert 80 %. Eine vorhandene Präsentation
 (ASSIST\ALLGEM.PPT) öffnet in der Gliederungsansicht ohne Meldung – sie hängt
 an der leeren neuen Präsentation (nach „Neue Folie“ in ALLGEM.PPT kommt sie
-nicht, ebenso wenig bei STANDARD.PPT in 50 % und 33 %). Weiter offen:
-waagerechte Linien unter den Zeilen der Gliederung nach
-Enter; ExcludeUpdateRgn tut nichts (gibt nur SIMPLEREGION zurück).
+nicht, ebenso wenig bei STANDARD.PPT in 50 % und 33 %). Die waagerechten Linien unter
+den Zeilen der Gliederung nach Enter treten seit den GDI-Fehlerbehebungen
+(RectVisible, Rectangle) nicht mehr auf (geprüft 08.12.2026: ALLGEM.PPT,
+neue Folien in der Gliederung getippt). Weiter offen: ExcludeUpdateRgn tut
+nichts (gibt nur SIMPLEREGION zurück). Zur Ressourcen-Meldung zusätzlich
+geprüft (Vollspur nur um das Anlegen der leeren Präsentation): BeginPaint,
+GetDC, SetProp, SetTimer, Bitmaps, Pinsel, Schriften und Regionen liefern
+gültige Werte; der Meldungstext (LoadString, 151 Zeichen) wird erst später
+im Leerlauf geladen – PowerPoint merkt sich den Fehler offenbar beim
+Zeichnen.
 
 Ursprünglicher Befund: PowerPoint unterklasst die
 Steuerelemente seiner Dialoge für einen 3D-Look (Eigenschaften über
