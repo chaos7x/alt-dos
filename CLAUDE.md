@@ -554,7 +554,16 @@ Was erledigt ist, steht mit Prüfung in den Dokumenten unter `docs/`
   Leitlinien und Ideen in `docs/LEITLINIEN.md`.
 - **7.0**: 32-Bit-Kernel, UEFI, Win32, `klock` ganz weg
   (`docs/BUILD-32.md`, `docs/LEITLINIEN.md`).
-- **5.x**: Rückport von GUI/IPC nicht entschieden; EXEC_REPLACE fehlt.
+- **5.x nicht vergessen** (Wunsch des Nutzers, 08.12.2026): 5.6 hat GUI,
+  IPC und NE-Lader schon (Rückport aus 6.5). Sobald die GUI auf `main`
+  fertig ist, folgt der nächste Rückport nach `5.x`: Zeichenschicht 6.6
+  (auf dem 286 ohne I/O-Bitmap: IOPL 3 vorn im TSS der GUI), die
+  Win16-API seit fa0d81a, die Office-Lücken, soweit sie ohne große LDT
+  gehen, dazu EXEC_REPLACE. Merkliste in der CLAUDE.md von `5.x`
+  („Beim nächsten Rückport mitnehmen“) – dort nachtragen, was auf `main`
+  dazukommt. Code in `gui/` bleibt deshalb 286-Code (`-2`, auch
+  `GXFLAGS`); Commits für GUI und Kernel getrennt halten, damit sie sich
+  einzeln übernehmen lassen.
 
 Was zu einer späteren Version gehört, nicht vorziehen, sondern nachfragen.
 
