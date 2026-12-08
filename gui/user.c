@@ -405,6 +405,8 @@ static HBITMAP sys_bitmap2(WORD id)
     else if (id == OBM_CHECKBOXES) w = 4 * 13, h = 3 * 13;
     else if (id == OBM_MNARROW) w = 7, h = 11;
     else if (id == OBM_COMBO) w = 9, h = 6;
+    else if (id == 32758) w = h = 5;            /* OBM_BTNCORNERS        */
+    else if (id == 32761 || id == 32766) w = h = SBW;   /* OBM_BTSIZE/SIZE */
     else return 0;
     b = CreateBitmap(w, h, 1, 4, 0);
     dc = CreateCompatibleDC(0);
@@ -413,7 +415,7 @@ static HBITMAP sys_bitmap2(WORD id)
         return b;
     }
     o = SelectObject(dc, b);
-    dc_rawfill(dc, 0, 0, w, h, id == OBM_CHECKBOXES || id == OBM_CHECK ? 15 : sc(C_BTN));
+    dc_rawfill(dc, 0, 0, w, h, id == OBM_CHECKBOXES || id == OBM_CHECK || id == 32758 ? 15 : sc(C_BTN));
     if (cap) {
         int dn = id <= 32746, t = (id - 32744) % 3;     /* 0 RESTORE 1 ZOOM 2 REDUCE */
         short d = dn ? 1 : 0;
@@ -445,6 +447,18 @@ static HBITMAP sys_bitmap2(WORD id)
         for (y = 0; y < 3; y++)
             for (x = 0; x < 4; x++)
                 cbox(dc, x * 13, y * 13, y, (x & 1) | ((x & 2) ? 2 : 0));
+    } else if (id == 32758) {           /* Ecken: schwarz = ausserhalb  */
+        dc_rawfill(dc, 0, 0, 2, 1, 0); dc_rawfill(dc, 0, 1, 1, 2, 0);
+        dc_rawfill(dc, 3, 0, 5, 1, 0); dc_rawfill(dc, 4, 1, 5, 2, 0);
+        dc_rawfill(dc, 0, 4, 2, 5, 0); dc_rawfill(dc, 0, 3, 1, 4, 0);
+        dc_rawfill(dc, 3, 4, 5, 5, 0); dc_rawfill(dc, 4, 3, 5, 4, 0);
+    } else if (id == 32761 || id == 32766) {    /* Groessenfeld: Schraegen */
+        for (k = 3; k < SBW; k += 4)
+            for (x = k; x < SBW; x++) {
+                dc_rawfill(dc, x, SBW - 1 - (x - k), x + 1, SBW - (x - k), sc(C_SHADOW));
+                if (x + 1 < SBW)
+                    dc_rawfill(dc, x + 1, SBW - 1 - (x - k), x + 2, SBW - (x - k), 15);
+            }
     } else if (id == OBM_MNARROW) {
         for (k = 0; k < 4; k++)
             dc_rawfill(dc, 2 + k, 2 + k, 3 + k, 9 - k, 0);
@@ -462,6 +476,10 @@ HBITMAP sys_bitmap(WORD id)
     HDC dc;
     HBITMAP b, o;
     int down = 0, dir;
+    /* alte Namen (Windows 2.x/3.0): OBM_OLD_* wie die neuen */
+    if (id == 32767) id = OBM_CLOSE;
+    else if (id >= 32762 && id <= 32765) id -= 12;      /* Pfeile        */
+    else if (id >= 32755 && id <= 32757) id -= 8;       /* REDUCE..      */
     if (id >= 32750 && id <= 32753) dir = dirs[id - 32750];
     else if (id >= 32740 && id <= 32743) dir = dirs[id - 32740], down = 1;
     else if (id >= 32734 && id <= 32737) dir = dirs[id - 32734];

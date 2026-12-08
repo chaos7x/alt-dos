@@ -3228,6 +3228,12 @@ unlesbare FAT 1), der Rest war schon gelöst oder passte nicht.
   Verwirklichen, Textmaße logisch (`font_tt_`, `LSX`/`DSX`). PowerPoint
   zeigt die leere Präsentation mit Platzhaltertexten; die Meldung
   „Unzureichende Systemressourcen“ davor bleibt offen.
+  Access 2.0 (08.12.2026, Wunsch des Nutzers; `docs/GUI-WIN16.md`
+  „Access 2.0“): Systembitmaps OBM_BTNCORNERS/BTSIZE/SIZE, Bitmap-
+  Ressourcen über 64 KB (`big_bitmap`), INT 21h 1Fh/32h/5E00h/68h,
+  GetProcAddress mit Namenstabellen über 16 KB, GetTempFileName zählt
+  bei offener Datei weiter. Setup kommt bis SYSTEM.MDA (WRKGADM endet),
+  wartet danach aber weiter – offen. WHOIS auf Diskette 4 (Diskette 3 voll).
 
 - **MSCDEX in der DOS-Box** erledigt (17.11.2026, für 6.1 abgestimmt;
   in QEMU mit einer genisoimage-CD und einem Testprogramm geprüft – nur

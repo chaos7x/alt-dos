@@ -2262,3 +2262,33 @@ kommen bei SetTextColor/SetBkColor Zeiger statt Farben an (z. B. C690:06EF,
 GetWindowLong. Folge: Schaltflächen der Symbolleisten und die Knöpfe im
 Tipps-Dialog fehlen, Flächen sind blaugrün, Rahmen rot. Vermutlich erwartet
 der 3D-Code bei WM_CTLCOLOR mehr als nur den Pinsel in AX.
+
+## Access 2.0 (08.12.2026, Wunsch des Nutzers)
+
+Access 2.0 liegt auf derselben Office-CD (`ACCESS\DISK1`..`DISK9`; nur zum
+Testen, nicht im Repository). Ziel: Laufwerk D: (200 MB, C: ist zu klein).
+Gefunden und behoben:
+
+- Systembitmaps: `OBM_BTNCORNERS` (32758), `OBM_BTSIZE`/`OBM_SIZE`
+  (32761/32766) und die alten Nummern 32755–32767 (auf die neuen
+  umgelegt) – ohne sie meldete MSACCESS.EXE „Nicht genügend Speicher“.
+- Bitmap-Ressourcen über 64 KB (Startbild in MSAIN200.DLL, 82 KB):
+  `big_bitmap` (gdi.c) liest sie in Streifen bis F000h Byte über
+  `w16_res_read` (w16ldr.c), `dib_rows` füllt zeilenweise.
+- INT 21h 1Fh/32h (DPB, Jet fragt Sektor- und Clustergröße), 5E00h
+  (Rechnername – wie MS-DOS ohne Netz CH = 0) und 68h/6Ah (Datei
+  festschreiben – Jet nach jedem Schreiben; ohne sie brach der
+  Arbeitsgruppen-Administrator beim Anlegen von SYSTEM.MDA ab).
+- GetProcAddress über Namen: die residente Namenstabelle von DAO2016.DLL
+  ist über 16 KB groß (640 C++-Namen) – `ord_byname` übersprang Tabellen ab
+  4000h, `DllRegisterServer` (Setup-Schritt „RegisterOCX“) fehlte.
+- GetTempFileName: Jet holt zwei Namen in derselben Zeiteinheit, der erste
+  ist noch offen – unser Anlegen scheiterte, der Name kam trotzdem zurück
+  (Jet-Fehler −1906). Jetzt wird weitergezählt, bis das Anlegen klappt.
+
+Stand: Setup kopiert, legt die Gruppe an, registriert DAO, WRKGADM.EXE
+legt `D:\ACCESS\SYSTEM.MDA` an und endet (Task-Ende 0). Danach wartet das
+Setup aber weiter mit der Sanduhr (Ende von WRKGADM wird nicht erkannt –
+nächster Schritt). Geprüft QEMU 8 MB; W16TEST 89 OK.
+Testumgebung /tmp/claude-0/o43: `acgo.sh` (Setup), WRKGADM allein mit
+`qp.sh 'GUI D:\ACCESS\WRKGADM.EXE /ove'` auf Kopien von ta.img/acd.img.

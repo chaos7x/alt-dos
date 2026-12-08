@@ -985,6 +985,23 @@ WORD w16_res_load(int m, DWORD id)
     return sel;
 }
 
+/* Teil einer Ressource (ab off, n Byte) nach sel:0 - fuer Ressourcen ueber
+   64 KB, die w16_res_load nicht am Stueck laedt (Startbild von Access 2.0:
+   Bitmap 520x317 mit 16 Farben, 82 KB). 0 = gelesen */
+int w16_res_read(DWORD id, DWORD off, WORD sel, WORD n)
+{
+    int m = HIWORD(id) - 1, bad;
+    if (m < 0 || m >= NMOD || !wm[m].used || off + n > w16_res_size(id))
+        return 1;
+    fstrncpy(lpath, wm[m].path, sizeof(lpath));
+    lh = DosOpen(lpath);
+    if (FAPI_FAILED(lh))
+        return 1;
+    bad = lseek(w16_res_pos(id) + off) || lread_sel(sel, 0, n);
+    DosClose(lh);
+    return bad;
+}
+
 /* geladenes Modul nach Namen (DLL-Importe, LoadLibrary) -> 0.. oder -1 */
 int w16_byname(LPCSTR name)
 {
@@ -1007,7 +1024,8 @@ void FAR *w16_entry(int m, WORD ord)
 
 /* Ordinalzahl zu einem exportierten Namen: residente Namen, dann die
    nicht residenten - beide liest es neu aus der Datei (die Kopftabellen
-   gibt w16_load nach dem Laden frei). 0 = nicht gefunden */
+   gibt w16_load nach dem Laden frei; DAO2016.DLL hat ueber 16 KB
+   residente Namen). 0 = nicht gefunden */
 static WORD nm_scan(WORD sel, WORD len, LPCSTR name)
 {
     BYTE FAR *t = MKFP(sel, 0);
@@ -1059,13 +1077,13 @@ static WORD ord_byname(int m, LPCSTR name)
     if (lseek(base) || lread_near(nh, 64))
         goto out;
     len = W(nh + 0x28) - W(nh + 0x26);          /* residente Namen      */
-    if (len && len < 0x4000 && (sel = seg_new(len)) != 0) {
+    if (len && len < 0xFFF0u && (sel = seg_new(len)) != 0) {
         if (!lseek(base + W(nh + 0x26)) && !lread_sel(sel, 0, len))
             ord = nm_scan(sel, len, name);
         seg_del(sel);
     }
     len = W(nh + 0x20);                         /* nicht residente      */
-    if (!ord && len && len < 0x8000u && (sel = seg_new(len)) != 0) {
+    if (!ord && len && len < 0xFFF0u && (sel = seg_new(len)) != 0) {
         if (!lseek(*(DWORD *)(nh + 0x2C)) && !lread_sel(sel, 0, len))
             ord = nm_scan(sel, len, name);
         seg_del(sel);

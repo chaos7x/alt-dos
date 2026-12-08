@@ -4451,12 +4451,22 @@ static WORD dib_unrle(const BYTE FAR *src, WORD w, WORD h, WORD bpp, WORD lp)
 
 /* DIB-Bits in eine vorhandene Bitmap gleicher Groesse (td: Zeilen oben
    zuerst, DIB mit negativer Hoehe) */
+/* DIB-Zeilen r0..r0+nr-1 (Reihenfolge der Datei) aus bits in die Bitmap;
+   dib_fill = alle. Streifen fuer Bitmaps ueber 64 KB (LoadBitmap) */
+static void dib_rows(struct bmp *b, WORD w, WORD h, WORD bpp, const BYTE FAR *map,
+                     const BYTE FAR *bits, BYTE td, WORD r0, WORD nr);
 static void dib_fill(struct bmp *b, WORD w, WORD h, WORD bpp, const BYTE FAR *map,
                      const BYTE FAR *bits, BYTE td)
 {
-    WORD lp = (WORD)((((DWORD)w * bpp + 31) >> 5) << 2), x, y, p;
-    for (y = 0; y < h; y++) {
-        const BYTE FAR *row = bits + (DWORD)(td ? y : h - 1 - y) * lp;
+    dib_rows(b, w, h, bpp, map, bits, td, 0, h);
+}
+static void dib_rows(struct bmp *b, WORD w, WORD h, WORD bpp, const BYTE FAR *map,
+                     const BYTE FAR *bits, BYTE td, WORD r0, WORD nr)
+{
+    WORD lp = (WORD)((((DWORD)w * bpp + 31) >> 5) << 2), x, y, p, r;
+    for (r = r0; r < r0 + nr && r < h; r++) {
+        const BYTE FAR *row = bits + (DWORD)(r - r0) * lp;
+        y = td ? r : h - 1 - r;
         for (x = 0; x < w; x++) {
             BYTE c;
             if (bpp == 1) c = map[(row[x >> 3] >> (7 - (x & 7))) & 1];
@@ -4550,6 +4560,39 @@ static BYTE dib_bw(const BYTE FAR *bi)
 
 /* LoadBitmap: DIB-Ressource (RT_BITMAP) 1/4/8/24 Bit -> Bitmap; 1 Bit mit
    Schwarz/Weiss bleibt einfarbig, sonst Farben des Bildschirms */
+/* Bitmap-Ressource ueber 64 KB: Kopf und Farbtabelle, dann die Zeilen in
+   Streifen unter 60 KB direkt aus der Datei (ungepackt) */
+static HBITMAP big_bitmap(DWORD r)
+{
+    static BYTE __far map[256];
+    DWORD sz = w16_res_size(r), boff;
+    WORD hs, bs, w, h, bpp, lp, nr, r0;
+    HBITMAP o = 0;
+    struct bmp *b;
+    hs = seg_new(1064);
+    if (!hs)
+        return 0;
+    if (!w16_res_read(r, 0, hs, sz < 1064 ? (WORD)sz : 1064)) {
+        boff = OFFOF(gdi_dibhdr(MKFP(hs, 0), &w, &h, &bpp, map));
+        lp = (WORD)((((DWORD)w * bpp + 31) >> 5) << 2);
+        nr = lp ? (WORD)(0xF000u / lp) : 0;
+        if (dib_rle || !nr || !(bs = seg_new(nr * lp)))
+            dib_rle = 0;
+        else {
+            o = bm_new(w, h, (BYTE)(bpp == 1 && dib_bw(MKFP(hs, 0)) ? 1 : NPC));
+            b = bptr(o);
+            for (r0 = 0; b && r0 < h; r0 += nr) {
+                WORD k = h - r0 < nr ? h - r0 : nr;
+                if (w16_res_read(r, boff + (DWORD)r0 * lp, bs, k * lp))
+                    break;
+                dib_rows(b, w, h, bpp, map, MKFP(bs, 0), 0, r0, k);
+            }
+            seg_del(bs);
+        }
+    }
+    seg_del(hs);
+    return o;
+}
 HBITMAP API LoadBitmap(WORD hinst, LPCSTR name)
 {
     int m = mod_of_inst(hinst);
@@ -4567,6 +4610,8 @@ HBITMAP API LoadBitmap(WORD hinst, LPCSTR name)
         return 0;
     }
     r = w16_res_find(m, MKFP(0, 2), name);
+    if (r && w16_res_size(r) > 0xFFF0u)
+        return big_bitmap(r);
     if (!r || !(sel = w16_res_load(m, r)))
         return 0;
     bits = gdi_dibhdr(MKFP(sel, 0), &w, &h, &bpp, map);

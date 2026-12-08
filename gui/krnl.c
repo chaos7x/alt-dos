@@ -1430,6 +1430,9 @@ void dos_int(void FAR *rv)
         fmemcpy(r, (void FAR *)&sv[t], sizeof(sv[0]));
     }
 }
+/* INT 21h 1Fh/32h/36h: gemeinsame Puffer (DGROUP voll) */
+static unsigned long fr;
+static struct fapi_fsinfo fi;
 
 static void dos_int1(void FAR *rv)
 {
@@ -1647,6 +1650,17 @@ static void dos_int1(void FAR *rv)
         else ok(r);
         return;
     }
+    case 0x68: case 0x6A:                       /* Datei festschreiben:    */
+        if (r->bx >= NFH) { err(r, 6); return; }/* Jet (Access 2.0) nach   */
+        ok(r);                                  /* jedem Schreiben; der    */
+        return;                                 /* Kernel schreibt durch   */
+    case 0x5E:                                  /* 5E00h Rechnername: wie  */
+        if ((r->ax & 0xFF) == 0) {              /* MS-DOS ohne Netz - CH 0 */
+            r->cx &= 0x00FF;                    /* = kein Name (Jet fragt  */
+            ok(r);                              /* fuer die .LDB-Datei)    */
+        } else
+            err(r, 1);
+        return;
     case 0x57:                                  /* Datum/Zeit ueber Handle */
         if (!hp_sel || r->bx >= NFH || !HP(r->bx)[0]) { err(r, 6); return; }
         if ((r->ax & 0xFF) == 0) {
@@ -1693,7 +1707,6 @@ static void dos_int1(void FAR *rv)
         find(r, ah == 0x4E);
         return;
     case 0x36: {
-        static unsigned long fr;
         WORD drv = (r->dx & 0xFF) ? (r->dx & 0xFF) - 1 : DosQCurDisk();
         if (FAPI_FAILED(x = DosFreeSpace(drv, &fr))) {
             r->ax = 0xFFFF;
@@ -1706,7 +1719,6 @@ static void dos_int1(void FAR *rv)
         r->bx = fr > 0xFFFE ? 0xFFFE : (WORD)fr;
         r->dx = 0xFFFE;
         {                                       /* Gesamtgroesse         */
-            static struct fapi_fsinfo fi;
             if (!FAPI_FAILED(DosQFSInfo(drv, &fi))
                 && fi.bsize) {
                 DWORD t = fi.sectors >> 6;      /* 512-Byte-Sektoren     */
@@ -1738,6 +1750,36 @@ static void dos_int1(void FAR *rv)
             d[8 + i] = c;
         }
         d[8 + 11] = 8;                          /* Attribut im Eintrag   */
+        r->ax &= 0xFF00;
+        return;
+    }
+    case 0x1F: case 0x32: {                     /* DPB: Jet (Access 2.0) */
+        static BYTE __far dpb[33];              /* fragt Sektorgroesse und */
+        WORD drv = ah == 0x1F || !(r->dx & 0xFF) ? DosQCurDisk() : (r->dx & 0xFF) - 1;
+        WORD tot = 0xFFFE;                      /* Cluster ab */
+        if (FAPI_FAILED(DosFreeSpace(drv, &fr))) {
+            r->ax |= 0xFF;
+            return;
+        }
+        if (!FAPI_FAILED(DosQFSInfo(drv, &fi)) && fi.bsize)
+            tot = (fi.sectors >> 6) > 0xFFFE ? 0xFFFE : (WORD)(fi.sectors >> 6);
+        fmemset(dpb, 0, sizeof(dpb));
+        dpb[0] = (BYTE)drv; dpb[1] = (BYTE)drv;
+        *(WORD FAR *)(dpb + 2) = 512;           /* Bytes je Sektor       */
+        dpb[4] = 63; dpb[5] = 6;                /* 64 Sektoren je Cluster */
+        *(WORD FAR *)(dpb + 6) = 1;
+        dpb[8] = 2;
+        *(WORD FAR *)(dpb + 9) = 512;
+        *(WORD FAR *)(dpb + 0x0B) = 64;
+        *(WORD FAR *)(dpb + 0x0D) = tot + 1;    /* hoechster Cluster + 1 */
+        *(WORD FAR *)(dpb + 0x0F) = 32;
+        *(WORD FAR *)(dpb + 0x11) = 32;
+        dpb[0x17] = 0xF8;
+        *(WORD FAR *)(dpb + 0x19) = 0xFFFF; *(WORD FAR *)(dpb + 0x1B) = 0xFFFF;
+        fr >>= 15;
+        *(WORD FAR *)(dpb + 0x1F) = fr > 0xFFFE ? 0xFFFE : (WORD)fr;
+        r->ds = SELOF((void FAR *)dpb);
+        r->bx = OFFOF((void FAR *)dpb);
         r->ax &= 0xFF00;
         return;
     }
@@ -2184,9 +2226,10 @@ WORD API GetTempFileName(BYTE drv, LPCSTR pre, WORD uniq, LPSTR buf)
             _lclose(h);
             continue;                           /* gibt es schon         */
         }
-        h = _lcreat(buf, 0);
-        if (h != 0xFFFF)
-            _lclose(h);
+        h = _lcreat(buf, 0);                    /* scheitert auch, wenn  */
+        if (h == 0xFFFF)                        /* die Datei offen ist   */
+            continue;                           /* (Jet: zwei in einem   */
+        _lclose(h);                             /* Takt) - weiterzaehlen */
         return u;
     }
     return 0;

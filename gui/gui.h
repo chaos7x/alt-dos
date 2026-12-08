@@ -182,6 +182,7 @@ void  w16_free(int m);
 DWORD w16_res_find(int m, LPCSTR type, LPCSTR name);  /* Lage<<?: s.u. */
 WORD  w16_res_load(int m, DWORD id);             /* -> Selektor */
 DWORD w16_res_size(DWORD id);
+int   w16_res_read(DWORD id, DWORD off, WORD sel, WORD n);  /* Teil -> sel:0 */
 DWORD w16_res_pos(DWORD id);
 void  w16_missing(void);
 int   w16_byname(LPCSTR name);                    /* geladenes Modul -> 0.. */
