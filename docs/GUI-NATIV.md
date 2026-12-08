@@ -931,6 +931,13 @@ HALFTONE, Systemsteuerung mit Anzeige), Gegenprobe High Color, 256 Farben
 (PALANIM) und 16 Farben (W16TEST 0 Fehler); 86Box 386DX/40 mit GD5434
 (VESA über das Fenster) 640×480×32 mit DOGGIE.
 
+Grenze (vorgemerkt, Nutzer 08.12.2026: „später, ist noch nicht nötig“):
+der Kernel blendet höchstens 880 Seiten = 3,4 MB Bildspeicher ein
+(kernel/paging.c `WIN_LFB` – eine Fenster-Seitentabelle bei PDE 1023,
+davon 128 Seiten Fenster und 16 MMIO). 1280×1024×32 (5 MB) fällt deshalb
+auf High Color zurück. Abhilfe später: eigene Seitentabelle(n) nur für
+den Bildspeicher (z. B. PDE 1022), Prüfung QEMU + 86Box P3B-F.
+
 ## Programme starten: nur NE an den Win16-Lader (05.12.2026)
 
 Beim Start der DOS-Box aus „Programme“ stand „Laden abgebrochen:
