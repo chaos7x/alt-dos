@@ -2415,6 +2415,10 @@ Stand Stufe 1 (`gui/print.c`, Modell large wie k16x.c):
   den Berichtsteilen in seine Metadateien und liest sie zum Platzieren
   wieder – ohne lagen alle Zeilen der Vorschau übereinander am Seitenkopf.
   Die Berichtsvorschau von Access stimmt damit (QEMU).
+- PeekMessage ohne Nachricht meldete TRUE, wenn im Puffer des Programms
+  noch ein altes WM_QUIT stand – Access hing beim Drucken in seiner
+  PeekMessage-Schleife (gefunden mit F11-Spur im Hänger). Puffer wird
+  jetzt vorher gelöscht.
 - Druckdialog: „Von/Bis“ mit FFFFh bleibt leer, das Füllen beim Einrichten
   wählt nicht mehr „Seiten“ (EN_CHANGE nur mit Fokus im Feld).
 

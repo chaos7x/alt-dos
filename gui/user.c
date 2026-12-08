@@ -3408,6 +3408,9 @@ BOOL API PeekMessage(MSG FAR *m, HWND h, WORD lo, WORD hi, WORD rem)
 {
     BOOL r;
     gdi_dsflush();
+    m->message = 0;             /* sonst galt ein altes WM_QUIT im Puffer des
+                                   Programms bei jedem leeren Aufruf erneut
+                                   (Access druckte dann nie weiter) */
     r = user_get_msg(m, h, lo, hi, rem & 1, 0);
     if (!r && w16_trace && tr_pos && (tr_ring[(tr_pos - 1) & 127] & 0x7FFF) == TR_ID(2, 0x6D))
         tr_pos--;               /* Spur: Leerlauf ohne Nachricht weglassen */
