@@ -2286,9 +2286,30 @@ Gefunden und behoben:
   ist noch offen – unser Anlegen scheiterte, der Name kam trotzdem zurück
   (Jet-Fehler −1906). Jetzt wird weitergezählt, bis das Anlegen klappt.
 
-Stand: Setup kopiert, legt die Gruppe an, registriert DAO, WRKGADM.EXE
-legt `D:\ACCESS\SYSTEM.MDA` an und endet (Task-Ende 0). Danach wartet das
-Setup aber weiter mit der Sanduhr (Ende von WRKGADM wird nicht erkannt –
-nächster Schritt). Geprüft QEMU 8 MB; W16TEST 89 OK.
+- Setup wartete nach WRKGADM ewig (Sanduhr): msacahbb.dll
+  (`SyncEXECalloutCAH`) meldet sich mit TOOLHELP `NotifyRegister` an,
+  startet WRKGADM mit WinExec und wartet auf die Meldung „Task beendet“ –
+  unser NotifyRegister nahm nur an. Jetzt meldet thelp.c `th_notify`
+  NFY_STARTTASK (task_start, im Zusammenhang der neuen Task),
+  NFY_EXITTASK (task_exit) und NFY_DELMODULE (w16_free) an alle
+  Angemeldeten (8 Plätze, Rückruf `BOOL FAR PASCAL f(WORD id, DWORD)`,
+  DS über ds_of_code). Allein reichte das nicht: WRKGADM endet bei uns,
+  bevor WinExec zurückkehrt (wir springen direkt in die neue Task), und
+  der Rückruf erkennt das Kind am Elternteil – TASKENTRY.hTaskParent war
+  immer 0. Jetzt merkt thelp.c den Elternteil je Task (`th_set_parent`,
+  fernes Feld – DGROUP voll), TaskFindHandle/TaskFirst/TaskNext liefern
+  ihn. Damit läuft das Setup bis „Windows neu starten“, danach startet
+  die Shell neu und zeigt die Gruppe.
+- CATCHBUF wie Windows (nachgelesen in Wine thunk.c): SS an Stelle 8
+  (vorher 7), SP minus 4 Worte. Programme lesen den Puffer selbst.
+
+Stand: Setup läuft ganz durch (Dateien, Gruppe, DAO, SYSTEM.MDA,
+Neustart). MSACCESS.EXE lädt, legt sein Hauptfenster an und bricht dann
+in MSABC200.DLL (Access Basic) mit #GP ab: ein `POP DS` holt den Wert
+030Bh statt eines Selektors – vermutlich ein Wert, den wir anders
+liefern als Windows; noch nicht gefunden (nächster Schritt).
+W16TEST prüft jetzt auch WinExec eines sofort endenden Programms und
+NFY_EXITTASK (91 OK). Geprüft QEMU 8 MB (Setup, W16TEST, Excel, Word,
+PowerPoint wie vorher).
 Testumgebung /tmp/claude-0/o43: `acgo.sh` (Setup), WRKGADM allein mit
 `qp.sh 'GUI D:\ACCESS\WRKGADM.EXE /ove'` auf Kopien von ta.img/acd.img.

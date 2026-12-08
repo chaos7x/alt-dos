@@ -145,6 +145,11 @@ void task_exit(int t, WORD code);
 void task_reap(int t);
 int  task_of_inst(WORD hinst);
 int  mod_of_inst(WORD hinst);
+void th_notify(WORD id, DWORD d);            /* TOOLHELP-Meldung (thelp.c) */
+void th_drop_task(int t);
+void th_drop_sel(WORD sel);
+void th_set_parent(int t, int p);
+WORD th_parent(int t);
 WORD ds_of_code(WORD sel, WORD fb);         /* DS fuer Rueckruf (krnl.c) */
 void ds_cache_clear(void);              /* Modul 0.. oder -1 */
 void dos_int(void FAR *r);

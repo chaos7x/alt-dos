@@ -866,10 +866,12 @@ void w16_free(int m)
     ds_cache_clear();                   /* Codesegmente werden frei      */
     if (!w->used || --w->refs)
         return;
+    th_notify(6, m + 1);                        /* NFY_DELMODULE         */
     if (w->seg_sel && w->autodata)
         user_mod_free(w->seg[w->autodata - 1].sel);
     for (s = 0; w->seg_sel && s < w->nseg; s++)
         if (w->seg[s].sel) {
+            th_drop_sel(w->seg[s].sel);
             fapi_call(FAPI_SEGCTL, SEG_TODATA, w->seg[s].sel, 0);
             seg_del(w->seg[s].sel);
         }

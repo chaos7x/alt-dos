@@ -77,6 +77,8 @@ BOOL  WINAPI GlobalNext(void FAR *, UINT);
 BOOL  WINAPI LocalInfo(void FAR *, UINT);
 DWORD WINAPI MemoryRead(UINT, DWORD, void FAR *, DWORD);
 BOOL  WINAPI TimerCount(void FAR *);
+BOOL  WINAPI NotifyRegister(HANDLE, FARPROC, UINT);
+BOOL  WINAPI NotifyUnRegister(HANDLE);
 /* SOUND, KEYBOARD, MMSYSTEM */
 int   WINAPI OpenSound(void);
 void  WINAPI CloseSound(void);
@@ -671,12 +673,38 @@ LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l)
     return DefWindowProc(h, m, w, l);
 }
 
+/* WinExec eines Programms, das sofort endet (wie WRKGADM im Setup von
+   Access 2.0): der Aufrufer muss danach weiterlaufen */
+/* Rueckruf aus der Task, die endet: DS ueber __loadds (Code und
+   DGROUP-Bezug sind fuer beide Instanzen dieselben - die erste gilt) */
+static int nf_exit, nf_code;
+BOOL FAR PASCAL __export __loadds nfycb(WORD id, DWORD d)
+{
+    if (id == 5) {                              /* NFY_EXITTASK          */
+        nf_exit++;
+        nf_code = LOWORD(d) & 0xFF;
+    }
+    return 0;
+}
+
+static void t_exec(void)
+{
+    WORD r;
+    NotifyRegister(0, (FARPROC)nfycb, 0);
+    r = WinExec("W16TEST.EXE /X", SW_SHOWNORMAL);
+    res(r > 32, "WinExec (Programm endet sofort)");
+    res(nf_exit == 1 && nf_code == 7, "NotifyRegister (NFY_EXITTASK)");
+    NotifyUnRegister(0);
+}
+
 int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
 {
     WNDCLASS wc;
     HWND h;
     MSG msg;
-    (void)hp; (void)cmd;
+    (void)hp;
+    if (cmd[0] == '/' && cmd[1] == 'X')
+        return 7;
     lf = _lcreat("W16TEST.TXT", 0);
     t_kernel();
     t_meta();
@@ -685,6 +713,7 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     t_sock();
     t_stack();
     t_dib();
+    t_exec();
     wc.style = CS_HREDRAW | CS_VREDRAW;
     wc.lpfnWndProc = WndProc;
     wc.cbClsExtra = wc.cbWndExtra = 0;

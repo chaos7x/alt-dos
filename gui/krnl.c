@@ -130,6 +130,7 @@ void task_reap(int t)
     ds_cache_clear();
     if (!wt[t].used)
         return;
+    th_drop_task(t);
     ws_task_end(t);                             /* WINSOCK: Sockets zu  */
     dde_task_end(t);                            /* DDEML: Instanzen weg */
     user_task_end(t);
@@ -147,6 +148,7 @@ void task_reap(int t)
 void task_exit(int t, WORD code)
 {
     glogn("Task-Ende ", code);
+    th_notify(5, code & 0xFF);                  /* NFY_EXITTASK          */
     wt[t].quitcode = code;
     wt[t].state = WT_DEAD;
     if (t == cur_task) {
@@ -255,6 +257,15 @@ int task_start(LPCSTR path, LPCSTR args, WORD show)
     ts_di = ds; ts_si = 0; ts_es = wt[t].psp; ts_ds = ds;
     ts_cs = w->seg[w->entcs - 1].sel; ts_ip = w->entip;
     glogs("Start ", path);
+    {   /* NFY_STARTTASK im Zusammenhang der neuen Task (GetCurrentTask):
+           das Setup von Access 2.0 merkt sich so die Task, die es mit
+           WinExec startet - hier endet sie oft, bevor WinExec zurueckkehrt */
+        int me = cur_task;
+        th_set_parent(t, me);
+        cur_task = t;
+        th_notify(4, MAKELONG(ts_ip, ts_cs));
+        cur_task = me;
+    }
     if (cur_task < 0) {
         task_run(t);                            /* bis zum ersten Warten */
     } else {
@@ -1928,7 +1939,7 @@ BOOL API TaskFindHandle(WORD FAR *te, WORD task)
         return 0;
     k = &wt[task - 1];
     te[2] = task;
-    te[3] = 0;
+    te[3] = th_parent(task - 1);                /* hTaskParent           */
     te[4] = k->hinst;
     te[5] = k->hmod;
     te[6] = k->ss;

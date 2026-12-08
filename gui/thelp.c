@@ -272,6 +272,9 @@ WORD API ModuleFindHandle(struct mentry FAR *e, WORD h)
 }
 
 /* ---- Tasks ---- */
+/* Elternteil je Task (TASKENTRY.hTaskParent): wer sie mit WinExec
+   gestartet hat - liegt hier, DGROUP der GUI ist voll */
+static BYTE tparent[NWT];
 struct tentry {
     DWORD size;
     WORD  h, parent, inst, mod, ss, sp, stop, smin, sbot, events, queue;
@@ -283,7 +286,7 @@ static BOOL tfill(struct tentry FAR *e, WORD t)
     for (; t < NWT; t++)
         if (wt[t].used && wt[t].state != WT_DEAD) {
             e->h = t + 1;
-            e->parent = 0;
+            e->parent = tparent[t];
             e->inst = wt[t].hinst;
             e->mod = wt[t].hmod;
             e->ss = wt[t].ss;
@@ -341,10 +344,93 @@ BOOL API MemManInfo(BYTE FAR *mi)
     return 1;
 }
 
-/* Meldungen (NotifyRegister) und Ausnahme-Haken: angenommen, gemeldet
-   wird nichts */
-BOOL API NotifyRegister(WORD t, DWORD cb, WORD fl) { (void)t; (void)cb; (void)fl; return 1; }
-BOOL API NotifyUnRegister(WORD t) { (void)t; return 1; }
+/* Meldungen (NotifyRegister): BOOL FAR PASCAL f(WORD id, DWORD daten)
+   je angemeldeter Task, gerufen im Zusammenhang der Task, die sie
+   ausloest (wie TOOLHELP.DLL). Gemeldet werden Start und Ende einer
+   Task und Freigabe eines Moduls - das Setup von Access 2.0 (msacahbb.dll,
+   SyncEXECallout) startet WRKGADM mit WinExec und wartet auf
+   NFY_EXITTASK; ohne Meldung blieb es stehen. */
+#define NFY_EXITTASK  5
+#define NFY_DELMODULE 6
+#define NNFY 8
+static struct { WORD task; DWORD cb; } nfy[NNFY];
+static BYTE nfy_in;
+
+BOOL API NotifyRegister(WORD t, DWORD cb, WORD fl)
+{
+    short i, f = -1;
+    (void)fl;
+    if (!t)
+        t = cur_task + 1;
+    if (!cb || !t)
+        return 0;
+    for (i = 0; i < NNFY; i++) {
+        if (nfy[i].task == t)
+            return 0;                   /* wie Windows: einmal je Task   */
+        if (!nfy[i].task && f < 0)
+            f = i;
+    }
+    if (f < 0)
+        return 0;
+    nfy[f].task = t;
+    nfy[f].cb = cb;
+    return 1;
+}
+
+BOOL API NotifyUnRegister(WORD t)
+{
+    short i;
+    if (!t)
+        t = cur_task + 1;
+    for (i = 0; i < NNFY; i++)
+        if (nfy[i].task == t) {
+            nfy[i].task = 0;
+            return 1;
+        }
+    return 0;
+}
+
+/* Meldung an alle Angemeldeten (krnl.c task_exit, w16ldr.c w16_free) */
+void th_notify(WORD id, DWORD d)
+{
+    static WORD w[3];
+    short i;
+    if (nfy_in)                         /* keine Meldung in der Meldung  */
+        return;
+    nfy_in = 1;
+    for (i = 0; i < NNFY; i++) {
+        WORD t = nfy[i].task;
+        if (!t || t > NWT || !wt[t - 1].used) {
+            nfy[i].task = 0;
+            continue;
+        }
+        w[0] = id; w[1] = HIWORD(d); w[2] = LOWORD(d);
+        call16f((void FAR *)nfy[i].cb, wt[t - 1].hinst, 3, w);
+    }
+    nfy_in = 0;
+}
+
+/* Codesegment frei (w16_free): Rueckrufe darin vergessen */
+void th_drop_sel(WORD sel)
+{
+    short i;
+    for (i = 0; i < NNFY; i++)
+        if (nfy[i].task && (HIWORD(nfy[i].cb) | 7) == (sel | 7))
+            nfy[i].task = 0;
+}
+
+void th_set_parent(int t, int p) { tparent[t] = (BYTE)(p + 1); }
+WORD th_parent(int t) { return tparent[t]; }
+
+/* Task weg: ihre Anmeldung auch */
+void th_drop_task(int t)
+{
+    short i;
+    tparent[t] = 0;
+    for (i = 0; i < NNFY; i++)
+        if (nfy[i].task == t + 1)
+            nfy[i].task = 0;
+}
 BOOL API InterruptRegister(WORD t, DWORD cb) { (void)t; (void)cb; return 1; }
 BOOL API InterruptUnRegister(WORD t) { (void)t; return 1; }
 

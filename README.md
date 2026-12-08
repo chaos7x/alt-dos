@@ -528,7 +528,8 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   des Kernels, blockierende Aufrufe ohne stehende Oberfläche,
   WSAAsyncSelect), DDEML (auf echten DDE-Nachrichten – spricht auch mit
   dem eingebauten Programm-Manager), TOOLHELP (Halden, Module, Tasks,
-  Speicher lesen), SOUND (Notenschlange über den PC-Lautsprecher),
+  Speicher lesen, Meldungen über NotifyRegister – das Setup von Access 2.0
+  wartet so auf seine Hilfsprogramme), SOUND (Notenschlange über den PC-Lautsprecher),
   KEYBOARD/DISPLAY/MOUSE-Abfragen, MMSYSTEM-Rest (Joystick, AUX,
   PlaySound, DriverCallback, mmTask), Registry-Aufrufe von Windows 95
   (RegQueryValueEx & Co.), MapSL/MapLS, __0040H mit laufendem Takt

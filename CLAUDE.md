@@ -3232,8 +3232,12 @@ unlesbare FAT 1), der Rest war schon gelöst oder passte nicht.
   „Access 2.0“): Systembitmaps OBM_BTNCORNERS/BTSIZE/SIZE, Bitmap-
   Ressourcen über 64 KB (`big_bitmap`), INT 21h 1Fh/32h/5E00h/68h,
   GetProcAddress mit Namenstabellen über 16 KB, GetTempFileName zählt
-  bei offener Datei weiter. Setup kommt bis SYSTEM.MDA (WRKGADM endet),
-  wartet danach aber weiter – offen. WHOIS auf Diskette 4 (Diskette 3 voll).
+  bei offener Datei weiter. WHOIS auf Diskette 4 (Diskette 3 voll).
+  Danach: TOOLHELP NotifyRegister meldet NFY_STARTTASK/EXITTASK/
+  DELMODULE (`th_notify`, thelp.c), TASKENTRY.hTaskParent stimmt
+  (`th_set_parent`) – das Setup wartete darauf und läuft jetzt ganz
+  durch; CATCHBUF wie Windows. Offen: MSACCESS.EXE bricht nach dem
+  Hauptfenster in MSABC200 mit #GP ab (POP DS holt 030Bh).
 
 - **MSCDEX in der DOS-Box** erledigt (17.11.2026, für 6.1 abgestimmt;
   in QEMU mit einer genisoimage-CD und einem Testprogramm geprüft – nur

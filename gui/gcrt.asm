@@ -461,8 +461,10 @@ _SwitchStackBack:
 ; 8 Status (AX & 3Fh), 9 Ausnahmen loeschen, 10 Stapeltiefe 0,
 ; 11 vorhanden (DX:AX = 1). Vorlage: Wine win87em.c (wine-20020228).
 ; Catch (KERNEL.55) / Throw (KERNEL.56), Pascal, fern: CATCHBUF = 9 Worte
-; IP, CS, SP (nach dem Ruecksprung), BP, SI, DI, DS, SS, 0. Catch liefert 0,
-; Throw kehrt mit seinem Wert aus dem passenden Catch zurueck.
+; wie Windows (nachgelesen in Wine thunk.c): IP, CS, SP, BP, SI, DI, DS, 0,
+; SS - SP ist der Stand nach dem Ruecksprung minus 4 Worte (Windows legt
+; vorher 4 Worte ab). Programme lesen den Puffer selbst (Access Basic).
+; Catch liefert 0, Throw kehrt mit seinem Wert aus dem passenden Catch zurueck.
 global _Catch
 _Catch:
         push    bp
@@ -474,15 +476,15 @@ _Catch:
         mov     [es:bx], ax             ; IP
         mov     ax, [bp+4]
         mov     [es:bx+2], ax           ; CS
-        lea     ax, [bp+10]
-        mov     [es:bx+4], ax           ; SP nach RETF 4
+        lea     ax, [bp+2]
+        mov     [es:bx+4], ax           ; SP nach RETF 4, minus 8
         mov     ax, [bp]
         mov     [es:bx+6], ax           ; BP des Aufrufers
         mov     [es:bx+8], si
         mov     [es:bx+10], di
         mov     [es:bx+12], ds
-        mov     [es:bx+14], ss
-        mov     word [es:bx+16], 0
+        mov     word [es:bx+14], 0
+        mov     [es:bx+16], ss
         pop     bx
         pop     es
         pop     bp
@@ -498,8 +500,9 @@ _Throw:
         mov     di, [es:bx+10]
         mov     ds, [es:bx+12]
         mov     bp, [es:bx+6]
-        mov     ss, [es:bx+14]
+        mov     ss, [es:bx+16]
         mov     sp, [es:bx+4]
+        add     sp, 8
         push    word [es:bx+2]          ; CS
         push    word [es:bx]            ; IP
         retf
