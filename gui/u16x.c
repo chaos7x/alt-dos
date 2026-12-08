@@ -109,7 +109,7 @@ BOOL API SetDeskWallPaper(LPCSTR f)
 }
 void API SetSystemMenu(HWND h, HMENU m)
 {
-    struct wnd NP *w = wptr(h);
+    struct wnd FAR *w = wptr(h);
     if (w)
         w->sysm = m;
 }

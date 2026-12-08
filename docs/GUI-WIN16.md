@@ -2619,6 +2619,35 @@ PC_RESERVED); GetSystemPaletteEntries liefert die echte Systempalette.
 Geprüft in QEMU (256 Farben): PALANIM animiert (Animation > Palette),
 CUBE, DOGGIE, HALFTONE, TIMEWING wie vorher.
 
+## DGROUP entlastet (08.12.2026, 6.6)
+
+DGROUP von GUI.EXE war voll (FA00h, 192 Byte frei – jede Prüfausgabe
+konnte sie sprengen). Die beiden größten Tabellen liegen jetzt in fernen
+Datensegmenten (`__far`, eigenes FAR_DATA-Segment je Modul):
+
+- `ww[NWND]` (user.c, 10.368 Byte): alle Zeiger `struct wnd FAR *`
+  (gui.h, `wptr()`, rund 240 Stellen in user/dlg/edit/menu/mdi/combo/
+  commdlg/user2/gdi/ddeprog/u16x). Zeiger in Felder von `ww` ebenfalls
+  fern (`sbp()`, `nc_clip`, `upd`, `w->extra`-Zugriffe).
+- `dcv[NDC]` (gdi.c, 6.216 Byte): Zeiger `struct dcs FAR *`.
+
+DGROUP danach B940h (FA00h -> B940h, 16,5 KB frei). Der Code wächst um
+rund 6 KB (Zugriffe über ES), GUI.EXE passt deshalb nicht mehr auf
+Diskette 3 – REG.EXE liegt jetzt auf Diskette 4.
+
+Geprüft in QEMU (reine Programmlogik, kein 86Box nötig): W16TEST 96 OK,
+0 FEHLER; Excel 5 und Word 6 bis zur leeren Mappe bzw. zum leeren
+Dokument, PowerPoint 4 bis zur leeren Präsentation (mit der bekannten
+Meldung „Unzureichende Systemressourcen“), 8 MB; Programm-Manager mit
+Menü, Uhr. Alt+F4 schließt Excel/Word im Testskript nicht – mit der
+alten GUI (t5-Abbild) genauso, also kein Rückschritt.
+
+Falle: `__far` gilt je Deklarator (`struct wnd FAR *a, FAR *b`), und ein
+Cast auf einen nahen Zeiger (`*(WORD *)(w->extra + 6)`) schneidet ohne
+Warnung ab – nach dem Umbau alle Casts in `gui/*.c` auf nahe Zeiger
+durchgesehen. Nächste Kandidaten, falls wieder Platz fehlt: `rf` (ttf,
+1.988 Byte), `ob` (1.536), `bm` (1.280), `dacb` (768).
+
 ## Verlauf aus CLAUDE.md
 
 Aus CLAUDE.md hierher verschoben (08.12.2026, Wunsch des Nutzers: CLAUDE.md

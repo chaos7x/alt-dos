@@ -117,7 +117,7 @@ static void fmove(char FAR *d, const char FAR *s, WORD n)
 
 static void notify(struct ed *e, WORD code)
 {
-    struct wnd *w = wptr(e->h);
+    struct wnd FAR *w = wptr(e->h);
     if (w && w->parent)
         send_msg(w->parent, WM_COMMAND, w->id, MAKELONG(e->h, code));
 }
@@ -125,13 +125,13 @@ static void notify(struct ed *e, WORD code)
 /* sichtbare Zeilen/Spalten des Rechtecks */
 static short rows(struct ed *e)
 {
-    struct wnd *w = wptr(e->h);
+    struct wnd FAR *w = wptr(e->h);
     short r = w ? (w->cr.bottom - w->cr.top - 2) / FONT_H : 1;
     return r < 1 ? 1 : r;
 }
 static short cols(struct ed *e)
 {
-    struct wnd *w = wptr(e->h);
+    struct wnd FAR *w = wptr(e->h);
     short c = w ? (w->cr.right - w->cr.left - 4) / FONT_W : 1;
     return c < 1 ? 1 : c;
 }
@@ -158,16 +158,16 @@ static short xw(struct ed *e, WORD a, WORD b)    /* Breite T[a..b)       */
 }
 /* Innenrand: ohne WS_BORDER keiner (wie Windows - die Datumsfelder der
    Systemsteuerung sind genau zwei Ziffern breit) */
-static short pm(struct wnd *w) { return (w->style & 0x00800000UL) ? 2 : 0; }
+static short pm(struct wnd FAR *w) { return (w->style & 0x00800000UL) ? 2 : 0; }
 static short tw(struct ed *e)                    /* Breite des Textbereichs */
 {
-    struct wnd *w = wptr(e->h);
+    struct wnd FAR *w = wptr(e->h);
     return w ? w->cr.right - w->cr.left - 2 * pm(w) : 0;
 }
 
 /* Versatz fuer ES_CENTER/ES_RIGHT (nur proportional, Text passt) */
 static WORD line_end(struct ed *e, WORD k);
-static short pal(struct ed *e, struct wnd *w, WORD ln)
+static short pal(struct ed *e, struct wnd FAR *w, WORD ln)
 {
     WORD i = LS(e)[ln] + (e->wrap ? 0 : e->left), en = line_end(e, ln);
     short full, room = tw(e);
@@ -270,7 +270,7 @@ static WORD pos_at(struct ed *e, WORD k, WORD col)
 
 static void sbars(struct ed *e)
 {
-    struct wnd *w = wptr(e->h);
+    struct wnd FAR *w = wptr(e->h);
     if (!w)
         return;
     if (w->style & WS_VSCROLL) {
@@ -285,7 +285,7 @@ static void sbars(struct ed *e)
 
 static void redraw(struct ed *e)
 {
-    struct wnd *w = wptr(e->h);
+    struct wnd FAR *w = wptr(e->h);
     if (w)
         InvalidateRect(e->h, 0, 0);
 }
@@ -294,7 +294,7 @@ static void redraw(struct ed *e)
    txt: nur die Zeichenspalten (zum waagerechten Verschieben) */
 static void rows_rect(struct ed *e, RECT *r, short k0, short k1, int txt)
 {
-    struct wnd *w = wptr(e->h);
+    struct wnd FAR *w = wptr(e->h);
     r->left = txt ? 2 : 0;
     r->top = 1 + k0 * FONT_H;
     r->right = txt ? 2 + cols(e) * FONT_W : w ? w->cr.right - w->cr.left : 0;
@@ -307,7 +307,7 @@ static void rows_rect(struct ed *e, RECT *r, short k0, short k1, int txt)
    Schreibmarke. Text geaendert oder Markierung zu sehen: alles neu. */
 static void update(struct ed *e, WORD ol, int caret)
 {
-    struct wnd *w = wptr(e->h);
+    struct wnd FAR *w = wptr(e->h);
     static RECT r;                      /* -zu: nicht auf dem Stapel     */
     short dt = (short)(e->top - e->ptop), rr = rows(e), k;
     short dc = (short)(ol - e->left), cc = cols(e);
@@ -600,7 +600,7 @@ static void undo(struct ed *e)
 }
 
 /* ---- Zeichnen ---- */
-static void paint(struct ed *e, struct wnd *w)
+static void paint(struct ed *e, struct wnd FAR *w)
 {
     static struct { HDC hdc; BOOL er; RECT rc; BOOL r, i; BYTE x[16]; } ps;
     HDC dc = BeginPaint(e->h, (void FAR *)&ps);
@@ -684,7 +684,7 @@ static void paint(struct ed *e, struct wnd *w)
     EndPaint(e->h, (void FAR *)&ps);
 }
 
-static WORD hit(struct ed *e, struct wnd *w, short x, short y)
+static WORD hit(struct ed *e, struct wnd FAR *w, short x, short y)
 {
     short k = e->ml ? y / FONT_H : 0, c = (x - 2 + FONT_W / 2) / FONT_W;
     WORD ln;
@@ -819,7 +819,7 @@ static void chr(struct ed *e, BYTE c)
 
 LONG FAR PASCAL edit_proc(HWND h, WORD m, WORD wp, DWORD lp)
 {
-    struct wnd *w = wptr(h);
+    struct wnd FAR *w = wptr(h);
     struct ed *e = eptr(h);
     if (!w)
         return 0;
@@ -838,7 +838,7 @@ LONG FAR PASCAL edit_proc(HWND h, WORD m, WORD wp, DWORD lp)
         e->h = h;
         e->ml = (w->style & ES_MULTILINE) ? 1 : 0;
         {                                       /* in einem Dialog:      */
-            struct wnd *p = w;                  /* Dialogschrift         */
+            struct wnd FAR *p = w;                  /* Dialogschrift         */
             short d;
             for (d = 0; d < 4 && p && (p->style & 0x40000000UL); d++) {
                 p = wptr(p->parent);
@@ -932,7 +932,7 @@ LONG FAR PASCAL edit_proc(HWND h, WORD m, WORD wp, DWORD lp)
         return e->ml ? 0x0001 | 0x0080 | 0x0004 | 0x0008 : 0x0001 | 0x0080 | 0x0008;
     case WM_KEYDOWN:
         {                                       /* Feld einer COMBOBOX:   */
-            struct wnd *pw = wptr(w->parent);   /* Liste blaettern        */
+            struct wnd FAR *pw = wptr(w->parent);   /* Liste blaettern        */
             if (pw && (w->style & 0x40000000UL) && pw->cls == 9 &&
                 (wp == 0x26 || wp == 0x28 || wp == 0x21 || wp == 0x22 || wp == 0x73)) {
                 send_msg(w->parent, WM_KEYDOWN, wp, lp);

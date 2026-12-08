@@ -351,17 +351,17 @@ struct wnd {
 #define SBW      16              /* Bildlaufleiste                     */
 #define MT_MOUSE 0x7F00          /* interne Nachrichten beim Menue     */
 #define MT_KEY   0x7F01
-extern struct wnd ww[NWND];
+extern struct wnd __far ww[NWND];   /* fern (DGROUP entlastet, 08.12.2026) */
 #define HW(i)    ((HWND)(0x4000u + ((i) << 2)))
 #define WI(h)    ((((WORD)(h)) - 0x4000u) >> 2)
-struct wnd NP *wptr(HWND h);
-void  w_settext(struct wnd NP *w, LPCSTR s);      /* Fenstertext (bis 255) */
-LPCSTR w_text(struct wnd NP *w);
+struct wnd FAR *wptr(HWND h);
+void  w_settext(struct wnd FAR *w, LPCSTR s);      /* Fenstertext (bis 255) */
+LPCSTR w_text(struct wnd FAR *w);
 void user_init(void);
 void user_input(void);           /* Maus/Tastatur abholen, zustellen   */
 void user_paint_pending(void);   /* NC zeichnen, WM_PAINT anstossen     */
 int  user_task_has_work(int t);
-short wnd_border(struct wnd NP *w);
+short wnd_border(struct wnd FAR *w);
 void prop_drop(HWND h);                 /* user2.c */
 BOOL user_get_msg(MSG FAR *m, HWND filt, WORD lo, WORD hi, int remove, int wait);
 void dc_rawfill(HDC h, short x0, short y0, short x1, short y1, BYTE c);
@@ -383,9 +383,9 @@ BOOL API EndPaint(HWND h, void FAR *ps);
 /* ---- Menues (menu.c) ---- */
 void  menu_free(HMENU h);
 void  menu_task_end(int t);
-void  menu_bar_paint(HDC dc, struct wnd NP *w);
-void  menu_bar_rect(struct wnd NP *w, RECT FAR *r);
-short menu_bar_hit(struct wnd NP *w, short x, short y);
+void  menu_bar_paint(HDC dc, struct wnd FAR *w);
+void  menu_bar_rect(struct wnd FAR *w, RECT FAR *r);
+short menu_bar_hit(struct wnd FAR *w, short x, short y);
 short menu_mnemonic(HMENU h, BYTE ch);
 void  menu_track(HWND h, short bar, int bykey);
 HMENU API CreatePopupMenu(void);

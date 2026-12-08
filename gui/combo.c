@@ -87,7 +87,7 @@ static struct cb *cbp(HWND h)
 
 /* Meldungen wie Windows sofort (SendMessage): Word fuellt die Liste erst
    bei CBN_DROPDOWN und erwartet sie danach gefuellt */
-static void notify(struct wnd *w, WORD code)
+static void notify(struct wnd FAR *w, WORD code)
 {
     send_msg(w->parent, WM_COMMAND, w->id, MAKELONG(HW(w - ww), code));
 }
@@ -109,7 +109,7 @@ static void sel_to_field(struct cb *c)
     InvalidateRect(c->h, 0, 0);
 }
 
-static void set_sel(struct cb *c, struct wnd *w, short s, int tell)
+static void set_sel(struct cb *c, struct wnd FAR *w, short s, int tell)
 {
     if (s == cursel(c))
         return;
@@ -120,10 +120,10 @@ static void set_sel(struct cb *c, struct wnd *w, short s, int tell)
 }
 
 /* Klappliste verfolgen; mouse: Taste ist beim Aufklappen gedrueckt */
-static void drop(struct cb *c, struct wnd *w, int mouse)
+static void drop(struct cb *c, struct wnd FAR *w, int mouse)
 {
     static MSG msg;
-    struct wnd *lw = wptr(c->lb);
+    struct wnd FAR *lw = wptr(c->lb);
     short x, y, cx, cy, old, n, ih;
     BYTE lbtn = mouse ? 1 : 0, moved = 0, ok = 0;
     if (!lw || c->drop)
@@ -235,7 +235,7 @@ static void tri(HDC dc, short x, short y)       /* Pfeil nach unten       */
 
 LONG FAR PASCAL combo_proc(HWND h, WORD m, WORD wp, DWORD lp)
 {
-    struct wnd *w = wptr(h);
+    struct wnd FAR *w = wptr(h);
     struct cb *c = cbp(h);
     if (!w)
         return 0;

@@ -357,7 +357,7 @@ static BYTE mnem(LPCSTR s)                        /* Buchstabe nach '&'    */
 }
 
 /* Lage der Leiste und eines Eintrags (Bildschirm) */
-void menu_bar_rect(struct wnd *w, RECT FAR *r)
+void menu_bar_rect(struct wnd FAR *w, RECT FAR *r)
 {
     short b = wnd_border(w);
     r->left = w->wr.left + b;
@@ -365,7 +365,7 @@ void menu_bar_rect(struct wnd *w, RECT FAR *r)
     r->top = w->wr.top + b + ((w->style & 0x00C00000UL) == 0x00C00000UL ? CAPH : 0);
     r->bottom = r->top + MENUH;
 }
-static short bar_item(struct wnd *w, short i, short FAR *x0)
+static short bar_item(struct wnd FAR *w, short i, short FAR *x0)
 {
     struct menu FAR *m = mptr(w->menu);
     RECT r;
@@ -383,7 +383,7 @@ static short bar_item(struct wnd *w, short i, short FAR *x0)
     *x0 = x;
     return x;
 }
-short menu_bar_hit(struct wnd *w, short x, short y)
+short menu_bar_hit(struct wnd FAR *w, short x, short y)
 {
     struct menu FAR *m = mptr(w->menu);
     RECT r;
@@ -403,7 +403,7 @@ static HWND mt_h;                               /* Fenster beim Verfolgen */
 static short mt_cur = -1;                       /* hervorgehoben          */
 static BYTE  mt_on;
 
-void menu_bar_paint(HDC dc, struct wnd *w)
+void menu_bar_paint(HDC dc, struct wnd FAR *w)
 {
     struct menu FAR *m = mptr(w->menu);
     RECT r;
@@ -460,7 +460,7 @@ static void pop_size(HMENU h, short FAR *cx, short FAR *cy)
 static short pop_at(short y)                    /* Eintrag an Hoehe      */
 {
     struct menu FAR *m = mptr(pop_m);
-    struct wnd *w = wptr(pop);
+    struct wnd FAR *w = wptr(pop);
     short k, t;
     if (!m || !w)
         return -1;
@@ -476,7 +476,7 @@ static short pop_at(short y)                    /* Eintrag an Hoehe      */
 
 LONG FAR PASCAL menu_pop_proc(HWND h, WORD msg, WORD wp, DWORD lp)
 {
-    struct wnd *w = wptr(h);
+    struct wnd FAR *w = wptr(h);
     struct menu FAR *m = mptr(pop_m);
     if (!w)
         return 0;
@@ -534,7 +534,7 @@ static void pop_close(void)
     pop_sel = -1;
 }
 
-static void pop_open(struct wnd *w, short k)
+static void pop_open(struct wnd FAR *w, short k)
 {
     struct menu FAR *m = mptr(w->menu);
     short x0, cx, cy;
@@ -596,7 +596,7 @@ int menu_input_key(WORD k)
    die Leiste (F10/Alt); -> 0 */
 void menu_track(HWND h, short bar, int bykey)
 {
-    struct wnd *w = wptr(h);
+    struct wnd FAR *w = wptr(h);
     struct menu FAR *m;
     static MSG msg;
     WORD cmd = 0;
@@ -625,7 +625,7 @@ void menu_track(HWND h, short bar, int bykey)
         if (msg.hwnd == h && msg.message == MT_MOUSE) {
             short x = LOWORD(msg.lParam), y = HIWORD(msg.lParam), k;
             BYTE btn = (BYTE)msg.wParam, dn = btn & ~lbtn, up = lbtn & ~btn;
-            struct wnd *pw = wptr(pop);
+            struct wnd FAR *pw = wptr(pop);
             lbtn = btn;
             k = menu_bar_hit(w, x, y);
             if (k >= 0) {
@@ -787,7 +787,7 @@ WORD menu_popup(HWND h, HMENU hm, short x, short y, const RECT FAR *box, int mou
         if (msg.hwnd == h && msg.message == MT_MOUSE) {
             short mx = LOWORD(msg.lParam), my = HIWORD(msg.lParam);
             BYTE btn = (BYTE)msg.wParam, dn = btn & ~lbtn, up = lbtn & ~btn;
-            struct wnd *pw = wptr(pop);
+            struct wnd FAR *pw = wptr(pop);
             lbtn = btn;
             if (pw && mx >= pw->wr.left && mx < pw->wr.right && my >= pw->wr.top && my < pw->wr.bottom) {
                 short k = pop_at(my);

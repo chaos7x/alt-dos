@@ -164,7 +164,7 @@ HWND API GetNextDlgTabItem(HWND d, HWND c, BOOL prev)
         i = prev ? 0 : n - 1;
     for (k = 0; k < n; k++) {
         HWND x;
-        struct wnd *w;
+        struct wnd FAR *w;
         i = prev ? (i + n - 1) % n : (i + 1) % n;
         x = child_n(d, i);
         w = wptr(x);
@@ -204,7 +204,7 @@ static BYTE mnem_of(LPCSTR s)
 /* Kind von d, in dem h steckt (Feld einer COMBOBOX -> die COMBOBOX) */
 static HWND dlg_kid(HWND d, HWND h)
 {
-    struct wnd *w = wptr(h);
+    struct wnd FAR *w = wptr(h);
     while (w && (w->style & WS_CHILD) && w->parent != d)
         w = wptr(w->parent);
     return w && (w->style & WS_CHILD) && w->parent == d ? HW(w - ww) : 0;
@@ -218,15 +218,15 @@ HWND API GetNextDlgGroupItem(HWND d, HWND c, BOOL prev)
     if (me < 0 || n <= 0)
         return c;
     for (a = me; a > 0; a--) {
-        struct wnd *w = wptr(child_n(d, a));
+        struct wnd FAR *w = wptr(child_n(d, a));
         if (w && (w->style & WS_GROUP)) break;
     }
     for (b = me + 1; b < n; b++) {
-        struct wnd *w = wptr(child_n(d, b));
+        struct wnd FAR *w = wptr(child_n(d, b));
         if (w && (w->style & WS_GROUP)) break;
     }
     for (k = 1, i = me; k < b - a; k++) {
-        struct wnd *w;
+        struct wnd FAR *w;
         i = prev ? (i > a ? i - 1 : b - 1) : (i + 1 < b ? i + 1 : a);
         w = wptr(child_n(d, i));
         if (w && w->visible && w->enabled)
@@ -237,7 +237,7 @@ HWND API GetNextDlgGroupItem(HWND d, HWND c, BOOL prev)
 
 BOOL API IsDialogMessage(HWND d, MSG FAR *m)
 {
-    struct wnd *dw = wptr(d), *t = wptr(m->hwnd);
+    struct wnd FAR *dw = wptr(d), FAR *t = wptr(m->hwnd);
     if (!dw || !t || (m->hwnd != d && !dlg_kid(d, m->hwnd)))
         return 0;
     if (m->message == WM_KEYDOWN || m->message == WM_CHAR) {
@@ -257,7 +257,7 @@ BOOL API IsDialogMessage(HWND d, MSG FAR *m)
         }
         if (k == 0x0D && !(code & DLGC_WANTALLKEYS)) {
             if (m->message == WM_KEYDOWN) {
-                struct wnd *fw = wptr(f);
+                struct wnd FAR *fw = wptr(f);
                 if (fw && ((fw->cls == 1 && (fw->style & 0x0F) <= 1) ||
                            (code & (DLGC_DEFPUSH | DLGC_UNDEFPUSH))))
                     dlg_cmd(d, fw->id, f);
@@ -297,7 +297,7 @@ BOOL API IsDialogMessage(HWND d, MSG FAR *m)
         if (u >= 'a' && u <= 'z') u -= 32;
         for (i = 0; i < n; i++) {
             HWND c = child_n(d, i);
-            struct wnd *cw = wptr(c);
+            struct wnd FAR *cw = wptr(c);
             if (cw && cw->visible && cw->enabled && mnem_of(w_text(cw)) == u) {
                 if (cw->cls == 2) {             /* STATIC: naechstes     */
                     HWND nx = GetNextDlgTabItem(d, c, 0);
@@ -327,7 +327,7 @@ BOOL API IsDialogMessage(HWND d, MSG FAR *m)
    Uebrige an DefDlgProc gibt - so die Medienwiedergabe) */
 static LONG dlg_core(HWND h, WORD m, WORD wp, DWORD lp)
 {
-    struct wnd *w = wptr(h);
+    struct wnd FAR *w = wptr(h);
     struct dlg *d = dptr_(h);
     LONG r;
     if (!w)
@@ -342,7 +342,7 @@ static LONG dlg_core(HWND h, WORD m, WORD wp, DWORD lp)
         if (r && (m == 0x0019 || m == 0x0039 || m == 0x002E || m == 0x002F || m == 0x0037))
             return r;
         if (r && m != WM_PAINT && m != WM_ERASEBKGND)
-            return m == WM_INITDIALOG || m == WM_GETDLGCODE ? r : *(LONG *)w->extra;
+            return m == WM_INITDIALOG || m == WM_GETDLGCODE ? r : *(LONG FAR *)w->extra;
         if (r && m == WM_ERASEBKGND)
             return 1;
     }
@@ -393,7 +393,7 @@ static struct dlg *dnew(HWND h, DWORD proc, WORD hinst, BYTE internal)
 
 static void place(HWND owner, short FAR *x, short FAR *y, short cx, short cy, int center)
 {
-    struct wnd *o = wptr(owner);
+    struct wnd FAR *o = wptr(owner);
     if (center || !o) {
         *x = (SCR_W - cx) / 2;
         *y = (SCR_H - cy) / 2;
@@ -432,7 +432,7 @@ static HWND dlg_from(WORD hinst, BYTE FAR *p, HWND owner, DWORD proc, DWORD para
     LPCSTR title, mn, cls;
     HWND h, f;
     HMENU hm = 0;
-    struct wnd *w;
+    struct wnd FAR *w;
     struct dlg *d;
     DWORD vis = st & WS_VISIBLE;
     p += 13;
@@ -542,7 +542,7 @@ short dlg_run(HWND h, HWND owner)
 {
     static MSG msg;
     struct dlg *d = dptr_(h);
-    struct wnd *ow = wptr(owner);
+    struct wnd FAR *ow = wptr(owner);
     short r;
     int idle = 0;
     if (!d)
@@ -682,7 +682,7 @@ HWND dlg_new(HWND owner, LPCSTR title, short x, short y, short cx, short cy,
 HWND dlg_item(HWND d, LPCSTR cls, LPCSTR text, DWORD style, short x, short y,
               short cx, short cy, WORD id)
 {
-    struct wnd *w = wptr(d);
+    struct wnd FAR *w = wptr(d);
     HWND c = CreateWindowEx(0, cls, text, style | WS_CHILD | WS_VISIBLE, x, y, cx, cy,
                             d, id, w ? w->hinst : 0, 0);
     if (c && w)
@@ -726,7 +726,7 @@ void API CheckRadioButton(HWND d, short a, short b, short c)
     for (i = a; i <= b; i++)
         send_msg(GetDlgItem(d, i), 0x0401, i == c, 0);
 }
-short API GetDlgCtrlID(HWND h) { struct wnd *w = wptr(h); return w ? w->id : 0; }
+short API GetDlgCtrlID(HWND h) { struct wnd FAR *w = wptr(h); return w ? w->id : 0; }
 
 /* ---- BUTTON ---- */
 #define BS_TYPE(w)  ((w)->style & 0x0F)
@@ -767,22 +767,22 @@ static short mwid(LPCSTR s)
 
 static void radio_group(HWND h)                 /* andere Optionsfelder   */
 {
-    struct wnd *w = wptr(h);
+    struct wnd FAR *w = wptr(h);
     short i, me, a, b;
     HWND d = w->parent;
     short n = child_cnt(d);
     me = child_idx(d, h);
     for (a = me; a > 0; a--) {
-        struct wnd *c = wptr(child_n(d, a));
+        struct wnd FAR *c = wptr(child_n(d, a));
         if (c && (c->style & WS_GROUP)) break;
     }
     for (b = me + 1; b < n; b++) {
-        struct wnd *c = wptr(child_n(d, b));
+        struct wnd FAR *c = wptr(child_n(d, b));
         if (c && (c->style & WS_GROUP)) break;
     }
     for (i = a; i < b; i++) {
         HWND c = child_n(d, i);
-        struct wnd *cw = wptr(c);
+        struct wnd FAR *cw = wptr(c);
         if (c != h && cw && cw->cls == 1 && (BS_TYPE(cw) == 4 || BS_TYPE(cw) == 9) && cw->extra[1]) {
             cw->extra[1] = 0;
             InvalidateRect(c, 0, 0);
@@ -790,7 +790,7 @@ static void radio_group(HWND h)                 /* andere Optionsfelder   */
     }
 }
 
-static void btn_click(HWND h, struct wnd *w)
+static void btn_click(HWND h, struct wnd FAR *w)
 {
     switch (BS_TYPE(w)) {
     case 3: w->extra[1] = !w->extra[1]; break;              /* AUTOCHECKBOX */
@@ -803,7 +803,7 @@ static void btn_click(HWND h, struct wnd *w)
 
 LONG FAR PASCAL button_proc(HWND h, WORD m, WORD wp, DWORD lp)
 {
-    struct wnd *w = wptr(h);
+    struct wnd FAR *w = wptr(h);
     if (!w)
         return 0;
     switch (m) {
@@ -936,7 +936,7 @@ LONG FAR PASCAL button_proc(HWND h, WORD m, WORD wp, DWORD lp)
 /* ---- STATIC ---- */
 LONG FAR PASCAL static_proc(HWND h, WORD m, WORD wp, DWORD lp)
 {
-    struct wnd *w = wptr(h);
+    struct wnd FAR *w = wptr(h);
     if (!w)
         return 0;
     if (m == WM_ERASEBKGND)
@@ -1095,12 +1095,12 @@ static struct lb *lbp(HWND h)
             return &lbt[i];
     return 0;
 }
-static short lb_rows(struct lb *l, struct wnd *w)
+static short lb_rows(struct lb *l, struct wnd FAR *w)
 {
     short r = (w->cr.bottom - w->cr.top) / l->ih;
     return r < 1 ? 1 : r;
 }
-static short lb_cols(struct lb *l, struct wnd *w)
+static short lb_cols(struct lb *l, struct wnd FAR *w)
 {
     short c;
     if (!(w->style & LBS_MULTICOL))
@@ -1108,14 +1108,14 @@ static short lb_cols(struct lb *l, struct wnd *w)
     c = (w->cr.right - w->cr.left) / l->colw;
     return c < 1 ? 1 : c;
 }
-static WORD lb_page(struct lb *l, struct wnd *w) { return lb_rows(l, w) * lb_cols(l, w); }
+static WORD lb_page(struct lb *l, struct wnd FAR *w) { return lb_rows(l, w) * lb_cols(l, w); }
 static BYTE lb_issel(struct lb *l, WORD i) { return (LBSEL(l)[i >> 3] >> (i & 7)) & 1; }
 static void lb_setsel(struct lb *l, WORD i, BYTE on)
 {
     if (on) LBSEL(l)[i >> 3] |= 1 << (i & 7);
     else LBSEL(l)[i >> 3] &= ~(1 << (i & 7));
 }
-static void lb_sb(struct lb *l, struct wnd *w)
+static void lb_sb(struct lb *l, struct wnd FAR *w)
 {
     short r = lb_rows(l, w), mx;
     if (w->style & LBS_MULTICOL) {
@@ -1140,12 +1140,12 @@ static void lb_sb(struct lb *l, struct wnd *w)
         SetScrollPos(l->h, 1, l->top, 1);
     }
 }
-static int lb_rect(struct lb *l, struct wnd *w, WORD i, RECT FAR *rc);
+static int lb_rect(struct lb *l, struct wnd FAR *w, WORD i, RECT FAR *rc);
 /* Nach Rollen bzw. Bewegen des Carets: nur was sich geaendert hat neu -
    Bits verschieben (win_scroll), dazu altes und neues Caret. Nur
    einspaltig, Einzelauswahl, nach einem gueltigen Bild ohne Ausstehendes;
    sonst alles neu. Stand des letzten Bildes in LBPS (DGROUP ist voll). */
-static void lb_upd(struct lb *l, struct wnd *w)
+static void lb_upd(struct lb *l, struct wnd FAR *w)
 {
     static RECT rc;                     /* -zu: nicht auf dem Stapel     */
     WORD FAR *ps = LBPS(l);
@@ -1168,7 +1168,7 @@ static void lb_upd(struct lb *l, struct wnd *w)
     if (l->cur < l->n && lb_rect(l, w, l->cur, (RECT FAR *)&rc))
         InvalidateRect(l->h, (const RECT FAR *)&rc, 0);
 }
-static void lb_show(struct lb *l, struct wnd *w)
+static void lb_show(struct lb *l, struct wnd FAR *w)
 {
     WORD r = lb_rows(l, w), p = lb_page(l, w), st = (w->style & LBS_MULTICOL) ? r : 1;
     if (l->cur != 0xFFFF) {
@@ -1184,7 +1184,7 @@ static void lb_show(struct lb *l, struct wnd *w)
     lb_upd(l, w);
 }
 /* Rechteck eines Eintrags (Client-Koordinaten), 0 = nicht sichtbar */
-static int lb_rect(struct lb *l, struct wnd *w, WORD i, RECT FAR *rc)
+static int lb_rect(struct lb *l, struct wnd FAR *w, WORD i, RECT FAR *rc)
 {
     WORD r = lb_rows(l, w), k;
     if (i < l->top || i >= l->top + lb_page(l, w))
@@ -1202,7 +1202,7 @@ static int lb_rect(struct lb *l, struct wnd *w, WORD i, RECT FAR *rc)
     rc->bottom = rc->top + l->ih;
     return 1;
 }
-static WORD lb_hit(struct lb *l, struct wnd *w, short x, short y)
+static WORD lb_hit(struct lb *l, struct wnd FAR *w, short x, short y)
 {
     WORD r = lb_rows(l, w), c = 0;
     if (y < 0) y = 0;
@@ -1213,11 +1213,11 @@ static WORD lb_hit(struct lb *l, struct wnd *w, short x, short y)
 /* Empfaenger der Owner-Draw-Nachrichten: Elternteil, bei der Klappliste
    eines Kombinationsfelds (Popup ohne Elternteil) der Besitzer = das Feld,
    das sie mit CtlType 3 an seinen Elternteil weiterreicht (combo.c) */
-static HWND lb_own(struct wnd *w)
+static HWND lb_own(struct wnd FAR *w)
 {
     return w->parent ? w->parent : w->owner;
 }
-static short lb_cmp(struct lb *l, struct wnd *w, WORD i, LPCSTR s)
+static short lb_cmp(struct lb *l, struct wnd FAR *w, WORD i, LPCSTR s)
 {
     if (LB_NOSTR(w)) {                          /* WM_COMPAREITEM        */
         static WORD ci[9];
@@ -1228,7 +1228,7 @@ static short lb_cmp(struct lb *l, struct wnd *w, WORD i, LPCSTR s)
     }
     return fstricmp(LBS(l, i), s);
 }
-static short lb_insert(struct lb *l, struct wnd *w, short at, LPCSTR s)
+static short lb_insert(struct lb *l, struct wnd FAR *w, short at, LPCSTR s)
 {
     BYTE nostr = LB_NOSTR(w) ? 1 : 0;
     WORD n = nostr ? 1 : fstrlen(s) + 1, i;
@@ -1272,13 +1272,13 @@ static void lb_delete(struct lb *l, WORD at)
         l->cur = l->n ? l->n - 1 : 0xFFFF;
 }
 static void lb_selnone(struct lb *l) { fmemset(LBSEL(l), 0, 64); }
-static void lb_notify(struct wnd *w, struct lb *l, WORD code)
+static void lb_notify(struct wnd FAR *w, struct lb *l, WORD code)
 {
     if (w->style & 1)                           /* LBS_NOTIFY: wie Windows */
         send_msg(w->parent, WM_COMMAND, w->id, MAKELONG(l->h, code));
 }
 /* Caret auf c setzen, Auswahl je nach Art nachfuehren */
-static void lb_move(struct lb *l, struct wnd *w, WORD c, WORD keys)
+static void lb_move(struct lb *l, struct wnd FAR *w, WORD c, WORD keys)
 {
     WORD i, a, b;
     if (c >= l->n)
@@ -1307,7 +1307,7 @@ static void lb_move(struct lb *l, struct wnd *w, WORD c, WORD keys)
 
 LONG FAR PASCAL listbox_proc(HWND h, WORD m, WORD wp, DWORD lp)
 {
-    struct wnd *w = wptr(h);
+    struct wnd FAR *w = wptr(h);
     struct lb *l = lbp(h);
     if (!w)
         return 0;

@@ -264,8 +264,10 @@ neue Werkzeuge nur auf späteren Disketten bzw. der Platte eintragen
   `fat_ctx`, `redir_ctx`, `dem_ctx`); gemeinsame Caches nicht. Im Zweifel
   neue FAPI-Aufrufe nicht in `fapi_nolock` aufnehmen. Daten je Programm
   immer über `PR(t)` (Threads).
-- GUI.EXE (`gui/`): DGROUP ist voll (`grep "^DGROUP" build/gui.map`,
-  heute FA00h) – vor und nach jeder Änderung vergleichen. Neue Texte in
+- GUI.EXE (`gui/`): DGROUP knapp (`grep "^DGROUP" build/gui.map`,
+  heute B940h; `ww[]` und `dcv[]` fern seit 08.12.2026, Zeiger
+  `struct wnd FAR *`/`struct dcs FAR *`, keine Casts auf nahe Zeiger) –
+  vor und nach jeder Änderung vergleichen. Neue Texte in
   gdi.c/user.c/krnl.c fern (`static const char __far`) und über `glogfn`
   ausgeben; neue Puffer per seg_new; neuer Win16-Code mit `GXFLAGS` in
   `gui/k16x.c`/`u16x.c`/`g16x.c`, Bitmap-/DIB-Funktionen in GDI2_TEXT.
@@ -530,8 +532,7 @@ Was erledigt ist, steht mit Prüfung in den Dokumenten unter `docs/`
   GUI.EXE nur Server (`docs/GUI-NATIV.md` „Vorgemerkt für 6.6“);
   Rechenkerne der Programme mit 32-Bit-Code unter `CPU386` (Programme
   sind seit 08.12.2026 386-Code, Regel oben).
-- **GUI/Win16 offen**: GUI.EXE-DGROUP entlasten (Tabellen wie `ww[]`,
-  DC-, Klassen-, Menütabellen in ferne Segmente); Dialogschrift breiter
+- **GUI/Win16 offen**: Dialogschrift breiter
   als bei Windows; PowerPoint „Unzureichende Systemressourcen“ bei leerer
   Präsentation; StretchDIBits/SetDIBits mit RLE; Drucken Stufe 2 (Farbe,
   Druckerwahl) – `docs/GUI-WIN16.md`.

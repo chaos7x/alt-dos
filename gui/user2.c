@@ -29,7 +29,7 @@ static HWND sib(HWND par, WORD z, int how)
 {
     WORD i, best = 0, bz = 0;
     for (i = 0; i < NWND; i++) {
-        struct wnd *o = &ww[i];
+        struct wnd FAR *o = &ww[i];
         if (!o->used || o->parent != par || HW(i) == desktop)
             continue;
         if (how == 1 ? (!best || o->z > bz) :           /* oberstes      */
@@ -44,7 +44,7 @@ static HWND sib(HWND par, WORD z, int how)
 }
 HWND API GetWindow(HWND h, WORD cmd)
 {
-    struct wnd *w = wptr(h);
+    struct wnd FAR *w = wptr(h);
     if (!w)
         return 0;
     switch (cmd) {
@@ -62,8 +62,8 @@ HWND API GetWindow(HWND h, WORD cmd)
 struct wpl { WORD len, flags, show; POINT mn, mx; RECT nr; };
 BOOL API GetWindowPlacement(HWND h, struct wpl FAR *p)
 {
-    struct wnd *w = wptr(h);
-    struct wnd *pw;
+    struct wnd FAR *w = wptr(h);
+    struct wnd FAR *pw;
     if (!w)
         return 0;
     pw = (w->style & WS_CHILD) ? wptr(w->parent) : 0;
@@ -86,7 +86,7 @@ BOOL API GetWindowPlacement(HWND h, struct wpl FAR *p)
 }
 BOOL API SetWindowPlacement(HWND h, const struct wpl FAR *p)
 {
-    struct wnd *w = wptr(h);
+    struct wnd FAR *w = wptr(h);
     if (!w)
         return 0;
     if (w->style & (WS_MINIMIZE | WS_MAXIMIZE))

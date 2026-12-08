@@ -482,7 +482,7 @@ LONG FAR PASCAL ddeprog_proc(HWND h, WORD m, WORD wp, DWORD lp)
 void ddeprog_initiate(HWND client, DWORD lp)
 {
     WORD aa = LOWORD(lp), at = HIWORD(lp);
-    struct wnd *w;
+    struct wnd FAR *w;
     if (FindWindow("Progman", 0))
         return;
     if (!dd_sel && (dd_sel = seg_new(DD_SIZE)) == 0)

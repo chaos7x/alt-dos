@@ -65,7 +65,7 @@ static struct mdi *mdp(HWND client)
 }
 static struct mdi *mdp_kid(HWND kid)
 {
-    struct wnd *w = wptr(kid);
+    struct wnd FAR *w = wptr(kid);
     return w ? mdp(w->parent) : 0;
 }
 
@@ -100,7 +100,7 @@ static void mdi_menu(struct mdi *m)
     AppendMenu(m->wmenu, 0x0800, m->first - 1, 0);       /* MF_SEPARATOR */
     k = 0;
     for (i = 0; i < NMDIC && k < 9; i++) {
-        struct wnd *w = wptr(m->kid[i]);
+        struct wnd FAR *w = wptr(m->kid[i]);
         if (!w)
             continue;
         t[0] = '&'; t[1] = (char)('1' + k); t[2] = ' ';
@@ -114,7 +114,7 @@ static void mdi_menu(struct mdi *m)
 static void mdi_act(struct mdi *m, HWND h)
 {
     HWND o = m->act;
-    struct wnd *w = wptr(h), *ow = wptr(o);
+    struct wnd FAR *w = wptr(h), FAR *ow = wptr(o);
     if (!w)
         return;
     if (o != h) {
@@ -146,7 +146,7 @@ static HWND mdi_nth(struct mdi *m, WORD n)
 
 static void mdi_arrange(struct mdi *m, int tile)
 {
-    struct wnd *c = wptr(m->client);
+    struct wnd FAR *c = wptr(m->client);
     short i, n = 0, k = 0, cw, ch, rows, cols, x = 0, y = 0;
     if (!c)
         return;
@@ -194,7 +194,7 @@ void API ScrollWindow(HWND h, short dx, short dy, const RECT FAR *r, const RECT 
 void mdi_calcscroll(HWND client)
 {
     static BYTE busy;
-    struct wnd *c = wptr(client);
+    struct wnd FAR *c = wptr(client);
     struct mdi *m = mdp(client);
     short i, k, l, t, r, b, cw, ch;
     int any, nh, nv;
@@ -206,7 +206,7 @@ void mdi_calcscroll(HWND client)
         ch = c->cr.bottom - c->cr.top;
         l = t = 0; r = cw; b = ch; any = 0;
         for (i = 0; i < NWND; i++) {
-            struct wnd *o = &ww[i];
+            struct wnd FAR *o = &ww[i];
             if (!o->used || !o->visible || o->parent != client || !(o->style & 0x40000000UL))
                 continue;
             any = 1;
@@ -237,7 +237,7 @@ void API CalcChildScroll(HWND h, WORD sb)
 }
 static void mdi_scroll(HWND h, int v, WORD code, short pos)
 {
-    struct wnd *w = wptr(h);
+    struct wnd FAR *w = wptr(h);
     short lo = w ? w->sb[v][0] : 0, hi = w ? w->sb[v][1] : 0, d = 0;
     short pg = w ? (v ? w->cr.bottom - w->cr.top : w->cr.right - w->cr.left) : 0;
     switch (code) {
@@ -261,7 +261,7 @@ static void mdi_scroll(HWND h, int v, WORD code, short pos)
 LONG FAR PASCAL mdi_client_proc(HWND h, WORD msg, WORD wp, DWORD lp)
 {
     struct mdi *m = mdp(h);
-    struct wnd *w = wptr(h);
+    struct wnd FAR *w = wptr(h);
     short i;
     switch (msg) {
     case WM_CREATE: {
@@ -323,7 +323,7 @@ LONG FAR PASCAL mdi_client_proc(HWND h, WORD msg, WORD wp, DWORD lp)
             if (m->kid[i] && wptr(m->kid[i]))
                 n++;
         if (x == (short)0x8000 || cx == (short)0x8000) {
-            struct wnd *cw = w;
+            struct wnd FAR *cw = w;
             short W = cw ? cw->cr.right - cw->cr.left : 400;
             short H = cw ? cw->cr.bottom - cw->cr.top : 300;
             if (x == (short)0x8000) { x = (n % 6) * (CAPH + 4); y = x; }
@@ -390,7 +390,7 @@ LONG FAR PASCAL mdi_client_proc(HWND h, WORD msg, WORD wp, DWORD lp)
         return 0;
     }
     case WM_MDIMAXIMIZE: {
-        struct wnd *k = wptr(wp);
+        struct wnd FAR *k = wptr(wp);
         if (!m || !k || !w)
             return 0;
         mdi_act(m, wp);

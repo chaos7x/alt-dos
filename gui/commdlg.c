@@ -779,7 +779,7 @@ static void box(HDC dc, short l, short t, short r, short b, BYTE c)
 static void cc_paint(HWND d)
 {
     struct paintst ps;                  /* nicht static: BeginPaint kann an andere Tasks abgeben */
-    struct wnd *w = wptr(d);
+    struct wnd FAR *w = wptr(d);
     HDC dc = BeginPaint(d, (void FAR *)&ps);
     short x0 = w->cr.left, y0 = w->cr.top, i;
     for (i = 0; i < 64; i++) {
@@ -835,7 +835,7 @@ static void cc_fields(HWND d, int from_rgb)
 
 static void cc_full(HWND d, int on)
 {
-    struct wnd *w = wptr(d);
+    struct wnd FAR *w = wptr(d);
     static const short ids[] = { ID_C_HUE, ID_C_SAT, ID_C_LUM, ID_C_RED, ID_C_GREEN, ID_C_BLUE,
                                  ID_C_ADD, 723, 724, 725, 726, 727, 728, 0 };
     short i;
@@ -843,7 +843,7 @@ static void cc_full(HWND d, int on)
     for (i = 0; ids[i]; i++)
         ShowWindow(GetDlgItem(d, ids[i]), on ? 5 : 0);
     if (!on) {                                  /* schmal wie Windows    */
-        struct wnd *o = wptr(w->owner);
+        struct wnd FAR *o = wptr(w->owner);
         MoveWindow(d, w->wr.left, w->wr.top, 2 * 152 + 6, w->wr.bottom - w->wr.top, 1);
         (void)o;
     } else {
@@ -1083,7 +1083,7 @@ static void cf_store(HWND d)                    /* Auswahl -> LOGFONT usw. */
 static void cf_paint(HWND d)
 {
     struct paintst ps;                  /* nicht static: BeginPaint kann an andere Tasks abgeben */
-    struct wnd *w = wptr(d);
+    struct wnd FAR *w = wptr(d);
     HDC dc = BeginPaint(d, (void FAR *)&ps);
     short x = w->cr.left + 206, y = w->cr.top + 206, c = cf_get(d, ID_F_COLOR);
     BYTE fg = c >= 0 ? rgb2c(crgb[c]) : 0;
@@ -1147,7 +1147,7 @@ static BOOL cf_proc(HWND d, WORD m, WORD wp, DWORD lp)
         for (i = 0; i < 4; i++)
             SendDlgItemMessage(d, ID_F_STYLE, CB_ADDSTRING, 0, (DWORD)(void FAR *)fstyle[i]);
         {                                       /* Groessen nach Zahl, nicht als Text */
-            struct wnd *sw = wptr(GetDlgItem(d, ID_F_SIZE));
+            struct wnd FAR *sw = wptr(GetDlgItem(d, ID_F_SIZE));
             if (sw) sw->style &= ~0x0100UL;    /* CBS_SORT              */
         }
         for (i = 0; fsizes[i]; i++) {
