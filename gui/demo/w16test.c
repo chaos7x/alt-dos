@@ -4,12 +4,14 @@
  * dem Umfang von Wine (docs/GUI-WIN16.md "Win16 nach Wine"). Prueft
  * Selektoren, grosse Bloecke, Profile, Datei-Aufrufe von Windows 95,
  * Metadateien (aufzeichnen + abspielen), Pfade, Boegen, DrawEdge/
- * DrawFrameControl, FloodFill, DDEML, TOOLHELP und WINSOCK; schreibt
+ * DrawFrameControl, FloodFill, DDEML, TOOLHELP, WINSOCK und das Drucken
+ * (Standarddrucker, Seite nach W16TEST.PRN); schreibt
  * W16TEST.TXT ins aktuelle Verzeichnis (Zeilen "OK ..."/"FEHLER ...")
  * und zeigt die Zeichnungen im Fenster. Ohne Laufzeitbibliothek wie
  * HALLOW (w16crt.asm, Importe aus gui/ordinals.txt).
  */
 #include <windows.h>
+#include <commdlg.h>
 
 /* nicht in windows.h von Watcom (Windows 95 / intern) */
 UINT  WINAPI AllocSelector(UINT);
@@ -697,6 +699,56 @@ static void t_exec(void)
     NotifyUnRegister(0);
 }
 
+/* Drucken: Standarddrucker ueber PrintDlg, eine Seite in eine Datei */
+BOOL FAR PASCAL __export __loadds prabort(HDC h, int code)
+{
+    (void)h; (void)code;
+    return 1;
+}
+static void t_print(void)
+{
+    PRINTDLG pd;
+    DOCINFO di;
+    HFONT f, of;
+    HDC h;
+    HFILE fh;
+    int i, dpi;
+    char FAR *z = (char FAR *)&pd;
+    for (i = 0; i < sizeof(pd); i++)
+        z[i] = 0;
+    pd.lStructSize = sizeof(pd);
+    pd.Flags = PD_RETURNDEFAULT | PD_RETURNDC;
+    res(PrintDlg(&pd) && pd.hDC && pd.hDevMode && pd.hDevNames, "PrintDlg (Standarddrucker)");
+    if (!(h = pd.hDC))
+        return;
+    dpi = GetDeviceCaps(h, LOGPIXELSY);
+    res(GetDeviceCaps(h, TECHNOLOGY) == DT_RASPRINTER && dpi >= 75 &&
+        GetDeviceCaps(h, HORZRES) > 4 * dpi, "GetDeviceCaps (Drucker)");
+    SetAbortProc(h, (ABORTPROC)prabort);
+    di.cbSize = sizeof(di);
+    di.lpszDocName = "W16TEST";
+    di.lpszOutput = "W16TEST.PRN";
+    res(StartDoc(h, &di) > 0 && StartPage(h) > 0, "StartDoc/StartPage");
+    f = CreateFont(-MulDiv(24, dpi, 72), 0, 0, 0, 700, 0, 0, 0, 0, 0, 0, 0, 0, "Arial");
+    of = SelectObject(h, f);
+    TextOut(h, dpi / 2, dpi / 2, "AT-DOS druckt", 13);
+    SelectObject(h, of);
+    DeleteObject(f);
+    TextOut(h, dpi / 2, dpi, "Grundschrift des Druckers", 25);
+    Rectangle(h, dpi / 2, dpi * 2, dpi * 4, dpi * 4);
+    Ellipse(h, dpi, dpi * 2 + dpi / 4, dpi * 3, dpi * 4 - dpi / 4);
+    MoveTo(h, dpi / 2, dpi * 5);
+    LineTo(h, dpi * 7, dpi * 9);
+    res(EndPage(h) > 0 && EndDoc(h) > 0, "EndPage/EndDoc");
+    DeleteDC(h);
+    GlobalFree(pd.hDevMode);
+    GlobalFree(pd.hDevNames);
+    fh = _lopen("W16TEST.PRN", 0);
+    res(fh != HFILE_ERROR && _llseek(fh, 0, 2) > 1000, "Druckausgabe (PCL) geschrieben");
+    if (fh != HFILE_ERROR)
+        _lclose(fh);
+}
+
 int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
 {
     WNDCLASS wc;
@@ -714,6 +766,7 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     t_stack();
     t_dib();
     t_exec();
+    t_print();
     wc.style = CS_HREDRAW | CS_VREDRAW;
     wc.lpfnWndProc = WndProc;
     wc.cbClsExtra = wc.cbWndExtra = 0;

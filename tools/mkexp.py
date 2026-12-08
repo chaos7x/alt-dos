@@ -24,7 +24,7 @@ for f in sorted(glob.glob(os.path.join(gui, '*.c'))):
             names.append(mm.group(2))
             conv[mm.group(2)] = mm.group(1)
 MODS = ('KERNEL', 'USER', 'GDI', 'KEYBOARD', 'COMMDLG', 'SHELL', 'OLECLI', 'MMSYSTEM', 'OLESVR', 'LZEXPAND', 'VER', 'WIN87EM', 'TOOLHELP',
-        'SOUND', 'SYSTEM', 'DDEML', 'WINSOCK', 'DISPLAY', 'MOUSE')
+        'SOUND', 'SYSTEM', 'DDEML', 'WINSOCK', 'DISPLAY', 'MOUSE', 'ATPCL')
 out = dict((m, []) for m in MODS)
 miss = []
 for n in names:

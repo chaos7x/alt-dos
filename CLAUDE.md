@@ -3248,6 +3248,13 @@ unlesbare FAT 1), der Rest war schon gelöst oder passte nicht.
   Win32-Nummern 14xh/18xh. Lehre: Daten-Haltepunkt über `-s` + gdb (`watch
   *(unsigned short*)linear`) findet, wer einen Stapelwert schreibt, ohne
   fremden Code zu zerlegen.
+  Drucken Stufe 1 (08.12.2026, nach Office laut Plan des Nutzers;
+  `docs/GUI-WIN16.md` „Drucken“): `gui/print.c` – eingebauter „AT-DOS
+  Laserdrucker“ (ATPCL), Druckerkontext = Speicher-DC mit einfarbiger
+  Seitenbitmap in Streifen (gdi.c `TBR`), PCL-Raster an LPTn/Datei,
+  Escape/StartDoc/…/PrintDlg/ExtDeviceMode. Test /tmp/claude-0/prn/pt.sh +
+  pcl2png.py (W16TEST druckt nach W16TEST.PRN). DGROUP von GUI.EXE jetzt
+  FD10 (die Stummel mit Texten sind raus).
 
 - **MSCDEX in der DOS-Box** erledigt (17.11.2026, für 6.1 abgestimmt;
   in QEMU mit einer genisoimage-CD und einem Testprogramm geprüft – nur

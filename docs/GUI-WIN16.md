@@ -2359,3 +2359,54 @@ NFY_EXITTASK (91 OK). Geprüft QEMU 8 MB (Setup, W16TEST, Excel, Word,
 PowerPoint wie vorher).
 Testumgebung /tmp/claude-0/o43: `acgo.sh` (Setup), WRKGADM allein mit
 `qp.sh 'GUI D:\ACCESS\WRKGADM.EXE /ove'` auf Kopien von ta.img/acd.img.
+
+## Drucken (08.12.2026, Plan des Nutzers: „erst Office fertig, danach das Drucken“)
+
+Stand Stufe 1 (`gui/print.c`, Modell large wie k16x.c):
+
+- Ein eingebauter Drucker „AT-DOS Laserdrucker“, Treibername `ATPCL`,
+  Anschluss aus `[windows] device=` (Vorgabe in ini.c: `AT-DOS
+  Laserdrucker,ATPCL,LPT1:`, dazu `[devices]` und `[PrinterPorts]`).
+  CreateDC/CreateIC nehmen jeden Treibernamen außer DISPLAY.
+- Der Druckerkontext ist ein Speicher-DC mit einer einfarbigen Bitmap in
+  der Größe des bedruckbaren Bereichs (Rand 1/4 Zoll seitlich, 1/6 Zoll
+  oben/unten; A4 bei 300 dpi 2380 × 3408 Punkte, ~1 MB). Dafür können
+  einfarbige Bitmaps jetzt wie 256-Farben-Bitmaps über 64 KB in Streifen
+  liegen (gdi.c `bm_new`, Zeilen über `TBR(p, y)`; Rechteckfüllen fällt
+  dort auf Zeilen zurück). Reicht der Speicher für 300 dpi nicht, nimmt
+  der Treiber 150 bzw. 75 dpi.
+- Feste Schriften (Systemschrift) werden auf dem Drucker zur Grundschrift
+  Courier New 12 Punkt, Rasterschriften (.FON) zur TrueType-Schrift der
+  Familie (Arial, Times New Roman, Courier New) – gdi.c `dc_pfont`/
+  `dc_pface`, print.c `prn_font`/`prn_face`. GetDeviceCaps meldet
+  DT_RASPRINTER, 1 Bit, LOGPIXELS = Auflösung.
+- EndPage/NEWFRAME schickt die Seite als PCL-Raster (ESC*t…R, Verdichtung
+  2 = PackBits, leere Zeilen als ESC*b…Y) an den Anschluss über `_lcreat`
+  (LPTn über den Kernel, also auch ein Netzdrucker per `NET USE LPT1`),
+  `FILE:` nach `WINDIR\DRUCK.PRN`, DOCINFO.lpszOutput in diese Datei. Kein
+  Spooler: gedruckt wird im Aufruf, alle 128 Zeilen kommt die
+  Abbruchroutine (SetAbortProc) dran.
+- Escape: QUERYESCSUPPORT, STARTDOC, NEWFRAME, NEXTBAND (ein Band = die
+  Seite), ENDDOC, ABORTDOC, SETABORTPROC, GETPHYSPAGESIZE,
+  GETPRINTINGOFFSET, GETSCALINGFACTOR, SETCOPYCOUNT, PASSTHROUGH,
+  GETTECHNOLOGY („PCL“), GETSETPRINTORIENT, BANDINFO.
+- PrintDlg (COMMDLG) mit den Vorlagen „Drucken“ (Steuerelemente wie
+  Windows 3.1: rad1–3, edt1–3, cmb1, chx1/2, psh1) und
+  „Druckereinrichtung“ (Hoch/Quer, A4/Letter), Hooks und eigene Vorlagen
+  wie bei den anderen Dialogen, PD_RETURNDEFAULT/RETURNDC/RETURNIC,
+  DEVMODE (3.1, 68 Byte) und DEVNAMES. Einstellungen in der WIN.INI im
+  Abschnitt `[AT-DOS Laserdrucker,LPT1]` (Orientation, PaperSize,
+  Resolution) wie bei den Treibern von Windows.
+- Eingebautes Modul `ATPCL` (LoadLibrary("ATPCL.DRV")): DeviceMode (13),
+  ExtDeviceMode (90), DeviceCapabilities (91).
+- Dabei behoben: Ellipse lief bei Radien über ~200 Punkte über
+  (a²·y² in 32 Bit) und ließ oben/unten Lücken im Rand – jetzt Wurzel mit
+  4 Nachkommabits, Randzeilen waagerecht verbunden.
+- Platz: CURL von Diskette 3 auf Diskette 4 (GUI.EXE wuchs).
+
+Geprüft in QEMU: W16TEST (neuer Teil „Drucken“: PrintDlg mit
+PD_RETURNDEFAULT, StartDoc nach W16TEST.PRN, Text in Arial und in der
+Grundschrift, Rechteck, Ellipse, Linie) – 96 OK; die Datei mit einem
+PCL-Leser im Scratchpad (`/tmp/claude-0/prn/pcl2png.py`) als Bild
+angesehen. Offen: Access-Berichte, Word/Excel, Druck auf echtes LPT in
+86Box, Graustufen (heute Schwelle hell/dunkel), Stiftbreiten.

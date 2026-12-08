@@ -535,6 +535,13 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   (RegQueryValueEx & Co.), MapSL/MapLS, __0040H mit laufendem Takt
 - Win16: Access 2.0 (Setup, NWIND.MDB öffnen, Tabellen, Formulare) – Haken WH_CBT/
   WH_CALLWNDPROC (MFC 2.x), WM_SETREDRAW, GlobalAlloc in 32-Byte-Schritten
+- Win16: Drucken – eingebauter Drucker „AT-DOS Laserdrucker“ (Treiber ATPCL):
+  Druckerkontext als einfarbige Seitenbitmap (A4/Letter, 75/150/300 dpi, hoch/quer),
+  Ausgabe als PCL-Raster (HP LaserJet) an LPTn (auch Netzdrucker per NET USE) oder
+  in eine Datei; CreateDC/CreateIC, Escape (STARTDOC, NEWFRAME, NEXTBAND …),
+  StartDoc/StartPage/EndPage/EndDoc/AbortDoc/SetAbortProc/ResetDC, PrintDlg mit
+  den Dialogen „Drucken“ und „Druckereinrichtung“, ExtDeviceMode/
+  DeviceCapabilities im eingebauten Modul ATPCL
 - Win16-Registeraufrufe: keybd_event/mouse_event (Eingaben einspeisen),
   SwitchStackTo/SwitchStackBack, HandleParamError, NetBIOSCall
 - Win16-GDI: GetDCState/SetDCState, CreateDIBSection (DIB-Abschnitte bis

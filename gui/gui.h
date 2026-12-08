@@ -154,6 +154,17 @@ void th_drop_task(int t);
 void th_drop_sel(WORD sel);
 void th_set_parent(int t, int p);
 WORD th_parent(int t);
+/* print.c: Drucker (docs/GUI-WIN16.md "Drucken") */
+short prn_caps(HDC h, short i);              /* GetDeviceCaps, 8000h = kein Drucker */
+void  prn_del(HDC h);                        /* DeleteDC */
+HGDIOBJ prn_font(HGDIOBJ bmo, HGDIOBJ f, BYTE stock);
+int   prn_face(HGDIOBJ bmo, int fc, BYTE pf);
+BYTE FAR *gdi_bmrow(HGDIOBJ o, WORD y, WORD FAR *pitch);   /* gdi.c */
+/* commdlg.c: fuer die Druckdialoge */
+extern DWORD cderr;
+extern BOOL cd_ret;
+const BYTE FAR *cd_tpl(DWORD fl, DWORD f_tpl, DWORD f_hnd, WORD hinst,
+                       LPCSTR name, const BYTE FAR *ours, WORD FAR *sel);
 WORD ds_of_code(WORD sel, WORD fb);         /* DS fuer Rueckruf (krnl.c) */
 void ds_cache_clear(void);              /* Modul 0.. oder -1 */
 void dos_int(void FAR *r);

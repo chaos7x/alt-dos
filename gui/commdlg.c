@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
- * AT-DOS GUI - Standarddialoge (COMMDLG): Datei oeffnen/speichern, Suchen,
- * Drucken (meldet "kein Drucker", solange es keine Druckertreiber gibt).
+ * AT-DOS GUI - Standarddialoge (COMMDLG): Datei oeffnen/speichern, Suchen;
+ * Drucken: PrintDlg in print.c.
  * Schnittstelle wie COMMDLG.DLL von Windows 3.1 (OPENFILENAME, FINDREPLACE,
  * Nachricht "commdlg_FindReplace"); Aufbau und Aussehen eigener Entwurf.
  */
@@ -47,7 +47,7 @@ short API GetWindowTextLength(HWND h);
 BOOL API IsWindowVisible(HWND h);
 BOOL API EnableWindow(HWND h, BOOL on);
 
-static DWORD cderr;
+DWORD cderr;                            /* auch print.c */
 DWORD API CommDlgExtendedError(void) { return cderr; }
 
 short API GetFileTitle(LPCSTR path, LPSTR buf, WORD n)
@@ -70,7 +70,7 @@ short API GetFileTitle(LPCSTR path, LPSTR buf, WORD n)
 #define SW_HIDE  0
 
 /* Vorlage waehlen: eigene des Programms (ENABLETEMPLATE[HANDLE]) oder unsere */
-static const BYTE FAR *cd_tpl(DWORD fl, DWORD f_tpl, DWORD f_hnd, WORD hinst,
+const BYTE FAR *cd_tpl(DWORD fl, DWORD f_tpl, DWORD f_hnd, WORD hinst,
                               LPCSTR name, const BYTE FAR *ours, WORD FAR *sel)
 {
     *sel = 0;
@@ -91,8 +91,8 @@ static WORD hq[5];
    die schon gefuellte Dateiliste). Rueckgabe != 0: Aufrufer gibt cd_ret
    zurueck. */
 static BYTE cd_init;
-static BOOL cd_ret;
-static BOOL cd_hook(DWORD hook, WORD hinst, HWND d, WORD m, WORD wp, DWORD lp, IDLGPROC self)
+BOOL cd_ret;
+BOOL cd_hook(DWORD hook, WORD hinst, HWND d, WORD m, WORD wp, DWORD lp, IDLGPROC self)
 {
     if (!hook)
         return 0;
@@ -1239,32 +1239,17 @@ BOOL API ChooseFont(BYTE FAR *p)
     return dlg_run(d, owner) == 1;
 }
 
-/* ---- Drucken: es gibt noch keine Druckertreiber der Oberflaeche ---- */
-BOOL API PrintDlg(BYTE FAR *p)
-{
-    DWORD fl = *(DWORD FAR *)(p + 12);
-    cderr = 0x1008;                             /* PDERR_NODEFAULTPRN    */
-    if (!(fl & 0x00000480UL))                   /* PD_NOWARNING, RETURNDEFAULT */
-        MessageBox(*(WORD FAR *)(p + 4),
-                   "Es ist kein Drucker eingerichtet.\n"
-                   "Drucken aus der grafischen Oberfl\xE4" "che geht noch nicht.",
-                   (fl & 0x40) ? "Druckereinrichtung" : "Drucken", 0x30);
-    return 0;
-}
+/* ---- Drucken: PrintDlg und die Druckdialoge stehen in print.c ---- */
 
 /* Dialogprozeduren von COMMDLG als Exporte (wie Wine): Programme, die
    eigene Vorlagen mit einer fremden Prozedur verbinden, rufen sie direkt.
-   Drucken gibt es nicht ("kein Drucker") - die Druckdialoge lehnen ab. */
+   Die Druckdialoge (PrintDlgProc, PrintSetupDlgProc) stehen in print.c. */
 BOOL API FileOpenDlgProc(HWND d, WORD m, WORD wp, DWORD lp) { return fd_proc(d, m, wp, lp); }
 BOOL API FileSaveDlgProc(HWND d, WORD m, WORD wp, DWORD lp) { return fd_proc(d, m, wp, lp); }
 BOOL API ColorDlgProc(HWND d, WORD m, WORD wp, DWORD lp) { return cc_proc(d, m, wp, lp); }
 BOOL API FindTextDlgProc(HWND d, WORD m, WORD wp, DWORD lp) { return fr_proc(d, m, wp, lp); }
 BOOL API ReplaceTextDlgProc(HWND d, WORD m, WORD wp, DWORD lp) { return fr_proc(d, m, wp, lp); }
 BOOL API FormatCharDlgProc(HWND d, WORD m, WORD wp, DWORD lp) { return cf_proc(d, m, wp, lp); }
-BOOL API PrintDlgProc(HWND d, WORD m, WORD wp, DWORD lp)
-{ (void)d; (void)m; (void)wp; (void)lp; return 0; }
-BOOL API PrintSetupDlgProc(HWND d, WORD m, WORD wp, DWORD lp)
-{ (void)d; (void)m; (void)wp; (void)lp; return 0; }
 short API FontStyleEnumProc(DWORD lf, DWORD tm, short type, DWORD lp)
 { (void)lf; (void)tm; (void)type; (void)lp; return 1; }
 short API FontFamilyEnumProc(DWORD lf, DWORD tm, short type, DWORD lp)

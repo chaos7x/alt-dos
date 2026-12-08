@@ -717,6 +717,10 @@ static BYTE FAR *row8(short y)
         return SR8(y);
     return SELOF(tb[0]) ? tb[0] + (WORD)y * tpitch : bandrow(tb[1], y, tpitch);
 }
+/* Zeile y der Ebene p: einfarbige Bitmaps ueber 64 KB liegen in Streifen
+   wie 256 Farben (Druckseite, print.c) - dort tb[0] = 0, nur Ebene 0 */
+#define TBR(p, y) (SELOF(tb[0]) ? tb[p] + (WORD)(y) * tpitch : row8(y))
+#define TBAND (!tscr && !SELOF(tb[0]))
 
 /* Bildbereich sichern und zurueckkopieren (Aufklappmenues, wie
    CS_SAVEBITS bei Windows): beim Schliessen kopiert die Oberflaeche den
@@ -811,7 +815,7 @@ static void span(short x0, short x1, short y, PIX c, BYTE rop)
     }
     if (rop == 0 && b1 > b0 + 1) {      /* Mitte je Ebene am Stueck     */
         for (p = 0; p < tnp; p++) {
-            BYTE FAR *d = tb[p] + o;
+            BYTE FAR *d = TBR(p, y);
             BYTE on = tnp == 1 ? pmono(c) : (c >> p) & 1;
             PL(p);
             if (on) {
@@ -826,7 +830,7 @@ static void span(short x0, short x1, short y, PIX c, BYTE rop)
         return;
     }
     for (p = 0; p < tnp; p++) {
-        BYTE FAR *d = tb[p] + o;
+        BYTE FAR *d = TBR(p, y);
         BYTE on = tnp == 1 ? pmono(c) : (c >> p) & 1;
         PL(p);
         for (b = b0; b <= b1; b++) {
@@ -924,7 +928,7 @@ static void rfill(short x0, short y0, short x1, short y1, PIX c, BYTE rop)
         dfill(x0, y0, x1, y1, c > 15 ? i16[(BYTE)c] : (BYTE)c, rop);
         return;
     }
-    if (tnp >= 8 || rop != 0) {
+    if (tnp >= 8 || rop != 0 || TBAND) {
         for (y = y0; y < y1; y++)
             span(x0, x1, y, c, rop);
         return;
@@ -977,7 +981,7 @@ static PIX getpx(short x, short y)
     if (tnp == 8)
         return row8(y)[x];
     if (tnp == 1)
-        return (tb[0][o] & m) ? PWHITE : 0;
+        return (TBR(0, y)[x >> 3] & m) ? PWHITE : 0;
     DB(x, y, x + 1, y + 1);
     for (p = 0; p < 4; p++) {
         PL(p);
@@ -1129,8 +1133,19 @@ static void glyph(short x, short y, BYTE ch, PIX fg, PIX bg, BYTE opaque,
             PL(p);
             for (j = 0; j < nk; j++) {
                 BYTE cell = cellk[j], hi = !bxk[j];
-                BYTE FAR *d = tb[p] + (WORD)(y + r0) * tpitch + (x >> 3) + bxk[j];
+                BYTE FAR *d = TBR(p, y + r0) + (x >> 3) + bxk[j];
                 WORD pt = tpitch;
+                if (TBAND) {                    /* Streifen: Zeile fuer Zeile */
+                    for (r = r0; r < r1; r++) {
+                        BYTE fm = (BYTE)(hi ? gw[r] >> 8 : gw[r]) & cell;
+                        d = TBR(0, y + r) + (x >> 3) + bxk[j];
+                        if (opaque)
+                            *d = (BYTE)((*d & ~cell) | (fon ? fm : (BYTE)(cell & ~fm)));
+                        else if (fm)
+                            *d = fon ? (BYTE)(*d | fm) : (BYTE)(*d & ~fm);
+                    }
+                    continue;
+                }
                 if (opaque && fon == bon) {     /* ganze Zelle eine Farbe */
                     for (r = r0; r < r1; r++, d += pt)
                         *d = fon ? (BYTE)(*d | cell) : (BYTE)(*d & ~cell);
@@ -1234,7 +1249,7 @@ static void bits_draw(short x, short y, const BYTE FAR *src, WORD w, WORD h, WOR
                     continue;
                 }
                 for (p = 0; p < tnp; p++) {
-                    BYTE FAR *d = tb[p] + o + bx;
+                    BYTE FAR *d = TBR(p, yy) + bx;
                     BYTE on = tnp == 1 ? pmono(fg) : (fg >> p) & 1;
                     PL(p);
                     *d = on ? (BYTE)(*d | fm) : (BYTE)(*d & ~fm);
@@ -1316,13 +1331,18 @@ static short scl(short v, short a, short b)
 struct dcs;
 static short dc_lsy(struct dcs *d, short v);
 static int font_tt_(HGDIOBJ f, BYTE FAR * FAR *lfo, struct dcs *d);
+static HGDIOBJ dc_pfont(struct dcs *d, HGDIOBJ f);
+static int dc_pface(struct dcs *d, int fc, BYTE pf);
 #define font_tt(f, lfo) font_tt_(f, lfo, d)
 static int font_tt_(HGDIOBJ f, BYTE FAR * FAR *lfo, struct dcs *d)
 {
-    WORD i = OI(f);
+    WORD i;
     BYTE FAR *l;
     int fc;
     short ht;
+    if (d)                              /* Drucker: Grundschrift (print.c) */
+        f = dc_pfont(d, f);
+    i = OI(f);
     if (!lf_sel || f < 0x6000u || i >= NOBJ || ob[i].type != OB_FONT || ob[i].stock)
         return -1;
     l = LF(i);
@@ -1331,6 +1351,8 @@ static int font_tt_(HGDIOBJ f, BYTE FAR * FAR *lfo, struct dcs *d)
     if (!l[18])
         return -1;
     fc = tt_find((LPCSTR)(l + 18), (BYTE)((*(short FAR *)(l + 8) >= 600) | (l[10] ? 2 : 0)));
+    if (d)                              /* Drucker: keine Rasterschriften */
+        fc = dc_pface(d, fc, l[17]);
     if (fc < 0)
         return -1;
     ht = *(short FAR *)l;
@@ -1637,7 +1659,7 @@ static HGDIOBJ bm_new(WORD w, WORD h, BYTE np)
         np = NPC;
     pitch = np == 16 ? w * 2 : np == 8 ? (w + 1) & ~1 : ((w + 15) >> 4) << 1;
     sz = (unsigned long)pitch * h * (np >= 8 ? 1 : np);
-    if (sz > 0xFFF0UL && np != 4 && (np < 8 || (DWORD)pitch * 2 > 0xFFF0UL))
+    if (sz > 0xFFF0UL && np != 4 && ((np > 1 && np < 8) || (DWORD)pitch * 2 > 0xFFF0UL))
         return 0;
     if (sz > 0xFFF0UL && np == 4 && sz / 4 > 0xFFF0UL)
         return 0;
@@ -1647,7 +1669,7 @@ static HGDIOBJ bm_new(WORD w, WORD h, BYTE np)
         return 0;
     bmgen++;
     bm[i].used = 1;
-    if (sz > 0xFFF0UL && np >= 8) {             /* Streifen             */
+    if (sz > 0xFFF0UL && (np >= 8 || np == 1)) {    /* Streifen (auch Druckseite) */
         WORD sh = 0, n, k, r;
         WORD FAR *v;
         while (((DWORD)pitch << (sh + 1)) <= 0xFFF0UL && sh < 14)
@@ -1727,6 +1749,15 @@ struct dcs {
     struct dcs *saved;
 };
 static struct dcs dcv[NDC];
+/* Druckerkontext = Speicher-DC mit der Seitenbitmap von print.c */
+static HGDIOBJ dc_pfont(struct dcs *d, HGDIOBJ f)
+{
+    return d->mem ? prn_font(d->bmo, f, (BYTE)(f < 0x6000u || OI(f) >= NOBJ || ob[OI(f)].stock)) : f;
+}
+static int dc_pface(struct dcs *d, int fc, BYTE pf)
+{
+    return d->mem ? prn_face(d->bmo, fc, pf) : fc;
+}
 static short dc_lsy(struct dcs *d, short v) { return LSY(d, v); }
 /* Mit SelectClipRgn gewaehlte Region je DC (Geraetepunkte zum Ursprung,
    fern: DGROUP ist voll). Wie Windows gilt sie weiter, wenn der sichtbare
@@ -2554,7 +2585,9 @@ DWORD API GetNearestColor(HDC h, DWORD c) { (void)h; return px_rgb(rp(c)); }
 
 short API GetDeviceCaps(HDC h, short i)
 {
-    (void)h;
+    short v = prn_caps(h, i);           /* Drucker (print.c)            */
+    if (v != (short)0x8000)
+        return v;
     switch (i) {
     case 8: return SCR_W;               /* HORZRES */
     case 10: return SCR_H;              /* VERTRES */
@@ -2978,26 +3011,35 @@ BOOL API Ellipse(HDC h, short l, short t, short r, short b)
     if (a <= 0 || bb <= 0)
         return 1;
     cx2 = l + r; cy2 = t + b;           /* doppelte Mitte               */
-    a2 = a * a; b2 = bb * bb;
+    /* x = a * sqrt(b^2 - y^2) / b, Wurzel mit 4 Nachkommabits - ohne
+       Ueberlauf auch bei Radien ueber 200 (Drucker, 300 dpi); der Rand
+       verbindet die Zeilen waagerecht (oben und unten sonst Luecken) */
+    b2 = bb * bb;
+    a2 = a;                             /* x der vorigen Zeile          */
     for (yy = 0; yy <= bb; yy++) {
-        /* x = a * sqrt(1 - y^2/b^2) */
-        long v = a2 - (a2 * yy * yy) / b2, lo = 0, hi = a;
+        long v = (b2 - (long)yy * yy) << 8, lo = 0, hi = 16 * bb, x1;
         while (lo < hi) {
             long m = (lo + hi + 1) / 2;
             if (m * m <= v) lo = m; else hi = m - 1;
         }
-        x = lo;
+        x = (a * lo + 8 * bb) / (16 * bb);
         y = yy;
+        x1 = yy && a2 - 1 > x ? a2 - 1 : x;
+        a2 = x;
         if (br && br->style != 1) {
             cfill(d, (short)(cx2 / 2 - x), (short)(cy2 / 2 - y), (short)(cx2 / 2 + x), (short)(cy2 / 2 - y + 1), rp(br->color), 0);
             cfill(d, (short)(cx2 / 2 - x), (short)(cy2 / 2 + y), (short)(cx2 / 2 + x), (short)(cy2 / 2 + y + 1), rp(br->color), 0);
         }
         if (pn && pn->style != 5) {
             PIX c = rp(pn->color);
-            cpixel(d, (short)(cx2 / 2 - x), (short)(cy2 / 2 - y), c, 0);
-            cpixel(d, (short)(cx2 / 2 + x - 1), (short)(cy2 / 2 - y), c, 0);
-            cpixel(d, (short)(cx2 / 2 - x), (short)(cy2 / 2 + y), c, 0);
-            cpixel(d, (short)(cx2 / 2 + x - 1), (short)(cy2 / 2 + y), c, 0);
+            short xl = (short)(cx2 / 2 - x1), xr = (short)(cx2 / 2 - x + 1);
+            short ul = (short)(cx2 / 2 + x - 1), ur = (short)(cx2 / 2 + x1);
+            if (xr <= xl) xr = xl + 1;
+            if (ur <= ul) ur = ul + 1;
+            cfill(d, xl, (short)(cy2 / 2 - y), xr, (short)(cy2 / 2 - y + 1), c, 0);
+            cfill(d, ul, (short)(cy2 / 2 - y), ur, (short)(cy2 / 2 - y + 1), c, 0);
+            cfill(d, xl, (short)(cy2 / 2 + y), xr, (short)(cy2 / 2 + y + 1), c, 0);
+            cfill(d, ul, (short)(cy2 / 2 + y), ur, (short)(cy2 / 2 + y + 1), c, 0);
         }
     }
     return 1;
@@ -3726,8 +3768,18 @@ BOOL API DeleteDC(HDC h)
     struct dcs *d = dptr(h);
     if (!d)
         return 0;
+    prn_del(h);                         /* Drucker: Seite, Anschluss    */
     dc_release(h);
     return 1;
+}
+/* Zeile y einer Bitmap (Druckseite, print.c): Breite in Byte nach *pitch */
+BYTE FAR *gdi_bmrow(HGDIOBJ o, WORD y, WORD FAR *pitch)
+{
+    struct bmp *b = bptr(o);
+    if (!b || y >= b->h)
+        return 0;
+    *pitch = b->pitch;
+    return bmrow(b, y);
 }
 HBITMAP API CreateCompatibleBitmap(HDC h, short w, short hh)
 {
@@ -3854,13 +3906,12 @@ static void rowput(short x, short y, short n, const PIX FAR *v)
     }
     DB(x, y, x + n, y + 1);
     for (i = 0; i < n; i++, x++) {
-        WORD o = y * tpitch + (x >> 3);
         BYTE m = 0x80 >> (x & 7);
         PIX c = tnp == 4 && v[i] > 15 ? i16[(BYTE)v[i]] : v[i];
         for (p = 0; p < tnp; p++) {
             BYTE on = tnp == 1 ? pmono(c) : (c >> p) & 1;
             PL(p);
-            if (on) tb[p][o] |= m; else tb[p][o] &= ~m;
+            if (on) TBR(p, y)[x >> 3] |= m; else TBR(p, y)[x >> 3] &= ~m;
         }
     }
 }
@@ -3913,7 +3964,7 @@ static BYTE sget(const BYTE FAR *row, short pos)
 }
 
 /* alter Weg (ohne Zeilenpuffer): je Byte und Ebene ausrichten */
-static void slow_row(BYTE r3, short useS, WORD o, short b0, short b1, short x0, short x1,
+static void slow_row(BYTE r3, short useS, short yy, short b0, short b1, short x0, short x1,
                      short sx, short sy, PIX P, PIX dtx, PIX dbk)
 {
     short b, p;
@@ -3924,9 +3975,9 @@ static void slow_row(BYTE r3, short useS, WORD o, short b0, short b1, short x0, 
         if (b == b0) m &= (BYTE)(0xFF >> (x0 & 7));
         if (b == b1) m &= (BYTE)(0xFF << (7 - ((x1 - 1) & 7)));
         if (useS && fsnp == 1)
-            sb = sget(fsb[0] + (WORD)sy * fsp, pos);
+            sb = sget(srow8(sy), pos);
         for (p = 0; p < tnp; p++) {
-            BYTE FAR *d = tb[p] + o + b;
+            BYTE FAR *d = TBR(p, yy) + b;
             BYTE S = 0, Pb = (BYTE)((P >> p) & 1 ? 0xFF : 0), r;
             if ((tscr || fsscr) && gdir)
                 plsel((BYTE)p);
@@ -3946,7 +3997,6 @@ static void fast_row(BYTE r3, short useS, short yy, short x0, short x1, short sx
                      PIX P, PIX dtx, PIX dbk)
 {
     short b0 = x0 >> 3, b1 = (x1 - 1) >> 3, p;
-    WORD o = (WORD)yy * tpitch;
     BYTE useD = (BYTE)(((r3 >> 1) ^ r3) & 0x55);    /* Ziel gelesen?   */
     if (tnp == 16) {                    /* High Color: je Punkt ein Wort */
         WORD FAR *d = (WORD FAR *)row8(yy) + x0;
@@ -3965,7 +4015,7 @@ static void fast_row(BYTE r3, short useS, short yy, short x0, short x1, short sx
                     S = sr[i];
                 else {
                     short q = sx + i;
-                    S = (fsb[0][(WORD)sy * fsp + (q >> 3)] & (0x80 >> (q & 7))) ? dbk : dtx;
+                    S = (srow8(sy)[q >> 3] & (0x80 >> (q & 7))) ? dbk : dtx;
                 }
             }
             if (r3 == 0x33) r = ~S;
@@ -3990,7 +4040,7 @@ static void fast_row(BYTE r3, short useS, short yy, short x0, short x1, short sx
                     S = sr[i];
                 else {
                     short q = sx + i;
-                    S = (BYTE)((fsb[0][(WORD)sy * fsp + (q >> 3)] & (0x80 >> (q & 7))) ? dbk : dtx);
+                    S = (BYTE)((srow8(sy)[q >> 3] & (0x80 >> (q & 7))) ? dbk : dtx);
                 }
             }
             if (r3 == 0x33) r = inv8[S];
@@ -4013,7 +4063,7 @@ static void fast_row(BYTE r3, short useS, short yy, short x0, short x1, short sx
         BYTE mf = (BYTE)(0xFF >> (x0 & 7)), ml = (BYTE)(0xFF << (7 - ((x1 - 1) & 7)));
         BYTE FAR *sv[4];
         if (!rb_sel || nb > 84) {       /* ohne Puffer: der alte Weg     */
-            slow_row(r3, useS, o, b0, b1, x0, x1, sx, sy, P, dtx, dbk);
+            slow_row(r3, useS, yy, b0, b1, x0, x1, sx, sy, P, dtx, dbk);
             return;
         }
         if (nb == 1)
@@ -4021,7 +4071,7 @@ static void fast_row(BYTE r3, short useS, short yy, short x0, short x1, short sx
         /* Quellzeile(n) einmal ausrichten: Byte i gehoert zu Ziel b0 + i */
         nq = !useS ? 0 : fsnp == 1 ? 1 : tnp;
         for (q = 0; q < nq; q++) {
-            const BYTE FAR *row = fsb[q] + (WORD)sy * fsp;
+            const BYTE FAR *row = fsnp != 1 ? fsb[q] + (WORD)sy * fsp : srow8(sy);
             short pos = sx - (x0 & 7), j = pos >> 3, sh = pos & 7;
             BYTE FAR *o2 = (BYTE FAR *)MKFP(rb_sel, q * 84);
             BYTE a, c;
@@ -4038,7 +4088,7 @@ static void fast_row(BYTE r3, short useS, short yy, short x0, short x1, short sx
         for (q = 0; q < 4; q++)
             sv[q] = (BYTE FAR *)MKFP(rb_sel, (fsnp == 1 ? 0 : q) * 84);
         for (p = 0; p < tnp; p++) {
-            BYTE FAR *d = tb[p] + o + b0;
+            BYTE FAR *d = TBR(p, yy) + b0;
             BYTE FAR *S = sv[p];
             BYTE Pb = (BYTE)((P >> p) & 1 ? 0xFF : 0), sxr = 0, sor = 0;
             PL(p);
@@ -4888,12 +4938,6 @@ short API GetKerningPairs(HDC h, short n, void FAR *kp)
     (void)h; (void)n; (void)kp;
     return 0;
 }
-/* Drucken gibt es noch nicht (StartDoc scheitert) */
-short API SetAbortProc(HDC h, DWORD proc)
-{
-    (void)h; (void)proc;
-    return 1;
-}
 BOOL API GetBitmapDimensionEx(HBITMAP b, SIZE FAR *s) { (void)b; s->cx = s->cy = 0; return 1; }
 BOOL API SetBitmapDimensionEx(HBITMAP b, short x, short y, SIZE FAR *s)
 {
@@ -5560,11 +5604,6 @@ WORD API GetSystemPaletteEntries(HDC h, WORD start, WORD n, void FAR *out)
     (void)h;
     return GetPaletteEntries(GetStockObject(15), start, n, out);
 }
-HDC API ResetDC(HDC h, const void FAR *dm) { (void)dm; return h; }
-/* Drucken: es gibt (noch) keinen Druckertreiber */
-short API StartDoc(HDC h, const void FAR *di) { (void)h; (void)di; return -1; }
-short API EndDoc(HDC h) { (void)h; return -1; }
-short API AbortDoc(HDC h) { (void)h; return -1; }
 BOOL API GetCurrentPositionEx(HDC h, POINT FAR *p)
 {
     DWORD c = GetCurrentPosition(h);

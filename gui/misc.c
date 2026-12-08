@@ -1,8 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
  * AT-DOS GUI - kleine Module: KEYBOARD (ANSI <-> OEM), SHELL (Ziehen und
- * Ablegen, Info-Fenster) und die Druck-Teile von GDI, solange es keine
- * Druckertreiber gibt (CreateDC fuer Drucker scheitert, Escape meldet 0).
+ * Ablegen, Info-Fenster); Drucken steht in print.c.
  */
 #include "gui.h"
 
@@ -74,21 +73,7 @@ short API ShellAbout(HWND h, LPCSTR app, LPCSTR other, WORD icon)
     return 1;
 }
 
-/* ---- GDI: Drucker ---- */
-HDC API CreateDC(LPCSTR drv, LPCSTR dev, LPCSTR port, LPVOID init)
-{
-    (void)dev; (void)port; (void)init;
-    if (drv && !fstricmp(drv, "DISPLAY"))
-        return dc_get(0, 0, 0);
-    if (drv)
-        glogs("CreateDC (kein Druckertreiber): ", drv);
-    return 0;
-}
-short API Escape(HDC h, short esc, short n, LPCSTR in, LPVOID out)
-{
-    (void)h; (void)esc; (void)n; (void)in; (void)out;
-    return 0;
-}
+/* ---- GDI: Drucker (CreateDC, Escape ...) in print.c ---- */
 
 /* ---- USER: wsprintf (cdecl, Argumente auf dem Stapel des Programms) ---- */
 static WORD fmtv(LPSTR out, LPCSTR f, const BYTE FAR *ap)
@@ -253,17 +238,10 @@ short API GetKBCodePage(void)
     return FAPI_FAILED(cp) || !cp ? 437 : (short)cp;
 }
 
-/* Drucken gibt es noch nicht: Seiten melden Fehler (SP_ERROR) */
-short API StartPage(HDC h) { (void)h; return -1; }
-short API EndPage(HDC h) { (void)h; return -1; }
 
 /* ---- fuer Write & Co. ---- */
 WORD atom_add(LPCSTR s);
 WORD API RegisterClipboardFormat(LPCSTR name) { return atom_add(name); }
-HDC API CreateIC(LPCSTR drv, LPCSTR dev, LPCSTR port, LPVOID init)
-{
-    return CreateDC(drv, dev, port, init);
-}
 /* Taste zu einem Zeichen (deutsche Belegung grob): Hochbyte 1 = Umschalt */
 WORD API VkKeyScan(WORD ch)
 {
