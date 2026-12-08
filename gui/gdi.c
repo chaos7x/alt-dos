@@ -5302,9 +5302,34 @@ short API GetDIBits(HDC hd, HBITMAP hb, WORD start, WORD n, void FAR *bits,
 #define NDS 8
 static struct dsec {
     HGDIOBJ bm;
-    WORD sel, boff, w, h, bpp, ncol, lp;
-    BYTE td, use, dirty;
+    WORD sel, bsel, w, h, bpp, ncol, lp;   /* sel: Kopf, bsel: Bits        */
+    BYTE td, use, dirty, tiled;          /* tiled: Bits in Kacheln (g_huge) */
 } __far dsv[NDS];
+/* Bits ueber 64 KB (WinG-Puffer in Fenstergroesse) liegen wie GlobalAlloc
+   in Kacheln im Abstand __AHINCR (8); eine Zeile ueber die Kachelgrenze
+   geht ueber ds_rb (ds_rowput schreibt sie zurueck) */
+static BYTE __far ds_rb[4096];
+static BYTE FAR *ds_row(struct dsec FAR *q, WORD r)   /* r: Zeile der Datei */
+{
+    DWORD l = mulw(r, q->lp);
+    WORD sl = q->bsel + (WORD)(l >> 16) * 8, o = (WORD)l, a;
+    if ((DWORD)o + q->lp <= 0x10000UL)
+        return (BYTE FAR *)MKFP(sl, o);
+    a = (WORD)(0x10000UL - o);
+    fmemcpy(ds_rb, MKFP(sl, o), a);
+    fmemcpy(ds_rb + a, MKFP(sl + 8, 0), q->lp - a);
+    return ds_rb;
+}
+static void ds_rowput(struct dsec FAR *q, WORD r, BYTE FAR *p)
+{
+    DWORD l = mulw(r, q->lp);
+    WORD sl = q->bsel + (WORD)(l >> 16) * 8, o = (WORD)l, a;
+    if (p != ds_rb)
+        return;
+    a = (WORD)(0x10000UL - o);
+    fmemcpy(MKFP(sl, o), ds_rb, a);
+    fmemcpy(MKFP(sl + 8, 0), ds_rb + a, q->lp - a);
+}
 static BYTE __far ds_map[256];
 static PIX __far ds_ex[256];            /* DIB-Nummer -> Punktwert       */
 static int ds_find(HGDIOBJ o)
@@ -5334,10 +5359,16 @@ static void ds_in(int i)
 {
     struct dsec FAR *q = &dsv[i];
     struct bmp *b = bptr(q->bm);
+    WORD r;
     if (!b)
         return;
     ds_hdr(q);
-    dib_fill(b, q->w, q->h, q->bpp, ds_map, MKFP(q->sel, q->boff), q->td);
+    if (!q->tiled) {
+        dib_fill(b, q->w, q->h, q->bpp, ds_map, MKFP(q->bsel, 0), q->td);
+        return;
+    }
+    for (r = 0; r < q->h; r++)
+        dib_rows(b, q->w, q->h, q->bpp, ds_map, ds_row(q, r), q->td, r, 1);
 }
 static void ds_dst(HGDIOBJ o)
 {
@@ -5377,8 +5408,8 @@ static void ds_out(int i)
         ds_ex[k] = ds_pix(b, ds_map[k],
                           q->use != 1 && dmap16 ? dmap16[k] : XC(ds_map[k]));
     for (y = 0; y < q->h; y++) {
-        BYTE FAR *row = (BYTE FAR *)MKFP(q->sel, q->boff) +
-                        mulw(q->td ? y : q->h - 1 - y, q->lp);
+        WORD fr = q->td ? y : q->h - 1 - y;
+        BYTE FAR *row = ds_row(q, fr);
         for (x = 0; x < q->w; x++) {
             PIX v = bm_px(b, x, y);
             if (q->bpp == 24) {
@@ -5413,6 +5444,7 @@ static void ds_out(int i)
             }
             dib_put(row, x, q->bpp, (BYTE)j);
         }
+        ds_rowput(q, fr, row);
     }
 }
 void gdi_dsflush(void)
@@ -5430,18 +5462,20 @@ static void ds_drop(HGDIOBJ o)
     if (i < 0)
         return;
     seg_del(dsv[i].sel);
+    if (!dsv[i].tiled || !g_hfree(dsv[i].bsel))
+        seg_del(dsv[i].bsel);
     dsv[i].sel = 0;
     dsn--;
 }
 static DWORD ds_bits(HGDIOBJ o)
 {
     int i = ds_find(o);
-    return i < 0 ? 0 : ((DWORD)dsv[i].sel << 16) | dsv[i].boff;
+    return i < 0 ? 0 : (DWORD)dsv[i].bsel << 16;
 }
 /* Texte fern: DGROUP von GUI.EXE ist voll */
 static const char __far ds_m1[] = "CreateDIBSection: Dateiabbildung nicht unterstuetzt, section ";
 static const char __far ds_m2[] = "CreateDIBSection: Format nicht unterstuetzt, Bit ";
-static const char __far ds_m3[] = "CreateDIBSection: ueber 64 KB nicht unterstuetzt, Kopf ";
+static const char __far ds_m3[] = "CreateDIBSection: Kopf zu gross oder Zeile ueber 4 KB, Kopf ";
 HBITMAP API CreateDIBSection(HDC hd, const BYTE FAR *bi, WORD use,
                              DWORD FAR *pbits, WORD sec, DWORD off)
 {
@@ -5480,21 +5514,35 @@ HBITMAP API CreateDIBSection(HDC hd, const BYTE FAR *bi, WORD use,
         ncol = *(const WORD FAR *)(bi + 32);
     hdr = hs + ncol * (use == 1 ? 2 : core ? 3 : 4);
     lp = (WORD)((((DWORD)w * bpp + 31) >> 5) << 2);
-    q->boff = (hdr + 15) & ~15;
     q->h = (WORD)(hh < 0 ? -hh : hh);
-    sz = (DWORD)q->boff + mulw(lp, q->h);
-    if (sz > 0xFFF0UL || hdr > 2048) {
+    sz = mulw(lp, q->h);
+    if (hdr > 2048 || (sz > 0xFFF0UL && lp > sizeof ds_rb)) {
         glogfn(ds_m3, hdr);
         return 0;
     }
     o = bm_new(w, q->h, NPC);
     if (!o)
         return 0;
-    if (!(q->sel = seg_new((WORD)sz))) {
+    q->tiled = (BYTE)(sz > 0xFFF0UL);
+    q->sel = seg_new(hdr);
+    q->bsel = !q->sel ? 0 : q->tiled ? g_huge(sz) : seg_new((WORD)sz);
+    if (q->tiled && q->bsel)
+        q->bsel |= 7;
+    if (!q->bsel) {
+        seg_del(q->sel);
+        q->sel = 0;
         DeleteObject(o);
         return 0;
     }
-    fmemset(MKFP(q->sel, 0), 0, (WORD)sz);
+    {                                   /* Bits nullen, Kachel fuer Kachel */
+        DWORD n = sz;
+        WORD k;
+        for (k = 0; n; k++) {
+            WORD c = n > 0x8000UL ? 0x8000 : (WORD)n;
+            fmemset(MKFP(q->bsel + (k >> 1) * 8, (k & 1) ? 0x8000 : 0), 0, c);
+            n -= c;
+        }
+    }
     fmemcpy(MKFP(q->sel, 0), bi, hdr);
     q->bm = o;
     q->w = w; q->bpp = bpp; q->ncol = ncol; q->lp = lp;
@@ -5504,8 +5552,71 @@ HBITMAP API CreateDIBSection(HDC hd, const BYTE FAR *bi, WORD use,
     dsn++;
     ds_in(i);
     if (pbits)
-        *pbits = ((DWORD)q->sel << 16) | q->boff;
+        *pbits = (DWORD)q->bsel << 16;
     return o;
+}
+
+/* Farbtabelle des DIB-Abschnitts in der DC (Win95, WinG): Gezeichnetes
+   erst in die Bits, dann Tabelle aendern und die Bitmap neu aufbauen */
+static int ds_ofdc(HDC h)
+{
+    struct dcs *d = dptr(h);
+    return d && d->mem ? ds_find(d->bmo) : -1;
+}
+WORD API SetDIBColorTable(HDC h, WORD st, WORD n, const BYTE FAR *c)
+{
+    int i = ds_ofdc(h);
+    struct dsec FAR *q;
+    BYTE FAR *hd;
+    WORD k, es;
+    if (i < 0)
+        return 0;
+    q = &dsv[i];
+    if (q->use || st >= q->ncol)
+        return 0;
+    if (q->dirty)
+        ds_out(i);
+    hd = MKFP(q->sel, 0);
+    es = *(WORD FAR *)hd == 12 ? 3 : 4;
+    if (n > q->ncol - st)
+        n = q->ncol - st;
+    for (k = 0; k < n; k++)
+        fmemcpy(hd + *(WORD FAR *)hd + (st + k) * es, c + k * 4, 3);
+    ds_in(i);
+    return n;
+}
+WORD API GetDIBColorTable(HDC h, WORD st, WORD n, BYTE FAR *c)
+{
+    int i = ds_ofdc(h);
+    struct dsec FAR *q;
+    const BYTE FAR *hd;
+    WORD k, es;
+    if (i < 0)
+        return 0;
+    q = &dsv[i];
+    if (q->use || st >= q->ncol)
+        return 0;
+    hd = MKFP(q->sel, 0);
+    es = *(const WORD FAR *)hd == 12 ? 3 : 4;
+    if (n > q->ncol - st)
+        n = q->ncol - st;
+    for (k = 0; k < n; k++) {
+        fmemcpy(c + k * 4, hd + *(const WORD FAR *)hd + (st + k) * es, 3);
+        c[k * 4 + 3] = 0;
+    }
+    return n;
+}
+/* WinGGetDIBPointer: Bits und Kopf (BITMAPINFOHEADER + Farbtabelle) */
+DWORD gdi_dsinfo(HGDIOBJ o, BYTE FAR *bi)
+{
+    int i = ds_find(o);
+    const BYTE FAR *hd;
+    if (i < 0)
+        return 0;
+    hd = MKFP(dsv[i].sel, 0);
+    if (bi)
+        fmemcpy(bi, hd, *(const WORD FAR *)hd + dsv[i].ncol * 4);
+    return (DWORD)dsv[i].bsel << 16;
 }
 
 /* Metadateien: Bytes im Speicherblock (Handle = Block) */

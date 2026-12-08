@@ -1267,8 +1267,6 @@ WORD API CreateHalftonePalette(HDC h)
     lp[2] = (BYTE)n; lp[3] = (BYTE)(n >> 8);
     return CreatePalette((const void FAR *)lp);
 }
-WORD API SetDIBColorTable(HDC h, WORD s, WORD n, const void FAR *c) { (void)h; (void)s; (void)n; (void)c; return 0; }
-WORD API GetDIBColorTable(HDC h, WORD s, WORD n, void FAR *c) { (void)h; (void)s; (void)n; (void)c; return 0; }
 void API SetMagicColors(HDC h, DWORD c, WORD i) { (void)h; (void)c; (void)i; }
 
 /* ---- Objekte, Treiber, Kleinkram ------------------------------------------ */
