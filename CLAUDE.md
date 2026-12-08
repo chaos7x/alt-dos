@@ -3237,6 +3237,9 @@ unlesbare FAT 1), der Rest war schon gelöst oder passte nicht.
   die Abbildung, Rectangle ohne Stift wie Windows, Musterpinsel als
   Mischfarbe (`PB_MONO` für einfarbige) – Folienhintergründe mit Verlauf
   vollständig. Meldung weiter offen (nur bei leerer neuer Präsentation).
+  Fenstertabelle `NWND` 64 -> 96 (Zoom-Dialog ohne Eingabefeld: alle 64
+  Plätze belegt, CreateWindowEx gab still 0); Fenstertexte nur noch im
+  fernen Segment (`w_text`), DGROUP danach FA00h.
   Access 2.0 (08.12.2026, Wunsch des Nutzers; `docs/GUI-WIN16.md`
   „Access 2.0“): Systembitmaps OBM_BTNCORNERS/BTSIZE/SIZE, Bitmap-
   Ressourcen über 64 KB (`big_bitmap`), INT 21h 1Fh/32h/5E00h/68h,
