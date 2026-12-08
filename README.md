@@ -548,6 +548,8 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   DIB-Abschnitten, auch über 64 KB; dazu INT 31h (DPMI-Selektoren) für
   Win16-Programme und 32-Bit-Codesegmente. Die Beispiele des WinG-SDK CUBE,
   DOGGIE, HALFTONE, TIMEWING und PALANIM laufen
+- GUI mit True Color (32 Bit je Punkt über VESA, wählbar in der
+  Systemsteuerung „Anzeige“) neben 16 Farben, 256 Farben und High Color
 - GUI mit 256 Farben: Palettenverwaltung wie Windows 3.x (RealizePalette
   belegt die Hardware-Palette, AnimatePalette, PALETTEINDEX,
   SYSPAL_NOSTATIC, WM_PALETTECHANGED/WM_QUERYNEWPALETTE)

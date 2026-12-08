@@ -731,14 +731,17 @@ static void a_schr(void)
    zurueck. Ablage wie Windows NT in der Registry: HKEY_LOCAL_MACHINE\System\
    CurrentControlSet\Services\VESA\Device0, DefaultSettings.BitsPerPel/
    XResolution/YResolution (GUI.EXE liest sie beim Start, SYSTEM.INI
-   [display] nur noch als Rueckfall). Farben: 0 = 16, 1 = 256, 2 = HC. */
+   [display] nur noch als Rueckfall). Farben: 0 = 16, 1 = 256, 2 = HC,
+   3 = True Color (32 Bit). */
 #define NRES 8
 static WORD r_w[NRES], r_h[NRES];
-static BYTE r_f[NRES];                   /* Bit 1: 256 Farben, Bit 2: High Color */
+static BYTE r_f[NRES];                   /* Bit 1: 256 Farben, 2: High Color, 3: True Color */
 static short r_n, a_res, a_col;          /* Liste, Wahl                     */
 static short o_res, o_col;               /* gilt gerade                     */
-static BYTE c_has[3], c_n, c_idx[3];     /* Farben in der Klappliste        */
-static const char *const col_name[3] = { "16 Farben", "256 Farben", "High Color (16 Bit)" };
+static BYTE c_has[4], c_n, c_idx[4];     /* Farben in der Klappliste        */
+static const char *const col_name[4] = { "16 Farben", "256 Farben", "High Color (16 Bit)",
+                                         "True Color (32 Bit)" };
+#define COL_BITS(c) ((c) == 3 ? 32 : (c) == 2 ? 16 : (c) ? 8 : 4)
 static short wait_s;
 /* Ablage wie Windows NT: DefaultSettings.* unter dem Dienst des Treibers */
 static const char k_dev[] =
@@ -761,6 +764,8 @@ static void res_scan(void)
             f = 2;
         else if ((vm.bpp == 16 || vm.bpp == 15) && (vm.model & 0x7F) == 6)
             f = 4;                      /* High Color (5-6-5 oder 5-5-5) */
+        else if (vm.bpp == 32 && (vm.model & 0x7F) == 6)
+            f = 8;                      /* True Color                    */
         else
             continue;
         if (vm.width < 640 || vm.height < 480 || vm.width > 1280 || vm.height > 1024)
@@ -784,7 +789,7 @@ static void res_scan(void)
         r_n++;
     }
     bp = GuiGetDeviceCaps(0, 12);
-    o_col = bp >= 16 ? 2 : bp >= 8 ? 1 : 0;
+    o_col = bp >= 32 ? 3 : bp >= 16 ? 2 : bp >= 8 ? 1 : 0;
     if (o_col == 1)                     /* 256 ueber VIO_SVGA8 (ohne VESA) */
         r_f[0] |= 2;
     j = GuiGetSystemMetrics(0);
@@ -792,19 +797,20 @@ static void res_scan(void)
         if (r_w[k] == j && r_h[k] == (WORD)GuiGetSystemMetrics(1))
             o_res = k;
     c_has[0] = 1;
-    c_has[1] = c_has[2] = 0;
+    c_has[1] = c_has[2] = c_has[3] = 0;
     for (k = 0; k < (WORD)r_n; k++) {
         if (r_f[k] & 2) c_has[1] = 1;
         if (r_f[k] & 4) c_has[2] = 1;
+        if (r_f[k] & 8) c_has[3] = 1;
     }
-    for (c_n = 0, k = 0; k < 3; k++)
+    for (c_n = 0, k = 0; k < 4; k++)
         if (c_has[k])
             c_idx[c_n++] = (BYTE)k;
 }
 /* gibt es Farben c bei Aufloesung k? */
 static short res_ok(short k, short c)
 {
-    return c == 0 ? k == 0 : (r_f[k] & (c == 1 ? 2 : 4)) != 0;
+    return c == 0 ? k == 0 : (r_f[k] & (c == 1 ? 2 : c == 2 ? 4 : 8)) != 0;
 }
 
 static void fill(HDC dc, short l, short t, short r, short b, DWORD c)
@@ -892,7 +898,7 @@ static long anz_farb(HWND h, WORD m, WORD wp, DWORD lp)
         return GuiDefWindowProc(h, m, wp, lp);
     dc = GuiBeginPaint(h, &ps);
     GuiGetClientRect(h, &c);
-    n = a_col == 2 ? 64 : a_col ? 32 : 16;
+    n = a_col == 3 ? 128 : a_col == 2 ? 64 : a_col ? 32 : 16;
     for (i = 0; i < n; i++)
         fill(dc, (short)muldiv(c.right, i, n), 0, (short)muldiv(c.right, i + 1, n),
              c.bottom, a_col ? hue(i, n) : vga16[i]);
@@ -952,7 +958,7 @@ static short anz_apply(HWND h)
     short r;
     if (a_res == o_res && a_col == o_col)
         return 1;
-    r = GuiChangeDisplay(a_col == 2 ? 16 : a_col ? 8 : 4, r_w[a_res], r_h[a_res]);
+    r = GuiChangeDisplay(COL_BITS(a_col), r_w[a_res], r_h[a_res]);
     if (r) {
         GuiMessageBox(h, "Diese Einstellung l\xE4\xDFt sich mit der Grafikkarte nicht "
                       "verwenden (oder es fehlt Arbeitsspeicher). Die alte Einstellung "
@@ -968,12 +974,12 @@ static short anz_apply(HWND h)
     DlgItem(&d, 46, 42, 50, 14, IDYES, BS_DEFPUSHBUTTON | WS_TABSTOP, "BUTTON", "&Ja");
     DlgItem(&d, 104, 42, 50, 14, IDNO, BS_PUSHBUTTON | WS_TABSTOP, "BUTTON", "&Nein");
     if (GuiDialogBox(kt, d.n, h, d_keep, 0) != IDYES) {
-        GuiChangeDisplay(o_col == 2 ? 16 : o_col ? 8 : 4, r_w[o_res], r_h[o_res]);
+        GuiChangeDisplay(COL_BITS(o_col), r_w[o_res], r_h[o_res]);
         return 0;
     }
     o_res = a_res;
     o_col = a_col;
-    GuiRegSetDword(k_dev, "DefaultSettings.BitsPerPel", a_col == 2 ? 16 : a_col ? 8 : 4);
+    GuiRegSetDword(k_dev, "DefaultSettings.BitsPerPel", COL_BITS(a_col));
     GuiRegSetDword(k_dev, "DefaultSettings.XResolution", r_w[a_res]);
     GuiRegSetDword(k_dev, "DefaultSettings.YResolution", r_h[a_res]);
     return 1;
@@ -1037,8 +1043,9 @@ static long d_anz(HWND h, WORD m, WORD wp, DWORD lp)
         if ((v = sb_move(h, wp, lp, 0, r_n - 1, 1)) >= 0 && v != a_res) {
             a_res = v;
             if (!res_ok(a_res, a_col))          /* Farben hier nicht: die */
-                a_col = res_ok(a_res, 2) && a_col == 2 ? 2 :    /* beste  */
-                        res_ok(a_res, 1) ? 1 : res_ok(a_res, 2) ? 2 : 0;
+                a_col = res_ok(a_res, 3) && a_col == 3 ? 3 :    /* beste  */
+                        res_ok(a_res, 2) && a_col >= 2 ? 2 :
+                        res_ok(a_res, 1) ? 1 : res_ok(a_res, 2) ? 2 : res_ok(a_res, 3) ? 3 : 0;
             anz_show(h);
         }
         return 1;

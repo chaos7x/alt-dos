@@ -3271,7 +3271,10 @@ unlesbare FAT 1), der Rest war schon gelöst oder passte nicht.
   über regcli (Wunsch des Nutzers, nicht mehr RUN= in der CONFIG.SYS,
   `docs/REGISTRY.md`); Palettenverwaltung für 256 Farben in `gui/pal.c`
   (Wunsch des Nutzers, `docs/GUI-WIN16.md` „Palettenverwaltung“; PALANIM
-  läuft, NUMCOLORS jetzt 20 wie Windows).
+  läuft, NUMCOLORS jetzt 20 wie Windows). True Color (32 Bit, `PIX` 32 Bit,
+  `TC` = bpx 4, `docs/GUI-NATIV.md` „True Color“); gdi.c hat dafür ein
+  zweites Codesegment GDI2_TEXT (`#pragma code_seg`) – neue Bitmap-/DIB-
+  Funktionen dorthin, gdi_TEXT ist knapp.
 
 - **MSCDEX in der DOS-Box** erledigt (17.11.2026, für 6.1 abgestimmt;
   in QEMU mit einer genisoimage-CD und einem Testprogramm geprüft – nur

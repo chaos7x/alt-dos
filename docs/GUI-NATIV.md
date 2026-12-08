@@ -910,6 +910,27 @@ Geprüft in QEMU: Wechsel im Dialog -> ATREG.REG mit den drei Werten,
 Neustart der GUI in High Color aus der Registry; alte SYSTEM.INI mit
 800×600 High Color -> Start so und Übernahme in ATREG.REG.
 
+## True Color (08.12.2026)
+
+Wunsch des Nutzers („Das und mehr Farben“, nach der Palettenverwaltung):
+32 Bit je Punkt über VESA (Modell 6, 32 bpp), Punktwert 00RRGGBBh wie der
+Bildspeicher. gdi.c: `PIX` ist jetzt 32 Bit, True Color erkennt man an
+`bpx == 4` (`TC`, kein neues Byte in DGROUP), Bitmaps mit 32 Ebenen-Bit
+(`np == 32`, Zeile w·4), Lesen/Schreiben von Punkten 16/32 Bit über
+`DGET`/`DPUT`; eigene Wege für Rechtecke, BitBlt (SRCCOPY am Stück, ROP
+bitweise über `ropb` mit 32 Bit), Zeilen, Mauszeiger; Umrechnung alter
+Bitmaps 16 <-> 32 Bit in `px_conv`; 24-Bit-DIBs genau. Die Tabelle der
+Schattenbild-Segmente liegt fern (`s8`, 128 Plätze – 1024×768×32 braucht
+96, DGROUP danach 128 Byte kleiner). gdi.c war mit 60 KB Code fast voll:
+ab den Bitmap-Funktionen steht es per `#pragma code_seg("GDI2_TEXT")` in
+einem zweiten Codesegment (Modell medium, alle Aufrufe sind ohnehin fern).
+CONTROL „Anzeige“: „True Color (32 Bit)“, Registry `BitsPerPel` 32;
+GetDeviceCaps BITSPIXEL 32. Gibt es keinen 32-Bit-Modus, nimmt die GUI
+High Color. Geprüft: QEMU 640×480×32 und 1024×768×32 (DOGGIE, CUBE,
+HALFTONE, Systemsteuerung mit Anzeige), Gegenprobe High Color, 256 Farben
+(PALANIM) und 16 Farben (W16TEST 0 Fehler); 86Box 386DX/40 mit GD5434
+(VESA über das Fenster) 640×480×32 mit DOGGIE.
+
 ## Programme starten: nur NE an den Win16-Lader (05.12.2026)
 
 Beim Start der DOS-Box aus „Programme“ stand „Laden abgebrochen:
