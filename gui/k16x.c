@@ -353,7 +353,7 @@ DWORD API GetFreeMemInfo(void)
 WORD API GetExePtr(WORD h)
 {
     int m;
-    if (h >= 0x100 && h < 0x120)
+    if (IS_BMOD(h))
         return h;
     if (h && h <= NMOD && wm[h - 1].used)
         return h;

@@ -2254,6 +2254,32 @@ für ihre Felder (unsere Dialogschrift); unter einem geschlossenen Dialog
 bleibt im Präsentationsfenster ein Rest stehen; das Schriftfeld der
 Symbolleiste ist leer.
 
+Danach (08.12.2026, „weiter mit PowerPoint“): drei Lücken, die die Spur zur
+Meldung aufdeckte (die Meldung selbst bleibt – Ursache weiter offen):
+- **Handles eingebauter Module:** LoadLibrary gibt 100h + Nummer zurück,
+  GetProcAddress und FreeLibrary nahmen nur 100h–10Fh an. Seit SOUND,
+  DDEML, WINSOCK, DISPLAY, MOUSE, ATPCL und WING gibt es 21 – `GetProcAddress
+  (ATPCL, "EXTDEVICEMODE")` scheiterte. Jetzt `IS_BMOD` (gui.h, bis 11Fh).
+- **OpenFile mit OF_EXIST für eingebaute Module:** PowerPoint prüft den
+  Druckertreiber aus WIN.INI mit `OpenFile("ATPCL.DRV", OF_EXIST)`; ohne
+  Datei nahm es den Bildschirm (`Display.DRV`) als Ausgabegerät. Jetzt meldet
+  OpenFile eingebaute Module wie Windows im Systemverzeichnis, PowerPoint
+  richtet die Folien nach dem AT-DOS-Laserdrucker aus.
+- **Systemsymbole und SS_ICON:** LoadIcon(0, IDI_HAND/QUESTION/EXCLAMATION/
+  ASTERISK) gaben alle das Fenster-Symbol; jetzt eigene runde Zeichen (rot mit
+  X, ?, gelb mit !, i; icon.c `icon_sys_id`, fern in `sic[]`). Ein STATIC mit
+  SS_ICON zeichnete nichts – jetzt lädt es beim Anlegen das Symbol aus dem
+  Text (Name der Ressource), zeichnet es, kennt STM_SETICON/STM_GETICON. Die
+  eigene MessageBox zeigt die MB_ICON…-Symbole links vom Text.
+
+Untersucht, ohne Befund: in 16 und 256 Farben dieselbe Meldung; keine GDI-,
+USER- oder KERNEL-Funktion gibt im Zeitraum einen Fehler zurück (volle Spur
+mit F11); GetFreeSystemResources liefert 80 %. Eine vorhandene Präsentation
+(ASSIST\ALLGEM.PPT) öffnet in der Gliederungsansicht ohne Meldung – sie hängt
+an der Folienansicht. Weiter offen: der Rest des Dialogs „Neue Folie“ oben im
+Präsentationsfenster, waagerechte Linien unter den Zeilen der Gliederung nach
+Enter; ExcludeUpdateRgn tut nichts (gibt nur SIMPLEREGION zurück).
+
 Ursprünglicher Befund: PowerPoint unterklasst die
 Steuerelemente seiner Dialoge für einen 3D-Look (Eigenschaften über
 SetProp, Prozeduren über SetWindowLong) und zeichnet sie selbst. Dabei

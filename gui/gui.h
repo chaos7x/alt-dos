@@ -226,6 +226,8 @@ extern char tr_dlls[40];
 void  tr_tasks(void);                             /* F12: offene Aufrufe je Task */
 void  tr_dump(const char NP *why);                   /* Aufrufspur ins GUI.LOG */
 int   exp_builtin(LPCSTR mod);                    /* 1.. oder 0 */
+/* Handle eines eingebauten Moduls: 100h + Nummer - 1 (bis 32 Module) */
+#define IS_BMOD(h) ((h) >= 0x100 && (h) < 0x120)
 void FAR *exp_ord(WORD i, WORD ord, WORD FAR *isconst);
 WORD  exp_byname(WORD i, LPCSTR name);           /* 0 = unbekannt */
 /* lokale Halde eines Autodata (krnl.c), Handle = Stelle */

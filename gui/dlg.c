@@ -943,6 +943,24 @@ LONG FAR PASCAL static_proc(HWND h, WORD m, WORD wp, DWORD lp)
         return 1;
     if (m == WM_GETDLGCODE)
         return DLGC_STATIC;
+    if ((w->style & 0x1F) == 3) {               /* SS_ICON: Symbol im Wort 0 */
+        WORD FAR *ic = (WORD FAR *)w->extra;
+        if (m == 0x0001) {                      /* WM_CREATE: Text = Name */
+            LPCSTR nm = *(LPCSTR FAR *)((BYTE FAR *)lp + 22);
+            *ic = (nm && (SELOF(nm) ? *nm : OFFOF(nm))) ? LoadIcon(w->hinst, nm) : 0;
+            return 0;
+        }
+        if (m == 0x0400 || m == 0x0401) {       /* STM_SETICON/GETICON   */
+            WORD o = *ic;
+            if (m == 0x0400) {
+                *ic = wp;
+                InvalidateRect(h, 0, 1);
+            }
+            return o;
+        }
+        if (m == WM_SETTEXT)
+            return 1;
+    }
     if (m == WM_SETTEXT) {
         DefWindowProc(h, m, wp, lp);
         InvalidateRect(h, 0, 1);
@@ -963,7 +981,11 @@ LONG FAR PASCAL static_proc(HWND h, WORD m, WORD wp, DWORD lp)
             if (cb && w->enabled)
                 fg = rgb2c(GetTextColor(dc));
         }
-        if (ss == 0x0A) {                       /* SS_USERITEM: zeichnet */
+        if (ss == 3) {                          /* SS_ICON               */
+            WORD ic = *(WORD FAR *)w->extra;
+            if (ic)
+                DrawIcon(dc, 0, 0, ic);
+        } else if (ss == 0x0A) {                /* SS_USERITEM: zeichnet */
             ;                                   /* das Elternfenster     */
         } else if (ss >= 4 && ss <= 9) {        /* Rechtecke/Rahmen      */
             BYTE c = (ss == 4 || ss == 7) ? 0 : (ss == 5 || ss == 8) ? 8 : 15;

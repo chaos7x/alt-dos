@@ -99,42 +99,105 @@ static WORD grp_best(const BYTE FAR *g, WORD esz, WORD idoff)
     return *(const WORD FAR *)(g + 6 + best * esz + idoff);
 }
 
-/* eingebautes Symbol (IDI_*): Fenster mit blauer Titelleiste, eigener
-   Entwurf */
-static WORD sys_icon;
-static WORD icon_sys(void)
+/* eingebaute Symbole (IDI_*), eigener Entwurf: IDI_APPLICATION ein Fenster
+   mit blauer Titelleiste, IDI_HAND/QUESTION/EXCLAMATION/ASTERISK (32513..
+   32516) runde Zeichen wie Windows 3.1 (rot mit X, ?, gelb mit !, i) -
+   MessageBox und Programme mit eigenen Meldungsdialogen (PowerPoint)
+   nehmen sie ueber LoadIcon(0, IDI_xxx) */
+HPEN API CreatePen(short style, short width, DWORD color);
+HGDIOBJ API GetStockObject(short i);
+BOOL API Ellipse(HDC h, short l, short t, short r, short b);
+static WORD __far sic[5];
+static void ic_box(HDC dc, short x, short y, short w, short h)
+{
+    PatBlt(dc, x, y, w, h, 0x00F00021UL);
+}
+static WORD icon_sys_id(WORD id)
 {
     static BYTE andb[32 * 4];
+    static const DWORD __far fill[5] = { 0, 0x0000FFUL, 0xFFFFFFUL, 0x00FFFFUL, 0xFFFFFFUL };
+    static const DWORD __far mark[5] = { 0, 0xFFFFFFUL, 0x800000UL, 0x000000UL, 0x800000UL };
     HBITMAP xb, ab;
     HDC dc;
-    HGDIOBJ o;
+    HGDIOBJ o, ob, op;
     HBRUSH b;
-    WORD i;
-    if (sys_icon && iptr(sys_icon))
-        return sys_icon;
+    HPEN pn;
+    WORD i, k = id >= 32513 && id <= 32516 ? id - 32512 : 0;
+    if (sic[k] && iptr(sic[k]))
+        return sic[k];
     for (i = 0; i < sizeof(andb); i++)
         andb[i] = 0xFF;
-    for (i = 4; i < 28; i++) {                  /* deckend 26x24 in der Mitte */
-        andb[i * 4] = 0xE0; andb[i * 4 + 1] = 0; andb[i * 4 + 2] = 0; andb[i * 4 + 3] = 0x07;
-    }
+    if (!k)
+        for (i = 4; i < 28; i++) {              /* deckend 26x24 in der Mitte */
+            andb[i * 4] = 0xE0; andb[i * 4 + 1] = 0; andb[i * 4 + 2] = 0; andb[i * 4 + 3] = 0x07;
+        }
     ab = CreateBitmap(32, 32, 1, 1, andb);
     xb = CreateBitmap(32, 32, 1, 4, 0);
     dc = CreateCompatibleDC(0);
-    if (!dc || !xb || !ab)
+    if (!dc || !xb || !ab) {
+        if (dc) DeleteDC(dc);
+        if (xb) DeleteObject(xb);
+        if (ab) DeleteObject(ab);
         return 0;
-    o = SelectObject(dc, xb);
+    }
+    if (k) {                                    /* Maske: Kreis deckend  */
+        o = SelectObject(dc, ab);
+        ob = SelectObject(dc, GetStockObject(4));       /* BLACK_BRUSH   */
+        op = SelectObject(dc, GetStockObject(7));       /* BLACK_PEN     */
+        Ellipse(dc, 1, 1, 31, 31);
+        SelectObject(dc, xb);
+    } else
+        o = SelectObject(dc, xb);
     PatBlt(dc, 0, 0, 32, 32, 0x00000042UL);             /* schwarz     */
-    b = CreateSolidBrush(0xFFFFFFUL);
-    SelectObject(dc, b);
-    PatBlt(dc, 4, 5, 24, 22, 0x00F00021UL);             /* weiss       */
-    DeleteObject(SelectObject(dc, CreateSolidBrush(0x800000UL)));
-    PatBlt(dc, 4, 5, 24, 5, 0x00F00021UL);              /* Titel blau  */
-    DeleteObject(SelectObject(dc, b));
+    if (k) {
+        b = CreateSolidBrush(fill[k]);
+        pn = CreatePen(0, 1, 0);
+        SelectObject(dc, b);
+        SelectObject(dc, pn);
+        Ellipse(dc, 1, 1, 31, 31);
+        DeleteObject(SelectObject(dc, CreateSolidBrush(mark[k])));
+        switch (k) {
+        case 1:                                 /* X                     */
+            for (i = 0; i < 12; i++) {
+                ic_box(dc, 9 + i, 9 + i, 3, 3);
+                ic_box(dc, 20 - i, 9 + i, 3, 3);
+            }
+            break;
+        case 2:                                 /* ?                     */
+            ic_box(dc, 12, 6, 8, 3);
+            ic_box(dc, 10, 8, 3, 3);
+            ic_box(dc, 19, 8, 3, 6);
+            ic_box(dc, 17, 13, 3, 3);
+            ic_box(dc, 15, 15, 3, 5);
+            ic_box(dc, 15, 22, 3, 3);
+            break;
+        case 3:                                 /* !                     */
+            ic_box(dc, 14, 6, 4, 13);
+            ic_box(dc, 14, 21, 4, 4);
+            break;
+        default:                                /* i                     */
+            ic_box(dc, 14, 6, 4, 4);
+            ic_box(dc, 14, 12, 4, 12);
+            ic_box(dc, 12, 12, 2, 2);
+            ic_box(dc, 12, 23, 8, 2);
+            break;
+        }
+        DeleteObject(SelectObject(dc, ob));
+        DeleteObject(SelectObject(dc, op));
+    } else {
+        b = CreateSolidBrush(0xFFFFFFUL);
+        SelectObject(dc, b);
+        PatBlt(dc, 4, 5, 24, 22, 0x00F00021UL);         /* weiss       */
+        DeleteObject(SelectObject(dc, CreateSolidBrush(0x800000UL)));
+        PatBlt(dc, 4, 5, 24, 5, 0x00F00021UL);          /* Titel blau  */
+        DeleteObject(SelectObject(dc, b));
+    }
     SelectObject(dc, o);
     DeleteDC(dc);
-    sys_icon = icon_new(xb, ab, 32, 32);
-    return sys_icon;
+    sic[k] = icon_new(xb, ab, 32, 32);
+    return sic[k];
 }
+#define icon_sys() icon_sys_id(0)
 
 WORD API LoadIcon(WORD hinst, LPCSTR name)
 {
@@ -143,6 +206,8 @@ WORD API LoadIcon(WORD hinst, LPCSTR name)
     WORD sel, id, h;
     if (hinst > 0 && hinst <= NMOD)
         m = hinst - 1;
+    if (!hinst && !SELOF(name))
+        return icon_sys_id(OFFOF(name));
     if (m < 0 || !hinst)
         return icon_sys();
     r = w16_res_find(m, MKFP(0, 14), name);     /* RT_GROUP_ICON         */
@@ -169,8 +234,12 @@ WORD API CreateIcon(WORD hinst, short w, short h, BYTE planes, BYTE bpp,
 BOOL API DestroyIcon(WORD h)
 {
     struct icn *c = iptr(h);
-    if (!c || h == sys_icon)
+    WORD k;
+    if (!c)
         return 0;
+    for (k = 0; k < 5; k++)                     /* eingebaute bleiben    */
+        if (h == sic[k])
+            return 0;
     DeleteObject(c->xb);
     DeleteObject(c->ab);
     seg_del(c->sel);

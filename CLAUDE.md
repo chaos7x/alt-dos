@@ -3229,6 +3229,11 @@ unlesbare FAT 1), der Rest war schon gelöst oder passte nicht.
   Verwirklichen, Textmaße logisch (`font_tt_`, `LSX`/`DSX`). PowerPoint
   zeigt die leere Präsentation mit Platzhaltertexten; die Meldung
   „Unzureichende Systemressourcen“ davor bleibt offen.
+  Danach (08.12.2026): GetProcAddress/FreeLibrary für alle eingebauten
+  Module (`IS_BMOD`, vorher nur 100h–10Fh – ATPCL ist 113h), OpenFile mit
+  OF_EXIST findet eingebaute Module im Systemverzeichnis (PowerPoint nahm
+  ohne ATPCL.DRV den Bildschirm als Drucker), Systemsymbole IDI_HAND..
+  ASTERISK, SS_ICON, MessageBox mit Symbol. Meldung weiter offen.
   Access 2.0 (08.12.2026, Wunsch des Nutzers; `docs/GUI-WIN16.md`
   „Access 2.0“): Systembitmaps OBM_BTNCORNERS/BTSIZE/SIZE, Bitmap-
   Ressourcen über 64 KB (`big_bitmap`), INT 21h 1Fh/32h/5E00h/68h,

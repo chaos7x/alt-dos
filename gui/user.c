@@ -4196,11 +4196,14 @@ static LONG FAR PASCAL mb_proc(HWND h, WORD m, WORD wp, DWORD lp)
         struct paintst ps;                  /* nicht static: BeginPaint kann an andere Tasks abgeben */
         HDC dc = BeginPaint(h, &ps);
         LPCSTR s = *(LPCSTR *)w->extra;
-        short y = w->cr.top + 14, n;
+        WORD ic = *(WORD *)(w->extra + 6);
+        short y = w->cr.top + 14, n, tx = w->cr.left + (ic ? 64 : 16);
+        if (ic)
+            DrawIcon(dc, 16, 12, ic);
         while (*s) {
             for (n = 0; s[n] && s[n] != '\n' && s[n] != '\r'; n++)
                 ;
-            dc_rawtext(dc, w->cr.left + 16, y, s, n, 0);
+            dc_rawtext(dc, tx, y, s, n, 0);
             y += FONT_H;
             s += n;
             if (*s == '\r') s++;
@@ -4297,8 +4300,12 @@ short API MessageBox(HWND owner, LPCSTR text, LPCSTR cap, WORD type)
     cx = wmax * FONT_W + 40;
     if (cx < nb * (bw + 12) + 24) cx = nb * (bw + 12) + 24;
     if (cap && fstrlen(cap) * FONT_W + 60 > cx) cx = fstrlen(cap) * FONT_W + 60;
+    if (type & 0x70)                            /* MB_ICON...: Platz links */
+        cx += 48;
     if (cx > SCR_W - 20) cx = SCR_W - 20;
     cy = lines * FONT_H + 28 + 40 + CAPH + 6;
+    if ((type & 0x70) && lines * FONT_H < 36)
+        cy += 36 - lines * FONT_H;
     x = (SCR_W - cx) / 2;
     y = (SCR_H - cy) / 2;
     h = CreateWindowEx(0, MKFP(0, 0xC000 + 2), cap ? cap : "Fehler",
@@ -4310,6 +4317,8 @@ short API MessageBox(HWND owner, LPCSTR text, LPCSTR cap, WORD type)
     if (w->task < 0)
         w->task = cur_task;
     *(LPCSTR *)w->extra = text;
+    *(WORD *)(w->extra + 6) = (type & 0x70) && (type & 0x70) <= 0x40 ?
+        LoadIcon(0, MKFP(0, 32512 + ((type >> 4) & 7))) : 0;  /* IDI_HAND.. */
     w->extra[4] = ids[0];
     w->extra[5] = (type & 15) == 0 ? 1 : (type & 15) == 4 ? 7 : 2;
     if ((type & 15) == 2) w->extra[5] = 3;

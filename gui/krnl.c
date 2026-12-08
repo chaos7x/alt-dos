@@ -627,7 +627,7 @@ DWORD API GetProcAddress(WORD hmod, LPCSTR name)
     void FAR *fp;
     WORD isc, ord;
     int m;
-    if (hmod >= 0x100 && hmod < 0x110) {
+    if (IS_BMOD(hmod)) {
         ord = SELOF(name) ? exp_byname(hmod - 0x100, name) : OFFOF(name);
         fp = ord ? exp_ord(hmod - 0x100, ord, &isc) : 0;
         if (!fp)
@@ -1211,6 +1211,8 @@ void full_path(LPCSTR n, LPSTR out, WORD max)
         out[k] = up(out[k]);
 }
 
+static void mod_base(LPCSTR p, char *buf, short n);
+WORD API GetSystemDirectory(LPSTR buf, WORD n);
 /* OpenFile (KERNEL.74): OFSTRUCT = Laenge, fest, Fehler, 4 frei, Pfad[128] */
 WORD API OpenFile(LPCSTR name, BYTE FAR *of, WORD st)
 {
@@ -1242,6 +1244,25 @@ WORD API OpenFile(LPCSTR name, BYTE FAR *of, WORD st)
             h = f_open(p, st & 3);
     }
     if (w16_trace == 2) { glogs("OpenFile ", name); glogs(" -> ", FAPI_FAILED(h) ? "fehlt" : p); }
+    if (FAPI_FAILED(h) && (st & 0x4000)) {
+        /* eingebaute Module (ATPCL, SOUND, MMSYSTEM ...) gibt es nicht als
+           Datei - wie unter Windows im Systemverzeichnis melden. PowerPoint
+           prueft den Druckertreiber so und nahm ohne ihn den Bildschirm
+           als Drucker ("Unzureichende Systemressourcen") */
+        LPCSTR e = name, q;
+        WORD l;
+        mod_base(name, fbuf, 16);
+        if (exp_builtin(fbuf)) {
+            for (q = name; *q; q++)
+                if (*q == '\\' || *q == '/' || *q == ':')
+                    e = q + 1;
+            l = GetSystemDirectory(p, 100);
+            if (l && p[l - 1] != '\\')
+                p[l++] = '\\';
+            fstrncpy(p + l, e, 127 - l);
+            return 1;
+        }
+    }
     if (FAPI_FAILED(h)) {
         *(WORD FAR *)(of + 2) = derr(h) == 5 ? 5 : 2;
         return 0xFFFF;
@@ -1925,7 +1946,7 @@ WORD w16_lib_load(LPCSTR name) { return LoadLibrary(name); }
 /* Freigeben: WEP rufen und das Modul loswerden, wenn keiner es mehr hat */
 void API FreeLibrary(WORD h)
 {
-    if (h >= 0x100 && h < 0x110)
+    if (IS_BMOD(h))
         return;
     lib_release(mod_of_inst(h));
 }
