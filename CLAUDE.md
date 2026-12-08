@@ -3258,6 +3258,12 @@ unlesbare FAT 1), der Rest war schon gelöst oder passte nicht.
   und LPT1); dafür MM_TWIPS-Tabelle, META_ESCAPE (MFCOMMENT) und
   PeekMessage mit altem WM_QUIT behoben. Lehre: hängt ein Programm nur
   ohne Spur, F11 im Hänger zeigt die Schleife.
+  WinG 1.0 (08.12.2026, Upload des Nutzers, SDK nur in /tmp/claude-0/wing;
+  `docs/GUI-WIN16.md` „WinG 1.0“): eingebautes Modul WING (`gui/wing.c`) auf
+  DIB-Abschnitten (jetzt auch über 64 KB, Abgleich mit Abzug der Bits),
+  INT 31h für Win16 (`dpmi31`), Kernel SEG_SETDESC schaltet das D-Bit eigener
+  Codesegmente. CUBE, DOGGIE, HALFTONE, TIMEWING laufen in QEMU. Test
+  /tmp/claude-0/wing/run.sh PROG (K= Tasten, W2= Wartezeit).
 
 - **MSCDEX in der DOS-Box** erledigt (17.11.2026, für 6.1 abgestimmt;
   in QEMU mit einer genisoimage-CD und einem Testprogramm geprüft – nur
