@@ -387,7 +387,9 @@ struct fapi_joy {
                                        Alias-Eintraegen am Stueck, P = 0  */
 #define SEG_HUGE            11      /* CX = Groesse / 256 -> erster Selektor
                                        von Kacheln zu 64 KB (Abstand 8, wie
-                                       __AHINCR), jede mit DosFreeSeg frei */
+                                       __AHINCR, Grenze jeweils bis zum
+                                       Blockende wie Windows 3.1), jede
+                                       mit DosFreeSeg frei */
 struct fapi_segdesc { unsigned long base, limit; unsigned short acc; };
 #define FAPI_MODULE         0x67    /* DLLs zur Laufzeit (6.5, wie
                                        DosLoadModule/DosFreeModule/

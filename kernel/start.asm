@@ -1169,11 +1169,20 @@ sel_writable_:
 
 ; unsigned sel_limit(unsigned sel)
 global sel_limit_
-sel_limit_:
-        lsl     ax, ax
-        jz      .ok
-        xor     ax, ax
-.ok:    ret
+sel_limit_:                             ; 32 Bit lesen, auf FFFFh kappen
+        push    ecx                     ; (Kacheln grosser Win16-Bloecke
+        movzx   ecx, ax                 ;  reichen bis zum Blockende -
+        lsl     ecx, ecx                ;  LSL mit 16 Bit gaebe nur das
+        jnz     .no                     ;  untere Wort)
+        cmp     ecx, 0FFFFh
+        jbe     .ok
+        mov     ecx, 0FFFFh
+.ok:    mov     ax, cx
+        pop     ecx
+        ret
+.no:    xor     ax, ax
+        pop     ecx
+        ret
 
 ; void outb(unsigned port, unsigned val)
 global outb_

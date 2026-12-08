@@ -108,6 +108,8 @@ WORD API SetSelectorBase(WORD s, DWORD base)
 }
 DWORD API GetSelectorLimit(WORD s)
 {
+    if (getdesc(s))                     /* volle Grenze (grosse Bloecke) */
+        return sd.limit;
     return lar_k(s) ? (DWORD)lsl_(s) : 0;
 }
 WORD API SetSelectorLimit(WORD s, DWORD lim)

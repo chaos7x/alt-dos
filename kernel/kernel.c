@@ -674,6 +674,10 @@ static unsigned seg_free(int t, unsigned sel)
         return 0;
     }
     units = PAGES((unsigned long)d->limit + 1);
+    if (sa_is(d) && (d->rsv & 0x8F))            /* Kachel eines grossen
+                                                   Blocks: Grenze bis zum
+                                                   Blockende, Platz 16 S. */
+        units = 16;
     if (sa_is(d))                               /* Programmbereich       */
         sa_free(sa_lp(d));
     else

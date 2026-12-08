@@ -2504,5 +2504,21 @@ Geprüft in QEMU (8 MB, 16 Farben): CUBE dreht sich, DOGGIE zeigt den Hund,
 HALFTONE rastert COW2.BMP, TIMEWING misst alle vier Wege (StretchBlt 62/s,
 StretchDIBits 19/s, WinGStretchBlt 11/s); W16TEST 96 OK. PALANIM verlangt
 256 Farben (Palettenanimation) und meldet das im 16-Farben-Betrieb wie
-unter Windows. Offen: 256-Farben-Betrieb mit WinG, Tempo (jedes WinGBitBlt
-baut die Bitmap aus den Bits neu).
+unter Windows.
+
+Danach (08.12.2026, „Teste es mal“): mit 256 Farben (SYSTEM.INI
+`[display] BitsPerPixel=8`) laufen CUBE, DOGGIE, HALFTONE und TIMEWING
+(WinGStretchBlt 35–40/s, StretchDIBits 31/s, StretchBlt 100/s – schneller
+als mit 16 Farben). PALANIM meldet auch dort „kein Palettengerät“: die
+Anzeige hat eine feste 256er-Palette, RC_PALETTE/RealizePalette fehlen
+(Palettenverwaltung wie Windows wäre ein eigener Schritt). In 86Box
+386DX/40 (4 MB, GD5434) brach DOGGIE mit #GP ab – QEMU prüft keine
+Segmentgrenzen: DOGGIE (TBLT.C/FAST32) greift mit 32-Bit-Offsets über den
+ersten Selektor auf die ganze Bitmap zu. Jetzt reicht wie bei Windows 3.1
+die Grenze jeder Kachel eines großen Blocks (SEG_HUGE) bis zum Blockende
+(über 1 MB mit G-Bit); `sel_limit` im Kernel liest 32 Bit und kappt auf
+FFFFh (LSL mit 16 Bit gäbe nur das untere Wort), DosFreeSeg zählt solche
+Kacheln mit 16 Seiten, SEG_GETDESC und GetSelectorLimit melden die volle
+Grenze. Danach DOGGIE in 86Box richtig, QEMU wie vorher, W16TEST 97 OK.
+Offen: Palettenverwaltung (PALANIM), Tempo (jedes WinGBitBlt baut die
+Bitmap aus den Bits neu).

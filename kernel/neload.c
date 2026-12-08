@@ -1488,6 +1488,13 @@ static unsigned ldt_run(int t, unsigned k)
             return 0;
     }
 }
+/* volle Grenze eines Deskriptors (Bits 16-19, G = 4-KB-Schritte) */
+static unsigned long desc_lim(struct desc __far *d)
+{
+    unsigned long l = d->limit | ((unsigned long)(d->rsv & 0x0F) << 16);
+    return d->rsv & 0x80 ? l << 12 | 0xFFF : l;
+}
+
 static unsigned sel_ops(int t, unsigned op, unsigned a, unsigned b, unsigned ds)
 {
     struct desc __far *d;
@@ -1515,8 +1522,18 @@ static unsigned sel_ops(int t, unsigned op, unsigned a, unsigned b, unsigned ds)
             return FAPI_ERROR;
         rest = sz;
         for (k = 0; k < nt; k++, rest -= 0x10000UL) {
+            /* Grenze wie Windows 3.1 bis zum Blockende: WinG-Programme
+               (DOGGIE) greifen mit 32-Bit-Offsets ueber den ersten
+               Selektor auf die ganze Bitmap zu; ueber 1 MB in 4-KB-
+               Schritten (G) */
+            unsigned long lim = rest - 1;
+            unsigned g = 0;
+            if (lim > 0xFFFFFUL) {
+                lim >>= 12;
+                g = 0x80;
+            }
             sa_desc(LDT(t, i + k), lp + ((unsigned long)k << 4),
-                    rest > 0x10000UL ? 0xFFFF : (unsigned)(rest - 1), ACC_UDATA, 0);
+                    (unsigned)lim, ACC_UDATA, g | (unsigned)((lim >> 16) & 0x0F));
             alloc_units += k + 1 < nt ? 16 : last;
         }
         return USEL(i);
@@ -1540,12 +1557,12 @@ static unsigned sel_ops(int t, unsigned op, unsigned a, unsigned b, unsigned ds)
             return FAPI_ERROR;
         q->base = d->base_lo | ((unsigned long)d->base_hi << 16) |
                   ((unsigned long)(d->rsv & 0xFF00) << 16);   /* roh, wie das Programm sie sieht */
-        q->limit = d->limit;
+        q->limit = desc_lim(d);
         q->acc = d->access | ((d->rsv & 0x40) << 8);   /* D-Bit: 4000h  */
         return 0;
     case SEG_SETDESC:                   /* nur eigene Alias-Eintraege     */
         if (!(d->rsv & D_ALIAS) && kf_user_ok(ds, b, sizeof(*q), 0) &&
-            (d->access & 0x98) == 0x98 && q->limit == d->limit &&
+            (d->access & 0x98) == 0x98 && q->limit == desc_lim(d) &&
             (unsigned char)q->acc == d->access &&
             q->base == (d->base_lo | ((unsigned long)d->base_hi << 16) |
                         ((unsigned long)(d->rsv & 0xFF00) << 16))) {
