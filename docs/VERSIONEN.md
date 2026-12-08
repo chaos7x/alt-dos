@@ -1,0 +1,705 @@
+<!-- SPDX-License-Identifier: GPL-2.0-or-later -->
+# Versionen, Zweige und Rückporte (5.x)
+
+Aus CLAUDE.md von `5.x` hierher verschoben (08.12.2026, Wunsch des Nutzers:
+CLAUDE.md nur noch mit Regeln und Verweisen). Text unverändert.
+
+Rückport aus 6.3/6.4, Teil 1 Fehlerbehebungen (Auftrag des Nutzers,
+27.11.2026: „nimm das, was aus 6.x wichtig für 5.x ist“): of_release
+hält refs = 1 bis zum Ende des Schließens (Eintrag wurde sonst derweil
+neu vergeben), FAPI_SEEK gibt die begrenzte Stelle zurück, DETACH-Meldung
+von CMD nicht in die Umleitung (`con_out`), FORMAT nimmt Köpfe/Sektoren
+aus der BIOS-Geometrie (`fapi_fsinfo.disk`, DosDiskInfo), WGET mit
+Weiterleitungen bis 512 Zeichen, CMD fragt „Stapelverarbeitung
+abbrechen“ nur nach einem Abbruch durch das System (`task.ab`/`child_ab`,
+`RCAB`/`CRCAB`, FAPI_QCHILDRC BX = 1). In QEMU geprüft (isapc 4 MB: drei
+DETACH mit Umleitung zugleich, FORMAT einer zweiten Platte mit 8/32 ->
+BPB 32/8, CHKDSK, fsck sauber). Erstes Codesegment danach 65.267 Byte
+(253 frei!) – neuer Kernelcode nur noch nach KTEXT2 (52.390).
+Teil 2 Werkzeuge ohne Kernelbedarf (27.11.2026, Quelltexte unverändert
+aus main): DIFF, PATCH (lines.h), SED, HEXEDIT, WHERE, DU, DF, TOUCH, TEE,
+XARGS, SEQ, SLEEP, TIMEOUT, BASE64, SHA256SUM (task_md5sum.c aus main),
+FREE, UNAME, WHOIS, DIG und NSLOOKUP (dnsq.h), AT; alle in HDDOS (Platte,
+Setup-Disketten füllen sich selbst). In QEMU geprüft (isapc 4 MB:
+diff/patch/sed/base64/Prüfsummen gegen den Rechner, where/du/df/free/
+uname, AT-Liste). Noch offen aus 6.3/6.4: PS/KILL/TOP und UPTIME
+(PROC_INFO2), ARP (NET_NEIGH), TRACERT (ttl_out), BACKUP/RESTORE
+(FIND_SNAME, FAPI_UNINAME), CURL (TLS herausnehmen), CMD-Erweiterungen
+(BEEP/TITLE brauchen FAPI 61h/62h), Kernel: PANIC.LOG, RUN=, LEDs/MODE
+CON RATE, Netzdrucker, NDRV 16 + DEINIT, Treiber-Startcode freigeben,
+CD-Vorauslesen – alles nur mit Platz im ersten Codesegment bzw. in KTEXT2.
+Platz (27.11.2026): der Ton-Teil (FAPI_AUDIO, aud_*/fm_*/md_*) steht
+jetzt in `kernel/audio.c` (KTEXT2; Einsprünge `aud_fapi`, `aud_task_end`,
+`aud_reg`/`aud_busy`/`aud_gone` für DevHlp und drv_unload, Thunks
+`kf_aud_drvcall`, `kf_task_ses`). Danach Code 62.773 + 54.975 Byte. In
+QEMU geprüft (isapc 4 MB mit sb16 + adlib: PLAY KLANG.WAV und ODE.IMF im
+Mitschnitt, MIXER).
+Teil 3 (27.11.2026): Rechenzeit je Task (`task.cpu`/`born`, gezählt am
+Eingang von `sched`, FAPI_PROC `PROC_INFO2`) mit PS, KILL, PSTREE, TOP,
+UPTIME (proc.h aus main); CMD-Befehle aus FreeCOM/NT (Patch 8a90e5a aus
+main passte ohne Änderung: PUSHD/POPD/DIRS, HISTORY, ALIAS, WHICH, CDD,
+SET /P /A /E, IF /I/DEFINED/EQU…, FOR /D /R /L /F, CALL /Y, COPY /Y /V
+/A /B, DEL /P /Q /S, DATE/TIME /T, DIR /L, BEEP, TITLE; Stand in
+`docs/CMD-FREECOM.md`), dazu FAPI 61h `FAPI_BEEP` und 62h
+`FAPI_SETTITLE`. In QEMU geprüft (isapc 4 MB: ps/pstree/uptime/kill,
+Stapeldatei mit den neuen Befehlen). Code 63.169 + 54.975 Byte, CMD
+63.766 Byte (voll).
+Teil 4 Netz (27.11.2026): TCPIP.SYS `NET_NEIGH` (Patch f196e5a aus main),
+ARP, TRACERT, ROUTE, CURL – CURL mit `apps/tlsstub.c` statt TLS (https
+meldet „erst ab 6.3“). In QEMU geprüft (isapc 4 MB, ne2k_isa: DHCP, PING,
+ARP -a, TRACERT -d, ROUTE PRINT, CURL gegen einen HTTP-Server auf dem
+Rechner).
+Teil 5 (27.11.2026): Tastatur-LEDs (kbd.c `led_go`/`led_ack`, Patch
+bce26f8 aus main; Feststell/Rollen beim Start aus dem BIOS,
+`KBDSHIFT_SCROLL`) – geprüft QEMU (`-trace ps2_set_ledstate`: 2, 6, 7, 5)
+und 86Box SCAT (286: Num/Feststell/Rollen gedrückt, Tippen danach
+normal); `RUN=` in der CONFIG.SYS (`cfg_nth`, `run_boot` nach PROTSHELL,
+nicht beim F5-Notstart; ausgeliefert mit `RUN=AT.EXE /SERVICE`) – in
+QEMU geprüft (TAIL -f läuft losgelöst, fehlendes Programm gemeldet, AT-
+Dienst endet ohne Aufträge). Code 64.014 + 54.975 Byte. Offen aus 6.3/6.4:
+MODE CON RATE/DELAY (FAPI 60h), BACKUP/RESTORE (FIND_SNAME, UNINAME),
+PANIC.LOG, Netzdrucker, NDRV 16 + DEINIT für IDE/AHA154X/NCR5380,
+Treiber-Startcode freigeben, CD-Vorauslesen.
+Teil 6 (27./28.11.2026): `rtc_stamp`/`rtc_set` nach k2misc.c (fern;
+Thunk kf_rtc_stamp entfällt); `MODE CON RATE=/DELAY=` (FAPI 60h, Patch
+068e359) – QEMU und 86Box SCAT (Wert angenommen und zurückgemeldet,
+Tippen danach; ob die Wiederholung langsamer wird, zeigt der Test dort
+nicht – xdotool wiederholt selbst); BACKUP/RESTORE mit `FIND_SNAME`,
+FAPI 63h `FAPI_UNINAME` (fat.c `uni_fapi`) und FORMAT `/BACKUP` – QEMU
+(Platte -> Platte mit langen Namen, ß und griechischem Namen: Inhalte
+gleich, fsck sauber); Netzdrucker `NET USE LPT1: \\server\drucker`
+(ufs.c `ufs_lpt*`, UFS_GETT, SMBCLI/NET aus main) – QEMU mit ne2k_isa
+gegen Samba (/tmp/claude-0/prn/run5.sh: COPY auf LPT1, ECHO > PRN, /D).
+Lehre: Patches aus main mit `patch` ohne `-F3` einspielen – mit Unschärfe
+landeten Blöcke mitten in fremden Strukturen und Kommentaren (baute
+trotzdem). Code 63.492 + 56.531 Byte, SMBCLI 64.496 Byte (voll). Offen:
+PANIC.LOG, NDRV 16 + DEINIT für IDE/AHA154X/NCR5380, Treiber-Startcode
+freigeben, CD-Vorauslesen.
+Teil 7 (28.11.2026): `NDRV` 6 -> 10 (MEMMAP_SEL 1A8h, KCODE2 268h –
+kern.h, mem.h, build.sh; mehr kostete DGROUP und GDT-Plätze ohne Bedarf,
+main hat 16), `DRV_DEINIT` für IDE (nIEN), AHA154X (IRST) und NCR5380
+(Bus los) aus 8a90e5a; Startcode der Treiber nach dem Laden frei (Patch
+64ea466: Startfunktionen in `ITEXT`/`ICODE` hinter dem BSS, dcrt0 meldet
+`_init_start` in `buf_off`, load_driver kürzt beide Deskriptoren und gibt
+die Einheiten dahinter frei; mkfx `FX_FLAG_GAP` lässt die BSS-Nullen aus
+der Datei, load_image setzt sie ein; `tools/initcheck.py` prüft in
+build.sh je Treiber, dass Laufzeitcode nichts in ITEXT ruft). Neue
+Startfunktionen in Treibern gehören in ITEXT. Geprüft: QEMU (IDE, SB16
+mit Mitschnitt, NE2000 + TCPIP, DEVLOAD /U SB16 und IDE + neu laden,
+XCOPY, CHKDSK, fsck sauber) und 86Box SCAT (286 prüft die gekürzten
+Segmentgrenzen: AHA-154x mit IRQ, Maus, SB16 mit PLAY, XCOPY, CHKDSK,
+fsck sauber; AHA154X entladen und neu laden). Absturzprotokoll
+(`kernel/panic.c`, KTEXT2): anders als main nur der Plattenweg – der
+Kernel liegt hier nicht an fester Stelle (PROTECTONLY=), und die BIOSe
+der 286er testen beim Neustart den Speicher. `pn_boot` (kmain, vor
+chk_pending; nicht bei F5, Diskette, Wechselplatte) hängt ein Protokoll
+aus `\DOS\SYSTEM\PANIC.DAT` (2 KB, SH, Kennung „ATPNDAT1“ + Zeit in
+Sektor 0, Sektoren über ifs_bmap gemerkt, Datei bleibt zu) an PANIC.LOG
+und legt die Kennung neu an; `panic()` -> `pn_save` (Meldung, Build,
+Task, Ende des DMESG-Rings in einen 2,5-KB-Puffer aus kseg_dma) schreibt
+über `kf_pn_io` direkt über den Treiber – nur wenn niemand im Treiber
+steckt (`drv_busy` in drv_request) und die Kennung noch dort steht;
+current = -1, der Treiber wartet in der HLT-Schleife. Gelingt es, wartet
+die Panik auf eine Taste und startet neu, sonst hält sie an wie bisher.
+klog_head/len/mid heißen jetzt pn_khead/pn_klen/pn_kmid (sichtbar für
+panic.c), KLOG_OFF steht in kern.h. Testweg: vorübergehend
+`if (a1 == 4242) panic(...)` in FAPI_BEEP, `BEEP 4242`
+(/tmp/claude-0/t5/pn.sh). Geprüft: QEMU (IDE) und 86Box SCAT (AHA-154x).
+CD-Vorauslesen (cdra.c) bewusst nicht übernommen: es wirkt nur mit
+Treibern, die 32 KB je Befehl melden (IDE.SYS-ATAPI, AIC7XXX – den gibt
+es hier nicht), braucht einen 32-KB-Puffer (auf 2 MB zu teuer) und das
+CD-Laufwerk des SCAT hängt am Adaptec. Damit ist der Rückport aus
+6.3/6.4 durch; über IPC (FAPI 68h–6Ah) ist nicht entschieden.
+
+`5.0` = AT-DOS 5.0 mit Fehlerbehebungen bis vor 5.1 (fd41ed9), Release
+`v5.0`; `5.1` = das freigegebene 5.1 (7838b78, Build 240.76 im Release
+`v5.1`; der Tag `v5.1` zeigt noch auf b7a9c89 – die CI hat beim Erneuern
+des Releases den alten Tag stehen lassen); `5.2` = das freigegebene 5.2
+(Entscheidung des Nutzers, 14.11.2026; ein Push auf `5.2` erzeugt per CI
+das fertige Release `v5.2`); `5.3` = das freigegebene 5.3 (Entscheidung
+des Nutzers, 15.11.2026, ein Push auf `5.3` erzeugt das Release `v5.3`,
+„neueste“ bis 5.3.1); `5.3.1` = Fehlerbehebungen für 5.3 (15.11.2026,
+Release `v5.3.1`); `5.3.2` = 5.3.1 plus DIR /S (15.11.2026, Release
+`v5.3.2`; „neueste“ ist seitdem `v6.0`, die 5.x-Releases setzen
+`--latest=false`); `5.4` = 5.3.2 plus Rückportierungen aus 6.1
+(Entscheidung des Nutzers, 17.11.2026: Speicher wie OS/2 1.x, LOOP/
+DoubleSpace/DriveSpace/PACKDISK, DEVLOAD, DMESG, STRINGS, MD5SUM/SHA1SUM,
+HEXDUMP/XXD, schnellere Maussuche, Mode-X-Zeiger; Titel/VER „5.4“,
+FAPI_VERSION 0528h, Bootsektoren „5.4“; Release `v5.4`, ebenfalls
+`--latest=false`). Nach dem Release behoben (17.11.2026, auch auf
+main): lief ein DriveSpace-Container beim Kopieren voll, blieben im
+Inneren verlorene Ketten – loop.c hielt den Cluster, der nicht mehr
+passte, gepuffert, danach scheiterte jeder Zugriff auf andere Cluster
+(auch Verzeichnisse), die FAT bekam die Ketten, die Einträge nicht.
+Jetzt fragt fat.c `alloc_cluster` vorher `loop_room` (Platz für den
+gepufferten und einen neuen Cluster, ungepackt), dbl_load verwirft
+einen Cluster, der nicht mehr passt; in QEMU (isapc 4 MB) geprüft:
+2-MB-Container voll, CHKDSK/PACKDISK /CHECK/cvfchk/fsck sauber, Inhalte
+gleich. SYS /A kopiert jetzt auch `\DOS\MDOS`, `\DOS\SYSTEM\SFBANK` und
+`\DEMO`, ATSYS ebenso (vom Nutzer gemeldet; Fix aus main), beide ohne
+Systemdateien. `5.x` = Weiterarbeit, die CI
+veröffentlicht die Vorabversion `v5.x`; `main` = 6.0.
+Zweige anlegen und löschen geht aus der Umgebung (seit 13.11.2026).
+
+5.6 in Arbeit (Auftrag des Nutzers, 01.12.2026: Rückport aus 6.5 mit
+Win16 und GUI; er nimmt auf dem 286 eine ET4000 oder Cirrus). Schritt 1
+(aa5437b): drittes Codesegment KTEXT3 (KCODE3 270h), LDTs aller Tasks
+am Stück im Segment LDTD (512 Einträge, unter 3,5 MB 64), Merker D_ALIAS.
+Schritt 2 IPC (02.12.2026): `kernel/sem.c`, `shrseg.c`, `npipe.c`,
+`ipc7.c` aus main in KTEXT3 (K3MODS), `kernel/task.h` wie auf main
+(`PR(t)` = t – ein Thread je Task, THREAD_CREATE -> FAPI_ERROR, SELF/
+STATE/EXIT gehen), Speicher in 256-Byte-Einheiten statt Seiten (shrseg
+`PG_LIN(u)` = u << 8, Deskriptorbasis 24 Bit; sem.c RAM-Semaphore mit
+Basis | 80000000h), Thunks kf_* am Ende von kernel.c, QHANDTYPE meldet
+OF_NPIPE als Pipe. Lehre: k2.h hatte kein Inline-`irq_restore` – sem.c/
+ipc7.c riefen es nah aus KTEXT3 ins erste Segment (Kernel-Panik #UD beim
+Start); vor jedem Commit nahe Fremdaufrufe der K2/K3-Module prüfen (wdis,
+`E8` auf Namen, die nicht im Objekt stehen). IPCTEST überspringt die
+Thread-Teile, wenn DosCreateThread scheitert (gleiche Quelle auf main).
+Geprüft QEMU isapc 4 MB und 86Box SCAT (286): SEMTEST, SHRTEST S/C,
+NPTEST S/C, IPCTEST alles in Ordnung. Erstes Codesegment 65.298 Byte
+(222 frei!).
+Schritt 3 NE-Lader (02.12.2026): `kernel/neload.c` aus main in KTEXT3
+(pg_t = 256-Byte-Einheit, PAGES/PG_LIN dafür, kein Kernel-Alias, NEX je
+Task hinter den Modulen im Segment `ne_sel`, keine Ladersperre – jeder
+FAPI-Aufruf hält ohnehin klock; NEMOD 6 statt 15 = 25 KB Tabelle, erst
+beim ersten NE-Programm). FAPI 64h–67h verteilt `ne_fapi` in neload.c
+(erstes Segment voll; Thunks kf_user_str/kf_resolve/kf_mem_get/
+kf_seg_free/kf_klog). `ldt_free` überspringt DLL-Einträge (NE_SH),
+kf_seg_alias dient jetzt auch VioGetBuf/VioGetPhysBuf. INT n aus Ring 3
+(SEG_INTHND der GUI): start.asm `exc13` -> `gp_r3` -> `ne_r3int` mit dem
+286-Rahmen (Fehlercode, IP, CS, FLAGS, SP, SS). Platz auf Diskette 1:
+COMPRESS und CUT nach HDDOS. Geprüft QEMU und 86Box SCAT mit einem NE-
+Testprogramm + DLL (format os2, nur im Scratchpad): Import, LibMain,
+DosLoadModule/GetProcAddr, SEG_INTHND mit INT 21h; viermal, MEM gleich.
+Erstes Codesegment 65.434 Byte (86 frei!).
+Schritt 4 GUI (02.12.2026): `gui/`, `apps/atgui.*`, die FX-Programme
+(programm, dateien, notizen, uhr, rechner, sysinfo, gtest, corefont mit
+lzx.c), `include/guiproto.h`, `tools/mk{exp,native,icons}.py`,
+`rc2dlg.py`, `bp2check.py`, `w16imp.py`, mkfx `--gui` – gleiche Dateien
+wie main, build.sh-Abschnitt „GUI (Win16)“; GUI-Dateien kommen über
+EXTRA auf die weiteren Disketten (\DOS, \DOS\GUI, \DEMO) und die Platte.
+Kernel: SIG_IGNORE (FAPI_SETSIGHANDLER ohne Weiche), `ctrlc_key`
+(k2misc.c) für kbd.c, do_break stellt ohne Weiche nichts zu. Ohne
+Threads läuft der Ton über die Hauptschleife (mmsystem.c hat den
+Rückfall). Dabei auf main behoben (7f2e197, auch 6.5): statischer
+PAINTSTRUCT in DefWindowProc (Rechner aus der Shell mit Resten), DC-
+Generation, `gui_drive()` für Start von Diskette 1. Geprüft QEMU isapc
+4 MB (Shell, HALLOW, Rechner mit Strg+C, Dateien) und 86Box SCAT 286
+mit ET4000 (Start von Diskette, GUI von C:, Shell -> Rechner sauber).
+Erstes Codesegment 65.456 Byte (64 frei!).
+MEM wie auf main (02.12.2026, „/C /P wie unter DOS und eine bessere
+Übersicht“): `MEMINFO_V65` füllt k2misc.c `mem_detail` (Einheiten statt
+Seiten, Treiber über ihre GDT-Deskriptoren, KSEG_IDX(0) = Bitmap
+ausgelassen, LDTD als Taskverwaltung, Sitzungen aus ses[], DLLs/
+gemeinsame Segmente über ne_pages/shr_pages, total/free_kb32 mit), der
+PROC-Fall ist als `proc_fill5` nach KTEXT2 gewandert (mit PROC_INFO3) –
+erstes Codesegment danach 65.198 Byte. Geprüft QEMU isapc 4 MB (zwei CMD:
+geteilter Code) und 86Box SCAT. Mit `PROTECTONLY=NO` steht der Kernel
+über 1 MB – „Konventionell frei“ ist dann fast alles.
+256 Farben (02.12.2026, Auftrag des Nutzers: „Mach noch die 256 Farben
+fertig, dann raus mit der Fassung“): Modus `VIO_SVGA8` (5Fh, 640×480×256
+über das 64-KB-Fenster) in kernel/vgagfx.c – Chip wie main erkannt
+(Kennung im Video-BIOS, dann ein Register, das einen Wert behalten muss;
+„cirrus“ klein für das SeaVGABIOS von QEMU), Register: Zeiten von 12h,
+Chain-4 und GC5 40h wie 13h, CRTC 13h = 50h (ET4000 14h/17h = 40h/A3h,
+Cirrus SR7 Bit 0, 14h/17h = 00h/E3h, GRB = 0), Bank ET4000 3CDh, Cirrus
+GR9 in 4-KB-Schritten (`sv_setbank`); `sv_ext(0)` in vga_regs vor jedem
+anderen Modus. Kein Sichern beim Wechsel (300 KB): der Puffer ist nur eine
+64-KB-Attrappe für Schreibzugriffe im Hintergrund, VioSetPlane scheitert
+hinten und liefert nach der Rückkehr 1 = alles neu zeichnen (wie OS/2
+VioSavRedrawWait). Oberfläche (gui/gdi.c, gleiche Datei wie main): 8 Bit
+je Punkt, Schattenbild in 8 Segmenten zu 64 Zeilen, Palette 0–15 Grund-
+farben (feste Farbnummern im Code bleiben), 16–231 Würfel, 232–254 Grau,
+255 Weiß; `inv8` Gegenfarbe, `i16` nächste Grundfarbe; `SET GUICOLORS=16`.
+`\DEMO\FARBEN.EXE`, GetDeviceCaps für FX-Programme (native.txt hinten).
+Dabei aus dem 386-Video des Nutzers (6.5): schnelles BitBlt (fast_row),
+Programme/Systeminfo zeichnen weniger neu, Ausgabe in Streifen.
+Geprüft: QEMU `-vga cirrus` (FARBEN, Alt+Esc hin und zurück, Shell),
+86Box SCAT 286 mit ET4000/W32i (FARBEN mit 256 Farben) und 386DX/40
+mit GD5434 ISA (`n386`: FARBEN, Alt+Esc zur Textsitzung und zurück).
+Lehre (nur 86Box zeigte es): die Cirrus zeigt ohne CRTC 1Bh Bit 1 nur
+256 KB an – ab Zeile 409 erschien der Anfang des Bildes wieder. Version 5.6:
+Titel/VER „AT-DOS 5.6“, `FAPI_VERSION` 053Ch, Bootsektoren „5.6“; ein Push
+auf `5.6` baut per CI die Testfassung `test-5.6` (Vorabversion, nicht
+neueste); erst nach der Freigabe kommt der Schritt für `v5.6` dazu.
+Fehlerbehebungen dann auf `5.6` und `5.x`.
+
+SMB ohne Signatur für den 286 (Frage/Wunsch des Nutzers, 22.11.2026):
+SMBCLI `-m SMB2` bietet nur 2.0.2/2.1 an (NEGOTIATE ohne Kontexte, 40
+Byte) – dann signiert es nur, wenn der Server es verlangt; bei SMB 3
+signiert SMBCLI immer, Abschalten am Server allein hilft dort nicht. NET
+USE `/NOSIGN` reicht es weiter und merkt es in NETUSE.LST (/RESTORE liest
+die Schalter jetzt wortweise). Auch auf main (gleiche Dateien). Gemessen
+86Box SCAT (NE2000, SLiRP, Test-Samba): `server signing = auto` + /NOSIGN
+300 KB hoch 8 s, 1 MB herunter 38 s; `mandatory` (SMB 2.1, HMAC-SHA256)
+68 s / 252 s; vorher SMB 3.1.1 GMAC ~9 min für 1 MB. QEMU: beide Fälle,
+Inhalte gleich. SMBCLI danach 64.428 Byte (Grenze 64 KB!).
+
+NET USE „Kein Platz für ein weiteres Netzlaufwerk“ (vom Nutzer in 86Box
+gemeldet, 22.11.2026, Z: und N:): je NET-USE-Laufwerk braucht ufs.c ein
+Kernelsegment (kseg_alloc) und einen Blockgeräteplatz – mit SB16,
+TCPIP, Codepages, KEYB usw. waren die 16 KSEG-Plätze belegt. Jetzt
+`NKSEG` 24 (KCODE2 228h statt 1E8h, kern.h/build.sh) und `NBLK` 12. Dazu
+war Z: (PRE_DRIVE, Vorlade-Laufwerk der CONFIG.SYS) für immer gesperrt
+(DIR Z: „Ungültiges Laufwerk“): die Prüfungen gelten nur noch, solange
+`pre_on` steht (`IS_PRE`, auch auf main). Erstes Codesegment danach
+65.514 Byte – 6 Byte frei! Vor weiterem Kernelcode Seltenes nach KTEXT2.
+Strg+C an der Eingabezeile verwirft sie wie COMMAND.COM (aus main
+e9c14a2, `on_break` in read_line). Geprüft QEMU (isapc 4 MB, zwei
+Disketten, zwei IDE-Platten, CD, SB16, NE2000, CODEPAGE: vorher der
+Fehler, danach Z:/N:, DIR, Strg+C) und 86Box SCAT (Z:, N:, COPY, MEM).
+Freier Platz über 2 GB (Wunsch des Nutzers, 22.11.2026, wie main
+a812964): FAPI 1Eh mit BX | `FREESPACE_KB` liefert Bytes + KB
+(`ifs_driver.space` füllt r[0]/r[1]; fat.c rechnet KB, ufs.c nimmt
+`size` von SMBCLI), DIR in CMD zeigt ab 2 GB MB, Stub rechnet KB aus den
+DOS-Bytes. Dabei behoben: ufs.c schrieb r[1] schon, der Kernel gab aber
+nur ein Langwort – überschrieb die Variable dahinter. Platz: `rom_str`
+(MSD) nach `kernel/k2misc.c` (KTEXT2), erstes Codesegment 65.020 Byte.
+Geprüft QEMU (Z: „2.474 MB frei“, C: in Bytes) und 86Box SCAT (DIR Z:,
+COPY, MSD /S mit BIOS-Namen).
+Spiele mit eigenem Takt in der Kompatibilitätsbox (vom Nutzer gemeldet,
+22.11.2026: Digger mit schwankendem Tempo bei Bild und Ton): läuft im
+Hintergrund ein Programm, macht die Box je 2/4 BIOS-Takte einen Ausflug
+zu AT-DOS (RBSLICE) – und jeder Eintritt stellt den Zeitgeber auf
+18,2 Hz zurück, das Spiel verliert seinen Takt, bis es ihn neu setzt.
+Jetzt prüft der INT-8-Stummel (start.asm `rbs_int8`) den Zähler von
+Kanal 0: unter 8000h (schneller als 18,2 Hz) kein Ausflug. Den Vektor
+zu prüfen ging nicht – FreeDOS hängt INT 8 selbst um (0070h). Geprüft
+mit TT.COM (1000 Hz, 5 s nach der Echtzeituhr): QEMU und 86Box 386DX/40
+mit `DETACH CMD /C L.CMD` (Endlosschleife) vorher 58–91, jetzt 5.000
+Takte, 86Box SCAT ebenso 5.000; am Box-Prompt bekommt der Hintergrund
+weiter Zeit (QEMU). Testfalle: mit `PROTECTONLY=NO` lädt CMD /P die Box
+schon beim Start – ein zweites RBOX aus AUTOEXEC.CMD fand dann keine
+Shell („Bad or missing Command Interpreter“).
+MEM zeigt die Auslagerungsdatei (Wunsch des Nutzers, 22.11.2026, wie
+6.1): FAPI_MEMINFO füllt mit CX >= `MEMINFO_V61` (30) `swap_kb`/
+`swapped_kb` an derselben Stelle wie main (SWAPPATH=, sw_slots/sw_used),
+MEM gibt „Auslagerungsdatei n K, davon belegt m K“ aus. In QEMU (isapc
+4 MB, SWAPPATH=C:\SWAP 2048) geprüft.
+Danach beim Nutzer auf dem SCAT weiter Ton -> kein Ton -> Ton und eine
+um 3–4 s verspätete Todesmelodie, auch ohne Hintergrundlast. Ursache:
+Digger fragt die Tastatur über INT 21h 0Bh ab, und RBSHELL glich dabei
+einmal je Sekunde die Laufwerke ab (`cds_sync`, INT E0h 12h über RBOX) –
+ein Ausflug je Sekunde, auf dem 286 ein CPU-Reset, Zeitgeber danach auf
+18,2 Hz. Jetzt legt `rb_entry_prep` bei jedem Eintritt die belegten
+Laufwerke (vol[].used/present) in den Stummelblock (Byte 90–93, 94 = A5h),
+RBSHELL vergleicht nur diese Maske und ruft cds_sync nur bei einer
+Änderung (ohne A5h wie früher je Sekunde). Gezählt über Port E9h in QEMU:
+während Digger 0 statt einem Ausflug je Sekunde, IRQ 0 im Spiel 233 statt
+49 je Sekunde; NET USE per DETACH bei vorn laufender (dauerhafter) Box,
+danach DIR Z: in der Box geht. 86Box SCAT mit TK.COM (wie TT.COM, fragt
+dazu die Tastatur über INT 21h 0Bh ab, ohne Hintergrundlast): vorher
+186–217, jetzt 5.000 von 5.000 Takten in 5 s.
+
+Setup-Disketten und Netzlaufwerke in der Kompatibilitätsbox (Wunsch des
+Nutzers, 22.11.2026: „Das weiterreichen an die Penalty-Box nicht
+vergessen. Auch hier, einfach mehrere Disketten erstellen, auch mit
+setup Programm. Wie in Version 6.x“): build.sh – Diskette 1 `dos5.img`
+(Stamm, \DOS mit SETUP.EXE, \DOS\SYSTEM mit NE2000/TCPIP/FIREWALL.INI,
+**\DOS\MDOS** – anders als 6.x, weil der SCAT von Diskette startet und die
+Box sonst fehlt; 51 KB frei), `autoexec.fd` mit `SETUP /START`, Rest
+(`EXTRA`: Zeichensätze, HDDOS, Demos) der Reihe nach auf `dos5-2.img`
+ff. (je Datei geprüft, ob sie passt; heute zwei Disketten), SETUP.ID wie
+6.x. `apps/task_setup.c` von main (Titel „AT-DOS 5“, Erkennung nur
+NE2000, kein FAT32). CI veröffentlicht `dos5*.img`. RBSHELL `cds_sync`
+(wie BOXSHELL von 6.x): Abgleich der CDS mit INT E0h 12h bei INT 21h
+4Bh/0Eh und bei Tastaturfunktionen 01h–0Ch höchstens einmal je Sekunde
+(BIOS-Takt) – die dauerhafte Box (PROTECTONLY=NO) läuft schon, wenn NET
+USE kommt. NET (task_net.c, auch main) sucht SMBCLI/NET1 auch im PATH.
+Geprüft: QEMU isapc 4 MB (SETUP auf leere Partition: FORMAT, beide
+Disketten, Start von C: mit freigeschalteter NE2000/TCPIP, Inhalt gleich
+atdos-hd.img bis CONFIG.SYS/TEMP, fsck sauber; dauerhafte Box: NET USE
+danach, in der Box DIR/COPY/MD/TYPE auf E:, nach NET USE /DELETE weg),
+86Box SCAT (SETUP auf leere IDE-Platte mit Diskettenwechsel, NE2000
+erkannt, Inhalt gleich; Start von Diskette 1, NET USE, in der Box DIR und
+MD auf E:).
+
+Samba/SMB aus 6.3 auf 5.x (Wunsch des Nutzers, 22.11.2026: „Dann noch
+rein damit in die 5.x“ – **bewusst außerhalb der Zeitlinie**: der Nutzer
+will auch auf der 286-Linie Daten übers Netz tauschen). Programme
+wörtlich von main (SMBCLI, NET, NET1, KINIT/KLIST/KDESTROY, DOMJOIN,
+LOGON, HOSTNAME; crypto/smb3c/sha512/krb5/krbcrypt/ldapc/tz/rnd), nur auf
+der Platte (`HDDOS`). TCPIP.SYS/sock.h/tcp.h von main (NET_HOSTNAME, SRV,
+TIME_WAIT). Kernel: `ENTMIX` (286-Fassung, start.asm irq1/irq_common,
+`ent_pool`) + FAPI 5Ch DosRandom, FAPI_SETENV `ENV_CALLER`,
+`kernel/ufs.c` in KTEXT2 (aus main, Thunks kf_proc_run/kf_kseg_free/
+kf_drv_busy/kf_net_who, `irq_restore` inline; Auftrag wartet mit
+proc_block **unter der einen Kernelsperre** – der Dienst SMBCLI --serve
+braucht nur sperrfreie FAPI (UFS, NET); ohne Freigabemodi und
+FAPI_FILELOCK), `DRV_UFS` (-3), FSI_REMOTE in QFSInfo, ufs_task_end.
+Dabei behoben (alter Fehler): `disk_blk` zählte Loop-Geräte (drv -2)
+mit – jetzt nur drv >= 0. Kernel danach Code 65.427 + 51.049 (erstes
+Segment: 93 Byte frei!), Daten 53.014. Geprüft: QEMU isapc 4 MB ne2k_isa
+gegen Samba 4.19 (SMBCLI 3.1.1 GMAC, NET USE, COPY 1 MB hin/300 KB zurück
+bytegleich, MD, DIR, NET USE /DELETE, NET TIME) und 86Box SCAT (286/25
+MHz, NE2000 300h/IRQ 10, SLiRP, Start von Diskette mit C: über IDE.SYS:
+NET USE, COPY 1 MB in ~9 min – die Signatur kostet auf dem 286 –, 300 KB
+hin, beide bytegleich). Testfalle: NET sucht SMBCLI in \DOS des
+COMSPEC-Laufwerks – Start von Diskette braucht `SET COMSPEC=C:\CMD.EXE`.
+Ungeprüft auf 5.x: Kerberos/DOMJOIN/LOGON (gleicher Code wie main).
+
+AT-DOS 5.5 ist fertig (Entscheidung des Nutzers, 20.11.2026: „freigeben
+bitte“, nach seinen Tests auf SCAT und mr286 – Lotus Works mit und ohne
+LTEMM, MSCDEX in MSD, CONFIG.SYS über 4 KB): Zweig `5.5` = Stand der
+Freigabe, ein Push dorthin baut per CI das Release `v5.5`
+(`--latest=false`, neueste bleibt `v6.2`) und löscht `test-5.5`.
+Fehlerbehebungen für 5.5 auf `5.5` und `5.x`; `5.x` baut weiter die
+Vorabversion `v5.x`.
+
+F8 beim Start und CONFIG.SYS bis 8 KB (wie 6.2/main, Wunsch des Nutzers
+„überall“, 20.11.2026; Anlass auf 6.2: in EDIT gespeichert – CR LF statt
+LF – wurde die CONFIG.SYS über 4 KB und still übergangen): `startup[8192]`
+(DGROUP 51.898), read_cfg meldet eine zu große Datei; start.asm sammelt
+im Real Mode F8 aus dem BIOS-Tastenpuffer (`boot_f8`), kernel.c
+`f8_wait` (1 s), `cfg_ask` je Zeile (J/Eingabe, N, Esc = Rest ohne
+Fragen), `step_arg` -> CMD `/STEP` (`step_ask`: AUTOEXEC.CMD und jede
+(F8 gilt nur für die AUTOEXEC.CMD beim Start – CMD setzt `step` danach
+zurück; vom Nutzer gemeldet: ein späterer Aufruf fragte weiter.)
+Zeile außer REM). Erstes Codesegment 65.035 Byte (485 frei!). Geprüft:
+QEMU (Platte, MOUSE/IDE übersprungen, AUTOEXEC.CMD) und 86Box SCAT von
+Diskette (F8 ab dem Einschalten, MOUSE.SYS übersprungen).
+
+F5-Notstart und `BASEDEV=` wie main (Entscheidung des Nutzers, 24./
+25.11.2026; Entwurf `docs/NOTSTART.md` auf main, Abschnitt „5.x“): ohne
+INT-13h-Rückfall – fehlt das Startlaufwerk, bleibt es bei „Startpartition
+nicht gefunden“. start.asm merkt F5 (3Fh) in `boot_f5`; kernel.c
+`config_sys` liest in zwei Durchgängen (erst `BASEDEV=` wie DEVICE=, dann
+der Rest – im Notstart nicht), keine Auslagerungsdatei/LOOP=, NOTSTART=1
+in der Systemumgebung, „Notstart“ in der Statuszeile; preload.c lädt
+BASEDEV= vor (im Notstart nur das). CMD /P meldet den Notstart und
+vorgemerkte Prüfungen und lässt AUTOEXEC.CMD aus; RBOX liest DOSBOX.INI
+nicht, RBSHELL die AUTOEXEC.BAT nicht (INT E0h 13h AH Bit 1). SETUP
+behandelt BASEDEV= wie DEVICE=; die mitgelieferte CONFIG.SYS lädt AHA154X,
+IDE und NCR5380 über BASEDEV=. Platz: der CONFIG.SYS-Start (F5/F8-Fenster
+`cfg_wait`, `cfg_ask`, `cfg_skip`, `cfg_step`) liegt jetzt in k2misc.c
+(KTEXT2, Thunks kf_vio_kputs/kf_env_set) – erstes Codesegment 65.129
+Byte (391 frei). Geprüft: QEMU isapc (Notstart, F8 mit BASEDEV= zuerst,
+Box mit und ohne AUTOEXEC.BAT, normaler Start) und 86Box SCAT
+(Start von der Adaptec-Platte über BASEDEV=AHA154X.SYS, Notstart, Box
+mit und ohne Notstart).
+
+IPv6 wie 6.2/main (20.11.2026, vom Nutzer am echten LAN gemeldet):
+net/ip6.h, tcpip.c, sock.h von main – je Karte globale und ULA-Adresse
+(fd00::), ULA-Ziele bekommen die ULA als Absender, sonst die globale;
+vorher nahm TCPIP.SYS nur das zuletzt angekündigte Präfix. Geprüft auf
+main in QEMU (gleicher Quelltext, auch dort mit -2 übersetzt).
+
+5.5 (Wunsch des Nutzers, 19.11.2026: „Falls da noch was aus 6.2 fehlen
+sollte, noch backporten. Branch erstellen.“ – er testet; Fehler werden
+auf `5.5` und `5.x` behoben, danach Release `v5.5`): 5.4 plus das Netz
+aus 6.2. Kernel: `kernel/net.c` (KTEXT2 statt KTEXT4; Task und Programm-
+name über `kf_net_who`, weil `task[]` hier static ist), `OF_SOCK`,
+`kf_sock_new/id`, DevHlp 23–31 (DH_NETREG … DH_KLOG), FAPI 5Bh, net_poll
+im Scheduler-Durchlauf (kein preempt – kooperativ), DETACH ohne Konsole
+(`task.nocon`, `EXEC_DETACH`), DH_CLAIM -> 0 und PCIREAD/PCIWRITE -> 1
+ausdrücklich (vorher fiel CLAIM auf FFFFh = „belegt“: NE2000 fand keine
+Karte). Vorladen bis vor die EBDA (preload.c wie 6.x, sonst passte
+TCPIP.SYS nicht mehr). Treiber/Stapel/Werkzeuge wörtlich von main:
+NE2000.SYS, TCPIP.SYS (beide schon 286), PING, IPCONFIG, NSLOOKUP, NC,
+NETSTAT, FIREWALL, WGET, FTP, TELNET, SNTP – nur auf der Platte (Diskette
+24 KB frei), FIREWALL.INI in \DOS\SYSTEM. XCOPY /I. FAPI_VERSION 0532h
+(VER „5.50“). CI: Zweig `5.5` -> Testfassung `test-5.5`. Kernel danach
+Code 64.582 + 47.729, Daten 47.696 Byte. Geprüft: QEMU isapc 4 MB mit
+ne2k_isa (DHCP, SLAAC, PING, WGET 1 MB und chunked, NC-Upload 1 MB – MD5
+gleich, XCOPY /I, DETACH NC nimmt keine Tasten, fsck sauber) und 86Box
+SCAT (286/25 MHz, 4 MB, NE2000 300h/IRQ 10, SLiRP; Start von Diskette,
+DEVLOAD NE2000/TCPIP von C: – „16 Bit“, DHCP, link-lokale IPv6-Adresse,
+PING, WGET 1 MB mit 54 KB/s, NC-Upload 1 MB, MD5 beider gleich, DETACH NC
+lauscht, VER danach normal, NETSTAT zeigt ihn, SHUTDOWN, fsck sauber).
+
+5.3.1 (Entscheidung des Nutzers, 15.11.2026): Fehlerbehebungen aus 6.0 –
+`load_driver` gab einen Treiber ohne Gerät nicht frei (`n` = Seiten-
+zahl wurde für die Namenslänge benutzt, `mem_free(u, n)` lief danach
+mit dem falschen Wert), DosEject setzt vorher das Sauber-Bit
+(`ifs_clean`, aus ifs_shutdown herausgelöst), die Laufwerksliste nennt
+eine leere Wechselplatte „Wechselplatte, kein Medium“. Titel/VER „5.3.1“
+(Titelzeile: Trenner zwei Spalten weiter), FAPI_VERSION bleibt 051Eh
+(Schnittstelle unverändert), Bootsektoren melden weiter „5.3“ (kein
+Platz). Zweig `5.3.1` -> Release `v5.3.1` (neueste). In QEMU (isapc,
+2 MB) geprüft: Start, VER, XCOPY, MEM, SHUTDOWN, fsck sauber.
+
+5.3 (Entscheidung des Nutzers, 15.11.2026: „Tools sind ja hinzu-
+gekommen“): 5.2 plus aus 6.0 die Packprogramme GZIP/GUNZIP, TAR, ZIP/
+UNZIP, UNARJ/UNZOO/UNLHA, LHA/ARJ/ZOO, 7ZDEC/7ZA (Quellen wörtlich von
+main: flate.c, arcutil.c, lzh.c, lzhenc.c, lzpack.c, unarc.c, lzma.c,
+lzmaenc.c, bcj.c), CAT, `\DOS\LINUX.MAC` (Beispiel in AUTOEXEC.CMD), der
+Lesemerker in fat_readdir (DIR großer Verzeichnisse, 962fe91) und die
+Musterteilung am letzten Punkt (util.c, CMD, GREP). Packer nur auf
+atdos-hd.img (`HDDOS`), gebunden + LFN wie auf main. Grenze: 16 LDT-
+Einträge je Task (14 frei) – 7ZDEC entpackt große Wörterbücher über die
+Zwischendatei, 7ZA bleibt bei 128 KB Wörterbuch (lme_open halbiert, bis
+es passt). Titel/VER „5.3“, FAPI_VERSION 051Eh. In QEMU geprüft: 7ZA
+-mx=9 (7-Zip „Everything is Ok“), 7ZDEC x eines 7-Zip-Archivs mit 4-MB-
+Wörterbuch über die Zwischendatei (Inhalte gleich), gzip -k (zcat
+gleich), TAR czf (GNU tar liest es), ZIP + UNZIP -t (Info-ZIP fehler-
+frei), LHA/ARJ/ZOO a + UN* t (lhasa und arj t sauber), CAT -n gleich GNU
+cat, DIR \DOS vollständig, fsck sauber.
+
+5.2 (Entscheidung des Nutzers, 13.11.2026, nach Phase 6 auf main): aus
+6.0 zurück kommen Kleinkram (CMD-Umleitung mit "...", MSD, OPL3-
+Erkennung, ISO 9660:1999/Rock Ridge, CONVERT /LFN für FAT12/16), Länder/
+Codepages/Tastatur (COUNTRY=, CODEPAGE=/CHCP, KEYB in Unicode, Unicode-
+Dateinamen) und Platten/Ton (Wechselplatten an AHA154X/NCR5380, EJECT,
+IDE LBA48, AWE32-Wavetable). Kein FAT32, kein VESA. Titel/VER „5.2“,
+FAPI_VERSION 0514h. FAPI-Nummern bleiben über beide Linien eindeutig:
+55h = DosRBox (nur 5.x), DosEject ist auf beiden 57h.
+Kleinkram erledigt (in QEMU geprüft): CMD-Umleitung nach `"Name mit
+Leerzeichen"` (take_name), MSD und DOS-Stub (fapidos.c) wörtlich von
+main – MSD erkennt fehlendes DosBusInfo/total_kb32 selbst und nimmt die
+Version jetzt aus DosGetVersion („AT-DOS 5.20“); dafür in fapi_abi.h
+FAPI_BUSINFO + BUS_*/fapi_pcidev/fapi_res/fapi_pnpdev (5.x antwortet
+FAPI_ERROR), fapi_meminfo mit total/free_kb32 und box_kb (5.x lässt sie
+0), DosMemInfo übergibt sizeof, KEY_EXT in fapi.h. SB16.SYS opl_detect
+wie main (OPL2-Spiegel, NEW vor dem Bank-1-Test), fm_load schreibt
+D0h–D8h mit dem Wert von C0h–C8h. CONVERT.EXE (nur /LFN; /FS:FAT32 ->
+„erst ab AT-DOS 6.0“, Prüfung über DosGetVersion, dieselbe Quelle wie
+main), task_ufat.c/ufat_e2v.c/ufat_lfn.c/ufat_undel.c von main (/LFN,
+W-Sätze, UNDELETE-Anzeige der Dateiangaben). Geprüft: zweite FAT16-
+Platte, lange Namen per CMD angelegt, CONVERT D: /LFN:VFAT (mtools zeigt
+die VFAT-Namen, fsck sauber), /LFN:EA zurück (DIR gleich), CHKDSK, MSD.
+fat.c im zweiten Codesegment wie auf main (03d3b31 übernommen: `__far`
+in ifs.h, Thunks kf_blk_*/kf_kseg_alloc), dazu `kf_rtc_stamp` (auf 5.x
+liegt rtc_stamp noch in kernel.c). Danach Code 51.019 + 30.584 Byte –
+Platz für Unicode/Codepages im ersten Segment. Mit dmpobj geprüft:
+fat.o ruft nichts Nahes außerhalb, kernel.o nur ferne ifs_*/vol_*.
+In QEMU: XCOPY C:\DOS nach „D:\Kopie von DOS“ (Inhalte gleich, fsck
+sauber), CHKDSK, RBOX sieht D:.
+Unicode Stufe 1 aus main (fb8845f übernommen; in QEMU geprüft: Diskette
+mit 日本語.txt, Ελλάδα 2026.txt, α░β Test.txt, Кириллица\Привет мир.txt
+per mtools -> XCOPY A:\ D:\UNI\ /S auf ein EA-Laufwerk -> CONVERT D:
+/LFN:VFAT -> mtools zeigt alle Originale, fsck sauber). Anders als auf
+main: kein Sprungindex, darum liegt das Namensgedächtnis direkt hinter
+dem EA-Namenspuffer (`UNI_OFF` = EA_CSIZE, ein Kernelsegment über
+fat_ksel, auch für ea_load), kein Kontext je Task; `current` in
+kernel.c nicht mehr static. drv.h: DH_UNINOTE 20 und DH_KSEG 19 mit
+denselben Nummern wie main (14–18 gibt es auf 5.x nicht).
+COUNTRY= und Codepages aus main (4103300, 36f6b24; in QEMU geprüft mit
+`COUNTRY=001` + `CODEPAGE=850,437`: DIR/DATE im US-Format, CHCP zeigt
+850 und 850 437, TYPE von 9Dh/D5h unter 850 Ø/ı, unter 437 ¥/╒, CHCP
+852 abgelehnt; RBOX: FreeDOS-DATE „mm-dd-[cc]yy“, danach in AT-DOS
+wieder Zeichensatz 850). Kein BOX_READ auf 5.x: RBOX.EXE trägt Land
+und Codepage beim Laden des Abbilds selbst in die Box-CONFIG.SYS ein
+(`ctry_patch` + `box_cp` wie main, Land aus %COUNTRY%, Codepage über
+DosGetCp). cp_fontlin aus base_lo/base_hi der GDT (5.x hat kein
+desc_base). ISO9660.IFS ganz von main (ISO 9660:1999, Rock Ridge,
+Codepage über DH_CPTAB 21).
+KEYB in Unicode aus main (5759162; in QEMU mit `CODEPAGE=850,865,852`
+geprüft wie dort: GR eingebaut, DK unter 850 mit Feststelltaste, unter
+437 „5 Zeichen fehlen“, PL unter 852 mit Ó/ł). KbdGetLayout mit CX ≥ 278
+bleibt (RBOX): liefert Kopf + 3 × 90 abgeleitete Bytes aus kbd_sel, Byte
+3 auf 1 gesetzt. In der Box kommen die Bytes der Codepage an (DK unter
+850: æ ø å Æ), angezeigt mit dem ROM-Zeichensatz 437 – das Video-BIOS
+lädt ihn beim Moduswechsel der Box; dafür bräuchte die Box DISPLAY.SYS.
+KEY_EXT, Stub, MSD, TASKMAN usw. wie main.
+Vorladen beim Plattenstart nach 80000h (60 KB, 16 Dateien) wie main
+(104dd70): mit dem größeren ISO9660.IFS passten die Treiber der
+Standard-CONFIG.SYS nicht mehr in 0600h–7BFFh („ISO9660.IFS: nicht
+gefunden“). Der Bereich geht erst nach CONFIG.SYS an die Speicher-
+verwaltung (auch im Fall kmoved, `pc`). In QEMU geprüft: Rock-Ridge-CD
+(genisoimage -R) zeigt „Ein ziemlich langer Dateiname über Größe.txt“,
+MEM danach gleich bis auf das geladene Modul.
+Platten und Ton aus main (in QEMU geprüft: PLAY KLANG.WAV über SB16 im
+Mitschnitt, EJECT der CD am IDE – danach „keine CD eingelegt“; 160-GB-
+Platte mit FAT16-Partition ab Sektor 300.000.000: TYPE, COPY dorthin,
+Kopie gleich, fsck sauber). Treiber ide.c/aha154x.c/ncr5380.c/sb16.c/
+awe.h, drvlib.h und drv.h wörtlich von main (dcrt0 bleibt `cpu 286`);
+ide.c: `outl` nur mit `_M_IX86 >= 300` als 32-Bit-OUT, sonst zwei Wort-
+OUT (ohne PCI gibt es auf 5.x keinen Busmaster, wird nie gerufen).
+Kernel: Wechselplatten aus d0e8795 (rem_media/blk_chg/rem_locate/
+vol_check, mit dem einen `req` statt Treibersperren), bsize-Bits 12–14
+(Sperrgruppe) ausmaskiert, FAPI 57h DosEject + blk_eject, AUD_AWE ->
+AR_AWE, DH_KSEG (19). DH_PCI*/DH_CLAIM gibt es nicht – Standardantwort
+FFFFh (pci_find: keins; claim wird nicht ausgewertet). EJECT.EXE und
+AWELOAD.EXE von main. AWE und Wechselplatten an AHA/NCR5380 nur in
+86Box prüfbar (QEMU hat beides nicht).
+DOSKEY-Makros (Wunsch des Nutzers, auch 5.2; in QEMU geprüft): in
+CMD (apps/task_cmd.c, `mac_*`) – `DOSKEY name=text`, `name=`,
+`/MACROS`, `/MACROFILE=` (Zeilen name=text, `;` Kommentar), im Text
+`$1`–`$9`, `$*`, `$T` (-> `&`), `$G`, `$G$G`, `$L`, `$B`, `$$`.
+Speicher 4 KB per DosAllocSeg erst beim ersten Makro. Ersetzt wird nur
+die getippte Zeile in der Hauptschleife (nicht in Stapeldateien, nicht
+bei CMD /C), führendes Leerzeichen umgeht es. Je Sitzung (wie NT);
+run_program gibt sie an eine gestartete CMD-Sitzung (nicht /C) weiter:
+`%TEMP%\DKxxxx.MAC` + Variable DOSKEYF, die neue Sitzung lädt und
+löscht die Datei (`mac_pass`/`mac_inherit`). Geprüft: anlegen, $1/$2/$*,
+$T, $G, Liste, Löschen, Leerzeichen, Stapeldatei, MACROFILE, START CMD
+erbt, Datei danach weg.
+Kernelsegmente (vom Nutzer gemeldet: nach AWELOAD spielte IMF nicht –
+„keine FM-Synthese“): mit 12 GDT-Plätzen scheiterte schon AWELOAD am
+zweiten Zonen-Segment, danach fehlte der Platz für das FM-Segment
+`fm_sel`. Wie main 6.0: `NKSEG` 16, KCODE2 1E8h (kern.h, build.sh;
+kernel.c prüft beim Übersetzen KCODE2 == KCODE2_IDX · 8). FmOpen meldet
+dann FAPI_ERR_FULL. In 86Box (486, AWE32 ohne PnP) geprüft: AWELOAD
+mit SYNTHGS, danach IMF und MID.
+Vom Nutzer auf dem SCAT-286 in 86Box bestätigt (Abbild mit NKSEG 16 –
+also keine 386-Befehle aus dem 6.0-Code durchgerutscht): von CD nach C:
+(IDE) und D: (SCSI) kopiert, CHKDSK /F auf beiden ohne Fehler; AWELOAD,
+danach IMF und MID mit Ton; COPY in RBOX, CHKDSK danach sauber.
+Ebenso bestätigt: KEYB PL und KEYB DK (Zeichen werden angezeigt),
+EJECT wirft die CD aus.
+AWELOAD sucht Klangbänke in X:\DOS\SYSTEM\SFBANK (Wunsch des Nutzers,
+build.sh legt es an), Rückfall \DOS\SYSTEM\SYNTHGM.SBK – wie main.
+Gebunden auch XCOPY, MOVE, DELTREE, CHOICE, REPLACE, LABEL, MSD (vom
+Nutzer vermisst: XCOPY ging in RBOX nicht); Stub übergeht das Phantom-
+laufwerk B: (440Eh). In QEMU in RBOX geprüft.
+Vom Nutzer bestätigt: SBK-Dateien in RBOX per XCOPY von CD nach
+\DOS\SYSTEM\SFBANK kopiert, AWELOAD lädt sie von dort.
+Mitgelieferte CONFIG.SYS (Wunsch des Nutzers): alle Schlüsselwörter und
+Treiberschalter mit REM-Erklärung, Ungenutztes als REM-Beispiel, dazu
+die RBOX-Einstellungen (PROTECTONLY, RBXMS, RBSLICE, RBRESET); AHA154X
+mit DEVICE. Grenze 4 KB (heute 3,4 KB). Neue Schlüsselwörter dort mit
+eintragen.
+
+Entscheidung des Nutzers (11.11.2026): Die 5.x-Linie ist mit 5.1 vorerst
+abgeschlossen. Was später aus 6.0 zurückportiert wird, wird AT-DOS 5.2
+(Zweig `5.x`, dann Titel/VER „5.2“ und Release `v5.2`).
+VESA für FAPI-Programme in 5.x: verworfen (Entscheidung des Nutzers).
+Moduswechsel ginge über den Reset-Ausflug wie RBOX, aber jeder
+Fensterwechsel bräuchte einen Chip-Treiber (ET4000 3CDh usw.) oder
+einen Reset je Bank. SVGA-Programme laufen in der 5.1-Box direkt auf
+der Karte (SVGA-Zustand nach Alt+Esc nicht gesichert).
+
+Meilensteine (Zählung des Nutzers): 7 = Werkzeuge wie MS-DOS 5/6 und
+Treiber; 8 = lange Namen komplett (Stufen 1–4, EDIT), Platten-Cache im
+Kernel, ANSI, JOIN, CD auf andere Laufwerke, Stapelsprache komplett
+(MS-DOS 6.22 + OS/2 CMD), Dateimanager FM, DISKCOMP/COMP/REPLACE/EXPAND;
+9 = 5.0 fertig: Textwerkzeuge nach GNU (CUT, HEAD, TAIL, WC, UNIQ, TR),
+287 je Task, CD ohne Medium „nicht bereit“, FAPI-Programme unter MS-DOS
+(gebundener Stub), gemeinsame Codesegmente (FX-Version 2), Joliet, Ton
+(SB16.SYS: digital SB 1.0–SB16/AWE, FM OPL2/OPL3, MPU-401, Mixer; PLAY,
+MIXER), Lizenz GPL-2.0-or-later. Getaggt als `v5.0`, Zweig `5.x` für
+Fehlerbehebungen; `main` wird 6.0.
+Plan (Entscheidung des Nutzers): 6.0 auf `main`;
+asynchrone Plattenzugriffe in 6.0 bauen (Sperren je Gerät statt `klock`,
+ohne 386-Abhängigkeit) und danach nach 5.x zurückübertragen. 5.1
+(Kompatibilitätsbox) zurückgestellt – die echten DOS-Boxen in 6.0 gehen vor.
+Aus 6.0 übernommen (Build 240.n, in QEMU mit 16 und 4 MB geprüft): REN
+mit Platzhaltern (`ren_pat`), FC mit Platzhaltern (`apps/namepat.h`, auch
+COMP), SHUTDOWN `/NOW`/`/T:n`, MSD-BIOS-Name ab „(C)“/„Copyright“,
+QCURDIR nicht mehr ohne Kernelsperre (liest für Programme ohne LFN-Merker
+die Platte, während ein anderer im Treiber schläft), dynamischer Cache
+`CACHE=kb,s,max` wie in 6.0 (`bc_minch`, `bc_rsv`, `cache_max`; RAM =
+mem_conv_kb + mem_ext_kb; DosCacheInfo mit CX = Größe liefert min/max).
+Geprüft: 16 MB -> Cache 1.024 -> 7.920 KB; 4 MB: 1.776 KB, drei TASKB
+(1.920 KB) gleichzeitig ohne Fehlschlag, danach wieder 1.776 KB; XCOPY,
+CHKDSK, fsck sauber. Unbekannte FAPI-Nummern (51h–53h aus 6.0) liefern
+FAPI_ERROR.
+Dazu TASKMAN (FAPI 54h DosProc, `proc_prot`, kind immer 0, Größe aus
+256-Byte-Einheiten >> 2) und Strg+Umschalt+Esc (`kbd_tm_req`,
+`taskman_key` im Scheduler bei freier Sperre); in QEMU geprüft (/L, /K
+tail mit DETACH TAIL -f, Taste öffnet ihn in neuer Sitzung). Erstes
+Codesegment danach 62.534 Byte. Testfalle: ein DETACH-MORE liest von der
+Tastatur und nimmt CMD die Eingaben weg.
+
+Abgestimmt: (1) Werkzeuge STRINGS, MD5SUM/SHA1SUM, HEXDUMP/XXD (erledigt,
+nur Platte – `HDDOS`, gebunden + LFN; in QEMU isapc 2 MB geprüft,
+Prüfsummen gleich md5sum/sha1sum des Rechners), (2) DMESG (erledigt:
+kernel.c `klog` wie 6.1, Ring im Segment `subst_sel`, FAPI 5Ah, auch auf
+Diskette 1; vio.c liegt hier im ersten Segment – kein Thunk; in QEMU
+isapc 2 MB geprüft: -n, Pipe, -C), DEVLOAD (erledigt: FAPI 58h
+LOAD/INFO/UNLOAD wie 6.1 ohne Treibersperren/xg, `kseg_own` – Kernel-
+segmente aus DH_KSEG/DH_DMABUF werden über ihren Deskriptor frei –,
+DRV_DEINIT in SB16.SYS und MOUSE.SYS; IDE/AHA154X/NCR5380 bleiben
+geladen. Dabei behoben: load_driver hatte auf 5.x noch `n = 0` – ein
+Treiber ohne Gerät behielt seinen Speicher (der 5.3.1-Rückport war
+unvollständig). In QEMU isapc 2 MB mit SB16 und serieller Maus geprüft:
+Entladen/Laden je dreimal, „Verfügbar“ danach gleich (MEM „Frei“
+schwankt, weil der Cache Freies alle 5 s zurückholt), Maus und CD
+danach, IDE abgelehnt (Startlaufwerk)),
+(3) Auslagern von Segmenten (docs/SWAP-5X.md): Stufe 1 erledigt –
+Code verwerfen wie 6.1 codeswap.c, hier direkt in kernel.c (erstes
+Segment hatte Platz): `code_note` beim Laden (Laufwerk, Pfad, Wortsumme
+in `cs_sel`), `mem_get` = mem_alloc, sonst `code_drop` (Uhr über das
+A-Bit von LDT-Eintrag 0, nicht current, nicht `code_pin` – den Code,
+den load_image gerade teilt –, nicht von Wechselmedien), P = 0 und
+`task.code_gone`; start.asm `exc11` -> `code_np` (Fehlercode 0004h,
+mit Kernelsperre nachladen oder vom Teilhaber übernehmen, sonst Ende
+des Programms); neue Tasks bekommen das A-Bit (zweite Chance).
+`MEMMAN=NOSWAP` schaltet es ab. In QEMU isapc 2 MB geprüft (EDIT und FM
+in eigenen Sitzungen, dreimal TASKB gleichzeitig: Code von CMD, EDIT und
+FM verworfen und beim Zurückkehren nachgeladen, über Port E9h gezählt;
+EDIT, FM, CMD danach normal). Stufe 2 erledigt – Segmente verschieben
+(MEMMAN=MOVE wie 6.1 `seg_compact`, in Einheiten zu 256 Byte): mem_get
+ruft vor code_drop `seg_compact(n)` – Bitmap „Einheit gehört einem
+verschiebbaren Segment“ in einer geliehenen Einheit über SCRATCH2 (mem.c
+`mem_used`/`mem_take`/`mem_top`), erstes Fenster aus n Einheiten, freie
+festhalten, Segmente kleiner als n umziehen (nur Basis im Deskriptor,
+img_unit bei Eintrag 1), Erfolg nur bei ganz freiem Fenster.
+Verschiebbar: Eintrag 1 und DosAllocSeg-Segmente von FX-Programmen,
+keine Aliase, nicht der Inhaber der Kernelsperre; der laufende Task nur
+aus seg_alloc (`seg_cur`). FRAGTEST kam dafür mit (`/T:s` wartet s
+Sekunden statt auf eine Taste – für DETACH). In QEMU isapc 2 MB geprüft:
+zwei `DETACH FRAGTEST /S:32 /T:25 > Fn.TXT` halten 32-KB-Löcher,
+`FRAGTEST /B` bekommt 8 × 64 KB (4 Umzüge, über Port E9h gezählt), beide
+Halter finden danach ihre Muster unverändert. Stufe 3 erledigt –
+Datensegmente in eine Auslagerungsdatei, nur mit `SWAPPATH=[X:]\Verz
+[KB]` (1024–8192, Vorgabe 2 × frei; ohne Angabe keine Datei – anders als
+6.x, wie in SWAP-5X.md geplant): fat.c `ifs_bmap` (aus 6.1, 16-Bit-
+Cluster), kernel.c `swap_boot` (nach der Dateitabelle: Datei über einen
+Eintrag mit owner -1 offen, IFS_F_WRITE – DEL/REN „wird benutzt“;
+setsize, versteckt+System, blk_flush, Bereiche in `sw_sel`, Puffer
+`kseg_dma(4096)`), `sw_slot` liest/schreibt 4-KB-Plätze sektorweise
+direkt über den Treiber (am Cache vorbei), `seg_out` (Uhr über Tasks und
+LDT-Einträge, A-Bit als zweite Chance, nicht current/klock/rb_task) –
+P = 0, base_lo = erster Platz, base_hi = SW_MARK (A5h), Einheiten frei;
+`seg_np` aus code_np für jeden LDT-Selektor (start.asm exc11 und neu
+exc12 für #SS) holt es unter klock zurück; seg_free/task_end geben
+Plätze über `seg_drop_sw` frei. mem_get: mem_alloc, seg_compact,
+code_drop, seg_out. In QEMU isapc 2 MB mit `SWAPPATH=C:\SWAP 2048`
+geprüft: drei `DETACH FRAGTEST /S:32 /T:40` + `FRAGTEST /B` – 18
+Segmente hinaus und zurück (Port E9h), das große Programm bekam 14 ×
+64 KB, alle Muster gleich; DEL der Datei abgelehnt, CHKDSK, SHUTDOWN,
+fsck sauber. Nicht geprüft: echter 286 (SCAT in 86Box).
+Loop/DoubleSpace/DriveSpace/PACKDISK erledigt: `kernel/loop.c` aus 6.1
+unverändert bis auf die Laufwerkssperren (vk_owner weg – auf 5.x läuft
+alles unter klock) und `blk[].grp`; übersetzt mit `-2` ohne 32-Bit-
+Hilfsroutinen, in KTEXT2 (K2MODS, Code danach 63.437 + 45.730 Byte).
+kern.h `DRV_LOOP` (-2), `IS_FLOPPY` jetzt `drv == -1`, dev_read/
+blk_read_n/blk_write/blk_flush wie 6.1; klock_leave ruft vor dem Abgeben
+`loop_sync_all` (statt loop_vsync je Laufwerk). kernel.c `loop_glue`/
+`loop_att`/`loop_boot`/`loop_undo`/`kseg_drop`, `drives_busy` (aus
+drv_unload herausgelöst), FAPI 59h, `LOOP=` -> LOOP1..4. LOOP.EXE und
+PACKDISK nur auf der Platte (HDDOS), mount/umount in LINUX.MAC. Nicht
+übernommen: fat.c reicht -3 (Container voll) noch als IFS_ERR statt
+IFS_FULL durch. In QEMU isapc 2 MB geprüft: ISO als E: (TYPE),
+`PACKDISK /CREATE C:\DBLSPACE.001 8`, LOOP als F:, XCOPY C:\DOS (106
+Dateien), CHKDSK, COMP 73 gleich/0 Unterschiede, FC /B, Aushängen,
+PACKDISK /CHECK „Keine Fehler“ (233 von 261 Clustern gepackt), SHUTDOWN,
+fsck sauber, cvfchk.py 0 Fehler, fsck des Inneren sauber.
+FAT32 gehört nicht zu 5.x (Entscheidung des Nutzers).
+
+LTEMM (17.11.2026, Wunsch des Nutzers: EMS in der Kompatibilitätsbox für
+Lotus & Co.): `ltemm/` = EMS-Treiber der Lo-tech-EMS-Karte (lo-tech.co.uk
+LTEMM-r01, BSD-3-Clause, Herkunft und Änderungen in `ltemm/HERKUNFT.txt`),
+gebaut mit Open Watcom wasm (PUSH/POP mit mehreren Registern aufgeteilt,
+REPZ MOVS -> REP), PAGE_MAX 255 (4080 KB, Seite 255 = FFh bleibt als
+Abschaltsignal frei), `aliaschk` gegen Spiegelseiten einer 2-MB-Karte.
+Die 4-MB-Fassung von hkzlab nicht übernommen (CC BY-NC-SA). build.sh legt
+LTEMM.EXE + LTEMM.TXT (Lizenz) ins Box-Abbild, dessen CONFIG.SYS hat
+`REM DEVICE=A:\LTEMM.EXE /p:D000 /i:260`. In 86Box geprüft (asus386,
+4 MB, AHA-154xC, Lo-tech-Karte bei 260h, Rahmen D000h – Abschnitt
+`[Other peripherals]`, `isamem0_type = lotechems`): 4-MB-Karte ->
+FreeDOS-MEM „Expanded (EMS) 4.080K“, 2-MB-Karte -> 2048K; das Original
+von lo-tech ebenso (2048K). Mehrere Karten zusammen kann LTEMM nicht. Vom Nutzer auf dem SCAT
+(286) bestätigt: 4.080K EMS in der Box. Danach (vom Nutzer bemerkt) kein
+Klicken mehr im PC-Lautsprecher beim Speichertest (imgchk schaltete Port
+61h Bit 1 um); Box-CONFIG.SYS mit `STACKS=9,256` (vorher keine Angabe, FreeDOS
+legte mehr an; Wunsch des Nutzers „1 KB mehr für 600K“; mit 0,0 waren
+es in 86Box 604K, 9,256 nach Absprache als sichere Mitte: 602K = 616.480 Byte). Vorgabe-
+Rahmen /p:D000 (Entscheidung des Nutzers: E000h ging bei ihm auf dem
+SCAT, auf dem asus386 in 86Box fand LTEMM dort nichts – D000h geht auf
+beiden, auf dem SCAT vom Nutzer bestätigt).
+Everex EV-159: in 86Box als erweiterter Speicher einstellbar (Start-
+adresse hinter dem RAM, zusammenhängende Größe 3072, EMS aus) – dann
+nutzt AT-DOS ihn ohne Treiber.
+
+- Fehlerbehebungen aus dem 6.0-Test (14.11.2026, aus main übernommen):
+  CHCP wirkt sofort auf EA-Namen (`ea_ctab`) und eingehängte CDs
+  (ISO9660.IFS holt die Tabelle je Aufruf); Bytes über 7Fh, die in CP437
+  anders oder klein sind, bekommen einen langen Eintrag (`oem83`);
+  SB16.SYS erkennt den IRQ alter Karten über DSP F2h (`find_irq`, SB 1.0
+  in 86Box auf IRQ 7); DOSKEY /MACROFILE duldet `[@]DOSKEY` vor
+  name=text, REM und Leerzeilen; MSD unter DOS: erweiterter Speicher aus
+  CMOS 17h/18h. In QEMU geprüft (CODEPAGE=850,737 + Joliet-CD,
+  SB16.SYS /V:200 mit SB auf IRQ 7).
