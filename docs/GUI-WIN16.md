@@ -2406,6 +2406,17 @@ Stand Stufe 1 (`gui/print.c`, Modell large wie k16x.c):
 - Abbildungsmodi mit festen Einheiten (MM_LOMETRIC … MM_TWIPS) rechnen auf
   dem Drucker mit dessen Auflösung statt 96 dpi (Access meldete sonst
   „Summe von oberem und unterem Rand … größer als die Seitenlänge“).
+  Dabei gefunden (alt, auch Bildschirm): die Tabelle der Einheiten je
+  Modus war um eins verschoben – MM_TWIPS hatte die Ausdehnung 0,
+  MM_LOMETRIC die von HIMETRIC.
+- Escape auf einem Metadatei-DC wird wie bei Windows als META_ESCAPE
+  aufgezeichnet (g16x.c `gx_escape`, Rückgabe 1) und beim Abspielen außer
+  MFCOMMENT weitergereicht. Access legt mit MFCOMMENT („XC“) Angaben zu
+  den Berichtsteilen in seine Metadateien und liest sie zum Platzieren
+  wieder – ohne lagen alle Zeilen der Vorschau übereinander am Seitenkopf.
+  Die Berichtsvorschau von Access stimmt damit (QEMU).
+- Druckdialog: „Von/Bis“ mit FFFFh bleibt leer, das Füllen beim Einrichten
+  wählt nicht mehr „Seiten“ (EN_CHANGE nur mit Fokus im Feld).
 
 Geprüft in QEMU: W16TEST (neuer Teil „Drucken“: PrintDlg mit
 PD_RETURNDEFAULT, StartDoc nach W16TEST.PRN, Text in Arial und in der

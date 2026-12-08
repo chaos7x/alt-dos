@@ -46,6 +46,7 @@ short API SaveDC(HDC h);
 BOOL  API RestoreDC(HDC h, short n);
 DWORD API SetPixel(HDC h, short x, short y, DWORD c);
 DWORD API GetPixel(HDC h, short x, short y);
+short API Escape(HDC h, short e, short n, LPCSTR in, LPVOID out);
 BOOL  API ExtTextOut(HDC h, short x, short y, WORD opt, LPRECT r, LPCSTR s, WORD n, short FAR *dx);
 BOOL  API TextOut(HDC h, short x, short y, LPCSTR s, short n);
 WORD  API SetTextAlign(HDC h, WORD a);
@@ -295,6 +296,35 @@ int gx_text(HDC h, short x, short y, WORD opt, const RECT FAR *r, LPCSTR s, WORD
     return 0;
 }
 
+/* Escape auf einem Metadatei-DC (print.c): wie Windows als Satz
+   META_ESCAPE (Nummer, Laenge, Daten) - Access legt mit MFCOMMENT (15)
+   Angaben zu den Berichtsteilen in seine Metadateien und liest sie beim
+   Abspielen wieder; ohne den Satz lagen alle Zeilen am Seitenkopf. -1 =
+   kein Metadatei-DC */
+short gx_escape(HDC h, short e, short n, LPCSTR in)
+{
+    struct mfr *m;
+    WORD FAR *t;
+    WORD k, g;
+    if (gx_in || (m = mf_of(h)) == 0)
+        return -1;
+    if (n < 0 || n > 0x7FF0 || (n && !in))
+        return 0;
+    k = 2 + (n + 1) / 2;
+    if ((g = GlobalAlloc(0x0040, (DWORD)k * 2)) == 0)
+        return 0;
+    t = (WORD FAR *)GlobalLock(g);
+    t[0] = e;
+    t[1] = n;
+    if (n)
+        fmemcpy(t + 2, in, n);
+    gx_in = 1;
+    k = mf_put(m, 0x0626, k, t);
+    gx_in = 0;
+    GlobalFree(g);
+    return k ? 1 : 0;
+}
+
 HDC API CreateMetaFile(LPCSTR name)
 {
     short i;
@@ -485,6 +515,10 @@ void API PlayMetaFileRecord(HDC h, WORD FAR *tab, const WORD FAR *mr, WORD nh)
     case 0x012E: SetTextAlign(h, p[0]); break;
     case 0x0234: if (p[0] < (short)nh && tab[p[0]]) SelectPalette(h, tab[p[0]], 0); break;
     case 0x0035: RealizePalette(h); break;
+    case 0x0626:                                /* Escape (nicht MFCOMMENT) */
+        if (p[0] != 15)
+            Escape(h, p[0], p[1], (LPCSTR)(p + 2), 0);
+        break;
     case 0x01F0:                                /* DeleteObject           */
         if (p[0] < (short)nh && tab[p[0]]) {
             DeleteObject(tab[p[0]]);

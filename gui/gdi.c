@@ -2462,7 +2462,7 @@ short API SetMapMode(HDC h, short m)
         d->wex = d->wey = d->vex = d->vey = 1;
     } else if (m >= 2 && m <= 6) {      /* feste Einheiten: 96 dpi bzw.
                                            Aufloesung des Druckers      */
-        static const short per_in[7] = { 0, 254, 2540, 100, 1000, 1440, 0 };
+        static const short per_in[7] = { 0, 0, 254, 2540, 100, 1000, 1440 };
         short dpi = prn_caps(h, 88);
         if (dpi == (short)0x8000)
             dpi = 96;

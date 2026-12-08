@@ -53,6 +53,7 @@ WORD  API GetProfileInt(LPCSTR sec, LPCSTR key, short def);
 BOOL  API WriteProfileString(LPCSTR sec, LPCSTR key, LPCSTR val);
 WORD  API GetWindowsDirectory(LPSTR buf, WORD n);
 HWND  API GetDlgItem(HWND d, short id);
+HWND  API GetFocus(void);
 BOOL  API SetDlgItemText(HWND d, short id, LPCSTR s);
 void  API SetDlgItemInt(HWND d, short id, WORD v, BOOL sgn);
 WORD  API GetDlgItemInt(HWND d, short id, BOOL FAR *ok, BOOL sgn);
@@ -63,6 +64,7 @@ BOOL  API EndDialog(HWND h, short r);
 BOOL  API EnableWindow(HWND h, BOOL on);
 BOOL  API ShowWindow(HWND h, short cmd);
 short API MessageBox(HWND h, LPCSTR text, LPCSTR cap, WORD fl);
+short gx_escape(HDC h, short e, short n, LPCSTR in);   /* g16x.c */
 BOOL  cd_hook(DWORD hook, WORD hinst, HWND d, WORD m, WORD wp, DWORD lp, IDLGPROC self);
 
 #define DEVNAME  "AT-DOS Laserdrucker"
@@ -693,9 +695,10 @@ short API Escape(HDC h, short e, short n, LPCSTR in, LPVOID out)
 {
     struct prn *p = pdc(h);
     POINT FAR *pt = (POINT FAR *)out;
-    (void)n;
-    if (!p)
-        return 0;
+    if (!p) {                                   /* Metadatei: aufzeichnen */
+        short r = gx_escape(h, e, n, in);
+        return r < 0 ? 0 : r;
+    }
     switch (e) {
     case QUERYESCSUPPORT:
         switch (in ? *(const short FAR *)in : 0) {
@@ -857,6 +860,7 @@ static BYTE FAR *pd;            /* PRINTDLG des laufenden Dialogs        */
 static struct pset ds;          /* Einstellungen im Dialog               */
 static DWORD dhook;
 static WORD dinst;
+static BYTE pinit;              /* WM_INITDIALOG laeuft (EN_CHANGE nicht werten) */
 
 static void prn_text(LPSTR b)
 {
@@ -930,6 +934,7 @@ static BOOL FAR print_proc(HWND d, WORD m, WORD wp, DWORD lp)
     fl = *(DWORD FAR *)(pd + 12);
     switch (m) {
     case WM_INITDIALOG:
+        pinit = 1;
         prn_text(tmp);
         SetDlgItemText(d, ID_PRN, tmp);
         CheckRadioButton(d, ID_ALL, ID_PAGES,
@@ -940,9 +945,11 @@ static BOOL FAR print_proc(HWND d, WORD m, WORD wp, DWORD lp)
             EnableWindow(GetDlgItem(d, ID_PAGES), 0);
             EnableWindow(GetDlgItem(d, ID_FROM), 0);
             EnableWindow(GetDlgItem(d, ID_TO), 0);
-        } else {
-            SetDlgItemInt(d, ID_FROM, *(WORD FAR *)(pd + 16), 0);
-            SetDlgItemInt(d, ID_TO, *(WORD FAR *)(pd + 18), 0);
+        } else {                                /* FFFFh = keine Angabe   */
+            if (*(WORD FAR *)(pd + 16) != 0xFFFF)
+                SetDlgItemInt(d, ID_FROM, *(WORD FAR *)(pd + 16), 0);
+            if (*(WORD FAR *)(pd + 18) != 0xFFFF)
+                SetDlgItemInt(d, ID_TO, *(WORD FAR *)(pd + 18), 0);
         }
         SetDlgItemInt(d, ID_COPY, *(WORD FAR *)(pd + 24) ? *(WORD FAR *)(pd + 24) : 1, 0);
         SendDlgItemMessage(d, ID_QUAL, CB_ADDSTRING, 0, (DWORD)(LPSTR)"300 dpi");
@@ -957,11 +964,13 @@ static BOOL FAR print_proc(HWND d, WORD m, WORD wp, DWORD lp)
         CheckDlgButton(d, ID_COLL, (fl & PD_COLLATE) ? 1 : 0);
         if (!(fl & PD_SHOWHELP))
             ShowWindow(GetDlgItem(d, ID_HELP), 0);
+        pinit = 0;
         return 1;
     case WM_COMMAND:
         switch (wp) {
         case ID_FROM: case ID_TO:
-            if (HIWORD(lp) == 0x0300)           /* EN_CHANGE: Seiten     */
+            if (HIWORD(lp) == 0x0300 && !pinit &&  /* EN_CHANGE: Seiten   */
+                GetDlgItem(d, wp) == GetFocus())
                 CheckRadioButton(d, ID_ALL, ID_PAGES, ID_PAGES);
             return 0;
         case ID_SETUP:
