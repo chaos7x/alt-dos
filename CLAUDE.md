@@ -3254,7 +3254,10 @@ unlesbare FAT 1), der Rest war schon gelöst oder passte nicht.
   Seitenbitmap in Streifen (gdi.c `TBR`), PCL-Raster an LPTn/Datei,
   Escape/StartDoc/…/PrintDlg/ExtDeviceMode. Test /tmp/claude-0/prn/pt.sh +
   pcl2png.py (W16TEST druckt nach W16TEST.PRN). DGROUP von GUI.EXE jetzt
-  FD10 (die Stummel mit Texten sind raus).
+  FD10 (die Stummel mit Texten sind raus). Access-Berichte drucken (Vorschau
+  und LPT1); dafür MM_TWIPS-Tabelle, META_ESCAPE (MFCOMMENT) und
+  PeekMessage mit altem WM_QUIT behoben. Lehre: hängt ein Programm nur
+  ohne Spur, F11 im Hänger zeigt die Schleife.
 
 - **MSCDEX in der DOS-Box** erledigt (17.11.2026, für 6.1 abgestimmt;
   in QEMU mit einer genisoimage-CD und einem Testprogramm geprüft – nur

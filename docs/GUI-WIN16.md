@@ -2426,5 +2426,10 @@ Geprüft in QEMU: W16TEST (neuer Teil „Drucken“: PrintDlg mit
 PD_RETURNDEFAULT, StartDoc nach W16TEST.PRN, Text in Arial und in der
 Grundschrift, Rechteck, Ellipse, Linie) – 96 OK; die Datei mit einem
 PCL-Leser im Scratchpad (`/tmp/claude-0/prn/pcl2png.py`) als Bild
-angesehen. Offen: Access-Berichte, Word/Excel, Druck auf echtes LPT in
-86Box, Graustufen (heute Schwelle hell/dunkel), Stiftbreiten.
+angesehen. Access 2.0: Bericht „Alphabetische Artikelliste“ in der
+Vorschau richtig, gedruckt über Strg+P an LPT1 (QEMU `-parallel file:`):
+drei Seiten, 128 KB PCL in 5 s, Inhalt wie die Vorschau. Neue Seiten
+werden direkt in der Bitmap gelöscht (PatBlt rechnete in Twips).
+Offen: Word/Excel/PowerPoint, Druck auf echtes LPT in 86Box, Graustufen
+(heute Schwelle hell/dunkel), Stiftbreiten, INT 3Dh (FWAIT-Emulator)
+wird nur übergangen.
