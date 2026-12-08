@@ -2403,6 +2403,9 @@ Stand Stufe 1 (`gui/print.c`, Modell large wie k16x.c):
   (a²·y² in 32 Bit) und ließ oben/unten Lücken im Rand – jetzt Wurzel mit
   4 Nachkommabits, Randzeilen waagerecht verbunden.
 - Platz: CURL von Diskette 3 auf Diskette 4 (GUI.EXE wuchs).
+- Abbildungsmodi mit festen Einheiten (MM_LOMETRIC … MM_TWIPS) rechnen auf
+  dem Drucker mit dessen Auflösung statt 96 dpi (Access meldete sonst
+  „Summe von oberem und unterem Rand … größer als die Seitenlänge“).
 
 Geprüft in QEMU: W16TEST (neuer Teil „Drucken“: PrintDlg mit
 PD_RETURNDEFAULT, StartDoc nach W16TEST.PRN, Text in Arial und in der
