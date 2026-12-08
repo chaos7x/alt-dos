@@ -3233,7 +3233,10 @@ unlesbare FAT 1), der Rest war schon gelöst oder passte nicht.
   Module (`IS_BMOD`, vorher nur 100h–10Fh – ATPCL ist 113h), OpenFile mit
   OF_EXIST findet eingebaute Module im Systemverzeichnis (PowerPoint nahm
   ohne ATPCL.DRV den Bildschirm als Drucker), Systemsymbole IDI_HAND..
-  ASTERISK, SS_ICON, MessageBox mit Symbol. Meldung weiter offen.
+  ASTERISK, SS_ICON, MessageBox mit Symbol. Dazu GDI: RectVisible über
+  die Abbildung, Rectangle ohne Stift wie Windows, Musterpinsel als
+  Mischfarbe (`PB_MONO` für einfarbige) – Folienhintergründe mit Verlauf
+  vollständig. Meldung weiter offen (nur bei leerer neuer Präsentation).
   Access 2.0 (08.12.2026, Wunsch des Nutzers; `docs/GUI-WIN16.md`
   „Access 2.0“): Systembitmaps OBM_BTNCORNERS/BTSIZE/SIZE, Bitmap-
   Ressourcen über 64 KB (`big_bitmap`), INT 21h 1Fh/32h/5E00h/68h,

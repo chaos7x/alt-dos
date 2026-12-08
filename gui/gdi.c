@@ -250,8 +250,11 @@ static long dc_palrgb(HDC h, WORD k);
 static int dc_palj(HDC h);
 /* PALETTEINDEX(k): Eintrag k der Palette des DC (pal_cur, tgt) - mit
    realisierter Palette ihr Platz in der Systempalette */
+#define PB_MONO 0x40000000UL           /* Musterpinsel, s. CreatePatternBrush */
 static PIX rp(DWORD rgb)
 {
+    if ((BYTE)(rgb >> 24) == 0x40)              /* einfarbiges Muster (bfill) */
+        rgb = 0x808080UL;
     if ((BYTE)(rgb >> 24) == 1) {
         int j = dc_palj(pal_cur);
         WORD s = j >= 0 && b8 && !hc ? pal_map((WORD)j, (WORD)rgb & 0xFF) : 0xFFFF;
@@ -2238,6 +2241,17 @@ static void bfill(struct dcs *d, short x0, short y0, short x1, short y1, DWORD r
     BYTE a, b, k;
     short i;
     RECT r;
+    if ((rgb >> 24) == (PB_MONO >> 24)) {      /* einfarbiges Muster    */
+        WORD n = (BYTE)rgb, one = (BYTE)(rgb >> 8), z = n - one, j;
+        DWORD t = d->tcol, g = d->bcol, m = 0;
+        if (!n || (t >> 24) || (g >> 24))
+            rgb = one * 2 > n ? g : t;
+        else {
+            for (j = 0; j < 24; j += 8)
+                m |= (DWORD)(((BYTE)(t >> j) * z + (BYTE)(g >> j) * one) / n) << j;
+            rgb = m;
+        }
+    }
     tgt(d);
     if (tnp != 4 || hc || b8 || (BYTE)(rgb >> 24) == 1 || (k = dpick(rgb & 0xFFFFFFUL, &a, &b)) == 0) {
         cfill(d, x0, y0, x1, y1, rp(rgb), 0);
@@ -2386,7 +2400,50 @@ HPEN API CreatePenIndirect(void FAR *lp)
 HBRUSH API CreateSolidBrush(DWORD color) { return onew(OB_BRUSH, 0, 0, color); }
 HBRUSH API CreateHatchBrush(short st, DWORD color) { (void)st; return onew(OB_BRUSH, 0, 0, color); }
 /* Musterpinsel: noch ohne Muster, als Mittelgrau (Bildlaufspuren u. a.) */
-HBRUSH API CreatePatternBrush(HBITMAP b) { (void)b; return onew(OB_BRUSH, 0, 0, 0xC0C0C0UL); }
+/* Musterpinsel: gemalt wird die Mischfarbe des Musters (8x8) - unsere
+   Rasterung (16 Farben) bzw. die volle Farbe zeigen sie; Programme wie
+   PowerPoint 4 legen ihre Verlaeufe als gerasterte 8x8-Muster an. Bei
+   einfarbigen Mustern mischt das Zeichnen Text- und Hintergrundfarbe
+   des DC (wie Windows: 0 = Text, 1 = Hintergrund): Farbe = PB_MONO |
+   Einsen << 8 | Punkte */
+static DWORD pb_avg(WORD r, WORD g, WORD b, WORD n)
+{
+    if (!n)
+        return 0xC0C0C0UL;
+    return (DWORD)(r / n) | ((DWORD)(g / n) << 8) | ((DWORD)(b / n) << 16);
+}
+HDC API CreateCompatibleDC(HDC h);
+BOOL API DeleteDC(HDC h);
+DWORD API GetPixel(HDC h, short x, short y);
+static struct bmp *bptr(HGDIOBJ o);
+HBRUSH API CreatePatternBrush(HBITMAP hb)
+{
+    struct bmp *b = bptr(hb);
+    HDC dc;
+    HGDIOBJ o;
+    WORD x, y, n = 0, one = 0, r = 0, g = 0, bl = 0, w, h;
+    DWORD c;
+    if (!b)
+        return 0;
+    w = b->w < 8 ? b->w : 8;
+    h = b->h < 8 ? b->h : 8;
+    if (!(dc = CreateCompatibleDC(0)))
+        return onew(OB_BRUSH, 0, 0, 0xC0C0C0UL);
+    o = SelectObject(dc, hb);
+    for (y = 0; y < h; y++)
+        for (x = 0; x < w; x++) {
+            c = GetPixel(dc, x, y);
+            r += (BYTE)c; g += (BYTE)(c >> 8); bl += (BYTE)(c >> 16);
+            if ((c & 0xFFFFFFUL) == 0xFFFFFFUL)
+                one++;
+            n++;
+        }
+    SelectObject(dc, o);
+    DeleteDC(dc);
+    if (b->np == 1)
+        return onew(OB_BRUSH, 0, 0, PB_MONO | ((DWORD)one << 8) | n);
+    return onew(OB_BRUSH, 0, 0, pb_avg(r, g, bl, n));
+}
 DWORD API SetBrushOrg(HDC dc, short x, short y) { (void)dc; (void)x; (void)y; return 0; }
 HBRUSH API CreateBrushIndirect(void FAR *lp)
 {
@@ -3078,8 +3135,14 @@ BOOL API Rectangle(HDC h, short l, short t, short r, short b)
     br = optr(d->brush);
     pn = optr(d->pen);
     l = LX(d, l); r = LX(d, r); t = LY(d, t); b = LY(d, b);
-    if (br && br->style != 1)           /* BS_NULL/BS_HOLLOW            */
-        bfill(d, l + 1, t + 1, r - 1, b - 1, br->color);
+    if (l > r) { short x = l; l = r; r = x; }   /* gespiegelte Abbildung */
+    if (t > b) { short x = t; t = b; b = x; }
+    if (br && br->style != 1) {         /* BS_NULL/BS_HOLLOW            */
+        if (pn && pn->style != 5)
+            bfill(d, l + 1, t + 1, r - 1, b - 1, br->color);
+        else                            /* wie Windows: ohne Stift nur  */
+            bfill(d, l, t, r - 1, b - 1, br->color);   /* rechts/unten 1 kleiner */
+    }
     if (pn && pn->style != 5) {
         PIX c = rp(pn->color);
         BYTE ro = ropof(d);
@@ -4906,7 +4969,12 @@ BOOL API RectVisible(HDC h, const RECT FAR *r)
     short i, l, t, rr, b;
     if (!d)
         return 0;
-    l = r->left + d->ox; t = r->top + d->oy; rr = r->right + d->ox; b = r->bottom + d->oy;
+    /* wie Windows: logische Koordinaten ueber die Abbildung (PowerPoint
+       zeichnet Folienhintergruende in MM_ANISOTROPIC als Baender und
+       uebergeht jedes, das hier nicht sichtbar ist) */
+    l = LX(d, r->left); t = LY(d, r->top); rr = LX(d, r->right); b = LY(d, r->bottom);
+    if (l > rr) { i = l; l = rr; rr = i; }
+    if (t > b) { i = t; t = b; b = i; }
     for (i = 0; i < d->c.n; i++)
         if (l < d->c.r[i].right && rr > d->c.r[i].left &&
             t < d->c.r[i].bottom && b > d->c.r[i].top)
@@ -6047,10 +6115,47 @@ short API SetDIBits(HDC hd, HBITMAP b, WORD start, WORD n, const void FAR *bits,
     DeleteObject(t);
     return n;
 }
+/* DIB-Musterpinsel: gepackte DIB im globalen Block hg; use 0 = Farbtabelle
+   RGB, 1 = Woerter (Eintraege der Palette des DC). Mischfarbe wie oben */
 HBRUSH API CreateDIBPatternBrush(WORD hg, WORD use)
 {
-    (void)hg; (void)use;
-    return CreatePatternBrush(0);
+    const BYTE FAR *bi = MKFP(hg, 0), FAR *bits, FAR *e;
+    WORD hs, w, h, bpp, ncol, lp, x, y, n = 0, r = 0, g = 0, b = 0, k;
+    BYTE core;
+    if (!hg)
+        return 0;
+    hs = *(const WORD FAR *)bi;
+    core = hs == 12;
+    w = *(const WORD FAR *)(bi + 4);
+    h = core ? *(const WORD FAR *)(bi + 6) : *(const WORD FAR *)(bi + 8);
+    bpp = core ? *(const WORD FAR *)(bi + 10) : *(const WORD FAR *)(bi + 14);
+    ncol = bpp <= 8 ? (WORD)(1 << bpp) : 0;
+    if (!core && *(const WORD FAR *)(bi + 32) && bpp <= 8)
+        ncol = *(const WORD FAR *)(bi + 32);
+    bits = bi + hs + ncol * (use ? 2 : core ? 3 : 4);
+    lp = (WORD)((((DWORD)w * bpp + 31) >> 5) << 2);
+    for (y = 0; y < h && y < 8; y++)
+        for (x = 0; x < w && x < 8; x++) {
+            const BYTE FAR *q = bits + (DWORD)y * lp;
+            if (bpp == 24) {
+                e = q + x * 3;
+                b += e[0]; g += e[1]; r += e[2];
+            } else if (bpp <= 8) {
+                k = bpp == 8 ? q[x] : bpp == 4 ? (q[x >> 1] >> ((x & 1) ? 0 : 4)) & 15
+                  : bpp == 1 ? (q[x >> 3] >> (7 - (x & 7))) & 1 : 0;
+                if (use) {
+                    long c = dc_palrgb(pal_cur, ((const WORD FAR *)(bi + hs))[k]);
+                    if (c < 0) c = 0;
+                    r += (BYTE)c; g += (BYTE)(c >> 8); b += (BYTE)(c >> 16);
+                } else {
+                    e = bi + hs + k * (core ? 3 : 4);
+                    b += e[0]; g += e[1]; r += e[2];
+                }
+            } else
+                continue;
+            n++;
+        }
+    return onew(OB_BRUSH, 0, 0, pb_avg(r, g, b, n));
 }
 
 /* WindowFromDC: Fenster eines DC (0 = Speicher-DC/Bildschirm) */

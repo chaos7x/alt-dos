@@ -2272,12 +2272,33 @@ Meldung aufdeckte (die Meldung selbst bleibt – Ursache weiter offen):
   Text (Name der Ressource), zeichnet es, kennt STM_SETICON/STM_GETICON. Die
   eigene MessageBox zeigt die MB_ICON…-Symbole links vom Text.
 
+Danach drei GDI-Fehler, die die Folienansicht sichtbar machte (ALLGEM.PPT
+aus ASSIST: Hintergrund mit Verlauf blieb oben ungezeichnet, unten Streifen):
+- **RectVisible** rechnete nicht über die Abbildung (Ursprung/Maßstab) –
+  PowerPoint zeichnet Verläufe in MM_ANISOTROPIC als Bänder und übersprang
+  319 von 421 als „unsichtbar“. Jetzt wie PtVisible über LX/LY, Ecken
+  sortiert.
+- **Rectangle ohne Stift** ließ auch links und oben einen Punkt aus – Windows
+  füllt dann l..r-1 × t..b-1 (nur rechts/unten einen Punkt kleiner).
+  Aneinanderliegende Bänder hatten so Lücken. Ecken nach der Abbildung
+  sortiert (gespiegelte Y-Achse).
+- **Musterpinsel** (CreatePatternBrush, CreateDIBPatternBrush) waren Stummel
+  (hellgrauer Vollpinsel). Jetzt die Mischfarbe des 8×8-Musters, die unsere
+  Rasterung (16 Farben) bzw. die volle Farbe zeigt; einfarbige Muster
+  mischen beim Zeichnen Text- und Hintergrundfarbe des DC (`PB_MONO`).
+  Der gerasterte Rand um die Folie erscheint jetzt wie unter Windows, und
+  der Rest des Dialogs „Neue Folie“ oben im Präsentationsfenster ist weg.
+
+Offen dabei: unsere Zwei-Farben-Rasterung (`dpick`) macht aus mittleren
+Blautönen Dunkelblau + Dunkeltürkis – Verläufe wirken grünlich gestreift;
+Windows rastert die Farbanteile einzeln.
+
 Untersucht, ohne Befund: in 16 und 256 Farben dieselbe Meldung; keine GDI-,
 USER- oder KERNEL-Funktion gibt im Zeitraum einen Fehler zurück (volle Spur
 mit F11); GetFreeSystemResources liefert 80 %. Eine vorhandene Präsentation
 (ASSIST\ALLGEM.PPT) öffnet in der Gliederungsansicht ohne Meldung – sie hängt
-an der Folienansicht. Weiter offen: der Rest des Dialogs „Neue Folie“ oben im
-Präsentationsfenster, waagerechte Linien unter den Zeilen der Gliederung nach
+an der leeren neuen Präsentation (nach „Neue Folie“ in ALLGEM.PPT kommt sie
+nicht). Weiter offen: waagerechte Linien unter den Zeilen der Gliederung nach
 Enter; ExcludeUpdateRgn tut nichts (gibt nur SIMPLEREGION zurück).
 
 Ursprünglicher Befund: PowerPoint unterklasst die
