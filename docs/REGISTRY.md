@@ -318,11 +318,23 @@ mit CLI aus dem Treiber lief die Uhr nicht weiter (auch die 5-s-Frist
 nicht, `reboot_count` ist da schon 0). `system_down` setzt den Task jetzt
 bereit und gibt die Interrupts frei.
 
+Start bei Bedarf (08.12.2026, Wunsch des Nutzers: ohne Oberfläche soll
+REGSRV keine 322 KB belegen): die mitgelieferte CONFIG.SYS startet REGSRV
+nicht mehr. `apps/regcli.c` startet es beim ersten gescheiterten Aufruf
+wie Wine seinen wineserver – `X:\DOS\SYSTEM\REGSRV.EXE /AUTO` losgelöst
+(EXEC_DETACH), X = Laufwerk von COMSPEC – und wiederholt den Aufruf bis
+15 s, bis die Pipe steht. Die Texte stehen als Konstanten im Code (DGROUP
+von GUI.EXE darf nicht wachsen). `/AUTO` legt die Standard-Handles auf
+NUL, damit REGSRV keine geerbte Umleitung (`REG … > DATEI`) offen hält.
+Einmal gestartet läuft der Dienst bis zum Herunterfahren. `RUN=REGSRV.EXE`
+geht weiter. In QEMU geprüft: nach dem Start kein REGSRV (MEM /C), REG ADD
+mit Umleitung startet ihn, REG QUERY danach, GUI startet ihn ebenso.
+
 Grenzen von Stufe 1: `RQ_NOTIFY` fehlt; höchstens 65.535
 Schlüssel und Werte, ein Wert bis knapp 64 KB; REGEDIT5 (UTF-16) wird
 nicht eingelesen; Sicherheitsbeschreibungen noch nicht; ohne Diskette 3
-(Start von Diskette 1) meldet `RUN=REGSRV.EXE` „nicht gefunden“, die
-Oberfläche nimmt dann ATREG.REG.
+(Start von Diskette 1) findet regcli REGSRV.EXE nicht, die Oberfläche
+nimmt dann ATREG.REG.
 
 ## Stand Stufe 2 (05.12.2026)
 

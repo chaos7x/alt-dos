@@ -25,9 +25,8 @@ REM   Ausgaben nach NUL), bis 8 Zeilen; ohne Pfad: Stamm, \DOS, \DOS\SYSTEM
 REM RUN=PRINT.EXE /WORK
 REM Zeitplandienst fuer AT (endet gleich, wenn nichts geplant ist)
 RUN=AT.EXE /SERVICE
-REM Registrierungsdatenbank (REG.EXE, Oberflaeche); fehlt sie, gilt die
-REM   alte Ablage ATREG.REG der Oberflaeche
-RUN=REGSRV.EXE
+REM Registrierungsdatenbank REGSRV startet bei Bedarf (Oberflaeche, REG)
+REM RUN=REGSRV.EXE
 
 REM --- Geraetetreiber (Suche: Stamm, \DOS\SYSTEM, \DOS) ---
 REM BASEDEV= wie DEVICE=, fuer Plattentreiber: zuerst geladen, beim

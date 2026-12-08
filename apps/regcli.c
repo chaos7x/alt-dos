@@ -205,6 +205,39 @@ static long st2err(DWORD st)
 void rc_trace(WORD op, DWORD key, DWORD st);    /* gui/reg.c, GUITRACE=2 */
 #endif
 
+/* Dienst bei Bedarf starten wie wineserver bei Wine (Wunsch des Nutzers,
+   08.12.2026: ohne Oberflaeche soll REGSRV keinen Speicher belegen):
+   X:\DOS\SYSTEM\REGSRV.EXE /AUTO losgeloest, X = Laufwerk von COMSPEC.
+   Arbeitsplatz hinter der Anfrage im Puffer. Die Texte stehen als
+   Konstanten im Code - DGROUP von GUI.EXE darf nicht wachsen. */
+static BYTE rc_tried;
+#ifdef RC_SEGDS
+#define RC_F(fn, a, b, c) fapi_ds(rc_seg, (fn), (a), (b), (c))
+#else
+#define RC_F(fn, a, b, c) fapi_call((fn), (a), (b), (c))
+#endif
+static int rc_start(WORD len)
+{
+    DWORD FAR *d;
+    char FAR *w;
+    WORD o, r;
+    if (len + 160 > RC_BUFSZ)
+        return 0;
+    w = rc_bp + len;
+    o = FP_OFF(rc_bp) + len;
+    d = (DWORD FAR *)w;                 /* "COMSPEC"                     */
+    d[0] = 1397575491UL; d[1] = 4408656UL;
+    w[8] = 'C';
+    r = RC_F(FAPI_GETENV, o, o + 8, 80);
+    if (FAPI_FAILED(r) || w[9] != ':')
+        w[8] = 'C';
+    d = (DWORD FAR *)(w + 9);           /* ":\DOS\SYSTEM\REGSRV.EXE /AUTO" */
+    d[0] = 1329880122UL; d[1] = 1498635347UL; d[2] = 1296389203UL;
+    d[3] = 1195725404UL; d[4] = 777409107UL; d[5] = 541415493UL;
+    d[6] = 1414873391UL; d[7] = 79UL;
+    return !FAPI_FAILED(RC_F(FAPI_EXECPGM, o + 8, EXEC_DETACH, 0));
+}
+
 static long call(WORD len)
 {
 #ifdef RC_SEGDS
@@ -216,8 +249,10 @@ static long call(WORD len)
     WORD op, op2;
     DWORD key;
 #endif
+    WORD tries = 0;
     if (rc_dead || !len)
         return ERROR_SERVICE_NOT_ACTIVE;
+again:
 #ifdef RC_SEGDS
     op = RQ->op;                        /* Antwort liegt im selben Puffer */
     key = RQ->key;
@@ -237,6 +272,16 @@ static long call(WORD len)
     c->t.rn = RC_BUFSZ;
     if (DosCallNmPipe(REG_PIPE, c) || c->t.got < sizeof(struct reg_rp)) {
 #endif
+        if (!rc_tried) {                /* einmal: Dienst starten        */
+            rc_tried = 1;
+            if (rc_start(len))
+                tries = 60;             /* bis 15 s, bis die Pipe steht  */
+        }
+        if (tries) {
+            tries--;
+            DosSleep(250);
+            goto again;
+        }
         rc_dead = 1;                    /* nicht jedes Mal 3 s warten    */
 #ifdef RC_SEGDS
         rc_trace(op | 0x8000, key, ((DWORD)op2 << 16) | c->t.got);

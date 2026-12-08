@@ -223,7 +223,8 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   Registry (`HKEY_LOCAL_MACHINE\System\CurrentControlSet\Services\VESA\
   Device0`, `DefaultSettings.BitsPerPel`/`XResolution`/`YResolution`)
 - Registrierungsdatenbank als Dienst wie NT (`docs/REGISTRY.md`, Stufe 1):
-  `REGSRV.EXE` (`RUN=REGSRV.EXE` in der CONFIG.SYS) hält den Baum von NT
+  `REGSRV.EXE` (startet beim ersten Bedarf von selbst wie der wineserver
+  von Wine; `RUN=REGSRV.EXE` geht weiter) hält den Baum von NT
   (`\Registry\Machine\SYSTEM`, `SOFTWARE`, `HARDWARE`,
   `\Registry\User\.DEFAULT`; `HKEY_CLASSES_ROOT` und
   `CurrentControlSet` als Verweise) mit UTF-16-Namen, Zeit je Schlüssel,

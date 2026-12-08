@@ -2322,7 +2322,8 @@ unlesbare FAT 1), der Rest war schon gelöst oder passte nicht.
   Code. Stand und Grenzen in `docs/CMD-FREECOM.md` „Stand“. Lehre: ein
   Python-Skript, das beim Schreiben an einem Zeichen außerhalb Latin-1
   scheitert, hinterlässt die Datei leer – erst kodieren, dann schreiben.
-  Diskette 1 war danach voll: DOMJOIN.EXE auf Diskette 3.
+  Diskette 1 war danach voll: DOMJOIN.EXE auf Diskette 3 (seit 08.12.2026
+  auf Diskette 4, Diskette 3 war voll).
 
 - **Grafiktreiber der Karte für Windows 3.1 in der Box** (vorgemerkt vom
   Nutzer, 24.11.2026: „VGA 17 Farben sind langweilig“; noch kein Code):
@@ -3263,7 +3264,12 @@ unlesbare FAT 1), der Rest war schon gelöst oder passte nicht.
   DIB-Abschnitten (jetzt auch über 64 KB, Abgleich mit Abzug der Bits),
   INT 31h für Win16 (`dpmi31`), Kernel SEG_SETDESC schaltet das D-Bit eigener
   Codesegmente. CUBE, DOGGIE, HALFTONE, TIMEWING laufen in QEMU. Test
-  /tmp/claude-0/wing/run.sh PROG (K= Tasten, W2= Wartezeit).
+  /tmp/claude-0/wing/run.sh PROG (K= Tasten, W2= Wartezeit), run8.sh mit
+  256 Farben, 86Box /tmp/claude-0/86b/wing.sh PROG. Danach (08.12.2026):
+  Kacheln großer Blöcke mit Grenze bis zum Blockende wie Windows 3.1
+  (DOGGIE #GP nur in 86Box), `sel_limit` 32 Bit; REGSRV startet bei Bedarf
+  über regcli (Wunsch des Nutzers, nicht mehr RUN= in der CONFIG.SYS,
+  `docs/REGISTRY.md`); PALANIM braucht Palettenverwaltung (offen).
 
 - **MSCDEX in der DOS-Box** erledigt (17.11.2026, für 6.1 abgestimmt;
   in QEMU mit einer genisoimage-CD und einem Testprogramm geprüft – nur

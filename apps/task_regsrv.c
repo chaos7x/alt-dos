@@ -1,8 +1,10 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
  * REGSRV.EXE - Registrierungsdatenbank als Dienst (docs/REGISTRY.md,
- * Stufe 1). Ring-3-Programm ohne Konsole, gestartet mit RUN= in der
- * CONFIG.SYS. Kunden schicken je Aufruf eine Nachricht ueber
+ * Stufe 1). Ring-3-Programm ohne Konsole. Seit 08.12.2026 startet es die
+ * Kundenbibliothek (apps/regcli.c) beim ersten Bedarf mit /AUTO wie Wine
+ * seinen wineserver; RUN=REGSRV.EXE in der CONFIG.SYS geht weiter.
+ * Kunden schicken je Aufruf eine Nachricht ueber
  * \PIPE\REGISTRY (include/regproto.h, Befehle nach den Nt*Key-Aufrufen,
  * Antwort mit NTSTATUS). Eigener Code.
  *
@@ -24,7 +26,7 @@
  * bei SIG_SHUTDOWN. Beim ersten Start uebernimmt der Dienst ATREG.REG der
  * Oberflaeche (REGEDIT4).
  *
- *   REGSRV            Dienst (RUN=REGSRV.EXE)
+ *   REGSRV [/AUTO]    Dienst (/AUTO: Standard-Handles auf NUL)
  *   REGSRV /STOP      laufenden Dienst sichern lassen und beenden
  */
 #include <i86.h>
@@ -1775,7 +1777,7 @@ void main(void)
     DosGetArgs(args);
     p = skip(args);
     if (p[0] == '/' && p[1] == '?') {
-        puts("REGSRV - Registrierungsdatenbank als Dienst (RUN=REGSRV.EXE)\r\n"
+        puts("REGSRV - Registrierungsdatenbank als Dienst (startet bei Bedarf)\r\n"
              "  REGSRV        Dienst starten\r\n"
              "  REGSRV /STOP  laufenden Dienst sichern lassen und beenden\r\n"
              "Ablage: \\DOS\\SYSTEM\\CONFIG\\SYSTEM.REG, SOFTWARE.REG, DEFAULT.REG\r\n");
@@ -1788,6 +1790,16 @@ void main(void)
         }
         puts("REGSRV: Dienst beendet.\r\n");
         DosExit(0);
+    }
+    if (same(p, "/AUTO")) {             /* von regcli bei Bedarf gestartet:
+                                           geerbte Umleitungen nicht halten */
+        WORD n = DosOpen("NUL");
+        if (!FAPI_FAILED(n)) {
+            DosDup2(n, 0);
+            DosDup2(n, 1);
+            DosDup2(n, 2);
+            DosClose(n);
+        }
     }
     hp = DosMakeNmPipe(REG_PIPE, NP_MSG);
     if (FAPI_FAILED(hp)) {

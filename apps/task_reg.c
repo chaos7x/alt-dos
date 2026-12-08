@@ -56,7 +56,7 @@ static void err(long e)
 {
     switch (e) {
     case ERROR_SERVICE_NOT_ACTIVE:
-        fail("Der Dienst REGSRV laeuft nicht (RUN=REGSRV.EXE in der CONFIG.SYS).", 1);
+        fail("Der Dienst REGSRV laesst sich nicht starten.", 1);
     case ERROR_FILE_NOT_FOUND:
         fail("Der angegebene Registrierungsschluessel bzw. -wert wurde nicht gefunden.", 1);
     case ERROR_ACCESS_DENIED:
