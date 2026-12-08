@@ -43,7 +43,9 @@ bleiben vorerst beim alten Weg; kein Schattenbild mehr (~150 KB). Danach
 den Hänger oben neu prüfen. (2) die Win16-API seit fa0d81a (Registrierung
 REGEDIT4, TrueType-Ressourcen, VER, WM_ENTERIDLE, UnicodeToAnsi,
 timeSetEvent, 128 Menüs, COMBOLBOX, GUITRACEDLL) per Cherry-Pick; Excel 5
-selbst nicht (braucht 2048 LDT-Einträge und mehr Speicher).
+selbst nicht (braucht 2048 LDT-Einträge und mehr Speicher). (3) GUI.EXE-
+DGROUP entlastet (main 11af576: `ww[]`/`dcv[]` fern, Zeiger `struct wnd
+FAR *`/`struct dcs FAR *`; reiner GUI-Commit, auf 5.x ebenso -2).
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
