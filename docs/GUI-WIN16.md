@@ -2293,13 +2293,23 @@ Offen dabei: unsere Zwei-Farben-Rasterung (`dpick`) macht aus mittleren
 Blautönen Dunkelblau + Dunkeltürkis – Verläufe wirken grünlich gestreift;
 Windows rastert die Farbanteile einzeln.
 
+**Fenstertabelle voll** (08.12.2026): im Zoom-Dialog fehlten das Eingabefeld
+neben „Prozent:“ und PowerPoints Drehfeld (Klasse `UserControl`) – die
+Vorlage (POWERPNT.DLL, Dialog 80C2h) hat sie, CreateWindowEx gab still 0
+zurück, weil alle 64 Plätze von `ww[]` belegt waren (PowerPoint mit
+Symbolleisten und ihren Knöpfen). Die ersten 63 Zeichen jedes Fenstertexts
+standen zusätzlich zum fernen Textsegment in `struct wnd` (DGROUP); jetzt
+nur noch im fernen Segment (`w_text`), dafür `NWND` 96 bei kleinerem DGROUP
+(FC80h -> FA00h). Eine volle Tabelle meldet das GUI.LOG einmal
+(„Fenstertabelle voll“). Eine Option „Passend“ hat der Dialog in
+PowerPoint 4 nicht. Die Ressourcen-Meldung bleibt danach unverändert.
+
 Untersucht, ohne Befund: in 16 und 256 Farben dieselbe Meldung; keine GDI-,
 USER- oder KERNEL-Funktion gibt im Zeitraum einen Fehler zurück (volle Spur
 mit F11); GetFreeSystemResources liefert 80 %. Eine vorhandene Präsentation
 (ASSIST\ALLGEM.PPT) öffnet in der Gliederungsansicht ohne Meldung – sie hängt
 an der leeren neuen Präsentation (nach „Neue Folie“ in ALLGEM.PPT kommt sie
-nicht, ebenso wenig bei STANDARD.PPT in 50 % und 33 %). Im Zoom-Dialog fehlen
-die Option „Passend“ und das Eingabefeld neben „Prozent:“. Weiter offen:
+nicht, ebenso wenig bei STANDARD.PPT in 50 % und 33 %). Weiter offen:
 waagerechte Linien unter den Zeilen der Gliederung nach
 Enter; ExcludeUpdateRgn tut nichts (gibt nur SIMPLEREGION zurück).
 

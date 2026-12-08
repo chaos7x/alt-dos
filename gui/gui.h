@@ -321,7 +321,7 @@ int  mdi_is_kid(HWND h);
 int  mdi_kid_active(HWND h);
 
 /* ---- USER (user.c) ---- */
-#define NWND    64
+#define NWND    96
 struct wnd {
     BYTE   used, visible, enabled, internal;
     WORD   cls;                  /* Klasse 1..                         */
@@ -339,7 +339,6 @@ struct wnd {
     WORD   hinst;
     WORD   id;                   /* Kind-Kennung / Menue                */
     WNDPROC proc;
-    char   title[64];
     BYTE   extra[16];            /* GetWindowWord/Long ab 0            */
     WORD   z;                    /* Rang (groesser = oben)             */
     HMENU  menu;                 /* Menueleiste (oberste Fenster)      */

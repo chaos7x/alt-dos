@@ -595,7 +595,7 @@ static void nc_paint(struct wnd *w)
     if (w->style & WS_MINIMIZE) {               /* als Symbol            */
         struct wcls FAR *c = w->cls ? &cl[w->cls - 1] : 0;
         WORD ic = c && c->icon ? c->icon : LoadIcon(0, MKFP(0, 32512));
-        short n = fstrlen(w->title), tw, ty = t + 36;
+        short n = fstrlen(w_text(w)), tw, ty = t + 36;
         BYTE bg = (w->style & WS_CHILD) ? sc(12) : sc(1);
         dc_rawfill(dc, l, t, r, bt, bg);
         DrawIcon(dc, (ICW - 32) / 2, 2, ic);
@@ -604,7 +604,7 @@ static void nc_paint(struct wnd *w)
         if (act)
             dc_rawfill(dc, l + (ICW - tw) / 2 - 2, ty, l + (ICW + tw) / 2 + 2, ty + FONT_H, sc(C_ACAP));
         if (n > 0)
-            dc_rawtext(dc, l + (ICW - tw) / 2, ty, w->title, n,
+            dc_rawtext(dc, l + (ICW - tw) / 2, ty, w_text(w), n,
                        act ? sc(C_CAPTXT) : ((w->style & WS_CHILD) ? 0 : 15));
         dc_release(dc);
         return;
@@ -675,14 +675,14 @@ static void nc_paint(struct wnd *w)
             dc_rawfill(dc, x - 1, ct, x, cb - 1, sc(C_FRAME));
             cr = x - 1;
         }
-        n = fstrlen(w->title);
+        n = fstrlen(w_text(w));
         tw = n * FONT_W;
         if (tw > cr - cl - 4) {
             n = (cr - cl - 4) / FONT_W;
             tw = n * FONT_W;
         }
         if (n > 0)
-            dc_rawtext(dc, cl + (cr - cl - tw) / 2, ct + 2, w->title, n, fg);
+            dc_rawtext(dc, cl + (cr - cl - tw) / 2, ct + 2, w_text(w), n, fg);
     }
     if (w->menu && !(w->style & WS_CHILD))
         menu_bar_paint(dc, w);
@@ -2426,8 +2426,13 @@ HWND API CreateWindowEx(DWORD ex, LPCSTR cname, LPCSTR title, DWORD style,
     }
     for (i = 0; i < NWND && ww[i].used; i++)
         ;
-    if (i == NWND)
+    if (i == NWND) {                    /* einmal melden: sonst fehlen   */
+        static BYTE said;               /* Fenster ohne jeden Hinweis    */
+        static const char __far k_full[] = "Fenstertabelle voll (NWND)";
+        if (!said++)
+            glogfn(k_full, NWND);
         return 0;
+    }
     w = &ww[i];
     fmemset((void FAR *)w, 0, sizeof(*w));
     fmemset(wxt[i], 0, WXN - 16);
@@ -2497,7 +2502,7 @@ HWND API CreateWindowEx(DWORD ex, LPCSTR cname, LPCSTR title, DWORD style,
     if ((w = wptr(h)) == 0)
         return 0;
     if (send_msg(h, WM_CREATE, 0, (DWORD)(void FAR *)&cs) == -1) {
-        glogs("WM_CREATE meldet Fehler: ", w->title);
+        glogs("WM_CREATE meldet Fehler: ", w_text(w));
         glogs("  Klasse ", cl[w->cls - 1].name);
         w->used = 0;
         return 0;
@@ -4357,9 +4362,10 @@ short API MessageBox(HWND owner, LPCSTR text, LPCSTR cap, WORD type)
     return mb_result;
 }
 
-/* Fenstertexte: title[] haelt die ersten 63 Zeichen (Titelleisten,
-   Knoepfe), der volle Text (bis 255, statische Felder mit Erklaerungen)
-   steht je Fenster in einem eigenen Segment - in DGROUP waeren es 12 KB */
+/* Fenstertexte (bis 255 Zeichen) stehen je Fenster in einem eigenen
+   Segment. Frueher hielt struct wnd zusaetzlich die ersten 63 Zeichen in
+   DGROUP - der Platz reicht jetzt fuer 96 statt 64 Fenster (PowerPoint 4
+   mit Symbolleisten brauchte mehr als 64) */
 #define LTXN 256
 static WORD ltx_sel;
 #define LTX(w)  ((char FAR *)MKFP(ltx_sel, (WORD)((w) - ww) * LTXN))
@@ -4367,13 +4373,12 @@ void w_settext(struct wnd *w, LPCSTR s)
 {
     if (!s)
         s = "";
-    fstrncpy(w->title, s, sizeof(w->title));
     if (ltx_sel)
         fstrncpy(LTX(w), s, LTXN);
 }
 LPCSTR w_text(struct wnd *w)
 {
-    return ltx_sel ? (LPCSTR)LTX(w) : (LPCSTR)w->title;
+    return ltx_sel ? (LPCSTR)LTX(w) : (LPCSTR)"";
 }
 
 /* Einstellungen der Systemsteuerung aus WIN.INI wie Windows 3.1: [colors]
@@ -4748,7 +4753,7 @@ HWND API FindWindow(LPCSTR cls, LPCSTR title)
         if (cls && (SELOF(cls) ? (!w->cls || fstricmp(cl[w->cls - 1].name, cls))
                                : w->cls != OFFOF(cls) - 0xC000 + 1))
             continue;
-        if (title && SELOF(title) && fstricmp(w->title, title))
+        if (title && SELOF(title) && fstricmp(w_text(w), title))
             continue;
         return HW(i);
     }

@@ -298,7 +298,7 @@ BOOL API IsDialogMessage(HWND d, MSG FAR *m)
         for (i = 0; i < n; i++) {
             HWND c = child_n(d, i);
             struct wnd *cw = wptr(c);
-            if (cw && cw->visible && cw->enabled && mnem_of(cw->title) == u) {
+            if (cw && cw->visible && cw->enabled && mnem_of(w_text(cw)) == u) {
                 if (cw->cls == 2) {             /* STATIC: naechstes     */
                     HWND nx = GetNextDlgTabItem(d, c, 0);
                     if (nx) {                   /* wie Windows: Eingabe- */
@@ -813,7 +813,7 @@ LONG FAR PASCAL button_proc(HWND h, WORD m, WORD wp, DWORD lp)
         struct paintst ps;                  /* nicht static: BeginPaint kann an andere Tasks abgeben */
         HDC dc = BeginPaint(h, (void FAR *)&ps);
         short l = w->cr.left, t = w->cr.top, r = w->cr.right, b = w->cr.bottom;
-        short ty = (t + b - FONT_H) / 2, tw = mwid(w->title);
+        short ty = (t + b - FONT_H) / 2, tw = mwid(w_text(w));
         BYTE fg = w->enabled ? 0 : 8;
         int foc = GetFocus() == h, dn = w->extra[0], ck = w->extra[1];
         switch (BS_TYPE(w)) {
@@ -828,7 +828,7 @@ LONG FAR PASCAL button_proc(HWND h, WORD m, WORD wp, DWORD lp)
                 }
             } else if (ck == 2)
                 dc_rawfill(dc, l + 2, ty + 4, l + 10, ty + 12, 7);
-            mtxt(dc, l + 18, ty, w->title, fg);
+            mtxt(dc, l + 18, ty, w_text(w), fg);
             if (foc) frame(dc, l + 16, ty, l + 20 + tw, ty + FONT_H, 7);
             break;
         case 4: case 9: {                                   /* Optionsfeld   */
@@ -844,15 +844,15 @@ LONG FAR PASCAL button_proc(HWND h, WORD m, WORD wp, DWORD lp)
             dc_rawfill(dc, l + 4, ty + 13, l + 8, ty + 14, 0);
             if (ck)
                 dc_rawfill(dc, l + 4, ty + 6, l + 8, ty + 10, 0);
-            mtxt(dc, l + 18, ty, w->title, fg);
+            mtxt(dc, l + 18, ty, w_text(w), fg);
             if (foc) frame(dc, l + 16, ty, l + 20 + tw, ty + FONT_H, 7);
             break;
         }
         case 7:                                             /* Gruppenrahmen */
             frame(dc, l, t + FONT_H / 2, r, b, 0);
-            if (w->title[0]) {
+            if (*w_text(w)) {
                 dc_rawfill(dc, l + 6, t, l + 10 + tw, t + FONT_H, 15);
-                mtxt(dc, l + 8, t, w->title, fg);
+                mtxt(dc, l + 8, t, w_text(w), fg);
             }
             break;
         case 0x0B: {                                        /* BS_OWNERDRAW: */
@@ -869,7 +869,7 @@ LONG FAR PASCAL button_proc(HWND h, WORD m, WORD wp, DWORD lp)
             ui_bevel(dc, l, t, r, b, dn);
             if (BS_TYPE(w) == 1 || foc)
                 frame(dc, l - 1, t - 1, r + 1, b + 1, 0);
-            mtxt(dc, (l + r - tw) / 2 + dn, ty + dn, w->title, fg);
+            mtxt(dc, (l + r - tw) / 2 + dn, ty + dn, w_text(w), fg);
             if (foc)
                 frame(dc, (l + r - tw) / 2 - 3, ty, (l + r + tw) / 2 + 3, ty + FONT_H, 8);
             break;

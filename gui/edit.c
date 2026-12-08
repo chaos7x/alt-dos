@@ -876,7 +876,7 @@ LONG FAR PASCAL edit_proc(HWND h, WORD m, WORD wp, DWORD lp)
         }
         e->len = 0;
         recalc(e);
-        if (w->title[0])
+        if (*w_text(w))
             set_text(e, w_text(w));
         return 0;
     }

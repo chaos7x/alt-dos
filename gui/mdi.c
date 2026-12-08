@@ -104,7 +104,7 @@ static void mdi_menu(struct mdi *m)
         if (!w)
             continue;
         t[0] = '&'; t[1] = (char)('1' + k); t[2] = ' ';
-        fstrncpy(t + 3, w->title, sizeof(t) - 3);
+        fstrncpy(t + 3, w_text(w), sizeof(t) - 3);
         AppendMenu(m->wmenu, m->act == m->kid[i] ? 0x0008 : 0, m->first + k, t);
         k++;
     }
