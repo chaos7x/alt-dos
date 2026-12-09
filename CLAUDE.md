@@ -83,6 +83,10 @@ entfällt auf dem 286; mitnehmen nur MSD/SYSINFO/UNAME (`cpu` = 4 ->
 statt `dib_unrle` (zeilenweise in die Bitmap, über 64 KB), SetDIBits mit
 start/n, SetDIBitsToDevice gibt den Kopf frei und liefert n; W16TEST
 `t_rle`. Reiner 286-Code, direkt übernehmbar.
+(14) Leerlauf mit Task-Manager (main ae85c24 gui/, 3095206 apps/):
+InvalidateRect macht Kinder nur im Rechteck ungültig (gui/user.c, wie
+Windows); TASKMGR zeichnet nur Geändertes, Stifte einmal, neues
+`GuiSelectObjectB` in atgui.c/h. Reiner 286-Code, direkt übernehmbar.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
