@@ -749,7 +749,7 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   Plan). **HPFS** (OS/2 1.2, 1989) passt in die Zeitlinie: lange Namen,
   EAs, B-Baum-Verzeichnisse; lesen + schreiben, UHPFS.EXE; Nachschlage-
   werke „Inside the HPFS“, Linux `fs/hpfs` (GPLv2). Als Startlaufwerk
-  (6.6) und NTFS/JFS: `docs/HPFS-NTFS.md` – `HPFS.IFS` liest seit 09.12.2026 (Stufe 1), Schreiben folgt. **NTFS** (NT 3.1,
+  (6.6) und NTFS/JFS: `docs/HPFS-NTFS.md` – `HPFS.IFS` liest und schreibt seit 09.12.2026 (Stufe 1/2a), UHPFS folgt. **NTFS** (NT 3.1,
   1993): Stufe 1 nur lesend (MFT, Run-Listen, residente Attribute,
   Index), Stufe 2 Schreiben nur auf sauber heruntergefahrene Volumes
   (sonst nur lesend einhängen), später UNTFS.EXE. Nachschlagewerke:

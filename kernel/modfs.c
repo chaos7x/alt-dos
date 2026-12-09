@@ -52,6 +52,8 @@ static int mod_call(int drive, unsigned char cmd)
     ireq.status = 1;
     ireq.dev = (unsigned short)vol[drive].blk;
     ireq.start = vol[drive].start;
+    if (cmd >= IFSM_CREATE)
+        ireq.ftime = rtc_stamp();
     kt_modreq(vol[drive].mod);
     return ireq.status ? -1 : 0;
 }
@@ -72,6 +74,7 @@ static int mod_mount_(int drive)
 {
     if (!vol[drive].start)
         blk_invalidate();               /* CD koennte gewechselt sein  */
+    ireq.n = 0;
     if (mod_call(drive, IFSM_MOUNT) == 0)
         return 0;
     if (blk_nomedia(vol[drive].blk))
@@ -83,6 +86,17 @@ int __far mod_mount(int drive)
 {
     vol_lock(drive);
     return mod_mount_(drive);
+}
+
+/* vol_reset (nach CHKDSK /F, FORMAT ueber DosOpenDrive): n = 1 laesst das
+   Modul alles neu einlesen - auf der Platte kann sich alles geaendert haben */
+int __far mod_remount(int drive)
+{
+    vol_lock(drive);
+    if (!vol[drive].start)
+        blk_invalidate();
+    ireq.n = 1;
+    return mod_call(drive, IFSM_MOUNT);
 }
 
 static int __far mod_open(int drive, const char *path, struct ifs_file __far *f)
@@ -172,6 +186,10 @@ static int path_op(int drive, const char *path, unsigned char cmd)
     if (mod_mount_(drive))
         return IFS_ERR;
     ireq.result = (unsigned short)IFS_WP;
+    /* letzter Teil in Originalschreibung (CREATE, MKDIR, Ziel von MOVE):
+       kanonische Pfade sind gross geschrieben */
+    if (cmd == IFSM_CREATE || cmd == IFSM_MKDIR || cmd == IFSM_MOVE)
+        cpy(ireq.de.name, ifs_orig, IFS_NAMELEN);
     mod_call(drive, cmd);
     return rc();
 }

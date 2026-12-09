@@ -321,8 +321,8 @@ class HPFS:
         struct.pack_into('<IIBBHIIIIIIIIIIIII', s, 0, SB_MAGIC, SB_MAGIC1, 2, 2, 0, self.root, n, 0,
                          self.bmpdir, 0, self.badlist, 0, 0, 0, self.dbn, self.dbstart,
                          self.dbstart + self.dbn - 1, self.dbbmp)
-        s[72:72 + 32] = (self.label[:32] + b'\0' * 32)[:32]
-        struct.pack_into('<I', s, 104, self.uidtab)
+        s[64:64 + 32] = (self.label[:32] + b'\0' * 32)[:32]
+        struct.pack_into('<I', s, 96, self.uidtab)
         self.put(16, s)
         # Spareblock
         p = bytearray(512)

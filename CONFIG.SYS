@@ -88,7 +88,7 @@ DEVICE=VMOUSE.SYS
 REM --- Dateisysteme ---
 REM CD-ROM: ISO 9660(:1999), Joliet, Rock Ridge (nur lesend)
 IFS=ISO9660.IFS
-REM HPFS-Partitionen (Typ 07h, wie OS/2), vorerst nur lesend:
+REM HPFS-Partitionen (Typ 07h, wie OS/2), lesen und schreiben:
 REM IFS=HPFS.IFS
 REM Lange Namen auf FAT12/16: AUTO (was auf dem Laufwerk ist, sonst EA),
 REM VFAT (wie Windows 95) oder EA (wie OS/2, EA DATA. SF). FAT32 = VFAT.

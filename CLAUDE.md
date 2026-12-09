@@ -171,8 +171,9 @@ Wiederaufnahme“ (`docs/TREIBER.md` „APM-Schlaf“).
   Module mit `IFS_CLASS_DISK` (seit 6.6, `hpfs.c` -> `HPFS.IFS`) bekommen
   Partitionen, die kein FAT sind, per `IFSM_PROBE` angeboten (`mod_part`
   in blkmnt.c, `mount_mods()` nach CONFIG.SYS und DEVLOAD); Blöcke
-  schreiben per `DH_BLKWRITE`. HPFS-Abbilder legt `tools/mkhpfs.py` an
-  (`HPFS.IFS` in `HDSYS4`). Stand und Stufen `docs/HPFS-NTFS.md`.
+  schreiben per `DH_BLKWRITE`. HPFS-Abbilder legt `tools/mkhpfs.py` an,
+  `tools/hpfsck.py` prüft sie (nach jedem Schreibtest laufen lassen,
+  dazu Linux `check=strict`; `HPFS.IFS` in `HDSYS4`). Stand und Stufen `docs/HPFS-NTFS.md`.
 - `CONFIG.SYS` – `DEVICE=` lädt Treiber, `IFS=` Dateisystem-Module (beides
   wird beim Plattenstart vorgeladen)
 - `apps/task_cmd.c` – `CMD.EXE`, der Befehlsinterpreter (bis 6.0 hieß er
@@ -592,9 +593,9 @@ Was erledigt ist, steht mit Prüfung in den Dokumenten unter `docs/`
 - **Dateisysteme**: Codepage je Sitzung, HPFS/NTFS/exFAT/ext4 als `.IFS`
   – `docs/DATEISYSTEME.md`; HPFS als Startlaufwerk für 6.6 (IFS-Module
   schreibbar und FX 2, Bootblock als Micro-FSD, Rückport 5.x), NTFS als
-  Startlaufwerk mit 7.0 – `docs/HPFS-NTFS.md` (Stufe 0 und 1 erledigt:
-  Modul-Schnittstelle schreibend, `HPFS.IFS` lesend; offen Stufe 2
-  Schreiben/UHPFS, Stufe 3 Start);
+  Startlaufwerk mit 7.0 – `docs/HPFS-NTFS.md` (Stufe 0–2a erledigt:
+  Modul-Schnittstelle, `HPFS.IFS` liest und schreibt; offen Stufe 2b
+  UHPFS.EXE, Stufe 3 Start);
   mehrsprachige Programme (LANG=),
   Leitlinien und Ideen in `docs/LEITLINIEN.md`.
 - **7.0**: 32-Bit-Kernel, UEFI, Win32, `klock` ganz weg

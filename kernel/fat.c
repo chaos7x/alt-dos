@@ -2982,7 +2982,9 @@ void __far vol_reset(int d)
         fc_dirty = 0;
     }
     dir_cache_reset();
-    if (vol[d].drv)                     /* FORMAT: jetzt evtl. lesbar  */
+    if (vol[d].drv == &mod_driver)      /* Modul: alles neu einlesen   */
+        vol[d].used = mod_remount(d) == 0;
+    else if (vol[d].drv)                /* FORMAT: jetzt evtl. lesbar  */
         vol[d].used = vol[d].drv->mount(d) == 0;
 }
 

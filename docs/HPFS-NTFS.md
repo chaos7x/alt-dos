@@ -1,9 +1,9 @@
 # HPFS, JFS oder NTFS als Startlaufwerk (Konzept, 09.12.2026)
 
-Stand: Konzept vom Nutzer freigegeben (09.12.2026). **Stufe 0 und 1
-umgesetzt** (09.12.2026, Abschnitt „Umsetzung“ unten): Modul-
-Schnittstelle für Plattendateisysteme, `HPFS.IFS` lesend. Offen:
-Stufe 2 (Schreiben), Stufe 3 (Start).
+Stand: Konzept vom Nutzer freigegeben (09.12.2026). **Stufe 0, 1 und
+2a umgesetzt** (09.12.2026, Abschnitt „Umsetzung“ unten): Modul-
+Schnittstelle für Plattendateisysteme, `HPFS.IFS` liest und schreibt.
+Offen: Stufe 2b (`UHPFS.EXE`, CHKDSK/FORMAT), Stufe 3 (Start).
 Gefragt vom Nutzer: „wie man HPFS oder JFS implementieren könnte als
 Boot-Laufwerk“. Ergebnis vorweg:
 
@@ -258,6 +258,52 @@ OS/2 1.2 lief mit HPFS auf 286ern mit 2–4 MB – auch historisch stimmig.
   Anode-Baum (MD5 gleich mit Linux), Kurznamen, VOL, freier Platz;
   Linux mountet die mkhpfs-Abbilder mit `check=strict` ohne Meldung.
   ISO9660.IFS (Joliet-CD) danach unverändert.
+
+### Stufe 2a – `HPFS.IFS` schreibt (09.12.2026)
+
+- Alle Befehle: Anlegen/Überschreiben, Schreiben (auch mitten in die
+  Datei), Schließen (Größe, Zeit, Archiv-Bit im Eintrag), Kürzen,
+  Löschen, MD/RD, Umbenennen/Verschieben (auch Verzeichnisse, nicht in
+  sich selbst), Attribute/Zeit (SETINFO), Bezeichnung, BMAP (Loop,
+  Auslagerung), Sauber-Bit im Spareblock (STATE: gesetzt beim ersten
+  Schreiben, gelöscht beim Herunterfahren).
+- Belegung über die Band-Bitmaps (Suche ab einem Hinweis: Daten hinter
+  dem letzten Bereich der Datei, Fnodes beim Verzeichnis), Dnodes zuerst
+  aus dem Verzeichnisband. Geschrieben wird sofort, Bitmaps am Ende jedes
+  Auftrags – nach jedem Auftrag ist das Dateisystem stimmig.
+- Dnode-Baum: Einfügen mit Teilen (der mittlere Eintrag wandert mit
+  Zeiger auf die neue linke Hälfte nach oben, neue Wurzel bei Bedarf),
+  Löschen im inneren Knoten über den Vorgänger (bzw. Nachfolger, wenn
+  links nur „^A^A“ steht) aus dem Blatt; ein leeres Blatt wird
+  aufgelöst und der Trenner darüber neu eingefügt, ein Knoten ohne
+  Einträge rückt aus dem Baum (der Baum darf danach ungleich tief
+  sein, wie bei Linux).
+- Bereiche: bis 8 im Fnode, danach eine Ebene Anodes (bis 12 × 40 =
+  480 Bereiche je Datei; zusammenhängende Anhänge verlängern den letzten
+  Bereich). Tiefere Bäume (von OS/2 oder Linux) werden gelesen und
+  gekürzt/gelöscht, Anhängen meldet dort „voll“. EAs werden beim Löschen
+  freigegeben, aber nicht geschrieben.
+- Groß/Klein: kanonische Pfade sind groß; der Kernel reicht den letzten
+  Teil in Originalschreibung (`ifs_orig`) bei CREATE/MKDIR/MOVE in
+  `de.name` mit. Unterverzeichnisse liefern „.“ und „..“ wie FAT
+  (sonst meldet DIR eines leeren Verzeichnisses „nicht gefunden“).
+- `IFSM_MOUNT` mit n = 1 (`mod_remount` aus `vol_reset`, nach
+  DosOpenDrive mit Sperre): Modul liest alles neu.
+- `HPFS.IFS` belegt 47 KB (Code 20 KB, 3 × 9 KB Puffer je Laufwerk).
+- `tools/hpfsck.py` prüft Abbilder (Dnode-Bäume mit Sortierung und
+  up-Zeigern, Fnodes/Anodes, Bereiche, Größen, Bitmaps gegen die
+  tatsächliche Belegung). mkhpfs.py: Bezeichnung und Benutzertabelle
+  im Superblock an die richtigen Stellen (64/96).
+- Geprüft in QEMU (Programmlogik, keine Hardware), danach jeweils
+  hpfsck.py und Linux 6.8 `check=strict`: 143 Programme kopiert und
+  per MD5 unter Linux gleich, zwei Dateien abwechselnd 60-mal
+  verlängert (Anode-Bäume), Umbenennen in lange Namen, MOVE, ATTRIB +R
+  schützt vor DEL, LABEL; 700 lange Namen in einem Verzeichnis angelegt,
+  467 davon gelöscht (Teilen, Auflösen, Wurzelwechsel), DEL /Q *.* und
+  RD; Anhängen an eine von Linux zerstückelte Datei (MD5 gleich).
+  Nach SHUTDOWN meldet Linux das Volume als sauber.
+- Noch offen: `UHPFS.EXE` – ohne es meldet die Startprüfung eines nicht
+  sauber abgemeldeten HPFS-Laufwerks „kein Prüfprogramm“.
 
 ## Entscheidungen des Nutzers (09.12.2026)
 

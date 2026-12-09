@@ -67,7 +67,8 @@ struct ifs_dirent {
 #define IFS_CLASS_CD    0x01        /* Geraete mit 2048-Byte-Bloecken      */
 #define IFS_CLASS_DISK  0x02        /* Partitionen auf 512er-Geraeten (PROBE) */
 
-#define IFSM_MOUNT      0x10        /* Datentraeger pruefen (bei jedem Zugriff) */
+#define IFSM_MOUNT      0x10        /* Datentraeger pruefen (bei jedem Zugriff);
+                                       n = 1: alles neu einlesen (6.6)     */
 #define IFSM_OPEN       0x11        /* path -> f                           */
 #define IFSM_READ       0x12        /* f, pos, sel:off, len -> result      */
 #define IFSM_READDIR    0x13        /* path, n -> de                       */
@@ -81,7 +82,10 @@ struct ifs_dirent {
 #define IFSM_PROBE      0x17        /* dev, start, psize, n = Partitionstyp
                                        -> status 0: gehoert mir; result
                                        Bit 0: nicht sauber abgemeldet    */
-#define IFSM_CREATE     0x18        /* path -> f (neu, leer, zum Schreiben) */
+#define IFSM_CREATE     0x18        /* path -> f (neu, leer, zum Schreiben);
+                                       CREATE/MKDIR/MOVE: de.name = letzter
+                                       Teil des (Ziel-)Pfads in Original-
+                                       schreibung ("" = unbekannt)        */
 #define IFSM_WRITE      0x19        /* f, pos, sel:off, len -> result Bytes */
 #define IFSM_CLOSE      0x1A        /* f (IFS_F_DIRTY/TIME/ATTR auswerten)  */
 #define IFSM_REMOVE     0x1B        /* path                                */
@@ -116,6 +120,8 @@ struct ifs_req {
     unsigned long  start;           /* erster Sektor der Partition (0: CD) */
     unsigned long  psize;           /* PROBE: Sektoren der Partition       */
     char           path2[IFS_PATHLEN];  /* MOVE: Ziel                      */
+    unsigned long  ftime;           /* schreibende Auftraege: jetzt, FAT-
+                                       Datum << 16 | Uhrzeit             */
 };
 
 #endif
