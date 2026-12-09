@@ -471,7 +471,38 @@ GUI, die die Taste nicht liest (Testbau): nach 3 s TASKMAN; W16TEST 96
 OK. 86Box asus386 (386DX, 16 MB): Strg+Umschalt+Esc öffnet ihn, zweites
 Drücken holt ihn nach vorn, alle drei Karten vollständig (vor der
 Fristkorrektur blieb „Leistung“ halb gezeichnet bzw. grau); die GUI
-selbst braucht im Leerlauf mit offenem Task-Manager rund 27 % CPU.
+selbst brauchte im Leerlauf mit offenem Task-Manager rund 27 % CPU.
+
+### Leerlauflast mit offenem Task-Manager (6.6, 09.12.2026)
+
+Die 27 % hatten drei Ursachen:
+
+- **GUI.EXE, `InvalidateRect` auf ein Elternfenster** machte jedes
+  Kindfenster ganz ungültig, samt Rahmen – unabhängig vom Rechteck. Die
+  Statuszeile des Task-Managers zeichnete so jede Sekunde Liste,
+  Bildlaufleiste und alle Knöpfe neu. Jetzt wie Windows (Eltern ohne
+  WS_CLIPCHILDREN): nur Kinder, die das Rechteck schneiden, nur der
+  geschnittene Teil, Rahmen nur, wenn das Rechteck über ihren Client
+  hinausreicht (`InvalidateRect` in gui/user.c; ohne Rechteck wie bisher
+  alles).
+- **TASKMGR zeichnete zu viel**: Statuszeile nur Felder mit neuem Wert,
+  Liste nur geänderte Zellen (vorher ganze Zeilen), Bildlaufleiste nur
+  bei Änderung, Karte „Leistung“ jeden Takt nur die Kurven (ohne Löschen,
+  `graph` füllt selbst), die Textzeilen darunter nur bei neuem Wert;
+  WM_PAINT überspringt, was außerhalb von `rcPaint` liegt.
+- **Wartestellen beim Zeichnen**: Jeder Aufruf mit Ergebnis (CreatePen,
+  SelectObject, GetStockObject, GetTextExtent, DrawText) wartet auf den
+  Server – rund 60 je Takt, das Bild blieb auf dem 386 oft halb fertig
+  stehen. Stifte und Pinsel legt TASKMGR jetzt einmal beim Start an,
+  Auswahl über das neue `GuiSelectObjectB` (gebündelt, ohne altes
+  Objekt), Zellen über `GuiDrawTextB`, der Wert unter der Säule mit
+  DT_CENTER statt GetTextExtent.
+
+86Box asus386 (386DX/40, 16 MB, gemessen mit dem Task-Manager selbst):
+Karte „Prozesse“ gesamt 32 % → 5 %, GUI.EXE 27 % → 2 %; Karte „Leistung“
+28 % → 12–18 % (der Rest ist das Zeichnen der Kurven und Gitter), alle
+Bilder vollständig, die Kurve rückt jede Sekunde weiter (vorher seltener).
+QEMU: GUI.EXE 3 % → 0 %; W16TEST 115 OK; Excel 5 startet unverändert.
 
 ## Strg+Alt+Entf in der Oberfläche (6.6, 09.12.2026)
 

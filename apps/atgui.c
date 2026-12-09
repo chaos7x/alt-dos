@@ -691,6 +691,8 @@ void GuiSetTextColor(HDC dc, DWORD c) { BATCH(SetTextColor); gw(dc); gl(c); gv()
 void GuiSetBkColor(HDC dc, DWORD c) { BATCH(SetBkColor); gw(dc); gl(c); gv(); }
 void GuiSetBkMode(HDC dc, short m) { BATCH(SetBkMode); gw(dc); gw(m); gv(); }
 HGDIOBJ GuiSelectObject(HDC dc, HGDIOBJ o) { CALL(SelectObject); gw(dc); gw(o); return RW(); }
+/* ohne Rueckgabe des alten Objekts: gebuendelt, kein Warten auf den Server */
+void GuiSelectObjectB(HDC dc, HGDIOBJ o) { BATCH(SelectObject); gw(dc); gw(o); gv(); }
 void GuiDeleteObject(HGDIOBJ o) { BATCH(DeleteObject); gw(o); gv(); }
 HGDIOBJ GuiGetStockObject(short i) { CALL(GetStockObject); gw(i); return RW(); }
 HPEN GuiCreatePen(short st, short w, DWORD c) { CALL(CreatePen); gw(st); gw(w); gl(c); return RW(); }

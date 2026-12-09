@@ -446,6 +446,7 @@ void  GuiSetTextColor(HDC dc, DWORD c);
 void  GuiSetBkColor(HDC dc, DWORD c);
 void  GuiSetBkMode(HDC dc, short m);
 HGDIOBJ GuiSelectObject(HDC dc, HGDIOBJ o);
+void  GuiSelectObjectB(HDC dc, HGDIOBJ o);
 void  GuiDeleteObject(HGDIOBJ o);
 HGDIOBJ GuiGetStockObject(short i);
 HPEN  GuiCreatePen(short style, short w, DWORD c);

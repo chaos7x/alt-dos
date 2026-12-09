@@ -241,7 +241,9 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   Sitzung, CPU-Anteil, Speicher, Priorität; Prozess beenden mit Rückfrage,
   Priorität über die rechte Maustaste) und „Leistung“ (CPU-Auslastung und
   Speicher mit Verlauf, Speicher, Auslagerung, Prozesse, Threads,
-  Laufzeit), Statuszeile, Aktualisierung 0,5/1/4 s oder angehalten.
+  Laufzeit), Statuszeile, Aktualisierung 0,5/1/4 s oder angehalten;
+  zeichnet je Takt nur Geändertes (auf dem 386DX GUI.EXE 2 % statt 27 %
+  im Leerlauf).
   Hängt die Oberfläche selbst (liest die Taste 3 s nicht) oder drückt man
   zweimal, kommt der Text-Task-Manager TASKMAN
 - Registrierungsdatenbank als Dienst wie NT (`docs/REGISTRY.md`, Stufe 1):

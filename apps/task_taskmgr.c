@@ -56,6 +56,7 @@ struct row {
 static struct row rw[NP], ro[NP];       /* neu, vorher                    */
 static short nrow, norow, sel = -1, top;
 static WORD selkey = 0xFFFF;
+static short sb_max = -1, sb_pos = -1;  /* Bildlaufleiste zuletzt     */
 
 /* Spalten je Karte: Ueberschrift, Lage (Punkte), rechtsbuendig */
 struct col { const char *h; short x, w; BYTE right; };
@@ -246,23 +247,35 @@ static void list_update(int all)
         top = nrow - n;
     if (top < 0)
         top = 0;
-    GuiSetScrollRange(hlist, SB_VERT, 0, nrow > n ? nrow - n : 0, 0);
-    GuiSetScrollPos(hlist, SB_VERT, top, 1);
+    /* Bildlaufleiste nur bei Aenderung (jeder Aufruf zeichnet sie neu) */
+    if (all || sb_max != (nrow > n ? nrow - n : 0) || sb_pos != top) {
+        sb_max = nrow > n ? nrow - n : 0;
+        sb_pos = top;
+        GuiSetScrollRange(hlist, SB_VERT, 0, sb_max, 0);
+        GuiSetScrollPos(hlist, SB_VERT, top, 1);
+    }
     GuiGetClientRect(hlist, &r);
     if (all) {
         GuiInvalidateRect(hlist, 0, 1);
-    } else
-        for (i = 0; i < nrow || i < norow; i++) {
-            short same_ = i < nrow && i < norow;
-            for (k = 0; same_ && k < NCOL; k++)
-                if (!same(cs(&rw[i], k), cs(&ro[i], k)) || rw[i].key != ro[i].key)
-                    same_ = 0;
-            if (same_ || i < top || i >= top + n)
-                continue;
+    } else {
+        const struct col *c = cols();
+        short cr = r.right;
+        for (i = top; (i < nrow || i < norow) && i < top + n; i++) {
+            short row_ = !(i < nrow && i < norow) || rw[i].key != ro[i].key;
             r.top = RH + 2 + (i - top) * RH;
             r.bottom = r.top + RH;
-            GuiInvalidateRect(hlist, &r, 1);
+            if (row_) {                 /* Zeile neu, weg oder anderer Prozess */
+                r.left = 0; r.right = cr;
+                GuiInvalidateRect(hlist, &r, 1);
+                continue;
+            }
+            for (k = 0; c[k].h; k++)    /* sonst nur geaenderte Zellen    */
+                if (!same(cs(&rw[i], k), cs(&ro[i], k))) {
+                    r.left = c[k].x; r.right = c[k].x + c[k].w;
+                    GuiInvalidateRect(hlist, &r, 1);
+                }
         }
+    }
     for (i = 0; i < nrow; i++) {        /* ohne Struct-Zuweisung          */
         BYTE *d = (BYTE *)&ro[i], *s = (BYTE *)&rw[i];
         for (k = 0; k < (short)sizeof(struct row); k++)
@@ -271,21 +284,65 @@ static void list_update(int all)
     norow = nrow;
 }
 
+/* Leistung: die Kurven jeden Takt (ohne Loeschen, graph fuellt selbst),
+   die Textzeilen darunter nur, wenn sich ein Wert geaendert hat */
+static short perf_gh(void)
+{
+    short gh = (ch_ - 30 - 22 - 96) / 2;
+    return gh < 50 ? 50 : gh;
+}
+static WORD uptime_min(void)          /* ohne 32-Bit-Division           */
+{
+    DWORD sec = up_ticks;
+    WORD min = 0;
+    while (sec >= 6000UL) { sec -= 6000UL; min++; }
+    return min;
+}
+static DWORD pf_sig = 0xFFFFFFFFUL;
+static void perf_update(int all)
+{
+    short gh = perf_gh();
+    DWORD sig = mi.free_kb32 + mi.swapped_kb + mi.box_kb
+                + ((DWORD)uptime_min() << 16) + ((WORD)nproc << 8) + (WORD)nthr;
+    RECT r;
+    r.left = 0; r.right = cw_;
+    r.top = 34; r.bottom = 40 + 2 * gh;
+    GuiInvalidateRect(hmain, &r, all);
+    if (all || sig != pf_sig) {
+        pf_sig = sig;
+        r.top = r.bottom; r.bottom = ch_ - 22;
+        GuiInvalidateRect(hmain, &r, 0);    /* draw_perf loescht selbst  */
+    }
+}
+
+/* Statuszeile: nur Felder, deren Wert sich geaendert hat */
+static BYTE st_v[3] = { 0xFF, 0xFF, 0xFF };
+static void status_update(int all)
+{
+    BYTE v[3];
+    short w = (cw_ - 8) / 3, i;
+    RECT r;
+    v[0] = (BYTE)nproc; v[1] = cpu_all; v[2] = mem_pct;
+    r.top = ch_ - 20; r.bottom = ch_;
+    for (i = 0; i < 3; i++)
+        if (all || v[i] != st_v[i]) {
+            st_v[i] = v[i];
+            r.left = 4 + i * w; r.right = 4 + (i + 1) * w;
+            GuiInvalidateRect(hmain, &r, 1);
+        }
+}
+
 static void refresh(int all)
 {
-    RECT r;
     sample();
     if (tab == 0)
         build_apps();
     else if (tab == 1)
         build_proc();
     list_update(all);
-    r.left = 0; r.right = cw_; r.top = ch_ - 20; r.bottom = ch_;
-    GuiInvalidateRect(hmain, &r, 1);    /* Statuszeile                    */
-    if (tab == 2) {
-        r.top = 30; r.bottom = ch_ - 22;
-        GuiInvalidateRect(hmain, &r, 0);
-    }
+    status_update(all);
+    if (tab == 2)
+        perf_update(all);
 }
 
 static void timer_set(void)
@@ -296,15 +353,29 @@ static void timer_set(void)
 }
 
 /* ---- Zeichnen --------------------------------------------------------- */
+/* Stifte und Pinsel einmal beim Start: jedes Anlegen/Auswaehlen mit
+   Rueckgabe wartet auf den Server (vorher rund 60 Wartestellen je Takt) */
+static HPEN   pn_dk, pn_grid, pn_line, pn_white, pn_black;
+static HBRUSH br_bar, br_ltgray, br_black;
+static void gdi_init(void)
+{
+    pn_dk = GuiCreatePen(PS_SOLID, 1, RGB(128, 128, 128));
+    pn_grid = GuiCreatePen(PS_SOLID, 1, RGB(0, 128, 0));
+    pn_line = GuiCreatePen(PS_SOLID, 1, RGB(0, 255, 0));
+    pn_white = GuiGetStockObject(WHITE_PEN);
+    pn_black = GuiGetStockObject(BLACK_PEN);
+    br_bar = GuiCreateSolidBrush(RGB(0, 255, 0));
+    br_ltgray = (HBRUSH)GuiGetStockObject(LTGRAY_BRUSH);
+    br_black = (HBRUSH)GuiGetStockObject(BLACK_BRUSH);
+}
+
 static void sunken(HDC dc, short l, short t, short r, short b)
 {
-    HPEN dk = GuiCreatePen(PS_SOLID, 1, RGB(128, 128, 128));
-    HPEN old = GuiSelectObject(dc, dk);
+    GuiSelectObjectB(dc, pn_dk);
     GuiMoveTo(dc, l, b - 1); GuiLineTo(dc, l, t); GuiLineTo(dc, r - 1, t);
-    GuiSelectObject(dc, GuiGetStockObject(WHITE_PEN));
+    GuiSelectObjectB(dc, pn_white);
     GuiMoveTo(dc, r - 1, t + 1); GuiLineTo(dc, r - 1, b - 1); GuiLineTo(dc, l, b - 1);
-    GuiSelectObject(dc, old);
-    GuiDeleteObject(dk);
+    GuiSelectObjectB(dc, pn_black);     /* Vorgabe der DC                 */
 }
 
 static const char *tabname[3] = { "Anwendungen", "Prozesse", "Leistung" };
@@ -313,6 +384,8 @@ static short tabx[4];
 static void tabs_layout(HDC dc)
 {
     short i, x = 6;
+    if (tabx[3])
+        return;                         /* Breiten aendern sich nicht     */
     for (i = 0; i < 3; i++) {
         tabx[i] = x;
         x += (short)GuiGetTextExtent(dc, tabname[i], slen(tabname[i])) + 16;
@@ -323,31 +396,27 @@ static void tabs_layout(HDC dc)
 static void draw_tabs(HDC dc)
 {
     short i;
-    HPEN dk = GuiCreatePen(PS_SOLID, 1, RGB(128, 128, 128));
-    HPEN old;
     tabs_layout(dc);
     GuiSetBkMode(dc, TRANSPARENT);
-    old = GuiSelectObject(dc, GuiGetStockObject(WHITE_PEN));
+    GuiSelectObjectB(dc, pn_white);
     GuiMoveTo(dc, 4, 26); GuiLineTo(dc, cw_ - 4, 26);       /* Kante der Karte */
     for (i = 0; i < 3; i++) {
         short l = tabx[i], r = tabx[i + 1] - 2, t = i == tab ? 4 : 7;
         if (i == tab) {
             RECT k;
             k.left = l; k.right = r + 1; k.top = 26; k.bottom = 27;
-            GuiFillRect(dc, &k, (HBRUSH)GuiGetStockObject(LTGRAY_BRUSH));
+            GuiFillRect(dc, &k, br_ltgray);
             l -= 2; r += 2;
         }
-        GuiSelectObject(dc, GuiGetStockObject(WHITE_PEN));
+        GuiSelectObjectB(dc, pn_white);
         GuiMoveTo(dc, l, 26); GuiLineTo(dc, l, t + 2); GuiLineTo(dc, l + 2, t);
         GuiLineTo(dc, r - 1, t);
-        GuiSelectObject(dc, dk);
+        GuiSelectObjectB(dc, pn_dk);
         GuiMoveTo(dc, r - 1, t + 1); GuiLineTo(dc, r - 1, 26);
-        GuiSelectObject(dc, GuiGetStockObject(BLACK_PEN));
+        GuiSelectObjectB(dc, pn_black);
         GuiMoveTo(dc, r, t + 2); GuiLineTo(dc, r, i == tab ? 27 : 26);
         GuiTextOut(dc, tabx[i] + 8, t + 3, tabname[i], -1);
     }
-    GuiSelectObject(dc, old);
-    GuiDeleteObject(dk);
 }
 
 static void draw_status(HDC dc)
@@ -370,35 +439,32 @@ static void graph(HDC dc, short l, short t, short r, short b, const BYTE *h, BYT
                   const char *title, const char *val)
 {
     RECT k;
-    HPEN grid = GuiCreatePen(PS_SOLID, 1, RGB(0, 128, 0));
-    HPEN line = GuiCreatePen(PS_SOLID, 1, RGB(0, 255, 0));
-    HBRUSH bar = GuiCreateSolidBrush(RGB(0, 255, 0));
-    HPEN old;
     short i, gl = l + 80, gh = b - t - 22, y;
     GuiSetBkMode(dc, TRANSPARENT);
     GuiTextOut(dc, l, t, title, -1);
     t += 18;
     k.left = l; k.top = t; k.right = l + 70; k.bottom = b;
-    GuiFillRect(dc, &k, (HBRUSH)GuiGetStockObject(BLACK_BRUSH));
+    GuiFillRect(dc, &k, br_black);
     k.left = gl; k.right = r;
-    GuiFillRect(dc, &k, (HBRUSH)GuiGetStockObject(BLACK_BRUSH));
+    GuiFillRect(dc, &k, br_black);
     /* Saeule */
     k.left = l + 20; k.right = l + 50; k.bottom = b - 20;
     k.top = k.bottom - (short)((WORD)v * (WORD)(gh - 4) / 100u);
     if (k.top < k.bottom)
-        GuiFillRect(dc, &k, bar);
+        GuiFillRect(dc, &k, br_bar);
     GuiSetTextColor(dc, RGB(0, 255, 0));
-    GuiTextOut(dc, l + 35 - (short)GuiGetTextExtent(dc, val, slen(val)) / 2, b - 18, val, -1);
+    k.left = l; k.right = l + 70; k.top = b - 18; k.bottom = b;
+    GuiDrawTextB(dc, val, -1, &k, DT_CENTER | DT_SINGLELINE | DT_NOPREFIX);
     GuiSetTextColor(dc, RGB(0, 0, 0));
     /* Gitter und Kurve */
-    old = GuiSelectObject(dc, grid);
+    GuiSelectObjectB(dc, pn_grid);
     for (y = t + 2; y < b; y += (b - t) / 5) {
         GuiMoveTo(dc, gl, y); GuiLineTo(dc, r, y);
     }
     for (i = gl + 2; i < r; i += 16) {
         GuiMoveTo(dc, i, t); GuiLineTo(dc, i, b);
     }
-    GuiSelectObject(dc, line);
+    GuiSelectObjectB(dc, pn_line);
     for (i = 0; i < NHIST; i++) {
         short x = gl + (short)((WORD)(r - gl - 2) * (WORD)i / (NHIST - 1)) + 1;
         short yy = b - 2 - (short)((WORD)h[i] * (WORD)(b - t - 4) / 100u);
@@ -407,25 +473,27 @@ static void graph(HDC dc, short l, short t, short r, short b, const BYTE *h, BYT
         else
             GuiMoveTo(dc, x, yy);
     }
-    GuiSelectObject(dc, old);
-    GuiDeleteObject(grid);
-    GuiDeleteObject(line);
-    GuiDeleteObject(bar);
+    GuiSelectObjectB(dc, pn_black);
 }
 
-static void draw_perf(HDC dc)
+static void draw_perf(HDC dc, short bot)
 {
     char s[64], v[16];
-    short l = 14, r = cw_ - 14, gh = (ch_ - 30 - 22 - 96) / 2, y;
-    DWORD sec;
+    short l = 14, r = cw_ - 14, gh = perf_gh(), y;
     WORD min;
-    if (gh < 50)
-        gh = 50;
     scopy(v, "", sizeof(v)); catnum(v, cpu_all); scat(v, " %", sizeof(v));
     graph(dc, l, 34, r, 34 + gh, hcpu, cpu_all, "CPU-Auslastung", v);
     scopy(v, "", sizeof(v)); catnum(v, mem_pct); scat(v, " %", sizeof(v));
     graph(dc, l, 40 + gh, r, 40 + 2 * gh, hmem, mem_pct, "Speicherauslastung", v);
     y = 48 + 2 * gh;
+    if (bot <= y)
+        return;                         /* Texte nicht ungueltig          */
+    {   /* ohne Loeschen ungueltig gemacht (sonst loeschte der vereinigte
+           Bereich auch die Kurven): Grund hier selbst                   */
+        RECT k;
+        k.left = 0; k.right = cw_; k.top = 40 + 2 * gh; k.bottom = ch_ - 22;
+        GuiFillRect(dc, &k, br_ltgray);
+    }
     GuiSetBkMode(dc, TRANSPARENT);
     scopy(s, "Physischer Speicher (KB): gesamt ", sizeof(s)); catnum(s, mi.total_kb32);
     scat(s, ", frei ", sizeof(s)); catnum(s, mi.free_kb32);
@@ -442,9 +510,7 @@ static void draw_perf(HDC dc)
         scat(s, "   DOS-Boxen: ", sizeof(s)); catnum(s, mi.box_kb); scat(s, " KB", sizeof(s));
     }
     GuiTextOut(dc, l, y + 36, s, -1);
-    sec = up_ticks;
-    min = 0;
-    while (sec >= 6000UL) { sec -= 6000UL; min++; }
+    min = uptime_min();
     scopy(s, "Laufzeit: ", sizeof(s));
     catnum(s, min / 60);
     scat(s, " Std. ", sizeof(s));
@@ -465,16 +531,18 @@ static void list_paint(HWND h)
     n = vis_rows();
     k = r;
     k.bottom = RH + 2;
-    GuiFillRect(dc, &k, (HBRUSH)GuiGetStockObject(LTGRAY_BRUSH));
+    GuiFillRect(dc, &k, br_ltgray);
     GuiSetBkMode(dc, TRANSPARENT);
-    for (j = 0; c[j].h; j++) {
+    for (j = 0; c[j].h && ps.rcPaint.top < RH + 2; j++) {
         k.left = c[j].x; k.right = c[j].x + c[j].w; k.top = 1; k.bottom = RH + 1;
-        GuiDrawText(dc, c[j].h, -1, &k, (c[j].right ? DT_RIGHT : DT_LEFT) | DT_SINGLELINE | DT_NOPREFIX);
+        GuiDrawTextB(dc, c[j].h, -1, &k, (c[j].right ? DT_RIGHT : DT_LEFT) | DT_SINGLELINE | DT_NOPREFIX);
         if (j)
             sunken(dc, c[j].x - 3, 0, c[j].x - 1, RH + 2);
     }
     for (i = top; i < nrow && i < top + n; i++) {
         short y = RH + 2 + (i - top) * RH;
+        if (y + RH <= ps.rcPaint.top || y >= ps.rcPaint.bottom)
+            continue;                   /* Zeile nicht ungueltig          */
         k.left = 0; k.right = r.right; k.top = y; k.bottom = y + RH;
         if (i == sel) {
             HBRUSH hb = GuiCreateSolidBrush(GuiGetSysColor(COLOR_HIGHLIGHT));
@@ -485,7 +553,9 @@ static void list_paint(HWND h)
             GuiSetTextColor(dc, RGB(0, 0, 0));
         for (j = 0; c[j].h; j++) {
             k.left = c[j].x; k.right = c[j].x + c[j].w;
-            GuiDrawText(dc, cs(&rw[i], j), -1, &k,
+            if (k.right <= ps.rcPaint.left || k.left >= ps.rcPaint.right)
+                continue;
+            GuiDrawTextB(dc, cs(&rw[i], j), -1, &k,
                         (c[j].right ? DT_RIGHT : DT_LEFT) | DT_SINGLELINE | DT_NOPREFIX);
         }
     }
@@ -778,10 +848,12 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
         break;
     case WM_PAINT:
         dc = GuiBeginPaint(h, &ps);
-        draw_tabs(dc);
-        if (tab == 2)
-            draw_perf(dc);
-        draw_status(dc);
+        if (ps.rcPaint.top < 30)        /* nur, was ungueltig ist         */
+            draw_tabs(dc);
+        if (tab == 2 && ps.rcPaint.top < ch_ - 22 && ps.rcPaint.bottom > 30)
+            draw_perf(dc, ps.rcPaint.bottom);
+        if (ps.rcPaint.bottom > ch_ - 22)
+            draw_status(dc);
         GuiEndPaint(h, &ps);
         return 0;
     case WM_DESTROY:
@@ -965,6 +1037,7 @@ void main(void)
         DosExit(0);
     }
     sample();
+    gdi_init();
     GuiRegisterClass("TaskMgr", mainproc, 0, GuiGetStockObject(LTGRAY_BRUSH), 0, 0);
     GuiRegisterClass("TmList", listproc, 0, GuiGetStockObject(WHITE_BRUSH), 0, 0);
     hmain = GuiCreateWindow(WS_EX_TOPMOST, "TaskMgr", "Task-Manager", WS_OVERLAPPEDWINDOW,
