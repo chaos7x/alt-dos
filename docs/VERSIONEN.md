@@ -4,6 +4,17 @@
 Aus CLAUDE.md hierher verschoben (08.12.2026, Wunsch des Nutzers: CLAUDE.md
 nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
 
+AT-DOS 6.5.1 (Entscheidung des Nutzers, 09.12.2026): Zweig `6.5.1` = 6.5
+plus Korrektur von `kernel/pnp.c` (auf `main` 7277235): ein `switch` im
+Startcode wurde eine Sprungtabelle, deren Offsets Watcom relativ zu ITEXT
+statt zur Gruppe CGROUPI setzt (PTEXT liegt seit 6.3 davor) – jede
+ISA-PnP-Karte führte beim Kaltstart zur Kernel-Panik
+(`docs/INIT-SEGMENT.md`). Titel/VER/Bootsektoren „6.5.1“ (Titelzeile
+zwei Zeichen weiter), `FAPI_VERSION` bleibt 0632h wie bei 5.3.1. Ein
+Push auf `6.5.1` baut das Release `v6.5.1` (neueste), `v6.5` baut
+seitdem mit `--latest=false`. Geprüft in 86Box (386DX/40, 3C509B im
+PnP-Betrieb): Kaltstart ohne Panik.
+
 AT-DOS 6.5 zur Prüfung (Entscheidung des Nutzers, 01.12.2026: „Mach erst
 einmal die 6.5 zum Test fertig“): Titel/VER „AT-DOS 6.5“, `FAPI_VERSION`
 0632h (VER zeigt „6.50“), Bootsektoren „6.5“. Ein Push auf `6.5` baut per

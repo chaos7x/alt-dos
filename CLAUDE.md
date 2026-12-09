@@ -35,7 +35,9 @@ temp Verbesserung noch rein und gib dann die 6.5 frei“): Zweig `6.5` =
 Stand der Freigabe mit der Oberfläche, ein Push dorthin baut per CI das
 Release `v6.5` (als neuestes markiert, löscht `test-6.5`); `v6.4` baut
 seitdem mit `--latest=false`. Fehlerbehebungen für 6.5 auf `6.5` und
-`main` (bei Bedarf 6.5.1). Auf `main` der Umbau der Zeichenschicht für
+`main` (bei Bedarf 6.5.1). **6.5.1** (09.12.2026, Zweig `6.5.1`, Release
+`v6.5.1`, jetzt neueste; `v6.5` mit `--latest=false`) = 6.5 mit der
+ISA-PnP-Korrektur, `docs/VERSIONEN.md`. Auf `main` der Umbau der Zeichenschicht für
 6.6: Stufe 1 erledigt (03.12.2026, `docs/GUI-NATIV.md` „Direkt in den
 Bildspeicher“: `VioDirect`, Ports vorn, Warten hinten, GUI ohne
 Schattenbild, schnelle Wege für Rechtecke/Zeichen; QEMU pixelgleich,
