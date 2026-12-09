@@ -19,7 +19,7 @@ segment STACK  stack  class=STACK align=16 use16
 group DGROUP BEGDATA _DATA _BSS STACK
 segment GCRT_TEXT public class=CODE align=1 use16
 
-extern gui_main_, dos_int_, np_load_
+extern gui_main_, dos_int_, np_load_, gui_xcpt_
 
 segment BEGDATA
         dw      0
@@ -127,6 +127,19 @@ _np_entry:
         pop     bp
         add     sp, 2
         iret
+
+; xcpt_entry: Ausnahme in der GUI oder einem Win16-Programm (FAPI_SEGCTL
+; SEG_XCPTHND): eigener Stapel, SS:SP -> struct fapi_xcpt_info. gui_xcpt
+; kehrt nicht zurueck (Task beendet -> Hauptschleife, sonst Ende der GUI)
+global _xcpt_entry
+_xcpt_entry:
+        mov     ax, DGROUP
+        mov     ds, ax
+        mov     es, ax
+        mov     ax, sp
+        mov     dx, ss
+        call    far gui_xcpt_           ; (struct fapi_xcpt_info __far *)
+.h:     jmp     .h
 
 global _int_entry
 _int_entry:

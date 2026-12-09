@@ -639,6 +639,15 @@ int gdi_move(short x0, short y0, short x1, short y1, short dx, short dy)
     return 1;
 }
 
+/* nach einer Ausnahme mitten im Zeichnen (krnl.c gui_xcpt): nicht mehr
+   busy, Register beim naechsten Zugriff neu */
+void gdi_xreset(void)
+{
+    gd.busy = 0;
+    vdef = 0;
+    cpl = -1;
+}
+
 void gdi_cursor(short x, short y)
 {
     cnx = x;

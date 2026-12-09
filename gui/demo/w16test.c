@@ -774,6 +774,23 @@ static void t_exec(void)
     NotifyUnRegister(0);
 }
 
+/* Schutzverletzung in einem anderen Programm (6.6): die Kind-Instanz
+   greift ueber einen Kernelselektor zu (GDT 10h, DPL 0: #GP beim Laden -
+   QEMU prueft Zugriffe ueber den Nullselektor nicht), die GUI beendet nur sie, zeigt die
+   Meldung "Anwendungsfehler" (Test: Eingabe) - diese Instanz laeuft
+   weiter und sieht NFY_EXITTASK mit Code FFh */
+static void t_fault(void)
+{
+    WORD r;
+    nf_exit = nf_code = 0;
+    NotifyRegister(0, (FARPROC)nfycb, 0);
+    r = WinExec("W16TEST.EXE /F", SW_SHOWNORMAL);
+    res(r > 32, "WinExec (Programm mit Schutzverletzung)");
+    res(nf_exit == 1 && nf_code == 0xFF, "Schutzverletzung: nur das Programm beendet");
+    NotifyUnRegister(0);
+}
+static void gp_now(volatile int FAR *p) { *p = 1; }
+
 /* Drucken: Standarddrucker ueber PrintDlg, eine Seite in eine Datei */
 BOOL FAR PASCAL __export __loadds prabort(HDC h, int code)
 {
@@ -832,6 +849,10 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     (void)hp;
     if (cmd[0] == '/' && cmd[1] == 'X')
         return 7;
+    if (cmd[0] == '/' && cmd[1] == 'F') {
+        gp_now((volatile int FAR *)MAKELP(0x10, 0));   /* #GP       */
+        return 9;
+    }
     lf = _lcreat("W16TEST.TXT", 0);
     t_kernel();
     t_meta();
@@ -841,6 +862,7 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     t_stack();
     t_dib();
     t_exec();
+    t_fault();
     t_print();
     wc.style = CS_HREDRAW | CS_VREDRAW;
     wc.lpfnWndProc = WndProc;

@@ -2706,6 +2706,44 @@ Geprüft in QEMU (8 MB): Excel 5 Strg+O zeigt den Öffnen-Dialog,
 Verzeichniswechsel, siebenmal öffnen/abbrechen, VBALISTE.XLS geöffnet;
 Word 6 Strg+O unverändert; W16TEST 96 OK, 0 FEHLER.
 
+## Schutzverletzung beendet nur das Programm (09.12.2026, 6.6)
+
+Entscheidung des Nutzers (09.12.2026): statt Win16 gleich in einen eigenen
+Prozess zu legen (`docs/GUI-NATIV.md` „Vorgemerkt für 6.6“, Wochen Arbeit,
+alle USER/GDI-Exporte mit Zeigerumsetzung über IPC) erst der Absturzschutz
+wie in Windows 3.1. Vorher beendete eine Ausnahme in einem Win16-Programm
+(oder in GUI-Code, den es mit einem falschen Zeiger aufrief) die ganze
+Oberfläche.
+
+- **Kernel** (neload.c): FAPI_SEGCTL `SEG_XCPTHND` (12), DS:DX = `struct
+  fapi_xcpt_reg` (Handler CS:IP, eigener Stapel SS:SP), Ablage im
+  Taskbereich (`TXCPT`, TD_CS+40). Ausnahmen aus Ring 3 laufen über
+  `dpmi_trap` -> `ne_r3int`; was bisher mit 1 (beenden) zurückkam, geht an
+  `ne_r3x`: bei #PF zuerst `swap_pf` (sonst fing der Handler jedes
+  Einlagern ab – erster Versuch: GUI beim Start „Ausnahme 14“), dann auf
+  den Stapel des Handlers `struct fapi_xcpt_info` (Vektor, Fehlercode,
+  CS:IP, FLAGS, SS:SP, DS, ES, Thread, CR2) und dorthin springen. Danach
+  ist der Handler aus – er setzt ihn neu. `ne_hreset` (Fernaufruf aus
+  `task_end`, statt der zwei Zuweisungen im vollen `_TEXT`) räumt alle
+  drei Handler des Platzes ab, der Taskbereich wird nicht genullt.
+- **GUI**: `xcpt_entry` (gcrt.asm) auf eigenem 4-KB-Stapel ruft
+  `gui_xcpt` (krnl.c): läuft eine Win16-Task bzw. der Vertreter eines
+  FX-Kunden (`cur_task >= 0`) im Hauptthread, wird nur sie beendet
+  (`task_exit(t, 0xFF)`, NFY_EXITTASK mit FFh), `gdi_xreset` (nicht mehr
+  busy, Register neu), Handler neu gesetzt; die Hauptschleife räumt auf
+  und zeigt „Anwendungsfehler“ (MessageBox mit Symbol, systemmodal wie
+  bei Windows 3.1). Ausnahmen in der Hauptschleife selbst oder im
+  Tonthread beenden die GUI wie bisher, Text ins GUI.LOG und auf den
+  Bildschirm.
+- Nebenbei: der Umbruch der MessageBox rechnete ohne den Platz des
+  Symbols – lange Zeilen ragten rechts aus der Box.
+
+Geprüft: W16TEST startet sich mit `/F` (lädt den Kernelselektor 10h in
+ES – QEMU prüft Zugriffe über den Nullselektor nicht, ein Schreiben nach
+0000:0000 lief dort durch), Meldung erscheint, nach Eingabe läuft W16TEST
+weiter und sieht NFY_EXITTASK mit FFh – QEMU und 86Box asus386
+(ET4000/W32i) je 108 OK, 0 Fehler, Meldung im Bild geprüft.
+
 ## Verlauf aus CLAUDE.md
 
 Aus CLAUDE.md hierher verschoben (08.12.2026, Wunsch des Nutzers: CLAUDE.md

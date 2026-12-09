@@ -1851,6 +1851,51 @@ static void dos_int1(void FAR *rv)
     }
 }
 
+/* ---- Schutzverletzung (6.6, wie Windows 3.1) ----------------------
+   Eine Ausnahme in einem Win16-Programm (oder in GUI-Code, den es
+   gerade aufgerufen hat) beendete frueher die ganze Oberflaeche. Jetzt
+   meldet der Kernel sie an xcpt_entry (FAPI_SEGCTL SEG_XCPTHND, eigener
+   Stapel): die Task des Programms bzw. der Vertreter eines FX-Kunden wird
+   beendet, die Hauptschleife zeigt die Meldung. Ausnahmen in der
+   Hauptschleife selbst oder in einem anderen Thread (Ton) beenden die
+   GUI wie bisher, mit Eintrag im GUI.LOG. */
+#define XC_STK 4096
+static struct fapi_xcpt_reg xc_reg;
+char __far xc_msg[200];
+static const char __far xc_fmt[] =
+    "%s hat eine Schutzverletzung verursacht (Ausnahme %d bei %04X:%04X, "
+    "Fehlercode %04X) und wurde beendet.";
+static const char __far xc_fmtg[] =
+    "GUI: Ausnahme %d bei %04X:%04X (Fehlercode %04X, Task %d, Thread %d)";
+static const char __far xc_log[] = "Schutzverletzung, Task ";
+static const char __far xc_gui[] = "Oberfl\xE4" "che";
+void gdi_xreset(void);
+short APIC _wsprintf(LPSTR out, LPCSTR fmt, ...);
+static void xc_arm(void)
+{
+    fapi_call(FAPI_SEGCTL, SEG_XCPTHND, 1, (WORD)(void *)&xc_reg);
+}
+void FAR gui_xcpt(struct fapi_xcpt_info FAR *i)
+{
+    int t = cur_task;
+    gdi_xreset();
+    if (i->thread || t < 0 || !wt[t].used || wt[t].state == WT_DEAD) {
+        _wsprintf(xc_msg, xc_fmtg, i->vec, i->cs, i->ip, i->err, t, i->thread);
+        glogs("", xc_msg);
+        gdi_done();
+        fstrncpy(fbuf, xc_msg, sizeof(fbuf));
+        puts(fbuf);
+        puts("\r\n");
+        DosExit(255);
+    }
+    glogfn(xc_log, t);
+    _wsprintf(xc_msg, xc_fmt, px_is(t) ? (LPCSTR)xc_gui : (LPCSTR)wt[t].name,
+              i->vec, i->cs, i->ip, i->err);
+    glogs("", xc_msg);
+    xc_arm();                               /* fuer die naechste          */
+    task_exit(t, 0xFF);                     /* -> Hauptschleife            */
+}
+
 WORD q_sel;
 void krnl_init(void)
 {
@@ -1859,6 +1904,12 @@ void krnl_init(void)
               OFFOF((void FAR *)int_entry));
     fapi_call(FAPI_SEGCTL, SEG_NPHND, SELOF((void FAR *)np_entry),
               OFFOF((void FAR *)np_entry));
+    xc_reg.ss = seg_new(XC_STK);
+    xc_reg.sp = XC_STK;
+    xc_reg.cs = SELOF((void FAR *)xcpt_entry);
+    xc_reg.ip = OFFOF((void FAR *)xcpt_entry);
+    if (xc_reg.ss)
+        xc_arm();
 }
 
 /* ---- Stufe 1 fuer die osFree-Programme (25.11.2026) ---- */

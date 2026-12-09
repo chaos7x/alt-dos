@@ -59,6 +59,8 @@ void __cdecl tsw(WORD FAR *save, WORD ss, WORD sp);
 void __cdecl tstart(void);
 void __cdecl int_entry(void);
 void __cdecl np_entry(void);             /* #NP: Laden bei Bedarf */
+void __cdecl xcpt_entry(void);           /* Ausnahme (SEG_XCPTHND) */
+extern char __far xc_msg[200];          /* Schutzverletzung: Meldung steht an */
 void __cdecl w16_stub(void);
 long __cdecl call16(void FAR *fn, WORD ds, WORD nw, WORD NP *w);
 long  call16f(void FAR *fn, WORD ds, WORD nw, const WORD FAR *w);   /* gsrv.c */

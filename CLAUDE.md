@@ -536,8 +536,9 @@ Was erledigt ist, steht mit Prüfung in den Dokumenten unter `docs/`
 
 - **6.6 auf `main`**: Zeichenschicht Stufe 2 erledigt (Menüs,
   Verschieben, ScrollWindow/ScrollDC/BitBlt vom Bildschirm über die
-  Latches, 09.12.2026, `docs/GUI-NATIV.md`); offen Win16 als eigener Prozess,
-  GUI.EXE nur Server (`docs/GUI-NATIV.md` „Vorgemerkt für 6.6“);
+  Latches, 09.12.2026, `docs/GUI-NATIV.md`); Win16 als eigener Prozess
+  zurückgestellt (Nutzer, 09.12.2026), stattdessen Absturzschutz wie
+  Windows 3.1 (`SEG_XCPTHND`, `docs/GUI-WIN16.md`);
   Rechenkerne der Programme mit 32-Bit-Code unter `CPU386` (Programme
   sind seit 08.12.2026 386-Code, Regel oben).
 - **GUI/Win16 offen**: PowerPoint „Unzureichende Systemressourcen“ bei leerer

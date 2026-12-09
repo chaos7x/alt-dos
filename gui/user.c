@@ -4374,9 +4374,9 @@ static const char *mbt[] = { "OK", "Abbrechen", "Abbruch", "&Wiederholen", "&Ign
    den Bildschirm passt (Write meldet einen Satz ueber 90 Zeichen) */
 #define MB_TXTN 1024
 static WORD mb_sel;                     /* Puffer, eigenes Segment (DGROUP voll) */
-static LPCSTR mb_wrap(LPCSTR t)
+static LPCSTR mb_wrap(LPCSTR t, WORD icon)    /* icon: Platz fuers Symbol */
 {
-    WORD i = 0, col = 0, sp = 0xFFFF, lim = (SCR_W - 60) / FONT_W;
+    WORD i = 0, col = 0, sp = 0xFFFF, lim = (SCR_W - 60 - icon) / FONT_W;
     char FAR *o;
     if (!t)
         return "";
@@ -4428,7 +4428,7 @@ short API MessageBox(HWND owner, LPCSTR text, LPCSTR cap, WORD type)
     case 5: ids[0] = 4; ids[1] = 2; nb = 2; break;
     default: ids[0] = 1; nb = 1; break;
     }
-    text = mb_wrap(text);
+    text = mb_wrap(text, type & 0x70 ? 48 : 0);
     for (p = text; ; p++) {
         if (!*p || *p == '\n') {
             if (n > wmax) wmax = n;

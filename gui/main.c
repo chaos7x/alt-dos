@@ -358,6 +358,14 @@ void gui_main(void)
         srv_poll();
         user_input();
         user_paint_pending();
+        if (xc_msg[0]) {                        /* Schutzverletzung: Task */
+            static const char __far cap[] = "Anwendungsfehler";
+            for (t = 0; t < NWT; t++)           /* erst aufraeumen        */
+                if (wt[t].used && wt[t].state == WT_DEAD)
+                    task_reap(t);
+            MessageBox(0, xc_msg, cap, 0x10);   /* MB_ICONSTOP            */
+            xc_msg[0] = 0;
+        }
         any = 0;
         for (t = 0; t < NWT; t++) {
             if (!wt[t].used)

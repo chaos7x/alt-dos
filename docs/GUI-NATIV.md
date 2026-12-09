@@ -339,6 +339,15 @@ prozeduren aller Win16-Programme laufen dann über die Grenze (Tempo auf dem
 Adressraum), Ton (MMSYSTEM) und Ressourcen. Ein Win16-Prozess je Programm
 wäre möglich, kostet aber je Prozess die Kopien von KERNEL/USER/GDI-Daten.
 
+Stand 09.12.2026 (Entscheidung des Nutzers): zurückgestellt. Der Gewinn –
+ein abstürzendes Win16-Programm nimmt die Oberfläche nicht mehr mit – kommt
+zuerst über den Absturzschutz wie in Windows 3.1 (`docs/GUI-WIN16.md`
+„Schutzverletzung beendet nur das Programm“). Für die Trennung selbst
+wären zu bauen: Stummel aller USER/GDI-Exporte in WIN16.EXE mit
+Zeigerumsetzung je Funktion (heute nimmt `px_exec` nur Zeiger ins
+gemeinsame Segment), Nachrichten mit Zeigern in beide Richtungen,
+Fensterprozeduren über die Prozessgrenze.
+
 ## DOS-Box aus „Programme“ (02.12.2026)
 
 Vom Nutzer gemeldet: der Eintrag „DOS-Box“ (COMMAND.COM) wurde nicht
