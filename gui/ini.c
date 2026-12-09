@@ -248,8 +248,8 @@ static const char __far v_ports[] = "WIN.INI\0ports\0LPT1:\0\0LPT2:\0\0LPT3:\0\0
 static const char __far v_snd[] = "WIN.INI\0sounds\0SystemDefault\0ding.wav,Standard\0SystemExclamation\0chord.wav,Hinweis\0SystemStart\0tada.wav,Windows-Start\0SystemExit\0chimes.wav,Windows beenden\0SystemHand\0chord.wav,Kritischer Abbruch\0SystemQuestion\0chord.wav,Frage\0SystemAsterisk\0chord.wav,Sternchen\0\0";
 /* Drucker: die eingebauten (print.c), "AT-DOS Laserdrucker" als Standard */
 static const char __far v_dev[] = "WIN.INI\0windows\0device\0AT-DOS Laserdrucker,ATPCL,LPT1:\0\0";
-static const char __far v_devs[] = "WIN.INI\0devices\0AT-DOS Laserdrucker\0ATPCL,LPT1:\0AT-DOS Farbdrucker\0ATPCL,LPT1:\0\0";
-static const char __far v_pports[] = "WIN.INI\0PrinterPorts\0AT-DOS Laserdrucker\0ATPCL,LPT1:,15,45\0AT-DOS Farbdrucker\0ATPCL,LPT1:,15,45\0\0";
+static const char __far v_devs[] = "WIN.INI\0devices\0AT-DOS Laserdrucker\0ATPCL,LPT1:\0AT-DOS Farbdrucker\0ATPCL,LPT1:\0AT-DOS PostScript-Drucker\0ATPCL,LPT1:\0\0";
+static const char __far v_pports[] = "WIN.INI\0PrinterPorts\0AT-DOS Laserdrucker\0ATPCL,LPT1:,15,45\0AT-DOS Farbdrucker\0ATPCL,LPT1:,15,45\0AT-DOS PostScript-Drucker\0ATPCL,LPT1:,15,45\0\0";
 static const char __far *const __far v_tab[] = { v_mci, v_ext, v_intl, v_kbd, v_boot, v_bdesc, v_ports, v_snd,
                                                 v_dev, v_devs, v_pports };
 static int fseq(const char __far *a, const char FAR *b)

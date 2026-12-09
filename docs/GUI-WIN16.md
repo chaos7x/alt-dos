@@ -2603,6 +2603,49 @@ Querformat → DEVNAMES „AT-DOS Laserdrucker an LPT1:“, Orientation=2 in
 PD_RETURNDEFAULT wie `[windows] device=`). Reine Programmlogik, ohne
 86Box.
 
+### Stufe 3a: PostScript-Drucker (09.12.2026, 6.6)
+
+Plan des Nutzers (09.12.2026, 90er-Liste): PostScript und Druck-Manager.
+Drittes Gerät „AT-DOS PostScript-Drucker“ am Treiber ATPCL (`devn[2]`,
+`DEV_PS` in print.c). Gezeichnet wird in dieselbe Seitenbitmap wie beim
+Laser- bzw. Farbdrucker; nur die Ausgabe ist PostScript:
+
+- Auftrag nach DSC 3.0 (`%!PS-Adobe-3.0`, `%%Title` aus DOCINFO,
+  `%%Pages: (atend)`, `%%BoundingBox`, Language Level 2, Clean7Bit),
+  im Setup `setpagedevice` mit PageSize und NumCopies (in `stopped`,
+  falls der Drucker es ablehnt). An LPT/COM folgt wie bei PSCRIPT.DRV
+  ein Strg+D, in Dateien nicht.
+- Je Seite ein Koordinatensystem wie PSCRIPT.DRV: Gerätepunkte, Ursprung
+  oben links im bedruckbaren Bereich, y nach unten (quer: `[0 1 1 0 0 0]
+  concat`, Seite um 90° gedreht auf hochkantem Papier).
+- Einfarbig: `imagemask` (malt nur die schwarzen Punkte), farbig:
+  DeviceRGB mit 1 Bit je Kanal aus den C/M/Y-Ebenen von `gdi_rowcmy`
+  (Tabelle `spr`, 8 Punkte -> 3 Byte). Daten: RunLengthDecode (ist
+  PackBits, `packbits` wird mitbenutzt) unter ASCII85Decode.
+- Farbe nur beim PostScript-Drucker wählbar: WIN.INI `Color=1` im
+  Abschnitt `[AT-DOS PostScript-Drucker,LPT1]` oder DEVMODE dmColor = 2;
+  Vorgabe einfarbig, 300 dpi.
+- Escape: GETTECHNOLOGY „PostScript“, QUERYESCSUPPORT meldet zusätzlich
+  EPSPRINTING, POSTSCRIPT_DATA, POSTSCRIPT_IGNORE und
+  POSTSCRIPT_PASSTHROUGH (4115). PASSTHROUGH/POSTSCRIPT_DATA/
+  POSTSCRIPT_PASSTHROUGH schreiben roh in die laufende Seite (vor dem
+  Rasterbild – weil `imagemask` Weiß nicht malt, bleibt das sichtbar).
+  Text bleibt gerastert; echte PostScript-Schriften wären eine eigene
+  Stufe.
+- WIN.INI-Vorgaben (`[devices]`, `[PrinterPorts]`) und die Seite
+  „Drucker“ der Systemsteuerung nennen den dritten Drucker. Eine
+  vorhandene WIN.INI behält ihre Liste; CONTROL → Drucker → OK trägt ihn
+  nach.
+- Platz: NSLOOKUP von Diskette 3 auf Diskette 4 (GUI.EXE wuchs,
+  REGSRV passte nicht mehr).
+
+Geprüft in QEMU (16 MB): W16TEST 139 OK (neu: PostScript einfarbig mit
+GETTECHNOLOGY, QUERYESCSUPPORT, PASSTHROUGH eines Kreises, zwei Seiten;
+farbig und quer), W16TESTP.PS/W16TESTQ.PS mit Ghostscript 10.02 ohne
+Fehler gerendert: Rechteck, Ellipse, Graustufen gerastert, Kreis aus dem
+PASSTHROUGH an der richtigen Stelle, sechs Farben, Querformat gedreht,
+Seite 2 mit Text. Reine Programmlogik (Datei), daher ohne 86Box.
+
 ### Access-Rest (08.12.2026, nach dem Drucken)
 
 - Rasterschriften (MS Sans Serif, Helv, Small Fonts, MS Serif, Tms Rmn,

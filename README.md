@@ -590,7 +590,10 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   zweiter Drucker „AT-DOS Farbdrucker“ (6.6): PCL 5c (HP Color LaserJet/
   DeskJet) in drei Ebenen Cyan/Magenta/Gelb, gerastert, Wahl über den
   Gerätenamen und die Druckereinrichtung; Druckerwahl je Auftrag in der
-  Druckereinrichtung, Anschluss je Drucker
+  Druckereinrichtung, Anschluss je Drucker; dritter Drucker „AT-DOS
+  PostScript-Drucker“ (6.6): PostScript Level 2 (DSC 3.0) als Rasterbild,
+  einfarbig oder farbig (`Color=1`, dmColor), PASSTHROUGH/
+  POSTSCRIPT_PASSTHROUGH/EPSPRINTING wie PSCRIPT.DRV
 - Win16: WinG 1.0 als eingebautes Modul WING (WinGCreateDC/-Bitmap/-BitBlt/
   -StretchBlt, Farbtabellen, Halbtonpalette in der Anordnung von WinG) auf
   DIB-Abschnitten, auch über 64 KB; dazu INT 31h (DPMI-Selektoren) für

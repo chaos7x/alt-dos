@@ -6,7 +6,7 @@
  * Metadateien (aufzeichnen + abspielen), Pfade, Boegen, DrawEdge/
  * DrawFrameControl, FloodFill, DDEML, TOOLHELP, WINSOCK und das Drucken
  * (Standarddrucker, Seite nach W16TEST.PRN; Farbdrucker nach
- * W16TESTC.PRN); schreibt
+ * W16TESTC.PRN; PostScript nach W16TESTP.PS, farbig W16TESTQ.PS); schreibt
  * W16TEST.TXT ins aktuelle Verzeichnis (Zeilen "OK ..."/"FEHLER ...")
  * und zeigt die Zeichnungen im Fenster. Ohne Laufzeitbibliothek wie
  * HALLOW (w16crt.asm, Importe aus gui/ordinals.txt).
@@ -1068,6 +1068,85 @@ static void t_printc(void)
         _lclose(fh);
 }
 
+#ifndef POSTSCRIPT_PASSTHROUGH
+#define POSTSCRIPT_PASSTHROUGH 4115
+#endif
+/* Druck Stufe 3: PostScript-Drucker (einfarbig und farbig) */
+static void t_printps1(int color)
+{
+    static BYTE dm[68];
+    static char buf[96];
+    static const char __far ps[] =
+        "gsave 0 setgray 4 setlinewidth newpath 1500 500 200 0 360 arc stroke grestore\n";
+    DOCINFO di;
+    HBRUSH b;
+    HDC h;
+    HFILE fh;
+    RECT r;
+    int dpi, x, n;
+    const char *nm = color ? "W16TESTQ.PS" : "W16TESTP.PS";
+    if (ExtDeviceMode(0, 0, dm, "AT-DOS PostScript-Drucker", "FILE:", 0, 0, 2) != IDOK) {
+        res(0, "PostScript: ExtDeviceMode");
+        return;
+    }
+    *(DWORD FAR *)(dm + 40) |= 0x800;           /* dmColor               */
+    *(short FAR *)(dm + 60) = color ? 2 : 1;
+    if (color) {                        /* farbig zugleich quer   */
+        *(DWORD FAR *)(dm + 40) |= 1;
+        *(short FAR *)(dm + 44) = 2;
+    }
+    h = CreateDC("ATPCL", "AT-DOS PostScript-Drucker", "FILE:", dm);
+    res(h && GetDeviceCaps(h, NUMCOLORS) == (color ? 8 : 2),
+        color ? "PostScript farbig: CreateDC, 8 Farben" : "PostScript: CreateDC, 2 Farben");
+    if (!h)
+        return;
+    if (!color) {
+        x = POSTSCRIPT_PASSTHROUGH;
+        n = Escape(h, QUERYESCSUPPORT, 2, (LPSTR)&x, 0);
+        buf[0] = 0;
+        Escape(h, GETTECHNOLOGY, 0, 0, buf);
+        res(n == 1 && lstrcmp(buf, "PostScript") == 0,
+            "PostScript: GETTECHNOLOGY, POSTSCRIPT_PASSTHROUGH");
+    }
+    dpi = GetDeviceCaps(h, LOGPIXELSY);
+    di.cbSize = sizeof(di);
+    di.lpszDocName = color ? "W16TEST PostScript farbig" : "W16TEST PostScript";
+    di.lpszOutput = nm;
+    res(StartDoc(h, &di) > 0 && StartPage(h) > 0, "PostScript: StartDoc/StartPage");
+    if (!color) {                       /* Kreis um (1500,500) Geraetepunkte */
+        *(WORD FAR *)buf = sizeof(ps) - 1;
+        lstrcpy(buf + 2, ps);
+        res(Escape(h, PASSTHROUGH, 0, buf, 0) > 0, "PostScript: PASSTHROUGH");
+    }
+    for (x = 0; x < 6; x++) {
+        static const DWORD __far col[6] = { RGB(255, 0, 0), RGB(0, 255, 0), RGB(0, 0, 255),
+                                            RGB(0, 255, 255), RGB(255, 0, 255), RGB(255, 255, 0) };
+        b = CreateSolidBrush(col[x]);
+        r.left = dpi / 2 + x * dpi; r.top = dpi * 2; r.right = r.left + dpi * 3 / 4; r.bottom = dpi * 3;
+        FillRect(h, &r, b);
+        DeleteObject(b);
+    }
+    Rectangle(h, dpi / 2, dpi / 2, dpi * 3, dpi * 3 / 2);
+    Ellipse(h, dpi * 3, dpi / 2, dpi * 4, dpi * 3 / 2);
+    TextOut(h, dpi / 2, dpi * 4, "AT-DOS PostScript-Drucker", 25);
+    res(EndPage(h) > 0, "PostScript: EndPage Seite 1");
+    StartPage(h);                       /* Seite 2: nur Text     */
+    TextOut(h, dpi / 2, dpi / 2, "Seite 2", 7);
+    res(EndPage(h) > 0 && EndDoc(h) > 0, "PostScript: EndPage/EndDoc");
+    DeleteDC(h);
+    fh = _lopen(nm, 0);
+    n = fh != HFILE_ERROR ? _lread(fh, buf, 11) : 0;
+    if (fh != HFILE_ERROR)
+        _lclose(fh);
+    res(n == 11 && buf[0] == '%' && buf[1] == '!' && buf[2] == 'P' && buf[3] == 'S',
+        color ? "PostScript farbig: Datei geschrieben" : "PostScript: Datei geschrieben");
+}
+static void t_printps(void)
+{
+    t_printps1(0);
+    t_printps1(1);
+}
+
 int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
 {
     WNDCLASS wc;
@@ -1114,6 +1193,7 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     t_fault();
     t_print();
     t_printc();
+    t_printps();
     wc.style = CS_HREDRAW | CS_VREDRAW;
     wc.lpfnWndProc = WndProc;
     wc.cbClsExtra = wc.cbWndExtra = 0;

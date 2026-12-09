@@ -560,7 +560,8 @@ Was erledigt ist, steht mit Prüfung in den Dokumenten unter `docs/`
   `docs/KERNEL.md`, ohne messbaren Gewinn – weitere 486-Wege nur gemessen).
 - **GUI/Win16 offen**: PowerPoint „Unzureichende Systemressourcen“ bei leerer
   Präsentation (Ausgeschlossenes in `docs/GUI-WIN16.md`); Drucken Stufe 2
-  erledigt (Graustufen, Farbdrucker, Druckerwahl, 09.12.2026) –
+  erledigt (Graustufen, Farbdrucker, Druckerwahl, 09.12.2026), Stufe 3a
+  PostScript-Drucker erledigt, 3b Spooler und Druck-Manager in Arbeit –
   `docs/GUI-WIN16.md`.
 - **Registry**: weitere Einzeldateien umstellen – `docs/REGISTRY.md`.
 - **Box**: KRNL386 in 86Box, Leerlauf 1689h, DEFRAG/FASTOPEN

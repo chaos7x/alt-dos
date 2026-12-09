@@ -1147,8 +1147,9 @@ static void a_anz(void)
 /* ---- Drucker ----------------------------------------------------------- */
 /* wie "Drucker" der Systemsteuerung von Windows 3.1, fuer die eingebauten
    Drucker der GUI: Standarddrucker und Anschluss je Drucker */
-#define NPRN 2
-static const char *const prn_name[NPRN] = { "AT-DOS Laserdrucker", "AT-DOS Farbdrucker" };
+#define NPRN 3
+static const char *const prn_name[NPRN] = { "AT-DOS Laserdrucker", "AT-DOS Farbdrucker",
+                                            "AT-DOS PostScript-Drucker" };
 #define NPORT 6
 static const char *const prn_ports[NPORT] = { "LPT1:", "LPT2:", "LPT3:", "COM1:", "COM2:", "FILE:" };
 static char pr_port[NPRN][8];
