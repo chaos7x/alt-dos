@@ -280,6 +280,40 @@ MEM, CHKDSK. Bemerkt (alt wie neu): IPCTEST aus einem anderen Verzeichnis
 als `\DEMO` meldet „zweites Programm schreibt: FEHLER“ – der Test startet
 sich selbst ohne Pfad.
 
+## Rechenkerne mit 32-Bit-Registern (6.6, 09.12.2026)
+
+Nächster Schritt nach „Programme als 386-Code“: die heißen Schleifen der
+Kryptographie in Assembler mit 32-Bit-Registern (`apps/crypt386.asm`,
+NASM `cpu 386`, Watcom-Registerkonvention, alle Register außer AX
+erhalten). Watcom `-3` erzeugt selbst keinen 32-Bit-Code, daher von Hand.
+Die C-Fassung bleibt unter `#else` für `5.x` (286).
+
+- `sha256_blk32` (crypto.c `sha256_blk`): ein 64-Byte-Block, W[64] und
+  A..H im Stapelrahmen, 8 Runden je Schleifendurchlauf.
+- `fe_mul32` (crypto.c `fe_mul`, X25519 und Ed25519): 8×8 Worte zu
+  32 Bit, Rest mod 2^255−19 über `fe_fold` in C.
+- `mont32` (pki.c `mont`, RSA und ECDSA P-256/P-384): Montgomery-
+  Multiplikation mit 32-Bit-Gliedern (CIOS); nur bei gerader Wortzahl
+  (R bleibt dasselbe), sonst die C-Fassung. mi32 aus dem 16-Bit-mi mit
+  einem Newton-Schritt.
+
+Gelinkt überall, wo crypto.o steht (WGET, CURL, SSH, SFTP, SMBCLI,
+Kerberos-Werkzeuge, SHA256SUM, COREFONT). Geprüft mit einem Prüfprogramm
+(nur im Scratchpad, Vektoren aus Python `cryptography`): SHA-256 für
+11 Längen (0–1000 Byte, Blockgrenzen), X25519, RSA 1024/2048/4096
+PKCS#1 und PSS, ECDSA P-256/P-384, je gültig und verfälscht – 0
+Abweichungen in QEMU und 86Box 386DX/40 (`n386`). Zeiten in 86Box
+386DX/40, C-Fassung (`-3` ohne CPU386) gegen Assembler:
+
+| Messung | C | 386-Kern |
+|---|---|---|
+| SHA-256 über 256 KB | 22,3 s | 2,3 s |
+| X25519, 2× | 4,4 s | 1,1 s |
+| RSA-2048 prüfen, 10× | 37,2 s | 19,1 s |
+| ECDSA P-256 prüfen, 2× | 16,4 s | 4,4 s |
+
+Offen: sha512.c (Ed25519, TLS 1.3 mit SHA-384), AES-GCM, LZMA/Deflate.
+
 ## Ausnahme-Handler für Programme (6.6, 09.12.2026)
 
 FAPI_SEGCTL `SEG_XCPTHND` (12): ein Prozess meldet einen Handler mit

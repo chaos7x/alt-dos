@@ -52,6 +52,14 @@ static const u32 K256[64] = {
 
 #define ROR(x, n) (((x) >> (n)) | ((x) << (32 - (n))))
 
+#ifdef CPU386
+/* 6.6: Block mit 32-Bit-Registern (crypt386.asm) */
+void sha256_blk32(u32 *h, const u8 *blk, const u32 *k);
+static void sha256_blk(struct sha256 *c)
+{
+    sha256_blk32(c->h, c->b, K256);
+}
+#else
 static void sha256_blk(struct sha256 *c)
 {
     static u32 w[64];                   /* (Stapel der Programme: 2 KB)  */
@@ -77,6 +85,7 @@ static void sha256_blk(struct sha256 *c)
     c->h[0] += a; c->h[1] += b; c->h[2] += cc; c->h[3] += d;
     c->h[4] += e; c->h[5] += f; c->h[6] += g; c->h[7] += h;
 }
+#endif
 
 void sha256_init(struct sha256 *c)
 {
@@ -610,6 +619,14 @@ void fe_sub(u16 *o, const u16 *a, const u16 *b)
     }
 }
 
+#ifdef CPU386
+/* 6.6: 8 x 8 Teilprodukte mit 32-Bit-Registern (crypt386.asm) */
+unsigned fe_mul32(u16 *o, const u16 *a, const u16 *b);
+void fe_mul(u16 *o, const u16 *a, const u16 *b)
+{
+    fe_fold(o, (u16)fe_mul32(o, a, b));
+}
+#else
 void fe_mul(u16 *o, const u16 *a, const u16 *b)
 {
     static u16 r[32];
@@ -635,6 +652,7 @@ void fe_mul(u16 *o, const u16 *a, const u16 *b)
     }
     fe_fold(o, (u16)t);
 }
+#endif
 
 static void fe_cswap(u16 *a, u16 *b, unsigned s)
 {

@@ -90,9 +90,10 @@ Regeln auf `main` (6.0); für `5.x` gelten weiter die 5.0-Regeln (nur
   (`sig_frame` in k2misc.c, Ablage `TSIGSAVEX` bei TD_CS); der gebundene
   Stub erhält sie ebenso und verlangt einen 386. GUI.EXE (`GCFLAGS`/
   `GXFLAGS`) bleibt vorerst `-2`: sie ruft Win16-Code, der die oberen
-  Hälften nicht erhalten muss. Nächster Schritt: gezielt 32-Bit-Code in den
-  Rechenkernen (crypto.c, pki.c, ed25519.c, lzma*.c, flate.c, sha512.c)
-  unter `#ifdef CPU386`, die 286-Fassung bleibt für `5.x`.
+  Hälften nicht erhalten muss. 32-Bit-Code in den Rechenkernen unter
+  `#ifdef CPU386` (C-Fassung im `#else` für `5.x`): `apps/crypt386.asm`
+  (SHA-256, fe_mul, Montgomery, 09.12.2026, `docs/KERNEL.md`); offen
+  sha512.c, AES-GCM, lzma*.c, flate.c.
 - `start.asm` prüft ganz am Anfang mit 8086-Befehlen auf einen 386
   (Flags-Bits 12–15) und hält sonst mit Meldung an.
 - Version: Titel/VER/MSD „AT-DOS 6.0“, `FAPI_VERSION` 0600h.
@@ -539,8 +540,8 @@ Was erledigt ist, steht mit Prüfung in den Dokumenten unter `docs/`
   Latches, 09.12.2026, `docs/GUI-NATIV.md`); Win16 als eigener Prozess
   zurückgestellt (Nutzer, 09.12.2026), stattdessen Absturzschutz wie
   Windows 3.1 (`SEG_XCPTHND`, `docs/GUI-WIN16.md`);
-  Rechenkerne der Programme mit 32-Bit-Code unter `CPU386` (Programme
-  sind seit 08.12.2026 386-Code, Regel oben).
+  Rechenkerne: Kryptographie mit 32-Bit-Code erledigt (`crypt386.asm`,
+  09.12.2026), offen sha512/AES/LZMA/Deflate (Regel oben).
 - **GUI/Win16 offen**: PowerPoint „Unzureichende Systemressourcen“ bei leerer
   Präsentation; StretchDIBits/SetDIBits mit RLE; Drucken Stufe 2 (Farbe,
   Druckerwahl) – `docs/GUI-WIN16.md`.

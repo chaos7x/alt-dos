@@ -43,7 +43,10 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   386 übersetzt (16 Bit, segmentiert); der Kernel erhält beim FAPI-Aufruf
   und bei Signalen die oberen Registerhälften und FS/GS, gebundene
   Programme verlangen unter MS-DOS einen 80386. Die 286-Linie übersetzt
-  dieselbe Quelle weiter für den 286.
+  dieselbe Quelle weiter für den 286. Die Kryptographie rechnet dort mit
+  32-Bit-Registern (`crypt386.asm`: SHA-256, X25519/Ed25519, Montgomery
+  für RSA/ECDSA) – auf dem 386DX/40 SHA-256 10×, X25519 und ECDSA 4×,
+  RSA 2× schneller.
 - Standard-FAT12-Diskette: Der Kernel ist die Datei `ATDOS.SYS` (versteckt,
   System), die wie einst `IO.SYS` als erste Datei zusammenhängend liegt
 - Diskettentreiber im Kernel (Controller 765/82077, DMA-Kanal 2, IRQ 6) –
