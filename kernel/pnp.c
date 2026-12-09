@@ -365,31 +365,30 @@ static void card(unsigned csn)
             if (i < 8)
                 t[i] = (unsigned char)c;
         }
-        switch (tag) {
-        case 0x02:                      /* logisches Geraet              */
+        /* Kette statt switch: eine Sprungtabelle in ITEXT bekaeme von
+           Watcom Offsets relativ zu ITEXT statt zur Gruppe CGROUPI (PTEXT
+           liegt davor) - der Sprung landete 1850h Byte daneben (Kernel-
+           Panik beim Start mit dem 3C509B in 86Box). build.sh prueft das. */
+        if (tag == 0x02) {              /* logisches Geraet              */
             if (ldn >= 0)
                 ld_done(csn, (unsigned)ldn, vid, lid);
             ldn++;
             for (k = 0; k < 4; k++)
                 lid[k] = t[k];
             cfg_reset();
-            break;
-        case 0x04:                      /* IRQ                           */
+        } else if (tag == 0x04) {       /* IRQ                           */
             want_irq(in_dep ? &cur : &base, t[0] | t[1] << 8, len >= 3 ? t[2] : 1);
             if (!in_dep)
                 cfg_copy(&cur, &base);
-            break;
-        case 0x05:                      /* DMA                           */
+        } else if (tag == 0x05) {       /* DMA                           */
             want_dma(in_dep ? &cur : &base, t[0]);
             if (!in_dep)
                 cfg_copy(&cur, &base);
-            break;
-        case 0x06:                      /* Anfang abhaengige Funktion    */
+        } else if (tag == 0x06) {       /* Anfang abhaengige Funktion    */
             dep_end();
             cfg_copy(&cur, &base);
             in_dep = saw_dep = 1;
-            break;
-        case 0x07:                      /* Ende abhaengige Funktionen    */
+        } else if (tag == 0x07) {       /* Ende abhaengige Funktionen    */
             dep_end();
             if (have_best)              /* danach unabhaengig weiter     */
                 cfg_copy(&base, &best);
@@ -397,23 +396,18 @@ static void card(unsigned csn)
                 base.ok = 0;            /* keine Funktion passt          */
             cfg_copy(&cur, &base);
             have_best = saw_dep = 0;
-            break;
-        case 0x08:                      /* E/A-Bereich (Basis variabel)  */
+        } else if (tag == 0x08) {       /* E/A-Bereich (Basis variabel)  */
             want_io(in_dep ? &cur : &base, t[1] | t[2] << 8, t[3] | t[4] << 8, t[5], t[6]);
             if (!in_dep)
                 cfg_copy(&cur, &base);
-            break;
-        case 0x09:                      /* fester E/A-Bereich (10 Bit)   */
+        } else if (tag == 0x09) {       /* fester E/A-Bereich (10 Bit)   */
             k = (t[0] | t[1] << 8) & 0x3FF;
             want_io(in_dep ? &cur : &base, k, k, 1, t[2]);
             if (!in_dep)
                 cfg_copy(&cur, &base);
-            break;
-        case 0x0F:                      /* Ende                          */
+        } else if (tag == 0x0F)         /* Ende                          */
             goto out;
-        default:                        /* Speicher, Namen, Kennungen    */
-            break;
-        }
+        /* sonst: Speicher, Namen, Kennungen */
     }
 out:
     if (ldn >= 0)

@@ -112,6 +112,13 @@ for m in kernel mem floppy fat vio kbd preload vgagfx bus pnp paging v86 redir d
     case " kernel mem paging floppy bus k2misc biosdisk " in *" $m "*) S="$S -oe=0" ;; esac
     wcc $KCFLAGS $S -fo=$B/$m.o kernel/$m.c
     KOBJ="$KOBJ file $B/$m.o"
+    # Sprungtabellen (switch) im Startcode: Watcom setzt ihre Offsets relativ
+    # zu ITEXT, die Gruppe CGROUPI beginnt aber mit PTEXT - der Sprung ginge
+    # um dessen Groesse daneben (pnp.c, 09.12.2026). switch dort als Kette.
+    if [ $m != procfs ] && wdis $B/$m.o 2>/dev/null | awk '/^Segment:/{s=$2} s=="ITEXT" && /cs:L\$|DW[ \t]+offset/{f=1} END{exit !f}'; then
+        echo "FEHLER: Sprungtabelle im Startcode (ITEXT) von kernel/$m.c - switch dort als if-Kette schreiben"
+        exit 1
+    fi
 done
 # Code (CGROUP) und Daten (DGROUP) sind getrennte Segmente: als DOS-EXE
 # linken, damit Datenoffsets relativ zu DGROUP sind, dann den Kopf abtrennen
