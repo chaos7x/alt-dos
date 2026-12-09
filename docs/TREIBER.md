@@ -329,7 +329,10 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   BIOS schon eingeschaltet hat (30h Bit 0, act = 2, Ressourcen gelten
   als belegt), dann je logischem Gerät die erste abhängige Funktion, die
   ganz passt (`want_io`: Ports frei = alle Bytes FFh bei ausgeschalteter
-  Karte und nicht an ein anderes PnP-Gerät vergeben; `want_irq` nach
+  Karte und nicht an ein anderes PnP-Gerät vergeben; ein Bereich mit dem
+  Lese-Port gilt als belegt – Lesen dort holt das nächste Byte der
+  Ressourcendaten, 09.12.2026: PCnet-ISA+ in 86Box, 200h–217h mit
+  Lese-Port 20Bh, bekam weder IRQ noch DMA; `want_irq` nach
   Rangfolge 5, 7, 10, 9, 11 …, nie 0/1/2/6/8/12/13/14/15, IRQs der COM-
   Ports aus dem BDA und der PCI-Geräte; `want_dma` 1, 3, 5, 6, 7, 0 zuletzt
   – Refresh –, nie 2/4), schreiben (60h+2k, 70h/71h Flanke steigend,
