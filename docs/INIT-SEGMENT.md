@@ -473,6 +473,13 @@ mit dem Startcode frei; ist es an, beginnt das Freigeben hinter PTEXT und
 KCODEI bleibt gültig (Texte per `MK_FP(KCODEI, …)`). Ein KTEXTP mit
 Nachladen wird nicht gebaut.
 
+Falle (09.12.2026, `docs/NETZWERK.md` „3C509.SYS“): Watcom legt für einen
+`switch` eine Sprungtabelle mit Offsets relativ zum Segment ITEXT an,
+nicht zur Gruppe CGROUPI – seit PTEXT davor liegt, springt sie um
+`kptext_size` daneben (Kernel-Panik bei ISA-PnP, pnp.c). Im Startcode
+daher keine Sprungtabellen (if-Kette); build.sh prüft jedes Kernelmodul
+mit `wdis` und bricht ab. Nahe Aufrufe sind relativ und nicht betroffen.
+
 Ergebnis (QEMU, 16 MB): MEM „Kernel“ 290K -> 279K (PROCFS aus), 287K mit
 PROCFS; PROCFS geprüft mit DIR, TYPE VERSION/FILES/LOCKS, FIND über TASKS.
 

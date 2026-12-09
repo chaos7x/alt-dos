@@ -625,7 +625,9 @@ Was zu einer späteren Version gehört, nicht vorziehen, sondern nachfragen.
   (GUITRACE, Port E9h, F11), eigene Rückgabewerte, gdb-Datenhaltepunkt
   (`watch *(unsigned short*)linear`). FreeDOS- und MS-DOS-4.0-Quellen
   zuerst nachsehen; Programme der Zeit prüfen genaue Werte.
-- Watcom: `"\x94\xE1e"` – Escape vor Hex-Buchstaben mit `" "` trennen;
+- Watcom: `switch` im Startcode (ITEXT) wird eine Sprungtabelle relativ
+  zu ITEXT statt CGROUPI (PTEXT davor) – if-Kette, build.sh prüft
+  (pnp.c, `docs/INIT-SEGMENT.md`); `"\x94\xE1e"` – Escape vor Hex-Buchstaben mit `" "` trennen;
   `f() | (f() << 8)` hat keine feste Reihenfolge; unsigned long ->
   unsigned kürzt ohne Warnung; Konstanten über 32.767 mit `U`, Größen mit
   NTASK als `unsigned long`; `2 * n` mit n = 8000h ist 0;
