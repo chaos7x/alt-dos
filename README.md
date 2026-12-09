@@ -223,7 +223,8 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   Farben (sechs Schemata), Maus (Doppelklick, Tasten tauschen), Tastatur
   (Verzögerung, Wiederholrate), Datum/Uhrzeit, Land (COUNTRY= in der
   CONFIG.SYS), Klang (Lautstärke, Warnton), Schriftarten (TrueType in
-  `\DOS\FONTS`, Core Fonts laden); Ablage in WIN.INI mit den Schlüsseln von
+  `\DOS\FONTS`, Core Fonts laden), Drucker (Standarddrucker, Anschluss
+  je Drucker); Ablage in WIN.INI mit den Schlüsseln von
   Windows 3.1, die GUI übernimmt sie beim Start; Anzeige (6.6) wie
   „Eigenschaften von Anzeige“ bei Windows 98/2000: Farben (16, 256, High
   Color mit 16 Bit je Punkt) und Bildschirmbereich (640×480 bis

@@ -285,6 +285,20 @@ def i_cpanz():
     return p
 
 
+def i_cpdruck():
+    p = Pic()
+    p.rect(8, 2, 23, 12, WHT, BLK)              # Blatt oben
+    for y in (5, 7, 9):
+        p.hline(10, 21, y, DGRY)
+    p.rect(2, 12, 29, 24, LGRY, BLK)            # Gehaeuse
+    p.rect(4, 14, 27, 16, DGRY)
+    p.rect(24, 18, 26, 19, GRN)                 # Lampe
+    p.rect(7, 22, 24, 29, WHT, BLK)             # Blatt unten
+    for x, c in ((9, CYN), (13, MAG), (17, YEL)):
+        p.rect(x, 25, x + 2, 27, c)
+    return p
+
+
 ICONS = {
     'PROGMAN': i_programme, 'GRUPPE': i_gruppe, 'WINFILE': i_dateien,
     'NOTEPAD': i_notizen, 'CLOCK': i_uhr, 'CALC': i_rechner,
@@ -292,7 +306,7 @@ ICONS = {
     'STANDARD': i_programm, 'CONTROL': i_control, 'CPFARBE': i_cpfarbe,
     'CPMAUS': i_cpmaus, 'CPTAST': i_cptast, 'CPZEIT': i_cpzeit,
     'CPLAND': i_cpland, 'CPKLANG': i_cpklang, 'CPSCHR': i_cpschr,
-    'CPANZ': i_cpanz,
+    'CPANZ': i_cpanz, 'CPDRUCK': i_cpdruck,
 }
 
 

@@ -562,6 +562,7 @@ Doppelklick, Eingabe oder Menü „Einstellungen“ öffnet einen Bereich:
 | Land | Liste aus `apps/country.h` | `COUNTRY=` in X:\CONFIG.SYS (Zeile ersetzt oder angehängt), gilt nach dem Neustart |
 | Klang | Gesamt, Digital, FM (AudMixer, sofort hörbar), Warnton | `[windows]` Beep |
 | Schriftarten | TrueType-Dateien in `\DOS\FONTS`, „Laden…“ startet COREFONT (im Fenster), Entfernen löscht die Datei | – |
+| Drucker | Standarddrucker, Anschluss je eingebautem Drucker (Laser-, Farbdrucker), „Als Standarddrucker“ | `[windows]` device=, `[devices]`, `[PrinterPorts]` wie Windows 3.1 |
 
 GUI.EXE liest die Schlüssel beim Start (`win_ini` in gui/user.c; Namen im
 fernen Segment, DGROUP ist voll) – dieselben, die MAIN.CPL von Windows 3.1
@@ -1216,7 +1217,7 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   Sitzung erbte die NUL-Handles eines losgelösten Aufrufers – task_create
   gibt ihr jetzt die Konsole. 5.x: offen (dort kein `kfg`). Systemsteuerung `CONTROL.EXE` (`apps/task_control.c`, Wunsch des
   Nutzers, 03.12.2026; Symbole CP*.ICO): Farben, Maus, Tastatur, Datum/
-  Uhrzeit, Land (COUNTRY= in der CONFIG.SYS), Klang, Schriftarten; WIN.INI
+  Uhrzeit, Land (COUNTRY= in der CONFIG.SYS), Klang, Schriftarten, Drucker; WIN.INI
   mit den Schlüsseln von Windows 3.1, GUI.EXE liest sie beim Start
   (`win_ini`); neue Kernaufrufe SetSysColors/Set-/GetDoubleClickTime/
   SwapMouseButton. Stand in `docs/GUI-NATIV.md` „Systemsteuerung“. Geprüft in QEMU mit `\DEMO\GTEST.EXE` (Testskript

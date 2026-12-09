@@ -12,6 +12,9 @@
  *   Land          COUNTRY= in der CONFIG.SYS (gilt nach dem Neustart)
  *   Klang         Lautstaerke (AudMixer), Warnton -> WIN.INI
  *   Schriftarten  TrueType-Schriften in \DOS\FONTS, Core Fonts laden
+ *   Drucker       Standarddrucker, Anschluss je Drucker -> WIN.INI [windows]
+ *                 device=, [devices], [PrinterPorts] (eingebaute Drucker
+ *                 von GUI.EXE, Treiber ATPCL, gui/print.c)
  * Die Schluessel in WIN.INI sind die von Windows 3.1 (MAIN.CPL liest und
  * schreibt dieselben); GUI.EXE uebernimmt sie beim Start.
  */
@@ -19,10 +22,11 @@
 #include "atgui.h"
 #include "country.h"
 
-#define NAPP    8
+#define NAPP    9
 #define CW      112                     /* Zelle eines Symbols            */
 #define CH      64
 #define COLS    4
+#define ROWS    ((NAPP + COLS - 1) / COLS)
 #define ID_ITEM 100                     /* Menue: 100 + Bereich           */
 #define ID_ENDE 200
 #define ID_INFO 201
@@ -35,10 +39,10 @@ static BYTE tpl[1200];
 
 static const char *const app_name[NAPP] = {
     "Farben", "Anzeige", "Maus", "Tastatur", "Datum/Uhrzeit", "Land", "Klang",
-    "Schriftarten" };
+    "Schriftarten", "Drucker" };
 static const char *const app_ico[NAPP] = {
     "CPFARBE.ICO", "CPANZ.ICO", "CPMAUS.ICO", "CPTAST.ICO", "CPZEIT.ICO", "CPLAND.ICO",
-    "CPKLANG.ICO", "CPSCHR.ICO" };
+    "CPKLANG.ICO", "CPSCHR.ICO", "CPDRUCK.ICO" };
 
 /* ---- kleine Hilfen ------------------------------------------------------ */
 static short slen(const char *s) { short n = 0; while (s[n]) n++; return n; }
@@ -1140,6 +1144,128 @@ static void a_anz(void)
     GuiDialogBox(tpl, d.n, hmain, d_anz, 0);
 }
 
+/* ---- Drucker ----------------------------------------------------------- */
+/* wie "Drucker" der Systemsteuerung von Windows 3.1, fuer die eingebauten
+   Drucker der GUI: Standarddrucker und Anschluss je Drucker */
+#define NPRN 2
+static const char *const prn_name[NPRN] = { "AT-DOS Laserdrucker", "AT-DOS Farbdrucker" };
+#define NPORT 6
+static const char *const prn_ports[NPORT] = { "LPT1:", "LPT2:", "LPT3:", "COM1:", "COM2:", "FILE:" };
+static char pr_port[NPRN][8];
+static short pr_def;
+
+static void pr_text(short i)
+{
+    scpy(line, prn_name[i], sizeof(line));
+    scat(line, " an ");
+    scat(line, pr_port[i]);
+}
+static void pr_showdef(HWND h)
+{
+    pr_text(pr_def);
+    GuiSetDlgItemText(h, 10, line);
+}
+static void pr_selport(HWND h, short i)
+{
+    short k;
+    for (k = 0; k < NPORT; k++)
+        if (upc(pr_port[i][0]) == prn_ports[k][0] && upc(pr_port[i][1]) == prn_ports[k][1] &&
+            upc(pr_port[i][2]) == prn_ports[k][2] && pr_port[i][3] == prn_ports[k][3])
+            GuiSendDlgItemMessage(h, 12, CB_SETCURSEL, k, 0);
+}
+static long d_druck(HWND h, WORD m, WORD wp, DWORD lp)
+{
+    short i, k;
+    if (m == WM_INITDIALOG) {
+        for (i = 0; i < NPRN; i++) {
+            pr_text(i);
+            lb_add(h, 11, line);
+        }
+        for (k = 0; k < NPORT; k++)
+            GuiSendMessageStr(GuiGetDlgItem(h, 12), CB_ADDSTRING, 0, prn_ports[k]);
+        GuiSendDlgItemMessage(h, 11, LB_SETCURSEL, pr_def, 0);
+        pr_selport(h, pr_def);
+        pr_showdef(h);
+        return 1;
+    }
+    if (m != WM_COMMAND)
+        return 0;
+    i = lb_cur(h, 11);
+    if (wp == 11 && HIWORD(lp) == LBN_SELCHANGE && i >= 0) {
+        pr_selport(h, i);
+        return 1;
+    }
+    if (wp == 12 && HIWORD(lp) == CBN_SELCHANGE && i >= 0) {
+        k = (short)GuiSendDlgItemMessage(h, 12, CB_GETCURSEL, 0, 0);
+        if (k >= 0 && k < NPORT) {
+            scpy(pr_port[i], prn_ports[k], sizeof(pr_port[i]));
+            pr_text(i);
+            GuiSendDlgItemMessage(h, 11, LB_DELETESTRING, i, 0);
+            GuiSendMessageStr(GuiGetDlgItem(h, 11), LB_INSERTSTRING, i, line);
+            GuiSendDlgItemMessage(h, 11, LB_SETCURSEL, i, 0);
+            if (i == pr_def)
+                pr_showdef(h);
+        }
+        return 1;
+    }
+    if ((wp == 13 || (wp == 11 && HIWORD(lp) == LBN_DBLCLK)) && i >= 0) {
+        pr_def = i;                             /* Als Standarddrucker    */
+        pr_showdef(h);
+        return 1;
+    }
+    if (wp == IDOK || wp == IDCANCEL) {
+        GuiEndDialog(h, wp);
+        return 1;
+    }
+    return 0;
+}
+static void a_druck(void)
+{
+    struct dlgb d;
+    short i, k;
+    GuiGetProfile("WIN.INI", "windows", "device", "AT-DOS Laserdrucker,ATPCL,LPT1:",
+                  tmp, sizeof(tmp));
+    pr_def = 0;
+    for (i = 0; i < NPRN; i++) {
+        for (k = 0; prn_name[i][k] && upc(prn_name[i][k]) == upc(tmp[k]); k++)
+            ;
+        if (!prn_name[i][k] && tmp[k] == ',')
+            pr_def = i;
+    }
+    for (i = 0; i < NPRN; i++) {                /* "ATPCL,LPT1:"          */
+        GuiGetProfile("WIN.INI", "devices", prn_name[i], "ATPCL,LPT1:", tmp, sizeof(tmp));
+        for (k = 0; tmp[k] && tmp[k] != ','; k++)
+            ;
+        scpy(pr_port[i], tmp[k] && tmp[k + 1] ? tmp + k + 1 : "LPT1:", sizeof(pr_port[i]));
+    }
+    DlgBegin(&d, tpl, sizeof(tpl), WS_POPUP | WS_CAPTION | WS_SYSMENU, -1, -1, 220, 132,
+             "Drucker");
+    DlgItem(&d, 8, 6, 204, 10, 0xFFFF, SS_LEFT, "STATIC", "Standarddrucker:");
+    DlgItem(&d, 16, 18, 196, 10, 10, SS_LEFT, "STATIC", "");
+    DlgItem(&d, 8, 34, 204, 10, 0xFFFF, SS_LEFT, "STATIC", "&Installierte Drucker:");
+    DlgItem(&d, 8, 46, 204, 28, 11, LBS_NOTIFY | WS_BORDER | WS_VSCROLL | WS_TABSTOP,
+            "LISTBOX", "");
+    DlgItem(&d, 8, 82, 44, 10, 0xFFFF, SS_LEFT, "STATIC", "A&nschluss:");
+    DlgItem(&d, 54, 80, 60, 60, 12, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP,
+            "COMBOBOX", "");
+    DlgItem(&d, 124, 79, 88, 14, 13, BS_PUSHBUTTON | WS_TABSTOP, "BUTTON",
+            "Als &Standarddrucker");
+    okcancel(&d, 110, 220);
+    if (GuiDialogBox(tpl, d.n, hmain, d_druck, 0) != IDOK)
+        return;
+    for (i = 0; i < NPRN; i++) {
+        scpy(line, "ATPCL,", sizeof(line));
+        scat(line, pr_port[i]);
+        GuiWriteProfile("WIN.INI", "devices", prn_name[i], line);
+        scat(line, ",15,45");
+        GuiWriteProfile("WIN.INI", "PrinterPorts", prn_name[i], line);
+    }
+    scpy(line, prn_name[pr_def], sizeof(line));
+    scat(line, ",ATPCL,");
+    scat(line, pr_port[pr_def]);
+    GuiWriteProfile("WIN.INI", "windows", "device", line);
+}
+
 static void open_app(short i)
 {
     switch (i) {
@@ -1151,6 +1277,7 @@ static void open_app(short i)
     case 5: a_land(); break;
     case 6: a_klang(); break;
     case 7: a_schr(); break;
+    case 8: a_druck(); break;
     }
 }
 
@@ -1287,11 +1414,11 @@ void main(void)
     GuiRegisterClass("Systemsteuerung", mainproc, CS_DBLCLKS, 0, 0, 0);
     hmain = GuiCreateWindow(0, "Systemsteuerung", "Systemsteuerung",
                             WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX,
-                            120, 60, COLS * CW + 8, 2 * CH + 50, 0, mb, 0);
+                            120, 60, COLS * CW + 8, ROWS * CH + 50, 0, mb, 0);
     GuiGetWindowRect(hmain, &w);
     GuiGetClientRect(hmain, &c);
     GuiSetWindowPos(hmain, 0, 0, 0, (w.right - w.left) - c.right + COLS * CW,
-                    (w.bottom - w.top) - c.bottom + 2 * CH, SWP_NOMOVE | SWP_NOZORDER);
+                    (w.bottom - w.top) - c.bottom + ROWS * CH, SWP_NOMOVE | SWP_NOZORDER);
     GuiShowWindow(hmain, SW_SHOWNORMAL);
     GuiUpdateWindow(hmain);
     GuiRun();
