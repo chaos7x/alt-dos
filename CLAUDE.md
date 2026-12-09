@@ -240,7 +240,7 @@ neue Werkzeuge nur auf späteren Disketten bzw. der Platte eintragen
   nullt `start.asm` selbst.
 - Codesegmente des Kernels (Verlauf in `docs/KERNEL.md`): erstes Segment
   `_TEXT` höchstens 65.520 Byte (start.asm rundet auf 16, darüber hängt
-  der Start; build.sh bricht ab) – voll, Neues in die anderen. KTEXT2
+  der Start; build.sh bricht ab) – voll (6.6: 7 Byte frei), Neues in die anderen. KTEXT2
   (`K2MODS`), KTEXT3 (`v86`), KTEXT4 (`K4MODS`), KTEXT5 (`K5MODS`),
   Startcode ITEXT/IDATA (wird nach dem Start freigegeben, `kinit_done`),
   PTEXT (PROCFS). Je Modul `-nt=KTEXTn`, Gruppen CGROUPn hintereinander,
@@ -265,7 +265,7 @@ neue Werkzeuge nur auf späteren Disketten bzw. der Platte eintragen
   neue FAPI-Aufrufe nicht in `fapi_nolock` aufnehmen. Daten je Programm
   immer über `PR(t)` (Threads).
 - GUI.EXE (`gui/`): DGROUP knapp (`grep "^DGROUP" build/gui.map`,
-  heute B9C0h; `ww[]` und `dcv[]` fern seit 08.12.2026, Zeiger
+  heute B9E0h; `ww[]` und `dcv[]` fern seit 08.12.2026, Zeiger
   `struct wnd FAR *`/`struct dcs FAR *`, keine Casts auf nahe Zeiger) –
   vor und nach jeder Änderung vergleichen. Neue Texte in
   gdi.c/user.c/krnl.c fern (`static const char __far`) und über `glogfn`
@@ -277,8 +277,11 @@ neue Werkzeuge nur auf späteren Disketten bzw. der Platte eintragen
   anhängen). Stand in `docs/GUI-WIN16.md`, `docs/GUI-NATIV.md`.
   Auf einen FX-Kunden wartet die GUI nie ewig: hängt er (5 s still,
   in keinem Aufruf), gibt `px_proc` 0 zurück (Task-Manager, 09.12.2026).
-  Strg+Umschalt+Esc in der GUI: Kernel reicht `KEY_TASKMGR` weiter
-  (`vio_tm_key`), TASKMGR.EXE; ungelesen nach 3 s -> TASKMAN.
+  Strg+Umschalt+Esc/Strg+Alt+Entf in der GUI: Kernel reicht
+  `KEY_TASKMGR`/`KEY_CTRLALTDEL` weiter (`vio_gui_key`), TASKMGR.EXE
+  bzw. `TASKMGR /C` (Dialog); ungelesen nach 3 s -> TASKMAN bzw.
+  Neustart. GUI.EXE hat einen SIG_SHUTDOWN-Handler (Kernel merkt CS/DS
+  der Weiche) -> `TASKMGR /Q` fragt alle Programme.
 - Bildschirm nur über Sitzungen (`vio.c`): Zeile 0 Titel, 1–23 Sitzung,
   24 Status (bei 43/50 Zeilen entsprechend tiefer). Programme schreiben in
   den Puffer ihrer Sitzung (Puffer immer 50 Zeilen groß). `VioSetMode(1)`

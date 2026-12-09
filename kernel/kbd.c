@@ -153,6 +153,14 @@ static void put(unsigned short k)
     }
 }
 
+/* Strg+Alt+Entf: GUI im Vordergrund zeigt ihren Dialog (vio_gui_key),
+   sonst geordneter Neustart */
+static void cad(void)
+{
+    if (!vio_gui_key(KEY_CTRLALTDEL))
+        reboot_request();
+}
+
 /* Zeichen der aktiven Codepage aus der Vorlage; -> Anzahl Zeichen, die
    es dort nicht gibt (Taste liefert dann nur den Scancode) */
 int kbd_derive(void)
@@ -261,7 +269,7 @@ void kbd_irq(unsigned sc)
         else if (code == 0x1C && !rel) put(13 | (0x1C << 8));
         else if (code == 0x35 && !rel && !alt) put('/' | (0x35 << 8));  /* / */
         else if (code == 0x53 && !rel && ctrl && (alt || altgr))
-            reboot_request();               /* Strg+Alt+Entf (Entf-Taste)       */
+            cad();                          /* Strg+Alt+Entf (Entf-Taste)       */
         else if (code == 0x4F && !rel && ctrl && (alt || altgr) && v86_fgbox())
             kbd_break_req = 1;              /* Strg+Alt+Ende: DOS-Box beenden   */
         else if (!rel && code >= 0x47 && code <= 0x53)
@@ -290,9 +298,9 @@ void kbd_irq(unsigned sc)
         return;
 
     if (ctrl && (alt || altgr) && code == 0x53)
-        reboot_request();                   /* Strg+Alt+Entf (Ziffernblock)     */
+        cad();                              /* Strg+Alt+Entf (Ziffernblock)     */
     if (ctrl && shift && !alt && !altgr && code == 0x01) {  /* Strg+Umschalt+ */
-        if (!vio_tm_key())          /* Esc: Taskmanager (wie Windows NT; */
+        if (!vio_gui_key(KEY_TASKMGR))  /* Esc: Taskmanager (wie NT; */
             kbd_tm_req = 1;         /* GUI im Vordergrund: ihr eigener)  */
         return;
     }

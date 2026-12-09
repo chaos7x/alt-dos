@@ -719,30 +719,34 @@ void __far vio_kputs(int s, const char *str)
 }
 
 /* geaenderte Zeilen der Vordergrund-Sitzung in den Bildspeicher */
-/* Strg+Umschalt+Esc (aus kbd_irq, IF aus): laeuft GUI.EXE in der
-   Vordergrund-Sitzung, bekommt sie die Taste als KEY_TASKMGR (grafischer
-   Task-Manager) -> 1. Liegt die letzte noch ungelesen vorn (zweites
-   Druecken) oder ist keine GUI da -> 0, der Kernel nimmt TASKMAN. Hat
-   die GUI sie nach 3 s nicht gelesen, haengt sie: vio_flush schaltet um */
-static unsigned char tm_fwd;
-static unsigned long tm_at;
-static int tm_take(void)
+/* Strg+Umschalt+Esc und Strg+Alt+Entf (aus kbd_irq, IF aus): laeuft
+   GUI.EXE in der Vordergrund-Sitzung, bekommt sie die Taste (KEY_TASKMGR:
+   grafischer Task-Manager, KEY_CTRLALTDEL: Dialog Neu starten/
+   Herunterfahren) -> 1. Liegt die letzte noch ungelesen vorn, kommt
+   Strg+Alt+Entf binnen 3 s zum zweiten Mal oder ist keine GUI da -> 0,
+   der Kernel macht es selbst (TASKMAN bzw. geordneter Neustart). Hat die
+   GUI die Taste nach 3 s nicht gelesen, haengt sie: vio_flush schaltet um */
+static unsigned char gk_fwd[2];
+static unsigned long gk_at[2];
+static int gk_take(unsigned k)
 {
-    if (kbd_head == kbd_tail || kbd_buf[kbd_tail] != KEY_TASKMGR)
+    if (kbd_head == kbd_tail || kbd_buf[kbd_tail] != k)
         return 0;
     kbd_tail = (unsigned char)((kbd_tail + 1) % KBD_NBUF);
     return 1;
 }
-int __far vio_tm_key(void)
+int __far vio_gui_key(unsigned k)
 {
-    int t;
+    int t, i = k == KEY_CTRLALTDEL;
     unsigned char n;
     const char *m, *p;
-    if (tm_fwd && tm_take()) {
-        tm_fwd = 0;
+    if (gk_fwd[i] && gk_take(k)) {
+        gk_fwd[i] = 0;
         return 0;
     }
-    tm_fwd = 0;
+    gk_fwd[i] = 0;
+    if (i && get_ticks() - gk_at[1] < 300)
+        return 0;                   /* zweimal: wie Linux (systemd) sofort */
     for (t = 0; t < NTASK; t++) {
         if (task[t].state == T_FREE || task[t].session != fg)
             continue;
@@ -754,11 +758,11 @@ int __far vio_tm_key(void)
     n = (unsigned char)((kbd_head + 1) % KBD_NBUF);
     if (fg < 0 || t == NTASK || n == kbd_tail)
         return 0;
-    kbd_buf[kbd_head] = KEY_TASKMGR;
+    kbd_buf[kbd_head] = k;
     kbd_bufsh[kbd_head] = 0;
     kbd_head = n;
-    tm_fwd = 1;
-    tm_at = get_ticks();
+    gk_fwd[i] = 1;
+    gk_at[i] = get_ticks();
     return 1;
 }
 
@@ -766,13 +770,18 @@ void __far vio_flush(void)
 {
     unsigned a, b, f;
 
-    if (tm_fwd && get_ticks() - tm_at >= 300) {
-        f = irq_off();
-        tm_fwd = 0;
-        if (tm_take())
-            kbd_tm_req = 1;         /* GUI haengt: Text-Task-Manager    */
-        irq_restore(f);
-    }
+    for (a = 0; a < 2; a++)
+        if (gk_fwd[a] && get_ticks() - gk_at[a] >= 300) {
+            f = irq_off();
+            gk_fwd[a] = 0;
+            if (gk_take(a ? KEY_CTRLALTDEL : KEY_TASKMGR)) {
+                if (a)              /* GUI haengt: geordneter Neustart  */
+                    reboot_count = 500;
+                else                /* ... bzw. Text-Task-Manager       */
+                    kbd_tm_req = 1;
+            }
+            irq_restore(f);
+        }
 
     if (fg >= 0 && ses[fg].gfx) {   /* Grafik: Text bleibt im Puffer,   */
         gptr_update();              /* nur der Mauszeiger               */

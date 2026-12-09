@@ -3576,7 +3576,9 @@ static unsigned sig_deliver(unsigned r)
     TSIGSAVE(current)[14] = (unsigned short)r;
     tk->in_sig = 1;
     fr[10] = tk->sig_tramp;                     /* IP: Weiche            */
-    fr[8] = fr[9] = USEL(1);                    /* ES, DS: Programmdaten */
+    fr[11] = TSIGCS(current);                   /* CS, DS des Aufrufs von */
+    fr[8] = fr[9] = TSIGDS(current);            /* DosSetSigHandler (NE, */
+                                                /* GUI.EXE: mehrere Segmente) */
     return sig;                                 /* AX = Signal           */
 }
 
@@ -4905,10 +4907,12 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         return 0;
 
     case FAPI_SETSIGHANDLER:
-        if (a1 && a1 > sel_limit(USEL(0)))
+        if (a1 && a1 > sel_limit(FRAME(current)[11]))
             return FAPI_ERROR;
         t = PR(current);                        /* Signale: erster Thread */
         task[t].sig_tramp = a1;
+        TSIGCS(t) = FRAME(current)[11];         /* Weiche im Segment des */
+        TSIGDS(t) = FRAME(current)[9];          /* Aufrufers, sein DS    */
         task[t].sig_mask = a1 ? a2 & (SIG_BREAK | SIG_SHUTDOWN)
                          : (a2 & SIG_IGNORE) ? a2 & SIG_BREAK : 0;
         return 0;

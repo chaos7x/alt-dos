@@ -80,6 +80,9 @@
    danach laeuft das Programm weiter, als sei der unterbrochene Aufruf
    normal zurueckgekehrt. Wartende Aufrufe (KbdCharIn, DosSleep) kehren
    dafuer vorzeitig zurueck (KbdCharIn mit 0). */
+/* Die Weiche liegt im Codesegment des Aufrufs von DosSetSigHandler, sie
+   laeuft mit dessen DS (6.6: der Kernel merkt sich beide - GUI.EXE ist ein
+   NE-Programm mit mehreren Code- und eigenem Datensegment) */
 #define FAPI_SETSIGHANDLER  0x20    /* BX = Weiche (0 = abmelden), CX = Maske SIG_* */
 #define FAPI_SIGRETURN      0x21    /* Handler fertig                   */
 #define SIG_BREAK           0x01    /* Strg+C                           */
@@ -1271,6 +1274,10 @@ struct fapi_mouevent {
    Manager); liegt sie nach 3 s noch ungelesen da oder kommt sie zweimal,
    startet er den Text-Task-Manager TASKMAN */
 #define KEY_TASKMGR         0x01FF
+/* Strg+Alt+Entf in der Oberflaeche (6.6): wie oben an GUI.EXE (Dialog
+   Task-Manager/Neu starten/Herunterfahren); ungelesen nach 3 s oder
+   zweimal binnen 3 s: geordneter Neustart durch den Kernel */
+#define KEY_CTRLALTDEL      0x02FF
 #define FAPI_QFSINFO        0x2D    /* BX = Laufwerk, CX = struct fapi_fsinfo */
 struct fapi_fsinfo {
     char           fsname[10];      /* "FAT", "ISO9660" -> Pruefprogramm U<name>.EXE;

@@ -206,7 +206,18 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
 
 - Strg+Alt+Entf ist zweistufig: Die Taste setzt `reboot_count`, der
   Scheduler schließt beim nächsten Durchlauf alle Dateien, ruft `blk_flush()`
-  und startet neu; IRQ 0 startet nach 5 s trotzdem neu.
+  und startet neu; IRQ 0 startet nach 5 s trotzdem neu. Seit 6.6 geht die
+  Taste zuerst an GUI.EXE, wenn sie im Vordergrund läuft (`vio_gui_key`
+  in vio.c, `KEY_CTRLALTDEL` 02FFh, wie `KEY_TASKMGR` für Strg+Umschalt+
+  Esc); liest die GUI sie 3 s nicht oder kommt sie binnen 3 s zweimal
+  (wie systemd unter Linux), setzt der Kernel `reboot_count` wie bisher.
+  Erstes Codesegment danach 65.513 Byte (7 frei).
+- Signale an NE-Programme (6.6): `sig_deliver` setzt CS und DS auf die
+  Werte beim Aufruf von DosSetSigHandler (`TSIGCS`/`TSIGDS` im
+  Taskbereich bei `TD_CS` + 36), nicht mehr auf `USEL(0)`/`USEL(1)` – so
+  bekommt GUI.EXE (mehrere Codesegmente, DGROUP nicht in LDT 1)
+  SIG_SHUTDOWN. Die Grenze der Weiche prüft SETSIGHANDLER am CS des
+  Aufrufers.
 
 - 287 je Task (in QEMU geprüft): Der 286 setzt bei jedem Hardware-
   Taskwechsel MSW.TS – vorher führte daher jeder 287-Befehl eines

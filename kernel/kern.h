@@ -170,7 +170,7 @@ struct tss386 {
 #define TD_FPU      656                 /* 287-Zustand (FNSAVE, 94)      */
 #define TD_ENV      752                 /* Umgebung (FAPI_ENVSIZE)       */
 #define TD_UNI      1776                /* Namensgedaechtnis (fat.c, 1056) */
-#define TD_CS       2832                /* Signale: PUSHAD/FS/GS (36 Byte), Rest frei */
+#define TD_CS       2832                /* Signale: PUSHAD/FS/GS (36 Byte), CS/DS der Weiche (4), Rest frei */
 #define TD_NE       3096                /* struct neexe (neload.c, <= 128) */
 #define TD_MISC     3224                /* sig_save[15], code_key, code_fsize, born, LDTN (task.h) */
 #define TD_DCWD     3272                /* Verzeichnisse auf anderen Laufwerken (4 x 262) */
@@ -559,7 +559,7 @@ void kbd_flush(void);
 #define KBD_NBUF 32                     /* Tastenring (kbd.c)            */
 extern unsigned short kbd_buf[KBD_NBUF];
 extern unsigned char  kbd_bufsh[KBD_NBUF], kbd_head, kbd_tail;
-int  __far vio_tm_key(void);            /* vio.c: Strg+Umschalt+Esc an die GUI */
+int  __far vio_gui_key(unsigned k);     /* vio.c: Strg+Umschalt+Esc/Strg+Alt+Entf an die GUI */
 int  kbd_set_layout(unsigned sel, unsigned off);   /* fehlende Zeichen, -1 */
 int  kbd_derive(void);                  /* nach CHCP                        */
 extern unsigned kbd_sel;                /* Belegung (Kennung bei Offset 4)  */
