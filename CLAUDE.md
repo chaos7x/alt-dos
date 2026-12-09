@@ -49,7 +49,11 @@ FAR *`/`struct dcs FAR *`; reiner GUI-Commit, auf 5.x ebenso -2). (4) Dialogschr
 wie Windows 3.1 (main 1b4a16e: DS_SETFONT, Basiseinheiten, WM_SETFONT
 der Steuerelemente; reiner GUI-Commit). (5) Regionen der GDI
 in eigenem Segment, 96 statt 24 (main d242fa4; reiner GUI-Commit, hilft
-auch anderen Programmen mit vielen Regionen).
+auch anderen Programmen mit vielen Regionen). (6) Zeichenschicht
+Stufe 2: Menü-Sicherung im freien Bildspeicher und Fenster verschieben
+per Latch-Kopie (`sv_vram`, `gdi_move`, `move_bits`), dazu der Fix für
+`calc_client` aus der Hauptschleife (Ziehen mit der Maus) – main
+8728818, reiner GUI-Commit; auf dem 286 Schreibmodus 1 genauso.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
