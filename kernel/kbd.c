@@ -19,11 +19,17 @@
 
 volatile unsigned char kbd_switch_req, kbd_break_req, kbd_tm_req;
 
-#define NBUF 32
-static unsigned short buf[NBUF];
-static unsigned char  bufsh[NBUF];     /* Umschalttasten beim Druecken     */
+#define NBUF KBD_NBUF
+/* Tastenring; global fuer vio_tm_key (vio.c, KTEXT4: Strg+Umschalt+Esc
+   an die Oberflaeche) - Zugriff nur bei IF aus */
+unsigned short kbd_buf[NBUF];
+unsigned char  kbd_bufsh[NBUF];        /* Umschalttasten beim Druecken     */
 unsigned char kbd_lsh;                 /* ... der zuletzt geholten Taste   */
-static unsigned char  head, tail;
+unsigned char  kbd_head, kbd_tail;
+#define buf   kbd_buf
+#define bufsh kbd_bufsh
+#define head  kbd_head
+#define tail  kbd_tail
 static unsigned char  shift, ctrl, alt, altgr, caps, e0, alt_only;
 static unsigned char  num, e1;          /* NumLock, Rest einer E1-Folge (Pause) */
 static unsigned char  scroll;           /* Rollen (nur LED und Abfrage)  */
@@ -286,7 +292,8 @@ void kbd_irq(unsigned sc)
     if (ctrl && (alt || altgr) && code == 0x53)
         reboot_request();                   /* Strg+Alt+Entf (Ziffernblock)     */
     if (ctrl && shift && !alt && !altgr && code == 0x01) {  /* Strg+Umschalt+ */
-        kbd_tm_req = 1;             /* Esc: Taskmanager (wie Windows NT) */
+        if (!vio_tm_key())          /* Esc: Taskmanager (wie Windows NT; */
+            kbd_tm_req = 1;         /* GUI im Vordergrund: ihr eigener)  */
         return;
     }
     if (alt && code == 0x01) {      /* Alt+Esc                          */

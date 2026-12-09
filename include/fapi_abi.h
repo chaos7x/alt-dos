@@ -1266,6 +1266,11 @@ struct fapi_mouevent {
 /* Tastencodes (KbdCharIn): Alt+Taste liefert wie das BIOS Zeichen 0 und den
    Scancode; Alt allein gedrueckt und losgelassen liefert KEY_ALT. */
 #define KEY_ALT             0x3800
+/* Strg+Umschalt+Esc in der Oberflaeche (6.6): der Kernel reicht die Taste
+   als KEY_TASKMGR an GUI.EXE im Vordergrund weiter (grafischer Task-
+   Manager); liegt sie nach 3 s noch ungelesen da oder kommt sie zweimal,
+   startet er den Text-Task-Manager TASKMAN */
+#define KEY_TASKMGR         0x01FF
 #define FAPI_QFSINFO        0x2D    /* BX = Laufwerk, CX = struct fapi_fsinfo */
 struct fapi_fsinfo {
     char           fsname[10];      /* "FAT", "ISO9660" -> Pruefprogramm U<name>.EXE;

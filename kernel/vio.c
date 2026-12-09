@@ -34,6 +34,8 @@
 #define STATUS_ATTR 0x70
 
 #include "vioint.h"
+#include "ifs.h"
+#include "task.h"
 #include "k2.h"                      /* KTEXT4: Kernelhilfen fern, k2.h zuletzt */
 
 struct session ses[NSES];              /* mit vgagfx.c (KCODE2) geteilt */
@@ -717,9 +719,60 @@ void __far vio_kputs(int s, const char *str)
 }
 
 /* geaenderte Zeilen der Vordergrund-Sitzung in den Bildspeicher */
+/* Strg+Umschalt+Esc (aus kbd_irq, IF aus): laeuft GUI.EXE in der
+   Vordergrund-Sitzung, bekommt sie die Taste als KEY_TASKMGR (grafischer
+   Task-Manager) -> 1. Liegt die letzte noch ungelesen vorn (zweites
+   Druecken) oder ist keine GUI da -> 0, der Kernel nimmt TASKMAN. Hat
+   die GUI sie nach 3 s nicht gelesen, haengt sie: vio_flush schaltet um */
+static unsigned char tm_fwd;
+static unsigned long tm_at;
+static int tm_take(void)
+{
+    if (kbd_head == kbd_tail || kbd_buf[kbd_tail] != KEY_TASKMGR)
+        return 0;
+    kbd_tail = (unsigned char)((kbd_tail + 1) % KBD_NBUF);
+    return 1;
+}
+int __far vio_tm_key(void)
+{
+    int t;
+    unsigned char n;
+    const char *m, *p;
+    if (tm_fwd && tm_take()) {
+        tm_fwd = 0;
+        return 0;
+    }
+    tm_fwd = 0;
+    for (t = 0; t < NTASK; t++) {
+        if (task[t].state == T_FREE || task[t].session != fg)
+            continue;
+        for (p = task[t].name, m = "GUI.EXE"; *m && (*p == *m || *p == *m + 32); p++, m++)
+            ;
+        if (!*m && !*p)
+            break;
+    }
+    n = (unsigned char)((kbd_head + 1) % KBD_NBUF);
+    if (fg < 0 || t == NTASK || n == kbd_tail)
+        return 0;
+    kbd_buf[kbd_head] = KEY_TASKMGR;
+    kbd_bufsh[kbd_head] = 0;
+    kbd_head = n;
+    tm_fwd = 1;
+    tm_at = get_ticks();
+    return 1;
+}
+
 void __far vio_flush(void)
 {
     unsigned a, b, f;
+
+    if (tm_fwd && get_ticks() - tm_at >= 300) {
+        f = irq_off();
+        tm_fwd = 0;
+        if (tm_take())
+            kbd_tm_req = 1;         /* GUI haengt: Text-Task-Manager    */
+        irq_restore(f);
+    }
 
     if (fg >= 0 && ses[fg].gfx) {   /* Grafik: Text bleibt im Puffer,   */
         gptr_update();              /* nur der Mauszeiger               */

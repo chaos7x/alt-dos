@@ -265,7 +265,7 @@ neue Werkzeuge nur auf späteren Disketten bzw. der Platte eintragen
   neue FAPI-Aufrufe nicht in `fapi_nolock` aufnehmen. Daten je Programm
   immer über `PR(t)` (Threads).
 - GUI.EXE (`gui/`): DGROUP knapp (`grep "^DGROUP" build/gui.map`,
-  heute B970h; `ww[]` und `dcv[]` fern seit 08.12.2026, Zeiger
+  heute B9C0h; `ww[]` und `dcv[]` fern seit 08.12.2026, Zeiger
   `struct wnd FAR *`/`struct dcs FAR *`, keine Casts auf nahe Zeiger) –
   vor und nach jeder Änderung vergleichen. Neue Texte in
   gdi.c/user.c/krnl.c fern (`static const char __far`) und über `glogfn`
@@ -275,6 +275,10 @@ neue Werkzeuge nur auf späteren Disketten bzw. der Platte eintragen
   (build.sh prüft mit `tools/bp2check.py`). Exporte/Ordinalzahlen in
   `gui/ordinals.txt`, eigene Programme `gui/native.txt` (nur hinten
   anhängen). Stand in `docs/GUI-WIN16.md`, `docs/GUI-NATIV.md`.
+  Auf einen FX-Kunden wartet die GUI nie ewig: hängt er (5 s still,
+  in keinem Aufruf), gibt `px_proc` 0 zurück (Task-Manager, 09.12.2026).
+  Strg+Umschalt+Esc in der GUI: Kernel reicht `KEY_TASKMGR` weiter
+  (`vio_tm_key`), TASKMGR.EXE; ungelesen nach 3 s -> TASKMAN.
 - Bildschirm nur über Sitzungen (`vio.c`): Zeile 0 Titel, 1–23 Sitzung,
   24 Status (bei 43/50 Zeilen entsprechend tiefer). Programme schreiben in
   den Puffer ihrer Sitzung (Puffer immer 50 Zeilen groß). `VioSetMode(1)`

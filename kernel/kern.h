@@ -556,6 +556,10 @@ unsigned kbd_rate(unsigned v);      /* Tastatur F3h, FFFFh = abfragen      */
 unsigned kbd_shift(void);           /* KBDSHIFT_*                          */
 extern unsigned char kbd_lsh;       /* KBDSHIFT_* der zuletzt geholten Taste */
 void kbd_flush(void);
+#define KBD_NBUF 32                     /* Tastenring (kbd.c)            */
+extern unsigned short kbd_buf[KBD_NBUF];
+extern unsigned char  kbd_bufsh[KBD_NBUF], kbd_head, kbd_tail;
+int  __far vio_tm_key(void);            /* vio.c: Strg+Umschalt+Esc an die GUI */
 int  kbd_set_layout(unsigned sel, unsigned off);   /* fehlende Zeichen, -1 */
 int  kbd_derive(void);                  /* nach CHCP                        */
 extern unsigned kbd_sel;                /* Belegung (Kennung bei Offset 4)  */
