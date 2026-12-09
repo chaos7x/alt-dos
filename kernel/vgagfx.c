@@ -1609,6 +1609,22 @@ void __far gptr_update(void)
     gptr_update_v(0);
 }
 
+/* Energieverwaltung (apm.c): vor dem Schlaf das Grafikbild der Sitzung
+   vorn sichern wie beim Sitzungswechsel; nach dem Aufwachen die Karte
+   ganz neu einstellen (Text: Register, Zeichensatz, Zeilen; Grafik:
+   Modus und Bild aus der Sicherung) - das BIOS stellt nach APM-Suspend
+   meist nur den Modus 03h her, nach Strom aus gar nichts */
+void __far vio_pm(int wake)
+{
+    if (!wake) {
+        gfx_out();
+        return;
+    }
+    hw_gfx = 0xFF;                      /* Karte haelt nichts            */
+    hw_lines = 0;
+    redraw();
+}
+
 /* Leerlauf des Schedulers (vor HLT): Zeiger im Strahlruecklauf zeichnen */
 void __far vio_idle(void)
 {

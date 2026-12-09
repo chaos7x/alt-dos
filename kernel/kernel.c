@@ -59,7 +59,7 @@ extern unsigned short isr_table[48];
 extern unsigned short mem_conv_kb, mem_ext_kb;   /* vom BIOS, im Real Mode */
 extern unsigned char cpu_386, bios_date[9], bios_model, vga_ok;
 extern unsigned short fpu_ok, bios_equip, bios_ports[7];
-static void sys_info(struct fapi_sysinfo __far *si);
+static unsigned pic_mask;               /* unten: gesetztes Bit = maskiert */
 extern unsigned char bios_hdcount, bios_fdpt[32];    /* INT 41h/46h vom Start (IDE.SYS) */
 extern unsigned char  a20_ok;                     /* im Real Mode geprueft  */
 extern unsigned short fapi_dx;                    /* viertes FAPI-Argument  */
@@ -416,7 +416,7 @@ static int proc_prot(int t)
     return 0;
 }
 
-static unsigned char apm_none;          /* APM=OFF: SHUTDOWN schaltet nicht aus */
+unsigned char apm_none;                 /* APM=OFF: SHUTDOWN schaltet nicht aus (apm.c) */
 
 static void system_down(int restart)
 {
@@ -4221,7 +4221,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
     case FAPI_SYSINFO:
         if (!user_ok(usel, a1, sizeof(struct fapi_sysinfo), 1))
             return FAPI_ERROR;
-        sys_info(MK_FP(usel, a1));
+        sys_info2(MK_FP(usel, a1), ~pic_mask & ~4u);    /* k2misc.c */
         return 0;
 
     case FAPI_SUBST: {                          /* SUBST X: Pfad / X: /D */
@@ -5150,6 +5150,9 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
 
     case FAPI_THREAD:
         return thread_fapi(usel, a1, a2);
+
+    case FAPI_POWER:                            /* APM (apm.c)            */
+        return apm_fapi(usel, a1, a2, a3);
     }
     return FAPI_ERROR;
 }
@@ -5491,20 +5494,6 @@ int boot_session;
 static const char *drv_name(int d)
 {
     return drv[d].name;
-}
-
-static void sys_info(struct fapi_sysinfo __far *si)
-{
-    unsigned i, k;
-    sys_info2(si, ~pic_mask & ~4u);         /* ohne Kaskade (k2misc.c)    */
-    if (apm_none & 1)
-        si->rsv |= 0x80;                    /* APM=OFF                    */
-    for (i = 0; i < 6; i++) {
-        si->drivers[i][0] = 0;
-        if (i < NDRV && drv[i].used)
-            for (k = 0; k < 12 && drv[i].name[k]; k++)
-                si->drivers[i][k] = drv[i].name[k], si->drivers[i][k + 1] = 0;
-    }
 }
 
 /* Auftrag je Treiber (Phase 6): nur der Kopf bis 'count' - READ/WRITE/

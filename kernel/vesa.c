@@ -29,7 +29,8 @@ static void rm_call(struct rmregs *r)
 {
     struct rmregs __far *p;
     unsigned i;
-    r->intno = rm_apm == 2 ? 0x13 : rm_apm ? 0x15 : 0x10;   /* nicht aus r: */
+    r->intno = rm_apm == 3 ? 0x0115 :   /* APM-Suspend: wie INT 13h mit  */
+               rm_apm == 2 ? 0x13 : rm_apm ? 0x15 : 0x10;   /* BIOS-Takt; nicht aus r: */
                                         /* die meisten Aufrufer           */
     rm_apm = 0;                         /* lassen intno ungesetzt (Stack)    */
     rm_kcr3 = paging_cr3();
@@ -354,6 +355,27 @@ static void apm(struct rmregs *r, unsigned ax, unsigned bx, unsigned cx)
     r->bx = bx;
     r->cx = cx;
     rm_apm = 1;
+    rm_call(r);
+}
+
+/* fuer apm.c: APM-Aufruf AX/BX/CX, r mit den Rueckgabewerten. bios = 1
+   (Standby/Suspend 5307h): wie der INT-13h-Rueckfall mit den Interrupts
+   und dem Takt des BIOS (start.asm, intno 0115h) - das BIOS darf waehrend
+   des Schlafs und beim Aufwachen seine Interrupts sehen; pic/pdiv wie dort */
+void __far apm_call(void *rr, unsigned ax, unsigned bx, unsigned cx, int bios)
+{
+    extern unsigned short bios_pic;     /* start.asm: Maske beim Start    */
+    extern unsigned kpit_div;
+    struct rmregs *r = (struct rmregs *)rr;
+    unsigned i;
+    for (i = 0; i < sizeof(*r); i++)
+        ((unsigned char *)r)[i] = 0;
+    r->ax = ax;
+    r->bx = bx;
+    r->cx = cx;
+    r->pic = bios_pic;
+    r->pdiv = kpit_div ? kpit_div : 11932;
+    rm_apm = (unsigned char)(bios ? 3 : 1);
     rm_call(r);
 }
 

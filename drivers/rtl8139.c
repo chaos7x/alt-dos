@@ -84,6 +84,7 @@ static unsigned rxpos;                  /* naechster Rahmen im Ring        */
 static unsigned char txbusy[4], txcur;
 static int ifc = -1;
 static unsigned irq_on, promisc;
+static unsigned char mar[8] = { 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF };  /* Sammeladressen */
 static struct net_reg reg;
 static struct net_pkt rp;               /* DS, nicht Stapel (SS != DS)     */
 static struct net_stats st;
@@ -209,7 +210,6 @@ static unsigned mc_bit(const unsigned char __far *a)
 static unsigned rtl_ctl(void __far *v)
 {
     struct net_ctl __far *c = v;
-    unsigned char m[8];
     unsigned i, b;
     switch (c->cmd) {
     case NC_LINK:
@@ -220,13 +220,13 @@ static unsigned rtl_ctl(void __far *v)
         return 0;
     case NC_MCAST:
         for (i = 0; i < 8; i++)
-            m[i] = 0;
+            mar[i] = 0;
         for (i = 0; i + 6 <= c->len; i += 6) {
             b = mc_bit((unsigned char __far *)MK_FP(c->sel, c->off) + i);
-            m[b >> 3] |= (unsigned char)(1 << (b & 7));
+            mar[b >> 3] |= (unsigned char)(1 << (b & 7));
         }
         for (i = 0; i < 8; i++)
-            wr8(MAR0 + i, m[i]);
+            wr8(MAR0 + i, mar[i]);
         return 0;
     case NC_PROMISC:
         promisc = c->arg ? RCR_AAP : 0;
@@ -241,6 +241,38 @@ static unsigned rtl_ctl(void __far *v)
         return 0;
     }
     return 1;
+}
+
+/* Zuruecksetzen (Start, DRV_RESUME) -> 0 ok */
+static int chip_reset(void)
+{
+    unsigned k;
+    wr8(CONFIG1, 0);                    /* aus dem Stromsparen holen       */
+    wr8(CR, CR_RST);
+    for (k = ticks(); rd8(CR) & CR_RST; )
+        if ((unsigned)(ticks() - k) > 100)
+            return -1;
+    return 0;
+}
+
+/* Ring, Sendepuffer, Sammeladressen, Empfang/Senden an (die MAC laedt
+   die Karte beim Reset selbst aus dem EEPROM) */
+static void chip_start(void)
+{
+    unsigned i;
+    wr32(RBSTART, bphys);
+    for (i = 0; i < 4; i++) {
+        wr32(TSAD0 + 4 * i, bphys + (unsigned)(RXBUF + i * TXSZ));
+        txbusy[i] = 0;
+    }
+    txcur = 0;
+    for (i = 0; i < 8; i++)
+        wr8(MAR0 + i, mar[i]);
+    wr8(CR, CR_RE | CR_TE);
+    wr32(RCR, RCR_VAL | promisc);
+    wr32(TCR, 0x03000600UL);            /* Lueckenzeit Norm, DMA 1024 Byte */
+    outl(io + MPC, 0, 0);
+    rxpos = 0;
 }
 
 #pragma code_seg("ITEXT", "ICODE")   /* nur beim INIT */
@@ -278,25 +310,13 @@ static void init(void)
     }
     promisc = has_opt(r->args, "/PROMISC") ? RCR_AAP : 0;
 
-    wr8(CONFIG1, 0);                    /* aus dem Stromsparen holen       */
-    wr8(CR, CR_RST);
-    for (k = ticks(); rd8(CR) & CR_RST; )
-        if ((unsigned)(ticks() - k) > 100) {
-            dputs("  RTL8139.SYS: Karte reagiert nicht auf Reset\n");
-            return;
-        }
+    if (chip_reset()) {
+        dputs("  RTL8139.SYS: Karte reagiert nicht auf Reset\n");
+        return;
+    }
     for (i = 0; i < 6; i++)
         reg.mac[i] = rd8(IDR0 + i);
-    wr32(RBSTART, bphys);
-    for (i = 0; i < 4; i++)
-        wr32(TSAD0 + 4 * i, bphys + (unsigned)(RXBUF + i * TXSZ));
-    for (i = 0; i < 8; i++)
-        wr8(MAR0 + i, 0xFF);            /* bis der Stapel eine Liste gibt  */
-    wr8(CR, CR_RE | CR_TE);
-    wr32(RCR, RCR_VAL | promisc);
-    wr32(TCR, 0x03000600UL);            /* Lueckenzeit Norm, DMA 1024 Byte */
-    outl(io + MPC, 0, 0);
-    rxpos = 0;
+    chip_start();                       /* MAR: alle, bis der Stapel eine Liste gibt */
 
     k = irq && irq < 16 ? (has_opt(r->args, "/NOIRQ") ? 2 : set_irq(irq, rtl_irq) ? 1 : 0) : 3;
     irq_on = k == 0;
@@ -357,9 +377,16 @@ void strategy(void)
         init();
         break;
     case DRV_DEINIT:                    /* DEVLOAD /U: Karte anhalten      */
+    case DRV_SUSPEND:                   /* APM: Schlaf (6.6)               */
         outw(io + IMR, 0);
         wr8(CR, 0);
         r->status = DRV_OK;
+        break;
+    case DRV_RESUME:                    /* wie beim Start                  */
+        r->status = chip_reset() ? DRV_ERR_IO : DRV_OK;
+        chip_start();
+        outw(io + ISR, 0xFFFF);
+        outw(io + IMR, irq_on ? I_ALL : 0);
         break;
     default:
         r->status = DRV_ERR_CMD;

@@ -1720,6 +1720,7 @@ selbst nur 8.3 kennt.
 | 110 | DosTimerAsync/DosTimerStart/DosTimerStop | Zeitgeber (6.5, wie OS/2 1.x): BX = 0 einmal, 1 regelmäßig, 2 anhalten; CX = `struct fapi_timer` (`ms`, `sem` = Systemsemaphore aus DosCreateSem, `ht` Kennung zurück). Bei Ablauf wird die Semaphore freigegeben; höchstens 16 Zeitgeber, sie enden mit dem Prozess |
 | 111 | VioWin (6.6) | Textsitzung im Fenster der GUI: BX = 0 `VW_INFO` (DX = `struct fapi_viowin`: Zeilen, Cursor, Grafik, Fokus, Vollbild, Task, Titel), 1 `VW_GETBUF` -> Selektor auf den Textpuffer, 2 `VW_FOCUS` (CX = Sitzung \| 8000h: Tasten an die Sitzung, ohne: zurück), 3 `VW_FULL` Vollbild, 4 `VW_FONT` (4096 Byte 8x16-Zeichensatz der Codepage nach DX). Die Sitzung startet DosExecPgm mit `EXEC_WINDOW` (4, -> 8000h \| Sitzung); nur ihr Wirt darf sie bedienen |
 | 111 | VioWin (6.6) | Textsitzung im Fenster der GUI: BX = 0 `VW_INFO` (DX = `struct fapi_viowin`: Zeilen, Cursor, Grafik, Fokus, Vollbild, Task, Titel), 1 `VW_GETBUF` -> Selektor auf den Textpuffer, 2 `VW_FOCUS` (CX = Sitzung \| 8000h: Tasten an die Sitzung, ohne: zurück), 3 `VW_FULL` Vollbild, 4 `VW_FONT` (4096 Byte 8x16-Zeichensatz der Codepage nach DX). Die Sitzung startet DosExecPgm mit `EXEC_WINDOW` (4, -> 8000h \| Sitzung); nur ihr Wirt darf sie bedienen |
+| 112 | DosPower (6.6) | Energieverwaltung über APM (POWER.EXE): BX = 0 `PWR_QUERY` (CX = `struct fapi_power`, DX = Größe: Version, verbunden/aus/befolgt/Anforderung offen, Netz, Akku, Ladestand, Restminuten, Schlafphasen, Dauer der letzten, letztes BIOS-Ereignis, Treiber ohne Wiederaufnahme); 1 `PWR_STANDBY`, 2 `PWR_SUSPEND` → kehrt nach dem Aufwachen mit 0 zurück, FAPI_ERR_DENIED (kein APM, `APM=OFF`), FAPI_ERR_NOTREADY (BIOS lehnt ab), FAPI_ERR_INUSE; 3 `PWR_EVENTS` (CX = 1/0) Anforderungen des BIOS befolgen/abweisen |
 | 106 | DosMakeNmPipe/DosConnectNmPipe/DosDisConnectNmPipe/DosPeekNmPipe/DosWaitNmPipe/DosTransactNmPipe/DosCallNmPipe | Named Pipes (6.5, wie OS/2 1.x): BX = 0 Instanz anlegen (CX = `\PIPE\name`, DX = 1 Nachrichtenbetrieb) -> Handle, 1 auf einen Kunden warten, 2 Kunden abhängen, 3 nachsehen (DX = `struct fapi_nppeek`: Daten, Füllstand, Zustand), 4 warten, bis eine Instanz lauscht (DX = Zeiger auf Frist in ms), 5 Nachricht hin und Antwort zurück (DX = `struct fapi_nptrans`), 6 dasselbe mit Öffnen und Schließen (CX = Name, DX = `struct fapi_npcall`). Der Kunde öffnet den Namen mit DosOpen; Lesen, Schreiben, Schließen wie bei Dateien. 8 Instanzen, 2 KB je Richtung |
 | 84 | DosProc         | BX = 0 (`PROC_INFO`): CX = Tasknummer → `struct fapi_proc` bei DX (Zustand, Art FAPI/DOS-Box/ruhende Box, Sitzung, Aufrufer, Merker eigener/geschützt, Größe, Name, Anfang der Befehlszeile), Fehler hinter dem letzten Platz; BX = 1 (`PROC_KILL`): Task CX beenden (Rückgabewert 255 wie Strg+C) → FAPI_ERR_DENIED für den eigenen Task, seine Aufrufer und die Shell der ersten Sitzung BX = 3 (`PROC_INFO3`, 6.5/5.6, MEM /C): wie PROC_INFO2, dahinter `code_kb`, `data_kb`, `alloc_kb`, `nseg` und `shared` (mit wie vielen Tasks der Code geteilt ist) aus der LDT des Programms. |
 | 78 | VioSetAnsi      | BX = 1 an, 0 aus, 2 abfragen → bisheriger Zustand; ANSI-Folgen (ESC[…H/f/A–D/s/u/J/K/m) in der TTY-Ausgabe der eigenen Sitzung, wie OS/2 |
@@ -1842,6 +1843,13 @@ Modus. Nach Fehlern geht die Platte auf PIO zurück. CD-ROMs bleiben bei
 PIO. Platten über 128 GB (LBA48) werden ganz genutzt – bis 2 TB, weil
 der Kernel Sektoren mit 32 Bit zählt; Startmeldung „… GB (LBA48)“.
 MSD zeigt die APM-Version des BIOS.
+`POWER` (6.6, Diskette 4) zeigt den APM-Zustand (Version, Netz/Akku,
+Ladestand, Schlafphasen) und legt den Rechner mit `POWER STANDBY` bzw.
+`POWER SUSPEND` schlafen; nach dem Aufwachen laufen Platte, Netzkarte,
+Maus und Bild weiter, die Uhr wird nachgestellt. Anforderungen des BIOS
+(Taste, Deckel, Zeitgeber im Setup) befolgt der Kernel, sobald kein
+Programm mitten in einer Operation steckt; `POWER EVENTS OFF` weist sie
+ab. Geprüft in QEMU und 86Box (P3B-F, echter Schlaf).
 `EJECT X:` wirft CDs (IDE/ATAPI, SCSI) und SCSI-Wechselplatten (ZIP, MO)
 aus, solange dort keine Datei offen ist.
 `DEVLOAD Treiber [Argumente]` lädt einen Gerätetreiber (`.SYS`, wie

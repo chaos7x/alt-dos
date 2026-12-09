@@ -521,6 +521,11 @@ void __far pnp_line(unsigned i, char __far *buf);  /* Startmeldung       */
 unsigned __far apm_ver(void);               /* vesa.c: APM-Version (12h = 1.2) */
 int __far apm_off(void);                   /* vesa.c: APM aus, nur bei Fehler zurueck */
 int __far acpi_off(void);                  /* vesa.c: ACPI S5, nur bei Fehler zurueck */
+void __far pci_pm(int wake);                /* bus.c: PCI-Koepfe sichern/zurueck */
+void __far vio_pm(int wake);                /* vgagfx.c: Bild vor/nach dem Schlaf */
+void __far apm_call(void *r, unsigned ax, unsigned bx, unsigned cx, int bios);  /* vesa.c */
+void __far apm_poll(void);                  /* apm.c: Ereignisse (aus tmr_poll) */
+unsigned __far apm_fapi(unsigned usel, unsigned fn, unsigned p, unsigned n);    /* FAPI_POWER */
 /* SVGA-Zustand der DOS-Boxen (vesa.c, fuer vgagfx.c) */
 struct vbox { unsigned long bytes, phys; unsigned gmul; unsigned char split; };
 int __far vesa_boxinfo(unsigned m, struct vbox __far *o);

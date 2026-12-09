@@ -63,6 +63,7 @@
 static unsigned io, irq, w16, txpage, rxs, pstop;
 static unsigned irq_on, rcr = 0x0C;     /* Rundruf + Mehrfach              */
 static unsigned char txbusy;
+static unsigned char mar[8] = { 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF };  /* Sammeladressen */
 static int ifc = -1;
 static struct net_reg reg;
 static struct net_pkt rp;
@@ -260,7 +261,6 @@ static unsigned mc_bit(const unsigned char __far *a)
 static unsigned ne_ctl(void __far *v)
 {
     struct net_ctl __far *c = v;
-    unsigned char m[8];
     unsigned i, b;
     switch (c->cmd) {
     case NC_LINK:                       /* DP8390 kennt keinen Status     */
@@ -268,14 +268,14 @@ static unsigned ne_ctl(void __far *v)
         return 0;
     case NC_MCAST:
         for (i = 0; i < 8; i++)
-            m[i] = 0;
+            mar[i] = 0;
         for (i = 0; i + 6 <= c->len; i += 6) {
             b = mc_bit((unsigned char __far *)MK_FP(c->sel, c->off) + i);
-            m[b >> 3] |= (unsigned char)(1 << (b & 7));
+            mar[b >> 3] |= (unsigned char)(1 << (b & 7));
         }
         wr(CR, C_NODMA | C_PAGE1 | C_START);
         for (i = 0; i < 8; i++)
-            wr(8 + i, m[i]);
+            wr(8 + i, mar[i]);
         wr(CR, C_NODMA | C_START);
         return 0;
     case NC_PROMISC:
@@ -293,6 +293,40 @@ static unsigned ne_ctl(void __far *v)
         return 0;
     }
     return 1;
+}
+
+/* Karte anhalten und den Ring einrichten (Start, DRV_SUSPEND) */
+static void chip_stop(void)
+{
+    wr(CR, C_NODMA | C_STOP);
+    wr(DCR, w16 ? 0x49 : 0x48);
+    wr(RBCR0, 0);
+    wr(RBCR1, 0);
+    wr(RCR, 0x20);
+    wr(TCR, 0x02);
+    wr(PSTART, rxs);
+    wr(PSTOP, pstop);
+    wr(BNRY, rxs);
+    wr(TPSR, txpage);
+    wr(ISR, 0xFF);
+    wr(IMR, 0);
+}
+
+/* MAC, Sammeladressen, Ring vorn, Empfang an (Start, DRV_RESUME) */
+static void chip_start(void)
+{
+    unsigned i;
+    wr(CR, C_NODMA | C_PAGE1 | C_STOP);
+    for (i = 0; i < 6; i++)
+        wr(1 + i, reg.mac[i]);
+    for (i = 0; i < 8; i++)
+        wr(8 + i, mar[i]);
+    wr(CURR, rxs + 1);
+    wr(CR, C_NODMA | C_START);
+    wr(ISR, 0xFF);
+    wr(IMR, irq_on ? (I_PRX | I_PTX | I_RXE | I_TXE | I_OVW | I_CNT) : 0);
+    wr(TCR, 0x00);
+    wr(RCR, rcr);
 }
 
 /* ---- Suche ----------------------------------------------------------- */
@@ -483,18 +517,7 @@ static void init(void)
     for (i = 0; i < 6; i++)
         reg.mac[i] = prom[i];
 
-    wr(CR, C_NODMA | C_STOP);
-    wr(DCR, w16 ? 0x49 : 0x48);
-    wr(RBCR0, 0);
-    wr(RBCR1, 0);
-    wr(RCR, 0x20);
-    wr(TCR, 0x02);
-    wr(PSTART, rxs);
-    wr(PSTOP, pstop);
-    wr(BNRY, rxs);
-    wr(TPSR, txpage);
-    wr(ISR, 0xFF);
-    wr(IMR, 0);
+    chip_stop();
 
     k = 0;                              /* IRQ: 0 ok, 1 belegt, 2 /NOIRQ, 3 keiner */
     if (has_opt(r->args, "/NOIRQ"))
@@ -507,20 +530,9 @@ static void init(void)
             k = 1;
     }
     irq_on = k == 0;
-
-    wr(CR, C_NODMA | C_PAGE1 | C_STOP);
-    for (i = 0; i < 6; i++)
-        wr(1 + i, reg.mac[i]);
-    for (i = 0; i < 8; i++)
-        wr(8 + i, 0xFF);
-    wr(CURR, rxs + 1);
-    wr(CR, C_NODMA | C_START);
-    wr(ISR, 0xFF);
-    wr(IMR, irq_on ? (I_PRX | I_PTX | I_RXE | I_TXE | I_OVW | I_CNT) : 0);
-    wr(TCR, 0x00);
     if (has_opt(r->args, "/PROMISC"))
         rcr = 0x1C;
-    wr(RCR, rcr);
+    chip_start();
 
     reg.version = 1;
     reg.size = sizeof(reg);
@@ -578,6 +590,16 @@ void strategy(void)
     case DRV_DEINIT:                    /* DEVLOAD /U: Karte anhalten      */
         wr(IMR, 0);
         wr(CR, C_NODMA | C_STOP);
+        r->status = DRV_OK;
+        break;
+    case DRV_SUSPEND:                   /* APM: Schlaf (6.6)               */
+        chip_stop();
+        r->status = DRV_OK;
+        break;
+    case DRV_RESUME:                    /* wie beim Start; Sendeauftrag    */
+        chip_stop();                    /* von vorher ist verloren         */
+        txbusy = 0;
+        chip_start();
         r->status = DRV_OK;
         break;
     default:

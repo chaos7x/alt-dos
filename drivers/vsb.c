@@ -982,6 +982,10 @@ void strategy(void)
         devhlp_ptr = MK_FP(r->devhlp_sel, r->devhlp_off);
         init();
         break;
+    case DRV_SUSPEND:                   /* APM (6.6): keine eigene Hardware */
+    case DRV_RESUME:
+        r->status = DRV_OK;
+        break;
     case DRV_DEINIT:                    /* DEVLOAD /U: Boxen verstummen   */
         for (t = 0; t < NT; t++) {
             sb[t].act = 0;

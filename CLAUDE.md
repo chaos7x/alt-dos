@@ -118,6 +118,10 @@ neue Werkzeuge nur auf späteren Disketten bzw. der Platte eintragen
 (`HDDOS`, `HDDEMO`) – Diskette 1 ist voll. Neue Netzkartentreiber in
 `HDSYS4` (Diskette 4, `\DOS\SYSTEM`) und in `probe_late` von
 `apps/task_setup.c`: SETUP probiert sie nach dem Kopieren vom Ziel aus.
+Treiber mit eigener Hardware beantworten `DRV_SUSPEND`/`DRV_RESUME`
+(8/9, APM-Schlaf, 6.6): Zustand sichern bzw. Chip neu aufsetzen; wer es
+nicht kennt, steht nach dem Aufwachen in POWER unter „Ohne
+Wiederaufnahme“ (`docs/TREIBER.md` „APM-Schlaf“).
 
 ## Aufbau
 

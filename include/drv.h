@@ -43,6 +43,16 @@ struct drv_header {
                                        Kernel danach selbst frei. Wer den
                                        Befehl nicht kennt (DRV_ERR_CMD),
                                        bleibt geladen. */
+#define DRV_SUSPEND     8           /* Energieverwaltung (6.6, APM): der
+                                       Rechner schlaeft gleich - Karte
+                                       anhalten, Interrupts der Karte aus,
+                                       Busmaster stoppen -> DRV_OK       */
+#define DRV_RESUME      9           /* nach dem Aufwachen: Geraet wieder
+                                       einrichten (Register, Ringpuffer,
+                                       Interrupt), als waere es eben
+                                       zurueckgesetzt -> DRV_OK. Treiber,
+                                       die beides nicht kennen
+                                       (DRV_ERR_CMD), nennt POWER        */
 #define DRV_MAXUNITS    8
 
 #define DRV_OK          0

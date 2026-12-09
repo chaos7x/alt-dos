@@ -19,6 +19,7 @@ const char * __far kf_drv_name(int d);
 extern unsigned short mem_conv_kb, mem_ext_kb;   /* start.asm, Real Mode  */
 extern unsigned char cpu_386, cpu_486, bios_date[9], bios_model, vga_ok;
 extern unsigned short fpu_ok, bios_equip, bios_ports[7];
+extern unsigned char apm_none;          /* kernel.c: APM=OFF              */
 
 /* DosSysInfo ohne die Treiberliste (die steht in kernel.c) */
 void __far sys_info2(struct fapi_sysinfo __far *si, unsigned irq_used)
@@ -33,7 +34,9 @@ void __far sys_info2(struct fapi_sysinfo __far *si, unsigned irq_used)
     si->bios_date[8] = 0;
     si->fdtype[0] = (unsigned char)fd_type(0);
     si->fdtype[1] = (unsigned char)fd_type(1);
-    si->rsv = (unsigned char)apm_ver();     /* APM-Version, Bit 7 kernel.c */
+    si->rsv = (unsigned char)apm_ver();     /* APM-Version, Bit 7 APM=OFF */
+    if (apm_none & 1)
+        si->rsv |= 0x80;
     si->equip = bios_equip;
     for (i = 0; i < 4; i++)
         si->com[i] = bios_ports[i];
@@ -46,6 +49,13 @@ void __far sys_info2(struct fapi_sysinfo __far *si, unsigned irq_used)
     si->uptime_s = uptime_s;
     rom_str(0xF0000UL, 0xFFFF, si->bios_name, 64);
     rom_str(0xC0000UL, 0x0800, si->vbios_name, 64);
+    for (i = 0; i < 6; i++) {               /* Treiber (bis 6.5 kernel.c) */
+        unsigned k;
+        si->drivers[i][0] = 0;
+        if (i < NDRV && drv[i].used)
+            for (k = 0; k < 12 && drv[i].name[k]; k++)
+                si->drivers[i][k] = drv[i].name[k], si->drivers[i][k + 1] = 0;
+    }
 }
 
 /* ---- Echtzeituhr (CMOS) ------------------------------------------------ */

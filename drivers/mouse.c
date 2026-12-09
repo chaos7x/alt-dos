@@ -74,6 +74,7 @@ static unsigned base, irq;              /* base 0 und irq 12: PS/2      */
 static unsigned char bus;               /* 1 InPort, 2 Logitech         */
 static unsigned char nbtn;
 static unsigned char pk[4], pn;         /* Paket im Aufbau              */
+static volatile unsigned char ack_skip;  /* DRV_RESUME: FAh der Maus kommt */
 static unsigned char btn;               /* Tasten zuletzt (MOU_*)       */
 static char line[128];
 
@@ -164,6 +165,10 @@ static void ps2_irq(void)
 
     while (((st = inp(KBC_STAT)) & (KS_OBF | KS_AUX)) == (KS_OBF | KS_AUX)) {
         c = inp(KBC_DATA);
+        if (ack_skip && pn == 0 && c == 0xFA) {
+            ack_skip = 0;               /* Antwort auf F4h (Aufwachen)  */
+            continue;
+        }
         if (pn == 0 && !(c & 0x08))
             continue;                   /* Bit 3 im ersten Byte immer 1 */
         pk[pn++] = c;
@@ -569,6 +574,31 @@ void strategy(void)
         else if (base) {
             outp(IER(base), 0x00);
             outp(MCR(base), 0x00);
+        }
+        r->status = DRV_OK;
+        break;
+    case DRV_SUSPEND:                   /* APM (6.6): nichts zu tun      */
+        r->status = DRV_OK;
+        break;
+    case DRV_RESUME:                    /* nach dem Aufwachen wie beim Start */
+        pn = 0;
+        if (irq == 12 && !base && !bus) {
+            /* Steuerbyte und Hilfsport stellt das BIOS her; die Maus
+               selbst kann nach dem Schlaf schweigen: Senden wieder an.
+               (Steuerbyte neu schreiben liess in QEMU ein Byte als
+               Taste durch.) Das FAh der Maus darf nicht als erstes
+               Byte eines Pakets gelten (Bit 3 gesetzt) - sonst bleiben
+               alle Pakete verschoben. */
+            ack_skip = 1;               /* holt meist die Interruptroutine */
+            devhlp(DH_KBDLOCK, 0, 1, 0);
+            aux_cmd(0xF4);
+            devhlp(DH_KBDLOCK, 0, 0, 0);
+            ack_skip = 0;
+        } else if (bus)
+            bus_irqs(1);
+        else if (base) {
+            outp(MCR(base), MCR_DTR | MCR_RTS | MCR_OUT2);
+            outp(IER(base), 0x01);
         }
         r->status = DRV_OK;
         break;

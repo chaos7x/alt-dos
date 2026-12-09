@@ -44,6 +44,7 @@ void __far tmr_poll(void)
 {
     unsigned long now;
     unsigned i, f;
+    apm_poll();                         /* Ereignisse des APM-BIOS (apm.c) */
     if (!tm_n)
         return;
     now = get_ticks();

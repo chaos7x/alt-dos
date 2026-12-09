@@ -630,7 +630,49 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   Code-/Datendeskriptoren), deren BIOS-Code aber den Selektor 40h als
   BIOS-Datenbereich annehmen darf – bei uns ist 40h SCRATCH2. Wirkung
   hätte es nur auf echten Notebooks (Takt drosseln), in 86Box/QEMU
-  keine.
+  keine. Bleibt zurückgestellt (Entscheidung des Nutzers, 09.12.2026:
+  APM Stufe 1+2 ohne Leerlauf).
+
+- APM-Schlaf und -Ereignisse (6.6, 09.12.2026, Wunsch des Nutzers aus
+  dem Abgleich mit den 90er-Systemen): `kernel/apm.c` (KTEXT2) verbindet
+  sich beim ersten Takt mit dem Real-Mode-APM (5300h, 5301h – 02h „schon
+  verbunden“ gilt –, 530Eh 1.2, 5308h/530Fh an), außer bei `APM=OFF`.
+  Real-Mode-Ausflug mit `intno` 0115h = INT 15h in BIOS-Umgebung wie der
+  INT-13h-Rückfall (PIC auf BIOS-Vektoren, PIT 18,2 Hz, STI; start.asm
+  stellt beides danach zurück) – das BIOS braucht während 5307h seine
+  Interrupts. `do_sleep`: Kernelsperre, `blk_flush`, `DRV_SUSPEND` (8)
+  an alle Treiber (IFS-Module nicht, Erkennung an der Endung), Bild
+  sichern (`vio_pm`), PCI-Kopfbereich aller Geräte sichern (`pci_pm`,
+  Dwords 1–15 in eine Seite), 5307h CX = 1/2; danach PCI zurück (nur
+  geänderte Dwords, Befehlswort zuletzt), `DRV_RESUME` (9), Tastatur-
+  Wiederholrate, Bild neu (`hw_gfx`/`hw_lines` ungültig, `redraw`);
+  Uhr: geschlafene Sekunden aus der RTC (Tagesrechnung nur mit Schieben)
+  auf `ticks` (Boxen stellen sich über `account` selbst nach). Treiber:
+  IDE (nIEN, Busmaster aus, PIIX-Zeitregister 40h–48h, danach Geometrie
+  und PIO/DMA-Modus neu, `wait_idle` 1,5 s), NE2000 und RTL8139 (Chip
+  neu starten, Ring/Multicast neu), Maus (PS/2 nur F4 – das Befehlsbyte
+  des KBC nicht anfassen, sonst kam eine Geistertaste; die Quittung FAh
+  verwirft `ack_skip`, sonst waren alle Pakete verschoben), virtuelle
+  Geräte und TCPIP nur OK. Treiber, die nicht OK melden, zeigt POWER
+  („Ohne Wiederaufnahme“). Ereignisse: `apm_poll` aus `tmr_poll` jede
+  Sekunde (bei offener Anforderung alle 0,2 s) 530Bh: 1/9 Bereitschaft,
+  2/0Ah Schlaf, 8 kritisch (sofort), 3/4/0Bh Aufwachen, das der Kernel
+  nicht selbst ausgelöst hat (Treiber neu), 5 Akku schwach (Meldung).
+  Befolgt wird nur ohne gehaltene Sperre und ohne Task mitten in einer
+  Operation, sonst bei APM 1.1+ 5307h CX = 4 („in Arbeit“, BIOS wartet);
+  `POWER EVENTS OFF` antwortet CX = 5 (abgelehnt).
+  Geprüft: QEMU (SeaBIOS meldet nur „APM suspend request“ und kehrt
+  zurück): POWER 1.2 verbunden, SUSPEND/STANDBY kehren zurück, Ping über
+  NE2000 und RTL8139, GRAFIK-Bild und Maus danach, keine Geistertasten.
+  86Box P3B-F (Award, 8 MB, PIIX4-IDE, RTL8139, Trio3D/2X): echter
+  Schlaf (Bild schwarz, 86Box hält an, Monitor `pause` weckt), danach
+  „Wieder wach.“, Ping, Uhr nachgestellt („zuletzt 12 s“), GRAFIK-Bild
+  und Mauszeiger zurück; nach zwei Schlafphasen XCOPY \DOS (252
+  Dateien), FC ohne Unterschied, CHKDSK sauber. BIOS-Ereignisse ließen
+  sich in keinem Emulator auslösen: SeaBIOS kennt keine, der Award-
+  Zeitgeber des P3B-F („Suspend Mode 30 Sec“) schaltet nur das Bild ab
+  und meldet über 530Bh nichts – der Ereignisweg ist damit nur auf
+  echter Hardware zu prüfen.
 
 - SCSI je Gerät für den Adaptec – erledigt (Wunsch des Nutzers, 15.11.2026:
   der AHA-2940UW ist sein Haupt-Controller, damals im echten Pentium

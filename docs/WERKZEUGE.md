@@ -563,6 +563,13 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   J/N, `/NOW` sofort, `/T:n` Countdown (Esc bricht ab), `/R` Neustart
   (`cmd_shutdown` in task_cmd.c, in QEMU geprüft).
 
+- POWER (6.6, `apps/task_power.c`, Diskette 4): ohne Argument APM-
+  Zustand (FAPI 70h `PWR_QUERY`), `POWER STANDBY`/`SUSPEND` schlafen,
+  `POWER EVENTS ON|OFF` Anforderungen des BIOS befolgen/abweisen, `/?`
+  Hilfe. Weil Diskette 1 voll war, liegen NC.EXE und TELNET.EXE seitdem
+  mit POWER.EXE auf Diskette 4 (`HDDOS4`). Einzelheiten
+  `docs/TREIBER.md` „APM-Schlaf“.
+
 - **BACKUP/RESTORE**: erledigt (s. Konventionen), die Reste am 25.11.2026
   (Auftrag des Nutzers): (1) Namen außerhalb der Codepage – FAPI 63h
   `FAPI_UNINAME` (fat.c `uni_fapi`, auf das Namensgedächtnis von Unicode

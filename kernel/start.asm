@@ -1589,7 +1589,10 @@ rm_int10_:
         mov     gs, ax
         lidt    [RMIVT]
         cmp     byte [RMR+20], 13h      ; INT 13h: BIOS-Interrupts und
-        jne     .nb                     ; -Takt (Fristen, IRQ 14/15)
+        je      .bi                     ; -Takt (Fristen, IRQ 14/15);
+        cmp     byte [RMR+21], 0        ; ebenso APM-Suspend (intno
+        je      .nb                     ; 0115h, apm.c)
+.bi:
         mov     al, 11h                 ; PIC auf die BIOS-Vektoren
         out     20h, al
         out     0A0h, al
@@ -1651,8 +1654,11 @@ rm_int10_:
         cli
         xor     ax, ax
         mov     ds, ax
-        cmp     byte [RMR+20], 13h      ; INT 13h: PIC und PIT zurueck
-        jne     .nk
+        cmp     byte [RMR+20], 13h      ; INT 13h/Suspend: PIC und PIT
+        je      .bk                     ; zurueck
+        cmp     byte [RMR+21], 0
+        je      .nk
+.bk:
         mov     ax, [046Ch]
         mov     [RMR+26], ax            ; BIOS-Takt nachher
         mov     al, 11h

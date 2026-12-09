@@ -1,0 +1,313 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * AT-DOS 6.6 - Energieverwaltung ueber APM: Bereitschaft (Standby),
+ * Schlaf (Suspend), Ereignisse des BIOS, Akkustand (KTEXT2)
+ *
+ * Wie DOS mit POWER.EXE ueber die Real-Mode-Schnittstelle des APM-BIOS
+ * (INT 15h 53xxh, derselbe kurze Ausflug in den Real Mode wie fuer das
+ * Video-BIOS, vesa.c apm_call). Verbunden wird beim ersten Abfragen
+ * (5300h pruefen, 5301h verbinden, 530Eh Treiberversion 1.2/1.1, 5308h
+ * Energieverwaltung an, 530Fh einkuppeln). Ab dann fragt der Kernel
+ * einmal je Sekunde 530Bh ab (aus tmr_poll: Scheduler und Takt) und
+ * befolgt Anforderungen des BIOS (Taste, Deckel, Zeitgeber im BIOS-
+ * Setup): geht es gerade nicht (jemand mitten in einer Plattenoperation),
+ * meldet er alle zwei Zehntelsekunden "in Arbeit" (5307h CX = 4, ab APM
+ * 1.1), bis es geht. CONFIG.SYS APM=OFF: der Kernel ruft das APM-BIOS
+ * gar nicht.
+ *
+ * Schlafen (do_sleep): Kernelsperre, alle Daten auf die Platten
+ * (blk_flush), Treiber halten ihre Karten an (DRV_SUSPEND), Grafikbild
+ * der Sitzung vorn sichern, PCI-Koepfe sichern, dann 5307h BX = 1,
+ * CX = 1/2 mit den Interrupts und dem Takt des BIOS (start.asm, wie der
+ * INT-13h-Rueckfall). Der Aufruf kehrt nach dem Aufwachen zurueck; dann
+ * in umgekehrter Folge: PCI-Koepfe, Treiber (DRV_RESUME), Tastaturrate,
+ * Bildschirm neu. PIC und PIT stellt der Ausflug selbst wieder her. Die
+ * Uhr liest der Kernel ohnehin aus dem CMOS; der Takt (ticks) springt
+ * um die geschlafene Zeit vor - DOS-Boxen holen dann ihre Uhr aus der
+ * Echtzeituhr nach (v86.c account).
+ */
+#include "../include/fapi_abi.h"
+#include "../include/drv.h"
+#include "k2.h"                         /* KTEXT2 */
+#include "ifs.h"
+#include "task.h"
+
+struct rmregs { unsigned short ax, bx, cx, dx, si, di, bp, es, ds, flags,
+                intno, pic, t0, t1, pdiv; };
+
+void __far kf_klock_enter(void);
+void __far kf_klock_leave(void);
+void __far kf_blk_flush(void);
+void __far kf_vio_kputs(int s, const char *str);
+unsigned __far kf_kbd_rate(unsigned v);
+
+extern int klock, current, task_top, boot_session;
+extern volatile unsigned long ticks;
+extern unsigned char apm_none;          /* kernel.c: APM=OFF (Bit 0)      */
+
+/* Fernaufruf der Strategieroutine: DS = Treiberdaten, ES:BX = Auftrag */
+static void drv_far(unsigned cs, unsigned ip, unsigned ds, unsigned es, unsigned bx);
+#pragma aux drv_far = \
+    "push ds" "push bp" "push ax" "push dx" "mov bp,sp" "mov ds,si" \
+    "call dword ptr ss:[bp]" "add sp,4" "pop bp" "pop ds" \
+    __parm [__ax] [__dx] [__si] [__es] [__bx] \
+    __modify [__ax __bx __cx __dx __si __di __es];
+
+unsigned seglim(unsigned sel);
+#pragma aux seglim = "xor cx,cx" "lsl cx,dx" __parm [__dx] __value [__cx];
+unsigned segwr(unsigned sel);           /* 1 = beschreibbar               */
+#pragma aux segwr = "xor ax,ax" "verw dx" "jnz short l1" "inc ax" "l1:" \
+    __parm [__dx] __value [__ax];
+
+static struct rmregs ar;
+static struct drv_req pr;               /* DS, nicht Stapel               */
+static unsigned char st;                /* 0 noch nicht, 1 verbunden, 2 kein APM */
+static unsigned char ver;               /* 12h = 1.2                      */
+static unsigned char busy;              /* apm_poll/Schlaf laeuft         */
+static unsigned char obey = 1;          /* Anforderungen des BIOS befolgen */
+static unsigned char pend;              /* wartende Anforderung: 1/2      */
+static unsigned char slept;             /* eben selbst geschlafen: 0003h
+                                           danach nur zur Kenntnis       */
+static unsigned long next_poll;
+static unsigned nsusp, last_s, last_ev, noresume;
+
+static const char m_low[] = "\n\xFE APM: Akku fast leer.\n";
+static const char m_rej[] = "\n\xFE APM: Bereitschaft/Schlaf abgelehnt (POWER EVENTS OFF).\n";
+
+static int connect(void)
+{
+    if (st)
+        return st == 1;
+    st = 2;
+    if (apm_none & 1)                   /* APM=OFF: BIOS nicht anfassen   */
+        return 0;
+    apm_call(&ar, 0x5300, 0, 0, 0);
+    if ((ar.flags & 1) || ar.bx != 0x504D)      /* 'PM'                  */
+        return 0;
+    ver = (unsigned char)(((ar.ax >> 4) & 0xF0) | (ar.ax & 0x0F));
+    apm_call(&ar, 0x5301, 0, 0, 0);     /* Real-Mode-Schnittstelle       */
+    if ((ar.flags & 1) && (ar.ax >> 8) != 0x02) /* 02h: schon verbunden  */
+        return 0;
+    if (ver >= 0x11)
+        apm_call(&ar, 0x530E, 0, ver >= 0x12 ? 0x0102 : 0x0101, 0);
+    apm_call(&ar, 0x5308, 1, 1, 0);     /* Energieverwaltung an          */
+    if (ver >= 0x11)
+        apm_call(&ar, 0x530F, 1, 1, 0); /* einkuppeln                    */
+    st = 1;
+    return 1;
+}
+
+/* Datum/Uhrzeit (FAT-Format) -> Tage seit 1980, Sekunden des Tages */
+static unsigned day_of(unsigned d)
+{
+    static const unsigned short cum[12] = { 0, 31, 59, 90, 120, 151, 181,
+                                            212, 243, 273, 304, 334 };
+    unsigned y = d >> 9, m = (d >> 5) & 15, n;
+    if (m < 1 || m > 12)
+        m = 1;
+    n = y * 365 + (y + 3) / 4 + cum[m - 1] + (d & 31);
+    if (m > 2 && (y & 3) == 0)
+        n++;
+    return n;
+}
+
+static unsigned long sec_of(unsigned t)
+{
+    unsigned long s = (t >> 11) * 60u + ((t >> 5) & 63);    /* Minuten  */
+    return (s << 6) - (s << 2) + ((t & 31) << 1);
+}
+
+/* Auftrag an alle Geraetetreiber (nicht an IFS-Module: die deuten die
+   Befehlsnummern anders; sie heissen *.IFS). -> Bitmaske der Treiber,
+   die den Befehl nicht kennen */
+static unsigned drv_all(unsigned char cmd)
+{
+    unsigned d, n = 0, k;
+    for (d = 0; d < NDRV; d++) {
+        if (!drv[d].used)
+            continue;
+        for (k = 0; drv[d].name[k] && drv[d].name[k] != '.'; k++)
+            ;
+        if (drv[d].name[k] == '.' && drv[d].name[k + 1] == 'I')
+            continue;
+        pr.cmd = cmd;
+        pr.unit = 0;
+        pr.status = DRV_ERR_CMD;
+        drv_far(DRVC_SEL(d), drv[d].entry, DRVD_SEL(d), KDATA, (unsigned)&pr);
+        if (pr.status != DRV_OK)
+            n |= 1u << d;
+    }
+    return n;
+}
+
+/* nach dem Aufwachen (auch nach einem Schlaf, den das BIOS allein
+   veranlasst hat: Ereignis 0003h/0004h) */
+static void wake_up(void)
+{
+    pci_pm(1);
+    noresume = drv_all(DRV_RESUME);
+    kf_kbd_rate(kf_kbd_rate(0xFFFFu));  /* Rate neu an die Tastatur       */
+    vio_pm(1);
+}
+
+/* Bereitschaft (1) oder Schlaf (2); -> 0 oder FAPI_ERR_NOTREADY */
+static unsigned do_sleep(unsigned state)
+{
+    unsigned long a, b, s;
+    unsigned f, ok;
+
+    kf_klock_enter();                   /* niemand sonst im Kernel        */
+    kf_blk_flush();                     /* alles auf die Platten          */
+    drv_all(DRV_SUSPEND);
+    vio_pm(0);
+    pci_pm(0);
+    a = rtc_stamp();
+    apm_call(&ar, 0x5307, 1, state, 1); /* kehrt nach dem Aufwachen zurueck */
+    ok = !(ar.flags & 1);
+    b = rtc_stamp();
+    wake_up();
+    if (ok) {
+        s = 0;
+        if ((unsigned)(b >> 16) != (unsigned)(a >> 16)) {   /* neuer Tag  */
+            f = day_of((unsigned)(b >> 16)) - day_of((unsigned)(a >> 16));
+            for (; f; f--)
+                s += 86400UL;
+        }
+        s += sec_of((unsigned)b);
+        a = sec_of((unsigned)a);
+        s = s > a ? s - a : 0;
+        last_s = s > 0xFFFFUL ? 0xFFFF : (unsigned)s;
+        nsusp++;
+        slept = 1;
+        if (s > 1) {                    /* Takt vor: Fristen, Boxen-Uhr   */
+            s = (s << 6) + (s << 5) + (s << 2);     /* * 100              */
+            f = irq_off();
+            ticks += s;
+            irq_restore(f);
+        }
+    }
+    kf_klock_leave();
+    return ok ? 0 : FAPI_ERR_NOTREADY;
+}
+
+static int task_in_op(void)
+{
+    int t;
+    for (t = 0; t < task_top; t++)
+        if (task[t].state != T_FREE && (klock == t ||
+            (task[t].lock_depth && !task[t].lk_quiet)))
+            return 1;
+    return 0;
+}
+
+/* einmal je Sekunde (mit wartender Anforderung fuenfmal): Ereignisse
+   des BIOS abholen und befolgen. Aus tmr_poll - also auch aus dem Takt,
+   ohne Kernelsperre: Fenster sichern */
+void __far apm_poll(void)
+{
+    unsigned short w[8];
+    unsigned k, e, now = 0;
+
+    if (busy || st == 2 || ticks < next_poll)
+        return;
+    next_poll = ticks + (pend ? 20 : 100);
+    busy = 1;
+    win_save(w);
+    if (connect()) {
+        for (k = 0; k < 8; k++) {
+            apm_call(&ar, 0x530B, 0, 0, 0);
+            if (ar.flags & 1)           /* 80h: keine Ereignisse          */
+                break;
+            e = ar.bx;
+            last_ev = e;
+            if (e == 0x0001 || e == 0x0009)     /* Bereitschaft          */
+                pend = pend == 2 ? 2 : 1;
+            if (e == 0x0002 || e == 0x000A)                     /* Schlaf  */
+                pend = 2;
+            if (e == 0x0008) {          /* kritisch: sofort, ohne Fragen  */
+                pend = 2;
+                now = 1;
+            }
+            if (e == 0x0003 || e == 0x0004 || e == 0x000B) {    /* wach   */
+                if (!slept)             /* das BIOS schlief allein        */
+                    wake_up();
+                slept = 0;
+            }
+            if (e == 0x0005)
+                kf_vio_kputs(boot_session, m_low);
+        }
+        if (pend && !obey && !now) {
+            apm_call(&ar, 0x5307, 1, 5, 0);     /* ablehnen               */
+            kf_vio_kputs(boot_session, m_rej);
+            pend = 0;
+        } else if (pend && current >= 0 && klock < 0 && (now || !task_in_op())) {
+            k = pend;
+            pend = 0;
+            do_sleep(k);
+        } else if (pend && ver >= 0x11)
+            apm_call(&ar, 0x5307, 1, 4, 0);     /* in Arbeit: spaeter     */
+    }
+    win_restore(w);
+    busy = 0;
+}
+
+/* FAPI_POWER: BX = PWR_*, CX = Puffer, DX = Groesse */
+unsigned __far apm_fapi(unsigned usel, unsigned fn, unsigned p, unsigned n)
+{
+    struct fapi_power __far *o;
+    unsigned short w[8];
+    unsigned r;
+
+    if (fn > PWR_EVENTS)
+        return FAPI_ERROR;
+    if (busy)
+        return FAPI_ERR_INUSE;
+    busy = 1;
+    win_save(w);
+    connect();
+    win_restore(w);
+    r = 0;
+    if (fn == PWR_QUERY) {
+        if (n > sizeof(*o) || !n || !segwr(usel) ||
+            (unsigned long)p + n - 1 > (unsigned long)seglim(usel))
+            r = FAPI_ERROR;
+        else {
+            static struct fapi_power q;
+            unsigned i;
+            for (i = 0; i < sizeof(q); i++)
+                ((unsigned char *)&q)[i] = 0;
+            q.ver = st == 1 ? ver : 0;
+            q.flags = (unsigned char)((st == 1 ? PWRF_CONN : 0) |
+                                      ((apm_none & 1) ? PWRF_OFF : 0) |
+                                      (obey ? PWRF_EVENTS : 0) | (pend ? PWRF_PEND : 0));
+            q.ac = q.bat = q.pct = 0xFF;
+            q.bat_min = 0xFFFF;
+            if (st == 1) {
+                win_save(w);
+                apm_call(&ar, 0x530A, 1, 0, 0);
+                win_restore(w);
+                if (!(ar.flags & 1)) {
+                    q.ac = (unsigned char)(ar.bx >> 8);
+                    q.bat = (unsigned char)ar.bx;
+                    q.pct = (unsigned char)ar.cx;
+                    q.bat_min = ar.dx == 0xFFFF ? 0xFFFF :
+                                (ar.dx & 0x8000) ? ar.dx & 0x7FFF : (ar.dx & 0x7FFF) / 60;
+                }
+            }
+            q.nsusp = nsusp;
+            q.last_s = last_s;
+            q.last_ev = last_ev;
+            q.noresume = noresume;
+            o = MK_FP(usel, p);
+            for (i = 0; i < n; i++)
+                ((unsigned char __far *)o)[i] = ((unsigned char *)&q)[i];
+        }
+    } else if (fn == PWR_EVENTS)
+        obey = (unsigned char)(p != 0);
+    else if (st != 1)
+        r = FAPI_ERR_DENIED;
+    else
+        r = do_sleep(fn);
+    busy = 0;
+    return r;
+}

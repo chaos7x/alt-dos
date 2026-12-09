@@ -411,8 +411,8 @@ static int test_read(struct unit *u, unsigned long l)
 }
 #pragma code_seg("_TEXT", "CODE")
 
-/* INITIALIZE DRIVE PARAMETERS: Koepfe und Sektoren je Spur einstellen */
-#pragma code_seg("ITEXT", "ICODE")   /* nur beim INIT */
+/* INITIALIZE DRIVE PARAMETERS: Koepfe und Sektoren je Spur einstellen
+   (auch nach dem Aufwachen, DRV_RESUME) */
 static int set_geometry(struct unit *u)
 {
     unsigned b = u->base;
@@ -427,7 +427,6 @@ static int set_geometry(struct unit *u)
     settle(u->ctl);
     return wait_status(b, 0, 0, 300);
 }
-#pragma code_seg("_TEXT", "CODE")
 
 /* Geometrie aus der BIOS-Tabelle (INT 41h/46h) der Platte dev am
    primaeren Kanal; 0 = gueltig. Uebersetzende BIOS (Signatur A0h im
@@ -659,8 +658,7 @@ static void probe(int ch, int dev)
 
 /* SET FEATURES 03h (Transfermodus): 22h Multiword-DMA 2, 40h+n UDMA n
    (nur mit /DMA, wenn das BIOS keinen Modus eingestellt hat - z. B.
-   SeaBIOS in QEMU); 0 = ok */
-#pragma code_seg("ITEXT", "ICODE")   /* nur beim INIT */
+   SeaBIOS in QEMU; nach dem Aufwachen erneut); 0 = ok */
 static int set_xfer(struct unit *u, unsigned char m)
 {
     unsigned b = u->base;
@@ -674,7 +672,6 @@ static int set_xfer(struct unit *u, unsigned char m)
     settle(u->ctl);
     return wait_status(b, 0, 0, 300);
 }
-#pragma code_seg("_TEXT", "CODE")
 
 #pragma code_seg("ITEXT", "ICODE")   /* nur beim INIT */
 static void init(void)
@@ -992,6 +989,56 @@ static void flush(void)
     r->status = DRV_OK;
 }
 
+/* Energieverwaltung (6.6, APM): vor dem Schlaf Kanaele still und die
+   Zeitwerte des PIIX4 (40h-4Bh, nicht im PCI-Kopf, den der Kernel
+   sichert) merken; nach dem Aufwachen warten, bis die Platten
+   angelaufen sind (bis 15 s), dann Geometrie (CHS), selbst gesetzten
+   DMA-Modus und Interrupt wie beim Start */
+static unsigned long pm_tim[3];
+static void power(int wake)
+{
+    struct drv_req __far *r = REQ;
+    int ch, i;
+    if (!wake) {
+        for (ch = 0; ch < 2; ch++)
+            if (chan[ch].units) {
+                outp(ports[ch][1], 0x0A);       /* nIEN                   */
+                if (bm_base[ch])
+                    outp(bm_base[ch], 0);
+            }
+        if (bm_base[0])
+            for (i = 0; i < 3; i++)
+                pm_tim[i] = pci_rd(bm_loc, 0x40 + 4 * i);
+        r->status = DRV_OK;
+        return;
+    }
+    if (bm_base[0])
+        for (i = 0; i < 3; i++)
+            if (pci_rd(bm_loc, 0x40 + 4 * i) != pm_tim[i])
+                pci_wr(bm_loc, 0x40 + 4 * i, pm_tim[i], 4);
+    for (i = 0; i < nunit; i++) {
+        struct unit *u = &unit[i];
+        outp(u->base + R_DRIVE, (unsigned char)(0xA0 | u->sel));
+        settle(u->ctl);
+        if (wait_idle(u->base, 1500))
+            continue;
+        if (u->atapi)
+            continue;
+        if (u->chs || u->old)
+            set_geometry(u);
+        if (u->mode)
+            set_xfer(u, (unsigned char)(u->mode & 0x10 ? 0x40 + (u->mode & 0x0F)
+                                                       : 0x20 + u->mode - 1));
+    }
+    for (ch = 0; ch < 2; ch++)
+        if (chan[ch].units) {
+            chan[ch].done = 0;
+            chan[ch].miss = 0;
+            outp(ports[ch][1], chan[ch].on ? 0x08 : 0x0A);
+        }
+    r->status = DRV_OK;
+}
+
 void strategy(void)
 {
     struct drv_req __far *r = REQ;
@@ -1000,6 +1047,10 @@ void strategy(void)
     case DRV_INIT:
         devhlp_ptr = MK_FP(r->devhlp_sel, r->devhlp_off);
         init();
+        break;
+    case DRV_SUSPEND:
+    case DRV_RESUME:
+        power(r->cmd == DRV_RESUME);
         break;
     case DRV_READ:
         if (r->unit >= nunit)

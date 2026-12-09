@@ -681,6 +681,39 @@ struct fapi_timer {
 #define VW_FULL             3       /* Sitzung ins Vollbild (Alt+Eingabe) */
 #define VW_FONT             4       /* 8x16-Zeichensatz der Codepage, 4096
                                        Byte nach DX (CX egal)             */
+#define FAPI_POWER          0x70    /* Energieverwaltung ueber APM (6.6,
+                                       POWER.EXE): BX = PWR_*, CX = Puffer,
+                                       DX = Groesse */
+#define PWR_QUERY           0       /* -> struct fapi_power bei CX         */
+#define PWR_STANDBY         1       /* Bereitschaft (APM 5307h CX = 1):
+                                       kehrt nach dem Aufwachen zurueck   */
+#define PWR_SUSPEND         2       /* Schlaf (5307h CX = 2), ebenso;
+                                       FAPI_ERR_DENIED ohne APM/APM=OFF,
+                                       FAPI_ERR_NOTREADY BIOS lehnt ab    */
+#define PWR_EVENTS          3       /* CX = 1/0: Anforderungen des BIOS
+                                       (Taste, Deckel, Zeitgeber im
+                                       BIOS-Setup) befolgen/abweisen      */
+struct fapi_power {
+    unsigned char  ver;             /* APM-Version (12h = 1.2), 0 = keins */
+    unsigned char  flags;           /* PWRF_*                             */
+    unsigned char  ac;              /* 530Ah BH: 0 Akku, 1 Netz, 2 Reserve,
+                                       FFh unbekannt                      */
+    unsigned char  bat;             /* BL: 0 hoch, 1 niedrig, 2 kritisch,
+                                       3 laedt, FFh unbekannt/keiner      */
+    unsigned char  pct;             /* CL: Ladung in %, FFh unbekannt     */
+    unsigned char  rsv;
+    unsigned short bat_min;         /* Restlaufzeit in Minuten, FFFFh
+                                       unbekannt                          */
+    unsigned short nsusp;           /* Schlafphasen seit dem Start        */
+    unsigned short last_s;          /* zuletzt geschlafen (Sekunden)      */
+    unsigned short last_ev;         /* letztes Ereignis des BIOS (530Bh)  */
+    unsigned short noresume;        /* Treiber ohne Wiederaufnahme (Bit
+                                       je Treiberplatz)                   */
+};
+#define PWRF_CONN           0x01    /* mit dem APM-BIOS verbunden         */
+#define PWRF_OFF            0x02    /* APM=OFF in CONFIG.SYS              */
+#define PWRF_EVENTS         0x04    /* Anforderungen des BIOS werden befolgt */
+#define PWRF_PEND           0x08    /* eine Anforderung wartet            */
 struct fapi_viowin {
     unsigned char  rows, cols;      /* Zeilen des Puffers, 80             */
     unsigned char  row, col;        /* Cursor                             */
