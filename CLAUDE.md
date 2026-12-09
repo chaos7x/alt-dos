@@ -27,6 +27,9 @@ Fremde Programme, Abbilder und Daten (MS-DOS, Windows, Office, Spiele,
 Schriften, Uploads des Nutzers) nur zum Testen unter /tmp/claude-0, nie
 ins Repository oder auf die Disketten. Doku (README, CLAUDE.md, `docs/`)
 im selben Commit wie der Code nachziehen; gepusht wird direkt auf `main`.
+**Vor jedem Commit erst `git pull --rebase`** (Wunsch des Nutzers,
+09.12.2026 – andere Sitzungen arbeiten parallel, z. B. an Netztreibern),
+vor dem Push noch einmal; gilt ebenso für `5.x`.
 
 ## Aktueller Stand: AT-DOS 6.5 fertig (Zweig `6.5`, Release `v6.5`), Weiterarbeit auf `main` (6.6)
 
