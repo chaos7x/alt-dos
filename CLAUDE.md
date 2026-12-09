@@ -87,6 +87,9 @@ start/n, SetDIBitsToDevice gibt den Kopf frei und liefert n; W16TEST
 InvalidateRect macht Kinder nur im Rechteck ungültig (gui/user.c, wie
 Windows); TASKMGR zeichnet nur Geändertes, Stifte einmal, neues
 `GuiSelectObjectB` in atgui.c/h. Reiner 286-Code, direkt übernehmbar.
+(15) Drucken in Graustufen (main aca7c7d, gui/): `prfill`/`pdot`/
+`prn_sdib` in gdi.c, `prn_isbm` in print.c, Blit-Zeilen über 640 Punkte
+in Stücken; W16TEST t_print. Reiner 286-Code, direkt übernehmbar.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
