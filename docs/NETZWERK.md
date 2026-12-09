@@ -215,7 +215,8 @@ ne2k_pci), RTL8139.SYS, PCNET.SYS (nur PCI), E1000.SYS, VIONET.SYS.
 4. **Intel PRO/100 (i8255x, EtherExpress Pro/100)** – erledigt als
    E100.SYS (unten).
 5. **DEC Tulip 21140/21143** – erledigt als TULIP.SYS (unten).
-6. Später: VIA Rhine, SMC EPIC/100, DP83815 (PCI, nur 86Box).
+6. **VIA Rhine** – erledigt als RHINE.SYS (unten).
+7. SMC EPIC/100, DP83815 (PCI, nur 86Box).
 
 Die 3C905 (PCI) emuliert weder 86Box (nur die EISA-Verwandten 3C592/
 3C597) noch QEMU – ohne Prüfstufe zurückgestellt.
@@ -426,6 +427,31 @@ Geprüft: QEMU `tulip` (21143) – DHCP, PING 10.0.2.2, WGET 400 KB mit
 gleicher SHA-256 (1,5 MB/s); 86Box (P3B-F, Pentium II 233, 8 MB,
 AHA-154xC, SLiRP) mit 21140 und 21143 – je DHCP, PING, WGET 400 KB mit
 gleicher SHA-256 (1,3 MB/s). Nicht geprüft: echte Karten, 21040/21041.
+
+### RHINE.SYS (09.12.2026)
+
+VIA Rhine: VT86C100A (Rhine I), VT6102 (Rhine II, auch in den
+Südbrücken VT8233/8235/8237), VT6105/VT6105M (Rhine III) – PCI
+1106h:3043h, 3065h, 3106h, 3053h. Erste gefundene Karte,
+`drivers/rhine.c`, Diskette 4 (`HDSYS4`, `probe_late`).
+
+- Register über den I/O-Bereich (BAR 0). Deskriptoren zu 16 Byte mit
+  Verweis auf den nächsten (Kette als Ring), 16 Empfangs- und 8
+  Sendepuffer zu 1.536 Byte in einem DH_DMABUF-Puffer; Senden mit
+  STP/EDP/IC in einem Deskriptor, Puffer vierbyte-ausgerichtet (Rhine I
+  verlangt das).
+- MAC: nach dem Software-Reset lädt der Chip sie aus dem EEPROM nach PAR
+  (EECSR.AUTOLD). Hash-Filter ganz offen (`NF_ALLMULTI`), RCR.PROM für
+  Promiscuous. Verbindung und Tempo aus MIISR.
+- Nach Empfangs- oder Sendefehlern schaltet der Treiber Empfang (RDMD)
+  bzw. Sender (TXON, TDMD) wieder an.
+- Schalter `/NOIRQ`, `/PROMISC`; `DEVLOAD /U` hält die Karte an (STOP).
+- Nachschlagewerk: VIA-Datenblatt VT6102; Nachbildung in 86Box nur
+  gelesen. QEMU kennt die Karte nicht.
+
+Geprüft in 86Box (P3B-F, Pentium II 233, 8 MB, AHA-154xC, SLiRP) mit
+VT6102 und VT86C100A – je DHCP, PING 10.0.2.2, WGET 400 KB mit gleicher
+SHA-256. Nicht geprüft: echte Karten, Rhine III.
 
 ## Firewall (abgestimmt 18.11.2026, Regeln je Programm umgesetzt 18.11.2026)
 
