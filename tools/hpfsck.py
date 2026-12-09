@@ -281,7 +281,7 @@ class Check:
                     free += 1
                     if s in self.used:
                         self.err('Sektor %d benutzt (%s), aber frei markiert' % (s, self.used[s]))
-                elif s not in self.used:
+                elif s not in self.used and s != self.n - 1:   # Reserve (FORMAT)
                     self.err('Sektor %d belegt, aber unbenutzt (verloren)' % s)
         self.free = free
         nd = (self.dbe - self.dbs + 1) // 4

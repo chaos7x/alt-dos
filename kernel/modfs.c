@@ -312,6 +312,35 @@ void __far mod_state(int drive, int on)
     mod_call(drive, IFSM_STATE);
 }
 
+/* Laufwerk d (Partition, FAT passt nicht mehr - FORMAT /FS:HPFS) einem
+   Modul anbieten -> 0: gehoert jetzt dem Modul */
+int __far mod_reprobe(int d)
+{
+    int m;
+    struct volume *v = &vol[d];
+    if (!v->start)
+        return -1;
+    for (m = 0; m < nifsmod; m++) {
+        if (!(ifsmod[m].classes & IFS_CLASS_DISK))
+            continue;
+        ireq.cmd = IFSM_PROBE;
+        ireq.status = 1;
+        ireq.dev = (unsigned short)v->blk;
+        ireq.start = v->start;
+        ireq.psize = v->psize;
+        ireq.n = v->ptype;
+        ireq.result = 0;
+        kt_modreq(ifsmod[m].drv);
+        if (ireq.status)
+            continue;
+        v->drv = &mod_driver;
+        v->mod = ifsmod[m].drv;
+        v->was_dirty = (unsigned char)(ireq.result & 1);
+        return 0;
+    }
+    return -1;
+}
+
 /* ---- Partitionen einhaengen (6.6) ------------------------------------- */
 /* Partition (kein FAT) einem Modul geben, das sie erkennt -> 0 ok */
 int __far mod_part(int dev, unsigned long start, unsigned long size,

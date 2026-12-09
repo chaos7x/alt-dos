@@ -405,7 +405,9 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   (`EIN~1A39.DAT`), beide Namen gehen in Pfaden. Nachladbare Dateisysteme
   bekommen dafür eine Plattenschnittstelle (Partitionen anbieten, Blöcke
   schreiben, Schreibbefehle). `tools/mkhpfs.py` legt HPFS-Abbilder an,
-  `tools/hpfsck.py` prüft sie; CHKDSK für HPFS (`UHPFS.EXE`) fehlt noch.
+  `tools/hpfsck.py` prüft sie. `CHKDSK X: [/F]` und `FORMAT X: /FS:HPFS`
+  über `UHPFS.EXE` (Bitmaps, Dnode-Bäume, Fnodes, Bereiche; FORMAT setzt
+  den Partitionstyp 07h, auch zurück nach FAT).
   Plan bis zum Start von HPFS in `docs/HPFS-NTFS.md`
 - Unicode-Dateinamen verlustfrei (Stufe 1): Namen mit Zeichen außerhalb
   von CP437 (Japanisch, Kyrillisch, Griechisch …) sehen Programme mit `_`

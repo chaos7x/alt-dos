@@ -28,14 +28,26 @@ int next_drive = 2;
 static unsigned char mods_only;
 void __far mount_one(int dev, unsigned long start, unsigned long size,
                       unsigned char type, unsigned part);
+int __far nd_free(void);
 static void mount_ent(int dev, unsigned long st, unsigned long sz,
                       unsigned char t, unsigned part)
 {
     if (IS_FATPART(t)) {
         if (!mods_only)
             mount_one(dev, st, sz, t, part);
-    } else if (t && !IS_EXTPART(t) && sz)
-        mod_part(dev, st, sz, t, part);
+    } else if (t && !IS_EXTPART(t) && sz) {
+        /* 07h ohne passendes Modul: vielleicht FAT (FORMAT /FS:FAT auf
+           einer HPFS-Partition) - nur behalten, wenn FAT sie annimmt */
+        if (mod_part(dev, st, sz, t, part) && t == 0x07 && !mods_only && nd_free()) {
+            int d = next_drive;
+            mount_one(dev, st, sz, t, part);
+            if (!vol[d].used) {
+                vol[d].present = 0;
+                vol[d].drv = 0;
+                next_drive = d;
+            }
+        }
+    }
 }
 
 static unsigned long rd32(unsigned sel, unsigned off)

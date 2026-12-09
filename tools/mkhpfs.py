@@ -74,6 +74,9 @@ class HPFS:
         self.nbands = nb
         for s in range(0, 0x18):
             self.free[s] = 0
+        self.free[n - 1] = 0           # wie UHPFS /FORMAT: Linux liest sonst
+                                       # hinter einer Datei bis zum Ende eine
+                                       # Bitmap zu viel
         for b in range(nb):
             loc = bitmap_loc(b, n)
             for s in range(loc, loc + 4):
@@ -85,8 +88,9 @@ class HPFS:
         self.cpdir = self.alloc(1, near=0x1C)
         self.cpdata = self.alloc(1, near=0x1C)
         self.uidtab = self.alloc(8, near=0x1C)
-        # Verzeichnisband in der Mitte, ~2 % (hoechstens 16384 Dnodes)
-        nd = max(8, min(n // 50 // 4, 0x4000)) * 4
+        # Verzeichnisband in der Mitte, ~2 % (hoechstens 4096 Dnodes = 16384
+        # Sektoren, mehr lehnt Linux ab)
+        nd = max(8, min(n // 50 // 4, 0x1000)) * 4
         mid = (n // 2) & ~3
         self.dbstart = self.alloc(nd, near=mid, align=4)
         self.dbn = nd

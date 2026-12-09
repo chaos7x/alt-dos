@@ -1,9 +1,9 @@
 # HPFS, JFS oder NTFS als Startlaufwerk (Konzept, 09.12.2026)
 
-Stand: Konzept vom Nutzer freigegeben (09.12.2026). **Stufe 0, 1 und
-2a umgesetzt** (09.12.2026, Abschnitt „Umsetzung“ unten): Modul-
-Schnittstelle für Plattendateisysteme, `HPFS.IFS` liest und schreibt.
-Offen: Stufe 2b (`UHPFS.EXE`, CHKDSK/FORMAT), Stufe 3 (Start).
+Stand: Konzept vom Nutzer freigegeben (09.12.2026). **Stufe 0–2
+umgesetzt** (09.12.2026, Abschnitt „Umsetzung“ unten): Modul-
+Schnittstelle für Plattendateisysteme, `HPFS.IFS` liest und schreibt,
+`UHPFS.EXE` prüft (CHKDSK) und legt an (FORMAT). Offen: Stufe 3 (Start).
 Gefragt vom Nutzer: „wie man HPFS oder JFS implementieren könnte als
 Boot-Laufwerk“. Ergebnis vorweg:
 
@@ -302,8 +302,63 @@ OS/2 1.2 lief mit HPFS auf 286ern mit 2–4 MB – auch historisch stimmig.
   467 davon gelöscht (Teilen, Auflösen, Wurzelwechsel), DEL /Q *.* und
   RD; Anhängen an eine von Linux zerstückelte Datei (MD5 gleich).
   Nach SHUTDOWN meldet Linux das Volume als sauber.
-- Noch offen: `UHPFS.EXE` – ohne es meldet die Startprüfung eines nicht
-  sauber abgemeldeten HPFS-Laufwerks „kein Prüfprogramm“.
+- Startprüfung eines nicht sauber abgemeldeten HPFS-Laufwerks: seit
+  Stufe 2b mit `UHPFS.EXE`.
+
+### Stufe 2b – `UHPFS.EXE`: CHKDSK und FORMAT (09.12.2026)
+
+- `CHKDSK X: [/F] [/V]` startet `\DOS\SYSTEM\UHPFS.EXE` (Name aus dem
+  Modul, wie `UFAT`), `FORMAT X: /FS:HPFS [/Q] [/V:Name]` dasselbe mit
+  `/FORMAT`. Quelle `apps/task_uhpfs.c` + `apps/uhpfs_fmt.c`, 13 KB
+  Code; ERRORLEVEL wie CHKDSK (0/1/3).
+- Prüfen: Super-/Spareblock, feste Strukturen (Bitmaps, Hotfix,
+  Schadliste, Reserve-Dnodes, Codepage, Benutzertabelle, Verzeichnis-
+  band), jeder Dnode-Baum in Reihenfolge (eigener Stapel, Sortierung
+  über die Codepage-Tabelle, up/self/Wurzel-Kennung, Längen, Schluss-
+  eintrag, gemischte Zeiger, leere Knoten), jeder Fnode (Name, up,
+  Verzeichnis-Kennung, EAs/ACLs direkt oder über Anode), Bereichsbäume
+  beliebiger Tiefe, Größe gegen Belegung, dann alle Bitmaps gegen das
+  tatsächlich Benutzte (1 Bit je Sektor in 64-KB-Segmenten, bis 32 GB).
+  Verzeichnisse warten auf einem Stapel in einem eigenen Segment (8.192).
+- `/F` behebt: Größe im Eintrag (nach dem Fnode), Name/up im Fnode,
+  Dnode-up/Wurzel-Kennung, zu große Dateigröße (gekürzt), Bitmaps
+  (verlorene Sektoren frei, benutzte belegt, auch das Verzeichnisband);
+  danach Sauber-Kennung und Prüfdatum im Superblock (Byte 40). Ist ein
+  Baum zerstört (Magie, Zeiger außerhalb, doppelt benutzte Sektoren,
+  falsche Reihenfolge), schreibt `/F` keine Bitmaps – was darunter hängt,
+  sähe sonst frei aus – und meldet „Schwere Fehler“ (ERRORLEVEL 3).
+  Verlorene Fnodes werden nicht als Dateien gerettet (wie FILEnnnn.CHK),
+  sondern freigegeben.
+- FORMAT: Aufbau wie `tools/mkhpfs.py`, ohne `/Q` vorher jeden Sektor
+  lesen (Unlesbares in die Schadliste, höchstens 511), Startcode nur
+  eine Meldung (Start kommt mit Stufe 3), danach Partitionstyp 07h
+  (MBR oder EBR-Kette, über `DosOpenDisk`). Verzeichnisband höchstens
+  4.096 Dnodes (16.384 Sektoren) – Linux lehnt mehr ab (mkhpfs.py hatte
+  16.384 Dnodes, nachgezogen). Der letzte Sektor bleibt belegt: Linux
+  (`hpfs_alloc_if_possible`) liest sonst hinter einer Datei, die bis ans
+  Ende reicht, die Bitmap eines Bands, das es nicht gibt, und schaltet
+  auf nur lesen; CHKDSK und hpfsck.py nehmen den belegten letzten Sektor
+  hin, mkhpfs.py belegt ihn auch.
+- Kernel: nach dem Schließen des gesperrten Laufwerks (`vol_reset`)
+  wechselt der Buchstabe zwischen FAT und Modul – HPFS, das kein Modul
+  mehr erkennt, versucht FAT (FORMAT /FS:FAT), FAT, das nicht mehr
+  einhängt, fragt die Module (`mod_reprobe`, FORMAT /FS:HPFS). Beim
+  Start bekommt eine Partition vom Typ 07h, die kein Modul nimmt, FAT,
+  wenn FAT sie annimmt (sonst keinen Buchstaben – etwa NTFS).
+- Geprüft in QEMU (Programmlogik), danach hpfsck.py und Linux 6.8
+  `check=strict`: CHKDSK nach dem Schreibtest der Stufe 2a sauber und
+  mit derselben freien Zahl wie hpfsck.py; ein Abbild mit falscher
+  Größe im Eintrag, einem frei markierten Datensektor, 10 verlorenen
+  Sektoren und Dirty-Bit – CHKDSK meldet alles, `/F` behebt es, danach
+  sauber; zerstörter Dnode eines Unterverzeichnisses – „Schwere
+  Fehler“, Bitmaps unverändert; Startprüfung (`/F /AUTO`) eines nicht
+  sauberen HPFS-Laufwerks läuft durch. FORMAT /FS:HPFS (mit
+  Oberflächentest) auf einer FAT16-Partition, Kopieren, CHKDSK; Linux
+  mountet das Ergebnis mit `check=strict`, schreibt hinein, CHKDSK
+  danach sauber; FORMAT /FS:FAT zurück, nach Neustart wieder FAT (Typ
+  07h). 600-MB-Partition (unformatiert, zwei Bitmap-Segmente,
+  75 Bänder): FORMAT /Q, 142 Programme, Linux schreibt eine 300-MB-
+  Datei (Anode-Baum) bis ans Ende, CHKDSK sauber, Datei lesbar.
 
 ## Entscheidungen des Nutzers (09.12.2026)
 

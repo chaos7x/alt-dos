@@ -173,7 +173,7 @@ Wiederaufnahme“ (`docs/TREIBER.md` „APM-Schlaf“).
   in blkmnt.c, `mount_mods()` nach CONFIG.SYS und DEVLOAD); Blöcke
   schreiben per `DH_BLKWRITE`. HPFS-Abbilder legt `tools/mkhpfs.py` an,
   `tools/hpfsck.py` prüft sie (nach jedem Schreibtest laufen lassen,
-  dazu Linux `check=strict`; `HPFS.IFS` in `HDSYS4`). Stand und Stufen `docs/HPFS-NTFS.md`.
+  dazu Linux `check=strict`; `HPFS.IFS` und `UHPFS.EXE` in `HDSYS4`). Stand und Stufen `docs/HPFS-NTFS.md`.
 - `CONFIG.SYS` – `DEVICE=` lädt Treiber, `IFS=` Dateisystem-Module (beides
   wird beim Plattenstart vorgeladen)
 - `apps/task_cmd.c` – `CMD.EXE`, der Befehlsinterpreter (bis 6.0 hieß er
@@ -593,9 +593,9 @@ Was erledigt ist, steht mit Prüfung in den Dokumenten unter `docs/`
 - **Dateisysteme**: Codepage je Sitzung, HPFS/NTFS/exFAT/ext4 als `.IFS`
   – `docs/DATEISYSTEME.md`; HPFS als Startlaufwerk für 6.6 (IFS-Module
   schreibbar und FX 2, Bootblock als Micro-FSD, Rückport 5.x), NTFS als
-  Startlaufwerk mit 7.0 – `docs/HPFS-NTFS.md` (Stufe 0–2a erledigt:
-  Modul-Schnittstelle, `HPFS.IFS` liest und schreibt; offen Stufe 2b
-  UHPFS.EXE, Stufe 3 Start);
+  Startlaufwerk mit 7.0 – `docs/HPFS-NTFS.md` (Stufe 0–2 erledigt:
+  Modul-Schnittstelle, `HPFS.IFS` liest und schreibt, `UHPFS.EXE`
+  CHKDSK/FORMAT; offen Stufe 3 Start);
   mehrsprachige Programme (LANG=),
   Leitlinien und Ideen in `docs/LEITLINIEN.md`.
 - **7.0**: 32-Bit-Kernel, UEFI, Win32, `klock` ganz weg
@@ -607,7 +607,7 @@ Was erledigt ist, steht mit Prüfung in den Dokumenten unter `docs/`
   Win16-API seit fa0d81a, die Office-Lücken, soweit sie ohne große LDT
   gehen, dazu EXEC_REPLACE. Merkliste in der CLAUDE.md von `5.x`
   („Beim nächsten Rückport mitnehmen“) – dort nachtragen, was auf `main`
-  dazukommt (seit 09.12.2026 auch HPFS.IFS mit modfs.c/IFS_CLASS_DISK/DH_BLKWRITE und WD8003.SYS/3C503.SYS: 286-Code, auf
+  dazukommt (seit 09.12.2026 auch HPFS.IFS mit modfs.c/IFS_CLASS_DISK/DH_BLKWRITE, UHPFS.EXE und mod_reprobe und WD8003.SYS/3C503.SYS: 286-Code, auf
   `5.x` fehlt dafür `DH_PHYSMAP`; 3C509.SYS braucht nichts Neues, PCNETISA.SYS braucht `-2`-tauglichen Code wie die anderen). Code in `gui/` bleibt deshalb 286-Code (`-2`, auch
   `GXFLAGS`); Commits für GUI und Kernel getrennt halten, damit sie sich
   einzeln übernehmen lassen.
