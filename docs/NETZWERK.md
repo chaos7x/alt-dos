@@ -352,9 +352,10 @@ ISA-PnP 220h/IRQ 5/DMA 3 ebenso. 86Box prüft den DMA-Kanal eines ISA-
 Busmasters nicht – dort läuft schon der erste probierte Kanal (5), der
 Treiber meldet dann 5 statt 6; auf echter Hardware entscheidet IDON.
 PCNET.SYS (PCI, umgebaut auf die gemeinsamen Teile) in QEMU `pcnet`
-geprüft (DHCP, PING, WGET mit gleicher SHA-256); die 86Box-VM mit P3B-F
-kam hier nicht über das BIOS hinaus – auf dem P3B-F des Nutzers noch
-offen. Nicht geprüft: echte Karten, PCnet-ISA II, PCnet-32 (VLB-Board).
+geprüft (DHCP, PING, WGET mit gleicher SHA-256), danach auch in 86Box
+(P3B-F, Pentium II 233, 8 MB, AHA-154xC, PCnet-PCI II Am79C970A, SLiRP):
+PCI 00:09, D000h, IRQ 10; DEVLOAD TCPIP.SYS, DHCP, PING 10.0.2.2, WGET
+400 KB mit gleicher SHA-256 (930 KB/s). Nicht geprüft: echte Karten, PCnet-ISA II, PCnet-32 (VLB-Board).
 
 Dabei gefunden (Kernel, eigener Commit): ISA-PnP prüfte freie Ports durch
 Lesen und las dabei auch den eigenen Lese-Port (20Bh im Bereich 200h–

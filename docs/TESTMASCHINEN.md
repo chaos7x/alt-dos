@@ -83,7 +83,11 @@ Lokale Kurzfassung `p3n` (09.12.2026 neu angelegt, für den 486-Weg des
 Kernels): `p3bf` wie oben, aber 8 MB, AHA-154xC mit atdos-hd.img an ID 0
 (statt AHA-2944UW), ohne Netz/CD; mit der Cirrus-Karte von `n386` hängt
 das Video-BIOS, mit dem Trio3D/2X nicht. Nach frischem CMOS einmal F1
-(„CMOS checksum error“). Startet in 86Box hier rund 3 min.
+(„CMOS checksum error“). Startet in 86Box hier rund 3 min. Der Trio3D/2X
+braucht `video/s3` in der ROM-Teilkopie (`git sparse-checkout add
+video/s3`), sonst weicht 86Box mit einer Meldung aus und bleibt stehen
+(sah aus wie ein BIOS-Hänger). Variante `pc` (09.12.2026): wie `p3n`,
+dazu PCnet-PCI II über SLiRP (PCNET.SYS).
 
 - Zweite Referenzmaschine: 286 mit 10–12 MHz für zeitgemäße Geschwindigkeit.
   Nutzer: SCAT mit 12 MHz in 86Box bootet AT-DOS schnell.
