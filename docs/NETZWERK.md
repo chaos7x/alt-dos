@@ -211,9 +211,7 @@ ne2k_pci), RTL8139.SYS, PCNET.SYS (nur PCI), E1000.SYS, VIONET.SYS.
 
 1. **WD8003/WD8013 (SMC Elite) und 3C503** – erledigt (unten).
 2. **3Com 3C509B (EtherLink III)** – erledigt (unten).
-3. **PCnet-ISA/ISA+ (Am79C960/961)** in PCNET.SYS: Kern wie PCI, Bus-
-   Master über den Kaskadenkanal (Puffer unter 16 MB). 86Box ja, QEMU
-   nein; für 5.x bräuchte PCNET eine 286-Fassung.
+3. **PCnet-ISA/ISA+ (Am79C960/961)** – erledigt als PCNETISA.SYS (unten).
 4. **Intel PRO/100 (i8255x, EtherExpress Pro/100)**: PCI, oft auf dem
    Board. 86Box und QEMU (`i82557b` … `i82559er`). Nur 6.x.
 5. **DEC Tulip 21140/21143**: QEMU `tulip`, 86Box; 21140 ist die „ältere
@@ -319,6 +317,50 @@ zu ITEXT, die Gruppe CGROUPI beginnt aber seit 6.3 mit PTEXT (PROCFS,
 Das trifft jede ISA-PnP-Karte (6.3 bis 6.5; vorher lag ITEXT vorn).
 Jetzt eine if-Kette; build.sh bricht ab, wenn ein Kernelmodul eine
 Sprungtabelle in ITEXT hat (`wdis`). Mit PNP=OFF lief es auch vorher.
+
+### PCNETISA.SYS (09.12.2026)
+
+Aus derselben Quelle wie PCNET.SYS (`drivers/pcnet.c` mit `-DISA`, build.sh
+Abschnitt „Netzwerk“, `$CFLAGS`), etwa 5 KB, eigene Datei, damit
+PCNET.SYS auf der vollen Diskette 1 nicht wächst (PCNET.SYS bleibt bei
+3,5 KB). Chips: Am79C960 PCnet-ISA, Am79C961 PCnet-ISA+, Am79C961A
+PCnet-ISA II (CSR88/89: 0003h, 2260h, 2261h) und Am79C965 PCnet-32 (VLB,
+2430h).
+
+- Suche nur lesend: 300h, 320h, 340h, 360h (Steckbrücken des Am79C960),
+  danach 200h–3E0h in 20h-Schritten (ISA+/II bekommen ihre Basis über
+  ISA-PnP vom Kernel). Treffer: Kennung „WW“ im Adress-PROM (Bytes 14/15),
+  MAC weder 0 noch FFh; erst dann Reset (Lesen von +14h) und CSR0 = STOP.
+- Software-Stil 0 (LANCE): die ISA-Chips kennen kein BCR20 – 8-Byte-
+  Deskriptoren mit 24-Bit-Adressen, Initialisierungsblock mit 24 Byte.
+  Die Statusbits liegen an denselben Stellen wie in Stil 2, der Treiber
+  greift über `rx_stat`/`tx_stat`/`rx_give` zu. PCnet-32 nimmt Stil 2
+  wie PCI. Puffer aus `DH_DMABUF` (unter 16 MB, Busmaster über ISA).
+- DMA-Kanal im Kaskadenbetrieb (8237: Modus C0h, Kanal frei). ISA+/II
+  melden IRQ und DMA in ISACSR8 (vom Kernel vergeben); beim Am79C960
+  probiert der Treiber 5, 3, 6, 7 – nur auf dem richtigen Kanal läuft die
+  Initialisierung durch (IDON). IRQ: Initialisierung mit IENA, IDON zieht
+  die Leitung, das IRR der PICs zeigt sie (wie NE2000.SYS). Schalter
+  `/P:` `/I:` `/D:` `/NOIRQ` `/PROMISC`; `DEVLOAD /U` hält die Karte an
+  und sperrt den Kanal wieder.
+- SETUP: Diskette 4 (`HDSYS4`), `probe_late`.
+
+Geprüft in 86Box (386DX/40, 4 MB, `asus386`, AHA-154xC, SLiRP):
+Am79C960 300h/IRQ 3/DMA 5 und 340h/IRQ 10 (DMA 6 eingestellt) – DHCP,
+PING 10.0.2.2, WGET 400 KB mit gleicher SHA-256 (182 KB/s); Am79C961 über
+ISA-PnP 220h/IRQ 5/DMA 3 ebenso. 86Box prüft den DMA-Kanal eines ISA-
+Busmasters nicht – dort läuft schon der erste probierte Kanal (5), der
+Treiber meldet dann 5 statt 6; auf echter Hardware entscheidet IDON.
+PCNET.SYS (PCI, umgebaut auf die gemeinsamen Teile) in QEMU `pcnet`
+geprüft (DHCP, PING, WGET mit gleicher SHA-256); die 86Box-VM mit P3B-F
+kam hier nicht über das BIOS hinaus – auf dem P3B-F des Nutzers noch
+offen. Nicht geprüft: echte Karten, PCnet-ISA II, PCnet-32 (VLB-Board).
+
+Dabei gefunden (Kernel, eigener Commit): ISA-PnP prüfte freie Ports durch
+Lesen und las dabei auch den eigenen Lese-Port (20Bh im Bereich 200h–
+217h) – das holte ein Byte der Ressourcendaten weg, die PCnet-ISA+ bekam
+weder IRQ noch DMA. Ein Bereich mit dem Lese-Port gilt jetzt als belegt
+(`docs/TREIBER.md`).
 
 ## Firewall (abgestimmt 18.11.2026, Regeln je Programm umgesetzt 18.11.2026)
 

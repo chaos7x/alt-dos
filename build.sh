@@ -437,9 +437,11 @@ for t in wd8003 3c503; do
           file $B/dcrt0.o file $B/net_$t.o 2>&1 | grep -v W1014 || true
     python3 tools/mkfx.py --driver $B/stub.bin $B/net_$t.bin $B/net_$t.map $B/net_$t.sys
 done
-# 3C509.SYS: 3Com EtherLink III ISA (3C509/3C509B), Port-E/A mit FIFO
-for t in 3c509; do
-    wcc $CFLAGS -zu -fo=$B/net_$t.o drivers/el3.c
+# 3C509.SYS: 3Com EtherLink III ISA (3C509/3C509B), Port-E/A mit FIFO;
+# PCNETISA.SYS: PCnet-ISA/ISA+/ISA II/32 aus drivers/pcnet.c mit -DISA
+for t in 3c509 pcnetisa; do
+    S=drivers/el3.c; D=""; [ $t = pcnetisa ] && S=drivers/pcnet.c && D="-DISA"
+    wcc $CFLAGS -zu $D -fo=$B/net_$t.o $S
     python3 tools/initcheck.py -q --near-ok --roots init_ --seg ITEXT $B/net_$t.o || exit 1
     wlink $LINK name $B/net_$t.bin option map=$B/net_$t.map \
           file $B/dcrt0.o file $B/net_$t.o 2>&1 | grep -v W1014 || true
@@ -563,7 +565,7 @@ HDMDOS="$B/freedos.img FREEDOS.IMG  msdos4/COMMAND4.COM COMMAND4.COM  msdos4/REA
 HDSYS3="$B/task_net1.exe NET1.EXE  $B/task_regsrv.exe REGSRV.EXE"
 # Diskette 4, \DOS\SYSTEM: weitere Netzkarten (Diskette 1 ist voll; SETUP
 # probiert sie nach dem Kopieren vom Ziel aus, probe_late in task_setup.c)
-HDSYS4="$B/net_wd8003.sys WD8003.SYS  $B/net_3c503.sys 3C503.SYS  $B/net_3c509.sys 3C509.SYS"
+HDSYS4="$B/net_wd8003.sys WD8003.SYS  $B/net_3c503.sys 3C503.SYS  $B/net_3c509.sys 3C509.SYS  $B/net_pcnetisa.sys PCNETISA.SYS"
 # Symbole der eigenen GUI-Programme (eigene Zeichnungen, tools/mkicons.py)
 # im Verzeichnis der Oberflaeche \DOS\GUI (dort auch PROGRAMM.INI, die Einstellungen von PROGMAN)
 python3 tools/mkicons.py $B/icons

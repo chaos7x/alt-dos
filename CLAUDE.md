@@ -568,7 +568,7 @@ Was erledigt ist, steht mit Prüfung in den Dokumenten unter `docs/`
 - **Netz**: DHCPv6, MLD, Fragmente, Pfad-MTU, Cloudflare lehnt TLS von
   WGET ab, Firewall ausgehend – `docs/NETZWERK.md`. Weitere Netzkarten
   (Wunsch des Nutzers, 09.12.2026, statt PPP/Modem): WD8003/WD8013,
-  3C503 und 3C509B erledigt; Reihenfolge danach PCnet-ISA, Intel PRO/100,
+  3C503, 3C509B und PCnet-ISA (PCNETISA.SYS) erledigt; Reihenfolge danach Intel PRO/100,
   DEC Tulip, VIA Rhine (`docs/NETZWERK.md` „Weitere Netzkarten“).
 - **Dateisysteme**: Codepage je Sitzung, HPFS/NTFS/exFAT/ext4 als `.IFS`
   – `docs/DATEISYSTEME.md`; mehrsprachige Programme (LANG=),
@@ -583,7 +583,7 @@ Was erledigt ist, steht mit Prüfung in den Dokumenten unter `docs/`
   gehen, dazu EXEC_REPLACE. Merkliste in der CLAUDE.md von `5.x`
   („Beim nächsten Rückport mitnehmen“) – dort nachtragen, was auf `main`
   dazukommt (seit 09.12.2026 auch WD8003.SYS/3C503.SYS: 286-Code, auf
-  `5.x` fehlt dafür `DH_PHYSMAP`; 3C509.SYS braucht nichts Neues). Code in `gui/` bleibt deshalb 286-Code (`-2`, auch
+  `5.x` fehlt dafür `DH_PHYSMAP`; 3C509.SYS braucht nichts Neues, PCNETISA.SYS braucht `-2`-tauglichen Code wie die anderen). Code in `gui/` bleibt deshalb 286-Code (`-2`, auch
   `GXFLAGS`); Commits für GUI und Kernel getrennt halten, damit sie sich
   einzeln übernehmen lassen.
 

@@ -4,6 +4,18 @@
  * PCI 1022h:2000h) - Karte von VMware ("vlance"), VirtualBox, QEMU
  * ("pcnet") und 86Box ("pcnetpci", "pcnetfast" ...).
  *
+ * Mit -DISA (6.6, 09.12.2026) entsteht aus derselben Quelle PCNETISA.SYS
+ * (Setup-Diskette 4, Diskette 1 ist voll): PCnet-ISA (Am79C960), PCnet-
+ * ISA+ (Am79C961), PCnet-ISA II (Am79C961A) und PCnet-32 (Am79C965, VLB).
+ * Suche nur lesend an 300h, 320h, 340h, 360h, dann 200h-3E0h (PnP)
+ * (Kennung "WW" im Adress-PROM, Bytes 14/15), erst danach Reset und CSR0.
+ * Die ISA-Chips kennen nur Software-Stil 0 (LANCE: 8-Byte-Deskriptoren,
+ * 24-Bit-Adressen) und sind Busmaster ueber einen DMA-Kanal im Kaskaden-
+ * betrieb (Puffer aus DH_DMABUF, unter 16 MB). IRQ/DMA: Am79C961/961A
+ * melden sie in ISACSR8 (PnP, vom Kernel vergeben), sonst probiert der
+ * Treiber die Kanaele 5, 3, 6, 7 - der richtige laesst die Initialisierung
+ * durchlaufen (IDON) - und liest den IRQ aus dem IRR der PICs.
+ *
  * Betrieb: 16-Bit-Ports (WIO, Zustand nach dem Reset), Software-Stil 2
  * (32-Bit-Deskriptoren zu 16 Byte, BCR20), Ringe 16 Empfangs- und 8
  * Sendepuffer zu 1.536 Byte in einem DH_DMABUF-Puffer (physisch am
@@ -12,7 +24,8 @@
  * Nachschlagewerk: AMD-Datenblatt Am79C970A; Verhalten der Nachbildungen
  * in QEMU/86Box nur gelesen.
  *
- * Schalter: /NOIRQ (Abfrage aus dem Nachlauf von TCPIP.SYS), /PROMISC.
+ * Schalter: /NOIRQ (Abfrage aus dem Nachlauf von TCPIP.SYS), /PROMISC;
+ * PCNETISA.SYS dazu /P:300 (Port), /I:n (IRQ), /D:n (DMA-Kanal).
  */
 #include "drvlib.h"
 #include "netlib.h"
@@ -74,7 +87,18 @@ struct initblk {
 #define O_TBUF  (O_RBUF + NRX * BSZ)
 #define BUFSZ   (O_TBUF + NTX * BSZ)    /* 37.376 Byte                      */
 
-static unsigned io, irq, ploc;
+static unsigned io, irq;
+#ifndef ISA
+static unsigned ploc;
+#endif
+#ifdef ISA
+#define DN      "  PCNETISA.SYS: "
+#else
+#define DN      "  PCNET.SYS: "
+#endif
+#ifdef ISA
+static unsigned sw0, dma = 0xFFFF;      /* Stil 0 / Kaskadenkanal           */
+#endif
 static unsigned bsel;
 static unsigned long bphys;
 static unsigned rxi, txi, txd, txn;     /* naechster Empfang, Senden, Reap  */
@@ -87,6 +111,49 @@ static char line[96];
 
 #define RXD(i)  ((struct desc __far *)MK_FP(bsel, O_RX + (i) * 16))
 #define TXD(i)  ((struct desc __far *)MK_FP(bsel, O_TX + (i) * 16))
+/* Stil 0 (ISA): 4 Worte - Adresse unten, Status (oben) | Adresse Bits
+   16-23 (unten), -Laenge, Empfangslaenge. Die Statusbits liegen an
+   denselben Stellen wie in Stil 2. */
+#define RX0(i)  ((unsigned __far *)MK_FP(bsel, O_RX + (i) * 8))
+#define TX0(i)  ((unsigned __far *)MK_FP(bsel, O_TX + (i) * 8))
+#define RBUF(i) (bphys + O_RBUF + (unsigned long)((i) * BSZ))
+#define TBUF(i) (bphys + O_TBUF + (unsigned long)((i) * BSZ))
+
+static unsigned rx_stat(unsigned i)
+{
+#ifdef ISA
+    if (sw0)
+        return RX0(i)[1] & 0xFF00;
+#endif
+    return RXD(i)->stat;
+}
+
+static unsigned tx_stat(unsigned i)
+{
+#ifdef ISA
+    if (sw0)
+        return TX0(i)[1] & 0xFF00;
+#endif
+    return TXD(i)->stat;
+}
+
+static void rx_give(unsigned i)         /* Empfangsplatz an die Karte       */
+{
+    struct desc __far *d;
+#ifdef ISA
+    if (sw0) {
+        unsigned __far *w = RX0(i);
+        w[3] = 0;
+        w[2] = (unsigned)(-BSZ) | 0xF000;
+        w[1] = D_OWN | ((unsigned)(RBUF(i) >> 16) & 0xFF);
+        return;
+    }
+#endif
+    d = RXD(i);
+    d->mcnt = 0;
+    d->blen = (unsigned)(-BSZ) | 0xF000;
+    d->stat = D_OWN;
+}
 
 #pragma code_seg("ITEXT", "ICODE")   /* nur beim INIT */
 static unsigned csr_rd(unsigned r)
@@ -112,14 +179,16 @@ static void bcr_wr(unsigned r, unsigned v)
 
 static void rx(void)
 {
-    struct desc __far *d;
     unsigned k, len, s;
     for (k = 0; k < NRX; k++) {
-        d = RXD(rxi);
-        s = d->stat;
+        s = rx_stat(rxi);
         if (s & D_OWN)
             break;
-        len = (unsigned)d->mcnt & 0x0FFF;
+#ifdef ISA
+        len = (sw0 ? RX0(rxi)[3] : (unsigned)RXD(rxi)->mcnt) & 0x0FFF;
+#else
+        len = (unsigned)RXD(rxi)->mcnt & 0x0FFF;
+#endif
         if ((s & (D_ERR | D_STP | D_ENP)) != (D_STP | D_ENP) || len < 18 || len > 1518)
             st.rx_err++;
         else {
@@ -132,21 +201,19 @@ static void rx(void)
             } else
                 st.rx_drop++;
         }
-        d->mcnt = 0;
-        d->blen = (unsigned)(-BSZ) | 0xF000;
-        d->stat = D_OWN;                /* zurueck an die Karte             */
+        rx_give(rxi);                   /* zurueck an die Karte             */
         rxi = (rxi + 1) & (NRX - 1);
     }
 }
 
 static void tx_reap(void)
 {
-    struct desc __far *d;
+    unsigned s;
     while (txn) {
-        d = TXD(txd);
-        if (d->stat & D_OWN)
+        s = tx_stat(txd);
+        if (s & D_OWN)
             break;
-        if (d->stat & D_ERR)
+        if (s & D_ERR)
             st.tx_err++;
         else
             st.tx_ok++;
@@ -195,11 +262,21 @@ static unsigned pc_send(void __far *v)
     fmove(t, MK_FP(p->sel, p->off), len);
     while (len < 60)
         t[len++] = 0;
-    d = TXD(txi);
-    d->blen = (unsigned)(-(int)len) | 0xF000;
-    d->rsv = 0;
-    d->mcnt = 0;
-    d->stat = D_OWN | D_STP | D_ENP;
+#ifdef ISA
+    if (sw0) {
+        unsigned __far *w = TX0(txi);
+        w[3] = 0;
+        w[2] = (unsigned)(-(int)len) | 0xF000;
+        w[1] = D_OWN | D_STP | D_ENP | ((unsigned)(TBUF(txi) >> 16) & 0xFF);
+    } else
+#endif
+    {
+        d = TXD(txi);
+        d->blen = (unsigned)(-(int)len) | 0xF000;
+        d->rsv = 0;
+        d->mcnt = 0;
+        d->stat = D_OWN | D_STP | D_ENP;
+    }
     txi = (txi + 1) & (NTX - 1);
     txn++;
     outw(io + RAP, 0);
@@ -234,104 +311,367 @@ static unsigned pc_ctl(void __far *v)
     return 1;
 }
 
+#ifdef ISA
+#pragma code_seg("_TEXT", "CODE")
+static void dma_mode(unsigned ch, unsigned on)  /* Kaskade an / Kanal aus */
+{
+    if (ch >= 4) {
+        if (on)
+            outp(0xD6, 0xC0 | (ch & 3));
+        outp(0xD4, (on ? 0 : 4) | (ch & 3));
+    } else {
+        if (on)
+            outp(0x0B, 0xC0 | ch);
+        outp(0x0A, (on ? 0 : 4) | ch);
+    }
+}
+
 #pragma code_seg("ITEXT", "ICODE")   /* nur beim INIT */
+
+/* ---- ISA (6.6) --------------------------------------------------------- */
+static unsigned hexval(const char __far *a)
+{
+    unsigned v = 0, d;
+    for (;; a++) {
+        d = *a >= '0' && *a <= '9' ? *a - '0' : (*a | 32) >= 'a' && (*a | 32) <= 'f' ?
+            (*a | 32) - 'a' + 10 : 16;
+        if (d == 16)
+            return v;
+        v = v << 4 | d;
+    }
+}
+
+static const char __far *opt(const char __far *a, const char *k)
+{
+    int i;
+    for (; *a; a++) {
+        for (i = 0; k[i] && (a[i] & 0xDF) == (k[i] & 0xDF); i++)
+            ;
+        if (!k[i])
+            return a + i;
+    }
+    return 0;
+}
+
+static unsigned decval(const char __far *a)
+{
+    unsigned v = 0;
+    for (; *a >= '0' && *a <= '9'; a++)
+        v = v * 10 + (*a - '0');
+    return v;
+}
+
+static unsigned irr_now(void)
+{
+    outp(0x20, 0x0A);
+    outp(0xA0, 0x0A);
+    return inp(0x20) | ((unsigned)inp(0xA0) << 8);
+}
+
+/* nur lesen: Kennung "WW" im Adress-PROM, MAC weder 0 noch FF */
+static int isa_sig(unsigned b)
+{
+    unsigned i, c, o = 0, f = 0xFF;
+    if (inp(b + 14) != 0x57 || inp(b + 15) != 0x57)
+        return 0;
+    for (i = 0; i < 6; i++) {
+        c = inp(b + i);
+        o |= c;
+        f &= c;
+    }
+    return o != 0 && f != 0xFF;
+}
+
+#endif
+
+static int reset_ok(void)               /* Reset, danach 16-Bit-Betrieb     */
+{
+    unsigned k;
+    (void)inw(io + RESET);
+    for (k = ticks(); (unsigned)(ticks() - k) < 2; )
+        ;
+    return csr_rd(0) == C0_STOP;
+}
+
+/* Initialisierung anstossen; intr: IDON als Interrupt (IRQ-Suche).
+   Zaehlt statt ticks() - laeuft auch unter CLI. -> 1 = IDON */
+static unsigned try_init(unsigned intr)
+{
+    unsigned i, j;
+    csr_wr(0, C0_STOP);
+    csr_wr(1, (unsigned)(bphys + O_IB));
+    csr_wr(2, (unsigned)((bphys + O_IB) >> 16));
+    csr_wr(3, intr ? 0 : 0x0100);
+    csr_wr(0, C0_INIT | (intr ? C0_IENA : 0));
+    for (j = 0; j < 8; j++)
+        for (i = 0; i < 8000; i++)
+            if (csr_rd(0) & C0_IDON)
+                return 1;
+    csr_wr(0, C0_STOP);
+    return 0;
+}
+
+/* Initialisierung mit Interrupt: IDON zieht die Leitung, IRR zeigt sie */
+#ifdef ISA
+static unsigned irq_seen;               /* init_irq: gemeldeter IRQ (SS != DS) */
+
+static unsigned init_irq(void)
+{
+    unsigned off, on, i, n = 0, ok;
+    cli();
+    off = irr_now();
+    for (i = 0; i < 200; i++)
+        off |= irr_now();
+    ok = try_init(1);
+    on = 0;
+    if (ok)
+        for (i = 0; i < 2000 && !on; i++)
+            on = irr_now() & ~off & ~0x0107u;  /* Takt, Tastatur, Kaskade */
+    csr_wr(0, C0_STOP);                 /* Leitung wieder los              */
+    sti();
+    irq_seen = 0;
+    for (i = 3; i < 16; i++)
+        if (on & (1u << i)) {
+            irq_seen = i;
+            n++;
+        }
+    if (n != 1)
+        irq_seen = 0;
+    return ok;
+}
+
+#endif
+
+/* Ringe und Initialisierungsblock im Stil der Karte anlegen */
+static void build_rings(void)
+{
+    unsigned i;
+#ifdef ISA
+    if (sw0) {
+        unsigned __far *ib = MK_FP(bsel, O_IB);
+        for (i = 0; i < NRX; i++) {
+            RX0(i)[0] = (unsigned)RBUF(i);
+            rx_give(i);
+        }
+        for (i = 0; i < NTX; i++) {
+            unsigned __far *w = TX0(i);
+            w[0] = (unsigned)TBUF(i);
+            w[1] = (unsigned)(TBUF(i) >> 16) & 0xFF;
+            w[2] = w[3] = 0;
+        }
+        ib[0] = promisc ? 0x8000 : 0;
+        for (i = 0; i < 3; i++)
+            ib[1 + i] = reg.mac[2 * i] | (unsigned)reg.mac[2 * i + 1] << 8;
+        for (i = 0; i < 4; i++)
+            ib[4 + i] = 0xFFFF;         /* alle Mehrfachadressen           */
+        ib[8] = (unsigned)(bphys + O_RX);
+        ib[9] = 4 << 13 | ((unsigned)((bphys + O_RX) >> 16) & 0xFF);
+        ib[10] = (unsigned)(bphys + O_TX);
+        ib[11] = 3 << 13 | ((unsigned)((bphys + O_TX) >> 16) & 0xFF);
+    } else
+#endif
+    {
+        struct initblk __far *ib = MK_FP(bsel, O_IB);
+        for (i = 0; i < NRX; i++) {
+            struct desc __far *d = RXD(i);
+            d->base = RBUF(i);
+            d->rsv = 0;
+            rx_give(i);
+        }
+        for (i = 0; i < NTX; i++) {
+            struct desc __far *d = TXD(i);
+            d->base = TBUF(i);
+            d->blen = 0;
+            d->stat = 0;
+            d->mcnt = d->rsv = 0;
+        }
+        ib->mode = promisc ? 0x8000 : 0;
+        ib->lens = 4 << 4 | 3 << 12;    /* 16 Empfang, 8 Senden            */
+        for (i = 0; i < 6; i++)
+            ib->padr[i] = reg.mac[i];
+        ib->rsv = 0;
+        for (i = 0; i < 8; i++)
+            ib->ladrf[i] = 0xFF;        /* alle Mehrfachadressen           */
+        ib->rdra = bphys + O_RX;
+        ib->tdra = bphys + O_TX;
+    }
+    rxi = txi = txd = txn = 0;
+}
+
+static unsigned chip(void)              /* CSR88/89 -> Index in names      */
+{
+    unsigned long v = (unsigned long)csr_rd(89) << 16 | csr_rd(88);
+    switch ((unsigned)(v >> 12) & 0xFFFF) {
+    case 0x2420: return 0;
+    case 0x2621: return 1;
+    case 0x2623: return 2;
+    case 0x2624: return 3;
+    case 0x2625: return 4;
+    case 0x2627: return 5;
+#ifdef ISA
+    case 0x0003: return 7;              /* Am79C960 PCnet-ISA              */
+    case 0x2260: return 8;              /* Am79C961 PCnet-ISA+             */
+    case 0x2261: return 9;              /* Am79C961A PCnet-ISA II          */
+    case 0x2430: return 10;             /* Am79C965 PCnet-32 (VLB)         */
+#endif
+    }
+    return 6;
+}
+
 static void init(void)
 {
     struct drv_req __far *r = REQ;
-    struct initblk __far *ib;
+#ifndef ISA
     unsigned long v;
+#endif
     unsigned i, k, n;
+#ifdef ISA
+    unsigned isa = 0;
+    const char __far *a;
+    unsigned want_io = 0, want_irq = 0, want_dma = 0xFFFF, ok;
+#endif
     char *p;
     static const char *const names[] = {
-        "Am79C970", "Am79C970A", "Am79C971", "Am79C972", "Am79C973", "Am79C975", "PCnet"
+        "Am79C970", "Am79C970A", "Am79C971", "Am79C972", "Am79C973", "Am79C975", "PCnet",
+#ifdef ISA
+        "Am79C960 PCnet-ISA", "Am79C961 PCnet-ISA+", "Am79C961A PCnet-ISA II",
+        "Am79C965 PCnet-32"
+#endif
     };
+#ifdef ISA
+    static const unsigned isa_ports[] = { 0x300, 0x320, 0x340, 0x360 };
+    static const unsigned char dmas[] = { 5, 3, 6, 7 };
+#endif
 
     r->units = 0;
     r->status = DRV_ERR_NODEV;
+    promisc = has_opt(r->args, "/PROMISC");
+#ifdef ISA
+    if ((a = opt(r->args, "/P:")) != 0)
+        want_io = hexval(a) & 0x3E0;
+    if ((a = opt(r->args, "/I:")) != 0)
+        want_irq = decval(a) == 2 ? 9 : decval(a);
+    if ((a = opt(r->args, "/D:")) != 0)
+        want_dma = decval(a) & 7;
+    /* nur lesend: erst die vier Jumper-Adressen, dann der PnP-Bereich
+       200h-3E0h (ISA+/II, Basis vom Kernel vergeben) */
+    for (i = 0; i < 20 && !isa; i++) {
+        k = want_io ? want_io : i < 4 ? isa_ports[i] : 0x200 + (i - 4) * 0x20;
+        if (i >= 12 && i < 16)          /* 300h-360h schon gefragt         */
+            continue;
+        if (isa_sig(k) && !claim(RES_IO, k, 0x20)) {
+            io = k;
+            isa = 1;
+        }
+        if (want_io)
+            break;
+    }
+    if (!isa) {
+        dputs(DN "keine AMD PCnet-ISA gefunden\n");
+        return;
+    }
+#else
     ploc = pci_find(0x1022, 0x2000, 0);
     if (ploc == 0xFFFF) {
-        dputs("  PCNET.SYS: keine AMD PCnet-PCI gefunden\n");
+        dputs(DN "keine AMD PCnet-PCI gefunden\n");
         return;
+    } else {
+        v = pci_rd(ploc, 0x10);         /* BAR 0: I/O                      */
+        if (!(v & 1)) {
+            dputs(DN "BAR 0 ist kein I/O-Bereich\n");
+            return;
+        }
+        io = (unsigned)v & 0xFFFC;
+        irq = (unsigned)pci_rd(ploc, 0x3C) & 0xFF;
+        if (claim(RES_IO, io, 0x20)) {
+            dputs(DN "Ports geh\x94ren schon einem anderen Treiber\n");
+            return;
+        }
+        v = pci_rd(ploc, 0x04);
+        pci_wr(ploc, 0x04, (unsigned)v | 0x0005, 2);    /* I/O + Busmaster */
     }
-    v = pci_rd(ploc, 0x10);             /* BAR 0: I/O                      */
-    if (!(v & 1)) {
-        dputs("  PCNET.SYS: BAR 0 ist kein I/O-Bereich\n");
-        return;
-    }
-    io = (unsigned)v & 0xFFFC;
-    irq = (unsigned)pci_rd(ploc, 0x3C) & 0xFF;
-    if (claim(RES_IO, io, 0x20)) {
-        dputs("  PCNET.SYS: Ports geh\x94ren schon einem anderen Treiber\n");
-        return;
-    }
-    v = pci_rd(ploc, 0x04);
-    pci_wr(ploc, 0x04, (unsigned)v | 0x0005, 2);        /* I/O + Busmaster */
+#endif
 
-    (void)inw(io + RESET);              /* Reset, danach 16-Bit-Betrieb     */
-    for (k = ticks(); (unsigned)(ticks() - k) < 2; )
-        ;
-    if (csr_rd(0) != C0_STOP) {         /* erst lesen: passt es?           */
-        dputs("  PCNET.SYS: Karte antwortet nicht wie eine PCnet\n");
+    if (!reset_ok()) {                  /* erst lesen: passt es?           */
+        dputs(DN "Karte antwortet nicht wie eine PCnet\n");
         return;
     }
-    v = (unsigned long)csr_rd(89) << 16 | csr_rd(88);   /* Chip-Kennung    */
-    switch ((unsigned)(v >> 12) & 0xFFFF) {
-    case 0x2420: n = 0; break;
-    case 0x2621: n = 1; break;
-    case 0x2623: n = 2; break;
-    case 0x2624: n = 3; break;
-    case 0x2625: n = 4; break;
-    case 0x2627: n = 5; break;
-    default: n = 6;
+    n = chip();
+#ifdef ISA
+    if (n < 7) {
+        dputs(DN "unbekannter ISA-Chip\n");
+        return;
     }
+#endif
+#ifdef ISA
+    sw0 = n != 10;                      /* PCnet-32 kann Stil 2 wie PCI    */
+#endif
     bsel = devhlp(DH_DMABUF, 0, BUFSZ, (unsigned)&bphys);
     if (!bsel) {
-        dputs("  PCNET.SYS: kein Speicher f\x81r die Puffer\n");
+        dputs(DN "kein Speicher f\x81r die Puffer\n");
         return;
     }
-    promisc = has_opt(r->args, "/PROMISC");
     for (i = 0; i < 6; i++)
         reg.mac[i] = inp(io + APROM + i);
-
-    for (i = 0; i < NRX; i++) {
-        struct desc __far *d = RXD(i);
-        d->base = bphys + O_RBUF + (unsigned long)(i * BSZ);
-        d->blen = (unsigned)(-BSZ) | 0xF000;
-        d->mcnt = 0;
-        d->rsv = 0;
-        d->stat = D_OWN;
-    }
-    for (i = 0; i < NTX; i++) {
-        struct desc __far *d = TXD(i);
-        d->base = bphys + O_TBUF + (unsigned long)(i * BSZ);
-        d->blen = 0;
-        d->stat = 0;
-        d->mcnt = d->rsv = 0;
-    }
-    ib = MK_FP(bsel, O_IB);
-    ib->mode = promisc ? 0x8000 : 0;
-    ib->lens = 4 << 4 | 3 << 12;        /* 16 Empfang, 8 Senden            */
-    for (i = 0; i < 6; i++)
-        ib->padr[i] = reg.mac[i];
-    ib->rsv = 0;
-    for (i = 0; i < 8; i++)
-        ib->ladrf[i] = 0xFF;            /* alle Mehrfachadressen           */
-    ib->rdra = bphys + O_RX;
-    ib->tdra = bphys + O_TX;
-    rxi = txi = txd = txn = 0;
-
-    bcr_wr(20, 2);                      /* Software-Stil 2 (32 Bit)         */
-    csr_wr(1, (unsigned)(bphys + O_IB));
-    csr_wr(2, (unsigned)((bphys + O_IB) >> 16));
-    csr_wr(3, 0x0100);                  /* IDON nicht als Interrupt         */
+    build_rings();
+#ifdef ISA
+    if (!sw0)
+#endif
+        bcr_wr(20, 2);                  /* Software-Stil 2 (32 Bit)         */
     csr_wr(4, csr_rd(4) | 0x0800);      /* kurze Rahmen selbst auffuellen   */
-    csr_wr(0, C0_INIT);
-    for (k = ticks(); !(csr_rd(0) & C0_IDON); )
-        if ((unsigned)(ticks() - k) > 100) {
-            dputs("  PCNET.SYS: Initialisierung l\x84uft nicht durch\n");
+
+#ifdef ISA
+    if (isa) {
+        k = 0;
+        if (n == 8 || n == 9) {         /* ISA+/II: Einstellung in ISACSR8 */
+            outw(io + RAP, 8);
+            k = inw(io + BDP);
+            if (want_dma == 0xFFFF && (k & 7) != 4 && (k & 7) != 0)
+                want_dma = k & 7;
+            k = (k >> 4) & 15;
+            if (k < 3)
+                k = 0;
+        }
+        ok = 0;
+        if (n == 10) {                  /* VLB: Busmaster ohne DMA-Kanal   */
+            ok = init_irq();
+            if (!k)
+                k = irq_seen;
+        } else
+            for (i = 0; i < 4 && !ok; i++) {
+                unsigned ch = want_dma != 0xFFFF ? want_dma : dmas[i];
+                if (!claim(RES_DMA, ch, 1)) {
+                    dma_mode(ch, 1);
+                    ok = init_irq();
+                    if (ok) {
+                        dma = ch;
+                        if (!k)
+                            k = irq_seen;
+                    } else
+                        dma_mode(ch, 0);
+                }
+                if (want_dma != 0xFFFF)
+                    break;
+            }
+        if (!ok) {
+            dputs(DN "PCnet-ISA gefunden, Initialisierung l\x84uft "
+                  "auf keinem DMA-Kanal durch (/D:n)\n");
             csr_wr(0, C0_STOP);
             return;
         }
+        irq = want_irq ? want_irq : k;
+        build_rings();                  /* Probelauf hat Ringe nicht benutzt */
+    }
+#endif
+
+    if (!try_init(0)) {
+        dputs(DN "Initialisierung l\x84uft nicht durch\n");
+#ifdef ISA
+        if (dma != 0xFFFF)
+            dma_mode(dma, 0);
+#endif
+        return;
+    }
 
     k = irq && irq < 16 ? (has_opt(r->args, "/NOIRQ") ? 2 : set_irq(irq, pc_irq) ? 1 : 0) : 3;
     irq_on = k == 0;
@@ -352,12 +692,24 @@ static void init(void)
         csr_wr(0, C0_STOP);
         if (irq_on)
             unset_irq(irq);
-        dputs("  PCNET.SYS: kein Platz f\x81r eine weitere Netzwerkkarte\n");
+#ifdef ISA
+        if (dma != 0xFFFF)
+            dma_mode(dma, 0);
+#endif
+        dputs(DN "kein Platz f\x81r eine weitere Netzwerkkarte\n");
         return;
     }
 
     p = scat(line, "  ");
     p = scat(p, names[n]);
+#ifdef ISA
+    p = scat(p, " an ");
+    p = hex(p, io, 3);
+    p = scat(p, "h, IRQ ");
+    if (irq)
+        p = udec(p, irq);
+    p = scat(p, k == 1 ? " belegt" : k == 2 ? " nicht benutzt" : k == 3 ? " nicht gefunden (/I:n)" : "");
+#else
     p = scat(p, " (PCI ");
     p = hex(p, ploc >> 8, 2);
     p = scat(p, ":");
@@ -367,6 +719,13 @@ static void init(void)
     p = scat(p, "h, IRQ ");
     p = udec(p, irq);
     p = scat(p, k == 1 ? " belegt" : k == 2 ? " nicht benutzt" : k == 3 ? " ung\x81ltig" : "");
+#endif
+#ifdef ISA
+    if (dma != 0xFFFF) {
+        p = scat(p, ", DMA ");
+        p = udec(p, dma);
+    }
+#endif
     p = scat(p, ", MAC ");
     for (i = 0; i < 6; i++) {
         p = hex(p, reg.mac[i], 2);
@@ -393,6 +752,10 @@ void strategy(void)
     case DRV_DEINIT:                    /* DEVLOAD /U: Karte anhalten      */
         csr_wr(0, C0_STOP);
         outw(io + RAP, 0);
+#ifdef ISA
+        if (dma != 0xFFFF)
+            dma_mode(dma, 0);
+#endif
         r->status = DRV_OK;
         break;
     default:
