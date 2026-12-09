@@ -58,7 +58,12 @@ TASKMGR.EXE (main f301f7e: Programm, GnTaskInfo/GnEndTask, Erkennung
 hängender Programme, Fristen für FX-Kunden in gsrv.c) und Strg+
 Umschalt+Esc als `KEY_TASKMGR` an die GUI (main 8c33272, Kernel:
 `vio_tm_key` in vio.c, Tastenring in kbd.c global; Rückfall TASKMAN
-nach 3 s) – auf dem 286 Platz im ersten Codesegment prüfen.
+nach 3 s) – auf dem 286 Platz im ersten Codesegment prüfen. (8) Strg+Alt+Entf in
+der GUI: Dialog `TASKMGR /C`, ExitWindows mit EW_REBOOTSYSTEM/
+EW_ATDOS_POWEROFF/EW_ATDOS_FORCE, SIG_SHUTDOWN-Handler in GUI.EXE
+(`TASKMGR /Q`), MessageBox-Kürzel (main 2b41342, GUI) und im Kernel
+`KEY_CTRLALTDEL` über `vio_gui_key` sowie Signale mit CS/DS der Weiche
+(`TSIGCS`/`TSIGDS`, main 2b41342^ – auf 5.x Ablage je Task prüfen).
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
