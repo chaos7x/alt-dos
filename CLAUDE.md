@@ -90,6 +90,12 @@ Windows); TASKMGR zeichnet nur Geändertes, Stifte einmal, neues
 (15) Drucken in Graustufen (main aca7c7d, gui/): `prfill`/`pdot`/
 `prn_sdib` in gdi.c, `prn_isbm` in print.c, Blit-Zeilen über 640 Punkte
 in Stücken; W16TEST t_print. Reiner 286-Code, direkt übernehmbar.
+(16) Farbdrucker PCL 5c (main d1adac3, gui/): zweites Gerät in print.c
+(`devn`, `page_outc`, Einstellungen je Drucker), `gdi_pagebm`/
+`gdi_bmwhite`/`gdi_rowcmy` und Farbweg in `prfill`/`prn_sdib` (gdi.c),
+ini.c-Vorgaben; W16TEST t_printc. Reiner 286-Code; Seite braucht bei
+150 dpi ~2 MB Streifen – auf dem 286 mit wenig Speicher fällt sie auf
+75 dpi zurück.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
