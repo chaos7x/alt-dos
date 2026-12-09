@@ -459,7 +459,8 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   sucht selbst) und `TULIP.SYS` für DEC 21040/21041/21140/21143 (PCI,
   auch die ältere Netzwerkkarte von Hyper-V/Virtual PC und QEMU
   `tulip`) und `RHINE.SYS` für VIA Rhine I/II/III (VT86C100A, VT6102 –
-  auch in den Südbrücken VT8233/8235/8237 –, VT6105/VT6105M, PCI), alle
+  auch in den Südbrücken VT8233/8235/8237 –, VT6105/VT6105M, PCI) und
+  `EPIC.SYS` für SMC EtherPower II (EPIC/100 83C170/83C175, PCI), alle
   auf Setup-Diskette 4 (6.6),
   `PCNET.SYS` für AMD PCnet-PCI (Am79C970/970A/971/972/973/975 – die
   Karte von VMware, VirtualBox, QEMU `-device pcnet` und 86Box) und
@@ -2013,7 +2014,7 @@ so viele Zahlen, wie es Disketten gibt; SETUP fragt sie der Reihe nach ab). Star
    SETUP Netzkarten und VirtIO-Platten: es lädt RTL8139, PCNET, E1000,
    VIONET und NE2000 (die erste gefundene Karte) sowie VIOBLK probeweise
    wie DEVLOAD und schaltet die passenden `REM DEVICE=`-Zeilen frei, bei
-   einer Karte auch `TCPIP.SYS`. WD8003, 3C503, 3C509, PCNETISA, E100, TULIP und RHINE liegen auf Diskette 4
+   einer Karte auch `TCPIP.SYS`. WD8003, 3C503, 3C509, PCNETISA, E100, TULIP, RHINE und EPIC liegen auf Diskette 4
    (Diskette 1 ist voll): SETUP probiert sie nach dem Kopieren vom Ziel
    aus, wenn bis dahin keine Karte gefunden wurde, und trägt sie dann in
    `CONFIG.SYS` (bzw. `CONFIG.NEW`) nach (6.6).

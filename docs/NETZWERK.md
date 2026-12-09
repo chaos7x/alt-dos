@@ -216,7 +216,8 @@ ne2k_pci), RTL8139.SYS, PCNET.SYS (nur PCI), E1000.SYS, VIONET.SYS.
    E100.SYS (unten).
 5. **DEC Tulip 21140/21143** – erledigt als TULIP.SYS (unten).
 6. **VIA Rhine** – erledigt als RHINE.SYS (unten).
-7. SMC EPIC/100, DP83815 (PCI, nur 86Box).
+7. **SMC EPIC/100** – erledigt als EPIC.SYS (unten).
+8. DP83815 (PCI, nur 86Box).
 
 Die 3C905 (PCI) emuliert weder 86Box (nur die EISA-Verwandten 3C592/
 3C597) noch QEMU – ohne Prüfstufe zurückgestellt.
@@ -452,6 +453,30 @@ Südbrücken VT8233/8235/8237), VT6105/VT6105M (Rhine III) – PCI
 Geprüft in 86Box (P3B-F, Pentium II 233, 8 MB, AHA-154xC, SLiRP) mit
 VT6102 und VT86C100A – je DHCP, PING 10.0.2.2, WGET 400 KB mit gleicher
 SHA-256. Nicht geprüft: echte Karten, Rhine III.
+
+### EPIC.SYS (09.12.2026)
+
+SMC EtherPower II: 83C170 „EPIC/100“ und 83C175 „EPIC/C“ (PCI
+10B8h:0005h, 0006h). `drivers/epic.c`, Diskette 4 (`HDSYS4`,
+`probe_late`).
+
+- Register über den I/O-Bereich (BAR 0, 32 Bit). Deskriptoren zu 16 Byte
+  (Status mit OWN in Bit 15 und Länge oben, Puffer, Pufferlänge,
+  nächster) als Ring, 16 Empfangs- und 8 Sendepuffer zu 1.536 Byte.
+  Senden: Länge im Status, Steuerwort 14h (letztes Stück, Interrupt) in
+  der Pufferlänge, danach COMMAND.TXQUEUED; Empfang wieder an mit
+  STARTRX/RXQUEUED.
+- MAC aus LAN0–2 (der Chip lädt sie beim Start aus dem EEPROM), alle
+  Mehrfachen (RXCON 0Ch, `NF_ALLMULTI`), Promiscuous RXCON 20h.
+  TEST1 = 8 schaltet die MII-Schnittstelle frei; erstes antwortendes PHY,
+  Verbindung aus BMSR und den ausgehandelten Fähigkeiten.
+- Schalter `/NOIRQ`, `/PROMISC`; `DEVLOAD /U` hält Empfang und DMA an.
+- Nachschlagewerk: SMC-Datenblatt 83C170; Nachbildung in 86Box nur
+  gelesen. QEMU kennt die Karte nicht.
+
+Geprüft in 86Box (P3B-F, Pentium II 233, 8 MB, AHA-154xC, SLiRP):
+DHCP, PING 10.0.2.2, WGET 400 KB mit gleicher SHA-256. Nicht geprüft:
+echte Karten, 83C175.
 
 ## Firewall (abgestimmt 18.11.2026, Regeln je Programm umgesetzt 18.11.2026)
 
