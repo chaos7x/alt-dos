@@ -45,7 +45,9 @@ REGEDIT4, TrueType-Ressourcen, VER, WM_ENTERIDLE, UnicodeToAnsi,
 timeSetEvent, 128 Menüs, COMBOLBOX, GUITRACEDLL) per Cherry-Pick; Excel 5
 selbst nicht (braucht 2048 LDT-Einträge und mehr Speicher). (3) GUI.EXE-
 DGROUP entlastet (main 11af576: `ww[]`/`dcv[]` fern, Zeiger `struct wnd
-FAR *`/`struct dcs FAR *`; reiner GUI-Commit, auf 5.x ebenso -2).
+FAR *`/`struct dcs FAR *`; reiner GUI-Commit, auf 5.x ebenso -2). (4) Dialogschrift
+wie Windows 3.1 (main 1b4a16e: DS_SETFONT, Basiseinheiten, WM_SETFONT
+der Steuerelemente; reiner GUI-Commit).
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
