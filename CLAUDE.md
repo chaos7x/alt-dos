@@ -109,6 +109,11 @@ BS_HATCHED/PATTERN/DIBPATTERN; PatBlt mit beliebiger ROP über `blt_i`.
 W16TEST t_pat. Reiner 286-Code; Bildschirmweg über `PL`/`plsel` wie
 `slow_row`, kommt also mit der Zeichenschicht 6.6 mit.
 
+(20) GetUpdateRect/GetUpdateRgn/ExcludeUpdateRgn wie Windows (main
+70b9cee, gui/user.c `vis_all`, gui/user2.c): unsichtbares Fenster ohne
+ungültigen Bereich, leeres Rechteck = NULLREGION, ExcludeUpdateRgn echt.
+Reiner 286-Code.
+
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
 dorthin baut per CI das Release `vX.Y` mit `--latest=false` („neueste“
