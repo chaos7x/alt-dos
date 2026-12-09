@@ -106,8 +106,8 @@ Stand der PowerPoint-Suche in docs/GUI-WIN16.md. Reiner 286-Code.
 je Pinsel im fernen Segment (`pb_sel`, `pbk`, `patfill`, `gfill`),
 SetBrushOrg/GetBrushOrgEx, Schraffuren, CreateBrushIndirect mit
 BS_HATCHED/PATTERN/DIBPATTERN; PatBlt mit beliebiger ROP über `blt_i`.
-W16TEST t_pat. Reiner 286-Code; Bildschirmweg über `plsel` wie
-`slow_row` (auf dem 286 ohne Direktzeichnen: Schattenbild).
+W16TEST t_pat. Reiner 286-Code; Bildschirmweg über `PL`/`plsel` wie
+`slow_row`, kommt also mit der Zeichenschicht 6.6 mit.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
