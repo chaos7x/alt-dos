@@ -53,7 +53,12 @@ auch anderen Programmen mit vielen Regionen). (6) Zeichenschicht
 Stufe 2: Menü-Sicherung im freien Bildspeicher und Fenster verschieben
 per Latch-Kopie (`sv_vram`, `gdi_move`, `move_bits`), dazu der Fix für
 `calc_client` aus der Hauptschleife (Ziehen mit der Maus) – main
-8728818, reiner GUI-Commit; auf dem 286 Schreibmodus 1 genauso.
+8728818, reiner GUI-Commit; auf dem 286 Schreibmodus 1 genauso. (7) Grafischer Task-Manager
+TASKMGR.EXE (main f301f7e: Programm, GnTaskInfo/GnEndTask, Erkennung
+hängender Programme, Fristen für FX-Kunden in gsrv.c) und Strg+
+Umschalt+Esc als `KEY_TASKMGR` an die GUI (main 8c33272, Kernel:
+`vio_tm_key` in vio.c, Tastenring in kbd.c global; Rückfall TASKMAN
+nach 3 s) – auf dem 286 Platz im ersten Codesegment prüfen.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
