@@ -545,6 +545,108 @@ static void t_dib(void)
     res(DeleteObject(hb), "DeleteObject(DIB-Abschnitt)");
 }
 
+/* RLE-DIBs: 640x120 in RLE8 (ungepackt 76.800 Byte, mehr als ein
+   Segment), Sprung und Rohwerte, RLE4, SetDIBits in Baendern */
+static struct { BITMAPINFOHEADER h; RGBQUAD c[16]; } rbi;
+static BYTE rle[1400];
+static void rbi_set(WORD w, WORD h, WORD bpp, DWORD comp, DWORD sz)
+{
+    rbi.h.biSize = sizeof(BITMAPINFOHEADER);
+    rbi.h.biWidth = w;
+    rbi.h.biHeight = h;
+    rbi.h.biPlanes = 1;
+    rbi.h.biBitCount = bpp;
+    rbi.h.biCompression = comp;
+    rbi.h.biSizeImage = sz;
+    rbi.h.biClrUsed = 3;
+    rbi.c[1].rgbRed = 255;                      /* 1 rot, 2 blau, 0 schwarz */
+    rbi.c[2].rgbBlue = 255;
+}
+static void t_rle(void)
+{
+    HDC m = CreateCompatibleDC(0);
+    HBITMAP hb, ob, b2;
+    WORD n = 0, y;
+    int ok;
+    static BYTE band[3 * 16];
+    /* DIB-Zeile 0 (unten): roh 1 2 1 2; Zeile 1: Sprung 10, 5 x rot */
+    rle[n++] = 0; rle[n++] = 4; rle[n++] = 1; rle[n++] = 2; rle[n++] = 1; rle[n++] = 2;
+    rle[n++] = 0; rle[n++] = 0;
+    rle[n++] = 0; rle[n++] = 2; rle[n++] = 10; rle[n++] = 0;
+    rle[n++] = 5; rle[n++] = 1; rle[n++] = 0; rle[n++] = 0;
+    for (y = 2; y < 120; y++) {                 /* links rot, rechts blau */
+        rle[n++] = 255; rle[n++] = 1; rle[n++] = 65; rle[n++] = 1;
+        rle[n++] = 255; rle[n++] = 2; rle[n++] = 65; rle[n++] = 2;
+        rle[n++] = 0; rle[n++] = 0;
+    }
+    rle[n++] = 0; rle[n++] = 1;
+    rbi_set(640, 120, 8, BI_RLE8, n);
+    hb = CreateDIBitmap(m, &rbi.h, CBM_INIT, rle, (BITMAPINFO FAR *)&rbi, DIB_RGB_COLORS);
+    res(hb != 0, "CreateDIBitmap RLE8 640x120");
+    if (hb) {
+        ob = SelectObject(m, hb);
+        ok = GetPixel(m, 10, 50) == RGB(255, 0, 0) && GetPixel(m, 600, 50) == RGB(0, 0, 255) &&
+             GetPixel(m, 319, 2) == RGB(255, 0, 0) && GetPixel(m, 320, 2) == RGB(0, 0, 255);
+        res(ok, "RLE8: Laeufe (links rot, rechts blau)");
+        ok = GetPixel(m, 0, 119) == RGB(255, 0, 0) && GetPixel(m, 1, 119) == RGB(0, 0, 255) &&
+             GetPixel(m, 4, 119) == RGB(0, 0, 0);
+        res(ok, "RLE8: Rohwerte");
+        ok = GetPixel(m, 9, 118) == RGB(0, 0, 0) && GetPixel(m, 10, 118) == RGB(255, 0, 0) &&
+             GetPixel(m, 14, 118) == RGB(255, 0, 0) && GetPixel(m, 15, 118) == RGB(0, 0, 0);
+        res(ok, "RLE8: Sprung");
+        /* StretchDIBits auf die Haelfte */
+        b2 = CreateCompatibleBitmap(m, 320, 60);
+        SelectObject(m, b2);
+        PatBlt(m, 0, 0, 320, 60, WHITENESS);
+        ok = StretchDIBits(m, 0, 0, 320, 60, 0, 0, 640, 120, rle, (BITMAPINFO FAR *)&rbi,
+                           DIB_RGB_COLORS, SRCCOPY) != 0;
+        res(ok && GetPixel(m, 5, 30) == RGB(255, 0, 0) && GetPixel(m, 300, 30) == RGB(0, 0, 255),
+            "StretchDIBits RLE8 verkleinert");
+        SelectObject(m, ob);
+        DeleteObject(b2);
+        DeleteObject(hb);
+    }
+    /* RLE4 16x2: Lauf mit zwei Farben im Wechsel, roh 2 1 2 */
+    n = 0;
+    rle[n++] = 6; rle[n++] = 0x12; rle[n++] = 0; rle[n++] = 0;
+    rle[n++] = 0; rle[n++] = 3; rle[n++] = 0x21; rle[n++] = 0x20; rle[n++] = 0; rle[n++] = 0;
+    rle[n++] = 0; rle[n++] = 1;
+    rbi_set(16, 2, 4, BI_RLE4, n);
+    hb = CreateDIBitmap(m, &rbi.h, CBM_INIT, rle, (BITMAPINFO FAR *)&rbi, DIB_RGB_COLORS);
+    if (hb) {
+        ob = SelectObject(m, hb);
+        ok = GetPixel(m, 0, 1) == RGB(255, 0, 0) && GetPixel(m, 1, 1) == RGB(0, 0, 255) &&
+             GetPixel(m, 5, 1) == RGB(0, 0, 255) && GetPixel(m, 6, 1) == RGB(0, 0, 0) &&
+             GetPixel(m, 0, 0) == RGB(0, 0, 255) && GetPixel(m, 1, 0) == RGB(255, 0, 0) &&
+             GetPixel(m, 2, 0) == RGB(0, 0, 255) && GetPixel(m, 3, 0) == RGB(0, 0, 0);
+        SelectObject(m, ob);
+        DeleteObject(hb);
+    } else
+        ok = 0;
+    res(ok, "CreateDIBitmap RLE4");
+    /* SetDIBits: nur DIB-Zeilen 2..4 (Puffer mit drei Zeilen) */
+    for (y = 0; y < sizeof band; y++)
+        band[y] = 1;
+    rbi_set(16, 8, 8, BI_RGB, 0);
+    {                                           /* farbig wie der Schirm */
+        HDC s = GetDC(0);
+        hb = CreateCompatibleBitmap(s, 16, 8);
+        ReleaseDC(0, s);
+    }
+    ob = SelectObject(m, hb);
+    PatBlt(m, 0, 0, 16, 8, WHITENESS);
+    SelectObject(m, ob);
+    ok = SetDIBits(m, hb, 2, 3, band, (BITMAPINFO FAR *)&rbi, DIB_RGB_COLORS) == 3;
+    SelectObject(m, hb);
+    ok = ok && GetPixel(m, 0, 2) == RGB(255, 255, 255) && GetPixel(m, 0, 3) == RGB(255, 0, 0) &&
+         GetPixel(m, 15, 5) == RGB(255, 0, 0) && GetPixel(m, 0, 6) == RGB(255, 255, 255);
+    res(ok, "SetDIBits Band (Zeilen 2..4)");
+
+    SelectObject(m, ob);
+    DeleteObject(hb);
+    DeleteDC(m);
+}
+
 static void t_meta(void)
 {
     HDC m = CreateMetaFile(0);
@@ -861,6 +963,7 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     t_sock();
     t_stack();
     t_dib();
+    t_rle();
     t_exec();
     t_fault();
     t_print();

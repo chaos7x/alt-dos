@@ -4948,13 +4948,15 @@ BOOL API StretchBlt(HDC hd, short x, short y, short w, short h, HDC hs,
 
 /* DIB-Bits (Zeilen unten zuerst, je 4 Byte ausgerichtet) -> Bitmap mit
    np Ebenen; map: Nummer im DIB -> Grundfarbe (bei 24 Bit nicht benutzt) */
-/* RLE-gepackte DIB (BI_RLE8/BI_RLE4, Excel 5 hat solche Ressourcen)
-   ungepackt in ein eigenes Segment -> Selektor, 0 = geht nicht. Format
-   wie in der Windows-3.x-SDK beschrieben: Paare Anzahl/Wert, 00 00
+/* RLE-gepackte DIB (BI_RLE8/BI_RLE4, Excel 5 hat solche Ressourcen):
+   Format wie in der Windows-3.x-SDK beschrieben: Paare Anzahl/Wert, 00 00
    Zeilenende, 00 01 Bildende, 00 02 dx dy Sprung, 00 n n Werte roh (auf
-   Worte aufgefuellt). Gelesen wird nur bis zur Segmentgrenze der Quelle -
-   vorher las gdi_dib gepackte Daten als ungepackte und lief ueber das Ende
-   (QEMU prueft die Grenze nicht, 86Box brach mit #GP ab) */
+   Worte aufgefuellt). Gelesen wird nur bis zur Segmentgrenze der Quelle
+   (grosse Bloecke: weiter in der naechsten Kachel) - vorher las gdi_dib
+   gepackte Daten als ungepackte und lief ueber das Ende (QEMU prueft die
+   Grenze nicht, 86Box brach mit #GP ab). Entpackt wird zeilenweise direkt
+   in die Bitmap (dib_rlebm), nicht mehr in ein Segment bis 64 KB -
+   StretchDIBits mit 640x480 in 256 Farben scheiterte daran */
 BYTE dib_rle;
 static unsigned g_lsl(unsigned sel);
 #pragma aux g_lsl = 0x0F 0x03 0xC3 0x74 0x02 0x31 0xC0 __parm [__bx] __value [__ax];
@@ -4968,54 +4970,6 @@ static void rle_put(BYTE FAR *d, WORD lp, WORD bpp, WORD x, WORD y, BYTE v)
     else
         *q = (BYTE)((*q & 0x0F) | (v << 4));
 }
-static WORD dib_unrle(const BYTE FAR *src, WORD w, WORD h, WORD bpp, WORD lp)
-{
-    DWORD need = (DWORD)lp * h;
-    WORD sel, x = 0, y = 0, n, i, end;
-    WORD so = OFFOF(src), lim = g_lsl(SELOF(src));
-    BYTE FAR *d;
-    if (need > 0xFFF0u || (bpp != 4 && bpp != 8) || !lim)
-        return 0;
-    if (!(sel = seg_new((WORD)need ? (WORD)need : 1)))
-        return 0;
-    d = MKFP(sel, 0);
-    fmemset(d, 0, (WORD)need);
-    end = lim;
-#define RB() (so <= end ? *(const BYTE FAR *)MKFP(SELOF(src), so++) : 0)
-    while (so + 1 <= end && y < h) {
-        BYTE c = RB(), v = RB();
-        if (c) {
-            for (i = 0; i < c && x < w; i++, x++)
-                rle_put(d, lp, bpp, x, y, bpp == 4 ? (i & 1 ? v & 15 : v >> 4) : v);
-        } else if (v == 0) {
-            x = 0; y++;
-        } else if (v == 1)
-            break;
-        else if (v == 2) {
-            x += RB(); y += RB();
-        } else {
-            BYTE t = 0;
-            n = v;
-            for (i = 0; i < n; i++) {
-                BYTE e;
-                if (bpp == 8)
-                    e = RB();
-                else if (!(i & 1))
-                    e = (BYTE)((t = RB()) >> 4);
-                else
-                    e = (BYTE)(t & 15);
-                if (x < w)
-                    rle_put(d, lp, bpp, x++, y, e);
-            }
-            i = bpp == 8 ? n : (n + 1) >> 1;        /* auf Worte          */
-            if (i & 1)
-                so++;
-        }
-    }
-#undef RB
-    return sel;
-}
-
 /* DIB-Bits in eine vorhandene Bitmap gleicher Groesse (td: Zeilen oben
    zuerst, DIB mit negativer Hoehe) */
 /* DIB-Zeilen r0..r0+nr-1 (Reihenfolge der Datei) aus bits in die Bitmap;
@@ -5080,23 +5034,97 @@ static void dib_rows(struct bmp *b, WORD w, WORD h, WORD bpp, const BYTE FAR *ma
         }
     }
 }
+static WORD __far rr_sel, __far rr_off, __far rr_lim;
+static BYTE __far rr_eof;
+static BYTE rle_rb(void)
+{
+    BYTE v;
+    if (rr_eof)
+        return 0;
+    v = *(const BYTE FAR *)MKFP(rr_sel, rr_off);
+    if (rr_off != rr_lim)
+        rr_off++;
+    else if (rr_lim == 0xFFFFu && (rr_lim = g_lsl(rr_sel + 8)) != 0) {
+        rr_sel += 8;                            /* naechste Kachel       */
+        rr_off = 0;
+    } else
+        rr_eof = 1;
+    return v;
+}
+/* RLE-DIB zeilenweise in die Bitmap b (w x h); Zeilen, die die Daten
+   ueberspringen, bleiben Farbe 0 wie unter Windows. 0 = geht nicht */
+static int dib_rlebm(struct bmp *b, const BYTE FAR *src, WORD w, WORD h,
+                     WORD bpp, const BYTE FAR *map, WORD lp)
+{
+    WORD rs, x = 0, y = 0, i, n, ny;
+    BYTE FAR *d;
+    if ((bpp != 4 && bpp != 8) || !(rs = seg_new(lp ? lp : 1)))
+        return 0;
+    d = MKFP(rs, 0);
+    fmemset(d, 0, lp);
+    rr_sel = SELOF(src);
+    rr_off = OFFOF(src);
+    rr_lim = g_lsl(rr_sel);
+    rr_eof = !rr_lim || rr_off > rr_lim;
+    while (!rr_eof && y < h) {
+        BYTE c = rle_rb(), v = rle_rb();
+        ny = y;
+        if (c) {
+            for (i = 0; i < c && x < w; i++, x++)
+                rle_put(d, lp, bpp, x, 0, bpp == 4 ? (i & 1 ? v & 15 : v >> 4) : v);
+        } else if (v == 0) {
+            x = 0;
+            ny = y + 1;
+        } else if (v == 1)
+            break;
+        else if (v == 2) {
+            x += rle_rb();
+            ny = y + rle_rb();
+        } else {
+            BYTE t = 0;
+            for (i = 0; i < v; i++) {
+                BYTE e;
+                if (bpp == 8)
+                    e = rle_rb();
+                else if (!(i & 1))
+                    e = (BYTE)((t = rle_rb()) >> 4);
+                else
+                    e = (BYTE)(t & 15);
+                if (x < w)
+                    rle_put(d, lp, bpp, x++, 0, e);
+            }
+            n = bpp == 8 ? v : (v + 1) >> 1;    /* auf Worte             */
+            if (n & 1)
+                rle_rb();
+        }
+        for (; y < ny && y < h; y++) {          /* fertige Zeilen        */
+            dib_rows(b, w, h, bpp, map, d, 0, y, 1);
+            fmemset(d, 0, lp);
+        }
+    }
+    for (; y < h; y++) {                        /* Rest (Bildende)       */
+        dib_rows(b, w, h, bpp, map, d, 0, y, 1);
+        fmemset(d, 0, lp);
+    }
+    seg_del(rs);
+    return 1;
+}
 HBITMAP gdi_dib(WORD w, WORD h, WORD bpp, const BYTE FAR *map,
                 const BYTE FAR *bits, BYTE np)
 {
-    WORD lp = (WORD)((((DWORD)w * bpp + 31) >> 5) << 2), us = 0;
+    WORD lp = (WORD)((((DWORD)w * bpp + 31) >> 5) << 2);
+    BYTE rle = dib_rle;
     HBITMAP o;
     struct bmp *b;
-    if (dib_rle) {
-        dib_rle = 0;
-        if (!(us = dib_unrle(bits, w, h, bpp, lp)))
-            return 0;
-        bits = MKFP(us, 0);
-    }
+    dib_rle = 0;
     o = bm_new(w, h, np);
     b = bptr(o);
-    if (b)
+    if (b && rle && !dib_rlebm(b, bits, w, h, bpp, map, lp)) {
+        DeleteObject(o);
+        return 0;
+    }
+    if (b && !rle)
         dib_fill(b, w, h, bpp, map, bits, 0);
-    seg_del(us);
     return o;
 }
 
@@ -5723,7 +5751,8 @@ short API SetDIBitsToDevice(HDC hd, short x, short y, short w, short h,
         return n;
     }
     hgt = *(const DWORD FAR *)(b + 8);
-    if ((long)hgt < 0 || (start == 0 && n >= (WORD)hgt)) {
+    /* RLE kennt keine Baender: immer das ganze Bild */
+    if ((long)hgt < 0 || b[16] || (start == 0 && n >= (WORD)hgt)) {
         StretchDIBits(hd, x, y, w, h, xs, ys, w, h, bits, bi, use, 0x00CC0020UL);
         return n;
     }
@@ -6380,22 +6409,52 @@ BOOL API GetCurrentPositionEx(HDC h, POINT FAR *p)
     p->y = HIWORD(c);
     return dptr(h) != 0;
 }
-/* DIB in eine vorhandene Bitmap: ueber eine neue Bitmap und BitBlt */
+/* DIB in eine vorhandene Bitmap: ueber eine neue Bitmap und BitBlt.
+   Baender wie SetDIBitsToDevice: die Daten enthalten nur die Zeilen
+   start..start+n-1 (von unten) - vorher las CreateDIBitmap die volle
+   Hoehe aus dem Puffer und lief ueber sein Ende. RLE: immer ganz */
 short API SetDIBits(HDC hd, HBITMAP b, WORD start, WORD n, const void FAR *bits,
                     const void FAR *bi, WORD use)
 {
-    HBITMAP t = CreateDIBitmap(hd, bi, 4, bits, bi, use);
+    const BYTE FAR *hb = bi;
+    HBITMAP t;
     HDC m1, m2;
     HGDIOBJ o1, o2;
     struct bmp *p = bptr(b);
-    (void)start;
-    if (!t || !p)
+    WORD hs = 0, k, nc, rows, dy = 0;
+    BYTE FAR *c;
+    if (!p || !bi || !bits)
+        return 0;
+    rows = p->h;
+    if (*(const DWORD FAR *)hb >= 40 && !hb[16] && (long)*(const DWORD FAR *)(hb + 8) > 0 &&
+        (start || n < (WORD)*(const DWORD FAR *)(hb + 8))) {
+        if (!n || start >= p->h)
+            return 0;
+        if (n > p->h - start)
+            n = p->h - start;
+        nc = *(const WORD FAR *)(hb + 32);
+        if (!nc && hb[14] <= 8)
+            nc = 1 << hb[14];
+        k = (WORD)*(const DWORD FAR *)hb + nc * (use == 1 ? 2 : 4);
+        if ((hs = seg_new(k)) == 0)
+            return 0;
+        c = MKFP(hs, 0);
+        fmemcpy(c, bi, k);
+        *(DWORD FAR *)(c + 8) = n;
+        *(DWORD FAR *)(c + 20) = 0;             /* biSizeImage           */
+        bi = c;
+        rows = n;
+        dy = p->h - start - n;                  /* von oben gezaehlt     */
+    }
+    t = CreateDIBitmap(hd, bi, 4, bits, bi, use);
+    seg_del(hs);
+    if (!t)
         return 0;
     m1 = CreateCompatibleDC(hd);
     m2 = CreateCompatibleDC(hd);
     o1 = SelectObject(m1, b);
     o2 = SelectObject(m2, t);
-    BitBlt(m1, 0, 0, p->w, p->h, m2, 0, 0, 0x00CC0020UL);
+    BitBlt(m1, 0, dy, p->w, rows, m2, 0, 0, 0x00CC0020UL);
     SelectObject(m1, o1);
     SelectObject(m2, o2);
     DeleteDC(m1);

@@ -1863,7 +1863,8 @@ eine neue Seitentabelle des Programmbereichs ohne Auslagern geholt wurde
 Excel lädt RLE-gepackte Bitmaps (BI_RLE4), die als ungepackt über das
 Segmentende gelesen wurden – QEMU prüft die Grenze nicht. `dib_unrle`
 entpackt RLE4/RLE8 jetzt vorher; Excel erreicht in 86Box die leere Mappe.
-StretchDIBits/SetDIBits kennen RLE noch nicht.
+StretchDIBits/SetDIBits gehen über CreateDIBitmap und damit über denselben
+Weg; seit 09.12.2026 auch über 64 KB (Abschnitt „RLE-DIBs ohne 64-KB-Grenze“).
 
 Laden bei Bedarf (07.12.2026): wie Windows liest der Lader Codesegmente
 ohne PRELOAD erst beim ersten Zugriff. w16_load legt sie an (Seiten erst
@@ -2743,6 +2744,54 @@ ES – QEMU prüft Zugriffe über den Nullselektor nicht, ein Schreiben nach
 0000:0000 lief dort durch), Meldung erscheint, nach Eingabe läuft W16TEST
 weiter und sieht NFY_EXITTASK mit FFh – QEMU und 86Box asus386
 (ET4000/W32i) je 108 OK, 0 Fehler, Meldung im Bild geprüft.
+
+## RLE-DIBs ohne 64-KB-Grenze, SetDIBits in Bändern (09.12.2026, 6.6)
+
+- **RLE**: `dib_unrle` entpackte BI_RLE8/BI_RLE4 in ein Segment – über
+  65.520 Byte ungepackt (z. B. 640x120 in 256 Farben) scheiterte
+  CreateDIBitmap und damit auch StretchDIBits/SetDIBits. Jetzt entpackt
+  `dib_rlebm` (gdi.c) zeilenweise in einen Zeilenpuffer und gibt jede
+  fertige Zeile über `dib_rows` an die Bitmap; Sprünge (00 02 dx dy) und
+  Zeilenende lassen übersprungene Punkte auf Farbe 0 wie unter Windows.
+  Die Quelle wird weiter nur bis zur Segmentgrenze gelesen (LSL), bei
+  großen Blöcken weiter in der nächsten Kachel (Selektor + 8).
+- **SetDIBits** las immer die volle Höhe aus dem Kopf, auch wenn das
+  Programm nur ein Band (`start`, `n` Zeilen) übergibt – über das Ende
+  des Puffers hinaus. Jetzt wie SetDIBitsToDevice: Kopf mit Höhe `n`
+  kopieren, an Zeile `Höhe - start - n` (von oben) einsetzen. RLE immer
+  ganz (Windows kennt dort keine Bänder).
+- **SetDIBitsToDevice** gab bei Bändern den Kopf-Puffer nicht frei und
+  lieferte keinen Rückgabewert; RLE geht dort jetzt ebenfalls ganz.
+- W16TEST `t_rle`: RLE8 640x120 (Läufe, Rohwerte, Sprung), StretchDIBits
+  RLE8 verkleinert, RLE4 mit Wechselfarben und Rohwerten, SetDIBits mit
+  Band. Achtung beim Prüfen: CreateCompatibleBitmap auf einen frischen
+  Speicher-DC ist wie unter Windows einfarbig – erst ein Bildschirm-DC
+  liefert eine farbige Bitmap.
+
+Geprüft in QEMU (8 MB): W16TEST 115 OK, 0 FEHLER (die Meldung der
+Instanz mit `/F` per Eingabe bestätigt); Excel 5 startet mit allen
+Symbolleistenbildern (RLE4-Ressourcen). Reine Programmlogik, kein
+86Box-Lauf.
+
+## PowerPoint 4: „Unzureichende Systemressourcen“ – Stand (09.12.2026)
+
+Die Meldung kommt weiter nach jeder neuen leeren Präsentation (auch mit
+anderem AutoLayout und nach Abbrechen von „Neue Folie“), nicht beim
+Öffnen einer vorhandenen. PowerPoint zeigt sie im Leerlauf (Fenster-
+rundgang, IsWindowVisible/IsWindowEnabled, dann LoadString 151 Zeichen);
+gesetzt wird der Merker vorher. Ausgeschlossen (Spur und gezielte
+Prüfausgaben): fehlende Importe, Rückgabe 0 bei Erzeugen von Stiften,
+Pinseln, Schriften, Bitmaps, Regionen und DCs, GlobalAlloc/LocalAlloc,
+SetTimer, Catch/Throw (PowerPoint wirft nicht), die Treiberaufrufe
+ExtDeviceMode/DeviceCapabilities über GetProcAddress (Größe und DM_COPY,
+DEVMODE vollständig), GetTextMetrics der Folienschriften (Times New Roman
+auf dem Drucker-IC, -183 bis -11 Punkte, Werte stimmig), SelectClipRgn
+mit SIMPLEREGION bei NULL (Versuch, ohne Wirkung). GetFreeSystemResources
+fragt PowerPoint nur einmal beim Start (80 %). Nicht sichtbar in der Spur
+sind die Aufrufe über Zeiger aus GetProcAddress und KERNEL 91/102/55/56;
+Dateizugriffe über INT 21h gibt es kaum. Nächste Idee: Leerlauf-Check
+gegen Windows 3.1 in 86Box vergleichen (gleiche Folge von Aufrufen,
+Unterschiede in Rückgaben).
 
 ## Verlauf aus CLAUDE.md
 

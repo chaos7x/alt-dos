@@ -610,6 +610,9 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   GetNearestPaletteIndex, SetDIBitsToDevice, GetFontData (meldet Fehler),
   CreateDialogIndirectParam, IsMenu, GetMessageExtraInfo,
   Zwischenablage-Betrachter
+- Win16: RLE-DIBs (BI_RLE8/BI_RLE4) auch über 64 KB, zeilenweise direkt in
+  die Bitmap (CreateDIBitmap, StretchDIBits, SetDIBits); SetDIBits und
+  SetDIBitsToDevice in Bändern (nur `n` Zeilen ab `start`)
 - Win16: GetModuleHandle findet die eingebauten Module auch mit Endung
   („GDI.EXE“), Enter drückt einen Knopf mit dem Fokus auch aus einer
   eigenen Klasse
