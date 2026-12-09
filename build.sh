@@ -420,6 +420,16 @@ for t in tcpip ne2000; do
           file $B/dcrt0.o file $B/net_$t.o 2>&1 | grep -v W1014 || true
     python3 tools/mkfx.py --driver $B/stub.bin $B/net_$t.bin $B/net_$t.map $B/net_$t.sys
 done
+# WD8003.SYS und 3C503.SYS: DP8390 mit gemeinsamem Speicher, eine Quelle
+# (3C503 mit -DEL2), 286-tauglich wie NE2000.SYS
+for t in wd8003 3c503; do
+    D=""; [ $t = 3c503 ] && D="-DEL2"
+    wcc $CFLAGS -zu $D -fo=$B/net_$t.o drivers/wd8003.c
+    python3 tools/initcheck.py -q --near-ok --roots init_ --seg ITEXT $B/net_$t.o || exit 1
+    wlink $LINK name $B/net_$t.bin option map=$B/net_$t.map \
+          file $B/dcrt0.o file $B/net_$t.o 2>&1 | grep -v W1014 || true
+    python3 tools/mkfx.py --driver $B/stub.bin $B/net_$t.bin $B/net_$t.map $B/net_$t.sys
+done
 
 echo "Dateisysteme (IFS)"
 for t in iso9660; do
@@ -536,6 +546,9 @@ HDMDOS="$B/freedos.img FREEDOS.IMG  msdos4/COMMAND4.COM COMMAND4.COM  msdos4/REA
 # Diskette 3, \DOS (Disketten 1 und 2 sind voll): NET mit Unterbefehlen
 # Hilfsprogramme, die nur andere aufrufen (wie U*.EXE): \DOS\SYSTEM
 HDSYS3="$B/task_net1.exe NET1.EXE  $B/task_regsrv.exe REGSRV.EXE"
+# Diskette 4, \DOS\SYSTEM: weitere Netzkarten (Diskette 1 ist voll; SETUP
+# probiert sie nach dem Kopieren vom Ziel aus, probe_late in task_setup.c)
+HDSYS4="$B/net_wd8003.sys WD8003.SYS  $B/net_3c503.sys 3C503.SYS"
 # Symbole der eigenen GUI-Programme (eigene Zeichnungen, tools/mkicons.py)
 # im Verzeichnis der Oberflaeche \DOS\GUI (dort auch PROGRAMM.INI, die Einstellungen von PROGMAN)
 python3 tools/mkicons.py $B/icons
@@ -616,9 +629,10 @@ done
 IMG4=$B/atdos-fd4.img
 rm -f $IMG4
 mformat -i $IMG4 -C -f 1440 -v 'AT-DOS 4' ::
-mmd -i $IMG4 ::DOS ::DOS/FONTS
+mmd -i $IMG4 ::DOS ::DOS/FONTS ::DOS/SYSTEM
 TARGET="-i $IMG4" TO="::" copy_list "$FONTFILES" "DOS/FONTS/"
 TARGET="-i $IMG4" TO="::" copy_list "$HDDOS4" "DOS/"
+TARGET="-i $IMG4" TO="::" copy_list "$HDSYS4" "DOS/SYSTEM/"
 # SETUP.ID: Nummer, belegte KB aller Disketten (Fortschritt, Platz; SETUP
 # fordert so viele Disketten an, wie Groessen dastehen)
 used_kb() { mdu -s -i "$1" :: | awk '{print int($2 / 2)}'; }
@@ -657,6 +671,7 @@ TARGET="" TO="c:" copy_list "$HDMDOS" "DOS/MDOS/"
 TARGET="" TO="c:" copy_list "$HDDOS3" "DOS/"
 TARGET="" TO="c:" copy_list "$HDDOS4" "DOS/"
 TARGET="" TO="c:" copy_list "$HDSYS3" "DOS/SYSTEM/"
+TARGET="" TO="c:" copy_list "$HDSYS4" "DOS/SYSTEM/"
 [ -n "$HDGUI3" ] && mmd c:DOS/GUI
 TARGET="" TO="c:" copy_list "$HDGUI3" "DOS/GUI/"
 mmd c:DOS/FONTS

@@ -200,6 +200,73 @@ TLS als eigene Stufe. Zuletzt Kerberos/LDAP/SMB (siehe CLAUDE.md).
 6. Weitere Karten: PCnet (VMware, VirtualBox), e1000, NE2000 ISA/
    ne2k_pci (86Box SCAT/486). Erledigt: NE2000 (18.11.2026), PCNET.SYS
    und E1000.SYS (19.11.2026; E1000 nur in QEMU geprüft, 86Box hat keine).
+   WD8003.SYS und 3C503.SYS (09.12.2026), siehe unten.
+
+## Weitere Netzkarten (Wunsch des Nutzers, 09.12.2026)
+
+Statt PPP/Modem mehr Karten. Reihenfolge (abgestimmt): erst verbreitete
+ISA-Karten, die auch der 286 nutzen kann, dann PCI. Was es schon gab:
+NE2000.SYS (NE1000/NE2000, RTL8019AS über ISA-PnP, RTL8029 und weitere
+ne2k_pci), RTL8139.SYS, PCNET.SYS (nur PCI), E1000.SYS, VIONET.SYS.
+
+1. **WD8003/WD8013 (SMC Elite) und 3C503** – erledigt (unten).
+2. **3Com 3C509B (EtherLink III)**: Port-I/O mit FIFO, Suche über die
+   ID-Sequenz (Port 1x0h) bzw. ISA-PnP. 86Box ja, QEMU nein, 286 ja.
+3. **PCnet-ISA/ISA+ (Am79C960/961)** in PCNET.SYS: Kern wie PCI, Bus-
+   Master über den Kaskadenkanal (Puffer unter 16 MB). 86Box ja, QEMU
+   nein; für 5.x bräuchte PCNET eine 286-Fassung.
+4. **Intel PRO/100 (i8255x, EtherExpress Pro/100)**: PCI, oft auf dem
+   Board. 86Box und QEMU (`i82557b` … `i82559er`). Nur 6.x.
+5. **DEC Tulip 21140/21143**: QEMU `tulip`, 86Box; 21140 ist die „ältere
+   Netzwerkkarte“ von Hyper-V. Nur 6.x.
+6. Später: VIA Rhine, SMC EPIC/100, DP83815 (PCI, nur 86Box).
+
+Die 3C905 (PCI) emuliert weder 86Box (nur die EISA-Verwandten 3C592/
+3C597) noch QEMU – ohne Prüfstufe zurückgestellt.
+
+### WD8003.SYS und 3C503.SYS (09.12.2026)
+
+Eine Quelle `drivers/wd8003.c` für beide (3C503 mit `-DEL2`, build.sh
+Abschnitt „Netzwerk“, `$CFLAGS` wie NE2000.SYS, nur 286-Befehle), je
+etwa 5 KB. Beide haben einen DP8390 wie die NE2000, blenden aber ihren
+Puffer (8 KB, WD8013 im 16-Bit-Steckplatz 16 KB) in den oberen Speicher
+ein; der Treiber greift über `DH_PHYSMAP` darauf zu (2–4 der 16 Seiten
+für alle Treiber). Seiten: sechs Sendepuffer, der Rest Empfangsring;
+gelesen und geschrieben wird direkt im Fenster (`fmove`), keine Remote-
+DMA. Der WD8013 schaltet `MEM16` (LAAR) nur während des Kopierens ein,
+damit 8-Bit-Karten im selben 128-KB-Block nicht stören (wie Linux).
+
+- WD: Suche 280h, 300h, 240h, 260h, 2A0h, 2C0h, 340h, 380h, 200h, 220h
+  – nur lesen: Summe der Bytes 8–Fh = FFh, Typbyte (0Eh) und Adresse
+  plausibel, dahinter ein DP8390. Typ 2xh (Schnittstellenchip, z. B.
+  WD8003EB) meldet die Speicheradresse im MSR (A13–A18, A19 fest 1);
+  sonst `/M:D000` (Vorgabe D000h, vorher muss der Bereich FFh lesen).
+  Danach Reset, Adresse ins MSR, MENB, Mustertest im Sendepuffer, IEN
+  im IRR (nicht beim alten WD8003E). IRQ wie NE2000.SYS (Remote-DMA mit
+  0 Byte löst RDC aus, IRR der PICs) oder `/I:`.
+- 3C503: Suche 300h, 310h, 330h, 350h, 250h, 280h, 2A0h, 2E0h – BCFR
+  (Basis + 403h) muss genau den Port melden, PCFR (404h) ein Fenster
+  (DC00h, D800h, CC00h, C800h; 0 = Speicher per Steckbrücke aus – dann
+  lehnt der Treiber ab, PIO über das Gate-Array fehlt noch), Adresse
+  aus dem PROM (CTRL EALO) mit Kennung von 3Com (02:60:8C, 00:20:AF,
+  00:00:62). IRQ wählt der 3C503 in Software (IDCFR): der Treiber
+  probiert 3, 4, 5, 2/9 und nimmt die Leitung, die sich meldet. `/AUI`
+  schaltet auf den äußeren Transceiver (sonst BNC).
+- Schalter beider: `/P:` `/I:` `/NOIRQ` `/PROMISC`, WD `/M:` `/8`.
+  `DEVLOAD /U` hält die Karte an.
+- SETUP: beide auf Diskette 4 (`HDSYS4`), `probe_late` in
+  `apps/task_setup.c` (siehe `docs/VERSIONEN.md`).
+
+Geprüft in 86Box (386DX/40, 4 MB, `asus386`, AHA-154xC, SLiRP): WD8013EBT
+280h/IRQ 3/D000h 16 KB 16 Bit, 3C503 300h/IRQ 5/CC00h und WD8003EB
+300h/IRQ 3/D800h 8 KB (Adresse aus dem MSR) – jeweils DHCP, PING auf
+10.0.2.2, WGET 400 KB vom Rechner (HTTP über 10.0.2.2) mit gleicher
+SHA-256, keine Empfangs-/Sendefehler. SETUP von den vier Disketten mit
+WD8003EB: NE2000.SYS findet nichts (stört die WD-Karte nicht), nach
+Diskette 4 „Netzkarte erkannt: WD8003.SYS“, CONFIG.NEW mit
+`DEVICE=WD8003.SYS` und `DEVICE=TCPIP.SYS`, `fsck.fat` sauber, danach
+Start von Platte mit Netz. Nicht geprüft: echte Karten, 5.x (dort fehlt
+`DH_PHYSMAP`), 3C503 ohne gemeinsamen Speicher.
 
 ## Firewall (abgestimmt 18.11.2026, Regeln je Programm umgesetzt 18.11.2026)
 

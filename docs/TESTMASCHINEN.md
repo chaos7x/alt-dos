@@ -42,6 +42,12 @@ im vm-Ordner (`vid_renderer = sdl_software`), Monitor-Befehle über
 stdin (fifo: fddload, screenshot, hardreset, exit), Tasten mit
 `xdotool key/type --window`, Bild mit `import -window root`. Nach dem
 Start meldet das BIOS einen CMOS-Fehler -> F1. Nicht ins Repository.
+Der Monitor der SDL-Fassung liest stdin nur, wenn stdin und stdout ein
+Terminal sind: `tail -f fifo | script -qfc "86Box ..." /dev/null`
+(09.12.2026). Start von Diskette auf `asus386` mit Platte am AHA-154xC:
+das BIOS startet C: zuerst – für SETUP-Tests `bios_addr = 00000` beim
+Adaptec (AHA154X.SYS findet die Platte trotzdem), Diskettentyp im CMOS
+auf 1,44 MB stellen.
 Erster Test: 486 PVI-4SP3 (`486sp3`, Award 07/22/94, kein PnP-BIOS),
 16 MB, ET4000/W32p PCI, AWE32 PnP – ISA-PnP schaltet CTL0031 (220h/
 330h/388h, IRQ 5, DMA 1/5), CTL2011 (IDE 168h/36Eh, IRQ 10), CTL7001

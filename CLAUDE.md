@@ -110,7 +110,9 @@ Regeln auf `main` (6.0); für `5.x` gelten weiter die 5.0-Regeln (nur
 Setup-Disketten (Verlauf in `docs/VERSIONEN.md`): `copy_files` = Diskette 1,
 `copy_extra` = Diskette 2, Disketten 3/4 über `HDDOS3`/`HDDOS4`/`HDMDOS`;
 neue Werkzeuge nur auf späteren Disketten bzw. der Platte eintragen
-(`HDDOS`, `HDDEMO`) – Diskette 1 ist voll.
+(`HDDOS`, `HDDEMO`) – Diskette 1 ist voll. Neue Netzkartentreiber in
+`HDSYS4` (Diskette 4, `\DOS\SYSTEM`) und in `probe_late` von
+`apps/task_setup.c`: SETUP probiert sie nach dem Kopieren vom Ziel aus.
 
 ## Aufbau
 
@@ -562,7 +564,10 @@ Was erledigt ist, steht mit Prüfung in den Dokumenten unter `docs/`
   serial, rng, 1.0 ohne Legacy), E1000 außerhalb von QEMU –
   `docs/TREIBER.md`.
 - **Netz**: DHCPv6, MLD, Fragmente, Pfad-MTU, Cloudflare lehnt TLS von
-  WGET ab, Firewall ausgehend – `docs/NETZWERK.md`.
+  WGET ab, Firewall ausgehend – `docs/NETZWERK.md`. Weitere Netzkarten
+  (Wunsch des Nutzers, 09.12.2026, statt PPP/Modem): WD8003/WD8013 und
+  3C503 erledigt; Reihenfolge danach 3C509B, PCnet-ISA, Intel PRO/100,
+  DEC Tulip, VIA Rhine (`docs/NETZWERK.md` „Weitere Netzkarten“).
 - **Dateisysteme**: Codepage je Sitzung, HPFS/NTFS/exFAT/ext4 als `.IFS`
   – `docs/DATEISYSTEME.md`; mehrsprachige Programme (LANG=),
   Leitlinien und Ideen in `docs/LEITLINIEN.md`.
@@ -575,7 +580,8 @@ Was erledigt ist, steht mit Prüfung in den Dokumenten unter `docs/`
   Win16-API seit fa0d81a, die Office-Lücken, soweit sie ohne große LDT
   gehen, dazu EXEC_REPLACE. Merkliste in der CLAUDE.md von `5.x`
   („Beim nächsten Rückport mitnehmen“) – dort nachtragen, was auf `main`
-  dazukommt. Code in `gui/` bleibt deshalb 286-Code (`-2`, auch
+  dazukommt (seit 09.12.2026 auch WD8003.SYS/3C503.SYS: 286-Code, auf
+  `5.x` fehlt dafür `DH_PHYSMAP`). Code in `gui/` bleibt deshalb 286-Code (`-2`, auch
   `GXFLAGS`); Commits für GUI und Kernel getrennt halten, damit sie sich
   einzeln übernehmen lassen.
 

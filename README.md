@@ -1,4 +1,4 @@
-# alt-dos – AT-DOS 6.5 freigegeben (Zweig `6.5`, Release `v6.5`, mit der Oberfläche GUI und eigenen Programmen; Weiterarbeit auf `main` für 6.6; ebenso freigegeben: 6.4 auf `6.4` ohne Oberfläche, 6.3 auf `6.3`, 6.2 auf `6.2`, 6.1 auf `6.1`, 6.0 auf `6.0`, 286-Linie 5.4 auf `5.4`, 5.5 im Test auf `5.5`): Netzwerk mit TCP/IP und IPv6, Firewall, WGET, FTP, TELNET, SNTP, Karten NE2000/RTL8139/PCnet/e1000, Sperren je Laufwerk auch für CD-Dateisysteme, acht Loop-Laufwerke
+# alt-dos – AT-DOS 6.5 freigegeben (Zweig `6.5`, Release `v6.5`, mit der Oberfläche GUI und eigenen Programmen; Weiterarbeit auf `main` für 6.6; ebenso freigegeben: 6.4 auf `6.4` ohne Oberfläche, 6.3 auf `6.3`, 6.2 auf `6.2`, 6.1 auf `6.1`, 6.0 auf `6.0`, 286-Linie 5.4 auf `5.4`, 5.5 im Test auf `5.5`): Netzwerk mit TCP/IP und IPv6, Firewall, WGET, FTP, TELNET, SNTP, Karten NE2000/RTL8139/PCnet/e1000/WD8003/3C503, Sperren je Laufwerk auch für CD-Dateisysteme, acht Loop-Laufwerke
 
 **AT-DOS** ist ein Hobby-Betriebssystem aus einer alternativen Zeitlinie.
 1986 zeigte Microsoft mit dem „Multitasking-DOS 4.0“ einen eigenen Weg zu
@@ -444,6 +444,11 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   `NE2000.SYS` für NE1000/NE2000 und Nachbauten (ISA, RTL8019AS, PCI-
   Klone wie RTL8029; sucht 300h, 280h, 320h, 340h, 360h, 240h und den
   IRQ selbst, `/P:300 /I:3` legt fest, `/NOIRQ` = Abfragebetrieb),
+  `WD8003.SYS` für Western Digital/SMC WD8003E/EB/W und WD8013EBT/EP/W
+  (ISA, 8 und 16 Bit, Puffer im oberen Speicher, `/M:D000` legt ihn
+  fest, wo die Karte ihn nicht selbst meldet) und `3C503.SYS` für die
+  3Com EtherLink II (ISA, IRQ 2/3/4/5 per Software, `/AUI`) – beide
+  286-tauglich, auf Setup-Diskette 4 (6.6),
   `PCNET.SYS` für AMD PCnet-PCI (Am79C970/970A/971/972/973/975 – die
   Karte von VMware, VirtualBox, QEMU `-device pcnet` und 86Box) und
   `E1000.SYS` für Intel PRO/1000 (8254x, z. B. 82540EM/82545EM – QEMU/
@@ -1993,7 +1998,10 @@ so viele Zahlen, wie es Disketten gibt; SETUP fragt sie der Reihe nach ab). Star
    SETUP Netzkarten und VirtIO-Platten: es lädt RTL8139, PCNET, E1000,
    VIONET und NE2000 (die erste gefundene Karte) sowie VIOBLK probeweise
    wie DEVLOAD und schaltet die passenden `REM DEVICE=`-Zeilen frei, bei
-   einer Karte auch `TCPIP.SYS`.
+   einer Karte auch `TCPIP.SYS`. WD8003 und 3C503 liegen auf Diskette 4
+   (Diskette 1 ist voll): SETUP probiert sie nach dem Kopieren vom Ziel
+   aus, wenn bis dahin keine Karte gefunden wurde, und trägt sie dann in
+   `CONFIG.SYS` (bzw. `CONFIG.NEW`) nach (6.6).
 3. Diskette 1 kopieren, Diskette 2 anfordern und kopieren (Fortschritts-
    balken, Fehler: Wiederholen/Überspringen), Diskette 1 zurück, Neustart.
 

@@ -364,19 +364,24 @@ static int drv_loaded(const char *name)
    sucht selbst und bleibt nur, wenn er ein Geraet findet. Gefundene Zeilen
    "REM DEVICE=x" schreibt write_cfg ohne REM; TCPIP.SYS, wenn eine Karte
    gefunden wurde. Netzkarten: nur die erste gefundene (NE2000 zuletzt,
-   sucht auch ISA-Ports - liest erst, wie jeder Treiber). */
+   sucht auch ISA-Ports - liest erst, wie jeder Treiber). probe_late:
+   Netzkarten, deren Treiber nur auf einer spaeteren Diskette liegen
+   (Diskette 1 ist voll) - Setup probiert sie nach dem Kopieren vom Ziel
+   aus, wenn bis dahin keine Karte gefunden wurde, und filtert die schon
+   geschriebene CONFIG.SYS (bzw. CONFIG.NEW) noch einmal. */
 static const char *const probe_blk[] = { "VIOBLK.SYS", 0 };
 static const char *const probe_net[] = { "RTL8139.SYS", "PCNET.SYS", "E1000.SYS",
                                          "VIONET.SYS", "NE2000.SYS", 0 };
+static const char *const probe_late[] = { "WD8003.SYS", "3C503.SYS", 0 };
 static unsigned found_net;              /* Karte geladen -> TCPIP frei  */
 static char hw_list[80];                /* gefundene Treiber, Anzeige   */
 
-static int try_load(const char *name)
+static int try_load(unsigned drv, const char *name)
 {
     unsigned r;
     if (drv_loaded(name))
         return 1;
-    mk(path, src, "DOS\\SYSTEM\\");
+    mk(path, drv, "DOS\\SYSTEM\\");
     scat(path, name, sizeof(path));
     if (!exists(path))
         return 0;
@@ -397,16 +402,38 @@ static void detect(void)
     screen("");
     at(5, 4, "Setup sucht Netzkarten und VirtIO-Platten ...");
     for (i = 0; probe_blk[i]; i++)
-        if (try_load(probe_blk[i]))
+        if (try_load(src, probe_blk[i]))
             hw_note(probe_blk[i]);
     for (i = 0; probe_net[i]; i++)
-        if (try_load(probe_net[i])) {
+        if (try_load(src, probe_net[i])) {
             hw_note(probe_net[i]);
             found_net = 1;
             break;
         }
     if (found_net)
         hw_note("TCPIP.SYS");
+}
+
+/* nach dem Kopieren: Netzkarten der spaeteren Disketten vom Ziel aus */
+static const char *late_found;
+
+static int write_cfg(const char *name, const char *neu, int cfg, int again);
+
+static void late_detect(void)
+{
+    unsigned i;
+    if (found_net)
+        return;
+    for (i = 0; probe_late[i]; i++)
+        if (try_load(dst, probe_late[i])) {
+            found_net = 1;
+            late_found = probe_late[i];
+            break;
+        }
+    if (found_net && write_cfg("CONFIG.SYS", "CONFIG.NEW", 1, 1)) {
+        msg("CONFIG.SYS konnte nicht geschrieben werden.");
+        leave();
+    }
 }
 
 static int probed(const char *name)     /* Kandidat der Erkennung?      */
@@ -417,6 +444,9 @@ static int probed(const char *name)     /* Kandidat der Erkennung?      */
             return 1;
     for (i = 0; probe_net[i]; i++)
         if (same(name, probe_net[i]))
+            return 1;
+    for (i = 0; probe_late[i]; i++)
+        if (same(name, probe_late[i]))
             return 1;
     return same(name, "TCPIP.SYS");
 }
@@ -432,16 +462,26 @@ static int rem_on(const char *name)     /* REM-Zeile freischalten?      */
 
 /* Datei name der Diskette nach X:\name (bei Aktualisierung X:\neu),
    Zeilen gefiltert: cfg -> DEVICE=/IFS=-Zeilen nicht geladener Treiber
-   als REM; sonst faellt die Zeile "SETUP /START" weg. 0 = ok */
-static int write_cfg(const char *name, const char *neu, int cfg)
+   als REM; sonst faellt die Zeile "SETUP /START" weg. again: die schon
+   geschriebene Datei auf dem Ziel noch einmal filtern (probe_late).
+   0 = ok */
+static int write_cfg(const char *name, const char *neu, int cfg, int again)
 {
     static char nm[16];
     unsigned hi, ho, n, i, s0, j, k;
     int r = 0;
-    mk(to, dst, name);
-    if (update && exists(to))
+    if (again) {
         mk(to, dst, neu);
-    mk(path, src, name);
+        if (!update || !exists(to))
+            mk(to, dst, name);
+        path[0] = 0;
+        scat(path, to, sizeof(path));
+    } else {
+        mk(to, dst, name);
+        if (update && exists(to))
+            mk(to, dst, neu);
+        mk(path, src, name);
+    }
     hi = DosOpen(path);
     if (FAPI_FAILED(hi))
         return -1;
@@ -691,7 +731,7 @@ void main(void)
     quit_rc = 1;
     screen("");
     at(5, 4, "Setup schreibt CONFIG.SYS und AUTOEXEC.CMD und \x81" "bertr\x84gt das System ...");
-    if (write_cfg("CONFIG.SYS", "CONFIG.NEW", 1) || write_cfg("AUTOEXEC.CMD", "AUTOEXEC.NEW", 0)) {
+    if (write_cfg("CONFIG.SYS", "CONFIG.NEW", 1, 0) || write_cfg("AUTOEXEC.CMD", "AUTOEXEC.NEW", 0, 0)) {
         msg("CONFIG.SYS/AUTOEXEC.CMD konnten nicht geschrieben werden.");
         leave();
     }
@@ -715,10 +755,15 @@ void main(void)
         insert_disk(k);
         copy_disk(k);
     }
+    late_detect();
 
     quit_rc = 0;
     screen("EINGABE=Neu starten  F3=Zur Eingabeaufforderung");
     at(5, 4, "AT-DOS ist eingerichtet.");
+    if (late_found) {
+        at(10, 4, "Netzkarte erkannt und in CONFIG.SYS eingetragen:");
+        at(11, 6, late_found);
+    }
     at(7, 4, "Entfernen Sie die Diskette aus dem Laufwerk und dr\x81" "cken Sie die");
     at(8, 4, "EINGABETASTE, um den Computer von der Festplatte neu zu starten.");
     wait_enter();
