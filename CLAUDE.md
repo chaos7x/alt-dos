@@ -67,7 +67,12 @@ EW_ATDOS_POWEROFF/EW_ATDOS_FORCE, SIG_SHUTDOWN-Handler in GUI.EXE
 BitBlt vom Bildschirm über die Latches (main 8304622, GUI): `win_scroll`
 mit `gdi_move`, ScrollDC verschiebt Bits (`gdi_dcscroll`), BitBlt
 Bildschirm -> Bildschirm über `gdi_move`, W16TEST `t_scroll`; setzt
-Stufe 1/2 der Zeichenschicht voraus.
+Stufe 1/2 der Zeichenschicht voraus. (10) Absturzschutz wie Windows
+3.1: Kernel FAPI_SEGCTL `SEG_XCPTHND` (main 6e2207e, `ne_r3x`/`ne_hreset`
+in neload.c, #PF erst an die Auslagerung – auf 5.x ohne Paging entfällt
+das; Ablage im Taskbereich prüfen), GUI `xcpt_entry`/`gui_xcpt`,
+Meldung „Anwendungsfehler“, MessageBox-Umbruch mit Symbol, W16TEST
+`t_fault` (main e24e685).
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
