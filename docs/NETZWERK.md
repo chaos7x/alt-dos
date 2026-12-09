@@ -217,7 +217,7 @@ ne2k_pci), RTL8139.SYS, PCNET.SYS (nur PCI), E1000.SYS, VIONET.SYS.
 5. **DEC Tulip 21140/21143** – erledigt als TULIP.SYS (unten).
 6. **VIA Rhine** – erledigt als RHINE.SYS (unten).
 7. **SMC EPIC/100** – erledigt als EPIC.SYS (unten).
-8. DP83815 (PCI, nur 86Box).
+8. **National DP83815** – erledigt als DP83815.SYS (unten).
 
 Die 3C905 (PCI) emuliert weder 86Box (nur die EISA-Verwandten 3C592/
 3C597) noch QEMU – ohne Prüfstufe zurückgestellt.
@@ -477,6 +477,30 @@ SMC EtherPower II: 83C170 „EPIC/100“ und 83C175 „EPIC/C“ (PCI
 Geprüft in 86Box (P3B-F, Pentium II 233, 8 MB, AHA-154xC, SLiRP):
 DHCP, PING 10.0.2.2, WGET 400 KB mit gleicher SHA-256. Nicht geprüft:
 echte Karten, 83C175.
+
+### DP83815.SYS (09.12.2026)
+
+National Semiconductor DP83815/DP83816 „MacPhyter“ (PCI 100Bh:0020h) –
+Netgear FA311/FA312 und viele Boards. `drivers/dp83815.c`, Diskette 4
+(`HDSYS4`, `probe_late`).
+
+- Register über den I/O-Bereich (BAR 0, 32 Bit). Deskriptoren (Verweis,
+  CMDSTS, Puffer; je 16 Byte Platz) als Ring, 16 Empfangs- und 8
+  Sendepuffer zu 1.536 Byte. OWN ist beim Empfang umgekehrt (1 = gefüllt);
+  läuft der Empfang leer, geht er in den Leerlauf – nach dem Zurückgeben
+  der Puffer schaltet der Treiber ihn mit CR.RXE wieder an.
+- ISR löscht sich beim Lesen. MAC aus dem Adressfilter (RFCR/RFDR 0, 2,
+  4; der Chip lädt sie aus dem EEPROM), RFCR mit RFEN/AAB/AAM/APM (alle
+  Mehrfachen, `NF_ALLMULTI`), AAU für Promiscuous. Verbindung, Tempo und
+  Duplex aus CFG. PCI-Energiezustand D0 und CLKRUN (PME) beim Start.
+- Die PHY-Nacharbeiten aus den Errata echter DP83815 (Revision C) fehlen.
+- Schalter `/NOIRQ`, `/PROMISC`; `DEVLOAD /U` schaltet Senden/Empfang ab.
+- Nachschlagewerk: National-Datenblatt DP83815; Nachbildung in 86Box nur
+  gelesen. QEMU kennt die Karte nicht.
+
+Geprüft in 86Box (P3B-F, Pentium II 233, 8 MB, AHA-154xC, SLiRP):
+DHCP, PING 10.0.2.2, WGET 400 KB mit gleicher SHA-256. Nicht geprüft:
+echte Karten, DP83816.
 
 ## Firewall (abgestimmt 18.11.2026, Regeln je Programm umgesetzt 18.11.2026)
 

@@ -1,4 +1,4 @@
-# alt-dos – AT-DOS 6.5.1 freigegeben (Zweig `6.5.1`, Release `v6.5.1` = 6.5 mit Korrektur der ISA-PnP-Erkennung; 6.5 auf `6.5`, Release `v6.5`, mit der Oberfläche GUI und eigenen Programmen; Weiterarbeit auf `main` für 6.6; ebenso freigegeben: 6.4 auf `6.4` ohne Oberfläche, 6.3 auf `6.3`, 6.2 auf `6.2`, 6.1 auf `6.1`, 6.0 auf `6.0`, 286-Linie 5.4 auf `5.4`, 5.5 im Test auf `5.5`): Netzwerk mit TCP/IP und IPv6, Firewall, WGET, FTP, TELNET, SNTP, Karten NE2000/RTL8139/PCnet (PCI und ISA)/e1000/Intel PRO/100/DEC Tulip/VIA Rhine/SMC EPIC/WD8003/3C503/3C509, Sperren je Laufwerk auch für CD-Dateisysteme, acht Loop-Laufwerke
+# alt-dos – AT-DOS 6.5.1 freigegeben (Zweig `6.5.1`, Release `v6.5.1` = 6.5 mit Korrektur der ISA-PnP-Erkennung; 6.5 auf `6.5`, Release `v6.5`, mit der Oberfläche GUI und eigenen Programmen; Weiterarbeit auf `main` für 6.6; ebenso freigegeben: 6.4 auf `6.4` ohne Oberfläche, 6.3 auf `6.3`, 6.2 auf `6.2`, 6.1 auf `6.1`, 6.0 auf `6.0`, 286-Linie 5.4 auf `5.4`, 5.5 im Test auf `5.5`): Netzwerk mit TCP/IP und IPv6, Firewall, WGET, FTP, TELNET, SNTP, Karten NE2000/RTL8139/PCnet (PCI und ISA)/e1000/Intel PRO/100/DEC Tulip/VIA Rhine/SMC EPIC/DP83815/WD8003/3C503/3C509, Sperren je Laufwerk auch für CD-Dateisysteme, acht Loop-Laufwerke
 
 **AT-DOS** ist ein Hobby-Betriebssystem aus einer alternativen Zeitlinie.
 1986 zeigte Microsoft mit dem „Multitasking-DOS 4.0“ einen eigenen Weg zu
@@ -460,8 +460,9 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   auch die ältere Netzwerkkarte von Hyper-V/Virtual PC und QEMU
   `tulip`) und `RHINE.SYS` für VIA Rhine I/II/III (VT86C100A, VT6102 –
   auch in den Südbrücken VT8233/8235/8237 –, VT6105/VT6105M, PCI) und
-  `EPIC.SYS` für SMC EtherPower II (EPIC/100 83C170/83C175, PCI), alle
-  auf Setup-Diskette 4 (6.6),
+  `EPIC.SYS` für SMC EtherPower II (EPIC/100 83C170/83C175, PCI) und
+  `DP83815.SYS` für National DP83815/DP83816 (Netgear FA311/FA312, PCI),
+  alle auf Setup-Diskette 4 (6.6),
   `PCNET.SYS` für AMD PCnet-PCI (Am79C970/970A/971/972/973/975 – die
   Karte von VMware, VirtualBox, QEMU `-device pcnet` und 86Box) und
   `E1000.SYS` für Intel PRO/1000 (8254x, z. B. 82540EM/82545EM – QEMU/
@@ -2014,7 +2015,7 @@ so viele Zahlen, wie es Disketten gibt; SETUP fragt sie der Reihe nach ab). Star
    SETUP Netzkarten und VirtIO-Platten: es lädt RTL8139, PCNET, E1000,
    VIONET und NE2000 (die erste gefundene Karte) sowie VIOBLK probeweise
    wie DEVLOAD und schaltet die passenden `REM DEVICE=`-Zeilen frei, bei
-   einer Karte auch `TCPIP.SYS`. WD8003, 3C503, 3C509, PCNETISA, E100, TULIP, RHINE und EPIC liegen auf Diskette 4
+   einer Karte auch `TCPIP.SYS`. WD8003, 3C503, 3C509, PCNETISA, E100, TULIP, RHINE, EPIC und DP83815 liegen auf Diskette 4
    (Diskette 1 ist voll): SETUP probiert sie nach dem Kopieren vom Ziel
    aus, wenn bis dahin keine Karte gefunden wurde, und trägt sie dann in
    `CONFIG.SYS` (bzw. `CONFIG.NEW`) nach (6.6).
