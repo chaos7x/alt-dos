@@ -567,6 +567,8 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   WM_NCACTIVATE, eigene DCs (CS_OWNDC), Regionen aus mehreren Rechtecken,
   SelectClipRgn mit Region, ScrollDC meldet den neu zu zeichnenden Bereich,
   SetWindowPos ordnet Kindfenster nach dem gewünschten Rang
+- Win16: Excel 5 öffnet Dateien über Strg+O – bis 96 Regionen statt 24
+  (Excel hält 24 dauerhaft, der Dialog brauchte eine weitere)
 - Win16: PowerPoint 4 mit Symbolleisten und grauen 3D-Dialogen – Kind-
   Dialoge behalten Stil und Rahmen der Vorlage, Dialoge haben 30 Zusatzbytes
   (DLGWINDOWEXTRA), Fensterbytes bis 64, MoveWindow ohne Änderung schickt

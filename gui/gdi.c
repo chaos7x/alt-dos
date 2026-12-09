@@ -1458,14 +1458,20 @@ static int font_tt_(HGDIOBJ f, BYTE FAR * FAR *lfo, struct dcs FAR *d)
    blieb das ganze Rechteck) - Excel baut den Rahmen der aktiven Zelle als
    "aussen minus innen" und fuellte damit die ganze Zelle schwarz ---- */
 void clip_and(struct clip FAR *c, const RECT FAR *r);
-#define NRGN 24
-static struct clip __far rg[NRGN];
-static BYTE rgu[NRGN];
+/* Regionen: Windows 3.1 kennt keine feste Grenze, Excel 5 haelt nach dem
+   Start 24 dauerhaft und braucht fuer jeden Dialog eine weitere (vorher
+   NRGN 24: CreateRectRgn scheiterte, Strg+O zeigte keinen Dialog). Die
+   Tabelle liegt in einem eigenen Segment, angelegt beim ersten Bedarf
+   (als statisches fernes Feld wuchs GUI.EXE um 14 KB). */
+#define NRGN 96
+static WORD rg_sel;
+#define RG(i)   ((struct clip FAR *)MKFP(rg_sel, (i) * sizeof(struct clip)))
+static BYTE __far rgu[NRGN];
 static struct clip __far rgt1, rgt2;            /* Zwischenergebnisse    */
 static struct clip FAR *rptr(WORD h)
 {
     struct gobj *g = optr(h);
-    return g && g->type == OB_RGN ? &rg[(WORD)g->color] : 0;
+    return g && g->type == OB_RGN ? RG((WORD)g->color) : 0;
 }
 static short rkind(const struct clip FAR *c)
 {
@@ -1532,12 +1538,14 @@ WORD API CreateRectRgn(short l, short t, short r, short b)
 {
     WORD i;
     HGDIOBJ o;
+    if (!rg_sel && !(rg_sel = seg_new(NRGN * sizeof(struct clip))))
+        return 0;
     for (i = 0; i < NRGN && rgu[i]; i++)
         ;
     if (i == NRGN || !(o = onew(OB_RGN, 0, 0, i)))
         return 0;
     rgu[i] = 1;
-    rcset(&rg[i], l, t, r, b);
+    rcset(RG(i), l, t, r, b);
     return o;
 }
 WORD API CreateRectRgnIndirect(const RECT FAR *r)

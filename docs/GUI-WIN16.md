@@ -2683,7 +2683,28 @@ Extras/Optionen) wie unter Windows ohne abgeschnittene Texte; W16TEST
 96 OK, 0 FEHLER; eigene Dialoge (Programm-Manager „Neu“) unverändert.
 DGROUP B940h -> B980h. Offen, schon vorher so (mit der GUI von 11af576
 gegengeprüft): in Excel 5 erscheint nach Strg+O kein Öffnen-Dialog,
-die Statuszeile meldet einen aktiven.
+die Statuszeile meldet einen aktiven (behoben, nächster Abschnitt).
+
+## Excel 5: Öffnen-Dialog (09.12.2026, 6.6)
+
+Excel zeigte nach Strg+O keinen Dialog, die Statuszeile meldete aber
+schon „Für Hilfe über Dialogeinstellungen …“. Die Aufrufspur (F11 um
+Strg+O) zeigte: Excel legt das Dialogfenster an (CreateWindowEx), dann
+liefert `CreateRectRgn` 0 – Excel bricht den Aufbau still ab. Grund: die
+GDI hatte eine feste Tabelle für 24 Regionen (`NRGN`), und Excel 5 hält
+nach dem Start genau 24 Regionen dauerhaft (Prüfausgabe: 24× angelegt,
+kein DeleteObject, kein gescheitertes Löschen – kein Leck bei uns).
+Windows 3.1 kennt keine solche Grenze (GDI-Heap).
+
+Jetzt 96 Regionen; die Tabelle (`rg_sel`, `RG(i)`) liegt in einem
+eigenen Segment, angelegt beim ersten `CreateRectRgn` (als statisches
+fernes Feld wuchs GUI.EXE um 14 KB, Setup-Diskette 3 war dann voll),
+die Belegung `rgu[]` fern. GUI.EXE wird dadurch 4,7 KB kleiner, DGROUP
+B980h -> B970h.
+
+Geprüft in QEMU (8 MB): Excel 5 Strg+O zeigt den Öffnen-Dialog,
+Verzeichniswechsel, siebenmal öffnen/abbrechen, VBALISTE.XLS geöffnet;
+Word 6 Strg+O unverändert; W16TEST 96 OK, 0 FEHLER.
 
 ## Verlauf aus CLAUDE.md
 

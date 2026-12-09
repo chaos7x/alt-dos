@@ -265,7 +265,7 @@ neue Werkzeuge nur auf späteren Disketten bzw. der Platte eintragen
   neue FAPI-Aufrufe nicht in `fapi_nolock` aufnehmen. Daten je Programm
   immer über `PR(t)` (Threads).
 - GUI.EXE (`gui/`): DGROUP knapp (`grep "^DGROUP" build/gui.map`,
-  heute B980h; `ww[]` und `dcv[]` fern seit 08.12.2026, Zeiger
+  heute B970h; `ww[]` und `dcv[]` fern seit 08.12.2026, Zeiger
   `struct wnd FAR *`/`struct dcs FAR *`, keine Casts auf nahe Zeiger) –
   vor und nach jeder Änderung vergleichen. Neue Texte in
   gdi.c/user.c/krnl.c fern (`static const char __far`) und über `glogfn`
@@ -532,8 +532,7 @@ Was erledigt ist, steht mit Prüfung in den Dokumenten unter `docs/`
   GUI.EXE nur Server (`docs/GUI-NATIV.md` „Vorgemerkt für 6.6“);
   Rechenkerne der Programme mit 32-Bit-Code unter `CPU386` (Programme
   sind seit 08.12.2026 386-Code, Regel oben).
-- **GUI/Win16 offen**: Excel 5 zeigt nach Strg+O keinen Öffnen-Dialog;
-  PowerPoint „Unzureichende Systemressourcen“ bei leerer
+- **GUI/Win16 offen**: PowerPoint „Unzureichende Systemressourcen“ bei leerer
   Präsentation; StretchDIBits/SetDIBits mit RLE; Drucken Stufe 2 (Farbe,
   Druckerwahl) – `docs/GUI-WIN16.md`.
 - **Registry**: weitere Einzeldateien umstellen – `docs/REGISTRY.md`.
