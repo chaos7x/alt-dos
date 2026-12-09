@@ -412,6 +412,50 @@ OS/2 1.2 lief mit HPFS auf 286ern mit 2–4 MB – auch historisch stimmig.
   sauber. Offen: SETUP auf HPFS (/FS:HPFS beim Einrichten), LBA im
   Bootblock (über 8 GB), Start von einer logischen Partition.
 
+## Idee 7.0: FAT als Modul aus dem Kernel (09.12.2026)
+
+Wunsch des Nutzers (09.12.2026, nur als Idee festhalten, kein Code):
+Wenn HPFS über den Micro-FSD startet, könnte auch FAT aus dem Kernel
+heraus und ein ladbares Modul werden – wie `FASTFAT.SYS` bei NT oder
+die IFS bei OS/2 2.x (dort ist auch FAT nur noch ein Dateisystem neben
+HPFS). **6.6 bleibt, wie es ist:** `fat.c` (rund 3.000 Zeilen) gehört
+weiter zum Kernel; das Herauslösen ist ein Kandidat für 7.0, das
+Dateisysteme ohnehin neu als 32-Bit-Module bekommt.
+
+Vorteile: der Kernel kennt kein Dateisystem mehr (heute ist `fat.c` die
+Ausnahme von der Regel „nur über `struct ifs_driver`“); FAT, FAT32,
+HPFS und später NTFS hängen an derselben Schnittstelle; wer von HPFS
+oder NTFS startet, lädt FAT nur bei Bedarf (Disketten, USB-Sticks).
+
+Was heute fest an `fat.c` hängt und die Modulschnittstelle dafür
+mitbringen müsste (`include/ifsmod.h` würde deutlich breiter):
+
+- **Start**: `hdboot.asm`/`fat32boot.asm` und der FAT-Leser in
+  `preload.c` (Real Mode) bleiben – sie sind der „Micro-FSD“ für FAT.
+  Das Modul muss wie `HPFS.IFS` vorgeladen und vor dem Einhängen der
+  Partitionen da sein; Disketten, `blkmnt.c` (heute `fat_driver` als
+  Vorgabe für alles, auch Unformatiertes) und `find_boot_vol` dürfen
+  FAT nicht mehr voraussetzen.
+- **Loop/DriveSpace** (`loop.c`): `ifs_bmap` für die Extent-Liste und
+  das Erkennen von CVF-Dateien fragen heute `vol[].drv == &fat_driver`;
+  das innere FAT der DoubleSpace-/DriveSpace-Laufwerke läuft über
+  `fat.c`. Braucht BMAP als Modulbefehl (für HPFS ohnehin sinnvoll) und
+  ein FAT-Modul, das auch das innere Laufwerk bedient.
+- **Auslagerungsdatei** (`swap.c`): heute FAT oder Modul mit
+  Startsektor; braucht ebenfalls BMAP (feste Sektoren, kein
+  Dateisystemaufruf beim Auslagern).
+- **DOS-Box** (`dem.c`): INT 25h/26h über `fat_abssec`, `fat_geom` für
+  die Laufwerksangaben (DPB, 7302h/7303h) – das DEM fragt dann das
+  Modul nach Geometrie und absoluten Sektoren.
+- **Werkzeuge**: CHKDSK/FORMAT/CONVERT laufen schon heute über
+  `UFAT*.EXE` und `DosOpenDrive` – unberührt.
+- **Kernelsperren** (`fat_ctx`, `docs/BIGLOCK.md`): der Kontext je Task
+  wandert ins Modul; 7.0 ist ohnehin wiedereintrittsfest geplant.
+
+Vorbild aus der Zeitlinie: OS/2 2.0 hat FAT im Kernel behalten und nur
+HPFS als IFS geladen; NT 3.1 hatte FAT von Anfang an als eigenen
+Treiber. AT-DOS 7.0 ginge den NT-Weg.
+
 ## Entscheidungen des Nutzers (09.12.2026)
 
 1. **HPFS kommt mit 6.6**, wenn möglich (Stufen 0–3).

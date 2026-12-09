@@ -600,7 +600,8 @@ Was erledigt ist, steht mit Prüfung in den Dokumenten unter `docs/`
   Modul-Schnittstelle, `HPFS.IFS` liest und schreibt, `UHPFS.EXE`
   CHKDSK/FORMAT, Start von HPFS über `boot/hpfsboot.asm` + `boot_hpfs`
   in preload.c, SYS/FORMAT /S, `build/atdos-hpfs.img`; offen SETUP
-  auf HPFS, LBA im Bootblock, Stufe 4);
+  auf HPFS, LBA im Bootblock, Stufe 4; Idee 7.0: FAT als Modul aus dem
+  Kernel, Abschnitt in `docs/HPFS-NTFS.md`);
   mehrsprachige Programme (LANG=),
   Leitlinien und Ideen in `docs/LEITLINIEN.md`.
 - **7.0**: 32-Bit-Kernel, UEFI, Win32, `klock` ganz weg
