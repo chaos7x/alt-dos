@@ -214,8 +214,7 @@ ne2k_pci), RTL8139.SYS, PCNET.SYS (nur PCI), E1000.SYS, VIONET.SYS.
 3. **PCnet-ISA/ISA+ (Am79C960/961)** – erledigt als PCNETISA.SYS (unten).
 4. **Intel PRO/100 (i8255x, EtherExpress Pro/100)** – erledigt als
    E100.SYS (unten).
-5. **DEC Tulip 21140/21143**: QEMU `tulip`, 86Box; 21140 ist die „ältere
-   Netzwerkkarte“ von Hyper-V. Nur 6.x.
+5. **DEC Tulip 21140/21143** – erledigt als TULIP.SYS (unten).
 6. Später: VIA Rhine, SMC EPIC/100, DP83815 (PCI, nur 86Box).
 
 Die 3C905 (PCI) emuliert weder 86Box (nur die EISA-Verwandten 3C592/
@@ -398,6 +397,35 @@ SHA-256, 6,6 MB/s); 86Box (P3B-F, Pentium II 233, 8 MB, AHA-154xC,
 SLiRP) mit Intel PRO/100 (82557B) und PRO/100+ als 82559ER – je DHCP,
 PING, WGET 400 KB mit gleicher SHA-256 (3,1 bzw. 3,3 MB/s). Nicht
 geprüft: echte Karten, ICH-Netzteile (82562).
+
+### TULIP.SYS (09.12.2026)
+
+DEC „Tulip“ 21040, 21041, 21140 und 21142/21143 (PCI 1011h:0002h,
+0014h, 0009h, 0019h) – DE-435/450/500, die „ältere Netzwerkkarte“ von
+Hyper-V und Virtual PC (21140), QEMU `tulip` (21143). Erste gefundene
+Karte, `drivers/tulip.c`, Diskette 4 (`HDSYS4`, `probe_late`).
+
+- CSR über den I/O-Bereich (BAR 0, Abstand 8 Byte). Ringe mit
+  16-Byte-Deskriptoren (RER/TER am Ende), 16 Empfangs- und 8 Sendepuffer
+  zu 1.536 Byte in einem DH_DMABUF-Puffer (37 KB).
+- Adressfilter über einen Setup-Rahmen (192 Byte, 16 Einträge: eigene
+  Adresse, Rundruf, Rest wie die eigene) über den Sendering; dazu
+  CSR6.PM (alle Mehrfachen, `NF_ALLMULTI`), Promiscuous über CSR6.PR.
+- MAC: 21041/21140/2114x aus dem seriellen SROM über CSR9 (ab
+  Formatversion 1 Byte 20, sonst Byte 0; Adressbreite am Dummy-Null-Bit
+  erkannt), 21040 aus dem Adress-ROM hinter CSR9.
+- 21140/2114x: CSR6 mit PS und HBD (Port MII/SYM, 100 Mbit). Die
+  Medienliste im SROM (GP-Port CSR12, SIA-Register des 21143) wertet der
+  Treiber nicht aus, die Verbindung fragt er nicht ab – echte Karten mit
+  SYM-Port oder 10BASE-2/AUI brauchen das noch.
+- Schalter `/NOIRQ`, `/PROMISC`; `DEVLOAD /U` hält Senden/Empfang an.
+- Nachschlagewerk: DEC/Intel „21140A/21143 Hardware Reference Manual“;
+  Nachbildungen in 86Box/QEMU nur gelesen.
+
+Geprüft: QEMU `tulip` (21143) – DHCP, PING 10.0.2.2, WGET 400 KB mit
+gleicher SHA-256 (1,5 MB/s); 86Box (P3B-F, Pentium II 233, 8 MB,
+AHA-154xC, SLiRP) mit 21140 und 21143 – je DHCP, PING, WGET 400 KB mit
+gleicher SHA-256 (1,3 MB/s). Nicht geprüft: echte Karten, 21040/21041.
 
 ## Firewall (abgestimmt 18.11.2026, Regeln je Programm umgesetzt 18.11.2026)
 

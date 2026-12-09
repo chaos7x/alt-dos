@@ -1,4 +1,4 @@
-# alt-dos – AT-DOS 6.5.1 freigegeben (Zweig `6.5.1`, Release `v6.5.1` = 6.5 mit Korrektur der ISA-PnP-Erkennung; 6.5 auf `6.5`, Release `v6.5`, mit der Oberfläche GUI und eigenen Programmen; Weiterarbeit auf `main` für 6.6; ebenso freigegeben: 6.4 auf `6.4` ohne Oberfläche, 6.3 auf `6.3`, 6.2 auf `6.2`, 6.1 auf `6.1`, 6.0 auf `6.0`, 286-Linie 5.4 auf `5.4`, 5.5 im Test auf `5.5`): Netzwerk mit TCP/IP und IPv6, Firewall, WGET, FTP, TELNET, SNTP, Karten NE2000/RTL8139/PCnet (PCI und ISA)/e1000/Intel PRO/100/WD8003/3C503/3C509, Sperren je Laufwerk auch für CD-Dateisysteme, acht Loop-Laufwerke
+# alt-dos – AT-DOS 6.5.1 freigegeben (Zweig `6.5.1`, Release `v6.5.1` = 6.5 mit Korrektur der ISA-PnP-Erkennung; 6.5 auf `6.5`, Release `v6.5`, mit der Oberfläche GUI und eigenen Programmen; Weiterarbeit auf `main` für 6.6; ebenso freigegeben: 6.4 auf `6.4` ohne Oberfläche, 6.3 auf `6.3`, 6.2 auf `6.2`, 6.1 auf `6.1`, 6.0 auf `6.0`, 286-Linie 5.4 auf `5.4`, 5.5 im Test auf `5.5`): Netzwerk mit TCP/IP und IPv6, Firewall, WGET, FTP, TELNET, SNTP, Karten NE2000/RTL8139/PCnet (PCI und ISA)/e1000/Intel PRO/100/DEC Tulip/WD8003/3C503/3C509, Sperren je Laufwerk auch für CD-Dateisysteme, acht Loop-Laufwerke
 
 **AT-DOS** ist ein Hobby-Betriebssystem aus einer alternativen Zeitlinie.
 1986 zeigte Microsoft mit dem „Multitasking-DOS 4.0“ einen eigenen Weg zu
@@ -454,7 +454,9 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   (Am79C960/961/961A, Busmaster über einen DMA-Kanal, `/P:` `/I:` `/D:`)
   sowie PCnet-32 (VLB) und `E100.SYS` für Intel PRO/100 (8255x: 82557/
   82558/82559/82559ER/82550/82551 und die 82562 der ICH-Chipsätze, PCI,
-  sucht selbst), alle auf Setup-Diskette 4 (6.6),
+  sucht selbst) und `TULIP.SYS` für DEC 21040/21041/21140/21143 (PCI,
+  auch die ältere Netzwerkkarte von Hyper-V/Virtual PC und QEMU
+  `tulip`), alle auf Setup-Diskette 4 (6.6),
   `PCNET.SYS` für AMD PCnet-PCI (Am79C970/970A/971/972/973/975 – die
   Karte von VMware, VirtualBox, QEMU `-device pcnet` und 86Box) und
   `E1000.SYS` für Intel PRO/1000 (8254x, z. B. 82540EM/82545EM – QEMU/
@@ -2007,7 +2009,7 @@ so viele Zahlen, wie es Disketten gibt; SETUP fragt sie der Reihe nach ab). Star
    SETUP Netzkarten und VirtIO-Platten: es lädt RTL8139, PCNET, E1000,
    VIONET und NE2000 (die erste gefundene Karte) sowie VIOBLK probeweise
    wie DEVLOAD und schaltet die passenden `REM DEVICE=`-Zeilen frei, bei
-   einer Karte auch `TCPIP.SYS`. WD8003, 3C503, 3C509, PCNETISA und E100 liegen auf Diskette 4
+   einer Karte auch `TCPIP.SYS`. WD8003, 3C503, 3C509, PCNETISA, E100 und TULIP liegen auf Diskette 4
    (Diskette 1 ist voll): SETUP probiert sie nach dem Kopieren vom Ziel
    aus, wenn bis dahin keine Karte gefunden wurde, und trägt sie dann in
    `CONFIG.SYS` (bzw. `CONFIG.NEW`) nach (6.6).
