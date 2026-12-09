@@ -134,6 +134,11 @@ static unsigned irq_used, dma_used;     /* Bitmasken (System + vergeben) */
 static int io_taken(unsigned b, unsigned len, const struct cfg *c)
 {
     unsigned i, k;
+    /* Der Lese-Port selbst: Lesen dort holt das naechste Byte der
+       Ressourcendaten und bringt die Auswertung aus dem Tritt (86Box,
+       PCnet-ISA+ an 200h-217h mit Lese-Port 20Bh: IRQ und DMA fehlten) */
+    if (pnp_rdp >= b && pnp_rdp < b + len)
+        return 1;
     for (i = 0; i < npnp; i++)
         for (k = 0; k < NIO; k++)
             if (pnp[i].io[k] && b < pnp[i].io[k] + 8 && pnp[i].io[k] < b + len)
