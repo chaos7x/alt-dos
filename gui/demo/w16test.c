@@ -621,6 +621,80 @@ static void paint(HWND hw, HDC dc)
     }
 }
 
+/* Bildlauf und BitBlt auf dem Bildschirm (6.6 Stufe 2: Bits ueber die
+   Latches bzw. gdi_move): Muster in A zeichnen, Block B Punkt fuer Punkt
+   merken, verschieben, dann muss jeder Punkt (x, y) in B gleich dem
+   gemerkten (x - dx, y - dy) sein */
+#define SBX 40
+#define SBY 30
+#define SBW 64
+#define SBH 48
+static WORD snap[SBH][SBW];
+static const COLORREF stab[8] = {
+    RGB(0, 0, 0), RGB(255, 0, 0), RGB(0, 128, 0), RGB(0, 0, 255),
+    RGB(255, 255, 0), RGB(0, 255, 255), RGB(255, 0, 255), RGB(255, 255, 255)
+};
+static WORD pk(COLORREF c) { return (WORD)(((c >> 4) & 0xF) | ((c >> 8) & 0xF0) | ((c >> 12) & 0xF00)); }
+static void s_fill(HDC dc)
+{
+    int x, y;
+    for (y = 0; y < 100; y++)
+        for (x = 0; x < 160; x++)
+            SetPixel(dc, x, y, stab[(x * 7 + y * 13 + (x >> 2) * (y >> 2)) & 7]);
+    for (y = 0; y < SBH; y++)
+        for (x = 0; x < SBW; x++)
+            snap[y][x] = pk(GetPixel(dc, SBX + x, SBY + y));
+}
+static void s_check(HDC dc, int dx, int dy, const char FAR *what)
+{
+    int x, y, bad = 0;
+    for (y = 0; y < SBH; y++)
+        for (x = 0; x < SBW; x++)
+            if (x - dx >= 0 && x - dx < SBW && y - dy >= 0 && y - dy < SBH &&
+                pk(GetPixel(dc, SBX + x, SBY + y)) != snap[y - dy][x - dx])
+                bad++;
+    res(!bad, what);
+    if (bad)
+        hex("  falsche Punkte", bad);
+}
+static void t_scroll(HWND h)
+{
+    static const short sw[4][2] = { { 0, -5 }, { -5, 0 }, { 8, 3 }, { 3, 4 } };
+    static const char FAR *sn[4] = { "ScrollWindow (0,-5)", "ScrollWindow (-5,0)",
+                                     "ScrollWindow (8,3)", "ScrollWindow (3,4)" };
+    HDC dc = GetDC(h);
+    RECT a, u;
+    int i;
+    SetRect(&a, 0, 0, 160, 100);
+    ValidateRect(h, 0);
+    for (i = 0; i < 4; i++) {
+        s_fill(dc);
+        ScrollWindow(h, sw[i][0], sw[i][1], &a, 0);
+        s_check(dc, sw[i][0], sw[i][1], sn[i]);
+        if (i == 1) {
+            GetUpdateRect(h, &u, 0);
+            res(u.left == 155 && u.top == 0 && u.right == 160 && u.bottom == 100,
+                "ScrollWindow: nur der Streifen ungueltig");
+        }
+        ValidateRect(h, 0);
+    }
+    s_fill(dc);
+    ScrollDC(dc, 3, -2, &a, &a, 0, &u);
+    s_check(dc, 3, -2, "ScrollDC (3,-2)");
+    s_fill(dc);
+    ScrollDC(dc, 0, 6, &a, &a, 0, &u);
+    s_check(dc, 0, 6, "ScrollDC (0,6)");
+    res(u.left == 0 && u.top == 0 && u.right == 160 && u.bottom == 6,
+        "ScrollDC: nur der Streifen gemeldet");
+    s_fill(dc);
+    BitBlt(dc, 3, 3, 150, 90, dc, 0, 0, SRCCOPY);
+    s_check(dc, 3, 3, "BitBlt Bildschirm (+3,+3)");
+    s_fill(dc);
+    BitBlt(dc, 0, 0, 150, 90, dc, 5, 2, SRCCOPY);
+    s_check(dc, -5, -2, "BitBlt Bildschirm (-5,-2)");
+    ReleaseDC(h, dc);
+}
+
 /* absolute Mauskoordinate (0..65535) fuer Punkt 50 bei Bildgroesse sz,
    aufgerundet - ohne 32-Bit-Division */
 static UINT absk(UINT sz)
@@ -650,6 +724,7 @@ LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l)
         res(n_lb == 1, "mouse_event (Klick)");
         res(n_kd == 1 && n_ku == 1, "keybd_event (KEYDOWN/KEYUP)");
         res(n_ch == 1, "keybd_event (WM_CHAR q)");
+        t_scroll(h);
         InvalidateRect(h, 0, TRUE);
         return 0;
     case WM_KEYDOWN: if (w == 'Q') n_kd++; return 0;

@@ -4605,6 +4605,28 @@ static BOOL blt_i(HDC hd, short x, short y, short w, short h,
         for (k = 0; k < 8; k++)
             if (r3 & (1 << k))
                 mint[nmint++] = (BYTE)k;
+        /* Bildschirm -> Bildschirm mit SRCCOPY (6.6 Stufe 2): ueber
+           gdi_move (Latches), in der richtigen Reihenfolge bei
+           Ueberlappung. Mehrere Clip-Rechtecke nur, wenn Quelle und Ziel
+           getrennt liegen - sonst laese ein spaeteres Rechteck, was ein
+           frueheres schon ueberschrieben hat */
+        if (r3 == 0xCC && fsscr && tscr && gdir &&
+            (d->c.n == 1 || SX + W <= X || X + W <= SX || SY + H <= Y || Y + H <= SY)) {
+            for (k = 0; k < d->c.n; k++) {
+                RECT c = d->c.r[k], q;
+                q.left = X; q.top = Y; q.right = X + W; q.bottom = Y + H;
+                rect_and(&c, &q);
+                if (c.left >= c.right || c.top >= c.bottom)
+                    continue;
+                if (!gdi_move(c.left + SX - X, c.top + SY - Y, c.right + SX - X,
+                              c.bottom + SY - Y, X - SX, Y - SY))
+                    for (yy = c.top; yy < c.bottom; yy++)
+                        fast_row(r3, useS, yy, c.left, c.right, SX + (c.left - X),
+                                 SY + (yy - Y), P, dtx, dbk);
+                gdi_dirty(c.left, c.top, c.right, c.bottom);
+            }
+            return 1;
+        }
         for (k = 0; k < d->c.n; k++) {
             RECT c = d->c.r[k], q;
             q.left = X; q.top = Y; q.right = X + W; q.bottom = Y + H;
@@ -4851,6 +4873,63 @@ BOOL API BitBlt(HDC hd, short x, short y, short w, short h, HDC hs, short sx, sh
             return 1;
     }
     return blt(hd, x, y, w, h, hs, sx, sy, w, h, rop);
+}
+/* ScrollDC mit Bits (6.6 Stufe 2): Bildschirm-DC eines Fensters in
+   MM_TEXT mit einem sichtbaren Rechteck als Clip. s = Quelle (scr),
+   a = Ziel (scr und clip geschnitten), beide logisch und ganz sichtbar.
+   Verschiebt, was aus s nach a faellt (ueber gdi_move), und setzt a auf
+   die Huelle des Rests -> 1; sonst 0 (Aufrufer meldet alles). Excel
+   blaettert mit ScrollDC und zeichnet dann nur den gemeldeten Bereich. */
+int gdi_dcscroll(HDC h, short dx, short dy, const RECT FAR *s, RECT FAR *a)
+{
+    struct dcs FAR *d = dptr(h);
+    RECT S, A, M, v;
+    short kx, ky;
+    if (!d || d->mem || !d->hwnd || d->mm != 1 || d->c.n != 1 || !gdir || (!dx && !dy))
+        return 0;
+    kx = LX(d, 0); ky = LY(d, 0);
+    v = d->c.r[0];
+    S.left = s->left + kx; S.right = s->right + kx;
+    S.top = s->top + ky; S.bottom = s->bottom + ky;
+    A.left = a->left + kx; A.right = a->right + kx;
+    A.top = a->top + ky; A.bottom = a->bottom + ky;
+    if (S.left >= S.right || S.top >= S.bottom || A.left >= A.right || A.top >= A.bottom ||
+        S.left < v.left || S.top < v.top || S.right > v.right || S.bottom > v.bottom ||
+        A.left < v.left || A.top < v.top || A.right > v.right || A.bottom > v.bottom)
+        return 0;
+    M.left = S.left + dx; M.right = S.right + dx;
+    M.top = S.top + dy; M.bottom = S.bottom + dy;
+    rect_and(&M, &A);
+    if (M.left >= M.right || M.top >= M.bottom)
+        return 1;                       /* nichts faellt hinein: alles neu */
+    if (!gdi_move(M.left - dx, M.top - dy, M.right - dx, M.bottom - dy, dx, dy))
+        return 0;
+    if (M.left <= A.left && M.right >= A.right) {       /* volle Breite */
+        if (M.top > A.top && M.bottom < A.bottom)
+            ;                           /* oben und unten: Huelle = A    */
+        else if (M.top > A.top)
+            A.bottom = M.top;
+        else if (M.bottom < A.bottom)
+            A.top = M.bottom;
+        else
+            A.right = A.left;           /* ganz bedeckt: leer            */
+    } else if (M.top <= A.top && M.bottom >= A.bottom) {    /* volle Hoehe */
+        if (M.left > A.left && M.right < A.right)
+            ;
+        else if (M.left > A.left)
+            A.right = M.left;
+        else if (M.right < A.right)
+            A.left = M.right;
+        else
+            A.right = A.left;
+    }
+    if (A.left >= A.right || A.top >= A.bottom) {
+        a->left = a->top = a->right = a->bottom = 0;
+        return 1;
+    }
+    a->left = A.left - kx; a->right = A.right - kx;
+    a->top = A.top - ky; a->bottom = A.bottom - ky;
+    return 1;
 }
 BOOL API StretchBlt(HDC hd, short x, short y, short w, short h, HDC hs,
                     short sx, short sy, short sw, short sh, DWORD rop)

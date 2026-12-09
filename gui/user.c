@@ -4802,20 +4802,23 @@ BOOL API GetUpdateRect(HWND h, LPRECT r, BOOL erase)
     }
     return 1;
 }
-/* Client-Bereich (r in Client-Koordinaten, 0 = ganz) um dx Punkte
-   (Vielfaches von 8) oder dy Zeilen verschieben und nur den frei
-   gewordenen Streifen ungueltig machen -> 1. Nur wenn der Bereich ganz
-   sichtbar ist, nichts aussteht (sonst muesste der ungueltige Bereich
-   mitwandern) und keine Kinder darin liegen; sonst 0 - der Aufrufer
-   zeichnet alles neu. */
+/* Client-Bereich (r in Client-Koordinaten, 0 = ganz) um dx/dy Punkte
+   verschieben und nur die frei gewordenen Streifen ungueltig machen -> 1.
+   Nur wenn der Bereich ganz sichtbar ist, nichts aussteht (sonst muesste
+   der ungueltige Bereich mitwandern) und keine Kinder darin liegen; sonst
+   0 - der Aufrufer zeichnet alles neu. Ein Byte-Vielfaches oder nur
+   senkrecht geht ueber gdi_scroll, alles andere ueber gdi_move (6.6
+   Stufe 2). ws_upd = Huelle der frei gewordenen Streifen (Client). */
 int gdi_scroll(short x0, short y0, short x1, short y1, short dx, short dy);
+int gdi_move(short x0, short y0, short x1, short y1, short dx, short dy);
+RECT __far ws_upd;
 int win_scroll(HWND h, short dx, short dy, const RECT FAR *r, int erase)
 {
     struct wnd FAR *w = wptr(h);
     struct clip c;
     RECT s, st;
     short i;
-    if (!w || !w->visible || w->need_paint || (!dx == !dy))
+    if (!w || !w->visible || w->need_paint || (!dx && !dy))
         return 0;
     if (r) {
         rset(&s, w->cr.left + r->left, w->cr.top + r->top,
@@ -4826,7 +4829,8 @@ int win_scroll(HWND h, short dx, short dy, const RECT FAR *r, int erase)
         if (s.bottom > w->cr.bottom) s.bottom = w->cr.bottom;
     } else
         s = w->cr;
-    if (s.left >= s.right || s.top >= s.bottom)
+    if (s.left >= s.right || s.top >= s.bottom ||
+        (dx < 0 ? -dx : dx) >= s.right - s.left || (dy < 0 ? -dy : dy) >= s.bottom - s.top)
         return 0;
     clip_window(h, 1, (struct clip FAR *)&c);
     if (c.n != 1 || c.r[0].left > s.left || c.r[0].top > s.top ||
@@ -4836,42 +4840,55 @@ int win_scroll(HWND h, short dx, short dy, const RECT FAR *r, int erase)
         if (ww[i].used && ww[i].visible && (ww[i].style & WS_CHILD) &&
             ww[i].parent == h && rover(&ww[i].wr, &s))
             return 0;
-    if (!gdi_scroll(s.left, s.top, s.right, s.bottom, dx, dy))
+    if (!gdi_scroll(s.left, s.top, s.right, s.bottom, dx, dy) &&
+        !gdi_move(dx < 0 ? s.left - dx : s.left, dy < 0 ? s.top - dy : s.top,
+                  dx > 0 ? s.right - dx : s.right, dy > 0 ? s.bottom - dy : s.bottom, dx, dy))
         return 0;
-    st = s;                             /* frei gewordener Streifen      */
-    if (dy < 0) st.top = s.bottom + dy;
-    else if (dy > 0) st.bottom = s.top + dy;
-    else if (dx < 0) st.left = s.right + dx;
-    else st.right = s.left + dx;
-    st.left -= w->cr.left; st.right -= w->cr.left;
-    st.top -= w->cr.top; st.bottom -= w->cr.top;
-    InvalidateRect(h, &st, erase);
+    for (i = 0; i < 2; i++) {           /* senkrechter, waagerechter Streifen */
+        st = s;
+        if (!i) {
+            if (!dy) continue;
+            if (dy < 0) st.top = s.bottom + dy; else st.bottom = s.top + dy;
+        } else {
+            if (!dx) continue;
+            if (dx < 0) st.left = s.right + dx; else st.right = s.left + dx;
+        }
+        st.left -= w->cr.left; st.right -= w->cr.left;
+        st.top -= w->cr.top; st.bottom -= w->cr.top;
+        if (!i || !dy)
+            ws_upd = st;
+        else
+            UnionRect(&ws_upd, &ws_upd, &st);
+        InvalidateRect(h, &st, erase);
+    }
     return 1;
 }
 
-/* Bits werden nicht verschoben: der ganze Bereich gilt als neu zu
-   zeichnen (das Programm malt ihn nach ScrollDC selbst) */
 short API GetClipBox(HDC h, LPRECT r);
 void  API SetRectRgn(WORD h, short l, short t, short r, short b);
-/* ScrollDC: verschiebt keine Bits, meldet aber den ganzen Bereich (scr und
-   clip geschnitten, ohne beide die Beschneidung des DC) als neu zu zeichnen
-   - in rgn und upd. Excel blaettert damit und zeichnet nur, was dort steht
-   (vorher blieb rgn leer: die Tabelle blieb nach jedem Blaettern leer) */
+int gdi_dcscroll(HDC h, short dx, short dy, const RECT FAR *s, RECT FAR *a);
+/* ScrollDC: verschiebt die Bits (gdi_dcscroll, 6.6 Stufe 2) und meldet in
+   rgn und upd, was neu zu zeichnen ist - die frei gewordenen Streifen.
+   Geht das nicht (verdeckt, Abbildungsmodus, Speicher-DC), bleiben die
+   Bits stehen und der ganze Bereich (scr und clip geschnitten) gilt als
+   neu. Excel blaettert damit und zeichnet nur, was dort steht (vorher
+   blieb rgn leer: die Tabelle blieb nach jedem Blaettern leer) */
 BOOL API ScrollDC(HDC dc, short dx, short dy, const RECT FAR *scr,
                   const RECT FAR *clip, WORD rgn, LPRECT upd)
 {
-    RECT a;
-    (void)dx; (void)dy;
+    RECT a, s;
     if (scr)
         a = *scr;
     else if (!GetClipBox(dc, &a))
         return 0;
+    s = a;
     if (clip) {
         if (clip->left > a.left) a.left = clip->left;
         if (clip->top > a.top) a.top = clip->top;
         if (clip->right < a.right) a.right = clip->right;
         if (clip->bottom < a.bottom) a.bottom = clip->bottom;
     }
+    gdi_dcscroll(dc, dx, dy, &s, &a);
     if (rgn)
         SetRectRgn(rgn, a.left, a.top, a.right, a.bottom);
     if (upd)

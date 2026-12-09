@@ -876,8 +876,8 @@ Programms, nicht an der GUI.
 
 Offen: Programmstart (Laden, Server) und Schließen des Rechners (Symbole
 und Neuzeichnen darunter) bleiben hinter Windows; Symbole mit den
-Latches, BitBlt Bildschirm → Bildschirm für Programme (ScrollWindow,
-BitBlt mit Bildschirm-DC) über `gdi_move`.
+Latches. (BitBlt Bildschirm → Bildschirm, ScrollWindow und ScrollDC
+über `gdi_move`: erledigt, siehe „Stufe 2“.)
 
 ### Stufe 2: Latch-Kopien (6.6, 09.12.2026)
 
@@ -917,6 +917,35 @@ wechsel + Esc richtig, Verschieben per Tastatur und mit der Maus (dx
 verschieben 0,43/0,66/0,52 -> 0,22/0,34/0,31 s, Endbild pixelgleich;
 Menü schließen 0,09–0,10 s beide (bei dieser Menügröße nicht messbar
 schneller); Rechner starten 0,92 -> 0,86 s.
+
+**Bildlauf und BitBlt vom Bildschirm (09.12.2026, Rest von Stufe 2):**
+
+- `win_scroll` (user.c, hinter ScrollWindow/ScrollWindowEx) nimmt jetzt
+  jedes dx/dy: Byte-Vielfaches oder nur senkrecht wie bisher über
+  `gdi_scroll`, sonst `gdi_move` mit der Quelle `s` minus Verschiebung.
+  Ungültig werden nur die frei gewordenen Streifen (bis zu zwei);
+  ScrollWindowEx meldet ihre Hülle (`ws_upd`) in `rgn`/`upd` statt des
+  ganzen Ausschnitts.
+- **ScrollDC** verschob bisher keine Bits und meldete alles (Excel
+  zeichnete nach jedem Blättern die ganze Tabelle). Jetzt
+  `gdi_dcscroll` (gdi.c): Bildschirm-DC in MM_TEXT, ein sichtbares
+  Clip-Rechteck, Quelle (`scr`) und Ziel (`scr` ∩ `clip`) ganz darin –
+  dann `gdi_move` für das, was aus der Quelle ins Ziel fällt, gemeldet
+  wird nur der Rest (Streifen bzw. bei dx und dy die Hülle). Sonst wie
+  bisher alles.
+- **BitBlt Bildschirm → Bildschirm** mit SRCCOPY ohne Streckung
+  (schneller Weg in `blt_i`): je Clip-Rechteck `gdi_move`, also über
+  die Latches bzw. den Schiebepuffer und in der richtigen Reihenfolge
+  bei Überlappung (der alte Weg las Zeile für Zeile von oben und konnte
+  bei Ziel unterhalb der Quelle schon Überschriebenes lesen). Mehrere
+  Clip-Rechtecke nur bei getrennter Quelle und Ziel.
+
+Geprüft: W16TEST mit neuer Prüfung `t_scroll` (Muster zeichnen, Block
+64×48 merken, verschieben, Punkt für Punkt vergleichen: ScrollWindow
+(0,−5), (−5,0), (8,3), (3,4), nur der Streifen ungültig, ScrollDC
+(3,−2), (0,6) mit gemeldetem Streifen, BitBlt (+3,+3) und (−5,−2)
+überlappend) – QEMU 106 OK, 0 Fehler; 86Box asus386 (ET4000/W32i)
+106 OK, 0 Fehler.
 
 ## 256 Farben (02.12.2026)
 

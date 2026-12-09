@@ -143,7 +143,7 @@ void API ScrollWindow(HWND h, short dx, short dy, const RECT FAR *r, const RECT 
 {
     WORD i;
     ct_off();
-    if (!clip && (!dx || !dy) && win_scroll(h, dx, dy, r, 1))  /* Bits verschieben */
+    if (!clip && win_scroll(h, dx, dy, r, 1))   /* Bits verschieben */
         return;
     if (!r)                                     /* nur ohne r: Kinder mit */
         for (i = 0; i < NWND; i++) {
@@ -176,21 +176,28 @@ void API ValidateRgn(HWND h, WORD rgn);
 void API ValidateRect(HWND h, const RECT FAR *r);
 void API ClientToScreen(HWND h, POINT FAR *p);
 void API SetRectRgn(WORD h, short l, short t, short r, short b);
-/* ScrollWindowEx: wie ScrollWindow (das immer neu zeichnen laesst), der
-   aufgedeckte Bereich wird als ganzer Ausschnitt gemeldet */
+/* ScrollWindowEx: wie ScrollWindow; gemeldet wird, was neu zu zeichnen
+   ist - nach dem Verschieben der Bits die Huelle der frei gewordenen
+   Streifen (ws_upd), sonst der ganze Ausschnitt */
+extern RECT __far ws_upd;
 short API ScrollWindowEx(HWND h, short dx, short dy, const RECT FAR *r,
                          const RECT FAR *clip, WORD rgn, RECT FAR *upd, WORD fl)
 {
     RECT a;
     (void)fl;
-    ScrollWindow(h, dx, dy, r, clip);
-    if (r)
-        a = *r;
-    else
-        GetClientRect(h, &a);
+    ct_off();
+    if (!clip && win_scroll(h, dx, dy, r, 1))
+        a = ws_upd;
+    else {
+        ScrollWindow(h, dx, dy, r, clip);
+        if (r)
+            a = *r;
+        else
+            GetClientRect(h, &a);
+    }
     if (upd)
         *upd = a;
-    if (rgn)                                    /* wie ScrollDC: alles   */
+    if (rgn)
         SetRectRgn(rgn, a.left, a.top, a.right, a.bottom);
     return 2;                                   /* SIMPLEREGION          */
 }
