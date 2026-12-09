@@ -588,7 +588,8 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   gerastert (8×8 geordnet), StretchDIBits direkt aus den DIB-Farben;
   zweiter Drucker „AT-DOS Farbdrucker“ (6.6): PCL 5c (HP Color LaserJet/
   DeskJet) in drei Ebenen Cyan/Magenta/Gelb, gerastert, Wahl über den
-  Gerätenamen und die Druckereinrichtung
+  Gerätenamen und die Druckereinrichtung; Druckerwahl je Auftrag in der
+  Druckereinrichtung, Anschluss je Drucker
 - Win16: WinG 1.0 als eingebautes Modul WING (WinGCreateDC/-Bitmap/-BitBlt/
   -StretchBlt, Farbtabellen, Halbtonpalette in der Anordnung von WinG) auf
   DIB-Abschnitten, auch über 64 KB; dazu INT 31h (DPMI-Selektoren) für

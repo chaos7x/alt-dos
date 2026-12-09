@@ -2503,7 +2503,7 @@ Vorschau richtig, gedruckt über Strg+P an LPT1 (QEMU `-parallel file:`):
 drei Seiten, 128 KB PCL in 5 s, Inhalt wie die Vorschau. Neue Seiten
 werden direkt in der Bitmap gelöscht (PatBlt rechnete in Twips).
 Offen: Word/Excel/PowerPoint, Druck auf echtes LPT in 86Box, Graustufen
-(erledigt in Stufe 2a), Farbe (Stufe 2b), Stiftbreiten, INT 3Dh (FWAIT-Emulator)
+(erledigt in Stufe 2a), Farbe (Stufe 2b), Druckerwahl (Stufe 2c), Stiftbreiten, INT 3Dh (FWAIT-Emulator)
 wird nur übergangen.
 
 ### Stufe 2a: Graustufen (09.12.2026, 6.6)
@@ -2571,9 +2571,37 @@ ExtDeviceMode mit Name und dmColor, Rot als Fläche, Orange gerastert,
 PCL 5c geschrieben); die Datei mit dem erweiterten Leser
 (`/tmp/claude-0/prn/pcl2png.py`, `*r-3U` und V/W-Ebenen) angesehen:
 sechs Grundfarben, Orange, Verlauf Rot → Blau in vielen Stufen, Text
-schwarz. Reine Programmlogik (Bitmap, Datei), daher ohne 86Box. Die
-Dialoge (Auswahl per Maus) und eine Seite „Drucker“ in CONTROL.EXE
-folgen mit Stufe 2c.
+schwarz. Reine Programmlogik (Bitmap, Datei), daher ohne 86Box.
+
+### Stufe 2c: Druckerwahl (09.12.2026, 6.6)
+
+- Anschluss je Drucker wie Windows 3.1: `[devices]` Name=ATPCL,LPTn:
+  (`dev_port`/`port_of` in print.c); der Standarddrucker samt Anschluss
+  aus `[windows] device=`. Die Vorgaben werden bei jedem Druck neu
+  gelesen (vorher einmal je GUI-Lauf) – stellt die Systemsteuerung um,
+  gilt das beim nächsten Druck.
+- Druckereinrichtung: „Standarddrucker (… an LPTn:)“ oder „Bestimmter
+  Drucker“ mit beiden Druckern samt Anschluss; die Wahl gilt für den
+  Auftrag (DEVNAMES, DEVMODE `dmDeviceName`) und bringt Auflösung und
+  Anschluss des gewählten Druckers mit, Einstellungen je Drucker im
+  Abschnitt `[Name,LPTn]`. Die Optionsfelder der Vorlage sind
+  RADIOBUTTON (nicht AUTO) – setzt jetzt der Dialog selbst (vorher
+  ließen sich Hoch/Quer nur per Vorgabe ändern). Der Druckdialog zeigt
+  den gewählten Drucker nach „Einrichten…“.
+- Systemsteuerung, Seite „Drucker“ (`apps/task_control.c`, Symbol
+  CPDRUCK.ICO): Standarddrucker, Liste der eingebauten Drucker mit
+  Anschluss (LPT1–3, COM1/2, FILE:), „Als Standarddrucker“ (auch
+  Doppelklick); OK schreibt `[devices]`, `[PrinterPorts]` und
+  `[windows] device=` wie die Systemsteuerung von Windows 3.1.
+
+Geprüft in QEMU: CONTROL → Drucker → Farbdrucker an LPT2 als Standard →
+WIN.INI richtig; mit dieser WIN.INI `W16TEST /P` (neu: ruft nur die
+Druckereinrichtung und schreibt DEVNAMES ins Protokoll): Dialog zeigt
+„(AT-DOS Farbdrucker an LPT2:)“, Bestimmter Drucker → Laserdrucker,
+Querformat → DEVNAMES „AT-DOS Laserdrucker an LPT1:“, Orientation=2 in
+`[AT-DOS Laserdrucker,LPT1]`; W16TEST 125 OK (neu: DEVNAMES von
+PD_RETURNDEFAULT wie `[windows] device=`). Reine Programmlogik, ohne
+86Box.
 
 ### Access-Rest (08.12.2026, nach dem Drucken)
 

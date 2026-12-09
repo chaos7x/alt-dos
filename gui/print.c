@@ -84,11 +84,10 @@ struct pset {
     short dpi;                  /* 75, 150, 300                         */
     short copies;
     short dev;                  /* 0 Laser, 1 Farbe (devn)               */
+    char  prt[8];               /* Anschluss "LPT1:" (WIN.INI [devices]) */
 };
 static struct pset defs;        /* Standarddrucker aus der WIN.INI       */
-static BYTE defs_ok;
 static short defdev;            /* Standarddrucker (devn)                */
-static char port[16];           /* Standardanschluss "LPT1:"            */
 static char sec[48];            /* "[AT-DOS Laserdrucker,LPT1]"         */
 static char tmp[96];
 
@@ -112,10 +111,25 @@ static short dev_of(LPCSTR n)
                 return i;
     return -1;
 }
-/* Einstellungen eines Geraets aus seinem Abschnitt [Name,LPTn] */
+/* Anschluss hinter dem Komma von "ATPCL,LPT1:" (sonst LPT1:) */
+static void port_of(LPCSTR v, LPSTR out)
+{
+    while (*v && *v != ',')
+        v++;
+    fstrncpy(out, *v && v[1] ? v + 1 : "LPT1:", 8);
+}
+/* Einstellungen eines Geraets: Anschluss aus [devices], Rest aus seinem
+   Abschnitt [Name,LPTn] wie die Druckertreiber von Windows */
+static void dev_port(short dev, LPSTR out)
+{
+    static char pv[32];
+    GetProfileString("devices", devn[dev], DRVNAME ",LPT1:", pv, sizeof(pv));
+    port_of(pv, out);
+}
 static void set_load(struct pset FAR *s, short dev)
 {
-    sec_make(dev, port);
+    dev_port(dev, s->prt);
+    sec_make(dev, s->prt);
     s->dev = dev;
     s->orient = GetProfileInt(sec, "Orientation", 1);
     s->paper = GetProfileInt(sec, "PaperSize", 9);
@@ -125,25 +139,23 @@ static void set_load(struct pset FAR *s, short dev)
     if (s->paper != 1) s->paper = 9;
     if (s->dpi != 75 && s->dpi != 150) s->dpi = 300;
 }
-/* Standarddrucker aus [windows] device=Name,Treiber,Anschluss */
+/* Standarddrucker aus [windows] device=Name,Treiber,Anschluss - bei jedem
+   Druck neu gelesen: die Systemsteuerung kann ihn inzwischen umgestellt
+   haben (Windows schickt dafuer WM_WININICHANGE) */
 static void def_load(void)
 {
-    short i, k = 0;
-    if (defs_ok)
-        return;
-    defs_ok = 1;
+    short i;
+    char p[8];
     GetProfileString("windows", "device", DEVNAME "," DRVNAME ",LPT1:", tmp, sizeof(tmp));
-    for (i = 0; tmp[i] && k < 2; i++)
-        if (tmp[i] == ',')
-            k++;
-    fstrncpy(port, k == 2 && tmp[i] ? tmp + i : "LPT1:", sizeof(port));
     for (i = 0; tmp[i] && tmp[i] != ','; i++)
         ;
+    port_of(tmp + i + (tmp[i] == ','), p);      /* hinter dem Treiber    */
     tmp[i] = 0;
     defdev = dev_of(tmp);
     if (defdev < 0)
         defdev = 0;
     set_load(&defs, defdev);
+    fstrncpy(defs.prt, p, sizeof(defs.prt));
 }
 static void numtxt(LPSTR b, WORD v)
 {
@@ -156,7 +168,7 @@ static void numtxt(LPSTR b, WORD v)
 }
 static void set_save(const struct pset FAR *s)
 {
-    sec_make(s->dev, port);
+    sec_make(s->dev, s->prt);
     numtxt(tmp, s->orient);
     WriteProfileString(sec, "Orientation", tmp);
     numtxt(tmp, s->paper);
@@ -339,7 +351,7 @@ static HDC prn_new(LPCSTR dev, LPCSTR prt, const BYTE FAR *dm, BYTE ic)
     p->ic = ic;
     p->color = p->s.dev == 1;
     p->fh = 0xFFFF;
-    fstrncpy(p->out, prt && prt[0] ? prt : port, sizeof(p->out));
+    fstrncpy(p->out, prt && prt[0] ? prt : (LPCSTR)p->s.prt, sizeof(p->out));
     if ((p->dc = CreateCompatibleDC(0)) == 0)
         return 0;
     if (!page_new(p)) {
@@ -967,11 +979,16 @@ static BYTE pinit;              /* WM_INITDIALOG laeuft (EN_CHANGE nicht werten)
 
 static void prn_text(LPSTR b, short dev)
 {
-    short k;
+    char q[8];
+    if (dev == ds.dev)
+        fstrncpy(q, ds.prt, sizeof(q));
+    else if (dev == defdev)
+        fstrncpy(q, defs.prt, sizeof(q));
+    else
+        dev_port(dev, q);
     fstrcpy(b, devn[dev]);
     fstrcat_(b, " an ");
-    k = fstrlen(b);
-    fstrncpy(b + k, port, 20);
+    fstrcat_(b, q);
 }
 
 static BOOL FAR setup_proc(HWND d, WORD m, WORD wp, DWORD lp)
@@ -1006,9 +1023,28 @@ static BOOL FAR setup_proc(HWND d, WORD m, WORD wp, DWORD lp)
             if (HIWORD(lp) == 1)
                 CheckRadioButton(d, ID_DEF, ID_SPEC, ID_SPEC);
             return 0;
+        case ID_DEF:                            /* RADIOBUTTON (nicht    */
+        case ID_SPEC:                           /* AUTO): selbst setzen  */
+            CheckRadioButton(d, ID_DEF, ID_SPEC, wp);
+            if (wp == ID_DEF)
+                SendDlgItemMessage(d, ID_PRNS, CB_SETCURSEL, defdev, 0);
+            return 1;
+        case ID_HOCH:
+        case ID_QUER:
+            CheckRadioButton(d, ID_HOCH, ID_QUER, wp);
+            return 1;
         case IDOK: {
             short v = (short)SendDlgItemMessage(d, ID_PRNS, CB_GETCURSEL, 0, 0);
-            ds.dev = IsDlgButtonChecked(d, ID_SPEC) && v >= 0 && v < NDEV ? v : defdev;
+            v = IsDlgButtonChecked(d, ID_SPEC) && v >= 0 && v < NDEV ? v : defdev;
+            if (v != ds.dev) {                  /* anderer Drucker: seine */
+                struct pset n;                  /* Aufloesung, Anschluss  */
+                set_load(&n, v);
+                if (v == defdev)
+                    fstrncpy(n.prt, defs.prt, sizeof(n.prt));
+                ds.dev = v;
+                ds.dpi = n.dpi;
+                fstrncpy(ds.prt, n.prt, sizeof(ds.prt));
+            }
             ds.orient = IsDlgButtonChecked(d, ID_QUER) ? 2 : 1;
             ds.paper = SendDlgItemMessage(d, ID_PAPER, CB_GETCURSEL, 0, 0) == 1 ? 1 : 9;
             EndDialog(d, 1);
@@ -1160,7 +1196,7 @@ static void pd_handles(void)
         fstrcpy((LPSTR)b + o, devn[ds.dev]);
         o += fstrlen(devn[ds.dev]) + 1;
         *(WORD FAR *)(b + 4) = o;
-        fstrncpy((LPSTR)b + o, port, 16);
+        fstrncpy((LPSTR)b + o, ds.prt, 16);
         *(WORD FAR *)(b + 6) = ds.dev == defdev; /* DN_DEFAULTPRN        */
     }
     *(WORD FAR *)(pd + 6) = hm;
@@ -1181,6 +1217,8 @@ BOOL API PrintDlg(BYTE FAR *p)
     ds = defs;
     if (hm && GlobalSize(hm) >= 54)
         dm_take(&ds, (const BYTE FAR *)GlobalLock(hm));
+    if (ds.dev != defdev)                       /* DEVMODE eines anderen */
+        dev_port(ds.dev, ds.prt);
     if (ds.copies < 1)
         ds.copies = 1;
     if (fl & PD_RETURNDEFAULT) {
@@ -1225,7 +1263,7 @@ BOOL API PrintDlg(BYTE FAR *p)
         fl = *(DWORD FAR *)(p + 12);
         if (fl & (PD_RETURNDC | PD_RETURNIC)) {
             BYTE FAR *b = (BYTE FAR *)GlobalLock(*(WORD FAR *)(p + 6));
-            HDC h = prn_new(devn[ds.dev], (fl & PD_PRINTTOFILE) ? "FILE:" : port, b,
+            HDC h = prn_new(devn[ds.dev], (fl & PD_PRINTTOFILE) ? "FILE:" : (LPCSTR)ds.prt, b,
                             (BYTE)((fl & PD_RETURNDC) ? 0 : 1));
             *(WORD FAR *)(p + 10) = h;
         }

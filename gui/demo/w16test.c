@@ -930,6 +930,21 @@ static void t_print(void)
     res(PrintDlg(&pd) && pd.hDC && pd.hDevMode && pd.hDevNames, "PrintDlg (Standarddrucker)");
     if (!(h = pd.hDC))
         return;
+    {   /* DEVNAMES = [windows] device= (Name, Anschluss), DN_DEFAULTPRN */
+        static char dv[80];
+        LPDEVNAMES dn = (LPDEVNAMES)GlobalLock(pd.hDevNames);
+        int k, j;
+        GetProfileString("windows", "device", "", dv, sizeof(dv));
+        for (k = 0; dv[k] && dv[k] != ','; k++)
+            ;
+        for (j = k + 1; dv[k] && dv[j] && dv[j] != ','; j++)
+            ;
+        dv[k] = 0;
+        res(dn && lstrcmp((LPSTR)dn + dn->wDeviceOffset, dv) == 0 &&
+            (!dv[j] || lstrcmp((LPSTR)dn + dn->wOutputOffset, dv + j + 1) == 0) &&
+            (dn->wDefault & DN_DEFAULTPRN), "PrintDlg: DEVNAMES wie [windows] device=");
+        GlobalUnlock(pd.hDevNames);
+    }
     dpi = GetDeviceCaps(h, LOGPIXELSY);
     res(GetDeviceCaps(h, TECHNOLOGY) == DT_RASPRINTER && dpi >= 75 &&
         GetDeviceCaps(h, HORZRES) > 4 * dpi, "GetDeviceCaps (Drucker)");
@@ -1058,6 +1073,26 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
         return 9;
     }
     lf = _lcreat("W16TEST.TXT", 0);
+    if (cmd[0] == '/' && cmd[1] == 'P') {       /* Druckereinrichtung von Hand */
+        PRINTDLG pd;
+        char FAR *z = (char FAR *)&pd;
+        int i;
+        for (i = 0; i < sizeof(pd); i++)
+            z[i] = 0;
+        pd.lStructSize = sizeof(pd);
+        pd.Flags = PD_PRINTSETUP;
+        i = PrintDlg(&pd);
+        res(i, "Druckereinrichtung OK");
+        if (i && pd.hDevNames) {
+            LPDEVNAMES dn = (LPDEVNAMES)GlobalLock(pd.hDevNames);
+            out((LPSTR)dn + dn->wDeviceOffset);
+            out(" an ");
+            out((LPSTR)dn + dn->wOutputOffset);
+            out(dn->wDefault & DN_DEFAULTPRN ? " (Standard)\r\n" : "\r\n");
+        }
+        _lclose(lf);
+        return 0;
+    }
     t_kernel();
     t_meta();
     t_dde();
