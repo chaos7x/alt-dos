@@ -350,6 +350,14 @@ static void t_stack(void)
 }
 
 /* ---- TOOLHELP, SOUND, KEYBOARD, MMSYSTEM, Registry, Thunks ---- */
+static void t_drv(void)
+{
+    UINT c = GetDriveType(2), a = GetDriveType(0), z = GetDriveType(25);
+    hex("GetDriveType C:", c); hex("GetDriveType A:", a); hex("GetDriveType Z:", z);
+    res(c == DRIVE_FIXED, "GetDriveType C: fest");
+    res(z == 0, "GetDriveType Z: fehlt");
+}
+
 static void t_misc(void)
 {
     static BYTE te[40], me[276], ge[36], li[6], ti[12];
@@ -1096,6 +1104,7 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     t_kernel();
     t_meta();
     t_dde();
+    t_drv();
     t_misc();
     t_sock();
     t_stack();

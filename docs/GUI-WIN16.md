@@ -2890,6 +2890,36 @@ Dateizugriffe über INT 21h gibt es kaum. Nächste Idee: Leerlauf-Check
 gegen Windows 3.1 in 86Box vergleichen (gleiche Folge von Aufrufen,
 Unterschiede in Rückgaben).
 
+Weiter eingegrenzt (09.12.2026, zweiter Anlauf, QEMU 8 MB):
+- Die Meldung ist Text 2568 aus POWERPNT.DLL (Stringtabelle gelesen,
+  nicht zerlegt); Nachbarn sind andere Ressourcen- und Schriftmeldungen
+  (2397 Bildschirmpräsentation, 2569 Schriften nicht auf dem Drucker).
+- Sie kommt auch mit dem leeren AutoLayout (kein Text, keine
+  Platzhalter) – Schriften scheiden damit aus.
+- Spur mit Stapel ausgewertet (jede Rückgabe ihrem Aufruf zugeordnet,
+  nur Catch/Throw ohne Rückgabe): kein Erzeugen oder Zeichnen liefert 0
+  (BitBlt, PatBlt, LineTo, Rectangle, ExtTextOut, SelectObject,
+  Create*, DeleteObject/DC, ReleaseDC, FillRect, DrawText, Load*);
+  verbleibende Nullen sind alte Werte (SetTextColor, SetWindowOrg,
+  MoveTo …) oder Funktionen ohne Rückgabe.
+- `GetDriveType` liefert in der Spur immer 0: PowerPoint fragt nur D:
+  bis Z: ab, die es nicht gibt – richtig (W16TEST prüft jetzt C:/A:/Z:).
+- `GetDesktopWindow` ist 0; `GetWindowRect(0)`/`GetClientRect(0)`
+  liefern die Bildschirmgröße wie Windows – kein Unterschied.
+- Versuche ohne Wirkung (zurückgenommen): RASTERCAPS des Bildschirms mit
+  RC_GDI20_OUTPUT/DIBTODEV/STRETCHBLT/STRETCHDIB, GetFreeSystemResources
+  95 statt 80 %.
+- Escapes: GETTECHNOLOGY (20) auf dem Bildschirm-IC beim Start (0 wie
+  ein Bildschirmtreiber), auf dem Drucker-IC QUERYESCSUPPORT,
+  GETPHYSPAGESIZE, GETTECHNOLOGY – alle 1; ExtDeviceMode mit 0 und
+  DM_OUT_BUFFER.
+- Nebenbefund: OLE2.DLL ruft dreimal `IsWindow` mit einem Fenster, das
+  es nicht gibt (Rückgabe 0), gleich nach `GetMenu` des Rahmenfensters.
+- Nebenbefund (eigene Baustelle): `CreateDIBPatternBrush` und
+  `CreatePatternBrush` mitteln das Muster zu einer Farbe – PowerPoint
+  zeichnet die Rahmen der Platzhalter mit einem gepunkteten DIB-Muster
+  und PatBlt, bei uns kommen sie durchgezogen.
+
 ## InvalidateRect und Kindfenster wie Windows (09.12.2026, 6.6)
 
 `InvalidateRect(Eltern, Rechteck)` machte bisher alle Kinder ganz
