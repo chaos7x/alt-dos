@@ -1590,6 +1590,13 @@ static unsigned sel_ops(int t, unsigned op, unsigned a, unsigned b, unsigned ds)
     return FAPI_ERROR;
 }
 
+/* Handler des Platzes t zuruecksetzen (task_end) */
+void __far ne_hreset(int t)
+{
+    ne_ihnd[t] = ne_nphnd[t] = 0;
+    TXCPT(t)[1] = 0;
+}
+
 unsigned __far ne_segctl(int t, unsigned op, unsigned a, unsigned b, unsigned ds)
 {
     if (op >= SEG_ALIAS && op <= SEG_HUGE)
@@ -1604,6 +1611,19 @@ unsigned __far ne_segctl(int t, unsigned op, unsigned a, unsigned b, unsigned ds
         if (a && (a & 7) != 7)
             ne_ihnd[t] = 0;
         return a && !ne_ihnd[t] ? FAPI_ERROR : 0;
+    }
+    if (op == SEG_XCPTHND) {
+        unsigned short __far *x = TXCPT(t);
+        struct fapi_xcpt_reg __far *q = MK_FP(ds, b);
+        x[1] = 0;
+        if (!a)
+            return 0;
+        if (!kf_user_ok(ds, b, sizeof(*q), 1) || (q->cs & 7) != 7 || (q->ss & 7) != 7 ||
+            q->sp < sizeof(struct fapi_xcpt_info) + 16)
+            return FAPI_ERROR;
+        x[0] = q->ip; x[2] = q->sp; x[3] = q->ss;
+        x[1] = q->cs;
+        return 0;
     }
     if (op == SEG_NPHND) {
         ne_nphnd[t] = ((unsigned long)a << 16) | b;
@@ -1725,7 +1745,58 @@ static unsigned ne_r3np(int t, struct v86_frame *f)
     return 0;
 }
 
+/* Ausnahme aus Ring 3, die sonst den Prozess beendet: an den Handler
+   des Prozesses (SEG_XCPTHND) auf dessen eigenem Stapel, Angaben als
+   struct fapi_xcpt_info oben darauf; danach ist er aus. -> 0 weiter,
+   1 kein Handler (beenden). Der Stapel wird ueber LSL geprueft. */
+static unsigned long xc_cr2(void);
+#pragma aux xc_cr2 = "mov eax,cr2" "mov edx,eax" "shr edx,16" \
+    __value [__dx __ax] __modify [__ax __dx];
+static unsigned xc_lsl(unsigned sel);
+#pragma aux xc_lsl = 0x0F 0x03 0xC3 0x74 0x02 0x31 0xC0 __parm [__bx] __value [__ax];
+static unsigned ne_r3int1(int t, void *fv);
+static unsigned ne_r3x(int t, int th, struct v86_frame *f)
+{
+    unsigned short __far *x = TXCPT(t);
+    struct fapi_xcpt_info __far *i;
+    unsigned sp;
+    if (!x[1] || (f->r.eflags & 0x20000UL))
+        return 1;
+    if (f->vec == 14 && swap_pf())      /* ausgelagerte Seite: wie kx_call */
+        return 0;                       /* einlagern, Befehl wiederholen   */
+    sp = x[2] - sizeof(*i);
+    if (xc_lsl(x[3]) < x[2] - 1)
+        return 1;
+    i = MK_FP(x[3], sp);
+    i->vec = f->vec;
+    i->err = (unsigned)f->err;
+    i->ip = (unsigned)f->r.eip;
+    i->cs = (unsigned)f->r.cs;
+    i->flags = (unsigned)f->r.eflags;
+    i->sp = (unsigned)f->r.esp;
+    i->ss = (unsigned)f->r.ss;
+    i->ds = f->ds;
+    i->es = f->es;
+    i->thread = th != t;
+    i->cr2 = f->vec == 14 ? xc_cr2() : 0;
+    f->r.ss = x[3];
+    f->r.esp = sp;
+    f->r.cs = x[1];
+    f->r.eip = x[0];
+    f->r.eflags &= ~0x100UL;            /* TF                              */
+    x[1] = 0;                           /* einmal: der Handler setzt neu   */
+    return 0;
+}
+
 unsigned __far ne_r3int(int t, void *fv)
+{
+    unsigned r = ne_r3int1(t, fv);
+    if (r == 1 && t >= 0 && t < NTASK)
+        r = ne_r3x(PR(t), t, (struct v86_frame *)fv);
+    return r;
+}
+
+static unsigned ne_r3int1(int t, void *fv)
 {
     struct v86_frame *f = fv;
     unsigned cs, ip, sp, n;

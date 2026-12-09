@@ -109,6 +109,7 @@ unsigned __far ne_procaddr(int t, struct fapi_procaddr *q);
 unsigned __far ne_modname(int t, unsigned h, char *buf);
 unsigned __far ne_r3int(int t, void *f);       /* dpmi_trap: INT n -> Ring 3 */
 extern unsigned long ne_ihnd[], ne_nphnd[];
+void __far ne_hreset(int t);            /* neload.c: Handler zuruecksetzen */
 extern unsigned char ne_sh[64];         /* LDT-Eintraege der DLLs (alle Tasks) */
 #define NE_SH(i) ((i) < 512 && (ne_sh[(i) >> 3] & (1 << ((i) & 7))))
 extern const struct ctxblk fat_ctx[], redir_ctx[], dem_ctx[];
@@ -170,7 +171,7 @@ struct tss386 {
 #define TD_FPU      656                 /* 287-Zustand (FNSAVE, 94)      */
 #define TD_ENV      752                 /* Umgebung (FAPI_ENVSIZE)       */
 #define TD_UNI      1776                /* Namensgedaechtnis (fat.c, 1056) */
-#define TD_CS       2832                /* Signale: PUSHAD/FS/GS (36 Byte), CS/DS der Weiche (4), Rest frei */
+#define TD_CS       2832                /* Signale: PUSHAD/FS/GS (36 Byte), CS/DS der Weiche (4), SEG_XCPTHND (8), Rest frei */
 #define TD_NE       3096                /* struct neexe (neload.c, <= 128) */
 #define TD_MISC     3224                /* sig_save[15], code_key, code_fsize, born, LDTN (task.h) */
 #define TD_DCWD     3272                /* Verzeichnisse auf anderen Laufwerken (4 x 262) */

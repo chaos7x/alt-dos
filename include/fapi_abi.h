@@ -394,6 +394,25 @@ struct fapi_joy {
                                        Blockende wie Windows 3.1), jede
                                        mit DosFreeSeg frei */
 struct fapi_segdesc { unsigned long base, limit; unsigned short acc; };
+#define SEG_XCPTHND         12      /* Ausnahme-Handler des Prozesses (6.6,
+                                       wie die Schutzverletzung von Windows
+                                       3.1): CX = 0 aus, sonst DS:DX = struct
+                                       fapi_xcpt_reg (Handler, eigener
+                                       Stapel). Eine Ausnahme aus Ring 3
+                                       (#GP, #SS, #PF ...), die sonst den
+                                       Prozess beendet, springt mit IF wie
+                                       vorher dorthin; SS:SP zeigt auf struct
+                                       fapi_xcpt_info. Danach ist der Handler
+                                       aus (erneut setzen) - er kehrt nicht
+                                       zurueck, sondern macht anderswo weiter
+                                       oder beendet den Prozess.        */
+struct fapi_xcpt_reg { unsigned short ip, cs, sp, ss; };
+struct fapi_xcpt_info {
+    unsigned short vec, err;            /* Ausnahme, Fehlercode           */
+    unsigned short ip, cs, flags, sp, ss, ds, es;   /* beim Fehler        */
+    unsigned short thread;              /* 0 Hauptthread, 1 anderer       */
+    unsigned long  cr2;                 /* #PF: Adresse                   */
+};
 #define FAPI_MODULE         0x67    /* DLLs zur Laufzeit (6.5, wie
                                        DosLoadModule/DosFreeModule/
                                        DosGetProcAddr/DosGetModName von

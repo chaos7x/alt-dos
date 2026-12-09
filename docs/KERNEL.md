@@ -279,3 +279,18 @@ Box, 7ZA/7ZDEC, GZIP + COMP, SHA256SUM, FIND in der Box, THRTEST, IPCTEST,
 MEM, CHKDSK. Bemerkt (alt wie neu): IPCTEST aus einem anderen Verzeichnis
 als `\DEMO` meldet „zweites Programm schreibt: FEHLER“ – der Test startet
 sich selbst ohne Pfad.
+
+## Ausnahme-Handler für Programme (6.6, 09.12.2026)
+
+FAPI_SEGCTL `SEG_XCPTHND` (12): ein Prozess meldet einen Handler mit
+eigenem Stapel an (`struct fapi_xcpt_reg`, Ablage `TXCPT` im Taskbereich
+bei TD_CS+40). Eine Ausnahme aus Ring 3, die sonst den Prozess beendet,
+geht über `dpmi_trap` -> `ne_r3int` -> `ne_r3x` (neload.c, KTEXT5):
+#PF zuerst an `swap_pf` (ausgelagerte Seite einlagern, wie `kx_call`),
+sonst `struct fapi_xcpt_info` auf den Stapel des Handlers, IRETD
+dorthin, Handler aus (einmalig, er setzt sich neu). Zurückgesetzt in
+`task_end` über `ne_hreset` (Fernaufruf statt zweier Zuweisungen – `_TEXT`
+hat danach 21 Byte frei). Nutzer: GUI.EXE (Schutzverletzung beendet nur
+das Win16-Programm, `docs/GUI-WIN16.md`). Geprüft in QEMU und 86Box
+asus386 mit W16TEST `/F`.
+
