@@ -373,7 +373,7 @@ static const char *const probe_blk[] = { "VIOBLK.SYS", 0 };
 static const char *const probe_net[] = { "RTL8139.SYS", "PCNET.SYS", "E1000.SYS",
                                          "VIONET.SYS", "NE2000.SYS", 0 };
 static const char *const probe_late[] = { "WD8003.SYS", "3C503.SYS", "3C509.SYS",
-                                          "PCNETISA.SYS", 0 };
+                                          "PCNETISA.SYS", "E100.SYS", 0 };
 static unsigned found_net;              /* Karte geladen -> TCPIP frei  */
 static char hw_list[80];                /* gefundene Treiber, Anzeige   */
 

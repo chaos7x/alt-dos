@@ -568,8 +568,8 @@ Was erledigt ist, steht mit Prüfung in den Dokumenten unter `docs/`
 - **Netz**: DHCPv6, MLD, Fragmente, Pfad-MTU, Cloudflare lehnt TLS von
   WGET ab, Firewall ausgehend – `docs/NETZWERK.md`. Weitere Netzkarten
   (Wunsch des Nutzers, 09.12.2026, statt PPP/Modem): WD8003/WD8013,
-  3C503, 3C509B und PCnet-ISA (PCNETISA.SYS) erledigt; Reihenfolge danach Intel PRO/100,
-  DEC Tulip, VIA Rhine (`docs/NETZWERK.md` „Weitere Netzkarten“).
+  3C503, 3C509B, PCnet-ISA (PCNETISA.SYS) und Intel PRO/100 (E100.SYS)
+  erledigt; Reihenfolge danach DEC Tulip, VIA Rhine (`docs/NETZWERK.md` „Weitere Netzkarten“).
 - **Dateisysteme**: Codepage je Sitzung, HPFS/NTFS/exFAT/ext4 als `.IFS`
   – `docs/DATEISYSTEME.md`; mehrsprachige Programme (LANG=),
   Leitlinien und Ideen in `docs/LEITLINIEN.md`.

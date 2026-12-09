@@ -67,6 +67,8 @@ REM 3C509/3C509B (3Com EtherLink III): sucht selbst, /I: nur bei Bedarf
 REM DEVICE=3C509.SYS
 REM PCnet-ISA/ISA+/ISA II/32 (AMD): /P:300 /I:3 /D:5 nur bei Bedarf
 REM DEVICE=PCNETISA.SYS
+REM Intel PRO/100 (82557/558/559, 82562 der ICH): PCI, sucht selbst
+REM DEVICE=E100.SYS
 REM DEVICE=TCPIP.SYS
 REM Box-Module (wie OS/2-VDDs): COM/LPT, Ton, EMS, Maus; Grafik auf
 REM EGA/CGA: DEVICE=VEGA.SYS bzw. VCGA.SYS

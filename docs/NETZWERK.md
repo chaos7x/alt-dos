@@ -212,8 +212,8 @@ ne2k_pci), RTL8139.SYS, PCNET.SYS (nur PCI), E1000.SYS, VIONET.SYS.
 1. **WD8003/WD8013 (SMC Elite) und 3C503** – erledigt (unten).
 2. **3Com 3C509B (EtherLink III)** – erledigt (unten).
 3. **PCnet-ISA/ISA+ (Am79C960/961)** – erledigt als PCNETISA.SYS (unten).
-4. **Intel PRO/100 (i8255x, EtherExpress Pro/100)**: PCI, oft auf dem
-   Board. 86Box und QEMU (`i82557b` … `i82559er`). Nur 6.x.
+4. **Intel PRO/100 (i8255x, EtherExpress Pro/100)** – erledigt als
+   E100.SYS (unten).
 5. **DEC Tulip 21140/21143**: QEMU `tulip`, 86Box; 21140 ist die „ältere
    Netzwerkkarte“ von Hyper-V. Nur 6.x.
 6. Später: VIA Rhine, SMC EPIC/100, DP83815 (PCI, nur 86Box).
@@ -362,6 +362,42 @@ Lesen und las dabei auch den eigenen Lese-Port (20Bh im Bereich 200h–
 217h) – das holte ein Byte der Ressourcendaten weg, die PCnet-ISA+ bekam
 weder IRQ noch DMA. Ein Bereich mit dem Lese-Port gilt jetzt als belegt
 (`docs/TREIBER.md`).
+
+### E100.SYS (09.12.2026)
+
+Intel PRO/100 (8255x): 82557, 82558, 82559, 82559ER, 82550/82551 und die
+82562-Netzteile der ICH-Chipsätze (PCI 8086h:1229h, 1209h, 1029h/1030h,
+103xh, 105xh, 106xh, 109xh, 2449h, 2459h, 245Dh, 27DCh); erste gefundene
+Karte. Eigene Quelle `drivers/e100.c`, 386-Code wie die übrigen PCI-
+Treiber, auf Setup-Diskette 4 (`HDSYS4`, `probe_late`).
+
+- Register über den I/O-Bereich (BAR 1, 32 Byte). Basis von CU und RU
+  ist 0, alle Verweise sind physische Adressen.
+- Einfacher Betrieb („simplified“): RFD und Sendeblöcke tragen die Daten
+  selbst hinter dem 16-Byte-Kopf. 16 RFD und 8 Befehlsblöcke zu je
+  1.536 Byte in einem DH_DMABUF-Puffer (36 KB).
+- Beide Ringe mit wanderndem EL-Bit (statt S-Bit + CU Resume: ein
+  Resume, während die CU schon weiter ist, führte einen alten Block noch
+  einmal aus). Geht die CU in den Leerlauf, bevor sie das gelöschte EL
+  sieht, startet der Treiber sie beim CNA-Interrupt am ältesten offenen
+  Block neu; die RU ebenso bei RNR.
+- Configure (22 Byte, Werte aus dem Handbuch, alle Mehrfachen,
+  `NF_ALLMULTI`) und IA Setup laufen über denselben Befehlsring, ebenso
+  Promiscuous zur Laufzeit.
+- MAC aus dem seriellen EEPROM (Wort 0–2; Adressbreite 6 oder 8 Bit wird
+  am Dummy-Null-Bit erkannt), PHY-Adresse aus Wort 6, Verbindung und
+  Tempo über das MDI (BMSR, ausgehandelte Fähigkeiten).
+- Schalter `/NOIRQ`, `/PROMISC`; `DEVLOAD /U` hält CU/RU per
+  selektivem Reset an.
+- Nachschlagewerk: Intel „8255x 10/100 Mbps Ethernet Controller Family
+  Open Source Software Developer Manual“; Nachbildungen in 86Box/QEMU
+  nur gelesen.
+
+Geprüft: QEMU `i82557b` (DHCP, PING 10.0.2.2, WGET 400 KB mit gleicher
+SHA-256, 6,6 MB/s); 86Box (P3B-F, Pentium II 233, 8 MB, AHA-154xC,
+SLiRP) mit Intel PRO/100 (82557B) und PRO/100+ als 82559ER – je DHCP,
+PING, WGET 400 KB mit gleicher SHA-256 (3,1 bzw. 3,3 MB/s). Nicht
+geprüft: echte Karten, ICH-Netzteile (82562).
 
 ## Firewall (abgestimmt 18.11.2026, Regeln je Programm umgesetzt 18.11.2026)
 
