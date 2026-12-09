@@ -5,7 +5,9 @@ umgesetzt** (09.12.2026, Abschnitt „Umsetzung“ unten): Modul-
 Schnittstelle für Plattendateisysteme, `HPFS.IFS` liest und schreibt,
 `UHPFS.EXE` prüft (CHKDSK) und legt an (FORMAT), AT-DOS startet von
 HPFS (Bootblock mit Micro-FSD, SYS, FORMAT /FS:HPFS /S,
-`build/atdos-hpfs.img`). Offen: Stufe 4 (JFS/NTFS lesend), Rückport 5.x.
+`build/atdos-hpfs.img`). Dazu CONVERT FAT ↔ HPFS in beide Richtungen
+und SETUP mit Wahl FAT oder HPFS (09.12.2026, Abschnitt „Umwandeln“).
+Offen: Stufe 4 (JFS/NTFS lesend), Rückport 5.x.
 Gefragt vom Nutzer: „wie man HPFS oder JFS implementieren könnte als
 Boot-Laufwerk“. Ergebnis vorweg:
 
@@ -409,8 +411,76 @@ OS/2 1.2 lief mit HPFS auf 286ern mit 2–4 MB – auch historisch stimmig.
   386DX/40 4 MB und `arb1374` 386SX/40 2 MB, Platte am AHA-154xC
   (BIOS-Geometrie 64/32 statt 16/63): Start von `atdos-hpfs.img`,
   CHKDSK, DOS-Box (`COMMAND /C DIR`), SHUTDOWN; hpfsck.py danach
-  sauber. Offen: SETUP auf HPFS (/FS:HPFS beim Einrichten), LBA im
-  Bootblock (über 8 GB), Start von einer logischen Partition.
+  sauber. Offen: LBA im Bootblock (über 8 GB), Start von einer
+  logischen Partition. SETUP auf HPFS: siehe „Umwandeln“.
+
+### Umwandeln FAT ↔ HPFS, SETUP mit HPFS (09.12.2026)
+
+Wunsch des Nutzers: „Das setup ist angepasst, das ich fat oder Hpfs
+auswählen kann? – Das und convert noch erweitern. Vor und zurück (von
+fat/32 hin zu Hpfs und zurück).“ Eigener Code wie das Übrige.
+
+- **FAT12/16/32 -> HPFS**: `CONVERT X: /FS:HPFS` (CHKDSK, lange Namen
+  aus `EA DATA. SF` vorher nach VFAT, dann `UHPFS X: /CONVERT`,
+  `apps/uhpfs_conv.c`). Die Dateien bleiben liegen: jede Clusterkette
+  wird zu HPFS-Bereichen (8 im Fnode, sonst Anodes, bis 480). Nur
+  Cluster auf festen Stellen des HPFS (Bitmap jedes Bands, letzter
+  Sektor) werden vorher in freie Cluster kopiert. Fnodes, Dnodes,
+  Verzeichnisband und übrige Verwaltungsdaten entstehen in Clustern,
+  die in der FAT frei sind – die FAT bleibt bis zum Schluss unberührt;
+  ein Abbruch vorher lässt das Laufwerk unverändert FAT. Am Ende:
+  Bitmaps, Spare-/Superblock, Bootblock aus `HPFSBOOT.BIN` (Ziel,
+  sonst Startlaufwerk), Partitionstyp 07h; CONVERT lädt `HPFS.IFS`,
+  falls nötig, und schaltet `IFS=HPFS.IFS` in der CONFIG.SYS des
+  Startlaufwerks ein. Namen: lange VFAT-Namen über Codepage 437, sonst
+  der 8.3-Name (Kleinschreibung nach der NT-Kennung). Verzeichnisse als
+  Dnode-B-Baum von unten nach oben (wie `mkhpfs.py`).
+- **HPFS -> FAT16/FAT32**: `CONVERT X: /FS:FAT16` bzw. `/FS:FAT32`
+  auf einem HPFS-Laufwerk (CHKDSK, dann `UHPFS X: /TO16|/TO32`,
+  `apps/uhpfs_tofat.c`). Erst wird geprüft wie CHKDSK – danach kennt
+  die Bitmap „benutzt“ jeden Sektor, den das HPFS braucht. FAT-Aufbau
+  mit möglichst kleinen Clustern (FAT16 ab 1 Sektor, bis 2 GB; FAT32
+  nach der Tabelle von FORMAT, FAT im Speicher bis 4 MB): jeder Cluster
+  einer Datei, dessen Sektoren am Stück auf einer Clustergrenze liegen,
+  bleibt liegen, der Rest und alle Verzeichnisse kommen in Cluster, in
+  denen das HPFS nichts belegt – das HPFS bleibt dabei heil, ein
+  Abbruch (Platz, Lesefehler) ändert nichts. FAT, festes
+  Stammverzeichnis (FAT16) und FSInfo entstehen im Speicher und werden
+  erst am Ende geschrieben, dann der Bootsektor mit AT-DOS-Startcode
+  (`hdboot`/`fat32boot`, Seriennummer und Bezeichnung bleiben) und der
+  Partitionstyp (04h/06h, 0Bh, hinter 8 GB 0Eh/0Ch). Namen: 8.3 bleibt
+  (Kleinschreibung als NT-Kennung), sonst `NAME~n.EXT` und lange
+  VFAT-Einträge. Erweiterte Attribute kennt FAT nicht: Dateien mit EAs
+  brechen ab, außer mit `/NOEA` (dann gehen sie verloren).
+- **Startlaufwerk**: lässt es sich nicht sperren, merkt CONVERT die
+  Umwandlung wie bisher in `AUTOCHK.LST` vor; beim Neustart wandelt
+  CMD /P um und startet noch einmal neu – danach startet AT-DOS vom
+  neuen Dateisystem (Bootblock bzw. Bootsektor schreibt die Umwandlung).
+- **SETUP**: auf dem Bildschirm „Setup ist bereit“ wechselt F4 das
+  Dateisystem (FAT bleibt / HPFS). Mit HPFS richtet SETUP wie bisher
+  auf FAT ein (SYS, alle Disketten) und ruft danach `CONVERT X:
+  /FS:HPFS /AUTO` vom Ziel aus auf (COMSPEC zeigt dafür aufs Ziel, dort
+  liegen nach Diskette 4 `UHPFS.EXE`, `HPFS.IFS`, `HPFSBOOT.BIN`);
+  `IFS=HPFS.IFS` steht danach aktiv in der CONFIG.SYS. Schlägt die
+  Umwandlung fehl, bleibt AT-DOS auf FAT eingerichtet.
+- Geprüft in QEMU (Programmlogik): FAT12 (7 MB), FAT16 und FAT32
+  (40 MB, 620 Dateien, 600 lange Namen in einem Verzeichnis, tiefe
+  Ordner, Umlaute, eine zerstückelte Datei) -> HPFS: `hpfsck.py`
+  sauber, Linux 6.8 `check=strict` hängt ein, md5 aller Dateien gleich,
+  Typ 07h. HPFS -> FAT16 und FAT32 (aus umgewandelten Laufwerken und
+  aus `atdos-hpfs.img` mit 292 Dateien): `fsck.fat` sauber, md5 aller
+  Dateien gleich, AT-DOS startet vom umgewandelten FAT16. Startlaufwerk
+  über AUTOCHK.LST hin und zurück (FAT16 -> HPFS -> FAT16, nach jedem
+  Schritt davon gestartet). SETUP mit F4 = HPFS über alle vier
+  Disketten auf eine leere FAT16-Partition, danach Start von HPFS.
+  86Box (Start über BIOS): `asus386` 386DX/40 4 MB, Platte am
+  AHA-154xC – Startlaufwerk FAT16 -> HPFS -> FAT16 über AUTOCHK.LST,
+  jeweils davon gestartet, `fsck.fat` danach sauber.
+  Testfalle: QEMU rät die Plattengeometrie aus der Partitionstabelle –
+  endet die Partition nicht auf einer Zylindergrenze (mtools), rät es
+  falsch und der Bootblock liest daneben („HPFS beschädigt“); mit
+  FDISK angelegte Platten oder fester Geometrie (`-device
+  ide-hd,cyls=,heads=,secs=`) starten.
 
 ## Idee 7.0: FAT als Modul aus dem Kernel (09.12.2026)
 

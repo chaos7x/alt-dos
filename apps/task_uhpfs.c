@@ -5,6 +5,8 @@
  *
  *   UHPFS Laufwerk: [/F] [/V] [/AUTO]
  *   UHPFS Laufwerk: /FORMAT [/Q] [/V:Bezeichnung]
+ *   UHPFS Laufwerk: /CONVERT            FAT -> HPFS (uhpfs_conv.c)
+ *   UHPFS Laufwerk: /TO16 | /TO32 [/NOEA]  HPFS -> FAT (uhpfs_tofat.c)
  *
  * Pruefen: Super-/Spareblock, jeder Dnode-Baum (Magie, self, up, Wurzel-
  * Kennung, Laengen, Sortierung ohne Gross/Klein ueber die Codepage-
@@ -46,7 +48,7 @@
 #define FN_MAGIC 0xF7E40AAEUL
 #define AN_MAGIC 0x37E40AAEUL
 
-static unsigned hd, drive, fix, verbose, autom;
+static unsigned hd, drive, fix, verbose, autom, keep_open, to_fat;
 static unsigned errors, warned, broken, left;
 static unsigned long n, root, bmpdir, badlist, dbs, dbe, dbbmp, ndn, nb;
 static unsigned useds[NBMSEG], nbm, dstk;
@@ -921,7 +923,7 @@ static int do_check(void)
     unsigned long cp, cd, l;
     unsigned i, o;
 
-    if (open_vol(fix ? DRV_OPEN_LOCK : DRV_OPEN_READ))
+    if (open_vol(fix || keep_open ? DRV_OPEN_LOCK : DRV_OPEN_READ))
         return 3;
     if (rd_secs(16, sb, 1) || rd32(sb) != SB_MAGIC || rd_secs(17, sp, 1) || rd32(sp) != SP_MAGIC) {
         puts("Kein HPFS-Datentr\x84ger (Super- oder Spareblock fehlt).\n");
@@ -1006,6 +1008,13 @@ static int do_check(void)
     }
     walk_all();
     check_bitmaps();
+    if (keep_open) {                    /* /TO16, /TO32: weiter offen    */
+        if (errors || broken) {
+            DosClose(hd);
+            return 3;
+        }
+        return 0;
+    }
     if (broken)
         puts("Schwere Fehler: die Bitmaps wurden nicht ver\x84ndert.\n");
     if (fix && !broken && !left) {      /* sauber: Kennung, Datum        */
@@ -1026,11 +1035,13 @@ static int do_check(void)
 }
 
 #include "uhpfs_fmt.c"
+#include "uhpfs_conv.c"
+#include "uhpfs_tofat.c"
 
 void main(void)
 {
     char *a = args;
-    int fmt = 0, quick = 0;
+    int fmt = 0, quick = 0, conv = 0;
 
     drive = DosQCurDisk();
     DosGetArgs(args);
@@ -1043,6 +1054,12 @@ void main(void)
             drive = (unsigned)(up(a[0]) - 'A');
         else if (a[0] == '/' && up(a[1]) == 'F' && up(a[2]) == 'O')
             fmt = 1;
+        else if (a[0] == '/' && up(a[1]) == 'C' && up(a[2]) == 'O')
+            conv = 1;
+        else if (a[0] == '/' && up(a[1]) == 'T' && up(a[2]) == 'O')
+            to_fat = a[3] == '1' ? 16 : 32;
+        else if (a[0] == '/' && up(a[1]) == 'N' && up(a[2]) == 'O' && up(a[3]) == 'E')
+            noea = 1;
         else if (a[0] == '/' && up(a[1]) == 'Q')
             quick = 1;
         else if (a[0] == '/' && up(a[1]) == 'V' && a[2] == ':') {
@@ -1061,5 +1078,9 @@ void main(void)
     }
     if (fmt)
         DosExit(do_format(quick));
+    if (conv)
+        DosExit(do_convert());
+    if (to_fat)
+        DosExit(do_tofat(to_fat));
     DosExit(do_check());
 }

@@ -17,6 +17,7 @@
  */
 
 static struct fapi_fsinfo ffi;
+static unsigned char hp_newtype = 0x07; /* hp_ptype: neuer Typ          */
 
 /* Grossschreibung 80h-FFh fuer Codepage 437 (wie mkhpfs.py) */
 static const unsigned char up437_pairs[] = {
@@ -105,7 +106,7 @@ static unsigned mk_ent(unsigned char *e, int first)
     return ln;
 }
 
-/* Partitionstyp auf 07h setzen (Eintrag mit Anfang start auf der Platte,
+/* Partitionstyp auf hp_newtype (07h) setzen (Eintrag mit Anfang start auf der Platte,
    deren Sektor start unseren Bootsektor traegt) -> 1 gesetzt, 0 nicht da */
 static int hp_patch(unsigned h, unsigned long at, unsigned long base, unsigned cnt,
                     unsigned long start)
@@ -124,9 +125,9 @@ static int hp_patch(unsigned h, unsigned long at, unsigned long base, unsigned c
             ;
         if (k < 62)
             continue;
-        if (t[4] == 0x07)
+        if (t[4] == hp_newtype)
             return 1;
-        t[4] = 0x07;
+        t[4] = hp_newtype;
         pos = at;
         return DosSeek(h, &pos) || DosWrite(h, bb, 512) != 512 ? -1 : 1;
     }

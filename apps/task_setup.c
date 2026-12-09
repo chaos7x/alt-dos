@@ -28,6 +28,7 @@
 #define A_HI    0x1E                    /* gelb auf blau                */
 #define A_BAR   0x70                    /* Statuszeile                  */
 #define K_F3    0x3D00
+#define K_F4    0x3E00
 #define K_F5    0x3F00
 
 static char args[FAPI_ARGLEN], path[FAPI_PATHLEN], to[FAPI_PATHLEN], cs[FAPI_PATHLEN];
@@ -41,6 +42,7 @@ static unsigned rows = 25, src = 0xFFFF, dst, update, start_mode;
 static unsigned long kbs[NDISK], kb_all, done_b, total_b;
 static unsigned ndisk;                  /* Disketten laut SETUP.ID       */
 static int quit_rc = 3;
+static int want_hpfs;                   /* F4: danach in HPFS umwandeln  */
 
 /* ---- Bildschirm ---- */
 static void fill(int r, unsigned char a)
@@ -455,6 +457,8 @@ static int probed(const char *name)     /* Kandidat der Erkennung?      */
 
 static int rem_on(const char *name)     /* REM-Zeile freischalten?      */
 {
+    if (same(name, "HPFS.IFS"))
+        return want_hpfs;
     if (!probed(name))
         return 0;
     if (same(name, "TCPIP.SYS"))
@@ -504,8 +508,8 @@ static int write_cfg(const char *name, const char *neu, int cfg, int again)
         while (p < (char *)buf + i && *p == ' ')
             p++;
         k = 0;
-        if (cfg && (pre(p, "REM DEVICE=") || pre(p, "REM BASEDEV="))) {
-            char *q = p + (pre(p, "REM BASEDEV=") ? 12 : 11);
+        if (cfg && (pre(p, "REM DEVICE=") || pre(p, "REM BASEDEV=") || pre(p, "REM IFS="))) {
+            char *q = p + (pre(p, "REM BASEDEV=") ? 12 : pre(p, "REM IFS=") ? 8 : 11);
             while (*q == ' ')
                 q++;
             for (j = 0; j < sizeof(nm) - 1 && (unsigned char)q[j] > ' '; j++)
@@ -710,7 +714,9 @@ void main(void)
             ;
         leave();
     }
-    screen("EINGABE=Einrichten  F3=Setup beenden");
+    k = same(fi.fsname, "FAT") || same(fi.fsname, "FAT32");    /* HPFS waehlbar */
+    screen(k ? "EINGABE=Einrichten  F4=Dateisystem wechseln  F3=Setup beenden"
+             : "EINGABE=Einrichten  F3=Setup beenden");
     at(5, 4, "Setup ist bereit:");
     mk(path, dst, "");
     path[2] = 0;
@@ -728,7 +734,25 @@ void main(void)
     at(11, 4, "In CONFIG.SYS stehen nur die Treiber aktiv, die ein Ger\x84t gefunden");
     at(12, 4, "haben; die \x81" "brigen als REM-Zeile. Dazu erkannt:");
     at(13, 6, hw_list[0] ? hw_list : "(keine Netzkarte, keine VirtIO-Platte)");
-    wait_enter();
+    /* Dateisystem: FAT bleibt oder danach HPFS (CONVERT, wie OS/2) */
+    if (k) {
+        at(15, 4, "Dateisystem:");
+        at(17, 4, "HPFS (wie OS/2): lange Namen, schneller bei gro\xE1" "en Verzeichnissen.");
+        at(18, 4, "Setup richtet AT-DOS auf FAT ein und wandelt danach um (CONVERT);");
+        at(19, 4, "zur\x81" "ck geht es mit CONVERT /FS:FAT16 oder /FS:FAT32.");
+        for (;;) {
+            VioWrtStrAtt(15, 17, want_hpfs ? "HPFS (wird umgewandelt)" : "FAT (bleibt)           ",
+                         A_HI);
+            k = key();
+            if (k == 13)
+                break;
+            if (k == K_F3)
+                leave();
+            if (k == K_F4)
+                want_hpfs = !want_hpfs;
+        }
+    } else
+        wait_enter();
 
     quit_rc = 1;
     screen("");
@@ -758,6 +782,31 @@ void main(void)
         copy_disk(k);
     }
     late_detect();
+    if (want_hpfs) {                    /* CONVERT vom Ziel aus: Werkzeuge */
+        static char cv[FAPI_ARGLEN];    /* und CONFIG.SYS des Ziels     */
+        screen("");
+        at(5, 4, "Setup wandelt das Ziellaufwerk in HPFS um ...");
+        scopy(cv, "COMSPEC=", sizeof(cv));
+        mk(path, dst, "CMD.EXE");
+        scat(cv, path, sizeof(cv));
+        DosSetEnv(cv);
+        mk(cv, dst, "DOS\\CONVERT.EXE ");
+        path[0] = (char)('A' + dst);
+        path[1] = ':';
+        path[2] = 0;
+        scat(cv, path, sizeof(cv));
+        scat(cv, " /FS:HPFS /AUTO", sizeof(cv));
+        VioSetMode(0);
+        DosExecPgm(cv, EXEC_SYNC);
+        VioSetMode(1);
+        k = DosQChildRC();
+        scopy(cv, "COMSPEC=", sizeof(cv));
+        scat(cv, cs, sizeof(cv));
+        if (cs[1] == ':')
+            DosSetEnv(cv);
+        if (k)
+            msg("Die Umwandlung in HPFS ist fehlgeschlagen - AT-DOS bleibt auf FAT.");
+    }
 
     quit_rc = 0;
     screen("EINGABE=Neu starten  F3=Zur Eingabeaufforderung");
