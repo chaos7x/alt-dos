@@ -63,6 +63,19 @@ jobs:
             --title "Aktueller Stand, Build ${GITHUB_RUN_NUMBER} (${GITHUB_SHA::7})" \
             --notes "Weiterarbeit nach AT-DOS 6.5 (Zweig main, auf dem Weg zu 6.6), automatisch gebaut aus ${GITHUB_SHA::7} (Build ${GITHUB_RUN_NUMBER}, VER zeigt sie). Das fertige 6.5 im Release v6.5, 6.4 in v6.4, 6.3 in v6.3, 6.2 in v6.2, 6.1 in v6.1, 6.0 in v6.0. Braucht einen 386 (AT-DOS 5.0 für den 286: Release v5.0). atdos-fd.img: Setup-Diskette 1 (startfähig, Notfalldiskette, SETUP richtet AT-DOS auf der Festplatte ein), atdos-fd2.img: Setup-Diskette 2 (DOS-Box, Packprogramme, Zeichensätze, Demos), atdos-fd3.img: Setup-Diskette 3 (COMMAND.COM 4.0 für die DOS-Box). atdos-hd.zip: startfähige IDE-Platte (130/16/63, im BIOS als Typ User eintragen)."
 
+      - name: Release "v6.5.1" veroeffentlichen (Zweig 6.5.1)
+        if: github.ref == 'refs/heads/6.5.1' && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd build && zip -q atdos-hd.zip atdos-hd.img)
+          BNO=$(sed -n 's/^#define ATDOS_BUILD "\(.*\)"/\1/p' build/version.h)
+          gh release delete v6.5.1 --yes --cleanup-tag 2>/dev/null || true
+          gh release create v6.5.1 build/atdos-fd.img build/atdos-fd2.img build/atdos-fd3.img build/atdos-hd.zip \
+            --target "$GITHUB_SHA" --latest \
+            --title "AT-DOS 6.5.1, Build $BNO" \
+            --notes "AT-DOS 6.5.1 (Zweig 6.5.1) = 6.5 mit Korrektur: ISA-PnP fuehrte mit jeder PnP-Karte beim Kaltstart zur Kernel-Panik (seit 6.3). Sonst wie 6.5 (mit der Oberflaeche) fuer den 386 und neuer = 6.4 plus: IPC wie OS/2 1.x (DosLoadModule, Semaphoren, gemeinsame Segmente, Named Pipes, Threads, Warteschlangen, Prioritaeten, Zeitgeber), bis 96 Tasks (TASKS= in der CONFIG.SYS), weniger Kernelsperre, MEM /C /P /F; Oberflaeche GUI.EXE (Befehl GUI, Setup-Diskette 3 bzw. Platte) mit eigenen Programmen als FX-Prozesse: Programme (Shell), Dateien, Notizen, Uhr, Rechner, Systeminfo; dazu Win16-Programme (Programme aus Windows 3.1 wie Notepad, Write, Programm-Manager, Datei-Manager, Systemsteuerung; Ton ueber MMSYSTEM, TrueType-Schriften, COREFONT laedt die Core Fonts). atdos-fd.img/atdos-fd2.img/atdos-fd3.img: Setup-Disketten 1 bis 3. atdos-hd.zip: startfaehige IDE-Platte (130/16/63, im BIOS als Typ User eintragen)."
+
       - name: Release "v6.5" veroeffentlichen (Zweig 6.5)
         if: github.ref == 'refs/heads/6.5' && github.event_name != 'pull_request'
         env:
@@ -73,7 +86,7 @@ jobs:
           gh release delete test-6.5 --yes --cleanup-tag 2>/dev/null || true
           gh release delete v6.5 --yes --cleanup-tag 2>/dev/null || true
           gh release create v6.5 build/atdos-fd.img build/atdos-fd2.img build/atdos-fd3.img build/atdos-hd.zip \
-            --target "$GITHUB_SHA" --latest \
+            --target "$GITHUB_SHA" --latest=false \
             --title "AT-DOS 6.5, Build $BNO" \
             --notes "AT-DOS 6.5 (Zweig 6.5, mit der Oberflaeche) fuer den 386 und neuer = 6.4 plus: IPC wie OS/2 1.x (DosLoadModule, Semaphoren, gemeinsame Segmente, Named Pipes, Threads, Warteschlangen, Prioritaeten, Zeitgeber), bis 96 Tasks (TASKS= in der CONFIG.SYS), weniger Kernelsperre, MEM /C /P /F; Oberflaeche GUI.EXE (Befehl GUI, Setup-Diskette 3 bzw. Platte) mit eigenen Programmen als FX-Prozesse: Programme (Shell), Dateien, Notizen, Uhr, Rechner, Systeminfo; dazu Win16-Programme (Programme aus Windows 3.1 wie Notepad, Write, Programm-Manager, Datei-Manager, Systemsteuerung; Ton ueber MMSYSTEM, TrueType-Schriften, COREFONT laedt die Core Fonts). atdos-fd.img/atdos-fd2.img/atdos-fd3.img: Setup-Disketten 1 bis 3. atdos-hd.zip: startfaehige IDE-Platte (130/16/63, im BIOS als Typ User eintragen)."
 

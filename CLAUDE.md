@@ -33,6 +33,15 @@ seitdem mit `--latest=false`. Fehlerbehebungen für 6.5 auf `6.5` und
 `main` (bei Bedarf 6.5.1). Auf `main` als Nächstes der Umbau der
 Zeichenschicht für 6.6.
 
+AT-DOS 6.5.1 (Entscheidung des Nutzers, 09.12.2026): Zweig `6.5.1` = 6.5
+plus Korrektur von `kernel/pnp.c` – ein `switch` im Startcode wurde eine
+Sprungtabelle, deren Offsets Watcom relativ zu ITEXT statt zur Gruppe
+CGROUPI setzt (PTEXT liegt seit 6.3 davor); jede ISA-PnP-Karte führte
+beim Kaltstart zur Kernel-Panik. Jetzt if-Kette, build.sh bricht bei
+Sprungtabellen in ITEXT ab. Titel/VER/Bootsektoren „6.5.1“ (Titelzeile
+zwei Zeichen weiter), `FAPI_VERSION` bleibt 0632h. Ein Push auf
+`6.5.1` baut `v6.5.1` (neueste), `v6.5` seitdem `--latest=false`.
+
 AT-DOS 6.5 zur Prüfung (Entscheidung des Nutzers, 01.12.2026: „Mach erst
 einmal die 6.5 zum Test fertig“): Titel/VER „AT-DOS 6.5“, `FAPI_VERSION`
 0632h (VER zeigt „6.50“), Bootsektoren „6.5“. Ein Push auf `6.5` baut per

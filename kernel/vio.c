@@ -221,14 +221,14 @@ static void title_bar(void)
 {
     static char n[] = "Sitzung ??";
     vfill(0, TITLE_ATTR);
-    vputs(0, 1, "AT-DOS 6.5", TITLE_ATTR);
+    vputs(0, 1, "AT-DOS 6.5.1", TITLE_ATTR);
     if (fg >= 0) {
         unsigned v = fg + 1;            /* bis 32 Sitzungen (6.5)        */
         n[8] = (char)(v >= 10 ? '0' + v / 10 : '0' + v);
         n[9] = (char)(v >= 10 ? '0' + v % 10 : 0);
-        vputs(0, 12, "\xB3", TITLE_ATTR);
-        vputs(0, 14, n, TITLE_ATTR);
-        vputs(0, 24 + (v >= 10), ses[fg].title, TITLE_ATTR);
+        vputs(0, 14, "\xB3", TITLE_ATTR);  /* 6.5.1: zwei Zeichen weiter */
+        vputs(0, 16, n, TITLE_ATTR);
+        vputs(0, 26 + (v >= 10), ses[fg].title, TITLE_ATTR);
     }
 }
 
