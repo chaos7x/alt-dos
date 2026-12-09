@@ -2881,7 +2881,7 @@ void API ScreenToClient(HWND h, POINT FAR *p)
 void API InvalidateRect(HWND h, const RECT FAR *r, BOOL erase)
 {
     struct wnd FAR *w = wptr(h);
-    RECT q;
+    RECT q, s;
     short i;
     if (!w) {                                   /* alle                 */
         for (i = 0; i < NWND; i++)
@@ -2894,10 +2894,33 @@ void API InvalidateRect(HWND h, const RECT FAR *r, BOOL erase)
         invalidate(w, &q, erase);
     } else
         invalidate(w, 0, erase);
-    for (i = 0; i < NWND; i++)                  /* Kinder im Bereich    */
+    /* Kinder im Bereich wie Windows (Eltern ohne WS_CLIPCHILDREN): nur
+       die, die das Rechteck schneiden, und nur der geschnittene Teil;
+       Rahmen nur, wenn das Rechteck ueber den Client hinausreicht.
+       Vorher wurden bei jedem Rechteck alle Kinder ganz neu gezeichnet -
+       die Statuszeile des Task-Managers zeichnete so jede Sekunde Liste,
+       Bildlaufleiste und Knoepfe neu (27 % CPU auf dem 386DX) */
+    if (r) {
+        s.left = r->left + w->cr.left; s.right = r->right + w->cr.left;
+        s.top = r->top + w->cr.top; s.bottom = r->bottom + w->cr.top;
+    }
+    for (i = 0; i < NWND; i++)
         if (ww[i].used && (ww[i].style & WS_CHILD) && ww[i].parent == h) {
-            ww[i].need_ncpaint = 1, ww[i].ncsub = 0, pend_any = 1;
-            invalidate(&ww[i], 0, 1);
+            struct wnd FAR *c = &ww[i];
+            if (!r) {
+                c->need_ncpaint = 1, c->ncsub = 0, pend_any = 1;
+                invalidate(c, 0, 1);
+                continue;
+            }
+            if (s.left >= c->wr.right || s.right <= c->wr.left ||
+                s.top >= c->wr.bottom || s.bottom <= c->wr.top)
+                continue;                       /* nicht im Bereich     */
+            if (s.left < c->cr.left || s.right > c->cr.right ||
+                s.top < c->cr.top || s.bottom > c->cr.bottom)
+                c->need_ncpaint = 1, c->ncsub = 0, pend_any = 1;
+            q.left = s.left - c->cr.left; q.right = s.right - c->cr.left;
+            q.top = s.top - c->cr.top; q.bottom = s.bottom - c->cr.top;
+            invalidate(c, &q, 1);
         }
 }
 /* ValidateRect: nur den angegebenen Teil fuer gueltig erklaeren. Der

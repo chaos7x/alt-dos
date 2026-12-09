@@ -2793,6 +2793,17 @@ Dateizugriffe über INT 21h gibt es kaum. Nächste Idee: Leerlauf-Check
 gegen Windows 3.1 in 86Box vergleichen (gleiche Folge von Aufrufen,
 Unterschiede in Rückgaben).
 
+## InvalidateRect und Kindfenster wie Windows (09.12.2026, 6.6)
+
+`InvalidateRect(Eltern, Rechteck)` machte bisher alle Kinder ganz
+ungültig (samt Rahmen), egal wo das Rechteck lag. Jetzt wie Windows für
+Eltern ohne WS_CLIPCHILDREN: nur Kinder, die das Rechteck schneiden, nur
+der geschnittene Teil; den Rahmen nur, wenn das Rechteck über ihren
+Client hinausreicht. Ohne Rechteck (NULL) bleibt es bei allem. Anlass:
+die Leerlauflast mit offenem Task-Manager (`docs/GUI-NATIV.md`,
+„Leerlauflast mit offenem Task-Manager“). QEMU: W16TEST 115 OK, Excel 5
+bis zum leeren Arbeitsblatt; 86Box asus386: TASKMGR, PROGMAN.
+
 ## Verlauf aus CLAUDE.md
 
 Aus CLAUDE.md hierher verschoben (08.12.2026, Wunsch des Nutzers: CLAUDE.md
