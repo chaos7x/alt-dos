@@ -21,6 +21,10 @@ long __cdecl call16a(void FAR *fn, WORD ds, WORD nw, WORD *w);
 void user_sent(int t);
 short API DialogBoxIndirectParam(WORD hinst, WORD tpl, HWND owner, DWORD proc, DWORD param);
 LONG API SendMessage(HWND h, WORD m, WORD wp, DWORD lp);
+DWORD API GetTickCount(void);
+BOOL API PostMessage(HWND h, WORD m, WORD wp, DWORD lp);
+void API TerminateApp(WORD h, WORD fl);
+int  user_task_hung(int t);
 
 #define PX_STK   12288u                 /* Stapel eines Vertreters       */
 #define NMB      8                      /* Briefkasten                   */
@@ -28,6 +32,10 @@ LONG API SendMessage(HWND h, WORD m, WORD wp, DWORD lp);
 struct px {
     BYTE  used, pw;                     /* pw: wartet in px_wait          */
     WORD  hq;                           /* Schlange des Kunden            */
+    WORD  pid;                          /* Prozess des Kunden (Task-Manager) */
+    BYTE  incall;                       /* Kunde steckt in einem Aufruf   */
+    BYTE  inproc;                       /* wartet auf eine Fernprozedur   */
+    DWORD act;                          /* letzter Aufruf des Kunden (ms) */
     WORD  ssel, csel;                   /* gemeinsames Segment            */
     WORD  stk;                          /* Stapel                         */
     WORD  ssp;                          /* freier Rahmen im Server-Teil   */
@@ -43,6 +51,7 @@ static struct fapi_queue sq, wq;
 static WORD cw[32];
 static char qn[34];
 static WORD alive_cnt;
+static WORD px_cpid;                    /* Schreiber des GQ_CONNECT       */
 static WORD grace_end, grace_on;        /* gestartetes FX-Programm: warten */
 BYTE fx_wait;                           /* WinExec wartet (user.c ShowWindow) */
 BYTE fx_show;                           /* WinExec: Anzeige + 1 (wie nCmdShow) */
@@ -82,10 +91,12 @@ int px_waiting(int t)
 {
     return px_sel && PX(t)->used && PX(t)->pw;
 }
+static int px_hung(struct px FAR *p);
 int px_ready(int t)
 {
     struct px FAR *p = PX(t);
-    return p->mh != p->mt || wt[t].sent == 1;
+    return p->mh != p->mt || wt[t].sent == 1 ||
+           (p->inproc && px_hung(p));   /* Frist um: px_wait gibt auf */
 }
 
 /* task_reap: Vertreter weg */
@@ -130,8 +141,12 @@ static long px_exec(struct px FAR *p, WORD off, WORD end)
 static void px_call(int t, WORD off)
 {
     struct px FAR *p = PX(t);
+    p->act = GetTickCount();
+    p->incall++;
     if (off >= GN_CSTACK && off < GN_SAREA)
         FR(p, off)->res = px_exec(p, off, GN_SAREA);
+    p->incall--;
+    p->act = GetTickCount();
     px_send(t, GQ_REPLY, off);
 }
 
@@ -139,6 +154,7 @@ static void px_batch(int t, WORD a, WORD e)
 {
     struct px FAR *p = PX(t);
     WORD o = a, s;
+    p->act = GetTickCount();
     if (a >= GN_BATCH && e <= GN_BATCHEND)
         while (o + GN_FRHDR <= e) {
             s = FR(p, o)->size;
@@ -147,18 +163,22 @@ static void px_batch(int t, WORD a, WORD e)
             px_exec(p, o, o + s);
             o += s;
         }
+    p->act = GetTickCount();
     px_send(t, GQ_REPLY, a);
 }
 
 /* Auf den Kunden warten: bis die Fernprozedur im Rahmen fo fertig ist
-   (FFFFh: immer). Neue Aufrufe des Kunden werden dabei ausgefuehrt. */
-static void px_wait(int t, WORD fo)
+   (FFFFh: immer). Neue Aufrufe des Kunden werden dabei ausgefuehrt.
+   -> 0 fertig, 1 aufgegeben (Kunde 5 s still: haengt) */
+static int px_wait(int t, WORD fo)
 {
     struct px FAR *p = PX(t);
     WORD c, lo, hi, old;
     for (;;) {
         if (fo != 0xFFFF && FR(p, fo)->done)
-            return;
+            return 0;
+        if (fo != 0xFFFF && px_hung(p))
+            return 1;
         if (p->mh != p->mt) {
             c = p->mb[p->mt][0]; lo = p->mb[p->mt][1]; hi = p->mb[p->mt][2];
             p->mt = (BYTE)((p->mt + 1) % NMB);
@@ -192,6 +212,16 @@ static void __far px_entry(void)
 }
 
 /* ---- Fernprozeduren (Fenster-/Dialogprozeduren des Kunden) ------------- */
+static int px_hung(struct px FAR *p)
+{
+    return GetTickCount() - p->act > 5000UL;
+}
+/* Task-Manager: Kunde haengt (steckt in keinem Aufruf, 5 s still) */
+int px_unresp(int t)
+{
+    return px_is(t) && !PX(t)->incall && px_hung(PX(t));
+}
+
 /* lParam-Daten je Nachricht: Laenge, dazu Bit 14 = zurueckkopieren,
    Bit 15 = nur hinaus (nichts hinkopieren) */
 #define LP_BACK  0x4000u
@@ -241,6 +271,12 @@ static long px_proc(WORD o, WORD nw, WORD *w)
         glogn("GN: Fernprozedur nicht erreichbar ", o);
         return 0;
     }
+    /* haengt der Kunde (steckt in keinem Aufruf, seit 5 s nichts von ihm),
+       holt er die Fernprozedur nie ab - nicht warten, sonst haengt der
+       Absender mit (Task-Manager beim Aktivieren); wie SendMessage unter
+       NT an ein haengendes Programm mit Zeitgrenze */
+    if (!p->incall && px_hung(p))
+        return 0;
     off = p->ssp;
     if (off + GN_FRHDR + 16 + 64 > GN_SEGSIZE)
         return 0;
@@ -283,11 +319,21 @@ static long px_proc(WORD o, WORD nw, WORD *w)
     }
     f->size = (d + n - off + 1) & ~1u;
     p->ssp = off + f->size;
+    /* Frist ab jetzt: ein Kunde, der lange in GetMessage wartete, ist
+       nicht haengend (86Box 386: Zeichnen brach sonst sofort ab) */
+    p->act = GetTickCount();
     if (!px_send(t, GQ_PROC, off)) {
         p->ssp = off;
         return 0;
     }
-    px_wait(t, off);
+    p->inproc++;
+    i = px_wait(t, off);
+    p->inproc--;
+    if (i) {              /* aufgegeben: Rahmen bleibt belegt -
+                                           eine spaete Antwort trifft ihn */
+        glogn("GN: Kunde antwortet nicht, Vertreter ", t);
+        return 0;
+    }
     r = f->res;
     if (n && dir)
         fmemcpy((void FAR *)lp, MKFP(p->ssel, d), n);
@@ -364,12 +410,15 @@ static void px_connect(WORD sel)
     fmemset((void FAR *)p, 0, sizeof(*p));
     p->used = 1;
     p->hq = sq.hq;
+    p->pid = px_cpid;
+    p->act = GetTickCount();
     p->ssel = sel;
     p->csel = h->csel;
     p->stk = stk;
     p->ssp = GN_SAREA;
     fmemset((void FAR *)&wt[t], 0, sizeof(wt[t]));
     wt[t].used = 1;
+    wt[t].poll = GetTickCount();
     fstrncpy(wt[t].name, h->name, 9);
     wt[t].hinst = inst;
     wt[t].show0 = fx_pshow;                     /* erstes Hauptfenster  */
@@ -416,6 +465,7 @@ static void srv_route(void)
     c = sq.request & 0xFF;
     t = sq.request >> 8;
     if (c == GQ_CONNECT) {
+        px_cpid = sq.pid;               /* sq wird in px_connect neu belegt */
         px_connect((WORD)(sq.data >> 16));
         return;
     }
@@ -510,6 +560,57 @@ WORD API GnGetText(HWND h, WORD off, LPSTR buf, WORD n)
     fmemcpy(buf, MKFP(s, off), k);
     seg_del(s);
     return k;
+}
+
+/* ---- Task-Manager (TASKMGR.EXE, 09.12.2026) ------------------------- */
+/* Task i der Oberflaeche -> 1 und *g, 0 hinter dem letzten Platz */
+WORD API GnTaskInfo(WORD i, struct gtask FAR *g)
+{
+    short k;
+    if (i >= NWT)
+        return 0;
+    fmemset(g, 0, sizeof(*g));
+    if (!wt[i].used || wt[i].state == WT_DEAD)
+        return 1;
+    g->used = 1;
+    g->kind = px_is(i) ? GT_FX : GT_WIN16;
+    g->pid = px_is(i) ? PX(i)->pid : 0xFFFF;
+    g->hung = (BYTE)user_task_hung(i);
+    fstrncpy(g->name, wt[i].name, 9);
+    for (k = 0; k < NWND; k++) {        /* erstes sichtbares Hauptfenster */
+        struct wnd FAR *w = &ww[k];
+        if (w->used && w->visible && w->task == (int)i &&
+            !(w->style & 0x40000000UL) && !w->owner) {     /* WS_CHILD */
+            g->main = HW(k);
+            fstrncpy(g->title, w_text(w), sizeof(g->title));
+            break;
+        }
+    }
+    return 1;
+}
+
+/* Task i beenden: hart = 0 schliesst das Hauptfenster (WM_CLOSE),
+   sonst sofort (Win16: wie TerminateApp; FX-Programme beendet der
+   Task-Manager selbst ueber DosProc, der Vertreter faellt dann weg) */
+WORD API GnEndTask(WORD i, WORD hart)
+{
+    struct gtask g;
+    if (!GnTaskInfo(i, (struct gtask FAR *)&g) || !g.used)
+        return 0;
+    if (!hart) {
+        if (!g.main)
+            return 0;
+        PostMessage(g.main, 0x0010, 0, 0);      /* WM_CLOSE */
+        return 1;
+    }
+    if (g.kind == GT_FX) {
+        struct fapi_proc pr;
+        DosProc(PROC_KILL, g.pid, &pr);
+        px_kill(i);
+        return 1;
+    }
+    TerminateApp(i + 1, 0);
+    return 1;
 }
 
 /* ---- FX-Programme starten --------------------------------------------- */

@@ -398,6 +398,72 @@ zurück, BGTEST schaltet ins Vollbild, EXIT schließt, „DOS-Box“ aus
 PROGMAN) und 86Box 386DX/40 mit 16 MB und Cirrus GD5434 (COMMAND.COM im
 Fenster, Tippen, Vollbild und zurück, EXIT).
 
+## Task-Manager (TASKMGR.EXE, 6.6, 09.12.2026)
+
+Wunsch des Nutzers: ein grafischer Task-Manager, wenn die Oberfläche
+läuft (Vorbild Windows NT/XP). Eigener Entwurf, FX-Prozess
+(`apps/task_taskmgr.c`, `GUIAPPS`, Diskette 4/Platte `\DOS`).
+
+- **Anwendungen**: Tasks der Oberfläche mit sichtbarem Hauptfenster
+  über `GuiTaskInfo` (neu, `GnTaskInfo` in gsrv.c, `struct gtask` in
+  `include/guiproto.h`: Art Win16/FX, PID des Kunden, Hauptfenster,
+  Titel direkt aus der Fensterliste – kein WM_GETTEXT an ein hängendes
+  Programm). „Task beenden“ schickt WM_CLOSE; hängt das Programm, fragt
+  er und beendet sofort (`GnEndTask` hart: FX über DosProc PROC_KILL,
+  Win16 wie TerminateApp). „Wechseln zu“ holt das Fenster nach vorn und
+  verkleinert den Task-Manager (er liegt immer oben, WS_EX_TOPMOST).
+- **Prozesse**: DosProc(PROC_INFO3) je Platz, Threads zählen zum
+  Prozess; CPU-Anteil aus der Rechenzeit zwischen zwei Messungen,
+  Speicher Code + Daten + DosAllocSeg; Priorität über FAPI_PRTY (rechte
+  Maustaste: Leerlauf/Normal/Echtzeit); „Prozess beenden“ mit Rückfrage
+  samt allem, was er gestartet hat (wie TASKMAN), geschützte Prozesse
+  (PROC_PROT) nicht.
+- **Leistung**: CPU-Auslastung (Summe der Rechenzeit) und Speicher-
+  auslastung als Säule und Verlauf (64 Punkte), darunter Speicher,
+  Auslagerung, Prozesse, Threads, DOS-Boxen, Laufzeit.
+- Statuszeile, Ansicht: Aktualisieren (F5), 0,5/1/4 s, angehalten;
+  Strg+Tab wechselt die Karte; Alt+B/W/N für die Knöpfe (das Fenster ist
+  kein Dialog), Entf beendet, Eingabe wechselt.
+
+**Keine Rückmeldung** wie IsHungAppWindow: es liegt etwas für die Task
+an, und sie hat 5 s keine Nachrichten abgefragt (`wt[].poll`,
+`user_task_hung`); bei FX-Programmen zusätzlich: der Kunde steckt in
+keinem Aufruf der GUI und hat sich 5 s nicht gemeldet (`px.act`,
+`px.incall`, `px_unresp`). Gesendete Nachrichten an so ein Programm
+warten nicht mehr ewig (sonst hing jeder Absender mit, z. B. der
+Task-Manager beim Aktivieren seines Fensters): `px_proc` gibt bei einem
+hängenden Kunden gleich 0 zurück, ein wartender Fernaufruf gibt nach 5 s
+auf (`px_wait` -> 1, der Rahmen bleibt belegt, damit eine späte Antwort
+nichts überschreibt; `px_ready` weckt den Vertreter dafür) – wie
+SendMessage unter NT an ein hängendes Programm. Die Frist eines Fernaufrufs
+läuft ab dem Absenden (`px.act` neu gesetzt): ein Kunde, der lange in
+GetMessage wartete, ist nicht hängend – sonst brach in 86Box (386) das
+Zeichnen der Karte „Leistung“ mittendrin ab, und das Fenster blieb grau.
+
+**Strg+Umschalt+Esc**: der Kernel (`vio_tm_key` in vio.c, KTEXT4 – das
+erste Codesegment hat nur noch gut 100 Byte frei) reicht die Taste als
+`KEY_TASKMGR` (01FFh) an GUI.EXE weiter, wenn sie in der Vordergrund-
+Sitzung läuft; die GUI holt TASKMGR nach vorn oder startet ihn
+(`taskmgr_key` in user.c). Liegt die Taste nach 3 s noch ungelesen vorn
+im Tastenring (die GUI hängt – etwa ein Win16-Programm in einer
+Endlosschleife, das den ganzen Prozess anhält) oder drückt man zweimal,
+startet der Kernel wie bisher den Text-Task-Manager TASKMAN.
+
+Grenze: hängt ein **Win16**-Programm, steht die ganze Oberfläche (ein
+Prozess, kooperativ wie Windows 3.x) – dann hilft nur TASKMAN (GUI.EXE
+beenden). Mit „Win16 als eigener Prozess“ (vorgemerkt für 6.6) fällt
+das weg.
+
+Geprüft in QEMU: Strg+Umschalt+Esc aus PROGMAN öffnet ihn, zweites
+Drücken holt dasselbe Fenster; alle drei Karten; Testprogramm, das nach
+einem Tastendruck nicht mehr antwortet: „Keine Rückmeldung“ nach 5 s,
+Task beenden mit Rückfrage beendet es, die Oberfläche läuft weiter;
+GUI, die die Taste nicht liest (Testbau): nach 3 s TASKMAN; W16TEST 96
+OK. 86Box asus386 (386DX, 16 MB): Strg+Umschalt+Esc öffnet ihn, zweites
+Drücken holt ihn nach vorn, alle drei Karten vollständig (vor der
+Fristkorrektur blieb „Leistung“ halb gezeichnet bzw. grau); die GUI
+selbst braucht im Leerlauf mit offenem Task-Manager rund 27 % CPU.
+
 ## Systemsteuerung (CONTROL.EXE, 6.6, 03.12.2026)
 
 Wunsch des Nutzers: eine eigene Systemsteuerung (die von Windows 3.1 darf

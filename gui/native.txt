@@ -161,3 +161,6 @@ ChangeDisplay
 # Registry fuer eigene Programme (04.12.2026)
 RegSetDword
 RegGetDword
+# Task-Manager TASKMGR.EXE (09.12.2026)
+GnTaskInfo
+GnEndTask

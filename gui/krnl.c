@@ -15,6 +15,7 @@
  * (FAPI_SEGCTL SEG_INTHND); dos_int uebersetzt in FAPI-Aufrufe.
  */
 #include "gui.h"
+DWORD API GetTickCount(void);
 
 struct wtask wt[NWT];
 int  cur_task = -1;
@@ -186,6 +187,7 @@ int task_start(LPCSTR path, LPCSTR args, WORD show)
     }
     fmemset((void FAR *)&wt[t], 0, sizeof(wt[t]));
     wt[t].used = 1;
+    wt[t].poll = GetTickCount();
     wt[t].hmod = m + 1;
     fstrncpy(wt[t].name, w->name, 9);
     ds = w->seg[w->autodata - 1].sel;

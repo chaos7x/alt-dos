@@ -127,6 +127,7 @@ struct wtask {
     BYTE  wait_reply;
     char  name[9];
     BYTE  show0;                /* WinExec-Anzeige + 1 fuers erste Hauptfenster (FX) */
+    DWORD poll;                 /* zuletzt Nachrichten abgefragt (ms) */
 };
 #define WT_RUN  1               /* bereit                             */
 #define WT_DEAD 2

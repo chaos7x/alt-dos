@@ -528,6 +528,8 @@ BOOL  GuiOpenIcon(HWND h);
 
 /* Text eines Fensters ab off holen (grosse EDIT-Felder) -> Byte */
 WORD  GuiGetTextPart(HWND h, WORD off, char *buf, WORD n);
+BOOL  GuiTaskInfo(WORD i, void *g);     /* struct gtask (guiproto.h) */
+BOOL  GuiEndTask(WORD i, BOOL hart);
 /* Oeffnen-/Speichern-Dialog: filter "Texte|*.TXT|Alle|*.*", file Vorgabe
    und Ergebnis (ANSI, voller Pfad) */
 BOOL  GuiFileDialog(HWND owner, BOOL save, const char *title, const char *filter,

@@ -58,4 +58,21 @@ struct gnfr {
 };
 #define GN_FRHDR    12              /* Bytes vor w[]                      */
 
+/* GnTaskInfo (Task-Manager, 09.12.2026): Task i der Oberflaeche */
+struct gtask {
+    unsigned char  used;
+    unsigned char  kind;            /* GT_WIN16 / GT_FX                   */
+    unsigned char  hung;            /* 1 = keine Rueckmeldung (5 s)       */
+    unsigned char  rsv;
+    unsigned short pid;             /* FX: Prozess, Win16: FFFFh          */
+    unsigned short main;            /* Hauptfenster (0 = keins sichtbar)  */
+    char           name[9];
+    unsigned char  rsv2;
+    char           title[48];       /* Titel des Hauptfensters (ANSI) -
+                                       direkt aus der Fensterliste, ohne
+                                       WM_GETTEXT an ein haengendes Programm */
+};                                  /* 64 Byte                            */
+#define GT_WIN16    0
+#define GT_FX       1
+
 #endif

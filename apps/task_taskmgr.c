@@ -1,0 +1,858 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * TASKMGR - grafischer Task-Manager der Oberflaeche (docs/GUI-NATIV.md)
+ *
+ * Eigener Entwurf nach dem Vorbild des Task-Managers von Windows NT:
+ * drei Registerkarten
+ *   Anwendungen  Programme der Oberflaeche mit Hauptfenster, Status
+ *                "Laeuft"/"Keine Rueckmeldung" (GuiTaskInfo), Task
+ *                beenden (erst WM_CLOSE, haengt es: sofort), Wechseln zu,
+ *                Neuer Task
+ *   Prozesse     alle Prozesse des Kernels (DosProc PROC_INFO3) mit PID,
+ *                Art, Sitzung, CPU-Anteil, Speicher, Prioritaet; Prozess
+ *                beenden (mit Rueckfrage), Prioritaet ueber das Kontext-
+ *                menue (rechte Maustaste)
+ *   Leistung     CPU-Auslastung und Speicher mit Verlauf, Zahlen darunter
+ * und unten eine Statuszeile (Prozesse, CPU, Speicher). Strg+Umschalt+Esc
+ * in der Oberflaeche startet ihn; haengt die Oberflaeche, nimmt der Kernel
+ * den Text-Task-Manager TASKMAN. FX-Prozess.
+ */
+#include "fapi.h"
+#include "atgui.h"
+#include "util.h"
+#include "../include/guiproto.h"
+
+#define NP      96                      /* Plaetze im Kernel (NTASK)      */
+#define NA      16                      /* Tasks der Oberflaeche          */
+#define NHIST   64                      /* Verlauf (Punkte)               */
+#define NCOL    7
+#define CW      20                      /* Zeichen je Spalte (erste: 48)  */
+#define RH      16                      /* Zeilenhoehe                    */
+
+#define ID_LIST     100
+#define ID_END      101                 /* Task/Prozess beenden           */
+#define ID_SWITCH   102
+#define ID_NEW      103
+#define ID_EXIT     110
+#define ID_REFRESH  111
+#define ID_SPD0     120                 /* 120..123 Geschwindigkeit       */
+#define ID_INFO     130
+#define ID_PRTY     140                 /* 141..143 Klasse                */
+
+static HWND hmain, hlist, hbtn[3];
+static short tab;                       /* 0 Anwendungen, 1 Prozesse, 2 Leistung */
+static short cw_, ch_;                  /* Client                         */
+static HMENU mspeed;
+static short speed = 1;                 /* 0 hoch, 1 normal, 2 niedrig, 3 angehalten */
+static const WORD spd_ms[] = { 500, 1000, 4000, 0 };
+
+/* ---- Zeilen der Liste ------------------------------------------------- */
+struct row {
+    char  c0[48];                       /* erste Spalte (Fenstertitel)    */
+    char  c[NCOL][CW];                  /* c[0] unbenutzt                 */
+    WORD  key;                          /* PID bzw. Platz der Oberflaeche */
+    BYTE  prot;                         /* nicht beendbar                 */
+};
+static struct row rw[NP], ro[NP];       /* neu, vorher                    */
+static short nrow, norow, sel = -1, top;
+static WORD selkey = 0xFFFF;
+
+/* Spalten je Karte: Ueberschrift, Lage (Punkte), rechtsbuendig */
+struct col { const char *h; short x, w; BYTE right; };
+static const struct col cola[] = {
+    { "Task", 4, 246, 0 }, { "Status", 254, 150, 0 }, { 0, 0, 0, 0 } };
+static const struct col colp[] = {
+    { "Name", 4, 92, 0 }, { "PID", 98, 32, 1 }, { "Art", 140, 48, 0 },
+    { "Sitz.", 190, 40, 1 }, { "CPU", 234, 36, 1 }, { "Speicher", 274, 72, 1 },
+    { "Priorit\xE4t", 352, 70, 0 }, { 0, 0, 0, 0 } };
+
+/* ---- Messwerte -------------------------------------------------------- */
+static struct fapi_proc3 p3;
+static struct fapi_meminfo mi;
+static struct gtask gt[NA];
+static DWORD lcpu[NP];                  /* Rechenzeit beim letzten Mal    */
+static DWORD lage[NP];                  /* Alter (neuer Prozess am Platz?) */
+static DWORD lnow;
+static BYTE  pct[NP];                   /* CPU-Anteil je Platz            */
+static BYTE  cpu_all, mem_pct;
+static BYTE  hcpu[NHIST], hmem[NHIST];
+static short nproc, nthr;
+static DWORD up_ticks;
+
+static void num(char *d, DWORD v)       /* mit Punkten, ohne 32-Bit-Division */
+{
+    static const DWORD p10[] = { 1000000000UL, 100000000UL, 10000000UL, 1000000UL,
+                                 100000UL, 10000UL, 1000UL, 100UL, 10UL, 1UL };
+    short i, any = 0, k = 0;
+    for (i = 0; i < 10; i++) {
+        char c = '0';
+        while (v >= p10[i]) { v -= p10[i]; c++; }
+        if (c != '0' || any || i == 9) {
+            if (any && (10 - i) % 3 == 0)
+                d[k++] = '.';
+            d[k++] = c;
+            any = 1;
+        }
+    }
+    d[k] = 0;
+}
+static void catnum(char *d, DWORD v) { num(d + slen(d), v); }
+
+/* a * 100 / b fuer a <= b, b beliebig (ohne __U4D): schieben, bis b in
+   16 Bit passt */
+static BYTE percent(DWORD a, DWORD b)
+{
+    WORD r;
+    while (b > 600) { a >>= 1; b >>= 1; }
+    if (!b)
+        return 0;
+    if (a > b)
+        a = b;
+    r = (WORD)a * 100u / (WORD)b;
+    return (BYTE)r;
+}
+
+static void sample(void)
+{
+    WORD t;
+    DWORD now = 0, sum = 0, dn;
+    BYTE seen[NP];
+    nproc = nthr = 0;
+    for (t = 0; t < NP; t++) {
+        seen[t] = 0;
+        if (FAPI_FAILED(DosProc(PROC_INFO3, t, &p3)))
+            break;
+        if (!p3.p2.p.state)
+            continue;
+        seen[t] = 1;
+        now = p3.p2.now;
+        if (p3.p2.age < lage[t] || !lage[t])    /* neuer Prozess am Platz */
+            lcpu[t] = p3.p2.cpu;
+        lage[t] = p3.p2.age ? p3.p2.age : 1;
+        sum += p3.p2.cpu - lcpu[t];
+        if (lnow && now > lnow) {
+            DWORD d = p3.p2.cpu - lcpu[t];
+            pct[t] = percent(d, now - lnow);
+        } else
+            pct[t] = 0;
+        lcpu[t] = p3.p2.cpu;
+        if (p3.p2.p.kind == 3)
+            nthr++;
+        else
+            nproc++;
+    }
+    for (; t < NP; t++)
+        seen[t] = 0;
+    for (t = 0; t < NP; t++)
+        if (!seen[t])
+            lage[t] = 0;
+    dn = lnow && now > lnow ? now - lnow : 0;
+    cpu_all = dn ? percent(sum, dn) : 0;
+    lnow = now;
+    up_ticks = now;
+    DosMemInfo(&mi);
+    mem_pct = mi.total_kb32 ? percent(mi.total_kb32 - mi.free_kb32, mi.total_kb32) : 0;
+    for (t = 0; t + 1 < NHIST; t++) {
+        hcpu[t] = hcpu[t + 1];
+        hmem[t] = hmem[t + 1];
+    }
+    hcpu[NHIST - 1] = cpu_all;
+    hmem[NHIST - 1] = mem_pct;
+}
+
+static char *cs(struct row *r, short j) { return j ? r->c[j] : r->c0; }
+static void set(struct row *r, short c, const char *s) { scopy(cs(r, c), s, c ? CW : 48); }
+
+static const char *prty_name(WORD p)
+{
+    switch (p >> 8) {
+    case PRTYC_IDLE:         return "Leerlauf";
+    case PRTYC_TIMECRITICAL: return "Echtzeit";
+    }
+    return "Normal";
+}
+
+static void build_proc(void)
+{
+    WORD t;
+    char b[16];
+    nrow = 0;
+    for (t = 0; t < NP; t++) {
+        struct row *r;
+        struct fapi_prty pp;
+        WORD k;
+        if (FAPI_FAILED(DosProc(PROC_INFO3, t, &p3)))
+            break;
+        if (!p3.p2.p.state || p3.p2.p.kind == 3)
+            continue;                   /* Threads zaehlen zum Prozess    */
+        r = &rw[nrow++];
+        r->key = t;
+        r->prot = (p3.p2.p.flags & PROC_PROT) != 0;
+        set(r, 0, p3.p2.p.name);
+        b[0] = 0; catnum(b, t); set(r, 1, b);
+        set(r, 2, p3.p2.p.kind == 1 ? "DOS-Box" : p3.p2.p.kind == 2 ? "geparkt" : "FAPI");
+        b[0] = 0; catnum(b, p3.p2.p.session + 1); set(r, 3, b);
+        b[0] = 0; catnum(b, pct[t]); scat(b, " %", sizeof(b)); set(r, 4, b);
+        b[0] = 0;
+        catnum(b, p3.p2.p.kind == 0 ? p3.code_kb + p3.data_kb + p3.alloc_kb : p3.p2.p.kb);
+        scat(b, " KB", sizeof(b));
+        set(r, 5, b);
+        pp.scope = PRTYS_PROCESS; pp.cls = 0; pp.delta = 0; pp.rsv = 0; pp.id = t;
+        k = (WORD)DosGetPrty(&pp);
+        set(r, 6, p3.p2.p.kind ? "Normal" : FAPI_FAILED(k) ? "-" : prty_name(k));
+    }
+}
+
+static void build_apps(void)
+{
+    WORD i;
+    nrow = 0;
+    for (i = 0; i < NA; i++) {
+        struct row *r;
+        if (!GuiTaskInfo(i, &gt[i]))
+            break;
+        if (!gt[i].used || !gt[i].main)
+            continue;
+        r = &rw[nrow++];
+        r->key = i;
+        r->prot = 0;
+        set(r, 0, gt[i].title[0] ? gt[i].title : gt[i].name);
+        set(r, 1, gt[i].hung ? "Keine R\xFC" "ckmeldung" : "L\xE4uft");
+    }
+    for (; i < NA; i++)
+        gt[i].used = 0;
+}
+
+static const struct col *cols(void) { return tab == 1 ? colp : cola; }
+static short vis_rows(void)
+{
+    RECT r;
+    GuiGetClientRect(hlist, &r);
+    return (r.bottom - RH - 2) / RH;
+}
+
+/* Liste neu: geaenderte Zeilen ungueltig machen (ganze Liste blinkte) */
+static void list_update(int all)
+{
+    short i, k, n = vis_rows();
+    RECT r;
+    if (tab == 2)
+        return;
+    sel = -1;
+    for (i = 0; i < nrow; i++)
+        if (rw[i].key == selkey)
+            sel = i;
+    if (top > nrow - n)
+        top = nrow - n;
+    if (top < 0)
+        top = 0;
+    GuiSetScrollRange(hlist, SB_VERT, 0, nrow > n ? nrow - n : 0, 0);
+    GuiSetScrollPos(hlist, SB_VERT, top, 1);
+    GuiGetClientRect(hlist, &r);
+    if (all) {
+        GuiInvalidateRect(hlist, 0, 1);
+    } else
+        for (i = 0; i < nrow || i < norow; i++) {
+            short same_ = i < nrow && i < norow;
+            for (k = 0; same_ && k < NCOL; k++)
+                if (!same(cs(&rw[i], k), cs(&ro[i], k)) || rw[i].key != ro[i].key)
+                    same_ = 0;
+            if (same_ || i < top || i >= top + n)
+                continue;
+            r.top = RH + 2 + (i - top) * RH;
+            r.bottom = r.top + RH;
+            GuiInvalidateRect(hlist, &r, 1);
+        }
+    for (i = 0; i < nrow; i++) {        /* ohne Struct-Zuweisung          */
+        BYTE *d = (BYTE *)&ro[i], *s = (BYTE *)&rw[i];
+        for (k = 0; k < (short)sizeof(struct row); k++)
+            d[k] = s[k];
+    }
+    norow = nrow;
+}
+
+static void refresh(int all)
+{
+    RECT r;
+    sample();
+    if (tab == 0)
+        build_apps();
+    else if (tab == 1)
+        build_proc();
+    list_update(all);
+    r.left = 0; r.right = cw_; r.top = ch_ - 20; r.bottom = ch_;
+    GuiInvalidateRect(hmain, &r, 1);    /* Statuszeile                    */
+    if (tab == 2) {
+        r.top = 30; r.bottom = ch_ - 22;
+        GuiInvalidateRect(hmain, &r, 0);
+    }
+}
+
+static void timer_set(void)
+{
+    GuiKillTimer(hmain, 1);
+    if (spd_ms[speed])
+        GuiSetTimer(hmain, 1, spd_ms[speed]);
+}
+
+/* ---- Zeichnen --------------------------------------------------------- */
+static void sunken(HDC dc, short l, short t, short r, short b)
+{
+    HPEN dk = GuiCreatePen(PS_SOLID, 1, RGB(128, 128, 128));
+    HPEN old = GuiSelectObject(dc, dk);
+    GuiMoveTo(dc, l, b - 1); GuiLineTo(dc, l, t); GuiLineTo(dc, r - 1, t);
+    GuiSelectObject(dc, GuiGetStockObject(WHITE_PEN));
+    GuiMoveTo(dc, r - 1, t + 1); GuiLineTo(dc, r - 1, b - 1); GuiLineTo(dc, l, b - 1);
+    GuiSelectObject(dc, old);
+    GuiDeleteObject(dk);
+}
+
+static const char *tabname[3] = { "Anwendungen", "Prozesse", "Leistung" };
+static short tabx[4];
+
+static void tabs_layout(HDC dc)
+{
+    short i, x = 6;
+    for (i = 0; i < 3; i++) {
+        tabx[i] = x;
+        x += (short)GuiGetTextExtent(dc, tabname[i], slen(tabname[i])) + 16;
+    }
+    tabx[3] = x;
+}
+
+static void draw_tabs(HDC dc)
+{
+    short i;
+    HPEN dk = GuiCreatePen(PS_SOLID, 1, RGB(128, 128, 128));
+    HPEN old;
+    tabs_layout(dc);
+    GuiSetBkMode(dc, TRANSPARENT);
+    old = GuiSelectObject(dc, GuiGetStockObject(WHITE_PEN));
+    GuiMoveTo(dc, 4, 26); GuiLineTo(dc, cw_ - 4, 26);       /* Kante der Karte */
+    for (i = 0; i < 3; i++) {
+        short l = tabx[i], r = tabx[i + 1] - 2, t = i == tab ? 4 : 7;
+        if (i == tab) {
+            RECT k;
+            k.left = l; k.right = r + 1; k.top = 26; k.bottom = 27;
+            GuiFillRect(dc, &k, (HBRUSH)GuiGetStockObject(LTGRAY_BRUSH));
+            l -= 2; r += 2;
+        }
+        GuiSelectObject(dc, GuiGetStockObject(WHITE_PEN));
+        GuiMoveTo(dc, l, 26); GuiLineTo(dc, l, t + 2); GuiLineTo(dc, l + 2, t);
+        GuiLineTo(dc, r - 1, t);
+        GuiSelectObject(dc, dk);
+        GuiMoveTo(dc, r - 1, t + 1); GuiLineTo(dc, r - 1, 26);
+        GuiSelectObject(dc, GuiGetStockObject(BLACK_PEN));
+        GuiMoveTo(dc, r, t + 2); GuiLineTo(dc, r, i == tab ? 27 : 26);
+        GuiTextOut(dc, tabx[i] + 8, t + 3, tabname[i], -1);
+    }
+    GuiSelectObject(dc, old);
+    GuiDeleteObject(dk);
+}
+
+static void draw_status(HDC dc)
+{
+    char s[48];
+    short w = (cw_ - 8) / 3, i;
+    GuiSetBkMode(dc, TRANSPARENT);
+    for (i = 0; i < 3; i++)
+        sunken(dc, 4 + i * w, ch_ - 20, 4 + (i + 1) * w - 4, ch_ - 2);
+    scopy(s, "Prozesse: ", sizeof(s)); catnum(s, nproc);
+    GuiTextOut(dc, 8, ch_ - 19, s, -1);
+    scopy(s, "CPU: ", sizeof(s)); catnum(s, cpu_all); scat(s, " %", sizeof(s));
+    GuiTextOut(dc, 8 + w, ch_ - 19, s, -1);
+    scopy(s, "Speicher: ", sizeof(s)); catnum(s, mem_pct); scat(s, " %", sizeof(s));
+    GuiTextOut(dc, 8 + 2 * w, ch_ - 19, s, -1);
+}
+
+/* Anzeige wie ein Messinstrument und Verlaufskurve (schwarz, gruen) */
+static void graph(HDC dc, short l, short t, short r, short b, const BYTE *h, BYTE v,
+                  const char *title, const char *val)
+{
+    RECT k;
+    HPEN grid = GuiCreatePen(PS_SOLID, 1, RGB(0, 128, 0));
+    HPEN line = GuiCreatePen(PS_SOLID, 1, RGB(0, 255, 0));
+    HBRUSH bar = GuiCreateSolidBrush(RGB(0, 255, 0));
+    HPEN old;
+    short i, gl = l + 80, gh = b - t - 22, y;
+    GuiSetBkMode(dc, TRANSPARENT);
+    GuiTextOut(dc, l, t, title, -1);
+    t += 18;
+    k.left = l; k.top = t; k.right = l + 70; k.bottom = b;
+    GuiFillRect(dc, &k, (HBRUSH)GuiGetStockObject(BLACK_BRUSH));
+    k.left = gl; k.right = r;
+    GuiFillRect(dc, &k, (HBRUSH)GuiGetStockObject(BLACK_BRUSH));
+    /* Saeule */
+    k.left = l + 20; k.right = l + 50; k.bottom = b - 20;
+    k.top = k.bottom - (short)((WORD)v * (WORD)(gh - 4) / 100u);
+    if (k.top < k.bottom)
+        GuiFillRect(dc, &k, bar);
+    GuiSetTextColor(dc, RGB(0, 255, 0));
+    GuiTextOut(dc, l + 35 - (short)GuiGetTextExtent(dc, val, slen(val)) / 2, b - 18, val, -1);
+    GuiSetTextColor(dc, RGB(0, 0, 0));
+    /* Gitter und Kurve */
+    old = GuiSelectObject(dc, grid);
+    for (y = t + 2; y < b; y += (b - t) / 5) {
+        GuiMoveTo(dc, gl, y); GuiLineTo(dc, r, y);
+    }
+    for (i = gl + 2; i < r; i += 16) {
+        GuiMoveTo(dc, i, t); GuiLineTo(dc, i, b);
+    }
+    GuiSelectObject(dc, line);
+    for (i = 0; i < NHIST; i++) {
+        short x = gl + (short)((WORD)(r - gl - 2) * (WORD)i / (NHIST - 1)) + 1;
+        short yy = b - 2 - (short)((WORD)h[i] * (WORD)(b - t - 4) / 100u);
+        if (i)
+            GuiLineTo(dc, x, yy);
+        else
+            GuiMoveTo(dc, x, yy);
+    }
+    GuiSelectObject(dc, old);
+    GuiDeleteObject(grid);
+    GuiDeleteObject(line);
+    GuiDeleteObject(bar);
+}
+
+static void draw_perf(HDC dc)
+{
+    char s[64], v[16];
+    short l = 14, r = cw_ - 14, gh = (ch_ - 30 - 22 - 96) / 2, y;
+    DWORD sec;
+    WORD min;
+    if (gh < 50)
+        gh = 50;
+    scopy(v, "", sizeof(v)); catnum(v, cpu_all); scat(v, " %", sizeof(v));
+    graph(dc, l, 34, r, 34 + gh, hcpu, cpu_all, "CPU-Auslastung", v);
+    scopy(v, "", sizeof(v)); catnum(v, mem_pct); scat(v, " %", sizeof(v));
+    graph(dc, l, 40 + gh, r, 40 + 2 * gh, hmem, mem_pct, "Speicherauslastung", v);
+    y = 48 + 2 * gh;
+    GuiSetBkMode(dc, TRANSPARENT);
+    scopy(s, "Physischer Speicher (KB): gesamt ", sizeof(s)); catnum(s, mi.total_kb32);
+    scat(s, ", frei ", sizeof(s)); catnum(s, mi.free_kb32);
+    GuiTextOut(dc, l, y, s, -1);
+    if (mi.swap_kb) {
+        scopy(s, "Auslagerungsdatei (KB): ", sizeof(s)); catnum(s, mi.swap_kb);
+        scat(s, ", belegt ", sizeof(s)); catnum(s, mi.swapped_kb);
+    } else
+        scopy(s, "Auslagerungsdatei: keine", sizeof(s));
+    GuiTextOut(dc, l, y + 18, s, -1);
+    scopy(s, "Prozesse: ", sizeof(s)); catnum(s, nproc);
+    scat(s, "   Threads: ", sizeof(s)); catnum(s, nthr);
+    if (mi.box_kb) {
+        scat(s, "   DOS-Boxen: ", sizeof(s)); catnum(s, mi.box_kb); scat(s, " KB", sizeof(s));
+    }
+    GuiTextOut(dc, l, y + 36, s, -1);
+    sec = up_ticks;
+    min = 0;
+    while (sec >= 6000UL) { sec -= 6000UL; min++; }
+    scopy(s, "Laufzeit: ", sizeof(s));
+    catnum(s, min / 60);
+    scat(s, " Std. ", sizeof(s));
+    catnum(s, min % 60);
+    scat(s, " Min.", sizeof(s));
+    GuiTextOut(dc, l, y + 54, s, -1);
+}
+
+/* ---- Liste (eigenes Kindfenster mit Bildlaufleiste) ------------------- */
+static void list_paint(HWND h)
+{
+    PAINTSTRUCT ps;
+    HDC dc = GuiBeginPaint(h, &ps);
+    const struct col *c = cols();
+    RECT r, k;
+    short i, j, n;
+    GuiGetClientRect(h, &r);
+    n = vis_rows();
+    k = r;
+    k.bottom = RH + 2;
+    GuiFillRect(dc, &k, (HBRUSH)GuiGetStockObject(LTGRAY_BRUSH));
+    GuiSetBkMode(dc, TRANSPARENT);
+    for (j = 0; c[j].h; j++) {
+        k.left = c[j].x; k.right = c[j].x + c[j].w; k.top = 1; k.bottom = RH + 1;
+        GuiDrawText(dc, c[j].h, -1, &k, (c[j].right ? DT_RIGHT : DT_LEFT) | DT_SINGLELINE | DT_NOPREFIX);
+        if (j)
+            sunken(dc, c[j].x - 3, 0, c[j].x - 1, RH + 2);
+    }
+    for (i = top; i < nrow && i < top + n; i++) {
+        short y = RH + 2 + (i - top) * RH;
+        k.left = 0; k.right = r.right; k.top = y; k.bottom = y + RH;
+        if (i == sel) {
+            HBRUSH hb = GuiCreateSolidBrush(GuiGetSysColor(COLOR_HIGHLIGHT));
+            GuiFillRect(dc, &k, hb);
+            GuiDeleteObject(hb);
+            GuiSetTextColor(dc, RGB(255, 255, 255));
+        } else
+            GuiSetTextColor(dc, RGB(0, 0, 0));
+        for (j = 0; c[j].h; j++) {
+            k.left = c[j].x; k.right = c[j].x + c[j].w;
+            GuiDrawText(dc, cs(&rw[i], j), -1, &k,
+                        (c[j].right ? DT_RIGHT : DT_LEFT) | DT_SINGLELINE | DT_NOPREFIX);
+        }
+    }
+    GuiSetTextColor(dc, RGB(0, 0, 0));
+    GuiEndPaint(h, &ps);
+}
+
+static void select_row(short i)
+{
+    short n = vis_rows();
+    if (i < 0 || i >= nrow)
+        return;
+    sel = i;
+    selkey = rw[i].key;
+    if (sel < top)
+        top = sel;
+    if (sel >= top + n)
+        top = sel - n + 1;
+    GuiSetScrollPos(hlist, SB_VERT, top, 1);
+    GuiInvalidateRect(hlist, 0, 1);
+}
+
+static void do_cmd(WORD id);
+static void show_tab(short t);
+
+/* Alt+Buchstabe der Knoepfe (kein Dialog: IsDialogMessage fehlt) */
+static int sys_char(WORD c)
+{
+    c |= 0x20;
+    if (c == 'b' && tab < 2) { do_cmd(ID_END); return 1; }
+    if (c == 'w' && tab == 0) { do_cmd(ID_SWITCH); return 1; }
+    if (c == 'n' && tab == 0) { do_cmd(ID_NEW); return 1; }
+    return 0;
+}
+
+/* Tasten fuer das ganze Fenster: Strg+Tab Karte, F5 aktualisieren */
+static int main_key(WORD wp)
+{
+    if (wp == VK_TAB && (GuiGetKeyState(VK_CONTROL) & 0x8000)) {
+        show_tab((tab + ((GuiGetKeyState(VK_SHIFT) & 0x8000) ? 2 : 1)) % 3);
+        return 1;
+    }
+    if (wp == VK_F5) {
+        refresh(1);
+        return 1;
+    }
+    return 0;
+}
+
+static long listproc(HWND h, WORD m, WORD wp, DWORD lp)
+{
+    short n;
+    switch (m) {
+    case WM_PAINT:
+        list_paint(h);
+        return 0;
+    case WM_LBUTTONDOWN:
+    case WM_RBUTTONDOWN:
+    case WM_LBUTTONDBLCLK: {
+        short y = (short)(lp >> 16);
+        GuiSetFocus(h);
+        if (y >= RH + 2)
+            select_row(top + (y - RH - 2) / RH);
+        if (m == WM_LBUTTONDBLCLK && tab == 0)
+            do_cmd(ID_SWITCH);
+        if (m == WM_RBUTTONDOWN && tab == 1 && sel >= 0) {
+            HMENU pm = GuiCreatePopupMenu();
+            POINT p;
+            GuiAppendMenu(pm, MF_STRING, ID_PRTY + PRTYC_IDLE, "Priorit\xE4t &Leerlauf");
+            GuiAppendMenu(pm, MF_STRING, ID_PRTY + PRTYC_REGULAR, "Priorit\xE4t &Normal");
+            GuiAppendMenu(pm, MF_STRING, ID_PRTY + PRTYC_TIMECRITICAL, "Priorit\xE4t &Echtzeit");
+            GuiAppendMenu(pm, MF_SEPARATOR, 0, 0);
+            GuiAppendMenu(pm, MF_STRING, ID_END, "Prozess &beenden");
+            p.x = (short)lp; p.y = y;
+            GuiClientToScreen(h, &p);
+            GuiTrackPopupMenu(pm, 0, p.x, p.y, hmain);
+            GuiDestroyMenu(pm);
+        }
+        return 0;
+    }
+    case WM_SYSCHAR:
+        if (sys_char(wp))
+            return 0;
+        break;
+    case WM_KEYDOWN:
+        if (main_key(wp))
+            return 0;
+        n = vis_rows();
+        switch (wp) {
+        case VK_UP:    select_row(sel > 0 ? sel - 1 : 0); return 0;
+        case VK_DOWN:  select_row(sel + 1); return 0;
+        case VK_PRIOR: select_row(sel - n > 0 ? sel - n : 0); return 0;
+        case VK_NEXT:  select_row(sel + n < nrow ? sel + n : nrow - 1); return 0;
+        case VK_HOME:  select_row(0); return 0;
+        case VK_END:   select_row(nrow - 1); return 0;
+        case VK_DELETE: do_cmd(ID_END); return 0;
+        case VK_RETURN: if (tab == 0) do_cmd(ID_SWITCH); return 0;
+        }
+        break;
+    case WM_VSCROLL:
+        n = vis_rows();
+        switch (wp) {
+        case SB_LINEUP:   top--; break;
+        case SB_LINEDOWN: top++; break;
+        case SB_PAGEUP:   top -= n; break;
+        case SB_PAGEDOWN: top += n; break;
+        case SB_THUMBPOSITION:
+        case SB_THUMBTRACK: top = (short)lp; break;
+        }
+        if (top > nrow - n) top = nrow - n;
+        if (top < 0) top = 0;
+        GuiSetScrollPos(h, SB_VERT, top, 1);
+        GuiInvalidateRect(h, 0, 1);
+        return 0;
+    }
+    return GuiDefWindowProc(h, m, wp, lp);
+}
+
+/* ---- Befehle ---------------------------------------------------------- */
+static void kill_tree(WORD t)
+{
+    struct fapi_proc q;
+    WORD c;
+    for (c = 0; c < NP; c++) {
+        if (FAPI_FAILED(DosProc(PROC_INFO, c, &q)))
+            break;
+        if (q.state && q.parent == t && c != t && q.kind != 3)
+            kill_tree(c);
+    }
+    DosProc(PROC_KILL, t, &q);
+}
+
+static void do_cmd(WORD id)
+{
+    char s[160];
+    if (id == ID_EXIT) {
+        GuiDestroyWindow(hmain);
+        return;
+    }
+    if (id == ID_REFRESH) {
+        refresh(1);
+        return;
+    }
+    if (id >= ID_SPD0 && id <= ID_SPD0 + 3) {
+        GuiCheckMenuItem(mspeed, ID_SPD0 + speed, MF_BYCOMMAND | MF_UNCHECKED);
+        speed = id - ID_SPD0;
+        GuiCheckMenuItem(mspeed, id, MF_BYCOMMAND | MF_CHECKED);
+        timer_set();
+        return;
+    }
+    if (id == ID_INFO) {
+        GuiMessageBox(hmain, "AT-DOS Task-Manager\n\nStrg+Umschalt+Esc \xF6" "ffnet ihn in der "
+                      "Oberfl\xE4" "che. H\xE4ngt die Oberfl\xE4" "che selbst, erscheint "
+                      "der Text-Task-Manager.", "Info", MB_OK | MB_ICONINFORMATION);
+        return;
+    }
+    if (id == ID_NEW) {
+        s[0] = 0;
+        if (GuiInputBox(hmain, "Neuer Task", "Programm \xF6" "ffnen:", s, sizeof(s)) && s[0]
+            && GuiWinExec(s, SW_SHOWNORMAL) <= 31)
+            GuiMessageBox(hmain, "Das Programm lie\xDF sich nicht starten.", "Neuer Task",
+                          MB_OK | MB_ICONEXCLAMATION);
+        refresh(1);
+        return;
+    }
+    if (id > ID_PRTY && id <= ID_PRTY + 3 && tab == 1 && sel >= 0) {
+        struct fapi_prty pp;
+        pp.scope = PRTYS_PROCESS; pp.cls = (BYTE)(id - ID_PRTY); pp.delta = 0;
+        pp.rsv = 0; pp.id = rw[sel].key;
+        if (FAPI_FAILED(DosSetPrty(&pp)))
+            GuiMessageBox(hmain, "Die Priorit\xE4t l\xE4\xDFt sich nicht \xE4ndern.",
+                          "Task-Manager", MB_OK | MB_ICONEXCLAMATION);
+        refresh(0);
+        return;
+    }
+    if (sel < 0 || sel >= nrow)
+        return;
+    if (tab == 0) {
+        struct gtask *g = &gt[rw[sel].key];
+        if (!g->used)
+            return;
+        if (id == ID_SWITCH) {
+            if (GuiIsIconic(g->main))
+                GuiOpenIcon(g->main);
+            GuiSetActiveWindow(g->main);
+            GuiBringWindowToTop(g->main);
+            if (g->main != hmain)       /* wie "Bei Verwendung minimieren" */
+                GuiShowWindow(hmain, SW_MINIMIZE);
+            return;
+        }
+        if (id == ID_END) {
+            if (g->hung) {
+                scopy(s, "\"", sizeof(s));
+                scat(s, rw[sel].c0, sizeof(s));
+                scat(s, "\" reagiert nicht.\n\nSofort beenden? Nicht gespeicherte "
+                        "Daten gehen verloren.", sizeof(s));
+                if (GuiMessageBox(hmain, s, "Task beenden", MB_YESNO | MB_ICONEXCLAMATION) == IDYES)
+                    GuiEndTask(rw[sel].key, 1);
+            } else
+                GuiEndTask(rw[sel].key, 0);
+            refresh(0);
+        }
+        return;
+    }
+    if (tab == 1 && id == ID_END) {
+        if (rw[sel].prot) {
+            GuiMessageBox(hmain, "Dieser Prozess geh\xF6rt zum System und l\xE4\xDFt sich "
+                          "nicht beenden.", "Prozess beenden", MB_OK | MB_ICONHAND);
+            return;
+        }
+        scopy(s, "Prozess ", sizeof(s));
+        scat(s, rw[sel].c0, sizeof(s));
+        scat(s, " beenden?\n\nNicht gespeicherte Daten gehen verloren; "
+                "Programme, die er gestartet hat, enden mit.", sizeof(s));
+        if (GuiMessageBox(hmain, s, "Prozess beenden", MB_YESNO | MB_ICONEXCLAMATION) == IDYES)
+            kill_tree(rw[sel].key);
+        refresh(0);
+    }
+}
+
+static void layout(void)
+{
+    short bw = 120, bh = 24, by = ch_ - 22 - bh - 6, i;
+    GuiMoveWindow(hlist, 12, 34, cw_ - 24, (tab ? ch_ - 22 - 8 : by - 6) - 34, 1);
+    for (i = 0; i < 3; i++)
+        GuiMoveWindow(hbtn[i], cw_ - 12 - (3 - i) * (bw + 6) + 6, by, bw, bh, 1);
+    if (tab == 1)
+        GuiMoveWindow(hbtn[0], cw_ - 12 - 140, ch_ - 22 - bh - 6, 140, bh, 1);
+}
+
+static void show_tab(short t)
+{
+    short i;
+    RECT r;
+    tab = t;
+    top = 0;
+    selkey = 0xFFFF;
+    norow = 0;
+    GuiShowWindow(hlist, t == 2 ? SW_HIDE : SW_SHOW);
+    GuiSetWindowText(hbtn[0], t == 1 ? "Prozess &beenden" : "Task &beenden");
+    for (i = 0; i < 3; i++)
+        GuiShowWindow(hbtn[i], (t == 0 || (t == 1 && i == 0)) ? SW_SHOW : SW_HIDE);
+    if (t == 1) {                       /* Prozesse: mehr Platz fuer die Liste */
+        short bh = 24;
+        GuiMoveWindow(hlist, 12, 34, cw_ - 24, ch_ - 22 - bh - 12 - 34, 1);
+        GuiMoveWindow(hbtn[0], cw_ - 12 - 140, ch_ - 22 - bh - 6, 140, bh, 1);
+    } else
+        layout();
+    refresh(1);
+    GuiGetClientRect(hmain, &r);
+    GuiInvalidateRect(hmain, &r, 1);
+    if (t != 2)
+        GuiSetFocus(hlist);
+}
+
+static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
+{
+    PAINTSTRUCT ps;
+    HDC dc;
+    switch (m) {
+    case WM_CREATE:
+        return 0;
+    case WM_SIZE:
+        cw_ = (short)lp;
+        ch_ = (short)(lp >> 16);
+        if (hlist)
+            show_tab(tab);
+        return 0;
+    case WM_TIMER:
+        refresh(0);
+        return 0;
+    case WM_COMMAND:
+        do_cmd(wp);
+        return 0;
+    case WM_LBUTTONDOWN: {
+        short x = (short)lp, y = (short)(lp >> 16), i;
+        if (y < 27)
+            for (i = 0; i < 3; i++)
+                if (x >= tabx[i] && x < tabx[i + 1] && i != tab)
+                    show_tab(i);
+        return 0;
+    }
+    case WM_KEYDOWN:
+        if (main_key(wp))
+            return 0;
+        break;
+    case WM_SYSCHAR:
+        if (sys_char(wp))
+            return 0;
+        break;
+    case WM_PAINT:
+        dc = GuiBeginPaint(h, &ps);
+        draw_tabs(dc);
+        if (tab == 2)
+            draw_perf(dc);
+        draw_status(dc);
+        GuiEndPaint(h, &ps);
+        return 0;
+    case WM_DESTROY:
+        GuiKillTimer(h, 1);
+        GuiPostQuitMessage(0);
+        return 0;
+    }
+    return GuiDefWindowProc(h, m, wp, lp);
+}
+
+static HMENU make_menu(void)
+{
+    HMENU bar = GuiCreateMenu(), m;
+    m = GuiCreatePopupMenu();
+    GuiAppendMenu(m, MF_STRING, ID_NEW, "&Neuer Task...");
+    GuiAppendMenu(m, MF_SEPARATOR, 0, 0);
+    GuiAppendMenu(m, MF_STRING, ID_EXIT, "Task-Manager &beenden");
+    GuiAppendMenu(bar, MF_POPUP, m, "&Datei");
+    m = GuiCreatePopupMenu();
+    GuiAppendMenu(m, MF_STRING, ID_REFRESH, "&Aktualisieren\tF5");
+    GuiAppendMenu(m, MF_SEPARATOR, 0, 0);
+    GuiAppendMenu(m, MF_STRING, ID_SPD0 + 0, "&Hoch (0,5 s)");
+    GuiAppendMenu(m, MF_STRING | MF_CHECKED, ID_SPD0 + 1, "&Normal (1 s)");
+    GuiAppendMenu(m, MF_STRING, ID_SPD0 + 2, "Nie&drig (4 s)");
+    GuiAppendMenu(m, MF_STRING, ID_SPD0 + 3, "An&gehalten");
+    mspeed = m;
+    GuiAppendMenu(bar, MF_POPUP, m, "&Ansicht");
+    m = GuiCreatePopupMenu();
+    GuiAppendMenu(m, MF_STRING, ID_INFO, "&Info...");
+    GuiAppendMenu(bar, MF_POPUP, m, "&Hilfe");
+    return bar;
+}
+
+void main(void)
+{
+    short i;
+    static const char *bt[3] = { "Task &beenden", "&Wechseln zu", "&Neuer Task..." };
+    static const WORD bid[3] = { ID_END, ID_SWITCH, ID_NEW };
+    HWND old;
+    if (!GuiInit("TASKMGR")) {
+        puts("TASKMGR l\x84uft nur in der Oberfl\x84" "che (GUI), sonst TASKMAN.\r\n");
+        DosExit(1);
+    }
+    /* schon offen: nach vorn holen (Strg+Umschalt+Esc zweimal) */
+    for (old = GuiGetWindow(GuiGetWindow(GuiGetDesktopWindow(), GW_CHILD), GW_HWNDFIRST);
+         old; old = GuiGetWindow(old, GW_HWNDNEXT)) {
+        char cn[16];
+        if (GuiGetClassName(old, cn, sizeof(cn)) && same(cn, "TaskMgr")) {
+            if (GuiIsIconic(old))
+                GuiOpenIcon(old);
+            GuiSetActiveWindow(old);
+            GuiBringWindowToTop(old);
+            GuiTerm();
+            DosExit(0);
+        }
+    }
+    sample();
+    GuiRegisterClass("TaskMgr", mainproc, 0, GuiGetStockObject(LTGRAY_BRUSH), 0, 0);
+    GuiRegisterClass("TmList", listproc, 0, GuiGetStockObject(WHITE_BRUSH), 0, 0);
+    hmain = GuiCreateWindow(WS_EX_TOPMOST, "TaskMgr", "Task-Manager", WS_OVERLAPPEDWINDOW,
+                            90, 40, 460, 420, 0, make_menu(), 0);
+    hlist = GuiCreateWindow(0, "TmList", "", WS_CHILD | WS_VISIBLE | WS_BORDER | WS_VSCROLL,
+                            12, 34, 400, 200, hmain, (HMENU)ID_LIST, 0);
+    for (i = 0; i < 3; i++)
+        hbtn[i] = GuiCreateWindow(0, "BUTTON", bt[i], WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+                                  0, 0, 100, 24, hmain, (HMENU)bid[i], 0);
+    show_tab(0);
+    timer_set();
+    GuiShowWindow(hmain, SW_SHOWNORMAL);
+    GuiUpdateWindow(hmain);
+    GuiRun();
+    GuiTerm();
+    DosExit(0);
+}

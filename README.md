@@ -210,12 +210,6 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   einem Fenster; Tasten gehen an die Sitzung, solange ihr Fenster den Fokus
   hat; Alt+Eingabe schaltet ins Vollbild und zurück, Grafik geht von selbst
   ins Vollbild; EXIT schließt das Fenster (FAPI 6Fh, `EXEC_WINDOW`)
-- Befehlszeile und DOS-Box im Fenster der Oberfläche (6.6, `CONHOST.EXE`,
-  wie DOS-Fenster im erweiterten Modus von Windows 3.x): „Befehlszeile“ und
-  „DOS-Box“ aus PROGMAN und jedes Text-/DOS-Programm über WinExec laufen in
-  einem Fenster; Tasten gehen an die Sitzung, solange ihr Fenster den Fokus
-  hat; Alt+Eingabe schaltet ins Vollbild und zurück, Grafik geht von selbst
-  ins Vollbild; EXIT schließt das Fenster (FAPI 6Fh, `EXEC_WINDOW`)
 - Systemsteuerung (`CONTROL.EXE`, 6.6, eigener Entwurf, FX-Prozess):
   Farben (sechs Schemata), Maus (Doppelklick, Tasten tauschen), Tastatur
   (Verzögerung, Wiederholrate), Datum/Uhrzeit, Land (COUNTRY= in der
@@ -229,6 +223,18 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   15 s zum Bestätigen, sonst zurück; Ablage wie bei Windows NT in der
   Registry (`HKEY_LOCAL_MACHINE\System\CurrentControlSet\Services\VESA\
   Device0`, `DefaultSettings.BitsPerPel`/`XResolution`/`YResolution`)
+- Task-Manager (`TASKMGR.EXE`, 6.6, eigener Entwurf nach dem Vorbild von
+  Windows NT, FX-Prozess): **Strg+Umschalt+Esc** in der Oberfläche öffnet
+  ihn (läuft er schon, kommt er nach vorn); Karten „Anwendungen“
+  (Programme der Oberfläche mit Status „Läuft“/„Keine Rückmeldung“, Task
+  beenden – hängt das Programm, nach Rückfrage sofort –, Wechseln zu,
+  Neuer Task), „Prozesse“ (alle Prozesse des Kernels mit PID, Art,
+  Sitzung, CPU-Anteil, Speicher, Priorität; Prozess beenden mit Rückfrage,
+  Priorität über die rechte Maustaste) und „Leistung“ (CPU-Auslastung und
+  Speicher mit Verlauf, Speicher, Auslagerung, Prozesse, Threads,
+  Laufzeit), Statuszeile, Aktualisierung 0,5/1/4 s oder angehalten.
+  Hängt die Oberfläche selbst (liest die Taste 3 s nicht) oder drückt man
+  zweimal, kommt der Text-Task-Manager TASKMAN
 - Registrierungsdatenbank als Dienst wie NT (`docs/REGISTRY.md`, Stufe 1):
   `REGSRV.EXE` (startet beim ersten Bedarf von selbst wie der wineserver
   von Wine; `RUN=REGSRV.EXE` geht weiter) hält den Baum von NT
@@ -957,7 +963,9 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   beendet einen Task samt allem, was er gestartet hat – z. B. eine
   hängende DOS-Box in einer anderen Sitzung; geschützt sind TASKMAN, seine
   Aufrufer und die Shell der ersten Sitzung. **Strg+Umschalt+Esc** (wie
-  Windows NT) holt ihn von überall nach vorn, auch über eine hängende Box
+  Windows NT) holt ihn von überall nach vorn, auch über eine hängende Box; in der Oberfläche
+  öffnet die Taste den grafischen Task-Manager `TASKMGR.EXE`, TASKMAN nur,
+  wenn die Oberfläche hängt
 - `SUBST [X: [Y:]Pfad] | X: /D` wie MS-DOS: der Kernel setzt X:-Pfade auf
   das Verzeichnis um; Programme sehen X: (aktuelles Verzeichnis, Eingabeaufforderung)
 - `JOIN [X: [Y:]Pfad] | X: /D` wie MS-DOS 3.1–5.0: hängt ein Laufwerk in ein

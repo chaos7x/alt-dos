@@ -1281,6 +1281,23 @@ int user_task_has_work(int t)
            mm_has_work(t) || cur_wants(t);
 }
 
+DWORD API GetTickCount(void);
+/* Task-Manager: "Keine Rueckmeldung" wie IsHungAppWindow - es liegt
+   etwas fuer die Task an, und sie hat seit 5 s keine Nachrichten mehr
+   abgefragt (wartet sie in GetMessage, laeuft sie gleich) */
+int px_unresp(int t);
+int user_task_hung(int t)
+{
+    struct wtask *k = &wt[t];
+    if (px_unresp(t))                   /* FX-Programm: 5 s ohne Aufruf */
+        return 1;
+    if (!k->used || (k->waiting && !px_waiting(t)))
+        return 0;
+    if (!(k->qh != k->qt || k->sent == 1 || paint_win(t)))
+        return 0;
+    return GetTickCount() - k->poll > 5000UL;
+}
+
 int timer_due_peek(int t)
 {
     short i;
@@ -1427,6 +1444,7 @@ BOOL user_get_msg(MSG FAR *m, HWND filt, WORD lo, WORD hi, int remove, int wait)
     if (t < 0)
         return 0;
     k = &wt[t];
+    k->poll = GetTickCount();           /* Task-Manager: lebt noch         */
     /* bekommt ein Task immer sofort Nachrichten, kaeme die Hauptschleife
        nie dran (Server der FX-Programme, Eingabe, andere Tasks - PROGMAN
        hungerte so Programme aus): nach 16 Nachrichten ohne Abgabe einmal
@@ -2046,6 +2064,33 @@ static void key_char(HWND h, WORD m, BYTE ch, DWORD lp)
     pch_n = (BYTE)((pch_n + 1) % NPCH);
 }
 
+/* Strg+Umschalt+Esc (KEY_TASKMGR vom Kernel): Task-Manager nach vorn
+   oder starten. Liest die GUI die Taste nicht binnen 3 s (haengt), nimmt
+   der Kernel den Text-Task-Manager TASKMAN */
+static const char __far k_tmcls[] = "TaskMgr";
+static const char __far k_tmexe[] = "TASKMGR.EXE";
+short API GetClassName(HWND h, LPSTR s, short n);
+BOOL API BringWindowToTop(HWND h);
+BOOL API ShowWindow(HWND h, short cmd);
+WORD API WinExec(LPCSTR cmd, WORD show);
+static void taskmgr_key(void)
+{
+    short k;
+    char cn[12];
+    for (k = 0; k < NWND; k++) {
+        struct wnd FAR *w = &ww[k];
+        if (w->used && !(w->style & WS_CHILD) && GetClassName(HW(k), cn, sizeof(cn)) &&
+            !fstricmp(cn, k_tmcls)) {
+            if (w->style & WS_MINIMIZE)
+                ShowWindow(HW(k), 9);           /* SW_RESTORE */
+            activate(HW(k));
+            BringWindowToTop(HW(k));
+            return;
+        }
+    }
+    WinExec(k_tmexe, 1);
+}
+
 static void key_event(WORD k)
 {
     BYTE ch = (BYTE)k, scn = k >> 8, vk = 0;
@@ -2053,6 +2098,10 @@ static void key_event(WORD k)
     WORD sh = fapi_call(FAPI_KBDSHIFT, 1, 0, 0);   /* beim Druecken */
     HWND h = focus ? focus : active;
     int ext = KEY_EXT(ch, scn);
+    if (k == KEY_TASKMGR) {
+        taskmgr_key();
+        return;
+    }
     if (ch >= 'a' && ch <= 'z' && !ext)
         vk = ch - 32;
     else if ((ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9'))

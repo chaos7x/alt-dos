@@ -975,6 +975,18 @@ WORD GuiGetTextPart(HWND h, WORD off, char *buf, WORD n)
     return r;
 }
 
+/* Task-Manager: Task i der Oberflaeche (struct gtask, 64 Byte) -> 0
+   hinter dem letzten Platz; Task beenden (hart 0: WM_CLOSE) */
+BOOL GuiTaskInfo(WORD i, void *g)
+{
+    WORD o, r;
+    CALL(GnTaskInfo); gw(i); o = gbuf(64);
+    r = RW();
+    out(g, o, 64);
+    return r;
+}
+BOOL GuiEndTask(WORD i, BOOL hart) { CALL(GnEndTask); gw(i); gw(hart); return RW(); }
+
 /* Oeffnen/Speichern unter (Standarddialoge des Kerns). filter wie
    "Texte|*.TXT|Alle Dateien|*.*", file: Vorgabe und Ergebnis (ANSI) */
 BOOL GuiFileDialog(HWND owner, BOOL save, const char *title, const char *filter,
