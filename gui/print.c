@@ -24,12 +24,18 @@
  * "[AT-DOS Laserdrucker,LPT1]" mit Orientation (1/2), PaperSize (9 = A4,
  * 1 = Letter), Resolution (75/150/300), Copies.
  *
+ * Stufe 2 (6.6): zweites Geraet "AT-DOS Farbdrucker" (gleicher Treiber,
+ * PCL 5c wie HP Color LaserJet/DeskJet: Seite in den Farben der GUI,
+ * Ausgabe als drei Ebenen Cyan/Magenta/Gelb, gerastert); gewaehlt wird
+ * ueber den Geraetenamen (CreateDC, DEVMODE, Druckereinrichtung).
+ *
  * Modell large mit -zc -zt0 -zdp wie k16x.c (nichts in DGROUP).
  */
 #include "gui.h"
 #include "ttf.h"
 
 #define fstrcpy(d, s) fstrncpy(d, s, 0xFFFF)
+#define fstrcat_(d, s) fstrncpy((d) + fstrlen(d), s, 0xFFFF)
 
 HDC   API CreateCompatibleDC(HDC h);
 BOOL  API DeleteDC(HDC h);
@@ -67,6 +73,8 @@ short gx_escape(HDC h, short e, short n, LPCSTR in);   /* g16x.c */
 BOOL  cd_hook(DWORD hook, WORD hinst, HWND d, WORD m, WORD wp, DWORD lp, IDLGPROC self);
 
 #define DEVNAME  "AT-DOS Laserdrucker"
+#define NDEV 2
+static const char __far *const __far devn[NDEV] = { DEVNAME, "AT-DOS Farbdrucker" };
 #define DRVNAME  "ATPCL"
 
 /* ---- Einstellungen (DEVMODE-Teil) ---------------------------------- */
@@ -75,21 +83,47 @@ struct pset {
     short paper;                /* 9 A4, 1 Letter                       */
     short dpi;                  /* 75, 150, 300                         */
     short copies;
+    short dev;                  /* 0 Laser, 1 Farbe (devn)               */
 };
-static struct pset defs;        /* aus der WIN.INI                      */
+static struct pset defs;        /* Standarddrucker aus der WIN.INI       */
 static BYTE defs_ok;
+static short defdev;            /* Standarddrucker (devn)                */
 static char port[16];           /* Standardanschluss "LPT1:"            */
 static char sec[48];            /* "[AT-DOS Laserdrucker,LPT1]"         */
 static char tmp[96];
 
-static void sec_make(LPCSTR p)
+static void sec_make(short dev, LPCSTR p)
 {
     short k;
-    fstrcpy(sec, DEVNAME ",");
+    fstrcpy(sec, devn[dev]);
+    fstrcat_(sec, ",");
     k = fstrlen(sec);
     while (*p && *p != ':' && k < (short)sizeof(sec) - 1)
         sec[k++] = *p++;
     sec[k] = 0;
+}
+/* Geraetename -> Nummer (unbekannt: -1) */
+static short dev_of(LPCSTR n)
+{
+    short i;
+    if (n && n[0])
+        for (i = 0; i < NDEV; i++)
+            if (!fstricmp(n, devn[i]))
+                return i;
+    return -1;
+}
+/* Einstellungen eines Geraets aus seinem Abschnitt [Name,LPTn] */
+static void set_load(struct pset FAR *s, short dev)
+{
+    sec_make(dev, port);
+    s->dev = dev;
+    s->orient = GetProfileInt(sec, "Orientation", 1);
+    s->paper = GetProfileInt(sec, "PaperSize", 9);
+    s->dpi = GetProfileInt(sec, "Resolution", dev ? 150 : 300);
+    s->copies = 1;
+    if (s->orient != 2) s->orient = 1;
+    if (s->paper != 1) s->paper = 9;
+    if (s->dpi != 75 && s->dpi != 150) s->dpi = 300;
 }
 /* Standarddrucker aus [windows] device=Name,Treiber,Anschluss */
 static void def_load(void)
@@ -103,14 +137,13 @@ static void def_load(void)
         if (tmp[i] == ',')
             k++;
     fstrncpy(port, k == 2 && tmp[i] ? tmp + i : "LPT1:", sizeof(port));
-    sec_make(port);
-    defs.orient = GetProfileInt(sec, "Orientation", 1);
-    defs.paper = GetProfileInt(sec, "PaperSize", 9);
-    defs.dpi = GetProfileInt(sec, "Resolution", 300);
-    defs.copies = 1;
-    if (defs.orient != 2) defs.orient = 1;
-    if (defs.paper != 1) defs.paper = 9;
-    if (defs.dpi != 75 && defs.dpi != 150) defs.dpi = 300;
+    for (i = 0; tmp[i] && tmp[i] != ','; i++)
+        ;
+    tmp[i] = 0;
+    defdev = dev_of(tmp);
+    if (defdev < 0)
+        defdev = 0;
+    set_load(&defs, defdev);
 }
 static void numtxt(LPSTR b, WORD v)
 {
@@ -121,15 +154,17 @@ static void numtxt(LPSTR b, WORD v)
         *b++ = t[--n];
     *b = 0;
 }
-static void def_save(void)
+static void set_save(const struct pset FAR *s)
 {
-    numtxt(tmp, defs.orient);
+    sec_make(s->dev, port);
+    numtxt(tmp, s->orient);
     WriteProfileString(sec, "Orientation", tmp);
-    numtxt(tmp, defs.paper);
+    numtxt(tmp, s->paper);
     WriteProfileString(sec, "PaperSize", tmp);
-    numtxt(tmp, defs.dpi);
+    numtxt(tmp, s->dpi);
     WriteProfileString(sec, "Resolution", tmp);
 }
+#define def_save() set_save(&defs)
 /* DEVMODE (Windows 3.1, 68 Byte) -> Einstellungen */
 #define DM_SIZE 68
 static void dm_take(struct pset FAR *s, const BYTE FAR *dm)
@@ -138,6 +173,8 @@ static void dm_take(struct pset FAR *s, const BYTE FAR *dm)
     if (!dm || *(const WORD FAR *)(dm + 36) < 54)
         return;
     f = *(const DWORD FAR *)(dm + 40);
+    if (dev_of((LPCSTR)dm) >= 0)                /* dmDeviceName          */
+        s->dev = dev_of((LPCSTR)dm);
     if ((f & 1) && *(const short FAR *)(dm + 44) >= 1 && *(const short FAR *)(dm + 44) <= 2)
         s->orient = *(const short FAR *)(dm + 44);
     if ((f & 2) && (*(const short FAR *)(dm + 46) == 1 || *(const short FAR *)(dm + 46) == 9))
@@ -157,7 +194,7 @@ static void dm_take(struct pset FAR *s, const BYTE FAR *dm)
 static void dm_fill(BYTE FAR *dm, const struct pset FAR *s)
 {
     fmemset(dm, 0, DM_SIZE);
-    fstrncpy((LPSTR)dm, DEVNAME, 32);
+    fstrncpy((LPSTR)dm, devn[s->dev], 32);
     *(WORD FAR *)(dm + 32) = 0x030A;            /* dmSpecVersion         */
     *(WORD FAR *)(dm + 34) = 0x0100;
     *(WORD FAR *)(dm + 36) = DM_SIZE;
@@ -168,7 +205,7 @@ static void dm_fill(BYTE FAR *dm, const struct pset FAR *s)
     *(short FAR *)(dm + 54) = s->copies;
     *(short FAR *)(dm + 56) = 7;                /* DMBIN_AUTO            */
     *(short FAR *)(dm + 58) = s->dpi;
-    *(short FAR *)(dm + 60) = 1;                /* DMCOLOR_MONOCHROME    */
+    *(short FAR *)(dm + 60) = s->dev ? 2 : 1;   /* DMCOLOR_COLOR/MONO    */
     *(short FAR *)(dm + 62) = 1;
     *(short FAR *)(dm + 64) = s->dpi;
     *(short FAR *)(dm + 66) = 1;                /* DMTT_BITMAP           */
@@ -181,6 +218,7 @@ static struct prn {
     HDC   dc;                   /* 0 = frei                              */
     HGDIOBJ bm, obm, font;
     BYTE  ic;                   /* nur Auskunft (CreateIC)               */
+    BYTE  color;                /* Farbdrucker: Seite in GUI-Farben      */
     BYTE  doc, page, band, err;
     struct pset s;
     WORD  pw, ph, ox, oy;       /* Papier, Rand links/oben (Punkte)      */
@@ -193,6 +231,7 @@ static struct prn {
 } pr[NPR];
 static BYTE ob[OBUF];
 static BYTE rb[680];            /* eine Zeile (300 dpi Letter quer: 413 Byte) */
+static BYTE rb2[680], rb3[680]; /* Farbe: Magenta, Gelb                  */
 
 static struct prn *pdc(HDC h)
 {
@@ -239,7 +278,8 @@ static int page_new(struct prn *p)
     HGDIOBJ b;
     for (;;) {
         geom(p);
-        b = p->ic ? CreateBitmap(8, 8, 1, 1, 0) : CreateBitmap(p->w, p->h, 1, 1, 0);
+        b = p->ic ? CreateBitmap(8, 8, 1, 1, 0) :
+            p->color ? gdi_pagebm(p->w, p->h) : CreateBitmap(p->w, p->h, 1, 1, 0);
         if (b || p->s.dpi <= 75)
             break;
         p->s.dpi = p->s.dpi == 300 ? 150 : 75;
@@ -269,7 +309,9 @@ static void page_clear(struct prn *p)
     BYTE FAR *r;
     /* direkt in der Bitmap: PatBlt rechnete im Abbildungsmodus des
        Programms (Access: Twips) und loeschte nur eine Ecke */
-    if (!p->ic)
+    if (p->color && !p->ic)
+        gdi_bmwhite(p->bm);
+    else if (!p->ic)
         for (y = 0; y < p->h && (r = gdi_bmrow(p->bm, y, &pitch)) != 0; y++)
             fmemset(r, 0xFF, pitch);            /* weiss = 1              */
     p->page = 1;
@@ -280,7 +322,7 @@ static HDC prn_new(LPCSTR dev, LPCSTR prt, const BYTE FAR *dm, BYTE ic)
 {
     short i;
     struct prn *p;
-    (void)dev;
+    short dv;
     def_load();
     for (i = 0; i < NPR && pr[i].dc; i++)
         ;
@@ -288,9 +330,14 @@ static HDC prn_new(LPCSTR dev, LPCSTR prt, const BYTE FAR *dm, BYTE ic)
         return 0;
     p = &pr[i];
     fmemset(p, 0, sizeof(*p));
-    p->s = defs;
+    dv = dev_of(dev);
+    if (dv < 0 || dv == defdev)
+        p->s = defs;
+    else
+        set_load(&p->s, dv);
     dm_take(&p->s, dm);
     p->ic = ic;
+    p->color = p->s.dev == 1;
     p->fh = 0xFFFF;
     fstrncpy(p->out, prt && prt[0] ? prt : port, sizeof(p->out));
     if ((p->dc = CreateCompatibleDC(0)) == 0)
@@ -383,10 +430,10 @@ short prn_caps(HDC h, short i)
     case 8: return p->w;                        /* HORZRES               */
     case 10: return p->h;
     case 12: return 1;                          /* BITSPIXEL             */
-    case 14: return 1;                          /* PLANES                */
+    case 14: return p->color ? 3 : 1;           /* PLANES (C, M, Y)      */
     case 16: return -1;                         /* NUMBRUSHES            */
     case 18: return 2;                          /* NUMPENS               */
-    case 24: return 2;                          /* NUMCOLORS             */
+    case 24: return p->color ? 8 : 2;           /* NUMCOLORS             */
     case 26: return 0x40;                       /* PDEVICESIZE           */
     case 28: return 0;                          /* CURVECAPS: GDI malt   */
     case 30: return 0x0022;
@@ -529,6 +576,53 @@ static WORD packbits(BYTE FAR *d, const BYTE FAR *s, WORD n)
     return o;
 }
 
+/* Ende einer Seite (beide Wege) */
+static int page_fin(struct prn *p)
+{
+    esc(p, "*r", 0, 'B');
+    put(p, (const BYTE FAR *)"\f", 1);
+    flush(p);
+    p->npage++;
+    return !p->err;
+}
+/* Farbseite: je Zeile drei Ebenen (Farbe = 1), *b#V fuer C und M, *b#W
+   fuer Gelb (schliesst die Zeile ab); leere Zeilen als *b#Y */
+static int page_outc(struct prn *p, WORD n, BYTE FAR *pk)
+{
+    WORD y, k, blank = 0, pl;
+    BYTE FAR *e[3];
+    e[0] = rb; e[1] = rb2; e[2] = rb3;
+    for (y = 0; y < p->h; y++) {
+        gdi_rowcmy(p->bm, y, p->w, rb, rb2, rb3);
+        for (k = 0; k < n && !rb[k] && !rb2[k] && !rb3[k]; k++)
+            ;
+        if (k == n) {
+            blank++;
+        } else {
+            if (blank) {
+                esc(p, "*b", blank, 'Y');
+                blank = 0;
+            }
+            for (pl = 0; pl < 3; pl++) {
+                WORD last = n;
+                while (last && !e[pl][last - 1])
+                    last--;
+                k = last ? packbits(pk, e[pl], last) : 0;
+                esc(p, "*b", k, pl < 2 ? 'V' : 'W');
+                put(p, pk, k);
+            }
+        }
+        if ((y & 63) == 63) {
+            flush(p);
+            if (!ask_abort(p))
+                return 0;
+        }
+        if (p->err)
+            return 0;
+    }
+    return page_fin(p);
+}
+
 /* Seite ausgeben: Zeilen schwarz = 1 (die Bitmap hat hell = 1) */
 static int page_out(struct prn *p)
 {
@@ -542,8 +636,12 @@ static int page_out(struct prn *p)
     esc(p, "*p", 0, 'x');
     esc(p, "*p", (WORD)((DWORD)p->oy * 300 / p->s.dpi), 'Y');
     esc(p, "*r", 1, 'A');                       /* ab Schreibstelle      */
+    if (p->color)                               /* drei Ebenen C, M, Y   */
+        put(p, (const BYTE FAR *)"\x1B*r-3U", 6);
     esc(p, "*b", 2, 'M');                       /* TIFF PackBits         */
     n = (p->w + 7) >> 3;
+    if (p->color)
+        return page_outc(p, n, pk);
     m = (BYTE)(0xFF << ((8 - (p->w & 7)) & 7));
     for (y = 0; y < p->h; y++) {
         const BYTE FAR *r = gdi_bmrow(p->bm, y, &pitch);
@@ -574,11 +672,7 @@ static int page_out(struct prn *p)
         if (p->err)
             return 0;
     }
-    esc(p, "*r", 0, 'B');
-    put(p, (const BYTE FAR *)"\f", 1);
-    flush(p);
-    p->npage++;
-    return !p->err;
+    return page_fin(p);
 }
 
 /* ---- Auftrag und Seiten -------------------------------------------- */
@@ -871,10 +965,11 @@ static DWORD dhook;
 static WORD dinst;
 static BYTE pinit;              /* WM_INITDIALOG laeuft (EN_CHANGE nicht werten) */
 
-static void prn_text(LPSTR b)
+static void prn_text(LPSTR b, short dev)
 {
     short k;
-    fstrcpy(b, DEVNAME " an ");
+    fstrcpy(b, devn[dev]);
+    fstrcat_(b, " an ");
     k = fstrlen(b);
     fstrncpy(b + k, port, 20);
 }
@@ -884,12 +979,18 @@ static BOOL FAR setup_proc(HWND d, WORD m, WORD wp, DWORD lp)
     if (cd_hook(dhook, dinst, d, m, wp, lp, (IDLGPROC)setup_proc))
         return cd_ret;
     switch (m) {
-    case WM_INITDIALOG:
-        prn_text(tmp);
+    case WM_INITDIALOG: {
+        short i;
+        tmp[0] = '(';
+        prn_text(tmp + 1, defdev);
+        fstrcat_(tmp, ")");
         SetDlgItemText(d, ID_DEFN, tmp);
-        SendDlgItemMessage(d, ID_PRNS, CB_ADDSTRING, 0, (DWORD)(LPSTR)tmp);
-        SendDlgItemMessage(d, ID_PRNS, CB_SETCURSEL, 0, 0);
-        CheckRadioButton(d, ID_DEF, ID_SPEC, ID_DEF);
+        for (i = 0; i < NDEV; i++) {            /* Druckerwahl          */
+            prn_text(tmp, i);
+            SendDlgItemMessage(d, ID_PRNS, CB_ADDSTRING, 0, (DWORD)(LPSTR)tmp);
+        }
+        SendDlgItemMessage(d, ID_PRNS, CB_SETCURSEL, ds.dev, 0);
+        CheckRadioButton(d, ID_DEF, ID_SPEC, ds.dev == defdev ? ID_DEF : ID_SPEC);
         CheckRadioButton(d, ID_HOCH, ID_QUER, ds.orient == 2 ? ID_QUER : ID_HOCH);
         SendDlgItemMessage(d, ID_PAPER, CB_ADDSTRING, 0, (DWORD)(LPSTR)"A4 210 x 297 mm");
         SendDlgItemMessage(d, ID_PAPER, CB_ADDSTRING, 0, (DWORD)(LPSTR)"Letter 8 1/2 x 11 Zoll");
@@ -898,13 +999,21 @@ static BOOL FAR setup_proc(HWND d, WORD m, WORD wp, DWORD lp)
         SendDlgItemMessage(d, ID_SRC, CB_SETCURSEL, 0, 0);
         EnableWindow(GetDlgItem(d, ID_SETUP), 0);
         return 1;
+    }
     case WM_COMMAND:
         switch (wp) {
-        case IDOK:
+        case ID_PRNS:                           /* CBN_SELCHANGE         */
+            if (HIWORD(lp) == 1)
+                CheckRadioButton(d, ID_DEF, ID_SPEC, ID_SPEC);
+            return 0;
+        case IDOK: {
+            short v = (short)SendDlgItemMessage(d, ID_PRNS, CB_GETCURSEL, 0, 0);
+            ds.dev = IsDlgButtonChecked(d, ID_SPEC) && v >= 0 && v < NDEV ? v : defdev;
             ds.orient = IsDlgButtonChecked(d, ID_QUER) ? 2 : 1;
             ds.paper = SendDlgItemMessage(d, ID_PAPER, CB_GETCURSEL, 0, 0) == 1 ? 1 : 9;
             EndDialog(d, 1);
             return 1;
+        }
         case IDCANCEL:
             EndDialog(d, 0);
             return 1;
@@ -944,7 +1053,7 @@ static BOOL FAR print_proc(HWND d, WORD m, WORD wp, DWORD lp)
     switch (m) {
     case WM_INITDIALOG:
         pinit = 1;
-        prn_text(tmp);
+        prn_text(tmp, ds.dev);
         SetDlgItemText(d, ID_PRN, tmp);
         CheckRadioButton(d, ID_ALL, ID_PAGES,
                          (fl & PD_PAGENUMS) ? ID_PAGES : (fl & PD_SELECTION) ? ID_SEL : ID_ALL);
@@ -983,7 +1092,10 @@ static BOOL FAR print_proc(HWND d, WORD m, WORD wp, DWORD lp)
                 CheckRadioButton(d, ID_ALL, ID_PAGES, ID_PAGES);
             return 0;
         case ID_SETUP:
-            run_setup(d);
+            if (run_setup(d)) {                 /* anderer Drucker?      */
+                prn_text(tmp, ds.dev);
+                SetDlgItemText(d, ID_PRN, tmp);
+            }
             return 1;
         case IDOK: {
             BOOL ok;
@@ -1045,11 +1157,11 @@ static void pd_handles(void)
         fstrcpy((LPSTR)b + o, DRVNAME);
         o += sizeof(DRVNAME);
         *(WORD FAR *)(b + 2) = o;
-        fstrcpy((LPSTR)b + o, DEVNAME);
-        o += sizeof(DEVNAME);
+        fstrcpy((LPSTR)b + o, devn[ds.dev]);
+        o += fstrlen(devn[ds.dev]) + 1;
         *(WORD FAR *)(b + 4) = o;
         fstrncpy((LPSTR)b + o, port, 16);
-        *(WORD FAR *)(b + 6) = 1;               /* DN_DEFAULTPRN         */
+        *(WORD FAR *)(b + 6) = ds.dev == defdev; /* DN_DEFAULTPRN        */
     }
     *(WORD FAR *)(pd + 6) = hm;
     *(WORD FAR *)(pd + 8) = hn;
@@ -1080,10 +1192,12 @@ BOOL API PrintDlg(BYTE FAR *p)
         r = 1;
     } else if (fl & PD_PRINTSETUP) {
         r = run_setup(owner);
-        if (r) {                                /* neue Vorgabe merken   */
-            defs.orient = ds.orient;
-            defs.paper = ds.paper;
-            def_save();
+        if (r) {                                /* je Drucker merken     */
+            set_save(&ds);
+            if (ds.dev == defdev) {
+                defs.orient = ds.orient;
+                defs.paper = ds.paper;
+            }
         }
     } else {
         dhook = (fl & PD_ENABLEPRINTHOOK) ? *(DWORD FAR *)(p + 32) : 0;
@@ -1111,7 +1225,7 @@ BOOL API PrintDlg(BYTE FAR *p)
         fl = *(DWORD FAR *)(p + 12);
         if (fl & (PD_RETURNDC | PD_RETURNIC)) {
             BYTE FAR *b = (BYTE FAR *)GlobalLock(*(WORD FAR *)(p + 6));
-            HDC h = prn_new(DEVNAME, (fl & PD_PRINTTOFILE) ? "FILE:" : port, b,
+            HDC h = prn_new(devn[ds.dev], (fl & PD_PRINTTOFILE) ? "FILE:" : port, b,
                             (BYTE)((fl & PD_RETURNDC) ? 0 : 1));
             *(WORD FAR *)(p + 10) = h;
         }
@@ -1176,11 +1290,16 @@ short API ExtDeviceMode(HWND w, WORD hdrv, BYTE FAR *out, LPCSTR dev, LPCSTR prt
                         const BYTE FAR *in, LPCSTR prof, WORD mode)
 {
     struct pset s;
-    (void)hdrv; (void)dev; (void)prt; (void)prof;
+    short dv;
+    (void)hdrv; (void)prt; (void)prof;
     if (!mode)
         return DM_SIZE;
     def_load();
-    s = defs;
+    dv = dev_of(dev);
+    if (dv < 0 || dv == defdev)
+        s = defs;
+    else
+        set_load(&s, dv);
     if (mode & 8)
         dm_take(&s, in);
     if (mode & 4) {
@@ -1198,11 +1317,13 @@ short API ExtDeviceMode(HWND w, WORD hdrv, BYTE FAR *out, LPCSTR dev, LPCSTR prt
     }
     if ((mode & 2) && out)
         dm_fill(out, &s);
-    if (mode & 1) {
-        defs.orient = s.orient;
-        defs.paper = s.paper;
-        defs.dpi = s.dpi;
-        def_save();
+    if (mode & 1) {                             /* je Drucker merken     */
+        set_save(&s);
+        if (s.dev == defdev) {
+            defs.orient = s.orient;
+            defs.paper = s.paper;
+            defs.dpi = s.dpi;
+        }
     }
     return 1;                                   /* IDOK                  */
 }

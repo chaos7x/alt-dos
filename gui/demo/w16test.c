@@ -5,7 +5,8 @@
  * Selektoren, grosse Bloecke, Profile, Datei-Aufrufe von Windows 95,
  * Metadateien (aufzeichnen + abspielen), Pfade, Boegen, DrawEdge/
  * DrawFrameControl, FloodFill, DDEML, TOOLHELP, WINSOCK und das Drucken
- * (Standarddrucker, Seite nach W16TEST.PRN); schreibt
+ * (Standarddrucker, Seite nach W16TEST.PRN; Farbdrucker nach
+ * W16TESTC.PRN); schreibt
  * W16TEST.TXT ins aktuelle Verzeichnis (Zeilen "OK ..."/"FEHLER ...")
  * und zeigt die Zeichnungen im Fenster. Ohne Laufzeitbibliothek wie
  * HALLOW (w16crt.asm, Importe aus gui/ordinals.txt).
@@ -38,6 +39,7 @@ DWORD WINAPI GetFileAttributes(LPCSTR);
 HANDLE WINAPI FindFirstFile(LPCSTR, void FAR *);
 BOOL  WINAPI FindNextFile(HANDLE, void FAR *);
 BOOL  WINAPI FindClose(HANDLE);
+int   WINAPI ExtDeviceMode(HWND, HANDLE, void FAR *, LPSTR, LPSTR, void FAR *, LPSTR, WORD);
 UINT  WINAPI LocalCountFree(void);
 UINT  WINAPI GetExePtr(HANDLE);
 BOOL  WINAPI SubtractRect(RECT FAR *, const RECT FAR *, const RECT FAR *);
@@ -980,6 +982,69 @@ static void t_print(void)
         _lclose(fh);
 }
 
+/* Druck Stufe 2b: Farbdrucker (PCL 5c, drei Ebenen) */
+static void t_printc(void)
+{
+    DOCINFO di;
+    HBRUSH b;
+    HDC h;
+    HFILE fh;
+    RECT r;
+    int dpi, x, y;
+    DWORD c1, c2;
+    static BYTE dm[68];
+    h = CreateDC("ATPCL", "AT-DOS Farbdrucker", "FILE:", 0);
+    res(h && GetDeviceCaps(h, NUMCOLORS) == 8 && GetDeviceCaps(h, PLANES) == 3,
+        "Farbdrucker: CreateDC, 8 Farben");
+    if (!h)
+        return;
+    res(ExtDeviceMode(0, 0, dm, "AT-DOS Farbdrucker", "LPT1:", 0, 0, 2) == IDOK &&
+        lstrcmp((LPSTR)dm, "AT-DOS Farbdrucker") == 0 && *(short FAR *)(dm + 60) == 2,
+        "Farbdrucker: ExtDeviceMode (Name, dmColor)");
+    dpi = GetDeviceCaps(h, LOGPIXELSY);
+    di.cbSize = sizeof(di);
+    di.lpszDocName = "W16TEST Farbe";
+    di.lpszOutput = "W16TESTC.PRN";
+    res(StartDoc(h, &di) > 0 && StartPage(h) > 0, "Farbdrucker: StartDoc/StartPage");
+    for (x = 0; x < 6; x++) {           /* Rot, Gruen, Blau, Cyan, Magenta, Gelb */
+        static const DWORD __far col[6] = { RGB(255, 0, 0), RGB(0, 255, 0), RGB(0, 0, 255),
+                                            RGB(0, 255, 255), RGB(255, 0, 255), RGB(255, 255, 0) };
+        b = CreateSolidBrush(col[x]);
+        r.left = dpi / 2 + x * dpi; r.top = dpi / 2; r.right = r.left + dpi * 3 / 4; r.bottom = dpi * 3 / 2;
+        FillRect(h, &r, b);
+        DeleteObject(b);
+    }
+    b = CreateSolidBrush(RGB(255, 128, 0));     /* Orange: Mischfarbe     */
+    r.left = dpi / 2; r.top = dpi * 2; r.right = dpi * 3; r.bottom = dpi * 3;
+    FillRect(h, &r, b);
+    DeleteObject(b);
+    c1 = GetPixel(h, dpi, dpi) & 0xFFFFFFUL;
+    for (y = 0, x = 0; x < 8; x++)              /* zwei Farben im Raster  */
+        if ((GetPixel(h, dpi + x, dpi * 5 / 2) & 0xFFFFFFUL) != (GetPixel(h, dpi, dpi * 5 / 2) & 0xFFFFFFUL))
+            y++;
+    c2 = GetPixel(h, dpi * 4, dpi * 4) & 0xFFFFFFUL;
+    res(c1 == RGB(255, 0, 0) && c2 == RGB(255, 255, 255), "Farbdrucker: Flaeche rot, Rest weiss");
+    res(y > 0, "Farbdrucker: Mischfarbe gerastert");
+    gbi.h.biSize = sizeof(BITMAPINFOHEADER);
+    gbi.h.biWidth = 64; gbi.h.biHeight = 8; gbi.h.biPlanes = 1; gbi.h.biBitCount = 8;
+    for (x = 0; x < 256; x++) {                 /* Verlauf rot -> blau    */
+        gbi.c[x].rgbRed = (BYTE)(255 - x); gbi.c[x].rgbGreen = 0;
+        gbi.c[x].rgbBlue = (BYTE)x; gbi.c[x].rgbReserved = 0;
+    }
+    for (y = 0; y < 8; y++)
+        for (x = 0; x < 64; x++)
+            gpx[y * 64 + x] = (BYTE)(x * 4);
+    StretchDIBits(h, dpi / 2, dpi * 4, dpi * 4, dpi / 2, 0, 0, 64, 8,
+                  gpx, (BITMAPINFO FAR *)&gbi, DIB_RGB_COLORS, SRCCOPY);
+    TextOut(h, dpi / 2, dpi * 5, "AT-DOS Farbdrucker", 18);
+    res(EndPage(h) > 0 && EndDoc(h) > 0, "Farbdrucker: EndPage/EndDoc");
+    DeleteDC(h);
+    fh = _lopen("W16TESTC.PRN", 0);
+    res(fh != HFILE_ERROR && _llseek(fh, 0, 2) > 1000, "Farbdrucker: PCL 5c geschrieben");
+    if (fh != HFILE_ERROR)
+        _lclose(fh);
+}
+
 int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
 {
     WNDCLASS wc;
@@ -1004,6 +1069,7 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     t_exec();
     t_fault();
     t_print();
+    t_printc();
     wc.style = CS_HREDRAW | CS_VREDRAW;
     wc.lpfnWndProc = WndProc;
     wc.cbClsExtra = wc.cbWndExtra = 0;

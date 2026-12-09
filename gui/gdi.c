@@ -2407,7 +2407,28 @@ static int prfill(struct dcs FAR *d, short x0, short y0, short x1, short y1, DWO
     BYTE pat[8], m0, m1, m;
     short i, j, y;
     RECT r;
-    if (tnp != 1 || !d->mem || (rgb >> 24) || !prn_isbm(d->bmo))
+    if (!d->mem || (rgb >> 24) || !prn_isbm(d->bmo))
+        return 0;
+    if (tnp == 8 && NPC == 4) {         /* Farbseite: Nummern der 16 Farben */
+        BYTE a, bb, k;
+        if ((k = dpick(rgb & 0xFFFFFFUL, &a, &bb)) == 0)
+            return 0;
+        for (i = 0; i < d->c.n; i++) {
+            r.left = x0; r.top = y0; r.right = x1; r.bottom = y1;
+            rect_and(&r, &d->c.r[i]);
+            if (r.left < 0) r.left = 0;
+            if (r.top < 0) r.top = 0;
+            if (r.right > tw) r.right = tw;
+            if (r.bottom > th) r.bottom = th;
+            for (y = r.top; y < r.bottom; y++) {
+                BYTE FAR *q = TBR(0, y);
+                for (j = r.left; j < r.right; j++)
+                    q[j] = bayer[y & 3][j & 3] < k ? bb : a;
+            }
+        }
+        return 1;
+    }
+    if (tnp != 1)
         return 0;
     L = ((WORD)(BYTE)rgb * 77u + (WORD)(BYTE)(rgb >> 8) * 150u +
          (WORD)(BYTE)(rgb >> 16) * 29u) >> 8;
@@ -4228,6 +4249,60 @@ BYTE FAR *gdi_bmrow(HGDIOBJ o, WORD y, WORD FAR *pitch)
     *pitch = b->pitch;
     return bmrow(b, y);
 }
+/* Farbdrucker (Stufe 2b): Seite als Bitmap mit einem Byte bzw. Wort je
+   Punkt in Streifen - im 16-Farben-Betrieb waeren vier Ebenen je ueber
+   64 KB; dort stehen die Nummern der 16 Grundfarben darin */
+HGDIOBJ gdi_pagebm(WORD w, WORD h)
+{
+    return bm_new(w, h, (BYTE)(NPC == 4 ? 8 : NPC));
+}
+void gdi_bmwhite(HGDIOBJ o)
+{
+    struct bmp *b = bptr(o);
+    WORD y, x;
+    if (!b)
+        return;
+    for (y = 0; y < b->h; y++) {
+        BYTE FAR *r = bmrow(b, y);
+        if (b->np == 8 && NPC == 4)
+            fmemset(r, 15, b->w);
+        else if (b->np == 8 || b->np == 1)
+            fmemset(r, b->np == 1 ? 0xFF : (BYTE)PWHITE, b->pitch);
+        else if (b->np == 16)
+            for (x = 0; x < b->w; x++)
+                ((WORD FAR *)r)[x] = (WORD)PWHITE;
+        else
+            fmemset(r, 0xFF, b->pitch);
+    }
+}
+/* Zeile y -> drei Ebenen Cyan, Magenta, Gelb (1 = Farbe drucken), je
+   Grundfarbe gerastert wie die einfarbige Seite (bayer8) */
+void gdi_rowcmy(HGDIOBJ o, WORD y, WORD w, BYTE FAR *c, BYTE FAR *m, BYTE FAR *ye)
+{
+    struct bmp *b = bptr(o);
+    BYTE FAR *r;
+    WORD x, n = (w + 7) >> 3;
+    BYTE bit, t, i;
+    DWORD v;
+    fmemset(c, 0, n); fmemset(m, 0, n); fmemset(ye, 0, n);
+    if (!b || y >= b->h)
+        return;
+    r = bmrow(b, y);
+    for (x = 0; x < w && x < b->w; x++) {
+        if (b->np == 8)
+            v = px_rgb(NPC == 4 ? (PIX)(r[x] & 15) : (PIX)r[x]);
+        else
+            v = px_rgb(DGET(b->np, r, x));
+        if ((v & 0xFFFFFFUL) == 0xFFFFFFUL)
+            continue;
+        t = bayer8[((y & 7) << 3) | (x & 7)];
+        bit = (BYTE)(0x80 >> (x & 7));
+        i = (BYTE)(x >> 3);
+        if (t >= (((WORD)(BYTE)v * 65u) >> 8)) c[i] |= bit;
+        if (t >= (((WORD)(BYTE)(v >> 8) * 65u) >> 8)) m[i] |= bit;
+        if (t >= (((WORD)(BYTE)(v >> 16) * 65u) >> 8)) ye[i] |= bit;
+    }
+}
 HBITMAP API CreateCompatibleBitmap(HDC h, short w, short hh)
 {
     struct dcs FAR *d = dptr(h);
@@ -5108,6 +5183,8 @@ static void dib_rows(struct bmp *b, WORD w, WORD h, WORD bpp, const BYTE FAR *ma
    DIB (Farbtabelle bzw. 24 Bit) gerastert - ueber eine Bitmap im
    16-Farben-Betrieb blieben von einem Verlauf nur drei Stufen. Nur
    unverdichtet, DIB_RGB_COLORS, SRCCOPY, ohne Spiegelung; sonst 0 */
+/* Ecken des Farbwuerfels (Bit 2 R, 1 G, 0 B) -> Nummer der 16 Grundfarben */
+static const BYTE __far ecke[8] = { 0, 12, 10, 14, 9, 13, 11, 15 };
 static int prn_sdib(HDC hd, short x, short y, short w, short h, short xs, short ys,
                     short ws, short hs, const BYTE FAR *bits, const BYTE FAR *bi,
                     WORD use, DWORD rop)
@@ -5140,6 +5217,8 @@ static int prn_sdib(HDC hd, short x, short y, short w, short h, short xs, short 
         return 0;
     top = (short)bh - ys - hs;                  /* obere Quellzeile      */
     tgt(d);
+    if (tnp != 1 && !(tnp == 8 && NPC == 4))    /* Drucker einfarbig, Farbe */
+        return 0;
     for (i = 0; i < d->c.n; i++) {
         RECT c = d->c.r[i];
         if (c.left < X0) c.left = X0;
@@ -5190,7 +5269,13 @@ static int prn_sdib(HDC hd, short x, short y, short w, short h, short xs, short 
                         rgb = (DWORD)e3[2] | ((DWORD)e3[1] << 8) | ((DWORD)e3[0] << 16);
                     }
                 }
-                if (pdot(rgb, xx, yy)) q[xx >> 3] |= m; else q[xx >> 3] &= ~m;
+                if (tnp == 8) {         /* Farbseite: je Kanal gerastert */
+                    BYTE t = bayer8[((yy & 7) << 3) | (xx & 7)], v = 0;
+                    if (t < (((WORD)(BYTE)rgb * 65u) >> 8)) v |= 4;
+                    if (t < (((WORD)(BYTE)(rgb >> 8) * 65u) >> 8)) v |= 2;
+                    if (t < (((WORD)(BYTE)(rgb >> 16) * 65u) >> 8)) v |= 1;
+                    q[xx] = ecke[v];
+                } else if (pdot(rgb, xx, yy)) q[xx >> 3] |= m; else q[xx >> 3] &= ~m;
                 e += ws;
                 while (e >= (WORD)DW) { e -= DW; sx++; }
             }

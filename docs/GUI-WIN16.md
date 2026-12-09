@@ -2503,7 +2503,7 @@ Vorschau richtig, gedruckt über Strg+P an LPT1 (QEMU `-parallel file:`):
 drei Seiten, 128 KB PCL in 5 s, Inhalt wie die Vorschau. Neue Seiten
 werden direkt in der Bitmap gelöscht (PatBlt rechnete in Twips).
 Offen: Word/Excel/PowerPoint, Druck auf echtes LPT in 86Box, Graustufen
-(erledigt in Stufe 2a), Stiftbreiten, INT 3Dh (FWAIT-Emulator)
+(erledigt in Stufe 2a), Farbe (Stufe 2b), Stiftbreiten, INT 3Dh (FWAIT-Emulator)
 wird nur übergangen.
 
 ### Stufe 2a: Graustufen (09.12.2026, 6.6)
@@ -2534,6 +2534,46 @@ Geprüft in QEMU: W16TEST 117 OK (neu: graue Fläche gerastert – 8×8-Feld
 mit 17..47 weißen Punkten –, Verlauf über 900 Punkte breit, rechts
 dunkel), die PCL-Datei mit dem Leser angesehen (Fläche 50 % Grau,
 Verlauf in allen Stufen).
+
+### Stufe 2b: Farbdrucker (09.12.2026, 6.6)
+
+Zweites Gerät „AT-DOS Farbdrucker“ am selben Treiber ATPCL (Tabelle
+`devn` in print.c, gewählt über den Gerätenamen bei CreateDC/CreateIC,
+DEVMODE `dmDeviceName` und die Druckereinrichtung). Ausgabe PCL 5c wie
+HP Color LaserJet/DeskJet: `ESC*r-3U` (einfache Farbe, CMY), je Zeile
+`ESC*b#V` Cyan, `ESC*b#V` Magenta, `ESC*b#W` Gelb, PackBits wie beim
+Laserdrucker, leere Zeilen als `ESC*b#Y`.
+
+- Seite: eine Bitmap mit einem Byte je Punkt in Streifen
+  (`gdi_pagebm`, GDI2_TEXT). Im 16-Farben-Betrieb stehen darin die
+  Nummern der 16 Grundfarben – vier Ebenen wären bei 150 dpi je über
+  64 KB; bei 256 Farben, High/True Color das Format des Bildschirms.
+  Vorgabe 150 dpi (eine A4-Seite ~2 MB bei 300 dpi), reicht der
+  Speicher nicht, geht es wie beim Laserdrucker auf 150/75 dpi zurück.
+- Mischfarben (Pinsel) im 16-Farben-Betrieb im Raster aus zwei
+  Grundfarben wie auf dem Bildschirm (`prfill`, `dpick`); StretchDIBits
+  rastert die DIB-Farben je Kanal auf die acht Ecken des Farbwürfels
+  (`prn_sdib`), ein Verlauf bleibt fein.
+- Ausgabe: `gdi_rowcmy` zerlegt jede Zeile in Cyan/Magenta/Gelb, je
+  Kanal mit demselben 8×8-Bayer-Raster (Schwarz = alle drei Farben, wie
+  bei Druckern ohne Schwarzpatrone in PCL 5c einfacher Farbe).
+- GetDeviceCaps: PLANES 3, NUMCOLORS 8; DEVMODE dmColor 2.
+- Druckerwahl (Grundlage für Stufe 2c): Einrichtungsdialog mit beiden
+  Druckern (Standarddrucker/Bestimmter Drucker), DEVNAMES mit dem
+  gewählten Gerät und DN_DEFAULTPRN, Einstellungen je Drucker im
+  WIN.INI-Abschnitt `[Gerät,Anschluss]` (ExtDeviceMode DM_UPDATE
+  schreibt in den Abschnitt des genannten Geräts); WIN.INI-Vorgaben
+  `[devices]`/`[PrinterPorts]` nennen beide Drucker, wenn die Abschnitte
+  fehlen.
+
+Geprüft in QEMU: W16TEST 124 OK (neu: CreateDC Farbdrucker mit 8 Farben,
+ExtDeviceMode mit Name und dmColor, Rot als Fläche, Orange gerastert,
+PCL 5c geschrieben); die Datei mit dem erweiterten Leser
+(`/tmp/claude-0/prn/pcl2png.py`, `*r-3U` und V/W-Ebenen) angesehen:
+sechs Grundfarben, Orange, Verlauf Rot → Blau in vielen Stufen, Text
+schwarz. Reine Programmlogik (Bitmap, Datei), daher ohne 86Box. Die
+Dialoge (Auswahl per Maus) und eine Seite „Drucker“ in CONTROL.EXE
+folgen mit Stufe 2c.
 
 ### Access-Rest (08.12.2026, nach dem Drucken)
 

@@ -552,8 +552,9 @@ Was erledigt ist, steht mit Prüfung in den Dokumenten unter `docs/`
   486 zur Laufzeit: `cpu_486`, INVLPG in `pg_win`/segpg.c (09.12.2026,
   `docs/KERNEL.md`, ohne messbaren Gewinn – weitere 486-Wege nur gemessen).
 - **GUI/Win16 offen**: PowerPoint „Unzureichende Systemressourcen“ bei leerer
-  Präsentation (Ausgeschlossenes in `docs/GUI-WIN16.md`); Drucken Stufe 2
-  (Farbe, Druckerwahl) – `docs/GUI-WIN16.md`.
+  Präsentation (Ausgeschlossenes in `docs/GUI-WIN16.md`); Drucken Stufe 2c
+  (Druckerwahl in den Dialogen, Seite „Drucker“ in CONTROL; Graustufen
+  und Farbdrucker erledigt) – `docs/GUI-WIN16.md`.
 - **Registry**: weitere Einzeldateien umstellen – `docs/REGISTRY.md`.
 - **Box**: KRNL386 in 86Box, Leerlauf 1689h, DEFRAG/FASTOPEN
   (zurückgestellt) – `docs/DOSKERN.md`; Grafiktreiber der Karte für
