@@ -96,6 +96,10 @@ in Stücken; W16TEST t_print. Reiner 286-Code, direkt übernehmbar.
 ini.c-Vorgaben; W16TEST t_printc. Reiner 286-Code; Seite braucht bei
 150 dpi ~2 MB Streifen – auf dem 286 mit wenig Speicher fällt sie auf
 75 dpi zurück.
+(17) Druckerwahl (main a095740 gui/, ea131a3 apps/): Anschluss je
+Drucker aus [devices], Vorgaben je Druck neu gelesen, Einrichtungsdialog
+mit beiden Druckern und Optionsfeldern; CONTROL-Seite „Drucker“ mit
+CPDRUCK.ICO (mkicons.py), W16TEST /P. Reiner 286-Code.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
