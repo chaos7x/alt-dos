@@ -456,6 +456,14 @@ Vorbild aus der Zeitlinie: OS/2 2.0 hat FAT im Kernel behalten und nur
 HPFS als IFS geladen; NT 3.1 hatte FAT von Anfang an als eigenen
 Treiber. AT-DOS 7.0 ginge den NT-Weg.
 
+**Rückport nach 6.x vorgesehen** (Nutzer, 09.12.2026: „Ich könnte mir
+ein Backport von 7 auf 6 das noch vorstellen“): erst in 7.0 bauen, die
+Modulschnittstelle (BMAP, Geometrie/absolute Sektoren für das DEM,
+Vorgabe-Dateisystem für Disketten) aber so schneiden, dass sich ein
+`FAT.IFS` auf 16 Bit/Watcom zurückführen lässt – wie die übrigen
+7.0-Teile. In 6.x gewinnt das Herauslösen zugleich Platz in `_TEXT`
+(voll) und in DGROUP des Kernels.
+
 ## Entscheidungen des Nutzers (09.12.2026)
 
 1. **HPFS kommt mit 6.6**, wenn möglich (Stufen 0–3).
