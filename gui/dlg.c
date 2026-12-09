@@ -80,6 +80,9 @@ short API FillRect(HDC dc, const RECT FAR *r, HBRUSH b);
 
 /* ---- Dialogtabelle ---- */
 #define NDLG 12
+HFONT API CreateFont(short h, short w, short e, short o, short wt, BYTE it, BYTE ul,
+                     BYTE so, BYTE cs, BYTE op, BYTE cp, BYTE q, BYTE pf, LPCSTR face);
+BOOL API DeleteObject(HGDIOBJ o);
 static struct dlg {
     HWND   h;
     DWORD  proc;                /* Programm: Fernzeiger; GUI: IDLGPROC */
@@ -373,6 +376,10 @@ static LONG dlg_core(HWND h, WORD m, WORD wp, DWORD lp)
             call_dlgproc(d, m, wp, lp);
             d->h = 0;
         }
+        if (w->font && w->bux) {                /* Schrift der Vorlage   */
+            DeleteObject(w->font);
+            w->font = 0;
+        }
         return 0;
     }
     return DefWindowProc(h, m, wp, lp);
@@ -423,12 +430,18 @@ static LPCSTR tstr(BYTE FAR * FAR *pp)
 
 static const char *pcls[] = { "BUTTON", "EDIT", "STATIC", "LISTBOX", "SCROLLBAR", "COMBOBOX" };
 
+/* Dialogeinheiten -> Punkte: x * bux / 4, y * buy / 8 */
+#define DUX(v)  ((short)(v) * bux / 4)
+#define DUY(v)  ((short)(v) * buy / 8)
+
 static HWND dlg_from(WORD hinst, BYTE FAR *p, HWND owner, DWORD proc, DWORD param, BYTE intl)
 {
     DWORD st = *(DWORD FAR *)p;
     BYTE n = p[4], i;
-    short x = *(short FAR *)(p + 5) * 2, y = *(short FAR *)(p + 7) * 2;
-    short cx = *(short FAR *)(p + 9) * 2, cy = *(short FAR *)(p + 11) * 2, wx, wy;
+    short bux = 8, buy = 16;
+    HFONT hf = 0;
+    short x = *(short FAR *)(p + 5), y = *(short FAR *)(p + 7);
+    short cx = *(short FAR *)(p + 9), cy = *(short FAR *)(p + 11), wx, wy;
     LPCSTR title, mn, cls;
     HWND h, f;
     HMENU hm = 0;
@@ -444,9 +457,29 @@ static HWND dlg_from(WORD hinst, BYTE FAR *p, HWND owner, DWORD proc, DWORD para
     if (SELOF(cls) ? !*cls : !OFFOF(cls))
         cls = MKFP(0, 0xC000 + 5);
     if (st & DS_SETFONT) {
+        /* wie Windows 3.1: Schrift der Vorlage (Punkte bei 96 dpi, fett -
+           erst Windows 95 nimmt mit DS_3DLOOK die normale), Einheiten aus
+           ihrer mittleren Breite und Hoehe, alle Elemente bekommen sie per
+           WM_SETFONT. Vorher: immer 8x16 und die eingebaute Schrift - in
+           Office waren Dialoge zu gross und Texte zu breit fuer ihre Felder */
+        short pt = *(short FAR *)p;
+        LPCSTR face;
         p += 2;
-        tstr(&p);
+        face = tstr(&p);
+        if (pt > 0 && pt < 40 && SELOF(face) && *face)
+            hf = CreateFont(-((pt * 4 + 1) / 3), 0, 0, 0, 700, 0, 0, 0, 0, 0, 0, 0, 0, face);
+        if (hf) {
+            DWORD bu = gfx_fbase(hf);
+            if (gfx_fh(hf) == FONT_H && LOWORD(bu) == 8) {
+                DeleteObject(hf);               /* nicht verwirklicht    */
+                hf = 0;
+            } else {
+                bux = LOWORD(bu);
+                buy = HIWORD(bu);
+            }
+        }
     }
+    x = DUX(x); y = DUY(y); cx = DUX(cx); cy = DUY(cy);
     if (st & WS_CHILD) {
         /* Kind-Dialog (PowerPoint 4: Symbolleisten, Tipps): Stil und
            Lage wie in der Vorlage, im Arbeitsbereich des Elternfensters,
@@ -478,14 +511,17 @@ static HWND dlg_from(WORD hinst, BYTE FAR *p, HWND owner, DWORD proc, DWORD para
         return 0;
     }
     w->hinst = hinst;
+    w->font = hf;
+    w->bux = (BYTE)bux;
+    w->buy = (BYTE)buy;
     d = dnew(h, proc, hinst, intl);
     if (!d) {
         DestroyWindow(h);
         return 0;
     }
     for (i = 0; i < n; i++) {
-        short ix = *(short FAR *)p * 2, iy = *(short FAR *)(p + 2) * 2;
-        short icx = *(short FAR *)(p + 4) * 2, icy = *(short FAR *)(p + 6) * 2;
+        short ix = DUX(*(short FAR *)p), iy = DUY(*(short FAR *)(p + 2));
+        short icx = DUX(*(short FAR *)(p + 4)), icy = DUY(*(short FAR *)(p + 6));
         WORD id = *(WORD FAR *)(p + 8);
         DWORD ist = *(DWORD FAR *)(p + 10);
         LPCSTR cls, txt;
@@ -510,7 +546,11 @@ static HWND dlg_from(WORD hinst, BYTE FAR *p, HWND owner, DWORD proc, DWORD para
             ShowWindow(c, 0);
         if (c)
             wptr(c)->task = w->task;
+        if (c && hf)
+            send_msg(c, WM_SETFONT, hf, 0);
     }
+    if (hf)                                     /* wie Windows: auch der */
+        call_dlgproc(d, WM_SETFONT, hf, 0);     /* Dialogprozedur        */
     f = GetNextDlgTabItem(h, 0, 0);
     if (call_dlgproc(d, WM_INITDIALOG, f, param) && f) {
         SetFocus(f);                            /* wie Windows: Feld markiert */
@@ -653,8 +693,10 @@ BOOL API EndDialog(HWND h, short r)
 LONG API DefDlgProc(HWND h, WORD m, WORD wp, DWORD lp) { return dlg_core(h, m, wp, lp); }
 void API MapDialogRect(HWND h, LPRECT r)
 {
-    (void)h;
-    r->left *= 2; r->right *= 2; r->top *= 2; r->bottom *= 2;
+    struct wnd FAR *w = wptr(h);
+    short bux = w && w->bux ? w->bux : 8, buy = w && w->buy ? w->buy : 16;
+    r->left = DUX(r->left); r->right = DUX(r->right);
+    r->top = DUY(r->top); r->bottom = DUY(r->bottom);
 }
 DWORD API GetDialogBaseUnits(void) { return MAKELONG(8, 16); }
 
@@ -737,7 +779,7 @@ static void frame(HDC dc, short l, short t, short r, short b, BYTE c)
     dc_rawfill(dc, l, t, l + 1, b, c);
     dc_rawfill(dc, r - 1, t, r, b, c);
 }
-static void mtxt(HDC dc, short x, short y, LPCSTR s, BYTE fg)
+static void mtxt(HDC dc, HGDIOBJ f, short x, short y, LPCSTR s, BYTE fg)
 {
     static char b[96];                  /* wie lb in static_proc       */
     short n = 0, ul = -1;
@@ -746,14 +788,14 @@ static void mtxt(HDC dc, short x, short y, LPCSTR s, BYTE fg)
         if (*s == '&') s++;
         b[n++] = *s;
     }
-    dc_ptext(dc, x, y, b, n, fg);
+    dc_ftext(dc, f, x, y, b, n, fg);
     if (ul >= 0) {
-        short ux = x + gfx_ptextw(b, ul);
-        dc_rawfill(dc, ux, y + FONT_H - 2, ux + gfx_ptextw(b + ul, 1) - 1, y + FONT_H - 1, fg);
+        short ux = x + gfx_ftextw(f, b, ul), fh = gfx_fh(f);
+        dc_rawfill(dc, ux, y + fh - 2, ux + gfx_ftextw(f, b + ul, 1) - 1, y + fh - 1, fg);
     }
 }
 /* Breite in Punkten ohne die &-Zeichen (proportional wie mtxt) */
-static short mwid(LPCSTR s)
+static short mwid(HGDIOBJ f, LPCSTR s)
 {
     static char b[96];
     short n = 0;
@@ -762,7 +804,26 @@ static short mwid(LPCSTR s)
         if (*s == '&') s++;
         b[n++] = *s;
     }
-    return gfx_ptextw(b, n);
+    return gfx_ftextw(f, b, n);
+}
+
+/* WM_SETFONT/WM_GETFONT der Steuerelemente (wie Windows: der Dialog gibt
+   seine Schrift aus der Vorlage allen Elementen, Programme setzen eigene).
+   -> 1 = erledigt, Ergebnis in *r */
+int ctl_font(HWND h, WORD m, WORD wp, DWORD lp, LONG FAR *r)
+{
+    struct wnd FAR *w = wptr(h);
+    if (!w || (m != WM_SETFONT && m != WM_GETFONT))
+        return 0;
+    if (m == WM_GETFONT)
+        *r = w->font;
+    else {
+        w->font = wp;
+        *r = 0;
+        if (LOWORD(lp))
+            InvalidateRect(h, 0, 1);
+    }
+    return 1;
 }
 
 static void radio_group(HWND h)                 /* andere Optionsfelder   */
@@ -804,8 +865,11 @@ static void btn_click(HWND h, struct wnd FAR *w)
 LONG FAR PASCAL button_proc(HWND h, WORD m, WORD wp, DWORD lp)
 {
     struct wnd FAR *w = wptr(h);
+    LONG fr;
     if (!w)
         return 0;
+    if (ctl_font(h, m, wp, lp, &fr))
+        return fr;
     switch (m) {
     case WM_ERASEBKGND:
         return 1;
@@ -813,23 +877,25 @@ LONG FAR PASCAL button_proc(HWND h, WORD m, WORD wp, DWORD lp)
         struct paintst ps;                  /* nicht static: BeginPaint kann an andere Tasks abgeben */
         HDC dc = BeginPaint(h, (void FAR *)&ps);
         short l = w->cr.left, t = w->cr.top, r = w->cr.right, b = w->cr.bottom;
-        short ty = (t + b - FONT_H) / 2, tw = mwid(w_text(w));
+        HGDIOBJ f = w->font;
+        short fh = gfx_fh(f), ty = (t + b - fh) / 2, tw = mwid(f, w_text(w));
+        short ky = (t + b - 16) / 2;            /* Kaestchen/Kreis: 16 hoch */
         BYTE fg = w->enabled ? 0 : 8;
         int foc = GetFocus() == h, dn = w->extra[0], ck = w->extra[1];
         switch (BS_TYPE(w)) {
         case 2: case 3: case 5: case 6:                     /* Kaestchen     */
             dc_rawfill(dc, l, t, r, b, 15);
-            frame(dc, l, ty + 2, l + 12, ty + 14, 0);
+            frame(dc, l, ky + 2, l + 12, ky + 14, 0);
             if (ck == 1) {
                 short k;
                 for (k = 0; k < 8; k++) {
-                    dc_rawfill(dc, l + 2 + k, ty + 4 + k, l + 3 + k, ty + 5 + k, 0);
-                    dc_rawfill(dc, l + 9 - k, ty + 4 + k, l + 10 - k, ty + 5 + k, 0);
+                    dc_rawfill(dc, l + 2 + k, ky + 4 + k, l + 3 + k, ky + 5 + k, 0);
+                    dc_rawfill(dc, l + 9 - k, ky + 4 + k, l + 10 - k, ky + 5 + k, 0);
                 }
             } else if (ck == 2)
-                dc_rawfill(dc, l + 2, ty + 4, l + 10, ty + 12, 7);
-            mtxt(dc, l + 18, ty, w_text(w), fg);
-            if (foc) frame(dc, l + 16, ty, l + 20 + tw, ty + FONT_H, 7);
+                dc_rawfill(dc, l + 2, ky + 4, l + 10, ky + 12, 7);
+            mtxt(dc, f, l + 18, ty, w_text(w), fg);
+            if (foc) frame(dc, l + 16, ty, l + 20 + tw, ty + fh, 7);
             break;
         case 4: case 9: {                                   /* Optionsfeld   */
             static const BYTE rr[12][2] = { {4,8},{2,10},{1,11},{1,11},{0,12},{0,12},
@@ -837,22 +903,22 @@ LONG FAR PASCAL button_proc(HWND h, WORD m, WORD wp, DWORD lp)
             short k;
             dc_rawfill(dc, l, t, r, b, 15);
             for (k = 0; k < 12; k++) {
-                dc_rawfill(dc, l + rr[k][0], ty + 2 + k, l + rr[k][0] + 1, ty + 3 + k, 0);
-                dc_rawfill(dc, l + rr[k][1] - 1, ty + 2 + k, l + rr[k][1], ty + 3 + k, 0);
+                dc_rawfill(dc, l + rr[k][0], ky + 2 + k, l + rr[k][0] + 1, ky + 3 + k, 0);
+                dc_rawfill(dc, l + rr[k][1] - 1, ky + 2 + k, l + rr[k][1], ky + 3 + k, 0);
             }
-            dc_rawfill(dc, l + 4, ty + 2, l + 8, ty + 3, 0);
-            dc_rawfill(dc, l + 4, ty + 13, l + 8, ty + 14, 0);
+            dc_rawfill(dc, l + 4, ky + 2, l + 8, ky + 3, 0);
+            dc_rawfill(dc, l + 4, ky + 13, l + 8, ky + 14, 0);
             if (ck)
-                dc_rawfill(dc, l + 4, ty + 6, l + 8, ty + 10, 0);
-            mtxt(dc, l + 18, ty, w_text(w), fg);
-            if (foc) frame(dc, l + 16, ty, l + 20 + tw, ty + FONT_H, 7);
+                dc_rawfill(dc, l + 4, ky + 6, l + 8, ky + 10, 0);
+            mtxt(dc, f, l + 18, ty, w_text(w), fg);
+            if (foc) frame(dc, l + 16, ty, l + 20 + tw, ty + fh, 7);
             break;
         }
         case 7:                                             /* Gruppenrahmen */
-            frame(dc, l, t + FONT_H / 2, r, b, 0);
+            frame(dc, l, t + fh / 2, r, b, 0);
             if (*w_text(w)) {
-                dc_rawfill(dc, l + 6, t, l + 10 + tw, t + FONT_H, 15);
-                mtxt(dc, l + 8, t, w_text(w), fg);
+                dc_rawfill(dc, l + 6, t, l + 10 + tw, t + fh, 15);
+                mtxt(dc, f, l + 8, t, w_text(w), fg);
             }
             break;
         case 0x0B: {                                        /* BS_OWNERDRAW: */
@@ -869,9 +935,9 @@ LONG FAR PASCAL button_proc(HWND h, WORD m, WORD wp, DWORD lp)
             ui_bevel(dc, l, t, r, b, dn);
             if (BS_TYPE(w) == 1 || foc)
                 frame(dc, l - 1, t - 1, r + 1, b + 1, 0);
-            mtxt(dc, (l + r - tw) / 2 + dn, ty + dn, w_text(w), fg);
+            mtxt(dc, f, (l + r - tw) / 2 + dn, ty + dn, w_text(w), fg);
             if (foc)
-                frame(dc, (l + r - tw) / 2 - 3, ty, (l + r + tw) / 2 + 3, ty + FONT_H, 8);
+                frame(dc, (l + r - tw) / 2 - 3, ty, (l + r + tw) / 2 + 3, ty + fh, 8);
             break;
         }
         EndPaint(h, (void FAR *)&ps);
@@ -937,8 +1003,11 @@ LONG FAR PASCAL button_proc(HWND h, WORD m, WORD wp, DWORD lp)
 LONG FAR PASCAL static_proc(HWND h, WORD m, WORD wp, DWORD lp)
 {
     struct wnd FAR *w = wptr(h);
+    LONG fr;
     if (!w)
         return 0;
+    if (ctl_font(h, m, wp, lp, &fr))
+        return fr;
     if (m == WM_ERASEBKGND)
         return 1;
     if (m == WM_GETDLGCODE)
@@ -993,8 +1062,9 @@ LONG FAR PASCAL static_proc(HWND h, WORD m, WORD wp, DWORD lp)
             else frame(dc, l, t, r, b, c);
         } else if (ss != 3) {                   /* Text, mit Umbruch     */
             LPCSTR s = w_text(w);
-            short y = t, maxw = r - l;
-            BYTE one = (b - t) < 2 * FONT_H;    /* eine Zeile: nicht umbrechen */
+            HGDIOBJ f = w->font;
+            short y = t, maxw = r - l, fh = gfx_fh(f);
+            BYTE one = (b - t) < 2 * fh;        /* eine Zeile: nicht umbrechen */
             if (cb) {
                 RECT rc;
                 GetClientRect(h, &rc);
@@ -1007,7 +1077,7 @@ LONG FAR PASCAL static_proc(HWND h, WORD m, WORD wp, DWORD lp)
                 for (k = 0; s[k] && (one || s[k] != ' ') && s[k] != '\n' && k < 95; k++)
                     wb[k] = s[k];
                 wb[k] = 0;
-                gfx_ptight(mwid(wb) > maxw);
+                gfx_ptight(mwid(f, wb) > maxw);
             }
             while (*s && y < b) {
                 short n = 0, br = 0, k, len, px = 0;
@@ -1015,7 +1085,7 @@ LONG FAR PASCAL static_proc(HWND h, WORD m, WORD wp, DWORD lp)
                 while (q[n] && q[n] != '\n' && q[n] != '\r') {
                     if (q[n] == ' ') br = n;
                     if (q[n] != '&' || (w->style & 0x80))
-                        px += gfx_ptextw(q + n, 1);
+                        px += gfx_ftextw(f, q + n, 1);
                     if (px > maxw && n && ss != 0xC && ss != 0xB && !one) {
                         if (br) n = br;
                         break;
@@ -1026,18 +1096,18 @@ LONG FAR PASCAL static_proc(HWND h, WORD m, WORD wp, DWORD lp)
                     static char lb[96];
                     for (k = 0; k < n && k < 95; k++) lb[k] = q[k];
                     lb[k] = 0;
-                    len = (w->style & 0x80) ? gfx_ptextw(lb, k) : mwid(lb);
+                    len = (w->style & 0x80) ? gfx_ftextw(f, lb, k) : mwid(f, lb);
                     k = ss == 1 ? (l + r - len) / 2 : ss == 2 ? r - len : l;
                     if (w->style & 0x80)
-                        dc_ptext(dc, k, y, lb, fstrlen(lb), fg);
+                        dc_ftext(dc, f, k, y, lb, fstrlen(lb), fg);
                     else
-                        mtxt(dc, k, y, lb, fg);
+                        mtxt(dc, f, k, y, lb, fg);
                 }
                 s = q + n;
                 if (*s == ' ') s++;
                 if (*s == '\r') s++;
                 if (*s == '\n') s++;
-                y += FONT_H;
+                y += fh;
             }
         }
         gfx_ptight(0);
@@ -1311,6 +1381,13 @@ LONG FAR PASCAL listbox_proc(HWND h, WORD m, WORD wp, DWORD lp)
     struct lb *l = lbp(h);
     if (!w)
         return 0;
+    if (m == WM_SETFONT && l && !LB_OD(w))      /* Eintraege so hoch wie */
+        l->ih = gfx_fh(wp);                     /* die Schrift           */
+    if (m == WM_SETFONT || m == WM_GETFONT) {
+        LONG fr;
+        ctl_font(h, m, wp, lp, &fr);
+        return fr;
+    }
     if (m == 0x0001) {                          /* WM_CREATE             */
         short i;
         for (i = 0; i < NLB && lbt[i].h; i++)
@@ -1368,7 +1445,7 @@ LONG FAR PASCAL listbox_proc(HWND h, WORD m, WORD wp, DWORD lp)
                 continue;
             }
             {
-                short sk = (w->style & LBS_MULTICOL) ? 0 : l->xoff / FONT_W;
+                short sk = (w->style & LBS_MULTICOL) || w->font ? 0 : l->xoff / FONT_W;
                 short x = w->cr.left + rc.left + sk * FONT_W, y = w->cr.top + rc.top;
                 short n = fstrlen(LBS(l, i)), mx = (w->cr.right - x - 4) / FONT_W;
                 if (rc.right > rc.left && x < w->cr.left) x = w->cr.left;
@@ -1377,7 +1454,10 @@ LONG FAR PASCAL listbox_proc(HWND h, WORD m, WORD wp, DWORD lp)
                 if (sel)
                     dc_rawfill(dc, w->cr.left + (rc.left > 0 ? rc.left : 0), y,
                                w->cr.left + rc.right, y + l->ih, foc ? 4 : 7);
-                if (n > 0)
+                if (w->font)                    /* Schrift (WM_SETFONT)  */
+                    dc_ftext(dc, w->font, w->cr.left + rc.left + 2, y, LBS(l, i), fstrlen(LBS(l, i)),
+                             sel && foc ? 15 : 0);
+                else if (n > 0)
                     dc_rawtext(dc, x + 2, y, LBS(l, i) + sk, n, sel && foc ? 15 : 0);
             }
         }

@@ -3588,6 +3588,66 @@ void dc_ptext(HDC h, short x, short y, LPCSTR s, WORD n, BYTE fg)
     }
 }
 
+/* ---- Beschriftung in der Schrift eines Steuerelements (WM_SETFONT) -----
+   Wie Windows: ein Dialog mit DS_SETFONT gibt seine Schrift allen
+   Elementen, Programme setzen eigene. f = 0 oder keine TrueType-/Raster-
+   schrift: die eingebaute proportionale (dc_ptext). */
+static int ctl_tt(HGDIOBJ f)
+{
+    return f ? font_tt_(f, 0, 0) : -1;
+}
+WORD gfx_ftextw(HGDIOBJ f, LPCSTR s, WORD n)
+{
+    int t = ctl_tt(f);
+    return t < 0 ? gfx_ptextw(s, n) : (WORD)tt_width(t, s, n, 0);
+}
+short gfx_fh(HGDIOBJ f)                 /* Zeilenhoehe                   */
+{
+    int t = ctl_tt(f);
+    return t < 0 ? FONT_H : tt_metrics(t)->height;
+}
+DWORD gfx_fbase(HGDIOBJ f)              /* Dialog-Basiseinheiten (x, y)  */
+{
+    int t = ctl_tt(f);
+    const struct ttm FAR *m;
+    if (t < 0)
+        return MAKELONG(8, 16);
+    m = tt_metrics(t);
+    return MAKELONG(m->avgw, m->height);
+}
+void dc_ftext(HDC h, HGDIOBJ f, short x, short y, LPCSTR s, WORD n, BYTE fg)
+{
+    struct dcs FAR *d;
+    const struct ttm FAR *m;
+    short k, px, base;
+    WORD i;
+    int t = ctl_tt(f);
+    if (t < 0) {
+        dc_ptext(h, x, y, s, n, fg);
+        return;
+    }
+    if ((d = dptr(h)) == 0)
+        return;
+    m = tt_metrics(t);
+    base = y + m->asc;
+    tgt(d);
+    for (k = 0; k < d->c.n; k++) {
+        RECT c = d->c.r[k];
+        if (y >= c.bottom || y + m->height <= c.top)
+            continue;
+        for (i = 0, px = x; i < n; i++) {
+            const struct ttg FAR *g;
+            const BYTE FAR *b = tt_glyph(t, (BYTE)s[i], &g);
+            if (b && g->w)
+                bits_draw(px + g->xo, base + g->yo, b, g->w, g->h, (g->w + 7) >> 3, XC(fg),
+                          c.left, c.top, c.right, c.bottom);
+            if (g)
+                px += (short)g->adv;
+        }
+        gdi_dirty(c.left, c.top, c.right, c.bottom);
+    }
+}
+
 /* ---- Start/Ende ------------------------------------------------------ */
 static char fpath[80];
 

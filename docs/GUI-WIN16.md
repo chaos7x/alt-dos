@@ -2648,6 +2648,43 @@ Warnung ab – nach dem Umbau alle Casts in `gui/*.c` auf nahe Zeiger
 durchgesehen. Nächste Kandidaten, falls wieder Platz fehlt: `rf` (ttf,
 1.988 Byte), `ob` (1.536), `bm` (1.280), `dacb` (768).
 
+## Dialogschrift wie Windows (09.12.2026, 6.6)
+
+Dialoge waren größer als unter Windows und ihre Texte zu breit für die
+Felder („Weitere Tips…“, „Öffnen einer vorhandenen Präsentation“ in
+PowerPoint abgeschnitten). Ursache: `dlg_from` übersprang `DS_SETFONT`
+und rechnete fest mit 8×16 Basiseinheiten und der eingebauten
+8×16-Schrift. Jetzt wie Windows 3.1 (nachgelesen in Wine-20020228
+`DIALOG_CreateIndirect`, eigener Code):
+
+- Vorlage mit `DS_SETFONT`: Schrift aus Punktgröße und Namen anlegen
+  (96 dpi, Gewicht 700 – erst Windows 95 nimmt mit `DS_3DLOOK` die normale),
+  Basiseinheiten aus mittlerer Breite und Höhe (`gfx_fbase`), Lage und
+  Größe von Dialog und Elementen `x * bux / 4`, `y * buy / 8`; jedes
+  Element und die Dialogprozedur bekommen `WM_SETFONT`; die Schrift wird
+  mit dem Dialog freigegeben. `MapDialogRect` rechnet mit den Einheiten
+  des Dialogs, `GetDialogBaseUnits` bleibt 8×16 (Systemschrift).
+  „MS Sans Serif 8“ wird über den Ersatz zu AT Sans (Maße wie Arial):
+  7×12 statt 6×13 unter Windows.
+- Lässt sich die Schrift nicht verwirklichen (z. B. „MS Shell Dlg“ der
+  eigenen COMMDLG-Vorlagen), bleibt alles wie bisher.
+- Steuerelemente nehmen `WM_SETFONT`/`WM_GETFONT` an (`struct wnd`
+  Feld `font`, `ctl_font` in dlg.c) und zeichnen damit: Knöpfe,
+  Kästchen, Optionsfelder, Gruppenrahmen, statischer Text, Edit-Feld
+  (Zeilenhöhe `e->lh`), Liste (Eintragshöhe), Kombinationsfeld (Feldhöhe
+  Schrift + 6, gibt die Schrift an Edit und Liste weiter). Ohne Schrift
+  wie bisher. Programme, die ihren Elementen selbst eine Schrift setzen,
+  bekommen sie jetzt auch zu sehen.
+- gdi.c: `dc_ftext`, `gfx_ftextw`, `gfx_fh`, `gfx_fbase` (Schrift 0 =
+  eingebaute proportionale).
+
+Geprüft in QEMU: PowerPoint 4 (Tipps, Startdialog), Word 6 (Öffnen,
+Extras/Optionen) wie unter Windows ohne abgeschnittene Texte; W16TEST
+96 OK, 0 FEHLER; eigene Dialoge (Programm-Manager „Neu“) unverändert.
+DGROUP B940h -> B980h. Offen, schon vorher so (mit der GUI von 11af576
+gegengeprüft): in Excel 5 erscheint nach Strg+O kein Öffnen-Dialog,
+die Statuszeile meldet einen aktiven.
+
 ## Verlauf aus CLAUDE.md
 
 Aus CLAUDE.md hierher verschoben (08.12.2026, Wunsch des Nutzers: CLAUDE.md

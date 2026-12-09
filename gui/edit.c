@@ -32,6 +32,8 @@ struct ed {
     WORD  pln, ptop;            /* Zeile der Schreibmarke, erste Zeile beim Zeichnen */
     BYTE  pfl;                  /* PF_*: Stand des letzten Bildes          */
     BYTE  prop;                 /* Dialogschrift: proportional (Punkte)    */
+    BYTE  lh;                   /* Zeilenhoehe (Schrift)                   */
+    HGDIOBJ fnt;                /* WM_SETFONT (0 = eingebaute Schrift)     */
 };
 #define PF_DIRTY 1              /* Text geaendert: alles neu               */
 #define PF_SEL   2              /* Markierung war zu sehen                 */
@@ -126,7 +128,7 @@ static void notify(struct ed *e, WORD code)
 static short rows(struct ed *e)
 {
     struct wnd FAR *w = wptr(e->h);
-    short r = w ? (w->cr.bottom - w->cr.top - 2) / FONT_H : 1;
+    short r = w ? (w->cr.bottom - w->cr.top - 2) / e->lh : 1;
     return r < 1 ? 1 : r;
 }
 static short cols(struct ed *e)
@@ -146,7 +148,7 @@ static short chw(struct ed *e, char c)          /* Breite eines Zeichens */
     if (e->pwc) c = (char)e->pwc;
     if (c == '\t') c = ' ';
     pch[0] = c;
-    return (short)gfx_ptextw(pch, 1);
+    return (short)gfx_ftextw(e->fnt, pch, 1);
 }
 static short xw(struct ed *e, WORD a, WORD b)    /* Breite T[a..b)       */
 {
@@ -296,9 +298,9 @@ static void rows_rect(struct ed *e, RECT *r, short k0, short k1, int txt)
 {
     struct wnd FAR *w = wptr(e->h);
     r->left = txt ? 2 : 0;
-    r->top = 1 + k0 * FONT_H;
+    r->top = 1 + k0 * e->lh;
     r->right = txt ? 2 + cols(e) * FONT_W : w ? w->cr.right - w->cr.left : 0;
-    r->bottom = 1 + k1 * FONT_H;
+    r->bottom = 1 + k1 * e->lh;
 }
 
 /* Nach Rollen (e->ptop -> e->top bzw. ol -> e->left, eines von beiden)
@@ -319,7 +321,7 @@ static void update(struct ed *e, WORD ol, int caret)
     }
     if (dt || dc) {
         rows_rect(e, &r, 0, rr, dc != 0);
-        if (!win_scroll(e->h, dc * FONT_W, -dt * FONT_H, (const RECT FAR *)&r, 0)) {
+        if (!win_scroll(e->h, dc * FONT_W, -dt * e->lh, (const RECT FAR *)&r, 0)) {
             redraw(e);
             return;
         }
@@ -611,12 +613,12 @@ static void paint(struct ed *e, struct wnd FAR *w)
     BYTE bg = w->enabled ? 15 : 7;
     static char lb[96];
     if (!e->ml)
-        y0 = w->cr.top + (w->cr.bottom - w->cr.top - FONT_H) / 2;
+        y0 = w->cr.top + (w->cr.bottom - w->cr.top - e->lh) / 2;
     dc_rawfill(dc, w->cr.left, w->cr.top, w->cr.right, w->cr.bottom, bg);
     for (k = 0; k < r && e->top + k < e->nl; k++) {
         WORD ln = e->top + k, i = LS(e)[ln], en = line_end(e, ln), c = 0, n = 0, cc = cols(e);
-        short y = y0 + k * FONT_H;
-        if (y + FONT_H <= w->cr.top + ps.rc.top || y >= w->cr.top + ps.rc.bottom)
+        short y = y0 + k * e->lh;
+        if (y + e->lh <= w->cr.top + ps.rc.top || y >= w->cr.top + ps.rc.bottom)
             continue;                   /* Zeile nicht im neuen Bereich  */
         if (e->prop) {                  /* proportional, in Punkten      */
             short x = w->cr.left + pm(w) + pal(e, w, ln), xe = w->cr.right - pm(w);
@@ -626,16 +628,16 @@ static void paint(struct ed *e, struct wnd FAR *w)
                 short cw = ch == '\t' ? 4 * chw(e, ' ') : chw(e, ch);
                 BYTE sel = (foc || nohide) && i >= a && i < b;
                 if (sel)
-                    dc_rawfill(dc, x, y, x + cw, y + FONT_H, 4);
+                    dc_rawfill(dc, x, y, x + cw, y + e->lh, 4);
                 if (ch != '\t') {
                     lb[0] = ch;
-                    dc_ptext(dc, x, y, lb, 1, sel ? 15 : (w->enabled ? 0 : 8));
+                    dc_ftext(dc, e->fnt, x, y, lb, 1, sel ? 15 : (w->enabled ? 0 : 8));
                 }
                 x += cw;
             }
             if ((foc || nohide) && a < b && en < (ln + 1 < e->nl ? LS(e)[ln + 1] : e->len) &&
                 en >= a && en < b && x < xe)
-                dc_rawfill(dc, x, y, x + 4, y + FONT_H, 4);
+                dc_rawfill(dc, x, y, x + 4, y + e->lh, 4);
             continue;
         }
         /* in Spalten aufloesen, ab e->left */
@@ -647,7 +649,7 @@ static void paint(struct ed *e, struct wnd FAR *w)
                     BYTE sel = (foc || nohide) && i >= a && i < b;
                     lb[n] = ch == '\t' ? ' ' : ch;
                     if (sel)
-                        dc_rawfill(dc, x0 + n * FONT_W, y, x0 + (n + 1) * FONT_W, y + FONT_H, 4);
+                        dc_rawfill(dc, x0 + n * FONT_W, y, x0 + (n + 1) * FONT_W, y + e->lh, 4);
                     dc_rawtext(dc, x0 + n * FONT_W, y, lb + n, 1, sel ? 15 : (w->enabled ? 0 : 8));
                     n++;
                 }
@@ -659,7 +661,7 @@ static void paint(struct ed *e, struct wnd FAR *w)
         /* Markierung ueber das Zeilenende (CR LF) */
         if ((foc || nohide) && a < b && en < (ln + 1 < e->nl ? LS(e)[ln + 1] : e->len) &&
             en >= a && en < b && n < cc)
-            dc_rawfill(dc, x0 + n * FONT_W, y, x0 + n * FONT_W + 4, y + FONT_H, 4);
+            dc_rawfill(dc, x0 + n * FONT_W, y, x0 + n * FONT_W + 4, y + e->lh, 4);
     }
     if (foc && e->prop) {                       /* Schreibmarke (Punkte) */
         WORD ln = line_of(e, e->sc), s0 = LS(e)[ln] + (e->wrap ? 0 : e->left);
@@ -669,14 +671,14 @@ static void paint(struct ed *e, struct wnd FAR *w)
             if (cx > w->cr.right - 2)
                 cx = w->cr.right - 2;           /* Marke am Ende sichtbar */
             if (cx >= w->cr.left)
-                dc_rawfill(dc, cx, y0 + cy * FONT_H, cx + 2, y0 + cy * FONT_H + FONT_H, 0);
+                dc_rawfill(dc, cx, y0 + cy * e->lh, cx + 2, y0 + cy * e->lh + e->lh, 0);
         }
     } else if (foc) {                           /* Schreibmarke          */
         WORD ln = line_of(e, e->sc);
         short cx = col_of(e, ln, e->sc) - e->left, cy = ln - e->top;
         if (cy >= 0 && cy < r && cx >= 0 && cx <= cols(e))
-            dc_rawfill(dc, x0 + cx * FONT_W, y0 + cy * FONT_H, x0 + cx * FONT_W + 2,
-                       y0 + cy * FONT_H + FONT_H, 0);
+            dc_rawfill(dc, x0 + cx * FONT_W, y0 + cy * e->lh, x0 + cx * FONT_W + 2,
+                       y0 + cy * e->lh + e->lh, 0);
     }
     e->pln = line_of(e, e->sc);
     e->ptop = e->top;
@@ -686,7 +688,7 @@ static void paint(struct ed *e, struct wnd FAR *w)
 
 static WORD hit(struct ed *e, struct wnd FAR *w, short x, short y)
 {
-    short k = e->ml ? y / FONT_H : 0, c = (x - 2 + FONT_W / 2) / FONT_W;
+    short k = e->ml ? y / e->lh : 0, c = (x - 2 + FONT_W / 2) / FONT_W;
     WORD ln;
     if (k < 0) k = 0;
     if (c < 0) c = 0;
@@ -836,6 +838,7 @@ LONG FAR PASCAL edit_proc(HWND h, WORD m, WORD wp, DWORD lp)
         e = &ed[i];
         fmemset((void FAR *)e, 0, sizeof(*e));
         e->h = h;
+        e->lh = FONT_H;
         e->ml = (w->style & ES_MULTILINE) ? 1 : 0;
         {                                       /* in einem Dialog:      */
             struct wnd FAR *p = w;                  /* Dialogschrift         */
@@ -925,9 +928,18 @@ LONG FAR PASCAL edit_proc(HWND h, WORD m, WORD wp, DWORD lp)
     }
     case WM_GETTEXTLENGTH:
         return e->len;
-    case WM_SETFONT:
-    case WM_GETFONT:
+    case WM_SETFONT:                    /* wie Windows: Schrift des Dialogs */
+        e->fnt = wp;                    /* oder des Programms              */
+        w->font = wp;
+        e->lh = (BYTE)gfx_fh(wp);
+        if (wp)
+            e->prop = 1;
+        recalc(e);
+        if (LOWORD(lp))
+            InvalidateRect(h, 0, 1);
         return 0;
+    case WM_GETFONT:
+        return e->fnt;
     case WM_GETDLGCODE:
         return e->ml ? 0x0001 | 0x0080 | 0x0004 | 0x0008 : 0x0001 | 0x0080 | 0x0008;
     case WM_KEYDOWN:
@@ -971,7 +983,7 @@ LONG FAR PASCAL edit_proc(HWND h, WORD m, WORD wp, DWORD lp)
         if (e->drag && (wp & 1)) {
             short x = LOWORD(lp), y = HIWORD(lp);
             if (y < 0 && e->top) e->top--;
-            if (y >= rows(e) * FONT_H && e->top + rows(e) < e->nl) e->top++;
+            if (y >= rows(e) * e->lh && e->top + rows(e) < e->nl) e->top++;
             move_to(e, hit(e, w, x, y), 1);
         }
         return 0;

@@ -22,6 +22,8 @@
 
 #define FAR     __far
 #define PASCAL  __pascal
+#define WM_SETFONT      0x0030
+#define WM_GETFONT      0x0031
 #define API     __far __pascal __loadds            /* von Win16 gerufen */
 #define APIC    __far __cdecl __loadds             /* ... mit cdecl (wsprintf) */
 /* Zeiger nach DGROUP: in Dateien mit Modell large (-ml, Win16-Zusaetze)
@@ -345,6 +347,8 @@ struct wnd {
     HMENU  sysm;                 /* GetSystemMenu: eigenes Systemmenue */
     short  sb[2][3];             /* Bildlauf waagerecht/senkrecht: min, max, Stelle */
     RECT   norm;                 /* Lage vor Minimieren/Maximieren (wie fuer MoveWindow) */
+    HGDIOBJ font;                /* WM_SETFONT (0 = eingebaute Schrift) */
+    BYTE   bux, buy;             /* Dialog: Basiseinheiten (0 = 8x16)   */
 };
 #define CAPH     20              /* Titelleiste                        */
 #define MENUH    20              /* Menueleiste                        */
@@ -369,6 +373,11 @@ void dc_rawtext(HDC h, short x, short y, LPCSTR s, WORD n, BYTE fg);
 void dc_ptext(HDC h, short x, short y, LPCSTR s, WORD n, BYTE fg);   /* proportional */
 WORD gfx_ptextw(LPCSTR s, WORD n);
 void gfx_ptight(int on);                         /* enger setzen, wenn es nicht passt */
+void dc_ftext(HDC h, HGDIOBJ f, short x, short y, LPCSTR s, WORD n, BYTE fg); /* Schrift f (0 = eingebaut) */
+WORD gfx_ftextw(HGDIOBJ f, LPCSTR s, WORD n);
+short gfx_fh(HGDIOBJ f);                         /* Zeilenhoehe der Schrift */
+DWORD gfx_fbase(HGDIOBJ f);                      /* Dialog-Basiseinheiten   */
+int ctl_font(HWND h, WORD m, WORD wp, DWORD lp, LONG FAR *r); /* dlg.c: WM_SET/GETFONT */
 HWND API CreateWindowEx(DWORD ex, LPCSTR cname, LPCSTR title, DWORD style,
                         short x, short y, short cx, short cy, HWND parent,
                         HMENU menu, WORD hinst, LPVOID param);

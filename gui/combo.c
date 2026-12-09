@@ -57,7 +57,7 @@
 
 #define ID_ED   1001
 #define ID_LB   1000
-#define FLD_H   (FONT_H + 6)                    /* Hoehe des Feldes       */
+#define FLD_H   ((short)c->fldh)                /* Hoehe des Feldes       */
 #define BTN_W   SBW
 
 void API InvalidateRect(HWND h, const RECT FAR *r, BOOL e);
@@ -74,6 +74,7 @@ static struct cb {
     HWND h, ed, lb;
     BYTE kind, drop;                            /* 1 SIMPLE 2 DROPDOWN 3 LIST */
     short droph;                                /* Hoehe der Klappliste   */
+    BYTE fldh;                                  /* Feld: Schrift + 6      */
 } cbt[NCB];
 
 static struct cb *cbp(HWND h)
@@ -253,6 +254,7 @@ LONG FAR PASCAL combo_proc(HWND h, WORD m, WORD wp, DWORD lp)
         if (!c->kind)
             c->kind = 1;
         c->drop = 0;
+        c->fldh = FONT_H + 6;
         c->droph = cy - FLD_H > 2 * FONT_H ? cy - FLD_H : 6 * FONT_H + 4;
         w->style &= ~(WS_BORDER | WS_VSCROLL);
         w->cr = w->wr;                          /* Rand/Leiste haben die Kinder */
@@ -290,6 +292,28 @@ LONG FAR PASCAL combo_proc(HWND h, WORD m, WORD wp, DWORD lp)
             w->cr.bottom = w->cr.top + FLD_H;
         }
         return 0;
+    case WM_SETFONT: {                          /* wie Windows: Feld so  */
+        short cx = w->wr.right - w->wr.left;    /* hoch wie die Schrift, */
+        short cy = c->kind == 1 ? w->wr.bottom - w->wr.top : 0; /* Kinder mit */
+        w->font = wp;
+        c->fldh = (BYTE)(gfx_fh(wp) + 6);
+        if (c->ed) {
+            send_msg(c->ed, WM_SETFONT, wp, 0);
+            MoveWindow(c->ed, 0, 0, cx - (c->kind == 1 ? 0 : BTN_W), FLD_H, 0);
+        }
+        send_msg(c->lb, WM_SETFONT, wp, 0);
+        if (c->kind == 1)
+            MoveWindow(c->lb, 0, FLD_H + 2, cx, cy - FLD_H - 2, 0);
+        else {
+            w->wr.bottom = w->wr.top + FLD_H;
+            w->cr.bottom = w->cr.top + FLD_H;
+        }
+        if (LOWORD(lp))
+            InvalidateRect(h, 0, 1);
+        return 0;
+    }
+    case WM_GETFONT:
+        return w->font;
     case WM_DESTROY:
         if (c->kind != 1 && wptr(c->lb))
             DestroyWindow(c->lb);               /* Popup gehoert uns      */
@@ -329,10 +353,13 @@ LONG FAR PASCAL combo_proc(HWND h, WORD m, WORD wp, DWORD lp)
             if (s >= 0)
                 send_msg(c->lb, 0x040A, s, (DWORD)(void FAR *)t);
             n = (short)fstrlen(t);
-            if (n > mx) n = mx;
+            if (n > mx && !w->font) n = mx;
             if (foc)
                 dc_rawfill(dc, l + 2, tp + 2, r - BTN_W - 1, b - 2, 4);
-            dc_rawtext(dc, l + 3, tp + 3, t, n, foc ? 15 : (w->enabled ? 0 : 8));
+            if (w->font)
+                dc_ftext(dc, w->font, l + 3, tp + 3, t, n, foc ? 15 : (w->enabled ? 0 : 8));
+            else
+                dc_rawtext(dc, l + 3, tp + 3, t, n, foc ? 15 : (w->enabled ? 0 : 8));
         }
     btn:
         ui_bevel(dc, r - BTN_W, tp, r, b, c->drop);
