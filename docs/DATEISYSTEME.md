@@ -748,7 +748,8 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   Sektornummern 32 Bit (2 TB), Namen nur so weit CP437 reicht (Unicode-
   Plan). **HPFS** (OS/2 1.2, 1989) passt in die Zeitlinie: lange Namen,
   EAs, B-Baum-Verzeichnisse; lesen + schreiben, UHPFS.EXE; Nachschlage-
-  werke „Inside the HPFS“, Linux `fs/hpfs` (GPLv2). **NTFS** (NT 3.1,
+  werke „Inside the HPFS“, Linux `fs/hpfs` (GPLv2). Als Startlaufwerk
+  (6.6) und NTFS/JFS: `docs/HPFS-NTFS.md`. **NTFS** (NT 3.1,
   1993): Stufe 1 nur lesend (MFT, Run-Listen, residente Attribute,
   Index), Stufe 2 Schreiben nur auf sauber heruntergefahrene Volumes
   (sonst nur lesend einhängen), später UNTFS.EXE. Nachschlagewerke:

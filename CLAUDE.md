@@ -584,7 +584,10 @@ Was erledigt ist, steht mit Prüfung in den Dokumenten unter `docs/`
   DEC Tulip (TULIP.SYS), VIA Rhine (RHINE.SYS), SMC EPIC/100 (EPIC.SYS)
   und DP83815 (DP83815.SYS) erledigt – Liste damit abgearbeitet (`docs/NETZWERK.md` „Weitere Netzkarten“).
 - **Dateisysteme**: Codepage je Sitzung, HPFS/NTFS/exFAT/ext4 als `.IFS`
-  – `docs/DATEISYSTEME.md`; mehrsprachige Programme (LANG=),
+  – `docs/DATEISYSTEME.md`; HPFS als Startlaufwerk für 6.6 (IFS-Module
+  schreibbar und FX 2, Bootblock als Micro-FSD, Rückport 5.x), NTFS als
+  Startlaufwerk mit 7.0 – `docs/HPFS-NTFS.md` (Konzept, noch kein Code);
+  mehrsprachige Programme (LANG=),
   Leitlinien und Ideen in `docs/LEITLINIEN.md`.
 - **7.0**: 32-Bit-Kernel, UEFI, Win32, `klock` ganz weg
   (`docs/BUILD-32.md`, `docs/LEITLINIEN.md`).
@@ -680,6 +683,7 @@ Was zu einer späteren Version gehört, nicht vorziehen, sondern nachfragen.
 | `docs/INIT-SEGMENT.md` | Startcode freigeben |
 | `docs/NOTSTART.md` | F5, BASEDEV=, INT-13h-Rückfall |
 | `docs/DATEISYSTEME.md` | FAT32, CONVERT, Cache, CHKDSK/FORMAT, lange Namen, Joliet, Unicode, Codepages |
+| `docs/HPFS-NTFS.md` | HPFS/JFS/NTFS als Startlaufwerk: Bootblock, Module, Lizenzen, Stufen |
 | `docs/LOOP-DBLSPACE.md` | Loop-Laufwerke, DoubleSpace/DriveSpace, PACKDISK |
 | `docs/TREIBER.md` | VGA/VESA, Maus, IDE, SCSI, AHCI, VirtIO, Ton, Busdienste, APM/ACPI, DEVLOAD |
 | `docs/WERKZEUGE.md` | CMD, EDIT, FM, Packprogramme, Textwerkzeuge, BACKUP, AT, MEM, Stub |

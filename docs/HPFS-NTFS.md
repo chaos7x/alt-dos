@@ -1,0 +1,222 @@
+# HPFS, JFS oder NTFS als Startlaufwerk (Konzept, 09.12.2026)
+
+Stand: Konzept vom Nutzer freigegeben (09.12.2026), **noch kein Code**.
+Gefragt vom Nutzer: „wie man HPFS oder JFS implementieren könnte als
+Boot-Laufwerk“. Ergebnis vorweg:
+
+- **HPFS für 6.x** (als `HPFS.IFS`, mit Start davon; Ziel 6.6):
+  passt in die Zeitlinie (OS/2 1.2, 1989), arbeitet mit 512-Byte-Sektoren
+  und 32-Bit-Sektornummern wie AT-DOS, kein Journal, Bootblock mit 8 KB
+  Platz für einen eigenen Lader. Lesend und schreibend in einem 64-KB-
+  Modul machbar, aber eng (siehe „Aufwand“).
+- **JFS erst mit 7.0**: Journal, 4-KB-Blöcke, 64-Bit-Blocknummern,
+  UCS-2-Namen und rund 31.000 Zeilen Vorlage (Linux) passen nicht in ein
+  16-Bit-Modul mit 64 KB und nicht zu 2 MB RAM. Für 6.x höchstens ein
+  **lesendes** `JFS.IFS` zum Datenaustausch (Linux, eCS/ArcaOS), kein Start.
+- **NTFS (Wunsch des Nutzers, nachgetragen) ebenfalls erst mit 7.0 als
+  Startlaufwerk**: passt zur NT-Richtung von 7.0, braucht aber UTF-16-
+  Namen mit der 128-KB-Tabelle `$UpCase`, 1-KB-MFT-Sätze mit Fixups,
+  Run-Listen mit 64-Bit-Clustern und `$LogFile`. In 6.x als `NTFS.IFS`
+  **lesend** (wie in `docs/DATEISYSTEME.md` schon geplant), Schreiben nur
+  auf sauber abgemeldete Volumes; Start von NTFS nicht vor 7.0.
+
+## Was heute an FAT hängt (Ist-Stand `main`)
+
+| Stelle | Heute | Für HPFS/JFS nötig |
+|---|---|---|
+| Bootsektor | `hdboot.asm`/`fat32boot.asm`: 1 Sektor, sucht `ATDOS.SYS` im FAT-Stamm, folgt der FAT-Kette | eigener Bootblock je Dateisystem |
+| Vorlader | `kernel/preload.c` (Real Mode, INT 13h): liest CONFIG.SYS und DEVICE=/IFS=-Dateien, kann FAT16/FAT32 | Lesen über das Dateisystem des Bootblocks |
+| Partitionen | `blkmnt.c` `IS_FATPART`: nur Typen 01/04/06/0B/0C/0E bekommen Buchstaben | 07h (HPFS/NTFS), JFS-Typen an IFS-Module geben |
+| Startlaufwerk | `find_boot_vol()` (kernel.c): `drv == &fat_driver`, Seriennummer aus dem FAT-BPB | über `label()`-Seriennummer des Moduls |
+| IFS-Module | `include/ifsmod.h`: nur MOUNT/OPEN/READ/READDIR/ISDIR/LABEL/NAMEPATH, **nur lesend**, ein Segment (FX 1) | schreibende Aufrufe, BMAP, Sauber-Bit, mehr Platz |
+| Sauber-Bit/CHKDSK beim Start | `was_dirty`/`in_use` in `struct volume`, FAT-spezifisch | Aufruf ans Modul (HPFS: Dirty-Flag im Spareblock) |
+| Auslagerung, Panik-Abzug, Loop | `ifs_bmap` nur in fat.c (swap.c, panic.c, loop.c) | `IFSM_BMAP` im Modul (HPFS: Extents aus Fnode/Alloc-Baum) |
+| SYS/ATSYS, Abbilder | `tools/sysboot.py`, `ATSYS.COM` (unter MS-DOS) | SYS unter AT-DOS; ATSYS kann HPFS unter MS-DOS nicht sehen |
+
+Vergleich Loop/DriveSpace (`docs/LOOP-DBLSPACE.md`): dort blieb das
+innere Dateisystem FAT und lief über `fat.c`; nur das Blockgerät war neu.
+Hier ist es umgekehrt – das Blockgerät bleibt, das Dateisystem ist neu.
+Gemeinsam ist die Lehre aus Loop: keine verschachtelten IFS-Aufrufe,
+Plattenbereiche einer Datei über eine Extent-Liste (`bmap`).
+
+## Wie OS/2 von HPFS/JFS startet (Vorbild, nur dokumentiertes Verhalten)
+
+OS/2 2.0 „Bootable IFS“ (EDM2, IBM-Doku) kennt drei Stufen:
+
+1. **Micro-FSD** im Bootblock (Real Mode): `mu_Open/mu_Read/mu_Close/
+   mu_Terminate`, damit OS2LDR den Kernel `OS2KRNL` lesen kann.
+2. **Mini-FSD** (`HPFS.IFS`-Kleinform, Protected Mode, höchstens 62 KB
+   Datei/64 KB Speicher, nur Lesen, `MFS_*` + `MFSH_DOVOLIO`): liest
+   CONFIG.SYS und die Basistreiber, bevor es Plattentreiber gibt.
+3. **Volles FSD** aus dem ersten `IFS=` übernimmt Laufwerke und offene
+   Dateien vom Mini-FSD.
+
+AT-DOS braucht Stufe 2 nicht: `preload()` liest schon heute im Real Mode
+per BIOS alle DEVICE=/IFS=-Dateien vor, das Pseudo-Laufwerk `Z:` reicht
+sie während CONFIG.SYS heraus. Es fehlt nur ein Micro-FSD für den
+Vorlader – und dass Stufe 3 (das Modul) das Startlaufwerk einhängt.
+
+## Vorschlag Startweg HPFS
+
+**1. Bootblock `boot/hpfsboot.asm`.** HPFS reserviert die Sektoren 0–15
+(8 KB) für Bootcode, Superblock bei 16 (Magie F995E849h), Spareblock
+bei 17 (Dirty-Flag, Codepage-Tabelle). Sektor 0 trägt einen FAT-artigen
+BPB mit Seriennummer (Offset 27h) und `"HPFS    "`. Der Bootcode:
+
+- lädt Sektoren 1–15 nach, verlegt sich aus 7C00h weg (Vorschlag
+  2000h–3FFFh: unter dem Kernel, nach dem Start mit `mem_free(0x1, 5)`
+  ohnehin frei; prüfen, dass `preload` dort nichts ablegt – bei
+  `pre_seg` 0060h auf Rechnern unter 600 KB kollidiert das, dort Ausweg
+  nötig),
+- liest Superblock → Fnode des Stamms → Dnode-B-Baum (2-KB-Dnodes,
+  Namen nach Codepage-Tabelle sortiert, ohne Groß/Klein) → Fnode von
+  `ATDOS.SYS` → Extents (bis 8 direkt im Fnode, sonst Alloc-Sektoren-
+  B+-Baum) und lädt nach 1000:0000,
+- INT 13h mit LBA-Erweiterung, Rückfall CHS (SCAT-Lehre aus `hdboot.asm`),
+- übergibt dem Kernel eine kleine Sprungtabelle (Micro-FSD wie OS/2):
+  `open(name) -> Größe`, `read(pos, seg:off, len)`, `close`. Grob 2–3 KB
+  Assembler, die 8 KB reichen.
+
+**2. Vorlader.** `preload.c` bekommt vorn eine Weiche: FAT wie heute,
+sonst Aufrufe über die Sprungtabelle des Bootblocks. Der Kernel braucht
+dann keinen HPFS-Code im Real Mode, ITEXT wächst nur um die Weiche.
+
+**3. Einhängen.** CONFIG.SYS: `IFS=HPFS.IFS` (vorgeladen wie heute).
+`blkmnt.c` gibt Partitionen vom Typ 07h (und solche ohne FAT-BPB) nach
+dem Laden der Module an `IFSM_PROBE`: HPFS erkennt sich an der
+Superblock-Magie, NTFS (auch 07h) später an `"NTFS    "`. `find_boot_vol`
+vergleicht Startsektor und Seriennummer über den `label()`-Aufruf statt
+über FAT-Offsets. Danach wie heute `vol_move` auf C:.
+
+**4. Werkzeuge.** `UHPFS.EXE` (CHKDSK/FORMAT, OS/2-Muster wie `UFAT`),
+`SYS` schreibt den HPFS-Bootblock, `tools/mkhpfs.py` für Abbilder beim
+Bauen (Linux hat kein `mkfs.hpfs`; Linux kann HPFS aber einhängen und
+beschreiben – gut zum Gegenprüfen der Abbilder). Setup: `FORMAT /FS:HPFS`.
+
+## Kernel-Schnittstelle für schreibbare Module (Voraussetzung für beide)
+
+- `ifsmod.h`: `IFSM_CREATE/WRITE/CLOSE/REMOVE/MKDIR/RMDIR/MOVE/SPACE/
+  SETINFO/TRUNCATE` entsprechend `struct ifs_driver`, dazu `IFSM_PROBE`,
+  `IFSM_BMAP` (Swap, Panik-Abzug, Loop), `IFSM_FLUSH`, `IFSM_CLEAN`
+  (Sauber-Bit setzen/abfragen für den Start-CHKDSK und `ifs_shutdown`).
+  `mod_driver` (kernel.c) bekommt die passenden Brücken – liegt nicht im
+  vollen `_TEXT`, sondern in KTEXT2/4/5 wie blkmnt.c.
+- DevHlp zum Schreiben von Blöcken (heute nur `DH_BLKREAD`).
+- Kontext je Task (`docs/BIGLOCK.md`): was ein Modul über einen
+  Plattenzugriff hinweg hält, gehört in einen Kontext je Task wie
+  `fat_ctx` – sonst dieselbe Falle wie bei `fapi_dx`.
+- **Modulgröße**: IFS-Module sind FX 1 (ein Segment, 64 KB für Code und
+  Daten). Für HPFS mit Schreiben wird das eng. Vorschlag: IFS/Treiber
+  auch als FX 2 laden (Code und Daten getrennt, je 64 KB, wie Programme)
+  – nützt später auch NTFS/ext4.
+
+## NTFS – was es für einen Start bräuchte
+
+- Bootbereich: `$Boot` belegt die ersten 16 Sektoren (8 KB), Sektor 0
+  mit BPB und `"NTFS    "`, Seriennummer 64 Bit bei 48h – Platz für einen
+  Micro-FSD wie bei HPFS ist da.
+- Lesen bis `ATDOS.SYS`: BPB → `$MFT` (Satz 0, eigene Run-Liste) →
+  Satz 5 (Stamm) → `$INDEX_ROOT`/`$INDEX_ALLOCATION` (B+-Baum, Namen
+  UTF-16, sortiert nach `$UpCase`) → Satz der Datei → `$DATA`-Run-Liste.
+  Jeder MFT-Satz und jeder Indexblock braucht die Update-Sequence-Fixups.
+  Im Bootcode machbar (NTLDR tat es in 16-Bit-Code), grob 3–4 KB.
+- Vergleich der Namen: korrekt nur mit `$UpCase` (64 K Einträge à 2 Byte
+  = 128 KB). Im Bootcode und in 6.x reicht ein eingebauter Ausschnitt
+  plus Nachlesen einzelner 512-Byte-Stücke von `$UpCase` bei Bedarf.
+- Schreiben: `$LogFile` nachspielen oder nur saubere Volumes beschreiben
+  (wie ntfs-3g: bei „dirty“ oder Ruhezustand von Windows nur lesend),
+  dazu `$Bitmap`, `$MFT`-Bitmap, Attributlisten, Index teilen, Kurznamen
+  (DOS-Namensraum) mitpflegen, `$LogFile` danach zurücksetzen. Das ist
+  ein Vielfaches von HPFS und auf 16 Bit/64 KB nicht sinnvoll.
+- Speicher lesend in 6.x (Schätzung): Code 20–30 KB, Puffer ~10 KB (ein
+  MFT-Satz 1 KB, ein Indexblock 4 KB, Run-Liste, `$UpCase`-Stücke).
+- Zeitlinie: NTFS kommt mit NT 3.1 (1993); laut Spezifikation führt die
+  NT-Linie dorthin – NTFS als Startlaufwerk ist damit ein natürliches
+  7.0-Merkmal, HPFS das der 6.x.
+
+## Lange Namen, Codepages, EAs, DOS-Box
+
+- HPFS-Namen bis 254 Zeichen in der Codepage des Erzeugers, Vergleich
+  ohne Groß/Klein über die Tabelle im Spareblock. AT-DOS-Pfade (260
+  Zeichen, CP437) passen; Codepage 850 von OS/2-Datenträgern abbilden.
+- `ifs_dirent.sname`: HPFS kennt keine Kurznamen. OS/2 blendete lange
+  Namen in DOS-Sitzungen einfach aus. Vorschlag: Modul erzeugt stabile
+  Kurznamen (Prüfsumme des langen Namens, `~` wie VFAT), damit die
+  Box und alte Programme alles sehen.
+- EAs: HPFS hat sie nativ (im Fnode oder ausgelagert). Die EA-Sätze, die
+  `fat.c` heute in eigener Ablage schreibt, gehen direkt als HPFS-EA.
+
+## Speicher (386SX mit 2 MB) – Schätzung, nicht gemessen
+
+| | HPFS.IFS | JFS lesend | NTFS lesend | JFS/NTFS schreibend |
+|---|---|---|---|---|
+| Code | 30–45 KB | 15–25 KB | 20–30 KB | > 64 KB, 16 Bit unrealistisch |
+| feste Puffer | ~10 KB (Dnode 2 KB, Bitmap eines 8-MB-Bandes 2 KB, Alloc-Sektor, Codepage) | ~20 KB (4-KB-Seiten) | ~10 KB (MFT-Satz, Indexblock, `$UpCase`-Stücke) | Journal, Bitmaps, Sperren: grob 150–250 KB |
+| Blockcache | gemeinsamer Cache (`CACHE=`) | ebenso | ebenso | eigener Metadaten-Cache |
+
+HPFS kostet auf 2 MB damit etwa so viel wie ein Netzkartentreiber und
+passt; der FAT-Code bleibt im Kernel (Disketten, Box), HPFS kommt dazu.
+OS/2 1.2 lief mit HPFS auf 286ern mit 2–4 MB – auch historisch stimmig.
+
+## Lizenzlage der Vorlagen
+
+| Vorlage | Lizenz | Nutzung |
+|---|---|---|
+| Linux `fs/hpfs` (Patocka, ~6.600 Zeilen) | **GPL-2.0-only** (SPDX geprüft) | Übernehmen würde das Gesamtwerk auf v2 festlegen (CLAUDE.md: nicht mit GPLv3/GRUB 2 mischen). Vorschlag: nur Nachschlagewerk, eigener 16-Bit-Code. |
+| Linux `fs/jfs` (IBM, ~31.000 Zeilen) | **GPL-2.0-or-later** | verträglich; für 7.0 als Grundlage denkbar (32 Bit), mit Herkunftsvermerk |
+| OpenJFS (Netlabs, OS/2-JFS-IFS) | GPLv2 | nur lesen; baut mit IBM-Werkzeugen, 32-Bit-OS/2-Code |
+| jfsutils (mkfs/fsck.jfs) | GPL | zum Testen (Abbilder unter Linux anlegen und prüfen) |
+| GRUB Legacy 0.97 `fsys_jfs.c`, `jfs.h` | GPLv2+ | kleiner Leser – gute Vorlage für einen JFS-Bootblock |
+| iHPFS (DOS, nur lesend) | GPL | Nachschlagewerk |
+| FreeBSD `hpfs` (bis FreeBSD 9) | BSD | Nachschlagewerk, übernehmbar mit Vermerk |
+| „Inside the HPFS“ (MSJ 9/1989), HPFS-Patent US 5371885 (abgelaufen) | Dokumentation | erste Quelle neben dem Linux-Header `hpfs.h` |
+| Linux `fs/ntfs3` (Paragon, ~33.000 Zeilen, mit `$LogFile`-Wiedereinspielen) | **GPL-2.0-only** (SPDX geprüft) | wie Linux-HPFS: Übernahme legt auf v2 fest; Nachschlagewerk, für 7.0 neu klären |
+| ntfs-3g / libntfs-3g (Tuxera) | **GPLv2+** (Kopf in `libntfs-3g/mft.c` geprüft; Paket hat zusätzlich LGPL-Teile) | verträglich; für 7.0 übernehmbar mit Vermerk, ntfsprogs (`mkntfs`, `ntfsfix`) zum Testen |
+| Microsoft-Doku zu NTFS | nur Teile öffentlich | Strukturen nachlesen, kein Code |
+| geleakte OS/2-/NT-Quellen (auch ntvdmx64), HPFS386 | – | **nicht verwenden** |
+
+## JFS – warum erst 7.0
+
+- Superblock bei Byte 32768, Aggregat → Fileset-Inode-Tabelle → IAG →
+  Inode-Ausdehnungen → dtree (B+-Baum, UCS-2-Namen) → xtree (Extents mit
+  40-Bit-Adressen). Linux kennt nur 4-KB-Blöcke; OS/2-JFS auch kleinere.
+- Schreiben heißt Journal (Redo-Log, Wiedereinspielen beim Einhängen),
+  Transaktionssperren, dmap-Buddy-Bäume – das ist ein eigener Kernel-
+  Baustein, kein 64-KB-Modul, und widerspricht „schlank auf 2 MB“.
+- 7.0 (32 Bit, `klock` weg) passt: dort ist Linux-JFS (v2+) übernehmbar,
+  der Startweg wäre derselbe Micro-FSD-Gedanke (Bootcode in den reservierten
+  32 KB vor dem Superblock, GRUB-Legacy-Leser als Vorbild).
+- Partitionstyp: Linux 83h, OS/2/eCS über LVM (35h) – beim Einhängen auf
+  die Superblock-Magie `"JFS1"` prüfen, nicht auf den Typ.
+
+## Stufen (Vorschlag)
+
+| Stufe | Inhalt | Prüfung |
+|---|---|---|
+| 0 | Modul-Schnittstelle schreibend, PROBE/BMAP/CLEAN, DevHlp Block schreiben, FX 2 für Module | FAT-Regression, QEMU |
+| 1 | `HPFS.IFS` lesend, Partitionstyp 07h, `tools/mkhpfs.py` | Abbilder aus Linux und (nur /tmp) OS/2 in 86Box |
+| 2 | Schreiben (Bitmaps, Dnode-Teilen/Zusammenlegen, Alloc-Baum, EAs), `UHPFS.EXE` CHKDSK/FORMAT | Linux-HPFS liest zurück, CHKDSK unter OS/2 (nur /tmp) |
+| 3 | Start: `hpfsboot.asm`, Weiche in `preload`, `find_boot_vol`, SYS/Setup | 86Box 386SX 2 MB und 486 (Hardware: BIOS-Aufrufe) |
+| 4 | optional: `JFS.IFS` und `NTFS.IFS` lesend für 6.x (nutzen Stufe 0 mit) | jfsutils-/mkntfs-Abbilder, Windows-Platten nur unter /tmp |
+| 7.0 | NTFS (und/oder JFS) schreibend und als Startlaufwerk | – |
+
+## Entscheidungen des Nutzers (09.12.2026)
+
+1. **HPFS kommt mit 6.6**, wenn möglich (Stufen 0–3).
+2. **Linux-HPFS nur als Nachschlagewerk**, eigener 16-Bit-Code; AT-DOS bleibt GPL-2.0-or-later.
+3. **IFS-Module als FX 2** (Code und Daten getrennt): ja.
+4. **Kurznamen für die DOS-Box erzeugen**: ja.
+5. **7.0: NTFS** als Haupt-Dateisystem und Startlaufwerk, JFS nur lesend.
+6. **Rückport nach `5.x`**: ja, nach 6.6 wie die übrigen Rückporte –
+   OS/2 1.2 hatte HPFS auf dem 286. Dieselbe Quelle mit `-2`
+   (HPFS.IFS, UHPFS.EXE), Bootblock nur mit 286-Befehlen (wie
+   `hdboot.asm`), Merkliste „Beim nächsten Rückport mitnehmen“ in der
+   CLAUDE.md von `5.x`. Code daher 286-tauglich halten (kein `cpu 386`
+   ohne `#ifdef CPU386`). Zu prüfen auf `5.x`: FX 2 für Module, DevHlp
+   Block schreiben und `bmap` gibt es dort ggf. noch nicht; Speicher
+   auf dem SCAT knapper.
+
+Quellen: EDM2 „IFS – Remote IPL / Bootable IFS“, Linux `fs/hpfs/hpfs.h`
+und `fs/jfs/jfs_filsys.h` (Stand master, SPDX-Zeilen geprüft),
+Netlabs OpenJFS-Wiki, Linux `fs/ntfs3`, ntfs-3g (SPDX/Köpfe geprüft), Wikipedia „JFS (file system)“, Linux
+Documentation/filesystems/hpfs.rst.
