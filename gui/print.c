@@ -37,6 +37,14 @@
  * Seite, im Koordinatensystem wie bei PSCRIPT.DRV (Geraetepunkte, oben
  * links, y nach unten).
  *
+ * Stufe 3b (6.6): Spooler wie der Druck-Manager von Windows 3.1 - geht
+ * ein Auftrag an LPTn/COMn, schreibt der Treiber ihn nach
+ * \DOS\SYSTEM\SPOOL\~SPLnnnn.TMP und reiht ihn bei EndDoc mit
+ * "PRINT /D:LPTn /N:"Titel" Datei" in die Schlange von PRINT ein; das
+ * Programm ist sofort wieder frei. Abschalten: WIN.INI [windows]
+ * Spooler=no (Systemsteuerung, Seite "Drucker"). Anzeige und Steuerung
+ * im Druck-Manager DRUCKMAN.EXE.
+ *
  * Modell large mit -zc -zt0 -zdp wie k16x.c (nichts in DGROUP).
  */
 #include "gui.h"
@@ -78,6 +86,11 @@ BOOL  API EnableWindow(HWND h, BOOL on);
 BOOL  API ShowWindow(HWND h, short cmd);
 short API MessageBox(HWND h, LPCSTR text, LPCSTR cap, WORD fl);
 short gx_escape(HDC h, short e, short n, LPCSTR in);   /* g16x.c */
+WORD  fx_detach(LPCSTR cmd);                            /* gsrv.c */
+WORD  API _lopen(LPCSTR name, WORD mode);
+WORD  API _lread(WORD h, LPVOID p, WORD n);
+BOOL  API DeleteFile(LPCSTR p);
+BOOL  API CreateDirectory(LPCSTR p, LPVOID sa);
 BOOL  cd_hook(DWORD hook, WORD hinst, HWND d, WORD m, WORD wp, DWORD lp, IDLGPROC self);
 
 #define DEVNAME  "AT-DOS Laserdrucker"
@@ -256,6 +269,9 @@ static struct prn {
     BYTE  doc, page, band, err;
     BYTE  ps, pgh;              /* PostScript; Seitenkopf schon geschrieben */
     BYTE  ctld;                 /* Ausgabe an LPT/COM: Strg+D am Ende    */
+    BYTE  spool;                /* Auftrag geht in eine Spooldatei       */
+    char  port[8];              /* dahin dann (LPT1)                     */
+    char  spf[64];              /* Spooldatei                            */
     BYTE  a85n, a85c;           /* ASCII85: Bytes in a85b, Zeichen in der Zeile */
     BYTE  a85b[4];
     struct pset s;
@@ -417,6 +433,10 @@ void prn_del(HDC h)
     if (!p)
         return;
     out_close(p);
+    if (p->spool) {                             /* ohne EndDoc geloescht */
+        DeleteFile(p->spf);
+        p->spool = 0;
+    }
     SelectObject(p->dc, p->obm);
     SelectObject(p->dc, GetStockObject(13));    /* SYSTEM_FONT           */
     if (p->bm)
@@ -524,6 +544,89 @@ static void esc(struct prn *p, LPCSTR a, WORD v, char b)
     put(p, (const BYTE FAR *)t, k);
 }
 
+/* ---- Spooler (Stufe 3b) -------------------------------------------- */
+/* X:\DOS\<name> bzw. X:\DOS\SYSTEM\<name> auf dem Laufwerk der GUI */
+static void dospath(LPSTR b, LPCSTR name)
+{
+    b[0] = gui_drive();
+    fstrcpy(b + 1, ":\\DOS\\");
+    fstrcat_(b, name);
+}
+/* Spooldatei anlegen, wenn der Spooler an ist und PRINT.EXE da */
+static int spool_open(struct prn *p, LPCSTR port)
+{
+    static char sp[8];
+    WORD h, k, i;
+    GetProfileString("windows", "Spooler", "yes", sp, sizeof(sp));
+    if (up(sp[0]) == 'N' || sp[0] == '0')
+        return 0;
+    dospath(p->spf, "PRINT.EXE");
+    h = _lopen(p->spf, 0);
+    if (h == 0xFFFF)
+        return 0;
+    _lclose(h);
+    dospath(p->spf, "SYSTEM\\SPOOL");
+    CreateDirectory(p->spf, 0);                 /* gibt es schon: egal   */
+    fstrcat_(p->spf, "\\~SPL0000.TMP");
+    k = fstrlen(p->spf) - 8;                    /* die vier Ziffern      */
+    for (i = 1; i < 10000; i++) {
+        p->spf[k] = (char)('0' + i / 1000);
+        p->spf[k + 1] = (char)('0' + i / 100 % 10);
+        p->spf[k + 2] = (char)('0' + i / 10 % 10);
+        p->spf[k + 3] = (char)('0' + i % 10);
+        h = _lopen(p->spf, 0);
+        if (h == 0xFFFF)
+            break;
+        _lclose(h);
+    }
+    p->fh = _lcreat(p->spf, 0);
+    if (p->fh == 0xFFFF)
+        return 0;
+    fstrncpy(p->port, port, sizeof(p->port));
+    p->spool = 1;
+    p->err = 0;
+    p->on = 0;
+    return 1;
+}
+/* EndDoc: an PRINT uebergeben; geht das nicht, selbst an den Anschluss */
+static void spool_done(struct prn *p)
+{
+    static char cmd[180];
+    WORD k, i, h, d, n;
+    if (p->err) {
+        DeleteFile(p->spf);
+        return;
+    }
+    dospath(cmd, "PRINT.EXE /D:");
+    fstrcat_(cmd, p->port);
+    fstrcat_(cmd, " /N:\"");
+    k = fstrlen(cmd);
+    for (i = 0; p->title[i] && k < 100; i++)    /* Titel in OEM          */
+        if (p->title[i] != '"' && p->title[i] != '|')
+            cmd[k++] = (char)ansi2oem((BYTE)p->title[i]);
+    if (!p->title[0])
+        for (i = 0; "Dokument"[i]; i++)
+            cmd[k++] = "Dokument"[i];
+    cmd[k++] = '"';
+    cmd[k++] = ' ';
+    cmd[k] = 0;
+    fstrcat_(cmd, p->spf);
+    if (!fx_detach(cmd))
+        return;
+    glogfn("Drucken: PRINT nicht gestartet, direkt ", 0);
+    h = _lopen(p->spf, 0);
+    d = _lcreat(p->port, 0);
+    if (h != 0xFFFF && d != 0xFFFF)
+        while ((n = _lread(h, ob, OBUF)) != 0 && n != 0xFFFF)
+            if (_lwrite(d, (LPCSTR)ob, n) != n)
+                break;
+    if (h != 0xFFFF)
+        _lclose(h);
+    if (d != 0xFFFF)
+        _lclose(d);
+    DeleteFile(p->spf);
+}
+
 static int out_open(struct prn *p, LPCSTR o)
 {
     char n[80];
@@ -552,6 +655,9 @@ static int out_open(struct prn *p, LPCSTR o)
     }
     p->ctld = (up(n[0]) == 'L' && up(n[1]) == 'P' && up(n[2]) == 'T') ||
               (up(n[0]) == 'C' && up(n[1]) == 'O' && up(n[2]) == 'M');
+    p->spool = 0;
+    if (p->ctld && fstrlen(n) <= 5 && spool_open(p, n))
+        return 1;
     p->fh = _lcreat(n, 0);
     p->err = p->fh == 0xFFFF;
     p->on = 0;
@@ -963,6 +1069,11 @@ static short doc_end(struct prn *p)
     else
         put(p, (const BYTE FAR *)"\x1B" "E", 2);
     out_close(p);
+    if (p->spool) {
+        spool_done(p);
+        p->spool = 0;
+    }
+    p->title[0] = 0;
     p->doc = 0;
     p->page = 0;
     return p->err ? -1 : 1;
@@ -972,6 +1083,10 @@ static short doc_abort(struct prn *p)
     if (!p || !p->doc)
         return -1;
     out_close(p);
+    if (p->spool) {                             /* nichts drucken        */
+        DeleteFile(p->spf);
+        p->spool = 0;
+    }
     p->doc = 0;
     p->page = 0;
     return 1;
@@ -1080,7 +1195,9 @@ short API Escape(HDC h, short e, short n, LPCSTR in, LPVOID out)
             return p->ps;
         }
         return 0;
-    case STARTDOC:
+    case STARTDOC:                              /* in = Dokumentname     */
+        if (in && !p->doc)
+            fstrncpy(p->title, in, n > 0 && n < (short)sizeof(p->title) ? n + 1 : sizeof(p->title));
         return doc_start(p, 0);
     case NEWFRAME: {
         short r = page_end(p);

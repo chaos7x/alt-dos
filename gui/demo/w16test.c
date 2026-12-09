@@ -1234,6 +1234,28 @@ static void t_printps(void)
     t_printps1(1);
 }
 
+/* Druck Stufe 3b: Auftrag an LPT1 geht ueber den Spooler (PRINT) */
+static void t_spool(void)
+{
+    DOCINFO di;
+    HDC h;
+    DWORD t0;
+    h = CreateDC("ATPCL", "AT-DOS Laserdrucker", "LPT1:", 0);
+    if (!h) {
+        res(0, "Spooler: CreateDC LPT1");
+        return;
+    }
+    di.cbSize = sizeof(di);
+    di.lpszDocName = "W16TEST Spooler";
+    di.lpszOutput = 0;
+    t0 = GetTickCount();
+    res(StartDoc(h, &di) > 0 && StartPage(h) > 0, "Spooler: StartDoc/StartPage an LPT1");
+    TextOut(h, 300, 300, "AT-DOS Spooler", 14);
+    res(EndPage(h) > 0 && EndDoc(h) > 0, "Spooler: EndPage/EndDoc");
+    hex("Spooler: Auftrag in ms", GetTickCount() - t0);
+    DeleteDC(h);
+}
+
 int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
 {
     WNDCLASS wc;
@@ -1282,6 +1304,7 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     t_print();
     t_printc();
     t_printps();
+    t_spool();
     wc.style = CS_HREDRAW | CS_VREDRAW;
     wc.lpfnWndProc = WndProc;
     wc.cbClsExtra = wc.cbWndExtra = 0;

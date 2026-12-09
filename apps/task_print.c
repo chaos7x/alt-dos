@@ -2,75 +2,37 @@
 /*
  * PRINT.EXE - Dateien im Hintergrund drucken (wie MS-DOS):
  *
- *   PRINT [/D:Geraet] [/T] [[Laufwerk:][Pfad]Datei [/C] [/P] ...]
+ *   PRINT [/D:Geraet] [/T] [/N:"Titel"] [[Laufwerk:][Pfad]Datei [/C] [/P] ...]
+ *   PRINT /H:Geraet | /R:Geraet
  *
  * Warteschlange: \DOS\SYSTEM\PRINT.QUE auf dem Startlaufwerk, je Zeile
- * "Geraet Pfad". Gedruckt wird von einem Hintergrund-Task in derselben
+ * "Geraet Pfad" oder "Geraet Pfad|Titel" (printq.h, gemeinsam mit dem
+ * Druck-Manager DRUCKMAN.EXE). Gedruckt wird von einem Hintergrund-Task in derselben
  * Sitzung (PRINT /WORK, EXEC_BG) - unter MS-DOS war PRINT dafuer ein
  * residentes Programm, hier laeuft es einfach nebenher. Ob er laeuft,
  * zeigt PRINT.LCK: der Task haelt die Datei offen, DosCreate meldet dann
  * "in Benutzung". Vor jedem Stueck prueft er, ob seine Datei noch vorne
  * in der Schlange steht - /T und /C brechen so den laufenden Druck ab.
- * Drucker nicht bereit: alle 5 s neuer Versuch, bis /T.
+ * Drucker nicht bereit: alle 5 s neuer Versuch, bis /T. Angehaltene
+ * Geraete (PRINT.HLD) werden uebersprungen, ein laufender Druck wartet.
+ * Spooldateien der Oberflaeche (\DOS\SYSTEM\SPOOL\) werden nach dem
+ * Druck geloescht.
  *
  *   /D:Geraet  PRN (Vorgabe), LPT1, LPT2, LPT3
  *   /T         Warteschlange leeren (auch den laufenden Druck)
  *   /C         folgende (und die davor genannte) Datei(en) entfernen
  *   /P         folgende Dateien einreihen (Vorgabe)
+ *   /N:"Titel" Name der folgenden Datei(en) im Druck-Manager
+ *   /H:Geraet  Geraet anhalten, /R:Geraet fortsetzen
  */
 #include "fapi.h"
 #include "util.h"
+#include "printq.h"
 
-#define QMAX 2048
-
-static char args[FAPI_ARGLEN], qpath[FAPI_PATHLEN], lpath[FAPI_PATHLEN];
-static char q[QMAX + 1], head[FAPI_PATHLEN + 8], full[FAPI_PATHLEN], tmp[FAPI_PATHLEN];
-static char dev[8] = "PRN", cs[FAPI_PATHLEN];
+static char args[FAPI_ARGLEN];
+static char head[FAPI_PATHLEN + 80], full[FAPI_PATHLEN], tmp[FAPI_PATHLEN];
+static char dev[8] = "PRN", title[64];
 static unsigned char buf[2048];
-
-static int streq(const char *a, const char *b)
-{
-    while (*a && *a == *b)
-        a++, b++;
-    return *a == *b;
-}
-
-static void sysfile(char *out, const char *name)
-{
-    out[0] = 'C';
-    if (!FAPI_FAILED(DosGetEnv("COMSPEC", cs, sizeof(cs))) && cs[1] == ':')
-        out[0] = up(cs[0]);
-    out[1] = 0;
-    scat(out, ":\\DOS\\SYSTEM\\", FAPI_PATHLEN);
-    scat(out, name, FAPI_PATHLEN);
-}
-
-static unsigned read_q(void)
-{
-    unsigned h = DosOpen(qpath), n = 0;
-    if (!FAPI_FAILED(h)) {
-        n = DosRead(h, q, QMAX);
-        if (FAPI_FAILED(n))
-            n = 0;
-        DosClose(h);
-    }
-    q[n] = 0;
-    return n;
-}
-
-static void write_q(unsigned n)
-{
-    unsigned h;
-    if (!n) {
-        DosDelete(qpath);
-        return;
-    }
-    h = DosCreate(qpath);
-    if (!FAPI_FAILED(h)) {
-        DosWrite(h, q, n);
-        DosClose(h);
-    }
-}
 
 /* erste Zeile der Schlange nach head; 0 = leer */
 static int first(void)
@@ -83,51 +45,86 @@ static int first(void)
     return i != 0;
 }
 
-/* Zeile 'line' (ganz) aus der Schlange entfernen; Anzahl */
-static unsigned remove_lines(const char *path, int all)
+/* erste Zeile eines Geraets, das nicht angehalten ist, nach head;
+   1 = gefunden, 0 = Schlange leer, 2 = nur angehaltene */
+static int pick(void)
 {
-    unsigned i = 0, o = 0, s, n = 0, k;
-    char *l;
+    static char d[8];
+    unsigned i = 0, k;
     read_q();
+    if (!q[0])
+        return 0;
     while (q[i]) {
-        s = i;
+        for (k = 0; q[i + k] && q[i + k] != ' ' && q[i + k] != '\r' && q[i + k] != '\n'; k++)
+            if (k < 7)
+                d[k] = q[i + k];
+        d[k < 7 ? k : 7] = 0;
+        if (!pq_held(d)) {
+            for (k = 0; q[i] && q[i] != '\r' && q[i] != '\n' && k < sizeof(head) - 1; k++)
+                head[k] = q[i++];
+            head[k] = 0;
+            return 1;
+        }
         while (q[i] && q[i] != '\n')
             i++;
         if (q[i])
             i++;
-        l = q + s;
-        while (*l && *l != ' ' && l < q + i)
-            l++;
-        if (*l == ' ')
-            l++;
-        for (k = 0; path && path[k] && l + k < q + i && up(l[k]) == path[k]; k++)
-            ;
-        if (all || (path && !path[k] && (l[k] == '\r' || l[k] == '\n' || !l[k]))) {
-            n++;
-            continue;                   /* weglassen                     */
-        }
-        while (s < i)
-            q[o++] = q[s++];
     }
-    q[o] = 0;
-    write_q(o);
-    return n;
+    return 2;
+}
+
+/* steht die Zeile noch in der Schlange? */
+static int in_queue(const char *line)
+{
+    unsigned i = 0, k;
+    read_q();
+    while (q[i]) {
+        for (k = 0; line[k] && q[i + k] == line[k]; k++)
+            ;
+        if (!line[k] && (q[i + k] == '\r' || q[i + k] == '\n' || !q[i + k]))
+            return 1;
+        while (q[i] && q[i] != '\n')
+            i++;
+        if (q[i])
+            i++;
+    }
+    return 0;
+}
+
+/* Fortschritt fuer den Druck-Manager: "Bytes\r\nZeile" */
+static void status(const char *line, unsigned long done)
+{
+    static char sb[FAPI_PATHLEN + 96];
+    unsigned h, k;
+    pq_ultoa(sb, done);
+    k = slen(sb);
+    sb[k++] = '\r';
+    sb[k++] = '\n';
+    scopy(sb + k, line, sizeof(sb) - k);
+    h = DosCreate(spath);
+    if (!FAPI_FAILED(h)) {
+        DosWrite(h, sb, slen(sb));
+        DosClose(h);
+    }
 }
 
 /* ---- Hintergrund-Task ------------------------------------------------- */
 static void worker(void)
 {
-    static char line[FAPI_PATHLEN + 8], file[FAPI_PATHLEN];
-    unsigned lock, hs, hd, n, w, i, warned = 0;
-    int abort;
+    static char line[FAPI_PATHLEN + 80], file[FAPI_PATHLEN];
+    unsigned lock, hs, hd, n, w, warned = 0, chunk;
+    unsigned long done;
+    int abort, r;
 
     lock = DosCreate(lpath);
     if (FAPI_FAILED(lock))
         return;                         /* laeuft schon                  */
     for (;;) {
-        if (!first()) {                 /* leer: aufhoeren, aber erst    */
+        r = pick();
+        if (!r) {                       /* leer: aufhoeren, aber erst    */
             DosClose(lock);             /* nachsehen, ob inzwischen      */
             DosDelete(lpath);           /* etwas dazukam                 */
+            DosDelete(spath);
             if (!first())
                 return;
             lock = DosCreate(lpath);
@@ -135,11 +132,13 @@ static void worker(void)
                 return;
             continue;
         }
+        if (r == 2) {                   /* alles angehalten: warten      */
+            DosDelete(spath);
+            DosSleep(1000);
+            continue;
+        }
         scopy(line, head, sizeof(line));
-        for (i = 0; line[i] && line[i] != ' '; i++)
-            dev[i < 7 ? i : 7] = line[i];
-        dev[i < 7 ? i : 7] = 0;
-        scopy(file, line[i] ? line + i + 1 : "", sizeof(file));
+        pq_split(line, dev, file, sizeof(file), 0, 0);
         hs = DosOpen(file);
         if (FAPI_FAILED(hs)) {
             puts("\r\nPRINT: ");
@@ -150,14 +149,22 @@ static void worker(void)
         }
         hd = DosCreate(dev);
         abort = 0;
+        done = 0;
+        chunk = 0;
+        status(line, 0);
         while (!FAPI_FAILED(hd) && (n = DosRead(hs, buf, sizeof(buf))) != 0 && !FAPI_FAILED(n)) {
             w = DosWrite(hd, buf, n);
             if (w != n) {
                 abort = 2;              /* nicht bereit                  */
                 break;
             }
-            if (!first() || !streq(line, head)) {
-                abort = 1;              /* /T oder /C                    */
+            done += n;
+            if (!(++chunk & 7))
+                status(line, done);
+            while (in_queue(line) && pq_held(dev))
+                DosSleep(500);          /* Druck-Manager: angehalten     */
+            if (!in_queue(line)) {
+                abort = 1;              /* /T, /C oder Druck-Manager     */
                 break;
             }
         }
@@ -165,7 +172,8 @@ static void worker(void)
         if (abort == 1 || FAPI_FAILED(hd)) {
             if (!FAPI_FAILED(hd)) {
                 static const char msg[] = "\r\n*** Druck abgebrochen ***\r\n\f";
-                DosWrite(hd, (char *)msg, sizeof(msg) - 1);
+                if (!pq_spooled(file))  /* Spool: Daten des Treibers     */
+                    DosWrite(hd, (char *)msg, sizeof(msg) - 1);
                 DosClose(hd);
             }
             if (FAPI_FAILED(hd)) {      /* Geraet fehlt: Datei weg       */
@@ -173,7 +181,8 @@ static void worker(void)
                 puts(dev);
                 puts(" nicht vorhanden.\r\n");
                 remove_lines(file, 0);
-            }
+            } else if (pq_spooled(file))
+                DosDelete(file);        /* war beim Entfernen noch offen */
             continue;
         }
         DosClose(hd);
@@ -188,29 +197,39 @@ static void worker(void)
             continue;
         }
         warned = 0;
-        if (first() && streq(line, head))
-            remove_lines(file, 0);      /* fertig                        */
+        if (in_queue(line))
+            remove_lines(file, 0);      /* fertig (Spooldatei weg)       */
     }
 }
 
 /* ---- Aufruf ----------------------------------------------------------- */
 static void show_queue(void)
 {
+    static char d[8], t[64];
     unsigned i = 0, k = 0;
-    read_q();
-    if (!q[0]) {
+    int r = pick();                     /* head: was gerade druckt       */
+    if (!r) {
         puts("Die Druckwarteschlange ist leer.\r\n");
         return;
     }
+    read_q();
     while (q[i]) {
-        while (q[i] && q[i] != ' ')
-            i++;
-        if (q[i] == ' ')
+        unsigned s = i;
+        pq_split(q + i, d, full, sizeof(full), t, sizeof(t));
+        while (q[i] && q[i] != '\r' && q[i] != '\n')
             i++;
         puts("    ");
-        while (q[i] && q[i] != '\r' && q[i] != '\n')
-            putc(q[i++]);
-        puts(k++ ? " ist in der Warteschlange\r\n" : " wird gerade gedruckt\r\n");
+        puts(full);
+        if (t[0]) {
+            puts(" (");
+            puts(t);
+            puts(")");
+        }
+        for (k = 0; head[k] && q[s + k] == head[k]; k++)
+            ;
+        puts(pq_held(d) ? " - Drucker angehalten\r\n" :
+             r == 1 && !head[k] && s + k == i ? " wird gerade gedruckt\r\n" :
+             " ist in der Warteschlange\r\n");
         while (q[i] == '\r' || q[i] == '\n')
             i++;
     }
@@ -236,7 +255,7 @@ static void start_worker(void)
 static void enqueue(const char *path)
 {
     unsigned n = read_q(), h;
-    if (n + slen(path) + 10 > QMAX) {
+    if (n + slen(path) + slen(title) + 10 > QMAX) {
         puts("Die Druckwarteschlange ist voll.\r\n");
         return;
     }
@@ -250,6 +269,10 @@ static void enqueue(const char *path)
     scopy(q + n, dev, QMAX + 1 - n);
     scat(q + n, " ", QMAX + 1 - n);
     scat(q + n, path, QMAX + 1 - n);
+    if (title[0]) {
+        scat(q + n, "|", QMAX + 1 - n);
+        scat(q + n, title, QMAX + 1 - n);
+    }
     scat(q + n, "\r\n", QMAX + 1 - n);
     write_q(slen(q));
 }
@@ -298,10 +321,9 @@ void main(void)
 {
     static char w[FAPI_PATHLEN];
     char *a, *last = 0;
-    int cancel = 0, any = 0, k;
+    int cancel = 0, any = 0, k, n;
 
-    sysfile(qpath, "PRINT.QUE");
-    sysfile(lpath, "PRINT.LCK");
+    pq_init();
     DosGetArgs(args);
     a = skip(args);
     if (a[0] == '/' && up(a[1]) == 'W') {
@@ -310,11 +332,14 @@ void main(void)
     }
     if (a[0] == '/' && a[1] == '?') {
         puts("Druckt Textdateien im Hintergrund.\r\n\r\n"
-             "PRINT [/D:Ger\x84t] [/T] [[Laufwerk:][Pfad]Datei [/C] [/P] ...]\r\n\r\n"
+             "PRINT [/D:Ger\x84t] [/T] [/N:\"Titel\"] [[Laufwerk:][Pfad]Datei [/C] [/P] ...]\r\n"
+             "PRINT /H:Ger\x84t | /R:Ger\x84t\r\n\r\n"
              "  /D:Ger\x84t  PRN (Vorgabe), LPT1, LPT2, LPT3\r\n"
              "  /T        leert die Warteschlange\r\n"
              "  /C        entfernt Dateien aus der Warteschlange\r\n"
-             "  /P        reiht Dateien ein (Vorgabe)\r\n\r\n"
+             "  /P        reiht Dateien ein (Vorgabe)\r\n"
+             "  /N:\"Titel\" Name der folgenden Dateien (Druck-Manager)\r\n"
+             "  /H:Ger\x84t  h\x84lt ein Ger\x84t an, /R:Ger\x84t setzt es fort\r\n\r\n"
              "PRINT ohne Parameter zeigt die Warteschlange.\r\n");
         return;
     }
@@ -325,6 +350,32 @@ void main(void)
                 for (k = 0; a[3 + k] && a[3 + k] != ' ' && a[3 + k] != ':' && k < 7; k++)
                     dev[k] = up(a[3 + k]);
                 dev[k] = 0;
+                break;
+            case 'N':                   /* /N:"Titel mit Leerzeichen"     */
+                if (last) {             /* vorige Datei mit altem Titel  */
+                    word(last, w, sizeof(w));
+                    each(w, cancel);
+                }
+                k = 0;
+                if (a[2] == ':') {      /* word: "..." mit Leerzeichen   */
+                    word(a + 3, tmp, sizeof(tmp));
+                    for (n = 0; tmp[n]; n++)
+                        if (tmp[n] != '|' && k < (int)sizeof(title) - 1)
+                            title[k++] = tmp[n];
+                }
+                title[k] = 0;
+                break;
+            case 'H':
+            case 'R':
+                for (k = 0; a[3 + k] && a[3 + k] != ' ' && a[3 + k] != ':' && k < 7; k++)
+                    w[k] = up(a[3 + k]);
+                w[k] = 0;
+                if (a[2] != ':' || !k) {
+                    puts("PRINT: /H:Ger\x84t bzw. /R:Ger\x84t\r\n");
+                    DosExit(1);
+                }
+                pq_hold(w, up(a[1]) == 'H');
+                any = 1;
                 break;
             case 'T':
                 remove_lines(0, 1);

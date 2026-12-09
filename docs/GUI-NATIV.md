@@ -407,6 +407,12 @@ zurück, BGTEST schaltet ins Vollbild, EXIT schließt, „DOS-Box“ aus
 PROGMAN) und 86Box 386DX/40 mit 16 MB und Cirrus GD5434 (COMMAND.COM im
 Fenster, Tippen, Vollbild und zurück, EXIT).
 
+## Druck-Manager (DRUCKMAN.EXE, 6.6, 09.12.2026)
+
+Warteschlange von PRINT als Liste (LISTBOX) je Anschluss, Knöpfe
+Anhalten/Fortsetzen/Löschen; teilt `apps/printq.h` mit PRINT.
+Beschreibung und Prüfung in `docs/GUI-WIN16.md` „Stufe 3b“.
+
 ## Task-Manager (TASKMGR.EXE, 6.6, 09.12.2026)
 
 Wunsch des Nutzers: ein grafischer Task-Manager, wenn die Oberfläche

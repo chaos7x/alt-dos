@@ -2646,6 +2646,46 @@ Fehler gerendert: Rechteck, Ellipse, Graustufen gerastert, Kreis aus dem
 PASSTHROUGH an der richtigen Stelle, sechs Farben, Querformat gedreht,
 Seite 2 mit Text. Reine Programmlogik (Datei), daher ohne 86Box.
 
+### Stufe 3b: Spooler und Druck-Manager (09.12.2026, 6.6)
+
+Bis hier druckte der Treiber im Aufruf (EndPage wartete auf den
+Anschluss). Jetzt wie der Druck-Manager von Windows 3.1:
+
+- Spooler (print.c `spool_open`/`spool_done`): geht ein Auftrag an
+  LPTn/COMn (nicht FILE:, keine Ausgabedatei aus DOCINFO), schreibt der
+  Treiber ihn nach `\DOS\SYSTEM\SPOOL\~SPLnnnn.TMP` und startet bei EndDoc
+  `PRINT.EXE /D:LPTn /N:"Titel" Datei` losgelöst (`fx_detach` in
+  gsrv.c, Titel in OEM, aus DOCINFO bzw. STARTDOC). Startet PRINT nicht,
+  kopiert der Treiber die Datei selbst an den Anschluss. AbortDoc und
+  DeleteDC ohne EndDoc löschen die Spooldatei. Ohne PRINT.EXE oder mit
+  `[windows] Spooler=no` wie bisher direkt.
+- PRINT (`apps/printq.h`, gemeinsam mit DRUCKMAN): Titel hinter `|` in
+  der Zeile, angehaltene Anschlüsse in `PRINT.HLD` (`/H:LPT1`,
+  `/R:LPT1`), Fortschritt in `PRINT.STA`, Spooldateien werden nach dem
+  Druck bzw. beim Entfernen gelöscht (`docs/WERKZEUGE.md`). Ein
+  abgebrochener Spool-Auftrag bekommt nicht die Textzeile „Druck
+  abgebrochen“ (das wäre mitten in PCL/PostScript).
+- DRUCKMAN.EXE (`apps/task_druckman.c`, FX-Programm der Oberfläche,
+  Diskette 4, Hauptgruppe neuer PROGMAN.INI mit CPDRUCK.ICO): je
+  Anschluss eine Kopfzeile „Drucker an LPT1: [Druckt|Angehalten|Bereit]“
+  (Name aus `[devices]`), darunter die Aufträge mit Titel und Größe, beim
+  laufenden „n KB von m KB“; Anhalten/Fortsetzen (Anschluss der
+  gewählten Zeile), Löschen (mit Rückfrage). Liest jede Sekunde, baut
+  die Liste nur bei Änderungen neu und behält die Auswahl.
+- Systemsteuerung, Seite „Drucker“: „Druck-Manager verwenden (Spooler)“
+  schreibt `[windows] Spooler=yes|no`.
+
+Geprüft in QEMU (`-parallel file:`): W16TEST 141 OK (neu: Auftrag an
+LPT1 über den Spooler, EndDoc nach 82 ms zurück), PRINT schrieb die
+1.980 Byte PCL an LPT1, Schlange und SPOOL danach leer. Mit `PRINT
+/H:LPT1` und einem zweiten Auftrag per `PRINT /N:"…"`: DRUCKMAN zeigt
+„[Angehalten]“ mit beiden Aufträgen (Titel, 6 KB/2 KB), Löschen
+(Maus, Rückfrage Ja) nahm den Spool-Auftrag samt Datei heraus,
+Fortsetzen druckte den anderen (5.809 Byte an LPT1), danach „[Bereit]“.
+Systemsteuerung: Schalter sichtbar und umschaltbar. Reine
+Programmlogik (Dateien, Programmstart), daher ohne 86Box; LPT selbst
+ist seit 6.0 in 86Box geprüft.
+
 ### Access-Rest (08.12.2026, nach dem Drucken)
 
 - Rasterschriften (MS Sans Serif, Helv, Small Fonts, MS Serif, Tms Rmn,

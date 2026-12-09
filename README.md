@@ -233,6 +233,10 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   15 s zum Bestätigen, sonst zurück; Ablage wie bei Windows NT in der
   Registry (`HKEY_LOCAL_MACHINE\System\CurrentControlSet\Services\VESA\
   Device0`, `DefaultSettings.BitsPerPel`/`XResolution`/`YResolution`)
+- Druck-Manager (`DRUCKMAN.EXE`, 6.6, eigener Entwurf nach dem Vorbild
+  von Windows 3.1, FX-Prozess): Warteschlange von PRINT je Anschluss mit
+  Drucker und Zustand (Druckt/Angehalten/Bereit), Aufträge mit Titel,
+  Größe und Fortschritt; Anhalten, Fortsetzen, Löschen
 - Task-Manager (`TASKMGR.EXE`, 6.6, eigener Entwurf nach dem Vorbild von
   Windows NT, FX-Prozess): **Strg+Umschalt+Esc** in der Oberfläche öffnet
   ihn (läuft er schon, kommt er nach vorn); Karten „Anwendungen“
@@ -593,7 +597,10 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   Druckereinrichtung, Anschluss je Drucker; dritter Drucker „AT-DOS
   PostScript-Drucker“ (6.6): PostScript Level 2 (DSC 3.0) als Rasterbild,
   einfarbig oder farbig (`Color=1`, dmColor), PASSTHROUGH/
-  POSTSCRIPT_PASSTHROUGH/EPSPRINTING wie PSCRIPT.DRV
+  POSTSCRIPT_PASSTHROUGH/EPSPRINTING wie PSCRIPT.DRV; Spooler (6.6):
+  Aufträge an LPTn/COMn gehen in eine Spooldatei und über PRINT an den
+  Drucker, das Programm ist sofort wieder frei (abschaltbar in der
+  Systemsteuerung, `[windows] Spooler=no`)
 - Win16: WinG 1.0 als eingebautes Modul WING (WinGCreateDC/-Bitmap/-BitBlt/
   -StretchBlt, Farbtabellen, Halbtonpalette in der Anordnung von WinG) auf
   DIB-Abschnitten, auch über 64 KB; dazu INT 31h (DPMI-Selektoren) für
@@ -980,9 +987,11 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   `MODE LPTn:80|132,6|8,P` und `MODE` (alle Geräte) wie MS-DOS; `COM1`–`COM4`
   und `AUX` sind Gerätenamen (`COPY DATEI COM1`). Den Port einer seriellen
   Maus gibt der Kernel nicht her
-- `PRINT [/D:Gerät] [/T] [Datei [/C] [/P] ...]` wie MS-DOS: Warteschlange
-  `\DOS\SYSTEM\PRINT.QUE`, gedruckt wird von einem Hintergrund-Task
-  (`PRINT /WORK`), `/T` und `/C` brechen auch den laufenden Druck ab
+- `PRINT [/D:Gerät] [/T] [/N:"Titel"] [Datei [/C] [/P] ...]` wie MS-DOS:
+  Warteschlange `\DOS\SYSTEM\PRINT.QUE`, gedruckt wird von einem
+  Hintergrund-Task (`PRINT /WORK`), `/T` und `/C` brechen auch den
+  laufenden Druck ab; `/H:Gerät`/`/R:Gerät` halten einen Anschluss an
+  bzw. setzen ihn fort (6.6, Druck-Manager)
 - `BACKUP Quelle Ziel: [/S] [/M] [/A] [/F] [/D:Datum [/T:Zeit]] [/L]` und
   `RESTORE Lw1: Lw2:[Pfad[Datei]] [/S] [/P] [/B] [/A] [/E] [/L] [/M] [/N] [/D]`
   im Format von MS-DOS 3.3–5.0 (`BACKUP.nnn`/`CONTROL.nnn`, Dateien über

@@ -697,6 +697,14 @@ int fx_start(LPCSTR path, LPCSTR args)
     return 0;
 }
 
+/* print.c (Spooler, Drucken Stufe 3b): Programm losgeloest starten,
+   cmd in OEM -> 0 = gestartet */
+WORD fx_detach(LPCSTR cmd)
+{
+    fstrncpy(fx_cmd, cmd, sizeof(fx_cmd));
+    return FAPI_FAILED(DosExecPgm(fx_cmd, EXEC_DETACH)) ? 1 : 0;
+}
+
 /* ---- ExitWindowsExec: nach dem Ende der Oberflaeche ---------------- */
 /* Windows 3.1 beendet sich, laesst ein DOS-Programm laufen (SETUP
    ersetzt damit Dateien, die Windows offen haelt) und startet danach

@@ -1153,7 +1153,7 @@ static const char *const prn_name[NPRN] = { "AT-DOS Laserdrucker", "AT-DOS Farbd
 #define NPORT 6
 static const char *const prn_ports[NPORT] = { "LPT1:", "LPT2:", "LPT3:", "COM1:", "COM2:", "FILE:" };
 static char pr_port[NPRN][8];
-static short pr_def;
+static short pr_def, pr_spool;
 
 static void pr_text(short i)
 {
@@ -1187,6 +1187,7 @@ static long d_druck(HWND h, WORD m, WORD wp, DWORD lp)
         GuiSendDlgItemMessage(h, 11, LB_SETCURSEL, pr_def, 0);
         pr_selport(h, pr_def);
         pr_showdef(h);
+        GuiCheckDlgButton(h, 14, pr_spool);
         return 1;
     }
     if (m != WM_COMMAND)
@@ -1215,6 +1216,8 @@ static long d_druck(HWND h, WORD m, WORD wp, DWORD lp)
         return 1;
     }
     if (wp == IDOK || wp == IDCANCEL) {
+        if (wp == IDOK)
+            pr_spool = GuiIsDlgButtonChecked(h, 14) != 0;
         GuiEndDialog(h, wp);
         return 1;
     }
@@ -1239,19 +1242,23 @@ static void a_druck(void)
             ;
         scpy(pr_port[i], tmp[k] && tmp[k + 1] ? tmp + k + 1 : "LPT1:", sizeof(pr_port[i]));
     }
-    DlgBegin(&d, tpl, sizeof(tpl), WS_POPUP | WS_CAPTION | WS_SYSMENU, -1, -1, 220, 132,
+    GuiGetProfile("WIN.INI", "windows", "Spooler", "yes", tmp, sizeof(tmp));
+    pr_spool = upc(tmp[0]) != 'N' && tmp[0] != '0';
+    DlgBegin(&d, tpl, sizeof(tpl), WS_POPUP | WS_CAPTION | WS_SYSMENU, -1, -1, 220, 146,
              "Drucker");
     DlgItem(&d, 8, 6, 204, 10, 0xFFFF, SS_LEFT, "STATIC", "Standarddrucker:");
     DlgItem(&d, 16, 18, 196, 10, 10, SS_LEFT, "STATIC", "");
     DlgItem(&d, 8, 34, 204, 10, 0xFFFF, SS_LEFT, "STATIC", "&Installierte Drucker:");
-    DlgItem(&d, 8, 46, 204, 28, 11, LBS_NOTIFY | WS_BORDER | WS_VSCROLL | WS_TABSTOP,
+    DlgItem(&d, 8, 46, 204, 30, 11, LBS_NOTIFY | WS_BORDER | WS_VSCROLL | WS_TABSTOP,
             "LISTBOX", "");
     DlgItem(&d, 8, 82, 44, 10, 0xFFFF, SS_LEFT, "STATIC", "A&nschluss:");
     DlgItem(&d, 54, 80, 60, 60, 12, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP,
             "COMBOBOX", "");
     DlgItem(&d, 124, 79, 88, 14, 13, BS_PUSHBUTTON | WS_TABSTOP, "BUTTON",
             "Als &Standarddrucker");
-    okcancel(&d, 110, 220);
+    DlgItem(&d, 8, 100, 204, 12, 14, BS_AUTOCHECKBOX | WS_TABSTOP, "BUTTON",
+            "&Druck-Manager verwenden (Spooler)");
+    okcancel(&d, 124, 220);
     if (GuiDialogBox(tpl, d.n, hmain, d_druck, 0) != IDOK)
         return;
     for (i = 0; i < NPRN; i++) {
@@ -1265,6 +1272,7 @@ static void a_druck(void)
     scat(line, ",ATPCL,");
     scat(line, pr_port[pr_def]);
     GuiWriteProfile("WIN.INI", "windows", "device", line);
+    GuiWriteProfile("WIN.INI", "windows", "Spooler", pr_spool ? "yes" : "no");
 }
 
 static void open_app(short i)
