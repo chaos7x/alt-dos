@@ -72,7 +72,10 @@ Stufe 1/2 der Zeichenschicht voraus. (10) Absturzschutz wie Windows
 in neload.c, #PF erst an die Auslagerung – auf 5.x ohne Paging entfällt
 das; Ablage im Taskbereich prüfen), GUI `xcpt_entry`/`gui_xcpt`,
 Meldung „Anwendungsfehler“, MessageBox-Umbruch mit Symbol, W16TEST
-`t_fault` (main e24e685).
+`t_fault` (main e24e685). (11) Rechenkerne mit 32-Bit-Registern (main
+ac26a2d, `apps/crypt386.asm`, `#ifdef CPU386` in crypto.c/pki.c): für
+5.x nichts zu übernehmen außer den `#ifdef`-Stellen selbst (5.x baut
+ohne CPU386, nimmt also die C-Fassung; crypt386.o nicht linken).
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
