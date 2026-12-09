@@ -527,8 +527,9 @@ unlesbare FAT 1), der Rest war schon gelöst oder passte nicht.
 Was erledigt ist, steht mit Prüfung in den Dokumenten unter `docs/`
 (Übersicht unten). Offen bzw. vorgemerkt:
 
-- **6.6 auf `main`**: Zeichenschicht Stufe 2 (BitBlt/Rollen/Verschieben
-  über die VGA-Latches, `docs/GUI-NATIV.md`); Win16 als eigener Prozess,
+- **6.6 auf `main`**: Zeichenschicht Stufe 2 Rest (Menüs und
+  Verschieben über die Latches erledigt 09.12.2026; offen BitBlt/
+  ScrollWindow vom Bildschirm über `gdi_move`, `docs/GUI-NATIV.md`); Win16 als eigener Prozess,
   GUI.EXE nur Server (`docs/GUI-NATIV.md` „Vorgemerkt für 6.6“);
   Rechenkerne der Programme mit 32-Bit-Code unter `CPU386` (Programme
   sind seit 08.12.2026 386-Code, Regel oben).

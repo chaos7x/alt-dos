@@ -769,9 +769,48 @@ Weg über den Kernel; die Zeit bis zum ersten Bild hängt am Ende des
 Programms, nicht an der GUI.
 
 Offen: Programmstart (Laden, Server) und Schließen des Rechners (Symbole
-und Neuzeichnen darunter) bleiben hinter Windows; Menü-Sicherung über
-den freien Bildspeicher hinter dem Bild (Latch-Kopie), Symbole mit den
-Latches, Verschieben im Bildspeicher (BitBlt Bildschirm → Bildschirm).
+und Neuzeichnen darunter) bleiben hinter Windows; Symbole mit den
+Latches, BitBlt Bildschirm → Bildschirm für Programme (ScrollWindow,
+BitBlt mit Bildschirm-DC) über `gdi_move`.
+
+### Stufe 2: Latch-Kopien (6.6, 09.12.2026)
+
+Im Modus 12h liegt hinter dem sichtbaren Bild (ab `SCR_H * 80`) gut
+26 KB je Ebene frei. Schreibmodus 1 (`GCW(5,1)`, alle Ebenen) kopiert
+mit einem Lesen und einem Schreiben je Byte alle vier Ebenen über die
+Latches – `vmovs`/`vmovsb` (rep movsb, rückwärts mit std). Danach
+`vdef = 0; cpl = -1`, damit der nächste Zeichenweg die Register neu setzt.
+
+- **Menü-Sicherung** (`gdi_save`, `sv_vram`): der Hintergrund eines
+  aufgeklappten Menüs geht nicht mehr in ein Segment (vier Ebenen über
+  die Ports lesen), sondern in den freien Bildspeicher; zurück ebenso.
+  Rückgabe `SV_VRAM` statt eines Selektors, `gdi_unsave` gibt nur echte
+  Segmente frei. Nach einem Sitzungswechsel ist der Bereich ungültig
+  (`gd.gen` geändert) – dann `expose` wie bisher.
+- **Fenster verschieben** (`gdi_move`, `move_bits` in user.c): wie
+  SetWindowPos unter Windows wird der Inhalt im Bildspeicher verschoben
+  statt neu gezeichnet – nur für oberste Fenster, über denen an alter
+  und neuer Stelle nichts liegt, ohne offenes Menü und ohne ausstehendes
+  Zeichnen im Baum (`pend_tree`). Bei `dx` durch 8 teilbar kopieren die
+  Latches die Mitte, die Randbytes gehen je Ebene mit Maske; sonst je
+  Ebene und Zeile über einen Puffer mit Schieben. Zeilen von unten nach
+  oben, wenn das Ziel tiefer liegt (Überlappung). Freigelegt wird nur
+  alt minus neu (bis zu vier Streifen).
+- Nebenbei behoben (alt, auch im Schattenbild): Verschieben mit der
+  Maus ließ Rahmen und Menü ungezeichnet, ein zweites Ziehen ging nicht
+  – `calc_client` aus der Hauptschleife stellte WM_NCCALCSIZE nur ein
+  (`send_msg` mit `cur_task < 0`), der Clientbereich war dann das ganze
+  Fenster und der Treffertest meldete die Titelleiste als Client. Jetzt
+  rechnet die GUI dort selbst (`nc_calc`), reines Verschieben schiebt
+  `cr` nur mit.
+
+Geprüft: QEMU Menüs pixelgleich zu GUIDIRECT=0, Menü offen + Sitzungs-
+wechsel + Esc richtig, Verschieben per Tastatur und mit der Maus (dx
+−13, +27, −5) pixelgleich zum Neuzeichnen, W16TEST 96 OK. 86Box asus386
+(ET4000/W32i), alt/neu nacheinander: Rechner per Tastatur dreimal
+verschieben 0,43/0,66/0,52 -> 0,22/0,34/0,31 s, Endbild pixelgleich;
+Menü schließen 0,09–0,10 s beide (bei dieser Menügröße nicht messbar
+schneller); Rechner starten 0,92 -> 0,86 s.
 
 ## 256 Farben (02.12.2026)
 

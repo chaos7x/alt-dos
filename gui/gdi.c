@@ -557,6 +557,88 @@ int gdi_scroll(short x0, short y0, short x1, short y1, short dx, short dy)
     return 1;
 }
 
+/* 6.6 Stufe 2: Bildschirmbereich x0..x1, y0..y1 nach (x0 + dx, y0 + dy)
+   kopieren (Fenster verschieben, wie die Bitkopie von SetWindowPos unter
+   Windows). Quelle und Ziel muessen ganz auf dem Bildschirm liegen und
+   duerfen sich ueberlappen. Gleiche Lage im Byte (dx & 7 == 0): volle
+   Bytes ueber die Latches; sonst je Ebene eine Zeile in den Puffer,
+   verschoben zurueck. Nur beim Direktzeichnen -> 1, sonst 0. */
+static BYTE __far mvb[84];
+int gdi_move(short x0, short y0, short x1, short y1, short dx, short dy)
+{
+    short y, ya, ye, st, p, d, db0, db1, sb0, nb, i, k;
+    BYTE mf, ml, e0[4], e1[4];
+    if (!gdir || x0 >= x1 || y0 >= y1 || x0 < 0 || y0 < 0 || x1 > SCR_W || y1 > SCR_H ||
+        x0 + dx < 0 || y0 + dy < 0 || x1 + dx > SCR_W || y1 + dy > SCR_H)
+        return 0;
+    dbeg(dx < 0 ? x0 + dx : x0, dy < 0 ? y0 + dy : y0,
+         dx > 0 ? x1 + dx : x1, dy > 0 ? y1 + dy : y1);
+    if (dy > 0) { ya = y1 - 1; ye = y0 - 1; st = -1; }   /* von unten  */
+    else { ya = y0; ye = y1; st = 1; }
+    db0 = (x0 + dx) >> 3; db1 = (x1 + dx - 1) >> 3;     /* Zielbytes  */
+    mf = (BYTE)(0xFF >> ((x0 + dx) & 7));
+    ml = (BYTE)(0xFF << (7 - ((x1 + dx - 1) & 7)));
+    if (db0 == db1) { mf &= ml; ml = mf; }
+    if (!(dx & 7)) {
+        /* gleiche Bitlage: Zeile fuer Zeile erst die Randbytes je Ebene
+           lesen, dann die Mitte ueber die Latches (Schreibmodus 1), dann
+           die Raender schreiben - so liest nichts ein schon geschriebenes
+           Byte, auch wenn Quelle und Ziel in derselben Zeile liegen */
+        WORD n = db1 - db0 > 1 ? (WORD)(db1 - db0 - 1) : 0;
+        k = dx >> 3;                    /* Byteversatz                   */
+        for (y = ya; y != ye; y += st) {
+            const BYTE FAR *sr = (const BYTE FAR *)MKFP(phys, (WORD)y * 80 - k);
+            BYTE FAR *dr = (BYTE FAR *)MKFP(phys, (WORD)(y + dy) * 80);
+            for (p = 0; p < 4; p++) {
+                plsel((BYTE)p);
+                e0[p] = sr[db0];
+                e1[p] = sr[db1];
+            }
+            if (n) {
+                GCW(5, 1);
+                SQW(2, 0x0F);
+                if (dx > 0)             /* nach rechts: von hinten       */
+                    vmovsb(sr + db1 - 1, dr + db1 - 1, n);
+                else
+                    vmovs(sr + db0 + 1, dr + db0 + 1, n);
+                vdef = 0;
+                cpl = -1;
+            }
+            for (p = 0; p < 4; p++) {
+                plsel((BYTE)p);
+                dr[db0] = (BYTE)((dr[db0] & ~mf) | (e0[p] & mf));
+                if (db1 != db0)
+                    dr[db1] = (BYTE)((dr[db1] & ~ml) | (e1[p] & ml));
+            }
+        }
+        gd.busy = 0;
+        return 1;
+    }
+    /* verschoben: je Ebene die Quellzeile in den Puffer (ab dem Byte vor
+       x0, Rand mit 0), dann jedes Zielbyte aus zwei Pufferbytes */
+    sb0 = (x0 >> 3) - 1;
+    nb = ((x1 - 1) >> 3) - sb0 + 2;
+    for (p = 0; p < 4; p++) {
+        plsel((BYTE)p);
+        for (y = ya; y != ye; y += st) {
+            const BYTE FAR *sr = (const BYTE FAR *)MKFP(phys, (WORD)y * 80);
+            BYTE FAR *dr = (BYTE FAR *)MKFP(phys, (WORD)(y + dy) * 80);
+            for (i = 0; i < nb; i++) {
+                k = sb0 + i;
+                mvb[i] = k >= 0 && k < 80 ? sr[k] : 0;
+            }
+            for (d = db0; d <= db1; d++) {
+                short o = 8 * d - dx - 8 * sb0;     /* Bitlage, >= 1    */
+                BYTE m = d == db0 ? mf : d == db1 ? ml : 0xFF;
+                BYTE v = (BYTE)((((WORD)mvb[o >> 3] << 8) | mvb[(o >> 3) + 1]) >> (8 - (o & 7)));
+                dr[d] = m == 0xFF ? v : (BYTE)((dr[d] & ~m) | (v & m));
+            }
+        }
+    }
+    gd.busy = 0;
+    return 1;
+}
+
 void gdi_cursor(short x, short y)
 {
     cnx = x;
@@ -794,6 +876,45 @@ static BYTE FAR *row8(short y)
    CS_SAVEBITS bei Windows): beim Schliessen kopiert die Oberflaeche den
    gesicherten Hintergrund zurueck, statt alles darunter neu zu zeichnen.
    r in Bildschirmkoordinaten; 0 = nicht gesichert (zu gross, kein Platz) */
+/* 6.6 Stufe 2: beim Direktzeichnen liegt die Sicherung im freien
+   Bildspeicher hinter dem Bild (ab SCR_H * 80, ~26 KB je Ebene) und wird
+   ueber die Latches kopiert - ein Lese- und ein Schreibzugriff je Byte
+   fuer alle vier Ebenen, wie der VGA-Treiber von Windows 3.1 seine
+   SaveBits. Kennung SV_VRAM statt eines Selektors; nach einem Wechsel
+   der Sitzung (gd.gen) ist der Bereich weg -> 0, der Aufrufer zeichnet
+   neu. Immer nur eine Sicherung (das offene Aufklappmenue). */
+#define SV_VRAM 1
+static WORD sv_gen;
+static int sv_vram(short x0, short y0, short x1, short y1, int back)
+{
+    WORD bw = ((x1 + 7) >> 3) - (x0 >> 3), o = (WORD)SCR_H * 80;
+    short y;
+    if (back && gd.gen != sv_gen)
+        return 0;
+    if (!back && (DWORD)bw * (y1 - y0) > 0x10000UL - o)
+        return 0;
+    dbeg(x0, y0, x1, y1);
+    if (!back)
+        sv_gen = gd.gen;
+    GCW(5, 1);                          /* Schreibmodus 1               */
+    SQW(2, 0x0F);
+    for (y = y0; y < y1; y++, o += bw) {
+        BYTE FAR *v = (BYTE FAR *)MKFP(phys, (WORD)y * 80 + (x0 >> 3));
+        if (back)
+            vmovs((const BYTE FAR *)MKFP(phys, o), v, bw);
+        else
+            vmovs(v, (BYTE FAR *)MKFP(phys, o), bw);
+    }
+    vdef = 0;                           /* plsel stellt neu ein          */
+    cpl = -1;
+    gd.busy = 0;
+    return 1;
+}
+void gdi_unsave(WORD sel)
+{
+    if (sel != SV_VRAM)
+        seg_del(sel);
+}
 WORD gdi_save(const RECT FAR *r, int back, WORD sel)
 {
     short x0 = r->left < 0 ? 0 : r->left, x1 = r->right > SCR_W ? SCR_W : r->right;
@@ -802,6 +923,12 @@ WORD gdi_save(const RECT FAR *r, int back, WORD sel)
     short y;
     if (x0 >= x1 || y0 >= y1)
         return 0;
+    if (gdir && (back ? sel == SV_VRAM : SCR_W == 640)) {
+        if (sv_vram(x0, y0, x1, y1, back))
+            return SV_VRAM;
+        if (back)
+            return 0;
+    }
     if (b8) {
         x0 &= ~1; x1 = (x1 + 1) & ~1;
         bw = (x1 - x0) * bpx; np = 1;

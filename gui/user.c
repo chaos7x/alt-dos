@@ -182,7 +182,13 @@ static void calc_client(struct wnd FAR *w)
     struct wnd FAR *p;
     short ox, oy;
     win_gen++;
-    if (gui_code(SELOF((void FAR *)w->proc))) {
+    /* eigene Prozedur der GUI, oder aus der Hauptschleife (Ziehen mit der
+       Maus, cur_task < 0): dort stellte send_msg die Frage nur in die
+       Warteschlange und lieferte 0 - der Arbeitsbereich blieb das ganze
+       Fenster (Rahmen und Menue uebermalt, Titel nicht mehr greifbar).
+       Dann nach dem Stil rechnen */
+    if (gui_code(SELOF((void FAR *)w->proc)) ||
+        (!w->internal && w->task != cur_task && (cur_task < 0 || w->task < 0))) {
         w->cr = w->wr;
         nc_calc(w, &w->cr);
         return;
@@ -530,10 +536,11 @@ static HWND sb_h;
 static WORD sb_sel;
 static RECT sb_r;
 WORD gdi_save(const RECT FAR *r, int back, WORD sel);
+void gdi_unsave(WORD sel);
 static void sb_drop(void)
 {
     if (sb_h && sb_sel)
-        seg_del(sb_sel);
+        gdi_unsave(sb_sel);
     sb_h = 0;
     sb_sel = 0;
 }
@@ -838,6 +845,67 @@ static void children_move(struct wnd FAR *p, short dx, short dy)
     }
 }
 
+/* 6.6 Stufe 2: Fenster nur verschoben (gleiche Groesse) - wie SetWindowPos
+   unter Windows die Bits im Bildspeicher mitnehmen (gdi_move) statt das
+   Fenster neu zu zeichnen; neu nur, was an der alten Stelle frei wird.
+   Nur fuer oberste Fenster, ueber denen an alter und neuer Stelle nichts
+   liegt, ohne Ausstehendes in ihm oder seinen Kindern, ohne gesicherten
+   Menuehintergrund; sonst 0 und alles wie bisher. */
+int gdi_move(short x0, short y0, short x1, short y1, short dx, short dy);
+static int pend_tree(struct wnd FAR *w)
+{
+    short i;
+    if (w->need_paint || w->need_ncpaint)
+        return 1;
+    for (i = 0; i < NWND; i++)
+        if (ww[i].used && (ww[i].style & WS_CHILD) && ww[i].parent == HW(w - ww) &&
+            ww[i].visible && pend_tree(&ww[i]))
+            return 1;
+    return 0;
+}
+static int move_bits(struct wnd FAR *w, const RECT FAR *o)
+{
+    const RECT FAR *n = &w->wr;
+    RECT r;
+    short i, y0, y1;
+    if ((w->style & WS_CHILD) || sb_h || pend_tree(w))
+        return 0;
+    for (i = 0; i < NWND; i++) {
+        struct wnd FAR *a = &ww[i];
+        if (a->used && a->visible && !(a->style & WS_CHILD) && a != w && a->z > w->z &&
+            (rover(&a->wr, o) || rover(&a->wr, n)))
+            return 0;
+    }
+    if (!gdi_move(o->left, o->top, o->right, o->bottom, n->left - o->left, n->top - o->top))
+        return 0;
+    r = *o;                                     /* alt minus neu         */
+    if (n->top > o->top) {
+        r.bottom = n->top < o->bottom ? n->top : o->bottom;
+        expose(&r);
+    }
+    if (n->bottom < o->bottom) {
+        r.top = n->bottom > o->top ? n->bottom : o->top;
+        r.bottom = o->bottom;
+        expose(&r);
+    }
+    y0 = n->top > o->top ? n->top : o->top;
+    y1 = n->bottom < o->bottom ? n->bottom : o->bottom;
+    if (y0 < y1) {
+        r.top = y0; r.bottom = y1;
+        if (n->left > o->left) {
+            r.left = o->left;
+            r.right = n->left < o->right ? n->left : o->right;
+            expose(&r);
+        }
+        if (n->right < o->right) {
+            r.left = n->right > o->left ? n->right : o->left;
+            r.right = o->right;
+            expose(&r);
+        }
+    }
+    return 1;
+}
+
 void API OffsetRect(LPRECT r, short x, short y);
 static WORD size_kind;                  /* wParam von WM_SIZE        */
 static void win_move(struct wnd FAR *w, short x, short y, short cx, short cy)
@@ -863,9 +931,14 @@ static void win_move(struct wnd FAR *w, short x, short y, short cx, short cy)
         return;
     sz = cx != w->wr.right - w->wr.left || cy != w->wr.bottom - w->wr.top || size_kind;
     rset(&w->wr, x, y, x + cx, y + cy);
-    calc_client(w);
+    if (sz)
+        calc_client(w);
+    else {                              /* nur verschoben: Abzug bleibt  */
+        w->cr.left += dx; w->cr.right += dx; w->cr.top += dy; w->cr.bottom += dy;
+        win_gen++;
+    }
     children_move(w, dx, dy);
-    if (w->visible) {
+    if (w->visible && (sz || !move_bits(w, &old))) {
         expose(&old);
         self_new(w);
     }
@@ -2631,7 +2704,8 @@ BOOL API DestroyWindow(HWND h)          /* selbst gleich verschwindet      */
     w->sysm = 0;
     if (w->visible) {
         if (sb_h == h && sb_sel) {              /* Hintergrund zurueck     */
-            gdi_save(&sb_r, 1, sb_sel);
+            if (!gdi_save(&sb_r, 1, sb_sel))   /* Bildspeicher weg  */
+                expose(&w->wr);
             sb_sel = 0;
             sb_h = 0;
         } else if (!dw_sub || !(w->style & WS_CHILD))

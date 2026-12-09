@@ -101,7 +101,8 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   640×480×16) und darin ein Win16-Programm. Alle Win16-Programme laufen
   wie unter Windows 3.x kooperativ in einem Prozess mit gemeinsamer LDT;
   KERNEL, USER und GDI sind eigener Code (Fenster mit CUA-Rahmen,
-  Nachrichten, Maus und Tastatur, Zeichnen in ein Schattenbild, Text,
+  Nachrichten, Maus und Tastatur, Zeichnen direkt in den Bildspeicher
+  (Menüs und Verschieben über die VGA-Latches), Text,
   Linien, Rechtecke, Ellipsen, Knöpfe, MessageBox, Zeitgeber, lokale
   Halde, Dateien und INT 21h der Programme), dazu Menüs mit Tasten-
   kürzeln, Bildlaufleisten, EDIT-Feld mit Zwischenablage, Dialoge aus
