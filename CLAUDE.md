@@ -102,6 +102,12 @@ mit beiden Druckern und Optionsfeldern; CONTROL-Seite „Drucker“ mit
 CPDRUCK.ICO (mkicons.py), W16TEST /P. Reiner 286-Code.
 (18) W16TEST prüft GetDriveType (main 7ade574, gui/demo/), dazu der
 Stand der PowerPoint-Suche in docs/GUI-WIN16.md. Reiner 286-Code.
+(19) Echte 8×8-Musterpinsel (main f55018f, gui/gdi.c, gui/demo/): Muster
+je Pinsel im fernen Segment (`pb_sel`, `pbk`, `patfill`, `gfill`),
+SetBrushOrg/GetBrushOrgEx, Schraffuren, CreateBrushIndirect mit
+BS_HATCHED/PATTERN/DIBPATTERN; PatBlt mit beliebiger ROP über `blt_i`.
+W16TEST t_pat. Reiner 286-Code; Bildschirmweg über `plsel` wie
+`slow_row` (auf dem 286 ohne Direktzeichnen: Schattenbild).
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
