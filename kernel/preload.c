@@ -14,6 +14,10 @@
  * merkt sich pre_err; kmain meldet sie spaeter.
  *
  * FAT16 und (6.0) FAT32; Dateien im Stamm, in \DOS\SYSTEM und \DOS.
+ * HPFS (6.6): der Bootblock (boot/hpfsboot.asm) bleibt bei 0000:B000 und
+ * sucht und liest die Dateien als Micro-FSD (Tabelle bei B200h) - der
+ * Kernel braucht dafuer keinen HPFS-Code im Real Mode. Fehlt HPFS.IFS in
+ * CONFIG.SYS, wird es trotzdem vorgeladen (der Kernel laedt es dann).
  * NPRE begrenzt CONFIG.SYS plus Treiber und IFS-Module auf 16 Dateien.
  */
 #include "kern.h"
@@ -40,6 +44,9 @@ unsigned        pre_seg = 0x0060, pre_max = 0x760;     /* max in Paragraphen */
 unsigned char   pre_err;            /* PRE_ERR_*                          */
 unsigned long   boot_hidden;        /* Startsektor der Startpartition     */
 unsigned long   boot_serial;        /* Seriennummer der Startpartition    */
+unsigned char   boot_hpfs;          /* Start von HPFS (Micro-FSD)         */
+static unsigned long (__far *mu_open)(const char __far *n83);
+static int (__far *mu_read)(unsigned seg);
 
 /* FAT16/FAT32 der Startpartition */
 static unsigned char  spc, f32;
@@ -201,7 +208,10 @@ static int load(const char *n)
         pre_err = PRE_ERR_FULL;
         return -1;
     }
-    if (find(n, &clus, &size))
+    if (boot_hpfs) {
+        if ((size = mu_open(n)) == 0xFFFFFFFFUL)
+            return -1;
+    } else if (find(n, &clus, &size))
         return -1;                  /* fehlt: meldet spaeter der Kernel */
     if (((size + 15) >> 4) > PRE_MAX - pre_used) {
         pre_err = PRE_ERR_FULL;
@@ -214,7 +224,13 @@ static int load(const char *n)
     p->size = (unsigned)size;
     dst = MK_FP(PRE_SEG + pre_used, 0);
     len = (unsigned)size;
-    while (len && live(clus)) {
+    if (boot_hpfs) {
+        if (mu_read(PRE_SEG + pre_used))
+            len = 1;                /* Lesefehler                       */
+        else
+            len = 0;
+    }
+    while (len && !boot_hpfs && live(clus)) {
         for (k = 0, j = spc; j > 1; j >>= 1)    /* (clus-2) * spc       */
             k++;
         lba = data_lba + ((unsigned long)(clus - 2) << k);
@@ -248,6 +264,16 @@ void preload(void)
     unsigned long fatsz;
     char name[12];
 
+    if (b[54] == 'H' && b[55] == 'P' &&
+        *(unsigned long __far *)MK_FP(0, 0xB200) == 0x5346554DUL) {   /* "MUFS" */
+        boot_hpfs = 1;
+        mu_open = MK_FP(0, *(unsigned __far *)MK_FP(0, 0xB204));
+        mu_read = MK_FP(0, *(unsigned __far *)MK_FP(0, 0xB206));
+        boot_hidden = w32(b + 28);
+        boot_serial = w32(b + 39);
+        rm_geometry();
+        goto cfg;
+    }
     f32 = w16(b + 22) == 0 && b[66] == 0x29;    /* FAT32-BPB            */
     if (w16(b + 11) != 512 || b[13] == 0 || (b[13] & (b[13] - 1)) ||
         (!f32 && (b[38] != 0x29 || w16(b + 22) == 0))) {
@@ -270,6 +296,7 @@ void preload(void)
         return;
     }
 
+cfg:
     if (*(unsigned __far *)MK_FP(0x40, 0x13) >= 600) {
         pre_seg = 0x8000;           /* linear 80000h bis vor die EBDA      */
         pre_max = (*(unsigned __far *)MK_FP(0x40, 0x13) << 6) - 0x8000;
@@ -336,6 +363,16 @@ void preload(void)
         }
         while (i < n && (c[i] == '\r' || c[i] == '\n'))
             i++;
+    }
+    if (boot_hpfs) {                    /* HPFS.IFS auch ohne IFS=-Zeile */
+        static const char hn[12] = "HPFS    IFS";
+        for (i = 1; i < (unsigned)npre; i++) {
+            for (n = 0; n < 11 && pre[i].name[n] == hn[n]; n++)
+                ;
+            if (n == 11)
+                return;
+        }
+        load(hn);
     }
 }
 

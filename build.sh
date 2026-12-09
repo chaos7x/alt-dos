@@ -54,6 +54,7 @@ nasm -f bin boot/boot.asm -o $B/boot.bin
 nasm -f bin boot/hdboot.asm -o $B/hdboot.bin
 nasm -f bin boot/fat32boot.asm -o $B/fat32boot.bin
 nasm -f bin boot/mdosboot.asm -o $B/mdosboot.bin    # MKDOSIMG
+nasm -f bin boot/hpfsboot.asm -o $B/hpfsboot.bin    # HPFS-Bootblock (8 KB, 6.6)
 # Bootcode fuer FORMAT/SYS (UFAT.EXE, SYS.EXE) als C-Feld
 python3 - $B/boot.bin $B/hdboot.bin $B/fat32boot.bin $B/mdosboot.bin > $B/bootcode.h <<'PYEOF'
 import sys
@@ -565,7 +566,7 @@ HDMDOS="$B/freedos.img FREEDOS.IMG  msdos4/COMMAND4.COM COMMAND4.COM  msdos4/REA
 HDSYS3="$B/task_net1.exe NET1.EXE  $B/task_regsrv.exe REGSRV.EXE"
 # Diskette 4, \DOS\SYSTEM: weitere Netzkarten (Diskette 1 ist voll; SETUP
 # probiert sie nach dem Kopieren vom Ziel aus, probe_late in task_setup.c)
-HDSYS4="$B/net_wd8003.sys WD8003.SYS  $B/net_3c503.sys 3C503.SYS  $B/net_3c509.sys 3C509.SYS  $B/net_pcnetisa.sys PCNETISA.SYS  $B/drv_e100.sys E100.SYS  $B/drv_tulip.sys TULIP.SYS  $B/drv_rhine.sys RHINE.SYS  $B/drv_epic.sys EPIC.SYS  $B/drv_dp83815.sys DP83815.SYS  $B/ifs_hpfs.ifs HPFS.IFS  $B/task_uhpfs.exe UHPFS.EXE"
+HDSYS4="$B/net_wd8003.sys WD8003.SYS  $B/net_3c503.sys 3C503.SYS  $B/net_3c509.sys 3C509.SYS  $B/net_pcnetisa.sys PCNETISA.SYS  $B/drv_e100.sys E100.SYS  $B/drv_tulip.sys TULIP.SYS  $B/drv_rhine.sys RHINE.SYS  $B/drv_epic.sys EPIC.SYS  $B/drv_dp83815.sys DP83815.SYS  $B/ifs_hpfs.ifs HPFS.IFS  $B/task_uhpfs.exe UHPFS.EXE  $B/hpfsboot.bin HPFSBOOT.BIN"
 # Symbole der eigenen GUI-Programme (eigene Zeichnungen, tools/mkicons.py)
 # im Verzeichnis der Oberflaeche \DOS\GUI (dort auch PROGRAMM.INI, die Einstellungen von PROGMAN)
 python3 tools/mkicons.py $B/icons
@@ -696,5 +697,23 @@ mmd c:DOS/FONTS
 TARGET="" TO="c:" copy_list "$FONTFILES" "DOS/FONTS/"
 mdir -a c: | sed 's/^/  /'
 mdir c:DOS | sed 's/^/  /'
+# Startplatte mit HPFS (6.6): derselbe Inhalt, Bootblock boot/hpfsboot.asm
+echo "Festplatte mit HPFS (atdos-hpfs.img, 63 MB)"
+rm -rf $B/hpfstree && mkdir -p $B/hpfstree
+mcopy -s -n -Q c:* $B/hpfstree/
+python3 - $B/mbr.bin $B/atdos-hpfs.img $((130 * 16 * 63 - 63)) <<'PYEOF'
+import struct, sys
+mbr = bytearray(open(sys.argv[1], 'rb').read()[:446]) + bytes(66)
+n = int(sys.argv[3])
+mbr[446:462] = struct.pack('<BBBBBBBBII', 0x80, 1, 1, 0, 0x07, 0xFE, 0xFF, 0xFF, 63, n)
+mbr[510], mbr[511] = 0x55, 0xAA
+with open(sys.argv[2], 'wb') as f:
+    f.write(mbr)
+    f.truncate((63 + n) * 512)
+PYEOF
+python3 tools/mkhpfs.py $B/atdos-hpfs.img --sectors $((130 * 16 * 63 - 63)) --offset 63 \
+    --label AT-DOS --boot $B/hpfsboot.bin --add $B/hpfstree || exit 1
+python3 tools/hpfsck.py $B/atdos-hpfs.img --offset 63 | tail -1 | sed 's/^/  /'
+rm -rf $B/hpfstree
 unset MTOOLSRC
 rm -f $B/ATDOS.SYS

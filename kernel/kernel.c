@@ -8070,7 +8070,7 @@ static int find_boot_vol(void)
 {
     int d;
     for (d = 2; d < NDRIVE; d++)
-        if (vol[d].used && vol[d].drv == &fat_driver &&
+        if (vol[d].used && (vol[d].drv == &fat_driver || vol[d].drv == &mod_driver) &&
             vol[d].start == boot_hidden && blk_read(vol[d].blk, vol[d].start) == 0 &&
             rd16(DMABUF, vol[d].fat16 == 2 ? 67 : 39) == (unsigned)boot_serial &&
             rd16(DMABUF, vol[d].fat16 == 2 ? 69 : 41) == (unsigned)(boot_serial >> 16))
@@ -8407,6 +8407,16 @@ static void config_sys(void)
         }
     }
     cfg_release();
+    if (boot_hpfs) {                    /* Start von HPFS: Modul noetig  */
+        for (i = 0; i < nifsmod && !(ifsmod[i].classes & IFS_CLASS_DISK); i++)
+            ;
+        if (i == nifsmod) {
+            ks_i(boot_session, ks_10);
+            vio_kputs(boot_session, "HPFS.IFS");
+            ks_i(boot_session, ks_11);
+            load_driver("HPFS.IFS", 1);
+        }
+    }
     mount_mods();                       /* 6.6: Partitionen fuer IFS-Module */
     cd_drives();
 }

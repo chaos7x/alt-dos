@@ -72,10 +72,16 @@ static void f_out(struct ifs_file __far *f)
 
 static int mod_mount_(int drive)
 {
+    unsigned n = ireq.n;                /* path_op: SETINFO-Maske liegt
+                                           schon in ireq.n             */
+    int rc;
+
     if (!vol[drive].start)
         blk_invalidate();               /* CD koennte gewechselt sein  */
     ireq.n = 0;
-    if (mod_call(drive, IFSM_MOUNT) == 0)
+    rc = mod_call(drive, IFSM_MOUNT);
+    ireq.n = n;
+    if (rc == 0)
         return 0;
     if (blk_nomedia(vol[drive].blk))
         ifs_notready = 1;               /* FAPI meldet "nicht bereit"   */

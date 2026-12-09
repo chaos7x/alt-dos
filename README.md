@@ -408,7 +408,12 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   `tools/hpfsck.py` prüft sie. `CHKDSK X: [/F]` und `FORMAT X: /FS:HPFS`
   über `UHPFS.EXE` (Bitmaps, Dnode-Bäume, Fnodes, Bereiche; FORMAT setzt
   den Partitionstyp 07h, auch zurück nach FAT).
-  Plan bis zum Start von HPFS in `docs/HPFS-NTFS.md`
+  **Start von HPFS** (6.6): eigener 8-KB-Bootblock mit Micro-FSD wie
+  bei OS/2 (`boot/hpfsboot.asm`) lädt `ATDOS.SYS`, CONFIG.SYS und die
+  Treiber; `HPFS.IFS` kommt dann von selbst. `SYS C:` und
+  `FORMAT C: /FS:HPFS /S` machen eine HPFS-Partition startfähig,
+  `build/atdos-hpfs.img` ist eine fertige Startplatte. Einzelheiten
+  in `docs/HPFS-NTFS.md`
 - Unicode-Dateinamen verlustfrei (Stufe 1): Namen mit Zeichen außerhalb
   von CP437 (Japanisch, Kyrillisch, Griechisch …) sehen Programme mit `_`
   an diesen Stellen, Kopieren (COPY, XCOPY, FM), Verschieben und der

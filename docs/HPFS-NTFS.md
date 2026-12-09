@@ -1,9 +1,11 @@
 # HPFS, JFS oder NTFS als Startlaufwerk (Konzept, 09.12.2026)
 
-Stand: Konzept vom Nutzer freigegeben (09.12.2026). **Stufe 0–2
+Stand: Konzept vom Nutzer freigegeben (09.12.2026). **Stufe 0–3
 umgesetzt** (09.12.2026, Abschnitt „Umsetzung“ unten): Modul-
 Schnittstelle für Plattendateisysteme, `HPFS.IFS` liest und schreibt,
-`UHPFS.EXE` prüft (CHKDSK) und legt an (FORMAT). Offen: Stufe 3 (Start).
+`UHPFS.EXE` prüft (CHKDSK) und legt an (FORMAT), AT-DOS startet von
+HPFS (Bootblock mit Micro-FSD, SYS, FORMAT /FS:HPFS /S,
+`build/atdos-hpfs.img`). Offen: Stufe 4 (JFS/NTFS lesend), Rückport 5.x.
 Gefragt vom Nutzer: „wie man HPFS oder JFS implementieren könnte als
 Boot-Laufwerk“. Ergebnis vorweg:
 
@@ -199,7 +201,7 @@ OS/2 1.2 lief mit HPFS auf 286ern mit 2–4 MB – auch historisch stimmig.
 | 0 | Modul-Schnittstelle schreibend, PROBE/BMAP/CLEAN, DevHlp Block schreiben, FX 2 für Module | FAT-Regression, QEMU |
 | 1 | `HPFS.IFS` lesend, Partitionstyp 07h, `tools/mkhpfs.py` | Abbilder aus Linux und (nur /tmp) OS/2 in 86Box |
 | 2 | Schreiben (Bitmaps, Dnode-Teilen/Zusammenlegen, Alloc-Baum, EAs), `UHPFS.EXE` CHKDSK/FORMAT | Linux-HPFS liest zurück, CHKDSK unter OS/2 (nur /tmp) |
-| 3 | Start: `hpfsboot.asm`, Weiche in `preload`, `find_boot_vol`, SYS/Setup | 86Box 386SX 2 MB und 486 (Hardware: BIOS-Aufrufe) |
+| 3 | Start: `hpfsboot.asm`, Weiche in `preload`, `find_boot_vol`, SYS/Setup – erledigt 09.12.2026 | 86Box 386SX 2 MB und 486 (Hardware: BIOS-Aufrufe) |
 | 4 | optional: `JFS.IFS` und `NTFS.IFS` lesend für 6.x (nutzen Stufe 0 mit) | jfsutils-/mkntfs-Abbilder, Windows-Platten nur unter /tmp |
 | 7.0 | NTFS (und/oder JFS) schreibend und als Startlaufwerk | – |
 
@@ -359,6 +361,56 @@ OS/2 1.2 lief mit HPFS auf 286ern mit 2–4 MB – auch historisch stimmig.
   07h). 600-MB-Partition (unformatiert, zwei Bitmap-Segmente,
   75 Bänder): FORMAT /Q, 142 Programme, Linux schreibt eine 300-MB-
   Datei (Anode-Baum) bis ans Ende, CHKDSK sauber, Datei lesbar.
+
+### Stufe 3 – Start von HPFS (09.12.2026)
+
+- **Bootblock** `boot/hpfsboot.asm` (Sektoren 0–15, 8 KB, nur
+  286-Befehle für den Rückport): Sektor 0 verlegt sich nach 0000:B000
+  und lädt die Sektoren 1–15 dahinter. Abweichung vom Vorschlag oben:
+  nicht 2000h–3FFFh (dort liegt bei 2-MB-Rechnern der Vorladebereich
+  nicht, aber `_TEXT` des Kernels ist voll, und B000h–FFFFh ist bis
+  zum Ende von CONFIG.SYS ohnehin unbenutzt; danach gibt der Kernel es
+  frei). Lesen per CHS (INT 13h/02h, Geometrie aus INT 13h/08h, vier
+  Versuche) wie `hdboot.asm` – Dateien also unterhalb von Zylinder
+  1024 (bei 255/63 knapp 8 GB); LBA bleibt offen. Der Micro-FSD sucht
+  im Stamm, in `\DOS\SYSTEM` und in `\DOS` (Dnode-B-Baum, Namen ohne
+  Groß/Klein nur für a–z), folgt dem Bereichsbaum (8 Bereiche im
+  Fnode, sonst Anodes bis Tiefe 3) und liest nie über das Dateiende
+  hinaus (letzter Sektor über einen Zwischenpuffer). Damit lädt er
+  `ATDOS.SYS` nach 1000:0000.
+- **Schnittstelle** bei 0000:B200: `"MUFS"`, `mu_open` (DX:AX ->
+  Name in Verzeichnisform -> Größe oder FFFFFFFFh), `mu_read` (AX =
+  Zielsegment -> 0 ok); eigener Stapel bei 0000:F000, Watcom-Register.
+- **Vorlader** (`preload.c`): steht `"HP"` bei Byte 54 des BPB und
+  `"MUFS"` bei B200h, liest er CONFIG.SYS und die DEVICE=-/IFS=-Dateien
+  über den Micro-FSD statt über FAT (`boot_hpfs`) und lädt `HPFS.IFS`
+  auch ohne `IFS=`-Zeile vor; `config_sys` lädt es dann, bevor die
+  Partitionen an die Module gehen. `find_boot_vol` nimmt auch
+  Modul-Laufwerke (Startsektor + Seriennummer), die Auslagerungsdatei
+  darf auf HPFS liegen.
+- **Werkzeuge**: SYS schreibt auf HPFS den ganzen Bootblock (BPB
+  bleibt) aus `\DOS\SYSTEM\HPFSBOOT.BIN` der Quelle – eingebaut wäre
+  SYS.EXE 8 KB größer, Diskette 1 ist voll; `HPFSBOOT.BIN` liegt mit
+  `HPFS.IFS` und `UHPFS.EXE` auf Diskette 4. `FORMAT D: /FS:HPFS /S`
+  ruft wie bei FAT danach SYS. `build.sh` baut `build/atdos-hpfs.img`
+  (63 MB, derselbe Inhalt wie `atdos-hd.img`, Typ 07h) mit `mkhpfs.py
+  --boot` und prüft es mit `hpfsck.py`.
+- Nebenbei behoben: `mod_mount_` setzte `ireq.n` vor `IFSM_MOUNT` auf
+  0 und löschte damit die Maske eines folgenden SETINFO – Attribute
+  auf Modul-Laufwerken (ATTRIB, SWAPPER.DAT versteckt/System) gingen
+  verloren.
+- Geprüft in QEMU: Start von `atdos-hpfs.img` (HPFS.IFS automatisch,
+  „Partition 1, HPFS“ als C:, Auslagerungsdatei 8 MB, Startprüfung);
+  Kopieren, CHKDSK, MEM; DOS-Box (FreeCOM) liest und schreibt auf dem
+  HPFS-Startlaufwerk und sieht lange Namen als Kurznamen; FORMAT D:
+  /FS:HPFS /S auf einer zweiten Platte, danach Start nur von ihr;
+  nach jedem Lauf `hpfsck.py` sauber, Linux 6.8 `check=strict` hängt
+  ein und schreibt, AT-DOS startet danach wieder. 86Box (Pflicht, BIOS-Aufrufe): `asus386`
+  386DX/40 4 MB und `arb1374` 386SX/40 2 MB, Platte am AHA-154xC
+  (BIOS-Geometrie 64/32 statt 16/63): Start von `atdos-hpfs.img`,
+  CHKDSK, DOS-Box (`COMMAND /C DIR`), SHUTDOWN; hpfsck.py danach
+  sauber. Offen: SETUP auf HPFS (/FS:HPFS beim Einrichten), LBA im
+  Bootblock (über 8 GB), Start von einer logischen Partition.
 
 ## Entscheidungen des Nutzers (09.12.2026)
 

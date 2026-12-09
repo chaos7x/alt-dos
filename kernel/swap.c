@@ -539,7 +539,8 @@ void __far swap_boot(const char __far *spec, int sys, char *msg, char *sw_path)
     for (i = 0; "\\SWAPPER.DAT"[i]; i++)
         sw_path[j + i] = "\\SWAPPER.DAT"[i];
     sw_path[j + i] = 0;
-    if (d < 2 || d >= NDRIVE || !vol_present(d) || !vol[d].used || vol[d].drv != &fat_driver ||
+    if (d < 2 || d >= NDRIVE || !vol_present(d) || !vol[d].used ||
+        (vol[d].drv != &fat_driver && !(vol[d].drv == &mod_driver && vol[d].start)) ||
         blk[vol[d].blk].drv < 0 || blk[vol[d].blk].rem || blk[vol[d].blk].bsize != 512) {
         mcat(msg, nomsg);
         return;
