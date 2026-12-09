@@ -1863,8 +1863,9 @@ _bios_fdpt:   resb 32
 _bios_geo_h:  resb 4                    ; Koepfe - 1 (INT 13h/08h)
 _bios_geo_s:  resb 4                    ; Sektoren je Spur, 0 = keine
 _bios_geo_c:  resw 4                    ; Zylinder
-global _cpu_386, _fpu_ok, _bios_equip, _bios_ports, _bios_date, _bios_model, _bios_kbf, _boot_f8, _boot_f5, _bios_pic
+global _cpu_386, _cpu_486, _fpu_ok, _bios_equip, _bios_ports, _bios_date, _bios_model, _bios_kbf, _boot_f8, _boot_f5, _bios_pic
 _cpu_386:     resb 1
+_cpu_486:     resb 1
 _fpu_ok:      resw 1
 _fpu_sw:      resw 1
 _bios_equip:  resw 1

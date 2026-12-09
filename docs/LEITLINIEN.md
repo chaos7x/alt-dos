@@ -15,6 +15,18 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   jederzeit als kleiner Schritt. Offene Punkte stehen je Dokument unter
   „Offene Punkte“/„Offene Entwurfsfragen“.
 
+- **Prozessoren der 6.x-Linie** (Entscheidung des Nutzers, 09.12.2026,
+  nach seiner Frage, ob eine eigene 386- und danach eine finale 16-Bit-
+  Fassung für den 486 Sinn ergäben): keine eigene 386-Zwischenversion –
+  das ist `main` seit 6.6 (Programme als 386-Code, Rechenkerne mit 32-Bit-
+  Registern); keine dritte Build-Linie für den 486. Die 6.x bleibt eine
+  Linie mit Mindestanforderung 386; der Kernel erkennt den 486 beim Start
+  (AC-Flag) und nimmt dann die schnelleren Wege (zuerst INVLPG statt CR3
+  neu laden, `docs/KERNEL.md`), weitere nur, wenn sie in 86Box messbar
+  etwas bringen. 486-Befehle nur hinter dieser Prüfung, immer mit einem
+  386-Weg daneben. Die letzte 6.x ist die finale 16-Bit-Version vor 7.0;
+  erst 7.0 darf den 486 voraussetzen (offen bis zur Planung von 7.0).
+
 - Laufwerkszugriffe asynchron statt synchron (andere Tasks laufen weiter)
 
 - Idee „AT-DOS 5.1“ (vom Nutzer zurückgestellt, DOS-Boxen in 6.0 gehen

@@ -314,6 +314,44 @@ Abweichungen in QEMU und 86Box 386DX/40 (`n386`). Zeiten in 86Box
 
 Offen: sha512.c (Ed25519, TLS 1.3 mit SHA-384), AES-GCM, LZMA/Deflate.
 
+## 486 zur Laufzeit: INVLPG (6.6, 09.12.2026)
+
+Entscheidung des Nutzers (09.12.2026, `docs/LEITLINIEN.md` „Prozessoren
+der 6.x-Linie“): eine 6.x-Linie ab 386, der Kernel nutzt den 486, wenn er
+da ist. `paging_init` (ITEXT) prüft das AC-Flag (EFLAGS Bit 18 lässt sich
+nur ab 486 umschalten) -> `cpu_486` (Byte in start.asm; die Prüfung steht
+in paging.c, weil `_TEXT` keinen Platz hat). `DosSysInfo` meldet dann
+`cpu` = 4, MSD/SYSINFO/UNAME zeigen 80486 bzw. i486.
+
+`INVLPG(lin)` (kern.h): Befehl über DS mit 32-Bit-Adresse lin − Basis von
+DS (KALIAS + KDATA_LIN); INVLPG prüft keine Segmentgrenze, ein flacher
+Selektor ist nicht nötig. Als Bytes 67 0F 01 3A im `#pragma aux` (Watcom
+`-3` kennt den Befehl nicht).
+
+- `pg_win` (Seitenfenster über 2 GB − 4 MB, PDE 1023): merkt je Platz,
+  wie viele Seiten das alte Fenster über seine Grenze erreichen konnte
+  (`win_np`), und entwertet beim Umlegen nur diese (meist 1–2) statt den
+  ganzen TLB zu leeren. Nach `pg_lfb`/`pg_mmio` (win_first = 0) weiter CR3.
+- Auslagerung (segpg.c `sa_inv`): Seite auslagern, Platz kürzen, Code
+  verwerfen je Seite mit INVLPG, auf dem 386 weiter CR3.
+- Für alle CPUs: Eine Seite, die nicht da war (P = 0 -> 1, Einlagern,
+  Zurücklegen nach Schreibfehler), braucht keinen Eintrag zu entwerten –
+  solche Übersetzungen hält keine x86-CPU im TLB. Spart je Seitenfehler
+  ein CR3-Laden, auch auf dem 386.
+- Bleibt CR3: Taskwechsel (der TSS-Sprung lädt CR3 ohnehin), Seiten-
+  tabellen anlegen, Boxen (swap.c), Kernelstapel-Fenster in `task_jump`.
+
+Geprüft (Prüfprogramm nur im Scratchpad: 120 × 64 KB belegen, dreimal
+Muster schreiben und prüfen – mit 4–8 MB lagert es aus; dazu XCOPY von
+`\DOS` und COMP): QEMU `-cpu 486 -m 4` mit SWAPPATH und QEMU 3 GB (Fenster
+über 2 GB), 86Box 386DX/40 4 MB (`n386`, 386-Weg) und P3B-F 8 MB (`p3n`,
+INVLPG-Weg): je 0 Fehler, 141 von 141 Dateien gleich, UNAME i486 bzw.
+i386. Zeit des Prüfprogramms alt/neu: 386DX 41,83/41,85 s, P3B-F
+10,29/10,16 s – kein messbarer Gewinn, die Auslagerung hängt an der
+Platte; die Fenster über 2 GB gibt es in 86Box nicht. Die Weiche bleibt
+(klein, richtig, erster Schritt nach der Leitlinie); weitere 486-Wege nur
+mit messbarem Gewinn.
+
 ## Ausnahme-Handler für Programme (6.6, 09.12.2026)
 
 FAPI_SEGCTL `SEG_XCPTHND` (12): ein Prozess meldet einen Handler mit

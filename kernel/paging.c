@@ -38,7 +38,8 @@ static unsigned n_pt;                   /* Seitentabellen                */
    allen Adressraeumen gleich - die Boxen uebernehmen die Eintraege ab
    512) zeigt auf die Seitentabelle win_pt; je Fenster-Selektor ein
    Platz mit 32 Seiten (128 KB, reicht fuer 64 KB an beliebiger Stelle).
-   pg_win legt die Seiten um und laedt CR3 neu (kein INVLPG: 386), aber
+   pg_win legt die Seiten um und laedt CR3 neu (386; ab 486 INVLPG nur fuer
+   die Seiten, die das alte Fenster erreichte), aber
    nur, wenn sich die Abbildung aendert. Wer ohne Kernelsperre ueber
    SCRATCH/SCRATCH2 geht (vio, v86_poll), darf nur Speicher unter
    MEM_LOW_PG abbilden - win_restore stellt nur den Deskriptor zurueck,
@@ -52,6 +53,7 @@ static pg_t win_pt;
    Fenster) */
 unsigned __far pg_tables(void) { return pd_pg ? n_pt + 2 : 0; }
 static pg_t win_first[WIN_SLOTS];       /* abgebildete erste Seite (0 = keine) */
+static unsigned char win_np[WIN_SLOTS]; /* davon erreichbar (Grenze), fuer INVLPG */
 
 static void tlb_flush(void);
 #pragma aux tlb_flush = "mov eax,cr3" "mov cr3,eax" __modify [__ax];
@@ -167,15 +169,25 @@ unsigned long __far pg_win(unsigned sel, unsigned long base, unsigned limit)
     unsigned slot = sel == SCRATCH ? 0 : sel == SCRATCH2 ? 1 :
                     sel == win_csel ? 2 : 3, i;
     pg_t first = (base >> 12) & ~15UL;  /* auf 64 KB: Nachbarn treffen  */
-    (void)limit;                        /* <= 64 KB passt immer (<= 31 Seiten) */
+    /* <= 64 KB passt immer (<= 32 Seiten) */
     if (win_first[slot] != first) {
         set_desc(sel >> 3, PG_LIN(win_pt), 4095, ACC_KDATA);
         for (i = 0; i < WIN_PG; i++)
             put32(sel, slot * WIN_PG + i,
                   first + i < MEM_MAX_PG ? PG_LIN(first + i) | PTE_P | PTE_W : 0);
+        /* 486: nur die Seiten, die das alte Fenster erreichen konnte
+           (meist 1-2 statt des ganzen TLB) */
+        if (cpu_486 && win_first[slot])
+            for (i = 0; i < win_np[slot]; i++)
+                INVLPG(WIN_LIN + ((unsigned long)(slot * WIN_PG + i) << 12));
+        else
+            tlb_flush();
         win_first[slot] = first;
-        tlb_flush();
+        win_np[slot] = 0;
     }
+    i = (unsigned)((base - PG_LIN(first) + limit) >> 12) + 1;
+    if (i > win_np[slot])
+        win_np[slot] = (unsigned char)i;
     return WIN_LIN + ((unsigned long)slot * WIN_PG << 12) + (base - PG_LIN(first)) - KALIAS;
 }
 
@@ -229,10 +241,19 @@ static void alias_on(void)
     irq_restore(f);
 }
 
+/* 486 oder neuer? Das AC-Flag (EFLAGS Bit 18) laesst sich nur dort
+   umschalten -> 1 (6.6: INVLPG zur Laufzeit, docs/KERNEL.md) */
+static unsigned ac_test(void);
+#pragma aux ac_test = "pushfd" "pop eax" "mov ecx,eax" "xor eax,40000h" \
+    "push eax" "popfd" "pushfd" "pop eax" "push ecx" "popfd" \
+    "xor eax,ecx" "shr eax,18" "and ax,1" __value [__ax] __modify [__ax __cx];
+
 unsigned __far paging_init(void)
 {
     pg_t top = mem_top_pg(), pt, p;
     unsigned i, j, n;
+
+    cpu_486 = (unsigned char)ac_test();
 
     if (top > MEM_LOW_PG)               /* Alias nur bis 2 GB - 4 MB     */
         top = MEM_LOW_PG;

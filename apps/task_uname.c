@@ -64,7 +64,7 @@ void main(void)
     if (m) {
         if (!first) putc(' ');
         DosSysInfo(&si);
-        puts(si.cpu >= 3 ? "i386" : "i286");
+        puts(si.cpu >= 4 ? "i486" : si.cpu >= 3 ? "i386" : "i286");
     }
     puts("\r\n");
 }

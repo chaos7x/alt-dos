@@ -164,7 +164,7 @@ struct fapi_comcfg {
 /* Systemangaben fuer MSD: BX = struct fapi_sysinfo */
 #define FAPI_SYSINFO        0x49
 struct fapi_sysinfo {
-    unsigned char  cpu;             /* 2 = 80286, 3 = 80386 oder neuer  */
+    unsigned char  cpu;             /* 2 = 80286, 3 = 80386, 4 = 486+   */
     unsigned char  fpu;             /* Koprozessor: 0 keiner, 1 287,
                                        2 387-Kern (287XL, 387)          */
     unsigned char  vga;             /* VGA erkannt                      */

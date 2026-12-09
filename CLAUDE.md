@@ -77,8 +77,11 @@ Vorbilder der Zeit (Windows 3.1 erweitert, OS/2 2.0) brauchten real
 Regeln auf `main` (6.0); für `5.x` gelten weiter die 5.0-Regeln (nur
 286-Befehle, kooperativ):
 - **Kernel, Treiber, IFS: 386-Befehle** (`cpu 386`, Watcom `-3`,
-  build.sh `KCFLAGS`), keine 486-Befehle (BSWAP, XADD, CMPXCHG, INVD,
-  WBINVD, INVLPG). Code bleibt 16 Bit und segmentiert; 32-Bit-Register
+  build.sh `KCFLAGS`); 486-Befehle (BSWAP, XADD, CMPXCHG, INVD, WBINVD,
+  INVLPG) nur hinter der Prüfung beim Start (`cpu_486`, AC-Flag) und
+  immer mit 386-Weg daneben (Entscheidung des Nutzers, 09.12.2026: eine
+  6.x-Linie ab 386, 486 zur Laufzeit, letzte 6.x = finale 16-Bit-Version,
+  `docs/LEITLINIEN.md`). Code bleibt 16 Bit und segmentiert; 32-Bit-Register
   und -Portzugriffe (PCI CF8h/CFCh) sind erlaubt, 32-Bit-Code nur wo die
   CPU ihn erzwingt (V86-Eintritt/-Austritt), als kleine Stücke.
 - **Programme sind 386-Code** (seit 08.12.2026, Entscheidung des Nutzers
@@ -542,6 +545,8 @@ Was erledigt ist, steht mit Prüfung in den Dokumenten unter `docs/`
   Windows 3.1 (`SEG_XCPTHND`, `docs/GUI-WIN16.md`);
   Rechenkerne: Kryptographie mit 32-Bit-Code erledigt (`crypt386.asm`,
   09.12.2026), offen sha512/AES/LZMA/Deflate (Regel oben).
+  486 zur Laufzeit: `cpu_486`, INVLPG in `pg_win`/segpg.c (09.12.2026,
+  `docs/KERNEL.md`, ohne messbaren Gewinn – weitere 486-Wege nur gemessen).
 - **GUI/Win16 offen**: PowerPoint „Unzureichende Systemressourcen“ bei leerer
   Präsentation; StretchDIBits/SetDIBits mit RLE; Drucken Stufe 2 (Farbe,
   Druckerwahl) – `docs/GUI-WIN16.md`.

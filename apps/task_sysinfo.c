@@ -74,7 +74,7 @@ static void collect(void)
     DosSysInfo(&si);
     s = line();
     cat(s, "Prozessor: ");
-    cat(s, si.cpu >= 3 ? "80386 oder neuer" : "80286");
+    cat(s, si.cpu >= 4 ? "80486 oder neuer" : si.cpu >= 3 ? "80386" : "80286");
     cat(s, si.fpu == 0 ? ", kein Koprozessor" : si.fpu == 1 ? ", Koprozessor 287"
                                                             : ", Koprozessor 387");
     DosMemInfo(&mi);

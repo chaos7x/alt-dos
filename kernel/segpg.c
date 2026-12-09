@@ -66,6 +66,18 @@ static int sa_room(unsigned n)
 static void sa_tlb(void);
 #pragma aux sa_tlb = "mov eax,cr3" "mov cr3,eax" __modify [__ax];
 
+/* n Seiten ab der linearen Seite lp aus dem TLB: ab 486 je Seite INVLPG,
+   sonst CR3 neu (6.6). Eine Seite, die nicht da war (P = 0), braucht es
+   nicht: solche Eintraege haelt keine x86-CPU im TLB. */
+static void sa_inv(unsigned long lp, unsigned n)
+{
+    if (cpu_486)
+        while (n--)
+            INVLPG((lp + n) << 12);
+    else
+        sa_tlb();
+}
+
 /* Kernelsegment: Belegung der Plaetze (2 KB), Seitentabellen (256 x 4),
    verwerfbare Plaetze (2 KB, SEG_DISCARD) */
 static unsigned sa_sel;
@@ -330,7 +342,7 @@ static void sa_trim(unsigned long lp, unsigned k)
             sa_drop(e);
         }
     }
-    sa_tlb();
+    sa_inv(lp + k, 16 - k);
     win_restore(w);
     if (!k && (SA_BM(s) & (1 << (s & 7)))) {
         SA_BM(s) &= (unsigned char)~(1 << (s & 7));
@@ -417,8 +429,7 @@ static int sa_in(unsigned long lp)
         return 0;
     }
     sa_put(pt, lp, PG_LIN(p) | PTE_P | PTE_A | (e & (PTE_W | PTE_U)));
-    sa_res++;
-    sa_tlb();
+    sa_res++;                           /* war nicht da: kein TLB-Eintrag */
     return 1;
 }
 
@@ -529,7 +540,7 @@ static unsigned sa_disc(unsigned long lp0)
         sa_put(pt, lp0 + q, PTE_LAZY | (e & (PTE_W | PTE_U)));
         sa_lazy++;
     }
-    sa_tlb();
+    sa_inv(lp0, 16);
     sa_drops++;
     return n;
 }
@@ -577,14 +588,14 @@ unsigned __far sa_out(unsigned n)
         if ((sl = swap_run_alloc(1)) < 0)
             break;                                  /* Datei voll           */
         sa_put(pt, lp, ((unsigned long)sl << 12) | PTE_SWP | (e & (PTE_W | PTE_U)));
-        sa_tlb();                                   /* erst weg, dann
+        sa_inv(lp, 1);                              /* erst weg, dann
                                                        schreiben: wer sie
                                                        derweil braucht,
                                                        wartet am Riegel   */
         if (swap_page_io((unsigned)sl, (pg_t)(e >> 12), 1)) {
             sa_pte(lp, &pt);
-            sa_put(pt, lp, e);                      /* bleibt da          */
-            sa_tlb();
+            sa_put(pt, lp, e);                      /* bleibt da (war
+                                                       nicht da: kein TLB) */
             swap_run_free((unsigned)sl, 1);
             break;
         }

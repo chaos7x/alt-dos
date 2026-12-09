@@ -152,6 +152,17 @@ extern struct desc gdt[];
 #define KALIAS      0x80000000UL
 extern unsigned char k_alias;
 
+/* 486 oder neuer (start.asm, AC-Flag): dann einzelne TLB-Eintraege mit
+   INVLPG statt CR3 neu laden (6.6, docs/KERNEL.md). INVLPG nimmt eine
+   Adresse ueber DS - mit 32-Bit-Adresse lin - Basis von DS; eine
+   Segmentgrenze prueft der Befehl nicht. Nur mit Paging und cpu_486. */
+extern unsigned char cpu_486;
+void invlpg_ds(unsigned lo, unsigned hi);
+#pragma aux invlpg_ds = "shl edx,16" "mov dx,ax" 0x67 0x0F 0x01 0x3A \
+    __parm [__ax] [__dx] __modify [__dx];
+#define INVLPG(lin) invlpg_ds((unsigned)((lin) - KALIAS - KDATA_LIN), \
+                              (unsigned)(((lin) - KALIAS - KDATA_LIN) >> 16))
+
 /* 386-TSS fuer alle Tasks (CR3 je Task, V86 fuer die DOS-Boxen) */
 struct tss386 {
     unsigned long link, esp0, ss0, esp1, ss1, esp2, ss2, cr3, eip, eflags;

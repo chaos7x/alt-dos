@@ -73,6 +73,11 @@ pcap am echten LAN des Nutzers (dort läuft sein Samba-AD) – damit
 lassen sich DHCP, TCP/IP und später die Domäne direkt testen. Der C+
 kennt neben dem Deskriptorbetrieb den klassischen 8139-Betrieb
 (10ECh:8139h) – der Treiber nimmt den klassischen.
+Lokale Kurzfassung `p3n` (09.12.2026 neu angelegt, für den 486-Weg des
+Kernels): `p3bf` wie oben, aber 8 MB, AHA-154xC mit atdos-hd.img an ID 0
+(statt AHA-2944UW), ohne Netz/CD; mit der Cirrus-Karte von `n386` hängt
+das Video-BIOS, mit dem Trio3D/2X nicht. Nach frischem CMOS einmal F1
+(„CMOS checksum error“). Startet in 86Box hier rund 3 min.
 
 - Zweite Referenzmaschine: 286 mit 10–12 MHz für zeitgemäße Geschwindigkeit.
   Nutzer: SCAT mit 12 MHz in 86Box bootet AT-DOS schnell.

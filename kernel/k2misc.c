@@ -17,14 +17,14 @@ const char * __far kf_drv_name(int d);
    aus kernel.c, dort war das erste Codesegment voll) */
 
 extern unsigned short mem_conv_kb, mem_ext_kb;   /* start.asm, Real Mode  */
-extern unsigned char cpu_386, bios_date[9], bios_model, vga_ok;
+extern unsigned char cpu_386, cpu_486, bios_date[9], bios_model, vga_ok;
 extern unsigned short fpu_ok, bios_equip, bios_ports[7];
 
 /* DosSysInfo ohne die Treiberliste (die steht in kernel.c) */
 void __far sys_info2(struct fapi_sysinfo __far *si, unsigned irq_used)
 {
     unsigned i;
-    si->cpu = cpu_386 ? 3 : 2;
+    si->cpu = cpu_486 ? 4 : cpu_386 ? 3 : 2;
     si->fpu = (unsigned char)fpu_ok;
     si->vga = vga_ok;
     si->model = bios_model;

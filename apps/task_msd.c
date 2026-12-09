@@ -229,8 +229,10 @@ static void detail(unsigned k)
     nl = 0;
     switch (k) {
     case 0:
-        line("Prozessor:", si.cpu == 3 ? "80386 oder neuer" : "80286");
+        line("Prozessor:", si.cpu >= 4 ? "80486 oder neuer" :
+                          si.cpu == 3 ? "80386" : "80286");
         line("Koprozessor:", !si.fpu ? "keiner" : si.fpu == 1 ? "80287" :
+                             si.cpu >= 4 ? "im Prozessor" :
                              si.cpu == 3 ? "80387" : "80287XL (387-Kern)");
         l = line("BIOS-Datum:", si.bios_date);
         v[0] = 0;
@@ -516,9 +518,10 @@ static void summary(void)
     unsigned i, d;
     for (i = 0; i < NB; i++)
         sum[i][0] = 0;
-    ap(sum[0], si.cpu == 3 ? "80386+" : "80286");
+    ap(sum[0], si.cpu >= 4 ? "80486+" : si.cpu == 3 ? "80386" : "80286");
     if (si.fpu)
-        ap(sum[0], si.fpu == 1 ? ", 80287" : si.cpu == 3 ? ", 80387" : ", 80287XL");
+        ap(sum[0], si.fpu == 1 ? ", 80287" : si.cpu >= 4 ? ", FPU" :
+                   si.cpu == 3 ? ", 80387" : ", 80287XL");
     apn(sum[1], si.conv_kb);
     ap(sum[1], "K + ");
     apn(sum[1], ext_kb());
