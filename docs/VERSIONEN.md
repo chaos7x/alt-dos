@@ -14,6 +14,10 @@ zwei Zeichen weiter), `FAPI_VERSION` bleibt 0632h wie bei 5.3.1. Ein
 Push auf `6.5.1` baut das Release `v6.5.1` (neueste), `v6.5` baut
 seitdem mit `--latest=false`. Geprüft in 86Box (386DX/40, 3C509B im
 PnP-Betrieb): Kaltstart ohne Panik.
+Dazu die zweite PnP-Korrektur (main 3b0ff46, auf `6.5.1` bd067ff): die
+Prüfung freier Ports las den PnP-Lese-Port mit und verlor so IRQ/DMA der
+Karte; in 86Box mit der PCnet-ISA+ geprüft („ISA-PnP: ADV55AA 220h,
+IRQ 5, DMA 3“).
 
 AT-DOS 6.5 zur Prüfung (Entscheidung des Nutzers, 01.12.2026: „Mach erst
 einmal die 6.5 zum Test fertig“): Titel/VER „AT-DOS 6.5“, `FAPI_VERSION`
