@@ -4807,10 +4807,24 @@ BOOL API FlashWindow(HWND h, BOOL inv) { (void)h; (void)inv; return 0; }
 HWND API GetClipboardOwner(void) { return 0; }
 WORD API GetCaretBlinkTime(void) { return 530; }
 BOOL API InSendMessage(void) { return 0; }
+/* Ein Fenster, das selbst oder ueber einen Elternteil unsichtbar ist, hat
+   wie unter Windows keinen ungueltigen Bereich (er gilt nur im sichtbaren
+   Teil; Vergleich mit Wine bei PowerPoint 4: dort NULLREGION). */
+static int vis_all(struct wnd FAR *w)
+{
+    while (w) {
+        if (!w->visible)
+            return 0;
+        if (!(w->style & WS_CHILD) || !w->parent)
+            return 1;
+        w = wptr(w->parent);
+    }
+    return 0;
+}
 BOOL API GetUpdateRect(HWND h, LPRECT r, BOOL erase)
 {
     struct wnd FAR *w = wptr(h);
-    if (!w || !w->need_paint) {
+    if (!w || !w->need_paint || !vis_all(w)) {
         if (r)
             rset(r, 0, 0, 0, 0);
         return 0;

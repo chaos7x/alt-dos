@@ -753,14 +753,27 @@ void API SetRectRgn(WORD h, short l, short t, short r, short b);
 short API GetUpdateRgn(HWND h, WORD rgn, BOOL erase)
 {
     static RECT ur;
-    if (!GetUpdateRect(h, &ur, erase)) {
+    if (!GetUpdateRect(h, &ur, erase) || ur.left >= ur.right || ur.top >= ur.bottom) {
         SetRectRgn(rgn, 0, 0, 0, 0);
         return 1;                               /* NULLREGION          */
     }
     SetRectRgn(rgn, ur.left, ur.top, ur.right, ur.bottom);
     return 2;
 }
-short API ExcludeUpdateRgn(HDC dc, HWND h) { (void)dc; (void)h; return 2; }
+/* ungueltigen Bereich des Fensters aus der Beschneidung des DC nehmen ->
+   Art des verbleibenden Ausschnitts (vorher immer SIMPLEREGION) */
+short API ExcludeClipRect(HDC h, short l, short t, short r, short b);
+short API GetClipBox(HDC h, LPRECT r);
+BOOL  API DPtoLP(HDC h, POINT FAR *p, short n);
+short API ExcludeUpdateRgn(HDC dc, HWND h)
+{
+    static RECT __far ur;
+    if (GetUpdateRect(h, &ur, 0) && ur.left < ur.right && ur.top < ur.bottom) {
+        DPtoLP(dc, (POINT FAR *)&ur, 2);
+        return ExcludeClipRect(dc, ur.left, ur.top, ur.right, ur.bottom);
+    }
+    return GetClipBox(dc, &ur);
+}
 /* Tastatur: virtuelle Taste -> Zeichen (nur Buchstaben, Ziffern, Leer) */
 short API ToAscii(WORD vk, WORD sc, BYTE FAR *ks, DWORD FAR *out, WORD fl)
 {

@@ -3003,6 +3003,32 @@ Weiter eingegrenzt (09.12.2026, zweiter Anlauf, QEMU 8 MB):
 - Nebenbefund Musterpinsel: erledigt (nächster Abschnitt); die Meldung
   bleibt auch mit echten Mustern.
 
+Dritter Anlauf (09.12.2026, QEMU 8 MB, Spur GUITRACE=2):
+- Auslöser ist der Tipps-Dialog: Variante C (`TipOfDay=0`,
+  `StartupDialog=0`, sonst gleicher Ablauf mit neuer Präsentation und
+  Esc in „Neue Folie“) zeigt keine Meldung, Variante B (Tipps an) zeigt sie.
+- Die Meldung kommt beim ersten Leerlauf-Durchlauf nach dem Dialog
+  (`GetTickCount`, `GetWindow`, `GetClassName`, `GetWindowLong`,
+  `IsWindowVisible`, `IsWindow`, `IsWindowEnabled`, dann `LoadString`
+  2568); die späteren Durchläufe sind gleich, PowerPoint entscheidet
+  also nach einem vorher gesetzten Merker.
+- Wo der Merker nicht liegt (Speicherabzüge B gegen C zum Prüfzeitpunkt):
+  statischer Teil von DS (0CC7, bis 6400h, bytegleich), die vom Leerlauf
+  gelesene Fensterstruktur (0CD7:D70C, nur Zeiger verschieden), Segment
+  0687. Offen: die global belegten Blöcke (GlobalAlloc).
+- Rückgabewerte, die nur in B vorkommen, sind Erfolgswerte
+  (WritePrivateProfileString, CheckDlgButton, DrawFocusRect,
+  StretchBlt …); kein Aufruf liefert nur mit Tipps 0 oder FFFF.
+- Ebenfalls ohne Wirkung: `GetFreeSystemResources` (in B und C gerufen),
+  `IntersectClipRect` = NULLREGION (Wine ebenso), alter fester
+  Rückgabewert 2 von `ExcludeUpdateRgn`, ungültiger Bereich der
+  Statusleiste (Muster auch in C).
+- Wie Windows korrigiert (beheben die Meldung allein nicht):
+  `GetUpdateRect` – unsichtbares Fenster (auch über einen Elternteil) hat
+  keinen ungültigen Bereich; `GetUpdateRgn` – leeres Rechteck ergibt
+  NULLREGION; `ExcludeUpdateRgn` echt (ungültigen Bereich aus der
+  Beschneidung nehmen, Art des Rests) statt fest 2.
+
 ## Musterpinsel 8×8 (09.12.2026, 6.6)
 
 `CreatePatternBrush`, `CreateDIBPatternBrush` und `CreateHatchBrush`
