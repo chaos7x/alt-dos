@@ -113,6 +113,14 @@ W16TEST t_pat. Reiner 286-Code; Bildschirmweg über `PL`/`plsel` wie
 70b9cee, gui/user.c `vis_all`, gui/user2.c): unsichtbares Fenster ohne
 ungültigen Bereich, leeres Rechteck = NULLREGION, ExcludeUpdateRgn echt.
 Reiner 286-Code.
+(21) HPFS (Wunsch des Nutzers: Rückport nach 5.x, Code 286-tauglich,
+`docs/HPFS-NTFS.md` auf main): HPFS.IFS mit modfs.c/IFS_CLASS_DISK/
+DH_BLKWRITE und mod_reprobe (Stufe 0–2a, main 2b0650e/bc309f4),
+UHPFS.EXE CHKDSK/FORMAT (dbbe862), Start von HPFS (5cbea5f:
+`boot/hpfsboot.asm` ist 286-Code, `boot_hpfs` in preload.c, SYS),
+CONVERT FAT <-> HPFS und SETUP mit F4 = HPFS (27323fd:
+`apps/uhpfs_conv.c`, `apps/uhpfs_tofat.c`, task_convert.c,
+task_setup.c – reine Programmlogik; auf 5.x ohne FAT32 nur FAT16).
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
