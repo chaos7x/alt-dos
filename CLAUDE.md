@@ -100,6 +100,8 @@ ini.c-Vorgaben; W16TEST t_printc. Reiner 286-Code; Seite braucht bei
 Drucker aus [devices], Vorgaben je Druck neu gelesen, Einrichtungsdialog
 mit beiden Druckern und Optionsfeldern; CONTROL-Seite „Drucker“ mit
 CPDRUCK.ICO (mkicons.py), W16TEST /P. Reiner 286-Code.
+(18) W16TEST prüft GetDriveType (main 7ade574, gui/demo/), dazu der
+Stand der PowerPoint-Suche in docs/GUI-WIN16.md. Reiner 286-Code.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
