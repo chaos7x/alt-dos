@@ -79,6 +79,10 @@ ohne CPU386, nimmt also die C-Fassung; crypt386.o nicht linken).
 (12) 486 zur Laufzeit (main 4a8358b): Kernelteil (cpu_486, INVLPG)
 entfällt auf dem 286; mitnehmen nur MSD/SYSINFO/UNAME (`cpu` = 4 ->
 80486/i486, gemeinsame Quelle) und den Kommentar in fapi_abi.h.
+(13) RLE-DIBs und SetDIBits-Bänder (main 4176481, nur gui/): `dib_rlebm`
+statt `dib_unrle` (zeilenweise in die Bitmap, über 64 KB), SetDIBits mit
+start/n, SetDIBitsToDevice gibt den Kopf frei und liefert n; W16TEST
+`t_rle`. Reiner 286-Code, direkt übernehmbar.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
