@@ -23,6 +23,20 @@ int next_drive = 2;
 #define IS_FATPART(t) ((t) == 0x01 || (t) == 0x04 || (t) == 0x06 || (t) == 0x0E || \
                        (t) == 0x0B || (t) == 0x0C)   /* FAT32 (CHS, LBA) */
 #define IS_EXTPART(t) ((t) == 0x05 || (t) == 0x0F)
+/* 6.6: andere Partitionen (HPFS 07h ...) fragen die IFS-Module (modfs.c);
+   mods_only: nur diese, FAT ist schon eingehaengt (mount_mods) */
+static unsigned char mods_only;
+void __far mount_one(int dev, unsigned long start, unsigned long size,
+                      unsigned char type, unsigned part);
+static void mount_ent(int dev, unsigned long st, unsigned long sz,
+                      unsigned char t, unsigned part)
+{
+    if (IS_FATPART(t)) {
+        if (!mods_only)
+            mount_one(dev, st, sz, t, part);
+    } else if (t && !IS_EXTPART(t) && sz)
+        mod_part(dev, st, sz, t, part);
+}
 
 static unsigned long rd32(unsigned sel, unsigned off)
 {
@@ -86,8 +100,7 @@ void __far mount_disk(int dev)
         sz[i] = rd32(DMABUF, 0x1BE + 16 * i + 12);
     }
     for (i = 0; i < 4 && next_drive < NDRIVE; i++)
-        if (IS_FATPART(t[i]))
-            mount_one(dev, st[i], sz[i], t[i], (unsigned)i + 1);
+        mount_ent(dev, st[i], sz[i], t[i], (unsigned)i + 1);
     for (i = 0; i < 4; i++) {
         if (!IS_EXTPART(t[i]))
             continue;
@@ -103,8 +116,8 @@ void __far mount_disk(int dev)
             lz = rd32(DMABUF, 0x1BE + 12);
             nt = b[0x1CE + 4];
             ns = rd32(DMABUF, 0x1CE + 8);
-            if (IS_FATPART(lt) && lz)
-                mount_one(dev, ebr + ls, lz, lt, 5 + (unsigned)n);
+            if (lz)
+                mount_ent(dev, ebr + ls, lz, lt, 5 + (unsigned)n);
             if (!IS_EXTPART(nt) || !ns)
                 break;
             ebr = st[i] + ns;
@@ -112,3 +125,15 @@ void __far mount_disk(int dev)
     }
 }
 
+
+/* 6.6: nach dem Laden eines IFS-Moduls (IFS= nach DEVICE=, DEVLOAD) die
+   Partitionen aller Platten noch einmal den Modulen anbieten */
+void __far mount_mods(void)
+{
+    int dev;
+    mods_only = 1;
+    for (dev = 1; dev < nblk; dev++)
+        if (blk[dev].bsize == 512 && !IS_REM(dev) && !IS_FLOPPY(dev))
+            mount_disk(dev);
+    mods_only = 0;
+}

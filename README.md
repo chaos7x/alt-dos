@@ -396,6 +396,15 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   Verzeichnisse); gibt es mehrere, gilt Joliet; ältere Programme bekommen 8.3-Ersatznamen wie Windows
   (`BRIEFA~1.TXT`), beide Namen gehen in Pfaden. `VOL` zeigt die
   Bezeichnung der CD
+- HPFS-Partitionen (6.6, Stufe 1, vorerst nur lesend): `IFS=HPFS.IFS`
+  hängt Partitionen vom Typ 07h mit HPFS (wie OS/2 1.2) als eigene
+  Laufwerke ein – lange Namen in Originalschreibung, Verzeichnisse mit
+  tausenden Einträgen (B-Baum), zerstückelte Dateien, `VOL`, freier Platz;
+  ältere Programme und die DOS-Box bekommen 8.3-Ersatznamen
+  (`EIN~1A39.DAT`), beide Namen gehen in Pfaden. Nachladbare Dateisysteme
+  bekommen dafür eine Plattenschnittstelle (Partitionen anbieten, Blöcke
+  schreiben, Schreibbefehle für Stufe 2). `tools/mkhpfs.py` legt
+  HPFS-Abbilder an; Plan bis zum Start von HPFS in `docs/HPFS-NTFS.md`
 - Unicode-Dateinamen verlustfrei (Stufe 1): Namen mit Zeichen außerhalb
   von CP437 (Japanisch, Kyrillisch, Griechisch …) sehen Programme mit `_`
   an diesen Stellen, Kopieren (COPY, XCOPY, FM), Verschieben und der

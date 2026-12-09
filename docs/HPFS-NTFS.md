@@ -1,6 +1,9 @@
 # HPFS, JFS oder NTFS als Startlaufwerk (Konzept, 09.12.2026)
 
-Stand: Konzept vom Nutzer freigegeben (09.12.2026), **noch kein Code**.
+Stand: Konzept vom Nutzer freigegeben (09.12.2026). **Stufe 0 und 1
+umgesetzt** (09.12.2026, Abschnitt „Umsetzung“ unten): Modul-
+Schnittstelle für Plattendateisysteme, `HPFS.IFS` lesend. Offen:
+Stufe 2 (Schreiben), Stufe 3 (Start).
 Gefragt vom Nutzer: „wie man HPFS oder JFS implementieren könnte als
 Boot-Laufwerk“. Ergebnis vorweg:
 
@@ -199,6 +202,62 @@ OS/2 1.2 lief mit HPFS auf 286ern mit 2–4 MB – auch historisch stimmig.
 | 3 | Start: `hpfsboot.asm`, Weiche in `preload`, `find_boot_vol`, SYS/Setup | 86Box 386SX 2 MB und 486 (Hardware: BIOS-Aufrufe) |
 | 4 | optional: `JFS.IFS` und `NTFS.IFS` lesend für 6.x (nutzen Stufe 0 mit) | jfsutils-/mkntfs-Abbilder, Windows-Platten nur unter /tmp |
 | 7.0 | NTFS (und/oder JFS) schreibend und als Startlaufwerk | – |
+
+## Umsetzung
+
+### Stufe 0 – Plattendateisysteme als Modul (09.12.2026)
+
+- `include/ifsmod.h`: Klasse `IFS_CLASS_DISK` (02h, meldet das Modul bei
+  INIT), neue Befehle `IFSM_PROBE` (17h, Partition prüfen, Ergebnis
+  Bit 0 = nicht sauber abgemeldet), `CREATE/WRITE/CLOSE/REMOVE/MKDIR/
+  RMDIR/MOVE/SPACE/SETINFO/TRUNCATE` (18h–21h, wie `struct ifs_driver`),
+  `IFSM_BMAP` (22h, Extents für Swap/Loop, 8 Byte je Eintrag),
+  `IFSM_STATE` (23h, 1 = in Benutzung, 0 = sauber; ersetzt das geplante
+  FLUSH/CLEAN). `struct ifs_req` hinten um `start`, `psize`, `path2`
+  erweitert (Partition und Zielpfad für MOVE). Fehler: `status` ≠ 0,
+  `result` = `IFS_*`; der Kernel belegt `result` vor, damit ein Modul,
+  das einen Befehl nicht kennt, sauber ablehnt (z. B. Schreibschutz).
+- DevHlp `DH_BLKWRITE` (34; 23 ist schon `DH_NETREG`).
+- Brücke `mod_driver` aus kernel.c (volles `_TEXT`) nach
+  `kernel/modfs.c` (KTEXT5) verlegt und um alle Befehle erweitert;
+  kernel.c behält nur `kt_modreq` (Fernaufruf des Moduls). Lehre: modfs.c
+  rief `vol_lock` nah über die Segmentgrenze – Absturz (#GP) beim
+  ersten Zugriff; jetzt über den Thunk `kf_vol_lock`, mit `wdis`
+  geprüft, dass kein naher Aufruf nach außen bleibt.
+- `blkmnt.c`: Partitionen, die kein FAT sind (außer erweiterten),
+  bietet `mount_ent` über `mod_part` allen Modulen mit `IFS_CLASS_DISK`
+  an (`IFSM_PROBE`); `mount_mods()` läuft am Ende von CONFIG.SYS und
+  nach dem Nachladen eines IFS (DEVLOAD) über alle Festplatten.
+  `fat.c`: in-use/sauber (`mod_state`) und `ifs_bmap` gehen an das Modul.
+- Größe: `_TEXT` 64.838 Byte (kleiner als vorher), DGROUP 58.764.
+- FX 2 für Module: noch nicht nötig – `HPFS.IFS` ist lesend 6,8 KB.
+  Kommt, falls das Modul mit Stufe 2 über 64 KB wächst.
+
+### Stufe 1 – `HPFS.IFS` lesend (09.12.2026)
+
+- `ifs/hpfs.c` (eigener Code, Linux `fs/hpfs` nur gelesen – Entscheidung
+  des Nutzers): Superblock/Spareblock (Sauber-Bit), Codepage-Tabelle
+  für Groß/Klein, Bezeichnung und Seriennummer aus dem Bootblock,
+  Dnode-B-Baum (Suche, Durchlauf in Reihenfolge mit Stapel), Fnode-/
+  Anode-Bäume für zerstückelte Dateien (Extent-Zwischenspeicher je
+  Datei), freier Platz aus den Band-Bitmaps. Bis 3 HPFS-Laufwerke
+  (Zustand je (Gerät, Startsektor)).
+- 8.3-Ersatznamen (Entscheidung 4): passt ein Name in 8.3, bleibt er
+  (groß geschrieben), sonst bis 3 Zeichen + `~` + 4 Hexziffern einer
+  Prüfsumme über den ganzen Namen + Endung (`EIN~1A39.DAT`) – stabil,
+  ohne Zähler, damit Pfade mit Kurznamen auch nach Änderungen im
+  Verzeichnis treffen. Beide Namen gehen in Pfaden.
+- `tools/mkhpfs.py`: legt HPFS-Datenträger an (Bootblock mit BPB,
+  Super/Spare, Bitmaps, Hotfix, Codepage 437, Dir-Band, Wurzel,
+  `--add DIR` mit B-Baum von unten, Dateien mit bis 8 Extents,
+  `--boot` für den späteren Lader).
+- Geprüft in QEMU (reine Programmlogik, keine Hardware): Abbilder aus
+  mkhpfs.py und von Linux 6.8 (`hpfs`, `check=strict`) geschriebene
+  Volumes – DIR, lange Namen, 1.500 Einträge in einem Verzeichnis
+  (mehrstufiger B-Baum), 4 Ebenen tief, zerstückelte Dateien mit
+  Anode-Baum (MD5 gleich mit Linux), Kurznamen, VOL, freier Platz;
+  Linux mountet die mkhpfs-Abbilder mit `check=strict` ohne Meldung.
+  ISO9660.IFS (Joliet-CD) danach unverändert.
 
 ## Entscheidungen des Nutzers (09.12.2026)
 

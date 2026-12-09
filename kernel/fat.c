@@ -2703,6 +2703,11 @@ static void mark_in_use(int d)
     struct volume *v = &vol[d];
     clus_t val;
 
+    if (!v->in_use && v->drv == &mod_driver && v->start && v->locked != 1) {
+        v->in_use = 1;                  /* 6.6: Partition eines Moduls   */
+        mod_state(d, 1);
+        return;
+    }
     if (v->in_use || v->drv != &fat_driver || !v->fat16 || IS_FLOPPY(v->blk) ||
         v->locked == 1)
         return;
@@ -2736,6 +2741,11 @@ void __far ifs_clean(int d)
 {
     clus_t val;
 
+    if (vol[d].used && vol[d].in_use && !vol[d].locked && vol[d].drv == &mod_driver) {
+        mod_state(d, 0);                /* 6.6: Modul meldet sauber ab   */
+        vol[d].in_use = 0;
+        return;
+    }
     if (vol[d].used && vol[d].in_use && !vol[d].locked) {
         val = fat_raw(d, 1);
         fat_set(d, 1, val | CLEAN(&vol[d]));
@@ -2878,6 +2888,8 @@ int __far ifs_bmap(struct ifs_file __far *f, unsigned sel, unsigned off, unsigne
     clus_t c;
 
     VLOCK(d);
+    if (VOL_OK(d) && v->drv == &mod_driver && v->start)
+        return mod_bmap(f, sel, off, max);      /* 6.6: Partition eines Moduls */
     if (!VOL_OK(d) || v->drv != &fat_driver)
         return -1;
     need = (f->size + 511) >> 9;

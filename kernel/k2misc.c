@@ -447,7 +447,7 @@ void __far list_drives(int fd_ok, int boot_session)
         msg[0] = (char)('A' + d);
         scopy(msg + 1, (const char __far *)km_10, sizeof(msg) - 1);
         n = 3;
-        if (vol[d].drv == &mod_driver) {
+        if (vol[d].drv == &mod_driver && !vol[d].start) {
             scopy(msg + n, (const char __far *)km_11, sizeof(msg) - n);
         } else if (b->rem && !vol[d].used) {    /* eingehaengt bei Bedarf */
             scopy(msg + n, b->blocks ? (const char __far *)km_12 : (const char __far *)km_13,
@@ -472,6 +472,16 @@ void __far list_drives(int fd_ok, int boot_session)
                 n += 10;
                 msg[n++] = (char)('0' + vol[d].part);
             }
+            if (vol[d].drv == &mod_driver) {  /* 6.6: Partition eines IFS-Moduls */
+                const char __far *nm = kf_drv_name(vol[d].mod);
+                msg[n++] = ',';
+                msg[n++] = ' ';
+                while (*nm && *nm != '.' && n < 60)
+                    msg[n++] = *nm++;
+                msg[n++] = ',';
+                msg[n++] = ' ';
+                msg[n] = 0;
+            } else
             scopy(msg + n, !vol[d].used ? (const char __far *)km_17 :
                            vol[d].fat16 == 2 ? (const char __far *)km_18 : vol[d].fat16 ? (const char __far *)km_19 : (const char __far *)km_20, sizeof(msg) - n);
             while (msg[n])

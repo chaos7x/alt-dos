@@ -341,7 +341,7 @@ pg_t dmab_pg[NTASK];                   /* DMABUF je Task (Phase 6)      */
 unsigned char dmab_np[NTASK];     /* ... Seiten (mit Kontext)       */
 static unsigned ctx_pages(void);
 static void fpu_task_end(int t);
-static int __far mod_mount(int drive);
+int __far mod_mount(int drive);         /* modfs.c */
 static unsigned aud_fapi(unsigned usel, unsigned fn, unsigned a, unsigned b);
 static void aud_task_end(int t);
 static void schedule_next(void);
@@ -5170,7 +5170,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
    wieder hat - wie beim 287 nur, wenn es wirklich noetig ist. Gemeinsame
    Caches (FAT-Cache, Platten-Cache, Verzeichnis-/EA-Cache) gehoeren NICHT
    hinein: was ein anderer dort aendert, muss bleiben. */
-static struct ifs_req ireq;             /* Auftrag an ein IFS-Modul      */
+struct ifs_req ireq;                    /* Auftrag an ein IFS-Modul      */
 static const struct ctxblk kern_ctx[] = {
     { &ireq, sizeof(ireq) },
     { nj_tp, sizeof(nj_tp) }, { nj_rb, sizeof(nj_rb) },
@@ -6936,6 +6936,8 @@ unsigned devhlp_dispatch(unsigned fn, unsigned dsel, unsigned bx, unsigned cx)
         return 0;
     case DH_BLKREAD:
         return blk_read((int)bx, ((unsigned long)devhlp_dx << 16) | cx) ? 1 : 0;
+    case DH_BLKWRITE:                   /* 6.6: IFS-Module schreiben     */
+        return blk_write((int)bx, ((unsigned long)devhlp_dx << 16) | cx) ? 1 : 0;
     case DH_PUTS:
         p = MK_FP(dsel, bx);
         for (n = 0; n < 200 && p[n]; n++)
@@ -7023,8 +7025,8 @@ unsigned devhlp_dispatch(unsigned fn, unsigned dsel, unsigned bx, unsigned cx)
 
 /* nachgeladene Dateisysteme (IFS=): Treiberplatz und Medienklassen */
 #define NIFSMOD 4
-static struct { int drv; unsigned classes; } ifsmod[NIFSMOD];
-static int nifsmod;
+struct ifsmodent ifsmod[NIFSMOD];
+int nifsmod;
 
 static unsigned ld_new;                 /* Bit n: Blockgeraet n neu       */
 
@@ -7194,140 +7196,12 @@ static void cfg_release(void);
 
 
 /* ---- Bruecke zu nachgeladenen Dateisystemen --------------------------- */
-/* ireq liegt im Kontext je Task (kern_ctx), das Modul haelt seinen Zustand
-   je Geraet: Auftraege an verschiedene Laufwerke laufen nebeneinander, die
-   Laufwerkssperre (vol_lock) reicht (6.2; vorher eine Sperre MOD_DL fuer
-   alle Module und Laufwerke) */
-
-static int mod_call(int drive, unsigned char cmd)
+/* mod_driver und die Aufrufe stehen seit 6.6 in modfs.c (KTEXT5); hier nur
+   der Aufruf des Moduls mit ireq (Kontext je Task) */
+void __far kt_modreq(int d)
 {
-    int d = vol[drive].mod;
-    ireq.cmd = cmd;
-    ireq.status = 1;
-    ireq.dev = (unsigned short)vol[drive].blk;
     drv_call(DRVC_SEL(d), DRVD_SEL(d), drv[d].entry, (unsigned)&ireq);
-    return ireq.status ? -1 : 0;
 }
-
-static int mod_mount_(int drive)
-{
-    blk_invalidate();                   /* CD koennte gewechselt sein  */
-    if (mod_call(drive, IFSM_MOUNT) == 0)
-        return 0;
-    if (blk_nomedia(vol[drive].blk))
-        ifs_notready = 1;               /* FAPI meldet "nicht bereit"   */
-    return -1;
-}
-
-static int mod_open_(int drive, const char *path, struct ifs_file __far *f)
-{
-    scopy(ireq.path, path, IFS_PATHLEN);
-    if (mod_mount(drive) || mod_call(drive, IFSM_OPEN))
-        return -1;
-    far_copy(FP_SEG(f), FP_OFF(f), KDATA, (unsigned)&ireq.f, sizeof(*f));
-    f->drive = (unsigned char)drive;
-    f->flags = 0;
-    return 0;
-}
-
-static int mod_read_(struct ifs_file __far *f, unsigned long pos, unsigned sel,
-                    unsigned off, unsigned len)
-{
-    far_copy(KDATA, (unsigned)&ireq.f, FP_SEG(f), FP_OFF(f), sizeof(*f));
-    ireq.pos = pos;
-    ireq.sel = (unsigned short)sel;
-    ireq.off = (unsigned short)off;
-    ireq.len = (unsigned short)len;
-    if (mod_call(f->drive, IFSM_READ))
-        return -1;
-    far_copy(FP_SEG(f), FP_OFF(f), KDATA, (unsigned)&ireq.f, sizeof(*f));
-    return ireq.result;
-}
-
-static int mod_readdir_(int drive, const char *dir, unsigned n, struct ifs_dirent *de)
-{
-    scopy(ireq.path, dir, IFS_PATHLEN);
-    ireq.n = (unsigned short)n;
-    if ((n == 0 && mod_mount(drive)) || mod_call(drive, IFSM_READDIR))
-        return -1;
-    far_copy(KDATA, (unsigned)de, KDATA, (unsigned)&ireq.de, sizeof(*de));
-    return 0;
-}
-
-static int mod_isdir_(int drive, const char *path)
-{
-    scopy(ireq.path, path, IFS_PATHLEN);
-    return mod_mount(drive) == 0 && mod_call(drive, IFSM_ISDIR) == 0;
-}
-
-static int mod_label_(int drive, char *lbl, unsigned long *serial, const char *newlbl)
-{
-    if (newlbl)
-        return IFS_WP;
-    if (mod_mount(drive) || mod_call(drive, IFSM_LABEL))
-        return IFS_ERR;
-    scopy(lbl, ireq.de.name, 12);
-    *serial = 0;
-    return 0;
-}
-
-static int mod_namepath_(int drive, const char *path, char *out, int shortn)
-{
-    scopy(ireq.path, path, IFS_PATHLEN);
-    ireq.n = (unsigned short)shortn;
-    if (mod_mount(drive) || mod_call(drive, IFSM_NAMEPATH))
-        return -1;
-    scopy(out, ireq.path, IFS_PATHLEN);
-    return 0;
-}
-
-static int __far mod_open(int drive, const char *path, struct ifs_file __far *f)
-{
-    vol_lock(drive);                   /* die Laufwerkssperre schuetzt */
-    return mod_open_(drive, path, f);
-}
-
-static int __far mod_read(struct ifs_file __far *f, unsigned long pos, unsigned sel,
-                    unsigned off, unsigned len)
-{
-    vol_lock(f->drive);                   /* die Laufwerkssperre schuetzt */
-    return mod_read_(f, pos, sel, off, len);
-}
-
-static int __far mod_readdir(int drive, const char *dir, unsigned n, struct ifs_dirent *de)
-{
-    vol_lock(drive);                   /* die Laufwerkssperre schuetzt */
-    return mod_readdir_(drive, dir, n, de);
-}
-
-static int __far mod_isdir(int drive, const char *path)
-{
-    vol_lock(drive);                   /* die Laufwerkssperre schuetzt */
-    return mod_isdir_(drive, path);
-}
-
-static int __far mod_label(int drive, char *lbl, unsigned long *serial, const char *newlbl)
-{
-    vol_lock(drive);                   /* die Laufwerkssperre schuetzt */
-    return mod_label_(drive, lbl, serial, newlbl);
-}
-
-static int __far mod_namepath(int drive, const char *path, char *out, int shortn)
-{
-    vol_lock(drive);                   /* die Laufwerkssperre schuetzt */
-    return mod_namepath_(drive, path, out, shortn);
-}
-
-static int __far mod_mount(int drive)
-{
-    vol_lock(drive);
-    return mod_mount_(drive);
-}
-
-struct ifs_driver mod_driver = {
-    "IFS", mod_mount, mod_open, mod_read, mod_readdir, mod_isdir,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, mod_label, mod_namepath
-};
 
 /* CD-Laufwerke bekommen Buchstaben, wenn ein IFS-Modul CDs kann. Der
    Datentraeger wird erst beim Zugriff geprueft (er kann fehlen/wechseln). */
@@ -7789,6 +7663,8 @@ static unsigned drv_fapi(unsigned usel, unsigned a1, unsigned a2, unsigned a3)
         for (k = 1; k < nblk; k++)
             if (ld_new & (1u << k))
                 mount_disk(k);
+    if (n > 0 && (a3 & DRVL_IFS))
+        mount_mods();                   /* 6.6: Partitionen fuer das Modul */
     if (n > 0)
         cd_drives();
     boot_session = old;
@@ -8531,6 +8407,7 @@ static void config_sys(void)
         }
     }
     cfg_release();
+    mount_mods();                       /* 6.6: Partitionen fuer IFS-Module */
     cd_drives();
 }
 

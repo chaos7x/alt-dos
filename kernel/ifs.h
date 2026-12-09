@@ -90,6 +90,14 @@ struct ifs_driver {
 
 extern struct volume vol[NDRIVE];
 extern struct ifs_driver fat_driver, pre_driver, mod_driver;
+/* nachgeladene Dateisysteme (IFS=): Treiberplatz und Medienklassen */
+struct ifsmodent { int drv; unsigned classes; };
+/* modfs.c (6.6): Partitionen an Module, Plattenbereiche, Sauber-Bit */
+int __far mod_part(int dev, unsigned long start, unsigned long size,
+                   unsigned char type, unsigned part);
+int __far mod_bmap(struct ifs_file __far *f, unsigned sel, unsigned off, unsigned max);
+void __far mod_state(int drive, int on);
+void __far mount_mods(void);           /* blkmnt.c */
 extern int floppy_lazy;
 
 int __far ifs_mount(int drive, int blk, unsigned long start, struct ifs_driver *drv);

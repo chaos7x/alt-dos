@@ -165,8 +165,14 @@ Wiederaufnahme“ (`docs/TREIBER.md` „APM-Schlaf“).
 - `ifs/` – nachladbare Dateisysteme (Ring 0, gebaut wie Treiber mit `-zu`),
   `iso9660.c` -> `ISO9660.IFS`; Schnittstelle `include/ifsmod.h`
   (`struct ifs_file`, `ifs_dirent`, `ifs_req`). Im Kernel überbrückt
-  `mod_driver` (kernel.c) die `struct ifs_driver`-Aufrufe zum Modul;
+  `mod_driver` (`kernel/modfs.c`, KTEXT5; kernel.c nur `kt_modreq`) die
+  `struct ifs_driver`-Aufrufe zum Modul, alle Befehle auch schreibend;
   `cd_drives()` gibt CD-Einheiten (bsize 2048) nach `CONFIG.SYS` Buchstaben.
+  Module mit `IFS_CLASS_DISK` (seit 6.6, `hpfs.c` -> `HPFS.IFS`) bekommen
+  Partitionen, die kein FAT sind, per `IFSM_PROBE` angeboten (`mod_part`
+  in blkmnt.c, `mount_mods()` nach CONFIG.SYS und DEVLOAD); Blöcke
+  schreiben per `DH_BLKWRITE`. HPFS-Abbilder legt `tools/mkhpfs.py` an
+  (`HPFS.IFS` in `HDSYS4`). Stand und Stufen `docs/HPFS-NTFS.md`.
 - `CONFIG.SYS` – `DEVICE=` lädt Treiber, `IFS=` Dateisystem-Module (beides
   wird beim Plattenstart vorgeladen)
 - `apps/task_cmd.c` – `CMD.EXE`, der Befehlsinterpreter (bis 6.0 hieß er
@@ -255,7 +261,7 @@ Wiederaufnahme“ (`docs/TREIBER.md` „APM-Schlaf“).
   nullt `start.asm` selbst.
 - Codesegmente des Kernels (Verlauf in `docs/KERNEL.md`): erstes Segment
   `_TEXT` höchstens 65.520 Byte (start.asm rundet auf 16, darüber hängt
-  der Start; build.sh bricht ab) – voll (6.6: 7 Byte frei), Neues in die anderen. KTEXT2
+  der Start; build.sh bricht ab) – voll (6.6: 682 Byte frei, seit die Modulbrücke in `modfs.c` liegt), Neues in die anderen. KTEXT2
   (`K2MODS`), KTEXT3 (`v86`), KTEXT4 (`K4MODS`), KTEXT5 (`K5MODS`),
   Startcode ITEXT/IDATA (wird nach dem Start freigegeben, `kinit_done`),
   PTEXT (PROCFS). Je Modul `-nt=KTEXTn`, Gruppen CGROUPn hintereinander,
@@ -586,7 +592,9 @@ Was erledigt ist, steht mit Prüfung in den Dokumenten unter `docs/`
 - **Dateisysteme**: Codepage je Sitzung, HPFS/NTFS/exFAT/ext4 als `.IFS`
   – `docs/DATEISYSTEME.md`; HPFS als Startlaufwerk für 6.6 (IFS-Module
   schreibbar und FX 2, Bootblock als Micro-FSD, Rückport 5.x), NTFS als
-  Startlaufwerk mit 7.0 – `docs/HPFS-NTFS.md` (Konzept, noch kein Code);
+  Startlaufwerk mit 7.0 – `docs/HPFS-NTFS.md` (Stufe 0 und 1 erledigt:
+  Modul-Schnittstelle schreibend, `HPFS.IFS` lesend; offen Stufe 2
+  Schreiben/UHPFS, Stufe 3 Start);
   mehrsprachige Programme (LANG=),
   Leitlinien und Ideen in `docs/LEITLINIEN.md`.
 - **7.0**: 32-Bit-Kernel, UEFI, Win32, `klock` ganz weg
@@ -598,7 +606,7 @@ Was erledigt ist, steht mit Prüfung in den Dokumenten unter `docs/`
   Win16-API seit fa0d81a, die Office-Lücken, soweit sie ohne große LDT
   gehen, dazu EXEC_REPLACE. Merkliste in der CLAUDE.md von `5.x`
   („Beim nächsten Rückport mitnehmen“) – dort nachtragen, was auf `main`
-  dazukommt (seit 09.12.2026 auch WD8003.SYS/3C503.SYS: 286-Code, auf
+  dazukommt (seit 09.12.2026 auch HPFS.IFS mit modfs.c/IFS_CLASS_DISK/DH_BLKWRITE und WD8003.SYS/3C503.SYS: 286-Code, auf
   `5.x` fehlt dafür `DH_PHYSMAP`; 3C509.SYS braucht nichts Neues, PCNETISA.SYS braucht `-2`-tauglichen Code wie die anderen). Code in `gui/` bleibt deshalb 286-Code (`-2`, auch
   `GXFLAGS`); Commits für GUI und Kernel getrennt halten, damit sie sich
   einzeln übernehmen lassen.
