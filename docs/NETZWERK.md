@@ -210,8 +210,7 @@ NE2000.SYS (NE1000/NE2000, RTL8019AS über ISA-PnP, RTL8029 und weitere
 ne2k_pci), RTL8139.SYS, PCNET.SYS (nur PCI), E1000.SYS, VIONET.SYS.
 
 1. **WD8003/WD8013 (SMC Elite) und 3C503** – erledigt (unten).
-2. **3Com 3C509B (EtherLink III)**: Port-I/O mit FIFO, Suche über die
-   ID-Sequenz (Port 1x0h) bzw. ISA-PnP. 86Box ja, QEMU nein, 286 ja.
+2. **3Com 3C509B (EtherLink III)** – erledigt (unten).
 3. **PCnet-ISA/ISA+ (Am79C960/961)** in PCNET.SYS: Kern wie PCI, Bus-
    Master über den Kaskadenkanal (Puffer unter 16 MB). 86Box ja, QEMU
    nein; für 5.x bräuchte PCNET eine 286-Fassung.
@@ -267,6 +266,59 @@ Diskette 4 „Netzkarte erkannt: WD8003.SYS“, CONFIG.NEW mit
 `DEVICE=WD8003.SYS` und `DEVICE=TCPIP.SYS`, `fsck.fat` sauber, danach
 Start von Platte mit Netz. Nicht geprüft: echte Karten, 5.x (dort fehlt
 `DH_PHYSMAP`), 3C503 ohne gemeinsamen Speicher.
+
+### 3C509.SYS (09.12.2026)
+
+`drivers/el3.c` für die 3Com EtherLink III ISA (3C509, 3C509B), build.sh
+Abschnitt „Netzwerk“, `$CFLAGS` wie NE2000.SYS (nur 286-Befehle, reine
+Port-E/A, kein `DH_PHYSMAP`), knapp 4 KB. Die Karte hat keinen Puffer im
+Speicher, sondern je einen FIFO für Senden und Empfangen hinter 16 Ports
+(Fenster 0–7, Befehle an Basis + 0Eh als Nummer << 11 | Argument).
+
+- Suche nur über die ID-Sequenz der 3Com-Karten: ID-Port 110h, 120h …
+  1F0h – nur ein Port, der FFh liest und frei ist (`claim`); zwei
+  Nullen, dann 255 Byte aus dem LFSR (FFh, links schieben, bei Übertrag
+  XOR CFh). Danach liest der Treiber das EEPROM über den ID-Port
+  (Befehl 80h + Wort, 16 Bit einzeln): Wort 7 muss 6D50h (3Com) sein,
+  Wörter 0–2 MAC, 8 Basis und Anschluss, 9 IRQ. Belegte Karten
+  (Markierung) bleiben stumm; die gefundene bekommt Markierung 1 und
+  wird an ihrer Basis aus dem EEPROM eingeschaltet (`E0h | Basis`), wenn
+  die 16 Ports frei sind oder schon die Karte zeigen (Hersteller 6D50h
+  in Fenster 0). Ein 3C509B im PnP-Betrieb, den der Kernel schon
+  eingeschaltet hat (`kernel/pnp.c`, z. B. 210h), zieht damit an die
+  Basis aus dem EEPROM um; der IRQ bleibt der aus dem Ressourcenregister
+  (bei PnP der vom Kernel vergebene).
+- IRQ: Karte löst über „Request Interrupt“ einen aus, der Treiber liest
+  das IRR der PICs (wie NE2000.SYS); `/I:n` schreibt ihn ins
+  Ressourcenregister. Anschluss aus dem EEPROM: 10BASE-T (Link-Beat und
+  Jabber an), AUI, BNC (Koax-Wandler an).
+- Senden: Länge + Füllwort vor die Daten, auf 60 Byte und Doppelwort
+  aufgefüllt; reicht der Platz im Sende-FIFO nicht, meldet der Treiber
+  `NS_FULL`. Empfang im IRQ: RX-Status bis Bit 15, Fehler zählen, sonst
+  `DH_NETRX`, Daten mit `insw`, „RX Discard“. Sendefehler (Status 30h/
+  38h) setzen den Sender zurück. Filter: eigene Adresse und Broadcast,
+  Multicast als „alle“, `/PROMISC`.
+- Schalter `/P:` `/I:` `/NOIRQ` `/PROMISC`; `DEVLOAD /U` hält die Karte
+  an und setzt sie zurück (Markierung 0, aus).
+- SETUP: auf Diskette 4 (`HDSYS4`), `probe_late` wie WD8003/3C503.
+
+Geprüft in 86Box (386DX/40, 4 MB, `asus386`, AHA-154xC, SLiRP, 3C509B
+mit EEPROM ab Werk): mit ISA-PnP (Kernel gibt 210h/IRQ 5, Treiber nimmt
+300h/IRQ 5) und mit `PNP=OFF` (300h) je DHCP, PING auf 10.0.2.2 und WGET
+400 KB vom Rechner mit gleicher SHA-256 (195 bzw. 176 KB/s). NE2000.SYS
+davor findet die Karte nicht (wie SETUP sie probiert). Nicht geprüft:
+echte Karten, 3C509 ohne B, AUI/BNC, 5.x (der Treiber braucht dort
+nichts Neues).
+
+Dabei gefunden (Kernel): Mit dem 3C509B im PnP-Betrieb endete jeder
+Kaltstart in einer Kernel-Panik (#GP bei KCODEI, 0268:015D). Ursache in
+`kernel/pnp.c`: der `switch` über die Ressourcen-Einträge wurde eine
+Sprungtabelle im Startcode (ITEXT); Watcom setzt deren Offsets relativ
+zu ITEXT, die Gruppe CGROUPI beginnt aber seit 6.3 mit PTEXT (PROCFS,
+1850h Byte) – der Sprung beim ersten „logischen Gerät“ ging daneben.
+Das trifft jede ISA-PnP-Karte (6.3 bis 6.5; vorher lag ITEXT vorn).
+Jetzt eine if-Kette; build.sh bricht ab, wenn ein Kernelmodul eine
+Sprungtabelle in ITEXT hat (`wdis`). Mit PNP=OFF lief es auch vorher.
 
 ## Firewall (abgestimmt 18.11.2026, Regeln je Programm umgesetzt 18.11.2026)
 
