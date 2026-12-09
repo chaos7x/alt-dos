@@ -500,8 +500,9 @@ einer anderen Sitzung: Notizen fragt, Abbrechen -> Rückfrage, Ja fragt
 erneut, Nein fährt herunter; zweimal Strg+Alt+Entf: Neustart, Platte
 sauber (FAT-Bit gesetzt, nach hartem Abbruch nicht). 86Box asus386:
 Dialog, Esc, Task-Manager danach, Neu starten -> Neustart, Oberfläche
-kommt wieder (im Textbild während des Herunterfahrens war der
-Zeichensatz zerstört – wird untersucht).
+kommt wieder; Herunterfahren -> sauberes Textbild mit „Der Rechner kann
+jetzt ausgeschaltet werden“ (der Zeichensalat auf einem Bild beim Neu
+starten war der Moment, in dem das VGA-BIOS die Karte neu aufsetzt).
 
 ## Systemsteuerung (CONTROL.EXE, 6.6, 03.12.2026)
 
