@@ -348,6 +348,11 @@ HGDIOBJ prn_font(HGDIOBJ bmo, HGDIOBJ f, BYTE stock)
         return f;
     return p->font;
 }
+/* gdi.c: Seite eines Druckers (Pinsel gerastert) */
+int prn_isbm(HGDIOBJ bmo)
+{
+    return pbm(bmo) != 0;
+}
 /* gdi.c: Rasterschriften (.FON) passen nur zum Bildschirm - der Drucker
    nimmt die TrueType-Schrift der Familie */
 int prn_face(HGDIOBJ bmo, int fc, BYTE pf)

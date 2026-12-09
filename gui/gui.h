@@ -164,6 +164,7 @@ short prn_caps(HDC h, short i);              /* GetDeviceCaps, 8000h = kein Druc
 void  prn_del(HDC h);                        /* DeleteDC */
 HGDIOBJ prn_font(HGDIOBJ bmo, HGDIOBJ f, BYTE stock);
 int   prn_face(HGDIOBJ bmo, int fc, BYTE pf);
+int   prn_isbm(HGDIOBJ bmo);                 /* Seite eines Druckers? */
 BYTE FAR *gdi_bmrow(HGDIOBJ o, WORD y, WORD FAR *pitch);   /* gdi.c */
 /* commdlg.c: fuer die Druckdialoge */
 extern DWORD cderr;

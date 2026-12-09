@@ -899,6 +899,19 @@ BOOL FAR PASCAL __export __loadds prabort(HDC h, int code)
     (void)h; (void)code;
     return 1;
 }
+/* Druck Stufe 2: Weisse Punkte im 8x8-Feld ab x, y (Raster statt Schwelle) */
+static int pwhite(HDC h, int x, int y)
+{
+    int i, j, n = 0;
+    for (j = 0; j < 8; j++)
+        for (i = 0; i < 8; i++)
+            if ((GetPixel(h, x + i, y + j) & 0xFFFFFFUL) == 0xFFFFFFUL)
+                n++;
+    return n;
+}
+static struct { BITMAPINFOHEADER h; RGBQUAD c[256]; } gbi;
+static BYTE gpx[64 * 8];
+
 static void t_print(void)
 {
     PRINTDLG pd;
@@ -933,6 +946,30 @@ static void t_print(void)
     Ellipse(h, dpi, dpi * 2 + dpi / 4, dpi * 3, dpi * 4 - dpi / 4);
     MoveTo(h, dpi / 2, dpi * 5);
     LineTo(h, dpi * 7, dpi * 9);
+    {   /* Graustufen: Flaechen und ein Bild als Raster */
+        RECT r;
+        HBRUSH g = CreateSolidBrush(RGB(128, 128, 128));
+        int x, y, n1, n2, n3;
+        r.left = dpi / 2; r.top = dpi * 5; r.right = dpi * 2; r.bottom = dpi * 6;
+        FillRect(h, &r, g);
+        DeleteObject(g);
+        n1 = pwhite(h, dpi, dpi * 5 + dpi / 2);
+        gbi.h.biSize = sizeof(BITMAPINFOHEADER);
+        gbi.h.biWidth = 64; gbi.h.biHeight = 8; gbi.h.biPlanes = 1; gbi.h.biBitCount = 8;
+        for (x = 0; x < 256; x++) {
+            gbi.c[x].rgbRed = gbi.c[x].rgbGreen = gbi.c[x].rgbBlue = (BYTE)x;
+            gbi.c[x].rgbReserved = 0;
+        }
+        for (y = 0; y < 8; y++)             /* hell links, dunkel rechts  */
+            for (x = 0; x < 64; x++)
+                gpx[y * 64 + x] = (BYTE)(255 - x * 4);
+        StretchDIBits(h, dpi / 2, dpi * 7, dpi * 3, dpi / 2, 0, 0, 64, 8,
+                      gpx, (BITMAPINFO FAR *)&gbi, DIB_RGB_COLORS, SRCCOPY);
+        n2 = pwhite(h, dpi / 2 + dpi * 3 / 2, dpi * 7 + dpi / 4);  /* Mitte   */
+        n3 = pwhite(h, dpi / 2 + dpi * 3 - 16, dpi * 7 + dpi / 4); /* rechts  */
+        res(n1 > 16 && n1 < 48, "Drucker: graue Flaeche gerastert");
+        res(n2 > 8 && n2 < 56 && n3 < 16, "Drucker: Bild gerastert, ueber 640 Punkte breit");
+    }
     res(EndPage(h) > 0 && EndDoc(h) > 0, "EndPage/EndDoc");
     DeleteDC(h);
     GlobalFree(pd.hDevMode);

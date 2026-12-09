@@ -2503,8 +2503,37 @@ Vorschau richtig, gedruckt über Strg+P an LPT1 (QEMU `-parallel file:`):
 drei Seiten, 128 KB PCL in 5 s, Inhalt wie die Vorschau. Neue Seiten
 werden direkt in der Bitmap gelöscht (PatBlt rechnete in Twips).
 Offen: Word/Excel/PowerPoint, Druck auf echtes LPT in 86Box, Graustufen
-(heute Schwelle hell/dunkel), Stiftbreiten, INT 3Dh (FWAIT-Emulator)
+(erledigt in Stufe 2a), Stiftbreiten, INT 3Dh (FWAIT-Emulator)
 wird nur übergangen.
+
+### Stufe 2a: Graustufen (09.12.2026, 6.6)
+
+Bis Stufe 1 ging jede Farbe auf der einfarbigen Druckerseite über eine
+Schwelle hell/dunkel (Summe der Kanäle ≥ 384 = weiß): Hellgrau und Gelb
+verschwanden, Rot und Blau wurden schwarz, Bilder aus Farbe fast ganz
+schwarz (BitBlt Farbe → einfarbig nimmt wie Windows nur die
+Hintergrundfarbe als Weiß). Jetzt wie die Druckertreiber von Windows:
+
+- Pinselflächen (FillRect, PatBlt, Rechteck-/Ellipsenfüllung – alles über
+  `bfill`) auf der Druckerseite als geordnetes 8×8-Raster (Bayer-Matrix,
+  Helligkeit 0,30 R + 0,59 G + 0,11 B), das Muster hängt an der Seite, so
+  passen angrenzende Flächen. Rein schwarz/weiß wie bisher (`prfill` in
+  gdi.c, `prn_isbm` in print.c).
+- SRCCOPY aus einer Farb-Bitmap auf die Druckerseite: je Punkt gerastert
+  nach Helligkeit (`pdot`); Masken (SRCAND, SRCPAINT …) behalten die Regel
+  von Windows.
+- StretchDIBits auf die Druckerseite liest die Farben direkt aus dem DIB
+  (Farbtabelle oder 24 Bit, `prn_sdib`, GDI2_TEXT) – über eine Bitmap im
+  16-Farben-Betrieb blieben von einem Verlauf nur drei Stufen. RLE,
+  DIB_PAL_COLORS, andere ROPs und Spiegelung gehen den alten Weg.
+- Dabei behoben: der allgemeine Weg von StretchBlt/BitBlt schnitt Zeilen
+  nach 640 Punkten ab (Puffer `SCR_W`); breitere Ziele (Druckerseite
+  2380 Punkte) jetzt in Stücken.
+
+Geprüft in QEMU: W16TEST 117 OK (neu: graue Fläche gerastert – 8×8-Feld
+mit 17..47 weißen Punkten –, Verlauf über 900 Punkte breit, rechts
+dunkel), die PCL-Datei mit dem Leser angesehen (Fläche 50 % Grau,
+Verlauf in allen Stufen).
 
 ### Access-Rest (08.12.2026, nach dem Drucken)
 

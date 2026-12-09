@@ -2384,6 +2384,66 @@ static void rfill_d(short x0, short y0, short x1, short y1, BYTE a, BYTE b, BYTE
     }
 }
 static void cfill(struct dcs FAR *d, short x0, short y0, short x1, short y1, PIX c, BYTE rop);
+/* Drucker (einfarbige Seite): Pinselfarben als 8x8-Raster (geordnet,
+   Bayer) statt der Schwelle hell/dunkel - wie die Druckertreiber von
+   Windows; graue und farbige Flaechen bleiben unterscheidbar. Das Muster
+   haengt an der Seite (x, y absolut), aneinanderstossende Flaechen passen */
+static const BYTE __far bayer8[64] = {
+     0, 32,  8, 40,  2, 34, 10, 42,  48, 16, 56, 24, 50, 18, 58, 26,
+    12, 44,  4, 36, 14, 46,  6, 38,  60, 28, 52, 20, 62, 30, 54, 22,
+     3, 35, 11, 43,  1, 33,  9, 41,  51, 19, 59, 27, 49, 17, 57, 25,
+    15, 47,  7, 39, 13, 45,  5, 37,  63, 31, 55, 23, 61, 29, 53, 21 };
+/* Punkt x, y der Druckerseite in Farbe rgb: weiss? */
+static BYTE __far pdith;
+static BYTE pdot(DWORD rgb, short x, short y)
+{
+    WORD L = ((WORD)(BYTE)rgb * 77u + (WORD)(BYTE)(rgb >> 8) * 150u +
+              (WORD)(BYTE)(rgb >> 16) * 29u) >> 8;
+    return (BYTE)(bayer8[((y & 7) << 3) | (x & 7)] < ((L * 65u) >> 8));
+}
+static int prfill(struct dcs FAR *d, short x0, short y0, short x1, short y1, DWORD rgb)
+{
+    WORD L, lvl, b, b0, b1;
+    BYTE pat[8], m0, m1, m;
+    short i, j, y;
+    RECT r;
+    if (tnp != 1 || !d->mem || (rgb >> 24) || !prn_isbm(d->bmo))
+        return 0;
+    L = ((WORD)(BYTE)rgb * 77u + (WORD)(BYTE)(rgb >> 8) * 150u +
+         (WORD)(BYTE)(rgb >> 16) * 29u) >> 8;
+    if (L == 0 || L >= 255)
+        return 0;                       /* schwarz/weiss wie bisher      */
+    lvl = (L * 65u) >> 8;               /* weisse Punkte je 64            */
+    for (j = 0; j < 8; j++) {
+        pat[j] = 0;
+        for (i = 0; i < 8; i++)
+            if (bayer8[j * 8 + i] < lvl)
+                pat[j] |= (BYTE)(0x80 >> i);
+    }
+    for (i = 0; i < d->c.n; i++) {
+        r.left = x0; r.top = y0; r.right = x1; r.bottom = y1;
+        rect_and(&r, &d->c.r[i]);
+        if (r.left < 0) r.left = 0;
+        if (r.top < 0) r.top = 0;
+        if (r.right > tw) r.right = tw;
+        if (r.bottom > th) r.bottom = th;
+        if (r.left >= r.right || r.top >= r.bottom)
+            continue;
+        b0 = r.left >> 3; b1 = (r.right - 1) >> 3;
+        m0 = (BYTE)(0xFF >> (r.left & 7)); m1 = (BYTE)(0xFF << (7 - ((r.right - 1) & 7)));
+        for (y = r.top; y < r.bottom; y++) {
+            BYTE FAR *q = TBR(0, y);
+            BYTE v = pat[y & 7];
+            for (b = b0; b <= b1; b++) {
+                m = 0xFF;
+                if (b == b0) m &= m0;
+                if (b == b1) m &= m1;
+                q[b] = (BYTE)((q[b] & ~m) | (v & m));
+            }
+        }
+    }
+    return 1;
+}
 /* Pinselfuellung: im 16-Farben-Betrieb gerastert, sonst einfarbig */
 static void bfill(struct dcs FAR *d, short x0, short y0, short x1, short y1, DWORD rgb)
 {
@@ -2402,6 +2462,8 @@ static void bfill(struct dcs FAR *d, short x0, short y0, short x1, short y1, DWO
         }
     }
     tgt(d);
+    if (prfill(d, x0, y0, x1, y1, rgb))
+        return;
     if (tnp != 4 || hc || b8 || (BYTE)(rgb >> 24) == 1 || (k = dpick(rgb & 0xFFFFFFUL, &a, &b)) == 0) {
         cfill(d, x0, y0, x1, y1, rp(rgb), 0);
         return;
@@ -4606,6 +4668,9 @@ static BOOL blt_i(HDC hd, short x, short y, short w, short h,
     }
     if (dmono)
         P = pmono(P) ? PWHITE : 0;
+    /* Bild auf die Druckerseite (SRCCOPY aus Farbe): gerastert nach
+       Helligkeit statt Hintergrundfarbe -> weiss, Rest schwarz */
+    pdith = dmono && useS && !smono && r3 == 0xCC && d->mem && prn_isbm(d->bmo);
     /* schneller Weg: ohne Streckung, Quelle ganz innen, Formate passen */
     if (SW == W && SH == H &&
         (!useS || (SX >= 0 && SY >= 0 && SX + W <= fsw && SY + H <= fsh &&
@@ -4655,18 +4720,22 @@ static BOOL blt_i(HDC hd, short x, short y, short w, short h,
         rect_and(&c, &q);
         if (c.left >= c.right || c.top >= c.bottom)
             continue;
-        if (c.right - c.left > SCR_W)
-            c.right = c.left + SCR_W;
         for (yy = c.top; yy < c.bottom; yy++) {
-            short n = c.right - c.left;
+          short cx0;
+          /* Puffer fassen SCR_W Punkte: breitere Zeilen (Druckerseite,
+             2380 Punkte) stueckweise - vorher wurde dort abgeschnitten */
+          for (cx0 = c.left; cx0 < c.right; cx0 += SCR_W) {
+            short n = c.right - cx0 > SCR_W ? SCR_W : c.right - cx0;
             if (useS) {
                 short ry = SY + (short)((long)(yy - Y) * SH / H);
                 tgt(s);
                 for (i = 0; i < n; i++) {
-                    short rx = SX + (short)((long)(c.left + i - X) * SW / W);
+                    short rx = SX + (short)((long)(cx0 + i - X) * SW / W);
                     PIX v = (rx < 0 || ry < 0 || rx >= tw || ry >= th) ? 0 : getpx(rx, ry);
                     if (smono && !dmono)
                         v = v ? dbk : dtx;
+                    else if (!smono && dmono && pdith)
+                        v = pdot(px_rgb(v), cx0 + i, yy) ? PWHITE : 0;
                     else if (!smono && dmono)
                         v = v == sbk ? PWHITE : 0;
                     else if (!smono && fsnp != NPC && (fsnp >= 16 || NPC >= 16))
@@ -4676,7 +4745,7 @@ static BOOL blt_i(HDC hd, short x, short y, short w, short h,
                 tgt(d);
             }
             if (useD)
-                rowget(c.left, yy, n, rbd);
+                rowget(cx0, yy, n, rbd);
             for (i = 0; i < n; i++) {
                 PIX S = useS ? rbs[i] : 0, D = useD ? rbd[i] : 0, rv = 0;
                 BYTE b;
@@ -4697,7 +4766,8 @@ static BOOL blt_i(HDC hd, short x, short y, short w, short h,
                 }
                 rbd[i] = rv;
             }
-            rowput(c.left, yy, n, rbd);
+            rowput(cx0, yy, n, rbd);
+          }
         }
         gdi_dirty(c.left, c.top, c.right, c.bottom);
     }
@@ -5033,6 +5103,100 @@ static void dib_rows(struct bmp *b, WORD w, WORD h, WORD bpp, const BYTE FAR *ma
             }
         }
     }
+}
+/* StretchDIBits auf die Druckerseite: jeder Zielpunkt aus der Farbe des
+   DIB (Farbtabelle bzw. 24 Bit) gerastert - ueber eine Bitmap im
+   16-Farben-Betrieb blieben von einem Verlauf nur drei Stufen. Nur
+   unverdichtet, DIB_RGB_COLORS, SRCCOPY, ohne Spiegelung; sonst 0 */
+static int prn_sdib(HDC hd, short x, short y, short w, short h, short xs, short ys,
+                    short ws, short hs, const BYTE FAR *bits, const BYTE FAR *bi,
+                    WORD use, DWORD rop)
+{
+    struct dcs FAR *d = dptr(hd);
+    const BYTE FAR *ct;
+    WORD bpp, lp, i, xx;
+    long bw, bh;
+    short X0, X1, Y0, Y1, DW, DH, yy, top;
+    BYTE td;
+    if (!d || !d->mem || !prn_isbm(d->bmo) || rop != 0x00CC0020UL || use ||
+        *(const DWORD FAR *)bi != 40 || *(const DWORD FAR *)(bi + 16))
+        return 0;
+    bpp = bi[14];
+    if (bpp != 1 && bpp != 4 && bpp != 8 && bpp != 24)
+        return 0;
+    bw = *(const long FAR *)(bi + 4);
+    bh = *(const long FAR *)(bi + 8);
+    td = bh < 0;
+    if (td) bh = -bh;
+    if (bw <= 0 || bw > 0x7FFF || bh > 0x7FFF || ws <= 0 || hs <= 0)
+        return 0;
+    X0 = LX(d, x); X1 = LX(d, x + w); Y0 = LY(d, y); Y1 = LY(d, y + h);
+    if (X1 <= X0 || Y1 <= Y0)
+        return 0;
+    DW = X1 - X0; DH = Y1 - Y0;
+    ct = bi + 40;
+    lp = (WORD)((((DWORD)bw * bpp + 31) >> 5) << 2);
+    if (lp > sizeof dr_rb)
+        return 0;
+    top = (short)bh - ys - hs;                  /* obere Quellzeile      */
+    tgt(d);
+    for (i = 0; i < d->c.n; i++) {
+        RECT c = d->c.r[i];
+        if (c.left < X0) c.left = X0;
+        if (c.top < Y0) c.top = Y0;
+        if (c.right > X1) c.right = X1;
+        if (c.bottom > Y1) c.bottom = Y1;
+        if (c.left < 0) c.left = 0;
+        if (c.top < 0) c.top = 0;
+        if (c.right > tw) c.right = tw;
+        if (c.bottom > th) c.bottom = th;
+        if (c.left >= c.right || c.top >= c.bottom)
+            continue;
+        for (yy = c.top; yy < c.bottom; yy++) {
+            short t = top + (short)((long)(yy - Y0) * hs / DH), sx;
+            WORD r, e;
+            DWORD l;
+            const BYTE FAR *row;
+            BYTE FAR *q = TBR(0, yy);
+            if (t < 0 || t >= (short)bh)
+                continue;
+            r = td ? (WORD)t : (WORD)(bh - 1 - t);
+            l = (DWORD)OFFOF(bits) + mulw(r, lp);
+            row = MKFP(SELOF(bits) + (WORD)(l >> 16) * 8, (WORD)l);
+            if ((WORD)l + (DWORD)lp > 0x10000UL) {
+                WORD a = (WORD)(0x10000UL - (WORD)l);
+                fmemcpy(dr_rb, row, a);
+                fmemcpy(dr_rb + a, MKFP(SELOF(row) + 8, 0), lp - a);
+                row = dr_rb;
+            }
+            /* Quellspalte schrittweise statt einer Division je Punkt */
+            l = (DWORD)(c.left - X0) * (WORD)ws;
+            sx = xs + (short)(l / (WORD)DW);
+            e = (WORD)(l % (WORD)DW);
+            for (xx = c.left; xx < (WORD)c.right; xx++) {
+                DWORD rgb = 0xFFFFFFUL;
+                BYTE m = (BYTE)(0x80 >> (xx & 7));
+                if (sx >= 0 && sx < (short)bw) {
+                    WORD k;
+                    const BYTE FAR *e3;
+                    if (bpp == 24) {
+                        e3 = row + sx * 3;
+                        rgb = (DWORD)e3[2] | ((DWORD)e3[1] << 8) | ((DWORD)e3[0] << 16);
+                    } else {
+                        k = bpp == 1 ? (row[sx >> 3] >> (7 - (sx & 7))) & 1 :
+                            bpp == 4 ? ((sx & 1) ? row[sx >> 1] & 15 : row[sx >> 1] >> 4) :
+                            row[sx];
+                        e3 = ct + k * 4;
+                        rgb = (DWORD)e3[2] | ((DWORD)e3[1] << 8) | ((DWORD)e3[0] << 16);
+                    }
+                }
+                if (pdot(rgb, xx, yy)) q[xx >> 3] |= m; else q[xx >> 3] &= ~m;
+                e += ws;
+                while (e >= (WORD)DW) { e -= DW; sx++; }
+            }
+        }
+    }
+    return 1;
 }
 static WORD __far rr_sel, __far rr_off, __far rr_lim;
 static BYTE __far rr_eof;
@@ -5719,6 +5883,8 @@ short API StretchDIBits(HDC hd, short x, short y, short w, short h,
     short bh;
     if (!bi || !bits)
         return 0;
+    if (prn_sdib(hd, x, y, w, h, xs, ys, ws, hs, bits, bi, use, rop))
+        return hs;
     bh = (short)*(const DWORD FAR *)((const BYTE FAR *)bi + 8);
     if (bh < 0) bh = -bh;
     b = CreateDIBitmap(hd, bi, 4, bits, bi, use);
