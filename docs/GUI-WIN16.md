@@ -3029,6 +3029,28 @@ Dritter Anlauf (09.12.2026, QEMU 8 MB, Spur GUITRACE=2):
   NULLREGION; `ExcludeUpdateRgn` echt (ungültigen Bereich aus der
   Beschneidung nehmen, Art des Rests) statt fest 2.
 
+Vierter Anlauf (09.12.2026, QEMU 8 MB): globale Blöcke verglichen –
+alle Datensegmente der LDT zum Prüfzeitpunkt als Abzug, B gegen C,
+Blöcke nach Länge und Inhalt zugeordnet (die Selektoren sind ab einer
+Stelle um 10h verschoben).
+- Gleiche Blockstruktur (269 Blöcke, gleiche Längen); die Unterschiede
+  sind verschobene Selektoren, um 28h verschobene nahe Zeiger und
+  Stapelreste, die von Lauf zu Lauf wechseln. Kein Block mit einem
+  Merker, der nur in B gesetzt ist.
+- Gegentests (Wert in B kurz vor der Prüfung umgesetzt bzw. Funktion
+  abgeschaltet), Meldung blieb jedes Mal: Dialogzähler 0CBF:7872h
+  (B 2, C 1 – zählt angezeigte Dialoge), 0CBF:888Ch, 0CBF:3502h,
+  `StretchBlt` (Glühbirne im Tipps-Dialog), `WritePrivateProfileString`
+  (Tippnummer in POWERPNT.INI).
+- Kein GDI-Aufruf liefert in B oder C einen Fehler (Erzeugen, Auswählen,
+  Zeichnen, Beschneidung); `GetFreeSystemResources` gibt in beiden 80.
+  Das Zeichnen der Folie fragt zwischen den Stücken `PeekMessage` (in B
+  ohne Treffer, also nicht unterbrochen).
+- Schließen der Tipps mit OK statt Esc ändert nichts.
+Offen bleibt damit, welcher Zustand die Meldung auslöst; ohne die
+Programmlogik zu zerlegen (Regel) bleibt der Vergleich mit einem echten
+Windows 3.1 in 86Box (gleicher Ablauf, Spur der Rückgabewerte).
+
 ## Musterpinsel 8×8 (09.12.2026, 6.6)
 
 `CreatePatternBrush`, `CreateDIBPatternBrush` und `CreateHatchBrush`
