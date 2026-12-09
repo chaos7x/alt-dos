@@ -76,6 +76,9 @@ Meldung „Anwendungsfehler“, MessageBox-Umbruch mit Symbol, W16TEST
 ac26a2d, `apps/crypt386.asm`, `#ifdef CPU386` in crypto.c/pki.c): für
 5.x nichts zu übernehmen außer den `#ifdef`-Stellen selbst (5.x baut
 ohne CPU386, nimmt also die C-Fassung; crypt386.o nicht linken).
+(12) 486 zur Laufzeit (main 4a8358b): Kernelteil (cpu_486, INVLPG)
+entfällt auf dem 286; mitnehmen nur MSD/SYSINFO/UNAME (`cpu` = 4 ->
+80486/i486, gemeinsame Quelle) und den Kommentar in fapi_abi.h.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
