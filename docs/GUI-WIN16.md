@@ -2956,12 +2956,50 @@ Weiter eingegrenzt (09.12.2026, zweiter Anlauf, QEMU 8 MB):
   ein Bildschirmtreiber), auf dem Drucker-IC QUERYESCSUPPORT,
   GETPHYSPAGESIZE, GETTECHNOLOGY – alle 1; ExtDeviceMode mit 0 und
   DM_OUT_BUFFER.
-- Nebenbefund: OLE2.DLL ruft dreimal `IsWindow` mit einem Fenster, das
-  es nicht gibt (Rückgabe 0), gleich nach `GetMenu` des Rahmenfensters.
-- Nebenbefund (eigene Baustelle): `CreateDIBPatternBrush` und
-  `CreatePatternBrush` mitteln das Muster zu einer Farbe – PowerPoint
-  zeichnet die Rahmen der Platzhalter mit einem gepunkteten DIB-Muster
-  und PatBlt, bei uns kommen sie durchgezogen.
+- Nebenbefund OLE2, aufgeklärt: Die drei Aufrufe nach `GetMenu` sind
+  nicht `IsWindow` (USER 47), sondern USER 25 `GetProp` – OLE2 (Eintrag
+  41) fragt seine Eigenschaft am Rahmenfenster und dessen Eltern ab, die
+  noch niemand gesetzt hat. Rückgabe 0 ist richtig, kein Fehler.
+- Nebenbefund Musterpinsel: erledigt (nächster Abschnitt); die Meldung
+  bleibt auch mit echten Mustern.
+
+## Musterpinsel 8×8 (09.12.2026, 6.6)
+
+`CreatePatternBrush`, `CreateDIBPatternBrush` und `CreateHatchBrush`
+zeichnen jetzt das echte 8×8-Muster statt einer Mischfarbe. Die Punkte
+liegen je Pinsel in einem fernen Segment (48 Plätze zu 64 COLORREF,
+`pb_sel`, angelegt beim ersten Bedarf – DGROUP bleibt B9E0h); der Platz
++ 1 steht in `gobj.width`, `gobj.color` bleibt die Mischfarbe für Wege,
+die weiter einfarbig füllen (Stifte, Text). Arten: Farbe (DIB 1/4/8/24
+Bit, DIB_RGB_COLORS und DIB_PAL_COLORS, Farbbitmap), einfarbige Bitmap
+(0 = Text-, 1 = Hintergrundfarbe des DC, beim Zeichnen gelesen), Schraffur
+HS_HORIZONTAL..HS_DIAGCROSS (Pinselfarbe auf Hintergrund, bei TRANSPARENT
+nur die Linien). DIB-Zeilen von unten, kleinere Muster wiederholt.
+
+`patfill` füllt je Zielformat: Ebenen (16 Farben, einfarbig, auch direkt
+im Bildspeicher über `plsel`) ein Byte je Ebene und Zeile, am
+Bildschirm-x ausgerichtet; 8/16/32 Bit je Punkt. Das Muster hängt am
+Ursprung des DC plus `SetBrushOrg` (jetzt echt, `GetBrushOrgEx` dazu).
+Genutzt von FillRect/FillRgn, PatBlt, BitBlt ohne Quelle, Rectangle,
+Ellipse, Polygon. `CreateBrushIndirect` leitet BS_HATCHED, BS_PATTERN und
+BS_DIBPATTERN weiter, `GetObject` meldet den Stil (2/3/5, Schraffur in
+lbHatch).
+
+PatBlt kannte bisher nur PATCOPY, PATINVERT, BLACKNESS, WHITENESS und
+DSTINVERT – jede andere ROP füllte einfach mit der Pinselfarbe. PowerPoint
+zeichnet die Platzhalterrahmen mit zwei DIB-Mustern über DPa (A000C9h) und
+DPo (FA0089h); die übrigen ROPs laufen jetzt über den allgemeinen Weg von
+BitBlt (`blt_i`), mit Musterpinsel über `patfill` mit der ROP3. Die
+Rahmen erscheinen gepunktet wie unter Windows (das zweite Muster
+PowerPoints ist kein reines Schachbrett – drei Punkte je acht sind echt).
+
+Prüfung: W16TEST `t_pat` (Schachbrett-DIB, GetObject, DPa/DPo,
+SetBrushOrg, Bildschirm-DC, einfarbige Bitmap, Schraffur) – QEMU und
+86Box n386 (386DX/40, 4 MB, Direktzeichnen) je 134 OK, 0 Fehler (mit
+PostScript-Stand in QEMU 146 OK);
+PowerPoint 4 in QEMU (gepunktete Rahmen). Hinweis für 86Box-Läufe von
+W16TEST: der Dialog „Anwendungsfehler“ von t_fault (`W16TEST /F`,
+gewollt) will ein Enter, sonst wartet der Test.
 
 ## InvalidateRect und Kindfenster wie Windows (09.12.2026, 6.6)
 

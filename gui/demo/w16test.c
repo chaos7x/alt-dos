@@ -572,6 +572,93 @@ static void rbi_set(WORD w, WORD h, WORD bpp, DWORD comp, DWORD sz)
     rbi.c[1].rgbRed = 255;                      /* 1 rot, 2 blau, 0 schwarz */
     rbi.c[2].rgbBlue = 255;
 }
+/* Musterpinsel: DIB-Muster (1 Bit, Schachbrett rot/blau), Ursprung,
+   einfarbige Bitmap (Text-/Hintergrundfarbe), Schraffur */
+static void t_pat(void)
+{
+    static struct { BITMAPINFOHEADER h; RGBQUAD c[2]; DWORD b[8]; } pi;
+    static WORD mono[8] = { 0xF0, 0xF0, 0xF0, 0xF0, 0xF0, 0xF0, 0xF0, 0xF0 };
+    HDC m = CreateCompatibleDC(0);
+    HBITMAP hb = CreateCompatibleBitmap(GetDC(0), 16, 16), ob, mb;
+    HGLOBAL g;
+    HBRUSH br, k;
+    LOGBRUSH lb;
+    DWORD o;
+    int y, ok;
+    ob = SelectObject(m, hb);
+    pi.h.biSize = sizeof(BITMAPINFOHEADER);
+    pi.h.biWidth = 8; pi.h.biHeight = 8; pi.h.biPlanes = 1; pi.h.biBitCount = 1;
+    pi.c[0].rgbRed = 255; pi.c[1].rgbBlue = 255;
+    for (y = 0; y < 8; y++)
+        pi.b[y] = y & 1 ? 0x55 : 0xAA;  /* oberste Zeile (y 7): 55h      */
+    g = GlobalAlloc(GMEM_MOVEABLE, sizeof pi);
+    hmemcpy(GlobalLock(g), &pi, sizeof pi);
+    GlobalUnlock(g);
+    br = CreateDIBPatternBrush(g, DIB_RGB_COLORS);
+    k = SelectObject(m, br);
+    PatBlt(m, 0, 0, 16, 16, PATCOPY);
+    ok = GetPixel(m, 0, 0) == RGB(255, 0, 0) && GetPixel(m, 1, 0) == RGB(0, 0, 255) &&
+         GetPixel(m, 0, 1) == RGB(0, 0, 255) && GetPixel(m, 9, 0) == RGB(0, 0, 255);
+    res(ok, "CreateDIBPatternBrush: Schachbrett");
+    GetObject(br, sizeof lb, &lb);
+    res(lb.lbStyle == BS_DIBPATTERN, "GetObject: BS_DIBPATTERN");
+    PatBlt(m, 0, 0, 16, 16, WHITENESS);     /* Weiss UND Muster = Muster */
+    PatBlt(m, 0, 0, 16, 16, 0x00A000C9L);
+    ok = GetPixel(m, 0, 0) == RGB(255, 0, 0) && GetPixel(m, 1, 0) == RGB(0, 0, 255);
+    PatBlt(m, 0, 0, 16, 16, BLACKNESS);     /* Schwarz ODER Muster        */
+    PatBlt(m, 0, 0, 16, 16, 0x00FA0089L);
+    res(ok && GetPixel(m, 2, 0) == RGB(255, 0, 0) && GetPixel(m, 2, 1) == RGB(0, 0, 255),
+        "PatBlt DPa/DPo mit Musterpinsel");
+    o = SetBrushOrg(m, 1, 0);
+    UnrealizeObject(br);
+    PatBlt(m, 0, 0, 16, 16, PATCOPY);
+    res(o == 0 && GetPixel(m, 0, 0) == RGB(0, 0, 255) && GetPixel(m, 1, 0) == RGB(255, 0, 0),
+        "SetBrushOrg verschiebt das Muster");
+    SetBrushOrg(m, 0, 0);
+    SelectObject(m, k);
+    {                                   /* auf dem Bildschirm (Ebenen)   */
+        HDC sd = GetDC(0);
+        k = SelectObject(sd, br);
+        PatBlt(sd, 200, 200, 21, 5, PATCOPY);
+        ok = GetPixel(sd, 200, 200) == RGB(255, 0, 0) && GetPixel(sd, 201, 200) == RGB(0, 0, 255) &&
+             GetPixel(sd, 219, 201) == RGB(255, 0, 0);
+        PatBlt(sd, 200, 200, 21, 5, WHITENESS);
+        PatBlt(sd, 200, 200, 21, 5, 0x00A000C9L);
+        ok = ok && GetPixel(sd, 203, 202) == RGB(0, 0, 255) && GetPixel(sd, 220, 204) == RGB(255, 0, 0);
+        SelectObject(sd, k);
+        ReleaseDC(0, sd);
+        res(ok, "Musterpinsel auf dem Bildschirm");
+    }
+    DeleteObject(br);
+    GlobalFree(g);
+    /* einfarbige Bitmap, je Zeile F0h: 1 = Hintergrund-, 0 = Textfarbe */
+    mb = CreateBitmap(16, 8, 1, 1, mono);
+    br = CreatePatternBrush(mb);
+    SetTextColor(m, RGB(0, 128, 0));
+    SetBkColor(m, RGB(255, 255, 0));
+    k = SelectObject(m, br);
+    PatBlt(m, 0, 0, 16, 16, PATCOPY);
+    ok = GetPixel(m, 0, 3) == RGB(255, 255, 0) && GetPixel(m, 4, 3) == RGB(0, 128, 0) &&
+         GetPixel(m, 8, 3) == RGB(255, 255, 0);
+    SelectObject(m, k);
+    DeleteObject(br);
+    DeleteObject(mb);
+    res(ok, "CreatePatternBrush (einfarbig): Text-/Hintergrundfarbe");
+    /* Schraffur waagerecht: Linie in Zeile 3, sonst Hintergrund */
+    br = CreateHatchBrush(HS_HORIZONTAL, RGB(255, 0, 0));
+    k = SelectObject(m, br);
+    PatBlt(m, 0, 0, 16, 16, PATCOPY);
+    GetObject(br, sizeof lb, &lb);
+    ok = GetPixel(m, 5, 3) == RGB(255, 0, 0) && GetPixel(m, 5, 11) == RGB(255, 0, 0) &&
+         GetPixel(m, 5, 4) == RGB(255, 255, 0) && lb.lbStyle == BS_HATCHED &&
+         lb.lbHatch == HS_HORIZONTAL;
+    res(ok, "CreateHatchBrush: Linien und Hintergrund");
+    SelectObject(m, k);
+    DeleteObject(br);
+    SelectObject(m, ob);
+    DeleteObject(hb);
+    DeleteDC(m);
+}
 static void t_rle(void)
 {
     HDC m = CreateCompatibleDC(0);
@@ -1188,6 +1275,7 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     t_sock();
     t_stack();
     t_dib();
+    t_pat();
     t_rle();
     t_exec();
     t_fault();

@@ -1974,6 +1974,7 @@ struct dcs {
     BYTE  bkmode, rop2;
     short cx, cy;                       /* MoveTo                        */
     WORD  talign;
+    short bx, by;                       /* SetBrushOrg                   */
     struct dcs FAR *saved;
 };
 static struct dcs __far dcv[NDC];      /* fern: DGROUP ist voll */
@@ -2499,6 +2500,154 @@ static void bfill(struct dcs FAR *d, short x0, short y0, short x1, short y1, DWO
     }
 }
 
+/* Musterpinsel (8x8): CreatePatternBrush, CreateDIBPatternBrush und
+   Schraffuren. Die Punkte liegen je Pinsel in einem fernen Segment
+   (NPB Plaetze zu 64 COLORREF, angelegt beim ersten Bedarf), der Platz
+   + 1 steht in gobj.width; gobj.color bleibt die Mischfarbe fuer Wege,
+   die (noch) einfarbig fuellen. Art je Platz (pbk): 1 Farbe, 2 einfarbige
+   Bitmap (0 = Text-, 1 = Hintergrundfarbe des DC, wie Windows), 3..8
+   Schraffur HS_* (0 = Pinselfarbe, 1 = Hintergrund, bei TRANSPARENT
+   bleibt er stehen). Das Muster haengt am Ursprung des DC plus
+   SetBrushOrg - aneinanderstossende Flaechen passen (PowerPoint 4:
+   gepunktete Platzhalterrahmen, gerasterte Folienfarben) */
+#define NPB 48
+static WORD __far pb_sel;
+static BYTE __far pbk[NPB];
+#define PB(s)   ((DWORD FAR *)MKFP(pb_sel, (WORD)(s) * 256))
+static PIX __far pbc[64];               /* Punkte im Zielformat          */
+static BYTE __far pbv[4][8];            /* je Ebene und Zeile            */
+static BYTE __far pbm[8];               /* Maske je Zeile                */
+static BYTE __far pba[8];
+static BYTE pb_new(BYTE kind, const DWORD FAR *px)
+{
+    BYTE s;
+    if (!pb_sel && !(pb_sel = seg_new(NPB * 256)))
+        return 0;
+    for (s = 0; s < NPB; s++)
+        if (!pbk[s]) {
+            pbk[s] = kind;
+            fmemcpy(PB(s), px, 256);
+            return (BYTE)(s + 1);
+        }
+    return 0;
+}
+static BYTE mint[8], nmint;             /* s. ropb                       */
+static DWORD ropb(BYTE r3, DWORD P, DWORD S, DWORD D);
+static BOOL blt_i(HDC hd, short x, short y, short w, short h,
+                  HDC hs, short sx, short sy, short sw, short sh, DWORD rop);
+/* r3: Rasteroperation ohne Quelle (F0h = PATCOPY, A0h DPa, FAh DPo ...) */
+static void patfill(struct dcs FAR *d, short x0, short y0, short x1, short y1,
+                    struct gobj *br, BYTE r3)
+{
+    BYTE s = (BYTE)(br->width - 1), k = pbk[s], p, py, v, m, m0, m1;
+    DWORD FAR *src = PB(s);
+    short i, j, y, ox, oy, x;
+    WORD b, b0, b1;
+    RECT r;
+    tgt(d);
+    ox = d->ox + d->bx; oy = d->oy + d->by;
+    if (r3 != 0xF0)
+        for (nmint = 0, i = 0; i < 8; i++)
+            if (r3 & (1 << i))
+                mint[nmint++] = (BYTE)i;
+    for (j = 0; j < 8; j++) {
+        pbm[j] = 0;
+        for (i = 0; i < 8; i++) {
+            DWORD c = src[j * 8 + i];
+            PIX q;
+            if (k >= 2) {
+                if (c && k >= 3 && d->bkmode == 1)
+                    continue;           /* Schraffur durchsichtig        */
+                c = c ? d->bcol : k == 2 ? d->tcol : br->color;
+            }
+            q = rp(c);
+            if (tnp == 4 && q > 15)
+                q = i16[(BYTE)q];
+            pbc[j * 8 + i] = q;
+            pbm[j] |= (BYTE)(0x80 >> i);
+        }
+    }
+    if (tnp <= 4)                       /* Ebenen: Byte je Zeile, am     */
+        for (p = 0; p < tnp; p++)       /* Bildschirm-x ausgerichtet     */
+            for (j = 0; j < 8; j++) {
+                v = m = 0;
+                for (i = 0; i < 8; i++) {
+                    BYTE c = (BYTE)((i - ox) & 7), on;
+                    if (!(pbm[j] & (0x80 >> c)))
+                        continue;
+                    m |= (BYTE)(0x80 >> i);
+                    on = tnp == 1 ? pmono(pbc[j * 8 + c]) : (BYTE)((pbc[j * 8 + c] >> p) & 1);
+                    if (on)
+                        v |= (BYTE)(0x80 >> i);
+                }
+                pbv[p][j] = v;
+                pba[j] = m;
+            }
+    if (tnp <= 4)
+        fmemcpy(pbm, pba, 8);           /* Maske jetzt ausgerichtet      */
+    for (i = 0; i < d->c.n; i++) {
+        r.left = x0; r.top = y0; r.right = x1; r.bottom = y1;
+        rect_and(&r, &d->c.r[i]);
+        if (r.left < 0) r.left = 0;
+        if (r.top < 0) r.top = 0;
+        if (r.right > tw) r.right = tw;
+        if (r.bottom > th) r.bottom = th;
+        if (r.left >= r.right || r.top >= r.bottom)
+            continue;
+        if (tnp >= 8) {
+            for (y = r.top; y < r.bottom; y++) {
+                BYTE FAR *q = row8(y);
+                const PIX FAR *pr = pbc + (((y - oy) & 7) << 3);
+                BYTE pm = pbm[(y - oy) & 7];
+                for (x = r.left; x < r.right; x++) {
+                    BYTE c = (BYTE)((x - ox) & 7);
+                    if (!(pm & (0x80 >> c)))
+                        continue;
+                    if (tnp == 8)
+                        q[x] = r3 == 0xF0 ? (BYTE)pr[c] : (BYTE)ropb(r3, pr[c], 0, q[x]);
+                    else if (tnp == 16)
+                        ((WORD FAR *)q)[x] = r3 == 0xF0 ? (WORD)pr[c] :
+                            (WORD)ropb(r3, pr[c], 0, ((WORD FAR *)q)[x]);
+                    else
+                        ((DWORD FAR *)q)[x] = r3 == 0xF0 ? (DWORD)pr[c] :
+                            ropb(r3, pr[c], 0, ((DWORD FAR *)q)[x]) & 0xFFFFFFUL;
+                }
+            }
+        } else {
+            b0 = r.left >> 3; b1 = (r.right - 1) >> 3;
+            m0 = (BYTE)(0xFF >> (r.left & 7));
+            m1 = (BYTE)(0xFF << (7 - ((r.right - 1) & 7)));
+            DB(r.left, r.top, r.right, r.bottom);
+            for (p = 0; p < tnp; p++) {
+                PL(p);
+                for (y = r.top; y < r.bottom; y++) {
+                    BYTE FAR *q = TBR(p, y);
+                    py = (BYTE)((y - oy) & 7);
+                    v = pbv[p][py];
+                    for (b = b0; b <= b1; b++) {
+                        m = pbm[py];
+                        if (b == b0) m &= m0;
+                        if (b == b1) m &= m1;
+                        if (r3 == 0xF0)
+                            q[b] = (BYTE)((q[b] & ~m) | (v & m));
+                        else
+                            q[b] = (BYTE)((q[b] & ~m) | ((BYTE)ropb(r3, v, 0, q[b]) & m));
+                    }
+                }
+            }
+        }
+        gdi_dirty(r.left, r.top, r.right, r.bottom);
+    }
+}
+/* Pinsel fuellen: Muster oder Farbe */
+static void gfill(struct dcs FAR *d, short x0, short y0, short x1, short y1, struct gobj *br)
+{
+    if (br->width && pbk[br->width - 1])
+        patfill(d, x0, y0, x1, y1, br, 0xF0);
+    else
+        bfill(d, x0, y0, x1, y1, br->color);
+}
+
 /* Rechteck (Bildschirm) mit Clipping fuellen */
 static void cfill(struct dcs FAR *d, short x0, short y0, short x1, short y1, PIX c, BYTE rop)
 {
@@ -2616,6 +2765,8 @@ BOOL API DeleteObject(HGDIOBJ o)
     }
     if (g->type == OB_RGN)
         rgu[(WORD)g->color] = 0;
+    if (g->type == OB_BRUSH && g->width)
+        pbk[g->width - 1] = 0;
     g->type = 0;
     return 1;
 }
@@ -2630,14 +2781,30 @@ HPEN API CreatePenIndirect(void FAR *lp)
     return onew(OB_PEN, (BYTE)w[0], (BYTE)w[1], *(DWORD FAR *)(w + 3));
 }
 HBRUSH API CreateSolidBrush(DWORD color) { return onew(OB_BRUSH, 0, 0, color); }
-HBRUSH API CreateHatchBrush(short st, DWORD color) { (void)st; return onew(OB_BRUSH, 0, 0, color); }
-/* Musterpinsel: noch ohne Muster, als Mittelgrau (Bildlaufspuren u. a.) */
+/* Schraffur HS_HORIZONTAL .. HS_DIAGCROSS (0..5) als 8x8-Muster */
+static DWORD __far pb_px[64];           /* Muster beim Anlegen           */
+HBRUSH API CreateHatchBrush(short st, DWORD color)
+{
+    BYTE x, y, on, s = 0;
+    if (st >= 0 && st <= 5) {
+        for (y = 0; y < 8; y++)
+            for (x = 0; x < 8; x++) {
+                on = st == 0 ? y == 3 : st == 1 ? x == 3 : st == 2 ? x == y
+                   : st == 3 ? x == 7 - y : st == 4 ? x == 3 || y == 3
+                   : x == y || x == 7 - y;
+                pb_px[y * 8 + x] = on ? 0 : 1;
+            }
+        s = pb_new((BYTE)(3 + st), pb_px);
+    }
+    return onew(OB_BRUSH, s ? 2 : 0, s, color);
+}
 /* Musterpinsel: gemalt wird die Mischfarbe des Musters (8x8) - unsere
    Rasterung (16 Farben) bzw. die volle Farbe zeigen sie; Programme wie
    PowerPoint 4 legen ihre Verlaeufe als gerasterte 8x8-Muster an. Bei
    einfarbigen Mustern mischt das Zeichnen Text- und Hintergrundfarbe
    des DC (wie Windows: 0 = Text, 1 = Hintergrund): Farbe = PB_MONO |
-   Einsen << 8 | Punkte */
+   Einsen << 8 | Punkte. Seit 09.12.2026 zeichnen die Fuellwege das
+   Muster selbst (patfill), die Mischfarbe bleibt fuer die uebrigen */
 static DWORD pb_avg(WORD r, WORD g, WORD b, WORD n)
 {
     if (!n)
@@ -2662,24 +2829,47 @@ HBRUSH API CreatePatternBrush(HBITMAP hb)
     if (!(dc = CreateCompatibleDC(0)))
         return onew(OB_BRUSH, 0, 0, 0xC0C0C0UL);
     o = SelectObject(dc, hb);
-    for (y = 0; y < h; y++)
-        for (x = 0; x < w; x++) {
-            c = GetPixel(dc, x, y);
+    for (y = 0; y < 8; y++)
+        for (x = 0; x < 8; x++) {
+            c = GetPixel(dc, x % w, y % h) & 0xFFFFFFUL;
+            if (b->np == 1)
+                c = c == 0xFFFFFFUL;    /* 1 = Hintergrundfarbe          */
+            pb_px[y * 8 + x] = c;
+            if (x >= w || y >= h)
+                continue;
             r += (BYTE)c; g += (BYTE)(c >> 8); bl += (BYTE)(c >> 16);
-            if ((c & 0xFFFFFFUL) == 0xFFFFFFUL)
+            if (b->np == 1 ? c != 0 : c == 0xFFFFFFUL)
                 one++;
             n++;
         }
     SelectObject(dc, o);
     DeleteDC(dc);
+    x = pb_new(b->np == 1 ? 2 : 1, pb_px);
     if (b->np == 1)
-        return onew(OB_BRUSH, 0, 0, PB_MONO | ((DWORD)one << 8) | n);
-    return onew(OB_BRUSH, 0, 0, pb_avg(r, g, bl, n));
+        return onew(OB_BRUSH, 3, (BYTE)x, PB_MONO | ((DWORD)one << 8) | n);
+    return onew(OB_BRUSH, 3, (BYTE)x, pb_avg(r, g, bl, n));
 }
-DWORD API SetBrushOrg(HDC dc, short x, short y) { (void)dc; (void)x; (void)y; return 0; }
+/* Ursprung der Muster (Geraetepunkte zum DC), alter Wert x | y << 16 */
+DWORD API SetBrushOrg(HDC dc, short x, short y)
+{
+    struct dcs FAR *d = dptr(dc);
+    DWORD o;
+    if (!d)
+        return 0;
+    o = (WORD)d->bx | ((DWORD)(WORD)d->by << 16);
+    d->bx = x; d->by = y;
+    return o;
+}
+HBRUSH API CreateDIBPatternBrush(WORD hg, WORD use);
 HBRUSH API CreateBrushIndirect(void FAR *lp)
 {
     WORD FAR *w = lp;
+    if (w[0] == 2)                      /* BS_HATCHED                    */
+        return CreateHatchBrush((short)w[3], *(DWORD FAR *)(w + 1));
+    if (w[0] == 3)                      /* BS_PATTERN: lbHatch = Bitmap  */
+        return CreatePatternBrush(w[3]);
+    if (w[0] == 5)                      /* BS_DIBPATTERN: Block, Art     */
+        return CreateDIBPatternBrush(w[3], w[1]);
     return onew(OB_BRUSH, (BYTE)w[0], 0, *(DWORD FAR *)(w + 1));
 }
 HFONT API CreateFontIndirect(void FAR *lf)
@@ -2723,6 +2913,8 @@ short API GetObject(HGDIOBJ o, short n, void FAR *buf)
     if (g->type == OB_BRUSH && n >= 8) {
         *(WORD FAR *)buf = g->style;
         *(DWORD FAR *)((char FAR *)buf + 2) = g->color;
+        if (g->style == 2 && g->width)  /* lbHatch = HS_*                */
+            ((WORD FAR *)buf)[3] = pbk[g->width - 1] - 3;
         return 8;
     }
     if (g->type == OB_PEN && n >= 10) {
@@ -3303,7 +3495,7 @@ BOOL API Polyline(HDC h, POINT FAR *p, short n)
 static short __far pfx[PMAX];           /* fern: DGROUP ist voll         */
 static short __far pfy[PMAX];
 static short __far pxs[PMAX];
-static void pfill(struct dcs FAR *d, short n, PIX c)
+static void pfill(struct dcs FAR *d, short n, PIX c, struct gobj *br)
 {
     short y0 = 32767, y1 = -32767, y, i, j, k, m;
     for (i = 0; i < n; i++) {
@@ -3325,7 +3517,10 @@ static void pfill(struct dcs FAR *d, short n, PIX c)
             }
         for (i = 0; i + 1 < m; i += 2)
             if (pxs[i] < pxs[i + 1])
-                cfill(d, pxs[i], y, pxs[i + 1], y + 1, c, 0);
+                if (br && br->width)
+                    gfill(d, pxs[i], y, pxs[i + 1], y + 1, br);
+                else
+                    cfill(d, pxs[i], y, pxs[i + 1], y + 1, c, 0);
     }
 }
 BOOL API Polygon(HDC h, POINT FAR *p, short n)
@@ -3343,7 +3538,7 @@ BOOL API Polygon(HDC h, POINT FAR *p, short n)
             pfx[i] = LX(d, p[i].x);
             pfy[i] = LY(d, p[i].y);
         }
-        pfill(d, n, rp(br->color));
+        pfill(d, n, rp(br->color), br);
     }
     for (i = 1; i < n; i++)
         cline(d, LX(d, p[i - 1].x), LY(d, p[i - 1].y), LX(d, p[i].x), LY(d, p[i].y));
@@ -3371,9 +3566,9 @@ BOOL API Rectangle(HDC h, short l, short t, short r, short b)
     if (t > b) { short x = t; t = b; b = x; }
     if (br && br->style != 1) {         /* BS_NULL/BS_HOLLOW            */
         if (pn && pn->style != 5)
-            bfill(d, l + 1, t + 1, r - 1, b - 1, br->color);
+            gfill(d, l + 1, t + 1, r - 1, b - 1, br);
         else                            /* wie Windows: ohne Stift nur  */
-            bfill(d, l, t, r - 1, b - 1, br->color);   /* rechts/unten 1 kleiner */
+            gfill(d, l, t, r - 1, b - 1, br);   /* rechts/unten 1 kleiner */
     }
     if (pn && pn->style != 5) {
         PIX c = rp(pn->color);
@@ -3424,8 +3619,9 @@ BOOL API Ellipse(HDC h, short l, short t, short r, short b)
         x1 = yy && a2 - 1 > x ? a2 - 1 : x;
         a2 = x;
         if (br && br->style != 1) {
-            cfill(d, (short)(cx2 / 2 - x), (short)(cy2 / 2 - y), (short)(cx2 / 2 + x), (short)(cy2 / 2 - y + 1), rp(br->color), 0);
-            cfill(d, (short)(cx2 / 2 - x), (short)(cy2 / 2 + y), (short)(cx2 / 2 + x), (short)(cy2 / 2 + y + 1), rp(br->color), 0);
+            gfill(d, (short)(cx2 / 2 - x), (short)(cy2 / 2 - y), (short)(cx2 / 2 + x), (short)(cy2 / 2 - y + 1), br);
+            if (y)
+                gfill(d, (short)(cx2 / 2 - x), (short)(cy2 / 2 + y), (short)(cx2 / 2 + x), (short)(cy2 / 2 + y + 1), br);
         }
         if (pn && pn->style != 5) {
             PIX c = rp(pn->color);
@@ -3464,7 +3660,7 @@ BOOL API PatBlt(HDC h, short x, short y, short w, short hh, DWORD rop)
         short x0 = LX(d, x), y0 = LY(d, y), x1 = LX(d, x + w), y1 = LY(d, y + hh), t;
         if (x1 < x0) { t = x0; x0 = x1; x1 = t; }
         if (y1 < y0) { t = y0; y0 = y1; y1 = t; }
-        bfill(d, x0, y0, x1, y1, br->color);
+        gfill(d, x0, y0, x1, y1, br);
         return 1;
     } else if (rop == 0x00F00021UL)
         c = PWHITE;
@@ -3474,11 +3670,11 @@ BOOL API PatBlt(HDC h, short x, short y, short w, short hh, DWORD rop)
         c = PWHITE;
     else if (rop == 0x00550009UL)       /* DSTINVERT                    */
         ro = 2;
-    else if (rop == 0x005A0049UL) {     /* PATINVERT                    */
+    else if (rop == 0x005A0049UL && !(br && br->width)) {   /* PATINVERT */
         c = br ? rp(br->color) : PWHITE;
         ro = 1;
-    } else
-        c = br ? rp(br->color) : PWHITE;
+    } else                              /* sonst allgemein (DPa, DPo ...) */
+        return blt_i(h, x, y, w, hh, 0, 0, 0, 0, 0, rop);
     /* wie Windows: negative Ausdehnung zaehlt vom anderen Rand */
     {
         short x0 = LX(d, x), y0 = LY(d, y), x1 = LX(d, x + w), y1 = LY(d, y + hh), t;
@@ -3714,16 +3910,14 @@ void dc_fillrect(HDC h, const RECT FAR *r, HBRUSH b)
 {
     struct dcs FAR *d = dptr(h);
     struct gobj *g;
-    DWORD c;
     if (!d) return;
-    if (b > 0 && b <= 31)               /* COLOR_xxx + 1                */
-        c = GetSysColor_c(b - 1);
-    else {
-        g = optr(b);
-        if (!g) return;
-        c = g->color;
+    if (b > 0 && b <= 31) {             /* COLOR_xxx + 1                */
+        bfill(d, LX(d, r->left), LY(d, r->top), LX(d, r->right), LY(d, r->bottom),
+              GetSysColor_c(b - 1));
+        return;
     }
-    bfill(d, LX(d, r->left), LY(d, r->top), LX(d, r->right), LY(d, r->bottom), c);
+    if ((g = optr(b)) != 0)
+        gfill(d, LX(d, r->left), LY(d, r->top), LX(d, r->right), LY(d, r->bottom), g);
 }
 void dc_invert(HDC h, const RECT FAR *r)
 {
@@ -4452,6 +4646,7 @@ static WORD fsp;
 static short fsw, fsh;
 static BYTE fsnp, fsscr;
 static BYTE mint[8], nmint;             /* gesetzte Minterme der Operation */
+#define BR_PAT(br) ((br) && (br)->style != 1 && (br)->width && pbk[(br)->width - 1])
 
 static BYTE FAR *srow8(short y)          /* Quellzeile (8/16 Bit)  */
 {
@@ -4714,7 +4909,14 @@ static BOOL blt_i(HDC hd, short x, short y, short w, short h,
     if (rop == 0x00F00021UL) {          /* PATCOPY: Pinsel (gerastert)  */
         br = optr(d->brush);
         if (br && br->style != 1) {
-            bfill(d, X, Y, X + W, Y + H, br->color);
+            gfill(d, X, Y, X + W, Y + H, br);
+            return 1;
+        }
+    }
+    if (!useS) {                        /* Musterpinsel mit dem Ziel     */
+        br = optr(d->brush);
+        if (BR_PAT(br)) {
+            patfill(d, X, Y, X + W, Y + H, br, r3);
             return 1;
         }
     }
@@ -5715,8 +5917,10 @@ BOOL API ScaleViewportExtEx(HDC h, short xn, short xd, short yn, short yd, SIZE 
 }
 BOOL API GetBrushOrgEx(HDC h, POINT FAR *o)
 {
-    o->x = o->y = 0;                    /* SetBrushOrg wirkt noch nicht */
-    return dptr(h) != 0;
+    struct dcs FAR *d = dptr(h);
+    o->x = d ? d->bx : 0;
+    o->y = d ? d->by : 0;
+    return d != 0;
 }
 /* ABC-Breiten (TrueType): A = C = 0, B = Vorschub - die Rasterung kennt
    keine Ueberhaenge; Struktur je Zeichen 3 short */
@@ -6714,7 +6918,9 @@ short API SetDIBits(HDC hd, HBITMAP b, WORD start, WORD n, const void FAR *bits,
     return n;
 }
 /* DIB-Musterpinsel: gepackte DIB im globalen Block hg; use 0 = Farbtabelle
-   RGB, 1 = Woerter (Eintraege der Palette des DC). Mischfarbe wie oben */
+   RGB, 1 = Woerter (Eintraege der Palette des DC). Muster = die oberen
+   8x8 Punkte (DIB-Zeilen von unten), kleinere wiederholt; Mischfarbe
+   wie oben */
 HBRUSH API CreateDIBPatternBrush(WORD hg, WORD use)
 {
     const BYTE FAR *bi = MKFP(hg, 0), FAR *bits, FAR *e;
@@ -6732,28 +6938,35 @@ HBRUSH API CreateDIBPatternBrush(WORD hg, WORD use)
         ncol = *(const WORD FAR *)(bi + 32);
     bits = bi + hs + ncol * (use ? 2 : core ? 3 : 4);
     lp = (WORD)((((DWORD)w * bpp + 31) >> 5) << 2);
-    for (y = 0; y < h && y < 8; y++)
-        for (x = 0; x < w && x < 8; x++) {
-            const BYTE FAR *q = bits + (DWORD)y * lp;
+    if (!w || !h || (bpp != 24 && bpp > 8))
+        return onew(OB_BRUSH, 0, 0, 0xC0C0C0UL);
+    for (y = 0; y < 8; y++)
+        for (x = 0; x < 8; x++) {
+            WORD sx = x % w, sy = h - 1 - y % h;
+            const BYTE FAR *q = bits + (DWORD)sy * lp;
+            DWORD c;
             if (bpp == 24) {
-                e = q + x * 3;
-                b += e[0]; g += e[1]; r += e[2];
-            } else if (bpp <= 8) {
-                k = bpp == 8 ? q[x] : bpp == 4 ? (q[x >> 1] >> ((x & 1) ? 0 : 4)) & 15
-                  : bpp == 1 ? (q[x >> 3] >> (7 - (x & 7))) & 1 : 0;
+                e = q + sx * 3;
+                c = e[2] | ((DWORD)e[1] << 8) | ((DWORD)e[0] << 16);
+            } else {
+                k = bpp == 8 ? q[sx] : bpp == 4 ? (q[sx >> 1] >> ((sx & 1) ? 0 : 4)) & 15
+                  : bpp == 1 ? (q[sx >> 3] >> (7 - (sx & 7))) & 1 : 0;
                 if (use) {
-                    long c = dc_palrgb(pal_cur, ((const WORD FAR *)(bi + hs))[k]);
-                    if (c < 0) c = 0;
-                    r += (BYTE)c; g += (BYTE)(c >> 8); b += (BYTE)(c >> 16);
+                    long l = dc_palrgb(pal_cur, ((const WORD FAR *)(bi + hs))[k]);
+                    c = l < 0 ? 0 : (DWORD)l;
                 } else {
                     e = bi + hs + k * (core ? 3 : 4);
-                    b += e[0]; g += e[1]; r += e[2];
+                    c = e[2] | ((DWORD)e[1] << 8) | ((DWORD)e[0] << 16);
                 }
-            } else
+            }
+            pb_px[y * 8 + x] = c & 0xFFFFFFUL;
+            if (x >= w || y >= h)
                 continue;
+            r += (BYTE)c; g += (BYTE)(c >> 8); b += (BYTE)(c >> 16);
             n++;
         }
-    return onew(OB_BRUSH, 0, 0, pb_avg(r, g, b, n));
+    k = pb_new(1, pb_px);
+    return onew(OB_BRUSH, 5, (BYTE)k, pb_avg(r, g, b, n));
 }
 
 /* WindowFromDC: Fenster eines DC (0 = Speicher-DC/Bildschirm) */

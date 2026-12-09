@@ -643,6 +643,9 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
 - Gerasterte Pinsel im 16-Farben-Betrieb wie der VGA-Treiber von Windows
   3.1: Pinselfarben außerhalb der 16 Grundfarben werden aus zwei Grundfarben
   im 4x4-Raster gemischt (Farbverläufe in Setup-Programmen ohne Streifen)
+- Win16-Musterpinsel (CreatePatternBrush, CreateDIBPatternBrush,
+  Schraffuren) mit echtem 8×8-Muster und SetBrushOrg; PatBlt mit allen
+  Rasteroperationen (PowerPoints gepunktete Platzhalterrahmen)
 - Freie Schriften (`fonts/`, Setup-Diskette 4, `\DOS\FONTS`): AT Sans, AT
   Serif, AT Mono je in vier Schnitten – Teilmenge der Liberation Fonts 2.1.5
   (SIL OFL 1.1, wegen des reservierten Namens umbenannt, `tools/mkfonts.py`),
