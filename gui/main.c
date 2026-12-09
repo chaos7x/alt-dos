@@ -205,6 +205,18 @@ int path_find(LPCSTR name, LPSTR out, WORD n)
         fstrncpy(out, sp_full, n);
     return ok;
 }
+/* Signal (Weiche sig_tramp aus fapi.h in diesem Codesegment - der Kernel
+   merkt sich CS/DS des Aufrufs von DosSetSigHandler): nur vormerken, die
+   Hauptschleife fragt die Programme */
+static volatile BYTE sd_req;
+static void gui_sig(unsigned s)
+{
+    if (s == SIG_SHUTDOWN && !sd_req)
+        sd_req = 1;
+}
+static const char __far k_tmquit[] = "TASKMGR.EXE /Q";
+WORD API WinExec(LPCSTR cmd, WORD show);
+
 void gui_main(void)
 {
     char *p, *q;
@@ -219,7 +231,9 @@ void gui_main(void)
     }
     if (w16_init())
         return;
-    fapi_call(FAPI_SETSIGHANDLER, 0, SIG_IGNORE | SIG_BREAK, 0);  /* Strg+C = Taste */
+    /* Strg+C = Taste (Signal verworfen); SHUTDOWN/Strg+Alt+Entf ueber den
+       Kernel: Programme fragen (unten in der Schleife) */
+    DosSetSigHandler(gui_sig, SIG_BREAK | SIG_SHUTDOWN);
     {
         static char tv[4];
         if (!FAPI_FAILED(DosGetEnv("GUITRACE", tv, sizeof(tv))) && (tv[0] == '1' || tv[0] == '2'))
@@ -334,6 +348,13 @@ void gui_main(void)
         DosExit(2);
     }
     for (;;) {
+        if (sd_req == 1) {                      /* Kernel faehrt herunter: */
+            sd_req = 2;                         /* warten, bis alle Pro-   */
+            DosShutdownHold();                  /* gramme gefragt sind     */
+            glog("SIG_SHUTDOWN");
+            if (WinExec(k_tmquit, 1) < 32)
+                break;
+        }
         srv_poll();
         user_input();
         user_paint_pending();
@@ -363,5 +384,7 @@ void gui_main(void)
     reg_done();
     gdi_done();
     glog("Ende");
+    if (ew_down && sd_req != 2)                 /* Dialog Strg+Alt+Entf  */
+        DosShutdown(ew_down - 1);               /* kehrt nicht zurueck   */
     DosExit(ewx_sel ? ewx_run() : 0);
 }

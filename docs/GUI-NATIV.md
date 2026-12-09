@@ -464,6 +464,45 @@ Drücken holt ihn nach vorn, alle drei Karten vollständig (vor der
 Fristkorrektur blieb „Leistung“ halb gezeichnet bzw. grau); die GUI
 selbst braucht im Leerlauf mit offenem Task-Manager rund 27 % CPU.
 
+## Strg+Alt+Entf in der Oberfläche (6.6, 09.12.2026)
+
+Wunsch des Nutzers nach dem Task-Manager; Vorbild Windows NT (Dialog)
+und Linux (Kernel gibt die Taste an die Oberfläche, systemd startet bei
+mehrfachem Drücken sofort neu, SysRq als Notausgang).
+
+- Der Kernel reicht die Taste als `KEY_CTRLALTDEL` (02FFh) an GUI.EXE im
+  Vordergrund (`vio_gui_key`, derselbe Weg wie `KEY_TASKMGR`). Die GUI
+  startet `TASKMGR.EXE /C`: Fenster „AT-DOS-Sicherheit“ mit
+  Task-Manager, Neu starten, Herunterfahren, Abbrechen (Alt+T/N/H, Esc).
+- Neu starten/Herunterfahren rufen `ExitWindows` mit `EW_REBOOTSYSTEM`
+  (43h, wie Windows 3.1) bzw. `EW_ATDOS_POWEROFF` (44h): alle oberen
+  Fenster bekommen WM_QUERYENDSESSION (Notizen und Word fragen
+  „Speichern?“); lehnt eines ab, bleibt alles, wie es ist (Meldung).
+  Sonst endet die GUI und ruft danach `DosShutdown` (`ew_down`).
+- Notausgang im Kernel: liest die GUI die Taste 3 s nicht (Win16-
+  Programm in einer Schleife) oder kommt sie binnen 3 s zweimal, setzt
+  der Kernel `reboot_count` – geordneter Neustart wie in Textsitzungen.
+- SIG_SHUTDOWN (SHUTDOWN aus einer Textsitzung, Notausgang): GUI.EXE hat
+  jetzt einen Signal-Handler (`gui_sig` in main.c; dafür merkt sich der
+  Kernel CS/DS des Aufrufs von DosSetSigHandler, docs/KERNEL.md). Die
+  Hauptschleife ruft DosShutdownHold und startet `TASKMGR.EXE /Q`: der
+  fragt alle Programme; lehnt eines ab, fragt er „Erneut fragen (Ja) oder
+  ohne Speichern beenden (Nein)?“ – der Kernel fährt ja schon herunter
+  (`EW_ATDOS_FORCE` 45h: ohne Rückfrage). Startet TASKMGR nicht, endet die
+  GUI sofort.
+- MessageBox der GUI hat jetzt Kürzel wie Windows (&Ja, &Nein,
+  &Wiederholen, &Ignorieren).
+
+Geprüft in QEMU: Dialog, Esc; Neu starten mit ungespeichertem Text in
+Notizen: „Speichern?“, Abbrechen -> „Ein Programm hat das Beenden
+abgelehnt“, alles läuft weiter; ohne Ablehnung Neustart; `SHUTDOWN` aus
+einer anderen Sitzung: Notizen fragt, Abbrechen -> Rückfrage, Ja fragt
+erneut, Nein fährt herunter; zweimal Strg+Alt+Entf: Neustart, Platte
+sauber (FAT-Bit gesetzt, nach hartem Abbruch nicht). 86Box asus386:
+Dialog, Esc, Task-Manager danach, Neu starten -> Neustart, Oberfläche
+kommt wieder (im Textbild während des Herunterfahrens war der
+Zeichensatz zerstört – wird untersucht).
+
 ## Systemsteuerung (CONTROL.EXE, 6.6, 03.12.2026)
 
 Wunsch des Nutzers: eine eigene Systemsteuerung (die von Windows 3.1 darf

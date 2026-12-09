@@ -815,28 +815,154 @@ static HMENU make_menu(void)
     return bar;
 }
 
+static HWND find_cls(const char *c)
+{
+    HWND w;
+    char cn[16];
+    for (w = GuiGetWindow(GuiGetWindow(GuiGetDesktopWindow(), GW_CHILD), GW_HWNDFIRST);
+         w; w = GuiGetWindow(w, GW_HWNDNEXT))
+        if (GuiGetClassName(w, cn, sizeof(cn)) && same(cn, c))
+            return w;
+    return 0;
+}
+
+/* ---- Strg+Alt+Entf (TASKMGR /C): wie die Sicherheitsabfrage von NT ---- */
+#define ID_CTM      301
+#define ID_CBOOT    302
+#define ID_COFF     303
+#define ID_CCANCEL  304
+static HWND hsec;
+
+/* alle fragen (Word: speichern?), dann Neustart/Ausschalten; lehnt ein
+   Programm ab, bleibt alles, wie es ist */
+static void sec_cmd(WORD id)
+{
+    if (id == ID_CTM) {
+        GuiDestroyWindow(hsec);
+        GuiWinExec("TASKMGR.EXE", SW_SHOWNORMAL);
+        return;
+    }
+    if (id == ID_CBOOT || id == ID_COFF) {
+        GuiShowWindow(hsec, SW_HIDE);
+        if (GuiExitWindowsRc(id == ID_CBOOT ? EW_REBOOTSYSTEM : EW_ATDOS_POWEROFF))
+            return;                     /* GUI endet, Kernel faehrt herunter */
+        GuiMessageBox(0, "Ein Programm hat das Beenden abgelehnt.", "AT-DOS",
+                      MB_OK | MB_ICONINFORMATION);
+    }
+    GuiDestroyWindow(hsec);
+}
+
+static long secproc(HWND h, WORD m, WORD wp, DWORD lp)
+{
+    PAINTSTRUCT ps;
+    HDC dc;
+    RECT r;
+    switch (m) {
+    case WM_COMMAND:
+        sec_cmd(wp);
+        return 0;
+    case WM_SYSCHAR:
+        wp |= 0x20;
+        if (wp == 't') sec_cmd(ID_CTM);
+        else if (wp == 'n') sec_cmd(ID_CBOOT);
+        else if (wp == 'h') sec_cmd(ID_COFF);
+        else break;
+        return 0;
+    case WM_KEYDOWN:
+        if (wp == VK_ESCAPE) {
+            sec_cmd(ID_CCANCEL);
+            return 0;
+        }
+        break;
+    case WM_PAINT:
+        dc = GuiBeginPaint(h, &ps);
+        GuiGetClientRect(h, &r);
+        r.top = 16; r.bottom = 56;
+        GuiSetBkMode(dc, TRANSPARENT);
+        GuiDrawTextB(dc, "Strg+Alt+Entf: Was m\xF6" "chten Sie tun?\n"
+                     "(Nochmals Strg+Alt+Entf: sofort neu starten)", -1, &r,
+                     DT_CENTER | DT_NOPREFIX);
+        GuiEndPaint(h, &ps);
+        return 0;
+    case WM_DESTROY:
+        GuiPostQuitMessage(0);
+        return 0;
+    }
+    return GuiDefWindowProc(h, m, wp, lp);
+}
+
+static void sec_main(void)
+{
+    static const char *bt[4] = { "&Task-Manager", "&Neu starten", "&Herunterfahren", "Abbrechen" };
+    short i, w = 4 * 124 + 3 * 8 + 34, x = (GuiGetSystemMetrics(SM_CXSCREEN) - w) / 2;
+    HWND b = 0;
+    GuiRegisterClass("TmSec", secproc, 0, GuiGetStockObject(LTGRAY_BRUSH), 0, 0);
+    hsec = GuiCreateWindow(WS_EX_TOPMOST, "TmSec", "AT-DOS-Sicherheit",
+                           WS_POPUP | WS_CAPTION | WS_DLGFRAME,
+                           x, (GuiGetSystemMetrics(SM_CYSCREEN) - 140) / 2, w, 140, 0, 0, 0);
+    for (i = 0; i < 4; i++)
+        b = GuiCreateWindow(0, "BUTTON", bt[i], WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+                            14 + i * 132, 70, 124, 26, hsec, (HMENU)(ID_CTM + i), 0);
+    GuiShowWindow(hsec, SW_SHOWNORMAL);
+    GuiUpdateWindow(hsec);
+    GuiSetFocus(hsec);
+    (void)b;
+    GuiRun();
+}
+
+/* TASKMGR /Q: der Kernel faehrt herunter (SHUTDOWN, Strg+Alt+Entf mit
+   haengender Oberflaeche ...), GUI.EXE hat ihn angehalten und laesst hier
+   alle Programme fragen; lehnt eines ab, entscheidet der Benutzer */
+static void quit_main(void)
+{
+    while (!GuiExitWindowsRc(0))
+        if (GuiMessageBox(0, "Ein Programm m\xF6" "chte nicht beendet werden, das System "
+                          "f\xE4hrt aber herunter.\n\nErneut fragen (Ja) oder ohne "
+                          "Speichern beenden (Nein)?", "AT-DOS",
+                          MB_YESNO | MB_ICONQUESTION) != IDYES) {
+            GuiExitWindowsRc(EW_ATDOS_FORCE);
+            break;
+        }
+}
+
 void main(void)
 {
     short i;
     static const char *bt[3] = { "Task &beenden", "&Wechseln zu", "&Neuer Task..." };
     static const WORD bid[3] = { ID_END, ID_SWITCH, ID_NEW };
-    HWND old;
+    static char arg[FAPI_ARGLEN];
+    short mode = 0;
+    HWND old = 0;
     if (!GuiInit("TASKMGR")) {
         puts("TASKMGR l\x84uft nur in der Oberfl\x84" "che (GUI), sonst TASKMAN.\r\n");
         DosExit(1);
     }
-    /* schon offen: nach vorn holen (Strg+Umschalt+Esc zweimal) */
-    for (old = GuiGetWindow(GuiGetWindow(GuiGetDesktopWindow(), GW_CHILD), GW_HWNDFIRST);
-         old; old = GuiGetWindow(old, GW_HWNDNEXT)) {
-        char cn[16];
-        if (GuiGetClassName(old, cn, sizeof(cn)) && same(cn, "TaskMgr")) {
-            if (GuiIsIconic(old))
-                GuiOpenIcon(old);
+    DosGetArgs(arg);
+    for (i = 0; arg[i]; i++)
+        if (arg[i] == '/' && (arg[i + 1] | 0x20) == 'c')
+            mode = 1;
+        else if (arg[i] == '/' && (arg[i + 1] | 0x20) == 'q')
+            mode = 2;
+    if (mode == 2)
+        quit_main();
+    if (mode) {
+        if (mode == 1 && !(old = find_cls("TmSec")))
+            sec_main();
+        else if (old) {
             GuiSetActiveWindow(old);
             GuiBringWindowToTop(old);
-            GuiTerm();
-            DosExit(0);
         }
+        GuiTerm();
+        DosExit(0);
+    }
+    /* schon offen: nach vorn holen (Strg+Umschalt+Esc zweimal) */
+    if ((old = find_cls("TaskMgr")) != 0) {
+        if (GuiIsIconic(old))
+            GuiOpenIcon(old);
+        GuiSetActiveWindow(old);
+        GuiBringWindowToTop(old);
+        GuiTerm();
+        DosExit(0);
     }
     sample();
     GuiRegisterClass("TaskMgr", mainproc, 0, GuiGetStockObject(LTGRAY_BRUSH), 0, 0);

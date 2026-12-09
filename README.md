@@ -1121,7 +1121,13 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   eigenen Bildschirm, **Alt+Esc** wechselt, **Strg+C** bricht ab,
   **Strg+Alt+Entf** schließt alle Dateien, leert die Platten-Caches und
   startet neu; hängt ein Programm, nach spätestens 5 s trotzdem (zweimal
-  drücken: sofort)
+  drücken: sofort). In der Oberfläche (6.6) zeigt es wie Windows NT einen
+  Dialog „Task-Manager / Neu starten / Herunterfahren / Abbrechen“; vor
+  Neustart und Ausschalten werden alle Programme gefragt (Notizen, Word:
+  „Speichern?“), „Abbrechen“ dort lässt alles laufen. Zweimal binnen 3 s
+  oder hängt die Oberfläche (liest die Taste 3 s nicht): geordneter
+  Neustart wie bisher. `SHUTDOWN` aus einer Textsitzung fragt die
+  Programme der Oberfläche ebenso
 - Tastaturtreiber (IRQ 1) mit LEDs für Num, Feststell und Rollen, deutsche Belegung mit Umlauten und AltGr fest
   eingebaut; `KEYB US`, `GB`, `FR`, `SP`, `IT`, `DK`, `NO`, `SV`, `PL`
   (Polnisch für Programmierer, AltGr + Buchstabe) lädt andere Belegungen aus

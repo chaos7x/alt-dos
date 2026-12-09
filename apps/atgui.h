@@ -426,6 +426,7 @@ BOOL  GuiKillTimer(HWND h, WORD id);
 short GuiMessageBox(HWND owner, const char *text, const char *cap, WORD type);
 void  GuiMessageBeep(WORD type);
 BOOL  GuiExitWindows(void);
+BOOL  GuiExitWindowsRc(WORD rc);    /* EW_* (guiproto.h) */
 
 /* ---- Zeichnen (ohne Ergebnis: gesammelt) ------------------------------ */
 HDC   GuiBeginPaint(HWND h, PAINTSTRUCT *ps);

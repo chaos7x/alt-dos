@@ -628,6 +628,7 @@ short GuiMessageBox(HWND o, const char *t, const char *c, WORD ty)
 }
 void GuiMessageBeep(WORD t) { BATCH(MessageBeep); gw(t); gv(); }
 BOOL GuiExitWindows(void) { CALL(ExitWindows); gl(0); gw(0); return RW(); }
+BOOL GuiExitWindowsRc(WORD rc) { CALL(ExitWindows); gl(rc); gw(0); return RW(); }
 
 /* ---- Zeichnen --------------------------------------------------------- */
 HDC GuiBeginPaint(HWND h, PAINTSTRUCT *ps)

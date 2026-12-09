@@ -7,6 +7,7 @@
  * Code nach dem Verhalten, das die Windows-3.1-SDK beschreibt.
  */
 #include "gui.h"
+#include "../include/guiproto.h"
 
 BOOL API MoveWindow(HWND h, short x, short y, short cx, short cy, BOOL rep);
 BOOL API SetWindowPos(HWND h, HWND after, short x, short y, short cx, short cy, WORD f);
@@ -381,17 +382,21 @@ DWORD API GetInternalIconHeader(void) { return 0; }
 /* ---- Windows beenden: alle oberen Fenster fragen, dann Ende -------- */
 #define WM_QUERYENDSESSION 0x0011
 #define WM_ENDSESSION      0x0016
+/* ew_down: nach dem Ende der GUI 1 ausschalten, 2 neu starten (main.c) */
+BYTE ew_down;
 BOOL API ExitWindows(DWORD rc, WORD res)
 {
-    WORD i;
+    WORD i, c = LOWORD(rc);
     int t, me = cur_task;
-    (void)rc; (void)res;
+    (void)res;
     /* wie Windows: den Aufrufer selbst nicht fragen (SETUP lehnt sonst
        mit "nicht ueber den Programm-Manager beenden" ab) */
-    for (i = 0; i < NWND; i++)
+    for (i = 0; i < NWND && c != EW_ATDOS_FORCE; i++)
         if (ww[i].used && !(ww[i].style & WS_CHILD) && HW(i) != desktop &&
             !ww[i].internal && ww[i].task != me && !send_msg(HW(i), WM_QUERYENDSESSION, 0, 0))
             return 0;
+    if (c == EW_REBOOTSYSTEM || c == EW_ATDOS_POWEROFF)
+        ew_down = c == EW_REBOOTSYSTEM ? 2 : 1;
     for (i = 0; i < NWND; i++)
         if (ww[i].used && !(ww[i].style & WS_CHILD) && HW(i) != desktop &&
             !ww[i].internal && ww[i].task != me)

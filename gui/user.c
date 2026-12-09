@@ -2069,6 +2069,7 @@ static void key_char(HWND h, WORD m, BYTE ch, DWORD lp)
    der Kernel den Text-Task-Manager TASKMAN */
 static const char __far k_tmcls[] = "TaskMgr";
 static const char __far k_tmexe[] = "TASKMGR.EXE";
+static const char __far k_tmcad[] = "TASKMGR.EXE /C";
 short API GetClassName(HWND h, LPSTR s, short n);
 BOOL API BringWindowToTop(HWND h);
 BOOL API ShowWindow(HWND h, short cmd);
@@ -2100,6 +2101,10 @@ static void key_event(WORD k)
     int ext = KEY_EXT(ch, scn);
     if (k == KEY_TASKMGR) {
         taskmgr_key();
+        return;
+    }
+    if (k == KEY_CTRLALTDEL) {          /* Dialog wie NT (TASKMGR /C)    */
+        WinExec(k_tmcad, 1);
         return;
     }
     if (ch >= 'a' && ch <= 'z' && !ext)
@@ -4347,6 +4352,15 @@ static LONG FAR PASCAL mb_proc(HWND h, WORD m, WORD wp, DWORD lp)
         if (wp == 0x0D) mb_result = w->extra[4];
         if (wp == 0x1B) mb_result = w->extra[5];
         return 0;
+    case WM_CHAR:                       /* Kuerzel wie Windows: J, N, W, I */
+    case WM_SYSCHAR: {
+        static const char __far mk[] = "wijn";
+        WORD i;
+        for (i = 0; i < 4; i++)
+            if ((wp | 0x20) == (BYTE)mk[i] && GetDlgItem(h, i + 4))
+                mb_result = i + 4;
+        return 0;
+    }
     case WM_CLOSE:
         mb_result = w->extra[5];
         return 0;
@@ -4354,7 +4368,7 @@ static LONG FAR PASCAL mb_proc(HWND h, WORD m, WORD wp, DWORD lp)
     return DefWindowProc(h, m, wp, lp);
 }
 
-static const char *mbt[] = { "OK", "Abbrechen", "Abbruch", "Wiederholen", "Ignorieren", "Ja", "Nein" };
+static const char *mbt[] = { "OK", "Abbrechen", "Abbruch", "&Wiederholen", "&Ignorieren", "&Ja", "&Nein" };
 
 /* Zeilen wie Windows an Wortgrenzen umbrechen, damit das Fenster auf
    den Bildschirm passt (Write meldet einen Satz ueber 90 Zeichen) */

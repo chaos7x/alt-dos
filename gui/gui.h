@@ -467,6 +467,7 @@ short API SetROP2(HDC h, short r);
 short API SetBkMode(HDC h, short m);
 short API MessageBox(HWND owner, LPCSTR text, LPCSTR cap, WORD type);
 BYTE  ansi2oem(BYTE c);
+extern BYTE ew_down;                    /* ExitWindows: 1 aus, 2 Neustart */
 extern WORD ewx_sel;                    /* ExitWindowsExec      */
 WORD  ewx_run(void);
 BYTE  oem2ansi(BYTE c);

@@ -75,4 +75,11 @@ struct gtask {
 #define GT_WIN16    0
 #define GT_FX       1
 
+/* ExitWindows(rc): Windows 3.1 EW_REBOOTSYSTEM startet den Rechner neu;
+   AT-DOS ergaenzt Herunterfahren und "ohne Rueckfrage" (Kernel faehrt
+   schon herunter, ein Programm hat abgelehnt, der Benutzer will trotzdem) */
+#define EW_REBOOTSYSTEM     0x43
+#define EW_ATDOS_POWEROFF   0x44
+#define EW_ATDOS_FORCE      0x45
+
 #endif
