@@ -569,6 +569,9 @@ Was erledigt ist, steht mit Prüfung in den Dokumenten unter `docs/`
   86Box trennt (ab und zu master prüfen), VirtIO-Rest (scsi, balloon,
   serial, rng, 1.0 ohne Legacy), E1000 außerhalb von QEMU –
   `docs/TREIBER.md`.
+- **Domäne**: Laufwerke aus Gruppenrichtlinien erledigt (GPUPDATE,
+  09.12.2026, `docs/NETZWERK.md` „Gruppenrichtlinien“); offen
+  Anmeldeskripte (NETLOGON), Rechnerseite.
 - **Netz**: DHCPv6, MLD, Fragmente, Pfad-MTU, Cloudflare lehnt TLS von
   WGET ab, Firewall ausgehend – `docs/NETZWERK.md`. Weitere Netzkarten
   (Wunsch des Nutzers, 09.12.2026, statt PPP/Modem): WD8003/WD8013,

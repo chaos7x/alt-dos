@@ -1222,6 +1222,91 @@ keine, Kerberos meldet jede Freigabe ohne Kennwort an.
   (Heimlaufwerk aus dem AD), dann O: aus der Liste – Anmeldung beim DC
   über IPv6 (fd00::4).
 
+## Gruppenrichtlinien: Laufwerkszuordnungen (6.6, 09.12.2026)
+
+Frage des Nutzers: ob der SMB-Client auch die Gruppenrichtlinien
+abfragen kann – dort stehen Netzlaufwerke. Umgesetzt (Freigabe des
+Nutzers, 09.12.2026) als `GPUPDATE [/R] [/V] [/Q]`
+(`apps/task_gpupdate.c`, \DOS, Setup-Diskette 2 wie LOGON), nur die
+Benutzerseite und nur die Laufwerkszuordnungen der
+Gruppenrichtlinien-Einstellungen (Group Policy Preferences). Eigener Code
+nach [MS-GPOL] und [MS-GPPREF], nur gelesen.
+
+1. LDAP wie NET1 (ldapc.c, Ticket aus der Ablage): Konto über
+   `sAMAccountName` -> DN und `objectSid`, dann `tokenGroups` am Konto
+   (alle Gruppen, auch geschachtelte und die primäre); dazu Jeder
+   (S-1-1-0) und Authentifizierte Benutzer (S-1-5-11).
+2. GPO-Suche: `gPLink`/`gPOptions` der Domäne (Basis aus dem rootDSE)
+   und jeder OU über dem Konto, von oben nach unten. Je Ebene gelten die
+   Verknüpfungen in der Reihenfolge der Zeichenkette (vorn = zuerst
+   angewendet, wie Samba `gpclass.py`), Bit 0 = abgeschaltet fällt weg;
+   `gPOptions` 1 (Vererbung deaktivieren) wirft die nicht erzwungenen von
+   weiter oben hinaus. Erzwungene (Bit 1) kommen ans Ende, die weiter
+   oben verknüpften zuletzt – sie gewinnen wie unter Windows. Sites und
+   lokale Richtlinie gibt es nicht.
+3. Je GPO: `displayName`, `gPCFileSysPath`, `flags` (Bit 0: Benutzerteil
+   aus) und `nTSecurityDescriptor` mit der Steuerung SD_FLAGS
+   (1.2.840.113556.1.4.801, nur DACL – ohne sie gibt AD das Attribut
+   einem Benutzer gar nicht). Sicherheitsfilter: das Recht
+   „Gruppenrichtlinie übernehmen“ (Steuerzugriff 100h, Objekt-GUID
+   edacfd8f-ffb3-11d1-b41d-00a0c968f939, oder ACE ohne Objekttyp) für
+   eine SID des Kontos, die erste passende ACE entscheidet,
+   INHERIT_ONLY zählt nicht.
+4. SYSVOL ohne DFS: `\\Domäne\SysVol\…` liegt auf jedem DC, GPUPDATE
+   nimmt den DC, mit dem LDAP sprach (`dnsHostName`), und holt mit
+   einem einzigen `SMBCLI \\dc\SysVol -k` (Befehle aus einer Datei)
+   je GPO `User\Preferences\Drives\Drives.xml` nach `%TEMP%\GPn.XML`;
+   Ausgabe von SMBCLI in `%TEMP%\GPUPDATE.LOG` (mit `/V` auf den
+   Bildschirm, dann bleiben auch die XML-Dateien liegen).
+5. `Drives.xml` (UTF-8, BOM, Entitäten -> CP437) als Strom von Tags
+   gelesen: je `<Drive>` `disabled`, aus `<Properties>` `action`
+   (C/R/U/D), `letter`, `path`, `label`; `<Filters>` mit `FilterGroup`
+   (SID gegen die Token-SIDs), `FilterUser` (SID oder Name),
+   `FilterCollection` (bis 8 tief), `bool` AND/OR und `not` wie GPMC;
+   unbekannte Filter treffen nicht zu (`/V`, `/R` nennen sie).
+   Variablen `%LogonUser%`, `%LogonDomain%`, `%LogonServer%`,
+   `%ComputerName%` und sonst Umgebungsvariablen im Pfad.
+6. Anwenden über `NET USE X: \\Server\Freigabe /NOSAVE` bzw.
+   `/DELETE`: Erstellen nur, wenn der Buchstabe frei ist; Ersetzen und
+   Aktualisieren trennen eine andere Verbindung und verbinden neu (gleiche
+   Freigabe bleibt); Löschen trennt. Wie beim Heimlaufwerk nur die
+   Freigabe, ein tieferer Pfad wird angezeigt, aber nicht eingebunden.
+   `useLetter=0` (erster freier Buchstabe) nimmt den angegebenen.
+
+LOGON ruft nach Heimlaufwerk und `NET USE /RESTORE` `GPUPDATE /Q` auf
+(fehlt die Datei, nichts; `/NOGPO` schaltet es ab) – die Richtlinie
+gewinnt damit über gemerkte Verbindungen. ERRORLEVEL von GPUPDATE: 0, 1
+Fehler (Netz, LDAP, SYSVOL), 2 Aufruf, 3 ein Laufwerk nicht verbunden.
+
+Zwei Lehren:
+- Kinder mit umgeleiteter Ein-/Ausgabe startet GPUPDATE über `CMD /C …
+  < datei > datei`, nicht mit DosDup/DosDup2: DosDup kopiert den
+  Eintrag der Dateitabelle; schreibt ein Programm nach dem Zurückstellen
+  über die Kopie weiter und hat der Aufrufer die Datei mit `>>`
+  geöffnet, setzt dessen Schließen die alte Länge zurück – die Ausgabe
+  nach dem Kind fehlte in der Datei.
+- TCPIP.SYS hat 16 Sockets, jede geschlossene Verbindung steht 2 s im
+  TIME_WAIT. LOGON (5 Verbindungen), LDAP, SYSVOL und je Laufwerk ein
+  Dienst kommen nahe heran; in QEMU laufen die Takte unter Last langsam
+  (gemessen mit Port E9h: die ganze Anmeldung in gut 3 s Systemzeit), so
+  dass ab dem dritten Laufwerk „kein Socket frei“ kam. GPUPDATE wartet
+  dann 2,5 s und versucht es einmal neu. Kein Fehler im Stapel.
+
+Geprüft in QEMU (RTL8139, SLiRP) gegen einen Samba-4.19-Test-DC
+(ATDOS.TEST, Scratchpad `/tmp/gpt`): OU `Verkauf` mit GPO „Laufwerke“
+(S: Aktualisieren, T: nur Gruppe Technik, U: nur Gruppe Andere, V: NICHT
+Andere UND Benutzer test, W: Element abgeschaltet) und abgeschalteter
+Verknüpfung, Domäne mit „Domaenenweit“ (P:, S: auf netlogon) und
+„NurAndere“ (Sicherheitsfilter nur Andere, Q:). `LOGON test` verbindet
+P:, S: (daten, die OU ersetzt netlogon), T:, V:; DIR S:\ und TYPE auf P:
+richtig, ein zweites GPUPDATE ändert nichts. Benutzer test2 (in
+Andere, CN=Users) bekommt NurAndere und Domaenenweit. Vererbung an der
+OU blockiert: nur „Laufwerke“; „Domaenenweit“ dazu erzwungen: kommt
+zuletzt, sein S: (Erstellen) lässt das vorhandene S: stehen. Reine
+Programmlogik – kein 86Box. Nicht gebaut: Rechnerseite, Anmeldeskripte
+(`scriptPath`, NETLOGON), andere Einstellungen (Drucker, Umgebung …),
+Zielgruppen außer Gruppe/Benutzer, Loopback, Sites.
+
 ## NET wie unter Windows (6.4, 22.11.2026, Wunsch des Nutzers)
 
 Anlass: der Nutzer hat die Unterbefehle von `net` unter Windows 11

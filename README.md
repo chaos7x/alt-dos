@@ -791,7 +791,7 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   Box mit Netz: der Stub reicht FAPI_NET über INT E0h 23h an den Kernel
   (Sockets dort mit eigener Kennung). Geprüft: QEMU und 86Box 386DX/40
   (NE2000) gegen einen DNS-Testserver, nativ und in der Box
-- `LOGON [Name] [/NOHOME] [/Q]` (6.3): Anmeldung an der Domäne beim Start
+- `LOGON [Name] [/NOHOME] [/NOGPO] [/Q]` (6.3): Anmeldung an der Domäne beim Start
   (Zeile in AUTOEXEC.CMD) – Kennwort abfragen, Ticket holen, den DC über
   den Rechnerschlüssel aus `DOMAIN.KEY` prüfen (ein falscher KDC fällt
   auf), `USERNAME`, `USERDOMAIN`, `USERDNSDOMAIN`, `LOGONSERVER` in der
@@ -799,6 +799,15 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   (homeDrive/homeDirectory aus dem AD) mit `NET USE` verbinden
   (`HOMEDRIVE`, `HOMESHARE`, `HOMEPATH`). KINIT ohne `@REALM` nimmt die
   Domäne aus `DOMAIN.KEY`, sonst den DNS-Suffix von DHCP
+- `GPUPDATE [/R] [/V] [/Q]` (6.6): Laufwerkszuordnungen aus den
+  Gruppenrichtlinien der Domäne (Gruppenrichtlinien-Einstellungen,
+  `Drives.xml`) – GPOs der Domäne und der OUs über dem Konto per LDAP
+  (`gPLink`, Vererbung blockiert, erzwungen, Benutzerteil aus,
+  Sicherheitsfilter über die DACL), `Drives.xml` per `SMBCLI -k` aus
+  SYSVOL, Aktionen Erstellen/Ersetzen/Aktualisieren/Löschen mit
+  Zielgruppen (Gruppe, Benutzer, Sammlung mit UND/ODER/NICHT) über
+  `NET USE`. LOGON ruft es nach dem Heimlaufwerk auf (`/NOGPO` schaltet
+  es ab), `/R` zeigt nur an wie `gpresult /r`
 - Mehrere Domänencontroller (6.3): KINIT, LOGON, DOMJOIN und NET USE
   kennen alle DCs der Domäne (Adressen des Domänennamens im DNS);
   antwortet der beim Beitritt gemerkte nicht, nehmen sie nach 4 s den
