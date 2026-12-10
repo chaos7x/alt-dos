@@ -816,7 +816,12 @@ int w16_load(LPCSTR path0)
             if (w->seg[s].lazy) {
                 fapi_call(FAPI_SEGCTL, SEG_TOCODE, w->seg[s].sel, 0);
                 fapi_call(FAPI_SEGCTL, SEG_ABSENT, w->seg[s].sel, 0);
-            } else
+                if (w->seg[s].flags & 0x1000)   /* gleich verwerfbar: die */
+                    fapi_call(FAPI_SEGCTL, SEG_DISCARD, w->seg[s].sel, 0);
+            } else                              /* Seiten zaehlen nicht als
+                                                   Zusage (Excel 5 auf 4 MB:
+                                                   6,7 MB, PRINT startete
+                                                   daneben nicht mehr) */
                 seg_code(&w->seg[s]);
         }
     if (tr_sel) {                               /* Spur: Stummel zu Code */

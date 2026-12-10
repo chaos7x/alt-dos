@@ -2770,6 +2770,10 @@ Anschluss). Jetzt wie der Druck-Manager von Windows 3.1:
   richtig); GUI.LOG „PRINT nicht gestartet, direkt 0002“ – PRINT
   scheitert mit 4 MB neben Excel an EXEC_ERR_NOMEM, der Direktdruck
   springt ein. Excel und PowerPoint drucken damit beide auf LPT1.
+  Behoben 10.12.2026: die nie geladenen LOADONCALL-Codesegmente von Excel
+  zählten 6,7 MB als Zusage; sie gelten jetzt als verwerfbar und zählen
+  nicht mehr (`docs/SPEICHER.md` „Zusage und verwerfbarer Code“) – PRINT
+  startet neben Excel auf 4 MB im Hintergrund (QEMU).
 - PRINT (`apps/printq.h`, gemeinsam mit DRUCKMAN): Titel hinter `|` in
   der Zeile, angehaltene Anschlüsse in `PRINT.HLD` (`/H:LPT1`,
   `/R:LPT1`), Fortschritt in `PRINT.STA`, Spooldateien werden nach dem
