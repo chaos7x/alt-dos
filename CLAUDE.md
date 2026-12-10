@@ -135,6 +135,8 @@ und EA). Reiner 286-Code, braucht nur `get_ticks`.
 (24) Dialoge ohne WS_POPUP und GetParent wie Windows (main, gui/dlg.c
 `dlg_from`, gui/user.c `GetParent`): Text der MS-Setup-Meldungen lag
 über dem OK-Knopf. Reiner 286-Code.
+(25) PRINT macht bei nicht bereitem Drucker mit dem Rest weiter statt von
+vorn (main 0493834, apps/task_print.c `worker`). Reine Programmlogik.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
