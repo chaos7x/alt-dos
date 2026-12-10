@@ -194,7 +194,7 @@ Korrektur in task_reg.c (REG QUERY ohne `\0` am Ende).
 erzeugt build/atver.h/.inc, `%include "atver.inc"` in Bootsektoren,
 start.asm, atsys.asm, boxshell.asm; auf 5.x mit `5.6` und der dortigen
 FAPI_VERSION-Regel übernehmen (Build-Nummer 240.n bleibt).
-(39) Firewall wie iptables (main, nach 73ddb44): net/fw.h (fw_find,
+(39) Firewall wie iptables (main e57bc0c): net/fw.h (fw_find,
 FWR_DENY/FWR_OUT, fw_opol, fw_out in tcp_connect/sk_send/net_ping,
 fw_local), fapi_abi.h (FW_OPOL, opol), FIREWALL.EXE DENY/OUT/POLICY/
 SAVE, NC/PING-Meldung – reiner C-Code, TCPIP.SYS baut auf 5.x mit -2.
