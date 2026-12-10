@@ -3791,10 +3791,15 @@ BOOL API EnableWindow(HWND h, BOOL on)
                                            zweimal neu) */
     return !o;
 }
+/* wie Windows: Kind -> Elternfenster, Popup -> Besitzer, ueberlappendes
+   Fenster -> 0 (auch mit Besitzer). MS-Setup rechnet die Lage seiner
+   Meldungsdialoge (ohne WS_POPUP) mit ScreenToClient(GetParent(dlg)) um -
+   mit dem Besitzer rutschte der Dialog um dessen Titelleiste nach oben */
 HWND API GetParent(HWND h)
 {
     struct wnd FAR *w = wptr(h);
-    return w ? ((w->style & WS_CHILD) ? w->parent : w->owner) : 0;
+    return w ? ((w->style & WS_CHILD) ? w->parent :
+                (w->style & WS_POPUP) ? w->owner : 0) : 0;
 }
 BOOL API IsChild(HWND p, HWND h)
 {
@@ -4118,7 +4123,8 @@ WORD API GetWindowWord(HWND h, short i)
     struct wnd FAR *w = wptr(h);
     if (!w) return 0;
     if (i == -6) return w->hinst;               /* GWW_HINSTANCE        */
-    if (i == -8) return GetParent(h);
+    if (i == -8)                                /* GWW_HWNDPARENT: auch */
+        return (w->style & WS_CHILD) ? w->parent : w->owner;  /* Besitzer */
     if (i == -12) return w->id;                 /* GWW_ID               */
     if (i == -16 || i == -14)                   /* Haelften von GWL_STYLE */
         return i == -16 ? LOWORD(w->style) : HIWORD(w->style);

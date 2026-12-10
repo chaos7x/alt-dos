@@ -507,8 +507,11 @@ static HWND dlg_from(WORD hinst, BYTE FAR *p, HWND owner, DWORD proc, DWORD para
         wx = cx + 6;
         wy = cy + 6 + (cap ? CAPH : 0) + (hm ? MENUH : 0);
         place(owner, &x, &y, wx, wy, 0);
+        /* WS_POPUP nur, wenn die Vorlage es hat: ohne ist der Dialog wie
+           bei Windows ein ueberlappendes Fenster (GetParent 0, Stil wie
+           in der Vorlage - MS-Setup-Meldungen) */
         st &= ~(WS_VISIBLE | WS_CHILD | WS_BORDER | 0xFFFFUL);
-        st |= WS_POPUP | WS_DLGFRAME | (cap ? WS_BORDER : 0);
+        st |= WS_DLGFRAME | (cap ? WS_BORDER : 0);
     }
     h = CreateWindowEx(0, cls, SELOF(title) ? title : "",
                        st, x, y, wx, wy, owner, hm, hinst, 0);

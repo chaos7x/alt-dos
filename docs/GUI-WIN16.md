@@ -1748,7 +1748,23 @@ bleibt nicht im Speicher. Titel in
 der Shell bis 40 Zeichen (vorher 23). In QEMU: Setup bis zum Ende,
 danach Shell mit der Gruppe „Microsoft Office“.
 
-Offen: Symbol in den Setup-Meldungen (statt Ausrufezeichen ein Fenster).
+Symbol in den Setup-Meldungen: seit den Systemsymbolen (08.12.2026) das
+gelbe Ausrufezeichen. Dafür lag der Text der Meldung (MSSETUP.DLL, Dialog
+„Fehler“ mit eigener Symbolklasse STFMBICN) über dem OK-Knopf (10.12.2026
+behoben): Setup misst den Text mit DrawText, holt die Lage des Textfelds
+per GetWindowRect, setzt dann den Dialog mit
+`SetWindowPos(ScreenToClient(GetParent(dlg)))` „an seinen Platz“ und
+rechnet erst danach das Textfeld in Dialogkoordinaten um. Die Vorlage hat
+kein WS_POPUP (Stil 00C800C0h) – unter Windows ein überlappendes Fenster,
+`GetParent` liefert 0 (Wine-Spur mit `+relay`: GETPARENT -> 0), der
+Dialog bleibt stehen. Bei uns hatte jeder Dialog WS_POPUP und `GetParent`
+den Besitzer: der Dialog rutschte um die Titelleiste des Setup-Fensters
+(24 Punkte) nach oben, der Text um so viel nach unten. Jetzt wie Windows:
+`dlg_from` (dlg.c) setzt WS_POPUP nur, wenn die Vorlage es hat;
+`GetParent` (user.c) gibt den Besitzer nur bei WS_POPUP, sonst 0
+(GWW_HWNDPARENT weiter den Besitzer). In QEMU: Setup-Meldung mit Abstand
+über dem Knopf, W16TEST 148 OK, PowerPoint-Startdialog, Word Tipps und
+Extras/Optionen, Excel-Formelfehler unverändert.
 
 Office 4.2c/4.3 vom 386 mit 4 MB (05.12.2026, vom Nutzer gemeldet: zäh,
 dann „Objekt-ID 278: CustomAction-Objekt: Ungültiger DLL-Datenwert“; in
@@ -2158,8 +2174,9 @@ Geprüft: QEMU 8 und 4 MB (Text, Zahl 123,5 rechtsbündig, Formel
 kästchen), Word 6, NOTEPAD, W16TEST 89 OK; 86Box 386DX/40 4 MB AHA-154x
 (Excel: Text und Zahl in den Zellen, W16TEST 89 OK). ScrollDC verschiebt
 seit 6.6 Stufe 2 die Bits über die Latches ([GUI-NATIV.md](GUI-NATIV.md)).
-Offen: Fehlermeldungen von
-Excel liegen teils außerhalb des Bildschirms (Lage der Dialoge).
+Fehlermeldungen von Excel
+lagen teils außerhalb des Bildschirms (Lage der Dialoge) – am 10.12.2026
+nachgeprüft: „Fehler in Formel“ liegt mittig.
 
 ## PowerPoint 4: Symbolleisten (07.12.2026)
 
