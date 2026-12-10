@@ -201,7 +201,7 @@ static long st2err(DWORD st)
    der Auslagerungsdatei zurueck (3 s reichten nicht, Office-Setup) */
 #define RC_WAIT 30000u
 
-#ifdef RC_SEGDS
+#ifdef RC_TRACE
 void rc_trace(WORD op, DWORD key, DWORD st);    /* gui/reg.c, GUITRACE=2 */
 #endif
 
@@ -283,12 +283,12 @@ again:
             goto again;
         }
         rc_dead = 1;                    /* nicht jedes Mal 3 s warten    */
-#ifdef RC_SEGDS
+#ifdef RC_TRACE
         rc_trace(op | 0x8000, key, ((DWORD)op2 << 16) | c->t.got);
 #endif
         return ERROR_SERVICE_NOT_ACTIVE;
     }
-#ifdef RC_SEGDS
+#ifdef RC_TRACE
     rc_trace(op, key, RP->status);
 #endif
     return st2err(RP->status);

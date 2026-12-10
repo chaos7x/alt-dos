@@ -1330,9 +1330,103 @@ richtig, ein zweites GPUPDATE ändert nichts. Benutzer test2 (in
 Andere, CN=Users) bekommt NurAndere und Domaenenweit. Vererbung an der
 OU blockiert: nur „Laufwerke“; „Domaenenweit“ dazu erzwungen: kommt
 zuletzt, sein S: (Erstellen) lässt das vorhandene S: stehen. Reine
-Programmlogik – kein 86Box. Nicht gebaut: Rechnerseite, Anmeldeskripte
+Programmlogik – kein 86Box. Nicht gebaut: Anmeldeskripte
 (`scriptPath`, NETLOGON), andere Einstellungen (Drucker, Umgebung …),
-Zielgruppen außer Gruppe/Benutzer, Loopback, Sites.
+Zielgruppen außer Gruppe/Benutzer, Loopback, Sites. Rechnerseite und
+Registrierungsrichtlinien seit 10.12.2026, siehe nächsten Abschnitt.
+
+## Registrierungsrichtlinien und Firewall aus der Gruppenrichtlinie (6.6, 10.12.2026)
+
+Anregung des Nutzers: „wenn man die Registry hat, das wie NT machen“.
+Abgestimmt in drei Teilen – (1) Benutzerseite `Registry.pol` ->
+`HKCU\Software\Policies`, (2) Rechnerseite, (3) Programme, die die
+Richtlinien beachten; Entscheidung des Nutzers: „Punkt 1 und die
+Firewall zuerst“. Weil Windows die Firewall-Richtlinie auf der
+Rechnerseite führt (`HKLM\Software\Policies\Microsoft\WindowsFirewall`),
+ist die Rechnerseite für die Registrierungsrichtlinien mit gebaut.
+
+GPUPDATE (`apps/task_gpupdate.c`, eigener Code nach [MS-GPREG]):
+- **Rechnerseite** (`/TARGET:COMPUTER`, ohne Schalter beide Seiten):
+  DN des Rechnerkontos aus `DOMAIN.KEY`, `objectSid` und `tokenGroups`
+  des Kontos (liefert der DC sie nicht, gilt Domänencomputer, RID 515),
+  dazu Jeder und Authentifizierte Benutzer; GPO-Suche wie beim Benutzer
+  über die Ebenen über dem Rechnerkonto, `flags` Bit 1 schaltet den
+  Computerteil ab, Sicherheitsfilter gegen die SIDs des Rechners.
+  Abweichung von Windows: abgefragt wird mit dem Ticket des angemeldeten
+  Benutzers, nicht mit einem eigenen Rechnerticket (SYSVOL und die
+  Konten darf jeder Domänenbenutzer lesen) – GPUPDATE ohne Anmeldung
+  gibt es daher nicht; LOGON ruft es ohnehin auf.
+- **SYSVOL**: im selben SMBCLI-Lauf je GPO `Machine\Registry.pol` bzw.
+  `User\Registry.pol` nach `%TEMP%\GPn.POL` (fehlt die Datei, nichts).
+- **Registry.pol** (`PReg`, Version 1, je Eintrag `[Schlüssel;Wert;Typ;
+  Größe;Daten]` in UTF-16LE): zuerst wird `Software\Policies` der Seite
+  ganz geleert (wie Windows, das alle Richtlinienschlüssel neu schreibt –
+  so verschwinden Werte einer abgehängten GPO), dann die Dateien der GPOs
+  in Anwendungsreihenfolge (spätere gewinnen). Werte über die Registry-
+  Bibliothek (Puffer in eigenem Segment, `regcli_s.o` mit `RC_SEGDS` –
+  DGROUP von GPUPDATE ist mit 61 KB voll), REG_SZ roh in UTF-16.
+  Sonderwerte: `**del.Name`, `**delvals.`, `**DeleteValues` (Liste
+  `a;b;`), `**DeleteKeys` (Schlüssel samt Unterschlüsseln), `**soft.Name`
+  (nur, wenn noch nicht da); `**SecureKey` und Unbekanntes werden
+  übergangen. Eintrag ohne Wertnamen und ohne Daten legt den Schlüssel
+  an. Daten über 8 KB werden übersprungen, eine beschädigte Datei bricht
+  bei der Stelle ab (Meldung). `/R` zeigt jeden Wert (`HKLM\… Name = …`),
+  schreibt aber nichts. Danach `FIREWALL /LOAD /Q`, wenn die Rechnerseite
+  gelesen wurde.
+
+FIREWALL (`apps/task_firewall.c`) als erster Abnehmer, Werte wie Windows
+(nur das Domänenprofil, AT-DOS kennt kein privates/öffentliches Netz):
+`…\WindowsFirewall\DomainProfile` EnableFirewall, DefaultOutboundAction
+(1 = ausgehend sperren), AllowLocalPolicyMerge (0 = keine eigenen
+Regeln), `…\DomainProfile\Logging` LogDroppedPackets, und
+`…\WindowsFirewall\FirewallRules` mit je einer Regel als REG_SZ
+`v2.10|Action=Allow|Active=TRUE|Dir=Out|Protocol=6|RPort=8000|App=…\NC.EXE|RA4=10.0.2.0/255.255.255.0|Name=…|`.
+- `/LOAD` (beim Start aus AUTOEXEC.CMD, nach GPUPDATE): ab Werk, dann
+  die Regeln der Richtlinie – erst alle Block-, dann alle Allow-Regeln
+  (bei Windows gewinnt Sperren, bei uns die erste passende) –, dann die
+  Datei (bei AllowLocalPolicyMerge 0 ohne ihre Regeln), zuletzt die
+  Einstellungen der Richtlinie (gewinnen über OFF/LOG/POLICY der Datei).
+  Die Registry wird nur auf Domänenrechnern gefragt (`DOMAIN.KEY` da),
+  sonst startet FIREWALL keinen REGSRV (`rc_nostart`).
+- Übersetzt werden Action, Active, Dir, Protocol (6, 17, 1/58 = ICMP,
+  fehlt = ANY), App (Dateiname, höchstens 8.3), LPort (ein) bzw. RPort
+  (aus) als Zahl, Bereich `a-b` oder Liste `a,b` (je Port eine Regel),
+  RA4/RA6 (`LocalSubnet`, `a.b.c.d`, `/n`, `/m.m.m.m`; nur das erste
+  Feld), Profile (Regel nur, wenn `Domain` darin steht); ICMP4/ICMP6
+  gelten für jedes ICMP. Felder, die die Regel enger machen würden und
+  hier fehlen (LA4, Svc, Port der Gegenseite, Bereiche/Listen von
+  Adressen …), lassen die Regel weg – mit Meldung, unter `/Q` still.
+- Regeln der Richtlinie tragen `FWR_GPO` (08h, TCPIP.SYS merkt es nur);
+  `FIREWALL` zeigt sie mit `G`, `DELETE` lehnt sie ab, `CLEAR` lässt sie
+  stehen, `SAVE` schreibt sie nicht in die Datei. ON/OFF, LOG, POLICY OUT
+  und (bei AllowLocalPolicyMerge 0) ALLOW/DENY melden „Von der
+  Gruppenrichtlinie festgelegt“.
+
+FIREWALL.EXE wuchs dabei von 8,8 auf 17,9 KB (Registry-Bibliothek); KINIT
+ist dafür auf Diskette 2 gewandert (`docs/VERSIONEN.md`).
+
+Geprüft in QEMU (RTL8139, SLiRP) gegen einen frisch aufgesetzten
+Samba-4.19-Test-DC (ATDOS.TEST, Scratchpad): GPO „Rechner-Firewall“ an
+der Domäne mit `Machine\Registry.pol` (Domänenprofil an, ausgehend
+sperren, Protokoll an, acht Regeln: Allow NC TCP 8000 nach
+10.0.2.0/255.255.255.0, Allow TCP 88,389,445 und UDP 53,88, Block PING,
+Allow ein TCP 5556 mit Profile=Domain, dazu eine mit LA4, eine inaktive
+und eine nur für Public), GPO „Benutzer-Richtlinie“ an der OU Verkauf
+mit `User\Registry.pol` (DWORD, REG_SZ, `**del.`, `**soft.`, leerer
+Schlüssel). DOMJOIN ATPC1, KINIT test: `GPUPDATE /R` zeigt beide Seiten,
+`GPUPDATE` schreibt HKLM/HKCU, vorher angelegte `Software\Policies\Stale`
+sind weg, `**del.` hat gelöscht, `**soft.` gesetzt. FIREWALL zeigt acht
+G-Regeln (Port-Liste als drei Regeln, Maske als /24, LA4-Regel mit
+Meldung übersprungen, inaktive und Public-Regel fehlen), NC zum Wirt
+auf 8000 kommt durch, PING meldet „Von der Firewall gesperrt“, NC auf
+9000 gesperrt (DMESG „… (NC.EXE) gesperrt (ausgehend)“), `DELETE 1` und
+`OFF` werden abgelehnt. Neustart: `FIREWALL /LOAD /Q` übernimmt die
+Richtlinie aus der Registry, KINIT und GPUPDATE laufen trotz gesperrter
+Vorgabe (Regeln für 88/389/445/53). Eigene Regel mit `ALLOW OUT
+TELNET.EXE` bleibt bei AllowLocalPolicyMerge 1 hinter den G-Regeln,
+`SAVE` schreibt nur sie; bei 0 fehlt sie. GPO abgehängt: GPUPDATE leert
+HKLM\Software\Policies, Firewall wieder ab Werk, PING geht. Reine
+Programmlogik (TCPIP.SYS unverändert) – kein 86Box.
 
 ## NET wie unter Windows (6.4, 22.11.2026, Wunsch des Nutzers)
 

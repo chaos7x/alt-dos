@@ -597,8 +597,13 @@ Was erledigt ist, steht mit Prüfung in den Dokumenten unter `docs/`
   serial, rng, 1.0 ohne Legacy), E1000 außerhalb von QEMU –
   `docs/TREIBER.md`.
 - **Domäne**: Laufwerke aus Gruppenrichtlinien erledigt (GPUPDATE,
-  09.12.2026, `docs/NETZWERK.md` „Gruppenrichtlinien“); offen
-  Anmeldeskripte (NETLOGON), Rechnerseite.
+  09.12.2026, `docs/NETZWERK.md` „Gruppenrichtlinien“);
+  Registrierungsrichtlinien (Registry.pol beider Seiten ->
+  `Software\Policies`, FIREWALL als erster Abnehmer) erledigt
+  (10.12.2026, „Registrierungsrichtlinien“); offen weitere Abnehmer
+  (Programme, die `Software\Policies` lesen), Anmeldeskripte (NETLOGON),
+  Rechnerseite mit eigenem Rechnerticket (heute Ticket des Benutzers).
+  KINIT liegt seit 10.12.2026 auf Diskette 2 (Platz für FIREWALL).
 - **Netz**: DHCPv6, MLD, Fragmente, Pfad-MTU, Cloudflare lehnt TLS von
   WGET ab – `docs/NETZWERK.md` (Firewall ausgehend, DENY und SAVE
   erledigt, 10.12.2026). Weitere Netzkarten

@@ -22,17 +22,34 @@
  * leitet Kommentare ein. Je Richtung gilt die erste passende Regel wie bei
  * iptables. Ohne Regel ist eingehend alles zu ausser Antworten auf eigene
  * Anfragen; PING aus dem eigenen Netz geht, solange keine DENY-Regel passt.
+ *
+ * Gruppenrichtlinie (wie Windows, GPUPDATE schreibt sie nach HKLM\Software\
+ * Policies\Microsoft\WindowsFirewall): DomainProfile mit EnableFirewall,
+ * DefaultOutboundAction, AllowLocalPolicyMerge, Logging\LogDroppedPackets
+ * und FirewallRules (Regeln "v2.x|Action=..|Dir=..|..."). /LOAD setzt
+ * zuerst die Regeln der Richtlinie (DENY vor ALLOW), dann die der Datei
+ * (bei AllowLocalPolicyMerge 0 keine), die Einstellungen der Richtlinie
+ * gewinnen. Solche Regeln und Einstellungen lassen sich hier nicht aendern.
+ * Die Registrierung wird nur auf Domaenenrechnern (DOMAIN.KEY) gefragt.
  * ERRORLEVEL: 0 ok, 1 Fehler, 2 kein Netz.
  */
 #include "fapi.h"
 #include "util.h"
 #include "net.h"
+#include "regcli.h"
 
 static char args[FAPI_ARGLEN], ts[64], file[FAPI_PATHLEN], ev[FAPI_PATHLEN];
 static char fbuf[4096];
 static struct fapi_fwctl fc;
 static int quiet;
 static unsigned lineno;
+static const char *pname;               /* Regel der Richtlinie (Meldung) */
+static unsigned char rflag;             /* FWR_GPO beim Anlegen           */
+static int pg_on = -1, pg_opol = -1, pg_log = -1;   /* -1 = frei          */
+static int pg_merge = 1, pg_read;
+static char ptxt[160], pnm[64], pbuf[600];
+static char *dec(char *p, unsigned v);
+#define FWPOL "HKLM\\Software\\Policies\\Microsoft\\WindowsFirewall"
 
 static void msg(const char *m)
 {
@@ -42,7 +59,13 @@ static void msg(const char *m)
 
 static void err(const char *m)
 {
-    if (lineno) {
+    if (pname && quiet)                 /* /LOAD /Q beim Start, GPUPDATE  */
+        return;
+    if (pname) {
+        puts("Gruppenrichtlinie, Regel ");
+        puts(pname);
+        puts(": ");
+    } else if (lineno) {
         puts("Zeile ");
         put_num(lineno, 0, 0);
         puts(": ");
@@ -107,8 +130,9 @@ static int rule(char *a, int deny)
 
     for (k = 0; k < sizeof(*r); k++)
         ((char *)r)[k] = 0;
+    r->flags = rflag;
     if (deny)
-        r->flags = FWR_DENY;
+        r->flags |= FWR_DENY;
     if (kw(a, "OUT") || kw(a, "AUSGEHEND")) {
         r->flags |= FWR_OUT;
         a = wnext(a);
@@ -144,7 +168,7 @@ static int rule(char *a, int deny)
             return 1;
         }
         a = wnext(a);
-    } else if ((r->proto == FWP_TCP || r->proto == FWP_UDP) && !r->flags) {
+    } else if ((r->proto == FWP_TCP || r->proto == FWP_UDP) && !(r->flags & ~FWR_GPO)) {
         err("Port fehlt (eingehend erlauben nur mit Port, alle: 1-65535)");
         return 1;
     }
@@ -185,11 +209,272 @@ static int rule(char *a, int deny)
     return 0;
 }
 
+/* ---- Gruppenrichtlinie --------------------------------------------------- */
+
+/* Domaenenrechner (X:\DOS\SYSTEM\DOMAIN.KEY da)? Sonst wird REGSRV fuer
+   die Richtlinie nicht eigens gestartet. */
+static int member(void)
+{
+    unsigned h;
+    char d = 'C';
+    if (!FAPI_FAILED(DosGetEnv("COMSPEC", ev, sizeof(ev))) && ev[1] == ':')
+        d = up(ev[0]);
+    ev[0] = d;
+    ev[1] = 0;
+    scat(ev, ":\\DOS\\SYSTEM\\DOMAIN.KEY", sizeof(ev));
+    h = DosOpen(ev);
+    if (FAPI_FAILED(h))
+        return 0;
+    DosClose(h);
+    return 1;
+}
+
+static int dw(const char *key, const char *name)    /* 0/1, -1 = keiner */
+{
+    unsigned long v = rc_get_dword(key, name, 0xFFFFFFFFUL);
+    return v == 0xFFFFFFFFUL ? -1 : v != 0;
+}
+
+static void pol_read(void)
+{
+    if (pg_read)
+        return;
+    pg_read = 1;
+    if (!member())
+        rc_nostart();
+    pg_on = dw(FWPOL "\\DomainProfile", "EnableFirewall");
+    pg_opol = dw(FWPOL "\\DomainProfile", "DefaultOutboundAction");
+    pg_merge = dw(FWPOL "\\DomainProfile", "AllowLocalPolicyMerge") != 0;
+    pg_log = dw(FWPOL "\\DomainProfile\\Logging", "LogDroppedPackets");
+}
+
+/* Feld k=... aus der Regel s ("v2.10|Action=Allow|...|") -> d, 0 = fehlt */
+static int field(const char *s, const char *k, char *d, unsigned max)
+{
+    unsigned n = slen(k), i;
+    for (; *s; s++) {
+        if (*s != '|')
+            continue;
+        for (i = 0; i < n && up(s[1 + i]) == up(k[i]); i++)
+            ;
+        if (i == n && s[1 + n] == '=') {
+            s += n + 2;
+            for (i = 0; *s && *s != '|' && i < max - 1; i++)
+                d[i] = *s++;
+            d[i] = 0;
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* Felder, die die Regel nur einschraenken wuerden und hier fehlen */
+static int unknown(const char *s)
+{
+    static const char *const ok[] = { "Action", "Active", "Dir", "Protocol",
+        "LPort", "RPort", "App", "RA4", "RA6", "Name", "Desc", "Profile",
+        "EmbedCtxt", "Edge", "Defer", "ICMP4", "ICMP6", 0 };
+    unsigned i, n;
+    for (; *s; s++) {
+        if (*s != '|' || !s[1])
+            continue;
+        for (n = 1; s[n] && s[n] != '=' && s[n] != '|'; n++)
+            ;
+        if (s[n] != '=')
+            continue;
+        for (i = 0; ok[i]; i++)
+            if (slen(ok[i]) == n - 1) {
+                unsigned k;
+                for (k = 0; k < n - 1 && up(ok[i][k]) == up(s[1 + k]); k++)
+                    ;
+                if (k == n - 1)
+                    break;
+            }
+        if (!ok[i])
+            return 1;
+    }
+    return 0;
+}
+
+/* Maske a.b.c.d -> Praefixlaenge, 99 = keine Maske */
+static unsigned masklen(const char *m)
+{
+    unsigned n = 0, b, k, oct = 0;
+    const char *q = m;
+    int ok, end = 0;
+    for (;;) {
+        b = pnum(&q, &ok);
+        if (!ok || b > 255)
+            return 99;
+        for (k = 0x80; k; k >>= 1)
+            if (b & k) {
+                if (end)
+                    return 99;
+                n++;
+            } else
+                end = 1;
+        if (++oct == 4)
+            return *q ? 99 : n;
+        if (*q++ != '.')
+            return 99;
+    }
+}
+
+/* Regel s der Richtlinie -> Befehl in ptxt, anlegen; want: 1 DENY, 0 ALLOW */
+static void pol_rule(const char *s, int want)
+{
+    char act[8], dir[8], pr[8], app[80], port[40], ra[64], *p, *e;
+    unsigned n;
+    int deny, out;
+    if (!field(s, "Action", act, sizeof(act)))
+        return;
+    deny = up(act[0]) == 'B';
+    if (deny != want || (field(s, "Active", act, sizeof(act)) && up(act[0]) == 'F'))
+        return;
+    if (field(s, "Profile", app, sizeof(app))) {
+        for (p = app; *p && !(up(p[0]) == 'D' && up(p[1]) == 'O' && up(p[2]) == 'M'); p++)
+            ;
+        if (!*p)
+            return;                     /* nicht fuers Domaenenprofil      */
+    }
+    if (unknown(s)) {
+        err("Feld nicht unterst\x81tzt - \x81" "bersprungen");
+        return;
+    }
+    out = field(s, "Dir", dir, sizeof(dir)) && up(dir[0]) == 'O';
+    scopy(ptxt, out ? "OUT " : "IN ", sizeof(ptxt));
+    if (field(s, "App", app, sizeof(app))) {
+        for (p = e = app; *p; p++)
+            if (*p == '\\' || *p == ':')
+                e = p + 1;
+        if (slen(e) > 12 || !*e) {
+            err("Programmname l\x84nger als 8.3 - \x81" "bersprungen");
+            return;
+        }
+        scat(ptxt, e, sizeof(ptxt));
+    } else
+        scat(ptxt, "*", sizeof(ptxt));
+    if (!field(s, "Protocol", pr, sizeof(pr)))
+        scopy(pr, "ANY", sizeof(pr));
+    scat(ptxt, same(pr, "6") ? " TCP" : same(pr, "17") ? " UDP" :
+               same(pr, "1") || same(pr, "58") ? " ICMP" : same(pr, "ANY") ? " ANY" : " ?", sizeof(ptxt));
+    port[0] = 0;
+    if (field(s, out ? "LPort" : "RPort", port, sizeof(port))) {
+        err("Port der Gegenseite bzw. eigener Port nicht unterst\x81tzt - \x81" "bersprungen");
+        return;
+    }
+    if (!field(s, out ? "RPort" : "LPort", port, sizeof(port)) &&
+        (same(pr, "6") || same(pr, "17")))
+        scopy(port, "1-65535", sizeof(port));
+    ra[0] = 0;
+    if (field(s, "RA4", ra, sizeof(ra)) || field(s, "RA6", ra, sizeof(ra))) {
+        if (same(ra, "LocalSubnet"))
+            scopy(ra, "LOCAL", sizeof(ra));
+        else if (same(ra, "*") || same(ra, "Any"))
+            scopy(ra, "ANY", sizeof(ra));
+        else {
+            for (p = ra; *p && *p != '/'; p++)
+                if (*p == '-' || *p == ',') {
+                    err("Adressbereiche und -listen nicht unterst\x81tzt - \x81" "bersprungen");
+                    return;
+                }
+            if (*p == '/' && p[1] && slen(p + 1) > 3) {     /* /m.m.m.m   */
+                n = masklen(p + 1);
+                if (n == 99) {
+                    err("Ung\x81ltige Netzmaske - \x81" "bersprungen");
+                    return;
+                }
+                dec(p + 1, n);
+            }
+        }
+    }
+    /* Portliste "80,443": je Port eine Regel */
+    n = slen(ptxt);
+    p = port;
+    do {
+        ptxt[n] = 0;
+        for (e = p; *e && *e != ','; e++)
+            ;
+        if (*p) {
+            scat(ptxt, " ", sizeof(ptxt));
+            act[0] = *e;
+            *e = 0;
+            scat(ptxt, p, sizeof(ptxt));
+            *e = act[0];
+        }
+        if (ra[0]) {
+            scat(ptxt, out ? " TO " : " FROM ", sizeof(ptxt));
+            scat(ptxt, ra, sizeof(ptxt));
+        }
+        rflag = FWR_GPO;
+        rule(ptxt, deny);
+        rflag = 0;
+        p = *e ? e + 1 : e;
+    } while (*p);
+}
+
+/* alle Regeln der Richtlinie anlegen: DENY zuerst (wie Windows: Sperren
+   gewinnt), dann ALLOW */
+static void pol_rules(void)
+{
+    HKEY_T root, h;
+    const char RC_FAR *rest;
+    unsigned long nl, l;
+    unsigned i, pass;
+    pol_read();
+    if (rc_root(FWPOL "\\FirewallRules", &root, &rest) ||
+        rc_open(root, rest, 0, &h))
+        return;
+    for (pass = 0; pass < 2; pass++)
+        for (i = 0; ; i++) {
+            nl = sizeof(pnm);
+            if (rc_enumval(h, i, pnm, &nl, 0, 0, 0))
+                break;
+            l = sizeof(pbuf);
+            if (rc_get_sz(h, pnm, pbuf, &l))
+                continue;
+            pname = pnm;
+            field(pbuf, "Name", pnm, sizeof(pnm));
+            pol_rule(pbuf, pass == 0);
+            pname = 0;
+        }
+    rc_close(h);
+}
+
+/* Einstellungen der Richtlinie (gewinnen ueber die Datei) */
+static void pol_set(void)
+{
+    if (pg_on >= 0) {
+        fc.on = (unsigned char)pg_on;
+        ctl(FW_SET);
+    }
+    if (pg_log >= 0) {
+        fc.on = (unsigned char)pg_log;
+        ctl(FW_LOG);
+    }
+    if (pg_opol >= 0) {
+        fc.on = (unsigned char)pg_opol;
+        ctl(FW_OPOL);
+    }
+}
+
+static int pol_fixed(int v)
+{
+    if (v < 0)
+        return 0;
+    err("Von der Gruppenrichtlinie festgelegt");
+    return 1;
+}
+
 /* ein Befehl (Befehlszeile oder Zeile der Datei) -> 0 ok */
 static int command(char *a)
 {
     a = skip(a);
+    if (!lineno)                        /* Befehlszeile: Richtlinie da?    */
+        pol_read();
     if (kw(a, "ON") || kw(a, "OFF")) {
+        if (!lineno && pol_fixed(pg_on))
+            return 1;
         fc.on = kw(a, "ON");
         ctl(FW_SET);
         return 0;
@@ -200,10 +485,15 @@ static int command(char *a)
             err("LOG ON oder LOG OFF");
             return 1;
         }
+        if (!lineno && pol_fixed(pg_log))
+            return 1;
         fc.on = kw(a, "ON");
         ctl(FW_LOG);
         return 0;
     }
+    if (!lineno && !pg_merge && (kw(a, "ALLOW") || kw(a, "ERLAUBE") ||
+                                 kw(a, "DENY") || kw(a, "SPERRE")))
+        return pol_fixed(1);            /* AllowLocalPolicyMerge 0         */
     if (kw(a, "ALLOW") || kw(a, "ERLAUBE"))
         return rule(wnext(a), 0);
     if (kw(a, "DENY") || kw(a, "SPERRE"))
@@ -213,6 +503,8 @@ static int command(char *a)
         if (kw(a, "OUT") || kw(a, "AUSGEHEND")) {
             a = wnext(a);
             if (kw(a, "ALLOW") || kw(a, "DENY")) {
+                if (!lineno && pol_fixed(pg_opol))
+                    return 1;
                 fc.on = kw(a, "DENY");
                 if (ctl(FW_OPOL)) {
                     err("TCPIP.SYS kennt keine Regeln f\x81r ausgehend (zu alt)");
@@ -224,14 +516,20 @@ static int command(char *a)
         err("POLICY OUT ALLOW oder POLICY OUT DENY");
         return 1;
     }
-    if (kw(a, "CLEAR")) {
+    if (kw(a, "CLEAR")) {               /* Regeln der Richtlinie bleiben   */
         ctl(FW_CLEAR);
+        pol_rules();
         return 0;
     }
     if (kw(a, "DELETE") || kw(a, "DEL")) {
         const char *q = wnext(a);
         int ok;
         unsigned n = pnum(&q, &ok);
+        fc.idx = n - 1;
+        if (ok && n && !ctl(FW_GET) && n <= fc.nrules && (fc.r.flags & FWR_GPO)) {
+            err("Regel aus der Gruppenrichtlinie");
+            return 1;
+        }
         fc.idx = n - 1;
         if (!ok || !n || ctl(FW_DEL)) {
             err("Keine solche Regel");
@@ -274,18 +572,23 @@ static int load(char *a)
 
     fname(a);
     ctl(FW_GET);                        /* Netz da? (sonst Ende mit /Q)  */
+    pol_read();
+    n = 0;
     h = DosOpen(file);
     if (FAPI_FAILED(h)) {
-        if (!quiet) {
-            puts(file);
-            puts(" nicht gefunden.\r\n");
+        if (pg_on < 0 && pg_opol < 0 && pg_merge) {     /* keine Richtlinie */
+            if (!quiet) {
+                puts(file);
+                puts(" nicht gefunden.\r\n");
+            }
+            return quiet ? 0 : 1;
         }
-        return quiet ? 0 : 1;
+    } else {
+        n = DosRead(h, fbuf, sizeof(fbuf) - 1);
+        DosClose(h);
+        if (FAPI_FAILED(n))
+            n = 0;
     }
-    n = DosRead(h, fbuf, sizeof(fbuf) - 1);
-    DosClose(h);
-    if (FAPI_FAILED(n))
-        n = 0;
     fbuf[n] = 0;
     ctl(FW_CLEAR);                      /* Ausgangszustand wie ab Werk,    */
     fc.on = 1;                          /* die Datei setzt den Rest        */
@@ -293,6 +596,7 @@ static int load(char *a)
     ctl(FW_LOG);
     fc.on = 0;
     ctl(FW_OPOL);
+    pol_rules();                        /* Richtlinie vor der Datei        */
     for (i = 0; fbuf[i];) {
         lineno++;
         for (k = 0; fbuf[i] && fbuf[i] != '\r' && fbuf[i] != '\n'; i++)
@@ -306,9 +610,12 @@ static int load(char *a)
             continue;
         if (kw(a, "FIREWALL"))
             a = wnext(a);
+        if (!pg_merge && (kw(a, "ALLOW") || kw(a, "ERLAUBE") || kw(a, "DENY") || kw(a, "SPERRE")))
+            continue;                   /* Richtlinie: keine eigenen Regeln */
         bad |= command(a);
     }
     lineno = 0;
+    pol_set();
     return bad;
 }
 
@@ -399,17 +706,20 @@ static int save(char *a)
             wr("\r\n");
         }
     }
-    if (!fc.on)
+    pol_read();                         /* Festgelegtes nicht in die Datei */
+    if (!fc.on && pg_on < 0)
         wr("OFF\r\n");
-    if (!fc.log)
+    if (!fc.log && pg_log < 0)
         wr("LOG OFF\r\n");
-    if (fc.opol)
+    if (fc.opol && pg_opol < 0)
         wr("POLICY OUT DENY\r\n");
     n = fc.nrules;
     for (i = 0; i < n; i++) {
         fc.idx = i;
         if (ctl(FW_GET))
             break;
+        if (r->flags & FWR_GPO)
+            continue;
         wr(r->flags & FWR_DENY ? "DENY " : "ALLOW ");
         if (r->flags & FWR_OUT)
             wr("OUT ");
@@ -455,6 +765,10 @@ static void show(void)
     puts("\r\n\r\nEingehend ohne Regel: nur Antworten auf eigene Anfragen und PING aus\r\n"
          "dem eigenen Netz. Ausgehend ohne Regel: ");
     puts(fc.opol ? "GESPERRT (POLICY OUT DENY)\r\n" : "frei\r\n");
+    pol_read();
+    if (pg_on >= 0 || pg_opol >= 0 || pg_log >= 0 || !pg_merge)
+        puts(pg_merge ? "Einstellungen teils aus der Gruppenrichtlinie.\r\n"
+                      : "Gruppenrichtlinie: nur ihre Regeln (keine eigenen).\r\n");
     if (!fc.nrules) {
         puts("Keine Regeln (FIREWALL ALLOW|DENY ...).\r\n");
         return;
@@ -465,7 +779,7 @@ static void show(void)
         fc.idx = i;
         if (ctl(FW_GET))
             break;
-        puts("  ");
+        puts(r->flags & FWR_GPO ? " G" : "  ");
         put_num(i + 1, 2, 0);
         puts(r->flags & FWR_DENY ? "  DENY  " : "  ALLOW ");
         puts(r->flags & FWR_OUT ? "aus  " : "ein  ");
@@ -491,6 +805,13 @@ static void show(void)
             putc(' ');
         put_num(r->hits, 0, 1);
         puts("\r\n");
+    }
+    for (i = 0; i < fc.nrules; i++) {
+        fc.idx = i;
+        if (!ctl(FW_GET) && (r->flags & FWR_GPO)) {
+            puts("\r\nG = aus der Gruppenrichtlinie (GPUPDATE, nicht \x84nderbar).\r\n");
+            break;
+        }
     }
 }
 

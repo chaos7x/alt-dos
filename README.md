@@ -526,7 +526,9 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   Datei); `FIREWALL` zeigt Zustand, Zähler und Regeln,
   `FIREWALL ON|OFF`, `LOG ON|OFF`, `DELETE n`, `CLEAR`; Regeln stehen in
   `\DOS\SYSTEM\FIREWALL.INI` (AUTOEXEC.CMD lädt sie mit `FIREWALL /LOAD
-  /Q`; REGSRV spiegelt sie in die Registry, `Services\ATFW\Parameters`), Abgewiesenes gedrosselt im DMESG. `NETSTAT [-a]` zeigt
+  /Q`; REGSRV spiegelt sie in die Registry, `Services\ATFW\Parameters`;
+  auf Domänenrechnern gehen Regeln und Einstellungen der
+  Gruppenrichtlinie vor, siehe GPUPDATE), Abgewiesenes gedrosselt im DMESG. `NETSTAT [-a]` zeigt
   Verbindungen und offene Ports mit Programm, `IPCONFIG /WAIT[:s]` wartet
   in Stapeldateien auf die DHCP-Adresse (IPv4). Härtung: Anfangsfolgenummern
   und Absenderports zufällig (Zufall aus Takt und Netzverkehr), höchstens
@@ -845,7 +847,11 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   (homeDrive/homeDirectory aus dem AD) mit `NET USE` verbinden
   (`HOMEDRIVE`, `HOMESHARE`, `HOMEPATH`). KINIT ohne `@REALM` nimmt die
   Domäne aus `DOMAIN.KEY`, sonst den DNS-Suffix von DHCP
-- `GPUPDATE [/R] [/V] [/Q]` (6.6): Laufwerkszuordnungen aus den
+- `GPUPDATE [/TARGET:COMPUTER|USER] [/R] [/V] [/Q]` (6.6):
+  Registrierungsrichtlinien wie NT (`Registry.pol` der Computer- und
+  Benutzerseite -> `HKLM\Software\Policies` bzw. `HKCU\Software\Policies`,
+  beide werden geleert und neu geschrieben; Rechnerseite über das Konto
+  aus `DOMAIN.KEY`) und Laufwerkszuordnungen aus den
   Gruppenrichtlinien der Domäne (Gruppenrichtlinien-Einstellungen,
   `Drives.xml`) – GPOs der Domäne und der OUs über dem Konto per LDAP
   (`gPLink`, Vererbung blockiert, erzwungen, Benutzerteil aus,
@@ -853,7 +859,12 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   SYSVOL, Aktionen Erstellen/Ersetzen/Aktualisieren/Löschen mit
   Zielgruppen (Gruppe, Benutzer, Sammlung mit UND/ODER/NICHT) über
   `NET USE`. LOGON ruft es nach dem Heimlaufwerk auf (`/NOGPO` schaltet
-  es ab), `/R` zeigt nur an wie `gpresult /r`
+  es ab), `/R` zeigt nur an wie `gpresult /r`. Erster Abnehmer der
+  Richtlinien ist FIREWALL: `…\Microsoft\WindowsFirewall` (Domänenprofil
+  EnableFirewall, DefaultOutboundAction, AllowLocalPolicyMerge,
+  LogDroppedPackets, FirewallRules im Format `v2.x|Action=…|Dir=…|…`)
+  geht vor FIREWALL.INI, solche Regeln (`G`) und Einstellungen lassen
+  sich nicht von Hand ändern
 - Mehrere Domänencontroller (6.3): KINIT, LOGON, DOMJOIN und NET USE
   kennen alle DCs der Domäne (Adressen des Domänennamens im DNS);
   antwortet der beim Beitritt gemerkte nicht, nehmen sie nach 4 s den

@@ -426,6 +426,17 @@ Q: mit NoSign, `REG DELETE` LPT1 → Datei nach 5 s `P:`, `Q: … /NOSIGN`,
 `NET USE` zeigt P: und Q: „Getrennt“; Datei mit PERSISTENT=NO und R:
 statt Q:, Neustart → Registry P:, R:, SaveConnections „no“.
 
+## Gruppenrichtlinien: `Software\Policies` (10.12.2026)
+
+Wie NT schreibt GPUPDATE die Registrierungsrichtlinien (`Registry.pol`
+der GPOs) nach `HKLM\Software\Policies` (Computerkonfiguration) und
+`HKCU\Software\Policies` (Benutzerkonfiguration); beide Bäume werden bei
+jedem Lauf geleert und neu geschrieben, eigene Werte gehören also nicht
+dorthin. Programme lesen ihre Richtlinie dort und haben sie Vorrang vor
+eigenen Einstellungen; erster Abnehmer ist FIREWALL
+(`…\Microsoft\WindowsFirewall`). Einzelheiten `docs/NETZWERK.md`
+„Registrierungsrichtlinien und Firewall aus der Gruppenrichtlinie“.
+
 ## Umstellung (Reihenfolge, jede Stufe für sich nutzbar)
 
 1. **Dienst + Bibliothek + REG.EXE.** GUI.EXE wird Kunde; läuft kein

@@ -2,12 +2,19 @@
 /*
  * GPUPDATE.EXE - Gruppenrichtlinien der Domaene anwenden (AT-DOS 6.6)
  *
- *   GPUPDATE [/R] [/V] [/Q]
+ *   GPUPDATE [/TARGET:COMPUTER|USER] [/R] [/V] [/Q]
  *
- * Wie die Benutzerseite von gpupdate/gpresult unter Windows, aber nur
- * fuer die Laufwerkszuordnungen der Gruppenrichtlinien-Einstellungen
- * (Group Policy Preferences, Drives.xml). Eigener Code nach [MS-GPOL]
- * (GPO-Suche) und [MS-GPPREF] (Drives.xml), nur gelesen.
+ * Wie gpupdate/gpresult unter Windows fuer zwei Teile: die
+ * Registrierungsrichtlinien (Registry.pol, administrative Vorlagen) beider
+ * Seiten und die Laufwerkszuordnungen der Gruppenrichtlinien-
+ * Einstellungen (Group Policy Preferences, Drives.xml). Eigener Code nach
+ * [MS-GPOL] (GPO-Suche), [MS-GPREG] (Registry.pol) und [MS-GPPREF]
+ * (Drives.xml), nur gelesen.
+ *
+ *   0. Rechnerseite (nach DOMJOIN, DN aus DOMAIN.KEY): Schritte 1-3 fuer
+ *      das Rechnerkonto (objectSid, tokenGroups), GPO-Flag 2 schaltet den
+ *      Computerteil ab. Abgefragt mit dem Ticket des Benutzers - SYSVOL
+ *      und die Konten darf jeder Domaenenbenutzer lesen.
  *
  *   1. LDAP (ldapc.c, SASL GSSAPI, Ticket aus der Ablage von LOGON oder
  *      KINIT): Konto (sAMAccountName) -> DN, tokenGroups (alle Gruppen,
@@ -20,8 +27,14 @@
  *      (Steuerung SD_FLAGS): das Recht "Gruppenrichtlinie uebernehmen"
  *      muss fuer eine SID des Kontos gelten (Sicherheitsfilterung).
  *   3. SYSVOL: SMBCLI -k holt je GPO User\Preferences\Drives\Drives.xml
- *      nach %TEMP% - vom DC, mit dem LDAP sprach (ohne DFS: \\Domaene\
- *      SysVol liegt auf jedem DC).
+ *      und User\Registry.pol (Rechner: Machine\Registry.pol) nach %TEMP%
+ *      - vom DC, mit dem LDAP sprach (ohne DFS: \\Domaene\SysVol liegt
+ *      auf jedem DC).
+ *   3a. Registry.pol: Software\Policies unter HKLM bzw. HKCU wird geleert
+ *      und aus den Dateien der GPOs in ihrer Reihenfolge neu geschrieben
+ *      (wie Windows; die spaeteren gewinnen), samt **del., **delvals.,
+ *      **DeleteValues, **DeleteKeys, **soft.. Danach FIREWALL /LOAD /Q
+ *      (Richtlinie der Firewall, HKLM\...\WindowsFirewall).
  *   4. Drives.xml: je <Drive> Aktion C/R/U/D, Buchstabe, Pfad,
  *      Zielgruppenadressierung (FilterGroup, FilterUser,
  *      FilterCollection mit UND/ODER/NICHT) -> NET USE ... /NOSAVE bzw.
@@ -38,6 +51,7 @@
 #include "util.h"
 #include "krb5.h"
 #include "ldapc.h"
+#include "regcli.h"
 
 #define NGPO    16                      /* GPOs je Lauf                   */
 #define NSID    64                      /* SIDs des Kontos                */
@@ -46,6 +60,10 @@
 static char args[FAPI_ARGLEN], w[300], user[64], udn[256], tmp[FAPI_PATHLEN];
 static char cl[FAPI_ARGLEN], share[80], ev[160];
 static unsigned report, verbose, quiet, nfail;
+static unsigned target = 3;             /* 1 Rechner, 2 Benutzer          */
+static unsigned mach, g0, mdone;        /* Durchgang Rechner; erster GPO
+                                           des Durchgangs; Rechnerseite
+                                           gelesen                       */
 
 /* SIDs des Kontos (binaer, je bis 28 Byte; [0] = Laenge) */
 static u8 sids[NSID][29];
@@ -57,10 +75,11 @@ struct gpo {
     char name[48];                      /* displayName                    */
     char path[128];                     /* gPCFileSysPath                 */
     u8   enforced, cont, state;         /* state: GS_*                    */
+    u8   mach;                          /* Computerkonfiguration          */
 };
 #define GS_NEW      0
 #define GS_APPLY    1                   /* gilt                           */
-#define GS_OFF      2                   /* Benutzerteil abgeschaltet      */
+#define GS_OFF      2                   /* Benutzer-/Computerteil aus     */
 #define GS_DENIED   3                   /* Sicherheitsfilter              */
 #define GS_GONE     4                   /* GPO nicht lesbar/weg           */
 #define GS_SHARE    5                   /* anderer Server/Freigabe        */
@@ -184,6 +203,7 @@ static unsigned want;                   /* W_*: was die Antworten fuellen */
 #define W_TOKEN 2
 #define W_LINK  3
 #define W_GPO   4
+#define W_MACH  5
 static char lk[1024];                   /* gPLink                         */
 static unsigned gpopt, gflags, sdn;
 #define sd tb                           /* nTSecurityDescriptor (DACL):
@@ -200,6 +220,10 @@ static void take(const u8 *a, unsigned an, const u8 *v, unsigned vn)
         break;
     case W_TOKEN:
         if (is(a, an, "tokenGroups"))
+            sid_add(v, vn);
+        break;
+    case W_MACH:                        /* Rechnerkonto                   */
+        if (is(a, an, "objectSid") || is(a, an, "tokenGroups"))
             sid_add(v, vn);
         break;
     case W_LINK:
@@ -291,6 +315,7 @@ static unsigned search(const char *dn, unsigned scope, int sdflags,
 
 static const char *const at_user[] = { "objectSid", 0 };
 static const char *const at_tok[] = { "tokenGroups", 0 };
+static const char *const at_mach[] = { "objectSid", "tokenGroups", 0 };
 static const char *const at_link[] = { "gPLink", "gPOptions", 0 };
 static const char *const at_gpo[] = { "displayName", "gPCFileSysPath", "flags",
                                       "nTSecurityDescriptor", 0 };
@@ -389,6 +414,7 @@ static void add_links(unsigned c)
         gp[ngp].enforced = (u8)((opt & 2) != 0);
         gp[ngp].cont = (u8)c;
         gp[ngp].state = GS_NEW;
+        gp[ngp].mach = (u8)mach;
         gp[ngp].name[0] = gp[ngp].path[0] = 0;
         ngp++;
     }
@@ -426,7 +452,7 @@ static void find_gpos(void)
         }
         if (gpopt & 1)                  /* Vererbung deaktiviert: von oben
                                            nur noch erzwungene            */
-            for (i = n = 0; i < ngp; i++)
+            for (i = n = g0; i < ngp; i++)
                 if (gp[i].enforced) {
                     if (n != i)
                         cr_cpy(&gp[n], &gp[i], sizeof(gp[0]));
@@ -446,8 +472,8 @@ static void find_gpos(void)
 static void order_gpos(void)
 {
     static struct gpo t;
-    unsigned i, j, n = 0;
-    for (i = 0; i < ngp; i++)           /* nicht erzwungene nach vorn     */
+    unsigned i, j, n = g0;
+    for (i = g0; i < ngp; i++)          /* nicht erzwungene nach vorn     */
         if (!gp[i].enforced) {
             cr_cpy(&t, &gp[i], sizeof(t));
             for (j = i; j > n; j--)
@@ -466,14 +492,15 @@ static void order_gpos(void)
 static void read_gpos(void)
 {
     unsigned i;
-    for (i = 0; i < ngp; i++) {
+    for (i = g0; i < ngp; i++) {
         cg = &gp[i];
         sdn = 0;
         gflags = 0;
         want = W_GPO;
         if (!search(cg->dn, 0, 1, at_gpo) || !cg->path[0])
             cg->state = GS_GONE;
-        else if (gflags & 1)            /* GPO_FLAG_USER_DISABLE          */
+        else if (gflags & (mach ? 2 : 1))   /* GPO_FLAG_USER_DISABLE bzw.
+                                               _MACHINE_DISABLE           */
             cg->state = GS_OFF;
         else if (!may_apply())
             cg->state = GS_DENIED;
@@ -503,8 +530,8 @@ static const char *unc_split(const char *p, char *s, unsigned max)
     return *p ? p + 1 : p;
 }
 
-/* %TEMP%\GPn.XML */
-static void xml_name(char *d, unsigned i)
+/* %TEMP%\GPn.XML bzw. GPn.POL */
+static void gp_file(char *d, unsigned i, const char *ext)
 {
     unsigned n = slen(tmp);
     scopy(d, tmp, FAPI_PATHLEN);
@@ -514,8 +541,10 @@ static void xml_name(char *d, unsigned i)
         d[n++] = (char)('0' + i / 10);
     d[n++] = (char)('0' + i % 10);
     d[n] = 0;
-    scat(d, ".XML", FAPI_PATHLEN);
+    scat(d, ext, FAPI_PATHLEN);
 }
+#define xml_name(d, i)  gp_file(d, i, ".XML")
+#define pol_name(d, i)  gp_file(d, i, ".POL")
 
 static void prog(char *d, const char *name)
 {
@@ -577,6 +606,8 @@ static void fetch(void)
     for (i = 0; i < ngp; i++) {
         xml_name(w, i);
         DosDelete(w);
+        pol_name(w, i);
+        DosDelete(w);
         if (gp[i].state != GS_APPLY)
             continue;
         r = unc_split(gp[i].path, s2, sizeof(s2));
@@ -590,7 +621,13 @@ static void fetch(void)
         }
         DosWrite(h, "get \\", 5);
         DosWrite(h, r, slen(r));
-        wline(h, "\\User\\Preferences\\Drives\\Drives.xml ", w, 0);
+        wline(h, gp[i].mach ? "\\Machine\\Registry.pol " : "\\User\\Registry.pol ", w, 0);
+        if (!gp[i].mach) {
+            xml_name(w, i);
+            DosWrite(h, "get \\", 5);
+            DosWrite(h, r, slen(r));
+            wline(h, "\\User\\Preferences\\Drives\\Drives.xml ", w, 0);
+        }
         any = 1;
     }
     wline(h, "quit", 0, 0);
@@ -1055,17 +1092,368 @@ static void apply_xml(unsigned gi)
         DosDelete(f);
 }
 
+/* ---- Registry.pol ([MS-GPREG]) ----------------------------------------- */
+
+/* "PReg", Version 1, dann je Eintrag in UTF-16LE
+   [Schluessel\0;Wert\0;Typ(4);Groesse(4);Daten]. Lesen ueber xb wie das XML,
+   Namen nach ANSI (bis U+00FF, sonst '?'), Daten roh (REG_SZ bleibt
+   UTF-16 wie in der Registrierung). */
+#define pkey    ((char *)sb)            /* Schluessel (ANSI)              */
+#define pval    ((char *)sb + 520)      /* Wertname                       */
+#define okey    ((char *)sb + 800)      /* offener Schluessel             */
+#define pnam    ((char *)sb + 1320)     /* Name beim Loeschen             */
+#define PDATN   LBUF                    /* Daten in tb                    */
+static HKEY_T proot, ph;                /* HKLM/HKCU; offen zu okey       */
+static unsigned npol;                   /* geschriebene Werte             */
+
+static int pbyte(void)
+{
+    if (xp >= xn) {
+        if (xeof)
+            return -1;
+        xn = DosRead(xh, xb, XBN);
+        xp = 0;
+        if (FAPI_FAILED(xn) || !xn) {
+            xn = 0;
+            xeof = 1;
+            return -1;
+        }
+    }
+    return (u8)xb[xp++];
+}
+
+static unsigned pword(void)             /* 0xFFFF = Ende                  */
+{
+    int a = pbyte(), b = pbyte();
+    return a < 0 || b < 0 ? 0xFFFF : (unsigned)a | (unsigned)b << 8;
+}
+
+static u32 pdword(void)
+{
+    u32 v = pword();
+    return v | (u32)pword() << 16;
+}
+
+/* Zeichenkette bis 0 -> d (ANSI), danach ';' -> 0 ok */
+static int pstr(char *d, unsigned max)
+{
+    unsigned u, n = 0;
+    while ((u = pword()) != 0) {
+        if (u == 0xFFFF)
+            return 1;
+        if (n < max - 1)
+            d[n++] = (char)(u < 0x100 ? u : '?');
+    }
+    d[n] = 0;
+    return pword() != ';';
+}
+
+static int pre(const char *s, const char *p)    /* p am Anfang von s?   */
+{
+    return ncase(s, p, slen(p));
+}
+
+/* UTF-16-Daten (Liste "a;b;") -> naechstes Element nach pnam, 0 = Ende */
+static unsigned plist(unsigned i, unsigned n)
+{
+    unsigned k = 0, u;
+    for (; i + 1 < n; i += 2) {
+        u = tb[i] | tb[i + 1] << 8;
+        if (!u)
+            break;
+        if (u == ';') {
+            if (k)
+                break;
+            continue;
+        }
+        if (k < 259)
+            pnam[k++] = (char)(u < 0x100 ? u : '?');
+    }
+    pnam[k] = 0;
+    return k ? i + 2 : 0;
+}
+
+/* okey mit allen Unterschluesseln loeschen (Unterschluessel zuerst) */
+static void del_tree(HKEY_T root, const char *key)
+{
+    HKEY_T hs[8];
+    unsigned d = 0;
+    if (rc_open(root, key, REG_OPTION_OPEN_LINK, &hs[0]))
+        return;
+    for (;;) {
+        if (!rc_enumkey(hs[d], 0, pnam, 260, 0)) {
+            if (d + 1 >= 8 || rc_open(hs[d], pnam, REG_OPTION_OPEN_LINK, &hs[d + 1]))
+                break;
+            d++;
+            continue;
+        }
+        rc_delkey(hs[d], "");
+        rc_close(hs[d]);
+        if (!d)
+            break;
+        d--;
+    }
+    while (d)                           /* abgebrochen: Griffe zu         */
+        rc_close(hs[d--]);
+}
+
+static void pclose(void)
+{
+    if (ph)
+        rc_close(ph);
+    ph = 0;
+    okey[0] = 0;
+}
+
+/* Schluessel pkey oeffnen (anlegen, wenn mk) -> 0 ok */
+static int popen(int mk)
+{
+    if (ph && same(okey, pkey))
+        return 0;
+    pclose();
+    if (mk ? rc_create(proot, pkey, 0, 0, &ph, 0) : rc_open(proot, pkey, 0, &ph)) {
+        ph = 0;
+        return 1;
+    }
+    scopy(okey, pkey, 520);
+    return 0;
+}
+
+/* Wert fuer /R und /V zeigen */
+static void pshow(const char *was, u32 type, unsigned n)
+{
+    unsigned i, u;
+    out(proot == HKEY_LOCAL_MACHINE ? "  HKLM\\" : "  HKCU\\");
+    out(pkey);
+    out(" ");
+    out(pval[0] ? pval : "(Standard)");
+    out(was);
+    if (type == REG_DWORD && n == 4) {
+        out(" = ");
+        put_num(get32(tb), 0, 0);
+    } else if ((type == REG_SZ || type == 2) && n) {
+        out(" = \"");
+        for (i = 0; i + 1 < n && i < 160; i += 2) {
+            u = tb[i] | tb[i + 1] << 8;
+            if (!u)
+                break;
+            ev[0] = (char)(u < 0x80 ? u : '?');
+            ev[1] = 0;
+            out(ev);
+        }
+        out("\"");
+    } else if (!*was) {
+        out(" (Typ ");
+        put_num(type, 0, 0);
+        out(", ");
+        put_num(n, 0, 0);
+        out(" Byte)");
+    }
+    out("\r\n");
+}
+
+static void pentry(u32 type, unsigned n)
+{
+    unsigned i;
+    u32 t, l;
+    if (pre(pval, "**")) {
+        if (pre(pval, "**del.")) {
+            cr_cpy(pval, pval + 6, slen(pval + 6) + 1);
+            if (report || verbose)
+                pshow(" l\x94schen", 0, 0);
+            if (!report && !popen(0))
+                rc_delval(ph, pval);
+        } else if (pre(pval, "**delvals")) {
+            pval[0] = 0;
+            if (report || verbose)
+                pshow(" - alle Werte l\x94schen", 0, 0);
+            if (!report && !popen(0))
+                while (l = 260, !rc_enumval(ph, 0, pnam, &l, 0, 0, 0))
+                    if (rc_delval(ph, pnam))
+                        break;
+        } else if (pre(pval, "**DeleteValues")) {
+            if (!report && !popen(0))
+                for (i = 0; (i = plist(i, n)) != 0;)
+                    rc_delval(ph, pnam);
+        } else if (pre(pval, "**DeleteKeys")) {
+            for (i = 0; (i = plist(i, n)) != 0;) {
+                pclose();
+                l = slen(pkey);
+                if (l + slen(pnam) + 2 > 520)
+                    continue;
+                pkey[l] = '\\';
+                scopy(pkey + l + 1, pnam, 520 - l - 1);
+                if (!report)
+                    del_tree(proot, pkey);
+                pkey[l] = 0;
+            }
+        } else if (pre(pval, "**soft.")) {
+            cr_cpy(pval, pval + 7, slen(pval + 7) + 1);
+            if (report || verbose)
+                pshow(" (nur wenn neu)", type, n);
+            if (!report && !popen(1) && (l = 0, rc_query(ph, pval, &t, 0, &l))) {
+                rc_set(ph, pval, type, tb, n);
+                npol++;
+            }
+        }                               /* **SecureKey u. a.: nichts      */
+        return;
+    }
+    if (!pval[0] && !n) {               /* nur den Schluessel anlegen     */
+        if (!report)
+            popen(1);
+        return;
+    }
+    if (report || verbose)
+        pshow("", type, n);
+    if (!report && !popen(1) && !rc_set(ph, pval, type, tb, n))
+        npol++;
+}
+
+/* Registry.pol des GPO gi anwenden */
+static void apply_pol(unsigned gi)
+{
+    static char f[FAPI_PATHLEN];
+    unsigned n, i, bad = 0;
+    u32 type, size;
+    pol_name(f, gi);
+    xh = DosOpen(f);
+    if (FAPI_FAILED(xh)) {
+        vsay("  keine Registrierungsrichtlinien\r\n");
+        return;
+    }
+    xn = xp = xeof = 0;
+    if (pdword() != 0x67655250UL || pdword() != 1) {    /* "PReg", 1      */
+        bad = 1;
+        goto done;
+    }
+    while ((n = pword()) != 0xFFFF) {
+        if (n != '[' || pstr(pkey, 520) || pstr(pval, 260)) {
+            bad = 1;
+            break;
+        }
+        type = pdword();
+        if (pword() != ';') {
+            bad = 1;
+            break;
+        }
+        size = pdword();
+        if (pword() != ';') {
+            bad = 1;
+            break;
+        }
+        for (i = 0; (u32)i < size; i++) {
+            int c = pbyte();
+            if (c < 0)
+                break;
+            if (i < PDATN)
+                tb[i] = (u8)c;
+        }
+        if ((u32)i < size || pword() != ']') {
+            bad = 1;
+            break;
+        }
+        if (size <= PDATN)
+            pentry(type, (unsigned)size);
+    }
+done:
+    pclose();
+    DosClose(xh);
+    if (bad && !quiet) {
+        out("  ");
+        out(gp[gi].name);
+        out(": Registry.pol besch\x84" "digt - Rest \x81" "bersprungen\r\n");
+    }
+    if (!verbose)
+        DosDelete(f);
+}
+
+/* Software\Policies einer Seite leeren und aus allen GPOs neu schreiben */
+static void apply_pols(unsigned m)
+{
+    unsigned i;
+    proot = m ? HKEY_LOCAL_MACHINE : HKEY_CURRENT_USER;
+    if (!report)
+        del_tree(proot, "Software\\Policies");
+    if (verbose || report)
+        out(m ? "Registrierungsrichtlinien (Computer):\r\n"
+              : "Registrierungsrichtlinien (Benutzer):\r\n");
+    for (i = 0; i < ngp; i++)
+        if (gp[i].state == GS_APPLY && gp[i].mach == (u8)m) {
+            if (verbose) {
+                out(" ");
+                out(gp[i].name);
+                out(":\r\n");
+            }
+            apply_pol(i);
+        }
+}
+
 /* ---- Hauptprogramm ----------------------------------------------------- */
 
-static const char *state_txt(unsigned s)
+static const char *state_txt(unsigned i)
 {
-    switch (s) {
+    switch (gp[i].state) {
     case GS_APPLY:  return "angewendet";
-    case GS_OFF:    return "Benutzerteil deaktiviert";
+    case GS_OFF:    return gp[i].mach ? "Computerteil deaktiviert" : "Benutzerteil deaktiviert";
     case GS_DENIED: return "Sicherheitsfilter (nicht \x81" "bernommen)";
     case GS_SHARE:  return "anderer SYSVOL-Pfad - \x81" "bersprungen";
     default:        return "nicht lesbar";
     }
+}
+
+/* Konto (udn) -> GPOs des Durchgangs ab g0 */
+static void gpo_pass(void)
+{
+    ncont = 0;
+    find_gpos();
+    order_gpos();
+    read_gpos();
+}
+
+/* Rechnerseite: DN aus DOMAIN.KEY (gelesen nach tb), SIDs des Kontos */
+static void machine_pass(void)
+{
+    struct djfile *d = (struct djfile *)tb;
+    if (dj_path(w, sizeof(w)) || dj_read(d, w) || !d->dn[0]) {
+        vsay("Rechner nicht in der Dom\x84ne (DOMAIN.KEY) - Computerteil entf\x84llt.\r\n");
+        return;
+    }
+    scopy(udn, d->dn, sizeof(udn));
+    mach = 1;
+    nsid = 0;
+    want = W_MACH;
+    if (!search(udn, 0, 0, at_mach)) {
+        if (!quiet) {
+            out("Rechnerkonto ");
+            out(udn);
+            out(" nicht gefunden - Computerteil entf\x84llt.\r\n");
+        }
+        mach = 0;
+        return;
+    }
+    if (nsid == 1) {                    /* tokenGroups nicht lesbar:
+                                           Domaenencomputer (RID 515)    */
+        cr_cpy(sids[1], sids[0], sids[0][0] + 1);
+        sids[1][sids[1][0] - 3] = 0x03;
+        sids[1][sids[1][0] - 2] = 0x02;
+        sids[1][sids[1][0] - 1] = 0;
+        sids[1][sids[1][0]] = 0;
+        nsid = 2;
+    }
+    sid_add((const u8 *)"\x01\x01\0\0\0\0\0\x01\0\0\0\0", 12);  /* Jeder (S-1-1-0) */
+    sid_add((const u8 *)"\x01\x01\0\0\0\0\0\x05\x0B\0\0\0", 12); /* Authentifizierte Benutzer */
+    if (verbose) {
+        out("Rechner ");
+        out(udn);
+        out(", SIDs: ");
+        utoa(nsid, w);
+        out(w);
+        out("\r\n");
+    }
+    gpo_pass();
+    mdone = 1;
+    mach = 0;
+    g0 = ngp;
 }
 
 void main(void)
@@ -1082,10 +1470,16 @@ void main(void)
             verbose = 1;
         else if (w[0] == '/' && up(w[1]) == 'Q' && !w[2])
             quiet = 1;
+        else if (ncase(w, "/TARGET:COMPUTER", 17))
+            target = 1;
+        else if (ncase(w, "/TARGET:USER", 13))
+            target = 2;
         else
-            fail("Aufruf: GPUPDATE [/R] [/V] [/Q]\r\n"
-                 "  Laufwerkszuordnungen der Gruppenrichtlinien (Benutzer) anwenden.\r\n"
-                 "  /R nur anzeigen, was gilt   /V jeden Schritt zeigen   /Q still", 2);
+            fail("Aufruf: GPUPDATE [/TARGET:COMPUTER|USER] [/R] [/V] [/Q]\r\n"
+                 "  Gruppenrichtlinien anwenden: Registrierungsrichtlinien (Computer und\r\n"
+                 "  Benutzer, Software\\Policies) und Laufwerkszuordnungen (Benutzer).\r\n"
+                 "  /TARGET  nur eine Seite   /R nur anzeigen, was gilt\r\n"
+                 "  /V jeden Schritt zeigen   /Q still", 2);
     }
     if (krb_cc_open() <= 0 || krb_cc_get(0, &tgt))
         fail("Kein Kerberos-Ticket (erst LOGON oder KINIT).", 1);
@@ -1110,35 +1504,41 @@ void main(void)
     rootdse();
     sasl_bind();
 
-    /* Konto und Gruppen */
-    want = W_USER;
-    if (!search(base, 2, 0, at_user) || !udn[0])
-        fail("Konto im Verzeichnis nicht gefunden.", 1);
-    want = W_TOKEN;
-    search(udn, 0, 0, at_tok);
-    sid_add((const u8 *)"\x01\x01\0\0\0\0\0\x01\0\0\0\0", 12);  /* Jeder (S-1-1-0) */
-    sid_add((const u8 *)"\x01\x01\0\0\0\0\0\x05\x0B\0\0\0", 12); /* Authentifizierte Benutzer */
-    if (verbose) {
-        out("Konto ");
-        out(udn);
-        out(", SIDs: ");
-        utoa(nsid, w);
-        out(w);
-        out("\r\n");
+    if (target & 1)
+        machine_pass();
+    if (target & 2) {
+        /* Konto und Gruppen */
+        nsid = 0;
+        want = W_USER;
+        if (!search(base, 2, 0, at_user) || !udn[0])
+            fail("Konto im Verzeichnis nicht gefunden.", 1);
+        want = W_TOKEN;
+        search(udn, 0, 0, at_tok);
+        sid_add((const u8 *)"\x01\x01\0\0\0\0\0\x01\0\0\0\0", 12);  /* Jeder (S-1-1-0) */
+        sid_add((const u8 *)"\x01\x01\0\0\0\0\0\x05\x0B\0\0\0", 12); /* Authentifizierte Benutzer */
+        if (verbose) {
+            out("Konto ");
+            out(udn);
+            out(", SIDs: ");
+            utoa(nsid, w);
+            out(w);
+            out("\r\n");
+        }
+        gpo_pass();
     }
-
-    find_gpos();
-    order_gpos();
-    read_gpos();
     ldap_close();
 
     if (verbose || report)
         for (i = 0; i < ngp; i++) {
-            out(i ? "" : "Gruppenrichtlinienobjekte (in der Reihenfolge der Anwendung):\r\n");
+            if (!i || gp[i].mach != gp[i - 1].mach)
+                out(gp[i].mach ? "Computerkonfiguration, Gruppenrichtlinienobjekte "
+                                 "(in der Reihenfolge der Anwendung):\r\n"
+                               : "Benutzerkonfiguration, Gruppenrichtlinienobjekte "
+                                 "(in der Reihenfolge der Anwendung):\r\n");
             out("  ");
             out(gp[i].name);
             out(gp[i].enforced ? " [erzwungen]: " : ": ");
-            out(state_txt(gp[i].state));
+            out(state_txt(i));
             out("\r\n");
             if (verbose && gp[i].path[0]) {
                 out("    ");
@@ -1149,28 +1549,40 @@ void main(void)
     for (i = k = 0; i < ngp; i++)
         if (gp[i].state == GS_APPLY)
             k++;
-    if (!k) {
+    if (k)
+        fetch();
+    else
         say("Keine Gruppenrichtlinie gilt f\x81r dieses Konto.\r\n");
-        DosExit(0);
-    }
-    fetch();
-    if (verbose || report)
-        out("Laufwerkszuordnungen:\r\n");
-    for (i = 0; i < ngp; i++)
-        if (gp[i].state == GS_APPLY) {
-            if (verbose) {
-                out(" ");
-                out(gp[i].name);
-                out(":\r\n");
+    /* Registrierungsrichtlinien: auch ohne GPO leeren (Richtlinie weg) */
+    if (mdone)
+        apply_pols(1);
+    if (target & 2)
+        apply_pols(0);
+    if (npol && !report)
+        rc_flush();
+    if ((target & 2) && k) {
+        if (verbose || report)
+            out("Laufwerkszuordnungen:\r\n");
+        for (i = 0; i < ngp; i++)
+            if (gp[i].state == GS_APPLY && !gp[i].mach) {
+                if (verbose) {
+                    out(" ");
+                    out(gp[i].name);
+                    out(":\r\n");
+                }
+                apply_xml(i);
             }
-            apply_xml(i);
-        }
+    }
     if (report) {
         for (i = 0; i < ngp; i++) {
             xml_name(w, i);
             DosDelete(w);
         }
         DosExit(0);
+    }
+    if (mdone) {                        /* Richtlinie der Firewall         */
+        prog(cl, "FIREWALL.EXE /LOAD /Q");
+        run(0, 0);
     }
     if (nfail) {
         say("Gruppenrichtlinien angewendet, nicht alle Laufwerke verbunden.\r\n");

@@ -245,6 +245,10 @@ Datum übernommen). Code von Wechselmedien (Diskette, CD, ZIP, Loop)
 verwirft der Kernel nie (codeswap.c `removable`, Wunsch des Nutzers) –
 SETUP fragt am Ende nicht mehr nach Diskette 1. Diskette 1 danach ~615 KB frei, Diskette 2 ~300 KB.
 Neues Werkzeug nur auf Diskette 2: in `HDDOS`/`HDDEMO` eintragen.
+KINIT.EXE (29 KB) ist am 10.12.2026 von Diskette 1 zu LOGON/KLIST/
+KDESTROY auf Diskette 2 gewandert: FIREWALL.EXE (Diskette 1, lädt beim
+Start die Regeln) wuchs mit der Gruppenrichtlinie und der Registry-
+Bibliothek um 9 KB; Diskette 1 danach 20 KB frei.
 Diskette 3 (21.11.2026, Erlaubnis des Nutzers: „wenn 2 Disketten nicht
 reichen, mach mehr“): `atdos-fd3.img` mit `HDMDOS` (COMMAND4) in
 \DOS\MDOS; SETUP.ID trägt so viele KB-Zahlen wie Disketten, SETUP

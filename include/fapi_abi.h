@@ -873,6 +873,7 @@ struct fapi_hostname {
 #define FWR_LOCAL           0x01    /* Netz: eigenes Netz der Karte         */
 #define FWR_DENY            0x02    /* sperren statt erlauben               */
 #define FWR_OUT             0x04    /* ausgehend (Ziel statt Herkunft)      */
+#define FWR_GPO             0x08    /* aus der Gruppenrichtlinie (FIREWALL; TCPIP.SYS merkt es nur) */
 struct fapi_fwrule {
     char           prog[13];        /* "NC.EXE", "*" = jedes Programm   */
     unsigned char  proto;           /* FWP_*                            */
