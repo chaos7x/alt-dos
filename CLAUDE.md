@@ -138,6 +138,11 @@ und EA). Reiner 286-Code, braucht nur `get_ticks`.
 (25) PRINT macht bei nicht bereitem Drucker mit dem Rest weiter statt von
 vorn (main 0493834, apps/task_print.c `worker`), und druckt selbst, wenn
 der Hintergrund-Task nicht startet (main 9f04c0f). Reine Programmlogik.
+(26) Vorladen voll (main 1dbc905, kernel/preload.c, kernel.c
+`cfg_drvpath`/`cfg_dupifs`): erst BASEDEV=, beim HPFS-Start HPFS.IFS,
+NPRE 32, Rest von der Startpartition, doppelte IFS=-Zeile „schon
+geladen“. Real-Mode-Teil ist 286-Code; mit dem HPFS-Start zusammen
+übernehmen.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
