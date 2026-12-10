@@ -157,6 +157,10 @@ wenig Speicher erst recht nötig.
 gui/gsrv.c `fx_detach`/`fx_start`, gui/print.c): DosExecPgm meldet bei
 EXEC_DETACH/EXEC_ASYNC Fehler als 1..5, geprüft wurde mit FAPI_FAILED.
 Mit dem Spooler (Drucken Stufe 3b) übernehmen.
+(29) GUI: Systemverzeichnis \DOS\GUI\SYSTEM beim ersten
+GetSystemDirectory anlegen (gui/ini.c), INT 21h 36h und DPB 32h über
+`dfree()` mit Clustern bis 16 KB (gui/krnl.c) – main 2db279b,
+Office-4.2c-Setup.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
