@@ -198,6 +198,9 @@ FAPI_VERSION-Regel übernehmen (Build-Nummer 240.n bleibt).
 FWR_DENY/FWR_OUT, fw_opol, fw_out in tcp_connect/sk_send/net_ping,
 fw_local), fapi_abi.h (FW_OPOL, opol), FIREWALL.EXE DENY/OUT/POLICY/
 SAVE, NC/PING-Meldung – reiner C-Code, TCPIP.SYS baut auf 5.x mit -2.
+(40) Registry Stufe 3, NETUSE.LST (main 13721b9): netuse_in/out in
+task_regsrv.c (HKCU\Network\<L> wie NT, SaveConnections) – reiner
+C-Code, mit REGSRV übernehmbar.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
