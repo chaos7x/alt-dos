@@ -7,6 +7,7 @@
 ; nach 1000:0000 (linear 10000h) und springt im Real Mode dorthin.
 ; Programme liegen als Dateien im Dateisystem und laedt der Kernel selbst.
 
+%include "atver.inc"             ; ATDOS_VER, ATDOS_OEM (aus VERSION)
 bits 16
 org 0x7C00
 
@@ -163,7 +164,7 @@ putc:   push    bx
 
 lba     dw 1
 nsect   dw 0
-msg_load db "AT-DOS 6.6 wird geladen", 0
+msg_load db "AT-DOS ", ATDOS_VER, " wird geladen", 0
 msg_err  db 13, 10, "Diskettenfehler!", 0
 msg_nosys db "Keine Systemdiskette - wechseln und Taste dr", 0x81, "cken", 13, 10, 0
 kname    db "ATDOS   SYS"

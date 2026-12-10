@@ -4,6 +4,17 @@
 Aus CLAUDE.md hierher verschoben (08.12.2026, Wunsch des Nutzers: CLAUDE.md
 nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
 
+Versionsnummer an einer Stelle (10.12.2026, Wunsch des Nutzers): die
+Datei `VERSION` im Stamm (eine Zeile `X.Y` oder `X.Y.Z`). build.sh prüft
+die Form und erzeugt `build/atver.h` (`ATDOS_VER` „6.6“, `ATDOS_OEM`
+„ATDOS6.6“ auf 8 Zeichen, `ATDOS_FAPI` 063Ch) und `build/atver.inc`
+(NASM); `include/fapi_abi.h` setzt `FAPI_VERSION` daraus,
+`tools/mkhpfs.py` liest `ATDOS_OEM` aus der Umgebung. Für eine neue
+Version (auch X.Y.1 auf einem Freigabezweig) genügt es, `VERSION` zu
+ändern; die dritte Stelle ändert `FAPI_VERSION` nicht (wie bei 5.3.1
+und 6.5.1). Vorher waren es 16 Dateien (cbca925). In QEMU geprüft: VER
+„AT-DOS 6.6 … FAPI-Version 6.60“, Bootsektoren und HPFS-OEM unverändert.
+
 AT-DOS 6.5.1 (Entscheidung des Nutzers, 09.12.2026): Zweig `6.5.1` = 6.5
 plus Korrektur von `kernel/pnp.c` (auf `main` 7277235): ein `switch` im
 Startcode wurde eine Sprungtabelle, deren Offsets Watcom relativ zu ITEXT

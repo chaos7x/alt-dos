@@ -310,7 +310,7 @@ class HPFS:
         if boot:
             b[:len(boot)] = boot
         b[0:3] = b[0:3] if boot else b'\xEB\x3C\x90'
-        b[3:11] = b'ATDOS6.6'
+        b[3:11] = os.environ.get('ATDOS_OEM', 'ATDOS').encode()[:8].ljust(8)  # build.sh, aus VERSION
         struct.pack_into('<HBHBHHBHHHII', b, 11, 512, 1, 1, 0, 0, n if n < 65536 else 0,
                          0xF8, 0, self.geom[1], self.geom[0], self.hidden, n if n >= 65536 else n)
         b[36], b[37], b[38] = 0x80, 0, 0x28

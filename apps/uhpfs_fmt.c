@@ -312,7 +312,7 @@ static int do_format(int quick)
     zero(b, 512);
     b[0] = 0xEB; b[1] = 0x3C; b[2] = 0x90;
     for (i = 0; i < 8; i++)
-        b[3 + i] = (unsigned char)"ATDOS6.6"[i];
+        b[3 + i] = (unsigned char)ATDOS_OEM[i];
     wr16(b + 11, 512);
     b[13] = 1;
     wr16(b + 14, 1);

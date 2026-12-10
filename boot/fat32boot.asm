@@ -17,6 +17,7 @@
 ; 0000:7E00 - die Datei ist 1024 Byte lang, die zweite Haelfte ist
 ; Sektor 2, Adressen laufen durch.
 
+%include "atver.inc"             ; ATDOS_VER, ATDOS_OEM (aus VERSION)
 cpu 386
 bits 16
 org 0x7C00
@@ -160,7 +161,7 @@ puts:   lodsb
         jmp     puts
 .done:  ret
 
-msg_load  db "AT-DOS 6.6 wird geladen", 13, 10, 0
+msg_load  db "AT-DOS ", ATDOS_VER, " wird geladen", 13, 10, 0
 msg_err   db "Lesefehler", 0
 
         times 510-($-$$) db 0

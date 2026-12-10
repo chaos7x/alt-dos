@@ -14,6 +14,7 @@
 ;
 ; Braucht MS-DOS ab 4.0 (INT 25h/26h mit Paket fuer Partitionen > 32 MB).
 
+%include "atver.inc"             ; ATDOS_VER, ATDOS_OEM (aus VERSION)
 cpu 286
 bits 16
 org 0x100
@@ -287,7 +288,7 @@ fail:       call    print
 ; ---------------------------------------------------------------------------
 COPYBUF     equ 4096
 
-msg_title   db "ATSYS - AT-DOS 6.6 auf eine Festplatte einrichten", 13, 10, '$'
+msg_title   db "ATSYS - AT-DOS ", ATDOS_VER, " auf eine Festplatte einrichten", 13, 10, '$'
 msg_usage   db "Aufruf von der AT-DOS-Diskette:  ATSYS Laufwerk:   (z. B. ATSYS D:)", 13, 10, '$'
 msg_dos     db "Ben", 0x94, "tigt MS-DOS 4.0 oder neuer.", 13, 10, '$'
 msg_msdos   db "Auf dem Ziel liegt ein MS-DOS - abgebrochen.", 13, 10, '$'

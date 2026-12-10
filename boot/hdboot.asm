@@ -14,6 +14,7 @@
 ; das SCAT-BIOS von 1990 kennt keine LBA-Erweiterungen. Damit muss
 ; ATDOS.SYS unterhalb von Zylinder 1024 liegen.
 
+%include "atver.inc"             ; ATDOS_VER, ATDOS_OEM (aus VERSION)
 cpu 286
 bits 16
 org 0x7C00
@@ -214,7 +215,7 @@ puts:   lodsb
 .done:  ret
 
 kname     db "ATDOS   SYS"
-msg_load  db "AT-DOS 6.6 wird geladen", 13, 10, 0
+msg_load  db "AT-DOS ", ATDOS_VER, " wird geladen", 13, 10, 0
 msg_nokrn db "ATDOS.SYS fehlt", 0
 msg_err   db "Lesefehler", 0
 

@@ -42,8 +42,35 @@ else
 fi
 BUILDREV=$(git rev-parse --short HEAD 2>/dev/null || echo unbekannt)
 git diff --quiet HEAD 2>/dev/null || BUILDREV="$BUILDREV+"
+# Versionsnummer zentral in der Datei VERSION (eine Zeile, z. B. 6.6 oder
+# 6.5.1): daraus Titel/VER/Bootsektoren (ATDOS_VER), OEM-Name der
+# Bootsektoren (ATDOS_OEM, 8 Zeichen) und FAPI_VERSION (Haupt << 8 |
+# Neben * 10, 6.6 -> 063Ch; dritte Stelle zaehlt nicht)
+ATDOS_VER=$(head -n1 VERSION | tr -d ' \r\n')
+case "$ATDOS_VER" in
+    [0-9].[0-9]|[0-9].[0-9].[0-9]) ;;
+    *) echo "FEHLER: VERSION enthaelt '$ATDOS_VER' (erwartet z. B. 6.6)"; exit 1 ;;
+esac
+VMAJ=${ATDOS_VER%%.*}; VMIN=${ATDOS_VER#*.}; VMIN=${VMIN%%.*}
+ATDOS_FAPI=$(printf '0x%02X%02X' $VMAJ $((VMIN * 10)))
+ATDOS_OEM=$(printf '%-8.8s' "ATDOS$ATDOS_VER")
+export ATDOS_VER ATDOS_OEM
+cat > $B/atver.h <<VEREOF
+/* erzeugt von build.sh aus VERSION */
+#define ATDOS_VER   "$ATDOS_VER"
+#define ATDOS_OEM   "$ATDOS_OEM"
+#define ATDOS_FAPI  $ATDOS_FAPI
+VEREOF
+cat > $B/atver.inc <<VEREOF
+; erzeugt von build.sh aus VERSION
+%define ATDOS_VER "$ATDOS_VER"
+%define ATDOS_OEM "$ATDOS_OEM"
+VEREOF
+export NASMENV="-I$B/"          # %include "atver.inc" in allen .asm
+
 cat > $B/version.h <<VEREOF
 /* erzeugt von build.sh */
+#include "atver.h"
 #define ATDOS_BUILD "$BUILDNO"
 #define ATDOS_REV   "$BUILDREV"
 #define ATDOS_DATE  "$(date +%d.%m.%Y)"

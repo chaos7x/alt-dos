@@ -30,6 +30,7 @@
 ; Eigener Code; Aufbau des HPFS nachgelesen in "Inside the HPFS" (MSJ
 ; 9/1989) und fs/hpfs/hpfs.h von Linux (nur gelesen).
 
+%include "atver.inc"             ; ATDOS_VER, ATDOS_OEM (aus VERSION)
 cpu 286
 bits 16
 org 0xB000
@@ -43,7 +44,7 @@ STACK   equ 0xF000
 
         jmp     short start
         nop
-oem         db "ATDOS6.6"
+oem         db ATDOS_OEM
 bps         dw 512
 spc         db 1
 reserved    dw 1
@@ -563,7 +564,7 @@ rdsec:  pusha
 kname     db "ATDOS   SYS"
 kdos      db "DOS"
 ksys      db "SYSTEM"
-msg_load  db "AT-DOS 6.6 wird geladen (HPFS)", 13, 10, 0
+msg_load  db "AT-DOS ", ATDOS_VER, " wird geladen (HPFS)", 13, 10, 0
 msg_nokrn db "ATDOS.SYS fehlt", 0
 msg_bad   db "HPFS besch", 0x84, "digt", 0
 

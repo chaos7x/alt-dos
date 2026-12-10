@@ -10,6 +10,7 @@
 ; Aufrufkonvention zu C: Watcom-Registerkonvention (AX, DX, BX, CX),
 ; aufgerufene Routinen erhalten alle Register ausser AX (bzw. DX:AX).
 
+%include "atver.inc"             ; ATDOS_VER, ATDOS_OEM (aus VERSION)
 cpu 386
 
 KCODE   equ 0x08
@@ -114,7 +115,7 @@ _start:
         jmp     .nput
 .nhalt: hlt
         jmp     .nhalt
-.msg    db 13, 10, "AT-DOS 6.6 braucht einen 80386 oder neuer.", 13, 10
+.msg    db 13, 10, "AT-DOS ", ATDOS_VER, " braucht einen 80386 oder neuer.", 13, 10
           db "Auf dem 80286 l", 0x84, "uft AT-DOS 5.x.", 13, 10, 0
 .is386:
         cli

@@ -51,8 +51,13 @@ Freigaben (Muster seit 6.0, Verlauf in `docs/VERSIONEN.md`): Zweig `X.Y`
 (neueste wird als „latest“ markiert, ältere bauen mit `--latest=false`).
 Vor der Freigabe Zweig `X.Y` als Testfassung `test-X.Y` (Vorabversion,
 Tag ohne `v` wegen des Rulesets); Fehlerbehebungen dann auf `X.Y` und
-`main`, bei Bedarf als X.Y.1. Versionsnummer: Titel/VER, `FAPI_VERSION`,
-Bootsektoren. Die 5.x-Linie (286) liegt auf `5.x` mit eigener CLAUDE.md.
+`main`, bei Bedarf als X.Y.1. Versionsnummer seit 10.12.2026 nur in der
+Datei `VERSION` (eine Zeile, z. B. `6.6` oder `6.5.1`; Wunsch des
+Nutzers): build.sh erzeugt `build/atver.h` (`ATDOS_VER`, `ATDOS_OEM`,
+`ATDOS_FAPI` – `FAPI_VERSION` = Haupt << 8 | Neben * 10) und
+`build/atver.inc` für NASM (`%include "atver.inc"`, `NASMENV=-Ibuild/`);
+Titel/VER/MSD, Bootsektoren, ATSYS, FDISK, Box-Begrüßung, HPFS-OEM
+nehmen sie daher. Neue Versionstexte nie fest schreiben. Die 5.x-Linie (286) liegt auf `5.x` mit eigener CLAUDE.md.
 
 Prüfstufen (Entscheidung des Nutzers, 17./18.11.2026): QEMU (schnell,
 nachsichtig) zum Ausprobieren, **86Box (Referenz) ist Pflicht vor dem

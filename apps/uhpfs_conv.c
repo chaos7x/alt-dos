@@ -1303,7 +1303,7 @@ static int do_convert(void)
     for (i = 3; i < 62; i++)
         b[i] = 0;
     for (i = 0; i < 8; i++)
-        b[3 + i] = (unsigned char)"ATDOS6.6"[i];
+        b[3 + i] = (unsigned char)ATDOS_OEM[i];
     wr16(b + 11, 512);
     b[13] = 1;
     wr16(b + 14, 1);

@@ -231,7 +231,7 @@ static void title_bar(void)
 {
     static char n[] = "Sitzung ??";
     vfill(0, TITLE_ATTR);
-    vputs(0, 1, "AT-DOS 6.6", TITLE_ATTR);
+    vputs(0, 1, "AT-DOS " ATDOS_VER, TITLE_ATTR);
     if (fg >= 0) {
         unsigned v = fg + 1;            /* bis 32 Sitzungen (6.5)        */
         n[8] = (char)(v >= 10 ? '0' + v / 10 : '0' + v);
