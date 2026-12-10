@@ -141,8 +141,10 @@ der Hintergrund-Task nicht startet (main 9f04c0f). Reine Programmlogik.
 (26) Vorladen voll (main 1dbc905, kernel/preload.c, kernel.c
 `cfg_drvpath`/`cfg_dupifs`): erst BASEDEV=, beim HPFS-Start HPFS.IFS,
 NPRE 32, Rest von der Startpartition, doppelte IFS=-Zeile „schon
-geladen“. Real-Mode-Teil ist 286-Code; mit dem HPFS-Start zusammen
-übernehmen.
+geladen“; dazu dca154a (`cfg_hpfs_mod`: HPFS.IFS zu Beginn des
+zweiten Durchgangs laden, sonst fehlen nicht vorgeladene Treiber vor
+der IFS=HPFS.IFS-Zeile). Real-Mode-Teil ist 286-Code; mit dem
+HPFS-Start zusammen übernehmen.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
