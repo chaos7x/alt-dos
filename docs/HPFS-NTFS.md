@@ -424,9 +424,17 @@ Wunsch des Nutzers: „Das setup ist angepasst, das ich fat oder Hpfs
 auswählen kann? – Das und convert noch erweitern. Vor und zurück (von
 fat/32 hin zu Hpfs und zurück).“ Eigener Code wie das Übrige.
 
-- **FAT12/16/32 -> HPFS**: `CONVERT X: /FS:HPFS` (CHKDSK, lange Namen
-  aus `EA DATA. SF` vorher nach VFAT, dann `UHPFS X: /CONVERT`,
-  `apps/uhpfs_conv.c`). Die Dateien bleiben liegen: jede Clusterkette
+- **FAT12/16/32 -> HPFS**: `CONVERT X: /FS:HPFS` (CHKDSK, dann `UHPFS
+  X: /CONVERT`, `apps/uhpfs_conv.c`). Lange Namen aus `EA DATA. SF`
+  liest die Umwandlung seit 10.12.2026 direkt (`ea_load`: Datei bis
+  256 KB in Segmenten nur so groß wie nötig, je Verzeichnis eine Liste
+  der Sätze, `ea_name` füllt den Namen wie eine VFAT-Kette; VFAT hat
+  Vorrang). Die EA-Datei wird nicht übernommen, ihre Cluster sind im
+  HPFS frei. Vorher lief erst `/LFN:VFAT` – der feste Stamm von FAT12/16
+  fasst aber nur 512 Einträge, und ein Abbruch danach ließ VFAT zurück.
+  In QEMU geprüft: FAT16 mit `EA DATA. SF` (Ordner und Dateien mit
+  langen Namen, Umlaute, Unterverzeichnis) -> DIR zeigt alle Namen
+  gleich, Inhalte lesbar, `hpfsck.py` sauber. Die Dateien bleiben liegen: jede Clusterkette
   wird zu HPFS-Bereichen (8 im Fnode, sonst Anodes, bis 480). Nur
   Cluster auf festen Stellen des HPFS (Bitmap jedes Bands, letzter
   Sektor) werden vorher in freie Cluster kopiert. Fnodes, Dnodes,

@@ -19,8 +19,11 @@
  * Partitionstyp 07h. Nur dieser letzte Schritt ist nicht abgesichert.
  *
  * Namen: lange VFAT-Namen werden (ueber Codepage 437) zu HPFS-Namen,
- * sonst der 8.3-Name (Kleinschreibung nach NT-Kennung). EA DATA. SF
- * muss vorher in VFAT umgewandelt sein (CONVERT macht das).
+ * sonst der 8.3-Name (Kleinschreibung nach NT-Kennung). Lange Namen aus
+ * EA DATA. SF (Saetze wie kernel/fat.c) liest die Umwandlung direkt
+ * (10.12.2026; vorher erst CONVERT /LFN:VFAT - der feste Stamm von
+ * FAT12/16 fasst nur 512 Eintraege, und ein Abbruch liess VFAT zurueck).
+ * Die Datei selbst wird nicht uebernommen, ihre Cluster sind im HPFS frei.
  * Verzeichnisse: der Dnode-B-Baum wird von unten nach oben aus den
  * sortierten Eintraegen gebaut (wie tools/mkhpfs.py).
  */
@@ -311,6 +314,145 @@ static int is_long(const unsigned char *nm, unsigned k)
     }
     b = dot == 0xFFFF ? k : dot;
     return !b || b > 8 || (dot != 0xFFFF && k - dot - 1 > 3);
+}
+
+/* ---- lange Namen aus EA DATA. SF ----------------------------------------
+   Saetze in Einheiten zu 32 Byte: 0 'L' (CP437) / 'W' (UTF-16; klein =
+   schon nach VFAT uebertragen), 1 Laenge in Einheiten, 2 Startcluster des
+   Verzeichnisses (0 = Stamm), 6 8.3-Name, 17 Zeichen, ab 18 der Name.
+   Die Datei (bis 256 KB) liegt in bis zu vier Segmenten; je Verzeichnis
+   eine Liste der Saetze (Offsets, bis 16.384) in ea_lsel. */
+#define EA_NSEG 4
+static unsigned ea_seg[EA_NSEG], ea_lsel, ea_ln;
+static unsigned long ea_len;
+
+static unsigned char __far *ea_p(unsigned long o)
+{
+    return (unsigned char __far *)MK_FP(ea_seg[(unsigned)(o >> 16)], (unsigned)o);
+}
+
+static unsigned long ea_rd32(const unsigned char __far *p)
+{
+    return p[2] | ((unsigned long)p[3] << 8) | ((unsigned long)p[4] << 16) |
+           ((unsigned long)p[5] << 24);
+}
+
+/* EA DATA. SF im Stamm suchen und laden; 0 = keine oder geladen */
+static int ea_load(void)
+{
+    static const unsigned char n83[11] = { 'E', 'A', ' ', 'D', 'A', 'T', 'A', ' ', 'S', 'F', ' ' };
+    unsigned i, k, m;
+    unsigned long c = 0, size = 0, o, sec, guard = 0;
+    int found = 0;
+    dir_open(f_type == 32 ? f_rootclus : 0);
+    while (!found && !cv_err && !dir_sec())
+        for (i = 0; i < 512 && !found; i += 32) {
+            if (!fb[i])
+                break;
+            for (k = 0; k < 11 && fb[i + k] == n83[k]; k++)
+                ;
+            if (k == 11 && !(fb[i + 11] & 0x18)) {
+                c = rd16(fb + i + 26);
+                if (f_type == 32)
+                    c |= (unsigned long)rd16(fb + i + 20) << 16;
+                size = rd32(fb + i + 28);
+                found = 1;
+            }
+        }
+    if (cv_err || !found || size < 32)
+        return cv_err;
+    if (size > (unsigned long)EA_NSEG << 16) {
+        cv_fail("EA DATA. SF ist zu gro\xE1 - zuerst CONVERT /LFN:VFAT.");
+        return 1;
+    }
+    for (i = 0; i < EA_NSEG && ((unsigned long)i << 16) < size; i++) {
+        o = size - ((unsigned long)i << 16);    /* Segmente nur so gross wie
+                                                   noetig (Umwandeln beim
+                                                   Neustart ohne Auslagerung) */
+        if (FAPI_FAILED(ea_seg[i] = DosAllocSeg(o >= 0xFFF0UL ? 0 : ((unsigned)o + 15) & ~15U))) {
+            cv_fail("Zu wenig Arbeitsspeicher f\x81r EA DATA. SF.");
+            return 1;
+        }
+    }
+    /* Liste je Verzeichnis: hoechstens ein Eintrag je 32 Byte der Datei */
+    o = (size >> 5) << 2;
+    if (FAPI_FAILED(ea_lsel = DosAllocSeg(o >= 0xFFF0UL ? 0 : ((unsigned)o + 15) & ~15U))) {
+        cv_fail("Zu wenig Arbeitsspeicher f\x81r EA DATA. SF.");
+        return 1;
+    }
+    for (o = 0; o < size && !cv_err; ) {
+        if (c < 2 || c >= f_nclus + 2 || ++guard > f_nclus) {
+            cv_fail("EA DATA. SF besch\x84" "digt - zuerst CHKDSK /F.");
+            return 1;
+        }
+        sec = c2s(c);
+        for (k = 0; k < f_spc && o < size; k++) {
+            if (rd_secs(sec + k, pb, 1)) {
+                cv_fail("Lesefehler in EA DATA. SF.");
+                return 1;
+            }
+            m = size - o < 512 ? (unsigned)(size - o) : 512;
+            for (i = 0; i < m; i++)
+                ea_p(o + i)[0] = pb[i];
+            o += m;
+        }
+        if (o < size)
+            c = fat_get(c);
+    }
+    ea_len = size & ~31UL;
+    return cv_err;
+}
+
+/* Saetze des Verzeichnisses dc sammeln */
+static void ea_dir(unsigned long dc)
+{
+    unsigned long o, __far *l;
+    unsigned char __far *q;
+    ea_ln = 0;
+    if (!ea_len)
+        return;
+    l = (unsigned long __far *)MK_FP(ea_lsel, 0);
+    for (o = 0; o + 32 <= ea_len; o += (unsigned long)q[1] << 5) {
+        q = ea_p(o);
+        if (!q[1])
+            break;
+        if ((q[0] == 'L' || q[0] == 'l' || q[0] == 'W' || q[0] == 'w') && ea_rd32(q) == dc &&
+            ea_ln < 16384)
+            l[ea_ln++] = o;
+    }
+}
+
+/* langer Name zum 8.3-Eintrag e aus den Saetzen -> lfn[] wie bei VFAT */
+static void ea_name(const unsigned char *e, unsigned char sum)
+{
+    unsigned long __far *l = (unsigned long __far *)MK_FP(ea_lsel, 0), o;
+    unsigned char __far *q;
+    unsigned i, k, len, w;
+    for (i = 0; i < ea_ln; i++) {
+        q = ea_p(l[i]);
+        for (k = 0; k < 11 && q[6 + k] == e[k]; k++)
+            ;
+        if (k < 11)
+            continue;
+        len = q[17];
+        w = q[0] == 'W' || q[0] == 'w';
+        if (!len || 18 + (unsigned long)(w ? 2 * len : len) > (unsigned long)q[1] << 5 ||
+            l[i] + ((unsigned long)q[1] << 5) > ea_len)
+            return;
+        o = l[i] + 18;
+        for (k = 0; k < len; k++)
+            if (w) {
+                lfn[k] = ea_p(o)[0] | ((unsigned)ea_p(o + 1)[0] << 8);
+                o += 2;
+            } else {
+                unsigned char c = ea_p(o++)[0];
+                lfn[k] = c < 0x80 ? c : cv437u[c - 0x80];
+            }
+        lfn_n = len;
+        lfn_ok = 1;
+        lfn_sum = sum;
+        return;
+    }
 }
 
 /* Eintrag e -> Name in out (CP437), Laenge; 0 = kein brauchbarer Name */
@@ -743,6 +885,7 @@ static void conv_dir(unsigned long clus, unsigned long fno, unsigned long up_,
     etop = 0;
     lfn_n = 0;
     lfn_ok = 0;
+    ea_dir(isroot ? 0 : clus);          /* Saetze aus EA DATA. SF        */
     dir_open(clus);
     while (!cv_err && !dir_sec()) {
         for (i = 0; i < 512 && !cv_err; i += 32) {
@@ -792,16 +935,25 @@ static void conv_dir(unsigned long clus, unsigned long fno, unsigned long up_,
                 lfn_ok = 0;
                 continue;
             }
+            if (isroot && ea_len && !(e[11] & 0x10) && e[0] == 'E' && e[1] == 'A' &&
+                e[2] == ' ' && e[3] == 'D' && e[8] == 'S' && e[9] == 'F' && e[10] == ' ') {
+                lfn_ok = 0;             /* EA DATA. SF: nicht uebernehmen */
+                lfn_n = 0;
+                continue;
+            }
+            if (ea_ln) {                /* kein passender VFAT-Name:     */
+                unsigned char sum = 0;  /* langer Name aus EA DATA. SF   */
+                unsigned j;
+                for (j = 0; j < 11; j++)
+                    sum = (unsigned char)(((sum & 1) << 7) + (sum >> 1) + e[j]);
+                if (!(lfn_ok && lfn_n && sum == lfn_sum))
+                    ea_name(e, sum);
+            }
             nl = ent_name(e, nmb);
             lfn_ok = 0;
             lfn_n = 0;
             if (!nl)
                 continue;
-            if (nl == 10 && isroot && nmb[0] == 'E' && nmb[1] == 'A' && nmb[2] == ' ' &&
-                nmb[3] == 'D' && nmb[7] == '.' && nmb[8] == 'S') {
-                cv_fail("Lange Namen liegen noch in EA DATA. SF - zuerst CONVERT /LFN:VFAT.");
-                return;
-            }
             cf = rd16(e + 26);
             if (f_type == 32)
                 cf |= (unsigned long)rd16(e + 20) << 16;
@@ -964,6 +1116,8 @@ static int do_convert(void)
     puts("FAT");
     put_num(f_type, 0);
     puts(" wird in HPFS umgewandelt ...\r\n");
+    if (ea_load())                      /* lange Namen aus EA DATA. SF   */
+        goto fail;
 
     /* feste Stellen: Bootblock bis Band-0-Bitmap, Bitmaps, letzter Sektor */
     for (l = 0; l < 0x18; l++)

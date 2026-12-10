@@ -414,8 +414,8 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   `FORMAT C: /FS:HPFS /S` machen eine HPFS-Partition startfähig,
   `build/atdos-hpfs.img` ist eine fertige Startplatte.
   **CONVERT FAT ↔ HPFS** (6.6): `CONVERT X: /FS:HPFS` wandelt FAT12/16/32
-  an Ort und Stelle in HPFS (Daten bleiben liegen, lange VFAT-Namen
-  werden HPFS-Namen), `CONVERT X: /FS:FAT16` bzw. `/FS:FAT32` ein HPFS
+  an Ort und Stelle in HPFS (Daten bleiben liegen, lange Namen aus VFAT
+  oder `EA DATA. SF` werden HPFS-Namen), `CONVERT X: /FS:FAT16` bzw. `/FS:FAT32` ein HPFS
   zurück (Kurznamen + VFAT-Namen; `/NOEA` gibt erweiterte Attribute
   auf); bis kurz vor Schluss bleibt das alte Dateisystem heil, das
   Startlaufwerk wird beim Neustart umgewandelt. **SETUP** fragt mit F4

@@ -382,8 +382,6 @@ void main(void)
         DosExit(0);
     }
     if (same(fs, "HPFS")) {             /* FAT -> HPFS (6.6)             */
-        static char ea[16];
-        unsigned h;
         if (DosQFSInfo(d, &fi) || (fi.flags & (FSI_READONLY | FSI_REMOVABLE))) {
             puts("Ung\x81ltiges Laufwerk, Wechseldatentr\x84ger oder schreibgesch\x81tzt.\r\n");
             DosExit(3);
@@ -408,22 +406,7 @@ void main(void)
             puts(": /F ausf\x81hren.\r\n");
             DosExit(3);
         }
-        ea[0] = (char)('A' + d);        /* lange Namen in EA DATA. SF:   */
-        ea[1] = 0;                      /* erst nach VFAT                */
-        scat(ea, ":\\EA DATA. SF", sizeof(ea));
-        h = DosOpen(ea);
-        if (!FAPI_FAILED(h)) {
-            const char *u = same(fi.fsname, "FAT32") ? "UFAT32.EXE" : "UFAT.EXE";
-            DosClose(h);
-            if (sys_prog(cmd, "SYSTEM\\", u)) {
-                puts(u);
-                puts(" fehlt.\r\n");
-                DosExit(3);
-            }
-            scopy(chk, cmd, sizeof(chk));
-            if (run(chk, d, " /LFN:VFAT"))
-                DosExit(3);
-        }
+        /* lange Namen in EA DATA. SF liest UHPFS selbst (10.12.2026) */
         if (run(path, d, " /CONVERT"))
             DosExit(3);
         cfg_hpfs();
