@@ -18,7 +18,9 @@
  * sucht und liest die Dateien als Micro-FSD (Tabelle bei B200h) - der
  * Kernel braucht dafuer keinen HPFS-Code im Real Mode. Fehlt HPFS.IFS in
  * CONFIG.SYS, wird es trotzdem vorgeladen (der Kernel laedt es dann).
- * NPRE begrenzt CONFIG.SYS plus Treiber und IFS-Module auf 16 Dateien.
+ * NPRE begrenzt CONFIG.SYS plus Treiber und IFS-Module auf 32 Dateien
+ * (bis 10.12.2026 16 - mit Ton, Netz, Boxen und CD war der Bereich voll
+ * und HPFS.IFS fehlte); doppelte Zeilen werden nur einmal vorgeladen.
  */
 #include "kern.h"
 #include "ifs.h"
@@ -31,7 +33,7 @@
 #define PRE_SEG     pre_seg
 #define PRE_MAX     pre_max
 #define BUF_SEG     0x0800          /* linear 8000h (DMABUF)              */
-#define NPRE        16
+#define NPRE        32
 
 struct pre_file {
     char           name[12];        /* "AHA154X SYS" (FAT-Verzeichnisform) */
@@ -195,6 +197,19 @@ static int find(const char *n, unsigned long *clus, unsigned long *size)
     return find_chain(dc, n, 0, clus, size);
 }
 
+/* schon vorgeladen? (doppelte DEVICE=/IFS=-Zeile, HPFS.IFS) */
+static int have(const char *n)
+{
+    int i, k;
+    for (i = 0; i < npre; i++) {
+        for (k = 0; k < 11 && pre[i].name[k] == n[k]; k++)
+            ;
+        if (k == 11)
+            return 1;
+    }
+    return 0;
+}
+
 /* Datei der FAT-Kette nach in den Vorladebereich lesen; 0 = ok */
 static int load(const char *n)
 {
@@ -204,6 +219,8 @@ static int load(const char *n)
     unsigned long size, lba;
     unsigned char __far *dst;
 
+    if (have(n))
+        return 0;
     if (npre == NPRE) {
         pre_err = PRE_ERR_FULL;
         return -1;
@@ -260,7 +277,7 @@ void preload(void)
 {
     unsigned char __far *b = bpb();
     unsigned char __far *c;
-    unsigned i, n;
+    unsigned i, n, pass;
     unsigned long fatsz;
     char name[12];
 
@@ -305,8 +322,17 @@ cfg:
         return;                     /* ohne CONFIG.SYS keine Treiber    */
 
     /* DEVICE=- und IFS=-Zeilen: nur den Dateinamen, Argumente bleiben in CONFIG.SYS */
+    /* Reihenfolge wie OS/2: erst BASEDEV= (Platten), bei Start von HPFS
+       dann HPFS.IFS - ohne beide ist C: nicht lesbar -, danach DEVICE=/
+       IFS=. Was nicht mehr passt, laedt der Kernel von der Startpartition
+       (config_sys, cfg_drvpath) */
     c = MK_FP(PRE_SEG + pre[0].off, 0);
     n = pre[0].size;
+    for (pass = 0; pass < 2; pass++) {
+    if (pass && boot_hpfs) {            /* HPFS.IFS auch ohne IFS=-Zeile */
+        static const char hn[12] = "HPFS    IFS";
+        load(hn);
+    }
     for (i = 0; i < n; ) {
         unsigned s = i, k;
         while (i < n && c[i] != '\r' && c[i] != '\n')
@@ -322,9 +348,9 @@ cfg:
             for (k = 0; k < 6 && (c[s + k] | 0x20) == (dev[k] | 0x20); k++)
                 ;
             if (b == 7) {               /* BASEDEV= wie DEVICE=          */
-                k = 6;
+                k = pass ? 0 : 6;
                 s++;
-            } else if (boot_f5)         /* F5: nur BASEDEV= vorladen     */
+            } else if (boot_f5 || !pass)    /* F5: nur BASEDEV= vorladen */
                 k = 0;
             else if (k != 6) {          /* IFS= wird genauso vorgeladen */
                 for (k = 0; k < 3 && (c[s + k] | 0x20) == (ifs[k] | 0x20); k++)
@@ -364,15 +390,6 @@ cfg:
         while (i < n && (c[i] == '\r' || c[i] == '\n'))
             i++;
     }
-    if (boot_hpfs) {                    /* HPFS.IFS auch ohne IFS=-Zeile */
-        static const char hn[12] = "HPFS    IFS";
-        for (i = 1; i < (unsigned)npre; i++) {
-            for (n = 0; n < 11 && pre[i].name[n] == hn[n]; n++)
-                ;
-            if (n == 11)
-                return;
-        }
-        load(hn);
     }
 }
 

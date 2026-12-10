@@ -7899,7 +7899,7 @@ static const char __based(__segname("IDATA")) ks_79[] = "1,2 MB";
 static const char __based(__segname("IDATA")) ks_80[] = "2,88 MB";
 static const char __based(__segname("IDATA")) ks_81[] = "1,44 MB";
 static const char __based(__segname("IDATA")) ks_82[] = "  Startpartition ist nicht FAT16/FAT32\n";
-static const char __based(__segname("IDATA")) ks_83[] = "  Vorladebereich voll\n";
+static const char __based(__segname("IDATA")) ks_83[] = "  Vorladebereich voll - Rest von der Startpartition\n";
 static const char __based(__segname("IDATA")) ks_84[] = "  BIOS-Lesefehler beim Vorladen\n";
 static const char __based(__segname("IDATA")) ks_85[] = "TASKS";
 static const char __based(__segname("IDATA")) ks_quiet[] =
@@ -8241,6 +8241,87 @@ static void run_boot(int s0)
     }
 }
 
+/* DEVICE=/IFS= beim Plattenstart: nicht vorgeladen (Vorladebereich voll)
+   -> von der Startpartition, die nach den BASEDEV=-Zeilen eingehaengt ist
+   (bei HPFS nach IFS=HPFS.IFS ueber mount_mods). Nur Namen ohne
+   Laufwerk; gesucht wie in load_driver: Pfad, \DOS\SYSTEM, \DOS.
+   -> Zeile mit "X:\Pfad" oder unveraendert */
+static const char __based(__segname("IDATA")) ks_dsys[] = "\\DOS\\SYSTEM";
+static const char __based(__segname("IDATA")) ks_ddos[] = "\\DOS";
+static const char *cfg_drvpath(const char *v)
+{
+    static char out[FAPI_ARGLEN], w[72], c[84];
+    struct ifs_file f;
+    unsigned k, n, t, bare = 1;
+    int d;
+
+    if (!pre_on)
+        return v;
+    for (n = 0; v[n] && v[n] != ' '; n++)
+        if (v[n] == ':')
+            return v;                   /* mit Laufwerk: wie geschrieben */
+    if (n == 0 || n > 64)
+        return v;
+    k = 0;
+    if (v[0] != '\\')
+        w[k++] = '\\';
+    for (t = 0; t < n; t++) {
+        w[k++] = up(v[t]);
+        if (t && v[t] == '\\')
+            bare = 0;
+    }
+    w[k] = 0;
+    if (v[0] == '\\')
+        bare = 0;
+    if (!ifs_open(PRE_DRIVE, w, &f))
+        return v;                       /* vorgeladen                   */
+    if ((d = find_boot_vol()) < 0) {
+        mount_mods();                   /* HPFS: Modul schon geladen?   */
+        if ((d = find_boot_vol()) < 0)
+            return v;
+    }
+    for (t = 0; t < (bare ? 3u : 1u); t++) {
+        c[0] = 0;
+        if (t)
+            fscopy(c, t == 1 ? (const char __far *)ks_dsys : (const char __far *)ks_ddos,
+                   sizeof(c));
+        for (k = 0; c[k]; k++)
+            ;
+        scopy(c + k, w, sizeof(c) - k);
+        if (!ifs_open(d, c, &f)) {
+            out[0] = (char)('A' + d);
+            out[1] = ':';
+            scopy(out + 2, c, sizeof(out) - 2);
+            for (k = 0; out[k]; k++)
+                ;
+            scopy(out + k, v + n, sizeof(out) - k);
+            return out;
+        }
+    }
+    return v;
+}
+
+/* IFS=-Zeile doppelt (z. B. von Hand und von CONVERT): Modul gleichen
+   Namens schon geladen? */
+static const char __based(__segname("IDATA")) ks_dup[] = "  schon geladen\n";
+static int cfg_dupifs(const char *v)
+{
+    unsigned s = 0, n, k;
+    int d;
+    for (n = 0; v[n] && v[n] != ' '; n++)
+        if (v[n] == '\\' || v[n] == ':')
+            s = n + 1;
+    for (d = 0; d < NDRV; d++) {
+        if (!drv[d].used)
+            continue;
+        for (k = 0; s + k < n && drv[d].name[k] && up(drv[d].name[k]) == up(v[s + k]); k++)
+            ;
+        if (s + k == n && !drv[d].name[k])
+            return 1;
+    }
+    return 0;
+}
+
 static void config_sys(void)
 {
     static char line[FAPI_ARGLEN];
@@ -8296,14 +8377,17 @@ static void config_sys(void)
             vio_kputs(boot_session, v);
             ks_i(boot_session, ks_9);
             dev0 = nblk;
-            if (load_driver(v, 0) > 0)
+            if (load_driver(cfg_drvpath(v), 0) > 0)
                 for (i = dev0; i < nblk; i++)
                     mount_disk(i);
         } else if (kw(line, ks_38)) {
             ks_i(boot_session, ks_10);
             vio_kputs(boot_session, v);
             ks_i(boot_session, ks_11);
-            load_driver(v, 1);
+            if (cfg_dupifs(v))
+                ks_i(boot_session, ks_dup);
+            else
+                load_driver(cfg_drvpath(v), 1);
         } else if (kw(line, ks_39)) {
             n = num_arg(v);
             nfiles = n < 8 ? 8 : n > NFMAX ? NFMAX : n;   /* ein Segment */

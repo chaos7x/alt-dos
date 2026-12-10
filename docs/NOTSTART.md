@@ -155,8 +155,10 @@ Syntax wie `DEVICE=`: `BASEDEV=IDE.SYS /DMA`. Suche wie `load_driver`
   an (wie OS/2), die Doku rät davon ab.
 - `preload.c` liest auch `BASEDEV=`-Dateien vor (Wortvergleich wie bei
   `DEVICE`/`IFS`). Im Notstart (F5 ist vor `preload` bekannt) nur
-  CONFIG.SYS und die BASEDEV-Dateien – der Vorladebereich (16 Dateien,
-  ~127 KB) kann dann nicht überlaufen.
+  CONFIG.SYS und die BASEDEV-Dateien – der Vorladebereich (32 Dateien,
+  ~127 KB) kann dann nicht überlaufen. Seit 10.12.2026 lädt `preload`
+  auch normal erst alle BASEDEV-Dateien vor, dann (Start von HPFS)
+  `HPFS.IFS`, dann den Rest (`docs/TREIBER.md`, „Vorladen“).
 - Alte CONFIG.SYS mit Plattentreibern unter `DEVICE=` laufen normal wie
   bisher; im Notstart nimmt der Kernel dort den INT-13h-Rückfall.
 - Mitgelieferte CONFIG.SYS: die Plattentreiber werden `BASEDEV=`

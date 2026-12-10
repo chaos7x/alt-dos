@@ -386,7 +386,9 @@ OS/2 1.2 lief mit HPFS auf 286ern mit 2–4 MB – auch historisch stimmig.
 - **Vorlader** (`preload.c`): steht `"HP"` bei Byte 54 des BPB und
   `"MUFS"` bei B200h, liest er CONFIG.SYS und die DEVICE=-/IFS=-Dateien
   über den Micro-FSD statt über FAT (`boot_hpfs`) und lädt `HPFS.IFS`
-  auch ohne `IFS=`-Zeile vor; `config_sys` lädt es dann, bevor die
+  auch ohne `IFS=`-Zeile vor (seit 10.12.2026 gleich nach den
+  BASEDEV-Dateien, vorher als letztes – bei vollem Vorladebereich fehlte
+  es, `docs/TREIBER.md`); `config_sys` lädt es dann, bevor die
   Partitionen an die Module gehen. `find_boot_vol` nimmt auch
   Modul-Laufwerke (Startsektor + Seriennummer), die Auslagerungsdatei
   darf auf HPFS liegen.

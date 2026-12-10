@@ -291,6 +291,26 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   von 8000:0000 bis vor die EBDA (0040:0013 · 64 − 8000h, ~127 KB),
   sonst wie bisher 0060:0000 (`pre_max` 760h); `pre_read` blendet
   SCRATCH2 auf die Datei ein.
+  Vorladen voll (10.12.2026, vom Nutzer gemeldet: nach `CONVERT C:
+  /FS:HPFS` „Vorladebereich voll“, „HPFS.IFS: nicht gefunden“ – mit Ton,
+  Netz (TCPIP.SYS 33 KB), Boxen und CD war bei 16 Dateien bzw. ~127 KB
+  Schluss, und `HPFS.IFS` für die HPFS-Startpartition kam als letztes
+  dran). Jetzt: (1) Reihenfolge wie OS/2 – erst `BASEDEV=`, beim Start
+  von HPFS dann `HPFS.IFS`, danach `DEVICE=`/`IFS=`; (2) `NPRE` 32
+  statt 16; (3) doppelte Zeilen nur einmal (`have`); (4) was nicht mehr
+  passt, holt `config_sys` von der Startpartition (`cfg_drvpath`, ITEXT:
+  Name ohne Laufwerk, nicht auf Z: -> `find_boot_vol`, bei HPFS vorher
+  `mount_mods`; gesucht im Pfad, `\DOS\SYSTEM`, `\DOS`) – die
+  BASEDEV-Platten sind dann schon eingehängt; Meldung „Vorladebereich
+  voll - Rest von der Startpartition“; (5) eine zweite `IFS=`-Zeile
+  für ein schon geladenes Modul meldet „schon geladen“ (`cfg_dupifs`).
+  In QEMU geprüft: FAT-Start mit 34 Dateien in CONFIG.SYS (22
+  vorgeladen, Rest von C:, kein „nicht gefunden“), dazu der Weg des
+  Nutzers – große CONFIG.SYS, `CONVERT C: /FS:HPFS`, Neustart: C: als
+  HPFS eingehängt, übrige Treiber von `C:\DOS\SYSTEM` auf HPFS.
+  86Box `n386p` (386DX/40, 4 MB, AHA-154x): 13 Zeilen plus zehn
+  Netztreiber und zweimal `IFS=HPFS.IFS` – Rest von `C:\DOS\SYSTEM`,
+  HPFS.IFS geladen, die zweite Zeile „schon geladen“.
 
 - Busdienste (Vorschlag mit dem Nutzer abgestimmt: im Kernel statt
   PCI.SYS/ISA.SYS, wie OEMHLP$ bei OS/2), in QEMU geprüft (PC mit NCR
