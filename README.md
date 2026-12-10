@@ -2145,6 +2145,9 @@ Zwei Wege auf die Platte:
   VirtualBox, Hyper-V und QEMU (`-drive file=atdos-hd600.vhd,format=vpc`).
   Gebaut mit `tools/mkvhd.py` (Rohabbild -> VHD, Geometrie in der
   Fußzeile wie in der Partitionstabelle). HPFS: `CONVERT C: /FS:HPFS`.
+  In 86Box geprüft (P3B-F, IDE-Master 1219/16/63): Start, C: FAT16
+  599 MB über IDE.SYS, Schreiben + CHKDSK sauber, danach liest
+  qemu-img die gewachsene Datei (18 MB), fsck.fat sauber.
 - **Vorhandene FAT16-Partition:** Unter MS-DOS von der AT-DOS-Diskette
   `ATSYS D:` aufrufen. Es kopiert alle Dateien der Diskette (auch die
   versteckte `ATDOS.SYS`) ins Stammverzeichnis, dazu `\DOS`, `\DOS\SYSTEM` und `\DEMO`, und ersetzt

@@ -2736,7 +2736,11 @@ Anschluss). Jetzt wie der Druck-Manager von Windows 3.1:
   und `fx_start` prüften aber mit `FAPI_FAILED` (erst ab FFF0h) – ein
   gescheiterter Start galt als gelungen, der Direktdruck entfiel. Jetzt
   zählt jeder Wert ungleich 0, GUI.LOG nennt den Code („Drucken: PRINT
-  nicht gestartet, direkt n“).
+  nicht gestartet, direkt n“). In 86Box danach bestätigt: Excel druckt
+  „Tabelle1“ mit Zelle und Seitenzahl (708 Byte PCL, gerendert
+  richtig); GUI.LOG „PRINT nicht gestartet, direkt 0002“ – PRINT
+  scheitert mit 4 MB neben Excel an EXEC_ERR_NOMEM, der Direktdruck
+  springt ein. Excel und PowerPoint drucken damit beide auf LPT1.
 - PRINT (`apps/printq.h`, gemeinsam mit DRUCKMAN): Titel hinter `|` in
   der Zeile, angehaltene Anschlüsse in `PRINT.HLD` (`/H:LPT1`,
   `/R:LPT1`), Fortschritt in `PRINT.STA`, Spooldateien werden nach dem
