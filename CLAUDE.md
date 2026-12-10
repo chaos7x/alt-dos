@@ -147,6 +147,12 @@ der IFS=HPFS.IFS-Zeile) und 77e3c19 (CONVERT schreibt IFS=HPFS.IFS wie
 OS/2 vorn in die CONFIG.SYS). Real-Mode-Teil ist 286-Code; mit dem
 HPFS-Start zusammen übernehmen.
 
+(27) UHPFS-Bitmaps nach Laufwerksgröße (main 552318e, `bm_seg` in
+apps/task_uhpfs.c, uhpfs_conv.c): CONVERT C: /FS:HPFS lief mit 2 MB
+beim Neustart (ohne Auslagerungsdatei) in „Zu wenig Arbeitsspeicher“.
+Reine Programmlogik, mit UHPFS zusammen übernehmen – auf dem 286 mit
+wenig Speicher erst recht nötig.
+
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
 dorthin baut per CI das Release `vX.Y` mit `--latest=false` („neueste“
