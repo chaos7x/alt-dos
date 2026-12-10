@@ -201,6 +201,11 @@ SAVE, NC/PING-Meldung – reiner C-Code, TCPIP.SYS baut auf 5.x mit -2.
 (40) Registry Stufe 3, NETUSE.LST (main 13721b9): netuse_in/out in
 task_regsrv.c (HKCU\Network\<L> wie NT, SaveConnections) – reiner
 C-Code, mit REGSRV übernehmbar.
+(41) Gruppenrichtlinie Registry.pol + Firewall (main 055ab21):
+GPUPDATE Rechnerseite und Registry.pol -> Software\Policies, FIREWALL
+liest WindowsFirewall-Richtlinie (FWR_GPO 08h in fapi_abi.h), regcli.c
+RC_TRACE statt RC_SEGDS für rc_trace, regcli_s.o in build.sh, KINIT auf
+Diskette 2 – reiner C-Code; Platz auf den 5.x-Disketten prüfen.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
