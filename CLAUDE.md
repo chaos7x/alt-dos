@@ -153,6 +153,11 @@ beim Neustart (ohne Auslagerungsdatei) in „Zu wenig Arbeitsspeicher“.
 Reine Programmlogik, mit UHPFS zusammen übernehmen – auf dem 286 mit
 wenig Speicher erst recht nötig.
 
+(28) GUI: fehlgeschlagenen Start von PRINT erkennen (main f657e22,
+gui/gsrv.c `fx_detach`/`fx_start`, gui/print.c): DosExecPgm meldet bei
+EXEC_DETACH/EXEC_ASYNC Fehler als 1..5, geprüft wurde mit FAPI_FAILED.
+Mit dem Spooler (Drucken Stufe 3b) übernehmen.
+
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
 dorthin baut per CI das Release `vX.Y` mit `--latest=false` („neueste“
