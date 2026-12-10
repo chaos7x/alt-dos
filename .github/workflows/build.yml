@@ -51,6 +51,7 @@ jobs:
             build/atdos-fd3.img
             build/atdos-fd4.img
             build/atdos-hd.img
+            build/atdos-hd600.vhd
 
       - name: Als Release "latest" veroeffentlichen
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
@@ -58,11 +59,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete latest --yes --cleanup-tag 2>/dev/null || true
-          (cd build && zip -q atdos-hd.zip atdos-hd.img)
-          gh release create latest build/atdos-fd.img build/atdos-fd2.img build/atdos-fd3.img build/atdos-fd4.img build/atdos-hd.zip \
+          (cd build && zip -q atdos-hd.zip atdos-hd.img && zip -q atdos-vhd.zip atdos-hd600.vhd)
+          gh release create latest build/atdos-fd.img build/atdos-fd2.img build/atdos-fd3.img build/atdos-fd4.img build/atdos-hd.zip build/atdos-vhd.zip \
             --prerelease \
             --title "Aktueller Stand, Build ${GITHUB_RUN_NUMBER} (${GITHUB_SHA::7})" \
-            --notes "Weiterarbeit nach AT-DOS 6.5 (Zweig main, auf dem Weg zu 6.6), automatisch gebaut aus ${GITHUB_SHA::7} (Build ${GITHUB_RUN_NUMBER}, VER zeigt sie). Das fertige 6.5.1 im Release v6.5.1 (6.5 mit Korrektur der ISA-PnP-Erkennung), 6.5 in v6.5, 6.4 in v6.4, 6.3 in v6.3, 6.2 in v6.2, 6.1 in v6.1, 6.0 in v6.0. Braucht einen 386 (AT-DOS 5.0 für den 286: Release v5.0). atdos-fd.img: Setup-Diskette 1 (startfähig, Notfalldiskette, SETUP richtet AT-DOS auf der Festplatte ein), atdos-fd2.img: Setup-Diskette 2 (DOS-Box, Packprogramme, Zeichensätze, Demos), atdos-fd3.img: Setup-Diskette 3 (Oberfläche, COMMAND.COM 4.0 für die DOS-Box), atdos-fd4.img: Setup-Diskette 4 (freie Schriften AT Sans/Serif/Mono). atdos-hd.zip: startfähige IDE-Platte (130/16/63, im BIOS als Typ User eintragen)."
+            --notes "Weiterarbeit nach AT-DOS 6.5 (Zweig main, auf dem Weg zu 6.6), automatisch gebaut aus ${GITHUB_SHA::7} (Build ${GITHUB_RUN_NUMBER}, VER zeigt sie). Das fertige 6.5.1 im Release v6.5.1 (6.5 mit Korrektur der ISA-PnP-Erkennung), 6.5 in v6.5, 6.4 in v6.4, 6.3 in v6.3, 6.2 in v6.2, 6.1 in v6.1, 6.0 in v6.0. Braucht einen 386 (AT-DOS 5.0 für den 286: Release v5.0). atdos-fd.img: Setup-Diskette 1 (startfähig, Notfalldiskette, SETUP richtet AT-DOS auf der Festplatte ein), atdos-fd2.img: Setup-Diskette 2 (DOS-Box, Packprogramme, Zeichensätze, Demos), atdos-fd3.img: Setup-Diskette 3 (Oberfläche, COMMAND.COM 4.0 für die DOS-Box), atdos-fd4.img: Setup-Diskette 4 (freie Schriften AT Sans/Serif/Mono). atdos-hd.zip: startfähige IDE-Platte (130/16/63, im BIOS als Typ User eintragen). atdos-vhd.zip: dieselbe Platte mit 600 MB als dynamische VHD (1219/16/63, FAT16; 86Box, VirtualBox, Hyper-V, QEMU -drive format=vpc), CONVERT C: /FS:HPFS macht HPFS daraus."
 
       - name: Release "v6.5.1" veroeffentlichen (Zweig 6.5.1)
         if: github.ref == 'refs/heads/6.5.1' && github.event_name != 'pull_request'

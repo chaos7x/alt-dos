@@ -714,6 +714,27 @@ PYEOF
 python3 tools/mkhpfs.py $B/atdos-hpfs.img --sectors $((130 * 16 * 63 - 63)) --offset 63 \
     --label AT-DOS --boot $B/hpfsboot.bin --add $B/hpfstree || exit 1
 python3 tools/hpfsck.py $B/atdos-hpfs.img --offset 63 | tail -1 | sed 's/^/  /'
+# 600-MB-Platte als dynamische VHD (86Box, VirtualBox, Hyper-V, QEMU vpc):
+# derselbe Inhalt, FAT16 mit 16-KB-Clustern, Geometrie 1219/16/63 wie
+# sie die VHD-Spezifikation fuer diese Groesse ergibt (Fusszeile =
+# Partitionstabelle). Das Rohabbild ist nur Zwischenschritt.
+echo "Festplatte als VHD (atdos-hd600.vhd, 1219/16/63 = 600 MB, FAT16)"
+VR=$B/hd600.raw
+rm -f $VR $B/atdos-hd600.vhd
+truncate -s $((1219 * 16 * 63 * 512)) $VR
+printf 'drive d: file="%s" partition=1\nmtools_skip_check=1\n' "$PWD/$VR" >> $B/mtoolsrc
+mpartition -I -B $B/mbr.bin d: 2>/dev/null
+mpartition -c -t 1219 -h 16 -s 63 -a d: 2>/dev/null
+mformat -H 63 -c 32 -v AT-DOS d:
+python3 tools/sysboot.py $VR $((63 * 512)) $B/hdboot.bin
+mcopy $B/ATDOS.SYS d:ATDOS.SYS
+mattrib +r +s +h d:ATDOS.SYS
+for f in $B/hpfstree/*; do
+    [ "$(basename "$f")" = ATDOS.SYS ] || mcopy -s -Q "$f" d: || exit 1
+done
+mdir d: | tail -2 | sed 's/^/  /'
+python3 tools/mkvhd.py $VR $B/atdos-hd600.vhd --chs 1219,16,63 || exit 1
+rm -f $VR
 rm -rf $B/hpfstree
 unset MTOOLSRC
 rm -f $B/ATDOS.SYS
