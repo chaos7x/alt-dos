@@ -888,14 +888,20 @@ static int hive_save(int h)
    Aendern: nach jedem Sichern des SYSTEM-Hives schreibt REGSRV die Datei
    neu, wenn sie abweicht. Beim Start gilt die Datei, wenn sie abweicht
    (dann wurde sie geaendert, waehrend kein Dienst lief) oder der Wert
-   fehlt (Uebernahme beim ersten Start). Eine Zeile, REG_SZ. */
-struct mirror { const char *key, *val, *file; };
+   fehlt (Uebernahme beim ersten Start). multi = 0: erste Zeile als
+   REG_SZ; multi = 1: alle Zeilen ausser Kommentaren (';', REM) und
+   Leerzeilen als REG_MULTI_SZ, beim Zurueckschreiben bleiben die
+   Kommentare der Datei vorn stehen. */
+struct mirror { const char *key, *val, *file; WORD multi; };
 static const struct mirror mir[] = {
-    { "ControlSet001\\Control\\ComputerName\\ComputerName", "ComputerName", "HOSTNAME" },
+    { "ControlSet001\\Control\\ComputerName\\ComputerName", "ComputerName", "HOSTNAME", 0 },
+    { "ControlSet001\\Services\\ATFW\\Parameters", "Rules", "FIREWALL.INI", 1 },
 };
 #define NMIR (sizeof(mir) / sizeof(mir[0]))
 static char mfile[FAPI_PATHLEN], mtxt[64], mold[64];
 static WORD mnam[32], mdat[64];
+static char mbig[4096];                 /* ganze Datei (multi)           */
+static WORD mbn, mw[4096];              /* Regeln als REG_MULTI_SZ       */
 
 static void m_path(const char *f)
 {
@@ -951,11 +957,145 @@ static int m_eq(const char *a, const char *b)
     return *a == *b;
 }
 
+/* ganze Datei -> mbig/mbn (0 = keine) */
+static WORD m_all(void)
+{
+    WORD h = DosOpen(mfile), n;
+    mbn = 0;
+    if (FAPI_FAILED(h))
+        return 0;
+    n = DosRead(h, mbig, sizeof(mbig) - 1);
+    DosClose(h);
+    if (!FAPI_FAILED(n))
+        mbn = n;
+    mbig[mbn] = 0;
+    return mbn;
+}
+
+/* Zeile ab o: Anfang (ohne Leerraum) in *b, Ende in *e; -> naechste */
+static WORD m_line(WORD o, WORD *b, WORD *e)
+{
+    WORD i;
+    while (o < mbn && (mbig[o] == ' ' || mbig[o] == '\t'))
+        o++;
+    *b = o;
+    for (i = o; i < mbn && mbig[i] != '\r' && mbig[i] != '\n'; i++)
+        ;
+    *e = i;
+    while (*e > o && (mbig[*e - 1] == ' ' || mbig[*e - 1] == '\t'))
+        (*e)--;
+    if (i < mbn && mbig[i] == '\r')
+        i++;
+    if (i < mbn && mbig[i] == '\n')
+        i++;
+    return i;
+}
+
+/* Kommentar oder Leerzeile? */
+static int m_rem(WORD b, WORD e)
+{
+    char c;
+    if (b >= e || mbig[b] == ';')
+        return 1;
+    if (e - b < 3 || (mbig[b] | 0x20) != 'r' || (mbig[b + 1] | 0x20) != 'e' ||
+        (mbig[b + 2] | 0x20) != 'm')
+        return 0;
+    c = e - b > 3 ? mbig[b + 3] : ' ';
+    return c == ' ' || c == '\t';
+}
+
+/* Regelzeilen aus mbig -> mw als REG_MULTI_SZ; -> Laenge in Worten */
+static WORD m_rules(void)
+{
+    WORD o = 0, b, e, n = 0;
+    while (o < mbn) {
+        o = m_line(o, &b, &e);
+        if (m_rem(b, e) || n + (e - b) + 2 > sizeof(mw) / 2)
+            continue;
+        while (b < e)
+            mw[n++] = a_uni((BYTE)mbig[b++]);
+        mw[n++] = 0;
+    }
+    mw[n++] = 0;
+    return n;
+}
+
+/* stimmt der Wert (k, nn) mit mw[0..n) ueberein? -1 = kein REG_MULTI_SZ */
+static int m_same(WORD k, WORD nn, WORD n)
+{
+    WORD i = v_find(k, mnam, nn, 0), j;
+    const WORD FAR *w;
+    if (i == NONE || V(i).type != REG_MULTI_SZ || !V(i).data)
+        return -1;
+    if (V(i).len != 2 * n)
+        return 0;
+    w = (const WORD FAR *)HP(V(i).data);
+    for (j = 0; j < n; j++)
+        if (w[j] != mw[j])
+            return 0;
+    return 1;
+}
+
+static void m_wr(WORD h, const char *p, WORD n)
+{
+    if (n)
+        DosWrite(h, p, n);
+}
+
+/* Datei aus dem Wert neu schreiben: Kommentare der alten Datei, dann
+   die Regeln */
+static void m_multi_out(WORD k, WORD nn)
+{
+    WORD i = v_find(k, mnam, nn, 0), j, o, b, e, h, n, c;
+    const WORD FAR *w;
+    if (i == NONE || V(i).type != REG_MULTI_SZ || !V(i).data)
+        return;
+    m_all();
+    n = m_rules();
+    if (m_same(k, nn, n) == 1)
+        return;
+    h = DosCreate(mfile);
+    if (FAPI_FAILED(h))
+        return;
+    for (o = 0; o < mbn; ) {
+        WORD a = o;
+        o = m_line(o, &b, &e);
+        if (m_rem(b, e)) {
+            m_wr(h, mbig + a, o - a);
+            if (o == mbn && mbig[o - 1] != '\n')
+                DosWrite(h, "\r\n", 2);
+        }
+    }
+    w = (const WORD FAR *)HP(V(i).data);
+    n = V(i).len / 2;
+    for (j = 0; j < n && w[j]; ) {
+        for (c = 0; j < n && w[j] && c < sizeof(mtxt); j++)
+            mtxt[c++] = (char)uni_a(w[j]);
+        m_wr(h, mtxt, c);
+        if (j >= n || !w[j]) {
+            DosWrite(h, "\r\n", 2);
+            j++;
+        }
+    }
+    DosClose(h);
+}
+
 static void mirror_in(void)
 {
     WORD m, k, nn, n, j;
     for (m = 0; m < NMIR; m++) {
         m_path(mir[m].file);
+        if (mir[m].multi) {
+            if (!m_all())
+                continue;
+            n = m_rules();
+            nn = a2w(mir[m].val, mnam);
+            k = mkpath(k_sys, mir[m].key, 0);
+            if (k != NONE && m_same(k, nn, n) != 1 &&
+                !v_set(k, mnam, nn, REG_MULTI_SZ, (void FAR *)mw, 2 * n))
+                dirty[1] = 1;
+            continue;
+        }
         n = m_read(mold, sizeof(mold));
         if (!n)
             continue;
@@ -983,10 +1123,14 @@ static void mirror_out(void)
         if (k == NONE)
             continue;
         nn = a2w(mir[m].val, mnam);
+        m_path(mir[m].file);
+        if (mir[m].multi) {
+            m_multi_out(k, nn);
+            continue;
+        }
         n = m_val(k, nn);
         if (n == NONE || !n)
             continue;
-        m_path(mir[m].file);
         if (m_read(mold, sizeof(mold)) == n && m_eq(mtxt, mold))
             continue;
         h = DosCreate(mfile);

@@ -516,7 +516,9 @@ echte Karten, DP83816.
 - Regeln je Programm (der Stapel kennt den Besitzer jedes Sockets):
   „FTPD.EXE darf auf 21 lauschen, nur aus 192.168.1.0/24“ – Lauschen
   allein öffnet nichts.
-- `\DOS\SYSTEM\FIREWALL.INI` (CONFIG.SYS ist voll) und `FIREWALL.EXE`
+- `\DOS\SYSTEM\FIREWALL.INI` (CONFIG.SYS ist voll; seit 6.6 hält REGSRV
+  sie mit `HKLM\SYSTEM\CurrentControlSet\Services\ATFW\Parameters`,
+  Wert `Rules`, gleich – `docs/REGISTRY.md` Stufe 3) und `FIREWALL.EXE`
   (Regeln/Zähler zeigen, zur Laufzeit ändern, an/aus); Abgewiesenes
   gedrosselt in DMESG.
 - Härtung: zufällige ISN und Absenderports, keine IP-Optionen/Source-

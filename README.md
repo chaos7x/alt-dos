@@ -523,7 +523,7 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   allein öffnet nichts), `FIREWALL` zeigt Zustand, Zähler und Regeln,
   `FIREWALL ON|OFF`, `LOG ON|OFF`, `DELETE n`, `CLEAR`; Regeln stehen in
   `\DOS\SYSTEM\FIREWALL.INI` (AUTOEXEC.CMD lädt sie mit `FIREWALL /LOAD
-  /Q`), Abgewiesenes gedrosselt im DMESG. `NETSTAT [-a]` zeigt
+  /Q`; REGSRV spiegelt sie in die Registry, `Services\ATFW\Parameters`), Abgewiesenes gedrosselt im DMESG. `NETSTAT [-a]` zeigt
   Verbindungen und offene Ports mit Programm, `IPCONFIG /WAIT[:s]` wartet
   in Stapeldateien auf die DHCP-Adresse (IPv4). Härtung: Anfangsfolgenummern
   und Absenderports zufällig (Zufall aus Takt und Netzverkehr), höchstens

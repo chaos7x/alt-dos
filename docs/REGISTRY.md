@@ -26,7 +26,7 @@ Daneben liegen Einstellungen in vielen Einzeldateien:
 
 | Datei | Inhalt |
 |---|---|
-| `\DOS\SYSTEM\FIREWALL.INI` | Firewall-Regeln |
+| `\DOS\SYSTEM\FIREWALL.INI` | Firewall-Regeln (seit 6.6 von REGSRV mitgeführt, Stufe 3) |
 | `NETUSE.LST` | dauerhafte Netzlaufwerke |
 | `\DOS\SYSTEM\DOMAIN.KEY` | Domäne, Rechnerschlüssel |
 | `\DOS\SYSTEM\HOSTNAME` | Rechnername (seit 6.6 von REGSRV mitgeführt, Stufe 3) |
@@ -391,9 +391,23 @@ zeigt PC1; `HOSTNAME PC2` mit Dienst → Registry und Datei PC2; `REG ADD
 … /d PC3` → Datei nach 2 s PC3, `HOSTNAME /LOAD` setzt PC3; nach
 Neustart `HOSTNAME PC4` ohne Dienst → `REG QUERY` zeigt PC4.
 
-Als Nächstes nach demselben Muster: `FIREWALL.INI` (Regeln, mehrzeilig –
-REG_MULTI_SZ oder ein Wert je Regel unter `Services\ATFW\Rules`) und
-`NETUSE.LST` (`HKCU\Network\<Laufwerk>` wie NT, je ein Schlüssel).
+- **Firewall-Regeln**: `HKLM\SYSTEM\CurrentControlSet\Services\ATFW\
+  Parameters`, Wert `Rules` (REG_MULTI_SZ, eine Regel je Zeichenkette)
+  ↔ `\DOS\SYSTEM\FIREWALL.INI`. In die Registry kommen nur die Regeln
+  (Zeilen außer Leerzeilen, `;` und `REM`); schreibt REGSRV die Datei
+  zurück, bleiben deren Kommentare vorn stehen, die Regeln folgen. Wirksam
+  wird eine Änderung wie bisher mit `FIREWALL /LOAD` (bzw. beim Start).
+  Puffer 4 KB wie in FIREWALL.EXE (DGROUP von REGSRV 33 KB).
+
+In QEMU geprüft: erster Start mit einer Regel in der Datei → `REG QUERY`
+zeigt sie; `REG ADD … /t REG_MULTI_SZ /s ~ /d "ALLOW A.EXE TCP 1~LOG
+OFF"` → Datei nach 5 s mit allen Kommentaren und den zwei Regeln; Regel
+in der Datei ergänzt, Neustart → Registry hat drei Regeln. Dabei
+korrigiert: `REG QUERY` hängte an jede REG_MULTI_SZ ein `\0` an.
+
+Als Nächstes nach demselben Muster: `NETUSE.LST` (`HKCU\Network\
+<Laufwerk>` wie NT, je ein Schlüssel – dafür muss der Spiegel auch den
+HKCU-Hive kennen).
 
 ## Umstellung (Reihenfolge, jede Stufe für sich nutzbar)
 

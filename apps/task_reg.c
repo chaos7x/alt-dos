@@ -112,7 +112,7 @@ static void out_val(const char *name, DWORD t, DWORD len)
             if (!w) {
                 if (t != REG_MULTI_SZ || i + 2 >= n)
                     break;
-                if (i + 4 < n && !(DATA[i + 2] | DATA[i + 3]))
+                if (i + 3 < n && !(DATA[i + 2] | DATA[i + 3]))
                     break;
                 out("\\0");
                 continue;
