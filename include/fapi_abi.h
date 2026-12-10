@@ -854,20 +854,25 @@ struct fapi_netcmd {
 struct fapi_hostname {
     char           name[32];
 };
-/* Firewall: eingehend gesperrt ausser Antworten und Regeln (nur
-   Erlaubnisse); ausgehend frei. Regel: Programm ("*" = jedes), Protokoll,
-   Ports, Herkunft (Netz/Praefix, FWR_LOCAL = eigenes Netz der Karte). */
+/* Firewall: je Richtung gilt die erste passende Regel (ALLOW/DENY), sonst
+   eingehend gesperrt (ausser Antworten), ausgehend die Vorgabe (FW_OPOL,
+   ab Werk frei). Regel: Programm ("*" = jedes), Protokoll, Ports (ein-
+   gehend eigener, ausgehend Zielport), Netz (eingehend Herkunft, ausgehend
+   Ziel; Praefix, FWR_LOCAL = eigenes Netz der Karte). */
 #define FW_GET              0       /* Zustand, Zaehler; idx < nrules: Regel */
 #define FW_SET              1       /* on = 0 aus, 1 an                     */
 #define FW_ADD              2       /* r -> AX = Nummer                     */
 #define FW_DEL              3       /* idx                                  */
 #define FW_CLEAR            4       /* alle Regeln weg                      */
 #define FW_LOG              5       /* on = Abgewiesenes ins DMESG          */
+#define FW_OPOL             6       /* on = ausgehend ohne Regel sperren    */
 #define FWP_ANY             0
 #define FWP_ICMP            1
 #define FWP_TCP             6
 #define FWP_UDP             17
-#define FWR_LOCAL           0x01    /* Herkunft: eigenes Netz               */
+#define FWR_LOCAL           0x01    /* Netz: eigenes Netz der Karte         */
+#define FWR_DENY            0x02    /* sperren statt erlauben               */
+#define FWR_OUT             0x04    /* ausgehend (Ziel statt Herkunft)      */
 struct fapi_fwrule {
     char           prog[13];        /* "NC.EXE", "*" = jedes Programm   */
     unsigned char  proto;           /* FWP_*                            */
@@ -875,12 +880,12 @@ struct fapi_fwrule {
     unsigned char  net[16];         /* Herkunft (IPv4 als ::ffff:..)    */
     unsigned char  plen;            /* Praefix (IPv4: 96 + n), 0 = alle */
     unsigned char  flags;           /* FWR_*                            */
-    unsigned long  hits;            /* durchgelassen                    */
+    unsigned long  hits;            /* Treffer                          */
 };
 struct fapi_fwctl {
     unsigned char  op, on;          /* FW_*; Rueckgabe on = Zustand     */
     unsigned short idx;
-    unsigned char  log, rsv;
+    unsigned char  log, opol;       /* opol: Vorgabe ausgehend (FW_OPOL) */
     unsigned long  drop, pass;      /* abgewiesen / per Regel erlaubt   */
     unsigned short nrules, maxrules;
     struct fapi_fwrule r;

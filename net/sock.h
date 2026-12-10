@@ -706,6 +706,8 @@ static unsigned sk_send(int i, const unsigned char __far *d16, unsigned dport,
     if (is_v4(d16) && d16[12] == 255 && d16[13] == 255 && d16[14] == 255 &&
         d16[15] == 255 && !(s->flags & SF_BCAST))
         return FAPI_ERR_DENIED;
+    if (!fw_out(s->prog, FWP_UDP, dport, d16))
+        return FAPI_ERR_DENIED;         /* Firewall ausgehend              */
     if (!s->lport && !(s->lport = port_new(SOCK_DGRAM)))
         return FAPI_ERR_FULL;
     peer_note(s, d16, dport);

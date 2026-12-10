@@ -520,7 +520,10 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   `NC -l Port`, `NC r p < DATEI` / `> DATEI`. Firewall-Regeln je
   Programm: `FIREWALL ALLOW NC.EXE TCP 5556 FROM LOCAL` (Protokoll TCP/
   UDP/ICMP/ANY, Ports von-bis, Herkunft Netz/n, LOCAL oder ANY; Lauschen
-  allein öffnet nichts), `FIREWALL` zeigt Zustand, Zähler und Regeln,
+  allein öffnet nichts), seit 6.6 wie iptables auch `DENY` (erste
+  passende Regel gilt), ausgehend `ALLOW|DENY OUT … [TO Netz]` mit
+  `POLICY OUT ALLOW|DENY` und `FIREWALL SAVE` (laufende Regeln in die
+  Datei); `FIREWALL` zeigt Zustand, Zähler und Regeln,
   `FIREWALL ON|OFF`, `LOG ON|OFF`, `DELETE n`, `CLEAR`; Regeln stehen in
   `\DOS\SYSTEM\FIREWALL.INI` (AUTOEXEC.CMD lädt sie mit `FIREWALL /LOAD
   /Q`; REGSRV spiegelt sie in die Registry, `Services\ATFW\Parameters`), Abgewiesenes gedrosselt im DMESG. `NETSTAT [-a]` zeigt

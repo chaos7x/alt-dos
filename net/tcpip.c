@@ -468,7 +468,7 @@ static void icmp_in(int i, fp f, unsigned len, unsigned hl)
         if (f[30] == 255 && f[31] == 255 && f[32] == 255 && f[33] == 255)
             return;                     /* kein Echo auf Rundruf           */
         map4(src, f + 26);
-        if (fw_on && !same_net(&nif[i], f + 26) &&
+        if (same_net(&nif[i], f + 26) ? !fw_local(src, i) :
             !fw_allow("", FWP_ICMP, 0, src, 0, i))
             return;
         cpy(txb + 34, m, ml);
@@ -962,6 +962,8 @@ static unsigned net_ping(struct net_call __far *c)
     if (!u || c->n < sizeof(struct fapi_ping))
         return FAPI_ERROR;
     len = u->len;
+    if (!fw_out(c->prog, FWP_ICMP, 0, u->addr))
+        return FAPI_ERR_DENIED;         /* Firewall ausgehend              */
     if (!eq(u->addr, v4, 12))           /* IPv6: Echo ueber ICMPv6        */
         return ping6(c, u);
     cpy(dst, u->addr + 12, 4);

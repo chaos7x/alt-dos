@@ -524,6 +524,27 @@ echte Karten, DP83816.
 - Härtung: zufällige ISN und Absenderports, keine IP-Optionen/Source-
   Routing, ICMP-Redirects ignorieren, kein Echo auf Rundruf, Grenze für
   halboffene Verbindungen, strenge Längen-/Prüfsummenprüfung.
+- Wie iptables (Wunsch des Nutzers, 10.12.2026): `FIREWALL DENY …`
+  sperrt, je Richtung gilt die **erste passende Regel** (`DENY` vor
+  `ALLOW` nimmt einen Teil heraus, z. B. `DENY NC.EXE TCP 5556 FROM
+  10.0.2.0/24`, dann `ALLOW NC.EXE TCP 5556`); PING aus dem eigenen
+  Netz geht, solange keine DENY-Regel passt. **Ausgehend**: `ALLOW|DENY
+  OUT Programm Protokoll [Port] [TO Netz]` (Zielport, Ziel), geprüft bei
+  CONNECT (TCP), jedem Datagramm (SENDTO/SEND) und NET_PING; ohne Regel
+  gilt `POLICY OUT ALLOW|DENY` (ab Werk ALLOW, wie Windows). Verkehr des
+  Stapels selbst (DHCP, DNS-Auflösung, NDP, Antworten) ist ausgenommen,
+  damit `POLICY OUT DENY` das Netz nicht abschneidet. Gesperrtes meldet
+  FAPI_ERR_DENIED (NC/PING: „Von der Firewall gesperrt“) und DMESG
+  („TCP nach a.b.c.d:p (NC.EXE) gesperrt (ausgehend)“). `FIREWALL SAVE
+  [Datei]` schreibt Zustand (OFF, LOG OFF, POLICY OUT DENY) und Regeln in
+  FIREWALL.INI, Kommentare der Datei bleiben vorn; `/LOAD` setzt vorher
+  alles auf ab Werk zurück. ABI: `FWR_DENY` 02h, `FWR_OUT` 04h,
+  `FW_OPOL` 6, `fapi_fwctl.opol`. In QEMU geprüft (RTL8139, SLiRP mit
+  hostfwd): DENY OUT PING.EXE, POLICY OUT DENY sperrt TCP/UDP, ALLOW OUT
+  NC.EXE TCP 8000 TO 10.0.2.0/24 kommt durch, DENY vor ALLOW weist
+  eingehend ab, nach DELETE der DENY-Regel kommt die Verbindung an;
+  SAVE/LOAD ergeben dieselben Regeln. Reine Logik im Stapel (kein
+  Treiber-/Hardwareteil), daher ohne 86Box.
   Umgesetzt 18.11.2026: ISN = Zeitanteil (4 µs-Schritte wie RFC 6528)
   + Hash aus geheimem Schlüssel und Adressen/Ports, Absenderports
   zufällig ab 49152, Zufall aus Takt und Ankunftszeiten der Rahmen;
@@ -1565,8 +1586,8 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   der Karte über route4), `IPCONFIG /WAIT[:s]` (Stapeldateien warten
   auf DHCP). Testfalle: ein Programm im Hintergrund (DETACH) liest die
   Tastatur der Sitzung mit – NC im Hintergrund interaktiv schluckte die
-  Tasten; dort `< NUL` geben. Offen: Regeln je Programm ausgehend,
-  Härtung (zufällige ISN, Grenze halboffener Verbindungen).
+  Tasten; dort `< NUL` geben. Regeln je Programm ausgehend seit 6.6
+  (oben, „Wie iptables“). Offen: Härtung (zufällige ISN, Grenze halboffener Verbindungen).
   86Box-Gegenprobe der Stufen 1–2b (18.11.2026, 386DX/40 4 MB mit
   NE2000 ISA und P3B-F mit RTL8139, SLiRP): DHCP, PING, NSLOOKUP, NC
   UDP/TCP, 1 MB herunter und hinauf (MD5 gleich) neben DETACH XCOPY

@@ -600,7 +600,8 @@ Was erledigt ist, steht mit Prüfung in den Dokumenten unter `docs/`
   09.12.2026, `docs/NETZWERK.md` „Gruppenrichtlinien“); offen
   Anmeldeskripte (NETLOGON), Rechnerseite.
 - **Netz**: DHCPv6, MLD, Fragmente, Pfad-MTU, Cloudflare lehnt TLS von
-  WGET ab, Firewall ausgehend – `docs/NETZWERK.md`. Weitere Netzkarten
+  WGET ab – `docs/NETZWERK.md` (Firewall ausgehend, DENY und SAVE
+  erledigt, 10.12.2026). Weitere Netzkarten
   (Wunsch des Nutzers, 09.12.2026, statt PPP/Modem): WD8003/WD8013,
   3C503, 3C509B, PCnet-ISA (PCNETISA.SYS), Intel PRO/100 (E100.SYS) und
   DEC Tulip (TULIP.SYS), VIA Rhine (RHINE.SYS), SMC EPIC/100 (EPIC.SYS)
