@@ -31,7 +31,7 @@ im selben Commit wie der Code nachziehen; gepusht wird direkt auf `main`.
 09.12.2026 – andere Sitzungen arbeiten parallel, z. B. an Netztreibern),
 vor dem Push noch einmal; gilt ebenso für `5.x`.
 
-## Aktueller Stand: AT-DOS 6.5 fertig (Zweig `6.5`, Release `v6.5`), Weiterarbeit auf `main` (6.6)
+## Aktueller Stand: AT-DOS 6.5 fertig (Zweig `6.5`, Release `v6.5`), Weiterarbeit auf `main` (6.6, Titel/VER seit 10.12.2026 „6.6“, `FAPI_VERSION` 063Ch)
 
 AT-DOS 6.5 ist fertig (Entscheidung des Nutzers, 03.12.2026: „Mach die
 temp Verbesserung noch rein und gib dann die 6.5 frei“): Zweig `6.5` =

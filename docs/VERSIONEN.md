@@ -34,7 +34,8 @@ Schließen) und Fehlerbehebungen auf `6.5` und `main` -> bei Bedarf
 **6.5.1** (wie 5.3.1/5.3.2); der große Umbau der Zeichenschicht (direkt
 in den Bildspeicher mit den VGA-Latches statt Schattenbild, Abstand zu
 Windows 3.1, `docs/GUI-NATIV.md` „Tempo gegen Windows 3.1“) nur auf
-`main` für **6.6**.
+`main` für **6.6**. Seit 10.12.2026 (Wunsch des Nutzers) trägt `main`
+Titel/VER/Bootsektoren „6.6“ und `FAPI_VERSION` 063Ch (VER zeigt 6.60).
 
 AT-DOS 6.4 ist fertig (Entscheidung des Nutzers, 30.11.2026: „Ok.
 Veröffentliche es.“): Zweig `6.4` = Stand der Freigabe (ohne GUI), ein
