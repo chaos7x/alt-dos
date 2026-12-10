@@ -89,6 +89,19 @@ video/s3`), sonst weicht 86Box mit einer Meldung aus und bleibt stehen
 (sah aus wie ein BIOS-Hänger). Variante `pc` (09.12.2026): wie `p3n`,
 dazu PCnet-PCI II über SLiRP (PCNET.SYS).
 
+- Drucker an LPT1 (10.12.2026, Varianten `n386p`/`n386s` von `n386`):
+  `[Ports (COM & LPT)]` `lpt1_enabled = 1`, `lpt1_device = pcl` bzw.
+  `postscript`. 86Box schreibt den Auftrag 5 s nach dem letzten Zeichen
+  nach `<VM>/printer/`. Der PCL-Drucker braucht GhostPCL (`libgpcl6`),
+  der PostScript-Drucker Ghostscript (`libgs`, Ubuntu `libgs10`, macOS
+  `brew install ghostscript` – 86Box sucht `/opt/homebrew/lib/libgs.dylib`
+  bzw. `/usr/local/lib`); damit wird aus dem Auftrag eine PDF. Ohne die
+  Bibliothek legt 86Box die rohe `.pcl`/`.ps` ab und zeigt beim Start
+  einen Hinweis (in der Testumgebung per Mausklick wegklicken, sonst
+  schluckt er die Tasten). GhostPCL gibt es als Paket meist nicht –
+  für AT-DOS reicht der PostScript-Drucker: in der Systemsteuerung
+  (Drucker) „AT-DOS PostScript-Drucker“ an LPT1 wählen.
+
 - Zweite Referenzmaschine: 286 mit 10–12 MHz für zeitgemäße Geschwindigkeit.
   Nutzer: SCAT mit 12 MHz in 86Box bootet AT-DOS schnell.
 

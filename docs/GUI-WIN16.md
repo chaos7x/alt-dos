@@ -2691,6 +2691,11 @@ farbig und quer), W16TESTP.PS/W16TESTQ.PS mit Ghostscript 10.02 ohne
 Fehler gerendert: Rechteck, Ellipse, Graustufen gerastert, Kreis aus dem
 PASSTHROUGH an der richtigen Stelle, sechs Farben, Querformat gedreht,
 Seite 2 mit Text. Reine Programmlogik (Datei), daher ohne 86Box.
+In 86Box nachgeprüft (10.12.2026): `n386s` (386DX/40, 4 MB,
+`lpt1_device = postscript`, Ghostscript 10.02), WIN.INI `[windows]
+device=AT-DOS PostScript-Drucker,ATPCL,LPT1:`, Word 6 Strg+P – 86Box
+machte über Ghostscript eine PDF (A4, eine Seite), Text „testdruck in
+box“ an der richtigen Stelle (`docs/TESTMASCHINEN.md`).
 
 ### Stufe 3b: Spooler und Druck-Manager (09.12.2026, 6.6)
 
