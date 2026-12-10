@@ -187,6 +187,9 @@ C-Fassung im `#else` gilt dort weiter), build.sh-Zeilen nicht.
 (`mir[]`, mirror_in/out in task_regsrv.c), regcli `rc_nostart`,
 HOSTNAME trägt in die Registry ein – reiner C-Code, mit REGSRV
 übernehmbar.
+(37) Registry Stufe 3, mehrzeilig (main 919d16c): FIREWALL.INI als
+REG_MULTI_SZ (`multi` in `mir[]`, m_rules/m_multi_out), dazu die
+Korrektur in task_reg.c (REG QUERY ohne `\0` am Ende).
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
