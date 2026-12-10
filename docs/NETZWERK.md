@@ -1428,6 +1428,33 @@ TELNET.EXE` bleibt bei AllowLocalPolicyMerge 1 hinter den G-Regeln,
 HKLM\Software\Policies, Firewall wieder ab Werk, PING geht. Reine
 Programmlogik (TCPIP.SYS unverändert) – kein 86Box.
 
+### Weitere Abnehmer (10.12.2026)
+
+GPUPDATE leert neben `Software\Policies` auch
+`Software\Microsoft\Windows\CurrentVersion\Policies` beider Seiten
+(Windows zählt ihn ebenfalls zu den Richtlinienschlüsseln). Gelesen wird
+mit `apps/polcli.c` (`pol_dword`, `pol_str`): je eine Nachricht RQ_OPEN
+(voller Pfad) und RQ_QUERYVAL über `\PIPE\REGISTRY`, Puffer auf dem
+Stapel, startet keinen REGSRV (ohne Dienst keine Richtlinie – GPUPDATE
+hat ihn gestartet, wenn es welche gibt). Kostet CMD 165 Byte DGROUP und
+rund 0,7 KB Datei.
+
+| Programm | Wert (wie Windows) | Wirkung |
+|---|---|---|
+| CMD | `HKCU\Software\Policies\Microsoft\Windows\System` DisableCMD | 2: neue Eingabeaufforderungen (START CMD, Befehlszeile der GUI, CMD in CMD) melden „Die Eingabeaufforderung wurde vom Administrator deaktiviert.“ und enden nach einer Taste; 1: dazu Stapeldateien. Die Start-Shell (`/P`, AUTOEXEC.CMD) bleibt, `CMD /C Befehl` auch (Umleitungen, Pipes, GPUPDATE) – bei 1 ohne Stapeldateien (Entscheidung des Nutzers, 10.12.2026) |
+| REG | `HKCU\…\CurrentVersion\Policies\System` DisableRegistryTools (auch HKLM) | 1 sperrt REG („Die Bearbeitung der Registrierung wurde vom Administrator deaktiviert.“), 2 lässt `REG IMPORT` zu (wie `REGEDIT /S`) |
+| TASKMGR, TASKMAN | `HKCU\…\CurrentVersion\Policies\System` DisableTaskMgr | TASKMGR-Fenster meldet die Sperre, im Strg+Alt+Entf-Dialog ist „Task-Manager“ grau (Neu starten/Herunterfahren bleiben, `/Q` auch); TASKMAN nur noch `/L` |
+| SNTP | `HKLM\Software\Policies\Microsoft\W32Time\Parameters` Type, NtpServer | NoSync: kein Abgleich (Errorlevel 0), NT5DS: Domänencontroller aus `DOMAIN.KEY`, NTP/AllSync: erster Eintrag von NtpServer (`name,0x9 …`). Reihenfolge: Server auf der Befehlszeile, Richtlinie, `%NTPSERVER%`, pool.ntp.org |
+
+Geprüft in QEMU gegen den Samba-Test-DC (Werte in beiden Registry.pol,
+Firewall-Regel für UDP 123, kleiner NTP-Antwortgeber auf dem Wirt):
+`CMD /C ECHO` läuft, `CMD /C X.CMD` bei 2 ja, bei 1 gesperrt, `CMD`
+zeigt die Meldung und wartet auf die Taste; `REG QUERY` gesperrt;
+`TASKMAN /L` geht, `/K` gesperrt; SNTP fragt bei NTP 10.0.2.2, bei
+NT5DS dc1.atdos.test; in der GUI meldet Strg+Umschalt+Esc die Sperre,
+Strg+Alt+Entf zeigt „Task-Manager“ grau. Reine Programmlogik – kein
+86Box.
+
 ## NET wie unter Windows (6.4, 22.11.2026, Wunsch des Nutzers)
 
 Anlass: der Nutzer hat die Unterbefehle von `net` unter Windows 11

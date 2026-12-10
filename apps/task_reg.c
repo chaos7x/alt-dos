@@ -407,6 +407,8 @@ static char *qword(char *p, char *out, unsigned max)
     return skip(p);
 }
 
+#define POL_CV "Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\System"
+
 void main(void)
 {
     char cmd[12], w[16];
@@ -422,6 +424,15 @@ void main(void)
     dsel = DosAllocSeg(0);
     if (FAPI_FAILED(dsel))
         fail("Zu wenig Speicher.", 1);
+    {   /* Gruppenrichtlinie wie NT: 1 sperrt REG, 2 laesst IMPORT zu
+           (wie REGEDIT /S unter Windows) */
+        DWORD d = rc_get_dword("HKCU\\" POL_CV, "DisableRegistryTools", 0);
+        if (!d)
+            d = rc_get_dword("HKLM\\" POL_CV, "DisableRegistryTools", 0);
+        if (d && !(d == 2 && same(cmd, "IMPORT")))
+            fail("Die Bearbeitung der Registrierung wurde vom Administrator "
+                 "deaktiviert.", 1);
+    }
     if (same(cmd, "FLUSH")) {
         if ((e = rc_flush()) != 0)
             err(e);

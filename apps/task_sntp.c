@@ -2,7 +2,8 @@
 /*
  * SNTP.EXE - Uhrzeit aus dem Netz (SNTP nach RFC 4330, eigener Code):
  *   SNTP [Server] [/N] [/Q] [/W:s] [-4|-6]
- *   Server  Vorgabe %NTPSERVER%, sonst pool.ntp.org
+ *   Server  Vorgabe aus der Gruppenrichtlinie (W32Time, siehe policy()),
+ *           sonst %NTPSERVER%, sonst pool.ntp.org
  *   /N      nur anzeigen, die Uhr nicht stellen
  *   /Q      still (fuer AUTOEXEC.CMD)
  *   /W:s    Frist je Versuch (Vorgabe 3 s, drei Versuche)
@@ -18,6 +19,7 @@
 #include "util.h"
 #include "arcutil.h"
 #include "tz.h"
+#include "polcli.h"
 #define NET_RESOLVE_FN
 #include "net.h"
 #define CTRY_NO_DPAT
@@ -46,6 +48,43 @@ static void die(const char *m, unsigned rc)
     DosWrite(STDOUT, m, slen(m));
     DosWrite(STDOUT, "\r\n", 2);
     DosExit(rc);
+}
+
+/* Gruppenrichtlinie wie NT (HKLM\Software\Policies\Microsoft\W32Time\
+   Parameters): Type NoSync = kein Abgleich, NT5DS = Domaenencontroller
+   (aus DOMAIN.KEY), NTP/AllSync = erster Eintrag von NtpServer
+   ("name,0x9 name2,0x9"). Ein Server auf der Befehlszeile geht vor. */
+static void policy(void)
+{
+    static const char key[] = "HKLM\\Software\\Policies\\Microsoft\\W32Time\\Parameters";
+    char t[12], d[8 + 64 + 64 + 16 + 96], *p;
+    unsigned h, n;
+    if (pol_str(key, "Type", t, sizeof(t)))
+        t[0] = 0;
+    if (same(t, "NoSync")) {
+        out("Zeitabgleich per Gruppenrichtlinie abgeschaltet (Type=NoSync).\r\n");
+        DosExit(0);
+    }
+    if (same(t, "NT5DS")) {             /* Domaenencontroller: DOMAIN.KEY */
+        if (FAPI_FAILED(DosGetEnv("COMSPEC", line, sizeof(line))) || line[1] != ':')
+            return;
+        scopy(line + 2, "\\DOS\\SYSTEM\\DOMAIN.KEY", sizeof(line) - 2);
+        h = DosOpen(line);
+        if (FAPI_FAILED(h))
+            return;
+        n = DosRead(h, d, sizeof(d));   /* struct djfile (apps/ldapc.h): */
+        DosClose(h);                    /* magic, realm, domain, name, dc */
+        if (n == sizeof(d) && same(d, "ATDOMJ1")) {
+            d[sizeof(d) - 1] = 0;
+            scopy(host, d + 152, sizeof(host));
+        }
+        return;
+    }
+    if (pol_str(key, "NtpServer", host, sizeof(host)))
+        host[0] = 0;
+    for (p = host; *p && *p != ',' && *p != ' '; p++)
+        ;
+    *p = 0;
 }
 
 static char *cat(char *d, const char *s)    /* -> Ende */
@@ -106,6 +145,8 @@ void main(void)
         } else
             word(a, host, sizeof(host));
     }
+    if (!host[0])
+        policy();
     if (!host[0] && DosGetEnv("NTPSERVER", host, sizeof(host)) == FAPI_ERROR)
         host[0] = 0;
     if (!host[0])

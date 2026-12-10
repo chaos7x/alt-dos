@@ -21,6 +21,7 @@
 #include "atgui.h"
 #include "util.h"
 #include "../include/guiproto.h"
+#include "polcli.h"
 
 #define NP      96                      /* Plaetze im Kernel (NTASK)      */
 #define NA      16                      /* Tasks der Oberflaeche          */
@@ -904,12 +905,15 @@ static HWND find_cls(const char *c)
 #define ID_COFF     303
 #define ID_CCANCEL  304
 static HWND hsec;
+static unsigned char tm_off;            /* Richtlinie DisableTaskMgr      */
 
 /* alle fragen (Word: speichern?), dann Neustart/Ausschalten; lehnt ein
    Programm ab, bleibt alles, wie es ist */
 static void sec_cmd(WORD id)
 {
     if (id == ID_CTM) {
+        if (tm_off)                     /* Knopf ist grau                */
+            return;
         GuiDestroyWindow(hsec);
         GuiWinExec("TASKMGR.EXE", SW_SHOWNORMAL);
         return;
@@ -975,6 +979,8 @@ static void sec_main(void)
     for (i = 0; i < 4; i++)
         b = GuiCreateWindow(0, "BUTTON", bt[i], WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
                             14 + i * 132, 70, 124, 26, hsec, (HMENU)(ID_CTM + i), 0);
+    if (tm_off)
+        GuiEnableWindow(GuiGetDlgItem(hsec, ID_CTM), 0);
     GuiShowWindow(hsec, SW_SHOWNORMAL);
     GuiUpdateWindow(hsec);
     GuiSetFocus(hsec);
@@ -1017,6 +1023,16 @@ void main(void)
             mode = 2;
     if (mode == 2)
         quit_main();
+    /* Gruppenrichtlinie wie NT: Task-Manager gesperrt, Sicherheitsdialog
+       (/C) und Herunterfahren (/Q) bleiben */
+    tm_off = pol_dword("HKCU\\Software\\Microsoft\\Windows\\CurrentVersion"
+                       "\\Policies\\System", "DisableTaskMgr", 0) != 0;
+    if (tm_off && !mode) {
+        GuiMessageBox(0, "Der Task-Manager wurde vom Administrator deaktiviert.",
+                      "Task-Manager", MB_OK | MB_ICONHAND);
+        GuiTerm();
+        DosExit(1);
+    }
     if (mode) {
         if (mode == 1 && !(old = find_cls("TmSec")))
             sec_main();

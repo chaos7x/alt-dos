@@ -434,7 +434,11 @@ der GPOs) nach `HKLM\Software\Policies` (Computerkonfiguration) und
 jedem Lauf geleert und neu geschrieben, eigene Werte gehören also nicht
 dorthin. Programme lesen ihre Richtlinie dort und haben sie Vorrang vor
 eigenen Einstellungen; erster Abnehmer ist FIREWALL
-(`…\Microsoft\WindowsFirewall`). Einzelheiten `docs/NETZWERK.md`
+(`…\Microsoft\WindowsFirewall`), dazu CMD (DisableCMD), REG
+(DisableRegistryTools), TASKMGR/TASKMAN (DisableTaskMgr) unter
+`Software\Microsoft\Windows\CurrentVersion\Policies\System` – auch
+diesen Schlüssel leert GPUPDATE – und SNTP (W32Time). Kleine Programme
+lesen mit `apps/polcli.c` statt der ganzen regcli. Einzelheiten `docs/NETZWERK.md`
 „Registrierungsrichtlinien und Firewall aus der Gruppenrichtlinie“.
 
 ## Umstellung (Reihenfolge, jede Stufe für sich nutzbar)

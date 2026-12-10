@@ -1372,8 +1372,10 @@ static void apply_pols(unsigned m)
 {
     unsigned i;
     proot = m ? HKEY_LOCAL_MACHINE : HKEY_CURRENT_USER;
-    if (!report)
+    if (!report) {                      /* beide Richtlinienschluessel */
         del_tree(proot, "Software\\Policies");
+        del_tree(proot, "Software\\Microsoft\\Windows\\CurrentVersion\\Policies");
+    }
     if (verbose || report)
         out(m ? "Registrierungsrichtlinien (Computer):\r\n"
               : "Registrierungsrichtlinien (Benutzer):\r\n");

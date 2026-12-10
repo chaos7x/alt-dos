@@ -17,6 +17,7 @@
  */
 #include "fapi.h"
 #include "util.h"
+#include "polcli.h"
 
 #define NT      96                      /* Plaetze (NTASK im Kernel; ein aelterer
                                            Kernel meldet ab 8 Fehler)     */
@@ -318,6 +319,12 @@ void main(void)
     if (a[0] == '/' && up(a[1]) == 'L') {
         list();
         return;
+    }
+    /* Gruppenrichtlinie wie NT (DisableTaskMgr): nur die Liste bleibt */
+    if (pol_dword("HKCU\\Software\\Microsoft\\Windows\\CurrentVersion"
+                  "\\Policies\\System", "DisableTaskMgr", 0)) {
+        puts("Der Task-Manager wurde vom Administrator deaktiviert.\r\n");
+        DosExit(1);
     }
     if (a[0] == '/' && up(a[1]) == 'K') {
         kill_cmd(skip(a + 2));

@@ -864,7 +864,11 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   EnableFirewall, DefaultOutboundAction, AllowLocalPolicyMerge,
   LogDroppedPackets, FirewallRules im Format `v2.x|Action=…|Dir=…|…`)
   geht vor FIREWALL.INI, solche Regeln (`G`) und Einstellungen lassen
-  sich nicht von Hand ändern
+  sich nicht von Hand ändern. Weitere Abnehmer wie Windows: DisableCMD
+  (CMD: 2 sperrt neue Eingabeaufforderungen, 1 auch Stapeldateien; die
+  Start-Shell bleibt), DisableRegistryTools (REG), DisableTaskMgr
+  (TASKMGR, TASKMAN), W32Time Type/NtpServer (SNTP: NoSync, NT5DS =
+  Domänencontroller, NTP)
 - Mehrere Domänencontroller (6.3): KINIT, LOGON, DOMJOIN und NET USE
   kennen alle DCs der Domäne (Adressen des Domänennamens im DNS);
   antwortet der beim Beitritt gemerkte nicht, nehmen sie nach 4 s den

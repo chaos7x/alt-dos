@@ -600,8 +600,9 @@ Was erledigt ist, steht mit Prüfung in den Dokumenten unter `docs/`
   09.12.2026, `docs/NETZWERK.md` „Gruppenrichtlinien“);
   Registrierungsrichtlinien (Registry.pol beider Seiten ->
   `Software\Policies`, FIREWALL als erster Abnehmer) erledigt
-  (10.12.2026, „Registrierungsrichtlinien“); offen weitere Abnehmer
-  (Programme, die `Software\Policies` lesen), Anmeldeskripte (NETLOGON),
+  (10.12.2026, „Registrierungsrichtlinien“); weitere Abnehmer CMD,
+  REG, TASKMGR/TASKMAN, SNTP erledigt (10.12.2026, `apps/polcli.c`
+  liest ohne REGSRV-Start, „Weitere Abnehmer“); offen Anmeldeskripte (NETLOGON),
   Rechnerseite mit eigenem Rechnerticket (heute Ticket des Benutzers).
   KINIT liegt seit 10.12.2026 auf Diskette 2 (Platz für FIREWALL).
 - **Netz**: DHCPv6, MLD, Fragmente, Pfad-MTU, Cloudflare lehnt TLS von

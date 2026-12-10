@@ -16,6 +16,7 @@
 #include "fapi.h"
 #include "../build/version.h"
 #include "country.h"
+#include "polcli.h"
 
 #define LINE 126                        /* wie MS-DOS 127 mit Nullbyte */
 #define CMDLEN 256
@@ -23,6 +24,10 @@
 static char line[LINE + 1];
 static char buf[256];
 static int  permanent;
+static unsigned char dis_cmd;           /* Richtlinie DisableCMD (1/2)    */
+#define POL_SYS "HKCU\\Software\\Policies\\Microsoft\\Windows\\System"
+static const char dis_txt[] =
+    "Die Eingabeaufforderung wurde vom Administrator deaktiviert.\n";
 static unsigned errorlevel;             /* Rueckgabewert des letzten Programms */
 static unsigned char exit_n;          /* EXIT n: Wert an den Aufrufer */
 static int  break_on, verify_on, keys_on = 1, ctty; /* BREAK, VERIFY, KEYS, CTTY */
@@ -3507,6 +3512,10 @@ static int run_batch(const char *path, const char *args)
     char *p, __far *d;
     int rc = 1, quiet;
 
+    if (dis_cmd == 1) {                 /* auch Stapeldateien gesperrt  */
+        puts(dis_txt);
+        return 1;
+    }
     if (bdepth == BMAX) {
         puts("Zu viele verschachtelte Stapeldateien.\n");
         return 1;
@@ -5108,12 +5117,18 @@ void main(void)
 
     ctry_init();
     DosGetArgs(args);
-    for (p = args; *p; p = next_word(p)) {
+    for (p = args; *p; p = next_word(p))
         if (same(p, "/P"))
             permanent = 1;
-        else if (same(p, "/STEP"))      /* vom Kernel nach F8 beim Start */
+    /* Gruppenrichtlinie wie NT (docs/REGISTRY.md): 2 sperrt die Eingabe-
+       aufforderung, 1 dazu Stapeldateien. Die Start-Shell (/P) bleibt,
+       CMD /C mit einem Befehl auch (Umleitungen, Pipes, GPUPDATE). */
+    if (!permanent)
+        dis_cmd = (unsigned char)pol_dword(POL_SYS, "DisableCMD", 0);
+    for (p = args; *p; p = next_word(p)) {
+        if (same(p, "/STEP"))           /* vom Kernel nach F8 beim Start */
             step = 1;
-        else if (up(p[0]) == '/' || p[0] == '/') {
+        else if (p[0] == '/') {
             if (up(p[1]) == 'C' && (p[2] == ' ' || !p[2])) {
                 run_chain(next_word(p));    /* COMMAND /C befehl: ausfuehren, Ende */
                 DosExit(errorlevel);        /* Rueckgabewert durchreichen */
@@ -5121,6 +5136,12 @@ void main(void)
         }
     }
 
+    if (dis_cmd) {
+        puts(dis_txt);
+        puts("Weiter mit einer Taste ...");
+        KbdCharIn();
+        DosExit(1);
+    }
     puts("CMD.EXE - Befehlsinterpreter f\x81r AT-DOS " ATDOS_VER "\n"
          "HILFE zeigt die verf\x81gbaren Befehle.\n\n");
     if (permanent && !FAPI_FAILED(DosGetEnv("NOTSTART", pbuf, sizeof(pbuf))) &&
