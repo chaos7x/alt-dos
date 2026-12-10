@@ -605,7 +605,10 @@ Was erledigt ist, steht mit Prüfung in den Dokumenten unter `docs/`
   CHKDSK/FORMAT, Start von HPFS über `boot/hpfsboot.asm` + `boot_hpfs`
   in preload.c, SYS/FORMAT /S, `build/atdos-hpfs.img`; CONVERT FAT
   ↔ HPFS (`uhpfs_conv.c`, `uhpfs_tofat.c`) und SETUP mit F4 = HPFS;
-  offen LBA im Bootblock, Stufe 4; Idee 7.0: FAT als Modul aus dem
+  offen LBA im Bootblock, Stufe 4, CONVERT FAT -> HPFS liest lange
+  Namen aus `EA DATA. SF` direkt statt Umweg über `/LFN:VFAT`
+  (Stammverzeichnis-Grenze 512, Abbruch ließe VFAT zurück; vorgemerkt
+  10.12.2026); Idee 7.0: FAT als Modul aus dem
   Kernel, Abschnitt in `docs/HPFS-NTFS.md`);
   mehrsprachige Programme (LANG=),
   Leitlinien und Ideen in `docs/LEITLINIEN.md`.
