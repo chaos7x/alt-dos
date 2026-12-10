@@ -734,7 +734,8 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   Daten. `NET USE` zeigt die Umleitung, `NET USE LPT1 /D` hebt sie auf.
 - `NET USE … /PERSISTENT:YES|NO` (6.3) merkt Verbindungen wie Windows für
   Workgroups/NT (Vorgabe ja, allein gesetzt nur die Vorgabe) in
-  `\DOS\SYSTEM\NETUSE.LST` – ohne Kennwort; `NET USE` zeigt gemerkte,
+  `\DOS\SYSTEM\NETUSE.LST` – ohne Kennwort, seit 6.6 von REGSRV in
+  `HKCU\Network\<L>` gespiegelt wie bei NT; `NET USE` zeigt gemerkte,
   nicht verbundene als „Getrennt“, `NET USE X: /DELETE` vergisst sie,
   `NET USE /RESTORE` stellt sie her (mit Kerberos ohne Rückfrage, mit
   `/USER:` fragt es nach dem Kennwort). LOGON ruft es nach dem

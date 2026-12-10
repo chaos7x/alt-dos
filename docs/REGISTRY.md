@@ -27,7 +27,7 @@ Daneben liegen Einstellungen in vielen Einzeldateien:
 | Datei | Inhalt |
 |---|---|
 | `\DOS\SYSTEM\FIREWALL.INI` | Firewall-Regeln (seit 6.6 von REGSRV mitgeführt, Stufe 3) |
-| `NETUSE.LST` | dauerhafte Netzlaufwerke |
+| `NETUSE.LST` | dauerhafte Netzlaufwerke (seit 6.6 von REGSRV mitgeführt, `HKCU\Network`) |
 | `\DOS\SYSTEM\DOMAIN.KEY` | Domäne, Rechnerschlüssel |
 | `\DOS\SYSTEM\HOSTNAME` | Rechnername (seit 6.6 von REGSRV mitgeführt, Stufe 3) |
 | `\DOS\SYSTEM\AT.LST` | Aufträge des Zeitplaners |
@@ -405,9 +405,26 @@ OFF"` → Datei nach 5 s mit allen Kommentaren und den zwei Regeln; Regel
 in der Datei ergänzt, Neustart → Registry hat drei Regeln. Dabei
 korrigiert: `REG QUERY` hängte an jede REG_MULTI_SZ ein `\0` an.
 
-Als Nächstes nach demselben Muster: `NETUSE.LST` (`HKCU\Network\
-<Laufwerk>` wie NT, je ein Schlüssel – dafür muss der Spiegel auch den
-HKCU-Hive kennen).
+- **Gemerkte Netzlaufwerke** (`netuse_in`/`netuse_out`): wie NT je
+  Verbindung ein Schlüssel `HKCU\Network\<L>` (L = Buchstabe, Drucker
+  `LPT1`..`LPT3`) mit `RemotePath`, `UserName`, `ProviderName`
+  („Microsoft Windows Network“), `ConnectionType` (1 Laufwerk, 2 Drucker)
+  und AT-DOS-eigen `NoSign` (DWORD, `/NOSIGN`); die Vorgabe
+  `PERSISTENT=YES|NO` als `SaveConnections` („yes“/„no“) unter
+  `HKCU\Software\Microsoft\Windows NT\CurrentVersion\Network\
+  Persistent Connections` ↔ `\DOS\SYSTEM\NETUSE.LST` (immer dort, wie
+  NET.EXE, nicht `%ETC%`). HKCU ist bei uns `HKU\.DEFAULT` (Hive
+  DEFAULT); die Datei wird nach dem Sichern von DEFAULT nachgezogen.
+  Verglichen wird in einer einheitlichen Form (Kopfzeile, dann
+  `L: \\Rechner\Freigabe [/USER:x] [/NOSIGN]`), unbekannte Schalter
+  gehen beim Umweg über die Registry verloren. NET.EXE liest und schreibt
+  weiter die Datei (kein Dienst nötig).
+
+In QEMU geprüft: NETUSE.LST mit P: (/USER:) und LPT1: → `REG QUERY
+HKCU\Network /s` zeigt beide wie NT, SaveConnections „yes“; `REG ADD`
+Q: mit NoSign, `REG DELETE` LPT1 → Datei nach 5 s `P:`, `Q: … /NOSIGN`,
+`NET USE` zeigt P: und Q: „Getrennt“; Datei mit PERSISTENT=NO und R:
+statt Q:, Neustart → Registry P:, R:, SaveConnections „no“.
 
 ## Umstellung (Reihenfolge, jede Stufe für sich nutzbar)
 

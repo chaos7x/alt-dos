@@ -1231,7 +1231,8 @@ keine, Kerberos meldet jede Freigabe ohne Kennwort an.
 
 - `X:\DOS\SYSTEM\NETUSE.LST` (Startlaufwerk aus COMSPEC): Kopfzeile
   `PERSISTENT=YES|NO` (Vorgabe für neue Verbindungen), dann je Laufwerk
-  `X: \\Rechner\Freigabe [/USER:Dom\Name]`.
+  `X: \\Rechner\Freigabe [/USER:Dom\Name]`. Seit 6.6 hält REGSRV sie
+  mit `HKCU\Network\<X>` gleich wie NT (`docs/REGISTRY.md` Stufe 3).
 - `/PERSISTENT:x` mit einer Verbindung setzt die Vorgabe und gilt für sie,
   allein nur die Vorgabe. `/DELETE` nimmt den Eintrag mit heraus (auch
   einen nur gemerkten). Ein schon gleich verbundenes Laufwerk ist kein

@@ -1142,12 +1142,254 @@ static void mirror_out(void)
     }
 }
 
+
+/* ---- NETUSE.LST <-> HKCU\Network (wie NT) --------------------------------
+   Gemerkte Netzverbindungen von NET USE: je Laufwerk ein Schluessel
+   HKCU\Network\<L> (L = Buchstabe bzw. LPT1..3) mit RemotePath, UserName,
+   ProviderName, ConnectionType (1 Laufwerk, 2 Drucker) wie NT, dazu
+   NoSign (DWORD, AT-DOS: /NOSIGN); die Vorgabe PERSISTENT=YES|NO als
+   SaveConnections ("yes"/"no") unter ...\Network\Persistent Connections.
+   Datei immer X:\DOS\SYSTEM\NETUSE.LST (wie NET.EXE, ohne ETC). Verglichen
+   wird in einer einheitlichen Form (nu_canon): Kopfzeile, dann je
+   Verbindung "L: \\Rechner\Freigabe [/USER:x] [/NOSIGN]". */
+#define NU_KEY  "Network"
+#define NU_PER  "Software\\Microsoft\\Windows NT\\CurrentVersion\\Network\\Persistent Connections"
+static char nuf[2048], nur[2048];       /* aus Datei / aus Registry      */
+static WORD nufn, nurn;
+static char nkp[16];                    /* "Network\\L"                 */
+
+static void nu_path(void)
+{
+    scopy(mfile, sysd, sizeof(mfile));
+    mfile[14] = 0;                      /* X:\DOS\SYSTEM\                */
+    scat(mfile, "NETUSE.LST", sizeof(mfile));
+}
+
+static void nu_put(char *b, WORD *n, const char FAR *t, WORD len)
+{
+    while (len-- && *n < 2040)
+        b[(*n)++] = *t++;
+}
+
+static void nu_s(char *b, WORD *n, const char *t)
+{
+    nu_put(b, n, t, slen(t));
+}
+
+static int nu_upc(char c) { return c >= 'a' && c <= 'z' ? c - 32 : c; }
+
+/* Datei (mbig) -> nuf in einheitlicher Form */
+static void nu_from_file(void)
+{
+    WORD o = 0, b, e, i, w;
+    int per = 1;
+    nufn = 0;
+    if (mbn >= 12 && mbig[0] == 'P' && mbig[10] == '=')
+        per = nu_upc(mbig[11]) != 'N';
+    nu_s(nuf, &nufn, per ? "PERSISTENT=YES\r\n" : "PERSISTENT=NO\r\n");
+    while (o < mbn) {
+        o = m_line(o, &b, &e);
+        if (m_rem(b, e) || (mbig[b] == 'P' && e > b + 1 && mbig[b + 1] != ':'))
+            continue;                   /* Kommentar, Kopfzeile          */
+        for (i = b; i < e && mbig[i] != ':'; i++)
+            ;
+        if (i >= e || i == b || i - b > 4)
+            continue;
+        for (w = b; w < i; w++)
+            nuf[nufn++] = (char)nu_upc(mbig[w]);
+        nu_s(nuf, &nufn, ":");
+        for (w = i + 1; w < e; ) {      /* Woerter einzeln, ein Leerzeichen */
+            while (w < e && (mbig[w] == ' ' || mbig[w] == '\t'))
+                w++;
+            if (w >= e)
+                break;
+            nuf[nufn++] = ' ';
+            while (w < e && mbig[w] != ' ' && mbig[w] != '\t' && nufn < 2040)
+                nuf[nufn++] = mbig[w++];
+        }
+        nu_s(nuf, &nufn, "\r\n");
+    }
+}
+
+/* REG_SZ-Wert name von k als ANSI anhaengen; -> Laenge, 0 = keiner */
+static WORD nu_val(WORD k, const char *name, char *b, WORD *n)
+{
+    WORD nn = a2w(name, mnam), i = v_find(k, mnam, nn, 0), j, c = 0;
+    const WORD FAR *w;
+    if (i == NONE || V(i).type != REG_SZ || !V(i).data)
+        return 0;
+    w = (const WORD FAR *)HP(V(i).data);
+    for (j = 0; j < V(i).len / 2 && w[j] && *n < 2040; j++, c++)
+        b[(*n)++] = (char)uni_a(w[j]);
+    return c;
+}
+
+static DWORD nu_dw(WORD k, const char *name)
+{
+    WORD nn = a2w(name, mnam), i = v_find(k, mnam, nn, 0);
+    if (i == NONE || V(i).type != REG_DWORD || !V(i).data || V(i).len < 4)
+        return 0;
+    return *(DWORD FAR *)HP(V(i).data);
+}
+
+/* Registry -> nur in einheitlicher Form; -> 0 = nichts eingetragen */
+static int nu_from_reg(void)
+{
+    WORD kn, kp, c, j, m;
+    DWORD st;
+    const WORD FAR *t;
+    int any = 0;
+    nurn = 0;
+    m = a2w(NU_PER, ubuf);
+    kp = walk(k_def, ubuf, m, 0, 0, &st, 0);
+    j = nurn;
+    if (kp != NONE && nu_val(kp, "SaveConnections", nur, &nurn)) {
+        any = 1;
+        c = nu_upc(nur[j]) == 'N';
+        nurn = j;
+        nu_s(nur, &nurn, c ? "PERSISTENT=NO\r\n" : "PERSISTENT=YES\r\n");
+    } else
+        nu_s(nur, &nurn, "PERSISTENT=YES\r\n");
+    m = a2w(NU_KEY, ubuf);
+    kn = walk(k_def, ubuf, m, 0, 0, &st, 0);
+    if (kn == NONE)
+        return any;
+    for (c = K(kn).child; c != NONE; c = K(c).next) {
+        any = 1;
+        t = S_TXT(K(c).name);
+        j = nurn;
+        for (m = 0; m < S_LEN(K(c).name) && m < 4; m++)
+            nur[nurn++] = (char)nu_upc((char)uni_a(t[m]));
+        nu_s(nur, &nurn, ": ");
+        if (!nu_val(c, "RemotePath", nur, &nurn)) {
+            nurn = j;                   /* ohne Pfad: kein Eintrag       */
+            continue;
+        }
+        j = nurn;
+        nu_s(nur, &nurn, " /USER:");
+        if (!nu_val(c, "UserName", nur, &nurn))
+            nurn = j;
+        if (nu_dw(c, "NoSign"))
+            nu_s(nur, &nurn, " /NOSIGN");
+        nu_s(nur, &nurn, "\r\n");
+    }
+    return any;
+}
+
+static void nu_setsz(WORD k, const char *name, const char *t, WORD n)
+{
+    WORD nn = a2w(name, mnam), j;
+    for (j = 0; j < n && j < 4094; j++)
+        mw[j] = a_uni((BYTE)t[j]);
+    mw[j] = 0;
+    v_set(k, mnam, nn, REG_SZ, (void FAR *)mw, 2 * (j + 1));
+}
+
+static void nu_setdw(WORD k, const char *name, DWORD v)
+{
+    WORD nn = a2w(name, mnam);
+    v_set(k, mnam, nn, REG_DWORD, (void FAR *)&v, 4);
+}
+
+/* nuf (einheitliche Form) -> Registry: Network neu aufbauen */
+static void nu_to_reg(void)
+{
+    WORD kn, k, o = 0, e, i, w, a;
+    char nm[6];
+    k = mkpath(k_def, NU_PER, 0);
+    if (k != NONE)
+        nu_setsz(k, "SaveConnections", nuf[11] == 'N' ? "no" : "yes", nuf[11] == 'N' ? 2 : 3);
+    kn = mkpath(k_def, NU_KEY, 0);
+    if (kn == NONE)
+        return;
+    while ((k = K(kn).child) != NONE) { /* alte Eintraege weg            */
+        k_unlink(k);
+        k_kill(k);
+    }
+    while (o < nufn && nuf[o] != '\n')  /* Kopfzeile                     */
+        o++;
+    for (o++; o < nufn; o = e + 2) {
+        for (e = o; e < nufn && nuf[e] != '\r'; e++)
+            ;
+        for (i = o; i < e && nuf[i] != ':'; i++)
+            nm[i - o] = nuf[i];
+        nm[i - o] = 0;
+        scopy(nkp, NU_KEY "\\", sizeof(nkp));
+        scat(nkp, nm, sizeof(nkp));
+        k = mkpath(k_def, nkp, 0);
+        if (k == NONE)
+            continue;
+        w = i + 2;                      /* hinter ": "                   */
+        for (a = w; a < e && nuf[a] != ' '; a++)
+            ;
+        nu_setsz(k, "RemotePath", nuf + w, a - w);
+        nu_setsz(k, "ProviderName", "Microsoft Windows Network", 25);
+        nu_setdw(k, "ConnectionType", nm[0] && nm[1] ? 2 : 1);
+        nu_setdw(k, "NoSign", 0);
+        nu_setsz(k, "UserName", "", 0);
+        while (a < e) {
+            for (w = ++a; a < e && nuf[a] != ' '; a++)
+                ;
+            if (a - w > 6 && nu_upc(nuf[w + 1]) == 'U' && nuf[w + 5] == ':')
+                nu_setsz(k, "UserName", nuf + w + 6, a - w - 6);
+            else if (a - w == 7 && nu_upc(nuf[w + 1]) == 'N')
+                nu_setdw(k, "NoSign", 1);
+        }
+    }
+    dirty[3] = 1;
+}
+
+static int nu_same(void)
+{
+    WORD i;
+    if (nufn != nurn)
+        return 0;
+    for (i = 0; i < nufn; i++)
+        if (nuf[i] != nur[i])
+            return 0;
+    return 1;
+}
+
+/* beim Start: Datei gilt, wenn sie abweicht */
+static void netuse_in(void)
+{
+    nu_path();
+    if (!m_all())
+        return;
+    nu_from_file();
+    nu_from_reg();
+    if (!nu_same())
+        nu_to_reg();
+}
+
+/* nach dem Sichern von DEFAULT: Datei nachziehen, wenn sie abweicht */
+static void netuse_out(void)
+{
+    WORD h;
+    if (!nu_from_reg())
+        return;
+    nu_path();
+    m_all();
+    nu_from_file();
+    if (nu_same())
+        return;
+    h = DosCreate(mfile);
+    if (FAPI_FAILED(h))
+        return;
+    DosWrite(h, nur, nurn);
+    DosClose(h);
+}
+
 static void save_all(void)
 {
     int h;
     for (h = 1; h <= 3; h++)
-        if (dirty[h] && !hive_save(h) && h == 1)
-            mirror_out();
+        if (dirty[h] && !hive_save(h)) {
+            if (h == 1)
+                mirror_out();
+            else if (h == 3)
+                netuse_out();
+        }
 }
 
 /* ---- Einlesen ------------------------------------------------------------ */
@@ -2085,6 +2327,7 @@ void main(void)
     }
     tree_links();
     mirror_in();                        /* Einzeldateien (Stufe 3)       */
+    netuse_in();
     loading = 0;
     if (fresh)
         for (h = 1; h <= 3; h++)
