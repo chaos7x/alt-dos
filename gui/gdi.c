@@ -175,6 +175,18 @@ BYTE rgb2c(DWORD rgb)
     }
     return rc_val[h];
 }
+/* letzte Farbtabelle und ihre Abbildung (fern: DGROUP ist voll); dh_gen
+   zaehlt Aenderungen der Systempalette (gdi_dac) */
+static BYTE __far dh_tab[1024], __far dh_map[256], __far dh_core;
+static PIX __far dh_m16[256];
+static WORD __far dh_n, __far dh_ok, __far dh_gen;
+static int fmemdiff(const BYTE FAR *a, const BYTE FAR *b, WORD n)
+{
+    while (n--)
+        if (*a++ != *b++)
+            return 1;
+    return 0;
+}
 /* Systempalette geaendert (pal.c): Farbspeicher verwerfen, DAC laden */
 static BYTE dacb[256 * 3];
 void gdi_dac(WORD f, WORD n)
@@ -182,6 +194,7 @@ void gdi_dac(WORD f, WORD n)
     WORD i;
     for (i = 0; i < 32; i++)
         rc_ok[i] = 0;
+    dh_gen++;                           /* Abbildung der DIB-Farben neu  */
     for (i = 0; i < n; i++) {
         DWORD c = pal_rgb((BYTE)(f + i));
         dacb[i * 3] = (BYTE)((c & 0xFF) >> 2);
@@ -5324,6 +5337,57 @@ static void rle_put(BYTE FAR *d, WORD lp, WORD bpp, WORD x, WORD y, BYTE v)
 static void dib_rows(struct bmp *b, WORD w, WORD h, WORD bpp, const BYTE FAR *map,
                      const BYTE FAR *bits, BYTE td, WORD r0, WORD nr);
 static BYTE __far dr_rb[4096];          /* Zeile ueber eine Kachelgrenze */
+/* Nummer des Punkts x einer DIB-Zeile mit 1/4/8 Bit */
+#define DIBK(row, x, bpp) ((bpp) == 8 ? (row)[x] : (bpp) == 4 ? \
+    (((x) & 1) ? (row)[(x) >> 1] & 15 : (row)[(x) >> 1] >> 4) : \
+    ((row)[(x) >> 3] >> (7 - ((x) & 7))) & 1)
+/* eine Zeile eines DIB mit 1/4/8 Bit in die Bitmap (nicht einfarbig):
+   ohne Fallunterscheidung je Punkt, Ebenen 8 Punkte je Byte. Vorher lief
+   jeder Punkt durch alle Faelle und setzte im 16-Farben-Betrieb jedes Bit
+   einzeln - WinGStretchBlt baut die Bitmap bei jedem Aufruf neu */
+static void dib_rowfast(struct bmp *b, WORD w, WORD bpp, const BYTE FAR *map,
+                        const BYTE FAR *row, WORD y)
+{
+    WORD x, p, k;
+    if (b->np == 8) {
+        BYTE FAR *d = bmrow(b, y);
+        if (bpp == 8)
+            for (x = 0; x < w; x++)
+                d[x] = map[row[x]];
+        else
+            for (x = 0; x < w; x++)
+                d[x] = map[DIBK(row, x, bpp)];
+        return;
+    }
+    if (b->np >= 16) {                  /* High/True Color               */
+        BYTE FAR *d = bmrow(b, y);
+        BYTE dm = map == dm16for;
+        for (x = 0; x < w; x++) {
+            k = DIBK(row, x, bpp);
+            DPUT(b->np, d, x, dm ? dmap16[k] : pal565[map[k]]);
+        }
+        return;
+    }
+    for (x = 0; x < w; x += 8) {        /* 16 Farben in vier Ebenen      */
+        BYTE pl[4], m = 0x80, keep;
+        WORD n = w - x < 8 ? w - x : 8, i;
+        pl[0] = pl[1] = pl[2] = pl[3] = 0;
+        for (i = 0; i < n; i++, m >>= 1) {
+            BYTE c = map[DIBK(row, x + i, bpp)];
+            if (c > 15)
+                c = i16[c];
+            if (c & 1) pl[0] |= m;
+            if (c & 2) pl[1] |= m;
+            if (c & 4) pl[2] |= m;
+            if (c & 8) pl[3] |= m;
+        }
+        keep = (BYTE)(n == 8 ? 0 : 0xFF >> n);
+        for (p = 0; p < 4; p++) {
+            BYTE FAR *q = bpl(b, p) + y * b->pitch + (x >> 3);
+            *q = (BYTE)((*q & keep) | pl[p]);
+        }
+    }
+}
 static void dib_fill(struct bmp *b, WORD w, WORD h, WORD bpp, const BYTE FAR *map,
                      const BYTE FAR *bits, BYTE td)
 {
@@ -5344,6 +5408,10 @@ static void dib_rows(struct bmp *b, WORD w, WORD h, WORD bpp, const BYTE FAR *ma
             row = dr_rb;
         }
         y = td ? r : h - 1 - r;
+        if (bpp <= 8 && (b->np == 4 || b->np >= 8)) {  /* schnelle Wege (6.6) */
+            dib_rowfast(b, w, bpp, map, row, y);
+            continue;
+        }
         for (x = 0; x < w; x++) {
             BYTE c;
             if (bpp == 1) c = map[(row[x >> 3] >> (7 - (x & 7))) & 1];
@@ -5583,7 +5651,7 @@ HBITMAP gdi_dib(WORD w, WORD h, WORD bpp, const BYTE FAR *map,
    je Punkt, Farbtabelle -> map, -> Stelle der Bits */
 const BYTE FAR *gdi_dibhdr(const BYTE FAR *bi, WORD FAR *w, WORD FAR *h, WORD FAR *bpp, BYTE FAR *map)
 {
-    WORD hs = *(const WORD FAR *)bi, ncol, i;
+    WORD hs = *(const WORD FAR *)bi, ncol, i, k;
     BYTE core = hs == 12;
     *w = *(const WORD FAR *)(bi + 4);
     *h = core ? *(const WORD FAR *)(bi + 6) : *(const WORD FAR *)(bi + 8);
@@ -5591,11 +5659,33 @@ const BYTE FAR *gdi_dibhdr(const BYTE FAR *bi, WORD FAR *w, WORD FAR *h, WORD FA
     ncol = *bpp <= 8 ? (WORD)(1 << *bpp) : 0;
     if (!core && *(const WORD FAR *)(bi + 32) && *bpp <= 8)
         ncol = *(const WORD FAR *)(bi + 32);
-    for (i = 0; i < ncol && i < 256; i++) {
-        const BYTE FAR *e = bi + hs + i * (core ? 3 : 4);
-        map[i] = rgb2c((DWORD)e[2] | ((DWORD)e[1] << 8) | ((DWORD)e[0] << 16));
+    if (ncol > 256)
+        ncol = 256;
+    /* dieselbe Farbtabelle wie beim letzten Mal (WinGStretchBlt,
+       StretchDIBits in Schleifen): Abbildung aus dem Speicher - jede der
+       256 Farben kostete eine Suche ueber die ganze Palette */
+    k = ncol * (core ? 3 : 4);
+    if (ncol && dh_ok == dh_gen + 1 && dh_n == ncol && dh_core == core &&
+        !fmemdiff(dh_tab, bi + hs, k)) {
+        fmemcpy(map, dh_map, ncol);
         if (dmap16)
-            dmap16[i] = to565((DWORD)e[2] | ((DWORD)e[1] << 8) | ((DWORD)e[0] << 16));
+            fmemcpy(dmap16, dh_m16, ncol * sizeof(PIX));
+    } else {
+        for (i = 0; i < ncol; i++) {
+            const BYTE FAR *e = bi + hs + i * (core ? 3 : 4);
+            map[i] = rgb2c((DWORD)e[2] | ((DWORD)e[1] << 8) | ((DWORD)e[0] << 16));
+            if (dmap16)
+                dmap16[i] = to565((DWORD)e[2] | ((DWORD)e[1] << 8) | ((DWORD)e[0] << 16));
+        }
+        if (ncol) {
+            fmemcpy(dh_tab, bi + hs, k);
+            fmemcpy(dh_map, map, ncol);
+            if (dmap16)
+                fmemcpy(dh_m16, dmap16, ncol * sizeof(PIX));
+            dh_n = ncol;
+            dh_core = core;
+            dh_ok = dh_gen + 1;
+        }
     }
     dm16for = map;
     dib_rle = core ? 0 : *(const BYTE FAR *)(bi + 16);  /* BI_RLE8 1, RLE4 2 */

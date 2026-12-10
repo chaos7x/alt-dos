@@ -2155,8 +2155,9 @@ Ellipsen, Vielecke und runde Ecken bleiben die umschließenden Rechtecke.
 Geprüft: QEMU 8 und 4 MB (Text, Zahl 123,5 rechtsbündig, Formel
 =A1*A2+1 wird gerechnet, Blättern mit Bild auf/ab, Rahmen mit Ausfüll-
 kästchen), Word 6, NOTEPAD, W16TEST 89 OK; 86Box 386DX/40 4 MB AHA-154x
-(Excel: Text und Zahl in den Zellen, W16TEST 89 OK). Offen: ScrollDC
-verschiebt keine Bits (Blättern zeichnet alles neu), Fehlermeldungen von
+(Excel: Text und Zahl in den Zellen, W16TEST 89 OK). ScrollDC verschiebt
+seit 6.6 Stufe 2 die Bits über die Latches ([GUI-NATIV.md](GUI-NATIV.md)).
+Offen: Fehlermeldungen von
 Excel liegen teils außerhalb des Bildschirms (Lage der Dialoge).
 
 ## PowerPoint 4: Symbolleisten (07.12.2026)
@@ -2253,7 +2254,9 @@ gezeichnet“ (behoben 10.12.2026: WM_GETFONT an Dialoge, Abschnitt
 Texte im Tipps-Dialog und im Startdialog sind etwas zu breit
 für ihre Felder (unsere Dialogschrift); unter einem geschlossenen Dialog
 bleibt im Präsentationsfenster ein Rest stehen; das Schriftfeld der
-Symbolleiste ist leer.
+Symbolleiste ist leer (alle drei erledigt – Dialogschrift 09.12.2026,
+in QEMU am 10.12.2026 nachgeprüft: Texte passen, kein Rest nach Extras/
+Optionen über einer Folie, Schriftfeld gesetzt).
 
 Danach (08.12.2026, „weiter mit PowerPoint“): drei Lücken, die die Spur zur
 Meldung aufdeckte (die Meldung selbst bleibt – Ursache weiter offen):
@@ -2772,7 +2775,16 @@ die Grenze jeder Kachel eines großen Blocks (SEG_HUGE) bis zum Blockende
 FFFFh (LSL mit 16 Bit gäbe nur das untere Wort), DosFreeSeg zählt solche
 Kacheln mit 16 Seiten, SEG_GETDESC und GetSelectorLimit melden die volle
 Grenze. Danach DOGGIE in 86Box richtig, QEMU wie vorher, W16TEST 97 OK.
-Offen: Tempo (jedes WinGBitBlt baut die Bitmap aus den Bits neu).
+Tempo (10.12.2026, 6.6): `dib_rows` (gdi.c) wandelt Zeilen mit 1/4/8 Bit
+je Punkt jetzt direkt in die Zielzeile (`dib_rowfast`: 256 Farben Byte für
+Byte, High/True Color über die Tabelle, 16 Farben acht Punkte je Byte in
+die vier Ebenen) statt Punkt für Punkt über `bm_put`; `gdi_dibhdr` merkt
+die zuletzt umgerechnete Farbtabelle (bis 256 Einträge, ungültig nach
+`gdi_dac`) – WinG und StretchDIBits übergeben bei jedem Bild dieselbe.
+TIMEWING in QEMU (Bilder/s, verrauscht): 256 Farben StretchDIBits 14,7 ->
+41, WinGStretchBlt 29 -> 35 (oben beginnend) bzw. 49 (unten beginnend);
+16 Farben StretchDIBits 19 -> 36, WinG 38/42. DOGGIE, HALFTONE, CUBE mit
+16 und 256 Farben unverändert.
 
 ### Palettenverwaltung (256 Farben)
 
@@ -3097,6 +3109,12 @@ Lösung (10.12.2026, QEMU 8 MB):
   `GetDesktopWindow` (wir 0, Wine ein echtes Fenster), Wine ohne Drucker
   (PowerPoint formatiert dann nach dem Bildschirm; bei uns ohne Drucker
   getestet: Meldung blieb, also nicht die Ursache).
+- Nachgezogen (10.12.2026): `GetWindow(GetDesktopWindow(), GW_CHILD)`
+  liefert wie Windows das oberste Hauptfenster (vorher 0). Ein echtes
+  Desktop-Fenster bleibt aus – alle Wege mit Fenster 0 (GetWindowRect,
+  GetDC, Koordinaten umrechnen) verhalten sich schon wie Windows.
+  GETTECHNOLOGY auf einem Metadatei-DC bleibt 1: Windows 3.1 reicht das
+  Escape in die Metadatei durch, Wines 0 ist kein Beleg.
 - Wine 9.0 als Vergleich taugt doch: mit den echten OLE2-DLLs
   (`WINEDLLOVERRIDES=compobj.dll16,ole2.dll16,storage.dll16,
   ole2disp.dll16,ole2nls.dll16,typelib.dll16=n` – ohne `.dll16` griff

@@ -46,7 +46,9 @@ static HWND sib(HWND par, WORD z, int how)
 HWND API GetWindow(HWND h, WORD cmd)
 {
     struct wnd FAR *w = wptr(h);
-    if (!w)
+    if (!h && cmd == 5)                         /* wie Windows: Kinder des */
+        return sib(0, 0, 1);                    /* Desktops = oberstes     */
+    if (!w)                                     /* Hauptfenster            */
         return 0;
     switch (cmd) {
     case 0: return sib(w->parent, 0, 1);        /* GW_HWNDFIRST          */
