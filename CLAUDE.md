@@ -178,6 +178,15 @@ vorher kein UFAT /LFN:VFAT mehr – main 54b51c8 (mit dem HPFS-Rückport).
 SEG_DISCARD melden (main 9f6fa88); Kernel-Gegenstück auf main ist segpg.c
 `sa_dlz` (9be9479) – auf 5.x mit codeswap.c prüfen, ob nie geladener
 Code dort als Zusage zählt (PRINT neben Excel auf 4 MB).
+(35) Rechenkerne mit 32-Bit-Code (main 1ee25c7): apps/sha5386.asm,
+arc386.asm und aes_enc32/gmul32 in crypt386.asm sind 386-Code und
+bleiben auf 5.x draußen – nur die `#ifdef CPU386`-Blöcke in sha512.c,
+crypto.c, lzma.c, lzmaenc.c, flate.c, lzh.c, task_7za.c mitnehmen (die
+C-Fassung im `#else` gilt dort weiter), build.sh-Zeilen nicht.
+(36) Registry Stufe 3 (main 9a16e8f): REGSRV spiegelt HOSTNAME
+(`mir[]`, mirror_in/out in task_regsrv.c), regcli `rc_nostart`,
+HOSTNAME trägt in die Registry ein – reiner C-Code, mit REGSRV
+übernehmbar.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
