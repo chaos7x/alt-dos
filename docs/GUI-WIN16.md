@@ -2470,8 +2470,28 @@ gemeldet, in QEMU 16 MB mit `atdos-hd600.vhd` nachgestellt):
   höchstens 7FFFh Clustern: wieder −4 GB). 36h ist dabei der einzige
   Platzaufruf (Prüffassung mit Spur von 36h/32h/4Eh/Seek/OpenFile);
   die Ursache liegt also in einer anderen Antwort. „Ignorieren“ führt
-  weiter. Ebenfalls offen: Knopf „Verzeichnis ändern“ im Zielverzeichnis-
-  Dialog unsichtbar (Alt+V und Tab erreichen ihn).
+  weiter.
+- Nachtrag 10.12.2026 (frische Platte, Installationsart „Standard“, in
+  QEMU mit 16 und 256 MB): jetzt stimmt „Verfügbar“, aber
+  „Erforderlich“ ist 1.242.064 KB, obwohl die Liste zusammen nur
+  ~66 MB zeigt. Mit 16 und 256 MB gleich, mit 8-KB- statt 16-KB-
+  Clustern bleibt der Überschuss gleich (~1.176 MB) – ein fester Posten,
+  der nicht aus der SETUP.INF kommt (alle Dateien zusammen ~243 MB).
+  Ursache weiter offen, „Ignorieren“ führt weiter.
+- Knopf „Verzeichnis ändern…“ im Zielverzeichnis-Dialog war unsichtbar:
+  in der Vorlage (SETUP.EXE, Dialoge 2006/2007/2009/2091) steht der
+  Knopf vor dem Gruppenrahmen „Verzeichnis:“, der ihn umschließt. Der
+  später angelegte Rahmen lag im Rang darüber und schnitt ihn ganz weg
+  (`clip_window`). Wie bei Windows zeichnet ein Gruppenrahmen
+  (BS_GROUPBOX) nur Rand und Titel: er schneidet Geschwister nicht mehr
+  weg (wie schon die Rahmen-Statics) und ist für die Maus durchlässig
+  (`child_at`, HTTRANSPARENT). In QEMU geprüft, DGROUP unverändert.
+- Der Hänger bei „Setup sucht nach bereits installierten Komponenten“
+  ließ sich auf frischer Platte nicht nachstellen (QEMU 16/256 MB,
+  86Box P3B-F mit 256 MB: die Suche läuft in Sekunden durch). Die Suche
+  prüft vorhandene Installationen über Registry und WIN.INI
+  (`AppSearch`/`SearchReg`/`SearchIni` in SETUP.STF) – vermutlich hängt
+  es nur, wenn Office schon installiert ist.
 
 ## Drucken (08.12.2026, Plan des Nutzers: „erst Office fertig, danach das Drucken“)
 

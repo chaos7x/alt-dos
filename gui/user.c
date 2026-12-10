@@ -271,13 +271,16 @@ void clip_window(HWND h, int client, struct clip FAR *c)
            Rahmen-Statics (SS_BLACKFRAME..SS_WHITEFRAME): sie zeichnen nur
            ihren Rand (PowerPoint 4 legt einen ueber die AutoLayout-Auswahl
            in "Neue Folie" und unterklasst ihn - die Auswahl blieb sonst
-           ganz weggeschnitten) */
+           ganz weggeschnitten) und Gruppenrahmen (BS_GROUPBOX): das
+           Office-4.2c-Setup legt "Verzeichnis aendern..." vor den Rahmen
+           "Verzeichnis:", der Knopf blieb unsichtbar */
         for (i = 0; i < NWND; i++) {
             struct wnd FAR *o = &ww[i];
             if (o->used && o->visible && (o->style & WS_CHILD) && o != p &&
                 o->parent == p->parent && o->z > p->z && rover(&o->wr, &p->wr) &&
                 !(o->cls == 2 && (WORD)(o->style & 0x1F) >= 7 &&
-                  (WORD)(o->style & 0x1F) <= 9))
+                  (WORD)(o->style & 0x1F) <= 9) &&
+                !(o->cls == 1 && (o->style & 0x0F) == 7))
                 clip_sub(c, &o->wr);
         }
         p = q;
@@ -1547,6 +1550,8 @@ static HWND child_at(HWND h, short x, short y)
             continue;
         if (c->cls == 2 && c->proc == static_proc)  /* STATIC: wie Windows   */
             continue;                               /* HTTRANSPARENT         */
+        if (c->cls == 1 && (c->style & 0x0F) == 7 && c->proc == button_proc)
+            continue;                               /* Gruppenrahmen ebenso  */
         if (rhit(&c->wr, x, y) && (!b || c->z > b->z))
             b = c;
     }
