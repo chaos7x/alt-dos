@@ -435,8 +435,15 @@ fat/32 hin zu Hpfs und zurück).“ Eigener Code wie das Übrige.
   ein Abbruch vorher lässt das Laufwerk unverändert FAT. Am Ende:
   Bitmaps, Spare-/Superblock, Bootblock aus `HPFSBOOT.BIN` (Ziel,
   sonst Startlaufwerk), Partitionstyp 07h; CONVERT lädt `HPFS.IFS`,
-  falls nötig, und schaltet `IFS=HPFS.IFS` in der CONFIG.SYS des
-  Startlaufwerks ein. Namen: lange VFAT-Namen über Codepage 437, sonst
+  falls nötig, und trägt `IFS=HPFS.IFS` in der CONFIG.SYS des
+  Startlaufwerks ein – seit 10.12.2026 wie bei OS/2 vorn (Wunsch des
+  Nutzers): eigene Überschrift vor dem ersten Abschnitt, eine schon
+  eingeschaltete Zeile wandert mit ihren Schaltern dorthin, weitere
+  fallen weg, die REM-Beispielzeile bleibt (`cfg_hpfs` in
+  task_convert.c). Der Kernel bräuchte es nicht mehr (er lädt das Modul
+  beim Start von HPFS gleich nach BASEDEV=), es zeigt nur, wovon das
+  System startet. In QEMU geprüft (zwei Zeilen hinten, eine mit
+  Schalter; Umwandlung beim Neustart). Namen: lange VFAT-Namen über Codepage 437, sonst
   der 8.3-Name (Kleinschreibung nach der NT-Kennung). Verzeichnisse als
   Dnode-B-Baum von unten nach oben (wie `mkhpfs.py`).
 - **HPFS -> FAT16/FAT32**: `CONVERT X: /FS:FAT16` bzw. `/FS:FAT32`

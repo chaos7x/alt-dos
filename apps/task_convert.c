@@ -55,13 +55,45 @@ static void need_hpfs(void)
         DosLoadDriver(p, DRVL_IFS);
 }
 
-/* IFS=HPFS.IFS in der CONFIG.SYS des Startlaufwerks einschalten (REM weg)
-   oder anhaengen */
+/* IFS=HPFS.IFS in der CONFIG.SYS des Startlaufwerks als erste Zeile nach
+   den einleitenden REM-Zeilen - wie OS/2, das HPFS.IFS in Zeile 1
+   schreibt. Eine schon eingeschaltete Zeile (mit Schaltern) wandert nach
+   vorn, weitere fallen weg; die REM-Beispielzeile bleibt stehen. Der
+   Kernel braucht es nicht (er laedt HPFS.IFS beim Start von HPFS ohnehin
+   gleich nach BASEDEV=), es zeigt nur, wovon das System startet. */
+static unsigned cfg_line(const char *cfg, unsigned k, unsigned i, int *rem)
+{                                       /* -> Ende der Zeile ab i       */
+    static char w[16];
+    unsigned j, o = i, ln;
+    for (ln = i; ln < k && cfg[ln] != '\n'; ln++)
+        ;
+    if (ln < k)
+        ln++;
+    for (j = 0; j < 4 && o + j < k; j++)
+        w[j] = up(cfg[o + j]);
+    *rem = 0;
+    if (j == 4 && w[0] == 'R' && w[1] == 'E' && w[2] == 'M' &&
+        (w[3] == ' ' || w[3] == '\r' || w[3] == '\n'))
+        *rem = 1;                       /* REM-Zeile                     */
+    else if (o >= k || cfg[o] == '\r' || cfg[o] == '\n' || cfg[o] == ';')
+        *rem = 2;                       /* leer oder Kommentar           */
+    if (*rem == 1)
+        o += 4;
+    for (j = 0; j < 12 && o + j < k; j++)
+        w[j] = up(cfg[o + j]);
+    w[j] = 0;
+    if (same(w, "IFS=HPFS.IFS") && (o + 12 >= k || cfg[o + 12] <= ' '))
+        *rem |= 4;                      /* HPFS-Zeile                    */
+    return ln;
+}
+
 static void cfg_hpfs(void)
 {
-    static char cfg[8192];
+    static char cfg[8192], line[160];
     static char p[16];
-    unsigned h, k, i, ln;
+    static const char note[] = "REM --- HPFS (von CONVERT eingetragen): Dateisystem zuerst, wie OS/2 ---\r\n";
+    unsigned h, k, i, j, ln, ins = 0xFFFF, n = 0;
+    int r, have = 0;
     p[0] = 'C';
     if (!FAPI_FAILED(DosGetEnv("COMSPEC", cs, sizeof(cs))) && cs[1] == ':')
         p[0] = up(cs[0]);
@@ -75,50 +107,71 @@ static void cfg_hpfs(void)
     if (FAPI_FAILED(k) || k >= sizeof(cfg) - 1)
         return;
     cfg[k] = 0;
-    for (i = 0; i < k; i = ln) {
-        for (ln = i; ln < k && cfg[ln] != '\n'; ln++)
-            ;
-        if (ln < k)
-            ln++;
-        {
-            static char w[16];
-            unsigned j, o = i;
-            int rem = 0;
-            for (j = 0; j < 4 && o + j < k; j++)
-                w[j] = up(cfg[o + j]);
-            if (w[0] == 'R' && w[1] == 'E' && w[2] == 'M' && w[3] == ' ') {
-                rem = 1;
-                o += 4;
-            }
-            for (j = 0; j < 12 && o + j < k; j++)
-                w[j] = up(cfg[o + j]);
-            w[j] = 0;
-            if (!same(w, "IFS=HPFS.IFS"))
-                continue;
-            if (!rem)
-                return;                 /* schon eingeschaltet           */
-            for (j = i; j + 4 <= k; j++)  /* "REM " entfernen            */
-                cfg[j] = cfg[j + 4];
-            k -= 4;
-            goto write;
+    for (i = 0; i < k; i = ln) {        /* erste Zeile nach den REMs     */
+        ln = cfg_line(cfg, k, i, &r);
+        if ((r & 3) == 0) {
+            if (r == 4)
+                return;                 /* steht schon vorn              */
+            if (ins == 0xFFFF)
+                ins = i;                /* kein Abschnitt davor          */
+            break;
         }
+        if ((cfg[i] == '\r' || cfg[i] == '\n') && ln < k)
+            ins = ln;                   /* vor den Abschnitt (Leerzeile) */
     }
-    if (k && cfg[k - 1] != '\n') {
+    if (ins == 0xFFFF || i >= k)
+        ins = k;
+    for (i = ins; i < k; ) {            /* eingeschaltete Zeilen holen   */
+        ln = cfg_line(cfg, k, i, &r);
+        if (r != 4) {
+            i = ln;
+            continue;
+        }
+        if (!have) {
+            for (j = 0; i + j < ln && j < sizeof(line) - 3; j++)
+                line[j] = cfg[i + j];
+            n = j;
+            have = 1;
+        }
+        for (j = ln; j <= k; j++)       /* Zeile herausnehmen (mit 0)    */
+            cfg[i + j - ln] = cfg[j];
+        k -= ln - i;
+    }
+    if (!have) {
+        scopy(line, "IFS=HPFS.IFS\r\n", sizeof(line));
+        n = slen(line);
+    } else if (!n || line[n - 1] != '\n') {
+        line[n++] = '\r';
+        line[n++] = '\n';
+    }
+    j = slen(note);
+    if (ins == k && k && cfg[k - 1] != '\n') {
         cfg[k++] = '\r';
         cfg[k++] = '\n';
+        ins = k;
     }
-    {
-        static const char add[] = "IFS=HPFS.IFS\r\n";
-        for (i = 0; add[i] && k < sizeof(cfg) - 1; i++)
-            cfg[k++] = add[i];
+    if (k + j + n >= sizeof(cfg))
+        return;
+    for (i = k; i > ins; i--)           /* Platz schaffen                */
+        cfg[i - 1 + j + n] = cfg[i - 1];
+    for (i = 0; i < j; i++)
+        cfg[ins + i] = note[i];
+    for (i = 0; i < n; i++)
+        cfg[ins + j + i] = line[i];
+    k += j + n;
+    if (ins + j + n < k && cfg[ins + j + n] != '\r' && k + 2 < sizeof(cfg)) {
+        for (i = k; i > ins + j + n; i--)   /* Leerzeile dahinter        */
+            cfg[i + 1] = cfg[i - 1];
+        cfg[ins + j + n] = '\r';
+        cfg[ins + j + n + 1] = '\n';
+        k += 2;
     }
-write:
     h = DosCreate(p);
     if (FAPI_FAILED(h))
         return;
     DosWrite(h, cfg, k);
     DosClose(h);
-    puts("IFS=HPFS.IFS in CONFIG.SYS eingetragen.\r\n");
+    puts("IFS=HPFS.IFS in CONFIG.SYS vorn eingetragen (wie OS/2).\r\n");
 }
 
 static unsigned run(const char *prog, unsigned d, const char *opt)
