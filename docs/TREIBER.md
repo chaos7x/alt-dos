@@ -311,6 +311,17 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   86Box `n386p` (386DX/40, 4 MB, AHA-154x): 13 Zeilen plus zehn
   Netztreiber und zweimal `IFS=HPFS.IFS` – Rest von `C:\DOS\SYSTEM`,
   HPFS.IFS geladen, die zweite Zeile „schon geladen“.
+  Nachtrag (10.12.2026, vom Nutzer gemeldet: danach fehlten VSB.SYS,
+  VEMS.SYS und ISO9660.IFS – „CD-ROM ohne Dateisystem“): in seiner
+  CONFIG.SYS stehen sie vor `IFS=HPFS.IFS`; beim Start von HPFS kam der
+  Rückgriff auf C: erst an das Laufwerk, wenn das Modul bei seiner
+  eigenen Zeile geladen war. Jetzt lädt `config_sys` es zu Beginn des
+  zweiten Durchgangs, gleich nach den BASEDEV-Zeilen (`cfg_hpfs_mod`),
+  die eigene Zeile meldet „schon geladen“. Geprüft mit dieser
+  Reihenfolge (ISO9660/VSB/VEMS vorn, zweimal `IFS=HPFS.IFS` hinten,
+  Vorladebereich voll) auf `atdos-hpfs.img`: QEMU (IDE, CD als D:) und
+  86Box (386DX/40, 4 MB, AHA-154xC) – alle Treiber geladen, D: mit
+  Dateisystem, hpfsck 0 Fehler.
 
 - Busdienste (Vorschlag mit dem Nutzer abgestimmt: im Kernel statt
   PCI.SYS/ISA.SYS, wie OEMHLP$ bei OS/2), in QEMU geprüft (PC mit NCR

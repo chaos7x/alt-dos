@@ -388,8 +388,10 @@ OS/2 1.2 lief mit HPFS auf 286ern mit 2–4 MB – auch historisch stimmig.
   über den Micro-FSD statt über FAT (`boot_hpfs`) und lädt `HPFS.IFS`
   auch ohne `IFS=`-Zeile vor (seit 10.12.2026 gleich nach den
   BASEDEV-Dateien, vorher als letztes – bei vollem Vorladebereich fehlte
-  es, `docs/TREIBER.md`); `config_sys` lädt es dann, bevor die
-  Partitionen an die Module gehen. `find_boot_vol` nimmt auch
+  es, `docs/TREIBER.md`); `config_sys` lädt es zu Beginn des zweiten
+  Durchgangs, gleich nach den BASEDEV-Zeilen (`cfg_hpfs_mod`), und
+  `cfg_drvpath` kann C: einhängen, damit nicht mehr vorgeladene DEVICE=-/IFS=-Dateien
+  davor von C: kommen. `find_boot_vol` nimmt auch
   Modul-Laufwerke (Startsektor + Seriennummer), die Auslagerungsdatei
   darf auf HPFS liegen.
 - **Werkzeuge**: SYS schreibt auf HPFS den ganzen Bootblock (BPB

@@ -8322,11 +8322,29 @@ static int cfg_dupifs(const char *v)
     return 0;
 }
 
+/* Start von HPFS: das Modul gleich nach den BASEDEV=-Zeilen laden, nicht
+   erst bei seiner IFS=-Zeile - sonst ist C: fuer DEVICE=-Zeilen davor,
+   die nicht mehr vorgeladen sind, noch nicht lesbar (cfg_drvpath) */
+static void cfg_hpfs_mod(void)
+{
+    int i;
+    if (!boot_hpfs)
+        return;
+    for (i = 0; i < nifsmod && !(ifsmod[i].classes & IFS_CLASS_DISK); i++)
+        ;
+    if (i == nifsmod) {
+        ks_i(boot_session, ks_10);
+        vio_kputs(boot_session, "HPFS.IFS");
+        ks_i(boot_session, ks_11);
+        load_driver("HPFS.IFS", 1);
+    }
+}
+
 static void config_sys(void)
 {
     static char line[FAPI_ARGLEN];
     unsigned p, n;
-    int size, dev0, i, pass;
+    int size, dev0, i, pass, p_hpfs = 0;
     char *v;
 
     cfg_wait();                         /* F5/F8 (cfgboot.c)             */
@@ -8336,6 +8354,10 @@ static void config_sys(void)
         return;
     for (pass = 0; pass < 2; pass++)    /* erst BASEDEV=, dann der Rest  */
     for (p = 0; next_line(&p, (unsigned)size, line); ) {
+        if (pass && p_hpfs == 0) {      /* HPFS-Start: Modul vor DEVICE= */
+            p_hpfs = 1;
+            cfg_hpfs_mod();
+        }
         if (line[0] == ';' || cfg_skip(line, pass))
             continue;
         for (v = line; *v && *v != '='; v++)
@@ -8491,16 +8513,7 @@ static void config_sys(void)
         }
     }
     cfg_release();
-    if (boot_hpfs) {                    /* Start von HPFS: Modul noetig  */
-        for (i = 0; i < nifsmod && !(ifsmod[i].classes & IFS_CLASS_DISK); i++)
-            ;
-        if (i == nifsmod) {
-            ks_i(boot_session, ks_10);
-            vio_kputs(boot_session, "HPFS.IFS");
-            ks_i(boot_session, ks_11);
-            load_driver("HPFS.IFS", 1);
-        }
-    }
+    cfg_hpfs_mod();
     mount_mods();                       /* 6.6: Partitionen fuer IFS-Module */
     cd_drives();
 }
