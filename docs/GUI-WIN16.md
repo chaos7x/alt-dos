@@ -2453,6 +2453,26 @@ PowerPoint wie vorher).
 Testumgebung /tmp/claude-0/o43: `acgo.sh` (Setup), WRKGADM allein mit
 `qp.sh 'GUI D:\ACCESS\WRKGADM.EXE /ove'` auf Kopien von ta.img/acd.img.
 
+Office-4.2c-Setup auf der 600-MB-Platte (10.12.2026, vom Nutzer in 86Box
+gemeldet, in QEMU 16 MB mit `atdos-hd600.vhd` nachgestellt):
+- „Pfad mit 'C:\DOS\GUI\' und 'DDEML.DLL' nicht erstellbar“ (auch
+  COMMDLG.DLL): das Systemverzeichnis `C:\DOS\GUI\SYSTEM`, das
+  GetSystemDirectory nennt, gab es nicht. GetSystemDirectory legt es
+  beim ersten Aufruf an (gui/ini.c), wie es bei Windows immer da ist.
+- INT 21h 36h meldete immer 64 Sektoren je Cluster (32 KB – als 16-Bit-
+  Zahl mit Vorzeichen negativ), der DPB (32h) dazu unpassend. Jetzt
+  beide gleich über `dfree()` (gui/krnl.c): Cluster höchstens 16 KB,
+  so klein, dass die Clusterzahl in 16 Bit passt. Die Optionsseite zeigt
+  damit den richtigen Platz (597.216 KB).
+- Offen: die Prüfung danach („Laufwerk C: hat nicht genügend Speicher“)
+  zeigt den verfügbaren Platz genau 2³² Byte zu niedrig (−3.597.183 KB
+  statt 597.184 KB), unabhängig von Clustergröße und -zahl (geprüft mit
+  höchstens 7FFFh Clustern: wieder −4 GB). 36h ist dabei der einzige
+  Platzaufruf (Prüffassung mit Spur von 36h/32h/4Eh/Seek/OpenFile);
+  die Ursache liegt also in einer anderen Antwort. „Ignorieren“ führt
+  weiter. Ebenfalls offen: Knopf „Verzeichnis ändern“ im Zielverzeichnis-
+  Dialog unsichtbar (Alt+V und Tab erreichen ihn).
+
 ## Drucken (08.12.2026, Plan des Nutzers: „erst Office fertig, danach das Drucken“)
 
 Stand Stufe 1 (`gui/print.c`, Modell large wie k16x.c):

@@ -290,7 +290,7 @@ Wiederaufnahme“ (`docs/TREIBER.md` „APM-Schlaf“).
   neue FAPI-Aufrufe nicht in `fapi_nolock` aufnehmen. Daten je Programm
   immer über `PR(t)` (Threads).
 - GUI.EXE (`gui/`): DGROUP knapp (`grep "^DGROUP" build/gui.map`,
-  heute B9E0h; `ww[]` und `dcv[]` fern seit 08.12.2026, Zeiger
+  heute B9F0h; `ww[]` und `dcv[]` fern seit 08.12.2026, Zeiger
   `struct wnd FAR *`/`struct dcs FAR *`, keine Casts auf nahe Zeiger) –
   vor und nach jeder Änderung vergleichen. Neue Texte in
   gdi.c/user.c/krnl.c fern (`static const char __far`) und über `glogfn`

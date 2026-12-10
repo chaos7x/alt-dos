@@ -66,10 +66,23 @@ WORD API GetWindowsDirectory(LPSTR buf, WORD n)
 }
 WORD API GetSystemDirectory(LPSTR buf, WORD n)
 {
-    WORD l = GetWindowsDirectory(buf, n);
+    static char made;
+    WORD w, l = GetWindowsDirectory(buf, n);
     if (l + 8 < n) {
         fstrncpy(buf + l, "\\SYSTEM", n - l);
         l += 7;
+        /* wie bei Windows muss es das Verzeichnis geben: Office-Setup
+           kopiert DDEML.DLL/COMMDLG.DLL hinein und meldete sonst
+           "Pfad ... nicht erstellbar" (vom Nutzer in 86Box gemeldet) */
+        if (!made) {
+            made = 1;
+            w = fstrlen(win_dir);               /* ohne eigenen Puffer   */
+            if (w + 8 < sizeof(win_dir)) {
+                fstrncpy(win_dir + w, "\\SYSTEM", 8);
+                DosMkDir(win_dir);
+                win_dir[w] = 0;
+            }
+        }
     }
     return l;
 }

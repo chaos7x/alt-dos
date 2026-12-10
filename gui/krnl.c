@@ -1475,6 +1475,35 @@ void dos_int(void FAR *rv)
 static unsigned long fr;
 static struct fapi_fsinfo fi;
 
+/* Platz fuer INT 21h 36h und den DPB (32h), beide gleich: Cluster
+   hoechstens 16 KB (so klein, dass die Clusterzahl in 16 Bit passt) -
+   bisher meldete 36h 32 KB (64 * 512, mit Vorzeichen negativ) und der
+   DPB passte nicht dazu. Office-4.2-Setup zeigt bei Vollinstallation
+   trotzdem "Verfuegbarer Speicher" genau 4 GB zu niedrig - offen,
+   "Ignorieren" fuehrt weiter (docs/GUI-WIN16.md).
+   fr = freie Bytes (vorher DosFreeSpace) -> log2 Sektoren/Cluster */
+static WORD df_tot, df_free;
+static BYTE dfree(WORD drv)
+{
+    BYTE sh = 0;
+    DWORD t;
+    if (!FAPI_FAILED(DosQFSInfo(drv, &fi)) && fi.bsize) {
+        t = fi.sectors;
+        if (fi.bsize == 2048) {                 /* CD: 2-KB-Cluster      */
+            sh = 2;
+            t <<= 2;                            /* in 512-Byte-Sektoren  */
+        }
+    } else
+        t = fr >> 9;
+    while (sh < 5 && (t >> sh) > 0xFFFEUL)
+        sh++;
+    t >>= sh;
+    df_tot = t > 0xFFFE ? 0xFFFE : (WORD)t;
+    t = fr >> (9 + sh);
+    df_free = t > df_tot ? df_tot : (WORD)t;
+    return sh;
+}
+
 static void dos_int1(void FAR *rv)
 {
     struct iregs FAR *r = rv;
@@ -1757,22 +1786,9 @@ static void dos_int1(void FAR *rv)
             if (last_err == 21) nr_drv = drv + 1;
             return;
         }
-        r->ax = 64; r->cx = 512;                /* 32 KB je Cluster     */
-        fr >>= 15;
-        r->bx = fr > 0xFFFE ? 0xFFFE : (WORD)fr;
-        r->dx = 0xFFFE;
-        {                                       /* Gesamtgroesse         */
-            if (!FAPI_FAILED(DosQFSInfo(drv, &fi))
-                && fi.bsize) {
-                DWORD t = fi.sectors >> 6;      /* 512-Byte-Sektoren     */
-                if (fi.bsize == 2048) {         /* CD: 2-KB-Cluster      */
-                    r->ax = 4;
-                    t = fi.sectors;
-                }
-                r->dx = t > 0xFFFE ? 0xFFFE : (WORD)t;
-                if (r->bx > r->dx) r->bx = r->dx;
-            }
-        }
+        x = dfree(drv);
+        r->ax = 1 << x; r->cx = 512;
+        r->dx = df_tot; r->bx = df_free;
         return;
     }
     case 0x11: case 0x12: {                     /* FCB-Suche: nur die    */
@@ -1799,28 +1815,25 @@ static void dos_int1(void FAR *rv)
     case 0x1F: case 0x32: {                     /* DPB: Jet (Access 2.0) */
         static BYTE __far dpb[33];              /* fragt Sektorgroesse und */
         WORD drv = ah == 0x1F || !(r->dx & 0xFF) ? DosQCurDisk() : (r->dx & 0xFF) - 1;
-        WORD tot = 0xFFFE;                      /* Cluster ab */
         if (FAPI_FAILED(DosFreeSpace(drv, &fr))) {
             r->ax |= 0xFF;
             return;
         }
-        if (!FAPI_FAILED(DosQFSInfo(drv, &fi)) && fi.bsize)
-            tot = (fi.sectors >> 6) > 0xFFFE ? 0xFFFE : (WORD)(fi.sectors >> 6);
+        x = dfree(drv);                         /* wie 36h               */
         fmemset(dpb, 0, sizeof(dpb));
         dpb[0] = (BYTE)drv; dpb[1] = (BYTE)drv;
         *(WORD FAR *)(dpb + 2) = 512;           /* Bytes je Sektor       */
-        dpb[4] = 63; dpb[5] = 6;                /* 64 Sektoren je Cluster */
+        dpb[4] = (BYTE)((1 << x) - 1); dpb[5] = (BYTE)x;
         *(WORD FAR *)(dpb + 6) = 1;
         dpb[8] = 2;
         *(WORD FAR *)(dpb + 9) = 512;
         *(WORD FAR *)(dpb + 0x0B) = 64;
-        *(WORD FAR *)(dpb + 0x0D) = tot + 1;    /* hoechster Cluster + 1 */
+        *(WORD FAR *)(dpb + 0x0D) = df_tot + 1; /* hoechster Cluster + 1 */
         *(WORD FAR *)(dpb + 0x0F) = 32;
         *(WORD FAR *)(dpb + 0x11) = 32;
         dpb[0x17] = 0xF8;
         *(WORD FAR *)(dpb + 0x19) = 0xFFFF; *(WORD FAR *)(dpb + 0x1B) = 0xFFFF;
-        fr >>= 15;
-        *(WORD FAR *)(dpb + 0x1F) = fr > 0xFFFE ? 0xFFFE : (WORD)fr;
+        *(WORD FAR *)(dpb + 0x1F) = df_free;
         r->ds = SELOF((void FAR *)dpb);
         r->bx = OFFOF((void FAR *)dpb);
         r->ax &= 0xFF00;
