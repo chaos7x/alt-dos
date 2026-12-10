@@ -645,6 +645,13 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   Gedrucktes kam doppelt. Jetzt schickt er nach 5 s nur den Rest des
   Stücks weiter (kurze Schreibvorgänge zählen mit). In QEMU geprüft
   (`-parallel file:`, zwei Dateien hintereinander, Ausgabe gleich).
+  Startet der Hintergrund-Task nicht (`DosExecPgm` scheitert, z. B. Word
+  auf 4 MB – die Oberfläche startet PRINT für jeden Spool-Auftrag
+  losgelöst, für den zweiten Prozess reichte der Speicher nicht; in
+  86Box 386DX/40 blieb der Auftrag in PRINT.QUE liegen), druckt der
+  Aufruf selbst („drucke im Vordergrund“). In QEMU geprüft: PRINT.EXE
+  außerhalb von `\DOS` (Start von `\DOS\PRINT.EXE /WORK` scheitert),
+  Ausgabe gleich, Schlange danach leer.
   MSD (in QEMU geprüft): FAPI 49h DosSysInfo – start.asm fragt im Real
   Mode 286/386 (FLAGS Bit 12–15), Koprozessor (FNINIT/FNSTSW; 287 oder
   387-Kern wie 287XL über +inf = -inf nach FNINIT, nur beim 287 gleich), INT 11h,

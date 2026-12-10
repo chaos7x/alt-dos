@@ -242,12 +242,13 @@ static void show_queue(void)
     }
 }
 
-static void start_worker(void)
+/* -> 1, wenn der Hintergrund-Task nicht gestartet werden konnte */
+static int start_worker(void)
 {
     static char cmd[FAPI_PATHLEN];
     unsigned h = DosCreate(lpath);
     if (h == FAPI_ERR_INUSE)
-        return;                         /* laeuft schon                  */
+        return 0;                       /* laeuft schon                  */
     if (!FAPI_FAILED(h)) {
         DosClose(h);
         DosDelete(lpath);
@@ -255,8 +256,7 @@ static void start_worker(void)
     cmd[0] = lpath[0];
     cmd[1] = 0;
     scat(cmd, ":\\DOS\\PRINT.EXE /WORK", sizeof(cmd));
-    if (DosExecPgm(cmd, EXEC_DETACH))
-        puts("PRINT: Hintergrunddruck kann nicht gestartet werden.\r\n");
+    return DosExecPgm(cmd, EXEC_DETACH) ? 1 : 0;
 }
 
 static void enqueue(const char *path)
@@ -423,8 +423,14 @@ void main(void)
         word(last, w, sizeof(w));
         each(w, cancel);
     }
-    if (first())
-        start_worker();
+    /* Hintergrund-Task startet nicht (wenig Speicher, z. B. Word auf
+       4 MB): dann druckt dieser Aufruf selbst - die Oberflaeche startet
+       PRINT ohnehin losgeloest, an der Eingabe dauert es eben */
+    if (first() && start_worker()) {
+        puts("PRINT: Hintergrunddruck kann nicht gestartet werden - "
+             "drucke im Vordergrund.\r\n");
+        worker();
+    }
     show_queue();
     (void)any;
 }
