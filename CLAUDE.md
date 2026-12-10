@@ -166,6 +166,9 @@ ohne Startfrage nach großen Platten (apps/task_fdisk.c); Kernel
 `mount_ent` (blkmnt.c): leere 07h-Partition behält ihren Buchstaben;
 FORMAT ohne /FS auf leerer 07h -> HPFS – main 2520125, mit HPFS.IFS
 übernehmen.
+(31) GUI: Gruppenrahmen (BS_GROUPBOX) schneidet Geschwister nicht weg
+(`clip_window`) und lässt Mausklicks durch (`child_at`) – main bbb7648,
+Office-Setup „Verzeichnis ändern“.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
