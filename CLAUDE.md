@@ -161,6 +161,11 @@ Mit dem Spooler (Drucken Stufe 3b) übernehmen.
 GetSystemDirectory anlegen (gui/ini.c), INT 21h 36h und DPB 32h über
 `dfree()` mit Clustern bis 16 KB (gui/krnl.c) – main 2db279b,
 Office-4.2c-Setup.
+(30) FDISK mit Wahl FAT/FAT32/HPFS beim Erstellen, 07h als „PRI HPFS“,
+ohne Startfrage nach großen Platten (apps/task_fdisk.c); Kernel
+`mount_ent` (blkmnt.c): leere 07h-Partition behält ihren Buchstaben;
+FORMAT ohne /FS auf leerer 07h -> HPFS – main 2520125, mit HPFS.IFS
+übernehmen.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
