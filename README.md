@@ -289,10 +289,10 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   DEFRAG (auch `/U`) und der Oberflächentest `CHKDSK /R` (bzw. SCANDISK)
   gehen auf FAT32 ebenso über `UFAT32.EXE`. `FORMAT X:
   /FS:FAT32 [/Q] [/V:Name]` legt FAT32 an (Clustergröße wie Windows 98,
-  ohne /Q mit Oberflächentest). FDISK fragt wie Windows 98 nach
-  „Unterstützung für große Festplatten“ und legt dann Partitionen ab
-  512 MB als FAT32 an (0Bh, über 8 GB 0Ch), FORMAT nimmt dort FAT32 von
-  selbst. `SYS` macht FAT32-Partitionen startfähig (Bootsektor mit
+  ohne /Q mit Oberflächentest). FDISK fragt beim Erstellen einer
+  primären Partition oder eines logischen Laufwerks nach dem Dateisystem
+  (FAT, FAT32 – 0Bh, über 8 GB 0Ch –, HPFS 07h), FORMAT nimmt es dann
+  ohne /FS von selbst. `SYS` macht FAT32-Partitionen startfähig (Bootsektor mit
   zweitem Teil in Sektor 2, LBA-Erweiterungen des BIOS, sonst CHS).
   `CONVERT X: /FS:FAT32 [/V]` wandelt eine FAT16-Partition an Ort und
   Stelle in FAT32 um, ohne Daten zu löschen (wie CVT.EXE von Windows 98,
@@ -1174,6 +1174,8 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   das Verzeichnis beim Start an
 - `FDISK [/STATUS] [/MBR]` wie MS-DOS 5/6: primäre und erweiterte
   Partitionen, logische Laufwerke, aktive Partition, löschen, anzeigen;
+  beim Erstellen Wahl FAT/FAT32/HPFS, HPFS-Partitionen erscheinen als
+  „PRI HPFS“ mit Bezeichnung und Buchstaben;
   `/MBR` erneuert den Startcode (der MBR von AT-DOS lädt über LBA und die
   BIOS-Geometrie). Logische Laufwerke in erweiterten Partitionen hängt der
   Kernel beim Start ein, auch auf Platten von MS-DOS.

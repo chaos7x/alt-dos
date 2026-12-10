@@ -57,12 +57,20 @@ static unsigned heads, spt, cylsz;
 static int changed, hd_locked, hd_lock_state;
 static char args[FAPI_ARGLEN], lb[16];
 
+/* Partition, die AT-DOS selbst nutzt: FAT12/16/32 und HPFS (07h) -
+   angezeigt, aktiviert und geloescht wie eine DOS-Partition */
 static int is_fat(unsigned char t)
 {
-    return t == 1 || t == 4 || t == 6 || t == 0x0E || t == 0x0B || t == 0x0C;
+    return t == 1 || t == 4 || t == 6 || t == 0x0E || t == 0x0B || t == 0x0C ||
+           t == 0x07;
 }
-static int big;                         /* Unterstuetzung grosser Platten (FAT32) */
-static unsigned long fmax(void) { return big ? 0xFFFFFFFFUL : FAT_MAX; }
+/* Dateisystem der neuen Partition (Wunsch des Nutzers, 10.12.2026: Wahl
+   beim Erstellen statt Frage nach grossen Platten beim Start) */
+#define FS_FAT   0
+#define FS_FAT32 1
+#define FS_HPFS  2
+static int fs_sel;
+static unsigned long fmax(void) { return fs_sel == FS_FAT ? FAT_MAX : 0xFFFFFFFFUL; }
 static int is_ext(unsigned char t) { return t == 5 || t == 0x0F; }
 
 static unsigned long get32(const unsigned char *p)
@@ -482,6 +490,17 @@ static void vol_info(unsigned long start, char *label, char *sys)
     if (rw(start, 0) || sec[510] != 0x55 || sec[511] != 0xAA ||
         sec[11] != 0 || sec[12] != 2)   /* 512 Byte je Sektor           */
         return;
+    if (sec[0x26] == 0x28 && sec[0x36] == 'H' && sec[0x37] == 'P') {
+        for (i = 0; i < 11; i++)        /* HPFS: Kennung 28h wie OS/2   */
+            label[i] = sec[0x2B + i];
+        label[11] = 0;
+        for (i = 11; i > 0 && label[i - 1] == ' '; i--)
+            label[i - 1] = 0;
+        if (label[0] == 'N' && label[1] == 'O' && label[2] == ' ')
+            label[0] = 0;               /* "NO NAME"                    */
+        scopy(sys, "HPFS", 10);
+        return;
+    }
     /* erweiterter BPB: FAT12/16 bei 26h, FAT32 (Sektoren je FAT 16 Bit
        = 0) bei 42h - Bezeichnung und Dateisystem liegen dort 1Ch weiter */
     o = !sec[0x16] && !sec[0x17] && sec[0x42] == 0x29 ? 0x1C : 0;
@@ -515,7 +534,7 @@ static char letter(unsigned long start, unsigned long size)
 
 static const char *type_name(unsigned char t)
 {
-    return is_fat(t) ? "PRI DOS" : is_ext(t) ? "EXT DOS" : "Nicht-DOS";
+    return t == 0x07 ? "PRI HPFS" : is_fat(t) ? "PRI DOS" : is_ext(t) ? "EXT DOS" : "Nicht-DOS";
 }
 
 /* Tabelle der Partitionen ab Zeile r -> naechste Zeile */
@@ -630,13 +649,40 @@ static unsigned long free_mbr(unsigned long *start)
     return best;
 }
 
-/* Typ nach Groesse; mit grossen Platten ab 512 MB FAT32 wie Windows 98
-   (0Bh innerhalb der ersten 1024 Zylinder, sonst 0Ch = LBA) */
+/* Typ nach gewaehltem Dateisystem: HPFS 07h, FAT32 wie Windows 98 (0Bh
+   innerhalb der ersten 1024 Zylinder, sonst 0Ch = LBA), FAT nach Groesse */
 static unsigned char fat_type(unsigned long size, unsigned long end)
 {
-    if (big && size >= 512UL * MB)
+    if (fs_sel == FS_HPFS)
+        return 0x07;
+    if (fs_sel == FS_FAT32)
         return end > ((unsigned long)cylsz << 10) ? 0x0C : 0x0B;
     return size < 32680UL ? 0x01 : size < 65536UL ? 0x04 : 0x06;
+}
+
+/* Dateisystem waehlen (eigene Seite) -> 0, -1 = Esc; Vorgabe wie
+   Windows 98: FAT32 ab 512 MB freiem Platz */
+static int ask_fs(const char *title, unsigned long avail)
+{
+    long k;
+    for (;;) {
+        screen(title);
+        cur_disk(5);
+        at(7, 4, "Welches Dateisystem soll die neue Partition erhalten?");
+        at(9, 4, "1. FAT    bis 2 GB, auch f\x81r MS-DOS und Windows lesbar");
+        at(10, 4, "2. FAT32  ab 512 MB, kleinere Zuordnungseinheiten (nicht f\x81r");
+        at(11, 4, "          MS-DOS 6 und \x84lter, Windows 95 erst ab OSR2)");
+        at(12, 4, "3. HPFS   lange Namen, schnell bei gro\xE1" "en Verzeichnissen (wie OS/2)");
+        at(14, 4, "Danach FORMAT (bei HPFS: FORMAT x: /FS:HPFS).");
+        esc_line("dr\x81" "cken, um zu den FDISK-Optionen zur\x81" "ckzukehren");
+        if (field(16, "Geben Sie Ihre Wahl ein:", avail >= 512UL * MB ? "2" : "1", "123") < 0)
+            return -1;
+        k = numval(0);
+        if (k >= 1 && k <= 3) {
+            fs_sel = (int)k - 1;
+            return 0;
+        }
+    }
 }
 
 
@@ -711,6 +757,12 @@ static void create_primary(int extended)
     }
     size = 0;
     maxact = 0;
+    if (!extended) {
+        if (ask_fs("Erstellen einer prim\x84ren DOS-Partition", avail) < 0)
+            return;
+        screen("Erstellen einer prim\x84ren DOS-Partition");
+        cur_disk(5);
+    }
     if (!extended) {                    /* wie MS-DOS: alles und aktiv?  */
         at(7, 4, "Soll der maximal verf\x81gbare Speicherplatz f\x81r eine prim\x84re");
         k = yn(8, "DOS-Partition verwendet und diese Partition aktiviert werden (J/N)", 1);
@@ -748,7 +800,7 @@ static void create_primary(int extended)
     pt[slot].start = start;
     pt[slot].size = end - start;
     pt[slot].boot = 0;
-    pt[slot].type = extended ? (big && end > ((unsigned long)cylsz << 10) ? 0x0F : 0x05)
+    pt[slot].type = extended ? (end > ((unsigned long)cylsz << 10) ? 0x0F : 0x05)
                              : fat_type(end - start, end);
     if (maxact) {                       /* "maximal und aktiv"          */
         for (i = 0; i < 4; i++)
@@ -800,6 +852,16 @@ static void create_logical(void)
             return;
         }
         avail = pend - (ebr + spt);
+        if (ask_fs("Erstellen logischer DOS-Laufwerke in der erweiterten DOS-Partition",
+                   avail) < 0)
+            return;
+        screen("Erstellen logischer DOS-Laufwerke in der erweiterten DOS-Partition");
+        draw_logs(5);
+        lclr();
+        lseq(4, "Gesamtgr\x94\xE1" "e der erweiterten DOS-Partition: ", mb(pt[ext].size),
+             " MByte");
+        lend();
+        at(17, 0, ln);
         lclr();
         lseq(4, "Verf\x81gbarer Speicherplatz f\x81r logische Laufwerke: ", mb(avail),
              " MByte");
@@ -1222,9 +1284,6 @@ void main(void)
         DosClose(hd);
         return;
     }
-    for (i = 0; i < ndisks; i++)        /* wie Windows 98: ueber 512 MB fragen */
-        if (DosDiskInfo(i, &di) == 0 && di.sectors > 512UL * MB)
-            big = -1;
     rc = open_disk(0, 1);
     if (rc == -2)
         rc = open_disk(0, 0);           /* belegt: nur anzeigen         */
@@ -1235,22 +1294,6 @@ void main(void)
     k = VioSetMode(1);
     if (!FAPI_FAILED(k) && k >= 25)
         rows = (unsigned)k;
-    if (big) {
-        screen(0);
-        at(4, 4, "Ihr Computer hat eine Festplatte mit mehr als 512 MB. AT-DOS");
-        at(5, 4, "unterst\x81tzt gro\xE1" "e Festplatten mit FAT32: Laufwerke \x81" "ber 2 GB als");
-        at(6, 4, "ein Laufwerk, kleinere Zuordnungseinheiten. Neue Partitionen ab");
-        at(7, 4, "512 MB werden dann FAT32 (danach FORMAT, FAT32 ist dort die Vorgabe).");
-        at(9, 4, "MS-DOS 6 und \x84lter und Windows 95 vor OSR2 k\x94nnen auf");
-        at(10, 4, "FAT32-Laufwerke nicht zugreifen.");
-        k = yn(13, "Unterst\x81tzung f\x81r gro\xE1" "e Festplatten aktivieren (J/N)", 1);
-        if (k < 0) {
-            VioSetMode(0);
-            DosClose(hd);
-            return;
-        }
-        big = (int)k;
-    }
     for (;;) {
         hd_locked = hd_lock_state;
         main_menu();

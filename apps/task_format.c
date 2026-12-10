@@ -97,7 +97,7 @@ void main(void)
             puts("Formatiert einen Datentr\x84ger.\r\n\r\n"
                  "FORMAT Laufwerk: [/V[:Bezeichnung]] [/Q] [/S] [/F:Gr\x94\xE1" "e] [/FS:Dateisystem]\r\n\r\n"
                  "  /V  Datentr\x84gerbezeichnung      /Q  Schnellformatierung\r\n"
-                 "  /S  Systemdateien \x81" "bertragen  /FS Dateisystem (Vorgabe FAT, bei FAT32-Partitionen FAT32)\r\n"
+                 "  /S  Systemdateien \x81" "bertragen  /FS Dateisystem (Vorgabe nach FDISK: FAT, FAT32, HPFS)\r\n"
                  "  /F  Diskettenformat: 360, 720, 1.2, 1.44, 2.88\r\n");
             return;
         } else {
@@ -122,6 +122,8 @@ void main(void)
     }
     if (!fs_given && (fi.ptype == 0x0B || fi.ptype == 0x0C))
         scopy(fs, "FAT32", sizeof(fs));     /* FAT32-Partition (FDISK)  */
+    else if (!fs_given && fi.ptype == 0x07 && fi.fsname[0] == 'R' && fi.fsname[1] == 'A')
+        scopy(fs, "HPFS", sizeof(fs));      /* leere HPFS-Partition (FDISK) */
     scopy(prog, "U", sizeof(prog));
     scat(prog, fs, sizeof(prog));
     scat(prog, ".EXE", sizeof(prog));

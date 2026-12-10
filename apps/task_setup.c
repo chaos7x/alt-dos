@@ -335,7 +335,7 @@ static void find_target(void)
             at(5, 4, "Laufwerk");
             at(5, 13, a);
             at(5, 16, "ist nicht formatiert. Setup formatiert es jetzt");
-            at(6, 4, "(Schnellformatierung; ab 512 MB mit FAT32, wenn FDISK es so");
+            at(6, 4, "(Schnellformatierung; mit FAT32 oder HPFS, wenn FDISK es so");
             at(7, 4, "angelegt hat). Die Abfrage danach mit J beantworten.");
             wait_enter();
             scat(a, " /Q /V:AT-DOS", sizeof(a));

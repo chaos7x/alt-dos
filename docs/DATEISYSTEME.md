@@ -67,7 +67,8 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   und Treiber vorgeladen, „Laufwerk C: FAT32 3071 MB“, Kopieren +
   CHKDSK + fsck sauber; Start von FAT16 unverändert): FDISK fragt bei
   Platten über 512 MB „Unterstützung für große Festplatten aktivieren
-  (J/N)“ (`big`), dann FAT32 ab 512 MB (`fat_type(size, end)`: 0Bh,
+  (J/N)“ (`big`; seit 10.12.2026 ersetzt, siehe unten), dann FAT32 ab
+  512 MB (`fat_type(size, end)`: 0Bh,
   hinter 1024 Zylindern 0Ch; erweiterte dann 0Fh), ohne 2-GB-Grenze
   (`fmax`), DosOpenDisk mit DRV_OPEN_LBA. FORMAT: ohne /FS bei Typ 0B/0C
   FAT32. Start: `boot/fat32boot.asm` (386-Code, 1024 Byte: Sektor 0 =
@@ -777,3 +778,32 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   ext2/3/4 inkl. Extents; GPLv3+). Voraussetzung: Adaptec, Partitionstabelle,
   32-/64-Bit-Blocknummern im 16-Bit-Kernel. Schreiben (Journal, Prüfsummen)
   erst viel später, wenn überhaupt.
+
+## FDISK mit Wahl des Dateisystems (10.12.2026)
+
+Wunsch des Nutzers („vorne am Anfang von FDISK macht es, seitdem es HPFS
+gibt, keinen Sinn mehr“; HPFS-Partition erschien als „Nicht-DOS“):
+
+- Die Frage nach großen Festplatten beim Start ist weg. Beim Erstellen
+  einer primären Partition und jedes logischen Laufwerks fragt FDISK
+  auf eigener Seite (`ask_fs`) nach dem Dateisystem: 1 FAT (bis 2 GB),
+  2 FAT32, 3 HPFS; Vorgabe wie Windows 98 FAT32 ab 512 MB freiem Platz,
+  sonst FAT. Typ: FAT nach Größe (01h/04h/06h), FAT32 0Bh bzw. 0Ch hinter
+  1024 Zylindern, HPFS 07h; erweiterte Partition 0Fh hinter 1024
+  Zylindern, sonst 05h.
+- 07h gilt in FDISK als eigene Partition (`is_fat`): Anzeige „PRI HPFS“,
+  Bezeichnung und System aus dem Bootsektor (Kennung 28h wie OS/2),
+  Laufwerksbuchstabe, aktivieren und löschen wie FAT.
+- Kernel (`mount_ent`, blkmnt.c): eine 07h-Partition, die weder ein
+  Modul noch FAT annimmt, behält ihren Buchstaben „nicht formatiert“,
+  wenn ihr erster Sektor keine Kennung 55AAh trägt (frisch angelegt) –
+  sonst ließe sich `FORMAT x: /FS:HPFS` nicht aufrufen. Fremde
+  07h-Partitionen (NTFS, OS/2) bekommen wie bisher keinen.
+- FORMAT ohne /FS nimmt auf einer leeren 07h-Partition HPFS (wie FAT32
+  auf 0Bh/0Ch); SETUP formatiert damit ebenso.
+
+In QEMU geprüft (zweite 600-MB-Platte): primär 300 MB HPFS + erweitert
+mit logischem HPFS-Laufwerk -> MBR 07h/05h, EBR 07h; nach dem Neustart
+D:/E: „nicht formatiert“, `FORMAT D: /FS:HPFS /Q` und `FORMAT D: /Q`
+legen HPFS an, `hpfsck` sauber; FDISK zeigt „PRI HPFS … HPFS“ und das
+logische Laufwerk E: mit System HPFS.

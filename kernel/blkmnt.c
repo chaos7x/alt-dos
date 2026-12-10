@@ -40,8 +40,14 @@ static void mount_ent(int dev, unsigned long st, unsigned long sz,
            einer HPFS-Partition) - nur behalten, wenn FAT sie annimmt */
         if (mod_part(dev, st, sz, t, part) && t == 0x07 && !mods_only && nd_free()) {
             int d = next_drive;
+            unsigned char __far *b;
             mount_one(dev, st, sz, t, part);
-            if (!vol[d].used) {
+            /* leer (frisch mit FDISK als HPFS angelegt, kein Bootsektor):
+               Buchstabe ohne Dateisystem behalten wie bei FAT, damit
+               FORMAT x: /FS:HPFS geht (vom Nutzer gemeldet, 10.12.2026);
+               fremde 07h-Partitionen (NTFS, OS/2) bekommen keinen */
+            b = MK_FP(DMABUF, 0);
+            if (!vol[d].used && (blk_read(dev, st) || (b[510] == 0x55 && b[511] == 0xAA))) {
                 vol[d].present = 0;
                 vol[d].drv = 0;
                 next_drive = d;
