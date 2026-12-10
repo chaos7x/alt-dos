@@ -640,6 +640,11 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   laufender Druck wartet), Fortschritt in `PRINT.STA`; statt „steht noch
   vorne“ prüft er „steht noch in der Schlange“. Dateien in
   `\DOS\SYSTEM\SPOOL\` löscht er nach dem Druck bzw. beim Entfernen.
+  Drucker nicht bereit (aus, Papierende): bis 10.12.2026 begann der
+  Hintergrund-Task nach 5 s den ganzen Auftrag von vorn – schon
+  Gedrucktes kam doppelt. Jetzt schickt er nach 5 s nur den Rest des
+  Stücks weiter (kurze Schreibvorgänge zählen mit). In QEMU geprüft
+  (`-parallel file:`, zwei Dateien hintereinander, Ausgabe gleich).
   MSD (in QEMU geprüft): FAPI 49h DosSysInfo – start.asm fragt im Real
   Mode 286/386 (FLAGS Bit 12–15), Koprozessor (FNINIT/FNSTSW; 287 oder
   387-Kern wie 287XL über +inf = -inf nach FNINIT, nur beim 287 gleich), INT 11h,

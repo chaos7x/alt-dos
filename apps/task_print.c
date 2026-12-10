@@ -13,7 +13,8 @@
  * zeigt PRINT.LCK: der Task haelt die Datei offen, DosCreate meldet dann
  * "in Benutzung". Vor jedem Stueck prueft er, ob seine Datei noch vorne
  * in der Schlange steht - /T und /C brechen so den laufenden Druck ab.
- * Drucker nicht bereit: alle 5 s neuer Versuch, bis /T. Angehaltene
+ * Drucker nicht bereit: alle 5 s neuer Versuch mit dem Rest (nicht von
+ * vorn - schon Gedrucktes kaeme doppelt), bis /T. Angehaltene
  * Geraete (PRINT.HLD) werden uebersprungen, ein laufender Druck wartet.
  * Spooldateien der Oberflaeche (\DOS\SYSTEM\SPOOL\) werden nach dem
  * Druck geloescht.
@@ -112,7 +113,7 @@ static void status(const char *line, unsigned long done)
 static void worker(void)
 {
     static char line[FAPI_PATHLEN + 80], file[FAPI_PATHLEN];
-    unsigned lock, hs, hd, n, w, warned = 0, chunk;
+    unsigned lock, hs, hd, n, w, off, warned = 0, chunk;
     unsigned long done;
     int abort, r;
 
@@ -153,11 +154,28 @@ static void worker(void)
         chunk = 0;
         status(line, 0);
         while (!FAPI_FAILED(hd) && (n = DosRead(hs, buf, sizeof(buf))) != 0 && !FAPI_FAILED(n)) {
-            w = DosWrite(hd, buf, n);
-            if (w != n) {
-                abort = 2;              /* nicht bereit                  */
-                break;
+            off = 0;                    /* Drucker nimmt nur einen Teil  */
+            while (off < n) {           /* (aus, Papier): Rest spaeter,  */
+                w = DosWrite(hd, buf + off, n - off);   /* nicht von vorn */
+                if (!FAPI_FAILED(w) && w) {
+                    off += w;
+                    continue;
+                }
+                if (!warned) {
+                    puts("\r\nPRINT: Fehler auf Drucker ");
+                    puts(dev);
+                    puts(" (aus, offline, kein Papier?) - neuer Versuch alle 5 s.\r\n");
+                    warned = 1;
+                }
+                DosSleep(5000);
+                if (!in_queue(line)) {
+                    abort = 1;
+                    break;
+                }
             }
+            if (abort)
+                break;
+            warned = 0;
             done += n;
             if (!(++chunk & 7))
                 status(line, done);
@@ -186,17 +204,6 @@ static void worker(void)
             continue;
         }
         DosClose(hd);
-        if (abort == 2) {               /* spaeter von vorn               */
-            if (!warned) {
-                puts("\r\nPRINT: Fehler auf Drucker ");
-                puts(dev);
-                puts(" (aus, offline, kein Papier?) - neuer Versuch alle 5 s.\r\n");
-                warned = 1;
-            }
-            DosSleep(5000);
-            continue;
-        }
-        warned = 0;
         if (in_queue(line))
             remove_lines(file, 0);      /* fertig (Spooldatei weg)       */
     }
