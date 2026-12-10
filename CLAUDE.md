@@ -113,6 +113,11 @@ W16TEST t_pat. Reiner 286-Code; Bildschirmweg über `PL`/`plsel` wie
 70b9cee, gui/user.c `vis_all`, gui/user2.c): unsichtbares Fenster ohne
 ungültigen Bereich, leeres Rechteck = NULLREGION, ExcludeUpdateRgn echt.
 Reiner 286-Code.
+
+(21) WM_GETFONT an Dialoge und IsWindowVisible über die Elternkette
+(main 85d7ad9, gui/dlg.c `dlg_core`, gui/user.c): behebt PowerPoints
+„Unzureichende Systemressourcen“ nach der leeren Präsentation.
+Reiner 286-Code.
 (21) HPFS (Wunsch des Nutzers: Rückport nach 5.x, Code 286-tauglich,
 `docs/HPFS-NTFS.md` auf main): HPFS.IFS mit modfs.c/IFS_CLASS_DISK/
 DH_BLKWRITE und mod_reprobe (Stufe 0–2a, main 2b0650e/bc309f4),
