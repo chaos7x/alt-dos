@@ -169,6 +169,8 @@ FORMAT ohne /FS auf leerer 07h -> HPFS – main 2520125, mit HPFS.IFS
 (31) GUI: Gruppenrahmen (BS_GROUPBOX) schneidet Geschwister nicht weg
 (`clip_window`) und lässt Mausklicks durch (`child_at`) – main bbb7648,
 Office-Setup „Verzeichnis ändern“.
+(32) GUI: Programmpfad „F:SETUP.EXE“ (Laufwerk ohne Backslash) in WinExec
+und main.c per `full_path` voll machen – main 451d3ac.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
