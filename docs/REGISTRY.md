@@ -29,7 +29,7 @@ Daneben liegen Einstellungen in vielen Einzeldateien:
 | `\DOS\SYSTEM\FIREWALL.INI` | Firewall-Regeln |
 | `NETUSE.LST` | dauerhafte Netzlaufwerke |
 | `\DOS\SYSTEM\DOMAIN.KEY` | Domäne, Rechnerschlüssel |
-| `\DOS\SYSTEM\HOSTNAME` | Rechnername |
+| `\DOS\SYSTEM\HOSTNAME` | Rechnername (seit 6.6 von REGSRV mitgeführt, Stufe 3) |
 | `\DOS\SYSTEM\AT.LST` | Aufträge des Zeitplaners |
 | `\DOS\MDOS\DOSBOX.INI` | Einstellungen der DOS-Boxen |
 | `\DOS\MDOS\SETVER.LST` | Versionstabelle der Box |
@@ -366,6 +366,34 @@ In QEMU geprüft: Systemsteuerung → Tastatur schreibt
 `HKCU\Control Panel\Keyboard` und die WIN.INI; `REG ADD "HKCU\Control
 Panel\Colors" /v AppWorkspace /d "0 128 0"` vor dem Start färbt den
 Arbeitsbereich grün, obwohl die WIN.INI nichts enthält.
+
+## Stand Stufe 3 (10.12.2026): Einzeldateien mitführen
+
+Grundsatz (Wunsch des Nutzers vom 08.12.2026: ohne Oberfläche belegt
+REGSRV keinen Speicher): Was beim Start ohne Dienst gebraucht wird,
+bleibt auch als Datei liegen, die Registry ist die Stelle zum Ändern.
+REGSRV führt die Datei mit (`mir[]` in `apps/task_regsrv.c`, wie die
+WIN.INI in Stufe 2): nach jedem Sichern des SYSTEM-Hives schreibt er
+sie neu, wenn sie abweicht; beim Start des Dienstes gilt die Datei, wenn
+sie abweicht (dann wurde sie geändert, während kein Dienst lief) oder
+der Wert fehlt (Übernahme beim ersten Start). So sind Datei und Registry
+immer gleich, und der Start (`HOSTNAME /LOAD` in AUTOEXEC.CMD) braucht
+keinen Dienst.
+
+- **Rechnername**: `HKLM\SYSTEM\CurrentControlSet\Control\ComputerName\
+  ComputerName`, Wert `ComputerName` (wie NT) ↔ `\DOS\SYSTEM\HOSTNAME`
+  (bzw. `%ETC%\HOSTNAME`). `HOSTNAME Name` schreibt die Datei und, wenn
+  REGSRV läuft, auch die Registry – gestartet wird er dafür nicht
+  (`rc_nostart()` in regcli.c). `REG ADD` dort ändert die Datei mit.
+
+In QEMU geprüft: `HOSTNAME PC1` ohne Dienst → `REG QUERY` (startet ihn)
+zeigt PC1; `HOSTNAME PC2` mit Dienst → Registry und Datei PC2; `REG ADD
+… /d PC3` → Datei nach 2 s PC3, `HOSTNAME /LOAD` setzt PC3; nach
+Neustart `HOSTNAME PC4` ohne Dienst → `REG QUERY` zeigt PC4.
+
+Als Nächstes nach demselben Muster: `FIREWALL.INI` (Regeln, mehrzeilig –
+REG_MULTI_SZ oder ein Wert je Regel unter `Services\ATFW\Rules`) und
+`NETUSE.LST` (`HKCU\Network\<Laufwerk>` wie NT, je ein Schlüssel).
 
 ## Umstellung (Reihenfolge, jede Stufe für sich nutzbar)
 

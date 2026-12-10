@@ -294,6 +294,15 @@ again:
     return st2err(RP->status);
 }
 
+#ifndef RC_SEGDS
+/* Dienst nicht eigens starten (HOSTNAME, docs/REGISTRY.md Stufe 3: ohne
+   Oberflaeche soll REGSRV keinen Speicher belegen) */
+void rc_nostart(void)
+{
+    rc_tried = 1;
+}
+#endif
+
 int rc_avail(void)
 {
     rc_dead = 0;

@@ -908,6 +908,9 @@ reinen IPv6-Eintrag -> nicht gefunden; HOSTNAME setzen, falsche Namen
 abgelehnt, IPCONFIG /ALL zeigt ihn, PING nach dem Erneuern; nach Neustart
 `HOSTNAME /LOAD /Q` -> Name und COMPUTERNAME wieder da. LOGON und
 HOSTNAME liegen auf Diskette 2 (Diskette 1 war voll).
+Seit 6.6 steht der Name auch in der Registry (`HKLM\SYSTEM\
+CurrentControlSet\Control\ComputerName\ComputerName`), REGSRV führt
+die Datei mit – `docs/REGISTRY.md` „Stand Stufe 3“.
 
 ## Domäne Stufe 4: Maschinenkennwort wechseln (21.11.2026)
 

@@ -881,12 +881,129 @@ static int hive_save(int h)
     return 0;
 }
 
+/* ---- Einzeldateien mitfuehren (Stufe 3, docs/REGISTRY.md) -------------
+   Werte, die Programme beim Start ohne Dienst brauchen, liegen weiter
+   auch als Datei in X:\DOS\SYSTEM (bzw. %ETC%) - REGSRV soll ohne
+   Oberflaeche keinen Speicher belegen. Die Registry ist die Stelle zum
+   Aendern: nach jedem Sichern des SYSTEM-Hives schreibt REGSRV die Datei
+   neu, wenn sie abweicht. Beim Start gilt die Datei, wenn sie abweicht
+   (dann wurde sie geaendert, waehrend kein Dienst lief) oder der Wert
+   fehlt (Uebernahme beim ersten Start). Eine Zeile, REG_SZ. */
+struct mirror { const char *key, *val, *file; };
+static const struct mirror mir[] = {
+    { "ControlSet001\\Control\\ComputerName\\ComputerName", "ComputerName", "HOSTNAME" },
+};
+#define NMIR (sizeof(mir) / sizeof(mir[0]))
+static char mfile[FAPI_PATHLEN], mtxt[64], mold[64];
+static WORD mnam[32], mdat[64];
+
+static void m_path(const char *f)
+{
+    WORD n;
+    if (FAPI_FAILED(DosGetEnv("ETC", mfile, sizeof(mfile) - 12)) || !mfile[0]) {
+        scopy(mfile, sysd, sizeof(mfile));          /* X:\DOS\SYSTEM\CONFIG\ */
+        mfile[14] = 0;                              /* -> X:\DOS\SYSTEM\      */
+    } else {
+        n = slen(mfile);
+        if (mfile[n - 1] != '\\')
+            scat(mfile, "\\", sizeof(mfile));
+    }
+    scat(mfile, f, sizeof(mfile));
+}
+
+/* erste Zeile der Datei -> d (ohne Zeilenende); -> Laenge, 0 = keine */
+static WORD m_read(char *d, WORD max)
+{
+    WORD h = DosOpen(mfile), n, i;
+    if (FAPI_FAILED(h))
+        return 0;
+    n = DosRead(h, d, max - 1);
+    DosClose(h);
+    if (FAPI_FAILED(n))
+        n = 0;
+    for (i = 0; i < n && d[i] != '\r' && d[i] != '\n'; i++)
+        ;
+    while (i && (d[i - 1] == ' ' || d[i - 1] == '\t'))
+        i--;
+    d[i] = 0;
+    return i;
+}
+
+/* Wert als ANSI -> mtxt; -> Laenge, NONE = kein REG_SZ */
+static WORD m_val(WORD k, WORD nn)
+{
+    WORD i = v_find(k, mnam, nn, 0), n, j;
+    const WORD FAR *w;
+    if (i == NONE || V(i).type != REG_SZ || !V(i).data)
+        return NONE;
+    w = (const WORD FAR *)HP(V(i).data);
+    n = V(i).len / 2;
+    for (j = 0; j < n && j < sizeof(mtxt) - 1 && w[j]; j++)
+        mtxt[j] = (char)uni_a(w[j]);
+    mtxt[j] = 0;
+    return j;
+}
+
+static int m_eq(const char *a, const char *b)
+{
+    while (*a && *a == *b)
+        a++, b++;
+    return *a == *b;
+}
+
+static void mirror_in(void)
+{
+    WORD m, k, nn, n, j;
+    for (m = 0; m < NMIR; m++) {
+        m_path(mir[m].file);
+        n = m_read(mold, sizeof(mold));
+        if (!n)
+            continue;
+        nn = a2w(mir[m].val, mnam);
+        k = mkpath(k_sys, mir[m].key, 0);
+        if (k == NONE)
+            continue;
+        if (m_val(k, nn) == n && m_eq(mtxt, mold))
+            continue;
+        for (j = 0; j < n; j++)
+            mdat[j] = a_uni((BYTE)mold[j]);
+        mdat[n] = 0;
+        if (!v_set(k, mnam, nn, REG_SZ, (void FAR *)mdat, 2 * (n + 1)))
+            dirty[1] = 1;
+    }
+}
+
+static void mirror_out(void)
+{
+    WORD m, k, nn, n, h;
+    DWORD st;
+    for (m = 0; m < NMIR; m++) {
+        nn = a2w(mir[m].key, ubuf);
+        k = walk(k_sys, ubuf, nn, 0, 0, &st, 0);
+        if (k == NONE)
+            continue;
+        nn = a2w(mir[m].val, mnam);
+        n = m_val(k, nn);
+        if (n == NONE || !n)
+            continue;
+        m_path(mir[m].file);
+        if (m_read(mold, sizeof(mold)) == n && m_eq(mtxt, mold))
+            continue;
+        h = DosCreate(mfile);
+        if (FAPI_FAILED(h))
+            continue;
+        DosWrite(h, mtxt, n);
+        DosWrite(h, "\r\n", 2);
+        DosClose(h);
+    }
+}
+
 static void save_all(void)
 {
     int h;
     for (h = 1; h <= 3; h++)
-        if (dirty[h])
-            hive_save(h);
+        if (dirty[h] && !hive_save(h) && h == 1)
+            mirror_out();
 }
 
 /* ---- Einlesen ------------------------------------------------------------ */
@@ -1823,6 +1940,7 @@ void main(void)
         reg_import(gui_reg);            /* bisherige Daten der Oberflaeche */
     }
     tree_links();
+    mirror_in();                        /* Einzeldateien (Stufe 3)       */
     loading = 0;
     if (fresh)
         for (h = 1; h <= 3; h++)

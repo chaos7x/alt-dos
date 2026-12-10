@@ -330,7 +330,7 @@ for t in cmd keyb a b c mem more find grep less chkdsk ufat ufat32 uhpfs $UTILAP
     case " kinit klist kdestroy domjoin logon net1 gpupdate " in *" $t "*) U="$U file $B/krb5.o file $B/krbcrypt.o file $B/rnd.o file $B/crypto.o file $B/crypt386.o file $B/arcutil.o" ;; esac
     [ $t = sha256sum ] && U="$U file $B/crypto.o file $B/crypt386.o"
     [ $t = corefont ] && U="$U file $B/crypto.o file $B/crypt386.o file $B/lzx.o"
-    [ $t = reg ] && U="$U file $B/regcli.o"
+    [ $t = reg -o $t = hostname ] && U="$U file $B/regcli.o"
     [ $t = 7za ] && U="$U file $B/lzmaenc.o file $B/bcj.o file $B/arcutil.o file $B/arc386.o"  # 7z-Packer
     wcc $CFLAGS -fo=$B/task_$t.o apps/task_$t.c
     wlink $ALINK name $B/task_$t.bin option map=$B/task_$t.map \

@@ -38,6 +38,7 @@ struct rc_info {                    /* RegQueryInfoKey                    */
 };
 
 int  rc_avail(void);                                   /* Dienst da?      */
+void rc_nostart(void);              /* nur fragen, Dienst nicht starten   */
 void rc_oem(int on);
 long rc_open(HKEY_T k, const char RC_FAR *sub, unsigned long opt, HKEY_T RC_FAR *res);
 long rc_create(HKEY_T k, const char RC_FAR *sub, const char RC_FAR *cls,
