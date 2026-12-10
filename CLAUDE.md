@@ -143,7 +143,8 @@ der Hintergrund-Task nicht startet (main 9f04c0f). Reine Programmlogik.
 NPRE 32, Rest von der Startpartition, doppelte IFS=-Zeile „schon
 geladen“; dazu dca154a (`cfg_hpfs_mod`: HPFS.IFS zu Beginn des
 zweiten Durchgangs laden, sonst fehlen nicht vorgeladene Treiber vor
-der IFS=HPFS.IFS-Zeile). Real-Mode-Teil ist 286-Code; mit dem
+der IFS=HPFS.IFS-Zeile) und 77e3c19 (CONVERT schreibt IFS=HPFS.IFS wie
+OS/2 vorn in die CONFIG.SYS). Real-Mode-Teil ist 286-Code; mit dem
 HPFS-Start zusammen übernehmen.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
