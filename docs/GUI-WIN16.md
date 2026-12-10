@@ -3051,6 +3051,24 @@ Offen bleibt damit, welcher Zustand die Meldung auslöst; ohne die
 Programmlogik zu zerlegen (Regel) bleibt der Vergleich mit einem echten
 Windows 3.1 in 86Box (gleicher Ablauf, Spur der Rückgabewerte).
 
+Gegenlauf (10.12.2026):
+- **Echtes Windows 3.1 in 86Box** (asus386, 386DX/40, 16 MB, MS-DOS +
+  Windows 3.1 + Office 4.3 aus dem Abbild des Nutzers; POWERPNT.INI wie
+  im QEMU-Test: `TipOfDay=1`, `StartupDialog=0`, `AppMaxState=1`):
+  Tipps → Esc, „Neue Folie“ → Esc ergibt die Folie (Titel + Aufzählung)
+  **ohne Meldung**; Symbolleiste zeigt „Times New Roman“, „24“, „57%“.
+  Die Meldung ist also ein Fehler unseres Teilsystems.
+- **Wine 9.0** (wine32, `+relay`) taugt nicht als Maßstab: PowerPoint
+  startet mit Tipps und „Neue Folie“, das Folienfenster bleibt aber leer
+  (bzw. winzig), die Folie wird nie gezeichnet.
+- Bei uns ohne Tipps (Variante C) sind Schriftart, Größe, Zoom und
+  „Folie 1“ gesetzt wie unter Windows; in B bleiben sie leer.
+- Ausgeschlossen: Aktivierung des MDI-Kinds (`m->act` bleibt das Kind,
+  nichts wird zerstört, `GetFocus` in B und C gleich), Uhr
+  (`GetTickCount` testweise zehnmal langsamer: Meldung bleibt).
+  Die Dialoge sind nicht modal (`CreateDialogParam`, eigene Schleife mit
+  `IsDialogMessage`, `DestroyWindow`).
+
 ## Musterpinsel 8×8 (09.12.2026, 6.6)
 
 `CreatePatternBrush`, `CreateDIBPatternBrush` und `CreateHatchBrush`
