@@ -5307,6 +5307,13 @@ int box_ctl(unsigned op, unsigned a)
     case BOX_SLEEP:
         sleep_ticks(a);
         return 0;
+    case BOX_WAKE:                      /* Taste fuer eine schlafende Box */
+        if (a < NBOX && task[a].state == T_READY && task[a].wake) {
+            task[a].wake = 0;           /* aus der Tasten-IRQ: wie ProcRun */
+            run_flag = 1;               /* gleich umschalten, nicht erst  */
+            resched_req = 1;            /* zum naechsten Takt             */
+        }
+        return 0;
     case BOX_READ: {                    /* Sektor a des Startabbilds     */
         int r;
         unsigned k, j;

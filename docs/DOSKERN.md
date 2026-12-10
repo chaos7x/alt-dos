@@ -1408,6 +1408,18 @@ untätig“, der eigentliche Leerlauf von Windows: ~550 Ausflüge in den
 Real Mode je Sekunde) – damit gingen bei schnellem Alt+F4 Tasten
 verloren (7 von 10 statt 10 von 10). Geprüft: QEMU (WIN mit 32 und
 8 MB, DOOM 1.9 Timedemo, MEM danach), 86Box P3B-F (WIN, Alt+F4 6 von 6).
+Nachgeholt (10.12.2026, Auftrag des Nutzers „Leerlauf 1689h – gehe das
+mal an“): 1689h aus dem PM (`dp_2f`) schläft jetzt einen Takt, aber nur,
+wenn in der Tastenschlange der Box nichts wartet, und eine neue Taste
+weckt die Box sofort: `v86_key` sieht den Merker `idle_sl[t]` und ruft
+`BOX_WAKE` (kernel.c: `wake = 0`, `run_flag`/`resched_req` wie
+ProcRun). Vorher schlief die Box den Takt zu Ende, während die Schlange
+(16 Codes) volllief. Prüfling `IDL.COM` (DPMI-Klient, ruft 1689h in einer
+Schleife wie KRNL386, liest Tasten über INT 16h; nicht im Repository):
+QEMU 196 Aufrufe in 2 s statt rund 50.000, 87 von 87 schnell getippten
+Tasten; 86Box 386DX/40 4 MB AHA-154x 192 Aufrufe in 2 s, 84 von 84
+Tasten bei 40 und bei 10 ms Abstand. Mit echtem Windows 3.1 in der Box
+noch nicht nachgemessen (kein installiertes Abbild in der Umgebung).
 Danach (Stichproben-Profil aus 86Box): 9 % der Wirtszeit lagen in
 `lm_get` – `ldt_alloc` suchte für jeden 0000h/000Dh die Belegung der LDT
 ab Eintrag 1 Bit für Bit ab (bei 8192 Einträgen und Tausenden
@@ -1981,7 +1993,7 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   WIN langsamer als unter DOS (24.11.2026 verbessert: DPMI 0501h holt
   Seiten erst beim ersten Zugriff – `PTE_LAZY`, swap.c `lazy_in` –,
   `al_more` erledigt Folge-MOVs auf den LDT-Alias mit, PM-1680h schläft;
-  86Box P3B-F 4,5 -> 1,9–2,0 s (MS-DOS 6.22: 1,9–2,6 s): `ldt_alloc` mit Merker `lm_hint`, far_copy mit rep movsd, MSCDEX-Abfrage ohne Diskettenzugriff (`kf_cd_blocks`, auch Laufwerkswechsel im Datei-Manager); CD-Laufwerke lesen 32 KB je Befehl (`kernel/cdra.c` `cd_ra`, Treiber melden Bit 80h in count: IDE.SYS, AIC7XXX.SYS) – Windows-SETUP von CD ~5× schneller (vom Nutzer in 86Box bestätigt); Leerlauf 1689h offen, docs/DOSKERN.md
+  86Box P3B-F 4,5 -> 1,9–2,0 s (MS-DOS 6.22: 1,9–2,6 s): `ldt_alloc` mit Merker `lm_hint`, far_copy mit rep movsd, MSCDEX-Abfrage ohne Diskettenzugriff (`kf_cd_blocks`, auch Laufwerkswechsel im Datei-Manager); CD-Laufwerke lesen 32 KB je Befehl (`kernel/cdra.c` `cd_ra`, Treiber melden Bit 80h in count: IDE.SYS, AIC7XXX.SYS) – Windows-SETUP von CD ~5× schneller (vom Nutzer in 86Box bestätigt); Leerlauf 1689h seit 10.12.2026 mit Wecken durch Tasten, docs/DOSKERN.md
   „Startzeit von Windows“), nach WIN öffnen sich Programme von selbst
   (in QEMU mit getipptem WIN nicht nachgestellt; Verdacht Maus/Tasten),
   „Windows kann nicht eingelagert werden“ (WSWAP; behoben 27.11.2026:

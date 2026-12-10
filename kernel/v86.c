@@ -202,6 +202,7 @@ static void lwin(unsigned idx, unsigned long lin);
 static void kpit_set(unsigned dv);
 static void hlt_wait(int t);
 static unsigned long key_t0[NBOX];     /* Takt der letzten zugestellten Taste */
+static volatile unsigned char idle_sl[NBOX];   /* schlaeft in 1689h */
 /* naechster Scancode darf jetzt kommen? Ein Loslassen-Code fruehestens
    3 Takte (30 ms) nach dem vorigen Code: Spiele fragen den Tastenzustand
    je Spieltakt ab (DOOM 35 Hz) - kamen Druecken und Loslassen zusammen,
@@ -1001,6 +1002,8 @@ void __far v86_key(unsigned sc)
                 kq[t][kq_h[t]] = (unsigned char)sc;
                 kq_h[t] = n;
             }
+            if (idle_sl[t])             /* schlaeft im Leerlauf: gleich */
+                kf_box_ctl(BOX_WAKE, t);    /* weiter (1689h)          */
         }
 }
 
@@ -6002,8 +6005,17 @@ static int dp_2f(struct v86_frame *f, int t)
         kf_box_ctl(BOX_SLEEP, 1);               /* schlafen wie im V86-  */
         *(unsigned char *)&f->eax = 0;          /* Weg - ueber den Real  */
         return 1;                               /* Mode schlief es nie.  */
-    }   /* 1689h (Kernel untaetig) nicht: ein Takt Schlaf dort verlor bei
-           schnellen Tastenfolgen (Alt+F4) Tasten unter Windows */
+    }
+    /* 1689h (Kernel untaetig, Leerlauf von Windows, ~550 je Sekunde):
+       einen Takt schlafen, aber nur ohne wartende Taste, und eine neue
+       Taste weckt sofort (v86_key) - vorher verlor der Schlaf bei
+       schnellen Tastenfolgen (Alt+F4) Tasten: die Schlange (16 Codes)
+       lief voll. Weiter durch die Kette wie bisher. */
+    if (AX == 0x1689 && kq_h[t] == kq_t[t]) {
+        idle_sl[t] = 1;
+        kf_box_ctl(BOX_SLEEP, 1);
+        idle_sl[t] = 0;
+    }
     if (AX == 0x1686) {                         /* bin ich im PM?        */
         AX = 0;
         return 1;
