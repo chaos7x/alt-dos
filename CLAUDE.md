@@ -568,8 +568,8 @@ Was erledigt ist, steht mit Prüfung in den Dokumenten unter `docs/`
   09.12.2026), offen sha512/AES/LZMA/Deflate (Regel oben).
   486 zur Laufzeit: `cpu_486`, INVLPG in `pg_win`/segpg.c (09.12.2026,
   `docs/KERNEL.md`, ohne messbaren Gewinn – weitere 486-Wege nur gemessen).
-- **GUI/Win16 offen**: PowerPoint „Unzureichende Systemressourcen“ bei leerer
-  Präsentation (Ausgeschlossenes in `docs/GUI-WIN16.md`); Drucken Stufe 2
+- **GUI/Win16 offen**: PowerPoint „Unzureichende Systemressourcen“ erledigt
+  (10.12.2026: WM_GETFONT an Dialoge, `docs/GUI-WIN16.md`); Drucken Stufe 2
   erledigt (Graustufen, Farbdrucker, Druckerwahl, 09.12.2026), Stufe 3
   erledigt (PostScript-Drucker, Spooler über PRINT, Druck-Manager
   DRUCKMAN.EXE, 09.12.2026) – `docs/GUI-WIN16.md`.

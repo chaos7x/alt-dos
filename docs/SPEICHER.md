@@ -420,7 +420,8 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   Schriften im Abbildungsmodus: LOGFONT-Höhe logisch -> Gerät beim
   Verwirklichen, Textmaße logisch (`font_tt_`, `LSX`/`DSX`). PowerPoint
   zeigt die leere Präsentation mit Platzhaltertexten; die Meldung
-  „Unzureichende Systemressourcen“ davor bleibt offen.
+  „Unzureichende Systemressourcen“ davor ist seit 10.12.2026 behoben
+  (WM_GETFONT an Dialoge, `docs/GUI-WIN16.md`).
   Danach (08.12.2026): GetProcAddress/FreeLibrary für alle eingebauten
   Module (`IS_BMOD`, vorher nur 100h–10Fh – ATPCL ist 113h), OpenFile mit
   OF_EXIST findet eingebaute Module im Systemverzeichnis (PowerPoint nahm

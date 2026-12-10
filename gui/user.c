@@ -3768,7 +3768,11 @@ HWND API GetFocus(void) { return focus; }
 HWND API GetActiveWindow(void) { return active; }
 HWND API SetActiveWindow(HWND h) { HWND o = active; activate(h); return o; }
 BOOL API IsWindow(HWND h) { return wptr(h) != 0; }
-BOOL API IsWindowVisible(HWND h) { struct wnd FAR *w = wptr(h); return w && w->visible; }
+/* wie Windows: sichtbar nur mit allen Eltern (WS_VISIBLE die ganze Kette
+   hinauf) - PowerPoint fragt die Kinder des eben angelegten, noch
+   versteckten Folienfensters ab */
+static int vis_all(struct wnd FAR *w);
+BOOL API IsWindowVisible(HWND h) { return vis_all(wptr(h)); }
 BOOL API IsWindowEnabled(HWND h) { struct wnd FAR *w = wptr(h); return w && w->enabled; }
 BOOL API EnableWindow(HWND h, BOOL on)
 {

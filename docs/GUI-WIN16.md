@@ -2248,8 +2248,8 @@ im Schriftfeld.
 
 Weiter offen: nach dem Öffnen der leeren Präsentation meldet PowerPoint
 „Unzureichende Systemressourcen. Einige Elemente wurden nicht korrekt
-gezeichnet“ (Ursache noch unbekannt – kein GDI-Aufruf meldet einen Fehler;
-GetFreeSystemResources liefert 80; nach OK steht die Folie richtig da);
+gezeichnet“ (behoben 10.12.2026: WM_GETFONT an Dialoge, Abschnitt
+„Lösung“ unten);
 Texte im Tipps-Dialog und im Startdialog sind etwas zu breit
 für ihre Felder (unsere Dialogschrift); unter einem geschlossenen Dialog
 bleibt im Präsentationsfenster ein Rest stehen; das Schriftfeld der
@@ -3068,6 +3068,41 @@ Gegenlauf (10.12.2026):
   (`GetTickCount` testweise zehnmal langsamer: Meldung bleibt).
   Die Dialoge sind nicht modal (`CreateDialogParam`, eigene Schleife mit
   `IsDialogMessage`, `DestroyWindow`).
+
+Lösung (10.12.2026, QEMU 8 MB):
+- Der Merker ist ein Byte in einem Datensegment von PowerPoint (in der
+  Spur 0CBF:1ED0): Abzug beim **ersten** `IsWindowVisible` des
+  Prüfmusters statt danach – PowerPoint löscht den Merker, bevor es
+  `LoadString` ruft, daher fanden die früheren Abzüge (beim Aufruf nach
+  `IsWindowEnabled`) nichts. B 01, C 00; in B testweise auf 0 gesetzt:
+  keine Meldung.
+- Wann er gesetzt wird: bei jedem Aufruf der Spur das Byte gelesen und
+  Wechsel protokolliert. In C nie, in B zuerst beim Zeichnen im
+  Tipps-Dialog, direkt nach `SendMessage(Dialog, WM_GETFONT)` (über die
+  Unterklassen von PowerPoint/CTL3D bis zu unserer Dialogprozedur).
+  Danach setzt PowerPoint ihn bei jedem weiteren Zeichnen wieder
+  (Vorschauen in „Neue Folie“, Folie) und zeigt die Meldung im Leerlauf.
+- Ursache: Unsere Dialogprozedur (`dlg_core`, gui/dlg.c) kannte
+  `WM_GETFONT` nicht, DefWindowProc gab 0 zurück. Windows' DefDlgProc
+  liefert die Schrift der Vorlage (DS_SETFONT; 0 nur bei der
+  Systemschrift). Jetzt gibt `dlg_core` `w->font` zurück. Die Meldung ist
+  weg, der Tipps-Dialog zeichnet seinen Text in „MS Sans Serif“; Schrift-
+  und Größenfeld der Symbolleiste sind gleich nach „Neue Folie“ gesetzt.
+- Nebenbei wie Windows korrigiert: `IsWindowVisible` prüft WS_VISIBLE die
+  ganze Elternkette hinauf (vorher nur das Fenster selbst; PowerPoint
+  fragt die Kinder des noch versteckten Folienfensters ab, Wine liefert
+  dort 0).
+- Weitere Unterschiede zu Wine, ohne Einfluss auf die Meldung:
+  `Escape(GETTECHNOLOGY)` auf einem Metadatei-DC (wir 1, Wine 0),
+  `GetDesktopWindow` (wir 0, Wine ein echtes Fenster), Wine ohne Drucker
+  (PowerPoint formatiert dann nach dem Bildschirm; bei uns ohne Drucker
+  getestet: Meldung blieb, also nicht die Ursache).
+- Wine 9.0 als Vergleich taugt doch: mit den echten OLE2-DLLs
+  (`WINEDLLOVERRIDES=compobj.dll16,ole2.dll16,storage.dll16,
+  ole2disp.dll16,ole2nls.dll16,typelib.dll16=n` – ohne `.dll16` griff
+  es nicht; Wines eigenes COMPOBJ stürzt in CoGetMalloc16 ab) zeichnet
+  PowerPoint die Folie, `+relay` liefert Aufrufe mit Argumenten und
+  Rückgaben zum Vergleich.
 
 ## Musterpinsel 8×8 (09.12.2026, 6.6)
 

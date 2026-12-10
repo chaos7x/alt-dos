@@ -363,6 +363,14 @@ static LONG dlg_core(HWND h, WORD m, WORD wp, DWORD lp)
         FillRect((HDC)wp, &r, b);
         return 1;
     }
+    case WM_GETFONT:
+        /* wie Windows: Schrift des Dialogs (DS_SETFONT, sonst 0 fuer die
+           Systemschrift). Vorher 0 ueber DefWindowProc - PowerPoint 4
+           fragt sie beim Zeichnen des Tipps-Dialogs ab, merkte sich eine
+           fehlende Schrift und meldete danach "Unzureichende
+           Systemressourcen. Einige Elemente wurden nicht korrekt
+           gezeichnet" */
+        return w->font;
     case WM_CLOSE:
         post_msg(h, WM_COMMAND, IDCANCEL, MAKELONG(GetDlgItem(h, IDCANCEL), 0));
         return 0;
