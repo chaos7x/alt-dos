@@ -2487,11 +2487,20 @@ gemeldet, in QEMU 16 MB mit `atdos-hd600.vhd` nachgestellt):
   weg (wie schon die Rahmen-Statics) und ist für die Maus durchlässig
   (`child_at`, HTTRANSPARENT). In QEMU geprüft, DGROUP unverändert.
 - Der Hänger bei „Setup sucht nach bereits installierten Komponenten“
-  ließ sich auf frischer Platte nicht nachstellen (QEMU 16/256 MB,
-  86Box P3B-F mit 256 MB: die Suche läuft in Sekunden durch). Die Suche
-  prüft vorhandene Installationen über Registry und WIN.INI
-  (`AppSearch`/`SearchReg`/`SearchIni` in SETUP.STF) – vermutlich hängt
-  es nur, wenn Office schon installiert ist.
+  (beim Nutzer auf frischer Platte, Office nicht installiert, Mauszeiger
+  bewegt sich noch) ließ sich nicht nachstellen: QEMU 16/256 MB; 86Box
+  P3B-F mit 256 MB als Nachbau der Maschine des Nutzers (neuer 86Box-
+  Stand mit funktionierendem AHA-2940UW-BIOS, alle Laufwerke am
+  2940UW, ZIP leer an ID 5, CD an ID 6, E100 + TCPIP, E100 mit eigenem
+  IRQ und echtem Netzverkehr über pcap mit DHCP und Broadcasts, D: mit
+  6.000 Verzeichnissen); Start direkt mit GUI, aus dem Programm-Manager
+  und aus Dateien – die Suche läuft jedes Mal in Sekunden durch. Sie
+  liest nur Registry und WIN.INI (`AppSearch`/`SearchReg`/`SearchIni`
+  in SETUP.STF). Zurückgestellt, bis GUI.LOG vom Hänger vorliegt.
+- `GUI D:SETUP.EXE` bzw. „Ausführen“ mit `F:SETUP.EXE` (Laufwerk ohne
+  Backslash) startete nichts und meldete nichts: WinExec und der Start
+  in main.c machen den Pfad jetzt wie Windows voll (`full_path`, aktuelles
+  Verzeichnis des Laufwerks). In QEMU geprüft, DGROUP unverändert.
 
 ## Drucken (08.12.2026, Plan des Nutzers: „erst Office fertig, danach das Drucken“)
 

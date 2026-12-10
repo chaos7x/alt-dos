@@ -2111,6 +2111,12 @@ WORD API WinExec(LPCSTR cmd, WORD show)
        auf dem 386) */
     if (!fstrchr_s(we_path, '\\') && !fstrchr_s(we_path, ':'))
         path_find(we_path, we_path, sizeof(we_path));
+    else if (we_path[1] == ':' && we_path[2] != '\\') {
+        /* "F:SETUP.EXE": relativ zum aktuellen Verzeichnis von F: wie
+           Windows voll machen - sonst startete nichts, ohne Meldung */
+        full_path(we_path, fbuf, sizeof(fbuf));
+        fstrncpy(we_path, fbuf, sizeof(we_path));
+    }
     /* wie Windows: Erfolg = hInstance der neuen Task (> 32) - das Setup
        von Office 4.3/Excel 5 wartet mit GetModuleUsage darauf (vorher fest
        33: es hielt ACMSETUP fuer beendet und loeschte dessen Dateien);

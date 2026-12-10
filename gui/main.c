@@ -139,6 +139,7 @@ void seg_del(WORD sel)
 
 static char args[FAPI_ARGLEN];
 static char prog[128];
+extern char fbuf[264];                  /* krnl.c Arbeitspuffer  */
 
 static int fstrchr_(const char *s, char c)
 {
@@ -334,6 +335,10 @@ void gui_main(void)
        nicht erst dem Win16-Lader geben) */
     if (!fstrchr_(prog, '\\') && !fstrchr_(prog, ':'))
         path_find(prog, prog, sizeof(prog));    /* Windows-Verz., PATH   */
+    else if (prog[1] == ':' && prog[2] != '\\') {  /* "D:SETUP.EXE" voll  */
+        full_path(prog, fbuf, sizeof(fbuf));    /* (wie WinExec)         */
+        fstrncpy(prog, fbuf, sizeof(prog));
+    }
     if (fx_kind(prog) > 0)
         t = fx_start(prog, p) ? 2 : 0;          /* eigenes FX-Programm  */
     else {
