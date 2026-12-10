@@ -206,6 +206,11 @@ GPUPDATE Rechnerseite und Registry.pol -> Software\Policies, FIREWALL
 liest WindowsFirewall-Richtlinie (FWR_GPO 08h in fapi_abi.h), regcli.c
 RC_TRACE statt RC_SEGDS für rc_trace, regcli_s.o in build.sh, KINIT auf
 Diskette 2 – reiner C-Code; Platz auf den 5.x-Disketten prüfen.
+(42) Weitere Richtlinien-Abnehmer (main 545cf0d): apps/polcli.c (neu,
+in build.sh für cmd/taskman/taskmgr/sntp), DisableCMD in CMD,
+DisableRegistryTools in REG, DisableTaskMgr in TASKMGR/TASKMAN, W32Time
+in SNTP, GPUPDATE leert auch CurrentVersion\Policies – reiner C-Code;
+CMD-Größe auf Diskette 1 von 5.x prüfen.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
