@@ -126,6 +126,12 @@ UHPFS.EXE CHKDSK/FORMAT (dbbe862), Start von HPFS (5cbea5f:
 CONVERT FAT <-> HPFS und SETUP mit F4 = HPFS (27323fd:
 `apps/uhpfs_conv.c`, `apps/uhpfs_tofat.c`, task_convert.c,
 task_setup.c – reine Programmlogik; auf 5.x ohne FAT32 nur FAT16).
+(22) WinG/DIB schneller (main 16f0088, gui/gdi.c `dib_rowfast`,
+Farbtabellen-Merker in `gdi_dibhdr`) und GetWindow(0, GW_CHILD) (gui/
+user2.c). Reiner 286-Code.
+(23) Tunneling langer Namen (main c49acd6, kernel/fat.c `tun_note`/
+`tun_take`): Speichern über Zwischendatei behält den langen Namen (VFAT
+und EA). Reiner 286-Code, braucht nur `get_ticks`.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
