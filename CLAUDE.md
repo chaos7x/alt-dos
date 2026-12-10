@@ -190,6 +190,10 @@ HOSTNAME trägt in die Registry ein – reiner C-Code, mit REGSRV
 (37) Registry Stufe 3, mehrzeilig (main 919d16c): FIREWALL.INI als
 REG_MULTI_SZ (`multi` in `mir[]`, m_rules/m_multi_out), dazu die
 Korrektur in task_reg.c (REG QUERY ohne `\0` am Ende).
+(38) Versionsnummer zentral (main 73ddb44): Datei `VERSION`, build.sh
+erzeugt build/atver.h/.inc, `%include "atver.inc"` in Bootsektoren,
+start.asm, atsys.asm, boxshell.asm; auf 5.x mit `5.6` und der dortigen
+FAPI_VERSION-Regel übernehmen (Build-Nummer 240.n bleibt).
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
