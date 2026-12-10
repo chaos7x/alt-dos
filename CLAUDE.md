@@ -171,6 +171,13 @@ FORMAT ohne /FS auf leerer 07h -> HPFS – main 2520125, mit HPFS.IFS
 Office-Setup „Verzeichnis ändern“.
 (32) GUI: Programmpfad „F:SETUP.EXE“ (Laufwerk ohne Backslash) in WinExec
 und main.c per `full_path` voll machen – main 451d3ac.
+(33) UHPFS /CONVERT liest lange Namen direkt aus `EA DATA. SF`
+(`ea_load`/`ea_dir`/`ea_name` in uhpfs_conv.c), CONVERT /FS:HPFS ruft
+vorher kein UFAT /LFN:VFAT mehr – main 54b51c8 (mit dem HPFS-Rückport).
+(34) GUI w16ldr.c: LOADONCALL-Codesegmente mit NE-Flag 1000h gleich per
+SEG_DISCARD melden (main 9f6fa88); Kernel-Gegenstück auf main ist segpg.c
+`sa_dlz` (9be9479) – auf 5.x mit codeswap.c prüfen, ob nie geladener
+Code dort als Zusage zählt (PRINT neben Excel auf 4 MB).
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
