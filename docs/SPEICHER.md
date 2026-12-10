@@ -331,6 +331,23 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   und rechnet richtig; 86Box 386DX/40 4 MB AHA-154x: Word bis zum Dokument
   und durch die Menüs. Mit GUITRACE legt jedes
   Neuladen ein neues Stummel-Segment an (LDT-Einträge).
+  Zusage und verwerfbarer Code (10.12.2026, vom Nutzer gemeldet: PRINT
+  startete in 86Box 386DX/40 4 MB neben Excel nicht, EXEC_ERR_NOMEM):
+  Gemessen über Port E9h scheiterte `sa_room` für das Datensegment von
+  PRINT – zugesagt waren 1675 Seiten (6,7 MB), bei 7 MB Auslagerungsdatei
+  und 52 KB freiem RAM. Die Zusagen kamen von den LOADONCALL-Codesegmenten
+  von EXCEL.EXE und den DLLs, die der Lader beim Start nur anlegt; ihre
+  Seiten liegen in der Datei und brauchen keinen Platz in RAM oder
+  Auslagerungsdatei. Jetzt meldet die GUI solche Segmente mit NE-Flag
+  1000h schon beim Anlegen per `SEG_DISCARD`, und segpg.c zählt Seiten
+  „beim ersten Zugriff“ in verwerfbaren Plätzen getrennt (`sa_dlz`, über
+  `sa_lz`/`sa_isdb` an allen Stellen, die `sa_lazy` ändern; `sa_discard`
+  nimmt schon zugesagte Seiten mit); `sa_room` rechnet mit `sa_lazy -
+  sa_dlz`. MEM zählt weiter alle. Geprüft QEMU 4 MB (Abbild der
+  86Box-Maschine, Excel 5 + `PRINT C:\CONFIG.SYS` daneben): vorher
+  „Hintergrunddruck kann nicht gestartet werden“, jetzt druckt der
+  Hintergrund-Task („wird gerade gedruckt“, 342 Byte an LPT1), keine
+  abgelehnte Zusage mehr.
   Win16 nach Wine (07.12.2026, Auftrag des Nutzers: „Das was wine
   unterstützt.“; Stand in `docs/GUI-WIN16.md` „Win16 nach Wine“):
   Ordinalzahlen aus den 16-Bit-Specs von Wine 2002 (`ordinals.txt` mit

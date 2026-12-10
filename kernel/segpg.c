@@ -55,12 +55,14 @@ extern pg_t kstk_pg[];                 /* kernel.c: Stapelseite je Platz */
    schon zugesagter, auch der DPMI-Seiten der Boxen)? Sonst schlaegt das
    Anlegen fehl statt spaeter der Zugriff (wie die Zusagegrenze von
    Windows) */
+static unsigned long sa_dlz;           /* Seiten "beim ersten Zugriff"
+                                           in verwerfbaren Plaetzen      */
 static int sa_room(unsigned n)
 {
     unsigned long tk, uk, av;
     swap_info(&tk, &uk);
     av = (kf_mem_avail_kb() >> 2) + (tk > uk ? (tk - uk) >> 2 : 0);
-    return sa_lazy + lazy_pg + n + 16 <= av;
+    return sa_lazy - sa_dlz + lazy_pg + n + 16 <= av;
 }
 
 static void sa_tlb(void);
@@ -89,6 +91,27 @@ static unsigned sa_hint, sa_hand;
 static unsigned char sa_hpg;
 unsigned sa_used;                       /* Plaetze                       */
 unsigned long sa_res, sa_lazy, sa_swp, sa_outs, sa_ins, sa_drops;  /* MEM, PROCFS     */
+/* davon in verwerfbaren Plaetzen (Code): zaehlt nicht als Zusage - die
+   Seiten lassen sich jederzeit wieder verwerfen. Ohne diese Trennung
+   wuchs die Zusage mit jedem verworfenen Codesegment (Excel 5 auf 4 MB:
+   6,7 MB "zugesagt", PRINT bekam daneben kein Datensegment mehr) -
+   sa_dlz steht vor sa_room */
+
+/* Platz von lp verwerfbar? */
+static int sa_isdb(unsigned long lp)
+{
+    unsigned s = (unsigned)((lp - SA_LP) >> 4);
+    return (SA_DB(s) & (1 << (s & 7))) != 0;
+}
+
+/* Seite von lp kommt zu den Seiten "beim ersten Zugriff" (d = 1) bzw.
+   geht weg (d = -1) */
+static void sa_lz(unsigned long lp, int d)
+{
+    sa_lazy += d;
+    if (sa_isdb(lp))
+        sa_dlz += d;
+}
 
 static unsigned long rd32(unsigned sel, unsigned i)
 {
@@ -205,7 +228,7 @@ void __far sa_desc(struct desc __far *d, unsigned long lp, unsigned limit,
     d->rsv = (unsigned short)(((b >> 16) & 0xFF00) | rsvbits);
 }
 
-static void sa_drop(unsigned long e);
+static void sa_drop(unsigned long e, unsigned long lp);
 
 /* eine freie Seite (fuer den Programmbereich: auch ueber 2 GB) */
 static pg_t sa_page(void)
@@ -250,7 +273,7 @@ static unsigned long sa_mk(unsigned s, unsigned n, int lazy)
             e = PG_LIN(p) | PTE_P | PTE_W | PTE_U;
             sa_res++;
         }
-        sa_drop(sa_pte(lp + i, &pt));   /* Rest eines alten Zugriffs     */
+        sa_drop(sa_pte(lp + i, &pt), lp + i);   /* Rest eines alten Zugriffs     */
         sa_put(pt, lp + i, e);
     }
     win_restore(w);
@@ -310,7 +333,7 @@ unsigned long __far sa_new_run(unsigned k, unsigned nl)
 }
 
 /* Eintrag e frei machen (Seite, Platz in der Datei, Reservierung) */
-static void sa_drop(unsigned long e)
+static void sa_drop(unsigned long e, unsigned long lp)
 {
     if (e & PTE_P) {
         mem_free((pg_t)(e >> 12), 1);
@@ -320,7 +343,7 @@ static void sa_drop(unsigned long e)
         sa_swp--;
     }
     else if (e & PTE_LAZY)
-        sa_lazy--;
+        sa_lz(lp, -1);
 }
 
 /* Seiten ab k des Platzes lp frei (k = 0: alles, Platz frei) */
@@ -339,7 +362,7 @@ static void sa_trim(unsigned long lp, unsigned k)
             break;
         if (e) {
             sa_put(pt, lp + i, 0);
-            sa_drop(e);
+            sa_drop(e, lp + i);
         }
     }
     sa_inv(lp + k, 16 - k);
@@ -372,7 +395,7 @@ int __far sa_resize(unsigned long lp, unsigned n)
         e = sa_pte(lp + i, &pt);
         if (pt && !e) {
             sa_put(pt, lp + i, PTE_LAZY | PTE_W | PTE_U);
-            sa_lazy++;
+            sa_lz(lp + i, 1);
         }
     }
     win_restore(w);
@@ -397,7 +420,7 @@ static int sa_in(unsigned long lp)
                                            Seiten weiter; jetzt eine
                                            genullte */
         sa_put(pt, lp, e = PTE_LAZY | PTE_W | PTE_U);
-        sa_lazy++;
+        sa_lz(lp, 1);
     }
     if (!(p = sa_page()))
         return 0;
@@ -423,7 +446,7 @@ static int sa_in(unsigned long lp)
     } else if (e & PTE_LAZY) {
         scratch2_map(PG_LIN(p), 4095);
         zero_seg(SCRATCH2, 2048);
-        sa_lazy--;
+        sa_lz(lp, -1);
     } else {
         mem_free(p, 1);
         return 0;
@@ -482,8 +505,22 @@ int __far sa_fill(unsigned long lp, unsigned off, unsigned ssel, unsigned soff, 
 void __far sa_discard(unsigned long lp)
 {
     unsigned s = (unsigned)((lp - SA_LP) >> 4);
-    if (sa_sel && lp >= SA_LP && s < SA_SLOTS)
-        SA_DB(s) |= (unsigned char)(1 << (s & 7));
+    unsigned i;
+    unsigned long e;
+    unsigned short w[8];
+    pg_t pt;
+    if (!sa_sel || lp < SA_LP || s >= SA_SLOTS || sa_isdb(lp))
+        return;
+    SA_DB(s) |= (unsigned char)(1 << (s & 7));
+    win_save(w);
+    for (i = 0; i < 16; i++) {          /* schon "beim ersten Zugriff":  */
+        e = sa_pte(lp + i, &pt);        /* zaehlen jetzt nicht mehr als  */
+        if (!pt)                        /* Zusage                        */
+            break;
+        if ((e & (PTE_P | PTE_SWP | PTE_LAZY)) == PTE_LAZY)
+            sa_dlz++;
+    }
+    win_restore(w);
 }
 
 /* Verwerfen wie Windows (DISCARDABLE): statt eine Seite eines verwerf-
@@ -536,9 +573,9 @@ static unsigned sa_disc(unsigned long lp0)
             continue;
         if (e & PTE_P)
             n++;
-        sa_drop(e);
+        sa_drop(e, lp0 + q);
         sa_put(pt, lp0 + q, PTE_LAZY | (e & (PTE_W | PTE_U)));
-        sa_lazy++;
+        sa_lz(lp0 + q, 1);
     }
     sa_inv(lp0, 16);
     sa_drops++;
