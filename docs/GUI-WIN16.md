@@ -2523,9 +2523,34 @@ angesehen. Access 2.0: Bericht „Alphabetische Artikelliste“ in der
 Vorschau richtig, gedruckt über Strg+P an LPT1 (QEMU `-parallel file:`):
 drei Seiten, 128 KB PCL in 5 s, Inhalt wie die Vorschau. Neue Seiten
 werden direkt in der Bitmap gelöscht (PatBlt rechnete in Twips).
-Offen: Word/Excel/PowerPoint, Druck auf echtes LPT in 86Box, Graustufen
+Word und LPT in 86Box erledigt (10.12.2026, siehe unten „Word an LPT1
+in 86Box“). Offen: Excel/PowerPoint an LPT in 86Box, Graustufen
 (erledigt in Stufe 2a), Farbe (Stufe 2b), Druckerwahl (Stufe 2c), Stiftbreiten, INT 3Dh (FWAIT-Emulator)
 wird nur übergangen.
+
+### Word an LPT1 in 86Box (10.12.2026, 6.6)
+
+Word 6 in QEMU (4 MB, `-parallel file:`): Text getippt, Strg+P, OK –
+1227 Byte PCL, Seite mit dem Text in Times. In 86Box (386DX/40, 4 MB,
+AHA-154x, `lpt1_device = pcl`) kam dagegen nichts am Drucker an: der
+Spooler legte `~SPLnnnn.TMP` an und startete PRINT losgelöst, PRINT
+reihte den Auftrag in PRINT.QUE ein – der zweite Prozess `PRINT /WORK`
+startete neben Word nicht mehr (in 86Box sind von 4 MB 3712 KB nutzbar,
+etwas weniger als in QEMU; mit einer zusätzlichen Sitzung scheiterte
+schon Word beim Laden an GlobalAlloc). Ohne Word druckte derselbe Weg in
+86Box vollständig (Spool-Auftrag 1158 Byte + CONFIG.SYS 342 Byte). Jetzt
+druckt PRINT selbst, wenn der Hintergrund-Task nicht startet
+(`docs/WERKZEUGE.md`); dabei auch behoben: bei nicht bereitem Drucker
+fing PRINT den ganzen Auftrag von vorn an. Geprüft in 86Box: Word,
+Strg+P, OK – 1158 Byte PCL am LPT1, als Bild „testdruck in box“ in
+Times, Schlange und Spool danach leer.
+
+Nebenbefunde aus den Läufen (kein Fehler von AT-DOS): eine nach hartem
+Ende liegengebliebene Sperrdatei `~$AESENT.DOT` im START-Ordner von
+Word ließ Word beim Start nach „Datei konvertieren“ und „Add-In
+Dokumentvorlage ungültig“ fragen (Abbild bereinigt); nach etwa 10
+Minuten fragt Word mit „Speichern unter“ nach NORMAL.DOT, weil die
+Testinstallation keine hat (automatisches Speichern).
 
 ### Stufe 2a: Graustufen (09.12.2026, 6.6)
 
