@@ -611,9 +611,9 @@ static void spool_done(struct prn *p)
     cmd[k++] = ' ';
     cmd[k] = 0;
     fstrcat_(cmd, p->spf);
-    if (!fx_detach(cmd))
+    if ((k = fx_detach(cmd)) == 0)
         return;
-    glogfn("Drucken: PRINT nicht gestartet, direkt ", 0);
+    glogfn("Drucken: PRINT nicht gestartet, direkt ", k);
     h = _lopen(p->spf, 0);
     d = _lcreat(p->port, 0);
     if (h != 0xFFFF && d != 0xFFFF)

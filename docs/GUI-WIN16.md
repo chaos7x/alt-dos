@@ -2710,6 +2710,13 @@ Anschluss). Jetzt wie der Druck-Manager von Windows 3.1:
   kopiert der Treiber die Datei selbst an den Anschluss. AbortDoc und
   DeleteDC ohne EndDoc löschen die Spooldatei. Ohne PRINT.EXE oder mit
   `[windows] Spooler=no` wie bisher direkt.
+  Korrektur 10.12.2026 (Excel 5 auf LPT1 in 86Box, 386DX/40 4 MB: die
+  Spooldatei blieb liegen, gedruckt wurde nichts): DosExecPgm meldet
+  bei EXEC_DETACH/EXEC_ASYNC Fehler als EXEC_ERR_* (1..5), `fx_detach`
+  und `fx_start` prüften aber mit `FAPI_FAILED` (erst ab FFF0h) – ein
+  gescheiterter Start galt als gelungen, der Direktdruck entfiel. Jetzt
+  zählt jeder Wert ungleich 0, GUI.LOG nennt den Code („Drucken: PRINT
+  nicht gestartet, direkt n“).
 - PRINT (`apps/printq.h`, gemeinsam mit DRUCKMAN): Titel hinter `|` in
   der Zeile, angehaltene Anschlüsse in `PRINT.HLD` (`/H:LPT1`,
   `/R:LPT1`), Fortschritt in `PRINT.STA`, Spooldateien werden nach dem

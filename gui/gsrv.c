@@ -686,8 +686,8 @@ int fx_start(LPCSTR path, LPCSTR args)
         }
         ch[l - 1] = ' ';
     }
-    if (FAPI_FAILED(DosExecPgm(fx_cmd, k == 2 ? EXEC_DETACH : EXEC_ASYNC)))
-        return 2;
+    if (DosExecPgm(fx_cmd, k == 2 ? EXEC_DETACH : EXEC_ASYNC))
+        return 2;                       /* EXEC_ERR_* (1..5) oder FAPI_ERROR */
     if (k == 2) {
         grace_on = 1;
         grace_end = (WORD)DosQTicks() + 1000;
@@ -702,8 +702,8 @@ int fx_start(LPCSTR path, LPCSTR args)
 WORD fx_detach(LPCSTR cmd)
 {
     fstrncpy(fx_cmd, cmd, sizeof(fx_cmd));
-    return FAPI_FAILED(DosExecPgm(fx_cmd, EXEC_DETACH)) ? 1 : 0;
-}
+    return DosExecPgm(fx_cmd, EXEC_DETACH);     /* 0 = gestartet, sonst  */
+}                                               /* EXEC_ERR_* (1..5)     */
 
 /* ---- ExitWindowsExec: nach dem Ende der Oberflaeche ---------------- */
 /* Windows 3.1 beendet sich, laesst ein DOS-Programm laufen (SETUP
