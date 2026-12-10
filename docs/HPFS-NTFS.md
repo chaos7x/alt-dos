@@ -467,6 +467,19 @@ fat/32 hin zu Hpfs und zurück).“ Eigener Code wie das Übrige.
   Umwandlung wie bisher in `AUTOCHK.LST` vor; beim Neustart wandelt
   CMD /P um und startet noch einmal neu – danach startet AT-DOS vom
   neuen Dateisystem (Bootblock bzw. Bootsektor schreibt die Umwandlung).
+  Speicher (vom Nutzer gemeldet, 10.12.2026: `CONVERT C: /FS:HPFS` auf
+  dem 386SX mit 2 MB „Zu wenig Arbeitsspeicher“): beim Neustart läuft
+  die Umwandlung ohne Auslagerungsdatei (sie läge auf C:), frei waren
+  mit 2 MB nur 385 KB. UHPFS holte für die beiden Bitmaps „benutzt“
+  immer ganze 64-KB-Segmente, dazu 4 × 64 KB Puffer – zusammen 384 KB.
+  Seitdem richten sich die Bitmap-Segmente nach den Bändern des
+  Laufwerks (`bm_seg` in task_uhpfs.c, 2 KB je 8 MB, auch für CHKDSK
+  und FORMAT): bei 63 MB 2 × 16 statt 2 × 64 KB. Mit 2 MB reicht der
+  Speicher damit für Laufwerke bis etwa 250 MB. Die Meldung war beim
+  Nachstellen kaum zu sehen, weil CMD danach sofort neu startet. In QEMU
+  geprüft: 2 MB, C: 63 MB beim Neustart umgewandelt (`hpfsck.py` 0
+  Fehler), 16 MB mit 300 MB (zweites Bitmap-Segment nur teilweise):
+  CONVERT, CHKDSK und FORMAT /FS:HPFS, `hpfsck.py` 0 Fehler.
 - **SETUP**: auf dem Bildschirm „Setup ist bereit“ wechselt F4 das
   Dateisystem (FAT bleibt / HPFS). Mit HPFS richtet SETUP wie bisher
   auf FAT ein (SYS, alle Disketten) und ruft danach `CONVERT X:

@@ -941,19 +941,12 @@ static int do_convert(void)
         DosClose(hd);
         return 3;
     }
-    for (i = 0; i < nbm; i++) {
-        useds2[i] = DosAllocSeg(0);
-        if (FAPI_FAILED(useds2[i]) || !useds2[i]) {
+    for (i = 0; i < nbm; i++)
+        if ((useds2[i] = bm_seg(i)) == 0) {
             puts("Zu wenig Arbeitsspeicher.\r\n");
             DosClose(hd);
             return 3;
         }
-        for (k = 0; ; k++) {
-            ((unsigned char __far *)MK_FP(useds2[i], 0))[k] = 0;
-            if (k == 0xFFFF)
-                break;
-        }
-    }
     ebuf = DosAllocSeg(0);
     rbuf[0] = DosAllocSeg(0);
     rbuf[1] = DosAllocSeg(0);

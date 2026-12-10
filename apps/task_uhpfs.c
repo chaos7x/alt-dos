@@ -216,22 +216,34 @@ static unsigned char __far *bm(unsigned long s, unsigned char *mask)
 static int getbit(unsigned long s) { unsigned char m; return (*bm(s, &m) & m) != 0; }
 static void setbit(unsigned long s) { unsigned char m, __far *p = bm(s, &m); *p |= m; }
 
+/* Segment i einer Bitmap: so gross, wie die Baender des Laufwerks
+   brauchen (2 KB je Band zu 16.384 Sektoren), hoechstens 64 KB - mit
+   2 MB RAM fehlten beim Umwandeln von C: sonst 96 KB (63-MB-Platte:
+   16 statt 64 KB je Bitmap); 0 = Fehler */
+static unsigned bm_seg(unsigned i)
+{
+    unsigned long left = (((n + BAND - 1) >> 14) << 11) - ((unsigned long)i << 16);
+    unsigned sz = left >= 0x10000UL ? 0 : left ? (unsigned)left : 16, k, sel;
+    sel = DosAllocSeg(sz);              /* 0 = 64 KB                    */
+    if (FAPI_FAILED(sel) || !sel)
+        return 0;
+    for (k = 0; ; k++) {
+        ((unsigned char __far *)MK_FP(sel, 0))[k] = 0;
+        if (k == sz - 1)
+            break;
+    }
+    return sel;
+}
+
 static int bm_alloc(void)
 {
-    unsigned i, k;
+    unsigned i;
     nbm = (unsigned)((n >> 19) + 1);
     if (nbm > NBMSEG)
         return -1;
-    for (i = 0; i < nbm; i++) {
-        useds[i] = DosAllocSeg(0);      /* 0 = 64 KB                    */
-        if (FAPI_FAILED(useds[i]) || !useds[i])
+    for (i = 0; i < nbm; i++)
+        if ((useds[i] = bm_seg(i)) == 0)
             return -1;
-        for (k = 0; ; k++) {
-            ((unsigned char __far *)MK_FP(useds[i], 0))[k] = 0;
-            if (k == 0xFFFF)
-                break;
-        }
-    }
     return 0;
 }
 
