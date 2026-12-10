@@ -100,8 +100,10 @@ Regeln auf `main` (6.0); für `5.x` gelten weiter die 5.0-Regeln (nur
   `GXFLAGS`) bleibt vorerst `-2`: sie ruft Win16-Code, der die oberen
   Hälften nicht erhalten muss. 32-Bit-Code in den Rechenkernen unter
   `#ifdef CPU386` (C-Fassung im `#else` für `5.x`): `apps/crypt386.asm`
-  (SHA-256, fe_mul, Montgomery, 09.12.2026, `docs/KERNEL.md`); offen
-  sha512.c, AES-GCM, lzma*.c, flate.c.
+  (SHA-256, fe_mul, Montgomery, AES, GHASH), `apps/sha5386.asm`
+  (SHA-512, eigenes BSS), `apps/arc386.asm` (CRC-32, LZMA-Bit), 09./
+  10.12.2026, `docs/KERNEL.md`. DGROUP von SFTP (65.207 Byte) und
+  Diskette 1 sind knapp – Kerne klein halten, keine großen Tabellen.
 - `start.asm` prüft ganz am Anfang mit 8086-Befehlen auf einen 386
   (Flags-Bits 12–15) und hält sonst mit Meldung an.
 - Version: Titel/VER/MSD „AT-DOS 6.0“, `FAPI_VERSION` 0600h.
@@ -564,8 +566,8 @@ Was erledigt ist, steht mit Prüfung in den Dokumenten unter `docs/`
   Latches, 09.12.2026, `docs/GUI-NATIV.md`); Win16 als eigener Prozess
   zurückgestellt (Nutzer, 09.12.2026), stattdessen Absturzschutz wie
   Windows 3.1 (`SEG_XCPTHND`, `docs/GUI-WIN16.md`);
-  Rechenkerne: Kryptographie mit 32-Bit-Code erledigt (`crypt386.asm`,
-  09.12.2026), offen sha512/AES/LZMA/Deflate (Regel oben).
+  Rechenkerne mit 32-Bit-Code erledigt (Kryptographie, SHA-512, AES-GCM,
+  CRC-32, LZMA, 09./10.12.2026, Regel oben).
   486 zur Laufzeit: `cpu_486`, INVLPG in `pg_win`/segpg.c (09.12.2026,
   `docs/KERNEL.md`, ohne messbaren Gewinn – weitere 486-Wege nur gemessen).
 - **GUI/Win16 offen**: PowerPoint „Unzureichende Systemressourcen“ erledigt
@@ -665,6 +667,9 @@ Was zu einer späteren Version gehört, nicht vorziehen, sondern nachfragen.
   (GUITRACE, Port E9h, F11), eigene Rückgabewerte, gdb-Datenhaltepunkt
   (`watch *(unsigned short*)linear`). FreeDOS- und MS-DOS-4.0-Quellen
   zuerst nachsehen; Programme der Zeit prüfen genaue Werte.
+- NASM: in Makros ist `%4` ein Parameter, kein Modulo (`& 3`);
+  32-Bit-Adressen mit Fixup (`[ebx*4+tab]`) setzt wlink falsch –
+  Tabellenadresse 16 Bit in ein Register (`docs/KERNEL.md`).
 - Watcom: `switch` im Startcode (ITEXT) wird eine Sprungtabelle relativ
   zu ITEXT statt CGROUPI (PTEXT davor) – if-Kette, build.sh prüft
   (pnp.c, `docs/INIT-SEGMENT.md`); `"\x94\xE1e"` – Escape vor Hex-Buchstaben mit `" "` trennen;

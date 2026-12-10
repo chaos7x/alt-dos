@@ -160,7 +160,9 @@ static void copy(unsigned long d, unsigned len)
 static unsigned char  ib[4096];
 static unsigned       ip, il, over;
 static unsigned long  icnt;             /* gelesene Bytes (LZMA2-Stueck) */
-static unsigned long  range, code;
+static unsigned long  rcv[2];          /* Bereich, Code                 */
+#define range rcv[0]
+#define code  rcv[1]
 
 static unsigned in_byte(void)
 {
@@ -189,6 +191,19 @@ static void rc_init(void)
         bad = 1;
 }
 
+#ifdef CPU386
+/* 6.6: Bit mit 32-Bit-Multiplikation (arc386.asm), Nachladen in C */
+unsigned rc_bit32(unsigned short *p, unsigned long *rc);
+static unsigned bit(unsigned short *p)
+{
+    unsigned b = rc_bit32(p, rcv);
+    if (range < 0x1000000UL) {
+        range <<= 8;
+        code = (code << 8) | in_byte();
+    }
+    return b;
+}
+#else
 static unsigned bit(unsigned short *p)
 {
     unsigned long r11 = range >> 11, bound;
@@ -213,6 +228,7 @@ static unsigned bit(unsigned short *p)
     }
     return 1;
 }
+#endif
 
 static unsigned long direct(unsigned n)
 {
@@ -525,6 +541,10 @@ void delta_dec(unsigned char *buf, unsigned n, unsigned dist,
 static unsigned long ct32[256];
 static char ct32ok;
 
+#ifdef CPU386
+void crc32_32(const unsigned char *p, unsigned n, const unsigned long *tab,
+              unsigned long *crc);      /* 6.6: arc386.asm               */
+#endif
 unsigned long lm_crc32(unsigned long crc, const unsigned char *p, unsigned n)
 {
     unsigned i, k;
@@ -539,7 +559,11 @@ unsigned long lm_crc32(unsigned long crc, const unsigned char *p, unsigned n)
         ct32ok = 1;
     }
     crc = ~crc;
+#ifdef CPU386
+    crc32_32(p, n, ct32, &crc);
+#else
     while (n--)
         crc = ct32[(unsigned char)crc ^ *p++] ^ (crc >> 8);
+#endif
     return ~crc;
 }

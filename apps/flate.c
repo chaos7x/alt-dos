@@ -84,6 +84,10 @@ unsigned fl_readbuf(unsigned char *b, unsigned n)
 static unsigned long crctab[256];
 static char crc_ok;
 
+#ifdef CPU386
+void crc32_32(const unsigned char *p, unsigned n, const unsigned long *tab,
+              unsigned long *crc);      /* 6.6: arc386.asm               */
+#endif
 unsigned long crc32(unsigned long crc, const unsigned char *p, unsigned n)
 {
     unsigned i, k;
@@ -99,8 +103,12 @@ unsigned long crc32(unsigned long crc, const unsigned char *p, unsigned n)
         crc_ok = 1;
     }
     crc = ~crc;
+#ifdef CPU386
+    crc32_32(p, n, crctab, &crc);           /* 6.6: arc386.asm               */
+#else
     while (n--)
         crc = crctab[(unsigned char)crc ^ *p++] ^ (crc >> 8);
+#endif
     return ~crc;
 }
 

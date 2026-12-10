@@ -16,6 +16,7 @@ segment _TEXT public class=CODE align=1 use16
 group CGROUP _TEXT
 
 global sha256_blk32_, fe_mul32_, mont32_
+global aes_enc32_, gmul32_
 
 ; ---------------------------------------------------------------------------
 ; void sha256_blk32(u32 h[8], const u8 blk[64], const u32 K[64])
@@ -317,6 +318,196 @@ mont32_:
         mov     [bp-20], ax
         cmp     ax, [bp-18]
         jb      .oi
+        mov     sp, bp
+        pop     bp
+        popad
+        ret
+
+; ---------------------------------------------------------------------------
+; void aes_enc32(const struct aes *a, const u8 in[16], u8 out[16],
+;                const u8 sb[256])
+;   AX = a (rk[240], nr), DX = in, BX = out, CX = S-Box
+; Ohne T-Tabelle (1 KB mehr DGROUP waere fuer SFTP zu viel): SubBytes per
+; XLAT, MixColumns je Spalte als Doppelwort (Byte 0 = Zeile 0):
+; out = xt(a ^ ror8 a) ^ ror8 a ^ ror16 a ^ ror24 a, xt bytweise.
+%define AS -32                          ; Zustand s
+%define AT -16                          ; nach SubBytes/ShiftRows
+
+%macro ASUB 2                           ; Spalte %1, Zeile %2: t = SB[s]
+        mov     al, [bp+AS+4*((%1+%2)&3)+%2]
+        xlatb
+        mov     [bp+AT+4*%1+%2], al
+%endmacro
+
+%macro AMIX 1                           ; Spalte %1: s = mix(t) ^ rk
+        mov     eax, [bp+AT+4*%1]
+        mov     edx, eax
+        ror     edx, 8                  ; r1
+        mov     ecx, eax
+        xor     ecx, edx                ; a ^ r1
+        mov     esi, eax
+        ror     esi, 16
+        xor     edx, esi
+        ror     esi, 8
+        xor     edx, esi                ; r1 ^ r2 ^ r3
+        mov     esi, ecx                ; xt(a ^ r1)
+        and     esi, 80808080h
+        and     ecx, 7F7F7F7Fh
+        add     ecx, ecx
+        shr     esi, 7
+        mov     eax, esi                ; * 1Bh
+        add     eax, eax
+        xor     esi, eax
+        shl     eax, 2
+        xor     esi, eax
+        add     eax, eax
+        xor     esi, eax
+        xor     ecx, esi
+        xor     ecx, edx
+        xor     ecx, [di+4*%1]
+        mov     [bp+AS+4*%1], ecx
+%endmacro
+
+aes_enc32_:
+        pushad
+        push    bp
+        mov     bp, sp
+        sub     sp, 32
+        push    bx                      ; out
+        mov     di, ax                  ; rk
+        mov     si, dx                  ; in
+        mov     bx, cx                  ; S-Box (XLAT)
+        mov     eax, [si]
+        xor     eax, [di]
+        mov     [bp+AS], eax
+        mov     eax, [si+4]
+        xor     eax, [di+4]
+        mov     [bp+AS+4], eax
+        mov     eax, [si+8]
+        xor     eax, [di+8]
+        mov     [bp+AS+8], eax
+        mov     eax, [si+12]
+        xor     eax, [di+12]
+        mov     [bp+AS+12], eax
+        movzx   cx, byte [di+240]       ; nr
+        dec     cx
+        push    cx
+.rd:    add     di, 16
+%assign c 0
+%rep 4
+        ASUB    c, 0
+        ASUB    c, 1
+        ASUB    c, 2
+        ASUB    c, 3
+%assign c c+1
+%endrep
+        AMIX    0
+        AMIX    1
+        AMIX    2
+        AMIX    3
+        dec     word [bp-36]            ; Rundenzaehler (push cx)
+        jz      .last
+        jmp     .rd
+.last:  add     di, 16
+%assign c 0
+%rep 4
+        ASUB    c, 0
+        ASUB    c, 1
+        ASUB    c, 2
+        ASUB    c, 3
+%assign c c+1
+%endrep
+        pop     cx
+        pop     si                      ; out
+        mov     eax, [bp+AT]
+        xor     eax, [di]
+        mov     [si], eax
+        mov     eax, [bp+AT+4]
+        xor     eax, [di+4]
+        mov     [si+4], eax
+        mov     eax, [bp+AT+8]
+        xor     eax, [di+8]
+        mov     [si+8], eax
+        mov     eax, [bp+AT+12]
+        xor     eax, [di+12]
+        mov     [si+12], eax
+        mov     sp, bp
+        pop     bp
+        popad
+        ret
+
+; ---------------------------------------------------------------------------
+; void gmul32(u8 x[16], const u8 h[16])   x = x * h in GF(2^128) (GCM)
+;   AX = x, DX = h. V in EAX:EBX:ECX:EDX (Big Endian gelesen), Z im Rahmen.
+gmul32_:
+        pushad
+        push    bp
+        mov     bp, sp
+        sub     sp, 20
+        mov     [bp-20], ax             ; x
+        xor     esi, esi
+        mov     [bp-16], esi
+        mov     [bp-12], esi
+        mov     [bp-8], esi
+        mov     [bp-4], esi
+        mov     si, dx
+        mov     eax, [si]
+        xchg    al, ah
+        rol     eax, 16
+        xchg    al, ah
+        mov     ebx, [si+4]
+        xchg    bl, bh
+        rol     ebx, 16
+        xchg    bl, bh
+        mov     ecx, [si+8]
+        xchg    cl, ch
+        rol     ecx, 16
+        xchg    cl, ch
+        mov     edx, [si+12]
+        xchg    dl, dh
+        rol     edx, 16
+        xchg    dl, dh
+        mov     di, [bp-20]
+        mov     word [bp-18], 4
+.wd:    mov     esi, [di]               ; naechstes Wort von x (Big Endian)
+        push    eax
+        mov     eax, esi
+        xchg    al, ah
+        rol     eax, 16
+        xchg    al, ah
+        mov     esi, eax
+        pop     eax
+        add     di, 4
+        push    di
+        mov     di, 32
+.bt:    shl     esi, 1
+        jnc     .nz
+        xor     [bp-16], eax
+        xor     [bp-12], ebx
+        xor     [bp-8], ecx
+        xor     [bp-4], edx
+.nz:    shr     eax, 1
+        rcr     ebx, 1
+        rcr     ecx, 1
+        rcr     edx, 1
+        jnc     .nc
+        xor     eax, 0E1000000h
+.nc:    dec     di
+        jnz     .bt
+        pop     di
+        dec     word [bp-18]
+        jnz     .wd
+        mov     di, [bp-20]             ; x = Z (Big Endian)
+        xor     si, si
+.st:    mov     eax, [bp+si-16]
+        xchg    al, ah
+        rol     eax, 16
+        xchg    al, ah
+        mov     [di], eax
+        add     di, 4
+        add     si, 4
+        cmp     si, 16
+        jb      .st
         mov     sp, bp
         pop     bp
         popad

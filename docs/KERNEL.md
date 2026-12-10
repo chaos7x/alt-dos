@@ -312,7 +312,51 @@ Abweichungen in QEMU und 86Box 386DX/40 (`n386`). Zeiten in 86Box
 | RSA-2048 prüfen, 10× | 37,2 s | 19,1 s |
 | ECDSA P-256 prüfen, 2× | 16,4 s | 4,4 s |
 
-Offen: sha512.c (Ed25519, TLS 1.3 mit SHA-384), AES-GCM, LZMA/Deflate.
+### Zweiter Schritt (10.12.2026): SHA-512, AES-GCM, CRC-32, LZMA
+
+- `sha512_blk32` (`apps/sha5386.asm`, sha512.c `sha512_blk`: Ed25519,
+  TLS mit SHA-384, SMB 3.1.1): 64-Bit-Worte als Doppelwortpaare,
+  Rotation per SHRD. W[80] und A..H im BSS wie die static-Felder der
+  C-Fassung (706 Byte; Programmstapel 2 KB). Eigene Datei, damit nur
+  Programme mit sha512.o das BSS bekommen (KINIT nicht). Eine Runde je
+  Durchlauf, die Variablen werden geschoben – ausgerollt waren WGET und
+  SMBCLI ~2 KB größer und Diskette 1 lief über (CACERT.PEM passte nicht).
+- `aes_enc32` und `gmul32` (crypt386.asm, crypto.c `aes_enc`/`gmul`,
+  TLS/SSH AES-GCM, Kerberos): AES ohne T-Tabelle – 1 KB mehr DGROUP
+  brachte SFTP über 64 KB. SubBytes per XLAT, MixColumns je Spalte als
+  Doppelwort (`xt(a ^ ror8 a) ^ ror8 a ^ ror16 a ^ ror24 a`, xt
+  bytweise mit Masken). GHASH bitweise mit V in vier Registern
+  (SHR/RCR-Kette). `aes_dec` (nur Kerberos AES-CTS) bleibt C.
+- `apps/arc386.asm`: `crc32_32` (innere Schleife der vier CRC-32-Kopien
+  in flate.c, lzh.c, lzma.c, task_7za.c), `rc_bit32` (LZMA-Entpacker,
+  lzma.c `bit`) und `re_bit32` (LZMA-Packer, lzmaenc.c `ebit`): die
+  32×32-Multiplikation `(range >> 11) * p` in einem MUL statt zwei
+  16×16; Nachladen bzw. Normieren bleibt in C (selten). Gelinkt zu den
+  Packprogrammen (ARCAPPS, LZHAPPS, 7ZDEC, 7ZA). Deflate selbst rechnet
+  16 Bit – dort bringt nur CRC-32 etwas.
+
+Geprüft: Prüfprogramm (Scratchpad) mit SHA-384/512 für 17 Längen (0–1000
+Byte, Blockgrenzen, in zwei Stücken) und AES-GCM 128/256 (9 Fälle mit
+AAD, verfälschtes Tag), Vektoren aus Python `hashlib`/`cryptography`,
+FIPS-197-Block – 0 Abweichungen in QEMU und 86Box `n386`. Packprogramme
+in QEMU: UNZIP, 7ZDEC (LZMA und LZMA2 von 7-Zip), GUNZIP gegen
+Host-Archive, COMP gleich; ZIP, 7ZA (-mx=1/5/9), GZIP, LHA, ARJ in
+AT-DOS gepackt und auf dem Host mit 7z/gzip geprüft – alles fehlerfrei;
+der LZMA-Strom von 7ZA ist byte-gleich mit der C-Fassung. 86Box
+386DX/40 (`n386`), C-Fassung (`-3` ohne CPU386) gegen Assembler:
+
+| Messung | C | 386-Kern |
+|---|---|---|
+| SHA-512 über 256 KB | 452 s | 24,2 s (ausgerollt 17,6 s) |
+| AES-GCM über 64 KB | 68,1 s | 11,0 s |
+| 7ZDEC t (LZMA2, 579 KB) | 68,8 s | 38,2 s |
+| GUNZIP -t (479 KB) | 27,7 s | 13,0 s |
+| GZIP (479 KB) | 96,4 s | 81,3 s |
+
+Stolpersteine: In NASM-Makros ist `%4` ein Parameter, kein Modulo
+(`(%1+1)%4` ergab falsche Spalten – `& 3` nehmen). 32-Bit-Adressen mit
+Fixup (`[ebx*4+tabelle]`) setzte wlink 4Eh daneben, 16-Bit-Verweise
+stimmten – Tabellenadresse 16 Bit in ein Register laden.
 
 ## 486 zur Laufzeit: INVLPG (6.6, 09.12.2026)
 

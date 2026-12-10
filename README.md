@@ -45,8 +45,10 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   Programme verlangen unter MS-DOS einen 80386. Die 286-Linie übersetzt
   dieselbe Quelle weiter für den 286. Die Kryptographie rechnet dort mit
   32-Bit-Registern (`crypt386.asm`: SHA-256, X25519/Ed25519, Montgomery
-  für RSA/ECDSA) – auf dem 386DX/40 SHA-256 10×, X25519 und ECDSA 4×,
-  RSA 2× schneller. Ein 486 oder neuer wird beim Start erkannt (MSD,
+  für RSA/ECDSA, AES-GCM; `sha5386.asm`: SHA-384/512) – auf dem 386DX/40
+  SHA-512 19×, SHA-256 10×, AES-GCM 6×, X25519 und ECDSA 4×, RSA 2×
+  schneller; die Packprogramme ebenso (`arc386.asm`: CRC-32 und der
+  LZMA-Bereichscodierer – 7ZDEC 1,8×, GUNZIP 2×). Ein 486 oder neuer wird beim Start erkannt (MSD,
   UNAME), der Kernel nimmt dann INVLPG statt den ganzen TLB zu leeren;
   Mindestanforderung bleibt der 386.
 - Standard-FAT12-Diskette: Der Kernel ist die Datei `ATDOS.SYS` (versteckt,

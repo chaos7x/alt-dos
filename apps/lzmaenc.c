@@ -57,7 +57,9 @@ static void put_byte(unsigned c)
 }
 
 /* ---- Bereichscodierer ---------------------------------------------------- */
-static unsigned long low, range, csize;
+static unsigned long erc[2], csize;     /* low, range                    */
+#define low   erc[0]
+#define range erc[1]
 static unsigned char cache, carry;
 
 static void shift_low(void)
@@ -83,6 +85,15 @@ static void norm(void)
     }
 }
 
+#ifdef CPU386
+/* 6.6: Bit mit 32-Bit-Multiplikation (arc386.asm), Normieren in C */
+unsigned re_bit32(unsigned short *p, unsigned b, unsigned long *rc);
+static void ebit(unsigned short *p, unsigned b)
+{
+    carry |= (unsigned char)re_bit32(p, b, erc);
+    norm();
+}
+#else
 static void ebit(unsigned short *p, unsigned b)
 {
     unsigned long r = range >> 11, bound;
@@ -101,6 +112,7 @@ static void ebit(unsigned short *p, unsigned b)
     }
     norm();
 }
+#endif
 
 static void edirect(unsigned long v, unsigned n)
 {

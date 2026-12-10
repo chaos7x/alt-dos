@@ -245,11 +245,19 @@ static void crc_init(void)
     }
 }
 
+#ifdef CPU386
+void crc32_32(const unsigned char *p, unsigned n, const unsigned long *tab,
+              unsigned long *crc);      /* 6.6: arc386.asm               */
+#endif
 static unsigned long crc32(unsigned long c, const unsigned char *p, unsigned n)
 {
     c = ~c;
+#ifdef CPU386
+    crc32_32(p, n, ct, &c);             /* 6.6: arc386.asm               */
+#else
     while (n--)
         c = ct[(unsigned char)c ^ *p++] ^ (c >> 8);
+#endif
     return ~c;
 }
 

@@ -750,6 +750,10 @@ unsigned crc16(unsigned crc, const unsigned char *p, unsigned n)
     return crc;
 }
 
+#ifdef CPU386
+void crc32_32(const unsigned char *p, unsigned n, const unsigned long *tab,
+              unsigned long *crc);      /* 6.6: arc386.asm               */
+#endif
 unsigned long crc32a(unsigned long crc, const unsigned char *p, unsigned n)
 {
     unsigned i, k;
@@ -764,7 +768,11 @@ unsigned long crc32a(unsigned long crc, const unsigned char *p, unsigned n)
         c32ok = 1;
     }
     crc = ~crc;
+#ifdef CPU386
+    crc32_32(p, n, ctab32, &crc);           /* 6.6: arc386.asm               */
+#else
     while (n--)
         crc = ctab32[(unsigned char)crc ^ *p++] ^ (crc >> 8);
+#endif
     return ~crc;
 }

@@ -388,6 +388,14 @@ void aes_key(struct aes *a, const u8 key[16])
     aes_keyl(a, key, 16);
 }
 
+#ifdef CPU386
+/* 6.6: Runden mit 32-Bit-Tabelle (crypt386.asm) */
+void aes_enc32(const struct aes *a, const u8 *in, u8 *out, const u8 *sb);
+void aes_enc(const struct aes *a, const u8 in[16], u8 out[16])
+{
+    aes_enc32(a, in, out, SB);
+}
+#else
 void aes_enc(const struct aes *a, const u8 in[16], u8 out[16])
 {
     u8 s[16], t[16];
@@ -413,6 +421,7 @@ void aes_enc(const struct aes *a, const u8 in[16], u8 out[16])
     }
     cr_cpy(out, s, 16);
 }
+#endif
 
 /* Entschluesseln (Kerberos AES-CTS): umgekehrte S-Box einmal aus SB */
 static u8 ISB[256], isb_ok;
@@ -452,6 +461,10 @@ void aes_dec(const struct aes *a, const u8 in[16], u8 out[16])
 }
 
 /* ---- GCM ---------------------------------------------------------------- */
+#ifdef CPU386
+void gmul32(u8 *x, const u8 *h);       /* 6.6: crypt386.asm             */
+#define gmul gmul32
+#else
 static void gmul(u8 x[16], const u8 h[16])     /* x = x * h in GF(2^128) */
 {
     u8 z[16], v[16];
@@ -471,6 +484,7 @@ static void gmul(u8 x[16], const u8 h[16])     /* x = x * h in GF(2^128) */
     }
     cr_cpy(x, z, 16);
 }
+#endif
 
 static void ghash(const u8 h[16], u8 y[16], const u8 *d, unsigned n)
 {
