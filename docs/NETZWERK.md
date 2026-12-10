@@ -1331,7 +1331,7 @@ Andere, CN=Users) bekommt NurAndere und Domaenenweit. Vererbung an der
 OU blockiert: nur „Laufwerke“; „Domaenenweit“ dazu erzwungen: kommt
 zuletzt, sein S: (Erstellen) lässt das vorhandene S: stehen. Reine
 Programmlogik – kein 86Box. Nicht gebaut: Anmeldeskripte
-(`scriptPath`, NETLOGON), andere Einstellungen (Drucker, Umgebung …),
+(`scriptPath`, NETLOGON – bewusst gestrichen, siehe „Kein NETLOGON“), andere Einstellungen (Drucker, Umgebung …),
 Zielgruppen außer Gruppe/Benutzer, Loopback, Sites. Rechnerseite und
 Registrierungsrichtlinien seit 10.12.2026, siehe nächsten Abschnitt.
 
@@ -1454,6 +1454,26 @@ zeigt die Meldung und wartet auf die Taste; `REG QUERY` gesperrt;
 NT5DS dc1.atdos.test; in der GUI meldet Strg+Umschalt+Esc die Sperre,
 Strg+Alt+Entf zeigt „Task-Manager“ grau. Reine Programmlogik – kein
 86Box.
+
+### Kein NETLOGON (Entscheidung des Nutzers, 10.12.2026)
+
+Die Freigabe NETLOGON hatte zwei Aufgaben, beide sind abgedeckt oder
+passen nicht zu AT-DOS:
+
+- Systemrichtlinien `NTCONFIG.POL` (NT 4/Windows 95): seit Windows 2000
+  durch `Registry.pol` aus SYSVOL ersetzt – das liest GPUPDATE.
+- Anmeldeskripte (`scriptPath` am Konto, Skripte aus der GPO): ihre
+  üblichen Aufgaben übernehmen schon `Drives.xml` und das Heimlaufwerk
+  (Laufwerke), `Registry.pol` (Einstellungen) und die W32Time-
+  Richtlinie (Uhrzeit). Die Skripte einer echten Domäne sind für Windows
+  geschrieben (`.bat` mit cmd-Eigenheiten, `.vbs`, `.ps1`, KiXtart,
+  `msiexec`, `reg add`) und gäben auf AT-DOS bei jeder Anmeldung Fehler;
+  `.BAT` gehört hier zudem der DOS-Box.
+
+Daher werden Anmeldeskripte nicht ausgeführt. Falls doch einmal Bedarf
+entsteht (alte NT4-/Samba-NT4-Domänen), wäre der kleine Weg: LOGON
+`/SCRIPT` führt nur ein eigenes `\\Domäne\NETLOGON\ATDOS\<scriptPath>.CMD`
+aus, nichts für Windows; DisableCMD=1 sperrt es wie unter Windows.
 
 ## NET wie unter Windows (6.4, 22.11.2026, Wunsch des Nutzers)
 
