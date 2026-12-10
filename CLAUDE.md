@@ -132,6 +132,9 @@ user2.c). Reiner 286-Code.
 (23) Tunneling langer Namen (main c49acd6, kernel/fat.c `tun_note`/
 `tun_take`): Speichern über Zwischendatei behält den langen Namen (VFAT
 und EA). Reiner 286-Code, braucht nur `get_ticks`.
+(24) Dialoge ohne WS_POPUP und GetParent wie Windows (main, gui/dlg.c
+`dlg_from`, gui/user.c `GetParent`): Text der MS-Setup-Meldungen lag
+über dem OK-Knopf. Reiner 286-Code.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
