@@ -1553,8 +1553,9 @@ Rahmen). Deshalb:
 - `C:\Eigene Dateien`: Startordner der Datei-Dialoge.
 - Lange Namen: eigene GUI-Programme bekommen den LFN-Merker; Win16-
   Programme sehen wie alle Programme ohne Merker die 8.3-Namen
-  (`DESKTOP`, `EIGENE~1`). Offen: langer Name beim Speichern über eine
-  Zwischendatei (löschen + umbenennen) erhalten.
+  (`DESKTOP`, `EIGENE~1`). Langer Name beim Speichern über eine
+  Zwischendatei bleibt seit 10.12.2026 erhalten (Tunneling im Kernel,
+  [DATEISYSTEME.md](DATEISYSTEME.md)).
 - Orte über Variablen, siehe [SYSTEM-DATEN.md](SYSTEM-DATEN.md).
 
 ![Desktop mit Dateien](gui/entwurf-desktop.png)

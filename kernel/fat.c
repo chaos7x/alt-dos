@@ -924,6 +924,72 @@ static void drop_lfn(int d, clus_t dc, unsigned idx)
     }
 }
 
+/* Tunneling wie Windows 95/NT: Programme ohne lange Namen (Win16, DOS)
+   speichern ueber eine Zwischendatei - Original loeschen bzw. wegbenennen,
+   Zwischendatei auf den Kurznamen umbenennen. Der lange Name ging dabei
+   verloren. Wer einen Eintrag mit langem Namen loescht oder wegbenennt,
+   hinterlaesst ihn hier; bekommt im selben Verzeichnis binnen 15 s ein
+   neuer Eintrag genau diesen Kurznamen (ohne eigenen langen Namen), erbt
+   er den langen Namen. Gemeinsamer Zwischenspeicher, kein Kontext. */
+#define TUN_TICKS 1500UL                /* 15 s bei 100 Hz               */
+static char tun_name[IFS_NAMELEN];
+static unsigned char tun_n83[11], tun_ok;
+static signed char tun_d = -1;
+static clus_t tun_dc;
+static unsigned long tun_t;
+static void tun_note(int d, clus_t dc, unsigned idx)
+{
+    unsigned char __far *x = 0;
+    const char *nm = lfn;
+    unsigned i = idx > 20 ? idx - 20 : 0, k;
+    if (dc == NO_DC)
+        return;
+    if (!vol[d].vfat) {                 /* EA-Laufwerk: Satz in EA DATA. SF */
+        ea_load(d, dc);
+        if ((x = dir_entry(d, dc, idx)) == 0 || !ea_find(x, ea_tmp))
+            return;
+        x = dir_entry(d, dc, idx);      /* ea_load las ggf. anderes       */
+        nm = ea_tmp;
+    } else {
+        if (!idx)
+            return;
+        lfn_have = 0;
+        for (; i <= idx && (x = dir_entry(d, dc, i)) != 0; i++)
+            if (!lfn_feed(x) && i < idx)
+                lfn_have = 0;
+        if (!x || !lfn_valid(x))
+            return;
+    }
+    if (!x)
+        return;
+    for (k = 0; k < 11; k++)
+        tun_n83[k] = x[k];
+    for (k = 0; nm[k] && k < IFS_NAMELEN - 1; k++)
+        tun_name[k] = nm[k];
+    tun_name[k] = 0;
+    tun_d = (signed char)d;
+    tun_dc = dc;
+    tun_t = get_ticks();
+    tun_ok = 1;
+}
+/* neuer Eintrag n83 in dc ohne langen Namen: geerbten Namen nach ln */
+static int tun_take(int d, clus_t dc, const char *n83, char *ln)
+{
+    unsigned k;
+    if (!tun_ok || ln[0] || tun_d != d || tun_dc != dc)
+        return 0;
+    for (k = 0; k < 11; k++)
+        if ((unsigned char)n83[k] != tun_n83[k])
+            return 0;
+    tun_ok = 0;
+    if (get_ticks() - tun_t > TUN_TICKS)
+        return 0;
+    for (k = 0; tun_name[k]; k++)
+        ln[k] = tun_name[k];
+    ln[k] = 0;
+    return 1;
+}
+
 /* Pfadteil suchen: 8.3-Name oder langer Name; n11 = 0, wenn der Teil
    kein 8.3-Name ist */
 static int lookup_name(int d, clus_t dc, const char *s, unsigned len,
@@ -1572,6 +1638,7 @@ static int new_entry_n(int d, clus_t dc, const char *n83, unsigned char attr,
                        clus_t first, unsigned *idx)
 {
     int rc;
+    tun_take(d, dc, n83, ln_buf);       /* Tunneling (s. tun_note)        */
     if (ln_buf[0] && vol[d].vfat)
         return new_entry_lfn(d, dc, ln_buf, n83, attr, first, idx);
     rc = new_entry(d, dc, n83, attr, first, idx);
@@ -2188,6 +2255,7 @@ static int __far fat_remove(int d, const char *path)
         return IFS_ERR;
     if (f.attr & (ATTR_RO | ATTR_SYSTEM | ATTR_HIDDEN))
         return IFS_DENIED;
+    tun_note(d, f.dc, f.idx);           /* langen Namen merken          */
     drop_lfn(d, f.dc, f.idx);           /* lange Namen mit entfernen    */
     e = dir_entry(d, f.dc, f.idx);
     if (!e)
@@ -2304,7 +2372,9 @@ static int __far fat_move(int d, const char *from, const char *to)
         return IFS_EXIST;               /* (nur Schreibung aendern geht) */
     if (walk(d, from, &f))              /* lookup hat DMABUF benutzt    */
         return IFS_ERR;
+    tun_note(d, f.dc, f.idx);           /* langen Namen merken          */
     drop_lfn(d, f.dc, f.idx);           /* alter langer Name passt nicht mehr */
+    tun_take(d, par.first, n, ln_buf);  /* Ziel erbt ihn ggf. (Tunneling) */
     if (par.first == f.dc && !ln_buf[0]) {  /* gleiches Verzeichnis, 8.3 */
         e = dir_entry(d, f.dc, f.idx);
         if (!e)

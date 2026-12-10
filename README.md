@@ -447,6 +447,8 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   als Rückverweis) den langen Namen; im Verzeichniseintrag steht nichts,
   MS-DOS sieht nur Kurznamen und eine versteckte Datei. XCOPY und MOVE
   kopieren lange Namen mit; Befehlszeilen bis 127 Zeichen; `DIR /B`, `/W`
+- Lange Namen beim Speichern über eine Zwischendatei (Win16-Office, DOS-
+  Programme) bleiben erhalten – Tunneling wie Windows 95/NT (VFAT und EA)
 - `AIC7XXX.SYS`: Adaptec AHA-2940 / 2940 Ultra (UW) / 2944UW (PCI,
   AIC-7870/7880) – Platten, Wechselplatten, CD, mit PCI-Interrupt
   (`/NOIRQ` = Abfragebetrieb); Wide-Karten (2940W/UW, 2944UW) mit

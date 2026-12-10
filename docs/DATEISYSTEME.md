@@ -582,6 +582,18 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   Löschen/Umbenennen mit entfernen, CP437/850 <-> UCS-2. Die EA-Datei mit
   Rückverweis gilt damit praktisch für FAT12/16 und Disketten.
 
+- Tunneling wie Windows 95/NT (10.12.2026, 6.6): Programme ohne lange
+  Namen (Win16-Office, DOS) speichern über eine Zwischendatei – Original
+  löschen oder wegbenennen, Zwischendatei auf den Kurznamen umbenennen –,
+  der lange Name ging dabei verloren. fat.c merkt beim Löschen und
+  Wegbenennen den langen Namen (VFAT-Einträge oder EA-Satz) in einem
+  gemeinsamen Platz (`tun_note`: Laufwerk, Verzeichnis, 8.3-Name);
+  bekommt binnen 15 s im selben Verzeichnis ein neuer oder umbenannter
+  Eintrag ohne eigenen langen Namen genau diesen Kurznamen, erbt er ihn
+  (`tun_take` in `new_entry_n` und `fat_move`), der Platz wird dabei
+  verbraucht. In QEMU geprüft (EA und VFAT): REN weg + neue Datei auf den
+  Kurznamen, DEL + COPY auf den Kurznamen behalten den langen Namen, ein
+  anderer Kurzname erbt nichts; fsck.fat sauber.
 - Dateien gleichzeitig: Leser und Schreiber schließen sich aus (FAPI_OPEN
   prüft `open_for_write`, CREATE/Anhängen `in_use`), daher können die
   Größen in den Handles nie auseinanderlaufen (geprüft: `echo >>` auf eine
