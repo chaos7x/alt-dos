@@ -286,7 +286,10 @@ unter neben die Datei.
   ^ ( ), Eingabe/=, Esc = C, Entf = CE, Rücktaste, Komma oder Punkt,
   % , @ Wurzel, R 1/x, F9 Vorzeichen, Strg+L/R/M/P Speicher.
 - SYSINFO: DosGetVersion, DosSysInfo, DosMemInfo, DosProc (Programme,
-  Laufzeit aus `now`), DosFreeSpaceKB.
+  Laufzeit aus `now`), DosFreeSpaceKB. Seit 10.12.2026 (vom Nutzer
+  gemeldet): Farbtiefe aus GetDeviceCaps(BITSPIXEL) wie CONTROL statt
+  fest „16 Farben“, und neben „frei“ „verfügbar“ (frei + Cache, den er
+  abgibt, wie MEM) – „frei 0 KB“ bei 8 MB sah nach vollem Speicher aus.
 
 Geprüft in QEMU: Uhr läuft sekundengenau weiter, Rechner 12+30=42, −7=35,
 /3=11,666666666666, Systeminfo mit allen Zeilen.
