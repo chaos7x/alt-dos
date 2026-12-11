@@ -7,9 +7,10 @@
  * Wie gpupdate/gpresult unter Windows fuer zwei Teile: die
  * Registrierungsrichtlinien (Registry.pol, administrative Vorlagen) beider
  * Seiten und die Laufwerkszuordnungen der Gruppenrichtlinien-
- * Einstellungen (Group Policy Preferences, Drives.xml). Eigener Code nach
- * [MS-GPOL] (GPO-Suche), [MS-GPREG] (Registry.pol) und [MS-GPPREF]
- * (Drives.xml), nur gelesen.
+ * Einstellungen (Group Policy Preferences, Drives.xml) und die
+ * Druckerverbindungen (Printers.xml). Eigener Code nach [MS-GPOL]
+ * (GPO-Suche), [MS-GPREG] (Registry.pol) und [MS-GPPREF] (Drives.xml,
+ * Printers.xml), nur gelesen.
  *
  *   0. Rechnerseite (nach DOMJOIN, DN aus DOMAIN.KEY): Schritte 1-3 fuer
  *      das Rechnerkonto (objectSid, tokenGroups), GPO-Flag 2 schaltet den
@@ -41,11 +42,17 @@
  *      NET USE X: /DELETE. Variablen %LogonUser%, %LogonDomain%, ... und
  *      Umgebungsvariablen im Pfad. Wie beim Heimlaufwerk wird nur die
  *      Freigabe verbunden, ein tieferer Pfad nicht.
+ *   5. Printers.xml: je <SharedPrinter> Aktion C/R/U/D, Pfad, Anschluss
+ *      (port="LPT2:"; fehlt er: LPT, die schon mit dem Pfad verbunden
+ *      ist, sonst die erste freie), "Als Standard" und "alle loeschen"
+ *      -> NET USE LPTn ... /NOSAVE; Standard: HKCU\Software\Microsoft\
+ *      Windows NT\CurrentVersion\Windows Device bekommt den Anschluss
+ *      (Druckertyp bleibt). TCP/IP- und lokale Drucker werden uebergangen.
  *
  * /R zeigt nur, was gelten wuerde (wie GPRESULT /R), /V zeigt jeden
  * Schritt, /Q schweigt (LOGON).
  * ERRORLEVEL: 0 ok, 1 Fehler (Netz, LDAP, SYSVOL), 2 Aufruf, 3 ein
- * Laufwerk liess sich nicht verbinden.
+ * Laufwerk oder Drucker liess sich nicht verbinden.
  */
 #include "fapi.h"
 #include "util.h"
@@ -60,6 +67,7 @@
 static char args[FAPI_ARGLEN], w[300], user[64], udn[256], tmp[FAPI_PATHLEN];
 static char cl[FAPI_ARGLEN], share[80], ev[160];
 static unsigned report, verbose, quiet, nfail;
+static unsigned npol;                   /* geschriebene Registry-Werte    */
 static unsigned target = 3;             /* 1 Rechner, 2 Benutzer          */
 static unsigned mach, g0, mdone;        /* Durchgang Rechner; erster GPO
                                            des Durchgangs; Rechnerseite
@@ -545,6 +553,7 @@ static void gp_file(char *d, unsigned i, const char *ext)
 }
 #define xml_name(d, i)  gp_file(d, i, ".XML")
 #define pol_name(d, i)  gp_file(d, i, ".POL")
+#define prn_name(d, i)  gp_file(d, i, ".PRN")
 
 static void prog(char *d, const char *name)
 {
@@ -606,7 +615,9 @@ static void fetch(void)
     for (i = 0; i < ngp; i++) {
         xml_name(w, i);
         DosDelete(w);
-        pol_name(w, i);
+        prn_name(w, i);
+        DosDelete(w);
+        pol_name(w, i);                 /* w bleibt der Name fuer .pol     */
         DosDelete(w);
         if (gp[i].state != GS_APPLY)
             continue;
@@ -627,6 +638,10 @@ static void fetch(void)
             DosWrite(h, "get \\", 5);
             DosWrite(h, r, slen(r));
             wline(h, "\\User\\Preferences\\Drives\\Drives.xml ", w, 0);
+            prn_name(w, i);
+            DosWrite(h, "get \\", 5);
+            DosWrite(h, r, slen(r));
+            wline(h, "\\User\\Preferences\\Printers\\Printers.xml ", w, 0);
         }
         any = 1;
     }
@@ -882,14 +897,12 @@ static void expand(const char *s, char *d, unsigned max)
 
 static struct fapi_ufsreg rg;
 
-static void net_use(char letter, const char *unc)
+/* dev = "X:" oder "LPTn" */
+static void net_use(const char *dev, const char *unc)
 {
     unsigned rc;
     prog(cl, "NET.EXE USE ");
-    w[0] = letter;
-    w[1] = ':';
-    w[2] = 0;
-    scat(cl, w, sizeof(cl));
+    scat(cl, dev, sizeof(cl));
     if (unc) {
         scat(cl, " ", sizeof(cl));
         scat(cl, unc, sizeof(cl));
@@ -904,8 +917,8 @@ static void net_use(char letter, const char *unc)
         rc = run(0, verbose ? 0 : "NUL");
     }
     if (rc && unc) {
-        out("Laufwerk ");
-        out(w);
+        out(dev[0] == 'L' ? "Drucker " : "Laufwerk ");
+        out(dev);
         out(" nicht verbunden (");
         out(unc);
         out(").\r\n");
@@ -982,41 +995,190 @@ static void drive_done(const char *gname)
     switch (act) {
     case 'C':                           /* erstellen: nur, wenn frei       */
         if (!mapped)
-            net_use(L, unc);
+            net_use(sh2, unc);
         break;
     case 'D':
         if (mapped)
-            net_use(L, 0);
+            net_use(sh2, 0);
         break;
     default:                            /* R/U: auf den neuen Pfad         */
         if (same_unc)
             break;
         if (mapped)
-            net_use(L, 0);
-        net_use(L, unc);
+            net_use(sh2, 0);
+        net_use(sh2, unc);
         break;
     }
 }
 
-static void apply_xml(unsigned gi)
+/* ein <SharedPrinter> fertig: anwenden. LPT1-3 sind die Plaetze; ohne
+   Anschluss die LPT, die den Pfad schon hat, sonst die erste freie */
+static char p_port[8], p_def[4], p_all[4];
+static unsigned p_kind;                 /* 1 freigegeben, 2 TCP/IP, 3 lokal */
+#define PDEV "HKCU\\Software\\Microsoft\\Windows NT\\CurrentVersion\\Windows"
+
+static int lpt_unc(unsigned n, const char *unc)     /* 1 = verbunden    */
+{
+    if (fapi_call(FAPI_UFS, UFS_INFO, UFS_LPT + n, (unsigned)&rg))
+        return 0;
+    return !unc || same(rg.name, unc);
+}
+
+static void set_default(const char *dev)
+{
+    static char dv[120];
+    unsigned i, k;
+    if (rc_get_str(PDEV, "Device", dv, sizeof(dv)) || !dv[0])
+        scopy(dv, "AT-DOS Laserdrucker,ATPCL,LPT1:", sizeof(dv));
+    for (i = k = 0; dv[i] && k < 2; i++)    /* Name,Treiber, | Anschluss  */
+        if (dv[i] == ',')
+            k++;
+    if (k < 2) {
+        dv[i] = ',';
+        dv[++i] = 0;
+        if (k < 1) {
+            scat(dv, "ATPCL,", sizeof(dv));
+            i = slen(dv);
+        }
+    }
+    dv[i] = 0;
+    scat(dv, dev, sizeof(dv));
+    scat(dv, ":", sizeof(dv));
+    if (rc_set_str(PDEV, "Device", dv)) {
+        out("Standarddrucker nicht gesetzt (Registrierung).\r\n");
+        nfail++;
+    } else
+        npol++;
+}
+
+static void printer_done(const char *gname)
+{
+    static char unc[128], dev[8];
+    unsigned i, n = 0xFFFF;
+    char act = (char)up(d_act[0]);
+    if (!act)
+        act = 'U';
+    expand(d_path, unc, sizeof(unc));
+    if (p_port[0] && ncase(p_port, "LPT", 3) && p_port[3] >= '1' && p_port[3] <= '3')
+        n = (unsigned)(p_port[3] - '1');
+    if (verbose || report) {
+        out("  ");
+        if (p_kind != 1)
+            out(p_kind == 2 ? "TCP/IP-Drucker " : "lokaler Drucker ");
+        out(d_label[0] ? d_label : unc);
+        if (p_kind != 1)
+            out(" - \x81" "bergangen (nur freigegebene Drucker)");
+        else {
+            out(act == 'C' ? " erstellen" : act == 'R' ? " ersetzen" :
+                act == 'D' ? " l\x94schen" : " aktualisieren");
+            if (p_all[0] == '1' && act == 'D')
+                out(" (alle Druckerverbindungen)");
+            if (p_port[0]) {
+                out(" auf ");
+                out(p_port);
+            }
+            if (p_def[0] == '1' && act != 'D')
+                out(", Standard");
+            if (d_off)
+                out(" - Element abgeschaltet");
+            else if (!d_filt) {
+                out(" - Zielgruppe trifft nicht zu");
+                if (fmsg[0]) {
+                    out(" (");
+                    out(fmsg);
+                    out(")");
+                }
+            }
+        }
+        out("\r\n");
+    }
+    if (p_kind != 1 || d_off || !d_filt || report)
+        return;
+    if (act == 'D') {
+        for (i = 0; i < 3; i++)
+            if (p_all[0] == '1' ? lpt_unc(i, 0) :
+                n != 0xFFFF ? i == n && lpt_unc(i, 0) : lpt_unc(i, unc)) {
+                scopy(dev, "LPT1", sizeof(dev));
+                dev[3] = (char)('1' + i);
+                net_use(dev, 0);
+            }
+        return;
+    }
+    if (unc[0] != '\\' || unc[1] != '\\') {
+        out("Drucker: Pfad ist keine Freigabe (");
+        out(gname);
+        out(").\r\n");
+        nfail++;
+        return;
+    }
+    if (n == 0xFFFF) {                  /* kein Anschluss: schon verbunden? */
+        for (i = 0; i < 3 && !lpt_unc(i, unc); i++)
+            ;
+        if (i == 3)
+            for (i = 0; i < 3 && lpt_unc(i, 0); i++)
+                ;
+        if (i == 3) {
+            out("Drucker ");
+            out(unc);
+            out(": LPT1-LPT3 sind belegt.\r\n");
+            nfail++;
+            return;
+        }
+        n = i;
+    }
+    scopy(dev, "LPT1", sizeof(dev));
+    dev[3] = (char)('1' + n);
+    if (act == 'C') {                   /* erstellen: nur, wenn frei       */
+        if (!lpt_unc(n, 0))
+            net_use(dev, unc);
+    } else {                            /* R/U: auf den neuen Pfad; eine
+                                           Verbindung je Drucker wie bei
+                                           Windows - andere LPT mit dem
+                                           Pfad trennen                  */
+        for (i = 0; i < 3; i++)
+            if (i != n && lpt_unc(i, unc)) {
+                static char d2[8];
+                scopy(d2, "LPT1", sizeof(d2));
+                d2[3] = (char)('1' + i);
+                net_use(d2, 0);
+            }
+        if (!lpt_unc(n, unc)) {
+            if (lpt_unc(n, 0))
+                net_use(dev, 0);
+            net_use(dev, unc);
+        }
+    }
+    if (p_def[0] == '1' && lpt_unc(n, unc))
+        set_default(dev);
+}
+
+/* Drives.xml (prn = 0) bzw. Printers.xml (prn = 1) einer GPO anwenden */
+static void apply_xml(unsigned gi, unsigned prn)
 {
     static char f[FAPI_PATHLEN], b[8];
-    unsigned in_drive = 0, in_filt = 0;
-    xml_name(f, gi);
+    unsigned in_drive = 0, in_filt = 0, k;
+    if (prn)
+        prn_name(f, gi);
+    else
+        xml_name(f, gi);
     xh = DosOpen(f);
     if (FAPI_FAILED(xh)) {
-        if (verbose) {
-            out("  keine Laufwerkszuordnungen\r\n");
-        }
+        if (verbose)
+            out(prn ? "  keine Druckerverbindungen\r\n"
+                    : "  keine Laufwerkszuordnungen\r\n");
         return;
     }
     xn = xp = xeof = 0;
     while (!next_tag()) {
-        if (is_tag("Drive")) {
+        k = prn ? (is_tag("SharedPrinter") ? 1 : is_tag("PortPrinter") ? 2 :
+                   is_tag("LocalPrinter") ? 3 : 0) : is_tag("Drive");
+        if (k) {
             in_drive = 1;
+            p_kind = k;
             attr("disabled", b, sizeof(b));
             d_off = b[0] == '1';
             d_act[0] = d_letter[0] = d_path[0] = d_label[0] = 0;
+            p_port[0] = p_def[0] = p_all[0] = 0;
             d_filt = 1;
             fmsg[0] = 0;
             if (closing()) {
@@ -1027,7 +1189,15 @@ static void apply_xml(unsigned gi)
             attr("letter", d_letter, sizeof(d_letter));
             attr("path", d_path, sizeof(d_path));
             attr("label", d_label, sizeof(d_label));
-            if (!d_letter[0]) {         /* aeltere Form: name="X:"        */
+            if (prn) {
+                attr("port", p_port, sizeof(p_port));
+                attr("default", p_def, sizeof(p_def));
+                attr("deleteAll", p_all, sizeof(p_all));
+                if (!d_path[0])         /* TCP/IP: ipAddress, lokal: name */
+                    attr(p_kind == 2 ? "ipAddress" : "name", d_path, sizeof(d_path));
+                if (!d_label[0] && p_kind == 1)
+                    attr("comment", d_label, sizeof(d_label));
+            } else if (!d_letter[0]) {         /* aeltere Form: name="X:"        */
                 if (attr("name", ev, sizeof(ev)) && ev[1] == ':') {
                     d_letter[0] = ev[0];
                     d_letter[1] = 0;
@@ -1082,9 +1252,16 @@ static void apply_xml(unsigned gi)
             scopy(fmsg, "unbekannt: ", sizeof(fmsg));
             vcopy(fmsg + 11, sizeof(fmsg) - 11, (u8 *)tag, k);
             f_push(0);
-        } else if (in_drive && ncase(tag, "/Drive", 6) && (tag[6] == 0 || tag[6] == ' ')) {
+        } else if (in_drive && tag[0] == '/' &&
+                   (prn ? ncase(tag + 1, p_kind == 1 ? "SharedPrinter" :
+                                p_kind == 2 ? "PortPrinter" : "LocalPrinter",
+                                p_kind == 1 ? 13 : p_kind == 2 ? 11 : 12)
+                        : ncase(tag + 1, "Drive", 5) && (tag[6] == 0 || tag[6] == ' '))) {
             in_drive = 0;
-            drive_done(gp[gi].name);
+            if (prn)
+                printer_done(gp[gi].name);
+            else
+                drive_done(gp[gi].name);
         }
     }
     DosClose(xh);
@@ -1104,7 +1281,6 @@ static void apply_xml(unsigned gi)
 #define pnam    ((char *)sb + 1320)     /* Name beim Loeschen             */
 #define PDATN   LBUF                    /* Daten in tb                    */
 static HKEY_T proot, ph;                /* HKLM/HKCU; offen zu okey       */
-static unsigned npol;                   /* geschriebene Werte             */
 
 static int pbyte(void)
 {
@@ -1572,12 +1748,27 @@ void main(void)
                     out(gp[i].name);
                     out(":\r\n");
                 }
-                apply_xml(i);
+                apply_xml(i, 0);
             }
+        if (verbose || report)
+            out("Druckerverbindungen:\r\n");
+        for (i = 0; i < ngp; i++)
+            if (gp[i].state == GS_APPLY && !gp[i].mach) {
+                if (verbose) {
+                    out(" ");
+                    out(gp[i].name);
+                    out(":\r\n");
+                }
+                apply_xml(i, 1);
+            }
+        if (npol && !report)
+            rc_flush();
     }
     if (report) {
         for (i = 0; i < ngp; i++) {
             xml_name(w, i);
+            DosDelete(w);
+            prn_name(w, i);
             DosDelete(w);
         }
         DosExit(0);
@@ -1587,7 +1778,7 @@ void main(void)
         run(0, 0);
     }
     if (nfail) {
-        say("Gruppenrichtlinien angewendet, nicht alle Laufwerke verbunden.\r\n");
+        say("Gruppenrichtlinien angewendet, nicht alle Laufwerke/Drucker verbunden.\r\n");
         DosExit(3);
     }
     say("Gruppenrichtlinien angewendet.\r\n");

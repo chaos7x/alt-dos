@@ -1455,6 +1455,44 @@ NT5DS dc1.atdos.test; in der GUI meldet Strg+Umschalt+Esc die Sperre,
 Strg+Alt+Entf zeigt „Task-Manager“ grau. Reine Programmlogik – kein
 86Box.
 
+### Druckerverbindungen aus `Printers.xml` (11.12.2026, Wunsch des Nutzers)
+
+Gruppenrichtlinien-Einstellungen „Drucker“ (`User\Preferences\Printers\
+Printers.xml` je GPO, im selben SMBCLI-Lauf nach `%TEMP%\GPn.PRN`),
+ausgewertet mit dem Parser von `Drives.xml` samt Zielgruppen:
+
+- `<SharedPrinter>`: Pfad `\\Server\Drucker` (Variablen wie bei den
+  Laufwerken), Anschluss `port="LPT1:"`–`LPT3:`. Fehlt er, nimmt
+  GPUPDATE die LPT, die schon mit dem Pfad verbunden ist, sonst die
+  erste freie (lokaler Drucker an LPT1: Anschluss in der GPO angeben).
+  Aktionen: Erstellen (nur, wenn die LPT frei ist), Ersetzen/
+  Aktualisieren (andere LPT mit demselben Pfad werden getrennt – eine
+  Verbindung je Drucker wie bei Windows), Löschen (LPT mit dem Pfad
+  bzw. dem Anschluss; `deleteAll="1"` trennt alle Netzdrucker). Alles
+  über `NET USE LPTn … /NOSAVE` bzw. `/DELETE`.
+- „Als Standard“ (`default="1"`): in
+  `HKCU\Software\Microsoft\Windows NT\CurrentVersion\Windows`
+  `Device` wird nur der Anschluss ersetzt, Name und Treiber (Laser,
+  Farbe, PostScript aus CONTROL) bleiben – `Printers.xml` nennt keinen
+  Treiber. Die GUI liest `Device` dort zuerst (`gui/ini.c`).
+- `<PortPrinter>` (TCP/IP) und `<LocalPrinter>` werden mit Meldung
+  übergangen (unter `/V`, `/R`); bereitgestellte Drucker der
+  Druckverwaltung (msPrint-ConnectionPolicy im AD) nicht gebaut.
+
+GPUPDATE: DGROUP F354h (mit 2 KB Stapel knapp unter 64 KB).
+
+Geprüft in QEMU gegen den Samba-Test-DC mit zwei Druckfreigaben
+(`drucker`, `farbe`, Ausgabe in Dateien) und `Printers.xml` in der GPO
+„Benutzer-Richtlinie“: Aktualisieren `drucker` auf LPT2 als Standard,
+Erstellen `\\%LogonServer%\farbe` ohne Anschluss (-> LPT1) mit
+Gruppenfilter, ein Eintrag nur für test2 (übergangen), ein TCP/IP-
+Drucker (übergangen). `NET USE` zeigt LPT1/LPT2, `Device` endet auf
+`LPT2:`, `COPY … LPT2`/`LPT1` kommt byte-gleich in der jeweiligen
+Freigabe an, ein zweites GPUPDATE ändert nichts. Danach (GPO im Lauf
+geändert) Ersetzen auf LPT3 und Löschen von `farbe`: LPT2 und LPT1
+getrennt, nur LPT3 bleibt, `Device` auf `LPT3:`. Registry.pol im selben
+Lauf weiter angewendet. Reine Programmlogik – kein 86Box.
+
 ### Kein NETLOGON (Entscheidung des Nutzers, 10.12.2026)
 
 Die Freigabe NETLOGON hatte zwei Aufgaben, beide sind abgedeckt oder
@@ -1464,8 +1502,8 @@ passen nicht zu AT-DOS:
   durch `Registry.pol` aus SYSVOL ersetzt – das liest GPUPDATE.
 - Anmeldeskripte (`scriptPath` am Konto, Skripte aus der GPO): ihre
   üblichen Aufgaben übernehmen schon `Drives.xml` und das Heimlaufwerk
-  (Laufwerke), `Registry.pol` (Einstellungen) und die W32Time-
-  Richtlinie (Uhrzeit). Die Skripte einer echten Domäne sind für Windows
+  (Laufwerke), `Printers.xml` (Drucker), `Registry.pol` (Einstellungen)
+  und die W32Time-Richtlinie (Uhrzeit). Die Skripte einer echten Domäne sind für Windows
   geschrieben (`.bat` mit cmd-Eigenheiten, `.vbs`, `.ps1`, KiXtart,
   `msiexec`, `reg add`) und gäben auf AT-DOS bei jeder Anmeldung Fehler;
   `.BAT` gehört hier zudem der DOS-Box.

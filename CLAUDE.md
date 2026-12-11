@@ -596,7 +596,8 @@ Was erledigt ist, steht mit Prüfung in den Dokumenten unter `docs/`
   86Box trennt (ab und zu master prüfen), VirtIO-Rest (scsi, balloon,
   serial, rng, 1.0 ohne Legacy), E1000 außerhalb von QEMU –
   `docs/TREIBER.md`.
-- **Domäne**: Laufwerke aus Gruppenrichtlinien erledigt (GPUPDATE,
+- **Domäne**: Laufwerke und (seit 11.12.2026) Drucker (`Printers.xml`)
+  aus Gruppenrichtlinien erledigt (GPUPDATE,
   09.12.2026, `docs/NETZWERK.md` „Gruppenrichtlinien“);
   Registrierungsrichtlinien (Registry.pol beider Seiten ->
   `Software\Policies`, FIREWALL als erster Abnehmer) erledigt

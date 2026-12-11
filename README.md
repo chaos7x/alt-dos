@@ -853,7 +853,9 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   beide werden geleert und neu geschrieben; Rechnerseite über das Konto
   aus `DOMAIN.KEY`) und Laufwerkszuordnungen aus den
   Gruppenrichtlinien der Domäne (Gruppenrichtlinien-Einstellungen,
-  `Drives.xml`) – GPOs der Domäne und der OUs über dem Konto per LDAP
+  `Drives.xml`) und Druckerverbindungen (`Printers.xml`: freigegebene
+  Drucker per `NET USE LPTn`, Anschluss aus der GPO oder die erste
+  freie LPT, „Als Standard“ setzt den Anschluss des Standarddruckers) – GPOs der Domäne und der OUs über dem Konto per LDAP
   (`gPLink`, Vererbung blockiert, erzwungen, Benutzerteil aus,
   Sicherheitsfilter über die DACL), `Drives.xml` per `SMBCLI -k` aus
   SYSVOL, Aktionen Erstellen/Ersetzen/Aktualisieren/Löschen mit
