@@ -268,6 +268,15 @@ alle (nur 16-Bit-Befehle, 286-tauglich), `DH_SETIRQ` mit `IRQ_SHARE`
 Auf ISA-Rechnern selten nötig (Flanken-IRQs teilen sich nicht) – nur
 mitnehmen, wenn ein Treiber es braucht. NKSEG 40 und WIN_MMIO 32
 gehören zu 6.x (Paging, VirtIO), nicht mitnehmen.
+(54) NE-Lader Segment für Segment (main de78b0b): je Segment lesen,
+gleich relozieren, sofort weiterreichen statt alle Segmente zugleich im
+Speicher zu halten; Selektoren der DLL-Segmente vorab (`sh_alloc` vor
+der Schleife, Relokationen zeigen nach vorn), EXE-Selektor = Segment + 1.
+Auf `main` zieht das Segment in den auslagerbaren Programmbereich
+(Paging, gibt es auf dem 286 nicht); auf `5.x` hilft dieselbe Reihenfolge
+der Segment-Auslagerung (`docs/SWAP-5X.md`), große NE-Programme bei
+wenig Speicher zu laden. Die Box-Änderungen desselben Tages (DPMI-Zusage
+mit Auslagerungsdatei, LDT freiräumen) gehören zu 6.x.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
