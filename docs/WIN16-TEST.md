@@ -1,0 +1,268 @@
+# Testreihe für die Win16-API (Konzept, 11.12.2026)
+
+Frage des Nutzers (11.12.2026): „Gibt es eigentlich ein Test-Tool, ob wir
+die Win16-API überhaupt fehlerfrei eingebaut haben?“ – Antwort: Nein.
+Microsoft hat für Windows 3.x nie eine Konformitätsreihe herausgegeben,
+die Tests von Wine (`winetest`, ab 2002) prüfen fast nur Win32, und das
+frühe Wine (1993–2002) hatte unter `libtest` nur Vorführprogramme ohne
+Sollwerte. Brauchbar vom frühen Wine sind die Exportlisten
+(`.spec`-Dateien). Die Sollwerte müssen von echtem Windows 3.1 kommen.
+
+Dieses Dokument plant die Testreihe (freigegeben 11.12.2026).
+
+## Was es schon gibt
+
+- `\DEMO\W16TEST.EXE` (`gui/demo/w16test.c`, ~1.300 Zeilen): Funktions-
+  prüfung der Ergänzungen seit „Win16 nach Wine“ (Selektoren, große
+  Blöcke, Profile, Metadateien, Pfade, DDEML, TOOLHELP, WINSOCK, Drucken,
+  DIB, Scrollen …), schreibt `W16TEST.TXT` mit „OK“/„FEHLER“, zuletzt
+  148 OK. Grenzen:
+  - Die Sollwerte hat AT-DOS selbst festgelegt, nicht Windows. Beispiel:
+    „fremder Speicher abgelehnt“ (`SetSelectorBase(s, 10000h)` muss 0
+    liefern) – Windows 3.1 setzt die Basis ohne Prüfung. Das ist eine
+    gewollte Abweichung, aber der Test sagt nicht, dass es eine ist.
+  - Es bindet Funktionen von Windows 95 (FindFirstFile, RegCreateKey,
+    DrawEdge, MapSL …) fest ein – unter echtem Windows 3.1 lädt es gar
+    nicht. Ein Gegenlauf ist so unmöglich.
+- `SET GUITRACE=2`: Spur jedes Imports mit Rückgabe im GUI.LOG
+  (`docs/GUI-WIN16.md`), F10 Fensterliste, F11 Vollspur.
+- `gui/ordinals.txt` + `tools/mkexp.py`: Exporttabellen; `tools/w16imp.py`
+  liest Importe aus OMF-Objekten.
+- Abgleich mit den Specs von Wine (Stand 28.02.2002) am 07.12.2026
+  („Win16 nach Wine“): damals 965 von 1213 Ordinalzahlen umgesetzt.
+
+## Abdeckung heute (gemessen 11.12.2026, main e6c6e92)
+
+`mkexp.py` gegen die 16-Bit-Specs von wine-20020228 (X11-Lizenz, nur als
+Liste gelesen). „Wine“ = alle Ordinalzahlen, „Stummel“ = in Wine selbst
+nur `stub`, „fehlt“ = Wine hat eine echte Funktion, AT-DOS keine.
+
+| Modul | Wine | davon Stummel | AT-DOS | fehlt |
+|---|---:|---:|---:|---:|
+| KERNEL | 430 | 84 | 242 | 105 |
+| USER | 539 | 80 | 428 | 32 |
+| GDI | 409 | 110 | 276 | 24 |
+| KEYBOARD | 16 | 0 | 16 | 0 |
+| COMMDLG | 20 | 0 | 19 | 1 |
+| SHELL | 27 | 2 | 22 | 3 |
+| OLECLI | 177 | 165 | 47 | 0 |
+| OLESVR | 22 | 16 | 11 | 0 |
+| MMSYSTEM | 165 | 2 | 160 | 3 |
+| LZEXPAND, VER, WIN87EM, SOUND, SYSTEM, DDEML, WINSOCK, DISPLAY, MOUSE, WING | 194 | 51 | 143 | 0 |
+| TOOLHELP | 37 | 5 | 29 | 3 |
+| **Summe** | **2036** | **515** | **1393** | **171** |
+
+Die 171 fehlenden sind fast alle **nicht Windows 3.1**: KERNEL 4xx–7xx
+(Win32-Thunks, `ThunkConnect16`, `CallProc32W`, VWin32-Ereignisse,
+SysLevel – Windows 95), USER/GDI 9xx bzw. 5xx (arabische/hebräische
+Fassung, BiDi), `PeekMessage32` u. ä., `SetLayout` (Windows 98). Echte
+3.1-Lücken: nur `ExtractIconEx`/`AboutDlgProc` (SHELL), `Local32*`
+(TOOLHELP, Windows 95) und die undokumentierten K208–K215/K229.
+**Ergebnis: Der Umfang ist da. Die offene Frage ist, ob die vorhandenen
+Funktionen sich wie Windows 3.1 verhalten** – das kann nur ein Vergleich
+mit echtem Windows zeigen.
+
+## Drei Werkzeuge
+
+### A. Abdeckung (`tools/w16cov.py`, klein)
+
+- Liest `gui/ordinals.txt` und die erzeugte `exp_all.h`, vergleicht mit
+  einer Liste der Windows-3.1-Exporte. Quelle der Liste: die Specs von
+  wine-20020228 (X11, GPL-verträglich), beim Bauen nicht nötig – die
+  Liste wird einmal als `tools/w16exports.txt` (Modul, Nummer, Name,
+  Kennzeichen 3.1/95/BiDi/Stummel) abgelegt. Namen und Nummern sind
+  Schnittstellenangaben, kein Code.
+- Zweite Betriebsart: **Importe echter Programme**. `w16cov.py --ne
+  DATEI…` liest die Import-Tabellen von NE-EXE/-DLL (Modulverweise +
+  Ordinal-/Namensimporte) und meldet, welche davon AT-DOS nicht exportiert
+  oder nur als Stummel hat. Für Office, die SDK-Beispiele, Spiele – die
+  Programme bleiben unter `/tmp/claude-0`, ins Repo kommt nur das Werkzeug.
+- Stummel kenntlich machen: Funktionen, die nur 0/TRUE zurückgeben,
+  bekommen in `ordinals.txt` eine Markierung (fünfte Spalte `S`), damit
+  die Abdeckung „vorhanden“ und „echt“ trennt. `mkexp.py` ignoriert sie.
+
+### B. Vergleichstests W16REF (Kern der Testreihe)
+
+Eigene Win16-Programme, die **Werte protokollieren statt sie zu bewerten**.
+Dieselbe EXE läuft unter echtem Windows 3.1 und unter AT-DOS, ein Skript
+vergleicht die Protokolle.
+
+**Bauweise**
+- Open Watcom, `w16crt.asm` und `w16imp.py` wie HALLOW/W16TEST, also ohne
+  Watcom-Bibliothek. Fest eingebunden werden **nur Exporte von Windows
+  3.1**; alles aus Windows 95 holt der Test über `GetProcAddress` und
+  protokolliert „fehlt“, wenn es nicht da ist. So lädt die EXE unter 3.0,
+  3.1, WfW 3.11, 95 und AT-DOS.
+- Mehrere kleine EXEs statt einer großen (ein Absturz kostet nur einen
+  Bereich, und unter 3.1 bleibt jede unter 64 KB Code): `R_KRNL` (Speicher,
+  Selektoren, Atome, Profile, Dateien, Ressourcen, Module), `R_USER`
+  (Fenster, Klassen, Nachrichten, Rechtecke, Zeitgeber, Zwischenablage,
+  Caret), `R_CTL` (Steuerelemente: EDIT, LISTBOX, COMBOBOX, BUTTON,
+  SCROLLBAR, STATIC, MDI), `R_DLG` (Dialoge, Dialogeinheiten,
+  IsDialogMessage, Tabulator/Fokus), `R_GDI` (Abbildungsmodi, Regionen,
+  Clipping, Zeichnen, Bitmaps/DIB, Paletten, Schrift­maße), `R_MISC`
+  (COMMDLG ohne Benutzer, SHELL, VER, LZEXPAND, MMSYSTEM ohne Ton).
+- Alle fünf rufen dieselbe Protokollschicht `gui/demo/w16log.c`.
+
+**Protokoll** (`R_xxx.LOG`, Text, eine Zeile je Fall)
+
+    USER.GetWindowRect.overlapped  10,10,210,160
+    USER.SetWindowText.len         5
+    USER.msgseq.CreateWindow       WM_GETMINMAXINFO WM_NCCREATE WM_NCCALCSIZE WM_CREATE
+    GDI.LPtoDP.MM_LOMETRIC         (100,100)->(38,-38)
+    KRNL.GlobalSize.65537          65568
+
+- Werte, die naturgemäß schwanken (Handles, Selektoren, Zeiten), nicht
+  roh schreiben, sondern als Eigenschaft: `ok`/`0`, gerade/ungerade,
+  „gleich wie Fall X“, Unterschied zweier Zeitpunkte gerundet.
+- Bildschirmabhängiges (Systemmetriken, Schriftmaße der Systemschrift)
+  in eine eigene Gruppe `env.*`; der Vergleich stellt sie nur gegenüber.
+- **Nachrichtenfolgen** (wie die msg-Tests des heutigen Wine, eigener
+  Code): eine Fensterprozedur und ein WH_CALLWNDPROC-Haken zeichnen jede
+  Nachricht mit wParam-Kurzform auf, z. B. bei CreateWindow, ShowWindow,
+  SetFocus, MoveWindow, DestroyWindow, Dialog anlegen, Menü öffnen, Edit
+  tippen (über `PostMessage(WM_CHAR)`). Hier liegen die Fehler, die Office
+  sichtbar macht und die einzeln schwer zu finden sind.
+- **GDI pixelgenau**: gezeichnet wird in eine Speicher-Bitmap (1 Bit und
+  4 Bit), `GetDIBits` holt die Bits, ins Protokoll kommt eine CRC-32 je
+  Fall, bei Abweichung zusätzlich `R_GDI_nn.BMP`. Text nur mit eigener
+  Bitmap-Schrift oder getrennt als Maße (GetTextExtent, GetTextMetrics),
+  weil die Schriften verschieden sind.
+- **Grenzwerte**: Nullzeiger/Handle 0, leere und gekippte Rechtecke,
+  Längen 0 und 65535, Koordinaten ±32767 – jeweils Rückgabewert und,
+  wo es eine gibt, `GetLastError`-Ersatz (unter 3.1 nur Rückgabewert und
+  ggf. Debug-Ausgabe).
+
+**Vergleich** (`tools/w16cmp.py SOLL.LOG IST.LOG`)
+- Zeilenweise nach Schlüssel, Ausgabe: gleich / abweichend / nur in einem.
+- `tests/win16/abweich.txt`: **gewollte Abweichungen** mit Begründung,
+  z. B. `KRNL.SetSelectorBase.fremd` (Schutz, Windows prüft nicht),
+  Werte, die aus der Speicherverwaltung kommen. Was dort steht, zählt
+  nicht als Fehler, wird aber ausgewiesen.
+- Rückgabe 0 nur, wenn keine ungeklärte Abweichung bleibt.
+
+**Sollwerte**
+- Quelle (Entscheidung des Nutzers, 11.12.2026: „Windows 3.1 sollte die
+  Werte liefern“): die vorhandene Kopie des Nutzers – Windows für
+  Workgroups 3.11 deutsch (CD-Abbild) auf MS-DOS 6.22 (Disketten-
+  abbilder), beides Uploads des Nutzers, nur unter `/tmp/claude-0`. USER
+  und GDI von WfW 3.11 sind die von Windows 3.1 (Version 3.10). WfW 3.11
+  läuft nur im erweiterten Modus, also 86Box-Maschine `n386` (386DX/40,
+  4 MB). Kopf jedes Soll-Protokolls nennt Fassung und Modus; sollte später
+  ein reines 3.1 dazukommen, dient es als Gegenprobe (wo beide abweichen,
+  wird der Wert in `abweich.txt` als „frei“ geführt).
+- Automatischer Lauf: `build/w16ref.img` (Diskette mit den R_*.EXE und
+  `RUNALL.EXE`, der die Tests nacheinander startet und am Ende
+  `ExitWindows` ruft), in WIN.INI `run=A:\RUNALL.EXE`; danach holt
+  `mcopy` die Protokolle aus dem Abbild.
+- Die Soll-Protokolle (`tests/win16/soll/*.LOG`) kommen ins Repo: sie sind
+  die Ausgabe unserer eigenen Programme, nur Zahlen und Nachrichtennamen,
+  kein Code oder Bild von Microsoft. Kopf jeder Datei: Windows-Version,
+  Modus, Maschine, Datum.
+- AT-DOS-Seite: `GUI \DEMO\RUNALL` in QEMU und 86Box (dieselben Maschinen).
+  Weil QEMU in der CI schon installiert ist, kann die CI den AT-DOS-Lauf
+  später headless mitmachen und gegen die Sollwerte prüfen (Regressions-
+  schutz; Stufe 5).
+
+### C. Prüfsteine (ohne eigene Sollwerte)
+
+- Programme: Notepad, Write, Paintbrush, Kartei, PROGMAN, Datei-Manager,
+  Office 4.x (Word 6, Excel 5, PowerPoint 4, Access 2), die Beispiele des
+  Windows-3.1-SDK und aus Petzold (*Programming Windows 3.1*) – alles nur
+  unter `/tmp/claude-0`, fremder Code und fremde Programme nie ins Repo.
+- Ablauf je Programm: `w16cov.py --ne` (deckt AT-DOS die Importe?), dann
+  Start mit GUITRACE=2, Bildschirmfoto gegen eines unter Windows 3.1
+  (Fenster an fester Stelle, gleiche Auflösung) – die Unterschiede sind
+  Hinweise, keine Prüfung.
+- Spurvergleich mit Wine: der heutige Wine startet Win16-Programme noch
+  (32-Bit-Wine), `WINEDEBUG=+relay` gibt eine Aufrufspur. Gegenüber der
+  GUITRACE-Spur zeigt sie, wo AT-DOS andere Wege nimmt (z. B. anderer
+  Rückgabewert, danach ein anderer Zweig). Nur Werkzeug zur Fehlersuche;
+  Wine ist selbst kein Maßstab.
+
+### D. Vorlage: die Win32-Tests von Wine
+
+Frage des Nutzers (11.12.2026): „Kann man aus den Win32-Tests etwas für
+Win16 ableiten?“ – Ja, als **Vorlage für die Testfälle**, nicht als
+Sollwerte. USER32 und GDI32 von Windows 95/98 sind über weite Strecken
+die alten 16-Bit-USER/GDI mit Thunks davor. Was die Tests dort prüfen
+(Nachrichtenfolgen, Steuerelemente, Regionen, Abbildungsmodi), gilt im
+Kern auch für 3.1. Gesehen im heutigen Wine (master vom 10.12.2026).
+
+- **Was sich lohnt** (nach Nutzen für AT-DOS):
+  - `dlls/user32/tests/msg.c` (~22.000 Zeilen): Nachrichtenfolgen als
+    Tabellen (`WmCreateOverlappedSeq` usw.) für Fenster anlegen, zeigen,
+    verschieben, Fokus, Aktivierung, MDI, Dialoge, Menüs, Bildlaufleisten.
+    Wichtigste Quelle für `R_USER`/`R_DLG`. Rund 100 Stellen unterscheiden
+    Win9x und NT (`broken()`, `optional`): **die Win9x-Variante ist
+    meist die, die 3.1 näher ist.**
+  - `user32/tests/win.c` (SetWindowPos, Z-Reihenfolge, Stile, Eltern/
+    Besitzer), `dialog.c` (Fokus, Tabulator, DM_GETDEFID,
+    IsDialogMessage), `edit.c`, `listbox.c`, `combo.c`, `static.c`,
+    `scroll.c`, `menu.c` – für `R_CTL`. `class.c`, `clipboard.c`,
+    `text.c` (DrawText), `uitools.c` (DrawEdge, Rechtecke), `wsprintf.c`,
+    `dde.c`, `resource.c`.
+  - `dlls/gdi32/tests/mapping.c` (Abbildungsmodi, LPtoDP, Rundung),
+    `clipping.c` (Regionen, ExtSelectClipRgn), `dc.c` (SaveDC/RestoreDC),
+    `bitmap.c`/`dib.c` (GetDIBits, BitBlt mit ROPs, Formate), `brush.c`,
+    `pen.c`, `palette.c`, `metafile.c` (Metadatei-Sätze, auch WMF von
+    16 Bit), `path.c` – für `R_GDI`.
+  - `dlls/kernel32/tests/profile.c` (Profil-Randfälle: Leerzeichen,
+    fehlende Abschnitte, Puffer zu klein), `atom.c`, `toolhelp.c` –
+    für `R_KRNL`.
+  - `dlls/comdlg32/tests/filedlg.c`, `printdlg.c`, `fontdlg.c`;
+    `dlls/winmm/tests/mmio.c`, `mci.c`, `timer.c` – für `R_MISC`.
+- **Wenig brauchbar**: `kernel32/tests` sonst (Threads, virtueller
+  Speicher, Prozesse – Win32), `comctl32/tests` (gibt es unter 3.1
+  nicht), alles mit Unicode, `font.c` (TrueType-Feinheiten von NT).
+  16-Bit-Tests (krnl386, user.exe16) hat Wine bis heute keine.
+- **Vorgehen**: je Wine-Testdatei die Fälle auswählen, die auf 3.1
+  passen, als eigene Fälle im Protokollformat von Teil B neu schreiben
+  (Watcom, 16 Bit, `FAR`-Zeiger, WM_-Nummern von 3.1). Die Wine-Erwartung
+  ist nur ein Hinweis, Sollwert bleibt der Lauf unter Windows 3.1.
+  Weicht 3.1 von Wine ab, ist das kein Fehler, sondern der Normalfall.
+- **Lizenz**: die Wine-Tests stehen unter LGPL 2.1+. Übernommen werden
+  Ideen und Abläufe (welche Aufrufe in welcher Reihenfolge, welche
+  Randwerte), der Code wird selbst geschrieben; jede R_*-Quelle nennt
+  im Kopf die Wine-Testdateien, aus denen Fälle stammen („Fälle nach
+  Wine dlls/user32/tests/msg.c, LGPL, eigener Code“).
+
+## Stufen
+
+1. **Abdeckung**: `tools/w16cov.py` mit `w16exports.txt`, Stummel-Spalte
+   in `ordinals.txt`, Importliste für Office und Notepad/Write. Klein,
+   reine Programmlogik.
+2. **Gerüst**: `w16log.c`, `R_KRNL` und `R_USER` (ohne Nachrichtenfolgen),
+   `RUNALL`, `build/w16ref.img`, `w16cmp.py`; erste Sollwerte aus
+   Windows 3.1 in 86Box. W16TEST bleibt als Funktionstest bestehen.
+3. **Nachrichtenfolgen und Steuerelemente**: `R_CTL`, `R_DLG`, Folgen in
+   `R_USER`, Fälle nach Wine `msg.c`, `win.c`, `dialog.c` (Teil D).
+   Vermutlich die meisten Funde.
+4. **GDI pixelgenau**: `R_GDI` mit CRC und BMP bei Abweichung.
+5. **Automatik**: Lauf in der CI (QEMU headless) gegen die Sollwerte;
+   `R_MISC`.
+
+Jede Stufe endet mit der Liste der Abweichungen; behoben wird danach
+getrennt, je Fund ein Commit mit dem Testfall, der ihn zeigt.
+
+## Grenzen und Regeln
+
+- Prüfstufen: die Tests sind Programmlogik, QEMU genügt für AT-DOS;
+  86Box ist für den Windows-3.1-Lauf ohnehin nötig.
+- Platz: R_*.EXE kommen nicht auf die Setup-Disketten, nur in
+  `build/w16ref.img` und auf `atdos-hd.img` unter `\DEMO\W16REF`.
+- Code der Tests bleibt 286-tauglich (`-2`), damit er auch auf `5.x` läuft.
+- Lizenz: Wine-Specs ab 24.04.2000 bis 10.03.2002 (X11) dürfen als Liste
+  übernommen werden, ältere nur lesen. Nichts aus geleakten Quellen
+  (ntvdmx64, NT-Quellen). SDK- und Petzold-Beispiele nur lesen und lokal
+  bauen.
+- Ehrliche Grenze: auch der Vergleich prüft nur, was ein Testfall
+  anfasst. Undokumentiertes Verhalten, auf das ein Programm baut, findet
+  weiter nur der Prüfstein (Teil C).
+
+## Entscheidungen des Nutzers (11.12.2026)
+
+- Konzept freigegeben.
+- Sollwerte von Windows 3.1 (vorhandene Kopie: WfW 3.11 deutsch, s. o.).
+- Soll-Protokolle kommen ins Repo (`tests/win16/soll/`).
+- Begonnen wird mit Stufe 1 und 2.

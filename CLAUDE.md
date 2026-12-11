@@ -590,6 +590,9 @@ Was erledigt ist, steht mit Prüfung in den Dokumenten unter `docs/`
   erledigt (Graustufen, Farbdrucker, Druckerwahl, 09.12.2026), Stufe 3
   erledigt (PostScript-Drucker, Spooler über PRINT, Druck-Manager
   DRUCKMAN.EXE, 09.12.2026) – `docs/GUI-WIN16.md`.
+  Testreihe für die Win16-API (Abdeckung gegen Wine-Specs, eigene
+  Vergleichstests gegen Windows 3.1 in 86Box): Konzept freigegeben
+  11.12.2026, Stufe 1 und 2 begonnen – `docs/WIN16-TEST.md`.
 - **GUI mit 2 MB** erledigt (11.12.2026, vom Nutzer vorgezogen: der
   NE-Lader lädt Segment für Segment in den Programmbereich,
   `docs/SPEICHER.md` „Segmente je einzeln“; braucht die Auslagerungsdatei;
@@ -778,6 +781,7 @@ Was zu einer späteren Version gehört, nicht vorziehen, sondern nachfragen.
 | `docs/WIN31-GRAFIK.md` | Grafiktreiber für Windows 3.1 |
 | `docs/GUI-WIN16.md` | NE-Lader, GUI.EXE, Win16, Office, Drucken, WinG |
 | `docs/GUI-NATIV.md` | eigene GUI-Programme, Zeichenschicht, Tempo |
+| `docs/WIN16-TEST.md` | Testreihe Win16-API: Abdeckung, Vergleich mit Windows 3.1, Prüfsteine |
 | `docs/REGISTRY.md` | Registry-Dienst |
 | `docs/SYSTEM-DATEN.md` | System und Daten trennen |
 | `docs/LEITLINIEN.md` | Leitlinien, Ideen, Fahrplan, Zeitlinie |
