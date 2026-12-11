@@ -371,7 +371,7 @@ static int drv_loaded(const char *name)
    (Diskette 1 ist voll) - Setup probiert sie nach dem Kopieren vom Ziel
    aus, wenn bis dahin keine Karte gefunden wurde, und filtert die schon
    geschriebene CONFIG.SYS (bzw. CONFIG.NEW) noch einmal. */
-static const char *const probe_blk[] = { "VIOBLK.SYS", 0 };
+static const char *const probe_blk[] = { "VIOBLK.SYS", "VIOSCSI.SYS", 0 };
 static const char *const probe_net[] = { "RTL8139.SYS", "PCNET.SYS", "E1000.SYS",
                                          "VIONET.SYS", "NE2000.SYS", 0 };
 static const char *const probe_late[] = { "WD8003.SYS", "3C503.SYS", "3C509.SYS",

@@ -47,6 +47,9 @@ REM SATA-Platten und -CD am AHCI-Controller (VMs, ICH6+). /NOIRQ
 BASEDEV=AHCI.SYS
 REM VirtIO-Platten (QEMU/Proxmox), von SETUP freigeschaltet
 REM BASEDEV=VIOBLK.SYS
+REM VirtIO-SCSI-Platten und -CD (Proxmox-Vorgabe), von SETUP freigeschaltet.
+REM /NOIRQ = Abfragebetrieb
+REM BASEDEV=VIOSCSI.SYS
 REM USB-Sticks an UHCI (Intel PIIX3/PIIX4, VIA), FAT oder exFAT. /NOIRQ =
 REM Abfragebetrieb. Danach geht eine USB-Tastatur ueber das BIOS nicht mehr
 REM DEVICE=UHCI.SYS

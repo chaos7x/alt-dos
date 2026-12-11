@@ -919,7 +919,33 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   Inhalte gleich), Start von VirtIO mit zwei VirtIO-Platten (fsck beider
   sauber), virtio-net mit dem WGET-Testlauf aus 6.2 (DHCP, IPv6, 1 MB
   mehrfach byte-gleich, chunked, Fortsetzen, Weiterleitungen). Offen:
-  virtio-scsi, -balloon, -serial/Gastagent, -rng, VirtIO 1.0 ohne Legacy.
+  -balloon, -serial/Gastagent, -rng, VirtIO 1.0 ohne Legacy.
+
+- VIOSCSI.SYS (11.12.2026, virtio-scsi, Gerät 1AF4:1004; in Proxmox die
+  Vorgabe für neue VMs): `drivers/vioscsi.c` nach der Spezifikation 1.0,
+  Abschnitt 5.6, Legacy-Schnittstelle über `virtio.h`. Je Controller die
+  erste Anfrage-Schlange (2), ein Auftrag zur Zeit, Sperrgruppe =
+  Controller („VirtIO SCSI single“: ein Controller je Platte, die Platten
+  arbeiten gleichzeitig). Auftrag = Kopf (LUN-Format 1/Ziel/4000h|LUN,
+  CDB 32 Byte) – Daten – Antwort (Status, Sense 96 Byte, beides in der
+  Gerätekonfiguration gesetzt); Datenrichtung aus dem Befehl, lesbare
+  Deskriptoren vor schreibbaren. Sense kommt mit der Antwort, REQUEST
+  SENSE entfällt. Suche: Ziele 0–15, je Ziel REPORT LUNS (Proxmox hängt
+  bei „VirtIO SCSI“ alle Platten als LUNs an Ziel 0, QEMU von Hand als
+  Ziele), sonst LUN 0; antwortet ein Ziel mit BAD_TARGET, gibt es es
+  nicht. SCSI-Teil wie NCR8XX: READ/WRITE(10) bis 16 Sektoren, CD 2048
+  Byte, Wechselplatten mit DRV_MEDIA, EJECT, SYNCHRONIZE CACHE, DATA
+  PROTECT -> schreibgeschützt. Auf Diskette 1 (SETUP braucht es vor dem
+  Kopieren: `probe_blk`), `BASEDEV=` in CONFIG.SYS.
+  In QEMU geprüft (86Box hat kein VirtIO): ein Controller mit Platte an
+  Ziel 0 LUN 0, Platte an Ziel 0 LUN 1 und CD an Ziel 2 – DIR, TYPE,
+  XCOPY \DOS auf beide Platten (auch gleichzeitig), CD wechseln im
+  Betrieb (`change`), EJECT, „keine CD eingelegt“; Start von
+  VirtIO-SCSI mit zweitem Controller (zwei Kopien gleichzeitig auf C:
+  und D:); ganze Installation von Diskette auf eine leere VirtIO-SCSI-
+  Platte (FDISK, Neustart, FORMAT, vier Disketten, Start von der
+  Platte, `BASEDEV=VIOSCSI.SYS` freigeschaltet). Danach `fsck.fat -n`
+  sauber, Kopien mit dem Original gleich.
 
 - VirtIO für Proxmox/QEMU (Wunsch des Nutzers, „letzter Schmankerl“ von
   6.x, nach dem Netzwerk): legacy/transitional-Geräte (1AF4h:1000h–103Fh,

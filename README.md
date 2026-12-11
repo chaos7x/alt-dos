@@ -489,9 +489,12 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   schreibgeschützte Platten, PCI-Interrupt oder `/NOIRQ`; Start von der
   VirtIO-Platte über das INT 13h von SeaBIOS) und `VIONET.SYS` für
   virtio-net (16 Empfangs-, 8 Sendepuffer, MAC und Verbindung aus der
-  Gerätekonfiguration). Reine VirtIO-1.0-Geräte ohne Legacy-Teil (q35 mit
-  PCIe-Ports) melden sich beim Start mit einem Hinweis; beide entladbar
-  mit `DEVLOAD /U`
+  Gerätekonfiguration). `VIOSCSI.SYS` (6.6) für virtio-scsi, die
+  Vorgabe neuer Proxmox-VMs („VirtIO SCSI“ und „VirtIO SCSI single“):
+  Platten, Wechselplatten und CD-ROMs, Suche über Ziele und LUNs, je
+  Controller eine Sperre, Start und Installation über SETUP. Reine
+  VirtIO-1.0-Geräte ohne Legacy-Teil (q35 mit PCIe-Ports) melden sich
+  beim Start mit einem Hinweis; alle entladbar mit `DEVLOAD /U`
 - Netzwerk (6.2, erste Stufe; Entwurf `docs/NETZWERK.md`):
   `RTL8139.SYS` für Realtek RTL8139/8139C/8139C+ (PCI; QEMU
   `-device rtl8139`, 86Box, Proxmox) mit IRQ und Busmaster,
@@ -2127,7 +2130,7 @@ so viele Zahlen, wie es Disketten gibt; SETUP fragt sie der Reihe nach ab). Star
    Start der Diskette kein Gerät fanden, stehen dort als `REM` – und
    `AUTOEXEC.CMD` (ohne den SETUP-Aufruf); danach `SYS`. Vorher sucht
    SETUP Netzkarten und VirtIO-Platten: es lädt RTL8139, PCNET, E1000,
-   VIONET und NE2000 (die erste gefundene Karte) sowie VIOBLK probeweise
+   VIONET und NE2000 (die erste gefundene Karte) sowie VIOBLK und VIOSCSI probeweise
    wie DEVLOAD und schaltet die passenden `REM DEVICE=`-Zeilen frei, bei
    einer Karte auch `TCPIP.SYS`. WD8003, 3C503, 3C509, PCNETISA, E100, TULIP, RHINE, EPIC und DP83815 liegen auf Diskette 4
    (Diskette 1 ist voll): SETUP probiert sie nach dem Kopieren vom Ziel

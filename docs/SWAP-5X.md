@@ -1,8 +1,10 @@
 <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
 # Plan: Segmente auslagern auf dem 286 (5.4)
 
-Stand: 15.11.2026, Baustein vom Nutzer freigegeben (nur Doku, noch kein
-Code). Geplant für AT-DOS 5.4 neben DEVLOAD, Zweig `5.x`; die Regeln von
+Stand: gebaut auf `5.x` (Stufe 1 Code verwerfen, Stufe 2 Segmente
+verschieben, Auslagerungsdatei mit `SWAPPATH=`; Verlauf in
+`docs/VERSIONEN.md` des Zweigs `5.x`). Der Plan unten ist der
+ursprüngliche vom 15.11.2026 (vom Nutzer freigegeben). Geplant für AT-DOS 5.4 neben DEVLOAD, Zweig `5.x`; die Regeln von
 5.x gelten (286-Befehle, kooperativ). Siehe auch
 [LOOP-DBLSPACE.md](LOOP-DBLSPACE.md) (Extent-Weg) und
 [BIGLOCK.md](BIGLOCK.md).

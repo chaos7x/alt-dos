@@ -598,12 +598,14 @@ Was erledigt ist, steht mit Prüfung in den Dokumenten unter `docs/`
   (zurückgestellt) – `docs/DOSKERN.md`; Grafiktreiber der Karte für
   Windows 3.1 – `docs/WIN31-GRAFIK.md`; Latch-Kopien hinten bewusst
   nicht (`docs/DOSBOX.md`).
-- **Speicher**: Cache fällt bei 3 MB mit vier Boxen auf 0
-  (`docs/BIGLOCK.md`); 5.x Segment-Auslagerung (`docs/SWAP-5X.md`).
-- **Treiber**: NCR synchron/Wide, AHA154X mit mehreren CCBs, sobald
-  86Box trennt (ab und zu master prüfen), VirtIO-Rest (scsi, balloon,
-  serial, rng, 1.0 ohne Legacy), E1000 außerhalb von QEMU –
-  `docs/TREIBER.md`.
+- **Speicher**: nichts offen – Cache bei 3 MB mit vier Boxen ist
+  entschieden (unter der Untergrenze, keine Änderung, `docs/BIGLOCK.md`),
+  5.x Segment-Auslagerung ist auf `5.x` gebaut (`docs/SWAP-5X.md`).
+- **Treiber**: VIOSCSI.SYS erledigt (11.12.2026, `docs/TREIBER.md`);
+  VirtIO-Rest (balloon, serial/Gastagent, rng, 1.0 ohne Legacy) offen.
+  Warten auf Hardware/86Box (am 11.12.2026 gegen master fc65dec
+  geprüft: AHA-154x weiter ohne Trennen, kein e1000): NCR synchron/
+  Wide, AHA154X mit mehreren CCBs, E1000 außerhalb von QEMU.
 - **Domäne**: Laufwerke und (seit 11.12.2026) Drucker (`Printers.xml`)
   aus Gruppenrichtlinien erledigt (GPUPDATE,
   09.12.2026, `docs/NETZWERK.md` „Gruppenrichtlinien“);
