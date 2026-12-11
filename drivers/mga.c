@@ -3,7 +3,9 @@
  * MGA.SYS - 2D-Einheit der Matrox Millennium, Mystique und Millennium II
  * fuer die Oberflaeche - AT-DOS 6.6, braucht einen 386
  *
- * CONFIG.SYS:  DEVICE=MGA.SYS
+ * CONFIG.SYS:  DEVICE=MGA.SYS [/R:nn]
+ *   /R:nn  Bildwiederholrate in Hz (50-160) fuer die VESA-Modi im
+ *          MGA-Modus; ohne Schalter bleibt die Rate des BIOS
  *
  * Den Bildmodus stellt weiter das VESA-BIOS der Karte ein (GUI.EXE wie
  * bisher); der Treiber nimmt der Oberflaeche nur das Fuellen von
@@ -25,6 +27,10 @@
  * Zeichenregister ab 1C00h, Schreiben auf Register + 100h startet die
  * Operation; STATUS (1E14h) Bit 16 = Einheit beschaeftigt; CRTCEXT ueber
  * 1FDEh/1FDFh, Index 3 Bit 7 = MGA-Modus (hohe Aufloesungen des BIOS).
+ *
+ * Bildwiederholrate: Formeln und Grenzen der PLLs nach dem XFree86-
+ * Treiber mga (MIT; mga_dac3026.c MGATi3026CalcClock/SetPCLK, mga_dacG.c
+ * MGAGCalcClock), eigene Umsetzung in Ganzzahlen.
  *
  * Gebaut mit -zu wie alle Treiber: keine Adressen lokaler Variablen.
  */
@@ -396,21 +402,287 @@ static void ioctl(struct drv_ioc __far *q)
     q->status = DRV_ERR_CMD;
 }
 
+/* ---- Bildwiederholrate (/R:nn, Stufe 2) ------------------------------
+   Das BIOS stellt jeden VESA-Modus mit seiner Rate ein (meist 60 Hz).
+   Nach jedem Einschalten eines Modus (DRV_GFX vom Kernel) liest der
+   Treiber die Bildlaenge aus den CRTC-Registern (Gesamtzeile in Zeichen
+   zu 8 Punkten + 5, Gesamtbild in Zeilen + 2, Erweiterungen in CRTCEXT1/
+   2) und setzt die Pixel-PLL auf Rate * Punkte je Bild. TVP3026
+   (Millennium, Millennium II): Pixel-PLL ueber 2Ch/2Dh, dazu P/Q der
+   Loop-PLL (2Fh, 39h) - ihr N:M laesst der Treiber, wie es das BIOS fuer
+   die Farbtiefe gesetzt hat. Mystique: Satz C der Pixel-PLL (4Ch-4Fh).
+   Nur wenn der Takt aus der PLL kommt (MISC Bit 2-3 = 3). Beim ersten
+   Mal je Modus misst der Treiber die Rate an der Bildaustastung (INSTS1
+   Bit 3, eine Sekunde = 100 Systemtakte, nur mit Interrupts) und schreibt sie ins
+   Protokoll (DMESG). */
+static unsigned want_hz;                /* 0 = Rate des BIOS              */
+static unsigned hz_w, hz_h, hz_b;       /* zuletzt gemeldeter Modus       */
+#define REFK 14318UL                    /* Bezugstakt in kHz              */
+
+unsigned long lmul(unsigned long a, unsigned long b);
+#pragma aux lmul = "shl edx,16" "mov dx,ax" "shl ecx,16" "mov cx,bx" \
+    "mov eax,edx" "mul ecx" "mov edx,eax" "shr edx,16" \
+    __parm [__dx __ax] [__cx __bx] __value [__dx __ax] __modify [__ax __bx __cx __dx];
+unsigned long ldv(unsigned long a, unsigned long b);
+#pragma aux ldv = "shl edx,16" "mov dx,ax" "shl ecx,16" "mov cx,bx" \
+    "mov eax,edx" "xor edx,edx" "div ecx" "mov edx,eax" "shr edx,16" \
+    __parm [__dx __ax] [__cx __bx] __value [__dx __ax] __modify [__ax __bx __cx __dx];
+unsigned if_on(void);
+#pragma aux if_on = "pushf" "pop ax" "and ax,200h" __value [__ax];
+
+#define VGA(r) (*(unsigned char __far *)MK_FP(mm, 0x1F00 + (r)))
+static unsigned char xr(unsigned i)
+{
+    DAC(0) = (unsigned char)i;
+    return DAC(0x0A);
+}
+static unsigned char crtc(unsigned i)
+{
+    VGA(0xD4) = (unsigned char)i;
+    return VGA(0xD5);
+}
+static unsigned char cext(unsigned i)
+{
+    VGA(0xDE) = (unsigned char)i;
+    return VGA(0xDF);
+}
+
+/* Punkte je Bild (mit Austastung) */
+static unsigned long frame_px(void)
+{
+    unsigned ht, vt;
+    unsigned char c7 = crtc(7);
+    ht = crtc(0) + ((cext(1) & 1) << 8) + 5;
+    vt = crtc(6) | ((c7 & 1) << 8) | ((c7 & 0x20) << 4) | ((cext(2) & 3) << 10);
+    return lmul((unsigned long)ht << 3, vt + 2);
+}
+
+/* Pixeltakt der PLL in kHz */
+static unsigned long pix_khz(void)
+{
+    unsigned n, m, p;
+    if (TVP) {
+        xw(0x2C, 0xFC); n = xr(0x2D) & 0x3F;
+        xw(0x2C, 0xFD); m = xr(0x2D) & 0x3F;
+        xw(0x2C, 0xFE); p = xr(0x2D) & 3;
+        return ldv(lmul(8 * REFK, 65 - m), 65 - n) >> p;
+    }
+    m = xr(0x4C) & 0x1F;
+    n = xr(0x4D) & 0x7F;
+    p = xr(0x4E) & 7;
+    return ldv(lmul(REFK, n + 1), (unsigned long)((m + 1) * (p + 1)));
+}
+
+static unsigned long dif(unsigned long a, unsigned long b)
+{
+    return a > b ? a - b : b - a;
+}
+
+/* TVP3026: Fvco = 8 * Fref * (65 - M) / (65 - N), 110-220 MHz,
+   Fpix = Fvco / 2^P -> eingestellter Takt (kHz), 0 = nicht moeglich */
+static unsigned long tvp_set(unsigned long f)
+{
+    unsigned p = 0, n, bm = 0, bn = 0, ln, lm, lp, lq, i;
+    unsigned long vco = f, c, e, err = 0xFFFFFFFFUL, got, z;
+    while (p < 3 && vco < 110000UL) {
+        vco <<= 1;
+        p++;
+    }
+    for (n = 3; n <= 25; n++) {         /* n = 65 - N, c = 65 - M         */
+        c = ldv(lmul(vco, n) + 4 * REFK, 8 * REFK);
+        if (c < 3 || c > 64)
+            continue;
+        e = dif(ldv(lmul(8 * REFK, c), n), vco);
+        if (e < err) {
+            err = e;
+            bm = (unsigned)c;
+            bn = n;
+        }
+    }
+    xw(0x2C, 0xCF); ln = xr(0x2F);      /* Loop-PLL N und M des BIOS      */
+    xw(0x2C, 0xDF); lm = xr(0x2F);
+    if (!bn || (ln & 0xC0) != 0xC0)     /* gepackte 24 Bit u. a.: lassen  */
+        return 0;
+    got = ldv(lmul(8 * REFK, bm), bn) >> p;
+    z = ldv(lmul(2750000UL, 65 - (ln & 0x3F)), got);   /* 100 * z        */
+    lq = 0;
+    lp = z <= 200 ? 0 : z <= 400 ? 1 : z <= 800 ? 2 : 3;
+    if (z > 1600)
+        lq = (unsigned)ldv(z, 1600) & 7;
+    xw(0x2C, 0x2A);                     /* PLLEN beider PLLs aus          */
+    xw(0x2F, 0);
+    xw(0x2D, 0);
+    xw(0x2C, 0x00);
+    xw(0x2D, (unsigned char)((65 - bn) | 0xC0));
+    xw(0x2D, (unsigned char)(65 - bm));
+    xw(0x2D, (unsigned char)(p | 0xB0));
+    xw(0x2C, 0x3F);
+    for (i = 0; i < 20000 && !(xr(0x2D) & 0x40); i++)
+        ;
+    xw(0x39, (unsigned char)((xr(0x39) & 0xF8) | lq));
+    xw(0x2C, 0x00);
+    xw(0x2F, (unsigned char)ln);
+    xw(0x2F, (unsigned char)(lm & 0x3F));
+    xw(0x2F, (unsigned char)(lp | 0xF0));
+    xw(0x2C, 0x3F);
+    for (i = 0; i < 20000 && !(xr(0x2F) & 0x40); i++)
+        ;
+    return got;
+}
+
+/* Mystique, Satz C: Fvco = Fref * (N + 1) / (M + 1), N 100-127, M 1-31,
+   ab 50 MHz; Fpix = Fvco / (P + 1), P 0/1/3/7; S nach Fvco */
+static unsigned long mys_set(unsigned long f)
+{
+    unsigned p = 0, m, bm = 0, bn = 0, s, i;
+    unsigned char c;
+    unsigned long vco = f, n, e, err = 0xFFFFFFFFUL;
+    while (p < 7 && vco < 50000UL) {
+        vco <<= 1;
+        p = p * 2 + 1;
+    }
+    for (m = 1; m <= 31; m++) {
+        n = ldv(lmul(vco, m + 1) + REFK / 2, REFK);    /* N + 1          */
+        if (n < 101 || n > 128)
+            continue;
+        e = dif(ldv(lmul(REFK, n), m + 1), vco);
+        if (e < err) {
+            err = e;
+            bm = m;
+            bn = (unsigned)n - 1;
+        }
+    }
+    if (!bm)
+        return 0;
+    vco = ldv(lmul(REFK, bn + 1), bm + 1);
+    s = vco < 100000UL ? 0 : vco < 140000UL ? 1 : vco < 180000UL ? 2 : 3;
+    c = xr(0x1A);                       /* XPIXCLKCTRL: Takt aus          */
+    xw(0x1A, c | 4);
+    xw(0x4C, (unsigned char)bm);
+    xw(0x4D, (unsigned char)bn);
+    xw(0x4E, (unsigned char)(p | (s << 3)));
+    for (i = 0; i < 20000 && !(xr(0x4F) & 0x40); i++)
+        ;
+    xw(0x1A, c & ~4);
+    return ldv(vco, p + 1);
+}
+
+/* Rate an der Bildaustastung messen (eine Sekunde, 100 Takte) -> Hz */
+static unsigned vs_hz(void)
+{
+    unsigned t0, t, n = 0, i;
+    unsigned char o, v;
+    t0 = ticks();
+    while ((t = ticks()) == t0)
+        ;
+    o = VGA(0xDA) & 8;
+    do {                                /* Uhr nur alle 256 Abfragen:     */
+        for (i = 0; i < 256; i++) {     /* der Impuls dauert nur wenige   */
+            v = VGA(0xDA) & 8;          /* Zeilen                         */
+            if (v && !o)
+                n++;
+            o = v;
+        }
+    } while ((unsigned)(ticks() - t) < 100);
+    return n;
+}
+
+static char *mhz(char *p, unsigned long k)
+{
+    unsigned d = (unsigned)ldv(k + 50, 100);    /* 0,1 MHz            */
+    p = udec(p, d / 10);
+    *p++ = ',';
+    return udec(p, d % 10);
+}
+
+static void set_rate(unsigned w, unsigned h, unsigned bpp)
+{
+    unsigned long px, f, nf, got, mx;
+    unsigned char di, ci, ei;
+    char *p;
+    if (!want_hz || !mm || bpp == 24 || !mga_mode())
+        return;
+    di = DAC(0);
+    ci = VGA(0xD4);
+    ei = VGA(0xDE);
+    got = 0;
+    px = frame_px();
+    f = pix_khz();
+    if ((VGA(0xCC) & 0x0C) == 0x0C && px && f) {
+        mx = TVP ? (dev == 0x0519 ? 175000UL : 220000UL) :
+             rev >= 3 ? 220000UL : 170000UL;
+        nf = ldv(lmul(px, want_hz) + 500, 1000);
+        if (nf > mx)
+            nf = mx;
+        got = lmul(dif(nf, f), 200) < f ? f : TVP ? tvp_set(nf) : mys_set(nf);
+    }
+    VGA(0xD4) = ci;
+    VGA(0xDE) = ei;
+    DAC(0) = di;
+    if (w == hz_w && h == hz_h && bpp == hz_b)
+        return;                         /* Meldung einmal je Modus        */
+    hz_w = w; hz_h = h; hz_b = bpp;
+    p = scat(line, "MGA.SYS: ");
+    p = udec(p, w);
+    *p++ = 'x';
+    p = udec(p, h);
+    *p++ = 'x';
+    p = udec(p, bpp);
+    if (!got) {
+        p = scat(p, ", Takt nicht aus der PLL - Rate bleibt\n");
+    } else {
+        p = scat(p, ", Pixeltakt ");
+        p = mhz(p, f);
+        p = scat(p, " -> ");
+        p = mhz(p, got);
+        p = scat(p, " MHz, ");
+        p = udec(p, (unsigned)ldv(lmul(f, 1000) + px / 2, px));
+        p = scat(p, " -> ");
+        p = udec(p, (unsigned)ldv(lmul(got, 1000) + px / 2, px));
+        p = scat(p, " Hz");
+        if (if_on()) {
+            p = scat(p, ", gemessen ");
+            p = udec(p, vs_hz());
+            p = scat(p, " Hz");
+        }
+        p = scat(p, "\n");
+    }
+    devhlp(DH_KLOG, 0, (unsigned)line, (unsigned)(p - line));
+}
+
 #pragma code_seg("ITEXT", "ICODE")   /* nur beim INIT */
 static const unsigned ids[4] = { 0x0519, 0x051A, 0x051B, 0x051F };
 static const char *const names[4] = {
     "Millennium", "Mystique", "Millennium II", "Millennium II AGP"
 };
 
+/* "/R:" in den Argumenten -> dahinter, 0 = fehlt */
+static const char __far *ropt(const char __far *a)
+{
+    for (; *a; a++)
+        if (a[0] == '/' && (a[1] & 0xDF) == 'R' && a[2] == ':')
+            return a + 3;
+    return 0;
+}
+
 static void init(void)
 {
     struct drv_req __far *r = REQ;
     unsigned loc = 0xFFFF, i, bar;
     unsigned long v, ph;
+    const char __far *a;
     char *p;
 
     r->units = 0;
     r->status = DRV_ERR_NODEV;
+    if ((a = ropt(r->args)) != 0) {
+        for (; *a >= '0' && *a <= '9'; a++)
+            want_hz = want_hz * 10 + (*a - '0');
+        if (want_hz < 50 || want_hz > 160) {
+            dputs("  MGA.SYS: /R:nn erwartet 50 bis 160 Hz - Rate bleibt\n");
+            want_hz = 0;
+        }
+    }
     for (i = 0; i < 4; i++)
         if ((loc = pci_find(0x102B, ids[i], 0)) != 0xFFFF)
             break;
@@ -453,7 +725,13 @@ static void init(void)
     p = hex(p, (loc >> 3) & 31, 2);
     p = scat(p, "), Register bei ");
     p = hex(p, ph, 8);
-    scat(p, "h, 2D-Einheit fuer die Oberflaeche\n");
+    p = scat(p, "h, 2D-Einheit fuer die Oberflaeche");
+    if (want_hz) {
+        p = scat(p, ", ");
+        p = udec(p, want_hz);
+        p = scat(p, " Hz");
+    }
+    scat(p, "\n");
     dputs(line);
     devhlp(DH_GFXREG, 0, 1, 0);         /* DRV_GFX bei jedem Wechsel      */
     r->units = 0;                       /* kein Blockgeraet              */
@@ -478,6 +756,9 @@ void strategy(void)
         r->status = DRV_OK;
         break;
     case DRV_GFX:                       /* Sitzungswechsel (Kernel)       */
+        if (r->unit)                    /* VESA-Modus vorn: Rate          */
+            set_rate((unsigned)r->blocks[0], (unsigned)(r->blocks[0] >> 16),
+                     (unsigned)(r->blocks[1] >> 16));
         if (r->unit && r->count == owner && owner) {
             front = 1;
             cur_show();

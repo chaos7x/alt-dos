@@ -1189,7 +1189,38 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
     1152×864×32 (3,98 MB) und 1600×1200×16 (3,84 MB), Box <-> GUI.
     Die Millennium II meldet in 86Box nur 2 MB (siehe oben), dort lässt
     sich das große Bild nicht nachstellen.
-  - Noch nicht: eigene Modi über die PLLs, Bildwiederholrate (Stufe 2).
+  - Bildwiederholrate (Stufe 2, 11.12.2026): `DEVICE=MGA.SYS /R:nn`
+    (50–160 Hz). Das BIOS schaltet jeden VESA-Modus mit seiner Rate ein
+    (bei der Millennium II 60 Hz). Nach jedem Einschalten (`DRV_GFX`,
+    also auch nach jedem Sitzungswechsel, bei dem das BIOS den Modus neu
+    setzt) liest der Treiber die Länge von Zeile und Bild aus den CRTC-
+    Registern (Gesamtzeile = CRTC 0 + CRTCEXT1 Bit 0, + 5, mal 8 Punkte;
+    Gesamtbild = CRTC 6/7 + CRTCEXT2 Bit 0–1, + 2) und den Pixeltakt
+    aus der PLL, rechnet den Takt für die gewünschte Rate und setzt die
+    PLL neu – nur im MGA-Modus und wenn der Takt aus der PLL kommt (MISC
+    Bit 2–3 = 3). TVP3026 (Millennium, Millennium II): Pixel-PLL über
+    das Adressregister 2Ch/Daten 2Dh, Fvco = 8 · 14,318 MHz · (65 − M) /
+    (65 − N) im Bereich 110–220 MHz, Fpix = Fvco / 2^P; die Loop-PLL
+    behält N:M des BIOS (hängt an Farbtiefe und Speicherbreite), P und Q
+    (Register 39h) folgen dem neuen Takt. Mystique: Satz C (4Ch–4Fh),
+    Fvco = 14,318 MHz · (N + 1) / (M + 1), N 100–127, ab 50 MHz, Fpix =
+    Fvco / (P + 1), Filter S nach Fvco, Takt währenddessen aus (XPIXCLK-
+    CTRL Bit 2). Obergrenze 175 MHz (Millennium), 220 MHz (Millennium II,
+    Mystique 220), 170 MHz (Mystique); darüber gilt die höchste mögliche
+    Rate. Formeln nach dem XFree86-Treiber mga (MIT, `mga_dac3026.c`,
+    `mga_dacG.c`), eigene Umsetzung in Ganzzahlen (32-Bit-Multiplikation
+    und -Division als Inline-Befehle, keine Watcom-Hilfsroutinen). Beim
+    ersten Mal je Modus misst der Treiber die Rate eine Sekunde lang an
+    der Bildaustastung (INSTS1 Bit 3, 100 Systemtakte) und schreibt eine
+    Zeile ins DMESG, z. B. „MGA.SYS: 1024x768x16, Pixeltakt 65,1 ->
+    81,1 MHz, 60 -> 75 Hz, gemessen 75 Hz“. Der Monitor muss die höhere
+    Zeilenfrequenz können – die Rate wählt der Nutzer. Geprüft in 86Box
+    P3B-F (die Nachbildung rechnet die Bildzeiten aus denselben PLL-
+    Registern): Millennium II PCI 1024×768×16 mit /R:75 (gemessen 75 Hz,
+    Bild heil), nach Alt+Esc CMD <-> GUI wieder 75 Hz; Millennium II AGP
+    800×600×32 /R:85 (86 Hz); Mystique 1024×768×16 /R:85 (85 Hz) und
+    800×600×32 /R:72 (72 Hz).
+  - Noch nicht: eigene Modi über die PLLs (Stufe 2).
   - Geprüft in 86Box P3B-F (Mauszeiger, Fenster verschieben per Tastatur,
     Uhr öffnen/schließen): Millennium II 1024×768 mit 256 Farben und High
     Color, 800×600 True Color; Mystique 1024×768 High Color (86Box zeigt

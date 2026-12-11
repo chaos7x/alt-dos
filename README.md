@@ -689,8 +689,9 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   auf dem Bildschirm kopieren (Fenster verschieben, Rollen) in 256
   Farben, High und True Color; den Modus stellt weiter das VESA-BIOS
   ein; dazu der Mauszeiger in Hardware (TVP3026 bzw. DAC der Mystique),
-  beim Sitzungswechsel aus- und eingeschaltet. Einzelheiten in
-  `docs/TREIBER.md`
+  beim Sitzungswechsel aus- und eingeschaltet; `/R:75` stellt die
+  Bildwiederholrate über die PLL der Karte ein (50–160 Hz, statt der
+  60 Hz des BIOS). Einzelheiten in `docs/TREIBER.md`
 - GUI mit 256 Farben: Palettenverwaltung wie Windows 3.x (RealizePalette
   belegt die Hardware-Palette, AnimatePalette, PALETTEINDEX,
   SYSPAL_NOSTATIC, WM_PALETTECHANGED/WM_QUERYNEWPALETTE)
