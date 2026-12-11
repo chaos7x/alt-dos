@@ -1082,7 +1082,9 @@ DWORD API MsgWaitForMultipleObjects(DWORD n, const DWORD FAR *h, BOOL all,
 /* ---- Haken (SetWindowsHookEx) ----------------------------------------
    Gemerkt je Haken: Art, Prozedur, Task (0 = alle). Gerufen werden bisher
    WH_CBT mit HCBT_CREATEWND aus CreateWindowEx vor WM_NCCREATE (Access
-   2.0) und WH_CALLWNDPROC bei jedem SendMessage (send_msg) - MFC 2.x
+   2.0), WH_KEYBOARD beim Abholen von Tastennachrichten (Excel 5 meldet
+   ihn beim Start an) und WH_CALLWNDPROC bei jedem SendMessage (send_msg) -
+   MFC 2.x
    (Cue Cards von Access 2.0) haengt so neue Fenster an ihr CWnd-Objekt;
    ohne den Aufruf fand AfxWndProc kein Objekt und lief ins Leere. Der
    zuletzt angemeldete Haken kommt zuerst, CallNextHookEx ruft den
@@ -1092,6 +1094,7 @@ DWORD API MsgWaitForMultipleObjects(DWORD n, const DWORD FAR *h, BOOL all,
 #define WH_CBT 5
 #define HCBT_CREATEWND 3
 #define WH_CALLWNDPROC 4
+#define WH_KEYBOARD 2
 static struct { short id; WORD task; DWORD proc; WORD h; } hk[NHK];
 static WORD hk_cwp;                     /* WH_CALLWNDPROC-Haken angemeldet */
 static WORD hk_seq = 0x6000;
@@ -1170,6 +1173,19 @@ BOOL hook_cbt_create(HWND h, void FAR *cs)
     cbt_cw.lpcs = (DWORD)cs;
     cbt_cw.after = 0;
     return hk_call(i, HCBT_CREATEWND, h, (DWORD)(void FAR *)&cbt_cw) != 0;
+}
+
+/* GetMessage/PeekMessage: WH_KEYBOARD fuer WM_KEYDOWN..WM_SYSKEYUP,
+   wParam = virtuelle Taste, lParam wie die Nachricht; Code HC_ACTION (0)
+   beim Entnehmen, HC_NOREMOVE (3) beim Nachsehen. Nicht 0 = Nachricht
+   verwerfen (nur beim Entnehmen wirksam) */
+BOOL hook_kbd(WORD m, WORD vk, DWORD lp, BOOL rem)
+{
+    short i;
+    if (m < 0x0100 || m > 0x0105 || m == 0x0102 || m == 0x0103 ||
+        (i = hk_find(WH_KEYBOARD, 0)) < 0)
+        return 0;
+    return hk_call(i, rem ? 0 : 3, vk, lp) != 0 && rem;
 }
 
 /* SendMessage: WH_CALLWNDPROC mit CWPSTRUCT {lParam, wParam, message,

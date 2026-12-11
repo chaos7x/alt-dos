@@ -151,6 +151,7 @@ void task_reap(int t);
 int  task_of_inst(WORD hinst);
 int  mod_of_inst(WORD hinst);
 BOOL hook_cbt_create(HWND h, void FAR *cs);  /* u16x.c: WH_CBT */
+BOOL hook_kbd(WORD m, WORD vk, DWORD lp, BOOL rem);   /* WH_KEYBOARD */
 void hook_cwp(HWND FAR *h, WORD FAR *m, WORD FAR *wp, DWORD FAR *lp);
 short mod_builtin_path(WORD h, LPSTR buf, short n);   /* k16x.c */
 LPCSTR exp_modname(int i);                   /* exports.c */

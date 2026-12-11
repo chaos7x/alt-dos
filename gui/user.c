@@ -1017,12 +1017,24 @@ static void nc_kids(struct wnd FAR *t)
             ww[i].need_ncpaint = 1, ww[i].ncsub = 0, pend_any = 1;
 }
 
+/* Kind des Desktops (sized Bit 7, gesetzt in SetParent): nie aktivieren.
+   Unter Windows bleibt ein Kindfenster nach SetParent(NULL) ein Kind des
+   Desktops (WS_CHILD bleibt) und wird nie aktiv. Excel 5 baut die
+   Klappfelder seiner Symbolleisten so (Liste als Kind angelegt, dann
+   herausgeloest); das Aktivieren beim Anzeigen/Anklicken nahm dem
+   Hauptfenster die Aktivierung und setzte den Fokus an Excel vorbei */
+#define DESK_KID 0x80
+static int no_act(struct wnd FAR *w)
+{
+    return (w->sized & DESK_KID) != 0;
+}
+
 static void activate(HWND h)
 {
     struct wnd FAR *w = wptr(h), FAR *o;
     if (w)
         w = top_of(w);
-    if (!w)
+    if (!w || no_act(w))
         return;
     h = HW(w - ww);
     if (h == active && w->z == zmax)
@@ -1935,7 +1947,14 @@ static void mouse_event(short x, short y, BYTE btn)
                 q = wptr(q->parent);
             }
         }
-        if (w->style & WS_CHILD && w->enabled && focus != h) {
+        /* Win16-Programme: kein Fokus beim Klick (wie Windows - die
+           Steuerelemente holen ihn selbst in WM_LBUTTONDOWN, Listen,
+           Knoepfe, Felder auch bei uns). Excel 5 fuehrt den Fokus seiner
+           Symbolleisten-Felder selbst; die hier geposteten WM_KILLFOCUS/
+           WM_SETFOCUS kamen erst nach seinem eigenen SetFocus an und
+           brachten die Reihenfolge durcheinander */
+        if (w->style & WS_CHILD && w->enabled && focus != h &&
+            (w->task < 0 || px_is(w->task))) {
             if (focus)
                 post_msg(focus, WM_KILLFOCUS, h, 0);
             post_msg(h, WM_SETFOCUS, focus, 0);
@@ -2736,7 +2755,7 @@ BOOL API ShowWindow(HWND h, short cmd)
             w = wptr(h);
             if (!w)
                 return 0;
-            w->sized = 1;
+            w->sized |= 1;
             send_msg(h, WM_SIZE, 0, MAKELONG(w->cr.right - w->cr.left, w->cr.bottom - w->cr.top));
             {
                 struct wnd FAR *pw = (w->style & WS_CHILD) ? wptr(w->parent) : 0;
@@ -2844,6 +2863,15 @@ BOOL API SetWindowPos(HWND h, HWND after, short x, short y, short cx, short cy, 
                 win_gen++;
             }
         }
+    }
+    /* Fenster ohne Eltern (Popups) mit HWND_TOP/HWND_TOPMOST ebenso nach
+       vorn, ohne es zu aktivieren: Excel 5 klappt die Schriftliste seiner
+       Symbolleiste selbst auf (MoveWindow, SetWindowPos, ShowWindow ohne
+       Aktivieren, SetCapture) - die Liste lag unter dem Hauptfenster */
+    else if (!(f & 4) && (after == 0 || after == 0xFFFFu) && w->z != zmax) {
+        w->z = ++zmax; win_gen++;
+        if (w->visible)
+            self_new(w);
     }
     if (f & 2) {                                /* SWP_NOMOVE           */
         x = w->wr.left - (p ? p->cr.left : 0);
@@ -3600,6 +3628,8 @@ BOOL API GetMessage(MSG FAR *m, HWND h, WORD lo, WORD hi)
     for (;;) {
         BOOL r = user_get_msg(m, h, lo, hi, 1, 1);
         struct wnd FAR *w;
+        if (r && hook_kbd(m->message, m->wParam, m->lParam, 1))
+            continue;                   /* WH_KEYBOARD: verworfen        */
         if (r && m->message == WM_PAINT && cur_task >= 0 && px_is(cur_task) &&
             (w = wptr(m->hwnd)) != 0 && SELOF((void FAR *)w->proc) != GN_PROCSEL_) {
             DispatchMessage(m);
@@ -3615,7 +3645,11 @@ BOOL API PeekMessage(MSG FAR *m, HWND h, WORD lo, WORD hi, WORD rem)
     m->message = 0;             /* sonst galt ein altes WM_QUIT im Puffer des
                                    Programms bei jedem leeren Aufruf erneut
                                    (Access druckte dann nie weiter) */
-    r = user_get_msg(m, h, lo, hi, rem & 1, 0);
+    for (;;) {
+        r = user_get_msg(m, h, lo, hi, rem & 1, 0);
+        if (!r || !hook_kbd(m->message, m->wParam, m->lParam, rem & 1))
+            break;                      /* WH_KEYBOARD: verworfen, weiter */
+    }
     if (!r && w16_trace && tr_pos && (tr_ring[(tr_pos - 1) & 127] & 0x7FFF) == TR_ID(2, 0x6D))
         tr_pos--;               /* Spur: Leerlauf ohne Nachricht weglassen */
     if (!r && cur_task >= 0 && m->message != WM_QUIT) {
@@ -4998,10 +5032,14 @@ HWND API SetParent(HWND h, HWND np)
        es ein oberstes. PowerPoint legt seine Symbolleisten als Popup-
        Dialoge an und haengt sie so ein - sie lagen sonst oben links auf
        dem Bildschirm ueber der Titelleiste */
-    if (p && np != desktop)
+    if (p && np != desktop) {
         w->style = (w->style & ~0x80000000UL) | WS_CHILD;
-    else if (!np || np == desktop)
+        w->sized &= ~DESK_KID;
+    } else if (!np || np == desktop) {
+        if (w->style & WS_CHILD)        /* Kind des Desktops (no_act)     */
+            w->sized |= DESK_KID;
         w->style &= ~WS_CHILD;
+    }
     win_gen++;
     if (p && (w->style & WS_CHILD)) {
         x -= p->cr.left;

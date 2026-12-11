@@ -1156,6 +1156,7 @@ static struct lb {
     WORD ih, colw;                              /* Zeilenhoehe, Spaltenbreite */
     WORD hext, xoff;                            /* waagerecht: Breite, Versatz */
     DWORD last;
+    HWND par;                                   /* Elternteil beim Anlegen */
 } lbt[NLB];
 #define LBO(l)  ((WORD FAR *)MKFP((l)->seg, 0))
 #define LBS(l, i) ((char FAR *)MKFP((l)->seg, LBO(l)[i]))
@@ -1293,10 +1294,14 @@ static WORD lb_hit(struct lb *l, struct wnd FAR *w, short x, short y)
 }
 /* Empfaenger der Owner-Draw-Nachrichten: Elternteil, bei der Klappliste
    eines Kombinationsfelds (Popup ohne Elternteil) der Besitzer = das Feld,
-   das sie mit CtlType 3 an seinen Elternteil weiterreicht (combo.c) */
-static HWND lb_own(struct wnd FAR *w)
+   das sie mit CtlType 3 an seinen Elternteil weiterreicht (combo.c).
+   Ohne beides wie Windows 3.1 der Elternteil beim Anlegen: Excel 5 baut
+   die Klappfelder seiner Symbolleisten aus Edit + ListBox, legt die Liste
+   als Kind an und loest sie mit SetParent(NULL) heraus - WM_DRAWITEM ging
+   sonst ins Leere, die Schriftliste blieb weiss */
+static HWND lb_own(struct lb *l, struct wnd FAR *w)
 {
-    return w->parent ? w->parent : w->owner;
+    return w->parent ? w->parent : w->owner ? w->owner : l->par;
 }
 static short lb_cmp(struct lb *l, struct wnd FAR *w, WORD i, LPCSTR s)
 {
@@ -1305,7 +1310,7 @@ static short lb_cmp(struct lb *l, struct wnd FAR *w, WORD i, LPCSTR s)
         ci[0] = 2; ci[1] = w->id; ci[2] = l->h;
         ci[3] = i; *(DWORD *)&ci[4] = LBD(l)[i];
         ci[6] = 0xFFFF; *(DWORD *)&ci[7] = (DWORD)s;
-        return (short)send_msg(lb_own(w), 0x0039, w->id, (DWORD)(void FAR *)ci);
+        return (short)send_msg(lb_own(l, w), 0x0039, w->id, (DWORD)(void FAR *)ci);
     }
     return fstricmp(LBS(l, i), s);
 }
@@ -1356,7 +1361,7 @@ static void lb_selnone(struct lb *l) { fmemset(LBSEL(l), 0, 64); }
 static void lb_notify(struct wnd FAR *w, struct lb *l, WORD code)
 {
     if (w->style & 1)                           /* LBS_NOTIFY: wie Windows */
-        send_msg(w->parent, WM_COMMAND, w->id, MAKELONG(l->h, code));
+        send_msg(w->parent ? w->parent : l->par, WM_COMMAND, w->id, MAKELONG(l->h, code));
 }
 /* Caret auf c setzen, Auswahl je nach Art nachfuehren */
 static void lb_move(struct lb *l, struct wnd FAR *w, WORD c, WORD keys)
@@ -1410,6 +1415,7 @@ LONG FAR PASCAL listbox_proc(HWND h, WORD m, WORD wp, DWORD lp)
         if (!l->seg)
             return -1;
         l->h = h;
+        l->par = w->parent;
         l->n = 0; l->used = LB_TXT; LBPS(l)[2] = 0; l->cur = 0xFFFF; l->top = 0; l->last = 0;
         l->anchor = 0xFFFF; l->ih = FONT_H; l->colw = 15 * FONT_W; l->hext = 0; l->xoff = 0;
         lb_selnone(l);
@@ -1417,7 +1423,7 @@ LONG FAR PASCAL listbox_proc(HWND h, WORD m, WORD wp, DWORD lp)
             static WORD mi[7];
             mi[0] = 2; mi[1] = w->id; mi[2] = 0; mi[3] = 0; mi[4] = FONT_H;
             mi[5] = mi[6] = 0;
-            send_msg(lb_own(w), 0x002C, w->id, (DWORD)(void FAR *)mi);
+            send_msg(lb_own(l, w), 0x002C, w->id, (DWORD)(void FAR *)mi);
             if (mi[4] > 0 && mi[4] < 256) l->ih = mi[4];
         }
         if (!(w->style & WS_BORDER))
@@ -1452,7 +1458,7 @@ LONG FAR PASCAL listbox_proc(HWND h, WORD m, WORD wp, DWORD lp)
                 di[5] = h; di[6] = dc;
                 di[7] = rc.left; di[8] = rc.top; di[9] = rc.right; di[10] = rc.bottom;
                 *(DWORD *)&di[11] = LBD(l)[i];
-                send_msg(lb_own(w), 0x002B, w->id, (DWORD)(void FAR *)di);
+                send_msg(lb_own(l, w), 0x002B, w->id, (DWORD)(void FAR *)di);
                 continue;
             }
             {

@@ -3293,6 +3293,51 @@ die Leerlauflast mit offenem Task-Manager (`docs/GUI-NATIV.md`,
 „Leerlauflast mit offenem Task-Manager“). QEMU: W16TEST 115 OK, Excel 5
 bis zum leeren Arbeitsblatt; 86Box asus386: TASKMGR, PROGMAN.
 
+## Schriftauswahl mit der Maus in Word 6 und Excel 5 (11.12.2026, 6.6)
+
+Vom Nutzer gemeldet: in Word lässt sich die Schrift nicht mit der Maus
+ändern, in Excel geht die Klappliste der Symbolleiste gar nicht auf.
+Excel 5 baut seine Klappfelder (Klasse XLCOMBO) selbst: Edit + ListBox,
+die Liste als Kind angelegt und mit `SetParent(NULL)` herausgelöst; beim
+Klick füllt Excel sie, legt sie mit MoveWindow/SetWindowPos(HWND_TOP)
+nach vorn, zeigt sie und hält die Maus (SetCapture).
+
+- `SetWindowPos`: Fenster ohne Eltern mit HWND_TOP/HWND_TOPMOST kommen
+  nach vorn, ohne aktiviert zu werden (die Liste lag unter dem
+  Hauptfenster).
+- ListBox (gui/dlg.c): merkt den Elternteil beim Anlegen (`lb.par`);
+  ohne Eltern und Besitzer gehen WM_DRAWITEM/WM_MEASUREITEM und die
+  LBN-Meldungen dorthin wie unter Windows 3.1 (die Schriftliste blieb
+  sonst weiß).
+- Kind des Desktops: unter Windows bleibt ein Kindfenster nach
+  `SetParent(NULL)` ein Kind des Desktops und wird nie aktiv. SetParent
+  merkt das (`sized` Bit 7, `DESK_KID`), `activate()` lässt solche
+  Fenster aus – vorher nahm die Liste beim Anzeigen und Anklicken dem
+  Hauptfenster die Aktivierung.
+- Kein Fokus beim Klick für Win16-Programme: die GUI setzte den Fokus
+  beim Klick auf ein Kindfenster selbst und postete WM_KILLFOCUS/
+  WM_SETFOCUS – die kamen bei Excel erst nach seinem eigenen SetFocus
+  an. Wie Windows holen sich die Steuerelemente den Fokus jetzt selbst
+  in WM_LBUTTONDOWN (Knöpfe, Felder, Listen, Kombinationsfelder tun es
+  bei uns auch); für eigene Programme der GUI und FX-Programme bleibt es
+  wie bisher. Die Spur zeigt jetzt dieselbe Folge wie unter Windows:
+  Tabelle → Feld → Liste → Tabelle, jeweils synchron.
+- WH_KEYBOARD (Excel meldet ihn beim Start an, dazu WH_MSGFILTER):
+  GetMessage/PeekMessage rufen den Haken für WM_KEYDOWN/KEYUP/SYSKEY*
+  (HC_ACTION beim Entnehmen, HC_NOREMOVE beim Nachsehen; nicht 0 =
+  verwerfen).
+
+Geprüft in QEMU (8 MB): Word 6 – Schriftliste mit der Maus öffnen,
+„Courier New“ anklicken, danach tippen: Text steht in Courier New im
+Dokument. Excel 5 – Liste geht auf, zeigt die Schriften, die Auswahl
+wird auf die Zelle angewendet; Zelle anklicken und tippen ohne vorheriges
+Aufklappen geht wie bisher. **Offen:** nach der Auswahl mit der Maus nimmt
+Excel keine Tasten mehr an (die Statuszeile bleibt bei „Ändert die
+Schriftart der Markierung.“, Excel reicht die Tasten an DefWindowProc
+weiter), obwohl Fokus und Aktivierung jetzt stimmen; ebenso nach Eingabe
+im Feld mit Enter. Den Zustand führt Excel intern, die Spur zeigt keinen
+API-Aufruf, an dem es hängt.
+
 ## Verlauf aus CLAUDE.md
 
 Aus CLAUDE.md hierher verschoben (08.12.2026, Wunsch des Nutzers: CLAUDE.md
