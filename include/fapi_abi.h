@@ -714,6 +714,28 @@ struct fapi_power {
 #define PWRF_OFF            0x02    /* APM=OFF in CONFIG.SYS              */
 #define PWRF_EVENTS         0x04    /* Anforderungen des BIOS werden befolgt */
 #define PWRF_PEND           0x08    /* eine Anforderung wartet            */
+
+/* Treiberaufruf (6.6, wie DosDevIOCtl bei OS/2): BX = struct
+   fapi_devioctl im DS -> 0 (len = Ergebnis), FAPI_ERROR (Treiber nicht
+   geladen oder kennt die Funktion nicht), FAPI_ERR_NOTREADY (Geraet
+   nicht bereit, z. B. Port ohne Gegenstelle). Der Treiber bekommt
+   DRV_IOCTL mit fn und dem Puffer und darf nicht warten (Programme
+   fragen mit DosSleep wieder). Funktionen je Treiber in dessen Kopf,
+   VIOSER.SYS: VSER_* unten. */
+#define FAPI_DEVIOCTL       0x71
+struct fapi_devioctl {
+    char           name[13];        /* Treiber, z. B. "VIOSER.SYS"       */
+    unsigned char  fn;              /* Funktion des Treibers             */
+    unsigned short len;             /* Puffergroesse -> Ergebnis         */
+    unsigned short buf;             /* Puffer (Offset im DS)             */
+};
+/* VIOSER.SYS (virtio-serial): fn = VSER_* | Port << 4 */
+#define VSER_FIND           0       /* buf = Name des Ports -> len = Port */
+#define VSER_OPEN           1       /* Port oeffnen (Gast verbunden)      */
+#define VSER_READ           2       /* bis len Byte lesen -> len (0 = leer) */
+#define VSER_WRITE          3       /* len Byte schreiben -> len          */
+#define VSER_STATE          4       /* -> len Bit 0: Gegenstelle verbunden */
+#define VSER_CLOSE          5
 struct fapi_viowin {
     unsigned char  rows, cols;      /* Zeilen des Puffers, 80             */
     unsigned char  row, col;        /* Cursor                             */

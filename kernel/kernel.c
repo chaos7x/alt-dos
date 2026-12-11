@@ -5180,6 +5180,9 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
 
     case FAPI_POWER:                            /* APM (apm.c)            */
         return apm_fapi(usel, a1, a2, a3);
+
+    case FAPI_DEVIOCTL:                         /* Treiberaufruf (apm.c)  */
+        return dev_ioctl(usel, a1);
     }
     return FAPI_ERROR;
 }

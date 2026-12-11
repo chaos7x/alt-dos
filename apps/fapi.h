@@ -120,6 +120,7 @@ unsigned short fapi_call(unsigned short fn, unsigned short a1,
 #define VioSetLines(n)      F2(FAPI_VIOSETLINES, (n), 0)
 #define VioGetRows()        F2(FAPI_VIOGETROWS, 0, 0)
 #define DosShutdownHold()   F2(FAPI_SHUTDOWNHOLD, 0, 0)
+#define DosDevIOCtl(p)      F2(FAPI_DEVIOCTL, (p), 0)   /* struct fapi_devioctl */
 #define KbdShift()          F2(FAPI_KBDSHIFT, 0, 0)
 #define KbdRate(v)          F2(FAPI_KBDRATE, (v), 0)
 #define DosBeep(hz, ms)     F2(FAPI_BEEP, (hz), (ms))

@@ -310,7 +310,7 @@ ALINK="option quiet format dos option nodefaultlibs \
 ARCAPPS="gzip gunzip tar zip unzip"
 LZHAPPS="unarj unzoo unlha lha arj zoo"        # ARJ/ZOO/LHA (lzh.c, lzhenc.c)
 GUIAPPS="gtest progman winfile notepad clock calc sysinfo conhost control farben taskmgr druckman"                # Programme der Oberflaeche (atgui.o, mkfx --gui)
-UTILAPPS="$ARCAPPS $LZHAPPS 7zdec 7za attrib move deltree tree label choice sort fc xcopy format sys edit mode mtest grafik fputest busy joytest fdisk diskcopy subst join ansi fm diskcomp comp replace expand compress cut head tail wc uniq tr cat strings md5sum sha1sum hexdump xxd dmesg fragtest semtest shrtest nptest thrtest ipctest $GUIAPPS play mixer undel scandisk msd print at backup restore defrag setver vesa vdemo taskman convert aweload eject devload loop packdisk setup ping ipconfig nslookup dig nc netstat firewall mkdosimg wget ftp telnet sntp smbcli net kinit klist kdestroy ssh sftp domjoin logon gpupdate hostname net1 ps kill pstree top diff patch tracert arp route whois curl where du df touch tee xargs seq sleep share timeout uptime free power uname base64 sha256sum sed hexedit corefont regsrv reg"
+UTILAPPS="$ARCAPPS $LZHAPPS 7zdec 7za attrib move deltree tree label choice sort fc xcopy format sys edit mode mtest grafik fputest busy joytest fdisk diskcopy subst join ansi fm diskcomp comp replace expand compress cut head tail wc uniq tr cat strings md5sum sha1sum hexdump xxd dmesg fragtest semtest shrtest nptest thrtest ipctest $GUIAPPS play mixer undel scandisk msd print at backup restore defrag setver vesa vdemo taskman convert aweload eject devload loop packdisk setup ping ipconfig nslookup dig nc netstat firewall mkdosimg wget ftp telnet sntp smbcli net kinit klist kdestroy ssh sftp domjoin logon gpupdate hostname net1 ps kill pstree top diff patch tracert arp route whois curl where du df touch tee xargs seq sleep share timeout uptime free power uname base64 sha256sum sed hexedit corefont regsrv reg qemuga"
 wcc $CFLAGS -fo=$B/util.o apps/util.c
 # Programme der Oberflaeche: eigene Schnittstelle zu GUI.EXE (docs/GUI-NATIV.md)
 python3 tools/mknative.py gui/native.txt gui $B
@@ -438,7 +438,7 @@ done
 
 echo "Treiber"
 nasm -f obj drivers/dcrt0.asm -o $B/dcrt0.o
-for t in aha154x ahci aic7xxx ide mouse ncr5380 ncr8xx rtl8139 pcnet e1000 e100 tulip rhine epic dp83815 sb16 vcom vsb vems vega vmouse vioblk vioscsi vionet uhci; do
+for t in aha154x ahci aic7xxx ide mouse ncr5380 ncr8xx rtl8139 pcnet e1000 e100 tulip rhine epic dp83815 sb16 vcom vsb vems vega vmouse vioblk vioscsi vioser vionet uhci; do
     wcc $KCFLAGS -zu -fo=$B/drv_$t.o drivers/$t.c
     python3 tools/initcheck.py -q --near-ok --roots init_ --seg ITEXT $B/drv_$t.o || exit 1
     wlink $LINK name $B/drv_$t.bin option map=$B/drv_$t.map \
@@ -600,7 +600,7 @@ HDMDOS="$B/freedos.img FREEDOS.IMG  msdos4/COMMAND4.COM COMMAND4.COM  msdos4/REA
 HDSYS3="$B/task_net1.exe NET1.EXE  $B/task_regsrv.exe REGSRV.EXE"
 # Diskette 4, \DOS\SYSTEM: weitere Netzkarten (Diskette 1 ist voll; SETUP
 # probiert sie nach dem Kopieren vom Ziel aus, probe_late in task_setup.c)
-HDSYS4="$B/net_wd8003.sys WD8003.SYS  $B/net_3c503.sys 3C503.SYS  $B/net_3c509.sys 3C509.SYS  $B/net_pcnetisa.sys PCNETISA.SYS  $B/drv_e100.sys E100.SYS  $B/drv_tulip.sys TULIP.SYS  $B/drv_rhine.sys RHINE.SYS  $B/drv_epic.sys EPIC.SYS  $B/drv_dp83815.sys DP83815.SYS  $B/ifs_hpfs.ifs HPFS.IFS  $B/task_uhpfs.exe UHPFS.EXE  $B/hpfsboot.bin HPFSBOOT.BIN  $B/ifs_ext2.ifs EXT2.IFS  $B/ifs_exfat.ifs EXFAT.IFS  $B/task_uexfat.exe UEXFAT.EXE  $B/drv_uhci.sys UHCI.SYS"
+HDSYS4="$B/net_wd8003.sys WD8003.SYS  $B/net_3c503.sys 3C503.SYS  $B/net_3c509.sys 3C509.SYS  $B/net_pcnetisa.sys PCNETISA.SYS  $B/drv_e100.sys E100.SYS  $B/drv_tulip.sys TULIP.SYS  $B/drv_rhine.sys RHINE.SYS  $B/drv_epic.sys EPIC.SYS  $B/drv_dp83815.sys DP83815.SYS  $B/ifs_hpfs.ifs HPFS.IFS  $B/task_uhpfs.exe UHPFS.EXE  $B/hpfsboot.bin HPFSBOOT.BIN  $B/ifs_ext2.ifs EXT2.IFS  $B/ifs_exfat.ifs EXFAT.IFS  $B/task_uexfat.exe UEXFAT.EXE  $B/drv_uhci.sys UHCI.SYS  $B/drv_vioser.sys VIOSER.SYS  $B/task_qemuga.exe QEMUGA.EXE"
 # Symbole der eigenen GUI-Programme (eigene Zeichnungen, tools/mkicons.py)
 # im Verzeichnis der Oberflaeche \DOS\GUI (dort auch PROGRAMM.INI, die Einstellungen von PROGMAN)
 python3 tools/mkicons.py $B/icons

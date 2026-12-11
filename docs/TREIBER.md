@@ -919,7 +919,8 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   Inhalte gleich), Start von VirtIO mit zwei VirtIO-Platten (fsck beider
   sauber), virtio-net mit dem WGET-Testlauf aus 6.2 (DHCP, IPv6, 1 MB
   mehrfach byte-gleich, chunked, Fortsetzen, Weiterleitungen). Offen:
-  -balloon, -serial/Gastagent, -rng, VirtIO 1.0 ohne Legacy.
+  -balloon, -rng, VirtIO 1.0 ohne Legacy (-scsi und -serial/Gastagent
+  erledigt, siehe unten).
 
 - VIOSCSI.SYS (11.12.2026, virtio-scsi, Gerät 1AF4:1004; in Proxmox die
   Vorgabe für neue VMs): `drivers/vioscsi.c` nach der Spezifikation 1.0,
@@ -946,6 +947,42 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   Platte (FDISK, Neustart, FORMAT, vier Disketten, Start von der
   Platte, `BASEDEV=VIOSCSI.SYS` freigeschaltet). Danach `fsck.fat -n`
   sauber, Kopien mit dem Original gleich.
+
+- VIOSER.SYS und Gastagent QEMUGA.EXE (11.12.2026, virtio-serial, Gerät
+  1AF4:1003; in Proxmox „QEMU Guest Agent“ unter Optionen): Spezifikation
+  1.0, Abschnitt 5.3, mit F_MULTIPORT. Steuerschlangen 2 (Empfang, acht
+  Puffer zu 64 Byte) und 3 (Senden); beim Start DEVICE_READY, dann 30
+  Takte Steuernachrichten abwarten (PORT_ADD -> PORT_READY, PORT_NAME,
+  PORT_OPEN des Wirts, PORT_REMOVE) und die Ports mit Namen anzeigen
+  (bis 8). Datenschlangen eines Ports (2n+2/2n+3, Port 0: 0/1) erst beim
+  Öffnen: acht Empfangspuffer zu 256 Byte, ein Sendepuffer zu 1 KB.
+  Alles im Abfragebetrieb (NO_INTERRUPT in allen Schlangen) – der Agent
+  fragt alle 50 ms, der Treiber wartet nie länger als 20 Takte auf den
+  Wirt. Kein Blockgerät (0 Einheiten), Programme erreichen ihn über die
+  neue FAPI-Funktion DosDevIOCtl (71h, `kernel/apm.c` in KTEXT2: Treiber
+  nach Namen, Anforderung `DRV_IOCTL` = 10 mit `struct drv_ioc`, Puffer
+  als Selektor:Offset des Programms). VIOSER kennt `VSER_FIND` (Name ->
+  Port), `OPEN`, `READ` (nie wartend), `WRITE` (bis 1 KB), `STATE`,
+  `CLOSE`; Port in den oberen vier Bits von `fn`.
+  `apps/task_qemuga.c` (QEMUGA.EXE, `RUN=` in CONFIG.SYS) liest JSON vom
+  Port `org.qemu.guest_agent.0` (Klammern und Zeichenketten gezählt, FFh
+  setzt den Leser zurück) und beantwortet `guest-sync(-delimited)`,
+  `-ping`, `-info`, `-get-osinfo` (Version aus `VERSION`), `-get-host-name`,
+  `-network-get-interfaces` (lo und eth0–3 aus NET_IFINFO: MAC, IPv4/IPv6
+  mit Präfix, Paketzähler), `-fsfreeze-status/-freeze/-freeze-list/-thaw`
+  (nichts einzufrieren: Proxmox sichert dann ohne Einfrieren) und
+  `-shutdown` (Modus `reboot` -> Neustart, sonst Ausschalten über
+  DosShutdown, wie vom Protokoll verlangt ohne Antwort); alles andere ->
+  `CommandNotFound`. Beide auf Diskette 4 (`\DOS\SYSTEM`).
+  In QEMU geprüft (86Box hat kein VirtIO; `-device virtio-serial-pci`,
+  `virtserialport name=org.qemu.guest_agent.0` an einem Unix-Socket, Wirt
+  als kleines Python-Programm wie Proxmox): alle Befehle mit gültigem
+  JSON, Antworten über 1 KB in zwei Stücken, 10 Befehle hintereinander
+  (Empfangspuffer kommen zurück), `guest-shutdown` mit `reboot` (danach
+  antwortet der Agent wieder) und ohne (QEMU geht aus), danach
+  `fsck.fat -n` sauber. Fehler beim Test: die Leseschleife nahm `io.len`
+  als Grenze, das `send()` überschreibt – Antworten über 256 Byte ließen
+  den Befehl doppelt ausführen.
 
 - VirtIO für Proxmox/QEMU (Wunsch des Nutzers, „letzter Schmankerl“ von
   6.x, nach dem Netzwerk): legacy/transitional-Geräte (1AF4h:1000h–103Fh,

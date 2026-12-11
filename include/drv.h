@@ -53,6 +53,10 @@ struct drv_header {
                                        zurueckgesetzt -> DRV_OK. Treiber,
                                        die beides nicht kennen
                                        (DRV_ERR_CMD), nennt POWER        */
+#define DRV_IOCTL       10          /* FAPI_DEVIOCTL (6.6): struct drv_ioc,
+                                       Puffer des Programms als Fernzeiger;
+                                       nicht warten -> DRV_OK, DRV_ERR_CMD
+                                       (unbekannt), DRV_ERR_NOTREADY      */
 #define DRV_MAXUNITS    8
 
 #define DRV_OK          0
@@ -204,6 +208,14 @@ struct aud_req {
     unsigned short sel, off, len;   /* WRITE/INFO: Puffer des Programms */
     unsigned short result;
 };
+struct drv_ioc {
+    unsigned char  cmd;             /* DRV_IOCTL                        */
+    unsigned char  fn;              /* Funktion (je Treiber)            */
+    unsigned short status;          /* DRV_OK oder DRV_ERR_*            */
+    unsigned short len;             /* Puffergroesse -> Ergebnis        */
+    unsigned short off, sel;        /* Puffer des Programms             */
+};
+
 #define AR_CHECK        0           /* a1 = Rate, a2 = Kanaele, a3 = Bits: geht das? */
 #define AR_START        1           /* Format einstellen (Wiedergabe beginnt mit
                                        den ersten Daten)                 */

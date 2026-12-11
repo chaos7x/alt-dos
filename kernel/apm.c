@@ -311,3 +311,48 @@ unsigned __far apm_fapi(unsigned usel, unsigned fn, unsigned p, unsigned n)
     busy = 0;
     return r;
 }
+
+/* ---- Treiberaufruf (FAPI_DEVIOCTL, 6.6) ---------------------------------
+   Steht hier, weil apm.c schon Treiber ruft (drv_far). Das Programm nennt
+   den Treiber beim Namen; der Treiber bekommt DRV_IOCTL mit seinem Puffer
+   als Fernzeiger (LDT des Programms ist geladen) und wartet nicht. */
+static struct drv_ioc dq;               /* DS, nicht Stapel               */
+
+static char dupc(char c) { return c >= 'a' && c <= 'z' ? (char)(c - 32) : c; }
+
+unsigned __far dev_ioctl(unsigned usel, unsigned p)
+{
+    struct fapi_devioctl __far *o = MK_FP(usel, p);
+    unsigned d, k;
+
+    if (!segwr(usel) || (unsigned long)p + sizeof(*o) - 1 > (unsigned long)seglim(usel))
+        return FAPI_ERROR;
+    if (o->len && (unsigned long)o->buf + o->len - 1 > (unsigned long)seglim(usel))
+        return FAPI_ERROR;
+    for (d = 0; d < NDRV; d++) {
+        if (!drv[d].used)
+            continue;
+        for (k = 0; k < 12 && o->name[k] && dupc(o->name[k]) == dupc(drv[d].name[k]); k++)
+            ;
+        if ((k == 12 || !o->name[k]) && (!drv[d].name[k] || drv[d].name[k] == '.'))
+            break;
+    }
+    if (d < NDRV) {                     /* IFS-Module haben eine andere   */
+        for (k = 0; drv[d].name[k] && drv[d].name[k] != '.'; k++)
+            ;                           /* Anforderung                    */
+        if (drv[d].name[k] == '.' && drv[d].name[k + 1] == 'I')
+            d = NDRV;
+    }
+    if (d == NDRV)
+        return FAPI_ERROR;
+    dq.cmd = DRV_IOCTL;
+    dq.fn = o->fn;
+    dq.status = DRV_ERR_CMD;
+    dq.len = o->len;
+    dq.off = o->buf;
+    dq.sel = usel;
+    drv_far(DRVC_SEL(d), drv[d].entry, DRVD_SEL(d), KDATA, (unsigned)&dq);
+    o->len = dq.len;
+    return dq.status == DRV_OK ? 0 : dq.status == DRV_ERR_NOTREADY ? FAPI_ERR_NOTREADY
+                                                                  : FAPI_ERROR;
+}

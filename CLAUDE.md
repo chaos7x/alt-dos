@@ -601,8 +601,10 @@ Was erledigt ist, steht mit Prüfung in den Dokumenten unter `docs/`
 - **Speicher**: nichts offen – Cache bei 3 MB mit vier Boxen ist
   entschieden (unter der Untergrenze, keine Änderung, `docs/BIGLOCK.md`),
   5.x Segment-Auslagerung ist auf `5.x` gebaut (`docs/SWAP-5X.md`).
-- **Treiber**: VIOSCSI.SYS erledigt (11.12.2026, `docs/TREIBER.md`);
-  VirtIO-Rest (balloon, serial/Gastagent, rng, 1.0 ohne Legacy) offen.
+- **Treiber**: VIOSCSI.SYS und VIOSER.SYS mit Gastagent QEMUGA.EXE
+  erledigt (11.12.2026, `docs/TREIBER.md`; Programme erreichen Treiber
+  über DosDevIOCtl 71h / `DRV_IOCTL`); VirtIO-Rest (balloon, rng, 1.0
+  ohne Legacy) offen.
   Warten auf Hardware/86Box (am 11.12.2026 gegen master fc65dec
   geprüft: AHA-154x weiter ohne Trennen, kein e1000): NCR synchron/
   Wide, AHA154X mit mehreren CCBs, E1000 außerhalb von QEMU.

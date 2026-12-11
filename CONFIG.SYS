@@ -27,6 +27,8 @@ REM Zeitplandienst fuer AT (endet gleich, wenn nichts geplant ist)
 RUN=AT.EXE /SERVICE
 REM Registrierungsdatenbank REGSRV startet bei Bedarf (Oberflaeche, REG)
 REM RUN=REGSRV.EXE
+REM Gastagent fuer Proxmox/QEMU (IP-Anzeige, Herunterfahren), mit VIOSER.SYS
+REM RUN=QEMUGA.EXE
 
 REM --- Geraetetreiber (Suche: Stamm, \DOS\SYSTEM, \DOS) ---
 REM BASEDEV= wie DEVICE=, fuer Plattentreiber: zuerst geladen, beim
@@ -50,6 +52,9 @@ REM BASEDEV=VIOBLK.SYS
 REM VirtIO-SCSI-Platten und -CD (Proxmox-Vorgabe), von SETUP freigeschaltet.
 REM /NOIRQ = Abfragebetrieb
 REM BASEDEV=VIOSCSI.SYS
+REM virtio-serial fuer den Gastagenten (Proxmox: Optionen, QEMU Guest
+REM Agent einschalten), dazu oben RUN=QEMUGA.EXE
+REM DEVICE=VIOSER.SYS
 REM USB-Sticks an UHCI (Intel PIIX3/PIIX4, VIA), FAT oder exFAT. /NOIRQ =
 REM Abfragebetrieb. Danach geht eine USB-Tastatur ueber das BIOS nicht mehr
 REM DEVICE=UHCI.SYS
