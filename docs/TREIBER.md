@@ -1188,5 +1188,9 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
     GUI.LOG „Mauszeiger in Hardware“; Alt+Esc GUI -> CMD -> GUI -> CMD:
     in der Textsitzung kein Zeiger, in der GUI wieder da. Bewegen ließ
     sich der Zeiger in 86Box unter Xvfb nicht (keine Maus angeschlossen)
-    – das prüft der Nutzer an seiner Millennium II. Auf echter Hardware
+    – das prüft der Nutzer an seiner Millennium II. Millennium II AGP
+    (051F, die Karte des Nutzers; hinter der AGP-Brücke, die PCI-Suche
+    folgt den Brücken): 1024×768×16 mit 2D-Einheit und Zeiger in
+    Hardware, Alt+Esc GUI <-> CMD wie bei der PCI-Karte; Speicherprobe
+    läuft (das BIOS in 86Box meldet auch hier 2 MB). Auf echter Hardware
     noch nicht.
