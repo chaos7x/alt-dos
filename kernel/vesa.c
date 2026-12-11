@@ -227,11 +227,52 @@ void __far vesa_setwin(unsigned w, unsigned n)
     rm_call(&r);
 }
 
+/* Matrox (vom Nutzer an seiner Millennium II mit 16 MB gesehen): das
+   BIOS meldet in 4F00h nur 2 MB, bis zum ersten Mal ein VESA-Modus
+   eingeschaltet war - die Modusliste ist bis dahin auf 2 MB gekuerzt.
+   Vor der ersten Abfrage daher einmal kurz den ersten 256-Farben-Modus
+   mit linearem Bild und zurueck auf Text, nur wenn vorn Text steht. */
+static unsigned char vb_sized;
+static struct fapi_vesamode vb_tmp;
+static void vbe_size(void)
+{
+    unsigned long list, oem;
+    unsigned mem_kb, i, m;
+    static const char mx[] = "Matrox";
+    if (vb_sized || !gfx_textfg() || !vbe_info(&list, &mem_kb))
+        return;
+    vb_sized = 1;
+    oem = ((unsigned long)rd16(RM_BUF + 8) << 4) + rd16(RM_BUF + 6);
+    for (i = 0; i < 6; i++)
+        if (rd8(oem + i) != (unsigned char)mx[i])
+            return;
+    if (mem_kb > 2048)
+        return;
+    for (i = 0; i < 256; i++) {
+        m = rd16(list + i * 2);
+        if (m == 0xFFFF)
+            return;
+        if (vbe_mode(m, &vb_tmp) && vb_phys && vb_tmp.bpp == 8)
+            break;
+    }
+    if (i == 256)
+        return;
+    vesa_bios(m | 0x4000);
+    vesa_bios(3);
+    gfx_textback();                         /* Text neu einstellen       */
+    vbe_info(&list, &i);
+    if (i > mem_kb)                         /* DMESG: hat es gewirkt?    */
+        klog(KDATA, (unsigned)"VESA: Matrox-Speicher nachgemeldet\n", 35);
+    else
+        klog(KDATA, (unsigned)"VESA: Matrox bleibt bei 2 MB\n", 29);
+}
+
 unsigned __far vesa_fapi(int s, int t, unsigned sub, unsigned n,
                          struct fapi_vesamode __far *o)
 {
     unsigned long list;
     unsigned mem_kb, ver, m, k = 0, i, pages;
+    vbe_size();
     if (sub == VESA_SET || sub == VESA_SETNS) {
         if (!vbe_info(&list, &mem_kb) || !vbe_mode(n, o))
             return FAPI_ERROR;

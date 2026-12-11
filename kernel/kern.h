@@ -531,6 +531,8 @@ int __far apm_off(void);                   /* vesa.c: APM aus, nur bei Fehler zu
 int __far acpi_off(void);                  /* vesa.c: ACPI S5, nur bei Fehler zurueck */
 void __far pci_pm(int wake);                /* bus.c: PCI-Koepfe sichern/zurueck */
 int __far gfx_isfg(int s);                 /* vgagfx.c: DH_GFXFG */
+int __far gfx_textfg(void);                /* vgagfx.c: Text vorn (vesa.c) */
+void __far gfx_textback(void);             /* vgagfx.c: Text neu einstellen */
 extern signed char gfx_drv;                 /* apm.c: DH_GFXREG, -1 = keiner */
 void __far gfx_note(int s, unsigned mode, unsigned w, unsigned h,
                     unsigned pitch, unsigned bpp);  /* apm.c: DRV_GFX */

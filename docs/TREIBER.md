@@ -1156,6 +1156,21 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
     liefert dafür jetzt Sitzung + 1, mit BX = 1 auch, wenn die GUI beim
     Einrichten hinten liegt – START CMD vor GUI). Sonst bliebe der Zeiger über der
     Textsitzung oder einer Box stehen.
+  - Grafikspeicher (vom Nutzer gemeldet, Millennium II mit 16 MB, Video
+    11.12.2026): das BIOS meldet in 4F00h nur 2048 KB, bis zum ersten Mal
+    ein VESA-Modus eingeschaltet war; die Modusliste ist bis dahin auf
+    2 MB gekürzt (kein 1024×768×32). Die Systemsteuerung zeigte daher
+    erst nach einem Wechsel auf 256 Farben 16384 KB. Jetzt schaltet der
+    Kernel vor der ersten VESA-Abfrage einmal kurz den ersten
+    256-Farben-Modus mit linearem Bild ein und wieder auf Text
+    (`vbe_size` in kernel/vesa.c) – nur bei OEM-Text „Matrox“, nur wenn
+    vorn Text steht, nur bei höchstens 2 MB; DMESG sagt, ob es wirkte.
+    Die GUI wählt zusätzlich neu, wenn nach dem Einschalten mehr
+    Speicher gemeldet wird als bei der Wahl (`vmem0` in gui/gdi.c). In
+    86Box (Build vom 01.12.2026) meldet das BIOS auch danach 2 MB –
+    nachgestellt nur der Ablauf: Probe läuft, Textsitzung danach heil,
+    GUI startet wie vorher, QEMU unberührt; die Wirkung zeigt erst die
+    Karte des Nutzers.
   - Noch nicht: eigene Modi über die PLLs, mehr als 3,4 MB Bild,
     Bildwiederholrate (Stufe 2).
   - Geprüft in 86Box P3B-F (Mauszeiger, Fenster verschieben per Tastatur,

@@ -831,6 +831,19 @@ unsigned long __far vio_raw_buf(int s)
     return PG_LIN(ses[s].gfx_save);
 }
 
+/* vesa.c (Matrox-Speicher): steht vorn Text auf der Karte? */
+int __far gfx_textfg(void)
+{
+    return (fg < 0 || !ses[fg].gfx) && !vesa_hw;
+}
+
+/* vesa.c: nach einem Moduswechsel per BIOS den Text neu einstellen */
+void __far gfx_textback(void)
+{
+    hw_gfx = 0xFF;
+    redraw();
+}
+
 /* Grafiksitzung kommt nach vorn: Karte umstellen, Bild und Palette aus
    dem Puffer, Selektor auf den Bildspeicher. -> 1 = Grafik vorn */
 int __far gfx_in(void)
