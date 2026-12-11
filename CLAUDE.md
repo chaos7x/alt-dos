@@ -252,6 +252,11 @@ nicht: 286-Boards haben kein USB (braucht 32-Bit-PCI-Zugriffe).
 (50) UEXFAT.EXE – CHKDSK für exFAT (main b1cd3c5): apps/task_uexfat.c
 neu, in build.sh in beiden App-Schleifen und in HDSYS4; reines
 Programm, mit -2 ohne __U4/__I4 geprüft.
+(51) DosDevIOCtl 71h / DRV_IOCTL 10 (main 3c44139): `dev_ioctl` in
+kernel/apm.c, `struct drv_ioc` in drv.h, `struct fapi_devioctl` in
+fapi_abi.h – allgemein nützlich (Programme sprechen Treiber an). Erster
+Nutzer VIOSER.SYS/QEMUGA.EXE (VirtIO, auf dem 286 ohne Sinn, nicht
+mitnehmen); QEMUGA rechnet ohne 32-Bit-Division.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
