@@ -1089,7 +1089,9 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   `fsck.fat -n` aller drei Platten sauber. Gegenprobe Legacy mit
   denselben Geräten (gleiche IRQs): Meldungen mit Ports, XCOPY auf beide
   Platten, PING, QEMUGA, Ballon 64 -> 48 -> 64, Herunterfahren, fsck
-  sauber.
+  sauber. Der geänderte Interruptverteiler in 86Box (n386, 386DX/40 4 MB,
+  AHA-1542C an IRQ 11): zwei XCOPY \DOS hintereinander (530 Dateien),
+  `fsck.fat -n` sauber.
 
 - VirtIO für Proxmox/QEMU (Wunsch des Nutzers, „letzter Schmankerl“ von
   6.x, nach dem Netzwerk): legacy/transitional-Geräte (1AF4h:1000h–103Fh,
