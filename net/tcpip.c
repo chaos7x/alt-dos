@@ -63,6 +63,10 @@ struct nif {
     unsigned char  dns6[16];            /* RDNSS aus dem RA              */
     unsigned char  rsn;                 /* Router Solicitations gesendet */
     unsigned long  rst;
+    unsigned char  mldn, mldv1;         /* MLD: Meldungen offen, v1-Router */
+    unsigned long  mldt;                /* Takt: naechste Meldung (0 keine) */
+    unsigned char  dh6, dh6n;           /* DHCPv6: 1 fragt, 2 fertig; Versuche */
+    unsigned long  dh6t, dh6x;          /* Takt naechster Versuch, Kennung */
 };
 #define D_OFF       0
 #define D_DISCOVER  1
@@ -456,6 +460,9 @@ static struct ping {
     unsigned char  from[16], ttl, type, code;
 } pg[NPING];
 
+static void tcp_pmtu(const unsigned char __far *d, unsigned lp, unsigned rp,
+                     unsigned long seq, unsigned mtu);  /* tcp.h      */
+
 static void icmp_in(int i, fp f, unsigned len, unsigned hl)
 {
     fp m = f + 14 + hl;
@@ -476,6 +483,21 @@ static void icmp_in(int i, fp f, unsigned len, unsigned hl)
         P16(txb + 36, 0);
         P16(txb + 36, csum(csum_add(0, txb + 34, ml)));
         ip4_out(i, src + 12, 1, ml, 64);
+        return;
+    }
+    if (m[0] == 3 && m[1] == 4 && ml >= 8 + 20 + 8) {  /* zerlegen noetig:
+                                       Pfad-MTU fuer TCP (RFC 1191)      */
+        unsigned ihl = (m[8] & 15) * 4, mtu = G16(m + 6), il = G16(m + 10);
+        unsigned char d[16];
+        fp t = m + 8 + ihl;
+        if (ihl < 20 || ml < 8 + ihl + 8 || m[8 + 9] != 6 || !eq(m + 8 + 12, nif[i].ip, 4))
+            return;
+        if (!mtu || mtu >= il)          /* alter Router ohne Angabe:      */
+            mtu = il > 1492 ? 1492 : il > 1006 ? 1006 : 576;  /* Stufen  */
+        if (mtu >= il)
+            return;
+        map4(d, m + 8 + 16);
+        tcp_pmtu(d, G16(t), G16(t + 2), (unsigned long)G16(t + 4) << 16 | G16(t + 6), mtu);
         return;
     }
     if (m[0] == 0) {                    /* Echo-Antwort                  */
@@ -577,7 +599,8 @@ static void dhcp_in(int i, fp d, unsigned dl)
         d[236] != 99 || d[237] != 130 || d[238] != 83 || d[239] != 99)
         return;
     zero(mask, 4); zero(gw, 4); zero(dns, 8); zero(srv, 4);
-    n->domain[0] = 0;
+    if (n->dh6 != 2)                    /* Suffix aus DHCPv6 bleibt, wenn */
+        n->domain[0] = 0;               /* DHCP (v4) keins nennt          */
     for (o = d + 240, e = d + dl; o < e && *o != 255; ) {
         unsigned c = *o, l;
         if (c == 0) { o++; continue; }
@@ -658,7 +681,96 @@ static void dhcp_tick(int i)
 #include "ip6.h"                        /* IPv6: ND, SLAAC, ICMPv6       */
 #include "sock.h"                       /* Sockets, UDP, DNS (Stufe 2a)  */
 
+/* ---- Zusammensetzen (RFC 791, RFC 8200 4.5) ----------------------------
+   Ein Datagramm zur Zeit, bis 8 KB, in zwei benachbarten Pufferbloecken.
+   Vorn steht der Kopf des ersten Bruchstuecks (Ethernet + IPv4, damit
+   icmp_in ihn wie einen Rahmen liest), die Daten ab RA_OFF. Ueberlappende
+   Bruchstuecke verwerfen das ganze Datagramm (RFC 5722, auch bei IPv4 -
+   damit lassen sich Filter umgehen). Nach 10 s ohne Vollstaendigkeit
+   wird es verworfen; ein anderes Datagramm verdraengt ein angefangenes
+   erst nach 2 s. Ein Bruchstueck ohne Rest (IPv6 "atomar", RFC 6946)
+   geht ohne Puffer durch. */
+#define RA_OFF  34
+#define RA_MAX  (2 * BLK - RA_OFF)
+static signed char ra_b = -1;           /* erster Block, -1 = frei         */
+static unsigned char ra_key[37];        /* Absender, Ziel, Kennung, Proto  */
+static unsigned ra_tot, ra_have;        /* Laenge (0 = Ende unbekannt), da */
+static unsigned long ra_t;
+static unsigned char ra_map[RA_MAX / 64 + 1];  /* je 8 Byte ein Bit      */
+
+static void ra_free(void)
+{
+    if (ra_b >= 0) {
+        blk_put(ra_b);
+        blk_put(ra_b + 1);
+    }
+    ra_b = -1;
+}
+
+/* Bruchstueck an Stelle off (Byte), Laenge n, more = weitere folgen.
+   key: 37 Byte, h: Kopf (34 Byte) fuer den Puffer oder 0.
+   -> Zeiger auf den Puffer, wenn vollstaendig (Laenge in ra_tot) */
+static fp ra_add(const unsigned char __far *key, fp h, unsigned off, fp d, unsigned n, int more)
+{
+    unsigned k, a, e;
+    fp b;
+    if (ra_b >= 0 && !eq(key, ra_key, 37)) {
+        if (secs - ra_t < 2) {
+            return 0;                   /* anderes Datagramm laeuft noch   */
+        }
+        ra_free();
+    }
+    if ((more && (n & 7)) || off + n > RA_MAX || !n)
+        goto bad;
+    if (ra_b < 0) {                     /* zwei benachbarte freie Bloecke  */
+        for (k = 0; k + 1 < NBLK; k++)
+            if (!(blk_used & (3u << k)))
+                break;
+        if (k + 1 >= NBLK)
+            return 0;
+        blk_used |= 3u << k;
+        ra_b = (signed char)k;
+        cpy(ra_key, key, 37);
+        ra_tot = ra_have = 0;
+        ra_t = secs;
+        zero(ra_map, sizeof(ra_map));
+    }
+    b = BP(ra_b);
+    if (!more) {
+        if (ra_tot && ra_tot != off + n)
+            goto bad;
+        ra_tot = off + n;
+    }
+    if (ra_tot && off + n > ra_tot)
+        goto bad;
+    a = off >> 3;
+    e = (off + n + 7) >> 3;
+    for (k = a; k < e; k++)
+        if (ra_map[k >> 3] & (1 << (k & 7)))
+            goto bad;                   /* Ueberlappung                    */
+    for (k = a; k < e; k++)
+        ra_map[k >> 3] |= (unsigned char)(1 << (k & 7));
+    if (h && !off)
+        cpy(b, h, RA_OFF);
+    cpy(b + RA_OFF + off, d, n);
+    ra_have += e - a;
+    if (!ra_tot || ra_have != (ra_tot + 7) >> 3)
+        return 0;
+    return b;                           /* fertig: Aufrufer gibt frei      */
+bad:
+    ra_free();
+    return 0;
+}
+
+static void ra_tick(void)
+{
+    if (ra_b >= 0 && secs - ra_t >= 10)
+        ra_free();
+}
+
 /* ---- Eingang --------------------------------------------------------- */
+static void ip4_dispatch(int i, fp f, unsigned len, unsigned tl);
+
 static void ip4_in(int i, fp f, unsigned len)
 {
     struct nif *n = &nif[i];
@@ -667,8 +779,6 @@ static void ip4_in(int i, fp f, unsigned len)
         return;
     tl = G16(f + 16);
     if (tl < hl || 14 + tl > len || csum(csum_add(0, f + 14, hl)))
-        return;
-    if (G16(f + 20) & 0x3FFF)           /* Bruchstueck: noch nicht       */
         return;
     if (hl != 20)                       /* IP-Optionen (Source-Route ...): */
         return;                         /* gar nicht erst ansehen          */
@@ -683,6 +793,30 @@ static void ip4_in(int i, fp f, unsigned len)
         if (f[23] != 17)                /* Rundruf/DHCP-Phase: nur UDP     */
             return;
     }
+    if (G16(f + 20) & 0x3FFF) {         /* Bruchstueck                   */
+        unsigned char key[37];
+        fp b;
+        if (!eq(f + 30, n->ip, 4))
+            return;                     /* nur an uns, kein Rundruf        */
+        zero(key, 37);
+        cpy(key, f + 26, 8);
+        cpy(key + 32, f + 18, 2);
+        key[36] = f[23];
+        if (!(b = ra_add(key, f, (G16(f + 20) & 0x1FFF) << 3, f + 34, tl - 20,
+                         (G16(f + 20) & 0x2000) != 0)))
+            return;
+        P16(b + 16, 20 + ra_tot);       /* Kopf wie ein ganzes Datagramm   */
+        P16(b + 20, 0);
+        ip4_dispatch(i, b, RA_OFF + ra_tot, 20 + ra_tot);
+        ra_free();
+        return;
+    }
+    ip4_dispatch(i, f, len, tl);
+}
+
+static void ip4_dispatch(int i, fp f, unsigned len, unsigned tl)
+{
+    unsigned hl = 20;
     if (f[23] == 1) {
         icmp_in(i, f, len, hl);
         return;
@@ -696,10 +830,13 @@ static void ip4_in(int i, fp f, unsigned len)
         tcp_in(i, f + 14 + hl, tl - hl);
 }
 
+static void ip6_deliver(int i, unsigned char nh, fp p, unsigned n);
+
 /* IPv6 (RFC 8200): Hop-by-Hop- und Zieloptionen werden uebersprungen,
-   Routing- und Fragmentkoepfe verworfen (zerlegt wird nur beim Absender,
-   Mindest-MTU 1280). Angenommen wird an die eigenen gueltigen Adressen,
-   an alle Knoten (ff02::1) und an die eigene Solicited-Node-Gruppe. */
+   Routingkoepfe verworfen, Bruchstuecke zusammengesetzt (selbst zerlegt
+   wird nie, Segmente passen zur Pfad-MTU). Angenommen wird an die
+   eigenen gueltigen Adressen, an alle Knoten (ff02::1) und an die eigene
+   Solicited-Node-Gruppe. */
 static void ip6_in(int i, fp f, unsigned len)
 {
     struct nif *n = &nif[i];
@@ -737,14 +874,44 @@ static void ip6_in(int i, fp f, unsigned len)
     rnd_mix((unsigned long)G16(f + 16) << 16 | G16(f + 52));
     if (nh != 58 && is_zero16(rx_s))
         return;                         /* von :: nur ND (DAD)             */
-    if (nh == 6 && IS_MC(d))
+    if (nh == 44) {                     /* Fragmentkopf                    */
+        unsigned char key[37];
+        unsigned fo;
+        fp b;
+        if (o + 8 > e || IS_MC(d))
+            return;
+        nh = f[o];
+        fo = G16(f + o + 2);
+        if (!(fo & 0xFFF9)) {           /* atomar: Offset 0, kein Rest     */
+            o += 8;
+        } else {
+            if (nh == 0 || nh == 43 || nh == 44 || nh == 60)
+                return;                 /* weitere Koepfe im Bruchstueck   */
+            cpy(key, f + 22, 32);
+            cpy(key + 32, f + o + 4, 4);
+            key[36] = nh;
+            if (!(b = ra_add(key, 0, fo & 0xFFF8, f + o + 8, e - o - 8, fo & 1)))
+                return;
+            ip6_deliver(i, nh, b + RA_OFF, ra_tot);
+            ra_free();
+            return;
+        }
+    }
+    ip6_deliver(i, nh, f + o, e - o);
+}
+
+static void ip6_deliver(int i, unsigned char nh, fp p, unsigned n)
+{
+    if (nh == 6 && IS_MC(rx_d))
         return;                         /* TCP an eine Gruppe: unsinnig    */
     if (nh == 58)
-        icmp6_in(i, f + o, e - o);
-    else if (nh == 17 && e - o >= 8)
-        udp_in(i, f + o, e - o);
+        icmp6_in(i, p, n);
+    else if (nh == 17 && n >= 8 && G16(p + 2) == 546 && G16(p) == 547)
+        dh6_in(i, p, n);                /* DHCPv6-Antwort                  */
+    else if (nh == 17 && n >= 8)
+        udp_in(i, p, n);
     else if (nh == 6)
-        tcp_in(i, f + o, e - o);
+        tcp_in(i, p, n);
 }
 
 static void frame_in(int i, fp f, unsigned len)
@@ -816,6 +983,7 @@ static unsigned e_run(void __far *v)    /* Nachlauf                      */
         rtail = (unsigned char)((t + 1) % NSLOT);
     }
     arp_tick();
+    ra_tick();
     tcp_tick();
     for (i = 0; i < NNETIF; i++)
         if (nif[i].up) {

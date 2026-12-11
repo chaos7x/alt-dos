@@ -70,6 +70,80 @@ static unsigned rwnd(struct sock *s)    /* eigenes Fenster                 */
     return BLK - s->ru;
 }
 
+/* ---- Pfad-MTU (RFC 1191, RFC 8201) ------------------------------------
+   Meldet ein Router, dass ein Segment zu gross war (ICMP 3/4 bzw. ICMPv6
+   Packet Too Big), wird die Segmentgroesse der Verbindung gesenkt und ab
+   snd_una neu gesendet. Gemerkt wird die Grenze je Ziel 10 Minuten, damit
+   neue Verbindungen gleich klein anfangen. Untergrenze 576 bzw. 1280. */
+#define NPMTU   4
+static struct {
+    unsigned char a[16];
+    unsigned      mss;                  /* 0 = frei                        */
+    unsigned long t;
+} pmc[NPMTU];
+
+/* Segmentgroesse m fuer Ziel a begrenzen (eigene MSS, gemerkte Pfad-MTU) */
+static unsigned mss_cap(const unsigned char __far *a, unsigned m)
+{
+    unsigned c = is_v4(a) ? TMSS : TMSS - 20, k;
+    for (k = 0; k < NPMTU; k++)
+        if (pmc[k].mss && eq(pmc[k].a, a, 16)) {
+            if (secs - pmc[k].t >= 600)
+                pmc[k].mss = 0;         /* abgelaufen: wieder gross probieren */
+            else if (pmc[k].mss < c)
+                c = pmc[k].mss;
+        }
+    return m > c ? c : m;
+}
+
+static void tcp_output(struct sock *s, int force);
+static void tcp_timer_on(struct sock *s);
+
+/* Fehlermeldung zu unserem Segment lp -> d:rp mit Folgenummer seq */
+static void tcp_pmtu(const unsigned char __far *d, unsigned lp, unsigned rp,
+                     unsigned long seq, unsigned mtu)
+{
+    unsigned m, k, j, o;
+    struct sock *s;
+    if (is_v4(d))
+        m = (mtu < 576 ? 576 : mtu) - 40;
+    else
+        m = (mtu < 1280 ? 1280 : mtu) - 60;
+    for (k = 0; k < NSOCK; k++) {
+        s = &sk[k];
+        if (!s->used || s->type != SOCK_STREAM || s->st < TS_SYNSENT ||
+            s->lport != lp || s->rport != rp || !eq(s->raddr, d, 16) ||
+            SEQ_LT(seq, s->snd_una) || SEQ_GE(seq, s->snd_max))
+            continue;                   /* passt zu keinem offenen Segment:
+                                           gefaelscht oder veraltet        */
+        for (o = 0; o < NPMTU && !(pmc[o].mss && eq(pmc[o].a, d, 16)); o++)
+            ;
+        if (o == NPMTU) {               /* neuer Eintrag: frei oder aeltester */
+            for (o = 0, j = 1; j < NPMTU; j++)
+                if (!pmc[j].mss || (pmc[o].mss && pmc[j].t < pmc[o].t))
+                    o = j;
+            cpy(pmc[o].a, d, 16);
+            pmc[o].mss = m;
+        } else if (m < pmc[o].mss)
+            pmc[o].mss = m;
+        pmc[o].t = secs;
+        if (m >= s->mss)
+            return;
+        s->mss = m;
+        if (s->cwnd > 2 * m)
+            s->cwnd = 2 * m;
+        s->rtt_on = 0;
+        if (s->st < TS_EST)
+            return;
+        s->snd_nxt = s->snd_una;        /* sofort kleiner neu senden       */
+        if (s->finsent && SEQ_LE(s->snd_nxt, s->tx_seq + s->tq))
+            s->finsent = 0;
+        tcp_output(s, 1);
+        tcp_timer_on(s);
+        return;
+    }
+}
+
 /* ein Segment senden: Daten ab Stelle doff im Sendering (relativ zu ts) */
 static void tcp_seg(struct sock *s, unsigned char fl, unsigned long seq,
                     unsigned doff, unsigned dlen)
@@ -386,9 +460,7 @@ static void tcp_in(int i, fp t, unsigned tl)
         s->rport = sp;
         s->parent = (signed char)si;
         s->rcv_nxt = seq + 1;
-        s->mss = opt_mss(t, thl);
-        if (s->mss > (is_v4(src) ? TMSS : TMSS - 20))
-            s->mss = is_v4(src) ? TMSS : TMSS - 20;
+        s->mss = mss_cap(src, opt_mss(t, thl));
         s->cwnd = 2 * s->mss;
         s->snd_wnd = w;
         s->iss = isn_new(s);
@@ -417,9 +489,7 @@ static void tcp_in(int i, fp t, unsigned tl)
         s->rcv_nxt = seq + 1;
         s->snd_una = ack;
         s->snd_wnd = w;
-        s->mss = opt_mss(t, thl);
-        if (s->mss > (is_v4(src) ? TMSS : TMSS - 20))
-            s->mss = is_v4(src) ? TMSS : TMSS - 20;
+        s->mss = mss_cap(src, opt_mss(t, thl));
         s->cwnd = 2 * s->mss;
         s->st = TS_EST;
         s->tmr = 0;

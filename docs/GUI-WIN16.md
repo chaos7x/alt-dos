@@ -3465,7 +3465,10 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   lehnt den TLS-Handshake von WGET ab, und die Spiegelnamen aus Debians
   Liste (jaist/netcologne/… .dl.sourceforge.net) gibt es nicht mehr.
   COREFONT lädt jetzt über HTTP (SHA-256 prüft), HTTPS nur als Rückfall;
-  offen: warum Cloudflare unseren TLS-1.2-Handshake ablehnt.
+  offen: warum Cloudflare unseren TLS-1.2-Handshake ablehnt – am
+  11.12.2026 nicht nachzustellen, WGET kommt über HTTPS an SourceForge
+  und weitere Cloudflare-Rechner heran (`docs/NETZWERK.md` „TLS mit
+  Cloudflare“).
 
 - **Excel 5 / Word 6 im Win16-Teilsystem** (Wunsch des Nutzers, 03.12.2026,
   Disketten von ihm, nur im Scratchpad `/tmp/claude-0/xl5`, `wd6`; danach

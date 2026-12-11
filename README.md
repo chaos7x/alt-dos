@@ -551,7 +551,11 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   IPCONFIG zeigt die IPv6-Adressen, PING/NC/NSLOOKUP nehmen IPv6-
   Adressen und Namen (`-4`/`-6` wählt die Familie), FIREWALL-Regeln
   nehmen IPv6-Netze (`FROM fd00::/8`, `LOCAL` = link-lokal oder eigenes
-  Präfix). Noch nicht: DHCPv6, MLD, Fragmente, Datenschutzadressen
+  Präfix). Seit 6.6 auch Pfad-MTU (ICMP „zerlegen nötig“/Packet Too
+  Big senken die Segmentgröße von TCP), Zusammensetzen von Fragmenten
+  (IPv4 und IPv6, bis 8 KB), MLDv2 (für Switches mit MLD-Snooping) und
+  DHCPv6 zustandslos (DNS-Server und Suffix, wenn der Router keinen
+  RDNSS nennt). Noch nicht: Datenschutzadressen, DHCPv6-Adressen
 - `WGET` holt Dateien über HTTP/1.1 (Bedienung wie GNU wget): `-O Datei`
   (`-O -` = Standardausgabe), `-P Verzeichnis`, `-c` setzt eine
   abgebrochene Datei fort (Range), `-q`, `-S` (Kopfzeilen), `-T s`,

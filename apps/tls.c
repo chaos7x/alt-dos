@@ -158,6 +158,8 @@ static void alert_send(unsigned lvl, unsigned desc)
 }
 
 /* naechsten Datensatz holen (entschluesselt) -> 0, sonst TLSE_* */
+static void why(const char *a, const u8 FAR *b, unsigned bn);
+
 static int rec_next(void)
 {
     u8 h[5], iv[12], aad[13];
@@ -189,8 +191,14 @@ static int rec_next(void)
             eof = 1;
             return TLSE_OK;
         }
-        if (rb[0] == 2)
+        if (rb[0] == 2) {               /* Nummer fuer die Meldung (40 =  */
+            static u8 an[3];            /* handshake_failure, RFC 5246 7.2) */
+            an[0] = (u8)('0' + rb[1] / 100);
+            an[1] = (u8)('0' + rb[1] / 10 % 10);
+            an[2] = (u8)('0' + rb[1] % 10);
+            why("Alert des Servers: ", an, 3);
             return TLSE_ALERT;
+        }
         rlen = 0;                       /* Warnung: uebergehen            */
     }
     return TLSE_OK;

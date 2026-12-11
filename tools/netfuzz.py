@@ -3,7 +3,8 @@
 # (Karte rtl8139 oder ne2k_pci, im Gast TCPIP.SYS /NOFW mit DHCP,
 # DETACH NC -l -k 5556 und eine NSLOOKUP-Schleife). Ausgaben in $NETFUZZ_DIR.
 # Gegenstelle 10.9.0.1 / fe80::1, fd00::1: ARP, ND, DHCP, RA, DNS (teils kaputt),
-# dann Runden mit verstuemmelten Paketen; nach jeder Runde Lebenszeichen
+# dann Runden mit verstuemmelten Paketen (auch Bruchstuecke, Pfad-MTU,
+# MLD, DHCPv6); nach jeder Runde Lebenszeichen
 # (Echo v4 + v6, TCP-Handshake an 5556). Aufruf: fuzz.py <runden> <je_runde> <seed>
 import socket, struct, time, random, sys, os
 OUT = os.environ.get('NETFUZZ_DIR', '.')
@@ -41,9 +42,9 @@ def csum(b):
     return t
 def ck(b): return (~csum(b)) & 0xFFFF
 def eth(dmac, et, pl): return dmac + MAC + struct.pack('>H', et) + pl
-def ip4(src, dst, proto, pl, ttl=64, fix=True, ihl=5, tl=None, frag=0, opts=b''):
+def ip4(src, dst, proto, pl, ttl=64, fix=True, ihl=5, tl=None, frag=0, opts=b'', ident=None):
     h = struct.pack('>BBHHHBBH4s4s', 0x40 | ihl, 0, tl if tl is not None else 20 + len(opts) + len(pl),
-                    R.randrange(65536), frag, ttl, proto, 0, src, dst) + opts
+                    R.randrange(65536) if ident is None else ident, frag, ttl, proto, 0, src, dst) + opts
     if fix: h = h[:10] + struct.pack('>H', ck(h)) + h[12:]
     return h + pl
 def ps4(src, dst, proto, n): return src + dst + struct.pack('>BBH', 0, proto, n)
@@ -196,7 +197,7 @@ def topt():
         else: o += bytes([k, R.randrange(256)]) + rb(R.randrange(10))
     return o[:40]
 def gen():
-    k = R.randrange(22)
+    k = R.randrange(27)
     gm = G['mac']
     if k == 0: return eth(gm, R.choice([0x800, 0x86DD, 0x806]), rb(R.randrange(0, 80)))
     if k == 1:   # IPv4-Kopf verbogen, Pruefsumme richtig
@@ -280,6 +281,28 @@ def gen():
                    R.choice([0x04, 0x14, 0x10, 0x11]), ph=ph4(6))))
     if k == 21:  # Echo v6 an Multicast / Riesen-Echo
         return eth(mcmac(p6('ff02::1')), 0x86DD, icmp6(LL, p6('ff02::1'), 128, 0, b'\0\1\0\1' + rb(R.choice([0, 1400, 1452])), hl=64))
+    if k == 22:  # IPv4-Bruchstuecke: Lage, Laenge, Rest-Bit, wenige Kennungen
+        d = rb(R.choice([1, 7, 8, 16, 100, 1480]))
+        return eth(gm, 0x800, ip4(IP4, GIP4, R.choice([17, 1, 6]), d, ident=R.randrange(4),
+                   frag=R.choice([0, 0x2000]) | R.choice([0, 1, 2, 185, 1000, 0x1FFF])))
+    if k == 23:  # IPv6-Fragmentkoepfe
+        fh = struct.pack('>BBHI', R.choice([17, 58, 6, 0, 44, 60]), 0,
+                         (R.choice([0, 8, 1232, 8184, 65528]) & 0xFFF8) | R.choice([0, 1, 6]), R.randrange(4))
+        return eth(gm, 0x86DD, ip6(LL, GL(), 44, fh + rb(R.choice([0, 1, 8, 9, 600, 1232]))))
+    if k == 24:  # ICMP "zerlegen noetig" mit Muell innen (Pfad-MTU)
+        inner = ip4(GIP4, IP4, R.choice([6, 17]), struct.pack('>HHI', 5556, R.randrange(65536), R.randrange(1 << 32)))[:R.choice([20, 28, 40])]
+        m = bytes([3, 4, 0, 0, 0, 0]) + struct.pack('>H', R.choice([0, 1, 68, 576, 1000, 1500, 65535])) + inner
+        m = m[:2] + struct.pack('>H', ck(m)) + m[4:]
+        return eth(gm, 0x800, ip4(IP4, GIP4, 1, m))
+    if k == 25:  # ICMPv6 Packet Too Big mit Muell innen
+        inner = ip6(G['ga'] or GL(), GA, R.choice([6, 17, 44]), struct.pack('>HHI', 5556, R.randrange(65536), R.randrange(1 << 32)) + rb(12))
+        return eth(gm, 0x86DD, icmp6(GA, G['ga'] or GL(), 2, 0, struct.pack('>I', R.choice([0, 1279, 1280, 1400, 1500, 0xFFFFFFFF])) + inner[:R.choice([8, 40, 48, 56, 80])], hl=64))
+    if k == 26:  # MLD-Anfragen und DHCPv6-Antworten ohne Anfrage
+        if R.random() < .5:
+            return eth(mcmac(p6('ff02::1')), 0x86DD, icmp6(R.choice([LL, GA]), p6('ff02::1'), 130, 0,
+                       struct.pack('>H', R.choice([0, 1, 1000, 0x8000, 0xFFFF])) + b'\0\0' + rb(R.choice([0, 16, 20, 24, 40])), hl=R.choice([1, 1, 255])))
+        d = bytes([7]) + rb(3) + rb(R.randrange(60))
+        return eth(gm, 0x86DD, ip6(LL, GL(), 17, udp(547, 546, d, ph6(17), ulen=R.choice([None, None, 5, 300]))))
 def diag():
     got = []
     def h(f):

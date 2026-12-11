@@ -608,9 +608,11 @@ Was erledigt ist, steht mit Prüfung in den Dokumenten unter `docs/`
   Rechnerseite mit eigenem Rechnerticket erledigt (11.12.2026, `NAME$`
   aus DOMAIN.KEY, auch ohne Anmeldung, `docs/NETZWERK.md`).
   KINIT liegt seit 10.12.2026 auf Diskette 2 (Platz für FIREWALL).
-- **Netz**: DHCPv6, MLD, Fragmente, Pfad-MTU, Cloudflare lehnt TLS von
-  WGET ab – `docs/NETZWERK.md` (Firewall ausgehend, DENY und SAVE
-  erledigt, 10.12.2026). Weitere Netzkarten
+- **Netz**: DHCPv6 (zustandslos), MLD, Fragmente, Pfad-MTU erledigt
+  (11.12.2026, `docs/NETZWERK.md` „Pfad-MTU, Fragmente, MLD, DHCPv6“);
+  Cloudflare/TLS nicht nachzustellen (WGET kommt heute durch, „TLS mit
+  Cloudflare“ – bei erneutem Fehler Meldung vom Nutzer) – Firewall
+  ausgehend, DENY und SAVE erledigt, 10.12.2026. Weitere Netzkarten
   (Wunsch des Nutzers, 09.12.2026, statt PPP/Modem): WD8003/WD8013,
   3C503, 3C509B, PCnet-ISA (PCNETISA.SYS), Intel PRO/100 (E100.SYS) und
   DEC Tulip (TULIP.SYS), VIA Rhine (RHINE.SYS), SMC EPIC/100 (EPIC.SYS)

@@ -141,9 +141,10 @@ im Modul und wachen über `net_kick` bzw. Fristen auf.
   verzögertes ACK, Nagle, TIME_WAIT gekürzt; kein SACK, keine Fenster-
   skalierung (16-Bit-Fenster reicht hier).
 - IPv6 umgesetzt 18.11.2026 (`net/ip6.h`), abweichend vom Entwurf
-  unten: Fragmente werden verworfen, kein MLD, keine Pfad-MTU, kein
-  DHCPv6 (DNS nur aus RDNSS), keine Datenschutzadressen; Kennung EUI-64
-  statt RFC 7217. Ein Nachbarcache für ARP und ND (16-Byte-Schlüssel),
+  unten: keine Datenschutzadressen, DHCPv6 nur zustandslos; Kennung
+  EUI-64 statt RFC 7217. Fragmente (IPv4 und IPv6), Pfad-MTU, MLD und
+  DHCPv6 seit 11.12.2026 (Abschnitt „Pfad-MTU, Fragmente, MLD,
+  DHCPv6“). Ein Nachbarcache für ARP und ND (16-Byte-Schlüssel),
   eigene gespiegelte Rahmen (gleiche Absender-MAC) werden verworfen.
   Je Karte eine globale und eine lokale Adresse (ULA fc00::/7) neben
   der link-lokalen: kündigt der Router beide Präfixe an (Fritz!Box:
@@ -195,7 +196,8 @@ TLS als eigene Stufe. Zuletzt Kerberos/LDAP/SMB (siehe CLAUDE.md).
 4. TCP, Sockets komplett, DNS. Test gegen einen Server auf dem Rechner
    (QEMU `guestfwd`/10.0.2.2), Durchsatz messen.
 5. IPv6: ND, SLAAC, ICMPv6, RDNSS/DHCPv6 – TCP/UDP und Sockets
-   bleiben, wie sie sind. (Erledigt 18.11.2026 ohne DHCPv6.) Test in QEMU (`ipv6=on`, fec0::/64) und am
+   bleiben, wie sie sind. (Erledigt 18.11.2026 ohne DHCPv6; DHCPv6,
+   MLD, Fragmente, Pfad-MTU 11.12.2026.) Test in QEMU (`ipv6=on`, fec0::/64) und am
    LAN des Nutzers.
 6. Weitere Karten: PCnet (VMware, VirtualBox), e1000, NE2000 ISA/
    ne2k_pci (86Box SCAT/486). Erledigt: NE2000 (18.11.2026), PCNET.SYS
@@ -562,6 +564,98 @@ echte Karten, DP83816.
   je Programm, INI und Werkzeug direkt danach – bevor ein Programm lauscht.
 - Packet-Driver-Boxen laufen später durch denselben Filter.
 
+## Pfad-MTU, Fragmente, MLD, DHCPv6 (6.6, 11.12.2026)
+
+Die Reste aus dem IPv6-Entwurf, dazu dasselbe für IPv4 (TCPIP.SYS
+danach 37,6 KB, Speicher C74Dh -> D37Ch):
+
+- **Pfad-MTU** (RFC 1191, RFC 8201; `tcp_pmtu`/`mss_cap` in
+  `net/tcp.h`): ICMP 3/4 („zerlegen nötig“, gesendet wird immer mit DF)
+  und ICMPv6 Packet Too Big senken die Segmentgröße der Verbindung, die
+  das zu große Segment geschickt hat, und senden ab `snd_una` sofort
+  kleiner neu. Angenommen wird die Meldung nur, wenn das zitierte
+  Segment zu einer offenen Verbindung passt (Adressen, Ports, Folge-
+  nummer zwischen `snd_una` und `snd_max`, RFC 5927) – gefälschte
+  Meldungen können eine Verbindung nicht kleinrechnen. Untergrenze 576
+  bzw. 1280 (MSS 536/1220). Alte Router ohne MTU-Angabe: Stufen 1492,
+  1006, 576 nach der Länge des zitierten Pakets. Die Grenze gilt je
+  Ziel 10 Minuten (4 Einträge), neue Verbindungen fangen gleich klein
+  an. Anlass: DSL mit PPPoE (1492) und IPv6-Tunnel (1480) – ohne
+  Pfad-MTU hängen große Übertragungen, sobald der Router kein MSS-
+  Clamping macht. UDP sendet weiter höchstens eine MTU (DNS, DHCP,
+  Kerberos über UDP sind klein).
+- **Fragmente zusammensetzen** (RFC 791, RFC 8200 4.5; `ra_add` in
+  `net/tcpip.c`): ein Datagramm zur Zeit, bis 8 KB, in zwei
+  benachbarten 4-KB-Blöcken des Pufferpools (nur solange es läuft).
+  Reihenfolge egal; überlappende Bruchstücke verwerfen das ganze
+  Datagramm (RFC 5722, auch bei IPv4 – sonst lassen sich Filter
+  umgehen); nach 10 s ohne Vollständigkeit verworfen, ein anderes
+  Datagramm verdrängt ein angefangenes erst nach 2 s. IPv6 „atomare“
+  Bruchstücke (Offset 0, kein Rest, RFC 6946) gehen ohne Puffer durch;
+  Bruchstücke mit weiteren Erweiterungsköpfen werden verworfen. Selbst
+  zerlegt wird nie.
+- **MLDv2** (RFC 3810, nur als Teilnehmer; `mld_send`/`mld_query` in
+  `net/ip6.h`): Alle eigenen Adressen haben dieselbe Kennung, also eine
+  Solicited-Node-Gruppe. Sie wird beim Anmelden der Karte gemeldet
+  (vor der DAD mit Absender ::, RFC 3590) und nach 1 s noch einmal,
+  auf eine Anfrage (allgemein oder für unsere Gruppe, Hop-Limit 1,
+  Absender link-lokal) nach zufälliger Wartezeit bis zur erlaubten
+  Antwortzeit (höchstens 1 s). Hop-by-Hop-Kopf mit Router Alert.
+  Fragt ein MLDv1-Router (24-Byte-Anfrage), antwortet TCPIP.SYS fortan
+  mit MLDv1-Berichten (RFC 2710). Anlass: Switches mit MLD-Snooping
+  lassen sonst Neighbor Solicitations an die Gruppe nicht mehr durch –
+  der Rechner ist dann über IPv6 nach einigen Minuten nicht mehr
+  erreichbar.
+- **DHCPv6 zustandslos** (RFC 8415, Information-Request;
+  `dh6_send`/`dh6_in`): Setzt der Router im RA das O- oder M-Bit und
+  nennt keinen RDNSS, fragt TCPIP.SYS ff02::1:2 (bis 4 Versuche, je
+  4 s) nach DNS-Servern (Option 23, erster wird DNS) und Suchliste
+  (24, erste Domäne wird das DNS-Suffix, wenn DHCP für IPv4 keins
+  nennt). Adressen per DHCPv6 (zustandsbehaftet) weiter nicht – SLAAC
+  reicht in Heimnetzen, Windows-Server-Netze ohne SLAAC bleiben offen.
+
+Geprüft in QEMU (Socketnetz) mit einer eigenen Gegenstelle in Python
+(Router, ND, DHCP, TCP-Senke mit MTU-Grenze, zerlegte UDP-Antworten,
+MLD-Anfragen, DHCPv6-Server): `NC Ziel 7000 < TCPIP.SYS` über IPv4
+(Grenze 1000) und IPv6 (Grenze 1280) – je zwei Meldungen, danach alle
+37.603 Byte, MD5 gleich; Router ohne MTU-Angabe: Stufen 1500 -> 1492
+-> 1006 -> 576, MD5 gleich. Zerlegte UDP-Antwort (3.030 Byte in 3
+Stücken) in umgekehrter und richtiger Reihenfolge über beide Familien
+vollständig bei NC; mit einem überlappenden Stück nichts. MLD:
+Beitritt von :: und von der link-lokalen Adresse, Antwort auf v2-
+Anfrage (Satzart 2) nach 0,6 s, auf v1-Anfrage ein v1-Bericht an die
+Gruppe. DHCPv6: IPCONFIG zeigt fd00::53 und Suffix `atdos.test`.
+`tools/netfuzz.py` kennt fünf neue Störungen (Bruchstücke v4/v6 mit
+wilden Längen und Lagen, ICMP 3/4 und Packet Too Big mit Müll innen,
+MLD-Anfragen und DHCPv6-Antworten ohne Anfrage): 15 Runden, 6.117
+Rahmen, Gast lebt, TCP jede Runde; kurze PING-Aussetzer in 3 Runden –
+der alte TCPIP.SYS zeigt mit demselben Lauf 2 (voller Empfangsring,
+siehe Testfallen beim Störsender). Treiber und Karten sind nicht
+berührt, daher kein 86Box-Lauf (reine Protokolllogik).
+Gefunden dabei: DHCP für IPv4 löschte bei jeder Antwort das DNS-
+Suffix, auch wenn es aus DHCPv6 kam – jetzt nur, solange DHCPv6 keins
+geliefert hat.
+
+### TLS mit Cloudflare (11.12.2026)
+
+Vom Nutzer gemeldet (86Box, echtes Netz): SourceForge hinter
+Cloudflare lehnte den Handshake von WGET ab (`docs/GUI-WIN16.md`,
+COREFONT). Heute nicht nachzustellen: Über den Tunnel dieser Umgebung
+(Relais auf dem Rechner, das nach SNI per CONNECT weiterreicht; im
+Gast HOSTS -> 10.0.2.2, echtes Zertifikat, kein Proxy dazwischen)
+schließt WGET in QEMU den Handshake mit downloads.sourceforge.net
+(ECDHE-ECDSA, Kette YE2 -> Root YE -> ISRG Root X2, Server geprüft),
+www.cloudflare.com (1,3 MB), cdnjs.cloudflare.com, one.one.one.one
+und discord.com ab. www.npmjs.com antwortet nach dem Handshake mit
+HTTP 403 – eine Bot-Regel von Cloudflare für „Wget“ als User-Agent
+(curl mit demselben Namen bekommt auch 403), kein TLS-Fehler. Der
+ClientHello selbst (2 Verfahren, SNI, x25519/secp256r1, EMS,
+renegotiation_info) wird von allen angenommen. Damit sich ein neuer Fehler
+einordnen lässt, nennt WGET bei „der Server hat die Verbindung
+abgelehnt“ jetzt die Alert-Nummer des Servers (`tls_why`, z. B. 040 =
+handshake_failure, 070 = protocol_version, 112 = unrecognized_name);
+bleibt der Fehler am Netz des Nutzers, diese Zeile nachreichen lassen.
+
 ## Offene Punkte
 
 - Platz im Kernel für `net.c`: KTEXT4 hat ~45 KB frei; DGROUP nur ein
@@ -571,7 +665,8 @@ echte Karten, DP83816.
 - Speicher: 16-Byte-Adressen kosten je TCP-Block ~24 Byte mehr – bei
   32 Sockets unter 1 KB, dafür kein zweiter Code für IPv6 in TCP/UDP.
 - IPv6-Datenschutzadressen (RFC 4941), DHCPv6 mit Adressvergabe,
-  Mobile IPv6: später nach Bedarf.
+  Mobile IPv6: später nach Bedarf. Selbst zerlegen (UDP über eine MTU)
+  ebenso.
 
 ## TLS (6.3, Stufe 1: Verschlüsselung)
 
