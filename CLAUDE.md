@@ -284,6 +284,13 @@ auch ohne Treiber Busverkehr, auf dem 286 lohnend. Die 2D-Einheit
 Bild und PCI-Matrox – auf `5.x` nur, wenn VESA nachkommt (Treiber
 dann mit `-2`, 32-Bit-MMIO-Zugriffe als zwei 16-Bit-Hälften geht bei
 den MGA-Registern nicht – erst prüfen).
+(56) Mauszeiger in Hardware (main cbbc706/63364ca): `DH_GFXREG` 38 ->
+`DRV_GFX` 11 aus `gfx_in`/`gfx_out`, `DH_GFXFG` mit BX = 1, `hwc_*` in
+gui/gdi.c – nur zusammen mit MGA.SYS (siehe 55). Unabhängig davon
+mitnehmen, falls VESA kommt: frische Sitzung ohne Sicherung
+(`VESA_SETNS`) beim ersten Einschalten löschen (`gfx_lost` = 2 in
+`vio_setvesa`/`vesa_copy`, sonst steht das alte Bild da), und die
+GUI.LOG-Zeilen bei abgelehntem Modus/fehlendem Schattenbild.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
