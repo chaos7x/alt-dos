@@ -1350,6 +1350,24 @@ der Wirt nach 168Ah keine LDT-Einträge mehr selbst vergeben. Geprüft:
 QEMU und 86Box P3B-F – `WIN` (KRNL286) startet wie vorher, DOOM 1.9
 Timedemo (QEMU).
 
+Erledigt (11.12.2026): `dp_switch` legt die Selektoren, die Windows
+(`__0000H` … `__F000H`) und DOS-Extender per DPMI 0002h holen, gleich
+beim Eintritt in den PM an (0000h, 0040h, A000h, B000h, B800h, C000h,
+D000h, E000h, F000h, Tabelle `dp_fixseg`, Grenze FFFFh, Daten). 0002h
+findet sie über den vorhandenen Vergleich; sie liegen vor der
+Übernahme der Freiliste durch KRNL und landen nie darin. Kostet 9
+LDT-Einträge je DPMI-Programm. Ein erster Versuch, nach 168Ah auch
+Einträge mit Byte 6 = 0Fh (KRNLs Freiliste) in `ldt_alloc` zu
+überspringen, ließ KRNL386 sofort enden – KRNL erwartet, dass DPMI
+0000h weiter aus dieser Liste vergibt; nicht übernommen. Geprüft mit
+Windows 3.1 deutsch (ISO des Nutzers, nur zum Testen, Express-Setup in
+der Box durchgelaufen): `WINLDR SYSTEM\KRNL386.EXE` in QEMU und 86Box
+n386m (386DX/40, 16 MB, GD5434) bis zum Programm-Manager; Gegenprobe
+mit dem alten Kernel in 86Box: KRNL386 endet wie im November. KRNL286
+(QEMU, 86Box n386m) unverändert bis zum Programm-Manager. KRNL386
+bleibt eine Prüfung des Wirts: `WIN` nimmt im Standardmodus weiter
+KRNL286.
+
 **Datei-Manager (vom Nutzer gemeldet, 24.11.2026).** Die Bezeichnung
 eines Laufwerks erschien als „[????1“, ein Lesefehler auf D: kam als
 Textabfrage des Box-Kerns (A/I/W/F) und Windows stand danach. WINFILE
@@ -1988,8 +2006,8 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   KRNL386 (nur von Hand, Standard-Modus nimmt immer KRNL286): Ausnahme-
   Stapel jetzt gleich in dp_switch (KRNL386 übernimmt nach 168Ah alle
   freien LDT-Einträge selbst), al_write kann BTS/BTR/BTC; in QEMU bis zum
-  Programm-Manager, in 86Box Kollision beim 0002h-Selektor – zurückgestellt
-  (docs/DOSKERN.md „KRNL386“). Vom Nutzer gemeldet (24.11.2026, offen):
+  Programm-Manager; 86Box (Kollision beim 0002h-Selektor) erledigt
+  11.12.2026: 0002h-Selektoren beim PM-Eintritt (docs/DOSKERN.md „KRNL386“). Vom Nutzer gemeldet (24.11.2026, offen):
   WIN langsamer als unter DOS (24.11.2026 verbessert: DPMI 0501h holt
   Seiten erst beim ersten Zugriff – `PTE_LAZY`, swap.c `lazy_in` –,
   `al_more` erledigt Folge-MOVs auf den LDT-Alias mit, PM-1680h schläft;

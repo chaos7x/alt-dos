@@ -595,7 +595,8 @@ Was erledigt ist, steht mit Prüfung in den Dokumenten unter `docs/`
   offenen Punkte dieser Liste erledigt sind; bis dahin bleibt 2 MB
   Rauchtest ohne GUI.
 - **Registry**: weitere Einzeldateien umstellen – `docs/REGISTRY.md`.
-- **Box**: KRNL386 in 86Box, Leerlauf 1689h erledigt (10.12.2026, mit
+- **Box**: KRNL386 in 86Box erledigt (11.12.2026, 0002h-Selektoren beim
+  PM-Eintritt, `docs/DOSKERN.md` „KRNL386“), Leerlauf 1689h erledigt (10.12.2026, mit
   echtem Windows 3.1 noch nachzumessen), DEFRAG/FASTOPEN
   (zurückgestellt) – `docs/DOSKERN.md`; Grafiktreiber der Karte für
   Windows 3.1 – `docs/WIN31-GRAFIK.md`; Latch-Kopien hinten bewusst

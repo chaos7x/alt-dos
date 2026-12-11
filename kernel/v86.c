@@ -4803,6 +4803,12 @@ static int sel_ok(int t, unsigned s)
    ueberspringen, ab lm_hint suchen: KRNL von Windows holt Tausende
    Selektoren einzeln - vorher lief jede Suche von Eintrag 1 an mit einem
    Fensterwechsel je Bit (beim Start von Windows ~11 % der Zeit) */
+/* Segmente, die Windows (KRNL __0000H ... __F000H) und DOS-Extender
+   per DPMI 0002h holen: beim Wechsel in den PM schon angelegt */
+static const unsigned dp_fixseg[] = {
+    0x0000, 0x0040, 0xA000, 0xB000, 0xB800, 0xC000, 0xD000, 0xE000, 0xF000
+};
+
 static int ldt_alloc(int t, unsigned n)
 {
     unsigned i, k, lim = LDTN(t), first = 0xFFFF;
@@ -4851,6 +4857,7 @@ static void ldt_free(int t, unsigned i)
    werden nicht vorhanden - so kommt kein Programm an Ring 0. */
 #define AL_LP     0x7FFF0UL             /* lineare Seite (unter 2 GB)    */
 #define DP_MSDOS  0x054C                /* Einsprung: HLT; RETF          */
+
 static unsigned dp_alias[NBOX];        /* Selektor (0 = keiner)         */
 
 static int ldt_grow(int t);
@@ -5382,6 +5389,14 @@ static unsigned dp_switch(struct v86_frame *f, int t)
     k = ldt_alloc(t, 1);                        /* Stummel-Segment F000  */
     ldesc(t, k, 0xF0000UL, 0xFFFF, 0xFA, 0);
     dp_stub[t] = SEL(k);
+    /* Selektoren fuer DPMI 0002h gleich anlegen (6.6): KRNL386 uebernimmt
+       nach 168Ah alle freien LDT-Eintraege in eine eigene Freiliste - ein
+       spaeter vom Wirt vergebener 0002h-Selektor (F000h) landete in dieser
+       Liste und wurde von KRNL ueberschrieben (86Box: #GP beim Lesen von
+       F000:FFFE). 0002h findet diese hier ueber den Vergleich unten. */
+    for (i = 0; i < sizeof(dp_fixseg) / sizeof(dp_fixseg[0]); i++)
+        if ((int)(k = (unsigned)ldt_alloc(t, 1)) >= 0)
+            ldesc(t, k, (unsigned long)dp_fixseg[i] << 4, 0xFFFF, 0xF2, 0);
     /* Standard-PM-Vektoren: Stummel "HLT; n; IRET(D)" in der BIOS-Seite */
     scratch_map(pte_get(t, 0xF0) & ~0xFFFUL, 4095);
     for (i = 0; i < 256; i++)
