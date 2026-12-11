@@ -1611,6 +1611,16 @@ void __far gptr_update(void)
     gptr_update_v(0);
 }
 
+/* DH_GFXFG (6.6): Sitzung s vorn, Karte haelt ihr Grafikbild? Treiber
+   mit Zeichenwerk (MGA.SYS) zeichnen nur dann - sonst landete z. B. die
+   GUI im Hintergrund im Bild einer Box mit Windows im selben Modus.
+   Sitzungswechsel laufen nur im Kernel, nicht im Interrupt: zwischen
+   dieser Pruefung und dem Ende der Treiberanforderung wechselt nichts */
+int __far gfx_isfg(int s)
+{
+    return s >= 0 && s == fg && ses[s].gfx && hw_gfx == ses[s].gfx;
+}
+
 /* Energieverwaltung (apm.c): vor dem Schlaf das Grafikbild der Sitzung
    vorn sichern wie beim Sitzungswechsel; nach dem Aufwachen die Karte
    ganz neu einstellen (Text: Register, Zeichensatz, Zeilen; Grafik:

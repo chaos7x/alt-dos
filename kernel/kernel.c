@@ -6964,6 +6964,8 @@ unsigned devhlp_dispatch(unsigned fn, unsigned dsel, unsigned bx, unsigned cx)
         return blk_read((int)bx, ((unsigned long)devhlp_dx << 16) | cx) ? 1 : 0;
     case DH_PAGES:                      /* 6.6: Seiten fuer den Balloon   */
         return drv_pages(bx, dsel, devhlp_dx);
+    case DH_GFXFG:                      /* 6.6: Grafik vorn (MGA.SYS)     */
+        return current >= 0 && gfx_isfg(task[current].session);
     case DH_ENTROPY:                    /* 6.6: Zufall vom Wirt (apm.c)   */
         ent_feed(dsel, bx, cx);
         return 0;

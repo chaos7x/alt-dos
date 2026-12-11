@@ -530,6 +530,7 @@ unsigned __far apm_ver(void);               /* vesa.c: APM-Version (12h = 1.2) *
 int __far apm_off(void);                   /* vesa.c: APM aus, nur bei Fehler zurueck */
 int __far acpi_off(void);                  /* vesa.c: ACPI S5, nur bei Fehler zurueck */
 void __far pci_pm(int wake);                /* bus.c: PCI-Koepfe sichern/zurueck */
+int __far gfx_isfg(int s);                 /* vgagfx.c: DH_GFXFG */
 void __far vio_pm(int wake);                /* vgagfx.c: Bild vor/nach dem Schlaf */
 void __far apm_call(void *r, unsigned ax, unsigned bx, unsigned cx, int bios);  /* vesa.c */
 void __far apm_poll(void);                  /* apm.c: Ereignisse (aus tmr_poll) */

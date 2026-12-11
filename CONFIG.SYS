@@ -63,6 +63,10 @@ REM DEVICE=VIORNG.SYS
 REM USB-Sticks an UHCI (Intel PIIX3/PIIX4, VIA), FAT oder exFAT. /NOIRQ =
 REM Abfragebetrieb. Danach geht eine USB-Tastatur ueber das BIOS nicht mehr
 REM DEVICE=UHCI.SYS
+REM Matrox Millennium, Mystique, Millennium II: 2D-Einheit der Karte fuer
+REM die Oberflaeche (Fuellen, Fenster verschieben) in 256 Farben, High und
+REM True Color; den Modus stellt weiter das VESA-BIOS ein
+REM DEVICE=MGA.SYS
 REM Maus: sucht PS/2, seriell, Bus. /PS2 /COM1 /COM2 /BUS legt fest
 DEVICE=MOUSE.SYS
 REM Sound Blaster 1.0-AWE64, OPL, MPU. /A:220 /I:5 /D:1 /H:5 /M:330

@@ -1105,3 +1105,51 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   holen), virtio-serial mit qemu-guest-agent (Proxmox: Herunterfahren,
   IP-Anzeige), virtio-rng. Start von virtio-blk braucht das SeaBIOS-
   INT 13h nur für Bootsektor/preload.
+
+- Matrox `MGA.SYS` (6.6, 11.12.2026, Wunsch des Nutzers – er nutzt eine
+  Millennium II): 2D-Einheit der Millennium (2064W, 102B:0519), Mystique
+  (1064SG/1164SG, 051A) und Millennium II (2164W, 051B PCI, 051F AGP)
+  für die GUI. Den Modus stellt weiter das VESA-BIOS der Karte ein, der
+  Treiber nimmt der GUI nur zwei Dinge ab: Rechtecke füllen (Trapez-
+  Füllung, einfarbig) und Bereiche auf dem Bildschirm kopieren (BITBLT,
+  Richtung je nach Überlappung wie im XFree86-Treiber `mga`, MIT) – in
+  256 Farben, High Color (5-5-5 und 5-6-5) und True Color.
+  Register nach den Matrox-Unterlagen und XFree86 nachgelesen, Aufteilung
+  der BARs in der Nachbildung von 86Box (`vid_mga.c`, nur gelesen):
+  Millennium und Mystique bis Rev. 2 BAR 0 = Register, ab Mystique 220
+  und Millennium II BAR 1. Der Treiber blendet die 16 KB Register mit
+  `DH_PHYSMAP` ein und prüft beim Start lesend (STATUS nicht FFFFFFFFh).
+  - Schnittstelle: DosDevIOCtl an `MGA.SYS` (`MGA_INFO`, `MGA_SETUP`
+    Breite/Höhe/Byte je Zeile/Bit, `MGA_FILL`, `MGA_COPY`, Strukturen in
+    `fapi_abi.h`). Jede Operation stellt MACCESS, PITCH, YDSTORG,
+    Clipping und Ebenenmaske neu ein (nach einem Sitzungswechsel hat das
+    BIOS oder Windows in der Box alles umgestellt) und wartet, bis die
+    Einheit fertig ist (STATUS Bit 16; nach 20 Takten gilt die Karte als
+    hängend, der Treiber lehnt dann alles ab). Die Pitch muss ein
+    Vielfaches von 32 Punkten sein, sonst lehnt `MGA_SETUP` ab und die
+    GUI arbeitet wie ohne Treiber.
+  - Neuer DevHlp `DH_GFXFG` (37): 1, wenn die Sitzung des aufrufenden
+    Tasks vorn ist und die Karte ihr Grafikbild hält. Ohne die Prüfung
+    zeichnete die GUI im Hintergrund (Uhr) in das Bild einer anderen
+    Sitzung im selben Matrox-Modus (Windows 3.1 mit VBESVGA in der Box,
+    VDEMO). Sitzungswechsel laufen nur im Kernel, nie im Interrupt –
+    zwischen Prüfung und Ende der Anforderung wechselt nichts. Dazu prüft
+    der Treiber CRTCEXT3 Bit 7 (MGA-Modus des BIOS).
+  - Die GUI-Seite (Schattenbild bleibt maßgeblich, Liste geänderter
+    Rechtecke) steht in `docs/GUI-NATIV.md` „2D-Einheit“.
+  - Noch nicht: Mauszeiger in Hardware (TVP3026 bzw. DAC der Mystique –
+    braucht einen Haken beim Sitzungswechsel, sonst bleibt der Zeiger in
+    der Textsitzung stehen), eigene Modi über die PLLs, mehr als 3,4 MB
+    Bild, Bildwiederholrate (Stufe 2, Absprache mit dem Nutzer).
+  - Geprüft in 86Box P3B-F (Mauszeiger, Fenster verschieben per Tastatur,
+    Uhr öffnen/schließen): Millennium II 1024×768 mit 256 Farben und High
+    Color, 800×600 True Color; Mystique 1024×768 High Color (86Box zeigt
+    dort Weiß als 248/252/248 – auch ohne Treiber, Nachbildung);
+    Sitzungswechsel CMD <-> GUI mit Einheit; `VDEMO 1024 16` vorn in
+    einer zweiten Sitzung, 17 s lang, während die Uhr der GUI hinten
+    tickt – im VDEMO-Bild nichts von der GUI; Millennium II ohne
+    `MGA.SYS` unverändert. Prüfbauten (`-DMGA_TEST`) wie in
+    `docs/GUI-NATIV.md` „2D-Einheit“. QEMU (Bochs-VGA) mit
+    `DEVICE=MGA.SYS`: Treiber findet keine Karte, GUI 800×600 High Color
+    wie bisher. Auf echter Hardware noch nicht – die Millennium II des
+    Nutzers wäre der erste Test.

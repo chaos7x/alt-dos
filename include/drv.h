@@ -110,6 +110,10 @@ struct drv_req {
                                        unsigned long <- RAM, frei,
                                        verfuegbar (KB) -> AX = 0 ok
                                        (VIOBAL.SYS) */
+#define DH_GFXFG        37          /* 6.6: -> AX = 1, wenn die Sitzung des
+                                       aufrufenden Tasks vorn ist und die
+                                       Karte ihr Grafikbild haelt, sonst 0
+                                       (MGA.SYS: nur dann zeichnen) */
 #define DH_PUTS         0           /* BX = Text (DS des Treibers) ins Startprotokoll */
 #define DH_TICKS        1           /* -> AX = Systemtakt (100 Hz), untere 16 Bit */
 #define DH_DELAY        2           /* BX = Takte warten                */

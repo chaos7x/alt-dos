@@ -739,6 +739,31 @@ struct fapi_devioctl {
 #define VBAL_POLL           0       /* VIOBAL.SYS: Vorgabe des Wirts nachziehen,
                                        Statistik -> len = abgegebene MB
                                        (QEMUGA jede Sekunde) */
+/* MGA.SYS (Matrox Millennium, Mystique, Millennium II): 2D-Einheit fuer
+   die Oberflaeche im VESA-Modus. Koordinaten in Punkten des sichtbaren
+   Bildes (Anfang des Bildspeichers). Jede Operation wartet, bis die
+   Einheit fertig ist. FAPI_ERR_NOTREADY: Karte nicht im Grafikmodus der
+   Oberflaeche (Sitzung hinten) - dann wie ohne Treiber zeichnen. */
+#define MGA_INFO            0       /* -> buf: struct mga_info, len 4     */
+#define MGA_SETUP           1       /* buf: struct mga_setup              */
+#define MGA_FILL            2       /* buf: struct mga_fill               */
+#define MGA_COPY            3       /* buf: struct mga_copy (ueberlappend) */
+struct mga_info {
+    unsigned short dev;             /* PCI-Geraet 0519h/051Ah/051Bh/051Fh */
+    unsigned short rev;
+};
+struct mga_setup {
+    unsigned short w, h;            /* sichtbares Bild                    */
+    unsigned short pitch;           /* Byte je Zeile                      */
+    unsigned short bpp;             /* 8, 15, 16, 32                      */
+};
+struct mga_fill {
+    unsigned short x, y, w, h;
+    unsigned long  c;               /* Punktwert                          */
+};
+struct mga_copy {
+    unsigned short sx, sy, dx, dy, w, h;
+};
 struct fapi_viowin {
     unsigned char  rows, cols;      /* Zeilen des Puffers, 80             */
     unsigned char  row, col;        /* Cursor                             */
