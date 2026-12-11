@@ -77,9 +77,9 @@ mit echtem Windows zeigen.
   Ordinal-/Namensimporte) und meldet, welche davon AT-DOS nicht exportiert
   oder nur als Stummel hat. Für Office, die SDK-Beispiele, Spiele – die
   Programme bleiben unter `/tmp/claude-0`, ins Repo kommt nur das Werkzeug.
-- Stummel kenntlich machen: Funktionen, die nur 0/TRUE zurückgeben,
-  bekommen in `ordinals.txt` eine Markierung (fünfte Spalte `S`), damit
-  die Abdeckung „vorhanden“ und „echt“ trennt. `mkexp.py` ignoriert sie.
+- Stummel kenntlich machen: statt einer Markierung von Hand erkennt
+  `w16cov.py` sie selbst – Rumpf leer oder nur `return <Konstante>;`
+  (Spalte „Konst“; darunter auch gewollt feste Werte wie GetVersion).
 
 ### B. Vergleichstests W16REF (Kern der Testreihe)
 
@@ -229,9 +229,9 @@ Kern auch für 3.1. Gesehen im heutigen Wine (master vom 10.12.2026).
 
 ## Stufen
 
-1. **Abdeckung**: `tools/w16cov.py` mit `w16exports.txt`, Stummel-Spalte
-   in `ordinals.txt`, Importliste für Office und Notepad/Write. Klein,
-   reine Programmlogik.
+1. **Abdeckung**: `tools/w16cov.py` mit `w16exports.txt`, Erkennung der
+   Stummel, Importliste für Office und Notepad/Write. Klein, reine
+   Programmlogik. **Erledigt** (11.12.2026, Abschnitt unten).
 2. **Gerüst**: `w16log.c`, `R_KRNL` und `R_USER` (ohne Nachrichtenfolgen),
    `RUNALL`, `build/w16ref.img`, `w16cmp.py`; erste Sollwerte aus
    Windows 3.1 in 86Box. W16TEST bleibt als Funktionstest bestehen.
@@ -244,6 +244,38 @@ Kern auch für 3.1. Gesehen im heutigen Wine (master vom 10.12.2026).
 
 Jede Stufe endet mit der Liste der Abweichungen; behoben wird danach
 getrennt, je Fund ein Commit mit dem Testfall, der ihn zeigt.
+
+## Stand Stufe 1 (11.12.2026)
+
+- `tools/w16exports.txt`: 2.098 Exporte aus den Importbibliotheken von
+  Open Watcom (Spalte SDK = Windows-3.1-SDK, 1.375) und den 16-Bit-Specs
+  von wine-20020228 (Spalte Wine echt/stub). Neu erzeugen mit
+  `w16cov.py --make-list WINE-QUELLEN WATCOM/lib286/win`.
+- `tools/w16cov.py` (ohne Argumente): je Modul SDK-Exporte, umgesetzt,
+  nur Konstante, fehlend. Stand main 4e3891e: **1.241 von 1.375
+  SDK-Exporten umgesetzt**, 47 davon geben nur eine Konstante zurück,
+  134 fehlen. Die fehlenden sind fast alle intern (WEP, DM*-Treiber-
+  funktionen, Fensterprozeduren von DDEML/COMMDLG, WinOldAp-Haken,
+  STRESS.DLL ganz). Auffällig und von Programmen genutzt: KERNEL
+  `OpenPathName`/`DeletePathName`, `CallProcInstance`; USER
+  `QuerySendMessage`, `LockInput`; TOOLHELP `ClassFirst`/`ClassNext`;
+  OLECLI `OleQueryName`, `OleLockServer`/`OleUnlockServer`,
+  `OleExecute`, `OleCreateInvisible`, `OleRequestData`,
+  `OleSetColorScheme`, `OleQueryClientVersion`; SHELL
+  `AboutDlgProc`.
+- `w16cov.py --ne DATEI…`: liest Importe aus NE-Dateien (Nummer und
+  Name). Geprüft mit 25 Programmen aus WfW 3.11 (Notepad, Write,
+  Paintbrush, Kartei, Rechner, Datei-Manager, Programm-Manager, Uhr,
+  Solitär, Minesweeper, Systemsteuerung, Terminal, Zeichentabelle,
+  WinHelp, Medienwiedergabe, Klangrecorder, Druck-Manager, Zwischen-
+  ablage, Objekt-Packager, Recorder, SysEdit, RegEdit, Hearts, TaskMan,
+  PIF-Editor): alle Importe aus eingebauten Modulen sind da, bis auf
+  `KERNEL.76 DeletePathName` (Druck-Manager). Nur-Konstante in diesen
+  Programmen: GetVersion, GetWinFlags, CloseClipboard,
+  GetClipboardOwner, GetCaretBlinkTime, InSendMessage,
+  GetMessageExtraInfo, GetInternalIconHeader, midi-/waveInGetNumDevs –
+  Kandidaten für die Vergleichstests. Die Dateien liegen nur unter
+  `/tmp/claude-0` (KWAJ-gepackt auf der CD, entpackt mit libmspack).
 
 ## Grenzen und Regeln
 

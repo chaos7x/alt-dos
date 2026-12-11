@@ -592,7 +592,9 @@ Was erledigt ist, steht mit Prüfung in den Dokumenten unter `docs/`
   DRUCKMAN.EXE, 09.12.2026) – `docs/GUI-WIN16.md`.
   Testreihe für die Win16-API (Abdeckung gegen Wine-Specs, eigene
   Vergleichstests gegen Windows 3.1 in 86Box): Konzept freigegeben
-  11.12.2026, Stufe 1 und 2 begonnen – `docs/WIN16-TEST.md`.
+  11.12.2026, Stufe 1 erledigt (`tools/w16cov.py` mit
+  `tools/w16exports.txt`: Abdeckung, `--ne` für Importe echter
+  Programme), Stufe 2 begonnen – `docs/WIN16-TEST.md`.
 - **GUI mit 2 MB** erledigt (11.12.2026, vom Nutzer vorgezogen: der
   NE-Lader lädt Segment für Segment in den Programmbereich,
   `docs/SPEICHER.md` „Segmente je einzeln“; braucht die Auslagerungsdatei;
