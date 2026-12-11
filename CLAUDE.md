@@ -214,6 +214,10 @@ CMD-Größe auf Diskette 1 von 5.x prüfen.
 (43) Printers.xml in GPUPDATE (main 1da7c8b): SharedPrinter -> NET USE
 LPTn, Standarddrucker über Device in HKCU\...\Windows NT\CurrentVersion\
 Windows – reiner C-Code; DGROUP von GPUPDATE (main F354h) beachten.
+(44) Rechnerticket in GPUPDATE (main 79c10ab): Computerteil als NAME$
+mit dem Kennwort aus DOMAIN.KEY, Ablage %TEMP%\KRB5MACH.DAT, auch ohne
+Anmeldung; REM-Beispiel in AUTOEXEC.CMD – reiner C-Code; DGROUP von
+GPUPDATE (main F522h) beachten.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
