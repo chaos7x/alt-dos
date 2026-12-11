@@ -185,7 +185,8 @@ Wiederaufnahme“ (`docs/TREIBER.md` „APM-Schlaf“).
   `ext2.c` -> `EXT2.IFS` (ext2/3/4); lesend und schreibend (seit
   11.12.2026, nach jedem Schreibtest `fsck.exfat -n`): `exfat.c` ->
   `EXFAT.IFS` (Belegung über die Bitmap, NoFatChain solange
-  zusammenhängend, NameHash über `xup`), gemeinsame
+  zusammenhängend, NameHash über `xup`; CHKDSK über `UEXFAT.EXE`),
+  gemeinsame
   Namens-/Codepage-Hilfen in `ifs/modutil.h` (Codepage per `DH_CPTAB` bei
   jeder Anforderung, `DH_UNINOTE` für verlustbehaftete Namen), beide in
   `HDSYS4`. Start von HPFS:

@@ -911,6 +911,48 @@ Probe-CD das Verzeichnis des aktuellen Laufwerks und stellte nach
 blieb auf `\ORDNER`. Jetzt sichert es das Verzeichnis des Laufwerks aus
 dem Pfad (`DosQCurDirD`).
 
+## CHKDSK für exFAT: UEXFAT.EXE (11.12.2026)
+
+Wunsch des Nutzers („das fließt mit in CHKDSK ein“): CHKDSK fragt das
+Dateisystem ab und startet für exFAT `UEXFAT.EXE` aus `\DOS\SYSTEM`
+(Diskette 4, `HDSYS4`), wie UFAT/UHPFS (`apps/task_uexfat.c`,
+eigener Code nach der exFAT-Spezifikation). Es liest über
+`DosOpenDrive` (Sektoren), mit `/F` gesperrt, und prüft:
+
+- Bootbereich: Kennung, Prüfsumme der Sektoren 0–10 gegen Sektor 11,
+  Sicherung ab Sektor 12 (`/F`: kaputte Hauptkopie aus der Sicherung,
+  abweichende Sicherung neu), Kennung „unsauber“ und MediaFailure.
+- Bitmap (81h) und Großbuchstaben-Tabelle (82h, ausgepackt in zwei
+  64-KB-Segmenten, Prüfsumme) – mit der Tabelle des Datenträgers
+  rechnet es den NameHash nach.
+- Jeden Eintragssatz im Baum (ohne Rekursion, Stapel von 48
+  Verzeichnissen): SetChecksum, Strom- und Namenseinträge (dahinter
+  Herstellereinträge E0h+ erlaubt), NameHash, gültige Länge > Größe,
+  Datei ohne Cluster mit Länge, Verzeichnislänge; verwaiste
+  Folgeeinträge (C0h/C1h ohne 85h) löscht `/F`.
+- Jede Kette: im Bereich, nicht doppelt belegt (1 Bit je Cluster in
+  64-KB-Segmenten), fehlerhafte Cluster; zu kurz (`/F` kürzt die Länge
+  auf das Vorhandene), zu lang oder ohne Ende (`/F` setzt das Ende).
+- Zum Schluss die Bitmap gegen das wirklich Benutzte: verlorene Cluster
+  gibt `/F` frei, benutzte, aber freie belegt es. Bei doppelt belegten
+  Clustern oder Ketten außerhalb schreibt `/F` keine Bitmap (sonst sähe
+  Benutztes frei aus) und endet mit ERRORLEVEL 3.
+- Danach löscht `/F` die Kennung „unsauber“; `/V` zeigt jeden Pfad
+  (Unicode über CP437). ERRORLEVEL 0/1/3 wie die anderen.
+
+Zwei FATs (TexFAT) und Sektoren ungleich 512 Byte prüft es nicht.
+
+Geprüft in QEMU (pure Programmlogik über die Laufwerksschnittstelle):
+sauberer Stick (64 MB, 4-KB-Cluster) und IDE-Platte (128 MB, 32 KB,
+259 Dateien) ohne Fehler, gleiche Zählung wie `fsck.exfat`. Von außen
+beschädigte Kopien (Python): falsche SetChecksum, falscher NameHash,
+gültige Länge > Größe, verlorener und fehlender Bitmap-Eintrag,
+verwaiste Folgeeinträge (deren 9 Cluster danach verloren), unsauber,
+Bootprüfsumme falsch; zweites Abbild mit FAT-Kette zu kurz, ohne Ende
+und falschem NameHash – ohne `/F` dieselben Befunde wie `fsck.exfat -n`,
+mit `/F` (beim Start über die Kennung „unsauber“ automatisch) behoben,
+der nächste Lauf ohne Fehler und `fsck.exfat -n` sauber.
+
 ## FDISK mit Wahl des Dateisystems (10.12.2026)
 
 Wunsch des Nutzers („vorne am Anfang von FDISK macht es, seitdem es HPFS

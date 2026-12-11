@@ -431,7 +431,9 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   auf Platten und USB-Sticks (FAT-Ketten und zusammenhängende Dateien,
   Bitmap, Eintragssätze mit Prüfsumme und NameHash) – Namen in der
   Codepage der Sitzung, 8.3-Ersatznamen für ältere Programme und die
-  DOS-Box, Kopien auf FAT/HPFS behalten den Unicode-Namen. Auf Diskette 4
+  DOS-Box, Kopien auf FAT/HPFS behalten den Unicode-Namen. CHKDSK prüft
+  exFAT über `UEXFAT.EXE` (Bootbereich, Eintragssätze, Ketten, Bitmap;
+  `/F` repariert). Auf Diskette 4
   und in `\DOS\SYSTEM`; Einzelheiten in `docs/DATEISYSTEME.md`
 - USB-Sticks (6.6): `DEVICE=UHCI.SYS` – eigener kleiner USB-Stapel für
   UHCI-Controller (Intel PIIX3/PIIX4, VIA; P3B-F), USB-Massenspeicher
