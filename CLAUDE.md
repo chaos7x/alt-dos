@@ -218,6 +218,13 @@ Windows – reiner C-Code; DGROUP von GPUPDATE (main F354h) beachten.
 mit dem Kennwort aus DOMAIN.KEY, Ablage %TEMP%\KRB5MACH.DAT, auch ohne
 Anmeldung; REM-Beispiel in AUTOEXEC.CMD – reiner C-Code; DGROUP von
 GPUPDATE (main F522h) beachten.
+(45) TCPIP.SYS-Netzreste (main 47b720f): Pfad-MTU (tcp_pmtu/mss_cap in
+net/tcp.h), Zusammensetzen von Fragmenten (ra_add in net/tcpip.c, zwei
+benachbarte Pufferbloecke), MLDv2/v1 und DHCPv6 zustandslos (net/ip6.h,
+neue Felder in struct nif), DHCP v4 laesst ein Suffix aus DHCPv6 stehen;
+tools/netfuzz.py mit fuenf neuen Stoerungen; tls.c nennt bei Ablehnung
+die Alert-Nummer (tls_why) – alles C ohne 386-Befehle, keine 32-Bit-
+Multiplikation (dh6n * 400 als unsigned).
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
