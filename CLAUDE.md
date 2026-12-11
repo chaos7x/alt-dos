@@ -211,6 +211,9 @@ in build.sh für cmd/taskman/taskmgr/sntp), DisableCMD in CMD,
 DisableRegistryTools in REG, DisableTaskMgr in TASKMGR/TASKMAN, W32Time
 in SNTP, GPUPDATE leert auch CurrentVersion\Policies – reiner C-Code;
 CMD-Größe auf Diskette 1 von 5.x prüfen.
+(43) Printers.xml in GPUPDATE (main 1da7c8b): SharedPrinter -> NET USE
+LPTn, Standarddrucker über Device in HKCU\...\Windows NT\CurrentVersion\
+Windows – reiner C-Code; DGROUP von GPUPDATE (main F354h) beachten.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
