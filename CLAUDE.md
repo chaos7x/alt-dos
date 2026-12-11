@@ -779,6 +779,7 @@ Was zu einer späteren Version gehört, nicht vorziehen, sondern nachfragen.
 | `docs/DATEISYSTEME.md` | FAT32, CONVERT, Cache, CHKDSK/FORMAT, lange Namen, Joliet, Unicode, Codepages |
 | `docs/HPFS-NTFS.md` | HPFS/JFS/NTFS als Startlaufwerk: Bootblock, Module, Lizenzen, Stufen |
 | `docs/EXFAT-BOOT.md` | exFAT als Startlaufwerk (Konzept), Bauschalter `EXFAT_RW`, Patentlaufzeiten |
+| `docs/EXT-SCHREIBEN.md` | ext2/3/4 schreibend in `EXT2.IFS` (Konzeptentwurf): Journal, `UEXT2.EXE`, Zeitzone, Stufen |
 | `docs/LOOP-DBLSPACE.md` | Loop-Laufwerke, DoubleSpace/DriveSpace, PACKDISK |
 | `docs/TREIBER.md` | VGA/VESA, Maus, IDE, SCSI, AHCI, VirtIO, Ton, Busdienste, APM/ACPI, DEVLOAD |
 | `docs/WERKZEUGE.md` | CMD, EDIT, FM, Packprogramme, Textwerkzeuge, BACKUP, AT, MEM, Stub |

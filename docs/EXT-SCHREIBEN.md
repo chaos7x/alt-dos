@@ -1,0 +1,327 @@
+# ext2, ext3 und ext4 schreibend (Konzept, 11.12.2026)
+
+Stand: **Entwurf, wartet auf die Freigabe des Nutzers.** Noch kein Code.
+Fragen zu Schalter, Startprüfung, CHKDSK und Zeitzone am 11.12.2026
+vom Nutzer beantwortet (Ende des Dokuments).
+Anlass: Frage des Nutzers „Kann es sein, dass kein modernes FS in AT-DOS
+unterstützt wird?“ und „Welches lässt sich gut für 16 Bit umsetzen?“ –
+Antwort war die Rangfolge unten, vom Nutzer bestätigt („Ok. Passt“).
+
+Ergebnis vorweg:
+
+- **ext2 schreibend** passt gut zu 16 Bit: Blöcke 1–4 KB, 32-Bit-
+  Blocknummern, Bitmaps je Gruppe, keine Bäume außer dem (optionalen)
+  htree der Verzeichnisse. Aufwand etwa wie `HPFS.IFS` Stufe 2a.
+- **ext3** ist ext2 plus Journal (JBD2, physisch: ganze Blöcke werden
+  vorab ins Journal geschrieben). Zuerst das **Nachspielen** beim
+  Einhängen (hilft schon dem Lesen nach einem Linux-Absturz), danach
+  **eigene Transaktionen** – ein FAPI-Auftrag = eine Transaktion, sofort
+  zurückgeschrieben, das Journal ist nach jedem Auftrag wieder leer.
+- **ext4 schreibend nur für verstandene Merkmale**: Extents, 64 Bit
+  (Gruppendeskriptoren 64 Byte, Blöcke weiter unter 2^32), flex_bg,
+  uninit_bg/gdt_csum, metadata_csum mit CRC32C, extra_isize, huge_file,
+  dir_nlink. Alles andere hängt das Modul wie heute nur lesend ein.
+- Nicht in 6.x: NTFS schreibend (nur lesend, `docs/HPFS-NTFS.md`), JFS,
+  XFS, Btrfs (7.0). Start von ext ist nicht geplant.
+- Alles bleibt in **`EXT2.IFS`** (`ifs/ext2.c`), eigener Code nach den
+  offenen Beschreibungen, Muster `HPFS.IFS`. Prüfung mit `e2fsck -fn`
+  nach jedem Schreibtest.
+
+## Ist-Stand (`main`, 11.12.2026)
+
+`EXT2.IFS` (8,4 KB, `docs/DATEISYSTEME.md` „ext2/3/4 und exFAT als
+Module“) hängt ext2/3/4 lesend ein: Superblock, Gruppendeskriptoren 32/64
+Byte, Inodes beliebiger Größe, Extent-Baum beliebiger Tiefe und
+indirekte Blöcke, Verzeichnisse linear (auch htree), Inline-Daten,
+UTF-8-Namen in die Codepage der Sitzung, 8.3-Ersatznamen. Schreiben
+lehnt es ab („schreibgeschützt“); ein Journal mit `needs_recovery` wird
+nicht nachgespielt (man sieht den Stand vor dem Absturz). Zwei Plätze
+(`NSLOT` 2) mit je etwa 10 KB Puffern (`db`, `xb` je 4 KB).
+
+Die Modul-Schnittstelle zum Schreiben gibt es seit HPFS (6.6):
+`IFSM_CREATE/WRITE/CLOSE/REMOVE/MKDIR/RMDIR/MOVE/SPACE/SETINFO/
+TRUNCATE/BMAP/STATE`, `DH_BLKWRITE` über den DMA-Puffer.
+
+## Was der Kernel dazu braucht (Stufe 0)
+
+- **Zeitzone `DH_UTCOFS`** (Stufe 1, siehe dort).
+- **Schranke `DH_BLKSYNC`** (neue DevHlp, BX = Gerät): alles verzögert
+  Geschriebene dieses Geräts aus dem Blockcache auf die Platte bringen
+  (`bc_sync`), danach FLUSH CACHE wie `blk_flush`. Grund: der Cache
+  (`docs/DATEISYSTEME.md` „Verzögertes Schreiben“) schreibt in beliebiger
+  Reihenfolge zurück; ein Journal verlangt „erst Journal, dann Commit,
+  dann an Ort und Stelle“. Für ext2 ohne Journal nicht nötig.
+- **Puffer außerhalb des Moduls**: Lesen + Schreiben + Journal passen
+  nicht mehr in ein 64-KB-Modul mit zwei Plätzen zu je 10 KB (Schätzung
+  unten). Vorschlag: große Puffer (Bitmap 4 KB, Journal-Deskriptor 4 KB,
+  Revoke-Tabelle beim Nachspielen) in **ein Segment per `DH_KSEG`**
+  (gibt es schon, `__far`-Zugriff). FX 2 für Module (Code und Daten
+  getrennt, vom Nutzer am 09.12.2026 schon bejaht) erst, wenn das nicht
+  reicht.
+- Schreiben ist an wie bei FAT und HPFS (Entscheidung des Nutzers,
+  11.12.2026); Schalter in CONFIG.SYS: `IFS=EXT2.IFS /RO` hängt alle
+  ext-Laufwerke nur lesend ein, `/UID:n /GID:n` für neue Dateien (Vorgabe 0), REM-Beispiele in der
+  mitgelieferten CONFIG.SYS.
+
+## Stufe 1 – ext2 schreibend
+
+Gilt für Dateisysteme ohne `has_journal` und ohne die ext4-Merkmale (die
+kommen in Stufe 4). Alle Befehle wie bei HPFS:
+
+- **Belegung**: Block- und Inode-Bitmap je Gruppe; Zähler im
+  Gruppendeskriptor (freie Blöcke/Inodes, Verzeichnisse) und im
+  Superblock. Bitmap-Block im Puffer, geschrieben am Ende jedes Auftrags
+  – nach jedem Auftrag ist das Dateisystem stimmig (wie FAT/HPFS).
+  Suche: Blöcke hinter dem letzten Block der Datei, sonst in der Gruppe
+  des Inodes, dann folgende Gruppen. Inodes: Dateien in der Gruppe des
+  Verzeichnisses, neue Verzeichnisse in eine Gruppe mit überdurch-
+  schnittlich vielen freien Inodes und Blöcken (vereinfachtes Orlov wie
+  Linux). Reservierte Blöcke (`s_r_blocks_count`, meist 5 %) bleiben
+  frei – AT-DOS schreibt nicht als root.
+- **Dateien**: 12 direkte, einfach/zweifach/dreifach indirekte Blöcke;
+  indirekte Blöcke werden beim Wachsen angelegt, Löcher bleiben Löcher
+  (Schreiben hinter das Ende füllt nicht mit Nullblöcken).
+  `i_blocks` in 512-Byte-Einheiten, `i_size_high` ab 2 GB
+  (`large_file`), FAPI-Grenze 4 GB.
+- **Inodes**: neue Dateien Modus 0644, Verzeichnisse 0755, UID/GID aus
+  den Schaltern, `i_generation` fortlaufend; ATTRIB +R nimmt die
+  Schreibbits weg (0444), −R gibt dem Besitzer das Schreibbit zurück,
+  sonstige Rechte bleiben. „Versteckt“ heißt weiter: Name mit `.` vorn
+  (SETINFO kann es nicht setzen, wird still übergangen). Zeiten: mtime
+  und ctime beim Schreiben, atime nie (wie `noatime`). Löschen setzt
+  `i_dtime` und `i_links_count` 0, harte Verweise (`links_count` > 1)
+  verlieren nur den Namen. Symbolische Verweise legt AT-DOS nicht an,
+  löschen geht.
+- **Verzeichnisse**: Einfügen in den ersten Block mit Platz (Einträge auf
+  4 Byte gerundet, `rec_len` des Vorgängers kürzen), sonst neuer Block
+  hinten. Löschen hängt den Eintrag an den Vorgänger an (am Blockanfang:
+  Inode 0). `file_type` im Eintrag (Merkmal `filetype`). Neue
+  Verzeichnisse sind linear (ein Block mit `.` und `..`), Linux
+  wandelt sie selbst in htree, wenn sie wachsen.
+- **htree** (`dir_index`, bei mkfs.ext2 Vorgabe): ein Verzeichnis mit
+  `EXT2_INDEX_FL` muss beim Einfügen den Index pflegen – sonst findet
+  Linux die neue Datei nicht. Dazu die Hashes `half_md4` (Vorgabe),
+  `tea` und `legacy`, je mit und ohne Vorzeichen (`s_flags`), Saat aus
+  `s_hash_seed`. Einfügen: Blatt über den Index suchen; ist es voll,
+  Einträge nach Hash sortieren, obere Hälfte in einen neuen Block,
+  Indexeintrag dazu; ist der Index der Wurzel voll, eine Ebene tiefer
+  (0 -> 1). Noch tiefer (Ebene 2, `large_dir` 3) meldet „voll“.
+  Löschen ändert nur das Blatt (wie Linux, kein Zusammenlegen).
+  Rückfall, falls das zu groß wird: `INDEX_FL` löschen und die
+  Indexblöcke zu leeren Einträgen machen – Linux kommt damit zurecht,
+  `e2fsck -fD` baut den Index neu.
+- **Umbenennen/Verschieben**: neuer Eintrag zuerst, dann alter weg; bei
+  Verzeichnissen `..` umsetzen und `links_count` beider Eltern.
+  Groß/Klein: kanonische Pfade sind groß, der Originalname kommt wie bei
+  HPFS in `de.name` und wird in UTF-8 gewandelt (`DH_CPTAB`). Gibt es
+  einen Namen, der sich nur in der Schreibung unterscheidet, trifft
+  AT-DOS ihn (DOS-Regel) – das steht in der Doku.
+- **Zustand**: `IFSM_STATE` 1 nimmt `EXT2_VALID_FS` aus `s_state`,
+  erhöht `s_mnt_count`, setzt `s_mtime/s_wtime`; 0 (SHUTDOWN) setzt
+  `VALID_FS` wieder. Ein nicht sauber abgemeldetes ext2 (`s_state` ohne
+  VALID oder mit ERROR) meldet `IFSM_PROBE` mit Bit 0 – dann prüft
+  AUTOCHECK es beim Start wie ein FAT- oder HPFS-Laufwerk mit Dirty-Bit
+  (`UEXT2.EXE /F`, Stufe 1b; Entscheidung des Nutzers, 11.12.2026). Bis
+  dahin hängt das Modul es nur lesend ein. ext3/ext4 mit Journal brauchen
+  das nach einem Absturz nicht: dort genügt das Nachspielen (Stufe 2),
+  wie unter Linux; nur `ERROR_FS` oder ein Fehler beim Nachspielen
+  führt auch dort zur Prüfung.
+- **Zeiten mit Zeitzone** (Entscheidung des Nutzers, 11.12.2026): ext
+  speichert UTC, AT-DOS Ortszeit. Das Modul rechnet beim Lesen und
+  Schreiben über eine neue DevHlp `DH_UTCOFS` (BX = 0: UTC -> Ortszeit,
+  1: Ortszeit -> UTC, CX/DX = Sekunden seit 1970). Der Kernel nimmt die
+  Regeln aus `TZ` der Systemumgebung nach POSIX, wie `apps/tz.c` (SNTP,
+  NET TIME), ohne `TZ` Mitteleuropa. Die Umrechnung gilt dann auch für
+  das Lesen, das heute ohne Zeitzone rechnet; exFAT (eigener Versatz je
+  Zeitstempel) und HPFS (Ortszeit wie OS/2) bleiben, wie sie sind.
+- **BMAP** für Loop-Dateien und Auslagerung auf ext.
+
+## Stufe 1b – `UEXT2.EXE`: CHKDSK (Wunsch des Nutzers, 11.12.2026)
+
+`CHKDSK X: [/F] [/V]` startet `\DOS\SYSTEM\UEXT2.EXE` (Name aus dem
+Modul wie `UHPFS`), ebenso AUTOCHECK beim Start. FAPI-Programm über
+DosOpenDrive mit Sperre wie `UHPFS.EXE`, ERRORLEVEL 0/1/3. Prüfung in
+den Durchgängen, die auch e2fsck kennt (eigener Code, nur das Verhalten
+nachgelesen):
+
+1. Superblock und Gruppendeskriptoren (Lage, Zähler, Flags), danach jeder
+   benutzte Inode: Modus, Größe gegen Blöcke, Blockliste (indirekt oder
+   Extent-Baum, Grenzen, doppelt belegte Blöcke), `i_blocks`.
+2. Verzeichnisse: `rec_len`/`name_len`, `.` und `..`, Inodes der
+   Einträge gültig und benutzt, `file_type` passend; htree nur auf
+   Stimmigkeit (Hashes sortiert), bei Fehler `INDEX_FL` löschen.
+3. Erreichbarkeit vom Stamm aus; Verwaistes nach `lost+found`.
+4. Verweiszähler (`links_count`) gegen die gezählten Namen.
+5. Block- und Inode-Bitmaps und alle Zähler gegen das tatsächlich
+   Benutzte (1 Bit je Block in 64-KB-Segmenten wie UHPFS: 512 K Blöcke
+   je Segment, 2 GB bei 4 KB je Segment), Orphan-Liste abarbeiten.
+
+`/F` behebt Zähler, Bitmaps, `links_count`, Größen, kaputte Einträge
+(gelöscht), Verwaistes (nach `lost+found`), doppelt belegte Blöcke
+(Kopie wie e2fsck) und setzt danach `VALID_FS` und `s_lastcheck`. Mit
+Journal spielt es vorher nach (gleicher Code wie Stufe 2, als C-Datei
+geteilt). Ab Stufe 4 prüft es auch die Prüfsummen und ext4-Felder;
+vorher meldet es ext4-Volumes als „nur prüfbar mit Linux e2fsck“.
+Abgleich: dieselben kaputten Abbilder (mit `debugfs -w` gezielt
+beschädigt) durch `e2fsck -fn` und `UEXT2`, nach `UEXT2 /F` muss
+`e2fsck -fn` sauber sein. Größe geschätzt 12–15 KB Code.
+
+## Stufe 2 – Journal nachspielen (ext3 und ext4)
+
+Steht `needs_recovery` (`INCOMPAT_RECOVER`) im Superblock, spielt das
+Modul beim Einhängen das Journal nach (Inode 8, `s_journal_inum`; ein
+externes Journal `journal_dev` bleibt lesend). Ablauf nach der JBD2-
+Beschreibung (Linux `Documentation/filesystems/ext4/journal.rst`):
+
+1. **Durchsuchen** ab `s_start` mit `s_sequence`: Deskriptorblöcke
+   (Typ 1), Commit (2), Revoke (5); Ende beim ersten Block mit falscher
+   Kennung (`C03B3998h`) oder Folgenummer. Eine Transaktion ohne Commit
+   zählt nicht. Prüfsummen (`csum_v2/v3`) werden geprüft, wenn das
+   Merkmal gesetzt ist – Fehler beendet das Nachspielen dort.
+2. **Revoke sammeln**: Block + Folgenummer in eine Tabelle im
+   `DH_KSEG`-Segment (8 Byte je Eintrag, 4.000 Einträge in 32 KB).
+3. **Nachspielen**: jeden Block aus dem Journal an seine Stelle
+   schreiben, außer er ist für diese oder eine spätere Transaktion
+   widerrufen; `ESCAPE` setzt die Kennung im ersten Wort zurück. Tags 8,
+   12 oder 16 Byte (`64bit`, `csum_v3`), UUID hinter dem ersten Tag ohne
+   `SAME_UUID`.
+4. Schranke, dann Journal-Superblock `s_start` = 0 und `s_sequence` neu,
+   `needs_recovery` aus dem Superblock.
+
+Kopiert wird blockweise über einen 4-KB-Puffer und den DMA-Puffer.
+`fast_commit`-Blöcke (Journal-Merkmal) kann das Modul nicht nachspielen:
+dann nur lesend mit Hinweis im Startprotokoll („mit Linux e2fsck
+prüfen“). Auch mit `/RO` wird nachgespielt – sonst sieht man
+veraltete Daten; das ist dann der einzige Schreibzugriff.
+
+## Stufe 3 – ext3 schreibend mit Journal
+
+Datenmodus `ordered` (Vorgabe von Linux): Dateidaten direkt an ihre
+Stelle, nur Metadaten durchs Journal. Vereinfachung gegenüber Linux:
+**eine Transaktion je FAPI-Auftrag, sofort zurückgeschrieben**, danach
+ist das Journal leer. Dadurch braucht das Modul kein Revoke beim
+Schreiben (nichts Altes liegt mehr im Journal) und keinen Speicher für
+offene Transaktionen.
+
+- Jeder geänderte Metadatenblock (Bitmap, Gruppendeskriptor, Inode-
+  Tabellenblock, Verzeichnis-, indirekter Block, Superblock) geht beim
+  ersten Ändern **nicht an seine Stelle**, sondern in den nächsten
+  freien Journalblock; die Zuordnung (Heimatblock -> Journalblock) steht
+  im Deskriptor (4 KB im KSEG). Wird derselbe Block im Auftrag noch
+  einmal geändert, überschreibt das Modul seine Journalkopie; Lesen
+  sieht erst in der Zuordnung nach. Der Deskriptor-Platz wird vorne
+  freigehalten und am Ende geschrieben.
+- Ende des Auftrags: **Schranke** (Dateidaten + Journalblöcke sind
+  draußen), Commit-Block (Folgenummer, ggf. Prüfsumme), **Schranke**,
+  dann jeden Block vom Journal an seine Stelle kopieren, **Schranke**,
+  Journal-Superblock `s_start` = 0. Fällt der Strom vor dem Commit, gilt
+  der alte Stand; danach spielt Linux oder Stufe 2 nach – beides
+  wiederholbar.
+- Ist ein Auftrag größer als der freie Journalplatz (Kürzen einer großen
+  Datei mit indirekten Blöcken über viele Gruppen), wird er in mehrere
+  Transaktionen geteilt; der Inode steht solange in der Orphan-Liste
+  (`s_last_orphan`), damit ein Absturz dazwischen aufgeräumt wird.
+- `needs_recovery` wird beim ersten Schreiben gesetzt und mit
+  `IFSM_STATE` 0 gelöscht, wie Linux es beim Einhängen/Aushängen tut.
+- Tempo: drei Schranken je Auftrag statt verzögertem Schreiben. Später
+  möglich (eigene Stufe 3b, nur gemessen): mehrere Aufträge zu einer
+  Transaktion bündeln, bis `bc_due` fällig ist.
+
+## Stufe 4 – ext4 schreibend (verstandene Merkmale)
+
+| Merkmal | Was das Modul tun muss |
+|---|---|
+| `extents` | Anhängen verlängert den letzten Extent, sonst neuer Extent im Inode (4 Plätze), dann Tiefe 0 -> 1 (Blatt mit 340 Extents bei 4 KB). Volle Blätter teilen, solange der Index im Inode Platz hat (4 × 340); tiefere Bäume lesen, kürzen und löschen, Anhängen dort „voll“. Neue Dateien bekommen Extents. |
+| `64bit` | Gruppendeskriptoren 64 Byte (obere Hälften der Zähler pflegen); Volumes über 2^32 Blöcke bleiben unbekannt wie heute. |
+| `flex_bg` | Bitmaps und Inode-Tabellen liegen woanders – nur die Zeiger aus dem Deskriptor nehmen. |
+| `uninit_bg` / `gdt_csum` | Flags `BLOCK_UNINIT`/`INODE_UNINIT` beim ersten Belegen in einer Gruppe auflösen (Bitmap anlegen), `bg_itable_unused` pflegen, CRC16 je Deskriptor. |
+| `metadata_csum` (+ `csum_seed`) | CRC32C (Castagnoli) über Superblock, Deskriptoren (untere 16 Bit), Bitmaps, Inodes, Extent-Blöcke, Verzeichnisblätter (12-Byte-Ende), htree-Knoten, EA-Blöcke; Journal `csum_v3`. Saat aus UUID bzw. `s_checksum_seed`. Tabelle 1 KB (oder 64 Byte, halbbyteweise), auf dem 386SX/20 grob 3 ms je 4-KB-Block. |
+| `extra_isize` | neue Inodes mit `s_want_extra_isize`, Zeiten mit Nanosekunden 0, `i_crtime` beim Anlegen. |
+| `huge_file` | Dateien mit `HUGE_FILE_FL` (`i_blocks` in Blöcken) nur lesen; sonst 48-Bit-`i_blocks` pflegen. |
+| `dir_nlink` | ab 65.000 Unterverzeichnissen `links_count` = 1 lassen. |
+| `ext_attr` | EAs nie anlegen; beim Löschen den EA-Block freigeben (Referenzzähler im Block, Prüfsumme). |
+| `sparse_super`, `sparse_super2`, `resize_inode`, `orphan_file`, `stable_inodes` | nichts anfassen (Reserve-GDT, Inode 7 und die Orphan-Datei bleiben unberührt). |
+
+**Nur lesend** bleiben Dateisysteme mit: `inline_data`, `casefold`,
+`encrypt`, `ea_inode`, `mmp`, `bigalloc`, `quota`, `project`, `verity`
+(einzelne Dateien), `orphan_present` (erst Linux aufräumen lassen),
+`journal_dev`, Journal mit `fast_commit` – und jedes Merkmal, das das
+Modul nicht kennt. Regel wie Linux: unbekanntes `RO_COMPAT` = nur
+lesend, unbekanntes `INCOMPAT` = gar nicht (heute schon so). Die
+Standard-ext4 von mkfs.ext4 1.47 (`has_journal ext_attr resize_inode
+dir_index filetype extent 64bit flex_bg sparse_super large_file
+huge_file dir_nlink extra_isize metadata_csum`, im Container geprüft)
+ist damit schreibbar.
+
+## Speicher und Größe (Schätzung, nicht gemessen)
+
+| | heute | nach Stufe 4 |
+|---|---|---|
+| Code | ~7 KB | 30–36 KB (Stufe 1 +11, 2 +3, 3 +5, 4 +6, CRC32C) |
+| UEXT2.EXE | – | 12–15 KB Code, Bitmaps in eigenen Segmenten (nur während CHKDSK) |
+| Daten im Modul | ~20 KB (2 Plätze) | ~22 KB |
+| KSEG | – | 16–32 KB (Bitmap, Deskriptor, Kopierpuffer; Revoke-Tabelle nur beim Nachspielen) |
+
+Zusammen um 70–90 KB, nur wenn `IFS=EXT2.IFS` geladen ist – auf 2 MB
+vertretbar wie ein Netzkartentreiber, auf 4 MB unkritisch. Wird das
+Modul enger als ~56 KB, kommt FX 2 für Module (Stufe 0).
+
+## Prüfung
+
+Reine Programmlogik über `DH_BLKREAD/WRITE` – QEMU genügt nach den
+Prüfstufen; die neue Schranke `DH_BLKSYNC` benutzt den vorhandenen Weg
+von `blk_flush` (in 86Box schon geprüft). Abbilder legt e2fsprogs 1.47
+an (`mkfs.ext2/3/4`, Inhalt über `debugfs -w`), danach:
+
+- nach **jedem** Schreibtest `e2fsck -fn` (Partition mit `dd skip=`
+  herauslösen) und Inhalte unter Linux per MD5 vergleichen (Test-VM wie
+  bei HPFS, `mount -o ro`), Linux-Kernel muss das Volume ohne Warnung
+  einhängen;
+- htree: Verzeichnis mit 3.000 Einträgen unter Linux anlegen, in AT-DOS
+  1.000 dazu und 500 löschen, `e2fsck -fn` (prüft den Index) und
+  `ls` unter Linux;
+- **Nachspielen**: Journal mit `debugfs -w` (`jo`, `jw`, `jc`, auch
+  `jo -c` für Prüfsummen) füllen – das lässt `needs_recovery` stehen,
+  ohne Linux-Absturz. Eine Kopie spielt `e2fsck -fy` nach, die andere
+  `EXT2.IFS`; die Abbilder müssen bis auf Zeiten im Superblock gleich
+  sein (`cmp`). Dazu Revoke-Fälle und eine Transaktion ohne Commit;
+- **eigenes Journal**: `debugfs logdump` zeigt die Transaktionen; QEMU
+  mitten im XCOPY hart beenden (Monitor `quit`), danach Linux bzw. das
+  Modul nachspielen lassen, `e2fsck -fn` sauber;
+- Rauchtest auf dem 386SX mit 2 MB (Modul laden, COPY, DIR).
+
+## Lizenzen
+
+Eigener Code nach den offenen Beschreibungen (`Documentation/
+filesystems/ext4/` im Linux-Kernel, die JBD2-Beschreibung dort, ext2-
+Beschreibung von Poirier). Linux `fs/ext2`, `fs/ext4`, `fs/jbd2` sind
+GPL-2.0-only: nur lesen, wie bei HPFS. e2fsprogs: `lib/ext2fs` (darin
+`dirhash.c`, `crc32c.c`) steht unter der LGPL 2 und wäre mit GPL-2.0-
+or-later verträglich – übernehmen nur mit Herkunftsvermerk und erst
+nach Rückfrage; `e2fsck` (GPL-2.0) nur lesen. MD4 (für `half_md4`) nach
+RFC 1320, TEA ist gemeinfrei. Keine Patente bekannt (anders als exFAT).
+
+## Stufen (Vorschlag)
+
+| Stufe | Inhalt | Prüfung |
+|---|---|---|
+| 0 | `DH_BLKSYNC`, `DH_UTCOFS`, KSEG-Puffer, Schalter `/RO /UID /GID` | FAT/HPFS-Regression, QEMU |
+| 1 | ext2 schreibend inkl. htree, BMAP, Zustand, Zeitzone (`DH_UTCOFS`) | e2fsck, Linux-VM |
+| 1b | `UEXT2.EXE` (CHKDSK, /F, AUTOCHECK) | beschädigte Abbilder gegen e2fsck |
+| 2 | Journal nachspielen (ext3/ext4) | Vergleich mit `e2fsck -fy` |
+| 3 | ext3 schreibend mit eigenen Transaktionen | logdump, Abbruchtests |
+| 4 | ext4-Merkmale aus der Tabelle, CRC32C | e2fsck, Linux-VM |
+| später | FORMAT /FS:EXT2, Bündeln von Transaktionen, Rückport 5.x | – |
+
+Der Code bleibt wie `hpfs.c` 286-tauglich (kein `#ifdef CPU386`
+nötig, CRC32C in C), damit ein Rückport nach `5.x` möglich bleibt; ob
+er kommt, entscheidet der Nutzer.
+
+## Offene Fragen an den Nutzer
+
+1. ~~Schreiben nur mit `/RW`?~~ Entschieden (11.12.2026): nein, wie bei
+   FAT und HPFS gleich schreibend, `/RO` nur zum Abschalten.
+2. ~~Nicht sauberes ext2?~~ Entschieden (11.12.2026): wird beim Start
+   geprüft (AUTOCHECK mit `UEXT2.EXE`, Stufe 1/1b).
+3. ~~CHKDSK für ext?~~ Entschieden (11.12.2026): ja, `UEXT2.EXE` mit /F.
+4. ~~Zeitzone?~~ Entschieden (11.12.2026): ja, über `TZ` (`DH_UTCOFS`).
