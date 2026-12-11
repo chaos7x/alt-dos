@@ -597,8 +597,9 @@ Was erledigt ist, steht mit Prüfung in den Dokumenten unter `docs/`
 - **Registry**: weitere Einzeldateien umstellen – `docs/REGISTRY.md`.
 - **Box**: KRNL386 in 86Box erledigt (11.12.2026, 0002h-Selektoren beim
   PM-Eintritt, `docs/DOSKERN.md` „KRNL386“), Absturz von WIN bei 2 MB
-  erledigt (11.12.2026, WINLDR prüft 256 KB DPMI-Speicher wie DOSX,
-  Windows 3.1 braucht hier 3 MB, „Speichergrenze“), Leerlauf 1689h erledigt (10.12.2026, mit
+  erledigt (11.12.2026, WINLDR prüft 256 KB DPMI-Speicher wie DOSX),
+  Windows 3.1 läuft mit 2 MB (DPMI-Zusage zählt die Auslagerungsdatei,
+  `ldt_grow` räumt 16 Seiten mit `swap_make_run` frei, „Speichergrenze“), Leerlauf 1689h erledigt (10.12.2026, mit
   echtem Windows 3.1 noch nachzumessen), DEFRAG/FASTOPEN
   (zurückgestellt) – `docs/DOSKERN.md`; Grafiktreiber der Karte für
   Windows 3.1 – `docs/WIN31-GRAFIK.md`; Latch-Kopien hinten bewusst

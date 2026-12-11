@@ -1382,8 +1382,30 @@ unter 256 KB (`MINFREE`), gibt es „Nicht genügend Arbeitsspeicher für
 Windows“ aus (INT 21h 09h über DPMI 0300h) und endet mit 4CFFh. Gemessen
 mit KRNL286: QEMU 2 MB Meldung, 3 und 4 MB Programm-Manager; 86Box
 386DX/40 mit GD5434 (n386m mit 2 bzw. 4 MB, CMOS angepasst) ebenso:
-2 MB Meldung, 4 MB Programm-Manager. Windows 3.1 braucht hier also
+2 MB Meldung, 4 MB Programm-Manager. Windows 3.1 brauchte hier also
 mindestens 3 MB.
+
+**Windows 3.1 mit 2 MB (11.12.2026, Wunsch des Nutzers: „so schlank wie
+möglich“).** Zwei Hürden:
+1. Die DPMI-Zusage (`dmem_free_pg`) zählte nur RAM, nicht die freien
+   Plätze der Auslagerungsdatei – obwohl `lazy_in` bei Bedarf auslagert
+   und der Programmbereich (`sa_room` in segpg.c) sie längst mitzählt.
+   Jetzt RAM + freie Plätze, 16 Seiten bleiben dem System. Mit 2 MB und
+   der Vorgabe-Datei (3 MB) bekommt KRNL286 1 MB + 1 MB + 852 KB.
+2. Das LDT-Alias (168Ah) scheiterte: `ldt_grow` braucht 16 Seiten am
+   Stück (8192 Einträge), bei 2 MB gab es die nicht. KRNL286 übergeht
+   den Fehler und schrieb ohne Alias über leere Selektoren in die IVT –
+   derselbe Absturz wie oben. `ldt_grow` räumt jetzt mit
+   `swap_make_run` (wie MEMMAN=MOVE: Box-Seiten umziehen/auslagern)
+   16 Seiten frei; erst wenn das nicht geht, 8 oder 4 Seiten. Eine
+   kleinere LDT reicht Windows nicht ganz: mit 2048 Einträgen startet
+   der Programm-Manager, der Datei-Manager endet mit Schutzverletzung
+   (in QEMU mit 4 MB erzwungen geprüft).
+Geprüft mit KRNL286 und Datei-Manager: QEMU 2 und 4 MB, 86Box n386m
+(386DX/40, GD5434) mit 2 und 4 MB – jeweils Programm-Manager und
+Datei-Manager; KRNL386 in QEMU (16 MB) unverändert. Die Prüfung in
+WINLDR (256 KB) bleibt für Rechner ohne Auslagerungsdatei
+(`SWAPPATH=OFF`) bzw. mit voller Datei.
 
 **Datei-Manager (vom Nutzer gemeldet, 24.11.2026).** Die Bezeichnung
 eines Laufwerks erschien als „[????1“, ein Lesefehler auf D: kam als

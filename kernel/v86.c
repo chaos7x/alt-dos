@@ -4869,7 +4869,7 @@ static unsigned al_get(int t)
         return dp_alias[t];
     if (!ldt_grow(t) || (i = ldt_alloc(t, 1)) < 0)
         return 0;
-    for (k = 0; k < LDT_BIG / 512; k++)
+    for (k = 0; k < LDTN(t) / 512; k++)
         if (!lpte_set(t, AL_LP + k, PG_LIN(dp_ldt[t] + k) | PTE_P | PTE_U)) {
             while (k--)
                 lpte_set(t, AL_LP + k, 0);
@@ -4893,24 +4893,29 @@ static void al_drop(int t)
 }
 
 /* LDT auf LDT_BIG Eintraege (16 Seiten am Stueck, der GDT-Eintrag
-   zeigt ueber den Kernel-Alias darauf) -> 0 kein Speicher */
+   zeigt ueber den Kernel-Alias darauf) -> 0 kein Speicher. Gibt es 16
+   Seiten am Stueck nicht (2 MB RAM: dann scheiterte 168Ah, und KRNL286
+   schrieb ohne Alias ueber leere Selektoren in die IVT der Box), reichen
+   8 oder 4 Seiten (4096/2048 Eintraege) - weniger Selektoren fuer Windows */
 static int ldt_grow(int t)
 {
     pg_t p, bm;
     unsigned i;
     struct desc *g;
     unsigned long b;
+    unsigned np = LDT_BIG / 512;
     if (ldt_n[t])
         return 1;
-    if (!(p = mem_alloc(LDT_BIG / 512)))
-        return 0;
+    while (!(p = mem_alloc(np)) && !(swap_make_run(np) && (p = mem_alloc(np))))
+        if ((np >>= 1) < 4)
+            return 0;
     if (!(bm = own_page())) {
-        mem_free(p, LDT_BIG / 512);
+        mem_free(p, np);
         return 0;
     }
-    v86_pages += LDT_BIG / 512;
+    v86_pages += np;
     scratch_map(PG_LIN(p), 0xFFFF);
-    for (i = 0; i < 16384; i++)
+    for (i = 0; i < np * 1024; i++)
         put32(SCRATCH, i, 0);
     scratch2_map(PG_LIN(dp_ldt[t]), 4095);
     far_copy(SCRATCH, 0, SCRATCH2, 0, 4096);
@@ -4920,10 +4925,10 @@ static int ldt_grow(int t)
     vp_free(dp_ldt[t]);
     dp_ldt[t] = p;
     dp_lbm[t] = bm;
-    ldt_n[t] = LDT_BIG;
+    ldt_n[t] = np * 512;
     g = &gdt[LDT_IDX(t)];
     b = KALIAS + PG_LIN(p);
-    g->limit = 0xFFFF;
+    g->limit = np * 4096 - 1;
     g->base_lo = (unsigned short)b;
     g->base_hi = (unsigned char)(b >> 16);
     g->rsv = (unsigned short)((b >> 24) << 8);
@@ -5227,10 +5232,17 @@ static int dmem_res(int t, unsigned long lp, unsigned long n)
     return 1;
 }
 
-static unsigned long dmem_free_pg(void) /* frei fuer DPMI, ohne Reserviertes */
+/* frei fuer DPMI, ohne Reserviertes: RAM und freie Plaetze der Auslage-
+   rungsdatei (lazy_in lagert bei Bedarf aus, wie die Zusagegrenze im
+   Programmbereich, segpg.c sa_room). 16 Seiten bleiben fuer das System.
+   Mit 2 MB RAM blieben ohne die Datei ~20 KB - zu wenig fuer Windows */
+static unsigned long dmem_free_pg(void)
 {
-    unsigned long fr = kf_mem_avail_kb() >> 2;
-    return fr > lazy_pg ? fr - lazy_pg : 0;
+    unsigned long fr = kf_mem_avail_kb() >> 2, tk, uk;
+    swap_info(&tk, &uk);
+    if (tk > uk)
+        fr += (tk - uk) >> 2;
+    return fr > lazy_pg + 16 ? fr - lazy_pg - 16 : 0;
 }
 
 /* frei fuer DPMI in dieser Box: wie dmem_free_pg, hoechstens bis zur
@@ -5308,8 +5320,8 @@ static void dpmi_end(int t)             /* Programm fertig / Box zu      */
     if (current == t)
         k2_lldt(LDT_SEL(t));
     if (ldt_n[t]) {                     /* grosse LDT (Windows)          */
-        mem_free(dp_ldt[t], LDT_BIG / 512);
-        v86_pages -= LDT_BIG / 512;
+        mem_free(dp_ldt[t], ldt_n[t] / 512);
+        v86_pages -= ldt_n[t] / 512;
         vp_free(dp_lbm[t]);
         dp_lbm[t] = 0;
         ldt_n[t] = 0;
