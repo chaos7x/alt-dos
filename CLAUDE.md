@@ -236,6 +236,12 @@ Sitzung, EXECPGM erbt; vio.c vio_focus stellt um, vio_front; fat.c
 cp_tab() statt cp_utab, uni2cp_t, cp_from_uni mit cp_ktab; BOX_READ
 mit der Codepage der Box-Sitzung (nur, wenn 5.x CODEPAGE= hat).
 
+(48) EXT2.IFS und EXFAT.IFS nur lesend (main 7a294f6): ifs/ext2.c,
+ifs/exfat.c, ifs/modutil.h, build.sh (IFS-Schleife, HDSYS4), CONFIG.SYS
+REM-Zeilen. Setzen modfs.c/IFS_CLASS_DISK/DH_BLKREAD (aus (HPFS)) und
+DH_CPTAB/DH_UNINOTE voraus; 32-Bit-Arithmetik nur über udivmod und
+Schieben, also -2-tauglich (mit -2 übersetzen und prüfen).
+
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
 dorthin baut per CI das Release `vX.Y` mit `--latest=false` („neueste“
