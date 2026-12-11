@@ -241,6 +241,13 @@ ifs/exfat.c, ifs/modutil.h, build.sh (IFS-Schleife, HDSYS4), CONFIG.SYS
 REM-Zeilen. Setzen modfs.c/IFS_CLASS_DISK/DH_BLKREAD (aus (HPFS)) und
 DH_CPTAB/DH_UNINOTE voraus; 32-Bit-Arithmetik nur über udivmod und
 Schieben, also -2-tauglich (mit -2 übersetzen und prüfen).
+(49) EXFAT.IFS schreibend + Modul-Laufwerke auf Wechselplatten (main
+036497a): ifs/exfat.c (Schreibteil, mit -2 ohne __U4/__I4 geprüft),
+kernel/fat.c (rem_locate liefert 1 für Nicht-FAT, mod_reprobe in
+revalidate, vol_present prüft Modul-Laufwerke, mark_in_use ohne
+mod_state auf Wechselplatten), apps/task_cmd.c is_dir (Verzeichnis des
+Laufwerks aus dem Pfad zurückstellen – Fehler auch auf 5.x). UHCI.SYS
+nicht: 286-Boards haben kein USB (braucht 32-Bit-PCI-Zugriffe).
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
