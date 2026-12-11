@@ -290,7 +290,9 @@ gui/gdi.c – nur zusammen mit MGA.SYS (siehe 55). Unabhängig davon
 mitnehmen, falls VESA kommt: frische Sitzung ohne Sicherung
 (`VESA_SETNS`) beim ersten Einschalten löschen (`gfx_lost` = 2 in
 `vio_setvesa`/`vesa_copy`, sonst steht das alte Bild da), und die
-GUI.LOG-Zeilen bei abgelehntem Modus/fehlendem Schattenbild.
+GUI.LOG-Zeilen bei abgelehntem Modus/fehlendem Schattenbild; dazu
+`vbe_size` (Matrox-BIOS meldet vor dem ersten Modus nur 2 MB, main
+9a9b177) und die Neuwahl der GUI (`vmem0`, ec0895d).
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
