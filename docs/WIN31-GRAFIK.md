@@ -1,5 +1,12 @@
 # Grafiktreiber der Karte für Windows 3.1 in der Box (Plan)
 
+**Stand 11.12.2026: zurückgestellt.** Mehr Farben bekommt Windows 3.1 in
+der Box über VBESVGA.DRV, das der Nutzer selbst installiert (Abschnitt
+„VBESVGA.DRV in der Box“, mit der Fassung 1.x bis 1024×768×32 geprüft).
+Der Plan unten (Treiber je Chip, lange I/O-Bitmap) lohnt erst, wenn ein
+Treiber etwas kann, was VBESVGA nicht kann (2D-Beschleunigung), oder
+eine Karte kein brauchbares VBE hat.
+
 Stand: 25.11.2026. Vorgemerkt vom Nutzer („Festhalten. VGA 17 Farben sind
 langweilig“). Es gibt noch keinen Code. Der erste Test (siehe „Befund
 25.11.2026“) zeigt: der Treiber der Trio3D/2X läuft nur im erweiterten
@@ -234,6 +241,13 @@ zurück – das Bild kommt über die vorhandene SVGA-Sicherung (VBE 4F04h und
 Bild, `raw_svout`) wieder; Windows beenden, danach sauberer Textmodus.
 Die von VBESVGA beschriebene Ausbesserung von DOSX.EXE stört nicht (in der
 Box läuft WINLDR). Hinten wartet Windows wie jede SVGA-Box (`vga_wait`).
+
+Nachgeprüft 11.12.2026 mit der Fassung 1.x (Diskettenabbild des Nutzers,
+mit AUXSTACK/AUXCHECK/MODETEST; nur unter /tmp/claude-0): QEMU (Bochs-VBE
+mit LFB), 8 MB, WINLDR + KRNL286, nur `VBESVGA.DRV` kopiert und SYSTEM.INI
+wie oben – 800×600×16 mit Programm-Manager, 1024×768×32 mit Datei-Manager,
+ohne Änderung am Kernel. AUXSTACK.COM betrifft nur WIN.COM (Logo, INT 10h);
+in der Box startet WINLDR Windows ohne WIN.COM.
 
 ## Rückfall: VBESVGA.DRV
 

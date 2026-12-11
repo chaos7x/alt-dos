@@ -601,8 +601,9 @@ Was erledigt ist, steht mit Prüfung in den Dokumenten unter `docs/`
   Windows 3.1 läuft mit 2 MB (DPMI-Zusage zählt die Auslagerungsdatei,
   `ldt_grow` räumt 16 Seiten mit `swap_make_run` frei, „Speichergrenze“), Leerlauf 1689h erledigt (10.12.2026, mit
   echtem Windows 3.1 noch nachzumessen), DEFRAG/FASTOPEN
-  (zurückgestellt) – `docs/DOSKERN.md`; Grafiktreiber der Karte für
-  Windows 3.1 – `docs/WIN31-GRAFIK.md`; Latch-Kopien hinten bewusst
+  (zurückgestellt) – `docs/DOSKERN.md`; Grafik für Windows 3.1 über
+  VBESVGA.DRV abgedeckt (bis 1024×768×32, 11.12.2026), Treiber je Chip
+  zurückgestellt – `docs/WIN31-GRAFIK.md`; Latch-Kopien hinten bewusst
   nicht (`docs/DOSBOX.md`).
 - **Speicher**: nichts offen – Cache bei 3 MB mit vier Boxen ist
   entschieden (unter der Untergrenze, keine Änderung, `docs/BIGLOCK.md`),

@@ -1516,7 +1516,7 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   der CD läuft bis nach dem Kopieren durch, Programme lassen sich unter
   Windows starten und beenden, die Maus geht über MOUSE.DRV – siehe
   docs/DOSKERN.md; mehr Farben über VBESVGA.DRV, das man selbst
-  installiert – geprüft bis 1024×768 mit 16 Bit samt Sitzungswechsel,
+  installiert – geprüft bis 1024×768 mit 32 Bit samt Sitzungswechsel,
   siehe docs/WIN31-GRAFIK.md; Ton über den Sound-Blaster-Treiber von
   Windows auf der virtuellen SB);
   erste Stufe:
