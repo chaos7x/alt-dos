@@ -590,10 +590,10 @@ Was erledigt ist, steht mit Prüfung in den Dokumenten unter `docs/`
   erledigt (Graustufen, Farbdrucker, Druckerwahl, 09.12.2026), Stufe 3
   erledigt (PostScript-Drucker, Spooler über PRINT, Druck-Manager
   DRUCKMAN.EXE, 09.12.2026) – `docs/GUI-WIN16.md`.
-- **GUI mit 2 MB** (386SX, heute „Nicht genügend Arbeitsspeicher“):
-  Entscheidung des Nutzers, 10.12.2026 – kommt, wenn die übrigen
-  offenen Punkte dieser Liste erledigt sind; bis dahin bleibt 2 MB
-  Rauchtest ohne GUI.
+- **GUI mit 2 MB** erledigt (11.12.2026, vom Nutzer vorgezogen: der
+  NE-Lader lädt Segment für Segment in den Programmbereich,
+  `docs/SPEICHER.md` „Segmente je einzeln“; braucht die Auslagerungsdatei;
+  2 MB bleibt Rauchtest, jetzt mit GUI).
 - **Registry**: weitere Einzeldateien umstellen – `docs/REGISTRY.md`.
 - **Box**: KRNL386 in 86Box erledigt (11.12.2026, 0002h-Selektoren beim
   PM-Eintritt, `docs/DOSKERN.md` „KRNL386“), Absturz von WIN bei 2 MB

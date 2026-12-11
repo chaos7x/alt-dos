@@ -163,6 +163,9 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   an Blue Zones und Stielen ausgerichtet, Kursiv/Fett nachgebildet).
   Beispiel
   `\DEMO\HALLOW.EXE`; Stand und Grenzen in `docs/GUI-WIN16.md`
+- Die Oberfläche läuft seit 6.6 auch mit 2 MB RAM (mit
+  Auslagerungsdatei): der NE-Lader lädt Segment für Segment in den
+  auslagerbaren Programmbereich
 - Eigene Programme der Oberfläche als FX-Prozesse (6.5, wie Programme am
   Presentation Manager von OS/2): GUI.EXE ist Server, Win16 nur ein
   Teilsystem darauf. Ein Programm verbindet sich über die Warteschlange

@@ -426,12 +426,13 @@ static void ne_ulk(void)
 }
 
 /* fertig geladenes EXE-Segment in den Programmbereich (segpg.c): Seiten
-   einzeln, auslagerbar; geht das nicht, bleibt es am Stueck */
+   einzeln, auslagerbar; geht das nicht, bleibt es am Stueck. Danach
+   g->sa = 1, g->pg = lineare Seite */
 static void exe_move(int t, struct neseg *g)
 {
     unsigned long lp, n = (unsigned long)g->size + 1;
     unsigned h;
-    if (!g->pg || !(lp = sa_new(g->pages, 0)))
+    if (!g->pg || g->sa || !(lp = sa_new(g->pages, 0)))
         return;
     scratch_map(PG_LIN(g->pg), g->pages * MEM_PAGE - 1);
     h = n > 0x8000UL ? 0x8000U : (unsigned)n;
@@ -443,7 +444,8 @@ static void exe_move(int t, struct neseg *g)
     }
     sa_desc(LDT(t, g->idx), lp, g->size, g->acc, 0);
     mem_free(g->pg, g->pages);
-    g->pg = 0;
+    g->pg = lp;
+    g->sa = 1;
 }
 
 /* fertig geladenes, gemeinsames DLL-Segment in den Programmbereich: alle
@@ -621,7 +623,7 @@ static unsigned seg_sel(struct nectx *c, int m, unsigned s)
 {
     if (s == 0 || s > H16(c, NE_CSEG))
         return 0;
-    return USEL(m < 0 ? xseg[s - 1].idx : M(m)->seg[s - 1].idx);
+    return USEL(m < 0 ? s + 1 : M(m)->seg[s - 1].idx);  /* EXE: k + 2 */
 }
 
 /* Relokationen eines Segments anwenden */
@@ -740,7 +742,7 @@ static int ne_do(int t, int drive, const char *path, int m, struct ne_start *st)
 {
     struct nectx *c;
     unsigned long fo, sz;
-    unsigned k, ns, al, fl, len, mn, i, tlen, auto_s, nmod;
+    unsigned k, ns, al, fl, len, mn, i, tlen, auto_s, nmod, exe_ss;
     int err = EXEC_ERR_FORMAT, r;
     if (nd + 1 >= NEDEPTH)
         return EXEC_ERR_FORMAT;
@@ -752,7 +754,7 @@ static int ne_do(int t, int drive, const char *path, int m, struct ne_start *st)
     path = c->path;
     if (m < 0)
         for (k = 0; k < NESEG; k++)
-            xseg[k].pg = 0, xseg[k].idx = 0;
+            xseg[k].pg = 0, xseg[k].idx = 0, xseg[k].sa = 0;
     if (m >= 0) {
         M(m)->nseg = M(m)->ndep = 0;
         M(m)->refs = 0;
@@ -809,8 +811,23 @@ static int ne_do(int t, int drive, const char *path, int m, struct ne_start *st)
             M(m)->dep[M(m)->ndep++] = (unsigned char)r;
     }
 
-    /* 2. Segmente anlegen und fuellen */
+    /* 2. Segmente anlegen und fuellen. Selektoren vorab fuer alle: die
+       Relokationen laufen je Segment und verweisen auch nach vorn */
+    if (m >= 0)
+        for (k = 0; k < ns; k++) {
+            M(m)->seg[k].pg = 0;
+            M(m)->seg[k].sa = 0;
+            M(m)->seg[k].pages = 0;
+            M(m)->seg[k].idx = sh_alloc();
+            M(m)->nseg = k + 1;
+            if (!M(m)->seg[k].idx) {
+                ne_log("NE: LDT voll ", 0);
+                err = EXEC_ERR_NOMEM;
+                goto out;
+            }
+        }
     auto_s = H16(c, NE_AUTO);
+    exe_ss = H16(c, NE_SS) ? H16(c, NE_SS) : auto_s;
     for (k = 0; k < ns; k++) {
         struct neseg g;
         unsigned o = H16(c, NE_SEGTAB) + k * 8;
@@ -836,19 +853,13 @@ static int ne_do(int t, int drive, const char *path, int m, struct ne_start *st)
             err = EXEC_ERR_NOMEM;
             goto out;
         }
-        g.idx = m < 0 ? k + 2 : sh_alloc();
+        g.idx = m < 0 ? k + 2 : M(m)->seg[k].idx;
         if (m < 0) {
             xseg[k] = g;
             alloc_units += g.pages;
         } else {
             M(m)->seg[k] = g;
-            M(m)->nseg = k + 1;
             image_units += g.pages;
-            if (!g.idx) {
-                ne_log("NE: LDT voll ", 0);
-                err = EXEC_ERR_NOMEM;
-                goto out;
-            }
         }
         scratch2_map(PG_LIN(g.pg), g.pages * MEM_PAGE - 1);
         zero_seg(SCRATCH2, g.pages * (MEM_PAGE / 2));
@@ -861,19 +872,21 @@ static int ne_do(int t, int drive, const char *path, int m, struct ne_start *st)
             } else if (nread(&c->f, fo, SCRATCH2, 0, (unsigned)dl))
                 goto out;
         }
-    }
-
-    /* 3. Relokationen */
-    for (k = 0; k < ns; k++) {
-        unsigned o = H16(c, NE_SEGTAB) + k * 8;
+        /* 3. Relokationen gleich je Segment (sie brauchen von anderen
+           Segmenten nur die Selektoren), danach in den Programmbereich:
+           so liegt beim Laden nicht das ganze Programm im RAM (GUI.EXE
+           675 KB passte mit 2 MB nicht). Stapelsegment der EXE erst am
+           Ende (DLL-Start schreibt hinein), Instanzdaten bleiben. */
         tmap(c);
-        fo = (unsigned long)t16(o) << al;
-        len = t16(o + 2);
         if (fo && (t16(o + 4) & 0x100) &&
             reloc(c, m, k, fo + (len ? len : 0x10000UL))) {
             ne_log("NE: Relokation gescheitert ", m >= 0 ? M(m)->name : 0);
             goto out;
         }
+        if (m >= 0)
+            dll_move(&M(m)->seg[k]);
+        else if (k + 1 != exe_ss)
+            exe_move(t, &xseg[k]);
     }
 
     tmap(c);
@@ -910,8 +923,6 @@ static int ne_do(int t, int drive, const char *path, int m, struct ne_start *st)
         for (i = 0; path[i] && i < sizeof(M(m)->path) - 1; i++)
             M(m)->path[i] = path[i];
         M(m)->path[i] = 0;
-        for (k = 0; k < ns; k++)        /* in den Programmbereich         */
-            dll_move(&M(m)->seg[k]);
     } else {                                    /* EXE: Task einrichten  */
         unsigned cs = H16(c, NE_CS), ss = H16(c, NE_SS), sp = H16(c, NE_SP);
         if (cs == 0 || cs > ns || ss > ns || auto_s > ns)
@@ -921,8 +932,9 @@ static int ne_do(int t, int drive, const char *path, int m, struct ne_start *st)
         if (ss == 0)
             goto out;
         for (k = 0; k < ns; k++)
-            desc_put(t, xseg[k].idx, PG_LIN(xseg[k].pg), xseg[k].size,
-                     xseg[k].acc, 0);
+            if (!xseg[k].sa)
+                desc_put(t, xseg[k].idx, PG_LIN(xseg[k].pg), xseg[k].size,
+                         xseg[k].acc, 0);
         nil = 0;
         iseen = 0;
         for (i = 0; i < nmod; i++)
@@ -982,7 +994,10 @@ out:
         if (m < 0) {
             for (k = 0; k < NESEG; k++)
                 if (xseg[k].pg) {
-                    mem_free(xseg[k].pg, xseg[k].pages);
+                    if (xseg[k].sa)
+                        sa_free(xseg[k].pg);
+                    else
+                        mem_free(xseg[k].pg, xseg[k].pages);
                     alloc_units -= xseg[k].pages;
                     xseg[k].pg = 0;
                 }

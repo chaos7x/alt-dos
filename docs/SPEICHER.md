@@ -331,6 +331,22 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   und rechnet richtig; 86Box 386DX/40 4 MB AHA-154x: Word bis zum Dokument
   und durch die Menüs. Mit GUITRACE legt jedes
   Neuladen ein neues Stummel-Segment an (LDT-Einträge).
+  (3) Segmente je einzeln (11.12.2026, GUI mit 2 MB vorgezogen, Wunsch
+  des Nutzers): Der Lader las bisher alle Segmente am Stück in den RAM,
+  relozierte danach alle und zog sie erst dann um – GUI.EXE (675 KB)
+  musste ganz in den RAM passen, bei 2 MB „Nicht genügend
+  Arbeitsspeicher“. Jetzt: Segment lesen, gleich seine Relokationen
+  anwenden (sie brauchen von den anderen Segmenten nur die Selektoren),
+  sofort `exe_move`/`dll_move`; im RAM liegt beim Laden nur noch das
+  laufende Segment, die fertigen kann `sa_out` auslagern. Dafür vergibt
+  der Lader die Selektoren aller DLL-Segmente vorab (`sh_alloc` vor
+  der Schleife, Relokationen zeigen auch nach vorn – ohne das #GP mit
+  Fehlercode 0004h), EXE-Selektoren sind fest Segment + 1 (`seg_sel`).
+  `exe_move` setzt jetzt `sa`/`pg` wie `dll_move`; das Stapelsegment der
+  EXE zieht erst am Ende um (der DLL-Start schreibt hinein). Geprüft:
+  QEMU 2 und 4 MB GUI bis „Programme“, Write (Win16) mit 2 und 4 MB,
+  NE-Test (statischer Import + DosLoadModule) mit 2 MB gleiche Ausgabe
+  wie vorher; 86Box 386DX/40 2 MB (GD5434) GUI und Uhr.
   Zusage und verwerfbarer Code (10.12.2026, vom Nutzer gemeldet: PRINT
   startete in 86Box 386DX/40 4 MB neben Excel nicht, EXEC_ERR_NOMEM):
   Gemessen über Port E9h scheiterte `sa_room` für das Datensegment von
