@@ -13,6 +13,11 @@ mkdir -p $B
 # Makro CPU386 fuer 32-Bit-Stellen; 5.x uebersetzt dieselbe Quelle mit -2.
 CFLAGS="-q -ms -3 -s -zl -zls -zp1 -d0 -ox -wx -we -DCPU386"
 KCFLAGS="-q -ms -3 -s -zl -zls -zp1 -d0 -ox -wx -we"
+# exFAT schreibend (EXFAT.IFS, UEXFAT /F) nur mit EXFAT_RW=1: Microsoft-
+# Patente laufen bis 2027/2028, Abbilder und Releases bleiben lesend
+# (Entscheidung des Nutzers, 11.12.2026, docs/EXFAT-BOOT.md)
+XFRW=""
+[ "${EXFAT_RW:-0}" = 1 ] && XFRW="-DEXFAT_RW"
 LINK="option quiet format raw bin option offset=0 option nodefaultlibs \
       option map order clname CODE clname DATA clname BSS clname ICODE"
 
@@ -363,7 +368,8 @@ for t in cmd keyb a b c mem more find grep less chkdsk ufat ufat32 uhpfs uexfat 
     [ $t = gpupdate ] && U="$U file $B/regcli_s.o"   # Puffer im eigenen Segment (DGROUP voll)
     case " cmd taskman taskmgr sntp " in *" $t "*) U="$U file $B/polcli.o" ;; esac
     [ $t = 7za ] && U="$U file $B/lzmaenc.o file $B/bcj.o file $B/arcutil.o file $B/arc386.o"  # 7z-Packer
-    wcc $CFLAGS -fo=$B/task_$t.o apps/task_$t.c
+    X=""; [ $t = uexfat ] && X="$XFRW"
+    wcc $CFLAGS $X -fo=$B/task_$t.o apps/task_$t.c
     wlink $ALINK name $B/task_$t.bin option map=$B/task_$t.map \
           file $B/crt0.o file $B/task_$t.o $U 2>&1 | grep -v W1014 || true
 done
@@ -485,7 +491,8 @@ done
 
 echo "Dateisysteme (IFS)"
 for t in iso9660 hpfs ext2 exfat; do
-    wcc $KCFLAGS -zu -fo=$B/ifs_$t.o ifs/$t.c
+    X=""; [ $t = exfat ] && X="$XFRW"
+    wcc $KCFLAGS -zu $X -fo=$B/ifs_$t.o ifs/$t.c
     wlink $LINK name $B/ifs_$t.bin option map=$B/ifs_$t.map \
           file $B/dcrt0.o file $B/ifs_$t.o 2>&1 | grep -v W1014 || true
     python3 tools/mkfx.py --driver $B/stub.bin $B/ifs_$t.bin $B/ifs_$t.map $B/ifs_$t.ifs

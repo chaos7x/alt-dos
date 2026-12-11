@@ -24,6 +24,10 @@
  * auch keine Bitmap - was an der kaputten Kette haengt, saehe sonst frei
  * aus.
  *
+ * /F nur mit EXFAT_RW=1 (build.sh -> -DEXFAT_RW) wie der Schreibteil
+ * von EXFAT.IFS (Entscheidung des Nutzers, 11.12.2026, docs/EXFAT-BOOT.md);
+ * sonst prueft UEXFAT nur und meldet /F als abgeschaltet.
+ *
  * Eigener Code nach Microsofts exFAT-Spezifikation (2019 offengelegt).
  * ERRORLEVEL wie CHKDSK: 0 sauber, 1 Fehler behoben, 3 Fehler nicht
  * behoben oder nicht pruefbar.
@@ -37,7 +41,13 @@
 #define CL_BAD   0xFFFFFFF7UL
 #define UPCASE_SEGS 2                   /* 65.536 Zeichen zu 2 Byte      */
 
-static unsigned hd, drive, fix, verbose, autom;
+static unsigned hd, drive, verbose, autom;
+#ifdef EXFAT_RW
+static unsigned fix;
+#else
+#define fix 0                           /* /F nur mit EXFAT_RW (Patente) */
+#pragma disable_message(201)            /* Zweige fuer /F fallen weg     */
+#endif
 static unsigned errors, warned, broken, left;
 static unsigned long n, fatoff, heap, nclus, root, nused, bm_first, bm_len;
 static unsigned long up_first, up_len, up_sum;
@@ -1019,8 +1029,14 @@ void main(void)
             break;
         if (a[1] == ':')
             drive = (unsigned)(up(a[0]) - 'A');
-        else if (a[0] == '/' && (up(a[1]) == 'F' || up(a[1]) == 'R'))
+        else if (a[0] == '/' && (up(a[1]) == 'F' || up(a[1]) == 'R')) {
+#ifdef EXFAT_RW
             fix = 1;
+#else
+            puts("/F ist in dieser Fassung abgeschaltet (exFAT nur lesend), "
+                 "es wird nur gepr\x81" "ft.\n");
+#endif
+        }
         else if (a[0] == '/' && up(a[1]) == 'V')
             verbose = 1;
         else if (a[0] == '/' && up(a[1]) == 'A')

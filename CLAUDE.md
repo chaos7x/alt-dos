@@ -185,7 +185,11 @@ Wiederaufnahme“ (`docs/TREIBER.md` „APM-Schlaf“).
   `ext2.c` -> `EXT2.IFS` (ext2/3/4); lesend und schreibend (seit
   11.12.2026, nach jedem Schreibtest `fsck.exfat -n`): `exfat.c` ->
   `EXFAT.IFS` (Belegung über die Bitmap, NoFatChain solange
-  zusammenhängend, NameHash über `xup`; CHKDSK über `UEXFAT.EXE`),
+  zusammenhängend, NameHash über `xup`; CHKDSK über `UEXFAT.EXE`) –
+  **Schreiben und `UEXFAT /F` nur mit `EXFAT_RW=1 ./build.sh`**
+  (Entscheidung des Nutzers, 11.12.2026: Microsoft-Patente bis 2028,
+  Abbilder/Releases nur lesend; Start von exFAT als Konzept,
+  `docs/EXFAT-BOOT.md`),
   gemeinsame
   Namens-/Codepage-Hilfen in `ifs/modutil.h` (Codepage per `DH_CPTAB` bei
   jeder Anforderung, `DH_UNINOTE` für verlustbehaftete Namen), beide in
@@ -771,6 +775,7 @@ Was zu einer späteren Version gehört, nicht vorziehen, sondern nachfragen.
 | `docs/NOTSTART.md` | F5, BASEDEV=, INT-13h-Rückfall |
 | `docs/DATEISYSTEME.md` | FAT32, CONVERT, Cache, CHKDSK/FORMAT, lange Namen, Joliet, Unicode, Codepages |
 | `docs/HPFS-NTFS.md` | HPFS/JFS/NTFS als Startlaufwerk: Bootblock, Module, Lizenzen, Stufen |
+| `docs/EXFAT-BOOT.md` | exFAT als Startlaufwerk (Konzept), Bauschalter `EXFAT_RW`, Patentlaufzeiten |
 | `docs/LOOP-DBLSPACE.md` | Loop-Laufwerke, DoubleSpace/DriveSpace, PACKDISK |
 | `docs/TREIBER.md` | VGA/VESA, Maus, IDE, SCSI, AHCI, VirtIO, Ton, Busdienste, APM/ACPI, DEVLOAD |
 | `docs/WERKZEUGE.md` | CMD, EDIT, FM, Packprogramme, Textwerkzeuge, BACKUP, AT, MEM, Stub |

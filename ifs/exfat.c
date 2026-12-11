@@ -17,6 +17,12 @@
  * 512-Byte-Sektoren, Dateien bis 4 GB (groessere werden bei 4 GB
  * abgeschnitten), Platz frei aus der Belegungs-Bitmap.
  *
+ * Bauschalter (Entscheidung des Nutzers, 11.12.2026): der Schreibteil
+ * wird nur mit EXFAT_RW=1 (build.sh -> -DEXFAT_RW) uebersetzt, weil
+ * Microsoft-Patente darauf bis 2027/2028 laufen (docs/EXFAT-BOOT.md);
+ * ohne den Schalter ist das Modul nur lesend und meldet beim Schreiben
+ * "schreibgeschuetzt". Abbilder und Releases enthalten diese Fassung.
+ *
  * Schreiben (11.12.2026, fuer USB-Sticks): belegt wird in der Bitmap;
  * eine Datei bleibt "ohne FAT-Kette" (zusammenhaengend), solange der
  * naechste Cluster frei ist, sonst wird die Kette in die FAT geschrieben.
@@ -144,6 +150,7 @@ static int wr(unsigned long sec)
     return r;
 }
 
+#ifdef EXFAT_RW
 static void put16(unsigned char *p, unsigned v)
 {
     p[0] = (unsigned char)v;
@@ -155,6 +162,7 @@ static void put32(unsigned char *p, unsigned long v)
     put16(p, (unsigned)v);
     put16(p + 2, (unsigned)(v >> 16));
 }
+#endif
 
 static void cpy32(unsigned char *d, const unsigned char *s)
 {
@@ -163,6 +171,7 @@ static void cpy32(unsigned char *d, const unsigned char *s)
         d[k] = s[k];
 }
 
+#ifdef EXFAT_RW
 static void dma_zero(void)
 {
     unsigned char __far *p = dma();
@@ -170,6 +179,7 @@ static void dma_zero(void)
     for (k = 0; k < 512; k++)
         p[k] = 0;
 }
+#endif
 
 /* Caches zurueckschreiben (Verzeichnis-, FAT-, Bitmap-Sektor) */
 static int sec_flush(void)
@@ -237,6 +247,7 @@ static unsigned long fat_next(unsigned long c)
     return e ? le32(e) : CL_END;
 }
 
+#ifdef EXFAT_RW
 static int fat_set(unsigned long c, unsigned long v)
 {
     unsigned char *e = fat_ent(c);
@@ -248,6 +259,7 @@ static int fat_set(unsigned long c, unsigned long v)
     S->fs_dirty = 1;
     return 0;
 }
+#endif
 
 static unsigned long clus_sec(unsigned long c)
 {
@@ -421,6 +433,9 @@ static int mount(void)
     }
     if (!k || !S->bm_first)
         S->wok = 0;
+#ifndef EXFAT_RW
+    S->wok = 0;                         /* ohne EXFAT_RW nur lesend      */
+#endif
     S->ok = 1;
     return 0;
 }
@@ -565,11 +580,13 @@ static int nth(unsigned n)
 }
 
 /* ---- Datei: Cluster, gueltige Laenge ----------------------------------- */
+#ifdef EXFAT_RW
 static unsigned long nclus_of(unsigned long bytes)
 {
     unsigned sh = 9 + S->csh;
     return (bytes >> sh) + ((bytes & ((1UL << sh) - 1)) != 0);
 }
+#endif
 
 /* Cluster der Datei f, in dem pos liegt (Lese-Merker in cache_pos/_clus) */
 static unsigned long fclus(struct ifs_file __far *f, unsigned long pos)
@@ -614,6 +631,7 @@ static int get_valid(struct ifs_file __far *f)
     return 0;
 }
 
+#ifdef EXFAT_RW                         /* Schreiben nur mit EXFAT_RW=1 */
 /* ---- Belegungs-Bitmap ----------------------------------------------------- */
 /* Bit von Cluster c -> Zeiger auf das Byte, S->bmask; 0 = Fehler */
 static unsigned bmask;
@@ -802,6 +820,8 @@ static unsigned xup(unsigned u)
     return uniup(u);
 }
 
+#endif /* EXFAT_RW */
+
 static int es_load(struct cur *c, unsigned long pos)
 {
     unsigned char *e;
@@ -824,6 +844,7 @@ static int es_load(struct cur *c, unsigned long pos)
     return 0;
 }
 
+#ifdef EXFAT_RW
 /* es nach c ab es_pos schreiben (sum: SetChecksum neu) */
 static int es_store(struct cur *c, int sum)
 {
@@ -1425,6 +1446,8 @@ static int write_cmd(struct ifs_req __far *r)
     return IFS_ERR;
 }
 
+#endif /* EXFAT_RW */
+
 /* ---- Dateien lesen ------------------------------------------------------ */
 static void do_read(struct ifs_req __far *r)
 {
@@ -1528,8 +1551,12 @@ static void request(void)
             S->busy = 0;
             return;
         }
+#ifdef EXFAT_RW
         S->now = r->ftime;
         k = write_cmd(r);
+#else
+        k = IFS_WP;                     /* nicht erreicht: wok ist 0     */
+#endif
         if (sec_flush() | fs_flush() | bm_flush() || S->err)
             k = IFS_ERR;
         S->rc.first = 0;                /* READDIR-Merker neu aufsetzen  */
@@ -1598,8 +1625,10 @@ static void request(void)
         r->status = 0;
         break;
     case IFSM_STATE:
+#ifdef EXFAT_RW
         if (S->wok && do_state(r->n) == 0)
             r->status = 0;
+#endif
         break;
     case IFSM_SPACE:
         if (!S->nfree_ok && count_free())
@@ -1624,7 +1653,11 @@ void strategy(void)
             st_tab[k].dev = 0xFFFF;
         r->units = IFS_CLASS_DISK;
         r->status = DRV_OK;
+#ifdef EXFAT_RW
         dputs("  exFAT f\x81r Plattenpartitionen und USB-Sticks\n");
+#else
+        dputs("  exFAT f\x81r Plattenpartitionen und USB-Sticks (nur lesend)\n");
+#endif
         return;
     }
     request();

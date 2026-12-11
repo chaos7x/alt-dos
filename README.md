@@ -428,7 +428,10 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   Startlaufwerk wird beim Neustart umgewandelt. **SETUP** fragt mit F4
   nach dem Dateisystem (FAT oder HPFS). Einzelheiten in
   `docs/HPFS-NTFS.md`
-- Linux-Partitionen lesen, exFAT lesen und schreiben (6.6):
+- Linux-Partitionen lesen, exFAT lesen (6.6; schreiben nur mit
+  `EXFAT_RW=1 ./build.sh` – Microsoft-Patente bis 2028, siehe
+  `docs/EXFAT-BOOT.md`; exFAT ist nach der 2019 offengelegten
+  Spezifikation selbst geschrieben):
   `IFS=EXT2.IFS` hängt ext2, ext3 und ext4 nur lesend ein (Extents,
   64 Bit, htree-Verzeichnisse, Löcher, Verweise), `IFS=EXFAT.IFS` exFAT
   auf Platten und USB-Sticks (FAT-Ketten und zusammenhängende Dateien,
@@ -436,7 +439,7 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   Codepage der Sitzung, 8.3-Ersatznamen für ältere Programme und die
   DOS-Box, Kopien auf FAT/HPFS behalten den Unicode-Namen. CHKDSK prüft
   exFAT über `UEXFAT.EXE` (Bootbereich, Eintragssätze, Ketten, Bitmap;
-  `/F` repariert). Auf Diskette 4
+  `/F` repariert, nur mit `EXFAT_RW`). Auf Diskette 4
   und in `\DOS\SYSTEM`; Einzelheiten in `docs/DATEISYSTEME.md`
 - USB-Sticks (6.6): `DEVICE=UHCI.SYS` – eigener kleiner USB-Stapel für
   UHCI-Controller (Intel PIIX3/PIIX4, VIA; P3B-F), USB-Massenspeicher

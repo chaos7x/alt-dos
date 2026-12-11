@@ -894,7 +894,8 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   Controller neu auf, alle Anschlüsse gelten als gewechselt. Hubs,
   Tastatur/Maus (bleiben bei der BIOS-Emulation – die endet allerdings,
   sobald UHCI.SYS den Controller übernimmt) und OHCI/EHCI fehlen.
-  Auf dem Stick: FAT12/16/32 oder, mit `IFS=EXFAT.IFS`, exFAT – der
+  Auf dem Stick: FAT12/16/32 oder, mit `IFS=EXFAT.IFS`, exFAT (schreibend
+  nur mit `EXFAT_RW=1`, `docs/EXFAT-BOOT.md`) – der
   Kernel bietet eine Partition, die kein FAT ist, bei jedem Medium-
   wechsel den Modulen an (`rem_locate` liefert 1, `mod_reprobe` in
   `revalidate`, `vol_present` prüft Modul-Laufwerke auf Wechsel);

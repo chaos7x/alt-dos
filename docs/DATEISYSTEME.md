@@ -797,7 +797,8 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   nur als Vorlage – besonders fürs Schreiben: Run-Listen, Bitmap,
   Attributliste, Indexknoten teilen, Fixups/USA, $LogFile nachspielen)
   und ntfs-3g (GPLv2+). **exFAT** (2006, Spezifikation seit 2019 offen)
-  liest und schreibt seit 11.12.2026 `EXFAT.IFS` (Abschnitte unten),
+  liest und schreibt seit 11.12.2026 `EXFAT.IFS` (Abschnitte unten;
+  Schreiben nur mit `EXFAT_RW=1`, Patente, `docs/EXFAT-BOOT.md`),
   vorgezogen mit `UHCI.SYS` für USB-Sticks. Kleinere: UDF, Rock Ridge,
   Minix.
 
@@ -860,6 +861,12 @@ DOS-Box; COPY/MD/DEL auf die Laufwerke melden „schreibgeschützt“.
 
 ## exFAT schreibend (11.12.2026)
 
+**Seit 11.12.2026 abends nur mit `EXFAT_RW=1 ./build.sh`** (Entscheidung
+des Nutzers wegen der Microsoft-Patente, letztes US-Patent bis 14.04.2028):
+ohne Schalter ist `EXFAT.IFS` nur lesend und `UEXFAT /F` abgeschaltet;
+Abbilder und Releases werden so gebaut. Einzelheiten und Patentliste in
+`docs/EXFAT-BOOT.md`.
+
 Vorgezogen auf Wunsch des Nutzers zusammen mit USB-Sticks (`UHCI.SYS`,
 `docs/TREIBER.md`); vorher „eher 7.0“. `EXFAT.IFS` kann jetzt CREATE,
 WRITE, CLOSE, TRUNCATE, REMOVE, MKDIR, RMDIR, MOVE, SETINFO und STATE:
@@ -913,7 +920,7 @@ dem Pfad (`DosQCurDirD`).
 
 ## CHKDSK für exFAT: UEXFAT.EXE (11.12.2026)
 
-Wunsch des Nutzers („das fließt mit in CHKDSK ein“): CHKDSK fragt das
+(`/F` nur mit `EXFAT_RW`, siehe oben.) Wunsch des Nutzers („das fließt mit in CHKDSK ein“): CHKDSK fragt das
 Dateisystem ab und startet für exFAT `UEXFAT.EXE` aus `\DOS\SYSTEM`
 (Diskette 4, `HDSYS4`), wie UFAT/UHPFS (`apps/task_uexfat.c`,
 eigener Code nach der exFAT-Spezifikation). Es liest über
