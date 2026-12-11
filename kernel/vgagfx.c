@@ -280,8 +280,15 @@ static void vesa_copy(int s, int out)
     unsigned b, n = vesa_banks(s), rest;
     unsigned long base = PG_LIN(ses[s].gfx_save);
     if (VNOSAVE(s)) {                   /* ohne Sicherung: Bild verloren */
-        if (!out)
-            ses[s].gfx_lost = 1;
+        if (out)
+            return;
+        if (ses[s].gfx_lost == 2)       /* frisch: Bildspeicher loeschen, */
+            for (b = 0; b < n; b++) {   /* sonst steht das alte Bild (die */
+                rest = b + 1 < n ? 16 : ses[s].vpg - (b << 4);  /* letzte  */
+                set_desc(SCRATCH2 >> 3, vesa_at(b), 0xFFFF, ACC_KDATA);
+                zero_seg(SCRATCH2, rest << 11);    /* GUI), bis das Programm */
+            }                           /* neu gezeichnet hat            */
+        ses[s].gfx_lost = 1;
         return;
     }
     for (b = 0; b < n; b++) {
@@ -830,6 +837,7 @@ int __far gfx_in(void)
 {
     unsigned short w[8];
     if (vesa_hw && (fg < 0 || ses[fg].gfx != VESAGFX)) {
+        gfx_note(-1, 0, 0, 0, 0, 0);        /* Grafiktreiber: Zeiger aus */
         vesa_bank(0, 1);                    /* Fenster auf 0: Modus 03h setzt
                                                das Segmentregister nicht immer
                                                zurueck (ET4000 3CDh) - sonst
@@ -864,6 +872,7 @@ int __far gfx_in(void)
         }
         vesa_hw = 1;
         vesa_cb = 0;                        /* BIOS stellt Fenster 0 ein */
+        gfx_note(fg, ses[fg].vmode, vp_w, vp_h, vp_pitch, vp_bpp);
         vesa_lin = vp_gmul ? 0xA0000UL : pg_lfb(vesa_phys, ses[fg].vpg);
         hw_gfx = VESAGFX;
         gp_drawn = 0;
@@ -946,6 +955,7 @@ void __far gfx_out(void)
         } else
             ses[fg].gfx_plane = 2;          /* kein Platz: Bild verloren, */
     } else if (hw_gfx == VESAGFX) {         /* beim Zurueck nur der Modus */
+        gfx_note(-1, 0, 0, 0, 0, 0);        /* Grafiktreiber: Zeiger aus */
         vesa_copy(fg, 1);
         map_save(fg, 4);
         dac_io(0, 0, 256, MK_FP(SCRATCH, 0));
@@ -1082,7 +1092,7 @@ int __far vio_setvesa(int s, int t, struct fapi_vesamode __far *o, unsigned page
     ses[s].vpg = pages;
     ses[s].gfx_plane = 0;
     ses[s].gfx_page = (unsigned char)(nosave && pages > 16);
-    ses[s].gfx_lost = 0;
+    ses[s].gfx_lost = VNOSAVE(s) ? 2 : 0;   /* 2: vorn erst loeschen     */
     if (phys)
         vesa_phys = phys;
     win_save(w);

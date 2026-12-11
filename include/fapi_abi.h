@@ -748,6 +748,14 @@ struct fapi_devioctl {
 #define MGA_SETUP           1       /* buf: struct mga_setup              */
 #define MGA_FILL            2       /* buf: struct mga_fill               */
 #define MGA_COPY            3       /* buf: struct mga_copy (ueberlappend) */
+#define MGA_CURSOR          4       /* buf: struct mga_cursor - Zeigerform
+                                       (Hardware: TVP3026 bzw. DAC der
+                                       Mystique), ERR_CMD = kann nicht    */
+#define MGA_CURPOS          5       /* buf: struct mga_curpos - Maus an
+                                       x, y; x = -32768: Zeiger aus. Der
+                                       Treiber merkt sich beides auch
+                                       hinten und stellt es beim
+                                       Zurueckholen selbst her (DRV_GFX) */
 struct mga_info {
     unsigned short dev;             /* PCI-Geraet 0519h/051Ah/051Bh/051Fh */
     unsigned short rev;
@@ -756,6 +764,19 @@ struct mga_setup {
     unsigned short w, h;            /* sichtbares Bild                    */
     unsigned short pitch;           /* Byte je Zeile                      */
     unsigned short bpp;             /* 8, 15, 16, 32                      */
+    unsigned short mem_kb;          /* Bildspeicher der Karte (VESA); der
+                                       Zeiger der Mystique liegt im
+                                       letzten KB (0 = kein Hardware-
+                                       Zeiger auf der Mystique)            */
+};
+struct mga_cursor {
+    short          hx, hy;          /* Hotspot                            */
+    unsigned char  andm[128];       /* 32 Zeilen zu 4 Byte, links = Bit 7  */
+    unsigned char  xorm[128];       /* UND 0: XOR waehlt weiss/schwarz,
+                                       UND 1: XOR 1 kehrt um, 0 durchsichtig */
+};
+struct mga_curpos {
+    short          x, y;
 };
 struct mga_fill {
     unsigned short x, y, w, h;

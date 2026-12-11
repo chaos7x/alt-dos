@@ -82,7 +82,25 @@ static unsigned scr_w, scr_h, pp;       /* Bild, Punkte je Zeile          */
 static unsigned long macc;              /* MACCESS fuer den Modus         */
 static unsigned char ready;             /* MGA_SETUP angenommen           */
 static char line[100];
-static unsigned char iob[16];           /* Puffer des Programms (Kopie)   */
+static unsigned char iob[sizeof(struct mga_cursor)];   /* Programm (Kopie) */
+
+/* Zeiger in Hardware: TVP3026 (Millennium, Millennium II) hat 1 KB
+   Zeiger-RAM, die Mystique liest ihn aus dem Bildspeicher (hier das
+   letzte KB, mem_kb aus MGA_SETUP). Beide 64 x 64, je Zeile eine UND-
+   und eine XOR-Ebene, Betrieb "XGA" wie Windows: UND 0 -> XOR waehlt
+   Farbe 1 (weiss) oder 0 (schwarz), UND 1 -> XOR 1 kehrt um, 0 ist
+   durchsichtig. Form und Stelle merkt sich der Treiber auch, solange
+   die Oberflaeche hinten ist; DRV_GFX holt sie zurueck. */
+static unsigned char c_and[128], c_xor[128];
+static short c_hx, c_hy, c_x = -32768, c_y;
+static unsigned char c_have;            /* Form da                        */
+static unsigned char c_ok;              /* Hardware-Zeiger moeglich       */
+static unsigned char owner;             /* Sitzung der Oberflaeche + 1    */
+static unsigned char front;             /* sie steht vorn                 */
+static unsigned cvr;                    /* Mystique: Seite im Bildspeicher */
+static unsigned long fb_ph, cvr_ph;     /* Bildspeicher, eingeblendete Seite */
+static unsigned long c_addr;            /* Mystique: Stelle des Zeigers   */
+#define TVP (dev != 0x051A)
 
 #define W(r, v) do { unsigned long v_ = (v); \
     mwr(MK_FP(mm, (r)), (unsigned)v_, (unsigned)(v_ >> 16)); } while (0)
@@ -127,6 +145,95 @@ static void state(void)
     W(YBOT, mul16(scr_h - 1, pp));
 }
 
+#define DAC(r) (*(unsigned char __far *)MK_FP(mm, 0x3C00 + (r)))
+static void xw(unsigned i, unsigned char v)    /* indirektes Register   */
+{
+    DAC(0) = (unsigned char)i;
+    DAC(0x0A) = v;
+}
+
+static void cur_off(void)
+{
+    if (!mm)
+        return;
+    if (TVP)
+        DAC(0x09) = 0;                  /* Direct Cursor Control          */
+    else
+        xw(0x06, 0);                    /* XCURCTRL                       */
+}
+
+static void cur_pos(void)
+{
+    short x, y;
+    if (c_x == -32768 || !c_have) {
+        cur_off();
+        return;
+    }
+    x = c_x - c_hx + 64;                /* Stelle der rechten unteren     */
+    y = c_y - c_hy + 64;                /* Ecke eines 64er-Feldes         */
+    if (x < 0) x = 0;
+    if (y < 0) y = 0;
+    if (TVP) {
+        DAC(0x0C) = (unsigned char)x;
+        DAC(0x0D) = (unsigned char)(x >> 8);
+        DAC(0x0E) = (unsigned char)y;
+        DAC(0x0F) = (unsigned char)(y >> 8);
+        DAC(0x09) = 2;                  /* XGA                            */
+    } else {
+        W(0x3C0C, ((unsigned long)y << 16) | (unsigned)x);
+        xw(0x06, 2);
+    }
+}
+
+/* Form in die Hardware: oben links 32 x 32 aus dem Programm, der Rest
+   durchsichtig (UND 1, XOR 0) */
+static unsigned char cbyte(int plane, unsigned r, unsigned b)
+{
+    if (r >= 32 || b >= 4)
+        return plane ? 0xFF : 0;
+    return plane ? c_and[r * 4 + b] : c_xor[r * 4 + b];
+}
+static void cur_load(void)
+{
+    unsigned i, r, b;
+    if (TVP) {
+        DAC(0x09) = 0;
+        for (i = 0; i < 4; i++) {       /* 4 x 256 Byte: XOR, dann UND    */
+            xw(0x06, (unsigned char)(0x80 | (i << 2)));
+            DAC(0) = 0;
+            for (b = 0; b < 256; b++) {
+                unsigned k = (i << 8) + b;
+                DAC(0x0B) = cbyte(k >= 512, (k & 511) >> 3, k & 7);
+            }
+        }
+        xw(0x06, 0x80);                 /* Steuerung ueber Register 09h   */
+        DAC(0x04) = 1;                  /* Zeigerfarben 1 (schwarz) und   */
+        DAC(0x05) = 0; DAC(0x05) = 0; DAC(0x05) = 0;        /* 2 (weiss)  */
+        DAC(0x05) = 0xFF; DAC(0x05) = 0xFF; DAC(0x05) = 0xFF;
+    } else {
+        unsigned char __far *v = MK_FP(cvr, (unsigned)(c_addr - cvr_ph + fb_ph) & 0xFFF);
+        xw(0x06, 0);
+        for (r = 0; r < 64; r++)        /* je Zeile 8 Byte XOR, 8 UND;    */
+            for (b = 0; b < 8; b++) {   /* Punkt 0 = Bit 63 des Quadworts */
+                v[r * 16 + 7 - b] = cbyte(0, r, b);
+                v[r * 16 + 15 - b] = cbyte(1, r, b);
+            }
+        xw(0x04, (unsigned char)(c_addr >> 10));
+        xw(0x05, (unsigned char)(c_addr >> 18));
+        xw(0x08, 0); xw(0x09, 0); xw(0x0A, 0);              /* schwarz    */
+        xw(0x0C, 0xFF); xw(0x0D, 0xFF); xw(0x0E, 0xFF);     /* weiss      */
+    }
+}
+
+/* Zeiger herstellen, wenn die Oberflaeche vorn im MGA-Modus steht */
+static void cur_show(void)
+{
+    if (!c_ok || !front || !c_have || !mga_mode())
+        return;
+    cur_load();
+    cur_pos();
+}
+
 static unsigned setup(void)
 {
     struct mga_setup *s = (struct mga_setup *)iob;
@@ -143,7 +250,24 @@ static unsigned setup(void)
     macc = (s->bpp == 8 ? 0UL : s->bpp == 32 ? 2UL : 1UL) | 0x40000000UL;  /* NODITHER */
     if (s->bpp == 15)
         macc |= 0x80000000UL;           /* DIT555                         */
+    owner = (unsigned char)devhlp(DH_GFXFG, 0, 1, 0);  /* auch von hinten */
+    front = devhlp(DH_GFXFG, 0, 0, 0) == owner && owner;
+    c_ok = TVP;
+    if (!TVP && s->mem_kb >= 64 && fb_ph &&
+        mul16(s->pitch, s->h) + 1024 <= ((unsigned long)s->mem_kb << 10)) {
+        c_addr = ((unsigned long)s->mem_kb << 10) - 1024;
+        if (!cvr || cvr_ph != ((fb_ph + c_addr) & ~0xFFFUL)) {
+            if (!cvr) {                 /* einmal einblenden (Plaetze sind
+                                           knapp); andere Karte -> ohne  */
+                cvr_ph = (fb_ph + c_addr) & ~0xFFFUL;
+                cvr = devhlp(DH_PHYSMAP, (unsigned)(cvr_ph >> 16), 0x1000,
+                             (unsigned)cvr_ph);
+            }
+        }
+        c_ok = cvr && cvr_ph == ((fb_ph + c_addr) & ~0xFFFUL);
+    }
     ready = 1;
+    cur_show();
     return DRV_OK;
 }
 
@@ -225,6 +349,37 @@ static void ioctl(struct drv_ioc __far *q)
     case MGA_SETUP:
         q->status = n < sizeof(struct mga_setup) ? DRV_ERR_CMD : setup();
         return;
+    case MGA_CURSOR: {
+        struct mga_cursor *c = (struct mga_cursor *)iob;
+        if (n < sizeof(struct mga_cursor) || !ready || !c_ok) {
+            q->status = DRV_ERR_CMD;
+            return;
+        }
+        c_hx = c->hx;
+        c_hy = c->hy;
+        for (i = 0; i < 128; i++) {
+            c_and[i] = c->andm[i];
+            c_xor[i] = c->xorm[i];
+        }
+        c_have = 1;
+        if (devhlp(DH_GFXFG, 0, 0, 0) == owner && owner)
+            cur_show();
+        q->status = DRV_OK;
+        return;
+    }
+    case MGA_CURPOS: {
+        struct mga_curpos *c = (struct mga_curpos *)iob;
+        if (n < sizeof(struct mga_curpos) || !c_ok) {
+            q->status = DRV_ERR_CMD;
+            return;
+        }
+        c_x = c->x;
+        c_y = c->y;
+        if (front && owner && devhlp(DH_GFXFG, 0, 0, 0) == owner && mga_mode())
+            cur_pos();
+        q->status = DRV_OK;
+        return;
+    }
     case MGA_FILL:
     case MGA_COPY:
         if (n < (q->fn == MGA_FILL ? sizeof(struct mga_fill) : sizeof(struct mga_copy))) {
@@ -271,6 +426,8 @@ static void init(void)
         dputs("  MGA.SYS: Register nicht erreichbar (BAR ist kein Speicher)\n");
         return;
     }
+    fb_ph = pci_rd(loc, bar == 0x10 ? 0x14 : 0x10);    /* Bildspeicher   */
+    fb_ph = fb_ph & 1 ? 0 : fb_ph & ~0xFFFFFUL;
     ph = v & ~0x3FFFUL;                 /* 16 KB ausgerichtet             */
     if (!ph) {
         dputs("  MGA.SYS: Register nicht erreichbar (BAR leer)\n");
@@ -298,6 +455,7 @@ static void init(void)
     p = hex(p, ph, 8);
     scat(p, "h, 2D-Einheit fuer die Oberflaeche\n");
     dputs(line);
+    devhlp(DH_GFXREG, 0, 1, 0);         /* DRV_GFX bei jedem Wechsel      */
     r->units = 0;                       /* kein Blockgeraet              */
     r->status = DRV_OK;
 }
@@ -319,7 +477,21 @@ void strategy(void)
     case DRV_RESUME:                    /* selbst ein                    */
         r->status = DRV_OK;
         break;
+    case DRV_GFX:                       /* Sitzungswechsel (Kernel)       */
+        if (r->unit && r->count == owner && owner) {
+            front = 1;
+            cur_show();
+        } else {
+            front = 0;
+            if (c_ok && mga_mode())
+                cur_off();
+        }
+        r->status = DRV_OK;
+        break;
     case DRV_DEINIT:
+        if (c_ok)
+            cur_off();
+        devhlp(DH_GFXREG, 0, 0, 0);
         ready = 0;
         r->status = DRV_OK;
         break;

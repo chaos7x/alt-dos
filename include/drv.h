@@ -57,6 +57,17 @@ struct drv_header {
                                        Puffer des Programms als Fernzeiger;
                                        nicht warten -> DRV_OK, DRV_ERR_CMD
                                        (unbekannt), DRV_ERR_NOTREADY      */
+#define DRV_GFX         11          /* 6.6, an den Grafiktreiber
+                                       (DH_GFXREG): unit = 1: Sitzung
+                                       count - 1 steht vorn im VESA-Modus
+                                       lba (Nummer), blocks[0] = Breite |
+                                       Hoehe << 16, blocks[1] = Byte je
+                                       Zeile | Bit << 16 - das BIOS hat
+                                       den Modus eben eingestellt (eigene
+                                       Zeitgebung, Zeiger herstellen);
+                                       unit = 0: das Bild geht gleich weg
+                                       (Wechsel, Text, Schlaf) - Zeiger
+                                       aus. Nicht warten -> DRV_OK      */
 #define DRV_MAXUNITS    8
 
 #define DRV_OK          0
@@ -110,10 +121,17 @@ struct drv_req {
                                        unsigned long <- RAM, frei,
                                        verfuegbar (KB) -> AX = 0 ok
                                        (VIOBAL.SYS) */
-#define DH_GFXFG        37          /* 6.6: -> AX = 1, wenn die Sitzung des
-                                       aufrufenden Tasks vorn ist und die
-                                       Karte ihr Grafikbild haelt, sonst 0
-                                       (MGA.SYS: nur dann zeichnen) */
+#define DH_GFXFG        37          /* 6.6: -> AX = Sitzung + 1, wenn die
+                                       Sitzung des aufrufenden Tasks vorn
+                                       ist und die Karte ihr Grafikbild
+                                       haelt, sonst 0 (MGA.SYS: nur dann
+                                       zeichnen); BX = 1: Sitzung + 1
+                                       auch, wenn sie hinten liegt */
+#define DH_GFXREG       38          /* 6.6: BX = 1: Treiber bekommt
+                                       DRV_GFX bei jedem Wechsel eines
+                                       VESA-Bildes (einer je System,
+                                       der letzte gewinnt), 0: abmelden
+                                       -> AX = 0 */
 #define DH_PUTS         0           /* BX = Text (DS des Treibers) ins Startprotokoll */
 #define DH_TICKS        1           /* -> AX = Systemtakt (100 Hz), untere 16 Bit */
 #define DH_DELAY        2           /* BX = Takte warten                */

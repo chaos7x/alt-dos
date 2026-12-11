@@ -140,6 +140,27 @@ static unsigned drv_all(unsigned char cmd)
     return n;
 }
 
+/* DRV_GFX (6.6) an den Grafiktreiber (MGA.SYS): s >= 0 = Sitzung s
+   steht eben im VESA-Modus mode vorn, s < 0 = das Bild geht gleich weg.
+   Aus vgagfx.c (gfx_in/gfx_out), also im Kernel mit gesichertem
+   SCRATCH; der Treiber wartet nicht */
+signed char gfx_drv = -1;
+void __far gfx_note(int s, unsigned mode, unsigned w, unsigned h,
+                    unsigned pitch, unsigned bpp)
+{
+    int d = gfx_drv;
+    if (d < 0 || !drv[d].used)
+        return;
+    pr.cmd = DRV_GFX;
+    pr.unit = (unsigned char)(s >= 0);
+    pr.count = (unsigned char)(s + 1);
+    pr.status = DRV_ERR_CMD;
+    pr.lba = mode;
+    pr.blocks[0] = ((unsigned long)h << 16) | w;
+    pr.blocks[1] = ((unsigned long)bpp << 16) | pitch;
+    drv_far(DRVC_SEL(d), drv[d].entry, DRVD_SEL(d), KDATA, (unsigned)&pr);
+}
+
 /* nach dem Aufwachen (auch nach einem Schlaf, den das BIOS allein
    veranlasst hat: Ereignis 0003h/0004h) */
 static void wake_up(void)

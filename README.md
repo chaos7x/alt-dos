@@ -688,7 +688,9 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   gibt der GUI die 2D-Einheit der Karte – Rechtecke füllen und Bereiche
   auf dem Bildschirm kopieren (Fenster verschieben, Rollen) in 256
   Farben, High und True Color; den Modus stellt weiter das VESA-BIOS
-  ein. Einzelheiten in `docs/TREIBER.md`
+  ein; dazu der Mauszeiger in Hardware (TVP3026 bzw. DAC der Mystique),
+  beim Sitzungswechsel aus- und eingeschaltet. Einzelheiten in
+  `docs/TREIBER.md`
 - GUI mit 256 Farben: Palettenverwaltung wie Windows 3.x (RealizePalette
   belegt die Hardware-Palette, AnimatePalette, PALETTEINDEX,
   SYSPAL_NOSTATIC, WM_PALETTECHANGED/WM_QUERYNEWPALETTE)
@@ -1926,7 +1928,7 @@ schläft im Treiber bis zum Ereignis oder zur Frist, andere Tasks laufen
 weiter; die Interruptroutine weckt ihn), `DH_DMABUF` (Puffer für ISA-DMA),
 `DH_KSEG` (gewöhnliches Kernelsegment bis 64 KB, z. B. für Tabellen),
 `DH_PHYSMAP` (Geräteregister im Speicher – PCI-MMIO, auch über 2 GB – als
-Selektor einblenden, ungecacht; z. B. AHCI), `DH_KLOG` (Text nur ins DMESG, auch aus der Interruptroutine), `DH_ENTROPY` (6.6: Bytes in den Pool von DosRandom mischen, VIORNG.SYS), `DH_PAGES` (6.6: einzelne Seiten holen/zurückgeben, Speicherstand; VIOBAL.SYS), `DH_GFXFG` (6.6: Sitzung des Aufrufers vorn und Grafikbild auf der Karte; MGA.SYS).
+Selektor einblenden, ungecacht; z. B. AHCI), `DH_KLOG` (Text nur ins DMESG, auch aus der Interruptroutine), `DH_ENTROPY` (6.6: Bytes in den Pool von DosRandom mischen, VIORNG.SYS), `DH_PAGES` (6.6: einzelne Seiten holen/zurückgeben, Speicherstand; VIOBAL.SYS), `DH_GFXFG` (6.6: Sitzung + 1, wenn die des Aufrufers vorn ist und ihr Grafikbild auf der Karte steht, sonst 0; mit BX = 1 die Sitzung + 1 immer; MGA.SYS), `DH_GFXREG` (6.6: Grafiktreiber an-/abmelden; er bekommt dann `DRV_GFX` bei jedem Wechsel des VESA-Bilds, MGA.SYS).
 
 Netzwerk (6.2, `include/net.h`): eine Karte meldet sich mit `DH_NETREG`
 (MAC, MTU, Merkmale, ferne Einsprünge für Senden und Steuerung), der

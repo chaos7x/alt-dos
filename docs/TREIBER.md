@@ -1137,10 +1137,27 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
     der Treiber CRTCEXT3 Bit 7 (MGA-Modus des BIOS).
   - Die GUI-Seite (Schattenbild bleibt maßgeblich, Liste geänderter
     Rechtecke) steht in `docs/GUI-NATIV.md` „2D-Einheit“.
-  - Noch nicht: Mauszeiger in Hardware (TVP3026 bzw. DAC der Mystique –
-    braucht einen Haken beim Sitzungswechsel, sonst bleibt der Zeiger in
-    der Textsitzung stehen), eigene Modi über die PLLs, mehr als 3,4 MB
-    Bild, Bildwiederholrate (Stufe 2, Absprache mit dem Nutzer).
+  - Mauszeiger in Hardware (11.12.2026, zweiter Schritt): `MGA_CURSOR`
+    (Bild 32×32, AND/XOR-Masken wie Windows, Brennpunkt) und
+    `MGA_CURPOS` (x = -32768: aus). Millennium und Millennium II zeichnen
+    ihn im TVP3026 (XGA-Art, Bild über 3C0Bh, Lage 3C0Ch–3C0Fh mit
+    +64), die Mystique im eigenen DAC: Bild im Bildspeicher (letztes KB,
+    `XCURADDR`, je Zeile 8 Byte XOR, 8 Byte AND), Lage `CURPOS`. Der
+    Treiber blendet dafür die letzte Seite des Bildspeichers ein (aus
+    BAR des Bildspeichers und `mem_kb` von `MGA_SETUP`) und nutzt sie nur,
+    wenn das Bild der GUI davor endet.
+  - Haken beim Sitzungswechsel: neuer DevHlp `DH_GFXREG` (38) meldet
+    einen Grafiktreiber an; der Kernel schickt ihm `DRV_GFX` (11) aus
+    `gfx_in`/`gfx_out` (kernel/vgagfx.c über `gfx_note` in apm.c):
+    unit 1 = Sitzung count−1 ist im VESA-Modus `lba` vorn (blocks[0] =
+    Breite | Höhe << 16, blocks[1] = Byte je Zeile | Bit << 16), unit 0
+    = das Bild geht weg. `MGA.SYS` schaltet den Zeiger danach ein bzw.
+    aus – nur für die Sitzung, die `MGA_SETUP` gerufen hat (`DH_GFXFG`
+    liefert dafür jetzt Sitzung + 1, mit BX = 1 auch, wenn die GUI beim
+    Einrichten hinten liegt – START CMD vor GUI). Sonst bliebe der Zeiger über der
+    Textsitzung oder einer Box stehen.
+  - Noch nicht: eigene Modi über die PLLs, mehr als 3,4 MB Bild,
+    Bildwiederholrate (Stufe 2).
   - Geprüft in 86Box P3B-F (Mauszeiger, Fenster verschieben per Tastatur,
     Uhr öffnen/schließen): Millennium II 1024×768 mit 256 Farben und High
     Color, 800×600 True Color; Mystique 1024×768 High Color (86Box zeigt
@@ -1151,5 +1168,10 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
     `MGA.SYS` unverändert. Prüfbauten (`-DMGA_TEST`) wie in
     `docs/GUI-NATIV.md` „2D-Einheit“. QEMU (Bochs-VGA) mit
     `DEVICE=MGA.SYS`: Treiber findet keine Karte, GUI 800×600 High Color
-    wie bisher. Auf echter Hardware noch nicht – die Millennium II des
-    Nutzers wäre der erste Test.
+    wie bisher. Mauszeiger in Hardware (86Box P3B-F, Millennium II und
+    Mystique, 1024×768×16 und 800×600×32): Pfeil richtig gezeichnet,
+    GUI.LOG „Mauszeiger in Hardware“; Alt+Esc GUI -> CMD -> GUI -> CMD:
+    in der Textsitzung kein Zeiger, in der GUI wieder da. Bewegen ließ
+    sich der Zeiger in 86Box unter Xvfb nicht (keine Maus angeschlossen)
+    – das prüft der Nutzer an seiner Millennium II. Auf echter Hardware
+    noch nicht.

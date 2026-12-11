@@ -6965,7 +6965,12 @@ unsigned devhlp_dispatch(unsigned fn, unsigned dsel, unsigned bx, unsigned cx)
     case DH_PAGES:                      /* 6.6: Seiten fuer den Balloon   */
         return drv_pages(bx, dsel, devhlp_dx);
     case DH_GFXFG:                      /* 6.6: Grafik vorn (MGA.SYS)     */
-        return current >= 0 && gfx_isfg(task[current].session);
+        if (current < 0)                /* BX = 1: Sitzung + 1 immer      */
+            return 0;
+        return bx || gfx_isfg(task[current].session) ? task[current].session + 1 : 0;
+    case DH_GFXREG:                     /* 6.6: Grafiktreiber (apm.c)     */
+        gfx_drv = bx ? (signed char)drv_of(dsel) : -1;
+        return 0;
     case DH_ENTROPY:                    /* 6.6: Zufall vom Wirt (apm.c)   */
         ent_feed(dsel, bx, cx);
         return 0;
@@ -7419,6 +7424,8 @@ static unsigned drv_unload(int d)
         vio_mou_unreg();
         mou_drv = -1;
     }
+    if (gfx_drv == d)
+        gfx_drv = -1;
     mem_free(desc_base(&gdt[DRVC_IDX(d) + 1]) >> 12, UNITS(sel_limit(DRVD_SEL(d)) + 1UL));
     gdt[DRVC_IDX(d)].access = 0;
     gdt[DRVC_IDX(d) + 1].access = 0;
