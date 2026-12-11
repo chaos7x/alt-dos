@@ -1107,6 +1107,17 @@ und ET4000/W32i (VBE 1.2) je 800×600 High Color mit richtigen Farben.
 Nebenbei gesehen (älter, auch mit 16 Farben): Solitär zeichnet die roten
 Karo-/Herz-Symbole der Zahlkarten schwarz.
 
+Matrox (11.12.2026, Hinweis des Nutzers auf seine Millennium II): High
+Color und True Color kamen dunkel und farbverschoben an, 256 Farben
+stimmten. Ursache: `gfx_in` (kernel/vgagfx.c) lud nach dem Einschalten
+eines VESA-Modus immer die gesicherte 256er-Palette in die DAC. Die
+meisten Karten umgehen die Palette in direkter Farbe, die Matrox-DACs
+(Millennium, Mystique, Millennium II) nehmen sie als Gamma-Tabelle – die
+Rampe des BIOS war damit überschrieben. Jetzt lädt der Kernel die Palette
+nur noch bis 8 Bit. 86Box P3B-F: Millennium II 800×600×32 und
+1024×768×16, Mystique 1024×768×16 vorher falsch, nachher richtig;
+Gegenprobe Trio3D/2X 800×600×16 unverändert.
+
 ### Ablage in der Registry (04.12.2026)
 
 Frage des Nutzers, ob Windows Auflösung und Farbtiefe in der Registry

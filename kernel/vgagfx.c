@@ -870,8 +870,10 @@ int __far gfx_in(void)
         vesa_copy(fg, 0);
         hwbank(ses[fg].gfx_plane);
         map_save(fg, 4);
-        dac_io(1, 0, 256, MK_FP(SCRATCH, 0));
-        vp_xm = vp_w - 1;
+        if (vp_bpp <= 8)                    /* direkte Farbe: die Matrox- */
+            dac_io(1, 0, 256, MK_FP(SCRATCH, 0));   /* DAC nimmt die     */
+        vp_xm = vp_w - 1;                   /* Tabelle als Gamma; das    */
+                                            /* BIOS hat sie gesetzt      */
         vp_ym = vp_h - 1;
         win_restore(w);
         gfx_alias(fg);
