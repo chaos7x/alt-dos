@@ -1118,6 +1118,43 @@ nur noch bis 8 Bit. 86Box P3B-F: Millennium II 800×600×32 und
 1024×768×16, Mystique 1024×768×16 vorher falsch, nachher richtig;
 Gegenprobe Trio3D/2X 800×600×16 unverändert.
 
+### 2D-Einheit (MGA.SYS, 11.12.2026)
+
+Mit `DEVICE=MGA.SYS` (Matrox, `docs/TREIBER.md`) meldet `gdi_setup` in
+den Modi über VESA (256/High/True Color) die Einheit an (`acc_setup`,
+GUI.LOG „2D-Einheit (MGA.SYS), Bit …“). Das Schattenbild bleibt
+maßgeblich – die CPU füllt und verschiebt dort wie bisher –, auf der
+Karte erledigt die Einheit dasselbe, der Bereich muss dann nicht mehr
+über den Bus:
+
+- `rfill` (Schatten, ohne ROP, ab 512 Punkten): `acc_fill` merkt das
+  Rechteck in `ax0..ay1`; das folgende `gdi_dirty` desselben Bereichs
+  wird verschluckt.
+- `gdi_move` (Fenster verschieben, ScrollWindow/ScrollDC, BitBlt
+  Bildschirm -> Bildschirm mit SRCCOPY): ohne Direktzeichnen jetzt
+  `acc_move` – Zeilen im Schatten verschieben, `MGA_COPY` auf der Karte.
+  Liegt vorher noch Ungezeigtes in der Quelle, wird es erst gezeigt.
+- Vor jeder Operation kommt der Zeiger von der Karte, wenn er im Weg ist
+  (`acc_pre`). Lehnt der Treiber ab (hinten, Textmodus, Einheit hängt),
+  geht es wie ohne Treiber über `gdi_dirty`.
+
+Damit das wirkt, merkt `gdi_dirty` statt eines umfassenden Rechtecks eine
+Liste von bis zu 8 (`drl`, `ndr`, `DR_ALL` = ganzer Bildschirm): ein neues
+Rechteck geht in das, dessen Fläche dabei am wenigsten wächst, sofern
+der Zuwachs höchstens 2048 Punkte beträgt oder die Liste voll ist;
+`dr_blit` kopiert die Liste. Vorher deckte die Vereinigung jedes Mal die
+gefüllten Flächen wieder zu. Aus demselben Grund melden die Textausgaben
+(TextOut/ExtTextOut, TrueType, Beschriftungen der eigenen Steuerelemente)
+nur noch den Bereich des Textes im Clip-Rechteck als geändert
+(`dirty_in`), nicht das ganze Clip-Rechteck – das spart auch ohne Treiber
+Busverkehr. DGROUP der GUI B9F0h -> BA20h.
+
+Geprüft mit einem Prüfbau des Treibers (`-DMGA_TEST`, Füllfarbe
+umgekehrt): die umgekehrten Flächen blieben stehen, also kopiert die GUI
+sie nicht mehr; ein zweiter Prüfbau, der Kopieren nur meldet, ließ beim
+Verschieben genau den Rahmen stehen – das Verschieben läuft über die
+Einheit. Ergebnisse siehe `docs/TREIBER.md` „Matrox“.
+
 ### Ablage in der Registry (04.12.2026)
 
 Frage des Nutzers, ob Windows Auflösung und Farbtiefe in der Registry

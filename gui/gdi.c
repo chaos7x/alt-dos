@@ -97,6 +97,13 @@ static void plsel(BYTE p)
     }
 }
 static short dx0 = 32767, dy0, dx1, dy1;   /* geaenderter Bereich       */
+/* ... als Liste bis NDR Rechtecke (6.6, fuer die 2D-Einheit: eine von
+   ihr gefuellte Flaeche soll nicht in der Huelle anderer Aenderungen
+   doch wieder kopiert werden); ndr = DR_ALL: nur die Huelle gilt */
+#define NDR 8
+#define DR_ALL 0xFF
+static short __far drl[NDR * 4];
+static BYTE __far ndr;
 static WORD fsel;                       /* Schrift 8x16, 256 Zeichen    */
 
 /* Zielflaeche aller Zeichenroutinen: der Bildschirm (Schattenbild) oder
@@ -329,10 +336,16 @@ static PIX px_conv(PIX v, BYTE from, BYTE to)
     return v;
 }
 
+static short ax0 = 32767, ay0, ax1, ay1;   /* 2D-Einheit (acc_fill) */
 void gdi_dirty(short x0, short y0, short x1, short y1)
 {
     if (!tscr)
         return;
+    if (ax0 <= x0 && ay0 <= y0 && ax1 >= x1 && ay1 >= y1) {
+        ax0 = 32767;                    /* von der 2D-Einheit gefuellt   */
+        return;
+    }
+    ax0 = 32767;
     if (gdir) {                         /* steht schon auf der Karte    */
         gd.busy = 0;
         return;
@@ -345,12 +358,49 @@ void gdi_dirty(short x0, short y0, short x1, short y1)
         return;
     if (dx0 > dx1) {                    /* leer                         */
         dx0 = x0; dy0 = y0; dx1 = x1; dy1 = y1;
+        drl[0] = x0; drl[1] = y0; drl[2] = x1; drl[3] = y1;
+        ndr = 1;
         return;
+    }
+    if (ndr != DR_ALL) {
+        /* zusammenlegen, wo die Huelle wenig mehr kostet als beide
+           einzeln (sonst ergaeben die vier Rahmenkanten eines Fensters
+           wieder das ganze Fenster); volle Liste: wo es am wenigsten
+           kostet */
+        short FAR *r = drl, i, bi = -1;
+        DWORD an = mulw(x1 - x0, y1 - y0), best = 0xFFFFFFFFUL;
+        for (i = 0; i < ndr; i++, r += 4) {
+            DWORD ar = mulw(r[2] - r[0], r[3] - r[1]);
+            DWORD au = mulw((x1 > r[2] ? x1 : r[2]) - (x0 < r[0] ? x0 : r[0]),
+                            (y1 > r[3] ? y1 : r[3]) - (y0 < r[1] ? y0 : r[1]));
+            DWORD g = au > ar + an ? au - ar - an : 0;
+            if (g < best) { best = g; bi = i; }
+        }
+        if (bi >= 0 && (best <= 2048 || ndr >= NDR)) {
+            r = drl + bi * 4;
+            if (x0 < r[0]) r[0] = x0;
+            if (y0 < r[1]) r[1] = y0;
+            if (x1 > r[2]) r[2] = x1;
+            if (y1 > r[3]) r[3] = y1;
+        } else {
+            r = drl + ndr * 4;
+            r[0] = x0; r[1] = y0; r[2] = x1; r[3] = y1;
+            ndr++;
+        }
     }
     if (x0 < dx0) dx0 = x0;
     if (y0 < dy0) dy0 = y0;
     if (x1 > dx1) dx1 = x1;
     if (y1 > dy1) dy1 = y1;
+}
+
+/* Geaendert ist nur, was der Text bedeckt (x0..y1), im Clip-Rechteck -
+   nicht das ganze Clip-Rechteck (sonst kopiert die Oberflaeche bei jeder
+   Beschriftung das ganze Fenster, auch was die 2D-Einheit gefuellt hat) */
+static void dirty_in(short cl, short ct, short cr, short cb,
+                     short x0, short y0, short x1, short y1)
+{
+    gdi_dirty(x0 > cl ? x0 : cl, y0 > ct ? y0 : ct, x1 < cr ? x1 : cr, y1 < cb ? y1 : cb);
 }
 
 /* Mauszeiger: Form bis 32x32 mit Hotspot (gdi_setshape, Zeigerformen in
@@ -576,14 +626,18 @@ int gdi_scroll(short x0, short y0, short x1, short y1, short dx, short dy)
    duerfen sich ueberlappen. Gleiche Lage im Byte (dx & 7 == 0): volle
    Bytes ueber die Latches; sonst je Ebene eine Zeile in den Puffer,
    verschoben zurueck. Nur beim Direktzeichnen -> 1, sonst 0. */
+static BYTE acc;
+static int acc_move(short x0, short y0, short x1, short y1, short dx, short dy);
 static BYTE __far mvb[84];
 int gdi_move(short x0, short y0, short x1, short y1, short dx, short dy)
 {
     short y, ya, ye, st, p, d, db0, db1, sb0, nb, i, k;
     BYTE mf, ml, e0[4], e1[4];
-    if (!gdir || x0 >= x1 || y0 >= y1 || x0 < 0 || y0 < 0 || x1 > SCR_W || y1 > SCR_H ||
+    if (x0 >= x1 || y0 >= y1 || x0 < 0 || y0 < 0 || x1 > SCR_W || y1 > SCR_H ||
         x0 + dx < 0 || y0 + dy < 0 || x1 + dx > SCR_W || y1 + dy > SCR_H)
         return 0;
+    if (!gdir)
+        return acc ? acc_move(x0, y0, x1, y1, dx, dy) : 0;
     dbeg(dx < 0 ? x0 + dx : x0, dy < 0 ? y0 + dy : y0,
          dx > 0 ? x1 + dx : x1, dy > 0 ? y1 + dy : y1);
     if (dy > 0) { ya = y1 - 1; ye = y0 - 1; st = -1; }   /* von unten  */
@@ -809,6 +863,22 @@ void gdi_setshape(WORD sel)
     cur_new = 1;
 }
 
+/* Ausstehendes auf die Karte (Liste oder Huelle), danach leer */
+static void dr_blit(void)
+{
+    short FAR *r = drl, i;
+    if (dx0 < dx1) {
+        if (ndr == DR_ALL)
+            blitpx(dy0, dy1, dx0, dx1);
+        else
+            for (i = 0; i < ndr; i++, r += 4)
+                blitpx(r[1], r[3], r[0], r[2]);
+    }
+    dx0 = 32767;
+    dx1 = -1;
+    ndr = 0;
+}
+
 extern void gdi_flush(void)
 {
     static BYTE poll, held;
@@ -862,6 +932,7 @@ extern void gdi_flush(void)
                 return;                 /* noch hinten                  */
             b8_all = 0;
             dx0 = 0; dy0 = 0; dx1 = SCR_W; dy1 = SCR_H;
+            ndr = DR_ALL;
             cux = -1;
         }
     }
@@ -872,12 +943,84 @@ extern void gdi_flush(void)
         blitpx(cuy, cuy + cun, cux & ~7, (cux & ~7) + 40);  /* alter Zeiger weg */
         cux = -1;
     }
-    if (dx0 < dx1)
-        blitpx(dy0, dy1, dx0, dx1);
+    dr_blit();
     if (cur_on && cux < 0)
         cur_draw();
-    dx0 = 32767;
-    dx1 = -1;
+}
+
+/* 6.6: 2D-Einheit der Karte (MGA.SYS, Matrox) im VESA-Modus. Das
+   Schattenbild bleibt massgeblich - die CPU fuellt bzw. verschiebt dort
+   wie bisher; auf der Karte erledigt die Einheit dasselbe, der Bereich
+   muss dann nicht mehr ueber den Bus kopiert werden (ax0..ay1, in
+   gdi_dirty). Vor jeder Operation: Zeiger auf der Karte weg, wenn er im
+   Weg ist. Hinten (Sitzung nicht vorn) lehnt der Treiber ab - dann wie
+   ohne Treiber. */
+static const char __far s_acc[] = "Bildschirm: 2D-Einheit (MGA.SYS), Bit (hex) ";
+static struct fapi_devioctl acc_io = { "MGA.SYS" };
+static WORD acc_b[8];
+static int acc_call(BYTE fn, WORD len)
+{
+    acc_io.fn = fn;
+    acc_io.len = len;
+    acc_io.buf = (WORD)acc_b;
+    return FAPI_FAILED(DosDevIOCtl(&acc_io)) ? -1 : 0;
+}
+static void acc_setup(void)
+{
+    acc = 0;
+    if (!b8)
+        return;
+    acc_b[0] = scr_w; acc_b[1] = scr_h; acc_b[2] = vpitch;
+    acc_b[3] = TC ? 32 : hc ? (f555 ? 15 : 16) : 8;
+    if (!acc_call(MGA_SETUP, 8)) {
+        acc = 1;
+        glogfn(s_acc, acc_b[3]);
+    }
+}
+/* Zeiger weg, wenn er den Bereich beruehrt (kommt mit gdi_flush zurueck) */
+static void acc_pre(short x0, short y0, short x1, short y1)
+{
+    if (cux >= 0 && x0 < (cux & ~7) + 40 && x1 > (cux & ~7) && y0 < cuy + cun && y1 > cuy) {
+        blitpx(cuy, cuy + cun, cux & ~7, (cux & ~7) + 40);
+        cux = -1;
+    }
+}
+/* Rechteck auf der Karte fuellen (Schatten ist schon gefuellt) */
+static void acc_fill(short x0, short y0, short x1, short y1, PIX c)
+{
+    acc_pre(x0, y0, x1, y1);
+    acc_b[0] = x0; acc_b[1] = y0; acc_b[2] = x1 - x0; acc_b[3] = y1 - y0;
+    acc_b[4] = (WORD)c; acc_b[5] = (WORD)((DWORD)c >> 16);
+    if (acc_call(MGA_FILL, 12))
+        return;
+    ax0 = x0; ay0 = y0; ax1 = x1; ay1 = y1;
+}
+/* Bereich verschieben (gdi_move ohne Direktzeichnen): Schatten Zeile fuer
+   Zeile, Karte ueber die Einheit; Ausstehendes in der Quelle vorher auf
+   die Karte. Lehnt der Treiber ab, wird das Ziel normal kopiert. */
+static int acc_move(short x0, short y0, short x1, short y1, short dx, short dy)
+{
+    short y, ya, ye, st;
+    WORD n = (WORD)(x1 - x0) * bpx;
+    if (dx0 < dx1 && dx0 < x1 && dx1 > x0 && dy0 < y1 && dy1 > y0)
+        dr_blit();                      /* Quelle auf der Karte aktuell  */
+    acc_pre(x0, y0, x1, y1);
+    acc_pre(x0 + dx, y0 + dy, x1 + dx, y1 + dy);
+    if (dy > 0) { ya = y1 - 1; ye = y0 - 1; st = -1; }
+    else { ya = y0; ye = y1; st = 1; }
+    for (y = ya; y != ye; y += st) {
+        BYTE FAR *s = SR8(y) + x0 * bpx;
+        BYTE FAR *d = SR8(y + dy) + (x0 + dx) * bpx;
+        if (!dy && dx > 0)              /* in der Zeile nach rechts      */
+            vmovsb(s + n - 1, d + n - 1, n);
+        else
+            fmemcpy(d, s, n);
+    }
+    acc_b[0] = x0; acc_b[1] = y0; acc_b[2] = x0 + dx; acc_b[3] = y0 + dy;
+    acc_b[4] = x1 - x0; acc_b[5] = y1 - y0;
+    if (acc_call(MGA_COPY, 12))
+        gdi_dirty(x0 + dx, y0 + dy, x1 + dx, y1 + dy);
+    return 1;
 }
 
 /* waagerechte Strecke x0..x1-1 in Zeile y, Farbe c (rop: 0 setzen,
@@ -1164,6 +1307,8 @@ static void rfill(short x0, short y0, short x1, short y1, PIX c, BYTE rop)
     if (tnp >= 8 || rop != 0 || TBAND) {
         for (y = y0; y < y1; y++)
             span(x0, x1, y, c, rop);
+        if (tscr && acc && !rop && (DWORD)(WORD)(x1 - x0) * (WORD)(y1 - y0) >= 512)
+            acc_fill(x0, y0, x1, y1, c);    /* Karte gleich mit         */
         return;
     }
     if (!n)
@@ -3279,7 +3424,11 @@ static BOOL tt_text(struct dcs FAR *d, int t, BYTE FAR *l, short X, short Y, WOR
                     span(q.left, q.right, yy, fg, 0);
             }
         }
-        gdi_dirty(c.left, c.top, c.right, c.bottom);
+        {
+            short mg = m->height / 4 + 2;
+            dirty_in(c.left, c.top, c.right, c.bottom, X - mg, top - mg,
+                     (px > X + w ? px : X + w) + mg, top + m->height + mg);
+        }
     }
     if (d->talign & 1)
         d->cx += w;
@@ -3362,8 +3511,9 @@ BOOL API ExtTextOut(HDC h, short x, short y, WORD opt, LPRECT r, LPCSTR s, WORD 
                     ch = a2o[ch - 0x80];
                 glyph(X + i * FONT_W, Y, ch, fg, bg, op, c.left, c.top, c.right, c.bottom);
             }
+            dirty_in(c.left, c.top, c.right, c.bottom, X + i0 * FONT_W, Y,
+                     X + i1 * FONT_W, Y + FONT_H);
         }
-        gdi_dirty(c.left, c.top, c.right, c.bottom);
     }
     fsel = fsv;
     if (d->talign & 1)
@@ -3959,7 +4109,7 @@ void dc_rawtext(HDC h, short x, short y, LPCSTR s, WORD n, BYTE fg)
                 ch = a2o[ch - 0x80];
             glyph(x + i * FONT_W, y, ch, XC(fg), 0, 0, c.left, c.top, c.right, c.bottom);
         }
-        gdi_dirty(c.left, c.top, c.right, c.bottom);
+        dirty_in(c.left, c.top, c.right, c.bottom, x, y, x + (short)n * FONT_W, y + FONT_H);
     }
 }
 
@@ -4018,7 +4168,7 @@ void dc_ptext(HDC h, short x, short y, LPCSTR s, WORD n, BYTE fg)
             glyph(px - (v >> 4), y, ch, XC(fg), 0, 0, c.left, c.top, c.right, c.bottom);
             px += padv(v);
         }
-        gdi_dirty(c.left, c.top, c.right, c.bottom);
+        dirty_in(c.left, c.top, c.right, c.bottom, x - 8, y, px + 8, y + FONT_H);
     }
 }
 
@@ -4078,7 +4228,8 @@ void dc_ftext(HDC h, HGDIOBJ f, short x, short y, LPCSTR s, WORD n, BYTE fg)
             if (g)
                 px += (short)g->adv;
         }
-        gdi_dirty(c.left, c.top, c.right, c.bottom);
+        dirty_in(c.left, c.top, c.right, c.bottom, x - m->height / 4 - 2, y,
+                 px + m->height / 4 + 2, y + m->height + 2);
     }
 }
 
@@ -4263,6 +4414,7 @@ static int gdi_setup(WORD want, WORD ww, WORD hh)
     } else
     glog(gdir ?
          "Bildschirm: 640x480, 16 Farben (VGA), direkt" : "Bildschirm: 640x480, 16 Farben (VGA)");
+    acc_setup();
     return 0;
 }
 
@@ -4300,6 +4452,7 @@ int gdi_mode(WORD want, WORD ww, WORD hh)
     MouShowPtr(0);
     gdi_cursor(SCR_W / 2, SCR_H / 2);
     dx0 = 0; dy0 = 0; dx1 = SCR_W; dy1 = SCR_H;
+    ndr = DR_ALL;
     return r;
 }
 
@@ -4403,6 +4556,7 @@ int gdi_init(void)
     MouShowPtr(0);
     gdi_cursor(SCR_W / 2, SCR_H / 2);
     dx1 = -1;
+    ndr = 0;
     return 0;
 }
 
@@ -4974,7 +5128,7 @@ static BOOL blt_i(HDC hd, short x, short y, short w, short h,
            Ueberlappung. Mehrere Clip-Rechtecke nur, wenn Quelle und Ziel
            getrennt liegen - sonst laese ein spaeteres Rechteck, was ein
            frueheres schon ueberschrieben hat */
-        if (r3 == 0xCC && fsscr && tscr && gdir &&
+        if (r3 == 0xCC && fsscr && tscr && (gdir || acc) &&
             (d->c.n == 1 || SX + W <= X || X + W <= SX || SY + H <= Y || Y + H <= SY)) {
             for (k = 0; k < d->c.n; k++) {
                 RECT c = d->c.r[k], q;
@@ -4983,11 +5137,12 @@ static BOOL blt_i(HDC hd, short x, short y, short w, short h,
                 if (c.left >= c.right || c.top >= c.bottom)
                     continue;
                 if (!gdi_move(c.left + SX - X, c.top + SY - Y, c.right + SX - X,
-                              c.bottom + SY - Y, X - SX, Y - SY))
+                              c.bottom + SY - Y, X - SX, Y - SY)) {
                     for (yy = c.top; yy < c.bottom; yy++)
                         fast_row(r3, useS, yy, c.left, c.right, SX + (c.left - X),
                                  SY + (yy - Y), P, dtx, dbk);
-                gdi_dirty(c.left, c.top, c.right, c.bottom);
+                    gdi_dirty(c.left, c.top, c.right, c.bottom);
+                }
             }
             return 1;
         }
