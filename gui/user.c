@@ -1540,21 +1540,37 @@ static WORD dbl_t = 50;                 /* Doppelklick in Takten (10 ms) */
 static BYTE mswap;                      /* SwapMouseButton               */
 static BYTE keystate[256];
 
+/* Statics und Gruppenrahmen sind wie unter Windows durchlaessig
+   (HTTRANSPARENT). Unterklasste (CTL3D im Office-4.2c-Setup, der Rahmen
+   ueber der AutoLayout-Auswahl in PowerPoint 4) koennten WM_NCHITTEST
+   selbst beantworten - die Hauptschleife kann es ihnen nicht synchron
+   schicken. Sie bekommen den Klick deshalb nur, wenn an der Stelle kein
+   anderes Steuerelement liegt ("Verzeichnis aendern..." im Rahmen
+   "Verzeichnis:" war sonst nur ueber die Tastatur erreichbar). */
 static HWND child_at(HWND h, short x, short y)
 {
-    short i;
-    struct wnd FAR *b = 0;
+    short i, tr;
+    struct wnd FAR *b = 0, FAR *t = 0;
     for (i = 0; i < NWND; i++) {
         struct wnd FAR *c = &ww[i];
-        if (!c->used || !c->visible || !(c->style & WS_CHILD) || c->parent != h)
+        if (!c->used || !c->visible || !(c->style & WS_CHILD) || c->parent != h ||
+            !rhit(&c->wr, x, y))
             continue;
-        if (c->cls == 2 && c->proc == static_proc)  /* STATIC: wie Windows   */
-            continue;                               /* HTTRANSPARENT         */
-        if (c->cls == 1 && (c->style & 0x0F) == 7 && c->proc == button_proc)
-            continue;                               /* Gruppenrahmen ebenso  */
-        if (rhit(&c->wr, x, y) && (!b || c->z > b->z))
+        tr = 0;
+        if (c->cls == 2)                            /* STATIC                */
+            tr = c->proc == static_proc ? 2 : 1;
+        else if (c->cls == 1 && (c->style & 0x0F) == 7)     /* Gruppenrahmen */
+            tr = c->proc == button_proc ? 2 : 1;
+        if (tr == 2)
+            continue;
+        if (tr) {
+            if (!t || c->z > t->z)
+                t = c;
+        } else if (!b || c->z > b->z)
             b = c;
     }
+    if (!b)
+        b = t;
     return b ? child_at(HW(b - ww), x, y) : h;
 }
 

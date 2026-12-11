@@ -2486,6 +2486,16 @@ gemeldet, in QEMU 16 MB mit `atdos-hd600.vhd` nachgestellt):
   (BS_GROUPBOX) nur Rand und Titel: er schneidet Geschwister nicht mehr
   weg (wie schon die Rahmen-Statics) und ist für die Maus durchlässig
   (`child_at`, HTTRANSPARENT). In QEMU geprüft, DGROUP unverändert.
+  Nachtrag (11.12.2026, vom Nutzer gemeldet: Knopf sichtbar, aber nur
+  über die Tastatur erreichbar): die Durchlässigkeit galt nur für
+  Rahmen mit der eigenen Fensterprozedur. SETUP benutzt CTL3D, das
+  Knöpfe und Statics unterklasst – der unterklasste Rahmen nahm den
+  Klick. Unterklasste Statics und Gruppenrahmen könnten WM_NCHITTEST
+  selbst beantworten, die Hauptschleife kann es ihnen aber nicht
+  synchron schicken. `child_at` gibt ihnen den Klick daher nur noch,
+  wenn an der Stelle kein anderes Steuerelement liegt. In QEMU geprüft
+  (Klick auf „Verzeichnis ändern…“ öffnet den Dialog), DGROUP
+  unverändert (BA20h).
 - Der Hänger bei „Setup sucht nach bereits installierten Komponenten“
   (beim Nutzer auf frischer Platte, Office nicht installiert, Mauszeiger
   bewegt sich noch) ließ sich nicht nachstellen: QEMU 16/256 MB; 86Box
