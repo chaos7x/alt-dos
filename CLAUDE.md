@@ -261,6 +261,13 @@ mitnehmen); QEMUGA rechnet ohne 32-Bit-Division.
 VIORNG/VIOBAL (VirtIO) – auf dem 286 nicht mitnehmen. Lehre daraus
 gilt auch hier: Module im zweiten Codesegment rufen Kernelhilfen des
 ersten nur über Thunks (mem_avail_kb -> kf_mem_avail_kb).
+(53) Geteilte IRQs (main a42d6eb): `irq_hoff/hcs/hds` mit drei Plätzen
+je IRQ (Index Platz * 16 + IRQ, im BSS), `irq_common` in start.asm ruft
+alle (nur 16-Bit-Befehle, 286-tauglich), `DH_SETIRQ` mit `IRQ_SHARE`
+(100h), Logik in apm.c `irq_set`/`irq_unset`, procfs zeigt alle Plätze.
+Auf ISA-Rechnern selten nötig (Flanken-IRQs teilen sich nicht) – nur
+mitnehmen, wenn ein Treiber es braucht. NKSEG 40 und WIN_MMIO 32
+gehören zu 6.x (Paging, VirtIO), nicht mitnehmen.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
