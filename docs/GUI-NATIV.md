@@ -1022,7 +1022,7 @@ verkleinert – bei mehr Bildpunkten wird es kleiner), darunter Grafikkarte
 16/256 Farben, Farbleiste `AnzFarb`: 16 Grundfarben bzw. Regenbogen) und
 „Bildschirmbereich“ (Regler Weniger–Mehr, „800 x 600 Bildpunkte“), OK,
 Abbrechen, Übernehmen. Die Auflösungen sind die 8-Bit-Modi, die die Karte
-über VESA meldet (640×480 bis 1280×1024, höchstens acht); 16 Farben gibt es
+über VESA meldet (640×480 bis 1280×1024, höchstens acht; seit 11.12.2026 bis 1920×1200, höchstens 16); 16 Farben gibt es
 nur mit 640×480 (VGA 12h, direkt) – wer den Regler hochschiebt, bekommt
 256 Farben, wer 16 Farben wählt, 640×480. Übernehmen/OK stellt sofort um
 (neuer Kernaufruf `ChangeDisplay(Farben, Breite, Höhe)`, wie
@@ -1244,6 +1244,16 @@ Seiten, VirtIO 1.0 braucht vier Seiten je Gerät). 1024×768×32 (3 MB)
 passt weiter. 1280×1024×32 (5 MB) fällt deshalb
 auf High Color zurück. Abhilfe später: eigene Seitentabelle(n) nur für
 den Bildspeicher (z. B. PDE 1022), Prüfung QEMU + 86Box P3B-F.
+
+Erledigt 11.12.2026 (Matrox Stufe 2, `docs/TREIBER.md` „Großes Bild“):
+der Kernel blendet bis 16 MB ein (eigene Seitentabellen bei PDE
+1019–1022). Die GUI nimmt jetzt bis 1920×1200 (`SCR_WMAX`/`SCR_HMAX`
+in gui/gui.h; Schattenbild bei 32 Bit 8 Zeilen je Segment, bei 1920
+Breite 61.440 Byte, `NS8` 150 Segmente fern – DGROUP unverändert
+BA20h), die Systemsteuerung listet Modi bis 1920×1200 (bis 16
+Auflösungen). Das Schattenbild kostet bei 1600×1200×32 7,5 MB Speicher.
+Geprüft: QEMU 1600×1200×32 und 1920×1200×32; 86Box P3B-F mit S3
+Trio3D/2X 1152×864×32 und 1600×1200×16.
 
 ## Programme starten: nur NE an den Win16-Lader (05.12.2026)
 

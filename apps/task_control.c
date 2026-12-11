@@ -737,7 +737,7 @@ static void a_schr(void)
    XResolution/YResolution (GUI.EXE liest sie beim Start, SYSTEM.INI
    [display] nur noch als Rueckfall). Farben: 0 = 16, 1 = 256, 2 = HC,
    3 = True Color (32 Bit). */
-#define NRES 8
+#define NRES 16
 static WORD r_w[NRES], r_h[NRES];
 static BYTE r_f[NRES];                   /* Bit 1: 256 Farben, 2: High Color, 3: True Color */
 static short r_n, a_res, a_col;          /* Liste, Wahl                     */
@@ -772,7 +772,7 @@ static void res_scan(void)
             f = 8;                      /* True Color                    */
         else
             continue;
-        if (vm.width < 640 || vm.height < 480 || vm.width > 1280 || vm.height > 1024)
+        if (vm.width < 640 || vm.height < 480 || vm.width > 1920 || vm.height > 1200)
             continue;
         for (k = 0; k < (WORD)r_n && (r_w[k] != vm.width || r_h[k] != vm.height); k++)
             ;

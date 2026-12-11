@@ -31,7 +31,7 @@
 static WORD pl[4];                      /* Schattenbild, Ebenen         */
 static BYTE b8;                         /* 256 Farben (VIO_SVGA8)       */
 static WORD rb_sel;                     /* Zeilenpuffer fast_row (4 x 84) */
-#define NS8 128
+#define NS8 150                         /* 1200 Zeilen zu je 8 */
 static WORD __far s8[NS8];              /* ... Schattenbild, 2^s8sh Zeilen je Segment (fern) */
 static BYTE s8sh = 6;                   /* ... log2 der Zeilen je Segment */
 static WORD vpitch = 640;               /* Byte je Zeile auf der Karte  */

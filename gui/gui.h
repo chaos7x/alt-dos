@@ -283,8 +283,9 @@ void  bda_tick(void);                   /* exports.c: __0040H */
 extern short scr_w, scr_h;
 #define SCR_W   scr_w
 #define SCR_H   scr_h
-#define SCR_WMAX 1280                   /* groesste Breite (Puffer)     */
-#define SCR_HMAX 1024
+#define SCR_WMAX 1920                   /* groesste Breite (Puffer; 32 Bit:
+                                           8 Zeilen je Segment, 61.440 Byte) */
+#define SCR_HMAX 1200
 int  gdi_init(void);
 short API GetDeviceCaps(HDC h, short i);
 int  gdi_mode(WORD bits, WORD w, WORD h);     /* Anzeige wechseln (4/8/16 Bit) */
