@@ -293,6 +293,14 @@ mitnehmen, falls VESA kommt: frische Sitzung ohne Sicherung
 GUI.LOG-Zeilen bei abgelehntem Modus/fehlendem Schattenbild; dazu
 `vbe_size` (Matrox-BIOS meldet vor dem ersten Modus nur 2 MB, main
 9a9b177) und die Neuwahl der GUI (`vmem0`, ec0895d).
+(57) Matrox Stufe 2 (main 4c3107d/86f4b56/a3e8178): Bild bis 16 MB
+(`pg_lfb_tab`, PDE 1019–1022, `MEM_LOW_PG` 2 GB − 20 MB) gibt es auf
+dem 286 nicht (kein Paging, Bild über Fenster) – nur die GUI-Grenzen
+(`SCR_WMAX`/`SCR_HMAX` 1920/1200, `NS8` 150, CONTROL bis 1920×1200 und
+16 Auflösungen) mitnehmen, soweit VESA kommt. `MGA.SYS /R:nn`
+(Bildwiederholrate über die PLL, 32-Bit-Rechnung als Inline-386-
+Befehle) nur zusammen mit MGA.SYS (siehe 55), auf dem 286 die
+Rechnung mit 16-Bit-Hilfen.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
