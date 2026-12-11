@@ -1770,35 +1770,61 @@ static unsigned box_cp(unsigned c, unsigned cp)
 
 /* ---- Codepages (CODEPAGE=, CHCP) ----------------------------------------
    Wie OS/2: CODEPAGE=850,437 bereitet bis zu NCP Codepages vor, die erste
-   gilt ab dem Start, FAPI_CODEPAGE (CHCP) schaltet systemweit um. Je
+   gilt ab dem Start. Seit 6.6 je Sitzung (cp_ses, Index + 1, 0 = 437):
+   FAPI_CODEPAGE (CHCP) schaltet die Sitzung des Aufrufers um, neue
+   Sitzungen erben sie; Zeichensatz und Tasten folgen der Sitzung vorn
+   (cp_hw, vio_focus), Dateinamen der Sitzung des laufenden Tasks
+   (fat.c cp_tab, DH_CPTAB). Je
    Codepage \DOS\SYSTEM\CPnnn.FNT (tools/mkcp.py aus den CPI-Dateien von
    FreeDOS): 8x16, 8x8, Unicode 80h-FFh, zusammen in einem Kernelsegment.
    437 ist der Zeichensatz im ROM und die Tabelle in fat.c. */
 #define NCP      4
 #define CP_SZ    6400
 #define CP_UNI   6144
-unsigned short __far *cp_utab;          /* aktive Tabelle, 0 = CP437 (fat.c) */
-unsigned long cp_fontlin;               /* aktiver Zeichensatz, 0 = ROM (vio.c) */
-static unsigned cp_cur = 437, cp_list[NCP], cp_sel;
+unsigned short __far *cp_ktab;          /* Tabelle der Sitzung vorn, 0 = CP437 (Tasten) */
+unsigned long cp_fontlin;               /* Zeichensatz vorn, 0 = ROM (vio.c) */
+unsigned cp_sel;                        /* Zeichensaetze + Tabellen (fat.c)  */
+unsigned char cp_ses[NSES];             /* je Sitzung: Index + 1, 0 = 437    */
+unsigned char cp_defi, cp_hwi;          /* Vorgabe; was die Karte gerade hat */
+static unsigned cp_list[NCP];
 static unsigned char cp_n;
 
-static int cp_set(unsigned cp)
+/* Codepage -> Index + 1 (0 = 437), 0xFF = nicht vorbereitet */
+static unsigned cp_idx(unsigned cp)
 {
     unsigned i;
-    if (cp == 437) {
-        cp_utab = 0;
-        cp_fontlin = 0;
-    } else {
-        for (i = 0; i < cp_n && cp_list[i] != cp; i++)
-            ;
-        if (i == cp_n || !cp_sel)
-            return -1;
-        cp_utab = MK_FP(cp_sel, i * CP_SZ + CP_UNI);
-        cp_fontlin = desc_base(&gdt[cp_sel >> 3]) + i * CP_SZ;
-    }
-    cp_cur = cp;
+    if (cp == 437)
+        return 0;
+    for (i = 0; i < cp_n && cp_list[i] != cp; i++)
+        ;
+    return i == cp_n || !cp_sel ? 0xFF : i + 1;
+}
+
+static unsigned cp_num(unsigned i)
+{
+    return i ? cp_list[i - 1] : 437;
+}
+
+/* Karte und Tasten auf die Codepage i (Index + 1) stellen (vio_focus) */
+void __far cp_hw(unsigned i)
+{
+    cp_hwi = (unsigned char)i;
+    cp_ktab = i ? MK_FP(cp_sel, (i - 1) * CP_SZ + CP_UNI) : 0;
+    cp_fontlin = i ? desc_base(&gdt[cp_sel >> 3]) + (i - 1) * CP_SZ : 0;
     kbd_derive();                       /* Tasten liefern die neue Codepage */
-    vio_refont();
+}
+
+/* Codepage der Sitzung s setzen; steht sie vorn, gleich auf die Karte */
+static int cp_set(int s, unsigned cp)
+{
+    unsigned i = cp_idx(cp);
+    if (i == 0xFF || s < 0 || s >= NSES)
+        return -1;
+    cp_ses[s] = (unsigned char)i;
+    if (s == vio_front() && i != cp_hwi) {   /* (im Fenster: VW_FONT) */
+        cp_hw(i);
+        vio_refont();
+    }
     return 0;
 }
 
@@ -3907,6 +3933,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
             if (ns < 0)
                 return EXEC_ERR_NOMEM;
             k = vio_setlines(s, 0);             /* Zeilenzahl erben     */
+            cp_ses[ns] = cp_ses[s];             /* ... und Codepage     */
             if (k > 25)
                 vio_setlines(ns, k);
             t = task_create(buf, ns, -1, current);
@@ -4503,10 +4530,10 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
 
     case FAPI_CODEPAGE:                         /* CHCP                  */
         if (a1 == 0)
-            return cp_cur;
+            return cp_num(cp_ses[s]);
         if (a1 == 0xFFFF)
             return a2 < cp_n ? cp_list[a2] : 0;
-        return cp_set(a1) ? FAPI_ERROR : 0;
+        return cp_set(s, a1) ? FAPI_ERROR : 0;
     case FAPI_DRIVER:                           /* DEVLOAD               */
         return drv_fapi(usel, a1, a2, a3);
 
@@ -5316,7 +5343,7 @@ int box_ctl(unsigned op, unsigned a)
         return 0;
     case BOX_READ: {                    /* Sektor a des Startabbilds     */
         int r;
-        unsigned k, j;
+        unsigned k, j, bcp;
         static const char cpat[] = "COUNTRY=049,437,";
         klock_enter();
         r = ifs_read(&box_img[current], (unsigned long)a << 9, KDATA,
@@ -5324,7 +5351,8 @@ int box_ctl(unsigned op, unsigned a)
         klock_leave();
         /* Land aus der CONFIG.SYS von AT-DOS in die Box-CONFIG.SYS des
            Abbilds tragen (nur im gelesenen Sektor, die Datei bleibt) */
-        if (!r && ((box_ctry && box_ctry != 49) || cp_cur != 437))
+        bcp = cp_num(cp_ses[task[current].session]);  /* der Box-Sitzung */
+        if (!r && ((box_ctry && box_ctry != 49) || bcp != 437))
             for (k = 0; k + 16 <= 512; k++) {
                 for (j = 0; j < 16 && box_sec[k + j] == cpat[j]; j++)
                     ;
@@ -5334,7 +5362,7 @@ int box_ctl(unsigned op, unsigned a)
                         box_sec[k + 9] = (char)('0' + box_ctry / 10 % 10);
                         box_sec[k + 10] = (char)('0' + box_ctry % 10);
                     }
-                    j = box_cp(box_ctry ? box_ctry : 49, cp_cur);
+                    j = box_cp(box_ctry ? box_ctry : 49, bcp);
                     box_sec[k + 12] = (char)('0' + j / 100 % 10);  /* Codepage */
                     box_sec[k + 13] = (char)('0' + j / 10 % 10);
                     box_sec[k + 14] = (char)('0' + j % 10);
@@ -6957,8 +6985,10 @@ unsigned devhlp_dispatch(unsigned fn, unsigned dsel, unsigned bx, unsigned cx)
     case DH_DELAY:
         delay_ticks(bx);
         return 0;
-    case DH_CPTAB:                      /* Unicode-Tabelle der Codepage  */
-        return bx ? FP_OFF(cp_utab) : FP_SEG(cp_utab);
+    case DH_CPTAB: {                    /* Unicode-Tabelle der Codepage  */
+        unsigned short __far *t = cp_tab(); /* (Sitzung des Aufrufers)   */
+        return bx ? FP_OFF(t) : FP_SEG(t);
+    }
     case DH_UNINOTE:                    /* Unicode-Original eines Namens */
         uni_note_ext(dsel, bx, cx, devhlp_dx);
         return 0;
@@ -7746,7 +7776,7 @@ static int __far kt_bc_chunk_get(unsigned c) { return bc_chunk_get(c); }
 static struct bce __far * __far kt_bc_e(unsigned i) { return bc_e(i); }
 static int __far kt_blk_media(int d) { return blk_media(d); }
 static void __far kt_cd_drives(void) { cd_drives(); }
-static int __far kt_cp_set(unsigned cp) { return cp_set(cp); }
+static unsigned __far kt_cp_idx(unsigned cp) { return cp_idx(cp); }
 static void __far kt_dcwd_clear(int t) { dcwd_clear(t); }
 static unsigned long __far kt_desc_base(const struct desc __far *d) { return desc_base(d); }
 static void __far kt_enable_ints(void) { enable_ints(); }
@@ -7784,7 +7814,7 @@ static void __far kt_kstk_init(void)
 #define bc_e kt_bc_e
 #define blk_media kt_blk_media
 #define cd_drives kt_cd_drives
-#define cp_set kt_cp_set
+#define cp_idx kt_cp_idx
 #define dcwd_clear kt_dcwd_clear
 #define desc_base kt_desc_base
 #define enable_ints kt_enable_ints
@@ -7991,8 +8021,13 @@ static void cp_load(int s)
             cp_list[i] = 0;
         }
     }
-    if (cp_list[0])
-        cp_set(cp_list[0]);
+    if (cp_list[0] && (i = cp_idx(cp_list[0])) != 0xFF) {
+        cp_defi = (unsigned char)i;     /* gilt fuer alle Sitzungen, die */
+        for (c = 0; c < NSES; c++)      /* es schon gibt                 */
+            cp_ses[c] = (unsigned char)i;
+        cp_hw(i);
+        vio_refont();
+    }
 }
 
 static void pic_pit_init(void)

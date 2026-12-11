@@ -617,7 +617,8 @@ Was erledigt ist, steht mit Prüfung in den Dokumenten unter `docs/`
   3C503, 3C509B, PCnet-ISA (PCNETISA.SYS), Intel PRO/100 (E100.SYS) und
   DEC Tulip (TULIP.SYS), VIA Rhine (RHINE.SYS), SMC EPIC/100 (EPIC.SYS)
   und DP83815 (DP83815.SYS) erledigt – Liste damit abgearbeitet (`docs/NETZWERK.md` „Weitere Netzkarten“).
-- **Dateisysteme**: Codepage je Sitzung, HPFS/NTFS/exFAT/ext4 als `.IFS`
+- **Dateisysteme**: Codepage je Sitzung erledigt (11.12.2026,
+  `docs/DATEISYSTEME.md`), HPFS/NTFS/exFAT/ext4 als `.IFS`
   – `docs/DATEISYSTEME.md`; HPFS als Startlaufwerk für 6.6 (IFS-Module
   schreibbar und FX 2, Bootblock als Micro-FSD, Rückport 5.x), NTFS als
   Startlaufwerk mit 7.0 – `docs/HPFS-NTFS.md` (Stufe 0–3 erledigt:

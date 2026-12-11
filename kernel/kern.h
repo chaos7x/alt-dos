@@ -420,6 +420,8 @@ void __far vio_title(int s, const char *title);
 void __far vio_focus(int s);
 void __far vio_next(void);
 int __far vio_fg(void);
+int __far vio_front(void);              /* Sitzung auf dem Bildschirm    */
+unsigned short __far * __far cp_tab(void);  /* fat.c: Codepage des Tasks */
 int __far vio_used(int s);
 void __far vio_cls(int s);
 void __far vio_tty(int s, unsigned sel, unsigned off, unsigned len);

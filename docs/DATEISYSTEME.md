@@ -650,8 +650,8 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   Einhängen über den neuen DevHlp `DH_CPTAB` (21: BX 0 Selektor, 1
   Offset, Selektor 0 = 437). Box: BOX_READ setzt auch die Codepage in
   `COUNTRY=049,437,` ein. DGROUP danach 65.528 Byte (8 frei!) – vor
-  weiteren Daten im Kernel erst Platz schaffen. Offen: Codepage je
-  Sitzung wie OS/2.
+  weiteren Daten im Kernel erst Platz schaffen. Codepage je Sitzung
+  erledigt (11.12.2026, unten).
   CHCP wirkt sofort auf alle Namen (vom Nutzer gemeldet: griechische
   Namen nach Neustart + CHCP 737 weiter `____`; in QEMU mit Joliet-CD
   `genisoimage -input-charset utf-8 -J` und CODEPAGE=850,737 geprüft):
@@ -710,6 +710,31 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   behoben: die Box-CONFIG.SYS bekam `COUNTRY=049,852` – das Paar kennt
   die COUNTRY.SYS von FreeDOS nicht („could not find country info“);
   `box_cp` gibt der Box nur Paare, die es dort gibt, sonst 850.
+  Codepage je Sitzung wie OS/2 erledigt (11.12.2026): `cp_ses[NSES]`
+  (kernel.c, Index in `cp_list` + 1, 0 = 437) statt einer Codepage für
+  alle. CHCP (FAPI 56h) liest und setzt die Codepage der Sitzung des
+  Aufrufers; neue Sitzungen bekommen in `vio_open` die Vorgabe
+  (`cp_defi`, erste aus `CODEPAGE=`), DosExecPgm mit eigener Sitzung
+  (START) erbt sie wie die Zeilenzahl. Was die Karte gerade hat, merkt
+  `cp_hwi`: `vio_focus` ruft beim Wechsel `cp_hw` (Zeichensatz
+  `cp_fontlin`, Tastentabelle `cp_ktab` + `kbd_derive`) und setzt
+  `hw_lines = 0`, redraw lädt den Zeichensatz; CHCP in der Sitzung vorn
+  stellt sofort um, im Hintergrund erst beim Wechsel. Dateinamen: fat.c
+  `cp_tab()` liefert die Tabelle der Sitzung des laufenden Tasks (auch
+  für ISO9660.IFS über `DH_CPTAB`, die Box über ihre Sitzung) – sicher,
+  weil Dateioperationen die Kernelsperre halten; `ea_ctab` rechnet den
+  EA-Cache bei anderer Tabelle neu um. Tasten (`cp_from_uni`) folgen
+  der Sitzung vorn, KEYB bleibt systemweit. Box: `BOX_READ` trägt die
+  Codepage der Box-Sitzung ein. Textsitzungen im Fenster der GUI zeigen
+  weiter den Zeichensatz der GUI-Sitzung (VW_FONT). DGROUP +36 Byte.
+  Geprüft in QEMU (`CODEPAGE=850,437,737`): Sitzung 1 850 (TYPE zeigt
+  ØıÓ, DIR „Øre.txt“, griechischer Name `______`), START CMD erbt 850,
+  dort CHCP 737 (DIR „Ελλάδα.txt“, TYPE ζ╒ω), START aus ihr erbt 737,
+  Alt+Esc zurück: Sitzung 1 wieder 850 im Bild und bei CHCP; ä/ü/Ü
+  unter 850 auf der Tastatur, unter 737 nichts (fehlen dort); `COMMAND
+  /C VER` in der Box. 86Box `asus386` 386DX/40 4 MB, Cirrus GD5434:
+  Sitzung 2 mit 737 (griechische Namen), Alt+Esc zu Sitzung 1 mit 850
+  und zurück, Zeichensatz jeweils richtig.
 
 - Unicode (Wunsch des Nutzers, abgestimmt in drei Stufen): (1) Datei-
   namen verlustfrei, bald: heute wird jedes Zeichen außerhalb CP437 beim

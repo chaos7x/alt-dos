@@ -23,6 +23,7 @@
 #include "kern.h"
 #include "ifs.h"
 #include "mem.h"
+#include "task.h"                       /* cp_tab: Sitzung des Tasks     */
 #include "k2.h"                         /* zuletzt: lenkt Kernelhilfen um */
 
 struct volume vol[NDRIVE];
@@ -609,14 +610,34 @@ static const unsigned short cp_uni[128] = {
     0x00B0, 0x2219, 0x00B7, 0x221A, 0x207F, 0x00B2, 0x25A0, 0x00A0
 };
 
-/* Codepage (CHCP, kernel.c): Programme sehen Namen in der aktiven
-   Codepage; cp_utab = deren Tabelle 80h-FFh, 0 = CP437 (cp_uni). Saetze
-   'L' in EA DATA. SF sind immer CP437 und werden umgerechnet. */
-extern unsigned short __far *cp_utab;
+/* Codepage (CHCP, kernel.c): Programme sehen Namen in der Codepage
+   ihrer Sitzung (cp_ses, Index + 1); cp_utab = deren Tabelle 80h-FFh,
+   0 = CP437 (cp_uni). Saetze 'L' in EA DATA. SF sind immer CP437 und
+   werden umgerechnet. Die Tasten (cp_from_uni) folgen der Sitzung vorn
+   (cp_ktab). */
+extern unsigned short __far *cp_ktab;
+extern unsigned cp_sel;
+extern unsigned char cp_ses[NSES], cp_defi;
+extern int current;                     /* kernel.c: laufender Task      */
+#define CP_SZ    6400                   /* wie kernel.c                  */
+#define CP_UNI   6144
+
+/* Tabelle der Sitzung des laufenden Tasks (auch DH_CPTAB) */
+unsigned short __far * __far cp_tab(void)
+{
+    unsigned i = current >= 0 && current < NTASK ?
+                 cp_ses[task[current].session] : cp_defi;
+    return i ? MK_FP(cp_sel, (i - 1) * CP_SZ + CP_UNI) : 0;
+}
+#define cp_utab  cp_tab()
 
 static unsigned cp2uni(unsigned char c)
 {
-    return c < 0x80 ? c : cp_utab ? cp_utab[c - 0x80] : cp_uni[c - 0x80];
+    const unsigned short __far *t;
+    if (c < 0x80)
+        return c;
+    t = cp_utab;
+    return t ? t[c - 0x80] : cp_uni[c - 0x80];
 }
 
 /* Byte ueber 7Fh im Namen: darf es so in einen 8.3-Eintrag? Nur, wenn es
@@ -634,22 +655,23 @@ static int oem83(unsigned char c)
     return 1;
 }
 
-/* Unicode -> aktive Codepage, 0 = keins */
-static unsigned char uni2cp(unsigned u)
+/* Unicode -> Codepage mit Tabelle t (0 = CP437), 0 = keins */
+static unsigned char uni2cp_t(const unsigned short __far *t, unsigned u)
 {
     unsigned i;
     if (u < 0x80)
         return (unsigned char)u;
     for (i = 0; i < 128; i++)
-        if ((cp_utab ? cp_utab[i] : cp_uni[i]) == u)
+        if ((t ? t[i] : cp_uni[i]) == u)
             return (unsigned char)(0x80 + i);
     return 0;
 }
+#define uni2cp(u) uni2cp_t(cp_utab, u)
 
-/* fuer die Tastatur (kbd.c, erstes Codesegment) */
+/* fuer die Tastatur (kbd.c, erstes Codesegment): Sitzung vorn */
 unsigned __far cp_from_uni(unsigned u)
 {
-    return uni2cp(u);
+    return uni2cp_t(cp_ktab, u);
 }
 
 unsigned __far cp437_uni(unsigned c)

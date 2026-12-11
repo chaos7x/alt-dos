@@ -57,6 +57,8 @@ unsigned char hw_lines = 25;        /* Zeilen, auf die die Karte steht  */
 extern unsigned char  vga_ok;       /* start.asm, aus dem Real Mode     */
 extern unsigned short vga_font8a[2], vga_font8b[2], vga_font16[2];
 extern unsigned long cp_fontlin;        /* kernel.c: Zeichensatz der Codepage */
+extern unsigned char cp_ses[NSES], cp_defi, cp_hwi;  /* kernel.c: je Sitzung */
+void __far cp_hw(unsigned i);
 
 /* ---- Maus ---------------------------------------------------------------
    Position in Mickeys wie beim Maustreiber von Microsoft: 8 je Spalte,
@@ -411,6 +413,7 @@ int __far vio_open(const char *title)
     ses[s].ast = 0;
     ses[s].arow = ses[s].acol = 0;
     ses[s].wtask = -1;
+    cp_ses[s] = cp_defi;            /* Codepage: Vorgabe (EXEC erbt)    */
     set_desc(SCR_IDX(s), PG_LIN(u), SBYTES - 1, ACC_KDATA);
     vio_title(s, title);
     vio_cls(s);
@@ -489,7 +492,17 @@ void __far vio_focus(int s)
     fg = s;
     kfg_upd();
     kbd_flush();
+    if (cp_ses[s] != cp_hwi) {      /* Codepage der Sitzung: Zeichensatz */
+        cp_hw(cp_ses[s]);           /* und Tasten umstellen              */
+        hw_lines = 0;               /* redraw laedt den Zeichensatz neu  */
+    }
     redraw();
+}
+
+/* Sitzung auf dem Bildschirm (Codepage, kernel.c) */
+int __far vio_front(void)
+{
+    return fg;
 }
 
 void __far vio_next(void)
