@@ -18,6 +18,10 @@ FIREWALL /LOAD /Q
 REM Uhr aus dem Netz stellen (Zeitzone: SET TZ=CET-1CEST,M3.5.0,M10.5.0/3):
 REM IPCONFIG /WAIT:10 > NUL
 REM SNTP /Q
+REM Computerteil der Gruppenrichtlinien schon vor der Anmeldung (nach
+REM DOMJOIN, Rechnerticket aus DOMAIN.KEY, z. B. Firewall-Richtlinie):
+REM IPCONFIG /WAIT:10 > NUL
+REM GPUPDATE /TARGET:COMPUTER /Q
 REM Anmeldung an der Domaene (nach DOMJOIN), verbindet das Heimlaufwerk
 REM und die Laufwerke aus den Gruppenrichtlinien (GPUPDATE, /NOGPO aus):
 REM IPCONFIG /WAIT:10 > NUL

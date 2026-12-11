@@ -851,7 +851,8 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   Registrierungsrichtlinien wie NT (`Registry.pol` der Computer- und
   Benutzerseite -> `HKLM\Software\Policies` bzw. `HKCU\Software\Policies`,
   beide werden geleert und neu geschrieben; Rechnerseite über das Konto
-  aus `DOMAIN.KEY`) und Laufwerkszuordnungen aus den
+  aus `DOMAIN.KEY` mit eigenem Rechnerticket, auch ohne Anmeldung:
+  `GPUPDATE /TARGET:COMPUTER` beim Start) und Laufwerkszuordnungen aus den
   Gruppenrichtlinien der Domäne (Gruppenrichtlinien-Einstellungen,
   `Drives.xml`) und Druckerverbindungen (`Printers.xml`: freigegebene
   Drucker per `NET USE LPTn`, Anschluss aus der GPO oder die erste

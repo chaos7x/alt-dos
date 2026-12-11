@@ -1352,10 +1352,29 @@ GPUPDATE (`apps/task_gpupdate.c`, eigener Code nach [MS-GPREG]):
   dazu Jeder und Authentifizierte Benutzer; GPO-Suche wie beim Benutzer
   über die Ebenen über dem Rechnerkonto, `flags` Bit 1 schaltet den
   Computerteil ab, Sicherheitsfilter gegen die SIDs des Rechners.
-  Abweichung von Windows: abgefragt wird mit dem Ticket des angemeldeten
-  Benutzers, nicht mit einem eigenen Rechnerticket (SYSVOL und die
-  Konten darf jeder Domänenbenutzer lesen) – GPUPDATE ohne Anmeldung
-  gibt es daher nicht; LOGON ruft es ohnehin auf.
+  Seit 11.12.2026 wie Windows mit eigenem Rechnerticket: GPUPDATE meldet
+  sich als `NAME$` mit dem Kennwort aus `DOMAIN.KEY` an (wie `DOMJOIN
+  /RENEW`, bei laufendem Kennwortwechsel auch mit `pwnew`), Ablage
+  `%TEMP%\KRB5MACH.DAT` (`KRB5CCNAME` nur in GPUPDATE und seinen
+  Kindern; die Ablage des Benutzers bleibt unberührt). Der Rechnerteil
+  geht damit auch ohne Anmeldung – beim Start `GPUPDATE /TARGET:COMPUTER
+  /Q` in AUTOEXEC.CMD (Beispiel dort), Firewall-Richtlinie vor dem
+  ersten Benutzer. Ohne Rechnerticket (DC nicht erreichbar, Kennwort
+  falsch) nimmt der Computerteil das Ticket des Benutzers wie vorher;
+  ohne beide entfällt er mit Meldung. Ohne Benutzerticket wendet
+  GPUPDATE nur den Computerteil an (`/TARGET:USER` meldet den Fehler).
+  SMBCLI holt SYSVOL mit der Ablage des Benutzers, ohne Anmeldung mit
+  der des Rechners. Je Seite eine eigene LDAP-Verbindung; dabei wurde
+  einmal ein Socket knapp (TIME_WAIT), das Nachfassen von `NET USE`
+  fängt es ab. GPUPDATE: DGROUP F522h.
+
+  Geprüft in QEMU gegen den Samba-Test-DC: Start ohne KINIT, `GPUPDATE
+  /V` -> „Rechnerticket für ATPC1$“, Computerteil angewendet, „Kein
+  Benutzerticket – nur der Computerteil“, FIREWALL zeigt die G-Regeln,
+  `%TEMP%\KRB5MACH.DAT` angelegt; danach KINIT test und `GPUPDATE /V`:
+  Computerteil mit Rechnerticket, Benutzerteil (Registry, Drucker) mit
+  dem Ticket des Benutzers, KLIST zeigt nur dessen Tickets. Reine
+  Programmlogik – kein 86Box.
 - **SYSVOL**: im selben SMBCLI-Lauf je GPO `Machine\Registry.pol` bzw.
   `User\Registry.pol` nach `%TEMP%\GPn.POL` (fehlt die Datei, nichts).
 - **Registry.pol** (`PReg`, Version 1, je Eintrag `[Schlüssel;Wert;Typ;

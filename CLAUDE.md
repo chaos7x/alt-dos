@@ -605,7 +605,8 @@ Was erledigt ist, steht mit Prüfung in den Dokumenten unter `docs/`
   REG, TASKMGR/TASKMAN, SNTP erledigt (10.12.2026, `apps/polcli.c`
   liest ohne REGSRV-Start, „Weitere Abnehmer“); Anmeldeskripte (NETLOGON)
   gestrichen (Entscheidung des Nutzers, 10.12.2026, „Kein NETLOGON“);
-  offen Rechnerseite mit eigenem Rechnerticket (heute Ticket des Benutzers).
+  Rechnerseite mit eigenem Rechnerticket erledigt (11.12.2026, `NAME$`
+  aus DOMAIN.KEY, auch ohne Anmeldung, `docs/NETZWERK.md`).
   KINIT liegt seit 10.12.2026 auf Diskette 2 (Platz für FIREWALL).
 - **Netz**: DHCPv6, MLD, Fragmente, Pfad-MTU, Cloudflare lehnt TLS von
   WGET ab – `docs/NETZWERK.md` (Firewall ausgehend, DENY und SAVE

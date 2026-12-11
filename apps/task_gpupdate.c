@@ -14,8 +14,10 @@
  *
  *   0. Rechnerseite (nach DOMJOIN, DN aus DOMAIN.KEY): Schritte 1-3 fuer
  *      das Rechnerkonto (objectSid, tokenGroups), GPO-Flag 2 schaltet den
- *      Computerteil ab. Abgefragt mit dem Ticket des Benutzers - SYSVOL
- *      und die Konten darf jeder Domaenenbenutzer lesen.
+ *      Computerteil ab. Abgefragt wie bei Windows mit dem Ticket des
+ *      Rechners (NAME$, Kennwort aus DOMAIN.KEY, Ablage %TEMP%\
+ *      KRB5MACH.DAT) - geht also auch ohne Anmeldung (beim Start); ohne
+ *      Rechnerticket mit dem des Benutzers.
  *
  *   1. LDAP (ldapc.c, SASL GSSAPI, Ticket aus der Ablage von LOGON oder
  *      KINIT): Konto (sAMAccountName) -> DN, tokenGroups (alle Gruppen,
@@ -68,6 +70,8 @@ static char args[FAPI_ARGLEN], w[300], user[64], udn[256], tmp[FAPI_PATHLEN];
 static char cl[FAPI_ARGLEN], share[80], ev[160];
 static unsigned report, verbose, quiet, nfail;
 static unsigned npol;                   /* geschriebene Registry-Werte    */
+static unsigned have_user;              /* Ticket des Benutzers da        */
+static char occ[80];                    /* KRB5CCNAME beim Aufruf         */
 static unsigned target = 3;             /* 1 Rechner, 2 Benutzer          */
 static unsigned mach, g0, mdone;        /* Durchgang Rechner; erster GPO
                                            des Durchgangs; Rechnerseite
@@ -1589,14 +1593,88 @@ static void gpo_pass(void)
 }
 
 /* Rechnerseite: DN aus DOMAIN.KEY (gelesen nach tb), SIDs des Kontos */
+/* Ablage waehlen: m = 1 Rechner (%TEMP%\KRB5MACH.DAT), 0 wie beim Aufruf
+   (SMBCLI -k erbt die Umgebung) */
+static void use_cache(unsigned m)
+{
+    scopy(ev, "KRB5CCNAME=", sizeof(ev));
+    if (m) {
+        scat(ev, tmp, sizeof(ev));
+        scat(ev, "KRB5MACH.DAT", sizeof(ev));
+    } else
+        scat(ev, occ, sizeof(ev));
+    DosSetEnv(ev);
+}
+
+/* LDAP mit dem TGT in tgt */
+static void bind(void)
+{
+    lconnect();
+    rootdse();
+    sasl_bind();
+}
+
+#define DosNet(fn, p, n)    fapi_call(FAPI_NET, (fn), (unsigned short)(p), (n))
+
+/* Adresse eines DCs nach krb_kdc (Name per DNS, Zahlenadresse direkt) */
+static int dc_addr(const char *n)
+{
+    struct fapi_resolve r;              /* auf dem Stapel (SS = DS)      */
+    scopy(r.name, n, sizeof(r.name));
+    r.family = 0;
+    r.count = 0;
+    if (!n[0] || DosNet(NET_RESOLVE, &r, sizeof(r)) || !r.count)
+        return 1;
+    cr_cpy(krb_kdc, r.addr[0], 16);
+    return 0;
+}
+
 static void machine_pass(void)
 {
     struct djfile *d = (struct djfile *)tb;
+    const char *e;
     if (dj_path(w, sizeof(w)) || dj_read(d, w) || !d->dn[0]) {
         vsay("Rechner nicht in der Dom\x84ne (DOMAIN.KEY) - Computerteil entf\x84llt.\r\n");
         return;
     }
     scopy(udn, d->dn, sizeof(udn));
+    /* Rechnerticket wie DOMJOIN /RENEW: NAME$ mit dem Kennwort */
+    scopy(w, d->name, sizeof(w));
+    scat(w, "$", sizeof(w));
+    e = "Dom\x84nencontroller nicht gefunden (Netz, DNS).";
+    if (!dc_addr(d->dc) || !dc_addr(d->domain)) {
+        krb_kdc_list(d->dc, d->domain);
+        e = krb_kinit(w, d->realm, d->pw, &tgt);
+        if (e && d->pwnew[0])           /* Kennwortwechsel lief gerade     */
+            e = krb_kinit(w, d->realm, d->pwnew, &tgt);
+    }
+    cr_zero(d, sizeof(*d));
+    if (!e) {
+        use_cache(1);
+        krb_cc_init(&tgt);              /* ldap-Ticket kommt dazu          */
+        vsay("Rechnerticket f\x81r ");
+        vsay(w);
+        vsay("\r\n");
+    } else {
+        if (!have_user) {
+            if (!quiet) {
+                out("Kein Rechnerticket f\x81r ");
+                out(w);
+                out(": ");
+                out(e);
+                out(" - Computerteil entf\x84llt.\r\n");
+            }
+            return;
+        }
+        if (verbose) {
+            out("Kein Rechnerticket (");
+            out(e);
+            out(") - Computerteil mit dem Ticket des Benutzers.\r\n");
+        }
+        krb_cc_open();
+        krb_cc_get(0, &tgt);
+    }
+    bind();
     mach = 1;
     nsid = 0;
     want = W_MACH;
@@ -1607,6 +1685,7 @@ static void machine_pass(void)
             out(" nicht gefunden - Computerteil entf\x84llt.\r\n");
         }
         mach = 0;
+        ldap_close();
         return;
     }
     if (nsid == 1) {                    /* tokenGroups nicht lesbar:
@@ -1629,6 +1708,7 @@ static void machine_pass(void)
         out("\r\n");
     }
     gpo_pass();
+    ldap_close();
     mdone = 1;
     mach = 0;
     g0 = ngp;
@@ -1659,32 +1739,42 @@ void main(void)
                  "  /TARGET  nur eine Seite   /R nur anzeigen, was gilt\r\n"
                  "  /V jeden Schritt zeigen   /Q still", 2);
     }
-    if (krb_cc_open() <= 0 || krb_cc_get(0, &tgt))
+    if (FAPI_FAILED(DosGetEnv("KRB5CCNAME", occ, sizeof(occ))))
+        occ[0] = 0;
+    have_user = krb_cc_open() > 0 && !krb_cc_get(0, &tgt);
+    if (!have_user && target == 2)
         fail("Kein Kerberos-Ticket (erst LOGON oder KINIT).", 1);
-    scopy(user, tgt.cname, sizeof(user));
+    if (have_user)
+        scopy(user, tgt.cname, sizeof(user));
     if (FAPI_FAILED(DosGetEnv("TEMP", tmp, sizeof(tmp) - 16)) || !tmp[0])
         scopy(tmp, "C:\\", sizeof(tmp));
     n = slen(tmp);
     if (tmp[n - 1] != '\\')
         tmp[n++] = '\\';
     tmp[n] = 0;
-    krb_bufs(sb, rb);                   /* nur fuer das ldap-Ticket (vor
-                                           der ersten Anfrage)          */
-    krb_kdc_list(0, tgt.realm);
-    say("Gruppenrichtlinien f\x81r ");
-    say(user);
-    say("@");
-    say(tgt.realm);
-    say(" werden ");
-    say(report ? "ermittelt" : "aktualisiert");
+    krb_bufs(sb, rb);                   /* Rechnerticket, ldap-Tickets   */
+    say("Gruppenrichtlinien ");
+    if (have_user && (target & 2)) {
+        say("f\x81r ");
+        say(user);
+        say("@");
+        say(tgt.realm);
+        say(" ");
+    } else
+        say("des Rechners ");
+    say(report ? "werden ermittelt" : "werden aktualisiert");
     say("...\r\n");
-    lconnect();
-    rootdse();
-    sasl_bind();
 
     if (target & 1)
         machine_pass();
-    if (target & 2) {
+    if ((target & 2) && !have_user)
+        say("Kein Benutzerticket (LOGON, KINIT) - nur der Computerteil.\r\n");
+    else if (target & 2) {
+        use_cache(0);                   /* Ablage des Benutzers          */
+        krb_cc_open();
+        krb_cc_get(0, &tgt);
+        krb_kdc_list(0, tgt.realm);
+        bind();
         /* Konto und Gruppen */
         nsid = 0;
         want = W_USER;
@@ -1703,8 +1793,12 @@ void main(void)
             out("\r\n");
         }
         gpo_pass();
+        ldap_close();
     }
-    ldap_close();
+    if (!mdone && !(have_user && (target & 2)))
+        fail("Keine Gruppenrichtlinie anwendbar (kein Rechner- und kein Benutzerticket).", 1);
+    if (!have_user)
+        target &= 1;                    /* Benutzerteil entfaellt         */
 
     if (verbose || report)
         for (i = 0; i < ngp; i++) {
