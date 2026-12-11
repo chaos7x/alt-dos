@@ -66,7 +66,8 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   im Kernel neben FAT12/16 inkl. VFAT-Namen lesen; AGP-Grafik mit VBE 2.0/3.0 und
   linearem Bildspeicher oberhalb 16 MB (über Seitentabellen/Selektoren);
   Tastatur/Maus an USB über die Legacy-Emulation des BIOS (sieht aus wie
-  Port 60h/64h), eigener USB-Stack (UHCI) höchstens später; Ausschalten über
+  Port 60h/64h), eigener USB-Stack (UHCI) seit 6.6 für USB-Sticks
+  (`UHCI.SYS`, 11.12.2026; Tastatur/Maus weiter über das BIOS); Ausschalten über
   die 16-Bit-Protected-Mode-Schnittstelle von APM 1.2 (passt zum 16-Bit-
   Kernel, ACPI wäre zu groß); Warteschleifen immer über den PIT messen, nie
   über Befehlszählen (Pentium III ist hunderte Male schneller als der 286).

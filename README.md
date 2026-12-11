@@ -1,4 +1,4 @@
-# alt-dos – AT-DOS 6.5.1 freigegeben (Zweig `6.5.1`, Release `v6.5.1` = 6.5 mit Korrektur der ISA-PnP-Erkennung; 6.5 auf `6.5`, Release `v6.5`, mit der Oberfläche GUI und eigenen Programmen; Weiterarbeit auf `main` für 6.6; ebenso freigegeben: 6.4 auf `6.4` ohne Oberfläche, 6.3 auf `6.3`, 6.2 auf `6.2`, 6.1 auf `6.1`, 6.0 auf `6.0`, 286-Linie 5.4 auf `5.4`, 5.5 im Test auf `5.5`): Netzwerk mit TCP/IP und IPv6, Firewall, WGET, FTP, TELNET, SNTP, Karten NE2000/RTL8139/PCnet (PCI und ISA)/e1000/Intel PRO/100/DEC Tulip/VIA Rhine/SMC EPIC/DP83815/WD8003/3C503/3C509, Sperren je Laufwerk auch für CD-Dateisysteme, acht Loop-Laufwerke
+# alt-dos – AT-DOS 6.5.1 freigegeben (Zweig `6.5.1`, Release `v6.5.1` = 6.5 mit Korrektur der ISA-PnP-Erkennung; 6.5 auf `6.5`, Release `v6.5`, mit der Oberfläche GUI und eigenen Programmen; Weiterarbeit auf `main` für 6.6; ebenso freigegeben: 6.4 auf `6.4` ohne Oberfläche, 6.3 auf `6.3`, 6.2 auf `6.2`, 6.1 auf `6.1`, 6.0 auf `6.0`, 286-Linie 5.4 auf `5.4`, 5.5 im Test auf `5.5`): Netzwerk mit TCP/IP und IPv6, Firewall, WGET, FTP, TELNET, SNTP, Karten NE2000/RTL8139/PCnet (PCI und ISA)/e1000/Intel PRO/100/DEC Tulip/VIA Rhine/SMC EPIC/DP83815/WD8003/3C503/3C509, Sperren je Laufwerk auch für CD-Dateisysteme, acht Loop-Laufwerke, USB-Sticks (UHCI) mit FAT oder exFAT (lesen und schreiben)
 
 **AT-DOS** ist ein Hobby-Betriebssystem aus einer alternativen Zeitlinie.
 1986 zeigte Microsoft mit dem „Multitasking-DOS 4.0“ einen eigenen Weg zu
@@ -425,13 +425,20 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   Startlaufwerk wird beim Neustart umgewandelt. **SETUP** fragt mit F4
   nach dem Dateisystem (FAT oder HPFS). Einzelheiten in
   `docs/HPFS-NTFS.md`
-- Linux- und exFAT-Partitionen lesen (6.6): `IFS=EXT2.IFS` hängt ext2,
-  ext3 und ext4 ein (Extents, 64 Bit, htree-Verzeichnisse, Löcher,
-  Verweise), `IFS=EXFAT.IFS` exFAT (FAT-Ketten und zusammenhängende
-  Dateien, Bezeichnung, freier Platz) – beide nur lesend, Namen in der
+- Linux-Partitionen lesen, exFAT lesen und schreiben (6.6):
+  `IFS=EXT2.IFS` hängt ext2, ext3 und ext4 nur lesend ein (Extents,
+  64 Bit, htree-Verzeichnisse, Löcher, Verweise), `IFS=EXFAT.IFS` exFAT
+  auf Platten und USB-Sticks (FAT-Ketten und zusammenhängende Dateien,
+  Bitmap, Eintragssätze mit Prüfsumme und NameHash) – Namen in der
   Codepage der Sitzung, 8.3-Ersatznamen für ältere Programme und die
   DOS-Box, Kopien auf FAT/HPFS behalten den Unicode-Namen. Auf Diskette 4
   und in `\DOS\SYSTEM`; Einzelheiten in `docs/DATEISYSTEME.md`
+- USB-Sticks (6.6): `DEVICE=UHCI.SYS` – eigener kleiner USB-Stapel für
+  UHCI-Controller (Intel PIIX3/PIIX4, VIA; P3B-F), USB-Massenspeicher
+  (Bulk-Only, SCSI) als Wechselplatte mit eigenem Buchstaben je
+  Anschluss, Ein- und Ausstecken im Betrieb, FAT12/16/32 oder exFAT
+  (`IFS=EXFAT.IFS`); Hubs, Tastatur/Maus und OHCI/EHCI noch nicht.
+  Einzelheiten in `docs/TREIBER.md`
 - Unicode-Dateinamen verlustfrei (Stufe 1): Namen mit Zeichen außerhalb
   von CP437 (Japanisch, Kyrillisch, Griechisch …) sehen Programme mit `_`
   an diesen Stellen, Kopieren (COPY, XCOPY, FM), Verschieben und der

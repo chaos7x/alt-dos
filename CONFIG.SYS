@@ -47,6 +47,9 @@ REM SATA-Platten und -CD am AHCI-Controller (VMs, ICH6+). /NOIRQ
 BASEDEV=AHCI.SYS
 REM VirtIO-Platten (QEMU/Proxmox), von SETUP freigeschaltet
 REM BASEDEV=VIOBLK.SYS
+REM USB-Sticks an UHCI (Intel PIIX3/PIIX4, VIA), FAT oder exFAT. /NOIRQ =
+REM Abfragebetrieb. Danach geht eine USB-Tastatur ueber das BIOS nicht mehr
+REM DEVICE=UHCI.SYS
 REM Maus: sucht PS/2, seriell, Bus. /PS2 /COM1 /COM2 /BUS legt fest
 DEVICE=MOUSE.SYS
 REM Sound Blaster 1.0-AWE64, OPL, MPU. /A:220 /I:5 /D:1 /H:5 /M:330
@@ -90,7 +93,7 @@ REM CD-ROM: ISO 9660(:1999), Joliet, Rock Ridge (nur lesend)
 IFS=ISO9660.IFS
 REM HPFS-Partitionen (Typ 07h, wie OS/2), lesen und schreiben:
 REM IFS=HPFS.IFS
-REM ext2/ext3/ext4 (Linux) und exFAT, nur lesend:
+REM ext2/ext3/ext4 (Linux) nur lesend, exFAT lesen und schreiben:
 REM IFS=EXT2.IFS
 REM IFS=EXFAT.IFS
 REM Lange Namen auf FAT12/16: AUTO (was auf dem Laufwerk ist, sonst EA),

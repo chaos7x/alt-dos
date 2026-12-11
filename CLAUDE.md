@@ -182,7 +182,10 @@ Wiederaufnahme“ (`docs/TREIBER.md` „APM-Schlaf“).
   `tools/hpfsck.py` prüft sie (nach jedem Schreibtest laufen lassen,
   dazu Linux `check=strict`; `HPFS.IFS`, `UHPFS.EXE` und
   `HPFSBOOT.BIN` (Bootblock für SYS) in `HDSYS4`). Nur lesend:
-  `ext2.c` -> `EXT2.IFS` (ext2/3/4), `exfat.c` -> `EXFAT.IFS`, gemeinsame
+  `ext2.c` -> `EXT2.IFS` (ext2/3/4); lesend und schreibend (seit
+  11.12.2026, nach jedem Schreibtest `fsck.exfat -n`): `exfat.c` ->
+  `EXFAT.IFS` (Belegung über die Bitmap, NoFatChain solange
+  zusammenhängend, NameHash über `xup`), gemeinsame
   Namens-/Codepage-Hilfen in `ifs/modutil.h` (Codepage per `DH_CPTAB` bei
   jeder Anforderung, `DH_UNINOTE` für verlustbehaftete Namen), beide in
   `HDSYS4`. Start von HPFS:
@@ -621,8 +624,13 @@ Was erledigt ist, steht mit Prüfung in den Dokumenten unter `docs/`
   3C503, 3C509B, PCnet-ISA (PCNETISA.SYS), Intel PRO/100 (E100.SYS) und
   DEC Tulip (TULIP.SYS), VIA Rhine (RHINE.SYS), SMC EPIC/100 (EPIC.SYS)
   und DP83815 (DP83815.SYS) erledigt – Liste damit abgearbeitet (`docs/NETZWERK.md` „Weitere Netzkarten“).
+- **USB** (vorgezogen aus 7.0, Wunsch des Nutzers, 11.12.2026):
+  `UHCI.SYS` mit USB-Sticks als Wechselplatte (FAT oder exFAT) und
+  exFAT schreibend erledigt (11.12.2026, QEMU + 86Box P3B-F,
+  `docs/TREIBER.md`, `docs/DATEISYSTEME.md`); offen Hubs, Tastatur/
+  Maus (HID), OHCI/EHCI, exFAT-Bezeichnung setzen und BMAP.
 - **Dateisysteme**: Codepage je Sitzung erledigt (11.12.2026,
-  `docs/DATEISYSTEME.md`), ext2/3/4 und exFAT nur lesend als
+  `docs/DATEISYSTEME.md`), ext2/3/4 nur lesend und exFAT lesend als
   `EXT2.IFS`/`EXFAT.IFS` erledigt (11.12.2026), NTFS als `.IFS`
   – `docs/DATEISYSTEME.md`; HPFS als Startlaufwerk für 6.6 (IFS-Module
   schreibbar und FX 2, Bootblock als Micro-FSD, Rückport 5.x), NTFS als

@@ -1671,10 +1671,12 @@ static int new_entry_n(int d, clus_t dc, const char *n83, unsigned char attr,
 
 /* Wechselplatte: Partition auf dem eingelegten Medium suchen - ohne
    Partitionstabelle (Bootsektor mit BPB, "Superfloppy") das ganze Medium,
-   sonst die erste FAT-Partition (ZIP-Disketten von Iomega: Nr. 4) */
+   sonst die erste FAT-Partition (ZIP-Disketten von Iomega: Nr. 4).
+   Ohne FAT (6.6, USB-Stick mit exFAT): erste andere Partition -> 1, das
+   Laufwerk gehoert dann vielleicht einem Modul (mod_reprobe) */
 static int rem_locate(int d)
 {
-    int dev = vol[d].blk, i;
+    int dev = vol[d].blk, i, o = -1;
     unsigned char __far *b;
     unsigned char t;
 
@@ -1700,8 +1702,16 @@ static int rem_locate(int d)
             vol[d].part = (unsigned char)(i + 1);
             return 0;
         }
+        if (o < 0 && t && t != 0x05 && t != 0x0F && t != 0x85)
+            o = i;
     }
-    return -1;
+    if (o < 0)
+        return -1;
+    vol[d].start = *(unsigned long __far *)(b + 0x1BE + 16 * o + 8);
+    vol[d].psize = *(unsigned long __far *)(b + 0x1BE + 16 * o + 12);
+    vol[d].ptype = b[0x1BE + 16 * o + 4];
+    vol[d].part = (unsigned char)(o + 1);
+    return 1;
 }
 
 /* Diskette und Wechselplatte: vor jeder Operation neu einhaengen, sie
@@ -1722,8 +1732,16 @@ static int revalidate(int d)
         return IFS_ERR;
     }
     if (IS_REM(b)) {
+        int k;
         vol[d].used = 0;
-        if (rem_locate(d) || fat_mount(d))
+        vol[d].drv = &fat_driver;
+        k = rem_locate(d);
+        if (k == 1 && vol[d].start && mod_reprobe(d) == 0) {
+            vol[d].used = 1;            /* jetzt Modul (exFAT, HPFS): diese */
+            vol[d].locked = 0;          /* FAT-Operation nicht mehr         */
+            return IFS_ERR;
+        }
+        if (k || fat_mount(d))
             return IFS_ERR;
         vol[d].used = 1;
         vol[d].locked = 0;
@@ -2734,8 +2752,11 @@ int __far vol_present(int d)
         else
             ifs_mount(d, vol[d].blk, 0, &fat_driver);
     }
-    if (d >= 2 && !vol[d].used && vol[d].present && IS_REM(vol[d].blk))
-        revalidate(d);                  /* Wechselplatte: Medium da?   */
+    if (d >= 2 && vol[d].present && IS_REM(vol[d].blk) &&
+        (!vol[d].used || (vol[d].drv == &mod_driver && blk_media(vol[d].blk)))) {
+        vol[d].used = 0;                /* Wechselplatte: Medium da?   */
+        revalidate(d);                  /* (gewechselt: FAT oder Modul) */
+    }
     return vol[d].used || vol[d].present;
 }
 
@@ -2796,8 +2817,9 @@ static void mark_in_use(int d)
     clus_t val;
 
     if (!v->in_use && v->drv == &mod_driver && v->start && v->locked != 1) {
-        v->in_use = 1;                  /* 6.6: Partition eines Moduls   */
-        mod_state(d, 1);
+        v->in_use = 1;                  /* 6.6: Partition eines Moduls;  */
+        if (!IS_REM(v->blk))            /* Wechselplatte (USB-Stick mit  */
+            mod_state(d, 1);            /* exFAT) bleibt "sauber" wie FAT */
         return;
     }
     if (v->in_use || v->drv != &fat_driver || !v->fat16 || IS_FLOPPY(v->blk) ||

@@ -1816,10 +1816,13 @@ static int is_dir(char *p)
         return 1;
     if (DosFindEntry(&e, 0, p) != FAPI_ERROR)
         return 1;
-    /* leeres Stammverzeichnis oder leeres Unterverzeichnis: ueber CD pruefen */
-    DosQCurDir(cur);
+    /* leeres Stammverzeichnis oder leeres Unterverzeichnis: ueber CD pruefen;
+       zurueck auf das Verzeichnis des Laufwerks von p (nicht des aktuellen,
+       sonst blieb "DIR D:\\X" auf D:\\X stehen) */
+    if (p[1] == ':' ? DosQCurDirD(up(p[0]) - 'A', cur) : DosQCurDir(cur))
+        return 0;
     if (DosChDir(p) != FAPI_ERROR) {
-        DosChDir(cur + 2);
+        DosChDir(cur);
         return 1;
     }
     return 0;

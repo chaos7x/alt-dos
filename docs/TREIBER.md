@@ -864,6 +864,51 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   Ungeprüft:
   echte Hardware, VirtualBox/VMware, Port-Multiplier, NCQ (nicht benutzt).
 
+- **USB-Sticks** erledigt (11.12.2026, Anregung des Nutzers: „Das
+  p3b-f hat zumindest usb“, vorgezogen aus 7.0): `drivers/uhci.c` ->
+  `UHCI.SYS` (`DEVICE=UHCI.SYS [/NOIRQ]`, REM-Beispiel in CONFIG.SYS,
+  Diskette 4/`HDSYS4`, 7,4 KB). Eigener kleiner USB-Stapel nach der
+  Intel-UHCI-Spezifikation 1.1 und „USB Mass Storage Class – Bulk-Only
+  Transport“, kein fremder Code: PCI-Klasse 0C03h mit Prog-IF 00h (bis
+  4 Controller), I/O aus BAR 4, Befehlsregister I/O + Busmaster,
+  LEGSUP (C0h) 8F00h schaltet die SMI-Emulation des BIOS ab, danach
+  2000h (PIRQDEN). Ein DH_DMABUF-Block von 3 Seiten: Rahmenliste (1024
+  Zeiger auf eine QH), QH, 127 TDs zu 32 Byte, SETUP/CBW/CSW, 512 Byte
+  Daten. 32-Bit-Felder werden am Stück gelesen/geschrieben (`rd32`/
+  `wr32`). Übertragung: TDs an die QH hängen, Element-Zeiger abfragen,
+  mit IRQ (IOC/Fehler/Short Packet) per ProcBlock warten, sonst Abfrage
+  (`/NOIRQ`); Fehler -> STALL: CLEAR_FEATURE(HALT), bei Bedarf Reset
+  Recovery (21h/FFh); Datenumschaltbit (Toggle) wird nach einem Abbruch
+  aus der Zahl der fertigen TDs nachgeführt. Jeder Anschluss des
+  Root-Hubs ist eine Einheit (`DRV_BS_REMOVABLE`, je ein Laufwerks-
+  buchstabe): Port-Reset 60 ms, Low-Speed übergangen, GET_DESCRIPTOR,
+  SET_ADDRESS, Konfiguration mit Schnittstelle 08h/06h (auch 05h/02h)/
+  50h und zwei Bulk-Endpunkten, SET_CONFIGURATION; danach SCSI über CBW/
+  CSW: TEST UNIT READY (3Ah = kein Medium, 0204h abwarten), READ
+  CAPACITY (nur 512-Byte-Sektoren), MODE SENSE(6) für Schreibschutz,
+  READ(10)/WRITE(10) bis 16 Sektoren, SYNCHRONIZE CACHE bei FLUSH,
+  START STOP (LoEj) bei EJECT. Ein- und Ausstecken: DRV_MEDIA prüft
+  CSC/CCS des Anschlusses, steckt ein neues Gerät an und meldet den
+  Wechsel (dmesg „USB-Anschluß n: Hersteller Produkt, Größe“);
+  abgezogen -> „Laufwerk nicht bereit“. APM: DRV_RESUME setzt den
+  Controller neu auf, alle Anschlüsse gelten als gewechselt. Hubs,
+  Tastatur/Maus (bleiben bei der BIOS-Emulation – die endet allerdings,
+  sobald UHCI.SYS den Controller übernimmt) und OHCI/EHCI fehlen.
+  Auf dem Stick: FAT12/16/32 oder, mit `IFS=EXFAT.IFS`, exFAT – der
+  Kernel bietet eine Partition, die kein FAT ist, bei jedem Medium-
+  wechsel den Modulen an (`rem_locate` liefert 1, `mod_reprobe` in
+  `revalidate`, `vol_present` prüft Modul-Laufwerke auf Wechsel);
+  Schreiben auf Modul-Laufwerken einer Wechselplatte setzt kein
+  „unsauber“ (wie bei FAT, Sticks werden selten ausgeworfen).
+  In QEMU geprüft (`piix3-usb-uhci` + `usb-storage`, FAT32- und exFAT-
+  Stick): DIR, COPY hin und zurück, XCOPY \DOS (259 Dateien), CHKDSK,
+  `fsck.fat`/`fsck.exfat` sauber, Inhalte gleich; Ein-/Ausstecken an
+  beiden Anschlüssen, Wechsel FAT32 <-> exFAT im laufenden Betrieb. In
+  86Box geprüft (P3B-F, PIIX4-UHCI, „86Box USB Flash Drive“ 64 MB, IRQ
+  10): FAT32- und exFAT-Stick, XCOPY der Schriften, 1,5 MB hin und
+  zurück gleich, CHKDSK, fsck von außen sauber. Ein- und Ausstecken nur
+  in QEMU geprüft.
+
 - VirtIO Stufe 1 erledigt (20.11.2026; in QEMU geprüft, 86Box hat kein
   VirtIO): `drivers/virtio.h` (Legacy-Register im I/O-BAR 0, `vq_setup`
   per DH_DMABUF, `vq_desc`/`vq_put`/`vq_get`, `vio_begin`), `VIOBLK.SYS`

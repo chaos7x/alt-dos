@@ -797,10 +797,11 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   nur als Vorlage – besonders fürs Schreiben: Run-Listen, Bitmap,
   Attributliste, Indexknoten teilen, Fixups/USA, $LogFile nachspielen)
   und ntfs-3g (GPLv2+). **exFAT** (2006, Spezifikation seit 2019 offen)
-  liest seit 11.12.2026 `EXFAT.IFS` (Abschnitt unten), Schreiben eher
-  7.0 mit USB. Kleinere: UDF, Rock Ridge, Minix.
+  liest und schreibt seit 11.12.2026 `EXFAT.IFS` (Abschnitte unten),
+  vorgezogen mit `UHCI.SYS` für USB-Sticks. Kleinere: UDF, Rock Ridge,
+  Minix.
 
-## ext2/3/4 und exFAT als Module, nur lesend (11.12.2026)
+## ext2/3/4 und exFAT als Module, lesend (11.12.2026)
 
 Vorschlag nach „Codepage je Sitzung“, vom Nutzer bestätigt („Ok. Mach es
 so.“). Zwei Plattenmodule (`IFS_CLASS_DISK`) wie `HPFS.IFS`, eigener
@@ -837,7 +838,8 @@ Microsofts exFAT-Spezifikation von 2019), kein fremder Code:
   (`LANGER~1.TXT` bzw. `XXX~HHHH`), beide Namen gehen in Pfaden;
   verglichen wird in Unicode ohne Groß-/Kleinschreibung, bei Namen mit
   `_` zusätzlich in der Codepage.
-- Schreiben lehnen beide ab („Datenträger ist schreibgeschützt“); ext3/4
+- Schreiben lehnten beide ab („Datenträger ist schreibgeschützt“);
+  exFAT schreibt seit demselben Tag (nächster Abschnitt); ext3/4
   mit Journal und Prüfsummen schreibend wäre ein eigenes Vorhaben. Für
   zu große Dateien gilt die FAPI-Grenze 4 GB. Größe: `EXT2.IFS` 8,4 KB,
   `EXFAT.IFS` 7,2 KB, beide auf Diskette 4 und in `\DOS\SYSTEM` der
@@ -855,6 +857,59 @@ ext4-Datei mit 181 Extents (Baum Tiefe 1) und exFAT-Datei mit FAT-Kette
 mit 2.085 (ext4) und 3.500 (exFAT) Einträgen vollständig. `CHCP 737`
 zeigt `Ελλάδα.txt` griechisch; `COMMAND /C TYPE E:\HALLO.TXT` in der
 DOS-Box; COPY/MD/DEL auf die Laufwerke melden „schreibgeschützt“.
+
+## exFAT schreibend (11.12.2026)
+
+Vorgezogen auf Wunsch des Nutzers zusammen mit USB-Sticks (`UHCI.SYS`,
+`docs/TREIBER.md`); vorher „eher 7.0“. `EXFAT.IFS` kann jetzt CREATE,
+WRITE, CLOSE, TRUNCATE, REMOVE, MKDIR, RMDIR, MOVE, SETINFO und STATE:
+
+- Belegung über die Bitmap (81h), freie Cluster ab einem Merker
+  (`hint`). Eine Datei bleibt ohne FAT-Kette (NoFatChain), solange der
+  Cluster hinter ihrem Ende frei ist; sonst schreibt das Modul ihre
+  Kette einmal in die FAT und hängt danach normal an. Verzeichnisse
+  wachsen um je einen genullten Cluster, ihr Eintrag im Elternteil
+  (Länge, Kette) wird nachgeführt; der Stamm hat immer eine Kette.
+- Eintragssätze (85h/C0h/C1h) mit SetChecksum; NameHash über die
+  Großbuchstaben der Standard-Tabelle (`xup`: `uniup` plus die
+  Abweichungen bei ı, ŉ, ƒ, ς und den griechischen Vokalen mit Tonos –
+  alle anderen Zeichen der DOS-Codepages stimmen mit der Tabelle
+  überein, mit Python gegen die Tabelle von mkfs.exfat verglichen). Hat
+  ein Datenträger eine andere Tabelle (Prüfsumme nicht E619D30Dh), zwei
+  FATs oder Cluster über 32 MB, bleibt er nur lesbar.
+- Je ein Sektor Cache für Verzeichnis, FAT und Bitmap, am Ende jedes
+  Auftrags zurückgeschrieben – nach jedem FAPI-Aufruf ist der
+  Datenträger stimmig, Größe/erster Cluster/Zeit einer offenen Datei
+  kommen wie bei FAT beim Schließen in den Eintrag.
+- Gültige Länge (ValidDataLength) kleiner als die Größe (von Windows
+  vorbelegt): beim ersten Schreiben füllt das Modul bis zur Größe mit
+  Nullen, danach gilt gültige Länge = Größe. Ort des Satzes in
+  `dir_clus`/`dir_idx` (Verzeichnis und Nummer des 85h-Eintrags),
+  Merker in den oberen Bits von `cache_pos`, `fsdata` = gültige Länge
+  (gehört mit IFS_F_TIME dem Kernel – dann liest das Modul sie aus dem
+  Eintrag).
+- VolumeFlags Bit 1 („unsauber“) über IFSM_STATE auf festen Platten,
+  PROBE meldet es dem Kernel; auf Wechselplatten bleibt der Datenträger
+  „sauber“ wie bei FAT. Bezeichnung setzen und BMAP (Auslagerung, Loop)
+  fehlen noch. `EXFAT.IFS` jetzt 25,9 KB (zwei Plätze mit je einem
+  Satz- und Bitmap-Puffer).
+
+Geprüft in QEMU (USB-Stick 64 MB, 4-KB-Cluster, und IDE-Platte 128 MB,
+32-KB-Cluster): MD, COPY, XCOPY \DOS (259 Dateien) auf beide zugleich
+(START + vorn), lange Namen mit Leerzeichen, REN, MOVE in ein anderes
+Verzeichnis, DEL mit Platzhalter, RD (nicht leer -> abgewiesen),
+schreibgeschützte Datei nicht löschbar, 1,5-MB-Datei in die Lücken
+gelöschter Dateien (FAT-Kette) – `FC /B` gleich; danach `fsck.exfat -n`
+sauber und über exfat-fuse `diff -r`/`cmp` gleich. Gültige Länge 5 von
+16 Byte (von außen gesetzt) + `ECHO abc >>`: Nullen ab Byte 5, Anhang
+bei 16. In 86Box (P3B-F, exFAT-Stick an UHCI.SYS): XCOPY der Schriften,
+MD, 1,5 MB hin und zurück gleich, fsck sauber.
+
+Beim Test gefunden (CMD, nicht exFAT): `is_dir` sicherte für den
+Probe-CD das Verzeichnis des aktuellen Laufwerks und stellte nach
+`DIR D:\ORDNER` (Verzeichnis ohne `.`-Eintrag) das falsche zurück – D:
+blieb auf `\ORDNER`. Jetzt sichert es das Verzeichnis des Laufwerks aus
+dem Pfad (`DosQCurDirD`).
 
 ## FDISK mit Wahl des Dateisystems (10.12.2026)
 
