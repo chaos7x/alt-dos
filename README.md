@@ -2149,8 +2149,10 @@ In 86Box als Diskette A: einlegen, beliebige 286-Maschine mit VGA.
 
 Der Bootsektor der Partition (`boot/hdboot.asm`) sucht `ATDOS.SYS` im
 Stammverzeichnis und folgt der FAT-Kette – die Datei darf also zerstückelt
-liegen. Gelesen wird per BIOS (CHS), deshalb muss `ATDOS.SYS` unterhalb von
-Zylinder 1024 liegen.
+liegen. Gelesen wird per BIOS über CHS; Sektoren hinter Zylinder 1023
+(ab knapp 8 GB) lesen MBR, FAT16- und HPFS-Bootsektor seit 6.6 über die
+LBA-Erweiterung (INT 13h/42h) – alte BIOS ohne sie bleiben beim CHS-Weg
+(der FAT32-Bootsektor nutzt LBA schon immer, wenn das BIOS es kann).
 
 Die Plattentreiber stehen in `CONFIG.SYS` auf eben der Platte, die sie erst
 lesbar machen. Wie bei OS/2 liest der Kernel deshalb noch im Real Mode über

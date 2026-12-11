@@ -26,7 +26,8 @@
 ; stehen (Startsektor, Seriennummer bei 27h) - der Kernel liest ihn dort.
 ;
 ; Wie hdboot.asm: Lesen per CHS (INT 13h/02h) mit der Geometrie des BIOS,
-; nur 286-Befehle (auch fuer 5.x); Dateien unterhalb von Zylinder 1024.
+; nur 286-Befehle (auch fuer 5.x); Sektoren ueber Zylinder 1023 (ab ~8 GB)
+; per INT 13h/42h (EDD) - alte BIOS bleiben beim erprobten CHS-Weg.
 ; Eigener Code; Aufbau des HPFS nachgelesen in "Inside the HPFS" (MSJ
 ; 9/1989) und fs/hpfs/hpfs.h von Linux (nur gelesen).
 
@@ -107,17 +108,21 @@ read:   pusha
         adc     dx, [hidden + 2]
         mov     di, 4                   ; Versuche
 .again: pusha
-        xchg    ax, cx                  ; LBA / spt in zwei Schritten
-        mov     ax, dx
+        xchg    ax, cx                  ; LBA / spt in zwei Schritten, sonst
+        mov     ax, dx                  ; laeuft DIV ab 2 GB ueber
         xor     dx, dx
         div     word [spt]
-        xchg    ax, cx
+        xchg    ax, cx                  ; CX = oberer Teil der Spur
         div     word [spt]              ; AX = Spur (unten), DX = Sektor
         inc     dx
+        cmp     cx, [heads]             ; Zylinder ueber 64K: nur LBA
+        jae     .lba
         push    dx
         mov     dx, cx
         div     word [heads]            ; AX = Zylinder, DX = Kopf
-        pop     cx
+        pop     cx                      ; CL = Sektor ab 1
+        cmp     ax, 1024                ; ueber CHS nicht erreichbar
+        jae     .lba
         mov     ch, al
         shl     ah, 6
         or      cl, ah
@@ -125,7 +130,23 @@ read:   pusha
         mov     dl, [drive]
         mov     ax, 0x0201
         int     0x13
-        popa
+        jmp     .done
+.lba:   popa                            ; INT 13h/42h (EDD), nur hier - alte
+        pusha                           ; BIOS bleiben beim CHS-Weg
+        push    word 0                  ; Disk Address Packet auf dem Stapel
+        push    word 0                  ; (SS = DS = 0)
+        push    dx
+        push    ax
+        push    es
+        push    bx
+        push    word 1
+        push    word 16
+        mov     si, sp
+        mov     dl, [drive]
+        mov     ah, 0x42
+        int     0x13
+        lea     sp, [si + 16]
+.done:  popa
         jnc     .ok
         pusha
         xor     ax, ax

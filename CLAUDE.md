@@ -626,7 +626,8 @@ Was erledigt ist, steht mit Prüfung in den Dokumenten unter `docs/`
   in preload.c, SYS/FORMAT /S, `build/atdos-hpfs.img`; CONVERT FAT
   ↔ HPFS (`uhpfs_conv.c`, `uhpfs_tofat.c`) und SETUP mit F4 = HPFS;
   CONVERT FAT -> HPFS liest lange Namen aus `EA DATA. SF` direkt
-  (10.12.2026); offen LBA im Bootblock, Stufe 4; Idee 7.0: FAT als Modul aus dem
+  (10.12.2026); LBA in MBR, `hdboot` und HPFS-Bootblock hinter
+  Zylinder 1023 erledigt (11.12.2026); offen Stufe 4; Idee 7.0: FAT als Modul aus dem
   Kernel, Abschnitt in `docs/HPFS-NTFS.md`);
   mehrsprachige Programme (LANG=),
   Leitlinien und Ideen in `docs/LEITLINIEN.md`.

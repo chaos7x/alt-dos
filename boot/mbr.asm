@@ -1,5 +1,5 @@
 ; SPDX-License-Identifier: GPL-2.0-or-later
-; AT-DOS 6.0 - Master Boot Record (nur fuer das Plattenabbild aus build.sh)
+; AT-DOS 6.0 - Master Boot Record (Plattenabbild aus build.sh, FDISK /MBR)
 ;
 ; Klassischer Ablauf: nach 0000:0600 verschieben, aktive Partition suchen,
 ; deren ersten Sektor nach 0000:7C00 laden und mit DL = Laufwerk, DS:SI =
@@ -11,8 +11,9 @@
 ; Tabelle: FDISK schreibt dort die Geometrie des Controllers, an dem
 ; partitioniert wurde (IDE z. B. 16/63, Adaptec 64/32). Am anderen
 ; Controller zeigt dasselbe CHS auf einen anderen Sektor - "Kein
-; Betriebssystem". Nur wenn das BIOS keine Geometrie liefert oder der
-; Zylinder ueber 1023 liegt, gilt das CHS-Feld.
+; Betriebssystem". Liefert das BIOS keine Geometrie, gilt das CHS-Feld;
+; liegt der Zylinder ueber 1023, liest der MBR per INT 13h/42h (EDD,
+; Sektornummer aus der Tabelle) - alte BIOS bleiben beim CHS-Weg.
 
 cpu 286
 bits 16
@@ -70,24 +71,43 @@ main:   mov     [drive], dl
         mov     cx, dx                  ; CL = Sektor (1-63)
         mov     dx, bx                  ; DX:AX = Spur
         cmp     dx, [heads]
-        jae     .read                   ; Zylinder zu gross
+        jae     .big                    ; Zylinder zu gross
         div     word [heads]            ; AX = Zylinder, DX = Kopf
         cmp     ax, 1024
-        jae     .read
+        jae     .big
         mov     ch, al
         shl     ah, 6
         or      cl, ah
         mov     [chs_cx], cx
         mov     [chs_h], dl
+        jmp     .read
+.big:   inc     byte [uselba]           ; ueber Zylinder 1023: LBA
 .read:  mov     si, [cur]
         mov     di, 4                   ; Versuche
 .again: mov     bx, 0x7C00
+        cmp     byte [uselba], 0
+        jne     .lba
         mov     dh, [chs_h]             ; Kopf
         mov     cx, [chs_cx]            ; Sektor/Zylinder
         mov     dl, [drive]
         mov     ax, 0x0201
         int     0x13
-        jnc     .ok
+        jmp     .done
+.lba:   push    word 0                  ; INT 13h/42h (EDD): Disk Address
+        push    word 0                  ; Packet auf dem Stapel (SS = DS = 0)
+        push    word [si + 10]
+        push    word [si + 8]
+        push    es
+        push    bx
+        push    word 1
+        push    word 16
+        mov     si, sp
+        mov     dl, [drive]
+        mov     ah, 0x42
+        int     0x13
+        lea     sp, [si + 16]
+        mov     si, [cur]
+.done:  jnc     .ok
         xor     ax, ax
         mov     dl, [drive]
         int     0x13
@@ -117,6 +137,7 @@ spt       dw 0
 heads     dw 0
 chs_cx    dw 0
 chs_h     db 0
+uselba    db 0
 drive     db 0x80
 msg_noact db "Keine aktive Partition", 0
 msg_err   db "Lesefehler", 0

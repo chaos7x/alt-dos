@@ -373,8 +373,9 @@ OS/2 1.2 lief mit HPFS auf 286ern mit 2–4 MB – auch historisch stimmig.
   nicht, aber `_TEXT` des Kernels ist voll, und B000h–FFFFh ist bis
   zum Ende von CONFIG.SYS ohnehin unbenutzt; danach gibt der Kernel es
   frei). Lesen per CHS (INT 13h/02h, Geometrie aus INT 13h/08h, vier
-  Versuche) wie `hdboot.asm` – Dateien also unterhalb von Zylinder
-  1024 (bei 255/63 knapp 8 GB); LBA bleibt offen. Der Micro-FSD sucht
+  Versuche) wie `hdboot.asm`; Sektoren hinter Zylinder 1023 (bei 255/63
+  ab knapp 8 GB) seit 11.12.2026 per INT 13h/42h (Abschnitt „LBA in
+  den Startsektoren“). Der Micro-FSD sucht
   im Stamm, in `\DOS\SYSTEM` und in `\DOS` (Dnode-B-Baum, Namen ohne
   Groß/Klein nur für a–z), folgt dem Bereichsbaum (8 Bereiche im
   Fnode, sonst Anodes bis Tiefe 3) und liest nie über das Dateiende
@@ -415,8 +416,34 @@ OS/2 1.2 lief mit HPFS auf 286ern mit 2–4 MB – auch historisch stimmig.
   386DX/40 4 MB und `arb1374` 386SX/40 2 MB, Platte am AHA-154xC
   (BIOS-Geometrie 64/32 statt 16/63): Start von `atdos-hpfs.img`,
   CHKDSK, DOS-Box (`COMMAND /C DIR`), SHUTDOWN; hpfsck.py danach
-  sauber. Offen: LBA im Bootblock (über 8 GB), Start von einer
-  logischen Partition. SETUP auf HPFS: siehe „Umwandeln“.
+  sauber. LBA im Bootblock erledigt (11.12.2026, unten); offen: Start
+  von einer logischen Partition. SETUP auf HPFS: siehe „Umwandeln“.
+
+### LBA in den Startsektoren (11.12.2026)
+
+MBR (`boot/mbr.asm`, auch FDISK `/MBR`), FAT16-Bootsektor
+(`boot/hdboot.asm`) und HPFS-Bootblock (`boot/hpfsboot.asm`) lesen
+weiter per CHS mit der Geometrie aus INT 13h/08h. Nur wenn der Zylinder
+über 1023 liegt (oder die Spurnummer durch die Köpfe nicht mehr in 16
+Bit passt), nehmen sie INT 13h/42h; das Disk Address Packet (16 Byte)
+liegt auf dem Stapel (SS = DS = 0). Ohne Abfrage 41h: kennt das BIOS 42h
+nicht, scheitert der Lesebefehl wie vorher der CHS-Versuch („Lesefehler“
+bzw. „Kein Betriebssystem“). So bleibt der Weg auf alten BIOS (SCAT,
+AHA-154xC) genau der erprobte; dasselbe Muster wie `rm_read` im Kernel,
+das CONFIG.SYS und Treiber vorlädt. Der MBR merkt sich den Fall in einem
+Byte (`uselba`) und liest dann die Sektornummer aus der Tabelle.
+`hdboot` war danach 23 Byte zu groß: `read` zählt DX:AX jetzt selbst
+weiter, `root_lba` liegt nur noch auf dem Stapel. Alles bleibt
+286-Code (Rückport 5.x).
+
+Geprüft: QEMU – `atdos-hd.img` und `atdos-hpfs.img` wie gebaut (CHS),
+dazu je ein 10-GB-Abbild mit der Partition bei Sektor 17.000.000
+(Zylinder 1058 bei 255/63): FAT16 und HPFS starten bis zur Eingabe;
+Gegenprobe mit dem alten MBR: „Kein Betriebssystem“. 86Box: P3B-F
+(Award-BIOS, IDE-Platte 10 GB) mit beiden 10-GB-Abbildern bis zur
+Eingabe, alter MBR dort ebenfalls „Kein Betriebssystem“; `asus386`
+386DX/40 mit AHA-154xC (CHS-Weg) mit `atdos-hd.img` und
+`atdos-hpfs.img` bis zur Eingabe.
 
 ### Umwandeln FAT ↔ HPFS, SETUP mit HPFS (09.12.2026)
 

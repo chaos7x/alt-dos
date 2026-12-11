@@ -11,8 +11,8 @@
 ; liest dort Startsektor und Seriennummer der Partition.
 ;
 ; Gelesen wird per CHS (INT 13h/02h), Geometrie vom BIOS (INT 13h/08h) -
-; das SCAT-BIOS von 1990 kennt keine LBA-Erweiterungen. Damit muss
-; ATDOS.SYS unterhalb von Zylinder 1024 liegen.
+; das SCAT-BIOS von 1990 kennt keine LBA-Erweiterungen. Nur Sektoren
+; ueber Zylinder 1023 (ab ~8 GB) liest er per INT 13h/42h (EDD).
 
 %include "atver.inc"             ; ATDOS_VER, ATDOS_OEM (aus VERSION)
 cpu 286
@@ -58,8 +58,10 @@ start:
         mov     si, msg_load
         call    puts
 
+        push    es                      ; ES:DI kann das BIOS verbiegen
         mov     ah, 0x08                ; Geometrie vom BIOS
         int     0x13
+        pop     es
         jc      .geo_bpb
         and     cx, 0x3F
         mov     [spt], cx
@@ -81,8 +83,8 @@ start:
         adc     dx, 0
         dec     cl
         jnz     .fats
-        mov     [root_lba], ax
-        mov     [root_lba + 2], dx
+        push    dx                      ; root_lba
+        push    ax
         ; data_lba = root_lba + rootents / 16
         mov     bx, [rootents]
         shr     bx, 4
@@ -91,16 +93,13 @@ start:
         mov     [data_lba], ax
         mov     [data_lba + 2], dx
 
-        ; ATDOS.SYS im Stammverzeichnis suchen
-        mov     ax, [root_lba]
-        mov     dx, [root_lba + 2]
-        mov     bp, [rootents]
-        shr     bp, 4                   ; Sektoren des Stammverzeichnisses
+        ; ATDOS.SYS im Stammverzeichnis suchen (ES = 0 seit start)
+        mov     bp, bx                  ; Sektoren des Stammverzeichnisses
+        pop     ax
+        pop     dx
 .dirsec:
-        xor     bx, bx
-        mov     es, bx
         mov     bx, BUF
-        call    read
+        call    read                    ; zaehlt DX:AX weiter
         mov     di, BUF
 .entry: cmp     byte [di], 0
         je      not_found
@@ -113,8 +112,6 @@ start:
         add     di, 32
         cmp     di, BUF + 512
         jb      .entry
-        add     ax, 1
-        adc     dx, 0
         dec     bp
         jnz     .dirsec
 not_found:
@@ -139,8 +136,6 @@ found:
         mov     bx, es
         add     bx, 0x20
         mov     es, bx
-        add     ax, 1
-        adc     dx, 0
         loop    .sec
         pop     ax
         ; naechster Cluster: FAT-Sektor fat_lba + Cluster/256
@@ -152,7 +147,7 @@ found:
         shl     si, 1
         mov     al, ah
         xor     ah, ah
-        xor     dx, dx
+        cwd
         add     ax, [fat_lba]
         adc     dx, [fat_lba + 2]
         mov     bx, BUF
@@ -165,7 +160,8 @@ found:
         mov     dl, [drive]
         jmp     KSEG:0
 
-; einen Sektor lesen: DX:AX = LBA, ES:BX = Ziel. Erhaelt alle Register.
+; einen Sektor lesen: DX:AX = LBA, ES:BX = Ziel. Erhaelt alle Register
+; ausser DX:AX - das zeigt danach auf den naechsten Sektor.
 read:   pusha
         mov     di, 4                   ; Versuche
 .again: pusha
@@ -176,10 +172,14 @@ read:   pusha
         xchg    ax, cx                  ; CX = oberer Teil der Spur
         div     word [spt]              ; AX = Spur (unten), DX = Sektor
         inc     dx
+        cmp     cx, [heads]             ; Zylinder ueber 64K: nur LBA
+        jae     .lba
         push    dx
         mov     dx, cx
         div     word [heads]            ; AX = Zylinder, DX = Kopf
         pop     cx                      ; CL = Sektor ab 1
+        cmp     ax, 1024                ; ueber CHS nicht erreichbar
+        jae     .lba
         mov     ch, al
         shl     ah, 6
         or      cl, ah
@@ -187,7 +187,23 @@ read:   pusha
         mov     dl, [drive]
         mov     ax, 0x0201
         int     0x13
-        popa
+        jmp     .done
+.lba:   popa                            ; INT 13h/42h (EDD), nur hier - alte
+        pusha                           ; BIOS bleiben beim CHS-Weg
+        push    word 0                  ; Disk Address Packet auf dem Stapel
+        push    word 0                  ; (SS = DS = 0)
+        push    dx
+        push    ax
+        push    es
+        push    bx
+        push    word 1
+        push    word 16
+        mov     si, sp
+        mov     dl, [drive]
+        mov     ah, 0x42
+        int     0x13
+        lea     sp, [si + 16]
+.done:  popa
         jnc     .ok
         pusha
         xor     ax, ax
@@ -199,6 +215,8 @@ read:   pusha
         mov     si, msg_err
         jmp     fail
 .ok:    popa
+        add     ax, 1
+        adc     dx, 0
         ret
 
 fail:   call    puts
@@ -220,7 +238,6 @@ msg_nokrn db "ATDOS.SYS fehlt", 0
 msg_err   db "Lesefehler", 0
 
 fat_lba  equ 0x7B00             ; Variablen unterhalb des Bootsektors
-root_lba equ 0x7B04
 data_lba equ 0x7B08
 
         times 510-($-$$) db 0
