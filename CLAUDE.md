@@ -257,6 +257,10 @@ kernel/apm.c, `struct drv_ioc` in drv.h, `struct fapi_devioctl` in
 fapi_abi.h – allgemein nützlich (Programme sprechen Treiber an). Erster
 Nutzer VIOSER.SYS/QEMUGA.EXE (VirtIO, auf dem 286 ohne Sinn, nicht
 mitnehmen); QEMUGA rechnet ohne 32-Bit-Division.
+(52) DH_ENTROPY 35 / DH_PAGES 36 (main 73d8a6f, 7e3e2cc): nur für
+VIORNG/VIOBAL (VirtIO) – auf dem 286 nicht mitnehmen. Lehre daraus
+gilt auch hier: Module im zweiten Codesegment rufen Kernelhilfen des
+ersten nur über Thunks (mem_avail_kb -> kf_mem_avail_kb).
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
