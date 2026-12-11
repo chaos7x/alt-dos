@@ -1156,9 +1156,11 @@ HALFTONE, Systemsteuerung mit Anzeige), Gegenprobe High Color, 256 Farben
 (VESA über das Fenster) 640×480×32 mit DOGGIE.
 
 Grenze (vorgemerkt, Nutzer 08.12.2026: „später, ist noch nicht nötig“):
-der Kernel blendet höchstens 880 Seiten = 3,4 MB Bildspeicher ein
+der Kernel blendet höchstens 864 Seiten = 3,375 MB Bildspeicher ein
 (kernel/paging.c `WIN_LFB` – eine Fenster-Seitentabelle bei PDE 1023,
-davon 128 Seiten Fenster und 16 MMIO). 1280×1024×32 (5 MB) fällt deshalb
+davon 128 Seiten Fenster und 32 MMIO; bis 11.12.2026 16 MMIO und 880
+Seiten, VirtIO 1.0 braucht vier Seiten je Gerät). 1024×768×32 (3 MB)
+passt weiter. 1280×1024×32 (5 MB) fällt deshalb
 auf High Color zurück. Abhilfe später: eigene Seitentabelle(n) nur für
 den Bildspeicher (z. B. PDE 1022), Prüfung QEMU + 86Box P3B-F.
 

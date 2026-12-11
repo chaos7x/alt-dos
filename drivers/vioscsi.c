@@ -61,7 +61,7 @@ static void v_irq(unsigned n)
 {
     unsigned c;
     for (c = 0; c < nctl; c++)
-        if (iq[c] == n && (inp(io[c] + VIO_ISR) & 1))  /* Lesen quittiert */
+        if (iq[c] == n && (vio_isr(io[c]) & 1))  /* Lesen quittiert */
             proc_run(EV(c));
 }
 
@@ -97,7 +97,7 @@ static int run(unsigned c, unsigned t, unsigned l, unsigned cl,
         vq_desc(v, 2, buf, len, VD_WRITE, 0);
     }
     vq_put(v, 0);
-    outw(io[c] + VIO_QN, REQQ);
+    vq_kick(v);
     t0 = ticks();
     for (;;) {
         cli();
@@ -283,7 +283,7 @@ static void init(void)
 
     r->units = 0;
     r->status = DRV_ERR_NODEV;
-    for (i = 0; nctl < NCTL && (loc = pci_find(0x1AF4, 0x1004, i)) != 0xFFFF; i++) {
+    for (i = 0; nctl < NCTL && (loc = vio_find(0x1004, 0x1048, i)) != 0xFFFF; i++) {
         unsigned c = nctl;
         if (!(io[c] = vio_bar(loc)))
             continue;
@@ -293,21 +293,19 @@ static void init(void)
         p = hex(p, loc >> 8, 2);
         p = scat(p, ":");
         p = hex(p, (loc >> 3) & 31, 2);
-        p = scat(p, ") an ");
-        p = hex(p, io[c], 4);
-        p = scat(p, "h");
+        p = vio_where(p, io[c]);
         if (e) {
             scat(p, e == 1 ? ": Warteschlange zu gro\xE1\n" : ": kein Speicher\n");
             dputs(line);
-            outp(io[c] + VIO_ST, VS_FAILED);
+            vio_status(io[c], VS_FAILED);
             continue;
         }
-        outl(io[c] + VIO_CFG + C_SENSE, SENSESZ, 0);
-        outl(io[c] + VIO_CFG + C_CDB, CDBSZ, 0);
-        maxt = inw(io[c] + VIO_CFG + C_MAXT);
-        maxl = inl(io[c] + VIO_CFG + C_MAXL);
+        vio_w32(io[c], C_SENSE, ((unsigned long)(0) << 16) | (SENSESZ));
+        vio_w32(io[c], C_CDB, ((unsigned long)(0) << 16) | (CDBSZ));
+        maxt = vio_c16(io[c], C_MAXT);
+        maxl = vio_c32(io[c], C_MAXL);
         iq[c] = (unsigned)pci_rd(loc, 0x3C) & 0xFF;
-        outp(io[c] + VIO_ST, VS_ACK | VS_DRIVER | VS_DOK);
+        vio_status(io[c], VS_ACK | VS_DRIVER | VS_DOK);
         p = scat(p, ", IRQ ");
         p = udec(p, iq[c]);
         scat(p, "\n");
@@ -316,17 +314,13 @@ static void init(void)
         scan(r, c, maxt, maxl);
     }
     if (!nctl) {
-        if (pci_find(0x1AF4, 0x1048, 0) != 0xFFFF)
-            dputs("  VIOSCSI.SYS: nur VirtIO 1.0 ohne Legacy-Teil (q35/PCIe:\n"
-                  "  disable-legacy=off setzen oder i440fx nehmen)\n");
-        else
-            dputs("  VIOSCSI.SYS: kein VirtIO-SCSI-Controller gefunden\n");
+        dputs("  VIOSCSI.SYS: kein VirtIO-SCSI-Controller gefunden\n");
         return;
     }
     if (!nunits) {
         dputs("  VIOSCSI.SYS: keine Platte und kein CD-ROM am Controller\n");
         for (k = 0; k < nctl; k++)
-            outp(io[k] + VIO_ST, 0);
+            vio_status(io[k], 0);
         return;
     }
     /* Interrupts: jeder IRQ einmal (die Routine prueft alle Controller) */
@@ -338,7 +332,7 @@ static void init(void)
             }
             for (i = 0; i < k && iq[i] != iq[k]; i++)
                 ;
-            if (i == k && set_irq(iq[k], v_irq)) {
+            if (i == k && set_irq(iq[k] | IRQ_SHARE, v_irq)) {
                 firq = 1;
                 break;
             }
@@ -352,8 +346,11 @@ static void init(void)
                     unset_irq(iq[k]);
             }
             dputs("  VIOSCSI.SYS: IRQ belegt, Abfragebetrieb\n");
-        } else
+        } else {
             irq_on = 1;
+            for (k = 0; k < nctl; k++)
+                vq_irq(&q[k]);
+        }
     }
     r->units = (unsigned char)nunits;
     r->count = 16;                      /* Bloecke je READ(10)           */
@@ -520,7 +517,7 @@ void strategy(void)
         break;
     case DRV_DEINIT:                    /* DEVLOAD /U: Geraete zuruecksetzen */
         for (c = 0; c < nctl; c++)
-            outp(io[c] + VIO_ST, 0);
+            vio_status(io[c], 0);
         r->status = DRV_OK;
         break;
     default:

@@ -41,7 +41,7 @@ static void v_irq(unsigned n)
 {
     unsigned u;
     for (u = 0; u < nunits; u++)
-        if (iq[u] == n && (inp(io[u] + VIO_ISR) & 1))  /* Lesen quittiert */
+        if (iq[u] == n && (vio_isr(io[u]) & 1))  /* Lesen quittiert */
             proc_run(EV(u));
 }
 
@@ -66,7 +66,7 @@ static int req(unsigned u, unsigned t, unsigned long l, unsigned long buf, unsig
         vq_desc(v, 0, hp, 16, VD_NEXT, 2);
     vq_desc(v, 2, hp + 16, 1, VD_WRITE, 0);
     vq_put(v, 0);
-    outw(io[u] + VIO_QN, 0);
+    vq_kick(v);
     t0 = ticks();
     for (;;) {
         cli();
@@ -95,7 +95,7 @@ static void init(void)
 
     r->units = 0;
     r->status = DRV_ERR_NODEV;
-    for (i = 0; n < DRV_MAXUNITS && (loc = pci_find(0x1AF4, 0x1001, i)) != 0xFFFF; i++) {
+    for (i = 0; n < DRV_MAXUNITS && (loc = vio_find(0x1001, 0x1042, i)) != 0xFFFF; i++) {
         if (!(io[n] = vio_bar(loc)))
             continue;
         hf = vio_begin(io[n], F_RO | F_FLUSH);
@@ -104,23 +104,21 @@ static void init(void)
         p = hex(p, loc >> 8, 2);
         p = scat(p, ":");
         p = hex(p, (loc >> 3) & 31, 2);
-        p = scat(p, ") an ");
-        p = hex(p, io[n], 4);
-        p = scat(p, "h");
+        p = vio_where(p, io[n]);
         if (e) {
             scat(p, e == 1 ? ": Warteschlange zu gro\xE1\n" : ": kein Speicher\n");
             dputs(line);
-            outp(io[n] + VIO_ST, VS_FAILED);
+            vio_status(io[n], VS_FAILED);
             continue;
         }
         ro[n] = (hf & F_RO) != 0;
         fl[n] = (hf & F_FLUSH) != 0;
         iq[n] = (unsigned)pci_rd(loc, 0x3C) & 0xFF;
-        lo = inl(io[n] + VIO_CFG);
-        hi = inl(io[n] + VIO_CFG + 4);
+        lo = vio_c32(io[n], 0);
+        hi = vio_c32(io[n], 4);
         r->blocks[n] = hi ? 0xFFFFFFFFUL : lo;
         r->bsize[n] = DRV_BS_GROUP(n);
-        outp(io[n] + VIO_ST, VS_ACK | VS_DRIVER | VS_DOK);
+        vio_status(io[n], VS_ACK | VS_DRIVER | VS_DOK);
         p = scat(p, ", IRQ ");
         p = udec(p, iq[n]);
         p = scat(p, ", ");
@@ -138,11 +136,7 @@ static void init(void)
         n++;
     }
     if (!n) {
-        if (pci_find(0x1AF4, 0x1042, 0) != 0xFFFF)
-            dputs("  VIOBLK.SYS: nur VirtIO 1.0 ohne Legacy-Teil (q35/PCIe:\n"
-                  "  disable-legacy=off setzen oder i440fx nehmen)\n");
-        else
-            dputs("  VIOBLK.SYS: keine VirtIO-Platte gefunden\n");
+        dputs("  VIOBLK.SYS: keine VirtIO-Platte gefunden\n");
         return;
     }
     nunits = n;
@@ -155,7 +149,7 @@ static void init(void)
             }
             for (i = 0; i < k && iq[i] != iq[k]; i++)
                 ;
-            if (i == k && set_irq(iq[k], v_irq)) {
+            if (i == k && set_irq(iq[k] | IRQ_SHARE, v_irq)) {
                 firq = 1;
                 break;
             }
@@ -169,8 +163,11 @@ static void init(void)
                     unset_irq(iq[k]);
             }
             dputs("  VIOBLK.SYS: IRQ belegt, Abfragebetrieb\n");
-        } else
+        } else {
             irq_on = 1;
+            for (k = 0; k < n; k++)
+                vq_irq(&q[k]);
+        }
     }
     r->units = (unsigned char)n;
     r->count = MAXN;
@@ -226,7 +223,7 @@ void strategy(void)
         break;
     case DRV_DEINIT:                    /* DEVLOAD /U: Geraete zuruecksetzen */
         for (u = 0; u < nunits; u++)    /* (danach gehoert der Speicher   */
-            outp(io[u] + VIO_ST, 0);    /* der Schlangen nicht mehr uns)  */
+            vio_status(io[u], 0);    /* der Schlangen nicht mehr uns)  */
         r->status = DRV_OK;
         break;
     default:

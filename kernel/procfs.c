@@ -43,7 +43,7 @@ extern unsigned env_sel, alloc_units;
 unsigned __far kstk_unused(int t);     /* kernel.c: Fuellstand des Stapels */
 extern unsigned long v86_pages, bc_hits, bc_miss;
 extern unsigned bc_n, bc_ndirty, bc_nch, bc_present, bc_minch;
-extern unsigned short irq_hcs[16];
+extern unsigned short irq_hcs[48];
 void __far v86_pfs(int t, unsigned *v); /* v86.c: Zustand einer Box     */
 
 static unsigned pb_sel, pb_len, pb_cur = 0xFFFF;
@@ -338,9 +338,9 @@ static void g_drivers(void)
         if (!drv[d].used)
             continue;
         PF("%2u %-12s %5u ", d, drv[d].name, drv[d].cnt);
-        for (i = 0; i < 16; i++)
+        for (i = 0; i < 48; i++)        /* drei Plaetze je IRQ (geteilt) */
             if (irq_hcs[i] == DRVC_SEL(d))
-                PF(" %u", i);
+                PF(" %u", i & 15);
         P0("\n");
     }
 }

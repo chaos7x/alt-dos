@@ -412,3 +412,59 @@ unsigned __far drv_pages(unsigned op, unsigned sel, unsigned off)
     }
     return 1;
 }
+
+/* DH_SETIRQ/DH_UNSETIRQ (6.6 hierher): bis zu drei Routinen je IRQ
+   (start.asm irq_common ruft alle), damit PCI-Geraete verschiedener
+   Treiber eine Leitung teilen koennen (QEMU/Proxmox: VirtIO-Platte,
+   -SCSI und -Netz oft alle an IRQ 10/11, pegelgesteuert - ohne Teilen
+   quittiert niemand das zweite Geraet: Interruptsturm). Teilen nur, wenn
+   jeder Beteiligte es mit Bit 8 in BX anmeldet. */
+extern unsigned short irq_hoff[48], irq_hcs[48], irq_hds[48];
+static unsigned irq_shr;                /* Bit je IRQ: teilbar           */
+
+unsigned __far irq_set(int d, unsigned irq, unsigned off)
+{
+    unsigned share = irq & 0x100, k, f;
+
+    irq &= 0xFF;
+    /* 0 Takt, 1 Tastatur, 2 Kaskade, 6 Diskette gehoeren dem Kernel */
+    if (d < 0 || irq > 15 || irq < 3 || irq == 6)
+        return 1;
+    for (k = 0; k < 3 && irq_hcs[(k << 4) + irq]; k++)
+        if (irq_hcs[(k << 4) + irq] == DRVC_SEL(d))
+            return 1;
+    if (k == 3 || (k && !(share && (irq_shr & (1u << irq)))))
+        return 1;
+    if (!k) {
+        res_claim(d, RES_IRQ, irq, 1);
+        irq_shr = share ? irq_shr | (1u << irq) : irq_shr & ~(1u << irq);
+    }
+    f = irq_off();
+    irq_hoff[(k << 4) + irq] = off;
+    irq_hds[(k << 4) + irq] = DRVD_SEL(d);
+    irq_hcs[(k << 4) + irq] = DRVC_SEL(d);
+    irq_restore(f);
+    return 0;
+}
+
+unsigned __far irq_unset(int d, unsigned irq)
+{
+    unsigned k, f;
+
+    if (d < 0 || irq > 15)
+        return 1;
+    for (k = 0; k < 3 && irq_hcs[(k << 4) + irq] != DRVC_SEL(d); k++)
+        ;
+    if (k == 3)
+        return 1;
+    f = irq_off();
+    for (; k < 2; k++) {                /* Rest nachruecken               */
+        irq_hoff[(k << 4) + irq] = irq_hoff[((k + 1) << 4) + irq];
+        irq_hds[(k << 4) + irq] = irq_hds[((k + 1) << 4) + irq];
+        irq_hcs[(k << 4) + irq] = irq_hcs[((k + 1) << 4) + irq];
+    }
+    irq_hcs[32 + irq] = 0;
+    irq_restore(f);
+    res_free(d, RES_IRQ, irq);
+    return irq_hcs[irq] ? 2 : 0;
+}

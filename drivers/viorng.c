@@ -37,7 +37,7 @@ static unsigned seed(void)
 
     vq_desc(&rq, 0, rq.phys + rq.bytes, SEED, VD_WRITE, 0);
     vq_put(&rq, 0);
-    outw(io + VIO_QN, 0);
+    vq_kick(&rq);
     t0 = ticks();
     while ((h = vq_get(&rq, &len)) == 0xFFFF)
         if ((unsigned)(ticks() - t0) > 50)
@@ -66,32 +66,28 @@ static void init(void)
 
     r->units = 0;
     r->status = DRV_ERR_NODEV;
-    if ((loc = pci_find(0x1AF4, 0x1005, 0)) == 0xFFFF) {
-        if (pci_find(0x1AF4, 0x1044, 0) != 0xFFFF)
-            dputs("  VIORNG.SYS: nur VirtIO 1.0 ohne Legacy-Teil (q35/PCIe:\n"
-                  "  disable-legacy=off setzen oder i440fx nehmen)\n");
-        else
-            dputs("  VIORNG.SYS: kein virtio-rng gefunden\n");
+    if ((loc = vio_find(0x1005, 0x1044, 0)) == 0xFFFF) {
+        dputs("  VIORNG.SYS: kein virtio-rng gefunden\n");
         return;
     }
-    if (!(io = vio_bar(loc)))
+    if (!(io = vio_bar(loc))) {
+        dputs("  VIORNG.SYS: Register nicht erreichbar (BAR ueber 4 GB?)\n");
         return;
+    }
     vio_begin(io, 0);
     p = scat(line, "  VirtIO-Zufall (PCI ");
     p = hex(p, loc >> 8, 2);
     p = scat(p, ":");
     p = hex(p, (loc >> 3) & 31, 2);
-    p = scat(p, ") an ");
-    p = hex(p, io, 4);
-    p = scat(p, "h");
+    p = vio_where(p, io);
     if (vq_setup(io, 0, &rq, SEED)) {
         scat(p, ": kein Speicher\n");
         dputs(line);
-        outp(io + VIO_ST, VS_FAILED);
+        vio_status(io, VS_FAILED);
         return;
     }
     VQ_AV(&rq)[0] = 1;                  /* VRING_AVAIL_F_NO_INTERRUPT     */
-    outp(io + VIO_ST, VS_ACK | VS_DRIVER | VS_DOK);
+    vio_status(io, VS_ACK | VS_DRIVER | VS_DOK);
     got = seed();
     p = scat(p, ", ");
     p = udec(p, got);
@@ -119,7 +115,7 @@ void strategy(void)
         r->status = DRV_OK;
         break;
     case DRV_DEINIT:                    /* DEVLOAD /U: Geraet zuruecksetzen */
-        outp(io + VIO_ST, 0);
+        vio_status(io, 0);
         r->status = DRV_OK;
         break;
     default:

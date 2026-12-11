@@ -33,6 +33,7 @@
  * Gebaut mit -zu wie alle Treiber: keine Adressen lokaler Variablen.
  */
 #include "drvlib.h"
+#define VIO_ACK
 #include "virtio.h"
 #include "../include/fapi_abi.h"
 
@@ -54,13 +55,13 @@ static char line[100];
 
 static unsigned long cfg_target(void)
 {
-    unsigned long t = inl(io + VIO_CFG);
+    unsigned long t = vio_c32(io, 0);
     return t > MAXPG ? MAXPG : t;
 }
 
 static void set_actual(void)
 {
-    outl(io + VIO_CFG + 4, (unsigned)nb, (unsigned)(nb >> 16));
+    vio_w32(io, 4, ((unsigned long)((unsigned)(nb >> 16)) << 16) | ((unsigned)nb));
 }
 
 static int wait_used(struct vq *v, unsigned t)
@@ -74,11 +75,11 @@ static int wait_used(struct vq *v, unsigned t)
 }
 
 /* n Seitennummern aus dem Puffer der Schlange q melden */
-static int tell(struct vq *v, unsigned q, unsigned n)
+static int tell(struct vq *v, unsigned n)
 {
     vq_desc(v, 0, v->phys + v->bytes, (unsigned long)(n << 2), 0, 0);
     vq_put(v, 0);
-    outw(io + VIO_QN, q);
+    vq_kick(v);
     return wait_used(v, 100);
 }
 
@@ -101,7 +102,7 @@ static void put_stats(void)
     }
     vq_desc(&qst, 0, qst.phys + qst.bytes, NSTAT * 10, 0, 0);
     vq_put(&qst, 0);
-    outw(io + VIO_QN, 2);
+    vq_kick(&qst);
 }
 
 /* Untergrenze des verfuegbaren Speichers in KB */
@@ -136,7 +137,7 @@ static int step(unsigned long target)
         }
         if (!i)
             return 0;
-        if (tell(&qin, 0, i)) {         /* Wirt antwortet nicht: zurueck  */
+        if (tell(&qin, i)) {         /* Wirt antwortet nicht: zurueck  */
             for (n = 0; n < i; n++) {
                 pgv = b[n];
                 devhlp(DH_PAGES, (unsigned)&pgv, 1, 0);
@@ -152,7 +153,7 @@ static int step(unsigned long target)
         n = nb - target > BATCH ? BATCH : (unsigned)(nb - target);
         for (i = 0; i < n; i++)
             b[i] = lst[nb - 1 - i];
-        if (tell(&qde, 1, n))           /* erst melden, dann benutzen     */
+        if (tell(&qde, n))           /* erst melden, dann benutzen     */
             return 0;
         for (i = 0; i < n; i++) {
             pgv = b[i];
@@ -193,38 +194,35 @@ static void init(void)
 
     r->units = 0;
     r->status = DRV_ERR_NODEV;
-    if ((loc = pci_find(0x1AF4, 0x1002, 0)) == 0xFFFF) {
-        if (pci_find(0x1AF4, 0x1045, 0) != 0xFFFF)
-            dputs("  VIOBAL.SYS: nur VirtIO 1.0 ohne Legacy-Teil (q35/PCIe:\n"
-                  "  disable-legacy=off setzen oder i440fx nehmen)\n");
-        else
-            dputs("  VIOBAL.SYS: kein virtio-balloon gefunden\n");
+    if ((loc = vio_find(0x1002, 0x1045, 0)) == 0xFFFF) {
+        dputs("  VIOBAL.SYS: kein virtio-balloon gefunden\n");
         return;
     }
-    if (!(io = vio_bar(loc)))
+    if (!(io = vio_bar(loc))) {
+        dputs("  VIOBAL.SYS: Register nicht erreichbar (BAR ueber 4 GB?)\n");
         return;
+    }
     hf = vio_begin(io, F_TELL | F_STATS);
     stats = (hf & F_STATS) != 0;
     p = scat(line, "  VirtIO-Balloon (PCI ");
     p = hex(p, loc >> 8, 2);
     p = scat(p, ":");
     p = hex(p, (loc >> 3) & 31, 2);
-    p = scat(p, ") an ");
-    p = hex(p, io, 4);
-    p = scat(p, "h");
+    p = vio_where(p, io);
     lsel = devhlp(DH_KSEG, 0, 0, 0);
     if (!lsel || vq_setup(io, 0, &qin, BATCH * 4) || vq_setup(io, 1, &qde, BATCH * 4) ||
         (stats && vq_setup(io, 2, &qst, NSTAT * 10))) {
         scat(p, ": kein Speicher\n");
         dputs(line);
-        outp(io + VIO_ST, VS_FAILED);
+        vio_status(io, VS_FAILED);
         return;
     }
     VQ_AV(&qin)[0] = 1;                 /* VRING_AVAIL_F_NO_INTERRUPT     */
     VQ_AV(&qde)[0] = 1;
     if (stats)
         VQ_AV(&qst)[0] = 1;
-    outp(io + VIO_ST, VS_ACK | VS_DRIVER | VS_DOK);
+    vio_status(io, VS_ACK | VS_DRIVER | VS_DOK);
+    vio_ackirq(loc, io);                /* Konfig.-Interrupt quittieren   */
     if (stats)
         put_stats();                    /* erster Puffer wartet beim Wirt */
     poll(64);                           /* Vorgabe beim Start             */
@@ -268,7 +266,8 @@ void strategy(void)
     case DRV_DEINIT:                    /* DEVLOAD /U: alles zurueck      */
         while (nb && step(0))
             ;
-        outp(io + VIO_ST, 0);
+        vio_status(io, 0);
+        vio_unack();
         r->status = nb ? DRV_ERR_IO : DRV_OK;
         break;
     default:

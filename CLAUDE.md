@@ -383,7 +383,9 @@ Wiederaufnahme“ (`docs/TREIBER.md` „APM-Schlaf“).
   255. `crt0` beendet nach `main` mit 0 (`main` ist `void`) – wer einen Wert
   liefern will, ruft `DosExit(n)`. COMMAND merkt ihn in `errorlevel`.
 - Treiber mit Interrupt (DevHlp in `include/drv.h`, Hilfen in drvlib.h):
-  `DH_SETIRQ` (IRQ 3–15 außer 6) trägt die Routine in `irq_hoff/hcs/hds`
+  `DH_SETIRQ` (IRQ 3–15 außer 6; `| IRQ_SHARE` teilt mit bis zu zwei
+  weiteren Treibern, seit 6.6, Plätze Index Platz * 16 + IRQ, Logik in
+  apm.c `irq_set`) trägt die Routine in `irq_hoff/hcs/hds`
   ein (start.asm `irq_common`: Aufruf fern mit DS = Treiberdaten, AX = IRQ,
   IF aus, danach EOI; Geister-IRQ 7/15 über das ISR-Register erkannt).
   `DH_PROCBLOCK` mit CLI rufen, nachdem die Bedingung geprüft ist (kein
@@ -605,7 +607,9 @@ Was erledigt ist, steht mit Prüfung in den Dokumenten unter `docs/`
   VIORNG.SYS und VIOBAL.SYS erledigt (11.12.2026, `docs/TREIBER.md`;
   Programme erreichen Treiber über DosDevIOCtl 71h / `DRV_IOCTL`,
   Zufall in den Pool über `DH_ENTROPY` 35, Seiten über `DH_PAGES` 36;
-  QEMUGA fragt VIOBAL jede Sekunde); offen VirtIO 1.0 ohne Legacy.
+  QEMUGA fragt VIOBAL jede Sekunde); VirtIO 1.0 ohne Legacy erledigt
+  (11.12.2026, dazu geteilte IRQs `IRQ_SHARE`, NKSEG 40, WIN_MMIO 32,
+  `docs/TREIBER.md`).
   Warten auf Hardware/86Box (am 11.12.2026 gegen master fc65dec
   geprüft: AHA-154x weiter ohne Trennen, kein e1000): NCR synchron/
   Wide, AHA154X mit mehreren CCBs, E1000 außerhalb von QEMU.

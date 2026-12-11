@@ -21,6 +21,7 @@
  * Gebaut mit -zu wie alle Treiber: keine Adressen lokaler Variablen.
  */
 #include "drvlib.h"
+#define VIO_ACK
 #include "virtio.h"
 #include "../include/fapi_abi.h"
 
@@ -81,7 +82,7 @@ static void ctl_send(unsigned long id, unsigned ev, unsigned val)
     *(unsigned short __far *)(b + 6) = val;
     vq_desc(&ctx, 0, ctx.phys + ctx.bytes, 8, 0, 0);
     vq_put(&ctx, 0);
-    outw(io + VIO_QN, 3);
+    vq_kick(&ctx);
     vq_wait(&ctx, 50);
 }
 
@@ -114,7 +115,7 @@ static void ctl_poll(void)
     unsigned long id;
     unsigned ev, val;
 
-    inp(io + VIO_ISR);                  /* Interruptleitung loslassen    */
+    vio_isr(io);                  /* Interruptleitung loslassen    */
     while ((h = vq_get(&crx, &ln)) != 0xFFFF) {
         if (h >= CRX_N)
             continue;
@@ -138,7 +139,7 @@ static void ctl_poll(void)
         }
         vq_desc(&crx, h, crx.phys + crx.bytes + h * CRX_SZ, CRX_SZ, VD_WRITE, 0);
         vq_put(&crx, h);
-        outw(io + VIO_QN, 2);
+        vq_kick(&crx);
     }
 }
 
@@ -159,7 +160,7 @@ static int port_queues(int s)
         vq_desc(&pt[s].rx, i, pt[s].rx.phys + pt[s].rx.bytes + i * DRX_SZ, DRX_SZ, VD_WRITE, 0);
         vq_put(&pt[s].rx, i);
     }
-    outw(io + VIO_QN, rxq(pt[s].id));
+    vq_kick(&pt[s].rx);
     pt[s].cur = 0xFFFF;
     pt[s].txbusy = 0;
     pt[s].qok = 1;
@@ -176,28 +177,24 @@ static void init(void)
 
     r->units = 0;
     r->status = DRV_ERR_NODEV;
-    if ((loc = pci_find(0x1AF4, 0x1003, 0)) == 0xFFFF) {
-        if (pci_find(0x1AF4, 0x1043, 0) != 0xFFFF)
-            dputs("  VIOSER.SYS: nur VirtIO 1.0 ohne Legacy-Teil (q35/PCIe:\n"
-                  "  disable-legacy=off setzen oder i440fx nehmen)\n");
-        else
-            dputs("  VIOSER.SYS: kein virtio-serial gefunden\n");
+    if ((loc = vio_find(0x1003, 0x1043, 0)) == 0xFFFF) {
+        dputs("  VIOSER.SYS: kein virtio-serial gefunden\n");
         return;
     }
-    if (!(io = vio_bar(loc)))
+    if (!(io = vio_bar(loc))) {
+        dputs("  VIOSER.SYS: Register nicht erreichbar (BAR ueber 4 GB?)\n");
         return;
+    }
     hf = vio_begin(io, F_MULTI);
     p = scat(line, "  VirtIO-Seriell (PCI ");
     p = hex(p, loc >> 8, 2);
     p = scat(p, ":");
     p = hex(p, (loc >> 3) & 31, 2);
-    p = scat(p, ") an ");
-    p = hex(p, io, 4);
-    p = scat(p, "h");
+    p = vio_where(p, io);
     if (!(hf & F_MULTI) || vq_setup(io, 2, &crx, CRX_N * CRX_SZ) || vq_setup(io, 3, &ctx, 16)) {
         scat(p, !(hf & F_MULTI) ? ": ohne Ports (nur Konsole)\n" : ": kein Speicher\n");
         dputs(line);
-        outp(io + VIO_ST, VS_FAILED);
+        vio_status(io, VS_FAILED);
         return;
     }
     noint(&crx);
@@ -206,8 +203,9 @@ static void init(void)
         vq_desc(&crx, i, crx.phys + crx.bytes + i * CRX_SZ, CRX_SZ, VD_WRITE, 0);
         vq_put(&crx, i);
     }
-    outp(io + VIO_ST, VS_ACK | VS_DRIVER | VS_DOK);
-    outw(io + VIO_QN, 2);
+    vio_status(io, VS_ACK | VS_DRIVER | VS_DOK);
+    vio_ackirq(loc, io);                /* Konfig.-Interrupt quittieren   */
+    vq_kick(&crx);
     ctl_send(0, E_READY, 1);
     t0 = ticks();                       /* Ports und Namen abwarten      */
     while ((unsigned)(ticks() - t0) < 30)
@@ -301,7 +299,7 @@ static void ioctl(struct drv_ioc __far *q)
                 vq_desc(&pt[s].rx, k, pt[s].rx.phys + pt[s].rx.bytes + k * DRX_SZ,
                         DRX_SZ, VD_WRITE, 0);
                 vq_put(&pt[s].rx, k);
-                outw(io + VIO_QN, rxq(pt[s].id));
+                vq_kick(&pt[s].rx);
                 pt[s].cur = 0xFFFF;
             }
         }
@@ -324,7 +322,7 @@ static void ioctl(struct drv_ioc __far *q)
             b[k] = u[k];
         vq_desc(&pt[s].tx, 0, pt[s].tx.phys + pt[s].tx.bytes, n, 0, 0);
         vq_put(&pt[s].tx, 0);
-        outw(io + VIO_QN, rxq(pt[s].id) + 1);
+        vq_kick(&pt[s].tx);
         if (vq_wait(&pt[s].tx, 20))
             pt[s].txbusy = 1;           /* spaeter abholen               */
         q->len = n;
@@ -346,7 +344,8 @@ void strategy(void)
         ioctl((struct drv_ioc __far *)r);
         break;
     case DRV_DEINIT:                    /* DEVLOAD /U: Geraet zuruecksetzen */
-        outp(io + VIO_ST, 0);
+        vio_status(io, 0);
+        vio_unack();
         r->status = DRV_OK;
         break;
     default:

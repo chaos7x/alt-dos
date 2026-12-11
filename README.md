@@ -1,4 +1,4 @@
-# alt-dos – AT-DOS 6.5.1 freigegeben (Zweig `6.5.1`, Release `v6.5.1` = 6.5 mit Korrektur der ISA-PnP-Erkennung; 6.5 auf `6.5`, Release `v6.5`, mit der Oberfläche GUI und eigenen Programmen; Weiterarbeit auf `main` für 6.6; ebenso freigegeben: 6.4 auf `6.4` ohne Oberfläche, 6.3 auf `6.3`, 6.2 auf `6.2`, 6.1 auf `6.1`, 6.0 auf `6.0`, 286-Linie 5.4 auf `5.4`, 5.5 im Test auf `5.5`): Netzwerk mit TCP/IP und IPv6, Firewall, WGET, FTP, TELNET, SNTP, Karten NE2000/RTL8139/PCnet (PCI und ISA)/e1000/Intel PRO/100/DEC Tulip/VIA Rhine/SMC EPIC/DP83815/WD8003/3C503/3C509, Sperren je Laufwerk auch für CD-Dateisysteme, acht Loop-Laufwerke, USB-Sticks (UHCI) mit FAT oder exFAT (lesen und schreiben), VirtIO-SCSI, Gastagent und Balloon für Proxmox
+# alt-dos – AT-DOS 6.5.1 freigegeben (Zweig `6.5.1`, Release `v6.5.1` = 6.5 mit Korrektur der ISA-PnP-Erkennung; 6.5 auf `6.5`, Release `v6.5`, mit der Oberfläche GUI und eigenen Programmen; Weiterarbeit auf `main` für 6.6; ebenso freigegeben: 6.4 auf `6.4` ohne Oberfläche, 6.3 auf `6.3`, 6.2 auf `6.2`, 6.1 auf `6.1`, 6.0 auf `6.0`, 286-Linie 5.4 auf `5.4`, 5.5 im Test auf `5.5`): Netzwerk mit TCP/IP und IPv6, Firewall, WGET, FTP, TELNET, SNTP, Karten NE2000/RTL8139/PCnet (PCI und ISA)/e1000/Intel PRO/100/DEC Tulip/VIA Rhine/SMC EPIC/DP83815/WD8003/3C503/3C509, Sperren je Laufwerk auch für CD-Dateisysteme, acht Loop-Laufwerke, USB-Sticks (UHCI) mit FAT oder exFAT (lesen und schreiben), VirtIO-SCSI, Gastagent und Balloon für Proxmox, auch als reine VirtIO-1.0-Geräte (q35)
 
 **AT-DOS** ist ein Hobby-Betriebssystem aus einer alternativen Zeitlinie.
 1986 zeigte Microsoft mit dem „Multitasking-DOS 4.0“ einen eigenen Weg zu
@@ -504,9 +504,11 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   `VIOBAL.SYS` (6.6) für virtio-balloon: gibt dem Wirt Speicher ab und
   holt ihn zurück (der Platten-Cache gibt dafür ab, eine Reserve von
   max(2 MB, RAM/16) bleibt), meldet frei/gesamt/verfügbar/Cache für die
-  Anzeige in Proxmox; QEMUGA fragt ihn jede Sekunde. Reine
-  VirtIO-1.0-Geräte ohne Legacy-Teil (q35 mit PCIe-Ports) melden sich
-  beim Start mit einem Hinweis; alle entladbar mit `DEVLOAD /U`
+  Anzeige in Proxmox; QEMUGA fragt ihn jede Sekunde. Seit 6.6 nehmen
+  alle sechs Treiber auch reine VirtIO-1.0-Geräte ohne Legacy-Teil (q35
+  mit PCIe-Ports, `disable-legacy=on`) über die Register im Speicher-BAR;
+  PCI-Geräte teilen sich dabei IRQs (bis drei Treiber je IRQ). Alle
+  entladbar mit `DEVLOAD /U`
 - Netzwerk (6.2, erste Stufe; Entwurf `docs/NETZWERK.md`):
   `RTL8139.SYS` für Realtek RTL8139/8139C/8139C+ (PCI; QEMU
   `-device rtl8139`, 86Box, Proxmox) mit IRQ und Busmaster,

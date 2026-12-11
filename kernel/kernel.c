@@ -73,8 +73,8 @@ typedef char gdt_chk4[KCODE4 == KCODE4_IDX * 8 ? 1 : -1];
 typedef char gdt_chk5[KCODEI == KCODEI_IDX * 8 ? 1 : -1];
 typedef char gdt_chk6[KCODE5 == KCODE5_IDX * 8 ? 1 : -1];
 typedef char gdt_chk6[KIDATA == KIDATA_IDX * 8 ? 1 : -1];
-typedef char gdt_chk3[VWIN == 0x230 ? 1 : -1];   /* VWIN in start.asm */
-typedef char gdt_chk7[KSTKPT == 0x278 ? 1 : -1]; /* KSTKPT in start.asm */
+typedef char gdt_chk3[VWIN == 0x290 ? 1 : -1];   /* VWIN in start.asm */
+typedef char gdt_chk7[KSTKPT == 0x2D8 ? 1 : -1]; /* KSTKPT in start.asm */
 struct gate     idt[48];
 unsigned short  gdtr[3], idtr[3];
 
@@ -3377,7 +3377,7 @@ static int res_name(const char *canon)
             (b[0] == 'L' && b[1] == 'P' && b[2] == 'T'));
 }
 
-extern unsigned short irq_hcs[16];
+extern unsigned short irq_hcs[48];
 static unsigned char lpt_retry[3], com_retry[4];
 
 /* COM-Port n (0-3) von einem Treiber belegt (IRQ 4 bzw. 3 vergeben)? */
@@ -6901,7 +6901,7 @@ static unsigned aud_fapi(unsigned usel, unsigned fn, unsigned a, unsigned b)
 
 /* Interruptroutinen der Treiber (start.asm: irq_common) */
 extern unsigned char kbd_aux;           /* start.asm: PS/2-Maus aktiv    */
-extern unsigned short irq_hoff[16], irq_hcs[16], irq_hds[16];
+extern unsigned short irq_hoff[48], irq_hcs[48], irq_hds[48];
 
 /* Treiber zu seinem Datenselektor, -1 = keiner */
 static int drv_of(unsigned dsel)
@@ -6920,37 +6920,25 @@ static signed char mou_drv = -1;        /* Maustreiber (DH_MOUREG)        */
 unsigned devhlp_dispatch(unsigned fn, unsigned dsel, unsigned bx, unsigned cx)
 {
     const char __far *p;
-    unsigned n, f;
+    unsigned n;
     int d;
 
     switch (fn) {
-    case DH_SETIRQ:
-        d = drv_of(dsel);
-        /* 0 Takt, 1 Tastatur, 2 Kaskade, 6 Diskette gehoeren dem Kernel */
-        if (d < 0 || bx > 15 || bx < 3 || bx == 6 || irq_hcs[bx])
+    case DH_SETIRQ:                     /* Tabelle in apm.c (irq_set)     */
+        if (irq_set(drv_of(dsel), bx, cx))
             return 1;
-        f = irq_off();
-        irq_hoff[bx] = cx;
-        irq_hds[bx] = DRVD_SEL(d);
-        irq_hcs[bx] = DRVC_SEL(d);
-        irq_restore(f);
-        res_claim(d, RES_IRQ, bx, 1);
+        bx &= 15;
         pic_mask &= ~(1u << bx);
         if (bx >= 8)
             pic_mask &= ~4u;            /* Kaskade zum zweiten PIC       */
         pic_update();
         return 0;
     case DH_UNSETIRQ:
-        d = drv_of(dsel);
-        if (d < 0 || bx > 15 || irq_hcs[bx] != DRVC_SEL(d))
-            return 1;
-        pic_mask |= 1u << bx;
-        pic_update();
-        f = irq_off();
-        irq_hcs[bx] = 0;
-        irq_restore(f);
-        res_free(d, RES_IRQ, bx);
-        return 0;
+        if ((n = irq_unset(drv_of(dsel), bx)) == 0) {
+            pic_mask |= 1u << bx;       /* niemand mehr am IRQ            */
+            pic_update();
+        }
+        return n == 1;
     case DH_PROCBLOCK:
         d = drv_of(dsel);
         return proc_block(((unsigned long)(d & 0xFF) << 16) | bx, cx);
@@ -7402,12 +7390,9 @@ static unsigned drv_unload(int d)
         if (xg_drv[k] == d)
             xg_grp[k] = 0;
     for (k = 3; k < 16; k++)            /* IRQ, falls noch eingehaengt   */
-        if (irq_hcs[k] == DRVC_SEL(d)) {
+        if (irq_unset(d, k) == 0) {
             pic_mask |= 1u << k;
             pic_update();
-            f = irq_off();
-            irq_hcs[k] = 0;
-            irq_restore(f);
         }
     res_free(d, 0, 0);
     for (k = 0; k < NKSEG; k++)         /* DMA-Puffer, Kernelsegmente    */

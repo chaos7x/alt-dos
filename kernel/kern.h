@@ -33,7 +33,11 @@
 #define KSTACK      2048            /* Kernelstapel je Task in Worten: eine
                                        Seite, ueber das Fenster hinter DGROUP
                                        (6.5 Stufe 5, kstk_* in kernel.c)  */
-#define NKSEG       28              /* eigene Kernelsegmente (kseg_alloc); 6.2: 20 -> 28 (acht Loops) */
+#define NKSEG       40              /* eigene Kernelsegmente (kseg_alloc); 6.2: 20 -> 28 (acht Loops);
+                                       6.6: 28 -> 40 (VirtIO: je Warteschlange
+                                       ein DH_DMABUF, je 1.0-Geraet ein
+                                       DH_PHYSMAP - alle sechs Treiber zusammen
+                                       brauchten mehr; feste Selektoren +60h) */
 /* 6.5 (Stufe 5, mehr Tasks): erst alles Feste, die Eintraege je Task am
    Ende - die festen Selektoren haengen so nicht mehr an NTASK */
 #define DRVC_IDX(i) (9 + 2 * (i))   /* Treibercode, Ring 0                 */
@@ -41,11 +45,11 @@
 #define DRVD_SEL(i) (DRVC_SEL(i) + 8)           /* Treiberdaten           */
 #define KSEG_IDX(i) (9 + 2 * NDRV + (i))
 #define KCODE2_IDX  (9 + 2 * NDRV + NKSEG)
-#define KCODE2      0x228           /* = KCODE2_IDX * 8; build.sh traegt ihn ein */
+#define KCODE2      0x288           /* = KCODE2_IDX * 8; build.sh traegt ihn ein */
 #define VWIN_IDX    (KCODE2_IDX + 1) /* Fenster in den Speicher einer DOS-Box */
 #define VWIN        (VWIN_IDX * 8)  /* (Basis roh, ohne KALIAS; v86.c)     */
 #define KCODE3_IDX  (KCODE2_IDX + 2) /* drittes Codesegment (v86.c)        */
-#define KCODE3      0x238           /* = KCODE3_IDX * 8; build.sh traegt ihn ein */
+#define KCODE3      0x298           /* = KCODE3_IDX * 8; build.sh traegt ihn ein */
 #define FCACHE_IDX  (KCODE3_IDX + 1) /* FAT-Cache (fat.c), fest bei FCACHE_LIN */
 #define FCACHE_SEL  (FCACHE_IDX * 8)
 #define CTXWIN_IDX  (KCODE3_IDX + 2) /* Ablage des Kontexts je Task (Phase 6) */
@@ -55,17 +59,17 @@
 #define LDTD_IDX    (KCODE3_IDX + 4) /* Datenfenster auf die LDTs aller Tasks */
 #define LDTD        (LDTD_IDX * 8)
 #define KCODE4_IDX  (KCODE3_IDX + 5) /* viertes Codesegment (loop.c u. a.) */
-#define KCODE4      0x260           /* = KCODE4_IDX * 8; build.sh traegt ihn ein */
+#define KCODE4      0x2C0           /* = KCODE4_IDX * 8; build.sh traegt ihn ein */
 #define KCODEI_IDX  (KCODE3_IDX + 6) /* Startcode (ITEXT), nach dem Start frei */
-#define KCODEI      0x268           /* = KCODEI_IDX * 8; build.sh traegt ihn ein */
+#define KCODEI      0x2C8           /* = KCODEI_IDX * 8; build.sh traegt ihn ein */
 #define KIDATA_IDX  (KCODE3_IDX + 7) /* Texte des Startcodes (IDATA), ebenso */
-#define KIDATA      0x270           /* = KIDATA_IDX * 8; build.sh traegt ihn ein */
+#define KIDATA      0x2D0           /* = KIDATA_IDX * 8; build.sh traegt ihn ein */
 #define KSTKPT_IDX  (KCODE3_IDX + 8) /* Seitentabelleneintrag des Stapelfensters */
 #define KSTKPT      (KSTKPT_IDX * 8)
 #define LDTD2_IDX   (KCODE3_IDX + 9) /* LDTs der Tasks 16-31 (LDTD: 0-15)   */
 #define LDTD2       (LDTD2_IDX * 8)
 #define KCODE5_IDX  (KCODE3_IDX + 10) /* fuenftes Codesegment (IPC, NE-Lader) */
-#define KCODE5      0x288           /* = KCODE5_IDX * 8; build.sh traegt ihn ein */
+#define KCODE5      0x2E8           /* = KCODE5_IDX * 8; build.sh traegt ihn ein */
 #define TASKG_IDX   (KCODE3_IDX + 11) /* ab hier je Task: TSS, LDT, Bildschirm, RWIN */
 #define TSS_IDX(i)  (TASKG_IDX + (i))
 #define LDT_IDX(i)  (TASKG_IDX + NTASK + (i))
@@ -530,9 +534,11 @@ void __far vio_pm(int wake);                /* vgagfx.c: Bild vor/nach dem Schla
 void __far apm_call(void *r, unsigned ax, unsigned bx, unsigned cx, int bios);  /* vesa.c */
 void __far apm_poll(void);                  /* apm.c: Ereignisse (aus tmr_poll) */
 unsigned __far apm_fapi(unsigned usel, unsigned fn, unsigned p, unsigned n);    /* FAPI_POWER */
-unsigned __far dev_ioctl(unsigned usel, unsigned p);
+unsigned __far dev_ioctl(unsigned usel, unsigned p);   /* FAPI_DEVIOCTL (apm.c) */
 void __far ent_feed(unsigned sel, unsigned off, unsigned n);  /* DH_ENTROPY (apm.c) */
-unsigned __far drv_pages(unsigned op, unsigned sel, unsigned off);  /* DH_PAGES (apm.c) */   /* FAPI_DEVIOCTL (apm.c) */
+unsigned __far drv_pages(unsigned op, unsigned sel, unsigned off);  /* DH_PAGES (apm.c) */
+unsigned __far irq_set(int d, unsigned irq, unsigned off);  /* DH_SETIRQ (apm.c) */
+unsigned __far irq_unset(int d, unsigned irq);  /* 0 = IRQ frei, 1 = nicht da, 2 = andere */
 /* SVGA-Zustand der DOS-Boxen (vesa.c, fuer vgagfx.c) */
 struct vbox { unsigned long bytes, phys; unsigned gmul; unsigned char split; };
 int __far vesa_boxinfo(unsigned m, struct vbox __far *o);

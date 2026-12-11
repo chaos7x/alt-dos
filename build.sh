@@ -196,7 +196,7 @@ if g['DGROUP'][0] != (cd[0] + cd[1] + 15) & ~15:
     sys.exit('FEHLER: DGROUP liegt nicht direkt hinter dem Code')
 # Fernaufrufe zwischen CGROUP und CGROUP2: der Kernel liegt immer bei
 # 10000h, also die Segmentwerte gleich als Selektoren eintragen
-# (KCODE 08h, KCODE2 228h, KCODE3 238h, KCODE4 260h, KCODE5 288h, KCODEI 268h, KIDATA 270h, siehe kern.h); alles andere ist ein Fehler
+# (KCODE 08h, KCODE2 288h, KCODE3 298h, KCODE4 2C0h, KCODE5 2E8h, KCODEI 2C8h, KIDATA 2D0h, siehe kern.h); alles andere ist ein Fehler
 img = hdr * 16
 for i in range(nrel):
     o, s = struct.unpack('<HH', d[relo + 4 * i:relo + 4 * i + 4])
@@ -205,17 +205,17 @@ for i in range(nrel):
     if v == 0:
         sel = 0x08
     elif v == c2[0] >> 4:
-        sel = 0x228
-    elif v == c3[0] >> 4:
-        sel = 0x238
-    elif v == c4[0] >> 4 and c4[1]:
-        sel = 0x260
-    elif v == c5[0] >> 4 and c5[1]:
         sel = 0x288
+    elif v == c3[0] >> 4:
+        sel = 0x298
+    elif v == c4[0] >> 4 and c4[1]:
+        sel = 0x2C0
+    elif v == c5[0] >> 4 and c5[1]:
+        sel = 0x2E8
     elif v == ci[0] >> 4 and ci[1]:
-        sel = 0x268
+        sel = 0x2C8
     elif v == cd[0] >> 4 and cd[1]:
-        sel = 0x270
+        sel = 0x2D0
     else:
         sys.exit('FEHLER: Segment-Relokation auf %04Xh (nur KCODE bis KCODE5 erlaubt)' % v)
     d[at:at + 2] = struct.pack('<H', sel)
@@ -626,12 +626,16 @@ fi
 # bekommt beides (copy_files + copy_extra), SETUP.EXE kopiert dasselbe.
 CPFILES=""
 for f in freedos/cp/CP*.FNT; do CPFILES="$CPFILES $f $(basename $f)"; done
+# CA-Liste fuer Diskette 1 ohne Namen und Fingerabdruecke (TLS liest nur
+# die BEGIN/END-Bloecke, tls.c ca_find; spart ~22 KB, 11.12.2026); Kopf
+# mit Quelle und Stand (## ...) bleibt
+awk '/^##/ || /^-----BEGIN/ {i=1} i {print} /^-----END/ || /^##/ {i=0}' certs/cacert.pem > $B/cacert.pem
 copy_files() {   # Ziel-Laufwerk fuer mcopy, z. B. "-i atdos-fd.img ::"
     copy_list "$FILES" ""
     mmd $TARGET "${TO}DOS" "${TO}DOS/SYSTEM" "${TO}DOS/SYSTEM/SFBANK"
     copy_list "$DOSFILES" "DOS/"
     copy_list "$SYSFILES" "DOS/SYSTEM/"
-    copy_list "certs/cacert.pem CACERT.PEM" "DOS/SYSTEM/"     # TLS (MPL-2.0)
+    copy_list "$B/cacert.pem CACERT.PEM" "DOS/SYSTEM/"        # TLS (MPL-2.0)
 }
 copy_extra() {
     mmd $TARGET "${TO}DOS/MDOS" "${TO}DEMO"

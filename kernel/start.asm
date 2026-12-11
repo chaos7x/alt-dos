@@ -15,13 +15,13 @@ cpu 386
 
 KCODE   equ 0x08
 KDATA   equ 0x10
-VWIN    equ 0x230                       ; = VWIN_IDX * 8 (kern.h)
-KCODE2  equ 0x228                       ; zweites Codesegment (kern.h)
-KCODE3  equ 0x238                       ; drittes Codesegment (v86.c, redir.c)
-KCODE4  equ 0x260                       ; viertes Codesegment (loop.c u. a.)
-KCODE5  equ 0x288                       ; fuenftes Codesegment (IPC, NE-Lader)
-KCODEI  equ 0x268                       ; Startcode (ITEXT, nach dem Start frei)
-KSTKPT  equ 0x278                       ; Eintrag des Stapelfensters (kern.h)
+VWIN    equ 0x290                       ; = VWIN_IDX * 8 (kern.h)
+KCODE2  equ 0x288                       ; zweites Codesegment (kern.h)
+KCODE3  equ 0x298                       ; drittes Codesegment (v86.c, redir.c)
+KCODE4  equ 0x2C0                       ; viertes Codesegment (loop.c u. a.)
+KCODE5  equ 0x2E8                       ; fuenftes Codesegment (IPC, NE-Lader)
+KCODEI  equ 0x2C8                       ; Startcode (ITEXT, nach dem Start frei)
+KSTKPT  equ 0x2D8                       ; Eintrag des Stapelfensters (kern.h)
 
 segment _TEXT  public class=CODE align=1 use16
 segment _TEXTEND public class=CODE align=1 use16
@@ -981,7 +981,11 @@ irq_common:                             ; PUSHAD liegt schon (irqN)
         mov     al, 0x20
         out     0x20, al                ; Slave-Geist: Master hat IRQ 2
         jmp     .out
-.call:  push    ax
+.call:  xor     di, di                  ; Platz 0, 1, 2 (geteilter IRQ)
+.nxt:   push    ax
+        push    bx
+        push    di
+        add     bx, di
         mov     cx, [_irq_hoff+bx]
         mov     [ic_ptr], cx
         mov     cx, [_irq_hcs+bx]
@@ -990,7 +994,18 @@ irq_common:                             ; PUSHAD liegt schon (irqN)
         call    far [es:ic_ptr]
         mov     bx, KDATA
         mov     ds, bx
+        mov     es, bx
+        pop     di
+        pop     bx
         pop     ax
+        add     di, 32
+        cmp     di, 96
+        jae     .eoi
+        push    bx
+        add     bx, di
+        cmp     word [_irq_hcs+bx], 0
+        pop     bx
+        jne     .nxt
 .eoi:   cmp     al, 8
         mov     al, 0x20
         jb      .m
@@ -1810,10 +1825,6 @@ _isr_table:
         dw irq8, irq9, irq10, irq11
         dw irq12, irq13, irq14, irq15
 
-global _irq_hoff, _irq_hcs, _irq_hds
-_irq_hoff: times 16 dw 0                ; Einsprung im Treibercode
-_irq_hcs:  times 16 dw 0                ; Codeselektor, 0 = frei
-_irq_hds:  times 16 dw 0                ; Datenselektor
 ic_ptr:    dw 0, 0
 
 tj_ptr: dw 0
@@ -1835,6 +1846,10 @@ global _boot_drive, _ticks, _uptime_s, _uptime_m, _up60, _irq0_n
 global _fapi_dx, _devhlp_dx
 _fapi_dx:    resw 1
 _devhlp_dx:  resw 1
+global _irq_hoff, _irq_hcs, _irq_hds
+_irq_hoff:   resw 48                    ; Einsprung im Treibercode (6.6: drei
+_irq_hcs:    resw 48                    ; Plaetze je IRQ zu 16 Worten Abstand,
+_irq_hds:    resw 48                    ; geteilte PCI-IRQs; 0 = frei, BSS)
 _boot_drive: resb 1
 subtick:     resb 1
 kpend:       resb 1                     ; irq0: noch zu zaehlende Kerneltakte

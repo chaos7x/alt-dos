@@ -5,8 +5,9 @@
  *
  * CONFIG.SYS:  DEVICE=VIONET.SYS [/NOIRQ]   (danach DEVICE=TCPIP.SYS)
  *
- * Legacy-Schnittstelle (drivers/virtio.h), Schlange 0 Empfang, 1 Senden.
- * Jeder Rahmen hat vorn den Kopf virtio_net_hdr (10 Byte, ohne
+ * Legacy oder (6.6) VirtIO 1.0 (drivers/virtio.h), Schlange 0 Empfang,
+ * 1 Senden. Jeder Rahmen hat vorn den Kopf virtio_net_hdr (10 Byte, bei
+ * 1.0 12 Byte mit num_buffers; ohne
  * Pruefsummen-/GSO-Hilfe: alles 0); Kopf und Daten als eigene Deskriptoren
  * (die Legacy-Schnittstelle verlangt es ohne VIRTIO_F_ANY_LAYOUT). 16
  * Empfangs- und 8 Sendepuffer zu 1.536 Byte in einem DH_DMABUF-Puffer.
@@ -22,7 +23,7 @@
 #define NRX         16
 #define NTX         8
 #define BSZ         1536u
-#define HDR         10u
+#define HDR         (VIO_MOD(io) ? 12u : 10u)   /* 1.0: mit num_buffers */
 #define O_RXB       0
 #define O_TXB       (NRX * BSZ)
 #define O_HDR       (O_TXB + NTX * BSZ) /* Koepfe: je Puffer 16 Byte     */
@@ -75,7 +76,7 @@ static void rx(void)
         k++;
     }
     if (k)
-        outw(io + VIO_QN, 0);
+        vq_kick(&rq);
 }
 
 static void tx_reap(void)
@@ -92,7 +93,7 @@ static void tx_reap(void)
 static void v_irq(unsigned n)
 {
     (void)n;
-    if (inp(io + VIO_ISR) & 1) {        /* Lesen quittiert                */
+    if (vio_isr(io) & 1) {        /* Lesen quittiert                */
         rx();
         tx_reap();
     }
@@ -118,7 +119,7 @@ static unsigned v_send(void __far *v)
     vq_desc(&tq, 2 * i, TXHP(i), HDR, VD_NEXT, 2 * i + 1);
     vq_desc(&tq, 2 * i + 1, bphys + O_TXB + (unsigned)(i * BSZ), len, 0, 0);
     vq_put(&tq, 2 * i);
-    outw(io + VIO_QN, 1);
+    vq_kick(&tq);
     sti();
     return NS_OK;
 }
@@ -128,7 +129,7 @@ static unsigned v_ctl(void __far *v)
     struct net_ctl __far *c = v;
     switch (c->cmd) {
     case NC_LINK:
-        c->result = (hf & F_STATUS ? inw(io + VIO_CFG + 6) & 1 : 1) | 2 | 100 << 8;
+        c->result = (hf & F_STATUS ? vio_c16(io, 6) & 1 : 1) | 2 | 100 << 8;
         return 0;
     case NC_MCAST:
     case NC_PROMISC:                    /* ohne Steuerschlange: alles da  */
@@ -158,22 +159,19 @@ static void init(void)
 
     r->units = 0;
     r->status = DRV_ERR_NODEV;
-    if ((ploc = pci_find(0x1AF4, 0x1000, 0)) == 0xFFFF) {
-        dputs(pci_find(0x1AF4, 0x1041, 0) != 0xFFFF ?
-              "  VIONET.SYS: nur VirtIO 1.0 ohne Legacy-Teil (q35/PCIe:\n"
-              "  disable-legacy=off setzen oder i440fx nehmen)\n" :
-              "  VIONET.SYS: keine VirtIO-Netzwerkkarte gefunden\n");
+    if ((ploc = vio_find(0x1000, 0x1041, 0)) == 0xFFFF) {
+        dputs("  VIONET.SYS: keine VirtIO-Netzwerkkarte gefunden\n");
         return;
     }
     if (!(io = vio_bar(ploc))) {
-        dputs("  VIONET.SYS: kein I/O-Bereich (BAR 0)\n");
+        dputs("  VIONET.SYS: Register nicht erreichbar (BAR ueber 4 GB?)\n");
         return;
     }
     irq = (unsigned)pci_rd(ploc, 0x3C) & 0xFF;
     hf = vio_begin(io, F_MAC | F_STATUS);
     if ((e = vq_setup(io, 0, &rq, 0)) != 0 || (e = vq_setup(io, 1, &tq, 0)) != 0 ||
         !(bsel = devhlp(DH_DMABUF, 0, BUFSZ, (unsigned)&bphys))) {
-        outp(io + VIO_ST, VS_FAILED);
+        vio_status(io, VS_FAILED);
         dputs(e == 1 ? "  VIONET.SYS: Warteschlange zu gro\xE1\n" :
                        "  VIONET.SYS: kein Speicher f\x81r die Puffer\n");
         return;
@@ -182,14 +180,18 @@ static void init(void)
     for (i = 0; i < BUFSZ; i++)
         b[i] = 0;
     for (i = 0; i < 6; i++)
-        reg.mac[i] = hf & F_MAC ? inp(io + VIO_CFG + i) : (unsigned char)(i ? 0x11 * i : 0x52);
+        reg.mac[i] = hf & F_MAC ? vio_c8(io, i) : (unsigned char)(i ? 0x11 * i : 0x52);
     for (i = 0; i < NRX; i++)
         rx_give(i);
 
-    k = irq && irq < 16 ? (has_opt(r->args, "/NOIRQ") ? 2 : set_irq(irq, v_irq) ? 1 : 0) : 3;
+    k = irq && irq < 16 ? (has_opt(r->args, "/NOIRQ") ? 2 : set_irq(irq | IRQ_SHARE, v_irq) ? 1 : 0) : 3;
     irq_on = k == 0;
-    outp(io + VIO_ST, VS_ACK | VS_DRIVER | VS_DOK);
-    outw(io + VIO_QN, 0);               /* Empfangspuffer stehen bereit   */
+    if (irq_on) {
+        vq_irq(&rq);
+        vq_irq(&tq);
+    }
+    vio_status(io, VS_ACK | VS_DRIVER | VS_DOK);
+    vq_kick(&rq);                       /* Empfangspuffer stehen bereit   */
 
     reg.version = 1;
     reg.size = sizeof(reg);
@@ -202,7 +204,7 @@ static void init(void)
     reg.io = io;
     ifc = (int)devhlp(DH_NETREG, 0, (unsigned)&reg, 0);
     if (ifc < 0 || ifc >= NNETIF) {
-        outp(io + VIO_ST, 0);
+        vio_status(io, 0);
         if (irq_on)
             unset_irq(irq);
         dputs("  VIONET.SYS: kein Platz f\x81r eine weitere Netzwerkkarte\n");
@@ -213,9 +215,8 @@ static void init(void)
     p = hex(p, ploc >> 8, 2);
     p = scat(p, ":");
     p = hex(p, (ploc >> 3) & 31, 2);
-    p = scat(p, ") an ");
-    p = hex(p, io, 4);
-    p = scat(p, "h, IRQ ");
+    p = vio_where(p, io);
+    p = scat(p, ", IRQ ");
     p = udec(p, irq);
     p = scat(p, k == 1 ? " belegt" : k == 2 ? " nicht benutzt" : k == 3 ? " ung\x81ltig" : "");
     p = scat(p, ", MAC ");
@@ -242,7 +243,7 @@ void strategy(void)
         init();
         break;
     case DRV_DEINIT:                    /* DEVLOAD /U: Geraet zuruecksetzen */
-        outp(io + VIO_ST, 0);
+        vio_status(io, 0);
         r->status = DRV_OK;
         break;
     default:

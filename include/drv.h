@@ -119,13 +119,16 @@ struct drv_req {
                                        (16 Byte, DS des Treibers) -> Tabelle
                                        hinter INT 41h/46h vom Start; AX = 0 ok,
                                        1 = BIOS kennt so viele Platten nicht */
-#define DH_SETIRQ       5           /* BX = IRQ (3-15, nicht 6), CX = Einsprung
+#define DH_SETIRQ       5           /* BX = IRQ (3-15, nicht 6; | IRQ_SHARE:
+                                       teilbar, bis 3 Treiber - jede Routine
+                                       prueft ihr Geraet), CX = Einsprung
                                        im Treibercode (fern, endet mit RETF;
                                        dcrt0: irq_entry) -> AX = 0 ok,
                                        1 = belegt/ungueltig. Der Kernel ruft ihn
                                        mit DS = Treiberdaten, AX = IRQ, bei
                                        gesperrten Interrupts, und schickt danach
                                        das EOI an den PIC. */
+#define IRQ_SHARE       0x100
 #define DH_UNSETIRQ     6           /* BX = IRQ: wieder maskieren, freigeben */
 #define DH_PROCBLOCK    7           /* BX = Ereignis (frei waehlbar, je Treiber
                                        eindeutig), CX = Frist in Takten (0 = keine).

@@ -918,9 +918,9 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   F_STATUS). Geprüft: zweite VirtIO-Platte (XCOPY \DOS, CHKDSK, fsck,
   Inhalte gleich), Start von VirtIO mit zwei VirtIO-Platten (fsck beider
   sauber), virtio-net mit dem WGET-Testlauf aus 6.2 (DHCP, IPv6, 1 MB
-  mehrfach byte-gleich, chunked, Fortsetzen, Weiterleitungen). Offen:
-  VirtIO 1.0 ohne Legacy (-scsi, -serial/Gastagent, -rng und -balloon
-  erledigt, siehe unten).
+  mehrfach byte-gleich, chunked, Fortsetzen, Weiterleitungen). VirtIO
+  1.0 ohne Legacy, -scsi, -serial/Gastagent, -rng und -balloon erledigt,
+  siehe unten.
 
 - VIOSCSI.SYS (11.12.2026, virtio-scsi, Gerät 1AF4:1004; in Proxmox die
   Vorgabe für neue VMs): `drivers/vioscsi.c` nach der Spezifikation 1.0,
@@ -1031,6 +1031,64 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   frei), unter Druck CHKDSK und XCOPY von 265 Dateien, zurück auf 64,
   Statistik beim Wirt (frei/gesamt/verfügbar/Cache stimmen mit MEM),
   `DEVLOAD /U` bei 32 MB gibt alles zurück; danach `fsck.fat -n`
+  sauber.
+
+- VirtIO 1.0 ohne Legacy (11.12.2026; in QEMU geprüft, 86Box hat kein
+  VirtIO): q35 mit PCIe-Ports oder `disable-legacy=on` gibt Geräte
+  1AF4:1041 (Netz), 1042 (Platte), 1043 (Konsole), 1044 (Zufall), 1045
+  (Ballon), 1048 (SCSI) ohne I/O-BAR. `drivers/virtio.h` sucht dann die
+  PCI-Capabilities (Kennung 09h, Spezifikation 1.0 Abschnitt 4.1.4):
+  gemeinsame Konfiguration, Anstoß (mit Multiplikator), ISR und
+  Gerätekonfiguration; alle vier müssen in einem Speicher-BAR unter 4 GB
+  liegen (SeaBIOS legt die 64-Bit-BARs dorthin), Spanne bis 64 KB.
+  `vio_modern` schaltet Speicher + Busmaster ein und blendet die Spanne
+  per `DH_PHYSMAP` ein; der Treiber bekommt statt eines Ports eine Nummer
+  1..8 (`VIO_MOD`). Alle Zugriffe gehen über `vio_status`, `vio_isr`,
+  `vio_c8`/`c16`/`c32`/`vio_w32` und `vq_kick`, die beide Wege kennen.
+  `vio_begin` handelt VIRTIO_F_VERSION_1 (Bit 32) und FEATURES_OK aus;
+  `vq_setup` setzt Größe (höchstens VQ_MAX), MSI-X aus (FFFFh, INTx),
+  die drei Ringadressen einzeln und `queue_enable`. Die Ringe bleiben im
+  Legacy-Aufbau (am Stück, 4 KB ausgerichtet). virtio-net hat bei 1.0
+  einen Kopf von 12 Byte (num_buffers). Meldung „(PCI 00:03, VirtIO
+  1.0)“ statt „an C040h“.
+
+  Dabei aufgefallen, gilt auch für Legacy (Proxmox legt alle VirtIO-
+  Geräte auf wenige IRQs, pegelgesteuert):
+  - **Geteilte IRQs** im Kernel: `irq_hoff/hcs/hds` haben drei Plätze je
+    IRQ (Index Platz * 16 + IRQ, im BSS), `irq_common` (start.asm) ruft
+    alle; jede Routine prüft ihr Gerät (VirtIO: ISR lesen quittiert).
+    `DH_SETIRQ` mit `IRQ_SHARE` (100h) in BX teilt, nur wenn alle
+    Beteiligten teilen wollen; die Tabelle pflegen `irq_set`/`irq_unset`
+    in apm.c (KTEXT2), das erste Segment schaltet nur die PIC-Maske.
+    Vorher blieb VIOSCSI neben VIOBLK auf IRQ 11 im Abfragebetrieb, sein
+    Gerät meldete trotzdem – Interruptsturm beim Start. VIOBLK, VIOSCSI
+    und VIONET melden sich teilbar an; VIOSER und VIOBAL (Ringe ohne
+    Interrupt) melden eine Routine an, die nur das ISR quittiert
+    (Konfigurationsänderung: neues Ballonziel, Port dazu). Andere PCI-
+    Treiber (RTL8139, E1000, AHCI ...) teilen noch nicht.
+  - `vq_setup` legt jede Schlange mit VRING_AVAIL_F_NO_INTERRUPT an,
+    `vq_irq` schaltet die Meldungen erst ein, wenn die Routine
+    eingetragen ist – sonst meldet das Gerät während der Probe auf einer
+    Leitung, die ein anderer Treiber schon freigegeben hat.
+  - `NKSEG` 28 -> 40: jede Warteschlange ist ein DH_DMABUF-Segment, jedes
+    1.0-Gerät ein DH_PHYSMAP; alle sechs Treiber brachen vorher beim
+    Start mit „Kein Speicher für die Dateitabelle (FILES=)“ ab. Die
+    festen Selektoren dahinter rücken um 60h (KCODE2 288h, VWIN 290h,
+    KCODE3 298h, KCODE4 2C0h, KCODEI 2C8h, KIDATA 2D0h, KSTKPT 2D8h,
+    KCODE5 2E8h; kern.h, start.asm, build.sh).
+  - MMIO-Fenster (paging.c `WIN_MMIO`) 16 -> 32 Seiten; ein 1.0-Gerät
+    braucht vier. Das VESA-Bild darf dafür 864 statt 880 Seiten haben.
+  - Diskette 1 war damit voll: `CACERT.PEM` wird beim Bauen ohne Namen
+    und Fingerabdrücke kopiert (TLS liest nur die BEGIN/END-Blöcke, −22 KB).
+
+  Geprüft in QEMU (i440fx, -m 64), alle sechs Geräte mit
+  `disable-legacy=on`: VIOBLK und VIOSCSI auf IRQ 11 mit VIORNG und
+  VIOBAL, VIONET und VIOSER auf IRQ 10; XCOPY \DOS (265 Dateien) auf
+  beide Platten, DHCP/IPv6 über VIONET, QEMUGA (sync, ping, Rechnername,
+  osinfo), Ballon 64 -> 40 -> 64 MB, Herunterfahren über den Agenten,
+  `fsck.fat -n` aller drei Platten sauber. Gegenprobe Legacy mit
+  denselben Geräten (gleiche IRQs): Meldungen mit Ports, XCOPY auf beide
+  Platten, PING, QEMUGA, Ballon 64 -> 48 -> 64, Herunterfahren, fsck
   sauber.
 
 - VirtIO für Proxmox/QEMU (Wunsch des Nutzers, „letzter Schmankerl“ von
