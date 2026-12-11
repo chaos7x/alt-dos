@@ -249,6 +249,10 @@ mod_state auf Wechselplatten), apps/task_cmd.c is_dir (Verzeichnis des
 Laufwerks aus dem Pfad zurückstellen – Fehler auch auf 5.x). UHCI.SYS
 nicht: 286-Boards haben kein USB (braucht 32-Bit-PCI-Zugriffe).
 
+(50) UEXFAT.EXE – CHKDSK für exFAT (main b1cd3c5): apps/task_uexfat.c
+neu, in build.sh in beiden App-Schleifen und in HDSYS4; reines
+Programm, mit -2 ohne __U4/__I4 geprüft.
+
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
 dorthin baut per CI das Release `vX.Y` mit `--latest=false` („neueste“
