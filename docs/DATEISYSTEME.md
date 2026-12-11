@@ -797,12 +797,64 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   nur als Vorlage – besonders fürs Schreiben: Run-Listen, Bitmap,
   Attributliste, Indexknoten teilen, Fixups/USA, $LogFile nachspielen)
   und ntfs-3g (GPLv2+). **exFAT** (2006, Spezifikation seit 2019 offen)
-  eher 7.0 mit USB. Kleinere: UDF, Rock Ridge, Minix.
+  liest seit 11.12.2026 `EXFAT.IFS` (Abschnitt unten), Schreiben eher
+  7.0 mit USB. Kleinere: UDF, Rock Ridge, Minix.
 
-- Idee: ext4 als `.IFS`, zuerst nur lesend (Vorbild: GRUB `ext2.c`, liest
-  ext2/3/4 inkl. Extents; GPLv3+). Voraussetzung: Adaptec, Partitionstabelle,
-  32-/64-Bit-Blocknummern im 16-Bit-Kernel. Schreiben (Journal, Prüfsummen)
-  erst viel später, wenn überhaupt.
+## ext2/3/4 und exFAT als Module, nur lesend (11.12.2026)
+
+Vorschlag nach „Codepage je Sitzung“, vom Nutzer bestätigt („Ok. Mach es
+so.“). Zwei Plattenmodule (`IFS_CLASS_DISK`) wie `HPFS.IFS`, eigener
+Code nach den offenen Beschreibungen (ext4-Doku im Linux-Kernel,
+Microsofts exFAT-Spezifikation von 2019), kein fremder Code:
+
+- `IFS=EXT2.IFS` (`ifs/ext2.c`) hängt ext2, ext3 und ext4 ein (Linux,
+  Typ 83h): Superblock bei Byte 1024, Gruppendeskriptoren 32 oder 64
+  Byte, Blöcke 1–4 KB, Inodes beliebiger Größe (Zweierpotenz). Dateien
+  über den Extent-Baum (beliebige Tiefe) oder 12 direkte + einfach/
+  zweifach/dreifach indirekte Blöcke; Löcher lesen sich als Nullen,
+  Inline-Daten und kurze Verweise (Ziel im Inode) gehen. Verzeichnisse
+  werden linear gelesen – das deckt auch htree-Verzeichnisse ab.
+  Eingehängt wird nur, was das Modul versteht (`INCOMPAT`-Maske:
+  Dateityp, Extents, 64 Bit, MMP, flex_bg, EA-Inodes, Prüfsummen-Saat,
+  große Verzeichnisse, Inline-Daten, Casefold); sonst bleibt die
+  Partition wie bisher unbekannt. Ein noch nachzuspielendes Journal
+  (nach Absturz unter Linux) spielt es nicht nach – man sieht den Stand
+  davor. Nur der Besitzer zählt für „schreibgeschützt“
+  (Schreibbit fehlt), Namen mit `.` vorn sind versteckt, ein
+  symbolischer Verweis erscheint als kleine Datei mit dem Ziel.
+- `IFS=EXFAT.IFS` (`ifs/exfat.c`) hängt exFAT ein (Typ 07h, Kennung
+  `EXFAT   ` im Bootsektor – NTFS und HPFS lehnt es ab): FAT mit 32-Bit-
+  Einträgen, Eintragsgruppen 85h/C0h/C1h, zusammenhängende Dateien ohne
+  FAT-Kette (NoFatChain), gültige Länge (dahinter Nullen), Bezeichnung
+  (83h), freier Platz aus der Belegungs-Bitmap (81h). Die Zeitstempel
+  sind schon im FAT-Format. In Unterverzeichnissen ergänzt das Modul `.`
+  und `..`, die exFAT nicht speichert.
+- Gemeinsam (`ifs/modutil.h`): Namen kommen als Unicode (UTF-8 bzw.
+  UTF-16) und werden in die Codepage der aufrufenden Sitzung gewandelt
+  (`DH_CPTAB` bei jeder Anforderung, also auch nach CHCP); was dort
+  fehlt, wird `_` und per `DH_UNINOTE` gemeldet (Kopien auf FAT/HPFS
+  behalten den Originalnamen). 8.3-Ersatznamen wie bei HPFS
+  (`LANGER~1.TXT` bzw. `XXX~HHHH`), beide Namen gehen in Pfaden;
+  verglichen wird in Unicode ohne Groß-/Kleinschreibung, bei Namen mit
+  `_` zusätzlich in der Codepage.
+- Schreiben lehnen beide ab („Datenträger ist schreibgeschützt“); ext3/4
+  mit Journal und Prüfsummen schreibend wäre ein eigenes Vorhaben. Für
+  zu große Dateien gilt die FAPI-Grenze 4 GB. Größe: `EXT2.IFS` 8,4 KB,
+  `EXFAT.IFS` 7,2 KB, beide auf Diskette 4 und in `\DOS\SYSTEM` der
+  Platte (`HDSYS4`), in CONFIG.SYS als REM-Beispiel.
+
+Geprüft in QEMU (reine Programmlogik über `DH_BLKREAD`, keine eigene
+Hardware): Testplatte mit ext2 (1-KB-Blöcke), ext4 (mkfs.ext4 1.47) und
+exFAT (mkfs.exfat, gefüllt über exfat-fuse), je mit langen Namen,
+Leerzeichen, griechischen und dänischen Namen, 3,3-MB-Datei, 300 Dateien
+in einem Verzeichnis, drei Ebenen tief, Loch von 2 MB, Verweis. DIR,
+VOL, freier Platz richtig; `XCOPY x:\ C:\T\ /S /E` von allen drei
+kopierte 308 bzw. 307 Dateien, Inhalte mit `cmp` gleich. Zersplittert:
+ext4-Datei mit 181 Extents (Baum Tiefe 1) und exFAT-Datei mit FAT-Kette
+(Platte vorher gefüllt, jede zweite Datei gelöscht) gleich; Verzeichnisse
+mit 2.085 (ext4) und 3.500 (exFAT) Einträgen vollständig. `CHCP 737`
+zeigt `Ελλάδα.txt` griechisch; `COMMAND /C TYPE E:\HALLO.TXT` in der
+DOS-Box; COPY/MD/DEL auf die Laufwerke melden „schreibgeschützt“.
 
 ## FDISK mit Wahl des Dateisystems (10.12.2026)
 

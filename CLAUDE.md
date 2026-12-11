@@ -181,7 +181,11 @@ Wiederaufnahme“ (`docs/TREIBER.md` „APM-Schlaf“).
   schreiben per `DH_BLKWRITE`. HPFS-Abbilder legt `tools/mkhpfs.py` an,
   `tools/hpfsck.py` prüft sie (nach jedem Schreibtest laufen lassen,
   dazu Linux `check=strict`; `HPFS.IFS`, `UHPFS.EXE` und
-  `HPFSBOOT.BIN` (Bootblock für SYS) in `HDSYS4`). Start von HPFS:
+  `HPFSBOOT.BIN` (Bootblock für SYS) in `HDSYS4`). Nur lesend:
+  `ext2.c` -> `EXT2.IFS` (ext2/3/4), `exfat.c` -> `EXFAT.IFS`, gemeinsame
+  Namens-/Codepage-Hilfen in `ifs/modutil.h` (Codepage per `DH_CPTAB` bei
+  jeder Anforderung, `DH_UNINOTE` für verlustbehaftete Namen), beide in
+  `HDSYS4`. Start von HPFS:
   Bootblock `boot/hpfsboot.asm` mit Micro-FSD bei 0000:B000, preload
   ruft ihn über die Tabelle bei B200h (`boot_hpfs`). Stand und Stufen `docs/HPFS-NTFS.md`.
 - `CONFIG.SYS` – `DEVICE=` lädt Treiber, `IFS=` Dateisystem-Module (beides
@@ -618,7 +622,8 @@ Was erledigt ist, steht mit Prüfung in den Dokumenten unter `docs/`
   DEC Tulip (TULIP.SYS), VIA Rhine (RHINE.SYS), SMC EPIC/100 (EPIC.SYS)
   und DP83815 (DP83815.SYS) erledigt – Liste damit abgearbeitet (`docs/NETZWERK.md` „Weitere Netzkarten“).
 - **Dateisysteme**: Codepage je Sitzung erledigt (11.12.2026,
-  `docs/DATEISYSTEME.md`), HPFS/NTFS/exFAT/ext4 als `.IFS`
+  `docs/DATEISYSTEME.md`), ext2/3/4 und exFAT nur lesend als
+  `EXT2.IFS`/`EXFAT.IFS` erledigt (11.12.2026), NTFS als `.IFS`
   – `docs/DATEISYSTEME.md`; HPFS als Startlaufwerk für 6.6 (IFS-Module
   schreibbar und FX 2, Bootblock als Micro-FSD, Rückport 5.x), NTFS als
   Startlaufwerk mit 7.0 – `docs/HPFS-NTFS.md` (Stufe 0–3 erledigt:

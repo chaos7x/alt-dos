@@ -425,6 +425,13 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   Startlaufwerk wird beim Neustart umgewandelt. **SETUP** fragt mit F4
   nach dem Dateisystem (FAT oder HPFS). Einzelheiten in
   `docs/HPFS-NTFS.md`
+- Linux- und exFAT-Partitionen lesen (6.6): `IFS=EXT2.IFS` hängt ext2,
+  ext3 und ext4 ein (Extents, 64 Bit, htree-Verzeichnisse, Löcher,
+  Verweise), `IFS=EXFAT.IFS` exFAT (FAT-Ketten und zusammenhängende
+  Dateien, Bezeichnung, freier Platz) – beide nur lesend, Namen in der
+  Codepage der Sitzung, 8.3-Ersatznamen für ältere Programme und die
+  DOS-Box, Kopien auf FAT/HPFS behalten den Unicode-Namen. Auf Diskette 4
+  und in `\DOS\SYSTEM`; Einzelheiten in `docs/DATEISYSTEME.md`
 - Unicode-Dateinamen verlustfrei (Stufe 1): Namen mit Zeichen außerhalb
   von CP437 (Japanisch, Kyrillisch, Griechisch …) sehen Programme mit `_`
   an diesen Stellen, Kopieren (COPY, XCOPY, FM), Verschieben und der
