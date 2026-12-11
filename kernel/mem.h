@@ -15,7 +15,8 @@ typedef unsigned long pg_t;
    nimmt zuerst Seiten darueber - nur fuer Speicher, auf den der Kernel
    ausschliesslich ueber scratch_map/scratch2_map/Cache-Fenster oder
    ueber Seitentabellen einer Box zugreift. */
-#define MEM_LOW_PG      0x7FC00UL   /* 2 GB - 4 MB (PDE 1023 = Fenster)    */
+#define MEM_LOW_PG      0x7EC00UL   /* 2 GB - 20 MB (PDE 1019-1022 grosses
+                                       VESA-Bild, 1023 = Fenster)          */
 #define MEMMAP_LIN      0x9000UL    /* Bitmap bis 256 MB (8 KB) hier       */
 #define MEMMAP_FIX      8192U
 #define MEMMAP_SEL      0x148       /* = KSEG_IDX(0) * 8, siehe kern.h     */

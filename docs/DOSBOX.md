@@ -724,7 +724,7 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   `rm_call`, `vbe_info` („VBE2“), `vbe_mode` (Attribute 99h: da, Farbe,
   Grafik, LFB; Modell 4/6; 8/15/16/24/32 Bit; Pitch aus LinBytesPerScan-
   Line), `vesa_bios(mode)` (3 = Text), FAPI 53h `vesa_fapi` (VESA_MODE,
-  VESA_SET, Bild höchstens 880 Seiten = 3,4 MB; seit AHCI 16 Seiten weniger). paging.c `pg_lfb`:
+  VESA_SET, Bild höchstens 880 Seiten = 3,4 MB; seit AHCI 16 Seiten weniger; seit 11.12.2026 bis 16 MB, `docs/TREIBER.md` „Großes Bild“). paging.c `pg_lfb`:
   Bildspeicher in die Fenster-Seitentabelle ab Platz 128 (PTE mit U, PDE
   1023 jetzt mit U – die Fensterplätze haben kein U, die Boxen kopieren
   die PDE ohne U). vgagfx.c: Sitzungsart `VESAGFX` (0x81), `ses[].vmode/

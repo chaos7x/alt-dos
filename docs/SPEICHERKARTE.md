@@ -50,7 +50,7 @@ Sound Blaster, Auslagerungsdatei) kommen ebenfalls unter 16 MB
 (`kseg_dma`).
 
 Grenze bei 2 GB: `mem_alloc` liefert nur Seiten unter `MEM_LOW_PG`
-(7FC00h = 2 GB − 4 MB), weil Segmente über den Kernel-Alias zeigen.
+(7EC00h = 2 GB − 20 MB, bis 11.12.2026 7FC00h = 2 GB − 4 MB), weil Segmente über den Kernel-Alias zeigen.
 `mem_alloc_hi` nimmt zuerst Seiten darüber – nur für Speicher, den der
 Kernel ausschließlich über Seitenfenster oder Seitentabellen einer Box
 anfasst: Box-Seiten (konventionell, HMA, UMB, XMS, DPMI, ROM-Kopien),
@@ -66,8 +66,9 @@ Tasks):
 | 00000000h – 003FFFFFh | im Kernel-Adressraum 1:1; in einer DOS-Box deren eigener Adressraum (s. u.) |
 | bis `mem_top_pg()` | 1:1-Abbildung allen RAMs (seit 6.6 nur noch unter 1 GB; darüber Programmbereich) (Seitentabellen aus `mem_alloc`, mindestens das erste MB) |
 | 40000000h – 7FFFFFFFh | Programmbereich (seit 6.6, `segpg.c`): je Segment eines Programms ein Platz zu 64 KB (16 Seiten), Seiten vorhanden, `PTE_LAZY` (genullt beim ersten Zugriff) oder `PTE_SWP` (in `SWAPPER.DAT`); Deskriptorbasis roh (ohne KALIAS). Boxen sehen die Einträge ohne U-Bit |
-| 80000000h – FFBFFFFFh | Kernel-Alias `KALIAS`: Verzeichniseinträge 512 + i zeigen auf dieselben Seitentabellen, also physisch 0 bis knapp 2 GB. Alle Speicherdeskriptoren der GDT (und die Basis in `put_desc`) rechnen mit KALIAS + physisch; physische Adressen für DMA bleiben physisch |
-| FFC00000h – FFFFFFFFh | Verzeichniseintrag 1023 = Fenster-Seitentabelle `win_pt`: vier Plätze zu 32 Seiten (SCRATCH, SCRATCH2, Cache-Fenster, Rest) für Speicher über `MEM_LOW_PG`, dahinter linearer VESA-Bildspeicher (bis 880 Seiten, PTE mit U), die letzten 16 Seiten Geräteregister (`pg_mmio`, z. B. AHCI, PCD/PWT) |
+| 80000000h – FEBFFFFFh | Kernel-Alias `KALIAS`: Verzeichniseinträge 512 + i zeigen auf dieselben Seitentabellen, also physisch 0 bis 2 GB − 20 MB. Alle Speicherdeskriptoren der GDT (und die Basis in `put_desc`) rechnen mit KALIAS + physisch; physische Adressen für DMA bleiben physisch |
+| FEC00000h – FFBFFFFFh | Verzeichniseinträge 1019–1022 (seit 11.12.2026): großes VESA-Bild über 864 Seiten, bis 16 MB (`LFB_PDE`, `pg_lfb_tab` legt die Tabellen erst beim ersten großen Modus an und trägt sie in alle Boxen ein, dort ohne U; PTE mit U) |
+| FFC00000h – FFFFFFFFh | Verzeichniseintrag 1023 = Fenster-Seitentabelle `win_pt`: vier Plätze zu 32 Seiten (SCRATCH, SCRATCH2, Cache-Fenster, Rest) für Speicher über `MEM_LOW_PG`, dahinter linearer VESA-Bildspeicher bis 864 Seiten (3,375 MB, PTE mit U; größere Bilder bei 1019–1022), die letzten 32 Seiten Geräteregister (`pg_mmio`, z. B. AHCI, VirtIO, PCD/PWT) |
 
 Weil der Kernel ab 2 GB läuft, gehört der lineare Bereich 0–4 MB (und für
 XMS/DPMI weiter bis 1 GB) frei der jeweils laufenden DOS-Box.
@@ -79,7 +80,8 @@ ihrer LDT (Code, Daten, `DosAllocSeg`) und dem FAPI-Gate.
 Eintrag 0 des Verzeichnisses ist die Seitentabelle der Box, die Einträge
 ab 512 übernimmt sie vom Kernel – **ohne U-Bit** (DOS/4G legt flache
 4-GB-Selektoren an, Ring 3 käme sonst an den Kernel). Eintrag 1023 (Fenster)
-ebenfalls ohne U.
+ebenfalls ohne U, ebenso 1019–1022 (großes VESA-Bild), auch wenn sie erst
+nach der Box entstehen.
 
 | linear in der Box | Inhalt |
 |---|---|

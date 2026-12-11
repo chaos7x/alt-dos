@@ -372,7 +372,7 @@ DS (KALIAS + KDATA_LIN); INVLPG prüft keine Segmentgrenze, ein flacher
 Selektor ist nicht nötig. Als Bytes 67 0F 01 3A im `#pragma aux` (Watcom
 `-3` kennt den Befehl nicht).
 
-- `pg_win` (Seitenfenster über 2 GB − 4 MB, PDE 1023): merkt je Platz,
+- `pg_win` (Seitenfenster über `MEM_LOW_PG`, seit 11.12.2026 2 GB − 20 MB, PDE 1023): merkt je Platz,
   wie viele Seiten das alte Fenster über seine Grenze erreichen konnte
   (`win_np`), und entwertet beim Umlegen nur diese (meist 1–2) statt den
   ganzen TLB zu leeren. Nach `pg_lfb`/`pg_mmio` (win_first = 0) weiter CR3.

@@ -622,8 +622,9 @@ Was erledigt ist, steht mit Prüfung in den Dokumenten unter `docs/`
   `DH_GFXFG` 37) erledigt (11.12.2026, `docs/TREIBER.md`, GUI-Seite
   `docs/GUI-NATIV.md` „2D-Einheit“); Mauszeiger in Hardware mit Haken
   beim Sitzungswechsel (`DH_GFXREG` 38 -> `DRV_GFX` 11) erledigt
-  (11.12.2026); offen Stufe 2 (eigene Modi über die PLLs, mehr als
-  3,4 MB Bild, Bildwiederholrate) – vom Nutzer beauftragt.
+  (11.12.2026); Bild bis 16 MB (PDE 1019–1022, `MEM_LOW_PG` 2 GB − 20 MB)
+  erledigt (11.12.2026); offen Stufe 2 Rest (eigene Modi über die PLLs,
+  Bildwiederholrate) – vom Nutzer beauftragt.
 - **Domäne**: Laufwerke und (seit 11.12.2026) Drucker (`Printers.xml`)
   aus Gruppenrichtlinien erledigt (GPUPDATE,
   09.12.2026, `docs/NETZWERK.md` „Gruppenrichtlinien“);

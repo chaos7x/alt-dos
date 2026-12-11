@@ -1171,8 +1171,25 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
     nachgestellt nur der Ablauf: Probe läuft, Textsitzung danach heil,
     GUI startet wie vorher, QEMU unberührt; die Wirkung zeigt erst die
     Karte des Nutzers.
-  - Noch nicht: eigene Modi über die PLLs, mehr als 3,4 MB Bild,
-    Bildwiederholrate (Stufe 2).
+  - Großes Bild (Stufe 2, 11.12.2026): der Kernel blendet jetzt bis
+    16 MB linearen Bildspeicher ein statt 3,375 MB. Bis 864 Seiten
+    bleibt es bei den Plätzen der Fenster-Seitentabelle (PDE 1023);
+    darüber legt `pg_lfb_tab` (kernel/paging.c) beim ersten großen
+    Modus bis zu vier eigene Seitentabellen in den Verzeichniseinträgen
+    1019–1022 an (linear FEC00000h, 4 KB je 4 MB Bild) und trägt sie in
+    den Kernel (mit U) und in alle laufenden Boxen (ohne U) ein; neue
+    Boxen übernehmen sie wie alle Einträge ab 512. Dafür endet der
+    Kernel-Alias 16 MB früher (`MEM_LOW_PG` 7EC00h = 2 GB − 20 MB;
+    Speicher darüber über Fenster wie bisher). `vesa_fapi` meldet Modi
+    bis 4096 Seiten und lehnt VESA_SET ab, wenn die Tabellen nicht
+    angelegt werden können. Gilt für jede Karte mit linearem Bild, nicht
+    nur Matrox. Geprüft: QEMU (Bochs-VGA, 16 MB) GUI 1600×1200×32 und
+    1920×1200×32, DOS-Box vor der GUI angelegt und Alt+Esc Box <-> GUI
+    in 1600×1200; 86Box P3B-F mit S3 Trio3D/2X (BIOS meldet 4 MB)
+    1152×864×32 (3,98 MB) und 1600×1200×16 (3,84 MB), Box <-> GUI.
+    Die Millennium II meldet in 86Box nur 2 MB (siehe oben), dort lässt
+    sich das große Bild nicht nachstellen.
+  - Noch nicht: eigene Modi über die PLLs, Bildwiederholrate (Stufe 2).
   - Geprüft in 86Box P3B-F (Mauszeiger, Fenster verschieben per Tastatur,
     Uhr öffnen/schließen): Millennium II 1024×768 mit 256 Farben und High
     Color, 800×600 True Color; Mystique 1024×768 High Color (86Box zeigt

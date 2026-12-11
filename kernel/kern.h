@@ -467,6 +467,7 @@ unsigned __far paging_tables(void);
 unsigned long __far paging_cr3(void);          /* Seitenverzeichnis des Kernels */
 unsigned long __far pg_win(unsigned sel, unsigned long base, unsigned limit);
 unsigned long __far pg_lfb(unsigned long phys, unsigned pages);   /* VESA */
+int __far pg_lfb_tab(unsigned pages);   /* Tabellen fuer grosse Bilder, 0 = nein */
 unsigned long __far pg_mmio(unsigned long phys, unsigned pages); /* Geraeteregister */
 void __far pg_mmio_free(unsigned long base, unsigned pages);
 #define VB_SPLIT 0x100                  /* gmul: Fenster A schreiben, B lesen */

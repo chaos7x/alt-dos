@@ -32,8 +32,9 @@
 
 static pg_t pd_pg;                      /* Seitenverzeichnis             */
 static unsigned n_pt;                   /* Seitentabellen                */
+static unsigned n_lfb;                  /* davon fuer grosse Bilder      */
 
-/* Fenster (Phase 5): ueber MEM_LOW_PG (2 GB - 4 MB) spiegelt der Alias
+/* Fenster (Phase 5): ueber MEM_LOW_PG (2 GB - 20 MB) spiegelt der Alias
    nichts mehr. Seitenverzeichnis-Eintrag 1023 (linear FFC00000h, in
    allen Adressraeumen gleich - die Boxen uebernehmen die Eintraege ab
    512) zeigt auf die Seitentabelle win_pt; je Fenster-Selektor ein
@@ -51,7 +52,7 @@ static unsigned n_pt;                   /* Seitentabellen                */
 static pg_t win_pt;
 /* MEM: Seiten der Seitentabellen des Kernels (Verzeichnis, Tabellen,
    Fenster) */
-unsigned __far pg_tables(void) { return pd_pg ? n_pt + 2 : 0; }
+unsigned __far pg_tables(void) { return pd_pg ? n_pt + n_lfb + 2 : 0; }
 static pg_t win_first[WIN_SLOTS];       /* abgebildete erste Seite (0 = keine) */
 static unsigned char win_np[WIN_SLOTS]; /* davon erreichbar (Grenze), fuer INVLPG */
 
@@ -95,18 +96,76 @@ static void put32(unsigned sel, unsigned i, unsigned long v)
 
 /* Linearen Bildspeicher (VESA) ab Platz WIN_SLOTS * WIN_PG der Fenster-
    Tabelle abbilden, mit U-Bit (das Programm schreibt ueber seinen Selektor
-   direkt hinein). Hoechstens WIN_LFB Seiten (3,375 MB). -> Basis fuer
+   direkt hinein). Bis WIN_LFB Seiten (3,375 MB) dort; groessere Bilder
+   (6.6, bis LFB_MAX = 16 MB) in eigenen Seitentabellen hinter
+   LFB_PDE (linear FEC00000h, direkt vor dem Fenster - der Kernel-Alias
+   endet deshalb bei 2 GB - 20 MB), die pg_lfb_tab bei Bedarf anlegt und
+   wie segpg.c in alle Boxen eintraegt (dort ohne U). -> Basis fuer
    Deskriptoren (put_desc addiert KALIAS), 0 = zu gross. Die letzten
-   WIN_MMIO Seiten der Tabelle gehoeren den Geraeteregistern (pg_mmio). */
+   WIN_MMIO Seiten der Fenster-Tabelle gehoeren den Geraeteregistern
+   (pg_mmio). */
 #define WIN_MMIO  32                    /* 6.6: 16 -> 32 (VirtIO 1.0: vier Seiten je Geraet) */
 #define WIN_LFB   (1024 - WIN_SLOTS * WIN_PG - WIN_MMIO)
 #define WIN_MMIO0 (1024 - WIN_MMIO)
+#define LFB_PDE   1019
+#define LFB_NPT   4
+#define LFB_LIN   0xFEC00000UL
+#define LFB_MAX   (LFB_NPT * 1024U)
+extern pg_t pd_box[NBOX];               /* v86.c                         */
+static pg_t lfb_pt[LFB_NPT];            /* angelegte Tabellen (0 = keine) */
+static unsigned lfb_n;                  /* davon zuletzt belegte Seiten  */
+
+/* Tabellen fuer ein Bild aus pages Seiten bereitstellen -> 0 = zu gross
+   oder kein Speicher (vesa.c fragt vor dem Umschalten) */
+int __far pg_lfb_tab(unsigned pages)
+{
+    unsigned i, b, n = (pages + 1023) >> 10;
+    pg_t p;
+    if (pages > LFB_MAX)
+        return 0;
+    if (pages <= WIN_LFB)
+        return 1;
+    for (i = 0; i < n; i++) {
+        if (lfb_pt[i])
+            continue;
+        if (!(p = mem_alloc(1)))
+            return 0;
+        scratch_map(PG_LIN(p), 4095);
+        zero_seg(SCRATCH, 2048);
+        lfb_pt[i] = p;
+        scratch_map(PG_LIN(pd_pg), 4095);
+        put32(SCRATCH, LFB_PDE + i, PG_LIN(p) | PTE_P | PTE_W | PTE_U);
+        for (b = 0; b < NBOX; b++)      /* Boxen: nur fuer den Kernel     */
+            if (pd_box[b]) {
+                scratch_map(PG_LIN(pd_box[b]), 4095);
+                put32(SCRATCH, LFB_PDE + i, PG_LIN(p) | PTE_P | PTE_W);
+            }
+        n_lfb++;
+    }
+    win_first[0] = 0;                   /* SCRATCH zeigte anderswohin    */
+    tlb_flush();
+    return 1;
+}
+
 unsigned long __far pg_lfb(unsigned long phys, unsigned pages)
 {
-    unsigned i;
+    unsigned i, k;
     pg_t first = phys >> 12;
-    if (pages > WIN_LFB)
-        return 0;
+    if (pages > WIN_LFB) {
+        if (!pg_lfb_tab(pages))
+            return 0;
+        k = pages > lfb_n ? pages : lfb_n;  /* alte Reste mit loeschen  */
+        for (i = 0; i < k; i++) {
+            if ((i & 1023) == 0)
+                set_desc(SCRATCH >> 3, PG_LIN(lfb_pt[i >> 10]), 4095, ACC_KDATA);
+            put32(SCRATCH, i & 1023,
+                  i < pages ? PG_LIN(first + i) | PTE_P | PTE_W | PTE_U : 0);
+        }
+        lfb_n = pages;
+        win_first[0] = 0;
+        tlb_flush();
+        return LFB_LIN - KALIAS;
+    }
     set_desc(SCRATCH >> 3, PG_LIN(win_pt), 4095, ACC_KDATA);
     for (i = 0; i < WIN_LFB; i++)
         put32(SCRATCH, WIN_SLOTS * WIN_PG + i,
@@ -255,7 +314,7 @@ unsigned __far paging_init(void)
 
     cpu_486 = (unsigned char)ac_test();
 
-    if (top > MEM_LOW_PG)               /* Alias nur bis 2 GB - 4 MB     */
+    if (top > MEM_LOW_PG)               /* Alias nur bis 2 GB - 20 MB    */
         top = MEM_LOW_PG;
     n = (unsigned)((top + 1023) >> 10);
     if (n == 0)

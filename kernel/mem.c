@@ -6,7 +6,7 @@
  * (knapp 4 GB). Belegung als Bitmap, 1 Bit je Seite, 1 = belegt: bis
  * 256 MB 8 KB fest bei linear 9000h, darueber (bis 128 KB, zwei
  * Selektoren) am Anfang des Speichers ab 1 MB. Ueber MEM_LOW_PG (2 GB -
- * 4 MB) nur mem_alloc_hi, siehe mem.h.
+ * 20 MB) nur mem_alloc_hi, siehe mem.h.
  *
  * Was frei ist, sagt die Speicherkarte des BIOS (INT 15h E820h, von
  * start.asm im Real Mode abgefragt): nur Bereiche vom Typ 1 (RAM), mit
