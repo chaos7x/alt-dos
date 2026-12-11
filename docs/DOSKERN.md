@@ -1368,6 +1368,23 @@ mit dem alten Kernel in 86Box: KRNL386 endet wie im November. KRNL286
 bleibt eine Prüfung des Wirts: `WIN` nimmt im Standardmodus weiter
 KRNL286.
 
+**Speichergrenze (11.12.2026).** Mit 2 MB RAM brach die Box bei `WIN`
+mit „#UD bei 0000:0001“ ab. Ursache (gdb-Datenhaltepunkt auf den
+Vektor INT 08h der Box, Spur der DPMI-Aufrufe über Port E9h): der Wirt
+meldete per 0500h nur rund 20 KB frei, KRNL286 holte sie mit 0501h,
+legte danach Selektoren per 0000h an, setzte ihre Basis nie (Basis 0,
+Grenze 0) und schrieb seine Verwaltung darüber in die Interrupttabelle
+der Box (INT 08h = 0002:5FE0) – ein 386 hätte wegen der Grenze 0 mit
+#GP abgebrochen, QEMU prüft sie nicht. DOSX lehnt bei zu wenig
+Erweiterungsspeicher vorher ab; das übernimmt jetzt WINLDR: gleich nach
+dem Moduswechsel fragt es DPMI 0500h, liegt der größte freie Block
+unter 256 KB (`MINFREE`), gibt es „Nicht genügend Arbeitsspeicher für
+Windows“ aus (INT 21h 09h über DPMI 0300h) und endet mit 4CFFh. Gemessen
+mit KRNL286: QEMU 2 MB Meldung, 3 und 4 MB Programm-Manager; 86Box
+386DX/40 mit GD5434 (n386m mit 2 bzw. 4 MB, CMOS angepasst) ebenso:
+2 MB Meldung, 4 MB Programm-Manager. Windows 3.1 braucht hier also
+mindestens 3 MB.
+
 **Datei-Manager (vom Nutzer gemeldet, 24.11.2026).** Die Bezeichnung
 eines Laufwerks erschien als „[????1“, ein Lesefehler auf D: kam als
 Textabfrage des Box-Kerns (A/I/W/F) und Windows stand danach. WINFILE

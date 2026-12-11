@@ -17,6 +17,8 @@
         org     100h
 
 BUFSZ   equ     4096                    ; Umkopierpuffer (unter 1 MB)
+MINFREE equ     256 * 1024              ; DPMI-Speicher, den Windows mindestens
+                                        ; braucht (groesster freier Block)
 
 start:  jmp     init
 
@@ -118,6 +120,25 @@ rm_entry:
         jc      .bad
         mov     ds, ax
         mov     [dsel], ax
+        push    ds                      ; genug Speicher? DOSX lehnt bei
+        pop     es                      ; zu wenig XMS ab; KRNL selbst
+        mov     di, buf                 ; prueft 0501h nicht und schrieb
+        mov     ax, 0500h               ; ueber leere Selektoren (Basis 0)
+        int     31h                     ; in die IVT der Box (#UD bei 2 MB)
+        jc      .nomem
+        cmp     dword [buf], MINFREE
+        jae     .memok
+.nomem: mov     word [R_eax], 0900h     ; Meldung im Real Mode, dann Ende
+        mov     word [R_edx], m_nomem
+        mov     ax, [rmseg]
+        mov     [R_ds], ax
+        xor     ax, ax
+        mov     [R_fl], ax
+        mov     [R_sp], ax              ; Stapel stellt der Wirt
+        mov     [R_ss], ax
+        call    callrm
+        jmp     .bad
+.memok:
         xor     ax, ax                  ; Arbeitsselektor fuer 3Fh/40h
         mov     cx, 1
         int     31h
@@ -1766,6 +1787,8 @@ m_ref:  db      'WINLDR: Ein Treiber oder residentes Programm verhindert den', 1
 m_err:  db      'WINLDR: Fehler '
 m_code: db      '00h beim Start von $'
 m_crlf: db      13, 10, '$'
+m_nomem: db     'WINLDR: Nicht gen', 81h, 'gend Arbeitsspeicher f', 81h, 'r Windows', 13, 10
+        db      '(mindestens 256 KB DPMI-Speicher frei).', 13, 10, '$'
 prog:   times   128 db 0
 tail:   times   130 db 0
         times   256 db 0

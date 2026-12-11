@@ -1507,6 +1507,7 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   (1.95, 2.01a), DJGPP (Boom 2.02 mit Allegro) und andere Extender laufen
   darauf; dazu die Erweiterung „MS-DOS“ (LDT-Alias) für den Windows-Kern:
   Windows 3.x im Standardmodus startet über `WINLDR.COM` statt DOSX.EXE
+  (ab 3 MB RAM; darunter meldet WINLDR wie DOSX zu wenig Speicher)
   (der Box-Kern ersetzt den Aufruf von DOSX.EXE selbst; das SETUP von
   der CD läuft bis nach dem Kopieren durch, Programme lassen sich unter
   Windows starten und beenden, die Maus geht über MOUSE.DRV – siehe
