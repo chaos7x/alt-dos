@@ -277,6 +277,13 @@ Auf `main` zieht das Segment in den auslagerbaren Programmbereich
 der Segment-Auslagerung (`docs/SWAP-5X.md`), große NE-Programme bei
 wenig Speicher zu laden. Die Box-Änderungen desselben Tages (DPMI-Zusage
 mit Auslagerungsdatei, LDT freiräumen) gehören zu 6.x.
+(55) GUI: Liste geänderter Rechtecke und Text nur im Textbereich
+(main f817e1f, `gdi_dirty`/`dr_blit`/`dirty_in` in gui/gdi.c) – spart
+auch ohne Treiber Busverkehr, auf dem 286 lohnend. Die 2D-Einheit
+(`acc_*`, MGA.SYS, `DH_GFXFG`, main 335aefc) braucht VESA mit linearem
+Bild und PCI-Matrox – auf `5.x` nur, wenn VESA nachkommt (Treiber
+dann mit `-2`, 32-Bit-MMIO-Zugriffe als zwei 16-Bit-Hälften geht bei
+den MGA-Registern nicht – erst prüfen).
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
