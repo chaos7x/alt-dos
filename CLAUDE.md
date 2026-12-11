@@ -230,6 +230,11 @@ hpfsboot.asm lesen hinter Zylinder 1023 per INT 13h/42h (DAP auf dem
 Stapel, Byte uselba im MBR), sonst CHS wie bisher; hdboot.asm zaehlt
 DX:AX in read weiter (Platz). Alles schon 286-Code, direkt uebernehmbar;
 auf dem SCAT bleibt der CHS-Weg.
+(47) Codepage je Sitzung (main 670c3e0): cp_ses[NSES]/cp_defi/cp_hwi/
+cp_ktab in kernel.c, cp_hw() und cp_set(s, cp), FAPI_CODEPAGE je
+Sitzung, EXECPGM erbt; vio.c vio_focus stellt um, vio_front; fat.c
+cp_tab() statt cp_utab, uni2cp_t, cp_from_uni mit cp_ktab; BOX_READ
+mit der Codepage der Box-Sitzung (nur, wenn 5.x CODEPAGE= hat).
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
