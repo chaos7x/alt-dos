@@ -601,11 +601,11 @@ Was erledigt ist, steht mit Prüfung in den Dokumenten unter `docs/`
 - **Speicher**: nichts offen – Cache bei 3 MB mit vier Boxen ist
   entschieden (unter der Untergrenze, keine Änderung, `docs/BIGLOCK.md`),
   5.x Segment-Auslagerung ist auf `5.x` gebaut (`docs/SWAP-5X.md`).
-- **Treiber**: VIOSCSI.SYS, VIOSER.SYS mit Gastagent QEMUGA.EXE und
-  VIORNG.SYS erledigt (11.12.2026, `docs/TREIBER.md`; Programme
-  erreichen Treiber über DosDevIOCtl 71h / `DRV_IOCTL`, Zufall in den
-  Pool über `DH_ENTROPY` 35); VirtIO-Rest (balloon, 1.0 ohne Legacy)
-  offen.
+- **Treiber**: VIOSCSI.SYS, VIOSER.SYS mit Gastagent QEMUGA.EXE,
+  VIORNG.SYS und VIOBAL.SYS erledigt (11.12.2026, `docs/TREIBER.md`;
+  Programme erreichen Treiber über DosDevIOCtl 71h / `DRV_IOCTL`,
+  Zufall in den Pool über `DH_ENTROPY` 35, Seiten über `DH_PAGES` 36;
+  QEMUGA fragt VIOBAL jede Sekunde); offen VirtIO 1.0 ohne Legacy.
   Warten auf Hardware/86Box (am 11.12.2026 gegen master fc65dec
   geprüft: AHA-154x weiter ohne Trennen, kein e1000): NCR synchron/
   Wide, AHA154X mit mehreren CCBs, E1000 außerhalb von QEMU.

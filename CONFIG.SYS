@@ -55,6 +55,9 @@ REM BASEDEV=VIOSCSI.SYS
 REM virtio-serial fuer den Gastagenten (Proxmox: Optionen, QEMU Guest
 REM Agent einschalten), dazu oben RUN=QEMUGA.EXE
 REM DEVICE=VIOSER.SYS
+REM virtio-balloon: Proxmox holt Speicher zurueck und sieht den Verbrauch,
+REM braucht RUN=QEMUGA.EXE (fragt den Treiber jede Sekunde)
+REM DEVICE=VIOBAL.SYS
 REM virtio-rng: Zufall des Wirts fuer TLS/SSH (Proxmox: VirtIO RNG)
 REM DEVICE=VIORNG.SYS
 REM USB-Sticks an UHCI (Intel PIIX3/PIIX4, VIA), FAT oder exFAT. /NOIRQ =

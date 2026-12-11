@@ -103,6 +103,13 @@ struct drv_req {
 #define DH_ENTROPY      35          /* 6.6: BX = Bytes (DS des Treibers), CX =
                                        Anzahl: in den Entropie-Pool mischen
                                        (FAPI_RANDOM; VIORNG.SYS) -> AX = 0 */
+#define DH_PAGES        36          /* 6.6: BX = 0: eine Seite holen (DX =
+                                       unsigned long im DS <- Seitennummer,
+                                       0 = keine; Cache gibt ab), 1: Seite
+                                       *DX zurueckgeben, 2: DX = 3 x
+                                       unsigned long <- RAM, frei,
+                                       verfuegbar (KB) -> AX = 0 ok
+                                       (VIOBAL.SYS) */
 #define DH_PUTS         0           /* BX = Text (DS des Treibers) ins Startprotokoll */
 #define DH_TICKS        1           /* -> AX = Systemtakt (100 Hz), untere 16 Bit */
 #define DH_DELAY        2           /* BX = Takte warten                */

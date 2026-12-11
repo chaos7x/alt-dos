@@ -919,7 +919,7 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   Inhalte gleich), Start von VirtIO mit zwei VirtIO-Platten (fsck beider
   sauber), virtio-net mit dem WGET-Testlauf aus 6.2 (DHCP, IPv6, 1 MB
   mehrfach byte-gleich, chunked, Fortsetzen, Weiterleitungen). Offen:
-  -balloon, VirtIO 1.0 ohne Legacy (-scsi, -serial/Gastagent und -rng
+  VirtIO 1.0 ohne Legacy (-scsi, -serial/Gastagent, -rng und -balloon
   erledigt, siehe unten).
 
 - VIOSCSI.SYS (11.12.2026, virtio-scsi, Gerät 1AF4:1004; in Proxmox die
@@ -1000,6 +1000,38 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   den Entropie-Pool“; der Ereigniszähler `ent_i` (im Monitor mit `xp`
   gelesen) springt bei `DEVLOAD VIORNG.SYS` um 64 mehr als bei einer
   gleich langen Gegenprobe; `DEVLOAD /U` und erneutes Laden gehen.
+
+- VIOBAL.SYS (11.12.2026, virtio-balloon, Gerät 1AF4:1002; in Proxmox
+  unter Speicher „Ballooning Device“, Vorgabe an): Spezifikation 1.0,
+  Abschnitt 5.5. Schlange 0 aufblasen, 1 ablassen (je Meldung bis 256
+  Seitennummern = 1 MB), 2 Statistik (F_STATS_VQ; frei, gesamt,
+  verfügbar, Cache als u16 Kennung + u64 Byte), alle ohne Interrupt.
+  Der Wirt setzt num_pages in der Gerätekonfiguration, der Treiber holt
+  Seiten über den neuen DevHlp `DH_PAGES` (36, `drv_pages` in
+  kernel/apm.c: `mem_alloc(1)`, also ab 1 MB und bei Mangel gibt der
+  Platten-Cache ab; nie konventioneller Speicher) und meldet erst, dann
+  trägt er „actual“ ein; beim Ablassen meldet er zuerst und gibt die
+  Seiten danach zurück. Reserve: verfügbar (frei + Cache) bleibt über
+  max(2 MB, RAM/16) + 1 MB, sonst bleibt „actual“ unter der Vorgabe,
+  bis der Wirt eine neue setzt. Liste der Seiten in einem Kernelsegment
+  (64 KB, höchstens 64 MB Balloon). Treiber haben keinen Takt: QEMUGA
+  ruft jede Sekunde DosDevIOCtl `VBAL_POLL` (bis 8 MB je Aufruf),
+  läuft dafür auch ohne Gastagent-Port. `DEVLOAD /U` lässt alles ab.
+  MEM zählt die abgegebenen Seiten unter „System“.
+  Fehler beim Test: (1) `apm.c` (KTEXT2) rief `mem_avail_kb` nah im
+  ersten Segment – Panik am `retf` von `pg_lfb`; Thunk
+  `kf_mem_avail_kb`. (2) Mit `mem_alloc_top` bzw. nur Seiten über
+  16 MB blieb der Balloon bei 24 MB stehen: der Cache gibt beim
+  Zurückfordern zuerst seine zuletzt geholten, tiefsten Seiten ab
+  (auch konventionelle); `drv_pages` fordert jetzt weiter, bis eine
+  Seite über 1 MB frei wird.
+  In QEMU geprüft (`-m 64 -device virtio-balloon-pci`, Monitor
+  `balloon`, `info balloon`, `qom-get … guest-stats`): 64 -> 40 -> 60
+  -> 1 MB (bleibt bei 7 MB stehen, 4,3 MB verfügbar, konventionell
+  frei), unter Druck CHKDSK und XCOPY von 265 Dateien, zurück auf 64,
+  Statistik beim Wirt (frei/gesamt/verfügbar/Cache stimmen mit MEM),
+  `DEVLOAD /U` bei 32 MB gibt alles zurück; danach `fsck.fat -n`
+  sauber.
 
 - VirtIO für Proxmox/QEMU (Wunsch des Nutzers, „letzter Schmankerl“ von
   6.x, nach dem Netzwerk): legacy/transitional-Geräte (1AF4h:1000h–103Fh,

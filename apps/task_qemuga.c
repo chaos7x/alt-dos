@@ -3,6 +3,7 @@
  * QEMUGA.EXE - Gastagent fuer QEMU/Proxmox (AT-DOS 6.6)
  *
  * CONFIG.SYS:  DEVICE=VIOSER.SYS
+ *              DEVICE=VIOBAL.SYS   (Balloon, wahlweise)
  *              RUN=QEMUGA.EXE
  *
  * Spricht das Protokoll des qemu-guest-agent (JSON-Befehle des Wirts auf
@@ -18,8 +19,11 @@
  * guest-fsfreeze-status ("thawed"), guest-fsfreeze-freeze/-thaw (nichts
  * eingefroren: 0). Unbekanntes -> CommandNotFound.
  *
- * Der Agent fragt den Treiber alle 50 ms (der Treiber wartet nie);
- * ohne VIOSER.SYS oder Port endet er gleich mit einer Meldung.
+ * Der Agent fragt den Treiber alle 50 ms (der Treiber wartet nie).
+ * Ist VIOBAL.SYS geladen, ruft er dort jede Sekunde VBAL_POLL (Treiber
+ * haben keinen eigenen Takt): Vorgabe des Balloons nachziehen,
+ * Speicherzahlen fuer den Wirt. Ohne Port und ohne Balloon endet er
+ * gleich mit einer Meldung.
  */
 #include "fapi.h"
 #include "util.h"
@@ -30,7 +34,7 @@
 #define AGENT_PORT  "org.qemu.guest_agent.0"
 #define MAXMSG      1024
 
-static struct fapi_devioctl io;
+static struct fapi_devioctl io, bal;
 static unsigned port;
 static char inb[MAXMSG + 1], out[1600], rb[256], cmd[48], arg[48];
 static unsigned inl, depth, instr, esc;
@@ -299,23 +303,43 @@ static void feed(char c)
     }
 }
 
+/* VIOBAL.SYS anstossen -> 0 = da */
+static int balloon(void)
+{
+    scopy(bal.name, "VIOBAL.SYS", sizeof(bal.name));
+    bal.fn = VBAL_POLL;
+    bal.len = 0;
+    bal.buf = 0;
+    return FAPI_FAILED(DosDevIOCtl(&bal)) ? -1 : 0;
+}
+
 void main(void)
 {
-    unsigned i, n;
+    unsigned i, n, tick = 0, agent = 1, hasbal;
 
+    hasbal = balloon() == 0;
     port = 0;
-    if (ioc(VSER_FIND, (void *)AGENT_PORT, sizeof(AGENT_PORT) - 1)) {
-        puts("QEMUGA: kein Port " AGENT_PORT " (VIOSER.SYS geladen? In Proxmox\r\n"
-             "unter Optionen den QEMU Guest Agent einschalten).\r\n");
-        DosExit(1);
+    if (ioc(VSER_FIND, (void *)AGENT_PORT, sizeof(AGENT_PORT) - 1) ||
+        (port = io.len, ioc(VSER_OPEN, 0, 0))) {
+        if (!hasbal) {
+            puts("QEMUGA: kein Port " AGENT_PORT " (VIOSER.SYS geladen? In Proxmox\r\n"
+                 "unter Optionen den QEMU Guest Agent einschalten).\r\n");
+            DosExit(1);
+        }
+        agent = 0;
     }
-    port = io.len;
-    if (ioc(VSER_OPEN, 0, 0)) {
-        puts("QEMUGA: Port l\x84\xE1t sich nicht \x94" "ffnen.\r\n");
-        DosExit(1);
-    }
-    puts("QEMUGA: Gastagent l\x84uft.\r\n");
+    puts(agent ? "QEMUGA: Gastagent l\x84uft.\r\n" : "");
+    puts(hasbal ? "QEMUGA: Balloon wird bedient.\r\n" : "");
     for (;;) {
+        if (!agent) {                   /* nur Balloon                   */
+            DosSleep(1000);
+            balloon();
+            continue;
+        }
+        if (hasbal && ++tick >= 20) {   /* etwa jede Sekunde             */
+            tick = 0;
+            balloon();
+        }
         if (ioc(VSER_READ, rb, sizeof(rb)) || !io.len) {
             DosSleep(50);
             continue;

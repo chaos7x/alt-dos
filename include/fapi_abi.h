@@ -736,6 +736,9 @@ struct fapi_devioctl {
 #define VSER_WRITE          3       /* len Byte schreiben -> len          */
 #define VSER_STATE          4       /* -> len Bit 0: Gegenstelle verbunden */
 #define VSER_CLOSE          5
+#define VBAL_POLL           0       /* VIOBAL.SYS: Vorgabe des Wirts nachziehen,
+                                       Statistik -> len = abgegebene MB
+                                       (QEMUGA jede Sekunde) */
 struct fapi_viowin {
     unsigned char  rows, cols;      /* Zeilen des Puffers, 80             */
     unsigned char  row, col;        /* Cursor                             */

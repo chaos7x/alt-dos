@@ -1,4 +1,4 @@
-# alt-dos – AT-DOS 6.5.1 freigegeben (Zweig `6.5.1`, Release `v6.5.1` = 6.5 mit Korrektur der ISA-PnP-Erkennung; 6.5 auf `6.5`, Release `v6.5`, mit der Oberfläche GUI und eigenen Programmen; Weiterarbeit auf `main` für 6.6; ebenso freigegeben: 6.4 auf `6.4` ohne Oberfläche, 6.3 auf `6.3`, 6.2 auf `6.2`, 6.1 auf `6.1`, 6.0 auf `6.0`, 286-Linie 5.4 auf `5.4`, 5.5 im Test auf `5.5`): Netzwerk mit TCP/IP und IPv6, Firewall, WGET, FTP, TELNET, SNTP, Karten NE2000/RTL8139/PCnet (PCI und ISA)/e1000/Intel PRO/100/DEC Tulip/VIA Rhine/SMC EPIC/DP83815/WD8003/3C503/3C509, Sperren je Laufwerk auch für CD-Dateisysteme, acht Loop-Laufwerke, USB-Sticks (UHCI) mit FAT oder exFAT (lesen und schreiben), VirtIO-SCSI und Gastagent für Proxmox
+# alt-dos – AT-DOS 6.5.1 freigegeben (Zweig `6.5.1`, Release `v6.5.1` = 6.5 mit Korrektur der ISA-PnP-Erkennung; 6.5 auf `6.5`, Release `v6.5`, mit der Oberfläche GUI und eigenen Programmen; Weiterarbeit auf `main` für 6.6; ebenso freigegeben: 6.4 auf `6.4` ohne Oberfläche, 6.3 auf `6.3`, 6.2 auf `6.2`, 6.1 auf `6.1`, 6.0 auf `6.0`, 286-Linie 5.4 auf `5.4`, 5.5 im Test auf `5.5`): Netzwerk mit TCP/IP und IPv6, Firewall, WGET, FTP, TELNET, SNTP, Karten NE2000/RTL8139/PCnet (PCI und ISA)/e1000/Intel PRO/100/DEC Tulip/VIA Rhine/SMC EPIC/DP83815/WD8003/3C503/3C509, Sperren je Laufwerk auch für CD-Dateisysteme, acht Loop-Laufwerke, USB-Sticks (UHCI) mit FAT oder exFAT (lesen und schreiben), VirtIO-SCSI, Gastagent und Balloon für Proxmox
 
 **AT-DOS** ist ein Hobby-Betriebssystem aus einer alternativen Zeitlinie.
 1986 zeigte Microsoft mit dem „Multitasking-DOS 4.0“ einen eigenen Weg zu
@@ -500,7 +500,11 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   `-network-get-interfaces`, `-fsfreeze-*` (Sicherung meldet „nichts
   eingefroren“) – Programme sprechen den Treiber über DosDevIOCtl an.
   `VIORNG.SYS` (6.6) für virtio-rng: 64 Byte Zufall des Wirts beim Start
-  und nach dem Aufwachen in den Entropie-Pool (DosRandom, TLS/SSH). Reine
+  und nach dem Aufwachen in den Entropie-Pool (DosRandom, TLS/SSH).
+  `VIOBAL.SYS` (6.6) für virtio-balloon: gibt dem Wirt Speicher ab und
+  holt ihn zurück (der Platten-Cache gibt dafür ab, eine Reserve von
+  max(2 MB, RAM/16) bleibt), meldet frei/gesamt/verfügbar/Cache für die
+  Anzeige in Proxmox; QEMUGA fragt ihn jede Sekunde. Reine
   VirtIO-1.0-Geräte ohne Legacy-Teil (q35 mit PCIe-Ports) melden sich
   beim Start mit einem Hinweis; alle entladbar mit `DEVLOAD /U`
 - Netzwerk (6.2, erste Stufe; Entwurf `docs/NETZWERK.md`):
@@ -1910,7 +1914,7 @@ schläft im Treiber bis zum Ereignis oder zur Frist, andere Tasks laufen
 weiter; die Interruptroutine weckt ihn), `DH_DMABUF` (Puffer für ISA-DMA),
 `DH_KSEG` (gewöhnliches Kernelsegment bis 64 KB, z. B. für Tabellen),
 `DH_PHYSMAP` (Geräteregister im Speicher – PCI-MMIO, auch über 2 GB – als
-Selektor einblenden, ungecacht; z. B. AHCI), `DH_KLOG` (Text nur ins DMESG, auch aus der Interruptroutine), `DH_ENTROPY` (6.6: Bytes in den Pool von DosRandom mischen, VIORNG.SYS).
+Selektor einblenden, ungecacht; z. B. AHCI), `DH_KLOG` (Text nur ins DMESG, auch aus der Interruptroutine), `DH_ENTROPY` (6.6: Bytes in den Pool von DosRandom mischen, VIORNG.SYS), `DH_PAGES` (6.6: einzelne Seiten holen/zurückgeben, Speicherstand; VIOBAL.SYS).
 
 Netzwerk (6.2, `include/net.h`): eine Karte meldet sich mit `DH_NETREG`
 (MAC, MTU, Merkmale, ferne Einsprünge für Senden und Steuerung), der

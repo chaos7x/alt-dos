@@ -374,3 +374,41 @@ void __far ent_feed(unsigned sel, unsigned off, unsigned n)
         ent_pool[k] = (v ^ p[i]) + 0x9E3779B9UL;
     }
 }
+
+unsigned long __far kf_mem_avail_kb(void);     /* k2thunk.c */
+
+/* DH_PAGES (6.6): einzelne Seiten fuer den Balloon (VIOBAL.SYS) wie
+   jede Anforderung (mem_alloc: ab 1 MB, fehlt eine, gibt der Platten-
+   Cache ab). Nie aus dem konventionellen Speicher - der bleibt fuer den
+   Notfall frei; die Reserve haelt der Treiber selbst ein. */
+unsigned __far drv_pages(unsigned op, unsigned sel, unsigned off)
+{
+    unsigned long __far *v = MK_FP(sel, off);
+    pg_t p;
+    unsigned k;
+
+    switch (op) {
+    case 0:                             /* der Cache gibt zuerst seine    */
+        for (k = 0; k < 256; k++) {     /* letzten (tiefsten) Seiten ab:  */
+            if ((p = mem_alloc(1)) == 0 || p >= 0x100)
+                break;                  /* weiterfordern, bis eine ueber  */
+            mem_free(p, 1);             /* 1 MB frei wird                 */
+            p = 0;
+            if (!kf_reclaim(1))
+                break;
+        }
+        v[0] = p;
+        return p == 0;
+    case 1:
+        if (!v[0] || v[0] >= mem_top_pg() || !mem_used(v[0]))
+            return 1;                   /* keine belegte Seite            */
+        mem_free(v[0], 1);
+        return 0;
+    case 2:
+        v[0] = mem_ram_kb();
+        v[1] = mem_free_kb();
+        v[2] = kf_mem_avail_kb();       /* Thunk: liegt im ersten Segment */
+        return 0;
+    }
+    return 1;
+}
