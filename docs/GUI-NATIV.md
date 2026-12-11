@@ -1180,6 +1180,14 @@ Speicher für das Schattenbild nicht (1024×768×32 braucht 3 MB in 96
 Segmenten), steht das jetzt in GUI.LOG („Modus abgelehnt“, „kein
 Speicher fuer das Schattenbild“).
 
+Ursache beim Nutzer war das Matrox-BIOS (meldet vor dem ersten
+VESA-Modus nur 2 MB, `docs/TREIBER.md` „Grafikspeicher“). Die GUI merkt
+den bei der ersten Wahl gemeldeten Speicher (`vmem0`); fehlt danach der
+gewünschte Modus und meldet das BIOS nach dem Einschalten mehr, wählt
+`gdi_init` über `gdi_mode` noch einmal (GUI.LOG „BIOS meldet jetzt mehr
+Bildspeicher“). In QEMU mit einem Prüfbau (gemerkter Speicher halbiert,
+Neuwahl erzwungen) geprüft: 1024×768×32 steht danach richtig.
+
 ### Ablage in der Registry (04.12.2026)
 
 Frage des Nutzers, ob Windows Auflösung und Farbtiefe in der Registry

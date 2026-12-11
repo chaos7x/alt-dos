@@ -4352,9 +4352,11 @@ static int vesa_any15(void)
    Modus, ist ihr "16 Bit" meist 5-5-5 (ET4000/W32i mit ATT-DAC in 86Box) */
 static const char __far s_vsf[] = "Bildschirm: Modus abgelehnt (Kernel), Nummer (hex) ";
 static const char __far s_s8f[] = "Bildschirm: kein Speicher fuer das Schattenbild, Segment (hex) ";
+static struct fapi_vesamode vm;
+static WORD vmem0;                      /* Bildspeicher bei der 1. Wahl  */
+static const char __far s_vmem[] = "Bildschirm: BIOS meldet jetzt mehr Bildspeicher, neue Wahl, KB (hex) ";
 static int vesa_pick(WORD w, WORD h, BYTE bits)
 {
-    static struct fapi_vesamode vm;
     WORD i, k, has15 = 0, ver = 0;
     BYTE b;
     if (w > SCR_WMAX || h > SCR_HMAX || w < 640 || h < 480)
@@ -4365,6 +4367,8 @@ static int vesa_pick(WORD w, WORD h, BYTE bits)
             if (FAPI_FAILED(VioVesa(VESA_MODE, i, &vm)))
                 break;
             ver = vm.version;
+            if (!vmem0)
+                vmem0 = vm.mem_kb;
             if (vm.bpp == 15)
                 has15 = 1;
             if (vm.width == w && vm.height == h && vm.bpp == b &&
@@ -4586,6 +4590,15 @@ int gdi_init(void)
         want = 4;
     if (gdi_setup(want, ww, hh))
         return -1;
+    /* Matrox: das BIOS meldet vor dem ersten VESA-Modus nur 2 MB (vom
+       Nutzer gemeldet, 16 MB erst beim zweiten Start) - fehlte der Modus
+       deshalb, nach dem Einschalten noch einmal waehlen */
+    if (want >= 8 && (want != (WORD)BPPV || scr_w != (short)ww || scr_h != (short)hh) &&
+        vmem0 && !FAPI_FAILED(VioVesa(VESA_MODE, 0, &vm)) && vm.mem_kb > vmem0) {
+        glogfn(s_vmem, vm.mem_kb);
+        vmem0 = vm.mem_kb;
+        gdi_mode(want, ww, hh);
+    }
     sv = b8;                            /* naechste Grundfarbe je Nummer */
     b8 = 0;
     for (i = 0; i < 256; i++) {
