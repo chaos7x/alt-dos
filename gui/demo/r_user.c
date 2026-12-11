@@ -1,0 +1,370 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * AT-DOS - Win16-Vergleichstest R_USER.EXE (docs/WIN16-TEST.md, Teil B):
+ * USER und KEYBOARD - Rechtecke, Zeichenketten (Ansi*, wsprintf),
+ * Klassen, Fenster, Eigenschaften, Nachrichten, Menues, Zwischenablage,
+ * Tasten. Noch ohne Nachrichtenfolgen (Stufe 3). Schreibt R_USER.LOG
+ * neben die EXE. Randfaelle teils nach den Wine-Tests
+ * (dlls/user32/tests/win.c, class.c, clipboard.c, menu.c, wsprintf.c,
+ * LGPL) ausgewaehlt, Code eigen.
+ */
+#include "w16log.h"
+
+static char b[256];
+static HINSTANCE inst;
+static WORD lastmsg;
+static WPARAM lastw;
+
+LRESULT CALLBACK RProc(HWND h, UINT m, WPARAM w, LPARAM l)
+{
+    if (m == WM_USER + 5) {
+        lastmsg = m;
+        lastw = w;
+        return 0x1234;
+    }
+    return DefWindowProc(h, m, w, l);
+}
+
+static void t_rect(void)
+{
+    RECT a, c, d;
+    POINT p;
+    lg_group("USER.Rect");
+    SetRect(&a, 10, 10, 50, 40);
+    SetRect(&c, 30, 20, 80, 60);
+    lg_num("IntersectRect", IntersectRect(&d, &a, &c));
+    lg_rect("IntersectRect.r", &d);
+    SetRect(&c, 60, 60, 70, 70);
+    lg_num("IntersectRect.leer", IntersectRect(&d, &a, &c));
+    lg_rect("IntersectRect.leer.r", &d);
+    lg_num("UnionRect", UnionRect(&d, &a, &c));
+    lg_rect("UnionRect.r", &d);
+    SetRectEmpty(&c);
+    lg_num("UnionRect.mitleer", UnionRect(&d, &a, &c));
+    lg_rect("UnionRect.mitleer.r", &d);
+    SetRect(&c, 5, 5, 1, 1);
+    lg_num("IsRectEmpty.gekippt", IsRectEmpty(&c));
+    lg_num("IsRectEmpty.null", IsRectEmpty(&d) ? 1 : 0);
+    CopyRect(&d, &a);
+    OffsetRect(&d, -3, 7);
+    lg_rect("OffsetRect", &d);
+    InflateRect(&d, -30, 2);
+    lg_rect("InflateRect.neg", &d);
+    lg_num("EqualRect", EqualRect(&a, &a));
+    p.x = 50; p.y = 20;
+    lg_num("PtInRect.rechts", PtInRect(&a, p));
+    p.x = 10; p.y = 10;
+    lg_num("PtInRect.links", PtInRect(&a, p));
+    p.x = 20; p.y = 40;
+    lg_num("PtInRect.unten", PtInRect(&a, p));
+}
+
+static void t_str(void)
+{
+    static char s[40];
+    lg_group("USER.Str");
+    lstrcpy(s, "aBc\xE4\xF6\xFC\xDF");
+    AnsiUpper(s);
+    lg_str("AnsiUpper", s);
+    AnsiLower(s);
+    lg_str("AnsiLower", s);
+    lg_hex("AnsiUpper.char", (DWORD)AnsiUpper((LPSTR)MAKELP(0, 0xE4)));
+    lg_num("lstrcmp.aB", lstrcmp("a", "B") < 0 ? -1 : lstrcmp("a", "B") > 0 ? 1 : 0);
+    lg_num("lstrcmp.Aa", lstrcmp("A", "a") < 0 ? -1 : lstrcmp("A", "a") > 0 ? 1 : 0);
+    lg_num("lstrcmpi.Aa", lstrcmpi("A", "a"));
+    lg_num("lstrcmp.umlaut", lstrcmp("\xE4", "b") < 0 ? -1 : 1);
+    lg_num("lstrcmp.kurz", lstrcmp("ab", "abc") < 0 ? -1 : 1);
+    lg_num("IsCharAlpha.ae", IsCharAlpha('\xE4'));
+    lg_num("IsCharAlpha.1", IsCharAlpha('1'));
+    lg_num("IsCharAlphaNumeric.1", IsCharAlphaNumeric('1'));
+    lg_num("IsCharUpper.AE", IsCharUpper('\xC4'));
+    lg_num("IsCharLower.ss", IsCharLower('\xDF'));
+    lstrcpy(s, "\xE4\xF6\xFC\xC4\xDF\xE9\xA7");
+    AnsiToOem(s, b);
+    lg_bytes("AnsiToOem", (BYTE FAR *)b, 7);
+    lstrcpy(s, "\x84\x94\x81\x8E\xE1\x82\x15");
+    OemToAnsi(s, b);
+    lg_bytes("OemToAnsi", (BYTE FAR *)b, 7);
+    lstrcpy(s, "abc");
+    lg_num("AnsiNext", AnsiNext(s) - (LPSTR)s);
+    lg_num("AnsiNext.ende", AnsiNext(s + 3) - (LPSTR)s);
+    lg_num("AnsiPrev.anfang", AnsiPrev(s, s) - (LPSTR)s);
+    lg_group("USER.wsprintf");
+    lg_num("len", wsprintf(b, "%d|%u|%x|%X|%ld|%lx|%s|%c", -5, 65535U, 0xABCU, 0xABCU, 70000L, 0x12345678L, (LPSTR)"zk", 'Q'));
+    lg_str("mix", b);
+    wsprintf(b, "%05d|%-5d|%5s|%-5s|%.2s|%#x|%+d", 42, 42, (LPSTR)"ab", (LPSTR)"ab", (LPSTR)"abcd", 255, 3);
+    lg_str("breite", b);
+    wsprintf(b, "%i|%li|%lu|%%|%hs|%08lX", -7, -70000L, 4000000000UL, (LPSTR)"h", 0xBEEFL);
+    lg_str("sonst", b);
+    /* wsprintf mit NULL-Zeiger: unter Windows 3.1 undefiniert (liest
+       den Speicher an DS:0), daher kein Fall */
+}
+
+static void t_class(void)
+{
+    WNDCLASS wc;
+    ATOM a;
+    lg_group("USER.Class");
+    wc.style = CS_HREDRAW | CS_VREDRAW;
+    wc.lpfnWndProc = RProc;
+    wc.cbClsExtra = 4;
+    wc.cbWndExtra = 6;
+    wc.hInstance = inst;
+    wc.hIcon = 0;
+    wc.hCursor = LoadCursor(0, IDC_ARROW);
+    wc.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1);
+    wc.lpszMenuName = NULL;
+    wc.lpszClassName = "R_Klasse";
+    a = RegisterClass(&wc);
+    lg_yes("RegisterClass.C000+", a >= 0xC000);
+    lg_num("RegisterClass.doppelt", RegisterClass(&wc));
+    lg_yes("GetClassInfo.eigen", GetClassInfo(inst, "r_klasse", &wc));
+    lg_num("GetClassInfo.cbWndExtra", wc.cbWndExtra);
+    lg_num("GetClassInfo.cbClsExtra", wc.cbClsExtra);
+    lg_hex("GetClassInfo.style", wc.style);
+    lg_yes("GetClassInfo.BUTTON", GetClassInfo(0, "BUTTON", &wc));
+    lg_hex("GetClassInfo.BUTTON.style", wc.style);
+    lg_num("GetClassInfo.BUTTON.cbWndExtra", wc.cbWndExtra);
+    lg_yes("GetClassInfo.EDIT", GetClassInfo(0, "Edit", &wc));
+    lg_hex("GetClassInfo.EDIT.style", wc.style);
+    lg_num("GetClassInfo.LISTBOX.cbWndExtra", GetClassInfo(0, "LISTBOX", &wc) ? wc.cbWndExtra : -1);
+    lg_hex("GetClassInfo.LISTBOX.style", wc.style);
+    lg_yes("GetClassInfo.fehlt", GetClassInfo(inst, "R_NIXDA", &wc));
+}
+
+static void t_wnd(void)
+{
+    HWND w, c1, c2;
+    RECT r;
+    POINT p;
+    int n;
+    lg_group("USER.Wnd");
+    w = CreateWindow("R_Klasse", "Titel", WS_OVERLAPPEDWINDOW, 10, 10, 200, 150,
+                     0, 0, inst, NULL);
+    lg_yes("CreateWindow", w != 0);
+    GetWindowRect(w, &r);
+    lg_rect("GetWindowRect", &r);
+    lg_num("IsWindowVisible.neu", IsWindowVisible(w));
+    lg_num("ShowWindow.1", ShowWindow(w, SW_SHOWNORMAL) ? 1 : 0);
+    lg_num("ShowWindow.2", ShowWindow(w, SW_SHOWNORMAL) ? 1 : 0);
+    lg_num("IsWindowVisible", IsWindowVisible(w));
+    lg_hex("GetWindowLong.style", GetWindowLong(w, GWL_STYLE));
+    lg_num("GetWindowTextLength", GetWindowTextLength(w));
+    n = GetWindowText(w, b, 3);
+    lg_num("GetWindowText.n3", n);
+    lg_str("GetWindowText.n3text", b);
+    SetWindowText(w, "Neu");
+    GetWindowText(w, b, sizeof(b));
+    lg_str("SetWindowText", b);
+    lg_num("SendMessage.GETTEXTLENGTH", SendMessage(w, WM_GETTEXTLENGTH, 0, 0));
+    SetWindowWord(w, 0, 0x1111);
+    SetWindowWord(w, 2, 0x2222);
+    lg_hex("SetWindowWord.rueck", SetWindowWord(w, 4, 0x3333));
+    lg_hex("GetWindowLong.0", GetWindowLong(w, 0));
+    lg_hex("GetWindowWord.4", GetWindowWord(w, 4));
+    lg_hex("SetClassWord.rueck", SetClassWord(w, 0, 0x4444));
+    lg_hex("GetClassWord.0", GetClassWord(w, 0));
+    c1 = CreateWindow("BUTTON", "K1", WS_CHILD | WS_VISIBLE, 5, 6, 50, 20, w, (HMENU)101, inst, NULL);
+    c2 = CreateWindow("STATIC", "K2", WS_CHILD, 60, 6, 50, 20, w, (HMENU)102, inst, NULL);
+    lg_yes("GetParent", GetParent(c1) == w);
+    lg_yes("IsChild", IsChild(w, c2));
+    lg_num("GetWindowWord.ID", GetWindowWord(c1, GWW_ID));
+    lg_num("GetDlgCtrlID", GetDlgCtrlID(c2));
+    lg_yes("GetDlgItem", GetDlgItem(w, 102) == c2);
+    lg_yes("GW_CHILD.erstes", GetWindow(w, GW_CHILD) == c1);
+    lg_yes("GW_CHILD.zweites", GetWindow(w, GW_CHILD) == c2);
+    lg_yes("GW_HWNDNEXT", GetWindow(c1, GW_HWNDNEXT) == c2);
+    p.x = 0; p.y = 0;
+    ClientToScreen(c1, &p);
+    GetWindowRect(c1, &r);
+    lg_yes("ClientToScreen=WindowRect", p.x == r.left && p.y == r.top);
+    p.x = 0; p.y = 0;
+    ClientToScreen(w, &p);
+    lg_num("Kind.relativ.x", r.left - p.x);
+    lg_num("Kind.relativ.y", r.top - p.y);
+    p.x = 3; p.y = 4;
+    MapWindowPoints(c1, w, &p, 1);
+    lg_num("MapWindowPoints.x", p.x);
+    lg_num("MapWindowPoints.y", p.y);
+    lg_yes("EnableWindow.1", EnableWindow(c1, FALSE));
+    lg_yes("EnableWindow.2", EnableWindow(c1, FALSE));
+    lg_num("IsWindowEnabled", IsWindowEnabled(c1));
+    lg_yes("EnableWindow.3", EnableWindow(c1, TRUE));
+    MoveWindow(c1, 7, 8, 30, 10, FALSE);
+    GetClientRect(c1, &r);
+    lg_rect("MoveWindow.client", &r);
+    SetWindowPos(c1, 0, 20, 21, 0, 0, SWP_NOSIZE | SWP_NOZORDER);
+    GetWindowRect(c1, &r);
+    lg_num("SetWindowPos.breite", r.right - r.left);
+    lg_num("SetProp", SetProp(w, "R_Prop", (HANDLE)0x55));
+    lg_hex("GetProp", (WORD)GetProp(w, "r_prop"));
+    lg_hex("RemoveProp", (WORD)RemoveProp(w, "R_Prop"));
+    lg_hex("GetProp.weg", (WORD)GetProp(w, "R_Prop"));
+    lg_hex("SendMessage.user", SendMessage(w, WM_USER + 5, 77, 0));
+    lg_num("SendMessage.user.w", lastw);
+    lg_group("USER.Msg");
+    {
+        MSG m;
+        int i;
+        for (i = 0; i < 200 && PeekMessage(&m, 0, 0, 0, PM_REMOVE); i++)
+            DispatchMessage(&m);            /* WM_PAINT bleibt sonst stehen */
+        UpdateWindow(w);
+        lg_num("PeekMessage.leer", PeekMessage(&m, w, WM_USER, WM_USER + 100, PM_REMOVE));
+        PostMessage(w, WM_USER + 1, 11, 0x10002L);
+        PostMessage(w, WM_USER + 2, 22, 0);
+        lg_num("PeekMessage.noremove", PeekMessage(&m, w, WM_USER, WM_USER + 100, PM_NOREMOVE));
+        lg_num("Peek.1.msg", m.message - WM_USER);
+        PeekMessage(&m, w, WM_USER, WM_USER + 100, PM_REMOVE);
+        lg_num("Peek.2.msg", m.message - WM_USER);
+        lg_num("Peek.2.w", m.wParam);
+        lg_hex("Peek.2.l", m.lParam);
+        PeekMessage(&m, w, WM_USER + 2, WM_USER + 2, PM_REMOVE);
+        lg_num("Peek.filter.msg", m.message - WM_USER);
+        lg_num("PeekMessage.danach", PeekMessage(&m, w, WM_USER, WM_USER + 100, PM_REMOVE));
+    }
+    lg_group("USER.Wnd");
+    DestroyWindow(w);
+    lg_num("IsWindow.zerstoert", IsWindow(w));
+    lg_num("IsWindow.kind.zerstoert", IsWindow(c1));
+    lg_num("UnregisterClass", UnregisterClass("R_Klasse", inst));
+}
+
+static void t_menu(void)
+{
+    HMENU m;
+    lg_group("USER.Menu");
+    m = CreateMenu();
+    AppendMenu(m, MF_STRING, 10, "&Eins");
+    AppendMenu(m, MF_STRING, 20, "Zwei");
+    AppendMenu(m, MF_SEPARATOR, 0, NULL);
+    AppendMenu(m, MF_STRING | MF_GRAYED, 30, "Drei");
+    lg_num("GetMenuItemCount", GetMenuItemCount(m));
+    lg_num("GetMenuItemID.1", GetMenuItemID(m, 1));
+    lg_num("GetMenuItemID.sep", GetMenuItemID(m, 2));
+    lg_num("GetMenuString.len", GetMenuString(m, 10, b, sizeof(b), MF_BYCOMMAND));
+    lg_str("GetMenuString.text", b);
+    lg_num("GetMenuString.n3", GetMenuString(m, 0, b, 3, MF_BYPOSITION));
+    lg_str("GetMenuString.n3text", b);
+    lg_hex("GetMenuState.grau", GetMenuState(m, 30, MF_BYCOMMAND));
+    lg_hex("GetMenuState.sep", GetMenuState(m, 2, MF_BYPOSITION));
+    lg_hex("GetMenuState.fehlt", GetMenuState(m, 99, MF_BYCOMMAND));
+    lg_hex("CheckMenuItem.1", CheckMenuItem(m, 20, MF_CHECKED));
+    lg_hex("CheckMenuItem.2", CheckMenuItem(m, 20, MF_UNCHECKED));
+    lg_hex("CheckMenuItem.fehlt", CheckMenuItem(m, 99, MF_CHECKED));
+    lg_hex("EnableMenuItem.1", EnableMenuItem(m, 10, MF_GRAYED));
+    lg_hex("EnableMenuItem.2", EnableMenuItem(m, 10, MF_ENABLED));
+    lg_num("DeleteMenu", DeleteMenu(m, 20, MF_BYCOMMAND));
+    lg_num("DeleteMenu.count", GetMenuItemCount(m));
+    lg_num("DeleteMenu.fehlt", DeleteMenu(m, 99, MF_BYCOMMAND));
+    InsertMenu(m, 0, MF_BYPOSITION | MF_STRING, 5, "Null");
+    lg_num("InsertMenu.id0", GetMenuItemID(m, 0));
+    lg_num("IsMenu", IsMenu(m));
+    DestroyMenu(m);
+    lg_num("IsMenu.zerstoert", IsMenu(m));
+}
+
+static void t_clip(void)
+{
+    HWND w;
+    HGLOBAL h;
+    LPSTR p;
+    UINT f, n;
+    lg_group("USER.Clip");
+    w = CreateWindow("STATIC", "clip", WS_OVERLAPPED, 0, 0, 10, 10, 0, 0, inst, NULL);
+    lg_num("OpenClipboard", OpenClipboard(w));
+    lg_num("OpenClipboard.2x", OpenClipboard(w));
+    lg_num("EmptyClipboard", EmptyClipboard());
+    h = GlobalAlloc(GMEM_MOVEABLE | GMEM_DDESHARE, 16);
+    p = GlobalLock(h);
+    lstrcpy(p, "Hallo\xE4");
+    GlobalUnlock(h);
+    lg_yes("SetClipboardData", SetClipboardData(CF_TEXT, h) == h);
+    lg_yes("GetClipboardOwner", GetClipboardOwner() == w);
+    lg_yes("GetOpenClipboardWindow", GetOpenClipboardWindow() == w);
+    lg_num("CloseClipboard", CloseClipboard());
+    lg_num("CloseClipboard.2x", CloseClipboard());
+    lg_num("IsClipboardFormatAvailable.TEXT", IsClipboardFormatAvailable(CF_TEXT));
+    lg_num("IsClipboardFormatAvailable.OEM", IsClipboardFormatAvailable(CF_OEMTEXT));
+    lg_num("IsClipboardFormatAvailable.BMP", IsClipboardFormatAvailable(CF_BITMAP));
+    lg_num("CountClipboardFormats", CountClipboardFormats());
+    lg_num("GetClipboardData.zu", GetClipboardData(CF_TEXT) != 0);
+    OpenClipboard(w);
+    f = 0;
+    n = 0;
+    while ((f = EnumClipboardFormats(f)) != 0 && n < 8) {
+        wsprintf(b, "EnumClipboardFormats.%d", n++);
+        lg_num(b, f);
+    }
+    h = GetClipboardData(CF_OEMTEXT);
+    if (h && (p = GlobalLock(h)) != 0) {
+        lg_bytes("GetClipboardData.OEM", (BYTE FAR *)p, 7);
+        GlobalUnlock(h);
+    } else
+        lg_num("GetClipboardData.OEM", 0);
+    EmptyClipboard();
+    CloseClipboard();
+    f = RegisterClipboardFormat("R_Format");
+    lg_yes("RegisterClipboardFormat.C000+", f >= 0xC000);
+    lg_yes("RegisterClipboardFormat.gleich", RegisterClipboardFormat("r_format") == f);
+    lg_num("GetClipboardFormatName.len", GetClipboardFormatName(f, b, sizeof(b)));
+    lg_str("GetClipboardFormatName", b);
+    lg_num("GetClipboardFormatName.std", GetClipboardFormatName(CF_TEXT, b, sizeof(b)));
+    DestroyWindow(w);
+}
+
+static void t_key(void)
+{
+    lg_group("KEYBOARD");
+    lg_hex("VkKeyScan.A", VkKeyScan('A'));
+    lg_hex("VkKeyScan.a", VkKeyScan('a'));
+    lg_hex("VkKeyScan.z", VkKeyScan('z'));
+    lg_hex("VkKeyScan.y", VkKeyScan('y'));
+    lg_hex("VkKeyScan.ae", VkKeyScan('\xE4'));
+    lg_hex("VkKeyScan.at", VkKeyScan('@'));
+    lg_hex("MapVirtualKey.0.A", MapVirtualKey('A', 0));
+    lg_hex("MapVirtualKey.1.1E", MapVirtualKey(0x1E, 1));
+    lg_hex("MapVirtualKey.2.A", MapVirtualKey('A', 2));
+    lg_hex("MapVirtualKey.0.RETURN", MapVirtualKey(VK_RETURN, 0));
+    lg_num("GetKeyNameText.len", GetKeyNameText(0x1E0000L, b, sizeof(b)));
+    lg_str("GetKeyNameText.A", b);
+    GetKeyNameText(0x1C0000L, b, sizeof(b));
+    lg_str("GetKeyNameText.Enter", b);
+    GetKeyNameText(0x2A0000L, b, sizeof(b));
+    lg_str("GetKeyNameText.Shift", b);
+    lg_num("GetKBCodePage", GetKBCodePage());
+    lg_num("GetKeyboardType.0", GetKeyboardType(0));
+    lg_hex("GetKeyState.SHIFT", GetKeyState(VK_SHIFT) & 0x8000);
+}
+
+static void t_env(void)
+{
+    lg_group("USER");
+    lg_env("SM_CXSCREEN", GetSystemMetrics(SM_CXSCREEN));
+    lg_env("SM_CYSCREEN", GetSystemMetrics(SM_CYSCREEN));
+    lg_env("SM_CYCAPTION", GetSystemMetrics(SM_CYCAPTION));
+    lg_env("SM_CXFRAME", GetSystemMetrics(SM_CXFRAME));
+    lg_env("SM_CYMENU", GetSystemMetrics(SM_CYMENU));
+    lg_env("SM_CXVSCROLL", GetSystemMetrics(SM_CXVSCROLL));
+    lg_env("SM_CXICON", GetSystemMetrics(SM_CXICON));
+    lg_env("DialogBaseUnits", GetDialogBaseUnits());
+    lg_env("GetDoubleClickTime", GetDoubleClickTime());
+    lg_env("GetCaretBlinkTime", GetCaretBlinkTime());
+    lg_env("COLOR_WINDOW", GetSysColor(COLOR_WINDOW));
+    lg_env("COLOR_BTNFACE", GetSysColor(COLOR_BTNFACE));
+}
+
+int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
+{
+    inst = hi;
+    lg_open(hi, "R_USER");
+    t_rect();
+    t_str();
+    t_class();
+    t_wnd();
+    t_menu();
+    t_clip();
+    t_key();
+    t_env();
+    lg_close();
+    return 0;
+}

@@ -598,7 +598,10 @@ Was erledigt ist, steht mit Prüfung in den Dokumenten unter `docs/`
   Vergleichstests gegen Windows 3.1 in 86Box): Konzept freigegeben
   11.12.2026, Stufe 1 erledigt (`tools/w16cov.py` mit
   `tools/w16exports.txt`: Abdeckung, `--ne` für Importe echter
-  Programme), Stufe 2 begonnen – `docs/WIN16-TEST.md`.
+  Programme), Stufe 2 erledigt (`gui/demo/r_krnl.c`, `r_user.c`,
+  `runall.c` auf `build/w16ref.img`, Sollwerte aus WfW 3.11 in
+  `tests/win16/soll/`, Vergleich `tools/w16cmp.py`, 42 Abweichungen
+  gelistet, Behebung offen) – `docs/WIN16-TEST.md`.
 - **GUI mit 2 MB** erledigt (11.12.2026, vom Nutzer vorgezogen: der
   NE-Lader lädt Segment für Segment in den Programmbereich,
   `docs/SPEICHER.md` „Segmente je einzeln“; braucht die Auslagerungsdatei;

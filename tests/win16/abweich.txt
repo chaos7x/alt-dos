@@ -1,0 +1,8 @@
+# Gewollte bzw. freie Abweichungen der Win16-Vergleichstests
+# (docs/WIN16-TEST.md, gelesen von tools/w16cmp.py).
+# Format: Schluessel Art Begruendung   (Art = gewollt|frei, * am Ende erlaubt)
+#
+# frei    = Windows legt den Wert nicht fest bzw. er haengt an der Einrichtung
+# gewollt = AT-DOS weicht bewusst ab (Schutz, Speicherverwaltung)
+USER.Class.RegisterClass.C000+ frei Rueckgabe nur ungleich 0 dokumentiert (3.1: BOOL, AT-DOS: Klassenatom)
+KEYBOARD.GetKBCodePage frei haengt an COUNTRY=/Codepage der Einrichtung (Soll-Maschine 850)

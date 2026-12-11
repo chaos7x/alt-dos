@@ -1,0 +1,287 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * AT-DOS - Win16-Vergleichstest R_KRNL.EXE (docs/WIN16-TEST.md, Teil B):
+ * KERNEL - Atome, Zeichenketten, globaler und lokaler Speicher, Profile,
+ * Dateien, Module/Tasks, Catch/Throw. Schreibt R_KRNL.LOG neben die EXE.
+ * Randfaelle teils nach den Wine-Tests (dlls/kernel32/tests/profile.c,
+ * atom.c, LGPL) ausgewaehlt, Code eigen.
+ */
+#include "w16log.h"
+
+static char ini[144];
+static char b[256];
+
+static void t_atom(void)
+{
+    ATOM a, a2, g;
+    lg_group("KERNEL.Atom");
+    a = AddAtom("R_Hallo");
+    lg_yes("AddAtom.C000+", a >= 0xC000);
+    a2 = AddAtom("R_HALLO");
+    lg_yes("AddAtom.gross=klein", a2 == a);
+    lg_yes("FindAtom.gleich", FindAtom("r_hallo") == a);
+    lg_num("GetAtomName.len", GetAtomName(a, b, sizeof(b)));
+    lg_str("GetAtomName.text", b);
+    lg_num("GetAtomName.n4", GetAtomName(a, b, 4));
+    lg_str("GetAtomName.n4text", b);
+    lg_num("AddAtom.#123", AddAtom("#123"));
+    lg_num("GetAtomName.int", GetAtomName(123, b, sizeof(b)));
+    lg_str("GetAtomName.inttext", b);
+    lg_num("DeleteAtom.1", DeleteAtom(a));
+    lg_yes("FindAtom.nach1", FindAtom("R_Hallo") == a);
+    lg_num("DeleteAtom.2", DeleteAtom(a));
+    lg_num("FindAtom.weg", FindAtom("R_Hallo"));
+    lg_num("DeleteAtom.int", DeleteAtom(123));
+    lg_num("AddAtom.leer", AddAtom(""));
+    g = GlobalAddAtom("R_Global");
+    lg_yes("GlobalAddAtom.C000+", g >= 0xC000);
+    lg_yes("GlobalFindAtom", GlobalFindAtom("R_GLOBAL") == g);
+    lg_num("GlobalGetAtomName.len", GlobalGetAtomName(g, b, sizeof(b)));
+    lg_str("GlobalGetAtomName.text", b);
+    lg_num("GlobalDeleteAtom", GlobalDeleteAtom(g));
+    lg_num("GlobalFindAtom.weg", GlobalFindAtom("R_Global"));
+}
+
+static void t_str(void)
+{
+    static char s[32];
+    lg_group("KERNEL.Str");
+    lg_num("lstrlen", lstrlen("abc"));
+    lg_num("lstrlen.leer", lstrlen(""));
+    lg_yes("lstrcpy.rueck", lstrcpy(s, "x1") == (LPSTR)s);
+    lg_yes("lstrcat.rueck", lstrcat(s, "y2") == (LPSTR)s);
+    lg_str("lstrcat.text", s);
+}
+
+static void t_global(void)
+{
+    HGLOBAL h, h2;
+    void FAR *p;
+    lg_group("KERNEL.Global");
+    h = GlobalAlloc(GMEM_MOVEABLE, 1000);
+    lg_yes("GlobalAlloc", h != 0);
+    lg_num("GlobalSize.1000", GlobalSize(h));
+    lg_hex("GlobalFlags.neu", GlobalFlags(h));
+    p = GlobalLock(h);
+    lg_yes("GlobalLock", p != 0);
+    lg_num("GlobalLock.offset", OFFSETOF(p));
+    GlobalLock(h);
+    lg_hex("GlobalFlags.2x", GlobalFlags(h));
+    lg_yes("GlobalHandle", LOWORD(GlobalHandle(SELECTOROF(p))) == (WORD)h);
+    lg_num("GlobalUnlock.1", GlobalUnlock(h));
+    lg_num("GlobalUnlock.2", GlobalUnlock(h));
+    lg_num("GlobalUnlock.3", GlobalUnlock(h));
+    h2 = GlobalReAlloc(h, 5000, GMEM_MOVEABLE);
+    lg_yes("GlobalReAlloc", h2 != 0);
+    lg_num("GlobalSize.5000", GlobalSize(h2));
+    lg_num("GlobalFree", GlobalFree(h2));
+    h = GlobalAlloc(GMEM_FIXED | GMEM_ZEROINIT, 16);
+    p = GlobalLock(h);
+    lg_num("Fixed.byte0", ((BYTE FAR *)p)[0]);
+    lg_num("GlobalSize.16", GlobalSize(h));
+    GlobalUnlock(h);
+    GlobalFree(h);
+    h = GlobalAlloc(GMEM_MOVEABLE | GMEM_DISCARDABLE, 100);
+    lg_hex("GlobalFlags.disc", GlobalFlags(h));
+    h2 = GlobalDiscard(h);
+    lg_yes("GlobalDiscard.gleich", h2 == h);
+    lg_hex("GlobalFlags.verworfen", GlobalFlags(h));
+    lg_num("GlobalSize.verworfen", GlobalSize(h));
+    lg_yes("GlobalLock.verworfen", GlobalLock(h) != 0);
+    GlobalFree(h);
+    lg_num("GlobalAlloc.0", GlobalAlloc(GMEM_MOVEABLE, 0) != 0);
+    lg_num("GlobalSize.0handle", GlobalSize(0));
+}
+
+static void t_local(void)
+{
+    HLOCAL h, h2;
+    char NEAR *p;
+    lg_group("KERNEL.Local");
+    h = LocalAlloc(LMEM_FIXED, 100);
+    lg_yes("LocalAlloc.fixed", h != 0);
+    lg_yes("LocalSize.100+", LocalSize(h) >= 100);
+    lg_num("LocalSize.100", LocalSize(h));
+    lg_num("LocalFree", LocalFree(h) != 0);
+    h = LocalAlloc(LMEM_MOVEABLE | LMEM_ZEROINIT, 50);
+    lg_hex("LocalFlags.neu", LocalFlags(h));
+    p = LocalLock(h);
+    lg_num("LocalLock.byte0", p ? p[0] : -1);
+    lg_hex("LocalFlags.lock", LocalFlags(h));
+    lg_num("LocalUnlock", LocalUnlock(h));
+    h2 = LocalReAlloc(h, 300, LMEM_MOVEABLE);
+    lg_yes("LocalReAlloc", h2 != 0);
+    lg_num("LocalSize.300", LocalSize(h2));
+    LocalFree(h2);
+}
+
+static void t_prof(void)
+{
+    int n;
+    lg_group("KERNEL.Profile");
+    lg_dir(ini, "R_TEST.INI");
+    OpenFile(ini, (OFSTRUCT FAR *)b, OF_DELETE);
+    lg_yes("Write.neu", WritePrivateProfileString("Abschnitt", "Name", "Wert", ini));
+    n = GetPrivateProfileString("Abschnitt", "Name", "vor", b, sizeof(b), ini);
+    lg_num("Get.len", n);
+    lg_str("Get.text", b);
+    n = GetPrivateProfileString("ABSCHNITT", "NAME", "vor", b, sizeof(b), ini);
+    lg_str("Get.gross", b);
+    n = GetPrivateProfileString("Abschnitt", "Fehlt", "vorgabe", b, sizeof(b), ini);
+    lg_num("Get.fehlt.len", n);
+    lg_str("Get.fehlt.text", b);
+    n = GetPrivateProfileString("Abschnitt", "Name", "vor", b, 3, ini);
+    lg_num("Get.klein.len", n);
+    lg_str("Get.klein.text", b);
+    WritePrivateProfileString("Abschnitt", "Zweiter", "  mit Leer  ", ini);
+    WritePrivateProfileString("Abschnitt", "Quote", "\"in Quotes\"", ini);
+    WritePrivateProfileString("Abschnitt", "Zahl", "12abc", ini);
+    WritePrivateProfileString("Abschnitt", "Neg", "-5", ini);
+    WritePrivateProfileString("Abschnitt", "Hex", "0x10", ini);
+    GetPrivateProfileString("Abschnitt", "Zweiter", "", b, sizeof(b), ini);
+    lg_str("Get.leerzeichen", b);
+    GetPrivateProfileString("Abschnitt", "Quote", "", b, sizeof(b), ini);
+    lg_str("Get.quotes", b);
+    lg_num("Int.12abc", GetPrivateProfileInt("Abschnitt", "Zahl", 7, ini));
+    lg_num("Int.neg", GetPrivateProfileInt("Abschnitt", "Neg", 7, ini));
+    lg_num("Int.hex", GetPrivateProfileInt("Abschnitt", "Hex", 7, ini));
+    lg_num("Int.fehlt", GetPrivateProfileInt("Abschnitt", "Nix", 7, ini));
+    lg_num("Int.text", GetPrivateProfileInt("Abschnitt", "Name", 7, ini));
+    n = GetPrivateProfileString("Abschnitt", NULL, "", b, sizeof(b), ini);
+    lg_num("Keys.len", n);
+    lg_bytes("Keys.bytes", (BYTE FAR *)b, n + 1);
+    n = GetPrivateProfileString("Abschnitt", NULL, "", b, 8, ini);
+    lg_num("Keys.klein.len", n);
+    lg_bytes("Keys.klein.bytes", (BYTE FAR *)b, 8);
+    WritePrivateProfileString("Abschnitt", "Name", NULL, ini);
+    GetPrivateProfileString("Abschnitt", "Name", "geloescht", b, sizeof(b), ini);
+    lg_str("Delete.key", b);
+    WritePrivateProfileString("Zwei", "A", "1", ini);
+    WritePrivateProfileString("Zwei", NULL, NULL, ini);
+    GetPrivateProfileString("Zwei", "A", "weg", b, sizeof(b), ini);
+    lg_str("Delete.section", b);
+    lg_num("Get.kein.ini", GetPrivateProfileString("A", "B", "x", b, sizeof(b), "Z:\\NIX\\NIX.INI"));
+    WritePrivateProfileString(NULL, NULL, NULL, ini);   /* Puffer leeren */
+    OpenFile(ini, (OFSTRUCT FAR *)b, OF_DELETE);
+}
+
+static void t_file(void)
+{
+    static OFSTRUCT of;
+    static char fn[144];
+    HFILE f;
+    int n;
+    lg_group("KERNEL.File");
+    lg_dir(fn, "R_TEST.DAT");
+    f = _lcreat(fn, 0);
+    lg_yes("_lcreat", f != HFILE_ERROR);
+    lg_num("_lwrite", _lwrite(f, "0123456789", 10));
+    lg_num("_llseek.cur", _llseek(f, 0, 1));
+    lg_num("_llseek.set3", _llseek(f, 3, 0));
+    lg_num("_llseek.end", _llseek(f, 0, 2));
+    lg_num("_llseek.end-2", _llseek(f, -2, 2));
+    _lclose(f);
+    f = _lopen(fn, OF_READ);
+    lg_yes("_lopen", f != HFILE_ERROR);
+    n = _lread(f, b, 4);
+    b[n > 0 ? n : 0] = 0;
+    lg_num("_lread.4", n);
+    lg_str("_lread.text", b);
+    _llseek(f, 0, 2);
+    lg_num("_lread.eof", _lread(f, b, 4));
+    lg_num("_lwrite.ro", _lwrite(f, "x", 1));
+    _lclose(f);
+    lg_num("_lopen.fehlt", _lopen("Z:\\NIX\\NIX.DAT", OF_READ));
+    f = OpenFile(fn, &of, OF_EXIST);
+    lg_yes("OpenFile.exist", f != HFILE_ERROR);
+    lg_num("OpenFile.exist.err", of.nErrCode);
+    f = OpenFile("R_NIXDA.DAT", &of, OF_EXIST);
+    lg_num("OpenFile.fehlt", f);
+    lg_num("OpenFile.fehlt.err", of.nErrCode);
+    f = OpenFile(fn, &of, OF_PARSE);
+    n = lstrlen(of.szPathName);
+    lg_yes("OpenFile.parse.endet", n >= 10 && !lstrcmpi(of.szPathName + n - 10, "R_TEST.DAT"));
+    lg_yes("OpenFile.parse.gross", of.szPathName[1] == ':' && of.szPathName[0] >= 'A' && of.szPathName[0] <= 'Z');
+    f = OpenFile(fn, &of, OF_DELETE);
+    lg_num("OpenFile.delete", f != HFILE_ERROR);
+    f = OpenFile(fn, &of, OF_EXIST);
+    lg_num("OpenFile.nachdelete", f);
+    n = GetTempFileName(0, "RTS", 0, b);
+    lg_yes("GetTempFileName.ok", n != 0);
+    n = lstrlen(b);
+    lg_yes("GetTempFileName.tmp", n > 4 && !lstrcmpi(b + n - 4, ".TMP"));
+    OpenFile(b, &of, OF_DELETE);
+    n = GetTempFileName(0, "RTS", 0x1234, b);
+    lg_num("GetTempFileName.fest", n);
+    n = lstrlen(b);
+    lg_str("GetTempFileName.fest.name", n > 12 ? b + n - 12 : b);
+}
+
+static void t_mod(HINSTANCE hi)
+{
+    HMODULE k;
+    HINSTANCE l;
+    lg_group("KERNEL.Module");
+    k = GetModuleHandle("KERNEL");
+    lg_yes("GetModuleHandle.KERNEL", k != 0);
+    lg_yes("GetModuleHandle.kernel", GetModuleHandle("kernel") == k);
+    lg_num("GetModuleHandle.fehlt", GetModuleHandle("R_NIXDA"));
+    lg_yes("GetProcAddress.name", GetProcAddress(k, "GETVERSION") != 0);
+    lg_yes("GetProcAddress.klein", GetProcAddress(k, "GetVersion") != 0);
+    lg_yes("GetProcAddress.ord", GetProcAddress(k, MAKEINTRESOURCE(3)) ==
+           GetProcAddress(k, "GETVERSION"));
+    lg_yes("GetProcAddress.fehlt", GetProcAddress(k, "R_NIXDA") != 0);
+    lg_num("GetModuleUsage.self", GetModuleUsage(hi));
+    /* SEM_NOOPENFILEERRORBOX: sonst zeigt Windows 3.1 einen Dateifehler-
+       Dialog und der Lauf wartet auf eine Taste */
+    lg_num("SetErrorMode.start", SetErrorMode(0x8000));
+    l = LoadLibrary("R_NIXDA.DLL");
+    lg_num("LoadLibrary.fehlt", (WORD)l);
+    lg_yes("IsTask.cur", IsTask(GetCurrentTask()));
+    lg_num("IsTask.0", IsTask(0));
+    lg_num("SetErrorMode.alt", SetErrorMode(1));
+    lg_num("SetErrorMode.neu", SetErrorMode(0));
+    lg_env("GetNumTasks", GetNumTasks());
+    lg_num("GetModuleFileName.len>0", GetModuleFileName(hi, b, sizeof(b)) > 0);
+    lg_num("GetModuleFileName.n5", GetModuleFileName(hi, b, 5));
+}
+
+static void t_misc(void)
+{
+    static CATCHBUF cb;
+    static int phase;
+    int r;
+    lg_group("KERNEL.Misc");
+    phase = 0;
+    r = Catch(cb);
+    if (phase == 0) {
+        lg_num("Catch.erst", r);
+        phase = 1;
+        Throw(cb, 7);
+    }
+    lg_num("Catch.throw", r);
+    lg_group("GDI.Misc");
+    lg_num("MulDiv.10_3_2", MulDiv(10, 3, 2));
+    lg_num("MulDiv.7_1_2", MulDiv(7, 1, 2));
+    lg_num("MulDiv.-7_1_2", MulDiv(-7, 1, 2));
+    lg_num("MulDiv.5_1_2", MulDiv(5, 1, 2));
+    lg_num("MulDiv.-5_1_2", MulDiv(-5, 1, 2));
+    lg_num("MulDiv.32767_2_1", MulDiv(32767, 2, 1));
+    lg_num("MulDiv.1_1_0", MulDiv(1, 1, 0));
+    lg_num("MulDiv.-1_1_0", MulDiv(-1, 1, 0));
+}
+
+int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
+{
+    lg_open(hi, "R_KRNL");
+    t_atom();
+    t_str();
+    t_global();
+    t_local();
+    t_prof();
+    t_file();
+    t_mod(hi);
+    t_misc();
+    lg_close();
+    return 0;
+}

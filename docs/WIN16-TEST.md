@@ -147,19 +147,23 @@ vergleicht die Protokolle.
   Workgroups 3.11 deutsch (CD-Abbild) auf MS-DOS 6.22 (Disketten-
   abbilder), beides Uploads des Nutzers, nur unter `/tmp/claude-0`. USER
   und GDI von WfW 3.11 sind die von Windows 3.1 (Version 3.10). WfW 3.11
-  läuft nur im erweiterten Modus, also 86Box-Maschine `n386` (386DX/40,
-  4 MB). Kopf jedes Soll-Protokolls nennt Fassung und Modus; sollte später
+  läuft nur im erweiterten Modus. Die ersten Sollwerte (11.12.2026)
+  stammen aus QEMU (386, 16 MB) – die Tests sind Programmlogik ohne
+  Hardwarebezug; ein Gegenlauf in 86Box `n386` (386DX/40, 4 MB) folgt,
+  wenn dort Abweichungen auffallen. Kopf jedes Soll-Protokolls nennt Fassung und Modus; sollte später
   ein reines 3.1 dazukommen, dient es als Gegenprobe (wo beide abweichen,
   wird der Wert in `abweich.txt` als „frei“ geführt).
 - Automatischer Lauf: `build/w16ref.img` (Diskette mit den R_*.EXE und
-  `RUNALL.EXE`, der die Tests nacheinander startet und am Ende
-  `ExitWindows` ruft), in WIN.INI `run=A:\RUNALL.EXE`; danach holt
-  `mcopy` die Protokolle aus dem Abbild.
+  `RUNALL.EXE`, der die Tests nacheinander startet und mit `/X` am Ende
+  `ExitWindows` ruft), unter Windows `WIN A:\RUNALL.EXE /X` an der
+  DOS-Eingabe; danach holt `mcopy` die Protokolle aus dem Abbild. Die
+  Protokolle liegen neben der EXE.
 - Die Soll-Protokolle (`tests/win16/soll/*.LOG`) kommen ins Repo: sie sind
   die Ausgabe unserer eigenen Programme, nur Zahlen und Nachrichtennamen,
   kein Code oder Bild von Microsoft. Kopf jeder Datei: Windows-Version,
   Modus, Maschine, Datum.
-- AT-DOS-Seite: `GUI \DEMO\RUNALL` in QEMU und 86Box (dieselben Maschinen).
+- AT-DOS-Seite: dieselbe Diskette als A:, `GUI A:\RUNALL` (QEMU genügt,
+  Programmlogik).
   Weil QEMU in der CI schon installiert ist, kann die CI den AT-DOS-Lauf
   später headless mitmachen und gegen die Sollwerte prüfen (Regressions-
   schutz; Stufe 5).
@@ -234,7 +238,8 @@ Kern auch für 3.1. Gesehen im heutigen Wine (master vom 10.12.2026).
    Programmlogik. **Erledigt** (11.12.2026, Abschnitt unten).
 2. **Gerüst**: `w16log.c`, `R_KRNL` und `R_USER` (ohne Nachrichtenfolgen),
    `RUNALL`, `build/w16ref.img`, `w16cmp.py`; erste Sollwerte aus
-   Windows 3.1 in 86Box. W16TEST bleibt als Funktionstest bestehen.
+   Windows 3.1. W16TEST bleibt als Funktionstest bestehen. **Erledigt**
+   (11.12.2026, Abschnitt unten).
 3. **Nachrichtenfolgen und Steuerelemente**: `R_CTL`, `R_DLG`, Folgen in
    `R_USER`, Fälle nach Wine `msg.c`, `win.c`, `dialog.c` (Teil D).
    Vermutlich die meisten Funde.
@@ -277,12 +282,50 @@ getrennt, je Fund ein Commit mit dem Testfall, der ihn zeigt.
   Kandidaten für die Vergleichstests. Die Dateien liegen nur unter
   `/tmp/claude-0` (KWAJ-gepackt auf der CD, entpackt mit libmspack).
 
+## Stand Stufe 2 (11.12.2026)
+
+- Gebaut von build.sh: `gui/demo/w16log.c` (Protokoll, jede Zeile sofort
+  angehängt, damit ein Hänger nichts verliert), `r_krnl.c` (Atome,
+  lstr*, Global*/Local*, Profile, Dateien, Module, Catch/Throw, MulDiv),
+  `r_user.c` (Rechtecke, Ansi*/lstrcmp, wsprintf, Klassen, Fenster,
+  Nachrichten ohne Folgen, Menüs, Zwischenablage, KEYBOARD, `env.*`),
+  `runall.c`; dazu `build/w16ref.img`. `w16cov.py --check31` bricht den
+  Bau ab, wenn ein Test etwas importiert, das Windows 3.1 nicht hat.
+- Sollwerte in `tests/win16/soll/` (WfW 3.11 deutsch, s. o.), gewollte
+  und freie Abweichungen in `tests/win16/abweich.txt`. Vergleich:
+  `tools/w16cmp.py tests/win16/soll VERZEICHNIS-MIT-IST-LOGS`.
+- Erster Vergleich (main + Stufe 2): **251 Fälle gleich, 2 frei,
+  42 Abweichungen**, alle reproduzierbar:
+  - KERNEL: `AddAtom("")` gibt C000h statt 0; `GlobalFlags` ohne
+    GMEM_DISCARDABLE (100h); `LocalSize(100)` = 102;
+    `GetPrivateProfileString` schneidet führende Leerzeichen in
+    Anführungszeichen ab, Schlüsselliste ohne zweite Null am Ende und
+    bei zu kleinem Puffer falsch abgeschnitten; `GetPrivateProfileInt`
+    liest „0x10“ als 0 statt 16 und gibt bei reinem Text den
+    Vorgabewert statt 0;
+    `MulDiv` bei Überlauf/Division durch 0 −32768 statt 32767.
+  - USER: `AnsiUpper` lässt Umlaute klein; `lstrcmp` vergleicht nach
+    Bytewerten statt nach Sprache (a < B, Umlaute); `OemToAnsi` ohne
+    § (15h -> A7h); wsprintf ohne `#` und mit `+` anders, `%hs` falsch
+    (verschiebt die folgenden Argumente); `GetClassInfo` liefert
+    style/cbClsExtra/cbWndExtra nicht (eigene und Systemklassen);
+    `GetClassWord(0)` 0; Fensterstil ohne WS_CLIPSIBLINGS bei
+    überlappten Fenstern; `GW_CHILD`/`GW_HWNDNEXT` in umgekehrter
+    Reihenfolge (neuestes Kind zuerst statt ältestes);
+    `GetMenuState` beim Trenner ohne MF_DISABLED; Zwischenablage:
+    `GetClipboardOwner`/`GetOpenClipboardWindow` leer, zweites
+    `CloseClipboard` meldet Erfolg, `GetClipboardData` bei geschlossener
+    Ablage nicht 0, CF_TEXT ohne abgeleitetes CF_OEMTEXT.
+  - KEYBOARD: `VkKeyScan` kennt ä und @ (AltGr) der deutschen Belegung
+    nicht; `GetKeyNameText` in gemischter statt Großschreibung.
+- Behoben wird danach getrennt, je Fund ein Commit mit dem Testfall.
+
 ## Grenzen und Regeln
 
 - Prüfstufen: die Tests sind Programmlogik, QEMU genügt für AT-DOS;
   86Box ist für den Windows-3.1-Lauf ohnehin nötig.
-- Platz: R_*.EXE kommen nicht auf die Setup-Disketten, nur in
-  `build/w16ref.img` und auf `atdos-hd.img` unter `\DEMO\W16REF`.
+- Platz: R_*.EXE kommen nicht auf die Setup-Disketten (Diskette 2 ist
+  voll) und nicht auf `atdos-hd.img`, nur in `build/w16ref.img`.
 - Code der Tests bleibt 286-tauglich (`-2`), damit er auch auf `5.x` läuft.
 - Lizenz: Wine-Specs ab 24.04.2000 bis 10.03.2002 (X11) dürfen als Liste
   übernommen werden, ältere nur lesen. Nichts aus geleakten Quellen

@@ -5,6 +5,9 @@
 #   w16cov.py                    Uebersicht je Modul + fehlende SDK-Exporte
 #   w16cov.py -v                 dazu alle Exporte, die nur eine Konstante liefern
 #   w16cov.py --ne DATEI...      Importe echter NE-Programme/DLLs pruefen
+#   w16cov.py --check31 DATEI... bricht ab, wenn eine NE-Datei etwas importiert,
+#                                das nicht im Windows-3.1-SDK steht (R_*.EXE
+#                                muessen unter echtem Windows 3.1 laden)
 #   w16cov.py --make-list WINE OWLIB
 #                                tools/w16exports.txt neu erzeugen aus den
 #                                16-Bit-Specs von wine-20020228 (X11-Lizenz,
@@ -74,12 +77,10 @@ def make_list(wine, owlib):
     for mod, f in WINE_SPECS.items():
         for l in open(os.path.join(wine, f), encoding='latin-1'):
             l = l.split('#')[0]
-            m = re.match(r'\s*(\d+)\s+(\w+)\s+(\S+)', l)
+            m = re.match(r'\s*(\d+)\s+(\w+)\s+(?:-\w+\s+)*(\S+)', l)
             if not m or m.group(2) in ('equate', 'variable'):
                 continue
-            nm = re.sub(r'\(.*', '', m.group(3))
-            if nm.startswith('-'):
-                nm = '?'
+            nm = re.sub(r'\(.*', '', m.group(3)) or '?'
             ent[(mod, int(m.group(1)))] = (nm, 'stub' if m.group(2) == 'stub' else 'echt')
     keys = sorted(set(ent) | set(sdk))
     with open(LIST, 'w') as f:
@@ -263,9 +264,24 @@ def ne_report(files):
                 print('  %s %s.%s %s' % (tag, k[0], k[1], nm))
 
 
+def check31(files):
+    lst, bad = read_list(), 0
+    byname = dict(((m, v[0].upper()), (m, o)) for (m, o), v in lst.items())
+    for f in files:
+        _, im = ne_imports(f)
+        for k in sorted(im, key=str):
+            k2 = byname.get((k[0], k[1].upper()), k) if isinstance(k[1], str) else k
+            if not lst.get(k2, (0, False))[1]:
+                print('%s: %s.%s nicht im Windows-3.1-SDK' % (os.path.basename(f), k[0], k[1]))
+                bad += 1
+    sys.exit(1 if bad else 0)
+
+
 if __name__ == '__main__':
     a = sys.argv[1:]
-    if a[:1] == ['--make-list'] and len(a) == 3:
+    if a[:1] == ['--check31']:
+        check31(a[1:])
+    elif a[:1] == ['--make-list'] and len(a) == 3:
         make_list(a[1], a[2])
     elif a[:1] == ['--ne']:
         ne_report(a[1:])

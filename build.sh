@@ -539,6 +539,26 @@ python3 tools/w16imp.py $B/w16test.o $B/w16crt.o > $B/w16test.lnk
 wlink option quiet format windows name $B/w16test.exe \
       option stack=8192, heapsize=4096 option nodefaultlibs \
       file $B/w16crt.o,$B/w16test.o @$B/w16test.lnk
+# Win16-Vergleichstests R_*.EXE (docs/WIN16-TEST.md): nur Exporte des
+# Windows-3.1-SDK, damit sie unter echtem Windows 3.1 laden (--check31);
+# dazu build/w16ref.img, eine Diskette fuer den Sollwert-Lauf
+wcc -q -bt=windows -zW -ms -s -zl -zls -2 -ox -wx -we -wcd=303 -i=$WATCOM/h/win \
+    -fo=$B/w16log.o gui/demo/w16log.c
+for t in r_krnl r_user runall; do
+    wcc -q -bt=windows -zW -ms -s -zl -zls -2 -ox -wx -we -wcd=303 -i=$WATCOM/h/win \
+        -fo=$B/$t.o gui/demo/$t.c
+    python3 tools/w16imp.py $B/$t.o $B/w16log.o $B/w16crt.o > $B/$t.lnk
+    wlink option quiet format windows name $B/$t.exe \
+          option stack=8192, heapsize=4096 option nodefaultlibs \
+          file $B/w16crt.o,$B/$t.o,$B/w16log.o @$B/$t.lnk
+done
+python3 tools/w16cov.py --check31 $B/r_krnl.exe $B/r_user.exe $B/runall.exe
+truncate -s 0 $B/w16ref.img
+truncate -s 1474560 $B/w16ref.img
+MTOOLS_SKIP_CHECK=1 mformat -i $B/w16ref.img -f 1440 -v W16REF ::
+MTOOLS_SKIP_CHECK=1 mcopy -i $B/w16ref.img $B/r_krnl.exe ::R_KRNL.EXE
+MTOOLS_SKIP_CHECK=1 mcopy -i $B/w16ref.img $B/r_user.exe ::R_USER.EXE
+MTOOLS_SKIP_CHECK=1 mcopy -i $B/w16ref.img $B/runall.exe ::RUNALL.EXE
 
 echo "Diskette (FAT12)"
 IMG=$B/atdos-fd.img

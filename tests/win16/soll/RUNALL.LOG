@@ -1,0 +1,5 @@
+# RUNALL, Windows 3.10, DOS 6.22, WinFlags 0C29
+# Soll: Windows fuer Workgroups 3.11 deutsch, erweiterter Modus, MS-DOS 6.22, QEMU 386 16 MB, 11.12.2026
+RUNALL.R_KRNL.EXE 32
+RUNALL.R_USER.EXE 32
+# Ende
