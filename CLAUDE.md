@@ -225,6 +225,11 @@ neue Felder in struct nif), DHCP v4 laesst ein Suffix aus DHCPv6 stehen;
 tools/netfuzz.py mit fuenf neuen Stoerungen; tls.c nennt bei Ablehnung
 die Alert-Nummer (tls_why) – alles C ohne 386-Befehle, keine 32-Bit-
 Multiplikation (dh6n * 400 als unsigned).
+(46) LBA in den Startsektoren (main 6838a30): boot/mbr.asm, hdboot.asm,
+hpfsboot.asm lesen hinter Zylinder 1023 per INT 13h/42h (DAP auf dem
+Stapel, Byte uselba im MBR), sonst CHS wie bisher; hdboot.asm zaehlt
+DX:AX in read weiter (Platz). Alles schon 286-Code, direkt uebernehmbar;
+auf dem SCAT bleibt der CHS-Weg.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
