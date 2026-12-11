@@ -100,6 +100,9 @@ struct drv_req {
 #define DH_BLKWRITE     34          /* 6.6, IFS-Module: BX = Blockgeraet, CX/DX =
                                        LBA unten/oben: DMA-Puffer -> Block
                                        -> AX = 0 ok, 1 = Fehler/schreibgesch. */
+#define DH_ENTROPY      35          /* 6.6: BX = Bytes (DS des Treibers), CX =
+                                       Anzahl: in den Entropie-Pool mischen
+                                       (FAPI_RANDOM; VIORNG.SYS) -> AX = 0 */
 #define DH_PUTS         0           /* BX = Text (DS des Treibers) ins Startprotokoll */
 #define DH_TICKS        1           /* -> AX = Systemtakt (100 Hz), untere 16 Bit */
 #define DH_DELAY        2           /* BX = Takte warten                */

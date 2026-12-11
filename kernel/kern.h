@@ -530,7 +530,8 @@ void __far vio_pm(int wake);                /* vgagfx.c: Bild vor/nach dem Schla
 void __far apm_call(void *r, unsigned ax, unsigned bx, unsigned cx, int bios);  /* vesa.c */
 void __far apm_poll(void);                  /* apm.c: Ereignisse (aus tmr_poll) */
 unsigned __far apm_fapi(unsigned usel, unsigned fn, unsigned p, unsigned n);    /* FAPI_POWER */
-unsigned __far dev_ioctl(unsigned usel, unsigned p);   /* FAPI_DEVIOCTL (apm.c) */
+unsigned __far dev_ioctl(unsigned usel, unsigned p);
+void __far ent_feed(unsigned sel, unsigned off, unsigned n);  /* DH_ENTROPY (apm.c) */   /* FAPI_DEVIOCTL (apm.c) */
 /* SVGA-Zustand der DOS-Boxen (vesa.c, fuer vgagfx.c) */
 struct vbox { unsigned long bytes, phys; unsigned gmul; unsigned char split; };
 int __far vesa_boxinfo(unsigned m, struct vbox __far *o);

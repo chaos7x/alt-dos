@@ -919,7 +919,7 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   Inhalte gleich), Start von VirtIO mit zwei VirtIO-Platten (fsck beider
   sauber), virtio-net mit dem WGET-Testlauf aus 6.2 (DHCP, IPv6, 1 MB
   mehrfach byte-gleich, chunked, Fortsetzen, Weiterleitungen). Offen:
-  -balloon, -rng, VirtIO 1.0 ohne Legacy (-scsi und -serial/Gastagent
+  -balloon, VirtIO 1.0 ohne Legacy (-scsi, -serial/Gastagent und -rng
   erledigt, siehe unten).
 
 - VIOSCSI.SYS (11.12.2026, virtio-scsi, Gerät 1AF4:1004; in Proxmox die
@@ -983,6 +983,23 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   `fsck.fat -n` sauber. Fehler beim Test: die Leseschleife nahm `io.len`
   als Grenze, das `send()` überschreibt – Antworten über 256 Byte ließen
   den Befehl doppelt ausführen.
+
+- VIORNG.SYS (11.12.2026, virtio-rng, Gerät 1AF4:1005; in Proxmox
+  „VirtIO RNG“ unter Hardware, Quelle /dev/urandom): Spezifikation 1.0,
+  Abschnitt 5.4, eine Schlange mit einem schreibbaren Puffer zu 64 Byte,
+  ohne Interrupt. Beim Start und bei `DRV_RESUME` füllt der Wirt ihn
+  (bis 0,5 s gewartet – Proxmox kann die Rate begrenzen), der Treiber
+  kopiert die Bytes in sein DS, löscht den Puffer und reicht sie mit dem
+  neuen DevHlp `DH_ENTROPY` (35, `ent_feed` in kernel/apm.c, KTEXT2)
+  an den Kernel: je Byte ein Doppelwort des Pools drehen, verknüpfen,
+  addieren wie ENTMIX in start.asm. Bisher kam der Pool von FAPI_RANDOM
+  nur aus den Zeitpunkten der Hardware-Interrupts – in einer frisch
+  gestarteten VM ohne Tastatur (Proxmox, Dienst) dünn, gerade dort
+  brauchen TLS und SSH (Schlüssel, Zufallszahlen) aber Zufall.
+  In QEMU geprüft (`-device virtio-rng-pci`): Startmeldung „64 Byte in
+  den Entropie-Pool“; der Ereigniszähler `ent_i` (im Monitor mit `xp`
+  gelesen) springt bei `DEVLOAD VIORNG.SYS` um 64 mehr als bei einer
+  gleich langen Gegenprobe; `DEVLOAD /U` und erneutes Laden gehen.
 
 - VirtIO für Proxmox/QEMU (Wunsch des Nutzers, „letzter Schmankerl“ von
   6.x, nach dem Netzwerk): legacy/transitional-Geräte (1AF4h:1000h–103Fh,

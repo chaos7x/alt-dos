@@ -356,3 +356,21 @@ unsigned __far dev_ioctl(unsigned usel, unsigned p)
     return dq.status == DRV_OK ? 0 : dq.status == DRV_ERR_NOTREADY ? FAPI_ERR_NOTREADY
                                                                   : FAPI_ERROR;
 }
+
+/* DH_ENTROPY (6.6): Bytes eines Treibers (VIORNG.SYS) in den Pool von
+   FAPI_RANDOM mischen - wie ENTMIX in start.asm drehen und verknuepfen */
+void __far ent_feed(unsigned sel, unsigned off, unsigned n)
+{
+    unsigned char __far *p = MK_FP(sel, off);
+    unsigned i, k;
+    unsigned long v;
+
+    if (n > 256)
+        n = 256;
+    for (i = 0; i < n; i++) {
+        k = (ent_i++) & 7;
+        v = ent_pool[k];
+        v = (v << 7) | (v >> 25);
+        ent_pool[k] = (v ^ p[i]) + 0x9E3779B9UL;
+    }
+}

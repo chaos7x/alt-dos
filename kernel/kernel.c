@@ -6974,6 +6974,9 @@ unsigned devhlp_dispatch(unsigned fn, unsigned dsel, unsigned bx, unsigned cx)
         return 0;
     case DH_BLKREAD:
         return blk_read((int)bx, ((unsigned long)devhlp_dx << 16) | cx) ? 1 : 0;
+    case DH_ENTROPY:                    /* 6.6: Zufall vom Wirt (apm.c)   */
+        ent_feed(dsel, bx, cx);
+        return 0;
     case DH_BLKWRITE:                   /* 6.6: IFS-Module schreiben     */
         return blk_write((int)bx, ((unsigned long)devhlp_dx << 16) | cx) ? 1 : 0;
     case DH_PUTS:
