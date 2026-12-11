@@ -797,9 +797,16 @@ static void blitpx(short y0, short y1, short x0, short x1)
 }
 
 /* Zeiger bei cnx/cny auf die Karte (Schatten bleibt unberuehrt) */
+static BYTE hwc;                        /* Zeiger in Hardware (MGA.SYS)   */
+static void hwc_upd(void);
 static void cur_draw(void)
 {
-    short r, p, b, x = cur_org(), lx = co_lx, ty = co_ty, y = co_y, sh = x & 7;
+    short r, p, b, x, lx, ty, y, sh;
+    if (hwc) {                          /* Zeiger in Hardware (MGA.SYS)   */
+        hwc_upd();
+        return;
+    }
+    x = cur_org(); lx = co_lx; ty = co_ty; y = co_y; sh = x & 7;
     cpx = cnx; cpy = cny;
     cur_new = 0;
     cux = x;
@@ -902,6 +909,8 @@ extern void gdi_flush(void)
         gd.busy = 0;
         return;
     }
+    if (hwc)                            /* Zeiger in Hardware: Stelle,    */
+        hwc_upd();                      /* Form, an/aus                   */
     if (dx0 < dx1 && user_busy()) {     /* erst das fertige Bild zeigen, */
         WORD now = (WORD)DosQTicks();   /* hoechstens 0,5 s; der Zeiger  */
         if (!held) {                    /* bewegt sich weiter            */
@@ -956,25 +965,82 @@ extern void gdi_flush(void)
    Weg ist. Hinten (Sitzung nicht vorn) lehnt der Treiber ab - dann wie
    ohne Treiber. */
 static const char __far s_acc[] = "Bildschirm: 2D-Einheit (MGA.SYS), Bit (hex) ";
+static const char __far s_hwc[] = "Bildschirm: Mauszeiger in Hardware ";
 static struct fapi_devioctl acc_io = { "MGA.SYS" };
 static WORD acc_b[8];
-static int acc_call(BYTE fn, WORD len)
+static WORD vmemkb;                     /* Bildspeicher der Karte (VESA)  */
+static BYTE hwc_on;                     /* ... zuletzt gemeldet: sichtbar */
+static int acc_cb(BYTE fn, WORD len, void *buf)
 {
     acc_io.fn = fn;
     acc_io.len = len;
-    acc_io.buf = (WORD)acc_b;
+    acc_io.buf = (WORD)buf;
     return FAPI_FAILED(DosDevIOCtl(&acc_io)) ? -1 : 0;
+}
+#define acc_call(fn, len) acc_cb((fn), (len), acc_b)
+/* Zeigerform an den Treiber (struct mga_cursor in fbuf aus krnl.c - DGROUP
+   ist knapp, die Form wechselt selten) */
+extern char fbuf[264];
+static int hwc_shape(void)
+{
+    short r, h = cs_h();
+    DWORD v;
+    ((short *)fbuf)[0] = cs_hx();
+    ((short *)fbuf)[1] = cs_hy();
+    for (r = 0; r < 32; r++) {
+        BYTE *a = (BYTE *)fbuf + 4 + r * 4, *x = a + 128;
+        v = r < h ? cs_bits(r) : 0;
+        if (r >= h)
+            cs_a = 0;
+        a[0] = (BYTE)~(cs_a >> 24); a[1] = (BYTE)~(cs_a >> 16);
+        a[2] = (BYTE)~(cs_a >> 8);  a[3] = (BYTE)~cs_a;
+        x[0] = (BYTE)(v >> 24); x[1] = (BYTE)(v >> 16);
+        x[2] = (BYTE)(v >> 8);  x[3] = (BYTE)v;
+    }
+    return acc_cb(MGA_CURSOR, 260, fbuf);
+}
+/* Zeiger in Hardware nachfuehren (gdi_flush): neue Form, Stelle, an/aus */
+static void hwc_upd(void)
+{
+    BYTE on = (BYTE)(cur_on && cs_h() > 0);
+    if (cur_new) {
+        cur_new = 0;
+        if (hwc_shape()) {
+            hwc = 0;                    /* Treiber weg: wieder selbst     */
+            return;
+        }
+        hwc_on = 2;                     /* Stelle neu melden              */
+    }
+    if (on == hwc_on && (!on || (cnx == cpx && cny == cpy)))
+        return;
+    cpx = cnx; cpy = cny;
+    hwc_on = on;
+    acc_b[0] = on ? cnx : 0x8000;
+    acc_b[1] = cny;
+    if (acc_call(MGA_CURPOS, 4))
+        hwc = 0;
 }
 static void acc_setup(void)
 {
     acc = 0;
+    hwc = 0;
     if (!b8)
         return;
     acc_b[0] = scr_w; acc_b[1] = scr_h; acc_b[2] = vpitch;
     acc_b[3] = TC ? 32 : hc ? (f555 ? 15 : 16) : 8;
-    if (!acc_call(MGA_SETUP, 8)) {
+    acc_b[4] = vmemkb;
+    if (!acc_call(MGA_SETUP, 10)) {
         acc = 1;
         glogfn(s_acc, acc_b[3]);
+        if (!hwc_shape()) {             /* Zeiger in Hardware            */
+            hwc = 1;
+            hwc_on = 2;
+            cur_new = 0;
+            if (cux >= 0)               /* gezeichneten Zeiger weg        */
+                blitpx(cuy, cuy + cun, cux & ~7, (cux & ~7) + 40);
+            cux = -1;
+            glogfn(s_hwc, 1);
+        }
     }
 }
 /* Zeiger weg, wenn er den Bereich beruehrt (kommt mit gdi_flush zurueck) */
@@ -4284,6 +4350,8 @@ static int vesa_any15(void)
    meldet die Karte die Feldgroessen (der Kernel macht aus "16 Bit" mit 5 Bit
    Gruen 15); aeltere BIOS nicht - kennt die Karte dann gar keinen 15-Bit-
    Modus, ist ihr "16 Bit" meist 5-5-5 (ET4000/W32i mit ATT-DAC in 86Box) */
+static const char __far s_vsf[] = "Bildschirm: Modus abgelehnt (Kernel), Nummer (hex) ";
+static const char __far s_s8f[] = "Bildschirm: kein Speicher fuer das Schattenbild, Segment (hex) ";
 static int vesa_pick(WORD w, WORD h, BYTE bits)
 {
     static struct fapi_vesamode vm;
@@ -4301,9 +4369,11 @@ static int vesa_pick(WORD w, WORD h, BYTE bits)
                 has15 = 1;
             if (vm.width == w && vm.height == h && vm.bpp == b &&
                 (vm.model & 0x7F) == (bits == 8 ? 4 : 6)) {
-                if (FAPI_FAILED(VioVesa(VESA_SETNS, vm.mode, &vm)))
+                if (FAPI_FAILED(VioVesa(VESA_SETNS, vm.mode, &vm))) {
+                    glogfn(s_vsf, vm.mode);
                     return 0;
-                scr_w = w; scr_h = h; vpitch = vm.pitch;
+                }
+                scr_w = w; scr_h = h; vpitch = vm.pitch; vmemkb = vm.mem_kb;
                 f555 = (BYTE)(b == 15 || (bits == 16 && ver < 0x102 && !has15 &&
                                           !vesa_any15()));
                 return 1;
@@ -4331,8 +4401,10 @@ static int s8_alloc(void)
         if (y + n > (WORD)scr_h)
             n = scr_h - y;
         sz = n * rowb;
-        if (p >= NS8 || (s8[p] = seg_new(sz)) == 0)
+        if (p >= NS8 || (s8[p] = seg_new(sz)) == 0) {
+            glogfn(s_s8f, p);
             return -1;
+        }
         fmemset(MKFP(s8[p], 0), 0, sz);
     }
     return 0;

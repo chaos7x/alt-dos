@@ -1155,6 +1155,31 @@ sie nicht mehr; ein zweiter Prüfbau, der Kopieren nur meldet, ließ beim
 Verschieben genau den Rahmen stehen – das Verschieben läuft über die
 Einheit. Ergebnisse siehe `docs/TREIBER.md` „Matrox“.
 
+### Mauszeiger in Hardware und frisches Bild (11.12.2026)
+
+Kann `MGA.SYS` den Zeiger zeichnen (`MGA_CURSOR` gelingt in `acc_setup`),
+schickt die GUI ihm Form (`hwc_shape`: AND/XOR aus `cs_bits`/`cs_a` in
+`fbuf`) und Lage (`hwc_upd`, nur wenn sie sich geändert hat) und zeichnet
+selbst keinen Zeiger mehr – `cur_draw` kehrt gleich zurück, das
+Schattenbild bleibt zeigerfrei, die Rechtecke um den Zeiger müssen nicht
+mehr neu auf die Karte. GUI.LOG „Mauszeiger in Hardware“. Schlägt ein
+Aufruf fehl, zeichnet die GUI wieder selbst.
+
+Vom Nutzer gemeldet (Video, Millennium II): Beim erneuten Start der GUI
+stand erst das Bild der vorigen GUI da (samt „Die Oberfläche wird
+beendet“, oben Streifen aus dem Textmodus), bis alles neu gezeichnet
+war. Das BIOS der Matrox löscht den Bildspeicher beim Einschalten des
+Modus nicht vollständig, und die GUI läuft ohne Sicherung im Kernel
+(`VESA_SETNS`). Jetzt löscht der Kernel beim ersten Einschalten einer
+solchen Sitzung den sichtbaren Bildspeicher (`gfx_lost` = 2 in
+`vio_setvesa`, `vesa_copy`). 86Box P3B-F Millennium II: GUI beenden und
+gleich wieder starten – kurz schwarz, dann die neue GUI.
+
+Fehlersuche True Color: schlägt `VESA_SETNS` fehl oder reicht der
+Speicher für das Schattenbild nicht (1024×768×32 braucht 3 MB in 96
+Segmenten), steht das jetzt in GUI.LOG („Modus abgelehnt“, „kein
+Speicher fuer das Schattenbild“).
+
 ### Ablage in der Registry (04.12.2026)
 
 Frage des Nutzers, ob Windows Auflösung und Farbtiefe in der Registry
