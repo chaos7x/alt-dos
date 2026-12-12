@@ -489,6 +489,7 @@ WORD  ewx_run(void);
 BYTE  oem2ansi(BYTE c);
 
 WORD API GetWindowsDirectory(LPSTR buf, WORD n);
+void  ini_sysdef(void);                          /* SYSTEM.INI anlegen    */
 short API GetPrivateProfileString(LPCSTR sec, LPCSTR key, LPCSTR def,
                                   LPSTR buf, short n, LPCSTR f);
 #endif

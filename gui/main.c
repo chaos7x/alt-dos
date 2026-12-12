@@ -293,6 +293,7 @@ void gui_main(void)
         puts("Registrierungsdatenbank aktualisiert\r\n");
         DosExit(0);
     }
+    ini_sysdef();                               /* fehlt sie: anlegen  */
     if (!*p) {                                  /* Shell wie Windows   */
         GetPrivateProfileString("boot", "shell", "", args,
                                 sizeof(args), "SYSTEM.INI");

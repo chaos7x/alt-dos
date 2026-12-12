@@ -2511,6 +2511,25 @@ gemeldet, in QEMU 16 MB mit `atdos-hd600.vhd` nachgestellt):
   Backslash) startete nichts und meldete nichts: WinExec und der Start
   in main.c machen den Pfad jetzt wie Windows voll (`full_path`, aktuelles
   Verzeichnis des Laufwerks). In QEMU geprüft, DGROUP unverändert.
+- „Pfad mit 'C:\DOS\GUI\' und 'COMMDLG.DLL' nicht erstellbar“ blieb
+  (12.12.2026, vom Nutzer erneut gemeldet; auch mit `…\SYSTEM\`), obwohl
+  es beide Verzeichnisse gibt. Die Spur (GUITRACE=2) zeigt den Ablauf:
+  Setup wechselt per INT 21h 3Bh ins Zielverzeichnis, ruft
+  `GetTempFileName(TF_FORCEDRIVE | 'C', …)`, wechselt zurück und hängt
+  das Ergebnis ab dem dritten Zeichen an das Verzeichnis an. Windows 3.1
+  liefert hier einen laufwerksrelativen Namen `C:~COMxxxx.TMP` (die Datei
+  entsteht im aktuellen Verzeichnis des Laufwerks, deshalb der Wechsel).
+  Wir gaben `C:\~COMxxxx.TMP` im Stamm zurück – mit dem angehängten
+  `\~COM…` ein doppelter Backslash. GetTempFileName (gui/krnl.c)
+  antwortet jetzt wie Windows 3.1.
+- „Datei 'C:\DOS\GUI\SYSTEM.INI' konnte nicht geöffnet werden“: die GUI
+  beantwortet SYSTEM.INI-Abfragen aus Vorgaben (`v_tab` in gui/ini.c),
+  eine Datei gab es nicht; Setup öffnet sie aber direkt, um `[386Enh]`
+  und `[drivers]` zu ergänzen. `ini_sysdef()` legt sie beim Start der
+  GUI an, wenn sie fehlt (Vorgaben plus leere `[386Enh]`/`[drivers]`).
+  Dabei fiel in den Tastaturvorgaben `"type\04\0subtype\00\0"` auf:
+  `\04` ist in C ein Oktal-Escape – der Eintrag hieß `type<04h>=subtype`,
+  `oemansi.bin` fehlte; jetzt getrennt geschrieben.
 
 ## Drucken (08.12.2026, Plan des Nutzers: „erst Office fertig, danach das Drucken“)
 

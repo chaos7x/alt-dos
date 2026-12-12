@@ -2346,11 +2346,14 @@ WORD API GetTempFileName(BYTE drv, LPCSTR pre, WORD uniq, LPSTR buf)
     WORD u = uniq, k, l, tries;
     static const char hx[] = "0123456789ABCDEF";
     tmp_dir();
-    if (drv & 0x80) {                           /* TF_FORCEDRIVE        */
-        buf[0] = (char)(drv & 0x7F);
-        buf[1] = ':';
-        buf[2] = '\\';
-        buf[3] = 0;
+    if (drv & 0x80) {                           /* TF_FORCEDRIVE: wie   */
+        buf[0] = (char)(drv & 0x7F);            /* Windows 3.1 "C:~...": */
+        buf[1] = ':';                           /* im aktuellen Verzeich- */
+        buf[2] = 0;                             /* nis des Laufwerks. Office-
+                                                   Setup wechselt erst ins
+                                                   Ziel und haengt den Namen
+                                                   ab Zeichen 3 an (sonst
+                                                   "Pfad ... nicht erstellbar") */
     } else
         fstrncpy(buf, tmpdir, 128);
     l = fstrlen(buf);

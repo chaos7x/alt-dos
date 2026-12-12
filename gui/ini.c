@@ -252,7 +252,7 @@ static const char __far v_intl[] =
 /* Tastatur und Sprache wie nach Setup (deutsch): die Systemsteuerung
    (Laendereinstellungen) sucht die Eintraege in den Listen von SETUP.INF -
    fehlten sie, griff sie ins Leere (Absturz mit Text als Selektor) */
-static const char __far v_kbd[] = "SYSTEM.INI\0keyboard\0keyboard.dll\0kbdgr.dll\0type\04\0subtype\00\0oemansi.bin\0xlat850.bin\0\0";
+static const char __far v_kbd[] = "SYSTEM.INI\0keyboard\0keyboard.dll\0kbdgr.dll\0type\0" "4\0" "subtype\0" "0\0" "oemansi.bin\0xlat850.bin\0\0";
 static const char __far v_boot[] = "SYSTEM.INI\0boot\0language.dll\0langger.dll\0\0";
 static const char __far v_bdesc[] = "SYSTEM.INI\0boot.description\0language.dll\0Deutsch\0keyboard.typ\0Erweiterte 101-/102-Tasten-US oder andere\0\0";
 /* Anschluesse wie nach Setup (Drucker der Systemsteuerung) */
@@ -552,6 +552,40 @@ BOOL API WritePrivateProfileString(LPCSTR sec, LPCSTR key, LPCSTR val, LPCSTR f)
     }
     ini_save();
     return 1;
+}
+
+/* SYSTEM.INI anlegen, wenn sie fehlt (beim Start der GUI): Setup-
+   Programme oeffnen sie wie unter Windows direkt als Datei, um
+   [386Enh]/[drivers] zu ergaenzen - Office-4.2c-Setup meldete sonst
+   "Datei ... SYSTEM.INI konnte nicht geoeffnet werden" (vom Nutzer
+   gemeldet). Inhalt: die Vorgaben oben, dazu die leeren Abschnitte. */
+static const char __far k_sysini[] = "SYSTEM.INI";
+static const char __far k_sysx[] = "[386Enh]\r\n\r\n[drivers]\r\n";
+void ini_sysdef(void)
+{
+    WORD i, h;
+    const char __far *t;
+    const char __far *sec;
+    ini_full(k_sysini);
+    h = DosOpen(ini_path);
+    if (!FAPI_FAILED(h)) {
+        DosClose(h);
+        return;
+    }
+    ini_name[0] = 0;                            /* neu laden: leer       */
+    for (i = 0; i < sizeof(v_tab) / sizeof(v_tab[0]); i++) {
+        t = v_tab[i];
+        if (!fseq(t, k_sysini))
+            continue;
+        sec = fskip(t);
+        for (t = fskip(sec); *t; t = fskip(fskip(t)))
+            WritePrivateProfileString(sec, t, fskip(t), k_sysini);
+    }
+    if (ini_sel && !fstricmp(ini_name, ini_path)) {
+        if (ini_len && splice(ini_len, ini_len, "\r\n", 2)
+            && splice(ini_len, ini_len, k_sysx, sizeof(k_sysx) - 1))
+            ini_save();
+    }
 }
 
 /* Windows 95: ganzer Abschnitt als "Schluessel=Wert\0...\0" (Kommentare
