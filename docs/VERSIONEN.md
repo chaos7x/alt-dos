@@ -255,6 +255,13 @@ reichen, mach mehr“): `atdos-fd3.img` mit `HDMDOS` (COMMAND4) in
 (`ndisk`, bis 8) fragt alle der Reihe nach ab.
 CI veröffentlicht `atdos-fd2.img` und `atdos-fd3.img` mit im Release `latest`. Ungeprüft:
 86Box, echte Disketten.
+Diskette 5 (12.12.2026, Entscheidung des Nutzers, als EXT2.IFS mit
+Journal nicht mehr auf Diskette 4 passte): `atdos-fd5.img` mit den
+Dateisystem-Modulen und ihren Werkzeugen in `\DOS\SYSTEM` (build.sh
+`HDSYS5`: HPFS.IFS, UHPFS.EXE, HPFSBOOT.BIN, EXT2.IFS, EXFAT.IFS,
+UEXFAT.EXE); die CI lädt sie in `latest` mit hoch. In QEMU geprüft:
+SETUP zeigt „alle 5 Setup-Disketten“, fragt 2–5 ab, mit F4 = HPFS
+wandelt es danach um (UHPFS von Diskette 5), Neustart von HPFS.
 
 AT-DOS 5.1 ist fertig (Release `v5.1`). Zweige (Entscheidung des
 Nutzers, 13.11.2026, wie bei 5.0): `5.0` und `5.1` halten den

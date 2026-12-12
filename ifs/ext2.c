@@ -32,7 +32,13 @@
  */
 #include "../drivers/drvlib.h"
 #include "../include/ifsmod.h"
+#define MU_FARONLY
 #include "modutil.h"
+/* Puffer db/xb liegen fern (DH_KSEG, Platz im Modul fuer das Journal):
+   alle Lese-/Schreibhilfen nehmen ferne Zeiger */
+typedef unsigned char __far *FB;
+#define le16 le16f
+#define le32 le32f
 
 #define IREQ ((struct ifs_req __far *)MK_FP(req_sel, req_off))
 
@@ -165,8 +171,8 @@ struct st {
     /* Puffer */
     unsigned long db_ino, db_fb;    /* welcher Verzeichnisblock in db      */
     unsigned long xb_blk;           /* welcher Extent-Block in xb          */
-    unsigned char db[4096];
-    unsigned char xb[4096];
+    FB            db;               /* 4 KB im Segment kseg (DH_KSEG)      */
+    FB            xb;
     char          comp[IFS_NAMELEN], alias[13];
     char          np[IFS_PATHLEN];
 };
@@ -190,7 +196,7 @@ static int rd(unsigned long sec)
 }
 
 /* ganzen Block nach p (nah, im Platz) */
-static int rd_blk(unsigned long blk, unsigned char *p)
+static int rd_blk(unsigned long blk, FB p)
 {
     unsigned i, n = 1u << S->sh;
     unsigned long sec = blk << S->sh;
@@ -270,7 +276,7 @@ static unsigned long ind(unsigned long blk, unsigned long idx)
    S->got = so viele Bloecke liegen ab dort zusammen. -1 = Fehler */
 static unsigned long bmap(const unsigned char *in, unsigned long fb)
 {
-    const unsigned char *n;
+    const unsigned char __far *n;
     unsigned i, cnt, depth, guard = 0;
     unsigned long b, len, per, pshift;
 
@@ -302,7 +308,7 @@ static unsigned long bmap(const unsigned char *in, unsigned long fb)
                 continue;
             }
             for (i = 0; i < cnt; i++) {
-                const unsigned char *e = n + 12 + 12 * i;
+                const unsigned char __far *e = n + 12 + 12 * i;
                 unsigned long eb = le32(e);
                 len = le16(e + 4);
                 if (fb < eb)
@@ -456,7 +462,7 @@ static void mtime_fat(const unsigned char *in)
 
 /* ---- Verzeichnisse ----------------------------------------------------- */
 /* UTF-8 (p, l) -> ent.u/nlen, ent.name (Codepage), ent.lossy */
-static void take_name(const unsigned char *p, unsigned l)
+static void take_name(const unsigned char __far *p, unsigned l)
 {
     unsigned i = 0, k = 0, c;
     while (i < l && k < IFS_NAMELEN - 1) {
@@ -486,7 +492,7 @@ static int dir_next(struct cur *c)
 {
     unsigned long fb, b, dsize;
     unsigned off, rl, nl, prev;
-    unsigned char *de;
+    FB de;
 
     for (;;) {
         if (rd_inode(c->dir, S->din, &S->din_no))
@@ -694,7 +700,7 @@ static void do_read(struct ifs_req __far *r)
  * Auftragsende dazu - nach jedem Auftrag ist das Dateisystem stimmig.
  * Nur ext2 ohne Journal/ext4-Merkmale (S->rw, mount). */
 
-static void put32(unsigned char *p, unsigned long v)
+static void put32(FB p, unsigned long v)
 {
     p[0] = (unsigned char)v;
     p[1] = (unsigned char)(v >> 8);
@@ -702,7 +708,7 @@ static void put32(unsigned char *p, unsigned long v)
     p[3] = (unsigned char)(v >> 24);
 }
 
-static void put16(unsigned char *p, unsigned v)
+static void put16(FB p, unsigned v)
 {
     p[0] = (unsigned char)v;
     p[1] = (unsigned char)(v >> 8);
@@ -716,7 +722,7 @@ static void put32f(unsigned char __far *p, unsigned long v)
     p[3] = (unsigned char)(v >> 24);
 }
 
-static void mset0(unsigned char *d, unsigned n)
+static void mset0(FB d, unsigned n)
 {
     while (n--)
         *d++ = 0;
@@ -758,14 +764,14 @@ static void dma_zero(void)
         p[i] = 0;
 }
 
-static int wr_from(unsigned long sec, const unsigned char *p)
+static int wr_from(unsigned long sec, const unsigned char __far *p)
 {
     far_cpy(dma(), p, 512);
     return wr(sec);
 }
 
 /* Block aus p (nah, im Platz) schreiben */
-static int wr_blk(unsigned long blk, const unsigned char *p)
+static int wr_blk(unsigned long blk, const unsigned char __far *p)
 {
     unsigned i, n = 1u << S->sh;
     for (i = 0; i < n; i++)
@@ -1536,7 +1542,7 @@ static unsigned long dx_hash(const unsigned char *p, unsigned len, unsigned ver)
 static unsigned long dx_leaf(void)
 {
     unsigned long b, lb = 0, h;
-    unsigned char *q;
+    FB q;
     unsigned lev, levels, cnt, i, at = 32;
 
     b = bmap(S->din, 0);
@@ -1586,7 +1592,7 @@ static long db_load(unsigned long dir, unsigned long fb)
 static int try_blk(unsigned long dir, unsigned long fb, unsigned long ino, unsigned char ft)
 {
     unsigned need = (8 + S->nml + 3) & ~3u, bs = 1u << S->bshift, off = 0, rl, used;
-    unsigned char *de;
+    FB de;
     long b = db_load(dir, fb);
     if (b < 0)
         return -1;
@@ -1681,7 +1687,7 @@ static int dir_add(unsigned long dir, unsigned long ino, unsigned char ft)
 /* gefundenen Eintrag (S->ent im Verzeichnis dir) entfernen */
 static int dir_del(unsigned long dir)
 {
-    unsigned char *de, *pv;
+    FB de, pv;
     long b;
     if (rd_inode(dir, S->din, &S->din_no))
         return IFS_ERR;
@@ -2475,13 +2481,21 @@ static void args(const char __far *a)
 void strategy(void)
 {
     struct drv_req __far *r = REQ;
-    unsigned k;
+    unsigned k, n;
 
     if (r->cmd == DRV_INIT) {
         devhlp_ptr = MK_FP(r->devhlp_sel, r->devhlp_off);
         dmasel = r->buf_sel;
-        for (k = 0; k < NSLOT; k++)
-            st_tab[k].dev = 0xFFFF;
+        k = devhlp(DH_KSEG, 0, NSLOT * 8192U, 0);
+        if (!k) {
+            r->status = DRV_ERR_CMD;
+            return;
+        }
+        for (n = 0; n < NSLOT; n++) {
+            st_tab[n].dev = 0xFFFF;
+            st_tab[n].db = (FB)MK_FP(k, n * 8192U);
+            st_tab[n].xb = (FB)MK_FP(k, n * 8192U + 4096);
+        }
         r->units = IFS_CLASS_DISK;
         r->status = DRV_OK;
         args(r->args);

@@ -124,7 +124,8 @@ Regeln auf `main` (6.0); für `5.x` gelten weiter die 5.0-Regeln (nur
   Hardware**, **IFS** wie bisher.
 
 Setup-Disketten (Verlauf in `docs/VERSIONEN.md`): `copy_files` = Diskette 1,
-`copy_extra` = Diskette 2, Disketten 3/4 über `HDDOS3`/`HDDOS4`/`HDMDOS`;
+`copy_extra` = Diskette 2, Disketten 3/4 über `HDDOS3`/`HDDOS4`/`HDMDOS`, Diskette 5
+(seit 12.12.2026) Dateisystem-Module über `HDSYS5`;
 neue Werkzeuge nur auf späteren Disketten bzw. der Platte eintragen
 (`HDDOS`, `HDDEMO`) – Diskette 1 ist voll. Neue Netzkartentreiber in
 `HDSYS4` (Diskette 4, `\DOS\SYSTEM`) und in `probe_late` von
@@ -185,11 +186,11 @@ Wiederaufnahme“ (`docs/TREIBER.md` „APM-Schlaf“).
   schreiben per `DH_BLKWRITE`. HPFS-Abbilder legt `tools/mkhpfs.py` an,
   `tools/hpfsck.py` prüft sie (nach jedem Schreibtest laufen lassen,
   dazu Linux `check=strict`; `HPFS.IFS`, `UHPFS.EXE` und
-  `HPFSBOOT.BIN` (Bootblock für SYS) in `HDSYS4`). `ext2.c` ->
+  `HPFSBOOT.BIN` (Bootblock für SYS) in `HDSYS5`, Diskette 5). `ext2.c` ->
   `EXT2.IFS` (ext2/3/4 lesend, ext2 ohne Journal seit 12.12.2026 auch
   schreibend – nach jedem Schreibtest `e2fsck -fn`; Zeitzone über
-  `DH_TZ`, Stand `docs/EXT-SCHREIBEN.md`; geladen 55 KB, für das
-  Journal Puffer per `DH_KSEG` oder FX 2); lesend und schreibend (seit
+  `DH_TZ`, Stand `docs/EXT-SCHREIBEN.md`; Puffer `db`/`xb` fern in
+  einem `DH_KSEG`-Segment, `le16`/`le32` dort fern über `MU_FARONLY`); lesend und schreibend (seit
   11.12.2026, nach jedem Schreibtest `fsck.exfat -n`): `exfat.c` ->
   `EXFAT.IFS` (Belegung über die Bitmap, NoFatChain solange
   zusammenhängend, NameHash über `xup`; CHKDSK über `UEXFAT.EXE`) –
@@ -200,7 +201,7 @@ Wiederaufnahme“ (`docs/TREIBER.md` „APM-Schlaf“).
   gemeinsame
   Namens-/Codepage-Hilfen in `ifs/modutil.h` (Codepage per `DH_CPTAB` bei
   jeder Anforderung, `DH_UNINOTE` für verlustbehaftete Namen), beide in
-  `HDSYS4`. Start von HPFS:
+  `HDSYS5`. Start von HPFS:
   Bootblock `boot/hpfsboot.asm` mit Micro-FSD bei 0000:B000, preload
   ruft ihn über die Tabelle bei B200h (`boot_hpfs`). Stand und Stufen `docs/HPFS-NTFS.md`.
 - `CONFIG.SYS` – `DEVICE=` lädt Treiber, `IFS=` Dateisystem-Module (beides

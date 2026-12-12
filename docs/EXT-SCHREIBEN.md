@@ -88,9 +88,15 @@ fand die vorhandene Datei nicht und legte einen zweiten Eintrag an
 Größe: `EXT2.IFS` 28.142 Byte (vorher 8.617), geladen 55.461 Byte
 (Code + Daten 27.982, BSS 27.479) – nahe an der 64-KB-Grenze eines
 Moduls. Für Stufe 2/3 müssen die Puffer daher in ein Segment per
-`DH_KSEG` oder das Modul wird FX 2 (Stufe 0 unten). Diskette 4 war damit
-voll: `QEMUGA.EXE` und `VIOSER.SYS` liegen jetzt auf Diskette 2
-(`HDSYS2` in build.sh, beide weiter in `\DOS\SYSTEM`).
+`DH_KSEG` oder das Modul wird FX 2 (Stufe 0 unten). Erledigt am selben
+Tag: die Verzeichnis- und Extent-Puffer `db`/`xb` (je 4 KB je Platz)
+liegen in einem Segment per `DH_KSEG` (16 KB für beide Plätze, beim
+Laden geholt), alle Lesehilfen nehmen ferne Zeiger (`modutil.h`
+`MU_FARONLY`: `le16`/`le32` sind dort `le16f`/`le32f`). Geladen jetzt
+39.809 Byte (Code + Daten 28.698, BSS 11.111); die ext2-Tests liefen
+danach unverändert sauber. Diskette 4 war damit voll;
+die Dateisystem-Module liegen seit 12.12.2026 auf Diskette 5
+(`HDSYS5`, Entscheidung des Nutzers).
 
 Geprüft in QEMU (reine Programmlogik, keine Hardware), nach jedem Lauf
 `e2fsck -fn` sauber und Inhalte per MD5 gleich:

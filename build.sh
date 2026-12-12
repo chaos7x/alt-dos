@@ -630,10 +630,10 @@ HDMDOS="$B/freedos.img FREEDOS.IMG  msdos4/COMMAND4.COM COMMAND4.COM  msdos4/REA
 HDSYS3="$B/task_net1.exe NET1.EXE  $B/task_regsrv.exe REGSRV.EXE"
 # Diskette 4, \DOS\SYSTEM: weitere Netzkarten (Diskette 1 ist voll; SETUP
 # probiert sie nach dem Kopieren vom Ziel aus, probe_late in task_setup.c)
-# Diskette 2 hat noch Platz in DOS\SYSTEM: Gastagent fuer QEMU (12.12.2026,
-# Diskette 4 ist mit EXT2.IFS schreibend voll)
-HDSYS2="$B/drv_vioser.sys VIOSER.SYS  $B/task_qemuga.exe QEMUGA.EXE"
-HDSYS4="$B/net_wd8003.sys WD8003.SYS  $B/net_3c503.sys 3C503.SYS  $B/net_3c509.sys 3C509.SYS  $B/net_pcnetisa.sys PCNETISA.SYS  $B/drv_e100.sys E100.SYS  $B/drv_tulip.sys TULIP.SYS  $B/drv_rhine.sys RHINE.SYS  $B/drv_epic.sys EPIC.SYS  $B/drv_dp83815.sys DP83815.SYS  $B/ifs_hpfs.ifs HPFS.IFS  $B/task_uhpfs.exe UHPFS.EXE  $B/hpfsboot.bin HPFSBOOT.BIN  $B/ifs_ext2.ifs EXT2.IFS  $B/ifs_exfat.ifs EXFAT.IFS  $B/task_uexfat.exe UEXFAT.EXE  $B/drv_uhci.sys UHCI.SYS  $B/drv_viorng.sys VIORNG.SYS  $B/drv_vioball.sys VIOBAL.SYS  $B/drv_mga.sys MGA.SYS"
+# Diskette 5 (12.12.2026, Entscheidung des Nutzers): Dateisystem-Module
+# und ihre Werkzeuge - EXT2.IFS mit Journal passte nicht mehr auf 4
+HDSYS5="$B/ifs_hpfs.ifs HPFS.IFS  $B/task_uhpfs.exe UHPFS.EXE  $B/hpfsboot.bin HPFSBOOT.BIN  $B/ifs_ext2.ifs EXT2.IFS  $B/ifs_exfat.ifs EXFAT.IFS  $B/task_uexfat.exe UEXFAT.EXE"
+HDSYS4="$B/net_wd8003.sys WD8003.SYS  $B/net_3c503.sys 3C503.SYS  $B/net_3c509.sys 3C509.SYS  $B/net_pcnetisa.sys PCNETISA.SYS  $B/drv_e100.sys E100.SYS  $B/drv_tulip.sys TULIP.SYS  $B/drv_rhine.sys RHINE.SYS  $B/drv_epic.sys EPIC.SYS  $B/drv_dp83815.sys DP83815.SYS  $B/drv_uhci.sys UHCI.SYS  $B/drv_vioser.sys VIOSER.SYS  $B/task_qemuga.exe QEMUGA.EXE  $B/drv_viorng.sys VIORNG.SYS  $B/drv_vioball.sys VIOBAL.SYS  $B/drv_mga.sys MGA.SYS"
 # Symbole der eigenen GUI-Programme (eigene Zeichnungen, tools/mkicons.py)
 # im Verzeichnis der Oberflaeche \DOS\GUI (dort auch PROGRAMM.INI, die Einstellungen von PROGMAN)
 python3 tools/mkicons.py $B/icons
@@ -674,7 +674,6 @@ copy_extra() {
     mmd $TARGET "${TO}DOS/MDOS" "${TO}DEMO"
     copy_list "$BOXFILES" "DOS/MDOS/"
     copy_list "$CPFILES" "DOS/SYSTEM/"
-    copy_list "$HDSYS2" "DOS/SYSTEM/"
     copy_list "$HDDOS" "DOS/"
     copy_list "$DEMOFILES" "DEMO/"
     copy_list "$B/KLANG.WAV KLANG.WAV" "DEMO/"
@@ -724,17 +723,24 @@ mmd -i $IMG4 ::DOS ::DOS/FONTS ::DOS/SYSTEM
 TARGET="-i $IMG4" TO="::" copy_list "$FONTFILES" "DOS/FONTS/"
 TARGET="-i $IMG4" TO="::" copy_list "$HDDOS4" "DOS/"
 TARGET="-i $IMG4" TO="::" copy_list "$HDSYS4" "DOS/SYSTEM/"
+IMG5=$B/atdos-fd5.img
+rm -f $IMG5
+mformat -i $IMG5 -C -f 1440 -v 'AT-DOS 5' ::
+mmd -i $IMG5 ::DOS ::DOS/SYSTEM
+TARGET="-i $IMG5" TO="::" copy_list "$HDSYS5" "DOS/SYSTEM/"
 # SETUP.ID: Nummer, belegte KB aller Disketten (Fortschritt, Platz; SETUP
 # fordert so viele Disketten an, wie Groessen dastehen)
 used_kb() { mdu -s -i "$1" :: | awk '{print int($2 / 2)}'; }
 KB1=$(used_kb $IMG); KB2=$(used_kb $IMG2); KB3=$(used_kb $IMG3); KB4=$(used_kb $IMG4)
-for n in 1 2 3 4; do
-    printf 'ATDOS %s %s %s %s %s\r\n' $n $KB1 $KB2 $KB3 $KB4 > $B/setup$n.id
+KB5=$(used_kb $IMG5)
+for n in 1 2 3 4 5; do
+    printf 'ATDOS %s %s %s %s %s %s\r\n' $n $KB1 $KB2 $KB3 $KB4 $KB5 > $B/setup$n.id
 done
 mcopy -i $IMG $B/setup1.id ::SETUP.ID
 mcopy -i $IMG2 $B/setup2.id ::SETUP.ID
 mcopy -i $IMG3 $B/setup3.id ::SETUP.ID
 mcopy -i $IMG4 $B/setup4.id ::SETUP.ID
+mcopy -i $IMG5 $B/setup5.id ::SETUP.ID
 mdir -a -i $IMG :: | sed 's/^/  /'
 mdir -i $IMG ::DOS | sed 's/^/  /'
 echo "Setup-Diskette 2 (atdos-fd2.img)"
@@ -743,6 +749,8 @@ echo "Setup-Diskette 3 (atdos-fd3.img)"
 mdir -i $IMG3 :: | tail -2 | sed 's/^/  /'
 echo "Setup-Diskette 4 (atdos-fd4.img)"
 mdir -i $IMG4 :: | tail -2 | sed 's/^/  /'
+echo "Setup-Diskette 5 (atdos-fd5.img)"
+mdir -i $IMG5 :: | tail -2 | sed 's/^/  /'
 
 echo "Festplatte (atdos-hd.img, 130/16/63 = 63 MB, FAT16)"
 HD=$B/atdos-hd.img
@@ -763,6 +771,7 @@ TARGET="" TO="c:" copy_list "$HDDOS3" "DOS/"
 TARGET="" TO="c:" copy_list "$HDDOS4" "DOS/"
 TARGET="" TO="c:" copy_list "$HDSYS3" "DOS/SYSTEM/"
 TARGET="" TO="c:" copy_list "$HDSYS4" "DOS/SYSTEM/"
+TARGET="" TO="c:" copy_list "$HDSYS5" "DOS/SYSTEM/"
 [ -n "$HDGUI3" ] && mmd c:DOS/GUI
 TARGET="" TO="c:" copy_list "$HDGUI3" "DOS/GUI/"
 mmd c:DOS/FONTS

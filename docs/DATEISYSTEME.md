@@ -861,7 +861,8 @@ Microsofts exFAT-Spezifikation von 2019), kein fremder Code:
   zu große Dateien gilt die FAPI-Grenze 4 GB. Größe: `EXT2.IFS` 8,4 KB
   (schreibend 27,5 KB),
   `EXFAT.IFS` 7,2 KB, beide auf Diskette 4 und in `\DOS\SYSTEM` der
-  Platte (`HDSYS4`), in CONFIG.SYS als REM-Beispiel.
+  Platte (`HDSYS4`; seit 12.12.2026 Diskette 5, `HDSYS5`), in CONFIG.SYS
+  als REM-Beispiel.
 
 Geprüft in QEMU (reine Programmlogik über `DH_BLKREAD`, keine eigene
 Hardware): Testplatte mit ext2 (1-KB-Blöcke), ext4 (mkfs.ext4 1.47) und

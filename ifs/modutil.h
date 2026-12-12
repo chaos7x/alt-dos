@@ -22,6 +22,7 @@ void far_cpy(void __far *dst, const void __far *src, unsigned n);
 static unsigned dmasel;
 static unsigned char __far *dma(void) { return MK_FP(dmasel, 0); }
 
+#ifndef MU_FARONLY                      /* ext2.c: nur ferne Fassungen */
 static unsigned long le32(const unsigned char *p)
 {
     return (p[0] | ((unsigned)p[1] << 8)) |
@@ -32,6 +33,14 @@ static unsigned le16(const unsigned char *p)
 {
     return p[0] | ((unsigned)p[1] << 8);
 }
+#endif
+
+#ifdef MU_FARONLY
+static unsigned le16f(const unsigned char __far *p)
+{
+    return p[0] | ((unsigned)p[1] << 8);
+}
+#endif
 
 static unsigned long le32f(const unsigned char __far *p)
 {
