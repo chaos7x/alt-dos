@@ -306,6 +306,13 @@ der EBR-Kette (286-Code, unverändert übernehmbar), FDISK aktiviert
 logische Laufwerke per Buchstabe und ersetzt fremden MBR-Startcode,
 SYS setzt Byte 28 (Partitionsanfang) absolut – reiner C-/NASM-Code;
 `hpfsboot`-Teil erst mit dem HPFS-Rückport.
+(59) Datum nach 2038/2100 (main e6f585a, b2a5f4e, fd76980): 2100 ist
+kein Schaltjahr – Makro `SCHALT` (gregorianisch) statt `y & 3` in
+`apps/krb5.c`, `apps/tz.c`, `apps/arcutil.c` (hier sofort möglich),
+dazu mit den jeweiligen Rückports `task_regsrv.c`, HPFS (`hpfs.c`,
+`task_uhpfs.c`), `kernel/apm.c` (`day_of`), `gui/k16x.c` (`ft_dos`);
+ext-Modul (`mtime_fat`, Epoche-Bits, `MU_LEAP` in modutil.h) erst mit
+`EXT2.IFS`. Reiner C-Code ohne 32-Bit-Division.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
