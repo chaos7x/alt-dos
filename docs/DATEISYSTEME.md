@@ -859,8 +859,9 @@ Microsofts exFAT-Spezifikation von 2019), kein fremder Code:
   dort Stand und Prüfung; ein offenes Journal (nach Absturz unter
   Linux) spielt das Modul seit 12.12.2026 beim Einhängen nach, Stufe 2;
   ext3 schreibt seit 12.12.2026 mit eigenen Transaktionen im Journal,
-  Stufe 3; ext4 bleibt nur lesend, ebenso ein
-  nicht sauber abgemeldetes ext2; Zeiten jetzt mit Zeitzone aus `TZ`,
+  Stufe 3; ext4 bleibt nur lesend, ein
+  nicht sauber abgemeldetes ext2 prüft AUTOCHECK mit `UEXT2.EXE`
+  (CHKDSK für ext2/ext3 mit `/F`, Stufe 1b, 12.12.2026); Zeiten jetzt mit Zeitzone aus `TZ`,
   Schalter `/RO /UID:n /GID:n`). Für
   zu große Dateien gilt die FAPI-Grenze 4 GB. Größe: `EXT2.IFS` 8,4 KB
   (schreibend mit Journal 33,4 KB),

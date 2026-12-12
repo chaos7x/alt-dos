@@ -346,7 +346,7 @@ wcc $CFLAGS -fo=$B/lzx.o apps/lzx.c          # LZX (Cabinet, COREFONT)
 wcc $CFLAGS -fo=$B/regcli.o apps/regcli.c    # Registrierung: Kunde von REGSRV
 wcc $CFLAGS -DRC_SEGDS -DRC_NO_OEM -fo=$B/regcli_s.o apps/regcli.c  # dasselbe, Puffer in eigenem Segment
 wcc $CFLAGS -fo=$B/polcli.o apps/polcli.c    # Richtlinien lesen (CMD, TASKMAN, TASKMGR, SNTP)
-for t in cmd keyb a b c mem more find grep less chkdsk ufat ufat32 uhpfs uexfat $UTILAPPS; do
+for t in cmd keyb a b c mem more find grep less chkdsk ufat ufat32 uhpfs uexfat uext2 $UTILAPPS; do
     U=""
     case " $UTILAPPS " in *" $t "*) U="file $B/util.o" ;; esac
     case " $ARCAPPS " in *" $t "*) U="$U file $B/flate.o file $B/arcutil.o file $B/arc386.o" ;; esac
@@ -433,7 +433,7 @@ BINDAPPS="semtest share $ARCAPPS $LZHAPPS 7zdec 7za setver hostname dig nslookup
 # anderen bekommen bei der Dateisuche nur 8.3-Namen (wie OS/2 1.2)
 LFNAPPS="$ARCAPPS $LZHAPPS 7zdec 7za diff patch cmd attrib tree deltree grep print backup restore xcopy move join edit fm comp replace expand compress cut head tail wc uniq tr cat strings md5sum sha1sum hexdump xxd packdisk wget curl ftp smbcli sftp where du touch tee sed hexedit base64 sha256sum"
 wcc $CFLAGS -fo=$B/polcli.o apps/polcli.c    # Richtlinien lesen (CMD, TASKMAN, TASKMGR, SNTP)
-for t in cmd keyb a b c mem more find grep less chkdsk ufat ufat32 uhpfs uexfat $UTILAPPS; do
+for t in cmd keyb a b c mem more find grep less chkdsk ufat ufat32 uhpfs uexfat uext2 $UTILAPPS; do
     L=""
     case " $LFNAPPS " in *" $t "*) L="--lfn" ;; esac
     case " $BINDAPPS " in *" $t "*) L="$L --bind=$B/dstub.bin,$B/dstub.map" ;; esac
@@ -632,7 +632,7 @@ HDSYS3="$B/task_net1.exe NET1.EXE  $B/task_regsrv.exe REGSRV.EXE"
 # probiert sie nach dem Kopieren vom Ziel aus, probe_late in task_setup.c)
 # Diskette 5 (12.12.2026, Entscheidung des Nutzers): Dateisystem-Module
 # und ihre Werkzeuge - EXT2.IFS mit Journal passte nicht mehr auf 4
-HDSYS5="$B/ifs_hpfs.ifs HPFS.IFS  $B/task_uhpfs.exe UHPFS.EXE  $B/hpfsboot.bin HPFSBOOT.BIN  $B/ifs_ext2.ifs EXT2.IFS  $B/ifs_exfat.ifs EXFAT.IFS  $B/task_uexfat.exe UEXFAT.EXE"
+HDSYS5="$B/ifs_hpfs.ifs HPFS.IFS  $B/task_uhpfs.exe UHPFS.EXE  $B/hpfsboot.bin HPFSBOOT.BIN  $B/ifs_ext2.ifs EXT2.IFS  $B/ifs_exfat.ifs EXFAT.IFS  $B/task_uexfat.exe UEXFAT.EXE  $B/task_uext2.exe UEXT2.EXE"
 HDSYS4="$B/net_wd8003.sys WD8003.SYS  $B/net_3c503.sys 3C503.SYS  $B/net_3c509.sys 3C509.SYS  $B/net_pcnetisa.sys PCNETISA.SYS  $B/drv_e100.sys E100.SYS  $B/drv_tulip.sys TULIP.SYS  $B/drv_rhine.sys RHINE.SYS  $B/drv_epic.sys EPIC.SYS  $B/drv_dp83815.sys DP83815.SYS  $B/drv_uhci.sys UHCI.SYS  $B/drv_vioser.sys VIOSER.SYS  $B/task_qemuga.exe QEMUGA.EXE  $B/drv_viorng.sys VIORNG.SYS  $B/drv_vioball.sys VIOBAL.SYS  $B/drv_mga.sys MGA.SYS"
 # Symbole der eigenen GUI-Programme (eigene Zeichnungen, tools/mkicons.py)
 # im Verzeichnis der Oberflaeche \DOS\GUI (dort auch PROGRAMM.INI, die Einstellungen von PROGMAN)

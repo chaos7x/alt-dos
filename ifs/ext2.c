@@ -2759,12 +2759,23 @@ static unsigned long jw_phys(unsigned long pos)
 static int jsb_set(unsigned long start)
 {
     unsigned long b = jw_phys(0);
+    int k;
     if (!b || rd(b << S->sh))
         return -1;
     putbe32(dma() + 0x18, S->jseq);
     putbe32(dma() + 0x1C, start);
     dma()[0x2B] |= (unsigned char)JI_REVOKE;    /* wir schreiben Widerrufe */
-    return wr(b << S->sh);
+    if (wr(b << S->sh))
+        return -1;
+    if (!start)
+        return 0;
+    k = js_find(2);                             /* Journal belegt: auch nach */
+    if (k >= 0)                                 /* CHKDSK /F (in_use bleibt) */
+        JSD(S, k)[96] |= (unsigned char)INC_RECOVER;
+    if (rd(2) || (dma()[96] & INC_RECOVER))
+        return 0;
+    dma()[96] |= (unsigned char)INC_RECOVER;
+    return wr(2);
 }
 
 static int j_commit(void)

@@ -259,7 +259,7 @@ Diskette 5 (12.12.2026, Entscheidung des Nutzers, als EXT2.IFS mit
 Journal nicht mehr auf Diskette 4 passte): `atdos-fd5.img` mit den
 Dateisystem-Modulen und ihren Werkzeugen in `\DOS\SYSTEM` (build.sh
 `HDSYS5`: HPFS.IFS, UHPFS.EXE, HPFSBOOT.BIN, EXT2.IFS, EXFAT.IFS,
-UEXFAT.EXE); die CI lädt sie in `latest` mit hoch. In QEMU geprüft:
+UEXFAT.EXE, seit 12.12.2026 UEXT2.EXE); die CI lädt sie in `latest` mit hoch. In QEMU geprüft:
 SETUP zeigt „alle 5 Setup-Disketten“, fragt 2–5 ab, mit F4 = HPFS
 wandelt es danach um (UHPFS von Diskette 5), Neustart von HPFS.
 

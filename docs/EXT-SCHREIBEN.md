@@ -1,8 +1,8 @@
 # ext2, ext3 und ext4 schreibend (Konzept, 11.12.2026)
 
-Stand: **Stufe 0, 1, 2 und 3 umgesetzt (12.12.2026)**, Abschnitte
-„Stand Stufe 0 und 1“, „Stand Stufe 2“ und „Stand Stufe 3“ unten;
-Stufe 1b und 4 offen (Stufe 3 auf Wunsch des Nutzers: „an ext3 kann
+Stand: **Stufe 0, 1, 1b, 2 und 3 umgesetzt (12.12.2026)**, Abschnitte
+„Stand Stufe 0 und 1“, „Stand Stufe 1b“, „Stand Stufe 2“ und „Stand
+Stufe 3“ unten; Stufe 4 offen (Stufe 3 auf Wunsch des Nutzers: „an ext3 kann
 man sich noch heranwagen“). Konzept auf `main` seit
 11.12.2026, Umsetzung auf Wunsch des Nutzers („Merkliste und Stufe 0
 und 1?“, 12.12.2026).
@@ -149,6 +149,51 @@ Start von AT-DOS ist das Abbild bis auf Zeitstempel im Superblock
 (`s_wtime`, `s_lastcheck`, `s_kbytes_written` und dessen Prüfsumme)
 gleich der Kopie, die `e2fsck -fy` nachgespielt hat; `e2fsck -fn`
 sauber, Journal-Prüfsumme gleich. Das Modul geladen: 42.586 Byte.
+
+## Stand Stufe 1b (12.12.2026)
+
+Auf Wunsch des Nutzers („Dann baue erst einmal chkdsk“) umgesetzt:
+`apps/task_uext2.c` -> `UEXT2.EXE` (Diskette 5, `\DOS\SYSTEM`,
+`HDSYS5`; 20,4 KB Code, 2,6 KB Daten, BSS 52 KB). `CHKDSK X: [/F] [/V]`
+und AUTOCHECK (`/AUTO`) starten es über den Namen des Moduls.
+
+- Nimmt ext2 und ext3 (`FILETYPE`, `RECOVER`, `SPARSE_SUPER`,
+  `LARGE_FILE`, `resize_inode`); ext4-Merkmale (Extents, 64 Bit,
+  Prüfsummen …) lehnt es ab: „nur mit Linux e2fsck prüfbar“ (Stufe 4).
+- Durchgang 1 liest die Inode-Tabellen blockweise: reservierte Inodes,
+  Modus, Blockliste mit indirekten Blöcken (unzulässige Zeiger, doppelt
+  belegte Blöcke), `i_blocks`, Größe gegen Blöcke, gelöscht ohne
+  Löschzeit. Belegte Blöcke als Bitkarte in eigenen Segmenten (1 Bit je
+  Block), Inodes je 1 Bit benutzt/Verzeichnis, 16-Bit-Namenszähler und
+  4-Bit-Typ je Inode, Verzeichnistabelle sortiert.
+- Durchgang 2 prüft jedes Verzeichnis (`rec_len`/`name_len`, `.`/`..`,
+  Ziele gültig und benutzt, `file_type`, zweiter Name eines
+  Verzeichnisses) und den htree (Stufen, Grenzen, sortierte Hashes,
+  Hashbereich der Blätter; bei Fehler `INDEX_FL` aus).
+- Durchgang 3: Erreichbarkeit vom Stamm, Unerreichbares nach
+  `lost+found` (Name `#Inode`), `..` berichtigt; Durchgang 4:
+  Verweiszähler, namenlose Inodes (leer: freigeben, sonst nach
+  `lost+found`); Durchgang 5: Bitmaps und Zähler je Gruppe, Superblock.
+- `/F` kopiert doppelt belegte Blöcke (wie e2fsck), spielt ein offenes
+  Journal vorher nach (eigene Kopie des Nachspielcodes aus Stufe 2),
+  leert die Orphan-Liste und setzt am Ende `VALID_FS`, `s_lastcheck` und
+  den Einhängezähler 0. Ohne `/F` auf einem ext3 in Benutzung prüft es
+  den Stand an Ort und Stelle (Hinweis „Journal nicht leer“).
+- `EXT2.IFS` setzt `needs_recovery` jetzt bei jeder Transaktion wieder,
+  falls es fehlt: `CHKDSK /F` löscht es beim Nachspielen, das Laufwerk
+  bleibt danach eingehängt und beschreibbar.
+
+Geprüft in QEMU (reine Programmlogik): sauberes ext2 (1 KB) ohne und
+mit `/F` – keine Fehler. Gezielt mit `debugfs -w` beschädigtes ext2
+(falsche Zähler in Gruppe und Superblock, `links_count`, `i_blocks`,
+Größe, doppelt belegter Block, gelöschter Name, unerreichbares
+Verzeichnis, Name auf freien Inode, kaputter htree-Hash): UEXT2 meldet
+dieselben Funde wie `e2fsck -fn`, nach `UEXT2 /F` ist `e2fsck -fn`
+sauber und ein dritter Lauf meldet nichts. ext3 4 KB nach dem großen
+Schreiblauf: ohne `/F` sauber, `/F` spielt nach, danach COPY auf das
+Laufwerk und `e2fsck -fn` sauber. AUTOCHECK: ext2 mitten im Schreiben
+hart beendet („not clean“), beim nächsten Start prüft AUTOCHECK, danach
+`clean`, Schreiben geht.
 
 ## Stand Stufe 3 (12.12.2026)
 
@@ -480,7 +525,7 @@ RFC 1320, TEA ist gemeinfrei. Keine Patente bekannt (anders als exFAT).
 |---|---|---|
 | 0 | `DH_BLKSYNC`, `DH_UTCOFS` (umgesetzt als `DH_TZ`), KSEG-Puffer, Schalter `/RO /UID /GID` – erledigt bis auf KSEG (12.12.2026) | FAT/HPFS-Regression, QEMU |
 | 1 | ext2 schreibend inkl. htree, BMAP, Zustand, Zeitzone – erledigt (12.12.2026, htree ohne Teilen) | e2fsck, Linux-VM |
-| 1b | `UEXT2.EXE` (CHKDSK, /F, AUTOCHECK) | beschädigte Abbilder gegen e2fsck |
+| 1b | `UEXT2.EXE` (CHKDSK, /F, AUTOCHECK) – erledigt (12.12.2026) | beschädigte Abbilder gegen e2fsck |
 | 2 | Journal nachspielen (ext3/ext4) – erledigt (12.12.2026) | Vergleich mit `e2fsck -fy` |
 | 3 | ext3 schreibend mit eigenen Transaktionen – erledigt (12.12.2026) | logdump, Abbruchtests |
 | 4 | ext4-Merkmale aus der Tabelle, CRC32C | e2fsck, Linux-VM |
