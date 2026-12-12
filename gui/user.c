@@ -4415,23 +4415,7 @@ BOOL API UnionRect(LPRECT d, const RECT FAR *a, const RECT FAR *b)
 }
 
 /* Zeichenketten */
-static char lo_(char c) { return (char)(c >= 'A' && c <= 'Z' ? c + 32 : c); }
-short API lstrcmp(LPCSTR a, LPCSTR b) { return fstrcmp(a, b); }
-short API lstrcmpi(LPCSTR a, LPCSTR b) { return fstricmp(a, b); }
-LPSTR API AnsiUpper(LPSTR s)
-{
-    LPSTR p;
-    if (!SELOF(s)) return (LPSTR)(DWORD)(BYTE)(OFFOF(s) >= 'a' && OFFOF(s) <= 'z' ? OFFOF(s) - 32 : OFFOF(s));
-    for (p = s; *p; p++) if (*p >= 'a' && *p <= 'z') *p -= 32;
-    return s;
-}
-LPSTR API AnsiLower(LPSTR s)
-{
-    LPSTR p;
-    if (!SELOF(s)) return (LPSTR)(DWORD)(BYTE)lo_((char)OFFOF(s));
-    for (p = s; *p; p++) *p = lo_(*p);
-    return s;
-}
+/* lstrcmp/lstrcmpi, AnsiUpper/AnsiLower: user2.c (nach Sprache) */
 LPSTR API AnsiNext(LPCSTR s) { return (LPSTR)(*s ? s + 1 : s); }
 LPSTR API AnsiPrev(LPCSTR a, LPCSTR s) { return (LPSTR)(s > a ? s - 1 : a); }
 

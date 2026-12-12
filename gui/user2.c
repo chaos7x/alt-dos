@@ -486,6 +486,73 @@ static int alpha(BYTE c)
            (c >= 0xC0 && c != 0xD7 && c != 0xF7);
 }
 BOOL API IsCharAlpha(WORD c) { return alpha((BYTE)c); }
+
+/* Grundbuchstabe der Latin-1-Zeichen C0h-FFh ('*' = kein Buchstabe) */
+static const char __far lat_base[] =
+    "AAAAAAACEEEEIIIIDNOOOOO*OUUUUYTSAAAAAAACEEEEIIIIDNOOOOO*OUUUUYTY";
+/* Gewicht eines Zeichens: Buchstaben hinter allen anderen Zeichen,
+   Umlaute beim Grundbuchstaben; *acc Akzent, *lc klein */
+static WORD cweight(BYTE c, BYTE *acc, BYTE *lc)
+{
+    *acc = 0; *lc = 0;
+    if (c >= 'a' && c <= 'z') { *lc = 1; return 0x100 + c - 32; }
+    if (c >= 'A' && c <= 'Z') return 0x100 + c;
+    if (c >= 0xC0 && lat_base[c - 0xC0] != '*') {
+        *acc = (BYTE)(c - 0xBF);
+        *lc = c >= 0xDF;
+        return 0x100 + (BYTE)lat_base[c - 0xC0];
+    }
+    return c;
+}
+/* Vergleich nach Sprache wie lstrcmp von Windows 3.1: erst Buchstaben
+   (ae wie a, a vor B), dann Akzente, dann Gross vor klein */
+static short ansi_cmp(LPCSTR a, LPCSTR b, int icase)
+{
+    short lvl, d;
+    for (lvl = 0; lvl < (icase ? 2 : 3); lvl++) {
+        LPCSTR p = a, q = b;
+        for (;; p++, q++) {
+            static BYTE a1, l1, a2, l2;         /* SS != DS: nicht lokal */
+            WORD w1 = cweight((BYTE)*p, &a1, &l1);
+            WORD w2 = cweight((BYTE)*q, &a2, &l2);
+            if (!*p || !*q) {
+                if (*p != *q)
+                    return *p ? 1 : -1;
+                break;
+            }
+            d = lvl == 0 ? (w1 > w2) - (w1 < w2) :
+                lvl == 1 ? (a1 > a2) - (a1 < a2) : (l1 > l2) - (l1 < l2);
+            if (d)
+                return d;
+        }
+    }
+    return 0;
+}
+short API lstrcmp(LPCSTR a, LPCSTR b) { return ansi_cmp(a, b, 0); }
+short API lstrcmpi(LPCSTR a, LPCSTR b) { return ansi_cmp(a, b, 1); }
+/* AnsiUpper/AnsiLower: Latin-1 wie AnsiUpperBuff (ss und y-Trema bleiben) */
+static BYTE up_(BYTE c)
+{
+    return (BYTE)((c >= 'a' && c <= 'z') || (c >= 0xE0 && c != 0xF7 && c != 0xFF) ? c - 32 : c);
+}
+static BYTE lo_(BYTE c)
+{
+    return (BYTE)((c >= 'A' && c <= 'Z') || (c >= 0xC0 && c <= 0xDE && c != 0xD7) ? c + 32 : c);
+}
+LPSTR API AnsiUpper(LPSTR s)
+{
+    LPSTR p;
+    if (!SELOF(s)) return (LPSTR)(DWORD)up_((BYTE)OFFOF(s));
+    for (p = s; *p; p++) *p = up_(*p);
+    return s;
+}
+LPSTR API AnsiLower(LPSTR s)
+{
+    LPSTR p;
+    if (!SELOF(s)) return (LPSTR)(DWORD)lo_((BYTE)OFFOF(s));
+    for (p = s; *p; p++) *p = lo_(*p);
+    return s;
+}
 BOOL API IsCharAlphaNumeric(WORD c) { return alpha((BYTE)c) || ((BYTE)c >= '0' && (BYTE)c <= '9'); }
 WORD API AnsiUpperBuff(LPSTR s, WORD n)
 {

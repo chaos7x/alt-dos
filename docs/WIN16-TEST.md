@@ -336,6 +336,10 @@ getrennt, je Fund ein Commit mit dem Testfall, der ihn zeigt.
   WM_LBUTTONDBLCLK wie einen Klick).
 - wsprintf: `#` (0x/0X vor x/X), `h` als Größenangabe (`%hs`),
   unbekannte Art wie Windows als Text (`%+d` -> „+d“).
+- Zeichenketten: `lstrcmp`/`lstrcmpi` nach Sprache (Buchstaben hinter
+  Satzzeichen, ä beim a, a vor B, dann Akzent, dann groß vor klein),
+  `AnsiUpper`/`AnsiLower` mit Latin-1 (ß bleibt), `OemToAnsi` setzt
+  die Bildzeichen 14h/15h in ¶/§ um.
 
 ## Grenzen und Regeln
 

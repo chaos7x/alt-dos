@@ -20,6 +20,12 @@ BYTE oem2ansi(BYTE c)
 BYTE ansi2oem(BYTE c) { return c < 0x80 ? c : a2o[c - 0x80]; }
 
 /* ---- KEYBOARD ---- */
+/* Text: wie Windows auch die Bildzeichen 14h/15h (Pilcrow, Paragraph) -
+   nicht in oem2ansi, das auch Tasten (Strg+T/U) umsetzt */
+static BYTE o2a_txt(BYTE c)
+{
+    return c == 0x14 ? 0xB6 : c == 0x15 ? 0xA7 : oem2ansi(c);
+}
 short API AnsiToOem(LPCSTR a, LPSTR o)
 {
     while (*a)
@@ -30,7 +36,7 @@ short API AnsiToOem(LPCSTR a, LPSTR o)
 BOOL API OemToAnsi(LPCSTR o, LPSTR a)
 {
     while (*o)
-        *a++ = oem2ansi(*o++);
+        *a++ = o2a_txt(*o++);
     *a = 0;
     return -1;
 }
@@ -42,7 +48,7 @@ void API AnsiToOemBuff(LPCSTR a, LPSTR o, WORD n)
 void API OemToAnsiBuff(LPCSTR o, LPSTR a, WORD n)
 {
     while (n--)
-        *a++ = oem2ansi(*o++);
+        *a++ = o2a_txt(*o++);
 }
 
 /* ---- SHELL ---- */
