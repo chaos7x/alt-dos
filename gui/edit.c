@@ -45,6 +45,10 @@ static struct ed ed[NED];
 #define ES_AUTOHSCROLL  0x0080
 #define ES_PASSWORD     0x0020
 #define ES_READONLY     0x0800
+#define ES_UPPERCASE    0x0008
+#define ES_LOWERCASE    0x0010
+WORD API AnsiUpperBuff(LPSTR s, WORD n);       /* user2.c */
+WORD API AnsiLowerBuff(LPSTR s, WORD n);
 #define WS_HSCROLL      0x00100000UL
 #define WS_VSCROLL      0x00200000UL
 
@@ -367,6 +371,15 @@ static void show_caret(struct ed *e)
 }
 
 /* Rueckgaengig: ganze Kopie vor einer Aenderungsfolge */
+/* ES_UPPERCASE/ES_LOWERCASE: neuer Text wird umgewandelt (3.1, R_CTL) */
+static void fold(struct ed *e, char FAR *t, WORD n)
+{
+    struct wnd FAR *w = wptr(e->h);
+    if (!w || !n) return;
+    if (w->style & ES_UPPERCASE) AnsiUpperBuff(t, n);
+    else if (w->style & ES_LOWERCASE) AnsiLowerBuff(t, n);
+}
+
 static void snap(struct ed *e)
 {
     if (e->useg) {
@@ -411,8 +424,10 @@ static int repl(struct ed *e, WORD a, WORD b, const char FAR *s, WORD n, int typ
     }
     t = T(e);
     fmove(t + a + n, t + b, e->len - b);
-    if (n)
+    if (n) {
         fmemcpy(t + a, s, n);
+        fold(e, t + a, n);
+    }
     e->len = e->len - (b - a) + n;
     t[e->len] = 0;
     e->sa = e->sc = a + n;
@@ -435,6 +450,7 @@ static void set_text(struct ed *e, LPCSTR s)
     if (n)
         fmemcpy(T(e), s, n);
     T(e)[n] = 0;
+    fold(e, T(e), n);
     e->len = n;
     e->sa = e->sc = 0;
     e->top = e->left = 0;
@@ -1102,6 +1118,8 @@ LONG FAR PASCAL edit_proc(HWND h, WORD m, WORD wp, DWORD lp)
         return MAKELONG(e->sa < e->sc ? e->sa : e->sc, e->sa < e->sc ? e->sc : e->sa);
     case 0x0401: {                              /* EM_SETSEL             */
         WORD a = LOWORD(lp), b = HIWORD(lp);
+        if (a == 0xFFFF)                        /* 3.1: Markierung weg,   */
+            a = b = e->sc;                      /* Schreibmarke bleibt    */
         if (a > e->len) a = e->len;
         if (b > e->len) b = e->len;
         if (a == 0 && b == 0xFFFF) b = e->len;
@@ -1137,7 +1155,7 @@ LONG FAR PASCAL edit_proc(HWND h, WORD m, WORD wp, DWORD lp)
     case 0x040A: return e->nl;                  /* EM_GETLINECOUNT       */
     case 0x040B: {                              /* EM_LINEINDEX          */
         WORD k = wp == 0xFFFF ? line_of(e, e->sc) : wp;
-        return k < e->nl ? (LONG)LS(e)[k] : -1L;
+        return k < e->nl ? (LONG)LS(e)[k] : 0xFFFFL;  /* 3.1: WORD -1 */
     }
     case 0x040C:                                /* EM_SETHANDLE          */
         if (e->own) {
@@ -1170,6 +1188,8 @@ LONG FAR PASCAL edit_proc(HWND h, WORD m, WORD wp, DWORD lp)
     }
     case 0x0412:                                /* EM_REPLACESEL         */
         repl(e, e->sa, e->sc, (LPCSTR)lp, fstrlen((LPCSTR)lp), 0);
+        e->ucan = 0;                            /* 3.1: kein Rueckgaengig */
+        e->utyp = 0;
         return 0;
     case 0x0414: {                              /* EM_GETLINE            */
         WORD k = wp, n, max = *(WORD FAR *)lp;
@@ -1188,6 +1208,7 @@ LONG FAR PASCAL edit_proc(HWND h, WORD m, WORD wp, DWORD lp)
         return line_of(e, wp == 0xFFFF ? e->sc : wp);
     case 0x041B: return 1;                      /* EM_SETTABSTOPS        */
     case 0x041C: e->pwc = (BYTE)wp; redraw(e); return 0;
+    case 0x0422: return e->pwc;                 /* EM_GETPASSWORDCHAR    */
     case 0x041D: e->ucan = 0; return 0;         /* EM_EMPTYUNDOBUFFER    */
     case 0x041E: return e->top;                 /* EM_GETFIRSTVISIBLELINE */
     case 0x041F: e->ro = wp ? 1 : 0; return 1;  /* EM_SETREADONLY        */

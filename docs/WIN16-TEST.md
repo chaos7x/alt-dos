@@ -483,6 +483,15 @@ Commit):
   WM_LBUTTONDOWN). Leertaste drückt bei WM_KEYDOWN und klickt bei
   WM_KEYUP; der Dialog-Manager schickt für Pfeile in Optionsgruppen und
   Kürzel beides. Danach 303 gleich, 52 abweichend.
+- **Eingabefeld** (`gui/edit.c`): EM_REPLACESEL lässt sich nicht
+  rückgängig machen (EM_CANUNDO danach 0); EM_SETSEL mit Anfang −1
+  hebt die Markierung auf und lässt die Schreibmarke stehen;
+  EM_LINEINDEX außerhalb liefert FFFFh (WORD −1); ES_UPPERCASE/
+  ES_LOWERCASE wandeln Text beim Anlegen, Setzen und Tippen um
+  (AnsiUpperBuff/AnsiLowerBuff); EM_GETPASSWORDCHAR (0422h) neu.
+  Gewollt bleibt ES_READONLY: Windows 3.1 fügt per WM_CHAR geschickte
+  Zeichen trotzdem ein, AT-DOS nicht (`abweich.txt`). Danach 319
+  gleich, 34 abweichend.
 
 ## Grenzen und Regeln
 

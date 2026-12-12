@@ -10,3 +10,5 @@ KERNEL.Local.LocalSize.100 frei eigene Halde rundet mit 2-Byte-Kopf auf 4 (102 s
 # Folgen (R_MSG): einzelne Eintraege, die vor dem Vergleich herausfallen
 Folge:*:0009 frei nicht dokumentierte interne Nachricht von Windows 3.1 (vor WM_WINDOWPOSCHANGING)
 USER.Seq.DestroyWindow.P.danach frei aktiv wird danach ein Fenster eines anderen Programms (Windows: Programm-Manager), unter RUNALL in AT-DOS keins
+# Steuerelemente (R_CTL)
+USER.Ctl.Edit.ReadOnly.* gewollt Windows 3.1 fuegt per WM_CHAR geschickte Zeichen auch in ES_READONLY ein; AT-DOS schuetzt das Feld (EM_SETREADONLY liefert gleich)
