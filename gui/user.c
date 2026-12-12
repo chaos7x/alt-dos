@@ -2699,7 +2699,8 @@ HWND API CreateWindowEx(DWORD ex, LPCSTR cname, LPCSTR title, DWORD style,
         if (!menu && cl[c].menu && !cl[c].internal)
             w->menu = LoadMenu(hinst, cl[c].menu);
     }
-    w->sb[0][1] = w->sb[1][1] = 100;
+    w->sb[0][1] = (style & WS_HSCROLL) ? 100 : 0;  /* 3.1 (R_CTL): 0..100 nur */
+    w->sb[1][1] = (style & WS_VSCROLL) ? 100 : 0;  /* mit Leiste, sonst 0..0  */
     w_settext(w, title && SELOF(title) ? title : "");
     p = parent ? wptr(parent) : 0;
     cs.x = x; cs.y = y;                         /* wie uebergeben (Kinder: */
@@ -4272,6 +4273,10 @@ void sb_show(HWND h, WORD bar, int on)
         st = on ? st | WS_VSCROLL : st & ~WS_VSCROLL;
     if (st == w->style)
         return;
+    if (on && (bar == 0 || bar == 3) && !w->sb[0][0] && !w->sb[0][1])
+        w->sb[0][1] = 100;                      /* neue Leiste: 0..100    */
+    if (on && (bar == 1 || bar == 3) && !w->sb[1][0] && !w->sb[1][1])
+        w->sb[1][1] = 100;
     w->style = st;
     calc_client(w);
     w->need_ncpaint = 1, w->ncsub = 0, pend_any = 1;
@@ -4282,6 +4287,8 @@ void sb_show(HWND h, WORD bar, int on)
 /* wie Windows: Bereich leer (lo = hi) blendet die Leiste aus, sonst ein */
 void API SetScrollRange(HWND h, short bar, short lo, short hi, BOOL redraw)
 {
+    if (lo > hi)                                /* 3.1 (R_CTL): ungueltig, */
+        return;                                 /* bleibt wie es war       */
     sb_setrange(h, bar, lo, hi, redraw);
     if (bar == 0 || bar == 1)
         sb_show(h, bar, lo != hi);

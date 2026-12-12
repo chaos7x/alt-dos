@@ -773,10 +773,16 @@ WORD API GetDlgItemInt(HWND d, short id, BOOL FAR *ok, BOOL sgn)
     GetDlgItemText(d, id, b, sizeof(b));
     while (b[i] == ' ') i++;
     if (sgn && b[i] == '-') { neg = 1; i++; }
-    for (; b[i] >= '0' && b[i] <= '9'; i++) { v = v * 10 + (b[i] - '0'); any = 1; }
-    while (b[i] == ' ') i++;
-    if (ok) *ok = any && !b[i] && v <= (sgn ? 32767L : 65535L);
-    return (WORD)(neg ? -v : v);
+    for (; b[i] >= '0' && b[i] <= '9'; i++) {
+        if (v < 100000L) v = v * 10 + (b[i] - '0');
+        any = 1;
+    }
+    if (v > (sgn ? (neg ? 32768L : 32767L) : 65535L)) {   /* 3.1: Ueberlauf */
+        if (ok) *ok = 0;                                    /* liefert 0      */
+        return 0;
+    }
+    if (ok) *ok = any && !b[i];                 /* 3.1: auch Leerzeichen dahinter */
+    return (WORD)(neg ? -v : v);                /* ist ein Fehler (Wert bleibt)   */
 }
 BOOL API CheckDlgButton(HWND d, short id, WORD c) { send_msg(GetDlgItem(d, id), 0x0401, c, 0); return 1; }
 WORD API IsDlgButtonChecked(HWND d, short id) { return (WORD)send_msg(GetDlgItem(d, id), 0x0400, 0, 0); }

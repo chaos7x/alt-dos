@@ -510,6 +510,12 @@ Commit):
   CB_LIMITTEXT (Windows liefert Reste aus den Argumenten); gewollt:
   WS_BORDER am Feld (bei uns zeichnet das Feld den Rahmen). Danach 340
   gleich, 9 abweichend.
+- **Bildlauf und GetDlgItemInt** (`gui/user.c`, `gui/dlg.c`): Leisten
+  beginnen mit 0..0, nur Fenster mit WS_HSCROLL/WS_VSCROLL (oder eine
+  per ShowScrollBar neu gezeigte Leiste) mit 0..100; SetScrollRange mit
+  Anfang > Ende wird übergangen. GetDlgItemInt: Leerzeichen hinter der
+  Zahl ist ein Fehler (Wert bleibt), Überlauf liefert 0 mit Fehler.
+  Danach R_CTL 349 gleich, 6 gewollt/frei, 0 ungeklärt.
 
 ## Grenzen und Regeln
 
