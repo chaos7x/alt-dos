@@ -1241,8 +1241,10 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   hängt; `COPY P:*.* A:\` für eine Fehlermeldung). Ab Werk aus,
   eingeschaltet mit `SET PROCFS=P:` (beliebiger Buchstabe) in der CONFIG.SYS;
   `SET PROCFS=C:\PROC` (12.12.2026) hängt es ohne Laufwerksbuchstaben als
-  Verzeichnis ein (wie JOIN, das Verzeichnis legt der Start leer an; DIR
-  zeigt `<JUNCTION> PROC [PROCFS]`, JOIN `PROCFS => C:\PROC`)
+  Verzeichnis ein (wie JOIN, das Verzeichnis legt der Start leer und mit
+  dem Attribut System an – `DIR` zeigt es erst mit `/A` als
+  `<JUNCTION> PROC [PROCFS]`, `DIR /S` steigt nicht hinein, `CD PROC`
+  geht; JOIN zeigt `PROCFS => C:\PROC`)
 - `FM [Verz1 [Verz2]]`, der AT-DOS-Dateimanager: zwei Verzeichnisfenster
   nebeneinander (Tab wechselt), Einfg/Grau + - * markieren, F3 Ansehen
   im eigenen Betrachter nach dem Vorbild von mcview (beliebig große

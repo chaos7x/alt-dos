@@ -8798,8 +8798,9 @@ void __far kmain(void)
                                                 /* PANIC.DAT vorbereiten  */
     if ((i = procfs_boot(line, sizeof(line))) >= 0) {   /* PROCFS=C:\PROC: */
         ifs_orig[0] = 0;                        /* JOIN von VOL_HID, ein  */
-        if (!ifs_isdir(i, line) && !vol[i].was_dirty)   /* leeres Verzeich- */
-            ifs_mkdir(i, line);                 /* nis wie bei JOIN       */
+        if (!ifs_isdir(i, line) && !vol[i].was_dirty && /* leeres Verzeich- */
+            !ifs_mkdir(i, line))                /* nis wie bei JOIN, mit  */
+            ifs_setinfo(i, line, 1, 0x04, 0, 0);    /* System: DIR ohne /A */
         for (k = 0; ifs_readdir(i, line, k, &fi_u.r.jde) == 0; k++)
             if (!(fi_u.r.jde.name[0] == '.' && (!fi_u.r.jde.name[1] ||
                   (fi_u.r.jde.name[1] == '.' && !fi_u.r.jde.name[2]))))

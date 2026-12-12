@@ -123,8 +123,10 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   `join_drv[]`, `vk_owner` und `vol_present` kennen NVOL, alle
   Prüfungen von Programmeingaben bleiben bei NDRIVE, also erreicht kein
   Buchstabe den Platz). kmain hängt ihn nach `procfs_boot` per JOIN ein
-  (Verzeichnis leer anlegen, nicht auf unsauberem Laufwerk; ist es nicht
-  leer, bleibt es aus), JOIN-Pfad hinter denen von A:–Z: (`KLOG_OFF`
+  (Verzeichnis leer anlegen, nicht auf unsauberem Laufwerk, Attribut
+  System – Entscheidung des Nutzers: DIR zeigt es erst mit `/A`, `DIR /S`
+  läuft nicht hinein, FM zeigt es; ein schon vorhandenes Verzeichnis
+  behält seine Attribute; ist es nicht leer, bleibt es aus), JOIN-Pfad hinter denen von A:–Z: (`KLOG_OFF`
   dahinter). DosQJoin nimmt Plätze bis NVOL – JOIN und DIR fragen 32 ab.
   Kosten: 66 Byte DGROUP (IDATA wird bis zur Seitengrenze aufgefüllt),
   8 Byte im ersten Codesegment. Grundlage für spätere Laufwerke ohne
