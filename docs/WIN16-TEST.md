@@ -354,6 +354,10 @@ getrennt, je Fund ein Commit mit dem Testfall, der ihn zeigt.
   `GetPrivateProfileInt` liest 0x.. sedezimal und gibt bei Text ohne
   Zahl 0 statt der Vorgabe.
 - `AddAtom("")`/`GlobalAddAtom("")` geben 0 wie Windows.
+- `GlobalFlags` meldet GMEM_DISCARDABLE (0100h) für Blöcke, die so
+  angelegt oder per GMEM_MODIFY so markiert sind. `LocalSize` rundet
+  bei festen Blöcken auf 102 statt 100 – als „frei“ in `abweich.txt`
+  (eigene Halde, zugesichert ist nur ≥ angefordert).
 
 ## Grenzen und Regeln
 

@@ -713,6 +713,29 @@ void API FatalAppExit(WORD f, LPCSTR msg)
    GlobalReAlloc wieder fuellt (PROGMAN laedt seine Gruppen so nach) */
 #define NDISC 16
 static WORD gdisc[NDISC];
+/* mit GMEM_DISCARDABLE angelegt (GlobalFlags meldet 0100h) */
+static WORD gdable[NDISC];
+static void dable_set(WORD h, int on)
+{
+    int i, f = -1;
+    for (i = 0; i < NDISC; i++) {
+        if (gdable[i] == (h | 7)) {
+            if (!on) gdable[i] = 0;
+            return;
+        }
+        if (!gdable[i] && f < 0) f = i;
+    }
+    if (on && f >= 0)
+        gdable[f] = h | 7;
+}
+static int dable_at(WORD h)
+{
+    int i;
+    for (i = 0; i < NDISC; i++)
+        if (h && gdable[i] == (h | 7))
+            return 1;
+    return 0;
+}
 static int disc_at(WORD h)
 {
     int i;
@@ -748,14 +771,20 @@ WORD API GlobalAlloc(WORD flags, DWORD size)
     s = seg_new(size ? (WORD)size : 1);          /* Kernel nullt immer */
     if (!s)
         glogn("GlobalAlloc gescheitert: ", (WORD)size);
-    else if (!size && (flags & 0x02))           /* GMEM_MOVEABLE         */
-        disc_set(s, 1);
+    else {
+        if (!size && (flags & 0x02))            /* GMEM_MOVEABLE         */
+            disc_set(s, 1);
+        if ((flags & 0x0102) == 0x0102)         /* MOVEABLE|DISCARDABLE  */
+            dable_set(s, 1);
+    }
     return s;
 }
 WORD API GlobalReAlloc(WORD h, DWORD size, WORD flags)
 {
-    if (flags & 0x80)                           /* GMEM_MODIFY: nur Merker */
+    if (flags & 0x80) {                         /* GMEM_MODIFY: nur Merker */
+        dable_set(h, (flags & 0x0100) != 0);
         return h;
+    }
     if (h && (size > 0x10000UL || g_hsize(h)))  /* grosser Block: neu     */
         return g_hrealloc(h, size);
     if (!h) {
@@ -773,12 +802,15 @@ WORD API GlobalReAlloc(WORD h, DWORD size, WORD flags)
     }
     return h;
 }
-WORD API GlobalFree(WORD h) { disc_set(h, 0); if (!g_hfree(h)) seg_del(h & ~3u | 7); return 0; }
+WORD API GlobalFree(WORD h) { disc_set(h, 0); dable_set(h, 0); if (!g_hfree(h)) seg_del(h & ~3u | 7); return 0; }
 DWORD API GlobalLock(WORD h) { return h && disc_at(h) < 0 ? MAKELONG(0, h | 7) : 0; }
 BOOL API GlobalUnlock(WORD h) { (void)h; return 0; }
 DWORD API GlobalSize(WORD h) { DWORD g = g_hsize(h); return g ? g : h && disc_at(h) < 0 ? (DWORD)lsl_(h | 7) + 1 : 0; }
 DWORD API GlobalHandle(WORD sel) { return MAKELONG(sel, sel); }
-WORD API GlobalFlags(WORD h) { return disc_at(h) >= 0 ? 0x4000 : 0; }   /* GMEM_DISCARDED */
+WORD API GlobalFlags(WORD h)                    /* GMEM_DISCARDED/-ABLE  */
+{
+    return (disc_at(h) >= 0 ? 0x4000 : 0) | (dable_at(h) ? 0x0100 : 0);
+}
 DWORD API GlobalCompact(DWORD n) { (void)n; return 0x100000UL; }
 WORD API LockSegment(WORD s) { return s; }
 void API UnlockSegment(WORD s) { (void)s; }
