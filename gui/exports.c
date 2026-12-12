@@ -83,7 +83,7 @@ void FAR *exp_find(LPCSTR mod, WORD ord, WORD FAR *isconst)
     if (!fstricmp(mod, "KERNEL")) {
         if (ord == 114) { *isconst = 1; return MKFP(0, 8); }        /* __AHINCR  */
         if (ord == 113) { *isconst = 1; return MKFP(0, 3); }        /* __AHSHIFT */
-        if (ord == 178) { *isconst = 1; return MKFP(0, 0x0413); }   /* __WINFLAGS */
+        if (ord == 178) { *isconst = 1; return MKFP(0, win_flags()); }   /* __WINFLAGS */
         if (ord == 332)                                             /* THHOOK    */
             return (void FAR *)thhook;
         if (ord == 193) {                                           /* __0040H   */

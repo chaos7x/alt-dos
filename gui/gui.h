@@ -103,6 +103,7 @@ void  glogfn(LPCSTR s, WORD v);                  /* fern: s + hex */
 WORD  seg_new(WORD bytes);                       /* DosAllocSeg, 0 = Fehler */
 void  seg_del(WORD sel);
 extern WORD gui_ds;
+WORD win_flags(void);                    /* GetWinFlags/__WINFLAGS (k16x.c) */
 extern WORD gcs_lo, gcs_hi;                     /* Codeselektoren der GUI */
 #define gui_code(s) (((s) | 7) >= gcs_lo && ((s) | 7) <= gcs_hi)
 

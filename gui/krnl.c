@@ -560,7 +560,6 @@ void init_task_c(void)
 
 WORD API WaitEvent(WORD task) { (void)task; return 0; }
 DWORD API GetVersion(void) { return 0x06000A03UL; }   /* Win 3.10, DOS 6.0 */
-DWORD API GetWinFlags(void) { return 0x0413UL; }     /* PMODE|286|STANDARD|CPU386? */
 
 short API GetModuleFileName(WORD hinst, LPSTR buf, short n)
 {

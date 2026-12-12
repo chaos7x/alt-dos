@@ -3477,6 +3477,19 @@ das Systemverzeichnis (`%WINDIR%\SYSTEM`, bei uns `C:\DOS\GUI\SYSTEM`).
 Testreihe RUNALL (R_KRNL, R_USER,
 R_MSG, R_CTL, R_DLG) unverändert 0 ungeklärt.
 
+## Shareware: Paint Shop Pro 3.11 (12.12.2026, 6.6)
+
+Erster Shareware-Prüfstein (aus dem SUNET-Archiv der Winsock-Sammlung,
+nicht im Repository): das Setup von Paint Shop Pro 3.11 brach mit „A
+80386 or higher microprocessor is required“ ab. `GetWinFlags` und die
+Konstante `__WINFLAGS` (KERNEL.178, `exp_find`) meldeten fest 0413h
+(WF_CPU286). Jetzt wie Windows 3.1 im Standardmodus: WF_PMODE |
+WF_STANDARD, dazu die echte CPU aus `FAPI_SYSINFO` (WF_CPU286/386/486)
+und WF_80x87 nur mit Koprozessor – W3.11 mit `WIN /S` auf dem 486 meldet
+0419h (`tests/win16/gegenprobe/w311-std`). Code `win_flags()` in
+`gui/k16x.c`. In QEMU geprüft: Setup kopiert nach `C:\PSP`, PSP startet,
+neues Bild (MDI), Öffnen-Dialog, `GAMMA.TIF` wird angezeigt.
+
 ## Verlauf aus CLAUDE.md
 
 Aus CLAUDE.md hierher verschoben (08.12.2026, Wunsch des Nutzers: CLAUDE.md

@@ -892,3 +892,27 @@ short mod_builtin_path(WORD h, LPSTR buf, short n)
     fstrncpy(buf, p, n);
     return fstrlen(buf);
 }
+
+/* ---- GetWinFlags / __WINFLAGS ------------------------------------------ */
+/* Wie Windows 3.1 im Standardmodus: WF_PMODE|WF_STANDARD, dazu die echte
+   CPU (WF_CPU286/386/486) und WF_80x87 nur mit Koprozessor (W3.11 /S auf
+   einem 486: 0419h). Vorher fest 0413h (286) - das Setup von Paint Shop
+   Pro 3.11 bricht dann mit "80386 erforderlich" ab. */
+static struct fapi_sysinfo wf_si;       /* fern (-zt0), ueber fapi_sel    */
+static WORD wf_val;
+
+WORD win_flags(void)
+{
+    if (!wf_val) {
+        wf_val = 0x0011;
+        if (FAPI_FAILED(fapi_sel(FAPI_SYSINFO, SELOF((void FAR *)&wf_si),
+                                 OFFOF((void FAR *)&wf_si), 0, 0)))
+            wf_val |= 0x0402;
+        else
+            wf_val |= (wf_si.cpu >= 4 ? 0x0008 : wf_si.cpu == 3 ? 0x0004 : 0x0002)
+                    | (wf_si.fpu ? 0x0400 : 0);
+    }
+    return wf_val;
+}
+
+DWORD API GetWinFlags(void) { return win_flags(); }
