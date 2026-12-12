@@ -75,6 +75,7 @@ extern fpu_nm_
 extern _gdtr, _idtr
 extern v86_exc_, v86_tick_, _fault_vm, dpmi_trap_, swap_pf_
 extern _kpit_div, _kpit_acc
+extern _prof_sel, _prof_i
 
 ; ---------------------------------------------------------------------------
 segment _TEXT
@@ -799,7 +800,10 @@ irq0:
         ; Stack: [ds] [ax] [eip 4] [cs 4] [eflags 4] ...
         push    bp
         mov     bp, sp
-        test    byte [bp+16], 2         ; VM
+        cmp     word [_prof_sel], 0     ; SET PROFILE= (procfs.c): CS:IP
+        je      .npf                    ; in den Ring (KTEXT5: das erste
+        call    KCODE5:prof_tick        ; Segment ist voll)
+.npf:   test    byte [bp+16], 2         ; VM
         jnz     .pre
         test    byte [bp+10], 3
         jz      .nopre
@@ -1908,3 +1912,24 @@ kstack_top:
 
 segment _BSSEND
 bss_end:
+
+; Stichprobe fuer SET PROFILE= (irq0, BP = Rahmen: CS bei +10, IP bei +6),
+; 16380 Eintraege im Ring prof_sel; AX darf irq0 hier verlieren
+segment KTEXT5
+prof_tick:
+        push    es
+        push    bx
+        mov     es, [_prof_sel]
+        mov     bx, [_prof_i]
+        mov     ax, [bp+10]
+        mov     [es:bx], ax
+        mov     ax, [bp+6]
+        mov     [es:bx+2], ax
+        add     bx, 4
+        cmp     bx, 65520
+        jb      .w
+        xor     bx, bx
+.w:     mov     [_prof_i], bx
+        pop     bx
+        pop     es
+        retf

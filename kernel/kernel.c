@@ -2540,9 +2540,12 @@ static int vol_key(int d)
    sonst immer zuerst (CMD verhungerte neben XCOPY an der Treibersperre) */
 static int lock_waiter(unsigned w)
 {
-    int n, t;
-    for (n = 1; n <= NTASK; n++) {
-        t = (current + n) % NTASK;
+    int n, t = current;                 /* ohne Division: % NTASK war auf
+                                           dem 386 bei jeder Freigabe 96
+                                           IDIV (8 % der Zeit, PROFILE) */
+    for (n = 0; n < task_top; n++) {
+        if (++t >= task_top)
+            t = 0;
         if (task[t].state != T_FREE && task[t].wait_k == w)
             return t;
     }

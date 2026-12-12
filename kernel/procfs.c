@@ -48,13 +48,18 @@ extern unsigned short irq_hcs[48];
 void __far v86_pfs(int t, unsigned *v); /* v86.c: Zustand einer Box     */
 
 static unsigned pb_sel, pb_len, pb_cur = 0xFFFF;
+unsigned prof_sel, prof_i;              /* start.asm irq0: Stichproben    */
+static unsigned prof_buf;               /* (SET PROFILE=, 6.6)            */
+#define PROF_SZ 65520u                  /* 16380 x CS:IP, ~163 s          */
 static unsigned long pb_ser, ser;
 signed char pfs_drive = -1;             /* k2misc.c kinit_done            */
 
-#define NPF 13
+#define NPF 14
+#define PF_PROF 13                      /* PROFILE: Ring binaer, je 4 Byte
+                                           CS, IP; Oeffnen friert ihn ein */
 static const char KS pnames[NPF][9] = {
     "VERSION", "UPTIME", "MEMINFO", "CACHE", "TASKS", "LOCKS", "KSEG",
-    "DRIVERS", "BLKDEV", "DRIVES", "FILES", "BOXES", "DMESG"
+    "DRIVERS", "BLKDEV", "DRIVES", "FILES", "BOXES", "DMESG", "PROFILE"
 };
 
 /* ---- Ausgabe ------------------------------------------------------------ */
@@ -490,7 +495,12 @@ static int __far p_mount(int d)
 static int __far p_open(int d, const char *path, struct ifs_file __far *f)
 {
     int i = find(path);
-    if (i < 0 || gen(i))
+    if (i == PF_PROF) {
+        if (!prof_buf)
+            return IFS_ERR;
+        prof_sel = 0;                   /* einfrieren                      */
+        pb_len = PROF_SZ;
+    } else if (i < 0 || gen(i))
         return IFS_ERR;
     f->drive = (unsigned char)d;
     f->first = i;
@@ -505,6 +515,21 @@ static int __far p_read(struct ifs_file __far *f, unsigned long pos,
                         unsigned sel, unsigned off, unsigned len)
 {
     unsigned long end = f->size;
+    if (f->first == PF_PROF) {          /* aelteste Stichprobe zuerst      */
+        unsigned s, k;
+        if (pos >= PROF_SZ)
+            return 0;
+        if (len > PROF_SZ - pos)
+            len = (unsigned)(PROF_SZ - pos);
+        s = (unsigned)pos + prof_i;
+        if (s >= PROF_SZ || s < prof_i)
+            s -= PROF_SZ;
+        k = PROF_SZ - s < len ? PROF_SZ - s : len;
+        far_copy(sel, off, prof_buf, s, k);
+        if (k < len)
+            far_copy(sel, off + k, prof_buf, 0, len - k);
+        return (int)len;
+    }
     if (pb_cur != (unsigned)f->first || pb_ser != f->fsdata) {
         if (gen((unsigned)f->first))
             return -1;
@@ -525,8 +550,10 @@ static int __far p_readdir(int d, const char *dir, unsigned n, struct ifs_dirent
     unsigned long st;
     unsigned k;
     (void)d;
-    if (!isroot(dir) || n >= NPF || gen(n))
+    if (!isroot(dir) || n >= NPF || (n == PF_PROF ? !prof_buf : gen(n)))
         return -1;
+    if (n == PF_PROF)
+        pb_len = PROF_SZ;
     for (k = 0; pnames[n][k]; k++)
         e->name[k] = pnames[n][k];
     e->name[k] = 0;
@@ -592,6 +619,24 @@ int __far procfs_boot(char *path, unsigned max)
     int d = -1, b, h = -1;              /* ab Werk aus                     */
     static const char KS key[] = "PROCFS=";
 
+    static const char KS pkey[] = "PROFILE=";
+
+    if (env_sel)                        /* SET PROFILE=ON: Stichproben     */
+        for (i = 0; e[i]; ) {
+            unsigned k;
+            for (k = 0; pkey[k] && e[i + k] == pkey[k]; k++)
+                ;
+            if (!pkey[k] && e[i + k] && (prof_buf = kseg_alloc(PROF_SZ)) != 0) {
+                unsigned char __far *q = MK_FP(prof_buf, 0);
+                for (k = 0; k < PROF_SZ; k++)
+                    q[k] = 0;
+                prof_sel = prof_buf;
+                break;
+            }
+            while (e[i++])
+                ;
+        }
+    i = 0;
     if (env_sel)
         while (e[i]) {
             unsigned k;

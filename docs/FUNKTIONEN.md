@@ -1264,6 +1264,15 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   AUTOCHECK/CHKDSK auf ihrem Buchstaben und wird beim nächsten Start
   eingehängt. Grenzen: CHKDSK, FORMAT, LABEL und DEFRAG erreichen sie
   nur ohne die Zeile; `DIR` zeigt den freien Platz des Gastlaufwerks.
+- Stichproben für die Zeitmessung (6.6, 12.12.2026): `SET PROFILE=ON` in
+  der CONFIG.SYS (zusätzlich zu `SET PROCFS=`) legt einen Ring von
+  65.520 Byte an; der Zeitgeber trägt bei jedem Takt (100 je Sekunde)
+  CS:IP des unterbrochenen Codes ein, ~163 s Verlauf. Die Datei
+  `PROFILE` im PROCFS liefert ihn binär, älteste Stichprobe zuerst
+  (je 4 Byte CS, IP); das Öffnen friert den Ring ein. Auswerten mit
+  `tools/profsym.py` (Leerlauf je 2 s, häufigste Stellen, GUI.EXE über
+  `build/gui.map`). Ohne die Zeile kostet es nichts außer einem
+  Vergleich im Zeitgeber.
 - `FM [Verz1 [Verz2]]`, der AT-DOS-Dateimanager: zwei Verzeichnisfenster
   nebeneinander (Tab wechselt), Einfg/Grau + - * markieren, F3 Ansehen
   im eigenen Betrachter nach dem Vorbild von mcview (beliebig große

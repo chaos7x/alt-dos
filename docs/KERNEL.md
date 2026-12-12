@@ -151,6 +151,29 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   auch auf der verdeckten Partition (`fsck.fat -n` sauber), unsaubere
   Partition bleibt D:, fehlende Bezeichnung wird gemeldet.
 
+- Stichproben (`SET PROFILE=ON`, 12.12.2026, Anlass: PowerPoint 4 auf
+  dem 386DX/40 brauchte für eine neue Folie ~23 s statt ~3,5 s unter
+  Windows 3.1 – die Schätzung über QEMU `-icount` lag weit daneben):
+  `irq0` in start.asm ruft vor der Prüfung auf Ring 3/V86 fern
+  `prof_tick` (start.asm, Segment KTEXT5 – das erste ist voll), das CS
+  und IP aus dem Interruptrahmen (`[bp+10]`, `[bp+6]`, BP bleibt) in ein
+  Kernelsegment schreibt (`prof_sel`, `prof_i`, procfs.c), 16.380
+  Einträge im Ring; ohne Profil nur `cmp word [_prof_sel], 0` (erstes
+  Codesegment +12 Byte, jetzt 65.498, 22 Byte frei). `procfs_boot` (ITEXT) legt den Ring mit
+  `kseg_alloc` an und nullt ihn; `P:PROFILE` liest ihn ab `prof_i`
+  (älteste zuerst) und setzt beim Öffnen `prof_sel = 0` (eingefroren,
+  bis zum Neustart). Auswertung `tools/profsym.py`: bei GUI.EXE ist der
+  LDT-Index (Selektor >> 3) die Map-Segmentnummer + 1 – mit dem Index
+  selbst landete die Zuordnung ein Segment daneben (die vermeintliche
+  Farbsuche in GDI war `__U4M`). Statische Funktionen stehen nicht in
+  der Map: mit `wcc ... -d1` übersetzen und `wdis -s` (gleicher Code).
+  Erster Fund im Kernel: `lock_waiter` rechnete bei jeder Freigabe
+  `(current + n) % NTASK` für alle 96 Plätze (IDIV) – 8 % der
+  Folienzeit; jetzt Umlauf bis `task_top` ohne Division.
+  Geprüft: 86Box 386DX/40 4 MB (n386q, Zeitgeber-Änderung; mehrere
+  Läufe mit `COPY P:\PROFILE C:\PROF.BIN` aus AUTOEXEC.CMD) und QEMU
+  (PowerPoint-Folie pixelgleich).
+
 - `EXEC_REPLACE` (DosExecPgm 5, Wunsch des Nutzers, 04.12.2026: „etwas
   moderner als OS/2“, wie `execve`): kernel.c FAPI_EXECPGM legt das neue
   Programm mit dem Elternteil des Aufrufers an (task_create erbt

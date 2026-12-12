@@ -132,6 +132,9 @@ REM Buchstaben als Verzeichnis einhaengen (wie /home, bis zu drei Zeilen;
 REM das Verzeichnis muss leer sein oder fehlen; unsauber bleibt sie auf
 REM ihrem Buchstaben, bis CHKDSK gelaufen ist):
 REM MOUNT=DATEN,C:\DATEN
+REM Stichproben fuer die Zeitmessung (100 je Sekunde, ~163 s, Datei
+REM PROFILE im PROCFS, auswerten mit tools/profsym.py):
+REM SET PROFILE=ON
 
 REM --- Land, Zeichensatz, Tastatur ---
 REM COUNTRY=nnn  Datum, Uhrzeit, Zahlen wie MS-DOS: 001 USA, 002 Kanada,
