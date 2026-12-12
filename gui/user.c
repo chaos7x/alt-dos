@@ -2764,7 +2764,7 @@ BOOL API UnregisterClass(LPCSTR nm, WORD hinst)
 
 static short find_class(LPCSTR nm, WORD hinst)
 {
-    short i, f = -1;
+    short i, f = -1, o = -1;
     if (SELOF(nm) == 0) {
         /* Atome der Systemklassen wie Windows 3.1 (R_USER): 8000h
            Aufklappmenue (#32768, hier "#MENU"), 8002h Dialog (#32770) -
@@ -2779,14 +2779,26 @@ static short find_class(LPCSTR nm, WORD hinst)
         i = OFFOF(nm) - 0xC000;
         return (i >= 0 && i < NCLS && cl[i].used) ? i : -1;
     }
+    /* wie Windows 3.1 (R_USER "Class2", zweites Modul R_CLS2): erst die
+       lokalen Klassen des eigenen Moduls, dann globale (CS_GLOBALCLASS)
+       und die Systemklassen. Lokale Klassen anderer Module findet man
+       nicht - vorher fiel die Suche auf sie zurueck: ISINST30 (Setup von
+       Eudora Light) bekam die gleichnamige Klasse von SETUP.EXE und rief
+       nach dessen Ende eine tote Fensterprozedur */
     for (i = 0; i < NCLS; i++)
         if (cl[i].used && !fstricmp(cl[i].name, nm)) {
-            if (cl[i].internal || cl[i].hinst == hinst)
-                return i;                       /* eigene Klasse zuerst */
-            if (f < 0 && !px_is_inst(cl[i].hinst))
-                f = i;                          /* sonst wie bisher     */
+            if (!cl[i].internal && hinst && cl[i].hinst == hinst)
+                return i;                       /* eigene Instanz zuerst */
+            /* andere Instanz desselben Moduls; nicht bei Programmen der
+               Oberflaeche (Vertreter): deren Klassen gehoeren der Instanz */
+            if (o < 0 && !cl[i].internal && hinst && !px_is_inst(hinst) &&
+                same_mod(cl[i].hinst, hinst))
+                o = i;
+            if (f < 0 && (cl[i].internal ||
+                          ((cl[i].style & 0x4000) && !px_is_inst(cl[i].hinst))))
+                f = i;
         }
-    return f;
+    return o >= 0 ? o : f;
 }
 /* Fensterbytes (GetWindowWord/Long): 0..15 in w->extra, 16..63 fern
    daneben (DGROUP voll). Windows gibt Dialogen 30 Bytes (DLGWINDOWEXTRA);

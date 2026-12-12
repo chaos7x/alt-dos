@@ -2560,8 +2560,16 @@ gemeldet, in QEMU 16 MB mit `atdos-hd600.vhd` nachgestellt):
   Atom legt einen Dialog an. Jetzt bildet `find_class` 8000h auf das
   Aufklappmenü und 8002h auf die Dialogklasse ab, die Dialogklasse hat
   Stil 2808h; 8001h/8003h/8004h (Desktop, Umschalter, Symboltitel) gibt
-  es in AT-DOS nicht (frei). Mit AUTOCONV selbst noch nicht geprüft
-  (Office nicht im Testabbild).
+  es in AT-DOS nicht (frei). Mit AUTOCONV aus dem Office 4.3c des
+  Nutzers geprüft (12.12.2026, QEMU 8 MB, MSGRAPH5 mit CTL3DV2 und den
+  OLE2-DLLs): der Dialog erscheint mit Hintergrund, An/Aus per Maus und
+  Alt+Buchstabe, OK und Esc beenden, die Wahl gilt beim nächsten Start.
+- Klassen anderer Module (12.12.2026, Eudora Light, Setup mit
+  InstallShield 3): `find_class` fiel auf eine gleichnamige lokale Klasse
+  eines anderen Moduls zurück; jetzt wie Windows 3.1 nur eigene,
+  globale und Systemklassen (`docs/WIN16-TEST.md` „Klassen anderer
+  Module“). Dabei auch WinExec berichtigt: es gab die hInstance eines
+  vom neuen Programm sofort gestarteten weiteren Programms zurück.
 
 ## Drucken (08.12.2026, Plan des Nutzers: „erst Office fertig, danach das Drucken“)
 

@@ -169,7 +169,7 @@ WORD ts_hinst;                          /* hInstance der zuletzt gestarteten Tas
 int task_start(LPCSTR path, LPCSTR args, WORD show)
 {
     int t, m;
-    WORD ds, sp, n;
+    WORD ds, sp, n, hi;
     WORD FAR *st;
     char FAR *psp;
     struct w16mod FAR *w;
@@ -193,6 +193,7 @@ int task_start(LPCSTR path, LPCSTR args, WORD show)
     ds = w->seg[w->autodata - 1].sel;
     wt[t].hinst = ds;
     ts_hinst = ds;
+    hi = ds;
     /* PSP: 256 Byte, Befehlszeile bei 80h (Laenge, Text, CR, 0) */
     wt[t].psp = seg_new(256);
     psp = MKFP(wt[t].psp, 0);
@@ -280,6 +281,11 @@ int task_start(LPCSTR path, LPCSTR args, WORD show)
         tsw((WORD FAR *)&wt[me].ss, wt[t].ss, wt[t].sp);
         cur_task = me;
     }
+    /* die neue Task lief schon bis zum ersten Warten; startete sie selbst
+       eine weitere, stand deren hInstance in ts_hinst - WinExec gab dem
+       Aufrufer dann die falsche zurueck (RUNALL hielt R_USER fuer beendet,
+       als das von ihm gestartete R_CLS2 endete) */
+    ts_hinst = hi;
     return 0;
 }
 

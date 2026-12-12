@@ -473,6 +473,70 @@ static void t_env(void)
     lg_env("COLOR_BTNFACE", GetSysColor(COLOR_BTNFACE));
 }
 
+/* Klassen ueber Modulgrenzen: R_CLS2.EXE (zweites Modul) fragt die
+   lokale Klasse R_Lokal und die globale R_Global ab und meldet Bits an
+   das Fenster R_Empf (Eudora-Light-Setup, InstallShield 3) */
+static WORD cls2_r, cls2_ok;
+LRESULT CALLBACK __export EmpfProc(HWND h, UINT m, WPARAM w, LPARAM l)
+{
+    if (m == WM_USER + 7) {
+        cls2_r = w;
+        cls2_ok = 1;
+        return 0;
+    }
+    return DefWindowProc(h, m, w, l);
+}
+static void t_cls2(void)
+{
+    static WNDCLASS wc;
+    static char p[160];
+    static const char *const k[] = { "Lokal.GetClassInfo.eigeneInst", "Lokal.GetClassInfo.0",
+        "Lokal.CreateWindow", "Global.GetClassInfo", "Global.CreateWindow",
+        "Lokal.RegisterClass.gleicherName", "Lokal.CreateWindow.eigeneKlasse" };
+    FARPROC ep = MakeProcInstance((FARPROC)EmpfProc, inst);
+    HWND e;
+    MSG m;
+    DWORD t0;
+    HINSTANCE hc;
+    int i;
+    lg_group("USER.Class2");
+    wc.style = 0;
+    wc.lpfnWndProc = (WNDPROC)ep;
+    wc.cbClsExtra = 0;
+    wc.cbWndExtra = 0;
+    wc.hInstance = inst;
+    wc.hIcon = 0;
+    wc.hCursor = 0;
+    wc.hbrBackground = 0;
+    wc.lpszMenuName = NULL;
+    wc.lpszClassName = "R_Lokal";
+    RegisterClass(&wc);
+    wc.style = CS_GLOBALCLASS;
+    wc.lpszClassName = "R_Global";
+    lg_yes("Global.RegisterClass", RegisterClass(&wc) != 0);
+    e = CreateWindow("R_Lokal", "R_Empf", WS_POPUP, 0, 0, 10, 10, 0, 0, inst, NULL);
+    lg_dir(p, "R_CLS2.EXE");
+    hc = WinExec(p, SW_SHOWMINNOACTIVE);
+    lg_yes("WinExec", (WORD)hc >= 32);
+    t0 = GetTickCount();
+    /* bis R_CLS2 geantwortet hat und beendet ist (sonst laeuft sein Ende
+       in den naechsten Test hinein) */
+    while ((!cls2_ok || ((WORD)hc >= 32 && GetModuleHandle("R_CLS2"))) &&
+           GetTickCount() - t0 < 15000UL) {
+        while (PeekMessage(&m, 0, 0, 0, PM_REMOVE)) {
+            TranslateMessage(&m);
+            DispatchMessage(&m);
+        }
+        Yield();
+    }
+    lg_yes("Antwort", cls2_ok);
+    for (i = 0; i < 7; i++)
+        lg_yes(k[i], (cls2_r >> i) & 1);
+    if (e)
+        DestroyWindow(e);
+    UnregisterClass("R_Global", inst);
+}
+
 int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
 {
     inst = hi;
@@ -480,6 +544,7 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     t_rect();
     t_str();
     t_class();
+    t_cls2();
     t_wnd();
     t_menu();
     t_clip();

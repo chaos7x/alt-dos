@@ -64,6 +64,16 @@ USER.Class.GetClassInfo.Atom8003 ja
 USER.Class.GetClassInfo.Atom8004 ja
 USER.Class.CreateWindow.Atom8002 ja
 USER.Class.CreateWindow.Atom8002.Klasse "#32770"
+USER.Class2.Global.RegisterClass ja
+USER.Class2.WinExec ja
+USER.Class2.Antwort ja
+USER.Class2.Lokal.GetClassInfo.eigeneInst nein
+USER.Class2.Lokal.GetClassInfo.0 nein
+USER.Class2.Lokal.CreateWindow nein
+USER.Class2.Global.GetClassInfo ja
+USER.Class2.Global.CreateWindow ja
+USER.Class2.Lokal.RegisterClass.gleicherName ja
+USER.Class2.Lokal.CreateWindow.eigeneKlasse ja
 USER.Wnd.CreateWindow ja
 USER.Wnd.GetWindowRect 10,10,210,160
 USER.Wnd.IsWindowVisible.neu 0

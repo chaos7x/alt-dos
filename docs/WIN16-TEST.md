@@ -670,6 +670,33 @@ USER-Fehler aus Programmtests wandern in die Testreihe):
 
 R_MSG 96 gleich, R_KRNL 153 gleich, beide 0 ungeklärt.
 
+### Klassen anderer Module, hInstance aus WinExec (R_USER, R_CLS2)
+
+Aus dem Programmtest mit Eudora Light 1.5.4 (12.12.2026): ISINST30 aus
+dem Setup (InstallShield 3) legt ein Fenster einer Klasse an, die es
+selbst nicht angemeldet hat; SETUP.EXE hatte eine gleichnamige lokale
+Klasse. `find_class` fiel auf sie zurück, nach dem Ende von SETUP.EXE
+rief ISINST30 eine tote Fensterprozedur. Neuer Testfall „USER.Class2“:
+R_USER meldet die lokale Klasse „R_Lokal“ und die globale „R_Global“
+(CS_GLOBALCLASS) an und startet das zweite Modul `gui/demo/r_cls2.c`
+(`R_CLS2.EXE`, nur auf `build/w16ref.img`), das sein Ergebnis per
+SendMessage zurückmeldet. Windows 3.1: GetClassInfo (mit eigener
+Instanz und mit 0) und CreateWindow finden die lokale Klasse des
+anderen Moduls nicht, die globale schon; R_CLS2 darf „R_Lokal“ selbst
+anmelden und benutzt dann seine eigene Prozedur. `find_class` sucht
+jetzt wie Windows: eigene Instanz, andere Instanz desselben Moduls
+(nicht bei FX-Programmen, deren Klassen der Instanz gehören), dann
+globale Klassen und Systemklassen.
+
+Nebenbei: Startet ein mit WinExec gestartetes Programm gleich selbst
+eines (R_USER startet R_CLS2, bevor es zum ersten Mal wartet), gab
+WinExec dem ersten Aufrufer die hInstance des Enkels zurück
+(`ts_hinst` in `gui/krnl.c` überschrieben). RUNALL hielt R_USER damit
+beim Ende von R_CLS2 für beendet und startete R_MSG zu früh (zwei
+Abweichungen um Fokus und Aktivierung). `task_start` stellt den Wert
+vor der Rückkehr wieder her. Alle fünf Tests 0 ungeklärt (R_USER 213
+gleich), Gegenprobe Windows 3.11 erweitert und Standardmodus gleich.
+
 ## Grenzen und Regeln
 
 - Prüfstufen: die Tests sind Programmlogik, QEMU genügt für AT-DOS;
