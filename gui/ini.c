@@ -230,7 +230,8 @@ static WORD key_find(WORD o, LPCSTR key, WORD FAR *v)
 static short copy_val(WORD o, LPSTR buf, short n)
 {
     WORD e = lend(o), k = 0;
-    o = skipsp(o, e);
+    /* wie Windows 3.1: fuehrende Leerzeichen des Werts bleiben, nur
+       hinten wird gekuerzt (Win16-Vergleichstest R_KRNL) */
     while (e > o && (IB[e - 1] == ' ' || IB[e - 1] == '\t'))
         e--;
     if (e - o >= 2 && (IB[o] == '"' || IB[o] == '\'') && IB[e - 1] == IB[o])
@@ -399,6 +400,8 @@ short API GetPrivateProfileString(LPCSTR sec, LPCSTR key, LPCSTR def,
     }
     o = sec_find(sec);
     if (o != 0xFFFF && !key) {                  /* alle Schluessel       */
+        /* wie Windows 3.1: nur ganze Namen, jeder mit Null, am Ende eine
+           zweite; passt einer nicht mehr, zwei Nullen und n - 2 zurueck */
         for (; o < ini_len && !is_sec(o); o = lnext(o)) {
             e = lend(o); a = skipsp(o, e);
             if (a >= e || IB[a] == ';')
@@ -409,12 +412,18 @@ short API GetPrivateProfileString(LPCSTR sec, LPCSTR key, LPCSTR def,
                 continue;
             while (q > a && (IB[q - 1] == ' ' || IB[q - 1] == '\t'))
                 q--;
-            for (; a < q && (short)k < n - 2; a++)
+            if ((long)k + (q - a) + 1 > (long)n - 1) {
+                buf[k] = 0;
+                if ((short)k + 1 < n)
+                    buf[k + 1] = 0;
+                return n >= 2 ? n - 2 : 0;
+            }
+            for (; a < q; a++)
                 buf[k++] = IB[a];
             buf[k++] = 0;
         }
         buf[k] = 0;
-        return k ? k - 1 : 0;
+        return k;
     }
     if (o != 0xFFFF && key && key_find(o, key, &v) != 0xFFFF)
         return copy_val(v, buf, n);
@@ -429,18 +438,32 @@ short API GetPrivateProfileString(LPCSTR sec, LPCSTR key, LPCSTR def,
     return fstrlen(buf);
 }
 
+/* wie Windows 3.1: fehlt der Schluessel, die Vorgabe; sonst die Zahl am
+   Anfang (auch 0x.. sedezimal), Text ohne Zahl ergibt 0 */
 WORD API GetPrivateProfileInt(LPCSTR sec, LPCSTR key, short def, LPCSTR f)
 {
     static char b[16];
+    static const char miss[] = "\x01";
     short i = 0, neg = 0;
     WORD v = 0;
-    if (!GetPrivateProfileString(sec, key, "", b, sizeof(b), f))
+    GetPrivateProfileString(sec, key, miss, b, sizeof(b), f);
+    if (b[0] == 1 && !b[1])
         return def;
-    if (b[0] == '-') neg = 1, i = 1;
-    if (b[i] < '0' || b[i] > '9')
-        return def;
-    for (; b[i] >= '0' && b[i] <= '9'; i++)
-        v = v * 10 + (b[i] - '0');
+    while (b[i] == ' ' || b[i] == '\t')
+        i++;
+    if (b[i] == '-') neg = 1, i++;
+    if (b[i] == '0' && (b[i + 1] == 'x' || b[i + 1] == 'X'))
+        for (i += 2;; i++) {
+            BYTE c = b[i];
+            if (c >= '0' && c <= '9') c -= '0';
+            else if (c >= 'a' && c <= 'f') c -= 'a' - 10;
+            else if (c >= 'A' && c <= 'F') c -= 'A' - 10;
+            else break;
+            v = (v << 4) | c;
+        }
+    else
+        for (; b[i] >= '0' && b[i] <= '9'; i++)
+            v = v * 10 + (b[i] - '0');
     return neg ? (WORD)-(short)v : v;
 }
 

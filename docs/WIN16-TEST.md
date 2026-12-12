@@ -348,6 +348,11 @@ getrennt, je Fund ein Commit mit dem Testfall, der ihn zeigt.
 - `GetMenuState`: Trenner melden wie unter Windows MF_DISABLED mit.
 - `MulDiv`: Überlauf und Division durch 0 sättigen nach dem Vorzeichen
   auf 32767/−32768 (vorher immer −32768).
+- Profile: führende Leerzeichen eines Werts bleiben (nur hinten wird
+  gekürzt); Schlüsselliste mit zweiter Null am Ende und Länge wie
+  Windows, bei zu kleinem Puffer nur ganze Namen und n − 2;
+  `GetPrivateProfileInt` liest 0x.. sedezimal und gibt bei Text ohne
+  Zahl 0 statt der Vorgabe.
 
 ## Grenzen und Regeln
 
