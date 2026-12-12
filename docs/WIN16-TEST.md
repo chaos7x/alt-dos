@@ -358,6 +358,8 @@ getrennt, je Fund ein Commit mit dem Testfall, der ihn zeigt.
   angelegt oder per GMEM_MODIFY so markiert sind. `LocalSize` rundet
   bei festen Blöcken auf 102 statt 100 – als „frei“ in `abweich.txt`
   (eigene Halde, zugesichert ist nur ≥ angefordert).
+- KEYBOARD: `VkKeyScan` mit der deutschen Belegung von KBDGR (Umschalt,
+  AltGr = 6xxh, VK_OEM-Nummern, z. B. ä = DEh, @ = 651h).
 
 ## Grenzen und Regeln
 
