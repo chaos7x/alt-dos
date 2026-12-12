@@ -21,7 +21,9 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   `walk_tree` (`copy_visit`/`del_visit`), Verschieben auf demselben
   Laufwerk per DosMove, sonst kopieren + löschen. Alt+F1/F2: der
   Tastaturtreiber liefert Alt+F-Taste als normalen Scancode (nicht 68h/
-  69h wie das BIOS) -> `KbdShift()` prüfen. Zahlen ohne 32-Bit-Division
+  69h wie das BIOS) -> `KbdShift()` prüfen. Versteckte und System-
+  Einträge zeigt FM wie mc ab Werk (Wunsch des Nutzers, 12.12.2026),
+  Alt+. (`show_hid`) schaltet um; nur die Bezeichnung (08h) bleibt weg. Zahlen ohne 32-Bit-Division
   (`fmt_num` über Zehnerpotenzen).
   Betrachter F3 (Wunsch des Nutzers: wie mcview, nur Verhalten nach-
   gebaut): 32-KB-Fenster in einem DosAllocSeg-Segment, `vb(off)` lädt

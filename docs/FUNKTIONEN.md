@@ -1253,7 +1253,8 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   F7 Verzeichnis, F8 Löschen (Verzeichnisse mit Inhalt; Kopieren,
   Verschieben und Löschen lassen sich mit Esc oder dem Knopf abbrechen,
   eine halb kopierte Datei wird entfernt), Alt+F1/F2
-  Laufwerk, Strg+O zeigt den Bildschirm der Sitzung, Befehlszeile unten
+  Laufwerk, versteckte und System-Dateien wie bei mc ab Werk sichtbar
+  (Alt+. schaltet sie ab und wieder an), Strg+O zeigt den Bildschirm der Sitzung, Befehlszeile unten
   (Tippen, Eingabe; Strg+Eingabe übernimmt den Namen), Maus (auch die
   Knöpfe in den Dialogen), lange Namen
 - ANSI wie bei OS/2 fest in der Bildschirmausgabe (kein ANSI.SYS nötig):

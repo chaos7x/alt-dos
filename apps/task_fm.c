@@ -9,6 +9,8 @@
  *   F5 Kopieren  F6 Verschieben/Umbenennen  F7 Verzeichnis  F8 Loeschen
  *   Alt+F1/F2  Laufwerk links/rechts    Strg+O Bildschirm der Sitzung
  *   Strg+R     neu einlesen             F10/Esc (leere Zeile) Ende
+ *   Alt+.      versteckte und System-Dateien zeigen an/aus (ab Werk an,
+ *              wie mc)
  *
  * Tippen geht in die Befehlszeile; Eingabe startet sie ueber CMD /C im
  * Verzeichnis des aktiven Fensters (CD wechselt das Fenster). Maus: Klick
@@ -79,6 +81,7 @@ static char cmdl[128];
 static unsigned cmdn;
 static char tmp[FAPI_PATHLEN], tmp2[FAPI_PATHLEN], line[82];
 static int mouse, quit;
+static int show_hid = 1;             /* versteckt/System zeigen (Alt+.) */
 static struct fapi_mouevent mev;
 static unsigned char mprev;
 static volatile int shut_req;
@@ -232,7 +235,8 @@ static void read_panel(struct panel *p, const char *keep)
         ent_add(p, "..", 0);
     for (i = 0; DosFindEntry(&d, i, p->dir) != FAPI_ERROR; i++) {
         if ((d.name[0] == '.' && (!d.name[1] || (d.name[1] == '.' && !d.name[2]))) ||
-            (d.attr & 0x0E))            /* versteckt, System, Bezeichnung */
+            (d.attr & 0x08) ||          /* Bezeichnung                   */
+            (!show_hid && (d.attr & 0x06)))     /* versteckt, System     */
             continue;
         ent_add(p, d.name, &d);
     }
@@ -1554,6 +1558,7 @@ static void help(void)
         "Alt+F1/F2     Laufwerk links / rechts",
         "Strg+O        Bildschirm der Sitzung zeigen",
         "Strg+R        neu einlesen   Strg+Eingabe  Name in die Befehlszeile",
+        "Alt+.         versteckte und System-Dateien zeigen an/aus",
         "F10           Ende (Esc leert die Befehlszeile)",
         "Maus: Klick w\x84hlt, zweiter Klick \x94" "ffnet, rechts markiert,",
         "      Klick auf die Tastenleiste l\x94st die Taste aus.",
@@ -1651,6 +1656,13 @@ static void key(unsigned k)
 
     if (k == K_MOUSE) {
         mouse_event();
+        return;
+    }
+    if ((c == '.' || (c == 0 && sc == 0x34)) && (KbdShift() & KBDSHIFT_ALT)) {
+        show_hid = !show_hid;           /* Alt+.: wie mc               */
+        read_panel(&pn[0], 0);
+        read_panel(&pn[1], 0);
+        draw_all();
         return;
     }
     if (KEY_EXT(c, sc) && (sc == K_F1 || sc == K_F1 + 1) &&
