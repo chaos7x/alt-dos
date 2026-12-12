@@ -88,8 +88,9 @@ static struct dlg {
     HWND   h;
     DWORD  proc;                /* Programm: Fernzeiger; GUI: IDLGPROC */
     WORD   hinst;
-    BYTE   internal, ended;
+    BYTE   internal, ended;     /* ended: 1 beendet, 80h modal laeuft */
     short  result;
+    WORD   defid;               /* DM_GETDEFID/DM_SETDEFID          */
 } dt[NDLG];
 
 static struct dlg *dptr_(HWND h)
@@ -220,29 +221,68 @@ static HWND dlg_kid(HWND d, HWND h)
     return w && (w->style & WS_CHILD) && w->parent == d ? HW(w - ww) : 0;
 }
 
-/* naechstes/voriges Element derselben Gruppe (WS_GROUP beginnt eine),
-   im Kreis, nur sichtbare und bediente (wie Windows) */
+/* naechstes/voriges Element derselben Gruppe wie Windows 3.1 (R_DLG):
+   vorwaerts das naechste Geschwister; traegt es WS_GROUP, zurueck zum
+   Anfang der Gruppe - rueckwaerts im Kreis bis zum ersten mit WS_GROUP.
+   Rueckwaerts: traegt das Element selbst WS_GROUP, zum letzten der
+   Gruppe, sonst das vorige Geschwister (im Kreis). Nur sichtbare und
+   bediente zaehlen */
+static int has_grp(HWND d, short i) { struct wnd FAR *w = wptr(child_n(d, i)); return w && (w->style & WS_GROUP); }
 HWND API GetNextDlgGroupItem(HWND d, HWND c, BOOL prev)
 {
-    short n = child_cnt(d), me = child_idx(d, c), a, b, i, k;
+    short n = child_cnt(d), me = child_idx(d, c), i = me, k, j, q;
     if (me < 0 || n <= 0)
         return c;
-    for (a = me; a > 0; a--) {
-        struct wnd FAR *w = wptr(child_n(d, a));
-        if (w && (w->style & WS_GROUP)) break;
-    }
-    for (b = me + 1; b < n; b++) {
-        struct wnd FAR *w = wptr(child_n(d, b));
-        if (w && (w->style & WS_GROUP)) break;
-    }
-    for (k = 1, i = me; k < b - a; k++) {
+    for (k = 0; k < n; k++) {
         struct wnd FAR *w;
-        i = prev ? (i > a ? i - 1 : b - 1) : (i + 1 < b ? i + 1 : a);
+        if (!prev) {
+            j = (i + 1) % n;
+            if (has_grp(d, j))                  /* Anfang der Gruppe    */
+                for (j = i, q = 0; q < n && !has_grp(d, j); q++)
+                    j = (j + n - 1) % n;
+        } else if (has_grp(d, i)) {             /* Ende der Gruppe      */
+            for (j = i, q = 0; q < n && !has_grp(d, (j + 1) % n); q++)
+                j = (j + 1) % n;
+        } else
+            j = (i + n - 1) % n;
+        if (j == me)
+            return c;
+        i = j;
         w = wptr(child_n(d, i));
         if (w && w->visible && w->enabled)
             return child_n(d, i);
     }
     return c;
+}
+
+/* Standardknopf nachfuehren wie Windows 3.1 (R_DLG): bekommt ein
+   Druckknopf ueber den Dialog-Manager den Fokus, wird er Standardknopf
+   (BS_DEFPUSHBUTTON), sonst der Knopf zu DM_GETDEFID; DM_GETDEFID selbst
+   bleibt */
+static WORD dlgc(HWND c) { return c ? (WORD)send_msg(c, WM_GETDLGCODE, 0, 0) : 0; }
+static void def_update(HWND d, HWND nf)
+{
+    struct dlg *dl = dptr_(d);
+    HWND t = (dlgc(nf) & (DLGC_DEFPUSH | DLGC_UNDEFPUSH)) ? nf : dl ? GetDlgItem(d, dl->defid) : 0;
+    short i, n = child_cnt(d);
+    for (i = 0; i < n; i++) {
+        HWND c = child_n(d, i);
+        WORD k = dlgc(c);
+        if ((k & DLGC_UNDEFPUSH) && c == t)
+            send_msg(c, 0x0404, 1, 1);          /* BM_SETSTYLE DEFPUSH  */
+        else if ((k & DLGC_DEFPUSH) && c != t)
+            send_msg(c, 0x0404, 0, 1);          /* BM_SETSTYLE PUSH     */
+    }
+}
+/* Fokus ueber den Dialog-Manager: Standardknopf, Eingabefeld markiert */
+static void dlg_setfocus(HWND d, HWND n)
+{
+    if (!n || !wptr(n))
+        return;
+    def_update(d, n);
+    SetFocus(n);
+    if (wptr(n) && (dlgc(n) & DLGC_HASSETSEL))
+        send_msg(n, 0x0401, 0, MAKELONG(0, 0x7FFF));
 }
 
 BOOL API IsDialogMessage(HWND d, MSG FAR *m)
@@ -252,30 +292,34 @@ BOOL API IsDialogMessage(HWND d, MSG FAR *m)
         return 0;
     if (m->message == WM_KEYDOWN || m->message == WM_CHAR) {
         HWND f = GetFocus(), fk = dlg_kid(d, f);
-        WORD code = f ? (WORD)send_msg(f, WM_GETDLGCODE, 0, 0) : 0;
+        WORD code = f ? (WORD)send_msg(f, WM_GETDLGCODE, 0, (DWORD)m) : 0;   /* wie 3.1: MSG */
         BYTE k = (BYTE)m->wParam;
         if (k == 0x09 && !(code & (DLGC_WANTTAB | DLGC_WANTALLKEYS))) {
             if (m->message == WM_KEYDOWN) {
                 HWND n = GetNextDlgTabItem(d, fk ? fk : f, GetKeyState(0x10) < 0);
-                if (n) {
-                    SetFocus(n);
-                    if (wptr(n) && (WORD)send_msg(n, WM_GETDLGCODE, 0, 0) & DLGC_HASSETSEL)
-                        send_msg(n, 0x0401, 0, MAKELONG(0, 0x7FFF));
-                }
+                if (n)
+                    dlg_setfocus(d, n);
             }
             return 1;
         }
         if (k == 0x0D && !(code & DLGC_WANTALLKEYS)) {
             if (m->message == WM_KEYDOWN) {
+                /* wie Windows 3.1 (R_DLG): der Knopf mit dem Fokus nur,
+                   wenn er Standardknopf ist, sonst DM_GETDEFID (auch ohne
+                   Knopf dazu); gesperrter Standardknopf -> nichts. Aus
+                   einem mehrzeiligen Feld geht der Fokus zum Knopf */
                 struct wnd FAR *fw = wptr(f);
-                if (fw && ((fw->cls == 1 && (fw->style & 0x0F) <= 1) ||
-                           (code & (DLGC_DEFPUSH | DLGC_UNDEFPUSH))))
+                struct dlg *dl = dptr_(d);
+                if (fw && (code & DLGC_DEFPUSH))
                     dlg_cmd(d, fw->id, f);
                 else {
-                    HWND b = def_button(d);
-                    /* wie Windows: gesperrter Standardknopf -> nichts */
-                    if (!b || IsWindowEnabled(b))
-                        dlg_cmd(d, b ? wptr(b)->id : IDOK, b);
+                    WORD id = dl ? dl->defid : IDOK;
+                    HWND b = GetDlgItem(d, id);
+                    if (!b || IsWindowEnabled(b)) {
+                        if (b && fw && fw->cls == 5 && (fw->style & 0x0004))
+                            dlg_setfocus(d, b);
+                        dlg_cmd(d, id, b);
+                    }
                 }
             }
             return 1;
@@ -291,7 +335,7 @@ BOOL API IsDialogMessage(HWND d, MSG FAR *m)
             !(code & (DLGC_WANTARROWS | DLGC_WANTALLKEYS))) {
             HWND n = GetNextDlgGroupItem(d, fk, k == 0x25 || k == 0x26);
             if (n && n != fk) {
-                SetFocus(n);
+                dlg_setfocus(d, n);
                 if ((WORD)send_msg(n, WM_GETDLGCODE, 0, 0) & DLGC_RADIO)
                     btn_space(n);
             }
@@ -309,18 +353,15 @@ BOOL API IsDialogMessage(HWND d, MSG FAR *m)
             HWND c = child_n(d, i);
             struct wnd FAR *cw = wptr(c);
             if (cw && cw->visible && cw->enabled && mnem_of(w_text(cw)) == u) {
-                if (cw->cls == 2) {             /* STATIC: naechstes     */
-                    HWND nx = GetNextDlgTabItem(d, c, 0);
-                    if (nx) {                   /* wie Windows: Eingabe- */
-                        SetFocus(nx);           /* feld ganz markiert    */
-                        if (wptr(nx) && (WORD)send_msg(nx, WM_GETDLGCODE, 0, 0) & DLGC_HASSETSEL)
-                            send_msg(nx, 0x0401, 0, MAKELONG(0, 0x7FFF));
-                    }
-                } else if (cw->cls == 1 && (cw->style & 0x0F) != 7) {
-                    SetFocus(c);
+                if (cw->cls == 2)               /* STATIC: naechstes, */
+                    dlg_setfocus(d, GetNextDlgTabItem(d, c, 0));    /* markiert */
+                else if (dlgc(c) & (DLGC_DEFPUSH | DLGC_UNDEFPUSH))
+                    btn_space(c);               /* Druckknopf: nur klicken (3.1) */
+                else if (cw->cls == 1 && (cw->style & 0x0F) != 7) {
+                    dlg_setfocus(d, c);
                     btn_space(c);
                 } else
-                    SetFocus(c);
+                    dlg_setfocus(d, c);
                 return 1;
             }
         }
@@ -378,19 +419,43 @@ static LONG dlg_core(HWND h, WORD m, WORD wp, DWORD lp)
            Systemressourcen. Einige Elemente wurden nicht korrekt
            gezeichnet" */
         return w->font;
-    case WM_CLOSE:
-        post_msg(h, WM_COMMAND, IDCANCEL, MAKELONG(GetDlgItem(h, IDCANCEL), 0));
+    case WM_CLOSE: {                            /* 3.1: nicht bei gesperrtem */
+        HWND c = GetDlgItem(h, IDCANCEL);       /* Abbrechen (R_DLG)         */
+        if (!c || IsWindowEnabled(c))
+            post_msg(h, WM_COMMAND, IDCANCEL, MAKELONG(c, 0));
         return 0;
+    }
+    case 0x0028: {                              /* WM_NEXTDLGCTL         */
+        HWND c = LOWORD(lp) ? (HWND)wp : GetNextDlgTabItem(h, dlg_kid(h, GetFocus()), wp != 0);
+        dlg_setfocus(h, c);
+        return 0;
+    }
+    case 0x0400:                                /* DM_GETDEFID           */
+        return d ? MAKELONG(d->defid, 0x534B) : 0;
+    case 0x0401:                                /* DM_SETDEFID           */
+        if (d) {
+            HWND nb = GetDlgItem(h, wp), ob = GetDlgItem(h, d->defid);
+            if (nb) {                           /* 3.1: Stile nur, wenn */
+                if (ob && ob != nb && (dlgc(ob) & DLGC_DEFPUSH))    /* es ihn gibt */
+                    send_msg(ob, 0x0404, 0, 1);
+                if (dlgc(nb) & DLGC_UNDEFPUSH)
+                    send_msg(nb, 0x0404, 1, 1);
+            }
+            d->defid = wp;
+        }
+        return 1;
     case WM_SETFOCUS: {
         HWND c = GetNextDlgTabItem(h, 0, 0);
         if (c) SetFocus(c);
         return 0;
     }
+    case 0x0082:                                /* WM_NCDESTROY: Platz frei */
+        if (d)                                  /* (die Prozedur hatte sie  */
+            d->h = 0;                           /* schon, wie unter 3.1)    */
+        break;
     case WM_DESTROY:
-        if (d) {
+        if (d)
             call_dlgproc(d, m, wp, lp);
-            d->h = 0;
-        }
         if (w->font && w->bux) {                /* Schrift der Vorlage   */
             DeleteObject(w->font);
             w->font = 0;
@@ -404,12 +469,13 @@ LONG FAR PASCAL dlg_proc(HWND h, WORD m, WORD wp, DWORD lp) { return dlg_core(h,
 static struct dlg *dnew(HWND h, DWORD proc, WORD hinst, BYTE internal)
 {
     short i;
-    for (i = 0; i < NDLG && dt[i].h; i++)
-        ;
+    for (i = 0; i < NDLG && dt[i].h && wptr(dt[i].h); i++)
+        ;                                       /* (ohne WM_NCDESTROY frei) */
     if (i == NDLG)
         return 0;
     dt[i].h = h; dt[i].proc = proc; dt[i].hinst = hinst;
     dt[i].internal = internal; dt[i].ended = 0; dt[i].result = 0;
+    dt[i].defid = IDOK;
     return &dt[i];
 }
 
@@ -517,8 +583,8 @@ static HWND dlg_from(WORD hinst, BYTE FAR *p, HWND owner, DWORD proc, DWORD para
         /* WS_POPUP nur, wenn die Vorlage es hat: ohne ist der Dialog wie
            bei Windows ein ueberlappendes Fenster (GetParent 0, Stil wie
            in der Vorlage - MS-Setup-Meldungen) */
-        st &= ~(WS_VISIBLE | WS_CHILD | WS_BORDER | 0xFFFFUL);
-        st |= WS_DLGFRAME | (cap ? WS_BORDER : 0);
+        st &= ~(WS_VISIBLE | WS_CHILD | WS_BORDER);    /* DS_* bleiben (3.1) */
+        st |= WS_DLGFRAME | (cap ? WS_BORDER : 0) | 0x04000000UL;  /* CLIPSIBLINGS */
     }
     h = CreateWindowEx(0, cls, SELOF(title) ? title : "",
                        st, x, y, wx, wy, owner, hm, hinst, 0);
@@ -569,6 +635,10 @@ static HWND dlg_from(WORD hinst, BYTE FAR *p, HWND owner, DWORD proc, DWORD para
     }
     if (hf)                                     /* wie Windows: auch der */
         call_dlgproc(d, WM_SETFONT, hf, 0);     /* Dialogprozedur        */
+    {                                           /* Standardknopf der Vorlage */
+        HWND b = def_button(h);
+        if (b && wptr(b)) d->defid = wptr(b)->id;
+    }
     f = GetNextDlgTabItem(h, 0, 0);
     if (call_dlgproc(d, WM_INITDIALOG, f, param) && f) {
         SetFocus(f);                            /* wie Windows: Feld markiert */
@@ -612,7 +682,8 @@ short dlg_run(HWND h, HWND owner)
         HWND f = GetNextDlgTabItem(h, 0, 0);
         if (f) SetFocus(f);
     }
-    while (!d->ended && wptr(h)) {
+    d->ended |= 0x80;
+    while (!(d->ended & 1) && wptr(h)) {
         if (cur_task >= 0) {
             /* wie Windows: wird die Schlange leer, einmal WM_ENTERIDLE
                (MSGF_DIALOGBOX, lParam = Dialog) an den Besitzer, ausser
@@ -665,7 +736,10 @@ short API DialogBox(WORD hinst, LPCSTR name, HWND owner, DWORD proc)
 }
 short API DialogBoxIndirectParam(WORD hinst, WORD tpl, HWND owner, DWORD proc, DWORD param)
 {
-    HWND h = dlg_from(hinst, MKFP(tpl, 0), owner, proc, param, 0);
+    HWND h;
+    if (!tpl)                                   /* 3.1 (R_DLG): 0 */
+        return 0;
+    h = dlg_from(hinst, MKFP(tpl, 0), owner, proc, param, 0);
     return h ? dlg_run(h, owner) : -1;
 }
 short API DialogBoxIndirect(WORD hinst, WORD tpl, HWND owner, DWORD proc)
@@ -704,8 +778,13 @@ BOOL API EndDialog(HWND h, short r)
     struct dlg *d = dptr_(h);
     if (!d)
         return 0;
-    d->ended = 1;
+    d->ended |= 1;
     d->result = r;
+    /* ohne Modalschleife versteckt Windows 3.1 den Dialog (R_DLG
+       "Destroy.vorher": unsichtbar, nicht aktiv, Fokus weg); die
+       Schleife zerstoert ihn ohnehin gleich */
+    if (!(d->ended & 0x80) && IsWindowVisible(h))
+        ShowWindow(h, 0);
     return 1;
 }
 LONG API DefDlgProc(HWND h, WORD m, WORD wp, DWORD lp) { return dlg_core(h, m, wp, lp); }
@@ -967,7 +1046,10 @@ LONG FAR PASCAL button_proc(HWND h, WORD m, WORD wp, DWORD lp)
         EndPaint(h, (void FAR *)&ps);
         return 0;
     }
-    case WM_SETFOCUS:
+    case WM_SETFOCUS:                           /* 3.1 (R_DLG): Optionsfeld */
+        if ((BS_TYPE(w) == 4 || BS_TYPE(w) == 9) && !(w->extra[0] & 2) &&    /* meldet */
+            !w->extra[1])                       /* ungewaehlt BN_CLICKED */
+            send_msg(w->parent, WM_COMMAND, w->id, MAKELONG(h, 0));
     case WM_KILLFOCUS:
     case WM_ENABLE:
         InvalidateRect(h, 0, 0);

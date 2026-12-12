@@ -1,5 +1,5 @@
-# R_DLG, Windows 3.10, DOS 6.22, WinFlags 0C29
-# Soll: Windows fuer Workgroups 3.11 deutsch, erweiterter Modus, MS-DOS 6.22, QEMU 386 16 MB, 12.12.2026
+# R_DLG, Windows 3.10, DOS 6.22, WinFlags 0C29
+# Soll: Windows fuer Workgroups 3.11 deutsch, erweiterter Modus, MS-DOS 6.22, QEMU 386 16 MB, 12.12.2026
 USER.Dlg.Seq.Create.1 CMD(102/1024) CMD(102/768) INIT(102) CMD(102/256)
 USER.Dlg.Seq.Create.Fokus 102
 USER.Dlg.Create.ok ja
@@ -142,7 +142,10 @@ USER.Dlg.Seq.Close.Fokus 102
 USER.Dlg.Seq.Close.gesperrt.1 CLOSE
 USER.Dlg.Seq.Close.gesperrt.Fokus 102
 USER.Dlg.EndDialog.ohneModal.lebt ja
-USER.Dlg.Seq.Destroy.1 DESTROY NCDESTROY
+USER.Dlg.Destroy.vorher.sichtbar nein
+USER.Dlg.Destroy.vorher.aktiv nein
+USER.Dlg.Destroy.vorher.fokus 0
+USER.Dlg.Seq.Destroy.1 DESTROY E.DESTROY NCDESTROY
 USER.Dlg.Seq.Destroy.Fokus 0
 USER.Dlg.Seq.Init.FALSE.1 CMD(102/1024) CMD(102/768) INIT(102) CMD(102/256)
 USER.Dlg.Seq.Init.FALSE.Fokus 102

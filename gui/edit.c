@@ -1018,6 +1018,14 @@ LONG FAR PASCAL edit_proc(HWND h, WORD m, WORD wp, DWORD lp)
     case WM_GETFONT:
         return e->fnt;
     case WM_GETDLGCODE:
+        /* wie 3.1 (R_DLG): mehrzeilig will alle Tasten, aber Tab, Esc und
+           Enter (ohne ES_WANTRETURN) bleiben beim Dialog, wenn er mit der
+           Nachricht fragt (lParam = MSG) */
+        if (e->ml && lp && ((MSG FAR *)lp)->message == WM_KEYDOWN) {
+            WORD k = ((MSG FAR *)lp)->wParam;
+            if (k == 0x09 || k == 0x1B || (k == 0x0D && !(w->style & 0x1000)))
+                return 0x0001 | 0x0080 | 0x0008;
+        }
         return e->ml ? 0x0001 | 0x0080 | 0x0004 | 0x0008 : 0x0001 | 0x0080 | 0x0008;
     case WM_KEYDOWN:
         {                                       /* Feld einer COMBOBOX:   */

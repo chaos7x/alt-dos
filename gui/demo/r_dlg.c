@@ -29,7 +29,8 @@
 
 static HINSTANCE inst;
 static HWND P, D;
-static FARPROC dproc;
+static FARPROC dproc, eproc;
+static FARPROC eold;                     /* Unterklasse Eingabefeld (Destroy) */
 static char seq[600];
 static int nseq, rec;
 static char b[128], k[48];
@@ -132,6 +133,16 @@ BOOL CALLBACK __export DProc(HWND h, UINT m, WPARAM w, LPARAM l)
         return TRUE;
     }
     return FALSE;
+}
+
+/* Unterklasse fuer das Eingabefeld 102: Fokusnachrichten in die Folge */
+LRESULT CALLBACK __export EProc(HWND h, UINT m, WPARAM w, LPARAM l)
+{
+    if (m == WM_KILLFOCUS)
+        add("E.KILLFOCUS");
+    else if (m == WM_DESTROY)
+        add("E.DESTROY");
+    return CallWindowProc(eold, h, m, w, l);
 }
 
 static void pump(void)
@@ -394,6 +405,11 @@ static void t_defid(void)
     EnableWindow(GetDlgItem(D, IDCANCEL), TRUE);
     EndDialog(D, 5);
     lg_yes("EndDialog.ohneModal.lebt", IsWindow(D));
+    /* Zustand vor DestroyWindow und Fokusnachrichten am Eingabefeld */
+    lg_yes("Destroy.vorher.sichtbar", IsWindowVisible(D));
+    lg_yes("Destroy.vorher.aktiv", GetActiveWindow() == D);
+    lg_num("Destroy.vorher.fokus", cid(GetFocus()));
+    eold = (FARPROC)SetWindowLong(GetDlgItem(D, 102), GWL_WNDPROC, (LONG)eproc);
     start(); DestroyWindow(D); stop("Destroy");
     D = 0;
 }
@@ -485,12 +501,14 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     P = CreateWindow("R_Dlg", "Dialoge", WS_OVERLAPPEDWINDOW | WS_VISIBLE,
                      20, 20, 500, 380, 0, 0, hi, NULL);
     dproc = MakeProcInstance((FARPROC)DProc, hi);
+    eproc = MakeProcInstance((FARPROC)EProc, hi);
     t_create();
     t_keys();
     t_defid();
     t_init();
     t_modal();
     FreeProcInstance(dproc);
+    FreeProcInstance(eproc);
     DestroyWindow(P);
     lg_close();
     return 0;

@@ -3987,9 +3987,9 @@ HWND API SetFocus(HWND h)
     if (h == o)
         return o;
     if (w && (t = top_of(w)) != 0 && HW(t - ww) != active && !no_act(t) &&
-        !(t->style & WS_CHILD)) {
+        !(t->style & WS_CHILD) && t->visible) {     /* unsichtbar: nicht (R_DLG) */
         activate(HW(t - ww));
-        if (!wptr(h))
+        if (!wptr(h) || focus == h)             /* Aktivieren gab ihn schon */
             return o;
     }
     {

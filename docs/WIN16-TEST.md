@@ -535,7 +535,50 @@ Folge (`*.Seq.<Fall>`). Sollwerte `tests/win16/soll/R_DLG.LOG` (WfW
 eigene Nachrichten der Dialogprozedur müssen höher liegen;
 GetNextDlgTabItem(Dialog, NULL, …) stürzt unter Windows 3.1 ab.
 
-Erster Vergleich: 94 gleich, 61 abweichend.
+Erster Vergleich: 94 gleich, 61 abweichend. Behoben (12.12.2026,
+`gui/dlg.c`, `gui/user.c`, `gui/edit.c`):
+
+- Standardknopf wie Windows 3.1: der Dialog merkt sich die Kennung
+  (DM_GETDEFID liefert MAKELONG(id, 534Bh), DM_SETDEFID setzt sie auch
+  für Kennungen ohne Knopf). Bekommt ein Druckknopf über den
+  Dialog-Manager den Fokus, wird er DEFPUSHBUTTON, bei anderen
+  Elementen wieder der Knopf mit der gemerkten Kennung; SetFocus allein
+  ändert keine Stile.
+- Enter: Kennung des fokussierten Knopfs nur, wenn er DEFPUSHBUTTON ist,
+  sonst die gemerkte (auch 999 ohne Knopf); ist der Standardknopf
+  gesperrt, nichts. Mehrzeiliges Feld ohne ES_WANTRETURN gibt Tab, Esc
+  und Enter ab (WM_GETDLGCODE mit der MSG in lParam), der Fokus geht
+  dabei an den Standardknopf.
+- Alt+Buchstabe auf einen Druckknopf klickt ihn, ohne den Fokus zu
+  bewegen. GetNextDlgGroupItem mit Umlauf wie Windows. WM_NEXTDLGCTL
+  (vor, zurück, gezielt; Eingabefeld markiert alles).
+- Optionsfeld meldet BN_CLICKED bei WM_SETFOCUS, wenn es nicht gewählt
+  ist und nicht von der Maus kommt (wie Windows 3.1 und Wine button.c).
+- WM_CLOSE schickt kein IDCANCEL, wenn Abbrechen gesperrt ist.
+  DialogBoxIndirect ohne Vorlage liefert 0. Der Dialogstil behält die
+  DS_*-Bits und bekommt WS_CLIPSIBLINGS.
+- SetFocus auf ein Kind eines unsichtbaren Hauptfensters aktiviert es
+  nicht.
+- EndDialog ohne Modalschleife versteckt den Dialog (Windows: danach
+  unsichtbar, nicht aktiv, Fokus weg; DestroyWindow schickt dann kein
+  EN_KILLFOCUS mehr). Der Fall misst dazu den Zustand vorher und
+  hängt eine Unterklasse an das Eingabefeld.
+- Platz des Dialogs wird erst mit WM_NCDESTROY frei.
+
+Gewollt bleibt `USER.Dlg.Edit.Stil` (Eingabefeld behält WS_BORDER,
+siehe R_CTL). Danach R_DLG 157 gleich, 1 gewollt, 0 ungeklärt.
+
+### GetTempFileName mit TF_FORCEDRIVE (R_KRNL)
+
+Auf Bitte der Sitzung, die das Setup von Office 4.2c in Gang bringt
+(12.12.2026): `R_KRNL` wechselt mit INT 21h 3Bh nach `C:\RTMPDIR` und
+ruft `GetTempFileName(TF_FORCEDRIVE | 'C', "COM", 0, buf)`, einmal mit
+dem bisherigen und einmal mit C: als aktuellem Laufwerk, dazu mit
+festem Wert 4321h und mit Laufwerk 0. Windows 3.1 liefert den Namen
+ohne Pfad `C:~COMxxxx.TMP` (Rückgabe = die vier Ziffern), legt die
+Datei im aktuellen Verzeichnis von C: an (nicht im Stamm); fester Wert
+`C:~COM4321.TMP`, Rückgabe 4321h; Laufwerk 0 gibt den vollen Pfad
+(TEMP). AT-DOS (`gui/krnl.c`, efec67b) antwortet gleich.
 
 ## Grenzen und Regeln
 
