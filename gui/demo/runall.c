@@ -8,7 +8,7 @@
  */
 #include "w16log.h"
 
-static const char *const tests[] = { "R_KRNL.EXE", "R_USER.EXE", "R_MSG.EXE", "R_CTL.EXE" };
+static const char *const tests[] = { "R_KRNL.EXE", "R_USER.EXE", "R_MSG.EXE", "R_CTL.EXE", "R_DLG.EXE" };
 
 static void wait_end(HINSTANCE h)
 {

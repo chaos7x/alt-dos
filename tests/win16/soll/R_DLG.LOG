@@ -1,0 +1,166 @@
+# R_DLG, Windows 3.10, DOS 6.22, WinFlags 0C29
+# Soll: Windows fuer Workgroups 3.11 deutsch, erweiterter Modus, MS-DOS 6.22, QEMU 386 16 MB, 12.12.2026
+USER.Dlg.Seq.Create.1 CMD(102/1024) CMD(102/768) INIT(102) CMD(102/256)
+USER.Dlg.Seq.Create.Fokus 102
+USER.Dlg.Create.ok ja
+USER.Dlg.Klasse "#32770"
+USER.Dlg.Stil 94C80080
+USER.Dlg.Sichtbar ja
+USER.Dlg.Aktiv ja
+USER.Dlg.Besitzer ja
+USER.Dlg.DWL_DLGPROC ja
+USER.Dlg.DWL_USER 12345678
+USER.Dlg.DWL_MSGRESULT 0
+USER.Dlg.Edit.Stil 50010080
+USER.Dlg.Edit.Text "Text"
+USER.Dlg.Edit.Sel 0,4
+USER.Dlg.Knopf.Stil 50030001
+USER.Dlg.Kinder 13
+env.USER.Dlg.Edit.links 100
+env.USER.Dlg.Edit.oben 10
+env.USER.Dlg.Edit.breit 160
+env.USER.Dlg.Edit.hoch 24
+env.USER.Dlg.MapDialogRect.x 8
+env.USER.Dlg.MapDialogRect.y 16
+env.USER.Dlg.BaseUnits 1048584
+USER.Dlg.Anfang.DefId 534B0001
+USER.Dlg.Anfang.Stile 1,0,0
+USER.Dlg.Naechstes.101 102,111,102,111
+USER.Dlg.Naechstes.102 103,111,1,101
+USER.Dlg.Naechstes.103 107,102,104,106
+USER.Dlg.Naechstes.104 107,103,106,103
+USER.Dlg.Naechstes.105 107,103,106,104
+USER.Dlg.Naechstes.106 107,103,103,104
+USER.Dlg.Naechstes.107 108,103,108,109
+USER.Dlg.Naechstes.108 109,107,109,107
+USER.Dlg.Naechstes.109 1,108,107,108
+USER.Dlg.Naechstes.110 1,109,107,109
+USER.Dlg.Naechstes.1 2,109,2,102
+USER.Dlg.Naechstes.2 111,1,111,1
+USER.Dlg.Naechstes.111 102,2,101,2
+USER.Dlg.Seq.Tab.vonEdit.1 CMD(102/512) CMD(103/0) IDM(11)
+USER.Dlg.Seq.Tab.vonEdit.Fokus 103
+USER.Dlg.Seq.Tab.2.1 IDM(11)
+USER.Dlg.Seq.Tab.2.Fokus 107
+USER.Dlg.Seq.Tab.3.1 CMD(108/4) IDM(11)
+USER.Dlg.Seq.Tab.3.Fokus 108
+USER.Dlg.Seq.Tab.4.1 CMD(108/5) CMD(109/256) IDM(11)
+USER.Dlg.Seq.Tab.4.Fokus 109
+USER.Dlg.Seq.Tab.5.1 CMD(109/512) IDM(11)
+USER.Dlg.Seq.Tab.5.Fokus 1
+USER.Dlg.Seq.Tab.6.1 IDM(11)
+USER.Dlg.Seq.Tab.6.Fokus 2
+USER.Dlg.Tab6.DefId 534B0001
+USER.Dlg.Tab6.Stile 0,1,0
+USER.Dlg.Seq.Tab.7.1 IDM(11)
+USER.Dlg.Seq.Tab.7.Fokus 111
+USER.Dlg.Tab7.DefId 534B0001
+USER.Dlg.Tab7.Stile 0,0,1
+USER.Dlg.Seq.Tab.8.1 CMD(102/256) IDM(11)
+USER.Dlg.Seq.Tab.8.Fokus 102
+USER.Dlg.Tab8.DefId 534B0001
+USER.Dlg.Tab8.Stile 1,0,0
+USER.Dlg.Seq.Tab.9.1 CMD(102/512) CMD(103/0) IDM(11)
+USER.Dlg.Seq.Tab.9.Fokus 103
+USER.Dlg.SetFocus.Edit.Sel 0,4
+USER.Dlg.Seq.Tab.zumEdit.1 CMD(102/256) IDM(11)
+USER.Dlg.Seq.Tab.zumEdit.Fokus 102
+USER.Dlg.Tab.zumEdit.Sel 0,4
+USER.Dlg.Seq.Pfeil.runter.1 CMD(104/0) CMD(104/0) IDM(11)
+USER.Dlg.Seq.Pfeil.runter.Fokus 104
+USER.Dlg.Pfeil.runter.Wahl 0100
+USER.Dlg.Seq.Pfeil.runter2.1 CMD(106/0) CMD(106/0) IDM(11)
+USER.Dlg.Seq.Pfeil.runter2.Fokus 106
+USER.Dlg.Pfeil.runter2.Wahl 0001
+USER.Dlg.Seq.Pfeil.runter3.1 CMD(103/0) CMD(103/0) IDM(11)
+USER.Dlg.Seq.Pfeil.runter3.Fokus 103
+USER.Dlg.Seq.Pfeil.hoch.1 CMD(106/0) CMD(106/0) IDM(11)
+USER.Dlg.Seq.Pfeil.hoch.Fokus 106
+USER.Dlg.Seq.Pfeil.rechts.1 CMD(103/0) CMD(103/0) IDM(11)
+USER.Dlg.Seq.Pfeil.rechts.Fokus 103
+USER.Dlg.Seq.Leertaste.Kasten.1 CMD(107/0) IDM(11)
+USER.Dlg.Seq.Leertaste.Kasten.Fokus 107
+USER.Dlg.Leertaste.Kasten.Wahl 1
+USER.Dlg.Seq.Enter.Edit.1 CMD(1/0) IDM(11)
+USER.Dlg.Seq.Enter.Edit.Fokus 102
+USER.Dlg.Seq.Enter.Edit.Char.1 IDM(1)
+USER.Dlg.Seq.Enter.Edit.Char.Fokus 102
+USER.Dlg.Seq.Enter.Mehrzeilig.1 CMD(109/512) CMD(1/0) IDM(11)
+USER.Dlg.Seq.Enter.Mehrzeilig.Fokus 1
+USER.Dlg.Seq.Esc.Mehrzeilig.1 CMD(2/0) IDM(11)
+USER.Dlg.Seq.Esc.Mehrzeilig.Fokus 1
+USER.Dlg.Seq.Enter.Hilfe.1 CMD(1/0) IDM(11)
+USER.Dlg.Seq.Enter.Hilfe.Fokus 111
+USER.Dlg.EnterHilfe.DefId 534B0001
+USER.Dlg.EnterHilfe.Stile 1,0,0
+USER.Dlg.Seq.Esc.Liste.1 CMD(2/0) IDM(11)
+USER.Dlg.Seq.Esc.Liste.Fokus 108
+USER.Dlg.Seq.Esc.Liste.Char.1 IDM(1)
+USER.Dlg.Seq.Esc.Liste.Char.Fokus 108
+USER.Dlg.Seq.Alt.k.1 CMD(108/5) CMD(107/0) IDM(1)
+USER.Dlg.Seq.Alt.k.Fokus 107
+USER.Dlg.Alt.k.Wahl 0
+USER.Dlg.Seq.Alt.n.1 CMD(102/256) IDM(1)
+USER.Dlg.Seq.Alt.n.Fokus 102
+USER.Dlg.Seq.Alt.d.gesperrt.1 IDM(1)
+USER.Dlg.Seq.Alt.d.gesperrt.Fokus 102
+USER.Dlg.Seq.Alt.q.fehlt.1 IDM(1)
+USER.Dlg.Seq.Alt.q.fehlt.Fokus 102
+USER.Dlg.Seq.Char.h.vonKnopf.1 CMD(111/0) IDM(1)
+USER.Dlg.Seq.Char.h.vonKnopf.Fokus 1
+USER.Dlg.Seq.Char.h.vonEdit.1 CMD(102/1024) CMD(102/768) IDM(1)
+USER.Dlg.Seq.Char.h.vonEdit.Fokus 102
+USER.Dlg.Char.h.vonEdit.Text "h"
+USER.Dlg.SetDefId.rueck 1
+USER.Dlg.SetDefId.2.DefId 534B0002
+USER.Dlg.SetDefId.2.Stile 0,1,0
+USER.Dlg.Seq.Enter.nachSetDefId.1 CMD(2/0) IDM(11)
+USER.Dlg.Seq.Enter.nachSetDefId.Fokus 102
+USER.Dlg.FokusOK.DefId 534B0002
+USER.Dlg.FokusOK.Stile 0,1,0
+USER.Dlg.FokusEdit.DefId 534B0002
+USER.Dlg.FokusEdit.Stile 0,1,0
+USER.Dlg.SetDefId.999.DefId 534B03E7
+USER.Dlg.SetDefId.999.Stile 0,1,0
+USER.Dlg.Seq.Enter.Def999.1 CMD(999/0) IDM(11)
+USER.Dlg.Seq.Enter.Def999.Fokus 102
+USER.Dlg.Seq.Enter.OKgesperrt.1 IDM(11)
+USER.Dlg.Seq.Enter.OKgesperrt.Fokus 102
+USER.Dlg.Seq.NextDlgCtl.vor.1 CMD(102/512)
+USER.Dlg.Seq.NextDlgCtl.vor.Fokus 103
+USER.Dlg.Seq.NextDlgCtl.zurueck.1 CMD(102/256)
+USER.Dlg.Seq.NextDlgCtl.zurueck.Fokus 102
+USER.Dlg.Seq.NextDlgCtl.Hilfe.1 CMD(102/512)
+USER.Dlg.Seq.NextDlgCtl.Hilfe.Fokus 111
+USER.Dlg.NextDlgCtl.Hilfe.DefId 534B0001
+USER.Dlg.NextDlgCtl.Hilfe.Stile 0,0,1
+USER.Dlg.Seq.NextDlgCtl.Edit.1 CMD(102/256)
+USER.Dlg.Seq.NextDlgCtl.Edit.Fokus 102
+USER.Dlg.NextDlgCtl.Edit.Sel 0,1
+USER.Dlg.Seq.Close.1 CLOSE CMD(2/0)
+USER.Dlg.Seq.Close.Fokus 102
+USER.Dlg.Seq.Close.gesperrt.1 CLOSE
+USER.Dlg.Seq.Close.gesperrt.Fokus 102
+USER.Dlg.EndDialog.ohneModal.lebt ja
+USER.Dlg.Seq.Destroy.1 DESTROY NCDESTROY
+USER.Dlg.Seq.Destroy.Fokus 0
+USER.Dlg.Seq.Init.FALSE.1 CMD(102/1024) CMD(102/768) INIT(102) CMD(102/256)
+USER.Dlg.Seq.Init.FALSE.Fokus 102
+USER.Dlg.Seq.Init.SetFocus.1 CMD(102/1024) CMD(102/768) INIT(102)
+USER.Dlg.Seq.Init.SetFocus.Fokus 111
+USER.Dlg.Init.SetFocus.DefId 534B0001
+USER.Dlg.Init.SetFocus.Stile 1,0,0
+USER.Dlg.Seq.Init.unsichtbar.1 CMD(102/1024) CMD(102/768) INIT(102) CMD(102/256)
+USER.Dlg.Seq.Init.unsichtbar.Fokus 102
+USER.Dlg.Init.unsichtbar.Sichtbar nein
+USER.Dlg.Seq.Modal.EndDialog.1 CMD(102/1024) CMD(102/768) INIT(102) CMD(102/256) USER100(0) CMD(102/512) DESTROY NCDESTROY
+USER.Dlg.Seq.Modal.EndDialog.Fokus 0
+USER.Dlg.Modal.EndDialog.rueck 1234
+USER.Dlg.Modal.EndDialog.P.frei ja
+USER.Dlg.Modal.EndDialog.P.aktiv ja
+USER.Dlg.Seq.Modal.IDOK.1 CMD(102/1024) CMD(102/768) INIT(102) CMD(102/256) USER100(0) CMD(1/0) CMD(102/512) DESTROY
+USER.Dlg.Seq.Modal.IDOK.2 NCDESTROY
+USER.Dlg.Seq.Modal.IDOK.Fokus 0
+USER.Dlg.Modal.IDOK.rueck 4711
+USER.Dlg.Modal.ohneVorlage 0
+# Ende

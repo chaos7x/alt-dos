@@ -518,6 +518,25 @@ Commit):
   Zahl ist ein Fehler (Wert bleibt), Überlauf liefert 0 mit Fehler.
   Danach R_CTL 349 gleich, 6 gewollt/frei, 0 ungeklärt.
 
+### Dialog-Manager (R_DLG)
+
+`gui/demo/r_dlg.c` -> `R_DLG.EXE` baut Dialoge aus einer Vorlage im
+Speicher (Win16-Format, CreateDialogIndirect/DialogBoxIndirect) mit
+Text, Eingabefeldern, einer Optionsgruppe (ein Feld gesperrt), einem
+unsichtbaren Knopf und OK/Abbrechen/Hilfe. Geprüft: Folge beim Anlegen
+(WM_INITDIALOG mit TRUE/FALSE, mit SetFocus, unsichtbar), Klasse, Stil,
+DWL_*, GetNextDlgTabItem/GetNextDlgGroupItem von jedem Element,
+Tasten über IsDialogMessage (Tab, Pfeile, Leertaste, Enter, Esc,
+Alt+Buchstabe, Buchstabe ohne Alt) mit Fokus und WM_COMMAND danach,
+DM_GETDEFID/DM_SETDEFID und die Knopfstile, WM_NEXTDLGCTL, WM_CLOSE,
+DestroyWindow, modal mit EndDialog. Die Dialogprozedur schreibt eine
+Folge (`*.Seq.<Fall>`). Sollwerte `tests/win16/soll/R_DLG.LOG` (WfW
+3.11). Lehren aus dem Bau: DM_GETDEFID/DM_SETDEFID sind WM_USER+0/+1 –
+eigene Nachrichten der Dialogprozedur müssen höher liegen;
+GetNextDlgTabItem(Dialog, NULL, …) stürzt unter Windows 3.1 ab.
+
+Erster Vergleich: 94 gleich, 61 abweichend.
+
 ## Grenzen und Regeln
 
 - Prüfstufen: die Tests sind Programmlogik, QEMU genügt für AT-DOS;
