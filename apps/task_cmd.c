@@ -1314,8 +1314,8 @@ static void dir_one(const char *d)
         putc(' ');
         puts(e.name);
         if (jd) {                               /* Ziel wie bei Windows  */
-            if (jd > 26)                        /* verdeckt: nur PROCFS    */
-                puts(" [PROCFS]");
+            if (jd > 26)                        /* verdeckt: 26 PROCFS,    */
+                puts(jd == 27 ? " [PROCFS]" : " [MOUNT]");  /* dann MOUNT= */
             else {
                 puts(" [");
                 putc((char)('A' + jd - 1));

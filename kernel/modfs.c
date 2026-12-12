@@ -412,7 +412,7 @@ int __far mod_part(int dev, unsigned long start, unsigned long size,
     int m, d;
     struct volume *v;
 
-    for (d = 2; d < NDRIVE; d++)        /* schon eingehaengt (mount_mods) */
+    for (d = 2; d < NVOL; d++)          /* schon eingehaengt (mount_mods) */
         if ((vol[d].used || vol[d].present) && vol[d].blk == dev && vol[d].start == start)
             return 0;
     for (m = 0; m < nifsmod; m++) {

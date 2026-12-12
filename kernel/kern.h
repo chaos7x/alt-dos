@@ -249,7 +249,7 @@ void __far pn_save(const char *msg);
 extern unsigned subst_sel;              /* SUBST/JOIN-Pfade + DMESG-Ring  */
 extern unsigned klog_head, klog_len;
 extern unsigned char klog_mid;
-#define KLOG_OFF (((2u * NDRIVE + 1) * IFS_PATHLEN + 15) & ~15u)  /* + JOIN von VOL_HID */   /* dcwd seit 6.5 im Taskbereich */
+#define KLOG_OFF (((2u * NDRIVE + NHID) * IFS_PATHLEN + 15) & ~15u)  /* + JOIN verdeckter Plaetze */   /* dcwd seit 6.5 im Taskbereich */
 void reboot(void);
 /* Kernelsegment ausserhalb von DGROUP (Tabellen, Puffer), genullt;
    -> Selektor oder 0. Fuer alles, was mit der Konfiguration waechst. */

@@ -50,8 +50,8 @@ void main(void)
                 if (d < 26) {
                     putc((char)('A' + d));
                     puts(": => ");
-                } else
-                    puts("PROCFS => ");
+                } else                      /* 26 PROCFS, dann MOUNT= */
+                    puts(d == 26 ? "PROCFS => " : "MOUNT => ");
                 puts(buf);
                 puts("\r\n");
             }

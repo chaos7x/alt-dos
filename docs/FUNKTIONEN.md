@@ -1245,6 +1245,16 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   dem Attribut System an – `DIR` zeigt es erst mit `/A` als
   `<JUNCTION> PROC [PROCFS]`, `DIR /S` steigt nicht hinein, `CD PROC`
   geht; JOIN zeigt `PROCFS => C:\PROC`)
+- `MOUNT=Bezeichnung,X:\Pfad` in der CONFIG.SYS (12.12.2026, Wunsch des
+  Nutzers: Einhängen wie `/home`): die Partition mit dieser Bezeichnung
+  (oder Seriennummer `XXXX-XXXX`) erscheint als Verzeichnis, ihr
+  Laufwerksbuchstabe wird frei; bis zu drei Zeilen. Das Verzeichnis
+  legt der Start an, es muss leer sein. `DIR` zeigt `<JUNCTION> DATEN
+  [MOUNT]`, `JOIN` `MOUNT => C:\DATEN`, die Startmeldung (DMESG)
+  „MOUNT=… - war D:“. Ist die Partition unsauber, bleibt sie für
+  AUTOCHECK/CHKDSK auf ihrem Buchstaben und wird beim nächsten Start
+  eingehängt. Grenzen: CHKDSK, FORMAT, LABEL und DEFRAG erreichen sie
+  nur ohne die Zeile; `DIR` zeigt den freien Platz des Gastlaufwerks.
 - `FM [Verz1 [Verz2]]`, der AT-DOS-Dateimanager: zwei Verzeichnisfenster
   nebeneinander (Tab wechselt), Einfg/Grau + - * markieren, F3 Ansehen
   im eigenen Betrachter nach dem Vorbild von mcview (beliebig große

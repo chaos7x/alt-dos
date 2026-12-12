@@ -127,6 +127,11 @@ REM Zustand des Kernels als Textdateien (wie /proc), ab Werk aus;
 REM SET PROCFS=X: legt es auf Laufwerk X:, SET PROCFS=C:\PROC ohne
 REM Buchstaben als Verzeichnis (wie JOIN, legt es leer an)
 REM SET PROCFS=P:
+REM Partition nach Bezeichnung (oder Seriennummer XXXX-XXXX) ohne eigenen
+REM Buchstaben als Verzeichnis einhaengen (wie /home, bis zu drei Zeilen;
+REM das Verzeichnis muss leer sein oder fehlen; unsauber bleibt sie auf
+REM ihrem Buchstaben, bis CHKDSK gelaufen ist):
+REM MOUNT=DATEN,C:\DATEN
 
 REM --- Land, Zeichensatz, Tastatur ---
 REM COUNTRY=nnn  Datum, Uhrzeit, Zahlen wie MS-DOS: 001 USA, 002 Kanada,

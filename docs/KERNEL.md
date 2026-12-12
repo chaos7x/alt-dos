@@ -129,10 +129,27 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   behält seine Attribute; ist es nicht leer, bleibt es aus), JOIN-Pfad hinter denen von A:–Z: (`KLOG_OFF`
   dahinter). DosQJoin nimmt Plätze bis NVOL – JOIN und DIR fragen 32 ab.
   Kosten: 66 Byte DGROUP (IDATA wird bis zur Seitengrenze aufgefüllt),
-  8 Byte im ersten Codesegment. Grundlage für spätere Laufwerke ohne
-  Buchstaben (MOUNT=). Geprüft in QEMU (DIR/TYPE/CD/COPY, DIR /S,
+  8 Byte im ersten Codesegment. Geprüft in QEMU (DIR/TYPE/CD/COPY, DIR /S,
   Schreiben abgewiesen, CHKDSK sauber, aus der DOS-Box, `SET PROCFS=P:`
   weiter wie bisher); reine Kernellogik, kein 86Box nötig.
+  **Laufwerke ohne Buchstaben, MOUNT=** (12.12.2026, Wunsch des Nutzers,
+  `docs/SYSTEM-DATEN.md`): `NHID` 4 verdeckte Plätze (`VOL_HID` PROCFS,
+  `VOL_MNT`.. drei für MOUNT). config_sys legt jede `MOUNT=`-Zeile als
+  `MOUNTn=` in die Systemumgebung, kmain ruft nach `procfs_boot`
+  `mount_cfg` (ITEXT): Bezeichnung über `ifs_label` suchen (nicht das
+  Startlaufwerk, nicht das Gastlaufwerk), `hid_join` (Verzeichnis leer
+  anlegen/prüfen, JOIN eintragen), dann `vol_move(d, s)` – mit `to` ≥
+  NDRIVE tauscht es nur, die übrigen Buchstaben bleiben. Unsaubere
+  Laufwerke (`was_dirty`) bleiben stehen, weil AUTOCHECK den Buchstaben
+  braucht. Was alle Laufwerke pflegt, läuft bis NVOL: `ifs_shutdown`
+  (Sauber-Bit), Sperren/Freigabe ganzer Platten (DosOpenDrive, EJECT),
+  `drv_mask`/Entladen, `drives_busy` (dort SUBST nur bis NDRIVE),
+  `dir_cache_reset`, `mod_reprobe`-Prüfungen. Kosten zusammen mit PROCFS:
+  DGROUP +258 Byte, erstes Codesegment +33 Byte (34 frei). Geprüft in
+  QEMU mit zweiter IDE-Platte (Bezeichnung DATEN): DIR/TYPE/COPY/MD/CD,
+  D: danach ungültig, CHKDSK C: sauber, `SHUTDOWN` setzt das Sauber-Bit
+  auch auf der verdeckten Partition (`fsck.fat -n` sauber), unsaubere
+  Partition bleibt D:, fehlende Bezeichnung wird gemeldet.
 
 - `EXEC_REPLACE` (DosExecPgm 5, Wunsch des Nutzers, 04.12.2026: „etwas
   moderner als OS/2“, wie `execve`): kernel.c FAPI_EXECPGM legt das neue

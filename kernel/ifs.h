@@ -17,10 +17,13 @@
 #define NDRIVE      26              /* Laufwerke A:-Z:                  */
 /* Verdeckte Plaetze hinter Z: (6.6): Laufwerke ohne Buchstaben, nur per
    JOIN ueber einen Pfad erreichbar - VOL_HID = PROCFS mit SET PROCFS=
-   C:\PROC. Programme sehen nur A:-Z: (Pruefungen gegen NDRIVE); was
-   nach resolve() ein Laufwerk benutzt, kennt NVOL. */
-#define NVOL        (NDRIVE + 1)
+   C:\PROC, VOL_MNT.. fuer MOUNT=Bezeichnung,Pfad. Programme sehen nur
+   A:-Z: (Pruefungen gegen NDRIVE); was nach resolve() ein Laufwerk
+   benutzt oder alle Laufwerke pflegt (Sauber-Bit, Sperren), kennt NVOL. */
+#define NHID        4
+#define NVOL        (NDRIVE + NHID)
 #define VOL_HID     NDRIVE
+#define VOL_MNT     (NDRIVE + 1)
 
 #include "../include/ifsmod.h"
 

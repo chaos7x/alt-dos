@@ -17,7 +17,10 @@ System in `\DOS`, `\DOS\SYSTEM`, `\DOS\MDOS`; dazu `\TEMP`.
    erscheint als Ordner, unabhängig vom Laufwerksbuchstaben. CONFIG.SYS-
    Zeile z. B. `MOUNT=DATEN,C:\Eigene Dateien` hängt beim Start nach
    Bezeichnung oder Seriennummer ein (Grundlage JOIN). Grenzen wie bei
-   JOIN; ein direkt gestartetes MS-DOS sieht weiter D:.
+   JOIN; ein direkt gestartetes MS-DOS sieht weiter D:. **Umgesetzt
+   12.12.2026** (6.6, `docs/KERNEL.md` „Laufwerke ohne Buchstaben“): bis
+   zu drei `MOUNT=`-Zeilen, die Partition liegt danach auf einem
+   verdeckten Platz und ihr Buchstabe ist frei.
 3. **Netzlaufwerke** (mit dem geplanten SMB-IFS): Benutzerordner dürfen
    auf einem Netzlaufwerk liegen, z. B. `DOCS=N:\Eigene Dateien`. Mit dem
    Domänenbeitritt aus dem AD-Konto (homeDrive/homeDirectory): bei der

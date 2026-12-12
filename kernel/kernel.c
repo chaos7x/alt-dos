@@ -3103,7 +3103,7 @@ static void of_release(int k)
         if (o->pipe) {                  /* ganze Platte: alle Laufwerke  */
             int d;                      /* darauf frei und neu einlesen  */
             blk_flush();
-            for (d = 0; d < NDRIVE; d++)
+            for (d = 0; d < NVOL; d++)
                 if (vol_present(d) && vol[d].blk == o->f.drive && vol[d].locked) {
                     vol[d].locked = 0;
                     vol_reset(d);
@@ -4521,7 +4521,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
             di->driver[n] = drv_name(blk[dev].drv)[n];
         di->driver[n] = 0;
         di->unit = blk[dev].unit;
-        for (n = 0, k = 0; k < NDRIVE; k++)
+        for (n = 0, k = 0; k < NVOL; k++)
             if (vol_present(k) && vol[k].blk == dev)
                 n++;
         di->nvol = (unsigned char)n;
@@ -4571,13 +4571,13 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
                 vol[files[k].f.drive].blk == dev)
                 return FAPI_ERR_INUSE;
         vol_lock(a1);                           /* nichts mehr unterwegs */
-        for (k = 0; k < NDRIVE; k++)            /* Sauber-Bit wie beim     */
+        for (k = 0; k < NVOL; k++)              /* Sauber-Bit wie beim     */
             if (vol[k].blk == dev && vol[k].drv == &fat_driver)
                 ifs_clean(k);                   /* Herunterfahren          */
         st = blk_eject(dev);
         if (st == DRV_ERR_CMD)
             return FAPI_ERR_DENIED;
-        for (k = 0; k < NDRIVE; k++)            /* FAT neu einhaengen; das */
+        for (k = 0; k < NVOL; k++)              /* FAT neu einhaengen; das */
             if (vol_present(k) && vol[k].blk == dev && vol[k].drv == &fat_driver)
                 vol_reset(k);                   /* CD-Modul prueft selbst */
         return st == DRV_OK ? 0 : FAPI_ERROR;
@@ -4606,7 +4606,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         files[k].f.flags = (unsigned char)(a2 & DRV_OPEN_LBA ? DASD_LBA : 0);
         files[k].pipe = (unsigned char)(a2 & DRV_OPEN_LOCK);
         if (a2 & DRV_OPEN_LOCK)
-            for (d = 0; d < NDRIVE; d++)
+            for (d = 0; d < NVOL; d++)
                 if (vol_present(d) && vol[d].blk == dev) {
                     vol_lock(d);                /* nichts mehr unterwegs */
                     vol[d].locked = 1;
@@ -7273,10 +7273,10 @@ static void cd_drives(void)
     for (dev = 1; dev < nblk && nd_free() && next_drive < PRE_DRIVE; dev++) {
         if (blk[dev].bsize != 2048)
             continue;
-        for (m = 2; m < NDRIVE && !(vol[m].used && vol[m].blk == dev &&
+        for (m = 2; m < NVOL && !(vol[m].used && vol[m].blk == dev &&
                                     vol[m].drv == &mod_driver); m++)
             ;
-        if (m < NDRIVE)
+        if (m < NVOL)
             continue;                   /* hat schon einen (DEVLOAD)     */
         for (m = 0; m < nifsmod && !(ifsmod[m].classes & IFS_CLASS_CD); m++)
             ;
@@ -7312,7 +7312,7 @@ static unsigned long drv_mask(int d)
 {
     unsigned long m = 0;
     int x, ifs = drv_ifs(d) >= 0;
-    for (x = 2; x < NDRIVE; x++)
+    for (x = 2; x < NVOL; x++)
         if ((vol[x].used || vol[x].present) && !IS_PRE(x) &&
             (ifs ? vol[x].drv == &mod_driver && vol[x].mod == d
                  : blk[vol[x].blk].drv == d))
@@ -7353,8 +7353,8 @@ static unsigned drives_busy(unsigned long m, int d)
     for (k = 0; k < NTASK; k++)
         if (task[k].state != T_FREE && ((m >> task[PR(k)].drive) & 1))
             return FAPI_ERR_INUSE;
-    for (x = 0; x < NDRIVE; x++)
-        if ((subst_drv[x] >= 0 && ((m >> subst_drv[x]) & 1)) ||
+    for (x = 0; x < NVOL; x++)          /* verdeckte: nur JOIN           */
+        if ((x < NDRIVE && subst_drv[x] >= 0 && ((m >> subst_drv[x]) & 1)) ||
             (join_drv[x] >= 0 && (((m >> join_drv[x]) & 1) || ((m >> x) & 1))))
             return FAPI_ERR_INUSE;
     return 0;
@@ -7379,7 +7379,7 @@ static unsigned drv_unload(int d)
         for (k = 0; k < NFM; k++)       /* NAUD == NFM                   */
             if (aud[k].task >= 0 || fmc[k].task >= 0 || mdc[k].task >= 0)
                 return FAPI_ERR_INUSE;
-    for (x = 2; x < NDRIVE; x++)        /* Sauber-Bit, alles auf die Platte; */
+    for (x = 2; x < NVOL; x++)          /* Sauber-Bit, alles auf die Platte; */
         if ((m >> x) & 1)               /* Module: IFSM_STATE 0 (ext3: Journal */
             ifs_clean(x);               /* leeren), vor dem Austragen     */
     blk_flush();
@@ -7402,7 +7402,7 @@ static unsigned drv_unload(int d)
         ifsmod[mi].drv = ifsmod[nifsmod].drv;
         ifsmod[mi].classes = ifsmod[nifsmod].classes;
     }
-    for (x = 2; x < NDRIVE; x++)
+    for (x = 2; x < NVOL; x++)
         if ((m >> x) & 1)
             vol_drop(x);
     for (k = 1; k < nblk; k++)          /* Luecken; load_driver fuellt sie */
@@ -7960,6 +7960,12 @@ static const char __based(__segname("IDATA")) ks_82[] = "  Startpartition ist ni
 static const char __based(__segname("IDATA")) ks_83[] = "  Vorladebereich voll - Rest von der Startpartition\n";
 static const char __based(__segname("IDATA")) ks_84[] = "  BIOS-Lesefehler beim Vorladen\n";
 static const char __based(__segname("IDATA")) ks_85[] = "TASKS";
+static const char __based(__segname("IDATA")) ks_mnt[] = "MOUNT";
+static const char __based(__segname("IDATA")) ks_mnt1[] = "  MOUNT=";
+static const char __based(__segname("IDATA")) ks_mnt2[] = " - Laufwerk nicht gefunden\n";
+static const char __based(__segname("IDATA")) ks_mnt3[] = " - unsauber, erst CHKDSK; bleibt ";
+static const char __based(__segname("IDATA")) ks_mnt4[] = " - Pfad falsch oder Verzeichnis nicht leer\n";
+static const char __based(__segname("IDATA")) ks_mnt5[] = " - war ";
 static const char __based(__segname("IDATA")) ks_quiet[] =
     "STACKS\0FCBS\0BREAK\0LASTDRIVE\0DOS\0SHELL\0COUNTRY\0INSTALL\0"
     "INSTALLHIGH\0NUMLOCK\0SWITCHES\0SET\0MENUITEM\0MENUDEFAULT\0"
@@ -8555,6 +8561,19 @@ static void config_sys(void)
         } else if (kw(line, ks_54)) {     /* wie OS/2: Ort, KB       */
             line[8] = '=';
             env_set(-1, line);
+        } else if (kw(line, ks_mnt)) {   /* MOUNT=Bez.,Pfad -> MOUNTn= */
+            static unsigned char nmnt;  /* in der Systemumgebung; kmain */
+            unsigned j = 0;             /* haengt sie ein (mount_cfg)  */
+            while (v[j] && j < FAPI_ARGLEN - 8)
+                j++;
+            v[j] = 0;
+            if (nmnt < NHID - 1) {
+                for (j++; j-- > 0; )    /* nach line + 7 (rueckwaerts) */
+                    line[7 + j] = v[j];
+                line[5] = (char)('1' + nmnt++);
+                line[6] = '=';
+                env_set(-1, line);
+            }
         } else if (kw(line, ks_55)) {    /* AUTO, VFAT, EA          */
             static char lv[16];
             lfn_cfg = (up(v[0]) == 'V') ? 1 : (up(v[0]) == 'E') ? 2 : 0;
@@ -8585,6 +8604,137 @@ static const char __far *fd_name(unsigned blocks)
 {
     return blocks == 720 ? (const char __far *)ks_77: blocks == 1440 ? (const char __far *)ks_78: blocks == 2400 ? (const char __far *)ks_79:
            blocks == 5760 ? (const char __far *)ks_80: (const char __far *)ks_81;
+}
+
+/* Laufwerk h, Verzeichnis path (kanonisch, gross): verdeckten Platz s
+   dort per JOIN einhaengen. Fehlt das Verzeichnis, legt es der Start an
+   (nicht auf unsauberem Laufwerk; sys: mit Attribut System). Nur leere
+   Verzeichnisse - sonst -1, nichts eingehaengt. */
+static int hid_join(int s, int h, char *path, int sys)
+{
+    unsigned k;
+    char __far *jp;
+    if (!ifs_isdir(h, path) && !vol[h].was_dirty && !ifs_mkdir(h, path) && sys)
+        ifs_setinfo(h, path, 1, 0x04, 0, 0);    /* System: DIR ohne /A  */
+    for (k = 0; ifs_readdir(h, path, k, &fi_u.r.jde) == 0; k++)
+        if (!(fi_u.r.jde.name[0] == '.' && (!fi_u.r.jde.name[1] ||
+              (fi_u.r.jde.name[1] == '.' && !fi_u.r.jde.name[2]))))
+            return -1;                          /* nicht leer           */
+    jp = MK_FP(join_sel, JOIN_OFF + s * IFS_PATHLEN);
+    for (k = 0; (jp[k] = path[k]) != 0; k++)    /* far_copy: _TEXT      */
+        ;
+    join_drv[s] = (signed char)h;
+    return 0;
+}
+
+/* MOUNT=Bezeichnung,X:\Pfad aus der CONFIG.SYS (Systemumgebung MOUNT1..):
+   das Laufwerk mit dieser Bezeichnung (oder Seriennummer XXXX-XXXX) auf
+   einen verdeckten Platz legen und im Pfad einhaengen - sein Buchstabe
+   wird frei. Unsaubere Laufwerke bleiben, wo sie sind (AUTOCHECK braucht
+   den Buchstaben). line: Puffer FAPI_ARGLEN. */
+static void mount_cfg(char *line)
+{
+    char nm[7], lb[13], want[13];
+    const char __far *e;
+    unsigned long ser, wser;
+    unsigned n, c, j;
+    int d, h, s, isser;
+
+    nm[0] = 'M'; nm[1] = 'O'; nm[2] = 'U'; nm[3] = 'N'; nm[4] = 'T'; nm[6] = 0;
+    for (n = 1; n < NHID; n++) {
+        nm[5] = (char)('0' + n);
+        if ((d = env_find(-1, nm, 6)) < 0)
+            continue;
+        e = (const char __far *)MK_FP(env_sel, d + 7);
+        for (c = 0; e[c] && c < FAPI_ARGLEN - 1; c++)
+            line[c] = e[c];
+        line[c] = 0;
+        ks_i(boot_session, ks_mnt1);
+        vio_kputs(boot_session, line);
+        for (c = 0; line[c] && line[c] != ','; c++)
+            ;
+        j = c;
+        while (j && line[j - 1] == ' ')
+            j--;
+        for (h = 0; h < (int)j && h < 12; h++)
+            want[h] = up(line[h]);
+        want[h] = 0;
+        isser = h == 9 && want[4] == '-';
+        wser = 0;
+        for (h = 0; isser && want[h]; h++)      /* XXXX-XXXX             */
+            if (h != 4) {
+                char x = want[h];
+                if (!((x >= '0' && x <= '9') || (x >= 'A' && x <= 'F')))
+                    isser = 0;
+                wser = (wser << 4) | (unsigned)(x <= '9' ? x - '0' : x - 'A' + 10);
+            }
+        h = -1;                                 /* Pfad X:\...           */
+        if (line[c]) {
+            for (c++; line[c] == ' '; c++)
+                ;
+            if (line[c + 1] == ':' && line[c + 2] == '\\')
+                h = up(line[c]) - 'A';
+            for (j = 0; line[c + 2 + j]; j++)  /* letzter Teil in seiner  */
+                ;                               /* Schreibung (mkdir)    */
+            while (j > 1 && line[c + 1 + j] == '\\')
+                j--;
+            for (s = (int)j; s > 0 && line[c + 1 + s] != '\\'; s--)
+                ;
+            for (d = 0; s + d < (int)j && d < IFS_NAMELEN - 1; d++)
+                ifs_orig[d] = line[c + 2 + s + d];
+            ifs_orig[d] = 0;
+            for (j = 0; line[c + 2 + j]; j++) { /* kanonisch nach line    */
+                char x = up(line[c + 2 + j]);
+                line[j] = x == '/' ? '\\' : x;
+            }
+            while (j > 1 && line[j - 1] == '\\')
+                j--;
+            line[j] = 0;
+            if (j < 2 || h < 0 || h >= NDRIVE || !vol[h].used)
+                h = -1;
+        }
+        for (d = 2; d < NDRIVE && h >= 0; d++) {
+            if (!vol[d].used || IS_PRE(d) || d == sys_drive || d == h || join_drv[d] >= 0 ||
+                ifs_label(d, lb, &ser, 0))
+                continue;
+            for (j = 0; j < 12 && lb[j]; j++)
+                ;
+            while (j && lb[j - 1] == ' ')
+                j--;
+            lb[j] = 0;
+            for (j = 0; lb[j] && up(lb[j]) == want[j]; j++)
+                ;
+            if (isser ? ser == wser : (!lb[j] && !want[j]))
+                break;
+        }
+        for (s = VOL_MNT; s < NVOL && vol[s].used; s++)
+            ;
+        if (h < 0 || s >= NVOL)
+            ks_i(boot_session, ks_mnt4);
+        else if (d >= NDRIVE)
+            ks_i(boot_session, ks_mnt2);
+        else if (vol[d].was_dirty) {
+            ks_i(boot_session, ks_mnt3);
+            nm[0] = (char)('A' + d);
+            nm[1] = ':';
+            nm[2] = '\n';
+            nm[3] = 0;
+            vio_kputs(boot_session, nm);
+            nm[0] = 'M'; nm[1] = 'O'; nm[2] = 'U'; nm[3] = 'N';
+        } else if (hid_join(s, h, line, 0))
+            ks_i(boot_session, ks_mnt4);
+        else {
+            vol_move(d, s);                     /* Buchstabe d wird frei */
+            ks_i(boot_session, ks_mnt5);
+            nm[0] = (char)('A' + d);
+            nm[1] = ':';
+            nm[2] = '\n';
+            nm[3] = 0;
+            vio_kputs(boot_session, nm);
+            nm[0] = 'M'; nm[1] = 'O'; nm[2] = 'U'; nm[3] = 'N';
+        }
+    }
+    ifs_orig[0] = 0;
 }
 
 void __far kmain(void)
@@ -8796,22 +8946,9 @@ void __far kmain(void)
     pn_boot(sys_drive, boot_session, pn_n);     /* letzter Absturz ->    */
                                                 /* \DOS\SYSTEM\PANIC.LOG,  */
                                                 /* PANIC.DAT vorbereiten  */
-    if ((i = procfs_boot(line, sizeof(line))) >= 0) {   /* PROCFS=C:\PROC: */
-        ifs_orig[0] = 0;                        /* JOIN von VOL_HID, ein  */
-        if (!ifs_isdir(i, line) && !vol[i].was_dirty && /* leeres Verzeich- */
-            !ifs_mkdir(i, line))                /* nis wie bei JOIN, mit  */
-            ifs_setinfo(i, line, 1, 0x04, 0, 0);    /* System: DIR ohne /A */
-        for (k = 0; ifs_readdir(i, line, k, &fi_u.r.jde) == 0; k++)
-            if (!(fi_u.r.jde.name[0] == '.' && (!fi_u.r.jde.name[1] ||
-                  (fi_u.r.jde.name[1] == '.' && !fi_u.r.jde.name[2]))))
-                break;                          /* nicht leer: nichts     */
-        if (ifs_readdir(i, line, k, &fi_u.r.jde)) {     /* verdecken        */
-            char __far *jp = MK_FP(join_sel, JOIN_OFF + VOL_HID * IFS_PATHLEN);
-            for (k = 0; (jp[k] = line[k]) != 0; k++)    /* far_copy: _TEXT */
-                ;
-            join_drv[VOL_HID] = (signed char)i;
-        }
-    }
+    if ((i = procfs_boot(line, sizeof(line))) >= 0)    /* PROCFS=C:\PROC */
+        ifs_orig[0] = 0, hid_join(VOL_HID, i, line, 1);
+    mount_cfg(line);                            /* MOUNT=Bez.,Pfad       */
     if (boot_f5)
         ;                                       /* Notstart: nichts davon */
     else if ((i = conv_pending()) != 0 || vol[sys_drive].was_dirty) {

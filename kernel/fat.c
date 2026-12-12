@@ -500,7 +500,7 @@ static void dir_cache_reset(void)
     skx_first = 0;
     rd_drive = -1;
     lc_drive = -1;
-    for (d = 0; d < NDRIVE; d++)        /* EA-Datei/Namen neu lesen       */
+    for (d = 0; d < NVOL; d++)          /* EA-Datei/Namen neu lesen       */
         ea_forget(d);
 }
 
@@ -2884,7 +2884,7 @@ void __far ifs_shutdown(void)
 {
     int d;
 
-    for (d = 0; d < NDRIVE; d++)
+    for (d = 0; d < NVOL; d++)          /* auch verdeckte (MOUNT=)        */
         ifs_clean(d);
 }
 
@@ -3036,19 +3036,25 @@ int __far ifs_bmap(struct ifs_file __far *f, unsigned sel, unsigned off, unsigne
 }
 
 /* Laufwerk from nach to verschieben, die dazwischen rutschen eins nach
-   hinten (from > to). Nur beim Start, solange keine Datei offen ist. */
+   hinten (from > to). Nur beim Start, solange keine Datei offen ist.
+   to >= NDRIVE (MOUNT=): auf den freien verdeckten Platz, from wird frei. */
 void __far vol_move(int from, int to)
 {
     static struct volume tmp;
     int d;
 
-    if (from <= to)
+    if (from <= to && to < NDRIVE)
         return;
     fat_flush();
     fc_drive = -1;
     fc_dirty = 0;
     dir_cache_reset();
     tmp = vol[from];
+    if (to >= NDRIVE) {                 /* tauschen: to ist leer          */
+        vol[from] = vol[to];
+        vol[to] = tmp;
+        return;
+    }
     for (d = from; d > to; d--)
         vol[d] = vol[d - 1];
     vol[to] = tmp;
