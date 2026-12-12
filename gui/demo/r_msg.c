@@ -255,6 +255,38 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     start(); SetFocus(hw[6]); stop("SetFocus.Q");
     start(); DestroyWindow(hw[6]); hw[6] = 0; stop("DestroyWindow.Q");
 
+    /* Lage aendern: MoveWindow/SetWindowPos am Hauptfenster und am Kind A
+       (WM_WINDOWPOSCHANGING/-CHANGED, WM_NCCALCSIZE, WM_SIZE/WM_MOVE) */
+    start(); MoveWindow(P, 110, 110, 300, 200, TRUE); stop("MoveWindow.P.lage");
+    start(); MoveWindow(P, 110, 110, 300, 200, TRUE); stop("MoveWindow.P.gleich");
+    start(); MoveWindow(P, 110, 110, 320, 210, TRUE); stop("MoveWindow.P.groesse");
+    start(); SetWindowPos(P, 0, 0, 0, 300, 200, SWP_NOMOVE | SWP_NOZORDER);
+    stop("SetWindowPos.P.groesse");
+    start(); SetWindowPos(P, 0, 100, 100, 0, 0, SWP_NOSIZE | SWP_NOZORDER);
+    stop("SetWindowPos.P.lage");
+    start(); SetWindowPos(P, 0, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER);
+    stop("SetWindowPos.P.nichts");
+    start(); SetWindowPos(P, 0, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER |
+                          SWP_NOACTIVATE | 0x0020 /* SWP_FRAMECHANGED */);
+    stop("SetWindowPos.P.rahmen");
+    start(); MoveWindow(hw[1], 12, 10, 100, 20, TRUE); stop("MoveWindow.A.lage");
+    start(); SetWindowPos(hw[1], 0, 0, 0, 104, 22, SWP_NOMOVE | SWP_NOZORDER);
+    stop("SetWindowPos.A.groesse");
+    start(); SetWindowPos(hw[1], (HWND)1, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
+    stop("SetWindowPos.A.unten");
+    start(); SetWindowPos(hw[1], 0, 10, 10, 100, 20, SWP_NOZORDER | SWP_NOACTIVATE);
+    stop("SetWindowPos.A.zurueck");
+    {
+        static char b[48];
+        RECT r;
+        GetWindowRect(P, &r);
+        wsprintf(b, "%d,%d,%d,%d", r.left, r.top, r.right, r.bottom);
+        lg_raw("Lage.P", b);
+        GetWindowRect(hw[1], &r);
+        wsprintf(b, "%d,%d,%d,%d", r.left, r.top, r.right, r.bottom);
+        lg_raw("Lage.A", b);
+    }
+
     SetFocus(hw[2]);
     start(); DestroyWindow(hw[2]); hw[2] = 0; stop("DestroyWindow.B.fokus");
     /* Felder anlegen: mehrzeilig mit Text, einzeilig ohne Text */

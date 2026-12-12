@@ -70,6 +70,30 @@ USER.Seq.SetFocus.Q.danach Fokus=Q Capture=0 Aktiv=Q
 USER.Seq.DestroyWindow.Q.1 Q:WPCHANGING(97) P:GETTEXT Q:WPCHANGED(1897) Q:NCACTIVATE(0) Q:ACTIVATE(0) P:NCACTIVATE(1) P:GETTEXT P:ACTIVATE(1)
 USER.Seq.DestroyWindow.Q.2 Q:KILLFOCUS(P) P:SETFOCUS(Q) Q:DESTROY Q:NCDESTROY
 USER.Seq.DestroyWindow.Q.danach Fokus=P Capture=0 Aktiv=P
+USER.Seq.MoveWindow.P.lage.1 P:WPCHANGING(14) P:GETMINMAXINFO P:NCCALCSIZE P:WPCHANGED(815) P:MOVE
+USER.Seq.MoveWindow.P.lage.danach Fokus=P Capture=0 Aktiv=P
+USER.Seq.MoveWindow.P.gleich.1 P:WPCHANGING(14) P:GETMINMAXINFO P:NCCALCSIZE
+USER.Seq.MoveWindow.P.gleich.danach Fokus=P Capture=0 Aktiv=P
+USER.Seq.MoveWindow.P.groesse.1 P:WPCHANGING(14) P:GETMINMAXINFO P:NCCALCSIZE P:GETTEXT P:WPCHANGED(1016) P:SIZE
+USER.Seq.MoveWindow.P.groesse.danach Fokus=P Capture=0 Aktiv=P
+USER.Seq.SetWindowPos.P.groesse.1 P:WPCHANGING(6) P:GETMINMAXINFO P:NCCALCSIZE P:GETTEXT P:WPCHANGED(1006) P:SIZE
+USER.Seq.SetWindowPos.P.groesse.danach Fokus=P Capture=0 Aktiv=P
+USER.Seq.SetWindowPos.P.lage.1 P:WPCHANGING(5) P:WPCHANGED(805) P:MOVE
+USER.Seq.SetWindowPos.P.lage.danach Fokus=P Capture=0 Aktiv=P
+USER.Seq.SetWindowPos.P.nichts.1 P:WPCHANGING(7)
+USER.Seq.SetWindowPos.P.nichts.danach Fokus=P Capture=0 Aktiv=P
+USER.Seq.SetWindowPos.P.rahmen.1 P:WPCHANGING(37) P:NCCALCSIZE P:GETTEXT P:WPCHANGED(1837)
+USER.Seq.SetWindowPos.P.rahmen.danach Fokus=P Capture=0 Aktiv=P
+USER.Seq.MoveWindow.A.lage.1 A:WPCHANGING(14) A:NCCALCSIZE A:WPCHANGED(815) A:MOVE
+USER.Seq.MoveWindow.A.lage.danach Fokus=P Capture=0 Aktiv=P
+USER.Seq.SetWindowPos.A.groesse.1 A:WPCHANGING(6) A:NCCALCSIZE A:0022 A:WPCHANGED(1006) A:SIZE
+USER.Seq.SetWindowPos.A.groesse.danach Fokus=P Capture=0 Aktiv=P
+USER.Seq.SetWindowPos.A.unten.1 A:WPCHANGING(3) A:0022 A:WPCHANGED(1803)
+USER.Seq.SetWindowPos.A.unten.danach Fokus=P Capture=0 Aktiv=P
+USER.Seq.SetWindowPos.A.zurueck.1 A:WPCHANGING(14) A:NCCALCSIZE A:WPCHANGED(14) A:MOVE A:SIZE
+USER.Seq.SetWindowPos.A.zurueck.danach Fokus=P Capture=0 Aktiv=P
+USER.Seq.Lage.P 100,100,400,300
+USER.Seq.Lage.A 114,133,214,153
 USER.Seq.DestroyWindow.B.fokus.1 P:PARENTNOTIFY(2) B:SHOWWINDOW(0) B:0009 B:WPCHANGING(97) B:WPCHANGED(1897) B:KILLFOCUS(P) P:COMMAND(102/512) P:SETFOCUS(B)
 USER.Seq.DestroyWindow.B.fokus.2 B:DESTROY B:NCDESTROY
 USER.Seq.DestroyWindow.B.fokus.danach Fokus=P Capture=0 Aktiv=P
@@ -77,7 +101,7 @@ USER.Seq.CreateWindow.EDIT.mehrzeilig.1 P:PARENTNOTIFY(1) P:PARENTNOTIFY(2)
 USER.Seq.CreateWindow.EDIT.mehrzeilig.danach Fokus=P Capture=0 Aktiv=P
 USER.Seq.CreateWindow.EDIT.leer.1 P:PARENTNOTIFY(1) P:PARENTNOTIFY(2)
 USER.Seq.CreateWindow.EDIT.leer.danach Fokus=P Capture=0 Aktiv=P
-USER.Seq.DestroyWindow.P.1 P:WPCHANGING(97) P:WPCHANGED(1897) P:NCACTIVATE(0) P:ACTIVATE(0) P:ACTIVATEAPP(0) P:KILLFOCUS(0) P:DESTROY A:DESTROY
-USER.Seq.DestroyWindow.P.2 C:DESTROY E:DESTROY A:NCDESTROY E:NCDESTROY C:NCDESTROY P:NCDESTROY
+USER.Seq.DestroyWindow.P.1 P:WPCHANGING(97) P:WPCHANGED(1897) P:NCACTIVATE(0) P:ACTIVATE(0) P:ACTIVATEAPP(0) P:KILLFOCUS(0) P:DESTROY C:DESTROY
+USER.Seq.DestroyWindow.P.2 E:DESTROY A:DESTROY E:NCDESTROY C:NCDESTROY A:NCDESTROY P:NCDESTROY
 USER.Seq.DestroyWindow.P.danach Fokus=0 Capture=0 Aktiv=?
 # Ende

@@ -464,9 +464,23 @@ CB_SHOWDROPDOWN ab (unsere Klappliste lief als modale Schleife). Behoben
   selbst), auf ein Kind nicht (R_DLG). Frei: WM_GETTEXT beim Zeichnen
   der Titelleiste (hängt am Zeitpunkt des Neuzeichnens) und die interne
   Nachricht 0009h. Danach R_MSG 63 gleich, 7 frei, 0 ungeklärt.
-  Noch nicht: SetWindowPos/MoveWindow schicken die beiden Nachrichten
-  nicht, und Änderungen des Programms an der Struktur wertet die GUI
-  nicht aus.
+- **SetWindowPos/MoveWindow** (`wpos_geo` in `gui/user.c`, 12.12.2026,
+  neue Fälle „MoveWindow.*“/„SetWindowPos.*“ in R_MSG): WM_WINDOWPOSCHANGING
+  mit den Flags (MoveWindow: 14h, ohne Neuzeichnen 1Ch), bei
+  Hauptfenstern mit Größe WM_GETMINMAXINFO, WM_NCCALCSIZE ohne
+  SWP_NOSIZE oder mit SWP_FRAMECHANGED – auch wenn sich nichts ändert;
+  bei Kindern ohne SWP_NOACTIVATE WM_CHILDACTIVATE; WM_WINDOWPOSCHANGED
+  nur bei einer Änderung (oder neuem Rang), mit dazugerechneten 1/2
+  (Größe/Lage gleich), 800h (Arbeitsbereich gleich groß), 1000h
+  (Arbeitsbereich nicht verschoben); danach WM_MOVE, dann WM_SIZE. Die
+  GUI schickt WM_MOVE/WM_SIZE selbst (Windows: DefWindowProc auf
+  WM_WINDOWPOSCHANGED). Kinder werden in der Reihenfolge der
+  Geschwisterliste zerstört (wie GW_CHILD/GW_HWNDNEXT). Frei:
+  `USER.Seq.Lage.A` (eigener Rahmen, Arbeitsbereich 1 Pixel tiefer).
+  R_MSG 83 gleich, 11 frei, 0 ungeklärt; Gegenprobe Windows 3.11
+  gleich. Weiter offen: Verschieben mit der Maus, Minimieren/
+  Maximieren schicken keine WINDOWPOS-Nachrichten, und Änderungen
+  des Programms an der Struktur wertet die GUI nicht aus.
 
 ### Steuerelemente (R_CTL)
 

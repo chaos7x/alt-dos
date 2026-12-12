@@ -914,6 +914,9 @@ static int move_bits(struct wnd FAR *w, const RECT FAR *o)
 
 void API OffsetRect(LPRECT r, short x, short y);
 static WORD size_kind;                  /* wParam von WM_SIZE        */
+static BYTE wm_quiet, wm_force;         /* win_move fuer SetWindowPos:   */
+                                        /* ohne WM_MOVE/WM_SIZE; immer   */
+                                        /* WM_NCCALCSIZE                 */
 static void win_move(struct wnd FAR *w, short x, short y, short cx, short cy)
 {
     RECT old = w->wr;
@@ -933,12 +936,12 @@ static void win_move(struct wnd FAR *w, short x, short y, short cx, short cy)
        mit Meldungen wurde daraus eine Rekursion, bis der Stapel des
        Programms in seine Daten lief */
     if (!dx && !dy && cx == w->wr.right - w->wr.left && cy == w->wr.bottom - w->wr.top &&
-        !size_kind)
+        !size_kind && !wm_force)
         return;
     sz = cx != w->wr.right - w->wr.left || cy != w->wr.bottom - w->wr.top || size_kind;
     rset(&w->wr, x, y, x + cx, y + cy);
-    if (sz)
-        calc_client(w);
+    if (sz || wm_force)                 /* wm_force: nur neu fragen, das */
+        calc_client(w);                 /* Bild darf geschoben werden     */
     else {                              /* nur verschoben: Abzug bleibt  */
         w->cr.left += dx; w->cr.right += dx; w->cr.top += dy; w->cr.bottom += dy;
         win_gen++;
@@ -948,6 +951,8 @@ static void win_move(struct wnd FAR *w, short x, short y, short cx, short cy)
         expose(&old);
         self_new(w);
     }
+    if (wm_quiet)                       /* SetWindowPos meldet selbst    */
+        return;
     if (dx || dy) {                     /* Kinder: Lage im Elternfenster */
         p = (w->style & WS_CHILD) ? wptr(w->parent) : 0;
         send_msg(HW(w - ww), WM_MOVE, 0, MAKELONG(w->cr.left - (p ? p->cr.left : 0),
@@ -2932,16 +2937,33 @@ void API UpdateWindow(HWND h)
 
 static BYTE dw_sub;                     /* > 0: Kinder eines Fensters, das */
                                         /* selbst gleich verschwindet      */
+/* naechstes Kind von h in der Geschwisterliste (zl aufsteigend, wie
+   GW_CHILD/GW_HWNDNEXT; Windows 3.1 zerstoert in dieser Reihenfolge,
+   R_MSG "DestroyWindow.P") hinter (z, ip); Anfang z = 0, ip = -1.
+   -1: keins mehr (SS != DS: keine Zeiger auf lokale Werte) */
+static short dw_next(HWND h, WORD z, short ip)
+{
+    short i, b = -1;
+    for (i = 0; i < NWND; i++)
+        if (ww[i].used && ww[i].parent == h && (ww[i].style & WS_CHILD) &&
+            (ww[i].zl > z || (ww[i].zl == z && i > ip)) &&
+            (b < 0 || ww[i].zl < ww[b].zl))
+            b = i;
+    return b;
+}
+
 /* WM_DESTROY an h, dann an alle Kinder (zuerst h, wie Windows 3.1) */
 static void dw_destroy(HWND h)
 {
-    short i;
+    short i, ip = -1;
+    WORD z = 0;
     if (!wptr(h))
         return;
     send_msg(h, WM_DESTROY, 0, 0);
-    for (i = 0; i < NWND; i++)
-        if (ww[i].used && ww[i].parent == h && (ww[i].style & WS_CHILD))
-            dw_destroy(HW(i));
+    while ((i = dw_next(h, z, ip)) >= 0) {
+        z = ww[i].zl; ip = i;
+        dw_destroy(HW(i));
+    }
 }
 
 /* Kinder zuerst freigeben, dann h (WM_NCDESTROY von unten nach oben) */
@@ -2951,11 +2973,16 @@ static void dw_free(HWND h)
     short i;
     if (!w)
         return;
-    dw_sub++;
-    for (i = 0; i < NWND; i++)
-        if (ww[i].used && ww[i].parent == h && (ww[i].style & WS_CHILD))
+    {
+        short ip = -1;
+        WORD z = 0;
+        dw_sub++;
+        while ((i = dw_next(h, z, ip)) >= 0) {
+            z = ww[i].zl; ip = i;
             dw_free(HW(i));
-    dw_sub--;
+        }
+        dw_sub--;
+    }
     send_msg(h, WM_NCDESTROY, 0, 0);
     if ((w = wptr(h)) == 0)
         return;
@@ -3044,12 +3071,90 @@ BOOL API DestroyWindow(HWND h)
     return 1;
 }
 
+/* Lage/Groesse wie SetWindowPos von Windows 3.1 (R_MSG "MoveWindow.*",
+   "SetWindowPos.*"): WM_WINDOWPOSCHANGING mit den Flags, bei Hauptfenstern
+   mit Groesse WM_GETMINMAXINFO, WM_NCCALCSIZE ohne SWP_NOSIZE oder mit
+   SWP_FRAMECHANGED (auch wenn sich nichts aendert), bei Kindern ohne
+   SWP_NOACTIVATE WM_CHILDACTIVATE, dann - nur wenn sich etwas geaendert
+   hat - WM_WINDOWPOSCHANGED mit dazugerechneten NOSIZE/NOMOVE (1/2),
+   NOCLIENTSIZE (800h) und NOCLIENTMOVE (1000h), danach WM_MOVE/WM_SIZE
+   fuer den Arbeitsbereich. zchg: Rang wurde geaendert */
+static void wpos_geo(HWND h, short x, short y, short cx, short cy, WORD f, BYTE zchg)
+{
+    struct wnd FAR *w = wptr(h), FAR *p;
+    RECT ow, oc;
+    short ox, oy;
+    WORD cf;
+    if (!w)
+        return;
+    wpos_msg(h, 0x0046, f);
+    if ((w = wptr(h)) == 0)
+        return;
+    if (!(w->style & WS_CHILD) && !(f & 1)) {
+        minmax(w);
+        if ((w = wptr(h)) == 0)
+            return;
+    }
+    p = (w->style & WS_CHILD) ? wptr(w->parent) : 0;
+    ox = p ? p->cr.left : 0;
+    oy = p ? p->cr.top : 0;
+    if (f & 2) {                                /* SWP_NOMOVE           */
+        x = w->wr.left - ox;
+        y = w->wr.top - oy;
+    }
+    if (f & 1) {                                /* SWP_NOSIZE           */
+        cx = w->wr.right - w->wr.left;
+        cy = w->wr.bottom - w->wr.top;
+    }
+    ow = w->wr;
+    oc = w->cr;
+    if (x + ox == ow.left && y + oy == ow.top && cx == ow.right - ow.left &&
+        cy == ow.bottom - ow.top && !(f & 0x20) && !zchg) {
+        if (!(f & 1))
+            calc_client(w);                     /* Windows fragt trotzdem */
+        return;
+    }
+    wm_quiet = 1;
+    wm_force = !(f & 1) || (f & 0x20);
+    win_move(w, x, y, cx, cy);
+    wm_quiet = wm_force = 0;
+    if ((w = wptr(h)) == 0)
+        return;
+    if (f & 0x20) {                             /* SWP_FRAMECHANGED: Stil */
+        w->need_ncpaint = 1, w->ncsub = 0, pend_any = 1;   /* (Leisten per */
+        invalidate(w, 0, 1);                    /* SetWindowLong, PROGMAN) */
+    }
+    if ((w->style & WS_CHILD) && !(f & 0x10)) {
+        send_msg(h, 0x0022, 0, 0);              /* WM_CHILDACTIVATE      */
+        if ((w = wptr(h)) == 0)
+            return;
+    }
+    cf = f;
+    if (ow.left == w->wr.left && ow.top == w->wr.top)
+        cf |= 2;
+    if (ow.right - ow.left == w->wr.right - w->wr.left &&
+        ow.bottom - ow.top == w->wr.bottom - w->wr.top)
+        cf |= 1;
+    if (oc.left == w->cr.left && oc.top == w->cr.top)
+        cf |= 0x1000;
+    if (oc.right - oc.left == w->cr.right - w->cr.left &&
+        oc.bottom - oc.top == w->cr.bottom - w->cr.top)
+        cf |= 0x0800;
+    wpos_msg(h, 0x0047, cf);
+    if (!(cf & 0x1000) && (w = wptr(h)) != 0) {
+        p = (w->style & WS_CHILD) ? wptr(w->parent) : 0;
+        send_msg(h, WM_MOVE, 0, MAKELONG(w->cr.left - (p ? p->cr.left : 0),
+                                         w->cr.top - (p ? p->cr.top : 0)));
+    }
+    if (!(cf & 0x0800) && (w = wptr(h)) != 0 && (w->sized & 1))
+        send_msg(h, WM_SIZE, 0, MAKELONG(w->cr.right - w->cr.left, w->cr.bottom - w->cr.top));
+}
+
 BOOL API MoveWindow(HWND h, short x, short y, short cx, short cy, BOOL rep)
 {
     struct wnd FAR *w = wptr(h);
-    (void)rep;
     if (!w) return 0;
-    win_move(w, x, y, cx, cy);
+    wpos_geo(h, x, y, cx, cy, rep ? 0x0014 : 0x001C, 0);   /* NOZORDER|NOACTIVATE */
     return 1;
 }
 BOOL API SetWindowPos(HWND h, HWND after, short x, short y, short cx, short cy, WORD f)
@@ -3106,24 +3211,9 @@ BOOL API SetWindowPos(HWND h, HWND after, short x, short y, short cx, short cy, 
         if (w->visible)
             self_new(w);
     }
-    if (f & 2) {                                /* SWP_NOMOVE           */
-        x = w->wr.left - (p ? p->cr.left : 0);
-        y = w->wr.top - (p ? p->cr.top : 0);
-    }
-    if (f & 1) {                                /* SWP_NOSIZE           */
-        cx = w->wr.right - w->wr.left;
-        cy = w->wr.bottom - w->wr.top;
-    }
-    if ((f & 3) != 3)
-        win_move(w, x, y, cx, cy);
-    if ((f & 0x20) && (w = wptr(h)) != 0) {     /* SWP_FRAMECHANGED: Stil */
-        short ow = w->cr.right - w->cr.left, oh = w->cr.bottom - w->cr.top;
-        calc_client(w);                         /* (Leisten per SetWindowLong, PROGMAN) */
-        w->need_ncpaint = 1, w->ncsub = 0, pend_any = 1;
-        invalidate(w, 0, 1);
-        if ((w->sized & 1) && (ow != w->cr.right - w->cr.left || oh != w->cr.bottom - w->cr.top))
-            send_msg(h, WM_SIZE, 0, MAKELONG(w->cr.right - w->cr.left, w->cr.bottom - w->cr.top));
-    }
+    /* nur Zeigen/Verstecken: das meldet ShowWindow selbst */
+    if (!((f & 0xC0) && (f & 0x27) == 7))
+        wpos_geo(h, x, y, cx, cy, f, !(f & 4));
     if (f & 0x40) ShowWindow(h, 5);             /* SWP_SHOWWINDOW       */
     if (f & 0x80) ShowWindow(h, 0);
     return 1;

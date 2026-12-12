@@ -20,3 +20,4 @@ USER.Dlg.Edit.Stil gewollt Eingabefeld behaelt WS_BORDER und zeichnet den Rahmen
 Folge:[?]:GETTEXT frei Windows 3.1 liest beim Zeichnen der Titelleiste den Text per WM_GETTEXT; haengt am Zeitpunkt des Neuzeichnens, darauf baut kein Programm
 Folge:P:GETTEXT frei wie oben (Titelleiste)
 Folge:Q:GETTEXT frei wie oben (Titelleiste)
+USER.Seq.Lage.A frei eigener Rahmen/Titel (Look zwischen PM und 3.1): der Arbeitsbereich eines Hauptfensters beginnt 1 Pixel tiefer als unter Windows 3.1
