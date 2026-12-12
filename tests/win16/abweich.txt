@@ -26,3 +26,6 @@ USER.Seq.Lage.A frei eigener Rahmen/Titel (Look zwischen PM und 3.1): der Arbeit
 Folge:P:NCHITTEST frei nach dem Maximieren liegt der Mauszeiger ueber dem Fenster: Windows meldet ihn (WM_NCHITTEST/WM_SETCURSOR/WM_MOUSEMOVE), haengt an der Lage des Zeigers
 Folge:P:SETCURSOR* frei wie oben (Mauszeiger)
 Folge:P:MOUSEMOVE frei wie oben (Mauszeiger)
+USER.Class.GetClassInfo.Atom8001 frei Desktop-Klasse (#32769): AT-DOS hat keine eigene Fensterklasse fuer den Hintergrund; Programme legen daraus keine Fenster an
+USER.Class.GetClassInfo.Atom8003 frei Umschalter (#32771, Alt+Tab-Fenster): in AT-DOS keine Fensterklasse
+USER.Class.GetClassInfo.Atom8004 frei Symboltitel (#32772): AT-DOS zeichnet den Titel unter dem Symbol selbst, keine Fensterklasse

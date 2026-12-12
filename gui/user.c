@@ -2766,6 +2766,16 @@ static short find_class(LPCSTR nm, WORD hinst)
 {
     short i, f = -1;
     if (SELOF(nm) == 0) {
+        /* Atome der Systemklassen wie Windows 3.1 (R_USER): 8000h
+           Aufklappmenue (#32768, hier "#MENU"), 8002h Dialog (#32770) -
+           Graph AutoConvert aus Office 4.2c holt die Dialogklasse mit
+           GetClassInfo(0, MAKEINTATOM(32770)); ohne Treffer bekam seine
+           Klasse eine zufaellige Fensterprozedur. Desktop (8001h),
+           Umschalter (8003h) und Symboltitel (8004h) gibt es hier nicht */
+        if (OFFOF(nm) == 0x8000)
+            return 3;
+        if (OFFOF(nm) == 0x8002)
+            return 5;
         i = OFFOF(nm) - 0xC000;
         return (i >= 0 && i < NCLS && cl[i].used) ? i : -1;
     }
@@ -5190,6 +5200,7 @@ void user_init(void)
     cl[4].proc = edit_proc; cl[4].style = 0x88;
     cl[5].used = 1; cl[5].internal = 1; fstrncpy(cl[5].name, "#32770", 24);
     cl[5].proc = dlg_proc; cl[5].cbwnd = 30;    /* DLGWINDOWEXTRA        */
+    cl[5].style = 0x2808;               /* wie 3.1: SAVEBITS|DBLCLKS|2000h */
     cl[6].used = 1; cl[6].internal = 1; fstrncpy(cl[6].name, "ListBox", 24);
     cl[6].proc = listbox_proc; cl[6].style = 0x88; cl[6].cbwnd = 2;
     cl[7].used = 1; cl[7].internal = 1; fstrncpy(cl[7].name, "MDIClient", 24);

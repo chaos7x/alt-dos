@@ -640,6 +640,17 @@ Datei im aktuellen Verzeichnis von C: an (nicht im Stamm); fester Wert
 `C:~COM4321.TMP`, Rückgabe 4321h; Laufwerk 0 gibt den vollen Pfad
 (TEMP). AT-DOS (`gui/krnl.c`, efec67b) antwortet gleich.
 
+### Systemklassen über ihr Atom (R_USER)
+
+Auf den Fund der Office-Sitzung (Graph-AutoKonvertierung, 12.12.2026):
+`R_USER` fragt `GetClassInfo(0, MAKEINTATOM(8000h..8004h))`, vergleicht
+die Prozedur von 8002h mit der von „#32770“ und legt mit dem Atom ein
+Fenster an. Windows 3.1 nimmt alle fünf Atome an; 8002h ist die
+Dialogklasse (Stil 2808h, 30 Fensterbytes), GetClassName liefert
+„#32770“. AT-DOS bildet 8000h (Aufklappmenü) und 8002h ab; Desktop,
+Umschalter und Symboltitel (8001h/8003h/8004h) haben hier keine
+Fensterklasse (frei). R_USER 203 gleich, 5 frei, 0 ungeklärt.
+
 ## Grenzen und Regeln
 
 - Prüfstufen: die Tests sind Programmlogik, QEMU genügt für AT-DOS;

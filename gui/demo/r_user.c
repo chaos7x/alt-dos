@@ -130,6 +130,36 @@ static void t_class(void)
     lg_num("GetClassInfo.LISTBOX.cbWndExtra", GetClassInfo(0, "LISTBOX", &wc) ? wc.cbWndExtra : -1);
     lg_hex("GetClassInfo.LISTBOX.style", wc.style);
     lg_yes("GetClassInfo.fehlt", GetClassInfo(inst, "R_NIXDA", &wc));
+    /* Systemklassen ueber ihr Atom (Graph AutoConvert aus Office 4.2c holt
+       die Dialogklasse mit MAKEINTATOM(32770) = 8002h) */
+    {
+        static char nm[40];
+        static char k[32];
+        FARPROC dp;
+        HWND hd;
+        WORD i;
+        lg_yes("GetClassInfo.DLG", GetClassInfo(0, "#32770", &wc));
+        dp = (FARPROC)wc.lpfnWndProc;
+        lg_num("GetClassInfo.DLG.cbWndExtra", wc.cbWndExtra);
+        lg_hex("GetClassInfo.DLG.style", wc.style);
+        for (i = 0x8000; i <= 0x8004; i++) {
+            wsprintf(k, "GetClassInfo.Atom%X", i);
+            lg_yes(k, GetClassInfo(0, MAKEINTATOM(i), &wc));
+            if (i == 0x8002) {
+                lg_yes("GetClassInfo.Atom8002.Proc", (FARPROC)wc.lpfnWndProc == dp);
+                lg_num("GetClassInfo.Atom8002.cbWndExtra", wc.cbWndExtra);
+            }
+        }
+        hd = CreateWindow(MAKEINTATOM(0x8002), "R_Dlg", WS_POPUP, 0, 0, 40, 30,
+                          0, 0, inst, NULL);
+        lg_yes("CreateWindow.Atom8002", hd != 0);
+        nm[0] = 0;
+        if (hd) {
+            GetClassName(hd, nm, sizeof(nm));
+            DestroyWindow(hd);
+        }
+        lg_str("CreateWindow.Atom8002.Klasse", nm);
+    }
 }
 
 static void t_wnd(void)

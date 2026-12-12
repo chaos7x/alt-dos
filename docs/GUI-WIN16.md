@@ -2550,6 +2550,18 @@ gemeldet, in QEMU 16 MB mit `atdos-hd600.vhd` nachgestellt):
   apps/atgui.c und gui/gsrv.c, in QEMU geprüft. Offen danach: AUTOCONV
   (Graph-Umstellung nach dem Neustart) endet mit Ausnahme 13 bei
   001F:0102.
+- AUTOCONV (Graph-AutoKonvertierung, 12.12.2026, Fund der Office-Sitzung):
+  holt die Dialogklasse mit `GetClassInfo(0, MAKEINTATOM(32770))` und
+  legt daraus AutoConvertDlg an; `find_class` kannte nur Atome ab C000h,
+  die Klasse bekam eine zufällige Fensterprozedur (#GP 001F:0102 bzw.
+  Dialog ohne Hintergrund und Reaktion). Gemessen in R_USER gegen
+  WfW 3.11: Windows nimmt die Atome 8000h–8004h an, 8002h ist „#32770“
+  (gleiche Prozedur, 30 Fensterbytes, Stil 2808h), CreateWindow mit dem
+  Atom legt einen Dialog an. Jetzt bildet `find_class` 8000h auf das
+  Aufklappmenü und 8002h auf die Dialogklasse ab, die Dialogklasse hat
+  Stil 2808h; 8001h/8003h/8004h (Desktop, Umschalter, Symboltitel) gibt
+  es in AT-DOS nicht (frei). Mit AUTOCONV selbst noch nicht geprüft
+  (Office nicht im Testabbild).
 
 ## Drucken (08.12.2026, Plan des Nutzers: „erst Office fertig, danach das Drucken“)
 
