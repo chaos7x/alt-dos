@@ -529,7 +529,9 @@ freigegeben 12.12.2026) unter `.claude/skills/`: `atdos-qemu-testaufbau`
 (Testabbilder ext/HPFS/exFAT, WfW-3.11-Referenz-VM),
 `atdos-86box-pruefung` (Maschinen, Fallen, Ablauf),
 `atdos-aenderung-abschliessen` (Bauen, Testen, Commit auf `main`, Doku,
-Rückport-Merkliste). Bei Regeländerungen hier und dort nachziehen.
+Rückport-Merkliste), `atdos-386-rueckport-pruefen` (386-Code ohne
+`#ifdef CPU386` aufspüren, der den Rückport nach `5.x` bremst; wann und
+wie eine Weiche). Bei Regeländerungen hier und dort nachziehen.
 
 QEMU-Tests ohne Bildschirm: `-display none -monitor unix:...`, Tasten per
 `sendkey`, Bild per `screendump` (PPM -> PNG mit Pillow) ansehen.

@@ -1,0 +1,47 @@
+---
+name: "atdos-386-rueckport-pruefen"
+description: "Use when checking AT-DOS code on main for 386-only constructs without an #ifdef CPU386 switch that would block a backport to the 286 line 5.x, and when deciding whether and how to add such a switch."
+---
+
+# 386-Code ohne Weiche aufspüren (Rückport nach 5.x)
+
+`main` (6.x) baut für den 386, `5.x` baut dieselbe Quelle für den 286. Dieser Skill sucht Stellen, die nur auf dem 386 laufen, aber keine Weiche haben, und hilft zu entscheiden, ob eine nötig ist. Antworten auf Deutsch. Erst berichten, Code nur nach Freigabe des Projektinhabers ändern.
+
+## Grundsatz (Entscheidung des Projektinhabers, 02.12.2026)
+- `#ifdef CPU386` **nur dort, wo der 386 wirklich etwas anderes braucht** (Rechenkerne mit 32-Bit-Registern, `cpu`-Direktive in crt0/Stub). Nicht vorsorglich überall.
+- Alles andere wird so geschrieben, dass es mit `-2` genauso übersetzt: dann braucht es keine Weiche.
+- Was ohnehin nur auf dem 386 geht (Paging, V86, DOS-Boxen, 32-Bit-TSS, `cpu_486`), kommt nicht nach 5.x und braucht keine Weiche. Es gehört höchstens als „nicht rückportierbar“ in den Bericht.
+
+## Bauschalter (build.sh, vor der Prüfung frisch nachsehen)
+- main: `CFLAGS` = `-3 … -DCPU386` (Programme), `KCFLAGS` = `-3` **ohne** `-DCPU386` (Kernel, die meisten Treiber in `drivers/`, IFS-Module; Ausnahme: einige Netztreiber wie `wd8003.c` mit `CFLAGS`, also mit `CPU386`). GUI (`GCFLAGS`/`GXFLAGS`) bleibt `-2`.
+- 5.x: `CFLAGS` = `-2` ohne `CPU386`. Vergleich: `git show origin/5.x:build.sh | grep -n "CFLAGS="`.
+- NASM: `apps/crt0.asm` und `stub/scrt.asm` schalten mit `%ifdef CPU386` zwischen `cpu 386` und `cpu 286`. `drivers/dcrt0.asm` steht fest auf `cpu 386`. Bootcode: `boot/mbr.asm`, `hdboot.asm`, `hpfsboot.asm` bleiben `cpu 286`; `fat32boot.asm` ist `cpu 386` (FAT32 gibt es auf dem 286 nicht).
+- Bestehende Weichen als Muster: `apps/crypto.c` mit `apps/crypt386.asm`, `apps/sha512.c` mit `apps/sha5386.asm`, `apps/lzma.c`/`flate.c` mit `apps/arc386.asm`. Die Assembler-Datei wird nur auf main gelinkt, im `#else` steht die C-Fassung.
+
+## Wo 386-Code ohne Weiche steckt
+1. **Übersetzen mit `-2` scheitert oder zieht Hilfsroutinen.** Mit `-3` rechnet Watcom `long`-Multiplikation, -Division und -Schieben inline mit 32-Bit-Registern. Mit `-2` werden daraus Aufrufe von `__U4M`, `__I4M`, `__U4D`, `__I4D` und ähnlichen, und die gibt es ohne Laufzeitsystem (`-zl`) nicht. Das ist der häufigste stille Bremser.
+2. **Inline-Assembler und `#pragma aux`** mit 386-Registern oder -Befehlen: `eax`…`edi`, `fs`, `gs`, `movzx`, `movsx`, `pushad`, `popad`, `shld`, `shrd`, `bt*`, `set*`, `jecxz`, `cdq`, `cwde`, `lfs`, `lgs`, `lss`, Zugriffe auf `cr*`/`dr*`, sowie handkodierte Präfixe `0x66`/`0x67` in `db`-Folgen.
+3. **NASM-Dateien** mit `cpu 386` ohne `%ifdef CPU386`, oder ohne `cpu`-Zeile, aber mit den Befehlen und Registern aus Punkt 2.
+4. **C-Code, der sich auf 386-Verhalten verlässt**, zum Beispiel FS/GS als freie Segmentregister, 32-Bit-Portzugriffe (`inpd`/`outpd`, PCI CF8h/CFCh) oder Annahmen über den Speicher über 16 MB. Bei Treibern für ISA-Karten, die auch nach 5.x sollen (Merkliste: WD8003, 3C503, 3C509, PCNETISA), genau hinsehen.
+5. **`#ifdef CPU386` an der falschen Stelle.** `KCFLAGS` setzt `CPU386` nicht. Eine Weiche in Code, der mit `KCFLAGS` gebaut wird (Kernel, IFS, die meisten Treiber), greift also nie: dann steht immer der `#else`-Zweig im Bau.
+
+## Vorgehen
+1. Frischen Stand holen: `git pull --rebase`, dazu `git fetch origin 5.x`.
+2. Umfang festlegen: nur Dateien, die nach 5.x sollen (Merkliste „Beim nächsten Rückport mitnehmen“ in der CLAUDE.md von `5.x`, typisch `apps/`, `gui/`, `ifs/`, einzelne `drivers/`, `boot/`). Kernel-Teile für Paging/V86 weglassen.
+3. **Probebau mit 5.x-Schaltern**, je C-Datei in ein Scratch-Verzeichnis unter /tmp:
+   `wcc -q -ms -2 -s -zl -zls -zp1 -d0 -ox -wx -we -fo=/tmp/r386/x.o datei.c`
+   (für Treiber/IFS `-zu` dazu, für GUI die Schalter von `GCFLAGS`/`GXFLAGS`). Danach `wdis /tmp/r386/x.o | grep -E "__[UI]4[MD]|__[UI]8|__PIA|__PTS"` auf fremde Hilfsroutinen prüfen. Fehlermeldungen und Treffer notieren.
+4. **NASM-Probe:** die Datei mit `cpu 286` als erster Zeile übersetzen (Kopie in /tmp mit vorangestellter Zeile). NASM meldet jeden Befehl, den der 286 nicht kennt.
+5. **Textsuche** für Inline-Assembler und Pragmas, zum Beispiel
+   `grep -nE "\b(e[abcd]x|e[sd]i|e[bs]p|fs|gs|movzx|movsx|pushad|popad|shld|shrd|jecxz|cdq|cwde)\b|0x66|0x67" datei.c`.
+   Treffer in `#ifdef CPU386`-Blöcken aussortieren.
+6. **Bericht** als Tabelle: Datei:Zeile, Art (Hilfsroutine, Inline-ASM, NASM, Verhalten, Weiche wirkungslos), Vorschlag. Nichts ändern ohne Freigabe.
+
+## Wann eine Weiche, wann nicht
+- **Keine Weiche**, wenn sich der Code mit `-2` gleichwertig schreiben lässt. Beispiele: `long`-Rechnung durch Schieben oder 16-Bit-Teile ersetzen (die Regel „keine 32-Bit-Division/-Multiplikation“ gilt ohnehin), Inline-ASM auf 16-Bit-Register umstellen.
+- **Weiche**, wenn der 386-Weg messbar schneller ist (Rechenkern, enge Schleife) oder der 286 dafür eine ganz andere Technik braucht. Dann:
+  - C: `#ifdef CPU386` mit 386-Fassung (oft Aufruf in eine eigene `*386.asm`), `#else` mit gleichwertiger C-Fassung. Beide Zweige testen.
+  - NASM: wie `apps/crt0.asm`, `%ifdef CPU386` → `cpu 386`, `%else` → `cpu 286`. Reine 386-Kerne in eine eigene Datei, die build.sh nur auf main linkt.
+  - In Kernel-, Treiber- und IFS-Code wirkt `CPU386` nicht (siehe oben). Dort entweder 286-tauglich schreiben oder den Schalter bewusst im Bau ergänzen und das mit dem Projektinhaber klären.
+  - 486-Befehle nur im Kernel hinter `cpu_486` und immer mit 386-Weg daneben; das betrifft 5.x nicht.
+- Jede neue Weiche in `docs/KERNEL.md` (Abschnitt „Programme als 386-Code“) vermerken. Was nach 5.x soll, kommt in die Merkliste von `5.x`.
