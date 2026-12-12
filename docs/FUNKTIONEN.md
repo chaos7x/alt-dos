@@ -687,7 +687,9 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   ein; dazu der Mauszeiger in Hardware (TVP3026 bzw. DAC der Mystique),
   beim Sitzungswechsel aus- und eingeschaltet; `/R:75` stellt die
   Bildwiederholrate über die PLL der Karte ein (50–160 Hz, statt der
-  60 Hz des BIOS). Einzelheiten in `docs/TREIBER.md`
+  60 Hz des BIOS); eigener Modus 1152×864 in 8, 15, 16 und 32 Bit, den
+  das BIOS der Karten nicht kennt (Zeitgebung und Takt stellt der
+  Treiber, 75 Hz). Einzelheiten in `docs/TREIBER.md`
 - GUI mit 256 Farben: Palettenverwaltung wie Windows 3.x (RealizePalette
   belegt die Hardware-Palette, AnimatePalette, PALETTEINDEX,
   SYSPAL_NOSTATIC, WM_PALETTECHANGED/WM_QUERYNEWPALETTE)
@@ -1931,7 +1933,7 @@ schläft im Treiber bis zum Ereignis oder zur Frist, andere Tasks laufen
 weiter; die Interruptroutine weckt ihn), `DH_DMABUF` (Puffer für ISA-DMA),
 `DH_KSEG` (gewöhnliches Kernelsegment bis 64 KB, z. B. für Tabellen),
 `DH_PHYSMAP` (Geräteregister im Speicher – PCI-MMIO, auch über 2 GB – als
-Selektor einblenden, ungecacht; z. B. AHCI), `DH_KLOG` (Text nur ins DMESG, auch aus der Interruptroutine), `DH_ENTROPY` (6.6: Bytes in den Pool von DosRandom mischen, VIORNG.SYS), `DH_PAGES` (6.6: einzelne Seiten holen/zurückgeben, Speicherstand; VIOBAL.SYS), `DH_GFXFG` (6.6: Sitzung + 1, wenn die des Aufrufers vorn ist und ihr Grafikbild auf der Karte steht, sonst 0; mit BX = 1 die Sitzung + 1 immer; MGA.SYS), `DH_GFXREG` (6.6: Grafiktreiber an-/abmelden; er bekommt dann `DRV_GFX` bei jedem Wechsel des VESA-Bilds, MGA.SYS), `DH_TZ` (6.6: Wert von `TZ` aus der Umgebung des Aufrufers in den Puffer BX, Größe CX -> Länge; EXT2.IFS), `DH_BLKSYNC` (6.6: Blockcache auf die Platte, Schranke fürs Journal; BX = 1 nur vergessen, welcher Sektor im DMA-Puffer steht).
+Selektor einblenden, ungecacht; z. B. AHCI), `DH_KLOG` (Text nur ins DMESG, auch aus der Interruptroutine), `DH_ENTROPY` (6.6: Bytes in den Pool von DosRandom mischen, VIORNG.SYS), `DH_PAGES` (6.6: einzelne Seiten holen/zurückgeben, Speicherstand; VIOBAL.SYS), `DH_GFXFG` (6.6: Sitzung + 1, wenn die des Aufrufers vorn ist und ihr Grafikbild auf der Karte steht, sonst 0; mit BX = 1 die Sitzung + 1 immer; MGA.SYS), `DH_GFXREG` (6.6: Grafiktreiber an-/abmelden; er bekommt dann `DRV_GFX` bei jedem Wechsel des VESA-Bilds, MGA.SYS), `DH_TZ` (6.6: Wert von `TZ` aus der Umgebung des Aufrufers in den Puffer BX, Größe CX -> Länge; EXT2.IFS), `DH_BLKSYNC` (6.6: Blockcache auf die Platte, Schranke fürs Journal; BX = 1 nur vergessen, welcher Sektor im DMA-Puffer steht), `DH_GFXMODE` (6.6: Grafiktreiber meldet bis zu 4 eigene VESA-Modi an, `struct gfx_xmode` mit Grundmodus des BIOS; Programme sehen sie als Modus 3E00h + i hinter denen des BIOS, der Kernel schaltet den Grundmodus ein, `DRV_GFX` meldet die Nummer; MGA.SYS: 1152×864).
 
 Netzwerk (6.2, `include/net.h`): eine Karte meldet sich mit `DH_NETREG`
 (MAC, MTU, Merkmale, ferne Einsprünge für Senden und Steuerung), der

@@ -7,6 +7,12 @@
  *   /R:nn  Bildwiederholrate in Hz (50-160) fuer die VESA-Modi im
  *          MGA-Modus; ohne Schalter bleibt die Rate des BIOS
  *
+ * Eigener Modus 1152x864 (8, 15, 16, 32 Bit; das BIOS kennt ihn nicht):
+ * beim Kernel als Zusatzmodus angemeldet (DH_GFXMODE). Der Kernel
+ * schaltet 1024x768 in derselben Farbtiefe ein, der Treiber stellt in
+ * DRV_GFX Zeitgebung (VESA 75 Hz, 108 MHz, beide Sync positiv),
+ * Zeilenlaenge und Pixeltakt um.
+ *
  * Den Bildmodus stellt weiter das VESA-BIOS der Karte ein (GUI.EXE wie
  * bisher); der Treiber nimmt der Oberflaeche nur das Fuellen von
  * Rechtecken und das Kopieren von Bereichen auf dem Bildschirm ab
@@ -650,6 +656,88 @@ static void set_rate(unsigned w, unsigned h, unsigned bpp)
     devhlp(DH_KLOG, 0, (unsigned)line, (unsigned)(p - line));
 }
 
+/* ---- Eigener Modus 1152x864 ------------------------------------------
+   Grundmodus 1024x768 des BIOS (MGA-Modus, Farbtiefe, Speicher- und
+   DAC-Einstellung bleiben), dann wie im XFree86-Treiber mga (MIT,
+   MGA3026Init/MGAGInit, eigene Umsetzung) die CRTC-Register mit den
+   Erweiterungen CRTCEXT0-2: Zeiten in Zeichen zu 8 Punkten, Zeilen-
+   laenge in 16 Byte. Zeitgebung VESA DMT 1152x864 75 Hz: 1600 x 900
+   Punkte je Bild, Sync ab 1216 bis 1344 bzw. 865 bis 868, beide
+   positiv (TVP3026 Register 1Dh Bit 0/1, Mystique MISC Bit 6/7). */
+static struct gfx_xmode xmt[4] = {
+    { 0x105, 1152, 864, 1152, 8, 0 },
+    { 0x116, 1152, 864, 2304, 15, 0 },
+    { 0x117, 1152, 864, 2304, 16, 0 },
+    { 0x118, 1152, 864, 4608, 32, 0 }
+};
+
+static void cw(unsigned i, unsigned v)
+{
+    VGA(0xD4) = (unsigned char)i;
+    VGA(0xD5) = (unsigned char)v;
+}
+static void ew(unsigned i, unsigned v)
+{
+    VGA(0xDE) = (unsigned char)i;
+    VGA(0xDF) = (unsigned char)v;
+}
+
+/* -> 1 = umgestellt */
+static int xm_set(unsigned pitch)
+{
+    unsigned hd = 143, hs = 151, he = 167, ht = 199;    /* Zeichen - 1   */
+    unsigned vd = 863, vs = 864, ve = 867, vt = 898;    /* Zeilen - 1/-2 */
+    unsigned wd = pitch >> 4;
+    unsigned char di, ci, ei, e1;
+    unsigned long got = 0;
+    if (!mm || !mga_mode())
+        return 0;
+    di = DAC(0);
+    ci = VGA(0xD4);
+    ei = VGA(0xDE);
+    if ((crtc(1) | ((cext(1) & 2) << 7)) != 127) {      /* nicht 1024 breit */
+        VGA(0xD4) = ci;
+        return 0;
+    }
+    e1 = cext(1) & 0xB8;
+    cw(0x11, (ve & 0x0F) | 0x20);       /* Schreibschutz CR0-7 aus        */
+    cw(0x00, ht - 4);
+    cw(0x01, hd);
+    cw(0x02, hd);
+    cw(0x03, (ht & 0x1F) | 0x80);
+    cw(0x04, hs);
+    cw(0x05, ((ht & 0x20) << 2) | (he & 0x1F));
+    cw(0x06, vt & 0xFF);
+    cw(0x07, ((vt & 0x100) >> 8) | ((vd & 0x100) >> 7) | ((vs & 0x100) >> 6) |
+             ((vd & 0x100) >> 5) | 0x10 | ((vt & 0x200) >> 4) |
+             ((vd & 0x200) >> 3) | ((vs & 0x200) >> 2));
+    cw(0x08, 0);
+    cw(0x09, ((vd & 0x200) >> 4) | 0x40);
+    cw(0x10, vs & 0xFF);
+    cw(0x12, vd & 0xFF);
+    cw(0x13, wd & 0xFF);
+    cw(0x15, vd & 0xFF);
+    cw(0x16, (vt + 1) & 0xFF);
+    cw(0x18, 0xFF);
+    ew(0, (cext(0) & 0x0F) | ((wd & 0x300) >> 4));
+    ew(1, e1 | (((ht - 4) & 0x100) >> 8) | ((hd & 0x100) >> 7) |
+          ((hs & 0x100) >> 6) | (ht & 0x40));
+    ew(2, 0x80);                        /* alle Werte unter 1024          */
+    cw(0x11, (ve & 0x0F) | 0x20);
+    if (TVP)                            /* Sync positiv                   */
+        xw(0x1D, (unsigned char)(xr(0x1D) | 3));
+    else
+        VGA(0xC2) = (unsigned char)(VGA(0xCC) & 0x3F);
+    if ((VGA(0xCC) & 0x0C) == 0x0C)     /* Takt aus der PLL               */
+        got = TVP ? tvp_set(108000UL) : mys_set(108000UL);
+    VGA(0xD4) = ci;
+    VGA(0xDE) = ei;
+    DAC(0) = di;
+    if (!got)
+        devhlp(DH_KLOG, 0, (unsigned)"MGA.SYS: 1152x864 ohne PLL-Takt\n", 32);
+    return 1;
+}
+
 #pragma code_seg("ITEXT", "ICODE")   /* nur beim INIT */
 static const unsigned ids[4] = { 0x0519, 0x051A, 0x051B, 0x051F };
 static const char *const names[4] = {
@@ -734,6 +822,7 @@ static void init(void)
     scat(p, "\n");
     dputs(line);
     devhlp(DH_GFXREG, 0, 1, 0);         /* DRV_GFX bei jedem Wechsel      */
+    devhlp(DH_GFXMODE, 0, (unsigned)xmt, 4);    /* 1152x864               */
     r->units = 0;                       /* kein Blockgeraet              */
     r->status = DRV_OK;
 }
@@ -756,6 +845,8 @@ void strategy(void)
         r->status = DRV_OK;
         break;
     case DRV_GFX:                       /* Sitzungswechsel (Kernel)       */
+        if (r->unit && ((unsigned)r->lba & 0x3FFC) == GFX_XMODE)
+            xm_set((unsigned)r->blocks[1]);     /* eigener Modus           */
         if (r->unit)                    /* VESA-Modus vorn: Rate          */
             set_rate((unsigned)r->blocks[0], (unsigned)(r->blocks[0] >> 16),
                      (unsigned)(r->blocks[1] >> 16));

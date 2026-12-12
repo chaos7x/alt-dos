@@ -144,6 +144,26 @@ struct drv_req {
                                        vergessen, welcher Sektor im DMA-
                                        Puffer steht (das Modul hat ihn
                                        selbst beschrieben) -> AX = 0     */
+#define DH_GFXMODE      41          /* 6.6, Grafiktreiber: BX = Tabelle
+                                       struct gfx_xmode (DS des Treibers),
+                                       CX = Anzahl (bis GFX_NXMODE): eigene
+                                       VESA-Modi, die das BIOS nicht kennt.
+                                       Programme sehen sie als Modus
+                                       GFX_XMODE + i hinter denen des BIOS;
+                                       der Kernel schaltet dafuer den
+                                       Grundmodus ein, DRV_GFX meldet die
+                                       Nummer GFX_XMODE + i, der Treiber
+                                       stellt Zeitgebung und Zeilenlaenge
+                                       um -> AX = 0                      */
+#define GFX_XMODE       0x3E00u     /* erste Nummer eines Zusatzmodus     */
+#define GFX_NXMODE      4
+struct gfx_xmode {
+    unsigned short base;            /* VBE-Modus des BIOS als Grundlage
+                                       (gleiche Farbtiefe)                */
+    unsigned short width, height, pitch;
+    unsigned char  bpp;
+    unsigned char  res;
+};
 #define DH_PUTS         0           /* BX = Text (DS des Treibers) ins Startprotokoll */
 #define DH_TICKS        1           /* -> AX = Systemtakt (100 Hz), untere 16 Bit */
 #define DH_DELAY        2           /* BX = Takte warten                */

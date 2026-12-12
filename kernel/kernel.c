@@ -6985,6 +6985,8 @@ unsigned devhlp_dispatch(unsigned fn, unsigned dsel, unsigned bx, unsigned cx)
         return 0;
     case DH_TZ:                         /* 6.6: TZ des Aufrufers (modfs) */
         return mod_tz(ENVP(current), dsel, bx, cx);
+    case DH_GFXMODE:                    /* 6.6: Zusatzmodi (vesa.c)      */
+        return vesa_xmodes(dsel, bx, cx);
     case DH_BLKSYNC:                    /* 6.6: Schranke fuers Journal,  */
         lc_dev = -1;                    /* BX = 1: nur DMABUF vergessen  */
         if (!bx)

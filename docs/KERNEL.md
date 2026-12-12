@@ -6,7 +6,7 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
 
 - Zweites Kernel-Codesegment KCODE2 (Selektor 208h, vorher 1E8h bzw. 1C8h, `KCODE2_IDX` am Ende
   der GDT): selten gebrauchte, abgeschlossene Teile werden mit
-  `wcc -nt=KTEXT2` übersetzt (build.sh `K2MODS`, heute `floppy`, `vgagfx`, `bus`, `pnp`, `mem`, `paging`, `vesa`, `fat`,
+  `wcc -nt=KTEXT2` übersetzt (build.sh `K2MODS`, heute `floppy`, `vgagfx`, `bus`, `pnp`, `mem`, `paging`, `fat`,
   `k2misc` – Echtzeituhr `rtc_stamp`/`rtc_set` und `rom_str` für MSD; erstes
   Segment damit 62,0 KB).
   Ihre Einsprünge sind `__far`; sie selbst erreichen Kernelhilfen des

@@ -1221,7 +1221,34 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
     Bild heil), nach Alt+Esc CMD <-> GUI wieder 75 Hz; Millennium II AGP
     800×600×32 /R:85 (86 Hz); Mystique 1024×768×16 /R:85 (85 Hz) und
     800×600×32 /R:72 (72 Hz).
-  - Noch nicht: eigene Modi über die PLLs (Stufe 2).
+  - Eigener Modus 1152×864 (Stufe 2, 12.12.2026, Wunsch des Nutzers):
+    das VESA-BIOS der Karten kennt ihn nicht (Millennium II in 86Box:
+    640×400 bis 1600×1200, kein 1152×864). Neuer DevHlp `DH_GFXMODE`
+    (41): der Grafiktreiber meldet bis zu vier eigene Modi an (`struct
+    gfx_xmode` in include/drv.h: Grundmodus des BIOS, Breite, Höhe,
+    Byte je Zeile, Bit). Der Kernel (kernel/vesa.c) zeigt sie Programmen
+    als Modus 3E00h + i hinter denen des BIOS (VESA, CONTROL, Wahl der
+    GUI aus SYSTEM.INI), wenn der Grundmodus da ist, die Farbtiefe passt
+    und das Bild in den Speicher passt; beim Einschalten (auch nach jedem
+    Sitzungswechsel) setzt `vesa_bios` den Grundmodus, `DRV_GFX` meldet
+    die Nummer 3E00h + i. `MGA.SYS` meldet 1152×864 in 8, 15, 16 und
+    32 Bit mit 1024×768 derselben Farbtiefe (105h, 116h, 117h, 118h) als
+    Grundmodus: MGA-Modus, Farbtiefe, Speicher- und DAC-Einstellung
+    bleiben vom BIOS, der Treiber stellt die CRTC-Register samt CRTCEXT0–2
+    (Zeiten in Zeichen zu 8 Punkten, Zeilenlänge in 16 Byte, wie im
+    XFree86-Treiber mga, MIT, eigene Umsetzung) auf VESA DMT 1152×864
+    75 Hz (1600 × 900 Punkte je Bild, 108 MHz, Sync positiv: TVP3026
+    Register 1Dh bzw. MISC der Mystique) und den Pixeltakt über die PLL.
+    Steht der Grundmodus nicht mit 1024 Punkten Breite im CRTC, bleibt
+    alles beim BIOS. `/R:nn` wirkt danach wie bei den anderen Modi.
+    32 Bit braucht 4 MB Bildspeicher. vesa.c liegt dafür jetzt in KTEXT4
+    (KTEXT2 war voll; `rm_int10` bleibt in KTEXT2). Geprüft in 86Box
+    P3B-F (Karten mit 2 MB): Millennium II PCI 1152×864×16 und ×8,
+    gemessen 75 Hz, Bild heil, Alt+Esc GUI -> CMD -> GUI wieder
+    1152×864; Millennium II AGP und Mystique 1152×864×16 (75 bzw. 74 Hz
+    gemessen). QEMU (Bochs-VGA, ohne MGA.SYS): VESA-Liste unverändert.
+    Auf echter Hardware noch nicht – der Monitor muss 67,5 kHz Zeilen-
+    frequenz können.
   - Geprüft in 86Box P3B-F (Mauszeiger, Fenster verschieben per Tastatur,
     Uhr öffnen/schließen): Millennium II 1024×768 mit 256 Farben und High
     Color, 800×600 True Color; Mystique 1024×768 High Color (86Box zeigt

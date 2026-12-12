@@ -7,9 +7,11 @@
  * Puffer ab 7000h (VbeInfoBlock 512 Byte, dahinter ModeInfoBlock 256).
  * Nur mit Kernelsperre (FAPI_VESA steht nicht in fapi_nolock): SCRATCH.
  *
- * Laeuft im zweiten Codesegment (KTEXT2).
+ * Laeuft im vierten Codesegment (KTEXT4, bis 6.6 KTEXT2 - dort war
+ * kein Platz mehr fuer die Zusatzmodi); rm_int10 bleibt in KTEXT2.
  */
 #include "../include/fapi_abi.h"
+#include "../include/drv.h"
 #include "k2.h"
 
 struct rmregs { unsigned short ax, bx, cx, dx, si, di, bp, es, ds, flags,
@@ -175,11 +177,54 @@ static int vbe_mode(unsigned m, struct fapi_vesamode __far *o)
     return 1;
 }
 
+/* Zusatzmodi des Grafiktreibers (DH_GFXMODE, 6.6): Modi, die das BIOS
+   nicht kennt (MGA.SYS: 1152x864). Der Kernel schaltet den Grundmodus
+   des BIOS ein, der Treiber stellt danach (DRV_GFX mit der Nummer
+   GFX_XMODE + i) Zeitgebung und Zeilenlaenge um. */
+static struct gfx_xmode xm[GFX_NXMODE];
+static unsigned char nxm;
+
+unsigned __far vesa_xmodes(unsigned sel, unsigned off, unsigned n)
+{
+    unsigned char __far *t = MK_FP(sel, off);
+    unsigned i;
+    if (n > GFX_NXMODE)
+        n = GFX_NXMODE;
+    for (i = 0; i < n * sizeof(struct gfx_xmode); i++)
+        ((unsigned char *)xm)[i] = t[i];
+    nxm = (unsigned char)n;
+    return 0;
+}
+
+/* Nummer -> Zusatzmodus, 0 = keiner */
+static struct gfx_xmode *xmode(unsigned m)
+{
+    m &= 0x3FFF;
+    return m >= GFX_XMODE && m < GFX_XMODE + nxm ? &xm[m - GFX_XMODE] : 0;
+}
+
+/* Zusatzmodus i beschreiben (Grundmodus des BIOS, Masse des Treibers);
+   1 = brauchbar */
+static int xm_desc(unsigned i, unsigned mem_kb, struct fapi_vesamode __far *o)
+{
+    if (!vbe_mode(xm[i].base, o) || !vb_phys || o->bpp != xm[i].bpp ||
+        mul16(xm[i].pitch, xm[i].height) > ((unsigned long)mem_kb << 10))
+        return 0;
+    o->mode = GFX_XMODE + i;
+    o->width = xm[i].width;
+    o->height = xm[i].height;
+    o->pitch = xm[i].pitch;
+    return 1;
+}
+
 /* Modus setzen (mode = 3: Text, sonst VBE-Nummer mit Bit 14 = LFB):
    -> 0 = ok */
 int __far vesa_bios(unsigned mode)
 {
     struct rmregs r;
+    struct gfx_xmode *x = xmode(mode);
+    if (x)                              /* Zusatzmodus: erst der Grund-  */
+        mode = x->base | (mode & 0xC000);   /* modus, DRV_GFX den Rest   */
     if (mode < 0x100) {                 /* VGA-/Chip-Modus: INT 10h 00h */
         r.ax = mode & 0xFF;
         rm_call(&r);
@@ -274,7 +319,8 @@ unsigned __far vesa_fapi(int s, int t, unsigned sub, unsigned n,
     unsigned mem_kb, ver, m, k = 0, i, pages;
     vbe_size();
     if (sub == VESA_SET || sub == VESA_SETNS) {
-        if (!vbe_info(&list, &mem_kb) || !vbe_mode(n, o))
+        if (!vbe_info(&list, &mem_kb) ||
+            (xmode(n) ? !xm_desc((n & 0x3FFF) - GFX_XMODE, mem_kb, o) : !vbe_mode(n, o)))
             return FAPI_ERROR;
         pages = (unsigned)((mul16(o->pitch, o->height) + 4095) >> 12);
         if (pages > 4096 || (vb_phys && !pg_lfb_tab(pages)) ||
@@ -297,6 +343,13 @@ unsigned __far vesa_fapi(int s, int t, unsigned sub, unsigned n,
             return 0;
         }
     }
+    for (i = 0; i < nxm; i++)                   /* dahinter die Zusatzmodi */
+        if (xm_desc(i, mem_kb, o) && ((mul16(o->pitch, o->height) + 4095) >> 12) <= 4096 &&
+            k++ == n) {
+            o->mem_kb = mem_kb;
+            o->version = ver;
+            return 0;
+        }
     return FAPI_ERROR;
 }
 
