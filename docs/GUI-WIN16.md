@@ -3508,11 +3508,13 @@ Erster Shareware-Prüfstein (aus dem SUNET-Archiv der Winsock-Sammlung,
 nicht im Repository): das Setup von Paint Shop Pro 3.11 brach mit „A
 80386 or higher microprocessor is required“ ab. `GetWinFlags` und die
 Konstante `__WINFLAGS` (KERNEL.178, `exp_find`) meldeten fest 0413h
-(WF_CPU286). Jetzt wie Windows 3.1 im Standardmodus: WF_PMODE |
-WF_STANDARD, dazu die echte CPU aus `FAPI_SYSINFO` (WF_CPU286/386/486)
-und WF_80x87 nur mit Koprozessor – W3.11 mit `WIN /S` auf dem 486 meldet
-0419h (`tests/win16/gegenprobe/w311-std`). Code `win_flags()` in
-`gui/k16x.c`. In QEMU geprüft: Setup kopiert nach `C:\PSP`, PSP startet,
+(WF_CPU286). Jetzt die echte CPU aus `FAPI_SYSINFO` (WF_CPU286/386/486)
+und WF_80x87 nur mit Koprozessor. Zuerst wie Windows 3.1 im Standardmodus
+(WF_PMODE | WF_STANDARD, W3.11 mit `WIN /S` auf dem 486: 0419h,
+`tests/win16/gegenprobe/w311-std`); seit WordPerfect 6.0 (verlangt den
+erweiterten Modus, Entscheidung des Nutzers 12.12.2026) wie der
+erweiterte Modus: WF_PMODE | WF_ENHANCED | WF_PAGING, auf dem 486 mit
+Koprozessor 0C29h. Code `win_flags()` in `gui/k16x.c`. In QEMU geprüft: Setup kopiert nach `C:\PSP`, PSP startet,
 neues Bild (MDI), Öffnen-Dialog, `GAMMA.TIF` wird angezeigt.
 
 Zweiter Shareware-Prüfstein, mIRC 5.91 (16 Bit, gleiche Quelle): das
@@ -3545,6 +3547,40 @@ von C: ab; `dos_int1` kannte nur 4400h. Jetzt `ioctl_blk` in
 `gui/krnl.c`: 4408h (wechselbar) und 440Dh/0860h mit BPB wie MS-DOS 6.22
 für Platten und Disketten, CDs mit Fehler wie unter MSCDEX. In QEMU geprüft: Willkommensdialog bis „Begin
 Copying Files“, Testreihe unverändert (0 ungeklärt).
+
+## WordPerfect 6.0 für Windows (12.12.2026, 6.6)
+
+Kommerzieller Prüfstein aus dem Bestand des Nutzers (deutsche
+Disketten, nicht im Repository). Gefunden und behoben:
+
+- Das Installationsprogramm verlangte den **erweiterten Modus** –
+  `GetWinFlags` meldet ihn jetzt (siehe Paint Shop Pro oben).
+- WPINST hat 44 KB Daten und 12 KB Stapel; der Lader gab jedem Programm
+  8 KB Stapel dazu, die lokale Halde blieb mit 512 Byte zurück und das
+  erste `LocalAlloc` scheiterte – WPINST endete stumm. Der Zuschlag ist
+  jetzt höchstens die Hälfte des freien Platzes im Datensegment
+  (`gui/w16ldr.c`).
+- Klassennamen als Zahl-Atom (`MAKEINTATOM(10)`): `RegisterClass` und
+  `find_class` führen sie wie Windows als „#10“ (`ia_str` in
+  `gui/user.c`), vorher „Klasse fehlt“.
+- INT 21h 1Bh/1Ch (Belegung des Laufwerks) in `dos_int1` wie 1Fh/32h.
+- **Fensterprozeduren der eingebauten Klassen** (Button, Edit, ListBox
+  …) laden ihr DS selbst (`WPROC` = `__far __pascal __loadds` in
+  `gui/gui.h`): WordPerfect holt sie mit `GetWindowLong` und ruft sie
+  direkt statt über `CallWindowProc` – mit dem eigenen DS lief der
+  GUI-Code auf fremden Daten (Schutzverletzung an wechselnden Stellen).
+- `LB_GETITEMRECT` mit Index 0 liefert wie Windows auch bei leerer Liste
+  ein Rechteck (WordPerfect teilt durch dessen Höhe).
+- `GlobalAlloc` setzt die Merker „verworfen“/„verwerfbar“ für den neuen
+  Selektor immer neu – ein Selektor, den zuvor `FreeResource` freigab,
+  konnte einen alten Merker erben, `GlobalLock` gab dann 0.
+
+In QEMU geprüft: Setup („Standard“) installiert nach `C:\WPWIN60` und
+`C:\WPC20`, WordPerfect startet mit Hauptfenster; Testreihe 0
+ungeklärt. Offen: WordPerfect meldet danach „Initialisierung nicht
+möglich“ – es fordert `GlobalAlloc(GMEM_MOVEABLE, 0)` an und bekommt
+wie unter Windows einen verworfenen Block; woher die Größe 0 kommt, ist
+noch nicht gefunden.
 
 ## Verlauf aus CLAUDE.md
 

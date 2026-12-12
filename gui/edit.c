@@ -883,7 +883,7 @@ static void chr(struct ed *e, BYTE c)
     }
 }
 
-LONG FAR PASCAL edit_proc(HWND h, WORD m, WORD wp, DWORD lp)
+LONG WPROC edit_proc(HWND h, WORD m, WORD wp, DWORD lp)
 {
     struct wnd FAR *w = wptr(h);
     struct ed *e = eptr(h);

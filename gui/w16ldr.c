@@ -862,12 +862,16 @@ int w16_load(LPCSTR path0)
             /* Programme bekommen mehr Stapel als im NE-Kopf: USER/GDI/
                COMMDLG laufen hier auf dem Stapel des Programms und sind
                tiefer als unter Windows (PROGMAN: vier verschachtelte
-               Dialoge brauchten mehr als seine 8 KB -> "Stack Overflow") */
+               Dialoge brauchten mehr als seine 8 KB -> "Stack Overflow").
+               Hoechstens die Haelfte des freien Platzes: die Halde muss
+               wie unter Windows bis 64 KB wachsen koennen (WordPerfect 6.0
+               WPINST: 44 KB Daten + 12 KB Stapel, Halde 512 Byte - mit
+               dem ganzen Rest als Stapel scheiterte LocalAlloc beim Start) */
             if (!(w->flags & 0x8000u) && w->stack) {
                 unsigned long room = 0x10000UL - sz32 - w->stack
                                      - (w->heap ? w->heap : 1024);
                 if ((long)room > 0)
-                    w->stack += (WORD)(room > STK_EXTRA ? STK_EXTRA : room);
+                    w->stack += (WORD)(room > 2UL * STK_EXTRA ? STK_EXTRA : room / 2);
             }
             sz32 += w->stack;
             if (w->ss == w->autodata && w->sp == 0)

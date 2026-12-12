@@ -442,7 +442,7 @@ static WORD group_list(void)
     return hd;
 }
 
-LONG FAR PASCAL ddeprog_proc(HWND h, WORD m, WORD wp, DWORD lp)
+LONG WPROC ddeprog_proc(HWND h, WORD m, WORD wp, DWORD lp)
 {
     switch (m) {
     case WM_DDE_EXECUTE: {

@@ -138,7 +138,9 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   Programme aus Borland-Werkzeugen/Delphi 1 (iterierte Datensegmente,
   Code aus eigenen Blöcken über PrestoChangoSelector) – die freie Shell
   Calmira II startet mit Taskleiste und Startmenü; GetWinFlags meldet
-  die echte CPU (Paint Shop Pro 3.11 verlangt einen 386); Ressourcen mit
+  den erweiterten Modus mit der echten CPU (Paint Shop Pro 3.11 verlangt
+  einen 386, WordPerfect 6.0 den erweiterten Modus); Fensterprozeduren
+  der eingebauten Klassen lassen sich direkt aufrufen (WordPerfect 6.0); Ressourcen mit
   Namen auch über die Namenstabelle aus Windows 3.0 (mIRC-Setup); DLLs,
   die sich gegenseitig importieren (MS Setup Toolkit, Lotus-Setup).
   Beispiel

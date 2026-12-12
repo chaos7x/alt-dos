@@ -464,7 +464,7 @@ static LONG dlg_core(HWND h, WORD m, WORD wp, DWORD lp)
     }
     return DefWindowProc(h, m, wp, lp);
 }
-LONG FAR PASCAL dlg_proc(HWND h, WORD m, WORD wp, DWORD lp) { return dlg_core(h, m, wp, lp); }
+LONG WPROC dlg_proc(HWND h, WORD m, WORD wp, DWORD lp) { return dlg_core(h, m, wp, lp); }
 
 static struct dlg *dnew(HWND h, DWORD proc, WORD hinst, BYTE internal)
 {
@@ -965,7 +965,7 @@ static void btn_click(HWND h, struct wnd FAR *w)
     send_msg(w->parent, WM_COMMAND, w->id, MAKELONG(h, 0));    /* wie 3.1: gesendet */
 }
 
-LONG FAR PASCAL button_proc(HWND h, WORD m, WORD wp, DWORD lp)
+LONG WPROC button_proc(HWND h, WORD m, WORD wp, DWORD lp)
 {
     struct wnd FAR *w = wptr(h);
     LONG fr;
@@ -1122,7 +1122,7 @@ LONG FAR PASCAL button_proc(HWND h, WORD m, WORD wp, DWORD lp)
 }
 
 /* ---- STATIC ---- */
-LONG FAR PASCAL static_proc(HWND h, WORD m, WORD wp, DWORD lp)
+LONG WPROC static_proc(HWND h, WORD m, WORD wp, DWORD lp)
 {
     struct wnd FAR *w = wptr(h);
     LONG fr;
@@ -1505,7 +1505,7 @@ static void lb_move(struct lb *l, struct wnd FAR *w, WORD c, WORD keys)
     lb_show(l, w);
 }
 
-LONG FAR PASCAL listbox_proc(HWND h, WORD m, WORD wp, DWORD lp)
+LONG WPROC listbox_proc(HWND h, WORD m, WORD wp, DWORD lp)
 {
     struct wnd FAR *w = wptr(h);
     struct lb *l = lbp(h);
@@ -1835,7 +1835,7 @@ LONG FAR PASCAL listbox_proc(HWND h, WORD m, WORD wp, DWORD lp)
     case 0x0419: {                              /* LB_GETITEMRECT        */
         RECT FAR *rc = (RECT FAR *)lp;
         static RECT t;
-        if (wp >= l->n) return -1;
+        if (wp && wp >= l->n) return -1;        /* 0 auch leer (WordPerfect 6.0 teilt durch die Hoehe) */
         if (!lb_rect(l, w, wp, &t)) {
             t.left = 0; t.right = w->cr.right - w->cr.left;
             t.top = ((short)wp - (short)l->top) * (short)l->ih; t.bottom = t.top + l->ih;

@@ -2027,7 +2027,7 @@ static void sbctl_paint(struct wnd FAR *w)
     }
     dc_release(dc);
 }
-LONG FAR PASCAL sbctl_proc(HWND h, WORD m, WORD wp, DWORD lp)
+LONG WPROC sbctl_proc(HWND h, WORD m, WORD wp, DWORD lp)
 {
     struct wnd FAR *w = wptr(h);
     BYTE ps[32];
@@ -2709,10 +2709,21 @@ static int same_mod(WORD a, WORD b)
     return ma >= 0 && ma == mb;
 }
 
+static char __far ia_name[8];           /* MAKEINTATOM(n) -> "#n"         */
+static LPCSTR ia_str(LPCSTR nm)
+{
+    WORD v = OFFOF(nm), k = 7;
+    if (SELOF(nm) || v >= 0xC000u)
+        return nm;
+    ia_name[7] = 0;
+    do { ia_name[--k] = (char)('0' + v % 10); v /= 10; } while (v && k > 1);
+    ia_name[--k] = '#';
+    return (LPCSTR)(ia_name + k);
+}
 WORD API RegisterClass(void FAR *wcp)
 {
     BYTE FAR *p = wcp;
-    LPCSTR nm = *(LPCSTR FAR *)(p + 22);
+    LPCSTR nm = ia_str(*(LPCSTR FAR *)(p + 22));
     short i;
     /* gleicher Name nur einmal - ausser bei Programmen der Oberflaeche
        (Vertreter, gsrv.c): deren Klassen gehoeren ihrer Instanz wie die
@@ -2789,8 +2800,12 @@ static short find_class(LPCSTR nm, WORD hinst)
             return 3;
         if (OFFOF(nm) == 0x8002)
             return 5;
-        i = OFFOF(nm) - 0xC000;
-        return (i >= 0 && i < NCLS && cl[i].used) ? i : -1;
+        if (OFFOF(nm) < 0x8000u)                /* MAKEINTATOM(n): "#n"  */
+            nm = ia_str(nm);
+        else {
+            i = OFFOF(nm) - 0xC000;
+            return (i >= 0 && i < NCLS && cl[i].used) ? i : -1;
+        }
     }
     /* wie Windows 3.1 (R_USER "Class2", zweites Modul R_CLS2): erst die
        lokalen Klassen des eigenen Moduls, dann globale (CS_GLOBALCLASS)
@@ -4970,7 +4985,7 @@ short API LoadString(WORD hinst, WORD id, LPSTR buf, short n)
 
 /* ---- MessageBox ----------------------------------------------------- */
 static short mb_result;
-static LONG FAR PASCAL mb_proc(HWND h, WORD m, WORD wp, DWORD lp)
+static LONG WPROC mb_proc(HWND h, WORD m, WORD wp, DWORD lp)
 {
     struct wnd FAR *w = wptr(h);
     if (!w)

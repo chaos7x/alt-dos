@@ -1210,7 +1210,7 @@ static void server_msg(short i, WORD m, HWND from, DWORD lp)
     }
 }
 
-LONG FAR PASCAL ddeml_proc(HWND h, WORD m, WORD wp, DWORD lp)
+LONG WPROC ddeml_proc(HWND h, WORD m, WORD wp, DWORD lp)
 {
     short i;
     if (m >= WM_DDE_INITIATE && m <= WM_DDE_EXECUTE) {

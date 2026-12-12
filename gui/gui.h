@@ -26,6 +26,10 @@
 #define WM_GETFONT      0x0031
 #define API     __far __pascal __loadds            /* von Win16 gerufen */
 #define APIC    __far __cdecl __loadds             /* ... mit cdecl (wsprintf) */
+/* Fensterprozeduren der eingebauten Klassen: Programme holen sie mit
+   GetWindowLong/GetClassInfo und rufen sie oft direkt (ohne
+   CallWindowProc, WordPerfect 6.0) - dann mit ihrem eigenen DS */
+#define WPROC   __far __pascal __loadds
 /* Zeiger nach DGROUP: in Dateien mit Modell large (-ml, Win16-Zusaetze)
    muessen sie ausdruecklich nah bleiben */
 #define NP      __near
@@ -328,7 +332,7 @@ HDC  dc_own(HWND h, int paint);      /* CS_OWNDC/CS_CLASSDC */
 void dc_own_drop(HWND h);
 
 /* ---- MDI (mdi.c) ---- */
-LONG FAR PASCAL mdi_client_proc(HWND h, WORD m, WORD wp, DWORD lp);
+LONG WPROC mdi_client_proc(HWND h, WORD m, WORD wp, DWORD lp);
 int  mdi_is_kid(HWND h);
 int  mdi_kid_active(HWND h);
 
@@ -426,19 +430,19 @@ WORD  menu_popup(HWND h, HMENU hm, short x, short y, const RECT FAR *box, int mo
 int   menu_input_mouse(short x, short y, BYTE btn);
 int   menu_input_key(WORD k);
 HMENU API LoadMenu(WORD hinst, LPCSTR name);
-LONG FAR PASCAL menu_pop_proc(HWND h, WORD msg, WORD wp, DWORD lp);
-LONG FAR PASCAL edit_proc(HWND h, WORD msg, WORD wp, DWORD lp);
+LONG WPROC menu_pop_proc(HWND h, WORD msg, WORD wp, DWORD lp);
+LONG WPROC edit_proc(HWND h, WORD msg, WORD wp, DWORD lp);
 /* ---- Dialoge, Knoepfe, Listen (dlg.c) ---- */
-LONG FAR PASCAL button_proc(HWND h, WORD msg, WORD wp, DWORD lp);
-LONG FAR PASCAL static_proc(HWND h, WORD msg, WORD wp, DWORD lp);
-LONG FAR PASCAL dlg_proc(HWND h, WORD msg, WORD wp, DWORD lp);
-LONG FAR PASCAL listbox_proc(HWND h, WORD msg, WORD wp, DWORD lp);
-LONG FAR PASCAL ddeprog_proc(HWND h, WORD msg, WORD wp, DWORD lp);  /* ddeprog.c */
+LONG WPROC button_proc(HWND h, WORD msg, WORD wp, DWORD lp);
+LONG WPROC static_proc(HWND h, WORD msg, WORD wp, DWORD lp);
+LONG WPROC dlg_proc(HWND h, WORD msg, WORD wp, DWORD lp);
+LONG WPROC listbox_proc(HWND h, WORD msg, WORD wp, DWORD lp);
+LONG WPROC ddeprog_proc(HWND h, WORD msg, WORD wp, DWORD lp);  /* ddeprog.c */
 void ddeprog_initiate(HWND client, DWORD lp);
-LONG FAR PASCAL ddeml_proc(HWND h, WORD msg, WORD wp, DWORD lp);    /* ddeml.c */
+LONG WPROC ddeml_proc(HWND h, WORD msg, WORD wp, DWORD lp);    /* ddeml.c */
 void ddeml_initiate(HWND client, DWORD lp);
 void dde_task_end(int t);
-LONG FAR PASCAL combo_proc(HWND h, WORD msg, WORD wp, DWORD lp);
+LONG WPROC combo_proc(HWND h, WORD msg, WORD wp, DWORD lp);
 void  ui_bevel(HDC dc, short l, short t, short r, short b, int down);
 HBITMAP sys_bitmap(WORD id);
 typedef BOOL (FAR *IDLGPROC)(HWND h, WORD m, WORD wp, DWORD lp);

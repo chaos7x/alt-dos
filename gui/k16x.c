@@ -894,17 +894,20 @@ short mod_builtin_path(WORD h, LPSTR buf, short n)
 }
 
 /* ---- GetWinFlags / __WINFLAGS ------------------------------------------ */
-/* Wie Windows 3.1 im Standardmodus: WF_PMODE|WF_STANDARD, dazu die echte
-   CPU (WF_CPU286/386/486) und WF_80x87 nur mit Koprozessor (W3.11 /S auf
-   einem 486: 0419h). Vorher fest 0413h (286) - das Setup von Paint Shop
-   Pro 3.11 bricht dann mit "80386 erforderlich" ab. */
+/* Wie Windows 3.1 im erweiterten Modus (Entscheidung des Nutzers,
+   12.12.2026 - AT-DOS hat Paging und Auslagerung wie WIN /3):
+   WF_PMODE|WF_ENHANCED|WF_PAGING, dazu die echte CPU (WF_CPU286/386/486)
+   und WF_80x87 nur mit Koprozessor (W3.1 /3 auf einem 486: 0C29h). Vorher
+   fest 0413h (286, Standardmodus) - das Setup von Paint Shop Pro 3.11
+   bricht dann mit "80386 erforderlich" ab, WordPerfect 6.0 verlangt den
+   erweiterten Modus. */
 static struct fapi_sysinfo wf_si;       /* fern (-zt0), ueber fapi_sel    */
 static WORD wf_val;
 
 WORD win_flags(void)
 {
     if (!wf_val) {
-        wf_val = 0x0011;
+        wf_val = 0x0821;
         if (FAPI_FAILED(fapi_sel(FAPI_SYSINFO, SELOF((void FAR *)&wf_si),
                                  OFFOF((void FAR *)&wf_si), 0, 0)))
             wf_val |= 0x0402;

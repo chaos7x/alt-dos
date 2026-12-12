@@ -258,7 +258,7 @@ static void mdi_scroll(HWND h, int v, WORD code, short pos)
     mdi_calcscroll(h);
 }
 
-LONG FAR PASCAL mdi_client_proc(HWND h, WORD msg, WORD wp, DWORD lp)
+LONG WPROC mdi_client_proc(HWND h, WORD msg, WORD wp, DWORD lp)
 {
     struct mdi *m = mdp(h);
     struct wnd FAR *w = wptr(h);

@@ -314,7 +314,7 @@ static void tri(HDC dc, short x, short y)       /* Pfeil nach unten       */
         dc_rawfill(dc, x + 4 + k, y + 6 + k, x + 12 - k, y + 7 + k, 0);
 }
 
-LONG FAR PASCAL combo_proc(HWND h, WORD m, WORD wp, DWORD lp)
+LONG WPROC combo_proc(HWND h, WORD m, WORD wp, DWORD lp)
 {
     struct wnd FAR *w = wptr(h);
     struct cb *c = cbp(h);

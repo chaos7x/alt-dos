@@ -777,10 +777,11 @@ WORD API GlobalAlloc(WORD flags, DWORD size)
     if (!s)
         glogn("GlobalAlloc gescheitert: ", (WORD)size);
     else {
-        if (!size && (flags & 0x02))            /* GMEM_MOVEABLE         */
-            disc_set(s, 1);
-        if ((flags & 0x0102) == 0x0102)         /* MOVEABLE|DISCARDABLE  */
-            dable_set(s, 1);
+        /* Merker eines frueheren Besitzers des Selektors loeschen (frei
+           ueber FreeResource o. a. ohne GlobalFree): sonst lieferte
+           GlobalLock fuer den neuen Block 0 (WordPerfect 6.0) */
+        disc_set(s, !size && (flags & 0x02));   /* GMEM_MOVEABLE         */
+        dable_set(s, (flags & 0x0102) == 0x0102);   /* MOVEABLE|DISCARDABLE */
     }
     return s;
 }
@@ -1915,9 +1916,10 @@ static void dos_int1(void FAR *rv)
         r->ax &= 0xFF00;
         return;
     }
-    case 0x1F: case 0x32: {                     /* DPB: Jet (Access 2.0) */
-        static BYTE __far dpb[33];              /* fragt Sektorgroesse und */
-        WORD drv = ah == 0x1F || !(r->dx & 0xFF) ? DosQCurDisk() : (r->dx & 0xFF) - 1;
+    case 0x1B: case 0x1C:                       /* Belegungsdaten (FCB-  */
+    case 0x1F: case 0x32: {                     /* Zeit, WPWin-Setup);   */
+        static BYTE __far dpb[33];              /* DPB: Jet (Access 2.0) */
+        WORD drv = ah == 0x1F || ah == 0x1B || !(r->dx & 0xFF) ? DosQCurDisk() : (r->dx & 0xFF) - 1;
         if (FAPI_FAILED(DosFreeSpace(drv, &fr))) {
             r->ax |= 0xFF;
             return;
@@ -1937,6 +1939,15 @@ static void dos_int1(void FAR *rv)
         dpb[0x17] = 0xF8;
         *(WORD FAR *)(dpb + 0x19) = 0xFFFF; *(WORD FAR *)(dpb + 0x1B) = 0xFFFF;
         *(WORD FAR *)(dpb + 0x1F) = df_free;
+        if (ah == 0x1B || ah == 0x1C) {         /* AL Sekt./Cluster, CX  */
+            dpb[0x17] = drv < 2 ? 0xF0 : 0xF8;  /* Bytes/Sektor, DX      */
+            r->ax = (r->ax & 0xFF00) | (1 << x);/* Cluster, DS:BX ->     */
+            r->cx = 512;                        /* Medienbyte            */
+            r->dx = df_tot;
+            r->ds = SELOF((void FAR *)(dpb + 0x17));
+            r->bx = OFFOF((void FAR *)(dpb + 0x17));
+            return;
+        }
         r->ds = SELOF((void FAR *)dpb);
         r->bx = OFFOF((void FAR *)dpb);
         r->ax &= 0xFF00;

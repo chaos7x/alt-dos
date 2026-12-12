@@ -476,7 +476,7 @@ static short pop_at(short y)                    /* Eintrag an Hoehe      */
     return -1;
 }
 
-LONG FAR PASCAL menu_pop_proc(HWND h, WORD msg, WORD wp, DWORD lp)
+LONG WPROC menu_pop_proc(HWND h, WORD msg, WORD wp, DWORD lp)
 {
     struct wnd FAR *w = wptr(h);
     struct menu FAR *m = mptr(pop_m);
