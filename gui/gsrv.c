@@ -177,8 +177,6 @@ static int px_wait(int t, WORD fo)
     for (;;) {
         if (fo != 0xFFFF && FR(p, fo)->done)
             return 0;
-        if (fo != 0xFFFF && px_hung(p))
-            return 1;
         if (p->mh != p->mt) {
             c = p->mb[p->mt][0]; lo = p->mb[p->mt][1]; hi = p->mb[p->mt][2];
             p->mt = (BYTE)((p->mt + 1) % NMB);
@@ -190,6 +188,11 @@ static int px_wait(int t, WORD fo)
                 FR(p, lo)->done = 1;
             continue;
         }
+        /* erst aufgeben, wenn vom Kunden nichts mehr vorliegt: lief der
+           Vertreter lange nicht (ein Win16-Programm hielt die GUI fest),
+           ist die Frist schon um, obwohl die Antwort im Briefkasten liegt */
+        if (fo != 0xFFFF && px_hung(p))
+            return 1;
         if (wt[t].sent == 1) {
             user_sent(t);
             continue;

@@ -2542,6 +2542,14 @@ gemeldet, in QEMU 16 MB mit `atdos-hd600.vhd` nachgestellt):
   Bild mehr (vorher eins bei 15), die Fortschrittsanzeige wächst ohne
   leere Zwischenbilder. Die Bildtafeln baut Setup selbst in Stufen auf.
   DGROUP unverändert (B980h).
+- Reste im DATEIEN-Fenster, „Windows-Neustart“ wirkungslos (12.12.2026,
+  vom Nutzer gemeldet, Setup aus DATEIEN gestartet): die FX-Kunden
+  DATEIEN und Programme hingen nach einer verlorenen Bündel-Antwort
+  (`docs/GUI-NATIV.md` „Verlorene Bündel-Antwort“), lehnten damit
+  WM_QUERYENDSESSION ab und zeichneten nicht mehr. Behoben in
+  apps/atgui.c und gui/gsrv.c, in QEMU geprüft. Offen danach: AUTOCONV
+  (Graph-Umstellung nach dem Neustart) endet mit Ausnahme 13 bei
+  001F:0102.
 
 ## Drucken (08.12.2026, Plan des Nutzers: „erst Office fertig, danach das Drucken“)
 

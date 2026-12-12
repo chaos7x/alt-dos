@@ -94,7 +94,12 @@ static void gwait(WORD off)
             WORD o = (WORD)rq.data;
             if (o == off)
                 break;
-            if (o >= GN_CSTACK && o < GN_SAREA)
+            /* auch das Buendel: hat der Server zwischen dem Absenden und
+               dem Abholen eine gesendete Nachricht zurueckgerufen, kommt
+               seine Antwort in der inneren Wartestelle an - verworfen
+               wartete gflush danach ewig (Office-Setup: DATEIEN und
+               Programme hingen, ExitWindows wurde abgelehnt) */
+            if (o == GN_BATCH || (o >= GN_CSTACK && o < GN_SAREA))
                 FR(o)->done = 1;
             continue;
         }

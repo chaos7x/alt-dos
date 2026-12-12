@@ -458,6 +458,26 @@ läuft ab dem Absenden (`px.act` neu gesetzt): ein Kunde, der lange in
 GetMessage wartete, ist nicht hängend – sonst brach in 86Box (386) das
 Zeichnen der Karte „Leistung“ mittendrin ab, und das Fenster blieb grau.
 
+Verlorene Bündel-Antwort (12.12.2026, Office-4.2c-Setup aus DATEIEN
+gestartet, vom Nutzer in 86Box gemeldet): wartet der Kunde in `gflush`
+auf die Antwort zu seinem Bündel und bearbeitet der Vertreter vor dem
+Abholen eine an ihn gesendete Nachricht (Setup schickt Rundrufe), ruft er
+die Fensterprozedur zurück; der Kunde wartet darin auf einen inneren
+Rahmen, und die Bündel-Antwort kommt dort an. `gwait` (apps/atgui.c)
+vermerkte verfrühte Antworten nur für Rahmen ab `GN_CSTACK` – die des
+Bündels (256) fiel weg, der Kunde wartete danach ewig (DATEIEN und
+Programme zeichneten nicht mehr neu, „Keine Rückmeldung“, ExitWindows von
+Setup abgelehnt: „Windows-Neustart“ wirkungslos). Jetzt wird auch sie
+vermerkt. Dazu gibt `px_wait` erst auf, wenn vom Kunden nichts mehr im
+Briefkasten liegt: lief der Vertreter lange nicht (ein Win16-Programm hielt
+die GUI fest), war die Frist um, obwohl die Antwort schon da war.
+Gefunden mit dem Zustand des Kunden in Wörtern ab Offset 200 des
+gemeinsamen Segments (Prüffassung) – er stand in `gwait(GN_BATCH)`,
+zuletzt `GQ_PROCRET` gesendet. Geprüft in QEMU (16 und 64 MB): Setup aus
+DATEIEN, „Minimal“, Neustart – Batch läuft, GUI kommt mit „Programme“ und
+Office-Gruppe wieder, Fenster bedienbar. Alle FX-Programme sind neu zu
+binden (atgui.c).
+
 **Strg+Umschalt+Esc**: der Kernel (`vio_tm_key` in vio.c, KTEXT4 – das
 erste Codesegment hat nur noch gut 100 Byte frei) reicht die Taste als
 `KEY_TASKMGR` (01FFh) an GUI.EXE weiter, wenn sie in der Vordergrund-
