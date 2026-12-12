@@ -524,6 +524,13 @@ die Umgebung Zweige anlegen dürfen – heute HTTP 403 über den Proxy);
 den Zweig); (4) hängen die Actions wieder in der Warteschlange wie im
 November 2026, hängen auch die Merges – Ausweg: eigener Runner.
 
+Skills für Claude-Sitzungen (allgemeine Projektregeln, vom Nutzer
+freigegeben 12.12.2026) unter `.claude/skills/`: `atdos-qemu-testaufbau`
+(Testabbilder ext/HPFS/exFAT, WfW-3.11-Referenz-VM),
+`atdos-86box-pruefung` (Maschinen, Fallen, Ablauf),
+`atdos-aenderung-abschliessen` (Bauen, Testen, Commit auf `main`, Doku,
+Rückport-Merkliste). Bei Regeländerungen hier und dort nachziehen.
+
 QEMU-Tests ohne Bildschirm: `-display none -monitor unix:...`, Tasten per
 `sendkey`, Bild per `screendump` (PPM -> PNG mit Pillow) ansehen.
 
