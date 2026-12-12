@@ -1421,6 +1421,7 @@ static void find(struct iregs FAR *r, int first)
                 dta[30 + n++] = f_lb.label[i];
             }
             dta[30 + n] = 0;
+            r->ax = 0;
             ok(r);
             return;
         }
@@ -1443,7 +1444,10 @@ static void find(struct iregs FAR *r, int first)
             *(WORD FAR *)(dta + 2) = n - 1;
             if (x == FAPI_ERR_NOTREADY)
                 nr_drv = dir[0] && dir[1] == ':' ? up(dir[0]) - 'A' + 1 : 0x81;
-            err(r, x == FAPI_ERR_NOTREADY ? 21 : first ? 2 : 18);
+            /* wie MS-DOS (ISEARCH.ASM): kein Treffer im vorhandenen
+               Verzeichnis 18, fehlendes Verzeichnis 3 (Aldus Setup
+               prueft das Laufwerk mit "C:\__XX") */
+            err(r, x == FAPI_ERR_NOTREADY ? 21 : first && n == 1 ? 3 : 18);
             return;
         }
         if ((fd_e.attr & 0x16) & ~(at & 0x16))
@@ -1459,8 +1463,9 @@ static void find(struct iregs FAR *r, int first)
     fstrncpy(dta + 30, fd_e.name, 13);
     if (w16_trace == 2)
         glogs("  -> ", fd_e.name);
-    ok(r);
-}
+    r->ax = 0;                                  /* wie MS-DOS (PackName:  */
+    ok(r);                                      /* XOR AX,AX) - Aldus     */
+}                                               /* Setup nimmt AX als Code */
 
 /* Aenderungsmeldungen wie KERNEL.FileCDR: ein Programm (der Datei-
    Manager) meldet eine Rueckruf-Funktion an, die nach jeder Aenderung im

@@ -3666,6 +3666,22 @@ Geprüft: QEMU (486, 4 MB; Folie 1 pixelgleich mit vorher), 86Box `n386q`
 mit 4 MB (Tabelle oben), Win16-Testreihe (nach dem Zusammenführen mit 4ccc139) 217 gleich, 5 gewollt/frei,
 0 ungeklärt.
 
+## Aldus PageMaker 5.0a: Setup (12.12.2026, 6.6)
+
+ALDSETUP meldete gleich nach dem Start „Cannot display error message …
+4642:20039“ – 20039 = 4E47h, genau das AX nach INT 21h 4Eh (FindFirst),
+das wir bei Erfolg unverändert ließen. MS-DOS setzt AX dann auf 0
+(`PackName` endet mit `XOR AX,AX`, nachgelesen in den MS-DOS-4.0-Quellen,
+MIT), für 4Eh und 4Fh; das Setup nimmt AX als Fehlercode. Danach meldete
+es „Directory doesn't exist (C:\ALDUS)“: es prüft das Laufwerk mit
+FindFirst „C:\__XX“ und erwartet wie MS-DOS (ISEARCH.ASM) Fehler 18 (kein
+Treffer im vorhandenen Verzeichnis); wir lieferten 2. Jetzt 18, bei
+fehlendem Verzeichnis 3. Damit installiert das Setup (alles, 17 MB, aus
+einem Verzeichnis mit dem Inhalt der sechs Disketten), legt die Gruppe an
+und meldet „successfully installed“ (QEMU). Testreihe 0 ungeklärt.
+Falle beim Testen: QEMU-`sendkey` heißt der Punkt `dot` (nicht
+`period`), AltGr `alt_r`.
+
 ## Selbstladende NE-Module (12.12.2026, 6.6, Grundlage)
 
 NE-Flag 0800h: das Modul lädt seine Segmente selbst (Blinker bei
