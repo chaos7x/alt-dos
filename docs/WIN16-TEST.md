@@ -329,6 +329,11 @@ getrennt, je Fund ein Commit mit dem Testfall, der ihn zeigt.
   `GW_CHILD` = zuerst angelegtes, `GW_HWNDNEXT` = das danach
   (eigenes Feld `zl` neben dem Malrang `z`, `gui/user2.c`); überlappte
   Fenster bekommen `WS_CLIPSIBLINGS`.
+- Klassen: `GetClassInfo` liefert cbClsExtra; Klassenbytes (bis 16)
+  über Get/SetClassWord/-Long ab 0, `GCW_CBWNDEXTRA`/`GCW_CBCLSEXTRA`,
+  `SetClassWord(GCW_STYLE)`; Button/Edit/ListBox mit Stil und
+  Fensterbytes von Windows 3.1 (CS_DBLCLKS: der Knopf nimmt
+  WM_LBUTTONDBLCLK wie einen Klick).
 
 ## Grenzen und Regeln
 

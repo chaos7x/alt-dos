@@ -964,6 +964,7 @@ LONG FAR PASCAL button_proc(HWND h, WORD m, WORD wp, DWORD lp)
         if (BS_TYPE(w) == 4 || BS_TYPE(w) == 9) return DLGC_BUTTON | DLGC_RADIO;
         return DLGC_BUTTON | (BS_TYPE(w) == 1 ? DLGC_DEFPUSH : BS_TYPE(w) == 0 ? DLGC_UNDEFPUSH : 0);
     case WM_LBUTTONDOWN:
+    case WM_LBUTTONDBLCLK:                      /* CS_DBLCLKS: wie Druecken */
         if (BS_TYPE(w) == 7) return 0;
         w->extra[0] = 1;
         SetCapture(h);

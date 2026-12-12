@@ -24,6 +24,7 @@ static HWND active, focus, capture;
 
 /* ---- Klassen ------------------------------------------------------- */
 #define NCLS 96                 /* Excel 5 legt allein ueber 24 an      */
+#define CXN  16                 /* gespeicherte Klassenbytes je Klasse  */
 struct wcls {
     BYTE used, internal;
     char name[48];              /* Word 6: "bosa_sdm_Microsoft Word 6.0" */
@@ -33,6 +34,8 @@ struct wcls {
     LPCSTR menu;                /* Menuename aus WNDCLASS           */
     WORD icon;                  /* hIcon aus WNDCLASS               */
     WORD cursor;                /* hCursor aus WNDCLASS (cursor.c)  */
+    WORD cbcls;                 /* cbClsExtra                       */
+    BYTE cx[CXN];               /* Klassenbytes (Get/SetClassWord >= 0) */
 };
 static struct wcls FAR *cl;     /* NCLS Plaetze in eigenem Segment (DGROUP voll) */
 
@@ -2523,6 +2526,8 @@ WORD API RegisterClass(void FAR *wcp)
     cl[i].icon = *(WORD FAR *)(p + 12);
     cl[i].cursor = *(WORD FAR *)(p + 14);
     cl[i].menu = *(LPCSTR FAR *)(p + 18);
+    cl[i].cbcls = *(WORD FAR *)(p + 6);
+    fmemset(cl[i].cx, 0, CXN);
     fstrncpy(cl[i].name, nm, sizeof(cl[i].name));
     return 0xC000 + i;
 }
@@ -3791,6 +3796,7 @@ BOOL API GetClassInfo(WORD hinst, LPCSTR nm, void FAR *wcp)
     fmemset(p, 0, 26);
     *(WORD FAR *)p = cl[i].style;
     *(WNDPROC FAR *)(p + 2) = cl[i].proc;
+    *(WORD FAR *)(p + 6) = cl[i].cbcls;
     *(WORD FAR *)(p + 8) = cl[i].cbwnd;
     *(WORD FAR *)(p + 10) = cl[i].hinst;
     *(WORD FAR *)(p + 12) = cl[i].icon;
@@ -4310,6 +4316,10 @@ WORD API GetClassWord(HWND h, short i)
     if (i == -14) return cl[w->cls - 1].icon;
     if (i == -16) return cl[w->cls - 1].hinst;
     if (i == -26) return cl[w->cls - 1].style;
+    if (i == -8) return cl[w->cls - 1].cbwnd;   /* GCW_CBWNDEXTRA       */
+    if (i == -18) return cl[w->cls - 1].cbcls;  /* GCW_CBCLSEXTRA       */
+    if (i >= 0 && i + 2 <= CXN && i + 2 <= cl[w->cls - 1].cbcls)
+        return *(WORD FAR *)(cl[w->cls - 1].cx + i);
     return 0;
 }
 WORD API SetClassWord(HWND h, short i, WORD v)
@@ -4320,6 +4330,11 @@ WORD API SetClassWord(HWND h, short i, WORD v)
     if (i == -10) { o = cl[w->cls - 1].bg; cl[w->cls - 1].bg = v; }
     if (i == -12) { o = cl[w->cls - 1].cursor; cl[w->cls - 1].cursor = v; }
     if (i == -14) { o = cl[w->cls - 1].icon; cl[w->cls - 1].icon = v; }
+    if (i == -26) { o = cl[w->cls - 1].style; cl[w->cls - 1].style = v; }
+    if (i >= 0 && i + 2 <= CXN && i + 2 <= cl[w->cls - 1].cbcls) {
+        WORD FAR *q = (WORD FAR *)(cl[w->cls - 1].cx + i);
+        o = *q; *q = v;
+    }
     return o;
 }
 LONG API SetClassLong(HWND h, short i, LONG v)
@@ -4332,6 +4347,11 @@ LONG API SetClassLong(HWND h, short i, LONG v)
         cl[w->cls - 1].proc = (WNDPROC)v;
         return o;
     }
+    if (i >= 0 && i + 4 <= CXN && i + 4 <= cl[w->cls - 1].cbcls) {
+        DWORD FAR *q = (DWORD FAR *)(cl[w->cls - 1].cx + i);
+        o = *q; *q = v;
+        return o;
+    }
     return (LONG)SetClassWord(h, i, LOWORD(v));
 }
 LONG API GetClassLong(HWND h, short i)
@@ -4339,6 +4359,8 @@ LONG API GetClassLong(HWND h, short i)
     struct wnd FAR *w = wptr(h);
     if (!w || !w->cls) return 0;
     if (i == -24) return (LONG)cl[w->cls - 1].proc;
+    if (i >= 0 && i + 4 <= CXN && i + 4 <= cl[w->cls - 1].cbcls)
+        return *(LONG FAR *)(cl[w->cls - 1].cx + i);
     return 0;
 }
 short API GetClassName(HWND h, LPSTR s, short n)
@@ -4706,6 +4728,9 @@ void user_init(void)
        vergleicht sie selbst mit Gross/klein */
     cl[0].used = 1; cl[0].internal = 1; fstrncpy(cl[0].name, "Button", 24);
     cl[0].proc = button_proc; cl[0].bg = 0;
+    /* Stil und Fensterbytes wie Windows 3.1 (GetClassInfo, Programme
+       bauen Standardklassen nach; Win16-Vergleichstest R_USER) */
+    cl[0].style = 0x8B; cl[0].cbwnd = 3;
     cl[1].used = 1; cl[1].internal = 1; fstrncpy(cl[1].name, "Static", 24);
     cl[1].proc = static_proc;
     cl[2].used = 1; cl[2].internal = 1; fstrncpy(cl[2].name, "#MSGBOX", 24);
@@ -4713,11 +4738,11 @@ void user_init(void)
     cl[3].used = 1; cl[3].internal = 1; fstrncpy(cl[3].name, "#MENU", 24);
     cl[3].proc = menu_pop_proc;
     cl[4].used = 1; cl[4].internal = 1; fstrncpy(cl[4].name, "Edit", 24);
-    cl[4].proc = edit_proc;
+    cl[4].proc = edit_proc; cl[4].style = 0x88;
     cl[5].used = 1; cl[5].internal = 1; fstrncpy(cl[5].name, "#32770", 24);
     cl[5].proc = dlg_proc; cl[5].cbwnd = 30;    /* DLGWINDOWEXTRA        */
     cl[6].used = 1; cl[6].internal = 1; fstrncpy(cl[6].name, "ListBox", 24);
-    cl[6].proc = listbox_proc;
+    cl[6].proc = listbox_proc; cl[6].style = 0x88; cl[6].cbwnd = 2;
     cl[7].used = 1; cl[7].internal = 1; fstrncpy(cl[7].name, "MDIClient", 24);
     cl[7].proc = mdi_client_proc;
     cl[8].used = 1; cl[8].internal = 1; fstrncpy(cl[8].name, "ComboBox", 24);
