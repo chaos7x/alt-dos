@@ -2586,6 +2586,15 @@ gemeldet, in QEMU 16 MB mit `atdos-hd600.vhd` nachgestellt):
   bekommt in `post_msg` eine eigene Zeit), 32 statt 8 Plätze, keine
   „verfällt“-Regel mehr; Reihenfolge der Zeichen wie Windows
   (`docs/WIN16-TEST.md` „Tastenvorlauf“). 86Box 386DX/40 4 MB geprüft.
+- Ausnahme 13 beim Klick in eine PowerPoint-Folie (12.12.2026):
+  PowerPoint unterklasst den MDI-Client. Der Klick auf ein MDI-Kind
+  schickte aus der Hauptschleife WM_MDIACTIVATE an den Client, und
+  `send_msg` rief eingebaute Fenster immer direkt – so lief
+  PowerPoints Code auf dem Stapel der Hauptschleife. Jetzt aktiviert
+  der Klick das Kind wie Windows 3.1 direkt (`mdi_click_act`, keine
+  Nachricht an den Client), und `send_msg` ruft eingebaute Fenster nur
+  noch direkt, solange ihre Prozedur GUI-Code ist; sonst geht es über
+  den Task des Programms. R_MSG „MDI.*“, in QEMU mit PowerPoint geprüft.
 
 ## Drucken (08.12.2026, Plan des Nutzers: „erst Office fertig, danach das Drucken“)
 

@@ -131,6 +131,15 @@ static void mdi_act(struct mdi *m, HWND h)
     SetFocus(h);
 }
 
+/* Klick auf ein Kind (user.c): wie Windows ohne WM_MDIACTIVATE an den
+   Client - der kann unterklasst sein */
+void mdi_click_act(HWND kid)
+{
+    struct mdi *m = mdp_kid(kid);
+    if (m && wptr(kid))
+        mdi_act(m, kid);
+}
+
 /* Fenster-Menue-Eintrag Nr. n -> Kind */
 static HWND mdi_nth(struct mdi *m, WORD n)
 {

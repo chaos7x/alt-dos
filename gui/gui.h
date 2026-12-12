@@ -334,6 +334,7 @@ void dc_own_drop(HWND h);
 /* ---- MDI (mdi.c) ---- */
 LONG WPROC mdi_client_proc(HWND h, WORD m, WORD wp, DWORD lp);
 int  mdi_is_kid(HWND h);
+void mdi_click_act(HWND kid);
 int  mdi_kid_active(HWND h);
 
 /* ---- USER (user.c) ---- */

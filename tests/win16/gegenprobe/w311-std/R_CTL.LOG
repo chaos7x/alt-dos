@@ -153,6 +153,10 @@ USER.Ctl.List.Multi.SetSel.keine 0
 USER.Ctl.List.Multi.GetSelCount.keine 0
 USER.Ctl.List.Single.GetSelCount -1
 USER.Ctl.List.Single.SetSel -1
+USER.Ctl.List.GetItemRect.leer.0 1
+USER.Ctl.List.GetItemRect.leer.0.left 0
+USER.Ctl.List.GetItemRect.leer.0.top 0
+USER.Ctl.List.GetItemRect.leer.1 -1
 USER.Ctl.Combo.List.Add.b 0
 USER.Ctl.Combo.List.Add.a 0
 USER.Ctl.Combo.List.Add.g 2

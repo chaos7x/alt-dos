@@ -719,6 +719,20 @@ AHA-154xC, PowerPoint 4.0 aus dem Office 4.3c des Nutzers) kam
 „ppt hallo welt“ mit 0,3 s und „schnell getippt ppp lll“ mit 0,06 s
 Abstand ganz an.
 
+### Klick auf ein MDI-Kind (R_MSG „MDI.*“, PowerPoint), leere Liste (R_CTL)
+
+Ein Klick in eine PowerPoint-Folie brachte die Ausnahme 13 in GUI.EXE
+(12.12.2026, QEMU): PowerPoint unterklasst den MDI-Client, und wir
+schickten ihm beim Klick aus der Hauptschleife WM_MDIACTIVATE. R_MSG
+legt jetzt einen Rahmen mit zwei MDI-Kindern an, unterklasst den Client
+und klickt per `mouse_event` in das hintere Kind. Windows 3.1: das Kind
+wird aktiv, der Client bekommt **kein** WM_MDIACTIVATE. Bei uns vorher
+„ja“ (und die Nachricht kam nicht im Task des Programms an); jetzt
+gleich. R_MSG 100 gleich.
+Auf Bitte des Kollegen (WordPerfect) misst R_CTL `LB_GETITEMRECT` bei
+leerer Liste: Windows 3.1 liefert für Index 0 ein Rechteck (1, links/
+oben 0), für Index 1 LB_ERR – wie bei uns. R_CTL 353 gleich.
+
 ## Grenzen und Regeln
 
 - Prüfstufen: die Tests sind Programmlogik, QEMU genügt für AT-DOS;

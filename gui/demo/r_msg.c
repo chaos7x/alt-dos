@@ -174,6 +174,105 @@ static WNDPROC sub(HWND h, FARPROC p)
     return (WNDPROC)SetWindowLong(h, GWL_WNDPROC, (LONG)p);
 }
 
+/* Klick in ein inaktives MDI-Kind, wenn das Programm den MDI-Client
+   unterklasst hat (PowerPoint 4.0: dessen Prozedur lief bei uns in der
+   Hauptschleife der Oberflaeche, Ausnahme 13). Die Unterklasse merkt sich
+   WM_MDIACTIVATE und ob sie in der eigenen Task laeuft. */
+#pragma aux regcall "^" __parm [__ax] [__bx] [__cx] [__dx] __value [__ax] __modify []
+void __far mouse_event(UINT ax, UINT bx, UINT cx, UINT dx);
+#pragma aux (regcall) mouse_event
+static HWND mdi_cl, mdi_k[2];
+static WNDPROC old_m;
+static int mdi_n, mdi_kid, mdi_task;
+static HTASK my_task;
+LRESULT CALLBACK __export FrameProc(HWND h, UINT m, WPARAM w, LPARAM l)
+{
+    return DefFrameProc(h, mdi_cl, m, w, l);
+}
+LRESULT CALLBACK __export KidProc(HWND h, UINT m, WPARAM w, LPARAM l)
+{
+    return DefMDIChildProc(h, m, w, l);
+}
+LRESULT CALLBACK __export SubM(HWND h, UINT m, WPARAM w, LPARAM l)
+{
+    if (m == WM_MDIACTIVATE) {
+        char b[8];                      /* lokal: Stapel = eigenes DS? */
+        mdi_n++;
+        wsprintf(b, "%d", (int)w);
+        if ((HWND)w == mdi_k[0])
+            mdi_kid = 1;
+        if (GetCurrentTask() == my_task && b[0])
+            mdi_task++;
+    }
+    return CallWindowProc((FARPROC)old_m, h, m, w, l);
+}
+static void click_at(HWND h, int x, int y)
+{
+    POINT p;
+    p.x = x; p.y = y;
+    ClientToScreen(h, &p);
+    SetCursorPos(p.x, p.y);
+    mouse_event(0x0002, 0, 0, 0);
+    mouse_event(0x0004, 0, 0, 0);
+}
+static void t_mdi(HINSTANCE hi)
+{
+    static WNDCLASS wc;
+    CLIENTCREATESTRUCT cc;
+    MDICREATESTRUCT mc;
+    HWND f;
+    MSG m;
+    DWORD t0;
+    int i;
+    my_task = GetCurrentTask();
+    wc.lpfnWndProc = FrameProc; wc.hInstance = hi;
+    wc.hCursor = LoadCursor(0, IDC_ARROW);
+    wc.hbrBackground = (HBRUSH)(COLOR_APPWORKSPACE + 1);
+    wc.lpszClassName = "R_MdiF";
+    RegisterClass(&wc);
+    wc.lpfnWndProc = KidProc;
+    wc.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1);
+    wc.lpszClassName = "R_MdiK";
+    RegisterClass(&wc);
+    f = CreateWindow("R_MdiF", "MDI", WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN | WS_VISIBLE,
+                     20, 20, 420, 300, 0, 0, hi, NULL);
+    cc.hWindowMenu = 0;
+    cc.idFirstChild = 500;
+    mdi_cl = CreateWindow("MDICLIENT", NULL, WS_CHILD | WS_CLIPCHILDREN | WS_VISIBLE,
+                          0, 0, 400, 250, f, (HMENU)1, hi, (LPSTR)&cc);
+    old_m = (WNDPROC)SetWindowLong(mdi_cl, GWL_WNDPROC,
+                                   (LONG)MakeProcInstance((FARPROC)SubM, hi));
+    for (i = 0; i < 2; i++) {
+        mc.szClass = "R_MdiK";
+        mc.szTitle = i ? "K2" : "K1";
+        mc.hOwner = hi;
+        mc.x = i ? 180 : 0; mc.y = 0; mc.cx = 170; mc.cy = 120;
+        mc.style = 0; mc.lParam = 0;
+        mdi_k[i] = (HWND)SendMessage(mdi_cl, WM_MDICREATE, 0, (LPARAM)(LPSTR)&mc);
+    }
+    SetActiveWindow(f);
+    pump();
+    lg_yes("MDI.vorher.K2aktiv",
+           (HWND)LOWORD(SendMessage(mdi_cl, WM_MDIGETACTIVE, 0, 0)) == mdi_k[1]);
+    mdi_n = 0; mdi_kid = 0; mdi_task = 0;
+    click_at(mdi_k[0], 60, 50);
+    t0 = GetTickCount();
+    while (GetTickCount() - t0 < 1500UL) {
+        while (PeekMessage(&m, 0, 0, 0, PM_REMOVE)) {
+            TranslateMessage(&m);
+            DispatchMessage(&m);
+        }
+        Yield();
+    }
+    lg_yes("MDI.Klick.K1aktiv",
+           (HWND)LOWORD(SendMessage(mdi_cl, WM_MDIGETACTIVE, 0, 0)) == mdi_k[0]);
+    lg_yes("MDI.Klick.Client.MDIACTIVATE", mdi_n > 0);
+    lg_yes("MDI.Klick.Client.eigeneTask", mdi_n == 0 || mdi_task == mdi_n);
+    SetWindowLong(mdi_cl, GWL_WNDPROC, (LONG)old_m);
+    DestroyWindow(f);
+    pump();
+}
+
 int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
 {
     WNDCLASS wc;
@@ -353,6 +452,7 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     hw[2] = 0;
     stop("CreateWindow.EDIT.leer");
     start(); DestroyWindow(P); stop("DestroyWindow.P");
+    t_mdi(hi);
     lg_close();
     return 0;
 }

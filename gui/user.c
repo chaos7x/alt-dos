@@ -1325,7 +1325,10 @@ long send_msg(HWND h, WORD m, WORD wp, DWORD lp)
     hook_cwp((HWND FAR *)&h, (WORD FAR *)&m, (WORD FAR *)&wp, (DWORD FAR *)&lp);
     if ((w = wptr(h)) == 0)
         return 0;
-    if (w->internal || task_win(w) == t)
+    /* eingebaute Fenster direkt - ausser ein Programm hat die Prozedur
+       ersetzt (PowerPoint unterklasst den MDI-Client): die laeuft nur im
+       Task des Programms */
+    if ((w->internal && gui_code(SELOF((void FAR *)w->proc))) || task_win(w) == t)
         return call_proc(w, w->proc, h, m, wp, lp);
     o = task_win(w);
     if (t < 0 || o < 0 || !wt[o].used) {
@@ -2167,7 +2170,11 @@ static void mouse_event(short x, short y, BYTE btn)
             struct wnd FAR *q = w;
             while (q && (q->style & WS_CHILD)) {
                 if (mdi_is_kid(HW(q - ww))) {
-                    send_msg(q->parent, 0x0222, HW(q - ww), 0);   /* WM_MDIACTIVATE */
+                    /* wie Windows 3.1 direkt, ohne WM_MDIACTIVATE an den
+                       Client (PowerPoint unterklasst ihn; dessen Prozedur
+                       lief hier in der Hauptschleife - Ausnahme 13 beim
+                       Klick in die Folie) */
+                    mdi_click_act(HW(q - ww));
                     break;
                 }
                 q = wptr(q->parent);

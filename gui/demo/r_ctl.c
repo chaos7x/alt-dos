@@ -296,6 +296,12 @@ static void t_list(void)
     sm(l, LB_RESETCONTENT, 0, 0);
     lg_num("Reset.Count", sm(l, LB_GETCOUNT, 0, 0));
     lg_num("Reset.CurSel", sm(l, LB_GETCURSEL, 0, 0));
+    /* leere Liste: Index 0 liefert trotzdem ein Rechteck (Wine) */
+    r.left = r.top = -7;
+    lg_num("GetItemRect.leer.0", sm(l, LB_GETITEMRECT, 0, (LPARAM)(RECT FAR *)&r));
+    lg_num("GetItemRect.leer.0.left", r.left);
+    lg_num("GetItemRect.leer.0.top", r.top);
+    lg_num("GetItemRect.leer.1", sm(l, LB_GETITEMRECT, 1, (LPARAM)(RECT FAR *)&r));
 
     /* sortiert */
     s = mk("LISTBOX", "", WS_BORDER | LBS_SORT | LBS_NOTIFY, 110, 5, 100, 80, 302);
