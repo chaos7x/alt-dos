@@ -160,24 +160,31 @@ DWORD pal_def(BYTE i)
     i -= 16;
     return (DWORD)lv6(i / 36) | ((DWORD)lv6((i / 6) % 6) << 8) | ((DWORD)lv6(i % 6) << 16);
 }
+/* Quadrate 0..255 (6.6): cdist ohne die drei 32-Bit-Multiplikationen
+   (bei -2 je ein Aufruf von __I4M) */
+static WORD __far sqt[256];
+static BYTE __far sqt_ok;
 static long cdist(DWORD a, DWORD b)
 {
     int dr = (int)(a & 0xFF) - (int)(b & 0xFF);
     int dg = (int)((a >> 8) & 0xFF) - (int)((b >> 8) & 0xFF);
     int db = (int)((a >> 16) & 0xFF) - (int)((b >> 16) & 0xFF);
-    return (long)dr * dr + (long)dg * dg + (long)db * db;
+    if (dr < 0) dr = -dr;
+    if (dg < 0) dg = -dg;
+    if (db < 0) db = -db;
+    return (long)sqt[dr] + sqt[dg] + sqt[db];
 }
 
 static BYTE rgb2c_calc(DWORD rgb);
-/* zuletzt umgerechnete Farben (32 Plaetze): jeder Aufruf kostete 16 bzw.
-   18 Abstaende mit 32-Bit-Multiplikation - fuer jede Linie, jeden Text */
-static DWORD rc_key[32];
-static BYTE rc_val[32], rc_ok[32];
+/* zuletzt umgerechnete Farben (256 Plaetze, fern; vorher 32 in
+   DGROUP - spart dort 192 Byte) */
+static DWORD __far rc_key[256];
+static BYTE __far rc_val[256], __far rc_ok[256];
 BYTE rgb2c(DWORD rgb)
 {
     WORD h;
     rgb &= 0xFFFFFFUL;
-    h = (WORD)(rgb ^ (rgb >> 5) ^ (rgb >> 11) ^ (rgb >> 19)) & 31;
+    h = (WORD)(rgb ^ (rgb >> 7) ^ (rgb >> 13) ^ (rgb >> 19)) & 255;
     if (rc_ok[h] != (BYTE)(b8 + 1) || rc_key[h] != rgb) {
         rc_key[h] = rgb;
         rc_val[h] = rgb2c_calc(rgb);
@@ -202,7 +209,7 @@ static BYTE dacb[256 * 3];
 void gdi_dac(WORD f, WORD n)
 {
     WORD i;
-    for (i = 0; i < 32; i++)
+    for (i = 0; i < 256; i++)
         rc_ok[i] = 0;
     dh_gen++;                           /* Abbildung der DIB-Farben neu  */
     for (i = 0; i < n; i++) {
@@ -252,6 +259,11 @@ static BYTE rgb2c_calc(DWORD rgb)
     long bd = 0x7FFFFFFFL;
     if (b8 && pal_live)                 /* realisierte Palette (pal.c)  */
         return pal_near(rgb);
+    if (!sqt_ok) {
+        for (i = 0; i < 256; i++)
+            sqt[i] = (WORD)i * (WORD)i;
+        sqt_ok = 1;
+    }
     for (i = 0; i < 16; i++)            /* Grundfarbe genau: ohne die      */
         if (vga_rgb[i] == rgb)          /* 32-Bit-Multiplikationen         */
             return (BYTE)i;
@@ -4561,7 +4573,7 @@ int gdi_mode(WORD want, WORD ww, WORD hh)
             return -1;
     }
     bmgen++;                            /* Symbolspeicher: anderes Format */
-    for (p = 0; p < 32; p++)
+    for (p = 0; p < 256; p++)
         rc_ok[p] = 0;
     cbank = 0xFFFF;
     b8_all = 0;
@@ -4815,26 +4827,51 @@ static void bm_setbits(struct bmp *b, BYTE bpp, const BYTE FAR *bits)
         fmemcpy(MKFP(b->sel, 0), bits, b->pitch * b->h);
         return;
     }
-    if (bpp == 4 || bpp == 8) {
+    if ((bpp == 4 || bpp == 8) && b->np <= 4) { /* Ebenen: 8 Punkte je Byte */
         WORD lp = bpp == 8 ? (b->w + 1) & ~1 : ((b->w * 4 + 15) >> 4) << 1;
-        for (y = 0; y < b->h; y++)
-            for (x = 0; x < b->w; x++) {
-                BYTE v = bits[y * lp + (bpp == 8 ? x : x >> 1)];
-                BYTE c = bpp == 8 ? (b8 ? v : i16[v]) : (x & 1) ? (v & 15) : (v >> 4);
-                if (b->np >= 16) {
-                    DPUT(b->np, bmrow(b, y), x, pal565[c]);
-                    continue;
+        BYTE FAR *q[4];                 /* (PowerPoint auf dem 386: 7 % der
+                                           Zeit, vorher je Punkt und Ebene
+                                           bpl() und eine Multiplikation) */
+        BYTE a[4], m, k;
+        for (y = 0; y < b->h; y++) {
+            const BYTE FAR *s = bits + y * lp;
+            for (p = 0; p < b->np; p++)
+                q[p] = bpl(b, p) + y * b->pitch;
+            for (x = 0; x < b->w; x += 8) {
+                a[0] = a[1] = a[2] = a[3] = 0;
+                m = 0;
+                for (k = 0; k < 8 && x + k < b->w; k++) {
+                    BYTE v = s[bpp == 8 ? x + k : (x + k) >> 1];
+                    BYTE c = bpp == 8 ? (b8 ? v : i16[v]) : (k & 1) ? (v & 15) : (v >> 4);
+                    BYTE bit = (BYTE)(0x80 >> k);
+                    m |= bit;
+                    if (b->np == 1) {
+                        if (monob[c]) a[0] |= bit;
+                    } else
+                        for (p = 0; p < b->np; p++)
+                            if ((c >> p) & 1) a[p] |= bit;
                 }
-                if (b->np == 8) {
-                    bmrow(b, y)[x] = c;
-                    continue;
-                }
-                for (p = 0; p < b->np; p++) {
-                    BYTE FAR *q = (bpl(b, p) + y * b->pitch + (x >> 3));
-                    BYTE on = b->np == 1 ? monob[c] : (c >> p) & 1;
-                    if (on) *q |= 0x80 >> (x & 7); else *q &= ~(0x80 >> (x & 7));
-                }
+                for (p = 0; p < b->np; p++)
+                    q[p][x >> 3] = (BYTE)((q[p][x >> 3] & ~m) | a[p]);
             }
+        }
+        return;
+    }
+    if (bpp == 4 || bpp == 8) {         /* 8/16/32 Bit je Punkt: Zeile
+                                           einmal suchen, nicht je Punkt */
+        WORD lp = bpp == 8 ? (b->w + 1) & ~1 : ((b->w * 4 + 15) >> 4) << 1;
+        for (y = 0; y < b->h; y++) {
+            const BYTE FAR *s = bits + y * lp;
+            BYTE FAR *r = bmrow(b, y);
+            for (x = 0; x < b->w; x++) {
+                BYTE v = s[bpp == 8 ? x : x >> 1];
+                BYTE c = bpp == 8 ? (b8 ? v : i16[v]) : (x & 1) ? (v & 15) : (v >> 4);
+                if (b->np >= 16)
+                    DPUT(b->np, r, x, pal565[c]);
+                else
+                    r[x] = c;
+            }
+        }
     }
 }
 HBITMAP API CreateBitmap(short w, short h, BYTE planes, BYTE bpp, const void FAR *bits)
@@ -5147,10 +5184,35 @@ static void fast_row(BYTE r3, short useS, short yy, short x0, short x1, short sx
                 else if (!kb && kt) sxr = 0xFF;     /* invertiert          */
                 else if (!kb) sor = 0, S = 0;       /* immer 0             */
             }
-            for (i = 0; i < nb; i++) {
-                BYTE m = i == 0 ? mf : i == nb - 1 ? ml : 0xFF;
-                BYTE Sb = !useS ? 0 : S ? (BYTE)((S[i] ^ sxr) | sor) : sor,
-                     Db = m != 0xFF || useD ? d[i] : 0, r;
+            /* Mittelbytes (volle Maske) in engen Schleifen je Rasteroperation
+               (6.6, PROFILE: diese Schleife war in PowerPoint auf dem 386
+               der groesste Posten der GDI), Randbytes mit Maske einzeln */
+            i = 0;
+            if (nb > 2 && (!useS || !S || (!sxr && !sor))) {
+                BYTE FAR *dm = d + 1;
+                const BYTE FAR *sm = S ? S + 1 : 0;
+                WORD n = (WORD)(nb - 2), k;
+                BYTE c = !useS ? 0 : sor;        /* Quelle ohne Zeile: fest */
+                i = -1;                          /* erledigt                */
+                if (r3 == 0xCC) {
+                    if (sm) fmemcpy(dm, sm, n);
+                    else fmemset(dm, c, n);
+                } else if (r3 == 0x88 && sm) {
+                    for (k = 0; k < n; k++) dm[k] &= sm[k];
+                } else if (r3 == 0x66 && sm) {
+                    for (k = 0; k < n; k++) dm[k] ^= sm[k];
+                } else if (r3 == 0xEE && sm) {
+                    for (k = 0; k < n; k++) dm[k] |= sm[k];
+                } else
+                    i = 0;
+            }
+            for (q = 0; q < nb; q++) {
+                BYTE m, Sb, Db, r;
+                if (i < 0 && q == 1)
+                    q = nb - 1;                  /* Mitte schon geschrieben */
+                m = q == 0 ? mf : q == nb - 1 ? ml : 0xFF;
+                Sb = !useS ? 0 : S ? (BYTE)((S[q] ^ sxr) | sor) : sor;
+                Db = m != 0xFF || useD ? d[q] : 0;
                 switch (r3) {
                 case 0xCC: r = Sb; break;
                 case 0x88: r = (BYTE)(Sb & Db); break;
@@ -5158,7 +5220,7 @@ static void fast_row(BYTE r3, short useS, short yy, short x0, short x1, short sx
                 case 0xEE: r = (BYTE)(Sb | Db); break;
                 default:   r = (BYTE)ropb(r3, Pb, Sb, Db); break;
                 }
-                d[i] = (BYTE)((Db & ~m) | (r & m));
+                d[q] = (BYTE)((Db & ~m) | (r & m));
             }
         }
     }

@@ -108,7 +108,10 @@ Regeln auf `main` (6.0); für `5.x` gelten weiter die 5.0-Regeln (nur
   (`sig_frame` in k2misc.c, Ablage `TSIGSAVEX` bei TD_CS); der gebundene
   Stub erhält sie ebenso und verlangt einen 386. GUI.EXE (`GCFLAGS`/
   `GXFLAGS`) bleibt vorerst `-2`: sie ruft Win16-Code, der die oberen
-  Hälften nicht erhalten muss. 32-Bit-Code in den Rechenkernen unter
+  Hälften nicht erhalten muss; `GCFLAGS` und gcrt.asm bekommen seit
+  12.12.2026 `-DCPU386` nur für Rechenweichen (`__U4M`/`__U4D`,
+  `umd386` für ttint.c `muldiv`), die obere Hälften außer EAX/EDX
+  erhalten – `5.x` baut ohne. 32-Bit-Code in den Rechenkernen unter
   `#ifdef CPU386` (C-Fassung im `#else` für `5.x`): `apps/crypt386.asm`
   (SHA-256, fe_mul, Montgomery, AES, GHASH), `apps/sha5386.asm`
   (SHA-512, eigenes BSS), `apps/arc386.asm` (CRC-32, LZMA-Bit), 09./

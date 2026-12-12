@@ -512,7 +512,9 @@ echo "GUI (Win16)"
 # (ohne Laufzeitbibliothek, Importe aus gui/ordinals.txt) - docs/GUI-WIN16.md
 python3 tools/mkexp.py gui $B >/dev/null
 python3 tools/rc2dlg.py gui/res/commdlg.rc $B/cdlgtpl.h
-GCFLAGS="-q -mm -zu -2 -s -zl -zls -zp1 -d0 -ox -wx -we -i=$B"
+# -DCPU386 (6.6): nur Rechenkerne mit 386-Weiche (gcrt.asm, ttint.c) -
+# der Code bleibt -2, 5.x baut ohne
+GCFLAGS="-q -mm -zu -2 -s -zl -zls -zp1 -d0 -ox -wx -we -DCPU386 -i=$B"
 for f in main krnl w16ldr gdi user cursor menu edit dlg combo commdlg misc ole reg ini icon mdi user2 mmsystem mmio mmmidi mci cpl ttf t1 ttint ddeprog gsrv exports; do
     wcc $GCFLAGS -fo=$B/gui_$f.o gui/$f.c
 done
@@ -528,7 +530,7 @@ done
 wcc $GCFLAGS -DRC_SEGDS -DRC_TRACE -DRC_NO_OEM -DRC_NO_STR -DREGCLI_NO_WIN32 -fo=$B/gui_regcli.o apps/regcli.c  # Kunde von REGSRV
 # get_bp2() (DS des Aufrufers) nur in Exporten ohne gesicherte Register vor BP
 for f in $B/gui_*.o; do wdis $f; done | python3 tools/bp2check.py
-nasm -f obj -o $B/gui_gcrt.o gui/gcrt.asm
+nasm -f obj -DCPU386 -o $B/gui_gcrt.o gui/gcrt.asm
 wlink option quiet format os2 name $B/gui.exe option stack=8192 \
       option nodefaultlibs option map=$B/gui.map \
       file $B/gui_gcrt.o,$B/gui_main.o,$B/gui_krnl.o,$B/gui_w16ldr.o \

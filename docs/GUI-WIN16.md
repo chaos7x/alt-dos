@@ -3666,6 +3666,46 @@ Geprüft: QEMU (486, 4 MB; Folie 1 pixelgleich mit vorher), 86Box `n386q`
 mit 4 MB (Tabelle oben), Win16-Testreihe (nach dem Zusammenführen mit 4ccc139) 217 gleich, 5 gewollt/frei,
 0 ungeklärt.
 
+Nachtrag Rechenzeit (12.12.2026): gemessen mit Stichproben (`SET
+PROFILE=ON`, `docs/KERNEL.md`, `tools/profsym.py`), 86Box `n386q` 4 MB,
+Fenster der neuen Folie. Wichtig für die Auswertung: bei GUI.EXE ist der
+LDT-Index die Map-Segmentnummer + 1 – die erste Auswertung lag ein
+Segment daneben und hielt `__U4M` für die Farbsuche in GDI. Danach:
+
+| Stelle | vorher | nachher |
+|---|---|---|
+| `__U4M`/`__I4M` (32-Bit-Multiplikation der 286-Laufzeit, gcrt.asm) | 134 | 15 |
+| ttint `muldiv` (64-Bit-Zwischenwert in C, Teilen in 32 Runden) | 73 | 0 |
+| Kernel `lock_waiter` (IDIV je Platz) | ~8 % | – |
+| Leerlauf (Warten auf die Platte, Auslagerung) | ~500 | ~700 |
+
+(Stichproben à 10 ms in rund 19 s.) Umgesetzt: gcrt.asm unter `CPU386`
+mit 386-Befehlen (`IMUL r32`, `DIV r32`), dazu `umd386` (MUL/DIV mit
+64-Bit-Zwischenwert, gleiche Rundung und Überlauf wie die C-Fassung)
+für ttint.c `muldiv`; obere Hälften von EBX/ECX/ESI/EDI bleiben
+erhalten, weil Win16-Code die Exporte ruft. GCFLAGS und gcrt.asm mit
+`-DCPU386`, der Code bleibt `-2` (5.x baut ohne die Weiche).
+`fast_row` (BitBlt in Ebenen): Mittelbytes ohne Maske für SRCCOPY,
+SRCAND, SRCINVERT, SRCPAINT als `fmemcpy`/enge Schleife, Ränder einzeln.
+`bm_setbits`: 4/8-Bit-Quellen auf Ebenen-Bitmaps 8 Punkte je Byte statt
+je Punkt. Farbspeicher `rgb2c` mit 256 fernen Plätzen (DGROUP B210h ->
+B150h), `cdist` über eine Quadrattabelle – beides kein messbarer Gewinn
+(nur 286 Fehltreffer je Folie), aber kleiner in DGROUP.
+
+Ergebnis 86Box `n386q` 4 MB, neue Folie: ~17,7 s (Mittel aus drei Läufen
+17,7–18,2 s; vorher 20,6–23 s, Raster der Aufnahme 1,5 s). Windows 3.1
+auf derselben Maschine ~3,5 s. Der Rest verteilt sich: ~7 s Warten auf
+die Platte (PowerPoint und GUI.EXE passen mit 4 MB nicht ganz in den
+Speicher), der Rechenanteil auf viele Stellen ohne großen Einzelposten
+(TrueType-Interpreter `run_` ~0,5 s, `far_copy` im Kernel ~0,8 s,
+`fast_row` ~0,7 s, Exportsuche, Regionen).
+
+Geprüft: QEMU (486, 4 MB, Cirrus 256 Farben: Folie pixelgleich mit dem
+Stand ohne diese Änderungen; `-vga std` 16 Farben: Arbeitsoberfläche
+pixelgleich), Win16-Testreihe 0 ungeklärt außer den 80 schon offenen in
+R_GDI (dort Zeile für Zeile gleich mit dem Stand vorher, auch alle
+Bild-CRCs), 86Box `n386q` 4 MB (Zeiten oben, CHKDSK/`fsck.fat` sauber).
+
 ## Aldus PageMaker 5.0a: Setup (12.12.2026, 6.6)
 
 ALDSETUP meldete gleich nach dem Start „Cannot display error message …

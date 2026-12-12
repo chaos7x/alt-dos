@@ -601,6 +601,94 @@ _FpMath:
 ; im Modell medium fern): DX:AX * CX:BX -> DX:AX; DX:AX / CX:BX ->
 ; DX:AX Quotient, CX:BX Rest. Eigene Fassung statt der Watcom-Bibliothek.
 global __U4M, __I4M, __U4D, __I4D
+%ifdef CPU386
+; Auf main (6.6, CPU386) mit 386-Befehlen: die 286-Fassung brauchte drei
+; MUL bzw. 32 Runden Schieben; im TrueType-Interpreter war das ein
+; Grossteil der Rechenzeit (PROFILE, PowerPoint auf dem 386DX/40). Obere
+; Haelften von EBX/ECX/ESI/EDI bleiben erhalten (Win16-Code ruft die
+; Exporte), EAX/EDX gelten als verbraucht.
+cpu 386
+__U4M:
+__I4M:
+        push    ebx
+        push    ecx
+        shl     ecx, 16
+        mov     cx, bx                  ; ecx = b
+        shl     edx, 16
+        mov     dx, ax
+        mov     eax, edx                ; eax = a
+        imul    eax, ecx                ; untere 32 Bit, mit/ohne Vorzeichen
+        mov     edx, eax
+        shr     edx, 16
+        pop     ecx
+        pop     ebx
+        retf
+
+udiv32:                                 ; DX:AX / CX:BX (nah)
+        push    esi
+        push    edi
+        mov     di, cx
+        shl     edi, 16
+        mov     di, bx                  ; edi = Teiler
+        test    edi, edi
+        jz      .z
+        mov     si, dx
+        shl     esi, 16
+        mov     si, ax
+        mov     eax, esi
+        xor     edx, edx
+        div     edi                     ; eax Quotient, edx Rest
+        mov     bx, dx
+        shr     edx, 16
+        mov     cx, dx                  ; CX:BX Rest
+        mov     edx, eax
+        shr     edx, 16                 ; DX:AX Quotient
+        pop     edi
+        pop     esi
+        ret
+.z:     mov     bx, ax                  ; wie die 286-Fassung: Quotient
+        mov     cx, dx                  ; FFFFFFFFh, Rest = Dividend
+        mov     ax, 0FFFFh
+        mov     dx, ax
+        pop     edi
+        pop     esi
+        ret
+
+; a * b / c vorzeichenlos mit 64-Bit-Zwischenwert, gerundet (ttint.c
+; muldiv): DX:AX = a, CX:BX = b, DI:SI = c (nicht 0) -> DX:AX; Ueberlauf
+; ergibt 7FFFFFFFh wie die C-Fassung
+global umd386_
+umd386_:
+        push    ebx
+        push    ecx
+        push    esi
+        push    edi
+        shl     edx, 16
+        mov     dx, ax
+        mov     eax, edx                ; eax = a
+        shl     ecx, 16
+        mov     cx, bx                  ; ecx = b
+        mul     ecx                     ; edx:eax = a * b
+        shl     edi, 16
+        mov     di, si                  ; edi = c
+        mov     ecx, edi
+        shr     ecx, 1
+        add     eax, ecx                ; + c / 2
+        adc     edx, 0
+        cmp     edx, edi
+        jae     .ov
+        div     edi
+        jmp     short .r
+.ov:    mov     eax, 7FFFFFFFh
+.r:     mov     edx, eax
+        shr     edx, 16
+        pop     edi
+        pop     esi
+        pop     ecx
+        pop     ebx
+        retf
+cpu 286
+%else
 __U4M:
 __I4M:
         push    si
@@ -646,6 +734,8 @@ udiv32:                                 ; DX:AX / CX:BX (nah)
         pop     di
         pop     si
         ret
+
+%endif
 
 __U4D:
         call    udiv32
