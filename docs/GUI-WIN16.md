@@ -3533,7 +3533,11 @@ DLL, die dort steht, wird nicht noch einmal geladen, Importe aus ihr
 nahmen. Verweise aus einem Kreis zählen wie unter Windows mit
 (`ld_ref`): das Setup gibt LCOMSTF wieder frei und holt danach MSCUISTF
 über `GetModuleHandle`. Dazu `GetAspectRatioFilter` (GDI.353, 0 = kein
-Filter) für MSDETSTF. In QEMU geprüft: Willkommensdialog bis „Begin
+Filter) für MSDETSTF. Vorher brach das Setup mit „Insufficient disk
+space“ ab: es fragt mit INT 21h 440Dh/0860h (Geräteparameter) den BPB
+von C: ab; `dos_int1` kannte nur 4400h. Jetzt `ioctl_blk` in
+`gui/krnl.c`: 4408h (wechselbar) und 440Dh/0860h mit BPB wie MS-DOS 6.22
+für Platten und Disketten, CDs mit Fehler wie unter MSCDEX. In QEMU geprüft: Willkommensdialog bis „Begin
 Copying Files“, Testreihe unverändert (0 ungeklärt).
 
 ## Verlauf aus CLAUDE.md

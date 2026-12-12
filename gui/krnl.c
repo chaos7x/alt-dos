@@ -1561,6 +1561,50 @@ static BYTE dfree(WORD drv)
     return sh;
 }
 
+/* INT 21h 4408h (wechselbar?) und 440Dh/0860h (Geraeteparameter mit BPB)
+   wie MS-DOS 6.22 fuer Platten und Disketten; CDs lehnt MSCDEX dort ab
+   (Fehler 1). Das Setup von Lotus 1-2-3 5.0 rechnet mit dem BPB von C:
+   den Platz aus und meldet sonst "Insufficient disk space". */
+static void ioctl_blk(struct iregs FAR *r)
+{
+    WORD drv = (r->bx & 0xFF) ? (r->bx & 0xFF) - 1 : DosQCurDisk();
+    BYTE FAR *p, sh;
+    DWORD n;
+    if (FAPI_FAILED(DosQFSInfo(drv, &fi)) || fi.bsize != 512) {
+        err(r, (r->ax & 0xFF) == 0x08 ? 1 : 15);
+        return;
+    }
+    if ((r->ax & 0xFF) == 0x08) {               /* 0 = wechselbar        */
+        r->ax = drv < 2 ? 0 : 1;
+        ok(r);
+        return;
+    }
+    if (FAPI_FAILED(DosFreeSpace(drv, &fr)))
+        fr = 0;
+    sh = dfree(drv);
+    n = fi.sectors;
+    p = MKFP(r->ds, r->dx);
+    fmemset(p + 1, 0, 32);
+    p[1] = drv < 2 ? 7 : 5;                     /* 1,44 MB bzw. Platte  */
+    p[2] = drv < 2 ? 2 : 1;                     /* Wechselleitung/fest  */
+    *(WORD FAR *)(p + 4) = drv < 2 ? 80 : (WORD)(n / (63UL * 16) + 1);
+    p[7 + 1] = 2;                               /* BPB: 512 Byte/Sektor */
+    p[7 + 2] = (BYTE)(1 << sh);
+    p[7 + 3] = 1;                               /* reservierte Sektoren */
+    p[7 + 5] = 2;                               /* FATs                 */
+    *(WORD FAR *)(p + 7 + 6) = drv < 2 ? 224 : 512;
+    if (n < 0x10000UL)
+        *(WORD FAR *)(p + 7 + 8) = (WORD)n;
+    else
+        *(DWORD FAR *)(p + 7 + 21) = n;
+    p[7 + 10] = drv < 2 ? 0xF0 : 0xF8;
+    *(WORD FAR *)(p + 7 + 11) = (WORD)((n >> sh) / 256 + 1);
+    *(WORD FAR *)(p + 7 + 13) = drv < 2 ? 18 : 63;
+    *(WORD FAR *)(p + 7 + 15) = drv < 2 ? 2 : 16;
+    *(DWORD FAR *)(p + 7 + 17) = drv < 2 ? 0 : fi.hidden;
+    ok(r);
+}
+
 static void dos_int1(void FAR *rv)
 {
     struct iregs FAR *r = rv;
@@ -1829,7 +1873,9 @@ static void dos_int1(void FAR *rv)
             x = DosQHandType(r->bx);
             r->dx = (x == HT_FILE) ? 0 : 0x80;
             ok(r);
-        } else
+        } else if ((r->ax & 0xFF) == 0x08 || ((r->ax & 0xFF) == 0x0D && r->cx == 0x0860))
+            ioctl_blk(r);
+        else
             err(r, 1);
         return;
     case 0x4E: case 0x4F:
