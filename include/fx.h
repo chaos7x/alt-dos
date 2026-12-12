@@ -14,20 +14,24 @@
  * Die Signatur folgt dem Vorbild von MZ (Mark Zbikowski): das Kuerzel des
  * Entwicklers, hier CH fuer chaos7x.
  *
- * Version 1 (Treiber, IFS-Module): der Lader legt ein Segment der Groesse
+ * Version 1 (Treiber): der Lader legt ein Segment der Groesse
  * image + bss + stack an, kopiert das Abbild an den Anfang, nullt den Rest
- * und setzt SP ans Segmentende. Version 2 (Programme): Code und Daten
- * getrennt; laeuft dasselbe Programm schon, wird sein Codesegment geteilt
- * (wie bei OS/2), jede Instanz hat ihr eigenes Datensegment.
+ * und setzt SP ans Segmentende. Version 2 (Programme, seit 6.6 auch die
+ * IFS-Module): Code und Daten getrennt; laeuft dasselbe Programm schon,
+ * wird sein Codesegment geteilt (wie bei OS/2), jede Instanz hat ihr
+ * eigenes Datensegment. Treiber/IFS als Version 2 (FX_FLAG_DRIVER): Code
+ * in eigenen Seiten, der Kopf "DRV1" steht am Anfang des Codes, ITEXT
+ * hinter dem Code (dcrt0.asm mit -DFX2).
  */
 #ifndef FX_H
 #define FX_H
 
 #define FX_SIG0     'C'
 #define FX_SIG1     'H'
-#define FX_VERSION  1               /* ein Segment (Treiber, IFS)        */
-#define FX_VERSION2 2               /* Programme: Code und Daten getrennt,
-                                       Code zwischen Instanzen geteilt   */
+#define FX_VERSION  1               /* ein Segment (Treiber)             */
+#define FX_VERSION2 2               /* Programme, IFS-Module: Code und
+                                       Daten getrennt, Code (Programme)
+                                       zwischen Instanzen geteilt        */
 
 #define FX_FLAG_DRIVER  0x0001      /* Geraetetreiber (Ring 0), kein Programm */
 #define FX_FLAG_LONGNAMES 0x0002    /* kann lange Namen (wie OS/2 1.2): sonst

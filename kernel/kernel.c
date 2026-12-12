@@ -1156,7 +1156,7 @@ static int load_image(int drive, const char *path, struct fx_header *h,
     }
 
     ld_cu = ld_cn = ld_shared = 0;
-    if (csz) {                          /* V2: Code teilen oder laden    */
+    if (csz && !(h->flags & FX_FLAG_DRIVER)) {  /* V2: Code teilen/laden */
         ld_key = path_key(drive, path);
         ld_fsize = f.size;
         for (k = 0; k < NTASK; k++)
@@ -1215,9 +1215,15 @@ static int load_image(int drive, const char *path, struct fx_header *h,
         far_copy(SCRATCH2, 0, SCRATCH, h->image_off, h->entry);
         far_copy(SCRATCH2, h->entry + h->bss_size, SCRATCH, h->image_off + h->entry,
                  h->image_size - h->entry);
-    } else
-        far_copy(SCRATCH2, 0, SCRATCH, h->image_off, h->image_size);
+    } else                              /* V2: Daten hinter dem Code     */
+        far_copy(SCRATCH2, 0, SCRATCH, h->image_off + csz, h->image_size - csz);
+    if (csz && (ld_cu = drv_cload(h->image_off, csz)) == 0) {
+        mem_free(u, n);                 /* V2 (IFS-Module): Code in eigene */
+        u = 0;                          /* Seiten, SCRATCH2 zeigt darauf  */
+    }
     mem_free(tu, tn);
+    if (!u)
+        return EXEC_ERR_NOMEM;
     *unit = u;
     *cnt = n;
     *segsize = seg;
@@ -1672,6 +1678,8 @@ static int load_program(int t, int drive, const char *path)
         return err;
     if (h.flags & FX_FLAG_DRIVER) {
         mem_free(u, n);
+        if (ld_cu)                              /* FX 2: Code             */
+            mem_free(ld_cu, UNITS(h.code_size));
         return EXEC_ERR_FORMAT;                 /* Treiber, kein Programm */
     }
     task[t].lfn = (h.flags & FX_FLAG_LONGNAMES) != 0;
@@ -7129,20 +7137,19 @@ static int load_driver(const char *line, int is_ifs)
         sa_free(u);
         u = 0;
     }
-    /* Kopf am Anfang des Abbilds: "DRV1", Einsprung */
-    if (!u || h.version != FX_VERSION ||
-        rd16(SCRATCH2, 0) != 0x5244 ||
+    base = PG_LIN(u);
+    if (u)                              /* FX 2: Code in eigenen Seiten  */
+        drv_desc(d, base, seg, ld_cu, h.code_size);
+    /* Kopf am Anfang des Codes (SCRATCH2): "DRV1", Einsprung */
+    if (!u || rd16(SCRATCH2, 0) != 0x5244 ||
         rd16(SCRATCH2, 2) != 0x3156 || (entry = rd16(SCRATCH2, 4)) >= h.image_size) {
         if (u)
-            mem_free(u, n);
+            drv_free(d);
         vio_kputs(boot_session, "  ");
         vio_kputs(boot_session, path);
         vio_kputs(boot_session, ": kein Treiber\n");
         return -1;
     }
-    base = PG_LIN(u);
-    set_desc(DRVC_IDX(d), base, (unsigned)(seg - 1), ACC_KCODE);
-    set_desc(DRVC_IDX(d) + 1, base, (unsigned)(seg - 1), ACC_KDATA);
     drv[d].used = 1;
     for (k = 0, j = 0; path[k]; k++)                /* Name ohne Pfad    */
         if (path[k] == '\\' || path[k] == ':')
@@ -7168,9 +7175,7 @@ static int load_driver(const char *line, int is_ifs)
     if (req.status != DRV_OK || (req.units == 0 && is_ifs)) {
         /* nichts gefunden: Treiber wieder entfernen (DRV_OK mit 0
            Einheiten: Treiber ohne Blockgeraete, z. B. MOUSE.SYS) */
-        gdt[DRVC_IDX(d)].access = 0;
-        gdt[DRVC_IDX(d) + 1].access = 0;
-        mem_free(u, n);
+        drv_free(d);
         drv[d].used = 0;
         res_free(d, 0, 0);              /* Belegungsliste                */
         net_drop(d);
@@ -7181,13 +7186,7 @@ static int load_driver(const char *line, int is_ifs)
                                        : ": kein Ger\x84t gefunden\n");
         return 0;
     }
-    if (req.buf_off && req.buf_off < seg) {    /* INIT-Code weg  */
-        unsigned keep = PAGES((unsigned long)req.buf_off);  /* (dcrt0,     */
-        set_desc(DRVC_IDX(d), base, req.buf_off - 1, ACC_KCODE);  /* ITEXT) */
-        set_desc(DRVC_IDX(d) + 1, base, req.buf_off - 1, ACC_KDATA);
-        if (keep < n)
-            mem_free(u + keep, n - keep);
-    }
+    drv_trim(d, req.buf_off);           /* INIT-Code weg (dcrt0, ITEXT)  */
     drv[d].maxcnt = req.count & 0x7F ? req.count & 0x7F : 1;
     drv[d].used |= (unsigned char)((req.count >> 6) & 2);  /* 80h: CD-Bloecke am Stueck */
     if (is_ifs) {
@@ -7434,9 +7433,7 @@ static unsigned drv_unload(int d)
     }
     if (gfx_drv == d)
         gfx_drv = -1;
-    mem_free(desc_base(&gdt[DRVC_IDX(d) + 1]) >> 12, UNITS(sel_limit(DRVD_SEL(d)) + 1UL));
-    gdt[DRVC_IDX(d)].access = 0;
-    gdt[DRVC_IDX(d) + 1].access = 0;
+    drv_free(d);
     drv[d].used = 0;
     return 0;
 }

@@ -490,11 +490,17 @@ for t in 3c509 pcnetisa; do
 done
 
 echo "Dateisysteme (IFS)"
+# FX 2 seit 6.6 (Entscheidung des Nutzers, 09.12.2026, docs/HPFS-NTFS.md):
+# Code und Daten getrennt, je bis 64 KB; gelinkt wie Programme als
+# DOS-EXE (gruppenrelative Offsets), mkfx.py nimmt den Kopf ab
+nasm -f obj -DFX2 drivers/dcrt0.asm -o $B/dcrt0x.o
+DLINK="option quiet format dos option nodefaultlibs \
+       option map order clname CODE clname ICODE clname BEGDATA clname DATA clname BSS"
 for t in iso9660 hpfs ext2 exfat; do
     X=""; [ $t = exfat ] && X="$XFRW"
     wcc $KCFLAGS -zu $X -fo=$B/ifs_$t.o ifs/$t.c
-    wlink $LINK name $B/ifs_$t.bin option map=$B/ifs_$t.map \
-          file $B/dcrt0.o file $B/ifs_$t.o 2>&1 | grep -v W1014 || true
+    wlink $DLINK name $B/ifs_$t.bin option map=$B/ifs_$t.map \
+          file $B/dcrt0x.o file $B/ifs_$t.o 2>&1 | grep -v W1014 || true
     python3 tools/mkfx.py --driver $B/stub.bin $B/ifs_$t.bin $B/ifs_$t.map $B/ifs_$t.ifs
 done
 

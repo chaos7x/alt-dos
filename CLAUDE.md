@@ -174,7 +174,7 @@ Wiederaufnahme“ (`docs/TREIBER.md` „APM-Schlaf“).
   SS (Kernelstack) ungleich DS ist – keine Adressen lokaler Variablen
   weitergeben, Puffer `static` anlegen
 - `include/drv.h` – Schnittstelle Kernel ↔ Treiber (Anforderung, DevHlp)
-- `ifs/` – nachladbare Dateisysteme (Ring 0, gebaut wie Treiber mit `-zu`),
+- `ifs/` – nachladbare Dateisysteme (Ring 0, `-zu` wie Treiber, aber FX 2),
   `iso9660.c` -> `ISO9660.IFS`; Schnittstelle `include/ifsmod.h`
   (`struct ifs_file`, `ifs_dirent`, `ifs_req`). Im Kernel überbrückt
   `mod_driver` (`kernel/modfs.c`, KTEXT5; kernel.c nur `kt_modreq`) die
@@ -243,8 +243,12 @@ Wiederaufnahme“ (`docs/TREIBER.md` „APM-Schlaf“).
   (`path_key` aus Laufwerk + kanonischem Pfad, dazu Dateigröße), jede
   Instanz eigenes Datensegment (Daten, BSS, Stack); `task_end` gibt den
   Code erst mit dem letzten Benutzer frei. In QEMU geprüft: jede weitere
-  COMMAND-Sitzung kostet 42 statt 62 KB. Treiber/IFS bleiben Version 1
-  (ein Segment, `format raw`). crt0: BEGDATA zuerst in DGROUP (Gate-Zeiger
+  COMMAND-Sitzung kostet 42 statt 62 KB. Treiber bleiben Version 1
+  (ein Segment, `format raw`); IFS-Module seit 12.12.2026 Version 2
+  (`dcrt0.asm -DFX2`, `format dos`, Code in eigenen Seiten, Lader
+  `drv_cload`/`drv_desc`/`drv_trim`/`drv_free` in modfs.c,
+  `docs/HPFS-NTFS.md` „FX 2 für Module“; CS ≠ DS-Basis, nichts über CS
+  lesen). crt0: BEGDATA zuerst in DGROUP (Gate-Zeiger
   bei DS:2), _TEXT zuerst im Code (Einsprung 0).
 - Der Kernel hat getrennte Code- und Datensegmente wie ein Small-Modell-
   Programm: CGROUP (`_TEXT`) ab linear 10000h, DGROUP (CONST.._BSS) ab dem
@@ -293,7 +297,7 @@ Wiederaufnahme“ (`docs/TREIBER.md` „APM-Schlaf“).
   nullt `start.asm` selbst.
 - Codesegmente des Kernels (Verlauf in `docs/KERNEL.md`): erstes Segment
   `_TEXT` höchstens 65.520 Byte (start.asm rundet auf 16, darüber hängt
-  der Start; build.sh bricht ab) – voll (6.6: 682 Byte frei, seit die Modulbrücke in `modfs.c` liegt), Neues in die anderen. KTEXT2
+  der Start; build.sh bricht ab) – voll (6.6: 156 Byte frei, 12.12.2026), Neues in die anderen. KTEXT2
   (`K2MODS`), KTEXT3 (`v86`), KTEXT4 (`K4MODS`), KTEXT5 (`K5MODS`),
   Startcode ITEXT/IDATA (wird nach dem Start freigegeben, `kinit_done`),
   PTEXT (PROCFS). Je Modul `-nt=KTEXTn`, Gruppen CGROUPn hintereinander,
@@ -685,7 +689,7 @@ Was erledigt ist, steht mit Prüfung in den Dokumenten unter `docs/`
   schreibend (Stufe 3) und `UEXT2.EXE` (CHKDSK, Stufe 1b) erledigt, offen ext4
   (`docs/EXT-SCHREIBEN.md`), NTFS als `.IFS`
   – `docs/DATEISYSTEME.md`; HPFS als Startlaufwerk für 6.6 (IFS-Module
-  schreibbar und FX 2, Bootblock als Micro-FSD, Rückport 5.x), NTFS als
+  schreibbar und FX 2 – beides erledigt –, Bootblock als Micro-FSD, Rückport 5.x), NTFS als
   Startlaufwerk mit 7.0 – `docs/HPFS-NTFS.md` (Stufe 0–3 erledigt:
   Modul-Schnittstelle, `HPFS.IFS` liest und schreibt, `UHPFS.EXE`
   CHKDSK/FORMAT, Start von HPFS über `boot/hpfsboot.asm` + `boot_hpfs`
@@ -708,7 +712,7 @@ Was erledigt ist, steht mit Prüfung in den Dokumenten unter `docs/`
   Win16-API seit fa0d81a, die Office-Lücken, soweit sie ohne große LDT
   gehen, dazu EXEC_REPLACE. Merkliste in der CLAUDE.md von `5.x`
   („Beim nächsten Rückport mitnehmen“) – dort nachtragen, was auf `main`
-  dazukommt (seit 09.12.2026 auch HPFS.IFS mit modfs.c/IFS_CLASS_DISK/DH_BLKWRITE, UHPFS.EXE (auch CONVERT FAT <-> HPFS) und mod_reprobe, Start von HPFS (hpfsboot.asm ist 286-Code, boot_hpfs in preload.c, SYS) und WD8003.SYS/3C503.SYS: 286-Code, auf
+  dazukommt (seit 09.12.2026 auch HPFS.IFS mit modfs.c/IFS_CLASS_DISK/DH_BLKWRITE, seit 12.12.2026 IFS-Module als FX 2 (Lader drv_cload/drv_desc/drv_trim/drv_free, dcrt0 -DFX2), UHPFS.EXE (auch CONVERT FAT <-> HPFS) und mod_reprobe, Start von HPFS (hpfsboot.asm ist 286-Code, boot_hpfs in preload.c, SYS) und WD8003.SYS/3C503.SYS: 286-Code, auf
   `5.x` fehlt dafür `DH_PHYSMAP`; 3C509.SYS braucht nichts Neues, PCNETISA.SYS braucht `-2`-tauglichen Code wie die anderen). Code in `gui/` bleibt deshalb 286-Code (`-2`, auch
   `GXFLAGS`); Commits für GUI und Kernel getrennt halten, damit sie sich
   einzeln übernehmen lassen.

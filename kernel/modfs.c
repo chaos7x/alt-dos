@@ -19,6 +19,7 @@
  */
 #include "kern.h"
 #include "ifs.h"
+#include "mem.h"
 #include "k2.h"
 #define vol_lock(d) kf_vol_lock(d)     /* kernel.c, fern (k2thunk.c)   */
 
@@ -414,4 +415,75 @@ int __far mod_part(int dev, unsigned long start, unsigned long size,
         return 0;
     }
     return -1;
+}
+
+/* ---- Abbild der Treiber und IFS-Module (load_driver, drv_unload) -------
+   FX 1: Code und Daten in denselben Seiten, beide Deskriptoren gleiche
+   Basis. FX 2 (IFS-Module seit 6.6): Code in eigenen Seiten (Basis des
+   Codedeskriptors weicht ab), Daten wie bisher unter 16 MB. Die Groessen
+   ergeben sich aus den Grenzen der Deskriptoren - nichts merken. */
+#define ACC_KCODE   0x9A
+pg_t __far kf_mem_get(unsigned n);    /* kernel.c */
+extern unsigned char k_alias;
+
+static unsigned long dsc_base(const struct desc __far *d)
+{
+    unsigned long b = d->base_lo | ((unsigned long)d->base_hi << 16) |
+                      ((unsigned long)(d->rsv & 0xFF00) << 16);
+    return k_alias ? b - KALIAS : b;
+}
+
+/* FX 2: Code aus dem Zwischenpuffer (SCRATCH, ab off) in eigene Seiten;
+   SCRATCH2 zeigt danach auf den Code (load_driver liest dort den Kopf)
+   -> erste Seite, 0 = kein Speicher */
+pg_t __far drv_cload(unsigned off, unsigned csz)
+{
+    unsigned n = PAGES(csz);
+    pg_t c = kf_mem_get(n);
+    if (c) {
+        scratch2_map(PG_LIN(c), n * MEM_PAGE - 1);
+        far_copy(SCRATCH2, 0, SCRATCH, off, csz);
+    }
+    return c;
+}
+
+/* Deskriptoren setzen: Daten ab base (seg Bytes), Code bei cu != 0 in
+   eigenen Seiten (csz Bytes, FX 2), sonst in den Datenseiten (FX 1) */
+void __far drv_desc(int d, unsigned long base, unsigned long seg, pg_t cu, unsigned csz)
+{
+    set_desc(DRVC_IDX(d) + 1, base, (unsigned)(seg - 1), ACC_KDATA);
+    if (cu)
+        set_desc(DRVC_IDX(d), PG_LIN(cu), csz - 1, ACC_KCODE);
+    else
+        set_desc(DRVC_IDX(d), base, (unsigned)(seg - 1), ACC_KCODE);
+}
+
+/* Startcode weg (DRV_KEEP, docs/INIT-SEGMENT.md): ab keep (Offset im
+   Code) kuerzen und die Seiten dahinter freigeben. FX 1: ITEXT liegt
+   hinter dem BSS, Daten werden mitgekuerzt; FX 2: nur der Code. */
+void __far drv_trim(int d, unsigned keep)
+{
+    struct desc __far *c = &gdt[DRVC_IDX(d)];
+    unsigned long cb = dsc_base(c), db = dsc_base(c + 1);
+    unsigned k = PAGES(keep), n = PAGES((unsigned long)c->limit + 1);
+
+    if (keep == 0 || keep > c->limit)
+        return;
+    set_desc(DRVC_IDX(d), cb, keep - 1, ACC_KCODE);
+    if (cb == db)
+        set_desc(DRVC_IDX(d) + 1, db, keep - 1, ACC_KDATA);
+    if (k < n)
+        mem_free((pg_t)(cb >> 12) + k, n - k);
+}
+
+/* Abbild freigeben und Deskriptoren leeren */
+void __far drv_free(int d)
+{
+    struct desc __far *c = &gdt[DRVC_IDX(d)];
+    unsigned long cb = dsc_base(c), db = dsc_base(c + 1);
+
+    mem_free((pg_t)(db >> 12), PAGES((unsigned long)c[1].limit + 1));
+    if (cb != db)
+        mem_free((pg_t)(cb >> 12), PAGES((unsigned long)c->limit + 1));
+    c->access = c[1].access = 0;
 }

@@ -248,8 +248,11 @@ void __far mem_detail(struct fapi_meminfo __far *p)
     unsigned i, n;
     int t;
     for (i = 0; i < NDRV; i++)                  /* Treiber, IFS: Abbild  */
-        if (drv[i].used)                        /* (Datensegment = alles, */
+        if (drv[i].used) {                      /* (Datensegment = alles, */
             dp += PAGES((unsigned long)gdt[DRVC_IDX(i) + 1].limit + 1); /* gekuerzt) */
+            if (dsc_base(&gdt[DRVC_IDX(i)]) != dsc_base(&gdt[DRVC_IDX(i) + 1]))
+                dp += PAGES((unsigned long)gdt[DRVC_IDX(i)].limit + 1); /* FX 2 */
+        }
     for (i = 0; i < NKSEG; i++) {               /* Kernelsegmente        */
         const struct desc __far *d = &gdt[KSEG_IDX(i)];
         if (!d->access || (kseg_own[i] & 0x80)) /* frei, Register (MMIO) */

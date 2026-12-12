@@ -112,10 +112,11 @@ beschreiben – gut zum Gegenprüfen der Abbilder). Setup: `FORMAT /FS:HPFS`.
 - Kontext je Task (`docs/BIGLOCK.md`): was ein Modul über einen
   Plattenzugriff hinweg hält, gehört in einen Kontext je Task wie
   `fat_ctx` – sonst dieselbe Falle wie bei `fapi_dx`.
-- **Modulgröße**: IFS-Module sind FX 1 (ein Segment, 64 KB für Code und
+- **Modulgröße**: IFS-Module waren FX 1 (ein Segment, 64 KB für Code und
   Daten). Für HPFS mit Schreiben wird das eng. Vorschlag: IFS/Treiber
   auch als FX 2 laden (Code und Daten getrennt, je 64 KB, wie Programme)
-  – nützt später auch NTFS/ext4.
+  – nützt später auch NTFS/ext4. **Erledigt 12.12.2026** für alle
+  IFS-Module, Abschnitt „FX 2 für Module“ unten.
 
 ## NTFS – was es für einen Start bräuchte
 
@@ -234,8 +235,8 @@ OS/2 1.2 lief mit HPFS auf 286ern mit 2–4 MB – auch historisch stimmig.
   nach dem Nachladen eines IFS (DEVLOAD) über alle Festplatten.
   `fat.c`: in-use/sauber (`mod_state`) und `ifs_bmap` gehen an das Modul.
 - Größe: `_TEXT` 64.838 Byte (kleiner als vorher), DGROUP 58.764.
-- FX 2 für Module: noch nicht nötig – `HPFS.IFS` ist lesend 6,8 KB.
-  Kommt, falls das Modul mit Stufe 2 über 64 KB wächst.
+- FX 2 für Module: damals noch nicht nötig – `HPFS.IFS` war lesend
+  6,8 KB. Nachgeholt am 12.12.2026, siehe „FX 2 für Module“.
 
 ### Stufe 1 – `HPFS.IFS` lesend (09.12.2026)
 
@@ -659,11 +660,69 @@ Vorgabe-Dateisystem für Disketten) aber so schneiden, dass sich ein
 7.0-Teile. In 6.x gewinnt das Herauslösen zugleich Platz in `_TEXT`
 (voll) und in DGROUP des Kernels.
 
+### FX 2 für Module (12.12.2026)
+
+Auftrag des Nutzers (12.12.2026: „zuerst aufräumen und auf fx2
+umstellen. Keine halben Sachen“), Entscheidung 3 unten. Alle vier
+IFS-Module (`ISO9660.IFS`, `HPFS.IFS`, `EXT2.IFS`, `EXFAT.IFS`) sind
+jetzt FX 2: Code und Daten in getrennten Segmenten, je bis 64 KB.
+Gerätetreiber (`.SYS`) bleiben FX 1 – der Lader kann beides, sie lassen
+sich einzeln umstellen, wenn einer eng wird (Vorsicht bei ISA-Busmastern:
+was sie per DMA lesen, liegt in DS, nicht im Code – unverändert).
+
+- **Bau** (`build.sh`): `dcrt0.asm` mit `-DFX2` als `dcrt0x.o`:
+  `CGROUP` = `_TEXT` (Kopf „DRV1“ + Einsprung bei 0) und `ITEXT` (Klasse
+  `ICODE` hinter dem Code), `DGROUP` = `BEGDATA` (align 16, 4 Byte, damit
+  kein Objekt der Daten den Offset 0 = NULL bekommt), CONST, CONST2,
+  _DATA, _BSS. Gelinkt wie Programme als DOS-EXE (`format dos`,
+  gruppenrelative Offsets, `DLINK`), `mkfx.py --driver` erkennt den
+  MZ-Kopf und schreibt FX 2 (bricht bei Segment-Relokationen ab, prüft,
+  dass DGROUP auf dem Paragraphen hinter dem Code liegt).
+- **Kernel** (`load_image`, `load_driver`, `drv_unload`): FX 2 mit
+  `FX_FLAG_DRIVER` lädt die Daten wie bisher in Seiten unter 16 MB
+  (`mem_alloc_low`, BSS genullt) und den Code mit `drv_cload` in eigene
+  Seiten; SCRATCH2 zeigt danach auf den Code, dort prüft `load_driver`
+  den Kopf. Programme teilen ihren Code weiter über den Programmbereich,
+  Treiber nie. Deskriptoren, Kürzen nach INIT und Freigeben in
+  `kernel/modfs.c` (KTEXT5): `drv_desc`, `drv_trim` (FX 1: beide
+  Deskriptoren, FX 2: nur Code), `drv_free` (FX 2: Code- und
+  Datenseiten). Größen kommen aus den Grenzen der GDT-Einträge, nichts
+  wird zusätzlich gemerkt; FX 2 erkennt man daran, dass Code- und
+  Datenbasis verschieden sind. `mem_detail` (MEM) zählt die Codeseiten
+  mit. Das volle `_TEXT` wurde dabei 96 Byte kleiner (65.364 Byte).
+- **Regel für Module**: CS und DS haben verschiedene Basen – kein Code
+  darf Daten über CS lesen oder Codeadressen als Datenoffsets nehmen
+  (Watcom ohne `-zc` tut das nicht; Sprungtabellen liegen im Code und
+  werden über CS gelesen, das passt). Startcode in `ITEXT` steht hinter
+  `_TEXT` in CGROUP; Watcom setzt Sprungtabellen eines `switch` dort
+  relativ zu ITEXT statt zur Gruppe (Lehre in CLAUDE.md) – in ITEXT
+  `switch` meiden. Heute hat kein IFS-Modul Startcode in ITEXT.
+- **Größen** (Code / Daten + BSS): ISO9660 6.864 / 9.129, HPFS 20.448 /
+  27.257, EXT2 34.192 / 12.126, EXFAT 8.432 / 9.500 (mit `EXFAT_RW`
+  16.384 / 9.508). EXT2 hat damit wieder 31 KB Luft im Code.
+- **Prüfung** (QEMU, 16 MB): Start von HPFS (`atdos-hpfs.img`), XCOPY
+  von 142 Programmen auf C:, lange Namen, Löschen, Umbenennen, `FC /B`,
+  CHKDSK (UHPFS) „Keine Fehler“, `hpfsck.py` sauber; ext2 und ext3 je
+  XCOPY 142 Dateien, MD/RD, REN, DEL, Kopie von der CD, danach `e2fsck
+  -fn` sauber und alle 141 Dateien mit `cmp` gleich; exFAT mit
+  `EXFAT_RW=1` dasselbe, CHKDSK (UEXFAT) „Keine Fehler“, `fsck.exfat -n`
+  sauber; CD über ISO9660 (DIR, COPY); `DEVLOAD /U` aller drei IFS, MEM
+  zeigt den Speicher zurück, `DEVLOAD EXT2.IFS`/`ISO9660.IFS` hängt die
+  Laufwerke wieder ein. 86Box (386DX/40, 4 MB, AHA-154xC): Start von
+  HPFS mit demselben Test, CHKDSK und `hpfsck.py` sauber; ext3 als D:
+  (XCOPY, REN, DEL, RD, Kopie von der CD, `FC /B`) mit `e2fsck -fn`
+  sauber. Dabei gesehen, mit dem alten FX-1-Kernel genauso (nicht Folge
+  der Umstellung): nach `DEVLOAD /U EXT2.IFS` steht im ext3-Journal noch
+  eine Transaktion (e2fsck spielt sie sauber nach), und `DEVLOAD
+  EXT2.IFS` hängt die Partition am AHA-154xC nicht wieder ein (in QEMU
+  an IDE schon) – offen.
+
 ## Entscheidungen des Nutzers (09.12.2026)
 
 1. **HPFS kommt mit 6.6**, wenn möglich (Stufen 0–3).
 2. **Linux-HPFS nur als Nachschlagewerk**, eigener 16-Bit-Code; AT-DOS bleibt GPL-2.0-or-later.
-3. **IFS-Module als FX 2** (Code und Daten getrennt): ja.
+3. **IFS-Module als FX 2** (Code und Daten getrennt): ja – umgesetzt
+   am 12.12.2026 („FX 2 für Module“ oben).
 4. **Kurznamen für die DOS-Box erzeugen**: ja.
 5. **7.0: NTFS** als Haupt-Dateisystem und Startlaufwerk, JFS nur lesend.
 6. **Rückport nach `5.x`**: ja, nach 6.6 wie die übrigen Rückporte –

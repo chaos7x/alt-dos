@@ -1720,7 +1720,9 @@ den Initialen von Mark Zbikowski (siehe `include/fx.h`), mit
 Größe von Code, Daten, BSS und Stack sowie dem Einsprung. Code und Daten
 sind getrennte Segmente (je bis 64 KB); läuft ein Programm mehrfach (z. B.
 COMMAND in jeder Sitzung), teilen sich alle Instanzen das Codesegment wie
-bei OS/2, jede hat nur ihr eigenes Datensegment. `tools/mkfx.py` erzeugt die
+bei OS/2, jede hat nur ihr eigenes Datensegment. Die IFS-Module (`.IFS`)
+haben seit 6.6 dasselbe Format (FX 2, Code und Daten je bis 64 KB, ohne
+Teilen); Gerätetreiber (`.SYS`) sind FX 1 (ein Segment). `tools/mkfx.py` erzeugt die
 Dateien aus dem Watcom-Abbild.
 
 ## FAPI (Stand Meilenstein 9)

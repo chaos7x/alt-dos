@@ -272,7 +272,9 @@ ext2 und ext4 (lesend) unverändert. Das Modul geladen: 45.732 Byte.
   Revoke-Tabelle beim Nachspielen) in **ein Segment per `DH_KSEG`**
   (gibt es schon, `__far`-Zugriff). FX 2 für Module (Code und Daten
   getrennt, vom Nutzer am 09.12.2026 schon bejaht) erst, wenn das nicht
-  reicht.
+  reicht. Nachtrag 12.12.2026: alle IFS-Module sind jetzt FX 2
+  (`docs/HPFS-NTFS.md` „FX 2 für Module“) – `EXT2.IFS` hat Code 34.192
+  und Daten + BSS 12.126 Byte in getrennten 64-KB-Segmenten.
 - Schreiben ist an wie bei FAT und HPFS (Entscheidung des Nutzers,
   11.12.2026); Schalter in CONFIG.SYS: `IFS=EXT2.IFS /RO` hängt alle
   ext-Laufwerke nur lesend ein, `/UID:n /GID:n` für neue Dateien (Vorgabe 0), REM-Beispiele in der
@@ -482,7 +484,8 @@ ist damit schreibbar.
 
 Zusammen um 70–90 KB, nur wenn `IFS=EXT2.IFS` geladen ist – auf 2 MB
 vertretbar wie ein Netzkartentreiber, auf 4 MB unkritisch. Wird das
-Modul enger als ~56 KB, kommt FX 2 für Module (Stufe 0).
+Modul enger als ~56 KB, kommt FX 2 für Module (Stufe 0) – erledigt
+12.12.2026, Code und Daten haben je ein eigenes 64-KB-Segment.
 
 ## Prüfung
 

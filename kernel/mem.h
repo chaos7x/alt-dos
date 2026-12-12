@@ -36,6 +36,11 @@ pg_t          __far mem_alloc_top(void);            /* eine Seite von oben (Cach
 extern unsigned char mem_low_req;                   /* mem_alloc_low wartet     */
 extern unsigned char mem_hi_ok;     /* paging.c: Fenster bereit           */
 void          __far mem_free(pg_t start, unsigned pages);
+/* modfs.c (KTEXT5): Abbild der Treiber und IFS-Module (FX 1 und FX 2) */
+pg_t          __far drv_cload(unsigned off, unsigned csz);
+void          __far drv_desc(int d, unsigned long base, unsigned long seg, pg_t cu, unsigned csz);
+void          __far drv_trim(int d, unsigned keep);
+void          __far drv_free(int d);
 int           __far mem_used(pg_t p);       /* swap.c: Bereich freiraeumen */
 pg_t          __far mem_alloc_out(pg_t lo, pg_t hi);
 void          __far mem_take(pg_t p);           /* Seite festhalten (Absturzprotokoll) */

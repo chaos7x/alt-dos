@@ -317,6 +317,10 @@ Gebaut wie 2.6, mit zwei Abweichungen:
 Kernel `load_driver`: nach erfolgreichem INIT mit `buf_off` < Segment-
 größe beide Deskriptoren auf `buf_off − 1`, Seiten ab `PAGES(buf_off)`
 frei; `drv_unload` gibt über die Datengrenze genau den Rest frei.
+Seit 12.12.2026 in `kernel/modfs.c` (`drv_trim`, `drv_free`); bei FX 2
+(IFS-Module, `dcrt0.asm -DFX2`) liegt ITEXT hinter dem Code in CGROUP,
+`buf_off` ist ein Codeoffset und nur der Codedeskriptor wird gekürzt
+(`docs/HPFS-NTFS.md` „FX 2 für Module“).
 Code-Deskriptor jetzt über das ganze Segment (mit BSS) – vorher Abbild.
 
 `tools/initcheck.py` (wdis, Aufrufgraph, Größe aus dem Abstand der

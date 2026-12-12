@@ -7,6 +7,27 @@
 
 cpu 386
 
+%ifdef FX2
+; FX 2 (IFS-Module seit 6.6, mkfx.py mit wlink "format dos"): Code und
+; Daten getrennt wie bei Programmen, je bis 64 KB. CGROUP = Kopf, Code,
+; Startcode (ITEXT, Klasse ICODE hinter CODE); DGROUP ab dem naechsten
+; Paragraphen (BEGDATA align 16). Der Kernel legt den Code in eigene
+; Seiten, CS und DS haben verschiedene Basen - kein Code darf Daten ueber
+; CS lesen (Watcom ohne -zc tut das nicht, Sprungtabellen liegen im Code).
+segment _TEXT  public class=CODE align=1 use16
+segment ITEXT  public class=ICODE align=1 use16
+segment BEGDATA public class=BEGDATA align=16 use16
+segment CONST  public class=DATA align=2 use16
+segment CONST2 public class=DATA align=2 use16
+segment _DATA  public class=DATA align=2 use16
+segment _BSS   public class=BSS  align=2 use16
+group CGROUP _TEXT ITEXT
+group DGROUP BEGDATA CONST CONST2 _DATA _BSS
+
+; DS:0 bleibt frei: kein Objekt der Daten bekommt den Offset 0 (NULL)
+segment BEGDATA
+        dw      0, 0
+%else
 segment _TEXT  public class=CODE align=1 use16
 segment CONST  public class=DATA align=2 use16
 segment CONST2 public class=DATA align=2 use16
@@ -14,11 +35,13 @@ segment _DATA  public class=DATA align=2 use16
 segment _BSS   public class=BSS  align=2 use16
 segment ITEXT  public class=ICODE align=1 use16
 group DGROUP _TEXT CONST CONST2 _DATA _BSS ITEXT
+%endif
 
-; ITEXT (Klasse ICODE, hinter dem BSS): Code, der nur beim INIT laeuft
-; (#pragma code_seg("ITEXT", "ICODE") im Treiber). Nach dem INIT meldet
-; drv_entry seinen Anfang in buf_off (DRV_KEEP), der Kernel kuerzt den
-; Treiber dort und gibt die Seiten dahinter frei (docs/INIT-SEGMENT.md).
+; ITEXT (Klasse ICODE, FX 1 hinter dem BSS, FX 2 hinter dem Code): Code,
+; der nur beim INIT laeuft (#pragma code_seg("ITEXT", "ICODE") im
+; Treiber). Nach dem INIT meldet drv_entry seinen Anfang in buf_off
+; (DRV_KEEP), der Kernel kuerzt den Code dort und gibt die Seiten dahinter
+; frei (docs/INIT-SEGMENT.md).
 segment ITEXT
 global _init_start
 _init_start:
