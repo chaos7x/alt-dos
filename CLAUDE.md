@@ -313,6 +313,13 @@ dazu mit den jeweiligen Rückports `task_regsrv.c`, HPFS (`hpfs.c`,
 `task_uhpfs.c`), `kernel/apm.c` (`day_of`), `gui/k16x.c` (`ft_dos`);
 ext-Modul (`mtime_fat`, Epoche-Bits, `MU_LEAP` in modutil.h) erst mit
 `EXT2.IFS`. Reiner C-Code ohne 32-Bit-Division.
+(60) ext2/ext3 schreibend (main f7b70b5, aefaaea, 0ea56bc, 683249f):
+`EXT2.IFS` Stufe 0–3 aus `docs/EXT-SCHREIBEN.md` (ext2 schreibend,
+Journal nachspielen, ext3 mit eigenen Transaktionen) – C-Code, 286-
+tauglich (CRC32C bitweise). Braucht im Kernel `DH_TZ` 39 (`mod_tz` in
+modfs.c), `DH_BLKSYNC` 40 (BX = 0 `blk_flush`, BX = 1 nur `lc_dev` =
+-1, weil das Modul den DMA-Puffer selbst füllt) und `DH_KSEG` für die
+fernen Puffer; Setup-Diskette 5 (`HDSYS5`) für die Dateisystem-Module.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
