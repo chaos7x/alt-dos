@@ -3089,6 +3089,7 @@ static void pt_reread(int d)
    Verzeichnisse geaendert haben */
 void __far vol_reset(int d)
 {
+    int m;
     pt_reread(d);
     fat_flush();
     if (fc_drive == d) {
@@ -3096,19 +3097,16 @@ void __far vol_reset(int d)
         fc_dirty = 0;
     }
     dir_cache_reset();
-    if (vol[d].drv == &mod_driver && vol[d].start) {
+    m = vol[d].drv == &mod_driver && vol[d].start;
+    if (m) {
         vol[d].used = mod_remount(d) == 0;  /* Modul: alles neu einlesen */
         if (!vol[d].used) {             /* FORMAT /FS:FAT auf HPFS      */
             vol[d].drv = &fat_driver;
             vol[d].used = fat_mount(d) == 0;
-            if (!vol[d].used)
-                vol[d].drv = &mod_driver;
         }
     } else if (vol[d].drv)              /* FORMAT: jetzt evtl. lesbar  */
         vol[d].used = vol[d].drv->mount(d) == 0;
-    /* FORMAT /FS:HPFS auf einer FAT-Partition: Module fragen */
-    if (!vol[d].used && vol[d].drv == &fat_driver && vol[d].start && mod_reprobe(d) == 0)
-        vol[d].used = mod_remount(d) == 0;
+    mod_refit(d, m);                    /* FORMAT: Module fragen (modfs) */
 }
 
 /* Laufwerk ganz abmelden (Treiber wird entladen): Caches weg, Eintrag leer */

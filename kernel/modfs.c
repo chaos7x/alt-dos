@@ -372,6 +372,39 @@ int __far mod_reprobe(int d)
 }
 
 /* ---- Partitionen einhaengen (6.6) ------------------------------------- */
+/* Partition 07h/83h, die kein Modul und kein FAT nimmt: Buchstabe ohne
+   Dateisystem fuer FORMAT behalten? (mount_ent in blkmnt.c, liegt hier
+   wegen des Platzes in KTEXT2) 07h: ohne Bootsektor (frisch aus FDISK);
+   83h: Anfang, Superblock (ext) und 64 KB (btrfs) nur Nullen - sonst
+   gehoert sie einem fremden Dateisystem */
+int __far mod_rawok(int dev, unsigned long st, unsigned long sz, unsigned char t)
+{
+    static const unsigned char at[3] = { 0, 2, 128 };
+    unsigned char __far *b = MK_FP(DMABUF, 0);
+    unsigned i, k;
+    if (t != 0x83)
+        return !blk_read(dev, st) && (b[510] != 0x55 || b[511] != 0xAA);
+    for (k = 0; k < 3; k++) {
+        if (at[k] >= sz || blk_read(dev, st + at[k]))
+            return 0;
+        for (i = 0; i < 512; i++)
+            if (b[i])
+                return 0;
+    }
+    return 1;
+}
+
+/* nach vol_reset (fat.c): FORMAT /FS:HPFS auf FAT, /FS:EXT2 auf HPFS ...
+   - passt das bisherige nicht mehr, Module fragen; m = war ein Modul */
+void __far mod_refit(int d, int m)
+{
+    struct volume *v = &vol[d];
+    if (!v->used && v->drv == &fat_driver && v->start && mod_reprobe(d) == 0)
+        v->used = mod_remount(d) == 0;
+    if (!v->used && m)                  /* nichts passt: bleibt beim Modul */
+        v->drv = &mod_driver;
+}
+
 /* Partition (kein FAT) einem Modul geben, das sie erkennt -> 0 ok */
 int __far mod_part(int dev, unsigned long start, unsigned long size,
                    unsigned char type, unsigned part)

@@ -29,6 +29,8 @@ static unsigned char mods_only;
 void __far mount_one(int dev, unsigned long start, unsigned long size,
                       unsigned char type, unsigned part);
 int __far nd_free(void);
+int __far mod_rawok(int dev, unsigned long st, unsigned long sz, unsigned char t);
+
 static void mount_ent(int dev, unsigned long st, unsigned long sz,
                       unsigned char t, unsigned part)
 {
@@ -38,16 +40,16 @@ static void mount_ent(int dev, unsigned long st, unsigned long sz,
     } else if (t && !IS_EXTPART(t) && sz) {
         /* 07h ohne passendes Modul: vielleicht FAT (FORMAT /FS:FAT auf
            einer HPFS-Partition) - nur behalten, wenn FAT sie annimmt */
-        if (mod_part(dev, st, sz, t, part) && t == 0x07 && !mods_only && nd_free()) {
+        if (mod_part(dev, st, sz, t, part) && (t == 0x07 || t == 0x83) && !mods_only &&
+            nd_free()) {
             int d = next_drive;
-            unsigned char __far *b;
             mount_one(dev, st, sz, t, part);
             /* leer (frisch mit FDISK als HPFS angelegt, kein Bootsektor):
                Buchstabe ohne Dateisystem behalten wie bei FAT, damit
                FORMAT x: /FS:HPFS geht (vom Nutzer gemeldet, 10.12.2026);
-               fremde 07h-Partitionen (NTFS, OS/2) bekommen keinen */
-            b = MK_FP(DMABUF, 0);
-            if (!vol[d].used && (blk_read(dev, st) || (b[510] == 0x55 && b[511] == 0xAA))) {
+               fremde 07h-Partitionen (NTFS, OS/2) bekommen keinen; 83h
+               nur ganz leer (FORMAT x: /FS:EXT2, 6.6) */
+            if (!vol[d].used && !mod_rawok(dev, st, sz, t)) {
                 vol[d].present = 0;
                 vol[d].drv = 0;
                 next_drive = d;

@@ -99,6 +99,7 @@ int __far mod_bmap(struct ifs_file __far *f, unsigned sel, unsigned off, unsigne
 void __far mod_state(int drive, int on);
 int __far mod_remount(int drive);       /* modfs.c: nach vol_reset */
 int __far mod_reprobe(int drive);       /* modfs.c: FAT -> Modul      */
+void __far mod_refit(int drive, int m);  /* modfs.c: nach vol_reset Module fragen */
 void __far mount_mods(void);           /* blkmnt.c */
 extern int floppy_lazy;
 
