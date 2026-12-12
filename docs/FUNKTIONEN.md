@@ -721,6 +721,12 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   Rahmen-Statics verdecken nichts mehr, die gewählte Clip-Region eines DC
   bleibt bei Fensteränderungen erhalten; Schriftgrößen und Textmaße
   richten sich nach dem Abbildungsmodus
+- TrueType-Tempo (12.12.2026): acht Schriftplätze statt vier,
+  Glyphenspeicher wächst bei Bedarf, Zeichenbreiten ab 48 Punkten je em
+  ohne Rastern, Tabellenverzeichnis und Schriftersatz gemerkt –
+  PowerPoint 4 auf dem 386DX/40 mit 4 MB: neue Folie in ~23 s statt
+  ~5½ Minuten, Tippen ohne verlorene Zeichen (`docs/GUI-WIN16.md`
+  „PowerPoint 4 auf dem 386“)
 - Win16: IsBadCodePtr nimmt auch ausgelagerte Codesegmente (Excel hielt sie
   sonst für Segmentnummern), GetFreeSpace zählt die Auslagerungsdatei mit,
   die Suche nach der Datenträgerbezeichnung (Attribut 08h) liefert die

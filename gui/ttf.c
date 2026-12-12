@@ -42,36 +42,41 @@ struct face {
 };
 static WORD fc_sel;             /* Segment: struct face[NFACE]          */
 static BYTE fc_n, fc_done;
+static WORD __far fc_ad[NFACE];  /* winAscent+winDescent bei 1000 ppem, 0 = noch nicht */
 #define FC(i)   ((struct face FAR *)MKFP(fc_sel, (i) * sizeof(struct face)))
 
 /* ---- verwirklichte Schriften ---------------------------------------- */
-#define NRF     4
+#define NRF     8               /* PowerPoint 4 nutzt reihum 6-7 Groessen */
 #define NCH     224             /* Zeichen 32..255                      */
 #define GC_HEAD (NCH * sizeof(struct ttg))
+#define GC_INIT (GC_HEAD + 0x1000u)     /* Glyphensegment am Anfang      */
 struct rfont {
     BYTE  used, face, bold;     /* bold: nachgebildet                    */
     BYTE  kind;                 /* 0 TrueType/Raster, 1 Type 1           */
     BYTE  ital;                 /* kursiv nachgebildet (geschert)        */
     WORD  xsel;                 /* Type 1: Zeichenbefehle (t1.c)         */
     WORD  ppem, sel, top;       /* Glyphensegment, erstes freies Byte    */
+    WORD  selsz;                /* Groesse des Glyphensegments           */
     WORD  stamp;
     struct ttm m;
     /* aus der Datei */
     WORD  upem, nhm, ngl, locl;
     DWORD o_loca, o_glyf, o_hmtx;
-    WORD  gid[NCH];
 };
 static struct rfont rf[NRF];
+/* Zeichen -> Glyphennummer je Platz, fern (DGROUP ist knapp) */
+static WORD __far rf_gid[NRF][NCH];
+#define RGID(r)      rf_gid[(r) - rf]
 /* Rasterschrift (.FON): upem = 0; statt der Zeichennummern (gid) stehen
    in gid[] die Angaben zur geladenen FNT-Ressource (im Glyphensegment ab
    GC_HEAD, dahinter die umgesetzten Zeichen) */
-#define RS_GBASE(r)  (r)->gid[0]        /* erstes Byte fuer Zeichen     */
-#define RS_VER(r)    (r)->gid[1]        /* 200h oder 300h               */
-#define RS_FIRST(r)  (r)->gid[2]
-#define RS_LAST(r)   (r)->gid[3]
-#define RS_DEF(r)    (r)->gid[4]
-#define RS_LEN(r)    (r)->gid[5]        /* Laenge der FNT-Daten         */
-#define RS_LFH(r)    (r)->gid[6]        /* angefragte lfHeight          */
+#define RS_GBASE(r)  RGID(r)[0]        /* erstes Byte fuer Zeichen     */
+#define RS_VER(r)    RGID(r)[1]        /* 200h oder 300h               */
+#define RS_FIRST(r)  RGID(r)[2]
+#define RS_LAST(r)   RGID(r)[3]
+#define RS_DEF(r)    RGID(r)[4]
+#define RS_LEN(r)    RGID(r)[5]        /* Laenge der FNT-Daten         */
+#define RS_LFH(r)    RGID(r)[6]        /* angefragte lfHeight          */
 #define IS_RASTER(r) (!(r)->upem)
 #define GBASE(r)     (IS_RASTER(r) ? RS_GBASE(r) : GC_HEAD)
 static WORD rf_clock;
@@ -102,6 +107,10 @@ static BYTE fh_face = 0xFF;
 static WORD be16(const BYTE FAR *p) { return (WORD)p[0] << 8 | p[1]; }
 static DWORD be32(const BYTE FAR *p) { return (DWORD)be16(p) << 16 | be16(p + 2); }
 
+#define TD_MAX  64
+static BYTE __far td[TD_MAX * 16];      /* Tabellenverzeichnis der offenen Datei */
+static WORD td_n;
+static BYTE td_ok;
 static int f_open(int face)
 {
     if (fh != 0xFFFF && fh_face == face)
@@ -110,6 +119,7 @@ static int f_open(int face)
         _lclose(fh);
     fh = _lopen(FC(face)->path, 0);
     fh_face = fh == 0xFFFF ? 0xFF : (BYTE)face;
+    td_ok = 0;                                  /* Verzeichnis neu lesen */
     return fh == 0xFFFF ? -1 : 0;
 }
 static int f_rd(DWORD pos, void FAR *p, WORD n)
@@ -124,23 +134,31 @@ static WORD f_rd16(DWORD pos)
     return f_rd(pos, (void FAR *)b, 2) ? 0 : be16(b);
 }
 
-/* Tabellenverzeichnis: Lage einer Tabelle, 0 = fehlt */
+/* Tabellenverzeichnis: Lage einer Tabelle, 0 = fehlt. Das Verzeichnis
+   der offenen Datei wird einmal gelesen und gemerkt - vorher kostete
+   jede Suche bis zu 2 x 64 Seek/Read-Aufrufe, und rf_load sucht acht
+   Tabellen (PowerPoint 4 auf dem 386: Minuten je Folie) */
 static DWORD tbl(const char *tag, DWORD FAR *len)
 {
-    static BYTE h[16];
-    WORD n, i;
-    if (f_rd(0, (void FAR *)h, 12))
-        return 0;
-    n = be16(h + 4);
-    for (i = 0; i < n && i < 64; i++) {
-        if (f_rd(12 + (DWORD)i * 16, (void FAR *)h, 16))
+    WORD i;
+    BYTE FAR *h;
+    if (!td_ok) {
+        static BYTE hd[12];
+        if (f_rd(0, (void FAR *)hd, 12))
             return 0;
+        td_n = be16(hd + 4);
+        if (td_n > TD_MAX)
+            td_n = TD_MAX;
+        if (td_n && f_rd(12, (void FAR *)td, td_n * 16))
+            return 0;
+        td_ok = 1;
+    }
+    for (i = 0, h = td; i < td_n; i++, h += 16)
         if (h[0] == tag[0] && h[1] == tag[1] && h[2] == tag[2] && h[3] == tag[3]) {
             if (len)
                 *len = be32(h + 12);
             return be32(h + 8);
         }
-    }
     return 0;
 }
 
@@ -201,6 +219,8 @@ static int add_ttf(LPCSTR path)
     f = FC(fc_n);
     fmemset((void FAR *)f, 0, sizeof(*f));
     fstrncpy(f->path, path, sizeof(f->path));
+    if (fh_face == fc_n)                        /* frueher gescheitert: */
+        fh_face = 0xFE;                         /* neu oeffnen          */
     if (f_open(fc_n))
         return -1;
     {
@@ -656,6 +676,8 @@ int tt_mkfot(LPCSTR fot, LPCSTR ttf, LPCSTR dir)
         fstrncpy(p, ttf, sizeof(p));
     fstrncpy(FC(fc_n)->path, p, sizeof(FC(fc_n)->path));
     FC(fc_n)->fam[0] = 0;
+    if (fh_face == fc_n)                        /* frueher gescheitert: */
+        fh_face = 0xFE;                         /* neu oeffnen          */
     if (f_open(fc_n))
         return -1;
     hd = tbl("head", 0); hh = tbl("hhea", 0); os = tbl("OS/2", 0);
@@ -827,7 +849,34 @@ static const char __far *ts_skip(const char __far *t)
     return t;
 }
 static int tt_find1(LPCSTR fam, BYTE style);
+/* Merkliste der letzten Suchen: GDI fragt bei jedem TextOut und jeder
+   Textbreite; fuer Ersatzschriften (Arial -> AT Sans) las das jedes Mal
+   WIN.INI [FontSubstitutes]. Windows liest den Abschnitt auch nur beim
+   Start. Gilt, solange keine Schrift dazukommt (fc_n) */
+#define NTFC    8
+static struct { char fam[32]; BYTE style, n; signed char r; } __far tfc[NTFC];
+static BYTE tfc_next;
+static int tt_find2(LPCSTR fam, BYTE style);
 int tt_find(LPCSTR fam, BYTE style)
+{
+    WORD k;
+    int r;
+    tt_scan();
+    if (!fam || fstrlen(fam) >= sizeof(tfc[0].fam))
+        return tt_find2(fam, style);
+    for (k = 0; k < NTFC; k++)
+        if (tfc[k].n && tfc[k].n == (BYTE)(fc_n + 1) && tfc[k].style == style &&
+            !fstricmp(tfc[k].fam, fam))
+            return tfc[k].r;
+    r = tt_find2(fam, style);
+    k = tfc_next++ % NTFC;
+    fstrncpy(tfc[k].fam, fam, sizeof(tfc[k].fam));
+    tfc[k].style = style;
+    tfc[k].r = (signed char)r;
+    tfc[k].n = (BYTE)(fc_n + 1);
+    return r;
+}
+static int tt_find2(LPCSTR fam, BYTE style)
 {
     const char __far *t;
     int i = tt_find1(fam, style);
@@ -990,21 +1039,21 @@ static int rf_load(struct rfont *r, int with_cmap)
     for (c = 0; c < NCH; c++) {
         WORD ch = c + 32, u = ch;
         if (!sub)
-            r->gid[c] = 0;
+            RGID(r)[c] = 0;
         else if (sub0 && !sub3)
-            r->gid[c] = cmap_lookup(0xF000 + ch);
+            RGID(r)[c] = cmap_lookup(0xF000 + ch);
         else {
             if (ch >= 0x80 && ch < 0xA0)
                 u = a1252[ch - 0x80];
-            r->gid[c] = u ? cmap_lookup(u) : 0;
+            RGID(r)[c] = u ? cmap_lookup(u) : 0;
         }
     }
     /* feste Breite: mittlere Breite = Breite der Zelle ('0'). Unifont
        meldet in OS/2 die doppelte (CJK-)Breite 64 bei ASCII-Zellen von
        32 - Word setzt Text fester Breite nach tmAveCharWidth und lief
        doppelt so breit */
-    if (FC(r->face)->pitch && r->gid['0' - 32]) {
-        WORD g = r->gid['0' - 32];
+    if (FC(r->face)->pitch && RGID(r)['0' - 32]) {
+        WORD g = RGID(r)['0' - 32];
         short cw = scl(r, f_rd16(r->o_hmtx + (DWORD)(g < r->nhm ? g : r->nhm - 1) * 4));
         if (r->bold)
             cw++;
@@ -1085,6 +1134,7 @@ static int rs_realize(int face, short lfh, BYTE bold)
     r = &rf[i];
     r->face = (BYTE)face; r->bold = bold; r->ital = rq_ital; r->ppem = (WORD)(bpos >> 4);
     r->sel = seg_new(0xC000u);
+    r->selsz = 0xC000u;
     if (!r->sel || _llseek(fon_h, bpos, 0) != bpos ||
         _lread(fon_h, MKFP(r->sel, GC_HEAD), blen) < 118) {
         fon_close();
@@ -1213,14 +1263,15 @@ static int t1_realize(int face, short lfh, BYTE bold)
     r->upem = f->upem;
     r->xsel = seg_new(T1_XSIZE);
     r->sel = seg_new(0xC000u);
+    r->selsz = 0xC000u;
     if (!r->xsel || !r->sel ||
-        t1_load(f->path, r->xsel, (WORD FAR *)r->gid, fi, (BYTE FAR *)MKFP(ws, W_BUF))) {
+        t1_load(f->path, r->xsel, (WORD FAR *)RGID(r), fi, (BYTE FAR *)MKFP(ws, W_BUF))) {
         if (r->xsel) { t1_free(r->xsel); seg_del(r->xsel); }
         if (r->sel) seg_del(r->sel);
         r->xsel = r->sel = 0;
         return -1;
     }
-    t1_setglyphs(r->xsel, (const WORD FAR *)r->gid);
+    t1_setglyphs(r->xsel, (const WORD FAR *)RGID(r));
     fmemset(MKFP(r->sel, 0), 0, GC_HEAD);
     r->top = GC_HEAD;
     r->m.asc = scl(r, f->ya);
@@ -1234,7 +1285,7 @@ static int t1_realize(int face, short lfh, BYTE bold)
     r->m.extlead = 0;
     r->m.maxw = scl(r, fi->bbox[2] - fi->bbox[0]) + bold;
     nedge = 0;                                  /* Breite des x         */
-    r->m.avgw = (short)((t1_glyph(r->xsel, r->gid['x' - 32], ppem, r->upem) + 32) >> 6) + bold;
+    r->m.avgw = (short)((t1_glyph(r->xsel, RGID(r)['x' - 32], ppem, r->upem) + 32) >> 6) + bold;
     nedge = 0;
     if (r->m.avgw <= bold)
         r->m.avgw = ppem / 2;
@@ -1270,6 +1321,11 @@ static void tt_hint(struct rfont *r)
         r->xsel = 0;
         return;
     }
+    {                                           /* auf das Noetige kuerzen */
+        DWORD need = (WORD)(DWORD)ti_prep(r->xsel) + lp + 0x100;
+        if (need < 0xFFF0u)
+            fapi_call(FAPI_SEGCTL, SEG_REALLOC, r->xsel, (WORD)((need + 15) & ~15UL));
+    }
     if ((hd = tbl("hdmx", &hl)) != 0 && f_rd16(hd) == 0) {  /* Breiten   */
         WORD nr = f_rd16(hd + 2), i;
         DWORD rs = (DWORD)f_rd16(hd + 4) << 16 | f_rd16(hd + 6), rec = hd + 8;
@@ -1279,7 +1335,7 @@ static void tt_hint(struct rfont *r)
             if (f_rd(rec, (void FAR *)pb, 2) || pb[0] != r->ppem)
                 continue;
             for (k = 0; k < 224; k++)
-                if (r->gid[k] && !f_rd(rec + 2 + r->gid[k], (void FAR *)pb, 1))
+                if (RGID(r)[k] && !f_rd(rec + 2 + RGID(r)[k], (void FAR *)pb, 1))
                     w[k] = pb[0];
             break;
         }
@@ -1307,12 +1363,16 @@ int tt_realize(int face, short lfh, BYTE bold)
         ppem = -lfh;
     else {
         /* Zellenhoehe -> em ueber das Verhaeltnis winAscent+winDescent */
-        static struct rfont t;
-        fmemset((void FAR *)&t, 0, sizeof(t));
-        t.face = (BYTE)face; t.ppem = 1000;
-        if (rf_load(&t, 0))
-            return -1;
-        a = t.m.asc + t.m.desc;
+        a = fc_ad[face];                        /* gemerkt (je Gesicht)  */
+        if (!a) {
+            static struct rfont t;
+            fmemset((void FAR *)&t, 0, sizeof(t));
+            t.face = (BYTE)face; t.ppem = 1000;
+            if (rf_load(&t, 0))
+                return -1;
+            a = t.m.asc + t.m.desc;
+            fc_ad[face] = (WORD)a;
+        }
         ppem = (WORD)(a ? ((long)lfh * 1000 + a / 2) / a : lfh);
     }
     if (ppem < 4) ppem = 4;
@@ -1328,7 +1388,8 @@ int tt_realize(int face, short lfh, BYTE bold)
     r->face = (BYTE)face; r->ppem = ppem; r->bold = bold; r->ital = rq_ital;
     if (rf_load(r, 1))
         return -1;
-    r->sel = seg_new(0xC000u);
+    r->sel = seg_new(GC_INIT);                  /* waechst mit gc_room   */
+    r->selsz = GC_INIT;
     if (!r->sel)
         return -1;
     if (!FC(face)->t1)                          /* TrueType: Hinting     */
@@ -1338,7 +1399,7 @@ int tt_realize(int face, short lfh, BYTE bold)
         r->kind = 2;
         r->xsel = seg_new(T1_XSIZE);
         if (f_open(face) || !(co = tbl("CFF ", 0)) || !r->xsel ||
-            cff_load(FC(face)->path, co, r->xsel, (const WORD FAR *)r->gid,
+            cff_load(FC(face)->path, co, r->xsel, (const WORD FAR *)RGID(r),
                      (BYTE FAR *)MKFP(ws, W_BUF))) {
             seg_del(r->sel);
             if (r->xsel) { t1_free(r->xsel); seg_del(r->xsel); }
@@ -1679,6 +1740,25 @@ static void fill(short x0, short y0, WORD w, WORD h, WORD pitch)
     }
 }
 
+/* Platz fuer sz Byte im Glyphensegment; es waechst in 4-KB-Schritten bis
+   48 KB (vorher je Schrift fest 48 KB - bei acht Plaetzen zu viel fuer
+   4 MB). 0 = voll */
+static int gc_room(struct rfont *r, WORD sz)
+{
+    DWORD need = (DWORD)r->top + sz, n;
+    if (need <= r->selsz)
+        return 1;
+    if (need > 0xC000u)
+        return 0;
+    n = (need + 0x1FFFu) & ~0xFFFUL;
+    if (n > 0xC000u)
+        n = 0xC000u;
+    if (FAPI_FAILED(fapi_call(FAPI_SEGCTL, SEG_REALLOC, r->sel, (WORD)n)))
+        return 0;
+    r->selsz = (WORD)n;
+    return 1;
+}
+
 /* ---- Glyphe holen (aus dem Speicher oder neu gerastert) -------------- */
 const BYTE FAR *tt_glyph(int ri, BYTE ch, const struct ttg FAR * FAR *gout)
 {
@@ -1696,11 +1776,11 @@ const BYTE FAR *tt_glyph(int ri, BYTE ch, const struct ttg FAR * FAR *gout)
     if (r->kind) {                              /* Type 1, CFF (t1.c)    */
         nedge = 0;
         if (r->kind == 1)
-            adv = (WORD)((t1_glyph(r->xsel, r->gid[c], r->ppem, r->upem) + 32) >> 6) + r->bold;
+            adv = (WORD)((t1_glyph(r->xsel, RGID(r)[c], r->ppem, r->upem) + 32) >> 6) + r->bold;
         else {
             if (f_open(r->face))
                 return 0;
-            gid = r->gid[c];
+            gid = RGID(r)[c];
             adv = f_rd16(r->o_hmtx + (DWORD)(gid < r->nhm ? gid : r->nhm - 1) * 4);
             adv = (WORD)scl(r, (short)adv) + r->bold;
             cff_glyph(r->xsel, c, r->ppem, r->upem);
@@ -1724,7 +1804,7 @@ const BYTE FAR *tt_glyph(int ri, BYTE ch, const struct ttg FAR * FAR *gout)
     } else {
     if (f_open(r->face))
         return 0;
-    gid = r->gid[c];
+    gid = RGID(r)[c];
     /* Vorschub aus hmtx */
     adv = f_rd16(r->o_hmtx + (DWORD)(gid < r->nhm ? gid : r->nhm - 1) * 4);
     adv = (WORD)scl(r, (short)adv) + r->bold;
@@ -1784,11 +1864,16 @@ const BYTE FAR *tt_glyph(int ri, BYTE ch, const struct ttg FAR * FAR *gout)
         }
     }
     sz = pitch * h;
-    if ((DWORD)r->top + sz > 0xC000u) {         /* voll: alles verwerfen  */
+    if (!gc_room(r, sz)) {                      /* voll: alles verwerfen  */
         fmemset(MKFP(r->sel, 0), 0, GC_HEAD);
         r->top = GC_HEAD;
         g->adv = (BYTE)(adv > 255 ? 255 : adv);
         g->ok = 1;
+        if (!gc_room(r, sz)) {                  /* waechst nicht: leer    */
+            g->w = g->h = 0;
+            g->off = 0;
+            return (const BYTE FAR *)MKFP(r->sel, 0);
+        }
     }
     fmemcpy(MKFP(r->sel, r->top), MKFP(ws, W_ROW), sz);
     g->off = r->top;
@@ -1799,9 +1884,27 @@ const BYTE FAR *tt_glyph(int ri, BYTE ch, const struct ttg FAR * FAR *gout)
     return (const BYTE FAR *)MKFP(r->sel, g->off);
 }
 
+/* Vorschub eines Zeichens (GetCharWidth, GetTextExtent). Ab TT_LINADV
+   Punkten je em ohne Rastern: hdmx, sonst linear wie ungehintet -
+   PowerPoint 4 misst Text in Groessen bis 183 Punkte je em und liess
+   dafuer jede Glyphe hinten und rastern (auf dem 386 Minuten je Folie;
+   Windows 3.1 rechnet in diesen Groessen ebenfalls linear) */
+#define TT_LINADV 48
 WORD tt_adv(int ri, BYTE ch)
 {
+    struct rfont *r = &rf[ri];
     const struct ttg FAR *g;
+    WORD c = ch < 32 ? 0 : ch - 32, gid, adv;
+    g = (const struct ttg FAR *)MKFP(r->sel, c * sizeof(struct ttg));
+    if (!g->ok && !IS_RASTER(r) && !r->kind && r->ppem >= TT_LINADV &&
+        !f_open(r->face)) {
+        if (r->xsel && ti_hdmx(r->xsel)[c])
+            return ti_hdmx(r->xsel)[c] + r->bold;
+        gid = RGID(r)[c];
+        adv = f_rd16(r->o_hmtx + (DWORD)(gid < r->nhm ? gid : r->nhm - 1) * 4);
+        adv = (WORD)scl(r, (short)adv) + r->bold;
+        return adv > 255 ? 255 : adv;
+    }
     tt_glyph(ri, ch, &g);
     return g->adv;
 }

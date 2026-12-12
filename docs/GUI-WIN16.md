@@ -3582,6 +3582,63 @@ möglich“ – es fordert `GlobalAlloc(GMEM_MOVEABLE, 0)` an und bekommt
 wie unter Windows einen verworfenen Block; woher die Größe 0 kommt, ist
 noch nicht gefunden.
 
+## PowerPoint 4 auf dem 386: Schriftplätze statt Minuten (12.12.2026, 6.6)
+
+Vergleich auf demselben 86Box-Rechner (386DX/40, 4 MB, AHA-154xC,
+`n386q`; Windows 3.1 mit VGA.DRV und SMARTDRV als `w386v`), PowerPoint 4
+mit Tipps → leere Präsentation → „Neue Folie“ (Titelfolie), danach
+Tippen in den Titel (Tasten alle 3 s, dann alle 0,3 s):
+
+| Schritt | Windows 3.1 | AT-DOS vorher | AT-DOS jetzt |
+|---|---|---|---|
+| „Neue Folie“ → Folie fertig | ~3,5 s | ~5½ min (bei 8 MB länger) | ~23 s |
+| eine Taste im Titel | < 1 s | ~10 s, Zeichen gingen verloren | < 1,5 s (Bildtakt der Messung) |
+| „testdruck ppt hallo welt“ (0,3 s Abstand) | vollständig | „ t lowe“ | vollständig |
+
+**Ursache** (Profil: CS:EIP-Stichproben über den QEMU-Monitor, dazu
+Zähler in `ttf.c`): die Hälfte der Rechenzeit im Bytecode-Interpreter
+(`run`, `muldiv` in `gui/ttint.c`), fast nur zum Rastern. PowerPoint
+benutzt reihum sechs bis sieben Schriftgrößen – Bildschirm (40 %),
+Folienvorschau, und zum Messen Times/Arial mit 133 und 183 Punkten je em
+(GetTextExtent/GetCharWidth). Bei vier Plätzen mit LRU verdrängte jeder
+Zugriff einen anderen: neu verwirklichen, Hinting einrichten, alle
+Glyphen neu hinten und rastern. Für drei Folien zählte das Protokoll 81
+Verwirklichungen und 8.551 gerasterte Glyphen (in QEMU 23 s Rasterzeit,
+auf dem 386 Minuten), jetzt 22 und 159 (0,25 s). Ein 183-Punkte-Glyph
+passte zudem kaum in den 48-KB-Speicher („voll: alles verwerfen“).
+
+**Änderungen** (`gui/ttf.c`):
+- `NRF` 8 statt 4. Die Zeichentabelle `gid[224]` (448 Byte je Platz) liegt
+  dafür fern in `rf_gid[]` (`RGID(r)`); DGROUP sinkt um 7E0h (heute B190h).
+- Glyphensegment beginnt mit Kopf + 4 KB und wächst in 4-KB-Schritten bis
+  48 KB (`gc_room`, `SEG_REALLOC`); das Hinting-Segment wird nach
+  `ti_layout` auf das Nötige gekürzt (vorher je Platz fest 64 KB + 48 KB –
+  bei acht Plätzen zu viel für 4 MB).
+- `tt_adv` (Zeichenbreite) rastert ab `TT_LINADV` = 48 Punkten je em nicht
+  mehr: Breite aus `hdmx`, sonst linear aus `hmtx` wie ungehintet (Windows
+  rechnet in diesen Größen ebenfalls linear).
+- Tabellenverzeichnis der offenen Schriftdatei einmal lesen (`tbl` las
+  vorher je Suche bis 2 × 64 Seek/Read-Aufrufe, `rf_load` sucht acht
+  Tabellen); Verhältnis winAscent + winDescent je Gesicht gemerkt
+  (`fc_ad`, jede positive lfHeight lud sonst die Köpfe neu); Merkliste der
+  letzten acht `tt_find`-Ergebnisse – für Ersatzschriften (Arial → AT
+  Sans) las jedes TextOut sonst WIN.INI `[FontSubstitutes]`; Windows liest
+  den Abschnitt auch nur beim Start.
+- Nebenbei: scheiterte das Aufnehmen einer Schriftdatei, öffnete der
+  nächste Versuch auf demselben Platz die alte Datei nicht neu.
+
+Die verlorenen Tasten selbst hatten eine zweite Ursache in `gui/user.c`
+(Ring der ausstehenden WM_CHAR mit 8 Plätzen), behoben in 4ccc139
+(„Zeichen an die eigene WM_KEYDOWN binden“). Die Messung oben lief
+noch ohne diesen Fix – die Zeichen kamen trotzdem an, weil PowerPoint
+jetzt schneller übersetzt, als getippt wird. Rest gegen Windows (~23 s statt
+3,5 s für eine neue Folie): Regionen/Beschneidung in `gdi.c` und der
+Interpreter selbst (286-Code, Segmentregister je Zugriff).
+
+Geprüft: QEMU (486, 4 MB; Folie 1 pixelgleich mit vorher), 86Box `n386q`
+mit 4 MB (Tabelle oben), Win16-Testreihe (nach dem Zusammenführen mit 4ccc139) 217 gleich, 5 gewollt/frei,
+0 ungeklärt.
+
 ## Verlauf aus CLAUDE.md
 
 Aus CLAUDE.md hierher verschoben (08.12.2026, Wunsch des Nutzers: CLAUDE.md
