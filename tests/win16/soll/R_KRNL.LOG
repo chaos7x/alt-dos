@@ -105,6 +105,23 @@ KERNEL.File.GetTempFileName.ok ja
 KERNEL.File.GetTempFileName.tmp ja
 KERNEL.File.GetTempFileName.fest 4660
 KERNEL.File.GetTempFileName.fest.name "~RTS1234.TMP"
+# GetTempFileName mit TF_FORCEDRIVE, C: steht in C:\RTMPDIR
+KERNEL.File.TmpForce.chdir 1
+KERNEL.File.TmpForce.rueck.ok ja
+KERNEL.File.TmpForce.name "C:~COMxxxx.TMP"
+KERNEL.File.TmpForce.rueck.imNamen ja
+KERNEL.File.TmpForce.imUnterverz ja
+KERNEL.File.TmpForce.imStamm nein
+KERNEL.File.TmpForce.LwC.rueck.ok ja
+KERNEL.File.TmpForce.LwC.name "C:~COMxxxx.TMP"
+KERNEL.File.TmpForce.LwC.rueck.imNamen ja
+KERNEL.File.TmpForce.LwC.imUnterverz ja
+KERNEL.File.TmpForce.LwC.imStamm nein
+KERNEL.File.TmpForce.fest.rueck 17185
+KERNEL.File.TmpForce.fest.name "C:~COM4321.TMP"
+KERNEL.File.TmpForce.lw0.rueck 17185
+KERNEL.File.TmpForce.lw0.mitPfad ja
+KERNEL.File.TmpForce.lw0.ende "~COM4321.TMP"
 KERNEL.Module.GetModuleHandle.KERNEL ja
 KERNEL.Module.GetModuleHandle.kernel ja
 KERNEL.Module.GetModuleHandle.fehlt 0

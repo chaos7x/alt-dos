@@ -10,6 +10,7 @@
 
 static char ini[144];
 static char b[256];
+static void t_tmpforce(void);
 
 static void t_atom(void)
 {
@@ -215,6 +216,120 @@ static void t_file(void)
     lg_num("GetTempFileName.fest", n);
     n = lstrlen(b);
     lg_str("GetTempFileName.fest.name", n > 12 ? b + n - 12 : b);
+    t_tmpforce();
+}
+
+/* INT 21h mit DS:DX = p (39h MKDIR, 3Ah RMDIR, 3Bh CHDIR); Rueckgabe AX,
+   -1 bei Fehler. dos_drv: DL = Wert (0Eh Laufwerk waehlen, 19h holen) */
+static int dos(BYTE fn, LPCSTR p)
+{
+    WORD s = SELECTOROF(p), o = OFFSETOF(p), r = 0;
+    BYTE f = fn;
+    _asm {
+        push ds
+        mov ah, f
+        mov dx, o
+        mov ds, s
+        int 21h
+        pop ds
+        jnc ok
+        mov ax, 0FFFFh
+    ok: mov r, ax
+    }
+    return (int)r;
+}
+static int dos_drv(BYTE fn, BYTE d)
+{
+    WORD r = 0;
+    BYTE f = fn, v = d;
+    _asm {
+        mov ah, f
+        mov dl, v
+        int 21h
+        mov ah, 0
+        mov r, ax
+    }
+    return (int)r;
+}
+
+/* Dateiname ohne Laufwerk und Pfad */
+static LPSTR base_of(LPSTR s)
+{
+    LPSTR r = s;
+    for (; *s; s++)
+        if (*s == '\\' || *s == ':')
+            r = s + 1;
+    return r;
+}
+
+/* Name "X:~COMxxxx.TMP": die vier Ziffern (Zeit) durch xxxx ersetzen */
+static void tmp_mask(LPSTR s)
+{
+    LPSTR t = s;
+    for (; *t; t++)
+        if (t[0] == '~' && t[1] == 'C' && t[2] == 'O' && t[3] == 'M' && lstrlen(t) >= 8) {
+            t[4] = t[5] = t[6] = t[7] = 'x';
+            return;
+        }
+}
+
+/* GetTempFileName mit TF_FORCEDRIVE (80h | Laufwerk), nachdem das
+   aktuelle Verzeichnis von C: per INT 21h 3Bh ein Unterverzeichnis ist
+   (so ruft das Setup von Office 4.2c): Text, Rueckgabe, wo die Datei
+   liegt; dazu Laufwerk 0 und C: als aktuelles Laufwerk */
+static void t_tmpforce(void)
+{
+    static char nm[144], p2[144];
+    OFSTRUCT of;
+    WORD n;
+    int cur, i;
+    lg_note("GetTempFileName mit TF_FORCEDRIVE, C: steht in C:\\RTMPDIR");
+    dos(0x39, "C:\\RTMPDIR");
+    lg_num("TmpForce.chdir", dos(0x3B, "C:\\RTMPDIR") != -1);
+    for (i = 0; i < 2; i++) {
+        const char *k = i ? "TmpForce.LwC" : "TmpForce";
+        cur = dos_drv(0x19, 0);
+        if (i)
+            dos_drv(0x0E, 2);                   /* C: aktuelles Laufwerk */
+        n = GetTempFileName(0x80 | 'C', "COM", 0, nm);
+        if (i)
+            dos_drv(0x0E, (BYTE)cur);
+        wsprintf(p2, "%s.rueck.ok", (LPSTR)k);
+        lg_yes(p2, n != 0);
+        lstrcpy(b, nm);
+        tmp_mask(b);
+        wsprintf(p2, "%s.name", (LPSTR)k);
+        lg_str(p2, b);
+        /* passt die Rueckgabe zu den vier Ziffern im Namen? */
+        wsprintf(b, "%04X", n);
+        wsprintf(p2, "%s.rueck.imNamen", (LPSTR)k);
+        {
+            LPSTR z = lstrlen(nm) >= 8 ? nm + lstrlen(nm) - 8 : nm;
+            lg_yes(p2, z[0] == b[0] && z[1] == b[1] && z[2] == b[2] && z[3] == b[3]);
+        }
+        /* wo liegt die Datei? */
+        wsprintf(p2, "C:\\RTMPDIR\\%s", base_of(nm));
+        wsprintf(b, "%s.imUnterverz", (LPSTR)k);
+        lg_yes(b, OpenFile(p2, &of, OF_EXIST) != HFILE_ERROR);
+        if (OpenFile(p2, &of, OF_EXIST) != HFILE_ERROR)
+            OpenFile(p2, &of, OF_DELETE);
+        wsprintf(p2, "C:\\%s", base_of(nm));
+        wsprintf(b, "%s.imStamm", (LPSTR)k);
+        lg_yes(b, OpenFile(p2, &of, OF_EXIST) != HFILE_ERROR);
+        if (OpenFile(p2, &of, OF_EXIST) != HFILE_ERROR)
+            OpenFile(p2, &of, OF_DELETE);
+    }
+    /* fester Wert: legt nichts an */
+    n = GetTempFileName(0x80 | 'C', "COM", 0x4321, nm);
+    lg_num("TmpForce.fest.rueck", n);
+    lg_str("TmpForce.fest.name", nm);
+    /* Laufwerk 0: TEMP (Pfad haengt an der Einrichtung) */
+    n = GetTempFileName(0, "COM", 0x4321, nm);
+    lg_num("TmpForce.lw0.rueck", n);
+    lg_yes("TmpForce.lw0.mitPfad", nm[1] == ':' && nm[2] == '\\');
+    lg_str("TmpForce.lw0.ende", lstrlen(nm) > 12 ? nm + lstrlen(nm) - 12 : nm);
+    dos(0x3B, "C:\\");
+    dos(0x3A, "C:\\RTMPDIR");
 }
 
 static void t_mod(HINSTANCE hi)
