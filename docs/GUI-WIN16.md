@@ -2530,6 +2530,18 @@ gemeldet, in QEMU 16 MB mit `atdos-hd600.vhd` nachgestellt):
   Dabei fiel in den Tastaturvorgaben `"type\04\0subtype\00\0"` auf:
   `\04` ist in C ein Oktal-Escape – der Eintrag hieß `type<04h>=subtype`,
   `oemansi.bin` fehlte; jetzt getrennt geschrieben.
+- Flackern beim Kopieren (12.12.2026, vom Nutzer gemeldet): je Datei
+  setzt Setup die Zeile „Zieldatei“ neu (SetDlgItemText, Neuzeichnen mit
+  ExtTextOut und ETO_OPAQUE in „Helv“ = TrueType über den Ersatz).
+  `tt_text` (gui/gdi.c) füllte erst das Rechteck und rasterte dann jede
+  noch nicht zwischengespeicherte Glyphe – so lange stand die Zeile leer
+  bzw. halb geschrieben (in einer schnellen Bildfolge aus QEMU zu sehen:
+  „C:\MS“, Rest grau). Jetzt werden alle Glyphen des Textes vor dem
+  Füllen gerastert, danach folgen nur noch Kopien aus dem Zwischenspeicher.
+  Bildfolge in QEMU (400 Bilder, 39 Dateiwechsel): kein halb gezeichnetes
+  Bild mehr (vorher eins bei 15), die Fortschrittsanzeige wächst ohne
+  leere Zwischenbilder. Die Bildtafeln baut Setup selbst in Stufen auf.
+  DGROUP unverändert (B980h).
 
 ## Drucken (08.12.2026, Plan des Nutzers: „erst Office fertig, danach das Drucken“)
 

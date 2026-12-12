@@ -3453,6 +3453,11 @@ static BOOL tt_text(struct dcs FAR *d, int t, BYTE FAR *l, short X, short Y, WOR
     else
         base = Y + m->asc;
     top = base - m->asc;
+    if ((r && (opt & 2)) || d->bkmode == 2) {   /* erst rastern, dann fuellen: */
+        const struct ttg FAR *g;        /* sonst stand die Flaeche leer,  */
+        for (i = 0; i < n; i++)         /* bis jede Glyphe gerastert war  */
+            tt_glyph(t, (BYTE)s[i], &g);    /* (Flackern im Office-Setup) */
+    }
     if (r && (opt & 2))                 /* ETO_OPAQUE                   */
         cfill(d, LX(d, r->left), LY(d, r->top), LX(d, r->right), LY(d, r->bottom), bg, 0);
     else if (d->bkmode == 2)
