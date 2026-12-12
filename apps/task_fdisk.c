@@ -6,6 +6,12 @@
  *   FDISK /STATUS    Partitionen aller Platten anzeigen
  *   FDISK /MBR       Startcode des MBR erneuern (Tabelle bleibt)
  *
+ * Aktiv kann auch ein logisches Laufwerk sein (12.12.2026, wie DR-DOS 7
+ * und PTS-DOS): dann tragen der Eintrag der erweiterten Partition im MBR
+ * und der erste Eintrag der EBR dieses Laufwerks 80h; der AT-DOS-MBR
+ * (boot/mbr.asm) folgt der EBR-Kette. Fremde Bootmanager brauchen das
+ * nicht, sie starten den ersten Sektor des Laufwerks direkt.
+ *
  * Zugriff ueber DosOpenDisk (ganze Platte, gesperrt). Geschrieben wird
  * sofort nach jeder bestaetigten Aenderung; die Laufwerksbuchstaben
  * vergibt der Kernel beim Start, daher nach Aenderungen neu starten.
@@ -187,6 +193,7 @@ static int load_disk(void)
         while (nlg < MAXLOG && !rw(ebr, 0) && sec[510] == 0x55 && sec[511] == 0xAA) {
             e = sec + 0x1BE;
             if (e[4] && get32(e + 12)) {
+                lg[nlg].boot = e[0];
                 lg[nlg].type = e[4];
                 lg[nlg].start = ebr + get32(e + 8);
                 lg[nlg].size = get32(e + 12);
@@ -231,7 +238,7 @@ static int write_ebrs(void)
             sec[k] = 0;
         e = i == 0 ? pt[ext].start : lg[i].start - spt;
         if (i < nlg)
-            set_entry(sec + 0x1BE, 0, lg[i].type, lg[i].start - e, lg[i].start, lg[i].size);
+            set_entry(sec + 0x1BE, lg[i].boot, lg[i].type, lg[i].start - e, lg[i].start, lg[i].size);
         if (i + 1 < nlg) {
             en = lg[i + 1].start - spt;
             set_entry(sec + 0x1CE, 0, 5, en - pt[ext].start, en,
@@ -393,7 +400,7 @@ static int field(int r, const char *text, const char *def, const char *allow)
         ;
     if (allow[i] && w < 5)
         w = 5;                          /* Groesse in MByte oder %      */
-    if (slen(allow) > 20)
+    if (slen(allow) > 30)
         w = 11;                         /* Datentraegerbezeichnung      */
     scopy(tb, text, sizeof(tb));        /* text darf in ln liegen       */
     lclr();
@@ -585,15 +592,17 @@ static void total_line(int r)
     at(r, 0, ln);
 }
 
-/* logische Laufwerke ab Zeile r -> naechste Zeile */
+/* logische Laufwerke ab Zeile r -> naechste Zeile; nicht ueber Zeile
+   log_lim hinaus (Festlegen der aktiven Partition) */
+static int log_lim = 21;
 static int draw_logs(int r)
 {
     static char label[12], sys[10];
     unsigned i;
     char lw[3];
 
-    at(r++, 4, "Lw  Bezeichnung   MByte   System    benutzt");
-    for (i = 0; i < nlg; i++) {
+    at(r++, 4, "Lw  Bezeichnung   MByte   System    benutzt  Status");
+    for (i = 0; i < nlg && r <= log_lim; i++) {
         lclr();
         lw[0] = letter(lg[i].start, lg[i].size);
         lw[1] = ':';
@@ -609,6 +618,8 @@ static int draw_logs(int r)
         lput(30, is_fat(lg[i].type) ? sys : "Nicht-DOS");
         lput(40, ns(pct(lg[i].size, pt[ext].size), 4));
         lput(44, "%");
+        if (lg[i].boot == 0x80 && pt[ext].boot == 0x80)
+            lput(50, "A");
         lend();
         at(r++, 0, ln);
     }
@@ -908,37 +919,111 @@ static void menu_create(void)
     }
 }
 
+/* Startcode im MBR ist der von AT-DOS (kennt logische Laufwerke)? */
+static int own_mbr(void)
+{
+    unsigned i;
+    if (rw(0, 0))
+        return 0;
+    for (i = 0; i < 446; i++)
+        if (sec[i] != mbr_code[i])
+            return 0;
+    return 1;
+}
+
+static char lw_msg[] = "?:";
 static void menu_active(void)
 {
     long k;
-    unsigned i;
+    unsigned i, l = MAXLOG;
+    int r, own;
+    char c;
     for (;;) {
         screen("Festlegen der aktiven Partition");
         cur_disk(5);
-        draw_parts(7);
-        total_line(14);
+        r = draw_parts(7);
+        if (ext < 4 && nlg) {           /* logische Laufwerke: per Buchstabe */
+            log_lim = 19;
+            r = draw_logs(r + 1);
+            log_lim = 21;
+        }
+        total_line(r < 14 ? 14 : r + 1);
         esc_line("dr\x81" "cken, um zu den FDISK-Optionen zur\x81" "ckzukehren");
-        if (field(16, "Geben Sie die Nummer der Partition ein, die aktiviert werden soll", "", "1234") < 0)
+        if (field(r < 14 ? 16 : r + 2,
+                  ext < 4 && nlg ? "Partition (Nummer) oder logisches Laufwerk (Buchstabe) aktivieren"
+                                 : "Geben Sie die Nummer der Partition ein, die aktiviert werden soll",
+                  "", "1234CDEFGHIJKLMNOPQRSTUVWXYZ") < 0)
             return;
-        k = numval(0);
-        if (k < 1 || k > 4 || !pt[k - 1].type) {
+        c = lb[0];
+        if (!c || lb[1]) {
             error("Unzul\x84ssige Eingabe.");
             continue;
         }
-        if (!is_fat(pt[k - 1].type)) {
-            error("Nur prim\x84re DOS-Partitionen k\x94nnen aktiviert werden.");
-            wait_esc(0);
-            return;
+        if (c >= 'C') {                 /* logisches Laufwerk           */
+            for (l = 0; l < nlg && letter(lg[l].start, lg[l].size) != c; l++)
+                ;
+            if (l == nlg || ext == 4) {
+                error("Unzul\x84ssige Eingabe.");
+                continue;
+            }
+            if (!is_fat(lg[l].type)) {
+                error("Nur DOS-Laufwerke k\x94nnen aktiviert werden.");
+                wait_esc(0);
+                return;
+            }
+            own = own_mbr();
+            if (!own && disk == 0) {    /* fremder oder alter Startcode */
+                k = yn(r < 14 ? 18 : r + 4,
+                       "Startcode des MBR durch den von AT-DOS ersetzen (J/N)", 1);
+                if (k < 0)
+                    return;
+                if (k && rw(0, 0) == 0) {
+                    for (i = 0; i < 446; i++)
+                        sec[i] = mbr_code[i];
+                    sec[510] = 0x55;
+                    sec[511] = 0xAA;
+                    if (rw(0, 1)) {
+                        write_failed();
+                        wait_esc(0);
+                        return;
+                    }
+                    changed = 1;
+                }
+            }
+            for (i = 0; i < 4; i++)
+                pt[i].boot = (unsigned char)(i == ext ? 0x80 : 0);
+            for (i = 0; i < nlg; i++)
+                lg[i].boot = (unsigned char)(i == l ? 0x80 : 0);
+        } else {
+            k = c - '0';
+            if (k < 1 || k > 4 || !pt[k - 1].type) {
+                error("Unzul\x84ssige Eingabe.");
+                continue;
+            }
+            if (!is_fat(pt[k - 1].type)) {
+                error("Nur prim\x84re DOS-Partitionen k\x94nnen aktiviert werden.");
+                wait_esc(0);
+                return;
+            }
+            for (i = 0; i < 4; i++)
+                pt[i].boot = (unsigned char)(i == (unsigned)(k - 1) ? 0x80 : 0);
+            for (i = 0; i < nlg; i++)   /* Kennungen in den EBRs weg    */
+                lg[i].boot = 0;
         }
-        for (i = 0; i < 4; i++)
-            pt[i].boot = (unsigned char)(i == (unsigned)(k - 1) ? 0x80 : 0);
-        if (write_mbr())
+        if (write_mbr() || write_ebrs())
             write_failed();
         else {
             lclr();
-            lput(4, "Partition ");
-            lput(14, ns((unsigned long)k, 0));
-            lput(16, "wurde aktiviert.");
+            if (c >= 'C') {
+                lw_msg[0] = c;
+                lput(4, "Logisches Laufwerk ");
+                lput(23, lw_msg);
+                lput(26, "wurde aktiviert.");
+            } else {
+                lput(4, "Partition ");
+                lput(14, ns((unsigned long)k, 0));
+                lput(16, "wurde aktiviert.");
+            }
             lend();
             error(ln + 4);
         }
@@ -1237,6 +1322,12 @@ static void main_menu(void)
     for (act = 0, i = 0; i < 4; i++)
         if (pt[i].type && pt[i].boot == 0x80)
             act = 1;
+    if (ext < 4 && pt[ext].boot == 0x80) {   /* erweitert aktiv: ein    */
+        act = 0;                        /* logisches Laufwerk muss es sein */
+        for (i = 0; i < nlg; i++)
+            if (lg[i].boot == 0x80)
+                act = 1;
+    }
     if (!act && disk == 0) {
         error("ACHTUNG! Keine Partition ist aktiv - Festplatte 1 kann nicht gestartet");
         at(23, 4, "werden, bis eine Partition aktiviert wurde.");

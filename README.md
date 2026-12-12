@@ -1261,7 +1261,11 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   „PRI HPFS“ mit Bezeichnung und Buchstaben;
   `/MBR` erneuert den Startcode (der MBR von AT-DOS lädt über LBA und die
   BIOS-Geometrie). Logische Laufwerke in erweiterten Partitionen hängt der
-  Kernel beim Start ein, auch auf Platten von MS-DOS.
+  Kernel beim Start ein, auch auf Platten von MS-DOS. Aktiv kann seit 6.6
+  auch ein logisches Laufwerk sein (Eingabe des Buchstabens, Kennung wie
+  DR-DOS 7: erweiterte Partition und EBR des Laufwerks 80h) – der
+  AT-DOS-MBR folgt dann der EBR-Kette; FDISK bietet an, fremden
+  MBR-Startcode zu ersetzen.
 - `SYS [Quelle:] Ziel: [/A]` überträgt `ATDOS.SYS`, `CMD.EXE`, `\DOS\SYSTEM`,
   `CHKDSK.EXE` und (falls fehlend) `CONFIG.SYS`/`AUTOEXEC.CMD`, dazu den
   Startcode in den Bootsektor; mit `/A` zusätzlich alle Programme aus
@@ -2211,6 +2215,10 @@ liegen. Gelesen wird per BIOS über CHS; Sektoren hinter Zylinder 1023
 (ab knapp 8 GB) lesen MBR, FAT16- und HPFS-Bootsektor seit 6.6 über die
 LBA-Erweiterung (INT 13h/42h) – alte BIOS ohne sie bleiben beim CHS-Weg
 (der FAT32-Bootsektor nutzt LBA schon immer, wenn das BIOS es kann).
+AT-DOS startet auch von einem logischen Laufwerk: über den eigenen MBR
+(FDISK, aktives logisches Laufwerk) oder jeden fremden Bootmanager; SYS
+berichtigt dafür den Partitionsanfang im Bootsektor
+(`docs/HPFS-NTFS.md` „Start von einem logischen Laufwerk“).
 
 Die Plattentreiber stehen in `CONFIG.SYS` auf eben der Platte, die sie erst
 lesbar machen. Wie bei OS/2 liest der Kernel deshalb noch im Real Mode über

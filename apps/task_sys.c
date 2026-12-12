@@ -8,7 +8,9 @@
  * dazu \DOS\SYSTEM (die Treiber braucht der Start von Platte), CHKDSK.EXE
  * (Pruefung beim Start) und - wenn
  * auf dem Ziel noch nicht vorhanden - CONFIG.SYS und AUTOEXEC.CMD. Danach
- * bekommt der Bootsektor den AT-DOS-Startcode, der BPB bleibt. HPFS (6.6):
+ * bekommt der Bootsektor den AT-DOS-Startcode, der BPB bleibt (bis auf
+ * den Partitionsanfang, Byte 28: SYS setzt ihn absolut, 12.12.2026 -
+ * Start von logischen Laufwerken). HPFS (6.6):
  * der ganze Bootblock (Sektoren 0-15, boot/hpfsboot.asm mit Micro-FSD)
  * aus \DOS\SYSTEM\HPFSBOOT.BIN der Quelle, ebenfalls ohne den BPB
  * (eingebaut waere SYS.EXE 8 KB groesser - Diskette 1 ist voll).
@@ -195,6 +197,18 @@ void main(void)
         if (i < 3 || i >= (f32 ? 0x5A : 0x3E))
             bs[i] = (hp ? hb : f32 ? boot_32 :
                      (fi.flags & FSI_REMOVABLE) ? boot_fd : boot_hd)[i];
+    /* Startcode liest ab dem Anfang im BPB (Byte 28): muss absolut
+       sein, auch bei logischen Laufwerken (fremde FORMAT schrieben dort
+       den Abstand zur EBR, meist 63) - den Wert des Kernels nehmen */
+    if (!(fi.flags & FSI_REMOVABLE) &&
+        (bs[28] != (unsigned char)fi.hidden || bs[29] != (unsigned char)(fi.hidden >> 8) ||
+         bs[30] != (unsigned char)(fi.hidden >> 16) || bs[31] != (unsigned char)(fi.hidden >> 24))) {
+        bs[28] = (unsigned char)fi.hidden;
+        bs[29] = (unsigned char)(fi.hidden >> 8);
+        bs[30] = (unsigned char)(fi.hidden >> 16);
+        bs[31] = (unsigned char)(fi.hidden >> 24);
+        puts("Partitionsanfang im Bootsektor berichtigt.\r\n");
+    }
     {
         static unsigned long pos;
         pos = 0;

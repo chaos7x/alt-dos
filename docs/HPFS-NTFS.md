@@ -416,8 +416,9 @@ OS/2 1.2 lief mit HPFS auf 286ern mit 2–4 MB – auch historisch stimmig.
   386DX/40 4 MB und `arb1374` 386SX/40 2 MB, Platte am AHA-154xC
   (BIOS-Geometrie 64/32 statt 16/63): Start von `atdos-hpfs.img`,
   CHKDSK, DOS-Box (`COMMAND /C DIR`), SHUTDOWN; hpfsck.py danach
-  sauber. LBA im Bootblock erledigt (11.12.2026, unten); offen: Start
-  von einer logischen Partition. SETUP auf HPFS: siehe „Umwandeln“.
+  sauber. LBA im Bootblock erledigt (11.12.2026, unten), Start von
+  einem logischen Laufwerk erledigt (12.12.2026, unten). SETUP auf
+  HPFS: siehe „Umwandeln“.
 
 ### LBA in den Startsektoren (11.12.2026)
 
@@ -444,6 +445,71 @@ Gegenprobe mit dem alten MBR: „Kein Betriebssystem“. 86Box: P3B-F
 Eingabe, alter MBR dort ebenfalls „Kein Betriebssystem“; `asus386`
 386DX/40 mit AHA-154xC (CHS-Weg) mit `atdos-hd.img` und
 `atdos-hpfs.img` bis zur Eingabe.
+
+### Start von einem logischen Laufwerk (12.12.2026)
+
+Wunsch des Nutzers: kein eigener Bootmanager („Der kleine Weg klingt
+doch gut? Da kann man jeden anderen Boot-Manager nutzen?“). Gilt für
+FAT16, FAT32 und HPFS gleich.
+
+- **Startfähig ist jedes logische Laufwerk** schon über den Bootsektor:
+  `hdboot`, der FAT32-Bootsektor und der HPFS-Bootblock lesen ab dem
+  Partitionsanfang im BPB (Byte 28), nicht aus der Tabelle. Dort muss
+  der absolute Anfang stehen (ab Plattenbeginn). FORMAT, UHPFS und
+  CONVERT schreiben ihn so (`DosQFSInfo().hidden` = `vol[].start`);
+  `preload`/`find_boot_vol` finden das Laufwerk über Anfang +
+  Seriennummer und machen es zu C:. Fremde Bootmanager (GRUB, OS/2-
+  Bootmanager, XOSL …) laden den ersten Sektor des Laufwerks und
+  springen hinein – mehr braucht es nicht.
+- **SYS** setzt Byte 28 auf den Wert des Kernels, wenn er abweicht
+  („Partitionsanfang im Bootsektor berichtigt.“): alte FORMAT-Programme
+  schrieben bei logischen Laufwerken den Abstand zur EBR (meist 63).
+- **AT-DOS-MBR** (`boot/mbr.asm`, Kennzeichnung wie DR-DOS 7 und
+  PTS-DOS): ist der aktive Eintrag die erweiterte Partition (05h/0Fh),
+  folgt er der EBR-Kette (höchstens 32 Glieder, je Glied ein Sektor
+  nach 7E00h, CHS mit BIOS-Geometrie, LBA hinter Zylinder 1023 bzw.
+  ohne BIOS-Geometrie) und startet das erste logische Laufwerk, dessen
+  EBR-Eintrag 80h trägt. DS:SI zeigt auf diesen Eintrag (im EBR bei
+  7E00h) mit absolutem Anfang. Kein Glied aktiv: „Keine aktive
+  Partition“. Platz: der MBR war mit 307 Byte belegt, jetzt 445 von
+  446 – Variablen liegen deshalb hinter dem verschobenen MBR ab 0800h,
+  Lesen ist ein Unterprogramm, die Geometrie wird einmal gefragt. Nach
+  INT 13h/42h nimmt der MBR den Puffer aus dem Paket statt aus BX.
+  286-Code wie bisher (5.x übernimmt ihn unverändert).
+- **FDISK** „Festlegen der aktiven Partition“: Nummer 1–4 für primäre
+  Partitionen, Laufwerksbuchstabe für logische (Spalte „Status“ in der
+  Liste der logischen Laufwerke). Logisch: 80h in dessen EBR und auf dem
+  Eintrag der erweiterten Partition, alle anderen Kennungen weg; steht
+  im MBR fremder oder alter Startcode, fragt FDISK, ob es ihn durch den
+  von AT-DOS ersetzen soll (nur Platte 1). Primär: Kennungen in allen
+  EBRs werden gelöscht. Die Warnung „Keine Partition ist aktiv“ gilt
+  auch für eine aktive erweiterte Partition ohne aktives Laufwerk.
+- Verträglichkeit: MS-DOS, Windows 9x und Linux übergehen 80h in EBRs.
+  Der MS-DOS-MBR (und der AT-DOS-MBR vor 12.12.2026) kann eine aktive
+  erweiterte Partition nicht starten (er springt in die EBR und
+  hängt) – zurück zu ihm nur mit einer aktiven primären Partition.
+
+Geprüft: QEMU – Platte mit primärer FAT16, erweiterter Partition mit
+zwei logischen Laufwerken, das zweite aktiv: FAT16 und HPFS starten,
+„Startlaufwerk C: = logisch 2“; dasselbe mit dem Laufwerk hinter
+Zylinder 1023 (LBA); ohne aktives Glied „Keine aktive Partition“;
+`atdos-hd.img`/`atdos-hpfs.img` unverändert. FDISK: logisches Laufwerk
+aktivieren (alter MBR-Startcode, Frage mit J), Neustart startet von
+ihm, wieder Partition 1 aktivieren, EBR-Kennungen weg, Neustart von
+Partition 1. SYS auf ein logisches Laufwerk mit Byte 28 = 63 berichtigt
+den Wert. 86Box (Pflicht, BIOS-Aufrufe): `asus386` 386DX/40 mit
+AHA-154xC (BIOS-Geometrie 64/32, CHS-Weg) – logisch FAT16 und HPFS
+starten, primär unverändert; P3B-F (Award-BIOS, IDE-Platte 8,7 GB)
+– logisches Laufwerk bei Sektor 16.884.063 startet (LBA-Weg). FAT32
+auf einem logischen Laufwerk nicht eigens gestartet (gleicher Weg über
+Byte 28 wie FAT16).
+
+Testfalle (P3B-F): Ein Testabbild mit CHS-Feldern für 16 Köpfe in MBR
+und EBR lässt das Award-BIOS eine andere Übersetzung wählen; danach
+liefert INT 13h/42h für Sektoren der EBR-Kette Nullen (Erfolg gemeldet).
+Mit CHS-Feldern für 255 Köpfe – wie FDISK sie mit der BIOS-Geometrie
+schreibt – geht alles. Testabbilder für große Platten also mit 255/63
+in den Tabellen anlegen.
 
 ### Umwandeln FAT ↔ HPFS, SETUP mit HPFS (09.12.2026)
 
