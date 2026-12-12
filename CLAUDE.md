@@ -321,6 +321,18 @@ modfs.c), `DH_BLKSYNC` 40 (BX = 0 `blk_flush`, BX = 1 nur `lc_dev` =
 -1, weil das Modul den DMA-Puffer selbst füllt) und `DH_KSEG` für die
 fernen Puffer; Setup-Diskette 5 (`HDSYS5`) für die Dateisystem-Module.
 
+(61) IFS-Module als FX 2 (main 8e37c01): Code und Daten getrennt, je
+bis 64 KB. `drivers/dcrt0.asm` mit `-DFX2` (CGROUP `_TEXT`+`ITEXT`,
+DGROUP ab `BEGDATA` align 16), build.sh linkt die `.IFS` mit `format
+dos` (`DLINK`), `mkfx.py --driver` schreibt FX 2. Kernel: `load_image`
+lädt den Code eines Treibers/IFS mit FX 2 über `drv_cload` in eigene
+Seiten, `load_driver`/`drv_unload` nehmen `drv_desc`/`drv_trim`/
+`drv_free` (modfs.c, Größen aus den Deskriptorgrenzen; FX 2 = Code- und
+Datenbasis verschieden). C- und NASM-Code 286-tauglich (dcrt0 hat oben
+`cpu 386` – auf 5.x wie bisher `cpu 286`); auf dem 286 prüfen, dass die
+GDT-Grenzen der Deskriptoren (keine Granularität) und `mem_detail`
+passen. Doku `docs/HPFS-NTFS.md` „FX 2 für Module“.
+
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
 dorthin baut per CI das Release `vX.Y` mit `--latest=false` („neueste“
