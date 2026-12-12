@@ -590,7 +590,7 @@ Doppelklick, Eingabe oder Menü „Einstellungen“ öffnet einen Bereich:
 | Datum/Uhrzeit | DosSetDateTime, Eingabe im Format des Landes | – |
 | Land | Liste aus `apps/country.h` | `COUNTRY=` in X:\CONFIG.SYS (Zeile ersetzt oder angehängt), gilt nach dem Neustart |
 | Klang | Gesamt, Digital, FM (AudMixer, sofort hörbar), Warnton | `[windows]` Beep |
-| Schriftarten | TrueType-Dateien in `\DOS\FONTS`, „Laden…“ startet COREFONT (im Fenster), Entfernen löscht die Datei | – |
+| Schriftarten | Liste mit Anzeigenamen wie Windows 3.1 („AT Sans Bold (TrueType)“, siehe unten): TrueType-Dateien in `\DOS\FONTS` und Einträge aus `[fonts]`; „Laden…“ startet COREFONT (im Fenster), Entfernen löscht die Datei bzw. nur den `[fonts]`-Schlüssel | WIN.INI `[fonts]` (nur lesen und Schlüssel entfernen) |
 | Drucker | Standarddrucker, Anschluss je eingebautem Drucker (Laser-, Farbdrucker), „Als Standarddrucker“ | `[windows]` device=, `[devices]`, `[PrinterPorts]` wie Windows 3.1 |
 
 GUI.EXE liest die Schlüssel beim Start (`win_ini` in gui/user.c; Namen im
@@ -599,6 +599,19 @@ schreibt. Neue Kernaufrufe für FX-Programme: SetSysColors,
 Set/GetDoubleClickTime, SwapMouseButton (native.txt, hinten angehängt).
 PROGMAN legt den Eintrag „Systemsteuerung“ in neuen Gruppen an (eine
 vorhandene PROGRAMM.INI bekommt ihn nicht von selbst).
+
+Schriftnamen (12.12.2026, vom Nutzer gemeldet: die Liste zeigte nur
+Dateinamen): für jede `.TTF`/`.OTF` in `\DOS\FONTS` liest CONTROL die
+Tabelle `name` der Datei – vollständiger Name (nameID 4), sonst Familie
+(nameID 1); Microsoft/UTF-16BE vor Macintosh Roman, Deutsch (0407h) vor
+Englisch (0409h) – und hängt „(TrueType)“ an (auch `.OTF`: GUI.EXE nimmt
+nur OpenType mit TrueType-Umrissen). Ohne Namenstabelle bleibt der
+Dateiname. Dazu kommen die Schlüssel aus WIN.INI `[fonts]` (dort steht
+der Anzeigename schon, z. B. von Windows- oder Office-Setup eingetragen),
+außer die Datei liegt schon in `\DOS\FONTS`. Liste sortiert (`LBS_SORT`),
+`LB_SETITEMDATA` hält die Stelle von Dateiname bzw. Schlüssel; Entfernen
+nennt beides. Geprüft in QEMU: AT-Schriften mit Namen, `[fonts]`-Einträge
+dazu, doppelte Datei ausgeblendet, Schlüssel entfernt, Datei gelöscht.
 
 Geprüft in QEMU: alle Dialoge, Schema „Ozean“ sofort und nach dem Neustart
 der GUI, WIN.INI-Einträge, COUNTRY=043 an Stelle von COUNTRY=049, Datum
