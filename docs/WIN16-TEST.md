@@ -244,6 +244,7 @@ Kern auch für 3.1. Gesehen im heutigen Wine (master vom 10.12.2026).
    `R_USER`, Fälle nach Wine `msg.c`, `win.c`, `dialog.c` (Teil D).
    Vermutlich die meisten Funde.
 4. **GDI pixelgenau**: `R_GDI` mit CRC und BMP bei Abweichung.
+   **Begonnen** (12.12.2026, Abschnitt „Stand Stufe 4“).
 5. **Automatik**: Lauf in der CI (QEMU headless) gegen die Sollwerte;
    `R_MISC`.
 
@@ -732,6 +733,63 @@ gleich. R_MSG 100 gleich.
 Auf Bitte des Kollegen (WordPerfect) misst R_CTL `LB_GETITEMRECT` bei
 leerer Liste: Windows 3.1 liefert für Index 0 ein Rechteck (1, links/
 oben 0), für Index 1 LB_ERR – wie bei uns. R_CTL 353 gleich.
+
+## Stand Stufe 4 (12.12.2026)
+
+`gui/demo/r_gdi.c` (`R_GDI.EXE`, in RUNALL) zeichnet jeden Fall auf zwei
+Bitmaps 64×48: einfarbig (`.m`, CreateBitmap 1 Bit) und
+bildschirmgleich (`.f`, 16 Farben). Je Fall PatBlt WHITENESS, SaveDC,
+zeichnen, RestoreDC, Objekte löschen; dann GetDIBits (1 bzw. 4 Bit),
+CRC-32 ins Protokoll („CRC #nnn“) und das Bild als `GDI\nnn{m,f}.BMP`
+neben die EXE (build.sh legt `GDI` auf `build/w16ref.img` an).
+`tools/w16gdi.py SOLL IST aus.png [nnn ...]` zählt die abweichenden
+Punkte und malt Soll | Ist | Unterschied (Dateinamen ohne Rücksicht auf
+Groß-/Kleinschreibung: Windows schreibt `001M.BMP`). Dazu Zahlengruppen
+GDI.Map (Abbildungsarten), GDI.Rgn (Regionen), GDI.Farbe und GDI.Farbtab
+(GetNearestColor über ein Gitter 9×9×9).
+
+Fälle: Punkte, Linien (auch Beschneiden bei großen Koordinaten), Stifte
+(Breite 3/5, Stile, NULL/INSIDEFRAME), ROP2, Rectangle, RoundRect,
+Ellipse, Arc, Chord, Pie, Polygon (ALTERNATE/WINDING), Polyline/
+PolyPolygon, Vollpinsel in 432 Farben („Raster.0–8“), Schraffuren,
+Musterpinsel, PatBlt, FrameRect/InvertRect, ExtTextOut OPAQUE, BitBlt
+(ROPs, farbig, einfarbig), StretchBlt, DIBs (4/1 Bit, SetDIBits),
+FloodFill, Abbildungen, Regionen (Füllen, Beschneiden).
+
+Erster Vergleich: 112 gleich, 273 ungeklärt. Gefunden und behoben:
+
+- **Hänger**: Linien mit Koordinaten über 16.383 liefen in `cline` in
+  eine Endlosschleife (Überlauf in `short`) – jetzt `long`.
+- **Gerasterte Vollpinsel** (16 Farben und einfarbig) wie der
+  VGA-Treiber von Windows 3.1, aus den 432 Farbmustern abgeleitet und
+  punktgenau nachgeprüft (Regel bei `wd_pat` in gdi.c): 8×8-Bayer,
+  dunkle und helle Punkte getrennt, einfarbig (R + 2G + B + 4) / 16
+  weiße Punkte, 16 und 48 mit eigenem Muster. Vorher mischten wir zwei
+  Farben in 4×4.
+- **Nächste Farbe** (GetNearestColor, Stifte, Text): Windows 3.1 nimmt
+  keine Abstandsregel, sondern stuft nach Helligkeit und Farbton (etwa
+  (96,160,255) -> Weiß, (96,224,255) -> Türkis). Eine geschlossene Regel
+  fand sich nicht; `rgb2c_calc` nimmt jetzt die gemessene Tabelle
+  (Gitter 0, 32, …, 255, Zwischenwerte zum nächsten Gitterpunkt).
+- **Einfarbig**: weiß sind die Grundfarben 7 (Hellgrau), 10, 11, 13, 14,
+  15, jede andere Farbe über die nächste der 16 (vorher Summe ≥ 384:
+  Dunkelgrau wurde weiß, Hellgrün schwarz). GetNearestColor beachtet den
+  DC (einfarbige Bitmap -> 0 oder FFFFFFh).
+- **GetDIBits 4 Bit**: Farbtabelle in der Reihenfolge von Windows (7 =
+  808080h, 8 = C0C0C0h).
+- **SaveDC/RestoreDC** sichern auch Füllart, RelAbs, StretchBlt-Art,
+  Bogenrichtung und Zeichenabstand; RestoreDC liefert die Stufe.
+- **Abbilden** (LPtoDP/DPtoLP und alle Zeichenwege) rundet wie Windows
+  (halbe weg von 0) statt abzuschneiden.
+
+Stand danach: R_GDI 303 gleich, 2 frei (RectInRegion/RectVisible
+„teils“: Windows liefert 0101h), 80 ungeklärt. Offen: Stifte (Breite,
+Stile, Bresenham-Regel bei Gleichstand), ROP2, Ellipsen/Bögen/RoundRect
+und elliptische Regionen, WINDING, PolyPolygon, Schraffuren, BitBlt-ROPs
+mit Pinsel, StretchBlt-Arten, SetDIBitsToDevice auf Speicher-DCs
+(Windows: -1), FloodFill, SetPixel-Rückgabe auf einfarbigen Bitmaps,
+CombineRgn mit nebeneinanderliegenden Rechtecken (Windows:
+SIMPLEREGION). Geprüft in QEMU (Programmlogik), Sollwerte aus WfW 3.11.
 
 ## Grenzen und Regeln
 

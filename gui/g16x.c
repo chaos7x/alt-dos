@@ -130,6 +130,20 @@ static struct dca *da(HDC h)
     }
     return a;
 }
+/* SaveDC/RestoreDC (gdi.c) sichern diese Zustaende mit: Fuellart,
+   RelAbs, StretchBlt-Art, Bogenrichtung, Zeichenabstand (6 Byte) */
+void dca_get(HDC h, BYTE FAR *x)
+{
+    struct dca *a = da(h);
+    x[0] = a->poly; x[1] = a->relabs; x[2] = a->stretch; x[3] = a->arcdir;
+    *(short FAR *)(x + 4) = a->cextra;
+}
+void dca_set(HDC h, const BYTE FAR *x)
+{
+    struct dca *a = da(h);
+    a->poly = x[0]; a->relabs = x[1]; a->stretch = x[2]; a->arcdir = x[3];
+    a->cextra = *(const short FAR *)(x + 4);
+}
 static int gx_in;                               /* in eigenem Aufruf        */
 
 /* ---- Metadateien: Aufzeichnen ------------------------------------------- */
