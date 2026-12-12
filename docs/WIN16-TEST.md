@@ -334,6 +334,8 @@ getrennt, je Fund ein Commit mit dem Testfall, der ihn zeigt.
   `SetClassWord(GCW_STYLE)`; Button/Edit/ListBox mit Stil und
   Fensterbytes von Windows 3.1 (CS_DBLCLKS: der Knopf nimmt
   WM_LBUTTONDBLCLK wie einen Klick).
+- wsprintf: `#` (0x/0X vor x/X), `h` als Größenangabe (`%hs`),
+  unbekannte Art wie Windows als Text (`%+d` -> „+d“).
 
 ## Grenzen und Regeln
 

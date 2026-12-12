@@ -81,7 +81,7 @@ static WORD fmtv(LPSTR out, LPCSTR f, const BYTE FAR *ap)
     static char num[16];
     WORD o = 0;
     while (*f && o < 1023) {
-        BYTE left = 0, zero = 0, lng = 0, c;
+        BYTE left = 0, zero = 0, lng = 0, alt = 0, c;
         short wd = 0, prec = -1, n = 0, i;
         LPCSTR s;
         if (*f != '%') {
@@ -90,7 +90,7 @@ static WORD fmtv(LPSTR out, LPCSTR f, const BYTE FAR *ap)
         }
         f++;
         if (*f == '-') { left = 1; f++; }
-        if (*f == '#') f++;
+        if (*f == '#') { alt = 1; f++; }       /* 0x/0X vor x/X       */
         if (*f == '0') { zero = 1; f++; }
         while (*f >= '0' && *f <= '9') wd = wd * 10 + (*f++ - '0');
         if (*f == '.') {
@@ -98,6 +98,7 @@ static WORD fmtv(LPSTR out, LPCSTR f, const BYTE FAR *ap)
             for (f++; *f >= '0' && *f <= '9'; f++) prec = prec * 10 + (*f - '0');
         }
         if (*f == 'l' || *f == 'L') { lng = 1; f++; }
+        else if (*f == 'h' || *f == 'H') f++;   /* %hs: wie Windows       */
         c = *f;
         if (!c)                                 /* '%' am Ende           */
             break;
@@ -118,6 +119,10 @@ static WORD fmtv(LPSTR out, LPCSTR f, const BYTE FAR *ap)
                 v /= base;
             } while (v && i > 1);
             if (neg) num[--i] = '-';
+            if (alt && base == 16 && *(num + i) != '0') {
+                num[--i] = c;                   /* 'x' bzw. 'X'          */
+                num[--i] = '0';
+            }
             s = num + i;
             n = fstrlen(s);
             break;
@@ -136,8 +141,9 @@ static WORD fmtv(LPSTR out, LPCSTR f, const BYTE FAR *ap)
         case '%':
             num[0] = '%'; num[1] = 0; n = 1;
             break;
-        default:
-            continue;
+        default:                                /* wie Windows: unbekannte */
+            num[0] = c; num[1] = 0; n = 1;      /* Art (z. B. '+') als Text */
+            break;
         }
         if (!left)
             for (i = n; i < wd && o < 1023; i++)
