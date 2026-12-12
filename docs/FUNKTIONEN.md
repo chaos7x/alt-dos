@@ -410,7 +410,8 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   64 Bit, htree-Verzeichnisse, Löcher, Verweise); ext2 ohne Journal
   auch schreibend (12.12.2026: Bitmaps, indirekte Blöcke, htree-
   Verzeichnisse, Zeiten in UTC über `TZ`, `/RO`, `/UID:n /GID:n`;
-  `docs/EXT-SCHREIBEN.md`), ext3/ext4 nur lesend, `IFS=EXFAT.IFS` exFAT
+  `docs/EXT-SCHREIBEN.md`), ext3/ext4 nur lesend – ein offenes Journal
+  nach einem Absturz unter Linux spielt das Modul beim Einhängen nach, `IFS=EXFAT.IFS` exFAT
   auf Platten und USB-Sticks (FAT-Ketten und zusammenhängende Dateien,
   Bitmap, Eintragssätze mit Prüfsumme und NameHash) – Namen in der
   Codepage der Sitzung, 8.3-Ersatznamen für ältere Programme und die

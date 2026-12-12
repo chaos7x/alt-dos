@@ -1,7 +1,9 @@
 # ext2, ext3 und ext4 schreibend (Konzept, 11.12.2026)
 
-Stand: **Stufe 0 und 1 umgesetzt (12.12.2026)**, Abschnitt „Stand
-Stufe 0 und 1“ unten; Stufe 1b bis 4 offen. Konzept auf `main` seit
+Stand: **Stufe 0, 1 und 2 umgesetzt (12.12.2026)**, Abschnitte „Stand
+Stufe 0 und 1“ und „Stand Stufe 2“ unten; Stufe 1b, 3 und 4 offen
+(Stufe 3 auf Wunsch des Nutzers in Arbeit: „an ext3 kann man sich noch
+heranwagen“). Konzept auf `main` seit
 11.12.2026, Umsetzung auf Wunsch des Nutzers („Merkliste und Stufe 0
 und 1?“, 12.12.2026).
 Fragen zu Schalter, Startprüfung, CHKDSK und Zeitzone am 11.12.2026
@@ -115,6 +117,38 @@ Geprüft in QEMU (reine Programmlogik, keine Hardware), nach jedem Lauf
 
 Offen aus dem Prüfplan: Linux-VM (`mount` ohne Warnung), htree mit
 3.000 Einträgen, Rauchtest auf dem 386SX mit 2 MB.
+
+## Stand Stufe 2 (12.12.2026)
+
+`mount()` spielt das Journal nach, wenn `needs_recovery` und
+`has_journal` gesetzt sind (`j_replay`, einmal je Einhängen,
+`S->jtried`): Journal-Inode aus `s_journal_inum` (externes Journal:
+nicht), Journal-Superblock v1/v2, dann drei Läufe ab `s_start` mit
+`s_sequence` wie beschrieben (Ende, Widerrufe in einer Tabelle von
+4.096 Einträgen per `DH_KSEG`, beim ersten Nachspielen geholt,
+Nachspielen sektorweise über den DMA-Puffer, `ESCAPE` setzt die
+Kennung zurück). Tags in allen Größen (8/12 Byte, mit `csum_v2` +2,
+`csum_v3` 16), UUID hinter Tags ohne `SAME_UUID`. Danach Schranke
+(`DH_BLKSYNC`), Journal-Superblock `s_start` = 0 und `s_sequence` =
+Ende + 1 (wie e2fsck; bei `csum_v2/v3` Prüfsumme neu), Schranke,
+`needs_recovery` aus dem Superblock (bei `metadata_csum` dessen CRC32C
+neu, `crc32c` bitweise), Schranke, Superblock neu lesen. Prüfsummen
+im Journal werden nicht geprüft; `async_commit` und `fast_commit`
+spielt das Modul nicht nach – dann bleibt es beim Lesen des alten
+Stands, im DMESG steht „Journal nicht nachgespielt (mit Linux e2fsck
+prüfen)“, sonst „Journal nachgespielt“. Auch mit `/RO` wird
+nachgespielt.
+
+Geprüft in QEMU (reine Programmlogik): Journal mit `debugfs -w`
+(`jo`/`jw`/`jc`, für ext4 `jo -c`) – vier Transaktionen: T1 ändert
+den Datenblock einer Datei, T2 drei Blöcke (einer beginnt mit der
+Journal-Kennung, also `ESCAPE`), T3 widerruft einen Block aus T2, T4
+ohne Commit. ext3 (1-KB-Blöcke, `journal_incompat_revoke`) und ext4
+(4-KB-Blöcke, `metadata_csum`, Journal `64bit` + `csum_v3`): nach dem
+Start von AT-DOS ist das Abbild bis auf Zeitstempel im Superblock
+(`s_wtime`, `s_lastcheck`, `s_kbytes_written` und dessen Prüfsumme)
+gleich der Kopie, die `e2fsck -fy` nachgespielt hat; `e2fsck -fn`
+sauber, Journal-Prüfsumme gleich. Das Modul geladen: 42.586 Byte.
 
 ## Was der Kernel dazu braucht (Stufe 0)
 
@@ -385,7 +419,7 @@ RFC 1320, TEA ist gemeinfrei. Keine Patente bekannt (anders als exFAT).
 | 0 | `DH_BLKSYNC`, `DH_UTCOFS` (umgesetzt als `DH_TZ`), KSEG-Puffer, Schalter `/RO /UID /GID` – erledigt bis auf KSEG (12.12.2026) | FAT/HPFS-Regression, QEMU |
 | 1 | ext2 schreibend inkl. htree, BMAP, Zustand, Zeitzone – erledigt (12.12.2026, htree ohne Teilen) | e2fsck, Linux-VM |
 | 1b | `UEXT2.EXE` (CHKDSK, /F, AUTOCHECK) | beschädigte Abbilder gegen e2fsck |
-| 2 | Journal nachspielen (ext3/ext4) | Vergleich mit `e2fsck -fy` |
+| 2 | Journal nachspielen (ext3/ext4) – erledigt (12.12.2026) | Vergleich mit `e2fsck -fy` |
 | 3 | ext3 schreibend mit eigenen Transaktionen | logdump, Abbruchtests |
 | 4 | ext4-Merkmale aus der Tabelle, CRC32C | e2fsck, Linux-VM |
 | später | FORMAT /FS:EXT2, Bündeln von Transaktionen, Rückport 5.x | – |

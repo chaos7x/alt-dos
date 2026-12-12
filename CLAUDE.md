@@ -680,7 +680,8 @@ Was erledigt ist, steht mit Prüfung in den Dokumenten unter `docs/`
 - **Dateisysteme**: Codepage je Sitzung erledigt (11.12.2026,
   `docs/DATEISYSTEME.md`), ext2/3/4 nur lesend und exFAT lesend als
   `EXT2.IFS`/`EXFAT.IFS` erledigt (11.12.2026), ext2 schreibend
-  (Stufe 0/1, 12.12.2026) erledigt, offen `UEXT2.EXE`, Journal, ext4
+  (Stufe 0/1, 12.12.2026) und Journal nachspielen (Stufe 2) erledigt,
+  offen `UEXT2.EXE`, ext3 schreibend (Stufe 3, in Arbeit), ext4
   (`docs/EXT-SCHREIBEN.md`), NTFS als `.IFS`
   – `docs/DATEISYSTEME.md`; HPFS als Startlaufwerk für 6.6 (IFS-Module
   schreibbar und FX 2, Bootblock als Micro-FSD, Rückport 5.x), NTFS als

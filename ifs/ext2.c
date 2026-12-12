@@ -146,6 +146,7 @@ struct st {
     } ent;
     /* Schreiben (Stufe 1) */
     unsigned char rw;               /* schreibbar                          */
+    unsigned char jtried;           /* Journal schon versucht              */
     unsigned char dirty;            /* nicht sauber abgemeldet             */
     unsigned char err;              /* Schreibfehler im Auftrag            */
     unsigned char bpgsh;            /* Bloecke je Gruppe = 1 << bpgsh      */
@@ -356,6 +357,10 @@ static unsigned long bmap(const unsigned char *in, unsigned long fb)
 }
 
 /* ---- Einhaengen -------------------------------------------------------- */
+static int j_replay(void);
+static const char j_ok[] = "EXT2.IFS: Journal nachgespielt\n";
+static const char j_no[] = "EXT2.IFS: Journal nicht nachgespielt (mit Linux e2fsck pr\x81" "fen) - nur lesend\n";
+
 static int mount(void)
 {
     unsigned char __far *p;
@@ -419,6 +424,21 @@ static int mount(void)
         S->hseed[k] = le32f(p + 0xEC + 4 * k);
     S->hver = p[0xFC];
     S->hsig = !(p[0x160] & 2);              /* ohne Angabe: mit Vorzeichen */
+    if ((inc & INC_RECOVER) && (le32f(p + 92) & CMP_JOURNAL) && !S->jtried) {
+        S->jtried = 1;                      /* Stufe 2: nachspielen     */
+        S->nsec = nblk << S->sh;
+        S->nblk = nblk;
+        k = j_replay();
+        if ((int)k < 0)
+            return -1;
+        devhlp(DH_KLOG, 0, k ? (unsigned)j_no : (unsigned)j_ok,
+               k ? sizeof(j_no) - 1 : sizeof(j_ok) - 1);
+        if (!k)
+            return mount();                 /* Superblock neu lesen     */
+        if (rd(2))
+            return -1;
+        p = dma();
+    }
     lb = p[58] | ((unsigned)p[59] << 8);    /* s_state: 1 sauber, 2 Fehler */
     S->dirty = (unsigned char)((lb & 3) != 1);
     S->rw = (unsigned char)(!ro_all && !S->dirty && !(inc & ~INC_RW) &&
@@ -2283,6 +2303,278 @@ static int w_end(void)
     return e || S->err;
 }
 
+/* ---- Journal nachspielen (Stufe 2, docs/EXT-SCHREIBEN.md) -------------
+ * Steht needs_recovery im Superblock, spielt mount() das Journal (JBD2,
+ * Inode s_journal_inum) nach, wie e2fsck es taete: drei Laeufe ab s_start
+ * mit s_sequence - Ende suchen (erste Transaktion ohne Commit zaehlt
+ * nicht), Widerrufe sammeln, Bloecke an ihre Stelle schreiben (ausser
+ * sie sind in derselben oder einer spaeteren Transaktion widerrufen).
+ * Danach Schranke, Journal-Superblock s_start = 0 und s_sequence = Ende
+ * + 1, needs_recovery aus dem Superblock. Pruefsummen im Journal werden
+ * nicht geprueft (ohne async_commit schreibt Linux den Commit erst nach
+ * den Bloecken); async_commit und fast_commit spielt das Modul nicht nach
+ * - dann bleibt das Laufwerk nur lesend (Hinweis im DMESG). Eigener Code
+ * nach der Beschreibung in Linux Documentation/filesystems/ext4/journal.rst. */
+#define JBD_MAGIC    0xC03B3998UL
+#define JI_REVOKE    0x01UL
+#define JI_64BIT     0x02UL
+#define JI_ASYNC     0x04UL
+#define JI_CSUM2     0x08UL
+#define JI_CSUM3     0x10UL
+#define JT_ESCAPE    1
+#define JT_SAMEUUID  2
+#define JT_LAST      8
+#define RV_MAX       4096           /* Widerrufe, 8 Byte je Eintrag (32 KB) */
+
+static unsigned rv_sel;             /* Tabelle (DH_KSEG, beim 1. Bedarf)    */
+static unsigned rv_n;
+static unsigned char rv_busy;
+static unsigned long j_max, j_first, j_seq, j_end, j_inc, j_start;
+static unsigned j_tsz;              /* Groesse eines Tags                   */
+
+/* Schranke: alles Geschriebene auf die Platte (DH_BLKSYNC) - Schlafpunkt */
+static void j_sync(void)
+{
+    struct st *me = S;
+    devhlp(DH_BLKSYNC, 0, 0, 0);
+    S = me;
+}
+
+static unsigned long be32f(const unsigned char __far *p)
+{
+    return ((unsigned long)((p[0] << 8) | p[1]) << 16) | ((unsigned)p[2] << 8) | p[3];
+}
+
+static void putbe32(unsigned char __far *p, unsigned long v)
+{
+    p[0] = (unsigned char)(v >> 24);
+    p[1] = (unsigned char)(v >> 16);
+    p[2] = (unsigned char)(v >> 8);
+    p[3] = (unsigned char)v;
+}
+
+/* CRC32C (Castagnoli), bitweise, ohne Schlussumkehr - wie ext4/jbd2 */
+static unsigned long crc32c(unsigned long c, const unsigned char __far *p, unsigned n)
+{
+    unsigned k;
+    while (n--) {
+        c ^= *p++;
+        for (k = 0; k < 8; k++)
+            c = (c & 1) ? (c >> 1) ^ 0x82F63B78UL : c >> 1;
+    }
+    return c;
+}
+
+/* Journalblock pos (logisch) -> Block auf der Platte, 0 = Fehler */
+static unsigned long j_phys(unsigned long pos)
+{
+    unsigned long b = bmap(S->din, pos);
+    return b == 0xFFFFFFFFUL ? 0 : b;
+}
+
+static unsigned long j_next(unsigned long pos)
+{
+    return ++pos >= j_max ? j_first : pos;
+}
+
+static int rv_has(unsigned long blk, unsigned long seq)
+{
+    unsigned long __far *t = (unsigned long __far *)MK_FP(rv_sel, 0);
+    unsigned i;
+    for (i = 0; i < rv_n; i++, t += 2)
+        if (t[0] == blk && t[1] >= seq)
+            return 1;
+    return 0;
+}
+
+static int rv_add(unsigned long blk, unsigned long seq)
+{
+    unsigned long __far *t = (unsigned long __far *)MK_FP(rv_sel, 0);
+    unsigned i;
+    for (i = 0; i < rv_n; i++, t += 2)
+        if (t[0] == blk) {
+            if (t[1] < seq)
+                t[1] = seq;
+            return 0;
+        }
+    if (rv_n >= RV_MAX)
+        return -1;
+    t[0] = blk;
+    t[1] = seq;
+    rv_n++;
+    return 0;
+}
+
+/* Journalblock jb an Block hb kopieren (sektorweise ueber den DMA-Puffer) */
+static int j_copy(unsigned long jb, unsigned long hb, int esc)
+{
+    unsigned i, n = 1u << S->sh;
+    for (i = 0; i < n; i++) {
+        if (rd((jb << S->sh) + i))
+            return -1;
+        if (esc && !i)
+            putbe32(dma(), JBD_MAGIC);
+        if (wr((hb << S->sh) + i))
+            return -1;
+    }
+    return 0;
+}
+
+/* ein Lauf: 0 Ende suchen (j_end), 1 Widerrufe, 2 nachspielen */
+static int j_walk(int pass)
+{
+    unsigned long pos = j_start, seq = j_seq, b, n, hb;
+    unsigned bs = 1u << S->bshift, off, tail, fl;
+    long guard = (long)j_max;
+    FB d = S->db;
+
+    tail = (j_inc & (JI_CSUM2 | JI_CSUM3)) ? 4 : 0;
+    while (guard-- > 0) {
+        if (pass && seq >= j_end)
+            return 0;
+        b = j_phys(pos);
+        S->db_ino = 0;
+        if (!b || rd_blk(b, d))
+            return -1;
+        if (be32f(d) != JBD_MAGIC || be32f(d + 8) != seq)
+            break;
+        switch ((unsigned)be32f(d + 4)) {
+        case 1:                             /* Deskriptor               */
+            for (off = 12, n = 0;; n++) {
+                if (off + j_tsz + tail > bs)
+                    return -1;
+                hb = be32f(d + off);
+                fl = (j_inc & JI_CSUM3) ? (unsigned)be32f(d + off + 4) : d[off + 6] << 8 | d[off + 7];
+                if ((j_inc & JI_64BIT) && be32f(d + off + 8))
+                    return -1;              /* Block ueber 2^32         */
+                pos = j_next(pos);
+                if (pass == 2 && !rv_has(hb, seq)) {
+                    b = j_phys(pos);        /* db bleibt: Kopie ueber DMA */
+                    if (!b || !hb || hb >= S->nblk || j_copy(b, hb, fl & JT_ESCAPE))
+                        return -1;
+                }
+                off += j_tsz + ((fl & JT_SAMEUUID) ? 0 : 16);
+                if (fl & JT_LAST)
+                    break;
+            }
+            break;
+        case 2:                             /* Commit                   */
+            seq++;
+            break;
+        case 5:                             /* Widerruf                 */
+            if (pass == 1) {
+                n = be32f(d + 12);
+                if (n > bs)
+                    return -1;
+                for (off = 16; off + 4 <= (unsigned)n; off += (j_inc & JI_64BIT) ? 8 : 4) {
+                    hb = be32f(d + off + ((j_inc & JI_64BIT) ? 4 : 0));
+                    if (rv_add(hb, seq))
+                        return -1;
+                }
+            }
+            break;
+        default:
+            guard = 0;
+            continue;
+        }
+        pos = j_next(pos);
+    }
+    if (!pass)
+        j_end = seq;
+    return 0;
+}
+
+/* needs_recovery: Journal nachspielen. 0 = erledigt (mount neu), 1 = nicht
+   moeglich (nur lesend lassen), -1 = Lesefehler */
+static int j_replay(void)
+{
+    unsigned char __far *p;
+    unsigned long jino, v;
+    unsigned char rw = S->rw;
+    int r = 1;
+
+    if (rd(2))
+        return -1;
+    p = dma();
+    jino = le32f(p + 0xE0);                 /* s_journal_inum            */
+    if (!jino || le32f(p + 96) & 0x0008UL)  /* externes Journal           */
+        return 1;
+    if (rv_busy)                            /* anderer Platz spielt nach */
+        return 1;
+    if (!rv_sel && (rv_sel = devhlp(DH_KSEG, 0, (unsigned)(RV_MAX * 8U), 0)) == 0)
+        return 1;
+    S->din_no = 0;
+    if (rd_inode(jino, S->din, &S->din_no))
+        return -1;
+    S->db_ino = 0;
+    v = j_phys(0);
+    if (!v || rd_blk(v, S->db))
+        return -1;
+    p = S->db;                              /* Journal-Superblock        */
+    if (be32f(p) != JBD_MAGIC || (be32f(p + 4) != 3 && be32f(p + 4) != 4) ||
+        be32f(p + 0x0C) != (1UL << S->bshift))
+        return 1;
+    j_max = be32f(p + 0x10);
+    j_first = be32f(p + 0x14);
+    j_seq = be32f(p + 0x18);
+    j_start = be32f(p + 0x1C);
+    j_inc = be32f(p + 4) == 4 ? be32f(p + 0x28) : 0;
+    if (j_inc & ~(JI_REVOKE | JI_64BIT | JI_CSUM2 | JI_CSUM3))
+        return 1;                           /* async_commit, fast_commit */
+    if (j_inc & JI_CSUM3)                   /* tag3: immer 16 Byte        */
+        j_tsz = 16;
+    else
+        j_tsz = ((j_inc & JI_64BIT) ? 12 : 8) + ((j_inc & JI_CSUM2) ? 2 : 0);
+    if (!j_first || j_first >= j_max)
+        return 1;
+    S->rw = 1;                              /* auch mit /RO (Konzept)    */
+    rv_busy = 1;
+    rv_n = 0;
+    r = -1;
+    if (j_start) {                          /* s_start 0: nichts offen   */
+        if (j_walk(0) || j_walk(1) || j_walk(2))
+            goto out;
+    } else
+        j_end = j_seq;
+    j_sync();
+    /* Journal-Superblock: leer, Folgenummer hinter dem Ende */
+    S->db_ino = 0;
+    v = j_phys(0);
+    if (!v || rd_blk(v, S->db))
+        goto out;
+    p = S->db;
+    putbe32(p + 0x1C, 0);
+    putbe32(p + 0x18, j_end + 1);
+    if (j_inc & (JI_CSUM2 | JI_CSUM3)) {
+        putbe32(p + 0xFC, 0);
+        putbe32(p + 0xFC, crc32c(0xFFFFFFFFUL, p, 1024));
+    }
+    if (wr_blk(v, S->db))
+        goto out;
+    j_sync();
+    /* Superblock (Sektor 2 und 3): needs_recovery weg, bei
+       metadata_csum die Pruefsumme neu */
+    if (rd(2))
+        goto out;
+    far_cpy(p, dma(), 512);
+    if (rd(3))
+        goto out;
+    far_cpy(p + 512, dma(), 512);
+    p[96] &= (unsigned char)~INC_RECOVER;
+    if (le32f(p + 100) & 0x0400UL)
+        put32f(p + 0x3FC, crc32c(0xFFFFFFFFUL, p, 0x3FC));
+    if (wr_from(2, p) || wr_from(3, p + 512))
+        goto out;
+    j_sync();
+    r = 0;
+out:
+    S->db_ino = 0;
+    S->din_no = 0;
+    rv_busy = 0;
+    S->rw = rw;
+    return r;
+}
+
 static struct st *slot(unsigned dev, unsigned long start)
 {
     struct st *best = 0;
@@ -2300,6 +2592,7 @@ static struct st *slot(unsigned dev, unsigned long start)
         best->dev = dev;
         best->start = start;
         best->ok = 0;
+        best->jtried = 0;
         best->age = ++clock_;
     }
     return best;

@@ -820,8 +820,9 @@ Microsofts exFAT-Spezifikation von 2019), kein fremder Code:
   Dateityp, Extents, 64 Bit, MMP, flex_bg, EA-Inodes, Prüfsummen-Saat,
   große Verzeichnisse, Inline-Daten, Casefold); sonst bleibt die
   Partition wie bisher unbekannt. Ein noch nachzuspielendes Journal
-  (nach Absturz unter Linux) spielt es nicht nach – man sieht den Stand
-  davor. Nur der Besitzer zählt für „schreibgeschützt“
+  (nach Absturz unter Linux) spielte es anfangs nicht nach – man sah den
+  Stand davor; seit 12.12.2026 spielt es nach (`docs/EXT-SCHREIBEN.md`
+  Stufe 2). Nur der Besitzer zählt für „schreibgeschützt“
   (Schreibbit fehlt), Namen mit `.` vorn sind versteckt, ein
   symbolischer Verweis erscheint als kleine Datei mit dem Ziel.
   Zeiten über 2038 (12.12.2026): ext speichert Sekunden seit 1970 als
@@ -855,7 +856,9 @@ Microsofts exFAT-Spezifikation von 2019), kein fremder Code:
 - Schreiben lehnten beide ab („Datenträger ist schreibgeschützt“);
   exFAT schreibt seit demselben Tag (nächster Abschnitt), ext2 ohne
   Journal seit 12.12.2026 (Stufe 0 und 1 aus `docs/EXT-SCHREIBEN.md`,
-  dort Stand und Prüfung; ext3/ext4 bleiben nur lesend, ebenso ein
+  dort Stand und Prüfung; ein offenes Journal (nach Absturz unter
+  Linux) spielt das Modul seit 12.12.2026 beim Einhängen nach, Stufe 2;
+  ext3/ext4 bleiben nur lesend, ebenso ein
   nicht sauber abgemeldetes ext2; Zeiten jetzt mit Zeitzone aus `TZ`,
   Schalter `/RO /UID:n /GID:n`). Für
   zu große Dateien gilt die FAPI-Grenze 4 GB. Größe: `EXT2.IFS` 8,4 KB
