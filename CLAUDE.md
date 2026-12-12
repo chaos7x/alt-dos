@@ -185,8 +185,11 @@ Wiederaufnahme“ (`docs/TREIBER.md` „APM-Schlaf“).
   schreiben per `DH_BLKWRITE`. HPFS-Abbilder legt `tools/mkhpfs.py` an,
   `tools/hpfsck.py` prüft sie (nach jedem Schreibtest laufen lassen,
   dazu Linux `check=strict`; `HPFS.IFS`, `UHPFS.EXE` und
-  `HPFSBOOT.BIN` (Bootblock für SYS) in `HDSYS4`). Nur lesend:
-  `ext2.c` -> `EXT2.IFS` (ext2/3/4); lesend und schreibend (seit
+  `HPFSBOOT.BIN` (Bootblock für SYS) in `HDSYS4`). `ext2.c` ->
+  `EXT2.IFS` (ext2/3/4 lesend, ext2 ohne Journal seit 12.12.2026 auch
+  schreibend – nach jedem Schreibtest `e2fsck -fn`; Zeitzone über
+  `DH_TZ`, Stand `docs/EXT-SCHREIBEN.md`; geladen 55 KB, für das
+  Journal Puffer per `DH_KSEG` oder FX 2); lesend und schreibend (seit
   11.12.2026, nach jedem Schreibtest `fsck.exfat -n`): `exfat.c` ->
   `EXFAT.IFS` (Belegung über die Bitmap, NoFatChain solange
   zusammenhängend, NameHash über `xup`; CHKDSK über `UEXFAT.EXE`) –
@@ -675,7 +678,9 @@ Was erledigt ist, steht mit Prüfung in den Dokumenten unter `docs/`
   Maus (HID), OHCI/EHCI, exFAT-Bezeichnung setzen und BMAP.
 - **Dateisysteme**: Codepage je Sitzung erledigt (11.12.2026,
   `docs/DATEISYSTEME.md`), ext2/3/4 nur lesend und exFAT lesend als
-  `EXT2.IFS`/`EXFAT.IFS` erledigt (11.12.2026), NTFS als `.IFS`
+  `EXT2.IFS`/`EXFAT.IFS` erledigt (11.12.2026), ext2 schreibend
+  (Stufe 0/1, 12.12.2026) erledigt, offen `UEXT2.EXE`, Journal, ext4
+  (`docs/EXT-SCHREIBEN.md`), NTFS als `.IFS`
   – `docs/DATEISYSTEME.md`; HPFS als Startlaufwerk für 6.6 (IFS-Module
   schreibbar und FX 2, Bootblock als Micro-FSD, Rückport 5.x), NTFS als
   Startlaufwerk mit 7.0 – `docs/HPFS-NTFS.md` (Stufe 0–3 erledigt:
@@ -791,7 +796,7 @@ Was zu einer späteren Version gehört, nicht vorziehen, sondern nachfragen.
 | `docs/DATEISYSTEME.md` | FAT32, CONVERT, Cache, CHKDSK/FORMAT, lange Namen, Joliet, Unicode, Codepages |
 | `docs/HPFS-NTFS.md` | HPFS/JFS/NTFS als Startlaufwerk: Bootblock, Module, Lizenzen, Stufen |
 | `docs/EXFAT-BOOT.md` | exFAT als Startlaufwerk (Konzept), Bauschalter `EXFAT_RW`, Patentlaufzeiten |
-| `docs/EXT-SCHREIBEN.md` | ext2/3/4 schreibend in `EXT2.IFS` (Konzeptentwurf): Journal, `UEXT2.EXE`, Zeitzone, Stufen |
+| `docs/EXT-SCHREIBEN.md` | ext2/3/4 schreibend in `EXT2.IFS`: Stufe 0/1 (ext2) umgesetzt, Journal, `UEXT2.EXE`, Zeitzone, Stufen |
 | `docs/LOOP-DBLSPACE.md` | Loop-Laufwerke, DoubleSpace/DriveSpace, PACKDISK |
 | `docs/TREIBER.md` | VGA/VESA, Maus, IDE, SCSI, AHCI, VirtIO, Ton, Busdienste, APM/ACPI, DEVLOAD |
 | `docs/WERKZEUGE.md` | CMD, EDIT, FM, Packprogramme, Textwerkzeuge, BACKUP, AT, MEM, Stub |

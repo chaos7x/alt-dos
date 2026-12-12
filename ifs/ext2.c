@@ -1,16 +1,18 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
- * EXT2.IFS - ext2, ext3 und ext4 (Linux) fuer AT-DOS 6.6, nur lesend
+ * EXT2.IFS - ext2, ext3 und ext4 (Linux) fuer AT-DOS 6.6
  *
- * CONFIG.SYS:  IFS=EXT2.IFS
+ * CONFIG.SYS:  IFS=EXT2.IFS [/RO] [/UID:n] [/GID:n]
  *
  * Plattenmodul (IFS_CLASS_DISK): der Kernel bietet ihm jede Partition an,
  * die kein FAT ist (meist Typ 83h); erkannt wird ext am Superblock (Byte
- * 1024 der Partition, Kennung EF53h). Geschrieben wird nicht - ext3/4
- * haben ein Journal und ext4 Pruefsummen, das waere ein eigenes Vorhaben
- * (docs/DATEISYSTEME.md). Ein Journal, das noch nachzuspielen ist
- * (RECOVER), wird nicht nachgespielt: man sieht den Stand vor dem
- * Absturz.
+ * 1024 der Partition, Kennung EF53h). Lesen: ext2, ext3, ext4. Schreiben
+ * (seit 12.12.2026, docs/EXT-SCHREIBEN.md Stufe 1): ext2 ohne Journal und
+ * ohne ext4-Merkmale, sauber abgemeldet; alles andere haengt das Modul
+ * nur lesend ein (Journal Stufe 2/3, ext4 Stufe 4). Ein Journal, das noch
+ * nachzuspielen ist (RECOVER), wird noch nicht nachgespielt: man sieht
+ * den Stand vor dem Absturz. Zeiten rechnet das Modul ueber TZ der
+ * aufrufenden Sitzung (DH_TZ) zwischen UTC und Ortszeit um.
  *
  * Aufbau (nach der Beschreibung im Linux-Quelltext Documentation/
  * filesystems/ext4 und e2fsprogs lib/ext2fs/ext2_fs.h - nur gelesen,
@@ -50,6 +52,15 @@
 #define INC_LARGEDIR 0x4000UL
 #define INC_INLINE   0x8000UL
 #define INC_CASEFOLD 0x20000UL
+/* schreibbar (Stufe 1): nur diese Merkmale */
+#define INC_RW       INC_FILETYPE
+#define CMP_JOURNAL  0x0004UL
+#define CMP_DIRINDEX 0x0020UL
+#define RO_SPARSE    0x0001UL
+#define RO_LARGE     0x0002UL
+#define RO_RW        (RO_SPARSE | RO_LARGE)
+#define IF_INDEX     0x00001000UL       /* htree-Verzeichnis              */
+#define IF_HUGE      0x00040000UL
 #define INC_OK  (INC_FILETYPE | INC_RECOVER | INC_EXTENTS | INC_64BIT | INC_MMP | \
                  INC_FLEX_BG | INC_EA_INODE | INC_CSUMSEED | INC_LARGEDIR | \
                  INC_INLINE | INC_CASEFOLD)
@@ -69,6 +80,18 @@
 #define S_IFDIR     0x4000
 #define S_IFLNK     0xA000
 #define INO_COPY    160             /* so viel vom Inode braucht das Modul */
+#define I_UID       2
+#define I_ATIME     8
+#define I_CTIME     12
+#define I_DTIME     20
+#define I_GID       24
+#define I_LINKS     26
+#define I_BLOCKS    28
+#define I_GEN       100
+#define I_ACL       104
+#define I_CTIMEX    0x84
+#define I_ATIMEX    0x8C
+#define I_CRTIME    0x90
 
 #define NSLOT 2
 
@@ -76,6 +99,15 @@ struct cur {                        /* Stelle in einem Verzeichnis         */
     unsigned long dir;              /* Inode, 0 = keine                    */
     unsigned long pos;              /* Byte im Verzeichnis                 */
     unsigned      n;                /* Nummer des naechsten Eintrags       */
+    unsigned long lfb;              /* Block und Stelle des vorigen        */
+    unsigned      loff;             /* Eintrags (Loeschen: anhaengen)      */
+};
+
+struct tzr {                        /* Zeitzone (POSIX-TZ, wie apps/tz.c)  */
+    long          std, dst;         /* Ortszeit = UTC + Versatz (Sek.)     */
+    unsigned char has;              /* Sommerzeit-Regeln da                */
+    unsigned char m[2], w[2], d[2]; /* Mm.w.d                              */
+    long          t[2];             /* Uhrzeit des Wechsels                */
 };
 
 struct st {
@@ -101,7 +133,32 @@ struct st {
         char           name[IFS_NAMELEN];
         unsigned long  ino;
         unsigned char  lossy;
+        unsigned long  fb;          /* Verzeichnisblock des Eintrags       */
+        unsigned       off, prev;   /* Stelle, vorige (FFFFh = erster)     */
+        unsigned char  raw[256];    /* Name wie gespeichert (UTF-8)        */
+        unsigned       rawl;
     } ent;
+    /* Schreiben (Stufe 1) */
+    unsigned char rw;               /* schreibbar                          */
+    unsigned char dirty;            /* nicht sauber abgemeldet             */
+    unsigned char err;              /* Schreibfehler im Auftrag            */
+    unsigned char bpgsh;            /* Bloecke je Gruppe = 1 << bpgsh      */
+    unsigned char hver, hsig;       /* htree: Hash-Art, mit Vorzeichen     */
+    unsigned      isize;            /* Inode-Groesse                       */
+    unsigned long nblk, ngrp, first_ino, rblk, nfino;
+    unsigned long hseed[4];
+    long          d_fblk, d_fino;   /* Zaehler bis Auftragsende            */
+    unsigned long now;              /* Auftragszeit, UTC                   */
+    unsigned long gen;              /* i_generation fuer neue Inodes       */
+    unsigned long bm_sec, gd_sec;   /* Sektor im Puffer, 0 = keiner        */
+    unsigned char bm_dirty, gd_dirty;
+    unsigned char bm[512], gd[512]; /* Bitmap-, Deskriptorsektor           */
+    unsigned char pb[3][512];       /* Kuerzen: Zeiger je Stufe            */
+    unsigned char nm[256];          /* neuer Name (UTF-8)                  */
+    unsigned      nml;
+    char          wp[IFS_PATHLEN];  /* Elternpfad                          */
+    struct tzr    tz;
+    char          tzs[48];          /* TZ, aus der tz stammt               */
     unsigned long parent;
     struct cur    rc, fc;           /* READDIR, Suchen                     */
     unsigned long got;              /* bmap: zusammenhaengende Bloecke     */
@@ -116,6 +173,8 @@ struct st {
 static struct st st_tab[NSLOT];
 static struct st *S;
 static unsigned clock_;
+static unsigned char ro_all;            /* /RO: alles nur lesend          */
+static unsigned uid_new, gid_new;       /* /UID: /GID: fuer neue Dateien  */
 
 /* Sektor (relativ zur Partition) in den DMA-Puffer - Schlafpunkt */
 static int rd(unsigned long sec)
@@ -338,6 +397,30 @@ static int mount(void)
     S->serial = ((unsigned long)p[104] << 24) | ((unsigned long)p[105] << 16) |
                 ((unsigned)p[106] << 8) | p[107];
     S->nsec = nblk << S->sh;
+    /* fuers Schreiben (Stufe 1, docs/EXT-SCHREIBEN.md) */
+    S->nblk = nblk;
+    S->rblk = le32f(p + 8);
+    S->nfino = le32f(p + 16);
+    S->first_ino = le32f(p + 76) ? le32f(p + 84) : 11;
+    S->gen = le32f(p + 48);
+    S->isize = is;
+    for (k = 0; k < 31 && (1UL << k) != le32f(p + 32); k++)
+        ;
+    S->bpgsh = (unsigned char)k;
+    S->ngrp = nblk > S->first_data ?
+              (nblk - S->first_data + (1UL << k) - 1) >> k : 0;
+    for (k = 0; k < 4; k++)
+        S->hseed[k] = le32f(p + 0xEC + 4 * k);
+    S->hver = p[0xFC];
+    S->hsig = !(p[0x160] & 2);              /* ohne Angabe: mit Vorzeichen */
+    lb = p[58] | ((unsigned)p[59] << 8);    /* s_state: 1 sauber, 2 Fehler */
+    S->dirty = (unsigned char)((lb & 3) != 1);
+    S->rw = (unsigned char)(!ro_all && !S->dirty && !(inc & ~INC_RW) &&
+            le32f(p + 76) <= 1 && !(le32f(p + 92) & CMP_JOURNAL) &&
+            !(le32f(p + 100) & ~RO_RW) && S->bpgsh < 31 && S->bpgsh &&
+            (1UL << S->bpgsh) <= (8UL << S->bshift) && S->ngrp);
+    S->bm_sec = S->gd_sec = 0;
+    S->bm_dirty = S->gd_dirty = 0;
     if (rd_inode(ROOT_INO, S->in, &S->in_no) ||
         (le16(S->in + I_MODE) & S_IFMT) != S_IFDIR)
         return -1;
@@ -351,6 +434,8 @@ static int mount(void)
    Epoche * 2^32, bis 2446). Ohne Epoche wurden Zeiten vor 1970 als 2038-
    2106 gezeigt. FAT reicht von 1980 bis 2107: frueher -> 1.1.1980,
    spaeter als 2106 -> 31.12.2107 23:59:58. */
+static unsigned long utc2loc(unsigned long u);
+
 static void mtime_fat(const unsigned char *in)
 {
     unsigned long t = le32(in + I_MTIME);
@@ -366,7 +451,7 @@ static void mtime_fat(const unsigned char *in)
         g_time = (unsigned short)((23 << 11) | (59 << 5) | 29);
         return;
     }
-    to_fat(t);
+    to_fat(t ? utc2loc(t) : 0);
 }
 
 /* ---- Verzeichnisse ----------------------------------------------------- */
@@ -400,7 +485,7 @@ static void take_name(const unsigned char *p, unsigned l)
 static int dir_next(struct cur *c)
 {
     unsigned long fb, b, dsize;
-    unsigned off, rl, nl;
+    unsigned off, rl, nl, prev;
     unsigned char *de;
 
     for (;;) {
@@ -424,12 +509,23 @@ static int dir_next(struct cur *c)
         if (rl < 8 || (rl & 3) || off + rl > (1u << S->bshift))
             return -1;
         c->pos += rl;
+        if (!off || c->lfb != fb)
+            prev = 0xFFFF;
+        else
+            prev = c->loff;
+        c->lfb = fb;
+        c->loff = off;
         nl = de[6];
         if (!le32(de) || !nl || nl + 8 > rl)
             continue;
         if (c->dir == ROOT_INO && de[8] == '.' && (nl == 1 || (nl == 2 && de[9] == '.')))
             continue;                       /* Stamm: ohne . und ..     */
         S->ent.ino = le32(de);
+        S->ent.fb = fb;
+        S->ent.off = off;
+        S->ent.prev = prev;
+        for (S->ent.rawl = 0; S->ent.rawl < nl; S->ent.rawl++)
+            S->ent.raw[S->ent.rawl] = de[8 + S->ent.rawl];
         take_name(de + 8, nl);
         return 0;
     }
@@ -440,6 +536,7 @@ static void cur_start(struct cur *c, unsigned long dir)
     c->dir = dir;
     c->pos = 0;
     c->n = 0;
+    c->lfb = 0xFFFFFFFFUL;
 }
 
 /* n-ter Eintrag (ab 0) im Verzeichnis dir -> ent, Inode in S->in */
@@ -590,6 +687,1596 @@ static void do_read(struct ifs_req __far *r)
 }
 
 /* ---- Auftraege ------------------------------------------------------ */
+/* ==== Schreiben (Stufe 1, docs/EXT-SCHREIBEN.md) =========================
+ * Was geschrieben wird, geht sofort auf die Platte (ueber den Blockcache
+ * des Kernels); Bitmap- und Deskriptorsektor halten je einen Sektor bis
+ * zum Wechsel oder Auftragsende, die Zaehler im Superblock kommen am
+ * Auftragsende dazu - nach jedem Auftrag ist das Dateisystem stimmig.
+ * Nur ext2 ohne Journal/ext4-Merkmale (S->rw, mount). */
+
+static void put32(unsigned char *p, unsigned long v)
+{
+    p[0] = (unsigned char)v;
+    p[1] = (unsigned char)(v >> 8);
+    p[2] = (unsigned char)(v >> 16);
+    p[3] = (unsigned char)(v >> 24);
+}
+
+static void put16(unsigned char *p, unsigned v)
+{
+    p[0] = (unsigned char)v;
+    p[1] = (unsigned char)(v >> 8);
+}
+
+static void put32f(unsigned char __far *p, unsigned long v)
+{
+    p[0] = (unsigned char)v;
+    p[1] = (unsigned char)(v >> 8);
+    p[2] = (unsigned char)(v >> 16);
+    p[3] = (unsigned char)(v >> 24);
+}
+
+static void mset0(unsigned char *d, unsigned n)
+{
+    while (n--)
+        *d++ = 0;
+}
+
+static unsigned long mul16(unsigned long a, unsigned b)
+{
+    unsigned long r = 0;
+    while (b) {
+        if (b & 1)
+            r += a;
+        a <<= 1;
+        b >>= 1;
+    }
+    return r;
+}
+
+/* DMA-Puffer auf Sektor sec - Schlafpunkt */
+static int wr(unsigned long sec)
+{
+    struct st *me = S;
+    unsigned long lba = me->start + sec;
+    int r;
+    if (!me->rw || sec >= me->nsec)
+        r = -1;
+    else
+        r = devhlp(DH_BLKWRITE, (unsigned)(lba >> 16), me->dev, (unsigned)lba) ? -1 : 0;
+    S = me;
+    if (r)
+        me->err = 1;
+    return r;
+}
+
+static void dma_zero(void)
+{
+    unsigned char __far *p = dma();
+    unsigned i;
+    for (i = 0; i < 512; i++)
+        p[i] = 0;
+}
+
+static int wr_from(unsigned long sec, const unsigned char *p)
+{
+    far_cpy(dma(), p, 512);
+    return wr(sec);
+}
+
+/* Block aus p (nah, im Platz) schreiben */
+static int wr_blk(unsigned long blk, const unsigned char *p)
+{
+    unsigned i, n = 1u << S->sh;
+    for (i = 0; i < n; i++)
+        if (wr_from((blk << S->sh) + i, p + i * 512))
+            return -1;
+    return 0;
+}
+
+static int zero_blk(unsigned long blk)
+{
+    unsigned i, n = 1u << S->sh;
+    for (i = 0; i < n; i++) {
+        dma_zero();
+        if (wr((blk << S->sh) + i))
+            return -1;
+    }
+    return 0;
+}
+
+/* ---- Zeit: Zeitzone (POSIX-TZ wie apps/tz.c, eigene Fassung) ---------- */
+#define SCHALT(y)  (!((y) & 3) && ((y) % 100 || !((y) % 400)))
+static char tz_buf[48];
+
+static const char *tz_hms(const char *p, long *v)
+{
+    int neg = 0;
+    long r = 0;
+    unsigned x, f = 3600;
+    if (*p == '+' || *p == '-')
+        neg = *p++ == '-';
+    for (;;) {
+        for (x = 0; *p >= '0' && *p <= '9'; p++)
+            x = x * 10 + (*p - '0');
+        r += (long)mul16(x, f);
+        if (*p != ':' || f == 1)
+            break;
+        p++;
+        f /= 60;
+    }
+    *v = neg ? -r : r;
+    return p;
+}
+
+static const char *tz_name(const char *p)
+{
+    if (*p == '<') {
+        while (*p && *p != '>')
+            p++;
+        return *p ? p + 1 : p;
+    }
+    while ((*p | 32) >= 'a' && (*p | 32) <= 'z')
+        p++;
+    return p;
+}
+
+static const char *tz_rule(const char *p, int i)
+{
+    struct tzr *z = &S->tz;
+    unsigned v;
+    z->t[i] = 7200;
+    if (*p++ != 'M')
+        return 0;
+    for (v = 0; *p >= '0' && *p <= '9'; p++)
+        v = v * 10 + (*p - '0');
+    z->m[i] = (unsigned char)v;
+    if (*p++ != '.')
+        return 0;
+    z->w[i] = (unsigned char)(*p++ - '0');
+    if (*p++ != '.')
+        return 0;
+    z->d[i] = (unsigned char)(*p++ - '0');
+    if (*p == '/')
+        p = tz_hms(p + 1, &z->t[i]);
+    if (v < 1 || v > 12 || z->w[i] < 1 || z->w[i] > 5 || z->d[i] > 6)
+        return 0;
+    return p;
+}
+
+/* TZ der aufrufenden Sitzung holen, bei Aenderung neu zerlegen */
+static void tz_fetch(void)
+{
+    struct tzr *z = &S->tz;
+    const char *p;
+    static long v;
+    unsigned k;
+    static const char cet[] = "CET-1CEST,M3.5.0,M10.5.0/3";
+    if (!devhlp(DH_TZ, 0, (unsigned)tz_buf, sizeof(tz_buf)))
+        for (k = 0; (tz_buf[k] = cet[k]) != 0; k++)
+            ;
+    for (k = 0; tz_buf[k] && tz_buf[k] == S->tzs[k]; k++)
+        ;
+    if (!tz_buf[k] && !S->tzs[k] && k)
+        return;
+    for (k = 0; (S->tzs[k] = tz_buf[k]) != 0; k++)
+        ;
+    p = tz_hms(tz_name(S->tzs), &v);
+    z->std = -v;                            /* POSIX: Westen positiv     */
+    z->has = 0;
+    if (((*p | 32) >= 'a' && (*p | 32) <= 'z') || *p == '<') {
+        p = tz_name(p);
+        z->dst = z->std + 3600;
+        if (*p && *p != ',') {
+            p = tz_hms(p, &v);
+            z->dst = -v;
+        }
+        if (*p == ',' && (p = tz_rule(p + 1, 0)) != 0 && *p == ',' && tz_rule(p + 1, 1))
+            z->has = 1;
+    }
+}
+
+/* Tage seit 1970 bis zum 1. des Monats m (1-12) im Jahr y */
+static unsigned long days_to(unsigned y, unsigned m)
+{
+    unsigned long n = 0;
+    unsigned k;
+    for (k = 1970; k < y; k++)
+        n += SCHALT(k) ? 366 : 365;
+    for (k = 0; k + 1 < m; k++)
+        n += mdays[k] + (k == 1 && SCHALT(y));
+    return n;
+}
+
+/* Wechsel i im Jahr y, Ortszeit-Sekunden seit 1970 ohne Versatz */
+static unsigned long rule_at(unsigned y, int i)
+{
+    struct tzr *z = &S->tz;
+    unsigned long d0 = days_to(y, z->m[i]);
+    unsigned wd, day, ml;
+    udivmod(d0 + 4, 7);                     /* 1.1.1970 war Donnerstag   */
+    wd = (unsigned)dm_rem;
+    day = (z->d[i] + 7 - wd) % 7 + 1 + (z->w[i] - 1) * 7;
+    ml = mdays[z->m[i] - 1] + (z->m[i] == 2 && SCHALT(y));
+    while (day > ml)
+        day -= 7;
+    return (mul16(d0 + day - 1, 43200U) << 1) + z->t[i];
+}
+
+/* Versatz Ortszeit - UTC zur UTC-Zeit u */
+static long tz_off(unsigned long u)
+{
+    struct tzr *z = &S->tz;
+    unsigned long b, e;
+    unsigned y;
+    if (!z->has)
+        return z->std;
+    to_fat(u + z->std);
+    y = 1980 + (g_date >> 9);
+    b = rule_at(y, 0) - z->std;
+    e = rule_at(y, 1) - z->dst;
+    if (b < e ? (u >= b && u < e) : (u >= b || u < e))
+        return z->dst;
+    return z->std;
+}
+
+static unsigned long utc2loc(unsigned long u)
+{
+    return u + tz_off(u);
+}
+
+static unsigned long loc2utc(unsigned long l)
+{
+    unsigned long u = l - S->tz.std;
+    return l - tz_off(u);
+}
+
+/* FAT-Datum << 16 | Uhrzeit (Ortszeit) -> Sekunden seit 1970, UTC */
+static unsigned long from_fat(unsigned long ft)
+{
+    unsigned date = (unsigned)(ft >> 16), tm = (unsigned)ft;
+    unsigned m = (date >> 5) & 15, d = date & 31;
+    if (!date)
+        return 0;
+    if (m < 1 || m > 12)
+        m = 1;
+    if (!d)
+        d = 1;
+    return loc2utc((mul16(days_to(1980 + (date >> 9), m) + d - 1, 43200) << 1) +
+                   mul16(tm >> 11, 3600) + ((tm >> 5) & 63) * 60U + (tm & 31) * 2U);
+}
+
+/* Zeit t (UTC) in Feld off, Epoche ins _extra-Feld xo (wenn vorhanden) */
+static void put_time(unsigned char *in, unsigned off, unsigned xo, unsigned long t)
+{
+    put32(in + off, t);
+    if (S->isize > 128 && le16(in + I_XISIZE) >= xo + 4 - 128)
+        put32(in + xo, t >= 0x80000000UL ? 1 : 0);  /* Epoche 1 ab 2038  */
+}
+
+/* ---- Bitmap- und Deskriptorsektor ------------------------------------- */
+static int bm_flush(void)
+{
+    if (S->bm_dirty && wr_from(S->bm_sec, S->bm))
+        return -1;
+    S->bm_dirty = 0;
+    return 0;
+}
+
+static int bm_load(unsigned long sec)
+{
+    if (S->bm_sec == sec)
+        return 0;
+    if (bm_flush())
+        return -1;
+    S->bm_sec = 0;
+    if (rd(sec))
+        return -1;
+    far_cpy(S->bm, dma(), 512);
+    S->bm_sec = sec;
+    return 0;
+}
+
+static int gd_flush(void)
+{
+    if (S->gd_dirty && wr_from(S->gd_sec, S->gd))
+        return -1;
+    S->gd_dirty = 0;
+    return 0;
+}
+
+/* Deskriptor der Gruppe g in S->gd -> Zeiger darauf, 0 = Fehler */
+static unsigned char *gd_get(unsigned long g)
+{
+    unsigned long off = g << S->dshift, sec;
+    sec = ((S->first_data + 1) << S->sh) + (off >> 9);
+    if (S->gd_sec != sec) {
+        if (gd_flush())
+            return 0;
+        S->gd_sec = 0;
+        if (rd(sec))
+            return 0;
+        far_cpy(S->gd, dma(), 512);
+        S->gd_sec = sec;
+    }
+    return S->gd + ((unsigned)off & 511);
+}
+
+/* 16-Bit-Zaehler im Deskriptor um d aendern (12 Bloecke, 14 Inodes,
+   16 Verzeichnisse) */
+static int gd_add(unsigned long g, unsigned fld, int d)
+{
+    unsigned char *p = gd_get(g);
+    if (!p)
+        return -1;
+    put16(p + fld, le16(p + fld) + d);
+    S->gd_dirty = 1;
+    return 0;
+}
+
+/* Bit n der Bitmap ab Block bb: v = 1 setzen, 0 loeschen, 2 nur lesen
+   -> alter Wert, -1 Fehler */
+static int bm_bit(unsigned long bb, unsigned long n, int v)
+{
+    unsigned i;
+    unsigned char m;
+    int old;
+    if (bm_load((bb << S->sh) + (n >> 12)))
+        return -1;
+    i = (unsigned)(n >> 3) & 511;
+    m = (unsigned char)(1 << ((unsigned)n & 7));
+    old = (S->bm[i] & m) != 0;
+    if (v == 2 || old == v)
+        return old;
+    if (v)
+        S->bm[i] |= m;
+    else
+        S->bm[i] &= (unsigned char)~m;
+    S->bm_dirty = 1;
+    return old;
+}
+
+/* erstes freies Bit ab n (unter lim) -> Nummer, lim = keins, FFFFFFFF Fehler */
+static unsigned long bm_find(unsigned long bb, unsigned long n, unsigned long lim)
+{
+    unsigned i;
+    while (n < lim) {
+        if (bm_load((bb << S->sh) + (n >> 12)))
+            return 0xFFFFFFFFUL;
+        i = (unsigned)(n >> 3) & 511;
+        if (!(n & 7) && S->bm[i] == 0xFF && n + 8 <= lim) {
+            n += 8;
+            continue;
+        }
+        if (!(S->bm[i] & (1 << ((unsigned)n & 7))))
+            return n;
+        n++;
+    }
+    return lim;
+}
+
+/* ---- Bloecke belegen/freigeben ---------------------------------------- */
+static unsigned long blk_alloc(unsigned long goal)
+{
+    unsigned long g, bit, lim, n, k, bb;
+    unsigned char *p;
+
+    if ((long)S->nfree + S->d_fblk <= (long)S->rblk)
+        return 0;                               /* Reserve fuer root   */
+    if (goal < S->first_data || goal >= S->nblk)
+        goal = S->first_data;
+    g = (goal - S->first_data) >> S->bpgsh;
+    bit = (goal - S->first_data) & ((1UL << S->bpgsh) - 1);
+    for (k = 0; k <= S->ngrp; k++) {
+        p = gd_get(g);
+        if (!p)
+            return 0;
+        if (le16(p + 12)) {
+            bb = le32(p);
+            lim = S->nblk - S->first_data - (g << S->bpgsh);
+            if (lim > (1UL << S->bpgsh))
+                lim = 1UL << S->bpgsh;
+            n = bm_find(bb, bit, lim);
+            if (n == 0xFFFFFFFFUL)
+                return 0;
+            if (n < lim) {
+                if (bm_bit(bb, n, 1) < 0 || gd_add(g, 12, -1))
+                    return 0;
+                S->d_fblk--;
+                return S->first_data + (g << S->bpgsh) + n;
+            }
+        }
+        bit = 0;
+        if (++g >= S->ngrp)
+            g = 0;
+    }
+    return 0;
+}
+
+static int blk_free(unsigned long b)
+{
+    unsigned long g;
+    unsigned char *p;
+    int o;
+    if (b < S->first_data || b >= S->nblk)
+        return -1;
+    g = (b - S->first_data) >> S->bpgsh;
+    p = gd_get(g);
+    if (!p)
+        return -1;
+    o = bm_bit(le32(p), (b - S->first_data) & ((1UL << S->bpgsh) - 1), 0);
+    if (o < 0)
+        return -1;
+    if (o) {
+        if (gd_add(g, 12, 1))
+            return -1;
+        S->d_fblk++;
+    }
+    return 0;
+}
+
+/* ---- Inodes ------------------------------------------------------------ */
+/* Sektor und Stelle des Inodes ino */
+static unsigned long ino_sec(unsigned long ino, unsigned *at)
+{
+    unsigned long g, idx, off;
+    unsigned char *p;
+    g = udivmod(ino - 1, S->ipg);
+    idx = dm_rem;
+    p = gd_get(g);
+    if (!p)
+        return 0;
+    off = idx << S->ishift;
+    *at = (unsigned)off & 511;
+    return (le32(p + 8) << S->sh) + (off >> 9);
+}
+
+static int wr_inode(unsigned long ino, const unsigned char *buf)
+{
+    unsigned long sec;
+    static unsigned at;
+    unsigned n = S->isize < INO_COPY ? S->isize : INO_COPY;
+    sec = ino_sec(ino, &at);
+    if (!sec || rd(sec))
+        return -1;
+    far_cpy(dma() + at, buf, n);
+    if (wr(sec))
+        return -1;
+    if (S->in_no == ino && buf != S->in)
+        S->in_no = 0;
+    if (S->din_no == ino && buf != S->din)
+        S->din_no = 0;
+    return 0;
+}
+
+/* freien Inode belegen: Dateien bei ihrem Verzeichnis, Verzeichnisse in
+   einer Gruppe mit ueberdurchschnittlich vielen freien Inodes */
+static unsigned long ino_alloc(unsigned long dir, int isdir)
+{
+    unsigned long g, k, n, avg, lim;
+    unsigned char *p;
+    int pass;
+
+    if ((long)S->nfino + S->d_fino <= 0)
+        return 0;
+    avg = udivmod((unsigned long)((long)S->nfino + S->d_fino), S->ngrp);
+    g = udivmod(dir - 1, S->ipg);
+    for (pass = isdir ? 0 : 1; pass < 2; pass++)
+        for (k = 0; k < S->ngrp; k++, g = g + 1 >= S->ngrp ? 0 : g + 1) {
+            p = gd_get(g);
+            if (!p)
+                return 0;
+            if (!le16(p + 14) || (!pass && le16(p + 14) < avg))
+                continue;
+            lim = S->ipg;
+            n = bm_find(le32(p + 4), 0, lim);
+            if (n == 0xFFFFFFFFUL)
+                return 0;
+            if (n >= lim)
+                continue;
+            n += mul16(S->ipg, (unsigned)g) + 1;
+            if (n < S->first_ino) {             /* reservierte: belegt */
+                n = bm_find(le32(p + 4), S->first_ino - 1, lim);
+                if (n >= lim)
+                    continue;
+                n += mul16(S->ipg, (unsigned)g) + 1;
+            }
+            if (bm_bit(le32(p + 4), n - 1 - mul16(S->ipg, (unsigned)g), 1) < 0 ||
+                gd_add(g, 14, -1) || (isdir && gd_add(g, 16, 1)))
+                return 0;
+            S->d_fino--;
+            return n;
+        }
+    return 0;
+}
+
+static int ino_free(unsigned long ino, int isdir)
+{
+    unsigned long g = udivmod(ino - 1, S->ipg), idx = dm_rem;
+    unsigned char *p = gd_get(g);
+    int o;
+    if (!p)
+        return -1;
+    o = bm_bit(le32(p + 4), idx, 0);
+    if (o < 0)
+        return -1;
+    if (o) {
+        if (gd_add(g, 14, 1) || (isdir && gd_add(g, 16, -1)))
+            return -1;
+        S->d_fino++;
+    }
+    return 0;
+}
+
+/* neuen Inode in buf aufbauen */
+static void ino_init(unsigned char *buf, unsigned mode, unsigned links)
+{
+    mset0(buf, INO_COPY);
+    put16(buf + I_MODE, mode);
+    put16(buf + I_UID, uid_new);
+    put16(buf + I_GID, gid_new);
+    put16(buf + I_LINKS, links);
+    put32(buf + I_GEN, ++S->gen);
+    if (S->isize >= 160)
+        put16(buf + I_XISIZE, 32);
+    put_time(buf, I_ATIME, I_ATIMEX, S->now);
+    put_time(buf, I_CTIME, I_CTIMEX, S->now);
+    put_time(buf, I_MTIME, I_MTIMEX, S->now);
+    if (S->isize >= 160)
+        put_time(buf, I_CRTIME, I_CRTIME + 4, S->now);
+}
+
+static void blocks_add(unsigned char *in, long n)
+{
+    put32(in + I_BLOCKS, le32(in + I_BLOCKS) + (n << S->sh));
+}
+
+/* ---- Bloecke einer Datei anlegen / kappen ------------------------------ */
+/* Zeiger idx im indirekten Block blk setzen */
+static int ptr_set(unsigned long blk, unsigned long idx, unsigned long v)
+{
+    unsigned long sec = (blk << S->sh) + (idx >> 7);
+    if (rd(sec))
+        return -1;
+    put32f(dma() + 4 * ((unsigned)idx & 127), v);
+    return wr(sec);
+}
+
+/* neuen Block fuer Zeiger: belegt und genullt */
+static unsigned long blk_new(unsigned char *in, unsigned long goal)
+{
+    unsigned long b = blk_alloc(goal);
+    if (!b)
+        return 0;
+    if (zero_blk(b)) {
+        blk_free(b);
+        return 0;
+    }
+    blocks_add(in, 1);
+    return b;
+}
+
+/* Dateiblock fb der Datei in (ext2-Zeiger) belegen -> Block, 0 = voll
+   oder Fehler; in wird geaendert (Aufrufer schreibt den Inode) */
+static unsigned long map_alloc(unsigned char *in, unsigned long fb, unsigned long goal)
+{
+    unsigned long per, b, t, idx[3];
+    unsigned pshift = S->bshift - 2, lv, k, slot;
+
+    if (fb < 12) {
+        b = blk_alloc(goal);
+        if (!b)
+            return 0;
+        put32(in + I_BLOCK + 4 * (unsigned)fb, b);
+        blocks_add(in, 1);
+        return b;
+    }
+    fb -= 12;
+    per = 1UL << pshift;
+    if (fb < per) {
+        lv = 1;
+        slot = 48;
+    } else if ((fb -= per) < (per << pshift)) {
+        lv = 2;
+        slot = 52;
+    } else {
+        fb -= per << pshift;
+        lv = 3;
+        slot = 56;
+    }
+    for (k = 0; k < lv; k++)
+        idx[k] = (fb >> (pshift * (lv - 1 - k))) & (per - 1);
+    t = le32(in + I_BLOCK + slot);
+    if (!t) {
+        t = blk_new(in, goal);
+        if (!t)
+            return 0;
+        put32(in + I_BLOCK + slot, t);
+    }
+    for (k = 0; k < lv; k++) {
+        b = ind(t, idx[k]);
+        if (!b) {
+            b = k + 1 < lv ? blk_new(in, t + 1) : blk_alloc(goal);
+            if (!b)
+                return 0;
+            if (k + 1 == lv)
+                blocks_add(in, 1);
+            if (ptr_set(t, idx[k], b))
+                return 0;
+        }
+        t = b;
+    }
+    return t;
+}
+
+/* Teilbaum unter blk (Stufe lv, 1 = Eintraege sind Datenbloecke) ab
+   Index start (in Datenbloecken, relativ) kappen -> 1 = blk ganz frei */
+static int cut(unsigned char *in, unsigned long blk, unsigned lv, unsigned long start)
+{
+    unsigned pshift = S->bshift - 2, ns = 1u << S->sh, k, j, sh = pshift * (lv - 1);
+    unsigned long i0 = start >> sh, i, v, sub;
+    unsigned char *pb = S->pb[lv - 1];
+    int ch;
+
+    for (k = (unsigned)(i0 >> 7); k < ns; k++) {
+        if (rd((blk << S->sh) + k))
+            return -1;
+        far_cpy(pb, dma(), 512);
+        ch = 0;
+        for (j = 0; j < 128; j++) {
+            i = ((unsigned long)k << 7) + j;
+            if (i < i0)
+                continue;
+            v = le32(pb + 4 * j);
+            if (!v)
+                continue;
+            sub = i == i0 ? start & ((1UL << sh) - 1) : 0;
+            if (lv == 1 || cut(in, v, lv - 1, sub) == 1) {
+                if (blk_free(v))
+                    return -1;
+                blocks_add(in, -1);
+                put32(pb + 4 * j, 0);
+                ch = 1;
+            }
+            pb = S->pb[lv - 1];             /* (S kann gewechselt sein) */
+        }
+        if (ch && wr_from((blk << S->sh) + k, pb))
+            return -1;
+    }
+    return start == 0;
+}
+
+/* alle Dateibloecke ab keep freigeben (in wird geaendert) */
+static int trunc_blocks(unsigned char *in, unsigned long keep)
+{
+    unsigned pshift = S->bshift - 2, k;
+    unsigned long per = 1UL << pshift, b, base = 12, span;
+    int r;
+
+    if (i_inline(in))
+        return 0;                           /* kurzer Verweis: keine Bloecke */
+    for (k = (unsigned)(keep < 12 ? keep : 12); k < 12; k++) {
+        b = le32(in + I_BLOCK + 4 * k);
+        if (b) {
+            if (blk_free(b))
+                return -1;
+            blocks_add(in, -1);
+            put32(in + I_BLOCK + 4 * k, 0);
+        }
+    }
+    for (k = 0; k < 3; k++) {
+        span = per << (pshift * k);
+        b = le32(in + I_BLOCK + 48 + 4 * k);
+        if (b && keep < base + span) {
+            r = cut(in, b, k + 1, keep > base ? keep - base : 0);
+            if (r < 0)
+                return -1;
+            if (r == 1) {
+                if (blk_free(b))
+                    return -1;
+                blocks_add(in, -1);
+                put32(in + I_BLOCK + 48 + 4 * k, 0);
+            }
+        }
+        base += span;
+    }
+    return 0;
+}
+
+/* EA-Block freigeben (Referenzzaehler) */
+static int acl_free(unsigned char *in)
+{
+    unsigned long b = le32(in + I_ACL), n;
+    if (!b)
+        return 0;
+    if (rd(b << S->sh))
+        return -1;
+    n = le32f(dma() + 4);
+    if (le32f(dma()) == 0xEA020000UL && n > 1) {
+        put32f(dma() + 4, n - 1);
+        if (wr(b << S->sh))
+            return -1;
+    } else if (blk_free(b))
+        return -1;
+    blocks_add(in, -1);
+    put32(in + I_ACL, 0);
+    return 0;
+}
+
+/* ---- htree (dir_index) ------------------------------------------------- */
+static unsigned long rol(unsigned long x, unsigned s)
+{
+    return (x << s) | (x >> (32 - s));
+}
+
+/* Name -> 32-Bit-Woerter wie str2hashbuf (num Woerter ab p) */
+static void hbuf(const unsigned char *p, unsigned len, unsigned long *out, int num)
+{
+    unsigned long pad, val;
+    unsigned i;
+    long c;
+    pad = (unsigned long)len | ((unsigned long)len << 8);
+    pad |= pad << 16;
+    val = pad;
+    if (len > (unsigned)num * 4)
+        len = num * 4;
+    for (i = 0; i < len; i++) {
+        c = S->hsig ? (long)(signed char)p[i] : (long)p[i];
+        val = (unsigned long)c + (val << 8);
+        if ((i & 3) == 3) {
+            *out++ = val;
+            val = pad;
+            num--;
+        }
+    }
+    if (--num >= 0)
+        *out++ = val;
+    while (--num >= 0)
+        *out++ = pad;
+}
+
+#define HF(x, y, z) ((z) ^ ((x) & ((y) ^ (z))))
+#define HG(x, y, z) (((x) & (y)) + (((x) ^ (y)) & (z)))
+#define HH(x, y, z) ((x) ^ (y) ^ (z))
+#define HR(f, a, b, c, d, x, s) a = rol(a + f(b, c, d) + (x), s)
+
+static void hmd4(unsigned long *bf, const unsigned long *x)
+{
+    unsigned long a = bf[0], b = bf[1], c = bf[2], d = bf[3];
+    const unsigned long K2 = 0x5A827999UL, K3 = 0x6ED9EBA1UL;
+    HR(HF, a, b, c, d, x[0], 3);  HR(HF, d, a, b, c, x[1], 7);
+    HR(HF, c, d, a, b, x[2], 11); HR(HF, b, c, d, a, x[3], 19);
+    HR(HF, a, b, c, d, x[4], 3);  HR(HF, d, a, b, c, x[5], 7);
+    HR(HF, c, d, a, b, x[6], 11); HR(HF, b, c, d, a, x[7], 19);
+    HR(HG, a, b, c, d, x[1] + K2, 3);  HR(HG, d, a, b, c, x[3] + K2, 5);
+    HR(HG, c, d, a, b, x[5] + K2, 9);  HR(HG, b, c, d, a, x[7] + K2, 13);
+    HR(HG, a, b, c, d, x[0] + K2, 3);  HR(HG, d, a, b, c, x[2] + K2, 5);
+    HR(HG, c, d, a, b, x[4] + K2, 9);  HR(HG, b, c, d, a, x[6] + K2, 13);
+    HR(HH, a, b, c, d, x[3] + K3, 3);  HR(HH, d, a, b, c, x[7] + K3, 9);
+    HR(HH, c, d, a, b, x[2] + K3, 11); HR(HH, b, c, d, a, x[6] + K3, 15);
+    HR(HH, a, b, c, d, x[1] + K3, 3);  HR(HH, d, a, b, c, x[5] + K3, 9);
+    HR(HH, c, d, a, b, x[0] + K3, 11); HR(HH, b, c, d, a, x[4] + K3, 15);
+    bf[0] += a; bf[1] += b; bf[2] += c; bf[3] += d;
+}
+
+static void htea(unsigned long *bf, const unsigned long *x)
+{
+    unsigned long sum = 0, b0 = bf[0], b1 = bf[1];
+    unsigned n = 16;
+    do {
+        sum += 0x9E3779B9UL;
+        b0 += ((b1 << 4) + x[0]) ^ (b1 + sum) ^ ((b1 >> 5) + x[1]);
+        b1 += ((b0 << 4) + x[2]) ^ (b0 + sum) ^ ((b0 >> 5) + x[3]);
+    } while (--n);
+    bf[0] += b0;
+    bf[1] += b1;
+}
+
+/* c * 7152373 (6D22F5h) ohne 32-Bit-Multiplikation */
+static unsigned long m7152373(long c)
+{
+    unsigned long r;
+    unsigned u = (unsigned)(c < 0 ? -c : c);
+    r = ((unsigned long)(u * 0x6DU) << 16) + mul16(u, 0x22F5U);
+    return c < 0 ? 0UL - r : r;
+}
+
+static unsigned long dx_hash(const unsigned char *p, unsigned len, unsigned ver)
+{
+    static unsigned long bf[4], x[8];       /* (keine Adressen auf SS) */
+    unsigned long h, h0 = 0x12A3FE2DUL, h1 = 0x37ABE8F9UL;
+    unsigned i;
+    int any = 0;
+    for (i = 0; i < 4; i++) {
+        bf[i] = S->hseed[i];
+        any |= bf[i] != 0;
+    }
+    if (!any) {
+        bf[0] = 0x67452301UL; bf[1] = 0xEFCDAB89UL;
+        bf[2] = 0x98BADCFEUL; bf[3] = 0x10325476UL;
+    }
+    if (ver == 0) {                         /* legacy                  */
+        for (i = 0; i < len; i++) {
+            h = h1 + (h0 ^ m7152373(S->hsig ? (long)(signed char)p[i] : (long)p[i]));
+            if (h & 0x80000000UL)
+                h -= 0x7FFFFFFFUL;
+            h1 = h0;
+            h0 = h;
+        }
+        h = h0 << 1;
+    } else if (ver == 1) {                  /* half_md4                */
+        for (;;) {
+            hbuf(p, len, x, 8);
+            hmd4(bf, x);
+            if (len <= 32)
+                break;
+            len -= 32;
+            p += 32;
+        }
+        h = bf[1];
+    } else {                                /* tea                     */
+        for (;;) {
+            hbuf(p, len, x, 4);
+            htea(bf, x);
+            if (len <= 16)
+                break;
+            len -= 16;
+            p += 16;
+        }
+        h = bf[0];
+    }
+    h &= ~1UL;
+    if (h == 0xFFFFFFFEUL)
+        h = 0xFFFFFFFCUL;
+    return h;
+}
+
+/* Blatt des htree-Verzeichnisses (Inode in S->din) fuer Hash h ->
+   logischer Block, FFFFFFFF = Index nicht verstanden */
+static unsigned long dx_leaf(void)
+{
+    unsigned long b, lb = 0, h;
+    unsigned char *q;
+    unsigned lev, levels, cnt, i, at = 32;
+
+    b = bmap(S->din, 0);
+    if (!b || b == 0xFFFFFFFFUL || rd_blk(b, S->xb))
+        return 0xFFFFFFFFUL;
+    S->xb_blk = 0;
+    q = S->xb;
+    if (le32(q + 24) || q[28] > 2 || q[29] != 8 || q[30] > 2)
+        return 0xFFFFFFFFUL;
+    levels = q[30];
+    h = dx_hash(S->nm, S->nml, q[28]);
+    for (lev = 0;; lev++) {
+        cnt = le16(q + at + 2);
+        if (!cnt || cnt > le16(q + at))
+            return 0xFFFFFFFFUL;
+        for (i = 1; i < cnt && le32(q + at + 8 * i) <= h; i++)
+            ;
+        lb = le32(q + at + 8 * (i - 1) + 4) & 0x0FFFFFFFUL;
+        if (lev == levels)
+            return lb;
+        b = bmap(S->din, lb);
+        if (!b || b == 0xFFFFFFFFUL || rd_blk(b, S->xb))
+            return 0xFFFFFFFFUL;
+        S->xb_blk = 0;
+        at = 8;
+    }
+}
+
+/* ---- Verzeichniseintraege --------------------------------------------- */
+/* Verzeichnisblock fb (Inode dir in S->din) nach S->db */
+static long db_load(unsigned long dir, unsigned long fb)
+{
+    unsigned long b;
+    if (S->db_ino == dir && S->db_fb == fb)
+        return (long)bmap(S->din, fb);
+    S->db_ino = 0;
+    b = bmap(S->din, fb);
+    if (!b || b == 0xFFFFFFFFUL || rd_blk(b, S->db))
+        return -1;
+    S->db_ino = dir;
+    S->db_fb = fb;
+    return (long)b;
+}
+
+/* Eintrag (S->nm, S->nml, ino, ft) in Block fb einfuegen -> 1 eingefuegt,
+   0 kein Platz, -1 Fehler */
+static int try_blk(unsigned long dir, unsigned long fb, unsigned long ino, unsigned char ft)
+{
+    unsigned need = (8 + S->nml + 3) & ~3u, bs = 1u << S->bshift, off = 0, rl, used;
+    unsigned char *de;
+    long b = db_load(dir, fb);
+    if (b < 0)
+        return -1;
+    while (off + 8 <= bs) {
+        de = S->db + off;
+        rl = le16(de + 4);
+        if (rl < 8 || (rl & 3) || off + rl > bs)
+            return -1;
+        used = le32(de) ? (8 + de[6] + 3) & ~3u : 0;
+        if (rl >= used + need) {
+            if (used) {
+                put16(de + 4, used);
+                de += used;
+                rl -= used;
+            }
+            put32(de, ino);
+            put16(de + 4, rl);
+            de[6] = (unsigned char)S->nml;
+            de[7] = ft;
+            for (used = 0; used < S->nml; used++)
+                de[8 + used] = S->nm[used];
+            return wr_blk((unsigned long)b, S->db) ? -1 : 1;
+        }
+        off += rl;
+    }
+    return 0;
+}
+
+/* Verzeichnis geaendert: mtime/ctime setzen (wie Linux) */
+static int dir_touch(unsigned long dir)
+{
+    if (rd_inode(dir, S->din, &S->din_no))
+        return IFS_ERR;
+    put_time(S->din, I_MTIME, I_MTIMEX, S->now);
+    put_time(S->din, I_CTIME, I_CTIMEX, S->now);
+    return wr_inode(dir, S->din) ? IFS_ERR : 0;
+}
+
+/* Name S->nm in Verzeichnis dir eintragen */
+static int dir_add(unsigned long dir, unsigned long ino, unsigned char ft)
+{
+    unsigned long nb, fb, b, lb;
+    unsigned bs = 1u << S->bshift;
+    int k;
+
+    if (rd_inode(dir, S->din, &S->din_no))
+        return IFS_ERR;
+    nb = i_size(S->din) >> S->bshift;
+    if (le32(S->din + I_FLAGS) & IF_INDEX) {
+        lb = dx_leaf();
+        if (lb != 0xFFFFFFFFUL && lb < nb) {
+            k = try_blk(dir, lb, ino, ft);
+            if (k)
+                return k < 0 ? IFS_ERR : dir_touch(dir);
+        }
+        /* Blatt voll: Index aufgeben (Linux liest das Verzeichnis dann
+           linear, e2fsck -D baut ihn neu) */
+        if (rd_inode(dir, S->din, &S->din_no))
+            return IFS_ERR;
+        put32(S->din + I_FLAGS, le32(S->din + I_FLAGS) & ~IF_INDEX);
+        if (wr_inode(dir, S->din))
+            return IFS_ERR;
+    }
+    for (fb = 0; fb < nb; fb++) {
+        k = try_blk(dir, fb, ino, ft);
+        if (k)
+            return k < 0 ? IFS_ERR : dir_touch(dir);
+    }
+    /* neuer Block hinten */
+    if (rd_inode(dir, S->din, &S->din_no))
+        return IFS_ERR;
+    b = nb ? bmap(S->din, nb - 1) : 0;
+    b = map_alloc(S->din, nb, b ? b + 1 : 0);
+    if (!b)
+        return S->err ? IFS_ERR : IFS_FULL;
+    S->db_ino = 0;
+    mset0(S->db, bs);
+    put32(S->db, ino);
+    put16(S->db + 4, bs);
+    S->db[6] = (unsigned char)S->nml;
+    S->db[7] = ft;
+    for (k = 0; k < (int)S->nml; k++)
+        S->db[8 + k] = S->nm[k];
+    if (wr_blk(b, S->db))
+        return IFS_ERR;
+    put32(S->din + I_SIZE, (nb + 1) << S->bshift);
+    put_time(S->din, I_MTIME, I_MTIMEX, S->now);
+    put_time(S->din, I_CTIME, I_CTIMEX, S->now);
+    return wr_inode(dir, S->din) ? IFS_ERR : 0;
+}
+
+/* gefundenen Eintrag (S->ent im Verzeichnis dir) entfernen */
+static int dir_del(unsigned long dir)
+{
+    unsigned char *de, *pv;
+    long b;
+    if (rd_inode(dir, S->din, &S->din_no))
+        return IFS_ERR;
+    b = db_load(dir, S->ent.fb);
+    if (b < 0)
+        return IFS_ERR;
+    de = S->db + S->ent.off;
+    if (S->ent.prev != 0xFFFF) {
+        pv = S->db + S->ent.prev;
+        put16(pv + 4, le16(pv + 4) + le16(de + 4));
+    } else
+        put32(de, 0);
+    if (wr_blk((unsigned long)b, S->db))
+        return IFS_ERR;
+    put_time(S->din, I_MTIME, I_MTIMEX, S->now);
+    put_time(S->din, I_CTIME, I_CTIMEX, S->now);
+    return wr_inode(dir, S->din) ? IFS_ERR : 0;
+}
+
+/* Eintrag mit Inode ino und Rohnamen (raw) in dir wiederfinden -> 0 */
+static int find_raw(unsigned long dir, unsigned long ino, const unsigned char *raw, unsigned rl)
+{
+    unsigned i;
+    cur_start(&S->fc, dir);
+    while (dir_next(&S->fc) == 0) {
+        if (S->ent.ino != ino || S->ent.rawl != rl)
+            continue;
+        for (i = 0; i < rl && S->ent.raw[i] == raw[i]; i++)
+            ;
+        if (i == rl)
+            return 0;
+    }
+    return -1;
+}
+
+/* Verweiszaehler des Inodes ino um d aendern */
+static int links_add(unsigned long ino, int d)
+{
+    if (rd_inode(ino, S->din, &S->din_no))
+        return -1;
+    put16(S->din + I_LINKS, le16(S->din + I_LINKS) + d);
+    put_time(S->din, I_CTIME, I_CTIMEX, S->now);
+    return wr_inode(ino, S->din);
+}
+
+/* Pfad zerlegen: Eltern -> S->wp, letzter Teil -> S->comp (gross) und
+   S->nm (UTF-8 in Originalschreibung aus orig); Eltern durchlaufen ->
+   Inode in S->ent.ino */
+static int split_path(const char __far *p, const char __far *orig)
+{
+    unsigned i, l = 0, k, u, j, ol;
+    static char on[IFS_NAMELEN];
+
+    for (i = 0; p[i] && i < IFS_PATHLEN - 1; i++) {
+        S->wp[i] = p[i];
+        if (p[i] == '\\')
+            l = i;
+    }
+    S->wp[i] = 0;
+    if (S->wp[l] != '\\' || !S->wp[l + 1])
+        return IFS_ERR;
+    for (k = 0; S->wp[l + 1 + k] && k < IFS_NAMELEN - 1; k++)
+        S->comp[k] = S->wp[l + 1 + k];
+    S->comp[k] = 0;
+    S->wp[l ? l : 1] = 0;
+    for (i = 0; orig[i] && i < IFS_NAMELEN - 1; i++)
+        on[i] = orig[i];
+    on[i] = 0;
+    ol = i;
+    if (S->comp[0] == '.' && (k == 1 || (k == 2 && S->comp[1] == '.')))
+        return IFS_ERR;
+    cp_fetch();
+    j = 0;
+    for (i = 0; i < k; i++) {
+        u = cp2uni((unsigned char)((ol == k && cp_eq(on, k, S->comp, k)) ? on[i] : S->comp[i]));
+        if (u < ' ' || u == '/')
+            return IFS_ERR;
+        if (u < 0x80)
+            S->nm[j++] = (unsigned char)u;
+        else if (u < 0x800) {
+            S->nm[j++] = (unsigned char)(0xC0 | (u >> 6));
+            S->nm[j++] = (unsigned char)(0x80 | (u & 63));
+        } else {
+            S->nm[j++] = (unsigned char)(0xE0 | (u >> 12));
+            S->nm[j++] = (unsigned char)(0x80 | ((u >> 6) & 63));
+            S->nm[j++] = (unsigned char)(0x80 | (u & 63));
+        }
+        if (j > 252)
+            return IFS_ERR;
+    }
+    S->nml = j;
+    if (walk(S->wp, 0) || !is_dir())
+        return IFS_ERR;
+    for (i = 0; i < k; i++)                 /* walk braucht S->comp mit */
+        S->comp[i] = p[l + 1 + i];
+    S->comp[k] = 0;
+    return 0;
+}
+
+/* letzten Teil (S->comp) im Verzeichnis dir suchen -> 0 gefunden (S->in) */
+static int find_last(unsigned long dir)
+{
+    unsigned k, t = 0;
+    for (k = 0; S->comp[k]; k++)
+        if (S->comp[k] == '~')
+            t = 1;
+    if (find(dir, S->comp, k, 0) == 0)
+        return 0;
+    return t ? find(dir, S->comp, k, 1) : -1;
+}
+
+/* ---- Auftraege ---------------------------------------------------------- */
+static void set_ro(unsigned char *in, int ro)
+{
+    unsigned m = le16(in + I_MODE);
+    if (ro)
+        m &= ~0x92u;                        /* alle Schreibbits weg     */
+    else
+        m |= 0x80;                          /* Eigentuemer darf         */
+    put16(in + I_MODE, m);
+}
+
+static int do_create(struct ifs_req __far *r)
+{
+    unsigned long dir, ino;
+    int k;
+
+    if (split_path(r->path, r->de.name))
+        return IFS_ERR;
+    dir = S->ent.ino;
+    if (find_last(dir) == 0) {              /* vorhanden: auf 0 kuerzen */
+        if (is_dir() || !(le16(S->in + I_MODE) & 0x80))
+            return IFS_DENIED;
+        ino = S->ent.ino;
+        if (rd_inode(ino, S->in, &S->in_no))
+            return IFS_ERR;
+        if (trunc_blocks(S->in, 0))
+            return IFS_ERR;
+        put32(S->in + I_SIZE, 0);
+        put32(S->in + I_SIZEHI, 0);
+        put_time(S->in, I_MTIME, I_MTIMEX, S->now);
+        put_time(S->in, I_CTIME, I_CTIMEX, S->now);
+        if (wr_inode(ino, S->in))
+            return IFS_ERR;
+    } else {
+        ino = ino_alloc(dir, 0);
+        if (!ino)
+            return S->err ? IFS_ERR : IFS_FULL;
+        ino_init(S->in, 0x81A4, 1);         /* Datei, rw-r--r--         */
+        if (wr_inode(ino, S->in))
+            return IFS_ERR;
+        S->in_no = ino;
+        k = dir_add(dir, ino, 1);
+        if (k) {
+            ino_free(ino, 0);
+            return k;
+        }
+    }
+    r->f.attr = 0;
+    r->f.first = ino;
+    r->f.size = 0;
+    r->f.cache_clus = 0;
+    r->f.cache_pos = 0;
+    r->f.fsdata = 0;
+    r->f.dir_clus = dir;
+    r->f.dir_idx = 0;
+    r->f.flags = IFS_F_WRITE;
+    return 0;
+}
+
+static void do_write(struct ifs_req __far *r)
+{
+    unsigned long pos = r->pos, end, fb, b, sec, goal = 0;
+    unsigned done = 0, o, n, bmask = (1u << S->bshift) - 1;
+    int full = 0, chg = 0;
+    struct ifs_file __far *f = &r->f;
+
+    r->result = (unsigned short)IFS_ERR;
+    if (!(f->flags & IFS_F_WRITE) || pos > f->size)
+        return;
+    if (!r->len) {
+        r->result = 0;
+        r->status = 0;
+        return;
+    }
+    end = pos + r->len;
+    if (end < pos)
+        return;
+    if (rd_inode(f->first, S->in, &S->in_no) || i_inline(S->in) ||
+        (le32(S->in + I_FLAGS) & (IF_EXTENTS | IF_HUGE)))
+        return;
+    while (pos < end) {
+        fb = pos >> S->bshift;
+        b = bmap(S->in, fb);
+        if (b == 0xFFFFFFFFUL)
+            break;
+        if (!b) {
+            if (!goal && fb)
+                goal = bmap(S->in, fb - 1);
+            b = map_alloc(S->in, fb, goal ? goal + 1 : S->first_data +
+                          (udivmod(f->first - 1, S->ipg) << S->bpgsh));
+            if (!b) {
+                full = !S->err;
+                break;
+            }
+            chg = 1;
+        }
+        goal = b;
+        sec = (b << S->sh) + (((unsigned)pos & bmask) >> 9);
+        o = (unsigned)pos & 511;
+        n = 512 - o;
+        if ((unsigned long)n > end - pos)
+            n = (unsigned)(end - pos);
+        if (o || n < 512) {
+            if ((pos & ~511UL) < f->size) {
+                if (rd(sec))
+                    break;
+            } else
+                dma_zero();
+        }
+        far_cpy(dma() + o, MK_FP(r->sel, r->off + done), n);
+        if (wr(sec))
+            break;
+        done += n;
+        pos += n;
+    }
+    if (pos > f->size) {
+        put32(S->in + I_SIZE, pos);
+        f->size = pos;
+        chg = 1;
+    }
+    if (chg) {
+        put_time(S->in, I_MTIME, I_MTIMEX, S->now);
+        put_time(S->in, I_CTIME, I_CTIMEX, S->now);
+        if (wr_inode(f->first, S->in))
+            return;
+        f->flags |= IFS_F_DIRTY;
+    }
+    f->cache_clus = 0;
+    if (done) {
+        r->result = done;
+        r->status = 0;
+    } else if (full)
+        r->result = (unsigned short)IFS_FULL;
+}
+
+static int do_close(struct ifs_req __far *r)
+{
+    unsigned char fl = r->f.flags;
+    if (!(fl & (IFS_F_DIRTY | IFS_F_TIME | IFS_F_ATTR)))
+        return 0;
+    if (rd_inode(r->f.first, S->in, &S->in_no))
+        return IFS_ERR;
+    if (fl & IFS_F_DIRTY) {
+        put_time(S->in, I_MTIME, I_MTIMEX, S->now);
+        put_time(S->in, I_CTIME, I_CTIMEX, S->now);
+    }
+    if (fl & IFS_F_TIME)
+        put_time(S->in, I_MTIME, I_MTIMEX, from_fat(r->f.fsdata));
+    if (fl & IFS_F_ATTR)
+        set_ro(S->in, r->f.attr & ATTR_RO);
+    if (wr_inode(r->f.first, S->in))
+        return IFS_ERR;
+    r->f.flags &= (unsigned char)~(IFS_F_DIRTY | IFS_F_TIME | IFS_F_ATTR);
+    return 0;
+}
+
+static int do_truncate(struct ifs_req __far *r)
+{
+    unsigned long keep = (r->pos + (1UL << S->bshift) - 1) >> S->bshift;
+    if (!(r->f.flags & IFS_F_WRITE) || r->pos > r->f.size)
+        return IFS_ERR;
+    if (rd_inode(r->f.first, S->in, &S->in_no) || i_inline(S->in) ||
+        (le32(S->in + I_FLAGS) & (IF_EXTENTS | IF_HUGE)))
+        return IFS_ERR;
+    if (trunc_blocks(S->in, keep))
+        return IFS_ERR;
+    put32(S->in + I_SIZE, r->pos);
+    put_time(S->in, I_MTIME, I_MTIMEX, S->now);
+    put_time(S->in, I_CTIME, I_CTIMEX, S->now);
+    if (wr_inode(r->f.first, S->in))
+        return IFS_ERR;
+    r->f.size = r->pos;
+    r->f.flags |= IFS_F_DIRTY;
+    r->f.cache_clus = 0;
+    return 0;
+}
+
+/* Inode ino nach dem Loeschen eines Namens: Verweis weg, ggf. freigeben */
+static int unlink_ino(unsigned long ino, int isdir)
+{
+    unsigned l;
+    if (rd_inode(ino, S->in, &S->in_no))
+        return IFS_ERR;
+    l = le16(S->in + I_LINKS);
+    if (!isdir && l > 1) {
+        put16(S->in + I_LINKS, l - 1);
+        put_time(S->in, I_CTIME, I_CTIMEX, S->now);
+        return wr_inode(ino, S->in) ? IFS_ERR : 0;
+    }
+    if (trunc_blocks(S->in, 0) || acl_free(S->in))
+        return IFS_ERR;
+    put16(S->in + I_LINKS, 0);
+    put32(S->in + I_DTIME, S->now);
+    if (wr_inode(ino, S->in) || ino_free(ino, isdir))
+        return IFS_ERR;
+    return 0;
+}
+
+static int do_remove(const char __far *path)
+{
+    unsigned long dir;
+    if (walk(path, 0) || S->ent.ino == ROOT_INO || is_dir())
+        return IFS_ERR;
+    if (!(le16(S->in + I_MODE) & 0x80))
+        return IFS_DENIED;
+    dir = S->parent;
+    if (dir_del(dir))
+        return IFS_ERR;
+    return unlink_ino(S->ent.ino, 0);
+}
+
+static int do_mkdir(struct ifs_req __far *r)
+{
+    unsigned long dir, ino, b;
+    unsigned bs = 1u << S->bshift;
+    int k;
+
+    if (split_path(r->path, r->de.name))
+        return IFS_ERR;
+    dir = S->ent.ino;
+    if (find_last(dir) == 0)
+        return IFS_EXIST;
+    ino = ino_alloc(dir, 1);
+    if (!ino)
+        return S->err ? IFS_ERR : IFS_FULL;
+    ino_init(S->in, 0x41ED, 2);             /* Verzeichnis, rwxr-xr-x   */
+    b = blk_alloc(S->first_data + (udivmod(ino - 1, S->ipg) << S->bpgsh));
+    if (!b) {
+        ino_free(ino, 1);
+        return S->err ? IFS_ERR : IFS_FULL;
+    }
+    put32(S->in + I_BLOCK, b);
+    blocks_add(S->in, 1);
+    put32(S->in + I_SIZE, bs);
+    S->db_ino = 0;
+    mset0(S->db, bs);
+    put32(S->db, ino);
+    put16(S->db + 4, 12);
+    S->db[6] = 1;
+    S->db[7] = 2;
+    S->db[8] = '.';
+    put32(S->db + 12, dir);
+    put16(S->db + 16, bs - 12);
+    S->db[18] = 2;
+    S->db[19] = 2;
+    S->db[20] = S->db[21] = '.';
+    if (wr_blk(b, S->db) || wr_inode(ino, S->in))
+        return IFS_ERR;
+    k = dir_add(dir, ino, 2);
+    if (k)
+        return k;                           /* (Inode bleibt: e2fsck)   */
+    return links_add(dir, 1) ? IFS_ERR : 0;
+}
+
+static int do_rmdir(const char __far *path)
+{
+    unsigned long dir, ino, fb;
+    unsigned off;
+    unsigned prev;
+
+    if (walk(path, 0) || S->ent.ino == ROOT_INO || !is_dir())
+        return IFS_ERR;
+    ino = S->ent.ino;
+    dir = S->parent;
+    fb = S->ent.fb;
+    off = S->ent.off;
+    prev = S->ent.prev;
+    cur_start(&S->fc, ino);
+    while (dir_next(&S->fc) == 0)           /* leer? (nur . und ..)     */
+        if (!(S->ent.rawl == 1 && S->ent.raw[0] == '.') &&
+            !(S->ent.rawl == 2 && S->ent.raw[0] == '.' && S->ent.raw[1] == '.'))
+            return IFS_DENIED;
+    S->ent.fb = fb;
+    S->ent.off = off;
+    S->ent.prev = prev;
+    if (dir_del(dir) || unlink_ino(ino, 1))
+        return IFS_ERR;
+    return links_add(dir, -1) ? IFS_ERR : 0;
+}
+
+static int do_move(struct ifs_req __far *r)
+{
+    static unsigned char raw[256];
+    unsigned long ino, sdir, ddir, up, b;
+    unsigned rl, k;
+    unsigned char ft;
+    int isdir;
+
+    if (walk(r->path, 0) || S->ent.ino == ROOT_INO)
+        return IFS_ERR;
+    ino = S->ent.ino;
+    sdir = S->parent;
+    isdir = is_dir();
+    ft = (unsigned char)(isdir ? 2 : ((le16(S->in + I_MODE) & S_IFMT) == S_IFLNK ? 7 : 1));
+    rl = S->ent.rawl;
+    for (k = 0; k < rl; k++)
+        raw[k] = S->ent.raw[k];
+    if (split_path(r->path2, r->de.name))
+        return IFS_ERR;
+    ddir = S->ent.ino;
+    if (find_last(ddir) == 0 && S->ent.ino != ino)
+        return IFS_EXIST;
+    if (isdir)                              /* nicht in sich selbst     */
+        for (up = ddir, k = 0; up != ROOT_INO; k++) {
+            if (up == ino || k > 64)
+                return IFS_DENIED;
+            if (find(up, "..", 2, 0))
+                return IFS_ERR;
+            up = S->ent.ino;
+        }
+    if (dir_add(ddir, ino, ft))
+        return IFS_ERR;
+    if (find_raw(sdir, ino, raw, rl) || dir_del(sdir))
+        return IFS_ERR;
+    if (isdir && sdir != ddir) {            /* ".." umsetzen            */
+        if (rd_inode(ino, S->din, &S->din_no))
+            return IFS_ERR;
+        b = bmap(S->din, 0);
+        if (!b || b == 0xFFFFFFFFUL || rd(b << S->sh))
+            return IFS_ERR;
+        k = dma()[4] | (unsigned)dma()[5] << 8;
+        if (k + 8 > 512 || dma()[k + 6] != 2)
+            return IFS_ERR;
+        put32f(dma() + k, ddir);
+        if (wr(b << S->sh))
+            return IFS_ERR;
+        S->db_ino = 0;
+        if (links_add(sdir, -1) || links_add(ddir, 1))
+            return IFS_ERR;
+    }
+    if (rd_inode(ino, S->in, &S->in_no))
+        return IFS_ERR;
+    put_time(S->in, I_CTIME, I_CTIMEX, S->now);
+    return wr_inode(ino, S->in) ? IFS_ERR : 0;
+}
+
+static int do_setinfo(struct ifs_req __far *r)
+{
+    unsigned long ino;
+    if (walk(r->path, 0) || S->ent.ino == ROOT_INO)
+        return IFS_ERR;
+    ino = S->ent.ino;
+    if (r->n & 1)
+        set_ro(S->in, r->f.attr & ATTR_RO);
+    if (r->n & 2)
+        put_time(S->in, I_MTIME, I_MTIMEX,
+                 from_fat(((unsigned long)r->de.date << 16) | r->de.time));
+    put_time(S->in, I_CTIME, I_CTIMEX, S->now);
+    return wr_inode(ino, S->in) ? IFS_ERR : 0;
+}
+
+/* Superblock-Sektor (Byte 1024..1535 der Partition) aendern */
+static unsigned char __far *sb_get(void)
+{
+    if (rd(2))
+        return 0;
+    return dma();
+}
+
+static int sb_flush(void)
+{
+    unsigned char __far *p;
+    if (!S->d_fblk && !S->d_fino)
+        return 0;
+    p = sb_get();
+    if (!p)
+        return -1;
+    S->nfree = le32f(p + 12) + S->d_fblk;
+    S->nfino = le32f(p + 16) + S->d_fino;
+    put32f(p + 12, S->nfree);
+    put32f(p + 16, S->nfino);
+    S->d_fblk = S->d_fino = 0;
+    return wr(2);
+}
+
+static int do_label(struct ifs_req __far *r)
+{
+    unsigned char __far *p = sb_get();
+    unsigned k;
+    if (!p)
+        return IFS_ERR;
+    for (k = 0; k < 16; k++)
+        p[120 + k] = 0;
+    for (k = 0; k < 11 && r->de.name[k]; k++)
+        p[120 + k] = (unsigned char)(r->de.name[k] & 0x7F);
+    if (wr(2))
+        return IFS_ERR;
+    for (k = 0; k < 11 && r->de.name[k]; k++)
+        S->label[k] = (char)upcp((unsigned char)(r->de.name[k] & 0x7F));
+    S->label[k] = 0;
+    return 0;
+}
+
+/* n = 1: in Benutzung (s_state ohne VALID), 0: sauber abgemeldet */
+static int do_state(unsigned on)
+{
+    unsigned char __far *p = sb_get();
+    unsigned st;
+    if (!p)
+        return IFS_ERR;
+    st = p[58] | ((unsigned)p[59] << 8);
+    if (on) {
+        st &= ~1u;
+        p[52]++;                            /* s_mnt_count            */
+        if (!p[52])
+            p[53]++;
+        put32f(p + 44, S->now);             /* s_mtime                */
+    } else
+        st |= 1;
+    put32f(p + 48, S->now);                 /* s_wtime                */
+    p[58] = (unsigned char)st;
+    p[59] = (unsigned char)(st >> 8);
+    return wr(2) ? IFS_ERR : 0;
+}
+
+/* Abschnitte der Datei f (8 Byte je: Stelle, Sektor; 512-Byte-Einheiten) */
+static void do_bmap(struct ifs_req __far *r)
+{
+    unsigned long nb = (r->f.size + (1UL << S->bshift) - 1) >> S->bshift, fb = 0, b, nl = 0;
+    unsigned n = 0, k;
+    if (rd_inode(r->f.first, S->in, &S->in_no) || i_inline(S->in))
+        return;
+    while (fb < nb) {
+        b = bmap(S->in, fb);
+        if (!b || b == 0xFFFFFFFFUL)
+            return;                         /* Loch: nicht abbildbar    */
+        if (!n || S->start + (b << S->sh) != nl) {
+            if (n < r->n) {
+                k = r->off + n * 8;
+                *(unsigned long __far *)MK_FP(r->sel, k) = fb << S->sh;
+                *(unsigned long __far *)MK_FP(r->sel, k + 4) = S->start + (b << S->sh);
+            }
+            if (n < 0x7FFF)
+                n++;
+        }
+        if (S->got > nb - fb)
+            S->got = nb - fb;
+        nl = S->start + ((b + S->got) << S->sh);
+        fb += S->got;
+    }
+    r->result = n;
+    r->status = 0;
+}
+
+/* schreibende Auftraege -> 0 oder IFS_*; WRITE setzt status selbst */
+static int write_cmd(struct ifs_req __far *r)
+{
+    switch (r->cmd) {
+    case IFSM_CREATE:
+        return do_create(r);
+    case IFSM_WRITE:
+        do_write(r);
+        return r->status ? (int)(short)r->result : 0;
+    case IFSM_CLOSE:
+        return do_close(r);
+    case IFSM_REMOVE:
+        return do_remove(r->path);
+    case IFSM_MKDIR:
+        return do_mkdir(r);
+    case IFSM_RMDIR:
+        return do_rmdir(r->path);
+    case IFSM_MOVE:
+        return do_move(r);
+    case IFSM_SETINFO:
+        return do_setinfo(r);
+    case IFSM_TRUNCATE:
+        return do_truncate(r);
+    }
+    return IFS_ERR;
+}
+
+/* nach einem schreibenden Auftrag: Puffer und Zaehler auf die Platte,
+   gemerkte Inodes/Bloecke vergessen */
+static int w_end(void)
+{
+    int e = bm_flush() | gd_flush() | sb_flush();
+    S->in_no = S->din_no = 0;
+    S->db_ino = 0;
+    S->xb_blk = 0;
+    S->rc.dir = 0;
+    S->bm_sec = S->gd_sec = 0;
+    return e || S->err;
+}
+
 static struct st *slot(unsigned dev, unsigned long start)
 {
     struct st *best = 0;
@@ -629,6 +2316,7 @@ static void request(void)
 {
     struct ifs_req __far *r = IREQ;
     unsigned n;
+    int k;
 
     r->status = 1;
     if (r->start == 0)                      /* nur Partitionen          */
@@ -638,9 +2326,10 @@ static void request(void)
         return;
     S->busy = 1;
     cp_fetch();
+    tz_fetch();
     if (r->cmd == IFSM_PROBE) {
         if (mount() == 0) {
-            r->result = 0;                  /* (nur lesend: kein CHKDSK) */
+            r->result = 0;                  /* (CHKDSK erst mit UEXT2.EXE) */
             r->status = 0;
         }
         S->busy = 0;
@@ -649,6 +2338,26 @@ static void request(void)
     if (r->cmd == IFSM_MOUNT && r->n == 1)
         S->ok = 0;
     if (!S->ok && mount()) {
+        S->busy = 0;
+        return;
+    }
+    if (r->cmd >= IFSM_CREATE && r->cmd != IFSM_SPACE && r->cmd != IFSM_BMAP &&
+        r->cmd != IFSM_STATE && r->cmd != IFSM_READ) {
+        if (!S->rw) {
+            r->result = (unsigned short)IFS_WP;
+            S->busy = 0;
+            return;
+        }
+        S->err = 0;
+        S->now = from_fat(r->ftime);
+        k = write_cmd(r);
+        if (w_end())
+            k = IFS_ERR;
+        S->err = 0;
+        if (k)
+            r->result = (unsigned short)k;
+        else if (r->cmd != IFSM_WRITE)
+            r->status = 0;
         S->busy = 0;
         return;
     }
@@ -698,8 +2407,18 @@ static void request(void)
             r->status = 0;
         break;
     case IFSM_LABEL:
-        if (r->n)
-            break;                          /* nur lesend               */
+        if (r->n) {
+            if (!S->rw) {
+                r->result = (unsigned short)IFS_WP;
+                break;
+            }
+            k = do_label(r);
+            if (k)
+                r->result = (unsigned short)k;
+            else
+                r->status = 0;
+            break;
+        }
         copy_name(r->de.name, S->label, 12);
         r->de.size = S->serial;
         r->status = 0;
@@ -710,6 +2429,17 @@ static void request(void)
         copy_name(r->path, S->np, IFS_PATHLEN);
         r->status = 0;
         break;
+    case IFSM_STATE:
+        if (S->rw) {
+            S->now = r->ftime ? from_fat(r->ftime) : S->now;
+            if (do_state(r->n))
+                break;
+        }
+        r->status = 0;
+        break;
+    case IFSM_BMAP:
+        do_bmap(r);
+        break;
     case IFSM_SPACE:
         r->f.size = S->nfree << (S->bshift - 10);   /* KB               */
         r->pos = (S->nfree >> (32 - S->bshift)) ? 0xFFFFFFFFUL : S->nfree << S->bshift;
@@ -717,6 +2447,29 @@ static void request(void)
         break;
     }
     S->busy = 0;
+}
+
+/* Schalter: /RO, /UID:n, /GID:n */
+static void args(const char __far *a)
+{
+    unsigned i, v, *dst;
+    for (i = 0; a[i]; i++) {
+        if (a[i] != '/')
+            continue;
+        if ((a[i + 1] | 32) == 'r' && (a[i + 2] | 32) == 'o')
+            ro_all = 1;
+        dst = 0;
+        if ((a[i + 1] | 32) == 'u' && (a[i + 2] | 32) == 'i' && (a[i + 3] | 32) == 'd')
+            dst = &uid_new;
+        if ((a[i + 1] | 32) == 'g' && (a[i + 2] | 32) == 'i' && (a[i + 3] | 32) == 'd')
+            dst = &gid_new;
+        if (dst && a[i + 4] == ':') {
+            for (v = 0, i += 5; a[i] >= '0' && a[i] <= '9'; i++)
+                v = v * 10 + (a[i] - '0');
+            *dst = v;
+            i--;
+        }
+    }
 }
 
 void strategy(void)
@@ -731,7 +2484,9 @@ void strategy(void)
             st_tab[k].dev = 0xFFFF;
         r->units = IFS_CLASS_DISK;
         r->status = DRV_OK;
-        dputs("  ext2, ext3, ext4 (Linux) f\x81r Plattenpartitionen, nur lesend\n");
+        args(r->args);
+        dputs(ro_all ? "  ext2, ext3, ext4 (Linux) f\x81r Plattenpartitionen, nur lesend (/RO)\n"
+                     : "  ext2, ext3, ext4 (Linux) f\x81r Plattenpartitionen (ext2 schreibend)\n");
         return;
     }
     request();

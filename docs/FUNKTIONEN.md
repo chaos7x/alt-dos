@@ -406,8 +406,11 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   `EXFAT_RW=1 ./build.sh` – Microsoft-Patente bis 2028, siehe
   `docs/EXFAT-BOOT.md`; exFAT ist nach der 2019 offengelegten
   Spezifikation selbst geschrieben):
-  `IFS=EXT2.IFS` hängt ext2, ext3 und ext4 nur lesend ein (Extents,
-  64 Bit, htree-Verzeichnisse, Löcher, Verweise), `IFS=EXFAT.IFS` exFAT
+  `IFS=EXT2.IFS` hängt ext2, ext3 und ext4 ein (Extents,
+  64 Bit, htree-Verzeichnisse, Löcher, Verweise); ext2 ohne Journal
+  auch schreibend (12.12.2026: Bitmaps, indirekte Blöcke, htree-
+  Verzeichnisse, Zeiten in UTC über `TZ`, `/RO`, `/UID:n /GID:n`;
+  `docs/EXT-SCHREIBEN.md`), ext3/ext4 nur lesend, `IFS=EXFAT.IFS` exFAT
   auf Platten und USB-Sticks (FAT-Ketten und zusammenhängende Dateien,
   Bitmap, Eintragssätze mit Prüfsumme und NameHash) – Namen in der
   Codepage der Sitzung, 8.3-Ersatznamen für ältere Programme und die
@@ -1917,7 +1920,7 @@ schläft im Treiber bis zum Ereignis oder zur Frist, andere Tasks laufen
 weiter; die Interruptroutine weckt ihn), `DH_DMABUF` (Puffer für ISA-DMA),
 `DH_KSEG` (gewöhnliches Kernelsegment bis 64 KB, z. B. für Tabellen),
 `DH_PHYSMAP` (Geräteregister im Speicher – PCI-MMIO, auch über 2 GB – als
-Selektor einblenden, ungecacht; z. B. AHCI), `DH_KLOG` (Text nur ins DMESG, auch aus der Interruptroutine), `DH_ENTROPY` (6.6: Bytes in den Pool von DosRandom mischen, VIORNG.SYS), `DH_PAGES` (6.6: einzelne Seiten holen/zurückgeben, Speicherstand; VIOBAL.SYS), `DH_GFXFG` (6.6: Sitzung + 1, wenn die des Aufrufers vorn ist und ihr Grafikbild auf der Karte steht, sonst 0; mit BX = 1 die Sitzung + 1 immer; MGA.SYS), `DH_GFXREG` (6.6: Grafiktreiber an-/abmelden; er bekommt dann `DRV_GFX` bei jedem Wechsel des VESA-Bilds, MGA.SYS).
+Selektor einblenden, ungecacht; z. B. AHCI), `DH_KLOG` (Text nur ins DMESG, auch aus der Interruptroutine), `DH_ENTROPY` (6.6: Bytes in den Pool von DosRandom mischen, VIORNG.SYS), `DH_PAGES` (6.6: einzelne Seiten holen/zurückgeben, Speicherstand; VIOBAL.SYS), `DH_GFXFG` (6.6: Sitzung + 1, wenn die des Aufrufers vorn ist und ihr Grafikbild auf der Karte steht, sonst 0; mit BX = 1 die Sitzung + 1 immer; MGA.SYS), `DH_GFXREG` (6.6: Grafiktreiber an-/abmelden; er bekommt dann `DRV_GFX` bei jedem Wechsel des VESA-Bilds, MGA.SYS), `DH_TZ` (6.6: Wert von `TZ` aus der Umgebung des Aufrufers in den Puffer BX, Größe CX -> Länge; EXT2.IFS), `DH_BLKSYNC` (6.6: Blockcache auf die Platte, Schranke fürs Journal).
 
 Netzwerk (6.2, `include/net.h`): eine Karte meldet sich mit `DH_NETREG`
 (MAC, MTU, Merkmale, ferne Einsprünge für Senden und Steuerung), der

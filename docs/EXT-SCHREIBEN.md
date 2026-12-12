@@ -1,6 +1,9 @@
 # ext2, ext3 und ext4 schreibend (Konzept, 11.12.2026)
 
-Stand: **Entwurf, wartet auf die Freigabe des Nutzers.** Noch kein Code.
+Stand: **Stufe 0 und 1 umgesetzt (12.12.2026)**, Abschnitt „Stand
+Stufe 0 und 1“ unten; Stufe 1b bis 4 offen. Konzept auf `main` seit
+11.12.2026, Umsetzung auf Wunsch des Nutzers („Merkliste und Stufe 0
+und 1?“, 12.12.2026).
 Fragen zu Schalter, Startprüfung, CHKDSK und Zeitzone am 11.12.2026
 vom Nutzer beantwortet (Ende des Dokuments).
 Anlass: Frage des Nutzers „Kann es sein, dass kein modernes FS in AT-DOS
@@ -42,9 +45,74 @@ Die Modul-Schnittstelle zum Schreiben gibt es seit HPFS (6.6):
 `IFSM_CREATE/WRITE/CLOSE/REMOVE/MKDIR/RMDIR/MOVE/SPACE/SETINFO/
 TRUNCATE/BMAP/STATE`, `DH_BLKWRITE` über den DMA-Puffer.
 
+## Stand Stufe 0 und 1 (12.12.2026)
+
+Umgesetzt, abweichend vom Entwurf in drei Punkten:
+
+- **Zeitzone über `DH_TZ` (39) statt `DH_UTCOFS`**: der Kernel liefert
+  nur den Wert von `TZ` aus der Umgebung des aufrufenden Tasks (BX =
+  Puffer im Modul, CX = Größe -> AX = Länge, 0 = nicht gesetzt); die
+  Suche steht in `kernel/modfs.c` (`mod_tz`, KTEXT5), weil im ersten
+  Codesegment nur noch gut 100 Byte frei waren. Das Modul zerlegt die
+  POSIX-Regel selbst (`tz_fetch`, nur bei Änderung, wie `apps/tz.c`),
+  ohne `TZ` gilt `CET-1CEST,M3.5.0,M10.5.0/3`. Lesen rechnet damit
+  jetzt auch um (ext speichert UTC).
+- **`DH_BLKSYNC` (40)** ist da (heute `blk_flush`, schreibt den ganzen
+  Blockcache), wird erst mit dem Journal (Stufe 3) gebraucht.
+- **htree ohne Teilen**: Einfügen sucht das Blatt über den Index (Hashes
+  `half_md4`, `tea`, `legacy`, mit und ohne Vorzeichen, gegen
+  `debugfs dx_hash` geprüft); ist es voll, nimmt das Modul `INDEX_FL`
+  weg und fügt linear ein (Rückfall aus dem Entwurf, Linux liest das
+  Verzeichnis dann linear, `e2fsck -fD` baut den Index neu). Teilen
+  von Blättern kommt, wenn es gebraucht wird.
+
+Sonst wie unten beschrieben: Bitmaps und Gruppendeskriptoren je ein
+Sektor im Puffer, am Ende jedes Auftrags geschrieben; Dateien mit
+direkten und ein-/zwei-/dreifach indirekten Blöcken (Löcher bleiben),
+`large_file`; Inodes 0644/0755 mit `/UID:n /GID:n`, ATTRIB +R/−R über
+die Schreibbits; harte Verweise; Umbenennen mit `..` und
+`links_count`; BMAP; Sauber-Bit (`IFSM_STATE`) beim ersten Schreiben
+bzw. beim Herunterfahren. Schreibbar ist nur ext2 ohne Journal mit den
+Merkmalen `filetype`, `sparse_super`, `large_file` (und `dir_index`),
+Revision 0/1, sauber abgemeldet – alles andere (ext3, ext4, nicht
+sauber) hängt das Modul wie bisher nur lesend ein; ein nicht sauberes
+ext2 prüft erst AUTOCHECK mit `UEXT2.EXE` (Stufe 1b). Schalter
+`IFS=EXT2.IFS /RO /UID:n /GID:n`, Meldung beim Laden „(ext2
+schreibend)“ bzw. „nur lesend (/RO)“.
+
+Fehler beim Test: `walk` benutzt `S->comp` als Arbeitspuffer – nach dem
+Durchlaufen des Elternpfads stand dort nicht mehr der letzte Teil, CREATE
+fand die vorhandene Datei nicht und legte einen zweiten Eintrag an
+(e2fsck: „Duplicate entry“). `split_path` stellt ihn jetzt wieder her.
+
+Größe: `EXT2.IFS` 28.142 Byte (vorher 8.617), geladen 55.461 Byte
+(Code + Daten 27.982, BSS 27.479) – nahe an der 64-KB-Grenze eines
+Moduls. Für Stufe 2/3 müssen die Puffer daher in ein Segment per
+`DH_KSEG` oder das Modul wird FX 2 (Stufe 0 unten). Diskette 4 war damit
+voll: `QEMUGA.EXE` und `VIOSER.SYS` liegen jetzt auf Diskette 2
+(`HDSYS2` in build.sh, beide weiter in `\DOS\SYSTEM`).
+
+Geprüft in QEMU (reine Programmlogik, keine Hardware), nach jedem Lauf
+`e2fsck -fn` sauber und Inhalte per MD5 gleich:
+
+- ext2 mit 1-KB-Blöcken und htree-Verzeichnis (300 Dateien): COPY
+  hinein (28 KB, 20 KB, 300 KB mit zweifach indirekten Blöcken), MD/RD,
+  RD eines nicht leeren Verzeichnisses (abgelehnt), DEL, REN (auch nur
+  Groß/Klein, Ziel vorhanden: abgelehnt), MOVE eines Verzeichnisses,
+  ATTRIB +R (Modus 0444), Überschreiben einer Datei (kürzen),
+  `ECHO >>`, 80 lange Namen ins htree-Verzeichnis, `DEL namen_1*.txt`
+  (111 Dateien); MD auf ein vorhandenes Verzeichnis abgelehnt;
+- ext2 mit 4-KB-Blöcken: 30 Kopien, DEL mit Platzhalter, MD in zwei
+  Ebenen, Kopie innerhalb des Laufwerks;
+- ext4 bleibt nur lesend (Abbild danach Byte für Byte gleich),
+  `/RO` lehnt MD ab, nach SHUTDOWN `Filesystem state: clean`.
+
+Offen aus dem Prüfplan: Linux-VM (`mount` ohne Warnung), htree mit
+3.000 Einträgen, Rauchtest auf dem 386SX mit 2 MB.
+
 ## Was der Kernel dazu braucht (Stufe 0)
 
-- **Zeitzone `DH_UTCOFS`** (Stufe 1, siehe dort).
+- **Zeitzone `DH_UTCOFS`** (Stufe 1, siehe dort; umgesetzt als `DH_TZ`).
 - **Schranke `DH_BLKSYNC`** (neue DevHlp, BX = Gerät): alles verzögert
   Geschriebene dieses Geräts aus dem Blockcache auf die Platte bringen
   (`bc_sync`), danach FLUSH CACHE wie `blk_flush`. Grund: der Cache
@@ -308,8 +376,8 @@ RFC 1320, TEA ist gemeinfrei. Keine Patente bekannt (anders als exFAT).
 
 | Stufe | Inhalt | Prüfung |
 |---|---|---|
-| 0 | `DH_BLKSYNC`, `DH_UTCOFS`, KSEG-Puffer, Schalter `/RO /UID /GID` | FAT/HPFS-Regression, QEMU |
-| 1 | ext2 schreibend inkl. htree, BMAP, Zustand, Zeitzone (`DH_UTCOFS`) | e2fsck, Linux-VM |
+| 0 | `DH_BLKSYNC`, `DH_UTCOFS` (umgesetzt als `DH_TZ`), KSEG-Puffer, Schalter `/RO /UID /GID` – erledigt bis auf KSEG (12.12.2026) | FAT/HPFS-Regression, QEMU |
+| 1 | ext2 schreibend inkl. htree, BMAP, Zustand, Zeitzone – erledigt (12.12.2026, htree ohne Teilen) | e2fsck, Linux-VM |
 | 1b | `UEXT2.EXE` (CHKDSK, /F, AUTOCHECK) | beschädigte Abbilder gegen e2fsck |
 | 2 | Journal nachspielen (ext3/ext4) | Vergleich mit `e2fsck -fy` |
 | 3 | ext3 schreibend mit eigenen Transaktionen | logdump, Abbruchtests |

@@ -853,10 +853,13 @@ Microsofts exFAT-Spezifikation von 2019), kein fremder Code:
   verglichen wird in Unicode ohne Groß-/Kleinschreibung, bei Namen mit
   `_` zusätzlich in der Codepage.
 - Schreiben lehnten beide ab („Datenträger ist schreibgeschützt“);
-  exFAT schreibt seit demselben Tag (nächster Abschnitt); ext3/4
-  mit Journal und Prüfsummen schreibend wäre ein eigenes Vorhaben
-  (Konzeptentwurf `docs/EXT-SCHREIBEN.md`, 11.12.2026). Für
-  zu große Dateien gilt die FAPI-Grenze 4 GB. Größe: `EXT2.IFS` 8,4 KB,
+  exFAT schreibt seit demselben Tag (nächster Abschnitt), ext2 ohne
+  Journal seit 12.12.2026 (Stufe 0 und 1 aus `docs/EXT-SCHREIBEN.md`,
+  dort Stand und Prüfung; ext3/ext4 bleiben nur lesend, ebenso ein
+  nicht sauber abgemeldetes ext2; Zeiten jetzt mit Zeitzone aus `TZ`,
+  Schalter `/RO /UID:n /GID:n`). Für
+  zu große Dateien gilt die FAPI-Grenze 4 GB. Größe: `EXT2.IFS` 8,4 KB
+  (schreibend 27,5 KB),
   `EXFAT.IFS` 7,2 KB, beide auf Diskette 4 und in `\DOS\SYSTEM` der
   Platte (`HDSYS4`), in CONFIG.SYS als REM-Beispiel.
 

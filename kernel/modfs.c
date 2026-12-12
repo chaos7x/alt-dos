@@ -30,6 +30,29 @@ extern int next_drive;
 extern struct ifsmodent ifsmod[];
 extern int nifsmod;
 
+/* DH_TZ (6.6, docs/EXT-SCHREIBEN.md): Wert von TZ aus der Umgebung e
+   nach ds:bx kopieren (hoechstens n - 1 Zeichen + Null) -> Laenge,
+   0 = nicht gesetzt. Hier statt in kernel.c, dort ist _TEXT voll. */
+unsigned __far mod_tz(char __far *e, unsigned ds, unsigned bx, unsigned n)
+{
+    char __far *d = (char __far *)MK_FP(ds, bx);
+    unsigned i = 0, k;
+    if (!n)
+        return 0;
+    while (e[i]) {
+        if (e[i] == 'T' && e[i + 1] == 'Z' && e[i + 2] == '=') {
+            e += i + 3;
+            for (k = 0; e[k] && k + 1 < n; k++)
+                d[k] = e[k];
+            d[k] = 0;
+            return k;
+        }
+        while (e[i++])
+            ;
+    }
+    return 0;
+}
+
 static void cpy(char *d, const char *s, unsigned max)
 {
     while (--max && *s)

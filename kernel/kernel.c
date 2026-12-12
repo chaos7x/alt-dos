@@ -342,6 +342,7 @@ unsigned char dmab_np[NTASK];     /* ... Seiten (mit Kontext)       */
 static unsigned ctx_pages(void);
 static void fpu_task_end(int t);
 int __far mod_mount(int drive);         /* modfs.c */
+unsigned __far mod_tz(char __far *e, unsigned ds, unsigned bx, unsigned n);
 static unsigned aud_fapi(unsigned usel, unsigned fn, unsigned a, unsigned b);
 static void aud_task_end(int t);
 static void schedule_next(void);
@@ -6973,6 +6974,11 @@ unsigned devhlp_dispatch(unsigned fn, unsigned dsel, unsigned bx, unsigned cx)
         return 0;
     case DH_ENTROPY:                    /* 6.6: Zufall vom Wirt (apm.c)   */
         ent_feed(dsel, bx, cx);
+        return 0;
+    case DH_TZ:                         /* 6.6: TZ des Aufrufers (modfs) */
+        return mod_tz(ENVP(current), dsel, bx, cx);
+    case DH_BLKSYNC:                    /* 6.6: Schranke fuers Journal   */
+        blk_flush();
         return 0;
     case DH_BLKWRITE:                   /* 6.6: IFS-Module schreiben     */
         return blk_write((int)bx, ((unsigned long)devhlp_dx << 16) | cx) ? 1 : 0;
