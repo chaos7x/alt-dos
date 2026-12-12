@@ -7365,9 +7365,9 @@ static unsigned drv_unload(int d)
         for (k = 0; k < NFM; k++)       /* NAUD == NFM                   */
             if (aud[k].task >= 0 || fmc[k].task >= 0 || mdc[k].task >= 0)
                 return FAPI_ERR_INUSE;
-    for (x = 2; x < NDRIVE; x++)        /* Sauber-Bit, alles auf die Platte */
-        if (((m >> x) & 1) && vol[x].drv == &fat_driver)
-            ifs_clean(x);
+    for (x = 2; x < NDRIVE; x++)        /* Sauber-Bit, alles auf die Platte; */
+        if ((m >> x) & 1)               /* Module: IFSM_STATE 0 (ext3: Journal */
+            ifs_clean(x);               /* leeren), vor dem Austragen     */
     blk_flush();
     if (mi < 0) {                       /* Treiber: Hardware anhalten    */
         drv_lock(d);

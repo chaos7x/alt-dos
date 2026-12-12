@@ -712,10 +712,14 @@ was sie per DMA lesen, liegt in DS, nicht im Code – unverändert).
   HPFS mit demselben Test, CHKDSK und `hpfsck.py` sauber; ext3 als D:
   (XCOPY, REN, DEL, RD, Kopie von der CD, `FC /B`) mit `e2fsck -fn`
   sauber. Dabei gesehen, mit dem alten FX-1-Kernel genauso (nicht Folge
-  der Umstellung): nach `DEVLOAD /U EXT2.IFS` steht im ext3-Journal noch
-  eine Transaktion (e2fsck spielt sie sauber nach), und `DEVLOAD
-  EXT2.IFS` hängt die Partition am AHA-154xC nicht wieder ein (in QEMU
-  an IDE schon) – offen.
+  der Umstellung): nach `DEVLOAD /U EXT2.IFS` stand im ext3-Journal noch
+  eine Transaktion – behoben (12.12.2026: `drv_unload` rief `ifs_clean`
+  nur für FAT-Laufwerke, Module bekamen kein `IFSM_STATE` 0; jetzt für
+  alle, QEMU und 86Box 386DX/AHA-154xC: `needs_recovery` danach weg).
+  `DEVLOAD EXT2.IFS` hängte die Partition am AHA-154xC nicht wieder ein;
+  im Nachstellen (86Box 386DX/40, 4 MB, AHA-154xC, ext3 als eigene
+  Platte an ID 1, Start von FAT an ID 0) hängt sie mit und ohne die
+  Korrektur wieder ein – Aufbau des ersten Funds noch zu klären.
 
 ## Entscheidungen des Nutzers (09.12.2026)
 
