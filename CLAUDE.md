@@ -301,6 +301,11 @@ dem 286 nicht (kein Paging, Bild über Fenster) – nur die GUI-Grenzen
 (Bildwiederholrate über die PLL, 32-Bit-Rechnung als Inline-386-
 Befehle) nur zusammen mit MGA.SYS (siehe 55), auf dem 286 die
 Rechnung mit 16-Bit-Hilfen.
+(58) Start von logischen Laufwerken (main b27f2df): boot/mbr.asm folgt
+der EBR-Kette (286-Code, unverändert übernehmbar), FDISK aktiviert
+logische Laufwerke per Buchstabe und ersetzt fremden MBR-Startcode,
+SYS setzt Byte 28 (Partitionsanfang) absolut – reiner C-/NASM-Code;
+`hpfsboot`-Teil erst mit dem HPFS-Rückport.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
