@@ -3,7 +3,7 @@
  * AT-DOS - Win16-Vergleichstest R_USER.EXE (docs/WIN16-TEST.md, Teil B):
  * USER und KEYBOARD - Rechtecke, Zeichenketten (Ansi*, wsprintf),
  * Klassen, Fenster, Eigenschaften, Nachrichten, Menues, Zwischenablage,
- * Tasten. Noch ohne Nachrichtenfolgen (Stufe 3). Schreibt R_USER.LOG
+ * Meldungen von Edit-Feldern, Tasten. Noch ohne Nachrichtenfolgen (Stufe 3). Schreibt R_USER.LOG
  * neben die EXE. Randfaelle teils nach den Wine-Tests
  * (dlls/user32/tests/win.c, class.c, clipboard.c, menu.c, wsprintf.c,
  * LGPL) ausgewaehlt, Code eigen.
@@ -312,6 +312,96 @@ static void t_clip(void)
     DestroyWindow(w);
 }
 
+/* Edit-Feld: welche Meldungen loest WM_SETTEXT aus? (Excel 5 fuellt
+   sein Schriftfeld so und wertet CBN_EDITCHANGE als Eingabe) */
+static WORD en_upd, en_chg;
+LRESULT CALLBACK EProc(HWND h, UINT m, WPARAM w, LPARAM l)
+{
+    if (m == WM_COMMAND) {
+        if (HIWORD(l) == EN_UPDATE) en_upd++;
+        if (HIWORD(l) == EN_CHANGE) en_chg++;
+        return 0;
+    }
+    return DefWindowProc(h, m, w, l);
+}
+static void ed_try(const char *name, HWND e, const char *txt)
+{
+    en_upd = en_chg = 0;
+    SendMessage(e, WM_SETTEXT, 0, (LPARAM)(LPSTR)txt);
+    wsprintf(b, "%s.EN_UPDATE", (LPSTR)name);
+    lg_num(b, en_upd);
+    wsprintf(b, "%s.EN_CHANGE", (LPSTR)name);
+    lg_num(b, en_chg);
+}
+static void t_edit(void)
+{
+    WNDCLASS wc;
+    HWND w, e1, e2, e3;
+    lg_group("USER.Edit");
+    wc.style = 0; wc.lpfnWndProc = EProc; wc.cbClsExtra = 0; wc.cbWndExtra = 0;
+    wc.hInstance = inst; wc.hIcon = 0; wc.hCursor = 0; wc.hbrBackground = 0;
+    wc.lpszMenuName = NULL; wc.lpszClassName = "R_Edit";
+    RegisterClass(&wc);
+    w = CreateWindow("R_Edit", "Edit", WS_OVERLAPPEDWINDOW, 10, 10, 200, 150, 0, 0, inst, NULL);
+    e1 = CreateWindow("EDIT", "", WS_CHILD | WS_VISIBLE | WS_BORDER | ES_AUTOHSCROLL,
+                      5, 5, 100, 20, w, (HMENU)100, inst, NULL);
+    e2 = CreateWindow("EDIT", "", WS_CHILD | WS_VISIBLE | WS_BORDER | ES_MULTILINE,
+                      5, 30, 100, 40, w, (HMENU)101, inst, NULL);
+    e3 = CreateWindow("EDIT", "", WS_CHILD | WS_VISIBLE | WS_BORDER | ES_AUTOHSCROLL,
+                      5, 75, 100, 20, w, (HMENU)1001, inst, NULL);
+    lg_yes("CreateWindow.EDIT", e1 && e2 && e3);
+    ed_try("SETTEXT.einzeilig", e1, "Arial");
+    ed_try("SETTEXT.gleich", e1, "Arial");
+    ed_try("SETTEXT.mehrzeilig", e2, "Arial");
+    ed_try("SETTEXT.id1001", e3, "Arial");
+    SendMessage(e1, WM_SETREDRAW, FALSE, 0);   /* so fuellt Excel 5 */
+    ed_try("SETTEXT.ohneRedraw", e1, "Times");
+    en_upd = en_chg = 0;
+    SendMessage(e1, EM_SETSEL, 0, MAKELONG(0, -1));
+    SendMessage(e1, EM_REPLACESEL, 0, (LPARAM)(LPSTR)"Arial");
+    lg_num("REPLACESEL.ohneRedraw.EN_UPDATE", en_upd);
+    lg_num("REPLACESEL.ohneRedraw.EN_CHANGE", en_chg);
+    SendMessage(e1, WM_SETREDRAW, TRUE, 0);
+    ed_try("SETTEXT.mitRedraw", e1, "Arial");
+    en_upd = en_chg = 0;
+    SendMessage(e1, EM_SETSEL, 0, MAKELONG(0, -1));
+    SendMessage(e1, EM_REPLACESEL, 0, (LPARAM)(LPSTR)"Times");
+    lg_num("REPLACESEL.EN_UPDATE", en_upd);
+    lg_num("REPLACESEL.EN_CHANGE", en_chg);
+    ShowWindow(e3, SW_HIDE);
+    ed_try("SETTEXT.unsichtbar", e3, "Times");
+    ShowWindow(e3, SW_SHOWNA);
+    EnableWindow(e3, FALSE);
+    ed_try("SETTEXT.gesperrt", e3, "Arial");
+    EnableWindow(e3, TRUE);
+    ShowWindow(w, SW_SHOWNA);
+    ed_try("SETTEXT.Elternsichtbar", e3, "Times");
+    SetFocus(e3);
+    ed_try("SETTEXT.Fokus", e3, "Arial");
+    {   /* Geschwister mit ID 1000 (Liste eines Kombifelds) vor/nach dem Feld */
+        HWND c1, c2, e4, e5;
+        c1 = CreateWindow("R_Edit", "", WS_CHILD, 0, 100, 150, 30, w, (HMENU)200, inst, NULL);
+        CreateWindow("STATIC", "", WS_CHILD, 0, 0, 10, 10, c1, (HMENU)1000, inst, NULL);
+        e4 = CreateWindow("EDIT", "", WS_CHILD | WS_VISIBLE | WS_BORDER | ES_AUTOHSCROLL,
+                          10, 0, 100, 20, c1, (HMENU)1001, inst, NULL);
+        ed_try("SETTEXT.Liste1000vorher", e4, "Times");
+        c2 = CreateWindow("R_Edit", "", WS_CHILD, 0, 100, 150, 30, w, (HMENU)201, inst, NULL);
+        e5 = CreateWindow("EDIT", "", WS_CHILD | WS_VISIBLE | WS_BORDER | ES_AUTOHSCROLL,
+                          10, 0, 100, 20, c2, (HMENU)1001, inst, NULL);
+        CreateWindow("STATIC", "", WS_CHILD, 0, 0, 10, 10, c2, (HMENU)1000, inst, NULL);
+        ed_try("SETTEXT.Liste1000nachher", e5, "Times");
+        e5 = CreateWindow("EDIT", "", WS_CHILD | WS_VISIBLE | WS_BORDER | ES_AUTOHSCROLL | 0x0200,
+                          10, 0, 100, 20, c2, (HMENU)1002, inst, NULL);
+        ed_try("SETTEXT.Stil0200", e5, "Arial");   /* ES_COMBOBOX, so Excel 5 */
+        SendMessage(e5, EM_SETSEL, 0, MAKELONG(0, -1));
+        en_upd = en_chg = 0;
+        SendMessage(e5, EM_REPLACESEL, 0, (LPARAM)(LPSTR)"Times");
+        lg_num("REPLACESEL.Stil0200.EN_CHANGE", en_chg);
+    }
+    DestroyWindow(w);
+    UnregisterClass("R_Edit", inst);
+}
+
 static void t_key(void)
 {
     lg_group("KEYBOARD");
@@ -363,6 +453,7 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     t_wnd();
     t_menu();
     t_clip();
+    t_edit();
     t_key();
     t_env();
     lg_close();

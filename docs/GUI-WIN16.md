@@ -3338,6 +3338,50 @@ weiter), obwohl Fokus und Aktivierung jetzt stimmen; ebenso nach Eingabe
 im Feld mit Enter. Den Zustand führt Excel intern, die Spur zeigt keinen
 API-Aufruf, an dem es hängt.
 
+Weiter verfolgt (12.12.2026, Excel noch nicht behoben – „123“ nach
+Schriftfeld und Zellklick kommt nicht an, Schließen endet in der
+Schutzverletzung 0A9F:17BE). Vergleich mit Windows 3.1 (Standardmodus
+in der AT-DOS-Box, gdb-Haltepunkte auf Excels Fensterprozeduren und auf
+das Excel-Wort DS:52D8) und unserer Vollspur (F11):
+
+- Edit-Feld: Excel legt das Feld seines XLCOMBO mit Stil 0380h an, darin
+  0200h (`ES_COMBOBOX`, internes Bit der Kombinationsfelder). R_USER
+  „USER.Edit“ misst in Windows 3.1: WM_SETTEXT meldet EN_UPDATE/
+  EN_CHANGE bei einzeiligen Feldern immer (unsichtbar, gesperrt, ohne
+  Neuzeichnen, gleicher Text, Geschwister mit ID 1000), bei mehrzeiligen
+  und bei ES_COMBOBOX nie; EM_REPLACESEL meldet auch dort. `edit.c`
+  macht es jetzt so – vorher meldete Excel bei jedem Füllen der Leiste
+  CBN_EDITUPDATE/CBN_EDITCHANGE, die es in Windows nicht gibt. Unsere
+  Folge beim Klick ins Schriftfeld gleicht jetzt der von Windows.
+- GetAsyncKeyState: Bit 0 („seit der letzten Frage gedrückt“) für die
+  Maustasten wie in Windows; Excel fragt so während des Aufzählens der
+  Schriften nach dem Klick.
+- ReleaseCapture schiebt wie Windows 3.1 eine Mausbewegung ohne Bewegung
+  nach (WM_SETCURSOR, WM_MOUSEMOVE an das Fenster unter dem Zeiger).
+  Excels Leerlaufschleife ruft SetCapture/ReleaseCapture gerade dafür;
+  die Windows-Spur zeigt diese Bewegungen an derselben Stelle. Vorher
+  blieb nach dem Schriftfeld die Sanduhr stehen, jetzt kommt das Kreuz.
+- Was noch abweicht: beim Klick in die Tabelle schickt Excel in Windows
+  aus seiner Unterklasse des Feldes 041Bh und WM_LBUTTONUP(-1,-1) an das
+  XLCOMBO, die Symbolleiste bekommt c000Ah/c0004h (u. a. CBN_KILLFOCUS);
+  bei uns reicht dieselbe Unterklasse WM_KILLFOCUS ohne einen einzigen
+  API-Aufruf an das Feld weiter. Die Entscheidung fällt also an einem
+  Zustand in Excels Daten, der vorher anders gesetzt wurde. DS:52D8 wird
+  in beiden Systemen beim Zellklick 2; Windows löscht es bei einer der
+  folgenden Mausbewegungen über der Tabelle, bei uns bleibt es – und
+  solange es steht, reicht Excels Hauptschleife Tasten an DefWindowProc
+  weiter (im Normalfall bearbeitet es sie nach PeekMessage selbst:
+  IsWindowEnabled, dann das Zeichnen der Zelle).
+- Ausprobiert ohne Wirkung auf das Hängen und daher nicht übernommen:
+  Rahmen beim Aktivieren nur in den bisher verdeckten Teilen neu
+  zeichnen (verhinderte ein WM_PAINT der Bearbeitungsleiste, das 52D8 früh
+  setzte), GetKeyState der Maustasten zur zuletzt abgeholten Nachricht,
+  Reihenfolge von WM_KILLFOCUS/WM_SETFOCUS, eine Bewegung bei gedrückter
+  Taste über dem Feld.
+
+Geprüft in QEMU (8 MB): R_USER „USER.Edit“ gleich wie Windows 3.1;
+Excel 5 – Zelle anklicken und tippen geht wie bisher.
+
 ## Verlauf aus CLAUDE.md
 
 Aus CLAUDE.md hierher verschoben (08.12.2026, Wunsch des Nutzers: CLAUDE.md

@@ -1540,6 +1540,7 @@ BOOL user_get_msg(MSG FAR *m, HWND filt, WORD lo, WORD hi, int remove, int wait)
 
 /* ---- Eingabe (Hauptschleife) ---------------------------------------- */
 static BYTE mbtn;
+static BYTE mpress;                     /* gedrueckt seit GetAsyncKeyState */
 static HWND drag;                       /* Verschieben am Titel          */
 static short dgx, dgy;
 static RECT dgr;
@@ -1863,16 +1864,24 @@ LONG FAR PASCAL sbctl_proc(HWND h, WORD m, WORD wp, DWORD lp)
 
 static BYTE moddn;
 static void mod_sync(HWND h, WORD sh);
+/* ReleaseCapture: wie Windows 3.1 eine Mausbewegung ohne Bewegung
+   nachschieben (WM_SETCURSOR, WM_MOUSEMOVE ans Fenster unter dem Zeiger).
+   Excel 5 holt sich so in der Leerlaufschleife (SetCapture,
+   ReleaseCapture) eine Mausnachricht, in der Windows-Spur kommen sie an
+   derselben Stelle; ohne sie blieb nach dem Schriftfeld die Sanduhr */
+static BYTE mm_fake;
 static void mouse_event(short x, short y, BYTE btn)
 {
     HWND h;
     struct wnd FAR *w;
     BYTE down, up;
     short ht;
-    int moved = x != mpos.x || y != mpos.y;
+    int moved = x != mpos.x || y != mpos.y || mm_fake;
+    mm_fake = 0;
     if (mswap)
         btn = (btn & ~3) | ((btn & 1) << 1) | ((btn & 2) >> 1);
     down = btn & ~mbtn; up = mbtn & ~btn;
+    mpress |= down;
     if (down && moddn)                          /* Umschalt/Strg los?    */
         mod_sync(focus ? focus : active, fapi_call(FAPI_KBDSHIFT, 0, 0, 0));
     mpos.x = x; mpos.y = y;
@@ -2362,6 +2371,12 @@ void user_input(void)
     short n = 0;
     while (n++ < 32 && MouReadEvent(&ev, MOU_XY) == 0) {
         mouse_event(ev.x, ev.y, ev.buttons);
+    }
+    if (mm_fake) {                      /* nach ReleaseCapture            */
+        BYTE b = mbtn;
+        if (mswap)                      /* mouse_event tauscht zurueck    */
+            b = (b & ~3) | ((b & 1) << 1) | ((b & 2) >> 1);
+        mouse_event(mpos.x, mpos.y, b);
     }
     sb_repeat();
     for (n = 0; n < 16; n++) {
@@ -4127,7 +4142,7 @@ LONG API SendDlgItemMessage(HWND p, short id, WORD m, WORD wp, DWORD lp)
     return send_msg(GetDlgItem(p, id), m, wp, lp);
 }
 HWND API SetCapture(HWND h) { HWND o = capture; capture = h; return o; }
-void API ReleaseCapture(void) { capture = 0; }
+void API ReleaseCapture(void) { if (capture) mm_fake = 1; capture = 0; }
 HWND API GetCapture(void) { return capture; }
 short API GetKeyState(short vk)
 {
@@ -4140,7 +4155,20 @@ short API GetKeyState(short vk)
     if (vk == 2) return (mbtn & 2) ? 0x8000 : 0;
     return (vk >= 0 && vk < 256 && keystate[vk]) ? 0x8000 : 0;
 }
-short API GetAsyncKeyState(short vk) { return GetKeyState(vk); }
+/* wie Windows: Bit 15 gedrueckt, Bit 0 seit der letzten Frage gedrueckt
+   (Excel 5 fragt die Maustaste so waehrend langer Arbeiten ab) */
+short API GetAsyncKeyState(short vk)
+{
+    if (vk == 1 || vk == 2) {
+        BYTE b = (BYTE)vk;
+        short r = (mbtn & b) ? (short)0x8000 : 0;
+        if (mpress & b)
+            r |= 1;
+        mpress &= ~b;
+        return r;
+    }
+    return GetKeyState(vk);
+}
 
 WORD API SetTimer(HWND h, WORD id, WORD ms, DWORD proc)
 {

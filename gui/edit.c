@@ -41,6 +41,7 @@ static struct ed ed[NED];
 
 #define ES_CENTER       0x0001
 #define ES_MULTILINE    0x0004
+#define ES_COMBOBOX     0x0200  /* intern: Feld eines Kombinationsfelds */
 #define ES_AUTOHSCROLL  0x0080
 #define ES_PASSWORD     0x0020
 #define ES_READONLY     0x0800
@@ -916,8 +917,15 @@ LONG FAR PASCAL edit_proc(HWND h, WORD m, WORD wp, DWORD lp)
         return 0;
     case WM_SETTEXT:                            /* wie Windows: meldet EN_CHANGE */
         set_text(e, (LPCSTR)lp);
-        notify(e, EN_UPDATE);
-        notify(e, EN_CHANGE);
+        /* ausser mehrzeilig oder mit ES_COMBOBOX (in Windows 3.1 gemessen,
+           R_USER "USER.Edit"; EM_REPLACESEL meldet dort trotzdem). Excel 5
+           legt sein Schriftfeld mit ES_COMBOBOX an und fuellt es per
+           WM_SETTEXT; bei uns kamen dabei EN_UPDATE/EN_CHANGE und Excel
+           meldete der Symbolleiste CBN_EDITUPDATE/-CHANGE, in Windows nicht */
+        if (!(wptr(h)->style & (ES_MULTILINE | ES_COMBOBOX))) {
+            notify(e, EN_UPDATE);
+            notify(e, EN_CHANGE);
+        }
         return 1;
     case WM_GETTEXT: {
         WORD n = e->len < wp ? e->len : (wp ? wp - 1 : 0);

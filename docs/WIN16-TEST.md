@@ -288,7 +288,10 @@ getrennt, je Fund ein Commit mit dem Testfall, der ihn zeigt.
   angehängt, damit ein Hänger nichts verliert), `r_krnl.c` (Atome,
   lstr*, Global*/Local*, Profile, Dateien, Module, Catch/Throw, MulDiv),
   `r_user.c` (Rechtecke, Ansi*/lstrcmp, wsprintf, Klassen, Fenster,
-  Nachrichten ohne Folgen, Menüs, Zwischenablage, KEYBOARD, `env.*`),
+  Nachrichten ohne Folgen, Menüs, Zwischenablage, Edit-Meldungen bei
+  WM_SETTEXT/EM_REPLACESEL (seit 12.12.2026, Sollwerte aus Windows 3.1
+  Standardmodus in der AT-DOS-Box, eigene Kopfzeile im Soll-Protokoll),
+  KEYBOARD, `env.*`),
   `runall.c`; dazu `build/w16ref.img`. `w16cov.py --check31` bricht den
   Bau ab, wenn ein Test etwas importiert, das Windows 3.1 nicht hat.
 - Sollwerte in `tests/win16/soll/` (WfW 3.11 deutsch, s. o.), gewollte
