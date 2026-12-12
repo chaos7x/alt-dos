@@ -317,16 +317,16 @@ LONG FAR PASCAL combo_proc(HWND h, WORD m, WORD wp, DWORD lp)
         w->style &= ~(WS_BORDER | WS_VSCROLL);
         w->cr = w->wr;                          /* Rand/Leiste haben die Kinder */
         if (c->kind != 3) {
-            c->ed = CreateWindowEx(0, "EDIT", "", WS_CHILD | WS_VISIBLE | WS_BORDER | ES_AUTOHSCROLL | ES_COMBOBOX,
+            c->ed = CreateWindowEx(0x0004L /* WS_EX_NOPARENTNOTIFY */, "EDIT", "", WS_CHILD | WS_VISIBLE | WS_BORDER | ES_AUTOHSCROLL | ES_COMBOBOX,
                                    0, 0, cx - (c->kind == 1 ? 0 : BTN_W), FLD_H, h, ID_ED, w->hinst, 0);
             if (c->ed) wptr(c->ed)->task = w->task;
         } else
             c->ed = 0;
         if (c->kind == 1)
-            c->lb = CreateWindowEx(0, "LISTBOX", "", WS_CHILD | WS_VISIBLE | ls,
+            c->lb = CreateWindowEx(0x0004L, "LISTBOX", "", WS_CHILD | WS_VISIBLE | ls,
                                    0, FLD_H + 2, cx, cy - FLD_H - 2, h, ID_LB, w->hinst, 0);
         else
-            c->lb = CreateWindowEx(0, "LISTBOX", "", WS_POPUP | ls,
+            c->lb = CreateWindowEx(0x0004L, "LISTBOX", "", WS_POPUP | ls,
                                    0, 0, cx, c->droph, h, 0, w->hinst, 0);  /* 0: kein Menue */
         if (!c->lb) {
             c->h = 0;

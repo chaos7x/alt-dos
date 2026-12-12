@@ -2774,9 +2774,13 @@ HWND API CreateWindowEx(DWORD ex, LPCSTR cname, LPCSTR title, DWORD style,
        sein Hauptfenster so maximiert an, MSACC20.INI Maximized=1) */
     if ((style & (WS_MAXIMIZE | WS_MINIMIZE)) && (w = wptr(h)) != 0)
         wnd_state(w, (style & WS_MAXIMIZE) ? 2 : 1);
-    if (style & WS_VISIBLE)
+    /* wie Windows: Kind meldet sich bei den Eltern (WM_PARENTNOTIFY),
+       bevor es sichtbar wird */
+    if ((style & WS_CHILD) && (w = wptr(h)) != 0)
+        parent_notify(w, WM_CREATE);
+    if ((style & WS_VISIBLE) && wptr(h))
         ShowWindow(h, 1);
-    return h;
+    return wptr(h) ? h : 0;
 }
 HWND API CreateWindow(LPCSTR cname, LPCSTR title, DWORD style, short x, short y,
                       short cx, short cy, HWND parent, HMENU menu, WORD hinst, LPVOID param)
@@ -2829,13 +2833,17 @@ BOOL API ShowWindow(HWND h, short cmd)
         return was;
     }
     if (!was) {
+        send_msg(h, WM_SHOWWINDOW, 1, 0);       /* wie Windows zuerst   */
+        if ((w = wptr(h)) == 0)
+            return 0;
         w->visible = 1; win_gen++;
         w->style |= WS_VISIBLE;
         w->need_ncpaint = 1, w->ncsub = 0, pend_any = 1;
         invalidate(w, 0, 1);
         if (!(w->style & WS_CHILD) && cmd != 4 && cmd != 7 && cmd != 8)
             activate(h);
-        send_msg(h, WM_SHOWWINDOW, 1, 0);
+        if (!(w = wptr(h)))
+            return 0;
         if (!(w->sized & 1)) {
             w = wptr(h);
             if (!w)

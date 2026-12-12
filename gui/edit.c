@@ -917,8 +917,15 @@ LONG FAR PASCAL edit_proc(HWND h, WORD m, WORD wp, DWORD lp)
         }
         e->len = 0;
         recalc(e);
-        if (*w_text(w))
+        if (*w_text(w)) {
             set_text(e, w_text(w));
+            /* wie Windows 3.1 (R_MSG "Kinder"): Feld mit Text meldet
+               beim Anlegen EN_UPDATE/EN_CHANGE */
+            if (!(w->style & (ES_MULTILINE | ES_COMBOBOX))) {
+                notify(e, EN_UPDATE);
+                notify(e, EN_CHANGE);
+            }
+        }
         return 0;
     }
     if (!e)

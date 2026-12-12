@@ -440,11 +440,19 @@ CB_SHOWDROPDOWN ab (unsere Klappliste lief als modale Schleife). Behoben
   (GUI.EXE wuchs dabei; TIMEOUT.EXE und UPTIME.EXE liegen jetzt auf
   Setup-Diskette 4, weil REGSRV.EXE nicht mehr auf Diskette 3 passte.)
 
+- **Anlegen** (`gui/user.c`, `gui/edit.c`, `gui/combo.c`): Kinder melden
+  sich nach WM_CREATE (und WM_SIZE/WM_MOVE) mit WM_PARENTNOTIFY(WM_CREATE)
+  bei den Eltern, vor dem Zeigen; Feld und Liste des Kombinationsfelds
+  tragen WS_EX_NOPARENTNOTIFY. Ein einzeiliges Feld mit Text meldet beim
+  Anlegen EN_UPDATE/EN_CHANGE (mehrzeilig nicht, neuer Fall
+  „CreateWindow.EDIT.mehrzeilig“). ShowWindow schickt WM_SHOWWINDOW(1)
+  vor dem Aktivieren. Danach 60 gleich, 9 abweichend.
+
 Noch offen (Fenstersystem in `gui/user.c`): WM_WINDOWPOSCHANGING/
--CHANGED (mit WM_NCCALCSIZE) und WM_GETMINMAXINFO beim Anlegen/Zeigen/
-Aktivieren, WM_SHOWWINDOW vor der Aktivierung beim Anlegen sichtbarer
-Fenster, WM_PARENTNOTIFY beim Anlegen, EN_UPDATE/EN_CHANGE beim Anlegen
-eines Feldes mit Text, WM_GETTEXT beim Zeichnen der Titelleiste.
+-CHANGED (mit WM_NCCALCSIZE) beim Zeigen, Verstecken, Aktivieren (nach
+vorn) und beim Kombinationsfeld, WM_GETMINMAXINFO vor WM_NCCREATE,
+WM_GETTEXT beim Zeichnen der Titelleiste (DefWindowProc fragt den Titel
+unter Windows per Nachricht ab) und beim Schließen der Klappliste.
 
 ## Grenzen und Regeln
 

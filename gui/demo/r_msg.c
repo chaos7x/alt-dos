@@ -257,6 +257,18 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
 
     SetFocus(hw[2]);
     start(); DestroyWindow(hw[2]); hw[2] = 0; stop("DestroyWindow.B.fokus");
+    /* Felder anlegen: mehrzeilig mit Text, einzeilig ohne Text */
+    start();
+    hw[2] = CreateWindow("EDIT", "m", WS_CHILD | WS_VISIBLE | WS_BORDER | ES_MULTILINE,
+                         10, 40, 100, 40, P, (HMENU)105, hi, NULL);
+    DestroyWindow(hw[2]);
+    stop("CreateWindow.EDIT.mehrzeilig");
+    start();
+    hw[2] = CreateWindow("EDIT", "", WS_CHILD | WS_VISIBLE | WS_BORDER,
+                         10, 40, 100, 20, P, (HMENU)106, hi, NULL);
+    DestroyWindow(hw[2]);
+    hw[2] = 0;
+    stop("CreateWindow.EDIT.leer");
     start(); DestroyWindow(P); stop("DestroyWindow.P");
     lg_close();
     return 0;
