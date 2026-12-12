@@ -656,8 +656,9 @@ static void ft_dos(WORD date, WORD time, DWORD FAR *ft)
     if (!mo || mo > 12) mo = 1;
     if (!d) d = 1;
     /* Tage von 1601 bis 1980: 138426 */
-    days = 138426UL + (DWORD)(y - 1980) * 365 + (y - 1977) / 4 + md[mo - 1] + d - 1;
-    if (mo > 2 && !(y & 3))
+    days = 138426UL + (DWORD)(y - 1980) * 365 + (y - 1977) / 4 - (y > 2100) +
+           md[mo - 1] + d - 1;
+    if (mo > 2 && !(y & 3) && y != 2100)        /* 2100 kein Schaltjahr */
         days++;
     secs = (DWORD)(time >> 11) * 3600 + ((time >> 5) & 63) * 60 + (time & 31) * 2;
     /* (days * 86400 + secs) * 10^7 in 64 Bit: x = days * 86400 + secs */
