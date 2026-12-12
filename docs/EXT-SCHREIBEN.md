@@ -171,12 +171,26 @@ geplant:
   Blockcache). Das Journal läuft dadurch vorwärts; erst beim Umlauf
   (Platz zu Ende) Schranke und Journal-Superblock mit neuem `s_start`/
   `s_sequence` – so viel Schreiben wie nötig, nicht drei Schranken
-  plus Superblock je Auftrag. Revoke braucht es nicht (nichts wird
-  freigegeben, solange es im Journal noch gilt: Blöcke gehen sofort an
-  ihre Stelle).
+  plus Superblock je Auftrag. Weil `s_start` erst beim Umlauf
+  weiterrückt, spielt ein Nachspielen nach einem Absturz alle
+  Transaktionen seitdem nach. Wird ein Metadatenblock (Zeigerblock,
+  EA-Block, jeder Block eines Verzeichnisses oder Verweises) frei und
+  später als Dateiblock (am Journal vorbei) wieder benutzt, darf die
+  alte Kopie nicht zurückgeschrieben werden: `blk_free` legt dafür
+  einen Widerruf in die Transaktion (bis 128 je Transaktion, sonst
+  Zwischen-Commit), `j_commit` schreibt ihn als Widerrufsblock vor dem
+  Commit, der Journal-Superblock bekommt `incompat_revoke` (nur
+  Journale v2). Nachgereicht 12.12.2026; geprüft: Verzeichnis mit 40
+  Dateien angelegt, geleert, entfernt, danach 3 × COPY 300 KB, QEMU
+  hart beendet – `logdump` zeigt den Widerrufsblock, Linux spielt nach,
+  Inhalte gleich (der Fehlerfall selbst ließ sich nicht erzwingen, die
+  freien Blöcke wurden dort nicht wiederverwendet).
 - Läuft der Puffer mitten im Auftrag über (sehr große Kürzungen),
   committet das Modul dort zwischendurch – der Auftrag ist dann nicht
   mehr am Stück atomar, aber jeder Teil ist stimmig nachspielbar.
+- `IFSM_PROBE` meldet ein nicht sauber abgemeldetes ext2 (`s_state`
+  ohne `VALID_FS` oder mit `ERROR_FS`) mit Bit 0 – AUTOCHECK startet
+  dann `CHKDSK /F /AUTO` (Stufe 1b).
 - `IFSM_STATE` 1 setzt `needs_recovery` (+ Einhängezähler, Zeit),
   `IFSM_STATE` 0 (Herunterfahren) Schranke, `s_start` = 0, Schranke,
   `needs_recovery` aus.

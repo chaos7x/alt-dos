@@ -85,6 +85,7 @@ typedef unsigned char __far *FB;
 #define S_IFMT      0xF000
 #define S_IFDIR     0x4000
 #define S_IFLNK     0xA000
+#define S_IFREG     0x8000
 #define INO_COPY    160             /* so viel vom Inode braucht das Modul */
 #define I_UID       2
 #define I_ATIME     8
@@ -153,6 +154,8 @@ struct st {
     unsigned char jdata;            /* Dateidaten: direkt an ihre Stelle   */
     unsigned char jsbw;             /* Journal-Superblock vor dem Commit   */
     unsigned      js_sel, js_n;     /* gesammelte Sektoren (DH_KSEG 64 KB) */
+    unsigned      jrv_n;            /* Widerrufe dieser Transaktion        */
+    unsigned char jrvall;           /* Kuerzen: alle Bloecke widerrufen    */
     unsigned long jmax, jfirst, jseq, jpos;
     unsigned char juuid[16];
     unsigned char jin[INO_COPY];    /* Journal-Inode                       */
@@ -198,6 +201,8 @@ static unsigned uid_new, gid_new;       /* /UID: /GID: fuer neue Dateien  */
 #define JS_MAX   110
 #define JSD(m, k) ((FB)MK_FP((m)->js_sel, 1024 + (k) * 512))
 #define JS_TAB(m) ((unsigned long __far *)MK_FP((m)->js_sel, 0))
+#define JRV_MAX  128                    /* Widerrufe je Transaktion       */
+#define JRV_TAB(m) ((unsigned long __far *)MK_FP((m)->js_sel, 512))
 #define JS_DESC(m) ((FB)MK_FP((m)->js_sel, 1024 + (JS_MAX + 1) * 512))
 
 static int js_find(unsigned long sec)
@@ -1176,7 +1181,32 @@ static unsigned long blk_alloc(unsigned long goal)
     return 0;
 }
 
-static int blk_free(unsigned long b)
+static int j_commit(void);
+static int blk_free_(unsigned long b);
+
+/* Block freigeben; meta: war Metadatum (stand evtl. im Journal) - dann
+   ein Widerruf in die Transaktion, damit Nachspielen ihn nicht ueber
+   eine spaetere Verwendung als Dateidaten schreibt (Stufe 3) */
+static int blk_free(unsigned long b, int meta)
+{
+    unsigned long __far *t;
+    unsigned i;
+    if (blk_free_(b))
+        return -1;
+    if (!S->jn || !(meta || S->jrvall))
+        return 0;
+    t = JRV_TAB(S);
+    for (i = 0; i < S->jrv_n; i++)
+        if (t[i] == b)
+            return 0;
+    if (S->jrv_n >= JRV_MAX && j_commit())
+        return -1;
+    t = JRV_TAB(S);
+    t[S->jrv_n++] = b;
+    return 0;
+}
+
+static int blk_free_(unsigned long b)
 {
     unsigned long g;
     unsigned char *p;
@@ -1332,7 +1362,7 @@ static unsigned long blk_new(unsigned char *in, unsigned long goal)
     if (!b)
         return 0;
     if (zero_blk(b)) {
-        blk_free(b);
+        blk_free(b, 1);
         return 0;
     }
     blocks_add(in, 1);
@@ -1415,7 +1445,7 @@ static int cut(unsigned char *in, unsigned long blk, unsigned lv, unsigned long 
                 continue;
             sub = i == i0 ? start & ((1UL << sh) - 1) : 0;
             if (lv == 1 || cut(in, v, lv - 1, sub) == 1) {
-                if (blk_free(v))
+                if (blk_free(v, lv > 1))
                     return -1;
                 blocks_add(in, -1);
                 put32(pb + 4 * j, 0);
@@ -1430,18 +1460,33 @@ static int cut(unsigned char *in, unsigned long blk, unsigned lv, unsigned long 
 }
 
 /* alle Dateibloecke ab keep freigeben (in wird geaendert) */
+static int trunc_do(unsigned char *in, unsigned long keep, unsigned pshift, unsigned long per);
+
 static int trunc_blocks(unsigned char *in, unsigned long keep)
 {
-    unsigned pshift = S->bshift - 2, k;
-    unsigned long per = 1UL << pshift, b, base = 12, span;
+    unsigned pshift = S->bshift - 2;
+    unsigned long per = 1UL << pshift;
     int r;
 
     if (i_inline(in))
         return 0;                           /* kurzer Verweis: keine Bloecke */
+    /* Verzeichnisse, Verweise: alle Bloecke liefen durchs Journal */
+    S->jrvall = (unsigned char)((le16(in + I_MODE) & S_IFMT) != S_IFREG);
+    r = trunc_do(in, keep, pshift, per);
+    S->jrvall = 0;
+    return r;
+}
+
+static int trunc_do(unsigned char *in, unsigned long keep, unsigned pshift, unsigned long per)
+{
+    unsigned long b, base = 12, span;
+    unsigned k;
+    int r;
+
     for (k = (unsigned)(keep < 12 ? keep : 12); k < 12; k++) {
         b = le32(in + I_BLOCK + 4 * k);
         if (b) {
-            if (blk_free(b))
+            if (blk_free(b, 0))
                 return -1;
             blocks_add(in, -1);
             put32(in + I_BLOCK + 4 * k, 0);
@@ -1455,7 +1500,7 @@ static int trunc_blocks(unsigned char *in, unsigned long keep)
             if (r < 0)
                 return -1;
             if (r == 1) {
-                if (blk_free(b))
+                if (blk_free(b, 1))
                     return -1;
                 blocks_add(in, -1);
                 put32(in + I_BLOCK + 48 + 4 * k, 0);
@@ -1479,7 +1524,7 @@ static int acl_free(unsigned char *in)
         put32f(dma() + 4, n - 1);
         if (wr(b << S->sh))
             return -1;
-    } else if (blk_free(b))
+    } else if (blk_free(b, 1))
         return -1;
     blocks_add(in, -1);
     put32(in + I_ACL, 0);
@@ -2718,6 +2763,7 @@ static int jsb_set(unsigned long start)
         return -1;
     putbe32(dma() + 0x18, S->jseq);
     putbe32(dma() + 0x1C, start);
+    dma()[0x2B] |= (unsigned char)JI_REVOKE;    /* wir schreiben Widerrufe */
     return wr(b << S->sh);
 }
 
@@ -2729,7 +2775,7 @@ static int j_commit(void)
     FB d = JS_DESC(S);
     int esc;
 
-    if (!S->js_n)
+    if (!S->js_n && !S->jrv_n)
         return 0;
     S->jbusy = 1;
     for (i = 0; i < S->js_n; i++) {         /* verschiedene Bloecke      */
@@ -2738,7 +2784,11 @@ static int j_commit(void)
         if (k == i)
             nb++;
     }
-    if (S->jpos + nb + 2 > S->jmax) {       /* Umlauf: Altes ist an Ort  */
+    if (S->js_n)
+        nb++;                               /* Deskriptor                */
+    if (S->jrv_n)
+        nb++;                               /* Widerrufsblock            */
+    if (S->jpos + nb + 1 > S->jmax) {       /* Umlauf: Altes ist an Ort  */
         j_sync();                           /* und Stelle angekommen     */
         S->jpos = S->jfirst;
         S->jsbw = 1;
@@ -2750,7 +2800,7 @@ static int j_commit(void)
     putbe32(d, JBD_MAGIC);
     putbe32(d + 4, 1);
     putbe32(d + 8, S->jseq);
-    jp = S->jpos + 1;
+    jp = S->js_n ? S->jpos + 1 : S->jpos;
     for (i = 0; i < S->js_n; i++) {
         hb = t[i] >> S->sh;
         for (k = 0; k < i && (t[k] >> S->sh) != hb; k++)
@@ -2787,14 +2837,33 @@ static int j_commit(void)
         }
         jp++;
     }
-    d[lt + 7] |= JT_LAST;
-    b = jw_phys(S->jpos);                   /* Deskriptor                */
-    if (!b)
-        goto err;
-    for (s = 0; s < ns; s++) {
-        far_cpy(dma(), d + s * 512, 512);
-        if (wr((b << S->sh) + s))
+    if (S->js_n) {
+        d[lt + 7] |= JT_LAST;
+        b = jw_phys(S->jpos);               /* Deskriptor                */
+        if (!b)
             goto err;
+        for (s = 0; s < ns; s++) {
+            far_cpy(dma(), d + s * 512, 512);
+            if (wr((b << S->sh) + s))
+                goto err;
+        }
+    }
+    if (S->jrv_n) {                         /* Widerrufe (r_count Bytes) */
+        mset0(d, 1u << S->bshift);
+        putbe32(d, JBD_MAGIC);
+        putbe32(d + 4, 5);
+        putbe32(d + 8, S->jseq);
+        putbe32(d + 12, 16 + 4 * S->jrv_n);
+        for (i = 0; i < S->jrv_n; i++)
+            putbe32(d + 16 + 4 * i, JRV_TAB(S)[i]);
+        b = jw_phys(jp++);
+        if (!b)
+            goto err;
+        for (s = 0; s < ns; s++) {
+            far_cpy(dma(), d + s * 512, 512);
+            if (wr((b << S->sh) + s))
+                goto err;
+        }
     }
     j_sync();                               /* Daten + Journalbloecke    */
     b = jw_phys(jp);                        /* Commit                    */
@@ -2819,10 +2888,12 @@ static int j_commit(void)
     S->jpos = jp + 1;
     S->jseq++;
     S->js_n = 0;
+    S->jrv_n = 0;
     S->jbusy = 0;
     return 0;
 err:
     S->js_n = 0;
+    S->jrv_n = 0;
     S->jbusy = 0;
     S->err = 1;
     S->rw = 0;                              /* lieber nur noch lesen     */
@@ -2844,10 +2915,10 @@ static int j_mount(unsigned long jino)
     if (!b || rd(b << S->sh))
         return -1;
     p = dma();
-    if (be32f(p) != JBD_MAGIC || (be32f(p + 4) != 3 && be32f(p + 4) != 4) ||
+    if (be32f(p) != JBD_MAGIC || be32f(p + 4) != 4 ||  /* v2: Widerrufe */
         be32f(p + 0x0C) != (1UL << S->bshift) || be32f(p + 0x1C))
         return -1;                          /* nicht leer: erst nachspielen */
-    if (be32f(p + 4) == 4 && (be32f(p + 0x28) & ~JI_REVOKE))
+    if (be32f(p + 0x28) & ~JI_REVOKE)
         return -1;                          /* Pruefsummen/64bit: Stufe 4 */
     S->jmax = be32f(p + 0x10);
     S->jfirst = be32f(p + 0x14);
@@ -2863,6 +2934,7 @@ static int j_mount(unsigned long jino)
     S->jpos = S->jfirst;
     S->jsbw = 1;
     S->js_n = 0;
+    S->jrv_n = 0;
     S->jn = 1;
     return 0;
 }
@@ -2920,7 +2992,7 @@ static void request(void)
     tz_fetch();
     if (r->cmd == IFSM_PROBE) {
         if (mount() == 0) {
-            r->result = 0;                  /* (CHKDSK erst mit UEXT2.EXE) */
+            r->result = S->dirty;           /* Bit 0: AUTOCHECK (UEXT2) */
             r->status = 0;
         }
         S->busy = 0;
