@@ -3460,12 +3460,21 @@ Calmira II 3.31 (Delphi 1, GPL, von calmira.de; nur unter
   Kreis, `patch_chain` lief endlos (GUI hing mit leerem Bildschirm). Die
   Kette endet jetzt auch, wenn das nächste Glied auf sich selbst zeigt oder
   außerhalb des Segments liegt (LSL) – so prüft es auch Wine.
+- **PrestoChangoSelector(s, s)**: Delphis MakeObjectInstance macht den
+  eigenen GlobalAlloc-Block zum Code für die Fenster-Thunks. SEG_SETDESC
+  erlaubt nur Alias-Einträge, der Aufruf scheiterte still, die
+  Fensterprozedur (Code-Selektor = Datensegment) gab #GP in `call_lib`.
+  Bei src = dst nimmt `gui/k16x.c` jetzt SEG_TOCODE/SEG_TODATA.
 - Gefunden ohne Zerlegen fremden Codes: Hänger per QEMU-Monitor
   `info registers` (CS:IP in GUI.EXE, Zuordnung über `build/gui.map` und
   `wdis`), dann die Relokationen der EXE mit einem kleinen Python-Skript
   nachgerechnet.
 
-Geprüft in QEMU (16 MB): Calmira lädt; Testreihe RUNALL (R_KRNL, R_USER,
+Geprüft in QEMU (16 MB): Calmira startet mit Taskleiste, Startknopf,
+Papierkorb, Willkommensdialog und Tipp des Tages; „Read license“ öffnet
+die Lizenz in Notizen (WinExec). CTL3DV2.DLL verlangt wie unter Windows
+das Systemverzeichnis (`%WINDIR%\SYSTEM`, bei uns `C:\DOS\GUI\SYSTEM`).
+Testreihe RUNALL (R_KRNL, R_USER,
 R_MSG, R_CTL, R_DLG) unverändert 0 ungeklärt.
 
 ## Verlauf aus CLAUDE.md

@@ -84,7 +84,10 @@ WORD API AllocDStoCSAlias(WORD s)
     WORD n = fapi_call(FAPI_SEGCTL, SEG_ALIAS, s, 1);
     return FAPI_FAILED(n) ? 0 : n;
 }
-/* Ziel dst bekommt Basis/Grenze von src, Art umgedreht (Code <-> Daten) */
+/* Ziel dst bekommt Basis/Grenze von src, Art umgedreht (Code <-> Daten).
+   src == dst kehrt den eigenen Eintrag um (Delphi 1, MakeObjectInstance:
+   GlobalAlloc-Block wird Code fuer die Fenster-Thunks, Calmira) - das
+   darf SEG_SETDESC nicht (nur Alias-Eintraege), also SEG_TOCODE/TODATA */
 WORD API PrestoChangoSelector(WORD src, WORD dst)
 {
     WORD code;
@@ -92,7 +95,12 @@ WORD API PrestoChangoSelector(WORD src, WORD dst)
         return 0;
     code = (sd.acc & 0x08) != 0;
     sd.acc = (sd.acc & 0x80) | (code ? 0x72 : 0x7A);
-    return setdesc(dst) ? dst : 0;
+    if (setdesc(dst))
+        return dst;
+    if ((src | 7) == (dst | 7) &&
+        !FAPI_FAILED(fapi_call(FAPI_SEGCTL, code ? SEG_TODATA : SEG_TOCODE, dst, 0)))
+        return dst;
+    return 0;
 }
 DWORD API GetSelectorBase(WORD s)
 {

@@ -134,7 +134,10 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   TrueType- und CFF-Umrissen, Adobe Type 1 .PFB/.PFA wie ATM
   samt Multiple Master und ATM.INI, CID-OpenType; TrueType mit eigenem
   Bytecode-Interpreter gehintet wie Windows 3.1, Type 1/CFF senkrecht
-  an Blue Zones und Stielen ausgerichtet, Kursiv/Fett nachgebildet).
+  an Blue Zones und Stielen ausgerichtet, Kursiv/Fett nachgebildet);
+  Programme aus Borland-Werkzeugen/Delphi 1 (iterierte Datensegmente,
+  Code aus eigenen Blöcken über PrestoChangoSelector) – die freie Shell
+  Calmira II startet mit Taskleiste und Startmenü.
   Beispiel
   `\DEMO\HALLOW.EXE`; Stand und Grenzen in `docs/GUI-WIN16.md`
 - Die Oberfläche läuft seit 6.6 auch mit 2 MB RAM (mit
