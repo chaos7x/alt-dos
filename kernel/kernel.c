@@ -325,8 +325,8 @@ static int others_in_op(void);
 static int in_op(int t);
 static void locks_task_end(int t);
 static void vol_unlock_cur(void);
-#define VK_EA   NDRIVE                  /* Namenscache von EA DATA. SF   */
-#define NVK     (NDRIVE + 1)
+#define VK_EA   NVOL                    /* Namenscache von EA DATA. SF   */
+#define NVK     (NVOL + 1)
 unsigned char vk_owner[NVK];            /* loop.c liest mit              */     /* Task + 1, 0 = frei            */
 unsigned char dl_owner[NDRV + 2 + NXG], dl_depth[NDRV + 2 + NXG];   /* [NDRV+1+x]: Gruppe x,
                                            [NE_DL]: NE-Lader (neload.c) */
@@ -768,7 +768,7 @@ static unsigned subst_real(unsigned d)
    keins), Pfad (kanonisch gross, "\\CDROM") im Kernelsegment join_sel.
    Pfade unter dem Verzeichnis gehen an X:, X: selbst ist nicht mehr
    erreichbar. Gegenstueck zu subst_map, laeuft danach. */
-static signed char join_drv[NDRIVE];
+static signed char join_drv[NVOL];
 static unsigned join_sel;                   /* = subst_sel, hintere Haelfte */
 #define JOIN_OFF (NDRIVE * IFS_PATHLEN)
 /* Protokoll der Kernelmeldungen (DMESG): Ring im selben Segment hinter
@@ -923,7 +923,7 @@ static int join_map(int *d, char *path)
     char __far *jp;
     if (!join_sel)
         return 0;
-    for (x = 0; x < NDRIVE; x++) {
+    for (x = 0; x < NVOL; x++) {
         if (join_drv[x] != *d)
             continue;
         jp = MK_FP(join_sel, JOIN_OFF + x * IFS_PATHLEN);
@@ -2591,7 +2591,7 @@ void vol_lock(int d)
 {
     struct task *tk;
     int k;
-    if (current < 0 || klock != current || d < 0 || d >= NDRIVE)
+    if (current < 0 || klock != current || d < 0 || d >= NVOL)
         return;
     tk = &task[current];
     k = vol_key(d);
@@ -4313,7 +4313,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
                 files[k].f.drive == a1)
                 return FAPI_ERR_INUSE;
         if (user_str(usel, a2, buf, sizeof(buf)) ||
-            resolve(current, buf, &d, fi_u.r.real) || d == (int)a1 || !fi_u.r.real[1])
+            resolve(current, buf, &d, fi_u.r.real) || d == (int)a1 || d >= NDRIVE || !fi_u.r.real[1])
             return FAPI_ERROR;                  /* nicht der Stamm       */
         if (!ifs_isdir(d, fi_u.r.real)) {              /* fehlt: anlegen        */
             set_orig(buf);
@@ -4342,7 +4342,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
 
     case FAPI_QJOIN: {                          /* -> "C:\CDROM"         */
         char __far *jp;
-        if (a1 >= NDRIVE || join_drv[a1] < 0 || !user_ok(usel, a2, IFS_PATHLEN + 2, 1))
+        if (a1 >= NVOL || join_drv[a1] < 0 || !user_ok(usel, a2, IFS_PATHLEN + 2, 1))
             return FAPI_ERROR;
         jp = MK_FP(join_sel, JOIN_OFF + a1 * IFS_PATHLEN);
         buf[0] = (char)('A' + join_drv[a1]);
@@ -8614,7 +8614,7 @@ void __far kmain(void)
         subst_drv[i] = -1;
     /* SUBST- und JOIN-Pfade teilen sich ein Kernelsegment */
     subst_sel = kseg_alloc((unsigned long)KLOG_OFF + KLOG_SIZE);  /* + Protokoll */
-    for (i = 0; i < NDRIVE; i++)
+    for (i = 0; i < NVOL; i++)
         join_drv[i] = -1;
     join_sel = subst_sel;
     for (i = 0; i < NTASK; i++)
@@ -8784,7 +8784,21 @@ void __far kmain(void)
     pn_boot(sys_drive, boot_session, pn_n);     /* letzter Absturz ->    */
                                                 /* \DOS\SYSTEM\PANIC.LOG,  */
                                                 /* PANIC.DAT vorbereiten  */
-    procfs_boot();                              /* P: (procfs.c)          */
+    if ((i = procfs_boot(line, sizeof(line))) >= 0) {   /* PROCFS=C:\PROC: */
+        ifs_orig[0] = 0;                        /* JOIN von VOL_HID, ein  */
+        if (!ifs_isdir(i, line) && !vol[i].was_dirty)   /* leeres Verzeich- */
+            ifs_mkdir(i, line);                 /* nis wie bei JOIN       */
+        for (k = 0; ifs_readdir(i, line, k, &fi_u.r.jde) == 0; k++)
+            if (!(fi_u.r.jde.name[0] == '.' && (!fi_u.r.jde.name[1] ||
+                  (fi_u.r.jde.name[1] == '.' && !fi_u.r.jde.name[2]))))
+                break;                          /* nicht leer: nichts     */
+        if (ifs_readdir(i, line, k, &fi_u.r.jde)) {     /* verdecken        */
+            char __far *jp = MK_FP(join_sel, JOIN_OFF + VOL_HID * IFS_PATHLEN);
+            for (k = 0; (jp[k] = line[k]) != 0; k++)    /* far_copy: _TEXT */
+                ;
+            join_drv[VOL_HID] = (signed char)i;
+        }
+    }
     if (boot_f5)
         ;                                       /* Notstart: nichts davon */
     else if ((i = conv_pending()) != 0 || vol[sys_drive].was_dirty) {

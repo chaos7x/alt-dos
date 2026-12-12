@@ -5,7 +5,8 @@
  * frei, sonst bleibt KCODEI dafuer gueltig): Zustand des Kernels als Textdateien auf
  * einem eigenen Laufwerk, Vorbild /proc von Linux. Vorgabe P:, anderer
  * Buchstabe mit SET PROCFS=X: in der CONFIG.SYS, SET PROCFS=OFF schaltet
- * es ab.
+ * es ab. SET PROCFS=C:\PROC (6.6) haengt es ohne Buchstaben auf dem
+ * verdeckten Platz VOL_HID als Verzeichnis ein (JOIN, kmain legt es an).
  *
  * Nur lesend, ein Verzeichnis. Jede Datei entsteht beim Oeffnen als
  * Momentaufnahme in einem Kernelsegment (erst beim ersten Oeffnen
@@ -35,7 +36,7 @@
 
 extern int current, klock;
 extern unsigned klock_depth;
-extern unsigned char bkl_hold, vk_owner[NDRIVE + 1];
+extern unsigned char bkl_hold, vk_owner[NVOL + 1];
 extern unsigned char dl_owner[NDRV + 2 + NXG], dl_depth[NDRV + 2 + NXG];
 extern signed char xg_drv[NXG];
 extern unsigned char xg_grp[NXG], kseg_own[NKSEG];
@@ -275,9 +276,10 @@ static void g_locks(void)
     if (klock < 0) P0("frei"); else PF("%d %s, Tiefe %u", klock, tname(klock), klock_depth);
     PF("%s\nlaufend: %d %s\n\nLaufwerkssperren:\n", bkl_hold ? " (gehalten)" : "",
        current, tname(current));
-    for (i = 0; i <= NDRIVE; i++)
+    for (i = 0; i <= NVOL; i++)
         if (vk_owner[i]) {
-            if (i == NDRIVE) P0("  EA-Cache  ");
+            if (i == NVOL) P0("  EA-Cache  ");
+            else if (i >= NDRIVE) P0("  verdeckt  ");
             else PF("  %c:        ", 'A' + i);
             owner(vk_owner[i]);
             P0("\n");
@@ -366,11 +368,11 @@ static void g_drives(void)
 {
     int d;
     P0("LW Dateisystem Geraet Start      Sektoren   Zustand\n");
-    for (d = 0; d < NDRIVE; d++) {
+    for (d = 0; d < NVOL; d++) {
         struct volume *v = &vol[d];
         if (!v->present && !v->used)
             continue;
-        PF("%c: %-11S %6d %10lu %10lu ", 'A' + d,
+        PF("%c: %-11S %6d %10lu %10lu ", d < NDRIVE ? 'A' + d : '-',
            v->used && v->drv ? (const char __far *)v->drv->name : (const char __far *)"RAW",
            v->blk, v->start, v->psize ? v->psize : v->sectors);
         if (v->locked) P0(" gesperrt");
@@ -578,13 +580,16 @@ struct ifs_driver pfs_driver = {
 };
 
 /* Beim Start (kmain): Laufwerk anlegen. SET PROCFS=X: oder OFF in der
-   Systemumgebung (CONFIG.SYS) */
+   Systemumgebung (CONFIG.SYS). SET PROCFS=Y:\PFAD: ohne Buchstaben auf
+   dem verdeckten Platz VOL_HID; dann -> Laufwerk Y und in path der
+   kanonische Pfad ("\\PROC", gross, hoechstens max - 1 Zeichen) - das
+   Einhaengen (JOIN) macht kmain. Sonst -1. */
 #pragma code_seg("ITEXT", "CODE")   /* nur beim Start (INIT-SEGMENT.md) */
-void __far procfs_boot(void)
+int __far procfs_boot(char *path, unsigned max)
 {
     const char __far *e = MK_FP(env_sel, 0);    /* Systemumgebung */
-    unsigned i = 0;
-    int d = -1, b;                      /* ab Werk aus                     */
+    unsigned i = 0, n;
+    int d = -1, b, h = -1;              /* ab Werk aus                     */
     static const char KS key[] = "PROCFS=";
 
     if (env_sel)
@@ -604,13 +609,32 @@ void __far procfs_boot(void)
                 ;
         }
     if (d < 0 || (e[i + 7 + 1] && e[i + 7 + 1] != ':'))
-        return;
+        return -1;
+    e += i + 7 + 2;                     /* hinter "X:"                     */
+    if (e[-1] && *e == '\\') {           /* Pfad: Verzeichnis auf X:        */
+        for (n = 0; e[n] && e[n] != ' ' && n + 1 < max; n++) {
+            char c = e[n];
+            if (c >= 'a' && c <= 'z')
+                c -= 32;
+            path[n] = c == '/' ? '\\' : c;
+        }
+        if (e[n] && e[n] != ' ')
+            return -1;                  /* zu lang                         */
+        while (n > 1 && path[n - 1] == '\\')
+            n--;
+        path[n] = 0;
+        if (n < 2 || !vol[d].used)
+            return -1;                  /* Stamm, kein Laufwerk            */
+        h = d;
+        d = VOL_HID;
+    } else if (e[-1] && *e && *e != ' ')
+        return -1;
     if (vol[d].used || vol[d].present)
-        return;
+        return -1;
     for (b = 2; b < nblk && blk[b].bsize; b++)
         ;
     if (b >= NBLK)
-        return;
+        return -1;
     if (b == nblk)
         nblk++;
     blk[b].drv = DRV_UFS;
@@ -625,5 +649,6 @@ void __far procfs_boot(void)
     vol[d].present = 1;
     vol[d].used = 1;
     pfs_drive = (signed char)d;
+    return h;
 }
 #pragma code_seg("PTEXT", "CODE")

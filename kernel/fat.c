@@ -26,7 +26,7 @@
 #include "task.h"                       /* cp_tab: Sitzung des Tasks     */
 #include "k2.h"                         /* zuletzt: lenkt Kernelhilfen um */
 
-struct volume vol[NDRIVE];
+struct volume vol[NVOL];
 char ifs_orig[IFS_NAMELEN];             /* siehe ifs.h                    */
 unsigned char ifs_share = 0x80;         /* Zugriff + Freigabe fuer das IFS beim
                                            naechsten open/create (FAPI_OPEN/
@@ -2743,7 +2743,7 @@ int floppy_lazy;
 /* Laufwerk vorhanden (auch unformatiert: FORMAT, DosOpenDrive) */
 int __far vol_present(int d)
 {
-    if ((unsigned)d >= NDRIVE)
+    if ((unsigned)d >= NVOL)
         return 0;
     if (d < 2 && !vol[d].used && (floppy_lazy & (1 << d))) {
         blk_media(vol[d].blk);          /* Format erkennen            */

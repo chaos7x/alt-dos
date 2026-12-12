@@ -1016,7 +1016,7 @@ static unsigned join_at(const char *adir, const char *name)
     if (slen(p) > 3)
         scat(p, "\\", sizeof(p));
     scat(p, name, sizeof(p));
-    for (d = 0; d < 26; d++)
+    for (d = 0; d < 32; d++)
         if ((join_mask >> d) & 1 && DosQJoin(d, q) == 0) {
             for (i = 0; p[i] && up(p[i]) == up(q[i]); i++)
                 ;
@@ -1314,9 +1314,13 @@ static void dir_one(const char *d)
         putc(' ');
         puts(e.name);
         if (jd) {                               /* Ziel wie bei Windows  */
-            puts(" [");
-            putc((char)('A' + jd - 1));
-            puts(":\\]");
+            if (jd > 26)                        /* verdeckt: nur PROCFS    */
+                puts(" [PROCFS]");
+            else {
+                puts(" [");
+                putc((char)('A' + jd - 1));
+                puts(":\\]");
+            }
         }
         puts("\n");
         if (page && ++lines >= VioGetRows() - 1) {  /* eine Bildschirmseite */
@@ -1513,8 +1517,8 @@ static void cmd_dir(char *arg)
     {
         static char q[FAPI_CURDIRLEN];
         join_mask = 0;
-        for (n = 0; n < 26; n++)
-            if (DosQJoin(n, q) == 0)
+        for (n = 0; n < 32; n++)            /* ab 26: verdeckte Plaetze  */
+            if (DosQJoin(n, q) == 0)        /* ohne Buchstaben (PROCFS)  */
                 join_mask |= 1UL << n;
     }
     dl_sub = subs;

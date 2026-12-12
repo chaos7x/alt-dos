@@ -117,6 +117,20 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   Laufwerk). Erstes Codesegment 65.452, DGROUP 63.152. Geprüft QEMU
   (alle Dateien, DIR/TYPE/COPY/FIND, aus der Box, Schreiben abgewiesen)
   und 86Box 386DX/40.
+  Ohne Buchstaben (Frage des Nutzers, 12.12.2026: Buchstaben sind
+  knapp): `SET PROCFS=C:\PROC` legt PROCFS auf den verdeckten Platz
+  `VOL_HID` hinter Z: (ifs.h: `NVOL` = `NDRIVE` + 1; `vol[]`,
+  `join_drv[]`, `vk_owner` und `vol_present` kennen NVOL, alle
+  Prüfungen von Programmeingaben bleiben bei NDRIVE, also erreicht kein
+  Buchstabe den Platz). kmain hängt ihn nach `procfs_boot` per JOIN ein
+  (Verzeichnis leer anlegen, nicht auf unsauberem Laufwerk; ist es nicht
+  leer, bleibt es aus), JOIN-Pfad hinter denen von A:–Z: (`KLOG_OFF`
+  dahinter). DosQJoin nimmt Plätze bis NVOL – JOIN und DIR fragen 32 ab.
+  Kosten: 66 Byte DGROUP (IDATA wird bis zur Seitengrenze aufgefüllt),
+  8 Byte im ersten Codesegment. Grundlage für spätere Laufwerke ohne
+  Buchstaben (MOUNT=). Geprüft in QEMU (DIR/TYPE/CD/COPY, DIR /S,
+  Schreiben abgewiesen, CHKDSK sauber, aus der DOS-Box, `SET PROCFS=P:`
+  weiter wie bisher); reine Kernellogik, kein 86Box nötig.
 
 - `EXEC_REPLACE` (DosExecPgm 5, Wunsch des Nutzers, 04.12.2026: „etwas
   moderner als OS/2“, wie `execve`): kernel.c FAPI_EXECPGM legt das neue

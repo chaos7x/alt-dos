@@ -299,7 +299,7 @@ Wiederaufnahme“ (`docs/TREIBER.md` „APM-Schlaf“).
   nullt `start.asm` selbst.
 - Codesegmente des Kernels (Verlauf in `docs/KERNEL.md`): erstes Segment
   `_TEXT` höchstens 65.520 Byte (start.asm rundet auf 16, darüber hängt
-  der Start; build.sh bricht ab) – voll (6.6: 156 Byte frei, 12.12.2026), Neues in die anderen. KTEXT2
+  der Start; build.sh bricht ab) – voll (6.6: 143 Byte frei, 12.12.2026), Neues in die anderen. KTEXT2
   (`K2MODS`), KTEXT3 (`v86`), KTEXT4 (`K4MODS`), KTEXT5 (`K5MODS`),
   Startcode ITEXT/IDATA (wird nach dem Start freigegeben, `kinit_done`),
   PTEXT (PROCFS). Je Modul `-nt=KTEXTn`, Gruppen CGROUPn hintereinander,

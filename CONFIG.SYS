@@ -124,7 +124,8 @@ REM Nicht sauber abgemeldete Platten beim Start pruefen: ohne Zeile alle,
 REM nur bestimmte mit AUTOCHECK=CD, keine mit AUTOCHECK= (leer)
 REM AUTOCHECK=CD
 REM Zustand des Kernels als Textdateien (wie /proc), ab Werk aus;
-REM SET PROCFS=X: legt es auf Laufwerk X:
+REM SET PROCFS=X: legt es auf Laufwerk X:, SET PROCFS=C:\PROC ohne
+REM Buchstaben als Verzeichnis (wie JOIN, legt es leer an)
 REM SET PROCFS=P:
 
 REM --- Land, Zeichensatz, Tastatur ---

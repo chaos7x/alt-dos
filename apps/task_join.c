@@ -45,10 +45,13 @@ void main(void)
         return;
     }
     if (!*a) {                              /* Liste                     */
-        for (d = 0; d < 26; d++)
+        for (d = 0; d < 32; d++)            /* ab 26 ohne Buchstaben     */
             if (DosQJoin(d, buf) == 0) {
-                putc((char)('A' + d));
-                puts(": => ");
+                if (d < 26) {
+                    putc((char)('A' + d));
+                    puts(": => ");
+                } else
+                    puts("PROCFS => ");
                 puts(buf);
                 puts("\r\n");
             }

@@ -14,7 +14,13 @@
 #ifndef IFS_H
 #define IFS_H
 
-#define NDRIVE      26
+#define NDRIVE      26              /* Laufwerke A:-Z:                  */
+/* Verdeckte Plaetze hinter Z: (6.6): Laufwerke ohne Buchstaben, nur per
+   JOIN ueber einen Pfad erreichbar - VOL_HID = PROCFS mit SET PROCFS=
+   C:\PROC. Programme sehen nur A:-Z: (Pruefungen gegen NDRIVE); was
+   nach resolve() ein Laufwerk benutzt, kennt NVOL. */
+#define NVOL        (NDRIVE + 1)
+#define VOL_HID     NDRIVE
 
 #include "../include/ifsmod.h"
 
@@ -88,7 +94,7 @@ struct ifs_driver {
     int  (__far *truncate)(struct ifs_file __far *f, unsigned long size);
 };
 
-extern struct volume vol[NDRIVE];
+extern struct volume vol[NVOL];
 extern struct ifs_driver fat_driver, pre_driver, mod_driver;
 /* nachgeladene Dateisysteme (IFS=): Treiberplatz und Medienklassen */
 struct ifsmodent { int drv; unsigned classes; };

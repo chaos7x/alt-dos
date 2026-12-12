@@ -249,7 +249,7 @@ void __far pn_save(const char *msg);
 extern unsigned subst_sel;              /* SUBST/JOIN-Pfade + DMESG-Ring  */
 extern unsigned klog_head, klog_len;
 extern unsigned char klog_mid;
-#define KLOG_OFF ((2u * NDRIVE * IFS_PATHLEN + 15) & ~15u)   /* dcwd seit 6.5 im Taskbereich */
+#define KLOG_OFF (((2u * NDRIVE + 1) * IFS_PATHLEN + 15) & ~15u)  /* + JOIN von VOL_HID */   /* dcwd seit 6.5 im Taskbereich */
 void reboot(void);
 /* Kernelsegment ausserhalb von DGROUP (Tabellen, Puffer), genullt;
    -> Selektor oder 0. Fuer alles, was mit der Konfiguration waechst. */
@@ -257,7 +257,7 @@ unsigned kseg_alloc(unsigned long bytes);
 void reboot_request(void);          /* Strg+Alt+Entf: erst Daten sichern   */
 extern volatile unsigned reboot_count;
 /* k2misc.c (KTEXT2) */
-void __far procfs_boot(void);          /* procfs.c: Laufwerk P:   */
+int __far procfs_boot(char *path, unsigned max);  /* procfs.c: P: oder C:\\PROC */
 unsigned long __far rtc_stamp(void);    /* Datum << 16 | Uhrzeit im FAT-Format */
 int __far rtc_set(unsigned date, unsigned time);    /* 0 = ok              */
 void __far rom_str(unsigned long lin, unsigned len, char __far *out, unsigned max);
