@@ -338,6 +338,13 @@ Datenbasis verschieden). C- und NASM-Code 286-tauglich (dcrt0 hat oben
 GDT-Grenzen der Deskriptoren (keine Granularität) und `mem_detail`
 passen. Doku `docs/HPFS-NTFS.md` „FX 2 für Module“.
 
+(62) FORMAT /FS:EXT2|EXT3 (main 04132ca, 10d8a4b): `apps/uext2_fmt.c`
+(in `task_uext2.c` eingebunden, `UEXT2 X: /FORMAT [/FS:EXT3]`), FORMAT
+leitet EXT2/EXT3 an UEXT2 weiter, FDISK „4. ext2“ (83h, `wipe83`).
+Kernel: `mod_refit` und `mod_rawok` in modfs.c (vol_reset hängt von
+Modul zu Modul um; leere 83h behält in `mount_ent` einen Buchstaben).
+C-Code ohne 32-Bit-Division, 286-tauglich; setzt (60) voraus.
+
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
 dorthin baut per CI das Release `vX.Y` mit `--latest=false` („neueste“
