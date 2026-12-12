@@ -580,7 +580,9 @@ Erster Vergleich: 94 gleich, 61 abweichend. Behoben (12.12.2026,
 - Platz des Dialogs wird erst mit WM_NCDESTROY frei.
 
 Gewollt bleibt `USER.Dlg.Edit.Stil` (Eingabefeld behält WS_BORDER,
-siehe R_CTL). Danach R_DLG 157 gleich, 1 gewollt, 0 ungeklärt.
+siehe R_CTL). Danach R_DLG 157 gleich, 1 gewollt, 0 ungeklärt. Gegenprobe
+Windows 3.11 erweitert und Standardmodus (`tests/win16/gegenprobe/`):
+gleich, ebenso R_KRNL mit dem neuen Fall unten und R_MSG.
 
 ### GetTempFileName mit TF_FORCEDRIVE (R_KRNL)
 
