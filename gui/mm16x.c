@@ -17,7 +17,7 @@ BOOL  API PostAppMessage(WORD t, WORD m, WORD wp, DWORD lp);
 BOOL  API IsWindow(HWND h);
 BOOL  API Yield(void);
 DWORD API GetTickCount(void);
-WORD  API GetCurrentTask(void);
+DWORD API GetCurrentTask(void);
 BOOL  API sndPlaySound(LPCSTR name, WORD fl);
 WORD  API midiOutGetErrorText(WORD e, LPSTR buf, WORD n);
 
@@ -417,7 +417,7 @@ WORD API mmTaskCreate(void FAR *fn, WORD FAR *h, DWORD inst)
 }
 void API mmTaskBlock(WORD t) { (void)t; Yield(); }
 BOOL API mmTaskSignal(WORD t) { return PostAppMessage(t, 0, 0, 0); }
-WORD API mmGetCurrentTask(void) { return GetCurrentTask(); }
+WORD API mmGetCurrentTask(void) { return LOWORD(GetCurrentTask()); }
 void API mmTaskYield(void) { Yield(); }
 
 /* mmThread (Windows 95): nicht vorhanden */

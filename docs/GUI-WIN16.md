@@ -3591,6 +3591,14 @@ möglich“ – es fordert `GlobalAlloc(GMEM_MOVEABLE, 0)` an und bekommt
 wie unter Windows einen verworfenen Block; woher die Größe 0 kommt, ist
 noch nicht gefunden.
 
+Nachtrag (12.12.2026 abends): `GetCurrentTask` liefert wie Windows (Wine)
+in DX die erste Task der Liste, `LockSegment(-1)` das Datensegment des
+Aufrufers statt FFFFh. WordPerfect meldet weiter „Initialisierung nicht
+möglich; wahrscheinlich nicht genug Arbeitsspeicher frei“; die volle
+Spur (GUITRACE=2, ~74.000 Zeilen) zeigt keine Speicherabfrage
+(GetFreeSpace, GlobalCompact, INT 21h 36h/48h) und keinen Aufruf, dessen
+Ergebnis die 0 erklärt. Testreihe 0 ungeklärt.
+
 ## PowerPoint 4 auf dem 386: Schriftplätze statt Minuten (12.12.2026, 6.6)
 
 Vergleich auf demselben 86Box-Rechner (386DX/40, 4 MB, AHA-154xC,

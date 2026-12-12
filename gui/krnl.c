@@ -696,7 +696,14 @@ short API GetModuleUsage(WORD h)
     return m >= 0 && m < NMOD && wm[m].used ? wm[m].refs : 0;
 }
 
-WORD API GetCurrentTask(void) { return cur_task + 1; }
+/* wie Windows: DX = erste Task der Liste (THHOOK hFirstTask) */
+DWORD API GetCurrentTask(void)
+{
+    WORD k = 0;
+    while (k < NWT && !wt[k].used)
+        k++;
+    return MAKELONG(cur_task + 1, k < NWT ? k + 1 : 0);
+}
 BOOL API Yield(void)
 {
     gdi_dsflush();
@@ -821,7 +828,8 @@ WORD API GlobalFlags(WORD h)                    /* GMEM_DISCARDED/-ABLE  */
     return (disc_at(h) >= 0 ? 0x4000 : 0) | (dable_at(h) ? 0x0100 : 0);
 }
 DWORD API GlobalCompact(DWORD n) { (void)n; return 0x100000UL; }
-WORD API LockSegment(WORD s) { return s; }
+/* wie Windows (Wine LockSegment16): -1 = Datensegment des Aufrufers */
+WORD API LockSegment(WORD s) { WORD d = get_bp2(); return s == 0xFFFF ? d : s; }
 void API UnlockSegment(WORD s) { (void)s; }
 DWORD API GlobalWire(WORD h) { return GlobalLock(h); }
 BOOL API GlobalUnWire(WORD h) { (void)h; return 1; }
