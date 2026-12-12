@@ -225,12 +225,22 @@ void tr_tasks(void)
     }
 }
 
-/* Kette (nicht additiv) bzw. einmal (additiv) eintragen */
+#pragma aux lsl_p = 0x0F 0x03 0xC3 0x74 0x02 0x31 0xC0 __parm [__bx] __value [__ax];
+static unsigned lsl_p(unsigned sel);    /* LSL ax,bx; Fehler 0           */
+/* Kette (nicht additiv) bzw. einmal (additiv) eintragen. Die Kette endet
+   bei FFFFh, ausserdem wie bei Windows/Wine, wenn das naechste Glied auf
+   sich selbst zeigt oder ausserhalb des Segments liegt: Delphi 1 (Calmira)
+   legt im Datensegment Selektor-Eintraege ohne Kette an, dort steht im
+   Wort schon Inhalt - ohne die Pruefung lief die Schleife endlos. */
 static void patch_chain(WORD sel, WORD cur, BYTE src, BYTE fl, WORD tsg, WORD toff)
 {
-    WORD nxt;
+    WORD nxt, lim = lsl_p(sel);
+    WORD w = (src & 0x0F) == 3 ? 3 : 1;    /* Breite - 1             */
     for (;;) {
-        BYTE FAR *p = MKFP(sel, cur);
+        BYTE FAR *p;
+        if (cur > lim || lim - cur < w)         /* Glied ausserhalb     */
+            break;
+        p = MKFP(sel, cur);
         nxt = *(WORD FAR *)p;
         switch (src & 0x0F) {
         case 0:
@@ -252,7 +262,7 @@ static void patch_chain(WORD sel, WORD cur, BYTE src, BYTE fl, WORD tsg, WORD to
         default:
             break;
         }
-        if (fl & 4 || nxt == 0xFFFF || (src & 0x0F) == 0)
+        if (fl & 4 || nxt == 0xFFFF || (src & 0x0F) == 0 || nxt == cur)
             break;
         cur = nxt;
     }
@@ -538,12 +548,49 @@ static int hdr_read(void)
     return !tsel || lseek(tbase) || lread_sel(tsel, 0, tlen);
 }
 
+/* Iterierte Daten (Segmentflag 0008h, so legen Borland-Linker das
+   Datensegment von Delphi-1-Programmen ab, z. B. Calmira): Folge von
+   Saetzen { WORD Wiederholungen, WORD Laenge, Laenge Byte }, ausgepackt
+   ab Offset 0. Rohdaten in ein Hilfssegment, dann ausbreiten; mehr als
+   ins Segment passt, wird abgeschnitten. 1 = Fehler. */
+static int seg_iter(WORD sel, WORD len)
+{
+    WORD tmp, i = 0, o = 0, lim = lsl_p(sel), r, n;
+    BYTE FAR *t;
+    if (!len || !(tmp = seg_new(len)))
+        return 1;
+    if (lread_sel(tmp, 0, len)) {
+        seg_del(tmp);
+        return 1;
+    }
+    t = MKFP(tmp, 0);
+    while (len - i >= 4) {
+        r = *(WORD FAR *)(t + i);
+        n = *(WORD FAR *)(t + i + 2);
+        i += 4;
+        if (n > len - i)
+            break;
+        while (r--) {
+            if (!n || o > lim || lim - o < n - 1)
+                break;
+            fmemcpy(MKFP(sel, o), t + i, n);
+            o += n;
+        }
+        i += n;
+    }
+    seg_del(tmp);
+    return 0;
+}
+
 /* Inhalt und Relokationen eines Segments (Datei offen, Kopf in nh/tsel) */
 static int seg_read(struct w16mod FAR *w, int s, WORD o, WORD len, WORD sh)
 {
     if (lseek((unsigned long)o << sh))
         return 1;
-    if (len ? lread_sel(w->seg[s].sel, 0, len) :
+    if (w->seg[s].flags & 0x0008) {             /* iterierte Daten       */
+        if (seg_iter(w->seg[s].sel, len))
+            return 1;
+    } else if (len ? lread_sel(w->seg[s].sel, 0, len) :
               (lread_sel(w->seg[s].sel, 0, 0x8000U) ||
                lread_sel(w->seg[s].sel, 0x8000U, 0x8000U)))
         return 1;

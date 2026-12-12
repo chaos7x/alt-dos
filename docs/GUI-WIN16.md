@@ -3444,6 +3444,30 @@ jetzt ebenso (Einzelheiten dort und in WIN16-TEST.md); R_MSG zeigt für
 Fokus, Klick und Klappliste dieselben Folgen wie Windows 3.1. Ob Excel
 damit wieder Tasten annimmt, prüft der Nutzer mit Excel.
 
+## Borland/Delphi-1-Programme: Calmira II (12.12.2026, 6.6)
+
+Erster freier Prüfstein aus `berichte/win16-pruefsteine.md`: die Shell
+Calmira II 3.31 (Delphi 1, GPL, von calmira.de; nur unter
+`/tmp/claude-0`, nicht im Repo). Drei Lücken im Lader:
+
+- **Iterierte Segmente** (Segmentflag 0008h): der Borland-Linker legt das
+  Datensegment von Delphi-1-Programmen gepackt ab, als Folge von Sätzen
+  { Wiederholungen, Länge, Daten }. Der Lader las die Bytes roh ein – das
+  Datensegment war Müll (Zeichenketten an falscher Stelle, LoadCursor bekam
+  5001:7EC0). `seg_iter` in `gui/w16ldr.c` packt sie über ein Hilfssegment
+  aus (Format wie in Wine `NE_LoadSegment` beschrieben, eigener Code).
+- **Relokationskette ohne Ende**: aus dem Müll gelesene Glieder zeigten im
+  Kreis, `patch_chain` lief endlos (GUI hing mit leerem Bildschirm). Die
+  Kette endet jetzt auch, wenn das nächste Glied auf sich selbst zeigt oder
+  außerhalb des Segments liegt (LSL) – so prüft es auch Wine.
+- Gefunden ohne Zerlegen fremden Codes: Hänger per QEMU-Monitor
+  `info registers` (CS:IP in GUI.EXE, Zuordnung über `build/gui.map` und
+  `wdis`), dann die Relokationen der EXE mit einem kleinen Python-Skript
+  nachgerechnet.
+
+Geprüft in QEMU (16 MB): Calmira lädt; Testreihe RUNALL (R_KRNL, R_USER,
+R_MSG, R_CTL, R_DLG) unverändert 0 ungeklärt.
+
 ## Verlauf aus CLAUDE.md
 
 Aus CLAUDE.md hierher verschoben (08.12.2026, Wunsch des Nutzers: CLAUDE.md
