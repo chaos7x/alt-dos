@@ -36,6 +36,8 @@
 #define WS_VSCROLL      0x00200000UL
 #define ES_AUTOHSCROLL  0x0080
 #define ES_COMBOBOX     0x0200                  /* Feld eines Kombifelds  */
+#define ES_NOHIDESEL    0x0100
+#define CBS_AUTOHSCROLL 0x0040
 #define WM_LBUTTONUP    0x0202
 #define LBS_NOTIFY      0x0001
 #define LBS_SORT        0x0002
@@ -75,6 +77,7 @@ struct paintst { HDC hdc; BOOL erase; RECT rc; BOOL res, inc; BYTE rgb[16]; };
 static struct cb {
     HWND h, ed, lb;
     BYTE kind, drop;                            /* 1 SIMPLE 2 DROPDOWN 3 LIST */
+    BYTE extui;                                 /* CB_SETEXTENDEDUI       */
     short droph;                                /* Hoehe der Klappliste   */
     BYTE fldh;                                  /* Feld: Schrift + 6      */
 } cbt[NCB];
@@ -100,7 +103,7 @@ static char cbuf[260];                          /* Text, nur kurz benutzt  */
 static short cursel(struct cb *c) { return (short)send_msg(c->lb, 0x0409, 0, 0); }
 
 /* Text der Auswahl ins Feld (DROPDOWN/SIMPLE) bzw. neu zeichnen */
-static void sel_to_field(struct cb *c)
+static void sel_to_field(struct cb *c, int all)
 {
     short s = cursel(c);
     char *t = cbuf;
@@ -109,7 +112,8 @@ static void sel_to_field(struct cb *c)
         if (s >= 0)
             send_msg(c->lb, 0x040A, s, (DWORD)(void FAR *)t);
         SetWindowText(c->ed, t);
-        send_msg(c->ed, 0x0401, 0, MAKELONG(0, 0x7FFF));  /* EM_SETSEL */
+        if (all)                                /* CB_SETCURSEL: nicht (3.1) */
+            send_msg(c->ed, 0x0401, 0, MAKELONG(0, 0x7FFF));  /* EM_SETSEL */
     }
     InvalidateRect(c->h, 0, 0);
 }
@@ -119,7 +123,7 @@ static void set_sel(struct cb *c, struct wnd FAR *w, short s, int tell)
     if (s == cursel(c))
         return;
     send_msg(c->lb, 0x0407, s, 0);              /* LB_SETCURSEL           */
-    sel_to_field(c);
+    sel_to_field(c, 1);
     if (tell)
         notify(w, CBN_SELCHANGE);
 }
@@ -278,7 +282,7 @@ static void drop(struct cb *c, struct wnd FAR *w, int mouse)
         send_msg(c->lb, 0x0407, old, 0);
     notify(w, CBN_CLOSEUP);
     if (ok && cursel(c) != old) {
-        sel_to_field(c);
+        sel_to_field(c, 1);
         notify(w, CBN_SELCHANGE);
     }
     notify(w, ok ? CBN_SELENDOK : CBN_SELENDCANCEL);
@@ -312,21 +316,23 @@ LONG FAR PASCAL combo_proc(HWND h, WORD m, WORD wp, DWORD lp)
         if (!c->kind)
             c->kind = 1;
         c->drop = 0;
+        c->extui = 0;
         c->fldh = FONT_H + 6;
         c->droph = cy - FLD_H > 2 * FONT_H ? cy - FLD_H : 6 * FONT_H + 4;
         w->style &= ~(WS_BORDER | WS_VSCROLL);
         w->cr = w->wr;                          /* Rand/Leiste haben die Kinder */
         if (c->kind != 3) {
-            c->ed = CreateWindowEx(0x0004L /* WS_EX_NOPARENTNOTIFY */, "EDIT", "", WS_CHILD | WS_VISIBLE | WS_BORDER | ES_AUTOHSCROLL | ES_COMBOBOX,
+            c->ed = CreateWindowEx(0, "EDIT", "", WS_CHILD | WS_VISIBLE | WS_BORDER | ES_COMBOBOX | ES_NOHIDESEL |
+                                   ((w->style & CBS_AUTOHSCROLL) ? ES_AUTOHSCROLL : 0),
                                    0, 0, cx - (c->kind == 1 ? 0 : BTN_W), FLD_H, h, ID_ED, w->hinst, 0);
             if (c->ed) wptr(c->ed)->task = w->task;
         } else
             c->ed = 0;
         if (c->kind == 1)
-            c->lb = CreateWindowEx(0x0004L, "LISTBOX", "", WS_CHILD | WS_VISIBLE | ls,
+            c->lb = CreateWindowEx(0, "LISTBOX", "", WS_CHILD | WS_VISIBLE | ls,
                                    0, FLD_H + 2, cx, cy - FLD_H - 2, h, ID_LB, w->hinst, 0);
         else
-            c->lb = CreateWindowEx(0x0004L, "LISTBOX", "", WS_POPUP | ls,
+            c->lb = CreateWindowEx(0, "LISTBOX", "", WS_POPUP | ls,
                                    0, 0, cx, c->droph, h, 0, w->hinst, 0);  /* 0: kein Menue */
         if (!c->lb) {
             c->h = 0;
@@ -494,7 +500,7 @@ LONG FAR PASCAL combo_proc(HWND h, WORD m, WORD wp, DWORD lp)
             short o = cursel(c);
             send_msg(c->lb, WM_CHAR, wp, 0);    /* Anfangsbuchstabe       */
             if (cursel(c) != o) {
-                sel_to_field(c);
+                sel_to_field(c, 1);
                 notify(w, CBN_SELCHANGE);
             }
         }
@@ -519,23 +525,19 @@ LONG FAR PASCAL combo_proc(HWND h, WORD m, WORD wp, DWORD lp)
             }
         } else if (c->drop == 1 && (HWND)LOWORD(lp) == c->lb) {
             if (HIWORD(lp) == 1) {              /* offene Liste ohne Schleife: */
-                sel_to_field(c);                /* Klick waehlt und schliesst */
+                sel_to_field(c, 1);                /* Klick waehlt und schliesst */
                 notify(w, CBN_SELCHANGE);
                 close_drop(c, w);
             }
         } else if (wp == ID_LB && c->kind == 1) {
-            if (HIWORD(lp) == 1) { sel_to_field(c); notify(w, CBN_SELCHANGE); }
+            if (HIWORD(lp) == 1) { sel_to_field(c, 1); notify(w, CBN_SELCHANGE); }
             if (HIWORD(lp) == 2) notify(w, CBN_DBLCLK);
         }
         return 0;
     case WM_SETTEXT:
         if (c->ed)
             return SetWindowText(c->ed, (LPCSTR)lp);
-        {                                       /* LIST: passenden waehlen */
-            short k = (short)send_msg(c->lb, 0x040D, (WORD)-1, lp);
-            InvalidateRect(h, 0, 0);
-            return k >= 0;
-        }
+        return 0;                               /* LIST: 3.1 tut nichts (R_CTL) */
     case WM_GETTEXT:
         if (c->ed)
             return GetWindowText(c->ed, (LPSTR)lp, wp);
@@ -553,7 +555,7 @@ LONG FAR PASCAL combo_proc(HWND h, WORD m, WORD wp, DWORD lp)
     case WM_GETTEXTLENGTH:
         if (c->ed)
             return send_msg(c->ed, m, 0, 0);
-        return cursel(c) < 0 ? 0 : send_msg(c->lb, 0x040B, cursel(c), 0);
+        return -1;                              /* LIST: 3.1 liefert CB_ERR */
 
     /* ---- CB_* (Win16: WM_USER + n) ---- */
     case 0x0400: return c->ed ? send_msg(c->ed, 0x0400, 0, 0) : -1;     /* GETEDITSEL   */
@@ -581,13 +583,15 @@ LONG FAR PASCAL combo_proc(HWND h, WORD m, WORD wp, DWORD lp)
         short k = (short)send_msg(c->lb, 0x0410, wp, lp);
         if (k >= 0) {
             send_msg(c->lb, 0x0407, k, 0);
-            sel_to_field(c);
+            sel_to_field(c, 1);
         }
         return k;
     }
     case 0x040E:                                                         /* SETCURSEL    */
+        if (wp != 0xFFFF && wp >= (WORD)send_msg(c->lb, 0x040C, 0, 0))
+            return -1;                          /* 3.1: Auswahl bleibt     */
         send_msg(c->lb, 0x0407, wp, 0);
-        sel_to_field(c);
+        sel_to_field(c, 0);
         return cursel(c) == (short)wp ? (LONG)(short)wp : -1L;
     case 0x040F:                                                         /* SHOWDROPDOWN */
         if (c->kind == 1)                       /* wie Windows: ohne Schleife, */
@@ -610,7 +614,8 @@ LONG FAR PASCAL combo_proc(HWND h, WORD m, WORD wp, DWORD lp)
         return 0;
     case 0x0414:                                                         /* GETITEMHEIGHT */
         return (short)wp == -1 ? FLD_H - 6 : send_msg(c->lb, 0x0422, 0, 0);
-    case 0x0415: case 0x0416: return 0;                                  /* EXTENDEDUI   */
+    case 0x0415: c->extui = wp ? 1 : 0; return 0;                        /* SETEXTENDEDUI */
+    case 0x0416: return c->extui;                                        /* GETEXTENDEDUI */
     case 0x0417: return c->drop != 0;                                         /* GETDROPPEDSTATE */
     }
     return DefWindowProc(h, m, wp, lp);

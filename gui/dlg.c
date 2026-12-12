@@ -1326,6 +1326,7 @@ static HWND lb_own(struct lb *l, struct wnd FAR *w)
 {
     return w->parent ? w->parent : w->owner ? w->owner : l->par;
 }
+short API lstrcmpi(LPCSTR a, LPCSTR b);      /* user2.c */
 static short lb_cmp(struct lb *l, struct wnd FAR *w, WORD i, LPCSTR s)
 {
     if (LB_NOSTR(w)) {                          /* WM_COMPAREITEM        */
@@ -1335,7 +1336,7 @@ static short lb_cmp(struct lb *l, struct wnd FAR *w, WORD i, LPCSTR s)
         ci[6] = 0xFFFF; *(DWORD *)&ci[7] = (DWORD)s;
         return (short)send_msg(lb_own(l, w), 0x0039, w->id, (DWORD)(void FAR *)ci);
     }
-    return fstricmp(LBS(l, i), s);
+    return lstrcmpi(LBS(l, i), s);              /* 3.1: nach Sprache (R_CTL) */
 }
 static short lb_insert(struct lb *l, struct wnd FAR *w, short at, LPCSTR s)
 {
@@ -1343,10 +1344,12 @@ static short lb_insert(struct lb *l, struct wnd FAR *w, short at, LPCSTR s)
     WORD n = nostr ? 1 : fstrlen(s) + 1, i;
     if (l->n >= LBMAX || l->used + n > 0xFF00u)
         return -2;                              /* LB_ERRSPACE           */
-    if (at < 0 || at > (short)l->n) {
+    if (at > (short)l->n)                       /* 3.1: hinter dem Ende   */
+        return -1;                              /* LB_ERR                 */
+    if (at < 0) {
         at = l->n;
-        if (w->style & LBS_SORT_)
-            for (at = 0; at < (short)l->n && lb_cmp(l, w, at, s) <= 0; at++)
+        if (w->style & LBS_SORT_)               /* Gleiche: davor (3.1)   */
+            for (at = 0; at < (short)l->n && lb_cmp(l, w, at, s) < 0; at++)
                 ;
     }
     for (i = l->n; i > (WORD)at; i--) {
@@ -1647,15 +1650,18 @@ LONG FAR PASCAL listbox_proc(HWND h, WORD m, WORD wp, DWORD lp)
         if ((short)LOWORD(lp) == -1) {
             WORD i;
             for (i = 0; i < l->n; i++) lb_setsel(l, i, (BYTE)(wp != 0));
-        } else if (LOWORD(lp) < l->n)
+        } else if (LOWORD(lp) < l->n) {
             lb_setsel(l, LOWORD(lp), (BYTE)(wp != 0));
-        else
+            l->cur = LOWORD(lp);                /* 3.1: Schreibmarke dorthin */
+        } else
             return -1;
         InvalidateRect(h, 0, 0);
         return 0;
     case 0x0407:                                /* LB_SETCURSEL          */
         if (LB_MSEL(w)) return -1;
-        l->cur = wp < l->n ? wp : 0xFFFF;
+        if (wp != 0xFFFF && wp >= l->n)         /* 3.1: Auswahl bleibt    */
+            return -1;
+        l->cur = wp;
         lb_show(l, w);
         return wp < l->n ? (LONG)wp : -1L;
     case 0x0408:                                /* LB_GETSEL             */
@@ -1690,6 +1696,8 @@ LONG FAR PASCAL listbox_proc(HWND h, WORD m, WORD wp, DWORD lp)
             return -1;
         }
         n = fstrlen((LPCSTR)lp);
+        if (!n)                                 /* 3.1: leerer Text: LB_ERR */
+            return -1;
         for (k = 0; k < l->n; k++) {
             i = (WORD)((short)wp + 1 + k) % l->n;
             {
@@ -1785,7 +1793,12 @@ LONG FAR PASCAL listbox_proc(HWND h, WORD m, WORD wp, DWORD lp)
     }
     case 0x040F: return l->top;                 /* LB_GETTOPINDEX        */
     case 0x0418:                                /* LB_SETTOPINDEX        */
-        l->top = wp < l->n ? wp : l->top;
+        if (wp >= l->n) return -1;
+        {                                       /* 3.1: nicht weiter, als */
+            WORD pg = lb_page(l, w);            /* die letzte Seite zeigt */
+            WORD mx = (w->style & LBS_MULTICOL) ? l->n : l->n > pg ? l->n - pg : 0;
+            l->top = wp < mx ? wp : mx;
+        }
         lb_show(l, w);
         return 0;
     }

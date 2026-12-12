@@ -2927,13 +2927,10 @@ static void dw_free(HWND h)
    oberstes Fenster oder eins mit WS_EX_NOPARENTNOTIFY erreicht ist */
 void parent_notify(struct wnd FAR *w, WORD m)
 {
-    HWND c = HW(w - ww), x = c, p;
-    WORD id = w->id;
-    while ((w = wptr(x)) != 0 && (w->style & WS_CHILD) && !(w->exstyle & 0x0004L) &&
-           (p = w->parent) != 0 && wptr(p)) {
-        send_msg(p, 0x0210, m, MAKELONG(c, id));
-        x = p;
-    }
+    HWND c = HW(w - ww), p;                     /* 3.1 (R_CTL): nur an den */
+    if ((w->style & WS_CHILD) && !(w->exstyle & 0x0004L) &&  /* Elternteil, */
+        (p = w->parent) != 0 && wptr(p))        /* nicht die Kette hinauf   */
+        send_msg(p, 0x0210, m, MAKELONG(c, w->id));
 }
 
 /* Ablauf wie Windows 3.1 (R_MSG "DestroyWindow.*"): WM_PARENTNOTIFY an die

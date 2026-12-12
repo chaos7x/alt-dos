@@ -12,3 +12,7 @@ Folge:*:0009 frei nicht dokumentierte interne Nachricht von Windows 3.1 (vor WM_
 USER.Seq.DestroyWindow.P.danach frei aktiv wird danach ein Fenster eines anderen Programms (Windows: Programm-Manager), unter RUNALL in AT-DOS keins
 # Steuerelemente (R_CTL)
 USER.Ctl.Edit.ReadOnly.* gewollt Windows 3.1 fuegt per WM_CHAR geschickte Zeichen auch in ES_READONLY ein; AT-DOS schuetzt das Feld (EM_SETREADONLY liefert gleich)
+USER.Ctl.List.SetItemData frei Rueckgabe nur als ungleich LB_ERR dokumentiert; Windows 3.1 liefert im High-Wort Reste aus lParam
+USER.Ctl.Combo.List.SetItemData frei wie List.SetItemData (Windows 3.1: Reste aus lParam)
+USER.Ctl.Combo.Drop.LimitText frei dokumentiert ist TRUE; Windows 3.1 liefert den Wert aus wParam
+USER.Ctl.Combo.Drop.Edit.Style gewollt Feld zeichnet seinen Rahmen selbst (WS_BORDER); in Windows 3.1 zeichnet ihn das Kombinationsfeld, sonst gleich (ES_COMBOBOX|ES_NOHIDESEL)

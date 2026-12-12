@@ -443,7 +443,7 @@ CB_SHOWDROPDOWN ab (unsere Klappliste lief als modale Schleife). Behoben
 - **Anlegen** (`gui/user.c`, `gui/edit.c`, `gui/combo.c`): Kinder melden
   sich nach WM_CREATE (und WM_SIZE/WM_MOVE) mit WM_PARENTNOTIFY(WM_CREATE)
   bei den Eltern, vor dem Zeigen; Feld und Liste des Kombinationsfelds
-  tragen WS_EX_NOPARENTNOTIFY. Ein einzeiliges Feld mit Text meldet beim
+  trugen dafür WS_EX_NOPARENTNOTIFY (seit R_CTL nicht mehr nötig, s. u.). Ein einzeiliges Feld mit Text meldet beim
   Anlegen EN_UPDATE/EN_CHANGE (mehrzeilig nicht, neuer Fall
   „CreateWindow.EDIT.mehrzeilig“). ShowWindow schickt WM_SHOWWINDOW(1)
   vor dem Aktivieren. Danach 60 gleich, 9 abweichend.
@@ -492,6 +492,24 @@ Commit):
   Gewollt bleibt ES_READONLY: Windows 3.1 fügt per WM_CHAR geschickte
   Zeichen trotzdem ein, AT-DOS nicht (`abweich.txt`). Danach 319
   gleich, 34 abweichend.
+- **Liste und Kombinationsfeld** (`gui/dlg.c`, `gui/combo.c`,
+  `gui/user.c`): LB_INSERTSTRING hinter dem Ende liefert LB_ERR;
+  LB_FINDSTRING mit leerem Text LB_ERR; LB_SETCURSEL/CB_SETCURSEL
+  außerhalb liefern LB_ERR und lassen die Auswahl stehen; sortiert wird
+  nach Sprache (lstrcmpi: „a“ und „A“ gleich, „ä“ zwischen „A“ und
+  „b“), Gleiche kommen davor; LB_SETSEL setzt bei Mehrfachauswahl die
+  Schreibmarke, LB_GETCURSEL liefert sie; LB_SETTOPINDEX blättert nicht
+  über die letzte Seite. Kombinationsfeld: WM_SETTEXT bei
+  CBS_DROPDOWNLIST tut nichts, WM_GETTEXTLENGTH liefert dort CB_ERR,
+  CB_SETCURSEL markiert den Text im Feld nicht, CB_SETEXTENDEDUI wird
+  gemerkt; das Feld trägt ES_NOHIDESEL und ES_AUTOHSCROLL nur mit
+  CBS_AUTOHSCROLL. WM_PARENTNOTIFY geht wie in Windows 3.1 nur an den
+  Elternteil, nicht die Kette hinauf – Feld und Liste des
+  Kombinationsfelds brauchen dafür kein WS_EX_NOPARENTNOTIFY mehr
+  (R_MSG unverändert). Frei: Rückgabe von LB_SETITEMDATA und
+  CB_LIMITTEXT (Windows liefert Reste aus den Argumenten); gewollt:
+  WS_BORDER am Feld (bei uns zeichnet das Feld den Rahmen). Danach 340
+  gleich, 9 abweichend.
 
 ## Grenzen und Regeln
 
