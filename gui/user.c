@@ -4916,7 +4916,6 @@ BOOL API SystemParametersInfo(WORD act, WORD p, void FAR *pv, WORD ini)
 
 /* ---- fuer Write & Co. ---- */
 BOOL API FlashWindow(HWND h, BOOL inv) { (void)h; (void)inv; return 0; }
-HWND API GetClipboardOwner(void) { return 0; }
 WORD API GetCaretBlinkTime(void) { return 530; }
 BOOL API InSendMessage(void) { return 0; }
 /* Ein Fenster, das selbst oder ueber einen Elternteil unsichtbar ist, hat

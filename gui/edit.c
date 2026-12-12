@@ -448,12 +448,41 @@ static void set_text(struct ed *e, LPCSTR s)
 
 /* ---- Zwischenablage ---- */
 static WORD clip_sel;                           /* Daten fuer GetClipboardData */
-BOOL API OpenClipboard(HWND h) { (void)h; return 1; }
-BOOL API CloseClipboard(void) { return 1; }
+/* Offen/Besitzer wie Windows 3.1 (Win16-Vergleichstest R_USER): wer sie
+   oeffnet, haelt sie bis CloseClipboard; Lesen nur, solange offen.
+   Gibt es das oeffnende Fenster nicht mehr, gilt sie als zu. */
+static BYTE clip_isopen;
+static HWND clip_wnd, clip_own;
+static int clip_held(void)
+{
+    if (clip_isopen && clip_wnd && !wptr(clip_wnd))
+        clip_isopen = 0;
+    return clip_isopen;
+}
+BOOL API OpenClipboard(HWND h)
+{
+    if (clip_held() && clip_wnd != h)
+        return 0;
+    clip_isopen = 1;
+    clip_wnd = h;
+    return 1;
+}
+BOOL API CloseClipboard(void)
+{
+    if (!clip_held())
+        return 0;
+    clip_isopen = 0;
+    return 1;
+}
+HWND API GetOpenClipboardWindow(void) { return clip_held() ? clip_wnd : 0; }
+HWND API GetClipboardOwner(void) { return clip_own && wptr(clip_own) ? clip_own : 0; }
 BOOL API EmptyClipboard(void)
 {
     static char z;
+    if (!clip_held())
+        return 0;
     DosClipPut(0, &z, 0);
+    clip_own = clip_wnd;                        /* wie Windows: Besitzer */
     return 1;
 }
 WORD API SetClipboardData(WORD fmt, WORD hm)
@@ -494,7 +523,14 @@ static WORD clip_get(char FAR * FAR *out)
     (*out)[n] = 0;
     return n;
 }
+static WORD clip_data(WORD fmt);
 WORD API GetClipboardData(WORD fmt)
+{
+    if (!clip_held())                           /* wie Windows: nur offen */
+        return 0;
+    return clip_data(fmt);
+}
+static WORD clip_data(WORD fmt)
 {
     char FAR *p;
     WORD n, i;
@@ -524,13 +560,14 @@ BOOL API IsClipboardFormatAvailable(WORD fmt)
     n = fapi_call(FAPI_CLIPGET, 0, (WORD)b, 1);
     return !FAPI_FAILED(n) && n > 0;
 }
+/* Text liegt als CF_TEXT und (abgeleitet wie unter Windows) CF_OEMTEXT vor */
 WORD API EnumClipboardFormats(WORD fmt)
 {
-    if (fmt == 0 && IsClipboardFormatAvailable(1))
-        return 1;
+    if ((fmt == 0 || fmt == 1) && IsClipboardFormatAvailable(1))
+        return fmt == 0 ? 1 : 7;
     return 0;
 }
-short API CountClipboardFormats(void) { return IsClipboardFormatAvailable(1) ? 1 : 0; }
+short API CountClipboardFormats(void) { return IsClipboardFormatAvailable(1) ? 2 : 0; }
 
 static void copy_sel(struct ed *e)
 {
@@ -550,7 +587,7 @@ static void paste(struct ed *e)
 {
     char FAR *p;
     WORD n, i;
-    if (!GetClipboardData(1))
+    if (!clip_data(1))
         return;
     p = MKFP(clip_sel, 0);
     n = fstrlen(p);

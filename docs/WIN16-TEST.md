@@ -340,6 +340,11 @@ getrennt, je Fund ein Commit mit dem Testfall, der ihn zeigt.
   Satzzeichen, ä beim a, a vor B, dann Akzent, dann groß vor klein),
   `AnsiUpper`/`AnsiLower` mit Latin-1 (ß bleibt), `OemToAnsi` setzt
   die Bildzeichen 14h/15h in ¶/§ um.
+- Zwischenablage: offen/zu und Besitzer wie Windows (`OpenClipboard`
+  eines anderen Fensters scheitert, solange sie offen ist; zweites
+  `CloseClipboard` 0; `GetClipboardData` nur bei offener Ablage;
+  `GetClipboardOwner`/`GetOpenClipboardWindow`), Text als CF_TEXT und
+  CF_OEMTEXT gezählt und aufgezählt.
 
 ## Grenzen und Regeln
 

@@ -329,7 +329,6 @@ BOOL API CallMsgFilter(MSG FAR *m, short code) { (void)m; (void)code; return 0; 
 void API ReplyMessage(DWORD r) { (void)r; }
 /* freie Systemressourcen (GDI/USER-Halden) in Prozent */
 WORD API GetFreeSystemResources(WORD what) { (void)what; return 80; }
-HWND API GetOpenClipboardWindow(void) { return 0; }
 /* Zwischenablage-Betrachter (PowerPoint 4): keine Kette - niemand bekommt
    WM_DRAWCLIPBOARD, der vorige Betrachter ist immer keiner */
 HWND API SetClipboardViewer(HWND h) { (void)h; return 0; }
