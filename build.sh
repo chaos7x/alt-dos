@@ -444,7 +444,7 @@ for t in cmd keyb a b c mem more find grep less chkdsk ufat ufat32 uhpfs uexfat 
 done
 
 echo "Treiber"
-nasm -f obj drivers/dcrt0.asm -o $B/dcrt0.o
+nasm -f obj -DCPU386 drivers/dcrt0.asm -o $B/dcrt0.o
 for t in aha154x ahci aic7xxx ide mouse ncr5380 ncr8xx rtl8139 pcnet e1000 e100 tulip rhine epic dp83815 sb16 vcom vsb vems vega vmouse vioblk vioscsi vioser viorng vioball vionet uhci mga; do
     wcc $KCFLAGS -zu -fo=$B/drv_$t.o drivers/$t.c
     python3 tools/initcheck.py -q --near-ok --roots init_ --seg ITEXT $B/drv_$t.o || exit 1
@@ -494,7 +494,7 @@ echo "Dateisysteme (IFS)"
 # FX 2 seit 6.6 (Entscheidung des Nutzers, 09.12.2026, docs/HPFS-NTFS.md):
 # Code und Daten getrennt, je bis 64 KB; gelinkt wie Programme als
 # DOS-EXE (gruppenrelative Offsets), mkfx.py nimmt den Kopf ab
-nasm -f obj -DFX2 drivers/dcrt0.asm -o $B/dcrt0x.o
+nasm -f obj -DCPU386 -DFX2 drivers/dcrt0.asm -o $B/dcrt0x.o
 DLINK="option quiet format dos option nodefaultlibs \
        option map order clname CODE clname ICODE clname BEGDATA clname DATA clname BSS"
 for t in iso9660 hpfs ext2 exfat; do

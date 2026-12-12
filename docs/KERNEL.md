@@ -250,6 +250,12 @@ DOS-Stub mit `-DCPU386` (`cpu 386`); `5.x` übersetzt dieselbe Quelle mit
 `-DCPU386` erst am 12.12.2026 – bis dahin hätte eine Weiche dort immer den
 `#else`-Zweig gebaut. Es gab dort noch keine; ATDOS.SYS, alle `.SYS`,
 `.IFS` und `.EXE` blieben nach der Änderung bytegleich.
+Danach (Abgleich nach Skill `atdos-386-rueckport-pruefen`, vom Nutzer
+freigegeben) drei Weichen, ebenfalls bytegleich auf `main` und mit `-2`
+übersetzbar: `drivers/dcrt0.asm` (`%ifdef CPU386` → `cpu 386`, sonst
+`cpu 286`; build.sh übergibt `-DCPU386`), `drivers/ide.c` (`outl` jetzt
+über `CPU386` statt `_M_IX86 >= 300`), `kernel/neload.c` (`xc_cr2` liest
+CR2 nur mit CPU386, sonst 0 – der 286 hat kein Paging).
 
 - `fapi_entry_` (start.asm): unter dem bisherigen Rahmen (14 Worte, FRAME)
   liegen PUSHAD, FS, GS (18 Worte). Rücksprung: GS, FS, POPAD (obere

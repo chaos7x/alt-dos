@@ -1764,9 +1764,13 @@ static unsigned ne_r3np(int t, struct v86_frame *f)
    des Prozesses (SEG_XCPTHND) auf dessen eigenem Stapel, Angaben als
    struct fapi_xcpt_info oben darauf; danach ist er aus. -> 0 weiter,
    1 kein Handler (beenden). Der Stapel wird ueber LSL geprueft. */
+#ifdef CPU386
 static unsigned long xc_cr2(void);
 #pragma aux xc_cr2 = "mov eax,cr2" "mov edx,eax" "shr edx,16" \
     __value [__dx __ax] __modify [__ax __dx];
+#else                                   /* 5.x (286): kein Paging, kein CR2 */
+#define xc_cr2() 0UL
+#endif
 static unsigned xc_lsl(unsigned sel);
 #pragma aux xc_lsl = 0x0F 0x03 0xC3 0x74 0x02 0x31 0xC0 __parm [__bx] __value [__ax];
 static unsigned ne_r3int1(int t, void *fv);

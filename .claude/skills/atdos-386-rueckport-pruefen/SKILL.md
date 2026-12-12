@@ -15,7 +15,8 @@ description: "Use when checking AT-DOS code on main for 386-only constructs with
 ## Bauschalter (build.sh, vor der Prüfung frisch nachsehen)
 - main: `CFLAGS` = `-3 … -DCPU386` (Programme), `KCFLAGS` = `-3 … -DCPU386` (Kernel, die meisten Treiber in `drivers/`, IFS-Module; seit 12.12.2026 mit `CPU386`, vorher ohne; einige Netztreiber wie `wd8003.c` bauen mit `CFLAGS`). GUI (`GCFLAGS`/`GXFLAGS`) bleibt `-2` ohne `CPU386`.
 - 5.x: `CFLAGS` = `-2` ohne `CPU386`. Vergleich: `git show origin/5.x:build.sh | grep -n "CFLAGS="`.
-- NASM: `apps/crt0.asm` und `stub/scrt.asm` schalten mit `%ifdef CPU386` zwischen `cpu 386` und `cpu 286`. `drivers/dcrt0.asm` steht fest auf `cpu 386`. Bootcode: `boot/mbr.asm`, `hdboot.asm`, `hpfsboot.asm` bleiben `cpu 286`; `fat32boot.asm` ist `cpu 386` (FAT32 gibt es auf dem 286 nicht).
+- NASM: `apps/crt0.asm` und `stub/scrt.asm` schalten mit `%ifdef CPU386` zwischen `cpu 386` und `cpu 286`. `drivers/dcrt0.asm` ebenso (seit 12.12.2026, build.sh übergibt `-DCPU386`). Bootcode: `boot/mbr.asm`, `hdboot.asm`, `hpfsboot.asm` bleiben `cpu 286`; `fat32boot.asm` ist `cpu 386` (FAT32 gibt es auf dem 286 nicht).
+- Weitere Weichen (12.12.2026): `drivers/ide.c` (`outl` für den Busmaster), `kernel/neload.c` (`xc_cr2`, im `#else` 0).
 - Bestehende Weichen als Muster: `apps/crypto.c` mit `apps/crypt386.asm`, `apps/sha512.c` mit `apps/sha5386.asm`, `apps/lzma.c`/`flate.c` mit `apps/arc386.asm`. Die Assembler-Datei wird nur auf main gelinkt, im `#else` steht die C-Fassung.
 
 ## Wo 386-Code ohne Weiche steckt

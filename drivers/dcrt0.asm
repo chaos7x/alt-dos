@@ -5,7 +5,11 @@
 ; Strategieroutine fern auf: DS = Treiberdaten, ES:BX = Anforderung,
 ; SS = Kernelstack (deshalb baut Watcom die Treiber mit -zu: SS != DS).
 
-cpu 386
+%ifdef CPU386
+cpu 386                                 ; main (6.x): -DCPU386 aus build.sh
+%else
+cpu 286                                 ; 5.x: dieselbe Quelle fuer den 286
+%endif
 
 %ifdef FX2
 ; FX 2 (IFS-Module seit 6.6, mkfx.py mit wlink "format dos"): Code und
