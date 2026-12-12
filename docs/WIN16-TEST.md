@@ -468,7 +468,8 @@ COMBOBOX (Klappliste und Feld), BUTTON (alle zehn Stile:
 WM_GETDLGCODE, BM_SETCHECK, BM_GETSTATE, Klick, Leertaste,
 Optionsgruppen), SCROLLBAR (Steuerelement und Fensterleisten), STATIC,
 dazu GetDlgItemInt/SetDlgItemText/SendDlgItemMessage. Sollwerte
-`tests/win16/soll/R_CTL.LOG` (WfW 3.11, 357 Fälle).
+`tests/win16/soll/R_CTL.LOG` (WfW 3.11, 357 Fälle), Gegenprobe Windows
+3.11 erweitert und Standardmodus (`tests/win16/gegenprobe/`): gleich.
 
 Erster Vergleich: 261 gleich, 94 abweichend. Behoben (je Fund ein
 Commit):
