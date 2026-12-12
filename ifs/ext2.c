@@ -147,6 +147,15 @@ struct st {
     /* Schreiben (Stufe 1) */
     unsigned char rw;               /* schreibbar                          */
     unsigned char jtried;           /* Journal schon versucht              */
+    /* ext3 schreibend (Stufe 3): Metadaten gehen durchs Journal */
+    unsigned char jn;               /* Journal aktiv                       */
+    unsigned char jbusy;            /* am Journal vorbei (Commit, Zustand) */
+    unsigned char jdata;            /* Dateidaten: direkt an ihre Stelle   */
+    unsigned char jsbw;             /* Journal-Superblock vor dem Commit   */
+    unsigned      js_sel, js_n;     /* gesammelte Sektoren (DH_KSEG 64 KB) */
+    unsigned long jmax, jfirst, jseq, jpos;
+    unsigned char juuid[16];
+    unsigned char jin[INO_COPY];    /* Journal-Inode                       */
     unsigned char dirty;            /* nicht sauber abgemeldet             */
     unsigned char err;              /* Schreibfehler im Auftrag            */
     unsigned char bpgsh;            /* Bloecke je Gruppe = 1 << bpgsh      */
@@ -184,6 +193,33 @@ static unsigned char ro_all;            /* /RO: alles nur lesend          */
 static unsigned uid_new, gid_new;       /* /UID: /GID: fuer neue Dateien  */
 
 /* Sektor (relativ zur Partition) in den DMA-Puffer - Schlafpunkt */
+/* Stufe 3: Sammelpuffer - Tabelle der Sektoren bei 0, Daten ab 1 KB,
+   Platz JS_MAX dient beim Ueberlauf als Ablage, Deskriptor dahinter */
+#define JS_MAX   110
+#define JSD(m, k) ((FB)MK_FP((m)->js_sel, 1024 + (k) * 512))
+#define JS_TAB(m) ((unsigned long __far *)MK_FP((m)->js_sel, 0))
+#define JS_DESC(m) ((FB)MK_FP((m)->js_sel, 1024 + (JS_MAX + 1) * 512))
+
+static int js_find(unsigned long sec)
+{
+    unsigned long __far *t = JS_TAB(S);
+    unsigned i;
+    for (i = 0; i < S->js_n; i++)
+        if (t[i] == sec)
+            return (int)i;
+    return -1;
+}
+
+/* Das Modul hat den DMA-Puffer selbst gefuellt: der Kernel darf nicht
+   mehr glauben, dort stehe noch der zuletzt gelesene Sektor (blk_read
+   liest ihn sonst nicht neu) - Schlafpunkt */
+static void dma_mine(void)
+{
+    struct st *me = S;
+    devhlp(DH_BLKSYNC, 0, 1, 0);
+    S = me;
+}
+
 static int rd(unsigned long sec)
 {
     struct st *me = S;
@@ -191,6 +227,11 @@ static int rd(unsigned long sec)
     int r;
     if (me->nsec && sec >= me->nsec)
         return -1;
+    if (me->js_n && !me->jbusy && (r = js_find(sec)) >= 0) {
+        far_cpy(dma(), JSD(me, r), 512);    /* Stufe 3: neuer Stand     */
+        dma_mine();
+        return 0;
+    }
     r = devhlp(DH_BLKREAD, (unsigned)(lba >> 16), me->dev, (unsigned)lba) ? -1 : 0;
     S = me;
     return r;
@@ -358,6 +399,9 @@ static unsigned long bmap(const unsigned char *in, unsigned long fb)
 
 /* ---- Einhaengen -------------------------------------------------------- */
 static int j_replay(void);
+static void j_sync(void);
+static int j_commit(void);
+static int j_mount(unsigned long jino);
 static const char j_ok[] = "EXT2.IFS: Journal nachgespielt\n";
 static const char j_no[] = "EXT2.IFS: Journal nicht nachgespielt (mit Linux e2fsck pr\x81" "fen) - nur lesend\n";
 
@@ -442,9 +486,15 @@ static int mount(void)
     lb = p[58] | ((unsigned)p[59] << 8);    /* s_state: 1 sauber, 2 Fehler */
     S->dirty = (unsigned char)((lb & 3) != 1);
     S->rw = (unsigned char)(!ro_all && !S->dirty && !(inc & ~INC_RW) &&
-            le32f(p + 76) <= 1 && !(le32f(p + 92) & CMP_JOURNAL) &&
+            le32f(p + 76) <= 1 &&
             !(le32f(p + 100) & ~RO_RW) && S->bpgsh < 31 && S->bpgsh &&
             (1UL << S->bpgsh) <= (8UL << S->bshift) && S->ngrp);
+    S->jn = 0;
+    if (S->rw && (le32f(p + 92) & CMP_JOURNAL)) {   /* ext3: Stufe 3   */
+        nblk = le32f(p + 0xE0);             /* s_journal_inum           */
+        S->rw = (unsigned char)(!le32f(p + 0xE8) && /* keine Waisen     */
+                                j_mount(nblk) == 0);
+    }
     S->bm_sec = S->gd_sec = 0;
     S->bm_dirty = S->gd_dirty = 0;
     if (rd_inode(ROOT_INO, S->in, &S->in_no) ||
@@ -761,11 +811,18 @@ static unsigned long mul16(unsigned long a, unsigned b)
 }
 
 /* DMA-Puffer auf Sektor sec - Schlafpunkt */
+static int js_put(unsigned long sec);
+
 static int wr(unsigned long sec)
 {
     struct st *me = S;
     unsigned long lba = me->start + sec;
     int r;
+    if (me->jn && !me->jbusy && !me->jdata && me->rw && sec < me->nsec) {
+        r = js_put(sec);                    /* Metadaten: ins Journal   */
+        dma_mine();
+        return r;
+    }
     if (!me->rw || sec >= me->nsec)
         r = -1;
     else
@@ -1882,7 +1939,7 @@ static void do_write(struct ifs_req __far *r)
 {
     unsigned long pos = r->pos, end, fb, b, sec, goal = 0;
     unsigned done = 0, o, n, bmask = (1u << S->bshift) - 1;
-    int full = 0, chg = 0;
+    int full = 0, chg = 0, k;
     struct ifs_file __far *f = &r->f;
 
     r->result = (unsigned short)IFS_ERR;
@@ -1929,7 +1986,10 @@ static void do_write(struct ifs_req __far *r)
                 dma_zero();
         }
         far_cpy(dma() + o, MK_FP(r->sel, r->off + done), n);
-        if (wr(sec))
+        S->jdata = 1;                       /* Daten: am Journal vorbei */
+        k = wr(sec);
+        S->jdata = 0;
+        if (k)
             break;
         done += n;
         pos += n;
@@ -2213,10 +2273,44 @@ static int do_label(struct ifs_req __far *r)
 }
 
 /* n = 1: in Benutzung (s_state ohne VALID), 0: sauber abgemeldet */
+static int jsb_set(unsigned long start);
+
 static int do_state(unsigned on)
 {
-    unsigned char __far *p = sb_get();
+    unsigned char __far *p;
     unsigned st;
+    int r;
+    if (S->jn) {                            /* ext3: needs_recovery statt */
+        S->jbusy = 1;                       /* s_state, direkt geschrieben */
+        r = -1;
+        if (!on) {                          /* Abmelden: Journal leer     */
+            j_sync();
+            if (jsb_set(0))
+                goto jout;
+            j_sync();
+            S->jpos = S->jfirst;
+            S->jsbw = 1;
+        }
+        p = sb_get();
+        if (!p)
+            goto jout;
+        if (on) {
+            p[96] |= (unsigned char)INC_RECOVER;
+            p[52]++;
+            if (!p[52])
+                p[53]++;
+            put32f(p + 44, S->now);
+        } else
+            p[96] &= (unsigned char)~INC_RECOVER;
+        put32f(p + 48, S->now);
+        r = wr(2);
+        if (!on)
+            j_sync();
+    jout:
+        S->jbusy = 0;
+        return r ? IFS_ERR : 0;
+    }
+    p = sb_get();
     if (!p)
         return IFS_ERR;
     st = p[58] | ((unsigned)p[59] << 8);
@@ -2295,6 +2389,8 @@ static int write_cmd(struct ifs_req __far *r)
 static int w_end(void)
 {
     int e = bm_flush() | gd_flush() | sb_flush();
+    if (S->jn && j_commit())                /* Stufe 3: Transaktion      */
+        e = 1;
     S->in_no = S->din_no = 0;
     S->db_ino = 0;
     S->xb_blk = 0;
@@ -2575,6 +2671,202 @@ out:
     return r;
 }
 
+
+/* ---- ext3 schreibend (Stufe 3, docs/EXT-SCHREIBEN.md) -----------------
+ * Datenmodus "ordered": Dateidaten gehen direkt an ihre Stelle (jdata),
+ * alle anderen Schreibzugriffe (Bitmaps, Deskriptoren, Inodes,
+ * Verzeichnisse, indirekte Bloecke, Superblock) sammelt wr() sektorweise
+ * im Puffer (js_put), rd() liest von dort. Am Ende jedes Auftrags (w_end)
+ * eine Transaktion: Deskriptor + Bloecke ins Journal, Schranke, Commit,
+ * Schranke, dann an Ort und Stelle (bleibt im Blockcache, bis das Journal
+ * umlaeuft). Laeuft der Puffer ueber, wird mittendrin committet. Journal-
+ * Superblock: s_start/s_sequence beim ersten Commit und nach jedem
+ * Umlauf; beim Abmelden (IFSM_STATE 0) s_start = 0. Nur Journale ohne
+ * Pruefsummen und ohne 64bit (ext3); ext4 kommt mit Stufe 4. */
+static int j_commit(void);
+
+static int js_put(unsigned long sec)
+{
+    unsigned long __far *t;
+    int k = js_find(sec);
+    if (k < 0) {
+        if (S->js_n >= JS_MAX) {            /* voll: Zwischen-Commit     */
+            far_cpy(JSD(S, JS_MAX), dma(), 512);
+            if (j_commit())
+                return -1;
+            far_cpy(dma(), JSD(S, JS_MAX), 512);
+        }
+        t = JS_TAB(S);
+        k = (int)S->js_n++;
+        t[k] = sec;
+    }
+    far_cpy(JSD(S, k), dma(), 512);
+    return 0;
+}
+
+static unsigned long jw_phys(unsigned long pos)
+{
+    unsigned long b = bmap(S->jin, pos);
+    return b == 0xFFFFFFFFUL ? 0 : b;
+}
+
+/* Journal-Superblock: s_sequence, s_start (Sektor 0 von Journalblock 0) */
+static int jsb_set(unsigned long start)
+{
+    unsigned long b = jw_phys(0);
+    if (!b || rd(b << S->sh))
+        return -1;
+    putbe32(dma() + 0x18, S->jseq);
+    putbe32(dma() + 0x1C, start);
+    return wr(b << S->sh);
+}
+
+static int j_commit(void)
+{
+    unsigned long __far *t = JS_TAB(S);
+    unsigned long hb, jp, b, sec;
+    unsigned i, k, s, nb = 0, ns = 1u << S->sh, off = 12, fl, lt = 12;
+    FB d = JS_DESC(S);
+    int esc;
+
+    if (!S->js_n)
+        return 0;
+    S->jbusy = 1;
+    for (i = 0; i < S->js_n; i++) {         /* verschiedene Bloecke      */
+        for (k = 0; k < i && (t[k] >> S->sh) != (t[i] >> S->sh); k++)
+            ;
+        if (k == i)
+            nb++;
+    }
+    if (S->jpos + nb + 2 > S->jmax) {       /* Umlauf: Altes ist an Ort  */
+        j_sync();                           /* und Stelle angekommen     */
+        S->jpos = S->jfirst;
+        S->jsbw = 1;
+    }
+    if (S->jsbw && jsb_set(S->jpos))
+        goto err;
+    S->jsbw = 0;
+    mset0(d, 1u << S->bshift);
+    putbe32(d, JBD_MAGIC);
+    putbe32(d + 4, 1);
+    putbe32(d + 8, S->jseq);
+    jp = S->jpos + 1;
+    for (i = 0; i < S->js_n; i++) {
+        hb = t[i] >> S->sh;
+        for (k = 0; k < i && (t[k] >> S->sh) != hb; k++)
+            ;
+        if (k < i)
+            continue;                       /* Block schon im Journal    */
+        b = jw_phys(jp);
+        if (!b)
+            goto err;
+        esc = 0;
+        for (s = 0; s < ns; s++) {          /* Block zusammensetzen      */
+            sec = (hb << S->sh) + s;
+            k = (unsigned)js_find(sec);
+            if (k != 0xFFFFu)
+                far_cpy(dma(), JSD(S, k), 512);
+            else if (rd(sec))
+                goto err;
+            if (!s && be32f(dma()) == JBD_MAGIC) {
+                esc = 1;
+                putbe32(dma(), 0);
+            }
+            if (wr((b << S->sh) + s))
+                goto err;
+        }
+        fl = (off > 12 ? JT_SAMEUUID : 0) | (esc ? JT_ESCAPE : 0);
+        putbe32(d + off, hb);
+        d[off + 6] = 0;
+        d[off + 7] = (unsigned char)fl;
+        lt = off;
+        off += 8;
+        if (!(fl & JT_SAMEUUID)) {
+            far_cpy(d + off, S->juuid, 16);
+            off += 16;
+        }
+        jp++;
+    }
+    d[lt + 7] |= JT_LAST;
+    b = jw_phys(S->jpos);                   /* Deskriptor                */
+    if (!b)
+        goto err;
+    for (s = 0; s < ns; s++) {
+        far_cpy(dma(), d + s * 512, 512);
+        if (wr((b << S->sh) + s))
+            goto err;
+    }
+    j_sync();                               /* Daten + Journalbloecke    */
+    b = jw_phys(jp);                        /* Commit                    */
+    if (!b)
+        goto err;
+    for (s = 0; s < ns; s++) {
+        dma_zero();
+        if (!s) {
+            putbe32(dma(), JBD_MAGIC);
+            putbe32(dma() + 4, 2);
+            putbe32(dma() + 8, S->jseq);
+        }
+        if (wr((b << S->sh) + s))
+            goto err;
+    }
+    j_sync();
+    for (i = 0; i < S->js_n; i++) {         /* an Ort und Stelle         */
+        far_cpy(dma(), JSD(S, i), 512);
+        if (wr(t[i]))
+            goto err;
+    }
+    S->jpos = jp + 1;
+    S->jseq++;
+    S->js_n = 0;
+    S->jbusy = 0;
+    return 0;
+err:
+    S->js_n = 0;
+    S->jbusy = 0;
+    S->err = 1;
+    S->rw = 0;                              /* lieber nur noch lesen     */
+    return -1;
+}
+
+/* beim Einhaengen: Journal fuers Schreiben vorbereiten -> 0 ok */
+static int j_mount(unsigned long jino)
+{
+    static unsigned long no;
+    unsigned long b;
+    unsigned char __far *p;
+
+    S->jn = 0;
+    no = 0;
+    if (!jino || rd_inode(jino, S->jin, &no))
+        return -1;
+    b = jw_phys(0);
+    if (!b || rd(b << S->sh))
+        return -1;
+    p = dma();
+    if (be32f(p) != JBD_MAGIC || (be32f(p + 4) != 3 && be32f(p + 4) != 4) ||
+        be32f(p + 0x0C) != (1UL << S->bshift) || be32f(p + 0x1C))
+        return -1;                          /* nicht leer: erst nachspielen */
+    if (be32f(p + 4) == 4 && (be32f(p + 0x28) & ~JI_REVOKE))
+        return -1;                          /* Pruefsummen/64bit: Stufe 4 */
+    S->jmax = be32f(p + 0x10);
+    S->jfirst = be32f(p + 0x14);
+    S->jseq = be32f(p + 0x18);
+    if (!S->jfirst || S->jfirst + 4 > S->jmax)
+        return -1;
+    if (be32f(p + 4) == 4)
+        far_cpy(S->juuid, p + 0x30, 16);
+    else
+        mset0(S->juuid, 16);
+    if (!S->js_sel && (S->js_sel = devhlp(DH_KSEG, 0, 0, 0)) == 0)
+        return -1;
+    S->jpos = S->jfirst;
+    S->jsbw = 1;
+    S->js_n = 0;
+    S->jn = 1;
+    return 0;
+}
+
 static struct st *slot(unsigned dev, unsigned long start)
 {
     struct st *best = 0;
@@ -2793,7 +3085,7 @@ void strategy(void)
         r->status = DRV_OK;
         args(r->args);
         dputs(ro_all ? "  ext2, ext3, ext4 (Linux) f\x81r Plattenpartitionen, nur lesend (/RO)\n"
-                     : "  ext2, ext3, ext4 (Linux) f\x81r Plattenpartitionen (ext2 schreibend)\n");
+                     : "  ext2, ext3, ext4 (Linux) f\x81r Plattenpartitionen (ext2/ext3 schreibend)\n");
         return;
     }
     request();

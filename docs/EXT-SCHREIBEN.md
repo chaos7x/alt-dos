@@ -1,9 +1,9 @@
 # ext2, ext3 und ext4 schreibend (Konzept, 11.12.2026)
 
-Stand: **Stufe 0, 1 und 2 umgesetzt (12.12.2026)**, Abschnitte „Stand
-Stufe 0 und 1“ und „Stand Stufe 2“ unten; Stufe 1b, 3 und 4 offen
-(Stufe 3 auf Wunsch des Nutzers in Arbeit: „an ext3 kann man sich noch
-heranwagen“). Konzept auf `main` seit
+Stand: **Stufe 0, 1, 2 und 3 umgesetzt (12.12.2026)**, Abschnitte
+„Stand Stufe 0 und 1“, „Stand Stufe 2“ und „Stand Stufe 3“ unten;
+Stufe 1b und 4 offen (Stufe 3 auf Wunsch des Nutzers: „an ext3 kann
+man sich noch heranwagen“). Konzept auf `main` seit
 11.12.2026, Umsetzung auf Wunsch des Nutzers („Merkliste und Stufe 0
 und 1?“, 12.12.2026).
 Fragen zu Schalter, Startprüfung, CHKDSK und Zeitzone am 11.12.2026
@@ -149,6 +149,54 @@ Start von AT-DOS ist das Abbild bis auf Zeitstempel im Superblock
 (`s_wtime`, `s_lastcheck`, `s_kbytes_written` und dessen Prüfsumme)
 gleich der Kopie, die `e2fsck -fy` nachgespielt hat; `e2fsck -fn`
 sauber, Journal-Prüfsumme gleich. Das Modul geladen: 42.586 Byte.
+
+## Stand Stufe 3 (12.12.2026)
+
+ext3 (Journal ohne Prüfsummen, ohne `64bit`; Journal-Superblock v1
+oder v2 mit höchstens `revoke`) ist schreibbar, wenn das Journal beim
+Einhängen leer ist (`s_start` = 0, sonst erst Stufe 2) und keine
+Waisen (`s_last_orphan`) offen sind; ext4 und Journale mit
+Prüfsummen bleiben lesend bis Stufe 4. Umsetzung (`j_mount`,
+`js_put`, `j_commit` in `ifs/ext2.c`) etwas einfacher als oben
+geplant:
+
+- Datenmodus `ordered`: Dateidaten gehen direkt an ihre Stelle
+  (`S->jdata`), alle anderen Schreibzugriffe sammelt `wr()` sektorweise
+  in einem Puffer von 64 KB per `DH_KSEG` (Tabelle + 110 Sektoren,
+  beim Einhängen geholt); `rd()` liest gesammelte Sektoren von dort.
+- Am Ende jedes Auftrags (`w_end`) eine Transaktion: Deskriptor (Tags
+  zu 8 Byte, UUID hinter dem ersten), die betroffenen Blöcke ganz
+  (aus Puffer und Platte zusammengesetzt, `ESCAPE` bei der Kennung),
+  Schranke, Commit-Block, Schranke, dann an Ort und Stelle (über den
+  Blockcache). Das Journal läuft dadurch vorwärts; erst beim Umlauf
+  (Platz zu Ende) Schranke und Journal-Superblock mit neuem `s_start`/
+  `s_sequence` – so viel Schreiben wie nötig, nicht drei Schranken
+  plus Superblock je Auftrag. Revoke braucht es nicht (nichts wird
+  freigegeben, solange es im Journal noch gilt: Blöcke gehen sofort an
+  ihre Stelle).
+- Läuft der Puffer mitten im Auftrag über (sehr große Kürzungen),
+  committet das Modul dort zwischendurch – der Auftrag ist dann nicht
+  mehr am Stück atomar, aber jeder Teil ist stimmig nachspielbar.
+- `IFSM_STATE` 1 setzt `needs_recovery` (+ Einhängezähler, Zeit),
+  `IFSM_STATE` 0 (Herunterfahren) Schranke, `s_start` = 0, Schranke,
+  `needs_recovery` aus.
+- Gefundene Falle: Der Kernel merkt sich, welcher Sektor im DMA-Puffer
+  steht (`lc_dev`/`lc_lba`), und liest ihn dann nicht neu. Füllt das
+  Modul den Puffer selbst (gesammelter Sektor), stimmt das nicht mehr –
+  ab dem doppelt indirekten Block einer 300-KB-Datei las das Modul den
+  Zeigerblock als Daten. `DH_BLKSYNC` mit BX = 1 vergisst den Merker
+  (`dma_mine()`), ohne zu schreiben.
+
+Geprüft in QEMU (reine Programmlogik): ext3 mit 1-KB- und 4-KB-Blöcken
+(32 MB, htree-Verzeichnis mit 300 Dateien), großer Lauf (MD, COPY bis
+300 KB mit zweifach indirekten Blöcken, DEL, REN, MOVE eines
+Verzeichnisses, RD, ATTRIB, ECHO >>, 40 neue lange Namen, DEL mit
+Platzhalter): `e2fsck -fn` sauber, Inhalte gleich, Journal einmal
+umgelaufen. Abbruchtest: 20 × COPY 300 KB, QEMU nach 3 s hart beendet
+(B7 halb): Linux `e2fsck -fy` spielt nach und findet nichts weiter;
+dasselbe Abbild in AT-DOS gestartet – „Journal nachgespielt“, gleiche
+Dateiliste wie nach Linux, danach Schreiben, `e2fsck -fn` sauber.
+ext2 und ext4 (lesend) unverändert. Das Modul geladen: 45.732 Byte.
 
 ## Was der Kernel dazu braucht (Stufe 0)
 
@@ -420,7 +468,7 @@ RFC 1320, TEA ist gemeinfrei. Keine Patente bekannt (anders als exFAT).
 | 1 | ext2 schreibend inkl. htree, BMAP, Zustand, Zeitzone – erledigt (12.12.2026, htree ohne Teilen) | e2fsck, Linux-VM |
 | 1b | `UEXT2.EXE` (CHKDSK, /F, AUTOCHECK) | beschädigte Abbilder gegen e2fsck |
 | 2 | Journal nachspielen (ext3/ext4) – erledigt (12.12.2026) | Vergleich mit `e2fsck -fy` |
-| 3 | ext3 schreibend mit eigenen Transaktionen | logdump, Abbruchtests |
+| 3 | ext3 schreibend mit eigenen Transaktionen – erledigt (12.12.2026) | logdump, Abbruchtests |
 | 4 | ext4-Merkmale aus der Tabelle, CRC32C | e2fsck, Linux-VM |
 | später | FORMAT /FS:EXT2, Bündeln von Transaktionen, Rückport 5.x | – |
 

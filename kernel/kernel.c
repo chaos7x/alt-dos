@@ -6977,8 +6977,10 @@ unsigned devhlp_dispatch(unsigned fn, unsigned dsel, unsigned bx, unsigned cx)
         return 0;
     case DH_TZ:                         /* 6.6: TZ des Aufrufers (modfs) */
         return mod_tz(ENVP(current), dsel, bx, cx);
-    case DH_BLKSYNC:                    /* 6.6: Schranke fuers Journal   */
-        blk_flush();
+    case DH_BLKSYNC:                    /* 6.6: Schranke fuers Journal,  */
+        lc_dev = -1;                    /* BX = 1: nur DMABUF vergessen  */
+        if (!bx)
+            blk_flush();
         return 0;
     case DH_BLKWRITE:                   /* 6.6: IFS-Module schreiben     */
         return blk_write((int)bx, ((unsigned long)devhlp_dx << 16) | cx) ? 1 : 0;

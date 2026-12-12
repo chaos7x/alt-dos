@@ -137,10 +137,13 @@ struct drv_req {
                                        aus der Umgebung des aufrufenden
                                        Tasks (POSIX, wie SNTP) -> AX = Laenge,
                                        0 = keine TZ (Vorgabe Mitteleuropa) */
-#define DH_BLKSYNC      40          /* 6.6, IFS-Module: verzoegert
+#define DH_BLKSYNC      40          /* 6.6, IFS-Module: BX = 0 verzoegert
                                        Geschriebenes aller Platten jetzt
                                        schreiben (Schranke fuer ein Journal,
-                                       docs/EXT-SCHREIBEN.md) -> AX = 0   */
+                                       docs/EXT-SCHREIBEN.md); BX = 1 nur
+                                       vergessen, welcher Sektor im DMA-
+                                       Puffer steht (das Modul hat ihn
+                                       selbst beschrieben) -> AX = 0     */
 #define DH_PUTS         0           /* BX = Text (DS des Treibers) ins Startprotokoll */
 #define DH_TICKS        1           /* -> AX = Systemtakt (100 Hz), untere 16 Bit */
 #define DH_DELAY        2           /* BX = Takte warten                */

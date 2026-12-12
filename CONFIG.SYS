@@ -111,7 +111,7 @@ REM CD-ROM: ISO 9660(:1999), Joliet, Rock Ridge (nur lesend)
 IFS=ISO9660.IFS
 REM HPFS-Partitionen (Typ 07h, wie OS/2), lesen und schreiben:
 REM IFS=HPFS.IFS
-REM ext2 (Linux) lesen und schreiben, ext3/ext4 nur lesend; /RO nur lesend,
+REM ext2/ext3 (Linux) lesen und schreiben, ext4 nur lesend; /RO nur lesend,
 REM /UID:n /GID:n Besitzer neuer Dateien (Vorgabe 0). exFAT nur lesend
 REM (exFAT-Schreiben: EXFAT_RW):
 REM IFS=EXT2.IFS

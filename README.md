@@ -54,8 +54,8 @@ Darüber hinaus:
   1024×768 in Echtfarben. Auch in modernen virtuellen Maschinen (QEMU,
   Proxmox, VirtualBox) läuft es.
 - **Viele Dateisysteme**: neben FAT (wie MS-DOS und Windows 95) auch FAT32,
-  HPFS (OS/2), Linux-Partitionen (ext2 lesen und schreiben, ext3/ext4 nur
-  lesen), exFAT (nur lesen), CDs; lange Dateinamen.
+  HPFS (OS/2), Linux-Partitionen (ext2 und ext3 lesen und schreiben, ext4
+  nur lesen), exFAT (nur lesen), CDs; lange Dateinamen.
 - **Werkzeuge**: über hundert Befehle – von den bekannten DOS-Befehlen über
   Packprogramme (ZIP, 7z, ARJ, LHA …) bis zu Linux-artigen Helfern
   (`GREP`, `LESS`, `TOP` …).

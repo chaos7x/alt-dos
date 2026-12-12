@@ -858,11 +858,12 @@ Microsofts exFAT-Spezifikation von 2019), kein fremder Code:
   Journal seit 12.12.2026 (Stufe 0 und 1 aus `docs/EXT-SCHREIBEN.md`,
   dort Stand und Prüfung; ein offenes Journal (nach Absturz unter
   Linux) spielt das Modul seit 12.12.2026 beim Einhängen nach, Stufe 2;
-  ext3/ext4 bleiben nur lesend, ebenso ein
+  ext3 schreibt seit 12.12.2026 mit eigenen Transaktionen im Journal,
+  Stufe 3; ext4 bleibt nur lesend, ebenso ein
   nicht sauber abgemeldetes ext2; Zeiten jetzt mit Zeitzone aus `TZ`,
   Schalter `/RO /UID:n /GID:n`). Für
   zu große Dateien gilt die FAPI-Grenze 4 GB. Größe: `EXT2.IFS` 8,4 KB
-  (schreibend 27,5 KB),
+  (schreibend mit Journal 33,4 KB),
   `EXFAT.IFS` 7,2 KB, beide auf Diskette 4 und in `\DOS\SYSTEM` der
   Platte (`HDSYS4`; seit 12.12.2026 Diskette 5, `HDSYS5`), in CONFIG.SYS
   als REM-Beispiel.
