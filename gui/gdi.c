@@ -2906,7 +2906,8 @@ static BYTE ropof(struct dcs FAR *d)
 static void cline(struct dcs FAR *d, short x0, short y0, short x1, short y1)
 {
     struct gobj *p = optr(d->pen);
-    short dx, dy, sx, sy, e, e2;
+    long dx, dy, e, e2;
+    short sx, sy;
     PIX c;
     if (!p || p->style == 5)            /* PS_NULL                      */
         return;
@@ -2921,8 +2922,10 @@ static void cline(struct dcs FAR *d, short x0, short y0, short x1, short y1)
         cfill(d, x0, y0, x0 + 1, y1, c, ropof(d));
         return;
     }
-    dx = x1 > x0 ? x1 - x0 : x0 - x1;
-    dy = y1 > y0 ? y0 - y1 : y1 - y0;
+    /* long: bei Koordinaten ueber 16.383 lief short ueber (Schleife ohne
+       Ende, R_GDI "Linien.Clip") */
+    dx = x1 > x0 ? (long)x1 - x0 : (long)x0 - x1;
+    dy = y1 > y0 ? (long)y0 - y1 : (long)y1 - y0;
     sx = x0 < x1 ? 1 : -1;
     sy = y0 < y1 ? 1 : -1;
     e = dx + dy;

@@ -29,3 +29,6 @@ Folge:P:MOUSEMOVE frei wie oben (Mauszeiger)
 USER.Class.GetClassInfo.Atom8001 frei Desktop-Klasse (#32769): AT-DOS hat keine eigene Fensterklasse fuer den Hintergrund; Programme legen daraus keine Fenster an
 USER.Class.GetClassInfo.Atom8003 frei Umschalter (#32771, Alt+Tab-Fenster): in AT-DOS keine Fensterklasse
 USER.Class.GetClassInfo.Atom8004 frei Symboltitel (#32772): AT-DOS zeichnet den Titel unter dem Symbol selbst, keine Fensterklasse
+# GDI (R_GDI)
+GDI.Rgn.RectInRegion.teils frei dokumentiert ist BOOL (ungleich 0); Windows 3.1 liefert 0101h, AT-DOS 1
+GDI.Rgn.RectVisible.teils frei wie RectInRegion.teils (Windows 3.1: 0101h)
