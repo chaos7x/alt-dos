@@ -2478,6 +2478,14 @@ gemeldet, in QEMU 16 MB mit `atdos-hd600.vhd` nachgestellt):
   Clustern bleibt der Überschuss gleich (~1.176 MB) – ein fester Posten,
   der nicht aus der SETUP.INF kommt (alle Dateien zusammen ~243 MB).
   Ursache weiter offen, „Ignorieren“ führt weiter.
+  Nachtrag 12.12.2026: nicht mehr nachzustellen. In QEMU 16 MB prüft
+  das Setup „Minimal“ (31.725 KB benötigt, 596.992 KB frei) und
+  „Standard“ ohne Meldung und fragt danach nach der Lotus-Hilfe – auf
+  der Platte mit 620 MB frei, mit 300 MB weniger frei und auf einem
+  frisch gebauten `atdos-hd600.vhd`. Das gilt auch mit der GUI.EXE von
+  fd76980 (vor GetTempFileName/SYSTEM.INI). Welche Änderung den
+  Überschuss behoben hat, ließ sich so nicht mehr eingrenzen. Tritt er
+  wieder auf, bitte Abbild und Installationsart melden.
 - Knopf „Verzeichnis ändern…“ im Zielverzeichnis-Dialog war unsichtbar:
   in der Vorlage (SETUP.EXE, Dialoge 2006/2007/2009/2091) steht der
   Knopf vor dem Gruppenrahmen „Verzeichnis:“, der ihn umschließt. Der
