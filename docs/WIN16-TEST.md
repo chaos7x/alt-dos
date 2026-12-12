@@ -697,6 +697,28 @@ Abweichungen um Fokus und Aktivierung). `task_start` stellt den Wert
 vor der Rückkehr wieder her. Alle fünf Tests 0 ungeklärt (R_USER 213
 gleich), Gegenprobe Windows 3.11 erweitert und Standardmodus gleich.
 
+### Tastenvorlauf (R_USER „KEYBOARD.Vorlauf“, PowerPoint)
+
+Fund eines anderen Kollegen des Nutzers (12.12.2026): PowerPoint verlor auf dem 386DX/40
+mit 4 MB Zeichen, wenn man schneller tippte, als es arbeitete (aus
+„ ppt hallo welt“ wurde „ t lowe“). Das Zeichen jeder Taste wartete in
+einem Ring mit 8 Plätzen auf TranslateMessage, ein neuer Druck derselben
+Taste machte den älteren Eintrag ungültig. R_USER schickt jetzt per
+keybd_event Tasten, ohne zwischendurch Nachrichten zu holen, und
+übersetzt danach. Windows 3.1: alle 11 Zeichen von „ppt hallo w“ kommen
+an; eine Taste ohne TranslateMessage (wie ein Kürzel) gibt kein Zeichen,
+die gleiche Taste danach schon („xxy“ -> „xy“); wird eine WM_KEYDOWN
+erst nach der nächsten übersetzt, kommen die Zeichen in der Reihenfolge
+der Aufrufe („bac“). Vorher bei uns „ halow“ bzw. „abc“.
+Jetzt bekommt jede Tastennachricht eine eigene Zeit, das Zeichen hängt an
+der Zeit seiner WM_KEYDOWN und TranslateMessage sucht genau diese (32
+Plätze, der älteste weicht). Das Zeichen reiht sich vor der nächsten
+Eingabe ein, hinter schon übersetzten Zeichen. R_USER 217 gleich,
+Gegenprobe Windows 3.11 gleich. In 86Box (asus386, 386DX/40, 4 MB,
+AHA-154xC, PowerPoint 4.0 aus dem Office 4.3c des Nutzers) kam
+„ppt hallo welt“ mit 0,3 s und „schnell getippt ppp lll“ mit 0,06 s
+Abstand ganz an.
+
 ## Grenzen und Regeln
 
 - Prüfstufen: die Tests sind Programmlogik, QEMU genügt für AT-DOS;

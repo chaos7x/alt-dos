@@ -2580,6 +2580,12 @@ gemeldet, in QEMU 16 MB mit `atdos-hd600.vhd` nachgestellt):
   globale und Systemklassen (`docs/WIN16-TEST.md` „Klassen anderer
   Module“). Dabei auch WinExec berichtigt: es gab die hInstance eines
   vom neuen Programm sofort gestarteten weiteren Programms zurück.
+- Verlorene Tasten in PowerPoint auf dem 386 mit 4 MB (12.12.2026, Fund
+  eines anderen Kollegen des Nutzers): `key_char`/`TranslateMessage` (gui/user.c) binden
+  das Zeichen jetzt an die Zeit seiner WM_KEYDOWN (jede Tastennachricht
+  bekommt in `post_msg` eine eigene Zeit), 32 statt 8 Plätze, keine
+  „verfällt“-Regel mehr; Reihenfolge der Zeichen wie Windows
+  (`docs/WIN16-TEST.md` „Tastenvorlauf“). 86Box 386DX/40 4 MB geprüft.
 
 ## Drucken (08.12.2026, Plan des Nutzers: „erst Office fertig, danach das Drucken“)
 

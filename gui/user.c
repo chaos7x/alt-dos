@@ -1386,6 +1386,7 @@ static DWORD ticks(void)
 }
 
 static POINT mpos;
+static DWORD key_tlast;                 /* Zeit der letzten Tastennachricht */
 BOOL post_msg(HWND h, WORD m, WORD wp, DWORD lp)
 {
     struct wnd FAR *w = wptr(h);
@@ -1407,6 +1408,11 @@ BOOL post_msg(HWND h, WORD m, WORD wp, DWORD lp)
     TQ(k)[k->qt].wParam = wp;
     TQ(k)[k->qt].lParam = lp;
     TQ(k)[k->qt].time = ticks() * 10;
+    if (m >= 0x0100 && m <= 0x0108) {   /* Tasten: jede eigene Zeit (die */
+        if ((long)(TQ(k)[k->qt].time - key_tlast) <= 0) /* WM_CHAR haengt */
+            TQ(k)[k->qt].time = key_tlast + 1;          /* daran, key_char) */
+        key_tlast = TQ(k)[k->qt].time;
+    }
     TQ(k)[k->qt].pt = mpos;
     k->qt = (k->qt + 1) % NQ;
     return 1;
@@ -2302,9 +2308,18 @@ static void mod_sync(HWND h, WORD sh)
    kam z. B. nach Strg+Umschalt+F in Word das Zeichen 06h zusaetzlich an
    und ersetzte die Markierung. Zeichen je Tastendruck gemerkt (Fenster,
    Scancode); FX-Programme und Fenster der GUI bekommen es wie bisher
-   sofort. */
-#define NPCH 8
-static struct { HWND h; BYTE scn, ch; WORD m; } pch[NPCH];
+   sofort.
+   Jede Tastennachricht hat eine eigene Zeit (key_tlast, post_msg); das
+   Zeichen haengt an der Zeit seiner WM_KEYDOWN, TranslateMessage sucht
+   genau diese. Vorher 8 Plaetze und "gleiche Taste verfaellt": tippte
+   man schneller, als PowerPoint auf dem 386/4 MB uebersetzte, gingen
+   Zeichen verloren (aus " ppt hallo welt" wurde " t lowe", Fund des
+   Nutzers in 86Box; R_USER "KEYBOARD.Vorlauf"). 32 Plaetze, der
+   aelteste weicht - ungenutzt bleiben nur Tasten, die das Programm nie
+   uebersetzt hat (Kuerzel); key_room laesst hoechstens 14 in die
+   Schlange. */
+#define NPCH 32
+static struct { HWND h; BYTE scn, ch; WORD m; DWORD time; } __far pch[NPCH];
 static BYTE pch_n;
 static void key_char(HWND h, WORD m, BYTE ch, DWORD lp)
 {
@@ -2314,13 +2329,11 @@ static void key_char(HWND h, WORD m, BYTE ch, DWORD lp)
         post_msg(h, m, ch, lp);
         return;
     }
-    for (t = 0; t < NPCH; t++)          /* nicht uebersetzte Taste davor */
-        if (pch[t].h == h && pch[t].scn == (BYTE)(lp >> 16))   /* verfaellt */
-            pch[t].h = 0;
     pch[pch_n].h = h;
     pch[pch_n].scn = (BYTE)(lp >> 16);
     pch[pch_n].ch = ch;
     pch[pch_n].m = m;
+    pch[pch_n].time = key_tlast;        /* Zeit der WM_KEYDOWN davor     */
     pch_n = (BYTE)((pch_n + 1) % NPCH);
 }
 
@@ -4131,28 +4144,48 @@ BOOL API PeekMessage(MSG FAR *m, HWND h, WORD lo, WORD hi, WORD rem)
 }
 BOOL API TranslateMessage(const MSG FAR *m)
 {
-    WORD i, k;
+    WORD i, j, k;
     struct wtask *q;
     if (!m || (m->message != WM_KEYDOWN && m->message != WM_SYSKEYDOWN) || cur_task < 0)
         return 0;
-    for (i = 0; i < NPCH; i++) {
-        k = (pch_n + i) % NPCH;                 /* aelteste zuerst        */
-        if (pch[k].h && pch[k].h == m->hwnd && pch[k].scn == (BYTE)(m->lParam >> 16))
+    for (i = 0; i < NPCH; i++) {                /* genau diese Taste      */
+        k = (pch_n + i) % NPCH;
+        if (pch[k].h && pch[k].h == m->hwnd && pch[k].time == m->time &&
+            pch[k].scn == (BYTE)(m->lParam >> 16))
             break;
     }
+    if (i == NPCH)                      /* selbst gebaute MSG: die aelteste */
+        for (i = 0; i < NPCH; i++) {    /* gleiche Taste                    */
+            k = (pch_n + i) % NPCH;
+            if (pch[k].h && pch[k].h == m->hwnd && pch[k].scn == (BYTE)(m->lParam >> 16))
+                break;
+        }
     if (i == NPCH)
         return 0;
     pch[k].h = 0;
     q = &wt[cur_task];
     if ((WORD)(q->qt + 1) % NQ == q->qh)
         return 0;
-    q->qh = (q->qh + NQ - 1) % NQ;              /* vorn einreihen: als    */
-    TQ(q)[q->qh].hwnd = m->hwnd;                /* naechste Nachricht     */
-    TQ(q)[q->qh].message = pch[k].m;            /* (vor dem WM_KEYUP)     */
-    TQ(q)[q->qh].wParam = pch[k].ch;
-    TQ(q)[q->qh].lParam = m->lParam;
-    TQ(q)[q->qh].time = m->time;
-    TQ(q)[q->qh].pt = m->pt;
+    /* wie Windows: das Zeichen kommt vor die naechste Eingabe (Tasten,
+       Maus), hinter schon uebersetzte Zeichen - Windows stellt es in die
+       Schlange des Programms, die vor der Eingabe gelesen wird (R_USER
+       "Vorlauf.spaet": zwei TranslateMessage hintereinander, Zeichen in
+       dieser Reihenfolge; vorher vorn eingereiht, also umgekehrt) */
+    for (j = q->qh; j != q->qt; j = (j + 1) % NQ) {
+        WORD mm = TQ(q)[j].message;
+        if ((mm >= 0x0100 && mm <= 0x0108 && mm != WM_CHAR && mm != WM_SYSCHAR) ||
+            (mm >= 0x0200 && mm <= 0x0209))
+            break;
+    }
+    q->qh = (q->qh + NQ - 1) % NQ;              /* davor alles eins vor   */
+    for (i = q->qh; (WORD)((i + 1) % NQ) != j; i = (i + 1) % NQ)
+        TQ(q)[i] = TQ(q)[(i + 1) % NQ];
+    TQ(q)[i].hwnd = m->hwnd;
+    TQ(q)[i].message = pch[k].m;
+    TQ(q)[i].wParam = pch[k].ch;
+    TQ(q)[i].lParam = m->lParam;
+    TQ(q)[i].time = m->time;
+    TQ(q)[i].pt = m->pt;
     return 1;
 }
 LONG API DispatchMessage(const MSG FAR *m)

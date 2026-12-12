@@ -456,6 +456,99 @@ static void t_key(void)
     lg_hex("GetKeyState.SHIFT", GetKeyState(VK_SHIFT) & 0x8000);
 }
 
+/* Tastenvorlauf (PowerPoint auf dem 386 mit 4 MB verlor Zeichen): mehr
+   Tasten in der Schlange, als das Programm uebersetzt hat, gleiche
+   Taste doppelt, eine Taste ohne TranslateMessage (Kuerzel), eine erst
+   spaet uebersetzt. keybd_event wie in W16TEST. */
+#pragma aux regcall "^" __parm [__ax] [__bx] [__cx] [__dx] __value [__ax] __modify []
+void __far keybd_event(UINT ax, UINT bx);
+#pragma aux (regcall) keybd_event
+static char kch[48];
+static int nkch, nkdown;
+LRESULT CALLBACK __export KeyProc(HWND h, UINT m, WPARAM w, LPARAM l)
+{
+    if (m == WM_CHAR && nkch < (int)sizeof(kch) - 1) {
+        kch[nkch++] = (char)w;
+        kch[nkch] = 0;
+    }
+    if (m == WM_KEYDOWN)
+        nkdown++;
+    return DefWindowProc(h, m, w, l);
+}
+static void k_send(const char *s)
+{
+    for (; *s; s++) {
+        UINT vk = *s == ' ' ? VK_SPACE : (UINT)(*s - 32);
+        UINT sc = MapVirtualKey(vk, 0);
+        keybd_event(vk, sc);
+        keybd_event(0x8000 | vk, sc);
+    }
+}
+static void k_reset(void)
+{
+    MSG m;
+    while (PeekMessage(&m, 0, 0, 0, PM_REMOVE))
+        DispatchMessage(&m);
+    nkch = 0; nkdown = 0; kch[0] = 0;
+}
+/* Schlange abarbeiten; skip: soundsovielte WM_KEYDOWN (1..) ohne
+   TranslateMessage; late: diese WM_KEYDOWN erst nach der naechsten
+   uebersetzen */
+static void k_pump(int skip, int late)
+{
+    MSG m, held;
+    int n = 0, hold = 0;
+    while (PeekMessage(&m, 0, 0, 0, PM_REMOVE)) {
+        if (m.message == WM_KEYDOWN) {
+            n++;
+            if (n == late) {
+                held = m;
+                hold = 1;
+                DispatchMessage(&m);
+                continue;
+            }
+            if (n != skip)
+                TranslateMessage(&m);
+            if (hold && n == late + 1) {
+                TranslateMessage(&held);
+                hold = 0;
+            }
+        }
+        DispatchMessage(&m);
+    }
+}
+static void t_typeahead(void)
+{
+    static WNDCLASS wc;
+    HWND h;
+    lg_group("KEYBOARD.Vorlauf");
+    wc.lpfnWndProc = KeyProc;
+    wc.hInstance = inst;
+    wc.hCursor = LoadCursor(0, IDC_ARROW);
+    wc.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1);
+    wc.lpszClassName = "R_Key";
+    RegisterClass(&wc);
+    h = CreateWindow("R_Key", "Tasten", WS_OVERLAPPEDWINDOW | WS_VISIBLE,
+                     50, 50, 200, 100, 0, 0, inst, NULL);
+    SetActiveWindow(h);
+    SetFocus(h);
+    k_reset();
+    k_send("ppt hallo w");             /* 11 Tasten, keine dazwischen    */
+    k_pump(0, 0);
+    lg_str("elf.Zeichen", kch);
+    lg_num("elf.KeyDown", nkdown);
+    k_reset();
+    k_send("xxy");
+    k_pump(1, 0);                       /* erstes x wie ein Kuerzel       */
+    lg_str("ohneTranslate.Zeichen", kch);
+    k_reset();
+    k_send("abc");
+    k_pump(0, 1);                       /* a erst nach b uebersetzt       */
+    lg_str("spaet.Zeichen", kch);
+    k_reset();
+    DestroyWindow(h);
+}
+
 static void t_env(void)
 {
     lg_group("USER");
@@ -550,6 +643,7 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     t_clip();
     t_edit();
     t_key();
+    t_typeahead();
     t_env();
     lg_close();
     return 0;
