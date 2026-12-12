@@ -17,7 +17,7 @@
  */
 #include "gui.h"
 
-#define NED     16
+#define NED     128         /* PageMaker-Steuerpalette braucht > 16 */
 #define NLINE   16000
 struct ed {
     HWND  h;
@@ -37,7 +37,8 @@ struct ed {
 };
 #define PF_DIRTY 1              /* Text geaendert: alles neu               */
 #define PF_SEL   2              /* Markierung war zu sehen                 */
-static struct ed ed[NED];
+static WORD ed_sel;            /* Tabelle fern (DGROUP knapp), seg_new */
+#define EDT ((struct ed FAR *)MKFP(ed_sel, 0))
 
 #define ES_CENTER       0x0001
 #define ES_MULTILINE    0x0004
@@ -100,12 +101,14 @@ short API SetScrollPos(HWND h, short bar, short pos, BOOL redraw);
 void sb_setrange(HWND h, short bar, short lo, short hi, BOOL redraw);
 void API GetClientRect(HWND h, LPRECT r);
 
-static struct ed *eptr(HWND h)
+static struct ed FAR *eptr(HWND h)
 {
     short i;
+    if (!ed_sel)
+        return 0;
     for (i = 0; i < NED; i++)
-        if (ed[i].h == h)
-            return &ed[i];
+        if (EDT[i].h == h)
+            return &EDT[i];
     return 0;
 }
 
@@ -122,7 +125,7 @@ static void fmove(char FAR *d, const char FAR *s, WORD n)
     }
 }
 
-static void notify(struct ed *e, WORD code)
+static void notify(struct ed FAR *e, WORD code)
 {
     struct wnd FAR *w = wptr(e->h);
     if (w && w->parent)
@@ -130,13 +133,13 @@ static void notify(struct ed *e, WORD code)
 }
 
 /* sichtbare Zeilen/Spalten des Rechtecks */
-static short rows(struct ed *e)
+static short rows(struct ed FAR *e)
 {
     struct wnd FAR *w = wptr(e->h);
     short r = w ? (w->cr.bottom - w->cr.top - 2) / e->lh : 1;
     return r < 1 ? 1 : r;
 }
-static short cols(struct ed *e)
+static short cols(struct ed FAR *e)
 {
     struct wnd FAR *w = wptr(e->h);
     short c = w ? (w->cr.right - w->cr.left - 4) / FONT_W : 1;
@@ -146,7 +149,7 @@ static short cols(struct ed *e)
 /* ---- proportionale Felder (in Dialogen, wie die Dialogschrift von
    Windows): e->left zaehlt dann Zeichen ab Zeilenanfang, Lage in Punkten */
 static char pch[2];
-static short chw(struct ed *e, char c)          /* Breite eines Zeichens */
+static short chw(struct ed FAR *e, char c)          /* Breite eines Zeichens */
 {
     if (!e->prop)
         return FONT_W;
@@ -155,7 +158,7 @@ static short chw(struct ed *e, char c)          /* Breite eines Zeichens */
     pch[0] = c;
     return (short)gfx_ftextw(e->fnt, pch, 1);
 }
-static short xw(struct ed *e, WORD a, WORD b)    /* Breite T[a..b)       */
+static short xw(struct ed FAR *e, WORD a, WORD b)    /* Breite T[a..b)       */
 {
     char FAR *t = T(e);
     short x = 0;
@@ -166,15 +169,15 @@ static short xw(struct ed *e, WORD a, WORD b)    /* Breite T[a..b)       */
 /* Innenrand: ohne WS_BORDER keiner (wie Windows - die Datumsfelder der
    Systemsteuerung sind genau zwei Ziffern breit) */
 static short pm(struct wnd FAR *w) { return (w->style & 0x00800000UL) ? 2 : 0; }
-static short tw(struct ed *e)                    /* Breite des Textbereichs */
+static short tw(struct ed FAR *e)                    /* Breite des Textbereichs */
 {
     struct wnd FAR *w = wptr(e->h);
     return w ? w->cr.right - w->cr.left - 2 * pm(w) : 0;
 }
 
 /* Versatz fuer ES_CENTER/ES_RIGHT (nur proportional, Text passt) */
-static WORD line_end(struct ed *e, WORD k);
-static short pal(struct ed *e, struct wnd FAR *w, WORD ln)
+static WORD line_end(struct ed FAR *e, WORD k);
+static short pal(struct ed FAR *e, struct wnd FAR *w, WORD ln)
 {
     WORD i = LS(e)[ln] + (e->wrap ? 0 : e->left), en = line_end(e, ln);
     short full, room = tw(e);
@@ -187,7 +190,7 @@ static short pal(struct ed *e, struct wnd FAR *w, WORD ln)
 }
 
 /* Zeilenanfaenge (harte Umbrueche CR LF bzw. LF, weiche bei Umbruch) */
-static void recalc(struct ed *e)
+static void recalc(struct ed FAR *e)
 {
     char FAR *t = T(e);
     WORD FAR *ls = LS(e);
@@ -234,7 +237,7 @@ static void recalc(struct ed *e)
     e->maxw = mw;
 }
 
-static WORD line_of(struct ed *e, WORD pos)
+static WORD line_of(struct ed FAR *e, WORD pos)
 {
     WORD FAR *ls = LS(e);
     WORD lo = 0, hi = e->nl - 1, m;
@@ -244,7 +247,7 @@ static WORD line_of(struct ed *e, WORD pos)
     }
     return lo;
 }
-static WORD line_end(struct ed *e, WORD k)       /* ohne CR LF            */
+static WORD line_end(struct ed FAR *e, WORD k)       /* ohne CR LF            */
 {
     char FAR *t = T(e);
     WORD x = k + 1 < e->nl ? LS(e)[k + 1] : e->len;
@@ -252,7 +255,7 @@ static WORD line_end(struct ed *e, WORD k)       /* ohne CR LF            */
     if (x > LS(e)[k] && t[x - 1] == '\r') x--;
     return x;
 }
-static WORD col_of(struct ed *e, WORD k, WORD pos)
+static WORD col_of(struct ed FAR *e, WORD k, WORD pos)
 {
     char FAR *t = T(e);
     WORD i, c = 0;
@@ -260,7 +263,7 @@ static WORD col_of(struct ed *e, WORD k, WORD pos)
         c = t[i] == '\t' ? (c + 8) & ~7u : c + 1;
     return c;
 }
-static WORD pos_at(struct ed *e, WORD k, WORD col)
+static WORD pos_at(struct ed FAR *e, WORD k, WORD col)
 {
     char FAR *t = T(e);
     WORD i = LS(e)[k], en = line_end(e, k), c = 0, nc;
@@ -275,7 +278,7 @@ static WORD pos_at(struct ed *e, WORD k, WORD col)
     return i;
 }
 
-static void sbars(struct ed *e)
+static void sbars(struct ed FAR *e)
 {
     struct wnd FAR *w = wptr(e->h);
     if (!w)
@@ -290,7 +293,7 @@ static void sbars(struct ed *e)
     }
 }
 
-static void redraw(struct ed *e)
+static void redraw(struct ed FAR *e)
 {
     struct wnd FAR *w = wptr(e->h);
     if (w)
@@ -299,7 +302,7 @@ static void redraw(struct ed *e)
 
 /* Textbereich (Client-Koordinaten): ganze Zeilen, ohne den Rest unten;
    txt: nur die Zeichenspalten (zum waagerechten Verschieben) */
-static void rows_rect(struct ed *e, RECT *r, short k0, short k1, int txt)
+static void rows_rect(struct ed FAR *e, RECT *r, short k0, short k1, int txt)
 {
     struct wnd FAR *w = wptr(e->h);
     r->left = txt ? 2 : 0;
@@ -312,7 +315,7 @@ static void rows_rect(struct ed *e, RECT *r, short k0, short k1, int txt)
    oder Bewegen der Schreibmarke: nur was sich geaendert hat neu - Bits
    verschieben (win_scroll), dazu die Zeilen der alten und neuen
    Schreibmarke. Text geaendert oder Markierung zu sehen: alles neu. */
-static void update(struct ed *e, WORD ol, int caret)
+static void update(struct ed FAR *e, WORD ol, int caret)
 {
     struct wnd FAR *w = wptr(e->h);
     static RECT r;                      /* -zu: nicht auf dem Stapel     */
@@ -345,7 +348,7 @@ static void update(struct ed *e, WORD ol, int caret)
     }
 }
 
-static void show_caret(struct ed *e)
+static void show_caret(struct ed FAR *e)
 {
     WORD k = line_of(e, e->sc), c = col_of(e, k, e->sc);
     short r = rows(e), cc = cols(e);
@@ -382,7 +385,7 @@ static void show_caret(struct ed *e)
 
 /* Rueckgaengig: ganze Kopie vor einer Aenderungsfolge */
 /* ES_UPPERCASE/ES_LOWERCASE: neuer Text wird umgewandelt (3.1, R_CTL) */
-static void fold(struct ed *e, char FAR *t, WORD n)
+static void fold(struct ed FAR *e, char FAR *t, WORD n)
 {
     struct wnd FAR *w = wptr(e->h);
     if (!w || !n) return;
@@ -390,7 +393,7 @@ static void fold(struct ed *e, char FAR *t, WORD n)
     else if (w->style & ES_LOWERCASE) AnsiLowerBuff(t, n);
 }
 
-static void snap(struct ed *e)
+static void snap(struct ed FAR *e)
 {
     if (e->useg) {
         seg_del(e->useg);
@@ -408,7 +411,7 @@ static void snap(struct ed *e)
 }
 
 /* a..b durch s[0..n) ersetzen; -> 0 ok */
-static int repl(struct ed *e, WORD a, WORD b, const char FAR *s, WORD n, int typing)
+static int repl(struct ed FAR *e, WORD a, WORD b, const char FAR *s, WORD n, int typing)
 {
     WORD need, nh, lim = e->lim ? e->lim : 0xFE00u;
     char FAR *t;
@@ -449,7 +452,7 @@ static int repl(struct ed *e, WORD a, WORD b, const char FAR *s, WORD n, int typ
     return 0;
 }
 
-static void set_text(struct ed *e, LPCSTR s)
+static void set_text(struct ed FAR *e, LPCSTR s)
 {
     WORD n = s ? fstrlen(s) : 0, nh;
     nh = lh_realloc(e->ds, e->ht, n + 64);
@@ -595,7 +598,7 @@ WORD API EnumClipboardFormats(WORD fmt)
 }
 short API CountClipboardFormats(void) { return IsClipboardFormatAvailable(1) ? 2 : 0; }
 
-static void copy_sel(struct ed *e)
+static void copy_sel(struct ed FAR *e)
 {
     WORD a = e->sa < e->sc ? e->sa : e->sc, b = e->sa < e->sc ? e->sc : e->sa, s, i;
     char FAR *t = T(e);
@@ -609,7 +612,7 @@ static void copy_sel(struct ed *e)
     fapi_call(FAPI_CLIPPUT, s, 0, b - a);
     seg_del(s);
 }
-static void paste(struct ed *e)
+static void paste(struct ed FAR *e)
 {
     char FAR *p;
     WORD n, i;
@@ -640,7 +643,7 @@ static void paste(struct ed *e)
     repl(e, e->sa, e->sc, p, n, 0);
 }
 
-static void undo(struct ed *e)
+static void undo(struct ed FAR *e)
 {
     WORD s, l, c;
     if (!e->ucan || !e->useg)
@@ -666,7 +669,7 @@ static void undo(struct ed *e)
 }
 
 /* ---- Zeichnen ---- */
-static void paint(struct ed *e, struct wnd FAR *w)
+static void paint(struct ed FAR *e, struct wnd FAR *w)
 {
     static struct { HDC hdc; BOOL er; RECT rc; BOOL r, i; BYTE x[16]; } ps;
     HDC dc = BeginPaint(e->h, (void FAR *)&ps);
@@ -750,7 +753,7 @@ static void paint(struct ed *e, struct wnd FAR *w)
     EndPaint(e->h, (void FAR *)&ps);
 }
 
-static WORD hit(struct ed *e, struct wnd FAR *w, short x, short y)
+static WORD hit(struct ed FAR *e, struct wnd FAR *w, short x, short y)
 {
     short k = e->ml ? y / e->lh : 0, c = (x - 2 + FONT_W / 2) / FONT_W;
     WORD ln;
@@ -776,7 +779,7 @@ static WORD hit(struct ed *e, struct wnd FAR *w, short x, short y)
 
 static int is_wc(char c) { return c != ' ' && c != '\t' && c != '\r' && c != '\n'; }
 
-static void move_to(struct ed *e, WORD p, int ext)
+static void move_to(struct ed FAR *e, WORD p, int ext)
 {
     e->sc = p;
     if (!ext)
@@ -785,7 +788,7 @@ static void move_to(struct ed *e, WORD p, int ext)
     show_caret(e);
 }
 
-static void key(struct ed *e, WORD vk)
+static void key(struct ed FAR *e, WORD vk)
 {
     int sh = GetKeyState(0x10) < 0, ct = GetKeyState(0x11) < 0;
     WORD k = line_of(e, e->sc), p = e->sc;
@@ -853,7 +856,7 @@ static void key(struct ed *e, WORD vk)
     }
 }
 
-static void chr(struct ed *e, BYTE c)
+static void chr(struct ed FAR *e, BYTE c)
 {
     char FAR *t = T(e);
     WORD p = e->sc;
@@ -886,20 +889,25 @@ static void chr(struct ed *e, BYTE c)
 LONG WPROC edit_proc(HWND h, WORD m, WORD wp, DWORD lp)
 {
     struct wnd FAR *w = wptr(h);
-    struct ed *e = eptr(h);
+    struct ed FAR *e = eptr(h);
     if (!w)
         return 0;
     if (m == WM_CREATE) {
         short i;
         WORD hinst = w->hinst != gui_ds ? w->hinst :    /* GWW_HINSTANCE, */
                      *(WORD FAR *)((BYTE FAR *)lp + 4); /* sonst CreateWindow */
-        for (i = 0; i < NED && ed[i].h; i++)
+        if (!ed_sel) {
+            if (!(ed_sel = seg_new(NED * sizeof(struct ed))))
+                return -1;
+            fmemset(MKFP(ed_sel, 0), 0, NED * sizeof(struct ed));
+        }
+        for (i = 0; i < NED && EDT[i].h; i++)
             ;
         if (i == NED) {
             if (w16_trace) glogs("ED voll", "");
             return -1;
         }
-        e = &ed[i];
+        e = &EDT[i];
         fmemset((void FAR *)e, 0, sizeof(*e));
         e->h = h;
         e->lh = FONT_H;

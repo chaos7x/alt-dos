@@ -4863,8 +4863,10 @@ WORD API GetClassWord(HWND h, short i)
     if (i == -14) return cl[w->cls - 1].icon;
     if (i == -16) return cl[w->cls - 1].hinst;
     if (i == -26) return cl[w->cls - 1].style;
-    if (i == -8) return cl[w->cls - 1].cbwnd;   /* GCW_CBWNDEXTRA       */
-    if (i == -18) return cl[w->cls - 1].cbcls;  /* GCW_CBCLSEXTRA       */
+    /* windows.h: GCW_CBWNDEXTRA -18, GCW_CBCLSEXTRA -20 (vorher -8/-18;
+       PageMaker 5.0 prueft so beim Zeichnen seine Fenster) */
+    if (i == -18) return cl[w->cls - 1].cbwnd;  /* GCW_CBWNDEXTRA       */
+    if (i == -20) return cl[w->cls - 1].cbcls;  /* GCW_CBCLSEXTRA       */
     if (i >= 0 && i + 2 <= CXN && i + 2 <= cl[w->cls - 1].cbcls)
         return *(WORD FAR *)(cl[w->cls - 1].cx + i);
     return 0;

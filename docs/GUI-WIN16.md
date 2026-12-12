@@ -3682,6 +3682,17 @@ und meldet „successfully installed“ (QEMU). Testreihe 0 ungeklärt.
 Falle beim Testen: QEMU-`sendkey` heißt der Punkt `dot` (nicht
 `period`), AltGr `alt_r`.
 
+Start von PM5.EXE: die Steuerpalette legt mehr als 16 Eingabefelder an
+(Klasse `vampTextBox` unterklasst EDIT); `gui/edit.c` hatte fest 16
+Plätze in DGROUP, WM_CREATE scheiterte („ED voll“) und PM5APP stürzte
+ab. Jetzt 128 Plätze in einem eigenen Segment (`ed_sel`, seg_new beim
+ersten Feld; DGROUP B210h -> AEE0h). Danach Schutzverletzung beim
+Zeichnen: PageMaker fragt `GetClassWord(h, GCW_CBWNDEXTRA)`; wir hatten
+die Indizes verschoben (-8/-18 statt -18/-20 laut windows.h) und
+lieferten 0. Jetzt startet PageMaker, Datei > Neu zeigt „Page setup“
+und öffnet eine leere Seite mit Linealen und Werkzeugkasten (QEMU).
+Testreihe 0 ungeklärt.
+
 ## Selbstladende NE-Module (12.12.2026, 6.6, Grundlage)
 
 NE-Flag 0800h: das Modul lädt seine Segmente selbst (Blinker bei
