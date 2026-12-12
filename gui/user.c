@@ -1032,9 +1032,39 @@ static int no_act(struct wnd FAR *w)
     return (w->sized & DESK_KID) != 0;
 }
 
+/* Nachricht beim Aktivieren: wie Windows synchron (Folge in R_MSG gleich
+   der von Windows 3.1); aus der Hauptschleife der GUI und an Fenster
+   anderer Tasks gepostet, wie bisher */
+static void act_msg(HWND h, WORD m, WORD wp, DWORD lp)
+{
+    struct wnd FAR *w = wptr(h);
+    if (!w)
+        return;
+    if (w->internal || (cur_task >= 0 && task_win(w) == cur_task))
+        send_msg(h, m, wp, lp);
+    else
+        post_msg(h, m, wp, lp);
+}
+
+/* Fokus wechseln: WM_KILLFOCUS an den alten, WM_SETFOCUS an den neuen
+   (je mit dem anderen Fenster in wParam); synchron wie act_msg */
+static void focus_to(HWND h)
+{
+    HWND o = focus;
+    if (o && wptr(o))
+        act_msg(o, WM_KILLFOCUS, h, 0);
+    focus = h;
+    if (h)
+        act_msg(h, WM_SETFOCUS, o, 0);
+}
+
+#define scr_palette gdi_paldev
+
 static void activate(HWND h)
 {
     struct wnd FAR *w = wptr(h), FAR *o;
+    HWND oh;
+    int ot, nt;
     if (w)
         w = top_of(w);
     if (!w || no_act(w))
@@ -1042,7 +1072,8 @@ static void activate(HWND h)
     h = HW(w - ww);
     if (h == active && w->z == zmax)
         return;
-    o = wptr(active);
+    oh = active;
+    o = wptr(oh);
     active = h;
     if (o)                              /* Titel der Kinder (MDI): aktiv/  */
         nc_kids(o);                     /* inaktiv wechselt mit            */
@@ -1053,35 +1084,44 @@ static void activate(HWND h)
                                            ist jetzt ohnehin verdeckt     */
     } else
         w->need_ncpaint = 1, w->ncsub = 0, pend_any = 1;
-    /* wie Windows vor WM_ACTIVATE: WM_ACTIVATEAPP an alle obersten
-       Fenster der Programme, wenn das aktive Programm wechselt, und
-       WM_NCACTIVATE (Excel haelt sich sonst fuer inaktiv) */
-    if (!o || o->task != w->task) {
+    ot = o ? o->task : -1;
+    nt = w->task;
+    /* Reihenfolge wie Windows 3.1 (R_MSG): das alte Fenster bekommt
+       WM_NCACTIVATE(0)/WM_ACTIVATE(0), wechselt das Programm, alle
+       obersten Fenster des alten WM_ACTIVATEAPP(0), die des neuen
+       WM_ACTIVATEAPP(1) (Excel haelt sich ohne WM_NCACTIVATE fuer
+       inaktiv), dann das neue WM_NCACTIVATE(1)/WM_ACTIVATE(1) */
+    if (o && oh != h) {
+        o->need_ncpaint = 1, o->ncsub = 0, pend_any = 1;
+        act_msg(oh, 0x0086, 0, 0);                  /* WM_NCACTIVATE */
+        act_msg(oh, WM_ACTIVATE, 0, MAKELONG(h, 0));
+    }
+    if (!o || ot != nt) {
         short i;
         for (i = 0; i < NWND; i++) {
             struct wnd FAR *t = &ww[i];
             if (!t->used || (t->style & WS_CHILD))
                 continue;
-            if (o && t->task == o->task)
-                post_msg(HW(i), 0x001C, 0, 0);
-            else if (t->task == w->task)
-                post_msg(HW(i), 0x001C, 1, 0);
+            if (o && t->task == ot)
+                act_msg(HW(i), 0x001C, 0, 0);
+        }
+        for (i = 0; i < NWND; i++) {
+            struct wnd FAR *t = &ww[i];
+            if (t->used && !(t->style & WS_CHILD) && t->task == nt)
+                act_msg(HW(i), 0x001C, 1, 0);
         }
     }
-    if (o) {
-        o->need_ncpaint = 1, o->ncsub = 0, pend_any = 1;
-        post_msg(HW(o - ww), 0x0086, 0, 0);     /* WM_NCACTIVATE */
-        post_msg(HW(o - ww), WM_ACTIVATE, 0, 0);
-    }
-    post_msg(h, 0x0086, 1, 0);
-    post_msg(h, WM_ACTIVATE, 1, 0);
-    post_msg(h, 0x030F, 0, 0);          /* WM_QUERYNEWPALETTE */
-    if (!focus || !wptr(focus) || top_of(wptr(focus)) != w) {
-        if (focus && wptr(focus))       /* Eingabefeld: Marke weg         */
-            post_msg(focus, WM_KILLFOCUS, h, 0);
-        focus = h;
-        post_msg(h, WM_SETFOCUS, 0, 0);
-    }
+    if (!wptr(h) || active != h)
+        return;
+    act_msg(h, 0x0086, 1, 0);
+    act_msg(h, WM_ACTIVATE, 1, MAKELONG(oh, 0));
+    if (scr_palette())                  /* nur auf Palettengeraeten, wie */
+        act_msg(h, 0x030F, 0, 0);       /* Windows (WM_QUERYNEWPALETTE)  */
+    /* wie DefWindowProc(WM_ACTIVATE) unter Windows: liegt der Fokus nicht
+       im neuen Fenster, bekommt es ihn selbst */
+    if ((w = wptr(h)) != 0 && active == h &&
+        (!focus || !wptr(focus) || top_of(wptr(focus)) != w))
+        focus_to(h);
 }
 
 /* aktives Fenster verschwindet (zerstoert, versteckt): das oberste
@@ -1091,13 +1131,29 @@ static void activate_next(void)
 {
     struct wnd FAR *b = 0;
     short i;
-    active = 0;
+    HWND oh = active;
+    struct wnd FAR *o = wptr(oh);
     for (i = 0; i < NWND; i++)
         if (ww[i].used && ww[i].visible && !(ww[i].style & WS_CHILD) &&
-            (!b || ww[i].z > b->z))
+            &ww[i] != o && !no_act(&ww[i]) && (!b || ww[i].z > b->z))
             b = &ww[i];
-    if (b)
+    if (b) {
         activate(HW(b - ww));
+        return;
+    }
+    /* keins mehr: wie Windows abmelden (WM_NCACTIVATE(0), WM_ACTIVATE(0),
+       WM_ACTIVATEAPP(0)), der Fokus geht verloren */
+    active = 0;
+    if (o) {
+        int ot = o->task;
+        act_msg(oh, 0x0086, 0, 0);
+        act_msg(oh, WM_ACTIVATE, 0, 0);
+        for (i = 0; i < NWND; i++)
+            if (ww[i].used && !(ww[i].style & WS_CHILD) && ww[i].task == ot)
+                act_msg(HW(i), 0x001C, 0, 0);
+    }
+    if (focus)
+        focus_to(0);
 }
 
 void user_task_end(int t)
@@ -1335,6 +1391,7 @@ int timer_due_peek(int t)
 
 static DWORD kmsg_lp;                   /* Umschalttasten der letzten Taste */
 BOOL API IsChild(HWND p, HWND h);
+void API ReleaseCapture(void);
 /* Filter von GetMessage/PeekMessage wie Windows: Fenster (samt Kindern)
    und Nummernbereich (0, 0 = alle). Word 6 holt sich nach einem Klick auf
    seine Werkzeugleiste die Mausnachrichten so gezielt aus der Schlange -
@@ -2755,6 +2812,11 @@ BOOL API ShowWindow(HWND h, short cmd)
     else if (cmd == 9 || (cmd == 1 && (w->style & (WS_MINIMIZE | WS_MAXIMIZE)) && was))
         wnd_state(w, 0);                        /* SW_RESTORE           */
     if (cmd == 0) {                             /* SW_HIDE              */
+        if (was) {                              /* wie Windows zuerst   */
+            send_msg(h, WM_SHOWWINDOW, 0, 0);
+            if ((w = wptr(h)) == 0)
+                return was;
+        }
         w->style &= ~WS_VISIBLE;                /* wie Windows          */
         if (was) {
             w->visible = 0; win_gen++;
@@ -2799,20 +2861,34 @@ void API UpdateWindow(HWND h)
 }
 
 static BYTE dw_sub;                     /* > 0: Kinder eines Fensters, das */
-BOOL API DestroyWindow(HWND h)          /* selbst gleich verschwindet      */
+                                        /* selbst gleich verschwindet      */
+/* WM_DESTROY an h, dann an alle Kinder (zuerst h, wie Windows 3.1) */
+static void dw_destroy(HWND h)
+{
+    short i;
+    if (!wptr(h))
+        return;
+    send_msg(h, WM_DESTROY, 0, 0);
+    for (i = 0; i < NWND; i++)
+        if (ww[i].used && ww[i].parent == h && (ww[i].style & WS_CHILD))
+            dw_destroy(HW(i));
+}
+
+/* Kinder zuerst freigeben, dann h (WM_NCDESTROY von unten nach oben) */
+static void dw_free(HWND h)
 {
     struct wnd FAR *w = wptr(h);
     short i;
-    win_gen++;                                  /* Lage/Sichtbarkeit: DCs neu */
     if (!w)
-        return 0;
-    send_msg(h, WM_DESTROY, 0, 0);
+        return;
     dw_sub++;
     for (i = 0; i < NWND; i++)
-        if (ww[i].used && (ww[i].parent == h || ww[i].owner == h))
-            DestroyWindow(HW(i));
+        if (ww[i].used && ww[i].parent == h && (ww[i].style & WS_CHILD))
+            dw_free(HW(i));
     dw_sub--;
     send_msg(h, WM_NCDESTROY, 0, 0);
+    if ((w = wptr(h)) == 0)
+        return;
     if (w->menu && !(w->style & WS_CHILD))
         menu_free(w->menu);
     w->menu = 0;
@@ -2837,6 +2913,61 @@ BOOL API DestroyWindow(HWND h)          /* selbst gleich verschwindet      */
     if (focus == h) focus = 0;
     if (active == h)
         activate_next();
+}
+
+/* WM_PARENTNOTIFY(m) mit (Kind, ID) an alle Eltern hinauf, bis ein
+   oberstes Fenster oder eins mit WS_EX_NOPARENTNOTIFY erreicht ist */
+void parent_notify(struct wnd FAR *w, WORD m)
+{
+    HWND c = HW(w - ww), x = c, p;
+    WORD id = w->id;
+    while ((w = wptr(x)) != 0 && (w->style & WS_CHILD) && !(w->exstyle & 0x0004L) &&
+           (p = w->parent) != 0 && wptr(p)) {
+        send_msg(p, 0x0210, m, MAKELONG(c, id));
+        x = p;
+    }
+}
+
+/* Ablauf wie Windows 3.1 (R_MSG "DestroyWindow.*"): WM_PARENTNOTIFY an die
+   Eltern, verstecken (Kind mit WM_SHOWWINDOW(0)), Fokus an den Elternteil
+   bzw. Aktivierung an das naechste Fenster, eigene Popups zerstoeren,
+   dann WM_DESTROY von oben nach unten und WM_NCDESTROY von unten nach oben */
+BOOL API DestroyWindow(HWND h)
+{
+    struct wnd FAR *w = wptr(h);
+    short i;
+    HWND p;
+    win_gen++;                                  /* Lage/Sichtbarkeit: DCs neu */
+    if (!w)
+        return 0;
+    p = (w->style & WS_CHILD) ? w->parent : 0;
+    if (p && !(w->exstyle & 0x0004L))           /* WS_EX_NOPARENTNOTIFY  */
+        parent_notify(w, WM_DESTROY);
+    if ((w = wptr(h)) == 0)
+        return 1;
+    if (w->visible) {
+        if (p)
+            ShowWindow(h, 0);
+        else {
+            w->style &= ~WS_VISIBLE;
+            w->visible = 0;
+            expose(&w->wr);
+        }
+    }
+    if (focus && (focus == h || IsChild(h, focus))) {
+        if (p && wptr(p))
+            SetFocus(p);
+        else if (active != h)
+            focus_to(0);
+    }
+    if (active == h)
+        activate_next();
+    for (i = 0; i < NWND; i++)                  /* eigene Popups zuerst  */
+        if (ww[i].used && (ww[i].owner == h || ww[i].parent == h) &&
+            !(ww[i].style & WS_CHILD))
+            DestroyWindow(HW(i));
+    dw_destroy(h);
+    dw_free(h);
     return 1;
 }
 
@@ -3837,16 +3968,32 @@ BOOL API SetWindowText(HWND h, LPCSTR s) { return (BOOL)send_msg(h, WM_SETTEXT, 
 short API GetWindowText(HWND h, LPSTR s, short n) { return (short)send_msg(h, WM_GETTEXT, n, (DWORD)s); }
 short API GetWindowTextLength(HWND h) { return (short)send_msg(h, WM_GETTEXTLENGTH, 0, 0); }
 
+/* wie Windows 3.1 (R_MSG): gehoert h zu einem nicht aktiven obersten
+   Fenster, wird das erst aktiv (das setzt den Fokus schon auf das oberste
+   Fenster), danach wechselt der Fokus von dort auf h - auch wenn das
+   oberste Fenster selbst gemeint ist */
 HWND API SetFocus(HWND h)
 {
     HWND o = focus;
-    if (h && !wptr(h))
+    struct wnd FAR *w = wptr(h), FAR *t;
+    if (h && !w)
         return 0;
-    if (o && o != h)
-        send_msg(o, WM_KILLFOCUS, h, 0);
-    focus = h;
-    if (h && o != h)
-        send_msg(h, WM_SETFOCUS, o, 0);
+    if (h == o)
+        return o;
+    if (w && (t = top_of(w)) != 0 && HW(t - ww) != active && !no_act(t) &&
+        !(t->style & WS_CHILD)) {
+        activate(HW(t - ww));
+        if (!wptr(h))
+            return o;
+    }
+    {
+        HWND c = focus;
+        if (c && wptr(c))
+            send_msg(c, WM_KILLFOCUS, h, 0);
+        focus = h;
+        if (h)
+            send_msg(h, WM_SETFOCUS, c, 0);
+    }
     return o;
 }
 HWND API GetFocus(void) { return focus; }
@@ -3865,6 +4012,26 @@ BOOL API EnableWindow(HWND h, BOOL on)
     BYTE o;
     if (!w) return 0;
     o = w->enabled;
+    /* wie Windows 3.1 (R_MSG): beim Sperren WM_CANCELMODE, Fokus (auch
+       eines Kindes) weg, Capture frei; WM_ENABLE bei jedem Wechsel */
+    if (!on && o) {
+        send_msg(h, 0x001F, 0, 0);              /* WM_CANCELMODE        */
+        if ((w = wptr(h)) == 0)
+            return 0;
+        w->enabled = 0;
+        w->style |= WS_DISABLED;
+        if (focus && (focus == h || IsChild(h, focus)))
+            SetFocus(0);
+        if (capture == h)
+            ReleaseCapture();
+        send_msg(h, 0x000A, 0, 0);              /* WM_ENABLE            */
+    } else if (on && !o) {
+        w->enabled = 1;
+        w->style &= ~WS_DISABLED;
+        send_msg(h, 0x000A, 1, 0);
+    }
+    if ((w = wptr(h)) == 0)
+        return !o;
     w->enabled = on ? 1 : 0;
     if (on) w->style &= ~WS_DISABLED; else w->style |= WS_DISABLED;
     if (o != w->enabled && (w->style & WS_CHILD)) {

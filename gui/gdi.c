@@ -1919,6 +1919,10 @@ void API SetRectRgn(WORD h, short l, short t, short r, short b)
         rcset(p, l, t, r, b);
 }
 /* RGN_AND 1, OR 2, XOR 3, DIFF 4, COPY 5 */
+/* Palettengeraet (256 Farben mit Palette, RC_PALETTE) - USER schickt
+   dann beim Aktivieren WM_QUERYNEWPALETTE wie Windows */
+int gdi_paldev(void) { return b8 && !hc; }
+
 short API CombineRgn(WORD d, WORD a, WORD b, short mode)
 {
     struct clip FAR *pd = rptr(d), FAR *pa = rptr(a), FAR *pb = rptr(b);

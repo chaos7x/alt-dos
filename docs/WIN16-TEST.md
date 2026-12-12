@@ -422,15 +422,29 @@ CB_SHOWDROPDOWN ab (unsere Klappliste lief als modale Schleife). Behoben
   Genau diese Folge (041Bh, WM_LBUTTONUP(−1,−1), CBN_KILLFOCUS) hatte
   Excels XLCOMBO in Windows bekommen und bei uns nicht.
   Danach 48 gleich, 18 abweichend.
+- **Aktivieren, Fokus, Sperren, Zerstören** (`gui/user.c`): Aktivieren
+  schickt synchron (aus der Hauptschleife der GUI und an Fenster anderer
+  Tasks weiter gepostet) in der Folge von Windows: altes Fenster
+  WM_NCACTIVATE(0)/WM_ACTIVATE(0), WM_ACTIVATEAPP(0)/(1) bei
+  Programmwechsel, neues WM_NCACTIVATE(1)/WM_ACTIVATE(1), dann der Fokus
+  aufs neue Fenster (wie DefWindowProc), WM_QUERYNEWPALETTE nur auf
+  Palettengeräten. Bleibt kein Fenster, meldet sich das alte ab und der
+  Fokus geht verloren. SetFocus auf ein Fenster eines nicht aktiven
+  obersten Fensters aktiviert es erst. EnableWindow: WM_CANCELMODE,
+  Fokus und Capture weg beim Sperren, WM_ENABLE bei jedem Wechsel.
+  DestroyWindow: WM_PARENTNOTIFY(WM_DESTROY) an die Eltern, verstecken
+  (Kind mit WM_SHOWWINDOW(0) – das schickt ShowWindow(SW_HIDE) jetzt
+  immer), Fokus an den Elternteil bzw. Aktivierung des nächsten
+  Fensters, eigene Popups zuerst, dann WM_DESTROY von oben nach unten und
+  WM_NCDESTROY von unten nach oben. Danach 55 gleich, 11 abweichend.
+  (GUI.EXE wuchs dabei; TIMEOUT.EXE und UPTIME.EXE liegen jetzt auf
+  Setup-Diskette 4, weil REGSRV.EXE nicht mehr auf Diskette 3 passte.)
 
 Noch offen (Fenstersystem in `gui/user.c`): WM_WINDOWPOSCHANGING/
--CHANGED und WM_GETMINMAXINFO beim Anlegen/Zeigen/Aktivieren, WM_PARENTNOTIFY
-beim Anlegen/Zerstören, EN_UPDATE/EN_CHANGE beim Anlegen eines Feldes mit
-Text, Fokus beim Zerstören (geht an den Elternteil bzw. das nächste
-aktive Fenster) und beim Sperren (EnableWindow FALSE: WM_CANCELMODE,
-Fokus 0), SetFocus auf ein nicht aktives oberes Fenster aktiviert es,
-Aktivierung synchron statt gepostet, WM_QUERYNEWPALETTE nur auf
-Palettengeräten, Reihenfolge WM_DESTROY/WM_NCDESTROY der Kinder.
+-CHANGED (mit WM_NCCALCSIZE) und WM_GETMINMAXINFO beim Anlegen/Zeigen/
+Aktivieren, WM_SHOWWINDOW vor der Aktivierung beim Anlegen sichtbarer
+Fenster, WM_PARENTNOTIFY beim Anlegen, EN_UPDATE/EN_CHANGE beim Anlegen
+eines Feldes mit Text, WM_GETTEXT beim Zeichnen der Titelleiste.
 
 ## Grenzen und Regeln
 

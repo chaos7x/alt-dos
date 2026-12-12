@@ -9,3 +9,4 @@ KEYBOARD.GetKBCodePage frei haengt an COUNTRY=/Codepage der Einrichtung (Soll-Ma
 KERNEL.Local.LocalSize.100 frei eigene Halde rundet mit 2-Byte-Kopf auf 4 (102 statt 100); zugesichert ist nur >= angefordert (LocalSize.100+ gleich)
 # Folgen (R_MSG): einzelne Eintraege, die vor dem Vergleich herausfallen
 Folge:*:0009 frei nicht dokumentierte interne Nachricht von Windows 3.1 (vor WM_WINDOWPOSCHANGING)
+USER.Seq.DestroyWindow.P.danach frei aktiv wird danach ein Fenster eines anderen Programms (Windows: Programm-Manager), unter RUNALL in AT-DOS keins
