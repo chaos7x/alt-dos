@@ -309,7 +309,7 @@ Wiederaufnahme“ (`docs/TREIBER.md` „APM-Schlaf“).
   neue FAPI-Aufrufe nicht in `fapi_nolock` aufnehmen. Daten je Programm
   immer über `PR(t)` (Threads).
 - GUI.EXE (`gui/`): DGROUP knapp (`grep "^DGROUP" build/gui.map`,
-  heute B9F0h; `ww[]` und `dcv[]` fern seit 08.12.2026, Zeiger
+  heute BA70h; `ww[]` und `dcv[]` fern seit 08.12.2026, Zeiger
   `struct wnd FAR *`/`struct dcs FAR *`, keine Casts auf nahe Zeiger) –
   vor und nach jeder Änderung vergleichen. Neue Texte in
   gdi.c/user.c/krnl.c fern (`static const char __far`) und über `glogfn`
@@ -600,8 +600,9 @@ Was erledigt ist, steht mit Prüfung in den Dokumenten unter `docs/`
   `tools/w16exports.txt`: Abdeckung, `--ne` für Importe echter
   Programme), Stufe 2 erledigt (`gui/demo/r_krnl.c`, `r_user.c`,
   `runall.c` auf `build/w16ref.img`, Sollwerte aus WfW 3.11 in
-  `tests/win16/soll/`, Vergleich `tools/w16cmp.py`, 42 Abweichungen
-  gelistet, Behebung offen) – `docs/WIN16-TEST.md`.
+  `tests/win16/soll/`, Vergleich `tools/w16cmp.py`; die 42
+  Abweichungen sind behoben, 12.12.2026, 0 ungeklärt), Stufe 3 als
+  Nächstes – `docs/WIN16-TEST.md`.
 - **GUI mit 2 MB** erledigt (11.12.2026, vom Nutzer vorgezogen: der
   NE-Lader lädt Segment für Segment in den Programmbereich,
   `docs/SPEICHER.md` „Segmente je einzeln“; braucht die Auslagerungsdatei;

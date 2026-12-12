@@ -360,6 +360,11 @@ getrennt, je Fund ein Commit mit dem Testfall, der ihn zeigt.
   (eigene Halde, zugesichert ist nur ≥ angefordert).
 - KEYBOARD: `VkKeyScan` mit der deutschen Belegung von KBDGR (Umschalt,
   AltGr = 6xxh, VK_OEM-Nummern, z. B. ä = DEh, @ = 651h).
+- `GetKeyNameText` in Großbuchstaben wie KBDGR („EINGABE“, „UMSCHALT“).
+
+Stand nach den Korrekturen (12.12.2026, main): R_KRNL 130 gleich,
+R_USER 194 gleich, 3 frei (Klassenatom, Codepage der Einrichtung,
+LocalSize), **0 ungeklärt**.
 
 ## Grenzen und Regeln
 

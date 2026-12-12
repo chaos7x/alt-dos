@@ -701,6 +701,7 @@ short API GetKeyNameText(DWORD lp, LPSTR buf, short n)
         return 0;
     }
     fstrncpy(buf, s, n);
+    AnsiUpper(buf);                             /* wie KBDGR: EINGABE ... */
     return fstrlen(buf);
 }
 
