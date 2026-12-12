@@ -722,6 +722,125 @@ out:
     return rc;
 }
 
+/* ---- Selbstladende Module (NE-Flag 0800h, 12.12.2026) ----
+   Wie Windows 3.1: der Lader liest nur Segment 1 (mit Relokationen), dort
+   steht der SELFLOADHEADER ("A0", BootApp @4, LoadAppSeg @8, MyAlloc @16,
+   EntryAddrProc @20, ExitProc @24, SetOwner @36). Die drei Dienste traegt
+   er ein, ruft BootApp(hModule, hFile) und fuer jedes weitere Segment
+   LoadAppSeg(hModule, hFile, Nummer) -> Selektor. Der Lader des Programms
+   liest die Segmenttabelle aus der Moduldatenbank (hModule): sie ist hier
+   eine Kopie der Kopftabellen aus der Datei (tsel), die Segmenttabelle mit
+   10-Byte-Eintraegen (Stelle, Laenge, Flags, Mindestgroesse, Handle)
+   dahinter, dazu OFSTRUCT mit dem Pfad. Vorlage: Wine NE_LoadAllSegments/
+   NE_LoadSegment (wine-20020228, X11-Lizenz). CorelDRAW 5, WS_FTP16
+   (Blinker). */
+DWORD API MyAlloc(WORD w, WORD sz, WORD el);
+WORD API GetModuleHandle(LPCSTR name);
+DWORD API EntryAddrProc(WORD hmod, WORD ord);
+void API FarSetOwner(WORD h, WORD owner);
+static int sl_boot(struct w16mod FAR *w, WORD sh)
+{
+    WORD tl = W(nh + 4) + W(nh + 6), st, of, n, i, ds, r;
+    static WORD sw[3];                  /* call16 nimmt DS (SS != DS) */
+    BYTE FAR *mb;
+    BYTE FAR *hd;
+    long x;
+    tl = (tl + 15) & ~15u;
+    st = tl;
+    of = st + w->nseg * 10;
+    n = of + 8 + 128;
+    if (!(w->mdb = seg_new(n)))
+        return 1;
+    mb = MKFP(w->mdb, 0);
+    fmemcpy(mb, MKFP(tsel, 0), tl);
+    *(WORD FAR *)(mb + 2) = 1;                  /* Benutzungszaehler     */
+    *(WORD FAR *)(mb + 0x0A) = of;              /* OFSTRUCT der Datei    */
+    *(WORD FAR *)(mb + 0x22) = st;              /* Segmenttabelle        */
+    if (w->autodata && w->autodata <= w->nseg)
+        *(WORD FAR *)(mb + 8) = st + (w->autodata - 1) * 10;
+    for (i = 0; i < w->nseg; i++) {
+        WORD FAR *e = (WORD FAR *)(mb + st + i * 10);
+        WORD fe = W(nh + 0x22) + i * 8;
+        e[0] = TW(fe); e[1] = TW(fe + 2); e[2] = TW(fe + 4); e[3] = TW(fe + 6);
+        e[4] = w->seg[i].sel;
+    }
+    for (i = 0; i < W(nh + 0x1E); i++) {        /* Modulverweise: wie    */
+        WORD FAR *mr = (WORD FAR *)(mb + W(nh + 0x28)) + i;   /* Windows */
+        WORD q = W(nh + 0x2A) + *mr, k;                       /* Handles */
+        static char mn[9];
+        for (k = 0; k < TB(q) && k < 8; k++)
+            mn[k] = TB(q + 1 + k);
+        mn[k] = 0;
+        *mr = GetModuleHandle((LPCSTR)mn);
+    }
+    mb[of] = 8 + (BYTE)fstrlen(w->path);         /* cBytes                */
+    fstrncpy((char FAR *)mb + of + 8, w->path, 128);
+    /* Segment 1 wie ueblich, dann die Dienste eintragen */
+    i = TW(W(nh + 0x22));
+    w->seg[0].fpos = 0;                         /* nie bei Bedarf laden  */
+    if (!i || seg_read(w, 0, i, TW(W(nh + 0x22) + 2), sh))
+        return 1;
+    hd = MKFP(w->seg[0].sel, 0);
+    if (hd[0] != 'A' || hd[1] != '0') {
+        glogs("selbstladend ohne A0-Kopf: ", w->path);
+        return 1;
+    }
+    *(DWORD FAR *)(hd + 16) = (DWORD)(void FAR *)MyAlloc;
+    *(DWORD FAR *)(hd + 20) = (DWORD)(void FAR *)EntryAddrProc;
+    *(DWORD FAR *)(hd + 36) = (DWORD)(void FAR *)FarSetOwner;
+    if (!(w->seg[0].flags & 1))
+        fapi_call(FAPI_SEGCTL, SEG_TOCODE, w->seg[0].sel, 0);
+    if (tr_sel) {                               /* Spur-Stummel der      */
+        fapi_call(FAPI_SEGCTL, SEG_TOCODE, tr_sel, 0);  /* Importe vor dem */
+        tr_sel = 0;                             /* ersten Aufruf zu Code */
+    }
+    ds = w->autodata ? w->seg[w->autodata - 1].sel : w->seg[0].sel;
+    lpos = 0xFFFFFFFFUL;
+    if (w16_trace) {
+        glogs("selbstladend: ", w->path);
+        glogn("  Moduldatenbank ", w->mdb);
+        for (i = 0; i < w->nseg; i++)
+            glogn("  Segment/Selektor ", ((WORD)(i + 1) << 12) | (w->seg[i].sel >> 3));
+    }
+    sw[0] = w->mdb; sw[1] = lh;
+    call16(*(void FAR * FAR *)(hd + 4), ds, 2, sw);
+    for (i = 1; i < w->nseg; i++) {
+        sw[0] = w->mdb; sw[1] = lh; sw[2] = i + 1;
+        x = call16(*(void FAR * FAR *)(hd + 8), ds, 3, sw);
+        r = LOWORD(x);
+        if (!r) {
+            glogn("LoadAppSeg gescheitert, Segment ", i + 1);
+            return 1;
+        }
+        if ((r | 7) != (w->seg[i].sel | 7)) {  /* eigener Block des Laders */
+            seg_del(w->seg[i].sel);
+            w->seg[i].sel = r | 7;
+            ((WORD FAR *)(mb + st + i * 10))[4] = r | 7;
+        }
+        w->seg[i].fpos = 0;
+        if (!(w->seg[i].flags & 1) && !(lar_p(r | 7) & 0x0800))
+            fapi_call(FAPI_SEGCTL, SEG_TOCODE, r | 7, 0);
+        if (w16_trace)
+            glogn("  LoadAppSeg -> ", r);
+    }
+    return 0;
+}
+
+/* PatchCodeHandle: Prologe im Codesegment sel setzen (fix_prologs) */
+void w16_patch(WORD sel)
+{
+    int m, s;
+    for (m = 0; m < NMOD; m++)
+        if (wm[m].used && wm[m].seg_sel)
+            for (s = 0; s < wm[m].nseg; s++)
+                if ((wm[m].seg[s].sel | 7) == (sel | 7) && !(wm[m].seg[s].flags & 1)) {
+                    fapi_call(FAPI_SEGCTL, SEG_TODATA, wm[m].seg[s].sel, 0);
+                    fix_prologs(&wm[m], s);
+                    fapi_call(FAPI_SEGCTL, SEG_TOCODE, wm[m].seg[s].sel, 0);
+                    return;
+                }
+}
+
 int w16_load(LPCSTR path0)
 {
     int m, s, rc = -1;
@@ -886,6 +1005,11 @@ int w16_load(LPCSTR path0)
         if (!w->seg[s].sel)
             goto out;
     }
+    if ((w->flags & 0x0800) && w->nseg) {      /* selbstladend          */
+        if (sl_boot(w, sh))
+            goto out;
+        goto loaded;
+    }
     /* Inhalt und Relokationen */
     for (s = 0; s < w->nseg; s++) {
         WORD e = W(nh + 0x22) + s * 8;
@@ -917,6 +1041,7 @@ int w16_load(LPCSTR path0)
                                                    daneben nicht mehr) */
                 seg_code(&w->seg[s]);
         }
+loaded:
     if (tr_sel) {                               /* Spur: Stummel zu Code */
         fapi_call(FAPI_SEGCTL, SEG_TOCODE, tr_sel, 0);
         tr_sel = 0;
@@ -977,6 +1102,7 @@ void w16_free(int m)
     seg_del(w->seg_sel);
     seg_del(w->ent_sel);
     seg_del(w->res_sel);
+    seg_del(w->mdb);
     w->used = 0;
     for (s = 0; s < w->ndep; s++)               /* DLLs des Moduls       */
         lib_release(w->dep[s]);

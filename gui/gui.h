@@ -206,6 +206,8 @@ struct w16mod {
     WORD  rsh;                  /* Ausrichtung der Ressourcen           */
     BYTE  ndep;                 /* beim Laden nachgeladene DLLs (Modul) */
     BYTE  dep[NDEP];
+    WORD  mdb;                  /* selbstladend: Moduldatenbank wie
+                                   Windows (NE-Kopf im Speicher), hModule */
 };
 extern struct w16mod FAR *wm;   /* NMOD Plaetze in eigenem Segment */
 int   w16_init(void);
@@ -225,6 +227,7 @@ void FAR *w16_entry(int m, WORD ord);
 WORD  w16_ord_byname(int m, LPCSTR name);
 extern BYTE w16_lazy;                            /* LOADONCALL an      */
 int   np_load(WORD sel);                         /* #NP (gcrt np_entry) */
+void  w16_patch(WORD sel);                       /* PatchCodeHandle      */
 WORD  w16_lib_load(LPCSTR name);                  /* LoadLibrary (krnl.c) */
 
 /* ---- Exporte (exports.c) ---- */

@@ -3648,6 +3648,32 @@ Geprüft: QEMU (486, 4 MB; Folie 1 pixelgleich mit vorher), 86Box `n386q`
 mit 4 MB (Tabelle oben), Win16-Testreihe (nach dem Zusammenführen mit 4ccc139) 217 gleich, 5 gewollt/frei,
 0 ungeklärt.
 
+## Selbstladende NE-Module (12.12.2026, 6.6, Grundlage)
+
+NE-Flag 0800h: das Modul lädt seine Segmente selbst (Blinker bei
+WS_FTP16, fast alle EXE/DLL von CorelDRAW 5). Wie Windows 3.1 (Vorlage
+Wine `NE_LoadAllSegments`, wine-20020228) liest der Lader nur Segment 1
+mit Relokationen; dort steht der SELFLOADHEADER („A0“, BootApp @4,
+LoadAppSeg @8, MyAlloc @16, EntryAddrProc @20, ExitProc @24, SetOwner
+@36). `sl_boot` in `gui/w16ldr.c` trägt MyAlloc (KERNEL.668),
+EntryAddrProc (KERNEL.667) und FarSetOwner ein, ruft
+`BootApp(hModule, hFile)` und für jedes weitere Segment
+`LoadAppSeg(hModule, hFile, Nummer)`; das Ergebnis ersetzt den Selektor
+des Segments, Codesegmente werden Code. `hModule` ist dabei wie unter
+Windows eine **Moduldatenbank**: Kopie der Kopftabellen aus der Datei,
+Segmenttabelle mit 10-Byte-Einträgen (Stelle, Länge, Flags,
+Mindestgröße, Handle) dahinter, Modulverweise als Modul-Handles,
+OFSTRUCT mit dem Pfad bei 0Ah (`wm[].mdb`, `mod_of_inst` kennt sie).
+`PatchCodeHandle` setzt jetzt die Prologe im Segment (`w16_patch`).
+Die Spur-Stummel (GUITRACE) werden vor BootApp zu Code.
+
+Stand (QEMU): der Blinker-Lader von WS_FTP16 läuft, liest DGROUP aus der
+Datei und meldet dann „BLINKER -- Error in loading module“; der Lader
+des CorelDRAW-5-Setups endet in BootApp mit einer Schutzverletzung
+(Fehlercode 0, keine Segmentgrenze – getestet mit 64-KB-Segment 1).
+Ursachen offen; fremde Lader werden nicht zerlegt. Testreihe 0
+ungeklärt.
+
 ## Verlauf aus CLAUDE.md
 
 Aus CLAUDE.md hierher verschoben (08.12.2026, Wunsch des Nutzers: CLAUDE.md

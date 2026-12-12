@@ -64,6 +64,9 @@ int mod_of_inst(WORD hinst)
     if (t >= 0)
         return wt[t].hmod - 1;
     for (m = 0; m < NMOD; m++)
+        if (wm[m].used && wm[m].mdb && (wm[m].mdb | 7) == (hinst | 7))
+            return m;                   /* selbstladend: Moduldatenbank  */
+    for (m = 0; m < NMOD; m++)
         if (wm[m].used && wm[m].seg_sel &&
             (wm[m].autodata ? wm[m].seg[wm[m].autodata - 1].sel == hinst
                             : (wm[m].seg_sel | 3) == (hinst | 3)))

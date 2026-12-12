@@ -319,7 +319,9 @@ DWORD API SetResourceHandler(WORD hinst, LPCSTR type, DWORD proc)
 DWORD API LimitEMSPages(DWORD n) { (void)n; return 0; }
 WORD API A20Proc(WORD on) { (void)on; return 0; }
 BOOL API DefineHandleTable(WORD off) { (void)off; return 1; }
-WORD API PatchCodeHandle(WORD h) { return h; }
+/* Prologe exportierter Funktionen im Codesegment h setzen (wie Windows;
+   selbstladende DLLs rufen es nach dem Laden ihrer Segmente) */
+WORD API PatchCodeHandle(WORD h) { w16_patch(h); return h; }
 WORD API GetAtomHandle(WORD a) { (void)a; return 0; }
 /* freie Bytes der lokalen Halde des Aufrufers */
 WORD API LocalCountFree(void)
@@ -919,3 +921,26 @@ WORD win_flags(void)
 }
 
 DWORD API GetWinFlags(void) { return win_flags(); }
+
+/* ---- Selbstladende Module (NE-Flag 0800h, 12.12.2026) ----
+   Der Lader des Programms ruft sie ueber den SELFLOADHEADER (w16ldr.c
+   sl_boot), Vorlage Wine MyAlloc16/EntryAddrProc16 (wine-20020228,
+   X11-Lizenz). MyAlloc: Segment mit NE-Flags w, Groesse sz << el;
+   Codesegmente werden gleich Code (der Lader schreibt ueber
+   AllocCStoDSAlias), -> AX = Handle, DX = Selektor */
+DWORD API MyAlloc(WORD w, WORD sz, WORD el)
+{
+    WORD API GlobalAlloc(WORD flags, DWORD size);
+    DWORD n = (DWORD)sz << el;
+    WORD h = 0;
+    if (sz || (w & 0x10))
+        h = GlobalAlloc(0x42, n);               /* GMEM_MOVEABLE|ZEROINIT */
+    if (h && (w & 7) != 1 && (w & 7) != 7)
+        fapi_call(FAPI_SEGCTL, SEG_TOCODE, h, 0);
+    return n ? MAKELONG(h, h) : MAKELONG(0, h);
+}
+DWORD API EntryAddrProc(WORD hmod, WORD ord)
+{
+    int m = mod_of_inst(hmod);
+    return m < 0 ? 0 : (DWORD)w16_entry(m, ord);
+}
