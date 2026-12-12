@@ -175,6 +175,22 @@ static int show_drop(struct cb *c, struct wnd FAR *w)
     return 1;
 }
 
+/* wie Windows 3.1 (R_MSG "ShowDropDown.0"): beim Zuklappen setzt das
+   Kombinationsfeld seine Lage neu (WM_WINDOWPOSCHANGING(36h),
+   WM_NCCALCSIZE, -CHANGED(1837h)) und liest das Feld (WM_GETTEXTLENGTH,
+   WM_GETTEXT), bevor es CBN_CLOSEUP meldet */
+static void close_pos(struct cb *c)
+{
+    static char t[2];
+    wpos_msg(c->h, 0x0046, 0x0036);
+    user_nccalc(c->h);
+    wpos_msg(c->h, 0x0047, 0x1837);
+    if (c->ed && wptr(c->ed)) {
+        send_msg(c->ed, 0x000E, 0, 0);
+        send_msg(c->ed, 0x000D, sizeof(t), (DWORD)(char FAR *)t);
+    }
+}
+
 /* Klappliste schliessen: offen ohne Verfolgung (CB_SHOWDROPDOWN) gleich,
    sonst endet die Schleife in drop() und meldet selbst */
 static void close_drop(struct cb *c, struct wnd FAR *w)
@@ -187,6 +203,7 @@ static void close_drop(struct cb *c, struct wnd FAR *w)
     if (wptr(c->lb))
         ShowWindow(c->lb, 0);
     InvalidateRect(c->h, 0, 0);
+    close_pos(c);
     notify(w, CBN_CLOSEUP);
 }
 
@@ -280,6 +297,7 @@ static void drop(struct cb *c, struct wnd FAR *w, int mouse)
         return;
     if (!ok)
         send_msg(c->lb, 0x0407, old, 0);
+    close_pos(c);
     notify(w, CBN_CLOSEUP);
     if (ok && cursel(c) != old) {
         sel_to_field(c, 1);

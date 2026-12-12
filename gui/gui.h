@@ -464,6 +464,8 @@ void user_task_end(int t);
 long send_msg(HWND h, WORD m, WORD wp, DWORD lp);
 int  gdi_paldev(void);                     /* Palettengeraet? (gdi.c) */
 void parent_notify(struct wnd FAR *w, WORD m);  /* WM_PARENTNOTIFY (user.c) */
+void wpos_msg(HWND h, WORD m, WORD f);          /* WM_WINDOWPOS* (user.c)  */
+void user_nccalc(HWND h);                       /* WM_NCCALCSIZE (user.c)  */
 void sb_show(HWND h, WORD bar, int on);          /* Bildlaufleiste ein/aus */
 BOOL post_msg(HWND h, WORD m, WORD wp, DWORD lp);
 extern HWND desktop;

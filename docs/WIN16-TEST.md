@@ -448,11 +448,25 @@ CB_SHOWDROPDOWN ab (unsere Klappliste lief als modale Schleife). Behoben
   „CreateWindow.EDIT.mehrzeilig“). ShowWindow schickt WM_SHOWWINDOW(1)
   vor dem Aktivieren. Danach 60 gleich, 9 abweichend.
 
-Noch offen (Fenstersystem in `gui/user.c`): WM_WINDOWPOSCHANGING/
--CHANGED (mit WM_NCCALCSIZE) beim Zeigen, Verstecken, Aktivieren (nach
-vorn) und beim Kombinationsfeld, WM_GETMINMAXINFO vor WM_NCCREATE,
-WM_GETTEXT beim Zeichnen der Titelleiste (DefWindowProc fragt den Titel
-unter Windows per Nachricht ab) und beim Schließen der Klappliste.
+- **Fensterlage** (`gui/user.c`, `gui/combo.c`, 12.12.2026, nach R_CTL
+  und R_DLG): WM_WINDOWPOSCHANGING/-CHANGED (`wpos_msg`, statische
+  WINDOWPOS-Struktur, nur synchron an Fenster des laufenden Tasks) beim
+  Zeigen (43h bzw. 57h für Kinder und ohne Aktivieren, CHANGED mit
+  1804h dazu, vor WM_SIZE/WM_MOVE), beim Verstecken (97h/1897h; im
+  DestroyWindow eines Hauptfensters ohne WM_SHOWWINDOW), beim Aktivieren
+  eines verdeckten Hauptfensters (3h/1803h nach dem Abmelden des alten,
+  nicht wenn es nur durch Verstecken des oberen nach vorn kommt) und
+  beim Zuklappen des Kombinationsfelds (36h, WM_NCCALCSIZE, 1837h, dann
+  liest es das Feld mit WM_GETTEXTLENGTH/WM_GETTEXT vor CBN_CLOSEUP).
+  WM_GETMINMAXINFO vor WM_NCCREATE bei Hauptfenstern (Popups nur mit
+  WS_THICKFRAME). SetFocus auf ein inaktives Hauptfenster setzt den
+  Fokus nach dem Aktivieren noch einmal (KILLFOCUS/SETFOCUS an sich
+  selbst), auf ein Kind nicht (R_DLG). Frei: WM_GETTEXT beim Zeichnen
+  der Titelleiste (hängt am Zeitpunkt des Neuzeichnens) und die interne
+  Nachricht 0009h. Danach R_MSG 63 gleich, 7 frei, 0 ungeklärt.
+  Noch nicht: SetWindowPos/MoveWindow schicken die beiden Nachrichten
+  nicht, und Änderungen des Programms an der Struktur wertet die GUI
+  nicht aus.
 
 ### Steuerelemente (R_CTL)
 

@@ -1046,6 +1046,34 @@ static void act_msg(HWND h, WORD m, WORD wp, DWORD lp)
         post_msg(h, m, wp, lp);
 }
 
+/* WM_WINDOWPOSCHANGING (m 46h) bzw. -CHANGED (47h) mit den Flags f, Lage
+   wie jetzt (Kinder relativ zum Elternteil); wie Windows 3.1 (R_MSG) nur
+   synchron an Fenster des laufenden Tasks - die Struktur ist statisch,
+   gepostet waere sie schon ueberschrieben. Was das Programm in der
+   Struktur aendert, wertet die GUI (noch) nicht aus */
+static WORD wpos[7];                    /* hwnd, after, x, y, cx, cy, flags */
+void wpos_msg(HWND h, WORD m, WORD f)
+{
+    struct wnd FAR *w = wptr(h), FAR *p;
+    if (!w || cur_task < 0 || (!w->internal && task_win(w) != cur_task))
+        return;
+    p = (w->style & WS_CHILD) ? wptr(w->parent) : 0;
+    wpos[0] = h; wpos[1] = 0;
+    wpos[2] = w->wr.left - (p ? p->cr.left : 0);
+    wpos[3] = w->wr.top - (p ? p->cr.top : 0);
+    wpos[4] = w->wr.right - w->wr.left;
+    wpos[5] = w->wr.bottom - w->wr.top;
+    wpos[6] = f;
+    send_msg(h, m, 0, (DWORD)(void FAR *)wpos);
+}
+/* WM_NCCALCSIZE neu (Kombinationsfeld beim Schliessen, combo.c) */
+void user_nccalc(HWND h)
+{
+    struct wnd FAR *w = wptr(h);
+    if (w)
+        calc_client(w);
+}
+
 /* Fokus wechseln: WM_KILLFOCUS an den alten, WM_SETFOCUS an den neuen
    (je mit dem anderen Fenster in wParam); synchron wie act_msg */
 static void focus_to(HWND h)
@@ -1065,6 +1093,8 @@ static void activate(HWND h)
     struct wnd FAR *w = wptr(h), FAR *o;
     HWND oh;
     int ot, nt;
+    BYTE up = 0;
+    short i;
     if (w)
         w = top_of(w);
     if (!w || no_act(w))
@@ -1074,6 +1104,14 @@ static void activate(HWND h)
         return;
     oh = active;
     o = wptr(oh);
+    /* liegt ein sichtbares Hauptfenster darueber, holt Windows 3.1 es mit
+       SetWindowPos nach vorn (R_MSG: WM_WINDOWPOSCHANGING(3) nach dem
+       Abmelden des alten Fensters); wird es nur durch Verstecken des
+       oberen aktiv, nicht */
+    for (i = 0; i < NWND; i++)
+        if (ww[i].used && ww[i].visible && !(ww[i].style & WS_CHILD) &&
+            &ww[i] != w && ww[i].z > w->z)
+            up = 1;
     active = h;
     if (o)                              /* Titel der Kinder (MDI): aktiv/  */
         nc_kids(o);                     /* inaktiv wechselt mit            */
@@ -1097,7 +1135,6 @@ static void activate(HWND h)
         act_msg(oh, WM_ACTIVATE, 0, MAKELONG(h, 0));
     }
     if (!o || ot != nt) {
-        short i;
         for (i = 0; i < NWND; i++) {
             struct wnd FAR *t = &ww[i];
             if (!t->used || (t->style & WS_CHILD))
@@ -1113,6 +1150,12 @@ static void activate(HWND h)
     }
     if (!wptr(h) || active != h)
         return;
+    if (up) {
+        wpos_msg(h, 0x0046, 0x0003);            /* SWP_NOSIZE|SWP_NOMOVE */
+        wpos_msg(h, 0x0047, 0x1803);
+        if (!wptr(h) || active != h)
+            return;
+    }
     act_msg(h, 0x0086, 1, 0);
     act_msg(h, WM_ACTIVATE, 1, MAKELONG(oh, 0));
     if (scr_palette())                  /* nur auf Palettengeraeten, wie */
@@ -2741,6 +2784,14 @@ HWND API CreateWindowEx(DWORD ex, LPCSTR cname, LPCSTR title, DWORD style,
     }
     if ((w = wptr(h)) == 0)
         return 0;
+    /* wie Windows 3.1 (R_MSG): Hauptfenster (nicht Popup ohne Rahmen
+       zum Ziehen) fragen zuerst WM_GETMINMAXINFO */
+    if (!(style & WS_CHILD) && (!(style & WS_POPUP) || (style & WS_THICKFRAME)) &&
+        !w->internal) {
+        minmax(w);
+        if ((w = wptr(h)) == 0)
+            return 0;
+    }
     if (!send_msg(h, WM_NCCREATE, 0, (DWORD)(void FAR *)&cs) && !w->internal) {
         /* DefWindowProc liefert 1 - 0 heisst abbrechen */
     }
@@ -2819,6 +2870,7 @@ BOOL API ShowWindow(HWND h, short cmd)
     if (cmd == 0) {                             /* SW_HIDE              */
         if (was) {                              /* wie Windows zuerst   */
             send_msg(h, WM_SHOWWINDOW, 0, 0);
+            wpos_msg(h, 0x0046, 0x0097);        /* HIDE|NOACTIVATE|NOZ.. */
             if ((w = wptr(h)) == 0)
                 return was;
         }
@@ -2826,6 +2878,9 @@ BOOL API ShowWindow(HWND h, short cmd)
         if (was) {
             w->visible = 0; win_gen++;
             expose(&w->wr);
+            wpos_msg(h, 0x0047, 0x1897);
+            if ((w = wptr(h)) == 0)
+                return was;
             if (focus && wptr(focus) && top_of(wptr(focus)) == w)
                 focus = 0;
             if (active == h)            /* wie Windows: das naechste      */
@@ -2834,7 +2889,12 @@ BOOL API ShowWindow(HWND h, short cmd)
         return was;
     }
     if (!was) {
+        /* wie Windows 3.1 (R_MSG): WM_SHOWWINDOW, WM_WINDOWPOSCHANGING,
+           Aktivieren, WM_WINDOWPOSCHANGED, beim ersten Mal WM_SIZE/MOVE */
+        WORD sf = (w->style & WS_CHILD) || cmd == 4 || cmd == 7 || cmd == 8
+                  ? 0x0057 : 0x0043;            /* SHOWWINDOW|NOSIZE|NOMOVE */
         send_msg(h, WM_SHOWWINDOW, 1, 0);       /* wie Windows zuerst   */
+        wpos_msg(h, 0x0046, sf);
         if ((w = wptr(h)) == 0)
             return 0;
         w->visible = 1; win_gen++;
@@ -2843,6 +2903,7 @@ BOOL API ShowWindow(HWND h, short cmd)
         invalidate(w, 0, 1);
         if (!(w->style & WS_CHILD) && cmd != 4 && cmd != 7 && cmd != 8)
             activate(h);
+        wpos_msg(h, 0x0047, sf | 0x1804);
         if (!(w = wptr(h)))
             return 0;
         if (!(w->sized & 1)) {
@@ -2954,11 +3015,17 @@ BOOL API DestroyWindow(HWND h)
     if (w->visible) {
         if (p)
             ShowWindow(h, 0);
-        else {
+        else {                                  /* Windows 3.1: SetWindowPos */
+            wpos_msg(h, 0x0046, 0x0097);        /* ohne WM_SHOWWINDOW       */
+            if ((w = wptr(h)) == 0)
+                return 1;
             w->style &= ~WS_VISIBLE;
             w->visible = 0;
             expose(&w->wr);
+            wpos_msg(h, 0x0047, 0x1897);
         }
+        if ((w = wptr(h)) == 0)
+            return 1;
     }
     if (focus && (focus == h || IsChild(h, focus))) {
         if (p && wptr(p))
@@ -3989,7 +4056,10 @@ HWND API SetFocus(HWND h)
     if (w && (t = top_of(w)) != 0 && HW(t - ww) != active && !no_act(t) &&
         !(t->style & WS_CHILD) && t->visible) {     /* unsichtbar: nicht (R_DLG) */
         activate(HW(t - ww));
-        if (!wptr(h) || focus == h)             /* Aktivieren gab ihn schon */
+        /* gab das Aktivieren einem Kind den Fokus schon, bleibt es dabei
+           (R_DLG); beim Hauptfenster selbst setzt Windows 3.1 ihn noch
+           einmal (R_MSG: KILLFOCUS(Q) SETFOCUS(Q)) */
+        if (!wptr(h) || (focus == h && t != w))
             return o;
     }
     {
