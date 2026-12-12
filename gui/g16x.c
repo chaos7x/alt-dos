@@ -1161,6 +1161,7 @@ BOOL API OffsetWindowOrgEx(HDC h, short x, short y, POINT FAR *p)
     if (p) { p->x = LOWORD(e); p->y = HIWORD(e); }
     return 1;
 }
+DWORD API GetAspectRatioFilter(HDC h) { (void)h; return 0; }   /* GDI.353: kein Filter (MS-Setup MSDETSTF) */
 BOOL API GetAspectRatioFilterEx(HDC h, SIZE FAR *s) { (void)h; s->cx = s->cy = 0; return 1; }
 DWORD API GetBrushOrg(HDC h)
 {

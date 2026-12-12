@@ -267,8 +267,24 @@ static void patch_chain(WORD sel, WORD cur, BYTE src, BYTE fl, WORD tsg, WORD to
         cur = nxt;
     }
 }
-static void pend_add(WORD sel, WORD cur, BYTE src, BYTE fl, WORD ord, BYTE code);
-static char pend_name[9];
+static void pend_add(WORD sel, WORD cur, BYTE src, BYTE fl, WORD ord, BYTE code, BYTE who);
+static char __far *pend_nm;                     /* Import ueber Namen    */
+/* Module, die gerade laden (aeusserstes zuerst): Importe aus ihnen
+   werden gemerkt und nach ihrem Laden eingetragen (pend_apply) */
+#define NLDS 8
+static char __far ld_name[NLDS][9];
+static BYTE __far ld_ref[NLDS];         /* Verweise aus Kreisen (wie Windows:
+                                           MSCUISTF haelt lcomstf, das das
+                                           Programm wieder freigibt)      */
+static BYTE ld_sp;
+static int ld_find(LPCSTR mn)
+{
+    int i;
+    for (i = 0; i < ld_sp; i++)
+        if (!fstricmp(mn, ld_name[i]))
+            return i;
+    return -1;
+}
 static int reloc_seg(struct w16mod FAR *w, int s)
 {
     static WORD cnt;
@@ -308,8 +324,8 @@ static int reloc_seg(struct w16mod FAR *w, int s)
                 fp = exp_find(mn, b, &isc);
                 if (!fp && !isc)
                     fp = w16_entry(w16_byname(mn), b);
-                if (!fp && !isc && pend_name[0] && !fstricmp(mn, pend_name)) {
-                    pend_add(sel, cur, (BYTE)src, (BYTE)fl, b, !(w->seg[s].flags & 1));
+                if (!fp && !isc && (tsg = ld_find(mn)) != (WORD)-1) {
+                    pend_add(sel, cur, (BYTE)src, (BYTE)fl, b, !(w->seg[s].flags & 1), (BYTE)tsg);
                     continue;
                 }
                 /* Spur nur fuer eingebaute Module: echte DLLs exportieren
@@ -350,6 +366,12 @@ static int reloc_seg(struct w16mod FAR *w, int s)
                     } else if ((mm = w16_byname(mn)) >= 0 &&
                                (od = w16_ord_byname(mm, nm)) != 0)
                         fp = w16_entry(mm, od);
+                    else if (mm < 0 && (tsg = ld_find(mn)) != (WORD)-1) {
+                        pend_nm = nm;           /* laedt gerade (Kreis)  */
+                        pend_add(sel, cur, (BYTE)src, (BYTE)fl, 0, !(w->seg[s].flags & 1), (BYTE)tsg);
+                        pend_nm = 0;
+                        continue;
+                    }
                 }
                 if (!fp) {
                     glogs("Import ueber Namen fehlt: ", nm);
@@ -375,10 +397,10 @@ static int reloc_seg(struct w16mod FAR *w, int s)
    WWINTL.DLL ruft 54 Funktionen von WINWORD.EXE). Windows legt das Modul
    des Programms vor seinen DLLs an; hier laden die DLLs zuerst, also
    merken und nach dem Laden des Programms eintragen (pend_apply) */
-struct pend { WORD sel, cur, ord; BYTE src, fl, code; };
+struct pend { WORD sel, cur, ord; BYTE src, fl, code, who; char nm[32]; };
 #define NPEND 256
 static WORD pend_sel, pend_n;
-static void pend_add(WORD sel, WORD cur, BYTE src, BYTE fl, WORD ord, BYTE code)
+static void pend_add(WORD sel, WORD cur, BYTE src, BYTE fl, WORD ord, BYTE code, BYTE who)
 {
     struct pend FAR *p;
     if (!pend_sel && !(pend_sel = seg_new(NPEND * sizeof(struct pend))))
@@ -387,17 +409,30 @@ static void pend_add(WORD sel, WORD cur, BYTE src, BYTE fl, WORD ord, BYTE code)
         return;
     p = (struct pend FAR *)MKFP(pend_sel, pend_n * sizeof(struct pend));
     p->sel = sel; p->cur = cur; p->ord = ord;
-    p->src = src; p->fl = fl; p->code = code;
+    p->src = src; p->fl = fl; p->code = code; p->who = who;
+    p->nm[0] = 0;
+    if (pend_nm)
+        fstrncpy(p->nm, pend_nm, sizeof(p->nm));
     pend_n++;
 }
 #pragma aux lar_p = 0x0F 0x02 0xC3 0x74 0x02 0x31 0xC0 __parm [__bx] __value [__ax];
 unsigned lar_p(unsigned sel);           /* LAR ax,bx; Fehler 0           */
-static void pend_apply(int m)
+static void pend_apply(int m, BYTE who)
 {
-    WORD i;
+    WORD i, k = 0;
     for (i = 0; i < pend_n; i++) {
         struct pend FAR *p = (struct pend FAR *)MKFP(pend_sel, i * sizeof(struct pend));
-        void FAR *fp = w16_entry(m, p->ord);
+        void FAR *fp;
+        if (p->who != who) {                    /* anderes Modul: bleibt */
+            if (k != i)
+                fmemcpy(MKFP(pend_sel, k * sizeof(struct pend)), (void FAR *)p,
+                        sizeof(struct pend));
+            k++;
+            continue;
+        }
+        if (m < 0)                              /* Laden gescheitert     */
+            continue;
+        fp = w16_entry(m, p->nm[0] ? w16_ord_byname(m, p->nm) : p->ord);
         if (!fp) {
             glogn("Import aus dem Programm fehlt: ", p->ord);
             fp = (void FAR *)w16_stub;
@@ -411,7 +446,7 @@ static void pend_apply(int m)
         if (p->code)
             fapi_call(FAPI_SEGCTL, SEG_TOCODE, p->sel, 0);
     }
-    pend_n = 0;
+    pend_n = k;
 }
 
 /* Prologe exportierter Funktionen einer DLL wie der Lader von Windows:
@@ -696,17 +731,19 @@ int w16_load(LPCSTR path0)
     BYTE dl[NDEP];
     int nd = 0;
     LPCSTR path = dsel ? (LPCSTR)MKFP(dsel, 0) : path0;
-    BYTE top = 0;                       /* aeusserster Aufruf: Name des   */
+    BYTE top = 0;                       /* eigener Platz in ld_name       */
     ds_cache_clear();                   /* neue Codesegmente (call16)     */
-    if (!pend_name[0]) {                /* Programms fuer pend_add merken */
-        WORD j, k = 0, e;
-        for (j = 0; path0[j]; j++)
-            if (path0[j] == '\\' || path0[j] == ':')
+    if (ld_sp < NLDS) {                 /* Namen fuer Importe aus dem     */
+        WORD j, k = 0, e;               /* ladenden Modul merken: Programm */
+        char __far *pn = ld_name[ld_sp]; /* (DLL importiert vom EXE) und  */
+        for (j = 0; path0[j]; j++)      /* Kreise zwischen DLLs (MS Setup: */
+            if (path0[j] == '\\' || path0[j] == ':')  /* MSCOMSTF <-> MSSHLSTF) */
                 k = j + 1;
         for (e = 0; e < 8 && path0[k + e] && path0[k + e] != '.'; e++)
-            pend_name[e] = path0[k + e];
-        pend_name[e] = 0;
-        top = 1;
+            pn[e] = path0[k + e];
+        pn[e] = 0;
+        ld_ref[ld_sp] = 0;
+        top = ++ld_sp;
     }
     if (dsel) {                                 /* DLLs zuerst          */
         BYTE FAR *d = MKFP(dsel, 0);
@@ -723,7 +760,12 @@ int w16_load(LPCSTR path0)
                 ;
             q[e] = 0;
             mm = w16_byname(q);
+            h = ld_find(q);
             q[e] = '.';
+            if (mm < 0 && h != (WORD)-1) {      /* laedt gerade (Kreis)  */
+                ld_ref[h]++;
+                continue;
+            }
             if (mm >= 0) {
                 wm[mm].refs++;
             } else {
@@ -903,10 +945,11 @@ deps:
     if (dsel)
         seg_del(dsel);
     if (top) {
-        if (rc >= 0 && pend_n)
-            pend_apply(rc);
-        pend_n = 0;
-        pend_name[0] = 0;
+        if (pend_n)
+            pend_apply(rc, (BYTE)(top - 1));
+        if (rc >= 0)
+            wm[rc].refs += ld_ref[top - 1];
+        ld_sp = top - 1;
     }
     return rc;
 }

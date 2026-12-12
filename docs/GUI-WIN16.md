@@ -3519,6 +3519,23 @@ in `gui/w16ldr.c`) und dann nach der Zahl. In QEMU geprüft: Setup
 installiert nach `C:\mIRC`, mIRC startet mit Über-Dialog und
 Einstellungen (Baum der Kategorien).
 
+## Lotus 1-2-3 5.0: DLL-Kreise und Geräteparameter (12.12.2026, 6.6)
+
+Kommerzieller Prüfstein aus dem Bestand des Nutzers (CD, nicht im
+Repository). Das Setup kopiert sich nach `C:\LOTUSTMP.000` und lädt dort
+die DLLs des Microsoft Setup Toolkit, die sich **gegenseitig importieren**
+(MSCOMSTF ↔ MSSHLSTF, LCOMSTF ↔ MSCUISTF usw.). Der Lader lädt die DLLs
+eines Moduls vor dem Modul selbst; ein Kreis endete im Abbruch. Jetzt
+merkt er sich die gerade ladenden Module (`ld_name`, bis 8 tief): eine
+DLL, die dort steht, wird nicht noch einmal geladen, Importe aus ihr
+(nach Nummer und Namen) trägt `pend_apply` nach, sobald sie fertig ist
+– derselbe Weg, den vorher nur Importe einer DLL aus dem Programm
+nahmen. Verweise aus einem Kreis zählen wie unter Windows mit
+(`ld_ref`): das Setup gibt LCOMSTF wieder frei und holt danach MSCUISTF
+über `GetModuleHandle`. Dazu `GetAspectRatioFilter` (GDI.353, 0 = kein
+Filter) für MSDETSTF. In QEMU geprüft: Willkommensdialog bis „Begin
+Copying Files“, Testreihe unverändert (0 ungeklärt).
+
 ## Verlauf aus CLAUDE.md
 
 Aus CLAUDE.md hierher verschoben (08.12.2026, Wunsch des Nutzers: CLAUDE.md
