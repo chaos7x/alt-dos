@@ -23,6 +23,7 @@
 #define WM_ENABLE       0x000A
 #define WM_GETDLGCODE   0x0087
 #define WM_KEYDOWN      0x0100
+#define WM_KEYUP        0x0101
 #define WM_CHAR         0x0102
 #define WM_SYSCHAR      0x0106
 #define WM_LBUTTONDOWN  0x0201
@@ -177,6 +178,12 @@ HWND API GetNextDlgTabItem(HWND d, HWND c, BOOL prev)
     return c;
 }
 
+static void btn_space(HWND c)                   /* Knopf wie per Leertaste */
+{                                               /* (Druecken + Loslassen)  */
+    send_msg(c, WM_KEYDOWN, 0x20, 0);
+    send_msg(c, WM_KEYUP, 0x20, 0xC0000001UL);
+}
+
 static HWND def_button(HWND d)
 {
     short i;
@@ -286,7 +293,7 @@ BOOL API IsDialogMessage(HWND d, MSG FAR *m)
             if (n && n != fk) {
                 SetFocus(n);
                 if ((WORD)send_msg(n, WM_GETDLGCODE, 0, 0) & DLGC_RADIO)
-                    send_msg(n, WM_KEYDOWN, 0x20, 0);
+                    btn_space(n);
             }
             return 1;
         }
@@ -311,7 +318,7 @@ BOOL API IsDialogMessage(HWND d, MSG FAR *m)
                     }
                 } else if (cw->cls == 1 && (cw->style & 0x0F) != 7) {
                     SetFocus(c);
-                    send_msg(c, WM_KEYDOWN, 0x20, 0);
+                    btn_space(c);
                 } else
                     SetFocus(c);
                 return 1;
@@ -870,7 +877,7 @@ static void btn_click(HWND h, struct wnd FAR *w)
     case 9: w->extra[1] = 1; radio_group(h); break;         /* AUTORADIO    */
     }
     InvalidateRect(h, 0, 0);
-    post_msg(w->parent, WM_COMMAND, w->id, MAKELONG(h, 0));
+    send_msg(w->parent, WM_COMMAND, w->id, MAKELONG(h, 0));    /* wie 3.1: gesendet */
 }
 
 LONG FAR PASCAL button_proc(HWND h, WORD m, WORD wp, DWORD lp)
@@ -892,7 +899,7 @@ LONG FAR PASCAL button_proc(HWND h, WORD m, WORD wp, DWORD lp)
         short fh = gfx_fh(f), ty = (t + b - fh) / 2, tw = mwid(f, w_text(w));
         short ky = (t + b - 16) / 2;            /* Kaestchen/Kreis: 16 hoch */
         BYTE fg = w->enabled ? 0 : 8;
-        int foc = GetFocus() == h, dn = w->extra[0], ck = w->extra[1];
+        int foc = GetFocus() == h, dn = w->extra[0] & 1, ck = w->extra[1];
         switch (BS_TYPE(w)) {
         case 2: case 3: case 5: case 6:                     /* Kaestchen     */
             dc_rawfill(dc, l, t, r, b, 15);
@@ -963,10 +970,9 @@ LONG FAR PASCAL button_proc(HWND h, WORD m, WORD wp, DWORD lp)
         if (BS_TYPE(w) == 7) return DLGC_STATIC;
         if (BS_TYPE(w) == 4 || BS_TYPE(w) == 9) return DLGC_BUTTON | DLGC_RADIO;
         return DLGC_BUTTON | (BS_TYPE(w) == 1 ? DLGC_DEFPUSH : BS_TYPE(w) == 0 ? DLGC_UNDEFPUSH : 0);
-    case WM_LBUTTONDOWN:
-    case WM_LBUTTONDBLCLK:                      /* CS_DBLCLKS: wie Druecken */
-        if (BS_TYPE(w) == 7) return 0;
-        w->extra[0] = 1;
+    case WM_LBUTTONDOWN:                        /* extra[0]: Bit 0 gedrueckt, */
+    case WM_LBUTTONDBLCLK:                      /* Bit 1 Maus verfolgt (3.1: 60h) */
+        w->extra[0] = 3;                        /* auch der Gruppenrahmen (R_CTL) */
         SetCapture(h);
         if (GetFocus() != h) SetFocus(h);
         InvalidateRect(h, 0, 0);
@@ -983,20 +989,36 @@ LONG FAR PASCAL button_proc(HWND h, WORD m, WORD wp, DWORD lp)
         }
         return 0;
     }
-    case WM_KEYDOWN:
-        if (wp == 0x20 && BS_TYPE(w) != 7)
-            btn_click(h, w);
-        return 0;
-    case 0x0400: return w->extra[1];                        /* BM_GETCHECK   */
-    case 0x0401:                                            /* BM_SETCHECK   */
-        if (w->extra[1] != (BYTE)wp) {
-            w->extra[1] = (BYTE)wp;
+    case WM_KEYDOWN:                            /* Leertaste: druecken ... */
+        if (wp == 0x20 && BS_TYPE(w) != 7 && !(w->extra[0] & 1)) {
+            w->extra[0] |= 1;
             InvalidateRect(h, 0, 0);
         }
         return 0;
-    case 0x0402: return w->extra[1] | (w->extra[0] ? 4 : 0) | (GetFocus() == h ? 8 : 0);
+    case WM_KEYUP:                              /* ... und beim Loslassen klicken */
+        if (wp == 0x20 && (w->extra[0] & 1)) {
+            w->extra[0] = 0;
+            InvalidateRect(h, 0, 0);
+            btn_click(h, w);
+        }
+        return 0;
+    case 0x0400: return w->extra[1];                        /* BM_GETCHECK   */
+    case 0x0401: {                                          /* BM_SETCHECK   */
+        BYTE t = BS_TYPE(w), v;                 /* 3.1: Knopf, Rahmen, Eigen- */
+        if (t == 0 || t == 1 || t == 7 || t == 8 || t == 0x0B)  /* zeichner: nichts */
+            return 0;
+        v = (t == 5 || t == 6) ? (BYTE)wp : (wp ? 1 : 0);  /* nur 3STATE kennt 2 */
+        if (w->extra[1] != v) {
+            w->extra[1] = v;
+            InvalidateRect(h, 0, 0);
+        }
+        return 0;
+    }
+    case 0x0402:                                            /* BM_GETSTATE   */
+        return w->extra[1] | (w->extra[0] & 1 ? 4 : 0) | (GetFocus() == h ? 8 : 0)
+               | (w->extra[0] & 2 ? 0x60 : 0);
     case 0x0403:                                            /* BM_SETSTATE   */
-        w->extra[0] = wp ? 1 : 0;
+        w->extra[0] = (w->extra[0] & 2) | (wp ? 1 : 0);
         InvalidateRect(h, 0, 0);
         return 0;
     case 0x0404:                                            /* BM_SETSTYLE   */

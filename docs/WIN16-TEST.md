@@ -454,6 +454,36 @@ vorn) und beim Kombinationsfeld, WM_GETMINMAXINFO vor WM_NCCREATE,
 WM_GETTEXT beim Zeichnen der Titelleiste (DefWindowProc fragt den Titel
 unter Windows per Nachricht ab) und beim Schließen der Klappliste.
 
+### Steuerelemente (R_CTL)
+
+Auf Wunsch des Nutzers (12.12.2026: „Erst R_CTL/R_DLG“) vor dem
+Fenstersystem: `gui/demo/r_ctl.c` -> `R_CTL.EXE` prüft die
+Standardsteuerelemente über ihre Nachrichten, Rückgabewerte und
+WM_COMMAND-Meldungen an ein Elternfenster (`id/Code`): EDIT (EM_SETSEL
+mit Sonderwerten, EM_REPLACESEL, Undo, EM_LIMITTEXT, Ausschneiden/
+Kopieren/Einfügen, Zeilenfunktionen mehrzeilig, ES_UPPERCASE/
+ES_LOWERCASE/ES_PASSWORD/ES_READONLY), LISTBOX (Einfügen, Suchen,
+Auswahl, Item-Daten, Klick und Tasten, sortiert, Mehrfachauswahl),
+COMBOBOX (Klappliste und Feld), BUTTON (alle zehn Stile:
+WM_GETDLGCODE, BM_SETCHECK, BM_GETSTATE, Klick, Leertaste,
+Optionsgruppen), SCROLLBAR (Steuerelement und Fensterleisten), STATIC,
+dazu GetDlgItemInt/SetDlgItemText/SendDlgItemMessage. Sollwerte
+`tests/win16/soll/R_CTL.LOG` (WfW 3.11, 357 Fälle).
+
+Erster Vergleich: 261 gleich, 94 abweichend. Behoben (je Fund ein
+Commit):
+
+- **Knöpfe** (`gui/dlg.c`): BN_CLICKED wird gesendet statt gepostet
+  (das Elternfenster hat die Meldung, wenn WM_LBUTTONUP zurückkehrt);
+  auch der Gruppenrahmen reagiert auf geschickte Mausnachrichten wie
+  unter Windows. BM_SETCHECK wirkt nicht bei Druckknöpfen,
+  Gruppenrahmen, BS_USERBUTTON und Eigenzeichnern, nur 3STATE kennt 2
+  (sonst wird jeder Wert ungleich 0 zu 1). BM_GETSTATE meldet zusätzlich
+  60h, solange die Maus den Knopf verfolgt (Windows: 6Ch nach
+  WM_LBUTTONDOWN). Leertaste drückt bei WM_KEYDOWN und klickt bei
+  WM_KEYUP; der Dialog-Manager schickt für Pfeile in Optionsgruppen und
+  Kürzel beides. Danach 303 gleich, 52 abweichend.
+
 ## Grenzen und Regeln
 
 - Prüfstufen: die Tests sind Programmlogik, QEMU genügt für AT-DOS;

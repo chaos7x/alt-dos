@@ -653,7 +653,8 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
 - Win16-Testreihe (`docs/WIN16-TEST.md`): `tools/w16cov.py` misst die
   Abdeckung gegen das Windows-3.1-SDK (1.241 von 1.375 Exporten) und
   prüft Importe echter Programme; die Vergleichstests R_KRNL/R_USER
-  und R_MSG (Nachrichtenfolgen um Fokus, Capture, Kombinationsfeld)
+  sowie R_MSG (Nachrichtenfolgen um Fokus, Capture, Kombinationsfeld)
+  und R_CTL (Standardsteuerelemente)
   (`build/w16ref.img`, `RUNALL /X`) laufen unter Windows 3.1 und AT-DOS,
   `tools/w16cmp.py` vergleicht mit den Sollwerten in `tests/win16/soll/`
 - Win16-Module nach Wine: WINSOCK (Windows Sockets 1.1 über die Sockets
