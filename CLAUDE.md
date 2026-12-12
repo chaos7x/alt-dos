@@ -356,6 +356,15 @@ Cache, `fat_read` liest über aufeinanderfolgende Cluster voraus. Auf
 5.x die Segment-Auslagerung (`docs/SWAP-5X.md`) auf Mehrsektor-
 Schreiben prüfen; C-Code 286-tauglich, erstes Codesegment knapp.
 
+(65) Stichproben und Rechenzeit (main 0ec1d61, 275583f): `SET
+PROFILE=ON` (irq0 -> `prof_tick` fern, Ring in procfs.c, Datei
+`PROFILE`, `tools/profsym.py`) – 286-tauglich, auf 5.x liegt CS:IP im
+Interruptrahmen ohne die 32-Bit-Teile (Offsets anpassen); `lock_waiter`
+ohne `% NTASK`. GUI: gcrt.asm/ttint.c-Weichen stehen unter `CPU386` –
+5.x baut ohne und behält die 286-Fassung; mitnehmen `fast_row`-
+Mittelbytes, `bm_setbits` 8 Punkte je Byte, `rgb2c` mit 256 fernen
+Plätzen (spart DGROUP).
+
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
 dorthin baut per CI das Release `vX.Y` mit `--latest=false` („neueste“
