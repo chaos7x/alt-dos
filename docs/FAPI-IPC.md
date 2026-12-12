@@ -45,7 +45,7 @@ bisher), der Kernel 16 Bit.
 
 Namen wie OS/2: `\SEM\…`, `\SHAREMEM\…`, `\PIPE\…`, `\QUEUES\…` – bis
 260 Zeichen wie alle FAPI-Pfade, im Kernel ohne Groß/klein verglichen.
-Neue Nummern in `include/fapi_abi.h` und im README eintragen, Stub
+Neue Nummern in `include/fapi_abi.h` und in `docs/FUNKTIONEN.md` eintragen, Stub
 (stub/fapidos.c) liefert unter MS-DOS „nicht unterstützt“, außer wo es
 sinnvoll nachzubilden ist (DosLoadModule nein, RAM-Semaphoren ja).
 

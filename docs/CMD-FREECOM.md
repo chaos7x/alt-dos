@@ -77,7 +77,7 @@ geholt (wie die DOSKEY-Makros).
 4. FOR /F.
 5. BEEP und TITLE (brauchen Kernelteile), DESCRIPT.ION nach Absprache.
 
-Jede Stufe: README („Was läuft“) und `HELP`-Texte (`/?`) im selben
+Jede Stufe: `docs/FUNKTIONEN.md` („Was läuft“) und `HELP`-Texte (`/?`) im selben
 Commit nachtragen; Diskette 1 auf Platz prüfen (CMD.EXE liegt dort).
 
 ## Stand (25.11.2026)

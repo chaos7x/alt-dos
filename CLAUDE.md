@@ -69,9 +69,13 @@ nicht; Proxmox/KVM für VMs. Commit und Doku nennen die Stufe – nicht
 RTL8139), `run86.sh`, `typ.py`; Einzelheiten `docs/TESTMASCHINEN.md`.
 Der SCAT (286) läuft nicht mit `main` – nur mit `5.x`.
 
-README aktuell halten (Wunsch des Nutzers): jede Neuerung gleich im
-README („Was läuft“, FAPI-Tabelle, Meilenstein in der Überschrift)
-nachtragen, im selben Commit.
+README aktuell halten (Wunsch des Nutzers): jede Neuerung gleich in
+`docs/FUNKTIONEN.md` („Was läuft“, FAPI-Tabelle) nachtragen, im selben
+Commit. Das README selbst ist seit 12.12.2026 für Laien geschrieben
+(Wunsch des Nutzers: Idee, was es kann, Ausprobieren in QEMU/86Box,
+Stand, 5.x für den 286 und warum) – dort nur Größeres in einfachen
+Worten nachziehen (Abschnitt „Was AT-DOS kann“, Tabelle „Wo das
+Projekt steht“, aktuelle Version oben), keine Fachliste.
 
 Testmaschinen 6.0 (Entscheidung des Nutzers, ab Phase 3 – „Hauptsache
 stabil und ressourcenschonend“): **Hauptmaschine die 486 in 86Box mit
@@ -446,7 +450,7 @@ Wiederaufnahme“ (`docs/TREIBER.md` „APM-Schlaf“).
   32-Bit-Division/-Multiplikation (würde `__U4D` etc. ziehen), keine
   Struct-Zuweisungen.
 - FAPI-Aufruf: `call far 0023:0000`, AX = Funktion, BX/CX = Argumente.
-  Neue FAPI-Funktionen immer in `include/fapi_abi.h` und im README eintragen.
+  Neue FAPI-Funktionen immer in `include/fapi_abi.h` und in `docs/FUNKTIONEN.md` eintragen.
 - FAPI-Schnittstellen für Dateien müssen lange Namen und Pfade annehmen
   können (bis 260 Zeichen, wie bei OS/2), auch wenn FAT nur 8.3 kennt – der
   IFS-Treiber lehnt ab, was er nicht kann. So laufen Programme später unter
@@ -775,6 +779,7 @@ Was zu einer späteren Version gehört, nicht vorziehen, sondern nachfragen.
 
 | Dokument | Inhalt |
 |---|---|
+| `docs/FUNKTIONEN.md` | Technische Gesamtliste (früher im README): Was läuft, Programmformat, FAPI-Tabelle, Treiber, Bauen, Start von Platte |
 | `docs/VERSIONEN.md` | Freigaben 5.x–6.5, Meilensteine, Plan 6.0, Setup-Disketten |
 | `docs/KERNEL.md` | Codesegmente, Zeitscheibe/präemptiv, Panik/PROCFS, RUN=, F8, 287, Programme als 386-Code |
 | `docs/SPEICHER.md` | Paging, Speicher bis 4 GB, Auslagerung, Programmbereich, 2-MB-Sparen |

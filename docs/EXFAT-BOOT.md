@@ -210,7 +210,7 @@ das direkt per INT 13h auf die Partition geht, kann exFAT nicht lesen
   Gericht hat 2013 ein Microsoft-FAT-Patent für nichtig erklärt.
   Folge: Bauschalter `EXFAT_RW` (oben). Das Lesen (US 9,639,554 berührt
   laut Anspruch 1 auch das Einhängen) bleibt in den Abbildern; der
-  Nutzer hat das so hingenommen. README vermerkt, dass die
+  Nutzer hat das so hingenommen. `docs/FUNKTIONEN.md` vermerkt, dass die
   exFAT-Unterstützung nach der offenen Spezifikation entstand.
 - **Vorlagen**: Linux `fs/exfat` (Samsung/Namjae Jeon, GPL-2.0-or-later
   laut SPDX – vor einer Übernahme prüfen) und exfatprogs (GPL-2.0) nur
