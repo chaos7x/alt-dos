@@ -6133,11 +6133,15 @@ void API LineDDA(short x1, short y1, short x2, short y2, void FAR *f, DWORD data
 short API MulDiv(short a, short b, short c)
 {
     long p;
-    if (!c)
-        return -32768;
+    /* wie Windows 3.1 (Win16-Vergleichstest R_KRNL): Ueberlauf und
+       Division durch 0 saettigen nach dem Vorzeichen auf 32767/-32768 */
     p = (long)a * b;
+    if (!c)
+        return p >= 0 ? 32767 : -32768;
     p = p >= 0 ? (p + (c > 0 ? c : -c) / 2) / c : (p - (c > 0 ? c : -c) / 2) / c;
-    if (p > 32767 || p < -32767)
+    if (p > 32767)
+        return 32767;
+    if (p < -32768)
         return -32768;
     return (short)p;
 }

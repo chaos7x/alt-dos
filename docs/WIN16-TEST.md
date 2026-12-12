@@ -346,6 +346,8 @@ getrennt, je Fund ein Commit mit dem Testfall, der ihn zeigt.
   `GetClipboardOwner`/`GetOpenClipboardWindow`), Text als CF_TEXT und
   CF_OEMTEXT gezählt und aufgezählt.
 - `GetMenuState`: Trenner melden wie unter Windows MF_DISABLED mit.
+- `MulDiv`: Überlauf und Division durch 0 sättigen nach dem Vorzeichen
+  auf 32767/−32768 (vorher immer −32768).
 
 ## Grenzen und Regeln
 
