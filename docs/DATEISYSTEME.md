@@ -294,6 +294,14 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   valid/dirty/ref-Bits, Hash-Kette, 1024 Hash-Köpfe) in einem
   Kernelsegment. Verdrängen nach dem Uhr-Verfahren, Vorausgelesenes
   („Strom“, `blk_read_n` bis 4 Sektoren) ohne ref-Bit -> geht zuerst.
+  Seit 12.12.2026 (6.6) bis 16 Sektoren: mehr als 4 (DMABUF) liest
+  `hd_ra` (cdra.c, KTEXT4) in einen eigenen 8-KB-Puffer unter 16 MB und
+  legt alle in den Cache (`kf_bc_fill`); `fat_read` liest dafür über
+  folgende Cluster hinweg voraus, solange sie in der FAT aufeinander
+  folgen und die Anforderung sie braucht. Anlass: PowerPoint 4 lädt mit
+  4 MB verworfene Codesegmente aus POWERPNT.DLL nach, bei 1-KB-Clustern
+  bisher ein Befehl je Cluster (QEMU, neue Folie: 2986 Plattenbefehle
+  mit Schreiben, jetzt 1447; MD5 von POWERPNT.DLL/EXE und ATSERIF.TTF gleich, fsck sauber).
   Verzögertes Schreiben für Festplatten (s Sekunden, Vorgabe 5, 0 =
   sofort): `blk_write` legt nur in den Cache; geschrieben wird beim
   Verdrängen, nach Ablauf der Frist (`bc_due`: am Ende jedes FAPI-Aufrufs

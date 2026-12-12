@@ -162,7 +162,17 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   IDE.SYS schreibt aber nur einen; von jeder ausgelagerten Seite kam nur der
   erste Sektor an (Prüfsummen über Port E9h: Zurücklesen direkt nach dem
   Schreiben lieferte die alten Daten). Schreiben jetzt je Sektor wie
-  blk_write. (2) seg_out setzt den Eintrag vor dem Schreiben auf „nicht
+  blk_write – seit 12.12.2026 (6.6) nur noch bei Treibern ohne
+  `DRV_CNT_WMULTI`: IDE.SYS (PIO je Sektor auf DRQ, DMA ohnehin am
+  Stück) und AHA154X.SYS (WRITE(10) mit Blockzahl) schreiben eine
+  ausgelagerte Seite in einem Auftrag. Anlass PowerPoint 4 auf dem
+  386DX/40 mit 4 MB: die neue Folie lagert aus, 2648 Schreibaufträge zu
+  512 Byte, auf der 5400er-Platte in 86Box je eine Umdrehung Wartezeit;
+  jetzt 427 Aufträge zu ~4 KB (QEMU, `info blockstats`).
+  Geprüft: QEMU (IDE PIO, fsck sauber, Folie pixelgleich), 86Box
+  `n386q` (AHA-154xC, 4 MB) und `n386i` (dieselbe Maschine, SWAPPER.DAT
+  auf einer zweiten Platte am ISA-IDE, PIO): PowerPoint-Folie und Tippen
+  wie vorher, fsck beider Platten sauber. (2) seg_out setzt den Eintrag vor dem Schreiben auf „nicht
   da“ (während des Plattenwartens laufen andere Tasks; ein Zugriff gibt #NP
   und wartet in seg_np – vorher ging dabei Geschriebenes verloren). (3)
   Riegel `swap_excl` (swap.c) über sw_buf und das Zurückholen eines

@@ -3644,6 +3644,16 @@ jetzt schneller übersetzt, als getippt wird. Rest gegen Windows (~23 s statt
 3,5 s für eine neue Folie): Regionen/Beschneidung in `gdi.c` und der
 Interpreter selbst (286-Code, Segmentregister je Zugriff).
 
+Nachtrag Platte (12.12.2026): Die Auslagerung schreibt eine Seite jetzt in
+einem Auftrag (`DRV_CNT_WMULTI`, `docs/SPEICHER.md`), Dateien werden über
+zusammenhängende Cluster bis 16 Sektoren am Stück gelesen
+(`docs/DATEISYSTEME.md`, Cache). In QEMU je neuer Folie ~1450 Plattenbefehle statt ~5000 (Schreiben
+2648 -> ~370, Lesen ~2600 -> ~1080). In 86Box: 4 MB ~21 s (vorher ~23 s); dieselbe
+Maschine mit 8 MB (kaum Plattenverkehr) ~16 s. Der größere Rest ist also
+Rechenzeit, nicht Platte – die Schätzung aus QEMU mit `-icount` (~2 s)
+lag weit daneben, weil sie Segmentladen und Speicherzugriffe des 386 nicht
+bewertet.
+
 Geprüft: QEMU (486, 4 MB; Folie 1 pixelgleich mit vorher), 86Box `n386q`
 mit 4 MB (Tabelle oben), Win16-Testreihe (nach dem Zusammenführen mit 4ccc139) 217 gleich, 5 gewollt/frei,
 0 ungeklärt.

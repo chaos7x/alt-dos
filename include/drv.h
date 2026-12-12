@@ -25,7 +25,8 @@ struct drv_header {
 
 #define DRV_INIT        0           /* Geraet suchen, Einheiten melden  */
 #define DRV_READ        1           /* count Bloecke lesen (512, CD 2048 Bytes) */
-#define DRV_WRITE       2           /* einen Block schreiben (nur 512)  */
+#define DRV_WRITE       2           /* einen Block schreiben (nur 512); mit
+                                       DRV_CNT_WMULTI count Bloecke */
 #define DRV_FLUSH       3           /* Schreib-Cache der Geraete leeren  */
 #define DRV_AUDIO       4           /* Audio: ES:BX = struct aud_req     */
 #define DRV_MEDIA       5           /* Wechselplatte: Medium da? -> status OK
@@ -101,11 +102,18 @@ struct drv_req {
     unsigned char  units;           /* INIT: Anzahl Einheiten (Rueckgabe) */
     unsigned char  count;           /* READ: Bloecke am Stueck (0 = 1);
                                        INIT: Rueckgabe Hoechstzahl je READ
-                                       (0 = 1, alte Treiber)              */
+                                       (0 = 1, alte Treiber) in den Bits
+                                       0-5, dazu DRV_CNT_*                */
     unsigned long  blocks[DRV_MAXUNITS];    /* INIT: Sektoren je Einheit */
     unsigned short bsize[DRV_MAXUNITS];     /* INIT: Blockgroesse, 0 = 512 (CD: 2048) */
     char           args[81];        /* INIT: Argumente aus CONFIG.SYS   */
 };
+
+/* INIT-Rueckgabe in count: Faehigkeiten neben der Hoechstzahl */
+#define DRV_CNT_WMULTI  0x40        /* 6.6: WRITE nimmt count Bloecke (bis
+                                       zur Hoechstzahl) wie READ; ohne das
+                                       Bit schickt der Kernel je Block einen */
+#define DRV_CNT_CDRUN   0x80        /* CD: Bloecke am Stueck lesen        */
 
 /* DevHlp-Funktionen */
 #define DH_BLKWRITE     34          /* 6.6, IFS-Module: BX = Blockgeraet, CX/DX =

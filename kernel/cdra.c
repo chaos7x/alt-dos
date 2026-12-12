@@ -68,6 +68,40 @@ int __far cd_ra(int dev, unsigned long lba)
     return 0;
 }
 
+/* Platten (6.6): n > 4 Sektoren am Stueck (DMABUF fasst nur 4) in einen
+   eigenen 8-KB-Puffer, alle in den Cache, Sektor 0 nach DMABUF. Anlass
+   PowerPoint 4 mit 4 MB: verworfene Codesegmente kamen bei 1-KB-Clustern
+   in je einem Befehl je Cluster wieder (1725 Befehle je neuer Folie).
+   -> n gelesen, 0 = nicht hier (Puffer belegt/Fehler: wie bisher) */
+#define HD_N    16
+
+static unsigned hd_sel, hd_busy, hd_fail;
+static unsigned long hd_lin;
+
+void __far kf_bc_fill(int dev, unsigned long lba, unsigned sel, unsigned off, int st);
+
+int __far hd_ra(int dev, unsigned long lba, unsigned n)
+{
+    unsigned k;
+    if (!hd_sel && !hd_fail && !(hd_sel = kseg_dma(HD_N * 512U, &hd_lin)))
+        hd_fail = 1;
+    if (!hd_sel || hd_busy)
+        return 0;
+    if (n > HD_N)
+        n = HD_N;
+    hd_busy = 1;                        /* bis alles im Cache ist (bc_put
+                                           kann beim Verdraengen schlafen) */
+    if (kf_dev_read(dev, lba, n, hd_lin, hd_sel)) {
+        hd_busy = 0;
+        return 0;
+    }
+    for (k = 0; k < n; k++)
+        kf_bc_fill(dev, lba + k, hd_sel, k << 9, k ? 1 : 3);
+    far_copy(DMABUF, 0, hd_sel, 0, 512);
+    hd_busy = 0;
+    return n;
+}
+
 /* MSCDEX (redir.c, dem.c): Block lba von CD-Laufwerk d nach sel:off
    (2048 Byte); 0 = ok, 1 kein Medium, -1 Fehler */
 int __far kf_cd_read(int d, unsigned long lba, unsigned sel, unsigned off)

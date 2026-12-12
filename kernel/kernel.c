@@ -6245,12 +6245,15 @@ int blk_read_n(int dev, unsigned long lba, unsigned n)
         max = 1;                        /* ohne Cache haette es keinen Sinn */
     if (n > max)
         n = max;
-    if (n > DMABUF_SIZE / 512)
-        n = DMABUF_SIZE / 512;
     if (n < 1)
         n = 1;
     if (b->blocks - lba < n)
         n = (unsigned)(b->blocks - lba);
+    if (n > DMABUF_SIZE / 512) {
+        if (hd_ra(dev, lba, n))         /* bis 16 am Stueck (cdra.c)     */
+            goto put;
+        n = DMABUF_SIZE / 512;
+    }
     if (dev_read(dev, lba, n)) {
         if (n == 1 || dev_read(dev, lba, 1))    /* Fehler: einzeln nochmal */
             return -1;
@@ -6259,6 +6262,7 @@ int blk_read_n(int dev, unsigned long lba, unsigned n)
     bc_put(dev, lba, 0, (n > 1) | 2);   /* 2: von der Platte gelesen     */
     for (k = 1; k < n; k++)
         bc_put(dev, lba + k, k << 9, 1);
+put:
     if (bc_n && b->bsize == 512 && (i = bc_lookup(dev, lba & ~3UL)) != BC_END &&
         (BCE(i)->dirty & (1 << s))) {   /* kann nicht sein, sicher ist sicher */
         bc_win(i);
@@ -6267,6 +6271,12 @@ int blk_read_n(int dev, unsigned long lba, unsigned n)
     lc_dev = dev;
     lc_lba = lba;
     return 0;
+}
+/* Vorauslesen (cdra.c hd_ra): Sektor sel:off in den Cache */
+void __far kf_bc_fill(int dev, unsigned long lba, unsigned sel, unsigned off, int st)
+{
+    far_copy(DMABUF, 0, sel, off, 512);
+    bc_put(dev, lba, 0, st);
 }
 int __far kf_dev_read(int dev, unsigned long lba, unsigned n, unsigned long phys, unsigned sel)
 {
@@ -6430,11 +6440,11 @@ int __far kf_swap_rw(int dev, unsigned long lba, unsigned n, unsigned off, int w
     r = DRQB(dev);
     while (n) {
         k = n < drv[d].maxcnt || !drv[d].maxcnt ? n : drv[d].maxcnt;
-        if (wr)
-            k = 1;                      /* Schreiben je Sektor wie blk_write:
-                                           IDE.SYS schreibt nur einen je
-                                           Auftrag (frueher kam von jeder
-                                           ausgelagerten Seite nur der
+        if (wr && !(drv[d].used & 4))
+            k = 1;                      /* Schreiben je Sektor wie blk_write,
+                                           ausser der Treiber meldet
+                                           DRV_CNT_WMULTI (frueher kam von
+                                           jeder ausgelagerten Seite nur der
                                            erste Sektor an) */
         r->cmd = wr ? DRV_WRITE : DRV_READ;
         r->unit = blk[dev].unit;
@@ -7189,8 +7199,10 @@ static int load_driver(const char *line, int is_ifs)
         return 0;
     }
     drv_trim(d, req.buf_off);           /* INIT-Code weg (dcrt0, ITEXT)  */
-    drv[d].maxcnt = req.count & 0x7F ? req.count & 0x7F : 1;
+    drv[d].maxcnt = req.count & 0x3F ? req.count & 0x3F : 1;
     drv[d].used |= (unsigned char)((req.count >> 6) & 2);  /* 80h: CD-Bloecke am Stueck */
+    if (req.count & DRV_CNT_WMULTI)
+        drv[d].used |= 4;               /* WRITE mit count Bloecken      */
     if (is_ifs) {
         if (nifsmod < NIFSMOD) {
             ifsmod[nifsmod].drv = d;
