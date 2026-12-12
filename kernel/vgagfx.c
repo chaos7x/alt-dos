@@ -123,6 +123,7 @@ static unsigned char vesa_hw;           /* Karte steht auf VESA          */
    Palette): fuer den Mauszeiger; vp_xm/vp_ym begrenzen die Maus (vio.c) */
 #define VP_INFO 768                     /* Breite, Hoehe, Pitch, Bit     */
 #define VP_SAVE 784                     /* Zeiger-Hintergrund, 2 x 640   */
+#define VP_GAMMA 2304                   /* DAC-Tabelle beim Loeschen     */
 static unsigned vp_w, vp_h, vp_pitch, vp_bpp;
 static unsigned vp_gmul;                /* 0 = linear, sonst Fenster (VBE 1.2) */
 static unsigned char vp_split;          /* Fenster A schreiben, B lesen  */
@@ -274,6 +275,35 @@ static void map_save(int s, int part)
                 PLANAR(ses[s].gfx) ? PLANE12 - 1 : 0xFFFF);
 }
 
+/* VESA vorn: ganzen Bildspeicher der Sitzung s loeschen, Bild dabei aus
+   (SR01 Bit 5 und DAC-Tabelle schwarz - die Matrox nimmt die Tabelle
+   auch bei High/True Color, als Gamma; 86Box beachtet SR01 bei ihr
+   nicht). g != 0: Tabelle dort sichern und danach zurueck, sonst bleibt
+   sie schwarz (die Karte geht gleich auf Text). Anlass (vom Nutzer
+   gemeldet): beim Start der GUI stand das Bild der letzten GUI, bis sie
+   neu gezeichnet hatte - schon waehrend das Video-BIOS den Modus
+   einstellt (86Box: ~1 s), darum loescht vio_setgfx beim Beenden */
+static void vesa_wipe(int s, unsigned char __far *g)
+{
+    unsigned b, n = vesa_banks(s), rest, sr1;
+    if (g)
+        dac_io(0, 0, 256, g);
+    outb(0x3C8, 0);
+    for (b = 0; b < 768; b++)
+        outb(0x3C9, 0);
+    outb(0x3C4, 1);
+    sr1 = inb(0x3C5);
+    seqr(1, sr1 | 0x20);
+    for (b = 0; b < n; b++) {
+        rest = b + 1 < n ? 16 : ses[s].vpg - (b << 4);  /* Seiten       */
+        set_desc(SCRATCH2 >> 3, vesa_at(b), 0xFFFF, ACC_KDATA);
+        zero_seg(SCRATCH2, rest << 11);
+    }
+    seqr(1, sr1 & ~0x20);
+    if (g)
+        dac_io(1, 0, 256, g);
+}
+
 /* VESA: Bild zwischen Bildspeicher und Puffer, Bank fuer Bank */
 static void vesa_copy(int s, int out)
 {
@@ -282,12 +312,10 @@ static void vesa_copy(int s, int out)
     if (VNOSAVE(s)) {                   /* ohne Sicherung: Bild verloren */
         if (out)
             return;
-        if (ses[s].gfx_lost == 2)       /* frisch: Bildspeicher loeschen, */
-            for (b = 0; b < n; b++) {   /* sonst steht das alte Bild (die */
-                rest = b + 1 < n ? 16 : ses[s].vpg - (b << 4);  /* letzte  */
-                set_desc(SCRATCH2 >> 3, vesa_at(b), 0xFFFF, ACC_KDATA);
-                zero_seg(SCRATCH2, rest << 11);    /* GUI), bis das Programm */
-            }                           /* neu gezeichnet hat            */
+        if (ses[s].gfx_lost == 2) {     /* frisch: Bildspeicher loeschen */
+            scratch_map(save_part(s, 4), 4095);
+            vesa_wipe(s, MK_FP(SCRATCH, VP_GAMMA));
+        }
         ses[s].gfx_lost = 1;
         return;
     }
@@ -1021,6 +1049,12 @@ int __far vio_setgfx(int s, int t, unsigned mode)
         if (ses[s].gfx_sel)
             ldt_drop(ses[s].gfx_task, ses[s].gfx_sel);
         ses[s].gfx_sel = 0;
+        if (s == fg && ses[s].gfx == VESAGFX && hw_gfx == VESAGFX) {
+            gptr_remove();                  /* vorn: Bildspeicher leer, */
+            win_save(w);                    /* damit der naechste Start */
+            vesa_wipe(s, 0);                /* nicht das alte Bild zeigt */
+            win_restore(w);
+        }
         if (ses[s].gfx == RAWGFX)
             raw_svfree(s);
         if (ses[s].gfx_save)                /* Rohgrafik: evtl. keiner  */

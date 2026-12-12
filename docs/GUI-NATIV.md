@@ -1175,6 +1175,28 @@ solchen Sitzung den sichtbaren Bildspeicher (`gfx_lost` = 2 in
 `vio_setvesa`, `vesa_copy`). 86Box P3B-F Millennium II: GUI beenden und
 gleich wieder starten – kurz schwarz, dann die neue GUI.
 
+Das reichte nicht (vom Nutzer erneut gemeldet, 12.12.2026: „beim Starten
+der GUI sieht man immer noch den alten Grafik-Puffer“). Nachgemessen in
+86Box (P3B-F, Millennium II AGP, 1024×768×16, `MGA.SYS`, Bilder alle
+0,1 s, Prüffassung mit Zeitstempeln im DMESG und farbiger Füllung statt
+Schwarz): Das alte Bild steht schon, **während das Video-BIOS den Modus
+einstellt** (in 86Box etwa 1 s), also bevor der Kernel löschen kann; das
+Löschen selbst blendete es nicht aus, denn 86Box beachtet SR01 Bit 5
+(Bild aus) bei der Matrox nicht. Jetzt (`vesa_wipe` in vgagfx.c):
+- **Beim Beenden** der Grafiksitzung (`vio_setgfx(s, t, 0)`, auch bei
+  Programmende über `vio_task_end`), solange ihr VESA-Modus noch vorn
+  steht: Bild aus, ganzen Bildspeicher löschen, dann Text. Der nächste
+  Start findet einen schwarzen Bildspeicher vor.
+- Bild aus heißt: SR01 Bit 5 und die DAC-Tabelle schwarz – die Matrox
+  nimmt die Tabelle auch bei High/True Color (als Gamma). Beim Löschen
+  zu Beginn (`gfx_lost` = 2) sichert der Kernel die Tabelle des BIOS
+  dafür im Puffer der Sitzung (`VP_GAMMA`) und stellt sie danach zurück.
+- Geprüft in 86Box (P3B-F, Millennium II AGP): GUI beenden und gleich
+  neu starten – vorher stand das alte Bild samt „Die Oberfläche wird
+  beendet“ etwa 1 s, jetzt schwarz bis zur neuen GUI. Übrig bleibt oben
+  ein dünner Streifen, solange das BIOS umschaltet: Reste der
+  Textsitzung im Bildspeicher, kein altes Bild.
+
 Fehlersuche True Color: schlägt `VESA_SETNS` fehl oder reicht der
 Speicher für das Schattenbild nicht (1024×768×32 braucht 3 MB in 96
 Segmenten), steht das jetzt in GUI.LOG („Modus abgelehnt“, „kein
