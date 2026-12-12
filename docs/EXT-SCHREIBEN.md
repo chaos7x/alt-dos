@@ -257,6 +257,14 @@ dasselbe Abbild in AT-DOS gestartet – „Journal nachgespielt“, gleiche
 Dateiliste wie nach Linux, danach Schreiben, `e2fsck -fn` sauber.
 ext2 und ext4 (lesend) unverändert. Das Modul geladen: 45.732 Byte.
 
+
+Nachtrag 12.12.2026: Das Nachspielen lehnte bei 2-/4-KB-Blöcken
+Journal-Einträge für Block 0 ab (dort liegt dann der Superblock, den
+Stufe 3 mitjournalisiert) – ein offenes Journal auf solchen Volumes
+ließ das Laufwerk verschwinden. Behoben (`j_walk`); UEXT2 war nicht
+betroffen. Außerdem meldet `DEVLOAD /U` Laufwerke eines Moduls jetzt
+sauber ab (`IFSM_STATE` 0, Journal leer). Geprüft in QEMU und 86Box
+386DX/AHA-154xC (`docs/HPFS-NTFS.md` „FX 2 für Module“).
 ## Was der Kernel dazu braucht (Stufe 0)
 
 - **Zeitzone `DH_UTCOFS`** (Stufe 1, siehe dort; umgesetzt als `DH_TZ`).

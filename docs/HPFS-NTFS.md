@@ -717,9 +717,15 @@ was sie per DMA lesen, liegt in DS, nicht im Code – unverändert).
   nur für FAT-Laufwerke, Module bekamen kein `IFSM_STATE` 0; jetzt für
   alle, QEMU und 86Box 386DX/AHA-154xC: `needs_recovery` danach weg).
   `DEVLOAD EXT2.IFS` hängte die Partition am AHA-154xC nicht wieder ein;
-  im Nachstellen (86Box 386DX/40, 4 MB, AHA-154xC, ext3 als eigene
-  Platte an ID 1, Start von FAT an ID 0) hängt sie mit und ohne die
-  Korrektur wieder ein – Aufbau des ersten Funds noch zu klären.
+  Ursache (12.12.2026, nachgestellt in 86Box 386DX/40, 4 MB, AHA-154xC
+  mit 64-MB-ext3 an ID 1): das stehengebliebene Journal ließ sich nicht
+  nachspielen – bei 4-KB-Blöcken (`s_first_data_block` 0) liegt der
+  Superblock in Block 0, und das Nachspielen hielt Block 0 für ungültig;
+  die Prüfung des Moduls schlug fehl, das Laufwerk blieb weg (auch beim
+  Start nach einem Absturz). Behoben in `j_walk`; mit 1-KB-Blöcken trat
+  es nie auf (daher in QEMU nicht gesehen). Geprüft in QEMU und 86Box:
+  dasselbe Abbild meldet „Journal nachgespielt“, `FC /B` gleich,
+  `e2fsck -fn` sauber.
 
 ## Entscheidungen des Nutzers (09.12.2026)
 

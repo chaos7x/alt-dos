@@ -2591,7 +2591,10 @@ static int j_walk(int pass)
                 pos = j_next(pos);
                 if (pass == 2 && !rv_has(hb, seq)) {
                     b = j_phys(pos);        /* db bleibt: Kopie ueber DMA */
-                    if (!b || !hb || hb >= S->nblk || j_copy(b, hb, fl & JT_ESCAPE))
+                    /* Block 0 ist bei 2/4 KB (s_first_data_block 0) der
+                       mit dem Superblock - der wird mitjournalisiert */
+                    if (!b || (!hb && S->first_data) || hb >= S->nblk ||
+                        j_copy(b, hb, fl & JT_ESCAPE))
                         return -1;
                 }
                 off += j_tsz + ((fl & JT_SAMEUUID) ? 0 : 16);
