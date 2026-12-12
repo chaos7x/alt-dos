@@ -601,8 +601,10 @@ Was erledigt ist, steht mit Prüfung in den Dokumenten unter `docs/`
   Programme), Stufe 2 erledigt (`gui/demo/r_krnl.c`, `r_user.c`,
   `runall.c` auf `build/w16ref.img`, Sollwerte aus WfW 3.11 in
   `tests/win16/soll/`, Vergleich `tools/w16cmp.py`; die 42
-  Abweichungen sind behoben, 12.12.2026, 0 ungeklärt), Stufe 3 als
-  Nächstes – `docs/WIN16-TEST.md`.
+  Abweichungen sind behoben, 12.12.2026, 0 ungeklärt), Stufe 3
+  begonnen (`gui/demo/r_msg.c`: Nachrichtenfolgen um Fokus, Capture,
+  Kombinationsfeld, Aktivieren; Kombinationsfeld wie Windows 3.1,
+  12.12.2026; offen Fenstersystem, Liste dort) – `docs/WIN16-TEST.md`.
 - **GUI mit 2 MB** erledigt (11.12.2026, vom Nutzer vorgezogen: der
   NE-Lader lädt Segment für Segment in den Programmbereich,
   `docs/SPEICHER.md` „Segmente je einzeln“; braucht die Auslagerungsdatei;

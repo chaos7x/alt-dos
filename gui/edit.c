@@ -947,7 +947,16 @@ LONG FAR PASCAL edit_proc(HWND h, WORD m, WORD wp, DWORD lp)
         return 0;
     case WM_KILLFOCUS:
         redraw(e);
-        notify(e, EN_KILLFOCUS);
+        /* Feld eines Kombinationsfelds: kein EN_KILLFOCUS, sondern die
+           interne 041Bh(0,0) an das Kombinationsfeld, das daraufhin die
+           Liste schliesst und CBN_KILLFOCUS meldet (Windows 3.1, R_MSG
+           "SetFocus.A.vonCombo"); Excel wertet die Folge in seiner
+           Unterklasse XLCOMBO aus */
+        if (wptr(h)->style & ES_COMBOBOX) {
+            if (wptr(h)->parent)
+                send_msg(wptr(h)->parent, 0x041B, 0, 0);
+        } else
+            notify(e, EN_KILLFOCUS);
         return 0;
     case WM_ENABLE:
         redraw(e);

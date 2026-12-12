@@ -1,0 +1,79 @@
+# R_MSG, Windows 3.10, DOS 6.22, WinFlags 0C29
+# Gegenprobe: Windows 3.11 deutsch (ohne Netz), erweiterter Modus, MS-DOS 6.22, QEMU 386 16 MB, 12.12.2026
+USER.Seq.CreateWindow.P.1 ?:GETMINMAXINFO ?:NCCREATE ?:NCCALCSIZE ?:CREATE ?:SHOWWINDOW(1) ?:0009 ?:WPCHANGING(43) ?:ACTIVATEAPP(1)
+USER.Seq.CreateWindow.P.2 ?:NCACTIVATE(1) ?:GETTEXT ?:ACTIVATE(1) ?:SETFOCUS(0) ?:GETTEXT ?:WPCHANGED(1847) ?:SIZE ?:MOVE
+USER.Seq.CreateWindow.P.danach Fokus=P Capture=0 Aktiv=P
+USER.Seq.Kinder.1 P:COMMAND(101/1024) P:COMMAND(101/768) P:PARENTNOTIFY(1) P:COMMAND(102/1024) P:COMMAND(102/768) P:PARENTNOTIFY(1) P:PARENTNOTIFY(1) P:PARENTNOTIFY(1)
+USER.Seq.Kinder.danach Fokus=P Capture=0 Aktiv=P
+USER.Seq.Kinder.A ja
+USER.Seq.Kinder.B ja
+USER.Seq.Kinder.Combo ja
+USER.Seq.Kinder.D ja
+USER.Seq.Combo.Edit ja
+USER.Seq.SetFocus.A.1 P:KILLFOCUS(A) A:SETFOCUS(P) P:COMMAND(101/256)
+USER.Seq.SetFocus.A.danach Fokus=A Capture=0 Aktiv=P
+USER.Seq.SetFocus.B.1 A:KILLFOCUS(B) P:COMMAND(101/512) B:SETFOCUS(A) P:COMMAND(102/256)
+USER.Seq.SetFocus.B.danach Fokus=B Capture=0 Aktiv=P
+USER.Seq.SetFocus.Combo.1 B:KILLFOCUS(C) P:COMMAND(102/512) C:SETFOCUS(B) C:KILLFOCUS(E) E:SETFOCUS(C) C:COMMAND(1001/256) E:0401(0,FFFF0000) P:COMMAND(103/3)
+USER.Seq.SetFocus.Combo.danach Fokus=E Capture=0 Aktiv=P
+USER.Seq.SetFocus.A.vonCombo.1 E:KILLFOCUS(A) C:041B(0,0) C:LBUP(0,-1,-1) E:0401(0,0) P:COMMAND(103/4) A:SETFOCUS(E) P:COMMAND(101/256)
+USER.Seq.SetFocus.A.vonCombo.danach Fokus=A Capture=0 Aktiv=P
+USER.Seq.SetFocus.0.1 A:KILLFOCUS(0) P:COMMAND(101/512)
+USER.Seq.SetFocus.0.danach Fokus=0 Capture=0 Aktiv=P
+USER.Seq.SetFocus.A.von0.1 A:SETFOCUS(0) P:COMMAND(101/256)
+USER.Seq.SetFocus.A.von0.danach Fokus=A Capture=0 Aktiv=P
+USER.Seq.SetCapture.A.1 -
+USER.Seq.SetCapture.A.danach Fokus=A Capture=A Aktiv=P
+USER.Seq.ReleaseCapture.A.1 -
+USER.Seq.ReleaseCapture.A.danach Fokus=A Capture=0 Aktiv=P
+USER.Seq.SetCapture.CE.1 -
+USER.Seq.SetCapture.CE.danach Fokus=A Capture=E Aktiv=P
+USER.Seq.SetCapture.B.vonCE.1 -
+USER.Seq.SetCapture.B.vonCE.danach Fokus=A Capture=B Aktiv=P
+USER.Seq.ReleaseCapture.B.1 -
+USER.Seq.ReleaseCapture.B.danach Fokus=A Capture=0 Aktiv=P
+USER.Seq.Klick.A.down.1 A:LBDOWN(1,5,5) B:KILLFOCUS(A) P:COMMAND(102/512) A:SETFOCUS(B) P:COMMAND(101/256)
+USER.Seq.Klick.A.down.danach Fokus=A Capture=A Aktiv=P
+USER.Seq.Klick.A.up.1 A:LBUP(0,5,5)
+USER.Seq.Klick.A.up.danach Fokus=A Capture=0 Aktiv=P
+USER.Seq.Klick.CE.1 E:LBDOWN(1,5,5) A:KILLFOCUS(E) P:COMMAND(101/512) E:SETFOCUS(A) C:COMMAND(1001/256) E:0401(0,FFFF0000) P:COMMAND(103/3) E:LBUP(0,5,5)
+USER.Seq.Klick.CE.danach Fokus=E Capture=0 Aktiv=P
+USER.Seq.Klick.B.vonCE.1 B:LBDOWN(1,5,5) E:KILLFOCUS(B) C:041B(0,0) C:LBUP(0,-1,-1) E:0401(0,0) P:COMMAND(103/4) B:SETFOCUS(E) P:COMMAND(102/256)
+USER.Seq.Klick.B.vonCE.2 B:LBUP(0,5,5)
+USER.Seq.Klick.B.vonCE.danach Fokus=B Capture=0 Aktiv=P
+USER.Seq.SetWindowText.Combo.1 C:SETTEXT E:SETTEXT
+USER.Seq.SetWindowText.Combo.danach Fokus=B Capture=0 Aktiv=P
+USER.Seq.ShowDropDown.1.1 C:040F(1,0) P:COMMAND(103/7) E:GETTEXTLEN E:GETTEXT E:GETTEXTLEN E:GETTEXT
+USER.Seq.ShowDropDown.1.danach Fokus=B Capture=0 Aktiv=P
+USER.Seq.ShowDropDown.0.1 C:040F(0,0) C:WPCHANGING(36) C:NCCALCSIZE C:WPCHANGED(1837) E:GETTEXTLEN E:GETTEXT P:COMMAND(103/8)
+USER.Seq.ShowDropDown.0.danach Fokus=B Capture=0 Aktiv=P
+USER.Seq.ShowDropDown.1.Fokus.1 C:040F(1,0) P:COMMAND(103/7) E:GETTEXTLEN E:GETTEXT E:GETTEXTLEN E:GETTEXT
+USER.Seq.ShowDropDown.1.Fokus.danach Fokus=E Capture=0 Aktiv=P
+USER.Seq.SetFocus.A.offen.1 E:KILLFOCUS(A) C:041B(0,0) C:LBUP(0,-1,-1) C:WPCHANGING(36) C:NCCALCSIZE C:WPCHANGED(1837) E:GETTEXTLEN E:GETTEXT
+USER.Seq.SetFocus.A.offen.2 P:COMMAND(103/8) E:0401(0,0) P:COMMAND(103/4) A:SETFOCUS(E) P:COMMAND(101/256)
+USER.Seq.SetFocus.A.offen.danach Fokus=A Capture=0 Aktiv=P
+USER.Seq.GetDroppedState 0
+USER.Seq.EnableWindow.A.aus.1 A:CANCELMODE A:KILLFOCUS(0) P:COMMAND(101/512) A:ENABLE(0)
+USER.Seq.EnableWindow.A.aus.danach Fokus=0 Capture=0 Aktiv=P
+USER.Seq.EnableWindow.A.an.1 A:ENABLE(1)
+USER.Seq.EnableWindow.A.an.danach Fokus=0 Capture=0 Aktiv=P
+USER.Seq.CreateWindow.Q.1 ?:GETMINMAXINFO ?:NCCREATE ?:NCCALCSIZE ?:CREATE ?:SHOWWINDOW(1) ?:0009 ?:WPCHANGING(43) P:NCACTIVATE(0)
+USER.Seq.CreateWindow.Q.2 P:GETTEXT P:ACTIVATE(0) ?:NCACTIVATE(1) ?:GETTEXT ?:ACTIVATE(1) ?:SETFOCUS(0) ?:GETTEXT ?:WPCHANGED(1847)
+USER.Seq.CreateWindow.Q.3 ?:SIZE ?:MOVE
+USER.Seq.CreateWindow.Q.danach Fokus=Q Capture=0 Aktiv=Q
+USER.Seq.SetActiveWindow.P.1 Q:NCACTIVATE(0) Q:GETTEXT Q:ACTIVATE(0) P:WPCHANGING(3) P:GETTEXT P:WPCHANGED(1803) P:NCACTIVATE(1) P:ACTIVATE(1)
+USER.Seq.SetActiveWindow.P.2 Q:KILLFOCUS(P) P:SETFOCUS(Q)
+USER.Seq.SetActiveWindow.P.danach Fokus=P Capture=0 Aktiv=P
+USER.Seq.SetFocus.Q.1 P:NCACTIVATE(0) P:GETTEXT P:ACTIVATE(0) Q:WPCHANGING(3) Q:GETTEXT Q:WPCHANGED(1803) Q:NCACTIVATE(1) Q:ACTIVATE(1)
+USER.Seq.SetFocus.Q.2 P:KILLFOCUS(Q) Q:SETFOCUS(P) Q:KILLFOCUS(Q) Q:SETFOCUS(Q)
+USER.Seq.SetFocus.Q.danach Fokus=Q Capture=0 Aktiv=Q
+USER.Seq.DestroyWindow.Q.1 Q:WPCHANGING(97) P:GETTEXT Q:WPCHANGED(1897) Q:NCACTIVATE(0) Q:ACTIVATE(0) P:NCACTIVATE(1) P:GETTEXT P:ACTIVATE(1)
+USER.Seq.DestroyWindow.Q.2 Q:KILLFOCUS(P) P:SETFOCUS(Q) Q:DESTROY Q:NCDESTROY
+USER.Seq.DestroyWindow.Q.danach Fokus=P Capture=0 Aktiv=P
+USER.Seq.DestroyWindow.B.fokus.1 P:PARENTNOTIFY(2) B:SHOWWINDOW(0) B:0009 B:WPCHANGING(97) B:WPCHANGED(1897) B:KILLFOCUS(P) P:COMMAND(102/512) P:SETFOCUS(B)
+USER.Seq.DestroyWindow.B.fokus.2 B:DESTROY B:NCDESTROY
+USER.Seq.DestroyWindow.B.fokus.danach Fokus=P Capture=0 Aktiv=P
+USER.Seq.DestroyWindow.P.1 P:WPCHANGING(97) P:WPCHANGED(1897) P:NCACTIVATE(0) P:ACTIVATE(0) P:ACTIVATEAPP(0) P:KILLFOCUS(0) P:DESTROY A:DESTROY
+USER.Seq.DestroyWindow.P.2 C:DESTROY E:DESTROY A:NCDESTROY E:NCDESTROY C:NCDESTROY P:NCDESTROY
+USER.Seq.DestroyWindow.P.danach Fokus=0 Capture=0 Aktiv=?
+# Ende

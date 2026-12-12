@@ -376,6 +376,62 @@ Stand nach den Korrekturen (12.12.2026, main): R_KRNL 130 gleich,
 R_USER 194 gleich, 3 frei (Klassenatom, Codepage der Einrichtung,
 LocalSize), **0 ungeklärt**.
 
+## Stand Stufe 3 (12.12.2026)
+
+Nachrichtenfolgen, begonnen mit dem Fall, den die Excel-Arbeit offen
+ließ (Fokus, Capture, Kombinationsfeld; `docs/GUI-WIN16.md`
+„Schriftauswahl mit der Maus“).
+
+- `gui/demo/r_msg.c` -> `R_MSG.EXE` (auf `build/w16ref.img`, von RUNALL
+  gestartet): eine eigene Fensterklasse und Unterklassen (SetWindowLong
+  + CallWindowProc, wie Excel sie baut) schreiben jede Nachricht als
+  `Fenster:NACHRICHT(Argumente)` in eine Folge; Fenster P (oben), A/B
+  (Edit), C (Kombinationsfeld CBS_DROPDOWN), E (dessen Feld), D (Knopf),
+  Q (zweites oberes Fenster), `?` = noch unbekannt, `0` = keins.
+  Zeichnen und Zeitgeber bleiben draußen. Fälle: Anlegen, SetFocus
+  zwischen Feldern und ins/aus dem Kombinationsfeld, SetCapture/
+  ReleaseCapture, Klick (WM_LBUTTONDOWN/UP), SetWindowText am
+  Kombinationsfeld, CB_SHOWDROPDOWN (auch mit Fokus, dann Fokus weg),
+  EnableWindow, Aktivieren, Zerstören. Je Fall dazu „danach“: Fokus,
+  Capture, aktives Fenster. Idee nach Wines `msg.c`, Code eigen.
+- Lehre beim Bau: Fensterprozeduren mit `__export`, Unterklassen über
+  `MakeProcInstance`; ein zu kleiner Puffer in `stop()` überschrieb
+  hInstance auf dem Stapel – Windows legte danach keine Fenster mehr an,
+  AT-DOS schon (prüft hInstance nicht).
+- Sollwerte `tests/win16/soll/R_MSG.LOG` (WfW 3.11), Gegenprobe Windows
+  3.11 erweitert und Standardmodus: gleich.
+- `tools/w16cmp.py` setzt die Stücke einer Folge (`.1`, `.2` …) wieder
+  zusammen; `Folge:<Muster>` in `abweich.txt` nimmt einzelne Einträge vor
+  dem Vergleich heraus (bisher nur 0009h, eine nicht dokumentierte
+  interne Nachricht von Windows).
+
+Erster Vergleich: 34 Fälle gleich, 36 abweichend, Lauf brach bei
+CB_SHOWDROPDOWN ab (unsere Klappliste lief als modale Schleife). Behoben
+(je Fund ein Commit):
+
+- **Kombinationsfeld wie Windows 3.1** (`gui/combo.c`, `gui/edit.c`):
+  das Feld trägt `ES_COMBOBOX`; verliert es den Fokus, schickt es statt
+  EN_KILLFOCUS die interne 041Bh(0,0) an das Kombinationsfeld, das sich
+  selbst WM_LBUTTONUP(0, −1, −1) schickt, eine offene Liste schließt
+  (CBN_CLOSEUP), EM_SETSEL(0,0) ans Feld gibt und CBN_KILLFOCUS meldet.
+  CBN_SETFOCUS folgt auf EN_SETFOCUS des Feldes (davor EM_SETSEL alles);
+  WM_SETFOCUS/WM_KILLFOCUS des Kombinationsfelds selbst melden nichts,
+  wenn es ein Feld hat. CB_SHOWDROPDOWN öffnet und schließt ohne
+  Schleife (CBN_DROPDOWN, Text des Feldes in der Liste suchen,
+  CBN_CLOSEUP), ein Klick in die offene Liste wählt und schließt.
+  Genau diese Folge (041Bh, WM_LBUTTONUP(−1,−1), CBN_KILLFOCUS) hatte
+  Excels XLCOMBO in Windows bekommen und bei uns nicht.
+  Danach 48 gleich, 18 abweichend.
+
+Noch offen (Fenstersystem in `gui/user.c`): WM_WINDOWPOSCHANGING/
+-CHANGED und WM_GETMINMAXINFO beim Anlegen/Zeigen/Aktivieren, WM_PARENTNOTIFY
+beim Anlegen/Zerstören, EN_UPDATE/EN_CHANGE beim Anlegen eines Feldes mit
+Text, Fokus beim Zerstören (geht an den Elternteil bzw. das nächste
+aktive Fenster) und beim Sperren (EnableWindow FALSE: WM_CANCELMODE,
+Fokus 0), SetFocus auf ein nicht aktives oberes Fenster aktiviert es,
+Aktivierung synchron statt gepostet, WM_QUERYNEWPALETTE nur auf
+Palettengeräten, Reihenfolge WM_DESTROY/WM_NCDESTROY der Kinder.
+
 ## Grenzen und Regeln
 
 - Prüfstufen: die Tests sind Programmlogik, QEMU genügt für AT-DOS;

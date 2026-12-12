@@ -94,6 +94,7 @@ void lg_hex(LPCSTR k, DWORD v)
 }
 
 void lg_yes(LPCSTR k, int c) { line(k, c ? "ja" : "nein"); }
+void lg_raw(LPCSTR k, LPCSTR v) { line(k, v); }
 
 void lg_str(LPCSTR k, LPCSTR s)
 {

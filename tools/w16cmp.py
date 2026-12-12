@@ -10,7 +10,15 @@
 # freie Abweichungen ("Schluessel Art Begruendung", Art = gewollt|frei);
 # Schluessel duerfen auf * enden. Rueckgabe 1, wenn ungeklaerte Abweichungen
 # oder fehlende Faelle bleiben.
-import fnmatch, glob, os, sys
+#
+# Nachrichtenfolgen (R_MSG, Schluessel "*.Seq.<Fall>.<n>"): die Stuecke
+# .1, .2 ... werden zu einer Folge "<Fall>" zusammengesetzt. Zeilen
+# "Folge:<Muster> Art Begruendung" in abweich.txt nehmen einzelne Eintraege
+# ("Fenster:NACHRICHT(Argumente)", z. B. "Folge:*:0009") vor dem Vergleich
+# aus beiden Folgen heraus.
+import fnmatch, glob, os, re, sys
+
+SEQ = re.compile(r'^(.*\.Seq\..*)\.(\d+)$')
 
 TOP = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 ABW = os.path.join(TOP, 'tests', 'win16', 'abweich.txt')
@@ -26,6 +34,12 @@ def read_log(fn):
             head.append(l)
             continue
         k, _, v = l.partition(' ')
+        m = SEQ.match(k)
+        if m:                                   # Stueck einer Folge
+            k = m.group(1)
+            v = '' if v == '-' else v
+            d[k] = (d[k] + ' ' + v).strip() if k in d else v
+            continue
         d[k] = v
     return d, head
 
@@ -43,9 +57,15 @@ def read_abw():
 
 def find_abw(abw, k):
     for pat, art, why in abw:
-        if fnmatch.fnmatchcase(k, pat):
+        if not pat.startswith('Folge:') and fnmatch.fnmatchcase(k, pat):
             return art, why
     return None
+
+
+def seq_filter(abw, v):
+    pats = [p[6:] for p, _, _ in abw if p.startswith('Folge:')]
+    return ' '.join(t for t in v.split()
+                    if not any(fnmatch.fnmatchcase(t, q) for q in pats))
 
 
 def compare(soll, ist, abw):
@@ -66,6 +86,8 @@ def compare(soll, ist, abw):
             bad += 1
         elif s[k] == i[k]:
             same += 1
+        elif '.Seq.' in k and seq_filter(abw, s[k]) == seq_filter(abw, i[k]):
+            known += 1                          # nur ausgenommene Eintraege
         else:
             a = find_abw(abw, k)
             if a:

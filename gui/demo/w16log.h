@@ -21,6 +21,7 @@ void lg_str(LPCSTR k, LPCSTR s);            /* Zeichenkette (Steuerz. \xx) */
 void lg_bytes(LPCSTR k, const BYTE FAR *b, int n);
 void lg_rect(LPCSTR k, const RECT FAR *r);
 void lg_env(LPCSTR k, long v);              /* Umgebung (env.*), nur gegenuebergestellt */
+void lg_raw(LPCSTR k, LPCSTR v);            /* Wert unveraendert (Folgen)  */
 void lg_note(LPCSTR s);                     /* Kommentarzeile "# ..."      */
 void lg_dir(LPSTR buf, LPCSTR file);        /* Pfad neben der EXE          */
 extern char lg_buf[256];

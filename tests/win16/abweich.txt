@@ -7,3 +7,5 @@
 USER.Class.RegisterClass.C000+ frei Rueckgabe nur ungleich 0 dokumentiert (3.1: BOOL, AT-DOS: Klassenatom)
 KEYBOARD.GetKBCodePage frei haengt an COUNTRY=/Codepage der Einrichtung (Soll-Maschine 850)
 KERNEL.Local.LocalSize.100 frei eigene Halde rundet mit 2-Byte-Kopf auf 4 (102 statt 100); zugesichert ist nur >= angefordert (LocalSize.100+ gleich)
+# Folgen (R_MSG): einzelne Eintraege, die vor dem Vergleich herausfallen
+Folge:*:0009 frei nicht dokumentierte interne Nachricht von Windows 3.1 (vor WM_WINDOWPOSCHANGING)

@@ -1,0 +1,263 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * AT-DOS - Win16-Vergleichstest R_MSG.EXE (docs/WIN16-TEST.md, Stufe 3):
+ * Nachrichtenfolgen. Eine Fensterprozedur und Unterklassen der Felder
+ * schreiben jede Nachricht in eine Folge ("Fenster:Nachricht(Kurzform)"),
+ * je Fall wird die Folge protokolliert. Faelle: Fokus zwischen Feldern
+ * und Kombinationsfeld, SetCapture/ReleaseCapture, Klick (WM_LBUTTONDOWN/
+ * UP an ein Feld), Sperren, Aktivieren, Zerstoeren. Idee nach den
+ * msg-Tests von Wine (dlls/user32/tests/msg.c, LGPL), Code eigen.
+ * Zeichnen (WM_PAINT, WM_NCPAINT, WM_ERASEBKGND, WM_CTLCOLOR) und
+ * Zeitgeber bleiben aus der Folge: ihr Zeitpunkt haengt am Bildschirm.
+ */
+#include "w16log.h"
+
+static HINSTANCE inst;
+static HWND hw[8];                      /* P A B C CE D Q (Namen unten) */
+static const char nm[] = "PABCEDQ";
+static WNDPROC old_a, old_b, old_c, old_ce;
+static char seq[1600];
+static int nseq, rec;
+
+static char wname(HWND h)
+{
+    int i;
+    if (!h) return '0';
+    for (i = 0; i < 7; i++)
+        if (hw[i] == h) return nm[i];
+    return '?';
+}
+
+static const struct { WORD m; const char *n; } mn[] = {
+    { 0x0001, "CREATE" }, { 0x0002, "DESTROY" }, { 0x0003, "MOVE" },
+    { 0x0005, "SIZE" }, { 0x0006, "ACTIVATE" }, { 0x0007, "SETFOCUS" },
+    { 0x0008, "KILLFOCUS" }, { 0x000A, "ENABLE" }, { 0x000B, "SETREDRAW" },
+    { 0x000C, "SETTEXT" }, { 0x000D, "GETTEXT" }, { 0x000E, "GETTEXTLEN" },
+    { 0x0010, "CLOSE" }, { 0x0018, "SHOWWINDOW" }, { 0x001C, "ACTIVATEAPP" },
+    { 0x001F, "CANCELMODE" }, { 0x0020, "SETCURSOR" },
+    { 0x0021, "MOUSEACTIVATE" }, { 0x0024, "GETMINMAXINFO" },
+    { 0x0030, "SETFONT" }, { 0x0031, "GETFONT" }, { 0x0046, "WPCHANGING" },
+    { 0x0047, "WPCHANGED" }, { 0x0081, "NCCREATE" }, { 0x0082, "NCDESTROY" },
+    { 0x0083, "NCCALCSIZE" }, { 0x0084, "NCHITTEST" },
+    { 0x0086, "NCACTIVATE" }, { 0x0087, "GETDLGCODE" }, { 0x0100, "KEYDOWN" },
+    { 0x0101, "KEYUP" }, { 0x0102, "CHAR" }, { 0x0111, "COMMAND" },
+    { 0x0200, "MOUSEMOVE" }, { 0x0201, "LBDOWN" }, { 0x0202, "LBUP" },
+    { 0x0210, "PARENTNOTIFY" }, { 0x0215, "CAPTURECHANGED" }, { 0, 0 }
+};
+
+static void add(LPCSTR s)
+{
+    while (*s && nseq < (int)sizeof(seq) - 1)
+        seq[nseq++] = *s++;
+    seq[nseq] = 0;
+}
+
+static void note(HWND h, UINT m, WPARAM w, LPARAM l)
+{
+    char b[40];
+    int i;
+    if (!rec || m == 0x000F || m == 0x0085 || m == 0x0014 || m == 0x0019 ||
+        m == 0x0113 || m == 0x0118 || m == 0x0121)
+        return;
+    for (i = 0; mn[i].n && mn[i].m != m; i++)
+        ;
+    if (mn[i].n)
+        wsprintf(b, " %c:%s", wname(h), (LPSTR)mn[i].n);
+    else
+        wsprintf(b, " %c:%04X", wname(h), m);
+    add(b);
+    switch (m) {                        /* Kurzform der Argumente   */
+    case 0x0007: case 0x0008:
+        wsprintf(b, "(%c)", wname((HWND)w)); add(b); break;
+    case 0x0006: case 0x0086: case 0x000A: case 0x0018: case 0x001C:
+        wsprintf(b, "(%u)", LOWORD(w) ? 1 : 0); add(b); break;
+    case 0x0111:
+        wsprintf(b, "(%u/%u)", w, HIWORD(l)); add(b); break;
+    case 0x0210:
+        wsprintf(b, "(%u)", w); add(b); break;
+    case 0x0020:
+        wsprintf(b, "(%c,%d,%X)", wname((HWND)w), (int)LOWORD(l), HIWORD(l)); add(b); break;
+    case 0x0046: case 0x0047:
+        wsprintf(b, "(%X)", ((WINDOWPOS FAR *)l)->flags); add(b); break;
+    case 0x0021:
+        wsprintf(b, "(%d,%X)", (int)LOWORD(l), HIWORD(l)); add(b); break;
+    case 0x0201: case 0x0202:
+        wsprintf(b, "(%X,%d,%d)", w, (int)LOWORD(l), (int)HIWORD(l)); add(b); break;
+    default:
+        if (m >= 0x0400 && m < 0x0500) {    /* EM_/CB_ und interne     */
+            wsprintf(b, "(%X,%lX)", w, l); add(b);
+        }
+    }
+}
+
+LRESULT CALLBACK __export LogProc(HWND h, UINT m, WPARAM w, LPARAM l)
+{
+    note(h, m, w, l);
+    return DefWindowProc(h, m, w, l);
+}
+LRESULT CALLBACK __export SubA(HWND h, UINT m, WPARAM w, LPARAM l)
+{ note(h, m, w, l); return CallWindowProc((FARPROC)old_a, h, m, w, l); }
+LRESULT CALLBACK __export SubB(HWND h, UINT m, WPARAM w, LPARAM l)
+{ note(h, m, w, l); return CallWindowProc((FARPROC)old_b, h, m, w, l); }
+LRESULT CALLBACK __export SubC(HWND h, UINT m, WPARAM w, LPARAM l)
+{ note(h, m, w, l); return CallWindowProc((FARPROC)old_c, h, m, w, l); }
+LRESULT CALLBACK __export SubCE(HWND h, UINT m, WPARAM w, LPARAM l)
+{ note(h, m, w, l); return CallWindowProc((FARPROC)old_ce, h, m, w, l); }
+
+static void pump(void)
+{
+    MSG m;
+    int n;
+    for (n = 0; n < 100 && PeekMessage(&m, 0, 0, 0, PM_REMOVE); n++) {
+        TranslateMessage(&m);
+        DispatchMessage(&m);
+    }
+}
+
+static void start(void) { pump(); nseq = 0; seq[0] = 0; rec = 1; }
+
+/* Folge in Stuecken zu 8 Eintraegen, dazu Fokus und Capture danach */
+static void stop(LPCSTR k)
+{
+    char key[40], b[40];
+    int i = 0, n = 0, part = 0, s0;
+    pump();
+    rec = 0;
+    while (seq[i]) {
+        s0 = i;
+        for (n = 0; seq[i] && n < 8; ) {
+            i++;
+            if (seq[i] == ' ' || !seq[i])
+                n++;
+        }
+        {
+            char c = seq[i];
+            seq[i] = 0;
+            wsprintf(key, "%s.%d", (LPSTR)k, ++part);
+            lg_raw(key, seq + s0 + 1);
+            seq[i] = c;
+        }
+    }
+    if (!part) {
+        wsprintf(key, "%s.1", (LPSTR)k);
+        lg_raw(key, "-");
+    }
+    wsprintf(key, "%s.danach", (LPSTR)k);
+    wsprintf(b, "Fokus=%c Capture=%c Aktiv=%c", wname(GetFocus()),
+             wname(GetCapture()), wname(GetActiveWindow()));
+    lg_raw(key, b);
+}
+
+static WNDPROC sub(HWND h, FARPROC p)
+{
+    return (WNDPROC)SetWindowLong(h, GWL_WNDPROC, (LONG)p);
+}
+
+int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
+{
+    WNDCLASS wc;
+    HWND P;
+    (void)hp; (void)cmd; (void)show;
+    inst = hi;
+    lg_open(hi, "R_MSG");
+    lg_group("USER.Seq");
+    SetCursorPos(2, 470);               /* Maus weit weg von allen Fenstern */
+    wc.style = 0; wc.lpfnWndProc = LogProc; wc.cbClsExtra = 0;
+    wc.cbWndExtra = 0; wc.hInstance = hi; wc.hIcon = 0;
+    wc.hCursor = LoadCursor(0, IDC_ARROW);
+    wc.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1);
+    wc.lpszMenuName = 0; wc.lpszClassName = "R_Log";
+    RegisterClass(&wc);
+
+    start();
+    P = hw[0] = CreateWindow("R_Log", "Folge", WS_OVERLAPPEDWINDOW | WS_VISIBLE,
+                             100, 100, 300, 200, 0, 0, hi, NULL);
+    stop("CreateWindow.P");
+
+    start();
+    hw[1] = CreateWindow("EDIT", "a", WS_CHILD | WS_VISIBLE | WS_BORDER | ES_AUTOHSCROLL,
+                         10, 10, 100, 20, P, (HMENU)101, hi, NULL);
+    hw[2] = CreateWindow("EDIT", "b", WS_CHILD | WS_VISIBLE | WS_BORDER | ES_AUTOHSCROLL,
+                         10, 40, 100, 20, P, (HMENU)102, hi, NULL);
+    hw[3] = CreateWindow("COMBOBOX", "", WS_CHILD | WS_VISIBLE | CBS_DROPDOWN | WS_VSCROLL,
+                         150, 10, 100, 100, P, (HMENU)103, hi, NULL);
+    hw[4] = GetWindow(hw[3], GW_CHILD);
+    hw[5] = CreateWindow("BUTTON", "d", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+                         150, 60, 60, 24, P, (HMENU)104, hi, NULL);
+    stop("Kinder");
+    lg_yes("Kinder.A", hw[1] != 0);
+    lg_yes("Kinder.B", hw[2] != 0);
+    lg_yes("Kinder.Combo", hw[3] != 0);
+    lg_yes("Kinder.D", hw[5] != 0);
+    lg_yes("Combo.Edit", hw[4] != 0 && GetDlgCtrlID(hw[4]) == 1001);
+    old_a = sub(hw[1], MakeProcInstance((FARPROC)SubA, hi));
+    old_b = sub(hw[2], MakeProcInstance((FARPROC)SubB, hi));
+    old_c = sub(hw[3], MakeProcInstance((FARPROC)SubC, hi));
+    if (hw[4])
+        old_ce = sub(hw[4], MakeProcInstance((FARPROC)SubCE, hi));
+
+    start(); SetFocus(hw[1]); stop("SetFocus.A");
+    start(); SetFocus(hw[2]); stop("SetFocus.B");
+    start(); SetFocus(hw[3]); stop("SetFocus.Combo");
+    start(); SetFocus(hw[1]); stop("SetFocus.A.vonCombo");
+    start(); SetFocus(0); stop("SetFocus.0");
+    start(); SetFocus(hw[1]); stop("SetFocus.A.von0");
+
+    start(); SetCapture(hw[1]); stop("SetCapture.A");
+    start(); ReleaseCapture(); stop("ReleaseCapture.A");
+    start(); SetCapture(hw[4]); stop("SetCapture.CE");
+    start(); SetCapture(hw[2]); stop("SetCapture.B.vonCE");
+    start(); ReleaseCapture(); stop("ReleaseCapture.B");
+
+    /* Klick, wie ihn die Maus ausloest: Fokus auf B, dann A angeklickt */
+    SetFocus(hw[2]);
+    start();
+    SendMessage(hw[1], WM_LBUTTONDOWN, MK_LBUTTON, MAKELONG(5, 5));
+    stop("Klick.A.down");
+    start();
+    SendMessage(hw[1], WM_LBUTTONUP, 0, MAKELONG(5, 5));
+    stop("Klick.A.up");
+    /* Excel-Fall: Feld des Kombinationsfelds hat den Fokus, Klick woanders */
+    start();
+    SendMessage(hw[4], WM_LBUTTONDOWN, MK_LBUTTON, MAKELONG(5, 5));
+    SendMessage(hw[4], WM_LBUTTONUP, 0, MAKELONG(5, 5));
+    stop("Klick.CE");
+    start();
+    SendMessage(hw[2], WM_LBUTTONDOWN, MK_LBUTTON, MAKELONG(5, 5));
+    SendMessage(hw[2], WM_LBUTTONUP, 0, MAKELONG(5, 5));
+    stop("Klick.B.vonCE");
+    start();
+    SetWindowText(hw[3], "xyz");
+    stop("SetWindowText.Combo");
+    start();
+    SendMessage(hw[3], CB_SHOWDROPDOWN, 1, 0);
+    stop("ShowDropDown.1");
+    start();
+    SendMessage(hw[3], CB_SHOWDROPDOWN, 0, 0);
+    stop("ShowDropDown.0");
+    /* offene Liste, Feld hat den Fokus, dann Fokus woanders (Excel) */
+    SetFocus(hw[3]);
+    start();
+    SendMessage(hw[3], CB_SHOWDROPDOWN, 1, 0);
+    stop("ShowDropDown.1.Fokus");
+    start(); SetFocus(hw[1]); stop("SetFocus.A.offen");
+    lg_num("GetDroppedState", (int)SendMessage(hw[3], CB_GETDROPPEDSTATE, 0, 0));
+
+    SetFocus(hw[1]);
+    start(); EnableWindow(hw[1], FALSE); stop("EnableWindow.A.aus");
+    start(); EnableWindow(hw[1], TRUE); stop("EnableWindow.A.an");
+
+    start();
+    hw[6] = CreateWindow("R_Log", "Zweites", WS_OVERLAPPEDWINDOW | WS_VISIBLE,
+                         150, 150, 200, 120, 0, 0, hi, NULL);
+    stop("CreateWindow.Q");
+    start(); SetActiveWindow(P); stop("SetActiveWindow.P");
+    start(); SetFocus(hw[6]); stop("SetFocus.Q");
+    start(); DestroyWindow(hw[6]); hw[6] = 0; stop("DestroyWindow.Q");
+
+    SetFocus(hw[2]);
+    start(); DestroyWindow(hw[2]); hw[2] = 0; stop("DestroyWindow.B.fokus");
+    start(); DestroyWindow(P); stop("DestroyWindow.P");
+    lg_close();
+    return 0;
+}

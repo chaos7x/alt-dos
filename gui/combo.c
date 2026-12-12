@@ -35,6 +35,8 @@
 #define WS_BORDER       0x00800000UL
 #define WS_VSCROLL      0x00200000UL
 #define ES_AUTOHSCROLL  0x0080
+#define ES_COMBOBOX     0x0200                  /* Feld eines Kombifelds  */
+#define WM_LBUTTONUP    0x0202
 #define LBS_NOTIFY      0x0001
 #define LBS_SORT        0x0002
 #define CBS_SORT        0x0100
@@ -93,13 +95,15 @@ static void notify(struct wnd FAR *w, WORD code)
     send_msg(w->parent, WM_COMMAND, w->id, MAKELONG(HW(w - ww), code));
 }
 
+static char cbuf[260];                          /* Text, nur kurz benutzt  */
+
 static short cursel(struct cb *c) { return (short)send_msg(c->lb, 0x0409, 0, 0); }
 
 /* Text der Auswahl ins Feld (DROPDOWN/SIMPLE) bzw. neu zeichnen */
 static void sel_to_field(struct cb *c)
 {
     short s = cursel(c);
-    static char t[260];
+    char *t = cbuf;
     if (c->ed) {
         t[0] = 0;
         if (s >= 0)
@@ -120,34 +124,88 @@ static void set_sel(struct cb *c, struct wnd FAR *w, short s, int tell)
         notify(w, CBN_SELCHANGE);
 }
 
-/* Klappliste verfolgen; mouse: Taste ist beim Aufklappen gedrueckt */
-static void drop(struct cb *c, struct wnd FAR *w, int mouse)
+/* Text des Feldes in der Liste suchen (wie Windows 3.1 beim Aufklappen:
+   erst genau, dann als Anfang; R_MSG "ShowDropDown.1") */
+static void field_to_sel(struct cb *c)
 {
-    static MSG msg;
-    struct wnd FAR *lw = wptr(c->lb);
-    short x, y, cx, cy, old, n, ih;
-    BYTE lbtn = mouse ? 1 : 0, moved = 0, ok = 0;
-    if (!lw || c->drop)
+    char *t = cbuf;
+    short k;
+    if (!c->ed)
         return;
+    send_msg(c->ed, WM_GETTEXTLENGTH, 0, 0);
+    send_msg(c->ed, WM_GETTEXT, sizeof(cbuf), (DWORD)(void FAR *)t);
+    k = (short)send_msg(c->lb, 0x0423, (WORD)-1, (DWORD)(void FAR *)t);
+    if (k < 0) {
+        send_msg(c->ed, WM_GETTEXTLENGTH, 0, 0);
+        send_msg(c->ed, WM_GETTEXT, sizeof(cbuf), (DWORD)(void FAR *)t);
+        k = t[0] ? (short)send_msg(c->lb, 0x0410, (WORD)-1, (DWORD)(void FAR *)t) : -1;
+    }
+    if (k >= 0)
+        send_msg(c->lb, 0x0407, k, 0);
+}
+
+/* Klappliste zeigen (c->drop = 1); 0, wenn es sie nicht mehr gibt */
+static int show_drop(struct cb *c, struct wnd FAR *w)
+{
+    struct wnd FAR *lw = wptr(c->lb);
+    short x, y, cx, cy, n, ih;
+    if (!lw || c->drop)
+        return 0;
     notify(w, CBN_DROPDOWN);                    /* fuellt evtl. die Liste */
     if (!wptr(c->h) || !(lw = wptr(c->lb)))
-        return;
+        return 0;
+    field_to_sel(c);
     x = w->wr.left; y = w->wr.bottom; cx = w->wr.right - w->wr.left;
-    cy = c->droph; old = cursel(c); n = (short)send_msg(c->lb, 0x040C, 0, 0);
+    cy = c->droph; n = (short)send_msg(c->lb, 0x040C, 0, 0);
     ih = (short)send_msg(c->lb, 0x0422, 0, 0);
     if (ih < 1) ih = FONT_H;
     if (n * ih + 4 < cy)                        /* nicht laenger als noetig */
         cy = (n ? n : 1) * ih + 4;
     if (y + cy > SCR_H)
         y = w->wr.top - cy;
-    if (!track_on(c->h))
-        return;
     MoveWindow(c->lb, x, y, cx, cy, 0);
-    send_msg(c->lb, 0x0407, old, 0);
     wnd_raise(c->lb);
     ShowWindow(c->lb, 4);
     c->drop = 1;
     InvalidateRect(c->h, 0, 0);
+    return 1;
+}
+
+/* Klappliste schliessen: offen ohne Verfolgung (CB_SHOWDROPDOWN) gleich,
+   sonst endet die Schleife in drop() und meldet selbst */
+static void close_drop(struct cb *c, struct wnd FAR *w)
+{
+    if (c->drop == 2) {
+        track_off();
+        return;
+    }
+    c->drop = 0;
+    if (wptr(c->lb))
+        ShowWindow(c->lb, 0);
+    InvalidateRect(c->h, 0, 0);
+    notify(w, CBN_CLOSEUP);
+}
+
+/* Klappliste verfolgen; mouse: Taste ist beim Aufklappen gedrueckt */
+static void drop(struct cb *c, struct wnd FAR *w, int mouse)
+{
+    static MSG msg;
+    struct wnd FAR *lw;
+    short old, n, ih;
+    BYTE lbtn = mouse ? 1 : 0, moved = 0, ok = 0;
+    if (c->drop == 1)                           /* offen ohne Verfolgung  */
+        close_drop(c, w);
+    old = cursel(c);
+    if (c->drop || !show_drop(c, w))
+        return;
+    if (!track_on(c->h)) {
+        close_drop(c, w);
+        return;
+    }
+    c->drop = 2;
+    n = (short)send_msg(c->lb, 0x040C, 0, 0);
+    ih = (short)send_msg(c->lb, 0x0422, 0, 0);
+    if (ih < 1) ih = FONT_H;
     while (track_busy() && wptr(c->h)) {
         if (!user_get_msg(&msg, 0, 0, 0, 1, 1)) {
             PostQuitMessage(msg.wParam);
@@ -259,7 +317,7 @@ LONG FAR PASCAL combo_proc(HWND h, WORD m, WORD wp, DWORD lp)
         w->style &= ~(WS_BORDER | WS_VSCROLL);
         w->cr = w->wr;                          /* Rand/Leiste haben die Kinder */
         if (c->kind != 3) {
-            c->ed = CreateWindowEx(0, "EDIT", "", WS_CHILD | WS_VISIBLE | WS_BORDER | ES_AUTOHSCROLL,
+            c->ed = CreateWindowEx(0, "EDIT", "", WS_CHILD | WS_VISIBLE | WS_BORDER | ES_AUTOHSCROLL | ES_COMBOBOX,
                                    0, 0, cx - (c->kind == 1 ? 0 : BTN_W), FLD_H, h, ID_ED, w->hinst, 0);
             if (c->ed) wptr(c->ed)->task = w->task;
         } else
@@ -323,7 +381,7 @@ LONG FAR PASCAL combo_proc(HWND h, WORD m, WORD wp, DWORD lp)
         return 1;
     case WM_PAINT: {
         struct paintst ps;                  /* nicht static: BeginPaint kann an andere Tasks abgeben */
-        static char t[260];
+        static char t[260];                 /* eigener Puffer: Zeichnen kann abgeben */
         HDC dc = BeginPaint(h, (void FAR *)&ps);
         short l = w->cr.left, tp = w->cr.top, r = w->cr.right, b = tp + FLD_H;
         if (c->kind == 1) {
@@ -367,15 +425,30 @@ LONG FAR PASCAL combo_proc(HWND h, WORD m, WORD wp, DWORD lp)
         EndPaint(h, (void FAR *)&ps);
         return 0;
     }
+    /* Fokus wie Windows 3.1 (R_MSG): mit Feld gibt das Kombinationsfeld
+       den Fokus nur weiter; CBN_SETFOCUS folgt auf EN_SETFOCUS des Feldes
+       (mit EM_SETSEL alles), CBN_KILLFOCUS auf die interne 041Bh, die das
+       Feld statt EN_KILLFOCUS schickt */
     case WM_SETFOCUS:
-        if (c->ed)
+        if (c->ed) {
             SetFocus(c->ed);
-        else
-            InvalidateRect(h, 0, 0);
+            return 0;
+        }
+        InvalidateRect(h, 0, 0);
         notify(w, CBN_SETFOCUS);
         return 0;
     case WM_KILLFOCUS:
+        if (c->ed)
+            return 0;
         InvalidateRect(h, 0, 0);
+        notify(w, CBN_KILLFOCUS);
+        return 0;
+    case 0x041B:                                /* Feld hat den Fokus verloren */
+        send_msg(h, WM_LBUTTONUP, 0, MAKELONG(-1, -1));
+        if (c->drop)
+            close_drop(c, w);
+        if (c->ed)
+            send_msg(c->ed, 0x0401, 0, 0);      /* EM_SETSEL: keine Auswahl */
         notify(w, CBN_KILLFOCUS);
         return 0;
     case WM_ENABLE:
@@ -440,7 +513,16 @@ LONG FAR PASCAL combo_proc(HWND h, WORD m, WORD wp, DWORD lp)
         if (wp == ID_ED) {
             if (HIWORD(lp) == 0x0300) notify(w, CBN_EDITCHANGE);
             if (HIWORD(lp) == 0x0400) notify(w, CBN_EDITUPDATE);
-            if (HIWORD(lp) == 0x0200) notify(w, CBN_KILLFOCUS);
+            if (HIWORD(lp) == 0x0100) {         /* EN_SETFOCUS            */
+                send_msg(c->ed, 0x0401, 0, MAKELONG(0, -1));
+                notify(w, CBN_SETFOCUS);
+            }
+        } else if (c->drop == 1 && (HWND)LOWORD(lp) == c->lb) {
+            if (HIWORD(lp) == 1) {              /* offene Liste ohne Schleife: */
+                sel_to_field(c);                /* Klick waehlt und schliesst */
+                notify(w, CBN_SELCHANGE);
+                close_drop(c, w);
+            }
         } else if (wp == ID_LB && c->kind == 1) {
             if (HIWORD(lp) == 1) { sel_to_field(c); notify(w, CBN_SELCHANGE); }
             if (HIWORD(lp) == 2) notify(w, CBN_DBLCLK);
@@ -462,7 +544,7 @@ LONG FAR PASCAL combo_proc(HWND h, WORD m, WORD wp, DWORD lp)
             return 0;
         }
         {
-            static char t[260];
+            char *t = cbuf;
             send_msg(c->lb, 0x040A, cursel(c), (DWORD)(void FAR *)t);
             fstrncpy((LPSTR)lp, t, wp);
             ((LPSTR)lp)[wp - 1] = 0;
@@ -508,7 +590,12 @@ LONG FAR PASCAL combo_proc(HWND h, WORD m, WORD wp, DWORD lp)
         sel_to_field(c);
         return cursel(c) == (short)wp ? (LONG)(short)wp : -1L;
     case 0x040F:                                                         /* SHOWDROPDOWN */
-        if (wp && c->kind != 1) drop(c, w, 0);
+        if (c->kind == 1)                       /* wie Windows: ohne Schleife, */
+            return 1;                           /* die Liste bleibt offen  */
+        if (wp && !c->drop)
+            show_drop(c, w);
+        else if (!wp && c->drop)
+            close_drop(c, w);
         return 1;
     case 0x0410: return send_msg(c->lb, 0x041A, wp, 0);                  /* GETITEMDATA  */
     case 0x0411: return send_msg(c->lb, 0x041B, wp, lp);                 /* SETITEMDATA  */
@@ -524,7 +611,7 @@ LONG FAR PASCAL combo_proc(HWND h, WORD m, WORD wp, DWORD lp)
     case 0x0414:                                                         /* GETITEMHEIGHT */
         return (short)wp == -1 ? FLD_H - 6 : send_msg(c->lb, 0x0422, 0, 0);
     case 0x0415: case 0x0416: return 0;                                  /* EXTENDEDUI   */
-    case 0x0417: return c->drop;                                         /* GETDROPPEDSTATE */
+    case 0x0417: return c->drop != 0;                                         /* GETDROPPEDSTATE */
     }
     return DefWindowProc(h, m, wp, lp);
 }

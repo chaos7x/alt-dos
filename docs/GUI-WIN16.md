@@ -3382,6 +3382,17 @@ das Excel-Wort DS:52D8) und unserer Vollspur (F11):
 Geprüft in QEMU (8 MB): R_USER „USER.Edit“ gleich wie Windows 3.1;
 Excel 5 – Zelle anklicken und tippen geht wie bisher.
 
+Nachrichtenfolgen mit R_MSG (12.12.2026, `docs/WIN16-TEST.md` Stufe 3):
+die 041Bh und das WM_LBUTTONUP(−1,−1) schickt nicht Excel, sondern das
+Edit-Feld von Windows selbst (Excels Unterklasse reicht WM_KILLFOCUS nur
+weiter): ein Feld mit `ES_COMBOBOX` meldet beim Fokusverlust kein
+EN_KILLFOCUS, sondern schickt 041Bh(0,0) an das Kombinationsfeld; das
+schickt sich WM_LBUTTONUP(0, −1, −1), schließt eine offene Liste, setzt
+EM_SETSEL(0,0) und meldet CBN_KILLFOCUS. `edit.c`/`combo.c` machen es
+jetzt ebenso (Einzelheiten dort und in WIN16-TEST.md); R_MSG zeigt für
+Fokus, Klick und Klappliste dieselben Folgen wie Windows 3.1. Ob Excel
+damit wieder Tasten annimmt, prüft der Nutzer mit Excel.
+
 ## Verlauf aus CLAUDE.md
 
 Aus CLAUDE.md hierher verschoben (08.12.2026, Wunsch des Nutzers: CLAUDE.md
