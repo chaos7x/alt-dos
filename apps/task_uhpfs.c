@@ -37,6 +37,9 @@
 #include <i86.h>
 #include "fapi.h"
 
+/* Schaltjahr nach dem gregorianischen Kalender (2100 ist keins) */
+#define SCHALT(y)  (!((y) & 3) && ((y) % 100 || !((y) % 400)))
+
 #define BAND     0x4000UL
 #define NBMSEG   128                    /* 64 Mio. Sektoren = 32 GB      */
 #define MAXDN    32                     /* Tiefe eines Dnode-Baums       */
@@ -165,9 +168,9 @@ static unsigned long unix_now(void)
     if (!d)
         d = 1;
     for (k = 1970; k < y; k++)
-        days += (k & 3) ? 365 : 366;
+        days += SCHALT(k) ? 366 : 365;
     for (k = 0; k + 1 < m; k++)
-        days += md[k] + (k == 1 && !(y & 3));
+        days += md[k] + (k == 1 && SCHALT(y));
     days += d - 1;
     return (mul16(days, 43200) << 1) + mul16(tm >> 11, 3600) +
            ((tm >> 5) & 63) * 60U + (tm & 31) * 2U;

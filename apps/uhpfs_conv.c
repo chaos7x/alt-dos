@@ -87,9 +87,9 @@ static unsigned long dos2unix(unsigned dd, unsigned tm)
     if (!d)
         d = 1;
     for (k = 1970; k < y; k++)
-        days += (k & 3) ? 365 : 366;
+        days += SCHALT(k) ? 366 : 365;
     for (k = 0; k + 1 < m; k++)
-        days += md[k] + (k == 1 && !(y & 3));
+        days += md[k] + (k == 1 && SCHALT(y));
     days += d - 1;
     return (mul16(days, 43200) << 1) + mul16(tm >> 11, 3600) +
            ((tm >> 5) & 63) * 60U + (tm & 31) * 2U;

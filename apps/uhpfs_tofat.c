@@ -353,14 +353,14 @@ static void tf_dos(unsigned long t, unsigned char *dd, unsigned char *tt)
     unsigned long days = udiv(t, 86400UL), rem = t - (mul16(days, 43200) << 1);
     unsigned y = 1970, m = 0, yl, ml, h, mi, s;
     for (;;) {
-        yl = (y & 3) ? 365 : 366;
+        yl = SCHALT(y) ? 366 : 365;
         if (days < yl)
             break;
         days -= yl;
         y++;
     }
     for (;;) {
-        ml = md[m] + (m == 1 && !(y & 3));
+        ml = md[m] + (m == 1 && SCHALT(y));
         if (days < ml)
             break;
         days -= ml;

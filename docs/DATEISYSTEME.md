@@ -830,6 +830,11 @@ Microsofts exFAT-Spezifikation von 2019), kein fremder Code:
   (`mtime_fat`): 2038–2106 richtig, vor 1980 als 1.1.1980, nach 2106
   als 31.12.2107 (Grenze des FAT-Formats). Dabei fiel auf, dass
   `to_fat` (`ifs/modutil.h`) 2100 als Schaltjahr zählte (`MU_LEAP`).
+  Dieselbe Rechnung (`y & 3`) ist danach überall berichtigt (Makro
+  `SCHALT`): HPFS.IFS, UHPFS (CHKDSK, CONVERT), REGSRV, KRB5, TZ,
+  Packprogramme (`arcutil.c`), APM-Weckzeit (`kernel/apm.c`) und
+  FILETIME in der GUI (`gui/k16x.c`); Formeln gegen Python `datetime`
+  für 1980–2107 geprüft.
   Geprüft in QEMU mit Dateien von 1965, 2025, 2040, 2100 und 2200
   (`debugfs sif … mtime`).
 - `IFS=EXFAT.IFS` (`ifs/exfat.c`) hängt exFAT ein (Typ 07h, Kennung

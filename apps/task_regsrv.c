@@ -34,6 +34,9 @@
 #include "util.h"
 #include "../include/regproto.h"
 
+/* Schaltjahr nach dem gregorianischen Kalender (2100 ist keins) */
+#define SCHALT(y)  (!((y) & 3) && ((y) % 100 || !((y) % 400)))
+
 typedef unsigned char  BYTE;
 typedef unsigned short WORD;
 typedef unsigned long  DWORD;
@@ -227,9 +230,9 @@ static DWORD fat_unix(DWORD f)
         m = 1;
     days = 3652;                        /* 1970 .. 1979                  */
     for (i = 1980; i < y; i++)
-        days += (i & 3) ? 365 : 366;
+        days += SCHALT(i) ? 366 : 365;
     days += md[m - 1] + dd - 1;
-    if (m > 2 && !(y & 3))
+    if (m > 2 && SCHALT(y))
         days++;
     s = mul16(days, 43200u);
     s += s;                             /* * 86400                       */

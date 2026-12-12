@@ -9,6 +9,9 @@
 #include "tls.h"
 #include "krb5.h"
 
+/* Schaltjahr nach dem gregorianischen Kalender (2100 ist keins) */
+#define SCHALT(y)  (!((y) & 3) && ((y) % 100 || !((y) % 400)))
+
 #define DosNet(fn, p, n)    fapi_call(FAPI_NET, (fn), (unsigned short)(p), (n))
 
 unsigned long au_mul16k(unsigned a, unsigned b);
@@ -97,16 +100,16 @@ static void civil(u32 t, unsigned *v)
     v[4] = s / 60;
     v[5] = s % 60;
     for (;;) {
-        yl = (y & 3) == 0 ? 366 : 365;
+        yl = SCHALT(y) ? 366 : 365;
         if (days < yl)
             break;
         days -= yl;
         y++;
     }
     for (m = 11; m > 0; m--)
-        if ((unsigned)days >= mdy[m] + ((y & 3) == 0 && m >= 2))
+        if ((unsigned)days >= mdy[m] + (SCHALT(y) && m >= 2))
             break;
-    days -= mdy[m] + ((y & 3) == 0 && m >= 2);
+    days -= mdy[m] + (SCHALT(y) && m >= 2);
     v[0] = y;
     v[1] = m + 1;
     v[2] = (unsigned)days + 1;
@@ -144,8 +147,8 @@ static u32 ptime(const u8 *p, unsigned n)
         return 0;
     days = 0;
     for (k = 1970; k < y; k++)
-        days += (k & 3) == 0 ? 366 : 365;
-    days += mdy[v[1] - 1] + v[2] - 1 + ((y & 3) == 0 && v[1] > 2);
+        days += SCHALT(k) ? 366 : 365;
+    days += mdy[v[1] - 1] + v[2] - 1 + (SCHALT(y) && v[1] > 2);
     return (au_mul16k((unsigned)days, 43200U) << 1) + au_mul16k(v[3], 3600) + v[4] * 60U + v[5];
 }
 

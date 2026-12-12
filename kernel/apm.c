@@ -105,8 +105,8 @@ static unsigned day_of(unsigned d)
     unsigned y = d >> 9, m = (d >> 5) & 15, n;
     if (m < 1 || m > 12)
         m = 1;
-    n = y * 365 + (y + 3) / 4 + cum[m - 1] + (d & 31);
-    if (m > 2 && (y & 3) == 0)
+    n = y * 365 + (y + 3) / 4 - (y > 120) + cum[m - 1] + (d & 31);
+    if (m > 2 && (y & 3) == 0 && y != 120)     /* 2100 kein Schaltjahr */
         n++;
     return n;
 }

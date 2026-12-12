@@ -30,6 +30,9 @@
 #include "../drivers/drvlib.h"
 #include "../include/ifsmod.h"
 
+/* Schaltjahr nach dem gregorianischen Kalender (2100 ist keins) */
+#define SCHALT(y)  (!((y) & 3) && ((y) % 100 || !((y) % 400)))
+
 #define IREQ ((struct ifs_req __far *)MK_FP(req_sel, req_off))
 
 void far_cpy(void __far *dst, const void __far *src, unsigned n);
@@ -298,14 +301,14 @@ static void to_fat(unsigned long t, unsigned short *date, unsigned short *time)
     days = udivmod(t, 86400UL);
     rem = dm_rem;
     for (;;) {
-        yl = (y & 3) ? 365 : 366;
+        yl = SCHALT(y) ? 366 : 365;
         if (days < yl)
             break;
         days -= yl;
         y++;
     }
     for (;;) {
-        ml = mdays[m] + (m == 1 && !(y & 3));
+        ml = mdays[m] + (m == 1 && SCHALT(y));
         if (days < ml)
             break;
         days -= ml;
@@ -795,9 +798,9 @@ static unsigned long from_fat(unsigned long ft)
     if (!d)
         d = 1;
     for (k = 1970; k < y; k++)
-        days += (k & 3) ? 365 : 366;
+        days += SCHALT(k) ? 366 : 365;
     for (k = 0; k + 1 < m; k++)
-        days += mdays[k] + (k == 1 && !(y & 3));
+        days += mdays[k] + (k == 1 && SCHALT(y));
     days += d - 1;
     return (mul16(days, 43200) << 1) + mul16(tm >> 11, 3600) +
            ((tm >> 5) & 63) * 60U + (tm & 31) * 2U;
