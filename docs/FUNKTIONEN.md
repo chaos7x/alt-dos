@@ -138,7 +138,8 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   Programme aus Borland-Werkzeugen/Delphi 1 (iterierte Datensegmente,
   Code aus eigenen Blöcken über PrestoChangoSelector) – die freie Shell
   Calmira II startet mit Taskleiste und Startmenü; GetWinFlags meldet
-  die echte CPU (Paint Shop Pro 3.11 verlangt einen 386).
+  die echte CPU (Paint Shop Pro 3.11 verlangt einen 386); Ressourcen mit
+  Namen auch über die Namenstabelle aus Windows 3.0 (mIRC-Setup).
   Beispiel
   `\DEMO\HALLOW.EXE`; Stand und Grenzen in `docs/GUI-WIN16.md`
 - Die Oberfläche läuft seit 6.6 auch mit 2 MB RAM (mit

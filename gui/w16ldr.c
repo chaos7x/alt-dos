@@ -965,6 +965,64 @@ static int res_eq(struct w16mod FAR *w, WORD id, LPCSTR want)
     return want[l] == 0;
 }
 
+static int nt_eq(const char FAR *a, LPCSTR b)     /* ohne Gross/klein */
+{
+    for (;; a++, b++) {
+        char x = *a, y = *b;
+        if (x >= 'a' && x <= 'z') x -= 32;
+        if (y >= 'a' && y <= 'z') y -= 32;
+        if (x != y)
+            return 0;
+        if (!x)
+            return 1;
+    }
+}
+
+/* Namenstabelle (RT_NAMETABLE, Typ 15) aus Windows 3.0: Ressourcen mit
+   Namen stehen dort als Zahl. Eintrag: WORD Laenge, WORD Typ (Zahl, Bit
+   15 = Typ als Name dahinter), WORD Kennung, Typname, Name (je mit 0).
+   Das Installationsprogramm von mIRC 5.91 (16 Bit) sucht so "INSTALL_DLG"
+   (Dialog 1). Ergebnis: Kennung oder 0. */
+static WORD res_nametab(int m, LPCSTR type, LPCSTR name)
+{
+    struct w16mod FAR *w = &wm[m];
+    WORD o = 2, cnt, k, sel, len, p, r = 0;
+    while (!r && o + 8 <= w->res_len) {
+        WORD tid = *(WORD FAR *)MKFP(w->res_sel, o);
+        if (!tid)
+            break;
+        cnt = *(WORD FAR *)MKFP(w->res_sel, o + 2);
+        o += 8;
+        if (tid != 0x800Fu) {
+            o += cnt * 12;
+            continue;
+        }
+        for (k = 0; !r && k < cnt; k++, o += 12) {
+            DWORD id = MAKELONG(o, m + 1);
+            len = (WORD)w16_res_size(id);
+            if ((sel = w16_res_load(m, id)) == 0)
+                continue;
+            for (p = 0; !r && p + 7 <= len; ) {
+                WORD FAR *e = MKFP(sel, p);
+                const char FAR *tn = MKFP(sel, p + 6), FAR *nm;
+                if (e[0] < 7 || p + e[0] > len)
+                    break;
+                nm = tn;
+                while (nm < (const char FAR *)MKFP(sel, p + e[0]) && *nm)
+                    nm++;
+                nm++;
+                if (e[1] & 0x8000u ? SELOF(type) && nt_eq(tn, type)
+                                   : !SELOF(type) && e[1] == OFFOF(type))
+                    if (nt_eq(nm, name))
+                        r = e[2];
+                p += e[0];
+            }
+            seg_del(sel);
+        }
+    }
+    return r;
+}
+
 DWORD w16_res_find(int m, LPCSTR type, LPCSTR name)
 {
     struct w16mod FAR *w;
@@ -982,10 +1040,12 @@ DWORD w16_res_find(int m, LPCSTR type, LPCSTR name)
             for (k = 0; k < cnt; k++, o += 12)
                 if (res_eq(w, *(WORD FAR *)MKFP(w->res_sel, o + 6), name))
                     return MAKELONG(o, m + 1);
-            return 0;
+            break;
         }
         o += cnt * 12;
     }
+    if (SELOF(name) && name[0] != '#' && (k = res_nametab(m, type, name)) != 0)
+        return w16_res_find(m, type, MKFP(0, k & 0x7FFF));
     return 0;
 }
 

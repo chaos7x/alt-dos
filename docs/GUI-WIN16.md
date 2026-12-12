@@ -3490,6 +3490,16 @@ und WF_80x87 nur mit Koprozessor – W3.11 mit `WIN /S` auf dem 486 meldet
 `gui/k16x.c`. In QEMU geprüft: Setup kopiert nach `C:\PSP`, PSP startet,
 neues Bild (MDI), Öffnen-Dialog, `GAMMA.TIF` wird angezeigt.
 
+Zweiter Shareware-Prüfstein, mIRC 5.91 (16 Bit, gleiche Quelle): das
+Installationsprogramm meldete „Unable to display dialog“. Es ruft
+`DialogBox(hInst, "INSTALL_DLG")`, die Ressourcentabelle kennt aber nur
+Zahlen – den Namen löst die **Namenstabelle** aus Windows 3.0 auf
+(RT_NAMETABLE, Typ 15: je Eintrag Länge, Typ, Kennung, Typname, Name).
+`w16_res_find` sucht nach einem Fehlschlag mit Namen dort (`res_nametab`
+in `gui/w16ldr.c`) und dann nach der Zahl. In QEMU geprüft: Setup
+installiert nach `C:\mIRC`, mIRC startet mit Über-Dialog und
+Einstellungen (Baum der Kategorien).
+
 ## Verlauf aus CLAUDE.md
 
 Aus CLAUDE.md hierher verschoben (08.12.2026, Wunsch des Nutzers: CLAUDE.md
