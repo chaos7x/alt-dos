@@ -7,12 +7,13 @@ cd "$(dirname "$0")"
 B=build
 mkdir -p $B
 
-# Programme: 286-Befehle (-2), laufen so auch unter AT-DOS 5.x;
-# Kernel, Treiber, IFS: 386 (-3) ab AT-DOS 6.0
-# Programme (6.6): 386-Code. Watcom setzt bei -3 kein __386__ - eigenes
-# Makro CPU386 fuer 32-Bit-Stellen; 5.x uebersetzt dieselbe Quelle mit -2.
+# Kernel, Treiber, IFS: 386 (-3) ab AT-DOS 6.0; Programme (6.6) auch.
+# Watcom setzt bei -3 kein __386__ - eigenes Makro CPU386 fuer
+# 32-Bit-Stellen, ueberall wo mit -3 gebaut wird (seit 12.12.2026 auch
+# KCFLAGS: vorher griff ein #ifdef CPU386 in Kernel, Treibern und IFS nie).
+# 5.x uebersetzt dieselbe Quelle mit -2 ohne CPU386.
 CFLAGS="-q -ms -3 -s -zl -zls -zp1 -d0 -ox -wx -we -DCPU386"
-KCFLAGS="-q -ms -3 -s -zl -zls -zp1 -d0 -ox -wx -we"
+KCFLAGS="-q -ms -3 -s -zl -zls -zp1 -d0 -ox -wx -we -DCPU386"
 # exFAT schreibend (EXFAT.IFS, UEXFAT /F) nur mit EXFAT_RW=1: Microsoft-
 # Patente laufen bis 2027/2028, Abbilder und Releases bleiben lesend
 # (Entscheidung des Nutzers, 11.12.2026, docs/EXFAT-BOOT.md)

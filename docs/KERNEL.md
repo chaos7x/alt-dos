@@ -246,7 +246,10 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
 Entscheidung des Nutzers (01.12.2026), umgesetzt nach der Freigabe von 6.5.
 Programme werden auf `main` mit `-3 -DCPU386` übersetzt, crt0 und der
 DOS-Stub mit `-DCPU386` (`cpu 386`); `5.x` übersetzt dieselbe Quelle mit
-`-2`.
+`-2`. Kernel, Treiber und IFS-Module (`KCFLAGS`, ebenfalls `-3`) bekamen
+`-DCPU386` erst am 12.12.2026 – bis dahin hätte eine Weiche dort immer den
+`#else`-Zweig gebaut. Es gab dort noch keine; ATDOS.SYS, alle `.SYS`,
+`.IFS` und `.EXE` blieben nach der Änderung bytegleich.
 
 - `fapi_entry_` (start.asm): unter dem bisherigen Rahmen (14 Worte, FRAME)
   liegen PUSHAD, FS, GS (18 Worte). Rücksprung: GS, FS, POPAD (obere

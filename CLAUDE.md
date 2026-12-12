@@ -91,7 +91,8 @@ Vorbilder der Zeit (Windows 3.1 erweitert, OS/2 2.0) brauchten real
 Regeln auf `main` (6.0); für `5.x` gelten weiter die 5.0-Regeln (nur
 286-Befehle, kooperativ):
 - **Kernel, Treiber, IFS: 386-Befehle** (`cpu 386`, Watcom `-3`,
-  build.sh `KCFLAGS`); 486-Befehle (BSWAP, XADD, CMPXCHG, INVD, WBINVD,
+  build.sh `KCFLAGS`, seit 12.12.2026 auch mit `-DCPU386` – vorher griff
+  ein `#ifdef CPU386` dort nie); 486-Befehle (BSWAP, XADD, CMPXCHG, INVD, WBINVD,
   INVLPG) nur hinter der Prüfung beim Start (`cpu_486`, AC-Flag) und
   immer mit 386-Weg daneben (Entscheidung des Nutzers, 09.12.2026: eine
   6.x-Linie ab 386, 486 zur Laufzeit, letzte 6.x = finale 16-Bit-Version,

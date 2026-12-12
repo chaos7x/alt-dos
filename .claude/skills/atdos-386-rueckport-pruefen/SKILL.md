@@ -13,7 +13,7 @@ description: "Use when checking AT-DOS code on main for 386-only constructs with
 - Was ohnehin nur auf dem 386 geht (Paging, V86, DOS-Boxen, 32-Bit-TSS, `cpu_486`), kommt nicht nach 5.x und braucht keine Weiche. Es gehört höchstens als „nicht rückportierbar“ in den Bericht.
 
 ## Bauschalter (build.sh, vor der Prüfung frisch nachsehen)
-- main: `CFLAGS` = `-3 … -DCPU386` (Programme), `KCFLAGS` = `-3` **ohne** `-DCPU386` (Kernel, die meisten Treiber in `drivers/`, IFS-Module; Ausnahme: einige Netztreiber wie `wd8003.c` mit `CFLAGS`, also mit `CPU386`). GUI (`GCFLAGS`/`GXFLAGS`) bleibt `-2`.
+- main: `CFLAGS` = `-3 … -DCPU386` (Programme), `KCFLAGS` = `-3 … -DCPU386` (Kernel, die meisten Treiber in `drivers/`, IFS-Module; seit 12.12.2026 mit `CPU386`, vorher ohne; einige Netztreiber wie `wd8003.c` bauen mit `CFLAGS`). GUI (`GCFLAGS`/`GXFLAGS`) bleibt `-2` ohne `CPU386`.
 - 5.x: `CFLAGS` = `-2` ohne `CPU386`. Vergleich: `git show origin/5.x:build.sh | grep -n "CFLAGS="`.
 - NASM: `apps/crt0.asm` und `stub/scrt.asm` schalten mit `%ifdef CPU386` zwischen `cpu 386` und `cpu 286`. `drivers/dcrt0.asm` steht fest auf `cpu 386`. Bootcode: `boot/mbr.asm`, `hdboot.asm`, `hpfsboot.asm` bleiben `cpu 286`; `fat32boot.asm` ist `cpu 386` (FAT32 gibt es auf dem 286 nicht).
 - Bestehende Weichen als Muster: `apps/crypto.c` mit `apps/crypt386.asm`, `apps/sha512.c` mit `apps/sha5386.asm`, `apps/lzma.c`/`flate.c` mit `apps/arc386.asm`. Die Assembler-Datei wird nur auf main gelinkt, im `#else` steht die C-Fassung.
@@ -23,7 +23,7 @@ description: "Use when checking AT-DOS code on main for 386-only constructs with
 2. **Inline-Assembler und `#pragma aux`** mit 386-Registern oder -Befehlen: `eax`…`edi`, `fs`, `gs`, `movzx`, `movsx`, `pushad`, `popad`, `shld`, `shrd`, `bt*`, `set*`, `jecxz`, `cdq`, `cwde`, `lfs`, `lgs`, `lss`, Zugriffe auf `cr*`/`dr*`, sowie handkodierte Präfixe `0x66`/`0x67` in `db`-Folgen.
 3. **NASM-Dateien** mit `cpu 386` ohne `%ifdef CPU386`, oder ohne `cpu`-Zeile, aber mit den Befehlen und Registern aus Punkt 2.
 4. **C-Code, der sich auf 386-Verhalten verlässt**, zum Beispiel FS/GS als freie Segmentregister, 32-Bit-Portzugriffe (`inpd`/`outpd`, PCI CF8h/CFCh) oder Annahmen über den Speicher über 16 MB. Bei Treibern für ISA-Karten, die auch nach 5.x sollen (Merkliste: WD8003, 3C503, 3C509, PCNETISA), genau hinsehen.
-5. **`#ifdef CPU386` an der falschen Stelle.** `KCFLAGS` setzt `CPU386` nicht. Eine Weiche in Code, der mit `KCFLAGS` gebaut wird (Kernel, IFS, die meisten Treiber), greift also nie: dann steht immer der `#else`-Zweig im Bau.
+5. **`#ifdef CPU386` an der falschen Stelle.** Bis 12.12.2026 setzte `KCFLAGS` `CPU386` nicht (behoben; damals gab es dort keine Weiche, die Abbilder blieben bytegleich). Heute greift eine Weiche nur in GUI-Code (`GCFLAGS`/`GXFLAGS`, `-2`) nie: dort steht immer der `#else`-Zweig im Bau. Nach jeder Änderung an den Schaltern in build.sh nachsehen, ob jeder Bau mit `-3` auch `-DCPU386` hat.
 
 ## Vorgehen
 1. Frischen Stand holen: `git pull --rebase`, dazu `git fetch origin 5.x`.
@@ -42,6 +42,6 @@ description: "Use when checking AT-DOS code on main for 386-only constructs with
 - **Weiche**, wenn der 386-Weg messbar schneller ist (Rechenkern, enge Schleife) oder der 286 dafür eine ganz andere Technik braucht. Dann:
   - C: `#ifdef CPU386` mit 386-Fassung (oft Aufruf in eine eigene `*386.asm`), `#else` mit gleichwertiger C-Fassung. Beide Zweige testen.
   - NASM: wie `apps/crt0.asm`, `%ifdef CPU386` → `cpu 386`, `%else` → `cpu 286`. Reine 386-Kerne in eine eigene Datei, die build.sh nur auf main linkt.
-  - In Kernel-, Treiber- und IFS-Code wirkt `CPU386` nicht (siehe oben). Dort entweder 286-tauglich schreiben oder den Schalter bewusst im Bau ergänzen und das mit dem Projektinhaber klären.
+  - In Kernel-, Treiber- und IFS-Code wirkt `CPU386` seit 12.12.2026 (KCFLAGS). In GUI-Code nicht: dort 286-tauglich schreiben.
   - 486-Befehle nur im Kernel hinter `cpu_486` und immer mit 386-Weg daneben; das betrifft 5.x nicht.
 - Jede neue Weiche in `docs/KERNEL.md` (Abschnitt „Programme als 386-Code“) vermerken. Was nach 5.x soll, kommt in die Merkliste von `5.x`.
