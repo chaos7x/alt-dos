@@ -782,7 +782,28 @@ Erster Vergleich: 112 gleich, 273 ungeklärt. Gefunden und behoben:
 - **Abbilden** (LPtoDP/DPtoLP und alle Zeichenwege) rundet wie Windows
   (halbe weg von 0) statt abzuschneiden.
 
-Stand danach: R_GDI 303 gleich, 2 frei (RectInRegion/RectVisible
+Zweiter Schritt (12./13.12.2026):
+
+- **Linien**: die Nebenachse rückt erst, wenn die genaue Lage die Mitte
+  überschritten hat (Gleichstand bleibt), `LSTEP` in gdi.c.
+- **SetPixel** liefert die Farbe, die der Punkt jetzt hat (einfarbig
+  schwarz/weiß), außerhalb -1.
+- **Breite Stifte**: an jedem Punkt der dünnen Linie ein Quadrat w × w,
+  Endpunkt eingeschlossen (waagerecht/senkrecht punktgleich, schräg ist
+  Windows je Zeile einen Punkt breiter – offen); Rectangle mit breitem
+  Stift mittig auf dem Rand, PS_INSIDEFRAME innen.
+- **ROP2**: alle 16 Arten (vorher nur Kopie, XOR, NOT), auch für die
+  Pinselfüllung von Rectangle/Ellipse (Windows wendet die ROP2 dort an).
+- **Ellipse**: Halbachsen (w − ½)/2 um die Mitte des Rechtecks; ein
+  Punkt gehört dazu, wenn |dy| ≤ yk(dx) + 0,4 oder |dx| ≤ xk(dy) + 0,4;
+  Rand = Punkte mit einem Nachbarn draußen. Große und mittlere Ellipsen
+  punktgleich, sehr kleine (3×3, 5×9) weichen in den Ecken ab; ohne
+  Stift 1 kleiner, flacher als 2 Punkte zeichnet Windows nichts.
+
+Diskette 3 war mit dem größeren GUI.EXE voll – TOUCH und TEE liegen
+jetzt auf Diskette 4.
+
+Stand nach dem ersten Schritt: R_GDI 303 gleich, 2 frei (RectInRegion/RectVisible
 „teils“: Windows liefert 0101h), 80 ungeklärt. Offen: Stifte (Breite,
 Stile, Bresenham-Regel bei Gleichstand), ROP2, Ellipsen/Bögen/RoundRect
 und elliptische Regionen, WINDING, PolyPolygon, Schraffuren, BitBlt-ROPs

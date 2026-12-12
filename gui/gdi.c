@@ -2580,6 +2580,8 @@ static BYTE dpick(DWORD rgb, BYTE FAR *pa, BYTE FAR *pb)
     return (BYTE)bk;
 }
 static void cfill(struct dcs FAR *d, short x0, short y0, short x1, short y1, PIX c, BYTE rop);
+static PIX rop2px(BYTE r2, PIX P, PIX D);
+static BYTE ropof(struct dcs FAR *d);
 /* Drucker (einfarbige Seite): Pinselfarben als 8x8-Raster (geordnet,
    Bayer) statt der Schwelle hell/dunkel - wie die Druckertreiber von
    Windows; graue und farbige Flaechen bleiben unterscheidbar. Das Muster
@@ -2796,10 +2798,6 @@ static void patfill(struct dcs FAR *d, short x0, short y0, short x1, short y1,
     short i, j, ox, oy;
     tgt(d);
     ox = d->ox + d->bx; oy = d->oy + d->by;
-    if (r3 != 0xF0)
-        for (nmint = 0, i = 0; i < 8; i++)
-            if (r3 & (1 << i))
-                mint[nmint++] = (BYTE)i;
     for (j = 0; j < 8; j++) {
         pbm[j] = 0;
         for (i = 0; i < 8; i++) {
@@ -2828,6 +2826,10 @@ static void pat_core(struct dcs FAR *d, short x0, short y0, short x1, short y1,
     short i, j, y, x;
     WORD b, b0, b1;
     RECT r;
+    if (r3 != 0xF0)
+        for (nmint = 0, i = 0; i < 8; i++)
+            if (r3 & (1 << i))
+                mint[nmint++] = (BYTE)i;
     if (tnp <= 4)                       /* Ebenen: Byte je Zeile, am     */
         for (p = 0; p < tnp; p++)       /* Bildschirm-x ausgerichtet     */
             for (j = 0; j < 8; j++) {
@@ -2900,13 +2902,32 @@ static void pat_core(struct dcs FAR *d, short x0, short y0, short x1, short y1,
         gdi_dirty(r.left, r.top, r.right, r.bottom);
     }
 }
-/* Pinsel fuellen: Muster oder Farbe */
+/* ROP2 (1..16) als ROP3 ohne Quelle: Bit (P << 2 | S << 1 | D) */
+static BYTE r2to3(BYTE n)
+{
+    BYTE i, o = 0;
+    for (i = 0; i < 8; i++)
+        if (((n - 1) >> ((((i >> 2) & 1) << 1) | (i & 1))) & 1)
+            o |= (BYTE)(1 << i);
+    return o;
+}
+/* Pinsel fuellen: Muster oder Farbe; die ROP2 des DC gilt auch fuer
+   die Fuellung (Windows 3.1, R_GDI ROP2.*: Rectangle mit R2_XORPEN) */
 static void gfill(struct dcs FAR *d, short x0, short y0, short x1, short y1, struct gobj *br)
 {
+    BYTE r3 = d->rop2 >= 1 && d->rop2 <= 16 ? r2to3(d->rop2) : 0xF0;
     if (br->width && pbk[br->width - 1])
-        patfill(d, x0, y0, x1, y1, br, 0xF0);
-    else
+        patfill(d, x0, y0, x1, y1, br, r3);
+    else if (r3 == 0xF0)
         bfill(d, x0, y0, x1, y1, br->color);
+    else {
+        tgt(d);
+        if (((tnp == 4 && !hc && !b8) || tnp == 1) && !(br->color >> 24)
+            && wd_pat(br->color, tnp == 1))
+            pat_core(d, x0, y0, x1, y1, r3, d->ox + d->bx, d->oy + d->by);
+        else
+            cfill(d, x0, y0, x1, y1, rp(br->color), ropof(d));
+    }
 }
 
 /* Rechteck (Bildschirm) mit Clipping fuellen */
@@ -2920,7 +2941,20 @@ static void cfill(struct dcs FAR *d, short x0, short y0, short x1, short y1, PIX
         rect_and(&r, &d->c.r[i]);
         if (r.left >= r.right || r.top >= r.bottom)
             continue;
-        rfill(r.left, r.top, r.right, r.bottom, c, rop);
+        if (rop & 0x80) {               /* seltene ROP2: Punkt fuer Punkt */
+            short x, y;
+            PIX P = c, M = PWHITE;
+            if (tnp == 4) { if (P > 15) P = i16[(BYTE)P]; M = 15; }
+            else if (tnp == 1) P = pmono(c) ? PWHITE : 0;
+            if (r.left < 0) r.left = 0;
+            if (r.top < 0) r.top = 0;
+            if (r.right > tw) r.right = tw;
+            if (r.bottom > th) r.bottom = th;
+            for (y = r.top; y < r.bottom; y++)
+                for (x = r.left; x < r.right; x++)
+                    rfill(x, y, x + 1, y + 1, rop2px(rop & 0x1F, P, getpx(x, y)) & M, 0);
+        } else
+            rfill(r.left, r.top, r.right, r.bottom, c, rop);
         gdi_dirty(r.left, r.top, r.right, r.bottom);
     }
 }
@@ -2932,19 +2966,82 @@ static void cpixel(struct dcs FAR *d, short x, short y, PIX c, BYTE rop)
 
 static BYTE ropof(struct dcs FAR *d)
 {
-    return d->rop2 == 7 ? 1 : d->rop2 == 6 ? 2 : 0;   /* XORPEN, NOT */
+    if (d->rop2 == 13 || d->rop2 < 1 || d->rop2 > 16)
+        return 0;                       /* COPYPEN                      */
+    return d->rop2 == 7 ? 1 : d->rop2 == 6 ? 2 : (BYTE)(0x80 | d->rop2);
+}
+/* allgemeine ROP2 (R2_BLACK .. R2_WHITE, R_GDI ROP2.*): Ergebnisbit
+   = Bit ((P << 1) | D) von rop2 - 1, je Bit des Punktwerts */
+static PIX rop2px(BYTE r2, PIX P, PIX D)
+{
+    PIX v = 0;
+    r2--;
+    if (r2 & 1) v |= ~P & ~D;
+    if (r2 & 2) v |= ~P & D;
+    if (r2 & 4) v |= P & ~D;
+    if (r2 & 8) v |= P & D;
+    return v;
 }
 
 
+/* Schritt einer Linie: Hauptachse je Punkt, Nebenachse erst, wenn die
+   genaue Lage die Mitte ueberschritten hat - bei Gleichstand bleibt sie
+   (R_GDI Linien: (10,10)-(50,14) steigt bei x = 16, 26, 36, 46) */
+#define LSTEP_INIT \
+    dx = x1 > x0 ? (long)x1 - x0 : (long)x0 - x1; \
+    dy = y1 > y0 ? (long)y1 - y0 : (long)y0 - y1; \
+    sx = x0 < x1 ? 1 : -1; sy = y0 < y1 ? 1 : -1; e = 0; \
+    e2 = dx >= dy
+#define LSTEP \
+    if (e2) { x0 += sx; e += 2 * dy; if (e > dx) { y0 += sy; e -= 2 * dx; } } \
+    else { y0 += sy; e += 2 * dx; if (e > dy) { x0 += sx; e -= 2 * dy; } }
+/* Stiftbreite in Geraetepunkten (Breite 0 und 1 = duenn) */
+static short pwid(struct dcs FAR *d, struct gobj *p)
+{
+    long w;
+    if (!p || p->width <= 1)
+        return 1;
+    w = p->width;
+    if (d->mm != 1 && d->wex)
+        w = mdr(w, d->vex, d->wex);
+    if (w < 0) w = -w;
+    return w < 1 ? 1 : (short)w;
+}
+/* Breite Linie wie Windows 3.1 (R_GDI Stift.3/.5): an jedem Punkt der
+   duennen Linie ein Quadrat w x w, Endpunkt eingeschlossen */
+static void wline(struct dcs FAR *d, short x0, short y0, short x1, short y1, short w, PIX c)
+{
+    long dx, dy, e, e2;
+    short sx, sy, lo = w / 2, hi = w - w / 2;
+    BYTE ro = ropof(d);
+    if (y0 == y1 || x0 == x1) {
+        short t;
+        if (x1 < x0) { t = x0; x0 = x1; x1 = t; }
+        if (y1 < y0) { t = y0; y0 = y1; y1 = t; }
+        cfill(d, x0 - lo, y0 - lo, x1 + hi, y1 + hi, c, ro);
+        return;
+    }
+    LSTEP_INIT;
+    for (;;) {
+        cfill(d, x0 - lo, y0 - lo, x0 + hi, y0 + hi, c, ro);
+        if (x0 == x1 && y0 == y1)
+            break;
+        LSTEP;
+    }
+}
 static void cline(struct dcs FAR *d, short x0, short y0, short x1, short y1)
 {
     struct gobj *p = optr(d->pen);
     long dx, dy, e, e2;
-    short sx, sy;
+    short sx, sy, w;
     PIX c;
     if (!p || p->style == 5)            /* PS_NULL                      */
         return;
     c = rp(p->color);
+    if ((w = pwid(d, p)) > 1) {
+        wline(d, x0, y0, x1, y1, w, c);
+        return;
+    }
     if (y0 == y1) {
         if (x1 < x0) { e = x0; x0 = x1 + 1; x1 = e + 1; }
         cfill(d, x0, y0, x1, y0 + 1, c, ropof(d));
@@ -2957,18 +3054,12 @@ static void cline(struct dcs FAR *d, short x0, short y0, short x1, short y1)
     }
     /* long: bei Koordinaten ueber 16.383 lief short ueber (Schleife ohne
        Ende, R_GDI "Linien.Clip") */
-    dx = x1 > x0 ? (long)x1 - x0 : (long)x0 - x1;
-    dy = y1 > y0 ? (long)y0 - y1 : (long)y1 - y0;
-    sx = x0 < x1 ? 1 : -1;
-    sy = y0 < y1 ? 1 : -1;
-    e = dx + dy;
+    LSTEP_INIT;
     for (;;) {
         if (x0 == x1 && y0 == y1)
             break;                      /* letzter Punkt nicht (Windows) */
         cpixel(d, x0, y0, c, ropof(d));
-        e2 = 2 * e;
-        if (e2 >= dy) { e += dy; x0 += sx; }
-        if (e2 <= dx) { e += dx; y0 += sy; }
+        LSTEP;
     }
 }
 
@@ -3851,7 +3942,20 @@ BOOL API Rectangle(HDC h, short l, short t, short r, short b)
         else                            /* wie Windows: ohne Stift nur  */
             gfill(d, l, t, r - 1, b - 1, br);   /* rechts/unten 1 kleiner */
     }
-    if (pn && pn->style != 5) {
+    if (pn && pn->style != 5 && pwid(d, pn) > 1) {
+        /* breiter Stift: Rahmen mittig auf dem Rand (R_GDI Stift.5),
+           PS_INSIDEFRAME ganz innen */
+        short w = pwid(d, pn), xl = l, xr = r - 1, yt = t, yb = b - 1;
+        PIX c = rp(pn->color);
+        if (pn->style == 6) {
+            xl += w / 2; yt += w / 2;
+            xr = r - (w - w / 2); yb = b - (w - w / 2);
+        }
+        wline(d, xl, yt, xr, yt, w, c);
+        wline(d, xl, yb, xr, yb, w, c);
+        wline(d, xl, yt, xl, yb, w, c);
+        wline(d, xr, yt, xr, yb, w, c);
+    } else if (pn && pn->style != 5) {
         PIX c = rp(pn->color);
         BYTE ro = ropof(d);
         cfill(d, l, t, r, t + 1, c, ro);
@@ -3861,12 +3965,64 @@ BOOL API Rectangle(HDC h, short l, short t, short r, short b)
     }
     return 1;
 }
+/* a * b <= c * e fuer vorzeichenlose 32-Bit-Werte (64-Bit-Produkt aus
+   16-Bit-Haelften, ohne long long) */
+static void m64(DWORD a, DWORD b, DWORD FAR *hi, DWORD FAR *lo)
+{
+    DWORD al = a & 0xFFFFU, ah = a >> 16, bl = b & 0xFFFFU, bh = b >> 16;
+    DWORD ll = al * bl, lh = al * bh, hl = ah * bl, mid;
+    mid = (ll >> 16) + (lh & 0xFFFFU) + (hl & 0xFFFFU);
+    *lo = (ll & 0xFFFFU) | (mid << 16);
+    *hi = ah * bh + (lh >> 16) + (hl >> 16) + (mid >> 16);
+}
+static int mle(DWORD a, DWORD b, DWORD c, DWORD e)
+{
+    DWORD h1, l1, h2, l2;
+    m64(a, b, &h1, &l1);
+    m64(c, e, &h2, &l2);
+    return h1 < h2 || (h1 == h2 && l1 <= l2);
+}
+/* Punkt in der Ellipse wie Windows 3.1 (aus R_GDI Ellipse abgeleitet,
+   fuer mittlere und grosse Ellipsen punktgenau): Halbachsen (w - 1/2)/2,
+   Mitte des Rechtecks; drin, wenn |dy| <= yk(dx) + 0,4 (Spalte) oder
+   |dx| <= xk(dy) + 0,4 (Zeile). Doppelte Koordinaten DX, DY (Abstand
+   zur Mitte x 2), A4 = 4 Halbachse = 2 w - 1 */
+static int ell_c(long D, long E, long A4, long B4)
+{
+    long s = 10 * E - 8, q;
+    if (s <= 0)
+        return 1;
+    if (2 * D >= A4)
+        return 0;
+    q = A4 * A4 - 4 * D * D;
+    return mle((DWORD)(4 * s * s), (DWORD)(A4 * A4), (DWORD)(100 * B4 * B4), (DWORD)q);
+}
+static int ell_in(long DX, long DY, long A4, long B4)
+{
+    if (DX < 0) DX = -DX;
+    if (DY < 0) DY = -DY;
+    return ell_c(DX, DY, A4, B4) || ell_c(DY, DX, B4, A4);
+}
+/* linker Rand der Zeile y (l..r-1, t..b-1), r = leer */
+static short ell_l(short l, short t, short r, short b, short y)
+{
+    long A4 = 2L * (r - l) - 1, B4 = 2L * (b - t) - 1, DY = 2L * y - (t + b - 1);
+    short lo = l, hi = (short)((l + r - 1) / 2);
+    if (y < t || y >= b || !ell_in(2L * hi - (l + r - 1), DY, A4, B4))
+        return r;
+    while (lo < hi) {                   /* erster Punkt drin            */
+        short m = (short)((lo + hi) / 2);
+        if (ell_in(2L * m - (l + r - 1), DY, A4, B4)) hi = m; else lo = m + 1;
+    }
+    return lo;
+}
 BOOL API Ellipse(HDC h, short l, short t, short r, short b)
 {
     struct dcs FAR *d = dptr(h);
     struct gobj *br, *pn;
-    long a, bb, x, y, a2, b2;
-    short cx2, cy2, yy;
+    short y, L, Lu, Ld, R, e, np;
+    BYTE ro;
+    PIX c = 0;
     if (gx_hook) {
         short gxa[4];
         gxa[0] = l;
@@ -3880,41 +4036,37 @@ BOOL API Ellipse(HDC h, short l, short t, short r, short b)
     br = optr(d->brush);
     pn = optr(d->pen);
     l = LX(d, l); r = LX(d, r); t = LY(d, t); b = LY(d, b);
-    a = (r - l) / 2; bb = (b - t) / 2;
-    if (a <= 0 || bb <= 0)
-        return 1;
-    cx2 = l + r; cy2 = t + b;           /* doppelte Mitte               */
-    /* x = a * sqrt(b^2 - y^2) / b, Wurzel mit 4 Nachkommabits - ohne
-       Ueberlauf auch bei Radien ueber 200 (Drucker, 300 dpi); der Rand
-       verbindet die Zeilen waagerecht (oben und unten sonst Luecken) */
-    b2 = bb * bb;
-    a2 = a;                             /* x der vorigen Zeile          */
-    for (yy = 0; yy <= bb; yy++) {
-        long v = (b2 - (long)yy * yy) << 8, lo = 0, hi = 16 * bb, x1;
-        while (lo < hi) {
-            long m = (lo + hi + 1) / 2;
-            if (m * m <= v) lo = m; else hi = m - 1;
+    if (l > r) { y = l; l = r; r = y; }
+    if (t > b) { y = t; t = b; b = y; }
+    np = !pn || pn->style == 5;
+    if (np) { r--; b--; }               /* ohne Stift 1 kleiner (Windows) */
+    if (r - l < 2 || b - t < 2)
+        return 1;                       /* Windows zeichnet nichts       */
+    if (!np) c = rp(pn->color);
+    ro = ropof(d);
+    Lu = r;
+    L = ell_l(l, t, r, b, t);
+    for (y = t; y < b; y++) {
+        Ld = ell_l(l, t, r, b, y + 1);
+        if (L < r) {
+            R = l + r - 1 - L;
+            /* Rand: Punkte, deren Nachbar oben/unten draussen liegt */
+            e = Lu >= r || Ld >= r ? R + 1 : Lu < Ld ? Lu : Ld;
+            if (e > R) e = R + 1;
+            if (e <= L) e = L + 1;
+            if (np) {
+                if (br && br->style != 1)
+                    gfill(d, L, y, R + 1, y + 1, br);
+            } else {
+                if (br && br->style != 1 && e <= l + r - 1 - e)
+                    gfill(d, e, y, l + r - e, y + 1, br);
+                cfill(d, L, y, e, y + 1, c, ro);
+                if (l + r - e > e - 1)
+                    cfill(d, l + r - e > e ? l + r - e : e, y, R + 1, y + 1, c, ro);
+            }
         }
-        x = (a * lo + 8 * bb) / (16 * bb);
-        y = yy;
-        x1 = yy && a2 - 1 > x ? a2 - 1 : x;
-        a2 = x;
-        if (br && br->style != 1) {
-            gfill(d, (short)(cx2 / 2 - x), (short)(cy2 / 2 - y), (short)(cx2 / 2 + x), (short)(cy2 / 2 - y + 1), br);
-            if (y)
-                gfill(d, (short)(cx2 / 2 - x), (short)(cy2 / 2 + y), (short)(cx2 / 2 + x), (short)(cy2 / 2 + y + 1), br);
-        }
-        if (pn && pn->style != 5) {
-            PIX c = rp(pn->color);
-            short xl = (short)(cx2 / 2 - x1), xr = (short)(cx2 / 2 - x + 1);
-            short ul = (short)(cx2 / 2 + x - 1), ur = (short)(cx2 / 2 + x1);
-            if (xr <= xl) xr = xl + 1;
-            if (ur <= ul) ur = ul + 1;
-            cfill(d, xl, (short)(cy2 / 2 - y), xr, (short)(cy2 / 2 - y + 1), c, 0);
-            cfill(d, ul, (short)(cy2 / 2 - y), ur, (short)(cy2 / 2 - y + 1), c, 0);
-            cfill(d, xl, (short)(cy2 / 2 + y), xr, (short)(cy2 / 2 + y + 1), c, 0);
-            cfill(d, ul, (short)(cy2 / 2 + y), ur, (short)(cy2 / 2 + y + 1), c, 0);
-        }
+        Lu = L;
+        L = Ld;
     }
     return 1;
 }
@@ -3978,8 +4130,20 @@ DWORD API SetPixel(HDC h, short x, short y, DWORD c)
             return 1;
     }
     if (!d) return 0;
-    cpixel(d, LX(d, x), LY(d, y), rp(c), 0);
-    return px_rgb(rp(c));
+    {
+        short X = LX(d, x), Y = LY(d, y), i;
+        cpixel(d, X, Y, rp(c), 0);
+        tgt(d);
+        /* Windows 3.1 (R_GDI SetPixel): ausserhalb -1, sonst die Farbe,
+           die der Punkt jetzt hat (einfarbig: schwarz oder weiss) */
+        if (X < 0 || Y < 0 || X >= tw || Y >= th)
+            return 0xFFFFFFFFUL;
+        for (i = 0; i < d->c.n; i++)
+            if (X >= d->c.r[i].left && X < d->c.r[i].right &&
+                Y >= d->c.r[i].top && Y < d->c.r[i].bottom)
+                return px_rgb(getpx(X, Y));
+        return 0xFFFFFFFFUL;
+    }
 }
 DWORD API GetPixel(HDC h, short x, short y)
 {
