@@ -1829,9 +1829,11 @@ er dessen verworfenen Code nicht nachladen konnte – die GUI hielt den
 Speicher und stand mitten in einer Plattenoperation (Einzelheiten
 CLAUDE.md „Office 4.2c mit 4 MB bis zum Ende“). Jetzt wartet das Nachladen.
 Geprüft: QEMU 4 MB „Minimal“ bis zum Neustart, „Programme“ zeigt die Gruppe
-Microsoft Office; 86Box 386DX/40 mit 4 MB ebenso (~40 min ab Start). Weiter offen: Optionen-Dialog von „Minimal“
+Microsoft Office; 86Box 386DX/40 mit 4 MB ebenso (~40 min ab Start). Damals offen: Optionen-Dialog von „Minimal“
 breiter als 640 Punkte, Symbole der Setup-Meldungen zeigen ein Fenster
-statt eines Fragezeichens.
+statt eines Fragezeichens – beides am 12.12.2026 nicht mehr zu sehen
+(QEMU 16 MB: Optionsseite passt in 640×480, „Frage zum Umstieg“ zeigt
+das Fragezeichen).
 
 Danach die installierten Programme mit 4 MB (06.12.2026, „Kannst du es
 testen“): Word 6 lud nicht – der Kernel brach die GUI mit „Ausgelagertes
@@ -2650,7 +2652,8 @@ Vorschau richtig, gedruckt über Strg+P an LPT1 (QEMU `-parallel file:`):
 drei Seiten, 128 KB PCL in 5 s, Inhalt wie die Vorschau. Neue Seiten
 werden direkt in der Bitmap gelöscht (PatBlt rechnete in Twips).
 Word und LPT in 86Box erledigt (10.12.2026, siehe unten „Word an LPT1
-in 86Box“). Offen: Excel/PowerPoint an LPT in 86Box, Graustufen
+in 86Box“). Excel/PowerPoint an LPT in 86Box erledigt (10.12.2026,
+siehe „Stufe 3b“ unten). Damals offen: Graustufen
 (erledigt in Stufe 2a), Farbe (Stufe 2b), Druckerwahl (Stufe 2c), Stiftbreiten, INT 3Dh (FWAIT-Emulator)
 wird nur übergangen.
 
