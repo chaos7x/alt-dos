@@ -4288,12 +4288,17 @@ HWND API SetFocus(HWND h)
         if (!wptr(h) || (focus == h && t != w))
             return o;
     }
+    /* wie Windows 3.1 (R_MSG "SetFocus.B.*InKill"): der neue Fokus gilt
+       schon waehrend WM_KILLFOCUS (GetFocus liefert ihn, ein erneutes
+       SetFocus darauf kehrt gleich zurueck - WinVN rief es dort und lief
+       sonst bis zum Stapelueberlauf); setzt das Programm den Fokus dabei
+       woandershin, bekommt h kein WM_SETFOCUS mehr */
     {
         HWND c = focus;
+        focus = h;
         if (c && wptr(c))
             send_msg(c, WM_KILLFOCUS, h, 0);
-        focus = h;
-        if (h)
+        if (h && focus == h && wptr(h))
             send_msg(h, WM_SETFOCUS, c, 0);
     }
     return o;

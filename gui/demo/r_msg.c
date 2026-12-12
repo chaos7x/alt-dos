@@ -100,8 +100,24 @@ LRESULT CALLBACK __export LogProc(HWND h, UINT m, WPARAM w, LPARAM l)
     note(h, m, w, l);
     return DefWindowProc(h, m, w, l);
 }
+/* Fokus waehrend WM_KILLFOCUS von A (WinVN): 1 = GetFocus notieren,
+   2 = dazu noch einmal SetFocus auf das neue Fenster (hoechstens 3 mal),
+   3 = SetFocus auf P */
+static int kf_mode, kf_n;
 LRESULT CALLBACK __export SubA(HWND h, UINT m, WPARAM w, LPARAM l)
-{ note(h, m, w, l); return CallWindowProc((FARPROC)old_a, h, m, w, l); }
+{
+    note(h, m, w, l);
+    if (m == WM_KILLFOCUS && kf_mode) {
+        char b[16];
+        wsprintf(b, " A:GF=%c", wname(GetFocus()));
+        add(b);
+        if (kf_mode == 2 && kf_n++ < 3)
+            SetFocus((HWND)w);
+        else if (kf_mode == 3 && kf_n++ < 1)
+            SetFocus(hw[0]);
+    }
+    return CallWindowProc((FARPROC)old_a, h, m, w, l);
+}
 LRESULT CALLBACK __export SubB(HWND h, UINT m, WPARAM w, LPARAM l)
 { note(h, m, w, l); return CallWindowProc((FARPROC)old_b, h, m, w, l); }
 LRESULT CALLBACK __export SubC(HWND h, UINT m, WPARAM w, LPARAM l)
@@ -207,6 +223,15 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     start(); SetFocus(hw[1]); stop("SetFocus.A.vonCombo");
     start(); SetFocus(0); stop("SetFocus.0");
     start(); SetFocus(hw[1]); stop("SetFocus.A.von0");
+    /* Fokus waehrend WM_KILLFOCUS abfragen bzw. neu setzen */
+    kf_mode = 1; start(); SetFocus(hw[2]); stop("SetFocus.B.GetFocusInKill");
+    SetFocus(hw[1]);
+    kf_mode = 2; kf_n = 0; start(); SetFocus(hw[2]); stop("SetFocus.B.nochmalInKill");
+    lg_num("Seq.SetFocus.B.nochmalInKill.anzahl", kf_n);
+    SetFocus(hw[1]);
+    kf_mode = 3; kf_n = 0; start(); SetFocus(hw[2]); stop("SetFocus.B.PinKill");
+    kf_mode = 0;
+    SetFocus(hw[1]);
 
     start(); SetCapture(hw[1]); stop("SetCapture.A");
     start(); ReleaseCapture(); stop("ReleaseCapture.A");

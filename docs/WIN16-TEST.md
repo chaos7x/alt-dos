@@ -651,6 +651,25 @@ Dialogklasse (Stil 2808h, 30 Fensterbytes), GetClassName liefert
 Umschalter und Symboltitel (8001h/8003h/8004h) haben hier keine
 Fensterklasse (frei). R_USER 203 gleich, 5 frei, 0 ungeklärt.
 
+### Fokus während WM_KILLFOCUS, Platzhalter der Dateisuche (WinVN)
+
+Aus dem Programmtest mit WinVN 0.99 (12.12.2026, Regel des Nutzers:
+USER-Fehler aus Programmtests wandern in die Testreihe):
+
+- R_MSG „SetFocus.B.GetFocusInKill/nochmalInKill/PinKill“: Windows 3.1
+  setzt den neuen Fokus schon vor WM_KILLFOCUS – GetFocus liefert dort
+  das neue Fenster, ein erneutes SetFocus darauf kehrt sofort zurück
+  (WinVN tat das und lief bei uns bis zum Stapelüberlauf); setzt das
+  Programm den Fokus dort woandershin, bekommt das ursprüngliche Ziel
+  WM_KILLFOCUS, aber nie WM_SETFOCUS. `SetFocus` in `gui/user.c` jetzt
+  ebenso.
+- R_KRNL „File.Suche.*“ (INT 21h 4Eh/4Fh in C:\RWILD): „*.“ und auch „*“
+  finden nur Namen ohne Endung, „?HNE.“ passt auf OHNE, „M*.“ nicht auf
+  MIT.TXT. `wmatch` in `gui/krnl.c` behandelt Muster ohne Punkt und „*.“
+  jetzt wie DOS (vorher passten beide auf alles).
+
+R_MSG 96 gleich, R_KRNL 153 gleich, beide 0 ungeklärt.
+
 ## Grenzen und Regeln
 
 - Prüfstufen: die Tests sind Programmlogik, QEMU genügt für AT-DOS;

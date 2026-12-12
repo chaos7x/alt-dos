@@ -11,6 +11,7 @@
 static char ini[144];
 static char b[256];
 static void t_tmpforce(void);
+static void t_wild(void);
 
 static void t_atom(void)
 {
@@ -217,6 +218,7 @@ static void t_file(void)
     n = lstrlen(b);
     lg_str("GetTempFileName.fest.name", n > 12 ? b + n - 12 : b);
     t_tmpforce();
+    t_wild();
 }
 
 /* INT 21h mit DS:DX = p (39h MKDIR, 3Ah RMDIR, 3Bh CHDIR); Rueckgabe AX,
@@ -330,6 +332,69 @@ static void t_tmpforce(void)
     lg_str("TmpForce.lw0.ende", lstrlen(nm) > 12 ? nm + lstrlen(nm) - 12 : nm);
     dos(0x3B, "C:\\");
     dos(0x3A, "C:\\RTMPDIR");
+}
+
+/* INT 21h 4Eh/4Fh (Suche) mit CX = 0, DTA vorher per 1Ah; Rueckgabe 0
+   oder -1 */
+static BYTE dta[64];
+static int dos_find(BYTE fn, LPCSTR p)
+{
+    WORD s = SELECTOROF(p), o = OFFSETOF(p), r = 0;
+    WORD ds2 = SELECTOROF((LPSTR)dta), do2 = OFFSETOF((LPSTR)dta);
+    BYTE f = fn;
+    _asm {
+        push ds
+        mov ah, 1Ah
+        mov dx, do2
+        mov ds, ds2
+        int 21h
+        mov ah, f
+        mov cx, 0
+        mov dx, o
+        mov ds, s
+        int 21h
+        pop ds
+        mov ax, 0
+        jnc ok
+        mov ax, 0FFFFh
+    ok: mov r, ax
+    }
+    return (int)r;
+}
+
+/* Platzhalter der Dateisuche (WinVN sucht mit "*." Dateien ohne Endung):
+   je Muster die gefundenen Namen in Verzeichnisreihenfolge */
+static void t_wild(void)
+{
+    static const char *const fn[] = { "OHNE", "MIT.TXT", "ZWEI.AB", "A", 0 };
+    static const char *const pat[] = { "*.", "*.*", "*", "*.TXT", "?HNE.", "M*.", "A.", 0 };
+    static char p[80], r[120];
+    int i, n;
+    HFILE f;
+    dos(0x39, "C:\\RWILD");
+    for (i = 0; fn[i]; i++) {
+        wsprintf(p, "C:\\RWILD\\%s", (LPSTR)fn[i]);
+        f = _lcreat(p, 0);
+        if (f != HFILE_ERROR)
+            _lclose(f);
+    }
+    for (i = 0; pat[i]; i++) {
+        wsprintf(p, "C:\\RWILD\\%s", (LPSTR)pat[i]);
+        r[0] = 0;
+        for (n = 0; n < 8 && dos_find(n ? 0x4F : 0x4E, p) == 0; n++) {
+            if (lstrlen(r) + 14 < (int)sizeof(r)) {
+                if (r[0]) lstrcat(r, ",");
+                lstrcat(r, (LPSTR)(dta + 30));
+            }
+        }
+        wsprintf(p, "Suche.%s", (LPSTR)pat[i]);
+        lg_str(p, r);
+    }
+    for (i = 0; fn[i]; i++) {
+        wsprintf(p, "C:\\RWILD\\%s", (LPSTR)fn[i]);
+        dos(0x41, p);
+    }
+    dos(0x3A, "C:\\RWILD");
 }
 
 static void t_mod(HINSTANCE hi)

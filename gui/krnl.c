@@ -1030,21 +1030,41 @@ char fbuf[264];                         /* auch cpl.c (Arbeitspuffer)   */
 static struct { DWORD pos, size; } fh[NFH];
 static struct fapi_dirent fd_e;
 
+static int wm_rec(const char *p, const char FAR *n);
+/* Platzhalter wie DOS (R_KRNL "Suche.*"): ein Muster ohne Punkt passt
+   nur auf Namen ohne Endung ("*" wie "*."), "*." ebenso */
 int wmatch(const char *p, const char FAR *n)
+{
+    const char *q;
+    const char FAR *m;
+    for (q = p; *q && *q != '.'; q++)
+        ;
+    if (!*q)
+        for (m = n; *m; m++)
+            if (*m == '.')
+                return 0;
+    return wm_rec(p, n);
+}
+static int wm_rec(const char *p, const char FAR *n)
 {
     for (;;) {
         if (*p == '*') {
             p++;
             if (!*p)
                 return 1;
-            if (*p == '.' && !p[1] && !*n)
+            /* "*." wie DOS: nur Namen ohne Endung (WinVN) */
+            if (*p == '.' && !p[1]) {
+                for (; *n; n++)
+                    if (*n == '.')
+                        return 0;
                 return 1;
+            }
             while (*n) {
-                if (wmatch(p, n))
+                if (wm_rec(p, n))
                     return 1;
                 n++;
             }
-            return wmatch(p, n);
+            return wm_rec(p, n);
         }
         if (!*p)
             return !*n;

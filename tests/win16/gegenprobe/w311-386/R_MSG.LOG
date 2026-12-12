@@ -22,6 +22,13 @@ USER.Seq.SetFocus.0.1 A:KILLFOCUS(0) P:COMMAND(101/512)
 USER.Seq.SetFocus.0.danach Fokus=0 Capture=0 Aktiv=P
 USER.Seq.SetFocus.A.von0.1 A:SETFOCUS(0) P:COMMAND(101/256)
 USER.Seq.SetFocus.A.von0.danach Fokus=A Capture=0 Aktiv=P
+USER.Seq.SetFocus.B.GetFocusInKill.1 A:KILLFOCUS(B) A:GF=B P:COMMAND(101/512) B:SETFOCUS(A) P:COMMAND(102/256)
+USER.Seq.SetFocus.B.GetFocusInKill.danach Fokus=B Capture=0 Aktiv=P
+USER.Seq.SetFocus.B.nochmalInKill.1 A:KILLFOCUS(B) A:GF=B P:COMMAND(101/512) B:SETFOCUS(A) P:COMMAND(102/256)
+USER.Seq.SetFocus.B.nochmalInKill.danach Fokus=B Capture=0 Aktiv=P
+USER.Seq.Seq.SetFocus.B.nochmalInKill.anzahl 1
+USER.Seq.SetFocus.B.PinKill.1 A:KILLFOCUS(B) A:GF=B B:KILLFOCUS(P) P:COMMAND(102/512) P:SETFOCUS(B) P:COMMAND(101/512)
+USER.Seq.SetFocus.B.PinKill.danach Fokus=P Capture=0 Aktiv=P
 USER.Seq.SetCapture.A.1 -
 USER.Seq.SetCapture.A.danach Fokus=A Capture=A Aktiv=P
 USER.Seq.ReleaseCapture.A.1 -
