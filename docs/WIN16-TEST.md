@@ -323,6 +323,13 @@ getrennt, je Fund ein Commit mit dem Testfall, der ihn zeigt.
     nicht; `GetKeyNameText` in gemischter statt Großschreibung.
 - Behoben wird danach getrennt, je Fund ein Commit mit dem Testfall.
 
+### Behoben (Freigabe des Nutzers, 12.12.2026)
+
+- Geschwisterliste der Kinder wie Windows: neue Kinder hinten,
+  `GW_CHILD` = zuerst angelegtes, `GW_HWNDNEXT` = das danach
+  (eigenes Feld `zl` neben dem Malrang `z`, `gui/user2.c`); überlappte
+  Fenster bekommen `WS_CLIPSIBLINGS`.
+
 ## Grenzen und Regeln
 
 - Prüfstufen: die Tests sind Programmlogik, QEMU genügt für AT-DOS;

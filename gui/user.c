@@ -2622,6 +2622,8 @@ HWND API CreateWindowEx(DWORD ex, LPCSTR cname, LPCSTR title, DWORD style,
     w->used = 1;
     w->cls = c + 1;
     w->style = style & ~(WS_VISIBLE | WS_MINIMIZE | WS_MAXIMIZE);   /* erst nach */
+    if (!(style & (WS_CHILD | 0x80000000UL)))  /* wie Windows: ueberlappte */
+        w->style |= 0x04000000UL;               /* Fenster WS_CLIPSIBLINGS  */
     w->exstyle = ex;                            /* WM_CREATE (wnd_state) */
     w->internal = cl[c].internal;
     w->proc = cl[c].proc;
@@ -2642,6 +2644,7 @@ HWND API CreateWindowEx(DWORD ex, LPCSTR cname, LPCSTR title, DWORD style,
     if (style & WS_CHILD) {                     /* relativ zum Elternteil) */
         w->parent = parent;
         w->z = ++zmax; win_gen++;                          /* Rang unter Geschwistern */
+        zl_back(w);                             /* Liste: hinten (Windows) */
         if (p) {
             x += p->cr.left;
             y += p->cr.top;
@@ -2854,6 +2857,12 @@ BOOL API SetWindowPos(HWND h, HWND after, short x, short y, short cx, short cy, 
     if (!(f & 4) && p) {
         struct wnd FAR *a = after > 1 && after < 0xFFFEu ? wptr(after) : 0;
         WORD i;
+        if (after == 0 || after == 0xFFFFu)
+            zl_front(w);
+        else if (after == 1)
+            zl_back(w);
+        else if (a && a->parent == w->parent && a != w)
+            zl_after(w, a);
         if (after == 0 || after == 0xFFFFu) {
             if (w->z != zmax) {
                 w->z = ++zmax; win_gen++;
@@ -3991,6 +4000,7 @@ BOOL API BringWindowToTop(HWND h)
 {
     struct wnd FAR *w = wptr(h);
     if (w && (w->style & WS_CHILD)) {           /* nur unter Geschwistern */
+        zl_front(w);
         if (w->z != zmax) {
             w->z = ++zmax; win_gen++;
             if (w->visible)

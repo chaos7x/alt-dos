@@ -352,6 +352,9 @@ struct wnd {
     WNDPROC proc;
     BYTE   extra[16];            /* GetWindowWord/Long ab 0            */
     WORD   z;                    /* Rang (groesser = oben)             */
+    WORD   zl;                   /* Kinder: Platz in der Geschwisterliste
+                                    (kleiner = vorn, GW_CHILD) - wie
+                                    Windows: neue Kinder hinten        */
     HMENU  menu;                 /* Menueleiste (oberste Fenster)      */
     HMENU  sysm;                 /* GetSystemMenu: eigenes Systemmenue */
     short  sb[2][3];             /* Bildlauf waagerecht/senkrecht: min, max, Stelle */
@@ -412,6 +415,9 @@ BOOL  API DestroyMenu(HMENU h);
 BOOL  API DrawIcon(HDC hdc, short x, short y, WORD h);
 WORD  API LoadIcon(WORD hinst, LPCSTR name);
 void  wnd_raise(HWND h);                       /* oben, ohne Aktivieren */
+void  zl_front(struct wnd FAR *w);              /* Kind: vorn in der Liste */
+void  zl_back(struct wnd FAR *w);               /* Kind: hinten           */
+void  zl_after(struct wnd FAR *w, struct wnd FAR *a);   /* hinter a       */
 int   track_on(HWND h);                       /* Maus/Tasten als MT_* an h */
 int   track_busy(void);
 void  track_off(void);

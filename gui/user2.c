@@ -25,20 +25,48 @@ BOOL API IsZoomed(HWND h);
 #define WS_MINIMIZE     0x20000000UL
 #define WS_MAXIMIZE     0x01000000UL
 
+/* ---- Geschwisterliste der Kinder ------------------------------------
+   Windows fuehrt Kinder in einer Liste: CreateWindow haengt hinten an,
+   GW_CHILD ist das zuerst angelegte, GW_HWNDNEXT das danach (Win16-
+   Vergleichstest R_USER, docs/WIN16-TEST.md). Gezeichnet wird weiter
+   nach z (neuer oben, wie die Malreihenfolge von Windows bei Kindern
+   ohne WS_CLIPSIBLINGS); SetWindowPos/BringWindowToTop stellen beides. */
+static WORD zl_lo = 0x8000u, zl_hi = 0x8000u;
+void zl_front(struct wnd FAR *w) { w->zl = --zl_lo; }
+void zl_back(struct wnd FAR *w)  { w->zl = ++zl_hi; }
+void zl_after(struct wnd FAR *w, struct wnd FAR *a)
+{
+    WORD i, t = a->zl;
+    for (i = 0; i < NWND; i++)
+        if (ww[i].used && &ww[i] != w && ww[i].parent == a->parent &&
+            (ww[i].style & WS_CHILD) && ww[i].zl > t && ++ww[i].zl > zl_hi)
+            zl_hi = ww[i].zl;
+    w->zl = t + 1;
+    if (w->zl > zl_hi)
+        zl_hi = w->zl;
+}
+/* Rang fuer GetWindow: groesser = weiter vorn */
+static WORD rk(struct wnd FAR *o)
+{
+    return (o->style & WS_CHILD) ? (WORD)~o->zl : o->z;
+}
+
 /* ---- GetWindow: Geschwister nach Rang (oben zuerst) ---------------- */
 static HWND sib(HWND par, WORD z, int how)
 {
     WORD i, best = 0, bz = 0;
     for (i = 0; i < NWND; i++) {
         struct wnd FAR *o = &ww[i];
+        WORD oz;
         if (!o->used || o->parent != par || HW(i) == desktop)
             continue;
-        if (how == 1 ? (!best || o->z > bz) :           /* oberstes      */
-            how == 2 ? (!best || o->z < bz) :           /* unterstes     */
-            how == 3 ? (o->z > z && (!best || o->z < bz)) :  /* darueber */
-                       (o->z < z && (!best || o->z > bz))) { /* darunter */
+        oz = rk(o);
+        if (how == 1 ? (!best || oz > bz) :             /* oberstes      */
+            how == 2 ? (!best || oz < bz) :             /* unterstes     */
+            how == 3 ? (oz > z && (!best || oz < bz)) :  /* darueber     */
+                       (oz < z && (!best || oz > bz))) { /* darunter     */
             best = i + 1;
-            bz = o->z;
+            bz = oz;
         }
     }
     return best ? HW(best - 1) : 0;
@@ -53,8 +81,8 @@ HWND API GetWindow(HWND h, WORD cmd)
     switch (cmd) {
     case 0: return sib(w->parent, 0, 1);        /* GW_HWNDFIRST          */
     case 1: return sib(w->parent, 0, 2);        /* GW_HWNDLAST           */
-    case 2: return sib(w->parent, w->z, 0);     /* GW_HWNDNEXT (darunter) */
-    case 3: return sib(w->parent, w->z, 3);     /* GW_HWNDPREV           */
+    case 2: return sib(w->parent, rk(w), 0);    /* GW_HWNDNEXT (darunter) */
+    case 3: return sib(w->parent, rk(w), 3);    /* GW_HWNDPREV           */
     case 4: return w->owner;                    /* GW_OWNER              */
     case 5: return sib(h, 0, 1);                /* GW_CHILD              */
     }
