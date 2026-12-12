@@ -344,6 +344,11 @@ leitet EXT2/EXT3 an UEXT2 weiter, FDISK „4. ext2“ (83h, `wipe83`).
 Kernel: `mod_refit` und `mod_rawok` in modfs.c (vol_reset hängt von
 Modul zu Modul um; leere 83h behält in `mount_ent` einen Buchstaben).
 C-Code ohne 32-Bit-Division, 286-tauglich; setzt (60) voraus.
+(63) Systemsteuerung, Schriftarten mit Anzeigenamen wie Windows 3.1
+(main 8feff1c, apps/task_control.c `f_ttname`/`f_fill`): Name aus der
+Tabelle 'name' der TTF/OTF in \DOS\FONTS, dazu WIN.INI [fonts],
+Liste sortiert, Entfernen löscht Datei bzw. Schlüssel. Reine
+Programmlogik, ohne 32-Bit-Multiplikation; mit CONTROL übernehmen.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
