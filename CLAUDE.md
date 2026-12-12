@@ -190,7 +190,8 @@ Wiederaufnahme“ (`docs/TREIBER.md` „APM-Schlaf“).
   `HPFSBOOT.BIN` (Bootblock für SYS) in `HDSYS5`, Diskette 5). `ext2.c` ->
   `EXT2.IFS` (ext2/3/4 lesend, ext2 und ext3 (Journal, eine Transaktion
   je Auftrag) seit 12.12.2026 auch schreibend – nach jedem Schreibtest
-  `e2fsck -fn`; CHKDSK über `UEXT2.EXE`, auch AUTOCHECK; Modul füllt es den DMA-Puffer selbst, `DH_BLKSYNC` BX = 1; Zeitzone über
+  `e2fsck -fn`; CHKDSK über `UEXT2.EXE`, auch AUTOCHECK; FORMAT
+  /FS:EXT2|EXT3 ebenso (`apps/uext2_fmt.c`, wie mke2fs, 12.12.2026); Modul füllt es den DMA-Puffer selbst, `DH_BLKSYNC` BX = 1; Zeitzone über
   `DH_TZ`, Stand `docs/EXT-SCHREIBEN.md`; Puffer `db`/`xb` fern in
   einem `DH_KSEG`-Segment, `le16`/`le32` dort fern über `MU_FARONLY`); lesend und schreibend (seit
   11.12.2026, nach jedem Schreibtest `fsck.exfat -n`): `exfat.c` ->
@@ -697,7 +698,9 @@ Was erledigt ist, steht mit Prüfung in den Dokumenten unter `docs/`
   `docs/DATEISYSTEME.md`), ext2/3/4 nur lesend und exFAT lesend als
   `EXT2.IFS`/`EXFAT.IFS` erledigt (11.12.2026), ext2 schreibend
   (Stufe 0/1, 12.12.2026), Journal nachspielen (Stufe 2) und ext3
-  schreibend (Stufe 3) und `UEXT2.EXE` (CHKDSK, Stufe 1b) erledigt, offen ext4
+  schreibend (Stufe 3) und `UEXT2.EXE` (CHKDSK, Stufe 1b) erledigt, FORMAT /FS:EXT2|EXT3
+  erledigt (12.12.2026, leere 83h bekommt einen Buchstaben, FDISK
+  „4. ext2“), offen ext4
   (`docs/EXT-SCHREIBEN.md`), NTFS als `.IFS`
   – `docs/DATEISYSTEME.md`; HPFS als Startlaufwerk für 6.6 (IFS-Module
   schreibbar und FX 2 – beides erledigt –, Bootblock als Micro-FSD, Rückport 5.x), NTFS als

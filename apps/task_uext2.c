@@ -4,6 +4,7 @@
  * CHKDSK.EXE wie UFAT/UHPFS/UEXFAT (Stufe 1b aus docs/EXT-SCHREIBEN.md):
  *
  *   UEXT2 Laufwerk: [/F] [/V] [/AUTO]
+ *   UEXT2 Laufwerk: /FORMAT [/FS:EXT3] [/Q] [/V:Bezeichnung]  (uext2_fmt.c)
  *
  * Durchgaenge wie bei e2fsck (eigener Code, nur das Verhalten aus der
  * Beschreibung von e2fsck nachgelesen):
@@ -1869,7 +1870,7 @@ static int load_gd(void)
 {
     unsigned long s0 = (first_data + 1) << sh, ns = ((ngrp << 5) + 511) >> 9, s;
     unsigned j;
-    if ((gds = seg_zero((unsigned)(ngrp << 5) < 16 ? 16 : (unsigned)(ngrp << 5))) == 0)
+    if ((gds = seg_zero((unsigned)(ngrp << 5))) == 0)   /* 2048: 0 = 64 KB */
         return -1;
     for (s = 0; s < ns; s++) {
         unsigned char __far *p = (unsigned char __far *)MK_FP(gds, (unsigned)s << 9);
@@ -1971,9 +1972,12 @@ static int do_check(void)
     return errors == 0 ? 0 : (fix && !broken && !left) ? 1 : 3;
 }
 
+#include "uext2_fmt.c"
+
 void main(void)
 {
     char *a = args;
+    int fmt = 0, quick = 0;
 
     drive = DosQCurDisk();
     DosGetArgs(args);
@@ -1984,7 +1988,20 @@ void main(void)
             break;
         if (a[1] == ':')
             drive = (unsigned)(up(a[0]) - 'A');
-        else if (a[0] == '/' && (up(a[1]) == 'F' || up(a[1]) == 'R'))
+        else if (a[0] == '/' && up(a[1]) == 'F' && up(a[2]) == 'O')
+            fmt = 1;
+        else if (a[0] == '/' && up(a[1]) == 'F' && up(a[2]) == 'S' && a[3] == ':')
+            f_ext3 = a[4] && a[5] && a[6] && a[7] == '3';   /* /FS:EXT3 */
+        else if (a[0] == '/' && up(a[1]) == 'F' && a[2] == ':')
+            ;                           /* /F:Groesse (Diskette)        */
+        else if (a[0] == '/' && up(a[1]) == 'Q')
+            quick = 1;
+        else if (a[0] == '/' && up(a[1]) == 'V' && a[2] == ':') {
+            unsigned k;
+            for (k = 0; a[3 + k] && a[3 + k] != ' ' && k < 16; k++)
+                flabel[k] = a[3 + k];
+            flabel[k] = 0;
+        } else if (a[0] == '/' && (up(a[1]) == 'F' || up(a[1]) == 'R'))
             fix = 1;
         else if (a[0] == '/' && up(a[1]) == 'V')
             verbose = 1;
@@ -1993,5 +2010,7 @@ void main(void)
         while (*a && *a != ' ')
             a++;
     }
+    if (fmt)
+        DosExit(do_format(quick));
     DosExit(do_check());
 }

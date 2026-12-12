@@ -9,6 +9,7 @@
  *
  * FORMAT selbst kennt kein Dateisystem: Es startet U<Dateisystem>.EXE
  * (Vorgabe FAT -> UFAT.EXE) aus \DOS\SYSTEM mit /FORMAT - wie CHKDSK.
+ * EXT2 und EXT3 legt beide UEXT2.EXE an (/FS:EXT3 wird weitergegeben).
  * /S macht den Datentraeger danach mit SYS startfaehig. Das Startlaufwerk
  * wird nicht formatiert.
  * ERRORLEVEL: 0 ok, 3 abgebrochen/Fehler, 4 falscher Aufruf.
@@ -62,7 +63,7 @@ void main(void)
     static char prog[16];
     char *a;
     unsigned d = 0xFFFF, k, r;
-    int quick = 0, sys = 0, vlab = 0, bk = 0;
+    int quick = 0, sys = 0, vlab = 0, bk = 0, ext;
 
     DosGetArgs(args);
     for (a = skip(args); *a; a = next_word(a)) {
@@ -97,7 +98,8 @@ void main(void)
             puts("Formatiert einen Datentr\x84ger.\r\n\r\n"
                  "FORMAT Laufwerk: [/V[:Bezeichnung]] [/Q] [/S] [/F:Gr\x94\xE1" "e] [/FS:Dateisystem]\r\n\r\n"
                  "  /V  Datentr\x84gerbezeichnung      /Q  Schnellformatierung\r\n"
-                 "  /S  Systemdateien \x81" "bertragen  /FS Dateisystem (Vorgabe nach FDISK: FAT, FAT32, HPFS)\r\n"
+                 "  /S  Systemdateien \x81" "bertragen  /FS Dateisystem: FAT, FAT32, HPFS, EXT2, EXT3\r\n"
+                 "                                 (Vorgabe nach dem Partitionstyp aus FDISK)\r\n"
                  "  /F  Diskettenformat: 360, 720, 1.2, 1.44, 2.88\r\n");
             return;
         } else {
@@ -124,8 +126,19 @@ void main(void)
         scopy(fs, "FAT32", sizeof(fs));     /* FAT32-Partition (FDISK)  */
     else if (!fs_given && fi.ptype == 0x07 && fi.fsname[0] == 'R' && fi.fsname[1] == 'A')
         scopy(fs, "HPFS", sizeof(fs));      /* leere HPFS-Partition (FDISK) */
+    else if (!fs_given && fi.ptype == 0x83)
+        scopy(fs, "EXT2", sizeof(fs));      /* Linux-Partition          */
+    ext = fs[0] == 'E' && fs[1] == 'X' && fs[2] == 'T';
+    if (ext && ((fs[3] != '2' && fs[3] != '3') || fs[4])) {
+        puts("ext4 und andere ext-Varianten legt nur Linux an (mke2fs).\r\n");
+        DosExit(3);
+    }
+    if (ext && sys) {
+        puts("Von ext2/ext3 l\x84\xE1t sich nicht starten - /S geht nur mit FAT und HPFS.\r\n");
+        DosExit(4);
+    }
     scopy(prog, "U", sizeof(prog));
-    scat(prog, fs, sizeof(prog));
+    scat(prog, ext ? "EXT2" : fs, sizeof(prog));
     scat(prog, ".EXE", sizeof(prog));
     if (sys_prog(path, "SYSTEM\\", prog)) {
         puts("Das Dateisystem ");
@@ -164,6 +177,8 @@ void main(void)
     scat(cmd, " /FORMAT", sizeof(cmd));
     if (quick)
         scat(cmd, " /Q", sizeof(cmd));
+    if (ext && fs[3] == '3')
+        scat(cmd, " /FS:EXT3", sizeof(cmd));
     if (fkb) {
         static char nb[8];
         unsigned v = fkb, i = 7;

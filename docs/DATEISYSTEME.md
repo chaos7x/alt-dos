@@ -1005,6 +1005,10 @@ gibt, keinen Sinn mehr“; HPFS-Partition erschien als „Nicht-DOS“):
   07h-Partitionen (NTFS, OS/2) bekommen wie bisher keinen.
 - FORMAT ohne /FS nimmt auf einer leeren 07h-Partition HPFS (wie FAT32
   auf 0Bh/0Ch); SETUP formatiert damit ebenso.
+- Seit 12.12.2026 auch „4. ext2“ (83h): FDISK leert Sektor 0, 2 und 128
+  der neuen Partition, der Kernel gibt einer leeren 83h einen Buchstaben
+  (`mod_rawok`), FORMAT nimmt dort ohne /FS EXT2
+  (`docs/EXT-SCHREIBEN.md` „FORMAT /FS:EXT2 und /FS:EXT3“).
 
 In QEMU geprüft (zweite 600-MB-Platte): primär 300 MB HPFS + erweitert
 mit logischem HPFS-Laufwerk -> MBR 07h/05h, EBR 07h; nach dem Neustart

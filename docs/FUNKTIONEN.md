@@ -275,7 +275,7 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   /FS:FAT32 [/Q] [/V:Name]` legt FAT32 an (Clustergröße wie Windows 98,
   ohne /Q mit Oberflächentest). FDISK fragt beim Erstellen einer
   primären Partition oder eines logischen Laufwerks nach dem Dateisystem
-  (FAT, FAT32 – 0Bh, über 8 GB 0Ch –, HPFS 07h), FORMAT nimmt es dann
+  (FAT, FAT32 – 0Bh, über 8 GB 0Ch –, HPFS 07h, ext2 83h), FORMAT nimmt es dann
   ohne /FS von selbst. `SYS` macht FAT32-Partitionen startfähig (Bootsektor mit
   zweitem Teil in Sektor 2, LBA-Erweiterungen des BIOS, sonst CHS).
   `CONVERT X: /FS:FAT32 [/V]` wandelt eine FAT16-Partition an Ort und
@@ -427,7 +427,11 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   htree, Erreichbarkeit, Verweiszähler, Bitmaps; `/F` repariert,
   spielt ein offenes Journal nach, AUTOCHECK für unsauberes ext2) und
   exFAT über `UEXFAT.EXE` (Bootbereich, Eintragssätze, Ketten, Bitmap;
-  `/F` repariert, nur mit `EXFAT_RW`). Auf Diskette 5
+  `/F` repariert, nur mit `EXFAT_RW`). `FORMAT X: /FS:EXT2` bzw.
+  `/FS:EXT3 [/Q] [/V:Name]` legt ext2/ext3 an wie mke2fs (ebenfalls
+  `UEXT2.EXE`; Blöcke 1 KB unter 512 MB, sonst 4 KB; ext3 mit Journal;
+  Partitionstyp danach 83h; bis 128 GB), ohne /FS auf einer 83h-
+  Partition EXT2; FDISK bietet „4. ext2“ an. Auf Diskette 5
   und in `\DOS\SYSTEM`; Einzelheiten in `docs/DATEISYSTEME.md`
 - USB-Sticks (6.6): `DEVICE=UHCI.SYS` – eigener kleiner USB-Stapel für
   UHCI-Controller (Intel PIIX3/PIIX4, VIA; P3B-F), USB-Massenspeicher

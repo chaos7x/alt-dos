@@ -265,6 +265,54 @@ ließ das Laufwerk verschwinden. Behoben (`j_walk`); UEXT2 war nicht
 betroffen. Außerdem meldet `DEVLOAD /U` Laufwerke eines Moduls jetzt
 sauber ab (`IFSM_STATE` 0, Journal leer). Geprüft in QEMU und 86Box
 386DX/AHA-154xC (`docs/HPFS-NTFS.md` „FX 2 für Module“).
+## FORMAT /FS:EXT2 und /FS:EXT3 (12.12.2026)
+
+Wunsch des Nutzers (Frage „ist FORMAT an ext2/3 angepasst?“, danach
+„ja, besser so“). `FORMAT X: /FS:EXT2|EXT3 [/Q] [/V:Name]` startet wie
+bei HPFS das Hilfsprogramm, hier `UEXT2.EXE X: /FORMAT [/FS:EXT3]`
+(Code in `apps/uext2_fmt.c`, eingebunden in `task_uext2.c`, +3,6 KB).
+Aufbau wie mke2fs 1.47, eigener Code:
+
+- Blöcke 1 KB unter 512 MB, sonst 4 KB; Inodes 256 Byte
+  (`i_extra_isize` 32, `s_min/want_extra_isize` 32), ein Inode je 4 KB
+  (unter 3 MB je 8 KB, ab 512 MB je 16 KB); 5 % reserviert. Merkmale
+  `filetype dir_index sparse_super large_file`, ext3 dazu `has_journal`.
+  Kein `resize_inode`, kein `ext_attr`, keine Prüfsummen.
+- Journal (ext3) als Inode 8, Größe wie `ext2fs_default_journal_size`
+  (1.024 Blöcke unter 32.768, 4.096 unter 256 K ... 16.384 = 64 MB bei
+  4 KB), direkt, einfach und zweifach indirekt, JBD2-Superblock v2, Rest
+  genullt; Kopie der Zeiger in `s_jnl_blocks`.
+- Jede Gruppe: Superblock + Deskriptoren (sparse_super: 0, 1, Potenzen
+  von 3, 5, 7), Block-Bitmap, Inode-Bitmap, Inode-Tabelle (genullt).
+  Belegt wird der Reihe nach, jede Bitmap ist ein belegter Anfang; die
+  letzte Gruppe fällt weg, wenn sie keine 50 Datenblöcke hätte.
+- Stamm und lost+found (16 KB bzw. 12 Blöcke wie mke2fs), UUID und
+  Hash-Saat aus `FAPI_RANDOM`, `half_md4`, signed hash.
+- Ohne /Q liest es erst jeden Sektor; eine Schadliste (Inode 1) legt
+  nur Linux an (`mke2fs -c`), bei Lesefehlern bricht FORMAT ab.
+- Danach Partitionstyp 83h (MBR bzw. EBR, Eintrag mit unserer UUID).
+  Grenze 1.024 Gruppen = 128 GB (so weit reichen die Bitmaps von CHKDSK).
+  Nicht auf Disketten; `/S` lehnt FORMAT ab (Start von ext ist nicht
+  vorgesehen); EXT4 verweist auf Linux.
+
+Drumherum: FORMAT ohne /FS nimmt auf einer 83h-Partition EXT2; FDISK
+bietet „4. ext2“ an (Typ 83h, leert Anfang, Superblock und 64 KB der
+neuen Partition); der Kernel gibt einer **leeren** 83h-Partition einen
+Buchstaben „nicht formatiert“ (`mod_rawok` in modfs.c: Sektor 0, 2 und
+128 nur Nullen, sonst gehört sie btrfs/XFS & Co. und bekommt keinen).
+Nach FORMAT hängt `vol_reset` jetzt auch von einem Modul auf ein anderes
+um (HPFS -> ext2: `mod_refit` fragt die Module, wenn weder das alte
+Modul noch FAT passt).
+
+In QEMU geprüft (Platte mit leerer 83h, FAT16, HPFS; zweite mit FAT32
+5 GB): ext2 1 KB (100 MB), ext3 4 KB (600 MB), HPFS -> ext2, ext3 1 KB
+mit Oberflächenprüfung (Journal zweifach indirekt), ext2 4 KB, FAT32 ->
+ext3 5 GB (40 Gruppen, Journal 64 MB), FORMAT ohne /FS auf 83h, ext2 ->
+FAT. Nach jedem Lauf `e2fsck -fn` sauber, Typ 83h gesetzt; Linux hängt
+die Abbilder ein (`mount -o loop`), legt 3.000 Dateien an (htree),
+`e2fsck` sauber; danach liest AT-DOS sie, kopiert und löscht, CHKDSK und
+`e2fsck -fn` ohne Befund; kopierte Programme mit `cmp` gleich.
+
 ## Was der Kernel dazu braucht (Stufe 0)
 
 - **Zeitzone `DH_UTCOFS`** (Stufe 1, siehe dort; umgesetzt als `DH_TZ`).
@@ -540,7 +588,8 @@ RFC 1320, TEA ist gemeinfrei. Keine Patente bekannt (anders als exFAT).
 | 2 | Journal nachspielen (ext3/ext4) – erledigt (12.12.2026) | Vergleich mit `e2fsck -fy` |
 | 3 | ext3 schreibend mit eigenen Transaktionen – erledigt (12.12.2026) | logdump, Abbruchtests |
 | 4 | ext4-Merkmale aus der Tabelle, CRC32C | e2fsck, Linux-VM |
-| später | FORMAT /FS:EXT2, Bündeln von Transaktionen, Rückport 5.x | – |
+| – | FORMAT /FS:EXT2 und /FS:EXT3 – erledigt (12.12.2026) | e2fsck, Linux-Mount |
+| später | Bündeln von Transaktionen, Rückport 5.x | – |
 
 Der Code bleibt wie `hpfs.c` 286-tauglich (kein `#ifdef CPU386`
 nötig, CRC32C in C), damit ein Rückport nach `5.x` möglich bleibt; ob

@@ -75,6 +75,7 @@ static int is_fat(unsigned char t)
 #define FS_FAT   0
 #define FS_FAT32 1
 #define FS_HPFS  2
+#define FS_EXT2  3
 static int fs_sel;
 static unsigned long fmax(void) { return fs_sel == FS_FAT ? FAT_MAX : 0xFFFFFFFFUL; }
 static int is_ext(unsigned char t) { return t == 5 || t == 0x0F; }
@@ -101,6 +102,20 @@ static int rw(unsigned long lba, int write)
     if (DosSeek(hd, &pos) == FAPI_ERROR)
         return -1;
     return (write ? DosWrite(hd, sec, 512) : DosRead(hd, sec, 512)) == 512 ? 0 : -1;
+}
+
+/* neue Linux-Partition (83h): Anfang, Superblock und 64 KB leeren - nur
+   eine leere 83h bekommt beim Start einen Buchstaben fuer FORMAT /FS:EXT2 */
+static void wipe83(unsigned long start, unsigned char type)
+{
+    unsigned i;
+    if (type != 0x83)
+        return;
+    for (i = 0; i < 512; i++)
+        sec[i] = 0;
+    rw(start, 1);
+    rw(start + 2, 1);
+    rw(start + 128, 1);
 }
 
 /* LBA -> CHS-Feld (3 Byte); ueber 1023 Zylindern die Grenzwerte */
@@ -541,7 +556,8 @@ static char letter(unsigned long start, unsigned long size)
 
 static const char *type_name(unsigned char t)
 {
-    return t == 0x07 ? "PRI HPFS" : is_fat(t) ? "PRI DOS" : is_ext(t) ? "EXT DOS" : "Nicht-DOS";
+    return t == 0x07 ? "PRI HPFS" : t == 0x83 ? "Linux" : is_fat(t) ? "PRI DOS" :
+           is_ext(t) ? "EXT DOS" : "Nicht-DOS";
 }
 
 /* Tabelle der Partitionen ab Zeile r -> naechste Zeile */
@@ -666,6 +682,8 @@ static unsigned char fat_type(unsigned long size, unsigned long end)
 {
     if (fs_sel == FS_HPFS)
         return 0x07;
+    if (fs_sel == FS_EXT2)
+        return 0x83;
     if (fs_sel == FS_FAT32)
         return end > ((unsigned long)cylsz << 10) ? 0x0C : 0x0B;
     return size < 32680UL ? 0x01 : size < 65536UL ? 0x04 : 0x06;
@@ -684,12 +702,13 @@ static int ask_fs(const char *title, unsigned long avail)
         at(10, 4, "2. FAT32  ab 512 MB, kleinere Zuordnungseinheiten (nicht f\x81r");
         at(11, 4, "          MS-DOS 6 und \x84lter, Windows 95 erst ab OSR2)");
         at(12, 4, "3. HPFS   lange Namen, schnell bei gro\xE1" "en Verzeichnissen (wie OS/2)");
-        at(14, 4, "Danach FORMAT (bei HPFS: FORMAT x: /FS:HPFS).");
+        at(13, 4, "4. ext2   Linux-Dateisystem (ext2 oder ext3, auch unter Linux lesbar)");
+        at(14, 4, "Danach FORMAT (bei HPFS: FORMAT x: /FS:HPFS, ext: /FS:EXT2 oder EXT3).");
         esc_line("dr\x81" "cken, um zu den FDISK-Optionen zur\x81" "ckzukehren");
-        if (field(16, "Geben Sie Ihre Wahl ein:", avail >= 512UL * MB ? "2" : "1", "123") < 0)
+        if (field(16, "Geben Sie Ihre Wahl ein:", avail >= 512UL * MB ? "2" : "1", "1234") < 0)
             return -1;
         k = numval(0);
-        if (k >= 1 && k <= 3) {
+        if (k >= 1 && k <= 4) {
             fs_sel = (int)k - 1;
             return 0;
         }
@@ -830,6 +849,7 @@ static void create_primary(int extended)
         wait_esc(0);
         return;
     }
+    wipe83(start, pt[slot].type);
     draw_parts(7);
     error(extended ? "Erweiterte DOS-Partition erstellt"
                    : "Prim\x84re DOS-Partition erstellt");
@@ -896,6 +916,7 @@ static void create_logical(void)
             wait_esc(0);
             return;
         }
+        wipe83(lg[nlg - 1].start, lg[nlg - 1].type);
     }
 }
 
