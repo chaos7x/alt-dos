@@ -350,6 +350,16 @@ static void show_caret(struct ed *e)
     WORD k = line_of(e, e->sc), c = col_of(e, k, e->sc);
     short r = rows(e), cc = cols(e);
     WORD ot = e->top, ol = e->left;
+    /* ohne Flaeche (Hauptfenster als Symbol, das Feld auf 0 x 0 gesetzt)
+       nicht rollen: sonst stand der Text nach dem Wiederherstellen links
+       und oben ausserhalb (Notepad: Fokus beim Anklicken des Symbols) */
+    {
+        struct wnd FAR *w = wptr(e->h);
+        if (w && (w->cr.right <= w->cr.left || w->cr.bottom <= w->cr.top)) {
+            sbars(e);
+            return;
+        }
+    }
     if (e->ml) {
         if (k < e->top) e->top = k;
         if (k >= e->top + r) e->top = k - r + 1;

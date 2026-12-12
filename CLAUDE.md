@@ -628,7 +628,7 @@ Was erledigt ist, steht mit Prüfung in den Dokumenten unter `docs/`
   begonnen (`gui/demo/r_msg.c`: Nachrichtenfolgen um Fokus, Capture,
   Kombinationsfeld, Aktivieren; Kombinationsfeld wie Windows 3.1,
   12.12.2026; `gui/demo/r_ctl.c`: Standardsteuerelemente, 0
-  ungeklärt; `gui/demo/r_dlg.c`: Dialog-Manager, 0 ungeklärt, 12.12.2026; Fensterlage (WM_WINDOWPOS*, auch SetWindowPos/MoveWindow) in R_MSG 0 ungeklärt, offen Ziehen/Minimieren) –
+  ungeklärt; `gui/demo/r_dlg.c`: Dialog-Manager, 0 ungeklärt, 12.12.2026; Fensterlage (WM_WINDOWPOS*, auch SetWindowPos/MoveWindow, Minimieren/Maximieren, Verschieben/Größe mit Tastatur und Maus) in R_MSG 0 ungeklärt) –
   `docs/WIN16-TEST.md`.
 - **GUI mit 2 MB** erledigt (11.12.2026, vom Nutzer vorgezogen: der
   NE-Lader lädt Segment für Segment in den Programmbereich,

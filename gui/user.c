@@ -266,6 +266,17 @@ void clip_window(HWND h, int client, struct clip FAR *c)
         return;
     }
     c->r[0] = client ? w->cr : w->wr;
+    /* nur der Bildschirm: was ueber den Rand ragt, landete sonst auf der
+       anderen Seite (Notepad nach rechts hinausgezogen - seine
+       Bildlaufleiste erschien links) */
+    if (c->r[0].left < 0) c->r[0].left = 0;
+    if (c->r[0].top < 0) c->r[0].top = 0;
+    if (c->r[0].right > SCR_W) c->r[0].right = SCR_W;
+    if (c->r[0].bottom > SCR_H) c->r[0].bottom = SCR_H;
+    if (c->r[0].left >= c->r[0].right || c->r[0].top >= c->r[0].bottom) {
+        c->n = 0;
+        return;
+    }
     for (p = w; (p->style & WS_CHILD) && p->parent; ) {
         struct wnd FAR *q = wptr(p->parent);
         if (!q)
@@ -968,6 +979,13 @@ static void win_move(struct wnd FAR *w, short x, short y, short cx, short cy)
    Symbole unten in Reihen zu ICW x ICH. */
 static void minmax(struct wnd FAR *w);
 static POINT __far mmc[5];              /* Ergebnis von minmax (mm_h)    */
+static void focus_to(HWND h);
+static void activate(HWND h);
+static void activate_next(void);
+static void act_msg(HWND h, WORD m, WORD wp, DWORD lp);
+static int no_act(struct wnd FAR *w);
+static BYTE ws_cmd;                     /* ShowWindow(cmd) eines sicht-   */
+                                        /* baren Fensters: Folge wie 3.1 */
 static void wnd_state(struct wnd FAR *w, int st)
 {
     int cur = (w->style & WS_MINIMIZE) ? 1 : (w->style & WS_MAXIMIZE) ? 2 : 0;
@@ -975,9 +993,25 @@ static void wnd_state(struct wnd FAR *w, int st)
     short ox = p ? p->cr.left : 0, oy = p ? p->cr.top : 0;
     short pw = p ? p->cr.right - p->cr.left : SCR_W;
     short ph = p ? p->cr.bottom - p->cr.top : SCR_H;
+    HWND h = HW(w - ww);
+    BYTE cmd = ws_cmd, top = !(w->style & WS_CHILD);
     RECT r;
+    ws_cmd = 0;
     if (st == cur)
         return;
+    /* wie Windows 3.1 (R_MSG "ShowWindow.P.*"): Minimieren nimmt den
+       Fokus aus dem Fenster, Wiederherstellen eines Symbols fragt erst
+       WM_QUERYOPEN (die Antwort wertet Windows hier nicht aus) */
+    if (cmd && st == 1 && top && focus && wptr(focus) && top_of(wptr(focus)) == w) {
+        focus_to(0);
+        if ((w = wptr(h)) == 0)
+            return;
+    }
+    if (cmd && cur == 1) {
+        send_msg(h, 0x0013, 0, 0);              /* WM_QUERYOPEN          */
+        if ((w = wptr(h)) == 0 || !(w->style & WS_MINIMIZE))
+            return;
+    }
     if (cur == 0) {
         w->norm = w->wr;
         OffsetRect(&w->norm, -ox, -oy);
@@ -1008,6 +1042,49 @@ static void wnd_state(struct wnd FAR *w, int st)
         (void)pw; (void)ph;
     } else
         r = w->norm;
+    if (cmd) {
+        /* Folge wie Windows 3.1: WM_WINDOWPOSCHANGING, WM_GETMINMAXINFO,
+           WM_NCCALCSIZE, (Symbol wiederhergestellt: Aktivieren),
+           WM_WINDOWPOSCHANGED, WM_MOVE, WM_SIZE(Art). Flags: Minimieren
+           170h/130h, aus dem Symbol 120h, sonst 20h/24h */
+        WORD sk = st == 1 ? 1 : st == 2 ? 2 : 0;
+        wpos_msg(h, 0x0046, st == 1 ? 0x0170 : cur == 1 ? 0x0120 : 0x0020);
+        if ((w = wptr(h)) == 0)
+            return;
+        minmax(w);
+        if ((w = wptr(h)) == 0)
+            return;
+        wm_quiet = wm_force = 1;
+        size_kind = sk;
+        win_move(w, r.left, r.top, r.right - r.left, r.bottom - r.top);
+        size_kind = 0;
+        wm_quiet = wm_force = 0;
+        w->need_ncpaint = 1, w->ncsub = 0, pend_any = 1;
+        invalidate(w, 0, 1);
+        if (cur == 1 && top && !no_act(w))
+            activate(h);
+        wpos_msg(h, 0x0047, st == 1 ? 0x0130 : cur == 1 ? 0x0120 : 0x0024);
+        if ((w = wptr(h)) == 0)
+            return;
+        p = (w->style & WS_CHILD) ? wptr(w->parent) : 0;
+        send_msg(h, WM_MOVE, 0, MAKELONG(w->cr.left - (p ? p->cr.left : 0),
+                                         w->cr.top - (p ? p->cr.top : 0)));
+        if ((w = wptr(h)) == 0)
+            return;
+        send_msg(h, WM_SIZE, sk, MAKELONG(w->cr.right - w->cr.left, w->cr.bottom - w->cr.top));
+        if ((w = wptr(h)) == 0)
+            return;
+        if (cur == 1 && top && active == h)     /* Windows: noch einmal  */
+            act_msg(h, WM_ACTIVATE, 1, 0);
+        /* SW_MINIMIZE: das naechste Fenster wird aktiv, das Symbol geht
+           nach hinten (nur WM_WINDOWPOSCHANGING, keine Aenderung) */
+        if (st == 1 && cmd == 6 && top && active == h) {
+            activate_next();
+            if (wptr(h))
+                wpos_msg(h, 0x0046, 0x0013);
+        }
+        return;
+    }
     size_kind = st == 1 ? 1 : st == 2 ? 2 : 0;
     win_move(w, r.left, r.top, r.right - r.left, r.bottom - r.top);
     size_kind = 0;
@@ -1194,6 +1271,7 @@ static void activate_next(void)
     active = 0;
     if (o) {
         int ot = o->task;
+        o->need_ncpaint = 1, o->ncsub = 0, pend_any = 1;    /* Symbol bleibt */
         act_msg(oh, 0x0086, 0, 0);
         act_msg(oh, WM_ACTIVATE, 0, 0);
         for (i = 0; i < NWND; i++)
@@ -1496,11 +1574,18 @@ static void minmax(struct wnd FAR *w)
     fmemcpy(mmc, mmi, sizeof(mmi));
     mm_h = HW(w - ww);
 }
+/* Ende des Ziehens mit der Maus fuer den Task (Lage, Breite/Hoehe in
+   right/bottom) */
+static HWND mv_req;
+static RECT __far mv_r;
+static BYTE mv_sz;
+static void wpos_geo(HWND h, short x, short y, short cx, short cy, WORD f, BYTE zchg);
 /* liegt fuer Task t etwas vor (weckt ihn) */
 static int cur_wants(int t)
 {
     struct wnd FAR *w;
     return (sc_h && (w = wptr(sc_h)) != 0 && task_win(w) == t) ||
+           (mv_req && (w = wptr(mv_req)) != 0 && task_win(w) == t) ||
            (mm_req && (w = wptr(mm_req)) != 0 && task_win(w) == t);
 }
 /* Vorgemerktes fuer Task t erledigen */
@@ -1511,6 +1596,15 @@ static void cur_pending(int t)
         mm_req = 0;
         minmax(w);
     }
+    if (mv_req && (w = wptr(mv_req)) != 0 && task_win(w) == t) {
+        HWND h = mv_req;                /* wie kbd_track: Klammer 0231h/  */
+        mv_req = 0;                     /* 0232h um SetWindowPos          */
+        send_msg(h, 0x0231, 0, 0);
+        wpos_geo(h, mv_r.left, mv_r.top, mv_r.right, mv_r.bottom, mv_sz ? 0 : 1, 0);
+        if (wptr(h))
+            send_msg(h, 0x0232, 0, 0);
+    } else if (mv_req && !wptr(mv_req))
+        mv_req = 0;
     if (sc_h && (w = wptr(sc_h)) != 0 && task_win(w) == t) {
         HWND h = sc_h;
         sc_h = 0;
@@ -2028,7 +2122,16 @@ static void mouse_event(short x, short y, BYTE btn)
             if (w && (x != dgx || y != dgy)) {
                 struct wnd FAR *pp = (w->style & WS_CHILD) ? wptr(w->parent) : 0;
                 short ox = pp ? pp->cr.left : 0, oy = pp ? pp->cr.top : 0;
-                win_move(w, dgr.left - ox, dgr.top - oy, dgr.right - dgr.left, dgr.bottom - dgr.top);
+                /* Win16-Fenster: wie Windows 3.1 im Task ueber SetWindowPos
+                   (WM_WINDOWPOS*, cur_pending); FX-Programme direkt */
+                if (task_win(w) >= 0 && !px_is_inst(w->hinst)) {
+                    mv_req = drag;
+                    rset(&mv_r, dgr.left - ox, dgr.top - oy, dgr.right - dgr.left,
+                         dgr.bottom - dgr.top);
+                    mv_sz = dg_edge != 0;
+                } else
+                    win_move(w, dgr.left - ox, dgr.top - oy, dgr.right - dgr.left,
+                             dgr.bottom - dgr.top);
             }
             drag = 0;
         }
@@ -2866,12 +2969,16 @@ BOOL API ShowWindow(HWND h, short cmd)
                          || s0 == 7 || s0 == 8))
             cmd = s0 == 10 ? 1 : s0;
     }
+    ws_cmd = was ? (BYTE)cmd : 0;               /* Folge wie Windows    */
     if (cmd == 2 || cmd == 6 || cmd == 7)       /* SW_*MINIMIZE*        */
         wnd_state(w, 1);
     else if (cmd == 3)                          /* SW_MAXIMIZE          */
         wnd_state(w, 2);
     else if (cmd == 9 || (cmd == 1 && (w->style & (WS_MINIMIZE | WS_MAXIMIZE)) && was))
         wnd_state(w, 0);                        /* SW_RESTORE           */
+    ws_cmd = 0;
+    if ((w = wptr(h)) == 0)
+        return was;
     if (cmd == 0) {                             /* SW_HIDE              */
         if (was) {                              /* wie Windows zuerst   */
             send_msg(h, WM_SHOWWINDOW, 0, 0);
@@ -3130,6 +3237,8 @@ static void wpos_geo(HWND h, short x, short y, short cx, short cy, WORD f, BYTE 
             return;
     }
     cf = f;
+    if (!(f & 4) && !zchg)                      /* nach oben, lag schon */
+        cf |= 4;                                /* oben (Ziehen, 3.1)   */
     if (ow.left == w->wr.left && ow.top == w->wr.top)
         cf |= 2;
     if (ow.right - ow.left == w->wr.right - w->wr.left &&
@@ -3727,6 +3836,11 @@ static void kbd_track(HWND h, int sz)
         (sz && !(w->style & WS_THICKFRAME)) || !track_on(h))
         return;
     minmax(w);
+    if (!wptr(h))
+        return;
+    send_msg(h, 0x0231, 0, 0);          /* WM_ENTERSIZEMOVE (3.1 intern) */
+    if ((w = wptr(h)) == 0)
+        return;
     /* erst fertig zeichnen (unter dem eben geschlossenen Systemmenue - bei
        FX-Programmen kommt das ueber den Server spaeter), dann nur noch
        Maus und Tasten wie Windows: sonst uebermalt ein spaetes WM_PAINT
@@ -3738,7 +3852,14 @@ static void kbd_track(HWND h, int sz)
     drag_xor();
     SetCursor(cursor_sys(5));             /* vier Richtungen       */
     while (track_busy() && wptr(h)) {
-        if (!user_get_msg(&msg, 0, MT_MOUSE, MT_KEY, 1, 1)) {
+        /* gepostete WM_KEYDOWN (Programm oder Testreihe R_MSG) wie Tasten:
+           Windows liest im Verschiebe-Kreis die ganze Schlange */
+        if (user_get_msg(&msg, h, WM_KEYDOWN, WM_KEYDOWN, 1, 0)) {
+            WORD vk = msg.wParam;
+            msg.message = MT_KEY;
+            msg.wParam = vk == 0x25 ? 0x4B00 : vk == 0x27 ? 0x4D00 : vk == 0x26 ? 0x4800 :
+                         vk == 0x28 ? 0x5000 : vk == 0x0D ? 0x1C0D : vk == 0x1B ? 0x011B : 0;
+        } else if (!user_get_msg(&msg, 0, MT_MOUSE, MT_KEY, 1, 1)) {
             if (msg.message == WM_QUIT) {       /* Programm endet        */
                 PostQuitMessage(msg.wParam);
                 break;
@@ -3807,8 +3928,13 @@ static void kbd_track(HWND h, int sz)
                           dgr.right != r0.right || dgr.bottom != r0.bottom)) {
         struct wnd FAR *pp = (w->style & WS_CHILD) ? wptr(w->parent) : 0;
         short ox = pp ? pp->cr.left : 0, oy = pp ? pp->cr.top : 0;
-        win_move(w, dgr.left - ox, dgr.top - oy, dgr.right - dgr.left, dgr.bottom - dgr.top);
+        /* wie Windows 3.1 (R_MSG "SysCommand.P.move/size"): Ende ueber
+           SetWindowPos nach oben, Verschieben mit SWP_NOSIZE */
+        wpos_geo(h, dgr.left - ox, dgr.top - oy, dgr.right - dgr.left, dgr.bottom - dgr.top,
+                 sz ? 0 : 1, 0);
     }
+    if (wptr(h))
+        send_msg(h, 0x0232, 0, 0);      /* WM_EXITSIZEMOVE               */
 }
 
 DWORD API SetBkColor(HDC h, DWORD c);

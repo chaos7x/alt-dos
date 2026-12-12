@@ -478,9 +478,39 @@ CB_SHOWDROPDOWN ab (unsere Klappliste lief als modale Schleife). Behoben
   Geschwisterliste zerstört (wie GW_CHILD/GW_HWNDNEXT). Frei:
   `USER.Seq.Lage.A` (eigener Rahmen, Arbeitsbereich 1 Pixel tiefer).
   R_MSG 83 gleich, 11 frei, 0 ungeklärt; Gegenprobe Windows 3.11
-  gleich. Weiter offen: Verschieben mit der Maus, Minimieren/
-  Maximieren schicken keine WINDOWPOS-Nachrichten, und Änderungen
-  des Programms an der Struktur wertet die GUI nicht aus.
+  gleich. Weiter offen: Änderungen des Programms an der Struktur
+  wertet die GUI nicht aus.
+- **Minimieren, Maximieren, Wiederherstellen, Verschieben** (`wnd_state`,
+  `kbd_track`, `cur_pending` in `gui/user.c`, 12.12.2026, auf Wunsch des
+  Nutzers; neue Fälle „ShowWindow.P.min/restore1/max/restore2“,
+  „SysCommand.P.max/restore/move/size“ in R_MSG; WM_SIZE und
+  WM_SYSCOMMAND zeigen jetzt wParam): ShowWindow eines sichtbaren
+  Fensters schickt wie Windows 3.1 WM_WINDOWPOSCHANGING,
+  WM_GETMINMAXINFO, WM_NCCALCSIZE, WM_WINDOWPOSCHANGED, WM_MOVE und
+  WM_SIZE mit der Art (1 Symbol, 2 maximiert). Flags: Minimieren
+  170h/130h (vorher WM_KILLFOCUS(0), danach bei SW_MINIMIZE das nächste
+  Fenster aktiv und WM_WINDOWPOSCHANGING(13h) ans Symbol), aus dem
+  Symbol WM_QUERYOPEN, 120h/120h mit dem Aktivieren dazwischen und
+  WM_ACTIVATE(1) am Ende, Maximieren/zurück 20h/24h. Verschieben und
+  Größe ändern (Tastatur über das Systemmenü wie mit der Maus) enden
+  wie Windows mit WM_ENTERSIZEMOVE (0231h) … SetWindowPos nach oben
+  (SWP_NOSIZE beim Verschieben; WM_WINDOWPOSCHANGED rechnet NOZORDER
+  dazu) … WM_EXITSIZEMOVE (0232h). Das Ziehen mit der Maus läuft in der
+  Hauptschleife der GUI; bei Win16-Fenstern merkt sie das Ergebnis vor
+  (`mv_req`), der Task führt es beim nächsten Nachrichtenholen mit
+  derselben Folge aus, FX-Programme werden direkt verschoben. Gepostete
+  WM_KEYDOWN nimmt die Tastaturschleife wie Tasten (so misst R_MSG).
+  Frei: Mauszeiger-Nachrichten nach dem Maximieren (WM_NCHITTEST,
+  WM_SETCURSOR, WM_MOUSEMOVE), das aktive Fenster nach dem Minimieren
+  (Windows: Programm-Manager) und `USER.Seq.Lage.P` (Windows rückt je
+  Pfeiltaste 9 Pixel, AT-DOS 8). Beim Rauchtest gefunden und behoben:
+  ein Fenster, das über den Bildschirmrand ragte, zeichnete den
+  überstehenden Teil auf der anderen Seite (`clip_window` begrenzt jetzt
+  auf den Bildschirm); ein mehrzeiliges Eingabefeld der Größe 0 × 0
+  (Notepad als Symbol, Fokus beim Anklicken) rollte den Text aus dem
+  Bild. R_MSG 89 gleich, 21 frei, 0 ungeklärt; Gegenprobe Windows 3.11
+  (erweitert und Standardmodus) gleich, auch die 9 Pixel. (GUI.EXE wuchs
+  dabei; SHARE.EXE liegt jetzt auf Setup-Diskette 4.)
 
 ### Steuerelemente (R_CTL)
 

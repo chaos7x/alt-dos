@@ -42,7 +42,9 @@ static const struct { WORD m; const char *n; } mn[] = {
     { 0x0086, "NCACTIVATE" }, { 0x0087, "GETDLGCODE" }, { 0x0100, "KEYDOWN" },
     { 0x0101, "KEYUP" }, { 0x0102, "CHAR" }, { 0x0111, "COMMAND" },
     { 0x0200, "MOUSEMOVE" }, { 0x0201, "LBDOWN" }, { 0x0202, "LBUP" },
-    { 0x0210, "PARENTNOTIFY" }, { 0x0215, "CAPTURECHANGED" }, { 0, 0 }
+    { 0x0210, "PARENTNOTIFY" }, { 0x0215, "CAPTURECHANGED" },
+    { 0x0112, "SYSCOMMAND" }, { 0x0013, "QUERYOPEN" }, { 0x0026, "PAINTICON" },
+    { 0x0027, "ICONERASEBKGND" }, { 0x0022, "CHILDACTIVATE" }, { 0, 0 }
 };
 
 static void add(LPCSTR s)
@@ -77,6 +79,9 @@ static void note(HWND h, UINT m, WPARAM w, LPARAM l)
         wsprintf(b, "(%u)", w); add(b); break;
     case 0x0020:
         wsprintf(b, "(%c,%d,%X)", wname((HWND)w), (int)LOWORD(l), HIWORD(l)); add(b); break;
+    case 0x0005: case 0x0112:           /* Art bzw. SC_*            */
+        if (w) { wsprintf(b, "(%X)", w); add(b); }
+        break;
     case 0x0046: case 0x0047:
         wsprintf(b, "(%X)", ((WINDOWPOS FAR *)l)->flags); add(b); break;
     case 0x0021:
@@ -276,6 +281,27 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     stop("SetWindowPos.A.unten");
     start(); SetWindowPos(hw[1], 0, 10, 10, 100, 20, SWP_NOZORDER | SWP_NOACTIVATE);
     stop("SetWindowPos.A.zurueck");
+    /* Minimieren, Maximieren, Wiederherstellen per ShowWindow */
+    start(); ShowWindow(P, SW_MINIMIZE); stop("ShowWindow.P.min");
+    start(); ShowWindow(P, SW_RESTORE); stop("ShowWindow.P.restore1");
+    start(); ShowWindow(P, SW_MAXIMIZE); stop("ShowWindow.P.max");
+    start(); ShowWindow(P, SW_RESTORE); stop("ShowWindow.P.restore2");
+    start(); SendMessage(P, WM_SYSCOMMAND, SC_MAXIMIZE, 0); stop("SysCommand.P.max");
+    start(); SendMessage(P, WM_SYSCOMMAND, SC_RESTORE, 0); stop("SysCommand.P.restore");
+    /* Verschieben und Groesse per Tastatur (wie mit der Maus: Ende mit
+       SetWindowPos); die Tasten liegen schon in der Schlange */
+    start();
+    PostMessage(P, WM_KEYDOWN, VK_RIGHT, 0);
+    PostMessage(P, WM_KEYDOWN, VK_RETURN, 0);
+    SendMessage(P, WM_SYSCOMMAND, SC_MOVE, 0);
+    stop("SysCommand.P.move");
+    start();
+    PostMessage(P, WM_KEYDOWN, VK_DOWN, 0);     /* Kante waehlen        */
+    PostMessage(P, WM_KEYDOWN, VK_DOWN, 0);     /* 8 Pixel hoeher       */
+    PostMessage(P, WM_KEYDOWN, VK_RETURN, 0);
+    SendMessage(P, WM_SYSCOMMAND, SC_SIZE, 0);
+    stop("SysCommand.P.size");
+    SetFocus(P);
     {
         static char b[48];
         RECT r;

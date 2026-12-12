@@ -10,6 +10,7 @@ KERNEL.Local.LocalSize.100 frei eigene Halde rundet mit 2-Byte-Kopf auf 4 (102 s
 # Folgen (R_MSG): einzelne Eintraege, die vor dem Vergleich herausfallen
 Folge:*:0009 frei nicht dokumentierte interne Nachricht von Windows 3.1 (vor WM_WINDOWPOSCHANGING)
 USER.Seq.DestroyWindow.P.danach frei aktiv wird danach ein Fenster eines anderen Programms (Windows: Programm-Manager), unter RUNALL in AT-DOS keins
+USER.Seq.ShowWindow.P.min.danach frei wie oben: nach SW_MINIMIZE wird ein Fenster eines anderen Programms aktiv (Programm-Manager), unter RUNALL in AT-DOS keins
 # Steuerelemente (R_CTL)
 USER.Ctl.Edit.ReadOnly.* gewollt Windows 3.1 fuegt per WM_CHAR geschickte Zeichen auch in ES_READONLY ein; AT-DOS schuetzt das Feld (EM_SETREADONLY liefert gleich)
 USER.Ctl.List.SetItemData frei Rueckgabe nur als ungleich LB_ERR dokumentiert; Windows 3.1 liefert im High-Wort Reste aus lParam
@@ -20,4 +21,8 @@ USER.Dlg.Edit.Stil gewollt Eingabefeld behaelt WS_BORDER und zeichnet den Rahmen
 Folge:[?]:GETTEXT frei Windows 3.1 liest beim Zeichnen der Titelleiste den Text per WM_GETTEXT; haengt am Zeitpunkt des Neuzeichnens, darauf baut kein Programm
 Folge:P:GETTEXT frei wie oben (Titelleiste)
 Folge:Q:GETTEXT frei wie oben (Titelleiste)
-USER.Seq.Lage.A frei eigener Rahmen/Titel (Look zwischen PM und 3.1): der Arbeitsbereich eines Hauptfensters beginnt 1 Pixel tiefer als unter Windows 3.1
+USER.Seq.Lage.P frei Verschieben/Groesse per Tastatur (SC_MOVE/SC_SIZE): Windows 3.1 rueckte im Test je Pfeiltaste 9 Pixel weiter, AT-DOS 8 (Lage nach Benutzereingabe, darauf baut kein Programm)
+USER.Seq.Lage.A frei eigener Rahmen/Titel (Look zwischen PM und 3.1): der Arbeitsbereich eines Hauptfensters beginnt 1 Pixel tiefer als unter Windows 3.1; dazu der Tastaturschritt wie bei Lage.P
+Folge:P:NCHITTEST frei nach dem Maximieren liegt der Mauszeiger ueber dem Fenster: Windows meldet ihn (WM_NCHITTEST/WM_SETCURSOR/WM_MOUSEMOVE), haengt an der Lage des Zeigers
+Folge:P:SETCURSOR* frei wie oben (Mauszeiger)
+Folge:P:MOUSEMOVE frei wie oben (Mauszeiger)
