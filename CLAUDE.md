@@ -349,6 +349,12 @@ C-Code ohne 32-Bit-Division, 286-tauglich; setzt (60) voraus.
 Tabelle 'name' der TTF/OTF in \DOS\FONTS, dazu WIN.INI [fonts],
 Liste sortiert, Entfernen löscht Datei bzw. Schlüssel. Reine
 Programmlogik, ohne 32-Bit-Multiplikation; mit CONTROL übernehmen.
+(64) Platte am Stück (main 8530906): `DRV_CNT_WMULTI` (40h im
+INIT-count, drv.h) – IDE.SYS und AHA154X.SYS schreiben `count` Blöcke;
+`hd_ra` (cdra.c) liest mehr als 4 Sektoren in einen 8-KB-Puffer in den
+Cache, `fat_read` liest über aufeinanderfolgende Cluster voraus. Auf
+5.x die Segment-Auslagerung (`docs/SWAP-5X.md`) auf Mehrsektor-
+Schreiben prüfen; C-Code 286-tauglich, erstes Codesegment knapp.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
