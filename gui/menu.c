@@ -282,6 +282,8 @@ WORD API GetMenuState(HMENU h, WORD id, WORD fl)
         struct menu FAR *s = mptr(it->id);
         return (it->flags & 0xFF) | ((s ? s->n : 0) << 8);
     }
+    if (it->flags & 0x0800)                     /* wie Windows: Trenner  */
+        return it->flags | 0x0002;              /* gelten als MF_DISABLED */
     return it->flags;
 }
 short API GetMenuItemCount(HMENU h) { struct menu FAR *m = mptr(h); return m ? m->n : -1; }

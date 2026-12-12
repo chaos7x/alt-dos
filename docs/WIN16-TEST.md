@@ -345,6 +345,7 @@ getrennt, je Fund ein Commit mit dem Testfall, der ihn zeigt.
   `CloseClipboard` 0; `GetClipboardData` nur bei offener Ablage;
   `GetClipboardOwner`/`GetOpenClipboardWindow`), Text als CF_TEXT und
   CF_OEMTEXT gezählt und aufgezählt.
+- `GetMenuState`: Trenner melden wie unter Windows MF_DISABLED mit.
 
 ## Grenzen und Regeln
 
