@@ -597,6 +597,11 @@ GUI.EXE liest die Schlüssel beim Start (`win_ini` in gui/user.c; Namen im
 fernen Segment, DGROUP ist voll) – dieselben, die MAIN.CPL von Windows 3.1
 schreibt. Neue Kernaufrufe für FX-Programme: SetSysColors,
 Set/GetDoubleClickTime, SwapMouseButton (native.txt, hinten angehängt).
+
+Für WINHELP (12.12.2026) dazu GetCharWidth, SetDIBitsToDevice (Bild aus
+fernem Speicher, `GuiSetDIBitsToDevice`) und GnHelpReq (Aufträge von
+`WinHelp()` abholen), `docs/WINHELP.md`.
+
 PROGMAN legt den Eintrag „Systemsteuerung“ in neuen Gruppen an (eine
 vorhandene PROGRAMM.INI bekommt ihn nicht von selbst).
 

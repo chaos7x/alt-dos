@@ -995,6 +995,41 @@ BOOL GuiTaskInfo(WORD i, void *g)
 }
 BOOL GuiEndTask(WORD i, BOOL hart) { CALL(GnEndTask); gw(i); gw(hart); return RW(); }
 
+/* Zeichenbreiten first..last (hoechstens 256) der gewaehlten Schrift */
+void GuiGetCharWidth(HDC dc, WORD first, WORD last, short *buf)
+{
+    WORD o, n = last - first + 1;
+    CALL(GetCharWidth); gw(dc); gw(first); gw(last); o = gbuf(n * 2); gcall();
+    out(buf, o, n * 2);
+}
+/* Bild (DIB) in Baendern: bits/bi fern, zusammen hoechstens ~16 KB */
+static WORD gfdat(const void __far *p, WORD n)
+{
+    WORD o = fd;
+    fcpy(FP(fd), (const BYTE __far *)p, n);
+    fd = (fd + n + 1) & ~1u;
+    gptr(o);
+    return o;
+}
+short GuiSetDIBitsToDevice(HDC dc, short x, short y, short w, short h, short xs, short ys,
+                           WORD start, WORD n, const void __far *bits, WORD nbits,
+                           const void __far *bi, WORD nbi)
+{
+    CALL(SetDIBitsToDevice); gw(dc); gw(x); gw(y); gw(w); gw(h); gw(xs); gw(ys);
+    gw(start); gw(n); gfdat(bits, nbits); gfdat(bi, nbi); gw(0);
+    return RW();
+}
+/* naechster Auftrag von WinHelp() (Hilfe, docs/WINHELP.md) -> 1 */
+BOOL GuiHelpReq(void *buf, WORD n)
+{
+    WORD o, r;
+    CALL(GnHelpReq); o = gbuf(n); gw(n);
+    r = RW();
+    if (r)
+        out(buf, o, n);
+    return r;
+}
+
 /* Oeffnen/Speichern unter (Standarddialoge des Kerns). filter wie
    "Texte|*.TXT|Alle Dateien|*.*", file: Vorgabe und Ergebnis (ANSI) */
 BOOL GuiFileDialog(HWND owner, BOOL save, const char *title, const char *filter,

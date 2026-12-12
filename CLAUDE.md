@@ -613,7 +613,10 @@ Was erledigt ist, steht mit Prüfung in den Dokumenten unter `docs/`
   CRC-32, LZMA, 09./10.12.2026, Regel oben).
   486 zur Laufzeit: `cpu_486`, INVLPG in `pg_win`/segpg.c (09.12.2026,
   `docs/KERNEL.md`, ohne messbaren Gewinn – weitere 486-Wege nur gemessen).
-- **GUI/Win16 offen**: PowerPoint „Unzureichende Systemressourcen“ erledigt
+- **GUI/Win16 offen**: WINHELP.EXE (Hilfedateien von Windows 3.1,
+  `WinHelp()` aus Win16-Programmen) Stufe 1/2 und Bilder erledigt
+  (12.12.2026), offen Drucken/Kopieren, SHG, 3.0-Dateien –
+  `docs/WINHELP.md`. PowerPoint „Unzureichende Systemressourcen“ erledigt
   (10.12.2026: WM_GETFONT an Dialoge, `docs/GUI-WIN16.md`); Drucken Stufe 2
   erledigt (Graustufen, Farbdrucker, Druckerwahl, 09.12.2026), Stufe 3
   erledigt (PostScript-Drucker, Spooler über PRINT, Druck-Manager
@@ -726,7 +729,7 @@ Was erledigt ist, steht mit Prüfung in den Dokumenten unter `docs/`
   Win16-API seit fa0d81a, die Office-Lücken, soweit sie ohne große LDT
   gehen, dazu EXEC_REPLACE. Merkliste in der CLAUDE.md von `5.x`
   („Beim nächsten Rückport mitnehmen“) – dort nachtragen, was auf `main`
-  dazukommt (seit 09.12.2026 auch HPFS.IFS mit modfs.c/IFS_CLASS_DISK/DH_BLKWRITE, seit 12.12.2026 IFS-Module als FX 2 (Lader drv_cload/drv_desc/drv_trim/drv_free, dcrt0 -DFX2), UHPFS.EXE (auch CONVERT FAT <-> HPFS) und mod_reprobe, Start von HPFS (hpfsboot.asm ist 286-Code, boot_hpfs in preload.c, SYS) und WD8003.SYS/3C503.SYS: 286-Code, auf
+  dazukommt (seit 09.12.2026 auch HPFS.IFS mit modfs.c/IFS_CLASS_DISK/DH_BLKWRITE, seit 12.12.2026 WINHELP.EXE (apps/hlpfile.c, apps/task_winhelp.c, WinHelp() in gui/misc.c, GnHelpReq/GetCharWidth/SetDIBitsToDevice in native.txt), seit 12.12.2026 IFS-Module als FX 2 (Lader drv_cload/drv_desc/drv_trim/drv_free, dcrt0 -DFX2), UHPFS.EXE (auch CONVERT FAT <-> HPFS) und mod_reprobe, Start von HPFS (hpfsboot.asm ist 286-Code, boot_hpfs in preload.c, SYS) und WD8003.SYS/3C503.SYS: 286-Code, auf
   `5.x` fehlt dafür `DH_PHYSMAP`; 3C509.SYS braucht nichts Neues, PCNETISA.SYS braucht `-2`-tauglichen Code wie die anderen). Code in `gui/` bleibt deshalb 286-Code (`-2`, auch
   `GXFLAGS`); Commits für GUI und Kernel getrennt halten, damit sie sich
   einzeln übernehmen lassen.
@@ -831,6 +834,7 @@ Was zu einer späteren Version gehört, nicht vorziehen, sondern nachfragen.
 | `docs/GUI-WIN16.md` | NE-Lader, GUI.EXE, Win16, Office, Drucken, WinG |
 | `docs/GUI-NATIV.md` | eigene GUI-Programme, Zeichenschicht, Tempo |
 | `docs/WIN16-TEST.md` | Testreihe Win16-API: Abdeckung, Vergleich mit Windows 3.1, Prüfsteine |
+| `docs/WINHELP.md` | Hilfe WINHELP.EXE: HLP-Format, Anbindung über WinHelp()/GnHelpReq, Stufen, Stand |
 | `docs/REGISTRY.md` | Registry-Dienst |
 | `docs/SYSTEM-DATEN.md` | System und Daten trennen |
 | `docs/LEITLINIEN.md` | Leitlinien, Ideen, Fahrplan, Zeitlinie |

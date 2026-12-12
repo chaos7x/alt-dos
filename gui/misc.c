@@ -198,13 +198,116 @@ WORD API RegisterWindowMessage(LPCSTR name)
     return 0xC100 + i;
 }
 
+/* ---- Hilfe: WinHelp() -> WINHELP.EXE (docs/WINHELP.md, 12.12.2026) ----
+   Auftraege (Befehl, Daten, Datei mit vollem Pfad, Stichwort) liegen in
+   einem eigenen Segment; ein laufendes Hilfefenster (Klasse MS_WINHELP)
+   bekommt WM_HLPREQ und holt sie mit GnHelpReq ab, sonst startet WinHelp
+   X:\DOS\WINHELP.EXE, das beim Start abholt. Aufbau wie struct hlpreq in
+   apps/task_winhelp.c. */
+#define WM_HLPREQ   (0x0400 + 0x0700)
+#define NHREQ       4
+#define HREQ_SZ     296
+#define NHUSER      8
+static WORD hq_sel, hq_n;
+static HWND hq_user[NHUSER];
+static const char __far k_hlpcls[] = "MS_WINHELP";
+static const char __far k_hlpexe[] = "C:\\DOS\\WINHELP.EXE";
+static const char __far k_hlpfail[] = "WINHELP.EXE fehlt im Verzeichnis \\DOS - die Hilfe "
+                                      "l\xE4\xDF" "t sich nicht anzeigen.";
+char gui_drive(void);
+WORD API OpenFile(LPCSTR name, BYTE FAR *of, WORD st);
+HWND API FindWindow(LPCSTR cls, LPCSTR title);
+BOOL API IsWindow(HWND h);
+BOOL API PostMessage(HWND h, WORD m, WORD wp, DWORD lp);
+WORD API WinExec(LPCSTR cmd, WORD show);
+
 BOOL API WinHelp(HWND h, LPCSTR file, WORD cmd, DWORD data)
 {
-    (void)data;
-    if (cmd == 2)                               /* HELP_QUIT             */
-        return 1;
+    BYTE FAR *of;                               /* hinter den Auftraegen */
+    LPSTR nm;
+    HWND w = FindWindow(k_hlpcls, 0);
+    BYTE FAR *r;
+    LPCSTR key = 0;
+    short i;
     glogs("WinHelp: ", file ? file : "");
-    MessageBox(h, "Die Hilfe (WINHELP) gibt es unter AT-DOS noch nicht.", "Hilfe", 0);
+    if (cmd == 2) {                             /* HELP_QUIT             */
+        short left = 0;
+        for (i = 0; i < NHUSER; i++) {
+            if (hq_user[i] == h || (hq_user[i] && !IsWindow(hq_user[i])))
+                hq_user[i] = 0;
+            if (hq_user[i])
+                left++;
+        }
+        if (w && !left)
+            PostMessage(w, 0x0010, 0, 0);       /* WM_CLOSE */
+        return 1;
+    }
+    if (cmd == 0x203)                           /* HELP_SETWINPOS        */
+        return 1;
+    if (!hq_sel) {
+        if ((hq_sel = seg_new(NHREQ * HREQ_SZ + 136 + 128)) == 0)
+            return 0;
+        fmemset(MKFP(hq_sel, 0), 0, NHREQ * HREQ_SZ);
+    }
+    of = (BYTE FAR *)MKFP(hq_sel, NHREQ * HREQ_SZ);
+    nm = (LPSTR)MKFP(hq_sel, NHREQ * HREQ_SZ + 136);
+    if (hq_n == NHREQ) {                        /* aeltesten verwerfen   */
+        fmemmove(MKFP(hq_sel, 0), MKFP(hq_sel, HREQ_SZ), (NHREQ - 1) * HREQ_SZ);
+        hq_n--;
+    }
+    r = (BYTE FAR *)MKFP(hq_sel, hq_n * HREQ_SZ);
+    fmemset(r, 0, HREQ_SZ);
+    *(WORD FAR *)r = cmd;
+    if ((cmd == 0x101 || cmd == 0x102 || cmd == 0x105) && SELOF(data))
+        key = (LPCSTR)data;                     /* KEY, COMMAND, PARTIALKEY */
+    else if (cmd == 0x201 && SELOF(data)) {     /* MULTIKEY: Liste, Text */
+        key = (LPCSTR)data + 3;
+        data = ((BYTE FAR *)data)[2];
+    }
+    *(DWORD FAR *)(r + 2) = key ? 0 : data;
+    *(WORD FAR *)(r + 6) = h;
+    if (file && SELOF(file) && *file) {         /* ohne ">Fenster", Pfad */
+        for (i = 0; i < 127 && file[i] && file[i] != '>'; i++)
+            nm[i] = file[i];
+        nm[i] = 0;
+        if (OpenFile(nm, of, 0x4000) != 0xFFFF)  /* OF_EXIST: wie Windows */
+            fstrncpy((LPSTR)(r + 8), (LPCSTR)(of + 8), 128);
+        else
+            fstrncpy((LPSTR)(r + 8), nm, 128);
+    }
+    if (key)
+        fstrncpy((LPSTR)(r + 136), key, 160);
+    hq_n++;
+    for (i = 0; i < NHUSER && hq_user[i] != h; i++)    /* Benutzer merken */
+        ;
+    if (i == NHUSER)
+        for (i = 0; i < NHUSER && hq_user[i]; i++)
+            ;
+    if (i < NHUSER)
+        hq_user[i] = h;
+    if (w) {
+        PostMessage(w, WM_HLPREQ, 0, 0);
+        return 1;
+    }
+    fstrncpy(nm, k_hlpexe, 128);
+    nm[0] = gui_drive();
+    if (WinExec(nm, 1) < 32) {
+        hq_n = 0;
+        MessageBox(h, k_hlpfail, "Hilfe", 0x30);
+        return 0;
+    }
+    return 1;
+}
+
+/* WINHELP.EXE holt den naechsten Auftrag -> 1, 0 = keiner da */
+WORD API GnHelpReq(BYTE FAR *buf, WORD n)
+{
+    if (!hq_n || !hq_sel)
+        return 0;
+    fmemcpy(buf, MKFP(hq_sel, 0), n < HREQ_SZ ? n : HREQ_SZ);
+    hq_n--;
+    if (hq_n)
+        fmemmove(MKFP(hq_sel, 0), MKFP(hq_sel, HREQ_SZ), hq_n * HREQ_SZ);
     return 1;
 }
 

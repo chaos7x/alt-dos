@@ -532,6 +532,11 @@ BOOL  GuiOpenIcon(HWND h);
 WORD  GuiGetTextPart(HWND h, WORD off, char *buf, WORD n);
 BOOL  GuiTaskInfo(WORD i, void *g);     /* struct gtask (guiproto.h) */
 BOOL  GuiEndTask(WORD i, BOOL hart);
+void  GuiGetCharWidth(HDC dc, WORD first, WORD last, short *buf);
+BOOL  GuiHelpReq(void *buf, WORD n);      /* Auftrag von WinHelp() */
+short GuiSetDIBitsToDevice(HDC dc, short x, short y, short w, short h, short xs, short ys,
+                           WORD start, WORD n, const void __far *bits, WORD nbits,
+                           const void __far *bi, WORD nbi);   /* zusammen <= 16 KB */
 /* Oeffnen-/Speichern-Dialog: filter "Texte|*.TXT|Alle|*.*", file Vorgabe
    und Ergebnis (ANSI, voller Pfad) */
 BOOL  GuiFileDialog(HWND owner, BOOL save, const char *title, const char *filter,

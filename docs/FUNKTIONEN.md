@@ -225,6 +225,13 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   von Windows 3.1, FX-Prozess): Warteschlange von PRINT je Anschluss mit
   Drucker und Zustand (Druckt/Angehalten/Bereit), Aufträge mit Titel,
   Größe und Fortschritt; Anhalten, Fortsetzen, Löschen
+- Hilfe (`WINHELP.EXE`, 6.6, eigener Nachbau, FX-Prozess, Diskette 4):
+  zeigt Hilfedateien von Windows 3.1 (`.HLP`, LZ77, Phrasen, Bilder,
+  Tabellen), Sprünge und Popups (auch in andere Dateien), Suchen über
+  Stichwörter, Zurück, Bisher, Blättern, eigene Knöpfe und die üblichen
+  Makros; Win16-Programme rufen sie über `WinHelp()` (F1) auf, die
+  Aufträge holt WINHELP mit der Kernfunktion `GnHelpReq` ab; Aufruf von
+  Hand `WINHELP datei [-i nummer | -k stichwort]` – `docs/WINHELP.md`
 - Task-Manager (`TASKMGR.EXE`, 6.6, eigener Entwurf nach dem Vorbild von
   Windows NT, FX-Prozess): **Strg+Umschalt+Esc** in der Oberfläche öffnet
   ihn (läuft er schon, kommt er nach vorn); Karten „Anwendungen“

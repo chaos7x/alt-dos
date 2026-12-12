@@ -221,7 +221,7 @@ Neu dafür (Module jetzt KERNEL, USER, GDI, KEYBOARD, COMMDLG, SHELL;
   Dateiliste, Verzeichnissen und Laufwerken), FindText; PrintDlg & Co.
   melden „nicht vorhanden“.
 - `misc.c` – AnsiToOem/OemToAnsi, wsprintf/wvsprintf,
-  RegisterWindowMessage, ShellAbout, WinHelp (nur Hinweis), TabbedTextOut.
+  RegisterWindowMessage, ShellAbout, WinHelp (seit 12.12.2026 über WINHELP.EXE, `docs/WINHELP.md`), TabbedTextOut.
 - Lokale Halde mit **verschiebbaren Griffen** wie LMEM_MOVEABLE:
   Grifftabelle in der Halde (Eintrag = Stelle des Blocks + Sperrzähler),
   LocalLock liefert die Stelle, LocalReAlloc verschiebt den Block und

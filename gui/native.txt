@@ -164,3 +164,7 @@ RegGetDword
 # Task-Manager TASKMGR.EXE (09.12.2026)
 GnTaskInfo
 GnEndTask
+# Hilfe WINHELP.EXE (12.12.2026)
+GetCharWidth
+GnHelpReq
+SetDIBitsToDevice
