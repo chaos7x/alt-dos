@@ -824,6 +824,14 @@ Microsofts exFAT-Spezifikation von 2019), kein fremder Code:
   davor. Nur der Besitzer zählt für „schreibgeschützt“
   (Schreibbit fehlt), Namen mit `.` vorn sind versteckt, ein
   symbolischer Verweis erscheint als kleine Datei mit dem Ziel.
+  Zeiten über 2038 (12.12.2026): ext speichert Sekunden seit 1970 als
+  vorzeichenbehaftete 32 Bit; Inodes ab 256 Byte tragen in
+  `i_mtime_extra` zwei Bits Epoche (bis 2446). Das Modul wertet sie aus
+  (`mtime_fat`): 2038–2106 richtig, vor 1980 als 1.1.1980, nach 2106
+  als 31.12.2107 (Grenze des FAT-Formats). Dabei fiel auf, dass
+  `to_fat` (`ifs/modutil.h`) 2100 als Schaltjahr zählte (`MU_LEAP`).
+  Geprüft in QEMU mit Dateien von 1965, 2025, 2040, 2100 und 2200
+  (`debugfs sif … mtime`).
 - `IFS=EXFAT.IFS` (`ifs/exfat.c`) hängt exFAT ein (Typ 07h, Kennung
   `EXFAT   ` im Bootsektor – NTFS und HPFS lehnt es ab): FAT mit 32-Bit-
   Einträgen, Eintragsgruppen 85h/C0h/C1h, zusammenhängende Dateien ohne

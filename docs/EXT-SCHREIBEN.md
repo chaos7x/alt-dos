@@ -127,7 +127,10 @@ kommen in Stufe 4). Alle Befehle wie bei HPFS:
   wie unter Linux; nur `ERROR_FS` oder ein Fehler beim Nachspielen
   führt auch dort zur Prüfung.
 - **Zeiten mit Zeitzone** (Entscheidung des Nutzers, 11.12.2026): ext
-  speichert UTC, AT-DOS Ortszeit. Das Modul rechnet beim Lesen und
+  speichert UTC, AT-DOS Ortszeit. Nach 2038 schreibt das Modul die
+  Epoche-Bits in `i_*time_extra` (nur Inodes ab 256 Byte; bei 128 Byte
+  bleibt es wie Linux bei 19.01.2038), gelesen werden sie seit
+  12.12.2026. Das Modul rechnet beim Lesen und
   Schreiben über eine neue DevHlp `DH_UTCOFS` (BX = 0: UTC -> Ortszeit,
   1: Ortszeit -> UTC, CX/DX = Sekunden seit 1970). Der Kernel nimmt die
   Regeln aus `TZ` der Systemumgebung nach POSIX, wie `apps/tz.c` (SNTP,

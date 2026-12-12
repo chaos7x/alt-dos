@@ -259,6 +259,9 @@ static unsigned long udivmod(unsigned long a, unsigned long b)
 static const unsigned char mdays[12] = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 };
 static unsigned short g_date, g_time;   /* Ergebnis von to_fat (SS != DS)  */
 
+/* Schaltjahr im Bereich 1970-2106 (unsigned 32 Bit): 2100 ist keins */
+#define MU_LEAP(y)  (!((y) & 3) && (y) != 2100)
+
 static void to_fat(unsigned long t)
 {
     unsigned long days, rem, r2;
@@ -266,14 +269,14 @@ static void to_fat(unsigned long t)
     days = udivmod(t, 86400UL);
     rem = dm_rem;
     for (;;) {
-        yl = (y & 3) ? 365 : 366;
+        yl = MU_LEAP(y) ? 366 : 365;
         if (days < yl)
             break;
         days -= yl;
         y++;
     }
     for (;;) {
-        ml = mdays[m] + (m == 1 && !(y & 3));
+        ml = mdays[m] + (m == 1 && MU_LEAP(y));
         if (days < ml)
             break;
         days -= ml;

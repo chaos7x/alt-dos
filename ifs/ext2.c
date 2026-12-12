@@ -61,6 +61,8 @@
 #define I_FLAGS     32
 #define I_BLOCK     40
 #define I_SIZEHI    108
+#define I_XISIZE    128             /* i_extra_isize (Inodes > 128 Byte) */
+#define I_MTIMEX    0x88            /* i_mtime_extra: Bit 0-1 Epoche     */
 #define IF_EXTENTS  0x00080000UL
 #define IF_INLINE   0x10000000UL
 #define S_IFMT      0xF000
@@ -341,6 +343,30 @@ static int mount(void)
         return -1;
     S->ok = 1;
     return 0;
+}
+
+/* Aenderungszeit des Inodes -> g_date/g_time. ext speichert Sekunden seit
+   1970 als vorzeichenbehaftete 32 Bit (Ende 19.01.2038); Inodes ab 256 Byte
+   tragen in i_mtime_extra zwei Bits Epoche dazu (Sekunden = (s32)mtime +
+   Epoche * 2^32, bis 2446). Ohne Epoche wurden Zeiten vor 1970 als 2038-
+   2106 gezeigt. FAT reicht von 1980 bis 2107: frueher -> 1.1.1980,
+   spaeter als 2106 -> 31.12.2107 23:59:58. */
+static void mtime_fat(const unsigned char *in)
+{
+    unsigned long t = le32(in + I_MTIME);
+    unsigned ep = 0;
+    if (S->ishift > 7 && le16(in + I_XISIZE) >= I_MTIMEX + 4 - 128)
+        ep = in[I_MTIMEX] & 3;
+    if (t & 0x80000000UL)                   /* negativ ohne Epoche: vor 1970 */
+        ep = ep ? ep - 1 : 0xFFFF;
+    if (ep == 0xFFFF)
+        t = 0;                              /* -> 1.1.1980                 */
+    else if (ep) {
+        g_date = (unsigned short)((127 << 9) | (12 << 5) | 31);
+        g_time = (unsigned short)((23 << 11) | (59 << 5) | 29);
+        return;
+    }
+    to_fat(t);
 }
 
 /* ---- Verzeichnisse ----------------------------------------------------- */
@@ -658,7 +684,7 @@ static void request(void)
         copy_name(r->de.sname, S->alias, 13);
         r->de.attr = attr_of();
         r->de.size = (r->de.attr & ATTR_DIR) ? 0 : i_size(S->in);
-        to_fat(le32(S->in + I_MTIME));
+        mtime_fat(S->in);
         r->de.date = g_date;
         r->de.time = g_time;
         if (S->ent.lossy) {                 /* Original fuer Kopien merken */
