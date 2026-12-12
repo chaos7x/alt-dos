@@ -362,6 +362,16 @@ getrennt, je Fund ein Commit mit dem Testfall, der ihn zeigt.
   AltGr = 6xxh, VK_OEM-Nummern, z. B. ä = DEh, @ = 651h).
 - `GetKeyNameText` in Großbuchstaben wie KBDGR („EINGABE“, „UMSCHALT“).
 
+**Gegenprobe Windows 3.11** (12.12.2026, Upload des Nutzers: Windows
+3.11 deutsch ohne Netz, MS-DOS 6.22, QEMU 386 16 MB): im erweiterten
+Modus und im Standardmodus (`WIN /S`) liefern R_KRNL und R_USER
+genau die Werte von WfW 3.11, auch die Gruppe USER.Edit und die
+Umgebung (`env.*`); nur WinFlags unterscheidet sich (0C29h/0419h).
+Die Sollwerte gelten damit für Windows 3.1x insgesamt, die frei
+geführten Fälle bleiben frei. Protokolle in
+`tests/win16/gegenprobe/w311-386/` und `w311-std/`; Vergleich mit
+`tools/w16cmp.py tests/win16/soll tests/win16/gegenprobe/w311-std`.
+
 Stand nach den Korrekturen (12.12.2026, main): R_KRNL 130 gleich,
 R_USER 194 gleich, 3 frei (Klassenatom, Codepage der Einrichtung,
 LocalSize), **0 ungeklärt**.
