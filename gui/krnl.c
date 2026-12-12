@@ -1675,6 +1675,9 @@ static void dos_int1(void FAR *rv)
     case 0x00:
         task_exit(t, r->ax & 0xFF);
         return;
+    case 0x0D:                                  /* Platten zuruecksetzen: */
+        ok(r);                                  /* Puffer schreibt der    */
+        return;                                 /* Kernel ohnehin sofort  */
     case 0x30:
         r->ax = 0x0006;                         /* DOS 6.00             */
         r->bx = 0;

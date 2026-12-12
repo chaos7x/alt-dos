@@ -29,6 +29,8 @@ short API GetPrivateProfileString(LPCSTR sec, LPCSTR key, LPCSTR def,
 BOOL API WritePrivateProfileString(LPCSTR sec, LPCSTR key, LPCSTR val, LPCSTR f);
 short API GetPrivateProfileSection(LPCSTR sec, LPSTR buf, WORD n, LPCSTR f);
 DWORD API GetTickCount(void);
+DWORD API GetProcAddress(WORD hmod, LPCSTR name);
+void FAR *tr_entry(void FAR *fp, WORD id);
 void API OutputDebugString(LPCSTR s);
 BOOL API Yield(void);
 LPSTR API lstrcat(LPSTR d, LPCSTR s);
@@ -941,6 +943,10 @@ DWORD API MyAlloc(WORD w, WORD sz, WORD el)
 }
 DWORD API EntryAddrProc(WORD hmod, WORD ord)
 {
-    int m = mod_of_inst(hmod);
+    int m;
+    if (IS_BMOD(hmod))                  /* eingebaut (Corel-Lader holt so
+                                           KERNEL.15 ff. selbst)          */
+        return (DWORD)tr_entry((void FAR *)GetProcAddress(hmod, (LPCSTR)MAKELONG(ord, 0)), TR_ID(hmod - 0xFF, ord));
+    m = mod_of_inst(hmod);
     return m < 0 ? 0 : (DWORD)w16_entry(m, ord);
 }

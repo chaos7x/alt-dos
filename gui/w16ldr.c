@@ -180,6 +180,25 @@ static void FAR *tr_thunk(void FAR *fp, WORD id)
     tr_off += 24;
     return MKFP(tr_sel | 3, tr_off - 24);
 }
+WORD API AllocDStoCSAlias(WORD s);
+void FAR *tr_entry(void FAR *fp, WORD id)
+{
+    static WORD cs2;
+    WORD os = tr_sel, oo = tr_off;
+    void FAR *r;
+    static WORD s2, o2;
+    if (!w16_trace || !fp)
+        return fp;
+    if (!s2) {
+        s2 = seg_new(0xFFF0u);
+        cs2 = AllocDStoCSAlias(s2);
+    }
+    tr_sel = s2; tr_off = o2;
+    r = tr_thunk(fp, id);
+    o2 = tr_off;
+    tr_sel = os; tr_off = oo;
+    return MKFP(cs2 | 3, OFFOF(r));
+}
 /* GUITRACE=2: jeden Aufruf sofort (langsam, nur zur Fehlersuche) */
 void __far tr_logall(WORD id)
 {
@@ -804,7 +823,17 @@ static int sl_boot(struct w16mod FAR *w, WORD sh)
     }
     sw[0] = w->mdb; sw[1] = lh;
     call16(*(void FAR * FAR *)(hd + 4), ds, 2, sw);
+    for (i = 1; i < w->nseg; i++)               /* BootApp legte DGROUP an */
+        if (((WORD FAR *)(mb + st + i * 10))[4] &&
+            (((WORD FAR *)(mb + st + i * 10))[4] | 7) != (w->seg[i].sel | 7)) {
+            seg_del(w->seg[i].sel);
+            w->seg[i].sel = ((WORD FAR *)(mb + st + i * 10))[4] | 7;
+            if (w16_trace)
+                glogn("  BootApp: neues Segment ", ((WORD)(i + 1) << 12) | (w->seg[i].sel >> 3));
+        }
     for (i = 1; i < w->nseg; i++) {
+        if (((WORD FAR *)(mb + st + i * 10))[2] & 0x0004)
+            continue;                   /* schon geladen (wie Wine)       */
         sw[0] = w->mdb; sw[1] = lh; sw[2] = i + 1;
         x = call16(*(void FAR * FAR *)(hd + 8), ds, 3, sw);
         r = LOWORD(x);

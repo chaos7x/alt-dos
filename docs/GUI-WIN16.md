@@ -3677,12 +3677,27 @@ OFSTRUCT mit dem Pfad bei 0Ah (`wm[].mdb`, `mod_of_inst` kennt sie).
 `PatchCodeHandle` setzt jetzt die Prologe im Segment (`w16_patch`).
 Die Spur-Stummel (GUITRACE) werden vor BootApp zu Code.
 
+Nachtrag (12.12.2026 abends): `EntryAddrProc` nimmt auch die Handles
+der eingebauten Module (KERNEL, USER …, 0100h ff.) und liefert dann die
+Adresse wie `GetProcAddress` mit Ordinalzahl – der Lader des
+CorelDRAW-5-Setups (OPTLOAD) holt sich so selbst KERNEL.15 ff. über die
+Modulverweise der Moduldatenbank; vorher bekam er 0 und lief mit einem
+Fernaufruf über einen Nullzeiger in die Schutzverletzung. Nach BootApp
+übernimmt `sl_boot` die Handles aus der Segmenttabelle der
+Moduldatenbank (legt der Lader ein Segment neu an, gilt seines) und
+ruft LoadAppSeg wie Wine nicht für Segmente, die dort schon als geladen
+(Flag 0004h) stehen. Unter GUITRACE bekommen die über EntryAddrProc
+geholten Einsprünge eingebauter Module Spur-Stummel (`tr_entry`, eigenes
+Segment mit Code-Alias). INT 21h 0Dh (Platten zurücksetzen) gelingt
+jetzt (vorher Fehler 1).
+
 Stand (QEMU): der Blinker-Lader von WS_FTP16 läuft, liest DGROUP aus der
-Datei und meldet dann „BLINKER -- Error in loading module“; der Lader
-des CorelDRAW-5-Setups endet in BootApp mit einer Schutzverletzung
-(Fehlercode 0, keine Segmentgrenze – getestet mit 64-KB-Segment 1).
-Ursachen offen; fremde Lader werden nicht zerlegt. Testreihe 0
-ungeklärt.
+Datei und meldet dann „BLINKER -- Error in loading module“. Der
+Corel-Lader lädt DGROUP, liest Segment 2 richtig (Prüfsumme gegen die
+Datei verglichen), entpackt es aber nicht und meldet „OPTLOAD -- Error
+loading module“. Ursachen offen; fremde Lader werden nicht zerlegt.
+GUITRACE=1 verändert den Ablauf des Corel-Laders (er liest danach gar
+nicht erst) – dort GUITRACE=2 oder ohne Spur messen.
 
 ## Verlauf aus CLAUDE.md
 
