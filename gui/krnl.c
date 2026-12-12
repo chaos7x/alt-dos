@@ -2207,6 +2207,8 @@ WORD atom_add(LPCSTR s)
     short f;
     if (atom_num(s, &v))
         return v;
+    if (!*s)                                    /* wie Windows: "" -> 0  */
+        return 0;
     if (!atom_sel) {
         atom_sel = seg_new(NATOM * (ATOMLEN + 2));
         if (!atom_sel)

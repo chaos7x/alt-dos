@@ -353,6 +353,7 @@ getrennt, je Fund ein Commit mit dem Testfall, der ihn zeigt.
   Windows, bei zu kleinem Puffer nur ganze Namen und n − 2;
   `GetPrivateProfileInt` liest 0x.. sedezimal und gibt bei Text ohne
   Zahl 0 statt der Vorgabe.
+- `AddAtom("")`/`GlobalAddAtom("")` geben 0 wie Windows.
 
 ## Grenzen und Regeln
 
