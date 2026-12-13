@@ -384,6 +384,17 @@ Prüfen: Kosten des Real-Mode-Ausflugs auf dem 286 (Bank lieber über
 GUI.EXE, CONTROL „Anzeige“ d6f19d8/1a1f371, Neuwahl ec0895d) erst mit
 den GUI-Rückports, wenn die Testreihe stabil ist. Stand auf main:
 `docs/TREIBER.md` (VGA/VESA), `docs/GUI-NATIV.md`.
+(67) Grafiktreiber W32.SYS und CIRRUS.SYS (Wunsch des Nutzers,
+13.12.2026; entstehen erst auf main, CLAUDE.md dort „Treiber“): W32
+zuerst (wird aktiv genutzt; ACL im MMU-Fenster B8000h–BFFFFh, Sprite
+über 217Ah/217Bh), dann Cirrus (BitBLT/Zeiger nur über Ports). Auf
+dem 286 am ISA-Bus der größte Gewinn; setzt hier die Zeichenschicht
+6.6 (1) voraus, sonst zeichnet die GUI ins Schattenbild. Präzisierung
+zu (66): auf 5.x Chipwege zuerst (ET4000/Cirrus, weitere Auflösungen),
+VESA 1.2 nur als Rückfall für unbekannte Chips; Bankwechsel nie über
+den Real Mode (Reset auf dem 286) – Chipregister, sonst WinFuncPtr über
+einen Code-Deskriptor (Basis Segment × 16) mit Probe beim Start, sonst
+kein VESA.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
