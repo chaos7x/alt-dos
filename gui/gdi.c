@@ -4292,6 +4292,35 @@ static void shp_draw(struct dcs FAR *d, short l, short t, short r, short b, shor
     if (ew < 2 || eh < 2) ew = eh = 0;
     if (!np) c = rp(pn->color);
     ro = ropof(d);
+    if (!np && ew == r - l && eh == b - t && (e = pwid(d, pn)) > 1) {
+        /* Ellipse mit breitem Stift: Ring = Ellipse minus Ellipse, um
+           die Breite verkleinert (R_GDI Stift.Null.Inside, bis auf zwei
+           Punkte rechts unten gleich); mittig auf dem Rand ausser bei
+           PS_INSIDEFRAME */
+        short il, it, ir, ib, Li, Ri;
+        if (pn->style != 6) {
+            l -= e / 2; t -= e / 2;
+            r += e - e / 2 - 1; b += e - e / 2 - 1;
+        }
+        il = l + e; it = t + e; ir = r - e; ib = b - e;
+        for (y = t; y < b; y++) {
+            L = ell_l(l, t, r, b, y);
+            if (L >= r)
+                continue;
+            R = l + r - 1 - L;
+            Li = ir - il >= 2 && ib - it >= 2 ? ell_l(il, it, ir, ib, y) : ir;
+            if (Li >= ir || Li > R) {
+                cfill(d, L, y, R + 1, y + 1, c, ro);
+                continue;
+            }
+            Ri = il + ir - 1 - Li;
+            cfill(d, L, y, Li, y + 1, c, ro);
+            if (br && br->style != 1)
+                gfill(d, Li, y, Ri + 1, y + 1, br);
+            cfill(d, Ri + 1, y, R + 1, y + 1, c, ro);
+        }
+        return;
+    }
     ell_bot = (BYTE)np;
     Lu = r;
     L = ew ? rr_l(l, t, r, b, ew, eh, t) : l;

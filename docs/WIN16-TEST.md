@@ -942,6 +942,15 @@ angenommen, nicht gemessen. Stand R_GDI 2.354 gleich, 8 frei/gewollt,
 5 ungeklärt (INSIDEFRAME-Ellipse, ROP2.rot.f, Ellipse in Map.ANISO).
 Geprüft in QEMU (Programmlogik).
 
+Ellipse mit breitem Stift (13.12.2026): Ring = gefüllte Ellipse minus
+die um die Stiftbreite verkleinerte (innen der Pinsel), bei
+PS_INSIDEFRAME im Rechteck, sonst mittig auf dem Rand wie bei
+Rectangle. Stift.Null.Inside bis auf zwei Punkte gleich: Windows nimmt
+bei gerader Breite rechts in der unteren Hälfte je einen Punkt anders
+(außen Zeile 43 einen weniger, innen Zeile 40 einen mehr) – Regel aus
+dem einen Fall nicht ableitbar, bleibt ungeklärt. RoundRect mit
+breitem Stift unverändert (Rahmen 1 Punkt). Geprüft in QEMU.
+
 Gegenprobe (13.12.2026): Windows 3.11 im erweiterten und im
 Standardmodus liefert für R_GDI dieselben Bilder und Werte wie WfW 3.11
 (385 gleich), `tests/win16/gegenprobe/`. Auf Bitte der
