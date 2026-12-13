@@ -4213,6 +4213,12 @@ static void ex_build(short a, short b)
         y--;
     }
 }
+/* Untere Haelfte gefuellter Ellipsen ohne Rand (elliptische Regionen,
+   Ellipse mit NULL-Stift): Windows 3.1 nimmt dort je Seite einen Punkt
+   mehr, aber nie mehr als die Zeile darueber (halbe Breite = min(oben[dy]
+   + 1, oben[dy - 1]); R_GDI Rgn.Clip/Rgn.Fuellen/Stift.Null.Inside,
+   punktgleich) */
+static BYTE __far ell_bot;
 /* linker Rand der Zeile y (l..r-1, t..b-1), r = leer */
 static short ell_l(short l, short t, short r, short b, short y)
 {
@@ -4235,6 +4241,11 @@ static short ell_l(short l, short t, short r, short b, short y)
     dy = y <= cy ? cy - y : y - cy - (ho < h);
     if (dy < 0 || dy > bb || ex_tab[dy] < 0)
         return r;
+    if (ell_bot && y > cy && dy > 0) {          /* untere Haelfte     */
+        short v = ex_tab[dy] + 1;
+        if (v > ex_tab[dy - 1]) v = ex_tab[dy - 1];
+        return l + a - v;
+    }
     return l + a - ex_tab[dy];
 }
 /* linker Rand der Zeile y eines Rechtecks mit runden Ecken (Ecken =
@@ -4274,6 +4285,7 @@ static void shp_draw(struct dcs FAR *d, short l, short t, short r, short b, shor
     if (ew < 2 || eh < 2) ew = eh = 0;
     if (!np) c = rp(pn->color);
     ro = ropof(d);
+    ell_bot = (BYTE)np;
     Lu = r;
     L = ew ? rr_l(l, t, r, b, ew, eh, t) : l;
     for (y = t; y < b; y++) {
@@ -4298,6 +4310,7 @@ static void shp_draw(struct dcs FAR *d, short l, short t, short r, short b, shor
         Lu = L;
         L = Ld;
     }
+    ell_bot = 0;
 }
 BOOL API Ellipse(HDC h, short l, short t, short r, short b)
 {
@@ -8043,6 +8056,7 @@ DWORD API ScaleViewportExt(HDC h, short xn, short xd, short yn, short yd)
 static void rrg_build(struct clip FAR *c, short l, short t, short r, short b, short ew, short eh)
 {
     short y, L;
+    ell_bot = 1;
     for (y = t; y < b; y++) {
         L = rr_l(l, t, r, b, ew, eh, y);
         if (L >= r)
@@ -8070,6 +8084,7 @@ static void rrg_build(struct clip FAR *c, short l, short t, short r, short b, sh
         c->r[c->n].top = y; c->r[c->n].bottom = y + 1;
         c->n++;
     }
+    ell_bot = 0;
 }
 WORD API CreateEllipticRgnIndirect(const RECT FAR *q)
 {

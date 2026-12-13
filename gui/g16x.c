@@ -1162,16 +1162,18 @@ DWORD API GetBitmapDimension(HBITMAP b)
 }
 
 /* ---- Regionen und Clipping ----------------------------------------------- */
-/* Rahmen wie Windows: Region ohne den Teil, der um w nach links/rechts
-   und hh nach oben/unten verschoben noch ganz in ihr liegt */
+/* Rahmen wie Windows: Region ohne den Teil, der um w nach links/rechts,
+   hh nach oben/unten und schraeg um beides verschoben noch ganz in ihr
+   liegt (schraeg: Innenecken runder Regionen, R_GDI Rgn.Fuellen) */
 BOOL API FrameRgn(HDC h, WORD rgn, HBRUSH br, short w, short hh)
 {
-    static const signed char __far d[4][2] = { { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 } };
+    static const signed char __far d[8][2] = { { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 },
+        { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } };
     WORD in = CreateRectRgn(0, 0, 0, 0), s = CreateRectRgn(0, 0, 0, 0);
     short i;
     BOOL ok = 0;
     if (in && s && CombineRgn(in, rgn, 0, 5) != 0) {
-        for (i = 0; i < 4; i++) {
+        for (i = 0; i < 8; i++) {
             CombineRgn(s, rgn, 0, 5);
             OffsetRgn(s, d[i][0] * w, d[i][1] * hh);
             CombineRgn(in, in, s, 1);

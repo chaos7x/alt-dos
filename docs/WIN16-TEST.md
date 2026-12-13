@@ -922,6 +922,16 @@ nächsten der 16 Farben in seiner Nummerierung (C0C0C0 schwarz, 808080
 weiß; eine Eigenheit des VGA-Treibers, nachgebildet). Stand R_GDI 2.346
 gleich, 8 frei/gewollt, 13 ungeklärt. Geprüft in QEMU (Programmlogik).
 
+Regionen (13.12.2026): Die untere Hälfte gefüllter Ellipsen ohne Rand
+(elliptische und runde Regionen, Ellipse mit NULL-Stift) ist bei
+Windows 3.1 je Seite einen Punkt breiter, aber nie breiter als die Zeile
+darüber: halbe Breite = min(oben[dy] + 1, oben[dy − 1]) mit der
+Tabelle des Mittelpunktverfahrens (`ell_bot` in `ell_l`). FrameRgn
+nimmt auch die schrägen Verschiebungen (w, hh) weg – sonst fehlen die
+Innenecken runder Regionen. Rgn.Clip, Rgn.Fuellen und die NULL-Ellipse
+in Stift.Null.Inside damit punktgleich; Stand R_GDI 2.350 gleich, 8
+frei/gewollt, 9 ungeklärt. Geprüft in QEMU (Programmlogik).
+
 Gegenprobe (13.12.2026): Windows 3.11 im erweiterten und im
 Standardmodus liefert für R_GDI dieselben Bilder und Werte wie WfW 3.11
 (385 gleich), `tests/win16/gegenprobe/`. Auf Bitte der
