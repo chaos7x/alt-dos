@@ -904,15 +904,6 @@ static WORD arc_pts(short l, short t, short r, short b, short x1, short y1,
     ell_pts(l, t, r, b, a0, a1, o, &n);
     return n;
 }
-BOOL API PolyPolygon(HDC h, POINT FAR *p, short FAR *c, short n)
-{
-    short i;
-    for (i = 0; i < n; i++) {
-        Polygon(h, p, c[i]);
-        p += c[i];
-    }
-    return 1;
-}
 WORD API CreatePolyPolygonRgn(const POINT FAR *p, const short FAR *c, short n, short mode)
 {
     WORD r = 0, q;

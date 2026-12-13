@@ -3900,6 +3900,11 @@ BOOL API Polyline(HDC h, POINT FAR *p, short n)
 static short __far pfx[PMAX];           /* fern: DGROUP ist voll         */
 static short __far pfy[PMAX];
 static short __far pxs[PMAX];
+static signed char __far pxd[PMAX];     /* Richtung der Kante (WINDING) */
+short API GetPolyFillMode(HDC h);
+static BYTE __far pf_wind;              /* 1: WINDING (Polygon setzt es) */
+static short __far pf_rc[32];           /* PolyPolygon: Punkte je Ring   */
+static short __far pf_nr;               /* 0: ein Ring aus n Punkten     */
 static void pfill(struct dcs FAR *d, short n, PIX c, struct gobj *br)
 {
     short y0 = 32767, y1 = -32767, y, i, j, k, m;
@@ -3908,21 +3913,47 @@ static void pfill(struct dcs FAR *d, short n, PIX c, struct gobj *br)
         if (pfy[i] > y1) y1 = pfy[i];
     }
     for (y = y0; y < y1; y++) {
+        short rs = 0, re = pf_nr ? pf_rc[0] : n, ri = 0;
         m = 0;
-        for (i = 0, j = n - 1; i < n; j = i++) {
-            short ya = pfy[j], yb = pfy[i];
+        for (i = rs, j = re - 1; i < n; j = i++) {
+            short ya, yb;
+            if (i == re) {                      /* naechster Ring        */
+                rs = re;
+                re = ++ri < pf_nr ? rs + pf_rc[ri] : n;
+                j = re - 1;
+            }
+            if (pf_nr && i == rs)               /* Ringe offen (s. u.)   */
+                continue;
+            ya = pfy[j]; yb = pfy[i];
             if ((ya <= y && yb > y) || (yb <= y && ya > y)) {
                 long t = (long)(y - ya) * (pfx[i] - pfx[j]) * 2 / (yb - ya);
+                pxd[m] = (signed char)(yb > ya ? 1 : -1);
                 pxs[m++] = pfx[j] + (short)((t + (t < 0 ? -1 : 1)) / 2);
             }
         }
         for (i = 1; i < m; i++)               /* einfuegen sortieren   */
             for (k = i; k > 0 && pxs[k - 1] > pxs[k]; k--) {
-                short t = pxs[k]; pxs[k] = pxs[k - 1]; pxs[k - 1] = t;
+                short t = pxs[k]; signed char u = pxd[k];
+                pxs[k] = pxs[k - 1]; pxs[k - 1] = t;
+                pxd[k] = pxd[k - 1]; pxd[k - 1] = u;
             }
+        if (pf_wind) {                        /* WINDING: Umlauf != 0  */
+            short w = 0, xs = 0;
+            k = 0;
+            for (i = 0; i < m; i++) {
+                if (!w)
+                    xs = pxs[i];
+                w += pxd[i];
+                if (!w) {
+                    pxs[k++] = xs;              /* Spanne xs..pxs[i]     */
+                    pxs[k++] = pxs[i];
+                }
+            }
+            m = k;
+        }
         for (i = 0; i + 1 < m; i += 2)
             if (pxs[i] < pxs[i + 1])
-                if (br && br->width)
+                if (br)                         /* gerastert wie Rectangle */
                     gfill(d, pxs[i], y, pxs[i + 1], y + 1, br);
                 else
                     cfill(d, pxs[i], y, pxs[i + 1], y + 1, c, 0);
@@ -3943,11 +3974,54 @@ BOOL API Polygon(HDC h, POINT FAR *p, short n)
             pfx[i] = LX(d, p[i].x);
             pfy[i] = LY(d, p[i].y);
         }
+        pf_wind = GetPolyFillMode(h) == 2;
         pfill(d, n, rp(br->color), br);
+        pf_wind = 0;
     }
     for (i = 1; i < n; i++)
         cline(d, LX(d, p[i - 1].x), LY(d, p[i - 1].y), LX(d, p[i].x), LY(d, p[i].y));
     cline(d, LX(d, p[n - 1].x), LY(d, p[n - 1].y), LX(d, p[0].x), LY(d, p[0].y));
+    return 1;
+}
+/* PolyPolygon: alle Ringe in einem Durchgang fuellen (die Fuellart gilt
+   ueber alle Ringe), danach die Raender. Windows 3.1 schliesst die Ringe
+   nicht selbst (R_GDI Polyline.PolyPolygon: ein Viereck aus 4 Punkten
+   bleibt links offen, gefuellt wird bis zur naechsten Kante) */
+BOOL API PolyPolygon(HDC h, POINT FAR *p, short FAR *c, short n)
+{
+    struct dcs FAR *d = dptr(h);
+    struct gobj *br;
+    short i, k, t = 0, o;
+    if (gx_hook || !d || n <= 0 || n > 32) {    /* Aufzeichnen: je Ring  */
+        for (i = 0; i < n; i++) {
+            Polygon(h, p, c[i]);
+            p += c[i];
+        }
+        return 1;
+    }
+    for (i = 0; i < n; i++)
+        t += c[i];
+    br = optr(d->brush);
+    if (br && br->style != 1 && t <= PMAX) {
+        for (i = 0; i < t; i++) {
+            pfx[i] = LX(d, p[i].x);
+            pfy[i] = LY(d, p[i].y);
+        }
+        for (i = 0; i < n; i++)
+            pf_rc[i] = c[i];
+        pf_nr = n;
+        pf_wind = GetPolyFillMode(h) == 2;
+        pfill(d, t, rp(br->color), br);
+        pf_wind = 0;
+        pf_nr = 0;
+    }
+    for (o = 0, k = 0; k < n; o += c[k++]) {
+        POINT FAR *q = p + o;
+        if (c[k] < 2)
+            continue;
+        for (i = 1; i < c[k]; i++)
+            cline(d, LX(d, q[i - 1].x), LY(d, q[i - 1].y), LX(d, q[i].x), LY(d, q[i].y));
+    }
     return 1;
 }
 BOOL API Rectangle(HDC h, short l, short t, short r, short b)

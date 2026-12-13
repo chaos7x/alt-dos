@@ -870,6 +870,17 @@ voll, die Ecken kippen dabei zweimal (vorher durchgehend invertiert).
 InvertRect nimmt gekippte Rechtecke an. R_GDI FrameRect.InvertRect
 punktgleich; Stand 347 gleich, 2 frei, 36 ungeklärt.
 
+Vielecke (13.12.2026): ALTERNATE/WINDING nach Windows 3.1 – WINDING
+zählt die Umlaufzahl (Kantenrichtung je Schnittpunkt), vorher galt
+immer gerade/ungerade. Gefüllt wird mit gerastertem Pinsel wie bei
+den übrigen Formen. PolyPolygon füllt alle Ringe in einem Durchgang
+und schließt die Ringe nicht (Windows 3.1 zieht weder für Füllung noch
+für den Umriss eine Schlusskante); bis 32 Ringe, darüber und bei
+Pfadaufzeichnung Ring für Ring über Polygon. R_GDI PolyPolygon
+punktgleich, Polygon.WINDING bis auf 2 Punkte auf der Schlusskante
+(Gleichstandsregel steiler Linien nach oben, offen); Stand 349 gleich,
+2 frei, 34 ungeklärt. Geprüft in QEMU (Programmlogik).
+
 Gegenprobe (13.12.2026): Windows 3.11 im erweiterten und im
 Standardmodus liefert für R_GDI dieselben Bilder und Werte wie WfW 3.11
 (385 gleich), `tests/win16/gegenprobe/`. Auf Bitte der
