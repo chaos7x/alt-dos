@@ -676,6 +676,16 @@ Was erledigt ist, steht mit Prüfung in den Dokumenten unter `docs/`
   PLLs erledigt (11.12.2026); eigener Modus 1152×864 (`DH_GFXMODE`,
   Zusatzmodi 3E00h + i, vesa.c dafür in KTEXT4) erledigt (12.12.2026,
   86Box, `docs/TREIBER.md`).
+  Vorgemerkt (Wunsch des Nutzers, 13.12.2026, nach der laufenden
+  Arbeit in gui/ und dem 5.x-Rückport): `W32.SYS` für ET4000/W32(i/p)
+  zuerst (wird aktiv genutzt) – Beschleuniger (ACL-Register im
+  MMU-Fenster B8000h–BFFFFh, also auch auf dem 286 ohne Paging) und
+  Sprite als Mauszeiger (IMA-Ports 217Ah/217Bh); danach `CIRRUS.SYS`
+  (BitBLT GR20h–GR3Fh, Zeiger SR10h–SR13h, nur Ports). Beide auf `main`
+  für den 386 und 286-tauglich für den Rückport; GUI spricht die
+  2D-Einheit heute fest als „MGA.SYS“ an (`acc_io` in gdi.c) – auf
+  ersten gefundenen Grafiktreiber umstellen. ET4000AX braucht keinen
+  (kein Beschleuniger). Prüfung 86Box asus386 (W32i).
 - **Domäne**: Laufwerke und (seit 11.12.2026) Drucker (`Printers.xml`)
   aus Gruppenrichtlinien erledigt (GPUPDATE,
   09.12.2026, `docs/NETZWERK.md` „Gruppenrichtlinien“);
