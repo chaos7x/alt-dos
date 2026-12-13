@@ -4086,7 +4086,7 @@ static void shp_draw(struct dcs FAR *d, short l, short t, short r, short b, shor
         if (L < r) {
             R = r - 1 - (L - l);
             m = l + r - 1;              /* Spiegel: x -> m - x           */
-            e = Lu >= r || Ld >= r ? R + 1 : Lu < Ld ? Lu : Ld;
+            e = Lu > Ld ? Lu : Ld;         /* Nachbar oben/unten draussen */
             if (e > R) e = R + 1;
             if (e <= L) e = L + 1;
             if (np) {
@@ -4141,6 +4141,253 @@ BOOL API RoundRect(HDC h, short l, short t, short r, short b, short w, short hh)
     l = LX(d, l); r = LX(d, r); t = LY(d, t); b = LY(d, b);
     shp_draw(d, l, t, r, b, ew, eh);
     return 1;
+}
+/* Boegen wie Windows 3.1 (aus R_GDI Arc/Chord/Pie abgeleitet, dort
+   punktgenau): Rand der Ellipse wie Ellipse(); Anfangs-/Endpunkt = der
+   Randpunkt, der dem Strahl von der (ganzzahligen) Mitte zum Punkt am
+   naechsten liegt; Bogen = Randpunkte gegen den Uhrzeigersinn von dort
+   bis zum Endpunkt einschliesslich. Arc laesst den Endpunkt weg, Chord
+   ebenso und zieht vom letzten Punkt die Sehne zum Anfang, Pie zieht
+   Anfang -> Mitte -> Endpunkt. Fuellung: Ellipsenpunkte streng innerhalb
+   von Sehne bzw. Keil, danach der Stift darueber. */
+static long __far as_x, as_y;           /* Anfang (doppelt, y nach oben) */
+static int ahalf(long vx, long vy)
+{
+    long c = as_x * vy - as_y * vx;
+    return c > 0 || (c == 0 && as_x * vx + as_y * vy > 0) ? 0 : 1;
+}
+static int aless(long vx, long vy, long wx, long wy)    /* Winkel v < w */
+{
+    int hv = ahalf(vx, vy), hw = ahalf(wx, wy);
+    if (hv != hw)
+        return hv < hw;
+    return vx * wy - vy * wx > 0;
+}
+/* Rand der Ellipse in Zeile y: L..e-1 und max(m-e+1,e)..R, m = l+r-1 */
+static short ell_row(short l, short t, short r, short b, short y, short FAR *pe)
+{
+    short L = ell_l(l, t, r, b, y), Lu, Ld, R, e;
+    if (L >= r)
+        return r;
+    Lu = ell_l(l, t, r, b, y - 1);
+    Ld = ell_l(l, t, r, b, y + 1);
+    R = r - 1 - (L - l);
+    e = Lu > Ld ? Lu : Ld;         /* Nachbar oben/unten draussen */
+    if (e > R) e = R + 1;
+    if (e <= L) e = L + 1;
+    *pe = e;
+    return L;
+}
+static short __far an_x[2], an_y[2];
+/* Randpunkte, die den Strahlen o -> (x[i], y[i]) am naechsten liegen */
+static void arc_near(short l, short t, short r, short b, short ox, short oy,
+                     short FAR *xs, short FAR *ys)
+{
+    long dx[2], dy[2], bk[2], k;
+    short y, x, L, e, R, m = l + r - 1, i;
+    for (i = 0; i < 2; i++) {
+        dx[i] = (long)xs[i] - ox;
+        dy[i] = (long)ys[i] - oy;
+        while (dx[i] > 16383 || dx[i] < -16383 || dy[i] > 16383 || dy[i] < -16383) {
+            dx[i] /= 2;
+            dy[i] /= 2;
+        }
+        bk[i] = -1;
+        an_x[i] = l;
+        an_y[i] = t;
+    }
+    for (y = t; y < b; y++) {
+        L = ell_row(l, t, r, b, y, &e);
+        if (L >= r)
+            continue;
+        R = m - L;
+        for (x = L; x <= R; x++) {
+            long vx, vy;
+            if (x == e)
+                x = m - e + 1 > e ? m - e + 1 : e;
+            vx = (long)x - ox;
+            vy = (long)y - oy;
+            for (i = 0; i < 2; i++) {
+                if (dx[i] * vx + dy[i] * vy <= 0)
+                    continue;
+                k = dx[i] * vy - dy[i] * vx;
+                if (k < 0) k = -k;
+                if (bk[i] < 0 || k < bk[i]) {
+                    bk[i] = k;
+                    an_x[i] = x;
+                    an_y[i] = y;
+                }
+            }
+        }
+    }
+}
+static void apx(struct dcs FAR *d, short x, short y, PIX c, BYTE ro)
+{
+    cfill(d, x, y, x + 1, y + 1, c, ro);
+}
+/* duenne Linie wie LineTo, Endpunkt nur mit incl */
+static void aline(struct dcs FAR *d, short x0, short y0, short x1, short y1, int incl, PIX c, BYTE ro)
+{
+    long dx, dy, e, e2;
+    short sx, sy;
+    LSTEP_INIT;
+    for (;;) {
+        if (x0 == x1 && y0 == y1) {
+            if (incl)
+                apx(d, x0, y0, c, ro);
+            break;
+        }
+        apx(d, x0, y0, c, ro);
+        LSTEP;
+    }
+}
+/* k: 0 Arc, 1 Chord, 2 Pie (Geraetekoordinaten) */
+static void arc_draw(struct dcs FAR *d, short k, short l, short t, short r, short b,
+                     short x1, short y1, short x2, short y2)
+{
+    struct gobj *br = optr(d->brush), *pn = optr(d->pen);
+    short y, x, L, e, R, m, ox, oy, sx, sy, ex, ey, lx, ly, np, x0, xs[2], ys[2];
+    long vx, vy, ax, ay, bx, by, wx, wy, ex2, ey2, cx2, cy2;
+    BYTE ro = ropof(d);
+    PIX c = 0;
+    int in, wide, fu = 0;
+    if (l > r) { y = l; l = r; r = y; }
+    if (t > b) { y = t; t = b; b = y; }
+    np = !pn || pn->style == 5;
+    if (np) {
+        if (!k)
+            return;
+        r--; b--;
+    }
+    if (r - l < 2 || b - t < 2)
+        return;
+    ox = (short)(((long)l + r - 1) / 2);
+    oy = (short)(((long)t + b - 1) / 2);
+    vx = (long)x1 - ox; vy = (long)y1 - oy;
+    wx = (long)x2 - ox; wy = (long)y2 - oy;
+    if (vx * wy - vy * wx == 0 && vx * wx + vy * wy > 0) {      /* ganz */
+        if (k) {
+            shp_draw(d, l, t, np ? r + 1 : r, np ? b + 1 : b, r - l + np, b - t + np);
+            return;
+        }
+        fu = 1;
+    }
+    if (!np) c = rp(pn->color);
+    m = l + r - 1;
+    cx2 = (long)l + r - 1;
+    cy2 = (long)t + b - 1;
+    xs[0] = x1; ys[0] = y1; xs[1] = x2; ys[1] = y2;
+    arc_near(l, t, r, b, ox, oy, xs, ys);
+    sx = an_x[0]; sy = an_y[0];
+    ex = an_x[1]; ey = an_y[1];
+    as_x = 2L * sx - cx2;
+    as_y = cy2 - 2L * sy;
+    ex2 = 2L * ex - cx2;
+    ey2 = cy2 - 2L * ey;
+    /* Chord: letzter Bogenpunkt vor dem Endpunkt */
+    lx = sx; ly = sy;
+    if (k == 1)
+        for (y = t; y < b; y++) {
+            L = ell_row(l, t, r, b, y, &e);
+            if (L >= r)
+                continue;
+            for (x = L; x <= m - L; x++) {
+                if (x == e)
+                    x = m - e + 1 > e ? m - e + 1 : e;
+                vx = 2L * x - cx2; vy = cy2 - 2L * y;
+                if ((x != ex || y != ey) && !aless(ex2, ey2, vx, vy)
+                    && aless(2L * lx - cx2, cy2 - 2L * ly, vx, vy)) {
+                    lx = x; ly = y;
+                }
+            }
+        }
+    /* Fuellung */
+    if (k && br && br->style != 1) {
+        if (k == 1) { ax = (long)sx - lx; ay = (long)sy - ly; }
+        else { ax = (long)sx - ox; ay = (long)sy - oy; bx = (long)ex - ox; by = (long)ey - oy; }
+        wide = k == 2 && ax * by - ay * bx > 0;     /* Keil > 180 Grad    */
+        for (y = t; y < b; y++) {
+            L = ell_l(l, t, r, b, y);
+            if (L >= r)
+                continue;
+            R = m - L;
+            x0 = -32767;
+            for (x = L; x <= R + 1; x++) {
+                in = 0;
+                if (x <= R) {
+                    if (k == 1) {
+                        vx = (long)x - lx; vy = (long)y - ly;
+                        in = ax * vy - ay * vx < 0;
+                    } else {
+                        int i1, i2;
+                        vx = (long)x - ox; vy = (long)y - oy;
+                        i1 = ax * vy - ay * vx < 0;
+                        i2 = vx * by - vy * bx < 0;
+                        in = wide ? i1 || i2 : i1 && i2;
+                    }
+                }
+                if (in && x0 == -32767)
+                    x0 = x;
+                else if (!in && x0 != -32767) {
+                    gfill(d, x0, y, x, y + 1, br);
+                    x0 = -32767;
+                }
+            }
+        }
+    }
+    if (np)
+        return;
+    /* Stift: Bogen */
+    for (y = t; y < b; y++) {
+        L = ell_row(l, t, r, b, y, &e);
+        if (L >= r)
+            continue;
+        for (x = L; x <= m - L; x++) {
+            if (x == e)
+                x = m - e + 1 > e ? m - e + 1 : e;
+            vx = 2L * x - cx2; vy = cy2 - 2L * y;
+            if (!fu && aless(ex2, ey2, vx, vy))
+                continue;
+            if (!fu && k < 2 && x == ex && y == ey)
+                continue;
+            apx(d, x, y, c, ro);
+        }
+    }
+    if (k == 1)
+        aline(d, lx, ly, sx, sy, 1, c, ro);
+    else if (k == 2) {
+        aline(d, sx, sy, ox, oy, 0, c, ro);
+        aline(d, ox, oy, ex, ey, 1, c, ro);
+    }
+}
+static BOOL arc_api(HDC h, short k, short l, short t, short r, short b,
+                    short x1, short y1, short x2, short y2)
+{
+    static const WORD __far fn[3] = { 0x0817, 0x0830, 0x081A };
+    struct dcs FAR *d = dptr(h);
+    if (gx_hook) {
+        short gxa[8];
+        gxa[0] = l; gxa[1] = t; gxa[2] = r; gxa[3] = b;
+        gxa[4] = x1; gxa[5] = y1; gxa[6] = x2; gxa[7] = y2;
+        if (gx_rec(h, fn[k], 8, gxa))
+            return 1;
+    }
+    if (!d) return 0;
+    arc_draw(d, k, LX(d, l), LY(d, t), LX(d, r), LY(d, b),
+             LX(d, x1), LY(d, y1), LX(d, x2), LY(d, y2));
+    return 1;
+}
+BOOL API Arc(HDC h, short l, short t, short r, short b, short x1, short y1, short x2, short y2)
+{
+    return arc_api(h, 0, l, t, r, b, x1, y1, x2, y2);
+}
+BOOL API Chord(HDC h, short l, short t, short r, short b, short x1, short y1, short x2, short y2)
+{
+    return arc_api(h, 1, l, t, r, b, x1, y1, x2, y2);
+}
+BOOL API Pie(HDC h, short l, short t, short r, short b, short x1, short y1, short x2, short y2)
+{
+    return arc_api(h, 2, l, t, r, b, x1, y1, x2, y2);
 }
 BOOL API PatBlt(HDC h, short x, short y, short w, short hh, DWORD rop)
 {

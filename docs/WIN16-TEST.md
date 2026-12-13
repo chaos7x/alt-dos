@@ -814,6 +814,22 @@ die Ecken sind Viertel einer Ellipse (ew + 2) × (eh + 2), größer als
 das Rechteck wird zur Ellipse (R_GDI RoundRect: 977 -> 10 abweichende
 Punkte, vorher Polygon aus Bogenpunkten).
 
+Bögen (13.12.2026, `arc_draw` in gdi.c, R_GDI Arc/Chord/Pie
+punktgleich): Rand der Ellipse wie Ellipse; Anfangs- und Endpunkt ist
+der Randpunkt, der dem Strahl von der ganzzahligen Mitte
+((l + r − 1)/2, (t + b − 1)/2) zum angegebenen Punkt am nächsten liegt;
+der Bogen sind die Randpunkte gegen den Uhrzeigersinn vom Anfangs- bis
+einschließlich Endpunkt. Arc lässt den Endpunkt weg (wie LineTo), Chord
+ebenso und zieht vom letzten Punkt die Sehne zum Anfang (Endpunkt
+eingeschlossen), Pie zieht Anfang -> Mitte -> Endpunkt. Gefüllt werden
+die Ellipsenpunkte streng innerhalb von Sehne bzw. Keil, der Stift
+darüber. Gleicher Anfangs- und Endstrahl = ganze Ellipse. Dabei
+berichtigt: der Rand der oberen Ellipsenhälfte war nur einen Punkt
+breit (Nachbar oben/unten draußen = Maximum, nicht Minimum der
+Nachbarzeilen); RoundRect damit punktgleich. Pfade (BeginPath) nehmen
+Bögen weiter als Vieleck auf. Stand: R_GDI 337 gleich, 2 frei,
+46 ungeklärt.
+
 Gegenprobe (13.12.2026): Windows 3.11 im erweiterten und im
 Standardmodus liefert für R_GDI dieselben Bilder und Werte wie WfW 3.11
 (385 gleich), `tests/win16/gegenprobe/`. Auf Bitte der

@@ -14,8 +14,8 @@
  *   Nummer, Werten in umgekehrter Reihenfolge der Schnittstelle.
  * - Pfade (BeginPath ... StrokePath/FillPath/PathToRegion) fuer MoveTo,
  *   LineTo, Polyline, Polygon, Rectangle, Ellipse und die Boegen.
- * - Arc, Pie, Chord, RoundRect als Vielecke (vorher Arc ohne Wirkung, Pie =
- *   Ellipse), PolyBezier, PolyPolygon, FloodFill.
+ * - Boegen als Vielecke nur noch fuer Pfade (Arc/Chord/Pie/RoundRect selbst
+ *   in gdi.c wie Windows 3.1), PolyBezier, PolyPolygon, FloodFill.
  * - Kleinkram: DC-Merker (Fuellmodus, Zeichenabstand, Bogenrichtung ...),
  *   Prioritaetsschlangen (PQ), Ex-Aufrufe aus Windows 95.
  */
@@ -421,6 +421,8 @@ BOOL  API ExtFloodFill(HDC h, short x, short y, DWORD c, WORD type);
 BOOL  API Arc(HDC h, short l, short t, short r, short b, short x1, short y1, short x2, short y2);
 BOOL  API Pie(HDC h, short l, short t, short r, short b, short x1, short y1, short x2, short y2);
 BOOL  API Chord(HDC h, short l, short t, short r, short b, short x1, short y1, short x2, short y2);
+static WORD arc_pts(short l, short t, short r, short b, short x1, short y1,
+                    short x2, short y2, POINT FAR *o);
 BOOL  API RoundRect(HDC h, short l, short t, short r, short b, short w, short hh);
 BOOL  API PolyPolygon(HDC h, POINT FAR *p, short FAR *c, short n);
 BOOL  API FrameRgn(HDC h, WORD rgn, HBRUSH br, short w, short hh);
@@ -723,6 +725,15 @@ static short pa_rec(HDC h, WORD fn, WORD n, const short FAR *p)
             pa_add(a, e[k].x, e[k].y, k ? 2 : 6);
         pa_close(a);
         return 1;
+    case 0x0817: case 0x0830: case 0x081A:      /* Arc, Chord, Pie        */
+        m = arc_pts(p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], e);
+        for (k = 0; k < m; k++)
+            pa_add(a, e[k].x, e[k].y, k ? 2 : 6);
+        if (fn == 0x081A)
+            pa_add(a, (short)(((long)p[0] + p[2]) / 2), (short)(((long)p[1] + p[3]) / 2), 2);
+        if (fn != 0x0817)
+            pa_close(a);
+        return 1;
     }
     return 0;
 }
@@ -892,24 +903,6 @@ static WORD arc_pts(short l, short t, short r, short b, short x1, short y1,
     ell_pts(l, t, r, b, a0, a1, o, &n);
     return n;
 }
-static POINT ap[104];
-BOOL API Arc(HDC h, short l, short t, short r, short b, short x1, short y1, short x2, short y2)
-{
-    WORD n = arc_pts(l, t, r, b, x1, y1, x2, y2, ap);
-    return Polyline(h, ap, n);
-}
-BOOL API Chord(HDC h, short l, short t, short r, short b, short x1, short y1, short x2, short y2)
-{
-    WORD n = arc_pts(l, t, r, b, x1, y1, x2, y2, ap);
-    return Polygon(h, ap, n);
-}
-BOOL API Pie(HDC h, short l, short t, short r, short b, short x1, short y1, short x2, short y2)
-{
-    WORD n = arc_pts(l, t, r, b, x1, y1, x2, y2, ap);
-    ap[n].x = (short)(((long)l + r) / 2);
-    ap[n].y = (short)(((long)t + b) / 2);
-    return Polygon(h, ap, n + 1);
-}
 BOOL API PolyPolygon(HDC h, POINT FAR *p, short FAR *c, short n)
 {
     short i;
@@ -953,6 +946,7 @@ static WORD bez(POINT FAR *s, POINT FAR *o)
     }
     return 16;
 }
+static POINT ap[18];
 BOOL API PolyBezier(HDC h, POINT FAR *p, short n)
 {
     short i;
