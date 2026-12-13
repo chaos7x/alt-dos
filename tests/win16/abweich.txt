@@ -32,3 +32,5 @@ USER.Class.GetClassInfo.Atom8004 frei Symboltitel (#32772): AT-DOS zeichnet den 
 # GDI (R_GDI)
 GDI.Rgn.RectInRegion.teils frei dokumentiert ist BOOL (ungleich 0); Windows 3.1 liefert 0101h, AT-DOS 1
 GDI.Rgn.RectVisible.teils frei wie RectInRegion.teils (Windows 3.1: 0101h)
+GDI.Bild.DIB4.SetDIBitsToDevice* gewollt Windows 3.1 (VGA-Treiber) liefert auf einer Speicher-DC -1 und zeichnet nichts; AT-DOS zeichnet und liefert die Zeilenzahl (Bild in eigener Bitmap, Bild von d unberuehrt)
+GDI.Bild.DIB1.SetDIBitsToDevice* gewollt wie DIB4.SetDIBitsToDevice

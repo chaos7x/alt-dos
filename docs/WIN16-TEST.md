@@ -881,6 +881,32 @@ punktgleich, Polygon.WINDING bis auf 2 Punkte auf der Schlusskante
 (Gleichstandsregel steiler Linien nach oben, offen); Stand 349 gleich,
 2 frei, 34 ungeklärt. Geprüft in QEMU (Programmlogik).
 
+Strecken (13.12.2026): neuer Messfall `GDI.Stretch.*` in R_GDI (1.904
+Zuordnungen, in WfW 3.11 gemessen): je Quellbreite S (2–16) und
+Zielbreite D (1–40) die Nummer des Quellpunkts je Zielpunkt, waagrecht
+und senkrecht, farbig, einfarbig (mono → mono, farbig → mono, mono →
+farbig), gespiegelt, BLACKONWHITE/WHITEONBLACK und StretchDIBits. Regel
+(`sm_e`/`sm_grp` in gdi.c): Zielpunkt d nimmt floor((d S + e) / D).
+Farbig: Strecken e = S/2 − 1 (senkrecht + 1), Stauchen e = S − D/2
+(senkrecht − 1), also der letzte Punkt der Gruppe. Ist eine Seite
+einfarbig: Strecken e = D mod S (senkrecht (S − 1)/2), Stauchen der
+erste Punkt der Gruppe mit f = S mod D (senkrecht (D − 1)/2). D = S + 1:
+e = S − 1, D = S − 1: e = 0. Gespiegelt (Vorzeichen von Ziel und Quelle
+verschieden, auch nur eine Achse): beide Achsen nach der farbigen Regel
+ohne Sonderfälle, Ziel x + w + 1 .. x, Quelle von rechts.
+BLACKONWHITE/WHITEONBLACK fassen beim Stauchen die Gruppe mit UND bzw.
+ODER zusammen (16 Farben in der Bitfolge des VGA-Treibers, dort ist 7 =
+808080 und 8 = C0C0C0). Dazu: StretchDIBits auf eine einfarbige Bitmap
+wandelt die Farbtabelle wie Windows (weiß = 7, A, B, D, E, F, vorher fast
+alles schwarz); ExtFloodFill mit gerastertem Pinsel füllt die ganze
+Fläche (vorher eine Zeile); Schraffur waagrecht/senkrecht in Zeile bzw.
+Spalte 4 (vorher 3). SetDIBitsToDevice auf eine Speicher-DC: Windows
+3.1 (VGA-Treiber) liefert −1 und zeichnet nichts, AT-DOS zeichnet –
+`gewollt` in `abweich.txt`, R_GDI ruft es dafür in eine eigene Bitmap.
+Stand R_GDI 2.262 gleich, 8 frei/gewollt, 19 ungeklärt. Geprüft in QEMU
+(Programmlogik); Gegenprobe Windows 3.11 für `GDI.Stretch.*` noch nicht
+gelaufen.
+
 Gegenprobe (13.12.2026): Windows 3.11 im erweiterten und im
 Standardmodus liefert für R_GDI dieselben Bilder und Werte wie WfW 3.11
 (385 gleich), `tests/win16/gegenprobe/`. Auf Bitte der

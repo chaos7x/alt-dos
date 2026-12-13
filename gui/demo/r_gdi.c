@@ -520,6 +520,20 @@ static void dib_hdr(int bpp, int w, int h)
         di.c[1].rgbRed = 0; di.c[1].rgbGreen = 0; di.c[1].rgbBlue = 255;
     }
 }
+/* SetDIBitsToDevice auf eine Speicher-DC: Windows 3.1 (VGA-Treiber)
+   liefert -1 und zeichnet nichts, AT-DOS zeichnet (abweich.txt). Daher
+   in eine eigene Bitmap gleicher Art, damit das Bild von d nur
+   StretchDIBits zeigt; gemessen wird die Rueckgabe */
+static int sdtd(HDC d, int x, int y, WORD st, WORD n)
+{
+    HBITMAP b = (HBITMAP)O(CreateCompatibleBitmap(d, 64, 48));
+    HDC t = CreateCompatibleDC(d);
+    HBITMAP ob = SelectObject(t, b);
+    int r = SetDIBitsToDevice(t, x, y, 8, 8, 0, 0, st, n, dbits, (BITMAPINFO FAR *)&di, DIB_RGB_COLORS);
+    SelectObject(t, ob);
+    DeleteDC(t);
+    return r;
+}
 static void c_dib4(HDC d)
 {
     int x, y;
@@ -527,10 +541,10 @@ static void c_dib4(HDC d)
     for (y = 0; y < 8; y++)
         for (x = 0; x < 4; x++)
             dbits[y * 4 + x] = (BYTE)((((y * 2 + x * 2) & 15) << 4) | ((y * 2 + x * 2 + 1) & 15));
-    lg_num(kk("DIB4.SetDIBitsToDevice"), SetDIBitsToDevice(d, 2, 2, 8, 8, 0, 0, 0, 8, dbits, (BITMAPINFO FAR *)&di, DIB_RGB_COLORS));
+    lg_num(kk("DIB4.SetDIBitsToDevice"), sdtd(d, 2, 2, 0, 8));
     lg_num(kk("DIB4.StretchDIBits"), StretchDIBits(d, 14, 2, 32, 24, 0, 0, 8, 8, dbits, (BITMAPINFO FAR *)&di, DIB_RGB_COLORS, SRCCOPY));
     StretchDIBits(d, 48, 2, 14, 40, 2, 2, 4, 5, dbits, (BITMAPINFO FAR *)&di, DIB_RGB_COLORS, SRCCOPY);
-    lg_num(kk("DIB4.SetDIBitsToDevice.teil"), SetDIBitsToDevice(d, 2, 30, 8, 8, 0, 0, 2, 4, dbits, (BITMAPINFO FAR *)&di, DIB_RGB_COLORS));
+    lg_num(kk("DIB4.SetDIBitsToDevice.teil"), sdtd(d, 2, 30, 2, 4));
 }
 static void c_dib1(HDC d)
 {
@@ -540,7 +554,7 @@ static void c_dib1(HDC d)
     for (y = 0; y < 8; y++)
         dbits[y * 4] = (BYTE)pat8[y];
     StretchDIBits(d, 2, 2, 24, 24, 0, 0, 8, 8, dbits, (BITMAPINFO FAR *)&di, DIB_RGB_COLORS, SRCCOPY);
-    lg_num(kk("DIB1.SetDIBitsToDevice"), SetDIBitsToDevice(d, 30, 2, 8, 8, 0, 0, 0, 8, dbits, (BITMAPINFO FAR *)&di, DIB_RGB_COLORS));
+    lg_num(kk("DIB1.SetDIBitsToDevice"), sdtd(d, 30, 2, 0, 8));
     lhalf(d);
     StretchDIBits(d, 2, 28, 40, 16, 0, 0, 8, 8, dbits, (BITMAPINFO FAR *)&di, DIB_RGB_COLORS, SRCINVERT);
 }
@@ -833,6 +847,138 @@ static void colortab(void)
         }
 }
 
+/* Punktauswahl beim Strecken/Stauchen (COLORONCOLOR): Quelle mit den 16
+   Grundfarben je Spalte bzw. Zeile, Ziel 1 Punkt breit/hoch; Wert = Nummer
+   der Quellspalte je Zielpunkt. M = gespiegelt (negative Breite, Ziel ab
+   x = 0, gelesen 0..D), B/W = BLACKONWHITE/WHITEONBLACK, D = StretchDIBits */
+static char sidx(COLORREF c)
+{
+    int i;
+    for (i = 0; i < 16; i++)
+        if (c == vga[i])
+            return (char)(i < 10 ? '0' + i : 'A' + i - 10);
+    return '?';
+}
+static struct {
+    BITMAPINFOHEADER h;
+    RGBQUAD c[16];
+} sdi;
+static BYTE sdb[8];
+static void smrow(char t, int o, int s, int dd)
+{
+    char q[44];
+    int x, n = t == 'M' ? dd + 1 : dd;
+    PatBlt(df, 0, 0, 48, 48, WHITENESS);
+    if (t == 'D')
+        StretchDIBits(df, 0, 0, dd, 1, 0, 0, s, 1, sdb, (BITMAPINFO FAR *)&sdi, DIB_RGB_COLORS, SRCCOPY);
+    else if (t == 'M')
+        StretchBlt(df, dd, 0, -dd, 1, sf, 0, 0, s, 1, SRCCOPY);
+    else if (o)
+        StretchBlt(df, 0, 0, 1, dd, sf, 0, 0, 1, s, SRCCOPY);
+    else
+        StretchBlt(df, 0, 0, dd, 1, sf, 0, 0, s, 1, SRCCOPY);
+    for (x = 0; x < n; x++)
+        q[x] = sidx(GetPixel(df, o ? 0 : x, o ? x : 0));
+    q[n] = 0;
+    wsprintf(v, "%c.%d.%d", t, s, dd);
+    lg_raw(v, q);
+}
+/* wie smrow fuer einfarbige Wege (m = mono -> mono, k = farbig -> mono,
+   n = mono -> farbig): Nummer der Quellspalte in vier Durchgaengen je
+   Bit (Quelle weiss, wenn das Bit gesetzt ist), Ziel weiss = Bit */
+static char sbt[5][41][41];
+static void stretchbits(char t, HDC sq, HDC dz)
+{
+    static const int ss[5] = { 3, 4, 5, 7, 16 };
+    int i, o, dd, b, x, y;
+    SaveDC(dz);
+    SetStretchBltMode(dz, COLORONCOLOR);
+    SetBkColor(sq, RGB(255, 255, 255));
+    SetTextColor(dz, RGB(0, 0, 0));
+    SetBkColor(dz, RGB(255, 255, 255));
+    for (o = 0; o < 2; o++) {
+        for (i = 0; i < 5; i++)
+            for (dd = 1; dd <= 40; dd++)
+                for (x = 0; x < 41; x++)
+                    sbt[i][dd][x] = 0;
+        for (b = 0; b < 4; b++) {
+            for (x = 0; x < 16; x++)
+                for (y = 0; y < 16; y++)
+                    SetPixel(sq, x, y, ((o ? y : x) >> b) & 1 ? RGB(255, 255, 255) : RGB(0, 0, 0));
+            for (i = 0; i < 5; i++)
+                for (dd = 1; dd <= 40; dd++) {
+                    if (o)
+                        StretchBlt(dz, 0, 0, 1, dd, sq, 0, 0, 1, ss[i], SRCCOPY);
+                    else
+                        StretchBlt(dz, 0, 0, dd, 1, sq, 0, 0, ss[i], 1, SRCCOPY);
+                    for (x = 0; x < dd; x++)
+                        if (GetPixel(dz, o ? 0 : x, o ? x : 0) == RGB(255, 255, 255))
+                            sbt[i][dd][x] |= 1 << b;
+                }
+        }
+        for (i = 0; i < 5; i++)
+            for (dd = 1; dd <= 40; dd++) {
+                char FAR *q = sbt[i][dd];
+                for (x = 0; x < dd; x++)
+                    q[x] = (char)(q[x] < 10 ? '0' + q[x] : 'A' + q[x] - 10);
+                q[dd] = 0;
+                wsprintf(v, "%c%c.%d.%d", t, o ? 'V' : 'H', ss[i], dd);
+                lg_raw(v, q);
+            }
+    }
+    RestoreDC(dz, -1);
+}
+
+static void stretchmap(void)
+{
+    static const int ss[6] = { 2, 3, 4, 5, 7, 16 };
+    int i, x, y, dd, o;
+    lg_group("GDI.Stretch");
+    SaveDC(df);
+    SetStretchBltMode(df, COLORONCOLOR);
+    for (o = 0; o < 2; o++) {
+        for (x = 0; x < 16; x++)
+            for (y = 0; y < 16; y++)
+                SetPixel(sf, x, y, vga[o ? y : x]);
+        for (i = 0; i < 6; i++)
+            for (dd = 1; dd <= 40; dd++)
+                smrow((char)(o ? 'V' : 'H'), o, ss[i], dd);
+    }
+    for (x = 0; x < 16; x++)
+        for (y = 0; y < 16; y++)
+            SetPixel(sf, x, y, vga[x]);
+    for (dd = 1; dd <= 20; dd++) {
+        smrow('M', 0, 16, dd);
+        smrow('M', 0, 5, dd);
+    }
+    SetStretchBltMode(df, BLACKONWHITE);
+    for (dd = 1; dd <= 12; dd++)
+        smrow('B', 0, 16, dd);
+    SetStretchBltMode(df, WHITEONBLACK);
+    for (dd = 1; dd <= 12; dd++)
+        smrow('W', 0, 16, dd);
+    SetStretchBltMode(df, COLORONCOLOR);
+    sdi.h.biSize = sizeof(BITMAPINFOHEADER);
+    sdi.h.biWidth = 16;
+    sdi.h.biHeight = 1;
+    sdi.h.biPlanes = 1;
+    sdi.h.biBitCount = 4;
+    for (i = 0; i < 16; i++) {
+        sdi.c[i].rgbRed = GetRValue(vga[i]);
+        sdi.c[i].rgbGreen = GetGValue(vga[i]);
+        sdi.c[i].rgbBlue = GetBValue(vga[i]);
+    }
+    for (i = 0; i < 8; i++)
+        sdb[i] = (BYTE)((i * 2) << 4 | (i * 2 + 1));
+    for (i = 2; i < 6; i++)
+        for (dd = 1; dd <= 40; dd++)
+            smrow('D', 0, ss[i], dd);
+    RestoreDC(df, -1);
+    stretchbits('m', sm, dm);
+    stretchbits('k', sf, dm);
+    stretchbits('n', sm, df);
+}
+
 static void setup(void)
 {
     HDC s = GetDC(0);
@@ -934,6 +1080,7 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     regions();
     colors();
     colortab();
+    stretchmap();
     cleanup();
     lg_close();
     return 0;

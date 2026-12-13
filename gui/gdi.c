@@ -3169,7 +3169,8 @@ HPEN API CreatePenIndirect(void FAR *lp)
     return onew(OB_PEN, (BYTE)w[0], (BYTE)w[1], *(DWORD FAR *)(w + 3));
 }
 HBRUSH API CreateSolidBrush(DWORD color) { return onew(OB_BRUSH, 0, 0, color); }
-/* Schraffur HS_HORIZONTAL .. HS_DIAGCROSS (0..5) als 8x8-Muster */
+/* Schraffur HS_HORIZONTAL .. HS_DIAGCROSS (0..5) als 8x8-Muster; waag-
+   und senkrechte Linien in Zeile/Spalte 4 wie Windows 3.1 (R_GDI) */
 static DWORD __far pb_px[64];           /* Muster beim Anlegen           */
 HBRUSH API CreateHatchBrush(short st, DWORD color)
 {
@@ -3177,8 +3178,8 @@ HBRUSH API CreateHatchBrush(short st, DWORD color)
     if (st >= 0 && st <= 5) {
         for (y = 0; y < 8; y++)
             for (x = 0; x < 8; x++) {
-                on = st == 0 ? y == 3 : st == 1 ? x == 3 : st == 2 ? x == y
-                   : st == 3 ? x == 7 - y : st == 4 ? x == 3 || y == 3
+                on = st == 0 ? y == 4 : st == 1 ? x == 4 : st == 2 ? x == y
+                   : st == 3 ? x == 7 - y : st == 4 ? x == 4 || y == 4
                    : x == y || x == 7 - y;
                 pb_px[y * 8 + x] = on ? 0 : 1;
             }
@@ -5868,6 +5869,86 @@ static void fast_row(BYTE r3, short useS, short yy, short x0, short x1, short sx
    Quellfarbe = Hintergrundfarbe der Quelle -> 1 */
 static BOOL blt_i(HDC hd, short x, short y, short w, short h,
                   HDC hs, short sx, short sy, short sw, short sh, DWORD rop);
+
+/* ---- Strecken wie Windows 3.1 (R_GDI GDI.Stretch.*, gemessen in WfW
+   3.11, 1.900 Zuordnungen): Zielpunkt d (0..D-1) nimmt Quellpunkt
+   floor((d S + e) / D). Farbig -> farbig: Strecken e = S/2 - 1 (+1
+   senkrecht), Stauchen e = S - D/2 (-1 senkrecht) = letzter Quellpunkt
+   der Gruppe. Einfarbig beteiligt: Strecken e = D mod S (senkrecht
+   (S-1)/2), Stauchen erster Quellpunkt der Gruppe, e = D - 1 - f mit
+   f = S mod D (senkrecht (D-1)/2). D = S + 1: e = S - 1, D = S - 1:
+   e = 0. Gespiegelt immer die farbige Regel ohne Sonderfaelle, Quelle
+   von rechts. */
+static short sm_e(short S, short D, BYTE mono, BYTE v, BYTE mir)
+{
+    if (D == S)
+        return 0;
+    if (!mir) {
+        if (D == S + 1)
+            return S - 1;
+        if (D == S - 1)
+            return 0;
+    }
+    if (mir || !mono)
+        return D > S ? S / 2 - 1 + v : S - D / 2 - v;
+    if (D > S)
+        return v ? (S - 1) / 2 : D % S;
+    return D - 1 - (v ? (D - 1) / 2 : S % D);
+}
+static short sm_at(short d, short S, short D, short e)
+{
+    long t = ((long)d * S + e) / D;
+    return t < 0 ? 0 : t >= S ? S - 1 : (short)t;
+}
+/* Gruppe g0..g1 der Quellpunkte fuer Zielpunkt d (Strecken: ein Punkt);
+   Zusammenfassen: farbig bis zum gewaehlten (letzten), einfarbig ab dem
+   gewaehlten (ersten) Punkt der Gruppe */
+static short sm_grp(short d, short S, short D, short e, BYTE mir, BYTE mono,
+                    short FAR *g0, short FAR *g1)
+{
+    short a = sm_at(d, S, D, e), b;
+    *g0 = *g1 = a;
+    if (D < S) {
+        if (mir || !mono) {
+            b = d ? sm_at(d - 1, S, D, e) + 1 : 0;
+            *g0 = b > a ? a : b;
+        } else {
+            b = d + 1 < D ? sm_at(d + 1, S, D, e) - 1 : S - 1;
+            *g1 = b < a ? a : b;
+        }
+    }
+    if (mir) {
+        b = S - 1 - *g1;
+        *g1 = S - 1 - *g0;
+        *g0 = b;
+        a = S - 1 - a;
+    }
+    return a;                           /* gewaehlter Punkt              */
+}
+/* Windows nummeriert 16 Farben 7 = 808080, 8 = C0C0C0 (bei uns
+   umgekehrt) - fuer UND/ODER der Bits tauschen */
+static PIX sw78(PIX v)
+{
+    return v == 7 ? 8 : v == 8 ? 7 : v;
+}
+
+/* Quellpunkt lesen und ins Zielformat bringen (Quelle per tgt gewaehlt) */
+short API GetStretchBltMode(HDC h);
+static PIX sm_conv(short rx, short ry, BYTE smono, BYTE dmono, PIX sbk,
+                   PIX dtx, PIX dbk, short x, short y)
+{
+    PIX v = (rx < 0 || ry < 0 || rx >= tw || ry >= th) ? 0 : getpx(rx, ry);
+    if (smono && !dmono)
+        v = v ? dbk : dtx;
+    else if (!smono && dmono && pdith)
+        v = pdot(px_rgb(v), x, y) ? PWHITE : 0;
+    else if (!smono && dmono)
+        v = v == sbk ? PWHITE : 0;
+    else if (!smono && fsnp != NPC && (fsnp >= 16 || NPC >= 16))
+        v = px_conv(v, fsnp, NPC);      /* Bitmap aus anderem Modus */
+    return v;
+}
+
 static BOOL blt(HDC hd, short x, short y, short w, short h,
                 HDC hs, short sx, short sy, short sw, short sh, DWORD rop)
 {
@@ -5887,8 +5968,9 @@ static BOOL blt_i(HDC hd, short x, short y, short w, short h,
     struct dcs FAR *d = dptr(hd), FAR *s = hs ? dptr(hs) : 0;
     struct gobj *br;
     BYTE r3 = (BYTE)(rop >> 16), useS, useD, smono, dmono;
+    BYTE wn, hn, mx = 0, my = 0, comb = 0, mono;
     PIX P, sbk, dtx, dbk;
-    short X, Y, W, H, SX, SY, SW, SH, k, yy, i;
+    short X, Y, W, H, SX, SY, SW, SH, k, yy, i, ex = 0, ey = 0;
     if (!d)
         return 0;
     useS = (BYTE)(((r3 >> 2) ^ r3) & 0x33);
@@ -5897,6 +5979,7 @@ static BOOL blt_i(HDC hd, short x, short y, short w, short h,
         return 0;
     X = LX(d, x); Y = LY(d, y);
     W = LX(d, x + w) - X; H = LY(d, y + h) - Y;
+    wn = W < 0; hn = H < 0;
     if (W < 0) { X += W; W = -W; }
     if (H < 0) { Y += H; H = -H; }
     if (!W || !H)
@@ -5927,8 +6010,16 @@ static BOOL blt_i(HDC hd, short x, short y, short w, short h,
     if (s) {
         SX = LX(s, sx); SY = LY(s, sy);
         SW = LX(s, sx + sw) - SX; SH = LY(s, sy + sh) - SY;
+        /* gespiegelt (Vorzeichen von Ziel und Quelle verschieden): Windows
+           3.1 deckt x + w + 1 .. x (R_GDI StretchBlt, GDI.Stretch.M) */
+        mx = (BYTE)(wn != (SW < 0));
+        my = (BYTE)(hn != (SH < 0));
+        if (mx) { if (wn) X++; else SX++; }
+        if (my) { if (hn) Y++; else SY++; }
         if (SW < 0) { SX += SW; SW = -SW; }
         if (SH < 0) { SY += SH; SH = -SH; }
+        if (!SW || !SH)
+            return 1;
         tgt(s);
         smono = tnp == 1;
         sbk = rp(s->bcol);
@@ -5964,7 +6055,7 @@ static BOOL blt_i(HDC hd, short x, short y, short w, short h,
        Helligkeit statt Hintergrundfarbe -> weiss, Rest schwarz */
     pdith = dmono && useS && !smono && r3 == 0xCC && d->mem && prn_isbm(d->bmo);
     /* schneller Weg: ohne Streckung, Quelle ganz innen, Formate passen */
-    if (SW == W && SH == H &&
+    if (SW == W && SH == H && !mx && !my &&
         (!useS || (SX >= 0 && SY >= 0 && SX + W <= fsw && SY + H <= fsh &&
                    (fsnp == tnp || (fsnp == 1 && tnp != 1))))) {
         nmint = 0;
@@ -6007,6 +6098,19 @@ static BOOL blt_i(HDC hd, short x, short y, short w, short h,
         }
         return 1;
     }
+    /* Strecken/Stauchen wie Windows 3.1 (R_GDI GDI.Stretch.*): Quellpunkt
+       je Zielpunkt aus sm_e; BLACKONWHITE/WHITEONBLACK fassen beim
+       Stauchen die Gruppe mit UND bzw. ODER zusammen */
+    /* gespiegelt (auch nur eine Achse): beide Achsen nach der farbigen
+       Regel ohne Sonderfaelle (R_GDI StretchBlt.m) */
+    mono = (BYTE)((smono || dmono) && !mx && !my);
+    if (s) {
+        WORD md = GetStretchBltMode(hd);
+        ex = sm_e(SW, W, mono, 0, (BYTE)(mx | my));
+        ey = sm_e(SH, H, mono, 1, (BYTE)(mx | my));
+        if ((md == 1 || md == 2) && (W < SW || H < SH))
+            comb = (BYTE)(md | (tnp == 4 && !hc && !b8 ? 4 : 0));
+    }
     for (k = 0; k < d->c.n; k++) {
         RECT c = d->c.r[k], q;
         q.left = X; q.top = Y; q.right = X + W; q.bottom = Y + H;
@@ -6020,19 +6124,25 @@ static BOOL blt_i(HDC hd, short x, short y, short w, short h,
           for (cx0 = c.left; cx0 < c.right; cx0 += SCR_W) {
             short n = c.right - cx0 > SCR_W ? SCR_W : c.right - cx0;
             if (useS) {
-                short ry = SY + (short)((long)(yy - Y) * SH / H);
+                short gy0, gy1, gx0, gx1, ry, rx, py, px;
+                py = sm_grp(yy - Y, SH, H, ey, my, mono, &gy0, &gy1);
                 tgt(s);
                 for (i = 0; i < n; i++) {
-                    short rx = SX + (short)((long)(cx0 + i - X) * SW / W);
-                    PIX v = (rx < 0 || ry < 0 || rx >= tw || ry >= th) ? 0 : getpx(rx, ry);
-                    if (smono && !dmono)
-                        v = v ? dbk : dtx;
-                    else if (!smono && dmono && pdith)
-                        v = pdot(px_rgb(v), cx0 + i, yy) ? PWHITE : 0;
-                    else if (!smono && dmono)
-                        v = v == sbk ? PWHITE : 0;
-                    else if (!smono && fsnp != NPC && (fsnp >= 16 || NPC >= 16))
-                        v = px_conv(v, fsnp, NPC);  /* Bitmap aus anderem Modus */
+                    PIX v;
+                    px = sm_grp(cx0 + i - X, SW, W, ex, mx, mono, &gx0, &gx1);
+                    if (!comb) {                /* COLORONCOLOR, Strecken */
+                        v = sm_conv(SX + px, SY + py, smono, dmono, sbk, dtx, dbk, cx0 + i, yy);
+                    } else {                    /* Stauchen: UND/ODER    */
+                        v = sm_conv(SX + gx0, SY + gy0, smono, dmono, sbk, dtx, dbk, cx0 + i, yy);
+                        if (comb & 4) v = sw78(v);
+                        for (ry = gy0; ry <= gy1; ry++)
+                            for (rx = gx0; rx <= gx1; rx++) {
+                                PIX u = sm_conv(SX + rx, SY + ry, smono, dmono, sbk, dtx, dbk, cx0 + i, yy);
+                                if (comb & 4) u = sw78(u);
+                                v = (comb & 1) ? v & u : v | u;
+                            }
+                        if (comb & 4) v = sw78(v);
+                    }
                     rbs[i] = v;
                 }
                 tgt(d);
@@ -6924,8 +7034,17 @@ BOOL API GetCharWidth(HDC h, WORD first, WORD last, short FAR *buf)
 }
 
 /* CreateDIBitmap: Bitmap wie der Bildschirm, mit CBM_INIT aus DIB-Bits */
+static HBITMAP cdib(HDC dc, const BYTE FAR *bih, DWORD init,
+                    const BYTE FAR *bits, const BYTE FAR *bi, WORD use, BYTE np);
 HBITMAP API CreateDIBitmap(HDC dc, const BYTE FAR *bih, DWORD init,
                            const BYTE FAR *bits, const BYTE FAR *bi, WORD use)
+{
+    return cdib(dc, bih, init, bits, bi, use, NPC);
+}
+/* np = 1: einfarbig nach der Farbe der Tabelle (monob, wie Windows 3.1
+   StretchDIBits auf eine einfarbige Bitmap, R_GDI DIB.4.m) */
+static HBITMAP cdib(HDC dc, const BYTE FAR *bih, DWORD init,
+                    const BYTE FAR *bits, const BYTE FAR *bi, WORD use, BYTE np)
 {
     static BYTE map[256];
     WORD w, h, bpp, i;
@@ -6943,7 +7062,7 @@ HBITMAP API CreateDIBitmap(HDC dc, const BYTE FAR *bih, DWORD init,
             dm16for = 0;                            /* Nummern, kein RGB */
             if (bpp <= 8 && i + 1 >= (1u << bpp)) break;
         }
-    return gdi_dib(w, h, bpp, map, bits, NPC);
+    return gdi_dib(w, h, bpp, map, bits, np);
 }
 
 /* ---- fuer Excel/Word (Office 4.x) ---------------------------------- */
@@ -7273,7 +7392,12 @@ short API StretchDIBits(HDC hd, short x, short y, short w, short h,
         return hs;
     bh = (short)*(const DWORD FAR *)((const BYTE FAR *)bi + 8);
     if (bh < 0) bh = -bh;
-    b = CreateDIBitmap(hd, bi, 4, bits, bi, use);
+    {
+        struct dcs FAR *d = dptr(hd);
+        struct bmp *t;
+        b = cdib(hd, bi, 4, bits, bi, use,
+                 (BYTE)(d && d->mem && (t = bptr(d->bmo)) != 0 && t->np == 1 ? 1 : NPC));
+    }
     if (!b)
         return 0;
     m = CreateCompatibleDC(hd);

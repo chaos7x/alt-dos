@@ -1027,8 +1027,11 @@ BOOL API ExtFloodFill(HDC h, short x, short y, DWORD c, WORD type)
             ;
         PatBlt(h, l, y, r - l + 1, 1, 0x00F00021UL);
         mark(bm, bw, &cb, l, r, y);
-        if (type && GetPixel(h, l, y) == c)
-            break;                              /* Pinsel = Flaechenfarbe */
+        /* Pinsel = Flaechenfarbe: ohne Merkliste Ende; mit ihr weiter
+           (gerasterter Pinsel mit Punkten der Flaechenfarbe, R_GDI
+           FloodFill.m: Windows 3.1 fuellt die ganze Flaeche) */
+        if (!bm && type && GetPixel(h, l, y) == c)
+            break;
         for (xx = l; xx <= r; xx++) {
             if (y > cb.top && sp < NFS - 1 && FILLABLE(xx, y - 1) &&
                 (xx == l || !FILLABLE(xx - 1, y - 1))) {
