@@ -967,7 +967,9 @@ steilen Teil, sobald b²(2x − 1) ≥ a²(2y − 1) (vorher a²(2y − 1) ≤
 die flachen 8×5 und 29×9 (Windows dort in der Mitte einen Punkt
 breiter) und die zwei Punkte in Stift.Null.Inside. Stand R_GDI 2.503
 gleich, 8 frei/gewollt, 4 ungeklärt. Geprüft in QEMU (Programmlogik);
-Gegenprobe Windows 3.11 für die neuen Fälle noch nicht gelaufen.
+Gegenprobe Windows 3.11 (erweitert und Standardmodus, 13.12.2026):
+alle 2.515 R_GDI-Werte, auch `GDI.Stretch.*`, `GDI.Linie.*`,
+`GDI.Stil.*`, `GDI.EllMap.*` und `GDI.EllSize.*`, gleich WfW 3.11.
 
 Gegenprobe (13.12.2026): Windows 3.11 im erweiterten und im
 Standardmodus liefert für R_GDI dieselben Bilder und Werte wie WfW 3.11
