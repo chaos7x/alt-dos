@@ -1899,6 +1899,31 @@ static void rcpy(struct clip FAR *d, const struct clip FAR *s)
 {
     fmemcpy(d, s, 2 + s->n * sizeof(RECT));
 }
+/* Rechtecke zusammenfassen, die nebeneinander (gleiche Zeilen) oder
+   uebereinander (gleiche Spalten) aneinanderstossen - zwei Haelften
+   ergeben wieder SIMPLEREGION wie bei Windows (R_GDI Rgn.OR.nebenan) */
+static void rnorm(struct clip FAR *c)
+{
+    short i, j, done = 0;
+    while (!done) {
+        done = 1;
+        for (i = 0; i < c->n; i++)
+            for (j = 0; j < c->n; j++) {
+                RECT FAR *a = &c->r[i], FAR *b = &c->r[j];
+                if (i == j)
+                    continue;
+                if ((a->top == b->top && a->bottom == b->bottom && a->right == b->left) ||
+                    (a->left == b->left && a->right == b->right && a->bottom == b->top)) {
+                    if (a->right == b->left && a->top == b->top) a->right = b->right;
+                    else a->bottom = b->bottom;
+                    *b = c->r[--c->n];
+                    done = 0;
+                    i = c->n;           /* neu beginnen                  */
+                    break;
+                }
+            }
+    }
+}
 /* d += s (Rechtecke anhaengen, soweit Platz) */
 static void radd(struct clip FAR *d, const struct clip FAR *s)
 {
@@ -1983,6 +2008,7 @@ short API CombineRgn(WORD d, WORD a, WORD b, short mode)
         radd(&rgt1, &x);
     } else if (mode == 4)
         rsub(&rgt1, pb);
+    rnorm(&rgt1);
     rcpy(pd, &rgt1);
     return rkind(pd);
 }
@@ -7370,7 +7396,46 @@ DWORD API ScaleViewportExt(HDC h, short xn, short xd, short yn, short yd)
 }
 /* Boegen/Tortenstuecke: noch nicht gezeichnet */
 /* Ellipse/Vieleck/runde Ecken: als umschliessendes Rechteck */
-WORD API CreateEllipticRgnIndirect(const RECT FAR *r) { return CreateRectRgnIndirect(r); }
+/* Elliptische Region: Zeilen der Ellipse wie Ellipse ohne Stift (1
+   kleiner, Windows 3.1: CreateEllipticRgn(0,0,21,15) -> Box 0,0,20,14),
+   gleiche Nachbarzeilen zusammengefasst. Passt sie nicht in NCLIP
+   Rechtecke, verschmelzen die aehnlichsten Nachbarn (schmalere Zeile) */
+WORD API CreateEllipticRgnIndirect(const RECT FAR *q)
+{
+    short l = q->left, t = q->top, r = q->right - 1, b = q->bottom - 1, y, L;
+    WORD h = CreateRectRgn(0, 0, 0, 0);
+    struct clip FAR *c = rptr(h);
+    if (!c || r - l < 2 || b - t < 2)
+        return h;
+    for (y = t; y < b; y++) {
+        L = ell_l(l, t, r, b, y);
+        if (L >= r)
+            continue;
+        if (c->n && c->r[c->n - 1].bottom == y && c->r[c->n - 1].left == L) {
+            c->r[c->n - 1].bottom = y + 1;
+            continue;
+        }
+        if (c->n == NCLIP) {            /* aehnlichste Nachbarn vereinen */
+            short i, k = 0, bd = 32767;
+            for (i = 0; i + 1 < c->n; i++) {
+                short dd = c->r[i + 1].left - c->r[i].left;
+                if (dd < 0) dd = -dd;
+                if (dd < bd) { bd = dd; k = i; }
+            }
+            if (c->r[k + 1].left > c->r[k].left) {
+                c->r[k].left = c->r[k + 1].left; c->r[k].right = c->r[k + 1].right;
+            }
+            c->r[k].bottom = c->r[k + 1].bottom;
+            for (i = k + 1; i + 1 < c->n; i++)
+                c->r[i] = c->r[i + 1];
+            c->n--;
+        }
+        c->r[c->n].left = L; c->r[c->n].right = l + r - L;
+        c->r[c->n].top = y; c->r[c->n].bottom = y + 1;
+        c->n++;
+    }
+    return h;
+}
 WORD API CreateRoundRectRgn(short l, short t, short r, short b, short w, short h)
 {
     (void)w; (void)h;

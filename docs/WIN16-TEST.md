@@ -803,6 +803,13 @@ Zweiter Schritt (12./13.12.2026):
 Diskette 3 war mit dem größeren GUI.EXE voll – TOUCH und TEE liegen
 jetzt auf Diskette 4.
 
+Regionen (13.12.2026): CreateEllipticRgn baut die Zeilen der Ellipse
+wie Ellipse ohne Stift (vorher ein Rechteck; Box und PtInRegion jetzt
+gleich), höchstens NCLIP (24) Rechtecke – darüber verschmelzen die
+ähnlichsten Nachbarzeilen. CombineRgn fasst aneinanderstoßende
+Rechtecke zusammen (zwei Hälften ergeben SIMPLEREGION wie bei Windows).
+Offen: CreateRoundRectRgn (noch Rechteck), FrameRgn.
+
 Gegenprobe (13.12.2026): Windows 3.11 im erweiterten und im
 Standardmodus liefert für R_GDI dieselben Bilder und Werte wie WfW 3.11
 (385 gleich), `tests/win16/gegenprobe/`. Auf Bitte der
