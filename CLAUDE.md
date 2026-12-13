@@ -719,10 +719,12 @@ Was erledigt ist, steht mit Prüfung in den Dokumenten unter `docs/`
   und DP83815 (DP83815.SYS) erledigt – Liste damit abgearbeitet (`docs/NETZWERK.md` „Weitere Netzkarten“).
 - **Setup mit Hardware-Erkennung** (Wunsch des Nutzers, 13.12.2026,
   vor dem 5.x-Rückport; betrifft weder Win16 noch GUI): CONFIG.SYS ist
-  mit 7.762 Byte fast an `CFG_MAX` (8.192). (1) Ausführliche Fassung mit
-  allen Schlüsselwörtern/Schaltern als `\DOS\CONFIG.TXT`, SETUP schreibt
-  aufs Ziel eine kurze CONFIG.SYS (nötige Einträge, gefundene Treiber,
-  Verweis auf CONFIG.TXT). (2) Kandidaten als Datei `\DOS\SYSTEM\HW.LST`
+  mit 7.762 Byte fast an `CFG_MAX` (8.192). (1) Erklärungen der
+  übrigen Schlüsselwörter (SESSION, FILES, SET, RUN= usw.) bleiben in
+  der CONFIG.SYS (Wunsch des Nutzers); nur die Treiberblöcke
+  (DEVICE/BASEDEV/IFS mit Schaltern, ~3,8 KB) wandern als Nachschlage-
+  werk nach `\DOS\CONFIG.TXT` – SETUP schreibt aufs Ziel davon nur die
+  gefundenen Treiber samt Erklärung, dazu den Verweis auf CONFIG.TXT. (2) Kandidaten als Datei `\DOS\SYSTEM\HW.LST`
   (Treiber, Klasse, Reihenfolge, Diskette, Vorgabeschalter) statt
   `probe_blk`/`probe_net`/`probe_late` im Code – neuer Treiber = eine
   Zeile. (3) Erst PCI-Kennungen lesen (lädt nichts), dann ISA wie heute
