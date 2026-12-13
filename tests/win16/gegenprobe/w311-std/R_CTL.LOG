@@ -1,5 +1,5 @@
 # R_CTL, Windows 3.10, DOS 6.22, WinFlags 0419
-# Gegenprobe: Windows 3.11 deutsch (ohne Netz), Standardmodus (WIN /S), MS-DOS 6.22, QEMU 386 16 MB, 12.12.2026
+# Gegenprobe: Windows 3.11 deutsch (ohne Netz), Standardmodus (WIN /S), MS-DOS 6.22, QEMU 386 16 MB, 13.12.2026
 USER.Ctl.Edit.SetWindowText.Meldungen 201/1024 201/768
 USER.Ctl.Edit.SetWindowText.Sel 0,0
 USER.Ctl.Edit.GetModify.nachSetText 0
@@ -126,6 +126,10 @@ USER.Ctl.List.Char.z.Meldungen 301/1
 USER.Ctl.List.Char.z.CurSel 3
 USER.Ctl.List.Reset.Count 0
 USER.Ctl.List.Reset.CurSel -1
+USER.Ctl.List.GetItemRect.leer.0 1
+USER.Ctl.List.GetItemRect.leer.0.left 0
+USER.Ctl.List.GetItemRect.leer.0.top 0
+USER.Ctl.List.GetItemRect.leer.1 -1
 USER.Ctl.List.Sort.Add.b 0
 USER.Ctl.List.Sort.Add.A 0
 USER.Ctl.List.Sort.Add.a 0
@@ -153,10 +157,6 @@ USER.Ctl.List.Multi.SetSel.keine 0
 USER.Ctl.List.Multi.GetSelCount.keine 0
 USER.Ctl.List.Single.GetSelCount -1
 USER.Ctl.List.Single.SetSel -1
-USER.Ctl.List.GetItemRect.leer.0 1
-USER.Ctl.List.GetItemRect.leer.0.left 0
-USER.Ctl.List.GetItemRect.leer.0.top 0
-USER.Ctl.List.GetItemRect.leer.1 -1
 USER.Ctl.Combo.List.Add.b 0
 USER.Ctl.Combo.List.Add.a 0
 USER.Ctl.Combo.List.Add.g 2

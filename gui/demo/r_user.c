@@ -194,6 +194,8 @@ static void t_wnd(void)
     lg_hex("GetWindowWord.4", GetWindowWord(w, 4));
     lg_hex("SetClassWord.rueck", SetClassWord(w, 0, 0x4444));
     lg_hex("GetClassWord.0", GetClassWord(w, 0));
+    lg_num("GetClassWord.CBWNDEXTRA", GetClassWord(w, GCW_CBWNDEXTRA));
+    lg_num("GetClassWord.CBCLSEXTRA", GetClassWord(w, GCW_CBCLSEXTRA));
     c1 = CreateWindow("BUTTON", "K1", WS_CHILD | WS_VISIBLE, 5, 6, 50, 20, w, (HMENU)101, inst, NULL);
     c2 = CreateWindow("STATIC", "K2", WS_CHILD, 60, 6, 50, 20, w, (HMENU)102, inst, NULL);
     lg_yes("GetParent", GetParent(c1) == w);

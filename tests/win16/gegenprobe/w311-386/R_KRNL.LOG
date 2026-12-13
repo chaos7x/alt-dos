@@ -1,5 +1,5 @@
 # R_KRNL, Windows 3.10, DOS 6.22, WinFlags 0C29
-# Gegenprobe: Windows 3.11 deutsch (ohne Netz), erweiterter Modus, MS-DOS 6.22, QEMU 386 16 MB, 12.12.2026
+# Gegenprobe: Windows 3.11 deutsch (ohne Netz), erweiterter Modus, MS-DOS 6.22, QEMU 386 16 MB, 13.12.2026
 KERNEL.Atom.AddAtom.C000+ ja
 KERNEL.Atom.AddAtom.gross=klein ja
 KERNEL.Atom.FindAtom.gleich ja
@@ -129,6 +129,12 @@ KERNEL.File.Suche.*.TXT "MIT.TXT"
 KERNEL.File.Suche.?HNE. "OHNE"
 KERNEL.File.Suche.M*. ""
 KERNEL.File.Suche.A. "A"
+KERNEL.File.Find.AX.Treffer 0
+KERNEL.File.Find.AX.Next.Ende 10012
+KERNEL.File.Find.AX.keinTreffer 10012
+KERNEL.File.Find.AX.Pfadfehlt 10003
+KERNEL.File.Find.AX.Muster 0
+KERNEL.File.Find.AX.Muster.Ende 10012
 KERNEL.Module.GetModuleHandle.KERNEL ja
 KERNEL.Module.GetModuleHandle.kernel ja
 KERNEL.Module.GetModuleHandle.fehlt 0

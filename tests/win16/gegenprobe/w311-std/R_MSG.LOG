@@ -1,5 +1,5 @@
 # R_MSG, Windows 3.10, DOS 6.22, WinFlags 0419
-# Gegenprobe: Windows 3.11 deutsch (ohne Netz), Standardmodus (WIN /S), MS-DOS 6.22, QEMU 386 16 MB, 12.12.2026
+# Gegenprobe: Windows 3.11 deutsch (ohne Netz), Standardmodus (WIN /S), MS-DOS 6.22, QEMU 386 16 MB, 13.12.2026
 USER.Seq.CreateWindow.P.1 ?:GETMINMAXINFO ?:NCCREATE ?:NCCALCSIZE ?:CREATE ?:SHOWWINDOW(1) ?:0009 ?:WPCHANGING(43) ?:ACTIVATEAPP(1)
 USER.Seq.CreateWindow.P.2 ?:NCACTIVATE(1) ?:GETTEXT ?:ACTIVATE(1) ?:SETFOCUS(0) ?:GETTEXT ?:WPCHANGED(1847) ?:SIZE ?:MOVE
 USER.Seq.CreateWindow.P.danach Fokus=P Capture=0 Aktiv=P

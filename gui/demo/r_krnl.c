@@ -12,6 +12,7 @@ static char ini[144];
 static char b[256];
 static void t_tmpforce(void);
 static void t_wild(void);
+static void t_findax(void);
 
 static void t_atom(void)
 {
@@ -219,6 +220,7 @@ static void t_file(void)
     lg_str("GetTempFileName.fest.name", n > 12 ? b + n - 12 : b);
     t_tmpforce();
     t_wild();
+    t_findax();
 }
 
 /* INT 21h mit DS:DX = p (39h MKDIR, 3Ah RMDIR, 3Bh CHDIR); Rueckgabe AX,
@@ -360,6 +362,49 @@ static int dos_find(BYTE fn, LPCSTR p)
     ok: mov r, ax
     }
     return (int)r;
+}
+
+/* INT 21h 4Eh/4Fh roh: AX und Uebertrag (Bitte der Programmtest-Sitzung,
+   PageMaker-Setup prueft AX = 0 nach Erfolg) - Wert CF * 10000h + AX */
+static DWORD dos_findax(BYTE fn, LPCSTR p)
+{
+    WORD s = SELECTOROF(p), o = OFFSETOF(p), r = 0, cf = 0;
+    WORD ds2 = SELECTOROF((LPSTR)dta), do2 = OFFSETOF((LPSTR)dta);
+    BYTE f = fn;
+    _asm {
+        push ds
+        mov ah, 1Ah
+        mov dx, do2
+        mov ds, ds2
+        int 21h
+        mov ah, f
+        mov cx, 0
+        mov dx, o
+        mov ds, s
+        int 21h
+        pop ds
+        mov r, ax
+        jnc ok
+        mov cf, 1
+    ok:
+    }
+    return ((DWORD)cf << 16) | r;
+}
+static void t_findax(void)
+{
+    int n = 0;
+    DWORD v;
+    lg_hex("Find.AX.Treffer", dos_findax(0x4E, "A:\\R_KRNL.EXE"));
+    lg_hex("Find.AX.Next.Ende", dos_findax(0x4F, "A:\\R_KRNL.EXE"));
+    lg_hex("Find.AX.keinTreffer", dos_findax(0x4E, "A:\\*.XYZ"));
+    lg_hex("Find.AX.Pfadfehlt", dos_findax(0x4E, "A:\\NIXDA\\*.*"));
+    v = dos_findax(0x4E, "A:\\R_*.EXE");
+    lg_hex("Find.AX.Muster", v);
+    while (!(v >> 16) && n < 50) {
+        v = dos_findax(0x4F, "A:\\R_*.EXE");
+        n++;
+    }
+    lg_hex("Find.AX.Muster.Ende", v);
 }
 
 /* Platzhalter der Dateisuche (WinVN sucht mit "*." Dateien ohne Endung):

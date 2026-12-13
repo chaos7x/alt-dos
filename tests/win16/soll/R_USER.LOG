@@ -91,6 +91,8 @@ USER.Wnd.GetWindowLong.0 22221111
 USER.Wnd.GetWindowWord.4 3333
 USER.Wnd.SetClassWord.rueck 0
 USER.Wnd.GetClassWord.0 4444
+USER.Wnd.GetClassWord.CBWNDEXTRA 6
+USER.Wnd.GetClassWord.CBCLSEXTRA 4
 USER.Wnd.GetParent ja
 USER.Wnd.IsChild ja
 USER.Wnd.GetWindowWord.ID 101

@@ -1,5 +1,5 @@
 # R_DLG, Windows 3.10, DOS 6.22, WinFlags 0C29
-# Gegenprobe: Windows 3.11 deutsch (ohne Netz), erweiterter Modus, MS-DOS 6.22, QEMU 386 16 MB, 12.12.2026
+# Gegenprobe: Windows 3.11 deutsch (ohne Netz), erweiterter Modus, MS-DOS 6.22, QEMU 386 16 MB, 13.12.2026
 USER.Dlg.Seq.Create.1 CMD(102/1024) CMD(102/768) INIT(102) CMD(102/256)
 USER.Dlg.Seq.Create.Fokus 102
 USER.Dlg.Create.ok ja

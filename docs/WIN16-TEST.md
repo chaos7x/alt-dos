@@ -803,6 +803,14 @@ Zweiter Schritt (12./13.12.2026):
 Diskette 3 war mit dem größeren GUI.EXE voll – TOUCH und TEE liegen
 jetzt auf Diskette 4.
 
+Gegenprobe (13.12.2026): Windows 3.11 im erweiterten und im
+Standardmodus liefert für R_GDI dieselben Bilder und Werte wie WfW 3.11
+(385 gleich), `tests/win16/gegenprobe/`. Auf Bitte der
+Programmtest-Sitzung neu gemessen: INT 21h 4Eh/4Fh (R_KRNL
+„KERNEL.File.Find.AX.*“: Erfolg AX = 0, kein Treffer/Ende CF + 18,
+fehlender Pfad CF + 3) und GetClassWord mit GCW_CBWNDEXTRA/
+GCW_CBCLSEXTRA (R_USER) – AT-DOS gleich.
+
 Stand nach dem ersten Schritt: R_GDI 303 gleich, 2 frei (RectInRegion/RectVisible
 „teils“: Windows liefert 0101h), 80 ungeklärt. Offen: Stifte (Breite,
 Stile, Bresenham-Regel bei Gleichstand), ROP2, Ellipsen/Bögen/RoundRect

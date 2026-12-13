@@ -1,0 +1,396 @@
+# R_GDI, Windows 3.10, DOS 6.22, WinFlags 0C29
+# Gegenprobe: Windows 3.11 deutsch (ohne Netz), erweiterter Modus, MS-DOS 6.22, QEMU 386 16 MB, 13.12.2026
+GDI.Bild.SetPixel.0.m 0
+GDI.Bild.GetPixel.0.m 0
+GDI.Bild.SetPixel.1.m 0
+GDI.Bild.GetPixel.1.m 0
+GDI.Bild.SetPixel.2.m FFFFFF
+GDI.Bild.GetPixel.2.m FFFFFF
+GDI.Bild.SetPixel.3.m 0
+GDI.Bild.GetPixel.3.m 0
+GDI.Bild.SetPixel.4.m 0
+GDI.Bild.GetPixel.4.m 0
+GDI.Bild.SetPixel.5.m FFFFFF
+GDI.Bild.GetPixel.5.m FFFFFF
+GDI.Bild.SetPixel.6.m 0
+GDI.Bild.GetPixel.6.m 0
+GDI.Bild.SetPixel.7.m FFFFFF
+GDI.Bild.GetPixel.7.m FFFFFF
+GDI.Bild.GetPixel.aussen.m FFFFFFFF
+GDI.Bild.SetPixel.aussen.m FFFFFFFF
+GDI.Bild.Pixel.m 1DF9F3D2 #001
+GDI.Bild.SetPixel.0.f 0
+GDI.Bild.GetPixel.0.f 0
+GDI.Bild.SetPixel.1.f FF
+GDI.Bild.GetPixel.1.f FF
+GDI.Bild.SetPixel.2.f FF00
+GDI.Bild.GetPixel.2.f FF00
+GDI.Bild.SetPixel.3.f FF0000
+GDI.Bild.GetPixel.3.f FF0000
+GDI.Bild.SetPixel.4.f 808080
+GDI.Bild.GetPixel.4.f 808080
+GDI.Bild.SetPixel.5.f C0C0C0
+GDI.Bild.GetPixel.5.f C0C0C0
+GDI.Bild.SetPixel.6.f FF
+GDI.Bild.GetPixel.6.f FF
+GDI.Bild.SetPixel.7.f FFFF
+GDI.Bild.GetPixel.7.f FFFF
+GDI.Bild.GetPixel.aussen.f FFFFFFFF
+GDI.Bild.SetPixel.aussen.f FFFFFFFF
+GDI.Bild.Pixel.f 4ED27D42 #002
+GDI.Bild.Linien.m 7738EE2C #003
+GDI.Bild.Linien.f 79A89FFD #004
+GDI.Bild.Linien.Clip.m 09516548 #005
+GDI.Bild.Linien.Clip.f DC396DD4 #006
+GDI.Bild.Stift.3.m 17F1E86C #007
+GDI.Bild.Stift.3.f 001CB670 #008
+GDI.Bild.Stift.5.m 96AA6A29 #009
+GDI.Bild.Stift.5.f 853601F7 #010
+GDI.Bild.Stift.Stile.m A1632BF5 #011
+GDI.Bild.Stift.Stile.f 2FFCAE3B #012
+GDI.Bild.Stift.Null.Inside.m CF41E8C7 #013
+GDI.Bild.Stift.Null.Inside.f FE85D6E0 #014
+GDI.Bild.ROP2.schwarz.m BD675E4D #015
+GDI.Bild.ROP2.schwarz.f 8ED8117B #016
+GDI.Bild.ROP2.weiss.m 404FC244 #017
+GDI.Bild.ROP2.weiss.f 530F28E7 #018
+GDI.Bild.ROP2.rot.m BD675E4D #019
+GDI.Bild.ROP2.rot.f 217932BF #020
+GDI.Bild.Rectangle.m A99B81DE #021
+GDI.Bild.Rectangle.f 33AE13EB #022
+GDI.Bild.RoundRect.m 57D78C39 #023
+GDI.Bild.RoundRect.f 311D3A40 #024
+GDI.Bild.Ellipse.m 04A8659E #025
+GDI.Bild.Ellipse.f E0CA561F #026
+GDI.Bild.Arc.m 1D688AA6 #027
+GDI.Bild.Arc.f 5EC7C55D #028
+GDI.Bild.Chord.m B502418A #029
+GDI.Bild.Chord.f ADA54C7B #030
+GDI.Bild.Pie.m 21CDD9FD #031
+GDI.Bild.Pie.f 57FDA5DF #032
+GDI.Bild.Polygon.ALTERNATE.m 90C81D5B #033
+GDI.Bild.Polygon.ALTERNATE.f 55BB89B9 #034
+GDI.Bild.Polygon.WINDING.m A0B2DDE0 #035
+GDI.Bild.Polygon.WINDING.f 1A6AD407 #036
+GDI.Bild.Polyline.PolyPolygon.m 9946A0E7 #037
+GDI.Bild.Polyline.PolyPolygon.f 0F4BBDCB #038
+GDI.Bild.Pinsel.Farben.m 61E25CA5 #039
+GDI.Bild.Pinsel.Farben.f 20795714 #040
+GDI.Bild.Raster.0.m 5D06A735 #041
+GDI.Bild.Raster.0.f 7F94FC8F #042
+GDI.Bild.Raster.1.m B861EAD5 #043
+GDI.Bild.Raster.1.f 111D56FC #044
+GDI.Bild.Raster.2.m D2986A17 #045
+GDI.Bild.Raster.2.f 9C98A1EA #046
+GDI.Bild.Raster.3.m 4A895B58 #047
+GDI.Bild.Raster.3.f 7DA0463F #048
+GDI.Bild.Raster.4.m 5ECD8B40 #049
+GDI.Bild.Raster.4.f F8CF3CD0 #050
+GDI.Bild.Raster.5.m 5C79FC81 #051
+GDI.Bild.Raster.5.f 1DC2C046 #052
+GDI.Bild.Raster.6.m EB41AA7E #053
+GDI.Bild.Raster.6.f 195D6CBA #054
+GDI.Bild.Raster.7.m 1F9BE7DD #055
+GDI.Bild.Raster.7.f AA8B41AC #056
+GDI.Bild.Raster.8.m 4BDE6CE0 #057
+GDI.Bild.Raster.8.f 8A2C3AFC #058
+GDI.Bild.Pinsel.Schraffur.m B5AA86A2 #059
+GDI.Bild.Pinsel.Schraffur.f 9F675905 #060
+GDI.Bild.Pinsel.Muster.m AC528BA5 #061
+GDI.Bild.Pinsel.Muster.f 9621DF67 #062
+GDI.Bild.PatBlt.m AAA29F9E #063
+GDI.Bild.PatBlt.f 739CFB1C #064
+GDI.Bild.FrameRect.InvertRect.m FB49A54C #065
+GDI.Bild.FrameRect.InvertRect.f FA172ED2 #066
+GDI.Bild.ExtTextOut.OPAQUE.m 9922CA2B #067
+GDI.Bild.ExtTextOut.OPAQUE.f E3372FD6 #068
+GDI.Bild.BitBlt.ROPs.m 239F787B #069
+GDI.Bild.BitBlt.ROPs.f E1548087 #070
+GDI.Bild.BitBlt.farbig.m FF832FC6 #071
+GDI.Bild.BitBlt.farbig.f DFB9DE54 #072
+GDI.Bild.BitBlt.mono.m 8D319FCD #073
+GDI.Bild.BitBlt.mono.f F6443D79 #074
+GDI.Bild.StretchBlt.m E95B1327 #075
+GDI.Bild.StretchBlt.f 728F9BD0 #076
+GDI.Bild.DIB4.SetDIBitsToDevice.m -1
+GDI.Bild.DIB4.StretchDIBits.m 8
+GDI.Bild.DIB4.SetDIBitsToDevice.teil.m -1
+GDI.Bild.DIB.4.m 9208EC47 #077
+GDI.Bild.DIB4.SetDIBitsToDevice.f -1
+GDI.Bild.DIB4.StretchDIBits.f 8
+GDI.Bild.DIB4.SetDIBitsToDevice.teil.f -1
+GDI.Bild.DIB.4.f 6645A7CD #078
+GDI.Bild.DIB1.SetDIBitsToDevice.m -1
+GDI.Bild.DIB.1.m 61711789 #079
+GDI.Bild.DIB1.SetDIBitsToDevice.f -1
+GDI.Bild.DIB.1.f 8EEDC8B8 #080
+GDI.Bild.SetDIBits.m 8
+GDI.Bild.SetDIBits.m B0E89419 #081
+GDI.Bild.SetDIBits.f 8
+GDI.Bild.SetDIBits.f 57B56FB7 #082
+GDI.Bild.FloodFill.m 1
+GDI.Bild.ExtFloodFill.m 1
+GDI.Bild.FloodFill.aussen.m 0
+GDI.Bild.FloodFill.m 7518F768 #083
+GDI.Bild.FloodFill.f 1
+GDI.Bild.ExtFloodFill.f 1
+GDI.Bild.FloodFill.aussen.f 0
+GDI.Bild.FloodFill.f 1B4314E9 #084
+GDI.Bild.Map.ANISO.m 2E94096A #085
+GDI.Bild.Map.ANISO.f 8F3C41CB #086
+GDI.Bild.Map.ISO.m 2AAB77AF #087
+GDI.Bild.Map.ISO.f BB181A58 #088
+GDI.Bild.Map.Org.m CE270E35 #089
+GDI.Bild.Map.Org.f 797CB56C #090
+GDI.Bild.Rgn.Fuellen.m 27098886 #091
+GDI.Bild.Rgn.Fuellen.f A838CDB8 #092
+GDI.Bild.Rgn.Clip.m 8E65B314 #093
+GDI.Bild.Rgn.Clip.f 74148D57 #094
+GDI.Bild.Rgn.ClipOrg.m AF9B8844 #095
+GDI.Bild.Rgn.ClipOrg.f F32BDE63 #096
+GDI.Map.aniso.LPtoDP 32,24 21,0
+GDI.Map.aniso.DPtoLP 16,79 98,98
+GDI.Map.aniso.ViewportExt 64,-48
+GDI.Map.iso.ViewportExt 64,32
+GDI.Map.iso.WindowExt 100,50
+GDI.Map.iso.LPtoDP 64,80
+GDI.Map.SetMapMode.alt 7
+GDI.Map.GetMapMode 1
+GDI.Map.SetViewportOrg.alt 0,48
+GDI.Map.OffsetWindowOrg.alt 0,0
+GDI.Map.Org.LPtoDP 2,10
+env.GDI.Map.LOMETRIC.LPtoDP.x 82
+env.GDI.Map.LOMETRIC.LPtoDP.y -73
+GDI.Map.SaveDC.1 1
+GDI.Map.SaveDC.2 2
+GDI.Map.RestoreDC.-1 2
+GDI.Map.RestoreDC.1 1
+GDI.Map.RestoreDC.leer 0
+GDI.Rgn.leer.Box 1 0,0,0,0
+GDI.Rgn.AND 2
+GDI.Rgn.AND.Box 2 10,10,20,20
+GDI.Rgn.OR 3
+GDI.Rgn.OR.Box 3 0,0,30,30
+GDI.Rgn.XOR 3
+GDI.Rgn.DIFF 3
+GDI.Rgn.DIFF.Box 3 0,0,20,20
+GDI.Rgn.COPY 2
+GDI.Rgn.AND.leer 1
+GDI.Rgn.AND.leer.Box 1 0,0,0,0
+GDI.Rgn.OR.gleich 2
+GDI.Rgn.OR.nebenan 2
+GDI.Rgn.OR.nebenan.Box 2 0,0,40,20
+GDI.Rgn.PtInRegion.innen 1
+GDI.Rgn.PtInRegion.rand.r 0
+GDI.Rgn.PtInRegion.rand.l 1
+GDI.Rgn.RectInRegion.teils 257
+GDI.Rgn.RectInRegion.daneben 0
+GDI.Rgn.EqualRgn.ja 1
+GDI.Rgn.EqualRgn.nein 0
+GDI.Rgn.OffsetRgn 2
+GDI.Rgn.OffsetRgn.Box 2 0,15,20,35
+GDI.Rgn.Ellipse.Box 3 0,0,20,14
+GDI.Rgn.Ellipse.Pt.10,0 1
+GDI.Rgn.Ellipse.Pt.0,7 1
+GDI.Rgn.Ellipse.Pt.1,1 0
+GDI.Rgn.Ellipse.Pt.20,7 0
+GDI.Rgn.gekippt.Box 1 0,0,0,0
+GDI.Rgn.SetRectRgn.Box 2 5,6,7,8
+GDI.Rgn.SelectClipRgn 2
+GDI.Rgn.GetClipBox 2
+GDI.Rgn.GetClipBox.r 0,15,20,35
+GDI.Rgn.ExcludeClipRect 3
+GDI.Rgn.IntersectClipRect.leer 1
+GDI.Rgn.PtVisible 0
+GDI.Rgn.SelectClipRgn.NULL 2
+GDI.Rgn.GetClipBox.ohne 0,0,64,48
+GDI.Rgn.RectVisible.teils 257
+GDI.Farbe.Nearest.f.0 808080
+GDI.Farbe.Nearest.m.0 0
+GDI.Farbe.Nearest.f.1 C0C0C0
+GDI.Farbe.Nearest.m.1 FFFFFF
+GDI.Farbe.Nearest.f.2 FF
+GDI.Farbe.Nearest.m.2 0
+GDI.Farbe.Nearest.f.3 FFFF
+GDI.Farbe.Nearest.m.3 FFFFFF
+GDI.Farbe.Nearest.f.4 8000
+GDI.Farbe.Nearest.m.4 0
+GDI.Farbe.Nearest.f.5 FF0000
+GDI.Farbe.Nearest.m.5 0
+GDI.Farbe.Nearest.f.6 0
+GDI.Farbe.Nearest.m.6 0
+GDI.Farbe.Nearest.f.7 80
+GDI.Farbe.Nearest.m.7 0
+env.GDI.Farbe.BITSPIXEL 1
+env.GDI.Farbe.PLANES 4
+GDI.Farbe.mono.BITSPIXEL 4
+GDI.Farbe.SetTextColor.alt 0
+GDI.Farbe.GetTextColor 30201
+GDI.Farbe.SetBkColor.alt FFFFFF
+GDI.Farbe.SetROP2.alt 13
+GDI.Farbe.GetBkMode 2
+GDI.Farbe.GetPolyFillMode 1
+GDI.Farbe.GetStretchBltMode 1
+GDI.Farbtab.0.0.f 000444CCC
+GDI.Farbtab.0.0.m 000000000
+GDI.Farbtab.0.32.f 000444CCC
+GDI.Farbtab.0.32.m 000000000
+GDI.Farbtab.0.64.f 000644CCC
+GDI.Farbtab.0.64.m 000000000
+GDI.Farbtab.0.96.f 226666CCC
+GDI.Farbtab.0.96.m 000000000
+GDI.Farbtab.0.128.f 222666EEE
+GDI.Farbtab.0.128.m 000000111
+GDI.Farbtab.0.160.f 222666EEE
+GDI.Farbtab.0.160.m 000000111
+GDI.Farbtab.0.192.f AAAAEEEEE
+GDI.Farbtab.0.192.m 111111111
+GDI.Farbtab.0.224.f AAAAEEEEE
+GDI.Farbtab.0.224.m 111111111
+GDI.Farbtab.0.255.f AAAAEEEEE
+GDI.Farbtab.0.255.m 111111111
+GDI.Farbtab.32.0.f 000444CCC
+GDI.Farbtab.32.0.m 000000000
+GDI.Farbtab.32.32.f 000444CCC
+GDI.Farbtab.32.32.m 000000000
+GDI.Farbtab.32.64.f 000444CCC
+GDI.Farbtab.32.64.m 000000000
+GDI.Farbtab.32.96.f 222664CCC
+GDI.Farbtab.32.96.m 000000000
+GDI.Farbtab.32.128.f 222666ECC
+GDI.Farbtab.32.128.m 000000100
+GDI.Farbtab.32.160.f 222266EEE
+GDI.Farbtab.32.160.m 000000111
+GDI.Farbtab.32.192.f AAAAEEEEE
+GDI.Farbtab.32.192.m 111111111
+GDI.Farbtab.32.224.f AAAAAEEEE
+GDI.Farbtab.32.224.m 111111111
+GDI.Farbtab.32.255.f AAAAAEEEE
+GDI.Farbtab.32.255.m 111111111
+GDI.Farbtab.64.0.f 000544CCC
+GDI.Farbtab.64.0.m 000000000
+GDI.Farbtab.64.32.f 000444CCC
+GDI.Farbtab.64.32.m 000000000
+GDI.Farbtab.64.64.f 000844CCC
+GDI.Farbtab.64.64.m 000000000
+GDI.Farbtab.64.96.f 328884CCC
+GDI.Farbtab.64.96.m 000000000
+GDI.Farbtab.64.128.f 222888CCC
+GDI.Farbtab.64.128.m 000000000
+GDI.Farbtab.64.160.f 222286EEE
+GDI.Farbtab.64.160.m 000000111
+GDI.Farbtab.64.192.f AAAAAEEEE
+GDI.Farbtab.64.192.m 111111111
+GDI.Farbtab.64.224.f AAAAAEEEE
+GDI.Farbtab.64.224.m 111111111
+GDI.Farbtab.64.255.f AAAAAEEEE
+GDI.Farbtab.64.255.m 111111111
+GDI.Farbtab.96.0.f 115555CCC
+GDI.Farbtab.96.0.m 000000000
+GDI.Farbtab.96.32.f 111554CCC
+GDI.Farbtab.96.32.m 000000000
+GDI.Farbtab.96.64.f 318884CCC
+GDI.Farbtab.96.64.m 000000000
+GDI.Farbtab.96.96.f 338888CCC
+GDI.Farbtab.96.96.m 000000000
+GDI.Farbtab.96.128.f 3388887CC
+GDI.Farbtab.96.128.m 000000100
+GDI.Farbtab.96.160.f 3228887FF
+GDI.Farbtab.96.160.m 000000111
+GDI.Farbtab.96.192.f AAAA777FF
+GDI.Farbtab.96.192.m 111111111
+GDI.Farbtab.96.224.f AAAAAFFEE
+GDI.Farbtab.96.224.m 111111111
+GDI.Farbtab.96.255.f AAAAAFFEE
+GDI.Farbtab.96.255.m 111111111
+GDI.Farbtab.128.0.f 111555DDD
+GDI.Farbtab.128.0.m 000000111
+GDI.Farbtab.128.32.f 111555DCC
+GDI.Farbtab.128.32.m 000000100
+GDI.Farbtab.128.64.f 111888CCC
+GDI.Farbtab.128.64.m 000000000
+GDI.Farbtab.128.96.f 3388887CC
+GDI.Farbtab.128.96.m 000000100
+GDI.Farbtab.128.128.f 3388887FF
+GDI.Farbtab.128.128.m 000000111
+GDI.Farbtab.128.160.f 3388887FF
+GDI.Farbtab.128.160.m 000000111
+GDI.Farbtab.128.192.f BBA7777FF
+GDI.Farbtab.128.192.m 111111111
+GDI.Farbtab.128.224.f BAAAFFFFF
+GDI.Farbtab.128.224.m 111111111
+GDI.Farbtab.128.255.f BAAAFFFFF
+GDI.Farbtab.128.255.m 111111111
+GDI.Farbtab.160.0.f 111555DDD
+GDI.Farbtab.160.0.m 000000111
+GDI.Farbtab.160.32.f 111155DDD
+GDI.Farbtab.160.32.m 000000111
+GDI.Farbtab.160.64.f 111185DDD
+GDI.Farbtab.160.64.m 000000111
+GDI.Farbtab.160.96.f 3118887FF
+GDI.Farbtab.160.96.m 000000111
+GDI.Farbtab.160.128.f 3388887FF
+GDI.Farbtab.160.128.m 000000111
+GDI.Farbtab.160.160.f 3338887FF
+GDI.Farbtab.160.160.m 000000111
+GDI.Farbtab.160.192.f BBB7777FF
+GDI.Farbtab.160.192.m 111111111
+GDI.Farbtab.160.224.f BBBFFFFFF
+GDI.Farbtab.160.224.m 111111111
+GDI.Farbtab.160.255.f BBBFFFFFF
+GDI.Farbtab.160.255.m 111111111
+GDI.Farbtab.192.0.f 9999DDDDD
+GDI.Farbtab.192.0.m 000011111
+GDI.Farbtab.192.32.f 9999DDDDD
+GDI.Farbtab.192.32.m 000011111
+GDI.Farbtab.192.64.f 99999DDDD
+GDI.Farbtab.192.64.m 000001111
+GDI.Farbtab.192.96.f 9999777FF
+GDI.Farbtab.192.96.m 000011111
+GDI.Farbtab.192.128.f BB97777FF
+GDI.Farbtab.192.128.m 110111111
+GDI.Farbtab.192.160.f BBB7777FF
+GDI.Farbtab.192.160.m 111111111
+GDI.Farbtab.192.192.f BBB7777FF
+GDI.Farbtab.192.192.m 111111111
+GDI.Farbtab.192.224.f BBBFFFFFF
+GDI.Farbtab.192.224.m 111111111
+GDI.Farbtab.192.255.f BBBFFFFFF
+GDI.Farbtab.192.255.m 111111111
+GDI.Farbtab.224.0.f 9999DDDDD
+GDI.Farbtab.224.0.m 000011111
+GDI.Farbtab.224.32.f 99999DDDD
+GDI.Farbtab.224.32.m 000001111
+GDI.Farbtab.224.64.f 99999DDDD
+GDI.Farbtab.224.64.m 000001111
+GDI.Farbtab.224.96.f 99999FFDD
+GDI.Farbtab.224.96.m 000001111
+GDI.Farbtab.224.128.f B999FFFFF
+GDI.Farbtab.224.128.m 100011111
+GDI.Farbtab.224.160.f BBBFFFFFF
+GDI.Farbtab.224.160.m 111111111
+GDI.Farbtab.224.192.f BBBFFFFFF
+GDI.Farbtab.224.192.m 111111111
+GDI.Farbtab.224.224.f BBBBFFFFF
+GDI.Farbtab.224.224.m 111111111
+GDI.Farbtab.224.255.f BBBBFFFFF
+GDI.Farbtab.224.255.m 111111111
+GDI.Farbtab.255.0.f 9999DDDDD
+GDI.Farbtab.255.0.m 000011111
+GDI.Farbtab.255.32.f 99999DDDD
+GDI.Farbtab.255.32.m 000001111
+GDI.Farbtab.255.64.f 99999DDDD
+GDI.Farbtab.255.64.m 000001111
+GDI.Farbtab.255.96.f 99999FFDD
+GDI.Farbtab.255.96.m 000001111
+GDI.Farbtab.255.128.f B999FFFFF
+GDI.Farbtab.255.128.m 100011111
+GDI.Farbtab.255.160.f BBBFFFFFF
+GDI.Farbtab.255.160.m 111111111
+GDI.Farbtab.255.192.f BBBFFFFFF
+GDI.Farbtab.255.192.m 111111111
+GDI.Farbtab.255.224.f BBBBFFFFF
+GDI.Farbtab.255.224.m 111111111
+GDI.Farbtab.255.255.f BBBBFFFFF
+GDI.Farbtab.255.255.m 111111111
+# Ende
