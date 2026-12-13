@@ -809,6 +809,10 @@ gleich), höchstens NCLIP (24) Rechtecke – darüber verschmelzen die
 ähnlichsten Nachbarzeilen. CombineRgn fasst aneinanderstoßende
 Rechtecke zusammen (zwei Hälften ergeben SIMPLEREGION wie bei Windows).
 Offen: CreateRoundRectRgn (noch Rechteck), FrameRgn.
+RoundRect zeichnet jetzt wie Ellipse (gleicher Rand, gleiche Füllung):
+die Ecken sind Viertel einer Ellipse (ew + 2) × (eh + 2), größer als
+das Rechteck wird zur Ellipse (R_GDI RoundRect: 977 -> 10 abweichende
+Punkte, vorher Polygon aus Bogenpunkten).
 
 Gegenprobe (13.12.2026): Windows 3.11 im erweiterten und im
 Standardmodus liefert für R_GDI dieselben Bilder und Werte wie WfW 3.11

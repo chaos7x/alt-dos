@@ -910,24 +910,6 @@ BOOL API Pie(HDC h, short l, short t, short r, short b, short x1, short y1, shor
     ap[n].y = (short)(((long)t + b) / 2);
     return Polygon(h, ap, n + 1);
 }
-BOOL API RoundRect(HDC h, short l, short t, short r, short b, short w, short hh)
-{
-    WORD n = 0, k, m;
-    static POINT q[30];
-    short rx = w / 2, ry = hh / 2;
-    if (rx <= 0 || ry <= 0 || rx * 2 > r - l || ry * 2 > b - t)
-        return Rectangle(h, l, t, r, b);
-    /* vier Viertel: oben rechts, oben links, unten links, unten rechts */
-    ell_pts(r - 2 * rx, t, r, t + 2 * ry, 0, 90, q, &m);
-    for (k = 0; k < m; k++) ap[n++] = q[k];
-    ell_pts(l, t, l + 2 * rx, t + 2 * ry, 90, 180, q, &m);
-    for (k = 0; k < m; k++) ap[n++] = q[k];
-    ell_pts(l, b - 2 * ry, l + 2 * rx, b, 180, 270, q, &m);
-    for (k = 0; k < m; k++) ap[n++] = q[k];
-    ell_pts(r - 2 * rx, b - 2 * ry, r, b, 270, 360, q, &m);
-    for (k = 0; k < m; k++) ap[n++] = q[k];
-    return Polygon(h, ap, n);
-}
 BOOL API PolyPolygon(HDC h, POINT FAR *p, short FAR *c, short n)
 {
     short i;

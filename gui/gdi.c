@@ -4042,13 +4042,71 @@ static short ell_l(short l, short t, short r, short b, short y)
     }
     return lo;
 }
+/* linker Rand der Zeile y eines Rechtecks mit runden Ecken (Ecken =
+   Viertel der Ellipse ew x eh; Ellipse: ew = r - l, eh = b - t) */
+static short rr_l(short l, short t, short r, short b, short ew, short eh, short y)
+{
+    short L;
+    if (y < t || y >= b)
+        return r;
+    if (y < t + eh / 2)
+        L = ell_l(l, t, l + ew, t + eh, y);
+    else if (y >= b - eh / 2)
+        L = ell_l(l, b - eh, l + ew, b, y);
+    else
+        return l;
+    return L >= l + ew ? r : L;
+}
+/* Ellipse und RoundRect (Geraetekoordinaten, r/b ausschliesslich):
+   Zeilen nach rr_l, Rand = Punkte mit einem Nachbarn oben/unten
+   draussen (Windows 3.1, R_GDI Ellipse/RoundRect) */
+static void shp_draw(struct dcs FAR *d, short l, short t, short r, short b, short ew, short eh)
+{
+    struct gobj *br = optr(d->brush), *pn = optr(d->pen);
+    short y, L, Lu, Ld, R, e, np, m;
+    BYTE ro;
+    PIX c = 0;
+    if (l > r) { y = l; l = r; r = y; }
+    if (t > b) { y = t; t = b; b = y; }
+    np = !pn || pn->style == 5;
+    if (np) { r--; b--; }               /* ohne Stift 1 kleiner (Windows) */
+    if (r - l < 2 || b - t < 2)
+        return;                         /* Windows zeichnet nichts       */
+    if (ew < 0) ew = -ew;
+    if (eh < 0) eh = -eh;
+    if (ew > r - l) ew = r - l;
+    if (eh > b - t) eh = b - t;
+    if (ew < 2 || eh < 2) ew = eh = 0;
+    if (!np) c = rp(pn->color);
+    ro = ropof(d);
+    Lu = r;
+    L = ew ? rr_l(l, t, r, b, ew, eh, t) : l;
+    for (y = t; y < b; y++) {
+        Ld = y + 1 >= b ? r : ew ? rr_l(l, t, r, b, ew, eh, y + 1) : l;
+        if (L < r) {
+            R = r - 1 - (L - l);
+            m = l + r - 1;              /* Spiegel: x -> m - x           */
+            e = Lu >= r || Ld >= r ? R + 1 : Lu < Ld ? Lu : Ld;
+            if (e > R) e = R + 1;
+            if (e <= L) e = L + 1;
+            if (np) {
+                if (br && br->style != 1)
+                    gfill(d, L, y, R + 1, y + 1, br);
+            } else {
+                if (br && br->style != 1 && e <= m - e)
+                    gfill(d, e, y, m - e + 1, y + 1, br);
+                cfill(d, L, y, e, y + 1, c, ro);
+                if (m - e + 1 > e - 1)
+                    cfill(d, m - e + 1 > e ? m - e + 1 : e, y, R + 1, y + 1, c, ro);
+            }
+        }
+        Lu = L;
+        L = Ld;
+    }
+}
 BOOL API Ellipse(HDC h, short l, short t, short r, short b)
 {
     struct dcs FAR *d = dptr(h);
-    struct gobj *br, *pn;
-    short y, L, Lu, Ld, R, e, np;
-    BYTE ro;
-    PIX c = 0;
     if (gx_hook) {
         short gxa[4];
         gxa[0] = l;
@@ -4059,41 +4117,29 @@ BOOL API Ellipse(HDC h, short l, short t, short r, short b)
             return 1;
     }
     if (!d) return 0;
-    br = optr(d->brush);
-    pn = optr(d->pen);
     l = LX(d, l); r = LX(d, r); t = LY(d, t); b = LY(d, b);
-    if (l > r) { y = l; l = r; r = y; }
-    if (t > b) { y = t; t = b; b = y; }
-    np = !pn || pn->style == 5;
-    if (np) { r--; b--; }               /* ohne Stift 1 kleiner (Windows) */
-    if (r - l < 2 || b - t < 2)
-        return 1;                       /* Windows zeichnet nichts       */
-    if (!np) c = rp(pn->color);
-    ro = ropof(d);
-    Lu = r;
-    L = ell_l(l, t, r, b, t);
-    for (y = t; y < b; y++) {
-        Ld = ell_l(l, t, r, b, y + 1);
-        if (L < r) {
-            R = l + r - 1 - L;
-            /* Rand: Punkte, deren Nachbar oben/unten draussen liegt */
-            e = Lu >= r || Ld >= r ? R + 1 : Lu < Ld ? Lu : Ld;
-            if (e > R) e = R + 1;
-            if (e <= L) e = L + 1;
-            if (np) {
-                if (br && br->style != 1)
-                    gfill(d, L, y, R + 1, y + 1, br);
-            } else {
-                if (br && br->style != 1 && e <= l + r - 1 - e)
-                    gfill(d, e, y, l + r - e, y + 1, br);
-                cfill(d, L, y, e, y + 1, c, ro);
-                if (l + r - e > e - 1)
-                    cfill(d, l + r - e > e ? l + r - e : e, y, R + 1, y + 1, c, ro);
-            }
-        }
-        Lu = L;
-        L = Ld;
+    shp_draw(d, l, t, r, b, r > l ? r - l : l - r, b > t ? b - t : t - b);
+    return 1;
+}
+BOOL API RoundRect(HDC h, short l, short t, short r, short b, short w, short hh)
+{
+    struct dcs FAR *d = dptr(h);
+    short ew, eh;
+    if (gx_hook) {
+        short gxa[6];
+        gxa[0] = l; gxa[1] = t; gxa[2] = r; gxa[3] = b;
+        gxa[4] = w; gxa[5] = hh;
+        if (gx_rec(h, 0x061C, 6, gxa))
+            return 1;
     }
+    if (!d) return 0;
+    /* Ecken: Ellipse ew + 2 x eh + 2 (aus R_GDI RoundRect gemessen) */
+    ew = LX(d, l + w) - LX(d, l);
+    eh = LY(d, t + hh) - LY(d, t);
+    ew += ew < 0 ? -2 : 2;
+    eh += eh < 0 ? -2 : 2;
+    l = LX(d, l); r = LX(d, r); t = LY(d, t); b = LY(d, b);
+    shp_draw(d, l, t, r, b, ew, eh);
     return 1;
 }
 BOOL API PatBlt(HDC h, short x, short y, short w, short hh, DWORD rop)
