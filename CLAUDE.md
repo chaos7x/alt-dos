@@ -719,17 +719,24 @@ Was erledigt ist, steht mit Prüfung in den Dokumenten unter `docs/`
   und DP83815 (DP83815.SYS) erledigt – Liste damit abgearbeitet (`docs/NETZWERK.md` „Weitere Netzkarten“).
 - **Setup mit Hardware-Erkennung** (Wunsch des Nutzers, 13.12.2026,
   vor dem 5.x-Rückport; betrifft weder Win16 noch GUI): CONFIG.SYS ist
-  mit 7.762 Byte fast an `CFG_MAX` (8.192). (1) Erklärungen der
-  übrigen Schlüsselwörter (SESSION, FILES, SET, RUN= usw.) bleiben in
-  der CONFIG.SYS (Wunsch des Nutzers); nur die Treiberblöcke
-  (DEVICE/BASEDEV/IFS mit Schaltern, ~3,8 KB) wandern als Nachschlage-
-  werk nach `\DOS\CONFIG.TXT` – SETUP schreibt aufs Ziel davon nur die
-  gefundenen Treiber samt Erklärung, dazu den Verweis auf CONFIG.TXT. (2) Kandidaten als Datei `\DOS\SYSTEM\HW.LST`
-  (Treiber, Klasse, Reihenfolge, Diskette, Vorgabeschalter) statt
-  `probe_blk`/`probe_net`/`probe_late` im Code – neuer Treiber = eine
-  Zeile. (3) Erst PCI-Kennungen lesen (lädt nichts), dann ISA wie heute
-  probeweise laden (Treiber lesen erst). (4) Später `SETUP /HW` nach
-  Kartentausch. Danach auf 5.x übernehmen.
+  mit 7.762 Byte fast an `CFG_MAX` (8.192). Reihenfolge (nach
+  kritischer Prüfung, vom Nutzer so gewünscht):
+  (1) `CFG_MAX` anheben (Puffer ist ein Kernelsegment, nach dem Start
+  frei) und Überschreiten laut melden statt still ohne Treiber.
+  (2) Eine Quelldatei für alle Treiber im Repository, daraus erzeugt
+  build.sh `\DOS\CONFIG.TXT` (Treiberblöcke mit Schaltern als
+  Nachschlagewerk) und `\DOS\SYSTEM\HW.LST` (Treiber, Klasse,
+  Reihenfolge, Diskette, PCI-Kennungen, Vorgabeschalter) – wie
+  `mkkbl.py`, damit nichts auseinanderläuft; `probe_*` fallen aus dem
+  Code. (3) SETUP: Erklärungen der übrigen Schlüsselwörter (SESSION,
+  FILES, SET, RUN= …) bleiben in der CONFIG.SYS (Wunsch des Nutzers),
+  dazu nur die gefundenen Treiber samt Erklärung und Verweis auf
+  CONFIG.TXT; erst PCI-Kennungen lesen (lädt nichts), dann ISA
+  probeweise; ISA-Suche überspringbar (Taste), Protokoll des gerade
+  probierten Treibers, nach Hänger diesen beim nächsten Lauf auslassen;
+  `SETUP /HW` nach Kartentausch gleich mit. (4) Gebaute Abbilder
+  (atdos-hd.img, Testabbilder), SYS/ATSYS und Update über CONFIG.NEW
+  (eigene Zeilen bleiben) anpassen. Danach auf 5.x übernehmen.
 - **USB** (vorgezogen aus 7.0, Wunsch des Nutzers, 11.12.2026):
   `UHCI.SYS` mit USB-Sticks als Wechselplatte (FAT oder exFAT) und
   exFAT schreibend erledigt (11.12.2026, QEMU + 86Box P3B-F,
