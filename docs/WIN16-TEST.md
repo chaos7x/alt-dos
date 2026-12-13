@@ -984,7 +984,8 @@ Entscheidungsregel trifft sie, ohne andere zu brechen), Ringe mit
 PS_SOLID (Windows zieht den Rand offenbar als breiten Pfad, weder
 Ellipse minus Ellipse noch Quadrate entlang des Randes passen) und je
 zwei Punkte rechts unten bei kleinen INSIDEFRAME-Ringen; große
-INSIDEFRAME-Ringe (33×44, 40×30, 50×20) gleich. Geprüft in QEMU.
+INSIDEFRAME-Ringe (33×44, 40×30, 50×20) gleich. Geprüft in QEMU;
+Gegenprobe Windows 3.11 (beide Modi): alle 2.801 R_GDI-Werte gleich.
 
 Gegenprobe (13.12.2026): Windows 3.11 im erweiterten und im
 Standardmodus liefert für R_GDI dieselben Bilder und Werte wie WfW 3.11
