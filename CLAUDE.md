@@ -364,6 +364,26 @@ ohne `% NTASK`. GUI: gcrt.asm/ttint.c-Weichen stehen unter `CPU386` –
 5.x baut ohne und behält die 286-Fassung; mitnehmen `fast_row`-
 Mittelbytes, `bm_setbits` 8 Punkte je Byte, `rgb2c` mit 256 fernen
 Plätzen (spart DGROUP).
+(66) VESA 1.2 gebankt für ISA-Karten (Wunsch des Nutzers, 13.12.2026:
+„VESA 1.2 funktioniert ja bei den alten ISA-Karten“): auf 5.x gibt es
+heute kein VESA, nur die eigenen 256-Farben-Wege für ET4000/Cirrus.
+VBE 1.2 braucht kein lineares Bild und kein Paging – das 64-KB-Fenster
+bei A0000h mit Bankumschaltung reicht, also 286-tauglich; damit liefen
+auch Trident, OAK, Paradise usw. und höhere Auflösungen. Kernelteil
+(Rückport-Sitzung): `kernel/vesa.c` (VBE-Aufrufe im Real Mode, KTEXT4)
+und `kernel/vgagfx.c` (`vio_setvesa`, `vesa_copy`, `vesa_at` mit
+`hwbank` statt linearem Bild, `vesa_banks`/`vesa_limit`, Sicherung je
+Bank), dazu `vesa_wipe` (main 442748c: beim Beenden Bild aus über
+SR01 Bit 5 und schwarze DAC, ganzen Bildspeicher Bank für Bank löschen –
+sonst steht beim nächsten GUI-Start das alte Bild), `gfx_lost` = 2
+(main cbbc706), `vbe_size` (9a9b177), Palette nur 8 Bit (4307b67).
+Nicht mitnehmen: lineares Bild, Bild bis 16 MB (4c3107d), MGA.SYS.
+Prüfen: Kosten des Real-Mode-Ausflugs auf dem 286 (Bank lieber über
+4F05h-Fensterfunktion bzw. Chipregister), Platz im ersten Codesegment,
+86Box SCAT mit ISA-Karte mit VBE 1.2 im BIOS. GUI-Teil (VESA-Modi in
+GUI.EXE, CONTROL „Anzeige“ d6f19d8/1a1f371, Neuwahl ec0895d) erst mit
+den GUI-Rückports, wenn die Testreihe stabil ist. Stand auf main:
+`docs/TREIBER.md` (VGA/VESA), `docs/GUI-NATIV.md`.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
