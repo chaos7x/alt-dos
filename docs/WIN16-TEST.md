@@ -907,6 +907,21 @@ Stand R_GDI 2.262 gleich, 8 frei/gewollt, 19 ungeklärt. Geprüft in QEMU
 (Programmlogik); Gegenprobe Windows 3.11 für `GDI.Stretch.*` noch nicht
 gelaufen.
 
+Linien (13.12.2026): neue Messfälle `GDI.Linie.*` (Gleichstand je
+Richtung) und `GDI.Stil.*` (Linienstile in 11 Lagen, Folge von LineTo,
+einfarbige Stift- und Lückenfarbe). Gleichstand: als wäre die Linie von
+oben nach unten gezogen, dort ohne Schritt – nach unten bleibt die
+Nebenachse, nach oben springt sie (`LSTEP_INIT`, e startet bei 1).
+Behebt die letzten Punkte von Polygon.ALTERNATE/WINDING und die Linie
+in Map.ANISO. Stile (`sline`): Muster aus 8 Bit (PS_DASH E7h, PS_DOT
+55h, PS_DASHDOT 27h, PS_DASHDOTDOT 57h, Bit 0 zuerst), ein Bit = 12
+Einheiten; flache Linien (4 dy ≤ 3 dx) zählen 3 je Schritt in x, steile
+4 je Schritt in y ab −4; jedes LineTo beginnt neu; Lücken bei OPAQUE in
+der Hintergrundfarbe – einfarbig nimmt Windows dafür das Rot-Bit der
+nächsten der 16 Farben in seiner Nummerierung (C0C0C0 schwarz, 808080
+weiß; eine Eigenheit des VGA-Treibers, nachgebildet). Stand R_GDI 2.346
+gleich, 8 frei/gewollt, 13 ungeklärt. Geprüft in QEMU (Programmlogik).
+
 Gegenprobe (13.12.2026): Windows 3.11 im erweiterten und im
 Standardmodus liefert für R_GDI dieselben Bilder und Werte wie WfW 3.11
 (385 gleich), `tests/win16/gegenprobe/`. Auf Bitte der

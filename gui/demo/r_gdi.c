@@ -979,6 +979,131 @@ static void stretchmap(void)
     stretchbits('n', sm, df);
 }
 
+/* Gleichstand duenner Linien je Richtung: Linie von (20,20) um (dx,dy),
+   Wert = Versatz der Nebenachse je Schritt der Hauptachse ('a' + 10 +
+   Versatz, '-' kein Punkt, '+' mehrere); Endpunkt fehlt (LineTo) */
+static void linemap(void)
+{
+    static const signed char vec[6][2] = { {8,2}, {8,4}, {8,6}, {2,8}, {4,8}, {6,8} };
+    int i, sg, k, o, n, hit, mx, x, y;
+    char q[24];
+    lg_group("GDI.Linie");
+    SelectObject(dm, GetStockObject(BLACK_PEN));
+    for (i = 0; i < 6; i++)
+        for (sg = 0; sg < 4; sg++) {
+            int dx = (sg & 1) ? -vec[i][0] : vec[i][0], dy = (sg & 2) ? -vec[i][1] : vec[i][1];
+            mx = vec[i][0] > vec[i][1];
+            PatBlt(dm, 0, 0, W, H, WHITENESS);
+            MoveTo(dm, 20, 20);
+            LineTo(dm, 20 + dx, 20 + dy);
+            n = mx ? vec[i][0] : vec[i][1];
+            for (k = 0; k <= n; k++) {
+                hit = 0;
+                q[k] = '-';
+                for (o = -10; o <= 10; o++) {
+                    x = mx ? 20 + ((sg & 1) ? -k : k) : 20 + o;
+                    y = mx ? 20 + o : 20 + ((sg & 2) ? -k : k);
+                    if (GetPixel(dm, x, y) == 0) {
+                        q[k] = hit ? '+' : (char)('a' + 10 + o);
+                        hit = 1;
+                    }
+                }
+            }
+            q[n + 1] = 0;
+            wsprintf(v, "%d.%d", dx, dy);
+            lg_raw(v, q);
+        }
+}
+
+/* Linienstile: Punkte entlang der Linie ('#' gezeichnet, '.' nicht),
+   Weg nach derselben Regel wie GDI.Linie (von oben nach unten gezogen,
+   Gleichstand ohne Schritt); Faelle: Start, Richtung, Steigung, Folge */
+static void stilpath(LPCSTR key, int x0, int y0, int x1, int y1)
+{
+    char q[64];
+    int dx = x1 > x0 ? x1 - x0 : x0 - x1, dy = y1 > y0 ? y1 - y0 : y0 - y1;
+    int sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1, e = y1 < y0, n = 0;
+    while ((x0 != x1 || y0 != y1) && n < 60) {
+        q[n++] = GetPixel(dm, x0, y0) == 0 ? '#' : '.';
+        if (dx >= dy) { x0 += sx; e += 2 * dy; if (e > dx) { y0 += sy; e -= 2 * dx; } }
+        else { y0 += sy; e += 2 * dx; if (e > dy) { x0 += sx; e -= 2 * dy; } }
+    }
+    q[n] = 0;
+    lg_raw(key, q);
+}
+static void stilmap(void)
+{
+    static const int st[4] = { PS_DASH, PS_DOT, PS_DASHDOT, PS_DASHDOTDOT };
+    static const signed char ln[11][4] = {
+        { 0, 2, 48, 2 }, { 1, 2, 49, 2 }, { 5, 2, 53, 2 }, { 50, 2, 2, 2 },
+        { 2, 0, 2, 44 }, { 2, 44, 2, 0 }, { 0, 0, 40, 40 }, { 0, 0, 48, 12 },
+        { 0, 0, 40, 30 }, { 0, 0, 12, 44 }, { 40, 0, 0, 30 }
+    };
+    int i, j;
+    char key[16];
+    lg_group("GDI.Stil");
+    for (i = 0; i < 4; i++) {
+        SelectObject(dm, pen(st[i], 1, RGB(0, 0, 0)));
+        for (j = 0; j < 11; j++) {
+            PatBlt(dm, 0, 0, W, H, WHITENESS);
+            MoveTo(dm, ln[j][0], ln[j][1]);
+            LineTo(dm, ln[j][2], ln[j][3]);
+            wsprintf(key, "%d.%d", st[i], j);
+            stilpath(key, ln[j][0], ln[j][1], ln[j][2], ln[j][3]);
+        }
+        /* Folge: zweites LineTo setzt das Muster fort? */
+        PatBlt(dm, 0, 0, W, H, WHITENESS);
+        MoveTo(dm, 0, 2);
+        LineTo(dm, 21, 2);
+        LineTo(dm, 50, 2);
+        wsprintf(key, "%d.folge", st[i]);
+        stilpath(key, 0, 2, 50, 2);
+        PatBlt(dm, 0, 0, W, H, WHITENESS);
+        MoveTo(dm, 0, 2);
+        LineTo(dm, 21, 2);
+        MoveTo(dm, 21, 2);
+        LineTo(dm, 50, 2);
+        wsprintf(key, "%d.neu", st[i]);
+        stilpath(key, 0, 2, 50, 2);
+        SelectObject(dm, GetStockObject(BLACK_PEN));
+        while (nobj)
+            DeleteObject(obj[--nobj]);
+    }
+    /* einfarbig: Stiftfarbe und Lueckenfarbe (OPAQUE) je Farbe (Stufen
+       0/128/255 je Kanal, dazu C0C0C0): '1' = weiss */
+    {
+        static const BYTE lvl[3] = { 0, 128, 255 };
+        char pq[32], bq[32];
+        int r, g, b, n = 0;
+        COLORREF c;
+        SaveDC(dm);
+        SetBkMode(dm, OPAQUE);
+        for (r = 0; r < 4; r++)
+            for (g = 0; g < 3; g++)
+                for (b = 0; b < 3; b++) {
+                    if (r == 3 && (g || b))
+                        continue;
+                    c = r == 3 ? RGB(192, 192, 192) : RGB(lvl[r], lvl[g], lvl[b]);
+                    PatBlt(dm, 0, 0, W, H, BLACKNESS);
+                    SelectObject(dm, pen(PS_SOLID, 1, c));
+                    line(dm, 0, 2, 20, 2);
+                    pq[n] = GetPixel(dm, 1, 2) ? '1' : '0';
+                    SelectObject(dm, pen(PS_DOT, 1, RGB(0, 0, 0)));
+                    SetBkColor(dm, c);
+                    line(dm, 0, 4, 20, 4);
+                    bq[n] = GetPixel(dm, 5, 4) ? '1' : '0';
+                    n++;
+                    SelectObject(dm, GetStockObject(BLACK_PEN));
+                    while (nobj)
+                        DeleteObject(obj[--nobj]);
+                }
+        pq[n] = bq[n] = 0;
+        RestoreDC(dm, -1);
+        lg_raw("Mono.Stift", pq);
+        lg_raw("Mono.Luecke", bq);
+    }
+}
+
 static void setup(void)
 {
     HDC s = GetDC(0);
@@ -1081,6 +1206,8 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     colors();
     colortab();
     stretchmap();
+    linemap();
+    stilmap();
     cleanup();
     lg_close();
     return 0;

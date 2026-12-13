@@ -3018,12 +3018,14 @@ static PIX rop2px(BYTE r2, PIX P, PIX D)
 
 
 /* Schritt einer Linie: Hauptachse je Punkt, Nebenachse erst, wenn die
-   genaue Lage die Mitte ueberschritten hat - bei Gleichstand bleibt sie
-   (R_GDI Linien: (10,10)-(50,14) steigt bei x = 16, 26, 36, 46) */
+   genaue Lage die Mitte ueberschritten hat. Gleichstand wie Windows 3.1
+   (R_GDI GDI.Linie.*): als waere die Linie von oben nach unten gezogen
+   und bliebe dort stehen - nach unten kein Schritt, nach oben ein
+   Schritt (e startet ungerade, die Werte sind sonst gerade) */
 #define LSTEP_INIT \
     dx = x1 > x0 ? (long)x1 - x0 : (long)x0 - x1; \
     dy = y1 > y0 ? (long)y1 - y0 : (long)y0 - y1; \
-    sx = x0 < x1 ? 1 : -1; sy = y0 < y1 ? 1 : -1; e = 0; \
+    sx = x0 < x1 ? 1 : -1; sy = y0 < y1 ? 1 : -1; e = y1 < y0; \
     e2 = dx >= dy
 #define LSTEP \
     if (e2) { x0 += sx; e += 2 * dy; if (e > dx) { y0 += sy; e -= 2 * dx; } } \
@@ -3062,6 +3064,46 @@ static void wline(struct dcs FAR *d, short x0, short y0, short x1, short y1, sho
         LSTEP;
     }
 }
+/* Linienstile wie der VGA-Treiber von Windows 3.1 (R_GDI GDI.Stil.*,
+   Stift.Stile): Muster aus 8 Bit (Bit 0 zuerst), ein Bit = 12 Einheiten.
+   Flache Linien (4 dy <= 3 dx) zaehlen 3 je
+   Schritt in x, steile 4 je Schritt in y und beginnen bei -4 (das erste
+   Bit ist dort einen Punkt laenger). Jede Linie beginnt neu; Luecken bei
+   OPAQUE in der Hintergrundfarbe. Nur Breite <= 1 (breiter: voll) */
+static const BYTE __far stmask[5] = { 0, 0xE7, 0x55, 0x27, 0x57 };
+static void sline(struct dcs FAR *d, short x0, short y0, short x1, short y1, PIX c, BYTE st)
+{
+    long dx, dy, e, e2;
+    short sx, sy, px, py, cnt;
+    BYTE ro = ropof(d), m = stmask[st], yt, b;
+    PIX bk = rp(d->bcol);
+    struct bmp *t;
+    /* einfarbig nimmt Windows 3.1 fuer die Luecken das Rot-Bit der
+       naechsten der 16 Farben in seiner Nummerierung (C0C0C0 schwarz,
+       808080 weiss; R_GDI GDI.Stil.Mono.Luecke) */
+    if (d->mem && (t = bptr(d->bmo)) != 0 && t->np == 1) {
+        b = rgb2c(d->bcol);
+        bk = rp((b == 7 ? 0 : b == 8 ? 1 : b & 1) ? 0xFFFFFFUL : 0);
+    }
+    LSTEP_INIT;
+    yt = (BYTE)(dy * 4 > dx * 3);
+    cnt = yt ? -4 : 0;
+    for (;;) {
+        if (x0 == x1 && y0 == y1)
+            break;                      /* letzter Punkt nicht (Windows) */
+        b = (BYTE)((cnt < 0 ? 0 : cnt / 12) & 7);
+        if (m & (1 << b))
+            cpixel(d, x0, y0, c, ro);
+        else if (d->bkmode == 2)
+            cpixel(d, x0, y0, bk, ro);
+        px = x0; py = y0;
+        LSTEP;
+        if (yt ? y0 != py : x0 != px)
+            cnt += yt ? 4 : 3;
+        if (cnt >= 96)
+            cnt -= 96;
+    }
+}
 static void cline(struct dcs FAR *d, short x0, short y0, short x1, short y1)
 {
     struct gobj *p = optr(d->pen);
@@ -3073,6 +3115,10 @@ static void cline(struct dcs FAR *d, short x0, short y0, short x1, short y1)
     c = rp(p->color);
     if ((w = pwid(d, p)) > 1) {
         wline(d, x0, y0, x1, y1, w, c);
+        return;
+    }
+    if (p->style >= 1 && p->style <= 4) {
+        sline(d, x0, y0, x1, y1, c, (BYTE)p->style);
         return;
     }
     if (y0 == y1) {
