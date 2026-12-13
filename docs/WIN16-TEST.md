@@ -794,8 +794,8 @@ Zweiter Schritt (12./13.12.2026):
   Stift mittig auf dem Rand, PS_INSIDEFRAME innen.
 - **ROP2**: alle 16 Arten (vorher nur Kopie, XOR, NOT), auch für die
   Pinselfüllung von Rectangle/Ellipse (Windows wendet die ROP2 dort an).
-- **Ellipse**: Halbachsen (w − ½)/2 um die Mitte des Rechtecks; ein
-  Punkt gehört dazu, wenn |dy| ≤ yk(dx) + 0,4 oder |dx| ≤ xk(dy) + 0,4;
+- **Ellipse**: zuerst als Näherung (Halbachsen (w − ½)/2, |dy| ≤
+  yk(dx) + 0,4 oder |dx| ≤ xk(dy) + 0,4; genaue Regel weiter unten);
   Rand = Punkte mit einem Nachbarn draußen. Große und mittlere Ellipsen
   punktgleich, sehr kleine (3×3, 5×9) weichen in den Ecken ab; ohne
   Stift 1 kleiner, flacher als 2 Punkte zeichnet Windows nichts.
@@ -829,6 +829,17 @@ breit (Nachbar oben/unten draußen = Maximum, nicht Minimum der
 Nachbarzeilen); RoundRect damit punktgleich. Pfade (BeginPath) nehmen
 Bögen weiter als Vieleck auf. Stand: R_GDI 337 gleich, 2 frei,
 46 ungeklärt.
+
+Ellipse genau (13.12.2026, `ell_l`/`ex_build` in gdi.c): Windows 3.1
+zeichnet nach dem Mittelpunktverfahren mit ganzen Halbachsen
+a = (w′ − 1)/2, b = (h′ − 1)/2 der ungeraden Größe (w′ = w bzw. w − 1);
+bei gerader Breite oder Höhe wird die Mittelspalte bzw. -zeile doppelt
+gezeichnet, flache Ellipsen (b = 0) sind eine volle Zeile. Damit sind
+alle gemessenen Größen von 3×3 bis 32×44 punktgleich (vorher Näherung
+|dy| ≤ yk(dx) + 0,4, falsch bei 20×20 und den kleinen); über 1023 Punkte
+bleibt die Näherung. Rectangle unter 2 Punkten Breite oder Höhe zeichnet
+nichts. Diskette 3 war wieder voll – DU und DF liegen jetzt auf
+Diskette 4. Stand: R_GDI 343 gleich, 2 frei, 40 ungeklärt.
 
 Gegenprobe (13.12.2026): Windows 3.11 im erweiterten und im
 Standardmodus liefert für R_GDI dieselben Bilder und Werte wie WfW 3.11

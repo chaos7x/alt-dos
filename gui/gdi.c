@@ -3962,6 +3962,8 @@ BOOL API Rectangle(HDC h, short l, short t, short r, short b)
     l = LX(d, l); r = LX(d, r); t = LY(d, t); b = LY(d, b);
     if (l > r) { short x = l; l = r; r = x; }   /* gespiegelte Abbildung */
     if (t > b) { short x = t; t = b; b = x; }
+    if (r - l < 2 || b - t < 2)         /* Windows zeichnet nichts (R_GDI */
+        return 1;                       /* Rectangle 1x1)                */
     if (br && br->style != 1) {         /* BS_NULL/BS_HOLLOW            */
         if (pn && pn->style != 5)
             gfill(d, l + 1, t + 1, r - 1, b - 1, br);
@@ -4029,8 +4031,8 @@ static int ell_in(long DX, long DY, long A4, long B4)
     if (DY < 0) DY = -DY;
     return ell_c(DX, DY, A4, B4) || ell_c(DY, DX, B4, A4);
 }
-/* linker Rand der Zeile y (l..r-1, t..b-1), r = leer */
-static short ell_l(short l, short t, short r, short b, short y)
+/* alte Naeherung (nur noch fuer Ellipsen ueber 1023 Punkte) */
+static short ell_lo(short l, short t, short r, short b, short y)
 {
     long A4 = 2L * (r - l) - 1, B4 = 2L * (b - t) - 1, DY = 2L * y - (t + b - 1);
     short lo = l, hi = (short)((l + r - 1) / 2);
@@ -4041,6 +4043,71 @@ static short ell_l(short l, short t, short r, short b, short y)
         if (ell_in(2L * m - (l + r - 1), DY, A4, B4)) hi = m; else lo = m + 1;
     }
     return lo;
+}
+/* Ellipse wie Windows 3.1 (R_GDI Ellipse, Map.Org, Boegen: punktgleich
+   von 3x3 bis 32x44): Mittelpunktverfahren mit ganzen Halbachsen
+   a = (w' - 1)/2, b = (h' - 1)/2 fuer die ungerade Groesse w' = w bzw.
+   w - 1; bei gerader Breite/Hoehe wird die Mittelspalte/-zeile doppelt
+   gezeichnet. ex_tab[dy] = halbe Breite der Zeile im Abstand dy. */
+#define EXT_MAX 512
+static short __far ex_tab[EXT_MAX];
+static short __far ex_a = -1, __far ex_b = -1;
+static void ex_build(short a, short b)
+{
+    long a2 = (long)a * a, b2 = (long)b * b, d, x = 0, y = b;
+    short i;
+    for (i = 0; i <= b; i++)
+        ex_tab[i] = -1;
+    if (!b) {                                   /* flach: ganze Zeile  */
+        ex_tab[0] = a;                          /* (R_GDI Ellipse 15x2) */
+        return;
+    }
+    d = 4 * b2 - 4 * a2 * b + a2;               /* 4 F(x+1, y-1/2)    */
+    while (a2 * (2 * y - 1) > 2 * b2 * (x + 1)) {
+        if (ex_tab[(short)y] < x) ex_tab[(short)y] = (short)x;
+        if (d < 0)
+            d += 4 * b2 * (2 * x + 3);
+        else {
+            d += 4 * b2 * (2 * x + 3) + 4 * a2 * (2 - 2 * y);
+            y--;
+        }
+        x++;
+    }
+    d += -b2 * (4 * x + 3) + a2 * (3 - 4 * y);  /* 4 F(x+1/2, y-1)   */
+    while (y >= 0) {
+        if (ex_tab[(short)y] < x) ex_tab[(short)y] = (short)x;
+        if (d > 0)
+            d += 4 * a2 * (3 - 2 * y);
+        else {
+            d += 4 * b2 * (2 * x + 2) + 4 * a2 * (3 - 2 * y);
+            x++;
+        }
+        y--;
+    }
+}
+/* linker Rand der Zeile y (l..r-1, t..b-1), r = leer */
+static short ell_l(short l, short t, short r, short b, short y)
+{
+    long w = (long)r - l, h = (long)b - t;
+    short wo, ho, a, bb, cy, dy;
+    if (y < t || y >= b || w < 1 || h < 1)
+        return r;
+    if (w > 1023 || h > 1023)
+        return ell_lo(l, t, r, b, y);
+    wo = (short)w - !(w & 1);
+    ho = (short)h - !(h & 1);
+    a = (wo - 1) / 2;
+    bb = (ho - 1) / 2;
+    if (a != ex_a || bb != ex_b) {
+        ex_build(a, bb);
+        ex_a = a;
+        ex_b = bb;
+    }
+    cy = t + bb;
+    dy = y <= cy ? cy - y : y - cy - (ho < h);
+    if (dy < 0 || dy > bb || ex_tab[dy] < 0)
+        return r;
+    return l + a - ex_tab[dy];
 }
 /* linker Rand der Zeile y eines Rechtecks mit runden Ecken (Ecken =
    Viertel der Ellipse ew x eh; Ellipse: ew = r - l, eh = b - t) */
