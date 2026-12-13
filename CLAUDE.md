@@ -386,7 +386,7 @@ Wiederaufnahme“ (`docs/TREIBER.md` „APM-Schlaf“).
   und Treiberschalter mit REM-Erklärung, Ungenutztes als REM-Beispiel
   (next_line überspringt REM-Zeilen, preload nur Zeilen, die mit DEVICE/
   IFS beginnen); AHA154X mit DEVICE (DEVICEHIGH nur als Beispiel, es
-  wirkt wie DEVICE). Grenze 4 KB im Blick behalten (6.0: 3,7 KB). Neue
+  wirkt wie DEVICE). Grenze: der Kernel liest höchstens 8 KB (`CFG_MAX`, darüber still ohne Treiber; 13.12.2026: 7,7 KB – Abhilfe unter „Setup mit Hardware-Erkennung“). Neue
   Schlüsselwörter oder Schalter dort mit eintragen.
 - Pfade: der Kernel löst sie je Task auf (aktuelles Laufwerk und Verzeichnis)
   und reicht den IFS-Treibern kanonische Pfade `\DIR\DATEI` weiter.
@@ -717,6 +717,17 @@ Was erledigt ist, steht mit Prüfung in den Dokumenten unter `docs/`
   3C503, 3C509B, PCnet-ISA (PCNETISA.SYS), Intel PRO/100 (E100.SYS) und
   DEC Tulip (TULIP.SYS), VIA Rhine (RHINE.SYS), SMC EPIC/100 (EPIC.SYS)
   und DP83815 (DP83815.SYS) erledigt – Liste damit abgearbeitet (`docs/NETZWERK.md` „Weitere Netzkarten“).
+- **Setup mit Hardware-Erkennung** (Wunsch des Nutzers, 13.12.2026,
+  vor dem 5.x-Rückport; betrifft weder Win16 noch GUI): CONFIG.SYS ist
+  mit 7.762 Byte fast an `CFG_MAX` (8.192). (1) Ausführliche Fassung mit
+  allen Schlüsselwörtern/Schaltern als `\DOS\CONFIG.TXT`, SETUP schreibt
+  aufs Ziel eine kurze CONFIG.SYS (nötige Einträge, gefundene Treiber,
+  Verweis auf CONFIG.TXT). (2) Kandidaten als Datei `\DOS\SYSTEM\HW.LST`
+  (Treiber, Klasse, Reihenfolge, Diskette, Vorgabeschalter) statt
+  `probe_blk`/`probe_net`/`probe_late` im Code – neuer Treiber = eine
+  Zeile. (3) Erst PCI-Kennungen lesen (lädt nichts), dann ISA wie heute
+  probeweise laden (Treiber lesen erst). (4) Später `SETUP /HW` nach
+  Kartentausch. Danach auf 5.x übernehmen.
 - **USB** (vorgezogen aus 7.0, Wunsch des Nutzers, 11.12.2026):
   `UHCI.SYS` mit USB-Sticks als Wechselplatte (FAT oder exFAT) und
   exFAT schreibend erledigt (11.12.2026, QEMU + 86Box P3B-F,
