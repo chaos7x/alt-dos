@@ -320,7 +320,7 @@ void  user_repaint_all(void);                    /* alles neu zeichnen */
 extern BYTE pend_any;                            /* etwas ungueltig (user.c) */
 extern DWORD vga_rgb[16];
 /* Zeichenflaeche eines DC: Ursprung + Clipping-Rechtecke (Bildschirm) */
-#define NCLIP   24
+#define NCLIP   48
 struct clip { short n; RECT r[NCLIP]; };
 void clip_window(HWND h, int client, struct clip FAR *c);
 void clip_sub(struct clip FAR *c, const RECT FAR *s);

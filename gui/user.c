@@ -218,9 +218,9 @@ static struct wnd FAR *top_of(struct wnd FAR *w)
 /* Clipping: Bereich ohne die Fenster darueber */
 void clip_sub(struct clip FAR *c, const RECT FAR *s)
 {
-    struct clip o;
+    static struct clip __far o;         /* fern: spart Stapel (NCLIP 48) */
     short i;
-    o = *c;
+    fmemcpy(&o, c, 2 + c->n * sizeof(RECT));
     c->n = 0;
     for (i = 0; i < o.n; i++) {
         RECT r = o.r[i], p;

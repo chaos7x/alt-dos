@@ -71,6 +71,7 @@ HGDIOBJ API SelectObject(HDC h, HGDIOBJ o);
 BOOL  API DeleteObject(HGDIOBJ o);
 short API GetObject(HGDIOBJ o, short n, void FAR *buf);
 WORD  API CreateRectRgn(short l, short t, short r, short b);
+short API OffsetRgn(WORD h, short x, short y);
 short API CombineRgn(WORD d, WORD a, WORD b, short mode);
 short API GetRgnBox(WORD h, LPRECT r);
 short API GetClipBox(HDC h, LPRECT r);
@@ -1167,16 +1168,26 @@ DWORD API GetBitmapDimension(HBITMAP b)
 }
 
 /* ---- Regionen und Clipping ----------------------------------------------- */
+/* Rahmen wie Windows: Region ohne den Teil, der um w nach links/rechts
+   und hh nach oben/unten verschoben noch ganz in ihr liegt */
 BOOL API FrameRgn(HDC h, WORD rgn, HBRUSH br, short w, short hh)
 {
-    RECT b, q;
-    if (!GetRgnBox(rgn, &b))
-        return 0;
-    q = b; q.bottom = q.top + hh; FillRect(h, &q, br);
-    q = b; q.top = q.bottom - hh; FillRect(h, &q, br);
-    q = b; q.right = q.left + w; FillRect(h, &q, br);
-    q = b; q.left = q.right - w; FillRect(h, &q, br);
-    return 1;
+    static const signed char __far d[4][2] = { { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 } };
+    WORD in = CreateRectRgn(0, 0, 0, 0), s = CreateRectRgn(0, 0, 0, 0);
+    short i;
+    BOOL ok = 0;
+    if (in && s && CombineRgn(in, rgn, 0, 5) != 0) {
+        for (i = 0; i < 4; i++) {
+            CombineRgn(s, rgn, 0, 5);
+            OffsetRgn(s, d[i][0] * w, d[i][1] * hh);
+            CombineRgn(in, in, s, 1);
+        }
+        CombineRgn(s, rgn, in, 4);
+        ok = FillRgn(h, s, br);
+    }
+    if (in) DeleteObject(in);
+    if (s) DeleteObject(s);
+    return ok;
 }
 BOOL API EqualRgn(WORD a, WORD b)
 {

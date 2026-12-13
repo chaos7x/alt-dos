@@ -1866,7 +1866,7 @@ void clip_and(struct clip FAR *c, const RECT FAR *r);
 static WORD rg_sel;
 #define RG(i)   ((struct clip FAR *)MKFP(rg_sel, (i) * sizeof(struct clip)))
 static BYTE __far rgu[NRGN];
-static struct clip __far rgt1, rgt2;            /* Zwischenergebnisse    */
+static struct clip __far rgt1, __far rgt2;      /* Zwischenergebnisse    */
 static struct clip FAR *rptr(WORD h)
 {
     struct gobj *g = optr(h);
@@ -4217,7 +4217,7 @@ BOOL API RoundRect(HDC h, short l, short t, short r, short b, short w, short hh)
    ebenso und zieht vom letzten Punkt die Sehne zum Anfang, Pie zieht
    Anfang -> Mitte -> Endpunkt. Fuellung: Ellipsenpunkte streng innerhalb
    von Sehne bzw. Keil, danach der Stift darueber. */
-static long __far as_x, as_y;           /* Anfang (doppelt, y nach oben) */
+static long __far as_x, __far as_y;           /* Anfang (doppelt, y nach oben) */
 static int ahalf(long vx, long vy)
 {
     long c = as_x * vy - as_y * vx;
@@ -4245,7 +4245,7 @@ static short ell_row(short l, short t, short r, short b, short y, short FAR *pe)
     *pe = e;
     return L;
 }
-static short __far an_x[2], an_y[2];
+static short __far an_x[2], __far an_y[2];
 /* Randpunkte, die den Strahlen o -> (x[i], y[i]) am naechsten liegen */
 static void arc_near(short l, short t, short r, short b, short ox, short oy,
                      short FAR *xs, short FAR *ys)
@@ -7760,15 +7760,15 @@ DWORD API ScaleViewportExt(HDC h, short xn, short xd, short yn, short yd)
    kleiner, Windows 3.1: CreateEllipticRgn(0,0,21,15) -> Box 0,0,20,14),
    gleiche Nachbarzeilen zusammengefasst. Passt sie nicht in NCLIP
    Rechtecke, verschmelzen die aehnlichsten Nachbarn (schmalere Zeile) */
-WORD API CreateEllipticRgnIndirect(const RECT FAR *q)
+/* Zeilen einer Ellipse bzw. eines Rechtecks mit runden Ecken (Ecken
+   ew x eh, rr_l) als Region; gleiche Nachbarzeilen zusammengefasst.
+   Passt sie nicht in NCLIP Rechtecke, verschmelzen die aehnlichsten
+   Nachbarn (schmalere Zeile) */
+static void rrg_build(struct clip FAR *c, short l, short t, short r, short b, short ew, short eh)
 {
-    short l = q->left, t = q->top, r = q->right - 1, b = q->bottom - 1, y, L;
-    WORD h = CreateRectRgn(0, 0, 0, 0);
-    struct clip FAR *c = rptr(h);
-    if (!c || r - l < 2 || b - t < 2)
-        return h;
+    short y, L;
     for (y = t; y < b; y++) {
-        L = ell_l(l, t, r, b, y);
+        L = rr_l(l, t, r, b, ew, eh, y);
         if (L >= r)
             continue;
         if (c->n && c->r[c->n - 1].bottom == y && c->r[c->n - 1].left == L) {
@@ -7794,12 +7794,37 @@ WORD API CreateEllipticRgnIndirect(const RECT FAR *q)
         c->r[c->n].top = y; c->r[c->n].bottom = y + 1;
         c->n++;
     }
+}
+WORD API CreateEllipticRgnIndirect(const RECT FAR *q)
+{
+    short l = q->left, t = q->top, r = q->right - 1, b = q->bottom - 1;
+    WORD h = CreateRectRgn(0, 0, 0, 0);
+    struct clip FAR *c = rptr(h);
+    if (c && r - l >= 2 && b - t >= 2)
+        rrg_build(c, l, t, r, b, r - l, b - t);
     return h;
 }
+/* Windows 3.1 (R_GDI Rgn.Fuellen): wie Ellipse-Region, Ecken einer
+   Ellipse (w + 1) x (h + 1) */
 WORD API CreateRoundRectRgn(short l, short t, short r, short b, short w, short h)
 {
-    (void)w; (void)h;
-    return CreateRectRgn(l, t, r, b);
+    WORD g = CreateRectRgn(0, 0, 0, 0);
+    struct clip FAR *c = rptr(g);
+    short x;
+    if (l > r) { x = l; l = r; r = x; }
+    if (t > b) { x = t; t = b; b = x; }
+    r--; b--;
+    if (!c || r - l < 2 || b - t < 2)
+        return g;
+    w = (w < 0 ? -w : w) + 1;
+    h = (h < 0 ? -h : h) + 1;
+    if (w > r - l) w = r - l;
+    if (h > b - t) h = b - t;
+    if (w < 2 || h < 2)
+        rcset(c, l, t, r, b);
+    else
+        rrg_build(c, l, t, r, b, w, h);
+    return g;
 }
 WORD API CreatePolygonRgn(const POINT FAR *p, short n, short mode)
 {

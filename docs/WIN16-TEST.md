@@ -841,6 +841,21 @@ bleibt die Näherung. Rectangle unter 2 Punkten Breite oder Höhe zeichnet
 nichts. Diskette 3 war wieder voll – DU und DF liegen jetzt auf
 Diskette 4. Stand: R_GDI 343 gleich, 2 frei, 40 ungeklärt.
 
+Regionen, zweiter Schritt (13.12.2026): CreateRoundRectRgn baut die
+Zeilen wie die elliptische Region mit Ecken einer Ellipse (w + 1) ×
+(h + 1) (vorher ein Rechteck); FrameRgn ist die Region ohne den Teil,
+der um w nach links/rechts und h nach oben/unten verschoben noch ganz in
+ihr liegt (vorher vier Streifen um die Box). Eine Region (und die
+Beschneidung je DC) fasst jetzt 48 statt 24 Rechtecke (`NCLIP`): bei 24
+fielen nach ExcludeClipRect bzw. CombineRgn XOR ganze Teile weg
+(Rgn.Clip ohne untere Ellipse, Rgn.Fuellen ohne XOR-Teil); GUI.EXE wird
+dadurch ~13 KB größer, DGROUP nicht (`clip_sub` kopiert in ein fernes
+Feld; dabei zwei Felder berichtigt, die ohne zweites `__far` in DGROUP
+lagen: `rgt2` mit 386 Byte). Rgn.Fuellen 500 -> 50, Rgn.Clip
+149 -> 18 abweichende Punkte; Rest: Windows macht die untere Hälfte
+elliptischer Regionen je Seite einen Punkt breiter als die obere (Regel
+noch nicht gefunden). WHERE und TRACERT liegen jetzt auf Diskette 4.
+
 Gegenprobe (13.12.2026): Windows 3.11 im erweiterten und im
 Standardmodus liefert für R_GDI dieselben Bilder und Werte wie WfW 3.11
 (385 gleich), `tests/win16/gegenprobe/`. Auf Bitte der
