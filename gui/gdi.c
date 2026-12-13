@@ -2845,35 +2845,42 @@ static void patfill(struct dcs FAR *d, short x0, short y0, short x1, short y1,
 }
 /* Fuellen mit dem Muster in pbc/pbm (Punkte im Zielformat, Maske je
    Zeile), am Ursprung ox, oy ausgerichtet */
+/* Muster (pbc/pbm aus wd_pat) fuer Ebenen ausrichten: pbv[Ebene][Zeile]
+   am Bildschirm-x, Maske pbm danach ebenso */
+static void pat_prep(short ox)
+{
+    BYTE p, v, m;
+    short i, j;
+    for (p = 0; p < tnp; p++)
+        for (j = 0; j < 8; j++) {
+            v = m = 0;
+            for (i = 0; i < 8; i++) {
+                BYTE c = (BYTE)((i - ox) & 7), on;
+                if (!(pbm[j] & (0x80 >> c)))
+                    continue;
+                m |= (BYTE)(0x80 >> i);
+                on = tnp == 1 ? pmono(pbc[j * 8 + c]) : (BYTE)((pbc[j * 8 + c] >> p) & 1);
+                if (on)
+                    v |= (BYTE)(0x80 >> i);
+            }
+            pbv[p][j] = v;
+            pba[j] = m;
+        }
+    fmemcpy(pbm, pba, 8);
+}
 static void pat_core(struct dcs FAR *d, short x0, short y0, short x1, short y1,
                      BYTE r3, short ox, short oy)
 {
     BYTE p, py, v, m, m0, m1;
-    short i, j, y, x;
+    short i, y, x;
     WORD b, b0, b1;
     RECT r;
     if (r3 != 0xF0)
         for (nmint = 0, i = 0; i < 8; i++)
             if (r3 & (1 << i))
                 mint[nmint++] = (BYTE)i;
-    if (tnp <= 4)                       /* Ebenen: Byte je Zeile, am     */
-        for (p = 0; p < tnp; p++)       /* Bildschirm-x ausgerichtet     */
-            for (j = 0; j < 8; j++) {
-                v = m = 0;
-                for (i = 0; i < 8; i++) {
-                    BYTE c = (BYTE)((i - ox) & 7), on;
-                    if (!(pbm[j] & (0x80 >> c)))
-                        continue;
-                    m |= (BYTE)(0x80 >> i);
-                    on = tnp == 1 ? pmono(pbc[j * 8 + c]) : (BYTE)((pbc[j * 8 + c] >> p) & 1);
-                    if (on)
-                        v |= (BYTE)(0x80 >> i);
-                }
-                pbv[p][j] = v;
-                pba[j] = m;
-            }
     if (tnp <= 4)
-        fmemcpy(pbm, pba, 8);           /* Maske jetzt ausgerichtet      */
+        pat_prep(ox);
     for (i = 0; i < d->c.n; i++) {
         r.left = x0; r.top = y0; r.right = x1; r.bottom = y1;
         rect_and(&r, &d->c.r[i]);
@@ -4489,10 +4496,7 @@ BOOL API PatBlt(HDC h, short x, short y, short w, short hh, DWORD rop)
         c = PWHITE;
     else if (rop == 0x00550009UL)       /* DSTINVERT                    */
         ro = 2;
-    else if (rop == 0x005A0049UL && !(br && br->width)) {   /* PATINVERT */
-        c = br ? rp(br->color) : PWHITE;
-        ro = 1;
-    } else                              /* sonst allgemein (DPa, DPo ...) */
+    else                              /* sonst allgemein (PATINVERT, DPa ...) */
         return blt_i(h, x, y, w, hh, 0, 0, 0, 0, 0, rop);
     /* wie Windows: negative Ausdehnung zaehlt vom anderen Rand */
     {
@@ -5600,6 +5604,8 @@ static void slow_row(BYTE r3, short useS, short yy, short b0, short b1, short x0
     }
 }
 
+static BYTE __far blt_pd;               /* fast_row: Pinsel gerastert    */
+static short __far blt_poy;
 static void fast_row(BYTE r3, short useS, short yy, short x0, short x1, short sx, short sy,
                      PIX P, PIX dtx, PIX dbk)
 {
@@ -5727,6 +5733,8 @@ static void fast_row(BYTE r3, short useS, short yy, short x0, short x1, short sx
             BYTE FAR *d = TBR(p, yy) + b0;
             BYTE FAR *S = sv[p];
             BYTE Pb = (BYTE)((P >> p) & 1 ? 0xFF : 0), sxr = 0, sor = 0;
+            if (blt_pd)                 /* gerasterter Pinsel (pat_prep)  */
+                Pb = pbv[p][(yy - blt_poy) & 7];
             PL(p);
             if (useS && fsnp == 1 && tnp != 1) {    /* einfarbig -> Ebene */
                 BYTE kb = (dbk >> p) & 1, kt = (dtx >> p) & 1;
@@ -5828,6 +5836,15 @@ static BOOL blt_i(HDC hd, short x, short y, short w, short h,
             patfill(d, X, Y, X + W, Y + H, br, r3);
             return 1;
         }
+        /* Vollpinsel gerastert wie bei PATCOPY (R_GDI PatBlt: PATINVERT,
+           DPa, DPo, DPna mit GRAY_BRUSH) */
+        if (br && br->style != 1 && !(br->color >> 24)) {
+            tgt(d);
+            if (((tnp == 4 && !hc && !b8) || tnp == 1) && wd_pat(br->color, tnp == 1)) {
+                pat_core(d, X, Y, X + W, Y + H, r3, d->ox + d->bx, d->oy + d->by);
+                return 1;
+            }
+        }
     }
     if (s) {
         SX = LX(s, sx); SY = LY(s, sy);
@@ -5854,6 +5871,17 @@ static BOOL blt_i(HDC hd, short x, short y, short w, short h,
     }
     if (dmono)
         P = pmono(P) ? PWHITE : 0;
+    /* Quelle und Vollpinsel: Pinsel gerastert wie Windows (R_GDI
+       BitBlt.ROPs: MERGECOPY, PATPAINT, B8074Ah mit GRAY_BRUSH) */
+    blt_pd = 0;
+    if (useS && (((r3 >> 4) ^ r3) & 0x0F) && br && br->style != 1 && !BR_PAT(br)
+        && !(br->color >> 24) && ((tnp == 4 && !hc && !b8) || tnp == 1)
+        && wd_pat(br->color, tnp == 1)) {
+        pat_prep(d->ox + d->bx);
+        blt_pd = 1;
+        blt_poy = d->oy + d->by;
+        tgt(d);
+    }
     /* Bild auf die Druckerseite (SRCCOPY aus Farbe): gerastert nach
        Helligkeit statt Hintergrundfarbe -> weiss, Rest schwarz */
     pdith = dmono && useS && !smono && r3 == 0xCC && d->mem && prn_isbm(d->bmo);

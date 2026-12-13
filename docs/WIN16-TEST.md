@@ -856,6 +856,14 @@ lagen: `rgt2` mit 386 Byte). Rgn.Fuellen 500 -> 50, Rgn.Clip
 elliptischer Regionen je Seite einen Punkt breiter als die obere (Regel
 noch nicht gefunden). WHERE und TRACERT liegen jetzt auf Diskette 4.
 
+Pinsel bei PatBlt/BitBlt (13.12.2026): Rasteroperationen mit einem
+gerasterten Vollpinsel (etwa GRAY_BRUSH) nehmen jetzt das Raster wie
+PATCOPY – ohne Quelle über `pat_core`, mit Quelle in `fast_row` über
+das ausgerichtete Muster (`pat_prep`, `blt_pd`). Vorher galt die
+nächste Vollfarbe (PATINVERT mit Grau tat einfarbig nichts, DPa
+schwärzte). R_GDI PatBlt und BitBlt.ROPs punktgleich; Stand R_GDI
+345 gleich, 2 frei, 38 ungeklärt.
+
 Gegenprobe (13.12.2026): Windows 3.11 im erweiterten und im
 Standardmodus liefert für R_GDI dieselben Bilder und Werte wie WfW 3.11
 (385 gleich), `tests/win16/gegenprobe/`. Auf Bitte der
