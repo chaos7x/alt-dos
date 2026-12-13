@@ -951,6 +951,12 @@ bei gerader Breite rechts in der unteren Hälfte je einen Punkt anders
 dem einen Fall nicht ableitbar, bleibt ungeklärt. RoundRect mit
 breitem Stift unverändert (Rahmen 1 Punkt). Geprüft in QEMU.
 
+ROP2 mit 16 Farben (13.12.2026): XOR und die seltenen ROP2 rechnen mit
+den Farbnummern in der Zählung von Windows (7 = 808080, 8 = C0C0C0,
+`sw78` vor und nach der Verknüpfung) – XOR mit 808080 ergab sonst die
+Gegenfarbe (ROP2.rot.f). XOR auf 16-Farben-Zielen geht dafür Punkt für
+Punkt. Stand R_GDI 2.355 gleich, 4 ungeklärt. Geprüft in QEMU.
+
 Gegenprobe (13.12.2026): Windows 3.11 im erweiterten und im
 Standardmodus liefert für R_GDI dieselben Bilder und Werte wie WfW 3.11
 (385 gleich), `tests/win16/gegenprobe/`. Auf Bitte der

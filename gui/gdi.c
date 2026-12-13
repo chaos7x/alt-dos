@@ -2607,6 +2607,7 @@ static BYTE dpick(DWORD rgb, BYTE FAR *pa, BYTE FAR *pb)
 }
 static void cfill(struct dcs FAR *d, short x0, short y0, short x1, short y1, PIX c, BYTE rop);
 static PIX rop2px(BYTE r2, PIX P, PIX D);
+static PIX sw78(PIX v);
 static BYTE ropof(struct dcs FAR *d);
 /* Drucker (einfarbige Seite): Pinselfarben als 8x8-Raster (geordnet,
    Bayer) statt der Schwelle hell/dunkel - wie die Druckertreiber von
@@ -2974,18 +2975,27 @@ static void cfill(struct dcs FAR *d, short x0, short y0, short x1, short y1, PIX
         rect_and(&r, &d->c.r[i]);
         if (r.left >= r.right || r.top >= r.bottom)
             continue;
-        if (rop & 0x80) {               /* seltene ROP2: Punkt fuer Punkt */
+        if ((rop & 0x80) || (rop == 1 && tnp == 4 && !hc && !b8)) {
+            /* seltene ROP2 und XOR mit 16 Farben: Punkt fuer Punkt; bei
+               16 Farben in der Nummerierung von Windows (7 = 808080,
+               8 = C0C0C0, R_GDI ROP2.rot.f) */
             short x, y;
-            PIX P = c, M = PWHITE;
-            if (tnp == 4) { if (P > 15) P = i16[(BYTE)P]; M = 15; }
+            BYTE r2 = rop == 1 ? 7 : rop & 0x1F;
+            PIX P = c, M = PWHITE, v;
+            if (tnp == 4) { if (P > 15) P = i16[(BYTE)P]; M = 15; P = sw78(P); }
             else if (tnp == 1) P = pmono(c) ? PWHITE : 0;
             if (r.left < 0) r.left = 0;
             if (r.top < 0) r.top = 0;
             if (r.right > tw) r.right = tw;
             if (r.bottom > th) r.bottom = th;
             for (y = r.top; y < r.bottom; y++)
-                for (x = r.left; x < r.right; x++)
-                    rfill(x, y, x + 1, y + 1, rop2px(rop & 0x1F, P, getpx(x, y)) & M, 0);
+                for (x = r.left; x < r.right; x++) {
+                    v = getpx(x, y);
+                    if (tnp == 4) v = sw78(v);
+                    v = rop2px(r2, P, v) & M;
+                    if (tnp == 4) v = sw78(v);
+                    rfill(x, y, x + 1, y + 1, v, 0);
+                }
         } else
             rfill(r.left, r.top, r.right, r.bottom, c, rop);
         gdi_dirty(r.left, r.top, r.right, r.bottom);
