@@ -686,6 +686,16 @@ Was erledigt ist, steht mit Prüfung in den Dokumenten unter `docs/`
   2D-Einheit heute fest als „MGA.SYS“ an (`acc_io` in gdi.c) – auf
   ersten gefundenen Grafiktreiber umstellen. ET4000AX braucht keinen
   (kein Beschleuniger). Prüfung 86Box asus386 (W32i).
+  **Kür** (Entscheidung des Nutzers, 13.12.2026: erst, wenn alles
+  andere abgeschlossen ist): Treiber für alles, was 86Box enthält und
+  wofür es freie Vorlagen gibt – Grafik Stufe 1 Bankwechsel je Chip in
+  `hwbank()` (Trident 8900, OAK, Paradise, Video7, ET3000, ältere
+  S3/ATI; auf 5.x dann VESA nur zur Moduswahl), Stufe 2 eigene Treiber
+  mit 2D-Einheit/Zeiger (S3 801–Trio64, ATI Mach32/64, Trident
+  TGUI9440); ebenso die relevanten Plattencontroller, die noch fehlen.
+  Vorlagen: X.Org (MIT, übernehmbar mit Vermerk), Linux (GPLv2-only),
+  VGADOC/Datenblätter; 86Box nur lesen. Ohne echte Karte nur „geprüft
+  in 86Box“.
 - **Domäne**: Laufwerke und (seit 11.12.2026) Drucker (`Printers.xml`)
   aus Gruppenrichtlinien erledigt (GPUPDATE,
   09.12.2026, `docs/NETZWERK.md` „Gruppenrichtlinien“);
