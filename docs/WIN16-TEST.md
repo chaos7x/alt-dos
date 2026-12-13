@@ -971,6 +971,21 @@ Gegenprobe Windows 3.11 (erweitert und Standardmodus, 13.12.2026):
 alle 2.515 R_GDI-Werte, auch `GDI.Stretch.*`, `GDI.Linie.*`,
 `GDI.Stil.*`, `GDI.EllMap.*` und `GDI.EllSize.*`, gleich WfW 3.11.
 
+Restfälle Ellipse (13.12.2026): neue Messfälle `GDI.EllFlach.*` (190
+flache und schmale Größen), `GDI.EllRechts.*` (rechter Rand gerader
+Breiten, 72 Größen) und `GDI.EllRing.*` (24 Ellipsen mit breitem
+Stift: Breite 3/5, PS_SOLID/PS_INSIDEFRAME, je Zeile Außen- und
+Lochränder). Ergebnis: Ellipsen mit drei Zeilen (b = 1) hat Windows
+außen je einen Punkt kürzer als die Mitte (`ex_build`); der rechte Rand
+ist bei allen geraden Breiten der Spiegel des linken. Offen (37
+ungeklärt): fünf kleine Größen des Mittelpunktverfahrens (7/8×5–6,
+9/10×9–10, 16×11–12, 29×9–10, 7/8×32 – keine Variante der
+Entscheidungsregel trifft sie, ohne andere zu brechen), Ringe mit
+PS_SOLID (Windows zieht den Rand offenbar als breiten Pfad, weder
+Ellipse minus Ellipse noch Quadrate entlang des Randes passen) und je
+zwei Punkte rechts unten bei kleinen INSIDEFRAME-Ringen; große
+INSIDEFRAME-Ringe (33×44, 40×30, 50×20) gleich. Geprüft in QEMU.
+
 Gegenprobe (13.12.2026): Windows 3.11 im erweiterten und im
 Standardmodus liefert für R_GDI dieselben Bilder und Werte wie WfW 3.11
 (385 gleich), `tests/win16/gegenprobe/`. Auf Bitte der

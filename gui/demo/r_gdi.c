@@ -1083,6 +1083,103 @@ static void ellsize(void)
         }
 }
 
+/* flache und schmale Ellipsen (Rest der Regel): linker Rand je Zeile */
+static void ellflach(void)
+{
+    static const char ws[19] = { 5, 6, 7, 8, 9, 10, 12, 14, 16, 19, 22, 25, 29, 33, 38, 44, 50, 57, 62 };
+    int i, j, x, y, n, w, h;
+    char q[H + 2];
+    lg_group("GDI.EllFlach");
+    SelectObject(dm, GetStockObject(BLACK_PEN));
+    SelectObject(dm, GetStockObject(BLACK_BRUSH));
+    for (i = 0; i < 19; i++)
+        for (j = 3; j <= 12; j++) {
+            w = ws[i]; h = j;
+            if (i >= 14) { w = j; h = 20 + (i - 14) * 6; } /* schmal, hoch */
+            PatBlt(dm, 0, 0, W, H, WHITENESS);
+            Ellipse(dm, 0, 0, w, h);
+            n = 0;
+            for (y = 0; y < h; y++) {
+                for (x = 0; x <= w / 2; x++)
+                    if (GetPixel(dm, x, y) == 0)
+                        break;
+                q[n++] = (char)(x > w / 2 ? '-' : '0' + x);
+            }
+            q[n] = 0;
+            wsprintf(v, "%d.%d", w, h);
+            lg_raw(v, q);
+        }
+}
+
+/* rechter Rand je Zeile ('0' + x, '-' = leer) bei gerader Breite */
+static void ellrechts(void)
+{
+    static const char ws[9] = { 6, 8, 10, 14, 20, 28, 36, 44, 56 };
+    static const char hs[8] = { 5, 8, 11, 15, 20, 27, 35, 47 };
+    int i, j, x, y, n;
+    char q[H + 2];
+    lg_group("GDI.EllRechts");
+    SelectObject(dm, GetStockObject(BLACK_PEN));
+    SelectObject(dm, GetStockObject(BLACK_BRUSH));
+    for (i = 0; i < 9; i++)
+        for (j = 0; j < 8; j++) {
+            PatBlt(dm, 0, 0, W, H, WHITENESS);
+            Ellipse(dm, 0, 0, ws[i], hs[j]);
+            n = 0;
+            for (y = 0; y < hs[j]; y++) {
+                for (x = ws[i] - 1; x >= ws[i] / 2; x--)
+                    if (GetPixel(dm, x, y) == 0)
+                        break;
+                q[n++] = (char)(x < ws[i] / 2 ? '-' : '0' + x);
+            }
+            q[n] = 0;
+            wsprintf(v, "%d.%d", ws[i], hs[j]);
+            lg_raw(v, q);
+        }
+}
+
+/* Ellipse mit breitem Stift: je Zeile aussen links, Loch links, Loch
+   rechts, aussen rechts ('0' + x, '-' = keins); weisser Pinsel */
+static void ellring(void)
+{
+    static const char sz[6][2] = { { 28, 15 }, { 21, 21 }, { 40, 30 }, { 17, 33 }, { 50, 20 }, { 33, 44 } };
+    int i, k, x, y, n, w, h, o, in, a[4];
+    char q[4 * H + 2];
+    lg_group("GDI.EllRing");
+    SelectObject(dm, GetStockObject(WHITE_BRUSH));
+    for (k = 0; k < 4; k++)
+        for (i = 0; i < 6; i++) {
+            HPEN p = CreatePen((k & 1) ? PS_INSIDEFRAME : PS_SOLID, (k & 2) ? 5 : 3, RGB(0, 0, 0));
+            HPEN op = SelectObject(dm, p);
+            w = sz[i][0]; h = sz[i][1]; o = 3;
+            PatBlt(dm, 0, 0, W, H, WHITENESS);
+            Ellipse(dm, o, 2, o + w, 2 + h);
+            SelectObject(dm, op);
+            DeleteObject(p);
+            n = 0;
+            for (y = 0; y < H; y++) {
+                a[0] = a[1] = a[2] = a[3] = -1;
+                in = 0;
+                for (x = 0; x < W; x++) {
+                    int bl = GetPixel(dm, x, y) == 0;
+                    if (bl && a[0] < 0) a[0] = x;
+                    if (bl) a[3] = x;
+                    if (a[0] >= 0 && !bl && a[1] < 0) a[1] = x;
+                    if (a[1] >= 0 && bl && x > a[1] && a[2] < 0) a[2] = x - 1;
+                }
+                if (a[2] < 0) a[1] = -1;
+                q[n++] = (char)(a[0] < 0 ? '-' : '0' + a[0]);
+                q[n++] = (char)(a[1] < 0 ? '-' : '0' + a[1]);
+                q[n++] = (char)(a[2] < 0 ? '-' : '0' + a[2]);
+                q[n++] = (char)(a[3] < 0 ? '-' : '0' + a[3]);
+                (void)in;
+            }
+            q[n] = 0;
+            wsprintf(v, "%d.%d.%d", k, w, h);
+            lg_raw(v, q);
+        }
+}
+
 /* Linienstile: Punkte entlang der Linie ('#' gezeichnet, '.' nicht),
    Weg nach derselben Regel wie GDI.Linie (von oben nach unten gezogen,
    Gleichstand ohne Schritt); Faelle: Start, Richtung, Steigung, Folge */
@@ -1278,6 +1375,9 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     stilmap();
     ellmap();
     ellsize();
+    ellflach();
+    ellrechts();
+    ellring();
     cleanup();
     lg_close();
     return 0;
