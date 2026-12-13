@@ -4208,7 +4208,7 @@ static void ex_build(short a, short b)
         return;
     }
     d = 4 * b2 - 4 * a2 * b + a2;               /* 4 F(x+1, y-1/2)    */
-    while (a2 * (2 * y - 1) > 2 * b2 * (x + 1)) {
+    while (y > 0 && b2 * (2 * x - 1) < a2 * (2 * y - 1)) { /* R_GDI EllSize */
         if (ex_tab[(short)y] < x) ex_tab[(short)y] = (short)x;
         if (d < 0)
             d += 4 * b2 * (2 * x + 3);

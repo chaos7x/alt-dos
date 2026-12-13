@@ -1015,6 +1015,74 @@ static void linemap(void)
         }
 }
 
+/* Ellipsen mit Abbildung (Map.ANISO): je Geraetezeile linker und
+   rechter Rand ('0' + x, '-' = leer), schwarzer Pinsel und Stift */
+static void ellmap(void)
+{
+    static const short cs[8][8] = {     /* vx, vy, ox, oy, l, t, r, b */
+        { 64, -48, 0, 48, 60, 60, 95, 95 }, { 64, 48, 0, 0, 10, 10, 45, 45 },
+        { 48, 64, 0, 0, 5, 5, 60, 40 }, { 100, 100, 0, 0, 10, 10, 40, 30 },
+        { 32, 48, 0, 0, 10, 20, 90, 70 }, { 64, -48, 0, 48, 10, 40, 80, 90 },
+        { -64, 48, 64, 0, 10, 10, 50, 60 }, { 50, 30, 0, 0, 0, 0, 99, 99 } };
+    int i, x, y, n, L, R;
+    char q[2 * H + 2];
+    lg_group("GDI.EllMap");
+    SelectObject(dm, GetStockObject(BLACK_PEN));
+    SelectObject(dm, GetStockObject(BLACK_BRUSH));
+    for (i = 0; i < 8; i++) {
+        PatBlt(dm, 0, 0, W, H, WHITENESS);
+        SetMapMode(dm, MM_ANISOTROPIC);
+        SetWindowExt(dm, 100, 100);
+        SetViewportExt(dm, cs[i][0], cs[i][1]);
+        SetViewportOrg(dm, cs[i][2], cs[i][3]);
+        Ellipse(dm, cs[i][4], cs[i][5], cs[i][6], cs[i][7]);
+        SetMapMode(dm, MM_TEXT);
+        SetViewportOrg(dm, 0, 0);
+        n = 0;
+        for (y = 0; y < H; y++) {
+            L = R = -1;
+            for (x = 0; x < W; x++)
+                if (GetPixel(dm, x, y) == 0) {
+                    if (L < 0) L = x;
+                    R = x;
+                }
+            q[n++] = (char)(L < 0 ? '-' : '0' + L);
+            q[n++] = (char)(R < 0 ? '-' : '0' + R);
+        }
+        q[n] = 0;
+        wsprintf(v, "%d", i);
+        lg_raw(v, q);
+    }
+}
+
+/* Ellipsen verschiedener Groesse (Regel des Mittelpunktverfahrens):
+   je Zeile der linke Rand ('0' + x, '-' = leer) */
+static void ellsize(void)
+{
+    static const char ws[14] = { 5, 8, 11, 14, 17, 20, 23, 26, 29, 33, 40, 47, 55, 62 };
+    static const char hs[10] = { 5, 9, 13, 17, 21, 25, 30, 36, 42, 47 };
+    int i, j, x, y, n;
+    char q[H + 2];
+    lg_group("GDI.EllSize");
+    SelectObject(dm, GetStockObject(BLACK_PEN));
+    SelectObject(dm, GetStockObject(BLACK_BRUSH));
+    for (i = 0; i < 14; i++)
+        for (j = 0; j < 10; j++) {
+            PatBlt(dm, 0, 0, W, H, WHITENESS);
+            Ellipse(dm, 0, 0, ws[i], hs[j]);
+            n = 0;
+            for (y = 0; y < hs[j]; y++) {
+                for (x = 0; x <= ws[i] / 2; x++)
+                    if (GetPixel(dm, x, y) == 0)
+                        break;
+                q[n++] = (char)(x > ws[i] / 2 ? '-' : '0' + x);
+            }
+            q[n] = 0;
+            wsprintf(v, "%d.%d", ws[i], hs[j]);
+            lg_raw(v, q);
+        }
+}
+
 /* Linienstile: Punkte entlang der Linie ('#' gezeichnet, '.' nicht),
    Weg nach derselben Regel wie GDI.Linie (von oben nach unten gezogen,
    Gleichstand ohne Schritt); Faelle: Start, Richtung, Steigung, Folge */
@@ -1208,6 +1276,8 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     stretchmap();
     linemap();
     stilmap();
+    ellmap();
+    ellsize();
     cleanup();
     lg_close();
     return 0;

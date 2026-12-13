@@ -957,6 +957,18 @@ den Farbnummern in der Zählung von Windows (7 = 808080, 8 = C0C0C0,
 Gegenfarbe (ROP2.rot.f). XOR auf 16-Farben-Zielen geht dafür Punkt für
 Punkt. Stand R_GDI 2.355 gleich, 4 ungeklärt. Geprüft in QEMU.
 
+Ellipsengrößen (13.12.2026): neue Messfälle `GDI.EllMap.*` (Ellipse in
+acht Abbildungen, je Zeile linker/rechter Rand) und `GDI.EllSize.w.h`
+(140 Größen von 5×5 bis 62×47, linker Rand je Zeile). Die Abbildung
+war nicht schuld an Map.ANISO: die Ellipse 23×17 sieht in MM_TEXT
+genauso aus. Das Mittelpunktverfahren wechselt bei Windows in den
+steilen Teil, sobald b²(2x − 1) ≥ a²(2y − 1) (vorher a²(2y − 1) ≤
+2b²(x + 1)); damit 138 von 140 Größen und Map.ANISO gleich. Offen:
+die flachen 8×5 und 29×9 (Windows dort in der Mitte einen Punkt
+breiter) und die zwei Punkte in Stift.Null.Inside. Stand R_GDI 2.503
+gleich, 8 frei/gewollt, 4 ungeklärt. Geprüft in QEMU (Programmlogik);
+Gegenprobe Windows 3.11 für die neuen Fälle noch nicht gelaufen.
+
 Gegenprobe (13.12.2026): Windows 3.11 im erweiterten und im
 Standardmodus liefert für R_GDI dieselben Bilder und Werte wie WfW 3.11
 (385 gleich), `tests/win16/gegenprobe/`. Auf Bitte der
