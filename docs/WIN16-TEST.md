@@ -932,6 +932,16 @@ Innenecken runder Regionen. Rgn.Clip, Rgn.Fuellen und die NULL-Ellipse
 in Stift.Null.Inside damit punktgleich; Stand R_GDI 2.350 gleich, 8
 frei/gewollt, 9 ungeklärt. Geprüft in QEMU (Programmlogik).
 
+Breite Stifte (13.12.2026): schräge Linien setzen wie bisher an jedem
+Punkt ein Quadrat w × w, ab dem zweiten Punkt aber in der Hauptrichtung
+einen Punkt länger zum Anfang hin (Windows ist je Zeile einen Punkt
+breiter), und der Gleichstand macht anders als bei dünnen Linien immer
+einen Schritt (`wline`). Gemessen nur an flachen Linien nach rechts
+unten (Stift.3/.5); steile Linien sind entsprechend in y verlängert –
+angenommen, nicht gemessen. Stand R_GDI 2.354 gleich, 8 frei/gewollt,
+5 ungeklärt (INSIDEFRAME-Ellipse, ROP2.rot.f, Ellipse in Map.ANISO).
+Geprüft in QEMU (Programmlogik).
+
 Gegenprobe (13.12.2026): Windows 3.11 im erweiterten und im
 Standardmodus liefert für R_GDI dieselben Bilder und Werte wie WfW 3.11
 (385 gleich), `tests/win16/gegenprobe/`. Auf Bitte der

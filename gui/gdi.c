@@ -3043,11 +3043,14 @@ static short pwid(struct dcs FAR *d, struct gobj *p)
     return w < 1 ? 1 : (short)w;
 }
 /* Breite Linie wie Windows 3.1 (R_GDI Stift.3/.5): an jedem Punkt der
-   duennen Linie ein Quadrat w x w, Endpunkt eingeschlossen */
+   duennen Linie ein Quadrat w x w, Endpunkt eingeschlossen; schraege
+   Linien ab dem zweiten Punkt in der Hauptrichtung einen Punkt laenger
+   zum Anfang hin (Windows: je Zeile 1 breiter); anders als duenne
+   Linien macht der Gleichstand hier immer einen Schritt */
 static void wline(struct dcs FAR *d, short x0, short y0, short x1, short y1, short w, PIX c)
 {
     long dx, dy, e, e2;
-    short sx, sy, lo = w / 2, hi = w - w / 2;
+    short sx, sy, ex, ey, lo = w / 2, hi = w - w / 2;
     BYTE ro = ropof(d);
     if (y0 == y1 || x0 == x1) {
         short t;
@@ -3057,11 +3060,15 @@ static void wline(struct dcs FAR *d, short x0, short y0, short x1, short y1, sho
         return;
     }
     LSTEP_INIT;
+    e = 1;                              /* Gleichstand stets mit Schritt */
+    ex = ey = 0;
     for (;;) {
-        cfill(d, x0 - lo, y0 - lo, x0 + hi, y0 + hi, c, ro);
+        cfill(d, x0 - lo - (ex > 0), y0 - lo - (ey > 0),
+              x0 + hi + (ex < 0), y0 + hi + (ey < 0), c, ro);
         if (x0 == x1 && y0 == y1)
             break;
         LSTEP;
+        if (e2) ex = sx; else ey = sy;
     }
 }
 /* Linienstile wie der VGA-Treiber von Windows 3.1 (R_GDI GDI.Stil.*,
