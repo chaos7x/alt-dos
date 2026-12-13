@@ -4762,8 +4762,12 @@ void dc_fillrect(HDC h, const RECT FAR *r, HBRUSH b)
 void dc_invert(HDC h, const RECT FAR *r)
 {
     struct dcs FAR *d = dptr(h);
+    short x0, y0, x1, y1, t;
     if (!d) return;
-    cfill(d, LX(d, r->left), LY(d, r->top), LX(d, r->right), LY(d, r->bottom), PWHITE, 2);
+    x0 = LX(d, r->left); y0 = LY(d, r->top); x1 = LX(d, r->right); y1 = LY(d, r->bottom);
+    if (x1 < x0) { t = x0; x0 = x1; x1 = t; }   /* Windows 3.1: gekippte */
+    if (y1 < y0) { t = y0; y0 = y1; y1 = t; }   /* Rechtecke auch        */
+    cfill(d, x0, y0, x1, y1, PWHITE, 2);
 }
 /* direkt in Bildschirmkoordinaten mit dem Clipping des DC (Rahmen) */
 void dc_rawfill(HDC h, short x0, short y0, short x1, short y1, BYTE c)

@@ -286,17 +286,36 @@ BOOL API IsCharLower(BYTE c)
 }
 
 /* ---- Zeichnen ------------------------------------------------------ */
+/* Windows 3.1 (R_GDI FrameRect.InvertRect): gepunktet, jeder zweite
+   Punkt (x + y ungerade) invertiert, vier volle Kanten - die Ecken
+   kippen dabei zweimal */
+HBITMAP API CreateBitmap(short w, short h, BYTE planes, BYTE bpp, const void FAR *bits);
+HBRUSH API CreatePatternBrush(HBITMAP hb);
+HGDIOBJ API SelectObject(HDC h, HGDIOBJ o);
 void API DrawFocusRect(HDC dc, const RECT FAR *r)
 {
-    short w = r->right - r->left, hh = r->bottom - r->top;
-    if (w <= 0 || hh <= 0)
+    static const WORD __far bits[8] = { 0x55, 0xAA, 0x55, 0xAA, 0x55, 0xAA, 0x55, 0xAA };
+    static HBRUSH __far fbr;
+    HGDIOBJ ob;
+    short l = r->left, t = r->top, w = r->right - r->left, hh = r->bottom - r->top;
+    if (w < 0) { l = r->right; w = -w; }
+    if (hh < 0) { t = r->bottom; hh = -hh; }
+    if (!w || !hh)
         return;
-    PatBlt(dc, r->left, r->top, w, 1, 0x00550009UL);
-    PatBlt(dc, r->left, r->bottom - 1, w, 1, 0x00550009UL);
-    if (hh > 2) {
-        PatBlt(dc, r->left, r->top + 1, 1, hh - 2, 0x00550009UL);
-        PatBlt(dc, r->right - 1, r->top + 1, 1, hh - 2, 0x00550009UL);
+    if (!fbr) {
+        HBITMAP b = CreateBitmap(8, 8, 1, 1, bits);
+        fbr = b ? CreatePatternBrush(b) : 0;
     }
+    if (!fbr) {
+        PatBlt(dc, l, t, w, hh, 0x00550009UL);
+        return;
+    }
+    ob = SelectObject(dc, fbr);
+    PatBlt(dc, l, t, w, 1, 0x005A0049UL);
+    PatBlt(dc, l, t + hh - 1, w, 1, 0x005A0049UL);
+    PatBlt(dc, l, t, 1, hh, 0x005A0049UL);
+    PatBlt(dc, l + w - 1, t, 1, hh, 0x005A0049UL);
+    SelectObject(dc, ob);
 }
 /* grauer Text; mit eigener Ausgabe (proc) ruft Windows sie auf - hier
    nur der Fall ohne (Text) */

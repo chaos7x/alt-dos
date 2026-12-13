@@ -864,6 +864,12 @@ nächste Vollfarbe (PATINVERT mit Grau tat einfarbig nichts, DPa
 schwärzte). R_GDI PatBlt und BitBlt.ROPs punktgleich; Stand R_GDI
 345 gleich, 2 frei, 38 ungeklärt.
 
+DrawFocusRect (13.12.2026) ist gepunktet wie bei Windows 3.1: jeder
+zweite Punkt (x + y ungerade) wird invertiert, die vier Kanten sind
+voll, die Ecken kippen dabei zweimal (vorher durchgehend invertiert).
+InvertRect nimmt gekippte Rechtecke an. R_GDI FrameRect.InvertRect
+punktgleich; Stand 347 gleich, 2 frei, 36 ungeklärt.
+
 Gegenprobe (13.12.2026): Windows 3.11 im erweiterten und im
 Standardmodus liefert für R_GDI dieselben Bilder und Werte wie WfW 3.11
 (385 gleich), `tests/win16/gegenprobe/`. Auf Bitte der
