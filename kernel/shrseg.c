@@ -197,8 +197,8 @@ static void seg_reload(void);
 #pragma aux seg_reload = "mov ax,es" "mov es,ax" "push fs" "pop fs" \
                          "push gs" "pop gs" modify exact [ax];
 
-/* LDT des Prozesses p vergroessern (512 -> 2048, unter 3,5 MB erst 64 ->
-   512): Wie Windows 3.x laufen alle Win16-Programme in GUI.EXE - Excel hat
+/* LDT des Prozesses p vergroessern (512 -> 2048 -> 7600, unter 3,5 MB
+   erst 64 -> 512): Wie Windows 3.x laufen alle Win16-Programme in GUI.EXE - Excel hat
    mit seinen DLLs allein 462 Segmente; alle anderen Programme kommen mit
    512 aus. Der Taskbereich (TSS, LDT, Umgebung ...) zieht in einen
    groesseren Block um; laeuft p gerade, laden TR/LDTR die neue Basis.
@@ -211,8 +211,8 @@ int __far kf_ldt_grow(int p)
 
     if (on >= NLDT_MAX || task[p].v86 || !td_pg[p])
         return 1;
-    nn = on < 512 ? 512 : NLDT_MAX;
-    onp = (gdt[TD_IDX(p)].limit + 1) >> 12;
+    nn = on < 512 ? 512 : on < 2048 ? 2048 : NLDT_MAX;
+    onp = (unsigned)(((unsigned long)gdt[TD_IDX(p)].limit + 1) >> 12);
     nnp = PAGES((unsigned long)TD_LDT + nn * 8);
     if (!(u = kf_mem_get(nnp)))
         return 1;

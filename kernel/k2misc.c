@@ -270,7 +270,7 @@ void __far mem_detail(struct fapi_meminfo __far *p)
         if (kstk_pg[t])
             tp++;
         if (td_pg[t])
-            tp += (gdt[TD_IDX(t)].limit + 1) >> 12;     /* LDT waechst */
+            tp += (unsigned)(((unsigned long)gdt[TD_IDX(t)].limit + 1) >> 12);    /* LDT waechst */
         if (dmab_pg[t])
             tp += dmab_np[t];
     }

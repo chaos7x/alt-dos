@@ -122,7 +122,10 @@ extern unsigned char ntask;                     /* TASKS= (16..NTASK)       */
 #define TCKEY(t)    (*(unsigned long __far *)MK_FP(TD_SEL(PR(t)), TD_MISC + 32))  /* gleiches Programm? */
 #define TCFSIZE(t)  (*(unsigned long __far *)MK_FP(TD_SEL(PR(t)), TD_MISC + 36))
 #define TBORN(t)    (*(unsigned long __far *)MK_FP(TD_SEL(t), TD_MISC + 40))  /* Startzeit in Takten */
-#define NLDT_MAX    2048            /* LDT-Eintraege je Task (hoechstens)   */
+#define NLDT_MAX    7600            /* LDT-Eintraege je Task (hoechstens):
+                                       Taskbereich bis 64 KB (TD_LDT + 8 * n);
+                                       wie Windows 3.1 tausende Bloecke
+                                       (CorelDRAW-5-Setup: ueber 2000) */
 /* Eintraege der LDT des Prozesses (waechst nach Bedarf, kernel.c ldt_grow);
    freie Plaetze zeigen auf die leere Seite -> 0 */
 #define LDTN(t)     (*(unsigned __far *)MK_FP(TD_SEL(PR(t)), TD_MISC + 44))

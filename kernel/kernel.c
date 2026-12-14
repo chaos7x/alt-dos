@@ -8006,7 +8006,7 @@ static void ldt_init(void)
     if (mem_ram_kb() < 3584)
         nldt = NLDT_MIN;
     /* sonst 512 (drei Seiten je Taskbereich); wer mehr braucht (GUI.EXE
-       mit Excel), dem waechst sie bis 2048 (ldt_grow) */
+       mit Excel, CorelDRAW-5-Setup), dem waechst sie bis NLDT_MAX (ldt_grow) */
     /* TASKS= (CONFIG.SYS) ohne Angabe nach Speicher, wie THREADS= bei OS/2:
        ein Platz kostet erst etwas, wenn er benutzt wird (slot_mem) */
     ntask = mem_ram_kb() < 8192 ? 32 : mem_ram_kb() < 32768 ? 64 : NTASK;
