@@ -659,7 +659,8 @@ HDSYS3="$B/task_net1.exe NET1.EXE  $B/task_regsrv.exe REGSRV.EXE"
 HDSYS5="$B/ifs_hpfs.ifs HPFS.IFS  $B/task_uhpfs.exe UHPFS.EXE  $B/hpfsboot.bin HPFSBOOT.BIN  $B/ifs_ext2.ifs EXT2.IFS  $B/ifs_exfat.ifs EXFAT.IFS  $B/task_uexfat.exe UEXFAT.EXE  $B/task_uext2.exe UEXT2.EXE"
 HDSYS4="$B/net_wd8003.sys WD8003.SYS  $B/net_3c503.sys 3C503.SYS  $B/net_3c509.sys 3C509.SYS  $B/net_pcnetisa.sys PCNETISA.SYS  $B/drv_e100.sys E100.SYS  $B/drv_tulip.sys TULIP.SYS  $B/drv_rhine.sys RHINE.SYS  $B/drv_epic.sys EPIC.SYS  $B/drv_dp83815.sys DP83815.SYS  $B/drv_uhci.sys UHCI.SYS  $B/drv_vioser.sys VIOSER.SYS  $B/task_qemuga.exe QEMUGA.EXE  $B/drv_viorng.sys VIORNG.SYS  $B/drv_vioball.sys VIOBAL.SYS  $B/drv_mga.sys MGA.SYS"
 # Symbole der eigenen GUI-Programme (eigene Zeichnungen, tools/mkicons.py)
-# im Verzeichnis der Oberflaeche \DOS\GUI (dort auch PROGRAMM.INI, die Einstellungen von PROGMAN)
+# im Windows-Verzeichnis \DOS (dort auch PROGRAMM.INI, die Einstellungen von
+# PROGMAN; bis 14.12.2026 \DOS\GUI, docs/SYSTEM-DATEN.md "Systemverzeichnisse")
 python3 tools/mkicons.py $B/icons
 HDGUI3=""
 for f in $B/icons/*.ICO; do HDGUI3="$HDGUI3 $f $(basename $f)"; done
@@ -733,8 +734,7 @@ IMG3=$B/atdos-fd3.img
 rm -f $IMG3
 mformat -i $IMG3 -C -f 1440 -v 'AT-DOS 3' ::
 mmd -i $IMG3 ::DOS ::DOS/MDOS ::DOS/SYSTEM
-[ -n "$HDGUI3" ] && mmd -i $IMG3 ::DOS/GUI
-TARGET="-i $IMG3" TO="::" copy_list "$HDGUI3" "DOS/GUI/"
+TARGET="-i $IMG3" TO="::" copy_list "$HDGUI3" "DOS/"
 TARGET="-i $IMG3" TO="::" copy_list "$HDMDOS" "DOS/MDOS/"
 TARGET="-i $IMG3" TO="::" copy_list "$HDDOS3" "DOS/"
 TARGET="-i $IMG3" TO="::" copy_list "$HDSYS3" "DOS/SYSTEM/"
@@ -802,8 +802,7 @@ TARGET="" TO="c:" copy_list "$HDDOS5" "DOS/"
 TARGET="" TO="c:" copy_list "$HDSYS3" "DOS/SYSTEM/"
 TARGET="" TO="c:" copy_list "$HDSYS4" "DOS/SYSTEM/"
 TARGET="" TO="c:" copy_list "$HDSYS5" "DOS/SYSTEM/"
-[ -n "$HDGUI3" ] && mmd c:DOS/GUI
-TARGET="" TO="c:" copy_list "$HDGUI3" "DOS/GUI/"
+TARGET="" TO="c:" copy_list "$HDGUI3" "DOS/"
 mmd c:DOS/FONTS
 TARGET="" TO="c:" copy_list "$FONTFILES" "DOS/FONTS/"
 mdir -a c: | sed 's/^/  /'

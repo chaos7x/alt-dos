@@ -177,7 +177,8 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   Starten per Doppelklick oder Eingabe (Win16-, FX- und DOS-Programme,
   Textprogramme in eigener Sitzung), Neu/Eigenschaften/Löschen,
   Ausführen, Fenster anordnen, Strg+F6 nächste Gruppe, Oberfläche
-  beenden; Ablage `\DOS\GUI\PROGRAMM.INI`, Symbole als .ICO in `\DOS\GUI`
+  beenden; Ablage `\DOS\PROGRAMM.INI`, Symbole als .ICO in `\DOS` (Windows-Verzeichnis,
+  bei alten Installationen `\DOS\GUI`, `docs/SYSTEM-DATEN.md`)
   (eigene Zeichnungen, `tools/mkicons.py`). Auf der Platte und Setup-
   Diskette 3
 - „Dateien“ (`WINFILE.EXE`, vorher `DATEIEN.EXE`, 6.5, nach dem Vorbild des Datei-Managers von
@@ -1318,8 +1319,12 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   `CHKDSK.EXE` und (falls fehlend) `CONFIG.SYS`/`AUTOEXEC.CMD`, dazu den
   Startcode in den Bootsektor; mit `/A` zusätzlich alle Programme aus
   `\DOS`, die DOS-Box (`\DOS\MDOS`), die Klangbänke
-  (`\DOS\SYSTEM\SFBANK`) und `\DEMO` – vollständige Installation. `ATSYS` (unter
-  MS-DOS) kopiert dieselben Verzeichnisse; Systemdateien (z. B. eine
+  (`\DOS\SYSTEM\SFBANK`), die Schriften (`\DOS\FONTS`), eine alte
+  `\DOS\GUI` und `\DEMO` – vollständige Installation. Was Win16-Programme
+  in `\DOS` und `\DOS\SYSTEM` abgelegt haben (DLL, DRV, TTF, FON, HLP …
+  und Programme mit NE-/PE-Kopf), nimmt SYS nicht mit (seit 14.12.2026).
+  `ATSYS` (unter MS-DOS) kopiert dieselben Verzeichnisse (ohne diesen
+  Filter); Systemdateien (z. B. eine
   dorthin gelegte `SWAPPER.DAT`) lassen beide aus. Disketten nur leer (`FORMAT A: /S`). Der
   Diskettenbootsektor meldet „Keine Systemdiskette“, wenn `ATDOS.SYS` fehlt.
 - `CHKDSK [X:] [/F] [/V]` wie MS-DOS: prüft FAT, Ketten, Dateigrößen,

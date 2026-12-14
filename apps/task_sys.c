@@ -16,7 +16,10 @@
  * (eingebaut waere SYS.EXE 8 KB groesser - Diskette 1 ist voll).
  * Disketten: ATDOS.SYS muss als erste Datei zusammenhaengend am Anfang
  * liegen - deshalb nur auf eine leere Diskette (FORMAT A: /S).
- * /A kopiert zusaetzlich alle Programme aus \DOS (vollstaendige Installation).
+ * /A kopiert zusaetzlich alle Programme aus \DOS (vollstaendige Installation),
+ * die DOS-Box, Klangbaenke, Schriften (\DOS\FONTS) und \DEMO. Was Win16-
+ * Programme in \DOS und \DOS\SYSTEM abgelegt haben (DLLs, Schriften,
+ * NE-Programme), bleibt liegen (foreign, 14.12.2026).
  * Quelle ist das Startlaufwerk. ERRORLEVEL 0 ok, 1 Fehler.
  */
 #include "fapi.h"
@@ -72,11 +75,43 @@ static int cp(const char *name, int only_new, unsigned attr)
     return 0;
 }
 
+/* Dateien, die Win16-Programme in \DOS (Windows-Verzeichnis) und
+   \DOS\SYSTEM (Systemverzeichnis) ablegen, gehoeren nicht zum System -
+   SYS laesst sie liegen (mit Office waeren es Megabytes, die Diskette
+   liefe voll; docs/SYSTEM-DATEN.md "Systemverzeichnisse"). Fremd ist:
+   eine der Endungen unten, oder ein Programm mit NE-/PE-Kopf (unsere
+   Programme und Treiber sind FX). */
+static const char fr_ext[] = "DLLDRVTTFFOTFONTTCOTF386VBXOCXCPLHLPOLBTLBCNTGRP";
+static unsigned char fr_hd[64];
+
+static int foreign(const char *path, const char *n)
+{
+    unsigned long pos;
+    unsigned h, i;
+    const char *x = n + slen(n) - 4;
+    if (x < n || *x++ != '.')
+        return 0;
+    for (i = 0; fr_ext[i]; i += 3)
+        if (up(x[0]) == fr_ext[i] && up(x[1]) == fr_ext[i + 1] && up(x[2]) == fr_ext[i + 2])
+            return 1;
+    if (!match(n, "*.EXE") || FAPI_FAILED(h = DosOpen(path)))
+        return 0;
+    i = 0;
+    if (DosRead(h, fr_hd, 64) == 64 && fr_hd[0] == 'M' && fr_hd[1] == 'Z') {
+        pos = fr_hd[0x3C] | ((unsigned long)fr_hd[0x3D] << 8)
+            | ((unsigned long)fr_hd[0x3E] << 16) | ((unsigned long)fr_hd[0x3F] << 24);
+        if (pos >= 64 && !FAPI_FAILED(DosSeek(h, &pos)) && DosRead(h, fr_hd, 2) == 2)
+            i = (fr_hd[0] == 'N' || fr_hd[0] == 'P') && fr_hd[1] == 'E';
+    }
+    DosClose(h);
+    return i;
+}
+
 static int copy_dir(const char *rel)
 {
     static struct fapi_dirent e;
     static char name[FAPI_PATHLEN];
-    unsigned n;
+    unsigned n, filt = same(rel, "DOS") || same(rel, "DOS\\SYSTEM");
     mk(sdir, src, rel);
     mk(ddir, dst, rel);
     if (!is_dir(sdir))                  /* gibt es auf der Quelle nicht  */
@@ -89,6 +124,11 @@ static int copy_dir(const char *rel)
         scopy(name, rel, sizeof(name));
         scat(name, "\\", sizeof(name));
         scat(name, e.name, sizeof(name));
+        if (filt) {                     /* \DOS, \DOS\SYSTEM: ohne das, */
+            mk(from, src, name);        /* was Win16-Programme ablegen  */
+            if (foreign(from, e.name))
+                continue;
+        }
         if (cp(name, 0, 0))
             return -1;
     }
@@ -108,7 +148,7 @@ void main(void)
             puts("\x9A" "bertr\x84gt AT-DOS auf einen Datentr\x84ger.\r\n\r\n"
                  "SYS [Quelle:] Ziel: [/A]\r\n\r\n"
                  "  /A  auch alle Programme aus \\DOS, die DOS-Box (\\DOS\\MDOS) und die\r\n"
-                 "      Klangb\x84nke (\\DOS\\SYSTEM\\SFBANK) und \\DEMO kopieren\r\n");
+                 "      Klangb\x84nke, \\DOS\\FONTS und \\DEMO kopieren\r\n");
             return;
         }
         if (a[0] == '/' && up(a[1]) == 'A') {
@@ -169,7 +209,8 @@ void main(void)
         DosExit(1);
     if (all) {                          /* /A: alle Werkzeuge, DOS-Box,  */
         if (copy_dir("DOS") || copy_dir("DOS\\MDOS") ||   /* Klangbaenke, */
-            copy_dir("DOS\\SYSTEM\\SFBANK") || copy_dir("DEMO"))  /* Demos */
+            copy_dir("DOS\\SYSTEM\\SFBANK") || copy_dir("DOS\\FONTS") ||
+            copy_dir("DOS\\GUI") || copy_dir("DEMO"))   /* Schriften, Demos */
             DosExit(1);
     } else {
         cp("DOS\\CHKDSK.EXE", 0, 0);  /* Pruefung beim Start braucht es */

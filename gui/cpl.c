@@ -369,19 +369,46 @@ static void cat_path(char *o, LPCSTR dir, LPCSTR name)
         o[n++] = '\\';
     fstrncpy(o + n, name, FAPI_PATHLEN - n);
 }
+/* Ist die Datei ein FX-Programm von AT-DOS? Unsere PROGMAN, NOTEPAD,
+   CONTROL, WINHELP ... heissen wie die von Windows und liegen im
+   Windows-Verzeichnis \DOS (docs/SYSTEM-DATEN.md "Systemverzeichnisse") -
+   ein Setup, das "neuere" Fassungen dorthin kopiert, soll sie nicht
+   ersetzen. FX: MZ-Kopf, e_lfanew -> "CH" (include/fx.h). */
+static WORD vi_w[2];                    /* statisch: SS ist der Stapel
+                                           des Win16-Programms */
+static int vi_ours(LPCSTR p)
+{
+    WORD h, *w = vi_w;
+    int r = 0;
+    h = _lopen(p, 0);
+    if (h == 0xFFFF)
+        return 0;
+    if (_lread(h, (LPVOID)w, 2) == 2 && w[0] == 0x5A4D
+        && _llseek(h, 0x3CL, 0) == 0x3CL && _lread(h, (LPVOID)w, 4) == 4
+        && w[0] >= 64 && _llseek(h, *(DWORD *)w, 0) == *(DWORD *)w
+        && _lread(h, (LPVOID)w, 2) == 2)
+        r = w[0] == 0x4843;                     /* "CH"                  */
+    _lclose(h);
+    return r;
+}
+
 DWORD API VerInstallFile(WORD fl, LPCSTR sf, LPCSTR df, LPCSTR sd, LPCSTR dd,
                          LPCSTR cd, LPSTR tmp, WORD FAR *tmpn)
 {
     WORD s, d;
     long r;
-    (void)fl; (void)cd;
+    (void)cd;
     if (tmpn && *tmpn)
         tmp[0] = 0;
     cat_path(vi_a, sd, sf);
     cat_path(vi_b, dd, df);
+    if (vi_ours(vi_b))                  /* eigenes Programm bleibt: wie
+                                           Windows bei neuerer Zieldatei;
+                                           mit VIFF_FORCEINSTALL still */
+        return (fl & 1) ? 0 : 0x0004UL;         /* VIF_SRCOLD            */
     s = _lopen(vi_a, 0);
     if (s == 0xFFFF)
-        return 0x0010;                          /* VIF_CANNOTREADSRC     */
+        return 0x00010000UL;                    /* VIF_CANNOTREADSRC     */
     d = _lcreat(vi_b, 0);
     if (d == 0xFFFF) {
         _lclose(s);
@@ -390,7 +417,7 @@ DWORD API VerInstallFile(WORD fl, LPCSTR sf, LPCSTR df, LPCSTR sd, LPCSTR dd,
     r = LZCopy(s, d);
     _lclose(s);
     _lclose(d);
-    return r < 0 ? 0x0200 : 0;                  /* VIF_OUTOFSPACE        */
+    return r < 0 ? 0x0100 : 0;                  /* VIF_OUTOFSPACE        */
 }
 
 /* ---- Comm, WNet, installierbare Treiber ----------------------------- */

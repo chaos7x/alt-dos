@@ -6,8 +6,8 @@
  * Eine Datei zur Zeit liegt im Speicher (Segment ini_sel, bis INI_MAX Byte);
  * Lesen sucht Abschnitt und Schluessel ohne Gross/klein, Schreiben aendert
  * den Puffer und schreibt die Datei sofort ganz zurueck. Dateinamen ohne
- * Pfad liegen im Windows-Verzeichnis (%WINDIR%, sonst X:\DOS\GUI auf dem
- * Laufwerk von COMSPEC - es wird beim ersten Schreiben angelegt).
+ * Pfad liegen im Windows-Verzeichnis (%WINDIR%, sonst X:\DOS auf dem
+ * Laufwerk der Oberflaeche, bei alten Installationen X:\DOS\GUI - windir).
  */
 #include "gui.h"
 
@@ -49,14 +49,41 @@ char gui_drive(void)
     return drv = 'C';
 }
 
+/* Windows-Verzeichnis (docs/SYSTEM-DATEN.md "Systemverzeichnisse"):
+   %WINDIR%, sonst X:\DOS wie fuer die Befehle (GetSystemDirectory dann
+   X:\DOS\SYSTEM neben den Treibern). Installationen von vor dem
+   14.12.2026 hatten X:\DOS\GUI - liegt dort WIN.INI und in X:\DOS
+   keine, bleibt es dabei (Programme haben den Pfad in ihre INI-Dateien
+   und die Registry geschrieben). */
+static const char __far wd_dos[] = "C:\\DOS";
+static const char __far wd_gui[] = "\\GUI";
+static const char __far wd_ini[] = "\\WIN.INI";
+
+static int wd_has(WORD l)               /* win_dir[0..l) + \WIN.INI da? */
+{
+    WORD h;
+    fstrncpy(win_dir + l, wd_ini, sizeof(win_dir) - l);
+    h = DosOpen(win_dir);
+    win_dir[l] = 0;
+    if (FAPI_FAILED(h))
+        return 0;
+    DosClose(h);
+    return 1;
+}
+
 static void windir(void)
 {
     if (win_dir[0])
         return;
     if (!FAPI_FAILED(DosGetEnv("WINDIR", win_dir, sizeof(win_dir))) && win_dir[0])
         return;
-    fstrncpy(win_dir, "C:\\DOS\\GUI", sizeof(win_dir));
+    fstrncpy(win_dir, wd_dos, sizeof(win_dir));
     win_dir[0] = gui_drive();
+    if (!wd_has(6)) {
+        fstrncpy(win_dir + 6, wd_gui, sizeof(win_dir) - 6);
+        if (!wd_has(10))
+            win_dir[6] = 0;
+    }
 }
 
 WORD API GetWindowsDirectory(LPSTR buf, WORD n)

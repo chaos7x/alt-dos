@@ -5,7 +5,7 @@
  * Eigener Entwurf: Gruppen als MDI-Fenster mit Symbolen, Starten per
  * Doppelklick oder Eingabe, Gruppen und Programme anlegen, aendern,
  * loeschen, Ausfuehren, Fenster anordnen, Oberflaeche beenden. Ablage in
- * PROGRAMM.INI im Verzeichnis der Oberflaeche (Vorgabe X:\DOS\GUI):
+ * PROGRAMM.INI im Verzeichnis der Oberflaeche (Windows-Verzeichnis, Vorgabe X:\DOS):
  *   [Gruppen]   1=Name|x|y|cx|cy|zustand ...
  *   [Gruppe n]  1=Titel|Befehl|Symboldatei|Nummer ...
  * Laeuft als FX-Prozess neben GUI.EXE; Texte sind ANSI.

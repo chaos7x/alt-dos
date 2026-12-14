@@ -293,7 +293,7 @@ Minesweeper (spielbar), Clock (analog). Dafür neu:
   RT_ICON), CreateIcon, DestroyIcon, DrawIcon (UND-, dann XOR-Maske),
   ExtractIcon aus NE-Programmen und `.ICO`. INI-Dateien in `gui/ini.c`:
   Get/WritePrivateProfileString/Int, WIN.INI, Windows-Verzeichnis =
-  `%WINDIR%` oder `X:\DOS\GUI`. WinExec aus einer laufenden Task springt
+  `%WINDIR%` oder `X:\DOS` (bis 14.12.2026 `X:\DOS\GUI`, `docs/SYSTEM-DATEN.md`). WinExec aus einer laufenden Task springt
   jetzt direkt in die neue Task (vorher überschrieb `task_run` den
   gesicherten Stapel der Hauptschleife – #GP beim nächsten `pop ds`).
   osFree-PROGMAN (mit `-ml` gebaut – er übergibt `&cs` als nahen Zeiger
@@ -3582,7 +3582,8 @@ Calmira II 3.31 (Delphi 1, GPL, von calmira.de; nur unter
 Geprüft in QEMU (16 MB): Calmira startet mit Taskleiste, Startknopf,
 Papierkorb, Willkommensdialog und Tipp des Tages; „Read license“ öffnet
 die Lizenz in Notizen (WinExec). CTL3DV2.DLL verlangt wie unter Windows
-das Systemverzeichnis (`%WINDIR%\SYSTEM`, bei uns `C:\DOS\GUI\SYSTEM`).
+das Systemverzeichnis (`%WINDIR%\SYSTEM`, bei uns `C:\DOS\SYSTEM`, bei alten
+Installationen `C:\DOS\GUI\SYSTEM`).
 Testreihe RUNALL (R_KRNL, R_USER,
 R_MSG, R_CTL, R_DLG) unverändert 0 ungeklärt.
 

@@ -2252,9 +2252,16 @@ static int find_sysd(void)
     scopy(sysd + 1, ":\\DOS\\SYSTEM\\CONFIG", sizeof(sysd) - 1);
     DosMkDir(sysd);
     scat(sysd, "\\", sizeof(sysd));
-    /* Oberflaeche bisher: %WINDIR%\ATREG.REG, sonst X:\DOS\GUI\ATREG.REG */
+    /* Oberflaeche bisher: %WINDIR%\ATREG.REG, sonst X:\DOS\ATREG.REG,
+       bei alten Installationen X:\DOS\GUI\ATREG.REG (wie gui/ini.c) */
     if (FAPI_FAILED(DosGetEnv("WINDIR", gui_reg, sizeof(gui_reg))) || !gui_reg[0]) {
+        unsigned h;
         gui_reg[0] = (char)d;
+        scopy(gui_reg + 1, ":\\DOS\\ATREG.REG", sizeof(gui_reg) - 1);
+        if (!FAPI_FAILED(h = DosOpen(gui_reg))) {
+            DosClose(h);
+            return 0;
+        }
         scopy(gui_reg + 1, ":\\DOS\\GUI", sizeof(gui_reg) - 1);
     }
     scat(gui_reg, "\\ATREG.REG", sizeof(gui_reg));

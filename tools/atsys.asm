@@ -312,7 +312,7 @@ src_name    times 36 db 0          ; Praefix bis 18 + 8.3 + 0
 dst_file:
 dst_letter  db "C:\"
 dst_name    times 36 db 0
-subdirs     db "DOS\", 0, "DOS\SYSTEM\", 0, "DOS\SYSTEM\SFBANK\", 0, "DOS\MDOS\", 0, "DEMO\", 0, 0
+subdirs     db "DOS\", 0, "DOS\SYSTEM\", 0, "DOS\SYSTEM\SFBANK\", 0, "DOS\MDOS\", 0, "DOS\FONTS\", 0, "DEMO\", 0, 0
 star        db "*.*", 0
 pat_buf     db "A:\", 0
             times 30 db 0

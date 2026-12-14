@@ -46,3 +46,76 @@ Siehe auch [GUI-WIN16.md](GUI-WIN16.md).
   als 8.3-Name (`EIGENE~1`).
 - Datei als Quelle für MOUNT: siehe Loop-Laufwerke in
   [LOOP-DBLSPACE.md](LOOP-DBLSPACE.md).
+
+## Systemverzeichnisse (6.6, Ausblick 7.0)
+
+Zielbild vom Nutzer gutgeheißen und für 6.6 freigegeben (14.12.2026).
+
+| Verzeichnis | Inhalt | Für Programme |
+|---|---|---|
+| `\DOS` | Befehle und Werkzeuge, dazu WIN.INI, SYSTEM.INI, PROGRAMM.INI und die Symbole der Oberfläche | `GetWindowsDirectory` = `X:\DOS` |
+| `\DOS\SYSTEM` | was das System nachlädt (Treiber, IFS, U*.EXE, .KBL, Registry `CONFIG\`) **und** Win16-DLLs, die Programme mitbringen | `GetSystemDirectory` = `X:\DOS\SYSTEM` |
+| `\DOS\MDOS` | DOS-Box (ATDOSCM.SYS, FreeDOS-Abbild) | – |
+| `\DOS\FONTS` | mitgelieferte Schriften und COREFONT; Schriften von Programmen landen wie bei Windows 3.1 in `\DOS\SYSTEM` (beide werden durchsucht, `gui/ttf.c`) | – |
+| `\DOS\SYSTEM32` (7.0) | 32-Bit-DLLs | `GetSystemDirectory` eines Win32-Programms |
+
+Befehle bleiben in `\DOS`, nicht wie bei NT in `SYSTEM32`. Treiber und
+Win16-DLLs teilen sich `\DOS\SYSTEM` – so hält es auch Windows 3.1
+(`.DRV`, `.386` neben den DLLs) und NT (`SYSTEM32\CONFIG` für die
+Registry wie unser `\DOS\SYSTEM\CONFIG`).
+
+### Umsetzung in 6.6 (14.12.2026)
+
+- `gui/ini.c` `windir()`: `%WINDIR%`, sonst `X:\DOS` (Laufwerk der
+  Oberfläche). Alles andere folgt `GetWindowsDirectory`/
+  `GetSystemDirectory`: INI-Dateien, DLL-Suche (`gui/main.c`
+  `path_find`), eingebaute Module, VerFindFile, AddFontResource,
+  Druck in Datei, Registry-Datei, PROGMAN, CONTROL, WINHELP. Der
+  Kernel-NE-Lader (`kernel/neload.c`) sucht schon immer `\DOS\SYSTEM`,
+  `\DOS`.
+- **Alte Installationen** (bis 14.12.2026 `X:\DOS\GUI`): liegt dort
+  `WIN.INI` und in `X:\DOS` keine, bleibt das Windows-Verzeichnis
+  `X:\DOS\GUI` – installierte Programme haben den Pfad in ihre
+  INI-Dateien und die Registry geschrieben, deshalb wird nichts
+  verschoben. REGSRV übernimmt `ATREG.REG` ebenso aus `X:\DOS` oder
+  `X:\DOS\GUI`. Wer umziehen will, verschiebt den Inhalt von `\DOS\GUI`
+  selbst; `SET WINDIR=` in der CONFIG.SYS legt das Verzeichnis fest.
+- Bau: die Symbole (`tools/mkicons.py`) liegen in `\DOS`
+  (Diskette 3 und Platte).
+- **SYS** lässt in `\DOS` und `\DOS\SYSTEM` liegen, was Win16-Programme
+  dort ablegen (Endungen DLL, DRV, TTF, FOT, FON, TTC, OTF, 386, VBX,
+  OCX, CPL, HLP, OLB, TLB, CNT, GRP sowie `.EXE` mit NE-/PE-Kopf –
+  unsere Programme und Treiber sind FX). Mit Office wären es Megabytes,
+  SYS auf eine Diskette liefe voll. `SYS /A` nimmt jetzt auch
+  `\DOS\FONTS` und eine alte `\DOS\GUI` mit (vorher fehlten Schriften
+  und Symbole), ATSYS `\DOS\FONTS`.
+- **VerInstallFile** (`gui/cpl.c`): PROGMAN, WINFILE, NOTEPAD, CLOCK,
+  CALC, CONTROL, WINHELP, TASKMAN heißen wie die von Windows und liegen
+  jetzt im Windows-Verzeichnis. Ist die Zieldatei ein FX-Programm, bleibt
+  sie: Rückgabe `VIF_SRCOLD` wie bei einer neueren Zieldatei, mit
+  `VIFF_FORCEINSTALL` still 0. Restrisiko: Setups, die direkt mit
+  `_lcreat`/LZCopy kopieren. Dabei berichtigt: `VIF_CANNOTREADSRC`
+  (10000h statt 10h) und `VIF_OUTOFSPACE` (100h statt 200h).
+- Geprüft in QEMU (reine Programmlogik): Win16-Prüfprogramm meldet
+  `C:\DOS` / `C:\DOS\SYSTEM`, mit `\DOS\GUI\WIN.INI` `C:\DOS\GUI` /
+  `C:\DOS\GUI\SYSTEM`; VerInstallFile auf `C:\DOS\NOTEPAD.EXE` 4 bzw.
+  0 (Datei unverändert), neue DLL 0, fehlende Quelle 10000h; `SYS D: /A`
+  ohne die untergeschobenen DLL/TTF/NE-Programme, mit Schriften und
+  Symbolen; PROGMAN zeigt die Symbole aus `\DOS`.
+- Offen, später: der Plan „System schreibgeschützt“ (Baustein 4) gilt
+  mit WINDIR = `\DOS` nur noch für unsere Dateien, nicht fürs ganze
+  Verzeichnis – Win16-Programme schreiben ihre INI-Dateien dorthin
+  (oder je Benutzer ein eigenes Windows-Verzeichnis, wie es
+  NT-Terminalserver taten).
+
+### Ausblick 7.0 (nicht vorziehen)
+
+- `\DOS\SYSTEM32` für 32-Bit-DLLs. USER/GDI/KERNEL in `\DOS\SYSTEM`
+  werden dünne 16-Bit-Hüllen, die zur 32-Bit-Schicht weiterreichen (WOW).
+- `GetSystemDirectory`: Win16-Programme bekommen weiter `\DOS\SYSTEM`,
+  Win32-Programme `\DOS\SYSTEM32` – 16- und 32-Bit-DLLs gleichen Namens
+  mischen sich nie. Vor 7.0 nachprüfen, was Win16-Setups unter NT
+  erwarteten.
+- 32-Bit-Treiber in `\DOS\SYSTEM32\DRIVERS` (Vorschlag); die
+  16-Bit-Treiber in `\DOS\SYSTEM` bleiben für die DOS-/6.x-Seite.
+  Registry bleibt in `\DOS\SYSTEM\CONFIG`.

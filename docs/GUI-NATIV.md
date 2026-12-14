@@ -89,8 +89,8 @@ Windows zuerst im Windows-Verzeichnis. Ohne `shell=` startet GUI fest
 `X:\DOS\PROGMAN.EXE`; `shell=PROGRAMM.EXE` gilt als die eigene Shell. Die
 INI-Dateien behalten ihre Namen (PROGRAMM.INI, DATEIEN.INI – PROGMAN.INI
 und WINFILE.INI gehören Windows, falls WINDIR dorthin zeigt); PROGMAN setzt
-alte Programm- und Symbolnamen beim Laden um (`renamed`). Symbole in
-`\DOS\GUI` heißen wie die Programme. In QEMU geprüft: Start, Uhr aus der
+alte Programm- und Symbolnamen beim Laden um (`renamed`). Symbole im
+Windows-Verzeichnis `\DOS` (bis 14.12.2026 `\DOS\GUI`) heißen wie die Programme. In QEMU geprüft: Start, Uhr aus der
 Shell, alte PROGRAMM.INI mit `NOTIZEN.EXE C:\CONFIG.SYS`. Die Oberfläche endet,
 wenn keine Task und kein Kunde mehr da ist.
 
@@ -118,7 +118,8 @@ je Gruppe ein Fenster mit Symbolraster (100 × 70 Punkte je Zelle), Auswahl
 mit Maus und Pfeiltasten, Starten über WinExec des Servers (NE als Win16-
 Task, FX der Oberfläche losgelöst, andere FX-/DOS-Programme in eigener
 Sitzung, `.CMD` über `CMD.EXE /C`). Ablage `PROGRAMM.INI` im Verzeichnis
-der Oberfläche (Vorgabe `X:\DOS\GUI`, legt die Shell an):
+der Oberfläche (Windows-Verzeichnis, Vorgabe `X:\DOS`, bei alten
+Installationen `X:\DOS\GUI` – `docs/SYSTEM-DATEN.md` „Systemverzeichnisse“):
 `[Gruppen] n=Name|x|y|cx|cy|zustand`, `[Gruppe n] k=Titel|Befehl|Symbol|Nr`.
 Symbol: angegebene .ICO (ohne Pfad im Verzeichnis der Oberfläche), sonst
 aus dem Programm (Win16), sonst `STANDARD.ICO`. Ohne INI zwei Gruppen
@@ -1389,7 +1390,7 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   SwapMouseButton. Stand in `docs/GUI-NATIV.md` „Systemsteuerung“. Geprüft in QEMU mit `\DEMO\GTEST.EXE` (Testskript
   /tmp/claude-0/gn/run.sh "Befehl" Wartezeit [k:taste w:s s]).
   Shell „Programme“ erledigt (`apps/task_progman.c`, Abschnitt in
-  `docs/GUI-NATIV.md`); Symbole `tools/mkicons.py` -> \DOS\GUI (build.sh
+  `docs/GUI-NATIV.md`); Symbole `tools/mkicons.py` -> \DOS (bis 14.12.2026 \DOS\GUI; build.sh
   `HDGUI3`). Testfalle: QEMU hart beenden verliert GUI.LOG und INI
   (Plattencache) – zum Prüfen die Oberfläche über das Menü beenden.
   „Dateien“, „Notizen“, Uhr, Rechner, Systeminfo erledigt

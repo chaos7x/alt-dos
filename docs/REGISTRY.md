@@ -298,7 +298,8 @@ Gebaut und in QEMU geprüft; der Kernelfix beim Neustart zusätzlich in 86Box 38
   `.ALT`).
 - Erster Start: Vorgaben (Microsoft\Windows[ NT]\CurrentVersion,
   ControlSet001, AT-DOS) und Übernahme von `ATREG.REG` der Oberfläche
-  (`%WINDIR%` bzw. `X:\DOS\GUI`).
+  (`%WINDIR%`, sonst `X:\DOS\ATREG.REG`, bei alten Installationen
+  `X:\DOS\GUI\ATREG.REG`).
 - `apps/regcli.c`/`regcli.h`: Bibliothek mit `rc_*` und den Win32-Namen
   als Makros, ANSI = Windows-1252, wahlweise OEM (437/850), Fehler als
   Win32-Codes; läuft kein Dienst: `ERROR_SERVICE_NOT_ACTIVE` (gemerkt,

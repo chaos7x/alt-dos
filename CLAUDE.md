@@ -162,8 +162,12 @@ Wiederaufnahme“ (`docs/TREIBER.md` „APM-Schlaf“).
   `preload()` sucht im Stamm, in `\DOS\SYSTEM`, dann in `\DOS`.
 - Ablage (Entscheidung des Nutzers, wie OS/2): Stamm nur `ATDOS.SYS`,
   `CMD.EXE`, `CONFIG.SYS`, `AUTOEXEC.CMD` (+ `ATSYS.COM` auf der
-  Diskette); `\DOS` Werkzeuge, die man aufruft; `\DOS\SYSTEM` was das System
-  nachlädt (Treiber, IFS, `U*.EXE` für CHKDSK, `.KBL`); `\DEMO` TASKA–C.
+  Diskette); `\DOS` Werkzeuge, die man aufruft, und seit 14.12.2026
+  Windows-Verzeichnis der GUI (`GetWindowsDirectory`, vorher `\DOS\GUI`);
+  `\DOS\SYSTEM` was das System
+  nachlädt (Treiber, IFS, `U*.EXE` für CHKDSK, `.KBL`) und Win16-DLLs
+  (`GetSystemDirectory`; SYS lässt Fremdes dort liegen, `docs/SYSTEM-DATEN.md`
+  „Systemverzeichnisse“, 7.0 `\DOS\SYSTEM32`); `\DEMO` TASKA–C.
   `build.sh`: `FILES`, `DOSFILES`, `SYSFILES`, `DEMOFILES`. `load_driver()`
   und `KEYB` fallen bei reinem Dateinamen auf `\DOS\SYSTEM`, dann `\DOS`
   zurück; CHKDSK sucht `U*.EXE` fest in `\DOS\SYSTEM` des Startlaufwerks,
@@ -906,7 +910,7 @@ Was zu einer späteren Version gehört, nicht vorziehen, sondern nachfragen.
 | `docs/WIN16-TEST.md` | Testreihe Win16-API: Abdeckung, Vergleich mit Windows 3.1, Prüfsteine |
 | `docs/WINHELP.md` | Hilfe WINHELP.EXE: HLP-Format, Anbindung über WinHelp()/GnHelpReq, Stufen, Stand |
 | `docs/REGISTRY.md` | Registry-Dienst |
-| `docs/SYSTEM-DATEN.md` | System und Daten trennen |
+| `docs/SYSTEM-DATEN.md` | System und Daten trennen, Systemverzeichnisse (`\DOS` = WINDIR, `\DOS\SYSTEM`, 7.0 `SYSTEM32`) |
 | `docs/LEITLINIEN.md` | Leitlinien, Ideen, Fahrplan, Zeitlinie |
 | `docs/TESTMASCHINEN.md` | 86Box-Maschinen und -Bau, Testplan |
 | `docs/SWAP-5X.md` | Auslagerung auf dem 286 |
