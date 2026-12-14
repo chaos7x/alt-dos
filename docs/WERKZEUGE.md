@@ -234,9 +234,11 @@ CLAUDE.md nur noch mit Regeln und Verweisen). Text unverändert.
   in Byte 28 -> „ATDOS.SYS fehlt“, nach SYS startet es, FDISK hin und
   zurück mit Neustart, logisches Laufwerk bei Sektor 17.000.000 (LBA,
   CHKDSK und fsck sauber); 86Box asus386 386DX/40 mit AHA-154xC
-  (CHS-Weg): normales Abbild und Start vom logischen Laufwerk. Der SCAT
-  der Testumgebung hat keine Platte im CMOS (startet nur von Diskette);
-  der CHS-Weg ist derselbe Code wie auf dem asus386.
+  (CHS-Weg): normales Abbild und Start vom logischen Laufwerk. Auf dem
+  286: 86Box `mr286` (MR BIOS V1.65, 286/25, IDE 180/16/63 als Typ 46,
+  `86box/mr286.cfg`) startet beide Abbilder (normale Partition und
+  logisches Laufwerk), VER/DIR/CHKDSK sauber, je ~30 s. Der SCAT der
+  Testumgebung hat keine Platte im CMOS (startet nur von Diskette).
   Kernel: FAPI 43h/44h DosDiskInfo/DosOpenDisk (OF_DASD mit f.attr =
   DASD_DISK, ganze Platte ab Sektor 0; Sperre nur ohne offene Dateien auf
   ihren Laufwerken, sperrt alle bis zum Schließen, dann vol_reset).

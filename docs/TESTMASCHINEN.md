@@ -28,6 +28,15 @@ hängt der Nutzer zeitweise eine SCSI-Platte an ID 0).
 - Zweite Referenzmaschine: 286 mit 10–12 MHz für zeitgemäße Geschwindigkeit.
   Nutzer: SCAT mit 12 MHz in 86Box bootet AT-DOS schnell.
 
+- 286 mit MR BIOS (`86box/mr286.cfg`, Maschine `mr286`, 286/25, 4 MB,
+  ET4000/W32i, IDE 180/16/63): Ersatz für Plattenstarts, solange der
+  SCAT der Testumgebung keine Platte im CMOS hat. Beim ersten Start
+  „RTC Battery Discharged“ -> Taste -> Setup, Fixed-Disk: Typ 46,
+  Felder mit Rücktaste leeren, Zahl tippen, Eingabe; F10 sichert. Die
+  nvr-Datei danach als `mr286.nvr.ok` aufheben. ROM-Ordner
+  `roms/machines/mr286` (sparse checkout). Geprüft 14.12.2026: Start
+  von Platte und vom logischen Laufwerk (Bootsektoren 5.x).
+
 - Testplan DOS 6.0: Messmaschine 386SX mit 2 MB in 86Box, sonst gleiche
   Ausstattung wie der SCAT (ET4000, Adaptec, IDE, SB16), damit Ergebnisse
   vergleichbar sind; erste Phase auf 386SX (24 Adressleitungen, 16-MB-Grenze)
