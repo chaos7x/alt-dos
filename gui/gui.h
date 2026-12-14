@@ -224,6 +224,7 @@ DWORD w16_res_pos(DWORD id);
 void  w16_missing(void);
 int   w16_byname(LPCSTR name);                    /* geladenes Modul -> 0.. */
 void FAR *w16_entry(int m, WORD ord);
+int w16_const(int m, WORD ord, WORD FAR *val);
 WORD  w16_ord_byname(int m, LPCSTR name);
 extern BYTE w16_lazy;                            /* LOADONCALL an      */
 int   np_load(WORD sel);                         /* #NP (gcrt np_entry) */

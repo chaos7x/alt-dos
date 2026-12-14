@@ -641,6 +641,21 @@ Datei im aktuellen Verzeichnis von C: an (nicht im Stamm); fester Wert
 `C:~COM4321.TMP`, Rückgabe 4321h; Laufwerk 0 gibt den vollen Pfad
 (TEMP). AT-DOS (`gui/krnl.c`, efec67b) antwortet gleich.
 
+### Leerzeichen in INI-Zeilen, Konstanten aus GetProcAddress (R_KRNL, 14.12.2026)
+
+Auf Bitte der Sitzung mit den selbstladenden Programmen (CorelDRAW 5):
+`R_KRNL` schreibt `R_KRNL.INI` mit `[Roh]` von Hand (`A = eins`,
+`B=  zwei`, `C =drei  `, ` D = vier`, Tabs, leerer Wert) und liest mit
+GetPrivateProfileString. Windows 3.1 kürzt Schlüssel und Wert vorn und
+hinten (Leerzeichen und Tabs), `F =` gibt „“. Ein mit
+WritePrivateProfileString geschriebenes `"  neun"` steht so in der
+Datei (`I=  neun`), kommt bis zum Leeren des Zwischenspeichers
+ungekürzt zurück, danach gekürzt – das Erste ist als „frei“ eingetragen
+(auch das ältere `Get.leerzeichen`). `GetProcAddress` für Konstanten
+(KERNEL 113 `__AHSHIFT`, 114 `__AHINCR`, auch über den Namen, 183
+`__0000H`) liefert FFFFh:Wert. AT-DOS: `gui/ini.c` `key_find`,
+`gui/krnl.c` `GetProcAddress` mit `w16_const`.
+
 ### Systemklassen über ihr Atom (R_USER)
 
 Auf den Fund der Office-Sitzung (Graph-AutoKonvertierung, 12.12.2026):

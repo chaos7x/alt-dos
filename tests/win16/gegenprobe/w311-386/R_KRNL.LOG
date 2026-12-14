@@ -1,5 +1,4 @@
 # R_KRNL, Windows 3.10, DOS 6.22, WinFlags 0C29
-# Gegenprobe: Windows 3.11 deutsch (ohne Netz), erweiterter Modus, MS-DOS 6.22, QEMU 386 16 MB, 13.12.2026
 KERNEL.Atom.AddAtom.C000+ ja
 KERNEL.Atom.AddAtom.gross=klein ja
 KERNEL.Atom.FindAtom.gleich ja
@@ -81,6 +80,20 @@ KERNEL.Profile.Keys.klein.bytes 4E 61 6D 65 00 00 00 65
 KERNEL.Profile.Delete.key "geloescht"
 KERNEL.Profile.Delete.section "weg"
 KERNEL.Profile.Get.kein.ini 1
+KERNEL.Profile.Roh.A "eins"
+KERNEL.Profile.Roh.B "zwei"
+KERNEL.Profile.Roh.C "drei"
+KERNEL.Profile.Roh.D "vier"
+KERNEL.Profile.Roh.E "fuenf"
+KERNEL.Profile.Roh.F ""
+KERNEL.Profile.Roh.F.len 0
+KERNEL.Profile.Roh.Keys 41 00 42 00 43 00 44 00 45 00 46 00 47 00 48 00 00
+KERNEL.Profile.Roh.G "sieben"
+KERNEL.Profile.Roh.H "acht"
+KERNEL.Profile.Roh.I.geschrieben "  neun"
+KERNEL.Profile.Roh.B.danach "zwei"
+KERNEL.Profile.Roh.I.datei "I=  neun"
+KERNEL.Profile.Roh.I.neu "neun"
 KERNEL.File._lcreat ja
 KERNEL.File._lwrite 10
 KERNEL.File._llseek.cur 10
@@ -142,6 +155,10 @@ KERNEL.Module.GetProcAddress.name ja
 KERNEL.Module.GetProcAddress.klein ja
 KERNEL.Module.GetProcAddress.ord ja
 KERNEL.Module.GetProcAddress.fehlt nein
+KERNEL.Module.GetProcAddress.AHSHIFT FFFF0003
+KERNEL.Module.GetProcAddress.AHINCR FFFF0008
+KERNEL.Module.GetProcAddress.AHINCR.name FFFF0008
+KERNEL.Module.GetProcAddress.0000H.seg FFFF
 KERNEL.Module.GetModuleUsage.self 1
 KERNEL.Module.SetErrorMode.start 0
 KERNEL.Module.LoadLibrary.fehlt 2

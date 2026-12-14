@@ -49,10 +49,18 @@ with open(os.path.join(out_dir, 'exp_all.h'), 'w') as f:
         for o, n, x in sorted(out[m]):
             f.write('    X(%d, %s),\n' % (o, n))
         f.write('    { 0, 0 }\n};\n')
-    # Namen je Modul (GetProcAddress mit Namen): Laenge, Name, Ordinalzahl
+    # Namen je Modul (GetProcAddress mit Namen): Laenge, Name, Ordinalzahl;
+    # dazu die Konstanten/Daten aus exp_find (__AHINCR, THHOOK ...), die
+    # keine C-Funktion haben
+    KCONST = (113, 114, 173, 174, 178, 179, 181, 182, 183, 190, 193, 194, 195, 332)
+    nam = dict((m, list(out[m])) for m in MODS)
+    for c, l in ords.items():
+        for m, o, x in l:
+            if m == 'KERNEL' and o in KCONST:
+                nam[m].append((o, x, x))
     for m in MODS:
         f.write('static const unsigned char __far n_%s[] = {\n' % m)
-        for o, n, x in sorted(out[m]):
+        for o, n, x in sorted(nam[m]):
             b = x.upper().encode()
             f.write('    %d, %s, %d, %d,\n' % (len(b), ', '.join(str(c) for c in b), o & 255, o >> 8))
         f.write('    0\n};\n')

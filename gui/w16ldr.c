@@ -1443,6 +1443,18 @@ void FAR *w16_entry(int m, WORD ord)
     return MKFP(wm[m].seg[sg - 1].sel, off);
 }
 
+/* Konstanter Eintrag (Segment FEh) `ord`: 1 und *val = Wert, sonst 0
+   (GetProcAddress liefert dafuer wie Windows 3.1 FFFF:Wert) */
+int w16_const(int m, WORD ord, WORD FAR *val)
+{
+    WORD sg, off;
+    if (m < 0 || m >= NMOD || !wm[m].used || ent_lookup(&wm[m], ord, &sg, &off)
+        || sg != 0xFE)
+        return 0;
+    *val = off;
+    return 1;
+}
+
 /* Ordinalzahl zu einem exportierten Namen: residente Namen, dann die
    nicht residenten - beide liest es neu aus der Datei (die Kopftabellen
    gibt w16_load nach dem Laden frei; DAO2016.DLL hat ueber 16 KB

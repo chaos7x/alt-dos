@@ -3793,8 +3793,8 @@ gemessen, ohne den fremden Lader zu zerlegen:
 
 - `EntryAddrProc` liefert für Konstanten (`__WINFLAGS` KERNEL.178,
   `__AHINCR` …) wie Wine `NE_GetEntryPointEx` FFFFh:Wert – mit 0 meldete
-  OPTLOAD „Error loading module“. (`GetProcAddress` gibt für Konstanten
-  weiter 0.)
+  OPTLOAD „Error loading module“. (`GetProcAddress` seit 14.12.2026
+  ebenso.)
 - BootApp und LoadAppSeg laufen wie bei Wine auf einem eigenen,
   genullten Stapelsegment von FF00h Byte (`call16s` in `gui/gcrt.asm`).
   In der Moduldatenbank steht wie bei Wine `NE_CreateSegment` nur
@@ -3824,13 +3824,16 @@ gemessen, ohne den fremden Lader zu zerlegen:
 
 Dabei gefunden, nicht nur für selbstladende Programme:
 
-- **Profile:** „Schlüssel = Wert“ – steht vor dem „=“ ein Leerzeichen,
-  beginnt der Wert erst nach den Leerzeichen dahinter (NSHELL.LST
-  `TmpDirName = ~corel.t`, sonst legte NSHELL „C:\ ~corel.t“ an);
-  „Schlüssel=  Wert“ behält die Leerzeichen wie gemessen (R_KRNL
-  `Get.leerzeichen`). Ob Windows 3.1 den ersten Fall genauso macht, ist
-  noch nicht gegen die WfW-VM gemessen; MS-DOS 4.0 (`NameTrans`) lehnt
-  einen Namen mit Leerzeichen vorn ab, das Verhalten ist also nötig.
+- **Profile:** „Schlüssel = Wert“ – der Wert beginnt nach den
+  Leerzeichen/Tabs hinter dem „=“ (NSHELL.LST `TmpDirName = ~corel.t`,
+  sonst legte NSHELL „C:\ ~corel.t“ an). Seit 14.12.2026 gegen WfW 3.11
+  gemessen (R_KRNL `Profile.Roh.*`): Windows 3.1 kürzt Schlüssel und Wert
+  aus der Datei vorn und hinten immer, auch bei „Schlüssel=  Wert“; nur
+  einen gerade geschriebenen Wert liefert es bis zum Neuladen ungekürzt
+  aus seinem Zwischenspeicher (nicht nachgebildet, `abweich.txt`).
+- **GetProcAddress** liefert für Konstanten (Segment FEh, `__AHINCR`,
+  `__0000H` …) wie `EntryAddrProc` FFFFh:Wert (gemessen, R_KRNL
+  `Modul.GetProcAddress.*`; vorher 0).
 - **INI-Dateien bis 64 KB** (vorher 32.000 Byte; SETDATA.INI von
   CorelDRAW 5 hat 53 KB), gelesen und geschrieben in Stücken von 7000h.
 - **LDT bis 7.600 Einträge** (Kernel, `NLDT_MAX`, Stufen 512 → 2048 →

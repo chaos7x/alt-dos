@@ -166,6 +166,61 @@ static void t_prof(void)
     lg_num("Get.kein.ini", GetPrivateProfileString("A", "B", "x", b, sizeof(b), "Z:\\NIX\\NIX.INI"));
     WritePrivateProfileString(NULL, NULL, NULL, ini);   /* Puffer leeren */
     OpenFile(ini, (OFSTRUCT FAR *)b, OF_DELETE);
+    {                                   /* von Hand geschriebene Zeilen   */
+        static const char raw[] = "[Roh]\r\nA = eins\r\nB=  zwei\r\nC =drei  \r\n"
+                                  " D = vier\r\nE\t=\tfuenf\r\nF =\r\nG=  sieben  \r\n"
+                                  "H=\tacht\r\n";
+        HFILE f = _lcreat(ini, 0);
+        if (f != HFILE_ERROR) {
+            _lwrite(f, raw, sizeof(raw) - 1);
+            _lclose(f);
+        }
+        GetPrivateProfileString("Roh", "A", "?", b, sizeof(b), ini);
+        lg_str("Roh.A", b);
+        GetPrivateProfileString("Roh", "B", "?", b, sizeof(b), ini);
+        lg_str("Roh.B", b);
+        GetPrivateProfileString("Roh", "C", "?", b, sizeof(b), ini);
+        lg_str("Roh.C", b);
+        GetPrivateProfileString("Roh", "D", "?", b, sizeof(b), ini);
+        lg_str("Roh.D", b);
+        GetPrivateProfileString("Roh", "E", "?", b, sizeof(b), ini);
+        lg_str("Roh.E", b);
+        n = GetPrivateProfileString("Roh", "F", "?", b, sizeof(b), ini);
+        lg_str("Roh.F", b);
+        lg_num("Roh.F.len", n);
+        n = GetPrivateProfileString("Roh", NULL, "", b, sizeof(b), ini);
+        lg_bytes("Roh.Keys", (BYTE FAR *)b, n + 1);
+        GetPrivateProfileString("Roh", "G", "?", b, sizeof(b), ini);
+        lg_str("Roh.G", b);
+        GetPrivateProfileString("Roh", "H", "?", b, sizeof(b), ini);
+        lg_str("Roh.H", b);
+        WritePrivateProfileString("Roh", "I", "  neun", ini);
+        GetPrivateProfileString("Roh", "I", "?", b, sizeof(b), ini);
+        lg_str("Roh.I.geschrieben", b);
+        GetPrivateProfileString("Roh", "B", "?", b, sizeof(b), ini);
+        lg_str("Roh.B.danach", b);
+        WritePrivateProfileString(NULL, NULL, NULL, ini);
+        {                               /* Zeile "I" in der Datei         */
+            HFILE g = _lopen(ini, OF_READ);
+            int k, m = 0;
+            static char fb[200];
+            if (g != HFILE_ERROR) {
+                m = _lread(g, fb, sizeof(fb) - 1);
+                _lclose(g);
+            }
+            fb[m > 0 ? m : 0] = 0;
+            for (k = 0; k < m && !(fb[k] == 'I' && (k == 0 || fb[k - 1] == '\n')); k++)
+                ;
+            for (n = 0; k + n < m && fb[k + n] != '\r' && n < 20; n++)
+                ;
+            fb[k + n] = 0;
+            lg_str("Roh.I.datei", fb + k);
+        }
+        GetPrivateProfileString("Roh", "I", "?", b, sizeof(b), ini);
+        lg_str("Roh.I.neu", b);
+        WritePrivateProfileString(NULL, NULL, NULL, ini);
+        OpenFile(ini, (OFSTRUCT FAR *)b, OF_DELETE);
+    }
 }
 
 static void t_file(void)
@@ -456,6 +511,11 @@ static void t_mod(HINSTANCE hi)
     lg_yes("GetProcAddress.ord", GetProcAddress(k, MAKEINTRESOURCE(3)) ==
            GetProcAddress(k, "GETVERSION"));
     lg_yes("GetProcAddress.fehlt", GetProcAddress(k, "R_NIXDA") != 0);
+    /* Konstanten des KERNEL (Eintraege im Segment FEh) */
+    lg_hex("GetProcAddress.AHSHIFT", (DWORD)GetProcAddress(k, MAKEINTRESOURCE(113)));
+    lg_hex("GetProcAddress.AHINCR", (DWORD)GetProcAddress(k, MAKEINTRESOURCE(114)));
+    lg_hex("GetProcAddress.AHINCR.name", (DWORD)GetProcAddress(k, "__AHINCR"));
+    lg_hex("GetProcAddress.0000H.seg", HIWORD((DWORD)GetProcAddress(k, MAKEINTRESOURCE(183))));
     lg_num("GetModuleUsage.self", GetModuleUsage(hi));
     /* SEM_NOOPENFILEERRORBOX: sonst zeigt Windows 3.1 einen Dateifehler-
        Dialog und der Lauf wartet auf eine Taste */

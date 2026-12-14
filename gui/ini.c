@@ -228,13 +228,10 @@ static WORD key_find(WORD o, LPCSTR key, WORD FAR *v)
         for (q = a; q < e && IB[q] != '='; q++)
             ;
         if (q < e && same(a, q, key)) {
-            *v = q + 1;
-            /* "Name = Wert": steht vor dem "=" ein Leerzeichen, faengt
-               der Wert erst nach den Leerzeichen dahinter an (CorelDRAW 5,
-               NSHELL.LST "TmpDirName = ~corel.t" -> Verzeichnis
-               "~corel.t"); "Name=  Wert" behaelt sie wie Windows 3.1 */
-            if (q > a && (IB[q - 1] == ' ' || IB[q - 1] == '\t'))
-                *v = skipsp(q + 1, e);
+            /* Windows 3.1 liest den Wert ohne Leerzeichen/Tabs vorn und
+               hinten ("Name=  Wert", "Name = Wert" -> "Wert", gemessen
+               R_KRNL Profile.Roh.*; CorelDRAW 5 NSHELL.LST) */
+            *v = skipsp(q + 1, e);
             return o;
         }
     }
@@ -245,8 +242,9 @@ static WORD key_find(WORD o, LPCSTR key, WORD FAR *v)
 static short copy_val(WORD o, LPSTR buf, short n)
 {
     WORD e = lend(o), k = 0;
-    /* wie Windows 3.1: fuehrende Leerzeichen des Werts bleiben, nur
-       hinten wird gekuerzt (Win16-Vergleichstest R_KRNL) */
+    /* vorn kuerzt schon key_find; frisch geschriebene Werte liefert
+       Windows 3.1 bis zum Neuladen ungekuerzt aus dem Zwischenspeicher -
+       das bilden wir nicht nach (abweich.txt) */
     while (e > o && (IB[e - 1] == ' ' || IB[e - 1] == '\t'))
         e--;
     if (e - o >= 2 && (IB[o] == '"' || IB[o] == '\'') && IB[e - 1] == IB[o])

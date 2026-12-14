@@ -635,18 +635,25 @@ BOOL API IsDBCSLeadByte(WORD c) { (void)c; return 0; }
 DWORD API GetProcAddress(WORD hmod, LPCSTR name)
 {
     void FAR *fp;
-    WORD isc, ord;
+    WORD isc = 0, ord;
     int m;
     if (IS_BMOD(hmod)) {
         ord = SELOF(name) ? exp_byname(hmod - 0x100, name) : OFFOF(name);
         fp = ord ? exp_ord(hmod - 0x100, ord, &isc) : 0;
         if (!fp)
             glogn("GetProcAddress fehlt: Modul/Nummer ", ((hmod - 0x100) << 12) | ord);
-        return fp && !isc ? (DWORD)fp : 0;
+        /* Konstanten (__AHINCR, __0000H ...): Windows 3.1 liefert
+           FFFF:Wert (gemessen, R_KRNL Modul.GetProcAddress.*) */
+        if (isc)
+            return MAKELONG(OFFOF(fp), 0xFFFF);
+        return (DWORD)fp;
     }
     m = mod_of_inst(hmod);
     if (m >= 0) {
+        WORD cv;
         ord = SELOF(name) ? w16_ord_byname(m, name) : OFFOF(name);
+        if (ord && w16_const(m, ord, &cv))
+            return MAKELONG(cv, 0xFFFF);
         fp = ord ? w16_entry(m, ord) : 0;
         if (fp)
             return (DWORD)fp;

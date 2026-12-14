@@ -36,3 +36,5 @@ GDI.Bild.DIB4.SetDIBitsToDevice* gewollt Windows 3.1 (VGA-Treiber) liefert auf e
 GDI.Bild.DIB1.SetDIBitsToDevice* gewollt wie DIB4.SetDIBitsToDevice
 # Metadateien (R_MF)
 MF.Text.r14 gewollt eigene Systemschrift: GetObject(SYSTEM_FONT) liefert Hoehe und Namen, nicht Breite 7/fett/Familie der VGA-Systemschrift von Windows 3.1 (Satz CREATEFONTINDIRECT beim Waehlen der festen Schrift)
+KERNEL.Profile.Get.leerzeichen frei Windows 3.1 liefert frisch geschriebene Werte bis zum Neuladen ungekuerzt aus dem Zwischenspeicher; AT-DOS kuerzt vorn wie beim Lesen aus der Datei
+KERNEL.Profile.Roh.I.geschrieben frei wie Get.leerzeichen (Zwischenspeicher von Windows 3.1)
