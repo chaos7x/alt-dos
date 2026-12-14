@@ -1981,7 +1981,9 @@ waren 965 von 1213 Ordinalzahlen umgesetzt.
   Windows 95 (DrawEdge, DrawFrameControl, DrawState, DrawAnimatedRects),
   Kommunikation (OpenComm … über COMn), Fensterreste.
 - GDI: Haken `gx_hook` für Aufzeichnung (Metadateien mit den
-  Satznummern von Windows, Pfade), PlayMetaFile/EnumMetaFile, Arc/Chord/Pie/
+  Satznummern von Windows, seit 14.12.2026 Satz für Satz wie Windows 3.1
+  und ohne Zeichnen auf dem Metadatei-DC – `docs/WIN16-TEST.md`
+  „Metadateien (R_MF)“, Pfade), PlayMetaFile/EnumMetaFile, Arc/Chord/Pie/
   RoundRect über eine Sinustabelle, PolyBezier, FloodFill, echtes
   SaveDC/RestoreDC (16 Ebenen), GetROP2, SetDCOrg, OffsetClipRgn,
   IsGDIObject.

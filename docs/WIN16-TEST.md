@@ -1072,6 +1072,61 @@ mit Pinsel, StretchBlt-Arten, SetDIBitsToDevice auf Speicher-DCs
 CombineRgn mit nebeneinanderliegenden Rechtecken (Windows:
 SIMPLEREGION). Geprüft in QEMU (Programmlogik), Sollwerte aus WfW 3.11.
 
+### Metadateien (R_MF, 14.12.2026)
+
+`gui/demo/r_mf.c` (`R_MF.EXE`, in RUNALL) zeichnet zehn Metadateien auf
+(Zustand, Linien, Flächen, Text mit `R_TEST.FON`, Beschneidung,
+Regionen, Bitmaps/Musterpinsel, Palette, skaliert, Datei) und gibt jede
+über GetMetaFileBits Wort für Wort aus (Kopf, je Satz Nummer, Länge,
+Werte; DIB-Sätze ganz), dazu die Rückgaben der Aufrufe auf dem
+Metadatei-DC, EnumMetaFile (Satzfolge, belegte Plätze der Handle-
+Tabelle) und das Abspielen als Bild wie in R_GDI (`MF\nnnm.BMP`/`f`).
+Zufall bei Windows maskiert der Test: Bytes hinter der Null im
+Schriftnamen, Wort 2 von META_CREATEREGION (Zähler), Füllbytes der
+DIB-Zeilen. GetMetaFile auf eine fehlende Datei hält Windows 3.1 trotz
+SetErrorMode an – nicht im Test.
+
+Gemessen (Regeln wie Windows 3.1, umgesetzt in `gui/g16x.c`/`gdi.c`):
+- Ein Metadatei-DC zeichnet nichts (`dcv[].used` = 2, `dptr` liefert 0).
+  Set-Aufrufe, SaveDC/RestoreDC, Offset/Scale-Aufrufe, Clip-Aufrufe,
+  Zeichnen und RealizePalette liefern 1; Abfragen (GetMapMode, GetBkColor,
+  GetCurrentPosition, GetTextExtent …) 0; GetDeviceCaps nur TECHNOLOGY =
+  5 (DT_METAFILE). SelectObject liefert das vorher gewählte Objekt der
+  Art (am Anfang BLACK_PEN, WHITE_BRUSH, SYSTEM_FONT). FrameRgn kennt
+  Windows 3.1 dort nicht: 0, kein Satz.
+- Neu aufgezeichnet: SetPolyFillMode (0106), SetRelAbs (0105),
+  SetTextCharacterExtra (0108), SetTextJustification (020A),
+  Offset-/ScaleWindow/Viewport (020F, 0211, 0410, 0412), OffsetClipRgn
+  (0220), TextOut als 0521 (nicht ExtTextOut), PolyPolygon als 0538,
+  FillRgn/PaintRgn/InvertRgn (0228/012B/012A), SelectClipRgn als
+  CREATEREGION + SELECTOBJECT (die Region vergisst Windows danach – kein
+  DeleteObject-Satz), BitBlt/StretchBlt als DIBBITBLT/DIBSTRETCHBLT mit
+  der ganzen Quellbitmap als DIB (ohne Quelle 0940 mit einem Wort mehr),
+  Musterpinsel als DIBCREATEPATTERNBRUSH (0142), Paletten (00F7 + 0234,
+  DEFAULT_PALETTE mit den 20 Grundfarben), DeleteObject (01F0, Platz
+  wird frei; feste Objekte nicht).
+- CREATEFONTINDIRECT nimmt LOGFONT nur bis zum Namen: (Länge + 21) / 2
+  Worte. CREATEREGION: Streifen gleicher x-Werte von oben nach unten
+  (Zahl, y0, y1, x-Paare, Zahl), Kopf 0, 6, Zähler, 0, Bytes = Worte · 2
+  + 2, Streifen, größte Zahl, Hülle.
+- Datei-Metadateien: das Handle hat im Kopf Art 2 (CloseMetaFile mit
+  Namen, GetMetaFile, CopyMetaFile in eine Datei), die Datei Art 1;
+  CopyMetaFile in den Speicher aus einer Datei-Metadatei zählt im Kopf 3
+  Worte mehr.
+- Abspielen: DIBBITBLT/DIBSTRETCHBLT ohne DIB erst ab Länge > 12 bzw. 13
+  erkennen; Musterpinsel aus dem DIB; Regionen aus den Streifen;
+  SELECTOBJECT einer Region = SelectClipRgn.
+- Nebenbei im GDI: TA_RIGHT zieht den Überhang (künstlich fett) mit ab;
+  WINDING mit offenen Ringen, deren Umlauf nicht auf 0 zurückkehrt,
+  füllt bis zur letzten Kante; PATINVERT mit NULL_BRUSH ändert nichts.
+
+Stand: 308 gleich, 1 gewollt (eigene Systemschrift bei GetObject),
+4 ungeklärt – nur Bildpunkte, die zu den GDI-Sonderfällen am Schluss
+gehören: gestrichelte Bögen (PS_DOT auf Arc, Windows zählt anders als
+bei Linien), Endpunkt einer Sehne bei gerader Ellipsenhöhe, ein
+Gleichstand auf einer steilen Kante. Gegenprobe Windows 3.11 erweitert
+und Standard: alle 313 Werte gleich.
+
 ## Grenzen und Regeln
 
 - Prüfstufen: die Tests sind Programmlogik, QEMU genügt für AT-DOS;

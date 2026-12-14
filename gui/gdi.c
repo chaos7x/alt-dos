@@ -2014,10 +2014,23 @@ short API CombineRgn(WORD d, WORD a, WORD b, short mode)
     return rkind(pd);
 }
 short API FillRect(HDC dc, const RECT FAR *r, HBRUSH b);
+extern BYTE gx_hook;
+int  gx_ismf(HDC h);
+short pal_count(WORD hp);
+#define GXMF(h)  (gx_hook && gx_ismf(h))
+int  gx_delobj(HGDIOBJ o);
+HGDIOBJ gx_lastsel(void);
+int  gx_rgnop(HDC h, WORD fn, WORD rgn, HBRUSH b);
+int  gx_polypoly(HDC h, const POINT FAR *p, const short FAR *c, short n);
+int  gx_textout(HDC h, short x, short y, LPCSTR s, short n);
+int  gx_blt(HDC hd, short x, short y, short w, short hh, HDC hs, short sx, short sy,
+            short sw, short sh, DWORD rop, int st);
 BOOL API FillRgn(HDC dc, WORD rgn, HBRUSH b)
 {
     struct clip FAR *p = rptr(rgn);
     short i;
+    if (GXMF(dc))
+        return gx_rgnop(dc, 0x0228, rgn, b);
     if (!p)
         return 0;
     for (i = 0; i < p->n; i++)
@@ -2306,7 +2319,7 @@ static struct dcs FAR *dptr(HDC h)
 {
     WORD i = (((WORD)h) & 0xFF) >> 2;
     struct dcs FAR *d;
-    if ((h & 0xF000u) != 0x7000u || (h & 3) || i >= NDC || !dcv[i].used ||
+    if ((h & 0xF000u) != 0x7000u || (h & 3) || i >= NDC || dcv[i].used != 1 ||
         ((h >> 8) & 15) != dgen[i])
         return 0;
     d = &dcv[i];
@@ -2817,6 +2830,17 @@ static BYTE pb_new(BYTE kind, const DWORD FAR *px)
         }
     return 0;
 }
+/* Musterpinsel fuer Metadateien (g16x.c): 64 Punkte, Art 1 farbig,
+   2 einfarbig (1 = Hintergrund); 0 = kein Muster */
+int gdi_patbits(HGDIOBJ o, DWORD FAR *px)
+{
+    struct gobj *g = optr(o);
+    BYTE k;
+    if (!g || g->type != OB_BRUSH || !g->width || (k = pbk[g->width - 1]) == 0 || k > 2)
+        return 0;
+    fmemcpy(px, PB(g->width - 1), 256);
+    return k;
+}
 static BYTE mint[8], nmint;             /* s. ropb                       */
 static DWORD ropb(BYTE r3, DWORD P, DWORD S, DWORD D);
 static BOOL blt_i(HDC hd, short x, short y, short w, short h,
@@ -3178,19 +3202,34 @@ BYTE gx_hook;
 int gx_rec(HDC h, WORD fn, WORD n, const short FAR *p);
 int gx_text(HDC h, short x, short y, WORD opt, const RECT FAR *r, LPCSTR s, WORD n, const short FAR *dx);
 #define GXR(h, fn, n, a)  (gx_hook && gx_rec(h, fn, n, (const short FAR *)(a)))
+/* Metadatei-DC (g16x.c): Windows 3.1 zeichnet dort nichts, Set-Aufrufe
+   liefern 1, Abfragen 0 (R_MF) - dptr kennt solche DCs nicht (used 2) */
+void dc_mfmark(HDC h, int on)
+{
+    WORD i = (((WORD)h) & 0xFF) >> 2;
+    if (i < NDC && dcv[i].used)
+        dcv[i].used = (BYTE)(on ? 2 : 1);
+}
+/* Bitmap eines Speicher-DC (Metadatei: BitBlt als DIB) */
+HGDIOBJ dc_bitmap(HDC h)
+{
+    struct dcs FAR *d = dptr(h);
+    return d && d->mem ? d->bmo : 0;
+}
 
 HGDIOBJ API SelectObject(HDC h, HGDIOBJ o)
 {
     struct dcs FAR *d = dptr(h);
     struct gobj *g = optr(o);
     HGDIOBJ old = 0;
-    if (!d || !g)
-        return 0;
-    if (gx_hook) {
+    if (gx_hook && (g || pal_count(o) >= 0)) {
         short a[1];
         a[0] = o;
-        gx_rec(h, 0x012D, 1, a);
+        if (gx_rec(h, 0x012D, 1, a) == 2)
+            return gx_lastsel();
     }
+    if (!d || !g)
+        return 0;
     switch (g->type) {
     case OB_PEN: old = d->pen; d->pen = o; break;
     case OB_BRUSH: old = d->brush; d->brush = o; break;
@@ -3208,6 +3247,8 @@ int pal_delete(WORD hp);
 BOOL API DeleteObject(HGDIOBJ o)
 {
     struct gobj *g = optr(o);
+    if (gx_hook)                        /* Metadatei: DeleteObject-Satz */
+        gx_delobj(o);
     if (pal_delete(o))
         return 1;
     if (!g || g->stock)
@@ -3411,7 +3452,8 @@ DWORD API SetTextColor(HDC h, DWORD c)
         short gxa[2];
         gxa[0] = (short)c;
         gxa[1] = (short)(c >> 16);
-        gx_rec(h, 0x0209, 2, gxa);
+        if (gx_rec(h, 0x0209, 2, gxa) == 2)
+            return 1;
     }
     if (!d) return 0;
     o = d->tcol; d->tcol = c;
@@ -3425,7 +3467,8 @@ DWORD API SetBkColor(HDC h, DWORD c)
         short gxa[2];
         gxa[0] = (short)c;
         gxa[1] = (short)(c >> 16);
-        gx_rec(h, 0x0201, 2, gxa);
+        if (gx_rec(h, 0x0201, 2, gxa) == 2)
+            return 1;
     }
     if (!d) return 0;
     o = d->bcol; d->bcol = c;
@@ -3440,7 +3483,8 @@ short API SetBkMode(HDC h, short m)
     if (gx_hook) {
         short gxa[1];
         gxa[0] = m;
-        gx_rec(h, 0x0102, 1, gxa);
+        if (gx_rec(h, 0x0102, 1, gxa) == 2)
+            return 1;
     }
     if (!d) return 0;
     o = d->bkmode; d->bkmode = (BYTE)m;
@@ -3454,7 +3498,8 @@ short API SetROP2(HDC h, short r)
     if (gx_hook) {
         short gxa[1];
         gxa[0] = r;
-        gx_rec(h, 0x0104, 1, gxa);
+        if (gx_rec(h, 0x0104, 1, gxa) == 2)
+            return 1;
     }
     if (!d) return 0;
     o = d->rop2; d->rop2 = (BYTE)r;
@@ -3472,7 +3517,8 @@ WORD API SetTextAlign(HDC h, WORD a)
     if (gx_hook) {
         short gxa[1];
         gxa[0] = a;
-        gx_rec(h, 0x012E, 1, gxa);
+        if (gx_rec(h, 0x012E, 1, gxa) == 2)
+            return 1;
     }
     if (!d) return 0;
     o = d->talign; d->talign = a;
@@ -3485,7 +3531,8 @@ short API SetMapMode(HDC h, short m)
     if (gx_hook) {
         short gxa[1];
         gxa[0] = m;
-        gx_rec(h, 0x0103, 1, gxa);
+        if (gx_rec(h, 0x0103, 1, gxa) == 2)
+            return 1;
     }
     if (!d) return 0;
     o = d->mm;
@@ -3512,7 +3559,8 @@ DWORD API SetWindowExt(HDC h, short x, short y)
         short gxa[2];
         gxa[0] = x;
         gxa[1] = y;
-        gx_rec(h, 0x020C, 2, gxa);
+        if (gx_rec(h, 0x020C, 2, gxa) == 2)
+            return 1;
     }
     if (!d) return 0;
     o = MAKELONG(d->wex, d->wey);
@@ -3531,7 +3579,8 @@ DWORD API SetViewportExt(HDC h, short x, short y)
         short gxa[2];
         gxa[0] = x;
         gxa[1] = y;
-        gx_rec(h, 0x020E, 2, gxa);
+        if (gx_rec(h, 0x020E, 2, gxa) == 2)
+            return 1;
     }
     if (!d) return 0;
     o = MAKELONG(d->vex, d->vey);
@@ -3550,6 +3599,13 @@ DWORD API OffsetViewportOrg(HDC h, short x, short y)
 {
     struct dcs FAR *d = dptr(h);
     DWORD o;
+    if (gx_hook) {
+        short gxa[2];
+        gxa[0] = x;
+        gxa[1] = y;
+        if (gx_rec(h, 0x0211, 2, gxa) == 2)
+            return 1;
+    }
     if (!d) return 0;
     o = MAKELONG(d->vox, d->voy);
     d->vox += x; d->voy += y;
@@ -3559,6 +3615,13 @@ DWORD API OffsetWindowOrg(HDC h, short x, short y)
 {
     struct dcs FAR *d = dptr(h);
     DWORD o;
+    if (gx_hook) {
+        short gxa[2];
+        gxa[0] = x;
+        gxa[1] = y;
+        if (gx_rec(h, 0x020F, 2, gxa) == 2)
+            return 1;
+    }
     if (!d) return 0;
     o = MAKELONG(d->wox, d->woy);
     d->wox += x; d->woy += y;
@@ -3572,7 +3635,8 @@ DWORD API SetWindowOrg(HDC h, short x, short y)
         short gxa[2];
         gxa[0] = x;
         gxa[1] = y;
-        gx_rec(h, 0x020B, 2, gxa);
+        if (gx_rec(h, 0x020B, 2, gxa) == 2)
+            return 1;
     }
     if (!d) return 0;
     o = MAKELONG(d->wox, d->woy);
@@ -3587,7 +3651,8 @@ DWORD API SetViewportOrg(HDC h, short x, short y)
         short gxa[2];
         gxa[0] = x;
         gxa[1] = y;
-        gx_rec(h, 0x020D, 2, gxa);
+        if (gx_rec(h, 0x020D, 2, gxa) == 2)
+            return 1;
     }
     if (!d) return 0;
     o = MAKELONG(d->vox, d->voy);
@@ -3628,7 +3693,10 @@ DWORD API GetNearestColor(HDC h, DWORD c)
 
 short API GetDeviceCaps(HDC h, short i)
 {
-    short v = prn_caps(h, i);           /* Drucker (print.c)            */
+    short v;
+    if (GXMF(h))                        /* Metadatei: nur DT_METAFILE   */
+        return i == 2 ? 5 : 0;
+    v = prn_caps(h, i);                 /* Drucker (print.c)            */
     if (v != (short)0x8000)
         return v;
     switch (i) {
@@ -3712,8 +3780,8 @@ static BOOL tt_text(struct dcs FAR *d, HDC h, int t, BYTE FAR *l, short X, short
         w = tx_width(d, h, t, s, n);
         ex = LSX(d, GetTextCharacterExtra(h));
     }
-    if ((d->talign & 6) == 2)           /* TA_RIGHT                     */
-        X -= w;
+    if ((d->talign & 6) == 2)           /* TA_RIGHT: mit Ueberhang (R_MF */
+        X -= w + ov;                    /* Text, kuenstlich fett)        */
     else if ((d->talign & 6) == 6)      /* TA_CENTER                    */
         X -= w / 2;
     if ((d->talign & 24) == 8)          /* TA_BOTTOM                    */
@@ -3884,12 +3952,16 @@ BOOL API ExtTextOut(HDC h, short x, short y, WORD opt, LPRECT r, LPCSTR s, WORD 
 }
 BOOL API TextOut(HDC h, short x, short y, LPCSTR s, short n)
 {
+    if (GXMF(h))
+        return gx_textout(h, x, y, s, n);
     return ExtTextOut(h, x, y, 0, 0, s, n, 0);
 }
 DWORD API GetTextExtent(HDC h, LPCSTR s, short n)
 {
     struct dcs FAR *d = dptr(h);
     int t = d ? font_tt(d->font, 0) : -1;
+    if (!d && GXMF(h))
+        return 0;
     if (t >= 0)                         /* leer: 0/0 wie Windows 3.1     */
         return n <= 0 ? 0 : MAKELONG(DSX(d, tx_width(d, h, t, s, n) + tt_overhang(t)),
                                      DSY(d, tt_metrics(t)->height));
@@ -3980,7 +4052,8 @@ DWORD API MoveTo(HDC h, short x, short y)
         short gxa[2];
         gxa[0] = x;
         gxa[1] = y;
-        gx_rec(h, 0x0214, 2, gxa);
+        if (gx_rec(h, 0x0214, 2, gxa) == 2)
+            return 1;
     }
     if (!d) return 0;
     o = MAKELONG(d->cx, d->cy);
@@ -4079,6 +4152,13 @@ static void pfill(struct dcs FAR *d, short n, PIX c, struct gobj *br)
                     pxs[k++] = pxs[i];
                 }
             }
+            if (w && m) {                       /* offene Ringe: Umlauf
+                                                   kehrt nicht auf 0 -
+                                                   bis zur letzten Kante
+                                                   (R_MF Flaechen)        */
+                pxs[k++] = xs;
+                pxs[k++] = pxs[m - 1];
+            }
             m = k;
         }
         for (i = 0; i + 1 < m; i += 2)
@@ -4122,7 +4202,9 @@ BOOL API PolyPolygon(HDC h, POINT FAR *p, short FAR *c, short n)
     struct dcs FAR *d = dptr(h);
     struct gobj *br;
     short i, k, t = 0, o;
-    if (gx_hook || !d || n <= 0 || n > 32) {    /* Aufzeichnen: je Ring  */
+    if (GXMF(h))
+        return gx_polypoly(h, p, c, n);
+    if (gx_hook || !d || n <= 0 || n > 32) {    /* Pfad: je Ring         */
         for (i = 0; i < n; i++) {
             Polygon(h, p, c[i]);
             p += c[i];
@@ -4733,6 +4815,9 @@ BOOL API PatBlt(HDC h, short x, short y, short w, short hh, DWORD rop)
     }
     if (!d) return 0;
     br = optr(d->brush);
+    if (rop == 0x005A0049UL && (!br || br->style == 1))  /* PATINVERT mit
+                                           NULL_BRUSH: unveraendert (R_MF) */
+        return 1;
     if (rop == 0x00F00021UL && br && br->style != 1) {  /* PATCOPY  */
         short x0 = LX(d, x), y0 = LY(d, y), x1 = LX(d, x + w), y1 = LY(d, y + hh), t;
         if (x1 < x0) { t = x0; x0 = x1; x1 = t; }
@@ -4818,10 +4903,10 @@ short API SaveDC(HDC h)
     struct dcs FAR *d = dptr(h);
     WORD slot = (((WORD)h) & 0xFF) >> 2;
     short k, f = -1, lv = 0;
+    if (gx_hook && gx_rec(h, 0x001E, 0, 0) == 2)
+        return 1;
     if (!d)
         return 0;
-    if (gx_hook)
-        gx_rec(h, 0x001E, 0, 0);
     for (k = 0; k < NSAVE; k++) {
         if (dsv_dc[k] == slot + 1 && dsv_lv[k] > lv)
             lv = dsv_lv[k];
@@ -4844,13 +4929,14 @@ BOOL API RestoreDC(HDC h, short n)
     BYTE used, paint, mem, client;
     HWND hw;
     HGDIOBJ bmo;
-    if (!d)
-        return 0;
     if (gx_hook) {
         short a[1];
         a[0] = n;
-        gx_rec(h, 0x0127, 1, a);
+        if (gx_rec(h, 0x0127, 1, a) == 2)
+            return 1;
     }
+    if (!d)
+        return 0;
     for (k = 0; k < NSAVE; k++)
         if (dsv_dc[k] == slot + 1 && dsv_lv[k] > top)
             top = dsv_lv[k];
@@ -4918,7 +5004,8 @@ short API ExcludeClipRect(HDC h, short l, short t, short r, short b)
         gxa[1] = t;
         gxa[2] = r;
         gxa[3] = b;
-        gx_rec(h, 0x0415, 4, gxa);
+        if (gx_rec(h, 0x0415, 4, gxa) == 2)
+            return 1;
     }
     if (!d) return 0;
     q.left = LX(d, l); q.top = LY(d, t); q.right = LX(d, r); q.bottom = LY(d, b);
@@ -4935,7 +5022,8 @@ short API IntersectClipRect(HDC h, short l, short t, short r, short b)
         gxa[1] = t;
         gxa[2] = r;
         gxa[3] = b;
-        gx_rec(h, 0x0416, 4, gxa);
+        if (gx_rec(h, 0x0416, 4, gxa) == 2)
+            return 1;
     }
     if (!d) return 0;
     q.left = LX(d, l); q.top = LY(d, t); q.right = LX(d, r); q.bottom = LY(d, b);
@@ -4962,6 +5050,13 @@ short API OffsetClipRgn(HDC h, short x, short y)
     struct wnd FAR *w;
     short i;
     RECT q;
+    if (gx_hook) {
+        short gxa[2];
+        gxa[0] = x;
+        gxa[1] = y;
+        if (gx_rec(h, 0x0220, 2, gxa) == 2)
+            return 1;
+    }
     if (!d) return 0;
     for (i = 0; i < d->c.n; i++) {
         d->c.r[i].left += x; d->c.r[i].right += x;
@@ -6521,6 +6616,8 @@ BOOL API BitBlt(HDC hd, short x, short y, short w, short h, HDC hs, short sx, sh
     BYTE r3 = (BYTE)(rop >> 16);
     struct bmp *bb = q && q->mem && q->mm == 1 && (((r3 >> 2) ^ r3) & 0x33) && z && z->mm == 1
                      ? bptr(q->bmo) : 0;
+    if (!z && GXMF(hd))                 /* Metadatei: DIBBITBLT          */
+        return gx_blt(hd, x, y, w, h, hs, sx, sy, w, h, rop, 0);
     if (bb) {
         short px = LX(q, sx), py = LY(q, sy), k;
         if (px < 0) { k = -px; x += k; sx += k; w -= k; px = 0; }
@@ -6592,6 +6689,8 @@ int gdi_dcscroll(HDC h, short dx, short dy, const RECT FAR *s, RECT FAR *a)
 BOOL API StretchBlt(HDC hd, short x, short y, short w, short h, HDC hs,
                     short sx, short sy, short sw, short sh, DWORD rop)
 {
+    if (GXMF(hd))                       /* Metadatei: DIBSTRETCHBLT      */
+        return gx_blt(hd, x, y, w, h, hs, sx, sy, sw, sh, rop, 1);
     return blt(hd, x, y, w, h, hs, sx, sy, sw, sh, rop);
 }
 
@@ -7072,6 +7171,13 @@ WORD API DeleteMetaFile(WORD m) { if (m) GlobalFree(m); return 1; }
 short API SetTextJustification(HDC h, short extra, short n)
 {
     struct dcs FAR *d = dptr(h);
+    if (gx_hook) {
+        short gxa[2];
+        gxa[0] = extra;
+        gxa[1] = n;
+        if (gx_rec(h, 0x020A, 2, gxa) == 2)
+            return 1;
+    }
     if (!d)
         return 0;
     d->jx = n > 0 ? extra : 0;
@@ -7084,6 +7190,8 @@ short API SelectClipRgn(HDC h, WORD rgn)
 {
     struct dcs FAR *d = dptr(h);
     struct wnd FAR *w;
+    if (GXMF(h))                        /* Metadatei: Region waehlen    */
+        return gx_rgnop(h, 0x012D, rgn, 0);
     if (!d)
         return 0;
     /* erst der sichtbare Bereich (Fenster, bei BeginPaint nur das Neu-
@@ -7423,6 +7531,9 @@ static struct { HDC dc; WORD hp; BYTE bg; } __far dcp[NDCP];
 WORD API SelectPalette(HDC h, WORD hp, BOOL bg)
 {
     WORD i, f = NDCP, o = GetStockObject(15);
+    if (GXMF(h))                        /* Metadatei: CREATEPALETTE +
+                                           SELECTPALETTE                 */
+        return gx_rgnop(h, 0x0234, hp, 0);
     for (i = 0; i < NDCP; i++) {
         if (dcp[i].dc == h) {
             o = dcp[i].hp;
@@ -7473,9 +7584,12 @@ void gdi_dcpal_drop(HDC h)
    WM_PALETTECHANGED an die obersten Fenster (user_palchg) */
 WORD API RealizePalette(HDC h)
 {
-    int j = dc_palj(h);
+    int j;
     WORD i, r;
     struct dcs FAR *d = dptr(h);
+    if (gx_hook && gx_rec(h, 0x0035, 0, 0) == 2)
+        return 1;
+    j = dc_palj(h);
     if (j < 0 || !b8 || hc || !d)
         return 0;
     for (i = 0; i < NDCP && dcp[i].dc != h; i++)
@@ -8147,23 +8261,20 @@ DWORD gdi_dsinfo(HGDIOBJ o, BYTE FAR *bi)
 
 /* Metadateien: Bytes im Speicherblock (Handle = Block) */
 DWORD API GlobalSize(WORD h);
-WORD API CopyMetaFile(WORD mf, LPCSTR name)
-{
-    DWORD n = GlobalSize(mf);
-    WORD c;
-    (void)name;
-    if (!n || n > 0xFFF0UL || (c = GlobalAlloc(0x0042, n)) == 0)
-        return 0;
-    fmemcpy((void FAR *)GlobalLock(c), (void FAR *)GlobalLock(mf), (WORD)n);
-    return c;
-}
 WORD API GetMetaFileBits(WORD mf) { return mf; }
 WORD API SetMetaFileBits(WORD m) { return m; }
 WORD API SetMetaFileBitsBetter(WORD m) { return m; }
 
 DWORD API ScaleViewportExt(HDC h, short xn, short xd, short yn, short yd)
 {
-    DWORD o = GetViewportExt(h);
+    DWORD o;
+    if (gx_hook) {
+        short gxa[4];
+        gxa[0] = xn; gxa[1] = xd; gxa[2] = yn; gxa[3] = yd;
+        if (gx_rec(h, 0x0412, 4, gxa) == 2)
+            return 1;
+    }
+    o = GetViewportExt(h);
     if (xd && yd)
         SetViewportExt(h, (short)((long)(short)LOWORD(o) * xn / xd),
                        (short)((long)(short)HIWORD(o) * yn / yd));
@@ -8301,6 +8412,8 @@ int API UnicodeToAnsi(const BYTE FAR *src, char FAR *dst)
 BOOL API PaintRgn(HDC h, WORD rgn)
 {
     struct dcs FAR *d = dptr(h);
+    if (GXMF(h))
+        return gx_rgnop(h, 0x012B, rgn, 0);
     return d ? FillRgn(h, rgn, d->brush) : 0;
 }
 BOOL API InvertRgn(HDC h, WORD rgn)
@@ -8308,6 +8421,8 @@ BOOL API InvertRgn(HDC h, WORD rgn)
     struct clip FAR *p = rptr(rgn);
     short i;
     void dc_invert(HDC dc, const RECT FAR *r);
+    if (GXMF(h))
+        return gx_rgnop(h, 0x012A, rgn, 0);
     if (!p)
         return 0;
     for (i = 0; i < p->n; i++)

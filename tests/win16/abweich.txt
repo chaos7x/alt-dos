@@ -34,3 +34,5 @@ GDI.Rgn.RectInRegion.teils frei dokumentiert ist BOOL (ungleich 0); Windows 3.1 
 GDI.Rgn.RectVisible.teils frei wie RectInRegion.teils (Windows 3.1: 0101h)
 GDI.Bild.DIB4.SetDIBitsToDevice* gewollt Windows 3.1 (VGA-Treiber) liefert auf einer Speicher-DC -1 und zeichnet nichts; AT-DOS zeichnet und liefert die Zeilenzahl (Bild in eigener Bitmap, Bild von d unberuehrt)
 GDI.Bild.DIB1.SetDIBitsToDevice* gewollt wie DIB4.SetDIBitsToDevice
+# Metadateien (R_MF)
+MF.Text.r14 gewollt eigene Systemschrift: GetObject(SYSTEM_FONT) liefert Hoehe und Namen, nicht Breite 7/fett/Familie der VGA-Systemschrift von Windows 3.1 (Satz CREATEFONTINDIRECT beim Waehlen der festen Schrift)

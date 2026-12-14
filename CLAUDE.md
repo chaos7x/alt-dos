@@ -129,7 +129,8 @@ Regeln auf `main` (6.0); für `5.x` gelten weiter die 5.0-Regeln (nur
 
 Setup-Disketten (Verlauf in `docs/VERSIONEN.md`): `copy_files` = Diskette 1,
 `copy_extra` = Diskette 2, Disketten 3/4 über `HDDOS3`/`HDDOS4`/`HDMDOS`, Diskette 5
-(seit 12.12.2026) Dateisystem-Module über `HDSYS5`;
+(seit 12.12.2026) Dateisystem-Module über `HDSYS5`, seit 14.12.2026
+auch `\DOS` über `HDDOS5` (PSTREE/TOP, Diskette 3 war voll);
 neue Werkzeuge nur auf späteren Disketten bzw. der Platte eintragen
 (`HDDOS`, `HDDEMO`) – Diskette 1 ist voll. Neue Netzkartentreiber in
 `HDSYS4` (Diskette 4, `\DOS\SYSTEM`); SETUP erkennt sie über
@@ -647,7 +648,9 @@ Was erledigt ist, steht mit Prüfung in den Dokumenten unter `docs/`
   pixelgenau über CRC + BMP, `tools/w16gdi.py`; Pinselraster, nächste
   Farbe und Schwarzweiß wie Windows 3.1, 12.12.2026; `gui/demo/r_txt.c`:
   Text und Schriften mit eigener Testschrift `R_TEST.FON` aus
-  `tools/mkfon.py`, 0 ungeklärt, 14.12.2026; als Nächstes Metadateien,
+  `tools/mkfon.py`, 0 ungeklärt, 14.12.2026; `gui/demo/r_mf.c`:
+  Metadateien (Sätze Wort für Wort, Metadatei-DC zeichnet nicht), 4
+  Bildpunkt-Reste, 14.12.2026; als Nächstes
   Drucker-DCs, Paletten, Zwischenablage/DDE/OLE/Hooks, die R_GDI-
   Ellipsenreste zum Schluss) – `docs/WIN16-TEST.md`.
 - **GUI mit 2 MB** erledigt (11.12.2026, vom Nutzer vorgezogen: der

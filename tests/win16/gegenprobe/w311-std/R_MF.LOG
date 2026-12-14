@@ -1,0 +1,324 @@
+# R_MF, Windows 3.10, DOS 6.22, WinFlags 0419
+MF.AddFontResource 4
+MF.Zustand.CreateMetaFile ja
+MF.Zustand.r.SetMapMode 1
+MF.Zustand.r.SetWindowOrg 1
+MF.Zustand.r.SetWindowExt 1
+MF.Zustand.r.SetBkColor 1
+MF.Zustand.r.SetBkMode 1
+MF.Zustand.r.SetTextColor 1
+MF.Zustand.r.SetROP2 1
+MF.Zustand.r.SetTextAlign 1
+MF.Zustand.r.SetPolyFillMode 1
+MF.Zustand.r.SetStretchBltMode 1
+MF.Zustand.r.SetTextCharacterExtra 1
+MF.Zustand.r.SetRelAbs 1
+MF.Zustand.r.SaveDC 1
+MF.Zustand.r.OffsetWindowOrg 1
+MF.Zustand.r.ScaleWindowExt 1
+MF.Zustand.r.RestoreDC 1
+MF.Zustand.r.Rectangle 1
+MF.Zustand.r.GetDeviceCaps 5
+MF.Zustand.r.GetMapMode 0
+MF.Zustand.r.GetBkColor 0
+MF.Zustand.r.GetTextColor 0
+MF.Zustand.r.GetCurrentPosition 0
+MF.Zustand.r.GetWindowExt 0
+MF.Zustand.CloseMetaFile ja
+MF.Zustand.GetMetaFileBits ja
+MF.Zustand.kopf 0001 0009 0300 005A 0000 0000 0007 0000 0000
+MF.Zustand.r00 0103 4: 0008
+MF.Zustand.r01 020B 5: FFFB FFF6
+MF.Zustand.r02 020C 5: 0064 00C8
+MF.Zustand.r03 0201 5: 0000 00FF
+MF.Zustand.r04 0102 4: 0001
+MF.Zustand.r05 0209 5: 00FF 0000
+MF.Zustand.r06 0104 4: 000D
+MF.Zustand.r07 012E 4: 0000
+MF.Zustand.r08 0106 4: 0002
+MF.Zustand.r09 0107 4: 0003
+MF.Zustand.r10 0108 4: 0001
+MF.Zustand.r11 0105 4: 0001
+MF.Zustand.r12 001E 3:
+MF.Zustand.r13 020F 5: 0003 0002
+MF.Zustand.r14 0410 7: 0001 0001 0001 0001
+MF.Zustand.r15 0127 4: FFFF
+MF.Zustand.r16 041B 7: 0032 0064 0000 0000
+MF.Zustand.r17 0000 3:
+MF.Zustand.SetMetaFileBits ja
+MF.Zustand.play ja
+MF.Zustand.m 2E6F0975 #001
+MF.Zustand.play ja
+MF.Zustand.f 86A26AC7 #002
+MF.Zustand.enum  103 20B 20C 201 102 209 104 12E 106 107 108 105 1E 20F 410 127 41B
+MF.Zustand.enum.n rc1 n17 ob0
+MF.Zustand.DeleteMetaFile ja
+MF.Linien.CreateMetaFile ja
+MF.Linien.r.SelectObject alt
+MF.Linien.r.MoveTo 1
+MF.Linien.r.LineTo 1
+MF.Linien.r.Polyline 1
+MF.Linien.r.Arc 1
+MF.Linien.r.SetPixel 1
+MF.Linien.CloseMetaFile ja
+MF.Linien.GetMetaFileBits ja
+MF.Linien.kopf 0001 0009 0300 006E 0000 0003 000C 0000 0000
+MF.Linien.r00 02FA 8: 0000 0001 0000 00FF 0000
+MF.Linien.r01 012D 4: 0000
+MF.Linien.r02 0214 5: 0002 0002
+MF.Linien.r03 0213 5: 000A 005A
+MF.Linien.r04 0325 12: 0004 0005 0028 0014 0005 0028 001E 003C 0008
+MF.Linien.r05 02FA 8: 0002 0001 0000 0000 00FF
+MF.Linien.r06 012D 4: 0001
+MF.Linien.r07 0817 11: 001C 0032 001C 005E 002E 005E 000A 0032
+MF.Linien.r08 012D 4: 0000
+MF.Linien.r09 0213 5: 002E 005A
+MF.Linien.r10 041F 7: 0000 0000 002E 0001
+MF.Linien.r11 02FA 8: 0000 0000 0000 0000 0000
+MF.Linien.r12 012D 4: 0002
+MF.Linien.r13 0213 5: 002E 0002
+MF.Linien.r14 01F0 4: 0000
+MF.Linien.r15 01F0 4: 0001
+MF.Linien.r16 0000 3:
+MF.Linien.SetMetaFileBits ja
+MF.Linien.play ja
+MF.Linien.m 8006201E #003
+MF.Linien.play ja
+MF.Linien.f 4F8EB08B #004
+MF.Linien.enum  2FA 12D 214 213 325 2FA 12D 817 12D 213 41F 2FA 12D 213 1F0 1F0
+MF.Linien.enum.n rc1 n16 ob1
+MF.Linien.DeleteMetaFile ja
+MF.Flaechen.CreateMetaFile ja
+MF.Flaechen.r.Rectangle 1
+MF.Flaechen.r.Ellipse 1
+MF.Flaechen.r.RoundRect 1
+MF.Flaechen.r.Polygon 1
+MF.Flaechen.r.PolyPolygon 1
+MF.Flaechen.r.Pie 1
+MF.Flaechen.r.Chord 1
+MF.Flaechen.r.PatBlt 1
+MF.Flaechen.r.DeleteObject 1
+MF.Flaechen.CloseMetaFile ja
+MF.Flaechen.GetMetaFileBits ja
+MF.Flaechen.kopf 0001 0009 0300 009A 0000 0004 0012 0000 0000
+MF.Flaechen.r00 02FC 7: 0000 FF00 0000 0000
+MF.Flaechen.r01 012D 4: 0000
+MF.Flaechen.r02 041B 7: 0014 001E 0002 0002
+MF.Flaechen.r03 0418 7: 0014 003C 0002 0020
+MF.Flaechen.r04 02FC 7: 0002 0000 0000 0005
+MF.Flaechen.r05 012D 4: 0001
+MF.Flaechen.r06 061C 9: 0008 0008 0014 005E 0002 003E
+MF.Flaechen.r07 0106 4: 0002
+MF.Flaechen.r08 0324 14: 0005 0032 0004 0046 002C 001E 0014 0046 0014 001E 002C
+MF.Flaechen.r09 02FC 7: 0000 8080 0080 0000
+MF.Flaechen.r10 012D 4: 0002
+MF.Flaechen.r11 0538 18: 0002 0003 0003 0002 001E 000C 001E 0007 002E 000E 001E 0018 001E 0013 .. 4ADE1BD3
+MF.Flaechen.r12 081A 11: 0016 0052 0022 005E 002E 005E 0016 0046
+MF.Flaechen.r13 02FC 7: 0001 0000 0000 0000
+MF.Flaechen.r14 012D 4: 0003
+MF.Flaechen.r15 0830 11: 0026 001A 0026 0032 002E 0032 001E 001A
+MF.Flaechen.r16 061D 9: 0049 005A 0006 0010 0028 0034
+MF.Flaechen.r17 01F0 4: 0000
+MF.Flaechen.r18 01F0 4: 0001
+MF.Flaechen.r19 0000 3:
+MF.Flaechen.SetMetaFileBits ja
+MF.Flaechen.play ja
+MF.Flaechen.m 82031471 #005
+MF.Flaechen.play ja
+MF.Flaechen.f B533ED2F #006
+MF.Flaechen.enum  2FC 12D 41B 418 2FC 12D 61C 106 324 2FC 12D 538 81A 2FC 12D 830 61D 1F0 1F0
+MF.Flaechen.enum.n rc1 n19 ob2
+MF.Flaechen.DeleteMetaFile ja
+MF.Text.CreateMetaFile ja
+MF.Text.r.TextOut 1
+MF.Text.r.ExtTextOut 1
+MF.Text.r.GetTextExtent 0
+MF.Text.r.Escape 1
+MF.Text.CloseMetaFile ja
+MF.Text.GetMetaFileBits ja
+MF.Text.kopf 0001 0009 0300 009D 0000 0003 0010 0000 0000
+MF.Text.r00 02FB 16: 000A 0000 0000 0000 0190 0000 0000 0000 0000 5452 7250 706F 0000
+MF.Text.r01 012D 4: 0000
+MF.Text.r02 0521 9: 0006 6241 6443 3930 0001 0002
+MF.Text.r03 0209 5: 00FF 0000
+MF.Text.r04 0201 5: FFFF 0000
+MF.Text.r05 0A32 16: 000C 0004 0009 0006 0002 000C 003C 0017 6C43 7069 542D 7865 0074
+MF.Text.r06 02FB 16: 000C 0000 0000 0000 02BC 0000 0000 0000 0000 5452 6946 0078 0000
+MF.Text.r07 012D 4: 0001
+MF.Text.r08 0209 5: 0000 0000
+MF.Text.r09 0102 4: 0001
+MF.Text.r10 0A32 13: 0018 0002 0004 0000 6241 6443 0009 0008 0007 0006
+MF.Text.r11 012E 4: 000A
+MF.Text.r12 0521 8: 0003 7978 007A 002E 005E
+MF.Text.r13 0626 8: 000F 0005 6F4E 6974 007A
+MF.Text.r14 02FB 16: 0010 0007 0000 0000 02BC 0000 0000 0201 2202 7953 7473 6D65 0000
+MF.Text.r15 012D 4: 0002
+MF.Text.r16 01F0 4: 0000
+MF.Text.r17 01F0 4: 0001
+MF.Text.r18 0000 3:
+MF.Text.SetMetaFileBits ja
+MF.Text.play ja
+MF.Text.m 6F700F4C #007
+MF.Text.play ja
+MF.Text.f D5FE38E5 #008
+MF.Text.enum  2FB 12D 521 209 201 A32 2FB 12D 209 102 A32 12E 521 626 2FB 12D 1F0 1F0
+MF.Text.enum.n rc1 n18 ob1
+MF.Text.DeleteMetaFile ja
+MF.Clip.CreateMetaFile ja
+MF.Clip.r.IntersectClipRect 1
+MF.Clip.r.ExcludeClipRect 1
+MF.Clip.r.SelectClipRgn 1
+MF.Clip.r.OffsetClipRgn 1
+MF.Clip.CloseMetaFile ja
+MF.Clip.GetMetaFileBits ja
+MF.Clip.kopf 0001 0009 0300 0054 0000 0002 0014 0000 0000
+MF.Clip.r00 0416 7: 002C 005A 0004 0004
+MF.Clip.r01 0415 7: 0030 0028 0000 001E
+MF.Clip.r02 02FC 7: 0000 4040 0040 0000
+MF.Clip.r03 012D 4: 0000
+MF.Clip.r04 061D 9: 0021 00F0 0030 0060 0000 0000
+MF.Clip.r05 06FF 20: 0000 0006 0000 0000 0024 0001 0002 000A 000A 003C 0028 0002 000A 0028 .. 9892A75E
+MF.Clip.r06 012D 4: 0001
+MF.Clip.r07 0220 5: 0002 0004
+MF.Clip.r08 061D 9: 0009 0055 0030 0060 0000 0000
+MF.Clip.r09 0000 3:
+MF.Clip.SetMetaFileBits ja
+MF.Clip.play ja
+MF.Clip.m A45D9FBD #009
+MF.Clip.play ja
+MF.Clip.f 22476132 #010
+MF.Clip.enum  416 415 2FC 12D 61D 6FF 12D 220 61D
+MF.Clip.enum.n rc1 n9 ob2
+MF.Clip.DeleteMetaFile ja
+MF.Regionen.CreateMetaFile ja
+MF.Regionen.r.FillRgn 1
+MF.Regionen.r.FrameRgn 0
+MF.Regionen.r.PaintRgn 1
+MF.Regionen.r.InvertRgn 1
+MF.Regionen.CloseMetaFile ja
+MF.Regionen.GetMetaFileBits ja
+MF.Regionen.kopf 0001 0009 0300 0092 0000 0006 0020 0000 0000
+MF.Regionen.r00 06FF 20: 0000 0006 0000 0000 0024 0001 0002 0004 0004 0028 001E 0002 0004 001E .. 7DE306E6
+MF.Regionen.r01 02FC 7: 0000 0000 00FF 0000
+MF.Regionen.r02 0228 5: 0000 0001
+MF.Regionen.r03 02FC 7: 0000 C0C0 00C0 0000
+MF.Regionen.r04 012D 4: 0002
+MF.Regionen.r05 06FF 20: 0000 0006 0000 0000 0024 0001 0002 0032 000A 005A 0028 0002 000A 0028 .. 6EF68A41
+MF.Regionen.r06 012B 4: 0003
+MF.Regionen.r07 012A 4: 0000
+MF.Regionen.r08 02FC 7: 0000 0000 0000 0000
+MF.Regionen.r09 012D 4: 0004
+MF.Regionen.r10 06FF 32: 0000 0006 0000 0000 003C 0003 0002 0004 0020 0028 002E 0002 0020 0026 .. BE4AAF92
+MF.Regionen.r11 012B 4: 0005
+MF.Regionen.r12 01F0 4: 0005
+MF.Regionen.r13 01F0 4: 0000
+MF.Regionen.r14 01F0 4: 0003
+MF.Regionen.r15 01F0 4: 0001
+MF.Regionen.r16 0000 3:
+MF.Regionen.SetMetaFileBits ja
+MF.Regionen.play ja
+MF.Regionen.m 85CB171E #011
+MF.Regionen.play ja
+MF.Regionen.f 38515F4C #012
+MF.Regionen.enum  6FF 2FC 228 2FC 12D 6FF 12B 12A 2FC 12D 6FF 12B 1F0 1F0 1F0 1F0
+MF.Regionen.enum.n rc1 n16 ob2
+MF.Regionen.DeleteMetaFile ja
+MF.Bitmap.CreateMetaFile ja
+MF.Bitmap.r.PatBlt 1
+MF.Bitmap.r.BitBlt 1
+MF.Bitmap.r.StretchBlt 1
+MF.Bitmap.r.BitBlt.Muster 1
+MF.Bitmap.CloseMetaFile ja
+MF.Bitmap.GetMetaFileBits ja
+MF.Bitmap.kopf 0001 0009 0300 00C9 0000 0002 0035 0000 0000
+MF.Bitmap.r00 0142 45: 0003 0000 0028 0000 0008 0000 0008 0000 0001 0001 0000 0000 0020 0000 .. E60C1F9D
+MF.Bitmap.r00.1  0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 FFFF 00FF 0000 0000
+MF.Bitmap.r00.2  00FF 0000 0000 0000 00FF 0000 0055 0000 00AA 0000 0055 0000 00AA 0000
+MF.Bitmap.r01 012D 4: 0000
+MF.Bitmap.r02 061D 9: 0021 00F0 0014 001E 0002 0002
+MF.Bitmap.r03 0940 51: 0020 00CC 0000 0000 0008 0008 0002 0028 0028 0000 0008 0000 0008 0000 .. 3F804132
+MF.Bitmap.r03.1  0001 0001 0000 0000 0020 0000 0000 0000 0000 0000 0000 0000 0000 0000
+MF.Bitmap.r03.2  0000 0000 FFFF 00FF 0000 0000 00FF 0000 0000 0000 00FF 0000 0055 0000
+MF.Bitmap.r03.3  00AA 0000 0055 0000 00AA 0000
+MF.Bitmap.r04 0B41 53: 0020 00CC 0008 0008 0000 0000 0010 0020 0002 0034 0028 0000 0008 0000 .. 50981BAA
+MF.Bitmap.r04.1  0008 0000 0001 0001 0000 0000 0020 0000 0000 0000 0000 0000 0000 0000
+MF.Bitmap.r04.2  0000 0000 0000 0000 FFFF 00FF 0000 0000 00FF 0000 0000 0000 00FF 0000
+MF.Bitmap.r04.3  0055 0000 00AA 0000 0055 0000 00AA 0000
+MF.Bitmap.r05 0940 12: 0049 005A 0000 0000 0000 000A 0014 001E 0002
+MF.Bitmap.r06 02FC 7: 0000 FFFF 00FF 0000
+MF.Bitmap.r07 012D 4: 0001
+MF.Bitmap.r08 01F0 4: 0000
+MF.Bitmap.r09 0000 3:
+MF.Bitmap.SetMetaFileBits ja
+MF.Bitmap.play ja
+MF.Bitmap.m E03375C1 #013
+MF.Bitmap.play ja
+MF.Bitmap.f 819A2DB0 #014
+MF.Bitmap.enum  142 12D 61D 940 B41 940 2FC 12D 1F0
+MF.Bitmap.enum.n rc1 n9 ob1
+MF.Bitmap.DeleteMetaFile ja
+MF.Palette.CreateMetaFile ja
+MF.Palette.r.SelectPalette 1
+MF.Palette.r.RealizePalette 1
+MF.Palette.CloseMetaFile ja
+MF.Palette.GetMetaFileBits ja
+MF.Palette.kopf 0001 0009 0300 0067 0000 0003 002D 0000 0000
+MF.Palette.r00 00F7 13: 0300 0004 0000 0000 00FF 0000 FF00 0000 0000 00FF
+MF.Palette.r01 0234 4: 0000
+MF.Palette.r02 0035 3:
+MF.Palette.r03 02FC 7: 0000 0000 0000 0000
+MF.Palette.r04 012D 4: 0001
+MF.Palette.r05 041B 7: 0028 0028 000A 000A
+MF.Palette.r06 00F7 45: 0300 0014 0000 0000 0080 0000 8000 0000 8080 0000 0000 0080 0080 0080 .. 22495C9B
+MF.Palette.r07 0234 4: 0002
+MF.Palette.r08 01F0 4: 0000
+MF.Palette.r09 0000 3:
+MF.Palette.SetMetaFileBits ja
+MF.Palette.play ja
+MF.Palette.m 54B9820E #015
+MF.Palette.play ja
+MF.Palette.f 2C676098 #016
+MF.Palette.enum  F7 234 35 2FC 12D 41B F7 234 1F0
+MF.Palette.enum.n rc1 n9 ob2
+MF.Palette.DeleteMetaFile ja
+MF.Skaliert.CreateMetaFile ja
+MF.Skaliert.CloseMetaFile ja
+MF.Skaliert.GetMetaFileBits ja
+MF.Skaliert.kopf 0001 0009 0300 003B 0000 0002 0008 0000 0000
+MF.Skaliert.r00 02FA 8: 0000 0000 0000 0000 0000
+MF.Skaliert.r01 012D 4: 0000
+MF.Skaliert.r02 02FC 7: 0000 C0C0 00C0 0000
+MF.Skaliert.r03 012D 4: 0001
+MF.Skaliert.r04 041B 7: 0032 0032 0000 0000
+MF.Skaliert.r05 0418 7: 0064 0064 0000 0032
+MF.Skaliert.r06 0214 5: 0063 0000
+MF.Skaliert.r07 0213 5: 0032 0063
+MF.Skaliert.r08 0000 3:
+MF.Skaliert.SetMetaFileBits ja
+MF.Skaliert.play ja
+MF.Skaliert.m 76C4C3F7 #017
+MF.Skaliert.play ja
+MF.Skaliert.f 2FBDEC16 #018
+MF.Skaliert.enum  2FA 12D 2FC 12D 41B 418 214 213
+MF.Skaliert.enum.n rc1 n8 ob2
+MF.Skaliert.DeleteMetaFile ja
+MF.Datei.CreateMetaFile ja
+MF.Datei.CloseMetaFile ja
+MF.Datei.datei 60: 0001 0009 0300 001E 0000 0001 0007 0000 0000
+MF.Datei.speicher 0002 0009 0300 001E 0000 0001 0007 0000 0000
+MF.Datei.CopyMetaFile.mem ja
+MF.Datei.kopie.kopf 0001 0009 0300 0021 0000 0001 0007 0000 0000
+MF.Datei.kopie.r00 02FC 7: 0000 8080 0080 0000
+MF.Datei.kopie.r01 012D 4: 0000
+MF.Datei.kopie.r02 041B 7: 0028 0050 000A 000A
+MF.Datei.kopie.r03 0000 3:
+MF.Datei.CopyMetaFile.datei ja
+MF.Datei.datei2 60: 0001 0009 0300 001E 0000 0001 0007 0000 0000
+MF.Datei.kopie2 0002 0009 0300 001E 0000 0001 0007 0000 0000
+MF.Datei.DeleteMetaFile ja
+MF.Datei.GetMetaFile ja
+MF.Datei.geladen 0002 0009 0300 001E 0000 0001 0007 0000 0000
+MF.Datei.play ja
+MF.Datei.m 7A0AC138 #019
+MF.RemoveFontResource ja
+# Ende
