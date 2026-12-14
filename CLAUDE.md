@@ -645,8 +645,11 @@ Was erledigt ist, steht mit Prüfung in den Dokumenten unter `docs/`
   12.12.2026; `gui/demo/r_ctl.c`: Standardsteuerelemente, 0
   ungeklärt; `gui/demo/r_dlg.c`: Dialog-Manager, 0 ungeklärt, 12.12.2026; Fensterlage (WM_WINDOWPOS*, auch SetWindowPos/MoveWindow, Minimieren/Maximieren, Verschieben/Größe mit Tastatur und Maus) in R_MSG 0 ungeklärt), Stufe 4 begonnen (`gui/demo/r_gdi.c`: GDI
   pixelgenau über CRC + BMP, `tools/w16gdi.py`; Pinselraster, nächste
-  Farbe und Schwarzweiß wie Windows 3.1, 12.12.2026) –
-  `docs/WIN16-TEST.md`.
+  Farbe und Schwarzweiß wie Windows 3.1, 12.12.2026; `gui/demo/r_txt.c`:
+  Text und Schriften mit eigener Testschrift `R_TEST.FON` aus
+  `tools/mkfon.py`, 0 ungeklärt, 14.12.2026; als Nächstes Metadateien,
+  Drucker-DCs, Paletten, Zwischenablage/DDE/OLE/Hooks, die R_GDI-
+  Ellipsenreste zum Schluss) – `docs/WIN16-TEST.md`.
 - **GUI mit 2 MB** erledigt (11.12.2026, vom Nutzer vorgezogen: der
   NE-Lader lädt Segment für Segment in den Programmbereich,
   `docs/SPEICHER.md` „Segmente je einzeln“; braucht die Auslagerungsdatei;

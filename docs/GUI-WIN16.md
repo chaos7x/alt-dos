@@ -1116,6 +1116,14 @@ der Schrift des DC, bricht an Leerzeichen um, kennt mehrere Zeilen,
 Präfix „&“ (unterstrichen), DT_EXPANDTABS, DT_EXTERNALLEADING, senkrecht
 nur bei DT_SINGLELINE. Geprüft QEMU, Word 6: Meldung in zwei Zeilen,
 Unifont mit richtiger Breite neben Inter.
+Rasterschriften wie Windows 3.1 (14.12.2026, Win16-Testreihe R_TXT,
+`docs/WIN16-TEST.md` „Text und Schriften“): Größenwahl mit ganzzahliger
+Vergrößerung (bis 8-fach hoch, 5-fach breit) über alle Schnitte der
+Familie, Gewicht mit nachgebildetem Fett, kursiv (Höhe − 1) / 2 statt
+je 4 Zeilen ein Punkt, Ersatzzeichen, TEXTMETRIC aus dem Kopf der
+Datei, EnumFonts je Größe, Zeichenabstand, Blocksatz, Tabulatoren und
+DrawText-Umbruch gemessen. Der Absatz darunter beschreibt den alten
+Stand.
 Kursiv nachbilden (04.12.2026): verlangt das LOGFONT kursiv und hat das
 Gesicht keinen kursiven Schnitt, schert der Rasterer die Umrisse um etwa
 12° (x += -y · 54/256; TrueType an den Punkten, Type 1/CFF an den

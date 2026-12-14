@@ -1,0 +1,242 @@
+# R_TXT, Windows 3.10, DOS 6.22, WinFlags 0419
+TXT.AddFontResource 4
+TXT.Metrik.RTProp.10.400.000 RTProp h10 a8 d2 il2 el1 av7 mx8 w400 i0 u0 s0
+TXT.Metrik.RTProp.10.400.000+ fc32 lc255 dc63 bc32 pf21 cs0 ov0 asp96/96 ext34/10
+TXT.Metrik.RTProp.-8.400.000 RTProp h10 a8 d2 il2 el1 av7 mx8 w400 i0 u0 s0
+TXT.Metrik.RTProp.-8.400.000+ fc32 lc255 dc63 bc32 pf21 cs0 ov0 asp96/96 ext34/10
+TXT.Metrik.RTProp.16.400.000 RTProp h16 a13 d3 il3 el1 av9 mx11 w400 i0 u0 s0
+TXT.Metrik.RTProp.16.400.000+ fc32 lc255 dc63 bc32 pf21 cs0 ov0 asp96/96 ext46/16
+TXT.Metrik.RTProp.-13.400.000 RTProp h16 a13 d3 il3 el1 av9 mx11 w400 i0 u0 s0
+TXT.Metrik.RTProp.-13.400.000+ fc32 lc255 dc63 bc32 pf21 cs0 ov0 asp96/96 ext46/16
+TXT.Metrik.RTProp.12.400.000 RTProp h10 a8 d2 il2 el1 av7 mx8 w400 i0 u0 s0
+TXT.Metrik.RTProp.12.400.000+ fc32 lc255 dc63 bc32 pf21 cs0 ov0 asp96/96 ext34/10
+TXT.Metrik.RTProp.14.400.000 RTProp h10 a8 d2 il2 el1 av7 mx8 w400 i0 u0 s0
+TXT.Metrik.RTProp.14.400.000+ fc32 lc255 dc63 bc32 pf21 cs0 ov0 asp96/96 ext34/10
+TXT.Metrik.RTProp.9.400.000 RTProp h10 a8 d2 il2 el1 av7 mx8 w400 i0 u0 s0
+TXT.Metrik.RTProp.9.400.000+ fc32 lc255 dc63 bc32 pf21 cs0 ov0 asp96/96 ext34/10
+TXT.Metrik.RTProp.20.400.000 RTProp h20 a16 d4 il4 el2 av14 mx16 w400 i0 u0 s0
+TXT.Metrik.RTProp.20.400.000+ fc32 lc255 dc63 bc32 pf21 cs0 ov0 asp192/192 ext68/20
+TXT.Metrik.RTProp.32.400.000 RTProp h32 a26 d6 il6 el2 av18 mx22 w400 i0 u0 s0
+TXT.Metrik.RTProp.32.400.000+ fc32 lc255 dc63 bc32 pf21 cs0 ov0 asp192/192 ext92/32
+TXT.Metrik.RTProp.-20.400.000 RTProp h20 a16 d4 il4 el2 av14 mx16 w400 i0 u0 s0
+TXT.Metrik.RTProp.-20.400.000+ fc32 lc255 dc63 bc32 pf21 cs0 ov0 asp192/192 ext68/20
+TXT.Metrik.RTProp.0.400.000 RTProp h20 a16 d4 il4 el2 av14 mx16 w400 i0 u0 s0
+TXT.Metrik.RTProp.0.400.000+ fc32 lc255 dc63 bc32 pf21 cs0 ov0 asp192/192 ext68/20
+TXT.Metrik.RTProp.10.700.000 RTProp h10 a8 d2 il2 el1 av8 mx9 w700 i0 u0 s0
+TXT.Metrik.RTProp.10.700.000+ fc32 lc255 dc63 bc32 pf21 cs0 ov0 asp96/96 ext41/10
+TXT.Metrik.RTProp.16.700.000 RTProp h16 a13 d3 il3 el1 av10 mx12 w700 i0 u0 s0
+TXT.Metrik.RTProp.16.700.000+ fc32 lc255 dc63 bc32 pf21 cs0 ov1 asp96/96 ext54/16
+TXT.Metrik.RTProp.10.400.100 RTProp h10 a8 d2 il2 el1 av7 mx8 w400 i1 u0 s0
+TXT.Metrik.RTProp.10.400.100+ fc32 lc255 dc63 bc32 pf21 cs0 ov4 asp96/96 ext38/10
+TXT.Metrik.RTProp.10.400.010 RTProp h10 a8 d2 il2 el1 av7 mx8 w400 i0 u255 s0
+TXT.Metrik.RTProp.10.400.010+ fc32 lc255 dc63 bc32 pf21 cs0 ov0 asp96/96 ext34/10
+TXT.Metrik.RTProp.10.400.001 RTProp h10 a8 d2 il2 el1 av7 mx8 w400 i0 u0 s255
+TXT.Metrik.RTProp.10.400.001+ fc32 lc255 dc63 bc32 pf21 cs0 ov0 asp96/96 ext34/10
+TXT.Metrik.RTProp.10.900.000 RTProp h10 a8 d2 il2 el1 av9 mx10 w1000 i0 u0 s0
+TXT.Metrik.RTProp.10.900.000+ fc32 lc255 dc63 bc32 pf21 cs0 ov1 asp96/96 ext41/10
+TXT.Metrik.RTProp.10.100.000 RTProp h10 a8 d2 il2 el1 av7 mx8 w400 i0 u0 s0
+TXT.Metrik.RTProp.10.100.000+ fc32 lc255 dc63 bc32 pf21 cs0 ov0 asp96/96 ext34/10
+TXT.Metrik.RTFix.12.400.000 RTFix h12 a10 d2 il1 el0 av7 mx7 w400 i0 u0 s0
+TXT.Metrik.RTFix.12.400.000+ fc32 lc255 dc63 bc32 pf30 cs0 ov0 asp96/96 ext49/12
+TXT.Metrik.RTFix.24.400.000 RTFix h24 a20 d4 il2 el0 av14 mx14 w400 i0 u0 s0
+TXT.Metrik.RTFix.24.400.000+ fc32 lc255 dc63 bc32 pf30 cs0 ov0 asp192/192 ext98/24
+TXT.Metrik.RTFix.36.400.000 RTFix h36 a30 d6 il3 el0 av21 mx21 w400 i0 u0 s0
+TXT.Metrik.RTFix.36.400.000+ fc32 lc255 dc63 bc32 pf30 cs0 ov0 asp288/288 ext147/36
+TXT.Metrik.RTFix.12.700.000 RTFix h12 a10 d2 il1 el0 av8 mx8 w700 i0 u0 s0
+TXT.Metrik.RTFix.12.700.000+ fc32 lc255 dc63 bc32 pf30 cs0 ov1 asp96/96 ext57/12
+TXT.Metrik.RTFix.12.400.100 RTFix h12 a10 d2 il1 el0 av7 mx7 w400 i1 u0 s0
+TXT.Metrik.RTFix.12.400.100+ fc32 lc255 dc63 bc32 pf30 cs0 ov5 asp96/96 ext54/12
+TXT.Metrik.RTFix.6.400.000 RTFix h12 a10 d2 il1 el0 av7 mx7 w400 i0 u0 s0
+TXT.Metrik.RTFix.6.400.000+ fc32 lc255 dc63 bc32 pf30 cs0 ov0 asp96/96 ext49/12
+TXT.Metrik.rtfix.12.400.000 RTFix h12 a10 d2 il1 el0 av7 mx7 w400 i0 u0 s0
+TXT.Metrik.rtfix.12.400.000+ fc32 lc255 dc63 bc32 pf30 cs0 ov0 asp96/96 ext49/12
+TXT.Metrik.RTProp.25.400.000 RTProp h20 a16 d4 il4 el2 av14 mx16 w400 i0 u0 s0
+TXT.Metrik.RTProp.25.400.000+ fc32 lc255 dc63 bc32 pf21 cs0 ov0 asp192/192 ext68/20
+TXT.Metrik.RTProp.29.400.000 RTProp h30 a24 d6 il6 el3 av21 mx24 w400 i0 u0 s0
+TXT.Metrik.RTProp.29.400.000+ fc32 lc255 dc63 bc32 pf21 cs0 ov0 asp288/288 ext102/30
+TXT.Metrik.RTProp.30.400.000 RTProp h30 a24 d6 il6 el3 av21 mx24 w400 i0 u0 s0
+TXT.Metrik.RTProp.30.400.000+ fc32 lc255 dc63 bc32 pf21 cs0 ov0 asp288/288 ext102/30
+TXT.Metrik.RTProp.40.400.000 RTProp h40 a32 d8 il8 el4 av28 mx32 w400 i0 u0 s0
+TXT.Metrik.RTProp.40.400.000+ fc32 lc255 dc63 bc32 pf21 cs0 ov0 asp384/384 ext136/40
+TXT.Metrik.RTProp.64.400.000 RTProp h64 a52 d12 il12 el4 av36 mx44 w400 i0 u0 s0
+TXT.Metrik.RTProp.64.400.000+ fc32 lc255 dc63 bc32 pf21 cs0 ov0 asp384/384 ext184/64
+TXT.Metrik.RTProp.100.400.000 RTProp h96 a78 d18 il18 el6 av45 mx55 w400 i0 u0 s0
+TXT.Metrik.RTProp.100.400.000+ fc32 lc255 dc63 bc32 pf21 cs0 ov0 asp576/480 ext230/96
+TXT.Metrik.RTProp.160.400.000 RTProp h128 a104 d24 il24 el8 av45 mx55 w400 i0 u0 s0
+TXT.Metrik.RTProp.160.400.000+ fc32 lc255 dc63 bc32 pf21 cs0 ov0 asp768/480 ext230/128
+TXT.Metrik.RTProp.-1.400.000 RTProp h10 a8 d2 il2 el1 av7 mx8 w400 i0 u0 s0
+TXT.Metrik.RTProp.-1.400.000+ fc32 lc255 dc63 bc32 pf21 cs0 ov0 asp96/96 ext34/10
+TXT.Metrik.RTFix.0.400.000 RTFix h12 a10 d2 il1 el0 av7 mx7 w400 i0 u0 s0
+TXT.Metrik.RTFix.0.400.000+ fc32 lc255 dc63 bc32 pf30 cs0 ov0 asp96/96 ext49/12
+TXT.Metrik.RTFix.48.400.000 RTFix h48 a40 d8 il4 el0 av28 mx28 w400 i0 u0 s0
+TXT.Metrik.RTFix.48.400.000+ fc32 lc255 dc63 bc32 pf30 cs0 ov0 asp384/384 ext196/48
+TXT.Metrik.RTFix.84.400.000 RTFix h84 a70 d14 il7 el0 av35 mx35 w400 i0 u0 s0
+TXT.Metrik.RTFix.84.400.000+ fc32 lc255 dc63 bc32 pf30 cs0 ov0 asp672/480 ext245/84
+TXT.Metrik.RTFix.100.400.000 RTFix h96 a80 d16 il8 el0 av35 mx35 w400 i0 u0 s0
+TXT.Metrik.RTFix.100.400.000+ fc32 lc255 dc63 bc32 pf30 cs0 ov0 asp768/480 ext245/96
+TXT.Metrik.RTProp.10.500.000 RTProp h10 a8 d2 il2 el1 av7 mx8 w400 i0 u0 s0
+TXT.Metrik.RTProp.10.500.000+ fc32 lc255 dc63 bc32 pf21 cs0 ov0 asp96/96 ext34/10
+TXT.Metrik.RTProp.10.550.000 RTProp h10 a8 d2 il2 el1 av7 mx8 w400 i0 u0 s0
+TXT.Metrik.RTProp.10.550.000+ fc32 lc255 dc63 bc32 pf21 cs0 ov0 asp96/96 ext34/10
+TXT.Metrik.RTProp.10.600.000 RTProp h10 a8 d2 il2 el1 av8 mx9 w700 i0 u0 s0
+TXT.Metrik.RTProp.10.600.000+ fc32 lc255 dc63 bc32 pf21 cs0 ov1 asp96/96 ext42/10
+TXT.Metrik.RTProp.10.650.000 RTProp h10 a8 d2 il2 el1 av8 mx9 w700 i0 u0 s0
+TXT.Metrik.RTProp.10.650.000+ fc32 lc255 dc63 bc32 pf21 cs0 ov0 asp96/96 ext41/10
+TXT.Metrik.RTProp.10.800.000 RTProp h10 a8 d2 il2 el1 av8 mx9 w700 i0 u0 s0
+TXT.Metrik.RTProp.10.800.000+ fc32 lc255 dc63 bc32 pf21 cs0 ov0 asp96/96 ext41/10
+TXT.Metrik.RTProp.16.500.000 RTProp h16 a13 d3 il3 el1 av9 mx11 w400 i0 u0 s0
+TXT.Metrik.RTProp.16.500.000+ fc32 lc255 dc63 bc32 pf21 cs0 ov0 asp96/96 ext46/16
+TXT.Metrik.RTProp.16.550.000 RTProp h16 a13 d3 il3 el1 av9 mx11 w400 i0 u0 s0
+TXT.Metrik.RTProp.16.550.000+ fc32 lc255 dc63 bc32 pf21 cs0 ov0 asp96/96 ext46/16
+TXT.Metrik.RTProp.16.600.000 RTProp h16 a13 d3 il3 el1 av10 mx12 w700 i0 u0 s0
+TXT.Metrik.RTProp.16.600.000+ fc32 lc255 dc63 bc32 pf21 cs0 ov1 asp96/96 ext54/16
+TXT.Metrik.RTProp.16.900.000 RTProp h16 a13 d3 il3 el1 av10 mx12 w700 i0 u0 s0
+TXT.Metrik.RTProp.16.900.000+ fc32 lc255 dc63 bc32 pf21 cs0 ov1 asp96/96 ext54/16
+TXT.Metrik.RTProp.10.700.100 RTProp h10 a8 d2 il2 el1 av8 mx9 w700 i1 u0 s0
+TXT.Metrik.RTProp.10.700.100+ fc32 lc255 dc63 bc32 pf21 cs0 ov4 asp96/96 ext45/10
+TXT.Metrik.RTProp.20.700.100 RTProp h20 a16 d4 il4 el2 av16 mx18 w700 i1 u0 s0
+TXT.Metrik.RTProp.20.700.100+ fc32 lc255 dc63 bc32 pf21 cs0 ov9 asp192/192 ext91/20
+TXT.Metrik.RTProp.10.400.r 1
+TXT.Metrik.RTProp.10.400.32 03 06 04 02 07 05 03 08 06 04 02 07 05 03 08 06 04 02 07 05 03 08 06 04 02 07 05 03 08 06 04 02 07 05 03 08 06 04 02 07 05 03 08 06 04 02 07 05 03 08 06 04 02 07 05 03
+TXT.Metrik.RTProp.10.400.88 08 06 04 02 07 05 03 08 06 04 02 07 05 03 08 06 04 02 07 05 03 08 06 04 02 07 05 03 08 06 04 02 07 05 03 08 06 04 02 07 05 03 08 06 04 02 07 05 03 08 06 04 02 07 05 03
+TXT.Metrik.RTProp.10.400.144 08 06 04 02 07 05 03 08 06 04 02 07 05 03 08 06 03 02 07 05 03 08 06 04 02 07 05 03 08 06 04 02 07 05 03 08 06 04 02 07 05 03 08 06 04 02 07 05 03 08 06 04 02 07 05 03
+TXT.Metrik.RTProp.10.400.200 08 06 04 02 07 05 03 08 06 04 02 07 05 03 08 06 04 02 07 05 03 08 06 04 02 07 05 03 08 06 04 02 07 05 03 08 06 04 02 07 05 03 08 06 04 02 07 05 03 08 06 04 02 07 05 03
+TXT.Metrik.RTProp.10.400.0-31 202
+TXT.Metrik.RTProp.20.400.r 1
+TXT.Metrik.RTProp.20.400.32 06 0C 08 04 0E 0A 06 10 0C 08 04 0E 0A 06 10 0C 08 04 0E 0A 06 10 0C 08 04 0E 0A 06 10 0C 08 04 0E 0A 06 10 0C 08 04 0E 0A 06 10 0C 08 04 0E 0A 06 10 0C 08 04 0E 0A 06
+TXT.Metrik.RTProp.20.400.88 10 0C 08 04 0E 0A 06 10 0C 08 04 0E 0A 06 10 0C 08 04 0E 0A 06 10 0C 08 04 0E 0A 06 10 0C 08 04 0E 0A 06 10 0C 08 04 0E 0A 06 10 0C 08 04 0E 0A 06 10 0C 08 04 0E 0A 06
+TXT.Metrik.RTProp.20.400.144 10 0C 08 04 0E 0A 06 10 0C 08 04 0E 0A 06 10 0C 06 04 0E 0A 06 10 0C 08 04 0E 0A 06 10 0C 08 04 0E 0A 06 10 0C 08 04 0E 0A 06 10 0C 08 04 0E 0A 06 10 0C 08 04 0E 0A 06
+TXT.Metrik.RTProp.20.400.200 10 0C 08 04 0E 0A 06 10 0C 08 04 0E 0A 06 10 0C 08 04 0E 0A 06 10 0C 08 04 0E 0A 06 10 0C 08 04 0E 0A 06 10 0C 08 04 0E 0A 06 10 0C 08 04 0E 0A 06 10 0C 08 04 0E 0A 06
+TXT.Metrik.RTProp.20.400.0-31 404
+TXT.Metrik.RTProp.10.700.r 1
+TXT.Metrik.RTProp.10.700.32 04 07 05 03 08 06 04 09 07 05 03 08 06 04 09 07 05 03 08 06 04 09 07 05 03 08 06 04 09 07 05 03 08 06 04 09 07 05 03 08 06 04 09 07 05 03 08 06 04 09 07 05 03 08 06 04
+TXT.Metrik.RTProp.10.700.88 09 07 05 03 08 06 04 09 07 05 03 08 06 04 09 07 05 03 08 06 04 09 07 05 03 08 06 04 09 07 05 03 08 06 04 09 07 05 03 08 06 04 09 07 05 03 08 06 04 09 07 05 03 08 06 04
+TXT.Metrik.RTProp.10.700.144 09 07 05 03 08 06 04 09 07 05 03 08 06 04 09 07 04 03 08 06 04 09 07 05 03 08 06 04 09 07 05 03 08 06 04 09 07 05 03 08 06 04 09 07 05 03 08 06 04 09 07 05 03 08 06 04
+TXT.Metrik.RTProp.10.700.200 09 07 05 03 08 06 04 09 07 05 03 08 06 04 09 07 05 03 08 06 04 09 07 05 03 08 06 04 09 07 05 03 08 06 04 09 07 05 03 08 06 04 09 07 05 03 08 06 04 09 07 05 03 08 06 04
+TXT.Metrik.RTProp.10.700.0-31 303
+TXT.Metrik.RTFix.12.700.r 1
+TXT.Metrik.RTFix.12.700.32 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09
+TXT.Metrik.RTFix.12.700.88 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09
+TXT.Metrik.RTFix.12.700.144 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09
+TXT.Metrik.RTFix.12.700.200 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09 09
+TXT.Metrik.RTFix.12.700.0-31 909
+TXT.Metrik.RTProp.10.900.r 1
+TXT.Metrik.RTProp.10.900.32 04 07 05 03 08 06 04 09 07 05 03 08 06 04 09 07 05 03 08 06 04 09 07 05 03 08 06 04 09 07 05 03 08 06 04 09 07 05 03 08 06 04 09 07 05 03 08 06 04 09 07 05 03 08 06 04
+TXT.Metrik.RTProp.10.900.88 09 07 05 03 08 06 04 09 07 05 03 08 06 04 09 07 05 03 08 06 04 09 07 05 03 08 06 04 09 07 05 03 08 06 04 09 07 05 03 08 06 04 09 07 05 03 08 06 04 09 07 05 03 08 06 04
+TXT.Metrik.RTProp.10.900.144 09 07 05 03 08 06 04 09 07 05 03 08 06 04 09 07 04 03 08 06 04 09 07 05 03 08 06 04 09 07 05 03 08 06 04 09 07 05 03 08 06 04 09 07 05 03 08 06 04 09 07 05 03 08 06 04
+TXT.Metrik.RTProp.10.900.200 09 07 05 03 08 06 04 09 07 05 03 08 06 04 09 07 05 03 08 06 04 09 07 05 03 08 06 04 09 07 05 03 08 06 04 09 07 05 03 08 06 04 09 07 05 03 08 06 04 09 07 05 03 08 06 04
+TXT.Metrik.RTProp.10.900.0-31 303
+TXT.Metrik.RTProp.16.700.r 1
+TXT.Metrik.RTProp.16.700.32 06 08 0D 09 05 0A 06 0B 07 0C 08 0D 09 05 0A 06 0B 07 0C 08 0D 09 05 0A 06 0B 07 0C 08 0D 09 05 0A 06 0B 07 0C 08 0D 09 05 0A 06 0B 07 0C 08 0D 09 05 0A 06 0B 07 0C 08
+TXT.Metrik.RTProp.16.700.88 0D 09 05 0A 06 0B 07 0C 08 0D 09 05 0A 06 0B 07 0C 08 0D 09 05 0A 06 0B 07 0C 08 0D 09 05 0A 06 0B 07 0C 08 0D 09 05 0A 06 0B 07 0C 08 0D 09 05 0A 06 0B 07 0C 08 0D 09
+TXT.Metrik.RTProp.16.700.144 05 0A 06 0B 07 0C 08 0D 09 05 0A 06 0B 07 0C 08 06 09 05 0A 06 0B 07 0C 08 0D 09 05 0A 06 0B 07 0C 08 0D 09 05 0A 06 0B 07 0C 08 0D 09 05 0A 06 0B 07 0C 08 0D 09 05 0A
+TXT.Metrik.RTProp.16.700.200 06 0B 07 0C 08 0D 09 05 0A 06 0B 07 0C 08 0D 09 05 0A 06 0B 07 0C 08 0D 09 05 0A 06 0B 07 0C 08 0D 09 05 0A 06 0B 07 0C 08 0D 09 05 0A 06 0B 07 0C 08 0D 09 05 0A 06 0B
+TXT.Metrik.RTProp.16.700.0-31 505
+TXT.Metrik.RTFix.24.400.r 1
+TXT.Metrik.RTFix.24.400.32 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E
+TXT.Metrik.RTFix.24.400.88 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E
+TXT.Metrik.RTFix.24.400.144 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E
+TXT.Metrik.RTFix.24.400.200 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E 0E
+TXT.Metrik.RTFix.24.400.0-31 1414
+TXT.Ausmass2.extra-3.0 5/10
+TXT.Ausmass2.extra-3.1 10/10
+TXT.Ausmass2.extra-3.2 13/10
+TXT.Ausmass2.extra-2.0 5/10
+TXT.Ausmass2.extra-2.1 12/10
+TXT.Ausmass2.extra-2.2 17/10
+TXT.Ausmass2.extra-1.0 5/10
+TXT.Ausmass2.extra-1.1 14/10
+TXT.Ausmass2.extra-1.2 21/10
+TXT.Ausmass2.extra1.0 6/10
+TXT.Ausmass2.extra1.1 19/10
+TXT.Ausmass2.extra1.2 30/10
+TXT.Ausmass2.extra3.0 8/10
+TXT.Ausmass2.extra3.1 25/10
+TXT.Ausmass2.extra3.2 40/10
+TXT.Ausmass2.just.ohne 16/10
+TXT.Ausmass2.just.eins 23/10
+TXT.Ausmass2.just.drei 44/10
+TXT.Ausmass2.just.neg 18/10
+TXT.Ausmass2.tab.null.RTProp16 117/16
+TXT.Ausmass2.dt.tab.RTProp16 0,0,81,16
+TXT.Ausmass2.dt.tab3.RTProp16 0,0,100,0
+TXT.Ausmass2.ext.RTProp16 22/16
+TXT.Ausmass2.tab.null.RTProp20 176/20
+TXT.Ausmass2.dt.tab.RTProp20 0,0,118,20
+TXT.Ausmass2.dt.tab3.RTProp20 0,0,100,0
+TXT.Ausmass2.ext.RTProp20 32/20
+TXT.Ausmass2.tab.null.RTFix12 119/12
+TXT.Ausmass2.dt.tab.RTFix12 0,0,63,12
+TXT.Ausmass2.dt.tab3.RTFix12 0,0,100,0
+TXT.Ausmass2.ext.RTFix12 28/12
+TXT.Ausmass.leer 0/0
+TXT.Ausmass.A 5/10
+TXT.Ausmass.AB 8/10
+TXT.Ausmass.A B 11/10
+TXT.Ausmass.steuer 11/10
+TXT.Ausmass.extra.get 2
+TXT.Ausmass.extra.ABC 22/10
+TXT.Ausmass.extra-1.ABC 14/10
+TXT.Ausmass.just.A B C 32/10
+TXT.Ausmass.just.zweimal 32/10
+TXT.Ausmass.just.7/3 38/10
+TXT.Ausmass.just.aus 22/10
+TXT.Ausmass.tab.null 86/10
+TXT.Ausmass.tab.2 84/10
+TXT.Ausmass.tab.1 40/10
+TXT.Ausmass.tab.ende 12/10
+TXT.Ausmass.cp.nach 25,7
+TXT.Ausmass.cp.rechts 18,7
+TXT.Ausmass.align 3
+TXT.Ausmass.tto.ret A000F
+TXT.Ausmass.calc.wb 20
+TXT.Ausmass.calc.wb.r 0,0,41,20
+TXT.Ausmass.calc.sl 10
+TXT.Ausmass.calc.sl.r 5,5,28,15
+TXT.Ausmass.calc.zeilen 30
+TXT.Ausmass.calc.zeilen.r 0,0,10,30
+TXT.Ausmass.calc.tab 10
+TXT.Ausmass.calc.tab.r 0,0,66,10
+TXT.Ausmass.calc.np.r 0,0,69,10
+TXT.Ausmass.calc.el 11
+TXT.Ausmass.aniso.AbCd 40/30
+TXT.Ausmass.aniso.tm h30 av14
+TXT.Enum.RTProp.1 lf10/7/400 tm10/7/400 typ1 pf22
+TXT.Enum.RTProp.2 lf16/9/400 tm16/9/400 typ1 pf22
+TXT.Enum.RTProp.3 lf10/8/700 tm10/8/700 typ1 pf22
+TXT.Enum.RTProp 1
+TXT.Enum.RTFix.1 lf12/7/400 tm12/7/400 typ1 pf31
+TXT.Enum.RTFix 1
+TXT.Enum.fehlt 1
+TXT.Bild.Basis.m 62427B51 #001
+TXT.Bild.Basis.f 0BEC6628 #002
+TXT.Bild.Hintergrund.m E7242974 #003
+TXT.Bild.Hintergrund.f 0403AA88 #004
+TXT.Bild.Farbe.m 16EEC7EB #005
+TXT.Bild.Farbe.f 9C74D285 #006
+TXT.Bild.Ausrichtung.m 02E6911F #007
+TXT.Bild.Ausrichtung.f 65CBB242 #008
+TXT.Bild.UPDATECP.m 0B33659A #009
+TXT.Bild.UPDATECP.f B04DB389 #010
+TXT.Bild.ExtTextOut.Rechteck.m A4C119B0 #011
+TXT.Bild.ExtTextOut.Rechteck.f 3C70304F #012
+TXT.Bild.ExtTextOut.Dx.m AF7A58A2 #013
+TXT.Bild.ExtTextOut.Dx.f 203BFF87 #014
+TXT.Bild.Abstand.Blocksatz.m DC04057E #015
+TXT.Bild.Abstand.Blocksatz.f F4BE6427 #016
+TXT.Bild.Kuenstlich.m 4791A56F #017
+TXT.Bild.Kuenstlich.f A39627BF #018
+TXT.Bild.Vergroessert.m 291FDCB9 #019
+TXT.Bild.Vergroessert.f 8E155D0B #020
+TXT.Bild.Steuerzeichen.m 4EDADD5F #021
+TXT.Bild.Steuerzeichen.f E8721542 #022
+TXT.Bild.Clip.m F062117A #023
+TXT.Bild.Clip.f A4167099 #024
+TXT.Bild.DrawText.m 141CE240 #025
+TXT.Bild.DrawText.f E6339117 #026
+TXT.Bild.TabbedTextOut.m F7CD9E10 #027
+TXT.Bild.TabbedTextOut.f E415998E #028
+TXT.Bild.DrawText.Umbruch.m E90E9F3D #029
+TXT.Bild.DrawText.Umbruch.f 538BB904 #030
+TXT.RemoveFontResource ja
+# Ende

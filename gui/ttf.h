@@ -21,8 +21,13 @@ int   tt_realize(int face, short lfh, BYTE bold);   /* Bit 0 fett, 1 kursiv nach
 const struct ttm FAR *tt_metrics(int rf);
 const BYTE FAR *tt_glyph(int rf, BYTE ch, const struct ttg FAR * FAR *g);
 WORD  tt_adv(int rf, BYTE ch);
+extern WORD tt_rqwt;            /* lfWeight der Anfrage (Rasterschriften) */
+short tt_overhang(int rf);
+BYTE  tt_synth(int rf);         /* Raster: Bit 0 fett, 1 kursiv nachgebildet */      /* Rasterschrift: nachgebildeter Ueberhang */
+int   tt_rsinfo(int rf, BYTE FAR *tm, LPCSTR FAR *face);  /* Rasterschrift: TEXTMETRIC */
+int   tt_rsenum(int face, WORD k, BYTE FAR *lf, BYTE FAR *tm);   /* EnumFonts: k-te Groesse */
 void  tt_full(LPCSTR f, char FAR *out);   /* ohne Pfad: SYSTEM */
-int   tt_addres(LPCSTR f);      /* AddFontResource: .FOT/.TTF -> Gesicht */
+int   tt_addres(LPCSTR f);      /* AddFontResource -> Zahl der Schriften, -1 */
 int   tt_remres(LPCSTR f);
 int   tt_fotname(LPCSTR fot, char FAR *out, WORD n);
 int   tt_mkfot(LPCSTR fot, LPCSTR ttf, LPCSTR dir);   /* CreateScalableFontResource */

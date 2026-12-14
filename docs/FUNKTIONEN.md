@@ -130,7 +130,7 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   AddFontResource, CreateScalableFontResource, VER liest Ressourcen und
   Versionsdaten – der Schriftarten-Bereich der Systemsteuerung erkennt
   TrueType-Schriften, „Schriftarten hinzufügen“ listet die Schriften
-  eines Verzeichnisses; Rasterschriften .FON wie MS Sans Serif/MS Serif, OpenType .OTF mit
+  eines Verzeichnisses; Rasterschriften .FON wie MS Sans Serif/MS Serif (Größenwahl, Vergrößern, nachgebildetes Fett/Kursiv, Tabulatoren und Umbruch punktgleich mit Windows 3.1), OpenType .OTF mit
   TrueType- und CFF-Umrissen, Adobe Type 1 .PFB/.PFA wie ATM
   samt Multiple Master und ATM.INI, CID-OpenType; TrueType mit eigenem
   Bytecode-Interpreter gehintet wie Windows 3.1, Type 1/CFF senkrecht

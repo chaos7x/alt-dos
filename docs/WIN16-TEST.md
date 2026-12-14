@@ -995,6 +995,74 @@ Programmtest-Sitzung neu gemessen: INT 21h 4Eh/4Fh (R_KRNL
 fehlender Pfad CF + 3) und GetClassWord mit GCW_CBWNDEXTRA/
 GCW_CBCLSEXTRA (R_USER) – AT-DOS gleich.
 
+### Text und Schriften (R_TXT, 14.12.2026)
+
+Auftrag des Nutzers (13.12.2026): die Testreihe erst in die Breite –
+Text/Schriften, Metadateien, Drucker-DCs, Paletten, Zwischenablage/DDE/
+OLE/Hooks –, die übrigen Ellipsenpunkte von R_GDI zum Schluss.
+`gui/demo/r_txt.c` (`R_TXT.EXE`, in RUNALL) lädt per AddFontResource
+eine eigene Rasterschrift `R_TEST.FON` neben der EXE, die build.sh mit
+`tools/mkfon.py` erzeugt (NE-Bibliothek mit FONTDIR und vier FONT-
+Ressourcen im FNT-2.0-Format: RTProp 10 und 16 Punkte hoch, RTProp fett
+10, RTFix 12 mit fester Breite; Zeichen sind Muster aus dem Zeichencode,
+jedes anders, Breiten verschieden). So zeichnen Windows und AT-DOS
+dieselben Zeichenbilder, und Text lässt sich punktgenau vergleichen.
+Gemessen: Schriftwahl über CreateFont (63 Anfragen: Höhen, negative
+Höhen, 0, Gewichte 100–900, kursiv/unterstrichen/durchgestrichen) mit
+GetTextMetrics/GetTextFace/GetTextExtent, GetCharWidth, Zeichenabstand,
+Blocksatz, Tabulatoren, DrawText DT_CALCRECT, EnumFonts und 15 Bilder
+(TextOut mit Ausrichtung und TA_UPDATECP, Hintergrund, Farben,
+ExtTextOut mit Rechteck und Abständen, künstlich fett/kursiv/
+unterstrichen, vergrößert, Ersatzzeichen, Beschnitt, DrawText,
+TabbedTextOut, Umbruch).
+
+Erster Vergleich: 55 gleich, 87 ungeklärt. Regeln von Windows 3.1, alle
+gemessen und umgesetzt (`gui/ttf.c` rs_realize/rs_glyph, `gui/gdi.c`,
+`gui/misc.c`, `gui/user.c`):
+- **Größe**: jede Größe der Familie wird ganzzahlig vergrößert, Faktor
+  = verlangte Höhe / Höhe der Datei, gerundet (x,5 ab), 1–8; es gilt
+  die größte, die nicht höher ist als verlangt, sonst die kleinste
+  (lfHeight < 0 vergleicht ohne internen Abstand, 0 wie -16).
+  Waagrecht höchstens fünffach; Abstände und Seitenverhältnis
+  (`tmDigitizedAspect`) wachsen mit.
+- **Gewicht**: bei gleicher Höhe der kleinere Abstand zum verlangten
+  Gewicht, 150 weniger, wenn fett nachgebildet wird (verlangt ≥ 200 mehr
+  als die Datei; `tmWeight` + 300, Ziffern + 1, Überhang 1). Auf einer
+  schon fetten Datei ändert das nur die Maße (Windows-Eigenheit).
+- **Kursiv nachgebildet**: Zeile y um (Höhe − 1 − y) / 2 nach rechts,
+  Überhang (Höhe − 1) / 2; Unter- und Durchstreichen werden mitgeschert,
+  ihre Länge = Breite + fetter Überhang; beide Linien zugleich möglich.
+- **Maße**: `tmDefaultChar`/`tmBreakChar` = erstes Zeichen + Wert der
+  Datei, `tmPitchAndFamily` roh aus der Datei, `tmUnderlined`/
+  `tmStruckOut` FFh, GetTextFace der echte Name; Zeichen außerhalb des
+  Bereichs (auch < 32) zeichnen und messen als Ersatzzeichen;
+  GetTextExtent("") = 0/0 und mit Überhang, GetCharWidth je Zeichen
+  mit Überhang. AddFontResource liefert die Zahl der Größen.
+- **Zeichenabstand**: positiv hinter jedem Zeichen, negativ nicht hinter
+  dem letzten. **Blocksatz**: Rest über einen Fehlerterm ab n / 2 + 1
+  (Abzug je Leerzeichen, Zusatzpunkt bei ≤ 0); TextOut führt ihn über
+  den Aufruf hinaus fort, GetTextExtent nicht.
+- **TA_UPDATECP mit TA_RIGHT** setzt die Position nach links;
+  ExtTextOut mit Abständen richtet nach der Summe ohne den letzten plus
+  dessen Breite aus; bei OPAQUE wird die Zeichenzelle auch zusätzlich zu
+  ETO_OPAQUE gefüllt (mit ETO_CLIPPED beschnitten).
+- **Tabulatoren** (TabbedTextOut/GetTabbedTextExtent): ohne Tabelle und
+  hinter dem letzten Stopp alle 8 × gerundete mittlere Breite von A–Z,
+  a–z; ein einzelner Wert ist der Abstand, gerechnet vorzeichenlos (ein
+  Ursprung rechts vom Text landet daher auf 65536 mod Abstand).
+  DrawText DT_EXPANDTABS nimmt dagegen 8 × `tmAveCharWidth` (DT_TABSTOP:
+  Hochbyte, die anderen Schalter im Hochbyte gelten dann nicht).
+- **DrawText DT_WORDBREAK**: passt das Leerzeichen am Umbruch noch in
+  die Zeile, gehört es zu ihr, sonst beginnt die nächste Zeile damit
+  (DT_CALCRECT zählt es trotzdem zur Breite); zu lange Wörter werden
+  nicht geteilt; zentriert wird abgerundet.
+
+Fall „Höhe 200 bei RTFix“ (Windows weicht auf Arial aus) ist nicht im
+Test. Stand: R_TXT 239 gleich, 0 ungeklärt; die übrigen Tests
+unverändert (R_GDI 37 ungeklärt wie zuvor). Gegenprobe Windows 3.11
+(erweitert und Standard): alle 239 R_TXT-Werte gleich. Geprüft in QEMU
+(Programmlogik), Rauchtest Notepad.
+
 Stand nach dem ersten Schritt: R_GDI 303 gleich, 2 frei (RectInRegion/RectVisible
 „teils“: Windows liefert 0101h), 80 ungeklärt. Offen: Stifte (Breite,
 Stile, Bresenham-Regel bei Gleichstand), ROP2, Ellipsen/Bögen/RoundRect

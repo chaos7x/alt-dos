@@ -3616,6 +3616,7 @@ BOOL  API GetTextMetrics(HDC h, void FAR *tm);
 DWORD API MoveTo(HDC h, short x, short y);
 BOOL  API LineTo(HDC h, short x, short y);
 #define DTL_MAX 160
+DWORD API GetTabbedTextExtent(HDC dc, LPCSTR s, short n, short nt, short FAR *tabs);
 static short dt_line(LPCSTR s, short n, WORD fmt, char FAR *o, short FAR *ul)
 {
     short i, k = 0;
@@ -3627,22 +3628,49 @@ static short dt_line(LPCSTR s, short n, WORD fmt, char FAR *o, short FAR *ul)
             else *ul = k;
             continue;
         }
-        if (c == '\t' && (fmt & 0x40)) {
-            do o[k++] = ' '; while (k & 7);
-            continue;
-        }
         o[k++] = c;
     }
     return k;
 }
+/* Breite einer Zeile; tw > 0: Tabulatoren alle tw Punkte */
+static short dt_ext(HDC dc, LPCSTR s, short n, short tw)
+{
+    return LOWORD(tw ? GetTabbedTextExtent(dc, s, n, 1, (short FAR *)&tw) : GetTextExtent(dc, s, n));
+}
+/* Zeile ausgeben, Stuecke zwischen Tabulatoren je einzeln (beschnitten) */
+static void dt_out(HDC dc, short x, short y, LPCSTR s, short n, short tw, WORD opt, LPRECT r)
+{
+    short a = 0, i;
+    for (i = 0; i <= n; i++)
+        if (i == n || (tw && s[i] == '\t')) {
+            if (i > a)
+                ExtTextOut(dc, x + dt_ext(dc, s, a, tw), y, opt, r, s + a, i - a, 0);
+            a = i + 1;
+        }
+}
+/* DrawText wie Windows 3.1 (R_TXT): DT_EXPANDTABS alle 8 (DT_TABSTOP:
+   Hochbyte) mittlere Zeichenbreiten. DT_WORDBREAK: passt das Leerzeichen
+   am Umbruch noch in die Zeile, gehoert es zu ihr, sonst beginnt die
+   naechste Zeile damit (DT_CALCRECT zaehlt es dann trotzdem zur Breite);
+   ein zu langes Wort wird nicht geteilt. Zentriert wird abgerundet. */
 short API DrawText(HDC dc, LPCSTR s, short n, LPRECT r, WORD fmt)
 {
     char lb[DTL_MAX];
-    short tm[16], lh, y, wmax = 0, maxw = r->right - r->left, total = 0;
-    BYTE single = (fmt & 0x20) != 0, wrap = (fmt & 0x10) && !single;
+    short tm[16], lh, y, wmax = 0, maxw = r->right - r->left, total = 0, tw = 0;
+    BYTE single, wrap;
+    if (fmt & 0x80) {                           /* DT_TABSTOP: Hochbyte  */
+        tw = fmt >> 8;                          /* = Zeichen je Stopp     */
+        fmt &= 0xFF;
+    }
+    single = (fmt & 0x20) != 0;
+    wrap = (fmt & 0x10) && !single;
     if (n < 0)
         n = fstrlen(s);
     GetTextMetrics(dc, (void FAR *)tm);
+    if (fmt & 0x40)                             /* DT_EXPANDTABS         */
+        tw = (tw ? tw : 8) * tm[5];
+    else
+        tw = 0;
     lh = tm[0] + ((fmt & 0x200) ? tm[4] : 0);  /* DT_EXTERNALLEADING */
     y = r->top;
     if (single) {                               /* senkrecht nur so      */
@@ -3650,31 +3678,36 @@ short API DrawText(HDC dc, LPCSTR s, short n, LPRECT r, WORD fmt)
         else if (fmt & 8) y = r->bottom - lh;
     }
     do {
-        short len = 0, br = -1, k, ul, w, x;
+        short len = 0, br = -1, k, ul, w, x, spc = 0;
         if (single)
             len = n;
         else {
             while (len < n && s[len] != '\r' && s[len] != '\n') {
+                if (wrap && len && dt_ext(dc, s, len + 1, tw) > maxw) {
+                    if (s[len] == ' ') {        /* passt nicht: naechste */
+                        spc = LOWORD(GetTextExtent(dc, " ", 1));
+                        break;                  /* Zeile beginnt damit   */
+                    }
+                    if (br > 0) {
+                        len = br + 1;           /* mit dem Leerzeichen   */
+                        break;
+                    }
+                }
                 if (s[len] == ' ')
                     br = len;
-                if (wrap && br > 0 && s[len] != ' ' &&
-                    LOWORD(GetTextExtent(dc, s, len + 1)) > maxw) {
-                    len = br;
-                    break;
-                }
                 len++;
             }
         }
         k = dt_line(s, len, fmt, (char FAR *)lb, (short FAR *)&ul);
-        w = LOWORD(GetTextExtent(dc, (LPCSTR)lb, k));
-        if (w > wmax)
-            wmax = w;
+        w = dt_ext(dc, (LPCSTR)lb, k, tw);
+        if (w + spc > wmax)
+            wmax = w + spc;
         if (!(fmt & 0x400)) {
-            x = (fmt & 1) ? (r->left + r->right - w) / 2 : (fmt & 2) ? r->right - w : r->left;
-            ExtTextOut(dc, x, y, (fmt & 0x100) ? 0 : 4, r, (LPCSTR)lb, k, 0);
+            x = (fmt & 1) ? (r->left + r->right - w) >> 1 : (fmt & 2) ? r->right - w : r->left;
+            dt_out(dc, x, y, (LPCSTR)lb, k, tw, (fmt & 0x100) ? 0 : 4, r);
             if (ul >= 0 && ul < k) {
-                short u0 = x + LOWORD(GetTextExtent(dc, (LPCSTR)lb, ul));
-                short u1 = x + LOWORD(GetTextExtent(dc, (LPCSTR)lb, ul + 1));
+                short u0 = x + dt_ext(dc, (LPCSTR)lb, ul, tw);
+                short u1 = x + dt_ext(dc, (LPCSTR)lb, ul + 1, tw);
                 MoveTo(dc, u0, y + tm[1] + 1);
                 LineTo(dc, u1, y + tm[1] + 1);
             }
@@ -3682,7 +3715,6 @@ short API DrawText(HDC dc, LPCSTR s, short n, LPRECT r, WORD fmt)
         y += lh;
         total += lh;
         s += len; n -= len;
-        if (n && *s == ' ' && wrap) { s++; n--; }
         if (n && *s == '\r') { s++; n--; }
         if (n && *s == '\n') { s++; n--; }
     } while (n > 0 && !single);

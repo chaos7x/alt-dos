@@ -1846,6 +1846,7 @@ static int font_tt_(HGDIOBJ f, BYTE FAR * FAR *lfo, struct dcs FAR *d)
             a = 1;
         ht = ht < 0 ? -a : a;
     }
+    tt_rqwt = *(short FAR *)(l + 8) ? *(short FAR *)(l + 8) : 400;
     return tt_realize(fc, ht,                   /* Bit 0 fett, 1 kursiv nachbilden */
                       (BYTE)((*(short FAR *)(l + 8) >= 600 && !(tt_facestyle(fc) & 1)) |
                              (l[10] && !(tt_facestyle(fc) & 2) ? 2 : 0)));
@@ -2034,7 +2035,10 @@ short API AddFontResource(LPCSTR f)
     l = fstrlen(f);
     if (l > 4 && (!fstricmp(f + l - 4, ".FOT") || !fstricmp(f + l - 4, ".TTF") ||
                   !fstricmp(f + l - 4, ".OTF") || !fstricmp(f + l - 4, ".FON")))
-        return tt_addres(f) >= 0 ? 1 : 0;
+    {
+        int k = tt_addres(f);                   /* .FON: Zahl der Groessen */
+        return k > 0 ? k : 0;
+    }
     return 1;
 }
 BOOL API RemoveFontResource(LPCSTR f)
@@ -2268,6 +2272,7 @@ struct dcs {
     short cx, cy;                       /* MoveTo                        */
     WORD  talign;
     short bx, by;                       /* SetBrushOrg                   */
+    short jx, jn, je;                   /* SetTextJustification, Fehler  */
     struct dcs FAR *saved;
 };
 static struct dcs __far dcv[NDC];      /* fern: DGROUP ist voll */
@@ -3664,15 +3669,49 @@ static short tt_width(int t, LPCSTR s, WORD n, short FAR *dx)
         w += dx ? dx[i] : (short)tt_adv(t, (BYTE)s[i]);
     return w;
 }
-static BOOL tt_text(struct dcs FAR *d, int t, BYTE FAR *l, short X, short Y, WORD opt,
+short API GetTextCharacterExtra(HDC h);
+/* Zusatz hinter Zeichen i (Geraetepunkte): Zeichenabstand - negativ
+   nicht hinter dem letzten Zeichen - und Blocksatz an Leerzeichen
+   (Fehlerterm *err) wie Windows 3.1 (R_TXT Ausmass2.*) */
+static short tx_add(struct dcs FAR *d, short ex, LPCSTR s, WORD i, WORD n, short FAR *err)
+{
+    short a = (ex < 0 && i + 1 == n) ? 0 : ex;
+    if (d->jn && s[i] == ' ') {
+        short r = d->jx % d->jn;
+        a += LSX(d, d->jx / d->jn);
+        *err -= r < 0 ? -r : r;
+        if (*err <= 0) {
+            *err += d->jn;
+            a += r < 0 ? -1 : 1;
+        }
+    }
+    return a;
+}
+/* Breite wie GetTextExtent: Vorschuebe, Zeichenabstand, Blocksatz
+   (Geraetepunkte, ohne Ueberhang) */
+static short tx_width(struct dcs FAR *d, HDC h, int t, LPCSTR s, WORD n)
+{
+    short w = tt_width(t, s, n, 0), ex = LSX(d, GetTextCharacterExtra(h)), err = d->je;
+    WORD i;
+    if (ex || d->jn)
+        for (i = 0; i < n; i++)
+            w += tx_add(d, ex, s, i, n, &err);
+    return w;
+}
+static BOOL tt_text(struct dcs FAR *d, HDC h, int t, BYTE FAR *l, short X, short Y, WORD opt,
                     LPRECT r, LPCSTR s, WORD n, short FAR *dx)
 {
     const struct ttm FAR *m = tt_metrics(t);
-    short w = tt_width(t, s, n, dx), base, top, k, px, acc;
+    short w, base, top, k, px, acc, ex = 0, err = d->je, ov = tt_overhang(t), dk;
+    BYTE syn = tt_synth(t);
     WORD i;
     PIX fg = rp(d->tcol), bg = rp(d->bcol);
-    if (dx)                             /* Abstaende logisch            */
-        w = LSX(d, w);
+    if (dx) {                           /* Abstaende logisch; Breite wie */
+        w = n ? LSX(d, tt_width(t, s, n - 1, dx)) + (short)tt_adv(t, (BYTE)s[n - 1]) : 0;
+    } else {                            /* Windows: letztes Zeichen voll */
+        w = tx_width(d, h, t, s, n);
+        ex = LSX(d, GetTextCharacterExtra(h));
+    }
     if ((d->talign & 6) == 2)           /* TA_RIGHT                     */
         X -= w;
     else if ((d->talign & 6) == 6)      /* TA_CENTER                    */
@@ -3691,8 +3730,18 @@ static BOOL tt_text(struct dcs FAR *d, int t, BYTE FAR *l, short X, short Y, WOR
     }
     if (r && (opt & 2))                 /* ETO_OPAQUE                   */
         cfill(d, LX(d, r->left), LY(d, r->top), LX(d, r->right), LY(d, r->bottom), bg, 0);
-    else if (d->bkmode == 2)
-        cfill(d, X, top, X + w, top + m->height, bg, 0);
+    if (d->bkmode == 2) {               /* Zelle auch bei ETO_OPAQUE     */
+        RECT q;                         /* (Windows 3.1, R_TXT Bild.ExtTextOut) */
+        q.left = X; q.top = top; q.right = X + w + ov; q.bottom = top + m->height;
+        if (r && (opt & 4)) {
+            RECT e;
+            e.left = LX(d, r->left); e.top = LY(d, r->top);
+            e.right = LX(d, r->right); e.bottom = LY(d, r->bottom);
+            rect_and(&q, &e);
+        }
+        if (q.left < q.right && q.top < q.bottom)
+            cfill(d, q.left, q.top, q.right, q.bottom, bg, 0);
+    }
     tgt(d);
     for (k = 0; k < d->c.n; k++) {
         RECT c = d->c.r[k];
@@ -3706,6 +3755,7 @@ static BOOL tt_text(struct dcs FAR *d, int t, BYTE FAR *l, short X, short Y, WOR
             continue;
         px = X;
         acc = 0;
+        err = d->je;
         for (i = 0; i < n; i++) {
             const struct ttg FAR *g;
             const BYTE FAR *b = tt_glyph(t, (BYTE)s[i], &g);
@@ -3716,13 +3766,17 @@ static BOOL tt_text(struct dcs FAR *d, int t, BYTE FAR *l, short X, short Y, WOR
                 acc += dx[i];
                 px = X + LSX(d, acc);
             } else
-                px += (short)g->adv;
+                px += (short)g->adv + ((ex || d->jn) ? tx_add(d, ex, s, i, n, &err) : 0);
         }
-        if (l[11] || l[12]) {           /* unterstrichen, durchgestrichen */
-            short th = m->height / 16 + 1, ly;
-            RECT q;
-            ly = l[11] ? base + 1 + th / 2 : base - m->asc / 3;
-            q.left = X; q.right = X + w; q.top = ly; q.bottom = ly + th;
+        for (dk = 11; dk <= 12; dk++) { /* unterstrichen, durchgestrichen; */
+            short th = m->height / 16 + 1, ly, sh = 0;  /* Raster wie Windows: */
+            RECT q;                     /* Laenge mit fettem Ueberhang,   */
+            if (!l[dk])                 /* kursiv mitgeschert             */
+                continue;
+            ly = dk == 11 ? base + 1 + th / 2 : base - m->asc / 3;
+            if (syn & 2)
+                sh = (m->height - 1 - (ly - top)) / 2;
+            q.left = X + sh; q.right = X + sh + w + (syn & 1); q.top = ly; q.bottom = ly + th;
             rect_and(&q, &c);
             if (q.left < q.right && q.top < q.bottom) {
                 short yy;
@@ -3736,8 +3790,10 @@ static BOOL tt_text(struct dcs FAR *d, int t, BYTE FAR *l, short X, short Y, WOR
                      (px > X + w ? px : X + w) + mg, top + m->height + mg);
         }
     }
-    if (d->talign & 1)
-        d->cx += w;
+    if (d->jn && !dx)                   /* Blocksatz: Fehler fortfuehren */
+        d->je = err;
+    if (d->talign & 1)                  /* TA_UPDATECP: rechts buendig   */
+        d->cx += (d->talign & 6) == 2 ? -DSX(d, w) : (d->talign & 6) == 6 ? 0 : DSX(d, w);
     return 1;
 }
 
@@ -3776,7 +3832,7 @@ BOOL API ExtTextOut(HDC h, short x, short y, WORD opt, LPRECT r, LPCSTR s, WORD 
         BYTE FAR *l;
         int t = font_tt(d->font, &l);
         if (t >= 0)
-            return tt_text(d, t, l, X, Y, opt, r, s, n, dx);
+            return tt_text(d, h, t, l, X, Y, opt, r, s, n, dx);
     }
     if ((d->talign & 6) == 2)           /* TA_RIGHT                     */
         X -= n * FONT_W;
@@ -3834,15 +3890,21 @@ DWORD API GetTextExtent(HDC h, LPCSTR s, short n)
 {
     struct dcs FAR *d = dptr(h);
     int t = d ? font_tt(d->font, 0) : -1;
-    if (t >= 0)
-        return MAKELONG(DSX(d, tt_width(t, s, n, 0)), DSY(d, tt_metrics(t)->height));
+    if (t >= 0)                         /* leer: 0/0 wie Windows 3.1     */
+        return n <= 0 ? 0 : MAKELONG(DSX(d, tx_width(d, h, t, s, n) + tt_overhang(t)),
+                                     DSY(d, tt_metrics(t)->height));
     return MAKELONG(n * FONT_W, FONT_H);
 }
 short API GetTextFace(HDC h, short n, LPSTR buf)
 {
     struct dcs FAR *d = dptr(h);
     BYTE FAR *l;
-    if (d && font_tt(d->font, &l) >= 0)
+    int t = d ? font_tt(d->font, &l) : -1;
+    static BYTE __far tm[31];
+    LPCSTR fn;
+    if (t >= 0 && tt_rsinfo(t, tm, &fn))       /* Raster: echter Name   */
+        fstrncpy(buf, fn, n);
+    else if (t >= 0)
         fstrncpy(buf, (LPCSTR)(l + 18), n);
     else
         fstrncpy(buf, "System", n);
@@ -3887,6 +3949,10 @@ void tt_tmfill(int t, BYTE FAR *l, BYTE FAR *tm)
     /* Bit 0 = variable Breite, 2 = Vektor, 4 = TrueType; Familie oben */
     tm[23] = (BYTE)((l[17] & 0xF0) | ((st & 0x10) ? 0 : 1) | ((st & 0x40) ? 0 : (st & 0x80) ? 2 : 2 | 4));
     tm[24] = (st & 0x20) ? 2 : 0;
+    {
+        LPCSTR fn;                              /* Rasterschrift: Kopf   */
+        tt_rsinfo(t, tm, &fn);
+    }
 }
 BOOL API GetTextMetrics(HDC h, void FAR *tm)
 {
@@ -6999,9 +7065,18 @@ DWORD API GlobalLock(WORD h);
 WORD API DeleteMetaFile(WORD m) { if (m) GlobalFree(m); return 1; }
 
 /* ---- fuer Write & Co.: Kleinkram ohne eigene Wirkung ---- */
+/* Blocksatz: extra Punkte (logisch) auf n Trennzeichen verteilt, Rest
+   wie Windows 3.1 ueber einen Fehlerterm ab n / 2 + 1 (R_TXT
+   Ausmass.just*, Bild.Abstand.Blocksatz); TextOut fuehrt ihn ueber den
+   Aufruf hinaus fort, GetTextExtent nicht */
 short API SetTextJustification(HDC h, short extra, short n)
 {
-    (void)h; (void)extra; (void)n;
+    struct dcs FAR *d = dptr(h);
+    if (!d)
+        return 0;
+    d->jx = n > 0 ? extra : 0;
+    d->jn = n > 0 ? n : 0;
+    d->je = d->jn / 2 + 1;
     return 1;
 }
 /* NULL = Beschneidung zuruecksetzen (Regionen gibt es nicht) */
@@ -7139,7 +7214,7 @@ BOOL API GetCharWidth(HDC h, WORD first, WORD last, short FAR *buf)
     int t = d ? font_tt(d->font, 0) : -1;
     WORD c;
     for (c = first; c <= last && c < 256; c++)
-        *buf++ = t >= 0 ? DSX(d, (short)tt_adv(t, (BYTE)c)) : FONT_W;
+        *buf++ = t >= 0 ? DSX(d, (short)tt_adv(t, (BYTE)c) + tt_overhang(t)) : FONT_W;
     return 1;
 }
 

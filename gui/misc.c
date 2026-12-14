@@ -311,39 +311,54 @@ WORD API GnHelpReq(BYTE FAR *buf, WORD n)
     return 1;
 }
 
-/* Text mit Tabulatoren (USER): Stopps aus der Tabelle oder alle 8 Zeichen */
-DWORD API TabbedTextOut(HDC dc, short x, short y, LPCSTR s, short n, short nt,
-                        short FAR *tabs, short org)
+/* Text mit Tabulatoren (USER) wie Windows 3.1 (R_TXT Ausmass.tab*):
+   mehrere Stopps aus der Tabelle (relativ zu org), danach und ohne
+   Tabelle alle 8 mittlere Zeichenbreiten - gemessen ueber A-Z und a-z,
+   gerundet -, ein einzelner Wert ist der Abstand. Ergebnis Breite und
+   Zeichenhoehe der Schrift */
+BOOL  API TextOut(HDC h, short x, short y, LPCSTR s, short n);
+DWORD API GetTextExtent(HDC h, LPCSTR s, short n);
+BOOL  API GetTextMetrics(HDC h, void FAR *tm);
+static const char __far tab_az[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+static DWORD tab_text(HDC dc, short x, short y, LPCSTR s, short n, short nt,
+                      short FAR *tabs, short org, BYTE draw)
 {
-    short i, a = 0, px = x;
+    short i, a = 0, px = x, tw = 0, tm[16];
     for (i = 0; i <= n; i++) {
         if (i == n || s[i] == '\t') {
-            if (i > a)
-                ExtTextOut(dc, px, y, 0, 0, s + a, i - a, 0);
-            px += (i - a) * FONT_W;
+            if (i > a) {
+                if (draw)
+                    TextOut(dc, px, y, s + a, i - a);
+                px += LOWORD(GetTextExtent(dc, s + a, i - a));
+            }
             if (i < n) {
                 short k, st = 0, rel = px - org;
-                for (k = 0; k < nt && tabs; k++)
+                for (k = 0; nt > 1 && k < nt && tabs; k++)
                     if (tabs[k] > rel) { st = tabs[k]; break; }
                 if (!st) {
-                    short tw = (nt == 1 && tabs) ? tabs[0] : 8 * FONT_W;
-                    if (tw <= 0) tw = 8 * FONT_W;
-                    st = (rel / tw + 1) * tw;
+                    tw = (nt == 1 && tabs) ? tabs[0] : 0;
+                    if (tw <= 0)
+                        tw = 8 * (short)((LOWORD(GetTextExtent(dc, tab_az, 52)) + 26) / 52);
+                    if (tw <= 0)
+                        tw = 8;
+                    st = (short)(((WORD)rel / (WORD)tw + 1) * (WORD)tw);   /* vorzeichenlos */
                 }
                 px = org + st;
             }
             a = i + 1;
         }
     }
-    return MAKELONG(px - x, FONT_H);
+    GetTextMetrics(dc, (void FAR *)tm);
+    return MAKELONG(px - x, tm[0]);
+}
+DWORD API TabbedTextOut(HDC dc, short x, short y, LPCSTR s, short n, short nt,
+                        short FAR *tabs, short org)
+{
+    return tab_text(dc, x, y, s, n, nt, tabs, org, 1);
 }
 DWORD API GetTabbedTextExtent(HDC dc, LPCSTR s, short n, short nt, short FAR *tabs)
 {
-    short i, px = 0;
-    (void)dc; (void)nt; (void)tabs;
-    for (i = 0; i < n; i++)
-        px = s[i] == '\t' ? (px / (8 * FONT_W) + 1) * 8 * FONT_W : px + FONT_W;
-    return MAKELONG(px, FONT_H);
+    return tab_text(dc, 0, 0, s, n, nt, tabs, 0, 0);
 }
 
 /* KEYBOARD.132: Codepage der Tastatur = aktive Codepage des Systems */
@@ -459,13 +474,28 @@ short API EnumFonts(HDC h, LPCSTR face, DWORD proc, DWORD data)
         if ((short)i < tt_nface()) {
             fam = tt_facename(i);
             st = tt_facestyle(i);
-            if (!fam[0] || (st & 0x40))         /* RemoveFontResource,  */
-                continue;                       /* Raster: Liste oben   */
+            if (!fam[0])                        /* RemoveFontResource   */
+                continue;
             for (k = 0; k < i; k++)
                 if (!fstricmp(tt_facename(k), fam))
                     break;
             if (k < i)
                 continue;
+            if (st & 0x40) {                    /* Rasterschrift (.FON): */
+                if (face && fstricmp(face, fam))    /* jede Groesse,     */
+                    continue;                   /* ohne Namen die erste  */
+                for (k = 0; r && tt_rsenum(i, k, ef_lf, ef_tm); k++) {
+                    ef_w[0] = SELOF((void FAR *)ef_lf); ef_w[1] = OFFOF((void FAR *)ef_lf);
+                    ef_w[2] = SELOF((void FAR *)ef_tm); ef_w[3] = OFFOF((void FAR *)ef_tm);
+                    ef_w[4] = 1;                /* RASTER_FONTTYPE      */
+                    ef_w[5] = HIWORD(data); ef_w[6] = LOWORD(data);
+                    r = (short)call16((void FAR *)proc,
+                                      cur_task >= 0 ? wt[cur_task].hinst : 0, 7, ef_w);
+                    if (!face)
+                        break;
+                }
+                continue;
+            }
         } else if ((fam = tt_alias(i - tt_nface(), &st)) == 0)
             break;
         else if (!fam[0])
