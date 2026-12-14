@@ -2743,9 +2743,12 @@ static int dasd_rw(int k, unsigned sel, unsigned off, unsigned len, int write)
     if (write && !o->pipe)
         return -1;                      /* nur mit Sperre             */
     len &= ~(bs - 1);
-    if ((unsigned)o->pos & (bs - 1))
+    if (o->f.flags & DASD_LBA)          /* Stelle in Sektoren (UHPFS)    */
+        lba = o->pos;
+    else if ((unsigned)o->pos & (bs - 1))
         return -1;
-    lba = o->pos >> (bs == 2048 ? 11 : 9);
+    else
+        lba = o->pos >> (bs == 2048 ? 11 : 9);
     total = whole ? blk[dev].blocks : vol[d].psize ? vol[d].psize : blk[dev].blocks;
     while (done < len && lba < total) {
         if (write) {
@@ -2765,7 +2768,7 @@ static int dasd_rw(int k, unsigned sel, unsigned off, unsigned len, int write)
     }
     if (write && IS_FLOPPY(dev) && fd_sync())
         return -1;                      /* Spurpuffer nicht geschrieben */
-    o->pos += done;
+    o->pos += o->f.flags & DASD_LBA ? done / bs : done;
     return (int)done;
 }
 
@@ -3761,6 +3764,8 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         return a1 == 1 ? CRCAB(current) : task[current].child_rc;
 
     case FAPI_OPENDRIVE:
+        k = a2 & DRV_OPEN_LBA;          /* Stelle in Sektoren (UHPFS)    */
+        a2 &= DRV_OPEN_LOCK;
         if (a1 >= NDRIVE || IS_PRE(a1) || !vol_present(a1) || vol[a1].locked || join_hidden(a1))
             return a1 < NDRIVE && vol[a1].locked ? FAPI_ERR_INUSE : FAPI_ERROR;
         if (a2 == DRV_OPEN_LOCK) {
@@ -3771,12 +3776,14 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
                     files[k].f.drive == a1)
                     return FAPI_ERR_INUSE;
         }
+        a3 = k;                         /* DRV_OPEN_LBA                  */
         k = of_alloc();
         if (k < 0)
             return FAPI_ERROR;
         files[k].kind = OF_DASD;
         files[k].f.drive = (unsigned char)a1;
         files[k].f.attr = 0;
+        files[k].f.flags = (unsigned char)(a3 ? DASD_LBA : 0);
         files[k].pipe = (unsigned char)(a2 == DRV_OPEN_LOCK);
         if (a2 == DRV_OPEN_LOCK)
             vol[a1].locked = 1;
@@ -3892,7 +3899,8 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
     }
 
     case FAPI_OPENDISK: {                       /* ganze Platte (FDISK)  */
-        int dev = disk_blk(a1), d;
+        int dev = disk_blk(a1), d, lb = a2 & DRV_OPEN_LBA;
+        a2 &= DRV_OPEN_LOCK;
         if (dev < 0)
             return FAPI_ERROR;
         if (a2 == DRV_OPEN_LOCK) {              /* nichts offen darauf?  */
@@ -3911,6 +3919,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         files[k].kind = OF_DASD;
         files[k].f.drive = (unsigned char)dev;
         files[k].f.attr = DASD_DISK;
+        files[k].f.flags = (unsigned char)(lb ? DASD_LBA : 0);
         files[k].pipe = (unsigned char)(a2 == DRV_OPEN_LOCK);
         if (a2 == DRV_OPEN_LOCK)
             for (d = 0; d < NDRIVE; d++)

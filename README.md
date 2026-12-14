@@ -204,7 +204,9 @@ CAT und `\DOS\LINUX.MAC`. 5.2 steht im Zweig `5.2` (`v5.2`), 5.1 in `5.1`,
 - HPFS (wie OS/2, Rückport von 6.6, 14.12.2026): `IFS=HPFS.IFS` hängt
   Partitionen vom Typ 07h ein, lesend und schreibend, mit langen Namen,
   Bezeichnung und Seriennummer; nicht sauber abgemeldete Laufwerke prüft
-  der Start (AUTOCHECK)
+  der Start (AUTOCHECK); `UHPFS.EXE` prüft (CHKDSK) und formatiert
+  (`FORMAT X: /FS:HPFS`), `CONVERT X: /FS:HPFS` bzw. `/FS:FAT16` wandelt
+  ohne Datenverlust um
 - Lange Namen, Stufe 1: VFAT-Namen (Windows 95) werden gelesen – in
   Verzeichnislisten, als Pfadteil (`CD "Eigene Dateien"`, Anführungszeichen
   halten Namen mit Leerzeichen zusammen) und beim Löschen/Umbenennen mit

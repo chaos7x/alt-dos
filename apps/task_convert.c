@@ -2,8 +2,11 @@
 /*
  * CONVERT.EXE - Dateisystem eines Laufwerks umwandeln (wie Windows NT):
  *
- *   CONVERT Laufwerk: /FS:FAT32 [/V]
+ *   CONVERT Laufwerk: /FS:FAT32 [/LFN:VFAT|EA] [/V]
+ *   CONVERT Laufwerk: /FS:FAT16 [/LFN:VFAT|EA] [/V]  FAT32 -> FAT16 (ufat32_to16.c)
  *   CONVERT Laufwerk: /LFN:VFAT | /LFN:EA   lange Namen umwandeln
+ *   CONVERT Laufwerk: /FS:HPFS         FAT12/16/32 -> HPFS (uhpfs_conv.c, 6.6)
+ *   CONVERT Laufwerk: /FS:FAT16|FAT32 [/NOEA]  HPFS -> FAT (uhpfs_tofat.c)
  *
  * Wie FORMAT und CHKDSK nur der Verteiler: erst CHKDSK Laufwerk: (bricht
  * bei Fehlern ab), dann U<Ziel>.EXE Laufwerk: /CONVERT aus \DOS\SYSTEM
@@ -35,6 +38,147 @@ static int sys_prog(char *out, const char *sub, const char *name)
     return 0;
 }
 
+static int aut;                         /* /AUTO: beim Start, ohne Fragen */
+static int noea;                        /* /NOEA: HPFS-EAs aufgeben      */
+
+/* HPFS.IFS laden, falls noch nicht da - sonst verschwindet das Laufwerk
+   nach der Umwandlung bis zum Neustart */
+static void need_hpfs(void)
+{
+    static struct fapi_drvinfo di;
+    static char p[FAPI_PATHLEN];
+    unsigned i;
+    for (i = 0; DosDrvInfo(i, &di) == 0; i++)
+        if (di.kind == 2 && same(di.name, "HPFS.IFS"))
+            return;
+    if (sys_prog(p, "SYSTEM\\", "HPFS.IFS") == 0)
+        DosLoadDriver(p, DRVL_IFS);
+}
+
+/* IFS=HPFS.IFS in der CONFIG.SYS des Startlaufwerks als erste Zeile nach
+   den einleitenden REM-Zeilen - wie OS/2, das HPFS.IFS in Zeile 1
+   schreibt. Eine schon eingeschaltete Zeile (mit Schaltern) wandert nach
+   vorn, weitere fallen weg; die REM-Beispielzeile bleibt stehen. Der
+   Kernel braucht es nicht (er laedt HPFS.IFS beim Start von HPFS ohnehin
+   gleich nach BASEDEV=), es zeigt nur, wovon das System startet. */
+static unsigned cfg_line(const char *cfg, unsigned k, unsigned i, int *rem)
+{                                       /* -> Ende der Zeile ab i       */
+    static char w[16];
+    unsigned j, o = i, ln;
+    for (ln = i; ln < k && cfg[ln] != '\n'; ln++)
+        ;
+    if (ln < k)
+        ln++;
+    for (j = 0; j < 4 && o + j < k; j++)
+        w[j] = up(cfg[o + j]);
+    *rem = 0;
+    if (j == 4 && w[0] == 'R' && w[1] == 'E' && w[2] == 'M' &&
+        (w[3] == ' ' || w[3] == '\r' || w[3] == '\n'))
+        *rem = 1;                       /* REM-Zeile                     */
+    else if (o >= k || cfg[o] == '\r' || cfg[o] == '\n' || cfg[o] == ';')
+        *rem = 2;                       /* leer oder Kommentar           */
+    if (*rem == 1)
+        o += 4;
+    for (j = 0; j < 12 && o + j < k; j++)
+        w[j] = up(cfg[o + j]);
+    w[j] = 0;
+    if (same(w, "IFS=HPFS.IFS") && (o + 12 >= k || cfg[o + 12] <= ' '))
+        *rem |= 4;                      /* HPFS-Zeile                    */
+    return ln;
+}
+
+static void cfg_hpfs(void)
+{
+    static char cfg[16384], line[160];
+    static char p[16];
+    static const char note[] = "REM --- HPFS (von CONVERT eingetragen): Dateisystem zuerst, wie OS/2 ---\r\n";
+    unsigned h, k, i, j, ln, ins = 0xFFFF, n = 0;
+    int r, have = 0;
+    p[0] = 'C';
+    if (!FAPI_FAILED(DosGetEnv("COMSPEC", cs, sizeof(cs))) && cs[1] == ':')
+        p[0] = up(cs[0]);
+    p[1] = 0;
+    scat(p, ":\\CONFIG.SYS", sizeof(p));
+    h = DosOpen(p);
+    if (FAPI_FAILED(h))
+        return;
+    k = DosRead(h, cfg, sizeof(cfg) - 1);
+    DosClose(h);
+    if (FAPI_FAILED(k) || k >= sizeof(cfg) - 1) {
+        if (!FAPI_FAILED(k))
+            puts("CONFIG.SYS zu gro\xE1 - IFS=HPFS.IFS bitte von Hand vorn eintragen.\r\n");
+        return;
+    }
+    cfg[k] = 0;
+    for (i = 0; i < k; i = ln) {        /* erste Zeile nach den REMs     */
+        ln = cfg_line(cfg, k, i, &r);
+        if ((r & 3) == 0) {
+            if (r == 4)
+                return;                 /* steht schon vorn              */
+            if (ins == 0xFFFF)
+                ins = i;                /* kein Abschnitt davor          */
+            break;
+        }
+        if ((cfg[i] == '\r' || cfg[i] == '\n') && ln < k)
+            ins = ln;                   /* vor den Abschnitt (Leerzeile) */
+    }
+    if (ins == 0xFFFF || i >= k)
+        ins = k;
+    for (i = ins; i < k; ) {            /* eingeschaltete Zeilen holen   */
+        ln = cfg_line(cfg, k, i, &r);
+        if (r != 4) {
+            i = ln;
+            continue;
+        }
+        if (!have) {
+            for (j = 0; i + j < ln && j < sizeof(line) - 3; j++)
+                line[j] = cfg[i + j];
+            n = j;
+            have = 1;
+        }
+        for (j = ln; j <= k; j++)       /* Zeile herausnehmen (mit 0)    */
+            cfg[i + j - ln] = cfg[j];
+        k -= ln - i;
+    }
+    if (!have) {
+        scopy(line, "IFS=HPFS.IFS\r\n", sizeof(line));
+        n = slen(line);
+    } else if (!n || line[n - 1] != '\n') {
+        line[n++] = '\r';
+        line[n++] = '\n';
+    }
+    j = slen(note);
+    if (ins == k && k && cfg[k - 1] != '\n') {
+        cfg[k++] = '\r';
+        cfg[k++] = '\n';
+        ins = k;
+    }
+    if (k + j + n >= sizeof(cfg)) {
+        puts("CONFIG.SYS zu gro\xE1 - IFS=HPFS.IFS bitte von Hand vorn eintragen.\r\n");
+        return;
+    }
+    for (i = k; i > ins; i--)           /* Platz schaffen                */
+        cfg[i - 1 + j + n] = cfg[i - 1];
+    for (i = 0; i < j; i++)
+        cfg[ins + i] = note[i];
+    for (i = 0; i < n; i++)
+        cfg[ins + j + i] = line[i];
+    k += j + n;
+    if (ins + j + n < k && cfg[ins + j + n] != '\r' && k + 2 < sizeof(cfg)) {
+        for (i = k; i > ins + j + n; i--)   /* Leerzeile dahinter        */
+            cfg[i + 1] = cfg[i - 1];
+        cfg[ins + j + n] = '\r';
+        cfg[ins + j + n + 1] = '\n';
+        k += 2;
+    }
+    h = DosCreate(p);
+    if (FAPI_FAILED(h))
+        return;
+    DosWrite(h, cfg, k);
+    DosClose(h);
+    puts("IFS=HPFS.IFS in CONFIG.SYS vorn eingetragen (wie OS/2).\r\n");
+}
+
 static unsigned run(const char *prog, unsigned d, const char *opt)
 {
     unsigned k;
@@ -45,6 +189,8 @@ static unsigned run(const char *prog, unsigned d, const char *opt)
     cmd[k++] = ':';
     cmd[k] = 0;
     scat(cmd, opt, sizeof(cmd));
+    if (aut && *opt)                    /* U*.EXE: alle Fragen mit Ja    */
+        scat(cmd, " /AUTO", sizeof(cmd));
     if (DosExecPgm(cmd, EXEC_SYNC)) {
         puts("Programm kann nicht gestartet werden: ");
         puts(prog);
@@ -52,6 +198,61 @@ static unsigned run(const char *prog, unsigned d, const char *opt)
         return 3;
     }
     return DosQChildRC();
+}
+
+/* Wie NT: laesst sich das Laufwerk nicht sperren (Startlaufwerk mit
+   Auslagerungsdatei, offene Dateien), fuer den naechsten Start in
+   \AUTOCHK.LST vormerken - CMD.EXE /P ruft dann CONVERT ... /AUTO,
+   bevor Auslagerungsdatei und LOOP= die Platte belegen */
+static void need_lock(unsigned d)
+{
+    static char line[48];
+    unsigned h = DosOpenDrive(d, DRV_OPEN_LOCK);
+    if (!FAPI_FAILED(h)) {
+        DosClose(h);
+        return;
+    }
+    if (h == FAPI_ERR_WP) {
+        puts("Der Datentr\x84ger ist schreibgesch\x81tzt.\r\n");
+        DosExit(3);
+    }
+    if (aut) {
+        puts("Das Laufwerk kann nicht gesperrt werden.\r\n");
+        DosExit(3);
+    }
+    puts("Das Laufwerk kann nicht gesperrt werden, weil Dateien darauf ge\x94" "ffnet\r\n"
+         "sind (z. B. Startlaufwerk). Soll es beim n\x84" "chsten Neustart umgewandelt\r\n"
+         "werden (J/N)? ");
+    if (!ask_yn())
+        DosExit(3);
+    line[0] = (char)('A' + d);
+    line[1] = 0;
+    scat(line, ": /CONVERT", sizeof(line));
+    if (fs[0]) {
+        scat(line, " /FS:", sizeof(line));
+        scat(line, fs, sizeof(line));
+    }
+    if (noea)
+        scat(line, " /NOEA", sizeof(line));
+    if (lfn[0]) {
+        scat(line, " /LFN:", sizeof(line));
+        scat(line, lfn, sizeof(line));
+    }
+    scat(line, "\r\n", sizeof(line));
+    path[0] = 'C';                      /* Liste auf dem Startlaufwerk   */
+    if (!FAPI_FAILED(DosGetEnv("COMSPEC", cs, sizeof(cs))) && cs[1] == ':')
+        path[0] = up(cs[0]);
+    path[1] = 0;
+    scat(path, ":\\AUTOCHK.LST", sizeof(path));
+    h = DosAppend(path);
+    if (FAPI_FAILED(h)) {
+        puts("AUTOCHK.LST kann nicht geschrieben werden.\r\n");
+        DosExit(3);
+    }
+    DosWrite(h, line, slen(line));
+    DosClose(h);
+    puts("Das Laufwerk wird beim n\x84" "chsten Neustart umgewandelt.\r\n");
+    DosExit(0);
 }
 
 void main(void)
@@ -76,15 +277,27 @@ void main(void)
             lfn[k] = 0;
         } else if (a[0] == '/' && up(a[1]) == 'V')
             verb = 1;
+        else if (a[0] == '/' && up(a[1]) == 'N' && up(a[2]) == 'O' && up(a[3]) == 'E')
+            noea = 1;
+        else if (a[0] == '/' && up(a[1]) == 'A' && up(a[2]) == 'U')
+            aut = 1;
         else if (a[0] == '/' && a[1] == '?') {
             puts("Wandelt das Dateisystem eines Laufwerks um, ohne Daten zu l\x94schen.\r\n\r\n"
-                 "CONVERT Laufwerk: /FS:FAT32 [/V]\r\n"
+                 "CONVERT Laufwerk: /FS:FAT32 | /FS:FAT16 [/LFN:VFAT | /LFN:EA] [/V]\r\n"
+                 "CONVERT Laufwerk: /FS:HPFS | /FS:FAT16 | /FS:FAT32 [/NOEA]  (HPFS)\r\n"
                  "CONVERT Laufwerk: /LFN:VFAT | /LFN:EA\r\n\r\n"
                  "  /FS:FAT32  FAT16-Partition in FAT32 umwandeln (ab AT-DOS 6.0;\r\n"
-                 "             kleinere Zuordnungseinheiten); nicht umkehrbar\r\n"
+                 "             kleinere Zuordnungseinheiten)\r\n"
+                 "  /FS:FAT16  FAT32-Partition bis etwa 2 GB zur\x81" "ck in FAT16 (gr\x94\xE1" "ere\r\n"
+                 "             Zuordnungseinheiten, Dateien werden dazu neu geordnet)\r\n"
+                 "  /FS:HPFS   FAT- oder FAT32-Partition in HPFS umwandeln (6.6)\r\n"
+                 "             HPFS-Partition mit /FS:FAT16 oder /FS:FAT32 zur\x81" "ck\r\n"
+                 "  /NOEA      HPFS -> FAT: erweiterte Attribute aufgeben\r\n"
                  "  /LFN:VFAT  lange Namen aus EA DATA. SF in VFAT-Eintr\x84ge (wie\r\n"
                  "             Windows 95/98)\r\n"
                  "  /LFN:EA    lange VFAT-Namen nach EA DATA. SF (zur\x81" "ck)\r\n"
+                 "             Mit /FS: Form der langen Namen danach (sonst bei\r\n"
+                 "             FAT32 nach LONGNAMES=, bei FAT16 wie sie sind)\r\n"
                  "  /V         Einzelheiten anzeigen\r\n\r\n"
                  "Vorher wird das Laufwerk mit CHKDSK gepr\x81" "ft.\r\n");
             return;
@@ -95,12 +308,12 @@ void main(void)
             DosExit(4);
         }
     }
-    if (d != 0xFFFF && lfn[0]) {        /* lange Namen umwandeln         */
+    if (lfn[0] && !same(lfn, "VFAT") && !same(lfn, "EA")) {
+        puts("Aufruf: CONVERT Laufwerk: /LFN:VFAT oder /LFN:EA\r\n");
+        DosExit(4);
+    }
+    if (d != 0xFFFF && lfn[0] && !fs[0]) {  /* nur lange Namen umwandeln */
         const char *u;
-        if (!same(lfn, "VFAT") && !same(lfn, "EA")) {
-            puts("Aufruf: CONVERT Laufwerk: /LFN:VFAT oder /LFN:EA\r\n");
-            DosExit(4);
-        }
         if (DosQFSInfo(d, &fi) || (fi.flags & FSI_READONLY) ||
             (!same(fi.fsname, "FAT32") && !same(fi.fsname, "FAT"))) {
             puts("Lange Namen umwandeln geht nur auf beschreibbaren FAT-Laufwerken.\r\n");
@@ -113,24 +326,103 @@ void main(void)
             DosExit(3);
         }
         puts("Das Laufwerk wird gepr\x81" "ft ...\r\n");
-        if (run(chk, d, "") != 0) {
+        if ((need_lock(d), run(chk, d, "")) != 0) {
             puts("CHKDSK hat Fehler gefunden - zuerst CHKDSK /F ausf\x81hren.\r\n");
             DosExit(3);
         }
         DosExit(run(path, d, lfn[0] == 'V' ? " /LFN:VFAT" : " /LFN:EA"));
     }
     if (d == 0xFFFF || !fs[0]) {
-        puts("Aufruf: CONVERT Laufwerk: /FS:FAT32 bzw. /LFN:VFAT|EA\r\n");
+        puts("Aufruf: CONVERT Laufwerk: /FS:FAT32|FAT16 bzw. /LFN:VFAT|EA\r\n");
         DosExit(4);
     }
-    if (DosGetVersion() < 0x0600) {     /* 5.x: kein FAT32 im Kernel     */
+    if (DosGetVersion() < 0x0600 &&     /* 5.x: kein FAT32 im Kernel,    */
+        !same(fs, "HPFS") &&            /* HPFS geht (FAT16 <-> HPFS)    */
+        !(same(fs, "FAT16") && DosQFSInfo(d, &fi) == 0 && same(fi.fsname, "HPFS"))) {
         puts("FAT32 gibt es erst ab AT-DOS 6.0.\r\n");
         DosExit(4);
+    }
+    if ((same(fs, "FAT16") || same(fs, "FAT32")) && DosQFSInfo(d, &fi) == 0 &&
+        same(fi.fsname, "HPFS")) {      /* HPFS -> FAT (6.6)             */
+        if (fi.flags & (FSI_READONLY | FSI_REMOVABLE)) {
+            puts("Ung\x81ltiges Laufwerk, Wechseldatentr\x84ger oder schreibgesch\x81tzt.\r\n");
+            DosExit(3);
+        }
+        if (sys_prog(path, "SYSTEM\\", "UHPFS.EXE") || sys_prog(chk, "", "CHKDSK.EXE")) {
+            puts("UHPFS.EXE oder CHKDSK.EXE fehlt.\r\n");
+            DosExit(3);
+        }
+        puts("Das Laufwerk wird gepr\x81" "ft ...\r\n");
+        if ((need_lock(d), run(chk, d, "")) != 0) {
+            puts("CHKDSK hat Fehler gefunden - zuerst CHKDSK ");
+            putc((char)('A' + d));
+            puts(": /F ausf\x81hren.\r\n");
+            DosExit(3);
+        }
+        DosExit(run(path, d, same(fs, "FAT16") ? (noea ? " /TO16 /NOEA" : " /TO16")
+                                               : (noea ? " /TO32 /NOEA" : " /TO32")) ? 3 : 0);
+    }
+    if (same(fs, "FAT16")) {            /* FAT32 -> FAT16                */
+        if (DosQFSInfo(d, &fi) || (fi.flags & (FSI_READONLY | FSI_REMOVABLE)) ||
+            !same(fi.fsname, "FAT32")) {
+            puts("Nur FAT32-Partitionen auf Festplatten lassen sich nach FAT16 umwandeln.\r\n");
+            DosExit(3);
+        }
+        if (sys_prog(path, "SYSTEM\\", "UFAT32.EXE") || sys_prog(chk, "", "CHKDSK.EXE")) {
+            puts("UFAT32.EXE oder CHKDSK.EXE fehlt.\r\n");
+            DosExit(3);
+        }
+        puts("Das Laufwerk wird gepr\x81" "ft ...\r\n");
+        if ((need_lock(d), run(chk, d, "")) != 0) {
+            puts("CHKDSK hat Fehler gefunden - zuerst CHKDSK /F ausf\x81hren.\r\n");
+            DosExit(3);
+        }
+        if (run(path, d, verb ? " /TO16 /V" : " /TO16"))
+            DosExit(3);
+        if (lfn[0]) {                   /* danach lange Namen (jetzt FAT16) */
+            if (sys_prog(path, "SYSTEM\\", "UFAT.EXE")) {
+                puts("UFAT.EXE fehlt - lange Namen nicht umgewandelt.\r\n");
+                DosExit(3);
+            }
+            DosExit(run(path, d, lfn[0] == 'V' ? " /LFN:VFAT" : " /LFN:EA") ? 3 : 0);
+        }
+        DosExit(0);
+    }
+    if (same(fs, "HPFS")) {             /* FAT -> HPFS (6.6)             */
+        if (DosQFSInfo(d, &fi) || (fi.flags & (FSI_READONLY | FSI_REMOVABLE))) {
+            puts("Ung\x81ltiges Laufwerk, Wechseldatentr\x84ger oder schreibgesch\x81tzt.\r\n");
+            DosExit(3);
+        }
+        if (same(fi.fsname, "HPFS")) {
+            puts("Das Laufwerk ist bereits HPFS.\r\n");
+            DosExit(3);
+        }
+        if (!same(fi.fsname, "FAT") && !same(fi.fsname, "FAT32")) {
+            puts("Nur FAT- und FAT32-Laufwerke lassen sich nach HPFS umwandeln.\r\n");
+            DosExit(3);
+        }
+        if (sys_prog(path, "SYSTEM\\", "UHPFS.EXE") || sys_prog(chk, "", "CHKDSK.EXE")) {
+            puts("UHPFS.EXE oder CHKDSK.EXE fehlt.\r\n");
+            DosExit(3);
+        }
+        need_hpfs();
+        puts("Das Laufwerk wird gepr\x81" "ft ...\r\n");
+        if ((need_lock(d), run(chk, d, "")) != 0) {
+            puts("CHKDSK hat Fehler gefunden - zuerst CHKDSK ");
+            putc((char)('A' + d));
+            puts(": /F ausf\x81hren.\r\n");
+            DosExit(3);
+        }
+        /* lange Namen in EA DATA. SF liest UHPFS selbst (10.12.2026) */
+        if (run(path, d, " /CONVERT"))
+            DosExit(3);
+        cfg_hpfs();
+        DosExit(0);
     }
     if (!same(fs, "FAT32")) {
         puts("Umwandeln nach ");
         puts(fs);
-        puts(" wird nicht unterst\x81tzt (nur FAT32).\r\n");
+        puts(" wird nicht unterst\x81tzt (FAT32, FAT16 oder HPFS).\r\n");
         DosExit(4);
     }
     if (DosQFSInfo(d, &fi) || (fi.flags & (FSI_READONLY | FSI_REMOVABLE))) {
@@ -151,18 +443,22 @@ void main(void)
         DosExit(3);
     }
     puts("Das Laufwerk wird gepr\x81" "ft ...\r\n");
-    if (run(chk, d, "") != 0) {
+    if ((need_lock(d), run(chk, d, "")) != 0) {
         puts("CHKDSK hat Fehler gefunden - zuerst CHKDSK ");
         putc((char)('A' + d));
         puts(": /F ausf\x81hren.\r\n");
         DosExit(3);
     }
-    {                                   /* LONGNAMES=EA (CONFIG.SYS): lange */
-        static char ln[8];              /* Namen in EA DATA. SF lassen,    */
-        int ea = !FAPI_FAILED(DosGetEnv("LONGNAMES", ln, sizeof(ln))) &&
-                 (ln[0] == 'E' || ln[0] == 'e');   /* sonst nach VFAT     */
+    {                                   /* /LFN:EA oder LONGNAMES=EA:     */
+        static char ln[8];              /* lange Namen in EA DATA. SF      */
+        int ea = lfn[0] ? lfn[0] == 'E' :   /* lassen, sonst nach VFAT    */
+                 !FAPI_FAILED(DosGetEnv("LONGNAMES", ln, sizeof(ln))) &&
+                 (ln[0] == 'E' || ln[0] == 'e');
         if (run(path, d, verb ? (ea ? " /CONVERT /V /EA" : " /CONVERT /V")
                               : (ea ? " /CONVERT /EA" : " /CONVERT")))
+            DosExit(3);
+        if (ea && lfn[0] &&             /* /LFN:EA: auch VFAT-Namen der   */
+            run(path, d, " /LFN:EA"))   /* Quelle nach EA (oder Merker)   */
             DosExit(3);
     }
 }

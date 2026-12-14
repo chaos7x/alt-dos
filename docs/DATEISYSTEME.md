@@ -126,7 +126,21 @@ CLAUDE.md nur noch mit Regeln und Verweisen). Text unverändert.
   AUTOCHECK erkennt „nicht sauber“, hpfsck 0 Fehler) und in 86Box
   `mr286` (286/25, zweite IDE-Platte mit HPFS): XCOPY von 185 Dateien,
   COMP gleich, nach SHUTDOWN sauber, hpfsck 0 Fehler. Noch nicht auf
-  5.x: UHPFS.EXE (CHKDSK/FORMAT/CONVERT), Start von HPFS, FDISK/SETUP.
+  5.x: Start von HPFS, FDISK/SETUP.
+- UHPFS.EXE (14.12.2026, Merkliste 21/27/33): `apps/task_uhpfs.c`,
+  `uhpfs_fmt.c`, `uhpfs_conv.c`, `uhpfs_tofat.c` von main, übersetzt mit
+  `-DNOFAT32` (HPFS -> FAT32 meldet „gibt es unter diesem AT-DOS
+  nicht“; OEM-Kennung aus `ATDOS_OEM`). CHKDSK, `CHKDSK /F`, `FORMAT
+  X: /FS:HPFS` (FORMAT ohne /FS auf leerer 07h nimmt HPFS) und `CONVERT
+  X: /FS:HPFS` bzw. `/FS:FAT16` zurück; CONVERT trägt `IFS=HPFS.IFS`
+  vorn in die CONFIG.SYS ein (wie OS/2) und merkt ein nicht sperrbares
+  Laufwerk in `\AUTOCHK.LST` für den nächsten Start vor (CMD
+  `autochk` ruft `CONVERT X: ... /AUTO`, dann Neustart). Kernel:
+  `DosOpenDrive`/`DosOpenDisk` mit `DRV_OPEN_LBA` (Position in Sektoren,
+  `DASD_LBA`), wie main. Geprüft in QEMU (FORMAT /FS:HPFS, XCOPY 132
+  Dateien in „Langer Ordner“, CHKDSK und /F, CONVERT nach FAT16 und
+  zurück, COMP gleich, hpfsck 0 Fehler) und in 86Box `mr286` (CONVERT
+  hin und zurück, CHKDSK /F, COMP gleich).
 
 - CHKDSK auf CD-ROM (Entscheidung des Nutzers, festgehalten): heute „CHKDSK
   kann CD-ROM-Laufwerke nicht prüfen“, solange es kein U*.EXE gibt. Später

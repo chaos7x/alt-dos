@@ -61,7 +61,7 @@ void main(void)
     static char prog[16];
     char *a;
     unsigned d = 0xFFFF, k, r;
-    int quick = 0, sys = 0, vlab = 0, bk = 0;
+    int quick = 0, sys = 0, vlab = 0, bk = 0, fs_given = 0;
 
     DosGetArgs(args);
     for (a = skip(args); *a; a = next_word(a)) {
@@ -91,11 +91,13 @@ void main(void)
             for (k = 0; a[4 + k] && a[4 + k] != ' ' && k < sizeof(fs) - 1; k++)
                 fs[k] = up(a[4 + k]);
             fs[k] = 0;
+            fs_given = 1;
         } else if (a[0] == '/' && a[1] == '?') {
             puts("Formatiert einen Datentr\x84ger.\r\n\r\n"
                  "FORMAT Laufwerk: [/V[:Bezeichnung]] [/Q] [/S] [/F:Gr\x94\xE1" "e] [/FS:Dateisystem]\r\n\r\n"
                  "  /V  Datentr\x84gerbezeichnung      /Q  Schnellformatierung\r\n"
-                 "  /S  Systemdateien \x81" "bertragen  /FS Dateisystem (Vorgabe FAT)\r\n"
+                 "  /S  Systemdateien \x81" "bertragen  /FS Dateisystem: FAT, HPFS\r\n"
+                 "                                 (Vorgabe nach dem Partitionstyp aus FDISK)\r\n"
                  "  /F  Diskettenformat: 360, 720, 1.2, 1.44, 2.88\r\n");
             return;
         } else {
@@ -118,6 +120,8 @@ void main(void)
         puts("Ung\x81ltiges Laufwerk oder schreibgesch\x81tzt.\r\n");
         DosExit(3);
     }
+    if (!fs_given && fi.ptype == 0x07 && fi.fsname[0] == 'R' && fi.fsname[1] == 'A')
+        scopy(fs, "HPFS", sizeof(fs));      /* leere HPFS-Partition (FDISK) */
     scopy(prog, "U", sizeof(prog));
     scat(prog, fs, sizeof(prog));
     scat(prog, ".EXE", sizeof(prog));

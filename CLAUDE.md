@@ -130,8 +130,11 @@ Reiner 286-Code.
 „Unzureichende Systemressourcen“ nach der leeren Präsentation.
 Reiner 286-Code.
 (21) teils erledigt 14.12.2026 (HPFS.IFS mit modfs.c/blkmnt.c,
-IFS_CLASS_DISK, DH_BLKWRITE, mount_mods; QEMU + 86Box mr286; offen
-UHPFS, Start, CONVERT/SETUP) – HPFS (Wunsch des Nutzers: Rückport nach 5.x, Code 286-tauglich,
+IFS_CLASS_DISK, DH_BLKWRITE, mount_mods; UHPFS.EXE CHKDSK/FORMAT,
+CONVERT FAT16 <-> HPFS mit IFS=HPFS.IFS vorn in der CONFIG.SYS,
+vorgemerkte Umwandlung beim Start (AUTOCHK.LST, CMD `autochk`),
+DosOpenDrive mit DRV_OPEN_LBA; QEMU + 86Box mr286; offen Start von
+HPFS, SETUP F4) – HPFS (Wunsch des Nutzers: Rückport nach 5.x, Code 286-tauglich,
 `docs/HPFS-NTFS.md` auf main): HPFS.IFS mit modfs.c/IFS_CLASS_DISK/
 DH_BLKWRITE und mod_reprobe (Stufe 0–2a, main 2b0650e/bc309f4),
 UHPFS.EXE CHKDSK/FORMAT (dbbe862), Start von HPFS (5cbea5f:
@@ -160,7 +163,7 @@ der IFS=HPFS.IFS-Zeile) und 77e3c19 (CONVERT schreibt IFS=HPFS.IFS wie
 OS/2 vorn in die CONFIG.SYS). Real-Mode-Teil ist 286-Code; mit dem
 HPFS-Start zusammen übernehmen.
 
-(27) UHPFS-Bitmaps nach Laufwerksgröße (main 552318e, `bm_seg` in
+(27) erledigt 14.12.2026 (mit UHPFS) – UHPFS-Bitmaps nach Laufwerksgröße (main 552318e, `bm_seg` in
 apps/task_uhpfs.c, uhpfs_conv.c): CONVERT C: /FS:HPFS lief mit 2 MB
 beim Neustart (ohne Auslagerungsdatei) in „Zu wenig Arbeitsspeicher“.
 Reine Programmlogik, mit UHPFS zusammen übernehmen – auf dem 286 mit
@@ -184,7 +187,7 @@ FORMAT ohne /FS auf leerer 07h -> HPFS – main 2520125, mit HPFS.IFS
 Office-Setup „Verzeichnis ändern“.
 (32) GUI: Programmpfad „F:SETUP.EXE“ (Laufwerk ohne Backslash) in WinExec
 und main.c per `full_path` voll machen – main 451d3ac.
-(33) UHPFS /CONVERT liest lange Namen direkt aus `EA DATA. SF`
+(33) erledigt 14.12.2026 – UHPFS /CONVERT liest lange Namen direkt aus `EA DATA. SF`
 (`ea_load`/`ea_dir`/`ea_name` in uhpfs_conv.c), CONVERT /FS:HPFS ruft
 vorher kein UFAT /LFN:VFAT mehr – main 54b51c8 (mit dem HPFS-Rückport).
 (34) GUI w16ldr.c: LOADONCALL-Codesegmente mit NE-Flag 1000h gleich per

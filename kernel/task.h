@@ -77,6 +77,7 @@ struct ofile {
 #define OF_NPIPE 10         /* Named Pipe (npipe.c), f.first = Instanz, pipe = Seite */
 #define DASD_DISK 1         /* OF_DASD mit f.attr = DASD_DISK: ganze Platte,
                                f.drive = Blockgeraet (DosOpenDisk)      */
+#define DASD_LBA  0x80      /* OF_DASD: f.flags, pos in Sektoren (DRV_OPEN_LBA) */
 #define OF_DASD 5           /* Laufwerk als Ganzes (f.drive), pipe = gesperrt;
                                4 markiert eine schon geschlossene Datei      */
 #define OF_LPT  6           /* Drucker PRN/LPT1-3 (f.drive = 0-2)        */

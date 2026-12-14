@@ -202,7 +202,7 @@ wcc $CFLAGS -fo=$B/lzhenc.o apps/lzhenc.c    # Packer LH5-Familie (LHA, ARJ)
 wcc $CFLAGS -fo=$B/lzma.o apps/lzma.c        # LZMA/LZMA2, Delta (7ZDEC)
 wcc $CFLAGS -fo=$B/bcj.o apps/bcj.c          # BCJ x86 (7ZDEC, 7ZA)
 wcc $CFLAGS -fo=$B/lzmaenc.o apps/lzmaenc.c  # LZMA-Packer (7ZA)
-for t in cmd keyb a b c mem more find grep less chkdsk ufat $UTILAPPS; do
+for t in cmd keyb a b c mem more find grep less chkdsk ufat uhpfs $UTILAPPS; do
     U=""
     case " $UTILAPPS " in *" $t "*) U="file $B/util.o" ;; esac
     case " $ARCAPPS " in *" $t "*) U="$U file $B/flate.o file $B/arcutil.o" ;; esac
@@ -220,7 +220,8 @@ for t in cmd keyb a b c mem more find grep less chkdsk ufat $UTILAPPS; do
     case " lha arj zoo " in *" $t "*) U="$U file $B/lzhenc.o" ;; esac
     [ $t = 7zdec ] && U="$U file $B/lzma.o file $B/bcj.o file $B/arcutil.o"   # 7z (lzma.c)
     [ $t = 7za ] && U="$U file $B/lzmaenc.o file $B/bcj.o file $B/arcutil.o"  # 7z-Packer
-    wcc $CFLAGS -fo=$B/task_$t.o apps/task_$t.c
+    X=""; [ $t = uhpfs ] && X="-DNOFAT32"     # 5.x: HPFS nur nach FAT16
+    wcc $CFLAGS $X -fo=$B/task_$t.o apps/task_$t.c
     wlink $ALINK name $B/task_$t.bin option map=$B/task_$t.map \
           file $B/crt0.o file $B/task_$t.o $U 2>&1 | grep -v W1014 || true
 done
@@ -239,7 +240,7 @@ BINDAPPS="$ARCAPPS $LZHAPPS 7zdec 7za cat more find grep less sort fc comp cut h
 # Programme, die lange Namen sauber verarbeiten (FX_FLAG_LONGNAMES); alle
 # anderen bekommen bei der Dateisuche nur 8.3-Namen (wie OS/2 1.2)
 LFNAPPS="$ARCAPPS $LZHAPPS 7zdec 7za cat cmd attrib tree deltree grep print xcopy move join edit fm comp replace expand compress cut head tail wc uniq tr strings md5sum sha1sum hexdump xxd packdisk wget ftp smbcli diff patch where du touch tee sed hexedit base64 sha256sum curl backup restore"
-for t in cmd keyb a b c mem more find grep less chkdsk ufat $UTILAPPS; do
+for t in cmd keyb a b c mem more find grep less chkdsk ufat uhpfs $UTILAPPS; do
     L=""
     case " $LFNAPPS " in *" $t "*) L="--lfn" ;; esac
     case " $BINDAPPS " in *" $t "*) L="$L --bind=$B/dstub.bin,$B/dstub.map" ;; esac
@@ -407,7 +408,7 @@ add_extra "$DEMOFILES" "DEMO/"
 add_extra "$CPFILES" "DOS/SYSTEM/"
 add_extra "$HDDOS" "DOS/"
 # HPFS (Rueckport von main 6.6, 14.12.2026): Modul, nicht auf Diskette 1
-add_extra "$B/ifs_hpfs.ifs HPFS.IFS" "DOS/SYSTEM/"
+add_extra "$B/ifs_hpfs.ifs HPFS.IFS  $B/task_uhpfs.exe UHPFS.EXE" "DOS/SYSTEM/"
 # 5.6: Oberflaeche (GUI.EXE, eigene Programme, Symbole in \DOS\GUI)
 add_extra "$B/gui.exe GUI.EXE  $B/task_programm.exe PROGRAMM.EXE  $B/task_dateien.exe DATEIEN.EXE  $B/task_notizen.exe NOTIZEN.EXE  $B/task_uhr.exe UHR.EXE  $B/task_rechner.exe RECHNER.EXE  $B/task_sysinfo.exe SYSINFO.EXE  $B/task_corefont.exe COREFONT.EXE" "DOS/"
 for f in $B/icons/*.ICO; do add_extra "$f $(basename $f)" "DOS/GUI/"; done
