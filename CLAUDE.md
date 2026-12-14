@@ -790,7 +790,7 @@ Was erledigt ist, steht mit Prüfung in den Dokumenten unter `docs/`
   Win16-API seit fa0d81a, die Office-Lücken, soweit sie ohne große LDT
   gehen, dazu EXEC_REPLACE. Merkliste in der CLAUDE.md von `5.x`
   („Beim nächsten Rückport mitnehmen“) – dort nachtragen, was auf `main`
-  dazukommt (seit 09.12.2026 auch HPFS.IFS mit modfs.c/IFS_CLASS_DISK/DH_BLKWRITE, seit 12.12.2026 WINHELP.EXE (apps/hlpfile.c, apps/task_winhelp.c, WinHelp() in gui/misc.c, GnHelpReq/GetCharWidth/SetDIBitsToDevice in native.txt), seit 12.12.2026 IFS-Module als FX 2 (Lader drv_cload/drv_desc/drv_trim/drv_free, dcrt0 -DFX2), UHPFS.EXE (auch CONVERT FAT <-> HPFS) und mod_reprobe, Start von HPFS (hpfsboot.asm ist 286-Code, boot_hpfs in preload.c, SYS) und WD8003.SYS/3C503.SYS: 286-Code, auf
+  dazukommt (seit 09.12.2026 auch HPFS.IFS mit modfs.c/IFS_CLASS_DISK/DH_BLKWRITE, seit 12.12.2026 WINHELP.EXE (apps/hlpfile.c, apps/task_winhelp.c, WinHelp() in gui/misc.c, GnHelpReq/GetCharWidth/SetDIBitsToDevice, seit 14.12.2026 auch CreateDC/StartDoc/StartPage/EndPage/EndDoc/StretchDIBits in native.txt), seit 12.12.2026 IFS-Module als FX 2 (Lader drv_cload/drv_desc/drv_trim/drv_free, dcrt0 -DFX2), UHPFS.EXE (auch CONVERT FAT <-> HPFS) und mod_reprobe, Start von HPFS (hpfsboot.asm ist 286-Code, boot_hpfs in preload.c, SYS) und WD8003.SYS/3C503.SYS: 286-Code, auf
   `5.x` fehlt dafür `DH_PHYSMAP`; 3C509.SYS braucht nichts Neues, PCNETISA.SYS braucht `-2`-tauglichen Code wie die anderen). Code in `gui/` bleibt deshalb 286-Code (`-2`, auch
   `GXFLAGS`); Commits für GUI und Kernel getrennt halten, damit sie sich
   einzeln übernehmen lassen.

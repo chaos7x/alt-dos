@@ -168,3 +168,10 @@ GnEndTask
 GetCharWidth
 GnHelpReq
 SetDIBitsToDevice
+# Hilfe drucken (14.12.2026)
+CreateDC
+StartDoc
+StartPage
+EndPage
+EndDoc
+StretchDIBits

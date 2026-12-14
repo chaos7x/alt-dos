@@ -150,7 +150,23 @@ Office-Hilfen (14.12.2026, Hilfedateien von Office 4.3c):
 - Tabellen: Einträge, die nur aus Endemarken bestehen (FFh), belegen
   keinen Platz (Inhaltsseite von EQNEDIT.HLP).
 
-Offen: Drucken des Themas, Metadateien,
+- Drucken (Datei > Thema drucken, 14.12.2026): auf dem Standarddrucker
+  der Oberfläche (`GuiCreateDC` mit leerem Gerätenamen, wie Win16-
+  Programme über `print.c`, Spooler PRINT). Das Thema wird für die
+  Breite der Seite (Rand 1/2 Zoll) in Bildpunkten des Bildschirms neu
+  gesetzt und mit Druckerauflösung / Bildschirmauflösung gestreckt
+  ausgegeben: Schriften in Druckergröße, Bilder in Bändern über
+  `StretchDIBits`, Hotspots nicht. Seitenumbruch vor der ersten Zeile,
+  die nicht mehr ganz passt; Schrift schwarz auf Schwarzweißdruckern.
+  Geprüft in QEMU mit PCL-Drucker an LPT1 (`-parallel file:`):
+  Inhaltsseite von WINWORD.HLP mit Bildern (1 Seite), Word-Index
+  (34 Seiten).
+- Grenze: Themen über 32.000 Bildpunkte Höhe (Word-Index) laufen über
+  die 16-Bit-Koordinaten; am Bildschirm wie im Druck endet das Thema
+  dort (Druck ~34 Seiten). Vorher übersprang der Druck solche Themen
+  still.
+
+Offen: Metadateien, Themen über 32.000 Bildpunkte,
 Dateien von Windows 3.0, Bilder links/rechts umflossen, Fenster aus
 `|SYSTEM` (Größe/Lage, zweite Fenster).
 

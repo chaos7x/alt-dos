@@ -136,11 +136,36 @@ static void fonts_reset(void)
     }
 }
 
+/* LOGFONT fuer Schrift num der Hilfedatei, Hoehe fuer d Punkte/Zoll */
+static void font_lf(WORD num, LOGFONT *lf, short d)
+{
+    const struct hlpfont __far *f = hlp_font(num);
+    short hp;
+    {
+        char *p = (char *)lf;
+        WORD k;
+        for (k = 0; k < sizeof(*lf); k++)
+            p[k] = 0;
+    }
+    hp = f->hp ? f->hp : 20;
+    lf->lfHeight = (short)muldiv((unsigned)(hp < 0 ? -hp : hp), d, 144);
+    if (hp > 0)
+        lf->lfHeight = -lf->lfHeight;
+    lf->lfWeight = (f->attr & 1) ? 700 : 400;
+    lf->lfItalic = (f->attr & 2) != 0;
+    lf->lfUnderline = (f->attr & 0x14) != 0;
+    lf->lfStrikeOut = (f->attr & 8) != 0;
+    lf->lfPitchAndFamily = f->family == 1 ? 0x30 : f->family == 2 ? 0x10 :
+                           f->family == 4 ? 0x40 : f->family == 5 ? 0x50 : 0x20;
+    fcopy(lf->lfFaceName, hlp_face(f->face), sizeof(lf->lfFaceName));
+    if (same(lf->lfFaceName, "Symbol"))
+        lf->lfCharSet = 2;
+}
+
 static short fslot(WORD num)
 {
     short i, best = 0;
     LOGFONT lf;
-    const struct hlpfont __far *f;
     HDC dc;
     HGDIOBJ old;
     TEXTMETRIC tm;
@@ -156,23 +181,7 @@ static short fslot(WORD num)
     i = best;
     if (fc_h[i])
         GuiDeleteObject(fc_h[i]);
-    f = hlp_font(num);
-    {
-        char *p = (char *)&lf;
-        WORD k;
-        for (k = 0; k < sizeof(lf); k++)
-            p[k] = 0;
-    }
-    lf.lfHeight = -hp2px(f->hp ? f->hp : 20);
-    lf.lfWeight = (f->attr & 1) ? 700 : 400;
-    lf.lfItalic = (f->attr & 2) != 0;
-    lf.lfUnderline = (f->attr & 0x14) != 0;
-    lf.lfStrikeOut = (f->attr & 8) != 0;
-    lf.lfPitchAndFamily = f->family == 1 ? 0x30 : f->family == 2 ? 0x10 :
-                          f->family == 4 ? 0x40 : f->family == 5 ? 0x50 : 0x20;
-    fcopy(lf.lfFaceName, hlp_face(f->face), sizeof(lf.lfFaceName));
-    if (same(lf.lfFaceName, "Symbol"))
-        lf.lfCharSet = 2;
+    font_lf(num, &lf, dpi);
     fc_h[i] = GuiCreateFontIndirect(&lf);
     fc_num[i] = num;
     fc_age[i] = ++fcage;
@@ -2445,6 +2454,184 @@ static void copy_topic(void)
     DosFreeSeg(s);
 }
 
+/* ---- Drucken des Themas ----------------------------------------------------
+   Das Thema wird fuer die Breite der Druckseite neu gesetzt (in Bildpunkten
+   des Bildschirms), dann je Seite mit pdpi/dpi gestreckt ausgegeben: Schriften
+   in Druckergroesse, Bilder ueber StretchDIBits. Umbruch vor der ersten
+   Zeile, die nicht mehr ganz auf die Seite passt. */
+static short pdpi, pmg, pmono;
+#define NPF 8
+static WORD pf_num[NPF];
+static HFONT pf_h[NPF];
+static BYTE pf_next;
+
+static short psc(short v)                       /* Bildschirm -> Drucker */
+{
+    if (v <= 0)
+        return 0;
+    if (v > 10000)
+        v = 10000;
+    return (short)muldiv((unsigned)v, pdpi, dpi);
+}
+
+static HFONT pfont(HDC dc, WORD num)
+{
+    short i;
+    LOGFONT lf;
+    for (i = 0; i < NPF; i++)
+        if (pf_h[i] && pf_num[i] == num)
+            return pf_h[i];
+    i = pf_next;
+    pf_next = (BYTE)((pf_next + 1) % NPF);
+    if (pf_h[i]) {
+        GuiSelectObjectB(dc, GuiGetStockObject(SYSTEM_FONT));
+        GuiDeleteObject(pf_h[i]);
+    }
+    font_lf(num, &lf, pdpi);
+    pf_h[i] = GuiCreateFontIndirect(&lf);
+    pf_num[i] = num;
+    return pf_h[i];
+}
+
+static short it_h(struct item __far *it)        /* Hoehe am Bildschirm   */
+{
+    if (it->fl & 2)
+        return 0;
+    if (it->fl & 1)
+        return (short)it->font;
+    return fc_hgt[fslot(it->font)];
+}
+
+static void prt_pic(HDC dc, struct pic *pc, short x, short y)
+{
+    WORD per = 12000u / pc->stride, start = 0;
+    BYTE __far *b = FPB(pc->sel, 0);
+    DWORD __far *bh = (DWORD __far *)(b + 8);
+    short pw = psc(pc->w);
+    if (!per) per = 1;
+    while (start < pc->h) {                     /* Baender, unten zuerst */
+        WORD n = pc->h - start < per ? pc->h - start : per;
+        short y0 = psc(pc->h - start - n), y1 = psc(pc->h - start);
+        *bh = n;
+        GuiStretchDIBits(dc, x, y + y0, pw, y1 - y0, 0, 0, pc->w, n,
+                         b + pc->hdr + start * pc->stride, n * pc->stride, b, pc->hdr,
+                         0x00CC0020UL);         /* SRCCOPY              */
+        start += n;
+    }
+    *bh = pc->h;
+}
+
+/* Eintraege von v mit Versatz off, deren Oberkante in [pt, pb) liegt */
+static void prt_view(HDC dc, struct view *v, short off, short pt, short pb)
+{
+    WORD i;
+    GuiSetBkMode(dc, TRANSPARENT);
+    for (i = 0; i < v->ni; i++) {
+        struct item __far *it = ITEM(v, i);
+        short y = it->y + off, py, px;
+        if (y < pt || y >= pb || it->w <= 0 || (it->fl & 2))
+            continue;
+        py = pmg + psc(y - pt);
+        px = pmg + psc(it->x);
+        if (it->fl & 1) {
+            struct pic *pc = pic_get(it->txt);
+            if (pc)
+                prt_pic(dc, pc, px, py);
+            continue;
+        }
+        GuiSelectObjectB(dc, pfont(dc, it->font));
+        if (pmono)
+            GuiSetTextColor(dc, RGB(0, 0, 0));
+        else {
+            const struct hlpfont __far *f = hlp_font(it->font);
+            GuiSetTextColor(dc, RGB(f->fg[0], f->fg[1], f->fg[2]));
+        }
+        fcopy(line, TXT(v, it->txt), it->len + 1 < sizeof(line) ? it->len + 1 : sizeof(line));
+        GuiTextOut(dc, px, py, line, it->len);
+    }
+}
+
+/* naechster Seitenanfang: Oberkante der ersten Zeile, die ueber pt+ph reicht */
+static short prt_brk(struct view *v, short off, short pt, short nb)
+{
+    WORD i;
+    for (i = 0; i < v->ni; i++) {
+        struct item __far *it = ITEM(v, i);
+        short y = it->y + off;
+        if (y > pt && y < nb && y + it_h(it) > nb)
+            nb = y;
+    }
+    return nb;
+}
+
+static void print_topic(void)
+{
+    HDC dc;
+    short wpx, ph, pt, nb, nsh, total, i, err = 0;
+    if (cur_topic == HLP_NONE)
+        return;
+    GuiSetCursor(GuiLoadCursor(IDC_WAIT));
+    dc = GuiCreateDC(0, "", 0);
+    if (!dc) {
+        GuiSetCursor(GuiLoadCursor(IDC_ARROW));
+        GuiMessageBox(hmain, "Es ist kein Drucker eingerichtet.", "Thema drucken",
+                      MB_OK | MB_ICONEXCLAMATION);
+        return;
+    }
+    pdpi = GuiGetDeviceCaps(dc, 90);            /* LOGPIXELSY           */
+    if (pdpi < 50) pdpi = 300;
+    pmono = GuiGetDeviceCaps(dc, 24) <= 2;      /* NUMCOLORS            */
+    pmg = pdpi / 2;                             /* Rand 1/2 Zoll        */
+    wpx = (short)muldiv((unsigned)(GuiGetDeviceCaps(dc, 8) - 2 * pmg), dpi, pdpi);
+    ph = (short)muldiv((unsigned)(GuiGetDeviceCaps(dc, 10) - 2 * pmg), dpi, pdpi);
+    if (wpx < 100 || ph < 100) {
+        GuiDeleteDC(dc);
+        GuiSetCursor(GuiLoadCursor(IDC_ARROW));
+        return;
+    }
+    layout(&vw[V_NS], cur_topic, wpx, 1, HLP_NONE);
+    layout(&vw[V_TXT], cur_topic, wpx, 2, HLP_NONE);
+    nsh = vw[V_NS].height;
+    total = vw[V_TXT].height;                   /* > 32767: uebergelaufen */
+    total = total < 0 || total > 32000 - nsh ? 32000 : nsh + total;
+    if (total <= 0) {                           /* leeres Thema          */
+        GuiDeleteDC(dc);
+        relayout();
+        GuiSetCursor(GuiLoadCursor(IDC_ARROW));
+        return;
+    }
+    if (GuiStartDoc(dc, cur_title[0] ? cur_title : "Hilfe") <= 0)
+        err = 1;
+    for (pt = 0; !err && pt < total; pt = nb) {
+        nb = pt > total - ph ? total : pt + ph;   /* kein Ueberlauf    */
+        nb = prt_brk(&vw[V_NS], 0, pt, nb);
+        nb = prt_brk(&vw[V_TXT], nsh, pt, nb);
+        if (nb <= pt)
+            nb = pt > total - ph ? total : pt + ph;
+        if (GuiStartPage(dc) <= 0) {
+            err = 1;
+            break;
+        }
+        prt_view(dc, &vw[V_NS], 0, pt, nb);
+        prt_view(dc, &vw[V_TXT], nsh, pt, nb);
+        if (GuiEndPage(dc) <= 0)
+            err = 1;
+    }
+    if (!err)
+        GuiEndDoc(dc);
+    GuiSelectObjectB(dc, GuiGetStockObject(SYSTEM_FONT));
+    for (i = 0; i < NPF; i++)
+        if (pf_h[i]) {
+            GuiDeleteObject(pf_h[i]);
+            pf_h[i] = 0;
+        }
+    GuiDeleteDC(dc);
+    GuiSetCursor(GuiLoadCursor(IDC_ARROW));
+    if (err)
+        GuiMessageBox(hmain, "Das Thema lie\xDF sich nicht drucken.", "Thema drucken",
+                      MB_OK | MB_ICONEXCLAMATION);
+}
+
 static void open_dlg(void)
 {
     line[0] = 0;
@@ -2479,6 +2666,7 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
         case ID_OEFFNEN: open_dlg(); return 0;
         case ID_ENDE: GuiPostMessage(h, WM_CLOSE, 0, 0); return 0;
         case ID_KOPIEREN: copy_topic(); return 0;
+        case ID_DRUCKEN: print_topic(); return 0;
         case ID_INHALT: if (hlp_isopen()) show_contents(1); return 0;
         case ID_SUCHEN: if (hlp_isopen()) search_dlg(""); return 0;
         case ID_ZURUECK: go_back(); return 0;
@@ -2561,7 +2749,7 @@ void main(void)
     mb = GuiCreateMenu();
     m1 = GuiCreatePopupMenu();
     GuiAppendMenu(m1, MF_STRING, ID_OEFFNEN, "\xD6&" "ffnen...");
-    GuiAppendMenu(m1, MF_STRING | MF_GRAYED, ID_DRUCKEN, "Thema &drucken");
+    GuiAppendMenu(m1, MF_STRING, ID_DRUCKEN, "Thema &drucken");
     GuiAppendMenu(m1, MF_SEPARATOR, 0, 0);
     GuiAppendMenu(m1, MF_STRING, ID_ENDE, "&Beenden");
     m2 = GuiCreatePopupMenu();

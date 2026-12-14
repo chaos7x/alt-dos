@@ -1019,6 +1019,36 @@ short GuiSetDIBitsToDevice(HDC dc, short x, short y, short w, short h, short xs,
     gw(start); gw(n); gfdat(bits, nbits); gfdat(bi, nbi); gw(0);
     return RW();
 }
+/* wie SetDIBitsToDevice, gestreckt (Drucken) */
+short GuiStretchDIBits(HDC dc, short x, short y, short w, short h, short xs, short ys,
+                       short ws, short hs, const void __far *bits, WORD nbits,
+                       const void __far *bi, WORD nbi, DWORD rop)
+{
+    CALL(StretchDIBits); gw(dc); gw(x); gw(y); gw(w); gw(h); gw(xs); gw(ys);
+    gw(ws); gw(hs); gfdat(bits, nbits); gfdat(bi, nbi); gw(0); gl(rop);
+    return RW();
+}
+/* Drucker: Geraetename leer = Standarddrucker der Oberflaeche */
+HDC GuiCreateDC(const char *drv, const char *dev, const char *port)
+{
+    CALL(CreateDC); gstr(drv); gstr(dev); gstr(port); gl(0); return RW();
+}
+short GuiStartDoc(HDC dc, const char *title)
+{
+    WORD t, d[5];
+    CALL(StartDoc); gw(dc);
+    t = fd;                                     /* Titel, dann DOCINFO   */
+    fcpy(FP(fd), (const BYTE __far *)title, slen(title) + 1);
+    fd = (fd + slen(title) + 2) & ~1u;
+    d[0] = 10;                                  /* cbSize (3.1)          */
+    d[1] = t; d[2] = ssel;                      /* lpszDocName           */
+    d[3] = 0; d[4] = 0;                         /* lpszOutput            */
+    gdat(d, sizeof(d));
+    return RW();
+}
+short GuiStartPage(HDC dc) { CALL(StartPage); gw(dc); return RW(); }
+short GuiEndPage(HDC dc) { CALL(EndPage); gw(dc); return RW(); }
+short GuiEndDoc(HDC dc) { CALL(EndDoc); gw(dc); return RW(); }
 /* naechster Auftrag von WinHelp() (Hilfe, docs/WINHELP.md) -> 1 */
 BOOL GuiHelpReq(void *buf, WORD n)
 {

@@ -600,7 +600,11 @@ Set/GetDoubleClickTime, SwapMouseButton (native.txt, hinten angehängt).
 
 Für WINHELP (12.12.2026) dazu GetCharWidth, SetDIBitsToDevice (Bild aus
 fernem Speicher, `GuiSetDIBitsToDevice`) und GnHelpReq (Aufträge von
-`WinHelp()` abholen), `docs/WINHELP.md`.
+`WinHelp()` abholen), `docs/WINHELP.md`. Zum Drucken (14.12.2026)
+CreateDC, StartDoc, StartPage, EndPage, EndDoc und StretchDIBits
+(`GuiCreateDC(0, "", 0)` = Standarddrucker, `GuiStartDoc(dc, titel)`
+baut DOCINFO im gemeinsamen Segment, `GuiStretchDIBits` wie
+`GuiSetDIBitsToDevice` in Bändern); DeleteDC beendet wie bei Win16.
 
 PROGMAN legt den Eintrag „Systemsteuerung“ in neuen Gruppen an (eine
 vorhandene PROGRAMM.INI bekommt ihn nicht von selbst).
