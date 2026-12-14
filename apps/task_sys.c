@@ -8,7 +8,9 @@
  * dazu \DOS\SYSTEM (die Treiber braucht der Start von Platte), CHKDSK.EXE
  * (Pruefung beim Start) und - wenn
  * auf dem Ziel noch nicht vorhanden - CONFIG.SYS und AUTOEXEC.CMD. Danach
- * bekommt der Bootsektor den AT-DOS-Startcode, der BPB bleibt.
+ * bekommt der Bootsektor den AT-DOS-Startcode, der BPB bleibt (bis auf
+ * den Partitionsanfang, Byte 28: SYS setzt ihn absolut, 14.12.2026 -
+ * Start von logischen Laufwerken, Rueckport main b27f2df).
  * Disketten: ATDOS.SYS muss als erste Datei zusammenhaengend am Anfang
  * liegen - deshalb nur auf eine leere Diskette (FORMAT A: /S).
  * /A kopiert zusaetzlich alle Programme aus \DOS (vollstaendige Installation).
@@ -172,6 +174,18 @@ void main(void)
     for (i = 0; i < 512; i++)
         if (i < 3 || i >= 0x3E)
             bs[i] = ((fi.flags & FSI_REMOVABLE) ? boot_fd : boot_hd)[i];
+    /* Startcode liest ab dem Anfang im BPB (Byte 28): muss absolut
+       sein, auch bei logischen Laufwerken (fremde FORMAT schrieben dort
+       den Abstand zur EBR, meist 63) - den Wert des Kernels nehmen */
+    if (!(fi.flags & FSI_REMOVABLE) &&
+        (bs[28] != (unsigned char)fi.hidden || bs[29] != (unsigned char)(fi.hidden >> 8) ||
+         bs[30] != (unsigned char)(fi.hidden >> 16) || bs[31] != (unsigned char)(fi.hidden >> 24))) {
+        bs[28] = (unsigned char)fi.hidden;
+        bs[29] = (unsigned char)(fi.hidden >> 8);
+        bs[30] = (unsigned char)(fi.hidden >> 16);
+        bs[31] = (unsigned char)(fi.hidden >> 24);
+        puts("Partitionsanfang im Bootsektor berichtigt.\r\n");
+    }
     {
         static unsigned long zero;
         DosSeek(h, &zero);

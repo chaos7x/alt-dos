@@ -913,8 +913,13 @@ In 86Box als Diskette A: einlegen, beliebige 286-Maschine mit VGA.
 
 Der Bootsektor der Partition (`boot/hdboot.asm`) sucht `ATDOS.SYS` im
 Stammverzeichnis und folgt der FAT-Kette – die Datei darf also zerstückelt
-liegen. Gelesen wird per BIOS (CHS), deshalb muss `ATDOS.SYS` unterhalb von
-Zylinder 1024 liegen.
+liegen. Gelesen wird per BIOS mit CHS; liegt ein Sektor hinter Zylinder
+1023, nehmen MBR, Bootsektor und das Vorladen des Kernels INT 13h/42h
+(LBA), sofern das BIOS es kann – alte BIOS wie das des SCAT bleiben beim
+CHS-Weg. Starten lässt sich auch ein logisches Laufwerk: ist im MBR die
+erweiterte Partition aktiv, folgt der AT-DOS-MBR der EBR-Kette zum ersten
+Glied mit 80h (wie DR-DOS 7); FDISK aktiviert logische Laufwerke per
+Buchstabe, SYS setzt den Partitionsanfang im Bootsektor absolut.
 
 Die Plattentreiber stehen in `CONFIG.SYS` auf eben der Platte, die sie erst
 lesbar machen. Wie bei OS/2 liest der Kernel deshalb noch im Real Mode über
