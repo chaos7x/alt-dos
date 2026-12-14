@@ -11,6 +11,7 @@
  * z. B. COMMDLG), Ergebnis, beendet.
  */
 #include "gui.h"
+HGDIOBJ API SelectObject(HDC h, HGDIOBJ o);
 
 #define WM_INITDIALOG   0x0110
 #define WM_COMMAND      0x0111
@@ -1560,6 +1561,11 @@ LONG WPROC listbox_proc(HWND h, WORD m, WORD wp, DWORD lp)
         WORD i, p = lb_page(l, w);
         int foc = GetFocus() == h;
         RECT rc;
+        /* wie Windows: die Schrift der Liste (WM_SETFONT) steht im DC,
+           bevor WM_DRAWITEM kommt - ACDSee misst die Spalten mit ihr und
+           zeichnet ohne eigenes SelectObject (sonst Systemschrift) */
+        if (LB_OD(w) && w->font)
+            SelectObject(dc, w->font);
         dc_rawfill(dc, w->cr.left, w->cr.top, w->cr.right, w->cr.bottom, 15);
         for (i = l->top; i < l->n && i < l->top + p; i++) {
             BYTE sel = LB_MSEL(w) ? lb_issel(l, i) : i == l->cur;

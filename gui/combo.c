@@ -10,6 +10,7 @@
  * Elternteil. Eigener Entwurf nach der Beschreibung im Windows-3.1-SDK.
  */
 #include "gui.h"
+HGDIOBJ API SelectObject(HDC h, HGDIOBJ o);
 
 #define WM_CREATE       0x0001
 #define WM_DESTROY      0x0002
@@ -427,6 +428,8 @@ LONG WPROC combo_proc(HWND h, WORD m, WORD wp, DWORD lp)
                 di[0] = 3; di[1] = w->id; di[2] = s; di[3] = 1;
                 di[4] = 0x1000 | (foc ? 0x11 : 0) | (w->enabled ? 0 : 4);
                 di[5] = h; di[6] = dc;
+                if (w->font)                    /* wie die Liste (dlg.c) */
+                    SelectObject(dc, w->font);
                 di[7] = 2; di[8] = 2; di[9] = r - BTN_W - l - 1; di[10] = FLD_H - 2;
                 *(DWORD *)&di[11] = s >= 0 ? send_msg(c->lb, 0x041A, s, 0) : 0;
                 send_msg(w->parent, 0x002B, w->id, (DWORD)(void FAR *)di);

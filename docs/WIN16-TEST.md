@@ -188,7 +188,7 @@ vergleicht die Protokolle.
   `/tmp/claude-0`): daraus behoben Selektor 0040h und INT 1Ah (ClipStack,
   WPlany), DDEML mit 32 Instanzen (KwikDraw-Setup), LoadResource über
   64 KB (Setup von Yeah Write), Farbrotation mit Hintergrundpalette
-  (Winfract) – `docs/GUI-WIN16.md`.
+  (Winfract), Schrift im DC vor WM_DRAWITEM (ACDSee) – `docs/GUI-WIN16.md`.
 
 ### D. Vorlage: die Win32-Tests von Wine
 

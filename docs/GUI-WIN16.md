@@ -3160,6 +3160,13 @@ Oberfläche.
   Systempalette schon (zuletzt im Vordergrund realisiert), behalten ihre
   reservierten Einträge jetzt ihre Plätze wie unter Windows. Geprüft in
   QEMU: Farben rotieren; Testreihe unverändert.
+- **Schrift im DC vor WM_DRAWITEM** (14.12.2026, ACDSee 2.1): wie Windows
+  wählt die Liste (und das Feld des Kombinationsfelds) mit eigener
+  Zeichnung ihre Schrift aus WM_SETFONT in den DC, bevor sie WM_DRAWITEM
+  schickt. ACDSee misst die Spaltenbreiten der Dateiliste mit dieser
+  Schrift und zeichnet ohne eigenes SelectObject – vorher in der
+  Systemschrift, Name, Größe und Datum überlappten. Geprüft in QEMU
+  (256 Farben): Spalten stehen sauber; Testreihe unverändert.
 - **Kernel** (neload.c): FAPI_SEGCTL `SEG_XCPTHND` (12), DS:DX = `struct
   fapi_xcpt_reg` (Handler CS:IP, eigener Stapel SS:SP), Ablage im
   Taskbereich (`TXCPT`, TD_CS+40). Ausnahmen aus Ring 3 laufen über
