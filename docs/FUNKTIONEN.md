@@ -145,8 +145,8 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   die sich gegenseitig importieren (MS Setup Toolkit, Lotus-Setup);
   bis zu 128 Eingabefelder gleichzeitig (Aldus PageMaker 5.0 installiert
   und startet); selbstladende Programme mit eigenem Lader und eigenen
-  Ressourcen-Ladern (das Setup von CorelDRAW 5 läuft von CD bis zur
-  Eingabe von Name und Seriennummer); INI-Dateien bis 64 KB; bis 7.600
+  Ressourcen-Ladern (das Setup von CorelDRAW 5 installiert von CD
+  einschließlich Programmgruppe); INI-Dateien bis 64 KB; bis 7.600
   Speicherblöcke (LDT-Einträge) für alle Win16-Programme zusammen.
   Beispiel
   `\DEMO\HALLOW.EXE`; Stand und Grenzen in `docs/GUI-WIN16.md`

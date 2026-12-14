@@ -962,7 +962,7 @@ DWORD API EntryAddrProc(WORD hmod, WORD ord)
         void FAR *fp = exp_ord(hmod - 0x100, ord, &isc);
         if (fp && isc)
             return MAKELONG(OFFOF(fp), 0xFFFF);
-        return (DWORD)tr_entry((void FAR *)GetProcAddress(hmod, (LPCSTR)MAKELONG(ord, 0)), TR_ID(hmod - 0xFF, ord));
+        return (DWORD)GetProcAddress(hmod, (LPCSTR)MAKELONG(ord, 0)); /* mit Spur */
     }
     m = mod_of_inst(hmod);
     return m < 0 ? 0 : (DWORD)w16_entry(m, ord);

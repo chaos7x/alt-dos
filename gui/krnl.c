@@ -632,6 +632,8 @@ WORD API GetModuleHandle(LPCSTR name)
 void API OutputDebugString(LPCSTR s) { glogs("Debug: ", s); }
 BOOL API IsDBCSLeadByte(WORD c) { (void)c; return 0; }
 
+void FAR *tr_entry(void FAR *fp, WORD id);
+static const char __far k_w87[] = "WIN87EM";
 DWORD API GetProcAddress(WORD hmod, LPCSTR name)
 {
     void FAR *fp;
@@ -646,6 +648,13 @@ DWORD API GetProcAddress(WORD hmod, LPCSTR name)
            FFFF:Wert (gemessen, R_KRNL Modul.GetProcAddress.*) */
         if (isc)
             return MAKELONG(OFFOF(fp), 0xFFFF);
+        if (!fp)
+            return 0;
+        /* Spur auch fuer so geholte Adressen (Corel-Setup), ausser den
+           Sonderfaellen wie im Lader (InitTask, DOS3Call, Catch/Throw) */
+        if (w16_trace && !(hmod == 0x100 && (ord == 91 || ord == 102 || ord == 55 || ord == 56))
+            && hmod - 0xFF != exp_builtin(k_w87))
+            fp = tr_entry(fp, TR_ID(hmod - 0xFF, ord));
         return (DWORD)fp;
     }
     m = mod_of_inst(hmod);
@@ -1311,6 +1320,15 @@ void full_path(LPCSTR n, LPSTR out, WORD max)
 }
 
 static void mod_base(LPCSTR p, char *buf, short n);
+/* Endung eines Moduls: DRV, DLL, EXE */
+static int ext_mod(LPCSTR x)
+{
+    char a = up(x[0]), b = up(x[1]), c = up(x[2]);
+    if (x[3])
+        return 0;
+    return (a == 'D' && b == 'R' && c == 'V') || (a == 'D' && b == 'L' && c == 'L') ||
+           (a == 'E' && b == 'X' && c == 'E');
+}
 WORD API GetSystemDirectory(LPSTR buf, WORD n);
 /* OpenFile (KERNEL.74): OFSTRUCT = Laenge, fest, Fehler, 4 frei, Pfad[128] */
 WORD API OpenFile(LPCSTR name, BYTE FAR *of, WORD st)
@@ -1350,11 +1368,16 @@ WORD API OpenFile(LPCSTR name, BYTE FAR *of, WORD st)
            als Drucker ("Unzureichende Systemressourcen") */
         LPCSTR e = name, q;
         WORD l;
+        LPCSTR x = 0;
         mod_base(name, fbuf, 16);
-        if (exp_builtin(fbuf)) {
-            for (q = name; *q; q++)
-                if (*q == '\\' || *q == '/' || *q == ':')
-                    e = q + 1;
+        for (q = name; *q; q++)
+            if (*q == '\\' || *q == '/' || *q == ':')
+                e = q + 1, x = 0;
+            else if (*q == '.')
+                x = q + 1;
+        /* nur Modulnamen (.DRV/.DLL/.EXE oder ohne Endung): Corel-Setup
+           prueft SYSTEM.COR, das ist nicht SYSTEM.DRV */
+        if (exp_builtin(fbuf) && (!x || !*x || ext_mod(x))) {
             l = GetSystemDirectory(p, 100);
             if (l && p[l - 1] != '\\')
                 p[l++] = '\\';
@@ -2008,6 +2031,13 @@ static void dos_int1(void FAR *rv)
     case 0x43:                                  /* Attribute            */
         fstrncpy(fbuf, MKFP(r->ds, r->dx), sizeof(fbuf));
         if ((r->ax & 0xFF) == 0) {
+            char *q = fbuf[0] && fbuf[1] == ':' ? fbuf + 2 : fbuf;
+            if ((q[0] == '\\' || q[0] == '/') && !q[1]) {
+                r->cx = 0x10;                   /* Stamm: Verzeichnis (Corel-
+                                                   Setup prueft "C:\\")    */
+                ok(r);
+                return;
+            }
             if (!f_ent()) { err(r, 2); return; }
             r->cx = fd_e.attr;
             ok(r);

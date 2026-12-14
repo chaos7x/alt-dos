@@ -3852,9 +3852,35 @@ type“ beim Laden von Segment 2 (Datei richtig gelesen: Daten, Anzahl,
 liest die Einsprungtabelle des Zielmoduls selbst aus dessen
 Moduldatenbank – die eingebauten Module (KERNEL 0100h …) haben keine.
 Dafür bräuchten KERNEL/USER/GDI eine nachgebildete Moduldatenbank mit
-Einsprungtabelle. Das Corel-Setup weiter (Seriennummer, Kopieren) ist
-der nächste Schritt; INT 3Dh (FWAIT der Gleitkomma-Emulation) kommt
-dort viermal und bleibt wie bei Wine ohne Wirkung.
+Einsprungtabelle. INT 3Dh (FWAIT der Gleitkomma-Emulation) kommt im
+Corel-Setup viermal und bleibt wie bei Wine ohne Wirkung.
+
+Nachtrag 2 (14.12.2026): **Corel-Setup läuft durch** bis „Setup is
+complete“ (Name/Seriennummer, Minimum/Custom, Kopieren aller Dateien
+von CD, REG-Dateien über REGLOAD, Programmgruppe „Corel5“ mit Symbolen
+über DDE). Drei Lücken:
+
+- INT 21h 4300h (Attribute) auf den Stamm „C:\“ meldete Fehler 2; das
+  Setup prüft so, ob das Elternverzeichnis von `C:\COREL50` existiert
+  („directory … invalid“). Jetzt Attribut 10h wie ein Verzeichnis
+  (MS-DOS 4.0 liefert für den Stamm kein Fehlerergebnis; Wert in WfW
+  noch nicht gemessen).
+- `OpenFile(OF_EXIST)` hielt jede Datei mit dem Namen eines eingebauten
+  Moduls für vorhanden (`SYSTEM.COR` = Sicherung der SYSTEM.INI ->
+  „SYSTEM.DRV“); Löschen scheiterte danach („Could not remove the
+  file“). Der Sonderweg gilt nur noch für .DRV/.DLL/.EXE oder ohne
+  Endung.
+- DDE-Programm-Manager (`gui/ddeprog.c`): Gab es noch keine
+  PROGRAMM.INI, lieferte WM_DDE_REQUEST „PROGMAN“ eine leere Liste; das
+  Setup schickt dann `[ExitProgman(0)]` und meldet „Could not start
+  communication with Program Manager“. Jetzt legt die Abfrage wie
+  CreateGroup erst die Vorgaben der Shell an (Hauptgruppe, Zubehör).
+
+Für die Spur liefert `GetProcAddress` bei GUITRACE Spur-Thunks (Corels
+OPTLOAD holt Einsprünge so). Offen: Nach „Don't Restart Now“ endet
+CORINST mit einer Schutzverletzung in `fstrlen` (GUI-Code, Selektor
+0854h) – das Setup ist zu dem Zeitpunkt fertig; Ursache noch nicht
+gefunden.
 
 ## Verlauf aus CLAUDE.md
 

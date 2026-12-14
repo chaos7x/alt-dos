@@ -414,9 +414,18 @@ static void notify_shell(void)
 /* Liste der Gruppen (WM_DDE_REQUEST "PROGMAN") als DDEDATA */
 static WORD group_list(void)
 {
-    short i, n = grp_count();
+    short i, n;
     WORD len = 4, hd;
     LPSTR d;
+    /* noch keine PROGRAMM.INI: Vorgaben der Shell anlegen und melden -
+       der Programm-Manager hat immer Gruppen; bei leerer Liste gibt das
+       CorelDRAW-5-Setup auf ("Could not start communication with
+       Program Manager") */
+    if (!grp_count()) {
+        defaults();
+        dd_chg = 1;
+    }
+    n = grp_count();
     for (i = 0; i < n; i++) {
         keyname(i);
         ini_get(k_grps, LINE);
