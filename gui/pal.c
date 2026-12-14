@@ -98,8 +98,20 @@ WORD pal_realize(WORD j, BYTE FAR *e, WORD n, BYTE bg)
     if (!pal_live)
         pal_clear();
     if (bg) {                           /* Hintergrund: nur abbilden    */
-        for (k = 0; k < n; k++)
-            lmap[j][k] = (e[k * 4 + 3] & 2) ? e[k * 4] : near_in(sysp, ergb(e + k * 4));
+        /* haelt die Palette die Systempalette schon (zuletzt im
+           Vordergrund realisiert), behalten ihre PC_RESERVED-Eintraege
+           ihre Plaetze wie unter Windows - Winfract waehlt die Palette
+           zum Farbrotieren als Hintergrund und ruft danach
+           AnimatePalette; vorher landeten die Eintraege auf den festen
+           Farben und das Bild wurde grau */
+        BYTE own = (signed char)j == pfg && lok[j];
+        for (k = 0; k < n; k++) {
+            BYTE f = e[k * 4 + 3];
+            if (f & 2)
+                lmap[j][k] = e[k * 4];
+            else if (!(own && (f & 1) && sres[lmap[j][k]]))
+                lmap[j][k] = near_in(sysp, ergb(e + k * 4));
+        }
         lok[j] = 1;
         return 0;
     }

@@ -3150,6 +3150,16 @@ Oberfläche.
   32-KB-Stücken; FreeResource gibt ihn mit `g_hfree` frei. Geprüft in
   QEMU: Setup installiert 36 Dateien nach C:\YW, Yeah Write startet
   (Registrierungsdialog); Testreihe unverändert.
+- **Farbrotation mit Hintergrundpalette** (14.12.2026, Winfract 18.21 mit
+  256 Farben): Winfract wählt seine Palette zum Rotieren mit
+  SelectPalette(…, TRUE) als Hintergrund, realisiert sie und ruft dann
+  AnimatePalette. `pal_realize` bildete im Hintergrund jeden Eintrag auf
+  die nächste nicht reservierte Farbe ab – die PC_RESERVED-Einträge
+  landeten auf den festen Farben, AnimatePalette schrieb nichts in den DAC
+  und das Bild wurde beim nächsten Zeichnen grau. Hält die Palette die
+  Systempalette schon (zuletzt im Vordergrund realisiert), behalten ihre
+  reservierten Einträge jetzt ihre Plätze wie unter Windows. Geprüft in
+  QEMU: Farben rotieren; Testreihe unverändert.
 - **Kernel** (neload.c): FAPI_SEGCTL `SEG_XCPTHND` (12), DS:DX = `struct
   fapi_xcpt_reg` (Handler CS:IP, eigener Stapel SS:SP), Ablage im
   Taskbereich (`TXCPT`, TD_CS+40). Ausnahmen aus Ring 3 laufen über
