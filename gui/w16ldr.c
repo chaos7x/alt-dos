@@ -439,7 +439,8 @@ static int reloc_seg(struct w16mod FAR *w, int s)
                     nmiss++;
                     fp = (void FAR *)w16_stub;
                 }
-                else if (w16_trace && !isc && exp_builtin(mn) && !(!fstricmp(mn, "KERNEL") && (b == 91 || b == 102 || b == 55 || b == 56)) &&
+                else if (w16_trace && !isc && exp_builtin(mn) && !ole_data(mn, b) &&
+                         !(!fstricmp(mn, "KERNEL") && (b == 91 || b == 102 || b == 55 || b == 56)) &&
                          fstricmp(mn, "WIN87EM"))
                     fp = tr_thunk(fp, TR_ID(exp_builtin(mn), b)
                                   | (!fstricmp(mn, "KERNEL") && (b == 55 || b == 56) ? 0x8000u : 0));
@@ -1075,7 +1076,7 @@ int w16_load(LPCSTR path0)
     int m, s, rc = -1;
     struct w16mod FAR *w;
     WORD sh, o, len, min, sz, i;
-    WORD dsel = dep_scan(path0);
+    WORD dsel = (exp_rescan(), dep_scan(path0));   /* echtes OLE 2 da? */
     BYTE dl[NDEP];
     int nd = 0;
     LPCSTR path = dsel ? (LPCSTR)MKFP(dsel, 0) : path0;

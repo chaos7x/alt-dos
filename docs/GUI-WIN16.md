@@ -3997,6 +3997,51 @@ CorelDRAW trotzdem noch anders ab als ohne (Schutzverletzung in Corels
 Code statt der WALINIT-Meldung) – die Spur ist für Corel nur bedingt
 brauchbar.
 
+## OLE 2 Stufe 1: Programme mit OLE 2 starten (14.12.2026, 6.6)
+
+Freigegeben vom Nutzer („Was muss, muss.“, 14.12.2026), stufenweise:
+erst starten, dann Einbetten. Anlass aus den Archivprogrammen: TextPad
+3.1 meldete „OLE-Initialisierungsfehler 0xffff“ (lädt OLE2.DLL und
+COMPOBJ.DLL nach), KwikDraw 3.02 (MFC 2.5 mit MFCOLEUI.DLL) fand die
+Module nicht.
+
+- **Eingebaute Module COMPOBJ, OLE2, STORAGE** (`gui/ole2.c`, mit
+  `GXFLAGS`; Ordinalzahlen aus den .spec-Dateien von Wine-20020228,
+  Versionsnummer 23.824 aus dessen `ole2ver.h`, Code eigen – Wine leitet
+  16 Bit nur an seine 32-Bit-OLE weiter). Echt: CoBuildVersion/
+  OleBuildVersion, Co/OleInitialize und -Uninitialize, CoGetMalloc
+  (IMalloc über globale Blöcke), Klassenregister des Programms
+  (CoRegisterClassObject, CoGetClassObject, CoCreateInstance auf eigene
+  Klassen), GUID-Texte (StringFromCLSID, CLSIDFromString …),
+  CoDosDateTimeToFileTime und zurück, CoFileTimeNow, OleDuplicateData,
+  ReleaseStgMedium, die IIDs als Datenexporte (`ole_data`, eine Tabelle,
+  kein Spur-Thunk davor). Alles andere – Einbetten, Monikers,
+  Verbunddateien (StgCreateDocfile …), Zwischenablage und Ziehen über
+  OLE – antwortet mit den Fehlercodes des 16-Bit-SDK (E_NOTIMPL
+  80000001h, REGDB_E_CLASSNOTREG, DoDragDrop DRAGDROP_S_CANCEL) und setzt
+  Ausgabezeiger auf 0; die Programme schalten diese Teile dann ab.
+- **Methoden fremder Objekte** (IClassFactory, IUnknown des Programms)
+  ruft `call16c` in gcrt.asm: FAR CDECL mit dem Objekt zuerst, DS des
+  Zielcodes. Eigene Objekte (IMalloc) sind APIC-Funktionen.
+- **Echtes OLE 2 geht vor**: Office 4.x bringt OLE2.DLL, COMPOBJ.DLL und
+  STORAGE.DLL von Microsoft mit. Findet der Suchweg (Windows-,
+  System-, Programmverzeichnis, PATH) eine COMPOBJ.DLL oder ist sie
+  geladen, gelten alle drei Module als nicht eingebaut (`exp_builtin`,
+  neu geprüft bei jedem `w16_load`) – wie „native,builtin“ bei Wine;
+  GUI.LOG vermerkt „OLE 2 von Microsoft“. Gemischt geht nicht: die
+  echten DLLs rufen sich über Interna.
+- Diskette 3 war mit dem größeren GUI.EXE voll: SYSINFO.EXE liegt jetzt
+  auf Diskette 5 (`HDDOS5`).
+
+Geprüft in QEMU (16 MB): TextPad 3.1 installiert, startet mit der
+Liesmich-Datei und „Tip des Tages“ ohne OLE-Fehler und endet sauber;
+KwikDraw startet bis zum Hauptfenster, „Edit > Insert OLE Object“ zeigt
+den Dialog aus MFCOLEUI (leere Liste – keine Server angemeldet), Ende
+sauber; mit einer Attrappe COMPOBJ.DLL in `\DOS\SYSTEM` nimmt der
+Lader die Datei statt der eingebauten Module. Testreihe unverändert
+(41), Notepad pixelgleich. Stufe 2 (Verbunddateien nach Wines
+`storage.c`, Registrierung der Server, Einbetten) folgt.
+
 ## Verlauf aus CLAUDE.md
 
 Aus CLAUDE.md hierher verschoben (08.12.2026, Wunsch des Nutzers: CLAUDE.md

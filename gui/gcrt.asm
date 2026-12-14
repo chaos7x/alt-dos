@@ -226,6 +226,43 @@ _call16a:
         pop     bp
         retf
 
+; long call16c(void __far *fn, unsigned ds, unsigned nw, unsigned __far *w)  cdecl
+; wie call16a, aber fuer Ziele mit cdecl (Methoden der OLE-2-Schnittstellen,
+; ole2.c): w[0] ist das erste Argument und liegt zuoberst, die Argumente
+; raeumt hier SP aus BP weg (der Aufgerufene laesst sie liegen)
+global _call16c
+_call16c:
+        push    bp
+        mov     bp, sp
+        push    si
+        push    di
+        push    ds
+        push    es
+        mov     cx, [bp+12]             ; nw
+        les     si, [bp+14]             ; w (fern)
+        add     si, cx
+        add     si, cx                  ; hinter das letzte Wort
+.push:  jcxz    .go
+        sub     si, 2
+        push    word [es:si]
+        dec     cx
+        jmp     .push
+.go:    mov     ax, [bp+10]             ; DS des Programms
+        push    cs
+        push    word .ret
+        push    word [bp+8]
+        push    word [bp+6]
+        mov     es, ax
+        mov     ds, ax
+        retf                            ; -> fn
+.ret:   lea     sp, [bp-8]              ; Argumente weg (cdecl)
+        pop     es
+        pop     ds
+        pop     di
+        pop     si
+        pop     bp
+        retf
+
 ; long call16s(void __far *fn, unsigned ds, unsigned nw, unsigned *w,
 ;               unsigned ss, unsigned sp)  cdecl
 ; wie call16a, aber auf eigenem Stapel ss:sp (Lader selbstladender Module:

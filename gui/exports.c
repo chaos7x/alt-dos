@@ -38,13 +38,45 @@ LPCSTR exp_modname(int i)
     return i >= 1 && i <= n ? modtab[i - 1].name : 0;
 }
 
+/* OLE 2 (COMPOBJ/OLE2/STORAGE, gui/ole2.c) nur, wenn keine echte
+   COMPOBJ.DLL zu finden ist: Office 4.x und andere bringen die DLLs von
+   Microsoft mit, die gehen vor (wie "native,builtin" bei Wine). Alle drei
+   zusammen, die echten rufen sich gegenseitig ueber Interna. Neu geprueft
+   bei jedem Laden eines Moduls (w16_load -> exp_rescan). */
+static signed char ole_nat = -1;
+static const char __far k_compobj[] = "COMPOBJ";
+static const char __far k_ole2[] = "OLE2";
+static const char __far k_storage[] = "STORAGE";
+static const char __far k_compdll[] = "COMPOBJ.DLL";
+static const char __far k_olenat[] = "OLE 2 von Microsoft: ";
+void exp_rescan(void)
+{
+    ole_nat = -1;
+}
+static int ole_mod(LPCSTR mod)
+{
+    return !fstricmp(mod, k_compobj) || !fstricmp(mod, k_ole2)
+        || !fstricmp(mod, k_storage);
+}
+static int ole_native(void)
+{
+    if (ole_nat < 0) {
+        int path_find(LPCSTR name, LPSTR out, WORD n);
+        ole_nat = (signed char)(w16_byname(k_compobj) >= 0
+                                || path_find(k_compdll, 0, 0));
+        if (ole_nat)
+            glogfs(k_olenat, k_compdll);
+    }
+    return ole_nat;
+}
+
 /* eingebautes Modul? (fuer LoadLibrary/GetModuleHandle) */
 int exp_builtin(LPCSTR mod)
 {
     short i;
     for (i = 0; modtab[i].name; i++)
         if (!fstricmp(mod, modtab[i].name))
-            return i + 1;
+            return ole_mod(mod) && ole_native() ? 0 : i + 1;
     return 0;
 }
 
@@ -140,6 +172,11 @@ void FAR *exp_find(LPCSTR mod, WORD ord, WORD FAR *isconst)
     i = exp_builtin(mod);
     if (!i)
         return 0;
+    {                                   /* IIDs von COMPOBJ/OLE2 (Daten) */
+        void FAR *d = ole_data(mod, ord);
+        if (d)
+            return d;
+    }
     for (t = modtab[i - 1].t; t->ord; t++)
         if (t->ord == ord)
             return t->fn;

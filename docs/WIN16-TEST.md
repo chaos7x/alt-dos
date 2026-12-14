@@ -191,7 +191,8 @@ vergleicht die Protokolle.
   (Winfract), Schrift im DC vor WM_DRAWITEM (ACDSee),
   Delphi-TMemo mit eigenem Datenblock (PM16), WM_SIZE-Art beim ersten
   Zeigen und WM_QUERYOPEN (Calmira), Desktop-Fenster, ScrollDC in
-  Speicher-DCs und StretchBlt ohne Streckung (WNeko) – `docs/GUI-WIN16.md`.
+  Speicher-DCs und StretchBlt ohne Streckung (WNeko), OLE 2 Stufe 1
+  (TextPad, KwikDraw) – `docs/GUI-WIN16.md`.
 
 ### D. Vorlage: die Win32-Tests von Wine
 

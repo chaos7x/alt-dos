@@ -182,6 +182,7 @@ extern BOOL cd_ret;
 const BYTE FAR *cd_tpl(DWORD fl, DWORD f_tpl, DWORD f_hnd, WORD hinst,
                        LPCSTR name, const BYTE FAR *ours, WORD FAR *sel);
 WORD ds_of_code(WORD sel, WORD fb);         /* DS fuer Rueckruf (krnl.c) */
+void FAR *ole_data(LPCSTR mod, WORD ord);    /* IID-Daten von COMPOBJ/OLE2 (ole2.c) */
 void ds_cache_clear(void);              /* Modul 0.. oder -1 */
 void dos_int(void FAR *r);
 void krnl_init(void);
@@ -246,6 +247,7 @@ extern char tr_dlls[40];
 void  tr_tasks(void);                             /* F12: offene Aufrufe je Task */
 void  tr_dump(const char NP *why);                   /* Aufrufspur ins GUI.LOG */
 int   exp_builtin(LPCSTR mod);                    /* 1.. oder 0 */
+void  exp_rescan(void);                         /* OLE 2: echte DLLs neu suchen */
 /* Handle eines eingebauten Moduls: 100h + Nummer - 1 (bis 32 Module) */
 #define IS_BMOD(h) ((h) >= 0x100 && (h) < 0x120)
 void FAR *exp_ord(WORD i, WORD ord, WORD FAR *isconst);
