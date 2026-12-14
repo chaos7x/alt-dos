@@ -79,8 +79,9 @@ Meldung „Anwendungsfehler“, MessageBox-Umbruch mit Symbol, W16TEST
 ac26a2d, `apps/crypt386.asm`, `#ifdef CPU386` in crypto.c/pki.c): für
 5.x nichts zu übernehmen außer den `#ifdef`-Stellen selbst (5.x baut
 ohne CPU386, nimmt also die C-Fassung; crypt386.o nicht linken).
-(11a) teils erledigt 14.12.2026 (dcrt0.asm mit `%ifdef CPU386` von main
-übernommen) – 386-Weichen (main 0a54dca; mit dem FX-2-/HPFS-Rückport
+(11a) erledigt 14.12.2026 (dcrt0.asm mit `%ifdef CPU386` von main
+übernommen, ide.c `outl` über `CPU386` – IDE.SYS bytegleich; `xc_cr2`
+kommt mit dem Absturzschutz der GUI, neload.c hat es hier noch nicht) – 386-Weichen (main 0a54dca; mit dem FX-2-/HPFS-Rückport
 übernehmen, dort wird dcrt0.asm ohnehin getauscht): `drivers/dcrt0.asm` schaltet mit
 `%ifdef CPU386` zwischen `cpu 386` und `cpu 286` (5.x-build.sh ohne
 `-DCPU386`, also wie bisher 286), `drivers/ide.c` `outl` über `CPU386`
