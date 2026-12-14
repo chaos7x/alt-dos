@@ -15,7 +15,15 @@
 #include "gui.h"
 
 struct wnd __far ww[NWND];
-HWND desktop;
+/* Desktop-Fenster wie Windows 3.1 (in WfW 3.11 gemessen: IsWindow,
+   sichtbar, GetParent 0, Klasse "#32769", GCW_ATOM 8001h, GWL_WNDPROC
+   ungleich 0): eigener Griff hinter den Plaetzen von ww[], wptr() gibt
+   dafuer 0 - ueberall, wo 0 "Bildschirm" heisst, gilt er so weiter;
+   die Abfragen unten kennen ihn einzeln (WNeko laeuft auf dem Desktop) */
+HWND desktop = (HWND)(0x4000u + (NWND << 2));
+BOOL API UnionRect(LPRECT d, const RECT FAR *a, const RECT FAR *b);
+static WNDPROC desk_proc;               /* GWL_WNDPROC (0: DefWindowProc) */
+static DWORD desk_style = 0x96000000UL; /* WS_POPUP|VISIBLE|CLIPSIBLINGS|CLIPCHILDREN */
 static WORD zmax;
 BYTE pend_any = 1;                      /* need_paint/need_ncpaint irgendwo (Suche noetig) */
 static WORD pend_pt = 0xFFFF;           /* Tasks mit need_paint (Bit t, 15 = GUI); */
@@ -2879,6 +2887,8 @@ HWND API CreateWindowEx(DWORD ex, LPCSTR cname, LPCSTR title, DWORD style,
     short c = find_class(cname, hinst), i;
     struct wnd FAR *w, FAR *p;
     HWND h;
+    if (parent == desktop)                      /* wie 0 (oberstes)     */
+        parent = 0;
     if (c < 0) {
         glogs("Klasse fehlt: ", SELOF(cname) ? cname : "(Atom)");
         if (!SELOF(cname))
@@ -3433,6 +3443,15 @@ void API InvalidateRect(HWND h, const RECT FAR *r, BOOL erase)
     struct wnd FAR *w = wptr(h);
     RECT q, s;
     short i;
+    if (h && h == desktop) {                    /* nur der Hintergrund  */
+        if (r) { q = *r; } else rset(&q, 0, 0, SCR_W, SCR_H);
+        if (!desk_need) {
+            desk_upd = q;
+            desk_need = 1;
+        } else
+            UnionRect(&desk_upd, &desk_upd, &q);
+        return;
+    }
     if (!w) {                                   /* alle                 */
         for (i = 0; i < NWND; i++)
             if (ww[i].used)
@@ -4418,13 +4437,13 @@ HWND API SetFocus(HWND h)
 HWND API GetFocus(void) { return focus; }
 HWND API GetActiveWindow(void) { return active; }
 HWND API SetActiveWindow(HWND h) { HWND o = active; activate(h); return o; }
-BOOL API IsWindow(HWND h) { return wptr(h) != 0; }
+BOOL API IsWindow(HWND h) { return wptr(h) != 0 || (h && h == desktop); }
 /* wie Windows: sichtbar nur mit allen Eltern (WS_VISIBLE die ganze Kette
    hinauf) - PowerPoint fragt die Kinder des eben angelegten, noch
    versteckten Folienfensters ab */
 static int vis_all(struct wnd FAR *w);
-BOOL API IsWindowVisible(HWND h) { return vis_all(wptr(h)); }
-BOOL API IsWindowEnabled(HWND h) { struct wnd FAR *w = wptr(h); return w && w->enabled; }
+BOOL API IsWindowVisible(HWND h) { return (h && h == desktop) || vis_all(wptr(h)); }
+BOOL API IsWindowEnabled(HWND h) { struct wnd FAR *w = wptr(h); return (h && h == desktop) || (w && w->enabled); }
 BOOL API EnableWindow(HWND h, BOOL on)
 {
     struct wnd FAR *w = wptr(h);
@@ -4871,6 +4890,9 @@ WORD API SetWindowWord(HWND h, short i, WORD v)
 LONG API GetWindowLong(HWND h, short i)
 {
     struct wnd FAR *w = wptr(h);
+    if (h && h == desktop)
+        return i == -4 ? (desk_proc ? (LONG)desk_proc : (LONG)(void __far *)DefWindowProc)
+             : i == -16 ? (LONG)desk_style : 0;
     if (!w) return 0;
     if (i == -4) return (LONG)w->proc;          /* GWL_WNDPROC          */
     if (i == -16) return w->style;
@@ -4887,6 +4909,12 @@ LONG API SetWindowLong(HWND h, short i, LONG v)
 {
     struct wnd FAR *w = wptr(h);
     LONG o;
+    if (h && h == desktop) {                    /* merken, wie Windows  */
+        o = GetWindowLong(h, i);
+        if (i == -4) desk_proc = (WNDPROC)v;
+        if (i == -16) desk_style = v;
+        return o;
+    }
     if (!w) return 0;
     if (i == -4) { o = (LONG)w->proc; w->proc = (WNDPROC)v; return o; }
     if (i == -16) { o = w->style; w->style = v; vis_sync(w); return o; }
@@ -4902,6 +4930,8 @@ LONG API SetWindowLong(HWND h, short i, LONG v)
 WORD API GetClassWord(HWND h, short i)
 {
     struct wnd FAR *w = wptr(h);
+    if (h && h == desktop)
+        return i == -32 ? 0x8001 : 0;           /* GCW_ATOM: #32769     */
     if (!w || !w->cls) return 0;
     if (i == -10) return cl[w->cls - 1].bg;
     if (i == -12) return cl[w->cls - 1].cursor;
@@ -4960,6 +4990,11 @@ LONG API GetClassLong(HWND h, short i)
 short API GetClassName(HWND h, LPSTR s, short n)
 {
     struct wnd FAR *w = wptr(h);
+    if (h && h == desktop && n > 0) {
+        static const char __far dn[] = "#32769";
+        fstrncpy(s, dn, n);
+        return fstrlen(s);
+    }
     if (!w || !w->cls) return 0;
     fstrncpy(s, cl[w->cls - 1].name, n);
     return fstrlen(s);
@@ -5610,6 +5645,7 @@ int win_scroll(HWND h, short dx, short dy, const RECT FAR *r, int erase)
 short API GetClipBox(HDC h, LPRECT r);
 void  API SetRectRgn(WORD h, short l, short t, short r, short b);
 int gdi_dcscroll(HDC h, short dx, short dy, const RECT FAR *s, RECT FAR *a);
+int gdi_memscroll(HDC h, short dx, short dy, const RECT FAR *s, const RECT FAR *c);
 /* ScrollDC: verschiebt die Bits (gdi_dcscroll, 6.6 Stufe 2) und meldet in
    rgn und upd, was neu zu zeichnen ist - die frei gewordenen Streifen.
    Geht das nicht (verdeckt, Abbildungsmodus, Speicher-DC), bleiben die
@@ -5619,7 +5655,7 @@ int gdi_dcscroll(HDC h, short dx, short dy, const RECT FAR *s, RECT FAR *a);
 BOOL API ScrollDC(HDC dc, short dx, short dy, const RECT FAR *scr,
                   const RECT FAR *clip, WORD rgn, LPRECT upd)
 {
-    RECT a, s;
+    RECT a, s, b;
     if (scr)
         a = *scr;
     else if (!GetClipBox(dc, &a))
@@ -5631,7 +5667,10 @@ BOOL API ScrollDC(HDC dc, short dx, short dy, const RECT FAR *scr,
         if (clip->right < a.right) a.right = clip->right;
         if (clip->bottom < a.bottom) a.bottom = clip->bottom;
     }
-    gdi_dcscroll(dc, dx, dy, &s, &a);
+    if (!clip)                                  /* ohne Clip: ganzer DC */
+        rset(&b, -32000, -32000, 32000, 32000);
+    if (!gdi_memscroll(dc, dx, dy, &s, clip ? clip : &b))
+        gdi_dcscroll(dc, dx, dy, &s, &a);
     if (rgn)
         SetRectRgn(rgn, a.left, a.top, a.right, a.bottom);
     if (upd)

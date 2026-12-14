@@ -74,7 +74,7 @@ static HWND sib(HWND par, WORD z, int how)
 HWND API GetWindow(HWND h, WORD cmd)
 {
     struct wnd FAR *w = wptr(h);
-    if (!h && cmd == 5)                         /* wie Windows: Kinder des */
+    if ((!h || h == desktop) && cmd == 5)       /* wie Windows: Kinder des */
         return sib(0, 0, 1);                    /* Desktops = oberstes     */
     if (!w)                                     /* Hauptfenster            */
         return 0;
@@ -235,6 +235,10 @@ short API ScrollWindowEx(HWND h, short dx, short dy, const RECT FAR *r,
    RDW_UPDATENOW 100h, RDW_ERASENOW 200h */
 BOOL API RedrawWindow(HWND h, const RECT FAR *r, WORD rgn, WORD fl)
 {
+    if (h && h == desktop && (fl & 1) && !rgn) {
+        InvalidateRect(h, r, 1);                /* nur der Hintergrund  */
+        return 1;
+    }
     if (!wptr(h))
         return 0;
     if (fl & 1) {

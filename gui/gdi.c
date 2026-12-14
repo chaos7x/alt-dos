@@ -6693,11 +6693,49 @@ int gdi_dcscroll(HDC h, short dx, short dy, const RECT FAR *s, RECT FAR *a)
     a->top = A.top - ky; a->bottom = A.bottom - ky;
     return 1;
 }
+/* ScrollDC in einem Speicher-DC (WNeko schiebt so seinen gesicherten
+   Hintergrund mit): Quelle s, Ziel s + (dx, dy) im Clip c; ueber eine
+   Zwischenbitmap, weil Quelle und Ziel sich ueberlappen -> 1 */
+int gdi_memscroll(HDC h, short dx, short dy, const RECT FAR *s, const RECT FAR *c)
+{
+    struct dcs FAR *d = dptr(h);
+    RECT M;
+    HDC t;
+    HBITMAP b;
+    HGDIOBJ o;
+    short w, hh;
+    if (!d || !d->mem || GXMF(h) || (!dx && !dy))
+        return 0;
+    M.left = s->left + dx; M.right = s->right + dx;
+    M.top = s->top + dy; M.bottom = s->bottom + dy;
+    rect_and(&M, c);
+    w = M.right - M.left; hh = M.bottom - M.top;
+    if (w <= 0 || hh <= 0)
+        return 1;
+    if ((t = CreateCompatibleDC(h)) == 0)
+        return 0;
+    if ((b = CreateCompatibleBitmap(h, w, hh)) == 0) {
+        DeleteDC(t);
+        return 0;
+    }
+    o = SelectObject(t, b);
+    BitBlt(t, 0, 0, w, hh, h, M.left - dx, M.top - dy, 0x00CC0020UL);
+    BitBlt(h, M.left, M.top, w, hh, t, 0, 0, 0x00CC0020UL);
+    SelectObject(t, o);
+    DeleteDC(t);
+    DeleteObject(b);
+    return 1;
+}
 BOOL API StretchBlt(HDC hd, short x, short y, short w, short h, HDC hs,
                     short sx, short sy, short sw, short sh, DWORD rop)
 {
     if (GXMF(hd))                       /* Metadatei: DIBSTRETCHBLT      */
         return gx_blt(hd, x, y, w, h, hs, sx, sy, sw, sh, rop, 1);
+    /* ungestreckt wie BitBlt: aus einer Speicher-DC nur, was die Bitmap
+       hat (WNeko loescht so mit einem Rechteck, das weit ueber seine
+       64x64-Bitmap hinausreicht - der Rest wurde schwarz) */
+    if (sw == w && sh == h && w > 0 && h > 0)
+        return BitBlt(hd, x, y, w, h, hs, sx, sy, rop);
     return blt(hd, x, y, w, h, hs, sx, sy, sw, sh, rop);
 }
 

@@ -3190,6 +3190,23 @@ Oberfläche.
   Antwort auf WM_QUERYOPEN aus (0: bleibt minimiert, in WfW 3.11
   gemessen), DefWindowProc antwortet 1. Geprüft in QEMU: Calmira startet
   ohne Fremdprogramme, Testreihe unverändert (41), Notepad gleich.
+- **Desktop-Fenster** (14.12.2026, WNeko 1.03, das als Symbol gestartet
+  auf dem Desktop läuft): GetDesktopWindow lieferte 0, WNeko las
+  GWL_WNDPROC = 0 und beendete sich. Jetzt ein eigener Griff hinter den
+  Plätzen von `ww[]` (`desktop` in user.c), gemessen gegen WfW 3.11:
+  IsWindow/IsWindowVisible ja, GetParent 0, Klasse „#32769“, GCW_ATOM
+  8001h, GWL_WNDPROC = DefWindowProc (SetWindowLong merkt einen neuen
+  Wert, aufgerufen wird er nicht), GWL_STYLE 96000000h (angenommen).
+  `wptr()` gibt für ihn 0 – alles, was 0 als Bildschirm nimmt (GetDC,
+  GetWindowRect, GetWindow GW_CHILD, CreateWindow mit ihm als Eltern),
+  bleibt so; InvalidateRect/RedrawWindow auf ihn zeichnen nur den
+  Hintergrund neu, GetShellWindow bleibt 0. Dazu zwei GDI-Fehler, die
+  WNeko zeigte: ScrollDC in einer Speicher-DC tat nichts (jetzt über eine
+  Zwischenbitmap, Ziel = Quelle verschoben im Clip – angenommen, nicht
+  gemessen; Bildschirm-DCs wie bisher), und ein ungestrecktes StretchBlt
+  aus einer Speicher-DC zeichnete außerhalb der Bitmap schwarz (jetzt wie
+  BitBlt). Geprüft in QEMU: die Katze folgt der Maus ohne Spur;
+  Testreihe unverändert (41), Notepad gleich, Calmira wie vorher.
 - **Kernel** (neload.c): FAPI_SEGCTL `SEG_XCPTHND` (12), DS:DX = `struct
   fapi_xcpt_reg` (Handler CS:IP, eigener Stapel SS:SP), Ablage im
   Taskbereich (`TXCPT`, TD_CS+40). Ausnahmen aus Ring 3 laufen über

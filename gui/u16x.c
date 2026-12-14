@@ -151,7 +151,7 @@ BOOL API AnyPopup(void)
             return 1;
     return 0;
 }
-HWND API GetShellWindow(void) { return desktop; }
+HWND API GetShellWindow(void) { return 0; }        /* keine Shell (vorher desktop = 0) */
 HWND API GetForegroundWindow(void) { return GetActiveWindow(); }
 BOOL API SetForegroundWindow(HWND h) { SetActiveWindow(h); return 1; }
 BOOL API DestroyIcon32(WORD h, WORD flags)

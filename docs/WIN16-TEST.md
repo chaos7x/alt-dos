@@ -190,7 +190,8 @@ vergleicht die Protokolle.
   64 KB (Setup von Yeah Write), Farbrotation mit Hintergrundpalette
   (Winfract), Schrift im DC vor WM_DRAWITEM (ACDSee),
   Delphi-TMemo mit eigenem Datenblock (PM16), WM_SIZE-Art beim ersten
-  Zeigen und WM_QUERYOPEN (Calmira) – `docs/GUI-WIN16.md`.
+  Zeigen und WM_QUERYOPEN (Calmira), Desktop-Fenster, ScrollDC in
+  Speicher-DCs und StretchBlt ohne Streckung (WNeko) – `docs/GUI-WIN16.md`.
 
 ### D. Vorlage: die Win32-Tests von Wine
 
