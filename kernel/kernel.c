@@ -6160,7 +6160,7 @@ void k_hlt(void);
 #pragma aux k_hlt = "sti" "hlt";
 
 /* IFS=-Zeile doppelt (z. B. von Hand und von CONVERT): Modul gleichen
-   Namens schon geladen? */
+   Namens schon geladen? -> Treibernummer + 1, 0 = nein */
 static int cfg_dupifs(const char *v)
 {
     unsigned s = 0, n, k;
@@ -6174,7 +6174,7 @@ static int cfg_dupifs(const char *v)
         for (k = 0; s + k < n && drv[d].name[k] && up(drv[d].name[k]) == up(v[s + k]); k++)
             ;
         if (s + k == n && !drv[d].name[k])
-            return 1;
+            return d + 1;
     }
     return 0;
 }
@@ -6192,7 +6192,7 @@ static void config_sys(void)
         "MENUDEFAULT", "MENUCOLOR", "SUBMENU", "INCLUDE", "DRIVPARM", 0
     };
     unsigned p, n;
-    int size, dev0, i, pass, p_hpfs = 0;
+    int size, dev0, i, pass, p_hpfs = 0, hp_auto = 0;
     char *v;
 
     cfg_wait(boot_session);             /* F5/F8 (k2misc.c)              */
@@ -6203,7 +6203,8 @@ static void config_sys(void)
     for (p = 0; next_line(&p, (unsigned)size, line); ) {
         if (pass && p_hpfs == 0) {      /* HPFS-Start: Modul vor DEVICE= */
             p_hpfs = 1;
-            cfg_hpfs_mod(boot_session);
+            if (cfg_hpfs_mod(boot_session))
+                hp_auto = cfg_dupifs("HPFS.IFS");
         }
         if (line[0] == ';' || cfg_skip(line, pass, boot_session))
             continue;
@@ -6250,10 +6251,13 @@ static void config_sys(void)
                 for (i = dev0; i < nblk; i++)
                     mount_disk(i);
         } else if (kw(line, "IFS")) {
+            i = cfg_dupifs(v);
+            if (i && i == hp_auto)      /* beim HPFS-Start schon selbst  */
+                continue;               /* geladen: Zeile still (Nutzer) */
             vio_kputs(boot_session, "\xFE IFS=");
             vio_kputs(boot_session, v);
             vio_kputs(boot_session, "\n");
-            if (cfg_dupifs(v))
+            if (i)
                 vio_kputs(boot_session, "  schon geladen\n");
             else
                 load_driver(cfg_drvpath(v), 1);

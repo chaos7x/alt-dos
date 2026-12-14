@@ -227,17 +227,19 @@ const char * __far cfg_drvpath(const char *v)
 /* Start von HPFS: das Modul gleich nach den BASEDEV=-Zeilen laden, nicht
    erst bei seiner IFS=-Zeile - sonst ist C: fuer DEVICE=-Zeilen davor,
    die nicht mehr vorgeladen sind, noch nicht lesbar (cfg_drvpath) */
-void __far cfg_hpfs_mod(int ses)
+int __far cfg_hpfs_mod(int ses)        /* -> 1 = selbst geladen        */
 {
     int i;
     if (!boot_hpfs)
-        return;
+        return 0;
     for (i = 0; i < nifsmod && !(ifsmod[i].classes & IFS_CLASS_DISK); i++)
         ;
     if (i == nifsmod) {
         kf_vio_kputs(ses, "\xFE IFS=HPFS.IFS\n");
         kf_load_driver("HPFS.IFS", 1);
+        return 1;
     }
+    return 0;
 }
 
 /* Laufwerke mit ihren endgueltigen Buchstaben anzeigen (nach vol_move);

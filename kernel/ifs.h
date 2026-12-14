@@ -110,7 +110,7 @@ void __far mount_one(int dev, unsigned long start, unsigned long size,
 void __far mount_disk(int dev);
 void __far mount_mods(void);
 const char * __far cfg_drvpath(const char *v);   /* blkmnt.c: CONFIG.SYS */
-void __far cfg_hpfs_mod(int ses);
+int __far cfg_hpfs_mod(int ses);
 void __far list_drives(int fd_ok, int ses);
 const char * __far fd_name(unsigned blocks);
 void __far vol_move(int from, int to);

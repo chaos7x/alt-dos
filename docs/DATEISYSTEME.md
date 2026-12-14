@@ -168,7 +168,10 @@ CLAUDE.md nur noch mit Regeln und Verweisen). Text unverändert.
   wechselt das Dateisystem, mit HPFS richtet es auf FAT ein und ruft
   danach vom Ziel aus `CONVERT X: /FS:HPFS /AUTO` (IFS=HPFS.IFS vorn
   in der CONFIG.SYS, die REM-Zeile wird zusätzlich frei – zweite Zeile
-  meldet beim Start „schon geladen“, wie auf main). Geprüft in QEMU:
+  meldet beim Start nichts mehr – das Modul lädt der Kernel beim
+  Start von HPFS selbst, seine eigene Zeile übergeht er still, wie
+  main a6ac64b; andere doppelte `IFS=`-Zeilen melden „schon geladen“;
+  in QEMU geprüft). Geprüft in QEMU:
   FDISK auf leerer 100-MB-Platte, FORMAT D: ohne /FS -> HPFS, FDISK-
   Anzeige „PRI HPFS NEU HPFS“, hpfsck sauber; SETUP über drei Disketten
   mit F4, danach Start von HPFS, hpfsck 8 Verzeichnisse, 213 Dateien,
