@@ -395,6 +395,14 @@ VESA 1.2 nur als Rückfall für unbekannte Chips; Bankwechsel nie über
 den Real Mode (Reset auf dem 286) – Chipregister, sonst WinFuncPtr über
 einen Code-Deskriptor (Basis Segment × 16) mit Probe beim Start, sonst
 kein VESA.
+(68) CONFIG.SYS bis 16 KB (main e91a3ec): `CFG_MAX` 16384 in kernel.c
+(Kernelsegment, nach dem Start frei), Meldung „größer als 16 KB“;
+CONTROL `cfg_country` schnitt eine Datei über 8 KB beim Zurückschreiben
+ab (bis 60 KB lesen, sonst unberührt), CONVERT `cfg_hpfs` und SETUP
+`write_cfg` mit 16-KB-Puffer und Abbruch statt Abschneiden. Reiner
+C-Code. Danach folgen auf main die Treiberliste HW.LST/CONFIG.TXT und
+die kurze CONFIG.SYS aus SETUP (CLAUDE.md dort „Setup mit Hardware-
+Erkennung“) – mit übernehmen, sobald fertig.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
