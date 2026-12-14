@@ -950,7 +950,8 @@ struct fapi_proc3 {
 #define PROC_SELF           1       /* der aufrufende Task              */
 #define PROC_PROT           2       /* nicht beendbar                   */
 struct fapi_sysinfo {
-    unsigned char  cpu;             /* 2 = 80286, 3 = 80386 oder neuer  */
+    unsigned char  cpu;             /* 2 = 80286, 3 = 80386, 4 = 486+;
+                                       5.x meldet 3 auch fuer den 486 */
     unsigned char  fpu;             /* Koprozessor: 0 keiner, 1 287,
                                        2 387-Kern (287XL, 387)          */
     unsigned char  vga;             /* VGA erkannt                      */

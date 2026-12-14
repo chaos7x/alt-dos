@@ -161,13 +161,22 @@ CLAUDE.md nur noch mit Regeln und Verweisen). Text unverändert.
   (offen gehalten -> DosCreate meldet INUSE); prüft vor jedem 2-KB-Stück,
   ob seine Zeile noch vorne steht (/T, /C). util `same()` vergleicht nur
   das erste Wort – für ganze Zeilen eigener Vergleich.
+  Drucker nicht bereit (aus, Papierende): bis 14.12.2026 begann der
+  Hintergrund-Task nach 5 s den ganzen Auftrag von vorn – schon
+  Gedrucktes kam doppelt. Jetzt schickt er nach 5 s nur den Rest des
+  Stücks (kurze Schreibvorgänge zählen mit). Startet der Hintergrund-
+  Task nicht (wenig Speicher), druckt der Aufruf selbst („drucke im
+  Vordergrund“). Rückport main 0493834/9f04c0f; in QEMU geprüft
+  (`-parallel file:`, zwei Dateien, Ausgabe byte-gleich).
   MSD (in QEMU geprüft): FAPI 49h DosSysInfo – start.asm fragt im Real
   Mode 286/386 (FLAGS Bit 12–15), Koprozessor (FNINIT/FNSTSW; 287 oder
   387-Kern wie 287XL über +inf = -inf nach FNINIT, nur beim 287 gleich), INT 11h,
   BIOS-Datenbereich (COM/LPT), BIOS-Datum/Modellbyte ab; der Kernel sucht
   in F000 und C000:0000–07FF den Namen (`rom_str`: „(C)“/„Copyright“ vor
   „BIOS“ vor dem längsten Text, mit Leerzeichen, ohne '%'). 386 und 486
-  unterscheiden ginge nur mit 32-Bit-Befehlen – Anzeige „80386 oder neuer“.
+  unterscheiden ginge nur mit 32-Bit-Befehlen – Anzeige „80386 oder neuer“
+  (MSD, SYSINFO, UNAME teilen die Quelle mit main, wo der Kernel einen 486
+  als `cpu` = 4 meldet; Text für `cpu` = 3 über `T386` je nach `CPU386`).
   `MSD /S` Bericht, sonst Vollbild mit Knöpfen.
   UNDELETE (in QEMU geprüft): Verteiler `task_undel.c` -> `UFAT X:
   /UNDELETE \Pfad\Muster [/LIST] [/ALL]` (`apps/ufat_undel.c`), ohne

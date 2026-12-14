@@ -11,7 +11,9 @@
  * zeigt PRINT.LCK: der Task haelt die Datei offen, DosCreate meldet dann
  * "in Benutzung". Vor jedem Stueck prueft er, ob seine Datei noch vorne
  * in der Schlange steht - /T und /C brechen so den laufenden Druck ab.
- * Drucker nicht bereit: alle 5 s neuer Versuch, bis /T.
+ * Drucker nicht bereit: alle 5 s neuer Versuch mit dem Rest (nicht von
+ * vorn - schon Gedrucktes kaeme doppelt), bis /T. Startet der
+ * Hintergrund-Task nicht (wenig Speicher), druckt der Aufruf selbst.
  *
  *   /D:Geraet  PRN (Vorgabe), LPT1, LPT2, LPT3
  *   /T         Warteschlange leeren (auch den laufenden Druck)
@@ -118,7 +120,7 @@ static unsigned remove_lines(const char *path, int all)
 static void worker(void)
 {
     static char line[FAPI_PATHLEN + 8], file[FAPI_PATHLEN];
-    unsigned lock, hs, hd, n, w, i, warned = 0;
+    unsigned lock, hs, hd, n, w, i, off, warned = 0;
     int abort;
 
     lock = DosCreate(lpath);
@@ -151,11 +153,28 @@ static void worker(void)
         hd = DosCreate(dev);
         abort = 0;
         while (!FAPI_FAILED(hd) && (n = DosRead(hs, buf, sizeof(buf))) != 0 && !FAPI_FAILED(n)) {
-            w = DosWrite(hd, buf, n);
-            if (w != n) {
-                abort = 2;              /* nicht bereit                  */
-                break;
+            off = 0;                    /* Drucker nimmt nur einen Teil  */
+            while (off < n) {           /* (aus, Papier): Rest spaeter,  */
+                w = DosWrite(hd, buf + off, n - off);   /* nicht von vorn */
+                if (!FAPI_FAILED(w) && w) {
+                    off += w;
+                    continue;
+                }
+                if (!warned) {
+                    puts("\r\nPRINT: Fehler auf Drucker ");
+                    puts(dev);
+                    puts(" (aus, offline, kein Papier?) - neuer Versuch alle 5 s.\r\n");
+                    warned = 1;
+                }
+                DosSleep(5000);
+                if (!first() || !streq(line, head)) {
+                    abort = 1;          /* /T oder /C                    */
+                    break;
+                }
             }
+            if (abort)
+                break;
+            warned = 0;
             if (!first() || !streq(line, head)) {
                 abort = 1;              /* /T oder /C                    */
                 break;
@@ -177,17 +196,6 @@ static void worker(void)
             continue;
         }
         DosClose(hd);
-        if (abort == 2) {               /* spaeter von vorn               */
-            if (!warned) {
-                puts("\r\nPRINT: Fehler auf Drucker ");
-                puts(dev);
-                puts(" (aus, offline, kein Papier?) - neuer Versuch alle 5 s.\r\n");
-                warned = 1;
-            }
-            DosSleep(5000);
-            continue;
-        }
-        warned = 0;
         if (first() && streq(line, head))
             remove_lines(file, 0);      /* fertig                        */
     }
@@ -216,12 +224,13 @@ static void show_queue(void)
     }
 }
 
-static void start_worker(void)
+/* -> 1, wenn der Hintergrund-Task nicht gestartet werden konnte */
+static int start_worker(void)
 {
     static char cmd[FAPI_PATHLEN];
     unsigned h = DosCreate(lpath);
     if (h == FAPI_ERR_INUSE)
-        return;                         /* laeuft schon                  */
+        return 0;                       /* laeuft schon                  */
     if (!FAPI_FAILED(h)) {
         DosClose(h);
         DosDelete(lpath);
@@ -229,8 +238,7 @@ static void start_worker(void)
     cmd[0] = lpath[0];
     cmd[1] = 0;
     scat(cmd, ":\\DOS\\PRINT.EXE /WORK", sizeof(cmd));
-    if (DosExecPgm(cmd, EXEC_DETACH))
-        puts("PRINT: Hintergrunddruck kann nicht gestartet werden.\r\n");
+    return DosExecPgm(cmd, EXEC_DETACH) ? 1 : 0;
 }
 
 static void enqueue(const char *path)
@@ -365,8 +373,13 @@ void main(void)
         word(last, w, sizeof(w));
         each(w, cancel);
     }
-    if (first())
-        start_worker();
+    /* Hintergrund-Task startet nicht (wenig Speicher): dann druckt
+       dieser Aufruf selbst - an der Eingabe dauert es eben */
+    if (first() && start_worker()) {
+        puts("PRINT: Hintergrunddruck kann nicht gestartet werden - "
+             "drucke im Vordergrund.\r\n");
+        worker();
+    }
     show_queue();
     (void)any;
 }

@@ -79,12 +79,14 @@ Meldung „Anwendungsfehler“, MessageBox-Umbruch mit Symbol, W16TEST
 ac26a2d, `apps/crypt386.asm`, `#ifdef CPU386` in crypto.c/pki.c): für
 5.x nichts zu übernehmen außer den `#ifdef`-Stellen selbst (5.x baut
 ohne CPU386, nimmt also die C-Fassung; crypt386.o nicht linken).
-(11a) 386-Weichen (main 0a54dca): `drivers/dcrt0.asm` schaltet mit
+(11a) 386-Weichen (main 0a54dca; mit dem FX-2-/HPFS-Rückport
+übernehmen, dort wird dcrt0.asm ohnehin getauscht): `drivers/dcrt0.asm` schaltet mit
 `%ifdef CPU386` zwischen `cpu 386` und `cpu 286` (5.x-build.sh ohne
 `-DCPU386`, also wie bisher 286), `drivers/ide.c` `outl` über `CPU386`
 statt `_M_IX86`, `kernel/neload.c` `xc_cr2` im `#else` 0 – damit lassen
 sich diese Dateien von main übernehmen.
-(12) 486 zur Laufzeit (main 4a8358b): Kernelteil (cpu_486, INVLPG)
+(12) erledigt 14.12.2026 (MSD/SYSINFO/UNAME, Text für cpu = 3 über
+`T386`) – 486 zur Laufzeit (main 4a8358b): Kernelteil (cpu_486, INVLPG)
 entfällt auf dem 286; mitnehmen nur MSD/SYSINFO/UNAME (`cpu` = 4 ->
 80486/i486, gemeinsame Quelle) und den Kommentar in fapi_abi.h.
 (13) RLE-DIBs und SetDIBits-Bänder (main 4176481, nur gui/): `dib_rlebm`
@@ -143,7 +145,7 @@ und EA). Reiner 286-Code, braucht nur `get_ticks`.
 (24) Dialoge ohne WS_POPUP und GetParent wie Windows (main, gui/dlg.c
 `dlg_from`, gui/user.c `GetParent`): Text der MS-Setup-Meldungen lag
 über dem OK-Knopf. Reiner 286-Code.
-(25) PRINT macht bei nicht bereitem Drucker mit dem Rest weiter statt von
+(25) erledigt 14.12.2026 – PRINT macht bei nicht bereitem Drucker mit dem Rest weiter statt von
 vorn (main 0493834, apps/task_print.c `worker`), und druckt selbst, wenn
 der Hintergrund-Task nicht startet (main 9f04c0f). Reine Programmlogik.
 (26) Vorladen voll (main 1dbc905, kernel/preload.c, kernel.c
