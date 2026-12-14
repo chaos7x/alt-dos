@@ -229,8 +229,9 @@ BOOL API WinHelp(HWND h, LPCSTR file, WORD cmd, DWORD data)
     BYTE FAR *r;
     LPCSTR key = 0;
     short i;
-    glogs("WinHelp: ", file ? file : "");
-    if (cmd == 2) {                             /* HELP_QUIT             */
+    if (cmd == 2) {                             /* HELP_QUIT: Windows    */
+                                                /* liest file nicht (CORINST */
+                                                /* gibt einen alten Zeiger) */
         short left = 0;
         for (i = 0; i < NHUSER; i++) {
             if (hq_user[i] == h || (hq_user[i] && !IsWindow(hq_user[i])))
@@ -244,6 +245,7 @@ BOOL API WinHelp(HWND h, LPCSTR file, WORD cmd, DWORD data)
     }
     if (cmd == 0x203)                           /* HELP_SETWINPOS        */
         return 1;
+    glogs("WinHelp: ", file ? file : "");
     if (!hq_sel) {
         if ((hq_sel = seg_new(NHREQ * HREQ_SZ + 136 + 128)) == 0)
             return 0;

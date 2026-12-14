@@ -2135,6 +2135,25 @@ static void xc_arm(void)
 {
     fapi_call(FAPI_SEGCTL, SEG_XCPTHND, 1, (WORD)(void *)&xc_reg);
 }
+/* Stapelauszug ins GUI.LOG (wie Dr. Watson): DS/ES und 48 Worte ab
+   SS:SP, damit sich der Aufrufer auch ohne GUITRACE finden laesst */
+static const char __far xc_sfmt[] =
+    "  DS %04X ES %04X SS:SP %04X:%04X:";
+static const char __far xc_wfmt[] = " %04X";
+static void xc_stack(struct fapi_xcpt_info FAR *i)
+{
+    WORD lim = lsl_(i->ss), k, n, sp = i->sp;
+    WORD FAR *p = (WORD FAR *)MKFP(i->ss, sp);
+    n = _wsprintf(xc_msg, xc_sfmt, i->ds, i->es, i->ss, sp);
+    for (k = 0; k < 48 && lim && sp + k * 2 + 1 <= lim; k++) {
+        if (k && !(k & 15)) {               /* 16 Worte je Zeile          */
+            glogs("", xc_msg);
+            n = 0;
+        }
+        n += _wsprintf(xc_msg + n, xc_wfmt, p[k]);
+    }
+    glogs("", xc_msg);
+}
 void FAR gui_xcpt(struct fapi_xcpt_info FAR *i)
 {
     int t = cur_task;
@@ -2149,6 +2168,7 @@ void FAR gui_xcpt(struct fapi_xcpt_info FAR *i)
         DosExit(255);
     }
     glogfn(xc_log, t);
+    xc_stack(i);
     _wsprintf(xc_msg, xc_fmt, px_is(t) ? (LPCSTR)xc_gui : (LPCSTR)wt[t].name,
               i->vec, i->cs, i->ip, i->err);
     glogs("", xc_msg);

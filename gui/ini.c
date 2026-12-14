@@ -621,11 +621,35 @@ static void sys_vshare(void)
     if (splice(o, o, k_vsh, sizeof(k_vsh) - 1))
         ini_save();
 }
+/* WIN.INI anlegen, wenn sie fehlt: unter Windows gibt es sie immer.
+   Das Setup von CorelDRAW 5 schreibt seine WIN.INI-Zeilen
+   ([CorelGraphics5] Dir=, [Extensions]) nur in eine vorhandene Datei,
+   ohne sie startete CORELDRW.EXE nicht. Nur eine Kommentarzeile: die
+   Vorgaben oben gelten nur fuer fehlende Abschnitte (ein leeres
+   [windows] nahm R_PRN den Drucker), die Registry bleibt unberuehrt. */
+static const char __far k_winx[] = "; WIN.INI (AT-DOS)\r\n";
+static void win_ini_def(void)
+{
+    WORD h;
+    ini_full(m_wini);
+    h = DosOpen(ini_path);
+    if (!FAPI_FAILED(h)) {
+        DosClose(h);
+        return;
+    }
+    if (!ini_sel && !(ini_sel = seg_new(INI_MAX + 2)))
+        return;
+    fstrncpy(ini_name, ini_path, sizeof(ini_name));
+    ini_len = 0;
+    if (splice(0, 0, k_winx, sizeof(k_winx) - 1))
+        ini_save();
+}
 void ini_sysdef(void)
 {
     WORD i, h;
     const char __far *t;
     const char __far *sec;
+    win_ini_def();
     ini_full(k_sysini);
     h = DosOpen(ini_path);
     if (!FAPI_FAILED(h)) {

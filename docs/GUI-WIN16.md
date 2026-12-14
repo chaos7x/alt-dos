@@ -4006,6 +4006,23 @@ CorelDRAW trotzdem noch anders ab als ohne (Schutzverletzung in Corels
 Code statt der WALINIT-Meldung) – die Spur ist für Corel nur bedingt
 brauchbar.
 
+Nachtrag 4 (14.12.2026): **Setup-Ende und WIN.INI erledigt.** Die
+Schutzverletzung nach „Don't Restart Now“ kam aus `WinHelp`: CORINST ruft
+zum Schluss `WinHelp(…, HELP_QUIT)` mit einem alten Dateinamen-Zeiger;
+Windows liest ihn bei HELP_QUIT nicht, unser WinHelp gab ihn vorher ins
+Protokoll. Jetzt wird er erst nach HELP_QUIT/HELP_SETWINPOS angefasst.
+Die fehlenden WIN.INI-Zeilen (`[CorelGraphics5]`, `[Extensions]`, alle
+`<WIN>\win.ini`-Zeilen in SETDATA.INI) hatten eine andere Ursache:
+Corel schreibt sie nur in eine vorhandene WIN.INI, und die gab es bei
+uns nicht. Die GUI legt sie jetzt beim Start an, wenn sie fehlt (nur
+eine Kommentarzeile – ein leeres `[windows]` hätte die virtuellen
+Vorgaben für den Drucker verdeckt, R_PRN merkte es). Gefunden über den
+Stapelauszug, den `gui_xcpt` bei einer Schutzverletzung jetzt ins
+GUI.LOG schreibt (DS/ES, 48 Worte ab SS:SP; GUI-Rücksprünge über
+build/gui.map, Selektor = LDT-Eintrag Segment + 1).
+Geprüft in QEMU: Corel-Setup endet sauber, WIN.INI hat danach alle
+Corel-Zeilen; Testreihe R_KRNL…R_PRN unverändert.
+
 ## OLE 2 Stufe 1: Programme mit OLE 2 starten (14.12.2026, 6.6)
 
 Freigegeben vom Nutzer („Was muss, muss.“, 14.12.2026), stufenweise:
