@@ -642,8 +642,11 @@ DWORD API GetProcAddress(WORD hmod, LPCSTR name)
     if (IS_BMOD(hmod)) {
         ord = SELOF(name) ? exp_byname(hmod - 0x100, name) : OFFOF(name);
         fp = ord ? exp_ord(hmod - 0x100, ord, &isc) : 0;
-        if (!fp)
+        if (!fp) {
             glogn("GetProcAddress fehlt: Modul/Nummer ", ((hmod - 0x100) << 12) | ord);
+            if (SELOF(name))
+                glogs("GetProcAddress: ", name);
+        }
         /* Konstanten (__AHINCR, __0000H ...): Windows 3.1 liefert
            FFFF:Wert (gemessen, R_KRNL Modul.GetProcAddress.*) */
         if (isc)
@@ -708,7 +711,7 @@ DWORD API SizeofResource(WORD hinst, WORD hr)
 {
     return w16_res_size(rs_of(hinst, hr));
 }
-BOOL API FreeResource(WORD h) { if (h) seg_del(h); return 0; }
+BOOL API FreeResource(WORD h) { if (h && !g_hfree(h)) seg_del(h); return 0; }
 WORD API LocalShrink(WORD seg, WORD n) { (void)seg; return n ? n : 0x1000; }
 
 /* wie Windows (GetExePtr): Modul-Handle oder hInstance einer Task/DLL -

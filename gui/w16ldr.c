@@ -1387,19 +1387,38 @@ WORD w16_res_load(int m, DWORD id)
     }
     pos = w16_res_pos(id);
     l32 = w16_res_size(id);
-    if (!l32 || l32 > 0xFFF0u)          /* ueber 64 KB: nur AccessResource */
+    if (!l32)
         return 0;
-    len = (WORD)l32;
-    sel = seg_new(len);
+    /* ueber 64 KB wie Windows 3.1 als grosser Block (Selektorkette,
+       __AHINCR = 8): das Setup von Yeah Write 1.5 traegt sein Archiv als
+       806-KB-Ressource und las mit 0 nichts aus */
+    sel = l32 > 0xFFF0u ? g_huge(l32) : seg_new((WORD)l32);
     if (!sel)
         return 0;
     fstrncpy(lpath, w->path, sizeof(lpath));
     lh = DosOpen(lpath);
-    if (FAPI_FAILED(lh) || lseek(pos) || lread_sel(sel, 0, len)) {
+    len = 0;
+    if (!FAPI_FAILED(lh) && !lseek(pos)) {
+        WORD s = sel;
+        DWORD rest = l32;
+        while (rest) {
+            WORD k = rest > 0x8000UL ? 0x8000U : (WORD)rest;
+            if (lread_sel(s, len, k))
+                break;
+            rest -= k;
+            len += k;
+            if (!len)                   /* 64 KB voll: naechste Kachel */
+                s += 8;
+        }
+        len = rest != 0;
+    } else
+        len = 1;
+    if (len) {
         glogs("Ressource nicht lesbar: ", lpath); glogn(" h ", lh);
         if (!FAPI_FAILED(lh))
             DosClose(lh);
-        seg_del(sel);
+        if (!g_hfree(sel))
+            seg_del(sel);
         return 0;
     }
     DosClose(lh);

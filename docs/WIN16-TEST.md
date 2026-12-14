@@ -183,6 +183,11 @@ vergleicht die Protokolle.
   GUITRACE-Spur zeigt sie, wo AT-DOS andere Wege nimmt (z. B. anderer
   Rückgabewert, danach ein anderer Zweig). Nur Werkzeug zur Fehlersuche;
   Wine ist selbst kein Maßstab.
+- Freie Programme aus Archivspiegeln (14.12.2026, Simtel/CICA/SUNET,
+  27 Programme, Liste und Ergebnisse im Projektbericht, Dateien nur unter
+  `/tmp/claude-0`): daraus behoben Selektor 0040h und INT 1Ah (ClipStack,
+  WPlany), DDEML mit 32 Instanzen (KwikDraw-Setup), LoadResource über
+  64 KB (Setup von Yeah Write) – `docs/GUI-WIN16.md`.
 
 ### D. Vorlage: die Win32-Tests von Wine
 

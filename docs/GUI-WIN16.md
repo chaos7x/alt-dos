@@ -1413,7 +1413,8 @@ registriert die Typbibliothek. Gebaut (in QEMU geprüft):
 - KERNEL `AccessResource` (Datei des Moduls an der Stelle der Ressource
   geöffnet, Lesen mit _lread) und Ressourcengrößen 32 Bit: die
   Typbibliothek ist eine Ressource `TYPELIB` mit 190 KB, LoadResource
-  lehnt über 64 KB ab. `mod_of_inst` erkennt jetzt das hInstance einer DLL
+  lehnte damals über 64 KB ab (seit 14.12.2026 großer Block, unten
+  „LoadResource über 64 KB“). `mod_of_inst` erkennt jetzt das hInstance einer DLL
   ohne Datensegment (seg_sel) – vorher suchte FindResource auf der .OLB im
   Modul von Excel.
 
@@ -3140,6 +3141,15 @@ Oberfläche.
   (CX:DX, derselbe Zähler), AH = 2/4 Uhrzeit/Datum in BCD; vorher kam
   INT 1Ah unverändert zurück. Geprüft in QEMU: beide Programme starten,
   Testreihe unverändert (nur die bekannten R_GDI-/R_MF-Reste).
+- **LoadResource über 64 KB** (14.12.2026): das Setup von Yeah Write 1.5
+  (Simtel-Archiv, `docs/WIN16-TEST.md` Teil C) trägt sein Archiv als
+  Ressource mit 806 KB; LoadResource lieferte über 64 KB 0, das Setup
+  meldete trotzdem „Installation Complete“ und kopierte nichts.
+  `w16_res_load` legt solche Ressourcen jetzt wie Windows 3.1 als großen
+  Block an (`g_huge`, Selektorkette im Abstand 8) und liest sie in
+  32-KB-Stücken; FreeResource gibt ihn mit `g_hfree` frei. Geprüft in
+  QEMU: Setup installiert 36 Dateien nach C:\YW, Yeah Write startet
+  (Registrierungsdialog); Testreihe unverändert.
 - **Kernel** (neload.c): FAPI_SEGCTL `SEG_XCPTHND` (12), DS:DX = `struct
   fapi_xcpt_reg` (Handler CS:IP, eigener Stapel SS:SP), Ablage im
   Taskbereich (`TXCPT`, TD_CS+40). Ausnahmen aus Ring 3 laufen über
