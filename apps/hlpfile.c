@@ -734,26 +734,20 @@ void hlp_title(HD off, char *buf, HW n)
 }
 
 /* ---- Stichwoerter --------------------------------------------------------------- */
-void hlp_kw_enum(hlp_kwfn fn, void *arg)
+static int kwcmp(const HB *e, const char *k);
+
+/* Stichwoerter ab Blattseite cur aufzaehlen */
+static void kw_leaves(struct bt *t, HW cur, hlp_kwfn fn, void *arg)
 {
-    struct bt t;
-    HW cur, lev, i, n, l;
+    HW i, n, l;
     HB *e;
     static char key[256];
-    if (!hlp.has_kw || !bt_open(f_kwbt.pos, &t))
-        return;
-    cur = t.root;
-    for (lev = t.levels; lev > 1; lev--) {
-        if (!bt_page(&t, cur))
-            return;
-        cur = NW(pg, 4);
-    }
     while (cur != 0xFFFF) {
         static HB kp[2048];             /* Rueckruf darf pg benutzen      */
         HW next, j;
-        if (!bt_page(&t, cur))
+        if (!bt_page(t, cur))
             return;
-        for (j = 0; j < t.psize; j++)
+        for (j = 0; j < t->psize; j++)
             kp[j] = pg[j];
         n = NW(kp, 2);
         next = NW(kp, 6);
@@ -761,8 +755,8 @@ void hlp_kw_enum(hlp_kwfn fn, void *arg)
         for (i = 0; i < n; i++) {
             HW cnt, kl;
             HD data;
-            kl = zlen(e, kp + t.psize);
-            if (e + kl + 7 > kp + t.psize)
+            kl = zlen(e, kp + t->psize);
+            if (e + kl + 7 > kp + t->psize)
                 break;
             l = kl > 255 ? 255 : kl;
             for (j = 0; j < l; j++)
@@ -777,6 +771,57 @@ void hlp_kw_enum(hlp_kwfn fn, void *arg)
         }
         cur = next;
     }
+}
+
+void hlp_kw_enum(hlp_kwfn fn, void *arg)
+{
+    struct bt t;
+    HW cur, lev;
+    if (!hlp.has_kw || !bt_open(f_kwbt.pos, &t))
+        return;
+    cur = t.root;
+    for (lev = t.levels; lev > 1; lev--) {
+        if (!bt_page(&t, cur))
+            return;
+        cur = NW(pg, 4);
+    }
+    kw_leaves(&t, cur, fn, arg);
+}
+
+/* Aufzaehlen ab der Blattseite, in der key stehen muesste, back Seiten davor
+   (fuer das Suchen-Fenster: Listenfelder fassen nur 500 Eintraege) */
+void hlp_kw_enum_at(const char *key, HW back, hlp_kwfn fn, void *arg)
+{
+    struct bt t;
+    HW cur, lev, i, n, len;
+    HB *e;
+    if (!hlp.has_kw || !bt_open(f_kwbt.pos, &t))
+        return;
+    cur = t.root;
+    for (lev = t.levels; lev > 1; lev--) {
+        if (!bt_page(&t, cur))
+            return;
+        n = NW(pg, 2);
+        e = pg + 6;
+        cur = NW(pg, 4);
+        for (i = 0; i < n && e < pg + t.psize; i++) {
+            len = zlen(e, pg + t.psize);
+            if (kwcmp(e, key) > 0)
+                break;
+            cur = NW(e + len + 1, 0);
+            e += len + 3;
+        }
+    }
+    while (back--) {
+        HW prev;
+        if (!bt_page(&t, cur))
+            return;
+        prev = NW(pg, 4);
+        if (prev == 0xFFFF)
+            break;
+        cur = prev;
+    }
+    kw_leaves(&t, cur, fn, arg);
 }
 
 HD hlp_kw_topic(HD data, HW i)
@@ -796,12 +841,44 @@ static char lowc(char c)
     return c;
 }
 
-struct kwf { const char *key; int partial; HW cnt; HD data; };
+/* ungefaehr wie lstrcmpi: Umlaute zaehlen als Grundbuchstabe */
+static HB fold(char c)
+{
+    HB b = (HB)lowc(c);
+    if (b < 0xDF)
+        return b;
+    if (b == 0xDF) return 's';
+    if (b <= 0xE6) return 'a';
+    if (b == 0xE7) return 'c';
+    if (b <= 0xEB) return 'e';
+    if (b <= 0xEF) return 'i';
+    if (b == 0xF1) return 'n';
+    if (b <= 0xF6 || b == 0xF8) return 'o';
+    if (b >= 0xF9 && b <= 0xFC) return 'u';
+    return b;
+}
+
+/* Vergleich fuer die Suche in der Stichwortliste (ungefaehr genuegt: das
+   Fenster reicht Seiten vor und hinter die Fundstelle) */
+static int kwcmp(const HB *e, const char *k)
+{
+    for (;; e++, k++) {
+        HB a = fold((char)*e), b = fold(*k);
+        if (a != b)
+            return a < b ? -1 : 1;
+        if (!a)
+            return 0;
+    }
+}
+
+struct kwf { const char *key; int partial; HW cnt; HD data; HW left; };
 
 static int kw_match(const char __far *k, HW cnt, HD data, void *arg)
 {
     struct kwf *f = arg;
     const char *a = f->key;
+    if (!f->left--)                     /* weit hinter der Fundstelle   */
+        return 1;
     while (*a && *k && lowc(*a) == lowc(*k))
         a++, k++;
     if (*a || (!f->partial && *k))
@@ -818,7 +895,8 @@ HW hlp_kw_find(const char *key, int partial, HD *data)
     f.partial = partial;
     f.cnt = 0;
     f.data = 0;
-    hlp_kw_enum(kw_match, &f);
+    f.left = 1000;
+    hlp_kw_enum_at(key, 1, kw_match, &f);
     *data = f.data;
     return f.cnt;
 }

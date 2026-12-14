@@ -82,6 +82,7 @@ void hlp_title(HD off, char *buf, HW n);
 /* Stichwoerter: Aufzaehlen (Rueckruf -> 0 = weiter), Treffer lesen */
 typedef int (*hlp_kwfn)(const char __far *key, HW count, HD data, void *arg);
 void hlp_kw_enum(hlp_kwfn fn, void *arg);
+void hlp_kw_enum_at(const char *key, HW back, hlp_kwfn fn, void *arg);
 HD   hlp_kw_topic(HD data, HW i);          /* i-ter Themenoffset           */
 /* Stichwort suchen (ohne Gross/klein; partial: Anfang genuegt) -> Anzahl */
 HW   hlp_kw_find(const char *key, int partial, HD *data);

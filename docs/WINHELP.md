@@ -112,10 +112,39 @@ Diskette 4 in `\DOS`):
   `X:\DOS\WINHELP.EXE`; WINHELP holt die Aufträge mit `GnHelpReq`.
   `HELP_QUIT` schließt erst, wenn kein Programm die Hilfe mehr braucht.
 - Aufruf von Hand: `WINHELP datei [-i kontextnummer | -k stichwort]`.
+- Kopieren (Bearbeiten, Strg+C, Strg+Einfg, 14.12.2026): Text des ganzen
+  Themas (Kopf- und Textbereich) in die Zwischenablage, in der Codepage
+  (die Ablage des Kerns ist OEM, wie `SetClipboardData` in gui/edit.c).
 
-Offen: Drucken des Themas und Kopieren (Menüpunkte ausgegraut), Hotspots
-in Bildern (SHG), Metadateien, Dateien von Windows 3.0, Bilder links/
-rechts umflossen, Fenster aus `|SYSTEM` (Größe/Lage, zweite Fenster).
+Office-Hilfen (14.12.2026, Hilfedateien von Office 4.3c):
+
+- Suchen: Listenfelder der Oberfläche fassen 500 Einträge, Word hat 1.843,
+  Excel 4.188 Stichwörter. Die Liste zeigt daher ein Fenster von 440
+  Einträgen um die Fundstelle (`hlp_kw_enum_at`: B+-Baum bis zur Blatt-
+  seite absteigen, zwei Seiten zurück) und lädt beim Tippen und am Rand
+  (Pfeiltasten) nach. `hlp_kw_find` sucht ebenso ab der Fundstelle.
+  Die Reihenfolge der Stichwörter ist die von `lstrcmpi` (Umlaute beim
+  Grundbuchstaben); zum Absteigen genügt ein ungefährer Vergleich.
+- Tabellen: mehrere Absätze einer Zelle stehen untereinander, jede Spalte
+  beginnt oben in der Zeile (Inhaltsseite von Excel: Symbol links, Text
+  rechts).
+- Eingebettete Fenster `{ewl SHARERES, T3EWCLASS, …}` (Word, Excel): die
+  Bitmap `dllres:DATEI.DLL:NAME[:x:y:b:h]` wird selbst aus der NE-Datei
+  gelesen (Ressourcentabelle, RT_BITMAP, Ausschnitt; die DLL wird nicht
+  geladen), gesucht neben der Hilfedatei, im Windows-Verzeichnis und in
+  `SYSTEM`; Magenta gilt als durchsichtig. Ein Makro davor (`$-!makro$`)
+  macht das Bild anklickbar (`%c` = Komma, `qchPath` = Hilfedatei).
+  Knöpfe aus `FDefineButton` (`$$button:…`), Systembitmaps und Mauszeiger
+  zeigen nichts.
+- Behoben: eigene Knöpfe (`CreateButton`) lagen hinter dem Feld `hbtn` –
+  `ID_BTN` 206 statt 210; je nach Speicherlage wurde dadurch das
+  Fenster des Kopfbereichs versteckt.
+- Makros aus DLLs (`RegisterRoutine`, z. B. `IFJ` in Excel) bleiben ohne
+  Wirkung.
+
+Offen: Drucken des Themas, Hotspots in Bildern (SHG), Metadateien,
+Dateien von Windows 3.0, Bilder links/rechts umflossen, Fenster aus
+`|SYSTEM` (Größe/Lage, zweite Fenster).
 
 ## Prüfung
 
@@ -124,5 +153,9 @@ WINFILE.HLP von Windows 3.11 (Inhalt, Sprünge, Popups aus GLOSSARY.HLP,
 4-Bit-Bilder, Glossar-Knopf per CreateButton, Suchen mit Stichwort- und
 Themenliste, Bisher, Zurück); F1 im Editor von Windows 3.11 (NOTEPAD.EXE
 als Win16-Programm) startet über `WinHelp()` unsere Hilfe mit dem
-Inhalt. Hilfedateien und Programme nur zum Testen unter /tmp/claude-0,
+Inhalt. 14.12.2026: WINWORD.HLP, MAINXL.HLP (3,2 MB) von Office 4.3c
+(Inhalt mit Symbolen aus WORDRES.DLL, Suchen „Tabelle“ in 4.188
+Stichwörtern, Sprung, Schaltflächenbilder im Text); Kopieren aus der
+Hilfe und Einfügen im Editor von Windows 3.11. Hilfedateien und
+Programme nur zum Testen unter /tmp/claude-0,
 nie ins Repository.
