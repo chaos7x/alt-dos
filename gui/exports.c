@@ -67,12 +67,39 @@ void bda_tick(void)
     n = DosQTicks();                            /* 1/100 s               */
     bda_t += (WORD)(n - bda_last);
     bda_last = n;
+    if (bda_t >= 8640000UL)                     /* Mitternacht             */
+        bda_t -= 8640000UL;
     *(DWORD FAR *)(b + 0x6C) = bda_t * 182UL / 1000UL;
     b[0x49] = 3;                                /* Bildmodus             */
     *(WORD FAR *)(b + 0x4A) = 80;
     b[0x84] = 24;
     *(WORD FAR *)(b + 0x10) = 0x0021;           /* Ausstattung           */
     *(WORD FAR *)(b + 0x13) = 640;              /* KB unten              */
+}
+
+/* Beim Start: Abbild anlegen und dem Kernel als Ersatz fuer den fest
+   geladenen Selektor 0040h melden (SEG_SEL40; ClipStack, WPlany) */
+void bda_init(void)
+{
+    WORD dt[2];
+    DosGetDateTime(dt);                         /* Takt ab Mitternacht wie */
+    bda_t = ((dt[1] >> 11) * 3600UL + ((dt[1] >> 5) & 63) * 60U +   /* das BIOS */
+             (dt[1] & 31) * 2U) * 100UL;
+    bda_last = DosQTicks();
+    if (!bda_sel && (bda_sel = seg_new(0x300)) != 0)
+        bda_tick();
+    if (bda_sel)
+        fapi_call(FAPI_SEGCTL, SEG_SEL40, bda_sel, 0);
+}
+
+/* INT 1Ah AH = 0 (Takt seit Mitternacht) fuer Win16-Programme: derselbe
+   Zaehler wie 0040:006C -> CX:DX */
+DWORD bda_ticks(void)
+{
+    if (!bda_sel)
+        return 0;
+    bda_tick();
+    return *(DWORD FAR *)MKFP(bda_sel, 0x6C);
 }
 
 void FAR *exp_find(LPCSTR mod, WORD ord, WORD FAR *isconst)

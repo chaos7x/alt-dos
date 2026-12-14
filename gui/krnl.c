@@ -1718,6 +1718,33 @@ static void dos_int1(void FAR *rv)
         }
         if (r->n == 0x31 && dpmi31(rv))         /* DPMI (k16x.c)        */
             return;
+        if (r->n == 0x1A) {                     /* BIOS-Uhr (ClipStack,   */
+            if (ah == 0) {                      /* WPlany): Takt seit     */
+                DWORD v = bda_ticks();          /* Mitternacht            */
+                r->cx = (WORD)(v >> 16);
+                r->dx = (WORD)v;
+                r->ax &= 0xFF00;
+                return;
+            }
+            if (ah == 2 || ah == 4) {           /* Uhrzeit/Datum in BCD   */
+                WORD y, a, b, c;
+                DosGetDateTime(dt);
+                if (ah == 2) {
+                    a = dt[1] >> 11; b = (dt[1] >> 5) & 63; c = (dt[1] & 31) * 2;
+                    r->cx = (a / 10 << 12 | a % 10 << 8) | (b / 10 << 4 | b % 10);
+                    r->dx = (c / 10 << 12 | c % 10 << 8);
+                } else {
+                    y = (dt[0] >> 9) + 1980;
+                    a = (dt[0] >> 5) & 15; b = dt[0] & 31;
+                    c = y / 100;
+                    y %= 100;
+                    r->cx = (c / 10 << 12 | c % 10 << 8) | (y / 10 << 4 | y % 10);
+                    r->dx = (a / 10 << 12 | a % 10 << 8) | (b / 10 << 4 | b % 10);
+                }
+                r->fl &= ~1;
+                return;
+            }
+        }
         glogn("INT ", r->n); glogn(" AX ", r->ax);
         return;                                 /* unbekannt: nichts   */
     }

@@ -286,6 +286,8 @@ void  ws_poll(void);                    /* wsock.c: WINSOCK */
 void  ws_task_end(int t);
 void  joy_poll(void);                   /* mm16x.c */
 void  bda_tick(void);                   /* exports.c: __0040H */
+void  bda_init(void);                   /* exports.c: Selektor 0040h */
+DWORD bda_ticks(void);                  /* exports.c: INT 1Ah AH = 0 */
 
 /* ---- GDI (gdi.c) ---- */
 /* Bildgroesse: 640x480 mit 16 Farben, mit 256 Farben ueber VESA auch

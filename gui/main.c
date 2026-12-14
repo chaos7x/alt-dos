@@ -321,6 +321,7 @@ void gui_main(void)
         DosExit(8);
     }
     user_init();
+    bda_init();                                 /* Selektor 0040h (Kernel) */
     srv_init();
     /* eigene Shell: ohne Angabe bzw. alter Name PROGRAMM.EXE (bis
        03.12.2026) -> X:\DOS\PROGMAN.EXE; shell=PROGMAN.EXE einer

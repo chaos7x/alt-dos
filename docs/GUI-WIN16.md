@@ -3125,6 +3125,17 @@ wie in Windows 3.1. Vorher beendete eine Ausnahme in einem Win16-Programm
 (oder in GUI-Code, den es mit einem falschen Zeiger aufrief) die ganze
 Oberfläche.
 
+- **Selektor 0040h und INT 1Ah** (14.12.2026): ClipStack und WPlany
+  (Simtel-Archiv, `docs/WIN16-TEST.md` Teil C) stürzten beim Start mit
+  #GP(0040h) ab – ihr Startcode fragt die BIOS-Uhr (INT 1Ah) und lädt den
+  Selektor 40h fest. GUI.EXE legt beim Start das Abbild des BIOS-
+  Datenbereichs an (`bda_init` in exports.c, dasselbe wie `__0040H`) und
+  meldet es dem Kernel mit `SEG_SEL40` als Ersatz (`docs/KERNEL.md`). Der
+  Takt bei 0040:006C zählt jetzt wie beim BIOS ab Mitternacht (vorher ab
+  GUI-Start). INT 1Ah aus Win16-Code (krnl.c `dos_int1`): AH = 0 Takt
+  (CX:DX, derselbe Zähler), AH = 2/4 Uhrzeit/Datum in BCD; vorher kam
+  INT 1Ah unverändert zurück. Geprüft in QEMU: beide Programme starten,
+  Testreihe unverändert (nur die bekannten R_GDI-/R_MF-Reste).
 - **Kernel** (neload.c): FAPI_SEGCTL `SEG_XCPTHND` (12), DS:DX = `struct
   fapi_xcpt_reg` (Handler CS:IP, eigener Stapel SS:SP), Ablage im
   Taskbereich (`TXCPT`, TD_CS+40). Ausnahmen aus Ring 3 laufen über
