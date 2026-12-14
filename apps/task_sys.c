@@ -10,7 +10,10 @@
  * auf dem Ziel noch nicht vorhanden - CONFIG.SYS und AUTOEXEC.CMD. Danach
  * bekommt der Bootsektor den AT-DOS-Startcode, der BPB bleibt (bis auf
  * den Partitionsanfang, Byte 28: SYS setzt ihn absolut, 14.12.2026 -
- * Start von logischen Laufwerken, Rueckport main b27f2df).
+ * Start von logischen Laufwerken, Rueckport main b27f2df). HPFS
+ * (Rueckport main 5cbea5f): der ganze Bootblock (Sektoren 0-15,
+ * boot/hpfsboot.asm mit Micro-FSD) aus \DOS\SYSTEM\HPFSBOOT.BIN der
+ * Quelle, ohne den BPB.
  * Disketten: ATDOS.SYS muss als erste Datei zusammenhaengend am Anfang
  * liegen - deshalb nur auf eine leere Diskette (FORMAT A: /S).
  * /A kopiert zusaetzlich alle Programme aus \DOS (vollstaendige Installation).
@@ -25,7 +28,8 @@ static char sdir[FAPI_PATHLEN], ddir[FAPI_PATHLEN], cs[FAPI_PATHLEN];
 static unsigned char bs[512];
 static struct fapi_fsinfo fi;
 static struct fapi_finfo ff;
-static unsigned src = 0xFFFF, dst = 0xFFFF, all;
+static unsigned char hb[8192];          /* HPFS-Bootblock (BSS)          */
+static unsigned src = 0xFFFF, dst = 0xFFFF, all, hp;
 
 static void mk(char *p, unsigned d, const char *rest)
 {
@@ -124,8 +128,9 @@ void main(void)
         puts("Aufruf: SYS [Quelle:] Ziel: [/A]\r\n");
         DosExit(1);
     }
-    if (DosQFSInfo(dst, &fi) || !same(fi.fsname, "FAT")) {
-        puts("Ziel ist kein FAT-Datentr\x84ger (zuerst FORMAT).\r\n");
+    if (DosQFSInfo(dst, &fi) || (!same(fi.fsname, "FAT") &&
+                                 !(hp = same(fi.fsname, "HPFS")))) {
+        puts("Ziel ist kein FAT- oder HPFS-Datentr\x84ger (zuerst FORMAT).\r\n");
         DosExit(1);
     }
     h = DosOpenDrive(dst, DRV_OPEN_READ);       /* FAT12 oder FAT16?     */
@@ -134,9 +139,10 @@ void main(void)
         DosExit(1);
     }
     DosClose(h);
-    i = bs[54 + 3] == '1' && bs[54 + 4] == '6';         /* "FAT16   "  */
+    i = (bs[54 + 3] == '1' && bs[54 + 4] == '6') ||     /* "FAT16   "  */
+        (hp && bs[54] == 'H' && bs[55] == 'P');         /* "HPFS    "  */
     if (!(fi.flags & FSI_REMOVABLE) && !i) {
-        puts("Startf\x84hig sind nur FAT16-Partitionen und Disketten.\r\n");
+        puts("Startf\x84hig sind nur FAT16-/HPFS-Partitionen und Disketten.\r\n");
         DosExit(1);
     }
     if (fi.flags & FSI_REMOVABLE) {
@@ -165,6 +171,18 @@ void main(void)
     } else
         cp("DOS\\CHKDSK.EXE", 0, 0);  /* Pruefung beim Start braucht es */
 
+    if (hp) {                           /* Bootblock aus der Quelle      */
+        mk(from, src, "DOS\\SYSTEM\\HPFSBOOT.BIN");
+        h = DosOpen(from);
+        if (FAPI_FAILED(h) || DosRead(h, hb, sizeof(hb)) != sizeof(hb)) {
+            if (!FAPI_FAILED(h))
+                DosClose(h);
+            puts("HPFSBOOT.BIN fehlt oder ist kaputt - Bootblock nicht ge\x84ndert.\r\n");
+            DosExit(1);
+        }
+        DosClose(h);
+    }
+
     /* Startcode in den Bootsektor, BPB (Bytes 3..61) bleibt */
     h = DosOpenDrive(dst, DRV_OPEN_LOCK);
     if (FAPI_FAILED(h) || DosRead(h, bs, 512) != 512) {
@@ -173,7 +191,7 @@ void main(void)
     }
     for (i = 0; i < 512; i++)
         if (i < 3 || i >= 0x3E)
-            bs[i] = ((fi.flags & FSI_REMOVABLE) ? boot_fd : boot_hd)[i];
+            bs[i] = (hp ? hb : (fi.flags & FSI_REMOVABLE) ? boot_fd : boot_hd)[i];
     /* Startcode liest ab dem Anfang im BPB (Byte 28): muss absolut
        sein, auch bei logischen Laufwerken (fremde FORMAT schrieben dort
        den Abstand zur EBR, meist 63) - den Wert des Kernels nehmen */
@@ -187,13 +205,22 @@ void main(void)
         puts("Partitionsanfang im Bootsektor berichtigt.\r\n");
     }
     {
-        static unsigned long zero;
-        DosSeek(h, &zero);
-    }
-    if (DosWrite(h, bs, 512) != 512) {
-        DosClose(h);
-        puts("Bootsektor nicht schreibbar.\r\n");
-        DosExit(1);
+        static unsigned long pos;
+        pos = 0;
+        DosSeek(h, &pos);
+        if (DosWrite(h, bs, 512) != 512) {
+            DosClose(h);
+            puts("Bootsektor nicht schreibbar.\r\n");
+            DosExit(1);
+        }
+        if (hp) {                       /* HPFS: Sektoren 1-15 (Micro-FSD) */
+            pos = 512;
+            if (DosSeek(h, &pos) || DosWrite(h, hb + 512, 15 * 512) != 15 * 512) {
+                DosClose(h);
+                puts("Bootblock nicht schreibbar.\r\n");
+                DosExit(1);
+            }
+        }
     }
     DosClose(h);
     puts("System \x81" "bertragen\r\n");

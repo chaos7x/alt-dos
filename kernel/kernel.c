@@ -1511,7 +1511,8 @@ static void swap_boot(const char *spec)
         kb = 8192;
     if (j > 0 && p[j - 1] == '\\')
         j--;
-    if (d < 2 || d >= NDRIVE || !vol[d].used || vol[d].drv != &fat_driver ||
+    if (d < 2 || d >= NDRIVE || !vol[d].used ||
+        (vol[d].drv != &fat_driver && !(vol[d].drv == &mod_driver && vol[d].start)) ||
         IS_FLOPPY(vol[d].blk) || blk[vol[d].blk].rem)
         goto bad;
     if (j) {
@@ -5567,7 +5568,7 @@ static int find_boot_vol(void)
 {
     int d;
     for (d = 2; d < NDRIVE; d++)
-        if (vol[d].used && vol[d].drv == &fat_driver &&
+        if (vol[d].used && (vol[d].drv == &fat_driver || vol[d].drv == &mod_driver) &&
             vol[d].start == boot_hidden && blk_read(vol[d].blk, vol[d].start) == 0 &&
             rd16(DMABUF, 39) == (unsigned)boot_serial &&
             rd16(DMABUF, 41) == (unsigned)(boot_serial >> 16))
@@ -6158,6 +6159,30 @@ static unsigned num_arg(const char *v)
 void k_hlt(void);
 #pragma aux k_hlt = "sti" "hlt";
 
+/* IFS=-Zeile doppelt (z. B. von Hand und von CONVERT): Modul gleichen
+   Namens schon geladen? */
+static int cfg_dupifs(const char *v)
+{
+    unsigned s = 0, n, k;
+    int d;
+    for (n = 0; v[n] && v[n] != ' '; n++)
+        if (v[n] == '\\' || v[n] == ':')
+            s = n + 1;
+    for (d = 0; d < NDRV; d++) {
+        if (!drv[d].used)
+            continue;
+        for (k = 0; s + k < n && drv[d].name[k] && up(drv[d].name[k]) == up(v[s + k]); k++)
+            ;
+        if (s + k == n && !drv[d].name[k])
+            return 1;
+    }
+    return 0;
+}
+
+/* fuer blkmnt.c (KTEXT3): cfg_drvpath, cfg_hpfs_mod */
+int __far kf_boot_vol(void) { return find_boot_vol(); }
+int __far kf_load_driver(const char *l, int ifs) { return load_driver(l, ifs); }
+
 static void config_sys(void)
 {
     static char line[FAPI_ARGLEN];
@@ -6167,7 +6192,7 @@ static void config_sys(void)
         "MENUDEFAULT", "MENUCOLOR", "SUBMENU", "INCLUDE", "DRIVPARM", 0
     };
     unsigned p, n;
-    int size, dev0, i, pass;
+    int size, dev0, i, pass, p_hpfs = 0;
     char *v;
 
     cfg_wait(boot_session);             /* F5/F8 (k2misc.c)              */
@@ -6176,6 +6201,10 @@ static void config_sys(void)
         return;
     for (pass = 0; pass < 2; pass++)    /* erst BASEDEV=, dann der Rest  */
     for (p = 0; next_line(&p, (unsigned)size, line); ) {
+        if (pass && p_hpfs == 0) {      /* HPFS-Start: Modul vor DEVICE= */
+            p_hpfs = 1;
+            cfg_hpfs_mod(boot_session);
+        }
         if (line[0] == ';' || cfg_skip(line, pass, boot_session))
             continue;
         for (v = line; *v && *v != '='; v++)
@@ -6217,14 +6246,17 @@ static void config_sys(void)
             vio_kputs(boot_session, v);
             vio_kputs(boot_session, "\n");
             dev0 = nblk;
-            if (load_driver(v, 0) > 0)
+            if (load_driver(cfg_drvpath(v), 0) > 0)
                 for (i = dev0; i < nblk; i++)
                     mount_disk(i);
         } else if (kw(line, "IFS")) {
             vio_kputs(boot_session, "\xFE IFS=");
             vio_kputs(boot_session, v);
             vio_kputs(boot_session, "\n");
-            load_driver(v, 1);
+            if (cfg_dupifs(v))
+                vio_kputs(boot_session, "  schon geladen\n");
+            else
+                load_driver(cfg_drvpath(v), 1);
         } else if (kw(line, "FILES")) {
             n = num_arg(v);
             nfiles = n < 8 ? 8 : n > 255 ? 255 : n;
@@ -6300,6 +6332,7 @@ static void config_sys(void)
             }
         }
     }
+    cfg_hpfs_mod(boot_session);
     mount_mods();                       /* Partitionen fuer IFS-Module   */
     cd_drives();
 }
@@ -6307,86 +6340,8 @@ static void config_sys(void)
 /* Laufwerke mit ihren endgueltigen Buchstaben anzeigen (nach vol_move) */
 static int fd_ok;
 
-static const char *fd_name(unsigned blocks)
-{
-    return blocks == 720 ? "360 KB" : blocks == 1440 ? "720 KB" : blocks == 2400 ? "1,2 MB" :
-           blocks == 5760 ? "2,88 MB" : "1,44 MB";
-}
-
-static void list_drives(void)
-{
-    static char msg[80];
-    static const unsigned tsize[6] = { 0, 720, 2400, 1440, 2880, 5760 };
-    int d, n;
-    struct blkdev *b;
-
-    for (d = (boot_drive & 0x80) ? 0 : 1; d < 2; d++)
-        if (fd_ok && fd_type(d)) {          /* Diskettenlaufwerke         */
-            vio_kputs(boot_session, d ? "\xFE Laufwerk B: Diskette " : "\xFE Laufwerk A: Diskette ");
-            vio_kputs(boot_session, fd_name(tsize[fd_type(d)]));
-            vio_kputs(boot_session, "\n");
-        }
-
-    for (d = 2; d < NDRIVE; d++) {
-        if (!(vol[d].used || vol[d].present) || IS_PRE(d))
-            continue;
-        b = &blk[vol[d].blk];
-        msg[0] = (char)('A' + d);
-        scopy(msg + 1, ": ", sizeof(msg) - 1);
-        n = 3;
-        if (vol[d].drv == &mod_driver) {
-            scopy(msg + n, "CD-ROM", sizeof(msg) - n);
-        } else if (b->rem && !vol[d].used) {    /* eingehaengt bei Bedarf */
-            scopy(msg + n, b->blocks ? "Wechselplatte, " : "Wechselplatte, kein Medium",
-                  sizeof(msg) - n);
-            if (b->blocks) {
-                while (msg[n])
-                    n++;
-                udec((unsigned)(b->blocks >> 11), msg + n);
-                while (msg[n])
-                    n++;
-                scopy(msg + n, " MB", sizeof(msg) - n);
-            }
-        } else {
-            if (vol[d].part >= 5) {     /* in der erweiterten Partition */
-                scopy(msg + n, "logisch ", sizeof(msg) - n);
-                n += 8;
-                udec(vol[d].part - 4, msg + n);
-                while (msg[n])
-                    n++;
-            } else {
-                scopy(msg + n, "Partition ", sizeof(msg) - n);
-                n += 10;
-                msg[n++] = (char)('0' + vol[d].part);
-            }
-            scopy(msg + n, !vol[d].used ? ", nicht formatiert, " :
-                           vol[d].fat16 ? ", FAT16, " : ", FAT12, ", sizeof(msg) - n);
-            while (msg[n])
-                n++;
-            udec((unsigned)(vol[d].psize >> 11), msg + n);
-            while (msg[n])
-                n++;
-            scopy(msg + n, " MB", sizeof(msg) - n);
-        }
-        while (msg[n])
-            n++;
-        if (b->drv >= 0) {
-            scopy(msg + n, "  (", sizeof(msg) - n);
-            n += 3;
-            scopy(msg + n, drv[b->drv].name, sizeof(msg) - n);
-            while (msg[n])
-                n++;
-            scopy(msg + n, ", Einheit ", sizeof(msg) - n);
-            n += 10;
-            msg[n++] = (char)('0' + b->unit);
-            msg[n++] = ')';
-        }
-        msg[n++] = '\n';
-        msg[n] = 0;
-        vio_kputs(boot_session, "\xFE Laufwerk ");
-        vio_kputs(boot_session, msg);
-    }
-}
+/* Laufwerksliste: blkmnt.c (KTEXT3) */
+const char __far * __far kf_drv_name(int d) { return drv[d].name; }
 
 void kmain(void)
 {
@@ -6518,7 +6473,7 @@ void kmain(void)
         }
     }
 
-    list_drives();
+    list_drives(fd_ok, boot_session);
     if (cache_kb == 0xFFFF) {           /* ohne CACHE=: nach Speicher    */
         cache_kb = mem_ext_kb >= 4096 ? 1024 : mem_ext_kb >= 1536 ? 256 :
                    mem_ext_kb >= 512 ? 128 : 32;

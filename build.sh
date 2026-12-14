@@ -74,6 +74,7 @@ VEREOF
 echo "Bootsektoren"
 nasm -f bin boot/boot.asm -o $B/boot.bin
 nasm -f bin boot/hdboot.asm -o $B/hdboot.bin
+nasm -f bin boot/hpfsboot.asm -o $B/hpfsboot.bin    # HPFS-Bootblock (8 KB, Rueckport 6.6)
 nasm -f bin boot/mdosboot.asm -o $B/mdosboot.bin    # MKDOSIMG
 # Bootcode fuer FORMAT/SYS (UFAT.EXE, SYS.EXE) als C-Feld
 python3 - $B/boot.bin $B/hdboot.bin $B/mdosboot.bin > $B/bootcode.h <<'PYEOF'
@@ -408,7 +409,7 @@ add_extra "$DEMOFILES" "DEMO/"
 add_extra "$CPFILES" "DOS/SYSTEM/"
 add_extra "$HDDOS" "DOS/"
 # HPFS (Rueckport von main 6.6, 14.12.2026): Modul, nicht auf Diskette 1
-add_extra "$B/ifs_hpfs.ifs HPFS.IFS  $B/task_uhpfs.exe UHPFS.EXE" "DOS/SYSTEM/"
+add_extra "$B/ifs_hpfs.ifs HPFS.IFS  $B/task_uhpfs.exe UHPFS.EXE  $B/hpfsboot.bin HPFSBOOT.BIN" "DOS/SYSTEM/"
 # 5.6: Oberflaeche (GUI.EXE, eigene Programme, Symbole in \DOS\GUI)
 add_extra "$B/gui.exe GUI.EXE  $B/task_programm.exe PROGRAMM.EXE  $B/task_dateien.exe DATEIEN.EXE  $B/task_notizen.exe NOTIZEN.EXE  $B/task_uhr.exe UHR.EXE  $B/task_rechner.exe RECHNER.EXE  $B/task_sysinfo.exe SYSINFO.EXE  $B/task_corefont.exe COREFONT.EXE" "DOS/"
 for f in $B/icons/*.ICO; do add_extra "$f $(basename $f)" "DOS/GUI/"; done
@@ -474,5 +475,23 @@ set -- $EXTRA
 while [ $# -gt 0 ]; do mcopy -o "$1" "c:$2"; shift 2; done
 mdir -a c: | sed 's/^/  /'
 mdir c:DOS | sed 's/^/  /'
+# Startplatte mit HPFS (Rueckport 6.6): derselbe Inhalt, Bootblock boot/hpfsboot.asm
+echo "Festplatte mit HPFS (atdos-hpfs.img, 63 MB)"
+rm -rf $B/hpfstree && mkdir -p $B/hpfstree
+mcopy -s -n -Q c:* $B/hpfstree/
+python3 - $B/mbr.bin $B/atdos-hpfs.img $((130 * 16 * 63 - 63)) <<'PYEOF'
+import struct, sys
+mbr = bytearray(open(sys.argv[1], 'rb').read()[:446]) + bytes(66)
+n = int(sys.argv[3])
+mbr[446:462] = struct.pack('<BBBBBBBBII', 0x80, 1, 1, 0, 0x07, 0xFE, 0xFF, 0xFF, 63, n)
+mbr[510], mbr[511] = 0x55, 0xAA
+with open(sys.argv[2], 'wb') as f:
+    f.write(mbr)
+    f.truncate((63 + n) * 512)
+PYEOF
+python3 tools/mkhpfs.py $B/atdos-hpfs.img --sectors $((130 * 16 * 63 - 63)) --offset 63 \
+    --label AT-DOS --boot $B/hpfsboot.bin --add $B/hpfstree || exit 1
+python3 tools/hpfsck.py $B/atdos-hpfs.img --offset 63 | tail -1 | sed 's/^/  /'
+rm -rf $B/hpfstree
 unset MTOOLSRC
 rm -f $B/ATDOS.SYS

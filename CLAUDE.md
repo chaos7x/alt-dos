@@ -133,8 +133,9 @@ Reiner 286-Code.
 IFS_CLASS_DISK, DH_BLKWRITE, mount_mods; UHPFS.EXE CHKDSK/FORMAT,
 CONVERT FAT16 <-> HPFS mit IFS=HPFS.IFS vorn in der CONFIG.SYS,
 vorgemerkte Umwandlung beim Start (AUTOCHK.LST, CMD `autochk`),
-DosOpenDrive mit DRV_OPEN_LBA; QEMU + 86Box mr286; offen Start von
-HPFS, SETUP F4) – HPFS (Wunsch des Nutzers: Rückport nach 5.x, Code 286-tauglich,
+DosOpenDrive mit DRV_OPEN_LBA; Start von HPFS: boot/hpfsboot.asm,
+`boot_hpfs` in preload.c, SYS mit HPFSBOOT.BIN, build/atdos-hpfs.img;
+QEMU + 86Box mr286; offen SETUP F4, FDISK (30)) – HPFS (Wunsch des Nutzers: Rückport nach 5.x, Code 286-tauglich,
 `docs/HPFS-NTFS.md` auf main): HPFS.IFS mit modfs.c/IFS_CLASS_DISK/
 DH_BLKWRITE und mod_reprobe (Stufe 0–2a, main 2b0650e/bc309f4),
 UHPFS.EXE CHKDSK/FORMAT (dbbe862), Start von HPFS (5cbea5f:
@@ -154,7 +155,8 @@ und EA). Reiner 286-Code, braucht nur `get_ticks`.
 (25) erledigt 14.12.2026 – PRINT macht bei nicht bereitem Drucker mit dem Rest weiter statt von
 vorn (main 0493834, apps/task_print.c `worker`), und druckt selbst, wenn
 der Hintergrund-Task nicht startet (main 9f04c0f). Reine Programmlogik.
-(26) Vorladen voll (main 1dbc905, kernel/preload.c, kernel.c
+(26) erledigt 14.12.2026 (mit dem HPFS-Start; cfg_drvpath/cfg_hpfs_mod
+in blkmnt.c, _TEXT war voll) – Vorladen voll (main 1dbc905, kernel/preload.c, kernel.c
 `cfg_drvpath`/`cfg_dupifs`): erst BASEDEV=, beim HPFS-Start HPFS.IFS,
 NPRE 32, Rest von der Startpartition, doppelte IFS=-Zeile „schon
 geladen“; dazu dca154a (`cfg_hpfs_mod`: HPFS.IFS zu Beginn des

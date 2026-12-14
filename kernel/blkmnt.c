@@ -152,3 +152,203 @@ void __far mount_mods(void)
             mount_disk(dev);
     mods_only = 0;
 }
+
+/* ---- CONFIG.SYS beim Plattenstart (aus kernel.c, _TEXT war voll) ------ */
+extern struct ifsmodent ifsmod[];       /* kernel.c                       */
+extern int nifsmod;
+int __far kf_boot_vol(void);
+int __far kf_load_driver(const char *l, int ifs);
+void __far kf_vio_kputs(int s, const char *t);
+
+static char cup(char c) { return (c >= 'a' && c <= 'z') ? (char)(c - 32) : c; }
+static void ccopy(char *d, const char *s, unsigned max)
+{
+    unsigned i;
+    for (i = 0; i + 1 < max && s[i]; i++)
+        d[i] = s[i];
+    d[i] = 0;
+}
+
+/* DEVICE=/IFS= beim Plattenstart: nicht vorgeladen (Vorladebereich voll)
+   -> von der Startpartition, die nach den BASEDEV=-Zeilen eingehaengt ist
+   (bei HPFS nach IFS=HPFS.IFS ueber mount_mods). Nur Namen ohne
+   Laufwerk; gesucht wie in load_driver: Pfad, \DOS\SYSTEM, \DOS.
+   -> Zeile mit "X:\Pfad" oder unveraendert (wie main 1dbc905) */
+const char * __far cfg_drvpath(const char *v)
+{
+    static char out[128], w[72], c[84];     /* FAPI_ARGLEN 128 */
+    static struct ifs_file f;
+    unsigned k, n, t, bare = 1;
+    int d;
+
+    if (!pre_on)
+        return v;
+    for (n = 0; v[n] && v[n] != ' '; n++)
+        if (v[n] == ':')
+            return v;                   /* mit Laufwerk: wie geschrieben */
+    if (n == 0 || n > 64)
+        return v;
+    k = 0;
+    if (v[0] != '\\')
+        w[k++] = '\\';
+    for (t = 0; t < n; t++) {
+        w[k++] = cup(v[t]);
+        if (t && v[t] == '\\')
+            bare = 0;
+    }
+    w[k] = 0;
+    if (v[0] == '\\')
+        bare = 0;
+    if (!ifs_open(PRE_DRIVE, w, &f))
+        return v;                       /* vorgeladen                   */
+    if ((d = kf_boot_vol()) < 0) {
+        mount_mods();                   /* HPFS: Modul schon geladen?   */
+        if ((d = kf_boot_vol()) < 0)
+            return v;
+    }
+    for (t = 0; t < (bare ? 3u : 1u); t++) {
+        ccopy(c, t == 0 ? "" : t == 1 ? "\\DOS\\SYSTEM" : "\\DOS", sizeof(c));
+        for (k = 0; c[k]; k++)
+            ;
+        ccopy(c + k, w, sizeof(c) - k);
+        if (!ifs_open(d, c, &f)) {
+            out[0] = (char)('A' + d);
+            out[1] = ':';
+            ccopy(out + 2, c, sizeof(out) - 2);
+            for (k = 0; out[k]; k++)
+                ;
+            ccopy(out + k, v + n, sizeof(out) - k);
+            return out;
+        }
+    }
+    return v;
+}
+
+/* Start von HPFS: das Modul gleich nach den BASEDEV=-Zeilen laden, nicht
+   erst bei seiner IFS=-Zeile - sonst ist C: fuer DEVICE=-Zeilen davor,
+   die nicht mehr vorgeladen sind, noch nicht lesbar (cfg_drvpath) */
+void __far cfg_hpfs_mod(int ses)
+{
+    int i;
+    if (!boot_hpfs)
+        return;
+    for (i = 0; i < nifsmod && !(ifsmod[i].classes & IFS_CLASS_DISK); i++)
+        ;
+    if (i == nifsmod) {
+        kf_vio_kputs(ses, "\xFE IFS=HPFS.IFS\n");
+        kf_load_driver("HPFS.IFS", 1);
+    }
+}
+
+/* Laufwerke mit ihren endgueltigen Buchstaben anzeigen (nach vol_move);
+   aus kernel.c (_TEXT voll), Partitionen von IFS-Modulen wie main */
+const char __far * __far kf_drv_name(int d);
+
+static void udec(unsigned v, char *b)          /* ohne fuehrende Nullen */
+{
+    char t[6];
+    int i = 0, j = 0;
+    do { t[i++] = (char)('0' + v % 10); v /= 10; } while (v);
+    while (i)
+        b[j++] = t[--i];
+    b[j] = 0;
+}
+
+static void fcopy(char *d, const char __far *s, unsigned max)
+{
+    unsigned i;
+    for (i = 0; i + 1 < max && s[i]; i++)
+        d[i] = s[i];
+    d[i] = 0;
+}
+
+const char * __far fd_name(unsigned blocks)
+{
+    return blocks == 720 ? "360 KB" : blocks == 1440 ? "720 KB" : blocks == 2400 ? "1,2 MB" :
+           blocks == 5760 ? "2,88 MB" : "1,44 MB";
+}
+
+void __far list_drives(int fd_ok, int ses)
+{
+    static char msg[80];
+    static const unsigned tsize[6] = { 0, 720, 2400, 1440, 2880, 5760 };
+    int d, n;
+    struct blkdev *b;
+
+    for (d = (boot_drive & 0x80) ? 0 : 1; d < 2; d++)
+        if (fd_ok && fd_type(d)) {          /* Diskettenlaufwerke         */
+            kf_vio_kputs(ses, d ? "\xFE Laufwerk B: Diskette " : "\xFE Laufwerk A: Diskette ");
+            kf_vio_kputs(ses, fd_name(tsize[fd_type(d)]));
+            kf_vio_kputs(ses, "\n");
+        }
+
+    for (d = 2; d < NDRIVE; d++) {
+        if (!(vol[d].used || vol[d].present) || IS_PRE(d))
+            continue;
+        b = &blk[vol[d].blk];
+        msg[0] = (char)('A' + d);
+        ccopy(msg + 1, ": ", sizeof(msg) - 1);
+        n = 3;
+        if (vol[d].drv == &mod_driver && !vol[d].start) {
+            ccopy(msg + n, "CD-ROM", sizeof(msg) - n);
+        } else if (b->rem && !vol[d].used) {    /* eingehaengt bei Bedarf */
+            ccopy(msg + n, b->blocks ? "Wechselplatte, " : "Wechselplatte, kein Medium",
+                  sizeof(msg) - n);
+            if (b->blocks) {
+                while (msg[n])
+                    n++;
+                udec((unsigned)(b->blocks >> 11), msg + n);
+                while (msg[n])
+                    n++;
+                ccopy(msg + n, " MB", sizeof(msg) - n);
+            }
+        } else {
+            if (vol[d].part >= 5) {     /* in der erweiterten Partition */
+                ccopy(msg + n, "logisch ", sizeof(msg) - n);
+                n += 8;
+                udec(vol[d].part - 4, msg + n);
+                while (msg[n])
+                    n++;
+            } else {
+                ccopy(msg + n, "Partition ", sizeof(msg) - n);
+                n += 10;
+                msg[n++] = (char)('0' + vol[d].part);
+            }
+            if (vol[d].drv == &mod_driver) {    /* Partition eines IFS-Moduls */
+                const char __far *nm = kf_drv_name(vol[d].mod);
+                msg[n++] = ',';
+                msg[n++] = ' ';
+                while (*nm && *nm != '.' && n < 60)
+                    msg[n++] = *nm++;
+                msg[n++] = ',';
+                msg[n++] = ' ';
+                msg[n] = 0;
+            } else
+                ccopy(msg + n, !vol[d].used ? ", nicht formatiert, " :
+                               vol[d].fat16 ? ", FAT16, " : ", FAT12, ", sizeof(msg) - n);
+            while (msg[n])
+                n++;
+            udec((unsigned)(vol[d].psize >> 11), msg + n);
+            while (msg[n])
+                n++;
+            ccopy(msg + n, " MB", sizeof(msg) - n);
+        }
+        while (msg[n])
+            n++;
+        if (b->drv >= 0) {
+            ccopy(msg + n, "  (", sizeof(msg) - n);
+            n += 3;
+            fcopy(msg + n, kf_drv_name(b->drv), sizeof(msg) - n);
+            while (msg[n])
+                n++;
+            ccopy(msg + n, ", Einheit ", sizeof(msg) - n);
+            n += 10;
+            msg[n++] = (char)('0' + b->unit);
+            msg[n++] = ')';
+        }
+        msg[n++] = '\n';
+        msg[n] = 0;
+        kf_vio_kputs(ses, "\xFE Laufwerk ");
+        kf_vio_kputs(ses, msg);
+    }
+}

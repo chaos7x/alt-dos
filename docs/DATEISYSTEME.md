@@ -126,7 +126,7 @@ CLAUDE.md nur noch mit Regeln und Verweisen). Text unverändert.
   AUTOCHECK erkennt „nicht sauber“, hpfsck 0 Fehler) und in 86Box
   `mr286` (286/25, zweite IDE-Platte mit HPFS): XCOPY von 185 Dateien,
   COMP gleich, nach SHUTDOWN sauber, hpfsck 0 Fehler. Noch nicht auf
-  5.x: Start von HPFS, FDISK/SETUP.
+  5.x: FDISK/SETUP.
 - UHPFS.EXE (14.12.2026, Merkliste 21/27/33): `apps/task_uhpfs.c`,
   `uhpfs_fmt.c`, `uhpfs_conv.c`, `uhpfs_tofat.c` von main, übersetzt mit
   `-DNOFAT32` (HPFS -> FAT32 meldet „gibt es unter diesem AT-DOS
@@ -141,6 +141,23 @@ CLAUDE.md nur noch mit Regeln und Verweisen). Text unverändert.
   Dateien in „Langer Ordner“, CHKDSK und /F, CONVERT nach FAT16 und
   zurück, COMP gleich, hpfsck 0 Fehler) und in 86Box `mr286` (CONVERT
   hin und zurück, CHKDSK /F, COMP gleich).
+- Start von HPFS (14.12.2026, Merkliste 21/26, wie main 5cbea5f/
+  1dbc905/dca154a): Bootblock `boot/hpfsboot.asm` (286-Code, Micro-FSD
+  bei 0000:B000, Tabelle B200h), preload.c liest CONFIG.SYS und die
+  DEVICE=/IFS=-Dateien darüber (`boot_hpfs`, HPFS.IFS auch ohne
+  IFS=-Zeile, NPRE 32, doppelte Zeilen einmal), config_sys lädt HPFS.IFS
+  gleich nach BASEDEV= und holt nicht Vorgeladenes von der
+  Startpartition (`cfg_drvpath`, `cfg_hpfs_mod` in blkmnt.c, KTEXT3 -
+  _TEXT war voll, ebenso `list_drives`, das HPFS-Partitionen jetzt als
+  „Partition n, HPFS“ statt „CD-ROM“ nennt), doppelte IFS=-Zeile
+  „schon geladen“, `find_boot_vol` und SWAPPATH auch auf Modul-
+  Laufwerken. SYS schreibt auf HPFS den Bootblock aus
+  `\DOS\SYSTEM\HPFSBOOT.BIN`; build.sh baut `build/atdos-hpfs.img`.
+  Dabei gefunden: DosOpenDrive mit Sperre lief seit 4e94567 im LBA-
+  Modus (5adbf2f). Geprüft in QEMU (Start, Schreiben, CHKDSK, hpfsck;
+  SYS D: auf HPFS und Start davon) und in 86Box `mr286` (286/25, MR
+  BIOS: Start von HPFS, CHKDSK, XCOPY von 132 Dateien in einen Ordner
+  mit Leerzeichen, COMP gleich, nach SHUTDOWN hpfsck sauber).
 
 - CHKDSK auf CD-ROM (Entscheidung des Nutzers, festgehalten): heute „CHKDSK
   kann CD-ROM-Laufwerke nicht prüfen“, solange es kein U*.EXE gibt. Später

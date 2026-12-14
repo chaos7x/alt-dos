@@ -13,8 +13,14 @@
  * Bildschirmausgabe ueber vio, nur Speicher per Segment:Offset. Fehler
  * merkt sich pre_err; kmain meldet sie spaeter.
  *
- * Nur FAT16 und nur Dateien im Stammverzeichnis (DEVICE=AHA154X.SYS).
- * NPRE begrenzt CONFIG.SYS plus Treiber und IFS-Module auf 16 Dateien.
+ * FAT16 und (6.0) FAT32; Dateien im Stamm, in \DOS\SYSTEM und \DOS.
+ * HPFS (6.6): der Bootblock (boot/hpfsboot.asm) bleibt bei 0000:B000 und
+ * sucht und liest die Dateien als Micro-FSD (Tabelle bei B200h) - der
+ * Kernel braucht dafuer keinen HPFS-Code im Real Mode. Fehlt HPFS.IFS in
+ * CONFIG.SYS, wird es trotzdem vorgeladen (der Kernel laedt es dann).
+ * NPRE begrenzt CONFIG.SYS plus Treiber und IFS-Module auf 32 Dateien
+ * (bis 10.12.2026 16 - mit Ton, Netz, Boxen und CD war der Bereich voll
+ * und HPFS.IFS fehlte); doppelte Zeilen werden nur einmal vorgeladen.
  */
 #include "kern.h"
 #include "ifs.h"
@@ -27,7 +33,7 @@
 #define PRE_SEG     pre_seg
 #define PRE_MAX     pre_max
 #define BUF_SEG     0x0800          /* linear 8000h (DMABUF)              */
-#define NPRE        16
+#define NPRE        32
 
 struct pre_file {
     char           name[12];        /* "AHA154X SYS" (FAT-Verzeichnisform) */
@@ -40,11 +46,14 @@ unsigned        pre_seg = 0x0060, pre_max = 0x760;     /* max in Paragraphen */
 unsigned char   pre_err;            /* PRE_ERR_*                          */
 unsigned long   boot_hidden;        /* Startsektor der Startpartition     */
 unsigned long   boot_serial;        /* Seriennummer der Startpartition    */
+unsigned char   boot_hpfs;          /* Start von HPFS (Micro-FSD)         */
+static unsigned long (__far *mu_open)(const char __far *n83);
+static int (__far *mu_read)(unsigned seg);
 
-/* FAT16 der Startpartition */
-static unsigned char  spc;
+/* FAT16/FAT32 der Startpartition */
+static unsigned char  spc, f32;
 static unsigned       rootents;
-static unsigned long  fat_lba, root_lba, data_lba;
+static unsigned long  fat_lba, root_lba, data_lba, rootc;
 static unsigned       pre_used;
 
 static unsigned char __far *bpb(void) { return MK_FP(0, 0x7C00); }
@@ -92,7 +101,7 @@ static unsigned spc_shift(void)
 
 /* Eintrag n in einem Sektor voller Verzeichniseintraege; 1 = gefunden,
    -1 = Ende des Verzeichnisses, 0 = weiter */
-static int scan_sec(const char *n, int dir, unsigned *clus, unsigned long *size)
+static int scan_sec(const char *n, int dir, unsigned long *clus, unsigned long *size)
 {
     unsigned e, i;
     unsigned char __far *d;
@@ -105,7 +114,7 @@ static int scan_sec(const char *n, int dir, unsigned *clus, unsigned long *size)
         for (i = 0; i < 11 && d[i] == (unsigned char)n[i]; i++)
             ;
         if (i == 11) {
-            *clus = w16(d + 26);
+            *clus = w16(d + 26) | (f32 ? (unsigned long)w16(d + 20) << 16 : 0);
             *size = w32(d + 28);
             return 1;
         }
@@ -113,10 +122,14 @@ static int scan_sec(const char *n, int dir, unsigned *clus, unsigned long *size)
     return 0;
 }
 
-static int find_root(const char *n, int dir, unsigned *clus, unsigned long *size)
+static int find_chain(unsigned long c, const char *n, int dir, unsigned long *clus,
+                      unsigned long *size);
+static int find_root(const char *n, int dir, unsigned long *clus, unsigned long *size)
 {
     unsigned s;
     int r;
+    if (f32)                            /* FAT32: Stamm ist eine Kette */
+        return find_chain(rootc, n, dir, clus, size);
     for (s = 0; s < (rootents >> 4); s++) {
         if (rm_read(root_lba + s))
             return -1;
@@ -127,33 +140,51 @@ static int find_root(const char *n, int dir, unsigned *clus, unsigned long *size
     return -1;
 }
 
+/* gueltiger Cluster (nicht Ende, nicht defekt)? */
+static int live(unsigned long c)
+{
+    return c >= 2 && c < (f32 ? 0x0FFFFFF7UL : 0xFFF7UL);
+}
+
+/* naechster Cluster der Kette (FAT-Sektor ueber den BIOS-Puffer);
+   0 = Lesefehler */
+static unsigned long next_clus(unsigned long c)
+{
+    if (f32) {
+        if (rm_read(fat_lba + (c >> 7)))
+            return 0;
+        return w32(buf() + (((unsigned)c & 127) << 2)) & 0x0FFFFFFFUL;
+    }
+    if (rm_read(fat_lba + (c >> 8)))
+        return 0;
+    return w16(buf() + (((unsigned)c & 0xFF) << 1));
+}
+
 /* Verzeichniskette ab Cluster c nach n durchsuchen; 0 = gefunden */
-static int find_chain(unsigned c, const char *n, int dir, unsigned *clus,
+static int find_chain(unsigned long c, const char *n, int dir, unsigned long *clus,
                       unsigned long *size)
 {
     unsigned j;
     int r;
-    while (c >= 2 && c < 0xFFF8) {
+    while (live(c)) {
         for (j = 0; j < spc; j++) {
-            if (rm_read(data_lba + ((unsigned long)(c - 2) << spc_shift()) + j))
+            if (rm_read(data_lba + ((c - 2) << spc_shift()) + j))
                 return -1;
             r = scan_sec(n, dir, clus, size);
             if (r)
                 return r > 0 ? 0 : -1;
         }
-        if (rm_read(fat_lba + (c >> 8)))
-            return -1;
-        c = w16(buf() + ((c & 0xFF) << 1));
+        c = next_clus(c);
     }
     return -1;
 }
 
 /* Datei im Stamm, in \DOS\SYSTEM (Treiber, IFS) oder \DOS suchen
    -> erster Cluster, Groesse; 0 = ok */
-static int find(const char *n, unsigned *clus, unsigned long *size)
+static int find(const char *n, unsigned long *clus, unsigned long *size)
 {
     static const char dosdir[12] = "DOS        ", sysdir[12] = "SYSTEM     ";
-    unsigned dc, sc;
+    unsigned long dc, sc;
     unsigned long sz;
 
     if (find_root(n, 0, clus, size) == 0)
@@ -166,19 +197,38 @@ static int find(const char *n, unsigned *clus, unsigned long *size)
     return find_chain(dc, n, 0, clus, size);
 }
 
+/* schon vorgeladen? (doppelte DEVICE=/IFS=-Zeile, HPFS.IFS) */
+static int have(const char *n)
+{
+    int i, k;
+    for (i = 0; i < npre; i++) {
+        for (k = 0; k < 11 && pre[i].name[k] == n[k]; k++)
+            ;
+        if (k == 11)
+            return 1;
+    }
+    return 0;
+}
+
 /* Datei der FAT-Kette nach in den Vorladebereich lesen; 0 = ok */
 static int load(const char *n)
 {
     struct pre_file *p;
-    unsigned clus, k, i, j, len;
+    unsigned k, i, j, len;
+    unsigned long clus;
     unsigned long size, lba;
     unsigned char __far *dst;
 
+    if (have(n))
+        return 0;
     if (npre == NPRE) {
         pre_err = PRE_ERR_FULL;
         return -1;
     }
-    if (find(n, &clus, &size))
+    if (boot_hpfs) {
+        if ((size = mu_open(n)) == 0xFFFFFFFFUL)
+            return -1;
+    } else if (find(n, &clus, &size))
         return -1;                  /* fehlt: meldet spaeter der Kernel */
     if (((size + 15) >> 4) > PRE_MAX - pre_used) {
         pre_err = PRE_ERR_FULL;
@@ -191,7 +241,13 @@ static int load(const char *n)
     p->size = (unsigned)size;
     dst = MK_FP(PRE_SEG + pre_used, 0);
     len = (unsigned)size;
-    while (len && clus >= 2 && clus < 0xFFF8) {
+    if (boot_hpfs) {
+        if (mu_read(PRE_SEG + pre_used))
+            len = 1;                /* Lesefehler                       */
+        else
+            len = 0;
+    }
+    while (len && !boot_hpfs && live(clus)) {
         for (k = 0, j = spc; j > 1; j >>= 1)    /* (clus-2) * spc       */
             k++;
         lba = data_lba + ((unsigned long)(clus - 2) << k);
@@ -203,11 +259,10 @@ static int load(const char *n)
             for (i = 0; i < 512 && len; i++, len--)
                 *dst++ = buf()[i];
         }
-        if (rm_read(fat_lba + (clus >> 8))) {
+        if ((clus = next_clus(clus)) == 0) {
             pre_err = PRE_ERR_READ;
             return -1;
         }
-        clus = w16(buf() + ((clus & 0xFF) << 1));
     }
     if (len) {
         pre_err = PRE_ERR_READ;
@@ -222,29 +277,43 @@ void preload(void)
 {
     unsigned char __far *b = bpb();
     unsigned char __far *c;
-    unsigned fatsz, i, n;
+    unsigned i, n, pass;
+    unsigned long fatsz;
     char name[12];
 
-    if (w16(b + 11) != 512 || b[38] != 0x29 || b[13] == 0 ||
-        (b[13] & (b[13] - 1)) || w16(b + 22) == 0) {
+    if (b[54] == 'H' && b[55] == 'P' &&
+        *(unsigned long __far *)MK_FP(0, 0xB200) == 0x5346554DUL) {   /* "MUFS" */
+        boot_hpfs = 1;
+        mu_open = MK_FP(0, *(unsigned __far *)MK_FP(0, 0xB204));
+        mu_read = MK_FP(0, *(unsigned __far *)MK_FP(0, 0xB206));
+        boot_hidden = w32(b + 28);
+        boot_serial = w32(b + 39);
+        rm_geometry();
+        goto cfg;
+    }
+    f32 = w16(b + 22) == 0 && b[66] == 0x29;    /* FAT32-BPB            */
+    if (w16(b + 11) != 512 || b[13] == 0 || (b[13] & (b[13] - 1)) ||
+        (!f32 && (b[38] != 0x29 || w16(b + 22) == 0))) {
         pre_err = PRE_ERR_FS;
         return;
     }
     spc = b[13];
     rootents = w16(b + 17);
-    fatsz = w16(b + 22);
+    fatsz = f32 ? w32(b + 36) : w16(b + 22);
     boot_hidden = w32(b + 28);
-    boot_serial = w32(b + 39);
+    boot_serial = w32(b + (f32 ? 67 : 39));
+    rootc = f32 ? w32(b + 44) : 0;
     fat_lba = boot_hidden + w16(b + 14);
     root_lba = fat_lba;
     for (i = 0; i < b[16]; i++)
         root_lba += fatsz;
-    data_lba = root_lba + (rootents >> 4);
+    data_lba = root_lba + (f32 ? 0 : rootents >> 4);
     if (rm_geometry()) {
         pre_err = PRE_ERR_READ;
         return;
     }
 
+cfg:
     if (*(unsigned __far *)MK_FP(0x40, 0x13) >= 600) {
         pre_seg = 0x8000;           /* linear 80000h bis vor die EBDA      */
         pre_max = (*(unsigned __far *)MK_FP(0x40, 0x13) << 6) - 0x8000;
@@ -253,8 +322,17 @@ void preload(void)
         return;                     /* ohne CONFIG.SYS keine Treiber    */
 
     /* DEVICE=- und IFS=-Zeilen: nur den Dateinamen, Argumente bleiben in CONFIG.SYS */
+    /* Reihenfolge wie OS/2: erst BASEDEV= (Platten), bei Start von HPFS
+       dann HPFS.IFS - ohne beide ist C: nicht lesbar -, danach DEVICE=/
+       IFS=. Was nicht mehr passt, laedt der Kernel von der Startpartition
+       (config_sys, cfg_drvpath) */
     c = MK_FP(PRE_SEG + pre[0].off, 0);
     n = pre[0].size;
+    for (pass = 0; pass < 2; pass++) {
+    if (pass && boot_hpfs) {            /* HPFS.IFS auch ohne IFS=-Zeile */
+        static const char hn[12] = "HPFS    IFS";
+        load(hn);
+    }
     for (i = 0; i < n; ) {
         unsigned s = i, k;
         while (i < n && c[i] != '\r' && c[i] != '\n')
@@ -270,9 +348,9 @@ void preload(void)
             for (k = 0; k < 6 && (c[s + k] | 0x20) == (dev[k] | 0x20); k++)
                 ;
             if (b == 7) {               /* BASEDEV= wie DEVICE=          */
-                k = 6;
+                k = pass ? 0 : 6;
                 s++;
-            } else if (boot_f5)         /* F5: nur BASEDEV= vorladen     */
+            } else if (boot_f5 || !pass)    /* F5: nur BASEDEV= vorladen */
                 k = 0;
             else if (k != 6) {          /* IFS= wird genauso vorgeladen */
                 for (k = 0; k < 3 && (c[s + k] | 0x20) == (ifs[k] | 0x20); k++)
@@ -311,6 +389,7 @@ void preload(void)
         }
         while (i < n && (c[i] == '\r' || c[i] == '\n'))
             i++;
+    }
     }
 }
 
