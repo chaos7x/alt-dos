@@ -176,6 +176,12 @@ CLAUDE.md nur noch mit Regeln und Verweisen). Text unverändert.
   Anzeige „PRI HPFS NEU HPFS“, hpfsck sauber; SETUP über drei Disketten
   mit F4, danach Start von HPFS, hpfsck 8 Verzeichnisse, 213 Dateien,
   sauber. Reine Programmlogik, daher ohne 86Box.
+- ext2/3/4 und exFAT gibt es auf 5.x nicht (Entscheidung des Nutzers,
+  14.12.2026; auf main `EXT2.IFS`, `EXFAT.IFS`, `UEXT2`, `UEXFAT`): auf
+  dem 286 zu schwer für den Nutzen (EXT2.IFS 35 KB plus 64 KB Puffer
+  für das Journal, 32-Bit-Blocknummern in 16-Bit-Schritten), Linux und
+  USB-Sticks als Partner gibt es dort nicht, und beide liegen zeitlich
+  weit hinter der 286-Linie. HPFS bleibt – das Dateisystem der Zeit.
 
 - CHKDSK auf CD-ROM (Entscheidung des Nutzers, festgehalten): heute „CHKDSK
   kann CD-ROM-Laufwerke nicht prüfen“, solange es kein U*.EXE gibt. Später

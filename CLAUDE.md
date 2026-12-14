@@ -255,12 +255,12 @@ Sitzung, EXECPGM erbt; vio.c vio_focus stellt um, vio_front; fat.c
 cp_tab() statt cp_utab, uni2cp_t, cp_from_uni mit cp_ktab; BOX_READ
 mit der Codepage der Box-Sitzung (nur, wenn 5.x CODEPAGE= hat).
 
-(48) EXT2.IFS und EXFAT.IFS nur lesend (main 7a294f6): ifs/ext2.c,
+(48) entfällt 14.12.2026 (Entscheidung des Nutzers: ext2/3 und exFAT nicht auf 5.x – auf dem 286 zu schwer für den Nutzen, keine Linux-/USB-Partner, zeitlich zu spät) – EXT2.IFS und EXFAT.IFS nur lesend (main 7a294f6): ifs/ext2.c,
 ifs/exfat.c, ifs/modutil.h, build.sh (IFS-Schleife, HDSYS4), CONFIG.SYS
 REM-Zeilen. Setzen modfs.c/IFS_CLASS_DISK/DH_BLKREAD (aus (HPFS)) und
 DH_CPTAB/DH_UNINOTE voraus; 32-Bit-Arithmetik nur über udivmod und
 Schieben, also -2-tauglich (mit -2 übersetzen und prüfen).
-(49) EXFAT.IFS schreibend + Modul-Laufwerke auf Wechselplatten (main
+(49) entfällt 14.12.2026 wie (48); CMD `is_dir` daraus übernommen (14.12.2026) – EXFAT.IFS schreibend + Modul-Laufwerke auf Wechselplatten (main
 036497a): ifs/exfat.c (Schreibteil, mit -2 ohne __U4/__I4 geprüft),
 kernel/fat.c (rem_locate liefert 1 für Nicht-FAT, mod_reprobe in
 revalidate, vol_present prüft Modul-Laufwerke, mark_in_use ohne
@@ -268,7 +268,7 @@ mod_state auf Wechselplatten), apps/task_cmd.c is_dir (Verzeichnis des
 Laufwerks aus dem Pfad zurückstellen – Fehler auch auf 5.x). UHCI.SYS
 nicht: 286-Boards haben kein USB (braucht 32-Bit-PCI-Zugriffe).
 
-(50) UEXFAT.EXE – CHKDSK für exFAT (main b1cd3c5): apps/task_uexfat.c
+(50) entfällt 14.12.2026 wie (48) – UEXFAT.EXE – CHKDSK für exFAT (main b1cd3c5): apps/task_uexfat.c
 neu, in build.sh in beiden App-Schleifen und in HDSYS4; reines
 Programm, mit -2 ohne __U4/__I4 geprüft.
 (51) DosDevIOCtl 71h / DRV_IOCTL 10 (main 3c44139): `dev_ioctl` in
@@ -331,9 +331,9 @@ kein Schaltjahr – Makro `SCHALT` (gregorianisch) statt `y & 3` in
 `apps/krb5.c`, `apps/tz.c`, `apps/arcutil.c` (hier sofort möglich),
 dazu mit den jeweiligen Rückports `task_regsrv.c`, HPFS (`hpfs.c`,
 `task_uhpfs.c`), `kernel/apm.c` (`day_of`), `gui/k16x.c` (`ft_dos`);
-ext-Modul (`mtime_fat`, Epoche-Bits, `MU_LEAP` in modutil.h) erst mit
-`EXT2.IFS`. Reiner C-Code ohne 32-Bit-Division.
-(60) ext2/ext3 schreibend (main f7b70b5, aefaaea, 0ea56bc, 683249f):
+ext-Modul (`mtime_fat`, Epoche-Bits, `MU_LEAP` in modutil.h) entfällt
+mit (48). Reiner C-Code ohne 32-Bit-Division.
+(60) entfällt 14.12.2026 wie (48) – ext2/ext3 schreibend (main f7b70b5, aefaaea, 0ea56bc, 683249f):
 `EXT2.IFS` Stufe 0–3 aus `docs/EXT-SCHREIBEN.md` (ext2 schreibend,
 Journal nachspielen, ext3 mit eigenen Transaktionen) – C-Code, 286-
 tauglich (CRC32C bitweise). Braucht im Kernel `DH_TZ` 39 (`mod_tz` in
@@ -355,7 +355,7 @@ Datenbasis verschieden). C- und NASM-Code 286-tauglich (dcrt0 hat oben
 GDT-Grenzen der Deskriptoren (keine Granularität) und `mem_detail`
 passen. Doku `docs/HPFS-NTFS.md` „FX 2 für Module“.
 
-(62) FORMAT /FS:EXT2|EXT3 (main 04132ca, 10d8a4b): `apps/uext2_fmt.c`
+(62) entfällt 14.12.2026 wie (48) – FORMAT /FS:EXT2|EXT3 (main 04132ca, 10d8a4b): `apps/uext2_fmt.c`
 (in `task_uext2.c` eingebunden, `UEXT2 X: /FORMAT [/FS:EXT3]`), FORMAT
 leitet EXT2/EXT3 an UEXT2 weiter, FDISK „4. ext2“ (83h, `wipe83`).
 Kernel: `mod_refit` und `mod_rawok` in modfs.c (vol_reset hängt von
