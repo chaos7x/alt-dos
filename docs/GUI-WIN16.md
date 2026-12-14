@@ -2015,7 +2015,11 @@ waren 965 von 1213 Ordinalzahlen umgesetzt.
   die DDE direkt sprechen, und mit dem eingebauten Programm-Manager
   (ddeprog.c). Synchrone Aufträge warten mit PeekMessage nur auf
   DDE-Nachrichten; asynchrone melden XTYP_XACT_COMPLETE. HSZ = globales
-  Atom, HDDEDATA = globaler Block mit 12-Byte-Kopf.
+  Atom, HDDEDATA = globaler Block mit 12-Byte-Kopf. Seit 14.12.2026 32
+  Instanzen statt 8 (Tabelle fern): das Setup von KwikDraw 3.02 (Simtel)
+  ruft für die Gruppe und jedes Symbol DdeInitialize ohne
+  DdeUninitialize und meldete beim neunten „DDE Init failed“; jetzt legt
+  es Gruppe und fünf Symbole an (QEMU).
 - **TOOLHELP** (`gui/thelp.c`, 28 Aufrufe): GlobalFirst/Next über die LDT
   der GUI (LAR, Basis über SEG_GETDESC), LocalFirst/Next/Info über die
   Halde aus krnl.c, Module und Tasks aus `wm[]`/`wt[]`, MemoryRead/Write

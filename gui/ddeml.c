@@ -117,8 +117,12 @@ long  send_msg(HWND h, WORD m, WORD wp, DWORD lp);
 
 static const char __far k_cls[] = "#DDEML";
 
-/* ---- Instanzen ---- */
-#define NIN 8
+/* ---- Instanzen ----
+   32 statt 8 und fern (DGROUP knapp): das Setup von KwikDraw ruft fuer
+   jede Gruppe und jedes Symbol DdeInitialize ohne DdeUninitialize, beim
+   neunten kam DMLERR_DLL_USAGE ("DDE Init failed"); Windows 3.1 setzt
+   dort keine so kleine Grenze */
+#define NIN 32
 #define NSV 4
 static struct inst {
     BYTE  used;
@@ -129,7 +133,7 @@ static struct inst {
     HWND  lsn;                          /* Horchfenster                  */
     WORD  sv[NSV];                      /* angemeldete Dienste (Atome)   */
     BYTE  filter;
-} in[NIN];
+} __far in[NIN];
 
 /* ---- Unterhaltungen ---- */
 #define NCV 24
