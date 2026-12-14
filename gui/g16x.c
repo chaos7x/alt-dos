@@ -1710,8 +1710,19 @@ WORD API GDISelectPalette(HDC h, WORD p, WORD bg) { return SelectPalette(h, p, b
 WORD API GDIRealizePalette(HDC h) { return RealizePalette(h); }
 WORD API RealizeDefaultPalette(HDC h) { (void)h; return 0; }
 BOOL API IsDCCurrentPalette(HDC h) { (void)h; return 1; }
-WORD API SetSystemPaletteUse(HDC h, WORD u) { WORD o = sys_pal_use; (void)h; sys_pal_use = u; return o; }
-WORD API GetSystemPaletteUse(HDC h) { (void)h; return sys_pal_use; }
+/* nur Geraete mit Palette (RC_PALETTE), sonst 0 wie Windows 3.1 (R_PAL) */
+WORD API SetSystemPaletteUse(HDC h, WORD u)
+{
+    WORD o = sys_pal_use;
+    if (!(GetDeviceCaps(h, 38) & 0x100))
+        return 0;
+    sys_pal_use = u;
+    return o;
+}
+WORD API GetSystemPaletteUse(HDC h)
+{
+    return GetDeviceCaps(h, 38) & 0x100 ? sys_pal_use : 0;
+}
 /* 6x6x6-Wuerfel + Grau wie die Halbtonpalette */
 WORD API CreateHalftonePalette(HDC h)
 {

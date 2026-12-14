@@ -41,3 +41,4 @@ KERNEL.Profile.Roh.I.geschrieben frei wie Get.leerzeichen (Zwischenspeicher von 
 PRN.Create.RC_BANDING gewollt eigener Druckertreiber legt die ganze Seite als Bitmap an, Banding nicht noetig (NEXTBAND liefert die Seite als ein Band)
 PRN.Treiber.dmDeviceName gewollt eigener Drucker "AT-DOS Laserdrucker" statt des Windows-Treibers
 PRN.Treiber.ResetDC.getauscht frei Raender im Querformat wie PCL am logischen Blatt (1/4 Zoll seitlich, 1/6 Zoll oben); die Flaeche ist quer, aber nicht genau getauscht
+PAL.Real.GetDIBits.PAL.Zeile frei Bildpunkt-Rest: Rasterung des Mischpinsels auf der Speicher-Bitmap (16 Farben) an zwei Stellen anders; Farbtabelle und uebrige Punkte gleich (zu den GDI-Sonderfaellen am Schluss)

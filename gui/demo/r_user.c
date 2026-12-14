@@ -551,6 +551,60 @@ static void t_typeahead(void)
     DestroyWindow(h);
 }
 
+/* Bitte der Archiv-Sitzung: Calmira (WM_QUERYOPEN bei SW_SHOWMINNOACTIVE
+   auf ein unsichtbares Fenster, danach SW_SHOWNORMAL; Rueckgabe 0 =
+   bleibt minimiert?) und WNeko (GetDesktopWindow, seine Fensterprozedur) */
+static int nqo, qo_ret;
+LRESULT CALLBACK __export QoProc(HWND h, UINT m, WPARAM w, LPARAM l)
+{
+    if (m == WM_QUERYOPEN) {
+        nqo++;
+        return qo_ret;
+    }
+    return DefWindowProc(h, m, w, l);
+}
+static void t_qopen(void)
+{
+    static WNDCLASS wc;
+    HWND h, d;
+    lg_group("USER.QueryOpen");
+    wc.lpfnWndProc = QoProc;
+    wc.hInstance = inst;
+    wc.hCursor = LoadCursor(0, IDC_ARROW);
+    wc.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1);
+    wc.lpszClassName = "R_Qo";
+    RegisterClass(&wc);
+    for (qo_ret = 0; qo_ret < 2; qo_ret++) {
+        static char k[40];
+        h = CreateWindow("R_Qo", "Qo", WS_OVERLAPPEDWINDOW, 50, 50, 200, 100, 0, 0, inst, NULL);
+        nqo = 0;
+        ShowWindow(h, SW_SHOWMINNOACTIVE);
+        wsprintf(k, "Rueck%d.nachMin.QUERYOPEN", qo_ret);
+        lg_num(k, nqo);
+        wsprintf(k, "Rueck%d.nachMin.Iconic", qo_ret);
+        lg_yes(k, IsIconic(h));
+        wsprintf(k, "Rueck%d.nachMin.Visible", qo_ret);
+        lg_yes(k, IsWindowVisible(h));
+        nqo = 0;
+        ShowWindow(h, SW_SHOWNORMAL);
+        wsprintf(k, "Rueck%d.Normal.QUERYOPEN", qo_ret);
+        lg_num(k, nqo);
+        wsprintf(k, "Rueck%d.Normal.Iconic", qo_ret);
+        lg_yes(k, IsIconic(h));
+        DestroyWindow(h);
+    }
+    lg_group("USER.Desktop");
+    d = GetDesktopWindow();
+    lg_yes("GetDesktopWindow", d != 0);
+    lg_yes("IsWindow", IsWindow(d));
+    lg_yes("GWL_WNDPROC", GetWindowLong(d, GWL_WNDPROC) != 0);
+    lg_yes("GetParent.0", GetParent(d) == 0);
+    lg_yes("Visible", IsWindowVisible(d));
+    GetClassName(d, b, sizeof(b));
+    lg_str("Klasse", b);
+    lg_hex("GCW_ATOM", GetClassWord(d, GCW_ATOM));
+}
+
 static void t_env(void)
 {
     lg_group("USER");
@@ -646,6 +700,7 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     t_edit();
     t_key();
     t_typeahead();
+    t_qopen();
     t_env();
     lg_close();
     return 0;

@@ -12,6 +12,7 @@ QEMU dient für Programmlogik (Win16-Tests, Dateisysteme). Zeitkritisches und Ha
 - Abbild 127 MB, Geometrie 260/16/63, FAT16 ab Sektor 63.
 - DOS-6.22-Disk 1 booten, `fdisk /mbr`, `sys c:`, DOS- und WfW-Dateien per mtools kopieren (KEYB GR, COUNTRY=049,850), WfW-Setup Express.
 - Für R_PRN danach den Drucker „HP LaserJet Series II“ einrichten (auch in der Windows-3.11-VM der Gegenprobe): HPPCL.DRV und UNIDRV.DLL (von der CD, KWAJ-gepackt) nach `WINDOWS\SYSTEM`, in der WIN.INI `spooler=no`, `device=HP LaserJet Series II,HPPCL,LPT1:` und Abschnitte `[devices]`/`[PrinterPorts]` mit demselben Eintrag (`...,LPT1:,15,45`).
+- Für R_PAL8 (256 Farben) eine Kopie der WfW-VM: SVGA256.DRV, VDDSVGA.386 und VGADIB.3GR von der CD (KWAJ) nach `WINDOWS\SYSTEM`, in der SYSTEM.INI `display.drv=svga256.drv`, `386grabber=vgadib.3gr`, `display=vddsvga.386`, `SysVMIn2ndBank=FALSE` und `[svga256.drv]` `resolution=1`. Startet nur mit QEMU `-vga cirrus` (Standard-VGA: Fehler „Videoadapter“); das Bild ist verzerrt, die Werte stimmen. AT-DOS in 256 Farben: `C:\DOS\GUI\SYSTEM.INI` mit `[display]` `BitsPerPixel=8` in einer Kopie des Plattenabbilds, QEMU `-m 16`.
 - Testlauf: `WIN A:\RUNALL.EXE /X`, QEMU mit `-m 16`.
 - Gegenprobe mit Windows 3.11 im erweiterten Modus und mit `WIN /S`.
 - R_KRNL setzt SEM_NOOPENFILEERRORBOX, sonst hängt Windows am Dateifehler-Dialog.

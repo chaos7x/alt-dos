@@ -1184,6 +1184,48 @@ INT 21h 4300h: „C:\“, „A:\“, „C:\.“ und ein Verzeichnis liefern 10h,
 „C:“ und „C:\DOS\“ Fehler 3, fehlende Datei 2, fehlender Pfad 3 –
 `gui/krnl.c` antwortet jetzt gleich.
 
+### Paletten (R_PAL, 14.12.2026)
+
+`gui/demo/r_pal.c` prüft logische Paletten (Anlegen, Einträge, Größe,
+nächster Index, AnimatePalette), die Standardpalette, die Systempalette
+(GetSystemPaletteEntries, SetSystemPaletteUse), Realisieren im Vorder-
+und Hintergrund, PALETTEINDEX in Pinseln/GetNearestColor/SetPixel und
+DIB_PAL_COLORS. Je nach RC_PALETTE schreibt es `R_PAL.LOG` (16 Farben)
+oder `R_PAL8.LOG` (256 Farben). Sollwerte für 256 Farben stammen aus
+einer Kopie der WfW-VM mit SVGA256.DRV (VDDSVGA.386, VGADIB.3GR von der
+CD, `[svga256.drv] resolution=1`), die nur mit QEMU `-vga cirrus`
+startet; das Bild ist dort verzerrt, die Werte stimmen.
+
+Gemessen und umgesetzt (`gui/gdi.c`, `gui/g16x.c`), 16 Farben:
+
+- DEFAULT_PALETTE hat 20 Einträge in der Reihenfolge von Windows
+  (0–7 Grundfarben, C0DCC0, A6CAF0, FFFBF0, A0A0A4, 808080, dann die
+  hellen); DeleteObject darauf liefert TRUE.
+- CreatePalette nur mit Version 300h und mindestens einem Eintrag.
+- AnimatePalette ändert nur PC_RESERVED-Einträge und nur, wenn die
+  Palette schon einmal realisiert wurde (auch ohne Palettengerät).
+- GetNearestPaletteIndex(PALETTEINDEX(n)) liefert n; GetNearestColor
+  mit PALETTEINDEX geht über die gewählte Palette des DC zur nächsten
+  Gerätefarbe, ein Index hinter dem Ende nimmt Eintrag 0.
+- Get-/SetSystemPaletteUse ohne RC_PALETTE 0 (Set ändert nichts).
+- GetSystemPaletteEntries mit 16 Farben in der VGA-Folge von Windows
+  (7 = 808080h, 8 = C0C0C0h), wie schon GetDIBits mit 4 Bit; GetDIBits
+  mit 8 Bit aus einer 16-Farben-Bitmap ebenso.
+- GetDIBits mit DIB_PAL_COLORS füllt die Farbtabelle mit dem nächsten
+  Eintrag der gewählten Palette je Gerätefarbe.
+- Windows hängt bei GetPaletteEntries mit Anzahl 0 oder ohne Puffer –
+  im Test nicht aufrufen.
+
+Frei: zwei Rasterpunkte eines Mischpinsels (`GetDIBits.PAL.Zeile`).
+Gegenprobe Windows 3.11 in beiden Modi gleich (ResizePalette lässt neue
+Einträge ungefüllt – im Test nur die alten). 256 Farben: Soll steht,
+AT-DOS folgt mit der Systempalette auf den Windows-Plätzen.
+
+Dazu misst R_USER für die Sitzung mit den Archivprogrammen (Calmira,
+WNeko) WM_QUERYOPEN (SW_SHOWMINNOACTIVE schickt keins, SW_SHOWNORMAL
+fragt, 0 lässt das Fenster als Symbol) und das Desktop-Fenster
+(Klasse „#32769“, Atom 8001h, sichtbar); 7 Werte sind dort noch offen.
+
 ## Grenzen und Regeln
 
 - Prüfstufen: die Tests sind Programmlogik, QEMU genügt für AT-DOS;

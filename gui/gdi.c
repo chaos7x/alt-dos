@@ -321,6 +321,8 @@ static PIX rp(DWORD rgb)
         if (s < 256)
             return (PIX)s;
         c = dc_palrgb(pal_cur, (WORD)rgb & 0xFF);
+        if (c < 0)                      /* hinter dem Ende: Eintrag 0   */
+            c = dc_palrgb(pal_cur, 0);  /* (Windows 3.1, R_PAL Index99)  */
         rgb = c >= 0 ? (DWORD)c : 0;
     }
     return hc ? to565(rgb) : rgb2c(rgb);
@@ -3249,8 +3251,8 @@ BOOL API DeleteObject(HGDIOBJ o)
     struct gobj *g = optr(o);
     if (gx_hook)                        /* Metadatei: DeleteObject-Satz */
         gx_delobj(o);
-    if (pal_delete(o))
-        return 1;
+    if (pal_delete(o) || o == GetStockObject(15))   /* DEFAULT_PALETTE:  */
+        return 1;                       /* TRUE wie Windows 3.1 (R_PAL)  */
     if (!g || g->stock)
         return 0;
     if (g->type == OB_BITMAP) {
@@ -3695,6 +3697,14 @@ DWORD API GetNearestColor(HDC h, DWORD c)
     }
     if (d && d->mem && (b = bptr(d->bmo)) != 0 && b->np == 1)
         return MONO16(rgb2c(c)) ? 0xFFFFFFUL : 0;   /* einfarbige Bitmap */
+    if ((BYTE)(c >> 24) == 1) {         /* PALETTEINDEX: Palette des DC  */
+        HDC sv = pal_cur;               /* (R_PAL NearestColor.Index*)   */
+        DWORD r;
+        pal_cur = h;
+        r = px_rgb(rp(c));
+        pal_cur = sv;
+        return r;
+    }
     return px_rgb(rp(c));
 }
 
@@ -7517,14 +7527,25 @@ BOOL API SetBitmapDimensionEx(HBITMAP b, short x, short y, SIZE FAR *s)
 #define NPAL 8
 #define HPAL(i) ((WORD)(0x5800u + ((i) << 2)))
 static WORD pal_sel[NPAL];
+static BYTE __far pal_rz[NPAL];         /* schon einmal realisiert       */
+/* DEFAULT_PALETTE von Windows 3.1: 20 Eintraege (RGB, R_PAL) */
+static const DWORD __far def_pal[20] = {
+    0x000000UL, 0x000080UL, 0x008000UL, 0x008080UL, 0x800000UL, 0x800080UL,
+    0x808000UL, 0xC0C0C0UL, 0xC0DCC0UL, 0xF0CAA6UL, 0xF0FBFFUL, 0xA4A0A0UL,
+    0x808080UL, 0x0000FFUL, 0x00FF00UL, 0x00FFFFUL, 0xFF0000UL, 0xFF00FFUL,
+    0xFFFF00UL, 0xFFFFFFUL
+};
 WORD API CreatePalette(const void FAR *lp)
 {
     WORD i, n = ((const WORD FAR *)lp)[1];
+    if (*(const WORD FAR *)lp != 0x300 || !n)   /* Windows 3.1: nur 300h, */
+        return 0;                               /* mind. 1 Eintrag (R_PAL) */
     for (i = 0; i < NPAL && pal_sel[i]; i++)
         ;
     if (i == NPAL || n > 256 || (pal_sel[i] = seg_new(4 + n * 4)) == 0)
         return 0;
     fmemcpy(MKFP(pal_sel[i], 0), lp, 4 + n * 4);
+    pal_rz[i] = 0;
     return HPAL(i);
 }
 WORD API GetPaletteEntries(WORD hp, WORD start, WORD n, void FAR *out)
@@ -7532,8 +7553,8 @@ WORD API GetPaletteEntries(WORD hp, WORD start, WORD n, void FAR *out)
     WORD i = (hp - 0x5800u) >> 2, cnt;
     BYTE FAR *o = out;
     if (hp == GetStockObject(15) || i >= NPAL || !pal_sel[i]) {
-        for (i = 0; i < n && start + i < 16; i++) {     /* Grundfarben */
-            DWORD c = pal_rgb((BYTE)(start + i));
+        for (i = 0; i < n && start + i < 20; i++) {     /* DEFAULT_PALETTE */
+            DWORD c = def_pal[start + i];               /* (R_PAL)        */
             o[i * 4] = (BYTE)c; o[i * 4 + 1] = (BYTE)(c >> 8);
             o[i * 4 + 2] = (BYTE)(c >> 16); o[i * 4 + 3] = 0;
         }
@@ -7635,6 +7656,8 @@ WORD API RealizePalette(HDC h)
     if (gx_hook && gx_rec(h, 0x0035, 0, 0) == 2)
         return 1;
     j = dc_palj(h);
+    if (j >= 0)
+        pal_rz[j] = 1;                  /* erst danach wirkt AnimatePalette */
     if (j < 0 || !b8 || hc || !d)
         return 0;
     for (i = 0; i < NDCP && dcp[i].dc != h; i++)
@@ -7672,8 +7695,8 @@ void API AnimatePalette(WORD hp, WORD start, WORD n, const void FAR *in)
 {
     WORD FAR *cnt;
     BYTE FAR *e = pal_ent(hp, &cnt);
-    if (!e || start >= *cnt)
-        return;
+    if (!e || start >= *cnt || !pal_rz[(hp - 0x5800u) >> 2])
+        return;                         /* nie realisiert: nichts (R_PAL) */
     if (n > *cnt - start)
         n = *cnt - start;
     pal_anim((hp - 0x5800u) >> 2, e, start, n, in, (BYTE)(b8 && !hc));
@@ -7699,6 +7722,8 @@ WORD API GetNearestPaletteIndex(WORD hp, DWORD c)
     BYTE FAR *e = pal_ent(hp, &cnt);
     WORD i, n, best = 0;
     DWORD bd = 0xFFFFFFFFUL;
+    if ((BYTE)(c >> 24) == 1)           /* PALETTEINDEX(k): k (R_PAL)    */
+        return (WORD)c;
     n = e ? *cnt : 16;
     for (i = 0; i < n; i++) {
         DWORD p = e ? MAKELONG(e[i * 4] | (WORD)e[i * 4 + 1] << 8, e[i * 4 + 2])
@@ -7822,7 +7847,7 @@ static BYTE px_idx(struct bmp *b, PIX v, WORD bpp)
         return b->np == 1 ? (BYTE)(v != 0) : pmono(XC(c));
     if (bpp == 4 && c > 15)
         c = i16[c];
-    if (bpp == 4 && (c == 7 || c == 8))
+    if ((bpp == 4 || (bpp == 8 && b->np == 4)) && (c == 7 || c == 8))
         c ^= 15;                        /* 7 <-> 8, s. GetDIBits         */
     return c;
 }
@@ -7863,7 +7888,6 @@ short API GetDIBits(HDC hd, HBITMAP hb, WORD start, WORD n, void FAR *bits,
     WORD bpp, lp, y, x, i, ncol, td = 0;
     long hh;
     BYTE tab = 1;                       /* Farbtabelle schreiben         */
-    (void)hd;
     if (!b || !h)
         return 0;
     if (dsn)
@@ -7902,10 +7926,12 @@ short API GetDIBits(HDC hd, HBITMAP hb, WORD start, WORD n, void FAR *bits,
         /* 4 Bit: Reihenfolge der DIB-Farbtabelle von Windows 3.1 (7 =
            Dunkelgrau 808080h, 8 = Hellgrau C0C0C0h, R_GDI) - umgekehrt
            als bei den Bildschirmfarben */
-        DWORD c = bpp == 1 ? (i ? 0xFFFFFFUL : 0) :
-                  pal_rgb((BYTE)(bpp == 4 && (i == 7 || i == 8) ? i ^ 15 : i));
-        if (use == 1) {
-            ((WORD FAR *)e)[i] = i;
+        BYTE sw = (bpp == 4 || (bpp == 8 && b->np == 4)) && (i == 7 || i == 8);
+        DWORD c = bpp == 1 ? (i ? 0xFFFFFFUL : 0) : pal_rgb((BYTE)(sw ? i ^ 15 : i));
+        if (use == 1) {                 /* DIB_PAL_COLORS: naechster     */
+            int j = dc_palj(hd);        /* Eintrag der Palette des DC je */
+            ((WORD FAR *)e)[i] =        /* Geraetefarbe (R_PAL)          */
+                j >= 0 && b->np == 4 && i < 16 ? GetNearestPaletteIndex(HPAL(j), c) : i;
             continue;
         }
         e += i * (core ? 3 : 4);
@@ -8485,11 +8511,14 @@ WORD API GetSystemPaletteEntries(HDC h, WORD start, WORD n, void FAR *out)
 {
     BYTE FAR *o = out;
     WORD i;
+    WORD m = b8 && !hc ? 256 : 16;
     (void)h;
-    if (!b8 || hc)
-        return GetPaletteEntries(GetStockObject(15), start, n, out);
-    for (i = 0; i < n && start + i < 256; i++) {
-        DWORD c = pal_rgb((BYTE)(start + i));
+    for (i = 0; i < n && start + i < m; i++) {
+        WORD k = start + i;             /* 16 Farben: 7 = 808080h, 8 =   */
+        DWORD c;                        /* C0C0C0h wie Windows (R_PAL)   */
+        if (m == 16 && (k == 7 || k == 8))
+            k ^= 15;
+        c = pal_rgb((BYTE)k);
         o[i * 4] = (BYTE)c; o[i * 4 + 1] = (BYTE)(c >> 8);
         o[i * 4 + 2] = (BYTE)(c >> 16); o[i * 4 + 3] = 0;
     }

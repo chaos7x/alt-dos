@@ -171,7 +171,6 @@ USER.Clip.RegisterClipboardFormat.gleich ja
 USER.Clip.GetClipboardFormatName.len 8
 USER.Clip.GetClipboardFormatName "R_Format"
 USER.Clip.GetClipboardFormatName.std 0
-# USER.Edit: Windows 3.1 deutsch, Standardmodus in der AT-DOS-Box (WINLDR KRNL286), QEMU 386 16 MB, 12.12.2026
 USER.Edit.CreateWindow.EDIT ja
 USER.Edit.SETTEXT.einzeilig.EN_UPDATE 1
 USER.Edit.SETTEXT.einzeilig.EN_CHANGE 1
@@ -225,6 +224,23 @@ KEYBOARD.Vorlauf.elf.Zeichen "ppt hallo w"
 KEYBOARD.Vorlauf.elf.KeyDown 11
 KEYBOARD.Vorlauf.ohneTranslate.Zeichen "xy"
 KEYBOARD.Vorlauf.spaet.Zeichen "bac"
+USER.QueryOpen.Rueck0.nachMin.QUERYOPEN 0
+USER.QueryOpen.Rueck0.nachMin.Iconic ja
+USER.QueryOpen.Rueck0.nachMin.Visible ja
+USER.QueryOpen.Rueck0.Normal.QUERYOPEN 1
+USER.QueryOpen.Rueck0.Normal.Iconic ja
+USER.QueryOpen.Rueck1.nachMin.QUERYOPEN 0
+USER.QueryOpen.Rueck1.nachMin.Iconic ja
+USER.QueryOpen.Rueck1.nachMin.Visible ja
+USER.QueryOpen.Rueck1.Normal.QUERYOPEN 1
+USER.QueryOpen.Rueck1.Normal.Iconic nein
+USER.Desktop.GetDesktopWindow ja
+USER.Desktop.IsWindow ja
+USER.Desktop.GWL_WNDPROC ja
+USER.Desktop.GetParent.0 ja
+USER.Desktop.Visible ja
+USER.Desktop.Klasse "#32769"
+USER.Desktop.GCW_ATOM 8001
 env.USER.SM_CXSCREEN 640
 env.USER.SM_CYSCREEN 480
 env.USER.SM_CYCAPTION 20
