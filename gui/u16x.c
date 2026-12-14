@@ -25,6 +25,7 @@ HDC   API GetDC(HWND h);
 HDC   API GetWindowDC(HWND h);
 short API ReleaseDC(HWND h, HDC dc);
 BOOL  API IsClipboardFormatAvailable(WORD fmt);
+short API CountClipboardFormats(void);
 void  API AdjustWindowRect(RECT FAR *r, DWORD style, BOOL menu);
 WORD  API RegisterClass(void FAR *wcp);
 BOOL  API GetClassInfo(WORD hinst, LPCSTR nm, void FAR *wcp);
@@ -92,7 +93,6 @@ WORD API SetSystemTimer(HWND h, WORD id, WORD ms, DWORD proc) { return SetTimer(
 BOOL API KillSystemTimer(HWND h, WORD id) { return KillTimer(h, id); }
 DWORD API GetTimerResolution(void) { return 1000; }
 DWORD API IconSize(void) { return MAKELONG(32, 32); }
-HWND API GetClipboardViewer(void) { return 0; }
 HWND API GetSysModalWindow(void) { return 0; }
 void API EndMenu(void) { if (track_busy()) track_off(); }
 DWORD API UserSeeUserDo(WORD a, WORD b, WORD c, WORD d) { (void)a; (void)b; (void)c; (void)d; return 0; }
@@ -315,7 +315,7 @@ short API GetPriorityClipboardFormat(WORD FAR *list, short n)
     for (i = 0; i < n; i++)
         if (IsClipboardFormatAvailable(list[i]))
             return list[i];
-    any = IsClipboardFormatAvailable(1);
+    any = CountClipboardFormats() > 0;
     return any ? -1 : 0;
 }
 
@@ -1089,12 +1089,23 @@ DWORD API MsgWaitForMultipleObjects(DWORD n, const DWORD FAR *h, BOOL all,
    ohne den Aufruf fand AfxWndProc kein Objekt und lief ins Leere. Der
    zuletzt angemeldete Haken kommt zuerst, CallNextHookEx ruft den
    naechsten aelteren derselben Art. Die Kennung bleibt wie vorher
-   (Excel/Word pruefen sie nur auf 0). */
+   (Excel/Word pruefen sie nur auf 0).
+   Seit dem Vergleichstest R_IPC ("IPC.Hook.*", 14.12.2026) wie Windows
+   3.1 auch: WH_GETMESSAGE (Get/PeekMessage, wParam = entnommen),
+   WH_CBT mit ACTIVATE, SETFOCUS, MINMAX, SYSCOMMAND, DESTROYWND,
+   WH_MSGFILTER/WH_SYSMSGFILTER in der Dialogschleife und CallMsgFilter,
+   WH_KEYBOARD nur fuer echte Tasten (nicht fuer gepostete), WH_CALLWNDPROC
+   nicht bei DispatchMessage und mit wParam 0 aus der eigenen Task;
+   Unhook* melden 0 fuer unbekannte Haken. Alte Schnittstelle
+   SetWindowsHook/UnhookWindowsHook ueber dieselbe Tabelle. */
 #define NHK 16
 #define WH_CBT 5
 #define HCBT_CREATEWND 3
 #define WH_CALLWNDPROC 4
 #define WH_KEYBOARD 2
+#define WH_GETMESSAGE 3
+#define WH_MSGFILTER (-1)
+#define WH_SYSMSGFILTER 6
 static struct { short id; WORD task; DWORD proc; WORD h; } hk[NHK];
 static WORD hk_cwp;                     /* WH_CALLWNDPROC-Haken angemeldet */
 static WORD hk_seq = 0x6000;
@@ -1117,16 +1128,41 @@ DWORD API SetWindowsHookEx(short id, DWORD proc, WORD hinst, WORD task)
     return MAKELONG(++hk_seq, 0x6000);          /* voll: nur angenommen  */
 }
 
+static void hk_drop(short i)
+{
+    if (hk[i].id == WH_CALLWNDPROC && hk_cwp)
+        hk_cwp--;
+    hk[i].h = 0;
+}
+
 BOOL API UnhookWindowsHookEx(DWORD hh)
 {
     short i;
     for (i = 0; i < NHK; i++)
-        if (hk[i].h && hk[i].h == LOWORD(hh)) {
-            if (hk[i].id == WH_CALLWNDPROC && hk_cwp)
-                hk_cwp--;
-            hk[i].h = 0;
+        if (hk[i].h && hk[i].h == LOWORD(hh) && HIWORD(hh) == 0x6000) {
+            hk_drop(i);
+            return 1;
         }
-    return 1;
+    return 0;
+}
+
+/* alte Schnittstelle (Windows 3.0): Rueckgabe wie gemessen 0 beim ersten
+   Haken der Art; DefHookProc (user2.c) reicht nicht weiter */
+DWORD API SetWindowsHook(short id, DWORD proc)
+{
+    SetWindowsHookEx(id, proc, 0, (WORD)(cur_task + 1));
+    return 0;
+}
+
+BOOL API UnhookWindowsHook(short id, DWORD proc)
+{
+    short i;
+    for (i = 0; i < NHK; i++)
+        if (hk[i].h && hk[i].id == id && hk[i].proc == proc) {
+            hk_drop(i);
+            return 1;
+        }
+    return 0;
 }
 
 /* naechster Haken der Art id, der fuer die laufende Task gilt und aelter
@@ -1179,27 +1215,73 @@ BOOL hook_cbt_create(HWND h, void FAR *cs)
    wParam = virtuelle Taste, lParam wie die Nachricht; Code HC_ACTION (0)
    beim Entnehmen, HC_NOREMOVE (3) beim Nachsehen. Nicht 0 = Nachricht
    verwerfen (nur beim Entnehmen wirksam) */
-BOOL hook_kbd(WORD m, WORD vk, DWORD lp, BOOL rem)
+/* gepostete Tasten (PostMessage des Programms) gehen nicht durch
+   WH_KEYBOARD: ihre Zeiten merken (user.c post_msg vergibt sie je Taste
+   eindeutig) */
+static DWORD ak_time[8];
+static BYTE ak_pos;
+void hook_kbd_posted(DWORD t)
+{
+    ak_time[ak_pos++ & 7] = t;
+}
+BOOL hook_kbd(MSG FAR *msg, BOOL rem)
 {
     short i;
+    WORD m = msg->message;
     if (m < 0x0100 || m > 0x0105 || m == 0x0102 || m == 0x0103 ||
         (i = hk_find(WH_KEYBOARD, 0)) < 0)
         return 0;
-    return hk_call(i, rem ? 0 : 3, vk, lp) != 0 && rem;
+    for (m = 0; m < 8; m++)
+        if (ak_time[m] && ak_time[m] == msg->time)
+            return 0;
+    return hk_call(i, rem ? 0 : 3, msg->wParam, msg->lParam) != 0 && rem;
 }
+
+/* GetMessage/PeekMessage: WH_GETMESSAGE, lParam = MSG des Programms
+   (der Haken darf sie aendern), wParam = entnommen */
+void hook_getmsg(MSG FAR *m, BOOL rem)
+{
+    short i = hk_find(WH_GETMESSAGE, 0);
+    if (i >= 0)
+        hk_call(i, 0, rem ? 1 : 0, (DWORD)m);
+}
+
+/* WH_CBT allgemein: Rueckgabe nicht 0 = verhindern */
+BOOL hook_cbt(short code, WORD wp, DWORD lp)
+{
+    short i = hk_find(WH_CBT, 0);
+    return i >= 0 && hk_call(i, code, wp, lp) != 0;
+}
+
+/* Dialogschleife (MSGF_DIALOGBOX 0) und CallMsgFilter: erst
+   WH_SYSMSGFILTER, dann WH_MSGFILTER; nicht 0 = erledigt */
+BOOL hook_msgf(MSG FAR *m, short code)
+{
+    short i = hk_find(WH_SYSMSGFILTER, 0);
+    if (i >= 0 && hk_call(i, code, 0, (DWORD)m))
+        return 1;
+    i = hk_find(WH_MSGFILTER, 0);
+    return i >= 0 && hk_call(i, code, 0, (DWORD)m) != 0;
+}
+BOOL API CallMsgFilter(MSG FAR *m, short code) { return hook_msgf(m, code); }
 
 /* SendMessage: WH_CALLWNDPROC mit CWPSTRUCT {lParam, wParam, message,
    hwnd}; der Haken darf die Werte aendern */
 static struct { DWORD lp; WORD wp, msg, hwnd; } cwp;
 static BYTE cwp_in;
+BYTE __far hk_cwp_skip;                       /* DispatchMessage: kein Haken   */
 void hook_cwp(HWND FAR *h, WORD FAR *m, WORD FAR *wp, DWORD FAR *lp)
 {
     short i;
+    if (hk_cwp_skip) {
+        hk_cwp_skip = 0;
+        return;
+    }
     if (!hk_cwp || cwp_in || (i = hk_find(WH_CALLWNDPROC, 0)) < 0)
         return;
     cwp_in = 1;                         /* Haken sendet selbst: nicht nochmal */
     cwp.lp = *lp; cwp.wp = *wp; cwp.msg = *m; cwp.hwnd = *h;
-    hk_call(i, 0, 1, (DWORD)(void FAR *)&cwp);
+    hk_call(i, 0, 0, (DWORD)(void FAR *)&cwp);
     *lp = cwp.lp; *wp = cwp.wp; *m = cwp.msg; *h = cwp.hwnd;
     cwp_in = 0;
 }

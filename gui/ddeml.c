@@ -503,6 +503,32 @@ WORD API DdeGetLastError(DWORD id)
     return e;
 }
 
+/* XTYP_REGISTER/XTYP_UNREGISTER an alle Instanzen (auch die eigene), wie
+   Windows nachgereicht ueber das Horchfenster (R_IPC "NameService.Folge");
+   wParam = eigene Referenz auf das Atom des Dienstes */
+#define WM_DMLREG 0x03F0
+static void reg_note(WORD type, WORD svc)
+{
+    short i;
+    static char s[256];
+    for (i = 0; i < NIN; i++)
+        if (in[i].used && in[i].lsn && IsWindow(in[i].lsn) &&
+            GlobalGetAtomName(svc, s, sizeof(s))) {
+            WORD a = GlobalAddAtom(s);
+            if (!PostMessage(in[i].lsn, WM_DMLREG, a, type))
+                GlobalDeleteAtom(a);
+        }
+}
+
+/* ungueltige Unterhaltung: Fehler bei allen Instanzen der Task */
+static void seterr_task(WORD e)
+{
+    short i;
+    for (i = 0; i < NIN; i++)
+        if (in[i].used && in[i].task == (short)cur_task)
+            in[i].err = e;
+}
+
 DWORD API DdeNameService(DWORD id, DWORD hsz1, DWORD hsz2, WORD cmd)
 {
     struct inst FAR *p = inst_of(id);
@@ -523,12 +549,17 @@ DWORD API DdeNameService(DWORD id, DWORD hsz1, DWORD hsz2, WORD cmd)
         }
         p->sv[i] = (WORD)hsz1;
         DdeKeepStringHandle(id, hsz1);
+        if (!(cmd & DNS_FILTEROFF))             /* wie Windows: Anmelden  */
+            p->filter = 1;                      /* filtert INITIATE       */
+        reg_note(XTYP_REGISTER, (WORD)hsz1);
     }
     if (cmd & DNS_UNREGISTER)
         for (i = 0; i < NSV; i++)
             if (!hsz1 || p->sv[i] == (WORD)hsz1) {
-                if (p->sv[i])
+                if (p->sv[i]) {
+                    reg_note(XTYP_UNREGISTER, p->sv[i]);
                     GlobalDeleteAtom(p->sv[i]);
+                }
                 p->sv[i] = 0;
             }
     return 1;
@@ -632,8 +663,10 @@ BOOL API DdeDisconnect(DWORD hc)
 {
     short i = conv_of(hc);
     DWORD t0;
-    if (i < 0)
+    if (i < 0) {
+        seterr_task(DMLERR_NO_CONV_ESTABLISHED);
         return 0;
+    }
     if (!cv[i].dead && IsWindow(cv[i].peer)) {
         static MSG m;
         PostMessage(cv[i].peer, WM_DDE_TERMINATE, cv[i].hw, 0);
@@ -899,10 +932,13 @@ static void accept(BYTE ii, HWND client, WORD svc, WORD topic)
     call_cb(ii, XTYP_CONNECT_CONFIRM, 0, cv[ci].hw, at, as, 0, 0, 0);
 }
 
+static short conv_by_wnd(HWND h);
 static void on_initiate(BYTE ii, HWND client, DWORD lp)
 {
     WORD as = LOWORD(lp), at = HIWORD(lp);
-    short k;
+    short k = conv_by_wnd(client);
+    if (k >= 0 && cv[k].ii == ii)               /* nie mit sich selbst    */
+        return;
     if (!svc_match(ii, as))
         return;
     if (as && at) {                             /* bestimmter Dienst + Thema */
@@ -929,12 +965,16 @@ static void on_initiate(BYTE ii, HWND client, DWORD lp)
 
 /* SendMessage(HWND_BROADCAST, WM_DDE_INITIATE) (user.c): an die
    Horchfenster aller Instanzen weiterreichen */
+static BYTE from_bc;                    /* INITIATE kommt von hier       */
 void ddeml_initiate(HWND client, DWORD lp)
 {
     short i;
     for (i = 0; i < NIN; i++)
-        if (in[i].used && in[i].lsn && IsWindow(in[i].lsn) && in[i].lsn != client)
+        if (in[i].used && in[i].lsn && IsWindow(in[i].lsn) && in[i].lsn != client) {
+            from_bc = 1;
             send_msg(in[i].lsn, WM_DDE_INITIATE, client, lp);
+            from_bc = 0;
+        }
 }
 
 /* ---- Server: Advise ---- */
@@ -1217,10 +1257,19 @@ static void server_msg(short i, WORD m, HWND from, DWORD lp)
 LONG WPROC ddeml_proc(HWND h, WORD m, WORD wp, DWORD lp)
 {
     short i;
+    if (m == WM_DMLREG) {                       /* reg_note              */
+        i = inst_by_lsn(h);
+        if (i >= 0)
+            call_cb((BYTE)i, (WORD)lp, 0, 0, wp, wp, 0, 0, 0);
+        GlobalDeleteAtom(wp);
+        return 0;
+    }
     if (m >= WM_DDE_INITIATE && m <= WM_DDE_EXECUTE) {
         if (m == WM_DDE_INITIATE) {
+            /* nur ueber ddeml_initiate - die Schleife von SendMessage
+               (HWND_BROADCAST) erreicht das Horchfenster sonst doppelt */
             i = inst_by_lsn(h);
-            if (i >= 0)
+            if (i >= 0 && from_bc)
                 on_initiate((BYTE)i, wp, lp);
             return 0;
         }

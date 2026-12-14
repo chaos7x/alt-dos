@@ -701,6 +701,8 @@ short dlg_run(HWND h, HWND owner)
                 break;
             }
             idle = 0;
+            if (hook_msgf(&msg, 0))             /* MSGF_DIALOGBOX        */
+                continue;
             if (!IsDialogMessage(h, &msg)) {
                 TranslateMessage(&msg);
                 DispatchMessage(&msg);

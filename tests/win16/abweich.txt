@@ -47,3 +47,5 @@ PAL.Real.Mem.Pixel2 gewollt wie NearestColor.RGB (Farbwuerfel statt fester Farbe
 PAL.Real.Mem.SetPixel.RGB gewollt wie NearestColor.RGB (Farbwuerfel statt fester Farbe)
 PAL.Real.DIBPAL.Pixel3 gewollt wie NearestColor.RGB (Farbwuerfel statt fester Farbe)
 PAL.Anim.NOSTATIC.Sys.248 gewollt die Karte braucht Platz 255 als Weiss (UND-Masken), daher fehlt ein freier Platz: Windows-Platz 245 bleibt Weiss, die Eintraege dahinter ruecken einen Platz weiter
+# Zwischenablage, Haken, DDE (R_IPC)
+IPC.DDEML.Request.GetData.len gewollt DdeGetData(h, NULL, 0, 0) meldet bei Windows 3.1 die Groesse des Speicherblocks (auf 32 Byte gerundet, ohne Kopf), AT-DOS die Groesse der Daten

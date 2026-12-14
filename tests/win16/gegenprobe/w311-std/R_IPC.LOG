@@ -1,0 +1,136 @@
+# R_IPC, Windows 3.10, DOS 6.22, WinFlags 0419
+IPC.Clip.Set.ohneOpen nein
+IPC.Clip.Empty.ohneOpen nein
+IPC.Clip.Empty.erst -
+IPC.Clip.Set.verzoegert ja
+IPC.Clip.Set.Bitmap ja
+IPC.Clip.Count.offen 3
+IPC.Clip.Count 4
+IPC.Clip.Owner.A ja
+IPC.Clip.Avail.TEXT 1
+IPC.Clip.Avail.OEMTEXT 1
+IPC.Clip.Avail.DIB 0
+IPC.Clip.Avail.priv 1
+IPC.Clip.Enum 1 priv 2 7
+IPC.Clip.Priority.TEXT 1
+IPC.Clip.Priority.keins -1
+IPC.Clip.Priority.leer -1
+IPC.Clip.Get.verzoegert "spaet"
+IPC.Clip.Get.verzoegert.Folge A:RENDER1
+IPC.Clip.Get.nochmal "spaet"
+IPC.Clip.Get.nochmal.Folge -
+IPC.Clip.Get.OEMTEXT "spaet"
+IPC.Clip.Get.priv "privat"
+IPC.Clip.Get.fehlt "(0)"
+IPC.Clip.OpenWindow.B ja
+IPC.Clip.Open.A.waehrend nein
+IPC.Clip.Empty.durchB A:DESTROY
+IPC.Clip.Owner.B ja
+IPC.Clip.Destroy.Owner B:RENDERALL
+IPC.Clip.Owner.nachDestroy ja
+IPC.Clip.Get.nachRenderAll "alle"
+IPC.Clip.Viewer.V1.vorher0 ja
+IPC.Clip.Viewer.V1.Folge V1:DRAW
+IPC.Clip.Viewer.V2.vorherV1 ja
+IPC.Clip.Viewer.V2.Folge V2:DRAW
+IPC.Clip.GetViewer.V2 ja
+IPC.Clip.Viewer.Setzen -
+IPC.Clip.Viewer.Close V2:DRAW V1:DRAW
+IPC.Clip.Viewer.Close.ohneAenderung -
+IPC.Clip.ChangeChain 0
+IPC.Clip.ChangeChain.Folge V2:CHAINV10
+IPC.Clip.GetViewer.nachChange ja
+IPC.Clip.ChangeChain.Kopf 1
+IPC.Clip.ChangeChain.Kopf.Folge -
+IPC.Clip.GetViewer.leer ja
+IPC.Hook.SetEx ja
+IPC.Hook.SetEx.verschieden ja
+IPC.Hook.GetMsg.Kette G2:0:1:1 G1:0:1:1 W1:1
+IPC.Hook.GetMsg.ohneNext G2:0:1:1 W1:2
+IPC.Hook.GetMsg.geaendert.msg 77
+IPC.Hook.GetMsg.geaendert G2:0:1:1 G1:0:1:1 W1:77
+IPC.Hook.Peek.NOREMOVE G2:0:0:1 G1:0:0:1
+IPC.Hook.Peek.REMOVE G2:0:1:1 G1:0:1:1 W1:4
+IPC.Hook.GetMsg.beiSend W2:5
+IPC.Hook.Unhook.2 ja
+IPC.Hook.Unhook.2.nochmal nein
+IPC.Hook.GetMsg.nachUnhook G1:0:1:1 W1:6
+IPC.Hook.CallWnd.Send C:0:0:3:7 W3:7
+IPC.Hook.CallWnd.geaendert C:0:0:3:8 W3:55
+IPC.Hook.CallWnd.Post W3:9
+IPC.Hook.Cbt.Create CREATE
+IPC.Hook.Cbt.Show ACTIVATE
+IPC.Hook.Cbt.SetFocus FOCUS ACTIVATE FOCUS
+IPC.Hook.Cbt.Maximize MINMAX ACTIVATE
+IPC.Hook.Cbt.SetWindowPos -
+IPC.Hook.Cbt.SysCommand SYSCMD MINMAX
+IPC.Hook.Cbt.Destroy DESTROY ACTIVATE FOCUS
+IPC.Hook.Kbd.Post.Peek -
+IPC.Hook.Kbd.Post WK51
+IPC.Hook.Filter.Dialog 7
+IPC.Hook.Filter.gerufen ja
+IPC.Hook.Filter.Code 0
+IPC.Hook.Unhook.falsch nein
+IPC.Hook.SetWindowsHook.alt0 ja
+IPC.Hook.UnhookWindowsHook ja
+IPC.Hook.UnhookWindowsHook.nochmal nein
+IPC.DDE.Atom.gleich ja
+IPC.DDE.Atom.C000+ ja
+IPC.DDE.Atom.Name.len 9
+IPC.DDE.Atom.Name "R_IpcAtom"
+IPC.DDE.Atom.Delete1 0
+IPC.DDE.Atom.nachDelete1 ja
+IPC.DDE.Atom.Delete2 0
+IPC.DDE.Atom.nachDelete2 0
+IPC.DDE.Atom.Zahl 123
+IPC.DDE.Atom.Zahl.Delete 0
+IPC.DDE.Atom.Zahl.Name 4
+IPC.DDE.Atom.Zahl.Name.s "#123"
+IPC.DDE.Ack.App "R_IpcDde"
+IPC.DDE.Ack.Thema "Thema"
+IPC.DDE.Initiate.Acks 1
+IPC.DDE.Initiate.Partner ja
+IPC.DDE.Initiate S:INIT C:ACK
+IPC.DDE.Request.Daten 1
+IPC.DDE.Request S:REQ1 C:DATA:110:1:Wert
+IPC.DDE.Poke S:POKE:abc C:ACK8000
+IPC.DDE.Terminate S:TERM C:TERM
+IPC.DDE.Atome.uebrig.App 0
+IPC.DDE.Atome.uebrig.Posten 0
+IPC.DDEML.Init.S 0
+IPC.DDEML.Init.C 0
+IPC.DDEML.Init.verschieden ja
+IPC.DDEML.Init.falsch 0
+IPC.DDEML.Hsz.Cmp.gross 0
+IPC.DDEML.Hsz.Query.len 8
+IPC.DDEML.Hsz.Query "R_IpcSrv"
+IPC.DDEML.Hsz.Query.null 8
+IPC.DDEML.NameService ja
+IPC.DDEML.NameService.Folge T80A2 T80A2
+IPC.DDEML.Connect ja
+IPC.DDEML.Connect.Folge T1062 T8072
+IPC.DDEML.Request ja
+IPC.DDEML.Request.GetData.len 28
+IPC.DDEML.Request.Daten "Wert"
+IPC.DDEML.Request.Folge T20B0
+IPC.DDEML.Poke ja
+IPC.DDEML.Poke.Ergebnis 8000
+IPC.DDEML.Poke.Folge T4090:abc
+IPC.DDEML.Execute ja
+IPC.DDEML.Execute.Ergebnis 8000
+IPC.DDEML.Execute.Folge T4050:[x]
+IPC.DDEML.Request.fehlt nein
+IPC.DDEML.Request.fehlt.Fehler 4009
+IPC.DDEML.Request.fehlt.Fehler2 0
+IPC.DDEML.Request.fehlt.Folge T20B0
+IPC.DDEML.Disconnect ja
+IPC.DDEML.Disconnect.Folge T80C2
+IPC.DDEML.Disconnect.nochmal nein
+IPC.DDEML.Disconnect.nochmal.Fehler 400A
+IPC.DDEML.Connect.fehlt nein
+IPC.DDEML.Connect.fehlt.Fehler 400A
+IPC.DDEML.NameService.ab ja
+IPC.DDEML.NameService.ab.Folge T80D2 T80D2
+IPC.DDEML.Uninit.C ja
+IPC.DDEML.Uninit.S ja
+# Ende

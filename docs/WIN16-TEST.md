@@ -1259,6 +1259,45 @@ WNeko) WM_QUERYOPEN (SW_SHOWMINNOACTIVE schickt keins, SW_SHOWNORMAL
 fragt, 0 lässt das Fenster als Symbol) und das Desktop-Fenster
 (Klasse „#32769“, Atom 8001h, sichtbar); 7 Werte sind dort noch offen.
 
+### Zwischenablage, Haken, DDE (R_IPC, 14.12.2026)
+
+`gui/demo/r_ipc.c` schreibt `R_IPC.LOG` mit vier Gruppen; Soll aus WfW
+3.11 (einzeln: `win a:\r_ipc.exe /x`). Ergebnis: 133 gleich, 1 gewollt.
+
+- **IPC.Clip**: SetClipboardData/EmptyClipboard nur bei offener Ablage;
+  Formate in Setz-Reihenfolge, CF_OEMTEXT kommt beim Schließen hinzu
+  (offen 3, danach 4 Formate); verzögertes Liefern einmal über
+  WM_RENDERFORMAT an den Besitzer; EmptyClipboard schickt dem alten
+  Besitzer WM_DESTROYCLIPBOARD; wird der Besitzer mit verzögerten
+  Formaten zerstört, bekommt er WM_RENDERALLFORMATS, danach gibt es
+  keinen Besitzer; SetClipboardViewer schickt dem neuen Betrachter
+  WM_DRAWCLIPBOARD, CloseClipboard nur nach einer Änderung dem ersten;
+  ChangeClipboardChain auf den Kopf setzt nur um (Rückgabe 1, keine
+  Nachricht), sonst WM_CHANGECBCHAIN an den Kopf. GetPriorityClipboard-
+  Format ohne Treffer -1, auch mit leerer Liste.
+- **IPC.Hook**: Haken derselben Art, jüngster zuerst; WH_GETMESSAGE
+  (wParam = entnommen, auch PeekMessage PM_NOREMOVE, nicht bei
+  gesendeten Nachrichten, der Haken darf die MSG ändern);
+  WH_CALLWNDPROC nur bei SendMessage, wParam 0, nicht bei
+  DispatchMessage; WH_KEYBOARD nicht für gepostete Tasten; WH_CBT mit
+  CREATEWND, ACTIVATE, SETFOCUS, MINMAX, SYSCOMMAND, DESTROYWND
+  (SW_SHOWMAXIMIZED aktiviert); WH_MSGFILTER in der Dialogschleife
+  (MSGF_DIALOGBOX); Unhook* mit unbekannter Kennung 0. Nicht gemessen:
+  Minimieren (Windows legt ein Titelfenster für das Symbol an, CREATE/
+  DESTROY) und ein Verbot von HCBT_CREATEWND (Windows 3.1 stürzt dabei
+  selbst in USER ab).
+- **IPC.DDE**: globale Atome (Groß/klein gleich, Zähler, „#123“);
+  WM_DDE_INITIATE an HWND_BROADCAST erreicht auch Fenster der eigenen
+  Task (nur das rufende nicht); REQUEST/DATA, POKE/ACK, TERMINATE.
+- **IPC.DDEML**: zwei Instanzen einer Task; DdeNameService meldet
+  XTYP_REGISTER/UNREGISTER nachgereicht an alle Instanzen und schaltet
+  den Filter ein (Verbinden mit unbekanntem Dienst scheitert,
+  DMLERR_NO_CONV_ESTABLISHED); eine Instanz verbindet sich nie mit sich
+  selbst; DdeDisconnect auf eine ungültige Unterhaltung setzt 400Ah.
+
+Gewollt: DdeGetData(h, NULL, 0, 0) liefert bei Windows die Blockgröße
+(auf 32 Byte gerundet, 28 für 5 Byte), bei AT-DOS die Datengröße.
+
 ## Grenzen und Regeln
 
 - Prüfstufen: die Tests sind Programmlogik, QEMU genügt für AT-DOS;

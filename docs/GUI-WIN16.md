@@ -213,7 +213,16 @@ Neu dafür (Module jetzt KERNEL, USER, GDI, KEYBOARD, COMMDLG, SHELL;
 - `edit.c` – EDIT-Steuerelement (ein- und mehrzeilig, Text in der lokalen
   Halde des Programms, EM_GETHANDLE/EM_SETHANDLE, Umbruch, Markierung,
   eine Stufe Rückgängig, alle EM_*-Nachrichten, die Notepad braucht);
-  Zwischenablage CF_TEXT über DosClipPut/Get (ANSI <-> OEM).
+  Kopieren/Einfügen über die Zwischenablage.
+- `clipbd.c` – Zwischenablage von USER wie Windows 3.1 (R_IPC,
+  14.12.2026): Formattabelle in Setz-Reihenfolge, Kennungen bleiben bis
+  EmptyClipboard (dann GlobalFree/DeleteObject), verzögertes Liefern
+  (WM_RENDERFORMAT, WM_RENDERALLFORMATS beim Zerstören des Besitzers),
+  WM_DESTROYCLIPBOARD, CF_OEMTEXT/CF_TEXT beim Schließen ergänzt,
+  Betrachterkette (WM_DRAWCLIPBOARD, WM_CHANGECBCHAIN). Text geht
+  zusätzlich in die Ablage des Kernels (DosClipPut/Get, ANSI <-> OEM);
+  liegt dort etwas anderes als zuletzt gesehen (FAPI-Programm,
+  Eingabefeld), gilt die Ablage als neu.
 - `dlg.c` – Dialoge aus Ressourcen (modal und nicht modal),
   IsDialogMessage (Tab, Enter, Esc, Alt+Buchstabe), BUTTON (Druck-,
   Kontroll-, Optionsknopf, Gruppe), STATIC, LISTBOX.

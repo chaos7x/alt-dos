@@ -157,7 +157,12 @@ void task_reap(int t);
 int  task_of_inst(WORD hinst);
 int  mod_of_inst(WORD hinst);
 BOOL hook_cbt_create(HWND h, void FAR *cs);  /* u16x.c: WH_CBT */
-BOOL hook_kbd(WORD m, WORD vk, DWORD lp, BOOL rem);   /* WH_KEYBOARD */
+BOOL hook_kbd(MSG FAR *m, BOOL rem);                /* WH_KEYBOARD */
+void hook_kbd_posted(DWORD t);
+void hook_getmsg(MSG FAR *m, BOOL rem);             /* WH_GETMESSAGE */
+BOOL hook_cbt(short code, WORD wp, DWORD lp);       /* WH_CBT allgemein */
+BOOL hook_msgf(MSG FAR *m, short code);             /* WH_(SYS)MSGFILTER */
+extern BYTE __far hk_cwp_skip;                      /* DispatchMessage */
 void hook_cwp(HWND FAR *h, WORD FAR *m, WORD FAR *wp, DWORD FAR *lp);
 short mod_builtin_path(WORD h, LPSTR buf, short n);   /* k16x.c */
 LPCSTR exp_modname(int i);                   /* exports.c */
@@ -504,6 +509,8 @@ short API SetROP2(HDC h, short r);
 short API SetBkMode(HDC h, short m);
 short API MessageBox(HWND owner, LPCSTR text, LPCSTR cap, WORD type);
 BYTE  ansi2oem(BYTE c);
+void  clip_wdestroy(HWND h);                    /* clipbd.c */
+char FAR *clip_text(void);
 extern BYTE ew_down;                    /* ExitWindows: 1 aus, 2 Neustart */
 extern WORD ewx_sel;                    /* ExitWindowsExec      */
 WORD  ewx_run(void);

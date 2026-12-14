@@ -660,8 +660,10 @@ Was erledigt ist, steht mit Prüfung in den Dokumenten unter `docs/`
   Bildpunkt-Rest) bzw. `R_PAL8.LOG` (256 Farben, Soll aus WfW mit
   SVGA256.DRV unter QEMU `-vga cirrus`; Systempalette nach außen mit den
   Plätzen von Windows, `gui/pal.c` `pal_w2h`/`pal_h2w`, 5 gewollt),
-  14.12.2026; als Nächstes Zwischenablage/DDE/OLE/Hooks, die R_GDI-
-  Ellipsenreste zum Schluss) – `docs/WIN16-TEST.md`.
+  14.12.2026; `gui/demo/r_ipc.c`: Zwischenablage (`gui/clipbd.c`),
+  Haken, DDE und DDEML, 1 gewollt, 14.12.2026; OLE 2 macht die
+  Archivprogramm-Sitzung, die R_GDI-Ellipsenreste zum Schluss) –
+  `docs/WIN16-TEST.md`.
 - **GUI mit 2 MB** erledigt (11.12.2026, vom Nutzer vorgezogen: der
   NE-Lader lädt Segment für Segment in den Programmbereich,
   `docs/SPEICHER.md` „Segmente je einzeln“; braucht die Auslagerungsdatei;

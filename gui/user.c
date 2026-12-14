@@ -1071,7 +1071,8 @@ static void wnd_state(struct wnd FAR *w, int st)
         wm_quiet = wm_force = 0;
         w->need_ncpaint = 1, w->ncsub = 0, pend_any = 1;
         invalidate(w, 0, 1);
-        if (cur == 1 && top && !no_act(w))
+        /* SW_SHOWMAXIMIZED aktiviert auch (R_IPC "Cbt.Maximize") */
+        if (((cur == 1) || (st == 2 && cmd == 3)) && top && !no_act(w))
             activate(h);
         wpos_msg(h, 0x0047, st == 1 ? 0x0130 : cur == 1 ? 0x0120 : 0x0024);
         if ((w = wptr(h)) == 0)
@@ -1171,6 +1172,8 @@ void user_nccalc(HWND h)
 static void focus_to(HWND h)
 {
     HWND o = focus;
+    if (h != o && hook_cbt(9, h, o))            /* HCBT_SETFOCUS         */
+        return;
     if (o && wptr(o))
         act_msg(o, WM_KILLFOCUS, h, 0);
     focus = h;
@@ -1194,6 +1197,13 @@ static void activate(HWND h)
     h = HW(w - ww);
     if (h == active && w->z == zmax)
         return;
+    if (h != active) {                          /* HCBT_ACTIVATE         */
+        static struct { WORD mouse; HWND act; } __far ca;
+        ca.mouse = 0;
+        ca.act = active;
+        if (hook_cbt(5, h, (DWORD)(void FAR *)&ca) || (w = wptr(h)) == 0)
+            return;
+    }
     oh = active;
     o = wptr(oh);
     /* liegt ein sichtbares Hauptfenster darueber, holt Windows 3.1 es mit
@@ -3045,6 +3055,12 @@ BOOL API ShowWindow(HWND h, short cmd)
                          || s0 == 7 || s0 == 8))
             cmd = s0 == 10 ? 1 : s0;
     }
+    if ((cmd == 2 || cmd == 6 || cmd == 7 || cmd == 3 || cmd == 9 ||
+         (cmd == 1 && (w->style & (WS_MINIMIZE | WS_MAXIMIZE)) && was)) &&
+        hook_cbt(1, h, (DWORD)cmd))             /* HCBT_MINMAX           */
+        return was;
+    if ((w = wptr(h)) == 0)
+        return was;
     ws_cmd = was ? (BYTE)cmd : 0;               /* Folge wie Windows    */
     if (cmd == 2 || cmd == 6 || cmd == 7)       /* SW_*MINIMIZE*        */
         wnd_state(w, 1);
@@ -3145,6 +3161,9 @@ static void dw_destroy(HWND h)
     WORD z = 0;
     if (!wptr(h))
         return;
+    clip_wdestroy(h);                           /* WM_RENDERALLFORMATS   */
+    if (!wptr(h))
+        return;
     send_msg(h, WM_DESTROY, 0, 0);
     while ((i = dw_next(h, z, ip)) >= 0) {
         z = ww[i].zl; ip = i;
@@ -3219,6 +3238,8 @@ BOOL API DestroyWindow(HWND h)
     HWND p;
     win_gen++;                                  /* Lage/Sichtbarkeit: DCs neu */
     if (!w)
+        return 0;
+    if (hook_cbt(4, h, 0) || (w = wptr(h)) == 0)    /* HCBT_DESTROYWND */
         return 0;
     p = (w->style & WS_CHILD) ? w->parent : 0;
     if (p && !(w->exstyle & 0x0004L))           /* WS_EX_NOPARENTNOTIFY  */
@@ -4105,6 +4126,8 @@ LONG API DefWindowProc(HWND h, WORD m, WORD wp, DWORD lp)
             return 1;
         return def_cursor(wp, (short)LOWORD(lp));
     case WM_SYSCOMMAND:
+        if (hook_cbt(8, wp, lp))                /* HCBT_SYSCOMMAND       */
+            return 0;
         if ((wp & 0xFFF0) == SC_MOVE || (wp & 0xFFF0) == SC_SIZE)
             kbd_track(h, (wp & 0xFFF0) == SC_SIZE);
         else if ((wp & 0xFFF0) == SC_CLOSE)
@@ -4198,8 +4221,10 @@ BOOL API GetMessage(MSG FAR *m, HWND h, WORD lo, WORD hi)
     for (;;) {
         BOOL r = user_get_msg(m, h, lo, hi, 1, 1);
         struct wnd FAR *w;
-        if (r && hook_kbd(m->message, m->wParam, m->lParam, 1))
+        if (r && hook_kbd(m, 1))
             continue;                   /* WH_KEYBOARD: verworfen        */
+        if (r || m->message == WM_QUIT)
+            hook_getmsg(m, 1);          /* WH_GETMESSAGE                 */
         if (r && m->message == WM_PAINT && cur_task >= 0 && px_is(cur_task) &&
             (w = wptr(m->hwnd)) != 0 && SELOF((void FAR *)w->proc) != GN_PROCSEL_) {
             DispatchMessage(m);
@@ -4217,9 +4242,11 @@ BOOL API PeekMessage(MSG FAR *m, HWND h, WORD lo, WORD hi, WORD rem)
                                    (Access druckte dann nie weiter) */
     for (;;) {
         r = user_get_msg(m, h, lo, hi, rem & 1, 0);
-        if (!r || !hook_kbd(m->message, m->wParam, m->lParam, rem & 1))
+        if (!r || !hook_kbd(m, rem & 1))
             break;                      /* WH_KEYBOARD: verworfen, weiter */
     }
+    if (r)
+        hook_getmsg(m, rem & 1);        /* WH_GETMESSAGE                 */
     if (!r && w16_trace && tr_pos && (tr_ring[(tr_pos - 1) & 127] & 0x7FFF) == TR_ID(2, 0x6D))
         tr_pos--;               /* Spur: Leerlauf ohne Nachricht weglassen */
     if (!r && cur_task >= 0 && m->message != WM_QUIT) {
@@ -4296,6 +4323,7 @@ LONG API DispatchMessage(const MSG FAR *m)
         LONG r;
         if (!w->need_paint)
             return 0;
+        hk_cwp_skip = 1;                /* wie Windows: kein WH_CALLWNDPROC */
         r = send_msg(m->hwnd, m->message, m->wParam, m->lParam);
         /* wie Windows: hat die Prozedur weder BeginPaint noch ValidateRect
            gerufen, gilt das Fenster danach als gezeichnet (PROGMAN-Rahmen;
@@ -4304,6 +4332,7 @@ LONG API DispatchMessage(const MSG FAR *m)
             w->need_paint = 0;
         return r;
     }
+    hk_cwp_skip = 1;
     return send_msg(m->hwnd, m->message, m->wParam, m->lParam);
 }
 BOOL API PostMessage(HWND h, WORD m, WORD wp, DWORD lp)
@@ -4318,6 +4347,12 @@ BOOL API PostMessage(HWND h, WORD m, WORD wp, DWORD lp)
                 post_msg(HW(i), m, wp, lp);
         return 1;
     }
+    if (m >= 0x0100 && m <= 0x0108) {       /* gepostete Taste: ohne */
+        BOOL r = post_msg(h, m, wp, lp);    /* WH_KEYBOARD           */
+        if (r)
+            hook_kbd_posted(key_tlast);
+        return r;
+    }
     return post_msg(h, m, wp, lp);
 }
 LONG API SendMessage(HWND h, WORD m, WORD wp, DWORD lp)
@@ -4327,7 +4362,7 @@ LONG API SendMessage(HWND h, WORD m, WORD wp, DWORD lp)
         short i;                                /* obersten Fenster (wie  */
         for (i = 0; i < NWND; i++)              /* PostMessage) - DDE     */
             if (ww[i].used && !(ww[i].style & WS_CHILD) && !ww[i].internal &&
-                (m != 0x03E0 || ww[i].task != cur_task))
+                (m != 0x03E0 || HW(i) != wp))    /* auch eigene Task (R_IPC) */
                 send_msg(HW(i), m, wp, lp);
         if (m == 0x03E0)                        /* WM_DDE_INITIATE: der   */
             ddeprog_initiate(wp, lp);           /* Programm-Manager       */
@@ -4410,6 +4445,10 @@ HWND API SetFocus(HWND h)
         return 0;
     if (h == o)
         return o;
+    if (hook_cbt(9, h, o))                      /* HCBT_SETFOCUS         */
+        return 0;
+    if (h && (w = wptr(h)) == 0)
+        return 0;
     if (w && (t = top_of(w)) != 0 && HW(t - ww) != active && !no_act(t) &&
         !(t->style & WS_CHILD) && t->visible) {     /* unsichtbar: nicht (R_DLG) */
         activate(HW(t - ww));

@@ -338,24 +338,17 @@ BOOL API GrayString(HDC dc, HBRUSH br, void FAR *proc, LPCSTR s, short n,
     return 1;
 }
 
-/* ---- Haken (SetWindowsHook): angenommen, aber nie gerufen ---------- */
-DWORD API SetWindowsHook(short id, DWORD proc) { (void)id; (void)proc; return 0; }
-BOOL API UnhookWindowsHook(short id, DWORD proc) { (void)id; (void)proc; return 1; }
+/* ---- Haken: SetWindowsHook/UnhookWindowsHook in u16x.c ---------- */
 DWORD API DefHookProc(short code, WORD wp, DWORD lp, DWORD FAR *next)
 {
     (void)code; (void)wp; (void)lp; (void)next;
     return 0;
 }
-/* SetWindowsHookEx, UnhookWindowsHookEx, CallNextHookEx: u16x.c */
-BOOL API CallMsgFilter(MSG FAR *m, short code) { (void)m; (void)code; return 0; }
+/* SetWindowsHookEx, UnhookWindowsHookEx, CallNextHookEx, CallMsgFilter: u16x.c */
 /* SendMessage wartet hier ohnehin auf die Antwort der Prozedur */
 void API ReplyMessage(DWORD r) { (void)r; }
 /* freie Systemressourcen (GDI/USER-Halden) in Prozent */
 WORD API GetFreeSystemResources(WORD what) { (void)what; return 80; }
-/* Zwischenablage-Betrachter (PowerPoint 4): keine Kette - niemand bekommt
-   WM_DRAWCLIPBOARD, der vorige Betrachter ist immer keiner */
-HWND API SetClipboardViewer(HWND h) { (void)h; return 0; }
-BOOL API ChangeClipboardChain(HWND h, HWND next) { (void)h; (void)next; return 0; }
 DWORD API GetMessageExtraInfo(void) { return 0; }
 short API GetClipboardFormatName(WORD fmt, LPSTR buf, short n)
 {

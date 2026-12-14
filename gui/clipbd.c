@@ -1,0 +1,427 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * AT-DOS GUI - Zwischenablage von USER (Win16).
+ *
+ * Verhalten wie Windows 3.1, gemessen mit dem Vergleichstest R_IPC
+ * ("IPC.Clip.*", docs/WIN16-TEST.md): Tabelle der Formate in der
+ * Reihenfolge des Setzens, Kennungen bleiben gueltig, bis die Ablage
+ * geleert wird (dann GlobalFree bzw. DeleteObject wie Windows);
+ * SetClipboardData(f, 0) = verzoegertes Liefern ueber WM_RENDERFORMAT an
+ * den Besitzer, beim Zerstoeren des Besitzers WM_RENDERALLFORMATS;
+ * EmptyClipboard schickt dem alten Besitzer WM_DESTROYCLIPBOARD;
+ * CloseClipboard nach einer Aenderung ergaenzt CF_OEMTEXT zu CF_TEXT
+ * (bzw. umgekehrt, erzeugt erst beim Lesen) und schickt dem ersten
+ * Betrachter WM_DRAWCLIPBOARD; Betrachterkette mit WM_CHANGECBCHAIN.
+ *
+ * Text teilt die GUI mit den FAPI-Programmen ueber die Ablage des Kernels
+ * (FAPI_CLIPPUT/CLIPGET, Zeichen in CP437): gesetzter Text geht sofort
+ * dorthin. Steht dort etwas anderes als zuletzt gesehen (ein FAPI-Programm
+ * oder ein Eingabefeld hat kopiert), gilt die Ablage als neu: Besitzer
+ * bekommt WM_DESTROYCLIPBOARD, die Tabelle enthaelt dann CF_TEXT und
+ * CF_OEMTEXT aus der Kernel-Ablage (Kennung CF_FAPI).
+ *
+ * Modell large mit -zc -zt0 -zdp wie g16x.c (nichts in DGROUP).
+ */
+#include "gui.h"
+
+WORD  API GlobalAlloc(WORD flags, DWORD size);
+WORD  API GlobalFree(WORD h);
+DWORD API GlobalLock(WORD h);
+BOOL  API GlobalUnlock(WORD h);
+LONG  API SendMessage(HWND h, WORD m, WORD wp, DWORD lp);
+BOOL  API DeleteObject(HGDIOBJ o);
+
+#define WM_RENDERFORMAT     0x0305
+#define WM_RENDERALLFORMATS 0x0306
+#define WM_DESTROYCLIPBOARD 0x0307
+#define WM_DRAWCLIPBOARD    0x0308
+#define WM_CHANGECBCHAIN    0x030D
+
+#define CF_TEXT     1
+#define CF_BITMAP   2
+#define CF_OEMTEXT  7
+#define CF_PALETTE  9
+#define CF_DSPBITMAP 0x82
+#define CF_FAPI     0xFFFF                      /* Kennung: aus der Kernel-Ablage */
+#define NCF         24
+#define CMAX        16384
+
+struct cfe { WORD fmt, h; BYTE synth; };
+static struct cfe cft[NCF];
+static short cfn;
+static BYTE c_open, c_chg, c_rend;
+static HWND c_wnd, c_own, c_view;
+static WORD k_len, k_sum;                       /* Kernel-Ablage zuletzt gesehen */
+static WORD c_sel;                              /* Daten aus der Kernel-Ablage */
+
+static int alive(HWND h) { return h && wptr(h) != 0; }
+
+static int held(void)
+{
+    if (c_open && c_wnd && !alive(c_wnd))
+        c_open = 0;
+    return c_open || c_rend;
+}
+
+static short cf_find(WORD f)
+{
+    short i;
+    for (i = 0; i < cfn; i++)
+        if (cft[i].fmt == f)
+            return i;
+    return -1;
+}
+
+static void cf_freeh(short i)
+{
+    WORD h = cft[i].h, f = cft[i].fmt;
+    cft[i].h = 0;
+    if (!h || h == CF_FAPI)
+        return;
+    if (f == CF_BITMAP || f == CF_PALETTE || f == CF_DSPBITMAP)
+        DeleteObject(h);
+    else
+        GlobalFree(h);
+}
+
+static void cf_clear(void)
+{
+    short i;
+    for (i = 0; i < cfn; i++)
+        cf_freeh(i);
+    cfn = 0;
+}
+
+static void own_destroy(void)
+{
+    if (alive(c_own))
+        SendMessage(c_own, WM_DESTROYCLIPBOARD, 0, 0);
+}
+
+static void draw_view(void)
+{
+    if (alive(c_view))
+        SendMessage(c_view, WM_DRAWCLIPBOARD, 0, 0);
+    else
+        c_view = 0;
+}
+
+static WORD sum(BYTE FAR *p, WORD n)
+{
+    WORD s = n, i;
+    for (i = 0; i < n; i++)
+        s = (WORD)((s << 1) | (s >> 15)) + p[i];
+    return s;
+}
+
+/* Kernel-Ablage lesen: Selektor mit den Daten (Null dahinter), Laenge */
+static WORD kget(WORD FAR *len)
+{
+    WORD s = seg_new(CMAX + 1), n;
+    *len = 0;
+    if (!s)
+        return 0;
+    n = fapi_call(FAPI_CLIPGET, s, 0, CMAX);
+    if (FAPI_FAILED(n))
+        n = 0;
+    ((char FAR *)MKFP(s, 0))[n] = 0;
+    *len = n;
+    return s;
+}
+
+static void kseen(void)
+{
+    WORD n, s = kget(&n);
+    k_len = n;
+    k_sum = s ? sum(MKFP(s, 0), n) : 0;
+    if (s)
+        seg_del(s);
+}
+
+static void cf_add(WORD f, WORD h, BYTE synth)
+{
+    if (cfn < NCF) {
+        cft[cfn].fmt = f;
+        cft[cfn].h = h;
+        cft[cfn].synth = synth;
+        cfn++;
+    }
+}
+
+/* Hat ein anderer (FAPI-Programm, Eingabefeld) Text in die Kernel-Ablage
+   gelegt, ist das der neue Inhalt */
+static void sync(void)
+{
+    WORD n, s;
+    if (c_rend)
+        return;
+    s = kget(&n);
+    if (!s)
+        return;
+    if (n != k_len || sum(MKFP(s, 0), n) != k_sum) {
+        k_len = n;
+        k_sum = sum(MKFP(s, 0), n);
+        own_destroy();
+        cf_clear();
+        c_own = 0;
+        if (n) {
+            cf_add(CF_TEXT, CF_FAPI, 0);
+            cf_add(CF_OEMTEXT, CF_FAPI, 0);
+        }
+        draw_view();
+    }
+    seg_del(s);
+}
+
+/* Text (ANSI oder OEM) in die Kernel-Ablage */
+static void kput(WORD h, int ansi)
+{
+    char FAR *p = (char FAR *)GlobalLock(h);
+    WORD n, i, s;
+    if (!p)
+        return;
+    for (n = 0; p[n] && n < CMAX - 1; n++)
+        ;
+    s = seg_new(n + 1);
+    if (s) {
+        for (i = 0; i < n; i++)
+            ((char FAR *)MKFP(s, 0))[i] = ansi ? ansi2oem(p[i]) : p[i];
+        fapi_call(FAPI_CLIPPUT, s, 0, n);
+        seg_del(s);
+    }
+    GlobalUnlock(h);
+    kseen();
+}
+
+/* Kopie eines Textblocks, umgesetzt ANSI <-> OEM */
+static WORD conv(WORD src, int to_oem)
+{
+    char FAR *p = (char FAR *)GlobalLock(src), FAR *q;
+    WORD n, i, h;
+    if (!p)
+        return 0;
+    for (n = 0; p[n] && n < 0xFFF0U; n++)
+        ;
+    h = GlobalAlloc(0x2042, n + 1);             /* DDESHARE|MOVEABLE|ZEROINIT */
+    if (h && (q = (char FAR *)GlobalLock(h)) != 0) {
+        for (i = 0; i < n; i++)
+            q[i] = to_oem ? ansi2oem(p[i]) : oem2ansi(p[i]);
+        q[n] = 0;
+        GlobalUnlock(h);
+    }
+    GlobalUnlock(src);
+    return h;
+}
+
+/* Text aus der Kernel-Ablage; der Selektor gilt bis zum naechsten Aufruf */
+static WORD fapi_text(WORD f)
+{
+    WORD n, i;
+    char FAR *p;
+    if (c_sel)
+        seg_del(c_sel);
+    c_sel = kget(&n);
+    if (!c_sel)
+        return 0;
+    p = MKFP(c_sel, 0);
+    if (f == CF_TEXT)
+        for (i = 0; i < n; i++)
+            p[i] = oem2ansi(p[i]);
+    return c_sel;
+}
+
+static WORD data(WORD f)
+{
+    short i = cf_find(f), j;
+    if (i < 0)
+        return 0;
+    if (cft[i].h == CF_FAPI)
+        return fapi_text(f);
+    if (cft[i].h)
+        return cft[i].h;
+    if (cft[i].synth) {                         /* CF_OEMTEXT <-> CF_TEXT  */
+        WORD src = data(f == CF_TEXT ? CF_OEMTEXT : CF_TEXT);
+        if (!src || (i = cf_find(f)) < 0)
+            return 0;
+        cft[i].h = conv(src, f == CF_OEMTEXT);
+        return cft[i].h;
+    }
+    if (!alive(c_own))
+        return 0;
+    c_rend++;
+    SendMessage(c_own, WM_RENDERFORMAT, f, 0);
+    c_rend--;
+    j = cf_find(f);
+    return j >= 0 && cft[j].h != CF_FAPI ? cft[j].h : 0;
+}
+
+BOOL API OpenClipboard(HWND h)
+{
+    if (held() && c_open && c_wnd != h)
+        return 0;
+    if (!c_open)
+        sync();
+    c_open = 1;
+    c_wnd = h;
+    return 1;
+}
+
+BOOL API CloseClipboard(void)
+{
+    if (!c_open || (c_wnd && !alive(c_wnd))) {
+        c_open = 0;
+        return 0;
+    }
+    c_open = 0;
+    if (c_chg) {
+        c_chg = 0;
+        if (cf_find(CF_TEXT) >= 0 && cf_find(CF_OEMTEXT) < 0)
+            cf_add(CF_OEMTEXT, 0, 1);
+        else if (cf_find(CF_OEMTEXT) >= 0 && cf_find(CF_TEXT) < 0)
+            cf_add(CF_TEXT, 0, 1);
+        draw_view();
+    }
+    return 1;
+}
+
+HWND API GetOpenClipboardWindow(void) { return held() && c_open ? c_wnd : 0; }
+HWND API GetClipboardOwner(void) { return alive(c_own) ? c_own : 0; }
+
+BOOL API EmptyClipboard(void)
+{
+    if (!held())
+        return 0;
+    own_destroy();
+    cf_clear();
+    c_own = c_wnd;
+    c_chg = 1;
+    fapi_call(FAPI_CLIPPUT, 0, 0, 0);
+    kseen();
+    return 1;
+}
+
+WORD API SetClipboardData(WORD f, WORD h)
+{
+    short i, k;
+    if (!held() || !f)
+        return 0;
+    i = cf_find(f);
+    if (i >= 0) {
+        cf_freeh(i);
+        cft[i].h = h;
+        cft[i].synth = 0;
+    } else
+        cf_add(f, h, 0);
+    if (f == CF_TEXT || f == CF_OEMTEXT)        /* abgeleitete Kopie neu    */
+        for (k = 0; k < cfn; k++)
+            if (cft[k].synth)
+                cf_freeh(k);
+    if (!c_rend)
+        c_chg = 1;
+    if (h && (f == CF_TEXT || (f == CF_OEMTEXT && cf_find(CF_TEXT) < 0)))
+        kput(h, f == CF_TEXT);
+    return h;
+}
+
+WORD API GetClipboardData(WORD f)
+{
+    if (!held())                                /* wie Windows: nur offen   */
+        return 0;
+    return data(f);
+}
+
+BOOL API IsClipboardFormatAvailable(WORD f)
+{
+    if (!c_open)
+        sync();
+    return cf_find(f) >= 0;
+}
+
+WORD API EnumClipboardFormats(WORD f)
+{
+    short i;
+    if (!held())
+        return 0;
+    if (!f)
+        return cfn ? cft[0].fmt : 0;
+    i = cf_find(f);
+    return i >= 0 && i + 1 < cfn ? cft[i + 1].fmt : 0;
+}
+
+short API CountClipboardFormats(void)
+{
+    if (!c_open)
+        sync();
+    return cfn;
+}
+
+/* Betrachterkette: nur der erste steht hier, jeder merkt sich den naechsten */
+HWND API GetClipboardViewer(void)
+{
+    if (!alive(c_view))
+        c_view = 0;
+    return c_view;
+}
+
+HWND API SetClipboardViewer(HWND h)
+{
+    HWND o = GetClipboardViewer();
+    c_view = h;
+    if (alive(h))
+        SendMessage(h, WM_DRAWCLIPBOARD, 0, 0);
+    return o;
+}
+
+BOOL API ChangeClipboardChain(HWND h, HWND next)
+{
+    HWND v = GetClipboardViewer();
+    if (!v)
+        return 0;
+    if (v == h) {                               /* Kopf: ohne Nachricht     */
+        c_view = next;
+        return 1;
+    }
+    return (BOOL)SendMessage(v, WM_CHANGECBCHAIN, h, (DWORD)next);
+}
+
+/* DestroyWindow (user.c), vor WM_DESTROY: Besitzer mit verzoegerten
+   Formaten bekommt WM_RENDERALLFORMATS */
+void clip_wdestroy(HWND h)
+{
+    short i;
+    if (h == c_own) {
+        for (i = 0; i < cfn; i++)
+            if (!cft[i].h && !cft[i].synth)
+                break;
+        if (i < cfn) {
+            c_rend++;
+            SendMessage(h, WM_RENDERALLFORMATS, 0, 0);
+            c_rend--;
+        }
+        c_own = 0;
+    }
+    if (h == c_view)
+        c_view = 0;
+}
+
+/* Einfuegen im Eingabefeld (edit.c): CF_TEXT, auch ohne offene Ablage;
+   0 = nichts */
+char FAR *clip_text(void)
+{
+    WORD h;
+    if (!c_open)
+        sync();
+    c_rend++;
+    h = data(CF_TEXT);
+    c_rend--;
+    if (!h)
+        return 0;
+    if (h == c_sel)
+        return MKFP(c_sel, 0);
+    {
+        char FAR *p = (char FAR *)GlobalLock(h);
+        if (p)
+            GlobalUnlock(h);                    /* Block bleibt bewegungslos */
+        return p;
+    }
+}

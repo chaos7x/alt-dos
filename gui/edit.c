@@ -475,129 +475,7 @@ static void set_text(struct ed FAR *e, LPCSTR s)
     redraw(e);
 }
 
-/* ---- Zwischenablage ---- */
-static WORD clip_sel;                           /* Daten fuer GetClipboardData */
-/* Offen/Besitzer wie Windows 3.1 (Win16-Vergleichstest R_USER): wer sie
-   oeffnet, haelt sie bis CloseClipboard; Lesen nur, solange offen.
-   Gibt es das oeffnende Fenster nicht mehr, gilt sie als zu. */
-static BYTE clip_isopen;
-static HWND clip_wnd, clip_own;
-static int clip_held(void)
-{
-    if (clip_isopen && clip_wnd && !wptr(clip_wnd))
-        clip_isopen = 0;
-    return clip_isopen;
-}
-BOOL API OpenClipboard(HWND h)
-{
-    if (clip_held() && clip_wnd != h)
-        return 0;
-    clip_isopen = 1;
-    clip_wnd = h;
-    return 1;
-}
-BOOL API CloseClipboard(void)
-{
-    if (!clip_held())
-        return 0;
-    clip_isopen = 0;
-    return 1;
-}
-HWND API GetOpenClipboardWindow(void) { return clip_held() ? clip_wnd : 0; }
-HWND API GetClipboardOwner(void) { return clip_own && wptr(clip_own) ? clip_own : 0; }
-BOOL API EmptyClipboard(void)
-{
-    static char z;
-    if (!clip_held())
-        return 0;
-    DosClipPut(0, &z, 0);
-    clip_own = clip_wnd;                        /* wie Windows: Besitzer */
-    return 1;
-}
-WORD API SetClipboardData(WORD fmt, WORD hm)
-{
-    char FAR *p;
-    WORD n, i, s;
-    if (fmt != 1 && fmt != 7)                   /* CF_TEXT, CF_OEMTEXT   */
-        return hm;
-    if (!hm)
-        return 0;
-    p = MKFP(hm | 7, 0);
-    for (n = 0; p[n] && n < 16383; n++)
-        ;
-    s = seg_new(n + 1);
-    if (!s)
-        return 0;
-    for (i = 0; i < n; i++)
-        ((char FAR *)MKFP(s, 0))[i] = fmt == 1 ? ansi2oem(p[i]) : p[i];
-    fapi_call(FAPI_CLIPPUT, s, 0, n);
-    seg_del(s);
-    seg_del(hm | 7);                            /* gehoert jetzt der Ablage */
-    return hm;
-}
-static WORD clip_get(char FAR * FAR *out)
-{
-    WORD n;
-    if (clip_sel) {
-        seg_del(clip_sel);
-        clip_sel = 0;
-    }
-    clip_sel = seg_new(16385);
-    if (!clip_sel)
-        return 0;
-    n = fapi_call(FAPI_CLIPGET, clip_sel, 0, 16384);
-    if (FAPI_FAILED(n))
-        n = 0;
-    *out = MKFP(clip_sel, 0);
-    (*out)[n] = 0;
-    return n;
-}
-static WORD clip_data(WORD fmt);
-WORD API GetClipboardData(WORD fmt)
-{
-    if (!clip_held())                           /* wie Windows: nur offen */
-        return 0;
-    return clip_data(fmt);
-}
-static WORD clip_data(WORD fmt)
-{
-    char FAR *p;
-    WORD n, i;
-    extern const BYTE a2o[128];
-    if (fmt != 1 && fmt != 7)
-        return 0;
-    n = clip_get(&p);
-    if (!n)
-        return 0;
-    if (fmt == 1)
-        for (i = 0; i < n; i++) {
-            BYTE c = p[i], k;
-            if (c >= 0x80) {
-                for (k = 0; k < 128 && a2o[k] != c; k++)
-                    ;
-                p[i] = k < 128 ? (char)(0x80 + k) : '_';
-            }
-        }
-    return clip_sel;
-}
-BOOL API IsClipboardFormatAvailable(WORD fmt)
-{
-    static char b[2];
-    WORD n;
-    if (fmt != 1 && fmt != 7)
-        return 0;
-    n = fapi_call(FAPI_CLIPGET, 0, (WORD)b, 1);
-    return !FAPI_FAILED(n) && n > 0;
-}
-/* Text liegt als CF_TEXT und (abgeleitet wie unter Windows) CF_OEMTEXT vor */
-WORD API EnumClipboardFormats(WORD fmt)
-{
-    if ((fmt == 0 || fmt == 1) && IsClipboardFormatAvailable(1))
-        return fmt == 0 ? 1 : 7;
-    return 0;
-}
-short API CountClipboardFormats(void) { return IsClipboardFormatAvailable(1) ? 2 : 0; }
-
+/* ---- Zwischenablage (Win16-Seite in clipbd.c) ---- */
 static void copy_sel(struct ed FAR *e)
 {
     WORD a = e->sa < e->sc ? e->sa : e->sc, b = e->sa < e->sc ? e->sc : e->sa, s, i;
@@ -614,11 +492,10 @@ static void copy_sel(struct ed FAR *e)
 }
 static void paste(struct ed FAR *e)
 {
-    char FAR *p;
+    char FAR *p = clip_text();
     WORD n, i;
-    if (!clip_data(1))
+    if (!p)
         return;
-    p = MKFP(clip_sel, 0);
     n = fstrlen(p);
     if (!e->ml)                                 /* einzeilig: bis Zeilenende */
         for (i = 0; i < n; i++)
