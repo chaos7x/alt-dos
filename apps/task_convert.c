@@ -336,7 +336,9 @@ void main(void)
         puts("Aufruf: CONVERT Laufwerk: /FS:FAT32|FAT16 bzw. /LFN:VFAT|EA\r\n");
         DosExit(4);
     }
-    if (DosGetVersion() < 0x0600) {     /* 5.x: kein FAT32 im Kernel     */
+    if (DosGetVersion() < 0x0600 &&     /* 5.x: kein FAT32 im Kernel,    */
+        !same(fs, "HPFS") &&            /* HPFS geht (FAT16 <-> HPFS)    */
+        !(same(fs, "FAT16") && DosQFSInfo(d, &fi) == 0 && same(fi.fsname, "HPFS"))) {
         puts("FAT32 gibt es erst ab AT-DOS 6.0.\r\n");
         DosExit(4);
     }

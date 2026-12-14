@@ -638,6 +638,13 @@ static int do_tofat(unsigned want)
     static unsigned char lbl[11], ser[4];
     int has_lbl = 0, ours;
 
+#ifdef NOFAT32
+    if (want == 32) {                   /* 5.x: kein FAT32 im Kernel     */
+        puts("FAT32 gibt es unter diesem AT-DOS nicht - /FS:FAT16 nehmen.\r\n");
+        return 3;
+    }
+#endif
+
     if (DosQFSInfo(drive, &tfi) || (tfi.flags & (FSI_READONLY | FSI_REMOVABLE))) {
         puts("Ung\x81ltiges Laufwerk oder schreibgesch\x81tzt.\r\n");
         return 3;
@@ -865,8 +872,10 @@ static int do_tofat(unsigned want)
         wr32(dwb + 508, 0xAA550000UL);
         if (wr_secs(1, dwb, 1) || wr_secs(7, dwb, 1))
             goto werr;
+#ifndef NOFAT32
         for (i = 0; i < 512; i++)
             dwb[i] = boot_32b[i];
+#endif
         if (wr_secs(2, dwb, 1) || wr_secs(8, dwb, 1))
             goto werr;
     }
@@ -878,14 +887,17 @@ static int do_tofat(unsigned want)
     if (want == 16) {
         for (i = 0; i < 512; i++)
             b[i] = boot_hd[i];
-    } else {
+    }
+#ifndef NOFAT32
+    else {
         for (i = 0; i < 3; i++)
             b[i] = boot_32[i];
         for (i = 0x5A; i < 510; i++)
             b[i] = boot_32[i];
     }
+#endif
     for (i = 0; i < 8; i++)
-        b[3 + i] = (unsigned char)"ALTDOS60"[i];
+        b[3 + i] = (unsigned char)ATDOS_OEM[i];
     wr16(b + 11, 512);
     b[13] = (unsigned char)t_spc;
     wr16(b + 14, t_res);
