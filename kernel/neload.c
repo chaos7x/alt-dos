@@ -1610,6 +1610,7 @@ void __far ne_hreset(int t)
 {
     ne_ihnd[t] = ne_nphnd[t] = 0;
     TXCPT(t)[1] = 0;
+    TSEL40(t) = 0;
 }
 
 unsigned __far ne_segctl(int t, unsigned op, unsigned a, unsigned b, unsigned ds)
@@ -1638,6 +1639,12 @@ unsigned __far ne_segctl(int t, unsigned op, unsigned a, unsigned b, unsigned ds
             return FAPI_ERROR;
         x[0] = q->ip; x[2] = q->sp; x[3] = q->ss;
         x[1] = q->cs;
+        return 0;
+    }
+    if (op == SEG_SEL40) {              /* Ersatz fuer Selektor 0040h  */
+        if (a && ((a & 7) != 7 || !own_seg(t, a)))
+            return FAPI_ERROR;
+        TSEL40(t) = a;
         return 0;
     }
     if (op == SEG_NPHND) {
@@ -1815,6 +1822,130 @@ unsigned __far ne_r3int(int t, void *fv)
     return r;
 }
 
+/* Selektor 0040h aus Win16-Code (6.6): Windows 3.x hat in der GDT einen
+   Eintrag 40h auf den BIOS-Datenbereich, und manche Programme laden ihn
+   fest statt ueber KERNEL.__0040H (Laufzeit-Startcode von ClipStack und
+   WPlany: #GP mit Fehlercode 0040h). Bei AT-DOS ist 40h SCRATCH2. Hat der
+   Prozess per SEG_SEL40 einen Ersatz gemeldet (GUI: Abbild des BIOS-
+   Datenbereichs), wird der Befehl hier nachgebildet: MOV Sreg, r/m16, POP
+   Sreg, LES/LDS (nur 16-Bit-Adressen; ES/SS/DS/FS/GS). -> 0 erledigt,
+   1 nicht zustaendig. Lesen ueber den Programmselektor nach LSL-Pruefung. */
+static unsigned ne_rd16(unsigned sel, unsigned off, unsigned *v)
+{
+    if (!sel || xc_lsl(sel) < off + 1 || off > 0xFFFEu)
+        return 1;
+    *v = *(unsigned __far *)MK_FP(sel, off);
+    return 0;
+}
+static unsigned short *ne_sreg(struct v86_frame *f, unsigned r)
+{
+    switch (r) {
+    case 0: return &f->es;
+    case 2: return (unsigned short *)&f->r.ss;
+    case 3: return &f->ds;
+    case 4: return (unsigned short *)f - 1;     /* FS (start.asm .pm: GS,  */
+    case 5: return (unsigned short *)f - 2;     /* FS liegen unter ES)     */
+    }
+    return 0;
+}
+static unsigned long *ne_greg(struct v86_frame *f, unsigned r)
+{
+    if (r == 4)
+        return &f->r.esp;
+    return &f->edi + (7 - r);           /* EDI ESI EBP ESP EBX EDX ECX EAX */
+}
+static unsigned ne_sel40(int t, struct v86_frame *f)
+{
+    unsigned cs = (unsigned)f->r.cs, ip = (unsigned)f->r.eip, i;
+    unsigned seg = 0xFFFF, op, m, mod, rm, ea, v, len, sel = TSEL40(t) | 3;
+    unsigned short *sr;
+    unsigned char b[8];
+    if (xc_lsl(cs) < ip + 7 || ip > 0xFFF0u)
+        return 1;
+    for (i = 0; i < 8; i++)
+        b[i] = *(unsigned char __far *)MK_FP(cs, ip + i);
+    for (i = 0; i < 4; i++) {           /* Praefixe                         */
+        op = b[i];
+        if (op == 0x26) seg = 0;
+        else if (op == 0x2E) seg = 1;
+        else if (op == 0x36) seg = 2;
+        else if (op == 0x3E) seg = 3;
+        else if (op == 0x64) seg = 4;
+        else if (op == 0x65) seg = 5;
+        else if (op == 0x66 || op == 0x67)
+            return 1;                   /* 32 Bit: nicht nachgebildet      */
+        else
+            break;
+    }
+    if (i == 4)
+        return 1;
+    op = b[i++];
+    if (op == 0x07 || op == 0x17 || op == 0x1F ||
+        (op == 0x0F && (b[i] == 0xA1 || b[i] == 0xA9))) {     /* POP Sreg */
+        unsigned r = op == 0x07 ? 0 : op == 0x17 ? 2 : op == 0x1F ? 3 :
+                     b[i] == 0xA1 ? 4 : 5;
+        if (op == 0x0F)
+            i++;
+        if (ne_rd16((unsigned)f->r.ss, (unsigned)f->r.esp, &v) || (v & 0xFFFC) != 0x40)
+            return 1;
+        *ne_sreg(f, r) = sel;
+        f->r.esp = (f->r.esp & 0xFFFF0000UL) | (unsigned)(f->r.esp + 2);
+        f->r.eip = (f->r.eip & 0xFFFF0000UL) | (unsigned)(ip + i);
+        return 0;
+    }
+    if (op != 0x8E && op != 0xC4 && op != 0xC5)
+        return 1;
+    m = b[i++];
+    mod = m >> 6;
+    rm = m & 7;
+    len = i + (mod == 1 ? 1 : mod == 2 || (mod == 0 && rm == 6) ? 2 : 0);
+    if (op == 0x8E) {
+        sr = ne_sreg(f, (m >> 3) & 7);
+        if (!sr || ((m >> 3) & 7) == 1)
+            return 1;
+        if (mod == 3) {
+            if ((*(unsigned *)ne_greg(f, rm) & 0xFFFC) != 0x40)
+                return 1;
+            *sr = sel;
+            f->r.eip = (f->r.eip & 0xFFFF0000UL) | (unsigned)(ip + len);
+            return 0;
+        }
+    } else if (mod == 3)
+        return 1;
+    /* Speicheroperand: effektive Adresse (16 Bit) */
+    {
+        /* rm: 0 BX+SI, 1 BX+DI, 2 BP+SI, 3 BP+DI, 4 SI, 5 DI, 6 BP, 7 BX */
+        if (mod == 0 && rm == 6) {
+            ea = b[i] | (unsigned)b[i + 1] << 8;
+            if (seg == 0xFFFF) seg = 3;
+        } else {
+            ea = *(unsigned *)ne_greg(f, rm < 2 || rm == 7 ? 3 : rm < 4 || rm == 6 ? 5 : rm + 2);
+            if (rm < 4)
+                ea += *(unsigned *)ne_greg(f, 6 + (rm & 1));
+            if (mod == 1)
+                ea += (signed char)b[i];
+            else if (mod == 2)
+                ea += b[i] | (unsigned)b[i + 1] << 8;
+            if (seg == 0xFFFF)
+                seg = (rm == 2 || rm == 3 || rm == 6) ? 2 : 3;
+        }
+    }
+    v = seg == 1 ? cs : *ne_sreg(f, seg);
+    if (op == 0x8E) {
+        if (ne_rd16(v, ea, &m) || (m & 0xFFFC) != 0x40)
+            return 1;
+        *sr = sel;
+    } else {                            /* LES/LDS r16, m16:16             */
+        unsigned o;
+        if (ne_rd16(v, ea + 2, &m) || (m & 0xFFFC) != 0x40 || ne_rd16(v, ea, &o))
+            return 1;
+        *(unsigned *)ne_greg(f, (b[i - 1] >> 3) & 7) = o;
+        *ne_sreg(f, op == 0xC4 ? 0 : 3) = sel;
+    }
+    f->r.eip = (f->r.eip & 0xFFFF0000UL) | (unsigned)(ip + len);
+    return 0;
+}
+
 static unsigned ne_r3int1(int t, void *fv)
 {
     struct v86_frame *f = fv;
@@ -1825,6 +1956,9 @@ static unsigned ne_r3int1(int t, void *fv)
         t = PR(t);                      /* Handler gilt fuer den Prozess  */
     if (t >= 0 && t < NTASK && f->vec == 11)
         return ne_r3np(t, f);
+    if (t >= 0 && t < NTASK && f->vec == 13 && ((unsigned)f->err & 0xFFFC) == 0x40 &&
+        TSEL40(t) && !(f->r.eflags & 0x20000UL) && !ne_sel40(t, f))
+        return 0;
     if (t < 0 || t >= NTASK || !ne_ihnd[t] || f->vec != 13 ||
         (f->err & 7) != 2 || (f->r.eflags & 0x20000UL))
         return 1;

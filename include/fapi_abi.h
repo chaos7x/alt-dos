@@ -407,6 +407,12 @@ struct fapi_segdesc { unsigned long base, limit; unsigned short acc; };
                                        zurueck, sondern macht anderswo weiter
                                        oder beendet den Prozess.        */
 struct fapi_xcpt_reg { unsigned short ip, cs, sp, ss; };
+#define SEG_SEL40           13      /* CX = eigener Datenselektor als Ersatz
+                                       fuer Selektor 0040h (6.6, wie der
+                                       GDT-Eintrag 40h von Windows 3.x auf
+                                       den BIOS-Datenbereich), 0 = aus:
+                                       MOV Sreg, POP Sreg, LES/LDS mit 0040h
+                                       aus Ring 3 laden dann ihn statt #GP */
 struct fapi_xcpt_info {
     unsigned short vec, err;            /* Ausnahme, Fehlercode           */
     unsigned short ip, cs, flags, sp, ss, ds, es;   /* beim Fehler        */

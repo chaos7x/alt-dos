@@ -475,3 +475,21 @@ hat danach 21 Byte frei). Nutzer: GUI.EXE (Schutzverletzung beendet nur
 das Win16-Programm, `docs/GUI-WIN16.md`). Geprüft in QEMU und 86Box
 asus386 mit W16TEST `/F`.
 
+### Selektor 0040h aus Win16-Code (6.6, 14.12.2026)
+
+Windows 3.x hat in der GDT einen Eintrag 40h auf den BIOS-Datenbereich,
+und manche Programme laden ihn fest statt über `KERNEL.__0040H`
+(ClipStack und WPlany aus dem Simtel-Archiv: #GP mit Fehlercode 0040h
+gleich beim Start). Bei AT-DOS ist 40h `SCRATCH2`. FAPI_SEGCTL
+`SEG_SEL40` (13): CX = eigener Datenselektor als Ersatz (0 = aus),
+Ablage `TSEL40` bei TD_CS+48, zurückgesetzt in `ne_hreset`. Ein #GP mit
+Fehlercode 0040h–0043h aus Ring 3 geht in `ne_r3int1` an `ne_sel40`
+(neload.c, KTEXT5): der Befehl wird nachgebildet – `MOV Sreg, r/m16`,
+`POP Sreg` und `LES`/`LDS` mit 16-Bit-Adressen, Ziel ES/SS/DS/FS/GS
+(FS/GS liegen im Rahmen von start.asm `.pm` unter ES) –, das Register
+bekommt den Ersatz, IP läuft weiter. Präfixe 66h/67h und andere Befehle
+gehen wie bisher an den Ausnahme-Handler. Code liest nur nach LSL-Prüfung
+über den Programmselektor; keine Tabellen (FAR_DATA zwischen Code und
+DGROUP bricht build.sh ab). Nutzer: GUI.EXE (Abbild des BIOS-
+Datenbereichs, `docs/GUI-WIN16.md`). Geprüft in QEMU.
+
