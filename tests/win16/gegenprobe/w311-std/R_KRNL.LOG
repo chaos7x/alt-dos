@@ -148,6 +148,15 @@ KERNEL.File.Find.AX.keinTreffer 10012
 KERNEL.File.Find.AX.Pfadfehlt 10003
 KERNEL.File.Find.AX.Muster 0
 KERNEL.File.Find.AX.Muster.Ende 10012
+KERNEL.File.Attr.C.Stamm 10
+KERNEL.File.Attr.A.Stamm 10
+KERNEL.File.Attr.C.ohneStrich 10003
+KERNEL.File.Attr.C.Punkt 10
+KERNEL.File.Attr.C.DOS 10
+KERNEL.File.Attr.C.DOS.Strich 10003
+KERNEL.File.Attr.A.Datei 20
+KERNEL.File.Attr.A.fehlt 10002
+KERNEL.File.Attr.A.Pfadfehlt 10003
 KERNEL.Module.GetModuleHandle.KERNEL ja
 KERNEL.Module.GetModuleHandle.kernel ja
 KERNEL.Module.GetModuleHandle.fehlt 0

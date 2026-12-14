@@ -38,3 +38,6 @@ GDI.Bild.DIB1.SetDIBitsToDevice* gewollt wie DIB4.SetDIBitsToDevice
 MF.Text.r14 gewollt eigene Systemschrift: GetObject(SYSTEM_FONT) liefert Hoehe und Namen, nicht Breite 7/fett/Familie der VGA-Systemschrift von Windows 3.1 (Satz CREATEFONTINDIRECT beim Waehlen der festen Schrift)
 KERNEL.Profile.Get.leerzeichen frei Windows 3.1 liefert frisch geschriebene Werte bis zum Neuladen ungekuerzt aus dem Zwischenspeicher; AT-DOS kuerzt vorn wie beim Lesen aus der Datei
 KERNEL.Profile.Roh.I.geschrieben frei wie Get.leerzeichen (Zwischenspeicher von Windows 3.1)
+PRN.Create.RC_BANDING gewollt eigener Druckertreiber legt die ganze Seite als Bitmap an, Banding nicht noetig (NEXTBAND liefert die Seite als ein Band)
+PRN.Treiber.dmDeviceName gewollt eigener Drucker "AT-DOS Laserdrucker" statt des Windows-Treibers
+PRN.Treiber.ResetDC.getauscht frei Raender im Querformat wie PCL am logischen Blatt (1/4 Zoll seitlich, 1/6 Zoll oben); die Flaeche ist quer, aber nicht genau getauscht

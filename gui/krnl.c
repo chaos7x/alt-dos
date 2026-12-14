@@ -1136,6 +1136,7 @@ static int wm_rec(const char *p, const char FAR *n)
 }
 
 /* Eintrag einer Datei (fbuf) ueber DosFindEntry suchen -> fd_e */
+static BYTE f_nodir;                    /* f_ent: Verzeichnis leer/fehlt */
 static int f_ent(void)
 {
     static char dir[260];
@@ -1157,8 +1158,10 @@ static int f_ent(void)
     }
     for (i = 0; ; i++) {
         x = fapi_call(FAPI_FINDENTRY, (WORD)&fd_e, i, dir[0] ? (WORD)dir : 0);
-        if (FAPI_FAILED(x))
+        if (FAPI_FAILED(x)) {
+            f_nodir = i == 0;
             return 0;
+        }
         if (wmatch(b, fd_e.name))
             return 1;
     }
@@ -2062,13 +2065,24 @@ static void dos_int1(void FAR *rv)
         fstrncpy(fbuf, MKFP(r->ds, r->dx), sizeof(fbuf));
         if ((r->ax & 0xFF) == 0) {
             char *q = fbuf[0] && fbuf[1] == ':' ? fbuf + 2 : fbuf;
+            WORD n = fstrlen(q);
+            /* wie Windows 3.1/MS-DOS 6.22 (R_KRNL File.Attr.*): "C:\\" und
+               "C:\\." 10h, "C:" und "C:\\DOS\\" Fehler 3, "\\." am Ende
+               gilt als das Verzeichnis selbst */
+            if (n >= 2 && q[n - 1] == '.' && (q[n - 2] == '\\' || q[n - 2] == '/'))
+                q[n -= (n == 2 ? 1 : 2)] = 0;
+            if (!n || (n > 1 && (q[n - 1] == '\\' || q[n - 1] == '/'))) {
+                err(r, 3);
+                return;
+            }
             if ((q[0] == '\\' || q[0] == '/') && !q[1]) {
                 r->cx = 0x10;                   /* Stamm: Verzeichnis (Corel-
                                                    Setup prueft "C:\\")    */
                 ok(r);
                 return;
             }
-            if (!f_ent()) { err(r, 2); return; }
+            f_nodir = 0;
+            if (!f_ent()) { err(r, f_nodir ? 3 : 2); return; }
             r->cx = fd_e.attr;
             ok(r);
         } else {

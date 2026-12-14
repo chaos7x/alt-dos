@@ -3686,6 +3686,13 @@ DWORD API GetNearestColor(HDC h, DWORD c)
 {
     struct dcs FAR *d = dptr(h);
     struct bmp *b;
+    if (d && d->mem && (b = bptr(d->bmo)) != 0 && b->np == 1 && prn_isbm(d->bmo)) {
+        /* Drucker rastert Grau: Helligkeit (5R + 9G + 2B) / 16 wie
+           HPPCL.DRV (gemessen, R_PRN Zustand.NearestColor.*) */
+        WORD g = (WORD)(5 * (WORD)(BYTE)c + 9 * (WORD)(BYTE)(c >> 8) +
+                        2 * (WORD)(BYTE)(c >> 16)) >> 4;
+        return ((DWORD)g << 16) | (g << 8) | g;
+    }
     if (d && d->mem && (b = bptr(d->bmo)) != 0 && b->np == 1)
         return MONO16(rgb2c(c)) ? 0xFFFFFFUL : 0;   /* einfarbige Bitmap */
     return px_rgb(rp(c));

@@ -267,6 +267,7 @@ static struct prn {
     BYTE  ic;                   /* nur Auskunft (CreateIC)               */
     BYTE  color;                /* Farbdrucker: Seite in GUI-Farben      */
     BYTE  doc, page, band, err;
+    BYTE  sp;                   /* StartPage (bzw. StartDoc) seit EndPage */
     BYTE  ps, pgh;              /* PostScript; Seitenkopf schon geschrieben */
     BYTE  ctld;                 /* Ausgabe an LPT/COM: Strg+D am Ende    */
     BYTE  spool;                /* Auftrag geht in eine Spooldatei       */
@@ -409,11 +410,46 @@ static HDC prn_new(LPCSTR dev, LPCSTR prt, const BYTE FAR *dm, BYTE ic)
     return p->dc;
 }
 
+/* Treibername bekannt? ATPCL oder ein Treiber aus [devices] (die
+   Drucker, die Windows-Setup eingetragen hat, druckt der eigene Treiber);
+   Windows 3.1 gibt fuer einen unbekannten Treiber 0 (R_PRN) */
+static int ncmp(LPCSTR a, LPCSTR b, WORD n)
+{
+    char x, y;
+    for (; n; n--, a++, b++) {
+        x = *a; y = *b;
+        if (x >= 'a' && x <= 'z') x -= 32;
+        if (y >= 'a' && y <= 'z') y -= 32;
+        if (x != y)
+            return 1;
+    }
+    return 0;
+}
+static int drv_ok(LPCSTR drv)
+{
+    static char keys[512], v[40];
+    char *k;
+    WORD n;
+    if (!drv)
+        return 1;
+    for (n = 0; drv[n] && drv[n] != '.'; n++)
+        ;
+    if (n == sizeof(DRVNAME) - 1 && !ncmp(drv, DRVNAME, n))
+        return 1;
+    GetProfileString("devices", (LPCSTR)0, "", keys, sizeof(keys));
+    for (k = keys; *k; k += fstrlen(k) + 1) {
+        GetProfileString("devices", k, "", v, sizeof(v));
+        if (!ncmp(v, drv, n) && (v[n] == ',' || !v[n]))
+            return 1;
+    }
+    return 0;
+}
+
 HDC API CreateDC(LPCSTR drv, LPCSTR dev, LPCSTR prt, LPVOID init)
 {
     if (drv && !fstricmp(drv, "DISPLAY"))
         return dc_get(0, 0, 0);
-    if (!drv && !dev)
+    if ((!drv && !dev) || !drv_ok(drv))
         return 0;
     return prn_new(dev, prt, (const BYTE FAR *)init, 0);
 }
@@ -421,7 +457,7 @@ HDC API CreateIC(LPCSTR drv, LPCSTR dev, LPCSTR prt, LPVOID init)
 {
     if (drv && !fstricmp(drv, "DISPLAY"))
         return dc_get(0, 0, 0);
-    if (!drv && !dev)
+    if ((!drv && !dev) || !drv_ok(drv))
         return 0;
     return prn_new(dev, prt, (const BYTE FAR *)init, 1);
 }
@@ -1032,7 +1068,9 @@ static int page_out(struct prn *p)
 /* ---- Auftrag und Seiten -------------------------------------------- */
 static short doc_start(struct prn *p, LPCSTR o)
 {
-    if (!p || p->ic)
+    if (p && p->ic)                             /* Auskunft: nur Antwort  */
+        return 1;
+    if (!p)
         return -1;
     if (p->doc)
         return 1;
@@ -1041,6 +1079,7 @@ static short doc_start(struct prn *p, LPCSTR o)
         return -1;
     }
     p->doc = 1;
+    p->sp = 1;
     p->npage = 0;
     if (p->ps)
         ps_head(p);
@@ -1060,10 +1099,13 @@ static short page_end(struct prn *p)
         return p->err ? -1 : -2;                /* SP_ERROR, SP_APPABORT */
     return 1;
 }
+/* ohne laufenden Auftrag melden EndDoc/AbortDoc wie Windows 3.1 Erfolg */
 static short doc_end(struct prn *p)
 {
-    if (!p || !p->doc)
+    if (!p)
         return -1;
+    if (!p->doc)
+        return 1;
     if (p->ps)
         ps_trail(p);
     else
@@ -1080,8 +1122,10 @@ static short doc_end(struct prn *p)
 }
 static short doc_abort(struct prn *p)
 {
-    if (!p || !p->doc)
+    if (!p)
         return -1;
+    if (!p->doc)
+        return 1;
     out_close(p);
     if (p->spool) {                             /* nichts drucken        */
         DeleteFile(p->spf);
@@ -1102,18 +1146,33 @@ short API StartDoc(HDC h, const void FAR *di)
     if (p && !p->doc && di && *(const short FAR *)di >= 6 &&
         (t = *(LPCSTR const FAR *)((const BYTE FAR *)di + 2)) != 0)
         fstrncpy(p->title, t, sizeof(p->title));
+    if (p && p->doc)                            /* schon offen: 0        */
+        return 0;
     return doc_start(p, o);
 }
+/* Windows 3.1 (R_PRN): StartPage ohne Auftrag 1, EndPage ohne StartPage
+   davor -1 (NEWFRAME dagegen geht immer) */
 short API StartPage(HDC h)
 {
     struct prn *p = pdc(h);
-    if (!p || !p->doc)
+    if (!p)
         return -1;
+    if (!p->doc)
+        return 1;
     if (!p->page)
         page_clear(p);
+    p->sp = 1;
     return 1;
 }
-short API EndPage(HDC h) { return page_end(pdc(h)); }
+short API EndPage(HDC h)
+{
+    struct prn *p = pdc(h);
+    if (p && p->doc && !p->sp)
+        return -1;
+    if (p)
+        p->sp = 0;
+    return page_end(p);
+}
 short API EndDoc(HDC h) { return doc_end(pdc(h)); }
 short API AbortDoc(HDC h) { return doc_abort(pdc(h)); }
 short API SetAbortProc(HDC h, DWORD proc)
@@ -1179,6 +1238,9 @@ short API Escape(HDC h, short e, short n, LPCSTR in, LPVOID out)
     POINT FAR *pt = (POINT FAR *)out;
     if (!p) {                                   /* Metadatei: aufzeichnen */
         short r = gx_escape(h, e, n, in);
+        /* Bildschirm: QUERYESCSUPPORT kennt nur sich selbst (R_PRN) */
+        if (r < 0 && e == QUERYESCSUPPORT && in && *(const short FAR *)in == QUERYESCSUPPORT)
+            return 1;
         return r < 0 ? 0 : r;
     }
     switch (e) {
@@ -1705,8 +1767,10 @@ DWORD API DeviceCapabilities(LPCSTR dev, LPCSTR prt, WORD cap, LPSTR out, const 
         return 2;
     case 17: return 90;
     case 18: return 99;
+    case 4: case 5: case 14:
+        return 0;
     }
-    return 0;
+    return 0xFFFFFFFFUL;                        /* unbekannt: -1 wie HPPCL */
 }
 /* ExtDeviceMode: DM_UPDATE 1, DM_COPY 2, DM_PROMPT 4, DM_MODIFY 8 */
 short API ExtDeviceMode(HWND w, WORD hdrv, BYTE FAR *out, LPCSTR dev, LPCSTR prt,

@@ -650,8 +650,9 @@ Was erledigt ist, steht mit Prüfung in den Dokumenten unter `docs/`
   Text und Schriften mit eigener Testschrift `R_TEST.FON` aus
   `tools/mkfon.py`, 0 ungeklärt, 14.12.2026; `gui/demo/r_mf.c`:
   Metadateien (Sätze Wort für Wort, Metadatei-DC zeichnet nicht), 4
-  Bildpunkt-Reste, 14.12.2026; als Nächstes
-  Drucker-DCs, Paletten, Zwischenablage/DDE/OLE/Hooks, die R_GDI-
+  Bildpunkt-Reste, 14.12.2026; `gui/demo/r_prn.c`: Drucker-DCs
+  (WfW-VM mit HP LaserJet Series II, Treiberwerte nur als Umgebung),
+  14.12.2026; als Nächstes Paletten, Zwischenablage/DDE/OLE/Hooks, die R_GDI-
   Ellipsenreste zum Schluss) – `docs/WIN16-TEST.md`.
 - **GUI mit 2 MB** erledigt (11.12.2026, vom Nutzer vorgezogen: der
   NE-Lader lädt Segment für Segment in den Programmbereich,

@@ -13,6 +13,7 @@ static char b[256];
 static void t_tmpforce(void);
 static void t_wild(void);
 static void t_findax(void);
+static void t_attr(void);
 
 static void t_atom(void)
 {
@@ -276,6 +277,7 @@ static void t_file(void)
     t_tmpforce();
     t_wild();
     t_findax();
+    t_attr();
 }
 
 /* INT 21h mit DS:DX = p (39h MKDIR, 3Ah RMDIR, 3Bh CHDIR); Rueckgabe AX,
@@ -460,6 +462,39 @@ static void t_findax(void)
         n++;
     }
     lg_hex("Find.AX.Muster.Ende", v);
+}
+
+/* INT 21h 4300h (Attribute lesen) roh: CF * 10000h + CX bzw. AX
+   (Bitte der Sitzung mit den selbstladenden Programmen: Stammverzeichnis) */
+static DWORD dos_attr(LPCSTR p)
+{
+    WORD s = SELECTOROF(p), o = OFFSETOF(p), r = 0, cf = 0;
+    _asm {
+        push ds
+        mov ax, 4300h
+        mov dx, o
+        mov ds, s
+        int 21h
+        pop ds
+        mov r, cx
+        jnc ok
+        mov r, ax
+        mov cf, 1
+    ok:
+    }
+    return ((DWORD)cf << 16) | r;
+}
+static void t_attr(void)
+{
+    lg_hex("Attr.C.Stamm", dos_attr("C:\\"));
+    lg_hex("Attr.A.Stamm", dos_attr("A:\\"));
+    lg_hex("Attr.C.ohneStrich", dos_attr("C:"));
+    lg_hex("Attr.C.Punkt", dos_attr("C:\\."));
+    lg_hex("Attr.C.DOS", dos_attr("C:\\DOS"));
+    lg_hex("Attr.C.DOS.Strich", dos_attr("C:\\DOS\\"));
+    lg_hex("Attr.A.Datei", dos_attr("A:\\R_KRNL.EXE"));
+    lg_hex("Attr.A.fehlt", dos_attr("A:\\NIXDA.XYZ"));
+    lg_hex("Attr.A.Pfadfehlt", dos_attr("A:\\NIXDA\\X.Y"));
 }
 
 /* Platzhalter der Dateisuche (WinVN sucht mit "*." Dateien ohne Endung):

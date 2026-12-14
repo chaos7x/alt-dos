@@ -1148,6 +1148,39 @@ bei Linien), Endpunkt einer Sehne bei gerader Ellipsenhöhe, ein
 Gleichstand auf einer steilen Kante. Gegenprobe Windows 3.11 erweitert
 und Standard: alle 313 Werte gleich.
 
+### Drucker-DCs (R_PRN, 14.12.2026)
+
+`gui/demo/r_prn.c` nimmt den Vorgabedrucker aus `[windows] device=`.
+In der WfW-VM ist dafür „HP LaserJet Series II“ (HPPCL.DRV, UNIDRV.DLL
+von der WfW-CD, `spooler=no`, Anschluss LPT1:) eingerichtet; unter
+AT-DOS ist es der eingebaute „AT-DOS Laserdrucker“. Was am Treiber
+hängt (Seitengröße, Ränder, RASTERCAPS, Schriften, QUERYESCSUPPORT je
+Escape), steht als Umgebung (`env.`) nur gegenübergestellt; verglichen
+werden die treiberunabhängigen Regeln. Ausgaben gehen über
+`DOCINFO.lpszOutput` in Dateien auf A:.
+
+Gemessen und umgesetzt (`gui/print.c`, `gui/gdi.c`):
+
+- CreateDC/CreateIC mit unbekanntem Treiber geben 0 – bekannt sind
+  ATPCL und jeder Treiber aus `[devices]`.
+- Ablauf: StartPage ohne Auftrag 1, EndPage ohne StartPage davor −1
+  (NEWFRAME dagegen immer), StartDoc bei offenem Auftrag 0, EndDoc und
+  AbortDoc ohne Auftrag (auch doppelt, nach AbortDoc) 1, Escape STARTDOC
+  auf einem Auskunfts-DC 1.
+- GetNearestColor auf dem einfarbigen Drucker liefert Grau mit der
+  Helligkeit (5R + 9G + 2B) / 16 (rot → 4F4F4F).
+- QUERYESCSUPPORT auf dem Bildschirm kennt nur sich selbst.
+- DeviceCapabilities mit unbekannter Nummer −1.
+
+Gewollt/frei: RC_BANDING (die ganze Seite ist eine Bitmap), der
+Gerätename, und ResetDC quer tauscht die Fläche nicht genau (Ränder wie
+PCL am logischen Blatt).
+
+Dazu (Bitte der Sitzung mit den selbstladenden Programmen) in R_KRNL
+INT 21h 4300h: „C:\“, „A:\“, „C:\.“ und ein Verzeichnis liefern 10h,
+„C:“ und „C:\DOS\“ Fehler 3, fehlende Datei 2, fehlender Pfad 3 –
+`gui/krnl.c` antwortet jetzt gleich.
+
 ## Grenzen und Regeln
 
 - Prüfstufen: die Tests sind Programmlogik, QEMU genügt für AT-DOS;
