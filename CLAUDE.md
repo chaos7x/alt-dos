@@ -446,6 +446,16 @@ reservierte Paletteneinträge im Hintergrund (pal.c); 009f5b4 Schrift im
 DC vor WM_DRAWITEM (dlg.c/combo.c); 0d26f98 hInstance ohne Modul in
 `find_class`, `ds_fb` in `ds_of_code` (Delphi-TMemo).
 
+(71) Systemverzeichnisse (main ff5aeee, `docs/SYSTEM-DATEN.md`
+„Systemverzeichnisse“, 14.12.2026): Windows-Verzeichnis `X:\DOS` statt
+`X:\DOS\GUI` (gui/ini.c `windir`, alte Installationen mit
+`\DOS\GUI\WIN.INI` behalten es), REGSRV sucht ATREG.REG ebenso, Symbole
+in build.sh nach `DOS/`; SYS lässt Win16-Dateien in `\DOS`/`\DOS\SYSTEM`
+liegen (`foreign`), `/A` mit `\DOS\FONTS` und `\DOS\GUI`, ATSYS mit
+`DOS\FONTS\`; VerInstallFile ersetzt keine FX-Programme, VIF-Werte
+berichtigt (gui/cpl.c). Alles 286-tauglich; Diskette 1 von 5.x auf Platz
+für SYS.EXE prüfen.
+
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
 dorthin baut per CI das Release `vX.Y` mit `--latest=false` („neueste“
