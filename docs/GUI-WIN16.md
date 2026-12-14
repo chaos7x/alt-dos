@@ -4066,7 +4066,54 @@ den Dialog aus MFCOLEUI (leere Liste – keine Server angemeldet), Ende
 sauber; mit einer Attrappe COMPOBJ.DLL in `\DOS\SYSTEM` nimmt der
 Lader die Datei statt der eingebauten Module. Testreihe unverändert
 (41), Notepad pixelgleich. Stufe 2 (Verbunddateien nach Wines
-`storage.c`, Registrierung der Server, Einbetten) folgt.
+`storage.c`, Registrierung der Server, Einbetten) folgt – Verbunddateien
+im nächsten Abschnitt.
+
+## OLE 2 Stufe 2: Verbunddateien und Speicherströme (14.12.2026, 6.6)
+
+Freigabe wie Stufe 1 („nimm aus Wine alles, was hilft“). STORAGE.DLL
+ist jetzt echt (`gui/stg.c`, gemeinsame Kopfdatei `gui/ole2.h`); das
+Format nach [MS-CFB] und [MS-OLEDS], nachgelesen in `storage.c`/
+`storage32.c` von Wine-20020228 (X11), Code eigen.
+
+- **Verbunddateien** (StgCreateDocfile, StgOpenStorage,
+  StgCreateDocfileOnILockBytes, StgOpenStorageOnILockBytes,
+  StgIsStorageFile/-ILockBytes, StgSetTimes): die ganze Datei wird beim
+  Öffnen in globale Blöcke gelesen (Kopf, FAT über DIFAT, Verzeichnis,
+  Mini-FAT, Mini-Strom; Version 3 und 4, Bäume mit Schleifenschutz) und
+  bei Commit am Stück neu geschrieben (Version 3, 512-Byte-Sektoren,
+  Ströme unter 4096 Byte im Mini-Strom, Geschwisterbaum ausgeglichen
+  rot-schwarz in der Sortierung von [MS-CFB]). Direkt- und
+  Transaktionsmodus (Revert des Stamms liest neu), DELETEONRELEASE,
+  temporäre Datei bei Namen NULL, bis 16 Dateien und 700 Einträge je
+  Datei offen. IStorage (alle 18 Methoden, CopyTo/MoveElementTo über
+  die Schnittstellen, also auch zwischen fremden Objekten), IStream
+  (14), IEnumSTATSTG.
+- **Speicherströme**: CreateStreamOnHGlobal, CreateILockBytesOnHGlobal,
+  GetHGlobalFromStream/-ILockBytes; Verbunddateien auf fremden
+  ILockBytes rufen deren Methoden.
+- **Klasse und Format**: ReadClassStg/WriteClassStg, ReadClassStm/
+  WriteClassStm, Read/WriteFmtUserTypeStg (Strom „\1CompObj“ nach
+  [MS-OLEDS] 2.3.8), SetConvertStg, OleSave (wie Wine: GetClassID,
+  WriteClassStg, Save, Commit). Neue Ordinalzahlen OLE2 20 ReadClassStm,
+  STORAGE 6/7.
+- Diskette 3 war wieder voll: CONHOST.EXE und NET.EXE liegen jetzt auf
+  Diskette 5 (`HDDOS5`).
+- Objekte (Speicher, Ströme, Aufzählungen) liegen in einem Vorrat von
+  400 Plätzen; endet ein Programm, ohne sie freizugeben, räumt der
+  nächste Aufruf sie ab.
+
+Geprüft in QEMU mit `gui/demo/r_stg.c` (R_STG.EXE, lädt die drei Module
+über LoadLibrary): Anlegen, Schreiben, Seek/SetSize, Unterspeicher,
+Klasse, FmtUserType, Fehlercodes, Ändern/Umbenennen/Löschen, Speicher-
+ströme, Verbunddatei auf ILockBytes, temporäre Datei; dazu vier echte
+Office-Dateien aus den Testdaten von Apache POI (nur unter
+/tmp/claude-0, Word/Excel bis 898 KB mit verschachteltem ObjectPool):
+ganz gelesen, per CopyTo kopiert. Die geschriebenen Dateien liest
+`olefile` (Python) streng ohne Befund, alle Ströme byte-gleich mit den
+Vorlagen. Testreihe unverändert (42 = 41 + R_PAL8 ohne Ist), Notepad
+pixelgleich. Offen in Stufe 2: Registrierung der Server
+(CLSIDFromProgID, OleRegGetUserType …) und Einbetten.
 
 ## Verlauf aus CLAUDE.md
 

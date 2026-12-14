@@ -192,7 +192,10 @@ vergleicht die Protokolle.
   Delphi-TMemo mit eigenem Datenblock (PM16), WM_SIZE-Art beim ersten
   Zeigen und WM_QUERYOPEN (Calmira), Desktop-Fenster, ScrollDC in
   Speicher-DCs und StretchBlt ohne Streckung (WNeko), OLE 2 Stufe 1
-  (TextPad, KwikDraw) – `docs/GUI-WIN16.md`.
+  (TextPad, KwikDraw), Verbunddateien mit eigenem Test `gui/demo/r_stg.c`
+  (R_STG.EXE: eigene Datei und echte Office-Dateien lesen/kopieren,
+  Ergebnis mit `olefile` gegengeprüft; kein Soll aus WfW, das OLE 2
+  nicht mitbringt) – `docs/GUI-WIN16.md`.
 
 ### D. Vorlage: die Win32-Tests von Wine
 

@@ -14,10 +14,10 @@
  * Echt sind: Ein-/Ausschalten, Speicher (IMalloc ueber globale Bloecke),
  * Klassenregister des Programms (CoRegisterClassObject, CoGetClassObject,
  * CoCreateInstance auf eigene Klassen), GUID-Texte, Datumsumrechnung, die
- * IIDs als Daten, OleDuplicateData/ReleaseStgMedium. Einbetten, Monikers,
- * Verbunddateien, Zwischenablage und Ziehen ueber OLE melden "nicht
- * vorhanden" mit den Fehlercodes von OLE 2 - die Programme schalten diese
- * Teile dann ab (Stufe 2).
+ * IIDs als Daten, OleDuplicateData/ReleaseStgMedium. Verbunddateien und
+ * Speicherstroeme (Stufe 2) stehen in gui/stg.c. Einbetten, Monikers,
+ * Zwischenablage und Ziehen ueber OLE melden "nicht vorhanden" mit den
+ * Fehlercodes von OLE 2 - die Programme schalten diese Teile dann ab.
  *
  * Vorrang: liegt eine echte COMPOBJ.DLL im Suchweg (Office 4.x bringt
  * OLE 2 von Microsoft mit), gelten alle drei Module als nicht eingebaut
@@ -29,39 +29,16 @@
  */
 #include "gui.h"
 
-WORD  API GlobalAlloc(WORD flags, DWORD size);
-WORD  API GlobalReAlloc(WORD h, DWORD size, WORD flags);
-WORD  API GlobalFree(WORD h);
-DWORD API GlobalSize(WORD h);
-DWORD API GlobalLock(WORD h);
+#include "ole2.h"
+
 WORD  API LoadLibrary(LPCSTR name);
 void  API FreeLibrary(WORD h);
-long __cdecl call16c(void FAR *fn, WORD ds, WORD nw, WORD FAR *w);
-void  API hmemcpy(void FAR *d, const void FAR *s, DWORD n);
 
-typedef DWORD HRES;
-#define S_OK                  0x00000000UL
-#define S_FALSE               0x00000001UL
-#define E_NOTIMPL             0x80000001UL
-#define E_OUTOFMEMORY         0x80000002UL
-#define E_INVALIDARG          0x80000003UL
-#define E_NOINTERFACE         0x80000004UL
-#define E_FAIL                0x80000008UL
-#define CO_E_CLASSSTRING      0x800401F3UL
-#define REGDB_E_CLASSNOTREG   0x80040154UL
-#define CLIPBRD_E_CANT_OPEN   0x800401D0UL
-#define DRAGDROP_S_CANCEL     0x00040101UL
-#define STG_E_FILENOTFOUND    0x80030002UL
-#define OLE_E_NOTRUNNING      0x80040005UL
-
-typedef struct { DWORD d1; WORD d2, d3; BYTE d4[8]; } GUID16;
-typedef void FAR *PUNK;                         /* Zeiger auf Objekt (vtbl zuerst) */
-
-static void ole_log(const char __far *s)
+void ole_log(const char __far *s)
 {
     glogfs(s, "");
 }
-static short gcmp(const void FAR *a, const void FAR *b)    /* 0: gleiche GUID */
+short ole_gcmp(const void FAR *a, const void FAR *b)       /* 0: gleiche GUID */
 {
     const BYTE FAR *x = (const BYTE FAR *)a, FAR *y = (const BYTE FAR *)b;
     WORD i;
@@ -132,6 +109,23 @@ static DWORD meth(PUNK o, WORD k, WORD nw)
                           nw, mw);
 }
 static void mw_ptr(WORD i, const void FAR *p) { mw[i] = OFFOF(p); mw[i + 1] = SELOF(p); }
+DWORD ole_meth(PUNK o, WORD k, WORD nw, WORD FAR *w)
+{
+    void FAR * FAR *vt;
+    void FAR *fn;
+    if (!o)
+        return E_INVALIDARG;
+    vt = *(void FAR * FAR * FAR *)o;
+    fn = vt[k];
+    w[0] = OFFOF(o); w[1] = SELOF(o);
+    return (DWORD)call16c(fn, ds_of_code(SELOF(fn), cur_task >= 0 ? wt[cur_task].hinst : 0),
+                          nw, w);
+}
+int ole_isiid(const GUID16 FAR *r, WORD n)
+{
+    return r && r->d1 == n && !r->d2 && !r->d3 && r->d4[0] == 0xC0 && !r->d4[1]
+        && !r->d4[2] && !r->d4[3] && !r->d4[4] && !r->d4[5] && !r->d4[6] && r->d4[7] == 0x46;
+}
 
 /* ---- IMalloc: ein Objekt fuer alle, Bloecke aus GlobalAlloc ---- */
 static HRES APIC m_qi(PUNK t, const GUID16 FAR *r, void FAR * FAR *pv);
@@ -162,6 +156,8 @@ static void FAR * APIC m_realloc(PUNK t, void FAR *p, DWORD cb)
     h = GlobalReAlloc(SELOF(p), cb, 0x0002);
     return h ? (void FAR *)GlobalLock(h) : 0;
 }
+void FAR *ole_malloc(DWORD n) { return m_alloc(0, n); }
+void ole_mfree(void FAR *p) { m_free(0, p); }
 static DWORD APIC m_size(PUNK t, void FAR *p) { (void)t; return p ? GlobalSize(SELOF(p)) : 0; }
 static short APIC m_did(PUNK t, void FAR *p) { (void)t; return p && !OFFOF(p) ? 1 : -1; }
 static void APIC m_heapmin(PUNK t) { (void)t; }
@@ -227,7 +223,7 @@ HRES API CoGetClassObject(const GUID16 FAR *id, DWORD ctx, void FAR *res, const 
     (void)ctx; (void)res;
     if (pv) *pv = 0;
     for (i = 0; i < NCLS; i++)
-        if (creg[i].f && !gcmp((void FAR *)&creg[i].id, id)) {
+        if (creg[i].f && !ole_gcmp((void FAR *)&creg[i].id, id)) {
             mw_ptr(2, iid); mw_ptr(4, pv);
             return meth(creg[i].f, 0, 6);       /* QueryInterface        */
         }
@@ -255,7 +251,7 @@ void API CoFreeAllLibraries(void) { }
 void API CoFreeUnusedLibraries(void) { }
 BOOL API IsEqualGUID(const GUID16 FAR *a, const GUID16 FAR *b)
 {
-    return a && b && !gcmp(a, b);
+    return a && b && !ole_gcmp(a, b);
 }
 
 static const char __far hexd[] = "0123456789ABCDEF";
@@ -481,17 +477,9 @@ HRES API OleCreateLinkToFile(LPCSTR fn, const GUID16 FAR *i, DWORD r, void FAR *
 { (void)fn; (void)i; (void)r; (void)f; (void)cs; (void)st; return no_obj(pv, "OLE2: OleCreateLinkToFile"); }
 HRES API OleLoad(PUNK st, const GUID16 FAR *i, PUNK cs, void FAR * FAR *pv)
 { (void)st; (void)i; (void)cs; return no_obj(pv, "OLE2: OleLoad"); }
-HRES API OleSave(PUNK ps, PUNK st, BOOL same) { (void)ps; (void)st; (void)same; return E_NOTIMPL; }
 HRES API OleRun(PUNK o) { (void)o; return S_OK; }
 BOOL API OleIsRunning(PUNK o) { (void)o; return 0; }
 HRES API OleLockRunning(PUNK o, BOOL l, BOOL c) { (void)o; (void)l; (void)c; return S_OK; }
-HRES API ReadClassStg(PUNK st, GUID16 FAR *c) { (void)st; if (c) fmemset(c, 0, sizeof(GUID16)); return E_NOTIMPL; }
-HRES API WriteClassStg(PUNK st, const GUID16 FAR *c) { (void)st; (void)c; return E_NOTIMPL; }
-HRES API WriteClassStm(PUNK st, const GUID16 FAR *c) { (void)st; (void)c; return E_NOTIMPL; }
-HRES API ReadFmtUserTypeStg(PUNK st, WORD FAR *cf, char FAR * FAR *s)
-{ (void)st; if (cf) *cf = 0; return no_obj((void FAR * FAR *)s, "OLE2: ReadFmtUserTypeStg"); }
-HRES API WriteFmtUserTypeStg(PUNK st, WORD cf, LPCSTR s) { (void)st; (void)cf; (void)s; return E_NOTIMPL; }
-HRES API SetConvertStg(PUNK st, BOOL c) { (void)st; (void)c; return E_NOTIMPL; }
 HRES API MkParseDisplayName(PUNK bc, LPCSTR s, DWORD FAR *eaten, void FAR * FAR *pm)
 { (void)bc; (void)s; if (eaten) *eaten = 0; return no_obj(pm, "OLE2: MkParseDisplayName"); }
 HRES API Ole2SaveToStream(PUNK ps, PUNK st) { (void)ps; (void)st; return E_NOTIMPL; }
@@ -555,12 +543,6 @@ WORD API OleGetIconOfClass(const GUID16 FAR *c, LPCSTR l, BOOL tl) { (void)c; (v
 WORD API OleGetIconOfFile(LPCSTR f, BOOL tl) { (void)f; (void)tl; return 0; }
 WORD API OleMetaFilePictFromIconAndLabel(WORD ic, LPCSTR l, LPCSTR f, WORD i)
 { (void)ic; (void)l; (void)f; (void)i; return 0; }
-HRES API CreateILockBytesOnHGlobal(WORD h, BOOL del, void FAR * FAR *pv)
-{ (void)h; (void)del; return no_obj(pv, "OLE2: CreateILockBytesOnHGlobal"); }
-HRES API GetHGlobalFromILockBytes(PUNK lb, WORD FAR *h) { (void)lb; if (h) *h = 0; return E_INVALIDARG; }
-HRES API CreateStreamOnHGlobal(WORD h, BOOL del, void FAR * FAR *pv)
-{ (void)h; (void)del; return no_obj(pv, "OLE2: CreateStreamOnHGlobal"); }
-HRES API GetHGlobalFromStream(PUNK st, WORD FAR *h) { (void)st; if (h) *h = 0; return E_INVALIDARG; }
 HRES API OleSetContainedObject(PUNK o, BOOL c) { (void)o; (void)c; return S_OK; }
 HRES API OleTranslateAccelerator(PUNK f, void FAR *fi, MSG FAR *m) { (void)f; (void)fi; (void)m; return S_FALSE; }
 BOOL API IsAccelerator(WORD ha, short n, MSG FAR *m, WORD FAR *cmd) { (void)ha; (void)n; (void)m; if (cmd) *cmd = 0; return 0; }
@@ -574,13 +556,4 @@ HRES API OleRegGetMiscStatus(const GUID16 FAR *c, DWORD asp, DWORD FAR *st)
 }
 HRES API OleRegEnumVerbs(const GUID16 FAR *c, void FAR * FAR *pv) { (void)c; return no_obj(pv, "OLE2: OleRegEnumVerbs"); }
 
-/* ========================= STORAGE =================================== */
-HRES API StgCreateDocfile(LPCSTR fn, DWORD mode, DWORD r, void FAR * FAR *pv)
-{ (void)fn; (void)mode; (void)r; return no_obj(pv, "STORAGE: StgCreateDocfile"); }
-HRES API StgCreateDocfileOnILockBytes(PUNK lb, DWORD mode, DWORD r, void FAR * FAR *pv)
-{ (void)lb; (void)mode; (void)r; return no_obj(pv, "STORAGE: StgCreateDocfileOnILockBytes"); }
-HRES API StgOpenStorage(LPCSTR fn, PUNK pri, DWORD mode, void FAR *snb, DWORD r, void FAR * FAR *pv)
-{ (void)fn; (void)pri; (void)mode; (void)snb; (void)r; return no_obj(pv, "STORAGE: StgOpenStorage"); }
-HRES API StgOpenStorageOnILockBytes(PUNK lb, PUNK pri, DWORD mode, void FAR *snb, DWORD r, void FAR * FAR *pv)
-{ (void)lb; (void)pri; (void)mode; (void)snb; (void)r; return no_obj(pv, "STORAGE: StgOpenStorageOnILockBytes"); }
-HRES API StgIsStorageFile(LPCSTR fn) { (void)fn; return S_FALSE; }
+/* STORAGE, Verbunddateien und Speicherstroeme: gui/stg.c */
