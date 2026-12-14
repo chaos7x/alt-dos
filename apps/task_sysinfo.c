@@ -17,6 +17,14 @@ static short nl;
 static struct fapi_sysinfo si;
 static struct fapi_meminfo mi;
 static struct fapi_proc2 pr;
+/* cpu = 3: auf main genau der 386 (486 meldet 4), auf 5.x (ohne CPU386)
+   "386 oder neuer" - der 5.x-Kernel unterscheidet den 486 nicht */
+#ifdef CPU386
+#define T386  "80386"
+#else
+#define T386  "80386 oder neuer"
+#endif
+
 static struct fapi_cacheinfo ci;
 
 static WORD slen(const char *s) { WORD n = 0; while (s[n]) n++; return n; }
@@ -75,7 +83,7 @@ static void collect(void)
     DosSysInfo(&si);
     s = line();
     cat(s, "Prozessor: ");
-    cat(s, si.cpu >= 4 ? "80486 oder neuer" : si.cpu >= 3 ? "80386" : "80286");
+    cat(s, si.cpu >= 4 ? "80486 oder neuer" : si.cpu >= 3 ? T386 : "80286");
     cat(s, si.fpu == 0 ? ", kein Koprozessor" : si.fpu == 1 ? ", Koprozessor 287"
                                                             : ", Koprozessor 387");
     DosMemInfo(&mi);
