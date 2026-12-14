@@ -556,8 +556,42 @@ _Catch:
         xor     ax, ax
         retf    4
 
+extern _tr_dseg, _cur_task
 global _Throw
 _Throw:
+        ; Spur: Aufrufe, die Throw verlaesst, vom Schattenstapel nehmen -
+        ; sonst kehrte der naechste tr_post an eine alte Stelle zurueck
+        ; (CorelDRAW 5 mit GUITRACE: Sprung mitten in GetWindowPlacement)
+        mov     bx, sp
+        les     bx, [ss:bx+6]           ; CATCHBUF
+        mov     cx, [es:bx+4]
+        add     cx, 8                   ; SP nach dem Ruecksprung aus Catch
+        mov     dx, [es:bx+16]          ; SS
+        push    ds
+        mov     ax, DGROUP
+        mov     ds, ax
+        mov     ax, [_tr_dseg]
+        or      ax, ax
+        jz      .nt
+        mov     es, ax
+        mov     si, [_cur_task]
+        inc     si
+        shl     si, 1
+.lp:    mov     bx, [es:TR_SP+si]
+        or      bx, bx
+        jz      .nt
+        dec     bx
+        mov     di, si
+        shl     bx, 4
+        shl     di, 8
+        add     bx, di
+        cmp     [es:TR_SHAD+bx+10], dx  ; anderer Stapel: bleibt
+        jne     .nt
+        cmp     [es:TR_SHAD+bx+8], cx   ; unter dem Catch: verlassen
+        jae     .nt
+        dec     word [es:TR_SP+si]
+        jmp     .lp
+.nt:    pop     ds
         mov     bx, sp
         mov     ax, [ss:bx+4]           ; Wert
         les     bx, [ss:bx+6]           ; CATCHBUF
@@ -826,6 +860,30 @@ __I4D:
 ; (w16ldr.c tr_thunk), der mit DS = GUI und AX = Kennung hierher ruft;
 ; die Kennung (Modul << 12 | Nummer) kommt in einen Ring von 128 Worten.
 extern _tr_ring, _tr_pos, _tr_dseg, _cur_task, _w16_trace, tr_logall_, tr_logret_
+extern lb_resolve_
+
+; Stummel der spaeten Bindung (w16ldr.c lb_entry): DS = GUI, AX = Stelle
+; des Stummels; lb_resolve traegt das Ziel in dessen jmp far ein
+global _lb_common
+segment GCRT_TEXT
+_lb_common:
+        push    bx
+        push    cx
+        push    dx
+        push    si
+        push    di
+        push    es
+        push    bp
+        call    far lb_resolve_
+        pop     bp
+        pop     es
+        pop     di
+        pop     si
+        pop     dx
+        pop     cx
+        pop     bx
+        retf
+
 segment GCRT_TEXT
 ; Stapel beim Eintritt: [sp] Ruecksprung in den Stummel, +4 ax, +6 ds
 ; des Stummels, +8/+10 Ruecksprung ins Programm. Ohne Bit 15 in der
@@ -833,7 +891,8 @@ segment GCRT_TEXT
 ; (Schattenstapel), das die Rueckgabe DX:AX vermerkt.
 ; Segment _tr_dseg: Rueckgaben AX bei 0, DX bei 256, gueltig bei 512
 ; (je 128 Worte), Tiefe je Task bei 768 (Platz s = cur_task + 1, 13
-; Worte), Schattenstapel je Task bei 800 + s * 256 (32 x 8 Byte). Je Task,
+; Worte), Schattenstapel je Task bei 800 + s * 512 (32 x 16 Byte: IP, CS,
+; Ringstelle, Kennung, Platz des Ruecksprungs SP/SS fuer Throw). Je Task,
 ; weil ein Aufruf in einen anderen Task wechseln kann (ShellExecute ->
 ; neues Programm, GetMessage) - ein gemeinsamer Stapel gab dann den
 ; Ruecksprung des falschen Tasks zurueck.
@@ -875,10 +934,13 @@ _tr_common:
         cmp     bx, 32
         jae     .nosh
         inc     word [es:TR_SP+si]
-        shl     bx, 3
-        shl     si, 7                           ; 256 s
+        shl     bx, 4
+        shl     si, 8                           ; 512 s
         add     bx, si
         mov     [es:TR_SHAD+bx+6], ax           ; Kennung (F12: offene Aufrufe)
+        lea     ax, [bp+12]                     ; Platz des Ruecksprungs
+        mov     [es:TR_SHAD+bx+8], ax           ; (Throw baut damit ab)
+        mov     [es:TR_SHAD+bx+10], ss
         mov     ax, [bp+12]
         mov     [es:TR_SHAD+bx], ax
         mov     ax, [bp+14]
@@ -914,8 +976,8 @@ tr_post:                                ; Flags des Aufgerufenen bleiben
         mov     bx, [es:TR_SP+si]
         dec     bx
         mov     [es:TR_SP+si], bx
-        shl     bx, 3
-        shl     si, 7
+        shl     bx, 4
+        shl     si, 8
         add     bx, si
         mov     cx, [es:TR_SHAD+bx]
         mov     [bp+2], cx

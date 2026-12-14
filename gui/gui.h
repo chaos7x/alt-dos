@@ -104,6 +104,7 @@ void  glog(const char NP *s);                       /* GUI.LOG */
 void  glogn(const char NP *s, WORD v);              /* s + hex */
 void  glogs(const char NP *s, LPCSTR t);
 void  glogfn(LPCSTR s, WORD v);                  /* fern: s + hex */
+void  glogfs(LPCSTR s, LPCSTR t);                /* fern: s + t */
 WORD  seg_new(WORD bytes);                       /* DosAllocSeg, 0 = Fehler */
 void  seg_del(WORD sel);
 extern WORD gui_ds;

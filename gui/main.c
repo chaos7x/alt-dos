@@ -119,6 +119,14 @@ void glogfn(LPCSTR s, WORD v)
     fstrncpy(lbuf, s, sizeof(lbuf));
     glogn(lbuf, v);
 }
+/* fern und fern: Text s, dann t (neue Meldungen ohne DGROUP) */
+void glogfs(LPCSTR s, LPCSTR t)
+{
+    fstrncpy(lbuf, s, sizeof(lbuf));
+    lput(lbuf);
+    fstrncpy(lbuf, t, sizeof(lbuf));
+    glog(lbuf);
+}
 void glogs(const char *s, LPCSTR t)
 {
     fstrncpy(lbuf, t, sizeof(lbuf));

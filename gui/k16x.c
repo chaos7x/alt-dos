@@ -964,6 +964,10 @@ DWORD API EntryAddrProc(WORD hmod, WORD ord)
             return MAKELONG(OFFOF(fp), 0xFFFF);
         return (DWORD)GetProcAddress(hmod, (LPCSTR)MAKELONG(ord, 0)); /* mit Spur */
     }
+    if ((hmod & 0xFF00) == 0xFE00) {    /* Platzhalter (w16ldr.c lb_*)  */
+        DWORD lb_entry(WORD h, WORD ord);
+        return lb_entry(hmod, ord);
+    }
     m = mod_of_inst(hmod);
     return m < 0 ? 0 : (DWORD)w16_entry(m, ord);
 }

@@ -3945,7 +3945,39 @@ Für die Spur liefert `GetProcAddress` bei GUITRACE Spur-Thunks (Corels
 OPTLOAD holt Einsprünge so). Offen: Nach „Don't Restart Now“ endet
 CORINST mit einer Schutzverletzung in `fstrlen` (GUI-Code, Selektor
 0854h) – das Setup ist zu dem Zeitpunkt fertig; Ursache noch nicht
-gefunden.
+gefunden. Dadurch fehlt danach in der WIN.INI `[CorelGraphics5]
+Dir=…\CONFIG` (Abschnitt ConMain1 in SETDATA.INI, kommt nach dem
+Absturz).
+
+Nachtrag 3 (14.12.2026): **CORELDRW.EXE startet bis ins Hauptfenster**
+(mit dem WIN.INI-Eintrag von Hand; danach meldet Corel „Condition
+#5000-WALINIT-176“, offen). Zwei Lücken im Lader:
+
+- **Laden bei Bedarf.** Wie Wine rief `sl_boot` LoadAppSeg sofort für
+  alle Segmente. Windows lädt Segmente ohne PRELOAD erst beim ersten
+  Zugriff. Corels DLLs importieren voneinander (CDRMAI50 ↔ CDRFNT50,
+  CDRGFX50 ↔ CDRFNT50); beim Entpacken löst der Lader die Importe per
+  EntryAddrProc auf und brach ab, weil der Modulverweis auf die noch
+  nicht geladene andere DLL 0 war. Jetzt bekommen Codesegmente ohne
+  PRELOAD (Flag 41h frei) nach BootApp P = 0; der #NP geht über
+  `np_load` an `sl_np`, das LoadAppSeg auf einem frischen Laderstapel
+  ruft. Vorher trägt es Modulverweise nach, die beim Laden 0 waren (die
+  Moduldatenbank merkt sich dafür die Namensstellen hinter dem
+  OFSTRUCT).
+- **Späte Bindung.** Lädt eine DLL ihre eigenen Importe noch (Kreis),
+  gibt es das Modul hier erst danach – Windows legt die Moduldatenbank
+  vor den Importen an. Der Modulverweis bekommt dann einen Platzhalter
+  FExxh; EntryAddrProc darauf liefert einen Stummel (`lb_entry`, 32
+  Byte: `push ds; push ax; mov ds,GUI; mov ax,Stelle; call far
+  lb_common; pop ax; pop ds; jmp far Ziel`), der beim ersten Aufruf das
+  Ziel einträgt. Nur für Funktionen; exportierte Daten gingen so nicht.
+
+Spur: Throw (KERNEL.56) nimmt jetzt die Aufrufe vom Schattenstapel, die
+es verlässt (Einträge 16 Byte mit SS:SP des Rücksprungs); sonst kehrte
+der nächste `tr_post` an eine alte Stelle zurück. Mit GUITRACE stürzt
+CorelDRAW trotzdem noch anders ab als ohne (Schutzverletzung in Corels
+Code statt der WALINIT-Meldung) – die Spur ist für Corel nur bedingt
+brauchbar.
 
 ## Verlauf aus CLAUDE.md
 

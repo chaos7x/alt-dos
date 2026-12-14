@@ -156,7 +156,7 @@ static void FAR *tr_thunk(void FAR *fp, WORD id)
     BYTE FAR *t;
     void FAR *tc = (void FAR *)tr_common;
     if (!tr_dseg) {
-        tr_dseg = seg_new(800 + (NWT + 1) * 256);
+        tr_dseg = seg_new(800 + (NWT + 1) * 512);
         if (!tr_dseg)
             return fp;
     }
@@ -199,6 +199,90 @@ void FAR *tr_entry(void FAR *fp, WORD id)
     tr_sel = os; tr_off = oo;
     return MKFP(cs2 | 3, OFFOF(r));
 }
+/* Spaete Bindung (14.12.2026): Ein selbstladendes Modul fragt beim
+   Entpacken per EntryAddrProc nach Eintraegen eines Moduls, das gerade
+   selbst noch seine DLLs laedt (Kreis CDRGFX50 -> CDRFNT50 -> CDRGFX50,
+   CorelDRAW 5). Windows legt die Moduldatenbank vor den Importen an;
+   hier gibt es das Modul erst danach. Statt 0 (der Lader bricht dann ab)
+   bekommt der Modulverweis einen Platzhalter FExxh, EntryAddrProc darauf
+   einen Stummel: push ds; push ax; mov ax,GUI-DS; mov ds,ax; mov ax,Stelle;
+   call far lb_common; pop ax; pop ds; jmp far Ziel. Beim ersten Aufruf
+   traegt lb_resolve das Ziel ein (Modul ist dann geladen). Nur fuer
+   Funktionen - exportierte Daten gingen so nicht. */
+#define NLB 8
+static int ld_find(LPCSTR mn);
+static char __far lb_nm[NLB][9];
+static WORD lb_sel, lb_cs, lb_off;
+void __far __cdecl lb_common(void);
+WORD lb_hmod(LPCSTR mn)
+{
+    WORD i, k;
+    if (ld_find(mn) < 0)                /* nicht im Laden: wirklich fehlend */
+        return 0;
+    for (i = 0; i < NLB && lb_nm[i][0]; i++)
+        if (!fstricmp(lb_nm[i], mn))
+            return 0xFE00 | i;
+    if (i == NLB)
+        return 0;
+    for (k = 0; k < 8 && mn[k]; k++)
+        lb_nm[i][k] = mn[k];
+    lb_nm[i][k] = 0;
+    return 0xFE00 | i;
+}
+/* Platzhalter -> echtes Handle, sobald das Modul da ist (sonst 0) */
+WORD lb_real(WORD h)
+{
+    WORD API GetModuleHandle(LPCSTR name);
+    return (h & 0xFF00) == 0xFE00 && (h & 0xFF) < NLB && lb_nm[h & 0xFF][0] ?
+           GetModuleHandle((LPCSTR)lb_nm[h & 0xFF]) : 0;
+}
+DWORD lb_entry(WORD h, WORD ord)
+{
+    BYTE FAR *t;
+    void FAR *tc = (void FAR *)lb_common;
+    int m = w16_byname(lb_nm[h & 0xFF]);
+    if ((h & 0xFF) >= NLB)
+        return 0;
+    if (m >= 0)
+        return (DWORD)w16_entry(m, ord);
+    if (!lb_sel) {
+        lb_sel = seg_new(0x1000);
+        lb_cs = lb_sel ? AllocDStoCSAlias(lb_sel) : 0;
+        if (!lb_cs)
+            return 0;
+    }
+    if (lb_off > 0x1000 - 32)
+        return 0;
+    t = MKFP(lb_sel, lb_off);
+    t[0] = 0x1E; t[1] = 0x50;
+    t[2] = 0xB8; *(WORD FAR *)(t + 3) = gui_ds;
+    t[5] = 0x8E; t[6] = 0xD8;
+    t[7] = 0xB8; *(WORD FAR *)(t + 8) = lb_off;
+    t[10] = 0x9A; *(WORD FAR *)(t + 11) = OFFOF(tc); *(WORD FAR *)(t + 13) = SELOF(tc);
+    t[15] = 0x58; t[16] = 0x1F;
+    t[17] = 0xEA; *(DWORD FAR *)(t + 18) = 0;
+    t[22] = (BYTE)(h & 0xFF);
+    *(WORD FAR *)(t + 24) = ord;
+    lb_off += 32;
+    if (w16_trace) {
+        static const char __far k1[] = "  spaete Bindung: ", k2[] = "    Nummer ";
+        glogfs(k1, lb_nm[h & 0xFF]);
+        glogfn(k2, ord);
+    }
+    return MAKELONG(lb_off - 32, lb_cs | 3);
+}
+void __far lb_resolve(WORD off)
+{
+    BYTE FAR *t = MKFP(lb_sel, off);
+    int m = w16_byname(lb_nm[t[22]]);
+    void FAR *fp = m >= 0 ? w16_entry(m, *(WORD FAR *)(t + 24)) : 0;
+    if (!fp) {
+        static const char __far k1[] = "spaete Bindung gescheitert: ", k2[] = "  Nummer ";
+        glogfs(k1, lb_nm[t[22]]);
+        glogfn(k2, *(WORD FAR *)(t + 24));
+    }
+    *(DWORD FAR *)(t + 18) = (DWORD)fp;
+}
 /* GUITRACE=2: jeden Aufruf sofort (langsam, nur zur Fehlersuche) */
 void __far tr_logall(WORD id)
 {
@@ -240,7 +324,7 @@ void tr_tasks(void)
         glogs("Task ", wt[t].name);
         glogn(" offene Aufrufe ", d);
         for (i = 0; i < d && i < 32; i++)
-            glogn("   ", TR_SHOW(*(WORD FAR *)MKFP(tr_dseg, 800 + (t + 1) * 256 + i * 8 + 6) & 0x7FFF));
+            glogn("   ", TR_SHOW(*(WORD FAR *)MKFP(tr_dseg, 800 + (t + 1) * 512 + i * 16 + 6) & 0x7FFF));
     }
 }
 
@@ -665,6 +749,7 @@ static int seg_read(struct w16mod FAR *w, int s, WORD o, WORD len, WORD sh)
 BYTE w16_lazy = 1;                      /* SET GUILAZY=0 schaltet ab      */
 static BYTE np_busy;
 static int np_read(struct w16mod FAR *w, int s);
+static int sl_np(struct w16mod FAR *w, int s);
 int np_load(WORD sel)
 {
     int m, s;
@@ -724,6 +809,10 @@ static int np_read(struct w16mod FAR *w, int s)
         return 1;
     if (hdr_read())
         goto out;
+    if (w->mdb) {
+        rc = sl_np(w, s);
+        goto out;
+    }
     sh = W(nh + 0x32);
     if (!sh)
         sh = 9;
@@ -784,7 +873,7 @@ static int sl_boot2(struct w16mod FAR *w, WORD sh, WORD ss)
     tl = (tl + 15) & ~15u;
     st = tl;
     of = st + w->nseg * 10;
-    n = of + 8 + 128;
+    n = of + 8 + 128 + W(nh + 0x1E) * 2;        /* + Namen der Modulverweise */
     if (!(w->mdb = seg_new(n)))
         return 1;
     mb = MKFP(w->mdb, 0);
@@ -817,7 +906,10 @@ static int sl_boot2(struct w16mod FAR *w, WORD sh, WORD ss)
         for (k = 0; k < TB(q) && k < 8; k++)
             mn[k] = TB(q + 1 + k);
         mn[k] = 0;
+        ((WORD FAR *)(mb + of + 8 + 128))[i] = *mr;  /* fuer sl_np    */
         *mr = GetModuleHandle((LPCSTR)mn);
+        if (!*mr)                               /* laedt noch (Kreis)    */
+            *mr = lb_hmod((LPCSTR)mn);
     }
     mb[of] = 8 + (BYTE)fstrlen(w->path);         /* cBytes                */
     fstrncpy((char FAR *)mb + of + 8, w->path, 128);
@@ -862,6 +954,18 @@ static int sl_boot2(struct w16mod FAR *w, WORD sh, WORD ss)
     for (i = 1; i < w->nseg; i++) {
         if (((WORD FAR *)(mb + st + i * 10))[2] & 0x0004)
             continue;                   /* schon geladen (wie Wine)       */
+        if (w16_lazy && !(w->seg[i].flags & 0x41) && w->seg[i].sel) {
+            /* LOADONCALL wie Windows (Wine laedt hier alles): LoadAppSeg
+               erst beim ersten Zugriff ueber np_load -> sl_np. Sonst
+               scheitern DLL-Kreise: CDRMAI50 und CDRFNT50 (CorelDRAW 5)
+               importieren voneinander, der Lader findet beim Entpacken
+               den Modulverweis auf die noch nicht geladene andere DLL 0 */
+            w->seg[i].lazy = 1;
+            w->seg[i].fpos = 1;
+            fapi_call(FAPI_SEGCTL, SEG_TOCODE, w->seg[i].sel, 0);
+            fapi_call(FAPI_SEGCTL, SEG_ABSENT, w->seg[i].sel, 0);
+            continue;
+        }
         sw[0] = w->mdb; sw[1] = lh; sw[2] = i + 1;
         x = call16s(*(void FAR * FAR *)(hd + 8), ds, 3, sw, ss, SL_STK - 0x20);
         r = LOWORD(x);
@@ -892,6 +996,62 @@ static int sl_boot2(struct w16mod FAR *w, WORD sh, WORD ss)
         if ((DWORD)lsl_p(g->sel) + 1 < need)
             GlobalReAlloc(g->sel, need, 0);
     }
+    return 0;
+}
+
+/* Segment s eines selbstladenden Moduls bei Bedarf (np_read, Datei in lh
+   offen): Modulverweise, die beim Laden 0 waren (DLL-Kreis), nachtragen,
+   dann LoadAppSeg auf einem frischen Laderstapel wie in sl_boot */
+static int sl_np(struct w16mod FAR *w, int s)
+{
+    BYTE FAR *mb = MKFP(w->mdb, 0);
+    BYTE FAR *hd = MKFP(w->seg[0].sel, 0);
+    WORD nm = *(WORD FAR *)(mb + 0x1E), of = *(WORD FAR *)(mb + 0x0A);
+    WORD i, ss, r;
+    static WORD sw[3];
+    long x;
+    for (i = 0; i < nm; i++) {
+        WORD FAR *mr = (WORD FAR *)(mb + *(WORD FAR *)(mb + 0x28)) + i;
+        BYTE FAR *q;
+        static char mn[9];
+        WORD k;
+        if (*mr && (*mr & 0xFF00) != 0xFE00)
+            continue;
+        if (*mr && (k = lb_real(*mr)) != 0) {  /* Platzhalter: jetzt da  */
+            *mr = k;
+            continue;
+        }
+        q = mb + *(WORD FAR *)(mb + 0x2A) + ((WORD FAR *)(mb + of + 8 + 128))[i];
+        for (k = 0; k < q[0] && k < 8; k++)
+            mn[k] = q[1 + k];
+        mn[k] = 0;
+        if (!(*mr = GetModuleHandle((LPCSTR)mn)))
+            *mr = lb_hmod((LPCSTR)mn);
+    }
+    if (!(ss = seg_new(SL_STK)))
+        return 1;
+    fmemset(MKFP(ss, 0), 0, SL_STK);
+    fapi_call(FAPI_SEGCTL, SEG_TODATA, w->seg[s].sel, 0);
+    lpos = 0xFFFFFFFFUL;
+    sw[0] = w->mdb; sw[1] = lh; sw[2] = s + 1;
+    x = call16s(*(void FAR * FAR *)(hd + 8), ss, 3, sw, ss, SL_STK - 0x20);
+    seg_del(ss);
+    r = LOWORD(x);
+    if (w16_trace) {
+        static const char __far k[] = "  LoadAppSeg bei Bedarf -> ";
+        glogfn(k, r);
+    }
+    if (!r) {
+        glogn("LoadAppSeg gescheitert, Segment ", s + 1);
+        return 1;
+    }
+    if ((r | 7) != (w->seg[s].sel | 7)) {       /* sollte nicht sein: der */
+        static const char __far k[] = "  LoadAppSeg: anderer Selektor ";
+        glogfn(k, r);                           /* Code kennt den alten  */
+    }
+    w->seg[s].lazy = 0;
+    if (!(lar_p(w->seg[s].sel | 7) & 0x0800))
+        fapi_call(FAPI_SEGCTL, SEG_TOCODE, w->seg[s].sel | 7, 0);
     return 0;
 }
 
