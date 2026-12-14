@@ -444,7 +444,11 @@ nicht. GUI (reiner 286-Code, direkt übernehmbar): 6fa8466 BDA-Abbild
 fern); 485df7e LoadResource über 64 KB als `g_huge`-Block; 3364411
 reservierte Paletteneinträge im Hintergrund (pal.c); 009f5b4 Schrift im
 DC vor WM_DRAWITEM (dlg.c/combo.c); 0d26f98 hInstance ohne Modul in
-`find_class`, `ds_fb` in `ds_of_code` (Delphi-TMemo).
+`find_class`, `ds_fb` in `ds_of_code` (Delphi-TMemo); 2baeac1 WM_SIZE
+mit SIZE_MINIMIZED beim ersten Zeigen, WM_QUERYOPEN ausgewertet
+(Calmira); 0166cce Desktop-Fenster `desktop` hinter ww[], ScrollDC in
+Speicher-DCs (`gdi_memscroll`), StretchBlt ohne Streckung wie BitBlt
+(WNeko).
 
 (71) Systemverzeichnisse (main ff5aeee, `docs/SYSTEM-DATEN.md`
 „Systemverzeichnisse“, 14.12.2026): Windows-Verzeichnis `X:\DOS` statt
