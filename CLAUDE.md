@@ -434,6 +434,18 @@ Treiber von 5.x kürzen (mkhw.py prüft gegen build.sh), Klassen ohne PCI
 gibt es auf dem 286 kaum – DosBusInfo liefert dann nichts, die ISA-Suche
 trägt die Last; Platz auf Diskette 1 prüfen (main: 1 KB frei).
 
+(70) Funde aus Archivprogrammen (14.12.2026, `docs/GUI-WIN16.md`):
+Kernel main 1fdbe50 – FAPI_SEGCTL `SEG_SEL40` (13), `ne_sel40` in
+neload.c bildet MOV Sreg/POP Sreg/LES/LDS mit 0040h–0043h nach (#GP mit
+Fehlercode 40h, Ersatzselektor `TSEL40` im Taskbereich TD_CS+48); auf
+dem 286 gleich (Fehlercode und Befehle), 66h/67h-Präfixe gibt es dort
+nicht. GUI (reiner 286-Code, direkt übernehmbar): 6fa8466 BDA-Abbild
+`bda_init` + INT 1Ah in `dos_int1`; 1ac4325 DDEML 32 Instanzen (`in[]`
+fern); 485df7e LoadResource über 64 KB als `g_huge`-Block; 3364411
+reservierte Paletteneinträge im Hintergrund (pal.c); 009f5b4 Schrift im
+DC vor WM_DRAWITEM (dlg.c/combo.c); 0d26f98 hInstance ohne Modul in
+`find_class`, `ds_fb` in `ds_of_code` (Delphi-TMemo).
+
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
 dorthin baut per CI das Release `vX.Y` mit `--latest=false` („neueste“
