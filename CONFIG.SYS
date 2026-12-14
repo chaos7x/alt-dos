@@ -1,7 +1,7 @@
 REM ========================================
 REM AT-DOS 6.2 - CONFIG.SYS
 REM Zeilen mit REM sind Erklaerungen bzw. Beispiele; zum
-REM Einschalten REM weglassen. Hoechstens 8 KB, eine Zeile bis 127 Zeichen.
+REM Einschalten REM weglassen. Hoechstens 16 KB, eine Zeile bis 127 Zeichen.
 REM ========================================
 
 REM --- Speicher und Dateien ---

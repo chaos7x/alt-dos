@@ -89,7 +89,7 @@ static unsigned cfg_line(const char *cfg, unsigned k, unsigned i, int *rem)
 
 static void cfg_hpfs(void)
 {
-    static char cfg[8192], line[160];
+    static char cfg[16384], line[160];
     static char p[16];
     static const char note[] = "REM --- HPFS (von CONVERT eingetragen): Dateisystem zuerst, wie OS/2 ---\r\n";
     unsigned h, k, i, j, ln, ins = 0xFFFF, n = 0;
@@ -104,8 +104,11 @@ static void cfg_hpfs(void)
         return;
     k = DosRead(h, cfg, sizeof(cfg) - 1);
     DosClose(h);
-    if (FAPI_FAILED(k) || k >= sizeof(cfg) - 1)
+    if (FAPI_FAILED(k) || k >= sizeof(cfg) - 1) {
+        if (!FAPI_FAILED(k))
+            puts("CONFIG.SYS zu gro\xE1 - IFS=HPFS.IFS bitte von Hand vorn eintragen.\r\n");
         return;
+    }
     cfg[k] = 0;
     for (i = 0; i < k; i = ln) {        /* erste Zeile nach den REMs     */
         ln = cfg_line(cfg, k, i, &r);
@@ -150,8 +153,10 @@ static void cfg_hpfs(void)
         cfg[k++] = '\n';
         ins = k;
     }
-    if (k + j + n >= sizeof(cfg))
+    if (k + j + n >= sizeof(cfg)) {
+        puts("CONFIG.SYS zu gro\xE1 - IFS=HPFS.IFS bitte von Hand vorn eintragen.\r\n");
         return;
+    }
     for (i = k; i > ins; i--)           /* Platz schaffen                */
         cfg[i - 1 + j + n] = cfg[i - 1];
     for (i = 0; i < j; i++)

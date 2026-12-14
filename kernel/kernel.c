@@ -7245,11 +7245,11 @@ void __far mount_disk(int dev);
    und gleiche Seriennummer wie der Bootsektor, den das BIOS geladen hat */
 
 /* ---- Start ------------------------------------------------------------- */
-/* CONFIG.SYS bis 8 KB (vorher 512 Byte in DGROUP, dann 4 KB - eine
-   laengere Datei wurde ganz uebergangen) in einem Kernelsegment, das nach
-   dem Lesen der letzten Zeile wieder frei wird (DGROUP ist knapp, GDT-
-   Plaetze auch) */
-#define CFG_MAX 8192
+/* CONFIG.SYS bis 16 KB (vorher 512 Byte in DGROUP, dann 4 KB, bis
+   13.12.2026 8 KB - eine laengere Datei wird mit Meldung ganz
+   uebergangen) in einem Kernelsegment, das nach dem Lesen der letzten
+   Zeile wieder frei wird (DGROUP ist knapp, GDT-Plaetze auch) */
+#define CFG_MAX 16384
 unsigned cfg_sel;
 static void cfg_release(void);
 
@@ -7878,7 +7878,7 @@ static void __far kt_boot_end(void) { kinit_done(); sched_start(); }
    kleinen Stuecken ueber den Stapel ausgeben (Startstapel knapp) */
 static const char __based(__segname("IDATA")) ks_1[] = "\xFE fehlt: ";
 static const char __based(__segname("IDATA")) ks_2[] = "\n";
-static const char __based(__segname("IDATA")) ks_3[] = "\xFE CONFIG.SYS gr\x94\xE1" "er als 8 KB - \x81" "bergangen\n";
+static const char __based(__segname("IDATA")) ks_3[] = "\xFE CONFIG.SYS gr\x94\xE1" "er als 16 KB - \x81" "bergangen\n";
 static const char __based(__segname("IDATA")) ks_4[] = "\xFE RUN=";
 static const char __based(__segname("IDATA")) ks_5[] = " - ";
 static const char __based(__segname("IDATA")) ks_6[] = "\n";

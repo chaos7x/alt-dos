@@ -450,7 +450,9 @@ static long d_land(HWND h, WORD m, WORD wp, DWORD lp)
     return 0;
 }
 
-/* COUNTRY=nnn in X:\CONFIG.SYS ersetzen oder anhaengen (bis 8 KB) */
+/* COUNTRY=nnn in X:\CONFIG.SYS ersetzen oder anhaengen (bis 60 KB; eine
+   groessere Datei bleibt unberuehrt - frueher wurde sie hinter 8 KB
+   abgeschnitten und so zurueckgeschrieben) */
 static short cfg_country(WORD code)
 {
     WORD h, n, sel, i, ls, k;
@@ -466,10 +468,15 @@ static short cfg_country(WORD code)
     n = 0;
     h = DosOpen(path);
     if (!FAPI_FAILED(h)) {
-        while (n < 8192) {                      /* ueber DS-Puffer lesen */
+        for (;;) {                              /* ueber DS-Puffer lesen */
             WORD r = DosRead(h, tmp, 256);
             if (FAPI_FAILED(r) || !r)
                 break;
+            if (n > 61440U) {                   /* zu gross: nichts aendern */
+                DosClose(h);
+                DosFreeSeg(sel);
+                return 0;
+            }
             for (i = 0; i < r; i++)
                 b[n + i] = tmp[i];
             n += r;

@@ -1959,7 +1959,7 @@ Stapel). Module gleichzeitig (`NVDD`): 8.
 Grafikmodule `VEGA.SYS`/`VCGA.SYS` (nur auf EGA- bzw. CGA-Karten): Ports
 der Box mit Rohgrafik bleiben gesperrt und gehen ans Modul, das die
 Register mitschreibt (`VDDF_VEGA`/`VDDF_VCGA`, Ereignisse VSAVE/VREST,
-`VS_VREGS`). Treiberplätze (`NDRV`) seit 6.3: 12, CONFIG.SYS bis 8 KB.
+`VS_VREGS`). Treiberplätze (`NDRV`) seit 6.3: 12, CONFIG.SYS bis 8 KB, seit 14.12.2026 bis 16 KB (darüber Meldung „größer als 16 KB – übergangen“; CONTROL, CONVERT und SETUP schreiben eine zu große Datei nicht mehr abgeschnitten zurück).
 
 Befehle: `DRV_INIT`, `DRV_READ`, `DRV_WRITE` (je ein Block über den
 DMA-Puffer; meldet der Treiber beim INIT in `count` neben der

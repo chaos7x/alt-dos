@@ -386,7 +386,7 @@ Wiederaufnahme“ (`docs/TREIBER.md` „APM-Schlaf“).
   und Treiberschalter mit REM-Erklärung, Ungenutztes als REM-Beispiel
   (next_line überspringt REM-Zeilen, preload nur Zeilen, die mit DEVICE/
   IFS beginnen); AHA154X mit DEVICE (DEVICEHIGH nur als Beispiel, es
-  wirkt wie DEVICE). Grenze: der Kernel liest höchstens 8 KB (`CFG_MAX`, darüber still ohne Treiber; 13.12.2026: 7,7 KB – Abhilfe unter „Setup mit Hardware-Erkennung“). Neue
+  wirkt wie DEVICE). Grenze: der Kernel liest höchstens 16 KB (`CFG_MAX`, seit 14.12.2026, vorher 8 KB; darüber Meldung und ohne Treiber; Datei 7,7 KB – Abhilfe unter „Setup mit Hardware-Erkennung“). Neue
   Schlüsselwörter oder Schalter dort mit eintragen.
 - Pfade: der Kernel löst sie je Task auf (aktuelles Laufwerk und Verzeichnis)
   und reicht den IFS-Treibern kanonische Pfade `\DIR\DATEI` weiter.
@@ -721,8 +721,11 @@ Was erledigt ist, steht mit Prüfung in den Dokumenten unter `docs/`
   vor dem 5.x-Rückport; betrifft weder Win16 noch GUI): CONFIG.SYS ist
   mit 7.762 Byte fast an `CFG_MAX` (8.192). Reihenfolge (nach
   kritischer Prüfung, vom Nutzer so gewünscht):
-  (1) `CFG_MAX` anheben (Puffer ist ein Kernelsegment, nach dem Start
-  frei) und Überschreiten laut melden statt still ohne Treiber.
+  (1) erledigt (14.12.2026): `CFG_MAX` 16 KB (Meldung beim
+  Überschreiten gab es schon), CONTROL (COUNTRY=) schnitt eine Datei
+  über 8 KB beim Zurückschreiben ab – jetzt bis 60 KB, sonst unberührt;
+  CONVERT und SETUP mit 16-KB-Puffer und Abbruch statt Abschneiden;
+  QEMU (12,6 KB: alle Treiber, letzte Zeile gelesen; 22 KB: Meldung).
   (2) Eine Quelldatei für alle Treiber im Repository, daraus erzeugt
   build.sh `\DOS\CONFIG.TXT` (Treiberblöcke mit Schaltern als
   Nachschlagewerk) und `\DOS\SYSTEM\HW.LST` (Treiber, Klasse,
