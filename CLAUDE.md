@@ -137,7 +137,7 @@ task_setup.c – reine Programmlogik; auf 5.x ohne FAT32 nur FAT16).
 (22) WinG/DIB schneller (main 16f0088, gui/gdi.c `dib_rowfast`,
 Farbtabellen-Merker in `gdi_dibhdr`) und GetWindow(0, GW_CHILD) (gui/
 user2.c). Reiner 286-Code.
-(23) Tunneling langer Namen (main c49acd6, kernel/fat.c `tun_note`/
+(23) erledigt 14.12.2026 – Tunneling langer Namen (main c49acd6, kernel/fat.c `tun_note`/
 `tun_take`): Speichern über Zwischendatei behält den langen Namen (VFAT
 und EA). Reiner 286-Code, braucht nur `get_ticks`.
 (24) Dialoge ohne WS_POPUP und GetParent wie Windows (main, gui/dlg.c
@@ -314,7 +314,8 @@ der EBR-Kette (286-Code, unverändert übernehmbar), FDISK aktiviert
 logische Laufwerke per Buchstabe und ersetzt fremden MBR-Startcode,
 SYS setzt Byte 28 (Partitionsanfang) absolut – reiner C-/NASM-Code;
 `hpfsboot`-Teil erst mit dem HPFS-Rückport.
-(59) Datum nach 2038/2100 (main e6f585a, b2a5f4e, fd76980): 2100 ist
+(59) teils erledigt 14.12.2026 (krb5.c, tz.c, arcutil.c; Rest mit den
+jeweiligen Rückports) – Datum nach 2038/2100 (main e6f585a, b2a5f4e, fd76980): 2100 ist
 kein Schaltjahr – Makro `SCHALT` (gregorianisch) statt `y & 3` in
 `apps/krb5.c`, `apps/tz.c`, `apps/arcutil.c` (hier sofort möglich),
 dazu mit den jeweiligen Rückports `task_regsrv.c`, HPFS (`hpfs.c`,

@@ -251,6 +251,23 @@ CLAUDE.md nur noch mit Regeln und Verweisen). Text unverändert.
   Löschen/Umbenennen mit entfernen, CP437/850 <-> UCS-2. Die EA-Datei mit
   Rückverweis gilt damit praktisch für FAT12/16 und Disketten.
 
+- Tunneling wie Windows 95/NT (Rückport main c49acd6, 14.12.2026):
+  Programme ohne lange Namen (DOS, Win16) speichern über eine
+  Zwischendatei – Original löschen oder wegbenennen, Zwischendatei auf
+  den Kurznamen –, der lange Name ging dabei verloren. fat.c merkt beim
+  Löschen und Wegbenennen den langen Namen (VFAT-Einträge oder EA-Satz)
+  in einem gemeinsamen Platz (`tun_note`: Laufwerk, Verzeichnis,
+  8.3-Name); bekommt binnen 15 s im selben Verzeichnis ein neuer oder
+  umbenannter Eintrag ohne eigenen langen Namen genau diesen Kurznamen,
+  erbt er ihn (`tun_take` in `new_entry_n` und `fat_move`). In QEMU
+  geprüft: DEL + COPY und REN weg + COPY behalten „Brief.txt“/„Notiz.txt“,
+  ein anderer Kurzname erbt nichts, `fsck.fat -n` sauber.
+
+- Datum: 2100 ist kein Schaltjahr (Rückport main b2a5f4e, 14.12.2026) –
+  Makro `SCHALT` (gregorianisch) statt `y & 3` in `apps/krb5.c`,
+  `apps/tz.c` und `apps/arcutil.c` (Packprogramme); die übrigen Stellen
+  von main (HPFS, REGSRV, APM, ext) folgen mit ihren Rückports.
+
 - Dateien gleichzeitig: Leser und Schreiber schließen sich aus (FAPI_OPEN
   prüft `open_for_write`, CREATE/Anhängen `in_use`), daher können die
   Größen in den Handles nie auseinanderlaufen (geprüft: `echo >>` auf eine

@@ -10,6 +10,9 @@
 #include "arcutil.h"
 #include "tz.h"
 
+/* Schaltjahr nach dem gregorianischen Kalender (2100 ist keins) */
+#define SCHALT(y)  (!((y) & 3) && ((y) % 100 || !((y) % 400)))
+
 unsigned long au_mul16(unsigned a, unsigned b);
 #pragma aux au_mul16 = "mul bx" __parm [__ax] [__bx] __value [__dx __ax] __modify [__dx];
 
@@ -115,7 +118,7 @@ void tz_parse(const char *s)
 static unsigned mlen(unsigned y, unsigned m)
 {
     static const unsigned char ml[12] = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 };
-    return m == 2 && !(y & 3) ? 29 : ml[m - 1];
+    return m == 2 && SCHALT(y) ? 29 : ml[m - 1];
 }
 
 /* Wechsel i im Jahr y als Ortszeit-Sekunden seit 1970 (ohne Versatz) */
