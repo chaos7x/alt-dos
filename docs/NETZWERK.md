@@ -254,8 +254,8 @@ damit 8-Bit-Karten im selben 128-KB-Block nicht stören (wie Linux).
   schaltet auf den äußeren Transceiver (sonst BNC).
 - Schalter beider: `/P:` `/I:` `/NOIRQ` `/PROMISC`, WD `/M:` `/8`.
   `DEVLOAD /U` hält die Karte an.
-- SETUP: beide auf Diskette 4 (`HDSYS4`), `probe_late` in
-  `apps/task_setup.c` (siehe `docs/VERSIONEN.md`).
+- SETUP: beide auf Diskette 4 (`HDSYS4`), erkannt über
+  `HW.LST` (aus `tools/treiber.def`, siehe `docs/FUNKTIONEN.md`).
 
 Geprüft in 86Box (386DX/40, 4 MB, `asus386`, AHA-154xC, SLiRP): WD8013EBT
 280h/IRQ 3/D000h 16 KB 16 Bit, 3C503 300h/IRQ 5/CC00h und WD8003EB
@@ -301,7 +301,7 @@ Speicher, sondern je einen FIFO für Senden und Empfangen hinter 16 Ports
   Multicast als „alle“, `/PROMISC`.
 - Schalter `/P:` `/I:` `/NOIRQ` `/PROMISC`; `DEVLOAD /U` hält die Karte
   an und setzt sie zurück (Markierung 0, aus).
-- SETUP: auf Diskette 4 (`HDSYS4`), `probe_late` wie WD8003/3C503.
+- SETUP: auf Diskette 4 (`HDSYS4`), `HW.LST` wie WD8003/3C503.
 
 Geprüft in 86Box (386DX/40, 4 MB, `asus386`, AHA-154xC, SLiRP, 3C509B
 mit EEPROM ab Werk): mit ISA-PnP (Kernel gibt 210h/IRQ 5, Treiber nimmt
@@ -346,7 +346,7 @@ PCnet-ISA II (CSR88/89: 0003h, 2260h, 2261h) und Am79C965 PCnet-32 (VLB,
   die Leitung, das IRR der PICs zeigt sie (wie NE2000.SYS). Schalter
   `/P:` `/I:` `/D:` `/NOIRQ` `/PROMISC`; `DEVLOAD /U` hält die Karte an
   und sperrt den Kanal wieder.
-- SETUP: Diskette 4 (`HDSYS4`), `probe_late`.
+- SETUP: Diskette 4 (`HDSYS4`), `HW.LST`.
 
 Geprüft in 86Box (386DX/40, 4 MB, `asus386`, AHA-154xC, SLiRP):
 Am79C960 300h/IRQ 3/DMA 5 und 340h/IRQ 10 (DMA 6 eingestellt) – DHCP,
@@ -372,7 +372,7 @@ Intel PRO/100 (8255x): 82557, 82558, 82559, 82559ER, 82550/82551 und die
 82562-Netzteile der ICH-Chipsätze (PCI 8086h:1229h, 1209h, 1029h/1030h,
 103xh, 105xh, 106xh, 109xh, 2449h, 2459h, 245Dh, 27DCh); erste gefundene
 Karte. Eigene Quelle `drivers/e100.c`, 386-Code wie die übrigen PCI-
-Treiber, auf Setup-Diskette 4 (`HDSYS4`, `probe_late`).
+Treiber, auf Setup-Diskette 4 (`HDSYS4`, `HW.LST`).
 
 - Register über den I/O-Bereich (BAR 1, 32 Byte). Basis von CU und RU
   ist 0, alle Verweise sind physische Adressen.
@@ -407,7 +407,7 @@ geprüft: echte Karten, ICH-Netzteile (82562).
 DEC „Tulip“ 21040, 21041, 21140 und 21142/21143 (PCI 1011h:0002h,
 0014h, 0009h, 0019h) – DE-435/450/500, die „ältere Netzwerkkarte“ von
 Hyper-V und Virtual PC (21140), QEMU `tulip` (21143). Erste gefundene
-Karte, `drivers/tulip.c`, Diskette 4 (`HDSYS4`, `probe_late`).
+Karte, `drivers/tulip.c`, Diskette 4 (`HDSYS4`, `HW.LST`).
 
 - CSR über den I/O-Bereich (BAR 0, Abstand 8 Byte). Ringe mit
   16-Byte-Deskriptoren (RER/TER am Ende), 16 Empfangs- und 8 Sendepuffer
@@ -436,7 +436,7 @@ gleicher SHA-256 (1,3 MB/s). Nicht geprüft: echte Karten, 21040/21041.
 VIA Rhine: VT86C100A (Rhine I), VT6102 (Rhine II, auch in den
 Südbrücken VT8233/8235/8237), VT6105/VT6105M (Rhine III) – PCI
 1106h:3043h, 3065h, 3106h, 3053h. Erste gefundene Karte,
-`drivers/rhine.c`, Diskette 4 (`HDSYS4`, `probe_late`).
+`drivers/rhine.c`, Diskette 4 (`HDSYS4`, `HW.LST`).
 
 - Register über den I/O-Bereich (BAR 0). Deskriptoren zu 16 Byte mit
   Verweis auf den nächsten (Kette als Ring), 16 Empfangs- und 8
@@ -460,7 +460,7 @@ SHA-256. Nicht geprüft: echte Karten, Rhine III.
 
 SMC EtherPower II: 83C170 „EPIC/100“ und 83C175 „EPIC/C“ (PCI
 10B8h:0005h, 0006h). `drivers/epic.c`, Diskette 4 (`HDSYS4`,
-`probe_late`).
+`HW.LST`).
 
 - Register über den I/O-Bereich (BAR 0, 32 Bit). Deskriptoren zu 16 Byte
   (Status mit OWN in Bit 15 und Länge oben, Puffer, Pufferlänge,
@@ -484,7 +484,7 @@ echte Karten, 83C175.
 
 National Semiconductor DP83815/DP83816 „MacPhyter“ (PCI 100Bh:0020h) –
 Netgear FA311/FA312 und viele Boards. `drivers/dp83815.c`, Diskette 4
-(`HDSYS4`, `probe_late`).
+(`HDSYS4`, `HW.LST`).
 
 - Register über den I/O-Bereich (BAR 0, 32 Bit). Deskriptoren (Verweis,
   CMDSTS, Puffer; je 16 Byte Platz) als Ring, 16 Empfangs- und 8

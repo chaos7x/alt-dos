@@ -87,8 +87,7 @@ REM von Hand, /NOFM /NOMPU /NOAWE abschalten, /MPU = MIDI an den MPU-401
 REM statt an den AWE-Synthesizer, /AWETEST Probeton der AWE
 DEVICE=SB16.SYS
 @text
-REM Netz: Karte (NE2000 /P:300 /I:3), dann TCPIP /IP:a.b.c.d/n /GW:x
-REM /DNS:x /HOST:x. SETUP schaltet die gefundene Karte frei.
+REM Netz: erst die Karte, dann TCPIP. SETUP traegt die gefundene ein.
 @treiber RTL8139.SYS NETZ PCI 10EC:8139
 REM DEVICE=RTL8139.SYS
 @treiber PCNET.SYS NETZ PCI 1022:2000
@@ -98,12 +97,13 @@ REM DEVICE=E1000.SYS
 @treiber VIONET.SYS NETZ PCI 1AF4:1000,1AF4:1041
 REM DEVICE=VIONET.SYS
 @treiber NE2000.SYS NETZ ISA 10EC:8029,1050:0940,1050:5A5A,11F6:1401,8E2E:3000,4A14:5000,1106:0926,10BD:0E34,12C3:0058
+REM NE2000 (ISA: /P:300 /I:3 nur bei Bedarf; auch PCI-Nachbauten)
 REM DEVICE=NE2000.SYS
-@text
-REM WD8003/WD8013 (SMC), 3C503: /P:280 /I:3, Speicher /M:D000 (WD)
 @treiber WD8003.SYS NETZ ISA
+REM WD8003/WD8013 (SMC): /P:280 /I:3, Speicher /M:D000
 REM DEVICE=WD8003.SYS
 @treiber 3C503.SYS NETZ ISA
+REM 3Com 3C503 (EtherLink II): /P:280 /I:3, /AUI = aeusserer Transceiver statt BNC
 REM DEVICE=3C503.SYS
 @treiber 3C509.SYS NETZ ISA
 REM 3C509/3C509B (3Com EtherLink III): sucht selbst, /I: nur bei Bedarf
@@ -127,6 +127,7 @@ REM DEVICE=EPIC.SYS
 REM NatSemi DP83815/DP83816 (Netgear FA311/FA312): PCI
 REM DEVICE=DP83815.SYS
 @treiber TCPIP.SYS PROTO NETZ
+REM TCP/IP: /IP:a.b.c.d/n /GW:x /DNS:x /HOST:x
 REM DEVICE=TCPIP.SYS
 @text
 REM Box-Module (wie OS/2-VDDs): COM/LPT, Ton, EMS, Maus; Grafik auf

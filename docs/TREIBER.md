@@ -938,7 +938,7 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   nicht. SCSI-Teil wie NCR8XX: READ/WRITE(10) bis 16 Sektoren, CD 2048
   Byte, Wechselplatten mit DRV_MEDIA, EJECT, SYNCHRONIZE CACHE, DATA
   PROTECT -> schreibgeschützt. Auf Diskette 1 (SETUP braucht es vor dem
-  Kopieren: `probe_blk`), `BASEDEV=` in CONFIG.SYS.
+  Kopieren: `HW.LST`), `BASEDEV=` in CONFIG.SYS.
   In QEMU geprüft (86Box hat kein VirtIO): ein Controller mit Platte an
   Ziel 0 LUN 0, Platte an Ziel 0 LUN 1 und CD an Ziel 2 – DIR, TYPE,
   XCOPY \DOS auf beide Platten (auch gleichzeitig), CD wechseln im

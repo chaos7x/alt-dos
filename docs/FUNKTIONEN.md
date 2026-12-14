@@ -2211,16 +2211,26 @@ so viele Zahlen, wie es Disketten gibt; SETUP fragt sie der Reihe nach ab). Star
 1. Ziellaufwerk suchen (bei mehreren wählen); fehlt eine Partition, startet
    SETUP FDISK (danach Neustart, SETUP läuft von selbst weiter), ist sie
    nicht formatiert, `FORMAT /Q`.
-2. `CONFIG.SYS` schreiben – `DEVICE=`/`IFS=`-Zeilen von Treibern, die beim
-   Start der Diskette kein Gerät fanden, stehen dort als `REM` – und
-   `AUTOEXEC.CMD` (ohne den SETUP-Aufruf); danach `SYS`. Vorher sucht
-   SETUP Netzkarten und VirtIO-Platten: es lädt RTL8139, PCNET, E1000,
-   VIONET und NE2000 (die erste gefundene Karte) sowie VIOBLK und VIOSCSI probeweise
-   wie DEVLOAD und schaltet die passenden `REM DEVICE=`-Zeilen frei, bei
-   einer Karte auch `TCPIP.SYS`. WD8003, 3C503, 3C509, PCNETISA, E100, TULIP, RHINE, EPIC und DP83815 liegen auf Diskette 4
-   (Diskette 1 ist voll): SETUP probiert sie nach dem Kopieren vom Ziel
-   aus, wenn bis dahin keine Karte gefunden wurde, und trägt sie dann in
-   `CONFIG.SYS` (bzw. `CONFIG.NEW`) nach (6.6).
+2. Hardware suchen (seit 14.12.2026 aus `\DOS\SYSTEM\HW.LST`): erst die
+   PCI-Kennungen aller Geräte mit der Liste vergleichen (lädt nichts;
+   VirtIO-Platten werden gleich geladen, damit das Ziel sichtbar ist),
+   dann Treiber mit Erkennung ISA probeweise laden wie DEVLOAD (der
+   Treiber liest erst und bleibt nur, wenn er ein Gerät findet; Netzkarten
+   nur, bis eine gefunden ist). ESC überspringt die ISA-Suche. Vor jedem
+   Versuch steht der Treiber in `\DOS\SYSTEM\SETUPHW.LOG` des Ziels;
+   hängt der Rechner, lässt der nächste Lauf ihn aus und sagt es (Datei
+   löschen = wieder versuchen). Treiber späterer Disketten (WD8003, 3C503,
+   3C509, PCNETISA auf Diskette 4) probiert SETUP nach dem Kopieren vom
+   Ziel aus und schreibt `CONFIG.SYS` dann noch einmal.
+   `CONFIG.SYS` schreiben: alles bleibt wie auf der Diskette (alle
+   Schlüsselwörter mit Erklärung), nur zwischen `REM @TREIBER x@` und
+   `REM @ENDE@` stehen die gefundenen Treiber samt Erklärung (Blöcke aus
+   `\DOS\CONFIG.TXT`): Treiber mit Erkennung AN, wenn geladen oder per
+   PCI erkannt; PCI/ISA, wenn erkannt; die erste Netzkarte und dann
+   TCPIP; HAND nur als REM, wenn die PCI-Kennung passt (VirtIO-Dienste,
+   UHCI, MGA); Box-Module immer; Dateisysteme ISO9660 aktiv, die übrigen
+   als REM (HPFS aktiv bei F4). In QEMU mit RTL8139: 5,4 statt 7,9 KB.
+   Dazu `AUTOEXEC.CMD` (ohne den SETUP-Aufruf); danach `SYS`.
 3. Diskette 1 kopieren, Diskette 2 anfordern und kopieren (Fortschritts-
    balken, Fehler: Wiederholen/Überspringen), Diskette 1 zurück, Neustart.
 
@@ -2236,8 +2246,21 @@ Bauen die volle `CONFIG.SYS` (die Vorlage im Repository hat nur Marken
 Nachschlagewerk) und `\DOS\SYSTEM\HW.LST` (eine Zeile je Treiber für
 SETUP); es bricht ab bei Treiberzeilen in der Vorlage, fehlenden Treibern
 in build.sh oder einer CONFIG.SYS über 16 KB. Die erzeugte CONFIG.SYS ist
-byte-gleich mit der bisherigen; SETUP nutzt HW.LST erst im nächsten
-Schritt („Setup mit Hardware-Erkennung“ in CLAUDE.md).
+bis auf die Marken `REM @TREIBER x@ …`/`REM @ENDE@` um jeden Treiberteil
+gleich der bisherigen; `CONFIG.TXT` trennt die Blöcke durch Leerzeilen.
+
+**SETUP /HW** (seit 14.12.2026) auf dem eingerichteten System, z. B. nach
+einem Kartentausch: dieselbe Suche (PCI, ISA mit Protokoll; bei /HW auch
+Treiber mit Erkennung AN, die nicht geladen sind), dann ersetzt es nur,
+was in der `CONFIG.SYS` zwischen den Marken steht – eigene Zeilen
+außerhalb bleiben, die alte Fassung wird `CONFIG.BAK`. Ohne Marken
+(CONFIG.SYS vor 6.6) bleibt die Datei unverändert, mit Hinweis.
+Geprüft in QEMU (Setup von den Disketten mit RTL8139 bzw. NE2000 am ISA-Bus,
+vorbelegtes Protokoll mit hängendem NE2000: ausgelassen und gemeldet,
+`SETUP /HW` nach Kartentausch RTL8139 -> NE2000, `fsck.fat` sauber) und in
+86Box (386DX/40, AHA-154xC, NE2000 ISA 300h/IRQ 3: `SETUP /HW` findet
+AHA154X, NE2000 und TCPIP, die übrigen ISA-Proben ohne Hänger; CONFIG.SYS
+8,1 -> 5,2 KB).
 
 `CONFIG.SYS` auf der Diskette lädt beide Plattentreiber; was keine Hardware
 findet, wird wieder entladen.

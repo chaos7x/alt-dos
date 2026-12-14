@@ -107,6 +107,12 @@ def lesen(pfad):
     return absch, treiber
 
 
+# Marken um jeden Treiberteil: SETUP ersetzt, was dazwischen steht, durch
+# die gefundenen Treiber (Bloecke aus CONFIG.TXT); alles andere bleibt
+ANFANG = "REM @TREIBER %s@ bis @ENDE@ schreibt SETUP /HW neu, alle: \\DOS\\CONFIG.TXT"
+ENDE = "REM @ENDE@"
+
+
 def abschnitt_text(eintraege):
     out = []
     for e in eintraege:
@@ -146,7 +152,9 @@ def main():
         if m.group(1) not in absch:
             fehler(vorl, nr, "Abschnitt %s fehlt in %s" % (m.group(1), defp))
         benutzt.add(m.group(1))
+        out.append(ANFANG % m.group(1))
         out.extend(abschnitt_text(absch[m.group(1)]))
+        out.append(ENDE)
     for a in absch:
         if a not in benutzt:
             fehler(vorl, 0, "Marke REM @TREIBER %s@ fehlt" % a)
@@ -159,12 +167,16 @@ def main():
     txt = ["REM ========================================",
            "REM CONFIG.TXT - alle Treiber und Dateisystem-Module",
            "REM Zum Einschalten die Zeile ohne REM in die CONFIG.SYS",
-           "REM uebernehmen (bzw. SETUP /HW). Suche: Stamm, \\DOS\\SYSTEM, \\DOS",
+           "REM uebernehmen (oder SETUP /HW suchen lassen). Suche der Dateien:",
+           "REM Stamm, \\DOS\\SYSTEM, \\DOS",
            "REM ========================================"]
     kopf = {"GERAETE": "Geraetetreiber", "IFS": "Dateisysteme"}
-    for a, ein in absch.items():
-        txt += ["", "REM --- %s ---" % kopf.get(a, a)]
-        txt += abschnitt_text(ein)
+    for a, ein in absch.items():        # Bloecke durch Leerzeilen getrennt
+        txt += ["", "REM --- %s ---" % kopf.get(a, a),
+                "REM @TREIBER %s@" % a]
+        for e in ein:
+            txt += e["zeilen"] + [""]
+        txt.append(ENDE)
     with open(aus + "/CONFIG.TXT", "w", encoding="latin-1", newline="") as f:
         f.write("\n".join(txt) + "\n")
 

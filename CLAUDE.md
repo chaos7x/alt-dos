@@ -132,8 +132,9 @@ Setup-Disketten (Verlauf in `docs/VERSIONEN.md`): `copy_files` = Diskette 1,
 (seit 12.12.2026) Dateisystem-Module über `HDSYS5`;
 neue Werkzeuge nur auf späteren Disketten bzw. der Platte eintragen
 (`HDDOS`, `HDDEMO`) – Diskette 1 ist voll. Neue Netzkartentreiber in
-`HDSYS4` (Diskette 4, `\DOS\SYSTEM`) und in `probe_late` von
-`apps/task_setup.c`: SETUP probiert sie nach dem Kopieren vom Ziel aus.
+`HDSYS4` (Diskette 4, `\DOS\SYSTEM`); SETUP erkennt sie über
+`HW.LST` (PCI-Kennungen bzw. ISA probeweise, Dateien späterer Disketten
+nach dem Kopieren vom Ziel aus) – keine Listen mehr im Code.
 **Jeder neue Treiber/IFS gehört außerdem in `tools/treiber.def`**
 (seit 14.12.2026: Erklärung, Zeile, Klasse, Erkennung, PCI-Kennungen;
 `tools/mkhw.py` erzeugt daraus beim Bauen die volle CONFIG.SYS,
@@ -745,7 +746,11 @@ Was erledigt ist, steht mit Prüfung in den Dokumenten unter `docs/`
   CONFIG.TXT; erst PCI-Kennungen lesen (lädt nichts), dann ISA
   probeweise; ISA-Suche überspringbar (Taste), Protokoll des gerade
   probierten Treibers, nach Hänger diesen beim nächsten Lauf auslassen;
-  `SETUP /HW` nach Kartentausch gleich mit. (4) Gebaute Abbilder
+  `SETUP /HW` nach Kartentausch gleich mit – erledigt (14.12.2026,
+  `docs/FUNKTIONEN.md` „Setup-Disketten“: Marken `REM @TREIBER x@` …
+  `REM @ENDE@` in der CONFIG.SYS, Blöcke aus CONFIG.TXT, Protokoll
+  `\DOS\SYSTEM\SETUPHW.LOG`; QEMU RTL8139/NE2000 ISA/Hänger-Protokoll,
+  86Box n386). (4) Gebaute Abbilder
   (atdos-hd.img, Testabbilder), SYS/ATSYS und Update über CONFIG.NEW
   (eigene Zeilen bleiben) anpassen. Danach auf 5.x übernehmen.
 - **USB** (vorgezogen aus 7.0, Wunsch des Nutzers, 11.12.2026):
