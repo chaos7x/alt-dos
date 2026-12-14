@@ -392,10 +392,12 @@ static const char *const erk_nm[] = { "AN", "PCI", "ISA", "NETZ", "HAND", 0 };
 #define H_HIT   1                       /* PCI-Kennung passt            */
 #define H_TRIED 2                       /* ISA-Versuch gemacht          */
 #define H_BAD   4                       /* hing beim letzten Lauf       */
+#define H_USER  8                       /* aktive Zeile in der alten Datei */
 struct hwe {
     char           name[13];
     unsigned char  cls, erk, fl;
     char          *pci;                 /* Kennungen in hwb, 0 = keine  */
+    unsigned       uoff;                /* eigene Zeile in buf          */
 };
 static struct hwe hw[NHW];
 static unsigned nhw;
@@ -701,6 +703,8 @@ static int isa_probe(unsigned drv)
 static int drv_on(const struct hwe *e)  /* Zustand in der CONFIG.SYS:  */
 {                                       /* 2 aktiv, 1 als REM, 0 weg   */
     int ld = drv_loaded(e->name);
+    if ((e->fl & H_USER) && !hw_mode)   /* Aktualisieren: eigene Wahl   */
+        return 2;                       /* bleibt (Schalter wie /P:320) */
     switch (e->cls) {
     case C_BOX:
         return 2;
@@ -709,7 +713,7 @@ static int drv_on(const struct hwe *e)  /* Zustand in der CONFIG.SYS:  */
             return 2;
         return e->erk == E_AN || ld ? 2 : 1;
     case C_PROTO:
-        return found_net ? 2 : 0;
+        return found_net || ld ? 2 : 0;
     case C_NETZ:
         return e == net_pick ? 2 : 0;
     }
@@ -761,9 +765,14 @@ static int is_blank(const char *b, unsigned s, unsigned e)
 static int cfg_drv(const char *p, char *nm)
 {
     unsigned j;
+    while (*p == ' ' || *p == '\t')
+        p++;
     if (pre(p, "REM "))
         p += 4;
-    if (!pre(p, "DEVICE=") && !pre(p, "BASEDEV=") && !pre(p, "IFS="))
+    while (*p == ' ')
+        p++;
+    if (!pre(p, "DEVICE=") && !pre(p, "DEVICEHIGH=") && !pre(p, "BASEDEV=") &&
+        !pre(p, "IFS="))
         return 0;
     while (*p != '=')
         p++;
@@ -780,6 +789,11 @@ static int wr(unsigned h, const char *b, unsigned n)
 {
     return n && DosWrite(h, b, n) != n ? -1 : 0;
 }
+
+static unsigned n_marks;                /* ersetzte Treiberteile        */
+static unsigned n_src;                  /* Laenge der Quelle in buf     */
+/* Rest der Anfangsmarke wie in tools/mkhw.py (ANFANG) */
+#define M_REST  "@ bis @ENDE@ schreibt SETUP /HW neu, alle: \\DOS\\CONFIG.TXT\r\n"
 
 /* Abschnitt sec aus CONFIG.TXT (tb, tn Byte): Bloecke bis zur Leerzeile;
    Textbloecke nur vor dem ersten geschriebenen Treiber dahinter */
@@ -821,6 +835,12 @@ static int emit_sec(unsigned h, const char *sec, unsigned tn)
         r |= wr(h, tb + ps, pe - ps);
         ps = pe = 0;
         r |= wr(h, tb + bs, ls - bs);
+        if (on == 2 && x && x->uoff != 0xFFFF) {    /* eigene Schalter  */
+            r |= wr(h, (char *)buf + x->uoff,
+                    line_end((char *)buf, x->uoff, n_src) - x->uoff);
+            x->uoff = 0xFFFF;           /* nur einmal                   */
+            continue;
+        }
         st = pre(tb + ls, "REM ") ? ls + 4 : ls;
         if (on == 1)
             r |= wr(h, "REM ", 4);
@@ -832,13 +852,59 @@ static int emit_sec(unsigned h, const char *sec, unsigned tn)
 /* CONFIG.SYS von from nach to: Treiberteile neu aus CONFIG.TXT (txt).
    Ohne HW.LST/CONFIG.TXT oder Marken bleibt die Datei, wie sie ist.
    0 = ok */
-static unsigned n_marks;                /* ersetzte Treiberteile        */
 
-static int gen_cfg(const char *from, const char *to2, unsigned txt)
+/* Zeile b[s..e) woertlich in CONFIG.TXT? rem: nur REM-Zeilen */
+static int in_txt(const char *b, unsigned s, unsigned e, unsigned tn, int rem)
+{
+    unsigned i, k, l;
+    while (e > s && (b[e - 1] == '\n' || b[e - 1] == '\r' || b[e - 1] == ' '))
+        e--;
+    l = e - s;
+    if (l < 4 || (rem && !pre(b + s, "REM ")))
+        return 0;
+    for (i = 0; i < tn; i = line_end(tb, i, tn)) {
+        for (k = 0; k < l && tb[i + k] == b[s + k]; k++)
+            ;
+        if (k == l && (tb[i + l] == '\n' || tb[i + l] == '\r'))
+            return 1;
+    }
+    return 0;
+}
+
+/* alle Treiberteile (Marken aus CONFIG.TXT, in deren Reihenfolge) */
+static int emit_all(unsigned h, unsigned tn)
 {
     static char sec[16];
-    unsigned h, n, tn = 0, s0, i, j, e;
+    unsigned i, j;
     int r = 0;
+    for (i = 0; i < tn; i = line_end(tb, i, tn)) {
+        if (!pre(tb + i, "REM @TREIBER "))
+            continue;
+        for (j = 0; j < sizeof(sec) - 1 && tb[i + 13 + j] != '@' && tb[i + 13 + j] > ' '; j++)
+            sec[j] = tb[i + 13 + j];
+        sec[j] = 0;
+        r |= wr(h, "REM @TREIBER ", 13);
+        r |= wr(h, sec, slen(sec));
+        r |= wr(h, M_REST, sizeof(M_REST) - 1);
+        r |= emit_sec(h, sec, tn);
+        r |= wr(h, "REM @ENDE@\r\n", 12);
+    }
+    return r;
+}
+
+/* CONFIG.SYS von from nach to2: Treiberteile neu aus CONFIG.TXT (txt).
+   user: from ist eine schon benutzte Datei - aktive Treiberzeilen dort
+   gelten als eigene (Schalter bleiben, beim Aktualisieren bleiben sie
+   an). Hat sie keine Marken (vor 6.6), fallen die Zeilen bekannter
+   Treiber und die Erklaerungen aus CONFIG.TXT weg, die Treiberteile
+   kommen an die Stelle der ersten Treiberzeile; eigene Zeilen bleiben.
+   Ohne HW.LST/CONFIG.TXT bleibt die Datei, wie sie ist. 0 = ok */
+static int gen_cfg(const char *from, const char *to2, unsigned txt, int user)
+{
+    static char sec[16], nm[16];
+    unsigned h, n, tn = 0, s0, i, j, e, mig = 0, done = 0;
+    int r = 0;
+    struct hwe *x;
     if (nhw) {
         mk(path, txt, "DOS\\CONFIG.TXT");
         h = DosOpen(path);
@@ -847,6 +913,7 @@ static int gen_cfg(const char *from, const char *to2, unsigned txt)
             DosClose(h);
             if (FAPI_FAILED(tn) || tn >= sizeof(tb) - 1)
                 tn = 0;
+            tb[tn] = 0;
         }
     }
     h = DosOpen(from);
@@ -856,11 +923,46 @@ static int gen_cfg(const char *from, const char *to2, unsigned txt)
     DosClose(h);
     if (FAPI_FAILED(n) || n >= sizeof(buf) - 1)
         return -1;                      /* nie abgeschnitten schreiben  */
+    n_src = n;
+    for (i = 0; i < nhw; i++) {
+        hw[i].fl &= ~H_USER;
+        hw[i].uoff = 0xFFFF;
+    }
+    mig = tn != 0;                      /* ohne Marken: umstellen       */
+    for (s0 = 0; s0 < n; s0 = line_end((char *)buf, s0, n)) {
+        if (pre((char *)buf + s0, "REM @TREIBER "))
+            mig = 0;
+        if (user && cfg_drv((char *)buf + s0, nm) && (x = hw_find(nm)) != 0) {
+            for (j = s0; buf[j] == ' ' || buf[j] == '\t'; j++)
+                ;
+            if (!pre((char *)buf + j, "REM ") && x->uoff == 0xFFFF &&
+                !in_txt((char *)buf, j, line_end((char *)buf, j, n), tn, 0)) {
+                /* aktiv und anders als die Vorgabe: eigene Wahl */
+                x->fl |= H_USER;
+                x->uoff = j;
+                if (x->cls == C_NETZ && !hw_mode && !net_pick) {
+                    net_pick = x;       /* eigene Karte vor erkannter   */
+                    found_net = 1;
+                }
+            }
+        }
+    }
     h = DosCreate(to2);
     if (FAPI_FAILED(h))
         return -1;
     for (s0 = 0; s0 < n; s0 = i) {
         i = line_end((char *)buf, s0, n);
+        if (mig) {                      /* alte Datei ohne Marken       */
+            if (cfg_drv((char *)buf + s0, nm) && hw_find(nm)) {
+                if (!done) {
+                    r |= emit_all(h, tn);
+                    done = 1;
+                }
+                continue;
+            }
+            if (in_txt((char *)buf, s0, i, tn, 1))
+                continue;
+        }
         if (tn && pre((char *)buf + s0, "REM @TREIBER ")) {
             for (j = 0; j < sizeof(sec) - 1 && buf[s0 + 13 + j] != '@' &&
                         buf[s0 + 13 + j] > ' '; j++)
@@ -878,24 +980,44 @@ static int gen_cfg(const char *from, const char *to2, unsigned txt)
         }
         r |= wr(h, (char *)buf + s0, i - s0);
     }
+    if (mig && !done) {                 /* gar keine Treiberzeile       */
+        r |= wr(h, "\r\n", 2);
+        r |= emit_all(h, tn);
+    }
+    if (mig)
+        n_marks++;
     DosClose(h);
     return r;
 }
 
-/* CONFIG.SYS der Diskette auf das Ziel (bei Aktualisierung CONFIG.NEW);
-   again: die schon geschriebene Datei noch einmal (nach dem Kopieren) */
+/* CONFIG.SYS auf das Ziel. Neu: aus der Diskette. Aktualisieren: die
+   vorhandene CONFIG.SYS behaelt alles Eigene (alte Fassung CONFIG.BAK),
+   nur die Treiberteile werden neu; dazu CONFIG.NEW = frische Fassung der
+   Diskette zum Vergleich (neue Schluesselwoerter). again: nach dem
+   Kopieren noch einmal (Treiber spaeterer Disketten). 0 = ok */
 static int write_config(int again)
 {
+    static char bak[FAPI_PATHLEN];
     mk(to, dst, "CONFIG.SYS");
-    if (update && exists(to))
-        mk(to, dst, "CONFIG.NEW");
-    if (again) {
-        if (!exists(to))
-            mk(to, dst, "CONFIG.SYS");
-        return gen_cfg(to, to, dst);
-    }
     mk(cs2, src, "CONFIG.SYS");
-    return gen_cfg(cs2, to, src);
+    if (!update)
+        return again ? gen_cfg(to, to, dst, 1) : gen_cfg(cs2, to, src, 0);
+    if (!again) {
+        mk(bak, dst, "CONFIG.BAK");
+        if (exists(to) && copy_file(to, bak))
+            return -1;
+        mk(path, dst, "CONFIG.NEW");
+        scopy(bak, path, sizeof(bak));
+        if (gen_cfg(cs2, bak, src, 0))
+            return -1;
+        if (!exists(to))
+            return gen_cfg(cs2, to, src, 0);
+        return gen_cfg(to, to, src, 1);
+    }
+    mk(bak, dst, "CONFIG.NEW");
+    if (gen_cfg(bak, bak, dst, 0))
+        return -1;
+    return gen_cfg(to, to, dst, 1);
 }
 
 /* AUTOEXEC.CMD der Diskette nach X:\ (bei Aktualisierung AUTOEXEC.NEW),
@@ -1092,16 +1214,15 @@ static void hw_main(void)
     wait_enter();
     mk(to, dst, "CONFIG.SYS");
     mk(bak, dst, "CONFIG.BAK");
-    if (copy_file(to, bak) || gen_cfg(bak, to, dst)) {
+    if (copy_file(to, bak) || gen_cfg(bak, to, dst, 1)) {
         msg("CONFIG.SYS konnte nicht geschrieben werden.");
         leave();
     }
     quit_rc = 0;
     screen("EINGABE=Neu starten  F3=Zur Eingabeaufforderung");
     if (!n_marks) {
-        at(5, 4, "Die CONFIG.SYS hat keine Marken REM @TREIBER (\x84ltere Fassung) und");
-        at(6, 4, "bleibt unver\x84ndert. Treiber bitte von Hand aus \\DOS\\CONFIG.TXT");
-        at(7, 4, "\x81" "bernehmen.");
+        at(5, 4, "\\DOS\\CONFIG.TXT fehlt oder ist zu gro\xE1 - die CONFIG.SYS bleibt");
+        at(6, 4, "unver\x84ndert.");
         wait_enter();
         leave();
     }
@@ -1207,10 +1328,10 @@ void main(void)
     at(7, 25 + slen(fi.fsname), ",");
     at(7, 27 + slen(fi.fsname), ns(fr >> 10));
     at(7, 27 + slen(fi.fsname) + slen(nb), " MB frei)");
-    at(8, 6, update ? "Vorhandenes AT-DOS wird aktualisiert (CONFIG.SYS und AUTOEXEC.CMD"
+    at(8, 6, update ? "Vorhandenes AT-DOS wird aktualisiert: in CONFIG.SYS bleibt alles"
                     : "AT-DOS wird neu eingerichtet.");
     if (update)
-        at(9, 6, "bleiben, neue Fassungen als CONFIG.NEW und AUTOEXEC.NEW).");
+        at(9, 6, "Eigene, nur die Treiber werden neu (alte Fassung CONFIG.BAK).");
     at(11, 4, "CONFIG.SYS bekommt nur die Treiber, die ein Ger\x84t gefunden haben");
     at(12, 4, "(alle mit Erkl\x84rung in \\DOS\\CONFIG.TXT). Erkannt:");
     show_list(13);

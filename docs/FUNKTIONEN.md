@@ -2236,9 +2236,26 @@ so viele Zahlen, wie es Disketten gibt; SETUP fragt sie der Reihe nach ab). Star
 3. Diskette 1 kopieren, Diskette 2 anfordern und kopieren (Fortschritts-
    balken, Fehler: Wiederholen/Überspringen), Diskette 1 zurück, Neustart.
 
-Ist schon ein AT-DOS da, wird es aktualisiert: `CONFIG.SYS` und
-`AUTOEXEC.CMD` bleiben, die neuen Fassungen heißen `CONFIG.NEW` und
-`AUTOEXEC.NEW`. `atdos-hd.img` enthält dasselbe wie beide Disketten.
+Ist schon ein AT-DOS da, wird es aktualisiert (seit 14.12.2026): in der
+`CONFIG.SYS` bleibt alles Eigene, nur die Treiberteile werden neu (alte
+Fassung `CONFIG.BAK`); `CONFIG.NEW` ist die frische Fassung der Diskette
+zum Vergleich (neue Schlüsselwörter), `AUTOEXEC.CMD` bleibt, die neue
+heißt `AUTOEXEC.NEW`. Eigene Treiberzeilen – aktiv und anders als die
+Vorgabe in CONFIG.TXT, etwa mit Schaltern (`TCPIP.SYS /IP:…`,
+`NE2000.SYS /P:320`) oder ein von Hand eingeschalteter Treiber – bleiben
+beim Aktualisieren an, mit ihren Schaltern; Vorgabezeilen entscheidet
+die Erkennung. Eine CONFIG.SYS ohne Marken (vor 6.6) wird dabei umgestellt:
+Zeilen bekannter Treiber (auch REM und DEVICEHIGH=) und Erklärungen, die
+wörtlich in CONFIG.TXT stehen, fallen weg, die Treiberteile mit Marken
+kommen an die Stelle der ersten Treiberzeile; unbekannte Treiber und
+eigene Kommentare bleiben, wo sie waren. `atdos-hd.img` enthält dasselbe
+wie die Disketten mit der vollen CONFIG.SYS (alle Treiber, mit Marken –
+`SETUP /HW` kürzt sie auf die gefundenen). SYS nimmt auch ohne /A
+`\DOS\CONFIG.TXT` mit (für `SETUP /HW`; HW.LST liegt in `\DOS\SYSTEM`). Geprüft in QEMU:
+Aktualisieren einer CONFIG.SYS von vor 6.6 mit `TCPIP /IP:…`,
+`NE2000 /P:320` und eigenem Treiber/Kommentar (alles erhalten, nicht
+gefundene Vorgabetreiber weg, 7,8 -> 5,5 KB, `fsck.fat` sauber) und
+Neuinstallation unverändert. Diskette 1 hat danach noch 1 KB frei.
 
 Treiberliste (seit 14.12.2026): alle Treiber und Dateisystem-Module stehen
 mit Erklärung, Zeile, Klasse, Erkennung (AN/PCI/ISA/NETZ/HAND) und
@@ -2255,8 +2272,10 @@ gleich der bisherigen; `CONFIG.TXT` trennt die Blöcke durch Leerzeilen.
 einem Kartentausch: dieselbe Suche (PCI, ISA mit Protokoll; bei /HW auch
 Treiber mit Erkennung AN, die nicht geladen sind), dann ersetzt es nur,
 was in der `CONFIG.SYS` zwischen den Marken steht – eigene Zeilen
-außerhalb bleiben, die alte Fassung wird `CONFIG.BAK`. Ohne Marken
-(CONFIG.SYS vor 6.6) bleibt die Datei unverändert, mit Hinweis.
+außerhalb bleiben, die alte Fassung wird `CONFIG.BAK`; eigene Schalter
+an gefundenen Treibern bleiben. Ohne Marken (CONFIG.SYS vor 6.6) stellt
+es um wie beim Aktualisieren. Von einer SYS-Installation ohne SETUP.EXE:
+`A:\DOS\SETUP /HW` (arbeitet auf dem Startlaufwerk).
 Geprüft in QEMU (Setup von den Disketten mit RTL8139 bzw. NE2000 am ISA-Bus,
 vorbelegtes Protokoll mit hängendem NE2000: ausgelassen und gemeldet,
 `SETUP /HW` nach Kartentausch RTL8139 -> NE2000, `fsck.fat` sauber) und in

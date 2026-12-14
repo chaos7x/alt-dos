@@ -750,9 +750,11 @@ Was erledigt ist, steht mit Prüfung in den Dokumenten unter `docs/`
   `docs/FUNKTIONEN.md` „Setup-Disketten“: Marken `REM @TREIBER x@` …
   `REM @ENDE@` in der CONFIG.SYS, Blöcke aus CONFIG.TXT, Protokoll
   `\DOS\SYSTEM\SETUPHW.LOG`; QEMU RTL8139/NE2000 ISA/Hänger-Protokoll,
-  86Box n386). (4) Gebaute Abbilder
-  (atdos-hd.img, Testabbilder), SYS/ATSYS und Update über CONFIG.NEW
-  (eigene Zeilen bleiben) anpassen. Danach auf 5.x übernehmen.
+  86Box n386). (4) erledigt (14.12.2026): Aktualisieren schreibt die
+  vorhandene CONFIG.SYS um (eigene Zeilen und Schalter bleiben, alte
+  Dateien ohne Marken werden umgestellt, CONFIG.BAK, CONFIG.NEW nur zum
+  Vergleich), SYS nimmt CONFIG.TXT mit, Abbilder bleiben voll mit Marken;
+  QEMU. Danach auf 5.x übernehmen (Merkliste dort).
 - **USB** (vorgezogen aus 7.0, Wunsch des Nutzers, 11.12.2026):
   `UHCI.SYS` mit USB-Sticks als Wechselplatte (FAT oder exFAT) und
   exFAT schreibend erledigt (11.12.2026, QEMU + 86Box P3B-F,
