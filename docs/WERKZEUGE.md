@@ -218,6 +218,25 @@ CLAUDE.md nur noch mit Regeln und Verweisen). Text unverändert.
   FDISK (apps/task_fdisk.c), in QEMU geprüft: Menü wie MS-DOS 5/6
   (anlegen primär/erweitert/logisch, aktiv, löschen, anzeigen, nächste
   Platte), `/STATUS`, `/MBR` (Startcode aus build/mbrcode.h = mbr.asm).
+  Start von logischen Laufwerken und LBA (Rückport main 6838a30/b27f2df,
+  14.12.2026; Startsektoren gleich wie main bis auf Kopf/OEM):
+  `boot/mbr.asm` folgt bei aktiver erweiterter Partition der EBR-Kette
+  (höchstens 32 Glieder, erstes mit 80h), liest hinter Zylinder 1023 per
+  INT 13h/42h (DAP auf dem Stapel), sonst CHS; `hdboot.asm` ebenso.
+  Kernel `rm_read` (start.asm, Vorladen im Real Mode) bekam denselben
+  LBA-Weg (`geo_lba` aus INT 13h/41h, `geo_dap`) – vorher fand preload
+  hinter Zylinder 1023 keine CONFIG.SYS. FDISK: aktive Partition per
+  Nummer (primär) oder Buchstabe (logisch), Status „A“ bei logischen
+  Laufwerken, primär aktiv löscht EBR-Kennungen, ersetzt auf Wunsch
+  fremden MBR-Startcode. SYS setzt Byte 28 (Partitionsanfang) absolut
+  („Partitionsanfang im Bootsektor berichtigt“). Geprüft in QEMU: Start
+  vom logischen Laufwerk (die leere primäre Partition wird D:), Wert 63
+  in Byte 28 -> „ATDOS.SYS fehlt“, nach SYS startet es, FDISK hin und
+  zurück mit Neustart, logisches Laufwerk bei Sektor 17.000.000 (LBA,
+  CHKDSK und fsck sauber); 86Box asus386 386DX/40 mit AHA-154xC
+  (CHS-Weg): normales Abbild und Start vom logischen Laufwerk. Der SCAT
+  der Testumgebung hat keine Platte im CMOS (startet nur von Diskette);
+  der CHS-Weg ist derselbe Code wie auf dem asus386.
   Kernel: FAPI 43h/44h DosDiskInfo/DosOpenDisk (OF_DASD mit f.attr =
   DASD_DISK, ganze Platte ab Sektor 0; Sperre nur ohne offene Dateien auf
   ihren Laufwerken, sperrt alle bis zum Schließen, dann vol_reset).

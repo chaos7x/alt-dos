@@ -235,7 +235,7 @@ neue Felder in struct nif), DHCP v4 laesst ein Suffix aus DHCPv6 stehen;
 tools/netfuzz.py mit fuenf neuen Stoerungen; tls.c nennt bei Ablehnung
 die Alert-Nummer (tls_why) – alles C ohne 386-Befehle, keine 32-Bit-
 Multiplikation (dh6n * 400 als unsigned).
-(46) LBA in den Startsektoren (main 6838a30): boot/mbr.asm, hdboot.asm,
+(46) erledigt 14.12.2026 (dazu `rm_read` mit LBA) – LBA in den Startsektoren (main 6838a30): boot/mbr.asm, hdboot.asm,
 hpfsboot.asm lesen hinter Zylinder 1023 per INT 13h/42h (DAP auf dem
 Stapel, Byte uselba im MBR), sonst CHS wie bisher; hdboot.asm zaehlt
 DX:AX in read weiter (Platz). Alles schon 286-Code, direkt uebernehmbar;
@@ -311,7 +311,7 @@ dem 286 nicht (kein Paging, Bild über Fenster) – nur die GUI-Grenzen
 (Bildwiederholrate über die PLL, 32-Bit-Rechnung als Inline-386-
 Befehle) nur zusammen mit MGA.SYS (siehe 55), auf dem 286 die
 Rechnung mit 16-Bit-Hilfen.
-(58) Start von logischen Laufwerken (main b27f2df): boot/mbr.asm folgt
+(58) erledigt 14.12.2026 (ohne hpfsboot) – Start von logischen Laufwerken (main b27f2df): boot/mbr.asm folgt
 der EBR-Kette (286-Code, unverändert übernehmbar), FDISK aktiviert
 logische Laufwerke per Buchstabe und ersetzt fremden MBR-Startcode,
 SYS setzt Byte 28 (Partitionsanfang) absolut – reiner C-/NASM-Code;
