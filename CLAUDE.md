@@ -453,7 +453,8 @@ GXFLAGS-Datei in build.sh, MODS in mkexp.py, ordinals.txt), `_call16c`
 in gcrt.asm, `ole_data` in exp_find, Vorrang echter COMPOBJ.DLL
 (`exp_rescan` in w16_load); 3bcd874 OLE 2 Stufe 2: gui/stg.c +
 gui/ole2.h (Verbunddateien, Speicherströme, `stg` in GXFILES und
-Linkliste, Test gui/demo/r_stg.c), CONHOST/NET auf Diskette 5; auf 5.x
+Linkliste, Test gui/demo/r_stg.c), 3b02d1b gui/olereg.c (ProgID, TreatAs,
+OleReg*, GetClassFile; `olereg` in GXFILES), CONHOST/NET auf Diskette 5; auf 5.x
 eigene Diskettenaufteilung prüfen.
 
 (71) Systemverzeichnisse (main ff5aeee, `docs/SYSTEM-DATEN.md`
