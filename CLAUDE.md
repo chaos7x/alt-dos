@@ -404,6 +404,19 @@ C-Code. Danach folgen auf main die Treiberliste HW.LST/CONFIG.TXT und
 die kurze CONFIG.SYS aus SETUP (CLAUDE.md dort „Setup mit Hardware-
 Erkennung“) – mit übernehmen, sobald fertig.
 
+(69) Hardware-Erkennung in SETUP (main c9fbcfc, 3f7f0e6, f83f8c0; fertig
+14.12.2026): `tools/treiber.def` + `tools/mkhw.py` (build.sh erzeugt
+CONFIG.SYS mit Marken `REM @TREIBER x@` … `REM @ENDE@`, `\DOS\CONFIG.TXT`,
+`\DOS\SYSTEM\HW.LST`; die Repository-CONFIG.SYS hat nur Marken), SETUP
+liest HW.LST (PCI über DosBusInfo, ISA probeweise mit Protokoll
+SETUPHW.LOG, ESC überspringt), schreibt nur gefundene Treiber, `SETUP
+/HW`, Aktualisieren in der vorhandenen CONFIG.SYS (eigene Zeilen/
+Schalter bleiben, alte Dateien ohne Marken werden umgestellt), SYS nimmt
+CONFIG.TXT mit. Reiner C-/Python-Code. Für 5.x: treiber.def auf die
+Treiber von 5.x kürzen (mkhw.py prüft gegen build.sh), Klassen ohne PCI
+gibt es auf dem 286 kaum – DosBusInfo liefert dann nichts, die ISA-Suche
+trägt die Last; Platz auf Diskette 1 prüfen (main: 1 KB frei).
+
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
 dorthin baut per CI das Release `vX.Y` mit `--latest=false` („neueste“
