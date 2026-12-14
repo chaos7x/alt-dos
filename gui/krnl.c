@@ -91,6 +91,18 @@ void ds_cache_clear(void)
         dsc_sel[i] = 0;
 }
 static WORD ds_find(WORD sel, WORD fb);
+/* Code ausserhalb der Module (Delphi: MakeObjectInstance-Thunks in einem
+   GlobalAlloc-Block): wie Windows DS = Stapel der Task, nicht ein
+   hInstance, das nur ein Speicherblock ist - Delphi gibt TMemo einen
+   eigenen Block als hInstance und gibt ihn im WM_NCDESTROY frei; das
+   POP DS am Ende der Fensterprozedur lief dann auf den freien Selektor
+   (Setup von PM16) */
+static WORD ds_fb(WORD fb)
+{
+    if (fb && cur_task >= 0 && wt[cur_task].used && mod_of_inst(fb) < 0)
+        return wt[cur_task].hinst;
+    return fb;
+}
 WORD ds_of_code(WORD sel, WORD fb)
 {
     BYTE i, ct = (BYTE)(cur_task + 1);
@@ -98,11 +110,11 @@ WORD ds_of_code(WORD sel, WORD fb)
     sel |= 3;
     for (i = 0; i < 8; i++)
         if (dsc_sel[i] == sel && dsc_task[i] == ct)
-            return dsc_ds[i] ? dsc_ds[i] : fb;
+            return dsc_ds[i] ? dsc_ds[i] : ds_fb(fb);
     r = ds_find(sel, 0);
     i = dsc_n++ & 7;
     dsc_sel[i] = sel; dsc_task[i] = ct; dsc_ds[i] = r;
-    return r ? r : fb;
+    return r ? r : ds_fb(fb);
 }
 static WORD ds_find(WORD sel, WORD fb)
 {

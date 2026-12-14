@@ -3167,6 +3167,19 @@ Oberfläche.
   Schrift und zeichnet ohne eigenes SelectObject – vorher in der
   Systemschrift, Name, Größe und Datum überlappten. Geprüft in QEMU
   (256 Farben): Spalten stehen sauber; Testreihe unverändert.
+- **Delphi-TMemo mit eigenem Datenblock** (14.12.2026, Setup von PM16 1.8,
+  Delphi 1): Delphi gibt mehrzeiligen Eingabefeldern einen eigenen
+  GlobalAlloc-Block und reicht ihn CreateWindowEx als hInstance. Zwei
+  Folgen: (1) `find_class` fand die mit HInstance angelegte Klasse TMemo
+  nicht („Klasse fehlt: TMemo“, EReadError) – ein hInstance, das zu keinem
+  Modul gehört, gilt jetzt wie unter Windows (GetExePtr) als die laufende
+  Task. (2) Rückrufe in Code außerhalb der Module (Delphis
+  MakeObjectInstance-Thunks) bekamen das hInstance des Fensters als DS;
+  Delphi gibt den Block im WM_NCDESTROY frei, das POP DS am Ende der
+  Fensterprozedur lief auf den freien Selektor (#GP). `ds_of_code` nimmt
+  dann wie Windows das Datensegment der Task. Geprüft in QEMU: Setup
+  installiert nach C:\PMOTION und zeigt die Liesmich-Datei; Testreihe
+  unverändert.
 - **Kernel** (neload.c): FAPI_SEGCTL `SEG_XCPTHND` (12), DS:DX = `struct
   fapi_xcpt_reg` (Handler CS:IP, eigener Stapel SS:SP), Ablage im
   Taskbereich (`TXCPT`, TD_CS+40). Ausnahmen aus Ring 3 laufen über

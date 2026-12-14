@@ -2814,6 +2814,13 @@ static short find_class(LPCSTR nm, WORD hinst)
             return (i >= 0 && i < NCLS && cl[i].used) ? i : -1;
         }
     }
+    /* wie GetExePtr: ein unbekanntes hInstance ist ein Speicherblock der
+       Task - Delphi gibt mehrzeiligen Eingabefeldern (TMemo) einen eigenen
+       GlobalAlloc-Block als Datensegment und reicht ihn CreateWindowEx als
+       hInstance; die Klasse TMemo hat es mit HInstance angelegt (Setup von
+       PM16) */
+    if (hinst && cur_task >= 0 && mod_of_inst(hinst) < 0 && !px_is_inst(hinst))
+        hinst = wt[cur_task].hinst;
     /* wie Windows 3.1 (R_USER "Class2", zweites Modul R_CLS2): erst die
        lokalen Klassen des eigenen Moduls, dann globale (CS_GLOBALCLASS)
        und die Systemklassen. Lokale Klassen anderer Module findet man
