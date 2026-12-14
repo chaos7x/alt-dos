@@ -1219,8 +1219,37 @@ Gemessen und umgesetzt (`gui/gdi.c`, `gui/g16x.c`), 16 Farben:
 
 Frei: zwei Rasterpunkte eines Mischpinsels (`GetDIBits.PAL.Zeile`).
 Gegenprobe Windows 3.11 in beiden Modi gleich (ResizePalette lässt neue
-Einträge ungefüllt – im Test nur die alten). 256 Farben: Soll steht,
-AT-DOS folgt mit der Systempalette auf den Windows-Plätzen.
+Einträge ungefüllt – im Test nur die alten).
+
+256 Farben (`R_PAL8.LOG`, AT-DOS mit `[display] BitsPerPixel=8` in
+`C:\DOS\SYSTEM.INI`, QEMU `-m 16`): 111 gleich, 5 gewollt. Die
+Systempalette zeigt nach außen die Plätze von Windows 3.1 (Entscheidung
+des Nutzers, 14.12.2026): feste Farben 0–9 und 246–255 (mit C0DCC0,
+A6CAF0, FFFBF0, A0A0A4), freie Plätze 10–245; `gui/pal.c` bildet sie
+mit `pal_w2h`/`pal_h2w` auf die Karte ab, die ihren Aufbau behält
+(Grundfarben 0–15, Würfel ab 16, Grau 232–250, Zusatzfarben 251–254,
+255 Weiß). Gemessen und umgesetzt:
+
+- RealizePalette vergibt freie Plätze in Windows-Reihenfolge ab 10, im
+  Vorder- und im Hintergrund; vergebene Plätze bleiben belegt, auch nach
+  DeleteObject. Reicht es im Vordergrund nicht, beginnt die Vergabe von
+  vorn (Vordergrund hat Vorrang), im Hintergrund gilt die nächste Farbe.
+- Rückgabe: Zahl der Einträge, deren Platz sich geändert hat (zweites
+  Realisieren 0); WM_PALETTECHANGED nur bei geändertem DAC.
+- PC_EXPLICIT nennt einen Windows-Platz; SYSPAL_NOSTATIC gibt 1–254
+  frei, zurück auf STATIC stellt die festen Farben wieder her.
+- SetPixel mit PALETTEINDEX/PALETTERGB liefert FF000000h + Platz;
+  PALETTERGB nimmt den nächsten Eintrag der Palette des DC.
+- GetDIBits mit 8 Bit aus einer 256-Farben-Bitmap: Punkte als
+  Windows-Platz; DIB_PAL_COLORS-Tabelle = Eintrag, der auf dem Platz
+  liegt, sonst 0.
+- In den freien Plätzen steht anfangs bei Windows, was der Treiber
+  hinterlässt; der Test zeigt unveränderte freie Plätze als „=“.
+
+Gewollt: RGB-Farben ohne Palette nimmt AT-DOS aus dem Würfel (Windows
+nur aus den 20 festen Farben), und weil die Karte Platz 255 als Weiß für
+UND-Masken braucht, bleibt Windows-Platz 245 weiß (ein freier Platz
+weniger, NOSTATIC rückt die Einträge dahinter einen Platz weiter).
 
 Dazu misst R_USER für die Sitzung mit den Archivprogrammen (Calmira,
 WNeko) WM_QUERYOPEN (SW_SHOWMINNOACTIVE schickt keins, SW_SHOWNORMAL

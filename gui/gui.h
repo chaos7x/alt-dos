@@ -280,6 +280,10 @@ void  pal_anim(WORD j, BYTE FAR *e, WORD start, WORD n, const BYTE FAR *q, BYTE 
 extern WORD __far sys_pal_use;                      /* pal.c: SetSystemPaletteUse */
 int   pal_drop(WORD j);
 void  pal_task_end(int t);
+BYTE  pal_w2h(BYTE w);                  /* pal.c: Windows-Platz -> Karte */
+BYTE  pal_h2w(BYTE h);                  /* ... und zurueck               */
+void  pal_setuse(WORD u);               /* SetSystemPaletteUse          */
+extern BYTE __far pal_syschg;           /* letztes Realisieren aenderte den DAC */
 void  user_palchg(HWND h);                          /* user.c */
 int   g_hfree(WORD h);
 DWORD g_hsize(WORD h);

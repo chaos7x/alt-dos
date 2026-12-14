@@ -24,6 +24,8 @@ static struct {
     PALETTEENTRY e[256];
 } lp;
 static PALETTEENTRY pe[256];
+static PALETTEENTRY sys0[256];          /* Systempalette beim Start     */
+static int pal;                         /* RC_PALETTE                   */
 
 LRESULT CALLBACK __export PalProc(HWND h, UINT m, WPARAM w, LPARAM l)
 {
@@ -162,14 +164,35 @@ static void t_logical(void)
         DeleteObject(p);
 }
 
+/* Systemplaetze a..a+n-1; mit Palette erscheinen freie Plaetze (10-245),
+   die noch ihre Farbe vom Start haben, als "=" - was dort anfangs steht,
+   haengt am Treiber (WfW: Reste, AT-DOS: Farbwuerfel) */
 static void sys_log(LPCSTR name, HDC d, int a, int n)
 {
-    int r;
+    int r, i, j, o;
     for (r = 0; r < n; r++)
         pe[r].peRed = pe[r].peGreen = pe[r].peBlue = pe[r].peFlags = 0xEE;
     wsprintf(k, "%s.Rueck", name);
     lg_num(k, GetSystemPaletteEntries(d, a, n, pe));
-    lg_pe(name, pe, n);
+    for (i = 0; i < n; i += 16) {
+        o = 0;
+        for (j = i; j < n && j < i + 16; j++) {
+            if (j > i)
+                s[o++] = ' ';
+            if (pal && a + j >= 10 && a + j <= 245 &&
+                pe[j].peRed == sys0[a + j].peRed && pe[j].peGreen == sys0[a + j].peGreen &&
+                pe[j].peBlue == sys0[a + j].peBlue)
+                o += wsprintf(s + o, "=");
+            else
+                o += wsprintf(s + o, "%02X%02X%02X%02X", pe[j].peRed, pe[j].peGreen,
+                              pe[j].peBlue, pe[j].peFlags);
+        }
+        if (n > 16)
+            wsprintf(k, "%s.%d", name, i);
+        else
+            lstrcpy(k, name);
+        lg_raw(k, s);
+    }
 }
 
 /* Systempalette und Realisieren */
@@ -325,11 +348,12 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
 {
     static WNDCLASS wc;
     HDC d;
-    int pal;
     (void)hp; (void)show;
     inst = hi;
     d = GetDC(0);
     pal = (GetDeviceCaps(d, RASTERCAPS) & RC_PALETTE) != 0;
+    if (pal)
+        GetSystemPaletteEntries(d, 0, 256, sys0);
     ReleaseDC(0, d);
     lg_open(hi, pal ? "R_PAL8" : "R_PAL");
     SetErrorMode(SEM_NOOPENFILEERRORBOX);

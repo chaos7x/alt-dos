@@ -658,8 +658,9 @@ Was erledigt ist, steht mit Prüfung in den Dokumenten unter `docs/`
   (WfW-VM mit HP LaserJet Series II, Treiberwerte nur als Umgebung),
   14.12.2026; `gui/demo/r_pal.c`: Paletten, `R_PAL.LOG` (16 Farben, 1
   Bildpunkt-Rest) bzw. `R_PAL8.LOG` (256 Farben, Soll aus WfW mit
-  SVGA256.DRV unter QEMU `-vga cirrus`), 14.12.2026; als Nächstes
-  256-Farben-Systempalette, Zwischenablage/DDE/OLE/Hooks, die R_GDI-
+  SVGA256.DRV unter QEMU `-vga cirrus`; Systempalette nach außen mit den
+  Plätzen von Windows, `gui/pal.c` `pal_w2h`/`pal_h2w`, 5 gewollt),
+  14.12.2026; als Nächstes Zwischenablage/DDE/OLE/Hooks, die R_GDI-
   Ellipsenreste zum Schluss) – `docs/WIN16-TEST.md`.
 - **GUI mit 2 MB** erledigt (11.12.2026, vom Nutzer vorgezogen: der
   NE-Lader lädt Segment für Segment in den Programmbereich,

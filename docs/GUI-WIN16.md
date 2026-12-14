@@ -3034,6 +3034,15 @@ PC_RESERVED); GetSystemPaletteEntries liefert die echte Systempalette.
 Geprüft in QEMU (256 Farben): PALANIM animiert (Animation > Palette),
 CUBE, DOGGIE, HALFTONE, TIMEWING wie vorher.
 
+Seit 14.12.2026 (Testreihe R_PAL8, Entscheidung des Nutzers) gelten nach
+außen die Plätze von Windows 3.1: feste Farben 0–9 und 246–255, freie
+10–245, vergeben in dieser Reihenfolge auch im Hintergrund; belegte
+Plätze bleiben belegt, bis der Vordergrund sie braucht oder der Task
+endet; das Löschen einer Palette zeichnet nichts neu. `pal_w2h`/`pal_h2w`
+übersetzen zur Karte (Plätze dort wie oben, dazu die vier
+Windows-Zusatzfarben auf 251–254, Grau nur noch 232–250). Einzelheiten
+und Abweichungen in `docs/WIN16-TEST.md` „Paletten“.
+
 ## DGROUP entlastet (08.12.2026, 6.6)
 
 DGROUP von GUI.EXE war voll (FA00h, 192 Byte frei – jede Prüfausgabe

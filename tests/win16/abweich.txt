@@ -42,3 +42,8 @@ PRN.Create.RC_BANDING gewollt eigener Druckertreiber legt die ganze Seite als Bi
 PRN.Treiber.dmDeviceName gewollt eigener Drucker "AT-DOS Laserdrucker" statt des Windows-Treibers
 PRN.Treiber.ResetDC.getauscht frei Raender im Querformat wie PCL am logischen Blatt (1/4 Zoll seitlich, 1/6 Zoll oben); die Flaeche ist quer, aber nicht genau getauscht
 PAL.Real.GetDIBits.PAL.Zeile frei Bildpunkt-Rest: Rasterung des Mischpinsels auf der Speicher-Bitmap (16 Farben) an zwei Stellen anders; Farbtabelle und uebrige Punkte gleich (zu den GDI-Sonderfaellen am Schluss)
+PAL.Real.NearestColor.RGB gewollt 256 Farben: RGB-Farben ohne Palette nimmt AT-DOS aus dem Farbwuerfel in den freien Plaetzen (Entscheidung des Nutzers, 14.12.2026), Windows 3.1 nur aus den 20 festen Farben
+PAL.Real.Mem.Pixel2 gewollt wie NearestColor.RGB (Farbwuerfel statt fester Farbe)
+PAL.Real.Mem.SetPixel.RGB gewollt wie NearestColor.RGB (Farbwuerfel statt fester Farbe)
+PAL.Real.DIBPAL.Pixel3 gewollt wie NearestColor.RGB (Farbwuerfel statt fester Farbe)
+PAL.Anim.NOSTATIC.Sys.248 gewollt die Karte braucht Platz 255 als Weiss (UND-Masken), daher fehlt ein freier Platz: Windows-Platz 245 bleibt Weiss, die Eintraege dahinter ruecken einen Platz weiter

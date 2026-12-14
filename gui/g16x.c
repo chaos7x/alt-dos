@@ -1716,7 +1716,7 @@ WORD API SetSystemPaletteUse(HDC h, WORD u)
     WORD o = sys_pal_use;
     if (!(GetDeviceCaps(h, 38) & 0x100))
         return 0;
-    sys_pal_use = u;
+    pal_setuse(u);
     return o;
 }
 WORD API GetSystemPaletteUse(HDC h)
