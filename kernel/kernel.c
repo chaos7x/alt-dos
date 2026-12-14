@@ -1261,6 +1261,7 @@ static unsigned long sw_bphys;
 #define SWX(k)  ((unsigned long __far *)MK_FP(sw_sel, (k) * 8))
 #define SWB(s)  (((unsigned char __far *)MK_FP(sw_sel, sw_bm))[(s) >> 3])
 
+static unsigned drv_runmax(int d, int wr);
 /* 4-KB-Platz s schreiben (wr = 1) bzw. lesen, ueber den Puffer sw_buf */
 static int sw_slot(unsigned s, int wr)
 {
@@ -1285,10 +1286,15 @@ static int sw_slot(unsigned s, int wr)
             k = (unsigned)run;
         if (!k)
             return -1;
-        for (i = 0; i < k; i++) {
+        for (i = 0; i < k; i += m) {
+            /* am Stueck bis zur Hoechstzahl des Treibers, Schreiben nur
+               mit DRV_CNT_WMULTI (main 8530906), sonst je Sektor */
+            m = drv_runmax(b->drv, wr);
+            if (m > k - i)
+                m = k - i;
             req.cmd = wr ? DRV_WRITE : DRV_READ;
             req.unit = b->unit;
-            req.count = 1;
+            req.count = (unsigned char)m;
             req.status = DRV_ERR_IO;
             req.lba = c + i;
             req.buf_phys = sw_bphys + ((done + i) << 9);
@@ -5093,6 +5099,16 @@ void blk_invalidate(void)
 }
 
 /* Treiberaufruf: n Bloecke ab lba nach DMABUF; 0 = ok */
+static unsigned long dr_phys;            /* Ziel von dev_read (hd_ra), */
+static unsigned dr_sel;                 /* 0 = DMABUF                    */
+/* Bloecke je Auftrag an Treiber d; Schreiben am Stueck nur mit
+   DRV_CNT_WMULTI (main 8530906), sonst je Block */
+static unsigned drv_runmax(int d, int wr)
+{
+    if (d < 0 || (wr && !(drv[d].used & 4)))
+        return 1;
+    return drv[d].maxcnt;
+}
 static int dev_read(int dev, unsigned long lba, unsigned n)
 {
     struct blkdev *b = &blk[dev];
@@ -5104,9 +5120,10 @@ static int dev_read(int dev, unsigned long lba, unsigned n)
     req.count = (unsigned char)n;
     req.status = DRV_ERR_IO;
     req.lba = lba;
-    req.buf_phys = DMABUF_LIN;
-    req.buf_sel = DMABUF;
+    req.buf_phys = dr_sel ? dr_phys : DMABUF_LIN;
+    req.buf_sel = dr_sel ? dr_sel : DMABUF;
     req.buf_off = 0;
+    dr_sel = 0;
     drv_request(b->drv);
     blk_nm[dev] = req.status == DRV_ERR_NOTREADY;   /* CD: keine drin */
     if (req.status == DRV_ERR_CHANGED)
@@ -5154,12 +5171,15 @@ int blk_read_n(int dev, unsigned long lba, unsigned n)
         max = 1;                        /* ohne Cache haette es keinen Sinn */
     if (n > max)
         n = max;
-    if (n > DMABUF_SIZE / 512)
-        n = DMABUF_SIZE / 512;
     if (n < 1)
         n = 1;
     if (b->blocks - lba < n)
         n = (unsigned)(b->blocks - lba);
+    if (n > DMABUF_SIZE / 512) {
+        if (hd_ra(dev, lba, n))         /* bis 16 am Stueck (blkmnt.c)   */
+            goto put;
+        n = DMABUF_SIZE / 512;
+    }
     if (dev_read(dev, lba, n)) {
         if (n == 1 || dev_read(dev, lba, 1))    /* Fehler: einzeln nochmal */
             return -1;
@@ -5168,6 +5188,7 @@ int blk_read_n(int dev, unsigned long lba, unsigned n)
     bc_put(dev, lba, 0, n > 1);
     for (k = 1; k < n; k++)
         bc_put(dev, lba + k, k << 9, 1);
+put:
     if (bc_n && b->bsize == 512 && (i = bc_lookup(dev, lba & ~3UL)) != BC_END &&
         (BCE(i)->dirty & (1 << s))) {   /* kann nicht sein, sicher ist sicher */
         bc_win(i);
@@ -5176,6 +5197,20 @@ int blk_read_n(int dev, unsigned long lba, unsigned n)
     lc_dev = dev;
     lc_lba = lba;
     return 0;
+}
+
+/* Vorauslesen (blkmnt.c hd_ra): n Sektoren nach phys/sel, Sektor
+   sel:off in den Cache */
+int __far kf_dev_read(int dev, unsigned long lba, unsigned n, unsigned long phys, unsigned sel)
+{
+    dr_phys = phys;
+    dr_sel = sel;
+    return dev_read(dev, lba, n);
+}
+void __far kf_bc_fill(int dev, unsigned long lba, unsigned sel, unsigned off, int st)
+{
+    far_copy(DMABUF, 0, sel, off, 512);
+    bc_put(dev, lba, 0, st);
 }
 
 int blk_read(int dev, unsigned long lba)
@@ -5534,7 +5569,9 @@ static int load_driver(const char *line, int is_ifs)
             drv[d].cnt = n;
         }
     }
-    drv[d].maxcnt = req.count ? req.count : 1;
+    drv[d].maxcnt = req.count & 0x3F ? req.count & 0x3F : 1;
+    if (req.count & DRV_CNT_WMULTI)
+        drv[d].used |= 4;               /* WRITE mit count Bloecken      */
     if (is_ifs) {
         if (nifsmod < NIFSMOD) {
             ifsmod[nifsmod].drv = d;

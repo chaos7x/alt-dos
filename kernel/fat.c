@@ -1063,6 +1063,15 @@ static int __far fat_read(struct ifs_file __far *f, unsigned long pos, unsigned 
         so = (unsigned)(pos - cpos);
         b = so & 511;
         ra = (unsigned)(csz - so + 511) >> 9;   /* voraus bis Clusterende */
+        if (ra < 16 && len - done > csz - so) { /* und ueber folgende Cluster
+                                                   am Stueck (main 8530906) */
+            unsigned k = c;
+            unsigned need = (unsigned)((b + (unsigned long)(len - done) + 511) >> 9);
+            while (ra < need && ra < 16 && next_cluster(d, k) == k + 1) {
+                k++;
+                ra += v->spc;
+            }
+        }
         if (blk_read_n(v->blk, clus_lba(v, c) + (so >> 9), ra))
             return -1;
         n = 512 - b;

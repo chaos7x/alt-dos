@@ -366,7 +366,7 @@ C-Code ohne 32-Bit-Division, 286-tauglich; setzt (60) voraus.
 Tabelle 'name' der TTF/OTF in \DOS\FONTS, dazu WIN.INI [fonts],
 Liste sortiert, Entfernen löscht Datei bzw. Schlüssel. Reine
 Programmlogik, ohne 32-Bit-Multiplikation; mit CONTROL übernehmen.
-(64) Platte am Stück (main 8530906): `DRV_CNT_WMULTI` (40h im
+(64) erledigt 14.12.2026 (`sw_slot` schreibt/liest einen Platz in Aufträgen bis `drv_runmax`, `hd_ra` in blkmnt.c (KTEXT3), Vorauslesen in `fat_read`; QEMU, 86Box mr286 IDE und n386 AHA-154xC) – Platte am Stück (main 8530906): `DRV_CNT_WMULTI` (40h im
 INIT-count, drv.h) – IDE.SYS und AHA154X.SYS schreiben `count` Blöcke;
 `hd_ra` (cdra.c) liest mehr als 4 Sektoren in einen 8-KB-Puffer in den
 Cache, `fat_read` liest über aufeinanderfolgende Cluster voraus. Auf

@@ -523,7 +523,7 @@ static void init(void)
         }
     }
     r->units = (unsigned char)n;
-    r->count = 16;                          /* Blockzahl in READ(10)    */
+    r->count = 16 | DRV_CNT_WMULTI;         /* Blockzahl READ/WRITE(10) */
     r->status = n ? DRV_OK : DRV_ERR_NODEV;
 }
 #pragma code_seg("_TEXT", "CODE")
@@ -556,7 +556,7 @@ static void xfer(int write)
 {
     struct drv_req __far *r = REQ;
     unsigned long l = r->lba;
-    unsigned n = write || r->count == 0 ? 1 : r->count;
+    unsigned n = r->count == 0 ? 1 : r->count;     /* WRITE auch, WMULTI */
     int tries, rc, spin = 0;
 
     if (r->unit >= DRV_MAXUNITS) {

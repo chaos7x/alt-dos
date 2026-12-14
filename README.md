@@ -806,7 +806,10 @@ Initialisierung ihre Medienklassen und werden danach mit `struct ifs_req`
 aufgerufen (`include/ifsmod.h`); Blöcke lesen sie über DevHlp `DH_BLKREAD`.
 
 Befehle: `DRV_INIT`, `DRV_READ`, `DRV_WRITE` (je ein Block über den
-DMA-Puffer) und `DRV_FLUSH` (Schreib-Cache der Platten leeren: IDE
+DMA-Puffer; meldet der Treiber beim INIT in `count` neben der
+Höchstzahl je READ (Bits 0–5) das Bit `DRV_CNT_WMULTI` (40h, wie 6.6),
+nimmt WRITE ebenso `count` Blöcke – IDE.SYS und AHA154X.SYS; die
+Auslagerung schreibt dann einen 4-KB-Platz in einem Auftrag) und `DRV_FLUSH` (Schreib-Cache der Platten leeren: IDE
 `FLUSH CACHE`, SCSI `SYNCHRONIZE CACHE`).
 
 Treiber sind FX-Dateien mit gesetztem Treiber-Flag und laufen in Ring 0 mit

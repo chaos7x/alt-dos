@@ -659,6 +659,20 @@ geprüft: drei `DETACH FRAGTEST /S:32 /T:40` + `FRAGTEST /B` – 18
 Segmente hinaus und zurück (Port E9h), das große Programm bekam 14 ×
 64 KB, alle Muster gleich; DEL der Datei abgelehnt, CHKDSK, SHUTDOWN,
 fsck sauber. Nicht geprüft: echter 286 (SCAT in 86Box).
+Platte am Stück (14.12.2026, wie main 8530906): IDE.SYS und AHA154X.SYS
+melden `DRV_CNT_WMULTI` und schreiben `count` Sektoren je Auftrag (IDE
+PIO je Sektor auf DRQ); `sw_slot` liest/schreibt einen 4-KB-Platz in
+Aufträgen bis `drv_runmax` (Treiber ohne das Bit: 1 Sektor), `dev_read`
+liest über `kf_dev_read` auch in fremde Puffer, `hd_ra` (blkmnt.c,
+KTEXT3) liest mehr als 4 Sektoren über einen 8-KB-Puffer in den Cache,
+`fat_read` liest über aufeinanderfolgende Cluster bis 16 Sektoren
+voraus. Geprüft QEMU (XCOPY 3,7 MB, COMP, CHKDSK, fsck) und 86Box
+mr286 (IDE) und n386 (AHA-154xC), je 4 MB mit `SWAPPATH=C:\SWAP 2048`:
+drei DETACH FRAGTEST + FRAGTEST /B, XCOPY \DOS, COMP 133 gleich,
+CHKDSK und fsck sauber; n386 alle Muster gleich, mr286 je ein
+Musterfehler in zwei Haltern – genauso ohne diese Änderung (Stand
+3fd92fb, ebenso in QEMU isapc 2 MB; 4fb5620 war sauber): älterer
+Fehler der Auslagerung, wird gesucht.
 Loop/DoubleSpace/DriveSpace/PACKDISK erledigt: `kernel/loop.c` aus 6.1
 unverändert bis auf die Laufwerkssperren (vk_owner weg – auf 5.x läuft
 alles unter klock) und `blk[].grp`; übersetzt mit `-2` ohne 32-Bit-

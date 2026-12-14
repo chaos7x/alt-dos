@@ -102,6 +102,7 @@ extern unsigned char boot_drive;    /* BIOS-Nummer, ab 80h Festplatte      */
 extern unsigned char pre_err;
 extern unsigned long boot_hidden, boot_serial;
 extern unsigned char boot_hpfs;     /* Start von HPFS (Bootblock als Micro-FSD) */
+int __far hd_ra(int dev, unsigned long lba, unsigned n);   /* blkmnt.c (KTEXT3) */
 extern int npre;
 extern unsigned pre_seg;            /* Ablage der vorgeladenen Dateien    */
 void preload(void);                 /* nur im Real Mode                    */

@@ -354,3 +354,38 @@ void __far list_drives(int fd_ok, int ses)
         kf_vio_kputs(ses, msg);
     }
 }
+
+/* Platten (main 8530906, dort cdra.c): n > 4 Sektoren am Stueck (DMABUF
+   fasst nur 4) in einen eigenen 8-KB-Puffer, alle in den Cache, Sektor 0
+   nach DMABUF. -> n gelesen, 0 = nicht hier (Puffer belegt/Fehler: wie
+   bisher). Die Puffer liegen in DGROUP: hd_ra liegt in KTEXT3, DS ist
+   das Kernel-DS. */
+#define HD_N    16
+
+static unsigned hd_sel, hd_busy, hd_fail;
+static unsigned long hd_lin;
+
+int __far kf_dev_read(int dev, unsigned long lba, unsigned n, unsigned long phys, unsigned sel);
+void __far kf_bc_fill(int dev, unsigned long lba, unsigned sel, unsigned off, int st);
+
+int __far hd_ra(int dev, unsigned long lba, unsigned n)
+{
+    unsigned k;
+    if (!hd_sel && !hd_fail && !(hd_sel = kseg_dma(HD_N * 512U, &hd_lin)))
+        hd_fail = 1;
+    if (!hd_sel || hd_busy)
+        return 0;
+    if (n > HD_N)
+        n = HD_N;
+    hd_busy = 1;                        /* bis alles im Cache ist (bc_put
+                                           kann beim Verdraengen schlafen) */
+    if (kf_dev_read(dev, lba, n, hd_lin, hd_sel)) {
+        hd_busy = 0;
+        return 0;
+    }
+    for (k = 0; k < n; k++)
+        kf_bc_fill(dev, lba + k, hd_sel, k << 9, 1);
+    far_copy(DMABUF, 0, hd_sel, 0, 512);
+    hd_busy = 0;
+    return n;
+}

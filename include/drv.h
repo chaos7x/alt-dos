@@ -76,11 +76,20 @@ struct drv_req {
     unsigned char  units;           /* INIT: Anzahl Einheiten (Rueckgabe) */
     unsigned char  count;           /* READ: Bloecke am Stueck (0 = 1);
                                        INIT: Rueckgabe Hoechstzahl je READ
-                                       (0 = 1, alte Treiber)              */
+                                       (0 = 1, alte Treiber) in den Bits
+                                       0-5, dazu DRV_CNT_*                */
     unsigned long  blocks[DRV_MAXUNITS];    /* INIT: Sektoren je Einheit */
     unsigned short bsize[DRV_MAXUNITS];     /* INIT: Blockgroesse, 0 = 512 (CD: 2048) */
     char           args[81];        /* INIT: Argumente aus CONFIG.SYS   */
 };
+
+/* INIT-Rueckgabe in count: Faehigkeiten neben der Hoechstzahl */
+#define DRV_CNT_WMULTI  0x40        /* WRITE nimmt count Bloecke (bis zur
+                                       Hoechstzahl) wie READ; ohne das Bit
+                                       schickt der Kernel je Block einen
+                                       (main 8530906) */
+#define DRV_CNT_CDRUN   0x80        /* 6.x: CD-Bloecke am Stueck (auf 5.x
+                                       nicht genutzt)                    */
 
 /* DevHlp-Funktionen */
 #define DH_PUTS         0           /* BX = Text (DS des Treibers) ins Startprotokoll */

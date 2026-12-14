@@ -760,7 +760,7 @@ static void init(void)
         dputs(line);
     }
     r->units = (unsigned char)nunit;
-    r->count = 16;                          /* READ SECTORS mit Sektorzahl */
+    r->count = 16 | DRV_CNT_WMULTI;         /* READ/WRITE SECTORS mit Zahl */
     r->status = nunit ? DRV_OK : DRV_ERR_NODEV;
 }
 #pragma code_seg("_TEXT", "CODE")
@@ -864,7 +864,7 @@ static void report(struct unit *u, int write, unsigned long l, int step, int t)
     dputs(line);
 }
 
-/* count Sektoren (1-16) lesen oder einen schreiben. r kommt aus strategy:
+/* count Sektoren (1-16) lesen oder schreiben (DRV_CNT_WMULTI). r kommt aus strategy:
    beide Kanaele koennen gleichzeitig im Treiber sein (der Kernel sperrt je
    Kanal, DRV_BS_GROUP) - REQ gilt nur bis zum ersten Schlafen. */
 static void xfer(struct drv_req __far *r, int write)
@@ -874,7 +874,7 @@ static void xfer(struct drv_req __far *r, int write)
     unsigned b = u->base, n, i;
     int tries;
 
-    n = write || r->count == 0 ? 1 : r->count;
+    n = r->count == 0 ? 1 : r->count;
     if (n > 16)
         n = 16;
 
@@ -940,13 +940,18 @@ static void xfer(struct drv_req __far *r, int write)
                 continue;
             }
         } else {
-            if (wait_status(b, ST_DRQ, ST_DRQ, 300)) {
-                report(u, write, l, 2, tries);
+            for (i = 0; i < n; i++) {           /* erster DRQ ohne Interrupt, */
+                if (i ? wait_irq(u, ST_DRQ, ST_DRQ, 300)    /* weitere je */
+                      : wait_status(b, ST_DRQ, ST_DRQ, 300))  /* Sektor  */
+                    break;
+                chan[u->ch].done = 0;
+                outsw_far(b + R_DATA, r->buf_sel, r->buf_off + (i << 9), 256);
+                settle(u->ctl);
+            }
+            if (i < n) {
+                report(u, write, l + i, 2, tries);
                 continue;
             }
-            chan[u->ch].done = 0;               /* erster DRQ ohne Interrupt */
-            outsw_far(b + R_DATA, r->buf_sel, r->buf_off, 256);
-            settle(u->ctl);
             if (wait_irq(u, 0, 0, 300)) {       /* Platte hat geschrieben */
                 report(u, write, l, 3, tries);
                 continue;
