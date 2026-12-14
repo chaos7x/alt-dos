@@ -28,6 +28,8 @@
 
 extern struct ifs_req ireq;             /* kernel.c, Kontext je Task     */
 extern unsigned char ifs_notready;      /* fat.c                          */
+extern struct ifsmodent ifsmod[];       /* kernel.c                       */
+extern int nifsmod;
 void __far kt_modreq(int d);            /* kernel.c: Modul d rufen        */
 
 static void cpy(char *d, const char *s, unsigned max)
@@ -296,3 +298,131 @@ struct ifs_driver mod_driver = {
     mod_move, mod_space, mod_setinfo, mod_label, mod_namepath, mod_truncate
 };
 
+/* Plattenbereiche einer Datei (Loop, Auslagerung, Panik-Abzug): wie
+   ifs_bmap in fat.c -> Anzahl, -1 = kann das Modul nicht */
+int __far mod_bmap(struct ifs_file __far *f, unsigned sel, unsigned off, unsigned max)
+{
+    vol_lock(f->drive);
+    f_in(f);
+    ireq.sel = (unsigned short)sel;
+    ireq.off = (unsigned short)off;
+    ireq.n = (unsigned short)max;
+    if (mod_call(f->drive, IFSM_BMAP))
+        return -1;
+    return (int)ireq.result;
+}
+
+/* Sauber-Bit: on = 1 "in Benutzung" (vor dem ersten Schreiben), 0 sauber */
+void __far mod_state(int drive, int on)
+{
+    vol_lock(drive);
+    ireq.n = (unsigned short)on;
+    mod_call(drive, IFSM_STATE);
+}
+
+/* Laufwerk d (Partition, FAT passt nicht mehr - FORMAT /FS:HPFS) einem
+   Modul anbieten -> 0: gehoert jetzt dem Modul */
+int __far mod_reprobe(int d)
+{
+    int m;
+    struct volume *v = &vol[d];
+    if (!v->start)
+        return -1;
+    for (m = 0; m < nifsmod; m++) {
+        if (!(ifsmod[m].classes & IFS_CLASS_DISK))
+            continue;
+        ireq.cmd = IFSM_PROBE;
+        ireq.status = 1;
+        ireq.dev = (unsigned short)v->blk;
+        ireq.start = v->start;
+        ireq.psize = v->psize;
+        ireq.n = v->ptype;
+        ireq.result = 0;
+        kt_modreq(ifsmod[m].drv);
+        if (ireq.status)
+            continue;
+        v->drv = &mod_driver;
+        v->mod = ifsmod[m].drv;
+        v->was_dirty = (unsigned char)(ireq.result & 1);
+        return 0;
+    }
+    return -1;
+}
+
+/* ---- Partitionen einhaengen (6.6) ------------------------------------- */
+/* Partition 07h/83h, die kein Modul und kein FAT nimmt: Buchstabe ohne
+   Dateisystem fuer FORMAT behalten? (mount_ent in blkmnt.c) 07h: ohne Bootsektor (frisch aus FDISK);
+   83h: Anfang, Superblock (ext) und 64 KB (btrfs) nur Nullen - sonst
+   gehoert sie einem fremden Dateisystem */
+int __far mod_rawok(int dev, unsigned long st, unsigned long sz, unsigned char t)
+{
+    static const unsigned char at[3] = { 0, 2, 128 };
+    unsigned char __far *b = MK_FP(DMABUF, 0);
+    unsigned i, k;
+    if (t != 0x83)
+        return !blk_read(dev, st) && (b[510] != 0x55 || b[511] != 0xAA);
+    for (k = 0; k < 3; k++) {
+        if (at[k] >= sz || blk_read(dev, st + at[k]))
+            return 0;
+        for (i = 0; i < 512; i++)
+            if (b[i])
+                return 0;
+    }
+    return 1;
+}
+
+/* nach vol_reset (fat.c): FORMAT /FS:HPFS auf FAT, /FS:EXT2 auf HPFS ...
+   - passt das bisherige nicht mehr, Module fragen; m = war ein Modul */
+void __far mod_refit(int d, int m)
+{
+    struct volume *v = &vol[d];
+    if (!v->used && v->drv == &fat_driver && v->start && mod_reprobe(d) == 0)
+        v->used = mod_remount(d) == 0;
+    if (!v->used && m)                  /* nichts passt: bleibt beim Modul */
+        v->drv = &mod_driver;
+}
+
+/* Partition (kein FAT) einem Modul geben, das sie erkennt -> 0 ok */
+int __far mod_part(int dev, unsigned long start, unsigned long size,
+                   unsigned char type, unsigned part)
+{
+    int m, d;
+    struct volume *v;
+
+    for (d = 2; d < NDRIVE; d++)        /* schon eingehaengt (mount_mods) */
+        if ((vol[d].used || vol[d].present) && vol[d].blk == dev && vol[d].start == start)
+            return 0;
+    for (m = 0; m < nifsmod; m++) {
+        if (!(ifsmod[m].classes & IFS_CLASS_DISK))
+            continue;
+        ireq.cmd = IFSM_PROBE;
+        ireq.status = 1;
+        ireq.dev = (unsigned short)dev;
+        ireq.start = start;
+        ireq.psize = size;
+        ireq.n = type;
+        ireq.result = 0;
+        kt_modreq(ifsmod[m].drv);
+        if (ireq.status)
+            continue;
+        if (!nd_free())
+            return -1;
+        v = &vol[next_drive];
+        v->blk = dev;
+        v->start = start;
+        v->drv = &mod_driver;
+        v->mod = ifsmod[m].drv;
+        v->locked = 0;
+        v->used = 1;
+        v->present = 1;
+        v->ptype = type;
+        v->part = (unsigned char)part;
+        v->psize = size;
+        v->sectors = size;
+        v->was_dirty = (unsigned char)(ireq.result & 1);
+        v->in_use = 0;
+        next_drive++;
+        return 0;
+    }
+    return -1;
+}

@@ -111,8 +111,8 @@ KOBJ="$B/start.o"
 # KTEXT2: Kernelteile im zweiten Codesegment (KCODE2, siehe kernel/k2.h)
 K2MODS="floppy vgagfx rbox fat loop net ufs audio k2misc panic"
 # KTEXT3 (5.6): IPC und NE-Lader im dritten Codesegment (KCODE3)
-K3MODS="sem shrseg npipe ipc7 neload modfs"
-for m in kernel mem floppy fat vio kbd preload vgagfx rbox loop net ufs audio k2misc panic sem shrseg npipe ipc7 neload modfs k2thunk; do
+K3MODS="sem shrseg npipe ipc7 neload modfs blkmnt"
+for m in kernel mem floppy fat vio kbd preload vgagfx rbox loop net ufs audio k2misc panic sem shrseg npipe ipc7 neload modfs blkmnt k2thunk; do
     S=""
     case " $K2MODS " in *" $m "*) S="-nt=KTEXT2 -os" ;; esac   # selten: klein statt schnell
     case " $K3MODS " in *" $m "*) S="-nt=KTEXT3 -os" ;; esac
@@ -263,7 +263,7 @@ echo "Dateisysteme (IFS)"
 nasm -f obj -DFX2 drivers/dcrt0.asm -o $B/dcrt0x.o
 DLINK="option quiet format dos option nodefaultlibs \
        option map order clname CODE clname ICODE clname BEGDATA clname DATA clname BSS"
-for t in iso9660; do
+for t in iso9660 hpfs; do
     wcc $CFLAGS -zu -fo=$B/ifs_$t.o ifs/$t.c
     wlink $DLINK name $B/ifs_$t.bin option map=$B/ifs_$t.map \
           file $B/dcrt0x.o file $B/ifs_$t.o 2>&1 | grep -v W1014 || true
@@ -406,6 +406,8 @@ add_extra() { sub=$2; set -- $1; while [ $# -gt 0 ]; do EXTRA="$EXTRA $1 $sub$2"
 add_extra "$DEMOFILES" "DEMO/"
 add_extra "$CPFILES" "DOS/SYSTEM/"
 add_extra "$HDDOS" "DOS/"
+# HPFS (Rueckport von main 6.6, 14.12.2026): Modul, nicht auf Diskette 1
+add_extra "$B/ifs_hpfs.ifs HPFS.IFS" "DOS/SYSTEM/"
 # 5.6: Oberflaeche (GUI.EXE, eigene Programme, Symbole in \DOS\GUI)
 add_extra "$B/gui.exe GUI.EXE  $B/task_programm.exe PROGRAMM.EXE  $B/task_dateien.exe DATEIEN.EXE  $B/task_notizen.exe NOTIZEN.EXE  $B/task_uhr.exe UHR.EXE  $B/task_rechner.exe RECHNER.EXE  $B/task_sysinfo.exe SYSINFO.EXE  $B/task_corefont.exe COREFONT.EXE" "DOS/"
 for f in $B/icons/*.ICO; do add_extra "$f $(basename $f)" "DOS/GUI/"; done

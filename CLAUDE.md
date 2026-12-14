@@ -129,7 +129,9 @@ Reiner 286-Code.
 (main 85d7ad9, gui/dlg.c `dlg_core`, gui/user.c): behebt PowerPoints
 „Unzureichende Systemressourcen“ nach der leeren Präsentation.
 Reiner 286-Code.
-(21) HPFS (Wunsch des Nutzers: Rückport nach 5.x, Code 286-tauglich,
+(21) teils erledigt 14.12.2026 (HPFS.IFS mit modfs.c/blkmnt.c,
+IFS_CLASS_DISK, DH_BLKWRITE, mount_mods; QEMU + 86Box mr286; offen
+UHPFS, Start, CONVERT/SETUP) – HPFS (Wunsch des Nutzers: Rückport nach 5.x, Code 286-tauglich,
 `docs/HPFS-NTFS.md` auf main): HPFS.IFS mit modfs.c/IFS_CLASS_DISK/
 DH_BLKWRITE und mod_reprobe (Stufe 0–2a, main 2b0650e/bc309f4),
 UHPFS.EXE CHKDSK/FORMAT (dbbe862), Start von HPFS (5cbea5f:

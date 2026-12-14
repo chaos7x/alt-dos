@@ -111,6 +111,23 @@ CLAUDE.md nur noch mit Regeln und Verweisen). Text unverändert.
   lesen, COPY/MD auf die CD -> schreibgeschützt, DEVLOAD /U ISO9660 und
   wieder laden.
 
+- HPFS.IFS (Rückport von main 6.6, 14.12.2026, Merkliste 21 Stufe 0–2a):
+  `ifs/hpfs.c` unverändert von main (mit `-2` ohne 32-Bit-Hilfsroutinen),
+  `DH_BLKWRITE` 34. Kernel: `kernel/blkmnt.c` (KTEXT3, aus kernel.c)
+  hängt Partitionen ein; was kein FAT ist, bekommen die Module mit
+  `IFS_CLASS_DISK` per `IFSM_PROBE` angeboten (`mod_part`), nach
+  CONFIG.SYS und DEVLOAD auch nachträglich (`mount_mods`); leere 07h
+  behält ihren Buchstaben für FORMAT (`mod_rawok`). fat.c: Sauber-Bit
+  über `mod_state`, `ifs_bmap` über `mod_bmap`, `vol_reset` fragt nach
+  FORMAT die Module (`mod_refit`). `tools/mkhpfs.py`/`hpfsck.py` von
+  main. HPFS.IFS liegt nicht auf Diskette 1 (`\DOS\SYSTEM` der
+  Folgedisketten bzw. der Platte); CONFIG.SYS hat `REM IFS=HPFS.IFS`.
+  Geprüft in QEMU (Lesen, lange Namen, MD/COPY/XCOPY/REN/DEL/RD, VOL,
+  AUTOCHECK erkennt „nicht sauber“, hpfsck 0 Fehler) und in 86Box
+  `mr286` (286/25, zweite IDE-Platte mit HPFS): XCOPY von 185 Dateien,
+  COMP gleich, nach SHUTDOWN sauber, hpfsck 0 Fehler. Noch nicht auf
+  5.x: UHPFS.EXE (CHKDSK/FORMAT/CONVERT), Start von HPFS, FDISK/SETUP.
+
 - CHKDSK auf CD-ROM (Entscheidung des Nutzers, festgehalten): heute „CHKDSK
   kann CD-ROM-Laufwerke nicht prüfen“, solange es kein U*.EXE gibt. Später
   denkbar: Lesbarkeitsprüfung (Oberflächentest) für CDs, und ein Dateisystem

@@ -2436,6 +2436,11 @@ static void mark_in_use(int d)
     struct volume *v = &vol[d];
     unsigned val;
 
+    if (!v->in_use && v->drv == &mod_driver && v->start && !v->locked) {
+        v->in_use = 1;                  /* Partition eines Moduls (HPFS) */
+        mod_state(d, 1);
+        return;
+    }
     if (v->in_use || v->drv != &fat_driver || !v->fat16 || IS_FLOPPY(v->blk) ||
         v->locked)
         return;
@@ -2467,6 +2472,11 @@ void __far ifs_clean(int d)
 {
     unsigned val;
 
+    if (vol[d].used && vol[d].in_use && !vol[d].locked && vol[d].drv == &mod_driver) {
+        mod_state(d, 0);                /* Modul (HPFS) meldet sauber ab */
+        vol[d].in_use = 0;
+        return;
+    }
     if (vol[d].used && vol[d].in_use && !vol[d].locked) {
         val = fat_raw(d, 1);
         fat_set(d, 1, val | CLEAN_BIT);
@@ -2512,6 +2522,8 @@ int __far ifs_bmap(struct ifs_file __far *f, unsigned sel, unsigned off, unsigne
     unsigned long need, u = 0, lba, nl = 0;
     unsigned n = 0, k, c;
 
+    if (d >= 0 && d < NDRIVE && v->used && v->drv == &mod_driver && v->start)
+        return mod_bmap(f, sel, off, max);      /* Partition eines Moduls */
     if (d < 0 || d >= NDRIVE || !v->used || v->drv != &fat_driver)
         return -1;
     need = (f->size + 511) >> 9;
@@ -2654,12 +2666,21 @@ void __far vol_drop(int d)
 
 void __far vol_reset(int d)
 {
+    int m;
     fat_flush();
     if (fc_drive == d) {
         fc_drive = -1;
         fc_dirty = 0;
     }
     dir_cache_reset();
-    if (vol[d].drv)                     /* FORMAT: jetzt evtl. lesbar  */
+    m = vol[d].drv == &mod_driver && vol[d].start;
+    if (m) {
+        vol[d].used = mod_remount(d) == 0;  /* Modul: alles neu einlesen */
+        if (!vol[d].used) {             /* FORMAT /FS:FAT auf HPFS      */
+            vol[d].drv = &fat_driver;
+            vol[d].used = fat_mount(d) == 0;
+        }
+    } else if (vol[d].drv)              /* FORMAT: jetzt evtl. lesbar  */
         vol[d].used = vol[d].drv->mount(d) == 0;
+    mod_refit(d, m);                    /* FORMAT: Module fragen (modfs) */
 }

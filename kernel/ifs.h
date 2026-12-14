@@ -91,6 +91,24 @@ extern struct ifs_driver fat_driver, pre_driver, mod_driver;
 extern int floppy_lazy;
 
 int __far ifs_mount(int drive, int blk, unsigned long start, struct ifs_driver *drv);
+/* modfs.c (KTEXT3): Partitionen der IFS-Module (HPFS) */
+int __far mod_mount(int drive);
+int __far mod_remount(int drive);
+int __far mod_bmap(struct ifs_file __far *f, unsigned sel, unsigned off, unsigned max);
+void __far mod_state(int drive, int on);
+int __far mod_reprobe(int d);
+void __far mod_refit(int d, int m);
+int __far mod_rawok(int dev, unsigned long st, unsigned long sz, unsigned char t);
+int __far mod_part(int dev, unsigned long start, unsigned long size,
+                   unsigned char type, unsigned part);
+struct ifsmodent { int drv; unsigned classes; };  /* kernel.c ifsmod[] */
+/* blkmnt.c (KTEXT3) */
+extern int next_drive;
+int __far nd_free(void);
+void __far mount_one(int dev, unsigned long start, unsigned long size,
+                     unsigned char type, unsigned part);
+void __far mount_disk(int dev);
+void __far mount_mods(void);
 void __far vol_move(int from, int to);
 /* Namensgedaechtnis (fat.c, Unicode Stufe 1): CP437-Name <- UCS-2 */
 void __far uni_note_ext(unsigned sel, unsigned name, unsigned ucs, unsigned len);

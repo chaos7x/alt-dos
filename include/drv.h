@@ -165,6 +165,9 @@ struct drv_req {
                                        Zeichen. Der Kernel merkt sich das
                                        Original fuer den laufenden Task
                                        (Kopien auf FAT bekommen es) -> 0 */
+#define DH_BLKWRITE     34          /* 6.6, IFS-Module: BX = Blockgeraet, CX/DX =
+                                       LBA unten/oben: DMA-Puffer -> Block
+                                       -> AX = 0 ok, 1 = Fehler/schreibgesch. */
 #define DH_KLOG         31          /* BX = Text (DS des Treibers), CX = Laenge:
                                        nur ins Protokoll (DMESG), nicht auf
                                        den Bildschirm - auch aus dem IRQ */
