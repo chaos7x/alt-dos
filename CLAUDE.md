@@ -451,7 +451,10 @@ Speicher-DCs (`gdi_memscroll`), StretchBlt ohne Streckung wie BitBlt
 (WNeko); 4b65dd4 OLE 2 Stufe 1: gui/ole2.c (COMPOBJ/OLE2/STORAGE,
 GXFLAGS-Datei in build.sh, MODS in mkexp.py, ordinals.txt), `_call16c`
 in gcrt.asm, `ole_data` in exp_find, Vorrang echter COMPOBJ.DLL
-(`exp_rescan` in w16_load); auf 5.x eigene Diskettenaufteilung prüfen.
+(`exp_rescan` in w16_load); 3bcd874 OLE 2 Stufe 2: gui/stg.c +
+gui/ole2.h (Verbunddateien, Speicherströme, `stg` in GXFILES und
+Linkliste, Test gui/demo/r_stg.c), CONHOST/NET auf Diskette 5; auf 5.x
+eigene Diskettenaufteilung prüfen.
 
 (71) Systemverzeichnisse (main ff5aeee, `docs/SYSTEM-DATEN.md`
 „Systemverzeichnisse“, 14.12.2026): Windows-Verzeichnis `X:\DOS` statt
