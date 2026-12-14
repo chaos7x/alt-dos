@@ -2228,6 +2228,17 @@ Ist schon ein AT-DOS da, wird es aktualisiert: `CONFIG.SYS` und
 `AUTOEXEC.CMD` bleiben, die neuen Fassungen heißen `CONFIG.NEW` und
 `AUTOEXEC.NEW`. `atdos-hd.img` enthält dasselbe wie beide Disketten.
 
+Treiberliste (seit 14.12.2026): alle Treiber und Dateisystem-Module stehen
+mit Erklärung, Zeile, Klasse, Erkennung (AN/PCI/ISA/NETZ/HAND) und
+PCI-Kennungen in `tools/treiber.def`. `tools/mkhw.py` erzeugt daraus beim
+Bauen die volle `CONFIG.SYS` (die Vorlage im Repository hat nur Marken
+`REM @TREIBER GERAETE@`/`IFS@`), `\DOS\CONFIG.TXT` (alle Treiber als
+Nachschlagewerk) und `\DOS\SYSTEM\HW.LST` (eine Zeile je Treiber für
+SETUP); es bricht ab bei Treiberzeilen in der Vorlage, fehlenden Treibern
+in build.sh oder einer CONFIG.SYS über 16 KB. Die erzeugte CONFIG.SYS ist
+byte-gleich mit der bisherigen; SETUP nutzt HW.LST erst im nächsten
+Schritt („Setup mit Hardware-Erkennung“ in CLAUDE.md).
+
 `CONFIG.SYS` auf der Diskette lädt beide Plattentreiber; was keine Hardware
 findet, wird wieder entladen.
 

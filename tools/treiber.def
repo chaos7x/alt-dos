@@ -1,0 +1,157 @@
+; SPDX-License-Identifier: GPL-2.0-or-later
+; AT-DOS - alle Treiber und Dateisystem-Module an einer Stelle
+;
+; Aus dieser Datei erzeugt tools/mkhw.py beim Bauen:
+;   build/CONFIG.SYS  CONFIG.SYS des Repositorys, die Marken
+;                     "REM @TREIBER name@" durch den Abschnitt ersetzt
+;                     (Disketten und Abbilder, wie bisher alle Treiber)
+;   build/CONFIG.TXT  alle Abschnitte als Nachschlagewerk (\DOS)
+;   build/HW.LST      eine Zeile je Treiber fuer SETUP (\DOS\SYSTEM)
+; Neue Treiber nur hier eintragen, nicht in CONFIG.SYS.
+;
+; Aufbau (Zeilen mit ';' sind Kommentare fuer Entwickler):
+;   @abschnitt NAME          folgende Eintraege gehoeren zur Marke NAME
+;   @text                    REM-Zeilen ohne eigenen Treiber (Gruppenkopf)
+;   @treiber DATEI KLASSE ERKENNUNG [PCI]
+;                            danach die REM-Erklaerung, als letzte Zeile die
+;                            Zeile selbst (DEVICE=/BASEDEV=/IFS=, aktiv oder
+;                            mit REM)
+; KLASSE:    PLATTE NETZ PROTO GRAFIK TON MAUS USB VM BOX IFS
+; ERKENNUNG: AN    Zeile aktiv; SETUP laesst sie, wenn der Treiber geladen ist
+;            PCI   SETUP schaltet frei, wenn eine PCI-Kennung passt
+;            ISA   SETUP laedt probeweise (Treiber liest erst)
+;            NETZ  SETUP schaltet frei, wenn eine Netzkarte gefunden wurde
+;            HAND  nur von Hand bzw. auf Wahl in SETUP
+; PCI:       Hersteller:Geraet mit Komma getrennt, Klasse als Knnnn
+;            (Klasse/Unterklasse) bzw. Knnnnnn (mit Programmierschnittstelle)
+
+@abschnitt GERAETE
+@text
+REM BASEDEV= wie DEVICE=, fuer Plattentreiber: zuerst geladen, beim
+REM Notstart (F5 beim Start) als einzige Zeilen
+@treiber AHA154X.SYS PLATTE AN
+REM Adaptec AHA-154x/BusLogic (ISA-SCSI)          /NOIRQ = Abfragebetrieb
+BASEDEV=AHA154X.SYS
+@treiber IDE.SYS PLATTE AN K0101
+REM IDE/ATAPI, MFM/RLL/ESDI. /DMA stellt Busmaster-DMA selbst ein (PIIX4:
+REM UDMA 2), /NODMA schaltet DMA ab, /NOIRQ = Abfragebetrieb
+BASEDEV=IDE.SYS
+@treiber NCR5380.SYS PLATTE AN
+REM Trantor T130B (NCR 53C400). /P:350|340|250|240 Port, /PIO ohne Block
+BASEDEV=NCR5380.SYS
+@treiber NCR8XX.SYS PLATTE AN 1000:0001,1000:0004,1000:0002,1000:0003,1000:0006,1000:000F,1000:008F,1000:000C,1000:0012,1000:000B
+REM PCI-SCSI NCR/LSI 53C8xx. /NOIRQ = Abfragebetrieb, /ID:n eigene ID
+BASEDEV=NCR8XX.SYS
+@treiber AIC7XXX.SYS PLATTE AN 9004:7178,9004:7078,9004:7278,9004:7478,9004:8178,9004:8078,9004:8278,9004:8478
+REM Adaptec AHA-2940/2940U(W)/2944UW (PCI). /ID:n eigene ID, /NOWIDE,
+REM /NOIRQ, /NODISC (Geraete trennen sich nicht vom Bus)
+BASEDEV=AIC7XXX.SYS
+@treiber AHCI.SYS PLATTE AN K0106
+REM SATA-Platten und -CD am AHCI-Controller (VMs, ICH6+). /NOIRQ
+BASEDEV=AHCI.SYS
+@treiber VIOBLK.SYS PLATTE PCI 1AF4:1001,1AF4:1042
+REM VirtIO-Platten (QEMU/Proxmox), von SETUP freigeschaltet
+REM BASEDEV=VIOBLK.SYS
+@treiber VIOSCSI.SYS PLATTE PCI 1AF4:1004,1AF4:1048
+REM VirtIO-SCSI-Platten und -CD (Proxmox-Vorgabe), von SETUP freigeschaltet.
+REM /NOIRQ = Abfragebetrieb
+REM BASEDEV=VIOSCSI.SYS
+@treiber VIOSER.SYS VM HAND 1AF4:1003,1AF4:1043
+REM virtio-serial fuer den Gastagenten (Proxmox: Optionen, QEMU Guest
+REM Agent einschalten), dazu oben RUN=QEMUGA.EXE
+REM DEVICE=VIOSER.SYS
+@treiber VIOBAL.SYS VM HAND 1AF4:1002,1AF4:1045
+REM virtio-balloon: Proxmox holt Speicher zurueck und sieht den Verbrauch,
+REM braucht RUN=QEMUGA.EXE (fragt den Treiber jede Sekunde)
+REM DEVICE=VIOBAL.SYS
+@treiber VIORNG.SYS VM HAND 1AF4:1005,1AF4:1044
+REM virtio-rng: Zufall des Wirts fuer TLS/SSH (Proxmox: VirtIO RNG)
+REM DEVICE=VIORNG.SYS
+@treiber UHCI.SYS USB HAND K0C0300
+REM USB-Sticks an UHCI (Intel PIIX3/PIIX4, VIA), FAT oder exFAT. /NOIRQ =
+REM Abfragebetrieb. Danach geht eine USB-Tastatur ueber das BIOS nicht mehr
+REM DEVICE=UHCI.SYS
+@treiber MGA.SYS GRAFIK HAND 102B:0519,102B:051A,102B:051B,102B:051F
+REM Matrox Millennium, Mystique, Millennium II: 2D-Einheit der Karte fuer
+REM die Oberflaeche (Fuellen, Fenster verschieben) in 256 Farben, High und
+REM True Color; den Modus stellt weiter das VESA-BIOS ein, dazu eigener
+REM Modus 1152x864 (in SYSTEM.INI waehlbar). /R:75 =
+REM Bildwiederholrate in Hz (50-160, ueber die PLL der Karte)
+REM DEVICE=MGA.SYS
+@treiber MOUSE.SYS MAUS AN
+REM Maus: sucht PS/2, seriell, Bus. /PS2 /COM1 /COM2 /BUS legt fest
+DEVICE=MOUSE.SYS
+@treiber SB16.SYS TON AN
+REM Sound Blaster 1.0-AWE64, OPL, MPU. /A:220 /I:5 /D:1 /H:5 /M:330
+REM von Hand, /NOFM /NOMPU /NOAWE abschalten, /MPU = MIDI an den MPU-401
+REM statt an den AWE-Synthesizer, /AWETEST Probeton der AWE
+DEVICE=SB16.SYS
+@text
+REM Netz: Karte (NE2000 /P:300 /I:3), dann TCPIP /IP:a.b.c.d/n /GW:x
+REM /DNS:x /HOST:x. SETUP schaltet die gefundene Karte frei.
+@treiber RTL8139.SYS NETZ PCI 10EC:8139
+REM DEVICE=RTL8139.SYS
+@treiber PCNET.SYS NETZ PCI 1022:2000
+REM DEVICE=PCNET.SYS
+@treiber E1000.SYS NETZ PCI 8086:100E,8086:100F,8086:1004,8086:1008,8086:1009,8086:100C,8086:100D,8086:1011,8086:1015,8086:1016,8086:1017,8086:101E,8086:1026,8086:1027,8086:1028,8086:1076,8086:1079
+REM DEVICE=E1000.SYS
+@treiber VIONET.SYS NETZ PCI 1AF4:1000,1AF4:1041
+REM DEVICE=VIONET.SYS
+@treiber NE2000.SYS NETZ ISA 10EC:8029,1050:0940,1050:5A5A,11F6:1401,8E2E:3000,4A14:5000,1106:0926,10BD:0E34,12C3:0058
+REM DEVICE=NE2000.SYS
+@text
+REM WD8003/WD8013 (SMC), 3C503: /P:280 /I:3, Speicher /M:D000 (WD)
+@treiber WD8003.SYS NETZ ISA
+REM DEVICE=WD8003.SYS
+@treiber 3C503.SYS NETZ ISA
+REM DEVICE=3C503.SYS
+@treiber 3C509.SYS NETZ ISA
+REM 3C509/3C509B (3Com EtherLink III): sucht selbst, /I: nur bei Bedarf
+REM DEVICE=3C509.SYS
+@treiber PCNETISA.SYS NETZ ISA
+REM PCnet-ISA/ISA+/ISA II/32 (AMD): /P:300 /I:3 /D:5 nur bei Bedarf
+REM DEVICE=PCNETISA.SYS
+@treiber E100.SYS NETZ PCI 8086:1229,8086:1209,8086:1029,8086:1030,8086:1031,8086:1032,8086:1033,8086:1034,8086:1038,8086:1039,8086:103A,8086:103B,8086:103C,8086:103D,8086:103E,8086:1050,8086:1051,8086:1059,8086:1064,8086:1065,8086:1066,8086:1067,8086:1068,8086:1069,8086:106A,8086:106B,8086:1091,8086:1092,8086:1093,8086:1094,8086:1095,8086:2449,8086:2459,8086:245D,8086:27DC
+REM Intel PRO/100 (82557/558/559, 82562 der ICH): PCI, sucht selbst
+REM DEVICE=E100.SYS
+@treiber TULIP.SYS NETZ PCI 1011:0019,1011:0009,1011:0014,1011:0002
+REM DEC Tulip 21040/21041/21140/21143 (auch Hyper-V alt): PCI
+REM DEVICE=TULIP.SYS
+@treiber RHINE.SYS NETZ PCI 1106:3043,1106:3065,1106:3106,1106:3053
+REM VIA Rhine I/II/III (VT86C100A, VT6102, VT6105): PCI
+REM DEVICE=RHINE.SYS
+@treiber EPIC.SYS NETZ PCI 10B8:0005,10B8:0006
+REM SMC EtherPower II (EPIC/100 83C170/83C175): PCI
+REM DEVICE=EPIC.SYS
+@treiber DP83815.SYS NETZ PCI 100B:0020
+REM NatSemi DP83815/DP83816 (Netgear FA311/FA312): PCI
+REM DEVICE=DP83815.SYS
+@treiber TCPIP.SYS PROTO NETZ
+REM DEVICE=TCPIP.SYS
+@text
+REM Box-Module (wie OS/2-VDDs): COM/LPT, Ton, EMS, Maus; Grafik auf
+REM EGA/CGA: DEVICE=VEGA.SYS bzw. VCGA.SYS
+@treiber VCOM.SYS BOX AN
+DEVICE=VCOM.SYS
+@treiber VSB.SYS BOX AN
+DEVICE=VSB.SYS
+@treiber VEMS.SYS BOX AN
+DEVICE=VEMS.SYS
+@treiber VMOUSE.SYS BOX AN
+DEVICE=VMOUSE.SYS
+
+@abschnitt IFS
+@treiber ISO9660.IFS IFS AN
+REM CD-ROM: ISO 9660(:1999), Joliet, Rock Ridge (nur lesend)
+IFS=ISO9660.IFS
+@treiber HPFS.IFS IFS HAND
+REM HPFS-Partitionen (Typ 07h, wie OS/2), lesen und schreiben:
+REM IFS=HPFS.IFS
+@text
+REM ext2/ext3 (Linux) lesen und schreiben, ext4 nur lesend; /RO nur lesend,
+REM /UID:n /GID:n Besitzer neuer Dateien (Vorgabe 0). exFAT nur lesend
+REM (exFAT-Schreiben: EXFAT_RW):
+@treiber EXT2.IFS IFS HAND
+REM IFS=EXT2.IFS
+@treiber EXFAT.IFS IFS HAND
+REM IFS=EXFAT.IFS

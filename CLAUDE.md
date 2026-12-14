@@ -134,6 +134,12 @@ neue Werkzeuge nur auf späteren Disketten bzw. der Platte eintragen
 (`HDDOS`, `HDDEMO`) – Diskette 1 ist voll. Neue Netzkartentreiber in
 `HDSYS4` (Diskette 4, `\DOS\SYSTEM`) und in `probe_late` von
 `apps/task_setup.c`: SETUP probiert sie nach dem Kopieren vom Ziel aus.
+**Jeder neue Treiber/IFS gehört außerdem in `tools/treiber.def`**
+(seit 14.12.2026: Erklärung, Zeile, Klasse, Erkennung, PCI-Kennungen;
+`tools/mkhw.py` erzeugt daraus beim Bauen die volle CONFIG.SYS,
+`\DOS\CONFIG.TXT` und `\DOS\SYSTEM\HW.LST`) – nie direkt in die
+CONFIG.SYS des Repositorys, die nur noch Marken `REM @TREIBER x@` hat
+(mkhw.py bricht bei Treiberzeilen dort ab).
 Treiber mit eigener Hardware beantworten `DRV_SUSPEND`/`DRV_RESUME`
 (8/9, APM-Schlaf, 6.6): Zustand sichern bzw. Chip neu aufsetzen; wer es
 nicht kennt, steht nach dem Aufwachen in POWER unter „Ohne
@@ -383,7 +389,8 @@ Wiederaufnahme“ (`docs/TREIBER.md` „APM-Schlaf“).
   vom Nutzer auf dem SCAT mit ET4000 bestätigt. EGA (43 Zeilen, andere Register) nicht
   unterstützt.
 - Mitgelieferte CONFIG.SYS (Wunsch des Nutzers): alle Schlüsselwörter
-  und Treiberschalter mit REM-Erklärung, Ungenutztes als REM-Beispiel
+  und Treiberschalter mit REM-Erklärung (Treiber aus `tools/treiber.def`,
+  siehe Setup-Disketten oben), Ungenutztes als REM-Beispiel
   (next_line überspringt REM-Zeilen, preload nur Zeilen, die mit DEVICE/
   IFS beginnen); AHA154X mit DEVICE (DEVICEHIGH nur als Beispiel, es
   wirkt wie DEVICE). Grenze: der Kernel liest höchstens 16 KB (`CFG_MAX`, seit 14.12.2026, vorher 8 KB; darüber Meldung und ohne Treiber; Datei 7,7 KB – Abhilfe unter „Setup mit Hardware-Erkennung“). Neue
@@ -726,7 +733,8 @@ Was erledigt ist, steht mit Prüfung in den Dokumenten unter `docs/`
   über 8 KB beim Zurückschreiben ab – jetzt bis 60 KB, sonst unberührt;
   CONVERT und SETUP mit 16-KB-Puffer und Abbruch statt Abschneiden;
   QEMU (12,6 KB: alle Treiber, letzte Zeile gelesen; 22 KB: Meldung).
-  (2) Eine Quelldatei für alle Treiber im Repository, daraus erzeugt
+  (2) erledigt (14.12.2026, ohne `probe_*` – die fallen mit (3)):
+  Eine Quelldatei für alle Treiber im Repository, daraus erzeugt
   build.sh `\DOS\CONFIG.TXT` (Treiberblöcke mit Schaltern als
   Nachschlagewerk) und `\DOS\SYSTEM\HW.LST` (Treiber, Klasse,
   Reihenfolge, Diskette, PCI-Kennungen, Vorgabeschalter) – wie
