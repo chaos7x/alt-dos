@@ -1001,14 +1001,16 @@ static void wnd_state(struct wnd FAR *w, int st)
         return;
     /* wie Windows 3.1 (R_MSG "ShowWindow.P.*"): Minimieren nimmt den
        Fokus aus dem Fenster, Wiederherstellen eines Symbols fragt erst
-       WM_QUERYOPEN (die Antwort wertet Windows hier nicht aus) */
+       WM_QUERYOPEN; gibt die Prozedur 0 zurueck, bleibt es minimiert
+       (in WfW 3.11 gemessen, 14.12.2026) */
     if (cmd && st == 1 && top && focus && wptr(focus) && top_of(wptr(focus)) == w) {
         focus_to(0);
         if ((w = wptr(h)) == 0)
             return;
     }
     if (cmd && cur == 1) {
-        send_msg(h, 0x0013, 0, 0);              /* WM_QUERYOPEN          */
+        if (!(WORD)send_msg(h, 0x0013, 0, 0))   /* WM_QUERYOPEN          */
+            return;
         if ((w = wptr(h)) == 0 || !(w->style & WS_MINIMIZE))
             return;
     }
@@ -3087,7 +3089,10 @@ BOOL API ShowWindow(HWND h, short cmd)
             if (!w)
                 return 0;
             w->sized |= 1;
-            send_msg(h, WM_SIZE, 0, MAKELONG(w->cr.right - w->cr.left, w->cr.bottom - w->cr.top));
+            /* Art wie Windows: SIZE_MINIMIZED/SIZE_MAXIMIZED - Delphi
+               nimmt daraus WindowState (Calmira: sonst ShowWindow(1)) */
+            send_msg(h, WM_SIZE, (w->style & WS_MINIMIZE) ? 1 : (w->style & WS_MAXIMIZE) ? 2 : 0,
+                     MAKELONG(w->cr.right - w->cr.left, w->cr.bottom - w->cr.top));
             {
                 struct wnd FAR *pw = (w->style & WS_CHILD) ? wptr(w->parent) : 0;
                 send_msg(h, WM_MOVE, 0, MAKELONG(w->cr.left - (pw ? pw->cr.left : 0),
@@ -4056,6 +4061,7 @@ LONG API DefWindowProc(HWND h, WORD m, WORD wp, DWORD lp)
         }
         return 0;
     case 0x0011:                                /* WM_QUERYENDSESSION: wie Windows ja */
+    case 0x0013:                                /* WM_QUERYOPEN: ebenso  */
         return 1;
     case 0x0019:                                /* WM_CTLCOLOR: Farben + Pinsel */
         if (HIWORD(lp) == 5) {                  /* CTLCOLOR_SCROLLBAR    */

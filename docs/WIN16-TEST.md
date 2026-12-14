@@ -189,7 +189,8 @@ vergleicht die Protokolle.
   WPlany), DDEML mit 32 Instanzen (KwikDraw-Setup), LoadResource über
   64 KB (Setup von Yeah Write), Farbrotation mit Hintergrundpalette
   (Winfract), Schrift im DC vor WM_DRAWITEM (ACDSee),
-  Delphi-TMemo mit eigenem Datenblock (PM16) – `docs/GUI-WIN16.md`.
+  Delphi-TMemo mit eigenem Datenblock (PM16), WM_SIZE-Art beim ersten
+  Zeigen und WM_QUERYOPEN (Calmira) – `docs/GUI-WIN16.md`.
 
 ### D. Vorlage: die Win32-Tests von Wine
 

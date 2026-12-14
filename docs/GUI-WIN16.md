@@ -3180,6 +3180,16 @@ Oberfläche.
   dann wie Windows das Datensegment der Task. Geprüft in QEMU: Setup
   installiert nach C:\PMOTION und zeigt die Liesmich-Datei; Testreihe
   unverändert.
+- **Minimierte Fenster beim ersten Zeigen** (14.12.2026, Calmira II 3.0,
+  Delphi 1): Das erste WM_SIZE nach ShowWindow trug immer SIZE_RESTORED,
+  auch bei SW_SHOWMINNOACTIVE. Delphi setzt daraus WindowState auf
+  wsNormal und ruft gleich ShowWindow(SW_SHOWNORMAL) nach – das schickte
+  den Verknüpfungssymbolen von Calmira WM_QUERYOPEN, und Calmira startete
+  jedes Ziel (dosprmpt.pif, explorer.exe). Jetzt SIZE_MINIMIZED bzw.
+  SIZE_MAXIMIZED wie Windows. Außerdem wertet das Wiederherstellen die
+  Antwort auf WM_QUERYOPEN aus (0: bleibt minimiert, in WfW 3.11
+  gemessen), DefWindowProc antwortet 1. Geprüft in QEMU: Calmira startet
+  ohne Fremdprogramme, Testreihe unverändert (41), Notepad gleich.
 - **Kernel** (neload.c): FAPI_SEGCTL `SEG_XCPTHND` (12), DS:DX = `struct
   fapi_xcpt_reg` (Handler CS:IP, eigener Stapel SS:SP), Ablage im
   Taskbereich (`TXCPT`, TD_CS+40). Ausnahmen aus Ring 3 laufen über
