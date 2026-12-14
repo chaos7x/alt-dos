@@ -674,15 +674,23 @@ WORD API FindResource(WORD hinst, LPCSTR name, LPCSTR type)
     rs_tab[rs_next] = r;
     return rs_next + 1;
 }
+/* HRSRC -> Kennung: Platz der Tabelle oder (Ressourcen-Lader selbst-
+   ladender Module) Stelle des NAMEINFO in der Moduldatenbank */
+DWORD w16_res_bymdb(int m, WORD hr);
+DWORD rs_of(WORD hinst, WORD hr)
+{
+    if (hr && hr <= NRSRC)
+        return rs_tab[hr - 1];
+    return hr ? w16_res_bymdb(mod_of_inst(hinst), hr) : 0;
+}
 WORD API LoadResource(WORD hinst, WORD hr)
 {
-    (void)hinst;
-    return hr && hr <= NRSRC && rs_tab[hr - 1] ? w16_res_load(0, rs_tab[hr - 1]) : 0;
+    DWORD r = rs_of(hinst, hr);
+    return r ? w16_res_load(0, r) : 0;
 }
 DWORD API SizeofResource(WORD hinst, WORD hr)
 {
-    (void)hinst;
-    return hr && hr <= NRSRC ? w16_res_size(rs_tab[hr - 1]) : 0;
+    return w16_res_size(rs_of(hinst, hr));
 }
 BOOL API FreeResource(WORD h) { if (h) seg_del(h); return 0; }
 WORD API LocalShrink(WORD seg, WORD n) { (void)seg; return n ? n : 0x1000; }
@@ -795,8 +803,12 @@ WORD API GlobalAlloc(WORD flags, DWORD size)
     }
     return s;
 }
+#pragma aux lar_r = 0x0F 0x02 0xC3 0x74 0x02 0x31 0xC0 __parm [__bx] __value [__ax];
+unsigned lar_r(unsigned sel);
+
 WORD API GlobalReAlloc(WORD h, DWORD size, WORD flags)
 {
+    WORD rc, code;
     if (flags & 0x80) {                         /* GMEM_MODIFY: nur Merker */
         dable_set(h, (flags & 0x0100) != 0);
         return h;
@@ -812,7 +824,16 @@ WORD API GlobalReAlloc(WORD h, DWORD size, WORD flags)
         size = 1;
     else if (size <= 0xFFE0UL)
         size = (size + 31) & ~31UL;
-    if (FAPI_FAILED(fapi_call(FAPI_SEGCTL, SEG_REALLOC, h, (WORD)size))) {
+    /* Codesegmente wie Windows auch: der Lader selbstladender Module
+       (OPTLOAD, CorelDRAW 5) holt sie per MyAlloc und vergroessert sie
+       dann; der Kernel aendert nur Daten */
+    code = (lar_r(h | 7) & 0x0800) != 0;
+    if (code)
+        fapi_call(FAPI_SEGCTL, SEG_TODATA, h | 7, 0);
+    rc = fapi_call(FAPI_SEGCTL, SEG_REALLOC, h, (WORD)size);
+    if (code)
+        fapi_call(FAPI_SEGCTL, SEG_TOCODE, h | 7, 0);
+    if (FAPI_FAILED(rc)) {
         glogn("GlobalReAlloc gescheitert: ", (WORD)size);
         return 0;
     }
@@ -2693,8 +2714,7 @@ short API AccessResource(WORD hinst, WORD hres)
     DWORD r;
     WORD h;
     int m;
-    (void)hinst;
-    if (!hres || hres > NRSRC || !(r = rs_tab[hres - 1]))
+    if (!(r = rs_of(hinst, hres)))
         return -1;
     m = HIWORD(r) - 1;
     h = f_open(wm[m].path, 0);

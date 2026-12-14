@@ -3782,6 +3782,75 @@ loading module“. Ursachen offen; fremde Lader werden nicht zerlegt.
 GUITRACE=1 verändert den Ablauf des Corel-Laders (er liest danach gar
 nicht erst) – dort GUITRACE=2 oder ohne Spur messen.
 
+Nachtrag (14.12.2026): **Setup von CorelDRAW 5 läuft** (QEMU, von CD
+`D:\SETUP.EXE` ohne Spur und aus einer Kopie mit GUITRACE=1/2) über
+NSETUP, NSHELL (kopiert nach `C:\~COREL.T`), _CORINST mit den
+selbstladenden DLLs bis zum Dialog „User Information“ (Name,
+Seriennummer). Die Schritte, jeder mit Vorlage Wine wine-20020228 bzw.
+gemessen, ohne den fremden Lader zu zerlegen:
+
+- `EntryAddrProc` liefert für Konstanten (`__WINFLAGS` KERNEL.178,
+  `__AHINCR` …) wie Wine `NE_GetEntryPointEx` FFFFh:Wert – mit 0 meldete
+  OPTLOAD „Error loading module“. (`GetProcAddress` gibt für Konstanten
+  weiter 0.)
+- BootApp und LoadAppSeg laufen wie bei Wine auf einem eigenen,
+  genullten Stapelsegment von FF00h Byte (`call16s` in `gui/gcrt.asm`).
+  In der Moduldatenbank steht wie bei Wine `NE_CreateSegment` nur
+  Segment 1 mit Handle, als angelegt und geladen (Flags 0006h); die
+  übrigen legt der Lader per MyAlloc an. Ohne das Flag lud der Lader
+  von CDRUTL50.DLL sein eigenes Segment 1 neu und stürzte ab.
+- `GlobalReAlloc` nimmt Codesegmente (kurz Daten, dann wieder Code):
+  die Lader vergrößern ihre MyAlloc-Segmente so.
+- `SelectorAccessRights` schaltet Code/Daten jetzt über
+  `SEG_TODATA`/`SEG_TOCODE` um (`SEG_SETDESC` ändert nur Alias-Einträge,
+  die Umschaltung war vorher wirkungslos).
+- DGROUP eines selbstladenden Programms bekommt nach dem Laden Stapel
+  und Halde dazu wie beim normalen Laden (`minalloc`); sonst lag beim
+  Corel-Setup ein Puffer hinter der Segmentgrenze („Could not write to
+  the file … COREL50.LOG“).
+- **SetResourceHandler** (KERNEL.67) trägt den Lader in den Typkopf der
+  Ressourcentabelle ein (Feld `resloader` wie Wine); `w16_res_load`
+  ruft ihn als `Lader(hMem = 0, hModule, hRsrc)` mit `hRsrc` = Stelle
+  des NAMEINFO in der Moduldatenbank. `LoadResource`, `SizeofResource`,
+  `AccessResource` und `AllocResource` nehmen auch diese Form (`rs_of`
+  in `gui/krnl.c`); `AllocResource` gibt mindestens die Größe der
+  Ressource.
+- Spur: der Rückweg der Spur-Stummel (`tr_post`) erhält jetzt die
+  Flags des Aufgerufenen – vorher war CF nach DOS3Call unter GUITRACE=1
+  immer 0, unter GUITRACE=2 zufällig; deshalb verhielt sich der
+  Corel-Lader je nach Spur anders.
+
+Dabei gefunden, nicht nur für selbstladende Programme:
+
+- **Profile:** „Schlüssel = Wert“ – steht vor dem „=“ ein Leerzeichen,
+  beginnt der Wert erst nach den Leerzeichen dahinter (NSHELL.LST
+  `TmpDirName = ~corel.t`, sonst legte NSHELL „C:\ ~corel.t“ an);
+  „Schlüssel=  Wert“ behält die Leerzeichen wie gemessen (R_KRNL
+  `Get.leerzeichen`). Ob Windows 3.1 den ersten Fall genauso macht, ist
+  noch nicht gegen die WfW-VM gemessen; MS-DOS 4.0 (`NameTrans`) lehnt
+  einen Namen mit Leerzeichen vorn ab, das Verhalten ist also nötig.
+- **INI-Dateien bis 64 KB** (vorher 32.000 Byte; SETDATA.INI von
+  CorelDRAW 5 hat 53 KB), gelesen und geschrieben in Stücken von 7000h.
+- **LDT bis 7.600 Einträge** (Kernel, `NLDT_MAX`, Stufen 512 → 2048 →
+  7.600; der Taskbereich wächst damit auf 64 KB): das Corel-Setup legt
+  über 2.000 kleine Speicherblöcke an, bei 2.048 scheiterte GlobalAlloc
+  und danach LoadString. Windows 3.1 erweitert hat 8.192.
+- **VSHARE:** Das Teilen von Dateien macht der Kernel. Corel sucht in
+  der SYSTEM.INI `[386Enh] device=vshare.386` und will sonst VSHARE.386
+  einrichten und Windows neu starten; die GUI trägt die Zeile beim Start
+  ein, wenn keine `device=`-Zeile mit „vshare“ da ist (`sys_vshare` in
+  `gui/ini.c`).
+
+Offen: WS_FTP16 (Blinker) meldet jetzt „BLINKER -- Unknown relocation
+type“ beim Laden von Segment 2 (Datei richtig gelesen: Daten, Anzahl,
+87 Relokationen). Vermutung: Blinker ruft EntryAddrProc nicht, sondern
+liest die Einsprungtabelle des Zielmoduls selbst aus dessen
+Moduldatenbank – die eingebauten Module (KERNEL 0100h …) haben keine.
+Dafür bräuchten KERNEL/USER/GDI eine nachgebildete Moduldatenbank mit
+Einsprungtabelle. Das Corel-Setup weiter (Seriennummer, Kopieren) ist
+der nächste Schritt; INT 3Dh (FWAIT der Gleitkomma-Emulation) kommt
+dort viermal und bleibt wie bei Wine ohne Wirkung.
+
 ## Verlauf aus CLAUDE.md
 
 Aus CLAUDE.md hierher verschoben (08.12.2026, Wunsch des Nutzers: CLAUDE.md
@@ -3975,6 +4044,7 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   in `docs/GUI-WIN16.md` „Stand: Excel 5 / Word 6“. Lader lädt DLLs selbst
   nach, Importe über Namen, DLL-Prologe wie Windows, LDT wächst je Prozess
   bis 2048 (05.12.2026, Wunsch des Nutzers: „4 MB waren damals Standard“;
+  seit 14.12.2026 bis 7.600 für CorelDRAW 5;
   vorher 2048 für alle erst ab 15 MB; `kf_ldt_grow` in shrseg.c, `LDTN(t)`
   im Taskbereich; nächste Grenze bei 8 MB: Speicher, s. GUI-WIN16.md).
   Registrierungsdatenbank (Wunsch des Nutzers, 03.12.2026: „um eine

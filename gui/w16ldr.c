@@ -757,7 +757,24 @@ DWORD API MyAlloc(WORD w, WORD sz, WORD el);
 WORD API GetModuleHandle(LPCSTR name);
 DWORD API EntryAddrProc(WORD hmod, WORD ord);
 void API FarSetOwner(WORD h, WORD owner);
+long __cdecl call16s(void FAR *fn, WORD ds, WORD nw, WORD NP *w, WORD ss, WORD sp);
+#define SL_STK  0xFF00u                 /* Stapel des Laders (wie Wine)   */
+static int sl_boot2(struct w16mod FAR *w, WORD sh, WORD ss);
 static int sl_boot(struct w16mod FAR *w, WORD sh)
+{
+    /* wie Wine NE_LoadAllSegments: BootApp und LoadAppSeg laufen auf
+       einem eigenen, genullten Segment von 0xFF00 Byte (der OPTLOAD-
+       Lader von CorelDRAW 5 entpackt dort) */
+    WORD ss = seg_new(SL_STK);
+    int rc;
+    if (!ss)
+        return 1;
+    fmemset(MKFP(ss, 0), 0, SL_STK);
+    rc = sl_boot2(w, sh, ss);
+    seg_del(ss);
+    return rc;
+}
+static int sl_boot2(struct w16mod FAR *w, WORD sh, WORD ss)
 {
     WORD tl = W(nh + 4) + W(nh + 6), st, of, n, i, ds, r;
     static WORD sw[3];                  /* call16 nimmt DS (SS != DS) */
@@ -781,7 +798,17 @@ static int sl_boot(struct w16mod FAR *w, WORD sh)
         WORD FAR *e = (WORD FAR *)(mb + st + i * 10);
         WORD fe = W(nh + 0x22) + i * 8;
         e[0] = TW(fe); e[1] = TW(fe + 2); e[2] = TW(fe + 4); e[3] = TW(fe + 6);
-        e[4] = w->seg[i].sel;
+        e[4] = i ? 0 : w->seg[i].sel;   /* wie Wine NE_CreateSegment: nur
+                                           Segment 1, den Rest legt der
+                                           Lader selbst an (MyAlloc)     */
+        if (!i)                         /* Segment 1 ist angelegt und     */
+            e[2] |= 0x0006;             /* geladen - sonst laedt der Lader
+                                           von CDRUTL50.DLL (CorelDRAW 5)
+                                           sich selbst neu und stuerzt   */
+        if (i && w->seg[i].sel) {
+            seg_del(w->seg[i].sel);
+            w->seg[i].sel = 0;
+        }
     }
     for (i = 0; i < W(nh + 0x1E); i++) {        /* Modulverweise: wie    */
         WORD FAR *mr = (WORD FAR *)(mb + W(nh + 0x28)) + i;   /* Windows */
@@ -813,7 +840,7 @@ static int sl_boot(struct w16mod FAR *w, WORD sh)
         fapi_call(FAPI_SEGCTL, SEG_TOCODE, tr_sel, 0);  /* Importe vor dem */
         tr_sel = 0;                             /* ersten Aufruf zu Code */
     }
-    ds = w->autodata ? w->seg[w->autodata - 1].sel : w->seg[0].sel;
+    ds = ss;
     lpos = 0xFFFFFFFFUL;
     if (w16_trace) {
         glogs("selbstladend: ", w->path);
@@ -822,11 +849,12 @@ static int sl_boot(struct w16mod FAR *w, WORD sh)
             glogn("  Segment/Selektor ", ((WORD)(i + 1) << 12) | (w->seg[i].sel >> 3));
     }
     sw[0] = w->mdb; sw[1] = lh;
-    call16(*(void FAR * FAR *)(hd + 4), ds, 2, sw);
+    call16s(*(void FAR * FAR *)(hd + 4), ds, 2, sw, ss, SL_STK - 0x20);
     for (i = 1; i < w->nseg; i++)               /* BootApp legte DGROUP an */
         if (((WORD FAR *)(mb + st + i * 10))[4] &&
             (((WORD FAR *)(mb + st + i * 10))[4] | 7) != (w->seg[i].sel | 7)) {
-            seg_del(w->seg[i].sel);
+            if (w->seg[i].sel)
+                seg_del(w->seg[i].sel);
             w->seg[i].sel = ((WORD FAR *)(mb + st + i * 10))[4] | 7;
             if (w16_trace)
                 glogn("  BootApp: neues Segment ", ((WORD)(i + 1) << 12) | (w->seg[i].sel >> 3));
@@ -835,14 +863,15 @@ static int sl_boot(struct w16mod FAR *w, WORD sh)
         if (((WORD FAR *)(mb + st + i * 10))[2] & 0x0004)
             continue;                   /* schon geladen (wie Wine)       */
         sw[0] = w->mdb; sw[1] = lh; sw[2] = i + 1;
-        x = call16(*(void FAR * FAR *)(hd + 8), ds, 3, sw);
+        x = call16s(*(void FAR * FAR *)(hd + 8), ds, 3, sw, ss, SL_STK - 0x20);
         r = LOWORD(x);
         if (!r) {
             glogn("LoadAppSeg gescheitert, Segment ", i + 1);
             return 1;
         }
         if ((r | 7) != (w->seg[i].sel | 7)) {  /* eigener Block des Laders */
-            seg_del(w->seg[i].sel);
+            if (w->seg[i].sel)
+                seg_del(w->seg[i].sel);
             w->seg[i].sel = r | 7;
             ((WORD FAR *)(mb + st + i * 10))[4] = r | 7;
         }
@@ -851,6 +880,17 @@ static int sl_boot(struct w16mod FAR *w, WORD sh)
             fapi_call(FAPI_SEGCTL, SEG_TOCODE, r | 7, 0);
         if (w16_trace)
             glogn("  LoadAppSeg -> ", r);
+    }
+    /* DGROUP legt der Lader per MyAlloc nur so gross an, wie die Datei
+       sagt; Stapel und Halde kommen hinzu wie beim normalen Laden (der
+       Startwert von SP rechnet damit) - sonst lag beim Setup von
+       CorelDRAW 5 (_CORINST) ein Puffer hinter der Segmentgrenze */
+    if (w->autodata && w->autodata <= w->nseg && w->seg[w->autodata - 1].sel) {
+        WORD API GlobalReAlloc(WORD h, DWORD size, WORD flags);
+        struct w16seg FAR *g = &w->seg[w->autodata - 1];
+        DWORD need = g->minalloc ? g->minalloc : 0x10000UL;
+        if ((DWORD)lsl_p(g->sel) + 1 < need)
+            GlobalReAlloc(g->sel, need, 0);
     }
     return 0;
 }
@@ -1269,6 +1309,57 @@ DWORD w16_res_pos(DWORD id)
     return (DWORD)*(WORD FAR *)MKFP(wm[m].res_sel, LOWORD(id)) << wm[m].rsh;
 }
 
+/* Ressourcen-Lader des Typs, zu dem der Eintrag o gehoert (Feld
+   "resloader" im Typkopf, SetResourceHandler) */
+static DWORD res_handler(struct w16mod FAR *w, WORD o)
+{
+    WORD t = 2, cnt;
+    while (t + 8 <= w->res_len) {
+        if (!*(WORD FAR *)MKFP(w->res_sel, t))
+            break;
+        cnt = *(WORD FAR *)MKFP(w->res_sel, t + 2);
+        if (o >= t + 8 && o < t + 8 + cnt * 12)
+            return *(DWORD FAR *)MKFP(w->res_sel, t + 4);
+        t += 8 + cnt * 12;
+    }
+    return 0;
+}
+
+/* SetResourceHandler (KERNEL.67): Lader fuer alle Typen type eintragen,
+   vorigen zurueck (wie Wine). Selbstladende Module (CorelDRAW 5) packen
+   ihre Ressourcen und entpacken sie im eigenen Lader */
+DWORD w16_res_sethandler(int m, LPCSTR type, DWORD proc)
+{
+    struct w16mod FAR *w;
+    WORD t = 2, cnt;
+    DWORD prev = 0;
+    if (m < 0 || m >= NMOD || !wm[m].used || !wm[m].res_sel)
+        return 0;
+    w = &wm[m];
+    while (t + 8 <= w->res_len) {
+        WORD tid = *(WORD FAR *)MKFP(w->res_sel, t);
+        if (!tid)
+            break;
+        cnt = *(WORD FAR *)MKFP(w->res_sel, t + 2);
+        if (res_eq(w, tid, type)) {
+            prev = *(DWORD FAR *)MKFP(w->res_sel, t + 4);
+            *(DWORD FAR *)MKFP(w->res_sel, t + 4) = proc;
+        }
+        t += 8 + cnt * 12;
+    }
+    return prev;
+}
+
+/* HRSRC wie Windows (Stelle in der Moduldatenbank) -> Kennung */
+DWORD w16_res_bymdb(int m, WORD hr)
+{
+    WORD o;
+    if (m < 0 || m >= NMOD || !wm[m].used || !wm[m].mdb || !wm[m].res_sel)
+        return 0;
+    o = hr - *(WORD FAR *)MKFP(wm[m].mdb, 0x24);
+    return o >= 10 && o < wm[m].res_len ? MAKELONG(o, m + 1) : 0;
+}
+
 WORD w16_res_load(int m, DWORD id)
 {
     struct w16mod FAR *w;
@@ -1280,6 +1371,20 @@ WORD w16_res_load(int m, DWORD id)
     if (m < 0 || m >= NMOD || !wm[m].used)
         return 0;
     w = &wm[m];
+    if (w->mdb) {                       /* selbstladend: Lader der Ressource? */
+        DWORD hp = res_handler(w, LOWORD(id));
+        if (hp) {
+            /* wie Wine NE_LoadResource: Handler(hMem, hModule, hRsrc),
+               hRsrc = Stelle des NAMEINFO in der Moduldatenbank */
+            static WORD rw[3];
+            long x;
+            rw[0] = 0; rw[1] = w->mdb;
+            rw[2] = *(WORD FAR *)MKFP(w->mdb, 0x24) + LOWORD(id);
+            x = call16((void FAR *)hp, w->autodata && w->seg[w->autodata - 1].sel ?
+                       w->seg[w->autodata - 1].sel : w->mdb, 3, rw);
+            return LOWORD(x) ? (LOWORD(x) | 7) : 0;
+        }
+    }
     pos = w16_res_pos(id);
     l32 = w16_res_size(id);
     if (!l32 || l32 > 0xFFF0u)          /* ueber 64 KB: nur AccessResource */

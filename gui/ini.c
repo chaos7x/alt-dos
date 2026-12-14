@@ -11,7 +11,8 @@
  */
 #include "gui.h"
 
-#define INI_MAX 32000u
+#define INI_MAX 0xFF00u                /* wie Windows 3.1 bis 64 KB (SETDATA.INI
+                                           von CorelDRAW 5: 53 KB) */
 
 static WORD ini_sel, ini_len;
 static char ini_name[FAPI_PATHLEN];     /* geladene Datei ("" = keine)   */
@@ -122,10 +123,14 @@ static void ini_load(LPCSTR f)
     h = DosOpen(ini_path);
     if (FAPI_FAILED(h))
         return;
-    r = fapi_sel(FAPI_READ, ini_sel, h, 0, INI_MAX);
+    do {                                /* je Aufruf hoechstens 7000h */
+        r = fapi_sel(FAPI_READ, ini_sel, h, ini_len,
+                     INI_MAX - ini_len > 0x7000u ? 0x7000u : INI_MAX - ini_len);
+        if (FAPI_FAILED(r))
+            break;
+        ini_len += r;
+    } while (r && ini_len < INI_MAX);
     DosClose(h);
-    if (!FAPI_FAILED(r))
-        ini_len = r;
 }
 
 static void ini_save(void)
@@ -147,8 +152,12 @@ static void ini_save(void)
             return;
         }
     }
-    if (ini_len)
-        fapi_sel(FAPI_WRITE, ini_sel, h, 0, ini_len);
+    for (i = 0; i < ini_len; ) {                /* je Aufruf bis 7000h   */
+        WORD n = ini_len - i > 0x7000u ? 0x7000u : ini_len - i;
+        if (FAPI_FAILED(fapi_sel(FAPI_WRITE, ini_sel, h, i, n)))
+            break;
+        i += n;
+    }
     DosClose(h);
 }
 
@@ -220,6 +229,12 @@ static WORD key_find(WORD o, LPCSTR key, WORD FAR *v)
             ;
         if (q < e && same(a, q, key)) {
             *v = q + 1;
+            /* "Name = Wert": steht vor dem "=" ein Leerzeichen, faengt
+               der Wert erst nach den Leerzeichen dahinter an (CorelDRAW 5,
+               NSHELL.LST "TmpDirName = ~corel.t" -> Verzeichnis
+               "~corel.t"); "Name=  Wert" behaelt sie wie Windows 3.1 */
+            if (q > a && (IB[q - 1] == ' ' || IB[q - 1] == '\t'))
+                *v = skipsp(q + 1, e);
             return o;
         }
     }
@@ -561,6 +576,26 @@ BOOL API WritePrivateProfileString(LPCSTR sec, LPCSTR key, LPCSTR val, LPCSTR f)
    gemeldet). Inhalt: die Vorgaben oben, dazu die leeren Abschnitte. */
 static const char __far k_sysini[] = "SYSTEM.INI";
 static const char __far k_sysx[] = "[386Enh]\r\n\r\n[drivers]\r\n";
+/* [386Enh] device=vshare.386: das Teilen von Dateien (VSHARE unter
+   Windows 3.1) macht der Kernel. Das Setup von CorelDRAW 5 sucht die
+   Zeile und will sonst VSHARE.386 einrichten und Windows neu starten.
+   Fehlt sie, traegt die GUI sie beim Start ein (Wert mit "vshare" gilt). */
+static const char __far k_enh[] = "386Enh", k_dev[] = "device",
+                        k_vsh[] = "device=vshare.386\r\n";
+static void sys_vshare(void)
+{
+    WORD o, l, v, e;
+    ini_load(k_sysini);
+    if ((o = sec_find(k_enh)) == 0xFFFF)
+        return;
+    for (l = o; (l = key_find(l, k_dev, &v)) != 0xFFFF; l = lnext(l))
+        for (e = lend(l); v + 6 <= e; v++)
+            if (up(IB[v]) == 'V' && up(IB[v + 1]) == 'S' && up(IB[v + 2]) == 'H' &&
+                up(IB[v + 3]) == 'A' && up(IB[v + 4]) == 'R' && up(IB[v + 5]) == 'E')
+                return;
+    if (splice(o, o, k_vsh, sizeof(k_vsh) - 1))
+        ini_save();
+}
 void ini_sysdef(void)
 {
     WORD i, h;
@@ -570,6 +605,7 @@ void ini_sysdef(void)
     h = DosOpen(ini_path);
     if (!FAPI_FAILED(h)) {
         DosClose(h);
+        sys_vshare();
         return;
     }
     ini_name[0] = 0;                            /* neu laden: leer       */
@@ -586,6 +622,7 @@ void ini_sysdef(void)
             && splice(ini_len, ini_len, k_sysx, sizeof(k_sysx) - 1))
             ini_save();
     }
+    sys_vshare();
 }
 
 /* Windows 95: ganzer Abschnitt als "Schluessel=Wert\0...\0" (Kommentare

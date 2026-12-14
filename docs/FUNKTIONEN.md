@@ -125,7 +125,7 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   vorhandene REG.DAT; `GUI /REG Datei.REG` trägt .REG-Dateien ein wie
   `REGEDIT /S`; innen schon benannte, typisierte Werte wie Win95/NT,
   Ablage im Format REGEDIT4) – Excel 5 registriert seine Typbibliothek und startet
-  VBA (MMSYSTEM-Zeitgeber über timeSetEvent) und läuft bis zum leeren Arbeitsblatt, Word 6 bis zum leeren Dokument, die LDT eines Programms wächst bei Bedarf von 512 auf 2048 Einträge (nur die GUI braucht sie);
+  VBA (MMSYSTEM-Zeitgeber über timeSetEvent) und läuft bis zum leeren Arbeitsblatt, Word 6 bis zum leeren Dokument, die LDT eines Programms wächst bei Bedarf von 512 über 2048 bis 7.600 Einträge (nur die GUI braucht sie);
   TrueType-Schriftressourcen wie Windows 3.1: .FOT aus WIN.INI `[fonts]`,
   AddFontResource, CreateScalableFontResource, VER liest Ressourcen und
   Versionsdaten – der Schriftarten-Bereich der Systemsteuerung erkennt
@@ -144,7 +144,10 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   Namen auch über die Namenstabelle aus Windows 3.0 (mIRC-Setup); DLLs,
   die sich gegenseitig importieren (MS Setup Toolkit, Lotus-Setup);
   bis zu 128 Eingabefelder gleichzeitig (Aldus PageMaker 5.0 installiert
-  und startet).
+  und startet); selbstladende Programme mit eigenem Lader und eigenen
+  Ressourcen-Ladern (das Setup von CorelDRAW 5 läuft von CD bis zur
+  Eingabe von Name und Seriennummer); INI-Dateien bis 64 KB; bis 7.600
+  Speicherblöcke (LDT-Einträge) für alle Win16-Programme zusammen.
   Beispiel
   `\DEMO\HALLOW.EXE`; Stand und Grenzen in `docs/GUI-WIN16.md`
 - Die Oberfläche läuft seit 6.6 auch mit 2 MB RAM (mit

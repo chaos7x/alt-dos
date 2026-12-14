@@ -212,8 +212,15 @@ WORD API SelectorAccessRights(WORD s, WORD op, WORD val)
         return lar_k(s) >> 8;
     if (!getdesc(s))
         return 0;
-    sd.acc = (sd.acc & 0x80) | ((val & 0x08) ? 0x7A : 0x72);
-    setdesc(s);
+    if (((lar_k(s) >> 8) & 0x08) == (val & 0x08))
+        return 0;                               /* Art stimmt schon       */
+    /* SEG_SETDESC aendert nur Alias-Eintraege; eigene Segmente schaltet
+       der Kernel mit TODATA/TOCODE um (Lader von CDRUTL50.DLL, CorelDRAW 5:
+       macht sein Segment 1 zu Daten und schreibt ueber ES hinein) */
+    if (FAPI_FAILED(fapi_call(FAPI_SEGCTL, (val & 0x08) ? SEG_TOCODE : SEG_TODATA, s | 7, 0))) {
+        sd.acc = (sd.acc & 0x80) | ((val & 0x08) ? 0x7A : 0x72);
+        setdesc(s);
+    }
     return 0;
 }
 BOOL API IsSharedSelector(WORD s) { (void)s; return 0; }
@@ -305,7 +312,9 @@ DWORD API GlobalNotify(DWORD proc) { (void)proc; return 0; }
 DWORD API LocalNotify(DWORD proc) { (void)proc; return 0; }
 WORD API AllocResource(WORD hinst, WORD hrsrc, DWORD size)
 {
-    (void)hinst; (void)hrsrc;
+    DWORD rs_of(WORD hinst, WORD hr), n = w16_res_size(rs_of(hinst, hrsrc));
+    if (size < n)                               /* wie Wine: mindestens */
+        size = n;                               /* die Ressource        */
     return GlobalAlloc(0, size ? size : 1);
 }
 WORD API DirectResAlloc(WORD hinst, WORD id, WORD size)
@@ -315,8 +324,8 @@ WORD API DirectResAlloc(WORD hinst, WORD id, WORD size)
 }
 DWORD API SetResourceHandler(WORD hinst, LPCSTR type, DWORD proc)
 {
-    (void)hinst; (void)type; (void)proc;
-    return 0;
+    DWORD w16_res_sethandler(int m, LPCSTR type, DWORD proc);
+    return w16_res_sethandler(mod_of_inst(hinst), type, proc);
 }
 DWORD API LimitEMSPages(DWORD n) { (void)n; return 0; }
 WORD API A20Proc(WORD on) { (void)on; return 0; }
@@ -944,9 +953,17 @@ DWORD API MyAlloc(WORD w, WORD sz, WORD el)
 DWORD API EntryAddrProc(WORD hmod, WORD ord)
 {
     int m;
-    if (IS_BMOD(hmod))                  /* eingebaut (Corel-Lader holt so
+    if (IS_BMOD(hmod)) {                /* eingebaut (Corel-Lader holt so
                                            KERNEL.15 ff. selbst)          */
+        /* Konstanten (__WINFLAGS, __AHINCR, __0040H ...) wie Wine
+           NE_GetEntryPointEx: Selektor FFFFh, Wert als Offset - sonst
+           meldet OPTLOAD (CorelDRAW 5) "Error loading module" */
+        WORD isc;
+        void FAR *fp = exp_ord(hmod - 0x100, ord, &isc);
+        if (fp && isc)
+            return MAKELONG(OFFOF(fp), 0xFFFF);
         return (DWORD)tr_entry((void FAR *)GetProcAddress(hmod, (LPCSTR)MAKELONG(ord, 0)), TR_ID(hmod - 0xFF, ord));
+    }
     m = mod_of_inst(hmod);
     return m < 0 ? 0 : (DWORD)w16_entry(m, ord);
 }

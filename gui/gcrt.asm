@@ -28,6 +28,7 @@ _fapi_gate:
         dw      0x0000, 0x0023
 
 segment _DATA
+c16s_fn: dw 0, 0                        ; Ziel fuer call16s
 global _rg_ss, _rg_sp
 _rg_ss: dw 0
 _rg_sp: dw 0
@@ -219,6 +220,57 @@ _call16a:
         mov     ds, ax
         retf                            ; -> fn
 .ret:   pop     es
+        pop     ds
+        pop     di
+        pop     si
+        pop     bp
+        retf
+
+; long call16s(void __far *fn, unsigned ds, unsigned nw, unsigned *w,
+;               unsigned ss, unsigned sp)  cdecl
+; wie call16a, aber auf eigenem Stapel ss:sp (Lader selbstladender Module:
+; Wine ruft BootApp/LoadAppSeg auf einem eigenen 0xFF00-Segment). Der alte
+; SS:SP liegt oben auf dem neuen Stapel (verschachtelte Aufrufe gehen).
+global _call16s
+_call16s:
+        push    bp
+        mov     bp, sp
+        push    si
+        push    di
+        push    ds
+        push    es
+        mov     cx, [bp+12]             ; nw
+        mov     si, [bp+14]             ; w (nah, DGROUP)
+        mov     di, [bp+10]             ; DS des Programms
+        mov     ax, [bp+6]
+        mov     [c16s_fn], ax
+        mov     ax, [bp+8]
+        mov     [c16s_fn+2], ax
+        mov     ax, [bp+16]
+        mov     dx, [bp+18]
+        mov     bx, ss
+        mov     bp, sp
+        mov     ss, ax                  ; sperrt Unterbrechungen fuer den
+        mov     sp, dx                  ; naechsten Befehl
+        push    bx                      ; alter SS
+        push    bp                      ; alter SP
+.push:  jcxz    .go
+        push    word [si]
+        add     si, 2
+        dec     cx
+        jmp     .push
+.go:    push    cs
+        push    word .ret
+        push    word [c16s_fn+2]
+        push    word [c16s_fn]
+        mov     es, di
+        mov     ds, di
+        retf                            ; -> fn (Pascal: raeumt die Argumente)
+.ret:   pop     bp
+        pop     bx
+        mov     ss, bx
+        mov     sp, bp
+        pop     es
         pop     ds
         pop     di
         pop     si
@@ -842,10 +894,12 @@ _tr_common:
         pop     bx
         retf
 
-tr_post:
-        sub     sp, 4
+tr_post:                                ; Flags des Aufgerufenen bleiben
+        push    ax                      ; (CF von DOS3Call!): Platz fuer
+        push    ax                      ; den Ruecksprung ohne SUB
         push    bp
         mov     bp, sp
+        pushf
         push    ds
         push    es
         push    bx
@@ -887,5 +941,6 @@ tr_post:
         pop     bx
         pop     es
         pop     ds
+        popf
         pop     bp
         retf
