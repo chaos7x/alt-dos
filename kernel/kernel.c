@@ -8374,7 +8374,7 @@ static const char *cfg_drvpath(const char *v)
 }
 
 /* IFS=-Zeile doppelt (z. B. von Hand und von CONVERT): Modul gleichen
-   Namens schon geladen? */
+   Namens schon geladen? -> Treibernummer + 1, 0 = nein */
 static const char __based(__segname("IDATA")) ks_dup[] = "  schon geladen\n";
 static int cfg_dupifs(const char *v)
 {
@@ -8389,19 +8389,20 @@ static int cfg_dupifs(const char *v)
         for (k = 0; s + k < n && drv[d].name[k] && up(drv[d].name[k]) == up(v[s + k]); k++)
             ;
         if (s + k == n && !drv[d].name[k])
-            return 1;
+            return d + 1;
     }
     return 0;
 }
 
 /* Start von HPFS: das Modul gleich nach den BASEDEV=-Zeilen laden, nicht
    erst bei seiner IFS=-Zeile - sonst ist C: fuer DEVICE=-Zeilen davor,
-   die nicht mehr vorgeladen sind, noch nicht lesbar (cfg_drvpath) */
-static void cfg_hpfs_mod(void)
+   die nicht mehr vorgeladen sind, noch nicht lesbar (cfg_drvpath).
+   -> cfg_dupifs-Wert des selbst geladenen Moduls, 0 = keins */
+static int cfg_hpfs_mod(void)
 {
     int i;
     if (!boot_hpfs)
-        return;
+        return 0;
     for (i = 0; i < nifsmod && !(ifsmod[i].classes & IFS_CLASS_DISK); i++)
         ;
     if (i == nifsmod) {
@@ -8409,14 +8410,16 @@ static void cfg_hpfs_mod(void)
         vio_kputs(boot_session, "HPFS.IFS");
         ks_i(boot_session, ks_11);
         load_driver("HPFS.IFS", 1);
+        return cfg_dupifs("HPFS.IFS");
     }
+    return 0;
 }
 
 static void config_sys(void)
 {
     static char line[FAPI_ARGLEN];
     unsigned p, n;
-    int size, dev0, i, pass, p_hpfs = 0;
+    int size, dev0, i, pass, p_hpfs = 0, hp_auto = 0;
     char *v;
 
     cfg_wait();                         /* F5/F8 (cfgboot.c)             */
@@ -8428,7 +8431,7 @@ static void config_sys(void)
     for (p = 0; next_line(&p, (unsigned)size, line); ) {
         if (pass && p_hpfs == 0) {      /* HPFS-Start: Modul vor DEVICE= */
             p_hpfs = 1;
-            cfg_hpfs_mod();
+            hp_auto = cfg_hpfs_mod();
         }
         if (line[0] == ';' || cfg_skip(line, pass))
             continue;
@@ -8475,10 +8478,13 @@ static void config_sys(void)
                 for (i = dev0; i < nblk; i++)
                     mount_disk(i);
         } else if (kw(line, ks_38)) {
+            i = cfg_dupifs(v);
+            if (i && i == hp_auto)      /* beim HPFS-Start schon selbst  */
+                continue;               /* geladen: Zeile still (Nutzer) */
             ks_i(boot_session, ks_10);
             vio_kputs(boot_session, v);
             ks_i(boot_session, ks_11);
-            if (cfg_dupifs(v))
+            if (i)
                 ks_i(boot_session, ks_dup);
             else
                 load_driver(cfg_drvpath(v), 1);

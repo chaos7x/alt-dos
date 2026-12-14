@@ -322,6 +322,15 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   Vorladebereich voll) auf `atdos-hpfs.img`: QEMU (IDE, CD als D:) und
   86Box (386DX/40, 4 MB, AHA-154xC) – alle Treiber geladen, D: mit
   Dateisystem, hpfsck 0 Fehler.
+  Nachtrag (14.12.2026, Wunsch des Nutzers): Die eigene `IFS=HPFS.IFS`-
+  Zeile sah nach einem Fehler aus – sie erschien zweimal im Start-
+  protokoll, die zweite mit „schon geladen“, obwohl sie nur einmal in
+  der CONFIG.SYS steht. `cfg_hpfs_mod` liefert jetzt den Platz des
+  selbst geladenen Moduls (`cfg_dupifs` gibt Platz + 1), `config_sys`
+  übergeht dessen Zeile still; andere doppelte `IFS=`-Zeilen melden
+  weiter „schon geladen“. In QEMU geprüft (HPFS-Start mit aktiver
+  `IFS=HPFS.IFS` und doppelter `IFS=ISO9660.IFS`: HPFS einmal im
+  Protokoll, ISO9660 „schon geladen“).
 
 - Busdienste (Vorschlag mit dem Nutzer abgestimmt: im Kernel statt
   PCI.SYS/ISA.SYS, wie OEMHLP$ bei OS/2), in QEMU geprüft (PC mit NCR
