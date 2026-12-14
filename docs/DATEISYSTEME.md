@@ -99,6 +99,18 @@ CLAUDE.md nur noch mit Regeln und Verweisen). Text unverändert.
   bei bsize 2048. Offen: ISO9660.IFS liefert keine Datenträgerbezeichnung
   (VOL zeigt „keine Bezeichnung“).
 
+- IFS-Module als FX 2 und schreibfähige Modul-Schnittstelle (Rückport
+  von main, 14.12.2026): `dcrt0.asm -DFX2`, gelinkt als DOS-EXE, Code
+  und Daten getrennt je bis 64 KB; der Kernel lädt den Code in eigenen
+  Speicher (`drv[].cunit/ccnt`, Startcode ITEXT kürzt nur den Code, MEM
+  zählt ihn unter „Treiber und Dateisysteme“). `mod_driver` steht in
+  `kernel/modfs.c` (KTEXT3) und reicht alle Befehle weiter, auch
+  CREATE/WRITE/…; ein nur lesendes Modul wie ISO9660.IFS antwortet
+  „schreibgeschützt“. `struct ifs_file` hat wie auf main 32-Bit-Felder
+  (`first`, `cache_clus`, `dir_clus`). Grundlage für HPFS.IFS. QEMU: CD
+  lesen, COPY/MD auf die CD -> schreibgeschützt, DEVLOAD /U ISO9660 und
+  wieder laden.
+
 - CHKDSK auf CD-ROM (Entscheidung des Nutzers, festgehalten): heute „CHKDSK
   kann CD-ROM-Laufwerke nicht prüfen“, solange es kein U*.EXE gibt. Später
   denkbar: Lesbarkeitsprüfung (Oberflächentest) für CDs, und ein Dateisystem

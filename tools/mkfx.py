@@ -18,8 +18,8 @@ import sys
 
 MZ_HDR = 64             # Kopfgroesse, Stub beginnt danach
 STUB_STACK = 1536       # Stack des DOS-Stubs (Gate, DOS-Aufrufe)
-FX_HDR = 16             # Version 1 (Treiber, IFS)
-FX_HDR2 = 18            # Version 2 (Programme): + code_size
+FX_HDR = 16             # Version 1 (Treiber, "format raw")
+FX_HDR2 = 18            # Version 2 (Programme, IFS-Module): + code_size
 
 
 def group_end(mapfile):

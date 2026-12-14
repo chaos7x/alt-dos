@@ -111,8 +111,8 @@ KOBJ="$B/start.o"
 # KTEXT2: Kernelteile im zweiten Codesegment (KCODE2, siehe kernel/k2.h)
 K2MODS="floppy vgagfx rbox fat loop net ufs audio k2misc panic"
 # KTEXT3 (5.6): IPC und NE-Lader im dritten Codesegment (KCODE3)
-K3MODS="sem shrseg npipe ipc7 neload"
-for m in kernel mem floppy fat vio kbd preload vgagfx rbox loop net ufs audio k2misc panic sem shrseg npipe ipc7 neload k2thunk; do
+K3MODS="sem shrseg npipe ipc7 neload modfs"
+for m in kernel mem floppy fat vio kbd preload vgagfx rbox loop net ufs audio k2misc panic sem shrseg npipe ipc7 neload modfs k2thunk; do
     S=""
     case " $K2MODS " in *" $m "*) S="-nt=KTEXT2 -os" ;; esac   # selten: klein statt schnell
     case " $K3MODS " in *" $m "*) S="-nt=KTEXT3 -os" ;; esac
@@ -258,10 +258,15 @@ for t in aha154x ide mouse ncr5380 sb16; do
 done
 
 echo "Dateisysteme (IFS)"
+# FX 2 (wie main seit 6.6, docs/HPFS-NTFS.md): Code und Daten getrennt,
+# je bis 64 KB; gelinkt wie Programme als DOS-EXE, mkfx.py nimmt den Kopf ab
+nasm -f obj -DFX2 drivers/dcrt0.asm -o $B/dcrt0x.o
+DLINK="option quiet format dos option nodefaultlibs \
+       option map order clname CODE clname ICODE clname BEGDATA clname DATA clname BSS"
 for t in iso9660; do
     wcc $CFLAGS -zu -fo=$B/ifs_$t.o ifs/$t.c
-    wlink $LINK name $B/ifs_$t.bin option map=$B/ifs_$t.map \
-          file $B/dcrt0.o file $B/ifs_$t.o 2>&1 | grep -v W1014 || true
+    wlink $DLINK name $B/ifs_$t.bin option map=$B/ifs_$t.map \
+          file $B/dcrt0x.o file $B/ifs_$t.o 2>&1 | grep -v W1014 || true
     python3 tools/mkfx.py --driver $B/stub.bin $B/ifs_$t.bin $B/ifs_$t.map $B/ifs_$t.ifs
 done
 

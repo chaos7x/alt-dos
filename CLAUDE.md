@@ -79,7 +79,8 @@ Meldung „Anwendungsfehler“, MessageBox-Umbruch mit Symbol, W16TEST
 ac26a2d, `apps/crypt386.asm`, `#ifdef CPU386` in crypto.c/pki.c): für
 5.x nichts zu übernehmen außer den `#ifdef`-Stellen selbst (5.x baut
 ohne CPU386, nimmt also die C-Fassung; crypt386.o nicht linken).
-(11a) 386-Weichen (main 0a54dca; mit dem FX-2-/HPFS-Rückport
+(11a) teils erledigt 14.12.2026 (dcrt0.asm mit `%ifdef CPU386` von main
+übernommen) – 386-Weichen (main 0a54dca; mit dem FX-2-/HPFS-Rückport
 übernehmen, dort wird dcrt0.asm ohnehin getauscht): `drivers/dcrt0.asm` schaltet mit
 `%ifdef CPU386` zwischen `cpu 386` und `cpu 286` (5.x-build.sh ohne
 `-DCPU386`, also wie bisher 286), `drivers/ide.c` `outl` über `CPU386`
@@ -332,7 +333,9 @@ modfs.c), `DH_BLKSYNC` 40 (BX = 0 `blk_flush`, BX = 1 nur `lc_dev` =
 -1, weil das Modul den DMA-Puffer selbst füllt) und `DH_KSEG` für die
 fernen Puffer; Setup-Diskette 5 (`HDSYS5`) für die Dateisystem-Module.
 
-(61) IFS-Module als FX 2 (main 8e37c01): Code und Daten getrennt, je
+(61) erledigt 14.12.2026 (load_image/load_driver mit `drv[].cunit`,
+Startcode kürzt nur den Code, MEM zählt ihn mit; QEMU: CD lesen,
+DEVLOAD /U und wieder laden) – IFS-Module als FX 2 (main 8e37c01): Code und Daten getrennt, je
 bis 64 KB. `drivers/dcrt0.asm` mit `-DFX2` (CGROUP `_TEXT`+`ITEXT`,
 DGROUP ab `BEGDATA` align 16), build.sh linkt die `.IFS` mit `format
 dos` (`DLINK`), `mkfx.py --driver` schreibt FX 2. Kernel: `load_image`
@@ -500,8 +503,13 @@ nachtragen, im selben Commit.
 - `include/drv.h` – Schnittstelle Kernel ↔ Treiber (Anforderung, DevHlp)
 - `ifs/` – nachladbare Dateisysteme (Ring 0, gebaut wie Treiber mit `-zu`),
   `iso9660.c` -> `ISO9660.IFS`; Schnittstelle `include/ifsmod.h`
-  (`struct ifs_file`, `ifs_dirent`, `ifs_req`). Im Kernel überbrückt
-  `mod_driver` (kernel.c) die `struct ifs_driver`-Aufrufe zum Modul;
+  (`struct ifs_file`, `ifs_dirent`, `ifs_req`; seit 14.12.2026 wie main
+  mit 32-Bit-Feldern und schreibenden Befehlen). Im Kernel überbrückt
+  `mod_driver` (`kernel/modfs.c`, KTEXT3; kernel.c nur `kt_modreq`) die
+  `struct ifs_driver`-Aufrufe zum Modul, alle Befehle auch schreibend.
+  IFS-Module sind seit 14.12.2026 FX 2 wie auf main (`dcrt0.asm -DFX2`,
+  `format dos`): Code in eigenem Speicher (`drv[].cunit/ccnt`), CS ≠
+  DS-Basis, nichts über CS lesen;
   `cd_drives()` gibt CD-Einheiten (bsize 2048) nach `CONFIG.SYS` Buchstaben.
 - `CONFIG.SYS` – `DEVICE=` lädt Treiber, `IFS=` Dateisystem-Module (beides
   wird beim Plattenstart vorgeladen)

@@ -27,8 +27,12 @@ void __far mem_detail(struct fapi_meminfo __far *p)
     p->free_kb32 = p->free_kb;
     p->box_kb = 0;
     for (i = 0; i < NDRV; i++)                  /* Treiber, IFS: Abbild  */
-        if (gdt[DRVC_IDX(i) + 1].access)
-            dp += DUNITS(&gdt[DRVC_IDX(i) + 1]);
+        if (gdt[DRVC_IDX(i) + 1].access) {
+            const struct desc __far *c = &gdt[DRVC_IDX(i)];
+            dp += DUNITS(c + 1);
+            if (c->base_lo != c[1].base_lo || c->base_hi != c[1].base_hi)
+                dp += DUNITS(c);                /* FX 2: Code getrennt   */
+        }
     for (i = 0; i < NKSEG; i++) {               /* Kernelsegmente        */
         const struct desc __far *d = &gdt[KSEG_IDX(i)];
         if (!d->access || i == 0)

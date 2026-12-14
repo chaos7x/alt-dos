@@ -8,7 +8,13 @@
  * wird es mit struct drv_req (DRV_INIT, Rueckgabe units = Medienklassen,
  * IFS_CLASS_*), danach ruft der Kernel es mit struct ifs_req auf. Bloecke
  * liest es ueber DevHlp DH_BLKREAD in den DMA-Puffer (buf_sel aus INIT).
- * Nachgeladene Dateisysteme sind vorerst nur lesbar.
+ * Seit 6.6 (HPFS, docs/HPFS-NTFS.md) duerfen Module auch schreiben und
+ * Plattenpartitionen bedienen (IFS_CLASS_DISK): der Kernel fragt sie mit
+ * IFSM_PROBE nach Partitionen, die kein FAT sind, und ruft danach alle
+ * Funktionen von struct ifs_driver ueber ifs_req auf (IFSM_CREATE ff.).
+ * Bloecke schreibt ein Modul ueber DH_BLKWRITE aus dem DMA-Puffer.
+ * Zustand haelt ein Modul je (dev, start) - Laufwerksbuchstaben koennen
+ * beim Start wandern (vol_move).
  */
 #ifndef IFSMOD_H
 #define IFSMOD_H
@@ -24,16 +30,20 @@
 struct ifs_file {
     unsigned char  drive;
     unsigned char  attr;
-    unsigned       first;               /* treiberspezifisch (FAT: Cluster) */
+    unsigned long  first;               /* treiberspezifisch (FAT: Cluster) */
     unsigned long  size;
-    unsigned       cache_clus;          /* zuletzt gelesene Stelle, damit   */
+    unsigned long  cache_clus;          /* zuletzt gelesene Stelle, damit   */
     unsigned long  cache_pos;           /* fortlaufendes Lesen schnell ist  */
-    unsigned       dir_clus, dir_idx;   /* Verzeichniseintrag (FAT)         */
+    unsigned long  dir_clus;            /* Verzeichniseintrag (FAT)         */
+    unsigned       dir_idx;
     unsigned char  flags;               /* IFS_F_*                          */
     unsigned long  fsdata;              /* frei fuer das Dateisystem (ISO: Extent) */
 };
 #define IFS_F_WRITE  0x01               /* zum Schreiben geoeffnet          */
 #define IFS_F_DIRTY  0x02               /* Eintrag beim Schliessen schreiben */
+#define IFS_F_TIME   0x04               /* beim Schliessen Datum/Uhrzeit aus
+                                           fsdata (Datum << 16 | Uhrzeit) */
+#define IFS_F_ATTR   0x08               /* beim Schliessen Attribut aus attr */
 
 /* Fehler der schreibenden Funktionen (negativ) */
 #define IFS_ERR      (-1)               /* nicht gefunden, E/A-Fehler       */
@@ -55,8 +65,10 @@ struct ifs_dirent {
 
 /* ---- Aufrufe an ein IFS-Modul ------------------------------------------ */
 #define IFS_CLASS_CD    0x01        /* Geraete mit 2048-Byte-Bloecken      */
+#define IFS_CLASS_DISK  0x02        /* Partitionen auf 512er-Geraeten (PROBE) */
 
-#define IFSM_MOUNT      0x10        /* Datentraeger pruefen (bei jedem Zugriff) */
+#define IFSM_MOUNT      0x10        /* Datentraeger pruefen (bei jedem Zugriff);
+                                       n = 1: alles neu einlesen (6.6)     */
 #define IFSM_OPEN       0x11        /* path -> f                           */
 #define IFSM_READ       0x12        /* f, pos, sel:off, len -> result      */
 #define IFSM_READDIR    0x13        /* path, n -> de                       */
@@ -64,6 +76,33 @@ struct ifs_dirent {
 #define IFSM_LABEL      0x15        /* -> de.name = Bezeichnung (11 Zeichen) */
 #define IFSM_NAMEPATH   0x16        /* path (gross) -> path in Schreibung des
                                        Datentraegers; n = 1: 8.3-Namen    */
+/* ab 6.6: Partitionen und Schreiben. Bei Fehler status != 0 und result =
+   IFS_* (negativ); der Kernel setzt result vorher auf die Antwort fuer
+   "kennt das Modul nicht" (nur lesbare Module wie ISO9660.IFS). */
+#define IFSM_PROBE      0x17        /* dev, start, psize, n = Partitionstyp
+                                       -> status 0: gehoert mir; result
+                                       Bit 0: nicht sauber abgemeldet    */
+#define IFSM_CREATE     0x18        /* path -> f (neu, leer, zum Schreiben);
+                                       CREATE/MKDIR/MOVE: de.name = letzter
+                                       Teil des (Ziel-)Pfads in Original-
+                                       schreibung ("" = unbekannt)        */
+#define IFSM_WRITE      0x19        /* f, pos, sel:off, len -> result Bytes */
+#define IFSM_CLOSE      0x1A        /* f (IFS_F_DIRTY/TIME/ATTR auswerten)  */
+#define IFSM_REMOVE     0x1B        /* path                                */
+#define IFSM_MKDIR      0x1C        /* path                                */
+#define IFSM_RMDIR      0x1D        /* path                                */
+#define IFSM_MOVE       0x1E        /* path -> path2 (selbes Laufwerk)     */
+#define IFSM_SPACE      0x1F        /* -> pos = freie Bytes (bei 4 GB gekappt),
+                                       f.size = freie KB                   */
+#define IFSM_SETINFO    0x20        /* path, n = Maske (1 Attribut, 2 Zeit),
+                                       f.attr, de.date, de.time            */
+#define IFSM_TRUNCATE   0x21        /* f, pos = neue Groesse (kuerzer)     */
+#define IFSM_BMAP       0x22        /* f, sel:off, n = max -> result Anzahl
+                                       (je 8 Byte: Stelle in der Datei,
+                                       Sektor auf dem Geraet, in 512-Byte-
+                                       Einheiten; wie ifs_bmap in fat.c)  */
+#define IFSM_STATE      0x23        /* n = 1: Datentraeger "in Benutzung"
+                                       markieren, 0: sauber abmelden      */
 
 struct ifs_req {
     unsigned char  cmd;             /* IFSM_*                              */
@@ -77,6 +116,12 @@ struct ifs_req {
     struct ifs_file   f;
     struct ifs_dirent de;
     char           path[IFS_PATHLEN];   /* kanonisch, "\\DIR\\DATEI"       */
+    /* ab 6.6 */
+    unsigned long  start;           /* erster Sektor der Partition (0: CD) */
+    unsigned long  psize;           /* PROBE: Sektoren der Partition       */
+    char           path2[IFS_PATHLEN];  /* MOVE: Ziel                      */
+    unsigned long  ftime;           /* schreibende Auftraege: jetzt, FAT-
+                                       Datum << 16 | Uhrzeit             */
 };
 
 #endif

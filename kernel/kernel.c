@@ -299,7 +299,7 @@ unsigned __far rb_fapi(unsigned a1, unsigned a2, unsigned a3, unsigned usel);
 int __far rb_cfg(const char *k, const char *v);
 extern int rb_task;
 static void fpu_task_end(int t);
-static int __far mod_mount(int drive);
+int __far mod_mount(int drive);   /* modfs.c */
 unsigned __far aud_fapi(unsigned usel, unsigned fn, unsigned a, unsigned b);  /* audio.c */
 void __far aud_task_end(int t);
 int __far aud_reg(int d);
@@ -1702,7 +1702,7 @@ static int load_image(int drive, const char *path, struct fx_header *h,
     }
 
     ld_cu = ld_cn = ld_shared = 0;
-    if (csz) {                          /* V2: Code teilen oder laden    */
+    if (csz && !(h->flags & FX_FLAG_DRIVER)) {  /* V2: Code teilen     */
         ld_key = path_key(drive, path);
         ld_fsize = f.size;
         for (k = 0; k < NTASK; k++)
@@ -1713,6 +1713,8 @@ static int load_image(int drive, const char *path, struct fx_header *h,
                 ld_shared = 1;
                 break;
             }
+    }
+    if (csz) {                          /* V2: Code laden                */
         if (!ld_shared) {
             ld_cn = UNITS(csz);
             code_pin = 0;
@@ -1749,6 +1751,8 @@ static int load_image(int drive, const char *path, struct fx_header *h,
     } else
         far_copy(SCRATCH2, 0, SCRATCH, h->image_off + csz, h->image_size - csz);
     mem_free(tu, tn);
+    if (csz && (h->flags & FX_FLAG_DRIVER))     /* FX 2: Kopf "DRV1" im Code */
+        scratch2_map((unsigned long)ld_cu << 8, ld_cn * MEM_UNIT - 1);
     *unit = u;
     *cnt = n;
     *segsize = seg;
@@ -4554,6 +4558,7 @@ static struct {
     unsigned char used;
     unsigned      entry;
     unsigned      unit, cnt;
+    unsigned      cunit, ccnt;          /* FX 2 (IFS-Module): Code getrennt */
     unsigned      maxcnt;               /* Bloecke je READ (INIT, >= 1) */
     char          name[13];
 } drv[NDRV];
@@ -5437,20 +5442,26 @@ static int load_driver(const char *line, int is_ifs)
                                                         ": kein Treiber\n");
         return -1;
     }
-    if (ld_cu && !ld_shared)            /* Programm (V2) statt Treiber   */
-        mem_free(ld_cu, ld_cn);
-    /* Kopf am Anfang des Abbilds: "DRV1", Einsprung */
-    if (!(h.flags & FX_FLAG_DRIVER) || h.version != FX_VERSION ||
-        rd16(SCRATCH2, 0) != 0x5244 ||
+    if (!(h.flags & FX_FLAG_DRIVER) && ld_cu && !ld_shared)
+        mem_free(ld_cu, ld_cn);         /* Programm (V2) statt Treiber   */
+    if (!(h.flags & FX_FLAG_DRIVER))
+        ld_cu = 0;
+    /* Kopf am Anfang des Codes: "DRV1", Einsprung (FX 2: eigener Code) */
+    if (!(h.flags & FX_FLAG_DRIVER) || rd16(SCRATCH2, 0) != 0x5244 ||
         rd16(SCRATCH2, 2) != 0x3156 || (entry = rd16(SCRATCH2, 4)) >= h.image_size) {
         mem_free(u, n);
+        if (ld_cu)
+            mem_free(ld_cu, ld_cn);
         vio_kputs(boot_session, "  ");
         vio_kputs(boot_session, path);
         vio_kputs(boot_session, ": kein Treiber\n");
         return -1;
     }
     base = (unsigned long)u << 8;
-    set_desc(DRVC_IDX(d), base, (unsigned)(seg - 1), ACC_KCODE);
+    if (ld_cu)                          /* FX 2: Code in eigenem Speicher */
+        set_desc(DRVC_IDX(d), (unsigned long)ld_cu << 8, h.code_size - 1, ACC_KCODE);
+    else
+        set_desc(DRVC_IDX(d), base, (unsigned)(seg - 1), ACC_KCODE);
     set_desc(DRVC_IDX(d) + 1, base, (unsigned)(seg - 1), ACC_KDATA);
     drv[d].used = 1;
     for (k = 0, j = 0; path[k]; k++)                /* Name ohne Pfad    */
@@ -5460,6 +5471,8 @@ static int load_driver(const char *line, int is_ifs)
     drv[d].entry = entry;
     drv[d].unit = u;
     drv[d].cnt = n;
+    drv[d].cunit = ld_cu;
+    drv[d].ccnt = ld_cn;
 
     req.cmd = DRV_INIT;
     req.status = DRV_ERR_NODEV;
@@ -5482,6 +5495,8 @@ static int load_driver(const char *line, int is_ifs)
         gdt[DRVC_IDX(d)].access = 0;
         gdt[DRVC_IDX(d) + 1].access = 0;
         mem_free(u, n);
+        if (ld_cu)
+            mem_free(ld_cu, ld_cn);
         drv[d].used = 0;
         net_drop(d);
         vio_kputs(boot_session, "  ");
@@ -5490,7 +5505,14 @@ static int load_driver(const char *line, int is_ifs)
                                        : ": kein Ger\x84t gefunden\n");
         return 0;
     }
-    if (req.buf_off && req.buf_off < seg) {    /* Startcode weg (aus 6.4): */
+    if (ld_cu && req.buf_off && req.buf_off < h.code_size) {  /* FX 2:  */
+        unsigned keep = UNITS((unsigned long)req.buf_off);  /* nur Code  */
+        set_desc(DRVC_IDX(d), (unsigned long)ld_cu << 8, req.buf_off - 1, ACC_KCODE);
+        if (keep < ld_cn) {
+            mem_free(ld_cu + keep, ld_cn - keep);
+            drv[d].ccnt = keep;
+        }
+    } else if (!ld_cu && req.buf_off && req.buf_off < seg) {  /* Startcode weg (aus 6.4): */
         unsigned keep = UNITS((unsigned long)req.buf_off);  /* dcrt0 meldet  */
         set_desc(DRVC_IDX(d), base, req.buf_off - 1, ACC_KCODE);  /* ITEXT   */
         set_desc(DRVC_IDX(d) + 1, base, req.buf_off - 1, ACC_KDATA);
@@ -5690,95 +5712,13 @@ static const char *exec_err(int e)
     return "keine Task frei";
 }
 
-/* ---- Bruecke zu nachgeladenen Dateisystemen --------------------------- */
-static struct ifs_req ireq;
+/* ---- Bruecke zu nachgeladenen Dateisystemen (mod_driver: modfs.c) --- */
+struct ifs_req ireq;
 
-static int mod_call(int drive, unsigned char cmd)
+void __far kt_modreq(int d)             /* Modul d mit ireq rufen         */
 {
-    int d = vol[drive].mod;
-    ireq.cmd = cmd;
-    ireq.status = 1;
-    ireq.dev = (unsigned short)vol[drive].blk;
     drv_call(DRVC_SEL(d), DRVD_SEL(d), drv[d].entry, (unsigned)&ireq);
-    return ireq.status ? -1 : 0;
 }
-
-static int __far mod_mount(int drive)
-{
-    blk_invalidate();                   /* CD koennte gewechselt sein  */
-    if (mod_call(drive, IFSM_MOUNT) == 0)
-        return 0;
-    if (blk_nomedia(vol[drive].blk))
-        ifs_notready = 1;               /* FAPI meldet "nicht bereit"   */
-    return -1;
-}
-
-static int __far mod_open(int drive, const char *path, struct ifs_file __far *f)
-{
-    scopy(ireq.path, path, IFS_PATHLEN);
-    if (mod_mount(drive) || mod_call(drive, IFSM_OPEN))
-        return -1;
-    far_copy(FP_SEG(f), FP_OFF(f), KDATA, (unsigned)&ireq.f, sizeof(*f));
-    f->drive = (unsigned char)drive;
-    f->flags = 0;
-    return 0;
-}
-
-static int __far mod_read(struct ifs_file __far *f, unsigned long pos, unsigned sel,
-                    unsigned off, unsigned len)
-{
-    far_copy(KDATA, (unsigned)&ireq.f, FP_SEG(f), FP_OFF(f), sizeof(*f));
-    ireq.pos = pos;
-    ireq.sel = (unsigned short)sel;
-    ireq.off = (unsigned short)off;
-    ireq.len = (unsigned short)len;
-    if (mod_call(f->drive, IFSM_READ))
-        return -1;
-    far_copy(FP_SEG(f), FP_OFF(f), KDATA, (unsigned)&ireq.f, sizeof(*f));
-    return ireq.result;
-}
-
-static int __far mod_readdir(int drive, const char *dir, unsigned n, struct ifs_dirent *de)
-{
-    scopy(ireq.path, dir, IFS_PATHLEN);
-    ireq.n = (unsigned short)n;
-    if ((n == 0 && mod_mount(drive)) || mod_call(drive, IFSM_READDIR))
-        return -1;
-    far_copy(KDATA, (unsigned)de, KDATA, (unsigned)&ireq.de, sizeof(*de));
-    return 0;
-}
-
-static int __far mod_isdir(int drive, const char *path)
-{
-    scopy(ireq.path, path, IFS_PATHLEN);
-    return mod_mount(drive) == 0 && mod_call(drive, IFSM_ISDIR) == 0;
-}
-
-static int __far mod_label(int drive, char *lbl, unsigned long *serial, const char *newlbl)
-{
-    if (newlbl)
-        return IFS_WP;
-    if (mod_mount(drive) || mod_call(drive, IFSM_LABEL))
-        return IFS_ERR;
-    scopy(lbl, ireq.de.name, 12);
-    *serial = 0;
-    return 0;
-}
-
-static int __far mod_namepath(int drive, const char *path, char *out, int shortn)
-{
-    scopy(ireq.path, path, IFS_PATHLEN);
-    ireq.n = (unsigned short)shortn;
-    if (mod_mount(drive) || mod_call(drive, IFSM_NAMEPATH))
-        return -1;
-    scopy(out, ireq.path, IFS_PATHLEN);
-    return 0;
-}
-
-struct ifs_driver mod_driver = {
-    "IFS", mod_mount, mod_open, mod_read, mod_readdir, mod_isdir,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, mod_label, mod_namepath
-};
 
 /* CD-Laufwerke bekommen Buchstaben, wenn ein IFS-Modul CDs kann. Der
    Datentraeger wird erst beim Zugriff geprueft (er kann fehlen/wechseln). */
@@ -5916,6 +5856,8 @@ static unsigned drv_unload(int d)
     }
     net_drop(d);
     mem_free(drv[d].unit, drv[d].cnt);
+    if (drv[d].cunit)
+        mem_free(drv[d].cunit, drv[d].ccnt);
     gdt[DRVC_IDX(d)].access = 0;
     gdt[DRVC_IDX(d) + 1].access = 0;
     drv[d].used = 0;
