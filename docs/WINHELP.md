@@ -141,8 +141,16 @@ Office-Hilfen (14.12.2026, Hilfedateien von Office 4.3c):
   Fenster des Kopfbereichs versteckt.
 - Makros aus DLLs (`RegisterRoutine`, z. B. `IFJ` in Excel) bleiben ohne
   Wirkung.
+- Hotspots in Bildern (SHG, 14.12.2026): hinter den Bilddaten stehen
+  Anzahl, Größe der Makrodaten, je Stelle 15 Byte (Art, x, y, b, h,
+  Hash), dann die Makros und je Stelle Name und Ziel. Arten E2/E6
+  Popup, E3/E7 Sprung, C8/CC Makro. WINHELP legt sie als unsichtbare
+  Verweise über das Bild (Tab springt hin, Klick folgt). Geprüft mit
+  EQNEDIT.HLP („Praktisches Beispiel“ -> Popup „Vergrößerte Ansicht“).
+- Tabellen: Einträge, die nur aus Endemarken bestehen (FFh), belegen
+  keinen Platz (Inhaltsseite von EQNEDIT.HLP).
 
-Offen: Drucken des Themas, Hotspots in Bildern (SHG), Metadateien,
+Offen: Drucken des Themas, Metadateien,
 Dateien von Windows 3.0, Bilder links/rechts umflossen, Fenster aus
 `|SYSTEM` (Größe/Lage, zweite Fenster).
 

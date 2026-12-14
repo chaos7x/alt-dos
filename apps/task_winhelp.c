@@ -204,7 +204,9 @@ static short twidth(short slot, const char __far *s, WORD n)
 
 /* ---- Bilder (|bmN: DIB/DDB, RLE/LZ77) --------------------------------------- */
 #define NPIC 16
-struct pic { WORD num, sel, w, h, stride, hdr, age; };
+struct pic { WORD num, sel, w, h, stride, hdr, age, hsel, nhs; };
+/* Hotspot (SHG) im Segment hsel: Art, x, y, b, h, Hash bzw. Makro-Offset */
+#define HS_SIZE 14
 static struct pic pics[NPIC];
 static WORD picage;
 
@@ -214,7 +216,9 @@ static void pics_reset(void)
     for (i = 0; i < NPIC; i++) {
         if (pics[i].sel)
             DosFreeSeg(pics[i].sel);
-        pics[i].sel = 0;
+        if (pics[i].hsel)
+            DosFreeSeg(pics[i].hsel);
+        pics[i].sel = pics[i].hsel = pics[i].nhs = 0;
         pics[i].num = 0xFFFF;
     }
 }
@@ -458,10 +462,53 @@ fail:
     return 0;
 }
 
+/* Hotspots eines SHG-Bildes: Byte 1, Wort n, Doppelwort Makrogroesse,
+   n * 15 Byte (Art[3], x, y, b, h, Hash), Makrodaten, dann je Hotspot
+   Name und Kontext bzw. Makro als Zeichenketten */
+static void shg_load(struct pic *pc, const BYTE __far *h, WORD n)
+{
+    WORD cnt = h[1] | (h[2] << 8), i, k, sel, so;
+    DWORD md = *(const DWORD __far *)(h + 3);
+    const BYTE __far *e = h + 7;
+    const BYTE __far *str;
+    const BYTE __far *end = h + n;
+    BYTE __far *o;
+    if (!cnt || cnt > 200 || 7 + cnt * 15 > n || md > n)
+        return;
+    str = e + cnt * 15 + (WORD)md;
+    sel = DosAllocSeg(cnt * HS_SIZE + (WORD)(end - str) + 16);
+    if (FAPI_FAILED(sel))
+        return;
+    o = FPB(sel, 0);
+    so = cnt * HS_SIZE;
+    for (i = 0; i < cnt; i++, e += 15) {
+        BYTE __far *d = o + i * HS_SIZE;
+        const BYTE __far *nm;
+        d[0] = e[0];
+        d[1] = 0;
+        for (k = 0; k < 8; k++)
+            d[2 + k] = e[3 + k];
+        *(DWORD __far *)(d + 10) = *(const DWORD __far *)(e + 11);
+        while (str < end && *str) str++;        /* Name                */
+        if (str < end) str++;
+        nm = str;                               /* Kontext oder Makro  */
+        while (str < end && *str) str++;
+        if ((e[0] & 0xF0) == 0xC0) {            /* Makro: Text merken  */
+            *(DWORD __far *)(d + 10) = so;
+            for (; nm < str; nm++)
+                o[so++] = *nm;
+            o[so++] = 0;
+        }
+        if (str < end) str++;
+    }
+    pc->hsel = sel;
+    pc->nhs = cnt;
+}
+
 static short pic_load(WORD num, struct pic *pc)
 {
     static char nm[12];
-    DWORD len, w, h, cu, csz, coff;
+    DWORD len, w, h, cu, csz, coff, hsz, hoff, pstart;
     WORD ww, hh, fs, out, tsel = 0, bpp, planes, stride, ncol, hdr, size, i, k;
     BYTE __far *f;
     BYTE __far *q;
@@ -488,6 +535,7 @@ static short pic_load(WORD num, struct pic *pc)
     coff = *(DWORD __far *)(f + 4);
     if (coff >= len)
         goto bad;
+    pstart = coff;
     q = f + (WORD)coff;
     type = q[0];
     pack = q[1];
@@ -502,9 +550,10 @@ static short pic_load(WORD num, struct pic *pc)
     cu = hlp_ulong(&q);
     hlp_ulong(&q);
     csz = hlp_ulong(&q);
-    hlp_ulong(&q);                              /* Hotspots (SHG)      */
+    hsz = hlp_ulong(&q);                        /* Hotspots (SHG)      */
     {
         DWORD d0 = *(DWORD __far *)q;
+        hoff = *(DWORD __far *)(q + 4);
         q += 8;
         coff += d0;                             /* Daten ab Bildanfang */
     }
@@ -571,6 +620,9 @@ static short pic_load(WORD num, struct pic *pc)
         }
         DosFreeSeg(tsel);
     }
+    pc->hsel = pc->nhs = 0;
+    if (hsz >= 7 && pstart + hoff + hsz <= len)
+        shg_load(pc, f + (WORD)(pstart + hoff), (WORD)hsz);
     DosFreeSeg(fs);
     pc->num = num;
     pc->sel = out;
@@ -597,7 +649,9 @@ static struct pic *pic_get(WORD num)
             best = i;
     if (pics[best].sel)
         DosFreeSeg(pics[best].sel);
-    pics[best].sel = 0;
+    if (pics[best].hsel)
+        DosFreeSeg(pics[best].hsel);
+    pics[best].sel = pics[best].hsel = pics[best].nhs = 0;
     pics[best].num = 0xFFFF;
     if (!pic_load(num, &pics[best]))
         return 0;
@@ -658,6 +712,8 @@ static void flush_line(int force)
         return;
     for (i = lstart; i < (short)V->ni; i++) {
         it = ITEM(V, i);
+        if (it->fl & 2)                         /* Hotspot: zaehlt nicht */
+            continue;
         if (it->fl & 1) {                       /* Bild: Hoehe in font */
             if ((short)it->font > ma) ma = it->font;
         } else {
@@ -686,7 +742,9 @@ static void flush_line(int force)
         dx = 0;
     for (i = lstart; i < (short)V->ni; i++) {
         it = ITEM(V, i);
-        if (it->fl & 1)
+        if (it->fl & 2)                         /* Hotspot im Bild     */
+            it->y = ltop + ma - it->len + it->txt;
+        else if (it->fl & 1)
             it->y = ltop + ma - it->font;
         else {
             s = fslot(it->font);
@@ -875,6 +933,35 @@ static void put_pict(WORD num, int ok)
     it->txt = num;
     it->len = 0;
     it->fl = 1;
+    {                                           /* Hotspots (SHG)      */
+        WORD i;
+        for (i = 0; i < pc->nhs && V->ni < MAXI; i++) {
+            BYTE __far *d = FPB(pc->hsel, i * HS_SIZE);
+            BYTE t = d[0];
+            WORD lk;
+            DWORD v = *(DWORD __far *)(d + 10);
+            if ((t & 0xF0) == 0xC0) {
+                const char __far *m = (const char __far *)FPB(pc->hsel, (WORD)v);
+                WORD ml = 0;
+                while (m[ml]) ml++;
+                lk = new_link(LK_MACRO, 0, 0, 0, 0, m, ml);
+            } else if (t >= 0xE2 && t <= 0xE7)
+                lk = new_link((t & 1) ? LK_JUMP : LK_POPUP, 0, v, 0, 0, 0, 0);
+            else
+                continue;
+            if (lk == NOLINK)
+                continue;
+            it = ITEM(V, V->ni++);
+            it->x = lx + *(short __far *)(d + 2);
+            it->txt = *(WORD __far *)(d + 4);   /* y im Bild           */
+            it->w = *(short __far *)(d + 6);
+            it->font = *(WORD __far *)(d + 8);  /* Hoehe               */
+            it->len = pc->h;
+            it->y = ltop;
+            it->link = lk;
+            it->fl = 2;
+        }
+    }
     lx += pc->w;
     lhas = 1;
     lspw = 0;
@@ -963,7 +1050,8 @@ static void lay_para(HB __far *l, short width)
         p += ncol * 4;
     }
     for (;;) {
-        short sbase = 0;
+        short sbase = 0, y0;
+        BYTE seen = 0;
         if (table) {
             col = (short)((WORD)(p[0] | ((WORD)p[1] << 8)));
             if (col == -1 || p >= fend)
@@ -975,6 +1063,7 @@ static void lay_para(HB __far *l, short width)
             }
         }
         lleft = sbase;
+        y0 = ltop;
         {
             short wdt = table && col >= 0 && col < 32 ? sbase + colw[col] : width;
             p = para_fmt(p, wdt);
@@ -991,13 +1080,16 @@ static void lay_para(HB __far *l, short width)
             WORD k = 0;
             while (text + k < tend && text[k])
                 k++;
-            if (k)
+            if (k) {
                 put_text(text);
+                seen = 1;
+            }
             text += k + 1;
             if (*p == 0xFF) {
                 p++;
                 break;
             }
+            seen = 1;
             switch (*p) {
             case 0x20: p += 5; break;
             case 0x21: p += 3; break;
@@ -1087,6 +1179,9 @@ static void lay_para(HB __far *l, short width)
             }
         }
         flush_line(0);
+        if (table && !seen)                     /* leerer Eintrag (nur FFh):
+                                                   kein Abstand davor */
+            ltop = y0;
         if (table) {
             if (ltop > rowbot)
                 rowbot = ltop;
@@ -1168,6 +1263,17 @@ static void paint(struct view *v, HDC dc, short top, short bot)
         short y = it->y - v->scroll;
         if (y > bot || it->w <= 0)
             continue;
+        if (it->fl & 2) {                       /* Hotspot: nur Fokus  */
+            if (v->focus >= 0 && it->link == (WORD)v->focus) {
+                RECT r;
+                r.left = it->x;
+                r.top = y;
+                r.right = it->x + it->w;
+                r.bottom = y + (short)it->font;
+                GuiDrawFocusRect(dc, &r);
+            }
+            continue;
+        }
         if (it->fl & 1) {                       /* Bild                */
             struct pic *pc;
             if (y + (short)it->font >= top && (pc = pic_get(it->txt)) != 0)
@@ -1221,12 +1327,18 @@ static short hit(struct view *v, short x, short y)
 {
     WORD i;
     y += v->scroll;
+    for (i = 0; i < v->ni; i++) {               /* Hotspots in Bildern zuerst */
+        struct item __far *it = ITEM(v, i);
+        if ((it->fl & 2) && it->link != NOLINK && x >= it->x && x < it->x + it->w &&
+            y >= it->y && y < it->y + (short)it->font)
+            return it->link;
+    }
     for (i = 0; i < v->ni; i++) {
         struct item __far *it = ITEM(v, i);
         short s;
         if (it->link == NOLINK || x < it->x || x >= it->x + it->w || y < it->y)
             continue;
-        if (it->fl & 1) {
+        if (it->fl & 3) {
             if (y < it->y + (short)it->font)
                 return it->link;
             continue;
@@ -2193,7 +2305,7 @@ static void key_nav(struct view *v, WORD vk)
                 struct item __far *it = ITEM(t, i);
                 if (it->link == (WORD)t->focus) {
                     pt.x = it->x;
-                    pt.y = it->y - t->scroll + ((it->fl & 1) ? (short)it->font : fc_hgt[fslot(it->font)]);
+                    pt.y = it->y - t->scroll + ((it->fl & 3) ? (short)it->font : fc_hgt[fslot(it->font)]);
                     break;
                 }
             }
@@ -2300,7 +2412,7 @@ static void copy_view(struct view *v, BYTE __far *o, WORD *n, WORD max)
     short ly = -32000, lend = 0;
     for (i = 0; i < v->ni; i++) {
         struct item __far *it = ITEM(v, i);
-        if (it->fl & 1)
+        if (it->fl & 3)
             continue;
         if (*n && it->y != ly) {                /* neue Zeile          */
             if (*n + 2 < max) { o[(*n)++] = '\r'; o[(*n)++] = '\n'; }

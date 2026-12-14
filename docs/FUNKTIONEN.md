@@ -231,7 +231,8 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   zeigt Hilfedateien von Windows 3.1 (`.HLP`, LZ77, Phrasen, Bilder,
   Tabellen), Sprünge und Popups (auch in andere Dateien), Suchen über
   Stichwörter, Zurück, Bisher, Blättern, eigene Knöpfe und die üblichen
-  Makros, Bilder aus Office-DLLs (SHARERES/T3EWCLASS), Kopieren des
+  Makros, Bilder aus Office-DLLs (SHARERES/T3EWCLASS), klickbare Stellen
+  in Bildern (SHG), Kopieren des
   Themas; Win16-Programme rufen sie über `WinHelp()` (F1) auf, die
   Aufträge holt WINHELP mit der Kernfunktion `GnHelpReq` ab; Aufruf von
   Hand `WINHELP datei [-i nummer | -k stichwort]` – `docs/WINHELP.md`
