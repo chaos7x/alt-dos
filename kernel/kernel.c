@@ -3764,7 +3764,8 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         return a1 == 1 ? CRCAB(current) : task[current].child_rc;
 
     case FAPI_OPENDRIVE:
-        k = a2 & DRV_OPEN_LBA;          /* Stelle in Sektoren (UHPFS)    */
+        a3 = a2 & DRV_OPEN_LBA;         /* Stelle in Sektoren (UHPFS); k  */
+                                        /* wird unten als Zaehler benutzt */
         a2 &= DRV_OPEN_LOCK;
         if (a1 >= NDRIVE || IS_PRE(a1) || !vol_present(a1) || vol[a1].locked || join_hidden(a1))
             return a1 < NDRIVE && vol[a1].locked ? FAPI_ERR_INUSE : FAPI_ERROR;
@@ -3776,7 +3777,6 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
                     files[k].f.drive == a1)
                     return FAPI_ERR_INUSE;
         }
-        a3 = k;                         /* DRV_OPEN_LBA                  */
         k = of_alloc();
         if (k < 0)
             return FAPI_ERROR;
