@@ -207,7 +207,8 @@ CAT und `\DOS\LINUX.MAC`. 5.2 steht im Zweig `5.2` (`v5.2`), 5.1 in `5.1`,
   der Start (AUTOCHECK); `UHPFS.EXE` prüft (CHKDSK) und formatiert
   (`FORMAT X: /FS:HPFS`), `CONVERT X: /FS:HPFS` bzw. `/FS:FAT16` wandelt
   ohne Datenverlust um; AT-DOS startet auch von HPFS (`SYS X:` schreibt
-  den Bootblock, Testabbild `build/atdos-hpfs.img`)
+  den Bootblock, Testabbild `build/atdos-hpfs.img`); FDISK legt
+  HPFS-Partitionen an, SETUP richtet AT-DOS mit F4 gleich auf HPFS ein
 - Lange Namen, Stufe 1: VFAT-Namen (Windows 95) werden gelesen – in
   Verzeichnislisten, als Pfadteil (`CD "Eigene Dateien"`, Anführungszeichen
   halten Namen mit Leerzeichen zusammen) und beim Löschen/Umbenennen mit

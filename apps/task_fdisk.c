@@ -63,7 +63,18 @@ static unsigned heads, spt, cylsz;
 static int changed, hd_locked, hd_lock_state;
 static char args[FAPI_ARGLEN], lb[16];
 
-static int is_fat(unsigned char t) { return t == 1 || t == 4 || t == 6 || t == 0x0E; }
+/* Partition, die AT-DOS selbst nutzt: FAT12/16 und HPFS (07h) -
+   angezeigt, aktiviert und geloescht wie eine DOS-Partition */
+static int is_fat(unsigned char t)
+{
+    return t == 1 || t == 4 || t == 6 || t == 0x0E || t == 0x07;
+}
+/* Dateisystem der neuen Partition: Wahl beim Erstellen (main 2520125;
+   5.x ohne FAT32) */
+#define FS_FAT   0
+#define FS_HPFS  1
+static int fs_sel;
+static unsigned long fmax(void) { return fs_sel == FS_FAT ? FAT_MAX : 0xFFFFFFFFUL; }
 static int is_ext(unsigned char t) { return t == 5 || t == 0x0F; }
 
 static unsigned long get32(const unsigned char *p)
@@ -484,6 +495,17 @@ static void vol_info(unsigned long start, char *label, char *sys)
     if (rw(start, 0) || sec[510] != 0x55 || sec[511] != 0xAA ||
         sec[11] != 0 || sec[12] != 2)   /* 512 Byte je Sektor           */
         return;
+    if (sec[0x26] == 0x28 && sec[0x36] == 'H' && sec[0x37] == 'P') {
+        for (i = 0; i < 11; i++)        /* HPFS: Kennung 28h wie OS/2   */
+            label[i] = sec[0x2B + i];
+        label[11] = 0;
+        for (i = 11; i > 0 && label[i - 1] == ' '; i--)
+            label[i - 1] = 0;
+        if (label[0] == 'N' && label[1] == 'O' && label[2] == ' ')
+            label[0] = 0;               /* "NO NAME"                    */
+        scopy(sys, "HPFS", 10);
+        return;
+    }
     if (sec[0x26] == 0x29) {
         for (i = 0; i < 11; i++)
             label[i] = sec[0x2B + i];
@@ -512,7 +534,7 @@ static char letter(unsigned long start, unsigned long size)
 
 static const char *type_name(unsigned char t)
 {
-    return is_fat(t) ? "PRI DOS" : is_ext(t) ? "EXT DOS" : "Nicht-DOS";
+    return t == 0x07 ? "PRI HPFS" : is_fat(t) ? "PRI DOS" : is_ext(t) ? "EXT DOS" : "Nicht-DOS";
 }
 
 /* Tabelle der Partitionen ab Zeile r -> naechste Zeile */
@@ -633,9 +655,32 @@ static unsigned long free_mbr(unsigned long *start)
 
 static unsigned char fat_type(unsigned long size)
 {
+    if (fs_sel == FS_HPFS)
+        return 0x07;
     return size < 32680UL ? 0x01 : size < 65536UL ? 0x04 : 0x06;
 }
 
+/* Dateisystem waehlen (eigene Seite) -> 0, -1 = Esc */
+static int ask_fs(const char *title)
+{
+    long k;
+    for (;;) {
+        screen(title);
+        cur_disk(5);
+        at(7, 4, "Welches Dateisystem soll die neue Partition erhalten?");
+        at(9, 4, "1. FAT    bis 2 GB, auch f\x81r MS-DOS und Windows lesbar");
+        at(10, 4, "2. HPFS   lange Namen, schnell bei gro\xE1" "en Verzeichnissen (wie OS/2)");
+        at(12, 4, "Danach FORMAT (bei HPFS: FORMAT x: /FS:HPFS).");
+        esc_line("dr\x81" "cken, um zu den FDISK-Optionen zur\x81" "ckzukehren");
+        if (field(14, "Geben Sie Ihre Wahl ein:", "1", "12") < 0)
+            return -1;
+        k = numval(0);
+        if (k >= 1 && k <= 2) {
+            fs_sel = (int)k - 1;
+            return 0;
+        }
+    }
+}
 
 /* ---- Befehle ----------------------------------------------------------- */
 static void write_failed(void)
@@ -708,13 +753,19 @@ static void create_primary(int extended)
     }
     size = 0;
     maxact = 0;
+    if (!extended) {
+        if (ask_fs("Erstellen einer prim\x84ren DOS-Partition") < 0)
+            return;
+        screen("Erstellen einer prim\x84ren DOS-Partition");
+        cur_disk(5);
+    }
     if (!extended) {                    /* wie MS-DOS: alles und aktiv?  */
         at(7, 4, "Soll der maximal verf\x81gbare Speicherplatz f\x81r eine prim\x84re");
         k = yn(8, "DOS-Partition verwendet und diese Partition aktiviert werden (J/N)", 1);
         if (k < 0)
             return;
         if (k) {
-            size = avail > FAT_MAX ? FAT_MAX : avail;
+            size = avail > fmax() ? fmax() : avail;
             maxact = 1;
         }
     }
@@ -735,7 +786,7 @@ static void create_primary(int extended)
         at(17, 4, "Geben Sie die Partitionsgr\x94\xE1" "e in MByte oder Prozent des");
         size = ask_size(18, extended ? "Festplattenspeichers (%) ein, um eine erweiterte DOS-Partition"
                                      : "Festplattenspeichers (%) ein, um eine prim\x84re DOS-Partition",
-                        avail, extended ? avail : FAT_MAX, di.sectors);
+                        avail, extended ? avail : fmax(), di.sectors);
         if (!size)
             return;
     }
@@ -796,13 +847,22 @@ static void create_logical(void)
             return;
         }
         avail = pend - (ebr + spt);
+        if (ask_fs("Erstellen logischer DOS-Laufwerke in der erweiterten DOS-Partition") < 0)
+            return;
+        screen("Erstellen logischer DOS-Laufwerke in der erweiterten DOS-Partition");
+        draw_logs(5);
+        lclr();
+        lseq(4, "Gesamtgr\x94\xE1" "e der erweiterten DOS-Partition: ", mb(pt[ext].size),
+             " MByte");
+        lend();
+        at(17, 0, ln);
         lclr();
         lseq(4, "Verf\x81gbarer Speicherplatz f\x81r logische Laufwerke: ", mb(avail),
              " MByte");
         lend();
         at(18, 0, ln);
         at(20, 4, "Geben Sie die Gr\x94\xE1" "e des logischen Laufwerks in MByte oder");
-        size = ask_size(21, "Prozent der erweiterten Partition (%) ein", avail, FAT_MAX,
+        size = ask_size(21, "Prozent der erweiterten Partition (%) ein", avail, fmax(),
                         pt[ext].size);
         if (!size)
             return;

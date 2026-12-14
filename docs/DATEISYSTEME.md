@@ -125,8 +125,8 @@ CLAUDE.md nur noch mit Regeln und Verweisen). Text unverändert.
   Geprüft in QEMU (Lesen, lange Namen, MD/COPY/XCOPY/REN/DEL/RD, VOL,
   AUTOCHECK erkennt „nicht sauber“, hpfsck 0 Fehler) und in 86Box
   `mr286` (286/25, zweite IDE-Platte mit HPFS): XCOPY von 185 Dateien,
-  COMP gleich, nach SHUTDOWN sauber, hpfsck 0 Fehler. Noch nicht auf
-  5.x: FDISK/SETUP.
+  COMP gleich, nach SHUTDOWN sauber, hpfsck 0 Fehler. FDISK/SETUP
+  siehe unten.
 - UHPFS.EXE (14.12.2026, Merkliste 21/27/33): `apps/task_uhpfs.c`,
   `uhpfs_fmt.c`, `uhpfs_conv.c`, `uhpfs_tofat.c` von main, übersetzt mit
   `-DNOFAT32` (HPFS -> FAT32 meldet „gibt es unter diesem AT-DOS
@@ -158,6 +158,21 @@ CLAUDE.md nur noch mit Regeln und Verweisen). Text unverändert.
   SYS D: auf HPFS und Start davon) und in 86Box `mr286` (286/25, MR
   BIOS: Start von HPFS, CHKDSK, XCOPY von 132 Dateien in einen Ordner
   mit Leerzeichen, COMP gleich, nach SHUTDOWN hpfsck sauber).
+- FDISK und SETUP mit HPFS (14.12.2026, Merkliste 21/30, wie main
+  2520125/27323fd, ohne FAT32): FDISK fragt beim Erstellen einer
+  primären Partition und jedes logischen Laufwerks „1. FAT / 2. HPFS“,
+  zeigt 07h als „PRI HPFS“ mit Bezeichnung und System aus dem Bootblock
+  und behandelt sie beim Aktivieren/Löschen wie eine DOS-Partition; HPFS
+  darf größer als 2 GB sein. FORMAT ohne /FS nimmt auf einer leeren
+  07h-Partition HPFS (Kernelseite `mod_rawok` war schon da). SETUP: F4
+  wechselt das Dateisystem, mit HPFS richtet es auf FAT ein und ruft
+  danach vom Ziel aus `CONVERT X: /FS:HPFS /AUTO` (IFS=HPFS.IFS vorn
+  in der CONFIG.SYS, die REM-Zeile wird zusätzlich frei – zweite Zeile
+  meldet beim Start „schon geladen“, wie auf main). Geprüft in QEMU:
+  FDISK auf leerer 100-MB-Platte, FORMAT D: ohne /FS -> HPFS, FDISK-
+  Anzeige „PRI HPFS NEU HPFS“, hpfsck sauber; SETUP über drei Disketten
+  mit F4, danach Start von HPFS, hpfsck 8 Verzeichnisse, 213 Dateien,
+  sauber. Reine Programmlogik, daher ohne 86Box.
 
 - CHKDSK auf CD-ROM (Entscheidung des Nutzers, festgehalten): heute „CHKDSK
   kann CD-ROM-Laufwerke nicht prüfen“, solange es kein U*.EXE gibt. Später

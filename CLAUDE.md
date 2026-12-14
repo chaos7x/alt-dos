@@ -135,7 +135,7 @@ CONVERT FAT16 <-> HPFS mit IFS=HPFS.IFS vorn in der CONFIG.SYS,
 vorgemerkte Umwandlung beim Start (AUTOCHK.LST, CMD `autochk`),
 DosOpenDrive mit DRV_OPEN_LBA; Start von HPFS: boot/hpfsboot.asm,
 `boot_hpfs` in preload.c, SYS mit HPFSBOOT.BIN, build/atdos-hpfs.img;
-QEMU + 86Box mr286; offen SETUP F4, FDISK (30)) – HPFS (Wunsch des Nutzers: Rückport nach 5.x, Code 286-tauglich,
+QEMU + 86Box mr286; SETUP F4 und FDISK (30) ebenso erledigt) – HPFS (Wunsch des Nutzers: Rückport nach 5.x, Code 286-tauglich,
 `docs/HPFS-NTFS.md` auf main): HPFS.IFS mit modfs.c/IFS_CLASS_DISK/
 DH_BLKWRITE und mod_reprobe (Stufe 0–2a, main 2b0650e/bc309f4),
 UHPFS.EXE CHKDSK/FORMAT (dbbe862), Start von HPFS (5cbea5f:
@@ -179,7 +179,7 @@ Mit dem Spooler (Drucken Stufe 3b) übernehmen.
 GetSystemDirectory anlegen (gui/ini.c), INT 21h 36h und DPB 32h über
 `dfree()` mit Clustern bis 16 KB (gui/krnl.c) – main 2db279b,
 Office-4.2c-Setup.
-(30) FDISK mit Wahl FAT/FAT32/HPFS beim Erstellen, 07h als „PRI HPFS“,
+(30) erledigt 14.12.2026 (FAT/HPFS, ohne FAT32) – FDISK mit Wahl FAT/FAT32/HPFS beim Erstellen, 07h als „PRI HPFS“,
 ohne Startfrage nach großen Platten (apps/task_fdisk.c); Kernel
 `mount_ent` (blkmnt.c): leere 07h-Partition behält ihren Buchstaben;
 FORMAT ohne /FS auf leerer 07h -> HPFS – main 2520125, mit HPFS.IFS
