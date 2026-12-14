@@ -225,6 +225,14 @@ auf `5.6` baut per CI die Testfassung `test-5.6` (Vorabversion, nicht
 neueste); erst nach der Freigabe kommt der Schritt für `v5.6` dazu.
 Fehlerbehebungen dann auf `5.6` und `5.x`.
 
+Versionsnummer seit 14.12.2026 nur in der Datei `VERSION` (wie main
+73ddb44): build.sh erzeugt `build/atver.h` (`ATDOS_VER`, `ATDOS_OEM`,
+`ATDOS_FAPI` = Haupt << 8 | Neben * 10) und `build/atver.inc` für NASM
+(`%include "atver.inc"`, `NASMENV=-Ibuild/`); Titel, Startmeldung, VER,
+Prompt $V, Panik, CMD, EDIT, FDISK, Boot-/HD-Sektor und ATSYS nehmen sie
+daher. Die Build-Nummer 240.n bleibt unabhängig davon. In QEMU geprüft:
+VER „AT-DOS 5.6 … FAPI-Version 5.60“.
+
 SMB ohne Signatur für den 286 (Frage/Wunsch des Nutzers, 22.11.2026):
 SMBCLI `-m SMB2` bietet nur 2.0.2/2.1 an (NEGOTIATE ohne Kontexte, 40
 Byte) – dann signiert es nur, wenn der Server es verlangt; bei SMB 3

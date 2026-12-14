@@ -95,7 +95,7 @@ int __far pn_save(const char *msg, const char *tname)
         return -1;
     p = MK_FP(pn_sel, 0);
     n = pn_put(0, msg);
-    n = pn_put(n, "\r\nAT-DOS 5.6 Build " ATDOS_BUILD " (" ATDOS_REV ")\r\n");
+    n = pn_put(n, "\r\nAT-DOS " ATDOS_VER " Build " ATDOS_BUILD " (" ATDOS_REV ")\r\n");
     if (tname) {
         n = pn_put(n, "Laufender Task: ");
         n = pn_put(n, tname);
