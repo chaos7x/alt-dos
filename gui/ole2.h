@@ -57,6 +57,8 @@ int   ole_isiid(const GUID16 FAR *r, WORD n);   /* {0000nnnn-0000-0000-C000-0000
 void FAR *ole_malloc(DWORD n);                  /* ueber IMalloc der Task */
 void  ole_mfree(void FAR *p);
 void  ole_log(const char __far *s);
+WORD  ole_gstr(const GUID16 FAR *g, char FAR *s); /* {...}, 38 Zeichen + 0 */
+HRES API CLSIDFromString(LPCSTR s, GUID16 FAR *id);
 HRES API CoFileTimeNow(DWORD FAR *ft);
 HRES API CoCreateInstance(const GUID16 FAR *id, PUNK outer, DWORD ctx, const GUID16 FAR *iid,
                           void FAR * FAR *pv);

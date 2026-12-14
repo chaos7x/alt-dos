@@ -4112,8 +4112,22 @@ Office-Dateien aus den Testdaten von Apache POI (nur unter
 ganz gelesen, per CopyTo kopiert. Die geschriebenen Dateien liest
 `olefile` (Python) streng ohne Befund, alle Ströme byte-gleich mit den
 Vorlagen. Testreihe unverändert (42 = 41 + R_PAL8 ohne Ist), Notepad
-pixelgleich. Offen in Stufe 2: Registrierung der Server
-(CLSIDFromProgID, OleRegGetUserType …) und Einbetten.
+pixelgleich.
+
+**Anmeldung der Klassen** (`gui/olereg.c`, 14.12.2026): COMPOBJ
+CLSIDFromProgID, ProgIDFromCLSID, CoGetTreatAsClass, CoTreatAsClass,
+CoIsOle1Class; OLE2 GetClassFile (Klasse aus der Verbunddatei, sonst
+über die Endung `.ext` -> ProgID -> CLSID), OleRegGetUserType
+(AuxUserType\n, sonst voller Name), OleRegGetMiscStatus
+(MiscStatus\Aspekt, sonst MiscStatus), OleRegEnumVerbs (IEnumOLEVERB
+über `CLSID\{..}\Verb\n` = „Name,Menüflags,Attribute“, Namen über
+den IMalloc der Task). Liest HKEY_CLASSES_ROOT aus `gui/reg.c`, also
+auch, was Programme per .REG anmelden (`GUI /REG`). Schlüssel nach der
+Doku des OLE-2-SDK, nachgelesen in Wine-20020228 `compobj.c`/`ole2.c`.
+R_STG Teil 3 legt eine Testklasse an, fragt alles ab (auch Fehlercodes
+CO_E_CLASSSTRING, REGDB_E_CLASSNOTREG, MK_E_INVALIDEXTENSION) und löscht
+sie wieder; in QEMU alles wie erwartet, Testreihe 42, Notepad
+pixelgleich. Offen in Stufe 2: Einbetten.
 
 ## Verlauf aus CLAUDE.md
 

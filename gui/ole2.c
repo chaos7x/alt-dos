@@ -15,7 +15,8 @@
  * Klassenregister des Programms (CoRegisterClassObject, CoGetClassObject,
  * CoCreateInstance auf eigene Klassen), GUID-Texte, Datumsumrechnung, die
  * IIDs als Daten, OleDuplicateData/ReleaseStgMedium. Verbunddateien und
- * Speicherstroeme (Stufe 2) stehen in gui/stg.c. Einbetten, Monikers,
+ * Speicherstroeme (Stufe 2) stehen in gui/stg.c, die Anmeldung der
+ * Klassen in der Registrierung in gui/olereg.c. Einbetten, Monikers,
  * Zwischenablage und Ziehen ueber OLE melden "nicht vorhanden" mit den
  * Fehlercodes von OLE 2 - die Programme schalten diese Teile dann ab.
  *
@@ -255,7 +256,7 @@ BOOL API IsEqualGUID(const GUID16 FAR *a, const GUID16 FAR *b)
 }
 
 static const char __far hexd[] = "0123456789ABCDEF";
-static WORD g_str(const GUID16 FAR *g, char FAR *s)     /* 38 Zeichen + 0 */
+WORD ole_gstr(const GUID16 FAR *g, char FAR *s)     /* 38 Zeichen + 0 */
 {
     const BYTE FAR *b = (const BYTE FAR *)g;
     /* Reihenfolge der Bytes im Text: d1 (4, rueckwaerts), d2, d3 (je 2,
@@ -313,7 +314,7 @@ HRES API StringFromCLSID(const GUID16 FAR *id, char FAR * FAR *ps)
     *ps = s;
     if (!s)
         return E_OUTOFMEMORY;
-    g_str(id, s);
+    ole_gstr(id, s);
     return S_OK;
 }
 HRES API CLSIDFromString(LPCSTR s, GUID16 FAR *id) { return g_parse(s, id); }
@@ -323,7 +324,7 @@ short API StringFromGUID2(const GUID16 FAR *id, char FAR *s, short n)
     static char b[40];
     if (n < 39)
         return 0;
-    g_str(id, b);
+    ole_gstr(id, b);
     fstrncpy(s, b, n);
     return 39;
 }
@@ -337,30 +338,11 @@ HRES API CoRegisterMessageFilter(PUNK f, PUNK FAR *old)
     return S_OK;
 }
 DWORD API CoGetCurrentProcess(void) { return cur_task + 1; }
-BOOL API CoIsOle1Class(const GUID16 FAR *id) { (void)id; return 0; }
-HRES API CLSIDFromProgID(LPCSTR prog, GUID16 FAR *id)
-{
-    (void)prog;
-    if (id) fmemset(id, 0, sizeof(GUID16));
-    return CO_E_CLASSSTRING;                    /* Registrierung: Stufe 2 */
-}
-HRES API ProgIDFromCLSID(const GUID16 FAR *id, char FAR * FAR *ps)
-{
-    (void)id;
-    if (ps) *ps = 0;
-    return REGDB_E_CLASSNOTREG;
-}
 HRES API CoLockObjectExternal(PUNK o, BOOL lock, BOOL last)
 {
     (void)o; (void)lock; (void)last;
     return S_OK;
 }
-HRES API CoGetTreatAsClass(const GUID16 FAR *a, GUID16 FAR *b)
-{
-    fmemcpy(b, a, sizeof(GUID16));
-    return S_FALSE;
-}
-HRES API CoTreatAsClass(const GUID16 FAR *a, const GUID16 FAR *b) { (void)a; (void)b; return REGDB_E_CLASSNOTREG; }
 
 /* FILETIME (100 ns seit 1.1.1601) <-> DOS-Datum/-Zeit: 64 Bit in vier
    Worten, Rechnung nur mit 16 x 16 Bit (keine Laufzeithilfen) */
@@ -488,7 +470,6 @@ HRES API CreateItemMoniker(LPCSTR d, LPCSTR it, void FAR * FAR *pv) { (void)d; (
 HRES API CreateFileMoniker(LPCSTR fn, void FAR * FAR *pv) { (void)fn; return no_obj(pv, "OLE2: CreateFileMoniker"); }
 HRES API CreateGenericComposite(PUNK a, PUNK b, void FAR * FAR *pv) { (void)a; (void)b; return no_obj(pv, "OLE2: CreateGenericComposite"); }
 HRES API GetRunningObjectTable(DWORD r, void FAR * FAR *pv) { (void)r; return no_obj(pv, "OLE2: GetRunningObjectTable"); }
-HRES API GetClassFile(LPCSTR fn, GUID16 FAR *c) { (void)fn; if (c) fmemset(c, 0, sizeof(GUID16)); return E_NOTIMPL; }
 
 /* STGMEDIUM: tymed (DWORD), Handle/Zeiger (DWORD), pUnkForRelease */
 struct stgm { DWORD tymed; DWORD h; PUNK rel; };
@@ -546,14 +527,6 @@ WORD API OleMetaFilePictFromIconAndLabel(WORD ic, LPCSTR l, LPCSTR f, WORD i)
 HRES API OleSetContainedObject(PUNK o, BOOL c) { (void)o; (void)c; return S_OK; }
 HRES API OleTranslateAccelerator(PUNK f, void FAR *fi, MSG FAR *m) { (void)f; (void)fi; (void)m; return S_FALSE; }
 BOOL API IsAccelerator(WORD ha, short n, MSG FAR *m, WORD FAR *cmd) { (void)ha; (void)n; (void)m; if (cmd) *cmd = 0; return 0; }
-HRES API OleRegGetUserType(const GUID16 FAR *c, DWORD form, char FAR * FAR *s)
-{ (void)c; (void)form; return no_obj((void FAR * FAR *)s, "OLE2: OleRegGetUserType"); }
-HRES API OleRegGetMiscStatus(const GUID16 FAR *c, DWORD asp, DWORD FAR *st)
-{
-    (void)c; (void)asp;
-    if (st) *st = 0;
-    return REGDB_E_CLASSNOTREG;
-}
-HRES API OleRegEnumVerbs(const GUID16 FAR *c, void FAR * FAR *pv) { (void)c; return no_obj(pv, "OLE2: OleRegEnumVerbs"); }
 
-/* STORAGE, Verbunddateien und Speicherstroeme: gui/stg.c */
+/* STORAGE, Verbunddateien und Speicherstroeme: gui/stg.c;
+   Anmeldung der Klassen (ProgID, TreatAs, OleReg*): gui/olereg.c */

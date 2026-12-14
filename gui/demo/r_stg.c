@@ -437,6 +437,144 @@ static void teil1(void)
     }
 }
 
+/* ---- Teil 3: Anmeldung der Klassen (HKEY_CLASSES_ROOT) ---- */
+typedef LONG  (FAR PASCAL *T_RSV)(DWORD, LPCSTR, DWORD, LPCSTR, DWORD);
+typedef LONG  (FAR PASCAL *T_RDK)(DWORD, LPCSTR);
+typedef DWORD (FAR PASCAL *T_C2P)(void FAR *, LPSTR FAR *);
+typedef DWORD (FAR PASCAL *T_P2C)(LPCSTR, void FAR *);
+typedef DWORD (FAR PASCAL *T_UT)(void FAR *, DWORD, LPSTR FAR *);
+typedef DWORD (FAR PASCAL *T_MS)(void FAR *, DWORD, DWORD FAR *);
+typedef DWORD (FAR PASCAL *T_EV)(void FAR *, PU FAR *);
+typedef DWORD (FAR PASCAL *T_GCF)(LPCSTR, void FAR *);
+typedef DWORD (FAR PASCAL *T_TA)(void FAR *, void FAR *);
+typedef BOOL  (FAR PASCAL *T_O1)(void FAR *);
+#define CK "CLSID\\{12345678-1234-5678-9ABC-DEF011223344}"
+static const BYTE clsid2[16] = { 1, 0, 0, 0, 2, 0, 3, 0, 4, 5, 6, 7, 8, 9, 10, 11 };
+static int same(const BYTE FAR *a, const BYTE FAR *b, WORD n)
+{
+    while (n--)
+        if (*a++ != *b++)
+            return 0;
+    return 1;
+}
+static void lg_guid(LPCSTR k, const BYTE FAR *g)
+{
+    wsprintf(s, "%08lX-%04X-%02X%02X", *(DWORD FAR *)g, *(WORD FAR *)(g + 4), g[8], g[15]);
+    lg_str(k, s);
+}
+static void teil3(HINSTANCE hc, HINSTANCE ho)
+{
+    HINSTANCE hsh = LoadLibrary("SHELL.DLL");
+    T_RSV pSet;
+    T_RDK pDel;
+    T_P2C pP2C = (T_P2C)GetProcAddress(hc, "CLSIDFromProgID");
+    T_C2P pC2P = (T_C2P)GetProcAddress(hc, "ProgIDFromCLSID");
+    T_TA pGetTA = (T_TA)GetProcAddress(hc, "CoGetTreatAsClass");
+    T_TA pTA = (T_TA)GetProcAddress(hc, "CoTreatAsClass");
+    T_O1 pO1 = (T_O1)GetProcAddress(hc, "CoIsOle1Class");
+    T_GCF pGCF = (T_GCF)GetProcAddress(ho, "GetClassFile");
+    T_UT pUT = (T_UT)GetProcAddress(ho, "OleRegGetUserType");
+    T_MS pMS = (T_MS)GetProcAddress(ho, "OleRegGetMiscStatus");
+    T_EV pEV = (T_EV)GetProcAddress(ho, "OleRegEnumVerbs");
+    BYTE g[16], v[16 * 4];
+    LPSTR str;
+    DWORD st, got, r;
+    PU en;
+    int i;
+    lg_group("reg.");
+    if (hsh < 32)
+        return;
+    pSet = (T_RSV)GetProcAddress(hsh, "RegSetValue");
+    pDel = (T_RDK)GetProcAddress(hsh, "RegDeleteKey");
+    lg_yes("procs", pSet && pDel && pP2C && pC2P && pGetTA && pTA && pO1 && pGCF && pUT && pMS && pEV);
+    if (!(pSet && pDel && pP2C && pC2P && pGetTA && pTA && pO1 && pGCF && pUT && pMS && pEV)) {
+        FreeLibrary(hsh);
+        return;
+    }
+    pSet(1L, "ATDOS.Test.1", 1L, "AT-DOS Testobjekt", 17L);
+    pSet(1L, "ATDOS.Test.1\\CLSID", 1L, "{12345678-1234-5678-9ABC-DEF011223344}", 38L);
+    pSet(1L, CK, 1L, "AT-DOS Testobjekt", 17L);
+    pSet(1L, CK "\\ProgID", 1L, "ATDOS.Test.1", 12L);
+    pSet(1L, CK "\\AuxUserType\\2", 1L, "Testobjekt", 10L);
+    pSet(1L, CK "\\MiscStatus", 1L, "16", 2L);
+    pSet(1L, CK "\\MiscStatus\\1", 1L, "17", 2L);
+    pSet(1L, CK "\\Verb\\0", 1L, "&Bearbeiten,0,2", 15L);
+    pSet(1L, CK "\\Verb\\1", 1L, "&Anzeigen,8,3", 13L);
+    pSet(1L, ".atx", 1L, "ATDOS.Test.1", 12L);
+
+    zap(g, 16);
+    lg_hex("p2c", pP2C("ATDOS.Test.1", g));
+    lg_yes("p2c.gleich", same(g, clsid, 16));
+    lg_hex("p2c.fehlt", pP2C("ATDOS.Gibtsnicht", g));
+    str = 0;
+    lg_hex("c2p", pC2P((void FAR *)clsid, &str));
+    lg_str("c2p.name", str ? str : (LPSTR)"(keiner)");
+    mfree(str);
+    str = 0;
+    lg_hex("c2p.fehlt", pC2P((void FAR *)clsid2, &str));
+    for (i = 1; i <= 3; i++) {
+        str = 0;
+        r = pUT((void FAR *)clsid, (DWORD)i, &str);
+        wsprintf(s, "usertype%d", i);
+        lg_hex(s, r);
+        lg_str(s, str ? str : (LPSTR)"(keiner)");
+        mfree(str);
+    }
+    st = 0;
+    lg_hex("misc1", pMS((void FAR *)clsid, 1L, &st));
+    lg_hex("misc1.wert", st);
+    lg_hex("misc4", pMS((void FAR *)clsid, 4L, &st));
+    lg_hex("misc4.wert", st);
+    lg_hex("misc.fehlt", pMS((void FAR *)clsid2, 1L, &st));
+    en = 0;
+    lg_hex("verbs", pEV((void FAR *)clsid, &en));
+    if (en) {
+        zap(v, sizeof(v));
+        got = 0;
+        lg_hex("verbs.next", M(en, 3)(en, 4L, (void FAR *)v, (DWORD FAR *)&got));
+        lg_hex("verbs.anzahl", got);
+        for (i = 0; i < (int)got; i++) {
+            wsprintf(s, "%ld %s %lX %lX", *(long FAR *)(v + i * 16),
+                     *(LPSTR FAR *)(v + i * 16 + 4) ? *(LPSTR FAR *)(v + i * 16 + 4) : (LPSTR)"-",
+                     *(DWORD FAR *)(v + i * 16 + 8), *(DWORD FAR *)(v + i * 16 + 12));
+            lg_str("verb", s);
+            mfree(*(void FAR * FAR *)(v + i * 16 + 4));
+        }
+        lg_hex("verbs.reset", M(en, 5)(en));
+        lg_hex("verbs.skip", M(en, 4)(en, 1L));
+        got = 0;
+        M(en, 3)(en, 1L, (void FAR *)v, (DWORD FAR *)&got);
+        lg_hex("verbs.nachskip", *(long FAR *)v);
+        mfree(*(void FAR * FAR *)(v + 4));
+        REL(en);
+    }
+    lg_hex("verbs.fehlt", pEV((void FAR *)clsid2, &en));
+    lg_dir(path, "T1.STG");
+    zap(g, 16);
+    lg_hex("classfile.stg", pGCF(path, g));
+    lg_guid("classfile.stg", g);
+    zap(g, 16);
+    lg_hex("classfile.ext", pGCF("C:\\X\\DOKU.ATX", g));
+    lg_guid("classfile.ext", g);
+    lg_hex("classfile.unbekannt", pGCF("C:\\X\\DOKU.QQQ", g));
+    lg_hex("treatas.vorher", pGetTA((void FAR *)clsid, g));
+    lg_hex("treatas.setzen", pTA((void FAR *)clsid, (void FAR *)clsid2));
+    lg_hex("treatas.nachher", pGetTA((void FAR *)clsid, g));
+    lg_guid("treatas.nachher", g);
+    lg_hex("treatas.weg", pTA((void FAR *)clsid, (void FAR *)clsid));
+    lg_hex("treatas.danach", pGetTA((void FAR *)clsid, g));
+    lg_hex("treatas.fehlt", pTA((void FAR *)clsid2, (void FAR *)clsid));
+    lg_yes("ole1", pO1((void FAR *)clsid));
+    pSet(1L, CK "\\Ole1Class", 1L, "x", 1L);
+    lg_yes("ole1.gesetzt", pO1((void FAR *)clsid));
+
+    lg_hex("del.progid", pDel(1L, "ATDOS.Test.1"));
+    lg_hex("del.ext", pDel(1L, ".atx"));
+    lg_hex("del.clsid", pDel(1L, CK));
+    lg_hex("p2c.geloescht", pP2C("ATDOS.Test.1", g));
+    FreeLibrary(hsh);
+}
+
 static void teil2(void)
 {
     char k[20], out[144];
@@ -505,6 +643,7 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
         lg_hex("coinit", pCoInit((PU)0));
         pCoGetMalloc(1L, (PU FAR *)&mal);
         teil1();
+        teil3(hc, ho);
         teil2();
         REL(mal);
         pCoUninit();
