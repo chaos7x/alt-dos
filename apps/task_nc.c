@@ -279,7 +279,9 @@ void main(void)
             r = DosNet(NET_CONNECT, &io, sizeof(io));
             if (r)
                 err(r == FAPI_ERR_TIMEOUT ? "Keine Antwort (Zeit\x81" "berschreitung)." :
-                    r == FAPI_ERR_RESET ? "Verbindung abgelehnt." : "Verbinden fehlgeschlagen.",
+                    r == FAPI_ERR_RESET ? "Verbindung abgelehnt." :
+                    r == FAPI_ERR_DENIED ? "Von der Firewall gesperrt (FIREWALL)." :
+                    "Verbinden fehlgeschlagen.",
                     1);
         }
         tcp_session(h, DosQHandType(STDIN) == HT_CONSOLE);
@@ -302,8 +304,10 @@ void main(void)
         io.h = h;
         io.buf = (unsigned)text;
         io.len = n;
-        if (DosNet(NET_SENDTO, &io, sizeof(io)) != n)
-            err("Senden fehlgeschlagen.", 2);
+        r = DosNet(NET_SENDTO, &io, sizeof(io));
+        if (r != n)
+            err(r == FAPI_ERR_DENIED ? "Von der Firewall gesperrt (FIREWALL)." :
+                "Senden fehlgeschlagen.", 2);
     }
     for (;;) {
         r = sio(NET_RECVFROM, h, buf, sizeof(buf) - 1, wait * 1000);

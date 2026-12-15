@@ -285,7 +285,7 @@ static void icmp6_in(int i, fp m, unsigned ml)
     case 128:                           /* Echo-Anfrage                   */
         if (IS_MC(rx_d) || ml > 1500 - 40)
             return;                     /* kein Echo auf Multicast        */
-        if (fw_on && !v6_onlink(i, rx_s) && !fw_allow("", FWP_ICMP, 0, rx_s, 0, i))
+        if (v6_onlink(i, rx_s) ? !fw_local(rx_s, i) : !fw_allow("", FWP_ICMP, 0, rx_s, 0, i))
             return;
         cpy(a, rx_d, 16);
         cpy(b, rx_s, 16);

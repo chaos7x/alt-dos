@@ -629,6 +629,8 @@ static unsigned tcp_connect(int k, unsigned ms)
     unsigned t0 = ticks(), r;
     if (s->st != TS_CLOSED)
         return FAPI_ERR_INUSE;
+    if (!fw_out(s->prog, FWP_TCP, s->rport, s->raddr))
+        return FAPI_ERR_DENIED;         /* Firewall ausgehend              */
     {
         unsigned char src[16];
         if (route_any(s->raddr, src) < 0)

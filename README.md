@@ -107,7 +107,8 @@ CAT und `\DOS\LINUX.MAC`. 5.2 steht im Zweig `5.2` (`v5.2`), 5.1 in `5.1`,
   eingehend nur Antworten und Regeln) – `DEVICE=TCPIP.SYS [/IP:a.b.c.d/n
   /GW:x /DNS:x] [/HOST:name] [/NOFW] [/NOIPV6]`. Werkzeuge wie unter 6.2:
   `IPCONFIG`, `PING`, `NSLOOKUP`, `NC`, `NETSTAT`, `FIREWALL` (Regeln in
-  `\DOS\SYSTEM\FIREWALL.INI`), `WGET`, `FTP`, `TELNET`, `SNTP`. Programme
+  `\DOS\SYSTEM\FIREWALL.INI`; wie iptables mit `DENY`, ausgehend
+  `ALLOW|DENY OUT … [TO Netz]`, `POLICY OUT`, `SAVE`), `WGET`, `FTP`, `TELNET`, `SNTP`. Programme
   sehen Sockets als Handles (FAPI 91, `DosNet`) – dieselben EXE-Dateien
   laufen auf beiden Linien. Den Nachlauf des Stapels ruft der Scheduler
   (5.x ist kooperativ: ein Programm, das ohne FAPI-Aufrufe rechnet, hält

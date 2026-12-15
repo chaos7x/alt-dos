@@ -135,6 +135,8 @@ void main(void)
         }
         if (rc == FAPI_ERR_TIMEOUT)
             puts("Zeit\x81" "berschreitung der Anforderung.\r\n");
+        else if (rc == FAPI_ERR_DENIED)
+            puts("Von der Firewall gesperrt (FIREWALL).\r\n");
         else if (rc)
             puts("Fehler beim Senden.\r\n");
         else if (pg.type) {

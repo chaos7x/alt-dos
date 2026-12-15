@@ -701,6 +701,13 @@ Musterfehler, Panik oder Abbruch; 86Box mr286 (IDE) und n386
 (AHA-154xC), je 4 MB, mit `w64.aut` (drei FRAGTEST + /B, XCOPY,
 COPY/COMP 2× 1 MB, CHKDSK): alle Muster gleich, COMP gleich, CHKDSK
 und `fsck.fat -n` sauber, Auslagerungsdatei 928 KB belegt.
+Firewall wie iptables (15.12.2026, aus main e57bc0c, Merkliste (39)):
+`DENY`, erste passende Regel je Richtung, ausgehend `ALLOW|DENY OUT …
+[TO Netz]`, `POLICY OUT`, `SAVE`; net/fw.h, tcpip.c, FIREWALL/NC/PING
+unverändert übernommen, TCPIP.SYS mit `-2`. Geprüft QEMU isapc 4 MB
+(NE2000 ISA, SLiRP): POLICY OUT DENY sperrt PING, ALLOW OUT PING.EXE
+lässt durch, SAVE und /LOAD ergeben dieselben Regeln. Reine Logik im
+Stapel, ohne 86Box.
 Loop/DoubleSpace/DriveSpace/PACKDISK erledigt: `kernel/loop.c` aus 6.1
 unverändert bis auf die Laufwerkssperren (vk_owner weg – auf 5.x läuft
 alles unter klock) und `blk[].grp`; übersetzt mit `-2` ohne 32-Bit-
