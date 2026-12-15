@@ -3164,6 +3164,19 @@ Oberfläche.
   (CX:DX, derselbe Zähler), AH = 2/4 Uhrzeit/Datum in BCD; vorher kam
   INT 1Ah unverändert zurück. Geprüft in QEMU: beide Programme starten,
   Testreihe unverändert (nur die bekannten R_GDI-/R_MF-Reste).
+- **MSINFO: CMOS und INT 11h/12h** (15.12.2026, vom Nutzer gemeldet):
+  Word 6 „?“ → Info → „Systeminfo…“ startet MSINFO.EXE, das sofort mit
+  „Ausnahme 13 bei …:4F17, Fehlercode 0000“ abbrach. Spur mit
+  `qemu -d int` (nur Register, kein Zerlegen): DX = 0070h, AL = 17h –
+  MSINFO liest den erweiterten Speicher direkt aus dem CMOS (Ports
+  70h/71h), was Windows 3.1 durchlässt; davor fragt es INT 12h (Speicher
+  unten), das unbeantwortet zurückkam. Der Kernel bildet IN/OUT auf
+  70h/71h für Prozesse mit Win16-INT-Handler nach (`ne_cmos` in
+  neload.c: OUT 70h merkt den Index, IN 71h liest ihn mit CLI am Stück,
+  OUT 71h – Schreiben ins CMOS – wird verworfen), GUI.EXE beantwortet
+  INT 11h (Ausstattung 0021h) und INT 12h (640) wie 0040:0010/0013.
+  Geprüft in QEMU (8 MB: 7168 KB Erweiterungsspeicher) und in 86Box
+  asus386 (386DX/40, 4 MB, AHA-154xC: 3072 KB wie im BIOS).
 - **LoadResource über 64 KB** (14.12.2026): das Setup von Yeah Write 1.5
   (Simtel-Archiv, `docs/WIN16-TEST.md` Teil C) trägt sein Archiv als
   Ressource mit 806 KB; LoadResource lieferte über 64 KB 0, das Setup

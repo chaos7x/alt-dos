@@ -1946,6 +1946,46 @@ static unsigned ne_sel40(int t, struct v86_frame *f)
     return 0;
 }
 
+/* CMOS aus Win16-Code (6.6): Windows 3.x laesst die Ports 70h/71h
+   durch, MSINFO (Word 6 "?"/Info/Systeminfo) liest dort den erweiterten
+   Speicher (#GP mit Fehlercode 0 auf IN/OUT). Nachgebildet nur fuer
+   Prozesse mit Win16-INT-Handler: OUT 70h merkt den Index, IN 71h liest
+   ihn mit CLI am Stueck, IN 70h gibt ihn zurueck, OUT 71h (Schreiben ins
+   CMOS) wird verworfen. Nur IN/OUT AL mit imm8 oder DX. -> 0 erledigt */
+static unsigned char ne_cmix;
+static unsigned ne_cmos(struct v86_frame *f)
+{
+    unsigned cs = (unsigned)f->r.cs, ip = (unsigned)f->r.eip, port, len = 1, fl;
+    unsigned char op;
+    if (xc_lsl(cs) < ip + 1 || ip > 0xFFFDu)
+        return 1;
+    op = *(unsigned char __far *)MK_FP(cs, ip);
+    if (op == 0xE4 || op == 0xE6) {
+        port = *(unsigned char __far *)MK_FP(cs, ip + 1);
+        len = 2;
+    } else if (op == 0xEC || op == 0xEE)
+        port = (unsigned)f->edx;
+    else
+        return 1;
+    if (port != 0x70 && port != 0x71)
+        return 1;
+    if (op == 0xE6 || op == 0xEE) {             /* OUT                     */
+        if (port == 0x70)
+            ne_cmix = (unsigned char)f->eax & 0x7F;
+    } else {                                    /* IN                      */
+        unsigned char v = ne_cmix;
+        if (port == 0x71) {
+            fl = irq_off();
+            outb(0x70, ne_cmix);
+            v = inb(0x71);
+            irq_restore(fl);
+        }
+        f->eax = (f->eax & 0xFFFFFF00UL) | v;
+    }
+    f->r.eip = (f->r.eip & 0xFFFF0000UL) | (unsigned)(ip + len);
+    return 0;
+}
+
 static unsigned ne_r3int1(int t, void *fv)
 {
     struct v86_frame *f = fv;
@@ -1958,6 +1998,9 @@ static unsigned ne_r3int1(int t, void *fv)
         return ne_r3np(t, f);
     if (t >= 0 && t < NTASK && f->vec == 13 && ((unsigned)f->err & 0xFFFC) == 0x40 &&
         TSEL40(t) && !(f->r.eflags & 0x20000UL) && !ne_sel40(t, f))
+        return 0;
+    if (t >= 0 && t < NTASK && f->vec == 13 && !f->err && ne_ihnd[t] &&
+        !(f->r.eflags & 0x20000UL) && !ne_cmos(f))
         return 0;
     if (t < 0 || t >= NTASK || !ne_ihnd[t] || f->vec != 13 ||
         (f->err & 7) != 2 || (f->r.eflags & 0x20000UL))
