@@ -28,14 +28,40 @@ static void fill(unsigned s, unsigned words)
         p[i] = s ^ (i * 3);
 }
 
+static void hex(unsigned v)
+{
+    static char b[6];
+    static const char h[] = "0123456789ABCDEF";
+    b[0] = h[v >> 12]; b[1] = h[(v >> 8) & 15]; b[2] = h[(v >> 4) & 15];
+    b[3] = h[v & 15]; b[4] = ' '; b[5] = 0;
+    puts(b);
+}
+
+/* Fehler: Selektor, erstes falsches Wort, Anzahl, gefundener Wert und
+   der Selektor, zu dessen Muster er passt (Wert ^ i * 3) */
 static unsigned check(unsigned s, unsigned words)
 {
     unsigned __far *p = MK_FP(s, 0);
-    unsigned i;
+    unsigned i, f = 0, n = 0;
     for (i = 0; i < words; i++)
-        if (p[i] != (s ^ (i * 3)))
-            return 1;
-    return 0;
+        if (p[i] != (s ^ (i * 3))) {
+            if (!n++)
+                f = i;
+        }
+    if (!n)
+        return 0;
+    puts("Fehler Sel ");
+    hex(s);
+    puts("ab Wort ");
+    hex(f);
+    puts("Anzahl ");
+    hex(n);
+    puts("Wert ");
+    hex(p[f]);
+    puts("Muster von ");
+    hex(p[f] ^ (f * 3));
+    puts("\r\n");
+    return 1;
 }
 
 static void say(const char *a, unsigned long v, const char *b)

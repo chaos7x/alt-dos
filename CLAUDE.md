@@ -373,7 +373,7 @@ Cache, `fat_read` liest über aufeinanderfolgende Cluster voraus. Auf
 5.x die Segment-Auslagerung (`docs/SWAP-5X.md`) auf Mehrsektor-
 Schreiben prüfen; C-Code 286-tauglich, erstes Codesegment knapp.
 
-(65) Stichproben und Rechenzeit (main 0ec1d61, 275583f): `SET
+(65) Kernelteil entfällt vorerst (14.12.2026: 5.x hat weder PROCFS noch `lock_waiter` – kooperativ, ohne Treibersperren; `prof_tick` erst, falls PROCFS nachkommt), GUI-Teil mit dem GUI-Rückport – Stichproben und Rechenzeit (main 0ec1d61, 275583f): `SET
 PROFILE=ON` (irq0 -> `prof_tick` fern, Ring in procfs.c, Datei
 `PROFILE`, `tools/profsym.py`) – 286-tauglich, auf 5.x liegt CS:IP im
 Interruptrahmen ohne die 32-Bit-Teile (Offsets anpassen); `lock_waiter`
@@ -892,6 +892,11 @@ Was zu einer späteren Version gehört, nicht vorziehen, sondern nachfragen.
   unsigned kürzt ohne Warnung; Konstanten über 32.767 mit `U`; `__far`
   gilt je Zeiger einzeln; Aufrufreihenfolge in Ausdrücken ist nicht fest.
 - Treiber: SS ≠ DS – keine Adressen lokaler Variablen weitergeben.
+- Auslagerung (14.12.2026): P=0 setzen, bevor die Plätze geschrieben
+  werden (der Besitzer läuft während der Treiber-E/A weiter);
+  `mem_get` kann SCRATCH umlegen (win_save/win_restore); SS eines nie
+  gelaufenen Tasks nicht auslagern; Zurückholen und Codenachladen
+  brauchen die Reserve am Stück (`SW_RES`), `docs/VERSIONEN.md`.
 - Fremde Binärdateien nie zerlegen, fremdes Material nur unter
   /tmp/claude-0, nie ins Repository.
 

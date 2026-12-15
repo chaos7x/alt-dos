@@ -1258,6 +1258,14 @@ static unsigned sw_sel, sw_buf, sw_n, sw_slots, sw_bm, sw_used;
 static int sw_dev = -1, sw_ct;
 static unsigned sw_ci = 1;
 static unsigned long sw_bphys;
+/* Reserve: die letzten SW_RES Plaetze (128 KB) am Stueck nimmt nur, wer
+   zurueckholt (seg_np) oder Code nachlaedt (sw_inres) - sonst waeren RAM
+   und Datei ganz voll, und ein ausgelagertes Segment kaeme nie mehr
+   zurueck (der Besitzer wurde mitten im Lauf abgebrochen). Am Stueck,
+   weil ein Segment seine Plaetze zusammenhaengend braucht; jedes
+   Zurueckholen gibt vorn wieder so viel frei. */
+#define SW_RES 32
+static unsigned char sw_inres;
 #define SWX(k)  ((unsigned long __far *)MK_FP(sw_sel, (k) * 8))
 #define SWB(s)  (((unsigned char __far *)MK_FP(sw_sel, sw_bm))[(s) >> 3])
 
@@ -1312,8 +1320,10 @@ static int sw_slot(unsigned s, int wr)
 
 static int sw_run_alloc(unsigned k)     /* k Plaetze am Stueck -> erster */
 {
-    unsigned s, i;
-    for (s = 0; s + k <= sw_slots; s++) {
+    unsigned s, i, lim = sw_slots;
+    if (!sw_inres && lim > 2 * SW_RES)
+        lim -= SW_RES;                  /* Reserve am Ende (oben)        */
+    for (s = 0; s + k <= lim; s++) {
         for (i = 0; i < k; i++)
             if (SWB(s + i) & (1 << ((s + i) & 7)))
                 break;
@@ -1370,7 +1380,15 @@ static int seg_out(void)
         }
         t = sw_ct;
         i = sw_ci;
-        if (t == current || !seg_movable(t, i))
+        /* eigene Segmente nur beim Zurueckholen (seg_np: seg_cur), dann
+           nie Segment 1 (DS/SS) - sonst kaeme ein Programm, dessen eigene
+           Segmente das RAM fuellen, nie wieder an seine ausgelagerten */
+        if ((t == current && (!seg_cur || i == 1)) || !seg_movable(t, i))
+            continue;
+        /* Task noch nie gelaufen (TSS steht in Ring 3): sein SS laedt
+           erst der Taskwechsel, und ein fehlendes SS im TSS ist #TS
+           (QEMU) statt #SS - nicht abfangbar, also nicht auslagern */
+        if ((tss[t].cs & 3) && i == (tss[t].ss >> 3))
             continue;
         d = LDT(t, i);
         if (d->access & 1) {            /* zweite Chance                 */
@@ -1382,6 +1400,12 @@ static int seg_out(void)
         if ((sl = sw_run_alloc(k)) < 0)
             continue;
         st = seg_start(d);
+        /* P = 0 schon vor dem ersten Platz: waehrend der Treiber auf die
+           Platte wartet, laeuft der Besitzer weiter - schrieb er dabei ins
+           Segment, war der schon geschriebene Platz veraltet (die ersten
+           4 KB eines frischen Segments kamen als Nullen zurueck). Jetzt
+           landet sein Zugriff in seg_np und wartet dort auf klock. */
+        d->access &= (unsigned char)~0x80;
         for (j = 0; j < k; j++) {
             len = units * MEM_UNIT - j * 4096U;
             if (len > 4096 || len == 0)
@@ -1389,11 +1413,11 @@ static int seg_out(void)
             scratch_map(((unsigned long)st << 8) + ((unsigned long)j << 12), len - 1);
             far_copy(sw_buf, 0, SCRATCH, 0, len);
             if (sw_slot((unsigned)sl + j, 1)) {
+                d->access |= 0x80;
                 sw_run_free((unsigned)sl, k);
                 return 0;
             }
         }
-        d->access &= (unsigned char)~0x80;
         d->base_lo = (unsigned)sl;
         d->base_hi = SW_MARK;
         mem_free(st, units);
@@ -1416,13 +1440,22 @@ static int seg_np(int t, unsigned idx)
     if (idx == 0 || idx >= NLDT || !sw_sel)
         return 0;
     d = LDT(t, idx);
-    if (!sw_out(d))
+    if ((d->access & 0x98) != 0x10)     /* nur fehlende Datensegmente     */
         return 0;
+    klock_enter();                      /* laeuft gerade seg_out darauf,  */
+    if (!sw_out(d)) {                   /* ist es danach fertig           */
+        klock_leave();
+        return (d->access & 0x80) != 0; /* Schreibfehler: wieder da       */
+    }
     units = seg_ucnt(t, idx);
     k = sw_k(units);
     s = d->base_lo;
-    klock_enter();
-    if (!(u = mem_get(units))) {
+    sw_inres = 1;
+    seg_cur = 1;                        /* eigene Segmente duerfen weichen */
+    u = mem_get(units);
+    seg_cur = 0;
+    sw_inres = 0;
+    if (!u) {
         tmsg(t, "\n", task[t].name, ": ");
         tmsg(t, "Ausgelagertes Segment: kein Speicher", "", "\nProgramm abgebrochen.\n");
         RCAB(t) = 0x1FF;
@@ -1577,11 +1610,19 @@ bad:
 
 /* Speicher fuer Programme: erst mem_alloc (gibt Cache ab), dann
    Segmente zusammenschieben, dann Code verwerfen */
+/* seg_compact/seg_out legen SCRATCH/SCRATCH2 um - der Aufrufer (z. B.
+   load_image: EXE im Zwischenpuffer hinter SCRATCH) findet sie danach wie
+   vorher (wie main swap.c, win_save) */
 static unsigned mem_get(unsigned n)
 {
     unsigned u;
+    unsigned short w[8];
+    if ((u = mem_alloc(n)) != 0)
+        return u;
+    win_save(w);
     while (!(u = mem_alloc(n)) && (seg_compact(n) || code_drop() || seg_out()))
         ;
+    win_restore(w);
     return u;
 }
 
@@ -1605,7 +1646,10 @@ static int code_load(int t)
     for (i = 0; i < IFS_PATHLEN - 1 && e[3 + i]; i++)
         p[i] = (char)e[3 + i];
     p[i] = 0;
-    if (!(u = mem_get(n)))
+    sw_inres = 1;
+    u = mem_get(n);
+    sw_inres = 0;
+    if (!u)
         return -1;
     if (ifs_open(e[0], p, &f) || (op = 1, f.size != task[t].code_fsize) ||
         ifs_read(&f, 0x3C, KDATA, (unsigned)&fx, 2) != 2 ||

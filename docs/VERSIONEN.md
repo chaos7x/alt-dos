@@ -672,7 +672,35 @@ drei DETACH FRAGTEST + FRAGTEST /B, XCOPY \DOS, COMP 133 gleich,
 CHKDSK und fsck sauber; n386 alle Muster gleich, mr286 je ein
 Musterfehler in zwei Haltern – genauso ohne diese Änderung (Stand
 3fd92fb, ebenso in QEMU isapc 2 MB; 4fb5620 war sauber): älterer
-Fehler der Auslagerung, wird gesucht.
+Fehler der Auslagerung, behoben (nächster Absatz).
+Auslagerung bei Speichernot (14.12.2026, Suche per git bisect: sichtbar
+seit aa5437b, LDT mit 64/512 statt 16 Einträgen – seitdem hält ein
+Programm genug Segmente, um RAM und Datei zu füllen). FRAGTEST meldet
+Fehler jetzt mit Selektor, Wort und gefundenem Muster; das zeigte: stets
+die ersten 4 KB eines Segments als Nullen. Vier Fehler: (1) `seg_out`
+setzte P = 0 erst nach dem letzten Platz – während der Treiber auf die
+Platte wartet, lief der Besitzer weiter und füllte sein frisches Segment,
+der erste Platz war veraltet. Jetzt P = 0 vor dem ersten Platz (bei
+Schreibfehler zurück), `seg_np` prüft erst nach `klock_enter`. (2) Ein
+Task, der noch nie lief, hat im TSS SS = Segment 1; fehlte es, war der
+Taskwechsel #TS (QEMU, nicht abfangbar) – Panik „#TS Ungültiges TSS“;
+dieses Segment wird nicht mehr ausgelagert. (3) `mem_get` (seg_compact/
+seg_out) legte SCRATCH/SCRATCH2 um, `load_image` las danach die EXE aus
+fremdem Speicher (FRAGTEST /B mit Müll im eigenen DS, vermutlich auch
+„Programmcode nicht nachladbar“) – jetzt `win_save`/`win_restore` in
+`mem_get` wie main swap.c. (4) Erschöpfung: die letzten 128 KB der Datei
+(`SW_RES`, am Stück – ein Segment braucht seine Plätze zusammenhängend)
+nehmen nur `seg_np` und `code_load` (`sw_inres`); `seg_np` darf dabei
+eigene Segmente verschieben und (außer Segment 1) auslagern – vorher
+brach ein Programm mit „Ausgelagertes Segment: kein Speicher“ bzw. CMD
+mit „Programmcode nicht nachladbar“ ab, sobald RAM und Datei voll waren.
+Geprüft QEMU isapc 2 MB (`SWAPPATH=C:\SWAP 2048`, drei DETACH FRAGTEST
+/S:32 mit je bis 62 Segmenten + FRAGTEST /B, Datei bis 1.984 KB belegt):
+15 Läufe in Folge ohne Fehler, vorher in etwa jedem zweiten
+Musterfehler, Panik oder Abbruch; 86Box mr286 (IDE) und n386
+(AHA-154xC), je 4 MB, mit `w64.aut` (drei FRAGTEST + /B, XCOPY,
+COPY/COMP 2× 1 MB, CHKDSK): alle Muster gleich, COMP gleich, CHKDSK
+und `fsck.fat -n` sauber, Auslagerungsdatei 928 KB belegt.
 Loop/DoubleSpace/DriveSpace/PACKDISK erledigt: `kernel/loop.c` aus 6.1
 unverändert bis auf die Laufwerkssperren (vk_owner weg – auf 5.x läuft
 alles unter klock) und `blk[].grp`; übersetzt mit `-2` ohne 32-Bit-
