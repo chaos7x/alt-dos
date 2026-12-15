@@ -262,6 +262,11 @@ Dateisystem-Modulen und ihren Werkzeugen in `\DOS\SYSTEM` (build.sh
 UEXFAT.EXE, seit 12.12.2026 UEXT2.EXE); die CI lädt sie in `latest` mit hoch. In QEMU geprüft:
 SETUP zeigt „alle 5 Setup-Disketten“, fragt 2–5 ab, mit F4 = HPFS
 wandelt es danach um (UHPFS von Diskette 5), Neustart von HPFS.
+Seit 15.12.2026 (Wunsch des Nutzers: Formatierwerkzeuge für FAT, HPFS
+und ext auf die Startdiskette) liegen HPFS.IFS, UHPFS.EXE, HPFSBOOT.BIN
+und UEXT2.EXE auf Diskette 1, HOSTNAME.EXE ebenfalls (AUTOEXEC.CMD ruft
+es; von Diskette 1 kam sonst „Befehl oder Dateiname nicht gefunden“),
+CACERT.PEM dafür auf Diskette 5. Diskette 1 danach 52 KB frei.
 
 AT-DOS 5.1 ist fertig (Release `v5.1`). Zweige (Entscheidung des
 Nutzers, 13.11.2026, wie bei 5.0): `5.0` und `5.1` halten den

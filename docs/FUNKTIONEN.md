@@ -2267,7 +2267,14 @@ so viele Zahlen, wie es Disketten gibt; SETUP fragt sie der Reihe nach ab). Star
 
 1. Ziellaufwerk suchen (bei mehreren wählen); fehlt eine Partition, startet
    SETUP FDISK (danach Neustart, SETUP läuft von selbst weiter), ist sie
-   nicht formatiert, `FORMAT /Q`.
+   nicht formatiert, `FORMAT /Q` (HPFS-Partition aus FDISK: HPFS,
+   Linux-Partition 83h ist kein Ziel – von ext2/3 startet AT-DOS nicht).
+   Seit 15.12.2026 lädt SETUP dafür `HPFS.IFS` von Diskette 1 (dort
+   auch `UHPFS.EXE`, `HPFSBOOT.BIN`, `UEXT2.EXE`) und richtet AT-DOS
+   direkt auf HPFS ein oder aktualisiert es dort; vorher fehlte UHPFS
+   auf Diskette 1 und SETUP fragte immer wieder nach dem Formatieren
+   (vom Nutzer gemeldet). Scheitert ein Werkzeug, bleibt seine Meldung
+   bis zur EINGABETASTE stehen.
 2. Hardware suchen (seit 14.12.2026 aus `\DOS\SYSTEM\HW.LST`): erst die
    PCI-Kennungen aller Geräte mit der Liste vergleichen (lädt nichts;
    VirtIO-Platten werden gleich geladen, damit das Ziel sichtbar ist),
@@ -2286,7 +2293,7 @@ so viele Zahlen, wie es Disketten gibt; SETUP fragt sie der Reihe nach ab). Star
    PCI erkannt; PCI/ISA, wenn erkannt; die erste Netzkarte und dann
    TCPIP; HAND nur als REM, wenn die PCI-Kennung passt (VirtIO-Dienste,
    UHCI, MGA); Box-Module immer; Dateisysteme ISO9660 aktiv, die übrigen
-   als REM (HPFS aktiv bei F4). In QEMU mit RTL8139: 5,4 statt 7,9 KB.
+   als REM (HPFS aktiv bei F4 oder HPFS-Ziel). In QEMU mit RTL8139: 5,4 statt 7,9 KB.
    Dazu `AUTOEXEC.CMD` (ohne den SETUP-Aufruf); danach `SYS`.
 3. Diskette 1 kopieren, Diskette 2 anfordern und kopieren (Fortschritts-
    balken, Fehler: Wiederholen/Überspringen), Diskette 1 zurück, Neustart.

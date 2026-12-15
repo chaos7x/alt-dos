@@ -589,6 +589,19 @@ fat/32 hin zu Hpfs und zurück).“ Eigener Code wie das Übrige.
   liegen nach Diskette 4 `UHPFS.EXE`, `HPFS.IFS`, `HPFSBOOT.BIN`);
   `IFS=HPFS.IFS` steht danach aktiv in der CONFIG.SYS. Schlägt die
   Umwandlung fehl, bleibt AT-DOS auf FAT eingerichtet.
+- **SETUP auf eine HPFS-Partition aus FDISK** (15.12.2026, vom Nutzer
+  in 86Box gemeldet: „UHPFS.EXE fehlt“, SETUP fragte immer wieder):
+  `HPFS.IFS`, `UHPFS.EXE`, `HPFSBOOT.BIN` (und `UEXT2.EXE` für FORMAT
+  /FS:EXT2 von der Notfalldiskette) liegen jetzt auf Diskette 1, dafür
+  `CACERT.PEM` auf Diskette 5. SETUP lädt `HPFS.IFS` beim Start
+  (`DosLoadDriver` mit `DRVL_IFS`), formatiert die leere 07h-Partition
+  mit `FORMAT /Q` (-> UHPFS), das Laufwerk geht danach an das Modul
+  (`mod_refit`), und SETUP richtet direkt auf HPFS ein (SYS mit
+  HPFSBOOT.BIN; `IFS=HPFS.IFS` aktiv, sonst nur als REM). Ein schon
+  auf HPFS eingerichtetes AT-DOS lässt sich so auch aktualisieren.
+  Geprüft in QEMU (Programmlogik): 1 GB, Typ 07h, alle fünf Disketten,
+  Start von HPFS, CHKDSK und `hpfsck.py` sauber; Gegenprobe leere
+  FAT16-Partition: `IFS=HPFS.IFS` nur als REM, `fsck.fat` sauber.
 - Geprüft in QEMU (Programmlogik): FAT12 (7 MB), FAT16 und FAT32
   (40 MB, 620 Dateien, 600 lange Namen in einem Verzeichnis, tiefe
   Ordner, Umlaute, eine zerstückelte Datei) -> HPFS: `hpfsck.py`

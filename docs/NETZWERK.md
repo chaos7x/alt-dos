@@ -729,8 +729,8 @@ Programme): `apps/crypto.c` und `apps/tls.c`, benutzt von WGET.
   Reihe nach versucht), sonst in der gesendeten Kette (muss CA sein).
   Meldungen mit Einzelheit (`tls_why`): Name, unbekannter Aussteller von
   CN, Gültig bis. Fehler beantwortet der Client mit dem passenden Alert.
-- CA-Liste `certs/cacert.pem` -> `\DOS\SYSTEM\CACERT.PEM` (Diskette 1 und
-  Platte; Herkunft und Lizenz in `certs/README.txt`).
+- CA-Liste `certs/cacert.pem` -> `\DOS\SYSTEM\CACERT.PEM` (Diskette 5, bis 15.12.2026
+  Diskette 1, und Platte; Herkunft und Lizenz in `certs/README.txt`).
 - Geprüft: auf dem Rechner `tools/pkitest.*` (469 Fälle: SHA-384/512, RSA
   2048/3072/4096 PKCS#1/PSS mit SHA-256/384/512 echt und verfälscht, ECDSA
   P-256/P-384 mit SHA-256/384 echt und verfälscht, alle selbstsignierten
