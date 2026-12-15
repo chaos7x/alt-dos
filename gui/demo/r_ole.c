@@ -11,7 +11,8 @@
  * ROT und Binden (auch aus der Task des Servers). Teil 5: Verknuepfungen
  * (OleCreateLinkToFile, OleLoad, IOleLink, OleCreateLinkFromData). Teil 6:
  * Ziehen und Ablegen (auch auf ein Fenster von R_OLESV). Teil 7:
- * In-Place-Aktivierung (Kindfenster, gemeinsames Menue, Kuerzel).
+ * In-Place-Aktivierung (Kindfenster, gemeinsames Menue, Kuerzel). Teil 8:
+ * OLE-Automatisierung ueber OLE2DISP (nur wenn vorhanden; "/8": nur Teil 8).
  * Protokoll R_OLE.LOG
  * (Server: R_OLESV.LOG).
  */
@@ -1435,6 +1436,47 @@ static void teil7(HINSTANCE hi, HINSTANCE ho, T_CREATE pCreate)
     GlobalFree(ipacc);
 }
 
+/* Teil 8: OLE-Automatisierung (OLE2DISP, nur wenn vorhanden):
+   RegisterActiveObject/GetActiveObject/RevokeActiveObject - CorelDRAW 5
+   meldet sich so als Automatisierungsserver an */
+typedef DWORD (FAR PASCAL *T_RAO)(PU, const void FAR *, DWORD, DWORD FAR *);
+typedef DWORD (FAR PASCAL *T_GAO)(const void FAR *, void FAR *, PU FAR *);
+typedef DWORD (FAR PASCAL *T_RVK)(DWORD, void FAR *);
+static void teil8(void)
+{
+    HINSTANCE hd;
+    T_RAO pR;
+    T_GAO pG;
+    T_RVK pV;
+    DWORD dw = 0, hr;
+    PU p = 0;
+    lg_group("OLE.Auto");
+    hd = LoadLibrary("OLE2DISP.DLL");
+    if (hd < 32) {
+        lg_note("OLE2DISP fehlt");
+        return;
+    }
+    pR = (T_RAO)GetProcAddress(hd, "REGISTERACTIVEOBJECT");
+    pG = (T_GAO)GetProcAddress(hd, "GETACTIVEOBJECT");
+    pV = (T_RVK)GetProcAddress(hd, "REVOKEACTIVEOBJECT");
+    lg_yes("procs", pR && pG && pV);
+    if (pR && pG && pV) {
+        lg_hex("get.vorher", pG(clsid, 0, &p));
+        if (p) REL(p);
+        hr = pR((PU)&sink, clsid, 0L, &dw);
+        lg_hex("register", hr);
+        lg_yes("register.dw", dw != 0);
+        hr = pG(clsid, 0, &p);
+        lg_hex("get", hr);
+        lg_yes("get.obj", p == (PU)&sink);
+        if (p) REL(p);
+        lg_hex("revoke", pV(dw, 0));
+        lg_hex("get.nachher", pG(clsid, 0, &p));
+        if (p) REL(p);
+    }
+    FreeLibrary(hd);
+}
+
 int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
 {
     HINSTANCE hc, ho, hs, hsh;
@@ -1445,7 +1487,7 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     T_RSM pRSM;
     T_RSV pSet;
     T_RDK pDel;
-    (void)hp; (void)cmd; (void)show;
+    (void)hp; (void)show;
     lg_open(hi, "R_OLE");
     me = GetCurrentTask();
     site.vt = (const void FAR *)vt_site;
@@ -1475,6 +1517,13 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
         lg_dir(path, "R_OLESV.EXE");
         pSet(1L, CK "\\LocalServer", 1L, path, (DWORD)lstrlen(path));
         prsm = pRSM;
+        if (cmd && (cmd[0] == '8' || (cmd[0] && cmd[1] == '8'))) {  /* nur Teil 8 */
+            T_INIT pOI = (T_INIT)GetProcAddress(ho, "OleInitialize");
+            lg_hex("oleinit", pOI ? pOI((PU)0) : 1);
+            teil8();
+            lg_close();
+            return 0;
+        }
         test(pCCI, pCreate, pRSM);
         teil2(ho, hs, pCreate);
         teil3(ho, hs, pCreate);
@@ -1482,6 +1531,7 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
         teil5(ho, hs, pCreate);
         teil6(hi, ho, hs, pCreate);
         teil7(hi, ho, pCreate);
+        teil8();
         lg_group("");
         lg_hex("regdel", pDel(1L, CK));
         pUninit();

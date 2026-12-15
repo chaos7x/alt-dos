@@ -202,7 +202,7 @@ vergleicht die Protokolle.
   Teil 3 prüft die OLE-Zwischenablage, R_OLESV liest sie mit Verb 1 aus
   seiner Task; Teil 4 Moniker, ROT und Binden, R_OLESV bindet mit
   Verb 2 aus seiner Task; Teil 5 Verknüpfungen; Teil 6 Ziehen und Ablegen;
-  Teil 7 In-Place-Aktivierung, R_OLESV mit Verb -5;
+  Teil 7 In-Place-Aktivierung, R_OLESV mit Verb -5; Teil 8 OLE-Automatisierung (RegisterActiveObject/GetActiveObject, nur mit Microsofts OLE2DISP.DLL, allein mit `R_OLE /8`; WfW 3.11 und AT-DOS gleich, 15.12.2026);
   ebenfalls ohne Soll) –
   `docs/GUI-WIN16.md`.
 

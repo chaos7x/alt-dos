@@ -4112,9 +4112,14 @@ gerufen) macht es jetzt wie WIN87EM in WfW 3.11 (gemessen, R_KRNL
 der Befehl neu ausgeführt; `INT 3Dh` (FWAIT allein) bleibt stehen und
 kehrt nur zurück. Die Meldung „Condition #5000-WALINIT-176“ von
 CorelDRAW ändert das nicht (in WfW 3.11 startet CorelDRAW mit demselben
-Installationsbaum und derselben Registrierung); sie folgt dort auf einen
-Fehlschlag in Microsofts OLE2.DLL beim Anmelden als OLE-Automatisierungs-
-server (Suche nach der Klassenkennung als Datei) – offen.
+Installationsbaum und derselben Registrierung) – offen. Kurz davor sucht
+Microsofts OLE2.DLL die Klassenkennung als Datei (Anmeldung als
+OLE-Automatisierungsserver über RegisterActiveObject); das ist aber
+nicht die Ursache: R_OLE Teil 8 (`R_OLE /8`, nur mit OLE2DISP.DLL)
+liefert mit Microsofts DLLs in WfW 3.11 und AT-DOS dieselben Werte.
+Die Spur (GUITRACE=1/2) bricht bei CorelDRAW ab, sobald Code aus einem
+bei Bedarf nachgeladenen Segment (Selbstlader) einen verfolgten Import
+ruft (tr_post kehrt nach 0000:0000 zurück) – auch offen.
 
 ## OLE 2 Stufe 1: Programme mit OLE 2 starten (14.12.2026, 6.6)
 
