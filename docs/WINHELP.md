@@ -166,7 +166,8 @@ Office-Hilfen (14.12.2026, Hilfedateien von Office 4.3c):
   dort (Druck ~34 Seiten). Vorher übersprang der Druck solche Themen
   still.
 
-Offen: Metadateien, Themen über 32.000 Bildpunkte,
+Offen (Thema am 15.12.2026 vom Nutzer abgeschlossen, Reste bei Bedarf
+später): Metadateien, Themen über 32.000 Bildpunkte,
 Dateien von Windows 3.0, Bilder links/rechts umflossen, Fenster aus
 `|SYSTEM` (Größe/Lage, zweite Fenster).
 
