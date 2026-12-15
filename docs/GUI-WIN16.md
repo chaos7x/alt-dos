@@ -4778,10 +4778,22 @@ in WfW 3.11 (Vergleichstest R_DISP, `docs/WIN16-TEST.md`), Wine
   RevokeActiveObject über die Tabelle laufender Objekte (`olemon.c`) mit
   Elementmoniker „!“ + Klassenkennung; R_OLE Teil 8 läuft damit auch
   ohne Microsofts DLL.
-- **DispGetParam** eingebaut; DispGetIDsOfNames, DispInvoke,
-  CreateDispTypeInfo und CreateStdDispatch melden noch E_NOTIMPL (Word 6
-  meldet sich so als Automatisierungsobjekt an und läuft ohne weiter).
-  TYPELIB.DLL bleibt vorerst die von Microsoft.
+- **DispGetParam**, **CreateDispTypeInfo**, **CreateStdDispatch**,
+  **DispGetIDsOfNames**, **DispInvoke** eingebaut (Word 6 meldet so beim
+  Start sein Automatisierungsobjekt an). Das Typobjekt behält wie bei
+  Microsoft nur den Zeiger auf INTERFACEDATA (METHODDATA 22 Byte,
+  PARAMDATA 6 Byte), GetNames liefert wie dort 0 Namen. Invoke sucht die
+  Methode nach Kennung und Schalter, wandelt die Argumente mit
+  VariantChangeType (VT_BYREF nur bei genau passendem Typ, sonst
+  80020005h ohne Argumentnummer), legt sie wie Microsoft C auf den
+  Stapel (double/Währung/Datum 8 Byte, VARIANT 16 Byte als Wert) und ruft
+  `vtbl[iMeth]` FAR CDECL mit dem Objekt vorn; der Wert einer
+  Eigenschaft zum Setzen kommt nur benannt (DISPID_PROPERTYPUT, sonst
+  8002000Fh). Ins Ergebnis schreibt Invoke nur vt und den Wert in seiner
+  Größe. Gleitkomma-Rückgaben als Zeiger in DX:AX (Microsoft C);
+  CC_PASCAL meldet „Aufrufart nicht eingebaut“. Der Standard-IDispatch
+  ist aggregierbar (inneres IUnknown + IDispatch). TYPELIB.DLL bleibt
+  vorerst die von Microsoft.
 - **OLE2NLS**: GetUserDefaultLCID aus WIN.INI [intl] sLanguage,
   GetLocaleInfoA mit den Tabellen für 0407 und 0409 (gemessen),
   CompareStringA in Stufen (Buchstaben, Akzente, Groß/Klein, zuletzt

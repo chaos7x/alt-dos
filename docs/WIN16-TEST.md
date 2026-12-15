@@ -1335,10 +1335,15 @@ Zeichenketten/VARIANT als Elemente, Kopie, Beschreibung von Hand, Redim),
 Teil 5 Var*From* einzeln (Gleitkomma, Währung, Datum, Texte mit
 deutschem und englischem Gebietsschema), Teil 6 OLE2NLS
 (GetLocaleInfoA 0407/0409, CompareStringA mit allen Schaltern,
-LCMapStringA). Die Ziffer auf der Befehlszeile wählt einen Teil. Zeiger
+LCMapStringA), Teil 7 Automatisierungsobjekt (CreateDispTypeInfo aus
+eigenem INTERFACEDATA, DispGetIDsOfNames, ITypeInfo::GetNames,
+CreateStdDispatch, IDispatch::Invoke mit Umwandlung, benannten
+Argumenten, Eigenschaft setzen/lesen, double, VARIANT als Wert,
+VT_BYREF und Fehlerfällen; Methoden des Testobjekts FAR CDECL mit
+`__loadds`). Die Ziffer auf der Befehlszeile wählt einen Teil. Zeiger
 in Speicherabzügen gibt der Test als `50 50 50 50` aus (sie hängen an der
 Speicherverwaltung). Soll aus WfW 3.11 mit Microsofts DLLs aus Office
-4.3c (`win c:\rd\r_disp.exe`). Ergebnis: 1370 gleich, 6 frei bzw.
+4.3c (`win c:\rd\r_disp.exe`). Ergebnis: 1448 gleich, 6 frei bzw.
 gewollt (ungesetzte Bytes bei SysAllocStringLen(NULL)/SysReAllocStringLen
 ohne Quelle und hinter einem VT_BYREF-Wert, Datum ohne Jahr nimmt das
 laufende Jahr, Sortierschlüssel mit eigenen Gewichten), 0 ungeklärt.

@@ -118,7 +118,8 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   OLE-DLLs),
   Benachrichtigungshalter (CreateOleAdviseHolder/CreateDataAdviseHolder),
   OLE-Automatisierung (OLE2DISP: BSTR, VARIANT, VariantChangeType mit
-  allen Var*From*, SafeArray, aktive Objekte; OLE2NLS: Gebietsschema,
+  allen Var*From*, SafeArray, aktive Objekte, Standard-IDispatch mit
+  CreateDispTypeInfo/DispInvoke; OLE2NLS: Gebietsschema,
   CompareString, LCMapString)
   (COMPOBJ/OLE2/STORAGE/OLE2DISP/OLE2NLS eingebaut,
   echte DLLs von Office gehen vor), Atome, Steuerelement SCROLLBAR, Aufrufspur mit

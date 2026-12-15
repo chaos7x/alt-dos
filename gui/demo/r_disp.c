@@ -8,7 +8,8 @@
  *
  * Teil 1 BSTR, Teil 2 VARIANT (Init/Clear/Copy/CopyInd), Teil 3
  * VariantChangeType ueber alle einfachen Typen, Teil 4 SafeArray, Teil 5
- * Var*From* direkt, Teil 6 OLE2NLS. Gleitkommawerte stehen als Bytes im
+ * Var*From* direkt, Teil 6 OLE2NLS, Teil 7 Typinfo aus INTERFACEDATA,
+ * Standard-IDispatch und DispInvoke mit eigenem Objekt. Gleitkommawerte stehen als Bytes im
  * Programm und im Protokoll - das Programm rechnet selbst nicht damit.
  */
 #include "w16log.h"
@@ -589,6 +590,219 @@ static void teil6(void)
     lg_num("map.groesse", pLCM(lc, 0x400, mapin, -1, 0, 0));
 }
 
+/* ---- Teil 7: CreateDispTypeInfo, CreateStdDispatch, DispInvoke ------- */
+/* eigenes Objekt: Methoden FAR CDECL mit dem Objekt vorn (wie OLE 2) */
+typedef struct { void FAR *vt; long x; long ref; } OBJ;
+#define MC __far __cdecl __loadds
+static long MC o_add(OBJ FAR *o, short a, long b) { (void)o; return a + b; }
+static short MC o_getx(OBJ FAR *o) { return (short)o->x; }
+static void MC o_putx(OBJ FAR *o, short v) { o->x = v; }
+static BSTR MC o_cat(OBJ FAR *o, BSTR a, BSTR b)
+{
+    char t[64];
+    (void)o;
+    lstrcpy(t, a ? a : "");
+    lstrcat(t, b ? b : "");
+    return pSAS(t);
+}
+static long MC o_hi(OBJ FAR *o, DWORD lo, DWORD hi) { (void)o; (void)lo; return (long)hi; }
+static long MC o_var(OBJ FAR *o, VAR v) { (void)o; return (long)v.vt << 16 | (WORD)v.lo; }
+static long MC o_ref(OBJ FAR *o, long FAR *p) { (void)o; return p ? ++*p : -1; }
+static void (FAR *o_vt[])() = {
+    0, 0, 0, (void (FAR *)())o_add, (void (FAR *)())o_getx, (void (FAR *)())o_putx,
+    (void (FAR *)())o_cat, (void (FAR *)())o_hi, (void (FAR *)())o_var,
+    (void (FAR *)())o_ref
+};
+typedef struct { char FAR *nm; WORD vt; } PD;
+typedef struct { char FAR *nm; PD FAR *pd; long id; WORD im, cc, na, fl, vr; } MD;
+typedef struct { MD FAR *md; WORD n; } IDATA;
+typedef struct { VAR FAR *arg; long FAR *named; WORD n, nnamed; } DPAR;
+static PD pd_add[] = { { "a", 2 }, { "b", 3 } };
+static PD pd_put[] = { { "wert", 2 } };
+static PD pd_cat[] = { { "s1", 8 }, { "s2", 8 } };
+static PD pd_hi[] = { { "d", 5 } };
+static PD pd_var[] = { { "v", 12 } };
+static PD pd_ref[] = { { "p", 0x4003 } };
+static MD md7[] = {
+    { "Add", pd_add, 1, 3, 1, 2, 1, 3 },
+    { "X", 0, 2, 4, 1, 0, 2, 2 },
+    { "X", pd_put, 2, 5, 1, 1, 4, 0 },
+    { "Cat", pd_cat, 3, 6, 1, 2, 1, 8 },
+    { "Hi", pd_hi, 4, 7, 1, 1, 1, 3 },
+    { "Var", pd_var, 5, 8, 1, 1, 1, 3 },
+    { "Ref", pd_ref, 6, 9, 1, 1, 1, 3 },
+};
+typedef HR (FAR PASCAL *T_CDTI)(IDATA FAR *, DWORD, void FAR * FAR *);
+typedef HR (FAR PASCAL *T_CSD)(void FAR *, void FAR *, void FAR *, void FAR * FAR *);
+typedef HR (FAR PASCAL *T_DGI)(void FAR *, char FAR * FAR *, UINT, long FAR *);
+typedef HR (FAR __cdecl *T_QI)(void FAR *, const void FAR *, void FAR * FAR *);
+typedef DWORD (FAR __cdecl *T_AR)(void FAR *);
+typedef HR (FAR __cdecl *T_GTC)(void FAR *, UINT FAR *);
+typedef HR (FAR __cdecl *T_GTI)(void FAR *, UINT, DWORD, void FAR * FAR *);
+typedef HR (FAR __cdecl *T_DIDS)(void FAR *, const void FAR *, char FAR * FAR *, UINT, DWORD,
+                                 long FAR *);
+typedef HR (FAR __cdecl *T_DINV)(void FAR *, long, const void FAR *, DWORD, WORD, DPAR FAR *,
+                                 VAR FAR *, void FAR *, UINT FAR *);
+typedef HR (FAR __cdecl *T_TGN)(void FAR *, long, BSTR FAR *, UINT, UINT FAR *);
+#define VTF(o, k) (((void (FAR * FAR *)())*(void FAR * FAR *)(o))[k])
+static const BYTE iid_null[16];
+static const BYTE iid_disp[16] = { 0x00, 0x04, 0x02, 0, 0, 0, 0, 0,
+                                   0xC0, 0, 0, 0, 0, 0, 0, 0x46 };
+static OBJ obj7;
+static VAR av[4], rv;
+static long nmd[4];
+static DPAR dp7;
+static UINT aerr;
+static void inv7(LPCSTR k, void FAR *d, long id, WORD fl, WORD n, WORD nn)
+{
+    HR r;
+    dp7.arg = av; dp7.named = nmd; dp7.n = n; dp7.nnamed = nn;
+    fil(&rv, sizeof(rv), 0x77);
+    aerr = 0x5555;
+    r = ((T_DINV)VTF(d, 6))(d, id, iid_null, 0x0407, fl, &dp7, &rv, 0, &aerr);
+    wsprintf(s, "%s.rc", k);
+    lg_hex(s, r);
+    if (!r)
+        lg_var(k, &rv);
+    else {
+        wsprintf(s, "%s.argerr", k);
+        lg_hex(s, aerr);
+    }
+    if (!r && rv.vt == 8)
+        pVC(&rv);
+}
+static void teil7(void)
+{
+    T_CDTI pCDTI = (T_CDTI)P(hd, "CreateDispTypeInfo");
+    T_CSD pCSD = (T_CSD)P(hd, "CreateStdDispatch");
+    T_DGI pDGI = (T_DGI)P(hd, "DispGetIDsOfNames");
+    IDATA id;
+    void FAR *ti = 0, FAR *un = 0, FAR *d = 0, FAR *t2 = 0;
+    char FAR *nm[3];
+    long ids[3];
+    BSTR bn[4];
+    UINT c;
+    HR r;
+    lg_group("disp");
+    lg_yes("inv.procs", pCDTI && pCSD && pDGI);
+    if (!pCDTI || !pCSD || !pDGI)
+        return;
+    obj7.vt = o_vt;
+    id.md = md7; id.n = sizeof(md7) / sizeof(md7[0]);
+    r = pCDTI(&id, 0x0407, &ti);
+    lg_hex("inv.cdti.rc", r);
+    if (r || !ti)
+        return;
+    nm[0] = "ADD"; nm[1] = "b"; nm[2] = "a";
+    fil(ids, sizeof(ids), 0x66);
+    lg_hex("inv.ids.rc", pDGI(ti, nm, 3, ids));
+    lg_bytes("inv.ids", (BYTE *)ids, 12);
+    nm[0] = "add"; nm[1] = "zz";
+    fil(ids, sizeof(ids), 0x66);
+    lg_hex("inv.ids3.rc", pDGI(ti, nm, 2, ids));
+    lg_bytes("inv.ids3", (BYTE *)ids, 8);
+    /* Beschreibung kopiert? Namen im Original danach ueberschreiben */
+    md7[0].nm = "Weg";
+    nm[0] = "Weg";
+    fil(ids, sizeof(ids), 0x66);
+    lg_hex("inv.ids2.rc", pDGI(ti, nm, 1, ids));
+    lg_bytes("inv.ids2", (BYTE *)ids, 4);
+    md7[0].nm = "Add";
+    for (c = 0; c < 4; c++) {
+        static const long mid[4] = { 1, 2, 3, 0 };
+        UINT n = 0x5555, j;
+        zap(bn, sizeof(bn));
+        r = ((T_TGN)VTF(ti, 7))(ti, mid[c], bn, 4, &n);
+        wsprintf(s, "inv.names%u.rc", c);
+        lg_hex(s, r);
+        wsprintf(s, "inv.names%u.n", c);
+        lg_hex(s, n);
+        for (j = 0; j < 4; j++)
+            if (bn[j]) {
+                wsprintf(s, "inv.names%u.%u", c, j);
+                lg_str(s, bn[j]);
+                pSFS(bn[j]);
+            }
+    }
+    r = pCSD(0, &obj7, ti, &un);
+    lg_hex("inv.csd.rc", r);
+    if (r || !un)
+        return;
+    r = ((T_QI)VTF(un, 0))(un, iid_disp, &d);
+    lg_hex("inv.qi.rc", r);
+    lg_yes("inv.qi.anders", d != un);
+    if (r || !d)
+        return;
+    c = 0x5555;
+    lg_hex("inv.gtc.rc", ((T_GTC)VTF(d, 3))(d, &c));
+    lg_num("inv.gtc", c);
+    lg_hex("inv.gti.rc", ((T_GTI)VTF(d, 4))(d, 0, 0x0407, &t2));
+    lg_yes("inv.gti.gleich", t2 == ti);
+    if (t2)
+        ((T_AR)VTF(t2, 2))(t2);
+    t2 = (void FAR *)1;
+    lg_hex("inv.gti1.rc", ((T_GTI)VTF(d, 4))(d, 1, 0x0407, &t2));
+    lg_yes("inv.gti1.null", !t2);
+    nm[0] = "Cat";
+    lg_hex("inv.dids.rc", ((T_DIDS)VTF(d, 5))(d, iid_null, nm, 1, 0x0407, ids));
+    lg_num("inv.dids", (WORD)ids[0]);
+    /* Add(7, 5): rgvarg rueckwaerts */
+    zap(av, sizeof(av));
+    av[1].vt = 2; av[1].lo = 7;
+    av[0].vt = 3; av[0].lo = 5;
+    inv7("inv.add", d, 1, 1, 2, 0);
+    av[1].vt = 8; av[1].lo = (DWORD)pSAS("12");
+    av[0].vt = 2; av[0].lo = 3;
+    inv7("inv.addstr", d, 1, 1, 2, 0);
+    pVC(&av[1]);
+    av[1].vt = 8; av[1].lo = (DWORD)pSAS("xyz");
+    av[0].vt = 2; av[0].lo = 3;
+    inv7("inv.addfalsch", d, 1, 1, 2, 0);
+    pVC(&av[1]);
+    av[0].vt = 2; av[0].lo = 3;
+    inv7("inv.add1", d, 1, 1, 1, 0);
+    av[1].vt = 2; av[1].lo = 7;
+    av[0].vt = 3; av[0].lo = 5;
+    inv7("inv.addget", d, 1, 2, 2, 0);
+    inv7("inv.unbek", d, 99, 1, 2, 0);
+    /* benannt: b = 5 (Index 1), a = 7 (Index 0) */
+    av[0].vt = 3; av[0].lo = 5; nmd[0] = 1;
+    av[1].vt = 2; av[1].lo = 7; nmd[1] = 0;
+    inv7("inv.addnamen", d, 1, 1, 2, 2);
+    /* Eigenschaft X: setzen (DISPID_PROPERTYPUT benannt), lesen */
+    av[0].vt = 3; av[0].lo = 42; nmd[0] = -3;
+    inv7("inv.putx", d, 2, 4, 1, 1);
+    av[0].vt = 3; av[0].lo = 43;
+    inv7("inv.putxohne", d, 2, 4, 1, 0);
+    inv7("inv.getx", d, 2, 2, 0, 0);
+    inv7("inv.getxm", d, 2, 3, 0, 0);
+    /* Cat("ab", 5) */
+    av[1].vt = 8; av[1].lo = (DWORD)pSAS("ab");
+    av[0].vt = 3; av[0].lo = 5;
+    inv7("inv.cat", d, 3, 1, 2, 0);
+    pVC(&av[1]);
+    /* Hi(2.5): double auf dem Stapel */
+    av[0].vt = 5; av[0].lo = 0; av[0].hi = 0x40040000UL;
+    inv7("inv.hi", d, 4, 1, 1, 0);
+    av[0].vt = 2; av[0].lo = 3; av[0].hi = 0;
+    inv7("inv.hii2", d, 4, 1, 1, 0);
+    /* Var(VARIANT als Wert) */
+    av[0].vt = 3; av[0].lo = 0x12340007UL;
+    inv7("inv.var", d, 5, 1, 1, 0);
+    /* Ref(long FAR *) */
+    obj7.ref = 9;
+    av[0].vt = 0x4003; av[0].lo = (DWORD)(long FAR *)&obj7.ref;
+    inv7("inv.ref", d, 6, 1, 1, 0);
+    lg_num("inv.ref.danach", (WORD)obj7.ref);
+    av[0].vt = 3; av[0].lo = 9;
+    inv7("inv.refwert", d, 6, 1, 1, 0);
+    av[0].vt = 0x4002; av[0].lo = (DWORD)(long FAR *)&obj7.ref;
+    inv7("inv.refi2", d, 6, 1, 1, 0);
+    lg_num("inv.rel.d", (WORD)((T_AR)VTF(d, 2))(d));
+    lg_num("inv.rel.un", (WORD)((T_AR)VTF(un, 2))(un));
+    lg_num("inv.rel.ti", (WORD)((T_AR)VTF(ti, 2))(ti));
+}
+
 int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
 {
     (void)hp; (void)show;
@@ -624,6 +838,7 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
         if (!*cmd || *cmd == '3') teil3();
         if (!*cmd || *cmd == '4') teil4();
         if (!*cmd || *cmd == '5') teil5();
+        if (!*cmd || *cmd == '7') teil7();
     }
     if (!*cmd || *cmd == '6') teil6();
     lg_close();

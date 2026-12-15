@@ -60,8 +60,8 @@ Echte Programme, die unter Windows 3.1 laufen, bei uns aber noch nicht:
 - **Danach OLE2DISP** (OLE-Automatisierung: `IDispatch`, VARIANT,
   BSTR, Typbibliotheken), der letzte fehlende Teil von OLE 2. Stand
   15.12.2026: OLE2DISP und OLE2NLS eingebaut (BSTR, VARIANT, alle
-  Umwandlungen, SafeArray, aktive Objekte; `docs/GUI-WIN16.md`), offen
-  CreateDispTypeInfo/CreateStdDispatch/DispInvoke und TYPELIB.
+  Umwandlungen, SafeArray, aktive Objekte, CreateDispTypeInfo/
+  CreateStdDispatch/DispInvoke; `docs/GUI-WIN16.md`), offen TYPELIB.
 
 Prüfung wie bisher: Testreihe vor jedem Commit, Vergleich mit der
 Windows-3.11-Maschine, Ablauf in `docs/WIN16-TEST.md`.

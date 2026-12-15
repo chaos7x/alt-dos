@@ -1626,35 +1626,426 @@ HRES API DispGetParam(DPAR FAR *dp, WORD pos, WORD vt, VAR FAR *res, WORD FAR *p
         *perr = k;
     return r;
 }
-/* ab Stufe 3 (TYPELIB): ueber ITypeInfo */
+/* ---- CreateDispTypeInfo: ITypeInfo aus INTERFACEDATA (16 Bit):
+   METHODDATA 22 Byte {szName, ppdata, dispid, iMeth, cc, cArgs, wFlags,
+   vtReturn}, PARAMDATA 6 Byte {szName, vt}. Wie OLE 2 behaelt das
+   Typobjekt nur den Zeiger auf die Beschreibung (R_DISP: ein danach
+   geaenderter Name gilt), sie muss also bleiben. ---- */
+typedef struct { char FAR *nm; WORD vt; } PD;
+typedef struct { char FAR *nm; PD FAR *pd; long id; WORD im, cc, na, fl, vr; } MD;
+typedef struct { MD FAR *md; WORD n; } IDATA;
+typedef struct { const void __far *vt; WORD refs, n; MD FAR *md; } TI;
+typedef TI FAR *PTI;
+
+#define CC_CDECL  1
+#define CC_PASCAL 2
+#define DISPID_PROPERTYPUT  (-3L)
+#define DISPATCH_PROPERTYPUT 4
+#define DISP_E_MEMBERNOTFOUND 0x80020003UL
+#define DISP_E_UNKNOWNNAME    0x80020006UL
+#define DISP_E_NONAMEDARGS    0x80020007UL
+#define DISP_E_BADPARAMCOUNT  0x8002000EUL
+#define DISP_E_PARAMNOTOPTIONAL 0x8002000FUL
+#define TYPE_E_ELEMENTNOTFOUND 0x8002802BUL
+#define IID_ITYPEINFO  0x00020401UL
+#define IID_IDISPATCH  0x00020400UL
+
+static const char __far k_od_tim[] = "OLE2DISP: ITypeInfo nicht eingebaut: ";
+static const char __far k_od_cc[] = "OLE2DISP: Aufrufart nicht eingebaut: ";
+
+static int iid_disp(const GUID16 FAR *r, DWORD n)
+{
+    return r && r->d1 == n && !r->d2 && !r->d3 && r->d4[0] == 0xC0 && !r->d4[1]
+        && !r->d4[2] && !r->d4[3] && !r->d4[4] && !r->d4[5] && !r->d4[6] && r->d4[7] == 0x46;
+}
+static void FAR *sh_alloc(DWORD n)
+{
+    WORD h = GlobalAlloc(0x2042, n);            /* teilbar, genullt      */
+    return h ? (void FAR *)GlobalLock(h) : 0;
+}
+
+static HRES APIC ti_qi(PUNK t, const GUID16 FAR *r, void FAR * FAR *pv)
+{
+    if (!pv)
+        return E_INVALIDARG;
+    if (ole_isiid(r, IID_IUNKNOWN) || iid_disp(r, IID_ITYPEINFO)) {
+        ((PTI)t)->refs++;
+        *pv = t;
+        return S_OK;
+    }
+    *pv = 0;
+    return E_NOINTERFACE;
+}
+static DWORD APIC ti_add(PUNK t) { return ++((PTI)t)->refs; }
+static DWORD APIC ti_rel(PUNK t)
+{
+    PTI p = (PTI)t;
+    if (--p->refs)
+        return p->refs;
+    GlobalFree(SELOF(p));
+    return 0;
+}
+static MD FAR *ti_find(PTI p, long id, WORD fl)
+{
+    WORD i;
+    for (i = 0; i < p->n; i++)
+        if (p->md[i].id == id && (!fl || (p->md[i].fl & fl)))
+            return &p->md[i];
+    return 0;
+}
+/* GetNames: OLE2DISP 2.0 liefert hier fuer jede Kennung 0 Namen (R_DISP) */
+static HRES APIC ti_names(PUNK t, long id, BSTR FAR *nm, WORD max, WORD FAR *pc)
+{
+    (void)t; (void)id; (void)nm; (void)max;
+    if (!pc)
+        return E_INVALIDARG;
+    *pc = 0;
+    return S_OK;
+}
+static HRES APIC ti_ids(PUNK t, char FAR * FAR *nm, WORD n, long FAR *ids)
+{
+    PTI p = (PTI)t;
+    MD FAR *m = 0;
+    WORD i, j;
+    HRES r = S_OK;
+    if (!nm || !ids || !n)
+        return E_INVALIDARG;
+    for (i = 0; i < n; i++)
+        ids[i] = -1L;                           /* DISPID_UNKNOWN        */
+    for (i = 0; i < p->n; i++)
+        if (!fstricmp(p->md[i].nm, nm[0])) {
+            m = &p->md[i];
+            break;
+        }
+    if (!m)
+        return DISP_E_UNKNOWNNAME;
+    ids[0] = m->id;
+    for (i = 1; i < n; i++) {
+        for (j = 0; j < m->na; j++)
+            if (m->pd[j].nm && !fstricmp(m->pd[j].nm, nm[i]))
+                break;
+        if (j < m->na)
+            ids[i] = j;
+        else
+            r = DISP_E_UNKNOWNNAME;
+    }
+    return r;
+}
+/* Wert eines Arguments in Stapelworten: 2, 4, 8 oder 16 Byte */
+static WORD arg_size(WORD vt)
+{
+    if (vt & (VT_BYREF | VT_ARRAY))
+        return 4;
+    switch (vt) {
+    case VT_I2: case VT_BOOL: return 2;
+    case VT_R8: case VT_CY: case VT_DATE: return 8;
+    case VT_VARIANT: return 16;
+    }
+    return 4;
+}
+#define NAW 64
+static HRES APIC ti_inv(PUNK t, void FAR *inst, long id, WORD fl, DPAR FAR *dp, VAR FAR *res,
+                        void FAR *ex, WORD FAR *perr)
+{
+    PTI p = (PTI)t;
+    MD FAR *m;
+    VAR tv[16];
+    WORD w[NAW], nw, i, j, k, npos, sz;
+    void FAR * FAR *vt;
+    void FAR *fn;
+    DWORD rv;
+    HRES r = S_OK;
+    (void)ex;
+    if (!inst || !dp)
+        return E_INVALIDARG;
+    if (!(m = ti_find(p, id, fl)))
+        return DISP_E_MEMBERNOTFOUND;
+    if (m->cc != CC_CDECL) {
+        glogfn(k_od_cc, m->cc);
+        return E_NOTIMPL;
+    }
+    if (dp->n != m->na)
+        return DISP_E_BADPARAMCOUNT;
+    if (m->na > 16)
+        return E_INVALIDARG;
+    npos = dp->n - dp->nnamed;
+    w[0] = OFFOF(inst); w[1] = SELOF(inst);
+    nw = 2;
+    for (i = 0; i < m->na; i++)
+        tv[i].vt = VT_EMPTY;
+    for (i = 0; i < m->na && !r; i++) {
+        WORD pv = m->pd[i].vt;
+        VAR FAR *s;
+        for (j = 0; j < dp->nnamed; j++)
+            if (dp->named[j] == (long)i || (dp->named[j] == DISPID_PROPERTYPUT
+                                         && (fl & DISPATCH_PROPERTYPUT) && i == m->na - 1))
+                break;
+        if (j < dp->nnamed)
+            k = j;
+        else if ((fl & DISPATCH_PROPERTYPUT) && i == m->na - 1) {
+            r = DISP_E_PARAMNOTOPTIONAL;        /* Wert nur benannt     */
+            break;
+        } else if (i < npos)
+            k = dp->n - 1 - i;
+        else {
+            r = DISP_E_PARAMNOTFOUND;
+            if (perr)
+                *perr = i;
+            break;
+        }
+        s = &dp->arg[k];
+        sz = arg_size(pv);
+        if (nw + sz / 2 > NAW) {
+            r = E_INVALIDARG;
+            break;
+        }
+        if (pv == VT_VARIANT) {
+            fmemcpy(&w[nw], s, 16);
+        } else if (pv & VT_BYREF) {
+            if (s->vt != pv) {
+                r = DISP_E_TYPEMISMATCH;        /* ohne Argumentnummer  */
+                break;
+            }
+            w[nw] = (WORD)s->lo; w[nw + 1] = (WORD)(s->lo >> 16);
+        } else {
+            if ((r = VariantChangeType(&tv[i], s, 0, pv)) != 0) {
+                if (perr)
+                    *perr = k;
+                break;
+            }
+            fmemcpy(&w[nw], &tv[i].lo, sz);
+        }
+        nw += sz / 2;
+    }
+    if (!r) {
+        vt = *(void FAR * FAR * FAR *)inst;
+        fn = vt[m->im];
+        rv = (DWORD)call16c(fn, ds_of_code(SELOF(fn), cur_task >= 0 ? wt[cur_task].hinst : 0),
+                            nw, w);
+        if (res) {                              /* wie OLE 2: nur vt und */
+            res->vt = m->vr;                    /* der Wert in seiner    */
+            switch (m->vr) {                    /* Groesse, Rest bleibt  */
+            case VT_EMPTY:
+                break;
+            case VT_I2: case VT_BOOL:
+                *(WORD FAR *)&res->lo = (WORD)rv;
+                break;
+            case VT_R4: case VT_R8: case VT_CY: case VT_DATE: case VT_VARIANT:
+                /* Microsoft C: Zeiger auf den Wert in DX:AX */
+                if (rv)
+                    fmemcpy(m->vr == VT_VARIANT ? (void FAR *)res : (void FAR *)&res->lo,
+                            (void FAR *)rv, m->vr == VT_VARIANT ? 16 : m->vr == VT_R4 ? 4 : 8);
+                break;
+            default:
+                res->lo = rv;
+            }
+        }
+    }
+    for (i = 0; i < m->na; i++)
+        VariantClear(&tv[i]);
+    return r;
+}
+static HRES APIC ti_ni(PUNK t)
+{
+    (void)t;
+    glogfn(k_od_tim, 0);
+    return E_NOTIMPL;
+}
+static void APIC ti_void(PUNK t, void FAR *x) { (void)t; (void)x; }
+static void (__far * const __far ti_vt[])() = {
+    (void (__far *)())ti_qi, (void (__far *)())ti_add, (void (__far *)())ti_rel,
+    (void (__far *)())ti_ni,    /* 3 GetTypeAttr          */
+    (void (__far *)())ti_ni,    /* 4 GetTypeComp          */
+    (void (__far *)())ti_ni,    /* 5 GetFuncDesc          */
+    (void (__far *)())ti_ni,    /* 6 GetVarDesc           */
+    (void (__far *)())ti_names, /* 7 GetNames             */
+    (void (__far *)())ti_ni,    /* 8 GetRefTypeOfImplType */
+    (void (__far *)())ti_ni,    /* 9 GetImplTypeFlags     */
+    (void (__far *)())ti_ids,   /* 10 GetIDsOfNames       */
+    (void (__far *)())ti_inv,   /* 11 Invoke              */
+    (void (__far *)())ti_ni,    /* 12 GetDocumentation    */
+    (void (__far *)())ti_ni,    /* 13 GetDllEntry         */
+    (void (__far *)())ti_ni,    /* 14 GetRefTypeInfo      */
+    (void (__far *)())ti_ni,    /* 15 AddressOfMember     */
+    (void (__far *)())ti_ni,    /* 16 CreateInstance      */
+    (void (__far *)())ti_ni,    /* 17 GetMops             */
+    (void (__far *)())ti_ni,    /* 18 GetContainingTypeLib */
+    (void (__far *)())ti_void,  /* 19 ReleaseTypeAttr     */
+    (void (__far *)())ti_void,  /* 20 ReleaseFuncDesc     */
+    (void (__far *)())ti_void   /* 21 ReleaseVarDesc      */
+};
+HRES API CreateDispTypeInfo(void FAR *idata, DWORD lc, PUNK FAR *pti)
+{
+    IDATA FAR *id = (IDATA FAR *)idata;
+    PTI p;
+    (void)lc;
+    if (!pti)
+        return E_INVALIDARG;
+    *pti = 0;
+    if (!id || (id->n && !id->md))
+        return E_INVALIDARG;
+    if (!(p = (PTI)sh_alloc(sizeof(TI))))
+        return E_OUTOFMEMORY;
+    p->vt = (const void __far *)ti_vt;
+    p->refs = 1;
+    p->n = id->n;
+    p->md = id->md;
+    *pti = (PUNK)p;
+    return S_OK;
+}
+
 HRES API DispGetIDsOfNames(PUNK ti, char FAR * FAR *nm, WORD n, long FAR *ids)
 {
-    (void)ti; (void)nm; (void)n; (void)ids;
-    glogfn(k_od_ni, 29);
-    return E_NOTIMPL;
+    WORD w[8];
+    if (!ti)
+        return E_INVALIDARG;
+    w[2] = OFFOF(nm); w[3] = SELOF(nm);
+    w[4] = n;
+    w[5] = OFFOF(ids); w[6] = SELOF(ids);
+    return ole_meth(ti, 10, 7, w);
 }
 HRES API DispInvoke(void FAR *th, PUNK ti, long id, WORD fl, DPAR FAR *dp, VAR FAR *res,
                     void FAR *ex, WORD FAR *perr)
 {
-    (void)th; (void)ti; (void)id; (void)fl; (void)dp; (void)res; (void)ex; (void)perr;
-    glogfn(k_od_ni, 30);
-    return E_NOTIMPL;
+    WORD w[16];
+    if (!ti)
+        return E_INVALIDARG;
+    w[2] = OFFOF(th); w[3] = SELOF(th);
+    w[4] = (WORD)id; w[5] = (WORD)(id >> 16);
+    w[6] = fl;
+    w[7] = OFFOF(dp); w[8] = SELOF(dp);
+    w[9] = OFFOF(res); w[10] = SELOF(res);
+    w[11] = OFFOF(ex); w[12] = SELOF(ex);
+    w[13] = OFFOF(perr); w[14] = SELOF(perr);
+    return ole_meth(ti, 11, 15, w);
 }
-HRES API CreateDispTypeInfo(void FAR *idata, DWORD lc, PUNK FAR *pti)
+
+/* ---- CreateStdDispatch: IUnknown (innen) + IDispatch, aggregierbar ---- */
+typedef struct {
+    const void __far *vu;                       /* inneres IUnknown      */
+    const void __far *vd;                       /* IDispatch             */
+    WORD refs;
+    PUNK outer, ti;
+    void FAR *th;
+} SD;
+typedef SD FAR *PSD;
+#define SD_OF(t) ((PSD)((BYTE FAR *)(t) - 4))
+
+static HRES APIC su_qi(PUNK t, const GUID16 FAR *r, void FAR * FAR *pv)
 {
-    (void)idata; (void)lc;
-    if (pti)
-        *pti = 0;
-    glogfn(k_od_ni, 31);
-    return E_NOTIMPL;
+    PSD s = (PSD)t;
+    if (!pv)
+        return E_INVALIDARG;
+    if (ole_isiid(r, IID_IUNKNOWN))
+        *pv = (void FAR *)&s->vu;
+    else if (iid_disp(r, IID_IDISPATCH))
+        *pv = (void FAR *)&s->vd;
+    else {
+        *pv = 0;
+        return E_NOINTERFACE;
+    }
+    if (*pv == (void FAR *)&s->vd && s->outer) {
+        WORD w[2];
+        ole_meth(s->outer, 1, 2, w);
+    } else
+        s->refs++;
+    return S_OK;
 }
+static DWORD APIC su_add(PUNK t) { return ++((PSD)t)->refs; }
+static DWORD APIC su_rel(PUNK t)
+{
+    PSD s = (PSD)t;
+    WORD w[2];
+    if (--s->refs)
+        return s->refs;
+    if (s->ti)
+        ole_meth(s->ti, 2, 2, w);
+    GlobalFree(SELOF(s));
+    return 0;
+}
+static PUNK sd_ctl(PSD s) { return s->outer ? s->outer : (PUNK)&s->vu; }
+static HRES APIC sd_qi(PUNK t, const GUID16 FAR *r, void FAR * FAR *pv)
+{
+    WORD w[6];
+    w[2] = OFFOF(r); w[3] = SELOF(r);
+    w[4] = OFFOF(pv); w[5] = SELOF(pv);
+    return ole_meth(sd_ctl(SD_OF(t)), 0, 6, w);
+}
+static DWORD APIC sd_add(PUNK t)
+{
+    WORD w[2];
+    return ole_meth(sd_ctl(SD_OF(t)), 1, 2, w);
+}
+static DWORD APIC sd_rel(PUNK t)
+{
+    WORD w[2];
+    return ole_meth(sd_ctl(SD_OF(t)), 2, 2, w);
+}
+static HRES APIC sd_cnt(PUNK t, WORD FAR *pc)
+{
+    (void)t;
+    if (!pc)
+        return E_INVALIDARG;
+    *pc = 1;
+    return S_OK;
+}
+static HRES APIC sd_gti(PUNK t, WORD i, DWORD lc, PUNK FAR *pp)
+{
+    PSD s = SD_OF(t);
+    WORD w[2];
+    (void)lc;
+    if (!pp)
+        return E_INVALIDARG;
+    if (i)
+        return DISP_E_BADINDEX;                 /* *pp bleibt (wie OLE 2) */
+    *pp = 0;
+    if (s->ti) {
+        ole_meth(s->ti, 1, 2, w);
+        *pp = s->ti;
+    }
+    return S_OK;
+}
+static HRES APIC sd_ids(PUNK t, const GUID16 FAR *r, char FAR * FAR *nm, WORD n, DWORD lc,
+                        long FAR *ids)
+{
+    (void)r; (void)lc;
+    return DispGetIDsOfNames(SD_OF(t)->ti, nm, n, ids);
+}
+static HRES APIC sd_inv(PUNK t, long id, const GUID16 FAR *r, DWORD lc, WORD fl, DPAR FAR *dp,
+                        VAR FAR *res, void FAR *ex, WORD FAR *perr)
+{
+    PSD s = SD_OF(t);
+    (void)r; (void)lc;
+    return DispInvoke(s->th, s->ti, id, fl, dp, res, ex, perr);
+}
+static void (__far * const __far su_vt[])() = {
+    (void (__far *)())su_qi, (void (__far *)())su_add, (void (__far *)())su_rel
+};
+static void (__far * const __far sd_vt[])() = {
+    (void (__far *)())sd_qi, (void (__far *)())sd_add, (void (__far *)())sd_rel,
+    (void (__far *)())sd_cnt, (void (__far *)())sd_gti, (void (__far *)())sd_ids,
+    (void (__far *)())sd_inv
+};
 HRES API CreateStdDispatch(PUNK outer, void FAR *th, PUNK ti, PUNK FAR *pu)
 {
-    (void)outer; (void)th; (void)ti;
-    if (pu)
-        *pu = 0;
-    glogfn(k_od_ni, 32);
-    return E_NOTIMPL;
+    PSD s;
+    WORD w[2];
+    if (!pu)
+        return E_INVALIDARG;
+    *pu = 0;
+    if (!th || !ti)
+        return E_INVALIDARG;
+    if (!(s = (PSD)sh_alloc(sizeof(SD))))
+        return E_OUTOFMEMORY;
+    s->vu = (const void __far *)su_vt;
+    s->vd = (const void __far *)sd_vt;
+    s->refs = 1;
+    s->outer = outer;
+    s->ti = ti;
+    s->th = th;
+    ole_meth(ti, 1, 2, w);                      /* AddRef                */
+    *pu = (PUNK)&s->vu;
+    return S_OK;
 }
 HRES API DoInvokeMethod(void)
 {

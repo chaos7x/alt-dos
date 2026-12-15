@@ -1157,6 +1157,84 @@ conv.bstri2.r 0
 conv.bstri2 "-5"
 conv.bstrr8us.r 0
 conv.bstrr8us "-1234.5678"
+disp.inv.procs ja
+disp.inv.cdti.rc 0
+disp.inv.ids.rc 0
+disp.inv.ids 01 00 00 00 01 00 00 00 00 00 00 00
+disp.inv.ids3.rc 80020006
+disp.inv.ids3 01 00 00 00 FF FF FF FF
+disp.inv.ids2.rc 0
+disp.inv.ids2 01 00 00 00
+disp.inv.names0.rc 0
+disp.inv.names0.n 0
+disp.inv.names1.rc 0
+disp.inv.names1.n 0
+disp.inv.names2.rc 0
+disp.inv.names2.n 0
+disp.inv.names3.rc 0
+disp.inv.names3.n 0
+disp.inv.csd.rc 0
+disp.inv.qi.rc 0
+disp.inv.qi.anders ja
+disp.inv.gtc.rc 0
+disp.inv.gtc 1
+disp.inv.gti.rc 0
+disp.inv.gti.gleich ja
+disp.inv.gti1.rc 8002000B
+disp.inv.gti1.null nein
+disp.inv.dids.rc 0
+disp.inv.dids 3
+disp.inv.add.rc 0
+disp.inv.add.vt 3
+disp.inv.add.wert 0C 00 00 00 77 77 77 77
+disp.inv.addstr.rc 0
+disp.inv.addstr.vt 3
+disp.inv.addstr.wert 0F 00 00 00 77 77 77 77
+disp.inv.addfalsch.rc 80020005
+disp.inv.addfalsch.argerr 1
+disp.inv.add1.rc 8002000E
+disp.inv.add1.argerr 5555
+disp.inv.addget.rc 80020003
+disp.inv.addget.argerr 5555
+disp.inv.unbek.rc 80020003
+disp.inv.unbek.argerr 5555
+disp.inv.addnamen.rc 0
+disp.inv.addnamen.vt 3
+disp.inv.addnamen.wert 0C 00 00 00 77 77 77 77
+disp.inv.putx.rc 0
+disp.inv.putx.vt 0
+disp.inv.putx.wert 77 77 77 77 77 77 77 77
+disp.inv.putxohne.rc 8002000F
+disp.inv.putxohne.argerr 5555
+disp.inv.getx.rc 0
+disp.inv.getx.vt 2
+disp.inv.getx.wert 2A 00 77 77 77 77 77 77
+disp.inv.getxm.rc 0
+disp.inv.getxm.vt 2
+disp.inv.getxm.wert 2A 00 77 77 77 77 77 77
+disp.inv.cat.rc 0
+disp.inv.cat.vt 8
+disp.inv.cat.str "ab5"
+disp.inv.hi.rc 0
+disp.inv.hi.vt 3
+disp.inv.hi.wert 00 00 04 40 77 77 77 77
+disp.inv.hii2.rc 0
+disp.inv.hii2.vt 3
+disp.inv.hii2.wert 00 00 08 40 77 77 77 77
+disp.inv.var.rc 0
+disp.inv.var.vt 3
+disp.inv.var.wert 07 00 03 00 77 77 77 77
+disp.inv.ref.rc 0
+disp.inv.ref.vt 3
+disp.inv.ref.wert 0A 00 00 00 77 77 77 77
+disp.inv.ref.danach 10
+disp.inv.refwert.rc 80020005
+disp.inv.refwert.argerr 5555
+disp.inv.refi2.rc 80020005
+disp.inv.refi2.argerr 5555
+disp.inv.rel.d 1
+disp.inv.rel.un 0
+disp.inv.rel.ti 0
 nls.procs ja
 nls.lcid 407
 nls.langid 407
