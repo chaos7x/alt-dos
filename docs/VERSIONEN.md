@@ -219,7 +219,22 @@ Geprüft: QEMU `-vga cirrus` (FARBEN, Alt+Esc hin und zurück, Shell),
 86Box SCAT 286 mit ET4000/W32i (FARBEN mit 256 Farben) und 386DX/40
 mit GD5434 ISA (`n386`: FARBEN, Alt+Esc zur Textsitzung und zurück).
 Lehre (nur 86Box zeigte es): die Cirrus zeigt ohne CRTC 1Bh Bit 1 nur
-256 KB an – ab Zeile 409 erschien der Anfang des Bildes wieder. Version 5.6:
+256 KB an – ab Zeile 409 erschien der Anfang des Bildes wieder.
+VESA 1.2 als Rückfall (15.12.2026, `kernel/vbe12.c`): Karten ohne
+eigenen Chipweg (Trident, Video7 …) bekommen `VIO_SVGA8` über das
+Video-BIOS, wenn es VBE 1.2 mit Modus 101h kann. Der Moduswechsel
+(101h bzw. zurück auf 3) läuft als kurzer Ausflug in den Real Mode über
+den Stummel der Kompatibilitätsbox (286: Reset, 386: PE löschen) in
+einem Block bei 1000h; was dort und in der IVT stand, sichert der
+Kernel vorher, für den Aufruf gilt die IVT von vor der Box. Die Bank
+wählt die Fensterfunktion der Karte direkt im Protected Mode über einen
+Code-Deskriptor – nie per Reset. Vorher liest der Kernel ihren Code
+(nur Register-, Port- und Sprungbefehle, Speicher nur über CS:) und
+prüft die Umschaltung mit einem Muster in drei Bänken; sonst bleibt es
+bei 16 Farben. DMESG nennt das Ergebnis. Geprüft in 86Box: SCAT 286 und
+386DX/40 mit Trident TVGA 8900D-R (256 Farben, Alt+Esc zur Text-
+sitzung und zur FreeDOS-Box und zurück), IBM VGA, OAK OTI-077 und
+Paradise WD90C30 ohne VBE im ROM (16 Farben), ET4000/W32i unverändert. Version 5.6:
 Titel/VER „AT-DOS 5.6“, `FAPI_VERSION` 053Ch, Bootsektoren „5.6“; ein Push
 auf `5.6` baut per CI die Testfassung `test-5.6` (Vorabversion, nicht
 neueste); erst nach der Freigabe kommt der Schritt für `v5.6` dazu.

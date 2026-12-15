@@ -109,6 +109,12 @@ static void rb_ivt_hi(void)
         RBW(RB_IVHI - 0x300 + i) = RBS(i);
 }
 
+/* vbe12.c: IVT von vor der Box (0 = keine Box, die IVT ist unberuehrt) */
+unsigned long __far rb_ivt_lin(void)
+{
+    return rb_task >= 0 ? rb_lin + RB_SAVE : 0;
+}
+
 /* Unteren Speicher fuer die Box raeumen (5.x, SCAT 4 MB): lief schon die
    GUI, lagen Teile des Platten-Caches und Datensegmente der Programme
    zwischen 64 und 640 KB - die Box meldete "Speicher unter 640 KB ist

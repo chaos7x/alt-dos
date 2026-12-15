@@ -412,6 +412,20 @@ VESA 1.2 nur als Rückfall für unbekannte Chips; Bankwechsel nie über
 den Real Mode (Reset auf dem 286) – Chipregister, sonst WinFuncPtr über
 einen Code-Deskriptor (Basis Segment × 16) mit Probe beim Start, sonst
 kein VESA.
+Rückfall erledigt (15.12.2026, `kernel/vbe12.c` in KTEXT3, nur
+Kernel, GUI.EXE unverändert): `VIO_SVGA8` auf Karten ohne Chipweg über
+VBE 1.2 – Modus 101h und zurück auf 3 per BIOS-Ausflug über den
+RBOX-Stummel (Block 1000h–2FFFh und IVT vorher gesichert, für den
+Aufruf IVT von vor der Box `rb_ivt_lin`, `rb_svc` lässt `blk_flush`
+in `kf_rb_hw` aus), Bank über die Fensterfunktion im Protected Mode
+(freier KSEG-Platz als Code-Deskriptor; ihr Code wird vorher gelesen –
+nur Register/Ports/Sprünge, Speicher nur über CS: –, dann Muster in
+Bank 4/1/0). Ergebnis in DMESG („VESA …“). 86Box: SCAT mit Trident
+TVGA 8900D-R 256 Farben, auch mit FreeDOS-Box im Hintergrund (Alt+Esc
+reihum), 386DX asus386 ebenso (PE-Weg); IBM VGA, OAK OTI-077, Paradise
+WD90C30 (kein VBE im ROM) bleiben bei 16 Farben, ET4000/W32i
+unverändert. Offen aus (66): weitere Auflösungen/VESA-Modi in GUI.EXE
+(mit den GUI-Rückports).
 W32.SYS ist auf main fertig (cd5ff82 Treiber, 3e51320 GUI, 15.12.2026):
 286-Code ohne 32-Bit-Befehle, braucht hier `DH_PHYSMAP` (3 Seiten:
 C0000h für die ROM-Erkennung, B8000h, BF000h – ohne Paging nur ein

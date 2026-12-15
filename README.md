@@ -59,7 +59,8 @@ CAT und `\DOS\LINUX.MAC`. 5.2 steht im Zweig `5.2` (`v5.2`), 5.1 in `5.1`,
 - Grafische Oberfläche (5.6, aus 6.5): `GUI` startet den Server mit
   640×480 und der Shell „Programme“ – mit 256 Farben auf ET4000 (auch
   W32) und Cirrus (der Kernel stellt die Karte selbst ein, Modus
-  `VIO_SVGA8`, ohne BIOS), sonst VGA mit 16 Farben; `SET GUICOLORS=16`
+  `VIO_SVGA8`, ohne BIOS), auf anderen Karten über VESA 1.2 im
+  Video-BIOS (z. B. Trident 8900D), sonst VGA mit 16 Farben; `SET GUICOLORS=16`
   erzwingt 16, `\DEMO\FARBEN.EXE` zeigt die Palette; eigene Programme
   als FX-Prozesse (Dateien, Notizen, Uhr, Rechner, Systeminfo) und
   Win16-Programme (NE) im GUI-Prozess, Beispiel `\DEMO\HALLOW.EXE`;

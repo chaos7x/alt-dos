@@ -79,6 +79,10 @@ static const unsigned char vga_svga[61] = { 0xE3,
 #define SV_NONE 1
 #define SV_ET4  2
 #define SV_CL   3
+#define SV_VBE  4                       /* VESA 1.2 (vbe12.c), Rueckfall */
+int __far vbe_probe(void);
+int __far vbe_mode(int on);
+void __far vbe_bank(unsigned b);
 static unsigned char sv_chip, sv_bank = 0xFF;
 static unsigned char sv_on;             /* Chip-Erweiterung fuer SVGA8 an */
 
@@ -124,6 +128,8 @@ static void sv_probe(void)
             sv_chip = SV_CL;
     }
     win_restore(w);
+    if (sv_chip == SV_NONE && vbe_probe()) /* sonst VESA 1.2: BIOS fuer */
+        sv_chip = SV_VBE;                   /* den Modus, Fensterfunktion */
 }
 
 /* 64-KB-Abschnitt b fuer Lesen und Schreiben */
@@ -136,12 +142,19 @@ static void sv_setbank(unsigned b)
         outb(0x3CD, (b & 15) | ((b & 15) << 4));
     else if (sv_chip == SV_CL)
         gcr(0x09, b << 4);                  /* Schritte zu 4 KB          */
+    else if (sv_chip == SV_VBE)
+        vbe_bank(b);
 }
 
 /* Erweiterungen fuer 8 Bit gepackt bzw. zurueck auf Standard-VGA */
 static void sv_ext(int on)
 {
     sv_on = (unsigned char)on;
+    if (sv_chip == SV_VBE) {                /* BIOS: 101h bzw. Modus 3   */
+        vbe_mode(on);
+        sv_bank = 0xFF;
+        return;
+    }
     if (sv_chip == SV_ET4) {
         outb(0x3BF, 0x03);
         outb(0x3D8, 0xA0);
@@ -322,7 +335,8 @@ int __far gfx_in(void)
         text_dac_ok = 1;
     }
     if (ses[fg].gfx == SVGA8) {             /* kein Bild im Puffer: das  */
-        vga_regs(vga_svga);                 /* Programm zeichnet neu     */
+        if (sv_chip != SV_VBE)              /* Programm zeichnet neu     */
+            vga_regs(vga_svga);
         sv_ext(1);
         sv_setbank(ses[fg].gfx_plane);
         ses[fg].gfx_page = 1;
@@ -411,8 +425,13 @@ int __far vio_setgfx(int s, int t, unsigned mode)
             redraw();                       /* Karte auf Text, Bild neu */
         return 0;
     }
-    if (mode == SVGA8 && vga_ok && sv_chip == SV_UNK)
+    if (mode == SVGA8 && vga_ok && sv_chip == SV_UNK) {
         sv_probe();
+        if (sv_chip >= SV_VBE || sv_chip == SV_NONE) {
+            hw_text();                      /* VBE-Probe: BIOS-Modus 3,  */
+            redraw();                       /* AT-DOS stellt alles neu   */
+        }
+    }
     if ((mode != 0x13 && !PLANAR(mode) && (mode != SVGA8 || sv_chip < SV_ET4)) || !vga_ok)
         return -1;
     if (ses[s].gfx && ses[s].gfx != mode)   /* anderer Modus: neu       */

@@ -4582,10 +4582,12 @@ unsigned __far kf_rb_busy(void)
     return 0;
 }
 
+unsigned char rb_svc;                   /* vbe12.c: BIOS-Ausflug, kein Neustart */
 void __far kf_rb_hw(unsigned long lin)
 {
     unsigned irr, n;
-    blk_flush();                            /* die Box kann neu starten */
+    if (!rb_svc)
+        blk_flush();                        /* die Box kann neu starten */
     if (fpu_owner >= 0) {
         fpu_save(KDATA, (unsigned)fpu_area[fpu_owner]);
         fpu_owner = -1;

@@ -112,8 +112,8 @@ KOBJ="$B/start.o"
 # KTEXT2: Kernelteile im zweiten Codesegment (KCODE2, siehe kernel/k2.h)
 K2MODS="floppy vgagfx rbox fat loop net ufs audio k2misc panic"
 # KTEXT3 (5.6): IPC und NE-Lader im dritten Codesegment (KCODE3)
-K3MODS="sem shrseg npipe ipc7 neload modfs blkmnt"
-for m in kernel mem floppy fat vio kbd preload vgagfx rbox loop net ufs audio k2misc panic sem shrseg npipe ipc7 neload modfs blkmnt k2thunk; do
+K3MODS="sem shrseg npipe ipc7 neload modfs blkmnt vbe12"
+for m in kernel mem floppy fat vio kbd preload vgagfx rbox loop net ufs audio k2misc panic sem shrseg npipe ipc7 neload modfs blkmnt vbe12 k2thunk; do
     S=""
     case " $K2MODS " in *" $m "*) S="-nt=KTEXT2 -os" ;; esac   # selten: klein statt schnell
     case " $K3MODS " in *" $m "*) S="-nt=KTEXT3 -os" ;; esac
