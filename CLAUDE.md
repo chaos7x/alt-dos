@@ -534,6 +534,8 @@ lv_open/sub_open/lv_mouse/lv_key),
 Repository; odisp.c od_call ausgelagert, ole2.h OD_PD/OD_MD, exports.c
 tlb_native, ordinals.txt TYPELIB, mkexp.py MODS, build.sh GXFILES;
 NET1/REGSRV von Diskette 3 auf 5 – auf 5.x Diskettenaufteilung prüfen),
+7a31a71 OnDataChange bekommt eine Kopie des Mediums (olerpc.c med_loan/
+A_MLOAN, krnl.c GlobalFree ruft ole_unloan, gui.h),
 CONHOST/NET/CALC/CLOCK/CONTROL/WINFILE
 auf Diskette 5; auf 5.x
 eigene Diskettenaufteilung prüfen.
