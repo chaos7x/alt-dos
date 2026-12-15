@@ -1399,6 +1399,16 @@ Alles nur lokal unter /tmp, nichts davon im Repository. Daraus:
   WM_MDICREATE bleibt maximiert (AT-DOS stellte es mit SW_SHOWNORMAL
   wieder her), der Rahmen heißt dann „Rahmen - [Kind]“ wie bei jedem
   maximierten aktiven Kind (MULTIPAD, `mdi_title` in mdi.c).
+- **USER.Seq.MDI3** (R_MSG): Ist ein MDI-Kind maximiert, setzt
+  Windows dessen Systemmenü als ersten Eintrag in die Menüleiste des
+  Rahmens (Zustand 914h: Popup, Bitmap) und hängt SC_RESTORE (F120h,
+  Zustand 4004h: Bitmap, rechtsbündig) hinten an; Wiederherstellen und
+  Zerstören nehmen beides wieder heraus. Das Kind wird so weit nach
+  oben geschoben, dass seine Titelleiste verdeckt ist, und sein
+  Arbeitsbereich deckt den des MDI-Clients (`minmax` in user.c,
+  `mdi_bar` in mdi.c, Bitmap-Einträge in menu.c; Befehle aus dem
+  Menü reicht DefFrameProc als WM_SYSCOMMAND an das Kind). Betrifft
+  MULTIPAD, Word, Excel, 1-2-3.
 - **IPC.Hook.SetWindowsHook.MsgFilter** (R_IPC): Die alte
   Schnittstelle liefert bei WH_MSGFILTER die Kennung des neuen Hakens,
   nicht 0 (MAKEAPP prüft darauf und endete sofort); bei WH_GETMESSAGE

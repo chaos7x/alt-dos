@@ -144,6 +144,38 @@ USER.Seq.MDI2.max.Rahmentitel "MDI - [K5]"
 USER.Seq.MDI2.max.Leisten 0
 USER.Seq.MDI2.max.Client 0,0,400,250
 USER.Seq.MDI2.max.aktiv 1
+USER.Seq.MDI3.vorher.Anzahl 2
+USER.Seq.MDI3.vorher.erster 0
+USER.Seq.MDI3.vorher.erster.Popup nein
+USER.Seq.MDI3.vorher.letzter.ID B
+USER.Seq.MDI3.vorher.letzter 0
+USER.Seq.MDI3.max.Anzahl 4
+USER.Seq.MDI3.max.erster 914
+USER.Seq.MDI3.max.erster.Popup ja
+USER.Seq.MDI3.max.letzter.ID F120
+USER.Seq.MDI3.max.letzter 4004
+USER.Seq.MDI3.max.Menue.gleich ja
+USER.Seq.MDI3.max.Kind.links.Rand ja
+USER.Seq.MDI3.max.Kind.oben.Titel ja
+USER.Seq.MDI3.max.Kind.Ursprung.gleich ja
+USER.Seq.MDI3.max.Kind.Arbeitsbereich.gleich ja
+USER.Seq.MDI3.zurueck.Anzahl 2
+USER.Seq.MDI3.zurueck.erster 0
+USER.Seq.MDI3.zurueck.erster.Popup nein
+USER.Seq.MDI3.zurueck.letzter.ID B
+USER.Seq.MDI3.zurueck.letzter 0
+USER.Seq.MDI3.zurueck.Rahmentitel "MDI"
+USER.Seq.MDI3.wieder.Anzahl 4
+USER.Seq.MDI3.wieder.erster 914
+USER.Seq.MDI3.wieder.erster.Popup ja
+USER.Seq.MDI3.wieder.letzter.ID F120
+USER.Seq.MDI3.wieder.letzter 4004
+USER.Seq.MDI3.zerstoert.Anzahl 2
+USER.Seq.MDI3.zerstoert.erster 0
+USER.Seq.MDI3.zerstoert.erster.Popup nein
+USER.Seq.MDI3.zerstoert.letzter.ID B
+USER.Seq.MDI3.zerstoert.letzter 0
+USER.Seq.MDI3.zerstoert.Rahmentitel "MDI"
 USER.Seq.UnterMaus.Fenster.1 ?:GETMINMAXINFO ?:NCCREATE ?:NCCALCSIZE ?:CREATE ?:SHOWWINDOW(1) ?:0009 ?:WPCHANGING(43) ?:ACTIVATEAPP(1)
 USER.Seq.UnterMaus.Fenster.2 ?:NCACTIVATE(1) ?:GETTEXT ?:ACTIVATE(1) ?:SETFOCUS(0) ?:GETTEXT ?:WPCHANGED(1847) ?:SIZE ?:MOVE
 USER.Seq.UnterMaus.Fenster.3 P:NCHITTEST P:SETCURSOR(P,1,200) P:MOUSEMOVE
@@ -155,4 +187,14 @@ USER.Seq.UnterMaus.Verstecken.1 A:SHOWWINDOW(0) A:0009 A:WPCHANGING(97) A:WPCHAN
 USER.Seq.UnterMaus.Verstecken.danach Fokus=P Capture=0 Aktiv=P
 USER.Seq.UnterMaus.still.1 -
 USER.Seq.UnterMaus.still.danach Fokus=P Capture=0 Aktiv=P
+USER.Expose.vorher.G leer
+USER.Expose.vorher.P leer
+USER.Expose.hide.G leer
+USER.Expose.hide.P 20,20,70,50
+USER.Expose.hide.valid.G leer
+USER.Expose.show.G leer
+USER.Expose.show.P 20,20,70,50
+USER.Expose.show.C 0,0,48,28
+USER.Expose.move.G leer
+USER.Expose.move.P 20,20,70,50
 # Ende

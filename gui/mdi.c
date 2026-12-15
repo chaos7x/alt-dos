@@ -12,6 +12,9 @@
 
 struct paintst { HDC hdc; BOOL erase; RECT rc; BOOL res, inc; BYTE rgb[16]; };
 BOOL API RemoveMenu(HMENU h, WORD pos, WORD fl);
+BOOL API InsertMenu(HMENU h, WORD pos, WORD fl, WORD id, LPCSTR s);
+WORD API GetMenuState(HMENU h, WORD id, WORD fl);
+HMENU API GetSystemMenu(HWND h, BOOL r);
 BOOL API AppendMenu(HMENU h, WORD fl, WORD id, LPCSTR s);
 BOOL API BringWindowToTop(HWND h);
 WORD API ArrangeIconicWindows(HWND h);
@@ -52,6 +55,7 @@ static struct mdi {
     WORD first;
     BYTE maxed, nlist;
     BYTE titled;                        /* Rahmentitel mit " - [Kind]"    */
+    HMENU mbar;                         /* Leiste mit Systemfeld/Knopf    */
     BYTE sbok;                          /* Leisten erlaubt: WS_H/VSCROLL beim Anlegen (Bit 0/1) */
     RECT rest;                          /* vor dem Vollbild (Client-Koord.) */
     HWND kid[NMDIC];                    /* Reihenfolge des Anlegens       */
@@ -82,6 +86,32 @@ int mdi_is_kid(HWND h)
     return mdp_kid(h) != 0;
 }
 
+/* Maximiertes Kind wie Windows 3.1 (R_MSG MDI3): Systemmenue des Kindes
+   als erster Eintrag (MF_POPUP|MF_BITMAP) und SC_RESTORE als letzter
+   (MF_BITMAP|MF_HELP, rechtsbuendig) in der Menueleiste des Rahmens;
+   menu.c zeichnet beide als Systemfeld bzw. Knopf */
+static void mdi_bar(struct mdi *m, HWND f)
+{
+    struct wnd FAR *k = wptr(m->act);
+    HMENU mb = GetMenu(f), sm;
+    if (m->mbar) {                              /* alten Stand weg        */
+        if (GetMenuState(m->mbar, 0, 0x0400) != 0xFFFF &&
+            (GetMenuState(m->mbar, 0, 0x0400) & 0x14) == 0x14)
+            RemoveMenu(m->mbar, 0, 0x0400);     /* MF_BYPOSITION          */
+        RemoveMenu(m->mbar, 0xF120, 0);         /* SC_RESTORE             */
+        if (m->mbar == mb && !m->maxed)
+            DrawMenuBar(f);
+        m->mbar = 0;
+    }
+    if (m->maxed && mb && k && k->visible && (k->style & 0x00080000UL) &&
+        (sm = GetSystemMenu(m->act, 0)) != 0) {
+        InsertMenu(mb, 0, 0x0400 | 0x0010 | 0x0004, sm, (LPCSTR)1L);
+        AppendMenu(mb, 0x4000 | 0x0004, 0xF120, (LPCSTR)2L);
+        m->mbar = mb;
+        DrawMenuBar(f);
+    }
+}
+
 /* Rahmentitel wie Windows 3.1 (R_MSG MDI2.max.Rahmentitel, MULTIPAD):
    bei maximiertem aktivem Kind "Rahmen - [Kind]", sonst nur "Rahmen" */
 static char __far mt[84];
@@ -110,6 +140,7 @@ static void mdi_title(struct mdi *m)
     }
     if (fstrcmp(mt, w_text(f)))
         SetWindowText(c->parent, mt);
+    mdi_bar(m, c->parent);
 }
 
 /* Liste der Kinder im Fenster-Menue: Trennstrich + "&1 Titel" ... */
@@ -468,8 +499,17 @@ LONG WPROC mdi_client_proc(HWND h, WORD msg, WORD wp, DWORD lp)
     case WM_MDISETMENU: {
         HWND fr = w ? w->parent : 0;
         HMENU old = fr ? GetMenu(fr) : 0;
-        if (LOWORD(lp) && fr)
+        if (LOWORD(lp) && fr) {                 /* Systemfeld/Knopf eines */
+            BYTE mx = m ? m->maxed : 0;         /* maximierten Kindes     */
+            if (m) {                            /* wandern mit (Windows)  */
+                m->maxed = 0;
+                mdi_bar(m, fr);
+                m->maxed = mx;
+            }
             SetMenu(fr, LOWORD(lp));
+            if (m)
+                mdi_bar(m, fr);
+        }
         if (m && HIWORD(lp)) {
             m->wmenu = HIWORD(lp);
             m->nlist = 0;
@@ -493,6 +533,10 @@ LONG API DefFrameProc(HWND h, HWND client, WORD msg, WORD wp, DWORD lp)
             HWND k = mdi_nth(m, wp - m->first);
             if (k)
                 mdi_act(m, k);
+            return 0;
+        }
+        if (m && wp >= 0xF000 && m->act) {     /* Systemmenue des Kindes */
+            send_msg(m->act, WM_SYSCOMMAND, wp, lp);    /* in der Leiste */
             return 0;
         }
         break;

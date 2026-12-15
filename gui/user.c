@@ -1676,6 +1676,10 @@ static void minmax(struct wnd FAR *w)
     mmi[0].x = mmi[0].y = 0;
     mmi[1].x = pw + 2 * b; mmi[1].y = ph + 2 * b;       /* MaxSize       */
     mmi[2].x = mmi[2].y = -b;                           /* MaxPosition   */
+    if (p && (w->style & WS_CAPTION) == WS_CAPTION && mdi_is_kid(HW(w - ww))) {
+        mmi[1].y += CAPH;                       /* MDI-Kind wie Windows 3.1 */
+        mmi[2].y -= CAPH;                       /* (R_MSG MDI3): Titel aus  */
+    }                                           /* dem Bild                 */
     mmi[3].x = 3 * CAPH + 2 * wnd_border(w) + 8;        /* MinTrackSize  */
     mmi[3].y = CAPH + 2 * wnd_border(w) + 8;
     mmi[4].x = SCR_W + 2 * wnd_border(w);               /* MaxTrackSize  */

@@ -696,7 +696,8 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   in der Menüleiste, Listen-Bildlaufleiste nur bei Bedarf, Zeiger und
   WM_MOUSEMOVE, wenn ein Fenster unter der Maus erscheint; Hauptfenster
   immer mit Titel, Kind-Titelleisten inaktiv, maximiertes MDI-Kind mit
-  „Rahmen - [Kind]“, SetWindowsHook(WH_MSGFILTER) liefert die Kennung
+  „Rahmen - [Kind]“, Systemfeld und Wiederherstellen-Knopf in der
+  Menüleiste des Rahmens, SetWindowsHook(WH_MSGFILTER) liefert die Kennung
 - Win16-Module nach Wine: WINSOCK (Windows Sockets 1.1 über die Sockets
   des Kernels, blockierende Aufrufe ohne stehende Oberfläche,
   WSAAsyncSelect), DDEML (auf echten DDE-Nachrichten – spricht auch mit

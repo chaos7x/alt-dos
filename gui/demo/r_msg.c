@@ -311,6 +311,88 @@ static void t_mdi(HINSTANCE hi)
     pump();
 }
 
+/* Maximiertes MDI-Kind im Rahmen mit Menue (MULTIPAD, Word, Excel):
+   Windows 3.1 schiebt Titel und Rahmen des Kindes aus dem Bild und haengt
+   Systemfeld (vorn) und Wiederherstellen (hinten) an die Menueleiste */
+static void mmenu(LPCSTR key, HMENU mb)
+{
+    char nm[40];
+    int n = GetMenuItemCount(mb);
+    wsprintf(nm, "MDI3.%s.Anzahl", key);
+    lg_num(nm, n);
+    wsprintf(nm, "MDI3.%s.erster", key);
+    lg_hex(nm, GetMenuState(mb, 0, MF_BYPOSITION));
+    wsprintf(nm, "MDI3.%s.erster.Popup", key);
+    lg_yes(nm, GetSubMenu(mb, 0) != 0);
+    wsprintf(nm, "MDI3.%s.letzter.ID", key);
+    lg_hex(nm, GetMenuItemID(mb, n - 1));
+    wsprintf(nm, "MDI3.%s.letzter", key);
+    lg_hex(nm, GetMenuState(mb, n - 1, MF_BYPOSITION));
+}
+
+static void t_mdimax(HINSTANCE hi)
+{
+    CLIENTCREATESTRUCT cc;
+    MDICREATESTRUCT mc;
+    HWND f, c3, k, sv = mdi_cl;
+    HMENU mb;
+    RECT r, rc;
+    POINT pt;
+    char tb[40];
+    mb = CreateMenu();
+    AppendMenu(mb, MF_STRING, 10, "&Datei");
+    AppendMenu(mb, MF_STRING, 11, "&Hilfe");
+    f = CreateWindow("R_MdiF", "MDI", WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN | WS_VISIBLE,
+                     20, 20, 420, 300, 0, mb, hi, NULL);
+    cc.hWindowMenu = 0;
+    cc.idFirstChild = 600;
+    c3 = CreateWindow("MDICLIENT", NULL, WS_CHILD | WS_CLIPCHILDREN | WS_VISIBLE,
+                      0, 0, 400, 230, f, (HMENU)3, hi, (LPSTR)&cc);
+    mdi_cl = c3;
+    pump();
+    mmenu("vorher", mb);
+    mc.szClass = "R_MdiK";
+    mc.szTitle = "K6";
+    mc.hOwner = hi;
+    mc.x = 10; mc.y = 10; mc.cx = 150; mc.cy = 100;
+    mc.style = WS_MAXIMIZE; mc.lParam = 0;
+    k = (HWND)SendMessage(c3, WM_MDICREATE, 0, (LPARAM)(LPSTR)&mc);
+    pump();
+    mmenu("max", mb);
+    lg_yes("MDI3.max.Menue.gleich", GetMenu(f) == mb);
+    GetWindowRect(k, &r);
+    pt.x = pt.y = 0;
+    ClientToScreen(c3, &pt);
+    lg_yes("MDI3.max.Kind.links.Rand", r.left - pt.x == -GetSystemMetrics(SM_CXFRAME));
+    lg_yes("MDI3.max.Kind.oben.Titel", r.top - pt.y < -GetSystemMetrics(SM_CYCAPTION));
+    {                                   /* Arbeitsbereich des Kindes deckt */
+        POINT q;                        /* den des Clients (eigene Rahmen- */
+        q.x = q.y = 0;                  /* maße von AT-DOS gleichen sich so */
+        ClientToScreen(k, &q);          /* aus)                            */
+        lg_yes("MDI3.max.Kind.Ursprung.gleich", q.x == pt.x && q.y == pt.y);
+    }
+    GetClientRect(k, &r);
+    GetClientRect(c3, &rc);
+    lg_yes("MDI3.max.Kind.Arbeitsbereich.gleich",
+           r.right == rc.right && r.bottom == rc.bottom);
+    SendMessage(c3, WM_MDIRESTORE, (WPARAM)k, 0);
+    pump();
+    mmenu("zurueck", mb);
+    GetWindowText(f, tb, sizeof(tb));
+    lg_str("MDI3.zurueck.Rahmentitel", tb);
+    SendMessage(c3, WM_MDIMAXIMIZE, (WPARAM)k, 0);
+    pump();
+    mmenu("wieder", mb);
+    SendMessage(c3, WM_MDIDESTROY, (WPARAM)k, 0);
+    pump();
+    mmenu("zerstoert", mb);
+    GetWindowText(f, tb, sizeof(tb));
+    lg_str("MDI3.zerstoert.Rahmentitel", tb);
+    DestroyWindow(f);
+    mdi_cl = sv;
+    pump();
+}
+
 /* Fenster erscheint unter dem Mauszeiger: Windows schickt ohne Bewegung
    WM_SETCURSOR/WM_MOUSEMOVE (SDK-Beispiel INPUT, Zeiger der Klasse) */
 static void wait_pump(DWORD ms)
@@ -613,6 +695,7 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     stop("CreateWindow.EDIT.leer");
     start(); DestroyWindow(P); stop("DestroyWindow.P");
     t_mdi(hi);
+    t_mdimax(hi);
     t_unter(hi);
     t_expose(hi);
     t_nest(hi);

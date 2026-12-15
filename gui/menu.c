@@ -374,22 +374,30 @@ void menu_bar_rect(struct wnd FAR *w, RECT FAR *r)
 /* Ab dem ersten Eintrag mit MF_HELP oder "\b" vorn (RC macht aus "\a"
    in Menueleisten 08h) steht der Rest rechtsbuendig (Windows 3.1, R_USER
    MenuRechts; SDK-Beispiel DRAGDROP), wenn Platz ist */
+/* Breite eines Eintrags der Leiste; Bitmap-Eintraege (Systemfeld und
+   Wiederherstellen eines maximierten MDI-Kindes, mdi.c) eine Knopfbreite */
+static short bar_wd(struct mitem FAR *it)
+{
+    if (it->flags & MF_BITMAP)
+        return CAPH;
+    return tlen(it->text, 0) * FONT_W + 16;
+}
 static short bar_item(struct wnd FAR *w, short i, short FAR *x0)
 {
     struct menu FAR *m = mptr(w->menu);
     RECT r;
     short k, x, k0 = -1, tail = 0;
     menu_bar_rect(w, &r);
-    x = r.left + 4;
+    x = r.left + ((m && m->n && (m->it[0].flags & MF_BITMAP)) ? 0 : 4);
     for (k = 0; m && k < m->n; k++) {
         if (k0 < 0 && ((m->it[k].flags & MF_HELP) ||
                        m->it[k].text[0] == 8))
             k0 = k;
         if (k0 >= 0)
-            tail += tlen(m->it[k].text, 0) * FONT_W + 16;
+            tail += bar_wd(&m->it[k]);
     }
     for (k = 0; m && k < m->n; k++) {
-        short wd = tlen(m->it[k].text, 0) * FONT_W + 16;
+        short wd = bar_wd(&m->it[k]);
         if (k == k0 && r.right - 4 - tail > x)
             x = r.right - 4 - tail;
         if (k == i) {
@@ -437,6 +445,24 @@ void menu_bar_paint(HDC dc, struct wnd FAR *w)
         x1 = bar_item(w, k, &x0);
         if (x0 >= r.right)
             break;
+        if (m->it[k].flags & MF_BITMAP) {       /* maximiertes MDI-Kind  */
+            short cy = r.top + MENUH / 2 - 2;
+            if (m->it[k].flags & MF_POPUP) {    /* Systemfeld wie im Titel */
+                dc_rawfill(dc, x0, r.top, x1 - 1, r.bottom - 1, hi ? 8 : 7);
+                dc_rawfill(dc, x0 + 3, cy + 1, x1 - 4, cy + 4, 8);
+                dc_rawfill(dc, x0 + 2, cy, x1 - 5, cy + 3, 0);
+                dc_rawfill(dc, x0 + 3, cy + 1, x1 - 6, cy + 2, 15);
+                dc_rawfill(dc, x1 - 1, r.top, x1, r.bottom - 1, 0);
+            } else if (m->it[k].id == 0xF120) { /* Wiederherstellen      */
+                short j;
+                ui_bevel(dc, x0, r.top, x1, r.bottom - 1, hi);
+                for (j = 0; j < 4; j++) {
+                    dc_rawfill(dc, x0 + 9 - j, r.top + 2 + j, x0 + 10 + j, r.top + 3 + j, 0);
+                    dc_rawfill(dc, x0 + 6 + j, r.top + 10 + j, x0 + 13 - j, r.top + 11 + j, 0);
+                }
+            }
+            continue;
+        }
         if (hi) {
             dc_rawfill(dc, x0, r.top + 1, x1, r.bottom - 2, 4);
             fg = 15;
