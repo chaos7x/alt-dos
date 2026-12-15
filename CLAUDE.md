@@ -528,6 +528,8 @@ mkexp.py MODS, ordinals.txt; x87 per #pragma aux – auf dem 286 braucht
 das einen 287, sonst Gleitkomma-Umwandlungen sperren),
 fddeffe CreateDispTypeInfo/CreateStdDispatch/DispInvoke (odisp.c,
 R_DISP Teil 7 + Soll),
+20ef1e5 Untermenues in Aufklappmenues (menu.c: Ebenen pw_/pm_/ps_,
+lv_open/sub_open/lv_mouse/lv_key),
 CONHOST/NET/CALC/CLOCK/CONTROL/WINFILE
 auf Diskette 5; auf 5.x
 eigene Diskettenaufteilung prüfen.
