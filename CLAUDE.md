@@ -571,6 +571,15 @@ nach (Aufruf in `ne_r3int1` bei #GP(0)), gui/krnl.c beantwortet INT 11h/
 über die I/O-Rechte – prüfen, ob IN/OUT dort auch mit #GP(0) ankommt
 (IOPL 3 vorn im TSS der GUI würde den Zugriff einfach durchlassen).
 
+(75) Platzprüfung Office-Setup (main c8cd336, 15.12.2026, vom Nutzer
+gemeldet: negative Werte „Erforderlich/Verfügbar“ bei „Vollständig“):
+OpenFile(OF_EXIST) meldet eingebaute Module mit Pfad nur noch im
+Systemverzeichnis; dort liefert INT 21h 4Eh einen Eintrag (Größe 0,
+10.03.1992), 4300h Attribut 20h, GetFileVersionInfo 3.11.0.1000
+(`bmod_name`/`bmod_sys` in gui/krnl.c, `bm_ver` in gui/cpl.c). Vorher
+rechnete das Setup von Office 4.2c mit Stapelresten als Größe von
+COMMDLG.DLL. 286-tauglich, gehört zum Win16-Rückport.
+
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
 dorthin baut per CI das Release `vX.Y` mit `--latest=false` („neueste“
