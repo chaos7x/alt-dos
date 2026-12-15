@@ -28,7 +28,7 @@ noch gar nicht gibt (Schritt 4).
 | 2 | Tempo und Speicher | PowerPoint gegen Windows 3.1, Optimierungsliste, FPU |
 | 3 | 6.6 freigeben, Rückport 5.x | Release 6.6, 6.5 als überholt, Win16-Schicht nach 5.x |
 | 4 | Lücken schließen | Multimedia, PCMCIA, Win32s, USB – alle vor 7.0 |
-| 5 | Punkt auf dem I | Pixelreste der GDI-Tests |
+| 5 | Punkt auf dem I | Pixelreste der GDI-Tests, kosmetische Office-Reste |
 | 6 | 7.0 | 32 Bit, WOW, UEFI, kleine HAL |
 
 Die Reihenfolge der Schritte steht fest. Innerhalb eines Schritts
@@ -135,6 +135,16 @@ GDI-Tests (Ellipsen und Verwandte in R_GDI, einzelne Bildpunkte in
 R_MF und R_PAL). Sie stören kein Programm sichtbar und kommen deshalb
 bewusst zum Schluss (Entscheidung des Nutzers, 13.12.2026). Stand in
 `docs/WIN16-TEST.md`.
+
+Dazu kosmetische Reste aus Office 4.3c (Entscheidung des Nutzers,
+15.12.2026), die ebenfalls kein Programm behindern:
+
+- **Makro-Dialog in Excel 5 ohne Vorauswahl**: Extras > Makro zeigt
+  die Liste leer bzw. wählt keinen Namen vor; unter Windows 3.1 steht
+  das Makro des Moduls drin. Ausführen geht, wenn man den Namen tippt.
+  Ausdrücklich festhalten (Wunsch des Nutzers).
+- **Graph 5**: Typname des Objekts („…Diagramm“) und die Achse (90
+  statt 100) weichen von Windows 3.1 ab.
 
 ### 6. AT-DOS 7.0
 
