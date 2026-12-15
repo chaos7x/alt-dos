@@ -216,6 +216,7 @@ void ole_task_end(int t)
     for (i = 0; i < NCLS; i++)
         if (creg[i].f && creg[i].task == t)
             creg[i].f = 0;
+    ole_clip_task_end(t);
     ole_xtask_end(t);
 }
 HRES API CoRevokeClassObject(DWORD reg)
@@ -506,10 +507,6 @@ static HRES no_obj(void FAR * FAR *pv, const char __far *what)
     return E_NOTIMPL;
 }
 HRES API OleQueryLinkFromData(PUNK d) { (void)d; return S_FALSE; }
-HRES API OleQueryCreateFromData(PUNK d) { (void)d; return S_FALSE; }
-HRES API OleCreateFromData(PUNK d, const GUID16 FAR *i, DWORD r, void FAR *f, PUNK cs, PUNK st,
-                           void FAR * FAR *pv)
-{ (void)d; (void)i; (void)r; (void)f; (void)cs; (void)st; return no_obj(pv, "OLE2: OleCreateFromData"); }
 HRES API OleCreateLinkFromData(PUNK d, const GUID16 FAR *i, DWORD r, void FAR *f, PUNK cs, PUNK st,
                                void FAR * FAR *pv)
 { (void)d; (void)i; (void)r; (void)f; (void)cs; (void)st; return no_obj(pv, "OLE2: OleCreateLinkFromData"); }
@@ -568,10 +565,6 @@ WORD API OleCreateMenuDescriptor(WORD menu, void FAR *w) { (void)menu; (void)w; 
 HRES API OleSetMenuDescriptor(WORD hm, HWND fr, HWND act, PUNK f, PUNK a)
 { (void)hm; (void)fr; (void)act; (void)f; (void)a; return S_OK; }
 HRES API OleDestroyMenuDescriptor(WORD hm) { (void)hm; return S_OK; }
-HRES API OleSetClipboard(PUNK d) { (void)d; return CLIPBRD_E_CANT_OPEN; }
-HRES API OleGetClipboard(void FAR * FAR *pv) { return no_obj(pv, "OLE2: OleGetClipboard"); }
-HRES API OleFlushClipboard(void) { return S_OK; }
-HRES API OleIsCurrentClipboard(PUNK d) { (void)d; return S_FALSE; }
 /* Kopie eines Datenblocks (Metadatei-/Bitmap-Formate gibt es hier nur
    als globale Bloecke; GDI-Griffe werden nicht kopiert -> 0) */
 WORD API OleDuplicateData(WORD h, WORD cf, WORD fl)

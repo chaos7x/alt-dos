@@ -107,7 +107,9 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   OLECLI ohne Server, OLE 2 zum Starten mit Verbunddateien, Speicherströmen,
   Anmeldung der Klassen, Querruf zu Servern in anderen Tasks (EXE-Server
   per /Embedding) und Einbetten mit Standard-Handler und Bildcache
-  (OleCreate/OleLoad/OleDraw, zeichnet ohne Server)
+  (OleCreate/OleLoad/OleDraw, zeichnet ohne Server), OLE-Zwischenablage
+  (OleSetClipboard mit verzögertem Liefern über Tasks hinweg,
+  OleFlushClipboard, OleCreateFromData)
   (COMPOBJ/OLE2/STORAGE eingebaut,
   echte DLLs von Office gehen vor), Atome, Steuerelement SCROLLBAR, Aufrufspur mit
   Rückgaben über `SET GUITRACE=1` – Write aus Windows 3.1 läuft; der

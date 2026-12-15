@@ -5424,8 +5424,11 @@ void user_init(void)
     /* Fenster der DDEML-Unterhaltungen (ddeml.c), unsichtbar */
     cl[12].used = 1; cl[12].internal = 1; fstrncpy(cl[12].name, "#DDEML", 24);
     cl[12].proc = ddeml_proc;
+    /* Besitzer der Ablage fuer OleSetClipboard (oleclip.c), unsichtbar */
+    cl[13].used = 1; cl[13].internal = 1; fstrncpy(cl[13].name, "#OLECLIP", 24);
+    cl[13].proc = ole_clip_proc;
     cursor_init();
-    for (i = 0; i < 13; i++)                    /* eingebaute: Pfeil,    */
+    for (i = 0; i < 14; i++)                    /* eingebaute: Pfeil,    */
         cl[i].cursor = cursor_sys(i == 4 ? 1 : 0);  /* Edit: I-Balken    */
     win_ini();
     rset(&r, 0, 0, SCR_W, SCR_H);

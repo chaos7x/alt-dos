@@ -199,6 +199,8 @@ vergleicht die Protokolle.
   dem Testserver `gui/demo/r_olesv.c` (R_OLE.EXE startet R_OLESV.EXE,
   Protokolle R_OLE.LOG/R_OLESV.LOG; Teil 2 bettet über den
   Standard-Handler ein, speichert, lädt und zeichnet ohne Server;
+  Teil 3 prüft die OLE-Zwischenablage, R_OLESV liest sie mit Verb 1 aus
+  seiner Task;
   ebenfalls ohne Soll) –
   `docs/GUI-WIN16.md`.
 

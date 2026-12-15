@@ -6,7 +6,9 @@
  * /Embedding), alle Methoden laufen in dessen Task; waehrend DoVerb ruft
  * der Server die Client-Site hier (SaveObject -> IPersistStorage::Save
  * wieder drueben), CF_TEXT und der Strom "Daten" tragen die Task des
- * Servers. Protokoll R_OLE.LOG (Server: R_OLESV.LOG).
+ * Servers. Teil 3: OLE-Zwischenablage (OleSetClipboard, Liefern in eine
+ * andere Task, OleFlushClipboard, OleCreateFromData). Protokoll R_OLE.LOG
+ * (Server: R_OLESV.LOG).
  */
 #include <windows.h>
 #include "w16log.h"
@@ -353,6 +355,269 @@ static void teil2(HINSTANCE ho, HINSTANCE hs, T_CREATE pCreate)
     lg_num("sink.refs", sink.refs);
 }
 
+/* ---- Teil 3: OLE-Zwischenablage ---- */
+typedef DWORD (FAR PASCAL *T_SETCB)(PU);
+typedef DWORD (FAR PASCAL *T_GETCB)(PU FAR *);
+typedef DWORD (FAR PASCAL *T_FLUSH)(void);
+typedef DWORD (FAR PASCAL *T_QCFD)(PU);
+typedef DWORD (FAR PASCAL *T_CFD)(PU, const void FAR *, DWORD, void FAR *, PU, PU, PU FAR *);
+static T_OPEN cpOpen;
+static WORD cf_emb, getdatas;
+static struct { const void FAR *vt; WORD refs; } cdo;
+static struct { const void FAR *vt; WORD refs, pos; } cen;
+
+static void fe_set(WORD FAR *fe, WORD cf, WORD ty)
+{
+    fe[0] = cf; fe[1] = fe[2] = 0; fe[3] = 1; fe[4] = 0;
+    fe[5] = fe[6] = 0xFFFF; fe[7] = ty; fe[8] = 0;
+}
+static DWORD METH cd_qi(PU t, const BYTE FAR *r, PU FAR *pv)
+{
+    if (is_iid(r, 0) || is_iid(r, 0x10E)) {
+        cdo.refs++;
+        *pv = t;
+        return 0;
+    }
+    *pv = 0;
+    return 0x80000004UL;
+}
+static DWORD METH cd_add(PU t) { (void)t; return ++cdo.refs; }
+static DWORD METH cd_rel(PU t) { (void)t; return --cdo.refs; }
+static DWORD METH cd_getdata(PU t, WORD FAR *fe, WORD FAR *md)
+{
+    HGLOBAL h;
+    LPSTR p;
+    HDC dc;
+    short FAR *mp;
+    (void)t;
+    getdatas++;
+    md[4] = md[5] = 0;
+    if (fe[0] == CF_TEXT && (fe[7] & 1)) {
+        h = GlobalAlloc(GMEM_MOVEABLE, 32);
+        p = (LPSTR)GlobalLock(h);
+        wsprintf(p, "Text aus Task %04X", (WORD)me);
+        GlobalUnlock(h);
+        md[0] = 1; md[1] = 0; md[2] = (WORD)h; md[3] = 0;
+        return 0;
+    }
+    if (fe[0] == CF_METAFILEPICT && (fe[7] & 32)) {
+        dc = CreateMetaFile((LPCSTR)0);
+        SetWindowExt(dc, 2000, 1000);
+        SelectObject(dc, GetStockObject(BLACK_BRUSH));
+        Rectangle(dc, 0, 0, 1000, 1000);
+        h = GlobalAlloc(GMEM_MOVEABLE, 8);
+        mp = (short FAR *)GlobalLock(h);
+        mp[0] = MM_ANISOTROPIC; mp[1] = 2000; mp[2] = 1000;
+        mp[3] = (short)CloseMetaFile(dc);
+        GlobalUnlock(h);
+        md[0] = 32; md[1] = 0; md[2] = (WORD)h; md[3] = 0;
+        return 0;
+    }
+    return 0x80040064UL;
+}
+/* "Embedded Object": die Verbunddatei aus Teil 2 hineinkopieren */
+static DWORD METH cd_gethere(PU t, WORD FAR *fe, WORD FAR *md)
+{
+    PU src = 0;
+    DWORD r;
+    (void)t;
+    if (fe[0] != cf_emb || md[0] != 8)
+        return 0x80040069UL;
+    lg_dir(path, "OLE2.STG");
+    r = cpOpen(path, (PU)0, 0x10L, (void FAR *)0, 0L, (PU FAR *)&src);
+    if (r)
+        return r;
+    r = M(src, 7)(src, 0L, (void FAR *)0, (void FAR *)0, *(PU FAR *)&md[2]);
+    REL(src);
+    return r;
+}
+static DWORD METH cd_query(PU t, WORD FAR *fe)
+{
+    (void)t;
+    if ((fe[0] == CF_TEXT && (fe[7] & 1)) || (fe[0] == CF_METAFILEPICT && (fe[7] & 32))
+        || (fe[0] == cf_emb && (fe[7] & 8)))
+        return 0;
+    return 0x80040064UL;
+}
+static DWORD METH cd_notimpl(PU t) { (void)t; return 0x80000001UL; }
+static DWORD METH cd_enum(PU t, DWORD dir, PU FAR *pp)
+{
+    (void)t;
+    if (dir != 1) {
+        *pp = 0;
+        return 0x80000001UL;
+    }
+    cen.refs++;
+    cen.pos = 0;
+    *pp = (PU)&cen;
+    return 0;
+}
+static DWORD METH ce_qi(PU t, const BYTE FAR *r, PU FAR *pv) { (void)r; cen.refs++; *pv = t; return 0; }
+static DWORD METH ce_add(PU t) { (void)t; return ++cen.refs; }
+static DWORD METH ce_rel(PU t) { (void)t; return --cen.refs; }
+static DWORD METH ce_next(PU t, DWORD n, WORD FAR *fe, DWORD FAR *got)
+{
+    DWORD k = 0;
+    (void)t;
+    while (k < n && cen.pos < 3) {
+        if (cen.pos == 0)
+            fe_set(fe, CF_TEXT, 1);
+        else if (cen.pos == 1)
+            fe_set(fe, CF_METAFILEPICT, 32);
+        else
+            fe_set(fe, cf_emb, 8);
+        fe += 9;
+        cen.pos++;
+        k++;
+    }
+    if (got)
+        *got = k;
+    return k == n ? 0 : 1;
+}
+static DWORD METH ce_skip(PU t, DWORD n) { (void)t; cen.pos += (WORD)n; return 0; }
+static DWORD METH ce_reset(PU t) { (void)t; cen.pos = 0; return 0; }
+static const MF vt_cdo[] = {
+    (MF)cd_qi, (MF)cd_add, (MF)cd_rel, (MF)cd_getdata, (MF)cd_gethere, (MF)cd_query,
+    (MF)cd_notimpl, (MF)cd_notimpl, (MF)cd_enum, (MF)cd_notimpl, (MF)cd_notimpl, (MF)cd_notimpl
+};
+static const MF vt_cen[] = {
+    (MF)ce_qi, (MF)ce_add, (MF)ce_rel, (MF)ce_next, (MF)ce_skip, (MF)ce_reset, (MF)cd_notimpl
+};
+
+static void clip_text(LPCSTR k)
+{
+    HGLOBAL h;
+    LPSTR p;
+    BOOL op = OpenClipboard(0);
+    h = GetClipboardData(CF_TEXT);
+    p = h ? (LPSTR)GlobalLock(h) : 0;
+    lg_raw(k, p ? p : (LPSTR)"-");
+    if (p)
+        GlobalUnlock(h);
+    if (op)
+        CloseClipboard();
+}
+/* Objekt aus der Ablage einfuegen (OleCreateFromData) und ohne Server zeichnen */
+static void paste(LPCSTR k, T_CFD pCFD, T_CREATE pCreate, T_ISRUN pIR, T_ODRAW pDraw, PU d)
+{
+    PU st = 0, o = 0;
+    DWORD r;
+    lg_dir(path, "OLE3.STG");
+    r = pCreate(path, 0x1012L, 0L, (PU FAR *)&st);
+    if (r) {
+        lg_hex(k, r);
+        return;
+    }
+    r = pCFD(d, (const void FAR *)mkiid(0x112), 1L, (void FAR *)0, (PU)&site, st, (PU FAR *)&o);
+    lg_hex(k, r);
+    if (!r && o) {
+        wsprintf(s, "%s.laeuft", k);
+        lg_yes(s, pIR(o));
+        draw_check(k, pDraw, o);
+        REL(o);
+    }
+    streams(k, st);
+    REL(st);
+}
+static void teil3(HINSTANCE ho, HINSTANCE hs, T_CREATE pCreate)
+{
+    T_SETCB pSet = (T_SETCB)GetProcAddress(ho, "OleSetClipboard");
+    T_GETCB pGet = (T_GETCB)GetProcAddress(ho, "OleGetClipboard");
+    T_FLUSH pFlush = (T_FLUSH)GetProcAddress(ho, "OleFlushClipboard");
+    T_SETCB pCur = (T_SETCB)GetProcAddress(ho, "OleIsCurrentClipboard");
+    T_QCFD pQ = (T_QCFD)GetProcAddress(ho, "OleQueryCreateFromData");
+    T_CFD pCFD = (T_CFD)GetProcAddress(ho, "OleCreateFromData");
+    T_OCREATE pOC = (T_OCREATE)GetProcAddress(ho, "OleCreate");
+    T_ISRUN pIR = (T_ISRUN)GetProcAddress(ho, "OleIsRunning");
+    T_ODRAW pDraw = (T_ODRAW)GetProcAddress(ho, "OleDraw");
+    PU d = 0, en = 0, st = 0;
+    WORD fe[9 * 8], md[6];
+    DWORD r, got;
+    LPSTR p;
+    lg_group("t3.");
+    cpOpen = (T_OPEN)GetProcAddress(hs, "StgOpenStorage");
+    lg_yes("procs", pSet && pGet && pFlush && pCur && pQ && pCFD && pOC && pIR && pDraw && cpOpen);
+    if (!(pSet && pGet && pFlush && pCur && pQ && pCFD && pOC && pIR && pDraw && cpOpen))
+        return;
+    cf_emb = RegisterClipboardFormat("Embedded Object");
+    cdo.vt = (const void FAR *)vt_cdo;
+    cdo.refs = 1;
+    cen.vt = (const void FAR *)vt_cen;
+    cen.refs = 1;
+    getdatas = 0;
+    lg_hex("setclipboard", pSet((PU)&cdo));
+    lg_num("set.refs", cdo.refs);
+    lg_num("set.getdata", getdatas);
+    lg_hex("iscurrent", pCur((PU)&cdo));
+    lg_yes("text.da", IsClipboardFormatAvailable(CF_TEXT));
+    lg_yes("emb.da", IsClipboardFormatAvailable(cf_emb));
+    clip_text("cftext");
+    lg_num("cftext.getdata", getdatas);
+    r = pGet((PU FAR *)&d);
+    lg_hex("getclipboard", r);
+    lg_yes("getclipboard.eigenes", d == (PU)&cdo);
+    REL(d);
+    lg_hex("querycreate", pQ((PU)&cdo));
+    paste("einfuegen", pCFD, pCreate, pIR, pDraw, (PU)&cdo);
+
+    /* andere Task: der Server liest die Ablage (Verb 1) */
+    lg_dir(path, "OLE4.STG");
+    r = pCreate(path, 0x1012L, 0L, (PU FAR *)&st);
+    lg_hex("stgcreate", r);
+    if (!r) {
+        r = pOC((const void FAR *)clsid, (const void FAR *)mkiid(0x112), 1L, (void FAR *)0, (PU)&site,
+                st, (PU FAR *)&oo);
+        lg_hex("olecreate", r);
+        if (!r) {
+            lg_hex("doverb1", M(oo, 11)(oo, 1L, (void FAR *)0, (PU)&site, 0L, (WORD)0, (void FAR *)0));
+            lg_hex("close", M(oo, 6)(oo, 1L));
+            REL(oo);
+        }
+        REL(st);
+    }
+
+    lg_hex("flush", pFlush());
+    lg_num("flush.refs", cdo.refs);
+    lg_hex("iscurrent2", pCur((PU)&cdo));
+    clip_text("cftext2");
+    r = pGet((PU FAR *)&d);
+    lg_hex("getclipboard2", r);
+    if (!r && d) {
+        lg_yes("getclipboard2.eigenes", d == (PU)&cdo);
+        r = M(d, 8)(d, 1L, (PU FAR *)&en);
+        lg_hex("enum", r);
+        if (!r && en) {
+            got = 0;
+            r = M(en, 3)(en, 8L, (void FAR *)fe, (DWORD FAR *)&got);
+            lg_num("enum.zahl", got);
+            for (r = 0; r < got; r++)
+                if (fe[9 * (WORD)r] == cf_emb)
+                    lg_num("enum.emb.tymed", fe[9 * (WORD)r + 7]);
+            REL(en);
+        }
+        fe_set(fe, CF_TEXT, 1);
+        r = M(d, 3)(d, (void FAR *)fe, (void FAR *)md);
+        lg_hex("getdata", r);
+        if (!r && (p = (LPSTR)GlobalLock((HGLOBAL)md[2])) != 0) {
+            lg_raw("getdata.text", p);
+            GlobalUnlock((HGLOBAL)md[2]);
+            prsm((void FAR *)md);
+        }
+        fe_set(fe, CF_METAFILEPICT, 32);
+        r = M(d, 3)(d, (void FAR *)fe, (void FAR *)md);
+        lg_hex("getdata.mfpict", r);
+        if (!r)
+            prsm((void FAR *)md);
+        lg_hex("querycreate2", pQ(d));
+        paste("einfuegen2", pCFD, pCreate, pIR, pDraw, d);
+        REL(d);
+    }
+    lg_hex("setclipboard.null", pSet((PU)0));
+    lg_num("leer.formate", CountClipboardFormats());
+    lg_num("cdo.refs", cdo.refs);
+    lg_num("cen.refs", cen.refs);
+}
+
 int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
 {
     HINSTANCE hc, ho, hs, hsh;
@@ -395,6 +660,7 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
         prsm = pRSM;
         test(pCCI, pCreate, pRSM);
         teil2(ho, hs, pCreate);
+        teil3(ho, hs, pCreate);
         lg_group("");
         lg_hex("regdel", pDel(1L, CK));
         pUninit();

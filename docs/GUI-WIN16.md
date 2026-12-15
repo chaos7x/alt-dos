@@ -4218,7 +4218,7 @@ Datei hat „\2OlePres000“ und „Daten“; OleLoad ohne Server: GetExtent
 Cache, Server weiter aus; DoVerb startet ihn neu (Load). In QEMU wie
 erwartet, Testreihe 42, Notepad pixelgleich. CLOCK.EXE auf Diskette 5
 (Diskette 3 voll). Offen: Verknüpfungen (Moniker, OleCreateLink*),
-OLE-Zwischenablage und Ziehen, In-Place-Aktivierung, OLE2DISP.
+OLE-Zwischenablage (seit Stufe 3, unten) und Ziehen, In-Place-Aktivierung, OLE2DISP.
 
 **KwikDraw 3.02 bettet ein** (15.12.2026): „Edit > Insert OLE Object“
 (Dialog aus MFCOLEUI.DLL) listet die Klassen jetzt ohne angehängte
@@ -4235,6 +4235,56 @@ DC (KwikDraw zeichnet mit eigener Abbildung) – der Handler rechnet es
 mit LPtoDP in Gerätepunkte um, bevor er MM_ANISOTROPIC setzt; vorher
 lag das Bild außerhalb. In QEMU geprüft (Bildschirmfoto: Rechteck im
 Objekt), R_OLE unverändert.
+
+## OLE 2 Stufe 3: Zwischenablage (15.12.2026, 6.6)
+
+`gui/oleclip.c`: OleSetClipboard, OleGetClipboard, OleFlushClipboard,
+OleIsCurrentClipboard, OleQueryCreateFromData, OleCreateFromData.
+
+- **Setzen**: OleSetClipboard zählt die Formate des IDataObject auf
+  (EnumFormatEtc, gleiche Formate zusammengefasst) und legt sie als
+  verzögerte Formate in die gewöhnliche Ablage (`clipbd.c`,
+  SetClipboardData(f, 0)). Besitzer ist ein unsichtbares Fenster der
+  eingebauten Klasse „#OLECLIP“ (`cl[13]` in user.c) in der Task des
+  Aufrufers.
+- **Liefern**: WM_RENDERFORMAT läuft in der Task des Fragenden; das
+  Fenster holt die Daten über den Querruf (`ole_tcall`) in der Task des
+  Objekts: HGLOBAL, Metadatei (CF_METAFILEPICT) und GDI-Objekt wie
+  geliefert (gehören sie weiter dem Objekt – pUnkForRelease –, als Kopie,
+  Metadatei mit CopyMetaFile), TYMED_ISTORAGE („Embedded Object“,
+  „Embed Source“) als Verbunddatei auf einem HGLOBAL (ILockBytes,
+  GetDataHere, sonst GetData + CopyTo), TYMED_ISTREAM ebenso.
+  Programme ohne OLE lesen damit alles, was als HGLOBAL angeboten wird.
+  WM_RENDERALLFORMATS (Fenster wird zerstört) liefert alles,
+  WM_DESTROYCLIPBOARD gibt das Objekt frei; endet die Task, vergisst
+  `ole_clip_task_end` es.
+- **Lesen**: OleGetClipboard gibt der setzenden Task ihr eigenes Objekt
+  zurück (anderen Tasks über einen Stellvertreter des Querrufs), sonst
+  ein Objekt der GUI, das die gewöhnliche Ablage als IDataObject zeigt
+  (GetData als Kopie bzw. Verbunddatei/Strom über die Kopie, Metadatei
+  und Bitmap mit pUnkForRelease, EnumFormatEtc mit geschätztem TYMED,
+  GetDataHere für IStorage).
+- **Einfügen**: OleQueryCreateFromData meldet S_OK, wenn „Embed Source“
+  oder „Embedded Object“ als IStorage da ist; OleCreateFromData kopiert
+  es in den Speicher des Containers (GetDataHere, sonst GetData + CopyTo)
+  und lädt es mit OleLoad – der Handler zeichnet aus dem mitgebrachten
+  Bildstrom, ohne Server. Statische Objekte (OleCreateStaticFromData)
+  und Verknüpfungen fehlen noch.
+
+Herkunft: Ablauf nach Wine-20020228 `dlls/ole32/clipboard.c`
+(X11-Lizenz) als Landkarte, Code eigen.
+Test: R_OLE Teil 3 – eigenes IDataObject (CF_TEXT, CF_METAFILEPICT,
+„Embedded Object“ aus der Datei von Teil 2) in die Ablage, CF_TEXT über
+GetClipboardData (verzögert geliefert), OleGetClipboard gibt das eigene
+Objekt, OleCreateFromData fügt ein und zeichnet ohne Server; R_OLESV
+liest mit Verb 1 die Ablage aus seiner Task (OleGetClipboard über den
+Stellvertreter, GetClipboardData über WM_RENDERFORMAT zurück in die Task
+von R_OLE); nach OleFlushClipboard liegen die Daten fest in der Ablage,
+das Objekt ist frei (Zähler wieder 1), OleGetClipboard liefert das
+GUI-Objekt (4 Formate mit CF_OEMTEXT, IStorage richtig geschätzt),
+Einfügen klappt auch daraus; OleSetClipboard(NULL) leert. KwikDraw:
+eingebettetes Objekt mit Edit > Copy/Paste verdoppelt (Bildschirmfoto).
+In QEMU wie erwartet.
 
 ## Verlauf aus CLAUDE.md
 

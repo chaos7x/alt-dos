@@ -125,12 +125,58 @@ static DWORD METH oo_close(PU t, DWORD how)
     }
     return 0;
 }
+/* Verb 1 (R_OLE Teil 3): Ablage des Containers aus dieser Task lesen -
+   ueber OleGetClipboard (Stellvertreter) und die gewoehnliche Ablage
+   (WM_RENDERFORMAT an den Besitzer in der anderen Task) */
+typedef DWORD (FAR PASCAL *T_GETCB)(PU FAR *);
+static void clip_check(void)
+{
+    HINSTANCE ho = LoadLibrary("OLE2.DLL");
+    T_GETCB pGet = ho >= 32 ? (T_GETCB)GetProcAddress(ho, "OleGetClipboard") : 0;
+    PU d = 0;
+    WORD fe[9], md[6];
+    DWORD r;
+    LPSTR p;
+    HGLOBAL h;
+    lg_yes("sv.clip.proc", pGet != 0);
+    if (pGet) {
+        r = pGet((PU FAR *)&d);
+        lg_hex("sv.clip.olegetclipboard", r);
+        if (!r && d) {
+            fe[0] = CF_TEXT; fe[1] = fe[2] = 0; fe[3] = 1; fe[4] = 0;
+            fe[5] = fe[6] = 0xFFFF; fe[7] = 1; fe[8] = 0;
+            r = M(d, 3)(d, (void FAR *)fe, (void FAR *)md);
+            lg_hex("sv.clip.getdata", r);
+            if (!r && (p = (LPSTR)GlobalLock((HGLOBAL)md[2])) != 0) {
+                lg_raw("sv.clip.text", p);
+                GlobalUnlock((HGLOBAL)md[2]);
+                GlobalFree((HGLOBAL)md[2]);
+            }
+            M(d, 2)(d);
+        }
+    }
+    lg_yes("sv.clip.openclipboard", OpenClipboard(0));
+    h = GetClipboardData(CF_METAFILEPICT);
+    lg_yes("sv.clip.mfpict", h != 0);
+    h = GetClipboardData(CF_TEXT);
+    p = h ? (LPSTR)GlobalLock(h) : 0;
+    lg_raw("sv.clip.cftext", p ? p : (LPSTR)"-");
+    if (p)
+        GlobalUnlock(h);
+    CloseClipboard();
+    if (ho >= 32)
+        FreeLibrary(ho);
+}
 static DWORD METH oo_doverb(PU t, long verb, void FAR *msg, PU act, long li, WORD hwnd, void FAR *rc)
 {
     DWORD r;
     (void)t; (void)msg; (void)act; (void)li; (void)hwnd; (void)rc;
     task_log("sv.doverb");
     lg_num("sv.doverb.verb", verb);
+    if (verb == 1) {
+        clip_check();
+        return 0;
+    }
     if (ob.site) {
         r = M(ob.site, 3)(ob.site);             /* SaveObject: Container ruft Save */
         lg_hex("sv.doverb.saveobject", r);
