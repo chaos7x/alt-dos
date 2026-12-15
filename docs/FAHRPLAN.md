@@ -1,0 +1,148 @@
+<!-- SPDX-License-Identifier: GPL-2.0-or-later -->
+# Fahrplan bis 7.0
+
+Stand 15.12.2026, mit dem Nutzer besprochen und von ihm freigegeben.
+Dieses Dokument sagt nur, **was in welcher Reihenfolge** kommt. Wie
+weit die einzelnen Arbeiten sind und wie sie geprüft wurden, steht in
+den Fachdokumenten, auf die jeder Abschnitt verweist; die Einzelpunkte
+stehen außerdem in CLAUDE.md unter „Offene Pläne“. Ältere Fahrpläne
+(nach 6.0, 15.11.2026) stehen in `docs/LEITLINIEN.md` und sind
+abgearbeitet.
+
+## Wo wir stehen
+
+`main` ist AT-DOS **6.6** (Datei `VERSION`), freigegeben ist 6.5.1.
+Die Win16-Schicht der Oberfläche ist breit aufgestellt: Jede API-Gruppe
+ist in der Testreihe gegen echtes Windows 3.1/3.11 gemessen
+(`docs/WIN16-TEST.md`), Office 4.x, OLE 2 bis zur In-Place-Aktivierung,
+DDE und eine lange Liste echter Programme laufen (`docs/GUI-WIN16.md`).
+Die Kompatibilität ist damit kaum noch das Hauptproblem; offen sind vor
+allem einzelne Programmfehler, das Tempo und einige Bereiche, die es
+noch gar nicht gibt (Schritt 4).
+
+## Die Schritte
+
+| # | Schritt | Kurz |
+|---|---|---|
+| 1 | Programmfehler und Funde | CorelDRAW, WS_FTP, 1-2-3, WordPerfect, Office In-Place, SDK/DDK, OLE2DISP |
+| 2 | Tempo und Speicher | PowerPoint gegen Windows 3.1, Optimierungsliste, FPU |
+| 3 | 6.6 freigeben, Rückport 5.x | Release 6.6, 6.5 als überholt, Win16-Schicht nach 5.x |
+| 4 | Lücken schließen | Multimedia, PCMCIA, Win32s, USB – alle vor 7.0 |
+| 5 | Punkt auf dem I | Pixelreste der GDI-Tests |
+| 6 | 7.0 | 32 Bit, WOW, UEFI, kleine HAL |
+
+Die Reihenfolge der Schritte steht fest. Innerhalb eines Schritts
+entscheidet der Nutzer, was zuerst kommt, wo es nicht unten steht.
+
+### 1. Programmfehler und Funde (jetzt)
+
+Echte Programme, die unter Windows 3.1 laufen, bei uns aber noch nicht:
+
+- **CorelDRAW 5**: startet bis zum Hauptfenster, dann „Condition
+  #5000-WALINIT-176“. In der Windows-3.11-Vergleichsmaschine startet es
+  bis zur leeren Zeichnung – der Fehler liegt also bei uns.
+- **WS_FTP**: selbstladendes Programm (Blinker-Lader), bricht beim
+  Laden ab („Unknown relocation type“); läuft in Windows 3.11.
+- **Lotus 1-2-3 5.0**: Setup und Programm laufen, die Eingabezeile
+  rutscht nach Enter um zwei Punkte (`docs/GUI-WIN16.md`, Nachtrag 6),
+  das Gitter unter der bearbeiteten Zeile fehlt.
+- **WordPerfect 6.0**: Setup läuft, das Programm meldet beim Start
+  „Initialisierung nicht möglich“.
+- **Office In-Place**: OLE 2 ist mit eigenen Testprogrammen bis zur
+  In-Place-Aktivierung fertig; der Gegentest mit Office (z. B.
+  Excel-Tabelle in Word bearbeiten) steht aus.
+- **Funde aus SDK und DDK von Windows 3.1**: die Prüfprogramme
+  (DISPTEST/DTA gegen die Zeichenschicht, SPY, DDESPY, HEAPWALK,
+  STRESS) und die Debug-Fassung von Windows als Vergleich. SDK und DDK
+  sind nur Werkzeug und Nachschlagewerk, nichts davon kommt ins
+  Repository.
+- **Danach OLE2DISP** (OLE-Automatisierung: `IDispatch`, VARIANT,
+  BSTR, Typbibliotheken), der letzte fehlende Teil von OLE 2.
+
+Prüfung wie bisher: Testreihe vor jedem Commit, Vergleich mit der
+Windows-3.11-Maschine, Ablauf in `docs/WIN16-TEST.md`.
+
+### 2. Tempo und Speicher
+
+Ziel: AT-DOS soll Windows 3.1 nicht nur in der Kompatibilität, sondern
+auch im Alltag schlagen.
+
+- **PowerPoint gegen Windows 3.1 messen**: eine neue Folie dauert auf
+  dem 386DX/40 mit 4 MB 17,7 s, unter Windows 3.1 3,5 s (rund 7 s
+  Auslagerung, rund 10 s Rechenzeit der Win16-Schicht). Reihenfolge:
+  Speicherbedarf gegen Windows 3.1 vergleichen, mit 8 MB nachmessen,
+  dann die Rechenzeit der Zeichenschicht.
+- **Optimierungsliste für den C-Code**: konkrete Stellen sammeln und
+  abarbeiten – Speicherbelegung von GUI und Win16, heiße Wege (Text,
+  BitBlt, `far_copy`), Kernel-Codesegment 1 entlasten (fast voll),
+  Schalter von Open Watcom prüfen. **Stabilität geht vor Tempo**: keine
+  riskanten Schalter oder Kniffe; jede Optimierung mit Testreihe und
+  86Box geprüft. C ist Assembler vorzuziehen.
+- **Gleitkomma**: alle AT-DOS-Programme nutzen den Koprozessor, wenn
+  einer da ist, sonst den Emulator (Watcom `-fpi`); dazu das Verhalten
+  von WIN87EM auf der Win16-Seite prüfen.
+- GUI.EXE als 386-Code (`-3`) bleibt zurückgestellt, bis die Messungen
+  zeigen, dass es sich lohnt (CLAUDE.md, Regeln auf `main`).
+
+Fachdokumente: `docs/SPEICHER.md`, `docs/GUI-NATIV.md` (Zeichenschicht,
+Tempo), `docs/KERNEL.md` (Codesegmente).
+
+### 3. 6.6 freigeben und Rückport nach 5.x
+
+- **6.6 freigeben** nach dem üblichen Muster (Testfassung `test-6.6`,
+  dann Zweig `6.6` = Release `v6.6`, `docs/VERSIONEN.md`).
+- **6.5 als überholt kennzeichnen**: das GitHub-Release 6.5 bekommt den
+  Hinweis „ersetzt durch 6.6“; Release, Tag und Zweig 6.5 bleiben
+  bestehen. Eine 6.5.2 gibt es nicht.
+- **Win16-Schicht nach 5.x zurückportieren** (Zeichenschicht 6.6,
+  Win16-API, Office-Lücken soweit ohne große LDT möglich, OLE 2 …).
+  Die Merkliste steht in der CLAUDE.md des Zweigs `5.x` („Beim nächsten
+  Rückport mitnehmen“). 5.x wird weiter gepflegt, bis die Win16-Schicht
+  fertig ist und nichts mehr dazukommt. Prüfung auf dem 286 in 86Box
+  mit 2–4 MB.
+
+### 4. Lücken schließen (vor 7.0)
+
+Bereiche, die ein 16-Bit-Betriebssystem der Zeit hatte und AT-DOS noch
+fehlen. Entscheidung des Nutzers (15.12.2026): **alle vor 7.0**. Die
+Reihenfolge innerhalb dieses Schritts ist noch offen; zu jedem Punkt
+gibt es vor dem Code ein Konzept zur Freigabe.
+
+- **Multimedia**: CD-Audio (MCI `cdaudio`, in der DOS-Box die
+  MSCDEX-Audiofunktionen – heute fehlen beide, `docs/DOSBOX.md`) und
+  Video für Windows (AVI, MCI `avivideo`). Ton, MIDI und MCI-Grundlage
+  gibt es schon (MMSYSTEM, `docs/GUI-WIN16.md`).
+- **PCMCIA**: Kartenleser (Intel 82365SL und Verwandte), Socket- und
+  Card-Services, damit Netz-, Modem- und Speicherkarten in Notebooks
+  laufen.
+- **Win32s**: Win32-Programme über die Win16-Schicht, wie Win32s 1.30
+  unter Windows 3.1 (Idee in `docs/GUI-WIN16.md`, „Später: Win32“; nur 6.x,
+  nicht 5.x).
+- **USB**: `UHCI.SYS` mit USB-Sticks läuft (`docs/TREIBER.md`); offen
+  sind Hubs, Tastatur und Maus (HID), OHCI und EHCI.
+
+### 5. Punkt auf dem I: Pixelreste
+
+Die letzten pixelgenauen Abweichungen gegenüber Windows 3.1 in den
+GDI-Tests (Ellipsen und Verwandte in R_GDI, einzelne Bildpunkte in
+R_MF und R_PAL). Sie stören kein Programm sichtbar und kommen deshalb
+bewusst zum Schluss (Entscheidung des Nutzers, 13.12.2026). Stand in
+`docs/WIN16-TEST.md`.
+
+### 6. AT-DOS 7.0
+
+Erst wenn die Schritte 1–5 durch sind:
+
+- **32-Bit-Kernel**, `klock` ganz weg, Win32 (`docs/BUILD-32.md`,
+  `docs/LEITLINIEN.md`).
+- **WOW**: Win16-Programme als eigene Prozesse wie unter Windows NT;
+  in 6.x bleiben GUI und Win16 ein Prozess wie in Windows 3.1.
+- **UEFI-Start**, weil neue Rechner und VMs kein BIOS (CSM) mehr
+  haben.
+- **Kleine HAL** (Hardware-Abstraktionsschicht), Idee, noch kein
+  Konzept.
+- Systemverzeichnis `\DOS\SYSTEM32` (`docs/SYSTEM-DATEN.md`).
+
+Was sich aus 7.0 verwerten lässt, wird nach 6.x zurückportiert; 7.0
+wird deshalb so geschnitten, dass Schnittstellen und Werkzeuge auch mit
+16 Bit/Watcom gehen.

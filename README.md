@@ -151,7 +151,8 @@ Welche nachgebildeten Maschinen genau getestet werden, steht in
 | 7.0 | 386 und neuer | geplant: 32 Bit |
 
 Was in welcher Version dazukam, steht in
-[docs/VERSIONEN.md](docs/VERSIONEN.md), die Pläne in
+[docs/VERSIONEN.md](docs/VERSIONEN.md), was als Nächstes
+kommt in [docs/FAHRPLAN.md](docs/FAHRPLAN.md), Ideen in
 [docs/LEITLINIEN.md](docs/LEITLINIEN.md).
 
 ## Für Entwickler

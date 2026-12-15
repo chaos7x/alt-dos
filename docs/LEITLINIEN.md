@@ -4,7 +4,9 @@
 Aus CLAUDE.md hierher verschoben (08.12.2026, Wunsch des Nutzers: CLAUDE.md
 nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
 
-- **Fahrplan nach 6.0** (Vorschlag, Durchsicht der Pläne 15.11.2026; die
+- Aktueller Fahrplan bis 7.0 (15.12.2026): `docs/FAHRPLAN.md`.
+
+- **Fahrplan nach 6.0** (abgearbeitet; Vorschlag, Durchsicht der Pläne 15.11.2026; die
   Stelle der GUI und von 5.4 entscheidet der Nutzer): 6.1 Loop-
   Laufwerke + Auslagerungsdatei (Entscheidung des Nutzers: vor
   DoubleSpace) + DriveSpace, fat.c-Zustand je Operation (LOOP-DBLSPACE.md,

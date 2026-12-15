@@ -618,7 +618,11 @@ unlesbare FAT 1), der Rest war schon gelöst oder passte nicht.
 ## Offene Pläne
 
 Was erledigt ist, steht mit Prüfung in den Dokumenten unter `docs/`
-(Übersicht unten). Offen bzw. vorgemerkt:
+(Übersicht unten). Reihenfolge bis 7.0 (vom Nutzer freigegeben,
+15.12.2026): `docs/FAHRPLAN.md` – 1. Programmfehler/Office-In-Place/
+SDK-DDK, OLE2DISP; 2. Tempo und Speicher; 3. 6.6 frei, 6.5 überholt,
+Rückport 5.x; 4. Multimedia, PCMCIA, Win32s, USB (alle vor 7.0);
+5. Pixelreste; 6. 7.0. Offen bzw. vorgemerkt:
 
 - **6.6 auf `main`**: Zeichenschicht Stufe 2 erledigt (Menüs,
   Verschieben, ScrollWindow/ScrollDC/BitBlt vom Bildschirm über die
@@ -917,7 +921,8 @@ Was zu einer späteren Version gehört, nicht vorziehen, sondern nachfragen.
 | `docs/WINHELP.md` | Hilfe WINHELP.EXE: HLP-Format, Anbindung über WinHelp()/GnHelpReq, Stufen, Stand |
 | `docs/REGISTRY.md` | Registry-Dienst |
 | `docs/SYSTEM-DATEN.md` | System und Daten trennen, Systemverzeichnisse (`\DOS` = WINDIR, `\DOS\SYSTEM`, 7.0 `SYSTEM32`) |
-| `docs/LEITLINIEN.md` | Leitlinien, Ideen, Fahrplan, Zeitlinie |
+| `docs/FAHRPLAN.md` | Reihenfolge der Arbeiten bis 7.0 (15.12.2026) |
+| `docs/LEITLINIEN.md` | Leitlinien, Ideen, alter Fahrplan nach 6.0, Zeitlinie |
 | `docs/TESTMASCHINEN.md` | 86Box-Maschinen und -Bau, Testplan |
 | `docs/SWAP-5X.md` | Auslagerung auf dem 286 |
 | `docs/BUILD-32.md` | Werkzeuge für 7.0 |
