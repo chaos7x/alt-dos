@@ -655,6 +655,52 @@ static void t_color(void)
     DeleteObject(rbr);
 }
 
+/* Bildlaufleiste von Liste und mehrzeiligem Feld: nur sichtbar, wenn
+   noetig (SDK-Beispiel DRAGDROP: leere Liste mit WS_VSCROLL) */
+static void bar(LPCSTR key, HWND h)
+{
+    RECT r;
+    GetClientRect(h, &r);
+    wsprintf(b, "%d,%d,%s", (GetWindowLong(h, GWL_STYLE) & WS_VSCROLL) ? 1 : 0,
+             (GetWindowLong(h, GWL_STYLE) & WS_HSCROLL) ? 1 : 0,
+             (LPSTR)(r.right >= 98 ? "voll" : "schmal"));    /* Leistenbreite eigen */
+    lg_raw(key, b);
+}
+
+static void t_bar(void)
+{
+    HWND l;
+    int i;
+    lg_group("USER.Ctl.Leiste");
+    l = mk("LISTBOX", "", WS_BORDER | WS_VSCROLL | LBS_NOTIFY, 5, 5, 100, 80, 311);
+    bar("Liste.leer", l);
+    for (i = 0; i < 3; i++)
+        sm(l, LB_ADDSTRING, 0, (LPARAM)(LPSTR)"Zeile");
+    bar("Liste.3", l);
+    for (i = 0; i < 12; i++)
+        sm(l, LB_ADDSTRING, 0, (LPARAM)(LPSTR)"Zeile");
+    bar("Liste.15", l);
+    sm(l, LB_DELETESTRING, 0, 0);
+    bar("Liste.14", l);
+    sm(l, LB_RESETCONTENT, 0, 0);
+    bar("Liste.Reset", l);
+    DestroyWindow(l);
+    l = mk("LISTBOX", "", WS_BORDER | WS_VSCROLL | 0x1000L, 5, 5, 100, 80, 312);
+    bar("Liste.NoScroll.leer", l);
+    lg_yes("Liste.NoScroll.frei", IsWindowEnabled(l));
+    DestroyWindow(l);
+    l = mk("LISTBOX", "", WS_BORDER | WS_VSCROLL | LBS_NOINTEGRALHEIGHT | LBS_SORT, 5, 5, 100, 80, 313);
+    bar("Liste.Sort.leer", l);
+    DestroyWindow(l);
+    l = mk("EDIT", "", WS_BORDER | WS_VSCROLL | WS_HSCROLL | ES_MULTILINE, 5, 5, 100, 80, 314);
+    bar("Edit.leer", l);
+    for (i = 0; i < 10; i++)
+        ch(l, "Zeile\r");
+    bar("Edit.10", l);
+    DestroyWindow(l);
+    UpdateWindow(P);
+}
+
 int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
 {
     WNDCLASS wc;
@@ -676,6 +722,7 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     t_scroll();
     t_static();
     t_color();
+    t_bar();
     DestroyWindow(P);
     lg_close();
     return 0;

@@ -1,5 +1,5 @@
 # R_MSG, Windows 3.10, DOS 6.22, WinFlags 0C29
-# Gegenprobe: Windows 3.11 deutsch (ohne Netz), erweiterter Modus, MS-DOS 6.22, QEMU 386 16 MB, 13.12.2026
+# Gegenprobe: Windows 3.11 deutsch (ohne Netz), erweiterter Modus, MS-DOS 6.22, QEMU 386 16 MB, 15.12.2026
 USER.Seq.CreateWindow.P.1 ?:GETMINMAXINFO ?:NCCREATE ?:NCCALCSIZE ?:CREATE ?:SHOWWINDOW(1) ?:0009 ?:WPCHANGING(43) ?:ACTIVATEAPP(1)
 USER.Seq.CreateWindow.P.2 ?:NCACTIVATE(1) ?:GETTEXT ?:ACTIVATE(1) ?:SETFOCUS(0) ?:GETTEXT ?:WPCHANGED(1847) ?:SIZE ?:MOVE
 USER.Seq.CreateWindow.P.danach Fokus=P Capture=0 Aktiv=P
@@ -136,4 +136,21 @@ USER.Seq.MDI.vorher.K2aktiv ja
 USER.Seq.MDI.Klick.K1aktiv ja
 USER.Seq.MDI.Klick.Client.MDIACTIVATE nein
 USER.Seq.MDI.Klick.Client.eigeneTask ja
+USER.Seq.MDI.raus.Leisten 0
+USER.Seq.MDI2.neu.Leisten 0
+USER.Seq.MDI2.raus.Leisten 100000
+USER.Seq.MDI2.max.Leisten 0
+USER.Seq.MDI2.max.Client 0,0,400,250
+USER.Seq.MDI2.max.aktiv 1
+USER.Seq.UnterMaus.Fenster.1 ?:GETMINMAXINFO ?:NCCREATE ?:NCCALCSIZE ?:CREATE ?:SHOWWINDOW(1) ?:0009 ?:WPCHANGING(43) ?:ACTIVATEAPP(1)
+USER.Seq.UnterMaus.Fenster.2 ?:NCACTIVATE(1) ?:GETTEXT ?:ACTIVATE(1) ?:SETFOCUS(0) ?:GETTEXT ?:WPCHANGED(1847) ?:SIZE ?:MOVE
+USER.Seq.UnterMaus.Fenster.3 P:NCHITTEST P:SETCURSOR(P,1,200) P:MOUSEMOVE
+USER.Seq.UnterMaus.Fenster.danach Fokus=P Capture=0 Aktiv=P
+USER.Seq.UnterMaus.Kind.1 ?:NCCREATE ?:NCCALCSIZE ?:CREATE ?:SIZE ?:MOVE P:PARENTNOTIFY(1) ?:SHOWWINDOW(1) ?:0009
+USER.Seq.UnterMaus.Kind.2 ?:WPCHANGING(57) ?:WPCHANGED(1857) A:NCHITTEST A:SETCURSOR(A,1,200) P:SETCURSOR(A,1,200) A:MOUSEMOVE
+USER.Seq.UnterMaus.Kind.danach Fokus=P Capture=0 Aktiv=P
+USER.Seq.UnterMaus.Verstecken.1 A:SHOWWINDOW(0) A:0009 A:WPCHANGING(97) A:WPCHANGED(1897) P:NCHITTEST P:SETCURSOR(P,1,200) P:MOUSEMOVE
+USER.Seq.UnterMaus.Verstecken.danach Fokus=P Capture=0 Aktiv=P
+USER.Seq.UnterMaus.still.1 -
+USER.Seq.UnterMaus.still.danach Fokus=P Capture=0 Aktiv=P
 # Ende

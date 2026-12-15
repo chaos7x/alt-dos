@@ -320,7 +320,9 @@ static WORD tlen(LPCSTR s, int left)             /* Zeichen ohne '&'      */
 {
     WORD n = 0;
     for (; *s && !(left && ISSEP(*s)); s++)
-        if (*s != '&' || s[1] == '&')
+        if (*s == 8)                            /* \b: rechtsbuendig    */
+            ;
+        else if (*s != '&' || s[1] == '&')
             n++;
         else if (s[1] == '&')
             s++;
@@ -334,6 +336,8 @@ static void mtext(HDC dc, short x, short y, LPCSTR s, BYTE fg, int left)
     WORD n = 0;
     short ul = -1;
     for (; *s && !(left && ISSEP(*s)) && n < MTXT; s++) {
+        if (*s == 8)
+            continue;
         if (*s == '&' && s[1] && s[1] != '&') {
             ul = n;
             continue;
@@ -367,15 +371,27 @@ void menu_bar_rect(struct wnd FAR *w, RECT FAR *r)
     r->top = w->wr.top + b + ((w->style & 0x00C00000UL) == 0x00C00000UL ? CAPH : 0);
     r->bottom = r->top + MENUH;
 }
+/* Ab dem ersten Eintrag mit MF_HELP oder "\b" vorn (RC macht aus "\a"
+   in Menueleisten 08h) steht der Rest rechtsbuendig (Windows 3.1, R_USER
+   MenuRechts; SDK-Beispiel DRAGDROP), wenn Platz ist */
 static short bar_item(struct wnd FAR *w, short i, short FAR *x0)
 {
     struct menu FAR *m = mptr(w->menu);
     RECT r;
-    short k, x;
+    short k, x, k0 = -1, tail = 0;
     menu_bar_rect(w, &r);
     x = r.left + 4;
     for (k = 0; m && k < m->n; k++) {
+        if (k0 < 0 && ((m->it[k].flags & MF_HELP) ||
+                       m->it[k].text[0] == 8))
+            k0 = k;
+        if (k0 >= 0)
+            tail += tlen(m->it[k].text, 0) * FONT_W + 16;
+    }
+    for (k = 0; m && k < m->n; k++) {
         short wd = tlen(m->it[k].text, 0) * FONT_W + 16;
+        if (k == k0 && r.right - 4 - tail > x)
+            x = r.right - 4 - tail;
         if (k == i) {
             *x0 = x;
             return x + wd;

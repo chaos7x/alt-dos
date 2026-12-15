@@ -496,6 +496,31 @@ static void place(HWND owner, short FAR *x, short FAR *y, short cx, short cy, in
     if (*y < 0) *y = 0;
 }
 
+/* Lage eines Dialogs aus der Vorlage wie Windows 3.1 (R_DLG Lage.*):
+   x/y ist der Arbeitsbereich relativ zum Arbeitsbereich des Besitzers,
+   ohne Besitzer zum Schirm (nicht mittig - SDK-Beispiel LOWPASS); fx/fy
+   = Abstand Fenster -> Arbeitsbereich. Das Fenster steht links auf 8
+   Punkte gerundet (Dialogklasse CS_BYTEALIGNWINDOW), am Rand bleibt es
+   4 Punkte vor rechts/unten (rechts dann abgerundet), nie unter 0 */
+static void place_tpl(HWND owner, short FAR *x, short FAR *y, short cx, short cy,
+                      short fx, short fy)
+{
+    struct wnd FAR *o = wptr(owner);
+    short v;
+    if (o) {
+        *x += o->cr.left;
+        *y += o->cr.top;
+    }
+    *x -= fx;
+    *y -= fy;
+    *x = (*x + 4) & ~7;
+    if (*x + cx > SCR_W - 4) *x = (SCR_W - 4 - cx) & ~7;
+    v = SCR_H - 4 - cy;
+    if (*y > v) *y = v;
+    if (*x < 0) *x = 0;
+    if (*y < 0) *y = 0;
+}
+
 /* Vorlage auswerten und anlegen */
 static LPCSTR tstr(BYTE FAR * FAR *pp)
 {
@@ -580,7 +605,7 @@ static HWND dlg_from(WORD hinst, BYTE FAR *p, HWND owner, DWORD proc, DWORD para
         int cap = (st & WS_CAPTION) == WS_CAPTION;
         wx = cx + 6;
         wy = cy + 6 + (cap ? CAPH : 0) + (hm ? MENUH : 0);
-        place(owner, &x, &y, wx, wy, 0);
+        place_tpl(owner, &x, &y, wx, wy, 3, 3 + (cap ? CAPH : 0) + (hm ? MENUH : 0));
         /* WS_POPUP nur, wenn die Vorlage es hat: ohne ist der Dialog wie
            bei Windows ein ueberlappendes Fenster (GetParent 0, Stil wie
            in der Vorlage - MS-Setup-Meldungen) */
@@ -1311,6 +1336,7 @@ static struct lb {
                                                 /* Caret, gueltig         */
 #define LBTAB(l) ((WORD FAR *)MKFP((l)->seg, 3144))  /* Tabstopps: Zahl, bis */
                                                 /* 16 Stellen in Pixeln   */
+#define LBVS(l) ((BYTE FAR *)MKFP((l)->seg, 3178))  /* WS_VSCROLL bestellt */
 #define LB_TXT  3180                            /* Texte dahinter        */
 #define LBS_USETABS     0x0080
 #define LB_OD(w)   ((w)->style & (LBS_ODFIXED | LBS_ODVAR))
@@ -1365,10 +1391,11 @@ static void lb_sb(struct lb *l, struct wnd FAR *w)
         SetScrollPos(l->h, 0, l->xoff / 8, 1);
     }
     mx = l->n > (WORD)r ? l->n - r : 0;
-    if (w->style & WS_VSCROLL) {
-        sb_setrange(l->h, 1, 0, mx, 0);
-        SetScrollPos(l->h, 1, l->top, 1);
-    }
+    if (*LBVS(l)) {                             /* 3.1: Leiste nur, wenn  */
+        sb_setrange(l->h, 1, 0, mx, 0);         /* noetig, ausser mit     */
+        sb_show(l->h, 1, mx > 0 || (w->style & 0x1000));  /* LBS_DISABLE- */
+        SetScrollPos(l->h, 1, l->top, 1);       /* NOSCROLL (R_CTL Leiste, */
+    }                                           /* SDK-Beispiel DRAGDROP) */
 }
 /* Eintrag mit Tabulatoren (LBS_USETABSTOPS): Stuecke an die Tabstopps,
    0 = kein Tabulator im Text (normal zeichnen) */
@@ -1621,6 +1648,8 @@ LONG WPROC listbox_proc(HWND h, WORD m, WORD wp, DWORD lp)
         }
         if (!(w->style & WS_BORDER))
             w->style |= WS_BORDER;
+        *LBVS(l) = (w->style & WS_VSCROLL) != 0;
+        lb_sb(l, w);
         return 0;
     }
     if (!l)

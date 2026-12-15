@@ -404,4 +404,14 @@ USER.Ctl.Farbe.Bildlauf.vor.Arten 5
 USER.Ctl.Farbe.Bildlauf.vor.Grund C0C0C0
 USER.Ctl.Farbe.Bildlauf.rot.Arten 5
 USER.Ctl.Farbe.Bildlauf.rot.Grund FF
+USER.Ctl.Leiste.Liste.leer 0,0,voll
+USER.Ctl.Leiste.Liste.3 0,0,voll
+USER.Ctl.Leiste.Liste.15 1,0,schmal
+USER.Ctl.Leiste.Liste.14 1,0,schmal
+USER.Ctl.Leiste.Liste.Reset 0,0,voll
+USER.Ctl.Leiste.Liste.NoScroll.leer 1,0,schmal
+USER.Ctl.Leiste.Liste.NoScroll.frei ja
+USER.Ctl.Leiste.Liste.Sort.leer 0,0,voll
+USER.Ctl.Leiste.Edit.leer 1,1,schmal
+USER.Ctl.Leiste.Edit.10 1,1,schmal
 # Ende

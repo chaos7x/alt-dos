@@ -7683,12 +7683,23 @@ static WORD dc_palcnt(HDC h)
     return j < 0 ? 0 : *(WORD FAR *)MKFP(pal_sel[j], 2);
 }
 /* Farbe des Paletteneintrags k der in DC h gewaehlten Palette, oder -1 */
+/* Systempalette mit 16 Farben in der Reihenfolge von Windows 3.1 */
+static const DWORD __far sys16[16] = {
+    0x000000UL, 0x000080UL, 0x008000UL, 0x008080UL, 0x800000UL, 0x800080UL,
+    0x808000UL, 0xC0C0C0UL, 0x808080UL, 0x0000FFUL, 0x00FF00UL, 0x00FFFFUL,
+    0xFF0000UL, 0xFF00FFUL, 0xFFFF00UL, 0xFFFFFFUL
+};
 static long dc_palrgb(HDC h, WORD k)
 {
     int j = dc_palj(h);
+    DWORD e;
     if (j < 0 || k >= *(WORD FAR *)MKFP(pal_sel[j], 2))
         return -1;
-    return *(DWORD FAR *)MKFP(pal_sel[j], 4 + k * 4) & 0xFFFFFFUL;
+    e = *(DWORD FAR *)MKFP(pal_sel[j], 4 + k * 4);
+    if ((e & 0x02000000UL) && !b8 && !hc)  /* PC_EXPLICIT: Platz der     */
+        return sys16[(WORD)e & 15];        /* Systempalette (R_PAL Explizit,
+                                              SDK-Beispiele PALETTE/MYPAL) */
+    return e & 0xFFFFFFUL;
 }
 void gdi_dcpal_drop(HDC h)
 {

@@ -690,7 +690,10 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   Stress, ZoomIn, Dialog-/Bild-/Schrift-/Hotspot-Editor, DBWin) –
   Steuerelemente holen ihre Farben per WM_CTLCOLOR, Fenster mit
   CW_USEDEFAULT bekommen Lage und Größe wie unter Windows 3.1, Importe
-  gehen nach Modulname
+  gehen nach Modulname; aus den SDK-Beispielen: Dialoge ohne Besitzer an
+  der Lage der Vorlage, PC_EXPLICIT-Paletten, „\a“/MF_HELP rechtsbündig
+  in der Menüleiste, Listen-Bildlaufleiste nur bei Bedarf, Zeiger und
+  WM_MOUSEMOVE, wenn ein Fenster unter der Maus erscheint
 - Win16-Module nach Wine: WINSOCK (Windows Sockets 1.1 über die Sockets
   des Kernels, blockierende Aufrufe ohne stehende Oberfläche,
   WSAAsyncSelect), DDEML (auf echten DDE-Nachrichten – spricht auch mit

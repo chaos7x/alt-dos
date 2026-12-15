@@ -306,6 +306,43 @@ static void t_mdi(HINSTANCE hi)
     pump();
 }
 
+/* Fenster erscheint unter dem Mauszeiger: Windows schickt ohne Bewegung
+   WM_SETCURSOR/WM_MOUSEMOVE (SDK-Beispiel INPUT, Zeiger der Klasse) */
+static void wait_pump(DWORD ms)
+{
+    DWORD t = GetTickCount();
+    while (GetTickCount() - t < ms)
+        pump();
+}
+
+static void t_unter(HINSTANCE hi)
+{
+    HWND P;
+    hw[0] = hw[1] = 0;
+    SetCursorPos(250, 250);
+    wait_pump(200);
+    start();
+    P = hw[0] = CreateWindow("R_Log", "Unter", WS_OVERLAPPEDWINDOW | WS_VISIBLE,
+                             100, 100, 300, 200, 0, 0, hi, NULL);
+    wait_pump(300);
+    stop("UnterMaus.Fenster");
+    start();
+    hw[1] = CreateWindow("R_Log", "k", WS_CHILD | WS_VISIBLE | WS_BORDER,
+                         100, 80, 100, 100, P, (HMENU)101, hi, NULL);
+    wait_pump(300);
+    stop("UnterMaus.Kind");
+    start();
+    ShowWindow(hw[1], SW_HIDE);
+    wait_pump(300);
+    stop("UnterMaus.Verstecken");
+    start();
+    wait_pump(300);
+    stop("UnterMaus.still");
+    DestroyWindow(P);
+    hw[0] = hw[1] = 0;
+    SetCursorPos(2, 470);
+}
+
 int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
 {
     WNDCLASS wc;
@@ -486,6 +523,7 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     stop("CreateWindow.EDIT.leer");
     start(); DestroyWindow(P); stop("DestroyWindow.P");
     t_mdi(hi);
+    t_unter(hi);
     lg_close();
     return 0;
 }

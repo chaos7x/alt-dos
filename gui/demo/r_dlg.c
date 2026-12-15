@@ -472,6 +472,62 @@ static void t_modal(void)
     lg_num("Modal.ohneVorlage", DialogBoxIndirect(inst, 0, P, (DLGPROC)dproc));
 }
 
+/* Lage auf dem Schirm: Vorlage x/y = Arbeitsbereich relativ zum
+   Arbeitsbereich des Besitzers (ohne Besitzer: Schirm), Fenster links auf
+   8 Punkte ausgerichtet, am Rand begrenzt (SDK-Beispiel LOWPASS, Besitzer
+   0). Rahmenbreiten sind in AT-DOS eigene, daher abgeleitete Werte:
+   dy = Abstand oben in Punkten minus Vorlage, dx innerhalb der Ausrichtung,
+   links durch 8 teilbar, Abstand unten und rechts zum Schirmrand */
+static void lage(LPCSTR fall, DWORD st, int x, int y, HWND own)
+{
+    RECT r, ro;
+    POINT pt, po;
+    int dx, dy;
+    t_begin(st, x, y, 100, 50, "Lage");
+    t_item(5, 5, 50, 14, IDOK, WS_VISIBLE | WS_TABSTOP | BS_DEFPUSHBUTTON, 0x80, "OK");
+    D = CreateDialogIndirect(inst, (LPCSTR)tb, own, (DLGPROC)dproc);
+    if (!D) {
+        lg_raw(fall, "-");
+        return;
+    }
+    GetWindowRect(D, &r);
+    pt.x = pt.y = 0;
+    ClientToScreen(D, &pt);
+    po.x = po.y = 0;
+    if (own)
+        ClientToScreen(own, &po);
+    SetRect(&ro, x, y, 0, 0);
+    MapDialogRect(D, &ro);
+    dx = pt.x - po.x - ro.left;
+    dy = pt.y - po.y - ro.top;
+    if (r.top == 0 || 480 - r.bottom <= 4)
+        dy = 999;                       /* am Rand begrenzt: Rahmenhoehe */
+    wsprintf(b, "dy=%d dx%s links8=%s oben=%d rechts=%s unten=%d", dy,
+             (LPSTR)(dx >= -4 && dx <= 4 ? "ok" : "falsch"),
+             (LPSTR)(r.left % 8 ? "nein" : "ja"), r.top < 0 ? -1 : r.top == 0 ? 0 : 1,
+             (LPSTR)(r.right > 640 ? "drueber" : 640 - r.right <= 11 ? "Rand" : "frei"),
+             480 - r.bottom > 20 ? 99 : 480 - r.bottom);
+    wsprintf(k, "Lage.%s", fall);
+    lg_raw(k, b);
+    DestroyWindow(D);
+    D = 0;
+}
+
+static void t_lage(void)
+{
+    DWORD cap = WS_POPUP | WS_CAPTION | WS_SYSMENU | DS_MODALFRAME;
+    lage("Besitzer", cap, 10, 10, P);
+    lage("ohne", cap, 10, 10, 0);
+    lage("ohne.60", cap, 60, 60, 0);
+    lage("Rahmen", WS_POPUP | WS_BORDER, 10, 10, P);
+    lage("Modal", WS_POPUP | DS_MODALFRAME, 10, 10, P);
+    lage("Kind0", WS_POPUP | WS_DLGFRAME, 0, 0, P);
+    lage("Rand", cap, 500, 400, 0);
+    lage("Rand.Besitzer", cap, 400, 300, P);
+    lage("negativ", cap, -20, -30, P);
+    lage("Overlapped", WS_CAPTION | WS_SYSMENU, 10, 10, P);
+}
+
 LRESULT CALLBACK __export PProc(HWND h, UINT m, WPARAM w, LPARAM l)
 {
     if (m == WM_USER + 7) {             /* Dialog laeuft modal: anstossen */
@@ -507,6 +563,7 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     t_defid();
     t_init();
     t_modal();
+    t_lage();
     FreeProcInstance(dproc);
     FreeProcInstance(eproc);
     DestroyWindow(P);

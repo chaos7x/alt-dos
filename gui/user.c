@@ -3116,6 +3116,7 @@ BOOL API ShowWindow(HWND h, short cmd)
         w->style &= ~WS_VISIBLE;                /* wie Windows          */
         if (was) {
             w->visible = 0; win_gen++;
+            mm_fake = 1;                        /* Zeiger neu (R_MSG UnterMaus) */
             expose(&w->wr);
             wpos_msg(h, 0x0047, 0x1897);
             if ((w = wptr(h)) == 0)
@@ -3138,6 +3139,10 @@ BOOL API ShowWindow(HWND h, short cmd)
             return 0;
         w->visible = 1; win_gen++;
         w->style |= WS_VISIBLE;
+        mm_fake = 1;                            /* 3.1: Mausnachricht ohne
+                                                   Bewegung ans Fenster unter
+                                                   dem Zeiger (R_MSG UnterMaus,
+                                                   SDK-Beispiel INPUT) */
         w->need_ncpaint = 1, w->ncsub = 0, pend_any = 1;
         invalidate(w, 0, 1);
         if (!(w->style & WS_CHILD) && cmd != 4 && cmd != 7 && cmd != 8)
@@ -3290,6 +3295,7 @@ BOOL API DestroyWindow(HWND h)
                 return 1;
             w->style &= ~WS_VISIBLE;
             w->visible = 0;
+            mm_fake = 1;
             expose(&w->wr);
             wpos_msg(h, 0x0047, 0x1897);
         }

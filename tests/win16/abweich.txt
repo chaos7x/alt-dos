@@ -26,6 +26,7 @@ USER.Seq.Lage.A frei eigener Rahmen/Titel (Look zwischen PM und 3.1): der Arbeit
 Folge:P:NCHITTEST frei nach dem Maximieren liegt der Mauszeiger ueber dem Fenster: Windows meldet ihn (WM_NCHITTEST/WM_SETCURSOR/WM_MOUSEMOVE), haengt an der Lage des Zeigers
 Folge:P:SETCURSOR* frei wie oben (Mauszeiger)
 Folge:P:MOUSEMOVE frei wie oben (Mauszeiger)
+Folge:A:NCHITTEST frei AT-DOS ermittelt die Trefferstelle eines Kindfensters selbst (die Hauptschleife kann WM_NCHITTEST nicht synchron schicken); WM_SETCURSOR/WM_MOUSEMOVE danach kommen wie unter Windows (R_MSG UnterMaus.Kind)
 USER.Class.GetClassInfo.Atom8001 frei Desktop-Klasse (#32769): AT-DOS hat keine eigene Fensterklasse fuer den Hintergrund; Programme legen daraus keine Fenster an
 USER.Class.GetClassInfo.Atom8003 frei Umschalter (#32771, Alt+Tab-Fenster): in AT-DOS keine Fensterklasse
 USER.Class.GetClassInfo.Atom8004 frei Symboltitel (#32772): AT-DOS zeichnet den Titel unter dem Symbol selbst, keine Fensterklasse
@@ -49,3 +50,5 @@ PAL.Real.DIBPAL.Pixel3 gewollt wie NearestColor.RGB (Farbwuerfel statt fester Fa
 PAL.Anim.NOSTATIC.Sys.248 gewollt die Karte braucht Platz 255 als Weiss (UND-Masken), daher fehlt ein freier Platz: Windows-Platz 245 bleibt Weiss, die Eintraege dahinter ruecken einen Platz weiter
 # Zwischenablage, Haken, DDE (R_IPC)
 IPC.DDEML.Request.GetData.len gewollt DdeGetData(h, NULL, 0, 0) meldet bei Windows 3.1 die Groesse des Speicherblocks (auf 32 Byte gerundet, ohne Kopf), AT-DOS die Groesse der Daten
+PAL.Explizit.Nearest.PALRGB frei 256 Farben, PALETTERGB auf eine Palette nur aus PC_EXPLICIT-Eintraegen: Windows 3.1 sucht unter den Rohwerten der Eintraege (Index als Farbe) und nimmt dann deren Systemplatz, AT-DOS die naechste feste Farbe; ohne praktische Bedeutung
+PAL.Explizit.Speicher.10 frei 256 Farben: Windows 3.1 setzt auf der Speicher-Bitmap ab Punkt 10 je den Pinsel des naechsten Eintrags (Pinsel-Zwischenspeicher des Treibers), AT-DOS den bestellten; Bildschirm und GetNearestColor gleich

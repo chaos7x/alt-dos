@@ -166,4 +166,14 @@ USER.Dlg.Seq.Modal.IDOK.2 NCDESTROY
 USER.Dlg.Seq.Modal.IDOK.Fokus 0
 USER.Dlg.Modal.IDOK.rueck 4711
 USER.Dlg.Modal.ohneVorlage 0
+USER.Dlg.Lage.Besitzer dy=0 dxok links8=ja oben=1 rechts=frei unten=99
+USER.Dlg.Lage.ohne dy=999 dxok links8=ja oben=0 rechts=frei unten=99
+USER.Dlg.Lage.ohne.60 dy=0 dxok links8=ja oben=1 rechts=frei unten=99
+USER.Dlg.Lage.Rahmen dy=0 dxok links8=ja oben=1 rechts=frei unten=99
+USER.Dlg.Lage.Modal dy=0 dxok links8=ja oben=1 rechts=frei unten=99
+USER.Dlg.Lage.Kind0 dy=0 dxok links8=ja oben=1 rechts=frei unten=99
+USER.Dlg.Lage.Rand dy=999 dxfalsch links8=ja oben=1 rechts=Rand unten=4
+USER.Dlg.Lage.Rand.Besitzer dy=999 dxfalsch links8=ja oben=1 rechts=Rand unten=4
+USER.Dlg.Lage.negativ dy=999 dxfalsch links8=ja oben=0 rechts=frei unten=99
+USER.Dlg.Lage.Overlapped dy=0 dxok links8=ja oben=1 rechts=frei unten=99
 # Ende

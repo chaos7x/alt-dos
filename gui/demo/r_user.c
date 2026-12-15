@@ -731,6 +731,72 @@ static void t_cwdef(void)
     UnregisterClass("R_CWDef", inst);
 }
 
+/* Menueleiste mit "\a" bzw. MF_HELP: Rest rechtsbuendig (SDK-Beispiel
+   DRAGDROP "\a&Help"). Gelesen werden schwarze Punkte der Leiste: Luecken
+   ueber 40 Punkte, Abstand des letzten Textpunkts zum rechten Rand */
+static void mbar(LPCSTR key, LPCSTR t2, UINT fl)
+{
+    HWND w;
+    HMENU m;
+    HDC d;
+    RECT wr;
+    POINT pt;
+    MSG ms;
+    int x, y, yy, last = -1, gaps = 0, any, i;
+    char nm[32];
+    m = CreateMenu();
+    AppendMenu(m, MF_STRING, 1, "&Datei");
+    AppendMenu(m, MF_STRING | fl, 2, t2);
+    w = CreateWindow("R_CWDef", "M", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 20, 20,
+                     400, 150, 0, m, inst, NULL);
+    UpdateWindow(w);
+    for (i = 0; i < 50 && PeekMessage(&ms, 0, 0, 0, PM_REMOVE); i++)
+        DispatchMessage(&ms);
+    GetWindowRect(w, &wr);
+    pt.x = pt.y = 0;
+    ClientToScreen(w, &pt);
+    y = pt.y - wr.top - GetSystemMetrics(SM_CYMENU) / 2;
+    d = GetWindowDC(w);
+    for (x = 8; x < wr.right - wr.left - 8; x++) {
+        any = 0;
+        for (yy = y - 4; yy <= y + 4; yy++)
+            if ((GetPixel(d, x, yy) & 0xFFFFFFL) == 0)
+                any = 1;
+        if (any) {
+            if (last >= 0 && x - last > 40)
+                gaps++;
+            last = x;
+        }
+    }
+    ReleaseDC(w, d);
+    wsprintf(nm, "%s.Luecken", key);
+    lg_num(nm, gaps);
+    wsprintf(nm, "%s.rechts", key);
+    lg_yes(nm, last > (wr.right - wr.left) - 40);
+    wsprintf(nm, "%s.Text", key);
+    GetMenuString(m, 2, b, sizeof(b), MF_BYCOMMAND);
+    lg_str(nm, b);
+    wsprintf(nm, "%s.Status", key);
+    lg_hex(nm, GetMenuState(m, 2, MF_BYCOMMAND));
+    DestroyWindow(w);
+}
+
+static void t_mbar(void)
+{
+    WNDCLASS wc;
+    lg_group("USER.MenuRechts");
+    wc.style = 0; wc.lpfnWndProc = RProc; wc.cbClsExtra = 0; wc.cbWndExtra = 0;
+    wc.hInstance = inst; wc.hIcon = 0; wc.hCursor = 0;
+    wc.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1);
+    wc.lpszMenuName = 0; wc.lpszClassName = "R_CWDef";
+    RegisterClass(&wc);
+    mbar("Normal", "&Hilfe", 0);
+    mbar("Bell", "\a&Hilfe", 0);
+    mbar("Backspace", "\b&Hilfe", 0);
+    mbar("MF_HELP", "&Hilfe", 0x4000);
+    UnregisterClass("R_CWDef", inst);
+}
+
 int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
 {
     inst = hi;
@@ -748,6 +814,7 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     t_qopen();
     t_env();
     t_cwdef();
+    t_mbar();
     lg_close();
     return 0;
 }

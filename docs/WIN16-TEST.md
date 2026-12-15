@@ -1345,6 +1345,42 @@ importiert aus STRESS.DLL, DBWIN.EXE (DBWINEXE) aus DBWIN.DLL; AT-DOS
 hielt die DLL für das ladende Programm selbst und beendete beide mit
 „Aufruf einer fehlenden Win16-Funktion“ (`dep_mod` in w16ldr.c).
 
+Danach die SDK-Beispielprogramme (SAMPLES), lokal mit Open Watcom aus den
+Quellen gebaut (29 von 69 im ersten Durchgang) und in beiden Systemen
+nebeneinander verglichen. Daraus:
+
+- **USER.Dlg.Lage** (R_DLG): x/y der Vorlage ist der Arbeitsbereich
+  relativ zum Arbeitsbereich des Besitzers, ohne Besitzer zum Schirm –
+  AT-DOS setzte besitzerlose Dialoge mittig (LOWPASS). Das Fenster steht
+  links auf 8 Punkte gerundet (`(x + 4) & ~7`, Dialogklasse
+  CS_BYTEALIGNWINDOW), bleibt 4 Punkte vor dem rechten und unteren
+  Rand (rechts dann abgerundet) und nie unter 0 (`place_tpl` in dlg.c).
+  Der Test protokolliert abgeleitete Werte, weil die Rahmenbreiten von
+  AT-DOS eigene sind (Dialograhmen 3 statt 5 Punkte).
+- **PAL.Explizit** (R_PAL/R_PAL8): Paletteneinträge mit PC_EXPLICIT sind
+  Plätze der Systempalette; mit 16 Farben Platz mod 16 in der
+  Reihenfolge von Windows (PALETTE, MYPAL zeigten schwarz bzw. einen
+  Rotverlauf; `sys16` in gdi.c). 256 Farben stimmten schon.
+- **USER.MenuRechts** (R_USER): Ein Eintrag der Menüleiste mit MF_HELP
+  oder 08h vorn (RC macht aus „\a“ in Menüleisten 08h) steht mit allen
+  folgenden rechtsbündig; 07h bleibt ein Zeichen (DRAGDROP, menu.c
+  `bar_item`).
+- **USER.Ctl.Leiste** (R_CTL): Eine Liste mit WS_VSCROLL blendet die
+  Leiste aus, solange alle Zeilen passen (Stil ohne WS_VSCROLL),
+  LBS_DISABLENOSCROLL (1000h) hält sie; mehrzeilige Felder behalten
+  ihre Leisten (DRAGDROP).
+- **USER.Seq.UnterMaus** (R_MSG): Erscheint oder verschwindet ein
+  Fenster unter dem Zeiger, bekommt das Fenster darunter ohne Bewegung
+  WM_SETCURSOR und WM_MOUSEMOVE (INPUT zeigte „WM_MOUSEMOVE“, die
+  Zeigerform der Klasse kam erst bei Bewegung). WM_NCHITTEST an
+  Kindfenster schickt AT-DOS weiter nicht (Trefferstelle selbst
+  ermittelt), deshalb „frei“.
+
+Gesehen, aber kein Fehler: grauer Arbeitsbereich in MDI-Programmen
+(Farbschema von AT-DOS), andere Schriftbreiten (eigene Systemschrift),
+TTY mit senkrechter Leiste (die OEM-Schrift 8×12 „Terminal“ fehlt,
+AT-DOS nimmt 8×16), gepunkteter Bogen in OUTPUT (bekannter R_GDI-Rest).
+
 ## Grenzen und Regeln
 
 - Prüfstufen: die Tests sind Programmlogik, QEMU genügt für AT-DOS;

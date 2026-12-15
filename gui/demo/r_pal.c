@@ -344,6 +344,84 @@ static void t_anim(void)
     ReleaseDC(wnd, d);
 }
 
+/* PC_EXPLICIT: Eintrag = Index der Systempalette (SDK-Beispiele PALETTE
+   und MYPAL); naechste Farbe, Pinsel PALETTEINDEX auf Bildschirm- und
+   Speicher-DC (Bildschirm nur mit 16 Farben gelesen) */
+static void t_explicit(void)
+{
+    HDC d, m;
+    HPALETTE p, o, o2;
+    HBITMAP b, ob;
+    HBRUSH br, obr;
+    int i, a, n;
+    lg_group("PAL.Explizit");
+    lp.ver = 0x300;
+    lp.n = 40;
+    for (i = 0; i < 40; i++) {
+        lp.e[i].peRed = (BYTE)(i < 20 ? i : 255 - i);   /* 235..216: Index > 15 */
+        lp.e[i].peGreen = (BYTE)(i < 20 ? 0 : 0);
+        lp.e[i].peBlue = 0;
+        lp.e[i].peFlags = PC_EXPLICIT;
+    }
+    p = CreatePalette((LOGPALETTE FAR *)&lp);
+    d = GetDC(wnd);
+    o = SelectPalette(d, p, FALSE);
+    lg_num("Realize", RealizePalette(d));
+    for (a = 0; a < 40; a += 10) {
+        n = 0;
+        for (i = a; i < a + 10; i++)
+            n += wsprintf(s + n, "%s%06lX", (LPSTR)(i > a ? " " : ""),
+                          GetNearestColor(d, PALETTEINDEX(i)) & 0xFFFFFFL);
+        wsprintf(k, "Nearest.%d", a);
+        lg_raw(k, s);
+    }
+    lg_hex("Nearest.RGB", GetNearestColor(d, RGB(7, 0, 0)));
+    lg_hex("Nearest.PALRGB", GetNearestColor(d, PALETTERGB(255, 0, 0)));
+    m = CreateCompatibleDC(d);
+    b = CreateCompatibleBitmap(d, 40, 1);
+    ob = SelectObject(m, b);
+    o2 = SelectPalette(m, p, FALSE);
+    RealizePalette(m);
+    for (i = 0; i < 40; i++) {
+        br = CreateSolidBrush(PALETTEINDEX(i));
+        obr = SelectObject(m, br);
+        PatBlt(m, i, 0, 1, 1, PATCOPY);
+        SelectObject(m, obr);
+        DeleteObject(br);
+        if (!pal) {
+            br = CreateSolidBrush(PALETTEINDEX(i));
+            obr = SelectObject(d, br);
+            PatBlt(d, i, 0, 1, 1, PATCOPY);
+            SelectObject(d, obr);
+            DeleteObject(br);
+        }
+    }
+    for (a = 0; a < 40; a += 10) {
+        n = 0;
+        for (i = a; i < a + 10; i++)
+            n += wsprintf(s + n, "%s%06lX", (LPSTR)(i > a ? " " : ""),
+                          GetPixel(m, i, 0) & 0xFFFFFFL);
+        wsprintf(k, "Speicher.%d", a);
+        lg_raw(k, s);
+        if (!pal) {
+            n = 0;
+            for (i = a; i < a + 10; i++)
+                n += wsprintf(s + n, "%s%06lX", (LPSTR)(i > a ? " " : ""),
+                              GetPixel(d, i, 0) & 0xFFFFFFL);
+            wsprintf(k, "Schirm.%d", a);
+            lg_raw(k, s);
+        }
+    }
+    SelectPalette(m, o2, FALSE);
+    SelectObject(m, ob);
+    DeleteObject(b);
+    DeleteDC(m);
+    SelectPalette(d, o, FALSE);
+    RealizePalette(d);
+    ReleaseDC(wnd, d);
+    DeleteObject(p);
+}
+
 int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
 {
     static WNDCLASS wc;
@@ -370,6 +448,7 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     t_logical();
     t_realize();
     t_anim();
+    t_explicit();
     DestroyWindow(wnd);
     lg_close();
     if (cmd && (cmd[0] == '/' || cmd[0] == '-') && (cmd[1] == 'x' || cmd[1] == 'X'))
