@@ -4056,6 +4056,19 @@ Funde, alle in QEMU bis „Install Complete“ geprüft (86 Programme/DLLs in
   `WinExec("REGEDIT [/S] datei.reg")` trägt die Datei jetzt wie
   `GUI /REG` selbst ein, solange es keine REGEDIT.EXE gibt.
 
+Danach startet 1-2-3 Release 5 selbst (Hauptfenster, Begrüßung, Zahlen
+und Formeln rechnen). Letzter Fund: MOVIE.DLL liest mit
+`GlobalLock(hModule)` in der Moduldatenbank – unter Windows ist hModule
+der Selektor des NE-Kopfs im Speicher, bei uns eine kleine Zahl, und
+GlobalLock gab 000F:0000 zurück (Schutzverletzung). `w16_pmdb` baut für
+gewöhnliche Module bei Bedarf eine Moduldatenbank wie für die
+selbstladenden (Kopf und Tabellen wie in der Datei, Segmenttabelle mit
+Griffen, Modulverweise als Handles, OFSTRUCT mit Pfad), GlobalLock auf
+ein Modul-Handle liefert sie. Offen bei 1-2-3: Inhaltszeile zeigt nach
+einer Formel den alten Wert, Reste des Begrüßungsdialogs werden nicht
+übermalt; die Jahreszahl in der Statuszeile („15.12.126“) ist ein
+Jahr-2000-Fehler von 1-2-3 selbst.
+
 ## OLE 2 Stufe 1: Programme mit OLE 2 starten (14.12.2026, 6.6)
 
 Freigegeben vom Nutzer („Was muss, muss.“, 14.12.2026), stufenweise:

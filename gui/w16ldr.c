@@ -842,6 +842,88 @@ out:
     return rc;
 }
 
+/* Moduldatenbank eines gewoehnlichen Moduls bei Bedarf: unter Windows ist
+   hModule der Selektor des NE-Kopfs im Speicher, und manche Programme
+   lesen darin (GlobalLock(hModule)) - MOVIE.DLL von Lotus 1-2-3 5.0 lief
+   sonst mit 000F:0000 in eine Schutzverletzung. Aufbau wie fuer die
+   selbstladenden (sl_boot2): Kopf und Tabellen bis zum Ende der
+   Eintragstabelle wie in der Datei, Benutzungszaehler, Segmenttabelle mit
+   10-Byte-Eintraegen (Griff hinten), Modulverweise als Handles, OFSTRUCT
+   mit dem Pfad. Der Zustand eines gerade laufenden Ladens (Datei, Kopf)
+   wird gesichert wie in np_load. -> Selektor, 0 = keiner */
+WORD w16_pmdb(int m)
+{
+    struct w16mod FAR *w;
+    WORD olh = lh, otsel = tsel, otbase = tbase, sv, tl, st, of, n, i;
+    unsigned long olpos = lpos;
+    BYTE FAR *mb;
+    if (m < 0 || m >= NMOD || !wm[m].used)
+        return 0;
+    w = &wm[m];
+    if (w->mdb)
+        return w->mdb;
+    if (w->pmdb)
+        return w->pmdb;
+    if (!(sv = seg_new(64)))
+        return 0;
+    fmemcpy(MKFP(sv, 0), (void FAR *)nh, 64);
+    fstrncpy(lpath, w->path, sizeof(lpath));
+    lh = DosOpen(lpath);
+    tsel = 0;
+    if (FAPI_FAILED(lh)) {
+        lh = 0xFFFF;
+        goto out;
+    }
+    if (hdr_read())
+        goto close;
+    tl = (W(nh + 4) + W(nh + 6) + 15) & ~15u;
+    st = tl;
+    of = st + w->nseg * 10;
+    n = of + 8 + 128;
+    if (n < of || !(w->pmdb = seg_new(n)))
+        goto close;
+    mb = MKFP(w->pmdb, 0);
+    fmemset(mb, 0, n);
+    fmemcpy(mb, MKFP(tsel, 0), W(nh + 4) + W(nh + 6));
+    *(WORD FAR *)(mb + 2) = w->refs;            /* Benutzungszaehler     */
+    *(WORD FAR *)(mb + 0x0A) = of;              /* OFSTRUCT der Datei    */
+    *(WORD FAR *)(mb + 0x22) = st;              /* Segmenttabelle        */
+    if (w->autodata && w->autodata <= w->nseg)
+        *(WORD FAR *)(mb + 8) = st + (w->autodata - 1) * 10;
+    for (i = 0; i < w->nseg; i++) {
+        WORD FAR *e = (WORD FAR *)(mb + st + i * 10);
+        WORD fe = W(nh + 0x22) + i * 8;
+        e[0] = TW(fe); e[1] = TW(fe + 2); e[2] = TW(fe + 4); e[3] = TW(fe + 6);
+        e[4] = w->seg_sel ? w->seg[i].sel : 0;
+        if (e[4] && !w->seg[i].lazy)
+            e[2] |= 0x0004;                     /* geladen               */
+    }
+    for (i = 0; i < W(nh + 0x1E); i++) {        /* Modulverweise: Handles */
+        WORD FAR *mr = (WORD FAR *)(mb + W(nh + 0x28)) + i;
+        WORD q = W(nh + 0x2A) + *mr, k;
+        static char __far mn[9];
+        if (W(nh + 0x28) + i * 2 + 2 > W(nh + 4) + W(nh + 6))
+            break;
+        for (k = 0; k < TB(q) && k < 8; k++)
+            mn[k] = TB(q + 1 + k);
+        mn[k] = 0;
+        *mr = GetModuleHandle((LPCSTR)mn);
+    }
+    mb[of] = 8 + (BYTE)fstrlen(w->path);         /* cBytes                */
+    fstrncpy((char FAR *)mb + of + 8, w->path, 128);
+close:
+    if (tsel)
+        seg_del(tsel);
+    lh_close();
+out:
+    fmemcpy((void FAR *)nh, MKFP(sv, 0), 64);
+    seg_del(sv);
+    lh = olh; tsel = otsel; tbase = otbase; lpos = olpos;
+    if (lh != 0xFFFF)
+        lseek(lpos);
+    return w->pmdb;
+}
+
 /* ---- Selbstladende Module (NE-Flag 0800h, 12.12.2026) ----
    Wie Windows 3.1: der Lader liest nur Segment 1 (mit Relokationen), dort
    steht der SELFLOADHEADER ("A0", BootApp @4, LoadAppSeg @8, MyAlloc @16,
@@ -1344,6 +1426,9 @@ void w16_free(int m)
     seg_del(w->ent_sel);
     seg_del(w->res_sel);
     seg_del(w->mdb);
+    if (w->pmdb)
+        seg_del(w->pmdb);
+    w->pmdb = 0;
     w->used = 0;
     for (s = 0; s < w->ndep; s++)               /* DLLs des Moduls       */
         lib_release(w->dep[s]);

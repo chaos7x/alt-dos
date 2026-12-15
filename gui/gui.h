@@ -219,9 +219,12 @@ struct w16mod {
     BYTE  dep[NDEP];
     WORD  mdb;                  /* selbstladend: Moduldatenbank wie
                                    Windows (NE-Kopf im Speicher), hModule */
+    WORD  pmdb;                 /* sonst: Moduldatenbank erst bei Bedarf
+                                   (GlobalLock(hModule), w16_pmdb)     */
 };
 extern struct w16mod FAR *wm;   /* NMOD Plaetze in eigenem Segment */
 int   w16_init(void);
+WORD  w16_pmdb(int m);              /* Moduldatenbank -> Selektor, 0 */
 extern LPCSTR ld_dir;                           /* Verzeichnis beim Laden */
 extern WORD   ld_dlen;
 void  lib_release(int m);                        /* krnl.c: wie FreeLibrary */

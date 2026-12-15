@@ -894,7 +894,16 @@ WORD API GlobalReAlloc(WORD h, DWORD size, WORD flags)
     return h;
 }
 WORD API GlobalFree(WORD h) { disc_set(h, 0); dable_set(h, 0); if (!g_hfree(h)) seg_del(h & ~3u | 7); return 0; }
-DWORD API GlobalLock(WORD h) { return h && disc_at(h) < 0 ? MAKELONG(0, h | 7) : 0; }
+DWORD API GlobalLock(WORD h)
+{
+    /* Modul-Handle (1..NMOD): die Moduldatenbank wie unter Windows, wo
+       hModule ein globaler Block ist (MOVIE.DLL von Lotus 1-2-3 5.0) */
+    if (h && h <= NMOD && wm[h - 1].used) {
+        WORD s = w16_pmdb(h - 1);
+        return s ? MAKELONG(0, s) : 0;
+    }
+    return h && disc_at(h) < 0 ? MAKELONG(0, h | 7) : 0;
+}
 BOOL API GlobalUnlock(WORD h) { (void)h; return 0; }
 DWORD API GlobalSize(WORD h) { DWORD g = g_hsize(h); return g ? g : h && disc_at(h) < 0 ? (DWORD)lsl_(h | 7) + 1 : 0; }
 DWORD API GlobalHandle(WORD sel) { return MAKELONG(sel, sel); }
