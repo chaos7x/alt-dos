@@ -412,7 +412,7 @@ VESA 1.2 nur als Rückfall für unbekannte Chips; Bankwechsel nie über
 den Real Mode (Reset auf dem 286) – Chipregister, sonst WinFuncPtr über
 einen Code-Deskriptor (Basis Segment × 16) mit Probe beim Start, sonst
 kein VESA.
-(68) CONFIG.SYS bis 16 KB (main e91a3ec): `CFG_MAX` 16384 in kernel.c
+(68) erledigt 15.12.2026 (CONTROL gibt es auf 5.x nicht, CONVERT hatte 16 KB schon) – CONFIG.SYS bis 16 KB (main e91a3ec): `CFG_MAX` 16384 in kernel.c
 (Kernelsegment, nach dem Start frei), Meldung „größer als 16 KB“;
 CONTROL `cfg_country` schnitt eine Datei über 8 KB beim Zurückschreiben
 ab (bis 60 KB lesen, sonst unberührt), CONVERT `cfg_hpfs` und SETUP

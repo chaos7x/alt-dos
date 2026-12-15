@@ -745,6 +745,14 @@ POLICY OUT DENY), nach KINIT Benutzerteil (DisableCMD/DisableTaskMgr,
 Drucker LPT3), NET USE erscheint unter HKCU\Network; `fsck.fat` sauber.
 Der TASKMGR-Teil von (42) und regcli in der GUI kommen mit dem
 GUI-Rückport.
+CONFIG.SYS bis 16 KB (15.12.2026, aus main e91a3ec, Merkliste (68)):
+der Puffer liegt nicht mehr als `startup[8192]` in DGROUP, sondern in
+einem Kernelsegment (`cfg_sel`, `kseg_alloc`), das nach der letzten
+Zeile wieder frei wird – DGROUP des Kernels 8 KB kleiner (EB3Ah ->
+CB3Eh); Meldung „größer als 16 KB“. SETUP liest bis 16 KB und schreibt
+nie abgeschnitten zurück (CONVERT hatte 16 KB schon, CONTROL fehlt auf
+5.x). Geprüft QEMU isapc 4 MB: CONFIG.SYS mit 13 KB – Treiber geladen,
+SET aus der letzten Zeile gesetzt; 23 KB – Meldung, ohne Treiber.
 Loop/DoubleSpace/DriveSpace/PACKDISK erledigt: `kernel/loop.c` aus 6.1
 unverändert bis auf die Laufwerkssperren (vk_owner weg – auf 5.x läuft
 alles unter klock) und `blk[].grp`; übersetzt mit `-2` ohne 32-Bit-

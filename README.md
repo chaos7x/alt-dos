@@ -170,8 +170,8 @@ CAT und `\DOS\LINUX.MAC`. 5.2 steht im Zweig `5.2` (`v5.2`), 5.1 in `5.1`,
   getippt; danach wartet der Kernel eine Sekunde): jede Zeile der
   `CONFIG.SYS` wird mit `[J,N]?` gefragt, dann „AUTOEXEC.CMD ausführen“
   und jede ihrer Zeilen (`REM` nicht); Esc führt den Rest ohne Fragen
-  aus. `CONFIG.SYS` bis 8 KB (vorher 4 KB – eine größere wurde still
-  übergangen, jetzt mit Meldung).
+  aus. `CONFIG.SYS` bis 16 KB (vorher 4, dann 8 KB – eine größere wird
+  mit Meldung übergangen); SETUP schreibt nie abgeschnitten zurück.
 - F5 beim Start (Notstart wie MS-DOS 6): nur die `BASEDEV=`-Zeilen der
   `CONFIG.SYS` gelten (Treiber für das Startlaufwerk, wie OS/2 – sie
   werden auch sonst vor allen anderen Zeilen geladen), keine

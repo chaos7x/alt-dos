@@ -5693,26 +5693,48 @@ static int find_boot_vol(void)
 }
 
 /* ---- Start ------------------------------------------------------------- */
-static char startup[8192];             /* CONFIG.SYS bis 8 KB (vorher 4 KB) */
+/* CONFIG.SYS bis 16 KB (vorher 512 Byte in DGROUP, dann 4 KB, bis
+   15.12.2026 8 KB in DGROUP - eine laengere Datei wird mit Meldung ganz
+   uebergangen) in einem Kernelsegment, das nach dem Lesen der letzten
+   Zeile wieder frei wird (wie main e91a3ec; DGROUP ist knapp) */
+#define CFG_MAX 16384
+static unsigned cfg_sel;
 
-/* Datei vom Laufwerk A: nach startup[] lesen; -> Laenge oder -1 */
+static void cfg_release(void)
+{
+    struct desc *d;
+    if (!cfg_sel)
+        return;
+    d = &gdt[cfg_sel >> 3];
+    mem_free((unsigned)((((unsigned long)d->base_hi << 16) | d->base_lo) >> 8),
+             (unsigned)((CFG_MAX + MEM_UNIT - 1) >> 8));
+    d->access = 0;
+    cfg_sel = 0;
+}
+
+/* Datei vom Startlaufwerk nach cfg_sel:0 lesen; -> Laenge oder -1 */
 static int read_cfg(const char *name)
 {
     struct ifs_file f;
     if (ifs_open(sys_drive, name, &f))
         return -1;
-    if (f.size > sizeof(startup)) {     /* sonst still ohne Treiber      */
-        vio_kputs(boot_session, "\xFE CONFIG.SYS gr\x94\xE1" "er als 8 KB - \x81" "bergangen\n");
+    if (f.size > CFG_MAX) {             /* sonst still ohne Treiber      */
+        vio_kputs(boot_session, "\xFE CONFIG.SYS gr\x94\xE1" "er als 16 KB - \x81" "bergangen\n");
         return -1;
     }
-    if (ifs_read(&f, 0, KDATA, (unsigned)startup, (unsigned)f.size) != (int)f.size)
+    if (!cfg_sel && (cfg_sel = kseg_alloc(CFG_MAX)) == 0)
         return -1;
+    if (ifs_read(&f, 0, cfg_sel, 0, (unsigned)f.size) != (int)f.size) {
+        cfg_release();
+        return -1;
+    }
     return (int)f.size;
 }
 
 /* naechste Zeile aus CONFIG.SYS: REM und Leerzeilen zaehlen nicht */
 static int next_line(unsigned *p, unsigned len, char *out)
 {
+    const char __far *startup = (const char __far *)((unsigned long)cfg_sel << 16);
     unsigned k;
     while (*p < len) {
         k = 0;
@@ -6452,6 +6474,7 @@ static void config_sys(void)
             }
         }
     }
+    cfg_release();
     cfg_hpfs_mod(boot_session);
     mount_mods();                       /* Partitionen fuer IFS-Module   */
     cd_drives();
