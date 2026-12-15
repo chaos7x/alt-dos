@@ -467,7 +467,9 @@ LPtoDP in oledh.c `draw`, 27a8a12 gui/oleclip.c (OLE-Zwischenablage,
 `ole_clip_task_end` in ole2.c, R_OLE Teil 3), cac0eea gui/olemon.c
 (Moniker, Bindekontext, ROT, `olemon` in GXFILES, OLE2 22/25/44-47 in
 ordinals.txt, `ole_mon_task_end`, R_OLE Teil 4, R_OLESV mit
-IPersistFile), CONHOST/NET/CALC/CLOCK/CONTROL
+IPersistFile), 57ef480 Verknuepfungen in gui/oledh.c (OleCreateLink*,
+IOleLink, "\1Ole", OLE2 11 in ordinals.txt, R_OLE Teil 5),
+CONHOST/NET/CALC/CLOCK/CONTROL
 auf Diskette 5; auf 5.x
 eigene Diskettenaufteilung prüfen.
 
