@@ -278,6 +278,7 @@ static void t_mdi(HINSTANCE hi)
     {
         RECT r;
         HWND c2, k;
+        char tb[40];
         c2 = CreateWindow("MDICLIENT", NULL, WS_CHILD | WS_CLIPCHILDREN | WS_VISIBLE |
                           WS_HSCROLL | WS_VSCROLL, 0, 0, 400, 250, f, (HMENU)2, hi, (LPSTR)&cc);
         lg_hex("MDI2.neu.Leisten", GetWindowLong(c2, GWL_STYLE) & 0x00300000L);
@@ -292,8 +293,12 @@ static void t_mdi(HINSTANCE hi)
         mc.szTitle = "K5";
         mc.x = 10; mc.y = 10; mc.cx = 100; mc.cy = 80;
         mc.style = WS_MAXIMIZE;
-        SendMessage(c2, WM_MDICREATE, 0, (LPARAM)(LPSTR)&mc);
+        k = (HWND)SendMessage(c2, WM_MDICREATE, 0, (LPARAM)(LPSTR)&mc);
         pump();
+        /* MULTIPAD (SDK): Kind mit WS_MAXIMIZE erscheint maximiert */
+        lg_yes("MDI2.max.gezoomt", IsZoomed(k));
+        GetWindowText(f, tb, sizeof(tb));
+        lg_str("MDI2.max.Rahmentitel", tb);
         lg_hex("MDI2.max.Leisten", GetWindowLong(c2, GWL_STYLE) & 0x00300000L);
         GetClientRect(c2, &r);
         lg_rect("MDI2.max.Client", &r);

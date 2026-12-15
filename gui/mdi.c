@@ -51,6 +51,7 @@ static struct mdi {
     HMENU wmenu;
     WORD first;
     BYTE maxed, nlist;
+    BYTE titled;                        /* Rahmentitel mit " - [Kind]"    */
     BYTE sbok;                          /* Leisten erlaubt: WS_H/VSCROLL beim Anlegen (Bit 0/1) */
     RECT rest;                          /* vor dem Vollbild (Client-Koord.) */
     HWND kid[NMDIC];                    /* Reihenfolge des Anlegens       */
@@ -81,11 +82,42 @@ int mdi_is_kid(HWND h)
     return mdp_kid(h) != 0;
 }
 
+/* Rahmentitel wie Windows 3.1 (R_MSG MDI2.max.Rahmentitel, MULTIPAD):
+   bei maximiertem aktivem Kind "Rahmen - [Kind]", sonst nur "Rahmen" */
+static char __far mt[84];
+static void mdi_title(struct mdi *m)
+{
+    struct wnd FAR *c = wptr(m->client), FAR *f, FAR *k = wptr(m->act);
+    short n, i;
+    if (!c || (f = wptr(c->parent)) == 0 || !(c->style & 0x40000000UL))
+        return;
+    fstrncpy(mt, w_text(f), 44);
+    n = fstrlen(mt);
+    if (m->titled)                              /* eigenen Zusatz weg     */
+        for (i = n - 1; i >= 0; i--)
+            if (mt[i] == ' ' && mt[i + 1] == '-' && mt[i + 2] == ' ' && mt[i + 3] == '[') {
+                mt[i] = 0;
+                n = i;
+                break;
+            }
+    m->titled = 0;
+    if (m->maxed && k && k->visible) {
+        mt[n] = ' '; mt[n + 1] = '-'; mt[n + 2] = ' '; mt[n + 3] = '[';
+        fstrncpy(mt + n + 4, w_text(k), 36);
+        n = fstrlen(mt);
+        mt[n] = ']'; mt[n + 1] = 0;
+        m->titled = 1;
+    }
+    if (fstrcmp(mt, w_text(f)))
+        SetWindowText(c->parent, mt);
+}
+
 /* Liste der Kinder im Fenster-Menue: Trennstrich + "&1 Titel" ... */
 static void mdi_menu(struct mdi *m)
 {
     short i, k = 0;
     static char t[72];
+    mdi_title(m);
     if (!m->wmenu)
         return;
     for (i = 0; i < m->nlist + 1; i++)          /* alte Eintraege weg     */
@@ -168,6 +200,7 @@ static void mdi_arrange(struct mdi *m, int tile)
     if (!n)
         return;
     m->maxed = 0;
+    mdi_title(m);
     if (tile) {
         for (cols = 1; cols * cols < n; cols++)
             ;
@@ -357,7 +390,7 @@ LONG WPROC mdi_client_proc(HWND h, WORD msg, WORD wp, DWORD lp)
         m->kid[i] = k;
         if (st & 0x01000000UL)                  /* WS_MAXIMIZE: gilt als */
             m->maxed = 1;                       /* maximiert (Windows)   */
-        ShowWindow(k, 1);
+        ShowWindow(k, m->maxed ? 3 : 1);        /* MULTIPAD: bleibt maximiert */
         mdi_act(m, k);
         mdi_menu(m);
         mdi_calcscroll(h);
@@ -413,12 +446,14 @@ LONG WPROC mdi_client_proc(HWND h, WORD msg, WORD wp, DWORD lp)
         mdi_act(m, wp);
         m->maxed = 1;
         ShowWindow(wp, 3);                      /* WS_MAXIMIZE, Lage in norm */
+        mdi_title(m);
         return 0;
     }
     case WM_MDIRESTORE:
         if (m && wptr(wp)) {
             m->maxed = 0;
             ShowWindow(wp, 9);
+            mdi_title(m);
         }
         return 0;
     case WM_MDITILE:
@@ -511,7 +546,7 @@ LONG API DefMDIChildProc(HWND h, WORD msg, WORD wp, DWORD lp)
             return 0;
         }
         if (m && (wp & 0xFFF0) == 0xF020 && m->maxed && m->act == h)
-            m->maxed = 0;                       /* SC_MINIMIZE           */
+            m->maxed = 0, mdi_title(m);         /* SC_MINIMIZE           */
         if (m && (wp & 0xFFF0) == SC_NEXTWINDOW) {
             send_msg(m->client, WM_MDINEXT, h, 0);
             return 0;

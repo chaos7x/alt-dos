@@ -672,8 +672,9 @@ Rückport 5.x; 4. Multimedia, PCMCIA, Win32s, USB (alle vor 7.0);
   Haken, DDE und DDEML, 1 gewollt, 14.12.2026; Funde mit den
   SDK-Werkzeugen (WM_CTLCOLOR der Steuerelemente, CW_USEDEFAULT,
   Importe nach Modulname) und SDK-Beispielen (Dialoglage, PC_EXPLICIT,
-  Menü rechtsbündig, Listenleiste, Maus unter neuem Fenster),
-  15.12.2026; OLE 2 macht die
+  Menü rechtsbündig, Listenleiste, Maus unter neuem Fenster; zweiter
+  Durchgang: Titel überlappter Fenster, Kind-Titelleisten, MDI-Kind
+  maximiert, SetWindowsHook), 15.12.2026; OLE 2 macht die
   Archivprogramm-Sitzung, die R_GDI-Ellipsenreste zum Schluss) –
   `docs/WIN16-TEST.md`.
 - **GUI mit 2 MB** erledigt (11.12.2026, vom Nutzer vorgezogen: der

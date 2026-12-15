@@ -1380,10 +1380,37 @@ nebeneinander verglichen. Daraus:
   Kindfenster schickt AT-DOS weiter nicht (Trefferstelle selbst
   ermittelt), deshalb „frei“.
 
+Zweiter Durchgang: alle 62 Programme und 13 der 14 DLLs gebaut – die
+Assembler-Teile (cmacros.inc) mit MASM aus dem DDK im MS-DOS der
+Referenz-VM, BOUNCER mit einem eigenen kleinen Ersatz für SCRNSAVE.LIB;
+INSTVER fehlt (DOS-Installationsprogramm plus DLL ohne Gastprogramm).
+Alles nur lokal unter /tmp, nichts davon im Repository. Daraus:
+
+- **USER.Ueberlappt** (R_USER): Hauptfenster ohne WS_CHILD/WS_POPUP
+  bekommen immer WS_CAPTION, alle Fenster ohne WS_CHILD
+  WS_CLIPSIBLINGS – auch Popups (EXPENSE und HFORM legen ihr Fenster
+  nur mit WS_SYSMENU an, AT-DOS zeichnete weder Titel noch Menü).
+  Titelleisten von Kindfenstern (nicht MDI) zeichnet Windows immer
+  inaktiv, auch wenn das Hauptfenster aktiv ist (PENAPP, `nc_paint`).
+- **USER.Seq.MDI2.max** (R_MSG): Ein MDI-Kind mit WS_MAXIMIZE in
+  WM_MDICREATE bleibt maximiert (AT-DOS stellte es mit SW_SHOWNORMAL
+  wieder her), der Rahmen heißt dann „Rahmen - [Kind]“ wie bei jedem
+  maximierten aktiven Kind (MULTIPAD, `mdi_title` in mdi.c).
+- **IPC.Hook.SetWindowsHook.MsgFilter** (R_IPC): Die alte
+  Schnittstelle liefert bei WH_MSGFILTER die Kennung des neuen Hakens,
+  nicht 0 (MAKEAPP prüft darauf und endete sofort); bei WH_GETMESSAGE
+  bleibt es bei 0.
+
 Gesehen, aber kein Fehler: grauer Arbeitsbereich in MDI-Programmen
 (Farbschema von AT-DOS), andere Schriftbreiten (eigene Systemschrift),
 TTY mit senkrechter Leiste (die OEM-Schrift 8×12 „Terminal“ fehlt,
-AT-DOS nimmt 8×16), gepunkteter Bogen in OUTPUT (bekannter R_GDI-Rest).
+AT-DOS nimmt 8×16), gepunkteter Bogen in OUTPUT (bekannter R_GDI-Rest),
+MUSTEST (die mit Watcom gebaute MUSCROLL.DLL ruft GetSysColor mit
+unsinnigen Nummern, auch unter Windows), DBWIN aus den Quellen (DLL
+und Programm heißen beide DBWIN, beide Systeme lehnen die Importe ab;
+das fertige DBWIN des SDK läuft). Gewollt anders: ein Programm, dem
+eine DLL fehlt, startet AT-DOS trotzdem und beendet es erst beim
+ersten Aufruf; Windows meldet „Datei nicht gefunden“ und startet nicht.
 
 ## Grenzen und Regeln
 

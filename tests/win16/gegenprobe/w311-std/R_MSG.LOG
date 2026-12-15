@@ -139,6 +139,8 @@ USER.Seq.MDI.Klick.Client.eigeneTask ja
 USER.Seq.MDI.raus.Leisten 0
 USER.Seq.MDI2.neu.Leisten 0
 USER.Seq.MDI2.raus.Leisten 100000
+USER.Seq.MDI2.max.gezoomt ja
+USER.Seq.MDI2.max.Rahmentitel "MDI - [K5]"
 USER.Seq.MDI2.max.Leisten 0
 USER.Seq.MDI2.max.Client 0,0,400,250
 USER.Seq.MDI2.max.aktiv 1

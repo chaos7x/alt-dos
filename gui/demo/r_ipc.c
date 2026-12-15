@@ -461,6 +461,11 @@ static void t_hook(void)
         lg_yes("SetWindowsHook.alt0", o == 0);
         lg_yes("UnhookWindowsHook", UnhookWindowsHook(WH_GETMESSAGE, p));
         lg_yes("UnhookWindowsHook.nochmal", UnhookWindowsHook(WH_GETMESSAGE, p));
+        /* MAKEAPP (SDK) bricht ab, wenn SetWindowsHook(WH_MSGFILTER) 0 liefert */
+        o = SetWindowsHook(WH_MSGFILTER, p);
+        lg_yes("SetWindowsHook.MsgFilter.alt0", o == 0);
+        lg_env("SetWindowsHook.MsgFilter.Wert", (long)(DWORD)o);
+        UnhookWindowsHook(WH_MSGFILTER, p);
     }
     DestroyWindow(hw);
     q_clr();

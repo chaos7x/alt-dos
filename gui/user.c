@@ -610,8 +610,9 @@ static void nc_paint(struct wnd FAR *w)
     HDC dc;
     short b = wnd_border(w), l = w->wr.left, t = w->wr.top, r = w->wr.right, bt = w->wr.bottom;
     int act = top_of(w) && HW(top_of(w) - ww) == active;
-    if ((w->style & WS_CHILD) && mdi_is_kid(HW(w - ww)))
-        act = act && mdi_kid_active(HW(w - ww));
+    if (w->style & WS_CHILD)                    /* wie Windows 3.1: Kinder */
+        act = mdi_is_kid(HW(w - ww)) ?          /* ausser MDI immer inaktiv */
+              act && mdi_kid_active(HW(w - ww)) : 0;    /* (R_USER KindTitel) */
     if (!w->visible || !b && (w->style & WS_CAPTION) != WS_CAPTION &&
         !(w->style & (WS_VSCROLL | WS_HSCROLL)))
         return;
@@ -2966,8 +2967,10 @@ HWND API CreateWindowEx(DWORD ex, LPCSTR cname, LPCSTR title, DWORD style,
     w->used = 1;
     w->cls = c + 1;
     w->style = style & ~(WS_VISIBLE | WS_MINIMIZE | WS_MAXIMIZE);   /* erst nach */
-    if (!(style & (WS_CHILD | 0x80000000UL)))  /* wie Windows: ueberlappte */
-        w->style |= 0x04000000UL;               /* Fenster WS_CLIPSIBLINGS  */
+    if (!(style & WS_CHILD))                    /* wie Windows (R_USER      */
+        w->style |= 0x04000000UL;               /* Ueberlappt): WS_CLIPSIB- */
+    if (!(style & (WS_CHILD | 0x80000000UL)))  /* LINGS, ueberlappte immer */
+        w->style |= WS_CAPTION;                 /* mit Titel (EXPENSE)      */
     w->exstyle = ex;                            /* WM_CREATE (wnd_state) */
     w->internal = cl[c].internal;
     w->proc = cl[c].proc;

@@ -1147,11 +1147,12 @@ BOOL API UnhookWindowsHookEx(DWORD hh)
 }
 
 /* alte Schnittstelle (Windows 3.0): Rueckgabe wie gemessen 0 beim ersten
-   Haken der Art; DefHookProc (user2.c) reicht nicht weiter */
+   Haken der Art, bei WH_MSGFILTER aber die Kennung (R_IPC, MAKEAPP bricht
+   sonst ab); DefHookProc (user2.c) reicht nicht weiter */
 DWORD API SetWindowsHook(short id, DWORD proc)
 {
-    SetWindowsHookEx(id, proc, 0, (WORD)(cur_task + 1));
-    return 0;
+    DWORD h = SetWindowsHookEx(id, proc, 0, (WORD)(cur_task + 1));
+    return id == WH_MSGFILTER ? h : 0;
 }
 
 BOOL API UnhookWindowsHook(short id, DWORD proc)

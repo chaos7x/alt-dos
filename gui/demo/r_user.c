@@ -797,6 +797,73 @@ static void t_mbar(void)
     UnregisterClass("R_CWDef", inst);
 }
 
+static void kindtitel(void);
+
+/* Ueberlappte Fenster ohne WS_CAPTION (SDK-Beispiel EXPENSE): Windows 3.1
+   ergaenzt WS_CAPTION und WS_CLIPSIBLINGS, Popups bleiben, wie sie sind */
+static void ovl(LPCSTR key, DWORD st)
+{
+    HWND w;
+    RECT wr;
+    POINT pt;
+    char nm[32];
+    w = CreateWindow("R_CWDef", "O", st, 20, 20, 300, 120, 0, 0, inst, NULL);
+    GetWindowRect(w, &wr);
+    pt.x = pt.y = 0;
+    ClientToScreen(w, &pt);
+    wsprintf(nm, "%s.Stil", key);
+    lg_hex(nm, GetWindowLong(w, GWL_STYLE));
+    wsprintf(nm, "%s.Titel", key);
+    lg_yes(nm, pt.y - wr.top >= GetSystemMetrics(SM_CYCAPTION) - 1);
+    wsprintf(nm, "%s.Rand", key);
+    lg_yes(nm, pt.x > wr.left);
+    DestroyWindow(w);
+}
+
+static void t_ovl(void)
+{
+    WNDCLASS wc;
+    lg_group("USER.Ueberlappt");
+    wc.style = 0; wc.lpfnWndProc = RProc; wc.cbClsExtra = 0; wc.cbWndExtra = 0;
+    wc.hInstance = inst; wc.hIcon = 0; wc.hCursor = 0;
+    wc.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1);
+    wc.lpszMenuName = 0; wc.lpszClassName = "R_CWDef";
+    RegisterClass(&wc);
+    ovl("SysMenu", WS_OVERLAPPED | WS_SYSMENU | WS_MINIMIZEBOX);
+    ovl("Nackt", WS_OVERLAPPED);
+    ovl("Rahmen", WS_OVERLAPPED | WS_THICKFRAME);
+    ovl("Popup", WS_POPUP | WS_SYSMENU);
+    ovl("PopupRand", WS_POPUP | WS_BORDER);
+    kindtitel();
+    UnregisterClass("R_CWDef", inst);
+}
+
+/* Titelleiste eines Kindfensters mit WS_CAPTION (SDK-Beispiel PENAPP):
+   Windows 3.1 zeichnet sie inaktiv, auch wenn das Hauptfenster aktiv ist */
+static void kindtitel(void)
+{
+    HWND w, k;
+    HDC d;
+    COLORREF c;
+    MSG ms;
+    int i;
+    w = CreateWindow("R_CWDef", "T", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 20, 20,
+                     300, 200, 0, 0, inst, NULL);
+    k = CreateWindow("R_CWDef", "K", WS_CHILD | WS_BORDER | WS_CAPTION | WS_VISIBLE,
+                     10, 10, 200, 100, w, (HMENU)5, inst, NULL);
+    SetActiveWindow(w);
+    UpdateWindow(w);
+    for (i = 0; i < 50 && PeekMessage(&ms, 0, 0, 0, PM_REMOVE); i++)
+        DispatchMessage(&ms);
+    d = GetWindowDC(k);
+    c = GetPixel(d, 170, 4);
+    lg_str("KindTitel", c == GetNearestColor(d, GetSysColor(COLOR_ACTIVECAPTION)) ? "aktiv" :
+           c == GetNearestColor(d, GetSysColor(COLOR_INACTIVECAPTION)) ? "inaktiv" : "anders");
+    ReleaseDC(k, d);
+    lg_yes("KindTitel.Hauptfenster.aktiv", GetActiveWindow() == w);
+    DestroyWindow(w);
+}
+
 int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
 {
     inst = hi;
@@ -815,6 +882,7 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     t_env();
     t_cwdef();
     t_mbar();
+    t_ovl();
     lg_close();
     return 0;
 }

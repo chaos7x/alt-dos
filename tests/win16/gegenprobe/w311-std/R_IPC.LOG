@@ -74,6 +74,8 @@ IPC.Hook.Unhook.falsch nein
 IPC.Hook.SetWindowsHook.alt0 ja
 IPC.Hook.UnhookWindowsHook ja
 IPC.Hook.UnhookWindowsHook.nochmal nein
+IPC.Hook.SetWindowsHook.MsgFilter.alt0 nein
+env.IPC.Hook.SetWindowsHook.MsgFilter.Wert 1263015384
 IPC.DDE.Atom.gleich ja
 IPC.DDE.Atom.C000+ ja
 IPC.DDE.Atom.Name.len 9
