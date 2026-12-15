@@ -458,7 +458,10 @@ OleReg*, GetClassFile; `olereg` in GXFILES), c8dd2c3 gui/olerpc.c
 (Querruf zwischen Tasks, `olerpc` in GXFILES, `ole_xpend`/`user_sent_wait`
 in user.c, `ole_task_end` in krnl.c, CoGetClassObject startet Server,
 `gcs_hi` bis vor main13_DATA in main.c + Prüfung in build.sh, Tests
-gui/demo/r_ole.c/r_olesv.c), CONHOST/NET/CALC auf Diskette 5; auf 5.x
+gui/demo/r_ole.c/r_olesv.c), 7095b2f gui/oledh.c (Standard-Handler,
+Bildcache, OleCreate/OleLoad/OleDraw, `oledh` in GXFILES, OLE2 58/59/69
+in ordinals.txt, ReleaseStgMedium TYMED_MFPICT), CONHOST/NET/CALC/CLOCK
+auf Diskette 5; auf 5.x
 eigene Diskettenaufteilung prüfen.
 
 (71) Systemverzeichnisse (main ff5aeee, `docs/SYSTEM-DATEN.md`
