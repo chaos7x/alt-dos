@@ -521,7 +521,12 @@ WM_PARENTNOTIFY + WM_MOUSEACTIVATE beim Abholen, DefWindowProc
 WM_MOUSEACTIVATE an die Eltern),
 b01a692 Standard-Handler (oledh.c oo_enumverbs/oo_usertype erst
 Registrierung, dann Server),
-CONHOST/NET/CALC/CLOCK/CONTROL
+b11c707 OLE2DISP/OLE2NLS eingebaut (neu gui/odisp.c, gui/onls.c,
+gui/demo/r_disp.c + Soll; exports.c disp_native + gui_now (DGROUP-Puffer
+fuer DosGetDateTime, auch ole2.c CoFileTimeNow), ole2.c odisp_data,
+mkexp.py MODS, ordinals.txt; x87 per #pragma aux – auf dem 286 braucht
+das einen 287, sonst Gleitkomma-Umwandlungen sperren),
+CONHOST/NET/CALC/CLOCK/CONTROL/WINFILE
 auf Diskette 5; auf 5.x
 eigene Diskettenaufteilung prüfen.
 
