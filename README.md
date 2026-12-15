@@ -74,7 +74,11 @@ CAT und `\DOS\LINUX.MAC`. 5.2 steht im Zweig `5.2` (`v5.2`), 5.1 in `5.1`,
   bedient ein losgelöstes SMBCLI im Ring 3 (FAPI 93, `DosUfs`), Programme
   und die Kompatibilitätsbox sehen ein normales Laufwerk. Dazu `NET`
   (USE, VIEW, TIME, CONFIG, STATISTICS, HELP), `NET1` (USER/GROUP/ACCOUNTS
-  /DOMAIN), `KINIT`/`KLIST`/`KDESTROY`, `DOMJOIN`, `LOGON`, `HOSTNAME`.
+  /DOMAIN), `KINIT`/`KLIST`/`KDESTROY`, `DOMJOIN`, `LOGON`, `HOSTNAME`,
+  `GPUPDATE` (Gruppenrichtlinien: Laufwerke, Drucker, Firewall,
+  `Software\Policies` für CMD, REG, TASKMAN, SNTP). Registrierung wie
+  unter 6.x: `REG`, der Dienst `REGSRV` startet bei Bedarf, Dateien in
+  `\DOS\SYSTEM\CONFIG`.
   Auf dem 286 bestimmt die Signatur je Nachricht das Tempo; mit
   `NET USE … /NOSIGN` bzw. `SMBCLI … -m SMB2` bietet AT-DOS nur SMB 2.x an
   und signiert nur, wenn der Server es verlangt (`server signing` nicht

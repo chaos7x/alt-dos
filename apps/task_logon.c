@@ -2,7 +2,7 @@
 /*
  * LOGON.EXE - Anmeldung an der Domaene (AT-DOS 6.3)
  *
- *   LOGON [Name] [/NOHOME] [/Q]
+ *   LOGON [Name] [/NOHOME] [/NOGPO] [/Q]
  *
  * Gedacht fuer AUTOEXEC.CMD eines Rechners, der mit DOMJOIN beigetreten
  * ist. Ablauf wie die Anmeldung von Windows NT an einer Domaene:
@@ -19,6 +19,8 @@
  *      homeDirectory des Kontos lesen, \\Rechner\Freigabe mit NET USE
  *      verbinden (Kerberos), HOMEDRIVE/HOMESHARE/HOMEPATH setzen.
  *   5. gemerkte Netzlaufwerke: NET USE /RESTORE (NET USE /PERSISTENT).
+ *   6. Laufwerkszuordnungen der Gruppenrichtlinien: GPUPDATE /Q (6.6,
+ *      ohne GPUPDATE.EXE oder mit /NOGPO entfaellt der Schritt).
  *   Ist das Maschinenkennwort aelter als 30 Tage, ruft LOGON vorher
  *   DOMJOIN /RENEW /Q.
  * ERRORLEVEL: 0 ok, 1 Anmeldung gescheitert, 2 Aufruf, 3 angemeldet, aber
@@ -314,21 +316,34 @@ static void restore(void)
     DosExecPgm(cl, EXEC_SYNC);
 }
 
+/* Laufwerke aus den Gruppenrichtlinien (GPUPDATE meldet selbst) */
+static void gpupdate(void)
+{
+    static char cl[64];
+    if (FAPI_FAILED(DosGetEnv("COMSPEC", cl, sizeof(cl))) || !cl[0])
+        scopy(cl, "C:", sizeof(cl));
+    cl[2] = 0;
+    scat(cl, "\\DOS\\GPUPDATE.EXE /Q", sizeof(cl));
+    DosExecPgm(cl, EXEC_SYNC);          /* fehlt es: nichts zu tun        */
+}
+
 void main(void)
 {
     char *a;
     const char *e;
-    unsigned i, nohome = 0, tries;
+    unsigned i, nohome = 0, nogpo = 0, tries;
 
     DosGetArgs(args);
     for (a = skip(args); *a; a = next_word(a)) {
         word(a, w, sizeof(w));
-        if (w[0] == '/' && up(w[1]) == 'N')
+        if (w[0] == '/' && same(w, "/NOGPO"))
+            nogpo = 1;
+        else if (w[0] == '/' && up(w[1]) == 'N')
             nohome = 1;
         else if (w[0] == '/' && up(w[1]) == 'Q')
             quiet = 1;
         else if (w[0] == '/' || w[0] == '-')
-            fail("LOGON [Name] [/NOHOME] [/Q]   an der Dom\x84ne anmelden", 2);
+            fail("LOGON [Name] [/NOHOME] [/NOGPO] [/Q]   an der Dom\x84ne anmelden", 2);
         else
             scopy(user, w, sizeof(user));
     }
@@ -415,6 +430,8 @@ void main(void)
     if (!nohome)
         home();
     restore();
+    if (!nogpo)
+        gpupdate();
     cr_zero(&df, sizeof(df));
     DosExit(0);
 }

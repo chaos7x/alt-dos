@@ -18,6 +18,8 @@ REM   Ausgaben nach NUL), bis 8 Zeilen; ohne Pfad: Stamm, \DOS, \DOS\SYSTEM
 REM RUN=PRINT.EXE /WORK
 REM Zeitplandienst fuer AT (endet gleich, wenn nichts geplant ist)
 RUN=AT.EXE /SERVICE
+REM Registrierungsdatenbank REGSRV startet bei Bedarf (REG, GPUPDATE)
+REM RUN=REGSRV.EXE
 REM BUFFERS=n    Untergrenze des Platten-Cache in Sektoren (1-99)
 BUFFERS=20
 REM CACHE=kb,s,max  Platten-Cache im Kernel: Mindestgroesse in KB,

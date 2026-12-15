@@ -12,9 +12,17 @@
  * COMPUTERNAME in der Umgebung des aufrufenden CMD (wie bei Windows).
  * Ohne TCPIP.SYS nur Datei und Umgebung. Vorgabe von TCPIP.SYS: /HOST:
  * oder "ATDOS". ERRORLEVEL: 0 ok, 1 Fehler, 2 Aufruf.
+ * Seit 6.6 auch in der Registry (HKLM\SYSTEM\CurrentControlSet\Control\
+ * ComputerName\ComputerName, Wert ComputerName wie NT): laeuft REGSRV,
+ * schreibt HOSTNAME Name auch dorthin; REG ADD dort aendert die Datei mit.
  */
 #include "fapi.h"
 #include "util.h"
+#include "regcli.h"
+
+/* Registry (docs/REGISTRY.md Stufe 3): Wert wie bei NT; REGSRV fuehrt
+   die Datei mit, /LOAD liest beim Start nur die Datei */
+#define CN_KEY "HKLM\\SYSTEM\\CurrentControlSet\\Control\\ComputerName\\ComputerName"
 
 #define DosNet(fn, p, n)    fapi_call(FAPI_NET, (fn), (unsigned short)(p), (n))
 
@@ -123,6 +131,8 @@ void main(void)
         DosWrite(h, w, slen(w));
         DosWrite(h, "\r\n", 2);
         DosClose(h);
+        rc_nostart();                   /* nur, wenn der Dienst laeuft   */
+        rc_set_str(CN_KEY, "ComputerName", w);
         apply(w, quiet);
         DosExit(0);
     }

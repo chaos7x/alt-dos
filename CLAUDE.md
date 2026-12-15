@@ -202,11 +202,11 @@ arc386.asm und aes_enc32/gmul32 in crypt386.asm sind 386-Code und
 bleiben auf 5.x draußen – nur die `#ifdef CPU386`-Blöcke in sha512.c,
 crypto.c, lzma.c, lzmaenc.c, flate.c, lzh.c, task_7za.c mitnehmen (die
 C-Fassung im `#else` gilt dort weiter), build.sh-Zeilen nicht.
-(36) Registry Stufe 3 (main 9a16e8f): REGSRV spiegelt HOSTNAME
+(36) erledigt 15.12.2026 – Registry Stufe 3 (main 9a16e8f): REGSRV spiegelt HOSTNAME
 (`mir[]`, mirror_in/out in task_regsrv.c), regcli `rc_nostart`,
 HOSTNAME trägt in die Registry ein – reiner C-Code, mit REGSRV
 übernehmbar.
-(37) Registry Stufe 3, mehrzeilig (main 919d16c): FIREWALL.INI als
+(37) erledigt 15.12.2026 – Registry Stufe 3, mehrzeilig (main 919d16c): FIREWALL.INI als
 REG_MULTI_SZ (`multi` in `mir[]`, m_rules/m_multi_out), dazu die
 Korrektur in task_reg.c (REG QUERY ohne `\0` am Ende).
 (38) erledigt 14.12.2026 – Versionsnummer zentral (main 73ddb44): Datei `VERSION`, build.sh
@@ -217,23 +217,23 @@ FAPI_VERSION-Regel übernehmen (Build-Nummer 240.n bleibt).
 FWR_DENY/FWR_OUT, fw_opol, fw_out in tcp_connect/sk_send/net_ping,
 fw_local), fapi_abi.h (FW_OPOL, opol), FIREWALL.EXE DENY/OUT/POLICY/
 SAVE, NC/PING-Meldung – reiner C-Code, TCPIP.SYS baut auf 5.x mit -2.
-(40) Registry Stufe 3, NETUSE.LST (main 13721b9): netuse_in/out in
+(40) erledigt 15.12.2026 – Registry Stufe 3, NETUSE.LST (main 13721b9): netuse_in/out in
 task_regsrv.c (HKCU\Network\<L> wie NT, SaveConnections) – reiner
 C-Code, mit REGSRV übernehmbar.
-(41) Gruppenrichtlinie Registry.pol + Firewall (main 055ab21):
+(41) erledigt 15.12.2026 – Gruppenrichtlinie Registry.pol + Firewall (main 055ab21):
 GPUPDATE Rechnerseite und Registry.pol -> Software\Policies, FIREWALL
 liest WindowsFirewall-Richtlinie (FWR_GPO 08h in fapi_abi.h), regcli.c
 RC_TRACE statt RC_SEGDS für rc_trace, regcli_s.o in build.sh, KINIT auf
 Diskette 2 – reiner C-Code; Platz auf den 5.x-Disketten prüfen.
-(42) Weitere Richtlinien-Abnehmer (main 545cf0d): apps/polcli.c (neu,
+(42) erledigt 15.12.2026 (TASKMGR-Teil kommt mit dem GUI-Rückport) – Weitere Richtlinien-Abnehmer (main 545cf0d): apps/polcli.c (neu,
 in build.sh für cmd/taskman/taskmgr/sntp), DisableCMD in CMD,
 DisableRegistryTools in REG, DisableTaskMgr in TASKMGR/TASKMAN, W32Time
 in SNTP, GPUPDATE leert auch CurrentVersion\Policies – reiner C-Code;
 CMD-Größe auf Diskette 1 von 5.x prüfen.
-(43) Printers.xml in GPUPDATE (main 1da7c8b): SharedPrinter -> NET USE
+(43) erledigt 15.12.2026 – Printers.xml in GPUPDATE (main 1da7c8b): SharedPrinter -> NET USE
 LPTn, Standarddrucker über Device in HKCU\...\Windows NT\CurrentVersion\
 Windows – reiner C-Code; DGROUP von GPUPDATE (main F354h) beachten.
-(44) Rechnerticket in GPUPDATE (main 79c10ab): Computerteil als NAME$
+(44) erledigt 15.12.2026 – Rechnerticket in GPUPDATE (main 79c10ab): Computerteil als NAME$
 mit dem Kennwort aus DOMAIN.KEY, Ablage %TEMP%\KRB5MACH.DAT, auch ohne
 Anmeldung; REM-Beispiel in AUTOEXEC.CMD – reiner C-Code; DGROUP von
 GPUPDATE (main F522h) beachten.

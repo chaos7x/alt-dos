@@ -728,6 +728,23 @@ um (auch DH_CPTAB), Tasten über `cp_ktab`. Geprüft QEMU isapc 4 MB
 Α (80h) heißt in 737 Α, in 437 `_A.TXT`; Alt+Esc wechselt den
 Zeichensatz) und 86Box mr286 (ET4000/W32i) und n386 (GD5434): Wechsel
 437 ↔ 737 mit Alt+Esc hin und zurück.
+Registrierung und Gruppenrichtlinien (15.12.2026, aus main 0fbb6d6,
+5fc3d63, 4496b5a, 9a16e8f, 919d16c, 13721b9, 055ab21, 545cf0d, 1da7c8b,
+79c10ab; Merkliste (36), (37), (40)–(44)): REGSRV.EXE (startet bei
+Bedarf aus regcli, Dateien in `\DOS\SYSTEM\CONFIG`, spiegelt HOSTNAME,
+FIREWALL.INI als REG_MULTI_SZ und NETUSE.LST nach HKCU\Network), REG.EXE,
+GPUPDATE.EXE (Rechner- und Benutzerteil, Registry.pol, Laufwerke,
+Printers.xml, Rechnerticket NAME$), polcli.c für CMD (DisableCMD),
+REG (DisableRegistryTools), TASKMAN (DisableTaskMgr), SNTP (W32Time);
+FIREWALL liest die Firewall-Richtlinie (`FWR_GPO`). REG/GPUPDATE/REGSRV
+auf Diskette 2, CMD.EXE +724 Byte (Diskette 1: 2.560 Byte frei). Reine
+Programmlogik, geprüft in QEMU isapc 4 MB mit NE2000 ISA: REG ADD/QUERY,
+HOSTNAME-Spiegel, DisableRegistryTools und DisableCMD wirken; gegen einen
+Samba-AD-Testserver GPUPDATE /V mit Rechnerticket (Firewall-Regeln „G“,
+POLICY OUT DENY), nach KINIT Benutzerteil (DisableCMD/DisableTaskMgr,
+Drucker LPT3), NET USE erscheint unter HKCU\Network; `fsck.fat` sauber.
+Der TASKMGR-Teil von (42) und regcli in der GUI kommen mit dem
+GUI-Rückport.
 Loop/DoubleSpace/DriveSpace/PACKDISK erledigt: `kernel/loop.c` aus 6.1
 unverändert bis auf die Laufwerkssperren (vk_owner weg – auf 5.x läuft
 alles unter klock) und `blk[].grp`; übersetzt mit `-2` ohne 32-Bit-
