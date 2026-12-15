@@ -3998,8 +3998,10 @@ DWORD API GetTextExtent(HDC h, LPCSTR s, short n)
     int t = d ? font_tt(d->font, 0) : -1;
     if (!d && GXMF(h))
         return 0;
-    if (t >= 0)                         /* leer: 0/0 wie Windows 3.1     */
-        return n <= 0 ? 0 : MAKELONG(DSX(d, tx_width(d, h, t, s, n) + tt_overhang(t)),
+    if (n <= 0)                         /* leer: 0/0 wie Windows 3.1,    */
+        return 0;                       /* jede Schrift (R_TXT leer.*)   */
+    if (t >= 0)
+        return MAKELONG(DSX(d, tx_width(d, h, t, s, n) + tt_overhang(t)),
                                      DSY(d, tt_metrics(t)->height));
     return MAKELONG(n * FONT_W, FONT_H);
 }

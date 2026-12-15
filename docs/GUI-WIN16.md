@@ -4064,10 +4064,39 @@ GlobalLock gab 000F:0000 zurück (Schutzverletzung). `w16_pmdb` baut für
 gewöhnliche Module bei Bedarf eine Moduldatenbank wie für die
 selbstladenden (Kopf und Tabellen wie in der Datei, Segmenttabelle mit
 Griffen, Modulverweise als Handles, OFSTRUCT mit Pfad), GlobalLock auf
-ein Modul-Handle liefert sie. Offen bei 1-2-3: Inhaltszeile zeigt nach
-einer Formel den alten Wert, Reste des Begrüßungsdialogs werden nicht
-übermalt; die Jahreszahl in der Statuszeile („15.12.126“) ist ein
-Jahr-2000-Fehler von 1-2-3 selbst.
+ein Modul-Handle liefert sie. Die Jahreszahl in der Statuszeile
+(„15.12.126“) ist ein Jahr-2000-Fehler von 1-2-3 selbst.
+
+Nachtrag 6 (15.12.2026): **Vergleich mit 1-2-3 in echtem WfW 3.11.**
+Die Referenz-VM (WfW 3.11 auf MS-DOS 6.22, `docs/WIN16-TEST.md`) wurde
+neu aufgesetzt, 1-2-3 R5 als Kopie des installierten Baums darin
+gestartet; ein kleines Messprogramm (nicht im Repository) schrieb den
+Fensterbaum und die Lage der Inhaltszeile mit.
+- **Reste des Dialogs „New File“ unten und rechts** (Kästchen „Create a
+  plain worksheet“): der MDI-Client von 1-2-3 (Stil WS_HSCROLL|
+  WS_VSCROLL) zeigte eigene Bildlaufleisten, weil das Tabellenfenster
+  mit WS_MAXIMIZE über das Client-Rechteck hinausragt; sein
+  Arbeitsbereich schnitt so die Bildlaufleisten von 1-2-3 ganz weg (sie
+  zeichneten, aber mit leerer Beschneidung). Wie Windows 3.1 (R_MSG
+  „MDI.raus.*“, „MDI2.*“): ein maximiertes Kind – auch ohne
+  WM_MDIMAXIMIZE, nur mit WS_MAXIMIZE angelegt – blendet die Leisten des
+  Clients aus, und Leisten gibt es nur, wenn der Client mit
+  WS_HSCROLL/WS_VSCROLL angelegt wurde (`mdi_calcscroll`, `sbok`).
+- GetTextExtent mit leerer Zeichenkette ist in Windows 3.1 für jede
+  Schrift 0/0 (R_TXT „Ausmass.leer.*“, auch TrueType); die
+  Systemschrift lieferte bei uns die Zeilenhöhe.
+- **Offen: Inhaltszeile.** In Windows bleibt `panel_edit` die ganze Zeit
+  16 Punkte hoch; bei uns setzt 1-2-3 sie nach dem Bestätigen einer
+  Eingabe per SetWindowPos auf die Höhe -2 (Windows kappt negative
+  Größen bei SetWindowPos/MoveWindow auf 0, bei CreateWindow nicht –
+  gemessen). Die Höhe stammt aus einem GetTextExtent mit leerer
+  Zeichenkette beim Start der Bearbeitung; warum 1-2-3 diesen Weg unter
+  Windows nicht nimmt, ist ungeklärt. Probeweise ohne Wirkung: neue Lage
+  in WM_WINDOWPOSCHANGING mitgeben und Änderungen übernehmen, gepostete
+  Nachrichten vor Tastatureingaben ausliefern (beides wie Windows,
+  aber nicht übernommen, weil es hier nichts änderte). Danach fehlt
+  bei uns auch das Gitter der Tabelle unterhalb der bearbeiteten Zeile
+  bis zum nächsten Neuzeichnen.
 
 ## OLE 2 Stufe 1: Programme mit OLE 2 starten (14.12.2026, 6.6)
 

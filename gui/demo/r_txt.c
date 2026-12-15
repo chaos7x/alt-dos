@@ -447,6 +447,21 @@ static void ext(LPCSTR n, DWORD e)
     lg_raw(n, v);
 }
 
+/* Leere Zeichenkette: Breite und ob die Hoehe die Schrifthoehe ist
+   (H), sonst 0 oder x - schriftunabhaengig fuer TrueType/System */
+static void ext_leer(HDC d, LPCSTR n, HFONT f)
+{
+    TEXTMETRIC tm;
+    HFONT o = SelectObject(d, f);
+    DWORD e;
+    GetTextMetrics(d, &tm);
+    e = GetTextExtent(d, "", 0);
+    wsprintf(v, "%d/%s", LOWORD(e), (LPSTR)(HIWORD(e) == (WORD)tm.tmHeight ? "H"
+             : HIWORD(e) ? "x" : "0"));
+    lg_raw(n, v);
+    SelectObject(d, o);
+}
+
 static void extents(HDC d)
 {
     static int t2[2] = { 30, 60 };
@@ -457,6 +472,15 @@ static void extents(HDC d)
     int n;
     lg_group("TXT.Ausmass");
     ext("leer", GetTextExtent(d, "", 0));
+    {
+        HFONT a = CreateFont(-16, 0, 0, 0, 400, 0, 0, 0, ANSI_CHARSET,
+                             OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS, DEFAULT_QUALITY,
+                             DEFAULT_PITCH | FF_SWISS, "Arial");
+        ext_leer(d, "leer.tt", a);
+        DeleteObject(a);
+        ext_leer(d, "leer.sys", GetStockObject(SYSTEM_FONT));
+        ext_leer(d, "leer.ansivar", GetStockObject(ANSI_VAR_FONT));
+    }
     ext("A", GetTextExtent(d, "A", 1));
     ext("AB", GetTextExtent(d, "AB", 2));
     ext("A B", GetTextExtent(d, "A B", 3));

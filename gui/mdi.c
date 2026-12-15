@@ -51,6 +51,7 @@ static struct mdi {
     HMENU wmenu;
     WORD first;
     BYTE maxed, nlist;
+    BYTE sbok;                          /* Leisten erlaubt: WS_H/VSCROLL beim Anlegen (Bit 0/1) */
     RECT rest;                          /* vor dem Vollbild (Client-Koord.) */
     HWND kid[NMDIC];                    /* Reihenfolge des Anlegens       */
 } md[NMDI];
@@ -206,26 +207,28 @@ void mdi_calcscroll(HWND client)
     struct wnd FAR *c = wptr(client);
     struct mdi *m = mdp(client);
     short i, k, l, t, r, b, cw, ch;
-    int any, nh, nv;
+    int any, nh, nv, mx;
     if (busy || !c || !m)
         return;
     busy = 1;
     for (k = 0; k < 2; k++) {                   /* eine Leiste verkleinert den Client */
         cw = c->cr.right - c->cr.left;
         ch = c->cr.bottom - c->cr.top;
-        l = t = 0; r = cw; b = ch; any = 0;
+        l = t = 0; r = cw; b = ch; any = 0; mx = m->maxed;
         for (i = 0; i < NWND; i++) {
             struct wnd FAR *o = &ww[i];
             if (!o->used || !o->visible || o->parent != client || !(o->style & 0x40000000UL))
                 continue;
             any = 1;
+            if (o->style & 0x01000000UL)        /* WS_MAXIMIZE: auch ohne */
+                mx = 1;                         /* WM_MDIMAXIMIZE (1-2-3) */
             if (o->wr.left - c->cr.left < l) l = o->wr.left - c->cr.left;
             if (o->wr.top - c->cr.top < t) t = o->wr.top - c->cr.top;
             if (o->wr.right - c->cr.left > r) r = o->wr.right - c->cr.left;
             if (o->wr.bottom - c->cr.top > b) b = o->wr.bottom - c->cr.top;
         }
-        nh = any && !m->maxed && (l < 0 || r > cw);
-        nv = any && !m->maxed && (t < 0 || b > ch);
+        nh = any && !mx && (m->sbok & 1) && (l < 0 || r > cw);
+        nv = any && !mx && (m->sbok & 2) && (t < 0 || b > ch);
         if (nh) {
             sb_setrange(client, 0, l, r - cw, 0);
             SetScrollPos(client, 0, 0, 1);
@@ -289,6 +292,9 @@ LONG WPROC mdi_client_proc(HWND h, WORD msg, WORD wp, DWORD lp)
         }
         if (!m->first)
             m->first = 0x7F00;
+        if (w)                                  /* wie Windows 3.1 (R_MSG */
+            m->sbok = (BYTE)((w->style & 0x00100000UL ? 1 : 0) |   /* "MDI2.*"): */
+                             (w->style & 0x00200000UL ? 2 : 0));   /* nur mit Stil */
         sb_show(h, 3, 0);                       /* Leisten erst bei Bedarf */
         return 0;
     }
@@ -349,6 +355,8 @@ LONG WPROC mdi_client_proc(HWND h, WORD msg, WORD wp, DWORD lp)
         if (!k)
             return 0;
         m->kid[i] = k;
+        if (st & 0x01000000UL)                  /* WS_MAXIMIZE: gilt als */
+            m->maxed = 1;                       /* maximiert (Windows)   */
         ShowWindow(k, 1);
         mdi_act(m, k);
         mdi_menu(m);

@@ -304,6 +304,12 @@ getrennt, je Fund ein Commit mit dem Testfall, der ihn zeigt.
   GetMessageExtraInfo, GetInternalIconHeader, midi-/waveInGetNumDevs –
   Kandidaten für die Vergleichstests. Die Dateien liegen nur unter
   `/tmp/claude-0` (KWAJ-gepackt auf der CD, entpackt mit libmspack).
+  Neu aufgesetzt am 15.12.2026 (DOS-Dateien mit libmspack entpackt,
+  Endung aus dem Namen ergänzt, da KWAJ sie nicht speichert; Abbild und
+  FAT16 per mtools, `fdisk /mbr` und `sys c:` von Disk 1, WfW Express):
+  R_MSG und R_TXT ergaben dort exakt die alten Sollwerte. Neue Fälle:
+  R_MSG „MDI.raus.Leisten“, „MDI2.*“ (Bildlaufleisten des MDI-Clients),
+  R_TXT „Ausmass.leer.tt/sys/ansivar“.
 
 ## Stand Stufe 2 (11.12.2026)
 

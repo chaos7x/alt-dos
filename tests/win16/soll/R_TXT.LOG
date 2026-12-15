@@ -170,6 +170,9 @@ TXT.Ausmass2.dt.tab.RTFix12 0,0,63,12
 TXT.Ausmass2.dt.tab3.RTFix12 0,0,100,0
 TXT.Ausmass2.ext.RTFix12 28/12
 TXT.Ausmass.leer 0/0
+TXT.Ausmass.leer.tt 0/0
+TXT.Ausmass.leer.sys 0/0
+TXT.Ausmass.leer.ansivar 0/0
 TXT.Ausmass.A 5/10
 TXT.Ausmass.AB 8/10
 TXT.Ausmass.A B 11/10

@@ -268,6 +268,39 @@ static void t_mdi(HINSTANCE hi)
            (HWND)LOWORD(SendMessage(mdi_cl, WM_MDIGETACTIVE, 0, 0)) == mdi_k[0]);
     lg_yes("MDI.Klick.Client.MDIACTIVATE", mdi_n > 0);
     lg_yes("MDI.Klick.Client.eigeneTask", mdi_n == 0 || mdi_task == mdi_n);
+    /* Bildlaufleisten des Clients: ein Kind ragt hinaus, dann ein
+       maximiertes Kind (1-2-3 R5 legt sein Tabellenfenster mit
+       WS_MAXIMIZE an - die Leisten des Clients verdeckten sonst seine);
+       Leisten nur mit WS_HSCROLL/WS_VSCROLL beim Anlegen */
+    MoveWindow(mdi_k[1], 300, 0, 170, 120, TRUE);
+    pump();
+    lg_hex("MDI.raus.Leisten", GetWindowLong(mdi_cl, GWL_STYLE) & 0x00300000L);
+    {
+        RECT r;
+        HWND c2, k;
+        c2 = CreateWindow("MDICLIENT", NULL, WS_CHILD | WS_CLIPCHILDREN | WS_VISIBLE |
+                          WS_HSCROLL | WS_VSCROLL, 0, 0, 400, 250, f, (HMENU)2, hi, (LPSTR)&cc);
+        lg_hex("MDI2.neu.Leisten", GetWindowLong(c2, GWL_STYLE) & 0x00300000L);
+        mc.szClass = "R_MdiK";
+        mc.szTitle = "K4";
+        mc.hOwner = hi;
+        mc.x = 300; mc.y = 0; mc.cx = 170; mc.cy = 120;
+        mc.style = 0; mc.lParam = 0;
+        k = (HWND)SendMessage(c2, WM_MDICREATE, 0, (LPARAM)(LPSTR)&mc);
+        pump();
+        lg_hex("MDI2.raus.Leisten", GetWindowLong(c2, GWL_STYLE) & 0x00300000L);
+        mc.szTitle = "K5";
+        mc.x = 10; mc.y = 10; mc.cx = 100; mc.cy = 80;
+        mc.style = WS_MAXIMIZE;
+        SendMessage(c2, WM_MDICREATE, 0, (LPARAM)(LPSTR)&mc);
+        pump();
+        lg_hex("MDI2.max.Leisten", GetWindowLong(c2, GWL_STYLE) & 0x00300000L);
+        GetClientRect(c2, &r);
+        lg_rect("MDI2.max.Client", &r);
+        lg_hex("MDI2.max.aktiv", HIWORD(SendMessage(c2, WM_MDIGETACTIVE, 0, 0)));
+        (void)k;
+        DestroyWindow(c2);
+    }
     SetWindowLong(mdi_cl, GWL_WNDPROC, (LONG)old_m);
     DestroyWindow(f);
     pump();
