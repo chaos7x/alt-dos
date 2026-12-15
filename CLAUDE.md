@@ -580,6 +580,16 @@ Systemverzeichnis; dort liefert INT 21h 4Eh einen Eintrag (Größe 0,
 rechnete das Setup von Office 4.2c mit Stapelresten als Größe von
 COMMDLG.DLL. 286-tauglich, gehört zum Win16-Rückport.
 
+(76) REGEDIT.EXE (main ff18353, 15.12.2026) ist übernommen: Kommandozeile,
+Textmodus und Fenster, REGSRV `RQ_RENAME`/ENUMKEY-Kennung, regcli
+`rc_rename`/`rc_kflags`, Ablage `\DOS` (Disketten der Reihe nach), in
+QEMU geprüft. Beim GUI-Rückport noch: `-DRE_NOTABS` in build.sh
+streichen (die 5.x-GUI kann LB_SETTABSTOPS noch nicht, Spalten bis dahin
+mit Leerzeichen) und `we_regedit` aus gui/krnl.c samt main 1371d98
+(WinExec("REGEDIT") ohne Datei startet REGEDIT.EXE, mit Datei trägt
+GUI.EXE selbst ein); im 5.x-GUI.EXE gibt es weder das eine noch das
+andere.
+
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
 dorthin baut per CI das Release `vX.Y` mit `--latest=false` („neueste“

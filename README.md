@@ -81,7 +81,10 @@ CAT und `\DOS\LINUX.MAC`. 5.2 steht im Zweig `5.2` (`v5.2`), 5.1 in `5.1`,
   `GPUPDATE` (Gruppenrichtlinien: Laufwerke, Drucker, Firewall,
   `Software\Policies` für CMD, REG, TASKMAN, SNTP). Registrierung wie
   unter 6.x: `REG`, der Dienst `REGSRV` startet bei Bedarf, Dateien in
-  `\DOS\SYSTEM\CONFIG`.
+  `\DOS\SYSTEM\CONFIG`; `REGEDIT` (15.12.2026, von main 6.6,
+  `docs/REGEDIT.md`): `/S`, `/E`, `/D` auf der Kommandozeile, sonst Baum
+  und Werte zum Bearbeiten im Textmodus wie FM bzw. als Fenster in der
+  Oberfläche.
   Auf dem 286 bestimmt die Signatur je Nachricht das Tempo; mit
   `NET USE … /NOSIGN` bzw. `SMBCLI … -m SMB2` bietet AT-DOS nur SMB 2.x an
   und signiert nur, wenn der Server es verlangt (`server signing` nicht

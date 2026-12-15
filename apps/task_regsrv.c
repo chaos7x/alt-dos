@@ -1903,7 +1903,11 @@ static int reg_export(WORD k, const char *path)
     ofill = 0;
     oerr = 0;
     o_s("REGEDIT4\r\n");
-    e_key(k);
+    if (k == k_root) {                  /* alles (REGEDIT /E ohne Pfad)  */
+        e_key(k_mach);
+        e_key(k_user);
+    } else
+        e_key(k);
     o_s("\r\n");
     o_flush();
     DosClose(oh);
@@ -2133,6 +2137,49 @@ static WORD handle_rq(WORD got)
         RP->time_lo = lo;
         RP->time_hi = hi;
         RP->a = K(c).flags & (K_VOL | K_LINK);
+        RP->b = K(c).child != NONE;     /* hat Unterschluessel (REGEDIT) */
+        break;
+    }
+    case RQ_RENAME: {                   /* wie NtRenameKey               */
+        WORD p, c, pc;
+        DWORD nn;
+        k = hkey(RQ->key, &st);
+        if (k == NONE)
+            break;
+        p = K(k).parent;
+        if (!n1 || p == NONE || (K(k).flags & K_HIVE) || k == k_mach ||
+            k == k_user || k == k_hw) {
+            st = n1 ? STATUS_ACCESS_DENIED : STATUS_OBJECT_NAME_INVALID;
+            break;
+        }
+        for (i = 0; i < n1; i++)
+            if (nm[i] == '\\') {
+                st = STATUS_OBJECT_NAME_INVALID;
+                break;
+            }
+        if (st)
+            break;
+        c = k_child(p, (WORD FAR *)nm, n1);
+        if (c != NONE && c != k) {
+            st = STATUS_OBJECT_NAME_COLLISION;
+            break;
+        }
+        if (!(nn = s_new((WORD FAR *)nm, n1))) {
+            st = STATUS_NO_MEMORY;
+            break;
+        }
+        k_unlink(k);                    /* neu einsortieren wie k_new    */
+        h_free(K(k).name);
+        K(k).name = nn;
+        for (c = K(p).child, pc = NONE; c != NONE && s_cmp(K(c).name, (WORD FAR *)nm, n1) < 0;
+             pc = c, c = K(c).next)
+            ;
+        K(k).next = c;
+        if (pc == NONE)
+            K(p).child = k;
+        else
+            K(pc).next = k;
+        touch(k);
         break;
     }
     case RQ_QUERYKEY: {
