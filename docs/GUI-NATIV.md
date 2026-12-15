@@ -1261,6 +1261,29 @@ gewünschte Modus und meldet das BIOS nach dem Einschalten mehr, wählt
 Bildspeicher“). In QEMU mit einem Prüfbau (gemerkter Speicher halbiert,
 Neuwahl erzwungen) geprüft: 1024×768×32 steht danach richtig.
 
+### Reste nach dem Schließen eines Fensters (15.12.2026)
+
+Vom Nutzer gemeldet (Video, 86Box mit Millennium II und `MGA.SYS`):
+Dateimanager über die Hauptgruppe öffnen, Systemmenü, Schließen – im
+Innenbereich der Hauptgruppe blieben Dateimanager und Menü stehen, nur
+„Dateien“ wurde neu gezeichnet; erst später war das Bild wieder sauber.
+Kein Fehler des Treibers: ohne `MGA.SYS` und in QEMU (VESA, 1024×768
+High Color) genauso, Schattenbild und Karte stimmten überein – die
+Hauptgruppe hatte schlicht kein WM_PAINT bekommen. Ursache in
+`DispatchMessage` (user.c): nach WM_PAINT galt das Fenster immer als
+gezeichnet (wie Windows, wenn weder BeginPaint noch ValidateRect kam).
+FX-Programme wie PROGMAN zeichnen aber über Fernaufrufe, dazwischen
+laufen andere Tasks; schloss sich in dieser Zeit der Dateimanager, wurde
+die Fläche der Gruppe zwar ungültig, das Löschen nach der Rückkehr warf
+das aber weg. Jetzt setzt `DispatchMessage` vor dem Aufruf `need_paint`
+= 2 (zählt weiter als ungültig), BeginPaint/ValidateRect setzen 0, ein
+neues InvalidateRect 1 – gelöscht wird nach der Rückkehr nur noch bei 2.
+Geprüft: QEMU (Standard-VGA, 1024×768 High Color) dreimal sauber, 86Box
+P3B-F mit Millennium II AGP und `MGA.SYS` (2D-Einheit und Zeiger in
+Hardware laut GUI.LOG) sauber; Win16-Testreihe (RUNALL, QEMU) mit und
+ohne Änderung gleich ausgewertet (R_GDI 37, R_MF 4 Bildpunkt-Reste wie
+bisher).
+
 ### Ablage in der Registry (04.12.2026)
 
 Frage des Nutzers, ob Windows Auflösung und Farbtiefe in der Registry

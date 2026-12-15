@@ -4557,11 +4557,19 @@ LONG API DispatchMessage(const MSG FAR *m)
         if (!w->need_paint)
             return 0;
         hk_cwp_skip = 1;                /* wie Windows: kein WH_CALLWNDPROC */
+        /* 2 = WM_PAINT laeuft, noch nicht gezeichnet (zaehlt weiter als
+           ungueltig); BeginPaint/ValidateRect setzen 0, ein neues
+           InvalidateRect 1 */
+        w->need_paint = 2;
         r = send_msg(m->hwnd, m->message, m->wParam, m->lParam);
         /* wie Windows: hat die Prozedur weder BeginPaint noch ValidateRect
            gerufen, gilt das Fenster danach als gezeichnet (PROGMAN-Rahmen;
-           sonst kaeme WM_PAINT ohne Ende) */
-        if ((w = wptr(m->hwnd)) != 0)
+           sonst kaeme WM_PAINT ohne Ende). Was waehrenddessen neu ungueltig
+           wurde, bleibt (FX-Programme zeichnen ueber Fernaufrufe, dazwischen
+           laufen andere Tasks: schloss sich derweil ein Fenster darueber,
+           ging dessen Flaeche verloren - Reste von Dateimanager und Menue
+           in der Hauptgruppe, vom Nutzer gemeldet) */
+        if ((w = wptr(m->hwnd)) != 0 && w->need_paint == 2)
             w->need_paint = 0;
         return r;
     }
