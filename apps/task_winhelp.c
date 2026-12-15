@@ -536,6 +536,8 @@ static short pic_load(WORD num, struct pic *pc)
     if (num & 0x8000u)
         return ew_load(num, pc);
     fs = hlp_readfile(nm, &len);
+    if (!fs)                                    /* 3.0: "bm" + Nummer  */
+        fs = hlp_readfile(nm + 1, &len);
     if (!fs)
         return 0;
     f = FPB(fs, 0);
@@ -859,11 +861,12 @@ static void do_tab(void)
 }
 
 /* Absatzformat lesen -> Zeiger hinter dem Format */
+static BYTE d30;                        /* Satz von Windows 3.0  */
 static HB __far *para_fmt(HB __far *p, short width)
 {
     WORD bits;
     short sb = 0, sa = 0, li = 0, ri = 0, fi = 0, i, t;
-    p += 4;
+    p += d30 ? 6 : 4;
     bits = (WORD)(p[0] | ((WORD)p[1] << 8));
     p += 2;
     if (bits & 0x0001) hlp_slong(&p);
@@ -1038,8 +1041,11 @@ static void lay_para(HB __far *l, short width)
     BYTE table = l[20] == TL_TABLE;
     n = hlp_text(l, &text);
     tend = text + n;
-    hlp_slong(&p);
-    hlp_uword(&p);
+    d30 = l[20] == TL_DISPLAY30;                /* 3.0: ohne Groessen    */
+    if (!d30) {
+        hlp_slong(&p);
+        hlp_uword(&p);
+    }
     if (table) {
         short i, acc = 0, typ;
         ncol = *p++;
@@ -1157,9 +1163,6 @@ static void lay_para(HB __far *l, short width)
                 break;
             }
             case 0xE0: case 0xE1:               /* 3.0: Themennummer   */
-                curlink = NOLINK;
-                p += 5;
-                break;
             case 0xE2: case 0xE3: case 0xE6: case 0xE7:
                 curlink = new_link((*p & 1) ? LK_JUMP : LK_POPUP, !(*p & 4),
                                    *(DWORD __far *)(p + 1), 0, 0, 0, 0);
@@ -1224,6 +1227,8 @@ static void layout(struct view *v, DWORD tpos, short width, int part, DWORD para
         return;
     ns = *(DWORD __far *)(l + 0x25);
     sc = *(DWORD __far *)(l + 0x29);
+    if (hlp.minor <= 16)                        /* 3.0: kein Kopfbereich */
+        ns = sc = HLP_NONE;
     if (v == &vw[V_TXT] || v == &vw[V_NS]) {
         prev_off = *(DWORD __far *)(l + 0x19);
         next_off = *(DWORD __far *)(l + 0x1D);
@@ -1245,7 +1250,7 @@ static void layout(struct view *v, DWORD tpos, short width, int part, DWORD para
         }
         if (pos == para)
             v->ypara = ltop;
-        if (t == TL_DISPLAY || t == TL_TABLE) {
+        if (t == TL_DISPLAY || t == TL_TABLE || t == TL_DISPLAY30) {
             DWORD nx = *(DWORD __far *)(l + 12);
             lay_para(l, width);
             pos = nx;

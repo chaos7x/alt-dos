@@ -636,9 +636,10 @@ Rückport 5.x; 4. Multimedia, PCMCIA, Win32s, USB (alle vor 7.0);
 - **GUI/Win16 offen**: WINHELP.EXE (Hilfedateien von Windows 3.1,
   `WinHelp()` aus Win16-Programmen) Stufe 1/2 und Bilder erledigt
   (12.12.2026), Office-4.3c-Hilfen, Kopieren, klickbare Bilder (SHG)
-  und Drucken erledigt (14.12.2026); bewusst offen gelassen
+  und Drucken erledigt (14.12.2026), Hilfedateien von Windows 3.0
+  erledigt (15.12.2026); bewusst offen gelassen
   (Entscheidung des Nutzers, 15.12.2026: Thema abgeschlossen):
-  Metadateien, 3.0-Dateien, Fenster aus `|SYSTEM`, Themen über
+  Metadateien, Fenster aus `|SYSTEM`, Themen über
   32.000 Bildpunkte – `docs/WINHELP.md`. PowerPoint „Unzureichende Systemressourcen“ erledigt
   (10.12.2026: WM_GETFONT an Dialoge, `docs/GUI-WIN16.md`); Drucken Stufe 2
   erledigt (Graustufen, Farbdrucker, Druckerwahl, 09.12.2026), Stufe 3

@@ -250,7 +250,7 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   Drucker und Zustand (Druckt/Angehalten/Bereit), Aufträge mit Titel,
   Größe und Fortschritt; Anhalten, Fortsetzen, Löschen
 - Hilfe (`WINHELP.EXE`, 6.6, eigener Nachbau, FX-Prozess, Diskette 4):
-  zeigt Hilfedateien von Windows 3.1 (`.HLP`, LZ77, Phrasen, Bilder,
+  zeigt Hilfedateien von Windows 3.0 und 3.1 (`.HLP`, LZ77, Phrasen, Bilder,
   Tabellen), Sprünge und Popups (auch in andere Dateien), Suchen über
   Stichwörter, Zurück, Bisher, Blättern, eigene Knöpfe und die üblichen
   Makros, Bilder aus Office-DLLs (SHARERES/T3EWCLASS), klickbare Stellen

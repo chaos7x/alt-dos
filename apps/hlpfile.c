@@ -43,6 +43,7 @@ static HW phr_sel, nphr;        /* Phrasen: HW off[nphr+1], dann Text      */
 static HW font_sel;             /* |FONT ganz                             */
 static HW face_off, dscr_off;
 static HW map_sel, nmap;        /* |CTXOMAP: HD id, HD off                 */
+static HW tomap_sel, ntomap;    /* 3.0 |TOMAP: Themennummer -> pos         */
 
 static HW link_sel, text_sel;   /* Satz zusammengesetzt, Text entpackt     */
 static HW csel[NCACHE], cblk[NCACHE], clen[NCACHE], cage[NCACHE];
@@ -373,9 +374,13 @@ const char *hlp_open(const char *name)
     }
     hlp.contents = HLP_NONE;
     sys_read(&f);
-    if (hlp.minor <= 16) {
-        hlp_close();
-        return "Hilfedateien von Windows 3.0 werden noch nicht unterst\xFCtzt.";
+    if (hlp.minor <= 16 && find_file("|TOMAP", &f) && f.len >= 4 && f.len < BIGSEG &&
+        (tomap_sel = seg((HW)f.len))) {         /* 3.0: Themennummern   */
+        rdfar(f.pos, FP(tomap_sel, 0), (HW)f.len);
+        ntomap = (HW)(f.len >> 2);
+        hlp.contents = GD(FP(tomap_sel, 0), 0);  /* Thema 0 = Inhalt     */
+        if (hlp.contents < 12)
+            hlp.contents = HLP_NONE;
     }
     nblk = (HW)((f_topic.len + tbsize - 1) >> (tbsize == 0x1000 ? 12 : 11));
     phr_read();
@@ -403,7 +408,7 @@ const char *hlp_open(const char *name)
     hlp.has_kw = find_file("|KWBTREE", &f_kwbt) && find_file("|KWDATA", &f_kwdat);
     hlp.has_ttl = find_file("|TTLBTREE", &f_ttl);
     if (hlp.contents == HLP_NONE)
-        hlp.contents = 0;
+        hlp.contents = hlp.minor <= 16 ? 12 : 0;
     return 0;
 mem:
     hlp_close();
@@ -427,8 +432,9 @@ void hlp_close(void)
     sfree(&phr_sel);
     sfree(&font_sel);
     sfree(&map_sel);
+    sfree(&tomap_sel);
     sfree(&hlp.macro_sel);
-    nphr = nmap = 0;
+    nphr = nmap = ntomap = 0;
     for (i = 0; i < NCACHE; i++)
         cblk[i] = 0xFFFF;
     {
@@ -502,6 +508,31 @@ static int block(HW b)
     return best;
 }
 
+/* 3.0: Themennummer -> pos */
+static HD topic30(HD n)
+{
+    HD v;
+    if (n >= ntomap || !tomap_sel)
+        return HLP_NONE;
+    v = GD(FP(tomap_sel, 0), (HW)n << 2);
+    return v >= 12 ? v : HLP_NONE;
+}
+
+/* 3.0: Verweise des Satzes sind Abstaende in Bytes (Blockkoepfe
+   mitgezaehlt), Blaettern im Themenkopf Themennummern - beides auf
+   Positionen wie in 3.1 umschreiben, damit die Anzeige nichts merkt */
+static void fix30(HB __far *d, HD pos)
+{
+    HD n = GD(d, 12), p = GD(d, 8);
+    GD(d, 12) = n && n != HLP_NONE && pos + n < f_topic.len ? pos + n : HLP_NONE;
+    GD(d, 8) = p && p != HLP_NONE && p <= pos ? pos - p : HLP_NONE;
+    if (d[20] == TL_TOPICHDR && GD(d, 16) >= 33) {
+        HD a = GD(d, 25), z = GD(d, 29);
+        GD(d, 25) = (a & 0xFFFF) == 0xFFFF ? HLP_NONE : topic30(a);
+        GD(d, 29) = (z & 0xFFFF) == 0xFFFF ? HLP_NONE : topic30(z);
+    }
+}
+
 HB __far *hlp_link(HD pos)
 {
     HW b, off, got = 0, need = 21, k;
@@ -509,8 +540,16 @@ HB __far *hlp_link(HD pos)
     int c;
     if (pos == HLP_NONE || pos < 12)
         return 0;
-    b = (HW)((pos - 12) >> 14);
-    off = (HW)((pos - 12) & 0x3FFF);
+    if (hlp.minor <= 16) {                      /* 3.0: Abstand in |TOPIC */
+        b = (HW)(pos >> 11);
+        off = (HW)pos & 0x7FF;
+        if (off < 12)
+            return 0;
+        off -= 12;
+    } else {
+        b = (HW)((pos - 12) >> 14);
+        off = (HW)((pos - 12) & 0x3FFF);
+    }
     while (got < need) {
         if ((c = block(b)) < 0 || off > clen[c])
             return 0;
@@ -531,6 +570,8 @@ HB __far *hlp_link(HD pos)
             off = 0;
         }
     }
+    if (hlp.minor <= 16)
+        fix30(d, pos);
     return d;
 }
 
@@ -614,7 +655,12 @@ int hlp_find(HD off, HD *topic, HD *para)
     HW b = (HW)(off >> 15), cnt = 0, want = (HW)(off & 0x7FFF), len;
     HD pos;
     HB __far *l;
-    int c = block(b);
+    int c;
+    if (hlp.minor <= 16) {                      /* 3.0: off = Themenkopf */
+        *topic = *para = off;
+        return off != HLP_NONE && (l = hlp_link(off)) != 0 && l[20] == TL_TOPICHDR;
+    }
+    c = block(b);
     if (c < 0)
         return 0;
     *topic = chdr[c][2];
@@ -679,6 +725,8 @@ HD hlp_ctx(HD hash)
     HB *e;
     if (!hash)
         return hlp.contents;
+    if (hlp.minor <= 16)                        /* 3.0: Themennummer    */
+        return topic30(hash);
     if (!hlp.has_ctx || !bt_open(f_ctx.pos, &t))
         return HLP_NONE;
     e = bt_find(&t, cmp_ctx, &hash);

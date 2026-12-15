@@ -88,8 +88,8 @@ Makros (`apps/hlpfile.c`, `apps/task_winhelp.c`, `WINHELP.EXE` auf
 Diskette 4 in `\DOS`):
 
 - Hilfedateien von Windows 3.1 (Minor 21) mit und ohne LZ77, Phrasen,
-  altes `|FONT`-Format; Dateien von Windows 3.0 (Minor ≤ 16) werden mit
-  Meldung abgelehnt.
+  altes `|FONT`-Format; seit 15.12.2026 auch Dateien von Windows 3.0
+  (Minor 15, siehe unten).
 - Darstellung: Bereich ohne Bildlauf und Textbereich als eigene Fenster
   (`HlpView`), Absatzformate, Tabstopps vom Rand aus (hängender Einzug
   als stiller Tabstopp), Tabellen, Zeilenumbruch an Wörtern; Breiten
@@ -166,9 +166,25 @@ Office-Hilfen (14.12.2026, Hilfedateien von Office 4.3c):
   dort (Druck ~34 Seiten). Vorher übersprang der Druck solche Themen
   still.
 
+- Dateien von Windows 3.0 (15.12.2026, Minor ≤ 16): `|TOPIC` in Blöcken
+  zu 2 KB ohne LZ77; Positionen sind Abstände in `|TOPIC` samt
+  Blockköpfen (ein Satz läuft über den Kopf des nächsten Blocks
+  hinweg), Vor/Zurück im Satz relative Byteabstände. `hlp_link`
+  schreibt sie auf feste Positionen um, ebenso die Blätter-Verweise im
+  Themenkopf (dort Themennummern). Themennummern -> Position über
+  `|TOMAP` (Eintrag 0 = Inhalt); Sprünge/Popups E0h/E1h tragen die
+  Themennummer. `|KWDATA`, `|CTXOMAP`, `|TTLBTREE` enthalten die
+  Position des Themenkopfs direkt. Absätze 01h ohne Größenangaben,
+  Absatzformat 2 Byte weiter hinten; kein Kopfbereich ohne Bildlauf;
+  Bilder heißen `bmN` (ohne `|`), sonst wie 3.1. Geprüft in QEMU mit
+  den Hilfedateien von Windows 3.0 (deutsch, Upload des Nutzers):
+  NOTEPAD.HLP (Sprung, Popup, Suchen), WINHELP.HLP und PROGMAN.HLP mit
+  Bildern; alle elf Dateien lassen sich vollständig durchlaufen.
+  Format nachgelesen in Wine (`winhlp32/hlpfile.c`, LGPL, nur als
+  Anschauung), eigener Code.
+
 Offen (Thema am 15.12.2026 vom Nutzer abgeschlossen, Reste bei Bedarf
-später): Metadateien, Themen über 32.000 Bildpunkte,
-Dateien von Windows 3.0, Bilder links/rechts umflossen, Fenster aus
+später): Metadateien, Themen über 32.000 Bildpunkte, Bilder links/rechts umflossen, Fenster aus
 `|SYSTEM` (Größe/Lage, zweite Fenster).
 
 ## Prüfung
