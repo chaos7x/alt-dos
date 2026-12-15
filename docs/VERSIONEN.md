@@ -728,6 +728,25 @@ um (auch DH_CPTAB), Tasten über `cp_ktab`. Geprüft QEMU isapc 4 MB
 Α (80h) heißt in 737 Α, in 437 `_A.TXT`; Alt+Esc wechselt den
 Zeichensatz) und 86Box mr286 (ET4000/W32i) und n386 (GD5434): Wechsel
 437 ↔ 737 mit Alt+Esc hin und zurück.
+Setup mit Hardware-Erkennung (15.12.2026, aus main c9fbcfc, 3f7f0e6,
+f83f8c0, Merkliste (69)): `tools/treiber.def` mit den Treibern von 5.x
+(AHA154X, IDE, NCR5380, MOUSE, SB16, NE2000, TCPIP, ISO9660, HPFS; ohne
+PCI-Kennungen, der 286-Kernel kennt keinen PCI-Bus), `tools/mkhw.py`
+unverändert aus main – build.sh erzeugt daraus CONFIG.SYS mit Marken,
+`\DOS\CONFIG.TXT` und `\DOS\SYSTEM\HW.LST`; die CONFIG.SYS des
+Repositorys hat nur noch die Marken. SETUP aus main (Titel „AT-DOS 5“,
+kein FAT32): ISA probeweise mit Protokoll SETUPHW.LOG, nur gefundene
+Treiber, `SETUP /HW`, Aktualisieren in der vorhandenen CONFIG.SYS
+(eigene Zeilen und Schalter bleiben; alte Dateien ohne Marken werden
+umgestellt, den alten Netzkommentar erkennt SETUP wörtlich). SYS nimmt
+CONFIG.TXT mit. SETUP wuchs um 5,7 KB – PLAY, MIXER, AWELOAD liegen
+dafür auf Diskette 2. Geprüft QEMU isapc 4 MB: Neuinstallation auf leere
+FAT16-Platte mit NE2000 ISA (IDE, MOUSE, NE2000, TCPIP erkannt, DHCP
+nach dem Start), `SETUP /HW` ohne Karte (NE2000 fällt weg, CONFIG.BAK),
+Aktualisieren einer alten CONFIG.SYS mit `/P:300 /I:10`, `/HOST:EIGEN`
+und eigenen Zeilen (alles erhalten, HOSTNAME EIGEN), `fsck.fat` sauber;
+86Box mr286 (nur IDE.SYS, ISA-Suche ohne Hänger), n386 (AHA154X) und
+n386hw (AHA154X, NE2000 an 300h, TCPIP) mit `SETUP /HW` und Neustart.
 Registrierung und Gruppenrichtlinien (15.12.2026, aus main 0fbb6d6,
 5fc3d63, 4496b5a, 9a16e8f, 919d16c, 13721b9, 055ab21, 545cf0d, 1da7c8b,
 79c10ab; Merkliste (36), (37), (40)–(44)): REGSRV.EXE (startet bei

@@ -4,23 +4,28 @@
  * einrichten (Ablauf wie das Setup von MS-DOS 6, eigener Entwurf):
  *
  *   SETUP [Quelle:] [/START]
+ *   SETUP /HW       Hardware neu suchen, Treiberteile der CONFIG.SYS neu
  *
  * Diskette 1 ist startfaehig (System, Werkzeuge, Treiber - zugleich
  * Notfalldiskette), Diskette 2 und folgende halten den Rest (Kompatibili-
  * taetsbox, Packprogramme, Netz, Zeichensaetze, Demos). 5.x: aus main
- * uebernommen, Erkennung nur NE2000 (ISA), kein FAT32. Alle tragen im
+ * uebernommen (main f83f8c0), kein FAT32; PCI findet auf dem 286 nichts,
+ * die ISA-Suche traegt die Last. Alle tragen im
  * Stamm SETUP.ID: "ATDOS n kb1 kb2 ..." (Nummer der Diskette, belegte KB
  * aller Disketten - build.sh; so viele Groessen, so viele Disketten).
  *
  * Ablauf: Ziellaufwerk suchen; fehlt eine Partition -> FDISK (startet
  * selbst neu, die AUTOEXEC.CMD der Diskette ruft SETUP /START wieder auf);
- * nicht formatiert -> FORMAT /Q; dann CONFIG.SYS (DEVICE=-Zeilen von
- * Treibern, die beim Start kein Geraet fanden, als REM; die Netzkarte
- * vorher probeweise geladen, siehe detect) und AUTOEXEC.CMD
+ * nicht formatiert -> FORMAT /Q; dann CONFIG.SYS (Treiberteile nur mit
+ * den gefundenen Treibern: PCI-Kennungen aus HW.LST, ISA probeweise, siehe
+ * "Hardware-Erkennung") und AUTOEXEC.CMD
  * (ohne den SETUP-Aufruf) schreiben, SYS, Diskette 1 kopieren, die
  * weiteren anfordern und kopieren, Neustart. Ist AT-DOS schon da, bleiben
  * CONFIG.SYS und AUTOEXEC.CMD; die neuen Fassungen heissen .NEW.
  * ERRORLEVEL: 0 fertig (Neustart), 1 Fehler, 3 abgebrochen.
+ * SETUP /HW laeuft auf dem eingerichteten System (nach einem Kartentausch):
+ * gleiche Erkennung, ersetzt nur, was in der CONFIG.SYS zwischen den
+ * Marken steht (alte Fassung CONFIG.BAK).
  */
 #include "fapi.h"
 #include "util.h"
@@ -33,6 +38,7 @@
 #define K_F5    0x3F00
 
 static char args[FAPI_ARGLEN], path[FAPI_PATHLEN], to[FAPI_PATHLEN], cs[FAPI_PATHLEN];
+static char cs2[FAPI_PATHLEN];
 static char ln[81], nb[12], idb[64];
 static unsigned char buf[16896];
 static struct fapi_fsinfo fi;
@@ -336,7 +342,8 @@ static void find_target(void)
             at(5, 4, "Laufwerk");
             at(5, 13, a);
             at(5, 16, "ist nicht formatiert. Setup formatiert es jetzt");
-            at(6, 4, "(Schnellformatierung). Die Abfrage danach mit J beantworten.");
+            at(6, 4, "(Schnellformatierung; mit HPFS, wenn FDISK es so angelegt");
+            at(7, 4, "hat). Die Abfrage danach mit J beantworten.");
             wait_enter();
             scat(a, " /Q /V:AT-DOS", sizeof(a));
             run("FORMAT.EXE", a);
@@ -350,7 +357,7 @@ static void find_target(void)
     }
 }
 
-/* ---- CONFIG.SYS / AUTOEXEC.CMD ---- */
+/* ---- Treiber ---- */
 static int drv_loaded(const char *name)
 {
     unsigned i;
@@ -360,24 +367,184 @@ static int drv_loaded(const char *name)
     return 0;
 }
 
-/* ---- Hardware-Erkennung ----
-   Treiber, die in der CONFIG.SYS der Diskette nur als REM stehen (Netz-
-   karte; 5.x: nur NE2000), laedt Setup probeweise wie DEVLOAD: der Treiber
-   sucht selbst und bleibt nur, wenn er ein Geraet findet. Gefundene Zeilen
-   "REM DEVICE=x" schreibt write_cfg ohne REM; TCPIP.SYS, wenn eine Karte
-   gefunden wurde. Netzkarten: nur die erste gefundene (NE2000 zuletzt,
-   sucht auch ISA-Ports - liest erst, wie jeder Treiber). */
-static const char *const probe_blk[] = { 0 };
-static const char *const probe_net[] = { "NE2000.SYS", 0 };
-static unsigned found_net;              /* Karte geladen -> TCPIP frei  */
-static char hw_list[80];                /* gefundene Treiber, Anzeige   */
+/* ---- Hardware-Erkennung (seit 6.6 aus \DOS\SYSTEM\HW.LST) ----
+   HW.LST erzeugt tools/mkhw.py aus tools/treiber.def: je Treiber Datei,
+   Klasse, Erkennung, PCI-Kennungen. Ablauf:
+   1. PCI-Geraete lesen (DosBusInfo, laedt nichts) und mit den Kennungen
+      vergleichen; Plattentreiber eines Treffers gleich laden (VirtIO-
+      Platte als Ziel).
+   2. ISA: Treiber mit Erkennung ISA (bei SETUP /HW auch AN, soweit nicht
+      geladen) probeweise laden wie DEVLOAD - der Treiber liest erst und
+      bleibt nur, wenn er ein Geraet findet. Netzkarten nur, bis eine
+      gefunden ist. ESC ueberspringt den Rest. Vor jedem Versuch steht der
+      Name in X:\DOS\SYSTEM\SETUPHW.LOG; haengt der Rechner, laesst der
+      naechste Lauf den Treiber aus (Datei loeschen = wieder versuchen).
+      Treiber, die erst auf einer spaeteren Diskette liegen, probiert
+      Setup nach dem Kopieren vom Ziel aus.
+   3. CONFIG.SYS: zwischen "REM @TREIBER x@" und "REM @ENDE@" nur die
+      gefundenen Treiber samt Erklaerung (Bloecke aus \DOS\CONFIG.TXT),
+      alles andere bleibt, wie es ist. */
+#define NHW     80
+#define NPCI    48
+enum { C_PLATTE, C_NETZ, C_PROTO, C_GRAFIK, C_TON, C_MAUS, C_USB, C_VM, C_BOX, C_IFS };
+enum { E_AN, E_PCI, E_ISA, E_NETZ, E_HAND };
+static const char *const cls_nm[] = { "PLATTE", "NETZ", "PROTO", "GRAFIK", "TON", "MAUS",
+                                      "USB", "VM", "BOX", "IFS", 0 };
+static const char *const erk_nm[] = { "AN", "PCI", "ISA", "NETZ", "HAND", 0 };
+#define H_HIT   1                       /* PCI-Kennung passt            */
+#define H_TRIED 2                       /* ISA-Versuch gemacht          */
+#define H_BAD   4                       /* hing beim letzten Lauf       */
+#define H_USER  8                       /* aktive Zeile in der alten Datei */
+struct hwe {
+    char           name[13];
+    unsigned char  cls, erk, fl;
+    char          *pci;                 /* Kennungen in hwb, 0 = keine  */
+    unsigned       uoff;                /* eigene Zeile in buf          */
+};
+static struct hwe hw[NHW];
+static unsigned nhw;
+static char hwb[4096];                  /* HW.LST                       */
+static char tb[12288];                  /* CONFIG.TXT                   */
+static unsigned pv[NPCI], pdv[NPCI];
+static unsigned long pcl[NPCI];         /* Klasse << 16 | Unter << 8 | Schnittstelle */
+static unsigned npci;
+static struct fapi_pcidev pd;
+static unsigned found_net, isa_off, hw_mode;
+static struct hwe *net_pick;            /* erste gefundene Netzkarte    */
+static char hw_list[160];               /* gefundene Treiber, Anzeige   */
+static char bad_note[40];               /* hing beim letzten Lauf       */
 
-static int try_load(const char *name)
+static int tok_idx(const char *const *t, const char *w)
+{
+    int i;
+    for (i = 0; t[i]; i++)
+        if (same(t[i], w))
+            return i;
+    return -1;
+}
+
+static char *hw_word(char *p, char *out, unsigned max) /* Wort bis Leer/Ende */
+{
+    unsigned j = 0;
+    while (*p == ' ' || *p == '\t')
+        p++;
+    while ((unsigned char)*p > ' ') {
+        if (j < max - 1)
+            out[j++] = *p;
+        p++;
+    }
+    out[j] = 0;
+    return p;
+}
+
+/* HW.LST von Laufwerk d lesen -> Zahl der Treiber (0 = keine Liste) */
+static unsigned hw_read(unsigned d)
+{
+    static char w[16];
+    unsigned h, n, i;
+    int c, e;
+    char *p, *q;
+    nhw = 0;
+    mk(path, d, "DOS\\SYSTEM\\HW.LST");
+    h = DosOpen(path);
+    if (FAPI_FAILED(h))
+        return 0;
+    n = DosRead(h, hwb, sizeof(hwb) - 1);
+    DosClose(h);
+    if (FAPI_FAILED(n) || n >= sizeof(hwb) - 1)
+        return 0;
+    hwb[n] = 0;
+    for (p = hwb; *p; p = q) {
+        for (q = p; *q && *q != '\n'; q++)
+            ;
+        if (*q)
+            *q++ = 0;
+        for (i = 0; p[i]; i++)
+            if (p[i] == '\r')
+                p[i] = 0;
+        if (*p == ';' || !*p || nhw >= NHW)
+            continue;
+        p = hw_word(p, hw[nhw].name, sizeof(hw[nhw].name));
+        p = hw_word(p, w, sizeof(w));
+        c = tok_idx(cls_nm, w);
+        p = hw_word(p, w, sizeof(w));
+        e = tok_idx(erk_nm, w);
+        if (c < 0 || e < 0 || !hw[nhw].name[0])
+            continue;                   /* unbekannt: neuere Liste      */
+        hw[nhw].cls = (unsigned char)c;
+        hw[nhw].erk = (unsigned char)e;
+        hw[nhw].fl = 0;
+        while (*p == ' ')
+            p++;
+        hw[nhw].pci = *p ? p : 0;
+        nhw++;
+    }
+    return nhw;
+}
+
+static unsigned hexv(char **pp, unsigned nd)    /* nd Hex-Ziffern       */
+{
+    unsigned v = 0, k;
+    char c;
+    for (k = 0; k < nd; k++) {
+        c = up(**pp);
+        if (c >= '0' && c <= '9')
+            v = (v << 4) | (unsigned)(c - '0');
+        else if (c >= 'A' && c <= 'F')
+            v = (v << 4) | (unsigned)(c - 'A' + 10);
+        else
+            break;
+        (*pp)++;
+    }
+    return v;
+}
+
+static void pci_scan(void)
+{
+    for (npci = 0; npci < NPCI && DosBusInfo(BUS_PCI, npci, &pd) == 0; npci++) {
+        pv[npci] = pd.vendor;
+        pdv[npci] = pd.device;
+        pcl[npci] = (unsigned long)pd.cls << 16 | (unsigned)pd.sub << 8 | pd.progif;
+    }
+}
+
+static int pci_hit(char *p)             /* passt eine Kennung?           */
+{
+    unsigned i, v, dv2;
+    unsigned long k;
+    char *s;
+    while (p && *p > ' ') {
+        if (up(*p) == 'K') {
+            s = ++p;
+            k = hexv(&p, 6);
+            if (p - s == 4)             /* Klasse/Unterklasse            */
+                k <<= 8;
+            for (i = 0; i < npci; i++)
+                if (p - s == 4 ? (pcl[i] & 0xFFFF00UL) == k : pcl[i] == k)
+                    return 1;
+        } else {
+            v = hexv(&p, 4);
+            if (*p == ':')
+                p++;
+            dv2 = hexv(&p, 4);
+            for (i = 0; i < npci; i++)
+                if (pv[i] == v && pdv[i] == dv2)
+                    return 1;
+        }
+        while (*p && *p != ',' && *p > ' ')
+            p++;
+        if (*p == ',')
+            p++;
+    }
+    return 0;
+}
+
+static int try_load(unsigned drv, const char *name)
 {
     unsigned r;
     if (drv_loaded(name))
         return 1;
-    mk(path, src, "DOS\\SYSTEM\\");
+    mk(path, drv, "DOS\\SYSTEM\\");
     scat(path, name, sizeof(path));
     if (!exists(path))
         return 0;
@@ -385,111 +552,503 @@ static int try_load(const char *name)
     return !FAPI_FAILED(r) || r == FAPI_ERR_EXIST;
 }
 
-static void hw_note(const char *name)
+static int hw_file(unsigned drv, const char *name)  /* Datei da?    */
 {
-    if (hw_list[0])
-        scat(hw_list, ", ", sizeof(hw_list));
-    scat(hw_list, name, sizeof(hw_list));
+    mk(path, drv, "DOS\\SYSTEM\\");
+    scat(path, name, sizeof(path));
+    return exists(path);
 }
 
+static int is_dev(const struct hwe *e)  /* Treiber fuer ein Geraet       */
+{
+    return e->cls != C_BOX && e->cls != C_IFS && e->cls != C_PROTO;
+}
+
+static void pick_net(void)
+{
+    unsigned i;
+    if (net_pick)
+        return;
+    for (i = 0; i < nhw; i++)
+        if (hw[i].cls == C_NETZ && ((hw[i].fl & H_HIT) || drv_loaded(hw[i].name))) {
+            net_pick = &hw[i];
+            found_net = 1;
+            return;
+        }
+}
+
+/* 1. PCI */
 static void detect(void)
 {
     unsigned i;
     screen("");
-    at(5, 4, "Setup sucht eine Netzkarte ...");
-    for (i = 0; probe_blk[i]; i++)
-        if (try_load(probe_blk[i]))
-            hw_note(probe_blk[i]);
-    for (i = 0; probe_net[i]; i++)
-        if (try_load(probe_net[i])) {
-            hw_note(probe_net[i]);
-            found_net = 1;
-            break;
+    at(5, 4, "Setup liest die PCI-Ger\x84te ...");
+    pci_scan();
+    for (i = 0; i < nhw; i++)
+        if (hw[i].pci && pci_hit(hw[i].pci)) {
+            hw[i].fl |= H_HIT;
+            if (hw[i].cls == C_PLATTE && hw[i].erk == E_PCI && !hw_mode)
+                try_load(src, hw[i].name);  /* Ziel kann daran haengen  */
         }
-    if (found_net)
-        hw_note("TCPIP.SYS");
+    pick_net();
 }
 
-static int probed(const char *name)     /* Kandidat der Erkennung?      */
+/* Protokoll der ISA-Versuche: "AUS name" je Treiber, der hing, dazu
+   waehrend eines Versuchs "TEST name" */
+static void log_path(void)
+{
+    mk(path, dst, "DOS");
+    if (!is_dir(path))
+        DosMkDir(path);
+    mk(path, dst, "DOS\\SYSTEM");
+    if (!is_dir(path))
+        DosMkDir(path);
+    mk(path, dst, "DOS\\SYSTEM\\SETUPHW.LOG");
+}
+
+static void log_write(const char *cur)
+{
+    unsigned h, i;
+    log_path();
+    h = DosCreate(path);
+    if (FAPI_FAILED(h))
+        return;
+    for (i = 0; i < nhw; i++)
+        if (hw[i].fl & H_BAD) {
+            DosWrite(h, "AUS ", 4);
+            DosWrite(h, hw[i].name, slen(hw[i].name));
+            DosWrite(h, "\r\n", 2);
+        }
+    if (cur) {
+        DosWrite(h, "TEST ", 5);
+        DosWrite(h, cur, slen(cur));
+        DosWrite(h, "\r\n", 2);
+    }
+    DosClose(h);
+}
+
+static void log_read(void)
+{
+    static char w[16];
+    unsigned h, n, i, t;
+    char *p;
+    log_path();
+    h = DosOpen(path);
+    if (FAPI_FAILED(h))
+        return;
+    n = DosRead(h, tb, sizeof(tb) - 1);     /* tb ist hier noch frei */
+    DosClose(h);
+    if (FAPI_FAILED(n))
+        return;
+    tb[n] = 0;
+    for (p = tb; *p; ) {
+        p = hw_word(p, w, sizeof(w));
+        t = same(w, "TEST");
+        p = hw_word(p, w, sizeof(w));
+        for (i = 0; i < nhw; i++)
+            if (w[0] && same(hw[i].name, w)) {
+                hw[i].fl |= H_BAD;
+                if (t)
+                    scopy(bad_note, w, sizeof(bad_note));
+            }
+        while (*p && *p != '\n')
+            p++;
+        if (*p)
+            p++;
+    }
+}
+
+/* 2. ISA probeweise von Laufwerk drv -> 1, wenn etwas gefunden wurde */
+static int isa_probe(unsigned drv)
+{
+    unsigned i, k;
+    int got = 0, any = 0;
+    struct hwe *e;
+    for (i = 0; i < nhw && !isa_off; i++) {
+        e = &hw[i];
+        if (e->fl & (H_HIT | H_TRIED | H_BAD) || !is_dev(e))
+            continue;
+        if (e->erk != E_ISA && !(hw_mode && e->erk == E_AN))
+            continue;
+        if (e->cls == C_NETZ && found_net)
+            continue;
+        if (drv_loaded(e->name) || !hw_file(drv, e->name))
+            continue;
+        if (!any) {
+            screen("ESC=ISA-Suche \x81" "berspringen");
+            at(5, 4, "Setup sucht Karten am ISA-Bus (Treiber werden probeweise geladen):");
+            at(9, 4, "H\x84ngt der Rechner, starten Sie neu - Setup l\x84\xE1t diesen Treiber");
+            at(10, 4, "dann aus. Mit ESC \x81" "berspringen Sie die ISA-Suche.");
+            any = 1;
+        }
+        while ((k = KbdPeek()) != 0) {
+            KbdCharIn();
+            if ((k & 0xFF) == 27)
+                isa_off = 1;
+        }
+        if (isa_off)
+            break;
+        fill(7, A_BG);
+        at(7, 6, e->name);
+        e->fl |= H_TRIED;
+        log_write(e->name);
+        if (try_load(drv, e->name)) {
+            got = 1;
+            if (e->cls == C_NETZ)
+                pick_net();
+        }
+        log_write(0);
+    }
+    return got;
+}
+
+static int drv_on(const struct hwe *e)  /* Zustand in der CONFIG.SYS:  */
+{                                       /* 2 aktiv, 1 als REM, 0 weg   */
+    int ld = drv_loaded(e->name);
+    if ((e->fl & H_USER) && !hw_mode)   /* Aktualisieren: eigene Wahl   */
+        return 2;                       /* bleibt (Schalter wie /P:320) */
+    switch (e->cls) {
+    case C_BOX:
+        return 2;
+    case C_IFS:
+        if (same(e->name, "HPFS.IFS") && want_hpfs)
+            return 2;
+        return e->erk == E_AN || ld ? 2 : 1;
+    case C_PROTO:
+        return found_net || ld ? 2 : 0;
+    case C_NETZ:
+        return e == net_pick ? 2 : 0;
+    }
+    if (ld)
+        return 2;
+    if (e->fl & H_HIT)
+        return e->erk == E_HAND ? 1 : 2;
+    return 0;
+}
+
+static void hw_names(void)              /* Anzeige der gefundenen       */
 {
     unsigned i;
-    for (i = 0; probe_blk[i]; i++)
-        if (same(name, probe_blk[i]))
-            return 1;
-    for (i = 0; probe_net[i]; i++)
-        if (same(name, probe_net[i]))
-            return 1;
-    return same(name, "TCPIP.SYS");
+    hw_list[0] = 0;
+    for (i = 0; i < nhw; i++)
+        if ((is_dev(&hw[i]) || hw[i].cls == C_PROTO) && drv_on(&hw[i])) {
+            if (hw_list[0])
+                scat(hw_list, ", ", sizeof(hw_list));
+            scat(hw_list, hw[i].name, sizeof(hw_list));
+        }
 }
 
-static int rem_on(const char *name)     /* REM-Zeile freischalten?      */
+/* ---- CONFIG.SYS / AUTOEXEC.CMD ---- */
+static struct hwe *hw_find(const char *name)
 {
-    if (same(name, "HPFS.IFS"))
-        return want_hpfs;
-    if (!probed(name))
+    unsigned i;
+    for (i = 0; i < nhw; i++)
+        if (same(hw[i].name, name))
+            return &hw[i];
+    return 0;
+}
+
+static unsigned line_end(const char *b, unsigned i, unsigned n)   /* mit LF */
+{
+    while (i < n && b[i] != '\n')
+        i++;
+    return i < n ? i + 1 : n;
+}
+
+static int is_blank(const char *b, unsigned s, unsigned e)
+{
+    for (; s < e; s++)
+        if (b[s] != ' ' && b[s] != '\r' && b[s] != '\n' && b[s] != '\t')
+            return 0;
+    return 1;
+}
+
+/* Treiberzeile ("REM "? DEVICE=/BASEDEV=/IFS=) -> Dateiname in nm, sonst 0 */
+static int cfg_drv(const char *p, char *nm)
+{
+    unsigned j;
+    while (*p == ' ' || *p == '\t')
+        p++;
+    if (pre(p, "REM "))
+        p += 4;
+    while (*p == ' ')
+        p++;
+    if (!pre(p, "DEVICE=") && !pre(p, "DEVICEHIGH=") && !pre(p, "BASEDEV=") &&
+        !pre(p, "IFS="))
         return 0;
-    if (same(name, "TCPIP.SYS"))
-        return found_net;
-    return drv_loaded(name);
+    while (*p != '=')
+        p++;
+    for (p++; *p == ' '; p++)
+        ;
+    for (j = 0; j < 15 && (unsigned char)p[j] > ' '; j++)
+        nm[j] = p[j];
+    nm[j] = 0;
+    scopy(nm, base_name(nm), 16);
+    return 1;
 }
 
-/* Datei name der Diskette nach X:\name (bei Aktualisierung X:\neu),
-   Zeilen gefiltert: cfg -> DEVICE=/IFS=-Zeilen nicht geladener Treiber
-   als REM; sonst faellt die Zeile "SETUP /START" weg. 0 = ok */
-static int write_cfg(const char *name, const char *neu, int cfg)
+static int wr(unsigned h, const char *b, unsigned n)
 {
-    static char nm[16];
-    unsigned hi, ho, n, i, s0, j, k;
+    return n && DosWrite(h, b, n) != n ? -1 : 0;
+}
+
+static unsigned n_marks;                /* ersetzte Treiberteile        */
+static unsigned n_src;                  /* Laenge der Quelle in buf     */
+/* Rest der Anfangsmarke wie in tools/mkhw.py (ANFANG) */
+#define M_REST  "@ bis @ENDE@ schreibt SETUP /HW neu, alle: \\DOS\\CONFIG.TXT\r\n"
+
+/* Abschnitt sec aus CONFIG.TXT (tb, tn Byte): Bloecke bis zur Leerzeile;
+   Textbloecke nur vor dem ersten geschriebenen Treiber dahinter */
+static int emit_sec(unsigned h, const char *sec, unsigned tn)
+{
+    static char nm[16], mk2[24];
+    unsigned i, e, bs, ls, ps = 0, pe = 0, st;
+    int r = 0, on;
+    struct hwe *x;
+    scopy(mk2, "REM @TREIBER ", sizeof(mk2));
+    scat(mk2, sec, sizeof(mk2));
+    scat(mk2, "@", sizeof(mk2));
+    for (i = 0; i < tn && !pre(tb + i, mk2); i = line_end(tb, i, tn))
+        ;
+    if (i >= tn)
+        return 0;
+    i = line_end(tb, i, tn);
+    while (i < tn && !pre(tb + i, "REM @ENDE@")) {
+        if (is_blank(tb, i, e = line_end(tb, i, tn))) {
+            i = e;
+            continue;
+        }
+        bs = i;                         /* Block bis zur Leerzeile      */
+        ls = i;
+        while (i < tn && !pre(tb + i, "REM @ENDE@") &&
+               !is_blank(tb, i, e = line_end(tb, i, tn))) {
+            ls = i;
+            i = e;
+        }
+        if (!cfg_drv(tb + ls, nm)) {    /* Textblock: merken            */
+            ps = bs;
+            pe = i;
+            continue;
+        }
+        x = hw_find(nm);
+        on = x ? drv_on(x) : (pre(tb + ls, "REM ") ? 1 : 2);
+        if (!on)
+            continue;
+        r |= wr(h, tb + ps, pe - ps);
+        ps = pe = 0;
+        r |= wr(h, tb + bs, ls - bs);
+        if (on == 2 && x && x->uoff != 0xFFFF) {    /* eigene Schalter  */
+            r |= wr(h, (char *)buf + x->uoff,
+                    line_end((char *)buf, x->uoff, n_src) - x->uoff);
+            x->uoff = 0xFFFF;           /* nur einmal                   */
+            continue;
+        }
+        st = pre(tb + ls, "REM ") ? ls + 4 : ls;
+        if (on == 1)
+            r |= wr(h, "REM ", 4);
+        r |= wr(h, tb + st, i - st);
+    }
+    return r;
+}
+
+/* CONFIG.SYS von from nach to: Treiberteile neu aus CONFIG.TXT (txt).
+   Ohne HW.LST/CONFIG.TXT oder Marken bleibt die Datei, wie sie ist.
+   0 = ok */
+
+/* Zeile b[s..e) woertlich in CONFIG.TXT? rem: nur REM-Zeilen */
+static int in_txt(const char *b, unsigned s, unsigned e, unsigned tn, int rem)
+{
+    unsigned i, k, l;
+    while (e > s && (b[e - 1] == '\n' || b[e - 1] == '\r' || b[e - 1] == ' '))
+        e--;
+    l = e - s;
+    if (l < 4 || (rem && !pre(b + s, "REM ")))
+        return 0;
+    for (i = 0; i < tn; i = line_end(tb, i, tn)) {
+        for (k = 0; k < l && tb[i + k] == b[s + k]; k++)
+            ;
+        if (k == l && (tb[i + l] == '\n' || tb[i + l] == '\r'))
+            return 1;
+    }
+    return 0;
+}
+
+/* alle Treiberteile (Marken aus CONFIG.TXT, in deren Reihenfolge) */
+static int emit_all(unsigned h, unsigned tn)
+{
+    static char sec[16];
+    unsigned i, j;
     int r = 0;
-    mk(to, dst, name);
+    for (i = 0; i < tn; i = line_end(tb, i, tn)) {
+        if (!pre(tb + i, "REM @TREIBER "))
+            continue;
+        for (j = 0; j < sizeof(sec) - 1 && tb[i + 13 + j] != '@' && tb[i + 13 + j] > ' '; j++)
+            sec[j] = tb[i + 13 + j];
+        sec[j] = 0;
+        r |= wr(h, "REM @TREIBER ", 13);
+        r |= wr(h, sec, slen(sec));
+        r |= wr(h, M_REST, sizeof(M_REST) - 1);
+        r |= emit_sec(h, sec, tn);
+        r |= wr(h, "REM @ENDE@\r\n", 12);
+    }
+    return r;
+}
+
+/* CONFIG.SYS von from nach to2: Treiberteile neu aus CONFIG.TXT (txt).
+   user: from ist eine schon benutzte Datei - aktive Treiberzeilen dort
+   gelten als eigene (Schalter bleiben, beim Aktualisieren bleiben sie
+   an). Hat sie keine Marken (vor 6.6), fallen die Zeilen bekannter
+   Treiber und die Erklaerungen aus CONFIG.TXT weg, die Treiberteile
+   kommen an die Stelle der ersten Treiberzeile; eigene Zeilen bleiben.
+   Ohne HW.LST/CONFIG.TXT bleibt die Datei, wie sie ist. 0 = ok */
+static int gen_cfg(const char *from, const char *to2, unsigned txt, int user)
+{
+    static char sec[16], nm[16];
+    unsigned h, n, tn = 0, s0, i, j, e, mig = 0, done = 0;
+    int r = 0;
+    struct hwe *x;
+    if (nhw) {
+        mk(path, txt, "DOS\\CONFIG.TXT");
+        h = DosOpen(path);
+        if (!FAPI_FAILED(h)) {
+            tn = DosRead(h, tb, sizeof(tb) - 1);
+            DosClose(h);
+            if (FAPI_FAILED(tn) || tn >= sizeof(tb) - 1)
+                tn = 0;
+            tb[tn] = 0;
+        }
+    }
+    h = DosOpen(from);
+    if (FAPI_FAILED(h))
+        return -1;
+    n = DosRead(h, buf, sizeof(buf) - 1);   /* CONFIG.SYS bis 16 KB     */
+    DosClose(h);
+    if (FAPI_FAILED(n) || n >= sizeof(buf) - 1)
+        return -1;                      /* nie abgeschnitten schreiben  */
+    n_src = n;
+    for (i = 0; i < nhw; i++) {
+        hw[i].fl &= ~H_USER;
+        hw[i].uoff = 0xFFFF;
+    }
+    mig = tn != 0;                      /* ohne Marken: umstellen       */
+    for (s0 = 0; s0 < n; s0 = line_end((char *)buf, s0, n)) {
+        if (pre((char *)buf + s0, "REM @TREIBER "))
+            mig = 0;
+        if (user && cfg_drv((char *)buf + s0, nm) && (x = hw_find(nm)) != 0) {
+            for (j = s0; buf[j] == ' ' || buf[j] == '\t'; j++)
+                ;
+            if (!pre((char *)buf + j, "REM ") && x->uoff == 0xFFFF &&
+                !in_txt((char *)buf, j, line_end((char *)buf, j, n), tn, 0)) {
+                /* aktiv und anders als die Vorgabe: eigene Wahl */
+                x->fl |= H_USER;
+                x->uoff = j;
+                if (x->cls == C_NETZ && !hw_mode && !net_pick) {
+                    net_pick = x;       /* eigene Karte vor erkannter   */
+                    found_net = 1;
+                }
+            }
+        }
+    }
+    h = DosCreate(to2);
+    if (FAPI_FAILED(h))
+        return -1;
+    for (s0 = 0; s0 < n; s0 = i) {
+        i = line_end((char *)buf, s0, n);
+        if (mig) {                      /* alte Datei ohne Marken       */
+            if (cfg_drv((char *)buf + s0, nm) && hw_find(nm)) {
+                if (!done) {
+                    r |= emit_all(h, tn);
+                    done = 1;
+                }
+                continue;
+            }
+            if (in_txt((char *)buf, s0, i, tn, 1))
+                continue;
+        }
+        if (tn && pre((char *)buf + s0, "REM @TREIBER ")) {
+            for (j = 0; j < sizeof(sec) - 1 && buf[s0 + 13 + j] != '@' &&
+                        buf[s0 + 13 + j] > ' '; j++)
+                sec[j] = buf[s0 + 13 + j];
+            sec[j] = 0;
+            for (e = i; e < n && !pre((char *)buf + e, "REM @ENDE@"); )
+                e = line_end((char *)buf, e, n);
+            if (e < n) {                /* Marke mit Ende: ersetzen     */
+                n_marks++;
+                r |= wr(h, (char *)buf + s0, i - s0);
+                r |= emit_sec(h, sec, tn);
+                i = e;
+                continue;
+            }
+        }
+        r |= wr(h, (char *)buf + s0, i - s0);
+    }
+    if (mig && !done) {                 /* gar keine Treiberzeile       */
+        r |= wr(h, "\r\n", 2);
+        r |= emit_all(h, tn);
+    }
+    if (mig)
+        n_marks++;
+    DosClose(h);
+    return r;
+}
+
+/* CONFIG.SYS auf das Ziel. Neu: aus der Diskette. Aktualisieren: die
+   vorhandene CONFIG.SYS behaelt alles Eigene (alte Fassung CONFIG.BAK),
+   nur die Treiberteile werden neu; dazu CONFIG.NEW = frische Fassung der
+   Diskette zum Vergleich (neue Schluesselwoerter). again: nach dem
+   Kopieren noch einmal (Treiber spaeterer Disketten). 0 = ok */
+static int write_config(int again)
+{
+    static char bak[FAPI_PATHLEN];
+    mk(to, dst, "CONFIG.SYS");
+    mk(cs2, src, "CONFIG.SYS");
+    if (!update)
+        return again ? gen_cfg(to, to, dst, 1) : gen_cfg(cs2, to, src, 0);
+    if (!again) {
+        mk(bak, dst, "CONFIG.BAK");
+        if (exists(to) && copy_file(to, bak))
+            return -1;
+        mk(path, dst, "CONFIG.NEW");
+        scopy(bak, path, sizeof(bak));
+        if (gen_cfg(cs2, bak, src, 0))
+            return -1;
+        if (!exists(to))
+            return gen_cfg(cs2, to, src, 0);
+        return gen_cfg(to, to, src, 1);
+    }
+    mk(bak, dst, "CONFIG.NEW");
+    if (gen_cfg(bak, bak, dst, 0))
+        return -1;
+    return gen_cfg(to, to, dst, 1);
+}
+
+/* AUTOEXEC.CMD der Diskette nach X:\ (bei Aktualisierung AUTOEXEC.NEW),
+   ohne die Zeile "SETUP /START". 0 = ok */
+static int write_auto(void)
+{
+    unsigned hi, ho, n, i, s0;
+    int r = 0;
+    char *p;
+    mk(to, dst, "AUTOEXEC.CMD");
     if (update && exists(to))
-        mk(to, dst, neu);
-    mk(path, src, name);
+        mk(to, dst, "AUTOEXEC.NEW");
+    mk(path, src, "AUTOEXEC.CMD");
     hi = DosOpen(path);
     if (FAPI_FAILED(hi))
         return -1;
-    n = DosRead(hi, buf, sizeof(buf) - 1);  /* CONFIG.SYS bis 16 KB     */
+    n = DosRead(hi, buf, sizeof(buf) - 1);
     DosClose(hi);
     if (FAPI_FAILED(n) || n >= sizeof(buf) - 1)
-        return -1;                      /* nie abgeschnitten schreiben  */
+        return -1;
     ho = DosCreate(to);
     if (FAPI_FAILED(ho))
         return -1;
     for (s0 = 0; s0 < n; s0 = i) {
-        char *p;
-        for (i = s0; i < n && buf[i] != '\n'; i++)
+        i = line_end((char *)buf, s0, n);
+        for (p = (char *)buf + s0; *p == ' '; p++)
             ;
-        if (i < n)
-            i++;                        /* mit LF                       */
-        p = (char *)buf + s0;
-        while (p < (char *)buf + i && *p == ' ')
-            p++;
-        k = 0;
-        if (cfg && (pre(p, "REM DEVICE=") || pre(p, "REM BASEDEV=") || pre(p, "REM IFS="))) {
-            char *q = p + (pre(p, "REM BASEDEV=") ? 12 : pre(p, "REM IFS=") ? 8 : 11);
-            while (*q == ' ')
-                q++;
-            for (j = 0; j < sizeof(nm) - 1 && (unsigned char)q[j] > ' '; j++)
-                nm[j] = q[j];
-            nm[j] = 0;
-            if (rem_on(base_name(nm))) {
-                s0 = (unsigned)(p + 4 - (char *)buf);   /* ohne "REM "  */
-                p += 4;
-            }
-        } else if (cfg && (pre(p, "DEVICE=") || pre(p, "BASEDEV=") || pre(p, "IFS="))) {
-            while (*p != '=')
-                p++;
-            for (p++; *p == ' '; p++)
-                ;
-            for (j = 0; j < sizeof(nm) - 1 && (unsigned char)p[j] > ' '; j++)
-                nm[j] = p[j];
-            nm[j] = 0;
-            if (!drv_loaded(base_name(nm)) && DosWrite(ho, "REM ", 4) != 4)
-                r = -1;
-        } else if (!cfg && pre(p, "SETUP /START"))
-            k = 1;                      /* Aufruf der Setup-Diskette weg */
-        if (!k && DosWrite(ho, buf + s0, i - s0) != i - s0)
-            r = -1;
+        if (!pre(p, "SETUP /START"))    /* Aufruf der Setup-Diskette weg */
+            r |= wr(ho, (char *)buf + s0, i - s0);
     }
     DosClose(ho);
     return r;
@@ -512,7 +1071,7 @@ static void progress(const char *file)
     at(15, 72, nb);
 }
 
-/* root: 1 = Dateien im Stamm auslassen (die schreibt SYS/write_cfg),
+/* root: 1 = Dateien im Stamm auslassen (die schreiben SYS/write_config),
    skip_sys: \DOS\SYSTEM hat SYS schon kopiert */
 static unsigned skip_root, skip_sys;
 
@@ -603,6 +1162,78 @@ static void insert_disk(unsigned n)
     }
 }
 
+static const char *late_found;
+
+static void show_list(int r)            /* hw_list auf zwei Zeilen      */
+{
+    static char t[73];
+    unsigned i, c;
+    if (!hw_list[0]) {
+        at(r, 6, "(nichts Besonderes - nur Standardger\x84te)");
+        return;
+    }
+    for (i = 0; hw_list[i] && r < (int)rows - 2; r++) {
+        c = 0;
+        while (hw_list[i + c] && c < 72)
+            c++;
+        if (hw_list[i + c])             /* am Komma umbrechen           */
+            while (c > 1 && hw_list[i + c - 1] != ' ')
+                c--;
+        scopy(t, hw_list + i, c + 1);
+        at(r, 6, t);
+        i += c;
+    }
+}
+
+/* SETUP /HW: auf dem eingerichteten System neu suchen */
+static void hw_main(void)
+{
+    static char bak[FAPI_PATHLEN];
+    unsigned k;
+    dst = src;
+    k = VioSetMode(1);
+    if (!FAPI_FAILED(k) && k >= 25)
+        rows = k;
+    if (!hw_read(dst)) {
+        msg("\\DOS\\SYSTEM\\HW.LST fehlt - Setup kann die Hardware nicht suchen.");
+        leave();
+    }
+    detect();
+    log_read();
+    isa_probe(dst);
+    hw_names();
+    screen("EINGABE=CONFIG.SYS schreiben  F3=Abbrechen");
+    at(4, 4, "Gefundene Treiber:");
+    show_list(5);
+    at(9, 4, "Setup schreibt die Treiberteile der CONFIG.SYS neu (zwischen");
+    at(10, 4, "REM @TREIBER und REM @ENDE@); alles andere bleibt. Die bisherige");
+    at(11, 4, "Fassung hei\xE1t danach CONFIG.BAK.");
+    if (bad_note[0]) {
+        at(13, 4, "Beim letzten Lauf hing:");
+        at(13, 28, bad_note);
+        at(14, 4, "Er bleibt aus (\\DOS\\SYSTEM\\SETUPHW.LOG l\x94schen = neu versuchen).");
+    }
+    wait_enter();
+    mk(to, dst, "CONFIG.SYS");
+    mk(bak, dst, "CONFIG.BAK");
+    if (copy_file(to, bak) || gen_cfg(bak, to, dst, 1)) {
+        msg("CONFIG.SYS konnte nicht geschrieben werden.");
+        leave();
+    }
+    quit_rc = 0;
+    screen("EINGABE=Neu starten  F3=Zur Eingabeaufforderung");
+    if (!n_marks) {
+        at(5, 4, "\\DOS\\CONFIG.TXT fehlt oder ist zu gro\xE1 - die CONFIG.SYS bleibt");
+        at(6, 4, "unver\x84ndert.");
+        wait_enter();
+        leave();
+    }
+    at(5, 4, "CONFIG.SYS ist neu geschrieben. Die Treiber wirken nach dem Neustart.");
+    wait_enter();
+    VioSetMode(0);
+    DosShutdown(1);
+}
+
 void main(void)
 {
     char *a;
@@ -614,12 +1245,17 @@ void main(void)
     for (a = skip(args); *a; a = skip(next_word(a))) {
         if (a[0] == '/' && a[1] == '?') {
             puts("Richtet AT-DOS von den Setup-Disketten auf der Festplatte ein.\r\n\r\n"
-                 "SETUP [Quelle:]\r\n\r\n"
-                 "  Quelle  Laufwerk mit der Setup-Diskette 1 (Vorgabe: Startlaufwerk)\r\n");
+                 "SETUP [Quelle:]\r\n"
+                 "SETUP /HW\r\n\r\n"
+                 "  Quelle  Laufwerk mit der Setup-Diskette 1 (Vorgabe: Startlaufwerk)\r\n"
+                 "  /HW     Hardware neu suchen (nach einem Kartentausch) und die\r\n"
+                 "          Treiberteile der CONFIG.SYS neu schreiben\r\n");
             return;
         }
         if (a[0] == '/' && pre(a, "/START"))
             start_mode = 1;
+        else if (a[0] == '/' && pre(a, "/HW"))
+            hw_mode = 1;
         else if (a[1] == ':')
             src = (unsigned)(up(a[0]) - 'A');
     }
@@ -627,6 +1263,10 @@ void main(void)
         src = 0;
         if (!FAPI_FAILED(DosGetEnv("COMSPEC", cs, sizeof(cs))) && cs[1] == ':')
             src = (unsigned)(up(cs[0]) - 'A');
+    }
+    if (hw_mode) {
+        hw_main();
+        return;
     }
     if (disk_id() != 1) {
         puts("SETUP l\x84uft nur von der AT-DOS-Setup-Diskette 1 (SETUP.ID fehlt).\r\n");
@@ -653,8 +1293,14 @@ void main(void)
     at(14, 4, "Weiter mit der EINGABETASTE.");
     wait_enter();
 
-    detect();
+    hw_read(src);
+    detect();                           /* vor find_target (PCI-Platte) */
     find_target();
+    if (nhw) {
+        log_read();
+        isa_probe(src);
+    }
+    hw_names();
     mk(path, dst, "ATDOS.SYS");
     update = exists(path);
     fb = 0;
@@ -671,7 +1317,9 @@ void main(void)
             ;
         leave();
     }
-    screen("EINGABE=Einrichten  F4=Dateisystem wechseln  F3=Setup beenden");
+    k = same(fi.fsname, "FAT");         /* HPFS waehlbar                */
+    screen(k ? "EINGABE=Einrichten  F4=Dateisystem wechseln  F3=Setup beenden"
+             : "EINGABE=Einrichten  F3=Setup beenden");
     at(5, 4, "Setup ist bereit:");
     mk(path, dst, "");
     path[2] = 0;
@@ -682,35 +1330,42 @@ void main(void)
     at(7, 25 + slen(fi.fsname), ",");
     at(7, 27 + slen(fi.fsname), ns(fr >> 10));
     at(7, 27 + slen(fi.fsname) + slen(nb), " MB frei)");
-    at(8, 6, update ? "Vorhandenes AT-DOS wird aktualisiert (CONFIG.SYS und AUTOEXEC.CMD"
+    at(8, 6, update ? "Vorhandenes AT-DOS wird aktualisiert: in CONFIG.SYS bleibt alles"
                     : "AT-DOS wird neu eingerichtet.");
     if (update)
-        at(9, 6, "bleiben, neue Fassungen als CONFIG.NEW und AUTOEXEC.NEW).");
-    at(11, 4, "In CONFIG.SYS stehen nur die Treiber aktiv, die ein Ger\x84t gefunden");
-    at(12, 4, "haben; die \x81" "brigen als REM-Zeile. Dazu erkannt:");
-    at(13, 6, hw_list[0] ? hw_list : "(keine Netzkarte)");
-    /* Dateisystem: FAT bleibt oder danach HPFS (CONVERT, wie OS/2;
-       main 27323fd) */
-    at(15, 4, "Dateisystem:");
-    at(17, 4, "HPFS (wie OS/2): lange Namen, schneller bei gro\xE1" "en Verzeichnissen.");
-    at(18, 4, "Setup richtet AT-DOS auf FAT ein und wandelt danach um (CONVERT);");
-    at(19, 4, "zur\x81" "ck geht es mit CONVERT /FS:FAT16.");
-    for (;;) {
-        VioWrtStrAtt(15, 17, want_hpfs ? "HPFS (wird umgewandelt)" : "FAT (bleibt)           ",
-                     A_HI);
-        k = key();
-        if (k == 13)
-            break;
-        if (k == K_F3)
-            leave();
-        if (k == K_F4)
-            want_hpfs = !want_hpfs;
+        at(9, 6, "Eigene, nur die Treiber werden neu (alte Fassung CONFIG.BAK).");
+    at(11, 4, "CONFIG.SYS bekommt nur die Treiber, die ein Ger\x84t gefunden haben");
+    at(12, 4, "(alle mit Erkl\x84rung in \\DOS\\CONFIG.TXT). Erkannt:");
+    show_list(13);
+    if (bad_note[0]) {
+        at(21, 4, "Beim letzten Lauf hing");
+        at(21, 27, bad_note);
+        at(21, 28 + slen(bad_note), "- diesmal ausgelassen.");
     }
+    /* Dateisystem: FAT bleibt oder danach HPFS (CONVERT, wie OS/2) */
+    if (k) {
+        at(15, 4, "Dateisystem:");
+        at(17, 4, "HPFS (wie OS/2): lange Namen, schneller bei gro\xE1" "en Verzeichnissen.");
+        at(18, 4, "Setup richtet AT-DOS auf FAT ein und wandelt danach um (CONVERT);");
+        at(19, 4, "zur\x81" "ck geht es mit CONVERT /FS:FAT16.");
+        for (;;) {
+            VioWrtStrAtt(15, 17, want_hpfs ? "HPFS (wird umgewandelt)" : "FAT (bleibt)           ",
+                         A_HI);
+            k = key();
+            if (k == 13)
+                break;
+            if (k == K_F3)
+                leave();
+            if (k == K_F4)
+                want_hpfs = !want_hpfs;
+        }
+    } else
+        wait_enter();
 
     quit_rc = 1;
     screen("");
     at(5, 4, "Setup schreibt CONFIG.SYS und AUTOEXEC.CMD und \x81" "bertr\x84gt das System ...");
-    if (write_cfg("CONFIG.SYS", "CONFIG.NEW", 1) || write_cfg("AUTOEXEC.CMD", "AUTOEXEC.NEW", 0)) {
+    if (write_config(0) || write_auto()) {
         msg("CONFIG.SYS/AUTOEXEC.CMD konnten nicht geschrieben werden.");
         leave();
     }
@@ -733,6 +1388,13 @@ void main(void)
     for (k = 2, nd = ndisk; k <= nd; k++) {   /* disk_id setzt ndisk neu */
         insert_disk(k);
         copy_disk(k);
+    }
+    if (nhw && isa_probe(dst)) {        /* Treiber spaeterer Disketten  */
+        late_found = net_pick ? net_pick->name : "";
+        if (write_config(1)) {
+            msg("CONFIG.SYS konnte nicht geschrieben werden.");
+            leave();
+        }
     }
     if (want_hpfs) {                    /* CONVERT vom Ziel aus: Werkzeuge */
         static char cv[FAPI_ARGLEN];    /* und CONFIG.SYS des Ziels     */
@@ -763,6 +1425,11 @@ void main(void)
     quit_rc = 0;
     screen("EINGABE=Neu starten  F3=Zur Eingabeaufforderung");
     at(5, 4, "AT-DOS ist eingerichtet.");
+    if (late_found) {
+        at(10, 4, "Nach dem Kopieren erkannt und in CONFIG.SYS eingetragen:");
+        hw_names();
+        show_list(11);
+    }
     at(7, 4, "Entfernen Sie die Diskette aus dem Laufwerk und dr\x81" "cken Sie die");
     at(8, 4, "EINGABETASTE, um den Computer von der Festplatte neu zu starten.");
     wait_enter();

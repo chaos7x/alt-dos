@@ -1,0 +1,67 @@
+; SPDX-License-Identifier: GPL-2.0-or-later
+; AT-DOS - alle Treiber und Dateisystem-Module an einer Stelle
+; (5.x: die Treiber der 286-Linie; aus main c9fbcfc, ohne PCI-Treiber -
+; der 286-Kernel kennt keinen PCI-Bus, die ISA-Suche traegt die Last)
+;
+; Aus dieser Datei erzeugt tools/mkhw.py beim Bauen:
+;   build/CONFIG.SYS  CONFIG.SYS des Repositorys, die Marken
+;                     "REM @TREIBER name@" durch den Abschnitt ersetzt
+;                     (Disketten und Abbilder, wie bisher alle Treiber)
+;   build/CONFIG.TXT  alle Abschnitte als Nachschlagewerk (\DOS)
+;   build/HW.LST      eine Zeile je Treiber fuer SETUP (\DOS\SYSTEM)
+; Neue Treiber nur hier eintragen, nicht in CONFIG.SYS.
+;
+; Aufbau (Zeilen mit ';' sind Kommentare fuer Entwickler):
+;   @abschnitt NAME          folgende Eintraege gehoeren zur Marke NAME
+;   @text                    REM-Zeilen ohne eigenen Treiber (Gruppenkopf)
+;   @treiber DATEI KLASSE ERKENNUNG [PCI]
+;                            danach die REM-Erklaerung, als letzte Zeile die
+;                            Zeile selbst (DEVICE=/BASEDEV=/IFS=, aktiv oder
+;                            mit REM)
+; KLASSE:    PLATTE NETZ PROTO GRAFIK TON MAUS USB VM BOX IFS
+; ERKENNUNG: AN    Zeile aktiv; SETUP laesst sie, wenn der Treiber geladen ist
+;            PCI   SETUP schaltet frei, wenn eine PCI-Kennung passt
+;            ISA   SETUP laedt probeweise (Treiber liest erst)
+;            NETZ  SETUP schaltet frei, wenn eine Netzkarte gefunden wurde
+;            HAND  nur von Hand bzw. auf Wahl in SETUP
+; PCI:       Hersteller:Geraet mit Komma getrennt, Klasse als Knnnn
+;            (Klasse/Unterklasse) bzw. Knnnnnn (mit Programmierschnittstelle)
+
+@abschnitt GERAETE
+@text
+REM BASEDEV= wie DEVICE=, fuer Plattentreiber: zuerst geladen, beim
+REM Notstart (F5 beim Start) als einzige Zeilen
+@treiber AHA154X.SYS PLATTE AN
+REM Adaptec AHA-154x/BusLogic (ISA-SCSI)          /NOIRQ = Abfragebetrieb
+BASEDEV=AHA154X.SYS
+@treiber IDE.SYS PLATTE AN
+REM IDE/ATAPI, MFM/RLL/ESDI. /NOIRQ = Abfragebetrieb
+BASEDEV=IDE.SYS
+@treiber NCR5380.SYS PLATTE AN
+REM Trantor T130B (NCR 53C400). /P:350|340|250|240 Port, /PIO ohne Block
+BASEDEV=NCR5380.SYS
+@treiber MOUSE.SYS MAUS AN
+REM Maus: sucht PS/2, seriell, Bus. /PS2 /COM1 /COM2 /BUS legt fest
+DEVICE=MOUSE.SYS
+@treiber SB16.SYS TON AN
+REM Sound Blaster 1.0-AWE64, AdLib, MPU-401. /A:220 /I:5 /D:1 /H:5 /M:330
+REM von Hand, /NOFM /NOMPU /NOAWE abschalten, /MPU = MIDI an den MPU-401
+REM statt an den AWE-Synthesizer, /AWETEST Probeton der AWE
+DEVICE=SB16.SYS
+@text
+REM Netz (nur Platte): NE2000 (/P:300 /I:3), dann TCPIP /IP:a.b.c.d/n
+REM /GW:x /DNS:x /HOST:x
+@treiber NE2000.SYS NETZ ISA
+REM NE2000 (ISA: /P:300 /I:3 nur bei Bedarf)
+REM DEVICE=NE2000.SYS
+@treiber TCPIP.SYS PROTO NETZ
+REM TCP/IP: /IP:a.b.c.d/n /GW:x /DNS:x /HOST:x
+REM DEVICE=TCPIP.SYS
+
+@abschnitt IFS
+@treiber ISO9660.IFS IFS AN
+REM CD-ROM: ISO 9660, Joliet, ISO 9660:1999, Rock Ridge (nur lesend)
+IFS=ISO9660.IFS
+@treiber HPFS.IFS IFS HAND
+REM HPFS (wie OS/2): Partitionen 07h lesen und schreiben, auch Start
+REM IFS=HPFS.IFS

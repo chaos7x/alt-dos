@@ -6,7 +6,7 @@
  *
  * Kopiert ATDOS.SYS (versteckt, System, schreibgeschuetzt) und CMD.EXE,
  * dazu \DOS\SYSTEM (die Treiber braucht der Start von Platte), CHKDSK.EXE
- * (Pruefung beim Start) und - wenn
+ * (Pruefung beim Start), \DOS\CONFIG.TXT (fuer SETUP /HW) und - wenn
  * auf dem Ziel noch nicht vorhanden - CONFIG.SYS und AUTOEXEC.CMD. Danach
  * bekommt der Bootsektor den AT-DOS-Startcode, der BPB bleibt (bis auf
  * den Partitionsanfang, Byte 28: SYS setzt ihn absolut, 14.12.2026 -
@@ -168,8 +168,10 @@ void main(void)
         if (copy_dir("DOS") || copy_dir("DOS\\MDOS") ||   /* Klangbaenke, */
             copy_dir("DOS\\SYSTEM\\SFBANK") || copy_dir("DEMO"))  /* Demos */
             DosExit(1);
-    } else
+    } else {
         cp("DOS\\CHKDSK.EXE", 0, 0);  /* Pruefung beim Start braucht es */
+        cp("DOS\\CONFIG.TXT", 0, 0);  /* Treiberbloecke fuer SETUP /HW  */
+    }
 
     if (hp) {                           /* Bootblock aus der Quelle      */
         mk(from, src, "DOS\\SYSTEM\\HPFSBOOT.BIN");

@@ -421,7 +421,7 @@ C-Code. Danach folgen auf main die Treiberliste HW.LST/CONFIG.TXT und
 die kurze CONFIG.SYS aus SETUP (CLAUDE.md dort „Setup mit Hardware-
 Erkennung“) – mit übernehmen, sobald fertig.
 
-(69) Hardware-Erkennung in SETUP (main c9fbcfc, 3f7f0e6, f83f8c0; fertig
+(69) erledigt 15.12.2026 (treiber.def mit den 9 Treibern von 5.x, ohne PCI-Kennungen; PLAY/MIXER/AWELOAD für den Platz auf Diskette 2) – Hardware-Erkennung in SETUP (main c9fbcfc, 3f7f0e6, f83f8c0; fertig
 14.12.2026): `tools/treiber.def` + `tools/mkhw.py` (build.sh erzeugt
 CONFIG.SYS mit Marken `REM @TREIBER x@` … `REM @ENDE@`, `\DOS\CONFIG.TXT`,
 `\DOS\SYSTEM\HW.LST`; die Repository-CONFIG.SYS hat nur Marken), SETUP
@@ -577,6 +577,12 @@ nachtragen, im selben Commit.
   `cd_drives()` gibt CD-Einheiten (bsize 2048) nach `CONFIG.SYS` Buchstaben.
 - `CONFIG.SYS` – `DEVICE=` lädt Treiber, `IFS=` Dateisystem-Module (beides
   wird beim Plattenstart vorgeladen)
+  **Jeder neue Treiber/IFS gehört in `tools/treiber.def`** (seit
+  15.12.2026 wie main: Erklärung, Zeile, Klasse, Erkennung; `tools/mkhw.py`
+  erzeugt beim Bauen die volle CONFIG.SYS, `\DOS\CONFIG.TXT` und
+  `\DOS\SYSTEM\HW.LST`) – nie direkt in die CONFIG.SYS des Repositorys,
+  die nur Marken `REM @TREIBER x@` hat (mkhw.py bricht bei Treiberzeilen
+  dort ab). Diskette 1: nach SETUP mit Erkennung 15,8 KB frei (15.12.2026).
 - `apps/task_cmd.c` – `CMD.EXE`, der Befehlsinterpreter (früher
   `COMMAND.EXE`; umbenannt wie bei OS/2 und NT – Wunsch des Nutzers –, damit
   er nicht mit `COMMAND.COM` verwechselt wird; steht in einer alten

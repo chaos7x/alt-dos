@@ -98,10 +98,16 @@ CAT und `\DOS\LINUX.MAC`. 5.2 steht im Zweig `5.2` (`v5.2`), 5.1 in `5.1`,
   zugleich Notfalldiskette (System, Werkzeuge, Treiber, Kompatibilitäts-
   box) und startet `SETUP`; `dos5-2.img` (ff.) trägt den Rest (Zeichen-
   sätze, Packprogramme, Netzwerkzeuge, Demos). SETUP sucht die Platte
-  (FDISK, FORMAT bei Bedarf), erkennt eine NE2000 und schaltet sie samt
-  TCPIP.SYS in der CONFIG.SYS frei, Treiber ohne Gerät werden REM, dann
-  SYS und Kopieren aller Disketten; ein vorhandenes AT-DOS wird
-  aktualisiert (CONFIG.NEW/AUTOEXEC.NEW).
+  (FDISK, FORMAT bei Bedarf), sucht die Hardware nach
+  `\DOS\SYSTEM\HW.LST` (Treiber probeweise am ISA-Bus, Esc überspringt,
+  Protokoll `SETUPHW.LOG` – ein Treiber, bei dem der Rechner hing, wird
+  beim nächsten Lauf ausgelassen) und schreibt in die CONFIG.SYS nur die
+  gefundenen Treiber (alle mit Erklärung in `\DOS\CONFIG.TXT`), dann
+  SYS und Kopieren aller Disketten. Ein vorhandenes AT-DOS wird
+  aktualisiert: eigene Zeilen und Schalter bleiben, nur die Treiberteile
+  zwischen `REM @TREIBER x@` und `REM @ENDE@` werden neu (CONFIG.BAK).
+  `SETUP /HW` sucht nach einem Kartentausch auf dem eingerichteten System
+  neu. PLAY, MIXER und AWELOAD liegen seitdem auf Diskette 2.
 
 - Netzwerk (5.5, aus 6.2; Treiber auf Setup-Diskette 1, Werkzeuge auf Diskette 2):
   `NE2000.SYS` für NE1000/NE2000 und Nachbauten (ISA; sucht 300h, 280h,

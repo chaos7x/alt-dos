@@ -1,0 +1,195 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""mkhw.py - Treiberliste tools/treiber.def -> CONFIG.SYS, CONFIG.TXT, HW.LST
+
+Aufruf: mkhw.py treiber.def CONFIG.SYS-Vorlage ausgabeverzeichnis [build.sh]
+
+Die Vorlage ist die CONFIG.SYS des Repositorys mit den Marken
+"REM @TREIBER name@"; jede Marke wird durch den Abschnitt name ersetzt.
+Mit build.sh prueft das Skript, dass jeder Treiber dort gebaut wird.
+Bricht bei jedem Fehler ab (Rueckgabe 1).
+"""
+import re
+import sys
+
+KLASSEN = {"PLATTE", "NETZ", "PROTO", "GRAFIK", "TON", "MAUS", "USB", "VM",
+           "BOX", "IFS"}
+ERKENNUNG = {"AN", "PCI", "ISA", "NETZ", "HAND"}
+PCI_RE = re.compile(r"^([0-9A-F]{4}:[0-9A-F]{4}|K[0-9A-F]{4}|K[0-9A-F]{6})$")
+ZEILE_RE = re.compile(r"^(REM )?(DEVICE|BASEDEV|IFS)=([A-Z0-9_]+\.(SYS|IFS))\b")
+
+
+def fehler(datei, nr, text):
+    sys.stderr.write("mkhw: %s:%d: %s\n" % (datei, nr, text))
+    sys.exit(1)
+
+
+def lesen(pfad):
+    """-> Abschnitte {name: [eintrag]}, Treiber in Reihenfolge"""
+    absch = {}
+    treiber = []
+    cur = None          # aktueller Abschnitt (Liste)
+    ein = None          # aktueller Eintrag
+    namen = set()
+    with open(pfad, encoding="latin-1") as f:
+        zeilen = f.read().split("\n")
+    for nr, z in enumerate(zeilen, 1):
+        z = z.rstrip("\r")
+        if z.startswith(";") or (not z.strip() and ein is None):
+            continue
+        if z.startswith("@"):
+            t = z[1:].split()
+            if not t:
+                fehler(pfad, nr, "leere @-Zeile")
+            if t[0] == "abschnitt":
+                if len(t) != 2:
+                    fehler(pfad, nr, "@abschnitt NAME")
+                if t[1] in absch:
+                    fehler(pfad, nr, "Abschnitt %s doppelt" % t[1])
+                cur = absch[t[1]] = []
+                ein = None
+                continue
+            if cur is None:
+                fehler(pfad, nr, "@%s vor dem ersten @abschnitt" % t[0])
+            if t[0] == "text":
+                ein = {"art": "text", "zeilen": [], "nr": nr}
+            elif t[0] == "treiber":
+                if len(t) not in (4, 5):
+                    fehler(pfad, nr, "@treiber DATEI KLASSE ERKENNUNG [PCI]")
+                name, kl, erk = t[1].upper(), t[2], t[3]
+                if name in namen:
+                    fehler(pfad, nr, "%s doppelt" % name)
+                if kl not in KLASSEN:
+                    fehler(pfad, nr, "Klasse %s unbekannt" % kl)
+                if erk not in ERKENNUNG:
+                    fehler(pfad, nr, "Erkennung %s unbekannt" % erk)
+                pci = t[4].upper().split(",") if len(t) == 5 else []
+                for p in pci:
+                    if not PCI_RE.match(p):
+                        fehler(pfad, nr, "PCI-Kennung %s" % p)
+                if erk == "PCI" and not pci:
+                    fehler(pfad, nr, "Erkennung PCI ohne Kennungen")
+                namen.add(name)
+                ein = {"art": "treiber", "name": name, "klasse": kl,
+                       "erk": erk, "pci": pci, "zeilen": [], "nr": nr}
+                treiber.append(ein)
+            else:
+                fehler(pfad, nr, "unbekannt: @%s" % t[0])
+            cur.append(ein)
+            continue
+        if ein is None:
+            fehler(pfad, nr, "Zeile ausserhalb eines Eintrags")
+        if not z.strip():
+            ein["leer"] = ein.get("leer", 0) + 1
+            continue
+        if ein.get("leer"):
+            fehler(pfad, nr, "Leerzeile mitten im Eintrag")
+        if not z.startswith("REM") and ein["art"] == "text":
+            fehler(pfad, nr, "@text darf nur REM-Zeilen haben")
+        if len(z) > 127:
+            fehler(pfad, nr, "Zeile laenger als 127 Zeichen")
+        ein["zeilen"].append(z)
+    for e in treiber:
+        if not e["zeilen"]:
+            fehler(pfad, e["nr"], "%s ohne Zeile" % e["name"])
+        m = ZEILE_RE.match(e["zeilen"][-1])
+        if not m or m.group(3) != e["name"]:
+            fehler(pfad, e["nr"], "letzte Zeile muss DEVICE=/BASEDEV=/IFS=%s sein"
+                   % e["name"])
+        for z in e["zeilen"][:-1]:
+            if not z.startswith("REM"):
+                fehler(pfad, e["nr"], "Erklaerung von %s nicht als REM" % e["name"])
+        aktiv = m.group(1) is None
+        if aktiv != (e["erk"] == "AN"):
+            fehler(pfad, e["nr"], "%s: aktive Zeile genau bei Erkennung AN"
+                   % e["name"])
+        e["zeile"] = e["zeilen"][-1]
+    return absch, treiber
+
+
+# Marken um jeden Treiberteil: SETUP ersetzt, was dazwischen steht, durch
+# die gefundenen Treiber (Bloecke aus CONFIG.TXT); alles andere bleibt
+ANFANG = "REM @TREIBER %s@ bis @ENDE@ schreibt SETUP /HW neu, alle: \\DOS\\CONFIG.TXT"
+ENDE = "REM @ENDE@"
+
+
+def abschnitt_text(eintraege):
+    out = []
+    for e in eintraege:
+        out.extend(e["zeilen"])
+        out.extend([""] * e.get("leer", 0))
+    while out and not out[-1]:
+        out.pop()
+    return out
+
+
+def main():
+    if len(sys.argv) not in (4, 5):
+        sys.stderr.write(__doc__)
+        sys.exit(1)
+    defp, vorl, aus = sys.argv[1:4]
+    absch, treiber = lesen(defp)
+    if len(sys.argv) == 5:
+        with open(sys.argv[4], encoding="latin-1") as f:
+            bs = f.read()
+        for e in treiber:
+            if (" " + e["name"]) not in bs:
+                fehler(defp, e["nr"], "%s wird in build.sh nicht gebaut"
+                       % e["name"])
+
+    with open(vorl, encoding="latin-1") as f:
+        v = f.read().split("\n")
+    out = []
+    benutzt = set()
+    for nr, z in enumerate(v, 1):
+        m = re.match(r"^REM @TREIBER ([A-Z]+)@\s*$", z)
+        if not m:
+            if re.match(r"^\s*(REM )?(DEVICE|BASEDEV|IFS)=", z, re.I):
+                fehler(vorl, nr, "Treiberzeile in der Vorlage - gehoert nach %s"
+                       % defp)
+            out.append(z)
+            continue
+        if m.group(1) not in absch:
+            fehler(vorl, nr, "Abschnitt %s fehlt in %s" % (m.group(1), defp))
+        benutzt.add(m.group(1))
+        out.append(ANFANG % m.group(1))
+        out.extend(abschnitt_text(absch[m.group(1)]))
+        out.append(ENDE)
+    for a in absch:
+        if a not in benutzt:
+            fehler(vorl, 0, "Marke REM @TREIBER %s@ fehlt" % a)
+    cfg = "\n".join(out)
+    if len(cfg.encode("latin-1")) > 16384:
+        fehler(vorl, 0, "CONFIG.SYS groesser als 16 KB (CFG_MAX)")
+    with open(aus + "/CONFIG.SYS", "w", encoding="latin-1", newline="") as f:
+        f.write(cfg)
+
+    txt = ["REM ========================================",
+           "REM CONFIG.TXT - alle Treiber und Dateisystem-Module",
+           "REM Zum Einschalten die Zeile ohne REM in die CONFIG.SYS",
+           "REM uebernehmen (oder SETUP /HW suchen lassen). Suche der Dateien:",
+           "REM Stamm, \\DOS\\SYSTEM, \\DOS",
+           "REM ========================================"]
+    kopf = {"GERAETE": "Geraetetreiber", "IFS": "Dateisysteme"}
+    for a, ein in absch.items():        # Bloecke durch Leerzeilen getrennt
+        txt += ["", "REM --- %s ---" % kopf.get(a, a),
+                "REM @TREIBER %s@" % a]
+        for e in ein:
+            txt += e["zeilen"] + [""]
+        txt.append(ENDE)
+    with open(aus + "/CONFIG.TXT", "w", encoding="latin-1", newline="") as f:
+        f.write("\n".join(txt) + "\n")
+
+    hw = ["; HW.LST - von tools/mkhw.py aus tools/treiber.def erzeugt",
+          "; Datei Klasse Erkennung [PCI-Kennungen]"]
+    for e in treiber:
+        z = "%s %s %s" % (e["name"], e["klasse"], e["erk"])
+        if e["pci"]:
+            z += " " + ",".join(e["pci"])
+        hw.append(z)
+    with open(aus + "/HW.LST", "w", encoding="latin-1", newline="") as f:
+        f.write("\r\n".join(hw) + "\r\n")
+
+
+if __name__ == "__main__":
+    main()
