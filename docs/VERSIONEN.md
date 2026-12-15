@@ -708,6 +708,16 @@ unverändert übernommen, TCPIP.SYS mit `-2`. Geprüft QEMU isapc 4 MB
 (NE2000 ISA, SLiRP): POLICY OUT DENY sperrt PING, ALLOW OUT PING.EXE
 lässt durch, SAVE und /LOAD ergeben dieselben Regeln. Reine Logik im
 Stapel, ohne 86Box.
+TCPIP.SYS-Netzreste (15.12.2026, aus main 47b720f, Merkliste (45)):
+Pfad-MTU (`tcp_pmtu`/`mss_cap`), Zusammensetzen von Bruchstücken v4/v6
+(`ra_add`, bis 8 KB), MLDv2/v1, DHCPv6 zustandslos (DNS, Suchdomäne);
+net/ unverändert übernommen, TCPIP.SYS mit `-2` ohne 32-Bit-Hilfsroutinen
+(34.093 -> 37.941 Byte, nur Platte). `tools/netfuzz.py` mitgenommen; der
+TLS-Teil (`tls_why`) entfällt, 5.x hat kein TLS. Geprüft QEMU isapc 8 MB,
+NE2000 ISA (5.x hat kein PCI), Socketnetz mit netfuzz 15 Runden (6.226
+Rahmen): Gast bleibt erreichbar (PING v4/v6, TCP); dreimal kam das Echo
+erst beim zweiten Versuch – mit dem alten TCPIP.SYS genauso (3 von 15),
+also kein Folgefehler. Kein Treiber berührt, daher ohne 86Box.
 Loop/DoubleSpace/DriveSpace/PACKDISK erledigt: `kernel/loop.c` aus 6.1
 unverändert bis auf die Laufwerkssperren (vk_owner weg – auf 5.x läuft
 alles unter klock) und `blk[].grp`; übersetzt mit `-2` ohne 32-Bit-

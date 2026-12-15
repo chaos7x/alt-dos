@@ -237,7 +237,7 @@ Windows – reiner C-Code; DGROUP von GPUPDATE (main F354h) beachten.
 mit dem Kennwort aus DOMAIN.KEY, Ablage %TEMP%\KRB5MACH.DAT, auch ohne
 Anmeldung; REM-Beispiel in AUTOEXEC.CMD – reiner C-Code; DGROUP von
 GPUPDATE (main F522h) beachten.
-(45) TCPIP.SYS-Netzreste (main 47b720f): Pfad-MTU (tcp_pmtu/mss_cap in
+(45) erledigt 15.12.2026 (ohne tls.c, 5.x hat kein TLS) – TCPIP.SYS-Netzreste (main 47b720f): Pfad-MTU (tcp_pmtu/mss_cap in
 net/tcp.h), Zusammensetzen von Fragmenten (ra_add in net/tcpip.c, zwei
 benachbarte Pufferbloecke), MLDv2/v1 und DHCPv6 zustandslos (net/ip6.h,
 neue Felder in struct nif), DHCP v4 laesst ein Suffix aus DHCPv6 stehen;

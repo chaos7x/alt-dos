@@ -13,9 +13,15 @@
  * - ICMPv6 (RFC 4443): Echo beantworten (nicht an Multicast; von ausserhalb
  *   der eigenen Netze nur mit Firewall-Regel), Echo fuer NET_PING, Fehler
  *   "unerreichbar"/"Hop-Limit" zu eigenem Echo
- * Nicht: DHCPv6, MLD-Meldungen (Switches ohne MLD-Snooping reichen
- * Multicast ohnehin durch), Pfad-MTU (gesendet wird hoechstens 1500),
- * Fragmente, Datenschutzadressen.
+ * - Packet Too Big -> Pfad-MTU je TCP-Verbindung (tcp_pmtu in tcp.h)
+ * - MLDv2 (RFC 3810) nur als Teilnehmer: die Solicited-Node-Gruppe wird
+ *   beim Start zweimal gemeldet und auf Anfragen hin erneut (MLDv1-Router,
+ *   RFC 2710: Antwort in v1) - sonst laesst ein Switch mit MLD-Snooping
+ *   Neighbor Solicitations nicht mehr durch
+ * - DHCPv6 zustandslos (RFC 8415, Information-Request): kuendigt der
+ *   Router "weitere Angaben" (O- oder M-Bit) an und nennt keinen RDNSS,
+ *   kommen DNS-Server (23) und Suchdomaene (24) per DHCPv6
+ * Nicht: Adressvergabe per DHCPv6, Datenschutzadressen.
  */
 
 #define IS_ULA(a)   (((a)[0] & 0xFE) == 0xFC)  /* fc00::/7, nur lokal */
@@ -204,6 +210,143 @@ static void rs_send(int i)
     icmp6_send(i, src, allrtrs, len, 255);
 }
 
+/* MLD-Meldung fuer die eigene Solicited-Node-Gruppe (alle eigenen
+   Adressen haben dieselbe Kennung, also dieselbe Gruppe). Mit Hop-by-Hop-
+   Kopf und Router Alert (RFC 2711), Hop-Limit 1; Absender link-lokal oder
+   :: waehrend DAD (RFC 3590). rt: Satzart (4 beitreten, 2 ist dabei). */
+static const unsigned char mldrtrs[16] = { 0xFF, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x16 };
+
+static void mld_send(int i, unsigned char rt)
+{
+    struct nif *n = &nif[i];
+    unsigned char *h = txb + 54, *m = txb + 62, src[16], dst[16], g[16];
+    unsigned len;
+    snm(g, n->ll);
+    if (n->llst == 2)
+        cpy(src, n->ll, 16);
+    else
+        zero(src, 16);
+    h[0] = 58;                          /* Hop-by-Hop: Router Alert, PadN */
+    h[1] = 0;
+    h[2] = 5;
+    h[3] = 2;
+    h[4] = h[5] = 0;
+    h[6] = 1;
+    h[7] = 0;
+    zero(m, 8);
+    if (n->mldv1) {                     /* MLDv1-Bericht an die Gruppe     */
+        m[0] = 131;
+        cpy(m + 8, g, 16);
+        cpy(dst, g, 16);
+        len = 24;
+    } else {
+        m[0] = 143;
+        m[7] = 1;                       /* ein Satz                        */
+        m[8] = rt;
+        zero(m + 9, 3);
+        cpy(m + 12, g, 16);
+        cpy(dst, mldrtrs, 16);
+        len = 28;
+    }
+    P16(m + 2, l4sum(src, dst, 58, m, len));
+    ip6_out(i, src, dst, 0, 8 + len, 1);
+}
+
+/* MLD-Anfrage m (ml Byte): allgemein oder fuer unsere Gruppe -> Antwort
+   nach zufaelliger Wartezeit bis zur erlaubten Hoechstzeit */
+static void mld_query(int i, fp m, unsigned ml)
+{
+    struct nif *n = &nif[i];
+    unsigned char g[16];
+    unsigned d;
+    if (rx_hl != 1 || !IS_LL(rx_s) || n->llst != 2 || (ml != 24 && ml < 28))
+        return;
+    snm(g, n->ll);
+    if (!is_zero16(m + 8) && !eq(m + 8, g, 16))
+        return;                         /* andere Gruppe                   */
+    if (ml == 24)
+        n->mldv1 = 1;                   /* v1-Router: bis auf Weiteres v1  */
+    d = G16(m + 4);                     /* ms (v2 ab 8000h gleitend: kappen) */
+    d = d >= 0x8000u ? 1000 : d / 10;
+    if (d > 1000)
+        d = 1000;
+    d = d ? (unsigned)rnd32() % d : 0;
+    if (!n->mldt || n->mldt > now + d)
+        n->mldt = now + d + 1;
+    if (!n->mldn)
+        n->mldn = 0x81;
+}
+
+/* DHCPv6 Information-Request an alle DHCP-Server (ff02::1:2) */
+static const unsigned char dh6srv[16] = { 0xFF, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 2 };
+
+static void dh6_send(int i)
+{
+    struct nif *n = &nif[i];
+    unsigned char *u = txb + 54, *d = txb + 62, src[16];
+    unsigned t;
+    cpy(src, n->ll, 16);
+    d[0] = 11;
+    d[1] = (unsigned char)(n->dh6x >> 16);
+    d[2] = (unsigned char)(n->dh6x >> 8);
+    d[3] = (unsigned char)n->dh6x;
+    P16(d + 4, 1);                      /* Client-ID: DUID-LL (Typ 3)      */
+    P16(d + 6, 10);
+    P16(d + 8, 3);
+    P16(d + 10, 1);
+    cpy(d + 12, n->mac, 6);
+    P16(d + 18, 6);                     /* gewuenschte Optionen: 23, 24    */
+    P16(d + 20, 4);
+    P16(d + 22, 23);
+    P16(d + 24, 24);
+    P16(d + 26, 8);                     /* verstrichene Zeit (10 ms)       */
+    P16(d + 28, 2);
+    t = (unsigned)(now - n->dh6t);
+    P16(d + 30, n->dh6n ? t : 0);
+    P16(u, 546);
+    P16(u + 2, 547);
+    P16(u + 4, 8 + 32);
+    P16(u + 6, 0);
+    P16(u + 6, l4sum(src, dh6srv, 17, u, 8 + 32));
+    ip6_out(i, src, dh6srv, 17, 8 + 32, 1);
+}
+
+/* Antwort (Reply, 7) auf unsere Anfrage: DNS-Server und Suchdomaene */
+static void dh6_in(int i, fp u, unsigned ul)
+{
+    struct nif *n = &nif[i];
+    fp d = u + 8, o, e = u + ul;
+    unsigned ot, ol, k, j;
+    if (n->dh6 != 1 || ul < 12 || G16(u + 2) != 546 || !IS_LL(rx_s) ||
+        l4sum(rx_s, rx_d, 17, u, ul) || d[0] != 7 ||
+        d[1] != (unsigned char)(n->dh6x >> 16) || d[2] != (unsigned char)(n->dh6x >> 8) ||
+        d[3] != (unsigned char)n->dh6x)
+        return;
+    n->dh6 = 2;
+    for (o = d + 4; o + 4 <= e; o += 4 + ol) {
+        ot = G16(o);
+        ol = G16(o + 2);
+        if (o + 4 + ol > e)
+            break;
+        if (ot == 23 && ol >= 16 && is_zero16(n->dns6))
+            cpy(n->dns6, o + 4, 16);
+        if (ot == 24 && ol > 1 && !n->domain[0]) {  /* erste Domaene, DNS-
+                                           Namensform -> a.b.c           */
+            for (k = 0, j = 0; k < ol && o[4 + k] && j + o[4 + k] + 1 < sizeof(n->domain); ) {
+                unsigned l = o[4 + k++];
+                if (j)
+                    n->domain[j++] = '.';
+                if (k + l > ol)
+                    break;
+                cpy(n->domain + j, o + 4 + k, l);
+                j += l;
+                k += l;
+            }
+            n->domain[j] = 0;
+        }
+    }
+}
+
 static void v6_start(int i)             /* Karte da: link-lokal + DAD     */
 {
     struct nif *n = &nif[i];
@@ -218,6 +361,11 @@ static void v6_start(int i)             /* Karte da: link-lokal + DAD     */
     cpy(n->ll + 13, n->mac + 3, 3);
     n->llst = 1;
     n->lldad = now + 100;
+    n->mldv1 = 0;
+    n->dh6 = 0;
+    mld_send(i, 4);                     /* erst beitreten, dann DAD        */
+    n->mldn = 1;                        /* noch eine Meldung nach 1 s      */
+    n->mldt = now + 100;
     ns_send(i, n->ll, 1);
 }
 
@@ -239,6 +387,19 @@ static void nd_tick(int i)
         rs_send(i);
         n->rsn++;
         n->rst = now;
+    }
+    if (n->mldt && now >= n->mldt) {    /* Bit 7: Antwort auf Anfrage     */
+        mld_send(i, n->mldn & 0x80 ? 2 : 4);
+        n->mldn = (n->mldn & 0x7F) > 1 ? (n->mldn & 0x7F) - 1 : 0;
+        n->mldt = n->mldn ? now + 100 : 0;
+    }
+    if (n->dh6 == 1 && n->llst == 2 && now >= n->dh6t + (unsigned)(n->dh6n * 400)) {
+        if (n->dh6n >= 4)
+            n->dh6 = 0;                 /* kein DHCPv6-Server             */
+        else {
+            dh6_send(i);
+            n->dh6n++;
+        }
     }
     if (n->gast == 2 && secs >= n->gaexp)
         n->gast = 0;                    /* Praefix abgelaufen             */
@@ -306,6 +467,14 @@ static void icmp6_in(int i, fp m, unsigned ml)
         seq = G16(m + 8 + 40 + 6);
         r = m[0] == 1 ? 3 : 11;         /* wie bei IPv4 melden (PING)     */
         break;
+    case 2:                             /* Packet Too Big: Pfad-MTU fuer
+                                           TCP (RFC 8201)                 */
+        if (ml >= 8 + 40 + 8 && m[8 + 6] == 6 && nd_mine(n, m + 8 + 8)) {
+            unsigned long mtu = G32x(m + 4);
+            if (mtu < 1500)
+                tcp_pmtu(m + 8 + 24, G16(m + 48), G16(m + 50), G32x(m + 52), (unsigned)mtu);
+        }
+        return;
     case 135:                           /* Neighbor Solicitation          */
         if (rx_hl != 255 || ml < 24 || IS_MC(m + 8) || !(st = nd_mine(n, m + 8)))
             return;
@@ -375,6 +544,15 @@ static void icmp6_in(int i, fp m, unsigned ml)
             if (o[0] == 25 && o[1] >= 3 && G32x(o + 4))
                 cpy(n->dns6, o + 8, 16);        /* RDNSS: erster Server   */
         }
+        if ((m[5] & 0xC0) && is_zero16(n->dns6) && !n->dh6) {
+            n->dh6 = 1;                 /* O/M-Bit ohne RDNSS: DHCPv6      */
+            n->dh6n = 0;
+            n->dh6t = now;
+            n->dh6x = rnd32() & 0xFFFFFFUL;
+        }
+        return;
+    case 130:                           /* MLD-Anfrage                     */
+        mld_query(i, m, ml);
         return;
     default:
         return;
