@@ -519,6 +519,8 @@ owned_up/above_foreign in activate; olerpc.c Querruf-Spur),
 db84b4f Klick wie Windows 3.1 (user.c click_mark/click_notify:
 WM_PARENTNOTIFY + WM_MOUSEACTIVATE beim Abholen, DefWindowProc
 WM_MOUSEACTIVATE an die Eltern),
+b01a692 Standard-Handler (oledh.c oo_enumverbs/oo_usertype erst
+Registrierung, dann Server),
 CONHOST/NET/CALC/CLOCK/CONTROL
 auf Diskette 5; auf 5.x
 eigene Diskettenaufteilung prüfen.
