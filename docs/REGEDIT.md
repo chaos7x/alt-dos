@@ -1,9 +1,11 @@
 <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
-# Konzept: REGEDIT für 6.x und 5.x
+# REGEDIT für 6.x und 5.x
 
-Stand: 15.12.2026, Entwurf auf Hinweis des Nutzers („Was noch fehlt in 5
-und 6 ist regedit“). Noch kein Code; Umfang und Reihenfolge entscheidet
-der Nutzer.
+Stand: 15.12.2026. Konzept auf Hinweis des Nutzers („Was noch fehlt in 5
+und 6 ist regedit“), vom Nutzer freigegeben („Ok.“: Reihenfolge 1 → 2 →
+3, ein Programm, `RQ_RENAME`). Stufen 1–3 sind auf `main` umgesetzt,
+siehe „Umsetzung“ am Ende; das Konzept darüber bleibt als Begründung
+stehen.
 
 ## Bestand
 
@@ -123,10 +125,60 @@ CLAUDE.md). Import/Export gegen REG.EXE und die Office-`.REG`-Dateien
 aus dem Testaufbau vergleichen; Stufe 3 zusätzlich Start aus einem
 Win16-Programm (WinExec mit und ohne `/S`).
 
-## Offene Fragen an den Nutzer
+## Umsetzung (15.12.2026)
 
-1. Reihenfolge 1 → 2 → 3 wie vorgeschlagen, oder das Fenster vor dem
-   Textmodus?
-2. Ein Programm für Text und Fenster (Vorschlag) oder zwei
-   (`REGEDIT.EXE` Text, `REGEDT32.EXE` Fenster wie NT)?
-3. `RQ_RENAME` im Dienst einverstanden?
+Dateien: `apps/task_regedit.c` (Kern, Kommandozeile, Textmodus),
+`apps/regedit_g.c` (Fenster, nur im GUI-Bau), `apps/regedit.h`
+(Schnittstelle zwischen beiden). `REGEDIT.EXE` steht in `GUIAPPS`
+(atgui), läuft aber auch ohne Oberfläche: `GuiInit` liefert dann 0 und
+REGEDIT nimmt den Textmodus. Ablage `\DOS`, Diskette 5 (`HDDOS5`),
+auch im Bau ohne GUI. Größe: Code 40 KB, Daten 6,6 KB + BSS 18 KB,
+Baum (bis 8.000 Zeilen) und Werte in zwei eigenen Segmenten.
+
+- **Kommandozeile**: `REGEDIT [/S] Datei [...]`, `/E Datei [Pfad]`
+  (ohne Pfad alles: HKLM und HKU), `/D Pfad`, `/?`; `/V`, `/T` öffnen
+  die Ansicht (`/T` erzwingt Text), `/L:`/`/R:` (Windows 95) werden
+  überlesen. Pfade mit Kurz- oder Langnamen der Hauptschlüssel.
+  Rückgabe 0/1. `DisableRegistryTools` (HKCU, dann HKLM): 1 sperrt
+  alles, 2 nur die Ansicht.
+- **Textmodus**: Baum links (30 Spalten, `+`/`-`, Verweise mit Pfeil),
+  Werte rechts (Name, Typ, Daten), Pfad in der Statuszeile,
+  Funktionstastenleiste, Menüleiste (F9/Alt), Maus. Werte ändern: kurze
+  Zeichenfolgen und Zahlen in einer Zeile (DWORD/QWORD hex mit `0x`
+  oder dezimal), MULTI_SZ, lange Texte und Binärwerte (Hexbytes) in
+  einem mehrzeiligen Feld (F2/Strg+Eingabe übernimmt). Neue Schlüssel
+  und Werte aller Typen, Löschen mit Rückfrage (Schlüssel samt Inhalt),
+  Umbenennen (Schlüssel über `RQ_RENAME`, Werte durch Neuanlegen),
+  Suchen in Schlüsseln, Wertnamen und Zeichenfolgen (Strg+F, F3),
+  Import/Export (ganz oder Zweig), F5 neu lesen (aufgeklappte Zweige
+  bleiben offen). In Eingabefeldern ist die Vorgabe markiert, die erste
+  Taste ersetzt sie (wie Windows). Der zuletzt gewählte Schlüssel steht
+  wie bei NT unter
+  `HKCU\Software\Microsoft\Windows\CurrentVersion\Applets\Regedit`,
+  `LastKey`.
+- **Fenster**: Baum und Werte als Listenfelder (Werte mit Tabstopps),
+  Statuszeile, Menüs wie im Textmodus, dieselben Tasten (F2–F8, Einfg,
+  Entf, Strg+F), Dialoge über `GuiInputBox`/`GuiFileDialog` und ein
+  mehrzeiliges Feld für lange Werte. Look der eigenen Programme. Keine
+  verschiebbare Teilung und keine Symbole (Listenfelder der GUI), das
+  wäre eine spätere Verfeinerung.
+- **Dienst**: `RQ_RENAME` (15) wie `NtRenameKey`: Hauptschlüssel und
+  Hives lassen sich nicht umbenennen, gleicher Name daneben ergibt
+  `STATUS_OBJECT_NAME_COLLISION` (regcli: `ERROR_ALREADY_EXISTS`).
+  `RQ_ENUMKEY` meldet in `b`, ob der Schlüssel Unterschlüssel hat (für
+  `+` ohne zweiten Aufruf; regcli `rc_kflags`). Export von
+  `HKEY_ROOT_NT` gibt HKLM und HKU aus. `rc_rename` fehlt im regcli
+  von GUI.EXE (`-DRC_NO_RENAME`, DGROUP unverändert).
+- **GUI.EXE** (`we_regedit`): `WinExec("REGEDIT [/S] Datei")` trägt die
+  Datei weiter selbst ein (Setups warten nicht), `WinExec("REGEDIT")`
+  ohne Datei startet jetzt REGEDIT.EXE.
+
+Prüfung in QEMU (reine Programmlogik): Kommandozeile mit REG.EXE als
+Gegenprobe (Export, Löschen, Wiedereinlesen, `/S` mit einer
+REGEDIT-3.1-Datei, Gesamtexport), Textmodus (Aufklappen, neuer Wert,
+Ändern, Umbenennen, neuer Schlüssel, Suchen) und Fenster (`GUI
+REGEDIT.EXE`: Aufklappen, Ändern, Menü, Suchen).
+
+Offen: Der Export schreibt HKCU als `HKEY_USERS\.DEFAULT` (so legt der
+Dienst ab; es gibt nur einen Benutzer). Verweise werden als Schlüssel
+mit `SymbolicLinkValue` ausgegeben und beim Einlesen wieder Verweis.

@@ -58,6 +58,7 @@
 #define STATUS_ACCESS_DENIED            0xC0000022UL
 #define STATUS_OBJECT_NAME_INVALID      0xC0000033UL
 #define STATUS_OBJECT_NAME_NOT_FOUND    0xC0000034UL
+#define STATUS_OBJECT_NAME_COLLISION    0xC0000035UL
 #define STATUS_CANNOT_DELETE            0xC0000121UL
 #define STATUS_KEY_DELETED              0xC000017CUL
 #define STATUS_CHILD_MUST_BE_VOLATILE   0xC0000181UL
@@ -86,6 +87,8 @@
 #define RQ_EXPORT       12  /* key, Name = Dateipfad -> REGEDIT4             */
 #define RQ_PING         13  /* -> a = Version, b = Schluessel, c = Werte     */
 #define RQ_NOTIFY       14  /* Stufe 2 (STATUS_NOT_SUPPORTED)                */
+#define RQ_RENAME       15  /* key, name = neuer Name (wie NtRenameKey,
+                               REGEDIT 15.12.2026)                           */
 
 #define REGSRV_VERSION  1
 

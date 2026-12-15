@@ -192,6 +192,8 @@ static long st2err(DWORD st)
     case STATUS_KEY_DELETED:            return ERROR_KEY_DELETED;
     case STATUS_CHILD_MUST_BE_VOLATILE: return ERROR_CHILD_MUST_BE_VOLATILE;
     case STATUS_NOT_SUPPORTED:          return ERROR_NOT_SUPPORTED;
+    case STATUS_OBJECT_NAME_COLLISION:  return ERROR_ALREADY_EXISTS;
+    case STATUS_OBJECT_NAME_INVALID:    return ERROR_BADKEY;
     }
     return ERROR_INVALID_PARAMETER;
 }
@@ -422,6 +424,23 @@ long rc_delval(HKEY_T k, const char FAR *name)
     return call(at);
 }
 
+#ifndef RC_NO_RENAME
+/* Schluessel umbenennen (wie NtRenameKey; Verweise selbst, nicht das Ziel) */
+long rc_rename(HKEY_T k, const char FAR *sub, const char FAR *nname)
+{
+    HKEY_T h;
+    WORD at, n;
+    long e = rc_open(k, sub, REG_OPTION_OPEN_LINK, &h);
+    if (e)
+        return e;
+    at = rq_begin(RQ_RENAME, h);
+    if (!(at = rq_name(at, nname, &n)))
+        return ERROR_INVALID_PARAMETER;
+    RQ->n1 = n;
+    return call(at);
+}
+#endif
+
 long rc_delkey(HKEY_T k, const char FAR *sub)
 {
     HKEY_T h;
@@ -446,6 +465,10 @@ static long take_name(WORD off, char FAR *name, DWORD n)
     return ERROR_SUCCESS;
 }
 
+#ifndef RC_NO_RENAME
+DWORD rc_kflags;                        /* letzter ENUMKEY: 2 fluechtig,
+                                           4 Verweis, 100h Unterschluessel */
+#endif
 long rc_enumkey(HKEY_T k, DWORD i, char FAR *name, DWORD n, DWORD FAR *ft)
 {
     long e;
@@ -453,6 +476,9 @@ long rc_enumkey(HKEY_T k, DWORD i, char FAR *name, DWORD n, DWORD FAR *ft)
     RQ->a = i;
     if ((e = call(sizeof(struct reg_rq))) != 0)
         return e;
+#ifndef RC_NO_RENAME
+    rc_kflags = (RP->a & 6) | (RP->b ? 0x100 : 0);
+#endif
     if (ft) {
         ft[0] = RP->time_lo;
         ft[1] = RP->time_hi;

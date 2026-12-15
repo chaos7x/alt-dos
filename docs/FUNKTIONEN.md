@@ -146,8 +146,8 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   Catch/Throw und Fenster-Eigenschaften, dazu die Registrierungsdatenbank
   von Windows 3.1 (SHELL Reg*, Ablage `%WINDIR%\ATREG.REG`, übernimmt eine
   vorhandene REG.DAT; `GUI /REG Datei.REG` trägt .REG-Dateien ein wie
-  `REGEDIT /S` (Programme, die `REGEDIT /S` per WinExec starten, bekommen
-  dasselbe, 15.12.2026); innen schon benannte, typisierte Werte wie Win95/NT,
+  `REGEDIT /S` (Programme, die `REGEDIT [/S] Datei` per WinExec starten,
+  bekommen dasselbe, 15.12.2026; ohne Datei startet REGEDIT.EXE); innen schon benannte, typisierte Werte wie Win95/NT,
   Ablage im Format REGEDIT4) – Excel 5 registriert seine Typbibliothek und startet
   VBA (MMSYSTEM-Zeitgeber über timeSetEvent) und läuft bis zum leeren Arbeitsblatt, Word 6 bis zum leeren Dokument, die LDT eines Programms wächst bei Bedarf von 512 über 2048 bis 7.600 Einträge (nur die GUI braucht sie);
   TrueType-Schriftressourcen wie Windows 3.1: .FOT aus WIN.INI `[fonts]`,
@@ -293,7 +293,12 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   Herunterfahren; beim ersten Start wird `ATREG.REG` der Oberfläche
   übernommen. `REG QUERY|ADD|DELETE|IMPORT|EXPORT|FLUSH` wie bei NT
   (REGEDIT4 und REGEDIT von Windows 3.1 lesen, REGEDIT4 schreiben),
-  `REGSRV /STOP` sichert und beendet. Die Oberfläche ist Kunde, sobald
+  `REGSRV /STOP` sichert und beendet. `REGEDIT.EXE` (15.12.2026,
+  `docs/REGEDIT.md`): `/S`, `/E`, `/D` auf der Kommandozeile, ohne
+  Datei Baum und Werte zum Ansehen und Bearbeiten (alle Werttypen,
+  Umbenennen, Suchen, Import/Export) – im Textmodus wie FM, in der
+  Oberfläche als Fenster; Win16-Programme, die REGEDIT ohne Datei
+  starten, bekommen es. Die Oberfläche ist Kunde, sobald
   der Dienst läuft (sonst wie bisher ATREG.REG). Stufe 2: WIN.INI-
   Abschnitte der Systemsteuerung (Farben, Maus, Tastatur, Land, Klang)
   liegen wie bei NT unter `HKEY_CURRENT_USER\Control Panel`; die

@@ -30,6 +30,7 @@ typedef unsigned long HKEY_T;
 #define ERROR_SERVICE_NOT_ACTIVE    1062L
 #define ERROR_CANTWRITE             1013L
 #define ERROR_BADKEY                1010L
+#define ERROR_ALREADY_EXISTS        183L
 
 struct rc_info {                    /* RegQueryInfoKey                    */
     unsigned long nsub, maxsub, maxclass, nval, maxvname, maxvdata;
@@ -50,6 +51,9 @@ long rc_set(HKEY_T k, const char RC_FAR *name, unsigned long type,
             const unsigned char RC_FAR *data, unsigned long len);
 long rc_delval(HKEY_T k, const char RC_FAR *name);
 long rc_delkey(HKEY_T k, const char RC_FAR *sub);
+long rc_rename(HKEY_T k, const char RC_FAR *sub, const char RC_FAR *nname);
+extern unsigned long rc_kflags;     /* nach rc_enumkey: 2 fluechtig, 4 Verweis,
+                                       100h hat Unterschluessel           */
 long rc_enumkey(HKEY_T k, unsigned long i, char RC_FAR *name, unsigned long n,
                 unsigned long RC_FAR *ft);    /* ft: 2 DWORD oder 0       */
 long rc_enumval(HKEY_T k, unsigned long i, char RC_FAR *name, unsigned long RC_FAR *nlen,

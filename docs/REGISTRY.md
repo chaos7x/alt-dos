@@ -267,8 +267,11 @@ Wine (siehe unten), die Struktur der Hives wie NT:
 
 - `REG.EXE` wie unter NT: `REG QUERY`, `REG ADD`, `REG DELETE`,
   `REG IMPORT`, `REG EXPORT` (auch für Stapeldateien und SETUP).
-- `REGEDIT` (Baum links, Werte rechts): Konzept in `docs/REGEDIT.md`
-  (15.12.2026, Kommandozeile, Textmodus, Fenster).
+- `REGEDIT.EXE` (Baum links, Werte rechts; Kommandozeile, Textmodus und
+  Fenster in der GUI, 15.12.2026): `docs/REGEDIT.md`. Dafür im Dienst
+  `RQ_RENAME` (Schlüssel umbenennen wie `NtRenameKey`), `RQ_ENUMKEY`
+  meldet in `b`, ob es Unterschlüssel gibt, Export von `HKEY_ROOT_NT`
+  gibt alles aus.
 - `REGIMP` (später, nur bei Bedarf): Einstellungen von einer Windows-
   Platte übernehmen – `SYSTEM.DAT`/`USER.DAT` von Windows 95/98 und
   NT-Hives lesen, nach REGEDIT4 umsetzen. Formate nach Wine
