@@ -200,7 +200,8 @@ vergleicht die Protokolle.
   Protokolle R_OLE.LOG/R_OLESV.LOG; Teil 2 bettet über den
   Standard-Handler ein, speichert, lädt und zeichnet ohne Server;
   Teil 3 prüft die OLE-Zwischenablage, R_OLESV liest sie mit Verb 1 aus
-  seiner Task;
+  seiner Task; Teil 4 Moniker, ROT und Binden, R_OLESV bindet mit
+  Verb 2 aus seiner Task;
   ebenfalls ohne Soll) –
   `docs/GUI-WIN16.md`.
 

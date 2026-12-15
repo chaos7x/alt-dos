@@ -54,7 +54,7 @@ static void task_log(LPCSTR k)
 
 /* ---- das Objekt: drei Schnittstellen, ein Zaehler ---- */
 static struct {
-    const void FAR *vt_oo, FAR *vt_ps, FAR *vt_do;
+    const void FAR *vt_oo, FAR *vt_ps, FAR *vt_do, FAR *vt_pf;
     WORD refs;
     PU site, sink;
 } ob;
@@ -69,6 +69,8 @@ static DWORD METH qi(PU t, const BYTE FAR *r, PU FAR *pv)
         *pv = (PU)&ob.vt_ps;
     else if (is_iid(r, 0x10E))
         *pv = (PU)&ob.vt_do;
+    else if (is_iid(r, 0x10B))
+        *pv = (PU)&ob.vt_pf;
     else
         return 0x80000004UL;                    /* E_NOINTERFACE */
     ob.refs++;
@@ -167,6 +169,52 @@ static void clip_check(void)
     if (ho >= 32)
         FreeLibrary(ho);
 }
+/* Verb 2 (R_OLE Teil 4): "R_OLE.DOC!Teil1" binden - die Datei steht in
+   der ROT der anderen Task, das Element liefert deren Container */
+typedef DWORD (FAR PASCAL *T_BC)(DWORD, PU FAR *);
+typedef DWORD (FAR PASCAL *T_PARSE)(PU, LPCSTR, DWORD FAR *, PU FAR *);
+typedef DWORD (FAR PASCAL *T_BIND)(PU, DWORD, const void FAR *, PU FAR *);
+static const BYTE iid_do[16] = { 0x0E, 1, 0, 0, 0, 0, 0, 0, 0xC0, 0, 0, 0, 0, 0, 0, 0x46 };
+static void mon_check(void)
+{
+    HINSTANCE ho = LoadLibrary("OLE2.DLL");
+    T_BC pBC = ho >= 32 ? (T_BC)GetProcAddress(ho, "CreateBindCtx") : 0;
+    T_PARSE pParse = ho >= 32 ? (T_PARSE)GetProcAddress(ho, "MkParseDisplayName") : 0;
+    T_BIND pBind = ho >= 32 ? (T_BIND)GetProcAddress(ho, "BindMoniker") : 0;
+    PU bc = 0, m = 0, d = 0;
+    DWORD r, eaten = 0;
+    WORD fe[9], md[6];
+    char nm[160];
+    LPSTR p;
+    lg_yes("sv.mon.procs", pBC && pParse && pBind);
+    if (pBC && pParse && pBind) {
+        pBC(0L, (PU FAR *)&bc);
+        lg_dir(nm, "R_OLE.DOC");
+        lstrcat(nm, "!Teil1");
+        r = pParse(bc, nm, (DWORD FAR *)&eaten, (PU FAR *)&m);
+        lg_hex("sv.mon.parse", r);
+        if (!r) {
+            r = pBind(m, 0L, (const void FAR *)iid_do, (PU FAR *)&d);
+            lg_hex("sv.mon.bind", r);
+            if (!r && d) {
+                fe[0] = CF_TEXT; fe[1] = fe[2] = 0; fe[3] = 1; fe[4] = 0;
+                fe[5] = fe[6] = 0xFFFF; fe[7] = 1; fe[8] = 0;
+                r = M(d, 3)(d, (void FAR *)fe, (void FAR *)md);
+                lg_hex("sv.mon.getdata", r);
+                if (!r && (p = (LPSTR)GlobalLock((HGLOBAL)md[2])) != 0) {
+                    lg_raw("sv.mon.text", p);
+                    GlobalUnlock((HGLOBAL)md[2]);
+                    GlobalFree((HGLOBAL)md[2]);
+                }
+                M(d, 2)(d);
+            }
+            M(m, 2)(m);
+        }
+        M(bc, 2)(bc);
+    }
+    if (ho >= 32)
+        FreeLibrary(ho);
+}
 static DWORD METH oo_doverb(PU t, long verb, void FAR *msg, PU act, long li, WORD hwnd, void FAR *rc)
 {
     DWORD r;
@@ -175,6 +223,10 @@ static DWORD METH oo_doverb(PU t, long verb, void FAR *msg, PU act, long li, WOR
     lg_num("sv.doverb.verb", verb);
     if (verb == 1) {
         clip_check();
+        return 0;
+    }
+    if (verb == 2) {
+        mon_check();
         return 0;
     }
     if (ob.site) {
@@ -303,6 +355,18 @@ static DWORD METH do_getdata(PU t, WORD FAR *fe, WORD FAR *md)
     md[4] = md[5] = 0;
     return 0;
 }
+/* IPersistFile (Binden ueber einen Dateimoniker, R_OLE Teil 4) */
+static DWORD METH pf_load(PU t, LPCSTR fn, DWORD mode)
+{
+    (void)t; (void)mode;
+    task_log("sv.pf.load");
+    lg_yes("sv.pf.load.stg", lstrlen(fn) > 8 && !lstrcmpi(fn + lstrlen(fn) - 8, "OLE2.STG"));
+    return 0;
+}
+static const MF vt_pf[] = {
+    (MF)qi, (MF)addref, (MF)release, (MF)ps_classid, (MF)ps_isdirty, (MF)pf_load, (MF)notimpl,
+    (MF)ok0, (MF)notimpl
+};
 static const MF vt_do[] = {
     (MF)qi, (MF)addref, (MF)release, (MF)do_getdata, (MF)notimpl, (MF)notimpl, (MF)notimpl,
     (MF)notimpl, (MF)notimpl, (MF)notimpl, (MF)notimpl, (MF)notimpl
@@ -346,6 +410,7 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     ob.vt_oo = (const void FAR *)vt_oo;
     ob.vt_ps = (const void FAR *)vt_ps;
     ob.vt_do = (const void FAR *)vt_do;
+    ob.vt_pf = (const void FAR *)vt_pf;
     hc = LoadLibrary("COMPOBJ.DLL");
     if (hc < 32) {
         lg_close();

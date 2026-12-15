@@ -7,7 +7,8 @@
  * der Server die Client-Site hier (SaveObject -> IPersistStorage::Save
  * wieder drueben), CF_TEXT und der Strom "Daten" tragen die Task des
  * Servers. Teil 3: OLE-Zwischenablage (OleSetClipboard, Liefern in eine
- * andere Task, OleFlushClipboard, OleCreateFromData). Protokoll R_OLE.LOG
+ * andere Task, OleFlushClipboard, OleCreateFromData). Teil 4: Moniker,
+ * ROT und Binden (auch aus der Task des Servers). Protokoll R_OLE.LOG
  * (Server: R_OLESV.LOG).
  */
 #include <windows.h>
@@ -618,6 +619,230 @@ static void teil3(HINSTANCE ho, HINSTANCE hs, T_CREATE pCreate)
     lg_num("cen.refs", cen.refs);
 }
 
+/* ---- Teil 4: Moniker und ROT ---- */
+typedef DWORD (FAR PASCAL *T_FM)(LPCSTR, PU FAR *);
+typedef DWORD (FAR PASCAL *T_IM)(LPCSTR, LPCSTR, PU FAR *);
+typedef DWORD (FAR PASCAL *T_GC)(PU, PU, PU FAR *);
+typedef DWORD (FAR PASCAL *T_BC)(DWORD, PU FAR *);
+typedef DWORD (FAR PASCAL *T_GROT)(DWORD, PU FAR *);
+typedef DWORD (FAR PASCAL *T_PARSE)(PU, LPCSTR, DWORD FAR *, PU FAR *);
+typedef DWORD (FAR PASCAL *T_BIND)(PU, DWORD, const void FAR *, PU FAR *);
+typedef DWORD (FAR PASCAL *T_SAVESTM)(PU, PU);
+typedef DWORD (FAR PASCAL *T_LOADSTM)(PU, const void FAR *, PU FAR *);
+typedef DWORD (FAR PASCAL *T_CSOH)(HGLOBAL, BOOL, PU FAR *);
+typedef DWORD (FAR PASCAL *T_ANTI)(PU FAR *);
+static struct { const void FAR *vt; WORD refs; } icont;
+static WORD getobjs;
+static DWORD METH ic_qi(PU t, const BYTE FAR *r, PU FAR *pv)
+{
+    if (is_iid(r, 0) || is_iid(r, 0x11B) || is_iid(r, 0x11C)) {
+        icont.refs++;
+        *pv = t;
+        return 0;
+    }
+    *pv = 0;
+    return 0x80000004UL;
+}
+static DWORD METH ic_add(PU t) { (void)t; return ++icont.refs; }
+static DWORD METH ic_rel(PU t) { (void)t; return --icont.refs; }
+static DWORD METH ic_notimpl(PU t) { (void)t; return 0x80000001UL; }
+static DWORD METH ic_lock(PU t, BOOL f) { (void)t; (void)f; return 0; }
+static DWORD METH ic_getobj(PU t, LPSTR item, DWORD speed, PU bc, const BYTE FAR *riid, PU FAR *pv)
+{
+    (void)t; (void)speed; (void)bc;
+    getobjs++;
+    wo("ic.getobject");
+    *pv = 0;
+    if (lstrcmp(item, "Teil1"))
+        return 0x800401E5UL;                    /* MK_E_NOOBJECT */
+    return M(&cdo, 0)((PU)&cdo, riid, pv);
+}
+static DWORD METH ic_isrun(PU t, LPSTR item) { (void)t; return lstrcmp(item, "Teil1") ? 1 : 0; }
+static const MF vt_icont[] = {
+    (MF)ic_qi, (MF)ic_add, (MF)ic_rel, (MF)ic_notimpl, (MF)ic_notimpl, (MF)ic_lock,
+    (MF)ic_getobj, (MF)ic_notimpl, (MF)ic_isrun
+};
+
+/* Zeile k aus R_OLESV.LOG (der Server schreibt sein Protokoll neu, wenn
+   er wieder startet) ins eigene Protokoll */
+static char svb[2048];
+static void sv_line(LPCSTR k)
+{
+    HFILE f;
+    int n, i, j, kl = lstrlen(k);
+    lg_dir(path, "R_OLESV.LOG");
+    f = _lopen(path, 0);
+    n = f == HFILE_ERROR ? 0 : _lread(f, svb, sizeof(svb) - 1);
+    if (f != HFILE_ERROR)
+        _lclose(f);
+    if (n < 0)
+        n = 0;
+    svb[n] = 0;
+    for (i = 0; i < n; i++)
+        if ((i == 0 || svb[i - 1] == '\n') && svb[i] == '.' && same((const BYTE FAR *)svb + i + 1, (const BYTE FAR *)k, kl)) {
+            for (j = i; svb[j] && svb[j] != '\r' && svb[j] != '\n'; j++)
+                ;
+            svb[j] = 0;
+            lg_raw(k, svb + i + 2 + kl);
+            return;
+        }
+    lg_raw(k, "-");
+}
+
+static void teil4(HINSTANCE ho, HINSTANCE hs, T_CREATE pCreate)
+{
+    T_FM pFM = (T_FM)GetProcAddress(ho, "CreateFileMoniker");
+    T_IM pIM = (T_IM)GetProcAddress(ho, "CreateItemMoniker");
+    T_GC pGC = (T_GC)GetProcAddress(ho, "CreateGenericComposite");
+    T_BC pBC = (T_BC)GetProcAddress(ho, "CreateBindCtx");
+    T_GROT pROT = (T_GROT)GetProcAddress(ho, "GetRunningObjectTable");
+    T_PARSE pParse = (T_PARSE)GetProcAddress(ho, "MkParseDisplayName");
+    T_BIND pBind = (T_BIND)GetProcAddress(ho, "BindMoniker");
+    T_SAVESTM pSave = (T_SAVESTM)GetProcAddress(ho, "OleSaveToStream");
+    T_LOADSTM pLoad = (T_LOADSTM)GetProcAddress(ho, "OleLoadFromStream");
+    T_CSOH pCSOH = (T_CSOH)GetProcAddress(ho, "CreateStreamOnHGlobal");
+    T_ANTI pAnti = (T_ANTI)GetProcAddress(ho, "CreateAntiMoniker");
+    T_OCREATE pOC = (T_OCREATE)GetProcAddress(ho, "OleCreate");
+    PU fm = 0, im = 0, cm = 0, pm = 0, lm = 0, am = 0, xm = 0, bc = 0, rot = 0, stm = 0, d = 0, o = 0, st = 0;
+    DWORD r, eaten = 0, reg = 0, k, h1 = 0, h2 = 0;
+    LPSTR nm = 0;
+    char doc[160], full[170];
+    WORD fe[9], md[6];
+    LPSTR p;
+    lg_group("t4.");
+    lg_yes("procs", pFM && pIM && pGC && pBC && pROT && pParse && pBind && pSave && pLoad && pCSOH
+           && pAnti && pOC);
+    if (!(pFM && pIM && pGC && pBC && pROT && pParse && pBind && pSave && pLoad && pCSOH && pAnti && pOC))
+        return;
+    (void)hs;
+    icont.vt = (const void FAR *)vt_icont;
+    icont.refs = 1;
+    cdo.refs = 1;
+    lg_dir(doc, "R_OLE.DOC");
+    lstrcpy(full, doc);
+    lstrcat(full, "!Teil1");
+    lg_hex("bindctx", pBC(0L, (PU FAR *)&bc));
+    lg_hex("filemoniker", pFM(doc, (PU FAR *)&fm));
+    lg_hex("itemmoniker", pIM("!", "Teil1", (PU FAR *)&im));
+    lg_hex("composite", pGC(fm, im, (PU FAR *)&cm));
+    if (!fm || !im || !cm || !bc)
+        return;
+    k = 0; M(fm, 22)(fm, (DWORD FAR *)&k); lg_num("mksys.datei", k);
+    k = 0; M(im, 22)(im, (DWORD FAR *)&k); lg_num("mksys.element", k);
+    k = 0; M(cm, 22)(cm, (DWORD FAR *)&k); lg_num("mksys.zusammen", k);
+    r = M(cm, 20)(cm, bc, (PU)0, (LPSTR FAR *)&nm);
+    lg_hex("displayname", r);
+    lg_yes("displayname.gleich", !r && nm && !lstrcmp(nm, full));
+    r = M(im, 20)(im, bc, (PU)0, (LPSTR FAR *)&nm);
+    lg_raw("displayname.element", !r && nm ? nm : (LPSTR)"-");
+    r = pParse(bc, full, (DWORD FAR *)&eaten, (PU FAR *)&pm);
+    lg_hex("parse", r);
+    lg_yes("parse.eaten.alles", eaten == (DWORD)lstrlen(full));
+    if (pm) {
+        lg_hex("isequal", M(cm, 13)(cm, pm));
+        M(cm, 14)(cm, (DWORD FAR *)&h1);
+        M(pm, 14)(pm, (DWORD FAR *)&h2);
+        lg_yes("hash.gleich", h1 == h2);
+        REL(pm);
+    }
+    lg_hex("isequal.datei_element", M(fm, 13)(fm, im));
+    r = pCSOH((HGLOBAL)0, TRUE, (PU FAR *)&stm);
+    lg_hex("stream", r);
+    if (!r) {
+        long z[2];
+        lg_hex("savetostream", pSave(cm, stm));
+        z[0] = z[1] = 0;
+        M(stm, 5)(stm, z[0], z[1], 0L, (void FAR *)0);
+        r = pLoad(stm, (const void FAR *)mkiid(0x0F), (PU FAR *)&lm);
+        lg_hex("loadfromstream", r);
+        if (!r) {
+            lg_hex("geladen.isequal", M(cm, 13)(cm, lm));
+            REL(lm);
+        }
+        REL(stm);
+    }
+    lg_hex("anti", pAnti((PU FAR *)&am));
+    if (am) {
+        lg_hex("anti.compose", pGC(cm, am, (PU FAR *)&xm));
+        lg_yes("anti.hebt_auf", xm && M(xm, 13)(xm, fm) == 0);
+        REL(xm);
+        REL(am);
+    }
+
+    lg_hex("rot", pROT(0L, (PU FAR *)&rot));
+    if (!rot)
+        return;
+    lg_hex("rot.register", M(rot, 3)(rot, 0L, (PU)&icont, fm, (DWORD FAR *)&reg));
+    lg_hex("rot.isrunning", M(rot, 5)(rot, fm));
+    lg_hex("isrunning.datei", M(fm, 15)(fm, bc, (PU)0, (PU)0));
+    getobjs = 0;
+    r = pBind(cm, 0L, (const void FAR *)mkiid(0x10E), (PU FAR *)&d);
+    lg_hex("bind", r);
+    lg_num("bind.getobject", getobjs);
+    lg_yes("bind.eigenes", d == (PU)&cdo);
+    if (!r && d) {
+        fe_set(fe, CF_TEXT, 1);
+        r = M(d, 3)(d, (void FAR *)fe, (void FAR *)md);
+        lg_hex("bind.getdata", r);
+        if (!r && (p = (LPSTR)GlobalLock((HGLOBAL)md[2])) != 0) {
+            lg_raw("bind.text", p);
+            GlobalUnlock((HGLOBAL)md[2]);
+            prsm((void FAR *)md);
+        }
+        REL(d);
+    }
+    /* andere Task: der Server bindet denselben Namen (Verb 2) */
+    lg_dir(path, "OLE4.STG");
+    r = pCreate(path, 0x1012L, 0L, (PU FAR *)&st);
+    if (!r) {
+        r = pOC((const void FAR *)clsid, (const void FAR *)mkiid(0x112), 1L, (void FAR *)0, (PU)&site,
+                st, (PU FAR *)&oo);
+        lg_hex("olecreate", r);
+        if (!r) {
+            getobjs = 0;
+            lg_hex("doverb2", M(oo, 11)(oo, 2L, (void FAR *)0, (PU)&site, 0L, (WORD)0, (void FAR *)0));
+            lg_num("doverb2.getobject", getobjs);
+            sv_line("sv.mon.text");             /* aus dem Protokoll des Servers */
+            lg_hex("close", M(oo, 6)(oo, 1L));
+            REL(oo);
+        }
+        REL(st);
+    }
+    lg_hex("rot.revoke", M(rot, 4)(rot, reg));
+    lg_hex("rot.isrunning2", M(rot, 5)(rot, fm));
+    r = pBind(cm, 0L, (const void FAR *)mkiid(0x10E), (PU FAR *)&d);
+    lg_hex("bind.ohne_rot", r);
+    REL(d);
+    REL(rot);
+
+    /* Dateimoniker auf die Verbunddatei aus Teil 2: startet den Server */
+    REL(fm);
+    lg_dir(path, "OLE2.STG");
+    lg_hex("filemoniker2", pFM(path, (PU FAR *)&fm));
+    if (fm) {
+        r = pBind(fm, 0L, (const void FAR *)mkiid(0x112), (PU FAR *)&o);
+        lg_hex("bind.datei", r);
+        if (!r && o) {
+            k = 0;
+            r = M(o, 15)(o, (BYTE FAR *)full);  /* GetUserClassID */
+            lg_yes("bind.datei.klasse", !r && same((const BYTE FAR *)full, clsid, 16));
+            REL(o);
+        }
+        r = M(fm, 9)(fm, bc, (PU)0, (const void FAR *)mkiid(0x0B), (PU FAR *)&st);
+        lg_hex("bindtostorage", r);
+        if (!r && st) {
+            streams("bindtostorage", st);
+            REL(st);
+        }
+    }
+    REL(fm);
+    REL(im);
+    REL(cm);
+    REL(bc);
+    lg_num("icont.refs", icont.refs);
+    lg_num("cdo.refs", cdo.refs);
+}
+
 int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
 {
     HINSTANCE hc, ho, hs, hsh;
@@ -661,6 +886,7 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
         test(pCCI, pCreate, pRSM);
         teil2(ho, hs, pCreate);
         teil3(ho, hs, pCreate);
+        teil4(ho, hs, pCreate);
         lg_group("");
         lg_hex("regdel", pDel(1L, CK));
         pUninit();

@@ -16,8 +16,9 @@
  * CoCreateInstance auf eigene Klassen), GUID-Texte, Datumsumrechnung, die
  * IIDs als Daten, OleDuplicateData/ReleaseStgMedium. Verbunddateien und
  * Speicherstroeme (Stufe 2) stehen in gui/stg.c, die Anmeldung der
- * Klassen in der Registrierung in gui/olereg.c. Einbetten, Monikers,
- * Zwischenablage und Ziehen ueber OLE melden "nicht vorhanden" mit den
+ * Klassen in der Registrierung in gui/olereg.c, Einbetten in gui/oledh.c,
+ * Zwischenablage in gui/oleclip.c, Moniker in gui/olemon.c. Verknuepfungen
+ * und Ziehen ueber OLE melden "nicht vorhanden" mit den
  * Fehlercodes von OLE 2 - die Programme schalten diese Teile dann ab.
  *
  * Vorrang: liegt eine echte COMPOBJ.DLL im Suchweg (Office 4.x bringt
@@ -217,6 +218,7 @@ void ole_task_end(int t)
         if (creg[i].f && creg[i].task == t)
             creg[i].f = 0;
     ole_clip_task_end(t);
+    ole_mon_task_end(t);
     ole_xtask_end(t);
 }
 HRES API CoRevokeClassObject(DWORD reg)
@@ -519,14 +521,6 @@ HRES API Ole2CreateFromFile(const GUID16 FAR *c, LPCSTR fn, const GUID16 FAR *i,
 HRES API OleCreateLinkToFile(LPCSTR fn, const GUID16 FAR *i, DWORD r, void FAR *f, PUNK cs, PUNK st,
                              void FAR * FAR *pv)
 { (void)fn; (void)i; (void)r; (void)f; (void)cs; (void)st; return no_obj(pv, "OLE2: OleCreateLinkToFile"); }
-HRES API MkParseDisplayName(PUNK bc, LPCSTR s, DWORD FAR *eaten, void FAR * FAR *pm)
-{ (void)bc; (void)s; if (eaten) *eaten = 0; return no_obj(pm, "OLE2: MkParseDisplayName"); }
-HRES API Ole2SaveToStream(PUNK ps, PUNK st) { (void)ps; (void)st; return E_NOTIMPL; }
-HRES API CreateBindCtx(DWORD r, void FAR * FAR *pv) { (void)r; return no_obj(pv, "OLE2: CreateBindCtx"); }
-HRES API CreateItemMoniker(LPCSTR d, LPCSTR it, void FAR * FAR *pv) { (void)d; (void)it; return no_obj(pv, "OLE2: CreateItemMoniker"); }
-HRES API CreateFileMoniker(LPCSTR fn, void FAR * FAR *pv) { (void)fn; return no_obj(pv, "OLE2: CreateFileMoniker"); }
-HRES API CreateGenericComposite(PUNK a, PUNK b, void FAR * FAR *pv) { (void)a; (void)b; return no_obj(pv, "OLE2: CreateGenericComposite"); }
-HRES API GetRunningObjectTable(DWORD r, void FAR * FAR *pv) { (void)r; return no_obj(pv, "OLE2: GetRunningObjectTable"); }
 
 /* STGMEDIUM: tymed (DWORD), Handle/Zeiger (DWORD), pUnkForRelease */
 struct stgm { DWORD tymed; DWORD h; PUNK rel; };

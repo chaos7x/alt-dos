@@ -4286,6 +4286,55 @@ Einfügen klappt auch daraus; OleSetClipboard(NULL) leert. KwikDraw:
 eingebettetes Objekt mit Edit > Copy/Paste verdoppelt (Bildschirmfoto).
 In QEMU wie erwartet.
 
+## OLE 2 Stufe 4: Moniker und laufende Objekte (15.12.2026, 6.6)
+
+`gui/olemon.c`: CreateFileMoniker, CreateItemMoniker, CreateAntiMoniker,
+CreatePointerMoniker, CreateGenericComposite, CreateBindCtx,
+GetRunningObjectTable, MkParseDisplayName, BindMoniker,
+MonikerRelativePathTo, MonikerCommonPrefixWith, OleSaveToStream,
+OleLoadFromStream (OLE2 22, 25, 44–47 neu in `ordinals.txt`).
+
+- **Moniker** sind Objekte der GUI (laufen in jeder Task): Datei,
+  Element („!Teil1“), zusammengesetzt (bis 8 Teile, flach), Anti und
+  Zeiger. IMoniker mit Anzeigename, IsEqual/Hash über den Anzeigenamen
+  (Groß/klein egal), ComposeWith (Anti hebt den letzten Teil auf),
+  Reduce = selbst, Inverse = Anti, RelativePathTo liefert den anderen
+  (absolut, MK_S_HIM), IsSystemMoniker. Speichern als IPersistStream wie
+  OLE 2 (CLSID {00000303/304/305/309-…}, Dateimoniker mit cAnti,
+  ANSI-Pfad, FFFFh, DEADh und 20 Byte Rest wie in [MS-OLEDS]; ein
+  Unicode-Teil aus Win32 wird beim Laden übersprungen).
+- **ROT**: eine Tabelle für alle Tasks (32 Plätze), Vergleich über den
+  Anzeigenamen; GetObject gibt Objekte anderer Tasks über einen
+  Stellvertreter des Querrufs heraus; endet eine Task, fallen ihre
+  Einträge weg (`ole_mon_task_end`).
+- **Binden**: erst die ROT; sonst startet der Dateimoniker den Server
+  der Dateiklasse (GetClassFile, CoCreateInstance, IPersistFile::Load
+  mit grfMode aus dem Bindekontext, Objekt im Bindekontext vermerkt),
+  der Elementmoniker bindet den Moniker links von sich an
+  IOleItemContainer und ruft GetObject; zusammengesetzt bindet den
+  letzten Teil mit dem Rest als linkem Moniker. BindToStorage öffnet
+  beim Dateimoniker die Verbunddatei, beim Element GetObjectStorage.
+- **MkParseDisplayName** zerlegt vereinfacht: Datei bis zum ersten „!“,
+  dann je „!“ ein Element (OLE 2 fragt für den Rest die Objekte über
+  IParseDisplayName; das fehlt noch, ebenso IEnumMoniker).
+
+Herkunft: Aufbau nach Wine-20020228 `filemoniker.c`, `itemmoniker.c`,
+`compositemoniker.c`, `antimoniker.c`, `bindctx.c`, `moniker.c`
+(X11-Lizenz) als Landkarte, Code eigen.
+Test: R_OLE Teil 4 – Datei-, Element- und zusammengesetzter Moniker
+(MKSYS 2/4/1, Anzeigename „Pfad!Teil1“), MkParseDisplayName ergibt
+denselben (IsEqual, Hash), Speichern/Laden über einen Strom, Anti hebt
+das Element auf; eigener IOleItemContainer unter dem Dateimoniker in
+der ROT, BindMoniker auf „R_OLE.DOC!Teil1“ liefert das IDataObject aus
+Teil 3; R_OLESV bindet mit Verb 2 denselben Namen aus seiner Task
+(Container und Daten über den Querruf, Text der anderen Task kommt an);
+nach Revoke meldet Binden MK_E_CANTOPENFILE; ein Dateimoniker auf die
+Verbunddatei aus Teil 2 startet R_OLESV (jetzt mit IPersistFile) und
+liefert ein IOleObject der Testklasse, BindToStorage öffnet die Datei.
+In QEMU wie erwartet. CONTROL.EXE liegt seitdem auf Diskette 5
+(Diskette 3 voll). Offen: Verknüpfungen (OleCreateLink*, IOleLink),
+Ziehen, In-Place-Aktivierung, OLE2DISP.
+
 ## Verlauf aus CLAUDE.md
 
 Aus CLAUDE.md hierher verschoben (08.12.2026, Wunsch des Nutzers: CLAUDE.md

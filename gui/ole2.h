@@ -62,6 +62,7 @@ HRES API CLSIDFromString(LPCSTR s, GUID16 FAR *id);
 PUNK  ole_xwrap(PUNK o, int t, const GUID16 FAR *iid); /* olerpc.c */
 void  ole_xtask_end(int t);
 void  ole_clip_task_end(int t);                  /* oleclip.c */
+void  ole_mon_task_end(int t);                   /* olemon.c */
 DWORD ole_tcall(int t, PUNK o, WORD k, WORD nw, const WORD FAR *a);
 HRES  ole_xqi(PUNK o, int t, const GUID16 FAR *iid, void FAR * FAR *pv);
 HRES API CoFileTimeNow(DWORD FAR *ft);
