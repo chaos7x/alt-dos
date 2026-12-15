@@ -57,6 +57,54 @@ static int setdesc(WORD sel)
                                  sel, OFFOF((void FAR *)&sd)));
 }
 
+/* MakeProcInstance wie Windows: fuer eine Prozedur eines Programms (EXE,
+   Prolog "mov ax,ds; nop" bzw. "push ds; pop ax; nop" unveraendert) ein
+   Stummel "mov ax, Instanz-DS; jmp far Prozedur+3" - der Prolog holt DS
+   dann aus AX (Windows macht aus dem Prolog im Programm NOPs; hier wird
+   er uebersprungen, der Code bleibt unberuehrt). Ruft eine DLL den
+   Rueckruf direkt (InstallShield 5: ZDATA51.DLL liest ueber einen
+   Rueckruf von ISINST51), lief er sonst mit dem DS der DLL. DLL-Prologe
+   ("mov ax, DGROUP", fix_prologs) und alles andere: die Prozedur selbst,
+   wie unter Windows. Stummel je (Prozedur, Instanz) nur einmal. */
+#define NMPI 512
+WORD API AllocDStoCSAlias(WORD s);
+static WORD mpi_sel, mpi_cs, mpi_n;
+DWORD API MakeProcInstance(DWORD fn, WORD hinst)
+{
+    WORD s = SELOF((void FAR *)fn), o = OFFOF((void FAR *)fn), i, ds;
+    BYTE FAR *f;
+    BYTE FAR *t;
+    if (!s || !hinst || !(lar_k(s) & 0x0800) || !(lar_k(s) & 0x0200) || lsl_(s) < (WORD)(o + 2))
+        return fn;                              /* kein lesbarer Code   */
+    f = MKFP(s, o);
+    if (f[2] != 0x90 || !((f[0] == 0x1E && f[1] == 0x58) || (f[0] == 0x8C && f[1] == 0xD8)))
+        return fn;
+    ds = hinst | 7;
+    if (!lar_k(ds))
+        return fn;
+    if (!mpi_sel) {
+        if ((mpi_sel = seg_new(NMPI * 8)) == 0)
+            return fn;
+        if ((mpi_cs = AllocDStoCSAlias(mpi_sel)) == 0) {
+            seg_del(mpi_sel);
+            mpi_sel = 0;
+            return fn;
+        }
+    }
+    t = MKFP(mpi_sel, 0);
+    for (i = 0; i < mpi_n; i++, t += 8)
+        if (*(WORD FAR *)(t + 1) == ds && *(WORD FAR *)(t + 4) == o + 3 && *(WORD FAR *)(t + 6) == s)
+            return (DWORD)MKFP(mpi_cs, i * 8);
+    if (mpi_n == NMPI)
+        return fn;
+    t[0] = 0xB8;                                /* mov ax, ds           */
+    *(WORD FAR *)(t + 1) = ds;
+    t[3] = 0xEA;                                /* jmp far Prozedur+3   */
+    *(WORD FAR *)(t + 4) = o + 3;
+    *(WORD FAR *)(t + 6) = s;
+    return (DWORD)MKFP(mpi_cs, mpi_n++ * 8);
+}
+
 /* AllocSelector(s): neuer Eintrag wie s (s = 0: leer, P = 0) */
 WORD API AllocSelector(WORD s)
 {
@@ -948,6 +996,11 @@ DWORD API MyAlloc(WORD w, WORD sz, WORD el)
         h = GlobalAlloc(0x42, n);               /* GMEM_MOVEABLE|ZEROINIT */
     if (h && (w & 7) != 1 && (w & 7) != 7)
         fapi_call(FAPI_SEGCTL, SEG_TOCODE, h, 0);
+    /* wie Windows (Wine GLOBAL_CreateBlock): Griff eines beweglichen
+       Segments = Selektor - 1; der Blinker-Lader (WS_FTP) rechnet den
+       Selektor als Griff + 1 */
+    if (h && (w & 0x10))                        /* NE: MOVEABLE           */
+        return n ? MAKELONG(h - 1, h) : MAKELONG(0, h - 1);
     return n ? MAKELONG(h, h) : MAKELONG(0, h);
 }
 /* C-Teil von EntryAddrProc (KERNEL.667); der Einsprung in gcrt.asm

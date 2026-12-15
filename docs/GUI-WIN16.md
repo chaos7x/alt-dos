@@ -3985,6 +3985,35 @@ EntryAddrProc nicht (GetProcAddress(KERNEL, 667) = 0), nur über den
 Kopf eines selbstladenden Moduls ist er erreichbar. WS_FTP16 entpackt
 sich jetzt und startet sein InstallShield-Setup (QEMU).
 
+Nachtrag (15.12.2026, WS_FTP installiert): Zwei weitere Lücken, danach
+installiert das Setup (InstallShield 5) WS_FTP LE bis „Installation
+successful“, und `WS_FTP.EXE` startet mit dem Dialog „Session Profile“
+(QEMU):
+
+- **Griffe beweglicher Segmente**: Blinker rechnet den Selektor als
+  Griff + 1 (wie Windows: beweglicher Block = Selektor − 1). MyAlloc
+  lieferte den Selektor selbst, der Dialog des Entpackers bekam dann
+  eine Prozeduradresse mit falschem Selektor. MyAlloc liefert bei
+  MOVEABLE jetzt Griff = Selektor − 1 (`gui/k16x.c`); GlobalReAlloc
+  nimmt `h | 7`, damit gerade Griffe dort ankommen (`gui/krnl.c`).
+- **MakeProcInstance** gab die Prozedur selbst zurück. Windows legt
+  einen Stummel „mov ax, Instanz-DS; jmp far Prozedur“ an und macht
+  aus dem Prolog exportierter Prozeduren eines Programms NOPs, damit DS
+  aus AX kommt. Ruft eine DLL den Rückruf direkt auf (ZDATA51.DLL von
+  InstallShield 5 liest so über ISINST51), lief er mit dem DS der DLL
+  und meldete einen Lesefehler (-6) – das Setup endete still. Jetzt
+  bekommt eine Prozedur mit unverändertem Prolog („mov ax,ds; nop“ bzw.
+  „push ds; pop ax; nop“) einen Stummel „mov ax, Instanz-DS; jmp far
+  Prozedur+3“: der Prolog wird übersprungen, der Code bleibt
+  unberührt; je Paar (Prozedur, Instanz) ein Stummel, höchstens 512 in
+  einem eigenen Codesegment (`gui/k16x.c`). DLL-Prologe („mov ax,
+  DGROUP“) und alles andere bekommen wie unter Windows die Prozedur
+  selbst. call16a/c/s setzen AX = DS ohnehin, die eigenen Aufrufwege der
+  GUI laufen also auch über den Stummel richtig. Gefunden mit gdb an der
+  Fehlerstelle (Freigabe des Nutzers) und einer Messhülle um die
+  ZDATA-Aufrufe, beides nur lokal. Testreihe unverändert, WordPerfect
+  und 1-2-3 laufen weiter.
+
 Nachtrag 2 (14.12.2026): **Corel-Setup läuft durch** bis „Setup is
 complete“ (Name/Seriennummer, Minimum/Custom, Kopieren aller Dateien
 von CD, REG-Dateien über REGLOAD, Programmgruppe „Corel5“ mit Symbolen

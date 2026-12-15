@@ -884,7 +884,7 @@ WORD API GlobalReAlloc(WORD h, DWORD size, WORD flags)
     code = (lar_r(h | 7) & 0x0800) != 0;
     if (code)
         fapi_call(FAPI_SEGCTL, SEG_TODATA, h | 7, 0);
-    rc = fapi_call(FAPI_SEGCTL, SEG_REALLOC, h, (WORD)size);
+    rc = fapi_call(FAPI_SEGCTL, SEG_REALLOC, h | 7, (WORD)size);
     if (code)
         fapi_call(FAPI_SEGCTL, SEG_TOCODE, h | 7, 0);
     if (FAPI_FAILED(rc)) {
@@ -1090,7 +1090,6 @@ BOOL API LocalInit(WORD seg, WORD start, WORD end)
     return lh_init(seg, start, end);
 }
 
-DWORD API MakeProcInstance(DWORD fn, WORD hinst) { (void)hinst; return fn; }
 void API FreeProcInstance(DWORD fn) { (void)fn; }
 /* wie Windows: die Umgebung der laufenden Task (PSP:2Ch) - vorher immer
    leer; das Setup von Office 4.3/Excel 5 sucht so SHARE.EXE im PATH */
