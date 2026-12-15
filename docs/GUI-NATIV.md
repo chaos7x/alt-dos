@@ -1202,6 +1202,9 @@ Seit 15.12.2026 auch mit `W32.SYS` (Tseng ET4000/W32, `docs/TREIBER.md`
 „Tseng“): `acc_setup` schickt `MGA_SETUP` erst an `MGA.SYS`, lehnt der
 ab oder fehlt er, an `W32.SYS` (`acc_io.name`, Namen fern); dieselben
 Aufträge, GUI.LOG „2D-Einheit (W32.SYS), Bit …“. Sonst unverändert.
+Ebenso seit 15.12.2026 als dritter Name `CIRRUS.SYS` (Cirrus GD54xx,
+GUI.LOG „2D-Einheit (CIRRUS.SYS), Bit …“, Zeiger in Hardware in allen
+Farbtiefen).
 
 ### Mauszeiger in Hardware und frisches Bild (11.12.2026)
 

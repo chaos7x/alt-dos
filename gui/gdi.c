@@ -1017,8 +1017,8 @@ extern void gdi_flush(void)
         cur_draw();
 }
 
-/* 6.6: 2D-Einheit der Karte (MGA.SYS, Matrox; W32.SYS, Tseng W32 - erst
-   MGA.SYS, dann W32.SYS) im VESA-Modus. Das
+/* 6.6: 2D-Einheit der Karte (MGA.SYS, Matrox; W32.SYS, Tseng W32;
+   CIRRUS.SYS, Cirrus GD54xx - in dieser Reihenfolge) im VESA-Modus. Das
    Schattenbild bleibt massgeblich - die CPU fuellt bzw. verschiebt dort
    wie bisher; auf der Karte erledigt die Einheit dasselbe, der Bereich
    muss dann nicht mehr ueber den Bus kopiert werden (ax0..ay1, in
@@ -1029,6 +1029,8 @@ static const char __far s_acc[] = "Bildschirm: 2D-Einheit (MGA.SYS), Bit (hex) "
 static const char __far s_accw[] = "Bildschirm: 2D-Einheit (W32.SYS), Bit (hex) ";
 static const char __far s_mga[] = "MGA.SYS";
 static const char __far s_w32[] = "W32.SYS";
+static const char __far s_cl[] = "CIRRUS.SYS";
+static const char __far s_accc[] = "Bildschirm: 2D-Einheit (CIRRUS.SYS), Bit (hex) ";
 static const char __far s_hwc[] = "Bildschirm: Mauszeiger in Hardware ";
 static struct fapi_devioctl acc_io = { "MGA.SYS" };
 static WORD acc_b[8];
@@ -1099,12 +1101,18 @@ static void acc_setup(void)
         acc_b[0] = scr_w; acc_b[1] = scr_h; acc_b[2] = vpitch;
         acc_b[3] = TC ? 32 : hc ? (f555 ? 15 : 16) : 8;
         acc_b[4] = vmemkb;
-        if (acc_call(MGA_SETUP, 10))
-            return;
+        if (acc_call(MGA_SETUP, 10)) {  /* sonst Cirrus GD54xx           */
+            fmemcpy(acc_io.name, s_cl, 11);
+            acc_b[0] = scr_w; acc_b[1] = scr_h; acc_b[2] = vpitch;
+            acc_b[3] = TC ? 32 : hc ? (f555 ? 15 : 16) : 8;
+            acc_b[4] = vmemkb;
+            if (acc_call(MGA_SETUP, 10))
+                return;
+        }
     }
     {
         acc = 1;
-        glogfn(acc_io.name[0] == 'W' ? s_accw : s_acc, acc_b[3]);
+        glogfn(acc_io.name[0] == 'W' ? s_accw : acc_io.name[0] == 'C' ? s_accc : s_acc, acc_b[3]);
         if (!hwc_shape()) {             /* Zeiger in Hardware            */
             hwc = 1;
             hwc_on = 2;
