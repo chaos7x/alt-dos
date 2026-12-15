@@ -3973,6 +3973,18 @@ Dafür bräuchten KERNEL/USER/GDI eine nachgebildete Moduldatenbank mit
 Einsprungtabelle. INT 3Dh (FWAIT der Gleitkomma-Emulation) kommt im
 Corel-Setup viermal und bleibt wie bei Wine ohne Wirkung.
 
+Nachtrag (15.12.2026, behoben): Die Vermutung stimmte nicht. Blinker
+ruft EntryAddrProc und prüft danach mit `JCXZ` das Register CX; bei
+CX = 0 meldet er „Unknown relocation type“. Windows 3.1 liefert
+CX = AX | DX (in WfW 3.11 am Blinker-Lader von WS_FTP mit gdb
+gemessen: 14 Aufrufe, immer so). Unser C-Teil ließ CX zufällig stehen,
+bei KERNEL.49 war es 0. Jetzt setzt der Einsprung `_EntryAddrProc`
+(`gui/gcrt.asm`) CX nach dem C-Teil `EntryAddrProcC` (`gui/k16x.c`).
+Ein Test in der Testreihe geht nicht: Windows 3.1 exportiert
+EntryAddrProc nicht (GetProcAddress(KERNEL, 667) = 0), nur über den
+Kopf eines selbstladenden Moduls ist er erreichbar. WS_FTP16 entpackt
+sich jetzt und startet sein InstallShield-Setup (QEMU).
+
 Nachtrag 2 (14.12.2026): **Corel-Setup läuft durch** bis „Setup is
 complete“ (Name/Seriennummer, Minimum/Custom, Kopieren aller Dateien
 von CD, REG-Dateien über REGLOAD, Programmgruppe „Corel5“ mit Symbolen

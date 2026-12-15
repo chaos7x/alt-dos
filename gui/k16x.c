@@ -950,7 +950,11 @@ DWORD API MyAlloc(WORD w, WORD sz, WORD el)
         fapi_call(FAPI_SEGCTL, SEG_TOCODE, h, 0);
     return n ? MAKELONG(h, h) : MAKELONG(0, h);
 }
-DWORD API EntryAddrProc(WORD hmod, WORD ord)
+/* C-Teil von EntryAddrProc (KERNEL.667); der Einsprung in gcrt.asm
+   setzt danach CX = AX | DX wie Windows 3.1 (gemessen in WfW 3.11 am
+   Blinker-Lader von WS_FTP: der prueft nach dem Aufruf JCXZ und meldet
+   bei CX = 0 "Unknown relocation type") */
+DWORD __far __pascal __loadds EntryAddrProcC(WORD hmod, WORD ord)
 {
     int m;
     if (IS_BMOD(hmod)) {                /* eingebaut (Corel-Lader holt so

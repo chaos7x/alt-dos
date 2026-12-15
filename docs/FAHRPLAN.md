@@ -41,8 +41,9 @@ Echte Programme, die unter Windows 3.1 laufen, bei uns aber noch nicht:
 - **CorelDRAW 5**: startet bis zum Hauptfenster, dann „Condition
   #5000-WALINIT-176“. In der Windows-3.11-Vergleichsmaschine startet es
   bis zur leeren Zeichnung – der Fehler liegt also bei uns.
-- **WS_FTP**: selbstladendes Programm (Blinker-Lader), bricht beim
-  Laden ab („Unknown relocation type“); läuft in Windows 3.11.
+- **WS_FTP**: selbstladendes Programm (Blinker-Lader); lädt seit
+  15.12.2026 (CX nach EntryAddrProc), das Setup endet aber noch vor
+  seinem Dialog; läuft in Windows 3.11.
 - **Lotus 1-2-3 5.0**: Setup und Programm laufen, das fehlende Gitter
   nach Enter ist behoben (15.12.2026, `docs/GUI-WIN16.md`, Nachtrag 6).
 - **WordPerfect 6.0**: Setup und Start laufen (15.12.2026, gemeinsame

@@ -26,6 +26,7 @@ void __cdecl mouse_event(void);
 void __cdecl FpMath(void);
 void __cdecl Catch(void);
 void __cdecl Throw(void);
+void __cdecl EntryAddrProc(void);
 
 #include "exp_all.h"
 

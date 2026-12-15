@@ -37,7 +37,7 @@ for n in names:
 # Register-Schnittstellen in Assembler
 out['KERNEL'] += [(91, 'InitTask', 'INITTASK'), (102, 'Dos3Call', 'DOS3CALL')]
 out['WIN87EM'] += [(1, 'FpMath', '__FPMATH')]
-out['KERNEL'] += [(55, 'Catch', 'CATCH'), (56, 'Throw', 'THROW')]
+out['KERNEL'] += [(55, 'Catch', 'CATCH'), (56, 'Throw', 'THROW'), (667, 'EntryAddrProc', 'ENTRYADDRPROC')]
 out['KERNEL'] += [(103, 'NetBIOSCall', 'NETBIOSCALL'), (108, 'SwitchStackTo', 'SWITCHSTACKTO'),
                   (109, 'SwitchStackBack', 'SWITCHSTACKBACK'), (203, 'DebugBreak', 'DEBUGBREAK'),
                   (327, 'K327', 'K327')]

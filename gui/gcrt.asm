@@ -393,6 +393,21 @@ _InitTask:
         pop     ds
         retf
 
+; EntryAddrProc (KERNEL.667, Selbstlader): C-Teil in k16x.c, danach
+; CX = AX | DX wie Windows 3.1 (Blinker prueft JCXZ, WfW 3.11 gemessen)
+extern ENTRYADDRPROCC
+global _EntryAddrProc
+_EntryAddrProc:
+        push    bp
+        mov     bp, sp
+        push    word [bp+8]             ; hmod
+        push    word [bp+6]             ; ord
+        call    far ENTRYADDRPROCC
+        mov     cx, ax
+        or      cx, dx
+        pop     bp
+        retf    4
+
 ; DOS3Call (KERNEL.102): wie INT 21h
 global _Dos3Call
 _Dos3Call:

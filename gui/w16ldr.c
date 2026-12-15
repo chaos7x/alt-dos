@@ -949,7 +949,7 @@ out:
    (Blinker). */
 DWORD API MyAlloc(WORD w, WORD sz, WORD el);
 WORD API GetModuleHandle(LPCSTR name);
-DWORD API EntryAddrProc(WORD hmod, WORD ord);
+void __cdecl EntryAddrProc(void);   /* gcrt.asm */
 void API FarSetOwner(WORD h, WORD owner);
 long __cdecl call16s(void FAR *fn, WORD ds, WORD nw, WORD NP *w, WORD ss, WORD sp);
 #define SL_STK  0xFF00u                 /* Stapel des Laders (wie Wine)   */
