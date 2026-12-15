@@ -3368,7 +3368,7 @@ static void vga_allow(struct v86_frame *f, int t)
     vio_raw_mode(box_ses[t], AH == 0x00 ? AL & 0x7F : BX & 0x41FF);
     q = vga_vr(t);
     if (q) {
-        q[RAW_ALLOW] = (unsigned char)(m == 0x13 ? 1 : m >= 4 && m <= 6 ? 3 :
+        q[RAW_ALLOW] = (unsigned char)(m == 0x13 ? 1 : m <= 1 || (m >= 4 && m <= 6) ? 3 :
                                        m == 0x0D || m == 0x0E || m == 0x10 || m == 0x12 ? 2 : 0);
         if (AX == 0x4F02 && (BX & 0x1FF) >= 0x100)  /* VESA: beim Wegschalten */
             *(unsigned __far *)(q + RAW_VMODE) = BX;    /* 4F04h + Bild  */
@@ -3495,8 +3495,13 @@ static int vga_want(struct v86_frame *f, int t)
 {
     unsigned m = AL & 0x7F;
     int txt;
-    txt = (AH == 0x00 && (m <= 3 || m == 7)) ||
-              (AX == 0x4F02 && (BX & 0x1FF) < 0x100 && ((BX & 0x7F) <= 3 || (BX & 0x7F) == 7));
+    /* Text 80x25 (02h/03h/07h) bildet der Monitor im Sitzungspuffer nach;
+       40 Spalten (00h/01h) gehen wie Grafik roh an die Karte (DISPTEST:
+       sonst Zeilenlaenge 80, zwei Zeilen je Bildzeile), hinten auf dem
+       Schatten wie CGA 4-6 */
+    txt = (AH == 0x00 && ((m >= 2 && m <= 3) || m == 7)) ||
+              (AX == 0x4F02 && (BX & 0x1FF) < 0x100 &&
+               (((BX & 0x7F) >= 2 && (BX & 0x7F) <= 3) || (BX & 0x7F) == 7));
     if (vga_raw[t]) {
         if (!txt) {
             if (vga_bgk[t] && vga_ok && vga_bgint(f, t))

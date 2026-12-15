@@ -556,6 +556,17 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   13h, das 44Ah = 40 Spalten schreibt; die Nachbildung von INT 10h 00h
   (Textmodus) setzte nur 449h – der Stub (VioShowBuf nur bei 80 Spalten)
   zeigte nichts. Jetzt setzt sie auch 44Ah/44Ch/484h.
+  Textmodi mit 40 Spalten (00h/01h, 15.12.2026): die Nachbildung kennt
+  nur 80×25 (Sitzungspuffer); DISPTEST aus dem DDK zeigte die Modi mit
+  80 Spalten Zeilenlänge, zwei Zeilen in einer. Jetzt gehen 00h/01h wie
+  Grafik roh an die Karte (`vga_want`), hinten läuft die Box auf dem
+  Schatten wie CGA 4–6 (`RAW_ALLOW` 3, B8000 32 KB, Zeichensatz in Ebene
+  2 kommt mit den Ebenen zurück); 02h/03h/07h bleiben nachgebildet.
+  Geprüft in QEMU (DISPTEST Modus 0/1 bildgleich mit MS-DOS bis auf den
+  Cursor, Prüfprogramm mit 40 Spalten zählt hinten weiter, Alt+Esc hin
+  und zurück, danach wieder 80 Spalten) und 86Box `asus386` (386DX/40,
+  4 MB, GD5434: dasselbe; das Cirrus-BIOS stellt 40 Spalten mit 200
+  Zeilen ein, QEMU mit 400).
   Digger (Remastered, DOS, von digger.org – in QEMU nachgestellt) fror am
   Highscore ein: es wartet in einer Schleife, die den PIT latcht/liest und
   INT 16h 11h/INT 21h 0Bh ruft; dabei trappt die Box so oft, dass irq0
