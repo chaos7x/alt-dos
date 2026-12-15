@@ -425,6 +425,10 @@ ließ (Fokus, Capture, Kombinationsfeld; `docs/GUI-WIN16.md`
   Kombinationsfeld, CB_SHOWDROPDOWN (auch mit Fokus, dann Fokus weg),
   EnableWindow, Aktivieren, Zerstören. Je Fall dazu „danach“: Fokus,
   Capture, aktives Fenster. Idee nach Wines `msg.c`, Code eigen.
+  Gruppe `USER.Expose` (15.12.2026, Fund aus 1-2-3 R5): welche Fenster
+  ungültig werden, wenn ein Enkel C verschwindet, wieder erscheint oder
+  weiterrückt (GetUpdateRect von Hauptfenster G und Kind P) – Windows
+  3.1 macht nur P ungültig, nie G; beim Zeigen P unter C und C ganz.
 - Lehre beim Bau: Fensterprozeduren mit `__export`, Unterklassen über
   `MakeProcInstance`; ein zu kleiner Puffer in `stop()` überschrieb
   hInstance auf dem Stapel – Windows legte danach keine Fenster mehr an,

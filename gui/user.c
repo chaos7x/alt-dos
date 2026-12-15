@@ -840,6 +840,28 @@ static void expose(const RECT FAR *s)
     }
 }
 
+/* Bereich s, den das Kindfenster w freigibt (verstecken, verschieben):
+   wie Windows 3.1 nur im Elternfenster und seinen Kindern neu, nicht in
+   Vorfahren und anderen Fenstern darunter - die deckt das Elternfenster.
+   Vorher lief expose() ueber alle Fenster: 1-2-3 R5 versteckt im
+   WM_PAINT seiner Tabelle das Zellfenster, gibt die Stelle per
+   ValidateRect wieder frei und zeigt es erneut; die Vorfahren (MDI-Kind,
+   MDI-Client) blieben ungueltig, loeschten beim Zeichnen ihren Grund und
+   machten die Tabelle wieder ungueltig - ohne Ende, das Gitter fehlte */
+static void expose_kid(struct wnd FAR *w, const RECT FAR *s)
+{
+    struct wnd FAR *p = (w->style & WS_CHILD) ? wptr(w->parent) : 0;
+    RECT r;
+    if (!p || !p->visible) {
+        expose(s);
+        return;
+    }
+    r = *s;
+    r.left -= p->cr.left; r.right -= p->cr.left;
+    r.top -= p->cr.top; r.bottom -= p->cr.top;
+    invalidate(p, &r, 1);
+}
+
 /* ganzen Bildschirm neu (Direktzeichnen: Sitzung wechselte mitten in
    einer Zeichenoperation, gdi.c) */
 void user_repaint_all(void)
@@ -967,7 +989,7 @@ static void win_move(struct wnd FAR *w, short x, short y, short cx, short cy)
     }
     children_move(w, dx, dy);
     if (w->visible && (sz || !move_bits(w, &old))) {
-        expose(&old);
+        expose_kid(w, &old);
         self_new(w);
     }
     if (wm_quiet)                       /* SetWindowPos meldet selbst    */
@@ -3117,7 +3139,7 @@ BOOL API ShowWindow(HWND h, short cmd)
         if (was) {
             w->visible = 0; win_gen++;
             mm_fake = 1;                        /* Zeiger neu (R_MSG UnterMaus) */
-            expose(&w->wr);
+            expose_kid(w, &w->wr);
             wpos_msg(h, 0x0047, 0x1897);
             if ((w = wptr(h)) == 0)
                 return was;
@@ -3145,6 +3167,15 @@ BOOL API ShowWindow(HWND h, short cmd)
                                                    SDK-Beispiel INPUT) */
         w->need_ncpaint = 1, w->ncsub = 0, pend_any = 1;
         invalidate(w, 0, 1);
+        {                               /* Windows 3.1 (R_MSG "Expose.show"): */
+            struct wnd FAR *p = (w->style & WS_CHILD) ? wptr(w->parent) : 0;
+            if (p && p->visible) {      /* auch das Elternfenster darunter */
+                RECT r = w->wr;
+                r.left -= p->cr.left; r.right -= p->cr.left;
+                r.top -= p->cr.top; r.bottom -= p->cr.top;
+                invalidate(p, &r, 1);
+            }
+        }
         if (!(w->style & WS_CHILD) && cmd != 4 && cmd != 7 && cmd != 8)
             activate(h);
         wpos_msg(h, 0x0047, sf | 0x1804);

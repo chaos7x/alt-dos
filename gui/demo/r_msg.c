@@ -343,6 +343,49 @@ static void t_unter(HINSTANCE hi)
     SetCursorPos(2, 470);
 }
 
+/* Freigelegter Bereich: ein Kindfenster verschwindet oder rueckt weiter -
+   ungueltig wird nur sein Elternfenster, nicht die Vorfahren darueber
+   (1-2-3 R5 versteckt im WM_PAINT seiner Tabelle das Zellfenster und gibt
+   die Stelle per ValidateRect frei - sonst zeichnen Vorfahren endlos) */
+static void upd(LPCSTR k, HWND h)
+{
+    static char b[48];
+    RECT r;
+    BOOL u = GetUpdateRect(h, &r, FALSE);
+    if (u)
+        wsprintf(b, "%d,%d,%d,%d", r.left, r.top, r.right, r.bottom);
+    else
+        lstrcpy(b, "leer");
+    lg_raw(k, b);
+}
+static void t_expose(HINSTANCE hi)
+{
+    HWND g, p, c;
+    lg_group("USER.Expose");
+    g = CreateWindow("R_Log", "Frei", WS_OVERLAPPEDWINDOW | WS_VISIBLE,
+                     60, 60, 300, 200, 0, 0, hi, NULL);
+    p = CreateWindow("R_Log", "", WS_CHILD | WS_VISIBLE, 10, 10, 200, 120, g, (HMENU)1, hi, NULL);
+    c = CreateWindow("R_Log", "", WS_CHILD | WS_VISIBLE | WS_BORDER, 20, 20, 50, 30, p, (HMENU)2, hi, NULL);
+    UpdateWindow(g); UpdateWindow(p); UpdateWindow(c); pump();
+    upd("vorher.G", g);
+    upd("vorher.P", p);
+    ShowWindow(c, SW_HIDE);
+    upd("hide.G", g);
+    upd("hide.P", p);
+    ValidateRect(p, NULL);
+    upd("hide.valid.G", g);
+    ShowWindow(c, SW_SHOWNA);
+    upd("show.G", g);
+    upd("show.P", p);
+    upd("show.C", c);
+    UpdateWindow(g); UpdateWindow(p); UpdateWindow(c); pump();
+    MoveWindow(c, 80, 20, 50, 30, TRUE);
+    upd("move.G", g);
+    upd("move.P", p);
+    DestroyWindow(g);
+    pump();
+}
+
 int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
 {
     WNDCLASS wc;
@@ -524,6 +567,7 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     start(); DestroyWindow(P); stop("DestroyWindow.P");
     t_mdi(hi);
     t_unter(hi);
+    t_expose(hi);
     lg_close();
     return 0;
 }

@@ -4094,9 +4094,22 @@ Fensterbaum und die Lage der Inhaltszeile mit.
   Windows nicht nimmt, ist ungeklärt. Probeweise ohne Wirkung: neue Lage
   in WM_WINDOWPOSCHANGING mitgeben und Änderungen übernehmen, gepostete
   Nachrichten vor Tastatureingaben ausliefern (beides wie Windows,
-  aber nicht übernommen, weil es hier nichts änderte). Danach fehlt
-  bei uns auch das Gitter der Tabelle unterhalb der bearbeiteten Zeile
-  bis zum nächsten Neuzeichnen.
+  aber nicht übernommen, weil es hier nichts änderte). Genauer
+  (15.12.2026): 1-2-3 misst beim Start der Bearbeitung den noch leeren
+  Puffer mit GetTextExtent (0/0 wie in Windows) und zieht zweimal
+  SM_CYBORDER ab; die Zeile bleibt trotzdem lesbar (1-2-3 zeichnet den
+  Inhalt selbst), sichtbar ist nichts davon.
+- **Gitter fehlte nach Enter** (behoben 15.12.2026): 1-2-3 versteckt im
+  WM_PAINT seiner Tabelle das Zellfenster, gibt die Stelle per
+  ValidateRect wieder frei und zeigt es erneut. Bei uns machte das
+  Verstecken eines Kindfensters jedes Fenster an der Stelle ungültig –
+  auch MDI-Kind und MDI-Client darüber; die löschten beim Zeichnen ihren
+  Grund über die Tabelle, die wurde wieder ungültig, und so fort (gut
+  300 Runden in 10 s, Zeilenköpfe, Blattreiter und Gitter verschwanden).
+  Wie Windows 3.1 (R_MSG „USER.Expose.*“) wird beim Verstecken und
+  Verschieben eines Kindfensters nur sein Elternfenster ungültig
+  (`expose_kid` in user.c), beim Zeigen zusätzlich das Elternfenster
+  unter dem Kind.
 
 Nachtrag 7 (15.12.2026): **Gleitkomma-Befehle in Emulator-Form
 (INT 34h–3Dh).** CorelDRAW 5 führt nach dem Laden seiner Segmente
