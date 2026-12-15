@@ -499,6 +499,9 @@ Segmenten (dcv/ob als Fernzeiger, dcrg_sel bei Bedarf); user.c
 DeferWindowPos sammelt, MessageBox-Text in der Spur),
 e0b29df (user.c SetParent legt alte Fläche frei, dlg.c
 listbox_proc beantwortet WM_SETREDRAW selbst),
+1a14894 WordArt 2 (gdi.c bm[] fern NBM 512; oledh.c OleNoteObjectVisible,
+GetConvertStg, OleConvert*, OleRegEnumFormatEtc + ordinals.txt; user.c
+owned_up/above_foreign in activate; olerpc.c Querruf-Spur),
 CONHOST/NET/CALC/CLOCK/CONTROL
 auf Diskette 5; auf 5.x
 eigene Diskettenaufteilung prüfen.
