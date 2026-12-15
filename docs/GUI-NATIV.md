@@ -1198,6 +1198,11 @@ sie nicht mehr; ein zweiter Prüfbau, der Kopieren nur meldet, ließ beim
 Verschieben genau den Rahmen stehen – das Verschieben läuft über die
 Einheit. Ergebnisse siehe `docs/TREIBER.md` „Matrox“.
 
+Seit 15.12.2026 auch mit `W32.SYS` (Tseng ET4000/W32, `docs/TREIBER.md`
+„Tseng“): `acc_setup` schickt `MGA_SETUP` erst an `MGA.SYS`, lehnt der
+ab oder fehlt er, an `W32.SYS` (`acc_io.name`, Namen fern); dieselben
+Aufträge, GUI.LOG „2D-Einheit (W32.SYS), Bit …“. Sonst unverändert.
+
 ### Mauszeiger in Hardware und frisches Bild (11.12.2026)
 
 Kann `MGA.SYS` den Zeiger zeichnen (`MGA_CURSOR` gelingt in `acc_setup`),
