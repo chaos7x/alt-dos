@@ -1653,6 +1653,9 @@ static int msg_ok(HWND filt, WORD lo, WORD hi, HWND h, WORD msg)
 #define HTSIZE_   0x100
 static HWND sc_h;                       /* WM_SETCURSOR vorgemerkt       */
 static WORD sc_ht, sc_msg;
+static HWND mc_h;                       /* Klick vorgemerkt: beim Abholen */
+static WORD mc_m;                       /* WM_PARENTNOTIFY und            */
+static DWORD mc_lp;                     /* WM_MOUSEACTIVATE senden        */
 static HWND mm_req, mm_h;               /* MINMAXINFO angefragt / gilt   */
 static POINT __far mmi[5];              /* MINMAXINFO (Puffer fuer Prog.) */
 
@@ -1766,6 +1769,37 @@ static void cur_req(HWND h, struct wnd FAR *w, short ht, WORD msg)
     sc_msg = msg;
 }
 
+/* Mausklick beim Abholen wie Windows 3.1 (SPY in WfW 3.11): erst
+   WM_PARENTNOTIFY die Elternkette hinauf (Punkt je Elternteil im eigenen
+   Arbeitsbereich), dann WM_MOUSEACTIVATE an das Fenster, wenn es nicht
+   selbst das aktive ist - auch an Kinder des aktiven Fensters. Word 6
+   beendet daran In-Place, wenn man neben das Objekt klickt. Aktiviert
+   hat die Hauptschleife schon; 1 = Nachricht verwerfen (...ANDEAT) */
+static int click_notify(MSG FAR *m)
+{
+    HWND h = m->hwnd;
+    struct wnd FAR *w = wptr(h), FAR *t;
+    short x, y;
+    LONG r;
+    if (!w)
+        return 0;
+    x = LOWORD(m->lParam) + w->cr.left;         /* Bildschirm            */
+    y = HIWORD(m->lParam) + w->cr.top;
+    while ((w->style & WS_CHILD) && !(w->exstyle & 0x0004L)) {  /* NOPARENTNOTIFY */
+        HWND p = w->parent;
+        struct wnd FAR *pw = wptr(p);
+        if (!pw)
+            break;
+        send_msg(p, 0x0210, m->message, MAKELONG(x - pw->cr.left, y - pw->cr.top));
+        if ((w = wptr(p)) == 0)
+            break;
+    }
+    if (h == active || (w = wptr(h)) == 0 || (t = top_of(w)) == 0)
+        return 0;
+    r = send_msg(h, 0x0021, HW(t - ww), MAKELONG(1, m->message));  /* HTCLIENT */
+    return r == 2 || r == 4;                    /* MA_(NO)ACTIVATEANDEAT */
+}
+
 BOOL user_get_msg(MSG FAR *m, HWND filt, WORD lo, WORD hi, int remove, int wait)
 {
     int t = cur_task;
@@ -1827,6 +1861,12 @@ BOOL user_get_msg(MSG FAR *m, HWND filt, WORD lo, WORD hi, int remove, int wait)
                 kmsg_lp = (sh & KBDSHIFT_SHIFT ? 0x02000000UL : 0) |
                           (sh & KBDSHIFT_CTRL ? 0x04000000UL : 0) |
                           (sh & KBDSHIFT_ALT ? 0x20000000UL : 0);
+                if (remove && mc_h && m->hwnd == mc_h && m->message == mc_m &&
+                    m->lParam == mc_lp) {
+                    mc_h = 0;
+                    if (click_notify(m))
+                        continue;               /* ...ANDEAT: verworfen   */
+                }
             }
             return m->message != WM_QUIT;
         }
@@ -1877,6 +1917,16 @@ static BYTE keystate[256];
    schicken. Sie bekommen den Klick deshalb nur, wenn an der Stelle kein
    anderes Steuerelement liegt ("Verzeichnis aendern..." im Rahmen
    "Verzeichnis:" war sonst nur ueber die Tastatur erreichbar). */
+/* Klick fuer click_notify vormerken (nur Fenster von Win16-Tasks) */
+static void click_mark(struct wnd FAR *w, HWND h, WORD m, DWORD lp)
+{
+    if (task_win(w) < 0 || px_is_inst(w->hinst))
+        return;
+    mc_h = h;
+    mc_m = m;
+    mc_lp = lp;
+}
+
 static HWND child_at(HWND h, short x, short y)
 {
     short i, tr;
@@ -2373,16 +2423,20 @@ static void mouse_event(short x, short y, BYTE btn)
                 && now - last_click < dbl_t) {
                 last_click_h = 0;
                 post_msg(h, WM_LBUTTONDBLCLK, kf, lp);
+                click_mark(w, h, WM_LBUTTONDBLCLK, lp);
             } else {
                 last_click = now;
                 last_click_h = h;
                 post_msg(h, WM_LBUTTONDOWN, kf, lp);
+                click_mark(w, h, WM_LBUTTONDOWN, lp);
             }
         }
         if (up & 1)
             post_msg(h, WM_LBUTTONUP, kf, lp);
-        if (down & 2)
+        if (down & 2) {
             post_msg(h, WM_RBUTTONDOWN, kf, lp);
+            click_mark(w, h, WM_RBUTTONDOWN, lp);
+        }
         if (up & 2)
             post_msg(h, WM_RBUTTONUP, kf, lp);
     }
@@ -4273,6 +4327,13 @@ LONG API DefWindowProc(HWND h, WORD m, WORD wp, DWORD lp)
     case WM_CLOSE:
         DestroyWindow(h);
         return 0;
+    case 0x0021:                                /* WM_MOUSEACTIVATE: Kind */
+        if (w->style & WS_CHILD && w->parent) {  /* fragt erst die Eltern */
+            LONG r = send_msg(w->parent, 0x0021, wp, lp);
+            if (r)
+                return r;
+        }
+        return LOWORD(lp) == 2 ? 3 : 1;         /* Titel: MA_NOACTIVATE  */
     case WM_SETCURSOR:                          /* erst das Elternfenster */
         if ((w->style & WS_CHILD) && w->parent && send_msg(w->parent, WM_SETCURSOR, wp, lp))
             return 1;

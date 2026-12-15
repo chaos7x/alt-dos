@@ -4660,10 +4660,24 @@ Testaufbau: WORDART2.REG der CD trägt den Server als „^“ ein (ersetzt
 sonst SETUP); CTL3DV2.DLL muss im Systemverzeichnis liegen, sonst
 meldet WordArt „not correctly installed“ (prüft wie unter Windows).
 
-Offen: Ein Klick ins Dokument neben dem Objekt beendet In-Place nicht
-(Excel und WordArt; Word fragt im Leerlauf GetFocus und findet weiter
-das Fenster des Servers – Gegenmessung in der WfW-VM steht aus); nach
-Eingabe in die Excel-Tabelle und Esc in einem von fünf Läufen eine
+Klick neben das Objekt (15.12.2026): Windows 3.1 schickt beim Abholen
+eines Mausklicks erst WM_PARENTNOTIFY die Elternkette hinauf (Punkt je
+Elternteil im eigenen Arbeitsbereich), dann WM_MOUSEACTIVATE an das
+geklickte Fenster, sobald es nicht selbst das aktive ist – also auch an
+Kinder des aktiven Fensters (gemessen mit SPY aus dem SDK in der
+WfW-VM, Word 6 mit Microsofts OLE-DLLs). Die GUI schickte keins von
+beiden; Word beendet In-Place aber an WM_MOUSEACTIVATE seines
+Dokumentfensters. Jetzt merkt die Hauptschleife den Klick vor
+(`click_mark`), `user_get_msg` sendet beides beim Herausnehmen
+(`click_notify`), MA_ACTIVATEANDEAT/MA_NOACTIVATEANDEAT verwerfen den
+Klick; DefWindowProc reicht WM_MOUSEACTIVATE eines Kindes an die Eltern
+weiter, sonst MA_ACTIVATE (Titel: MA_NOACTIVATE). Aktiviert hat die
+Hauptschleife wie bisher schon vorher. Nur für Fenster von Win16-Tasks,
+nur Klicks in den Arbeitsbereich. QEMU: Excel-Tabelle in Word,
+Klick darunter – Word zeigt wieder eigene Menüs und Leisten, Objekt
+mit Griffen wie in WfW; Testreihe, R_OLE und Notepad unverändert.
+
+Offen: nach Eingabe in die Excel-Tabelle und Esc in einem von fünf Läufen eine
 Schutzverletzung in `fmemmove` (Segment 145C, vermutlich schon
 freigegeben), mit Spur nicht nachzustellen; MS Graph 5 ungeprüft (keine
 .REG auf der CD).
