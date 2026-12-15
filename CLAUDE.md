@@ -412,6 +412,15 @@ VESA 1.2 nur als Rückfall für unbekannte Chips; Bankwechsel nie über
 den Real Mode (Reset auf dem 286) – Chipregister, sonst WinFuncPtr über
 einen Code-Deskriptor (Basis Segment × 16) mit Probe beim Start, sonst
 kein VESA.
+W32.SYS ist auf main fertig (cd5ff82 Treiber, 3e51320 GUI, 15.12.2026):
+286-Code ohne 32-Bit-Befehle, braucht hier `DH_PHYSMAP` (3 Seiten:
+C0000h für die ROM-Erkennung, B8000h, BF000h – ohne Paging nur ein
+Deskriptor) und `DH_GFXFG`/`DH_GFXREG`/`DRV_GFX` aus (56); `acc_setup`
+fragt MGA.SYS, dann W32.SYS. Auf 5.x muss `acc_setup` auch im
+256-Farben-Chipweg (ohne VESA) laufen – der Treiber braucht nur Breite,
+Höhe, Zeilenlänge, Bit und Bildspeicher. Achtung: die Chipwege
+schalten die Bank über 3CDh, W32.SYS stellt GDC 6 kurz auf 64 KB bei
+A0000h und zurück – mit der Bankumschaltung des Kernels prüfen.
 (68) erledigt 15.12.2026 (CONTROL gibt es auf 5.x nicht, CONVERT hatte 16 KB schon) – CONFIG.SYS bis 16 KB (main e91a3ec): `CFG_MAX` 16384 in kernel.c
 (Kernelsegment, nach dem Start frei), Meldung „größer als 16 KB“;
 CONTROL `cfg_country` schnitt eine Datei über 8 KB beim Zurückschreiben
