@@ -1206,6 +1206,52 @@ static void focus_to(HWND h)
 
 #define scr_palette gdi_paldev
 
+/* Fenster, die einem obersten Fenster gehoeren (Besitzer, kein Kind),
+   liegen wie in Windows immer darueber: kommt der Besitzer nach vorn,
+   kommen sie mit, in ihrer bisherigen Reihenfolge (Anlass: WordArt 2
+   zeigt In-Place sein Eingabefenster mit Words Dokumentfenster (ein
+   Kind) als Besitzer, danach holt Word sich nach vorn und das Fenster lag
+   darunter). Besitzer ist wie in Windows das oberste Fenster ueber dem
+   angegebenen; owner selbst bleibt (Klapplisten finden so ihr Feld). */
+static void owned_up(HWND h)
+{
+    short i, n;
+    WORD lo = 0, best, z0 = zmax;       /* z0: der Besitzer ist schon oben */
+    for (n = 0; n < NWND; n++) {
+        short f = -1;
+        best = 0xFFFFu;
+        for (i = 0; i < NWND; i++) {
+            struct wnd FAR *t = &ww[i];
+            struct wnd FAR *ow;
+            if (!t->used || (t->style & WS_CHILD) || HW(i) == h || !t->owner)
+                continue;
+            ow = top_of(wptr(t->owner));
+            if (ow && HW(ow - ww) == h && t->z >= lo && t->z < z0 && t->z < best)
+                best = t->z, f = i;
+        }
+        if (f < 0)
+            break;
+        lo = best + 1;
+        ww[f].z = ++zmax; win_gen++;
+        if (ww[f].visible)
+            self_new(&ww[f]);
+    }
+}
+/* liegt ueber z ein Fenster, das nicht h gehoert? (die eigenen liegen nach
+   owned_up immer darueber - h gilt dann trotzdem als oben) */
+static int above_foreign(HWND h, WORD z)
+{
+    short i;
+    for (i = 0; i < NWND; i++) {
+        struct wnd FAR *t = &ww[i], FAR *ow;
+        if (!t->used || (t->style & WS_CHILD) || t->z <= z)
+            continue;
+        ow = t->owner ? top_of(wptr(t->owner)) : 0;
+        if (!ow || HW(ow - ww) != h)
+            return 1;
+    }
+    return 0;
+}
 static void activate(HWND h)
 {
     struct wnd FAR *w = wptr(h), FAR *o;
@@ -1218,7 +1264,7 @@ static void activate(HWND h)
     if (!w || no_act(w))
         return;
     h = HW(w - ww);
-    if (h == active && w->z == zmax)
+    if (h == active && (w->z == zmax || !above_foreign(h, w->z)))
         return;
     if (h != active) {                          /* HCBT_ACTIVATE         */
         static struct { WORD mouse; HWND act; } __far ca;
@@ -1247,6 +1293,7 @@ static void activate(HWND h)
                                            ist jetzt ohnehin verdeckt     */
     } else
         w->need_ncpaint = 1, w->ncsub = 0, pend_any = 1;
+    owned_up(h);
     ot = o ? o->task : -1;
     nt = w->task;
     /* Reihenfolge wie Windows 3.1 (R_MSG): das alte Fenster bekommt
@@ -2507,6 +2554,7 @@ static void key_event(WORD k)
             glogn(" r ", x->wr.right);
             glogn(" u ", x->wr.bottom);
             { static const char __far zt[] = " z "; glogfn(zt, x->z); }
+            { static const char __far wt[] = " w "; glogfn(wt, x->owner); }
         }
         (void)ln;
         return;

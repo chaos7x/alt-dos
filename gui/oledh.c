@@ -1546,6 +1546,70 @@ HRES API OleLockRunning(PUNK o, BOOL l, BOOL c)
     s_rel(&ro);
     return r;
 }
+/* OleNoteObjectVisible (OLE2.87): wie CoLockObjectExternal(o, sichtbar,
+   TRUE) - WordArt 2 ruft es beim Zeigen; Verhalten nach der Doku zu
+   OLE 2.01 und Wine (spaeter als 20020228, nur gelesen) */
+HRES API CoLockObjectExternal(PUNK o, BOOL lock, BOOL last);
+HRES API OleNoteObjectVisible(PUNK o, BOOL vis)
+{
+    return CoLockObjectExternal(o, vis, 1);
+}
+/* GetConvertStg (OLE2.82): Bit 4 (Umwandeln) im Strom "\1Ole" -> S_OK,
+   sonst und ohne Strom S_FALSE */
+HRES API GetConvertStg(PUNK stg)
+{
+    PUNK stm = 0;
+    DWORD h[2];
+    WORD w[12];
+    HRES r = S_FALSE;
+    if (!stg)
+        return 0x80070057UL;                    /* E_INVALIDARG          */
+    w[2] = OFFOF(ole1_name); w[3] = SELOF(ole1_name);
+    w[4] = w[5] = 0;
+    w[6] = 0x10; w[7] = 0;                      /* STGM_SHARE_EXCLUSIVE  */
+    w[8] = w[9] = 0;
+    w[10] = OFFOF(&stm); w[11] = SELOF(&stm);
+    if (ole_meth(stg, 4, 12, w) || !stm)
+        return S_FALSE;
+    if (!srd(stm, h, sizeof(h)) && (h[1] & 4))
+        r = S_OK;
+    s_rel(&stm);
+    return r;
+}
+/* Umwandlung OLE 1 <-> OLE 2 (OLE2.61/62/70/71) und OleRegEnumFormatEtc
+   (OLE2.91): nur fuer OLE-1-Partner; eingetragen, damit Programme, die
+   sie importieren (WordArt 2, Excel 5), nicht beim Aufruf enden.
+   Ergebnis wie ein Strom ohne OLE-1-Daten. */
+#define CONVERT10_E_OLESTREAM_FMT 0x800401C2UL
+HRES API OleConvertIStorageToOLESTREAM(PUNK stg, void FAR *os)
+{
+    (void)stg; (void)os;
+    return CONVERT10_E_OLESTREAM_FMT;
+}
+HRES API OleConvertOLESTREAMToIStorage(void FAR *os, PUNK stg, const void FAR *td)
+{
+    (void)os; (void)stg; (void)td;
+    return CONVERT10_E_OLESTREAM_FMT;
+}
+HRES API OleConvertIStorageToOLESTREAMEx(PUNK stg, WORD cf, long cx, long cy, DWORD sz,
+                                         void FAR *med, void FAR *os)
+{
+    (void)stg; (void)cf; (void)cx; (void)cy; (void)sz; (void)med; (void)os;
+    return CONVERT10_E_OLESTREAM_FMT;
+}
+HRES API OleConvertOLESTREAMToIStorageEx(void FAR *os, PUNK stg, WORD FAR *cf, long FAR *cx,
+                                         long FAR *cy, DWORD FAR *sz, void FAR *med)
+{
+    (void)os; (void)stg; (void)cf; (void)cx; (void)cy; (void)sz; (void)med;
+    return CONVERT10_E_OLESTREAM_FMT;
+}
+HRES API OleRegEnumFormatEtc(const GUID16 FAR *c, DWORD dir, void FAR * FAR *pp)
+{
+    (void)c; (void)dir;
+    if (pp)
+        *pp = 0;
+    return E_NOTIMPL;
+}
 HRES API OleSetContainedObject(PUNK o, BOOL c)
 {
     PUNK ro = 0;

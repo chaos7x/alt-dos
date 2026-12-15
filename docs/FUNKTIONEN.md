@@ -114,7 +114,8 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   (OleCreateLink*, IOleLink, Strom „\1Ole“), Ziehen und Ablegen
   (DoDragDrop, auch zwischen Programmen), In-Place-Aktivierung
   (Server-Fenster im Container, gemeinsames Menü, OleTranslateAccelerator;
-  Excel-5-Tabelle In-Place in Word 6 mit den eingebauten OLE-DLLs),
+  Excel-5-Tabelle und WordArt 2 In-Place in Word 6 mit den eingebauten
+  OLE-DLLs),
   Benachrichtigungshalter (CreateOleAdviseHolder/CreateDataAdviseHolder)
   (COMPOBJ/OLE2/STORAGE eingebaut,
   echte DLLs von Office gehen vor), Atome, Steuerelement SCROLLBAR, Aufrufspur mit

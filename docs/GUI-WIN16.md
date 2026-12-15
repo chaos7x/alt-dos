@@ -4630,12 +4630,43 @@ gehen in die Zellen). Behoben auf dem Weg dorthin:
   dabei WS_VISIBLE. Die Liste beantwortet WM_SETREDRAW jetzt selbst wie
   in Windows (Wine `LISTBOX_SetRedraw`) und lässt die Sichtbarkeit in Ruhe.
 
-Offen: Nach Eingabe in die Tabelle und Esc gab es in einem von fünf
-Läufen eine Schutzverletzung in `fmemmove` (Segment 145C, vermutlich
-schon freigegeben), mit Spur nicht nachzustellen; MS Graph 5 (Setup
-trägt es über die STF-Datei ein) und WordArt 2 noch ungeprüft;
-fehlende OLE2-Einträge für Word/Excel: OleConvert* (61/62/70/71),
-GetConvertStg (82), OleRegEnumFormatEtc (91) – bisher nicht aufgerufen.
+WordArt 2 in Word 6 (Einfügen > Objekt > Microsoft WordArt 2.0) läuft
+In-Place: Leiste, zusammengeführtes Menü, Eingabefenster „Geben Sie
+hier Ihren Text ein“, Text ändern und „Ansicht aktualisieren“.
+Nötig waren:
+
+- Bitmap-Tabelle der GDI 128 -> 512 Plätze, fern in einem eigenen
+  Segment (`bm`, wie `ob`); bei 128 scheiterte schon OBM_COMBO, Word
+  meldete dann „Server-Anwendungsprogramm … nicht gefunden“. Volle
+  Tabelle steht jetzt im GUI.LOG („Bitmap-Tabelle voll“).
+- OLE2-Einträge OleNoteObjectVisible (87, wie CoLockObjectExternal),
+  GetConvertStg (82, Bit 4 im Strom „\1Ole“) sowie
+  OleConvertIStorageToOLESTREAM(Ex)/OleConvertOLESTREAMToIStorage(Ex)
+  (70/71/61/62, nur für OLE-1-Partner: CONVERT10_E_OLESTREAM_FMT) und
+  OleRegEnumFormatEtc (91, E_NOTIMPL). WordArt importiert sie, ohne
+  Eintrag endete es mit „Aufruf einer fehlenden Win16-Funktion“.
+- Fenster mit Besitzer kommen mit dem Besitzer nach vorn (`owned_up`
+  in `activate`), Besitzer ist wie in Windows das oberste Fenster über
+  dem angegebenen: WordArt gibt Words Dokumentfenster (ein Kind) als
+  Besitzer seines Eingabefensters an, danach holt Word sich nach vorn. Ein
+  aktives Fenster, über dem nur eigene liegen, gilt weiter als oben
+  (`above_foreign`), sonst kam beim Maximieren ein zweites WM_ACTIVATE
+  (R_MSG Seq.ShowWindow.P.max).
+- Mit `SET GUITRACE=1` steht jeder OLE-Querruf zwischen Tasks im
+  GUI.LOG (Schnittstelle, Methode, oberes Wort des Ergebnisses), F10
+  zeigt den Besitzer jedes Fensters („w“).
+
+Testaufbau: WORDART2.REG der CD trägt den Server als „^“ ein (ersetzt
+sonst SETUP); CTL3DV2.DLL muss im Systemverzeichnis liegen, sonst
+meldet WordArt „not correctly installed“ (prüft wie unter Windows).
+
+Offen: Ein Klick ins Dokument neben dem Objekt beendet In-Place nicht
+(Excel und WordArt; Word fragt im Leerlauf GetFocus und findet weiter
+das Fenster des Servers – Gegenmessung in der WfW-VM steht aus); nach
+Eingabe in die Excel-Tabelle und Esc in einem von fünf Läufen eine
+Schutzverletzung in `fmemmove` (Segment 145C, vermutlich schon
+freigegeben), mit Spur nicht nachzustellen; MS Graph 5 ungeprüft (keine
+.REG auf der CD).
 
 ## Verlauf aus CLAUDE.md
 

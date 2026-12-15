@@ -441,6 +441,13 @@ static DWORD px_do(PX p, WORD k, WORD FAR *a)
             nt = med_wrap((WORD FAR *)FARG(w, q->wd), me, p->task, 0, tl, nt);
     }
     r = xcall(p->task, p->real, k, nw, w);
+    if (w16_trace) {                            /* GUITRACE: jeder Querruf */
+        static const char __far s_x[] = "OLE-Querruf Schnittstelle ",
+            __far s_k[] = "  Methode ", __far s_r[] = "  Ergebnis (oben) ";
+        glogfn(s_x, p->iid);
+        glogfn(s_k, k);
+        glogfn(s_r, HIWORD(r));
+    }
     while (nt)                                  /* Stellvertreter der Eingaben */
         px_rel((PX)tl[--nt]);
     if (r & 0x80000000UL)
