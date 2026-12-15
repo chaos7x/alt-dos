@@ -22,6 +22,9 @@
  * bindet die Quelle mit BindMoniker, speichert CLSID_StdOleLink, den Strom
  * "\1Ole" ([MS-OLEDS] 2.3.3 OLEStream) und das Bild.
  *
+ * In-Place (gui/oleip.c): Anfragen nach IOleWindow, IOleInPlaceObject und
+ * IOleInPlaceActiveObject beantwortet der laufende Server.
+ *
  * Herkunft: Aufbau (ein Objekt mit IOleObject, IDataObject,
  * IPersistStorage, IViewObject2, IRunnableObject, IOleCache, innerem
  * IUnknown fuer Aggregation, eigener Senke zum Server) nach Wine-20020228
@@ -78,6 +81,9 @@ WORD API RegisterClipboardFormat(LPCSTR name);
 #define IID_IADVSINK    0x10F
 #define IID_IOLELINK    0x11D
 #define IID_IMONIKER    0x00F
+#define IID_IOLEWINDOW  0x114
+#define IID_IOLEIPOBJ   0x113
+#define IID_IOLEIPAOBJ  0x117
 #define CLSID_STDOLELINK 0x300
 
 /* ---- das Objekt ---- */
@@ -464,6 +470,13 @@ static HRES APIC un_qi(PUNK t, const GUID16 FAR *r, void FAR * FAR *pv)
         p = IF(d, O_OC);
     else if (d->link && ole_isiid(r, IID_IOLELINK))
         p = IF(d, O_OL);
+    else if (!d->cache_only && running(d) && (ole_isiid(r, IID_IOLEWINDOW) ||
+             ole_isiid(r, IID_IOLEIPOBJ) || ole_isiid(r, IID_IOLEIPAOBJ))) {
+        WORD w[6];                              /* In-Place: der laufende */
+        w[2] = OFFOF(r); w[3] = SELOF(r);       /* Server antwortet       */
+        w[4] = OFFOF(pv); w[5] = SELOF(pv);
+        return ole_meth(d->srv, 0, 6, w);
+    }
     *pv = p;
     if (!p)
         return E_NOINTERFACE;

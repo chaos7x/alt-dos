@@ -4440,7 +4440,52 @@ dem IDataObject, Wirkung Kopieren), Abbrechen (DragLeave,
 DRAGDROP_S_CANCEL), daneben (kein Ziel, Wirkung 0), Doppel-/Abmelden;
 R_OLESV meldet mit Verb 3 ein Fenster als Ziel an, Ablegen dort liefert
 den Text über den Querruf. In QEMU wie erwartet.
-Offen: In-Place-Aktivierung, OLE2DISP, OleCreateStaticFromData.
+
+## OLE 2 Stufe 7: In-Place-Aktivierung (15.12.2026, 6.6)
+
+Bearbeiten an Ort und Stelle: der Server legt sein Fenster als
+Kindfenster ins Dokument des Containers und teilt sich mit ihm die
+Menüleiste.
+
+- **Querruf**: IOleWindow, IOleInPlaceObject, IOleInPlaceActiveObject,
+  IOleInPlaceUIWindow, IOleInPlaceFrame und IOleInPlaceSite stehen in der
+  Tabelle von `olerpc.c` (GetWindowContext gibt Rahmen und Dokument als
+  Stellvertreter heraus, SetActiveObject/ResizeBorder nehmen Objekte
+  mit). Der Standard-Handler (`oledh.c`) reicht Anfragen nach IOleWindow,
+  IOleInPlaceObject und IOleInPlaceActiveObject an den laufenden Server
+  weiter.
+- **Gemeinsames Menü** (`gui/oleip.c`): OleCreateMenuDescriptor merkt
+  Leiste und die sechs Gruppenbreiten (OLEMENUGROUPWIDTHS, ungerade
+  Gruppen gehören dem Server), OleSetMenuDescriptor hängt ihn an das
+  Rahmenfenster (abhängen mit 0; zweimal anhängen ergibt E_FAIL wie OLE
+  2), OleDestroyMenuDescriptor gibt ihn frei. Statt der Haken von OLE 2
+  (WH_GETMESSAGE/WH_CALLWNDPROC der Rahmen-Task) fragen dieselben Stellen
+  der GUI (`hook_cwp`, `hook_getmsg` in `u16x.c`) die Tabelle:
+  WM_INITMENU geht an beide, WM_INITMENUPOPUP und WM_MENUSELECT (Win16:
+  Flags in LOWORD von lParam) bestimmen, ob das Popup in einer Gruppe des
+  Servers liegt; dann gehen sie und das WM_COMMAND des Menüpunkts
+  (lParam 0) per SendMessage an das Fenster des Servers, der Rahmen sieht
+  WM_NULL. Befehle aus Kürzeln (HIWORD von lParam 1) bleiben beim Rahmen.
+- **Kürzel**: IsAccelerator prüft eine Kürzeltabelle (5 Byte je Eintrag,
+  Umschalt/Strg/Alt wie TranslateAccelerator) ohne auszuführen;
+  OleTranslateAccelerator ruft damit IOleInPlaceFrame::TranslateAccelerator
+  des Containers (über den Querruf), sonst S_FALSE.
+
+Herkunft: Ablauf nach Wine-20020228 `dlls/ole32/ole2.c` (OLEMenu_*,
+OleCreateMenuDescriptor, OleSetMenuDescriptor, IsAccelerator; X11-Lizenz)
+als Landkarte, Code eigen. Test: R_OLE Teil 7 – Rahmen mit Menü
+Datei/Container und Kürzel F5, R_OLESV aktiviert sich mit Verb -5:
+Site-Aufrufe in der richtigen Task, Kindfenster aus der Server-Task im
+Rahmen, Menü „Datei, Objekt, Container“, Befehl aus dem Objekt-Menü
+kommt beim Server an (nach WM_INITMENUPOPUP und nach WM_MENUSELECT),
+Befehle aus Datei und aus Kürzeln beim Rahmen, F5 über
+OleTranslateAccelerator beim Rahmen (Befehl 300), F6 nicht;
+SetObjectRects verschiebt das Kindfenster, UIDeactivate stellt das Menü
+des Containers wieder her (danach gehen alle Befehle an den Rahmen),
+InPlaceDeactivate zerstört das Fenster; Referenzen enden bei 1. In QEMU
+wie erwartet.
+Offen: OLE2DISP, OleCreateStaticFromData, Hilfe mit F1/Umschalt+F1
+(ContextSensitiveHelp), MDI-Systemkürzel in OleTranslateAccelerator.
 
 ## Verlauf aus CLAUDE.md
 

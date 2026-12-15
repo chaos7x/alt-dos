@@ -168,6 +168,8 @@ BOOL hook_cbt(short code, WORD wp, DWORD lp);       /* WH_CBT allgemein */
 BOOL hook_msgf(MSG FAR *m, short code);             /* WH_(SYS)MSGFILTER */
 extern BYTE __far hk_cwp_skip;                      /* DispatchMessage */
 void hook_cwp(HWND FAR *h, WORD FAR *m, WORD FAR *wp, DWORD FAR *lp);
+void ole_menu_cwp(HWND h, WORD m, WORD wp, DWORD lp);   /* oleip.c */
+void ole_menu_getmsg(MSG FAR *m);
 short mod_builtin_path(WORD h, LPSTR buf, short n);   /* k16x.c */
 LPCSTR exp_modname(int i);                   /* exports.c */
 void th_notify(WORD id, DWORD d);            /* TOOLHELP-Meldung (thelp.c) */

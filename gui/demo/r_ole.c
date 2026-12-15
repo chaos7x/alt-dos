@@ -10,7 +10,8 @@
  * andere Task, OleFlushClipboard, OleCreateFromData). Teil 4: Moniker,
  * ROT und Binden (auch aus der Task des Servers). Teil 5: Verknuepfungen
  * (OleCreateLinkToFile, OleLoad, IOleLink, OleCreateLinkFromData). Teil 6:
- * Ziehen und Ablegen (auch auf ein Fenster von R_OLESV).
+ * Ziehen und Ablegen (auch auf ein Fenster von R_OLESV). Teil 7:
+ * In-Place-Aktivierung (Kindfenster, gemeinsames Menue, Kuerzel).
  * Protokoll R_OLE.LOG
  * (Server: R_OLESV.LOG).
  */
@@ -81,11 +82,17 @@ static void wo(LPCSTR k)
 static struct { const void FAR *vt; WORD refs; } site, sink;
 static WORD onclose, onsave, saves, shows;
 
+static struct { const void FAR *vt; WORD refs; } ipst, ipfr;     /* Teil 7 */
 static DWORD METH st_qi(PU t, const BYTE FAR *r, PU FAR *pv)
 {
     if (is_iid(r, 0) || is_iid(r, 0x118)) {
         *pv = t;
         site.refs++;
+        return 0;
+    }
+    if (is_iid(r, 0x119)) {                     /* IOleInPlaceSite */
+        *pv = (PU)&ipst;
+        ipst.refs++;
         return 0;
     }
     *pv = 0;
@@ -1153,6 +1160,281 @@ static void teil6(HINSTANCE hi, HINSTANCE ho, HINSTANCE hs, T_CREATE pCreate)
     DestroyWindow(dd_a);
 }
 
+/* ---- Teil 7: In-Place-Aktivierung ----
+   Rahmenfenster mit Menue Datei/Container und Kuerzel F5; der Server
+   (Verb -5) legt sein Fenster hinein, teilt das Menue und reicht F5 per
+   OleTranslateAccelerator an den Rahmen */
+typedef DWORD (FAR PASCAL *T_SMD)(WORD, HWND, HWND, PU, PU);
+typedef BOOL  (FAR PASCAL *T_ISACC)(HGLOBAL, int, MSG FAR *, WORD FAR *);
+static T_SMD pSetMD;
+static HWND ipF;
+static HMENU ipmenu, ipfile, ipcont;
+static HGLOBAL ipacc;
+static PU ipao;
+static WORD ip_ccmd, ip_last, ip_ta, ip_ta_id, ip_uia, ip_uid, ip_ipa, ip_ipd;
+long FAR PASCAL __export ipf_wnd(HWND h, UINT m, WPARAM wp, LPARAM lp)
+{
+    if (m == WM_COMMAND) {
+        ip_ccmd++;
+        ip_last = wp;
+    }
+    return DefWindowProc(h, m, wp, lp);
+}
+static DWORD METH ip_qi(PU t, const BYTE FAR *r, PU FAR *pv)
+{
+    if (is_iid(r, 0) || is_iid(r, 0x114) || (t == (PU)&ipst && is_iid(r, 0x119)) ||
+        (t == (PU)&ipfr && (is_iid(r, 0x115) || is_iid(r, 0x116)))) {
+        *pv = t;
+        ((WORD FAR *)t)[2]++;
+        return 0;
+    }
+    *pv = 0;
+    return 0x80000004UL;
+}
+static DWORD METH ip_add(PU t) { return ++((WORD FAR *)t)[2]; }
+static DWORD METH ip_rel(PU t) { return --((WORD FAR *)t)[2]; }
+static DWORD METH ip_ok(PU t) { (void)t; return 0; }
+static DWORD METH ip_okb(PU t, BOOL f) { (void)t; (void)f; return 0; }
+static DWORD METH ip_getwnd(PU t, HWND FAR *h) { (void)t; *h = ipF; return 0; }
+static DWORD METH is_can(PU t) { (void)t; wo("site.caninplaceactivate"); return 0; }
+static DWORD METH is_ipa(PU t) { (void)t; ip_ipa++; return 0; }
+static DWORD METH is_uia(PU t) { (void)t; ip_uia++; return 0; }
+static DWORD METH is_ctx(PU t, PU FAR *f, PU FAR *d, RECT FAR *pos, RECT FAR *clip, WORD FAR *fi)
+{
+    (void)t;
+    wo("site.getwindowcontext");
+    *f = (PU)&ipfr;
+    ipfr.refs++;
+    *d = 0;
+    SetRect(pos, 10, 10, 110, 60);
+    GetClientRect(ipF, clip);
+    fi[1] = 0;
+    fi[2] = ipF;
+    fi[3] = ipacc;
+    fi[4] = 1;
+    return 0;
+}
+static DWORD METH is_scroll(PU t, int cx, int cy) { (void)t; (void)cx; (void)cy; return 0; }
+static DWORD METH is_uid(PU t, BOOL f) { (void)t; (void)f; ip_uid++; return 0; }
+static DWORD METH is_ipd(PU t) { (void)t; ip_ipd++; return 0; }
+static DWORD METH is_posrect(PU t, RECT FAR *r) { (void)t; (void)r; return 0; }
+static const MF vt_ipst[] = {
+    (MF)ip_qi, (MF)ip_add, (MF)ip_rel, (MF)ip_getwnd, (MF)ip_okb, (MF)is_can, (MF)is_ipa,
+    (MF)is_uia, (MF)is_ctx, (MF)is_scroll, (MF)is_uid, (MF)is_ipd, (MF)ip_ok, (MF)ip_ok,
+    (MF)is_posrect
+};
+static DWORD METH fr_border(PU t, RECT FAR *r) { (void)t; GetClientRect(ipF, r); return 0; }
+static DWORD METH fr_space(PU t, RECT FAR *r) { (void)t; (void)r; return 0; }
+static DWORD METH fr_active(PU t, PU ao, LPCSTR name)
+{
+    (void)t;
+    REL(ipao);
+    ipao = ao;
+    if (ao) {
+        M(ao, 1)(ao);
+        wo("frame.setactiveobject");
+        lg_str("frame.setactiveobject.name", name ? name : (LPCSTR)"-");
+    }
+    return 0;
+}
+static DWORD METH fr_insert(PU t, HMENU hm, long FAR *w)
+{
+    (void)t;
+    wo("frame.insertmenus");
+    AppendMenu(hm, MF_POPUP, (UINT)ipfile, "Datei");
+    AppendMenu(hm, MF_POPUP, (UINT)ipcont, "Container");
+    w[0] = 1;
+    w[2] = 1;
+    w[4] = 0;
+    return 0;
+}
+static DWORD METH fr_setmenu(PU t, HMENU hm, WORD hom, HWND act)
+{
+    DWORD r;
+    (void)t;
+    r = pSetMD(hom, ipF, act, (PU)&ipfr, ipao);
+    SetMenu(ipF, hm ? hm : ipmenu);
+    lg_hex(hm ? "frame.setmenu.setmenudescriptor" : "frame.setmenu0.setmenudescriptor", r);
+    return 0;
+}
+static DWORD METH fr_remove(PU t, HMENU hm)
+{
+    int i;
+    HMENU p;
+    (void)t;
+    for (i = GetMenuItemCount(hm) - 1; i >= 0; i--)
+        if ((p = GetSubMenu(hm, i)) == ipfile || p == ipcont)
+            RemoveMenu(hm, i, MF_BYPOSITION);
+    return 0;
+}
+static DWORD METH fr_status(PU t, LPCSTR s1) { (void)t; lg_str("frame.statustext", s1); return 0; }
+static DWORD METH fr_ta(PU t, MSG FAR *m, WORD id)
+{
+    (void)t; (void)m;
+    wo("frame.translateaccelerator");
+    ip_ta++;
+    ip_ta_id = id;
+    return 0;
+}
+static const MF vt_ipfr[] = {
+    (MF)ip_qi, (MF)ip_add, (MF)ip_rel, (MF)ip_getwnd, (MF)ip_okb, (MF)fr_border, (MF)fr_space,
+    (MF)fr_space, (MF)fr_active, (MF)fr_insert, (MF)fr_setmenu, (MF)fr_remove, (MF)fr_status,
+    (MF)ip_okb, (MF)fr_ta
+};
+static void pump(void)
+{
+    MSG m;
+    while (PeekMessage(&m, 0, 0, 0, PM_REMOVE)) {
+        TranslateMessage(&m);
+        DispatchMessage(&m);
+    }
+}
+static void teil7(HINSTANCE hi, HINSTANCE ho, T_CREATE pCreate)
+{
+    T_OCREATE pOC = (T_OCREATE)GetProcAddress(ho, "OleCreate");
+    T_ISACC pIsAcc = (T_ISACC)GetProcAddress(ho, "IsAccelerator");
+    WNDCLASS wc;
+    BYTE FAR *ap;
+    MSG km;
+    WORD cmd;
+    HMENU hm;
+    HWND kid = 0, h2 = 0;
+    RECT rc, rc2;
+    POINT pt;
+    PU st = 0, ipo = 0;
+    DWORD r;
+    lg_group("t7.");
+    pSetMD = (T_SMD)GetProcAddress(ho, "OleSetMenuDescriptor");
+    lg_yes("procs", pOC && pIsAcc && pSetMD);
+    if (!(pOC && pIsAcc && pSetMD))
+        return;
+    ipst.vt = (const void FAR *)vt_ipst;
+    ipst.refs = 1;
+    ipfr.vt = (const void FAR *)vt_ipfr;
+    ipfr.refs = 1;
+    wc.style = 0; wc.cbClsExtra = 0; wc.cbWndExtra = 0; wc.hIcon = 0; wc.hCursor = 0;
+    wc.lpszMenuName = 0;
+    wc.lpfnWndProc = ipf_wnd;
+    wc.hInstance = hi;
+    wc.hbrBackground = GetStockObject(WHITE_BRUSH);
+    wc.lpszClassName = "R_OLEIPF";
+    RegisterClass(&wc);
+    ipmenu = CreateMenu();
+    ipfile = CreatePopupMenu();
+    AppendMenu(ipfile, MF_STRING, 100, "Neu");
+    ipcont = CreatePopupMenu();
+    AppendMenu(ipcont, MF_STRING, 101, "Optionen");
+    AppendMenu(ipmenu, MF_POPUP, (UINT)ipfile, "Datei");
+    AppendMenu(ipmenu, MF_POPUP, (UINT)ipcont, "Container");
+    ipF = CreateWindow("R_OLEIPF", "Container", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 20, 20, 400, 250,
+                       0, ipmenu, hi, 0);
+    lg_yes("rahmen", ipF != 0);
+    ipacc = GlobalAlloc(GMEM_MOVEABLE | GMEM_SHARE, 5);
+    ap = (BYTE FAR *)GlobalLock(ipacc);
+    ap[0] = 0x01 | 0x80;                        /* FVIRTKEY, letzter */
+    *(WORD FAR *)(ap + 1) = VK_F5;
+    *(WORD FAR *)(ap + 3) = 300;
+    GlobalUnlock(ipacc);
+    km.hwnd = ipF; km.message = WM_KEYDOWN; km.wParam = VK_F5; km.lParam = 1; km.time = 0;
+    km.pt.x = km.pt.y = 0;
+    lg_yes("isaccel.f5", pIsAcc(ipacc, 1, &km, &cmd));
+    lg_num("isaccel.f5.cmd", cmd);
+    km.wParam = VK_F6;
+    lg_yes("isaccel.f6", pIsAcc(ipacc, 1, &km, &cmd));
+    km.message = WM_CHAR;
+    km.wParam = VK_F5;
+    lg_yes("isaccel.char", pIsAcc(ipacc, 1, &km, &cmd));
+
+    lg_dir(path, "OLE7.STG");
+    r = pCreate(path, 0x1012L, 0L, (PU FAR *)&st);
+    lg_hex("stgcreate", r);
+    if (!r) {
+        r = pOC((const void FAR *)clsid, (const void FAR *)mkiid(0x112), 1L, (void FAR *)0, (PU)&site,
+                st, (PU FAR *)&oo);
+        lg_hex("olecreate", r);
+    }
+    if (!r) {
+        SetRect(&rc, 10, 10, 110, 60);
+        lg_hex("doverb", M(oo, 11)(oo, -5L, (void FAR *)0, (PU)&site, 0L, (WORD)ipF, (void FAR *)&rc));
+        lg_num("site.oninplaceactivate", ip_ipa);
+        lg_num("site.onuiactivate", ip_uia);
+        hm = GetMenu(ipF);
+        lg_yes("menu.gemeinsam", hm && hm != ipmenu);
+        lg_num("menu.punkte", GetMenuItemCount(hm));
+        GetMenuString(hm, 1, s, sizeof(s), MF_BYPOSITION);
+        lg_str("menu.punkt1", s);
+        kid = GetWindow(ipF, GW_CHILD);
+        lg_yes("kind", kid != 0);
+        lg_yes("kind.fremde_task", kid && GetWindowTask(kid) != me);
+        lg_num("frame.ta", ip_ta);
+        lg_num("frame.ta.id", ip_ta_id);
+        sv_line("sv.ip.ota.f5");
+        sv_line("sv.ip.ota.f6");
+        sv_line("sv.ip.breite0");
+        sv_line("sv.ip.fi.accel");
+        r = M(oo, 0)(oo, (const void FAR *)mkiid(0x113), (PU FAR *)&ipo);
+        lg_hex("qi.inplaceobject", r);
+        if (!r) {
+            lg_hex("ipo.getwindow", M(ipo, 3)(ipo, (HWND FAR *)&h2));
+            lg_yes("ipo.getwindow.kind", h2 == kid);
+            /* Menue: Popup des Servers -> Befehl geht an sein Fenster */
+            ip_ccmd = 0;
+            SendMessage(ipF, WM_INITMENU, (WPARAM)hm, 0L);
+            SendMessage(ipF, WM_INITMENUPOPUP, (WPARAM)GetSubMenu(hm, 1), MAKELONG(1, 0));
+            PostMessage(ipF, WM_COMMAND, 200, 0L);
+            pump();
+            sv_line("sv.ip.initmenupopup.eigenes");
+            sv_line("sv.ip.cmd1");
+            sv_line("sv.ip.cmd.task");
+            lg_num("rahmen.cmd.server", ip_ccmd);
+            /* Popup des Containers -> bleibt hier */
+            SendMessage(ipF, WM_INITMENUPOPUP, (WPARAM)ipfile, MAKELONG(0, 0));
+            PostMessage(ipF, WM_COMMAND, 100, 0L);
+            pump();
+            lg_num("rahmen.cmd", ip_ccmd);
+            lg_num("rahmen.cmd.id", ip_last);
+            /* WM_MENUSELECT auf dem Popup des Servers */
+            SendMessage(ipF, WM_MENUSELECT, (WPARAM)GetSubMenu(hm, 1), MAKELONG(MF_POPUP, hm));
+            PostMessage(ipF, WM_COMMAND, 200, 0L);
+            pump();
+            sv_line("sv.ip.cmd2");
+            lg_num("rahmen.cmd.2", ip_ccmd);
+            /* Kuerzel (lParam HIWORD 1) bleibt beim Rahmen */
+            PostMessage(ipF, WM_COMMAND, 300, MAKELONG(0, 1));
+            pump();
+            lg_num("rahmen.cmd.kuerzel", ip_last);
+            SetRect(&rc2, 30, 20, 130, 70);
+            lg_hex("ipo.setobjectrects", M(ipo, 7)(ipo, (RECT FAR *)&rc2, (RECT FAR *)&rc2));
+            GetWindowRect(kid, &rc);
+            pt.x = rc.left;
+            pt.y = rc.top;
+            ScreenToClient(ipF, &pt);
+            lg_num("kind.x", pt.x);
+            lg_num("kind.y", pt.y);
+            lg_hex("ipo.uideactivate", M(ipo, 6)(ipo));
+            lg_num("site.onuideactivate", ip_uid);
+            lg_yes("menu.zurueck", GetMenu(ipF) == ipmenu);
+            lg_num("menu.datei.punkte", GetMenuItemCount(ipfile));
+            lg_yes("activeobject.los", ipao == 0);
+            PostMessage(ipF, WM_COMMAND, 200, 0L);
+            pump();
+            lg_num("rahmen.cmd.nachher", ip_last);
+            lg_hex("ipo.inplacedeactivate", M(ipo, 5)(ipo));
+            lg_num("site.oninplacedeactivate", ip_ipd);
+            lg_yes("kind.weg", !IsWindow(kid));
+            REL(ipo);
+        }
+        REL(ipao);
+        lg_hex("close", M(oo, 6)(oo, 1L));
+        REL(oo);
+    }
+    REL(st);
+    lg_num("site.refs", ipst.refs);
+    lg_num("frame.refs", ipfr.refs);
+    DestroyWindow(ipF);
+    GlobalFree(ipacc);
+}
+
 int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
 {
     HINSTANCE hc, ho, hs, hsh;
@@ -1199,6 +1481,7 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
         teil4(ho, hs, pCreate);
         teil5(ho, hs, pCreate);
         teil6(hi, ho, hs, pCreate);
+        teil7(hi, ho, pCreate);
         lg_group("");
         lg_hex("regdel", pDel(1L, CK));
         pUninit();

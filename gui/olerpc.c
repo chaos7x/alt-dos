@@ -190,6 +190,17 @@ static const struct parg __far pa_oc[] = {
 static const BYTE __far nw_dt[] = { 10, 8, 0, 10 };
 static const struct parg __far pa_dt[] = { { 3, A_IN, 0, 0x10E }, { 6, A_IN, 0, 0x10E } };
 /* IEnum*: Next, Skip, Reset, Clone */
+/* In-Place: IOleWindow 114, IOleInPlaceObject 113, -ActiveObject 117,
+   -UIWindow 115, -Frame 116, -Site 119 (HWND/HMENU/BOOL je ein Wort,
+   SIZE zwei, Zeiger zwei) */
+static const BYTE __far nw_ow[] = { 2, 1, 0, 0, 4, 0 };
+static const BYTE __far nw_ao[] = { 2, 1, 2, 1, 1, 5, 1 };
+static const struct parg __far pa_ao[] = { { 8, A_IN, 2, 0x115 } };
+static const BYTE __far nw_fr[] = { 2, 1, 2, 2, 2, 4, 3, 3, 1, 2, 1, 3 };
+static const struct parg __far pa_uw[] = { { 8, A_IN, 0, 0x117 } };
+static const BYTE __far nw_si[] = { 2, 1, 0, 0, 0, 10, 2, 1, 0, 0, 0, 2 };
+static const struct parg __far pa_si[] = { { 8, A_OUT, 0, 0x116 }, { 8, A_OUT, 2, 0x115 } };
+
 static const BYTE __far nw_en[] = { 6, 2, 0, 2 };
 static const struct parg __far pa_eu[] = { { 3, A_AOUT, 2, 0x000 }, { 6, A_OUT, 0, 0x100 } };
 static const struct parg __far pa_ef[] = { { 6, A_OUT, 0, 0x103 } };
@@ -220,6 +231,12 @@ static const struct ifd __far ifs[] = {
     D(0x104, 4, nw_en, pa_ev),
     D(0x105, 4, nw_en, pa_ed),
     D(0x122, 4, nw_dt, pa_dt),
+    DN(0x114, 2, nw_ow),
+    DN(0x113, 6, nw_ow),
+    D(0x117, 7, nw_ao, pa_ao),
+    D(0x115, 6, nw_fr, pa_uw),
+    D(0x116, 12, nw_fr, pa_uw),
+    D(0x119, 12, nw_si, pa_si),
 };
 #define NIFS (sizeof(ifs) / sizeof(ifs[0]))
 static const struct ifd __far *ifd_of(WORD iid)
@@ -393,8 +410,8 @@ static DWORD px_do(PX p, WORD k, WORD FAR *a)
             *pv = p;
             return S_OK;
         }
-        if (n == 0xFFFF || !ifd_of(n))          /* eigene, In-Place: nicht */
-            return E_NOINTERFACE;               /* ueber Task-Grenzen      */
+        if (n == 0xFFFF || !ifd_of(n))          /* eigene: nicht ueber     */
+            return E_NOINTERFACE;               /* Task-Grenzen            */
         r = xcall(p->task, p->real, 0, 6, a);
         if (r & 0x80000000UL)
             return r;

@@ -1244,6 +1244,8 @@ void hook_getmsg(MSG FAR *m, BOOL rem)
     short i = hk_find(WH_GETMESSAGE, 0);
     if (i >= 0)
         hk_call(i, 0, rem ? 1 : 0, (DWORD)m);
+    if (rem)
+        ole_menu_getmsg(m);                     /* OLE: Menuebefehl des Servers */
 }
 
 /* WH_CBT allgemein: Rueckgabe nicht 0 = verhindern */
@@ -1277,6 +1279,7 @@ void hook_cwp(HWND FAR *h, WORD FAR *m, WORD FAR *wp, DWORD FAR *lp)
         hk_cwp_skip = 0;
         return;
     }
+    ole_menu_cwp(*h, *m, *wp, *lp);             /* OLE: gemeinsames Menue */
     if (!hk_cwp || cwp_in || (i = hk_find(WH_CALLWNDPROC, 0)) < 0)
         return;
     cwp_in = 1;                         /* Haken sendet selbst: nicht nochmal */

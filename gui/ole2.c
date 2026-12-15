@@ -18,7 +18,8 @@
  * Speicherstroeme (Stufe 2) stehen in gui/stg.c, die Anmeldung der
  * Klassen in der Registrierung in gui/olereg.c, Einbetten in gui/oledh.c,
  * Zwischenablage in gui/oleclip.c, Moniker in gui/olemon.c, Verknuepfungen
- * in gui/oledh.c, Ziehen und Ablegen in gui/oleclip.c. Was fehlt, meldet
+ * in gui/oledh.c, Ziehen und Ablegen in gui/oleclip.c, das gemeinsame
+ * Menue der In-Place-Aktivierung in gui/oleip.c. Was fehlt, meldet
  * "nicht vorhanden" mit den
  * Fehlercodes von OLE 2 - die Programme schalten diese Teile dann ab.
  *
@@ -221,6 +222,7 @@ void ole_task_end(int t)
     ole_clip_task_end(t);
     ole_drag_task_end(t);
     ole_mon_task_end(t);
+    ole_ip_task_end(t);
     ole_xtask_end(t);
 }
 HRES API CoRevokeClassObject(DWORD reg)
@@ -542,10 +544,6 @@ void API ReleaseStgMedium(struct stgm FAR *m)
 }
 HRES API CreateOleAdviseHolder(void FAR * FAR *pv) { return no_obj(pv, "OLE2: CreateOleAdviseHolder"); }
 HRES API CreateDataAdviseHolder(void FAR * FAR *pv) { return no_obj(pv, "OLE2: CreateDataAdviseHolder"); }
-WORD API OleCreateMenuDescriptor(WORD menu, void FAR *w) { (void)menu; (void)w; return 0; }
-HRES API OleSetMenuDescriptor(WORD hm, HWND fr, HWND act, PUNK f, PUNK a)
-{ (void)hm; (void)fr; (void)act; (void)f; (void)a; return S_OK; }
-HRES API OleDestroyMenuDescriptor(WORD hm) { (void)hm; return S_OK; }
 /* Kopie eines Datenblocks (Metadatei-/Bitmap-Formate gibt es hier nur
    als globale Bloecke; GDI-Griffe werden nicht kopiert -> 0) */
 WORD API OleDuplicateData(WORD h, WORD cf, WORD fl)
@@ -564,8 +562,6 @@ WORD API OleGetIconOfClass(const GUID16 FAR *c, LPCSTR l, BOOL tl) { (void)c; (v
 WORD API OleGetIconOfFile(LPCSTR f, BOOL tl) { (void)f; (void)tl; return 0; }
 WORD API OleMetaFilePictFromIconAndLabel(WORD ic, LPCSTR l, LPCSTR f, WORD i)
 { (void)ic; (void)l; (void)f; (void)i; return 0; }
-HRES API OleTranslateAccelerator(PUNK f, void FAR *fi, MSG FAR *m) { (void)f; (void)fi; (void)m; return S_FALSE; }
-BOOL API IsAccelerator(WORD ha, short n, MSG FAR *m, WORD FAR *cmd) { (void)ha; (void)n; (void)m; if (cmd) *cmd = 0; return 0; }
 
 /* STORAGE, Verbunddateien und Speicherstroeme: gui/stg.c;
    Anmeldung der Klassen (ProgID, TreatAs, OleReg*): gui/olereg.c */
