@@ -543,6 +543,15 @@ liegen (`foreign`), `/A` mit `\DOS\FONTS` und `\DOS\GUI`, ATSYS mit
 `DOS\FONTS\`; VerInstallFile ersetzt keine FX-Programme, VIF-Werte
 berichtigt (gui/cpl.c). Alles 286-tauglich; Diskette 1 von 5.x auf Platz
 für SYS.EXE prüfen.
+(72) SETUP auf HPFS-Partition aus FDISK (main e4ff018, 15.12.2026,
+vom Nutzer gemeldet: „UHPFS.EXE fehlt“, SETUP fragte immer wieder):
+SETUP lädt HPFS.IFS von Diskette 1 (`DRVL_IFS`) und richtet direkt auf
+HPFS ein, `is_target` nur FAT/FAT32/HPFS/leer (kein 83h), `drv_on`
+HPFS.IFS aktiv bei HPFS-Ziel, `run()` lässt Fehlermeldungen bis zur
+EINGABETASTE stehen; build.sh: HPFS.IFS, UHPFS.EXE, HPFSBOOT.BIN,
+UEXT2.EXE und HOSTNAME.EXE (AUTOEXEC ruft es) auf Diskette 1, dafür
+CACERT.PEM auf eine spätere. Mit dem HPFS-Rückport (21) mitnehmen;
+Platz auf Diskette 1 von 5.x prüfen.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
