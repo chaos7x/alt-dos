@@ -2526,11 +2526,8 @@ static int we_regedit(LPCSTR a)
             b = q + 1;
     if (fstricmp(b, k_regedit))
         return 0;
-    h = _lopen(we_path, 0);
-    if (h != 0xFFFF) {                  /* gibt es doch: das starten     */
-        _lclose(h);
-        return 0;
-    }
+    /* Mit Datei immer selbst eintragen (Setups warten nicht auf ein
+       zweites Programm), ohne Datei startet WinExec REGEDIT.EXE. */
     for (;;) {                          /* Schalter (/S, /V ...) weg     */
         while (*a == ' ')
             a++;
