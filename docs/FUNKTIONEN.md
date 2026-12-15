@@ -86,7 +86,8 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   (Menüs, Verschieben, Bildlauf und BitBlt vom Bildschirm über die
   VGA-Latches), Text,
   Linien, Rechtecke, Ellipsen, Knöpfe, MessageBox, Zeitgeber, lokale
-  Halde, Dateien und INT 21h der Programme), dazu Menüs mit Tasten-
+  Halde, Dateien und INT 21h der Programme), dazu Menüs mit Untermenüs
+  und Tasten-
   kürzeln, Bildlaufleisten, EDIT-Feld mit Zwischenablage, Dialoge aus
   Ressourcen, Listen sowie Öffnen-/Speichern-/Suchen-Dialoge (COMMDLG).
   Stürzt ein Win16-Programm mit einer Ausnahme ab (#GP, #SS, #PF …),

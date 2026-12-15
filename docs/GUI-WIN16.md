@@ -205,8 +205,12 @@ Neu dafür (Module jetzt KERNEL, USER, GDI, KEYBOARD, COMMDLG, SHELL;
 `tools/mkexp.py` kennt `APIC` für cdecl wie wsprintf):
 
 - `menu.c` – Menüs aus Ressourcen und per Create/Append/Insert/Modify,
-  Menüleiste, Aufklappmenüs, Alt/F10/Alt+Buchstabe/Pfeile/Maus,
-  WM_INITMENU(POPUP), Häkchen, gesperrte Einträge, Tastenkürzel
+  Menüleiste, Aufklappmenüs mit Untermenüs (bis vier Ebenen, seit
+  15.12.2026; vorher fehlten sie, Excel 5 Einfügen > Makro ging nicht:
+  Pfeil am Eintrag, rechts/Enter/Buchstabe öffnet, links/Esc schließt
+  eine Ebene, die Maus öffnet beim Darüberfahren, WM_INITMENUPOPUP mit
+  dem Untermenü, auch in TrackPopupMenu),
+  Alt/F10/Alt+Buchstabe/Pfeile/Maus, WM_INITMENU(POPUP), Häkchen, gesperrte Einträge, Tastenkürzel
   (LoadAccelerators/TranslateAccelerator).
 - Bildlaufleisten im Fensterrahmen (WS_VSCROLL/WS_HSCROLL, Pfeile,
   Seitenweise, Ziehen, Wiederholung).

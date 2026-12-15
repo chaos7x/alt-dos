@@ -10,7 +10,7 @@
  * SC_KEYMENU, DefWindowProc ruft menu_track(); waehrend des Verfolgens
  * leitet die Hauptschleife Maus und Tasten als MT_MOUSE/MT_KEY an das
  * Fenster (menu_input_*). Ausgefuehrt wird mit WM_COMMAND an das Fenster.
- * Eine Ebene Aufklappmenues (Untermenues in Aufklappmenues fehlen noch).
+ * Aufklappmenues mit Untermenues (bis NLV Ebenen, seit 15.12.2026).
  * Aussehen eigener Entwurf im CUA-Stil.
  */
 #include "gui.h"
@@ -472,18 +472,27 @@ void menu_bar_paint(HDC dc, struct wnd FAR *w)
 }
 
 /* ---- Aufklappmenue (Fensterklasse #MENU, intern) -------------------- */
+/* Ebenen: 0 = Aufklappmenue der Leiste bzw. TrackPopupMenu, darueber
+   Untermenues (MF_POPUP in einem Aufklappmenue, Excel 5 Einfuegen >
+   Makro, Format > Zeile). Bedienung wie Windows 3.1: rechts/Enter/
+   Buchstabe oeffnet, links/Esc schliesst eine Ebene, die Maus oeffnet
+   beim Darueberfahren. */
 #define ITEMH   (FONT_H + 2)
 #define SEPH    8
-static HWND pop;
-static HMENU pop_m;
-static short pop_sel = -1;
+#define NLV     4
+static HWND pw_[NLV];
+static HMENU pm_[NLV];
+static short ps_[NLV];
+static short nlv;                               /* offene Ebenen          */
+#define pop     pw_[0]
+#define TOP     (nlv - 1)
 
 static short item_h(struct mitem FAR *it) { return (it->flags & MF_SEPARATOR) ? SEPH : ITEMH; }
 
 static void pop_size(HMENU h, short FAR *cx, short FAR *cy)
 {
     struct menu FAR *m = mptr(h);
-    short k, lw = 0, rw = 0, y = 4;
+    short k, lw = 0, rw = 0, y = 4, sub = 0;
     for (k = 0; m && k < m->n; k++) {
         LPCSTR s = m->it[k].text, t = s;
         short a = tlen(s, 1), b = 0;
@@ -495,16 +504,40 @@ static void pop_size(HMENU h, short FAR *cx, short FAR *cy)
             b = fstrlen(t + 1);
         if (a > lw) lw = a;
         if (b > rw) rw = b;
+        if (m->it[k].flags & MF_POPUP)
+            sub = 1;
         y += item_h(&m->it[k]);
     }
-    *cx = (lw + rw) * FONT_W + (rw ? 32 : 8) + 24;
+    *cx = (lw + rw) * FONT_W + (rw ? 32 : 8) + 24 + (sub && !rw ? 16 : 0);
     *cy = y + 4;
 }
 
-static short pop_at(short y)                    /* Eintrag an Hoehe      */
+static short lv_of(HWND h)
 {
-    struct menu FAR *m = mptr(pop_m);
-    struct wnd FAR *w = wptr(pop);
+    short l;
+    for (l = 0; l < nlv; l++)
+        if (pw_[l] == h)
+            return l;
+    return -1;
+}
+
+static short pop_top(short l, short k)          /* Oberkante Eintrag k   */
+{
+    struct menu FAR *m = mptr(pm_[l]);
+    struct wnd FAR *w = wptr(pw_[l]);
+    short i, t;
+    if (!m || !w)
+        return 0;
+    t = w->cr.top + 2;
+    for (i = 0; i < k && i < m->n; i++)
+        t += item_h(&m->it[i]);
+    return t;
+}
+
+static short pop_at(short l, short y)           /* Eintrag an Hoehe      */
+{
+    struct menu FAR *m = mptr(pm_[l]);
+    struct wnd FAR *w = wptr(pw_[l]);
     short k, t;
     if (!m || !w)
         return -1;
@@ -521,7 +554,8 @@ static short pop_at(short y)                    /* Eintrag an Hoehe      */
 LONG WPROC menu_pop_proc(HWND h, WORD msg, WORD wp, DWORD lp)
 {
     struct wnd FAR *w = wptr(h);
-    struct menu FAR *m = mptr(pop_m);
+    short l = lv_of(h);
+    struct menu FAR *m = l >= 0 ? mptr(pm_[l]) : 0;
     if (!w)
         return 0;
     if (msg == WM_ERASEBKGND)
@@ -539,7 +573,7 @@ LONG WPROC menu_pop_proc(HWND h, WORD msg, WORD wp, DWORD lp)
             } else {
                 BYTE fg = (it->flags & MF_GRAYED) ? 8 : 0;
                 LPCSTR t = it->text;
-                if (k == pop_sel) {
+                if (k == ps_[l]) {
                     dc_rawfill(dc, x + 1, y, w->cr.right - 1, y + ih, 4);
                     fg = (it->flags & MF_GRAYED) ? 7 : 15;
                 }
@@ -549,6 +583,11 @@ LONG WPROC menu_pop_proc(HWND h, WORD msg, WORD wp, DWORD lp)
                         dc_rawfill(dc, cx + i, cy + i, cx + i + 2, cy + i + 2, fg);
                     for (i = 0; i < 6; i++)
                         dc_rawfill(dc, cx + 3 + i, cy + 1 - i, cx + 5 + i, cy + 3 - i, fg);
+                }
+                if (it->flags & MF_POPUP) {             /* Pfeil rechts  */
+                    short ax = w->cr.right - 12, ay = y + ih / 2, i;
+                    for (i = 0; i < 4; i++)
+                        dc_rawfill(dc, ax + i, ay - 3 + i, ax + i + 1, ay + 4 - i, fg);
                 }
                 mtext(dc, x + 20, y + 1, t, fg, 1);
                 while (*t && !ISSEP(*t))
@@ -568,20 +607,72 @@ LONG WPROC menu_pop_proc(HWND h, WORD msg, WORD wp, DWORD lp)
     return DefWindowProc(h, msg, wp, lp);
 }
 
-static void pop_close(void)
+static void pop_cut(short l)                    /* Ebenen ab l schliessen */
 {
-    if (pop) {
-        DestroyWindow(pop);
-        pop = 0;
+    while (nlv > l) {
+        nlv--;
+        if (pw_[nlv])
+            DestroyWindow(pw_[nlv]);
+        pw_[nlv] = 0;
+        pm_[nlv] = 0;
+        ps_[nlv] = -1;
     }
-    pop_m = 0;
-    pop_sel = -1;
+}
+static void pop_close(void) { pop_cut(0); }
+
+/* Ebene oeffnen: Fenster fuer Menue hm an x/y (Besitzer h) */
+static int lv_open(HWND h, HMENU hm, short x, short y)
+{
+    short cx, cy;
+    HWND p;
+    if (nlv >= NLV)
+        return 0;
+    pop_size(hm, &cx, &cy);
+    if (x + cx > SCR_W) x = SCR_W - cx;
+    if (y + cy > SCR_H) y = SCR_H - cy;
+    if (x < 0) x = 0;
+    if (y < 0) y = 0;
+    pm_[nlv] = hm;
+    ps_[nlv] = -1;
+    pw_[nlv] = 0;
+    nlv++;
+    p = CreateWindowEx(0, MKFP(0, 0xC000 + 3), "", 0x80000000UL | 0x00800000UL,
+                       x, y, cx, cy, h, 0, 0, 0);
+    if (!p) {
+        nlv--;
+        pm_[nlv] = 0;
+        return 0;
+    }
+    pw_[nlv - 1] = p;
+    wptr(p)->task = cur_task;
+    ShowWindow(p, 4);                           /* ohne Aktivieren       */
+    return 1;
+}
+
+/* Untermenue des gewaehlten Eintrags der obersten Ebene oeffnen */
+static int sub_open(HWND own)
+{
+    short l = TOP, k = l >= 0 ? ps_[l] : -1, x, y, cx, cy;
+    struct menu FAR *m = l >= 0 ? mptr(pm_[l]) : 0;
+    struct wnd FAR *w = l >= 0 ? wptr(pw_[l]) : 0;
+    HMENU sm;
+    if (!m || !w || k < 0 || k >= m->n || !(m->it[k].flags & MF_POPUP) ||
+        (m->it[k].flags & (MF_GRAYED | MF_DISABLED)))
+        return 0;
+    sm = m->it[k].id;
+    send_msg(own, WM_INITMENUPOPUP, sm, MAKELONG(k, 0));
+    pop_size(sm, &cx, &cy);
+    x = w->wr.right - 4;
+    if (x + cx > SCR_W && w->wr.left - cx + 4 >= 0)
+        x = w->wr.left - cx + 4;                /* links daneben         */
+    y = pop_top(l, k) - 3;
+    return lv_open(own, sm, x, y);
 }
 
 static void pop_open(struct wnd FAR *w, short k)
 {
     struct menu FAR *m = mptr(w->menu);
-    short x0, cx, cy;
+    short x0;
     RECT r;
     pop_close();
     mt_cur = k;
@@ -590,34 +681,107 @@ static void pop_open(struct wnd FAR *w, short k)
         (m->it[k].flags & MF_GRAYED))
         return;
     send_msg(HW(w - ww), WM_INITMENUPOPUP, m->it[k].id, MAKELONG(k, 0));
-    pop_m = m->it[k].id;
-    pop_size(pop_m, &cx, &cy);
     bar_item(w, k, &x0);
     menu_bar_rect(w, &r);
-    if (x0 + cx > SCR_W) x0 = SCR_W - cx;
-    pop = CreateWindowEx(0, MKFP(0, 0xC000 + 3), "", 0x80000000UL | 0x00800000UL,
-                         x0, r.bottom, cx, cy, HW(w - ww), 0, 0, 0);
-    if (pop) {
-        wptr(pop)->task = cur_task;
-        ShowWindow(pop, 4);                     /* ohne Aktivieren       */
-    }
+    lv_open(HW(w - ww), m->it[k].id, x0, r.bottom);
 }
 
-static void pop_move(short d)
+static void pop_move(short d)                   /* oberste Ebene         */
 {
-    struct menu FAR *m = mptr(pop_m);
-    short k, i;
-    if (!m || !m->n)
+    struct menu FAR *m;
+    short k, i, l = TOP;
+    if (l < 0 || !(m = mptr(pm_[l])) || !m->n)
         return;
-    k = pop_sel;
+    k = ps_[l];
     for (i = 0; i < m->n; i++) {
         k = k < 0 ? (d > 0 ? 0 : m->n - 1) : (k + d + m->n) % m->n;
         if (!(m->it[k].flags & MF_SEPARATOR))
             break;
     }
-    pop_sel = k;
-    if (pop)
-        InvalidateRect(pop, 0, 0);
+    ps_[l] = k;
+    if (pw_[l])
+        InvalidateRect(pw_[l], 0, 0);
+}
+
+/* Maus ueber den Ebenen: 1 = in einer Ebene (cmd ggf. gesetzt), 0 daneben */
+static int lv_mouse(HWND own, short x, short y, BYTE up, WORD FAR *cmd)
+{
+    short l;
+    for (l = TOP; l >= 0; l--) {
+        struct wnd FAR *pw = wptr(pw_[l]);
+        short s;
+        if (!pw || x < pw->wr.left || x >= pw->wr.right || y < pw->wr.top || y >= pw->wr.bottom)
+            continue;
+        s = pop_at(l, y);
+        if (s != ps_[l]) {
+            pop_cut(l + 1);
+            ps_[l] = s;
+            InvalidateRect(pw_[l], 0, 0);
+            if (s >= 0 && (mptr(pm_[l])->it[s].flags & MF_POPUP))
+                sub_open(own);
+        }
+        if ((up & 1) && s >= 0) {
+            struct mitem FAR *it = &mptr(pm_[l])->it[s];
+            if (!(it->flags & (MF_GRAYED | MF_DISABLED | MF_POPUP)))
+                *cmd = it->id;
+        }
+        return 1;
+    }
+    return 0;
+}
+
+/* Taste in der obersten Ebene: 1 = erledigt (cmd ggf. gesetzt), 0 = nicht
+   behandelt (links/rechts ohne Untermenue, Esc auf Ebene 0) */
+static int lv_key(HWND own, BYTE ch, BYTE sc, WORD FAR *cmd)
+{
+    short l = TOP;
+    struct menu FAR *pm = l >= 0 ? mptr(pm_[l]) : 0;
+    if (!pm)
+        return 0;
+    if (sc == 0x01 || sc == 0x4B) {             /* Esc, links            */
+        if (l == 0)
+            return 0;
+        pop_cut(l);
+        return 1;
+    }
+    if (sc == 0x48 || sc == 0x50) {             /* hoch/runter           */
+        pop_move(sc == 0x50 ? 1 : -1);
+        return 1;
+    }
+    if (sc == 0x4D || ch == 0x0D) {             /* rechts, Enter         */
+        short k = ps_[l];
+        if (k >= 0 && (pm->it[k].flags & MF_POPUP)) {
+            if (sub_open(own))
+                pop_move(1);
+            return 1;
+        }
+        if (sc == 0x4D)
+            return 0;
+        if (k >= 0 && !(pm->it[k].flags & (MF_GRAYED | MF_DISABLED)))
+            *cmd = pm->it[k].id;
+        return 1;
+    }
+    if (ch > ' ') {                             /* Buchstabe             */
+        short k;
+        BYTE u = (BYTE)(ch >= 'a' && ch <= 'z' ? ch - 32 : ch);
+        if (u == 0x84) u = 0x8E; else if (u == 0x94) u = 0x99; else if (u == 0x81) u = 0x9A;
+        for (k = 0; k < pm->n; k++)
+            if (ansi2oem(mnem(pm->it[k].text)) == u || mnem(pm->it[k].text) == u)
+                break;
+        if (k == pm->n || (pm->it[k].flags & (MF_GRAYED | MF_DISABLED))) {
+            MessageBeep_c();
+            return 1;
+        }
+        ps_[l] = k;
+        InvalidateRect(pw_[l], 0, 0);
+        if (pm->it[k].flags & MF_POPUP) {
+            if (sub_open(own))
+                pop_move(1);
+        } else
+            *cmd = pm->it[k].id;
+        return 1;
+    }
+    return 1;
 }
 
 /* Maus und Tasten waehrend des Verfolgens (aus der Hauptschleife) */
@@ -669,7 +833,6 @@ void menu_track(HWND h, short bar, int bykey)
         if (msg.hwnd == h && msg.message == MT_MOUSE) {
             short x = LOWORD(msg.lParam), y = HIWORD(msg.lParam), k;
             BYTE btn = (BYTE)msg.wParam, dn = btn & ~lbtn, up = lbtn & ~btn;
-            struct wnd FAR *pw = wptr(pop);
             lbtn = btn;
             k = menu_bar_hit(w, x, y);
             if (k >= 0) {
@@ -683,20 +846,10 @@ void menu_track(HWND h, short bar, int bykey)
                 }
                 continue;
             }
-            if (pw && x >= pw->wr.left && x < pw->wr.right && y >= pw->wr.top && y < pw->wr.bottom) {
-                short s = pop_at(y);
+            if (lv_mouse(h, x, y, up, &cmd)) {
                 moved = 1;
-                if (s != pop_sel) {
-                    pop_sel = s;
-                    InvalidateRect(pop, 0, 0);
-                }
-                if ((up & 1) && s >= 0) {
-                    struct mitem FAR *it = &mptr(pop_m)->it[s];
-                    if (!(it->flags & (MF_GRAYED | MF_DISABLED | MF_POPUP))) {
-                        cmd = it->id;
-                        break;
-                    }
-                }
+                if (cmd)
+                    break;
                 continue;
             }
             if (dn)
@@ -705,6 +858,11 @@ void menu_track(HWND h, short bar, int bykey)
         }
         if (msg.hwnd == h && msg.message == MT_KEY) {
             BYTE ch = (BYTE)msg.wParam, sc = msg.wParam >> 8;
+            if (pop && lv_key(h, ch, sc, &cmd)) {
+                if (cmd)
+                    break;
+                continue;
+            }
             if (sc == 0x01)                     /* Esc                   */
                 break;
             if (sc == 0x4B || sc == 0x4D) {     /* links/rechts          */
@@ -715,52 +873,32 @@ void menu_track(HWND h, short bar, int bykey)
                 if (pop) pop_move(1);
                 continue;
             }
-            if (sc == 0x48 || sc == 0x50) {     /* hoch/runter           */
-                if (!pop) {
-                    pop_open(w, mt_cur);
-                    if (pop) pop_move(1);
-                } else
-                    pop_move(sc == 0x50 ? 1 : -1);
-                continue;
-            }
-            if (ch == 0x0D) {
-                if (!pop) {
-                    pop_open(w, mt_cur);
-                    if (pop) pop_move(1);
-                    else if (mt_cur >= 0 && !(m->it[mt_cur].flags & (MF_GRAYED | MF_POPUP))) {
-                        cmd = m->it[mt_cur].id;
-                        break;
-                    }
-                } else if (pop_sel >= 0) {
-                    struct mitem FAR *it = &mptr(pop_m)->it[pop_sel];
-                    if (!(it->flags & (MF_GRAYED | MF_DISABLED | MF_POPUP))) {
-                        cmd = it->id;
-                        break;
-                    }
+            if (sc == 0x48 || sc == 0x50 || ch == 0x0D) {   /* ohne Klappmenue */
+                pop_open(w, mt_cur);
+                if (pop)
+                    pop_move(1);
+                else if (ch == 0x0D && mt_cur >= 0 &&
+                         !(m->it[mt_cur].flags & (MF_GRAYED | MF_POPUP))) {
+                    cmd = m->it[mt_cur].id;
+                    break;
                 }
                 continue;
             }
-            if (ch > ' ') {                     /* Buchstabe             */
-                struct menu FAR *pm = pop ? mptr(pop_m) : m;
+            if (ch > ' ') {                     /* Buchstabe der Leiste  */
                 short k;
                 BYTE u = (BYTE)(ch >= 'a' && ch <= 'z' ? ch - 32 : ch);
                 if (u == 0x84) u = 0x8E; else if (u == 0x94) u = 0x99; else if (u == 0x81) u = 0x9A;
-                for (k = 0; pm && k < pm->n; k++)
-                    if (ansi2oem(mnem(pm->it[k].text)) == u || mnem(pm->it[k].text) == u)
+                for (k = 0; k < m->n; k++)
+                    if (ansi2oem(mnem(m->it[k].text)) == u || mnem(m->it[k].text) == u)
                         break;
-                if (!pm || k == pm->n) {
+                if (k == m->n) {
                     MessageBeep_c();
                     continue;
                 }
-                if (!pop) {
-                    pop_open(w, k);
-                    if (pop) pop_move(1);
-                    else if (!(m->it[k].flags & MF_GRAYED)) {
-                        cmd = m->it[k].id;
-                        break;
-                    }
-                } else if (!(pm->it[k].flags & (MF_GRAYED | MF_DISABLED | MF_POPUP))) {
-                    cmd = pm->it[k].id;
+                pop_open(w, k);
+                if (pop) pop_move(1);
+                else if (!(m->it[k].flags & MF_GRAYED)) {
+                    cmd = m->it[k].id;
                     break;
                 }
             }
@@ -798,26 +936,13 @@ WORD menu_popup(HWND h, HMENU hm, short x, short y, const RECT FAR *box, int mou
 {
     static MSG msg;
     struct menu FAR *m = mptr(hm);
-    short cx, cy;
     WORD cmd = 0;
     BYTE lbtn = mouse ? 1 : 0;
     if (!m || !m->n || mt_on || !wptr(h))
         return 0;
     pop_close();
-    pop_m = hm;
-    pop_size(hm, &cx, &cy);
-    if (x + cx > SCR_W) x = SCR_W - cx;
-    if (y + cy > SCR_H) y = SCR_H - cy;
-    if (x < 0) x = 0;
-    if (y < 0) y = 0;
-    pop = CreateWindowEx(0, MKFP(0, 0xC000 + 3), "", 0x80000000UL | 0x00800000UL,
-                         x, y, cx, cy, h, 0, 0, 0);
-    if (!pop) {
-        pop_m = 0;
+    if (!lv_open(h, hm, x, y))
         return 0;
-    }
-    wptr(pop)->task = cur_task;
-    ShowWindow(pop, 4);
     mt_on = 1;
     mt_h = h;
     mt_cur = -1;
@@ -831,21 +956,10 @@ WORD menu_popup(HWND h, HMENU hm, short x, short y, const RECT FAR *box, int mou
         if (msg.hwnd == h && msg.message == MT_MOUSE) {
             short mx = LOWORD(msg.lParam), my = HIWORD(msg.lParam);
             BYTE btn = (BYTE)msg.wParam, dn = btn & ~lbtn, up = lbtn & ~btn;
-            struct wnd FAR *pw = wptr(pop);
             lbtn = btn;
-            if (pw && mx >= pw->wr.left && mx < pw->wr.right && my >= pw->wr.top && my < pw->wr.bottom) {
-                short k = pop_at(my);
-                if (k != pop_sel) {
-                    pop_sel = k;
-                    InvalidateRect(pop, 0, 0);
-                }
-                if ((up & 1) && k >= 0) {
-                    struct mitem FAR *it = &mptr(pop_m)->it[k];
-                    if (!(it->flags & (MF_GRAYED | MF_DISABLED | MF_POPUP))) {
-                        cmd = it->id;
-                        break;
-                    }
-                }
+            if (lv_mouse(h, mx, my, up, &cmd)) {
+                if (cmd)
+                    break;
                 continue;
             }
             if (dn && box && mx >= box->left && mx < box->right && my >= box->top && my < box->bottom) {
@@ -858,36 +972,13 @@ WORD menu_popup(HWND h, HMENU hm, short x, short y, const RECT FAR *box, int mou
         }
         if (msg.hwnd == h && msg.message == MT_KEY) {
             BYTE ch = (BYTE)msg.wParam, sc = msg.wParam >> 8;
-            struct menu FAR *pm = mptr(pop_m);
+            if (lv_key(h, ch, sc, &cmd)) {
+                if (cmd)
+                    break;
+                continue;
+            }
             if (sc == 0x01)
                 break;
-            if (sc == 0x48 || sc == 0x50) {
-                pop_move(sc == 0x50 ? 1 : -1);
-                continue;
-            }
-            if (ch == 0x0D) {
-                if (pop_sel >= 0 && pm) {
-                    struct mitem FAR *it = &pm->it[pop_sel];
-                    if (!(it->flags & (MF_GRAYED | MF_DISABLED | MF_POPUP))) {
-                        cmd = it->id;
-                        break;
-                    }
-                }
-                continue;
-            }
-            if (ch > ' ' && pm) {
-                short k;
-                BYTE u = (BYTE)(ch >= 'a' && ch <= 'z' ? ch - 32 : ch);
-                if (u == 0x84) u = 0x8E; else if (u == 0x94) u = 0x99; else if (u == 0x81) u = 0x9A;
-                for (k = 0; k < pm->n; k++)
-                    if (ansi2oem(mnem(pm->it[k].text)) == u || mnem(pm->it[k].text) == u)
-                        break;
-                if (k < pm->n && !(pm->it[k].flags & (MF_GRAYED | MF_DISABLED | MF_POPUP))) {
-                    cmd = pm->it[k].id;
-                    break;
-                }
-                MessageBeep_c();
-            }
             continue;
         }
         DispatchMessage(&msg);
