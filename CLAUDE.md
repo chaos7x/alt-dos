@@ -530,6 +530,10 @@ fddeffe CreateDispTypeInfo/CreateStdDispatch/DispInvoke (odisp.c,
 R_DISP Teil 7 + Soll),
 20ef1e5 Untermenues in Aufklappmenues (menu.c: Ebenen pw_/pm_/ps_,
 lv_open/sub_open/lv_mouse/lv_key),
+034478f TYPELIB eingebaut (neu gui/otlb.c, gui/demo/r_tlb.c ohne Soll im
+Repository; odisp.c od_call ausgelagert, ole2.h OD_PD/OD_MD, exports.c
+tlb_native, ordinals.txt TYPELIB, mkexp.py MODS, build.sh GXFILES;
+NET1/REGSRV von Diskette 3 auf 5 – auf 5.x Diskettenaufteilung prüfen),
 CONHOST/NET/CALC/CLOCK/CONTROL/WINFILE
 auf Diskette 5; auf 5.x
 eigene Diskettenaufteilung prüfen.
