@@ -29,21 +29,21 @@ schreiben.
 
 ## Aktueller Stand: AT-DOS 5.6 zur Prüfung (Zweig 5.6, test-5.6), Weiterarbeit in 5.x
 
-Vorgemerkt (vom Nutzer gemeldet, 03.12.2026, 86Box SCAT, 286 mit 4 MB,
-Build 240.184): wechselt man von der Kompatibilitätsbox zurück zur GUI,
-hängt die GUI; das Bild ist zerstört (senkrechte Streifen über dem oberen
-Teil, Fenster halb neu gezeichnet – Systeminfo zeigt 110 KB frei, 2 MB
-Auslagerungsdatei, 0 belegt). Für später, noch nicht untersucht.
-Verdacht: Wiederherstellen des Grafikmodus/Schattenbilds nach der Box
-(Real-Mode-Ausflug, wenig Speicher).
+Erledigt (15.12.2026, vom Nutzer gemeldet 03.12.2026, Build 240.184):
+Hänger der GUI nach dem Wechsel aus der Kompatibilitätsbox – `ldt_set`
+löschte D_ALIAS, der Bildspeicher-Selektor blieb auf der Sicherung
+(jetzt in vgagfx.c); dazu räumt die Box beim Start die 640 KB
+(`rb_vacate`), das Abbild liegt in 4-KB-Stücken, die bei Speichermangel
+zurückgehen, und das GUI-Symbol „DOS-Box“ schaltet zur laufenden Box
+(`RB_SHOW`). 86Box SCAT geprüft, `docs/VERSIONEN.md` „Box neben der GUI“.
+`_TEXT` hat 59 Byte frei (build.sh prüft 65.520).
 
 Beim nächsten Rückport mitnehmen (Wunsch des Nutzers, 03.12.2026): (1) die
 Zeichenschicht von 6.6 Stufe 1 (main b315ef8 und folgende: VioDirect, Rollen
 über die Latches, Symbol-Zwischenspeicher) – Kernel ohne I/O-Bitmap: der
 GUI-Task bekommt vorn IOPL 3 in seinem TSS, hinten IOPL 0 (Portzugriff ->
 #GP -> warten wie auf main); nur 640×480×16, 256 Farben (ET4000/Cirrus)
-bleiben vorerst beim alten Weg; kein Schattenbild mehr (~150 KB). Danach
-den Hänger oben neu prüfen. (2) die Win16-API seit fa0d81a (Registrierung
+bleiben vorerst beim alten Weg; kein Schattenbild mehr (~150 KB). (2) die Win16-API seit fa0d81a (Registrierung
 REGEDIT4, TrueType-Ressourcen, VER, WM_ENTERIDLE, UnicodeToAnsi,
 timeSetEvent, 128 Menüs, COMBOLBOX, GUITRACEDLL) per Cherry-Pick; Excel 5
 selbst nicht (braucht 2048 LDT-Einträge und mehr Speicher). (3) GUI.EXE-

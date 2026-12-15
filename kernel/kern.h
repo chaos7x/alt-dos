@@ -247,7 +247,6 @@ void __far vio_idle(void);
 int __far vio_gfx_reg(int s, int t, unsigned sel);
 int __far vio_is_gfx(int s);
 void __far vio_setpal(int s, unsigned first, unsigned n, unsigned sel, unsigned off);
-void ldt_set(int t, unsigned sel, unsigned long base, unsigned limit);
 void ldt_drop(int t, unsigned sel);
 unsigned vio_clip_put(unsigned sel, unsigned off, unsigned len);
 unsigned vio_clip_get(unsigned sel, unsigned off, unsigned max);

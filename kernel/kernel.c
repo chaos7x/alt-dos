@@ -293,6 +293,7 @@ unsigned __far rb_boot(unsigned kb);
 unsigned __far rb_img(unsigned sel, unsigned off, unsigned len);
 unsigned __far rb_run(void);
 void __far rb_free(void);
+unsigned __far rb_reclaim(unsigned units);
 unsigned __far rb_regs(unsigned sel, unsigned off, unsigned set);
 unsigned __far rb_mem(unsigned sel, unsigned long lin, unsigned buf, unsigned len, unsigned wr);
 unsigned __far rb_fapi(unsigned a1, unsigned a2, unsigned a3, unsigned usel);
@@ -584,15 +585,7 @@ static unsigned seg_alloc(int t, unsigned size)          /* size 0 = 64 KB */
 
 /* Alias-Eintrag umbiegen (Grafik: Bildspeicher <-> Puffer) / entfernen.
    Laeuft nur im Kernel; beim Ruecksprung laedt die CPU DS/ES neu. */
-void ldt_set(int t, unsigned sel, unsigned long base, unsigned limit)
-{
-    unsigned idx = sel >> 3;
-    if (t < 0 || t >= NTASK || idx < LDT_FIRST_FREE || idx >= NLDT ||
-        !(LDT(t, idx)->rsv & D_ALIAS))
-        return;
-    put_desc(LDT(t, idx), base, limit, ACC_UDATA);
-}
-
+/* ldt_set (Alias umbiegen) steht seit Block 8 in vgagfx.c (KTEXT2) */
 void ldt_drop(int t, unsigned sel)
 {
     unsigned idx = sel >> 3;
@@ -4548,6 +4541,7 @@ void __far rb_mods_from_box(void);
 void __far kf_sleep_ticks(unsigned n) { sleep_ticks(n); }
 int __far kf_cur(void) { return current; }
 int __far kf_cur_ses(void) { return task[current].session; }
+void __far kf_vio_focus(int s) { vio_focus(s); }
 
 /* A20 offen? 0:0500 und 1 MB + 0500 sind dann verschiedene Zellen. Nur
    wenn nicht, ueber den 8042 einschalten (jeder Befehl dorthin dauert) */
@@ -4872,6 +4866,8 @@ static unsigned bc_reclaim(unsigned units)
         bc_present--;
         freed += BC_CHU;
     }
+    if (freed < units)                  /* dann Stuecke des Box-Abbilds */
+        freed += rb_reclaim(units - freed);
     return freed;
 }
 

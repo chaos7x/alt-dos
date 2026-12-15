@@ -772,6 +772,34 @@ CB3Eh); Meldung „größer als 16 KB“. SETUP liest bis 16 KB und schreibt
 nie abgeschnitten zurück (CONVERT hatte 16 KB schon, CONTROL fehlt auf
 5.x). Geprüft QEMU isapc 4 MB: CONFIG.SYS mit 13 KB – Treiber geladen,
 SET aus der letzten Zeile gesetzt; 23 KB – Meldung, ohne Treiber.
+Box neben der GUI (15.12.2026, vom Nutzer gemeldeter Hänger auf dem
+SCAT, Build 240.184): kam man aus der Kompatibilitätsbox zur GUI zurück,
+zeichnete die GUI unsichtbar weiter – `ldt_set` (vgagfx.c, Umlegen des
+Bildspeicher-Selektors zwischen A0000h und der Sicherung) setzte über
+put_desc `rsv` auf 0 und löschte damit D_ALIAS; beim nächsten Wechsel
+blieb der Selektor auf der Sicherung. Jetzt eigenes `ldt_set` in
+vgagfx.c (KTEXT2), das D_ALIAS behält (`_TEXT` hat danach 59 Byte
+frei; build.sh prüft wie main 65.520 Byte). Dazu: neben einer
+laufenden GUI startete die Box nicht („Speicher unter 640 KB ist
+belegt“, dann „Zu wenig erweiterter Speicher für das Abbild“). rbox.c
+`rb_vacate` räumt 64–640 KB: Verzögertes Schreiben, Cache-Stücke
+abgeben, freie Einheiten festhalten, dann Programmcode (auch geteilten
+und den von RBOX selbst), verschiebbare Datensegmente (Regeln wie
+seg_movable), gemeinsame Segmente (`shr_at`/`shr_moved` in shrseg.c)
+und Sitzungspuffer (Text, Vollbild-, Grafiksicherung) nach oben
+umziehen; Alias-Einträge (D_ALIAS) auf umgezogene Puffer legt es mit
+um. Das FreeDOS-Abbild liegt in 4-KB-Stücken (`rb_cu`), belegt erst beim
+ersten Lesen, und bei Speichermangel gibt `bc_reclaim` nach dem Cache
+auch Abbild-Stücke ab (`rb_reclaim`, nie das erste; die Box liest das
+Abbild nur, RBOX holt ein fehlendes Stück wie beim Start nach). Neu
+FAPI_RBOX `RB_SHOW` (9): Sitzung der laufenden Box nach vorn; `RBOX /W`
+wartet bei einem Fehler auf eine Taste. Geprüft: QEMU isapc 4 MB (GUI
+256 Farben, Box über das Symbol, je mehrfach Box ↔ GUI ↔ CMD; FRAGTEST
+/S:16 nimmt 31 von 32 Abbild-Stücken, Box läuft weiter, VER/MEM;
+`RBOX /W` bei laufender Box wartet); 86Box SCAT 286 4 MB ET4000/W32i:
+Hänger vorher nachgestellt, jetzt Box über das Symbol neben der GUI,
+FreeDOS bootet, Alt+Esc zurück – GUI sauber und bedienbar, Symbol
+schaltet zur laufenden Box, Eingaben dort gehen.
 Loop/DoubleSpace/DriveSpace/PACKDISK erledigt: `kernel/loop.c` aus 6.1
 unverändert bis auf die Laufwerkssperren (vk_owner weg – auf 5.x läuft
 alles unter klock) und `blk[].grp`; übersetzt mit `-2` ohne 32-Bit-

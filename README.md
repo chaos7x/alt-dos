@@ -403,7 +403,8 @@ CAT und `\DOS\LINUX.MAC`. 5.2 steht im Zweig `5.2` (`v5.2`), 5.1 in `5.1`,
   SCAT); kleine Lesezugriffe über die
   Netzlaufwerke puffert RBSHELL (1 KB je Ausflug statt eines Bytes – MEM
   von FreeDOS startet dadurch schnell); vom Startabbild liest RBOX nur, was
-  FreeDOS braucht (120 statt 720 KB). Mit `PROTECTONLY=NO` in der
+  FreeDOS braucht (120 statt 720 KB), und gibt diese Stücke bei
+  Speichermangel wieder ab. Mit `PROTECTONLY=NO` in der
   CONFIG.SYS lädt AT-DOS die Box wie OS/2 1.x gleich beim Start (die
   640 KB bleiben ihr fest, CMD /P startet `RBOX /P` in eigener Sitzung,
   nach dem ersten Prompt geht es von selbst zurück zu AT-DOS; Alt+Esc

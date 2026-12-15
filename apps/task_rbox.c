@@ -16,6 +16,19 @@
 
 #include "rbox_redir.c"                 /* AT-DOS-Laufwerke in der Box */
 
+/* /W (Symbol "DOS-Box" der Oberflaeche): bei einem Fehler auf eine Taste
+   warten - die eigene Sitzung schloss sonst sofort, die Meldung sah man
+   nie */
+static unsigned char rb_wait;
+static void quit(unsigned n)
+{
+    if (rb_wait) {
+        puts("\r\nWeiter mit einer Taste ...");
+        KbdCharIn();
+    }
+    DosExit(n);
+}
+
 static char args[FAPI_ARGLEN], path[FAPI_PATHLEN], buf[8192];
 
 static unsigned open_or_die(const char *p)
@@ -25,7 +38,7 @@ static unsigned open_or_die(const char *p)
         puts("Datei nicht gefunden: ");
         puts(p);
         puts("\r\n");
-        DosExit(2);
+        quit(2);
     }
     return h;
 }
@@ -35,7 +48,7 @@ static void box_err(unsigned r)
     puts(r == FAPI_ERR_INUSE ? "Speicher unter 640 KB ist belegt.\r\n" :
          r == FAPI_ERR_FULL  ? "Zu wenig erweiterter Speicher f\x81r das Abbild.\r\n" :
          "Die Box geht hier nicht (Kernel unter 1 MB oder schon belegt).\r\n");
-    DosExit(3);
+    quit(3);
 }
 
 /* Diskettenabbild: nur den Anfang (Bootsektor, FAT, Stamm) gleich laden,
@@ -57,7 +70,7 @@ static void load_img(const char *p)
            (unsigned)(unsigned char)buf[0x14] << 8;
     if (secs < 320 || secs > 5760 || (secs & 1)) {
         puts("Kein Diskettenabbild (160 KB bis 2,88 MB).\r\n");
-        DosExit(3);
+        quit(3);
     }
     r = DosRBox(RB_BOOT, secs >> 1, 0);
     if (r)
@@ -66,7 +79,7 @@ static void load_img(const char *p)
     if (DosRBox(RB_IMG, (unsigned)buf, n & ~511u)) {
         puts("Abbild unbrauchbar (Bootsektor).\r\n");
         DosRBox(RB_FREE, 0, 0);
-        DosExit(3);
+        quit(3);
     }
 }
 
@@ -137,7 +150,7 @@ static void fetch(void)
         (ctry_patch(n), DosRBox(RB_IMG, (unsigned)buf, n))) {
         puts("Abbild nicht lesbar.\r\n");
         DosRBox(RB_FREE, 0, 0);
-        DosExit(3);
+        quit(3);
     }
 }
 
@@ -150,7 +163,7 @@ static void load_com(const char *p)
     sel = DosAllocSeg(0);
     if (FAPI_FAILED(sel)) {
         puts("Zu wenig Arbeitsspeicher.\r\n");
-        DosExit(3);
+        quit(3);
     }
     seg = (char __far *)((unsigned long)sel << 16);
     for (;;) {
@@ -159,7 +172,7 @@ static void load_com(const char *p)
             break;
         if (len + n > 0xFE00) {
             puts("Programm zu gross.\r\n");
-            DosExit(3);
+            quit(3);
         }
         for (i = 0; i < n; i++)
             seg[len + i] = buf[i];
@@ -224,19 +237,26 @@ void main(void)
     a = skip(args);
     if (a[0] == '/' && a[1] == '?') {
         puts("Startet DOS in der Kompatibilit\x84tsbox (Real Mode).\r\n\r\n"
-             "RBOX [/P] [Abbild.IMG | Datei.COM]\r\n\r\n"
+             "RBOX [/P] [/W] [Abbild.IMG | Datei.COM]\r\n\r\n"
              "Ein Abbild ohne Pfad wird auch in \\DOS\\MDOS gesucht.\r\n"
              "Ohne Angabe startet FreeDOS aus \\DOS\\MDOS\\FREEDOS.IMG des\r\n"
              "Startlaufwerks. Alt+Esc wechselt zu den anderen Sitzungen,\r\n"
              "Strg+Alt+Entf beendet die Box.\r\n\r\n"
              "/P: Box beim Start (PROTECTONLY=NO in CONFIG.SYS, wie OS/2 1.x):\r\n"
              "nach dem ersten Prompt zur\x81" "ck zu AT-DOS, EXIT und\r\n"
-             "Strg+Alt+Entf starten sie neu.\r\n");
+             "Strg+Alt+Entf starten sie neu.\r\n"
+             "/W: bei einem Fehler auf eine Taste warten (Symbol \"DOS-Box\").\r\n");
         return;
     }
-    if (a[0] == '/' && (a[1] == 'P' || a[1] == 'p')) {  /* PROTECTONLY=NO */
-        rb_perm = 1;                    /* (CMD /P startet RBOX /P)      */
-        a = skip(a + 2);
+    for (;;) {
+        if (a[0] == '/' && (a[1] == 'P' || a[1] == 'p')) {  /* PROTECTONLY=NO */
+            rb_perm = 1;                /* (CMD /P startet RBOX /P)      */
+            a = skip(a + 2);
+        } else if (a[0] == '/' && (a[1] == 'W' || a[1] == 'w')) {
+            rb_wait = 1;                /* Oberflaeche: Fehler lesbar    */
+            a = skip(a + 2);
+        } else
+            break;
     }
     if (!*a) {                          /* Startlaufwerk aus COMSPEC */
         if (FAPI_FAILED(DosGetEnv("COMSPEC", path, sizeof(path))) || path[1] != ':')
@@ -307,7 +327,7 @@ again:
     }
     if ((r & 0xFF) != RB_EXIT) {
         puts("Box: unerwarteter R\x81" "ckweg.\r\n");
-        DosExit(255);
+        quit(255);
     }
     l = r >> 8;                         /* Grund (RBSHELL, Kernel)   */
     if (rb_perm && (l == 0xFF || (l >= 0xE0 && l < 0xE8))) {
@@ -327,7 +347,7 @@ again:
         puts(l == 0xD2 ? ", Datei nicht gefunden" : l == 0xD8 ? ", zu wenig Speicher" :
              l == 0xDB ? ", ung\x81ltiges Format" : "");
         puts(").\r\n");
-        DosExit(l);
+        quit(l);
     }
     puts(l == 0xFF ? "Box mit Strg+Alt+Entf beendet.\r\n" :
          l == 0xF1 ? "Box beendet: COMMAND.COM mit Strg+C abgebrochen.\r\n" :

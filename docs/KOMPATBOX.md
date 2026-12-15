@@ -333,7 +333,18 @@ RBOX holt per RB_NEED (8, setzt rb_img_pos) + RB_IMG 8 KB aus der offen
 gehaltenen Datei, das nächste RB_RUN erledigt den INT 13h zuerst. In
 QEMU gezählt: 120 KB statt 720 KB; COMMAND.COM vom Abbild (Rückfall
 ohne \DOS\MDOS\COMMAND.COM) und KERNEL.SYS per COPY gelesen, gleich.
-Vom Nutzer auf dem SCAT bestätigt (Build 240.63): Start deutlich schneller. Auch mit 8 MHz
+Vom Nutzer auf dem SCAT bestätigt (Build 240.63): Start deutlich schneller.
+Seit 15.12.2026 belegt der Kernel das Abbild nicht mehr am Stück, sondern
+je 4 KB beim ersten Lesen (`rb_cu`, `rb_chunk`); bei Speichermangel gibt
+`bc_reclaim` nach den Cache-Stücken auch Abbild-Stücke ab (`rb_reclaim`,
+von hinten, nie das erste) – nach dem Start liest FreeDOS das Abbild
+kaum noch (A:/C: zeigen dann auf AT-DOS-Laufwerke), fehlt doch ein Stück,
+holt RBOX es wie beim Start nach. Liegt beim Start schon etwas zwischen
+64 und 640 KB (GUI läuft), räumt `rb_vacate` den Bereich (Verlauf in
+`docs/VERSIONEN.md`, „Box neben der GUI“). `RB_SHOW` (9) holt die Sitzung
+der laufenden Box nach vorn (Symbol „DOS-Box“ der GUI, wie die
+Kompatibilitätsbox bei OS/2 1.x); `RBOX /W` wartet bei einem Fehler auf
+eine Taste (die GUI startet RBOX so in eigener Sitzung). Auch mit 8 MHz
 startet die Box mit PROTECTONLY=NO noch relativ schnell (Nutzer).
 XMS für die Box (Wunsch des Nutzers; FreeCOM blieb mit 74 KB fest im
 Speicher, weil XMS_Swap keinen Block bekam): RBHMA reicht XMS 08h–0Ch/

@@ -117,6 +117,22 @@ void __far shr_unref(unsigned pg)
     kf_shr_memfree(k->pg, k->units);
 }
 
+/* rbox.c raeumt den Speicher unter 640 KB (rb_vacate): Platz i ->
+   erste Einheit und Groesse (0 = frei), nach dem Umzug neue Einheit
+   eintragen (die Alias-Eintraege legt rbox.c selbst um) */
+unsigned __far shr_at(unsigned i, unsigned *units)
+{
+    if (!shr_sel || i >= NSHR || !S(i)->used)
+        return 0;
+    *units = S(i)->units;
+    return S(i)->pg;
+}
+
+void __far shr_moved(unsigned i, unsigned pg)
+{
+    S(i)->pg = pg;
+}
+
 /* FAPI_SHRSEG: a1 = SHRSEG_*, a2/a3 siehe fapi_abi.h */
 unsigned __far shr_fapi(unsigned usel, unsigned a1, unsigned a2, unsigned a3)
 {

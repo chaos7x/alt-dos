@@ -9,6 +9,8 @@
 #include "mem.h"
 #include "vioint.h"
 #include "../include/fapi_abi.h"
+#include "ifs.h"
+#include "task.h"
 #include "k2.h"                         /* zuletzt: lenkt Kernelhilfen um */
 
 static void crtc(unsigned i, unsigned v) { outb(0x3D4, i); outb(0x3D5, v); }
@@ -250,6 +252,27 @@ static void gfx_copy(int s, int out)
             far_copy(SCRATCH2, 0, SCRATCH, 0, PLANE12);
         }
     }
+}
+
+/* Alias der Sitzung umbiegen (VioGetPhysBuf-Selektor); D_ALIAS (rsv)
+   bleibt stehen. Bis Block 8 in kernel.c ueber put_desc, das rsv = 0
+   setzte (main 640 setzt den Merker danach wieder): beim ersten
+   Wegschalten bog gfx_alias den Selektor der GUI noch auf den Puffer,
+   danach nie mehr zurueck - die GUI zeichnete nach der Rueckkehr
+   unsichtbar in den Puffer (stand scheinbar still, oben Reste des
+   Textmodus; vom Nutzer auf dem SCAT gemeldet), und der Eintrag galt
+   als eigener Speicher der GUI. */
+static void ldt_set(int t, unsigned sel, unsigned long base, unsigned limit)
+{
+    unsigned idx = sel >> 3;
+    struct desc __far *d;
+    if (t < 0 || t >= NTASK || idx < LDT_FIRST_FREE || idx >= NLDT ||
+        !((d = LDT(t, idx))->rsv & D_ALIAS))
+        return;
+    d->limit   = limit;
+    d->base_lo = (unsigned short)base;
+    d->base_hi = (unsigned char)(base >> 16);
+    d->access  = 0xF2;                      /* ACC_UDATA (kernel.c)      */
 }
 
 /* Selektor des Programms: vorn Bildspeicher, sonst Puffer (12h: Ebene) */

@@ -179,6 +179,9 @@ struct fapi_comcfg {
 #define RB_NEED             8       /* nach RB_FETCH: -> Nummer des fehlenden
                                        4-KB-Stuecks des Abbilds; das naechste
                                        RB_IMG schreibt dorthin */
+#define RB_SHOW             9       /* laeuft eine Box: ihre Sitzung nach
+                                       vorn -> 0, sonst FAPI_ERROR (Symbol
+                                       "DOS-Box" wie die Box bei OS/2 1.x) */
 struct fapi_rbregs {                /* Zustand der Box bei RB_CALL      */
     unsigned short ax, bx, cx, dx, si, di, bp, ds, es, sp, ss, ip, cs, flags;
 };

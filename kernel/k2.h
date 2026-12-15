@@ -45,7 +45,6 @@ void __far kf_win_restore(const unsigned short *b);
 void __far kf_zero_seg(unsigned sel, unsigned words);
 unsigned __far kf_mem_alloc(unsigned units);
 void __far kf_mem_free(unsigned start, unsigned units);
-void __far kf_ldt_set(int t, unsigned sel, unsigned long base, unsigned limit);
 void __far kf_ldt_drop(int t, unsigned sel);
 void __far kf_redraw(void);
 void __far kf_vio_flush(void);
@@ -56,7 +55,6 @@ void __far kf_vio_flush(void);
 #define zero_seg(s, w)              kf_zero_seg((s), (w))
 #define mem_alloc(u)                kf_mem_alloc(u)
 #define mem_free(s, u)              kf_mem_free((s), (u))
-#define ldt_set(t, s, b, l)         kf_ldt_set((t), (s), (b), (l))
 #define ldt_drop(t, s)              kf_ldt_drop((t), (s))
 #define redraw()                    kf_redraw()
 #define vio_flush()                 kf_vio_flush()

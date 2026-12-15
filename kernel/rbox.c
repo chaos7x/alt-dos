@@ -18,6 +18,8 @@
 #include "mem.h"
 #include "../include/fapi_abi.h"
 #include "ifs.h"
+#include "task.h"
+#include "vioint.h"                    /* ses[]: Sitzungspuffer umziehen */
 #include "k2.h"
 
 extern unsigned short rbs_code, rbs_len, rbs_entry_off, rbs_int9_off, rbs_int20_off,
@@ -37,6 +39,7 @@ void __far kf_kbd_flush(void);
 unsigned __far kf_kbd_mods(unsigned set);
 int __far kf_cur(void);                 /* kernel.c: laufender Task */
 int __far kf_cur_ses(void);             /* ... und seine Sitzung    */
+void __far kf_vio_focus(int s);         /* Sitzung nach vorn        */
 #define current     kf_cur()
 
 int rb_task = -1;
@@ -45,7 +48,7 @@ static unsigned char rb_hold;           /* 640 KB bleiben der Box         */
 extern unsigned char rb_fault;
 int __far kf_user_ok(unsigned sel, unsigned off, unsigned len, int write);
 static unsigned long rb_lin;
-static unsigned rb_img_u, rb_img_n;     /* Abbild: erste Einheit, Anzahl */
+static unsigned rb_img_n;               /* Abbild: Groesse in Einheiten  */
 static unsigned long rb_img_pos;        /* naechstes RB_IMG schreibt hier */
 /* Abbild bei Bedarf (Anlass: auf dem 286 dauerte der Start, weil RBOX
    alle 360 KB vorab las, FreeDOS aber nur ~120 KB braucht): je 4 KB ein
@@ -53,6 +56,13 @@ static unsigned long rb_img_pos;        /* naechstes RB_IMG schreibt hier */
    RB_FETCH zurueck, RBOX liest es aus der Datei (RB_NEED, RB_IMG). */
 #define RB_CHUNKS   (2880 / 4)
 static unsigned char rb_have[RB_CHUNKS / 8];
+/* Speicher je Stueck (erste Einheit, 0 = keiner), erst beim ersten
+   RB_IMG angelegt. Anlass (5.x, SCAT 4 MB): 1,44 MB am Stueck gab es
+   neben der GUI nicht mehr, RBOX und das Symbol "DOS-Box" scheiterten
+   mit "Zu wenig erweiterter Speicher"; 4 KB holt mem_alloc auch durch
+   Auslagern, und FreeDOS liest nur einen Teil des Abbilds. */
+#define RB_CU       16                  /* Einheiten je Stueck (4 KB)    */
+static unsigned rb_cu[RB_CHUNKS];
 static unsigned rb_need;                /* fehlendes Stueck              */
 /* XMS der Box (RBHMA.SYS, INT E0h 20h-25h): Bloecke im erweiterten
    Speicher von AT-DOS, die Box kopiert nur ueber Funktion 0Bh (der 286
@@ -99,6 +109,155 @@ static void rb_ivt_hi(void)
         RBW(RB_IVHI - 0x300 + i) = RBS(i);
 }
 
+/* Unteren Speicher fuer die Box raeumen (5.x, SCAT 4 MB): lief schon die
+   GUI, lagen Teile des Platten-Caches und Datensegmente der Programme
+   zwischen 64 und 640 KB - die Box meldete "Speicher unter 640 KB ist
+   belegt", das Symbol "DOS-Box" tat nichts. Wie seg_compact (kernel.c,
+   dort ist das erste Codesegment voll): saubere Cache-Stuecke abgeben
+   (mem_alloc mit unerfuellbarer Groesse ruft bc_reclaim, bis nichts mehr
+   geht; der Cache waechst im Leerlauf ausserhalb wieder an), freie
+   Einheiten im Bereich festhalten, damit nichts hineinzieht, dann
+   verschiebbare Datensegmente (gleiche Regeln wie seg_movable) und
+   geteilten Programmcode nach oben umziehen - nur die Basis im
+   Deskriptor aendert sich, Taskwechsel laden ihn neu. Auch die von RBOX
+   selbst (geladen, als oben schon alles voll war): es steht im FAPI-
+   Aufruf, seine Register laedt erst der Ruecksprung, und rb_boot/
+   rb_load halten keine lineare Adresse seiner Segmente. Bleibt
+   etwas Festes (Kernelsegmente), meldet die Box es wie bisher. */
+void __far kf_blk_flush(void);
+unsigned __far shr_at(unsigned i, unsigned *units);   /* shrseg.c */
+void __far shr_moved(unsigned i, unsigned pg);
+#define NBYTES ((SLINES_MAX - 2) * SCOLS * 2)    /* wie vio.c */
+static unsigned char rv_took[(640U * 4 - RB_LO + 7) / 8];
+#define RV_BIT(u)   rv_took[((u) - RB_LO) >> 3]
+#define RV_MASK(u)  (unsigned char)(1 << (((u) - RB_LO) & 7))
+
+static void rv_take(unsigned hi)            /* freie Einheiten festhalten */
+{
+    unsigned u;
+    for (u = RB_LO; u < hi; u++)
+        if (!(RV_BIT(u) & RV_MASK(u)) && mem_is_free(u, u + 1)) {
+            mem_reserve(u, u + 1);
+            RV_BIT(u) |= RV_MASK(u);
+        }
+}
+
+static unsigned rv_move(unsigned s, unsigned k)  /* Block s, k Einheiten   */
+{
+    unsigned nu = mem_alloc(k);
+    if (!nu)
+        return 0;
+    scratch_map((unsigned long)s << 8, k * MEM_UNIT - 1);
+    scratch2_map((unsigned long)nu << 8, k * MEM_UNIT - 1);
+    far_copy(SCRATCH2, 0, SCRATCH, 0, k >= 128 ? 0x8000 : k * MEM_UNIT);
+    if (k > 128)
+        far_copy(SCRATCH2, 0x8000, SCRATCH, 0x8000, (k - 128) * MEM_UNIT);
+    return nu;
+}
+
+static void rv_base(struct desc __far *d, unsigned nu)
+{
+    d->base_lo = (unsigned short)((unsigned long)nu << 8);
+    d->base_hi = (unsigned char)(nu >> 8);
+}
+
+
+/* Sitzungspuffer (Text, Vollbild-Sicherung, Grafik-Sicherung) umziehen:
+   der Kernel rechnet ihre Adresse jedesmal aus ses[], nur die Alias-
+   Deskriptoren (VioGetBuf, Grafik im Hintergrund) zeigen fest hinein -
+   die werden mit umgelegt. IF aus, damit Maus/Uhr nicht dazwischen
+   schreiben. */
+static unsigned rv_buf(unsigned s, unsigned k, unsigned hi)
+{
+    unsigned nu, f, b;
+    int t, i;
+    struct desc __far *d;
+
+    if (!s || s >= hi || s + k <= RB_LO)
+        return s;
+    f = irq_off();
+    if ((nu = rv_move(s, k)) != 0) {
+        for (t = 0; t < NTASK; t++) {
+            if (task[t].state == T_FREE)
+                continue;
+            for (i = LDT_FIRST_FREE; i < NLDT; i++) {
+                d = LDT(t, i);
+                b = (d->base_lo >> 8) | ((unsigned)d->base_hi << 8);
+                if ((d->rsv & D_ALIAS) && b >= s && b < s + k) {
+                    b = b - s + nu;
+                    d->base_lo = (d->base_lo & 0xFF) | (b << 8);
+                    d->base_hi = (unsigned char)(b >> 8);
+                }
+            }
+        }
+        mem_free(s, k);
+        s = nu;
+    }
+    irq_restore(f);
+    rv_take(hi);
+    return s;
+}
+
+static void rb_vacate(unsigned hi)
+{
+    unsigned u, i, k, s, nu;
+    int t, j;
+    struct desc __far *d;
+
+    for (i = 0; i < sizeof(rv_took); i++)
+        rv_took[i] = 0;
+    kf_blk_flush();                         /* Verzoegertes schreiben    */
+    mem_alloc(0xFFF0u);                     /* dann Cache-Stuecke ab     */
+    rv_take(hi);
+    for (j = 0; j < 32; j++)                /* gemeinsame Segmente (D_ALIAS) */
+        if ((s = shr_at(j, &k)) != 0 && (nu = rv_buf(s, k, hi)) != s)
+            shr_moved(j, nu);
+    for (j = 0; j < NTASK; j++) {
+        if (!ses[j].used)
+            continue;
+        ses[j].unit = rv_buf(ses[j].unit, (SBYTES + MEM_UNIT - 1) / MEM_UNIT, hi);
+        ses[j].save = rv_buf(ses[j].save, (NBYTES + MEM_UNIT - 1) / MEM_UNIT, hi);
+        if (ses[j].gfx_save)
+            ses[j].gfx_save = rv_buf(ses[j].gfx_save, GFX_UNITS(ses[j].gfx), hi);
+    }
+    for (t = 0; t < NTASK; t++) {
+        if (task[t].state == T_FREE)       /* auch RBOX selbst: lag es  */
+            continue;                       /* unten, laedt der Ruecksprung */
+        s = task[t].code_unit;              /* Code (auch geteilt)       */
+        if (s && s < hi && s + task[t].code_cnt > RB_LO &&
+            (nu = rv_move(s, task[t].code_cnt)) != 0) {
+            for (j = 0; j < NTASK; j++)
+                if (task[j].state != T_FREE && task[j].code_unit == s) {
+                    task[j].code_unit = nu;
+                    rv_base(LDT(j, 0), nu);
+                }
+            mem_free(s, task[t].code_cnt);
+            rv_take(hi);
+        }
+        for (i = 1; i < NLDT; i++) {
+            d = LDT(t, i);
+            if (!(d->access & 0x80) || (d->access & 0x18) != 0x10 ||
+                (d->rsv & D_ALIAS) || (!task[t].img_unit && i == 1))
+                continue;
+            if (i == 1 && !task[t].code_unit && !task[t].code_gone &&
+                (LDT(t, 0)->access & 0x80))
+                continue;                   /* Version 1: Code im Block  */
+            s = (d->base_lo >> 8) | ((unsigned)d->base_hi << 8);
+            k = i == 1 ? task[t].img_cnt : (d->limit >> 8) + 1;
+            if (s >= hi || s + k <= RB_LO || !(nu = rv_move(s, k)))
+                continue;
+            rv_base(d, nu);
+            if (i == 1)
+                task[t].img_unit = nu;
+            mem_free(s, k);
+            rv_take(hi);
+        }
+    }
+    for (u = RB_LO; u < hi; u++)            /* Festgehaltenes zurueck    */
+        if (RV_BIT(u) & RV_MASK(u))
+            mem_free(u, 1);
+}
+
 /* gemeinsamer Teil: Speicher belegen, Stummel und Zustandsblock, IVT und
    BIOS-Daten sichern */
 static unsigned rb_common(void)
@@ -112,6 +271,8 @@ static unsigned rb_common(void)
     rb_lin = ((unsigned long)mem_conv_kb << 10) - RB_SIZE;
     hi = (unsigned)((rb_lin + RB_SIZE) / MEM_UNIT);
     if (!rb_hold) {                         /* PROTECTONLY=NO: schon da  */
+        if (!mem_is_free(RB_LO, hi))
+            rb_vacate(hi);
         if (!mem_is_free(RB_LO, hi))
             return FAPI_ERR_INUSE;
         mem_reserve(RB_LO, hi);
@@ -191,29 +352,18 @@ unsigned __far rb_load(unsigned sel, unsigned len)
 }
 
 /* Diskettenabbild: kb KB im erweiterten Speicher (unter 16 MB, das
-   BIOS kopiert mit 24-Bit-Adressen) */
+   BIOS kopiert mit 24-Bit-Adressen), stueckweise je 4 KB (rb_cu) */
 unsigned __far rb_boot(unsigned kb)
 {
     unsigned r, n;
-    unsigned long lin;
 
     if (kb < 160 || kb > 2880)
         return FAPI_ERROR;
     n = kb << 2;                            /* Einheiten zu 256 Byte */
-    rb_img_u = mem_alloc(n);
-    if (!rb_img_u)
-        return FAPI_ERR_FULL;
-    lin = (unsigned long)rb_img_u * MEM_UNIT;
-    if (lin < 0x100000UL || lin + ((unsigned long)kb << 10) > 0x1000000UL) {
-        mem_free(rb_img_u, n);
-        rb_img_u = 0;
-        return FAPI_ERR_FULL;
-    }
-    if ((r = rb_common()) != 0) {
-        mem_free(rb_img_u, n);
-        rb_img_u = 0;
+    if ((r = rb_common()) != 0)
         return r;
-    }
+    for (r = 0; r < RB_CHUNKS; r++)
+        rb_cu[r] = 0;
     rb_img_n = n;
     rb_img_pos = 0;
     rb_dpend = 0;
@@ -221,8 +371,7 @@ unsigned __far rb_boot(unsigned kb)
         rb_have[r] = 0;
     rb_kind = 2;
     scratch_map(rb_lin, 0xFFFF);
-    RBW(56) = (unsigned)lin;
-    RBW(58) = (unsigned)(lin >> 16);
+    RBW(56) = RBW(58) = 0;                  /* Abbild liegt verstreut */
     RBW(60) = kb << 1;                      /* Sektoren              */
     RBB(70) = kb <= 360 ? 1 : kb <= 720 ? 3 : kb <= 1200 ? 2 : kb <= 1440 ? 4 : 6;
     RBW(62) = RBS(0x13 * 4);
@@ -238,20 +387,67 @@ unsigned __far rb_boot(unsigned kb)
     return 0;
 }
 
+/* Speichermangel (bc_reclaim, nach dem Platten-Cache): Stuecke des
+   Abbilds abgeben. Sie sind saubere Kopien der Datei - die Box schreibt
+   nicht hinein (INT 13h/03h meldet schreibgeschuetzt) -, fehlt eins,
+   holt RBOX es wie beim ersten Lesen (RB_FETCH, ctry_patch erneut).
+   Nie Stueck 0: Bootsektor, FAT und Stamm braucht FreeDOS staendig, und
+   RB_IMG an Position 0 legte den Bootsektor wieder nach 7C00h. Nur ganz
+   geladene (HAVE); von hinten, dort liegt Seltenes. */
+unsigned __far rb_reclaim(unsigned units)
+{
+    unsigned c, freed = 0;
+    for (c = RB_CHUNKS; --c > 0 && freed < units; )
+        if (rb_cu[c] && HAVE(c)) {
+            mem_free(rb_cu[c], RB_CU);
+            rb_cu[c] = 0;
+            rb_have[c >> 3] &= (unsigned char)~(1 << (c & 7));
+            freed += RB_CU;
+        }
+    return freed;
+}
+
+/* linear Stueck c des Abbilds, Speicher beim ersten Mal; 0 = keiner */
+static unsigned long rb_chunk(unsigned c)
+{
+    unsigned u = rb_cu[c];
+    unsigned long lin;
+
+    if (!u) {
+        if (!(u = mem_alloc(RB_CU)))
+            return 0;
+        lin = (unsigned long)u * MEM_UNIT;
+        if (lin < 0x100000UL || lin + 4096 > 0x1000000UL) {
+            mem_free(u, RB_CU);
+            return 0;
+        }
+        rb_cu[c] = u;
+    }
+    return (unsigned long)u * MEM_UNIT;
+}
+
 /* Stueck des Abbilds anhaengen; das erste enthaelt den Bootsektor */
 unsigned __far rb_img(unsigned sel, unsigned off, unsigned len)
 {
-    unsigned i;
+    unsigned i, k, o, done;
     unsigned char __far *src = MK_FP(sel, off);
-    unsigned long lin;
+    unsigned long lin, pos;
 
     if (rb_task != current || rb_kind != 2 || (len & 511) ||
         rb_img_pos + len > ((unsigned long)rb_img_n * MEM_UNIT))
         return FAPI_ERROR;
-    lin = (unsigned long)rb_img_u * MEM_UNIT + rb_img_pos;
-    scratch_map(lin, len - 1);
-    for (i = 0; i < len; i++)
-        RBB(i) = src[i];
+    for (done = 0; done < len; done += k) { /* je Stueck zu 4 KB      */
+        pos = rb_img_pos + done;
+        o = (unsigned)pos & 4095;
+        k = 4096 - o;
+        if (k > len - done)
+            k = len - done;
+        if (!(lin = rb_chunk((unsigned)(pos >> 12))))
+            return FAPI_ERR_FULL;
+        scratch_map(lin + o, k - 1);
+        for (i = 0; i < k; i++)
+            RBB(i) = src[done + i];
+    }
     if (rb_img_pos == 0) {
         scratch_map(rb_lin, 0xFFFF);
         RBW(52) = src[0x18] | (src[0x19] << 8);     /* Sektoren je Spur */
@@ -283,10 +479,11 @@ void __far rb_free(void)
         return;
     if (!rb_hold)
         mem_free(RB_LO, (unsigned)((rb_lin + RB_SIZE) / MEM_UNIT) - RB_LO);
-    if (rb_img_u) {
-        mem_free(rb_img_u, rb_img_n);
-        rb_img_u = 0;
-    }
+    for (i = 0; i < RB_CHUNKS; i++)         /* Abbild                   */
+        if (rb_cu[i]) {
+            mem_free(rb_cu[i], RB_CU);
+            rb_cu[i] = 0;
+        }
     rb_gfx_drop();
     for (i = 0; i < RB_NEMB; i++)           /* XMS-Bloecke der Box      */
         if (emb_on[i]) {
@@ -529,11 +726,19 @@ static int rb_disk(void)
             rb_need = len;                  /* es aus der Datei        */
             return 1;
         }
-    src = (unsigned long)rb_img_u * MEM_UNIT + ((unsigned long)lba << 9);
-    len = cnt << 9;                         /* hoechstens 64 KB - 512 */
-    scratch_map(dst, len - 1);
-    scratch2_map(src, len - 1);
-    far_copy(SCRATCH, 0, SCRATCH2, 0, len);
+    while (cnt) {                           /* je Stueck zu 4 KB      */
+        len = 8 - (lba & 7);                /* Sektoren bis Stueckende */
+        if (len > cnt)
+            len = cnt;
+        src = ((unsigned long)rb_cu[lba >> 3] << 8) + ((lba & 7) << 9);
+        scratch_map(dst, (len << 9) - 1);
+        scratch2_map(src, (len << 9) - 1);
+        far_copy(SCRATCH, 0, SCRATCH2, 0, len << 9);
+        dst += len << 9;
+        lba += len;
+        cnt -= len;
+    }
+    cnt = ax & 0xFF;
     scratch_map(rb_lin, 0xFFFF);
     RBW(0) = cnt;                           /* AH = 0: gut            */
     RBW(26) &= ~1u;
@@ -878,6 +1083,12 @@ unsigned __far rb_fapi(unsigned a1, unsigned a2, unsigned a3, unsigned usel)
             !kf_user_ok(usel, m->buf, m->len, !m->write))
             return FAPI_ERROR;
         return rb_mem(usel, m->lin, m->buf, m->len, m->write);
+    }
+    if (a1 == RB_SHOW) {                    /* Symbol "DOS-Box": zur Box */
+        if (rb_task < 0)
+            return FAPI_ERROR;
+        kf_vio_focus(task[rb_task].session);
+        return 0;
     }
     if (a1 == RB_FREE && rb_task == current) {
         rb_free();
