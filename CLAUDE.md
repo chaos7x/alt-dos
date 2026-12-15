@@ -552,6 +552,12 @@ EINGABETASTE stehen; build.sh: HPFS.IFS, UHPFS.EXE, HPFSBOOT.BIN,
 UEXT2.EXE und HOSTNAME.EXE (AUTOEXEC ruft es) auf Diskette 1, dafür
 CACERT.PEM auf eine spätere. Mit dem HPFS-Rückport (21) mitnehmen;
 Platz auf Diskette 1 von 5.x prüfen.
+(73) WM_PAINT nach DispatchMessage nicht verlieren (main 268e506,
+15.12.2026, vom Nutzer gemeldet: Reste von Dateimanager und Menü in der
+Hauptgruppe): gui/user.c `DispatchMessage` setzt `need_paint` = 2 vor
+dem Aufruf und löscht danach nur bei 2 (neues InvalidateRect während
+des Zeichnens bleibt). Die Stelle gibt es auf 5.x schon – einzeln
+übernehmbar, 286-tauglich.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
