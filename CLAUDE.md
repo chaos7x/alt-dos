@@ -502,6 +502,9 @@ listbox_proc beantwortet WM_SETREDRAW selbst),
 1a14894 WordArt 2 (gdi.c bm[] fern NBM 512; oledh.c OleNoteObjectVisible,
 GetConvertStg, OleConvert*, OleRegEnumFormatEtc + ordinals.txt; user.c
 owned_up/above_foreign in activate; olerpc.c Querruf-Spur),
+db84b4f Klick wie Windows 3.1 (user.c click_mark/click_notify:
+WM_PARENTNOTIFY + WM_MOUSEACTIVATE beim Abholen, DefWindowProc
+WM_MOUSEACTIVATE an die Eltern),
 CONHOST/NET/CALC/CLOCK/CONTROL
 auf Diskette 5; auf 5.x
 eigene Diskettenaufteilung prüfen.
