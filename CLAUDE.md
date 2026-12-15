@@ -469,6 +469,9 @@ LPtoDP in oledh.c `draw`, 27a8a12 gui/oleclip.c (OLE-Zwischenablage,
 ordinals.txt, `ole_mon_task_end`, R_OLE Teil 4, R_OLESV mit
 IPersistFile), 57ef480 Verknuepfungen in gui/oledh.c (OleCreateLink*,
 IOleLink, "\1Ole", OLE2 11 in ordinals.txt, R_OLE Teil 5),
+73c528d Ziehen und Ablegen in gui/oleclip.c (RegisterDragDrop,
+DoDragDrop, IDropTarget 0x122 in olerpc.c, `ole_drag_task_end`,
+R_OLE Teil 6, R_OLESV Verb 3),
 CONHOST/NET/CALC/CLOCK/CONTROL
 auf Diskette 5; auf 5.x
 eigene Diskettenaufteilung prüfen.
