@@ -311,11 +311,16 @@ static void start(struct item *it)
         scpy(line, "CMD.EXE /C ", sizeof(line));
         scat(line, it->cmd);
     } else if (ieq(it->cmd, "COMMAND.COM") || ieq(it->cmd, "COMMAND")) {
-        /* COMMAND.COM liegt in \DOS\MDOS (nicht im PATH): voller Pfad auf
-           dem Startlaufwerk (Laufwerk aus COMSPEC) - gilt auch fuer schon
-           gespeicherte Gruppen */
+        /* 5.x: die DOS-Box ist RBOX (Real Mode, eine Box), COMMAND.COM
+           allein startet der Kernel nicht - das Symbol tat nichts. Wie die
+           Box bei OS/2 1.x: laeuft sie schon, nur nach vorn (RB_SHOW),
+           sonst RBOX /W aus \DOS des Startlaufwerks (Laufwerk aus
+           COMSPEC; /W: Fehler bleiben bis zu einer Taste stehen). Gilt
+           auch fuer schon gespeicherte Gruppen. */
         static char cs[80];
-        scpy(line, "C:\\DOS\\MDOS\\COMMAND.COM", sizeof(line));
+        if (!FAPI_FAILED(DosRBox(RB_SHOW, 0, 0)))
+            return;
+        scpy(line, "C:\\DOS\\RBOX.EXE /W", sizeof(line));
         if (!FAPI_FAILED(DosGetEnv("COMSPEC", cs, sizeof(cs))) && cs[0] && cs[1] == ':')
             line[0] = cs[0];
     } else

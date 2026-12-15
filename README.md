@@ -63,7 +63,9 @@ CAT und `\DOS\LINUX.MAC`. 5.2 steht im Zweig `5.2` (`v5.2`), 5.1 in `5.1`,
   erzwingt 16, `\DEMO\FARBEN.EXE` zeigt die Palette; eigene Programme
   als FX-Prozesse (Dateien, Notizen, Uhr, Rechner, Systeminfo) und
   Win16-Programme (NE) im GUI-Prozess, Beispiel `\DEMO\HALLOW.EXE`;
-  Symbole in `\DOS\GUI`. Auf dem 286 ohne Tonthread (die Hauptschleife
+  Symbole in `\DOS\GUI`. Das Symbol „DOS-Box“ startet die
+  Kompatibilitätsbox in eigener Sitzung oder holt die laufende nach vorn
+  (wie bei OS/2 1.x). Auf dem 286 ohne Tonthread (die Hauptschleife
   füttert den Ton nach); Strg+C ist in der Oberfläche eine Taste
   (SIG_IGNORE). Auf den weiteren Setup-Disketten und der Platte.
 - Windows-Freigaben (nach 5.5, aus 6.3; bewusst außerhalb der Zeitlinie,
