@@ -1492,10 +1492,25 @@ der ersten Ausgabe an – ein abgebrochener Auftrag ohne Seite (AbortDoc
 direkt nach StartDoc) lässt die Datei des vorigen stehen wie Windows
 (PRNTTEST schrieb sonst 23 Byte; `lz` in print.c).
 
+- **PRN.Schrift** (R_PRN): EnumFonts meldet skalierbare Schriften in 32
+  Punkt Geviert je 96 dpi des Geräts – Schirm Arial lfHeight = tmHeight
+  = 36 (interner Abstand 4), HP LaserJet mit 300 dpi 112, dort mit
+  DEVICE_FONTTYPE (Art 6); lfWidth = tmAveCharWidth. AT-DOS meldete fest
+  16 (PRNTTEST: „Arial 3“ statt „Arial 26“; `ef_size` in misc.c). Die
+  Breiten selbst hängen an der Ersatzschrift und werden nicht verglichen.
+  Rasterschriften auf dem Drucker (PRNTTEST „Courier 3“, Windows hat dort
+  Geräteschriften) bleiben bei den Schriftresten.
+
+Außerdem lädt ein Symbol-Steuerelement (SS_ICON) sein Symbol aus der
+Instanz der Dialogvorlage (CREATESTRUCT), nicht aus der GUI (PRNTTEST:
+leeres Fenster statt „MAINICON“).
+
 DISPTEST (Bildschirmtests aus der DOS-Box) zeigte: die Textmodi mit 80
 Spalten und die Grafikmodi 13h–19h stimmen; die Modi 0/1 (40 Spalten)
 gibt die Box mit 80 Spalten Zeilenlänge aus – zwei Zeilen landen in
-einer. Das ist Kernelarbeit in vio/v86, eigener Schritt.
+einer – behoben (Modi 0/1 roh an die Karte, `docs/DOSBOX.md`). Helle
+Hintergründe blinken in 86Box (Cirrus-BIOS) bei DISPTEST auch unter
+MS-DOS 6.22 – kein Fehler der Box; QEMU zeigt sie hell.
 
 ## Grenzen und Regeln
 

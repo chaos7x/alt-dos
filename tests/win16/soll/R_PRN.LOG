@@ -209,4 +209,14 @@ PRN.Treiber.DC_ORIENTATION 90
 PRN.Treiber.DC_PAPERS ja
 PRN.Treiber.DC_COPIES 1
 PRN.Treiber.DC_unbekannt -1
+env.PRN.Schrift.Schirm.LOGPIXELSY 96
+PRN.Schrift.Schirm.Arial.lf "36/=tmAve/400 out3 clip2 q1"
+PRN.Schrift.Schirm.Arial.tm "36/29/4"
+PRN.Schrift.Schirm.Arial.typ 4
+PRN.Schrift.Schirm.Arial 1
+env.PRN.Schrift.Drucker.LOGPIXELSY 300
+PRN.Schrift.Drucker.Arial.lf "112/=tmAve/400 out3 clip2 q1"
+PRN.Schrift.Drucker.Arial.tm "112/91/12"
+PRN.Schrift.Drucker.Arial.typ 6
+PRN.Schrift.Drucker.Arial 1
 # Ende

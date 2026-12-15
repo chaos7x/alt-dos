@@ -440,6 +440,40 @@ static int fstrstr_i(LPCSTR s, const char *t)
 }
 static WORD ef_w[7];
 void tm_fill(BYTE FAR *tm);
+HGDIOBJ API SelectObject(HDC h, HGDIOBJ o);
+BOOL  API DeleteObject(HGDIOBJ o);
+HGDIOBJ API CreateFontIndirect(const void FAR *lf);
+short API GetDeviceCaps(HDC h, short i);
+short API MulDiv(short a, short b, short c);
+HDC   API GetDC(HWND h);
+short API ReleaseDC(HWND w, HDC h);
+static BYTE ef_dev;
+/* Skalierbare Schriften meldet Windows 3.1 in 32 Punkt Geviert je 96 dpi
+   des Geraets (Schirm: Hoehe 36, HP LaserJet mit 300 dpi: 112 - in WfW
+   gemessen, R_PRN PRN.Schrift); lfHeight = tmHeight, lfWidth =
+   tmAveCharWidth, auf einem Drucker zusaetzlich DEVICE_FONTTYPE */
+static void ef_size(HDC h)
+{
+    HDC d = h ? h : GetDC(0);
+    HGDIOBJ f, o;
+    ef_dev = 0;
+    ((short *)ef_lf)[0] = -MulDiv(32, GetDeviceCaps(d, 90), 96);   /* LOGPIXELSY */
+    f = CreateFontIndirect((void FAR *)ef_lf);
+    o = f ? SelectObject(d, f) : 0;
+    tm_fill(ef_tm);
+    if (o) {
+        GetTextMetrics(d, (void FAR *)ef_tm);
+        SelectObject(d, o);
+    }
+    if (f)
+        DeleteObject(f);
+    ((short *)ef_lf)[0] = ((short *)ef_tm)[0];
+    ((short *)ef_lf)[1] = ((short *)ef_tm)[5];
+    if (GetDeviceCaps(d, 2) == 2)               /* TECHNOLOGY: Drucker   */
+        ef_dev = 2;
+    if (!h)
+        ReleaseDC(0, d);
+}
 short API EnumFonts(HDC h, LPCSTR face, DWORD proc, DWORD data)
 {
     short r = 1;
@@ -508,7 +542,6 @@ short API EnumFonts(HDC h, LPCSTR face, DWORD proc, DWORD data)
              (fstrstr_i(fam, "Times") || fstrstr_i(fam, "Roman")) ? 0x10 : 0x20;
         pf |= (st & 0x10) ? 1 : 2;
         fmemset((void FAR *)ef_lf, 0, sizeof(ef_lf));
-        ((short *)ef_lf)[0] = 16;               /* lfHeight             */
         ((short *)ef_lf)[4] = 400;
         ef_lf[13] = (st & 0x20) ? 2 : 0;
         ef_lf[14] = 3;                          /* OUT_STROKE_PRECIS    */
@@ -516,12 +549,12 @@ short API EnumFonts(HDC h, LPCSTR face, DWORD proc, DWORD data)
         ef_lf[16] = 1;                          /* DRAFT_QUALITY        */
         ef_lf[17] = pf;
         fstrncpy((LPSTR)(ef_lf + 18), fam, 32);
-        tm_fill(ef_tm);
+        ef_size(h);
         ef_tm[23] = (BYTE)((pf & 0xF0) | ((st & 0x10) ? 0 : 1) | ((st & 0x80) ? 2 : 2 | 4));
         ef_tm[24] = ef_lf[13];
         ef_w[0] = SELOF((void FAR *)ef_lf); ef_w[1] = OFFOF((void FAR *)ef_lf);
         ef_w[2] = SELOF((void FAR *)ef_tm); ef_w[3] = OFFOF((void FAR *)ef_tm);
-        ef_w[4] = (st & 0x80) ? 0 : 4;          /* Type 1: kein TrueType */
+        ef_w[4] = (st & 0x80) ? 0 : 4 | ef_dev; /* Type 1: kein TrueType */
         ef_w[5] = HIWORD(data); ef_w[6] = LOWORD(data);
         r = (short)call16((void FAR *)proc,
                           cur_task >= 0 ? wt[cur_task].hinst : 0, 7, ef_w);

@@ -1212,7 +1212,10 @@ LONG WPROC static_proc(HWND h, WORD m, WORD wp, DWORD lp)
         WORD FAR *ic = (WORD FAR *)w->extra;
         if (m == 0x0001) {                      /* WM_CREATE: Text = Name */
             LPCSTR nm = *(LPCSTR FAR *)((BYTE FAR *)lp + 22);
-            *ic = (nm && (SELOF(nm) ? *nm : OFFOF(nm))) ? LoadIcon(w->hinst, nm) : 0;
+            /* Instanz aus CREATESTRUCT: w->hinst eingebauter Klassen
+               ist die GUI (PRNTTEST: Symbol "MAINICON" fehlte) */
+            WORD hi = *(WORD FAR *)((BYTE FAR *)lp + 4);
+            *ic = (nm && (SELOF(nm) ? *nm : OFFOF(nm))) ? LoadIcon(hi ? hi : w->hinst, nm) : 0;
             return 0;
         }
         if (m == 0x0400 || m == 0x0401) {       /* STM_SETICON/GETICON   */

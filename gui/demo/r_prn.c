@@ -401,6 +401,55 @@ static void t_drv(void)
     FreeLibrary(l);
 }
 
+/* EnumFonts auf Bildschirm und Drucker: Werte des ersten Eintrags einer
+   TrueType-Familie (PRNTTEST zeigte "Arial 3", Windows "Arial 26") */
+static char fk[40], fv[80], fn[40];
+static int nfe;
+int CALLBACK __export FontProc(const LOGFONT FAR *lf, const TEXTMETRIC FAR *tm, int t, LPARAM l)
+{
+    nfe++;
+    if (nfe > 1)
+        return 1;
+    wsprintf(fk, "%s.lf", (LPSTR)l);
+    /* Breiten haengen an der Ersatzschrift (eigene Arial-Masse): nur
+       lfWidth = tmAveCharWidth pruefen */
+    wsprintf(fv, "%d/%s/%d out%d clip%d q%d", lf->lfHeight,
+             (LPSTR)(lf->lfWidth == tm->tmAveCharWidth ? "=tmAve" : "anders"), lf->lfWeight,
+             lf->lfOutPrecision, lf->lfClipPrecision, lf->lfQuality);
+    lg_str(fk, fv);
+    wsprintf(fk, "%s.tm", (LPSTR)l);
+    wsprintf(fv, "%d/%d/%d", tm->tmHeight, tm->tmAscent, tm->tmInternalLeading);
+    lg_str(fk, fv);
+    wsprintf(fk, "%s.typ", (LPSTR)l);
+    lg_num(fk, t);
+    return 1;
+}
+
+static void t_font(void)
+{
+    static char nm[2][8] = { "Schirm", "Drucker" };
+    FARPROC p = MakeProcInstance((FARPROC)FontProc, hinst);
+    HDC h;
+    int i, n;
+    lg_group("PRN.Schrift");
+    for (i = 0; i < 2; i++) {
+        h = i ? mkdc() : GetDC(0);
+        if (!h)
+            continue;
+        wsprintf(fk, "%s.LOGPIXELSY", (LPSTR)nm[i]);
+        lg_env(fk, GetDeviceCaps(h, LOGPIXELSY));
+        nfe = 0;
+        wsprintf(fn, "%s.Arial", (LPSTR)nm[i]);
+        n = EnumFonts(h, "Arial", (FONTENUMPROC)p, (LPSTR)fn);
+        lg_num(fn, n);
+        if (i)
+            DeleteDC(h);
+        else
+            ReleaseDC(0, h);
+    }
+    FreeProcInstance(p);
+}
+
 int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
 {
     (void)hp; (void)cmd; (void)show;
@@ -416,6 +465,7 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     t_doc();
     t_old();
     t_drv();
+    t_font();
     FreeProcInstance(abp);
     lg_close();
     return 0;
