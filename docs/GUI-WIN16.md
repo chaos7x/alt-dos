@@ -3710,6 +3710,23 @@ Spur (GUITRACE=2, ~74.000 Zeilen) zeigt keine Speicherabfrage
 (GetFreeSpace, GlobalCompact, INT 21h 36h/48h) und keinen Aufruf, dessen
 Ergebnis die 0 erklärt. Testreihe 0 ungeklärt.
 
+Nachtrag (15.12.2026, behoben): Ursache war `CreateWindowEx` mit einer
+einzigen gemeinsamen CREATESTRUCT. WPWIN60 legt sein Hauptfenster an;
+in dessen WM_NCCREATE läuft die Hilfstask MFWIN20 an und legt eigene
+Fenster an – danach stand in der gemeinsamen Struktur deren
+`lpCreateParams` (0), und WPWIN60 meldete sich nicht bei SHWIN20 an
+(Liste je Task nach `GetCurrentTask`). Später fand SHWIN20 keinen
+Eintrag für Task 2, die Tastaturbelegung zur Vorlage blieb
+ungelesener Stapelinhalt, die Größe des Vorlagenteils 0. Unter Windows
+liegt die Struktur auf dem Stapel des Aufrufers; jetzt hat jede
+Verschachtelungstiefe einen eigenen Platz (`csv[]`, fern, 8 Plätze,
+`cw_body` in `gui/user.c`). Gefunden mit gdb an der Fehlerstelle in
+QEMU, gegen dieselbe Stelle in WfW 3.11 (Entscheidung des Nutzers,
+15.12.2026: gezielter Blick nur an der Fehlerstelle, nichts davon ins
+Repository). Test: R_MSG `USER.Nest` (CreateWindow in WM_NCCREATE,
+WfW gemessen). WordPerfect 6.0 startet jetzt mit leerem Dokument
+(QEMU); Testreihe 0 ungeklärt.
+
 ## PowerPoint 4 auf dem 386: Schriftplätze statt Minuten (12.12.2026, 6.6)
 
 Vergleich auf demselben 86Box-Rechner (386DX/40, 4 MB, AHA-154xC,

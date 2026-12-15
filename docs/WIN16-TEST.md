@@ -429,6 +429,9 @@ ließ (Fokus, Capture, Kombinationsfeld; `docs/GUI-WIN16.md`
   ungültig werden, wenn ein Enkel C verschwindet, wieder erscheint oder
   weiterrückt (GetUpdateRect von Hauptfenster G und Kind P) – Windows
   3.1 macht nur P ungültig, nie G; beim Zeigen P unter C und C ganz.
+  Gruppe `USER.Nest` (15.12.2026, Fund aus WordPerfect 6.0): ein
+  Fenster legt in WM_NCCREATE ein weiteres an; danach sieht es in
+  WM_NCCREATE und WM_CREATE weiter sein eigenes `lpCreateParams`.
 - Lehre beim Bau: Fensterprozeduren mit `__export`, Unterklassen über
   `MakeProcInstance`; ein zu kleiner Puffer in `stop()` überschrieb
   hInstance auf dem Stapel – Windows legte danach keine Fenster mehr an,

@@ -165,4 +165,9 @@ USER.Expose.show.P 20,20,70,50
 USER.Expose.show.C 0,0,48,28
 USER.Expose.move.G leer
 USER.Expose.move.P 20,20,70,50
+USER.Nest.innen ja
+USER.Nest.innen.param 2
+USER.Nest.aussen.ncc 1
+USER.Nest.aussen.create 1
+USER.Nest.innen.nccreate ja
 # Ende

@@ -391,6 +391,48 @@ static void t_expose(HINSTANCE hi)
     pump();
 }
 
+/* CREATESTRUCT bei verschachteltem CreateWindow: jedes Fenster behaelt
+   seine Struktur (WordPerfect 6.0 legt in WM_NCCREATE weitere Fenster an
+   und liest danach lpCreateParams) */
+static HWND nest_in;
+static DWORD nest_ncc, nest_cre, nest_inp;
+static int nest_same;
+LRESULT CALLBACK __export NestProc(HWND h, UINT m, WPARAM w, LPARAM l)
+{
+    CREATESTRUCT FAR *c = (CREATESTRUCT FAR *)l;
+    if (m == WM_NCCREATE) {
+        if ((DWORD)c->lpCreateParams == 1) {
+            nest_in = CreateWindow("R_Nest", "innen", WS_POPUP, 0, 0, 10, 10, 0, 0,
+                                   inst, (LPVOID)2L);
+            nest_ncc = (DWORD)c->lpCreateParams;
+        } else {
+            nest_inp = (DWORD)c->lpCreateParams;
+            nest_same = 1;
+        }
+    } else if (m == WM_CREATE && (DWORD)c->lpCreateParams != 2)
+        nest_cre = (DWORD)c->lpCreateParams;
+    return DefWindowProc(h, m, w, l);
+}
+static void t_nest(HINSTANCE hi)
+{
+    WNDCLASS wc;
+    HWND o;
+    lg_group("USER.Nest");
+    wc.style = 0; wc.lpfnWndProc = NestProc; wc.cbClsExtra = 0;
+    wc.cbWndExtra = 0; wc.hInstance = hi; wc.hIcon = 0;
+    wc.hCursor = LoadCursor(0, IDC_ARROW); wc.hbrBackground = 0;
+    wc.lpszMenuName = 0; wc.lpszClassName = "R_Nest";
+    RegisterClass(&wc);
+    o = CreateWindow("R_Nest", "aussen", WS_POPUP, 0, 0, 20, 20, 0, 0, hi, (LPVOID)1L);
+    lg_yes("innen", nest_in != 0);
+    lg_hex("innen.param", nest_inp);
+    lg_hex("aussen.ncc", nest_ncc);
+    lg_hex("aussen.create", nest_cre);
+    lg_yes("innen.nccreate", nest_same);
+    if (nest_in) DestroyWindow(nest_in);
+    if (o) DestroyWindow(o);
+}
+
 int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
 {
     WNDCLASS wc;
@@ -573,6 +615,7 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     t_mdi(hi);
     t_unter(hi);
     t_expose(hi);
+    t_nest(hi);
     lg_close();
     return 0;
 }

@@ -2931,14 +2931,39 @@ static void wx_set(struct wnd FAR *w, short i, short n, DWORD v)
         *wxb(w, i + k) = (BYTE)v;
 }
 
-static struct { DWORD param; WORD hinst, hmenu, parent; short cy, cx, y, x; DWORD style;
-                LPCSTR name, cls; DWORD exstyle; } cs;
+/* CREATESTRUCT je Verschachtelungstiefe: ein Programm kann waehrend
+   WM_NCCREATE/WM_CREATE weitere Fenster anlegen, und andere Tasks laufen
+   dabei an (WordPerfect 6.0: MFWIN20 legt seine Fenster an, waehrend
+   WPWIN60 in WM_NCCREATE steckt). In Windows liegt die Struktur auf dem
+   Stapel des Aufrufers - mit einer einzigen gemeinsamen sah WPWIN60
+   danach lpCreateParams von MFWIN20 */
+#define NCRS 8
+struct crs { DWORD param; WORD hinst, hmenu, parent; short cy, cx, y, x; DWORD style;
+             LPCSTR name, cls; DWORD exstyle; };
+static struct crs __far csv[NCRS];
+static BYTE cs_dep;
 static short cascade;
 short API GetSystemMetrics(short i);
 
+static HWND cw_body(struct crs FAR *cs, DWORD ex, LPCSTR cname, LPCSTR title,
+                    DWORD style, short x, short y, short cx, short cy,
+                    HWND parent, HMENU menu, WORD hinst, LPVOID param);
 HWND API CreateWindowEx(DWORD ex, LPCSTR cname, LPCSTR title, DWORD style,
                         short x, short y, short cx, short cy, HWND parent,
                         HMENU menu, WORD hinst, LPVOID param)
+{
+    HWND h;
+    BYTE d = cs_dep < NCRS - 1 ? cs_dep + 1 : NCRS - 1;
+    BYTE o = cs_dep;
+    cs_dep = d;
+    h = cw_body(&csv[d], ex, cname, title, style, x, y, cx, cy, parent,
+                menu, hinst, param);
+    cs_dep = o;
+    return h;
+}
+static HWND cw_body(struct crs FAR *cs, DWORD ex, LPCSTR cname, LPCSTR title,
+                    DWORD style, short x, short y, short cx, short cy,
+                    HWND parent, HMENU menu, WORD hinst, LPVOID param)
 {
     short c = find_class(cname, hinst), i;
     struct wnd FAR *w, FAR *p;
@@ -2988,7 +3013,7 @@ HWND API CreateWindowEx(DWORD ex, LPCSTR cname, LPCSTR title, DWORD style,
     w->sb[1][1] = (style & WS_VSCROLL) ? 100 : 0;  /* mit Leiste, sonst 0..0  */
     w_settext(w, title && SELOF(title) ? title : "");
     p = parent ? wptr(parent) : 0;
-    cs.x = x; cs.y = y;                         /* wie uebergeben (Kinder: */
+    cs->x = x; cs->y = y;                         /* wie uebergeben (Kinder: */
     if (style & WS_CHILD) {                     /* relativ zum Elternteil) */
         w->parent = parent;
         w->z = ++zmax; win_gen++;                          /* Rang unter Geschwistern */
@@ -3027,12 +3052,12 @@ HWND API CreateWindowEx(DWORD ex, LPCSTR cname, LPCSTR title, DWORD style,
     rset(&w->wr, x, y, x + cx, y + cy);
     w->cr = w->wr;                      /* WM_NCCALCSIZE erst nach      */
     nc_calc(w, &w->cr);                 /* WM_NCCREATE (wie Windows)    */
-    cs.param = (DWORD)param; cs.hinst = hinst; cs.parent = parent;
-    cs.hmenu = (style & WS_CHILD) ? menu : w->menu;   /* wie Windows: das geladene Klassenmenue */
-    cs.cy = cy; cs.cx = cx; cs.style = style;
-    if (!(style & WS_CHILD)) { cs.x = x; cs.y = y; }
-    cs.name = title; cs.cls = cname; cs.exstyle = ex;
-    if (hook_cbt_create(h, (void FAR *)&cs)) {  /* WH_CBT: abgelehnt     */
+    cs->param = (DWORD)param; cs->hinst = hinst; cs->parent = parent;
+    cs->hmenu = (style & WS_CHILD) ? menu : w->menu;   /* wie Windows: das geladene Klassenmenue */
+    cs->cy = cy; cs->cx = cx; cs->style = style;
+    if (!(style & WS_CHILD)) { cs->x = x; cs->y = y; }
+    cs->name = title; cs->cls = cname; cs->exstyle = ex;
+    if (hook_cbt_create(h, (void FAR *)cs)) {  /* WH_CBT: abgelehnt     */
         w->used = 0;
         return 0;
     }
@@ -3046,7 +3071,7 @@ HWND API CreateWindowEx(DWORD ex, LPCSTR cname, LPCSTR title, DWORD style,
         if ((w = wptr(h)) == 0)
             return 0;
     }
-    if (!send_msg(h, WM_NCCREATE, 0, (DWORD)(void FAR *)&cs) && !w->internal) {
+    if (!send_msg(h, WM_NCCREATE, 0, (DWORD)(void FAR *)cs) && !w->internal) {
         /* DefWindowProc liefert 1 - 0 heisst abbrechen */
     }
     if ((w = wptr(h)) == 0)
@@ -3054,7 +3079,7 @@ HWND API CreateWindowEx(DWORD ex, LPCSTR cname, LPCSTR title, DWORD style,
     calc_client(w);
     if ((w = wptr(h)) == 0)
         return 0;
-    if (send_msg(h, WM_CREATE, 0, (DWORD)(void FAR *)&cs) == -1) {
+    if (send_msg(h, WM_CREATE, 0, (DWORD)(void FAR *)cs) == -1) {
         glogs("WM_CREATE meldet Fehler: ", w_text(w));
         glogs("  Klasse ", cl[w->cls - 1].name);
         w->used = 0;

@@ -43,11 +43,10 @@ Echte Programme, die unter Windows 3.1 laufen, bei uns aber noch nicht:
   bis zur leeren Zeichnung – der Fehler liegt also bei uns.
 - **WS_FTP**: selbstladendes Programm (Blinker-Lader), bricht beim
   Laden ab („Unknown relocation type“); läuft in Windows 3.11.
-- **Lotus 1-2-3 5.0**: Setup und Programm laufen, die Eingabezeile
-  rutscht nach Enter um zwei Punkte (`docs/GUI-WIN16.md`, Nachtrag 6),
-  das Gitter unter der bearbeiteten Zeile fehlt.
-- **WordPerfect 6.0**: Setup läuft, das Programm meldet beim Start
-  „Initialisierung nicht möglich“.
+- **Lotus 1-2-3 5.0**: Setup und Programm laufen, das fehlende Gitter
+  nach Enter ist behoben (15.12.2026, `docs/GUI-WIN16.md`, Nachtrag 6).
+- **WordPerfect 6.0**: Setup und Start laufen (15.12.2026, gemeinsame
+  CREATESTRUCT behoben, `docs/GUI-WIN16.md`).
 - **Office In-Place**: OLE 2 ist mit eigenen Testprogrammen bis zur
   In-Place-Aktivierung fertig; der Gegentest mit Office (z. B.
   Excel-Tabelle in Word bearbeiten) steht aus.
