@@ -4843,8 +4843,8 @@ in WfW 3.11 (Vergleichstest R_DISP, `docs/WIN16-TEST.md`), Wine
   8002000Fh). Ins Ergebnis schreibt Invoke nur vt und den Wert in seiner
   Größe. Gleitkomma-Rückgaben als Zeiger in DX:AX (Microsoft C);
   CC_PASCAL meldet „Aufrufart nicht eingebaut“. Der Standard-IDispatch
-  ist aggregierbar (inneres IUnknown + IDispatch). TYPELIB.DLL bleibt
-  vorerst die von Microsoft.
+  ist aggregierbar (inneres IUnknown + IDispatch). TYPELIB.DLL ist seit
+  dem Abend desselben Tages ebenfalls eingebaut (nächster Abschnitt).
 - **OLE2NLS**: GetUserDefaultLCID aus WIN.INI [intl] sLanguage,
   GetLocaleInfoA mit den Tabellen für 0407 und 0409 (gemessen),
   CompareStringA in Stufen (Buchstaben, Akzente, Groß/Klein, zuletzt
@@ -4856,6 +4856,74 @@ Gegenprobe mit Office 4.3c ohne Microsofts OLE2DISP/OLE2NLS (TYPELIB von
 Microsoft): Word 6 fügt eine Excel-5-Tabelle ein und aktiviert sie
 In-Place wie mit Microsofts DLLs. Diskette 3 war damit voll: WINFILE.EXE
 liegt jetzt auf Diskette 5. Prüfstufe QEMU.
+
+## Typbibliotheken: TYPELIB eingebaut (15.12.2026, 6.6)
+
+`gui/otlb.c` ist TYPELIB.DLL: LoadTypeLib, LoadRegTypeLib,
+RegisterTypeLib, QueryPathOfRegTypeLib, LHashValOfNameSys sowie
+ITypeLib, ITypeInfo und ITypeComp. Eingebaut, solange keine TYPELIB.DLL
+im Suchweg liegt (`exports.c` `tlb_native`, wie bei OLE2DISP).
+CreateTypeLib meldet „nicht eingebaut“ – kein Programm von Office 4.3c
+schreibt Typbibliotheken (Excel und Graph importieren 3/10/11/14, VBA
+3–11).
+
+- **Format**: Die 16-Bit-Bibliotheken sind SLTG (das schreibt MKTYPLIB 16
+  Bit); die .OLB von Office sind NE-DLLs mit der Bibliothek als
+  Ressource „TYPELIB“, die TYPELIB selbst aus der Ressourcentabelle
+  sucht. Jeder Block (einer je Typ, der letzte für die Bibliothek mit
+  OTI-Liste, Hilfetexten und Namenstabelle) kommt in ein eigenes
+  Segment; alle liegen unter 64 KB (die Excel-Bibliothek hat 131 Typen,
+  der größte Block 62,5 KB). Den Aufbau zeigen die Wine-Quellen
+  (`dlls/oleaut32/typelib.c`, nur gelesen), dazu eigene Messungen:
+  Hilfetexte sind Huffman-kodiert (Baum im Block der Bibliothek,
+  Wörter mit Leerzeichen); der Hilfekontext eines Mitglieds ist ein Wort
+  – ungerade: Basis des Typs (Doppelwort hinter den Zählern) ± Wert/4,
+  gerade: Versatz eines Doppelworts im Block, FFFEh: keiner.
+- **Strukturen wie Microsoft 16 Bit** (gemessen mit R_TLB): TYPEATTR 70
+  Byte, FUNCDESC 40, VARDESC 28, ELEMDESC 12 (TYPEDESC 6 + IDLDESC 6);
+  TLIBATTR meldet die Sprache nur, wenn sie neutral ist, TYPEATTR die
+  rohe; Typflags meldet Microsoft nur bei Coclasses; optionale Parameter
+  nur über cParamsOpt (3Fh = Vararg = −1), kein PARAMFLAG_FOPT;
+  hreftype 0 für den ersten Verweis, sonst 10000h + 4 × Nummer; Verweise
+  auf andere Bibliotheken („*\G{…}#1.0#0#Pfad#Name“, Excel → STDOLE)
+  lädt TYPELIB über die Registrierung, sonst über den Dateinamen.
+- **ITypeComp**: Bind der Bibliothek findet Mitglieder von Modulen und
+  Aufzählungen (VBA „MsgBox“, Excel „xlAll“), Mitglieder des
+  Anwendungsobjekts (Coclass mit FAPPOBJECT, Excel „Range“ →
+  DESCKIND_IMPLICITAPPOBJ mit `_ExcelApplication`) und Modulnamen
+  (DESCKIND_TYPECOMP); passt die Aufrufart nicht, 80028CA0h ohne
+  Ausgaben. Beim Anwendungsobjekt liefert Microsoft nicht die
+  Beschreibung des Mitglieds, sondern eine statische Variable (VARDESC,
+  Kennung −2) vom Typ Zeiger auf die Coclass selbst (hreftype 30004h,
+  GetRefTypeInfo liefert die Coclass); AddressOfMember(−2) der Coclass
+  gibt einen festen Platz je Bibliothek, über den Excel das
+  Anwendungsobjekt an VBA reicht. Ohne das meldete VBA bei
+  `Bereich("A1")` „Bezeichner ungültig“ bzw. lief in eine
+  Schutzverletzung. Bind eines Typs sucht auch in den geerbten Schnittstellen.
+  GetIDsOfNames meldet Unbekanntes mit 8002802Bh, Invoke ruft
+  Schnittstellenmethoden (cdecl) über denselben Weg wie DispInvoke
+  (`od_call` in odisp.c).
+- **Module mit DLL-Einträgen** (VBA-Funktionen wie `MeldungsDlg`):
+  hinter dem Tail eines Modul-Typs (36h Byte) steht ein Kopf „ME“
+  (15h Byte), danach je Funktion 16 Byte an der Stelle ihres vtblpos:
+  Wort 1 (nach Nummer), DLL-Name in der Namenstabelle, Nummer.
+  GetDllEntry liefert DLL und Nummer (Name leer), AddressOfMember die
+  Adresse aus der geladenen DLL (in WfW gemessen: Exporteintrag von
+  VBA.DLL). Einträge nach Namen kommen in Office nicht vor.
+- **Gemeinsame Bibliothek**: Ein zweites LoadTypeLib derselben Datei
+  liefert wie bei Microsoft dasselbe Objekt (Liste offener Bibliotheken
+  nach vollem Pfad).
+- **LHashValOfNameSys**: Zeichentabelle aus Wine (wine-20020228,
+  `hash.c`, Lookup409, LGPL, Herkunft in der Datei); Microsoft 16 Bit
+  nimmt sie für alle Sprachen, Hochwort 10h (Mac 11h).
+
+Prüfstufe QEMU: R_TLB mit STDOLE.TLB, VBAEN/VBADE.OLB und
+XLEN50/XLDE50.OLB aus Office 4.3c gegen WfW 3.11 (`docs/WIN16-TEST.md`),
+gleich bis auf die Umgebung; Excel 5 mit eingebautem TYPELIB (ohne
+TYPELIB.DLL im Suchweg) führt ein deutsches VBA-Makro aus
+(`Bereich("A1").Wert = 1 + 2`, `MeldungsDlg`). Unter `GUITRACE=1`
+schreibt TYPELIB jede Namenssuche (IsName, FindName, Bind,
+GetIDsOfNames, Invoke) ins GUI.LOG.
 
 ## Verlauf aus CLAUDE.md
 

@@ -71,6 +71,11 @@ HRES API CoFileTimeNow(DWORD FAR *ft);
 HRES API CoCreateInstance(const GUID16 FAR *id, PUNK outer, DWORD ctx, const GUID16 FAR *iid,
                           void FAR * FAR *pv);
 
+/* odisp.c: Aufruf einer Methode wie DispInvoke (auch fuer gui/otlb.c) */
+typedef struct { char FAR *nm; WORD vt; } OD_PD;
+typedef struct { char FAR *nm; OD_PD FAR *pd; long id; WORD im, cc, na, fl, vr; } OD_MD;
+HRES od_call(void FAR *inst, OD_MD FAR *m, WORD fl, void FAR *dp, void FAR *res, WORD FAR *perr);
+
 #define IID_IUNKNOWN      0x0000
 #define IID_ILOCKBYTES    0x000A
 #define IID_ISTORAGE      0x000B

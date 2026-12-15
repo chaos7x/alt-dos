@@ -56,10 +56,25 @@ static signed char disp_nat = -1;
 static const char __far k_disp[] = "OLE2DISP";
 static const char __far k_nls[] = "OLE2NLS";
 static const char __far k_dispdll[] = "OLE2DISP.DLL";
+/* TYPELIB (gui/otlb.c) ebenso: TYPELIB.DLL im Suchweg -> die von Microsoft */
+static signed char tlb_nat = -1;
+static const char __far k_tlb[] = "TYPELIB";
+static const char __far k_tlbdll[] = "TYPELIB.DLL";
 void exp_rescan(void)
 {
     ole_nat = -1;
     disp_nat = -1;
+    tlb_nat = -1;
+}
+static int tlb_native(void)
+{
+    if (tlb_nat < 0) {
+        int path_find(LPCSTR name, LPSTR out, WORD n);
+        tlb_nat = (signed char)(w16_byname(k_tlb) >= 0 || path_find(k_tlbdll, 0, 0));
+        if (tlb_nat)
+            glogfs(k_olenat, k_tlbdll);
+    }
+    return tlb_nat;
 }
 static int disp_mod(LPCSTR mod)
 {
@@ -82,7 +97,7 @@ static int ole_mod(LPCSTR mod)
 }
 int exp_olemod(LPCSTR mod)
 {
-    return ole_mod(mod) || disp_mod(mod);
+    return ole_mod(mod) || disp_mod(mod) || !fstricmp(mod, k_tlb);
 }
 static int ole_native(void)
 {
@@ -103,7 +118,7 @@ int exp_builtin(LPCSTR mod)
     for (i = 0; modtab[i].name; i++)
         if (!fstricmp(mod, modtab[i].name))
             return (ole_mod(mod) && ole_native()) || (disp_mod(mod) && disp_native())
-                   ? 0 : i + 1;
+                   || (!fstricmp(mod, k_tlb) && tlb_native()) ? 0 : i + 1;
     return 0;
 }
 

@@ -1347,6 +1347,32 @@ Speicherverwaltung). Soll aus WfW 3.11 mit Microsofts DLLs aus Office
 gewollt (ungesetzte Bytes bei SysAllocStringLen(NULL)/SysReAllocStringLen
 ohne Quelle und hinter einem VT_BYREF-Wert, Datum ohne Jahr nimmt das
 laufende Jahr, Sortierschlüssel mit eigenen Gewichten), 0 ungeklärt.
+### Typbibliotheken (R_TLB, 15.12.2026)
+
+`gui/demo/r_tlb.c` prüft TYPELIB: lädt TYPELIB.DLL und OLE2DISP.DLL
+mit LoadLibrary (derselbe Test für Microsofts DLLs und die eingebauten),
+dann die Bibliothek von der Befehlszeile (`R_TLB DATEI`). Geprüft werden
+LHashValOfNameSys, LoadTypeLib (fehlende Datei, zweites Laden liefert
+dasselbe Objekt), GetLibAttr/GetDocumentation, RegisterTypeLib mit
+QueryPathOfRegTypeLib/LoadRegTypeLib, je Typ (die ersten 60 und die
+letzten 6) TYPEATTR, FUNCDESC/VARDESC samt Parametern und TYPEDESC,
+GetNames, Hilfetexte und -kontexte, Konstanten, Verweise und geerbte
+Schnittstellen (auch in eine andere Bibliothek), bei Modulen GetDllEntry
+und AddressOfMember, dann IsName/FindName, Bind/BindType der Bibliothek
+und der Typen (auch Anwendungsobjekt samt AddressOfMember −2) und
+GetIDsOfNames. Zeiger in Speicherabzügen erscheinen als `50 50 50 50`.
+
+Die Bibliotheken stammen aus Office 4.3c (STDOLE.TLB, VBAEN/VBADE.OLB,
+XLEN50/XLDE50.OLB) und liegen nur zum Testen unter /tmp – deshalb gibt
+es hier kein Soll im Repository (es enthält deren Typdaten). Soll aus
+WfW 3.11 mit Microsofts TYPELIB.DLL (`win c:\rd\r_tlb.exe
+c:\rd\DATEI`, die Excel-Bibliothek braucht dort rund 4 Minuten).
+Ergebnis: alle fünf gleich bis auf die Umgebung (DOS-Version im Kopf,
+HELPDIR aus der Office-Registrierung der WfW-VM vor dem Hilfedateinamen),
+0 ungeklärt. Dazu Excel 5 mit eingebautem TYPELIB (TYPELIB.DLL aus dem
+Suchweg genommen): ein deutsches VBA-Makro mit `Bereich("A1").Wert` und
+`MeldungsDlg` läuft wie mit Microsofts DLL.
+
 ### Funde aus den Werkzeugen des Windows-3.1-SDK (15.12.2026)
 
 Die SDK-Werkzeuge (Spy, DDESpy, HeapWalk, Stress, ZoomIn, Dialog-,

@@ -523,7 +523,7 @@ wcc $GCFLAGS -fo=$B/gui_gnatab.o $B/gnatab.c
 # Wine"): Modell large mit -zc -zt0 -zdp - Texte im Code, Daten in eigenen
 # Segmenten, nichts in DGROUP (dort sind nur noch wenige Bytes frei)
 GXFLAGS="-q -ml -zc -zt0 -zdp -zu -2 -s -zl -zls -zp1 -d0 -ox -wx -we -i=$B"
-GXFILES="k16x u16x g16x s16x thelp ddeml wsock mm16x print wing pal ole2 stg olereg clipbd olerpc oledh oleclip olemon oleip oleadv odisp onls"
+GXFILES="k16x u16x g16x s16x thelp ddeml wsock mm16x print wing pal ole2 stg olereg clipbd olerpc oledh oleclip olemon oleip oleadv odisp onls otlb"
 for f in $GXFILES; do
     wcc $GXFLAGS -fo=$B/gui_$f.o gui/$f.c
 done
@@ -535,7 +535,7 @@ wlink option quiet format os2 name $B/gui.exe option stack=8192 \
       option nodefaultlibs option map=$B/gui.map \
       file $B/gui_gcrt.o,$B/gui_main.o,$B/gui_krnl.o,$B/gui_w16ldr.o \
       file $B/gui_gdi.o,$B/gui_user.o,$B/gui_cursor.o,$B/gui_menu.o,$B/gui_edit.o,$B/gui_dlg.o,$B/gui_combo.o,$B/gui_commdlg.o,$B/gui_misc.o,$B/gui_ole.o,$B/gui_reg.o,$B/gui_ini.o,$B/gui_icon.o,$B/gui_mdi.o,$B/gui_user2.o,$B/gui_mmsystem.o,$B/gui_mmio.o,$B/gui_mmmidi.o,$B/gui_mci.o,$B/gui_cpl.o,$B/gui_ttf.o,$B/gui_t1.o,$B/gui_ttint.o,$B/gui_ddeprog.o,$B/gui_gsrv.o,$B/gui_gnatab.o,$B/gui_exports.o,$B/gui_regcli.o \
-      file $B/gui_k16x.o,$B/gui_u16x.o,$B/gui_g16x.o,$B/gui_s16x.o,$B/gui_thelp.o,$B/gui_ddeml.o,$B/gui_wsock.o,$B/gui_mm16x.o,$B/gui_print.o,$B/gui_wing.o,$B/gui_pal.o,$B/gui_ole2.o,$B/gui_stg.o,$B/gui_olereg.o,$B/gui_olerpc.o,$B/gui_oledh.o,$B/gui_oleclip.o,$B/gui_olemon.o,$B/gui_oleip.o,$B/gui_oleadv.o,$B/gui_odisp.o,$B/gui_onls.o,$B/gui_clipbd.o
+      file $B/gui_k16x.o,$B/gui_u16x.o,$B/gui_g16x.o,$B/gui_s16x.o,$B/gui_thelp.o,$B/gui_ddeml.o,$B/gui_wsock.o,$B/gui_mm16x.o,$B/gui_print.o,$B/gui_wing.o,$B/gui_pal.o,$B/gui_ole2.o,$B/gui_stg.o,$B/gui_olereg.o,$B/gui_olerpc.o,$B/gui_oledh.o,$B/gui_oleclip.o,$B/gui_olemon.o,$B/gui_oleip.o,$B/gui_oleadv.o,$B/gui_odisp.o,$B/gui_onls.o,$B/gui_otlb.o,$B/gui_clipbd.o
 # gcs_hi (gui/main.c) nimmt das Segment vor main13_DATA als letztes Codesegment
 if ! awk '$2=="CODE"{c=1;next} c&&$2=="FAR_DATA"{exit !($1=="main13_DATA")} END{}' $B/gui.map; then
     echo "FEHLER: gui.map - erstes fernes Datensegment nach dem Code ist nicht main13_DATA (gcs_hi)"
@@ -560,7 +560,7 @@ wlink option quiet format windows name $B/w16test.exe \
 # dazu build/w16ref.img, eine Diskette fuer den Sollwert-Lauf
 wcc -q -bt=windows -zW -ms -s -zl -zls -2 -ox -wx -we -wcd=303 -i=$WATCOM/h/win \
     -fo=$B/w16log.o gui/demo/w16log.c
-for t in r_krnl r_user r_msg r_ctl r_dlg r_gdi r_txt r_mf r_prn r_pal r_ipc r_cls2 r_stg r_olesv r_ole r_disp runall; do
+for t in r_krnl r_user r_msg r_ctl r_dlg r_gdi r_txt r_mf r_prn r_pal r_ipc r_cls2 r_stg r_olesv r_ole r_disp r_tlb runall; do
     wcc -q -bt=windows -zW -ms -s -zl -zls -2 -ox -wx -we -wcd=303 -i=$WATCOM/h/win \
         -fo=$B/$t.o gui/demo/$t.c
     python3 tools/w16imp.py $B/$t.o $B/w16log.o $B/w16crt.o > $B/$t.lnk
@@ -568,7 +568,7 @@ for t in r_krnl r_user r_msg r_ctl r_dlg r_gdi r_txt r_mf r_prn r_pal r_ipc r_cl
           option stack=8192, heapsize=4096 option nodefaultlibs \
           file $B/w16crt.o,$B/$t.o,$B/w16log.o @$B/$t.lnk
 done
-python3 tools/w16cov.py --check31 $B/r_krnl.exe $B/r_user.exe $B/r_msg.exe $B/r_ctl.exe $B/r_dlg.exe $B/r_gdi.exe $B/r_txt.exe $B/r_mf.exe $B/r_prn.exe $B/r_pal.exe $B/r_ipc.exe $B/r_cls2.exe $B/r_stg.exe $B/r_olesv.exe $B/r_ole.exe $B/r_disp.exe $B/runall.exe
+python3 tools/w16cov.py --check31 $B/r_krnl.exe $B/r_user.exe $B/r_msg.exe $B/r_ctl.exe $B/r_dlg.exe $B/r_gdi.exe $B/r_txt.exe $B/r_mf.exe $B/r_prn.exe $B/r_pal.exe $B/r_ipc.exe $B/r_cls2.exe $B/r_stg.exe $B/r_olesv.exe $B/r_ole.exe $B/r_disp.exe $B/r_tlb.exe $B/runall.exe
 truncate -s 0 $B/w16ref.img
 truncate -s 1474560 $B/w16ref.img
 MTOOLS_SKIP_CHECK=1 mformat -i $B/w16ref.img -f 1440 -v W16REF ::
@@ -663,7 +663,9 @@ BOXFILES="$B/atdoscm.sys ATDOSCM.SYS  atdoscm/CONFIG.SYS CONFIG.SYS  atdoscm/CON
 HDMDOS="$B/freedos.img FREEDOS.IMG  msdos4/COMMAND4.COM COMMAND4.COM  msdos4/README.txt COMMAND4.TXT  msdos4/LICENSE COMMAND4.LIC  $B/lock.com LOCK.COM  $B/unlock.com UNLOCK.COM"
 # Diskette 3, \DOS (Disketten 1 und 2 sind voll): NET mit Unterbefehlen
 # Hilfsprogramme, die nur andere aufrufen (wie U*.EXE): \DOS\SYSTEM
-HDSYS3="$B/task_net1.exe NET1.EXE  $B/task_regsrv.exe REGSRV.EXE"
+# seit 15.12.2026 abends leer: NET1/REGSRV auf Diskette 5 (TYPELIB im
+# GUI.EXE, Diskette 3 war voll)
+HDSYS3=""
 # Diskette 4, \DOS\SYSTEM: weitere Netzkarten (Diskette 1 ist voll; SETUP
 # probiert sie nach dem Kopieren vom Ziel aus, probe_late in task_setup.c)
 # Diskette 5 (12.12.2026, Entscheidung des Nutzers): Dateisystem-Module
@@ -673,7 +675,7 @@ HDSYS3="$B/task_net1.exe NET1.EXE  $B/task_regsrv.exe REGSRV.EXE"
 # UEXT2.EXE auf Diskette 1 (SETUP formatiert HPFS-Partitionen aus FDISK,
 # FORMAT /FS:EXT2 von der Notfalldiskette, Wunsch des Nutzers); dafuer
 # kam die CA-Liste CACERT.PEM (TLS, MPL-2.0) hierher
-HDSYS5="$B/ifs_ext2.ifs EXT2.IFS  $B/ifs_exfat.ifs EXFAT.IFS  $B/task_uexfat.exe UEXFAT.EXE  $B/drv_w32.sys W32.SYS  $B/drv_cirrus.sys CIRRUS.SYS  $B/cacert.pem CACERT.PEM"
+HDSYS5="$B/task_net1.exe NET1.EXE  $B/task_regsrv.exe REGSRV.EXE  $B/ifs_ext2.ifs EXT2.IFS  $B/ifs_exfat.ifs EXFAT.IFS  $B/task_uexfat.exe UEXFAT.EXE  $B/drv_w32.sys W32.SYS  $B/drv_cirrus.sys CIRRUS.SYS  $B/cacert.pem CACERT.PEM"
 HDSYS4="$B/net_wd8003.sys WD8003.SYS  $B/net_3c503.sys 3C503.SYS  $B/net_3c509.sys 3C509.SYS  $B/net_pcnetisa.sys PCNETISA.SYS  $B/drv_e100.sys E100.SYS  $B/drv_tulip.sys TULIP.SYS  $B/drv_rhine.sys RHINE.SYS  $B/drv_epic.sys EPIC.SYS  $B/drv_dp83815.sys DP83815.SYS  $B/drv_uhci.sys UHCI.SYS  $B/drv_vioser.sys VIOSER.SYS  $B/task_qemuga.exe QEMUGA.EXE  $B/drv_viorng.sys VIORNG.SYS  $B/drv_vioball.sys VIOBAL.SYS  $B/drv_mga.sys MGA.SYS"
 # Symbole der eigenen GUI-Programme (eigene Zeichnungen, tools/mkicons.py)
 # im Windows-Verzeichnis \DOS (dort auch PROGRAMM.INI, die Einstellungen von

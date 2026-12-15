@@ -1631,8 +1631,8 @@ HRES API DispGetParam(DPAR FAR *dp, WORD pos, WORD vt, VAR FAR *res, WORD FAR *p
    vtReturn}, PARAMDATA 6 Byte {szName, vt}. Wie OLE 2 behaelt das
    Typobjekt nur den Zeiger auf die Beschreibung (R_DISP: ein danach
    geaenderter Name gilt), sie muss also bleiben. ---- */
-typedef struct { char FAR *nm; WORD vt; } PD;
-typedef struct { char FAR *nm; PD FAR *pd; long id; WORD im, cc, na, fl, vr; } MD;
+typedef OD_PD PD;
+typedef OD_MD MD;
 typedef struct { MD FAR *md; WORD n; } IDATA;
 typedef struct { const void __far *vt; WORD refs, n; MD FAR *md; } TI;
 typedef TI FAR *PTI;
@@ -1744,22 +1744,20 @@ static WORD arg_size(WORD vt)
     return 4;
 }
 #define NAW 64
-static HRES APIC ti_inv(PUNK t, void FAR *inst, long id, WORD fl, DPAR FAR *dp, VAR FAR *res,
-                        void FAR *ex, WORD FAR *perr)
+/* Methode m von inst (cdecl ueber die vtable) mit den Argumenten aus dp
+   aufrufen, wie OLE2DISP: auch fuer ITypeInfo::Invoke von gui/otlb.c */
+HRES od_call(void FAR *inst, MD FAR *m, WORD fl, void FAR *dpv, void FAR *resv, WORD FAR *perr)
 {
-    PTI p = (PTI)t;
-    MD FAR *m;
+    DPAR FAR *dp = (DPAR FAR *)dpv;
+    VAR FAR *res = (VAR FAR *)resv;
     VAR tv[16];
     WORD w[NAW], nw, i, j, k, npos, sz;
     void FAR * FAR *vt;
     void FAR *fn;
     DWORD rv;
     HRES r = S_OK;
-    (void)ex;
     if (!inst || !dp)
         return E_INVALIDARG;
-    if (!(m = ti_find(p, id, fl)))
-        return DISP_E_MEMBERNOTFOUND;
     if (m->cc != CC_CDECL) {
         glogfn(k_od_cc, m->cc);
         return E_NOTIMPL;
@@ -1844,6 +1842,17 @@ static HRES APIC ti_inv(PUNK t, void FAR *inst, long id, WORD fl, DPAR FAR *dp, 
     for (i = 0; i < m->na; i++)
         VariantClear(&tv[i]);
     return r;
+}
+static HRES APIC ti_inv(PUNK t, void FAR *inst, long id, WORD fl, DPAR FAR *dp, VAR FAR *res,
+                        void FAR *ex, WORD FAR *perr)
+{
+    MD FAR *m;
+    (void)ex;
+    if (!inst || !dp)
+        return E_INVALIDARG;
+    if (!(m = ti_find((PTI)t, id, fl)))
+        return DISP_E_MEMBERNOTFOUND;
+    return od_call(inst, m, fl, dp, res, perr);
 }
 static HRES APIC ti_ni(PUNK t)
 {

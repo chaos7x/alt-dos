@@ -121,8 +121,9 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   OLE-Automatisierung (OLE2DISP: BSTR, VARIANT, VariantChangeType mit
   allen Var*From*, SafeArray, aktive Objekte, Standard-IDispatch mit
   CreateDispTypeInfo/DispInvoke; OLE2NLS: Gebietsschema,
-  CompareString, LCMapString)
-  (COMPOBJ/OLE2/STORAGE/OLE2DISP/OLE2NLS eingebaut,
+  CompareString, LCMapString; TYPELIB: Typbibliotheken im SLTG-Format
+  lesen, auch die .OLB von Office, ITypeLib/ITypeInfo/ITypeComp)
+  (COMPOBJ/OLE2/STORAGE/OLE2DISP/OLE2NLS/TYPELIB eingebaut,
   echte DLLs von Office gehen vor), Atome, Steuerelement SCROLLBAR, Aufrufspur mit
   Rückgaben über `SET GUITRACE=1` – Write aus Windows 3.1 läuft; der
   Programm-Manager aus Windows 3.1 legt Gruppen und Programme an, holt
