@@ -163,3 +163,19 @@ Erst wenn die Schritte 1–5 durch sind:
 Was sich aus 7.0 verwerten lässt, wird nach 6.x zurückportiert; 7.0
 wird deshalb so geschnitten, dass Schnittstellen und Werkzeuge auch mit
 16 Bit/Watcom gehen.
+
+## Vorgemerkt, ohne festen Schritt
+
+- **Eingebaute Win16-Module als eigene DLLs herauslösen** (Entscheidung
+  des Nutzers, 15.12.2026: erst Erfahrung sammeln, später herauslösen,
+  wenn die Schicht gut läuft). Gemeint sind COMMDLG, SHELL, VER,
+  LZEXPAND, DDEML, TOOLHELP, MMSYSTEM, OLECLI/OLESVR, WINSOCK und WING,
+  die heute im GUI.EXE stecken; KERNEL, USER, GDI, KEYBOARD und die
+  Treiber bleiben eingebaut. Gewinn: Setups sehen echte Dateien, und
+  der Speicher wird nur belegt, solange ein Programm das Modul braucht
+  (vorher messen, Schritt 2). Aufwand: eine innere Schnittstelle zur
+  GUI (z. B. COMMDLG ruft den Dialog-Manager), ein zweiter Bauweg, auf
+  5.x ebenso. Eine Datei mit niedriger Version dürfte ein Setup durch
+  das Microsoft-Original ersetzen. Bis dahin melden sich eingebaute
+  Module im Systemverzeichnis mit Größe 0 und Version 3.11
+  (`bmod_sys`, `docs/GUI-WIN16.md`). Mit WOW in 7.0 neu ansehen.
