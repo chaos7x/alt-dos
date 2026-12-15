@@ -490,6 +490,8 @@ f0ad80d Office-Gegenprobe (neu gui/oleadv.c Benachrichtigungshalter,
 EXE-Server, CoInitialize je Task; gdi.c NDC 64 + NOBJ 1024 in eigenen
 Segmenten (dcv/ob als Fernzeiger, dcrg_sel bei Bedarf); user.c
 DeferWindowPos sammelt, MessageBox-Text in der Spur),
+e0b29df (user.c SetParent legt alte Fläche frei, dlg.c
+listbox_proc beantwortet WM_SETREDRAW selbst),
 CONHOST/NET/CALC/CLOCK/CONTROL
 auf Diskette 5; auf 5.x
 eigene Diskettenaufteilung prüfen.
