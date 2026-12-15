@@ -1783,11 +1783,15 @@ WORD gfx_textw(LPCSTR s, WORD n) { (void)s; return n * FONT_W; }
 #define OB_FONT  3
 #define OB_BITMAP 4                     /* color = Platz in bm[]         */
 #define OB_RGN   5                      /* color = Platz in rg[]         */
-#define NOBJ     192
-static struct gobj { BYTE type, stock, style, width; DWORD color; } ob[NOBJ];
+/* 1024 Plaetze in eigenem Segment (Kennungen 6000h-6FFCh). Vorher 192
+   in DGROUP: Word 6 mit eingebetteter Excel-Tabelle (beide offen)
+   brauchte mehr, CreateFontIndirect gab 0 und Excel meldete "Nicht
+   genuegend Arbeitsspeicher" (15.12.2026) */
+#define NOBJ     1024
+static struct gobj { BYTE type, stock, style, width; DWORD color; } FAR * __far ob;
 #define HO(i)   ((HGDIOBJ)(0x6000u + ((i) << 2)))
 #define OI(h)   ((((WORD)(h)) - 0x6000u) >> 2)
-static struct gobj *optr(HGDIOBJ h)
+static struct gobj FAR *optr(HGDIOBJ h)
 {
     WORD i = OI(h);
     if (h < 0x6000u || i >= NOBJ || !ob[i].type)
@@ -1891,7 +1895,7 @@ static BYTE __far rgu[NRGN];
 static struct clip __far rgt1, __far rgt2;      /* Zwischenergebnisse    */
 static struct clip FAR *rptr(WORD h)
 {
-    struct gobj *g = optr(h);
+    struct gobj FAR *g = optr(h);
     return g && g->type == OB_RGN ? RG((WORD)g->color) : 0;
 }
 static short rkind(const struct clip FAR *c)
@@ -2168,7 +2172,7 @@ static BYTE FAR *bandrow(const BYTE FAR *t, WORD y, WORD pitch)
 static WORD bmgen;                      /* zaehlt jedes Beschreiben einer Bitmap */
 static struct bmp *bptr(HGDIOBJ o)
 {
-    struct gobj *g = optr(o);
+    struct gobj FAR *g = optr(o);
     if (!g || g->type != OB_BITMAP)
         return 0;
     return &bm[(WORD)g->color];
@@ -2285,7 +2289,12 @@ fail:
 }
 
 /* ---- Geraetekontexte ---------------------------------------------- */
-#define NDC 24
+/* 64 Plaetze (mehr laesst die Kennung 7xxxh nicht zu: Platz * 4 im
+   unteren Byte). Vorher 24 - Word 6 mit eingebetteter Excel-Tabelle
+   haelt mit Excel 14 eigene DCs (CS_OWNDC) und 10 Speicher-DCs, dann
+   schlug BeginPaint fehl und Word meldete "Der Arbeitsspeicher reicht
+   nicht aus, um die Grafik anzuzeigen" (15.12.2026) */
+#define NDC 64
 struct dcs {
     BYTE  used, paint, ropx, mem;
     BYTE  client;                       /* Ursprung/Clip: Arbeitsbereich */
@@ -2309,7 +2318,7 @@ struct dcs {
     short jx, jn, je;                   /* SetTextJustification, Fehler  */
     struct dcs FAR *saved;
 };
-static struct dcs __far dcv[NDC];      /* fern: DGROUP ist voll */
+static struct dcs FAR * __far dcv;     /* NDC Plaetze in eigenem Segment */
 /* Druckerkontext = Speicher-DC mit der Seitenbitmap von print.c */
 static HGDIOBJ dc_pfont(struct dcs FAR *d, HGDIOBJ f)
 {
@@ -2326,7 +2335,8 @@ static short dc_lsy(struct dcs FAR *d, short v) { return LSY(d, v); }
    DC (CS_OWNDC) der Folienansicht schon in WM_CREATE, noch unsichtbar;
    ohne die Kopie blieb der Bereich leer und die Folie ungezeichnet
    ("Unzureichende Systemressourcen") */
-static struct clip __far dcrg[NDC];
+static WORD dcrg_sel;                   /* Regionen je DC, bei Bedarf */
+#define DCRG(i) ((struct clip FAR *)MKFP(dcrg_sel, (WORD)(i) * sizeof(struct clip)))
 static BYTE __far dcrh[NDC];
 static void dsv_drop(WORD slot, short from);
 void clip_and(struct clip FAR *c, const RECT FAR *r);
@@ -2334,7 +2344,7 @@ void clip_and(struct clip FAR *c, const RECT FAR *r);
    ReleaseDC gebuendelt, also spaet - war sein DC inzwischen frei und an
    ein anderes Programm vergeben, traf die alte Kennung dessen DC (Rechner
    aus der Shell gestartet: sein Hintergrund wurde nie geloescht) */
-static BYTE dgen[NDC];
+static BYTE __far dgen[NDC];
 #define HDCV(i)  ((HDC)(0x7000u + ((WORD)dgen[i] << 8) + ((i) << 2)))
 static struct dcs FAR *dptr(HDC h)
 {
@@ -2364,7 +2374,7 @@ static struct dcs FAR *dptr(HDC h)
                 clip_and(&d->c, &r);
             }
             if (dcrh[i])
-                clip_isect(&d->c, &dcrg[i], d->ox, d->oy);
+                clip_isect(&d->c, DCRG(i), d->ox, d->oy);
         }
     }
     return d;
@@ -2855,7 +2865,7 @@ static BYTE pb_new(BYTE kind, const DWORD FAR *px)
    2 einfarbig (1 = Hintergrund); 0 = kein Muster */
 int gdi_patbits(HGDIOBJ o, DWORD FAR *px)
 {
-    struct gobj *g = optr(o);
+    struct gobj FAR *g = optr(o);
     BYTE k;
     if (!g || g->type != OB_BRUSH || !g->width || (k = pbk[g->width - 1]) == 0 || k > 2)
         return 0;
@@ -2868,7 +2878,7 @@ static BOOL blt_i(HDC hd, short x, short y, short w, short h,
                   HDC hs, short sx, short sy, short sw, short sh, DWORD rop);
 /* r3: Rasteroperation ohne Quelle (F0h = PATCOPY, A0h DPa, FAh DPo ...) */
 static void patfill(struct dcs FAR *d, short x0, short y0, short x1, short y1,
-                    struct gobj *br, BYTE r3)
+                    struct gobj FAR *br, BYTE r3)
 {
     BYTE s = (BYTE)(br->width - 1), k = pbk[s];
     DWORD FAR *src = PB(s);
@@ -2997,7 +3007,7 @@ static BYTE r2to3(BYTE n)
 }
 /* Pinsel fuellen: Muster oder Farbe; die ROP2 des DC gilt auch fuer
    die Fuellung (Windows 3.1, R_GDI ROP2.*: Rectangle mit R2_XORPEN) */
-static void gfill(struct dcs FAR *d, short x0, short y0, short x1, short y1, struct gobj *br)
+static void gfill(struct dcs FAR *d, short x0, short y0, short x1, short y1, struct gobj FAR *br)
 {
     BYTE r3 = d->rop2 >= 1 && d->rop2 <= 16 ? r2to3(d->rop2) : 0xF0;
     if (br->width && pbk[br->width - 1])
@@ -3091,7 +3101,7 @@ static PIX rop2px(BYTE r2, PIX P, PIX D)
     if (e2) { x0 += sx; e += 2 * dy; if (e > dx) { y0 += sy; e -= 2 * dx; } } \
     else { y0 += sy; e += 2 * dx; if (e > dy) { x0 += sx; e -= 2 * dy; } }
 /* Stiftbreite in Geraetepunkten (Breite 0 und 1 = duenn) */
-static short pwid(struct dcs FAR *d, struct gobj *p)
+static short pwid(struct dcs FAR *d, struct gobj FAR *p)
 {
     long w;
     if (!p || p->width <= 1)
@@ -3173,7 +3183,7 @@ static void sline(struct dcs FAR *d, short x0, short y0, short x1, short y1, PIX
 }
 static void cline(struct dcs FAR *d, short x0, short y0, short x1, short y1)
 {
-    struct gobj *p = optr(d->pen);
+    struct gobj FAR *p = optr(d->pen);
     long dx, dy, e, e2;
     short sx, sy, w;
     PIX c;
@@ -3241,7 +3251,7 @@ HGDIOBJ dc_bitmap(HDC h)
 HGDIOBJ API SelectObject(HDC h, HGDIOBJ o)
 {
     struct dcs FAR *d = dptr(h);
-    struct gobj *g = optr(o);
+    struct gobj FAR *g = optr(o);
     HGDIOBJ old = 0;
     if (gx_hook && (g || pal_count(o) >= 0)) {
         short a[1];
@@ -3267,7 +3277,7 @@ HGDIOBJ API SelectObject(HDC h, HGDIOBJ o)
 int pal_delete(WORD hp);
 BOOL API DeleteObject(HGDIOBJ o)
 {
-    struct gobj *g = optr(o);
+    struct gobj FAR *g = optr(o);
     if (gx_hook)                        /* Metadatei: DeleteObject-Satz */
         gx_delobj(o);
     if (pal_delete(o) || o == GetStockObject(15))   /* DEFAULT_PALETTE:  */
@@ -3417,7 +3427,7 @@ HFONT API CreateFont(short h, short w, short e, short o, short wt, BYTE it, BYTE
 short pal_count(WORD hp);
 short API GetObject(HGDIOBJ o, short n, void FAR *buf)
 {
-    struct gobj *g;
+    struct gobj FAR *g;
     if (((o & 0xFF00u) == 0x5800u || o == GetStockObject(15)) && buf && n >= 2) {
         short c = pal_count(o);
         if (c < 0)
@@ -4146,7 +4156,7 @@ short API GetPolyFillMode(HDC h);
 static BYTE __far pf_wind;              /* 1: WINDING (Polygon setzt es) */
 static short __far pf_rc[32];           /* PolyPolygon: Punkte je Ring   */
 static short __far pf_nr;               /* 0: ein Ring aus n Punkten     */
-static void pfill(struct dcs FAR *d, short n, PIX c, struct gobj *br)
+static void pfill(struct dcs FAR *d, short n, PIX c, struct gobj FAR *br)
 {
     short y0 = 32767, y1 = -32767, y, i, j, k, m;
     for (i = 0; i < n; i++) {
@@ -4210,7 +4220,7 @@ static void pfill(struct dcs FAR *d, short n, PIX c, struct gobj *br)
 BOOL API Polygon(HDC h, POINT FAR *p, short n)
 {
     struct dcs FAR *d = dptr(h);
-    struct gobj *br;
+    struct gobj FAR *br;
     short i;
     if (GXR(h, 0x0324, n, p))
         return 1;
@@ -4238,7 +4248,7 @@ BOOL API Polygon(HDC h, POINT FAR *p, short n)
 BOOL API PolyPolygon(HDC h, POINT FAR *p, short FAR *c, short n)
 {
     struct dcs FAR *d = dptr(h);
-    struct gobj *br;
+    struct gobj FAR *br;
     short i, k, t = 0, o;
     if (GXMF(h))
         return gx_polypoly(h, p, c, n);
@@ -4277,7 +4287,7 @@ BOOL API PolyPolygon(HDC h, POINT FAR *p, short FAR *c, short n)
 BOOL API Rectangle(HDC h, short l, short t, short r, short b)
 {
     struct dcs FAR *d = dptr(h);
-    struct gobj *br, *pn;
+    struct gobj FAR *br, FAR *pn;
     if (gx_hook) {
         short gxa[4];
         gxa[0] = l;
@@ -4476,7 +4486,7 @@ static short rr_l(short l, short t, short r, short b, short ew, short eh, short 
    draussen (Windows 3.1, R_GDI Ellipse/RoundRect) */
 static void shp_draw(struct dcs FAR *d, short l, short t, short r, short b, short ew, short eh)
 {
-    struct gobj *br = optr(d->brush), *pn = optr(d->pen);
+    struct gobj FAR *br = optr(d->brush), FAR *pn = optr(d->pen);
     short y, L, Lu, Ld, R, e, np, m;
     BYTE ro;
     PIX c = 0;
@@ -4690,7 +4700,7 @@ static void aline(struct dcs FAR *d, short x0, short y0, short x1, short y1, int
 static void arc_draw(struct dcs FAR *d, short k, short l, short t, short r, short b,
                      short x1, short y1, short x2, short y2)
 {
-    struct gobj *br = optr(d->brush), *pn = optr(d->pen);
+    struct gobj FAR *br = optr(d->brush), FAR *pn = optr(d->pen);
     short y, x, L, e, R, m, ox, oy, sx, sy, ex, ey, lx, ly, np, x0, xs[2], ys[2];
     long vx, vy, ax, ay, bx, by, wx, wy, ex2, ey2, cx2, cy2;
     BYTE ro = ropof(d);
@@ -4837,7 +4847,7 @@ BOOL API Pie(HDC h, short l, short t, short r, short b, short x1, short y1, shor
 BOOL API PatBlt(HDC h, short x, short y, short w, short hh, DWORD rop)
 {
     struct dcs FAR *d = dptr(h);
-    struct gobj *br;
+    struct gobj FAR *br;
     PIX c = 0;
     BYTE ro = 0;
     if (gx_hook) {
@@ -5116,7 +5126,7 @@ short API OffsetClipRgn(HDC h, short x, short y)
 WORD API IsGDIObject(WORD h)
 {
     static const BYTE ty[] = { 0, 1, 2, 3, 5, 6 };
-    struct gobj *g;
+    struct gobj FAR *g;
     if ((h & 0xF000u) == 0x7000u)
         return dptr(h) ? 7 : 0;
     if ((h & 0xF800u) == 0x5800u)
@@ -5127,7 +5137,7 @@ WORD API IsGDIObject(WORD h)
 /* Farbe eines eigenen festen Pinsels aendern (USER, Systemfarben) */
 BOOL API SetSolidBrush(HBRUSH h, DWORD c)
 {
-    struct gobj *g = optr(h);
+    struct gobj FAR *g = optr(h);
     if (!g || g->type != OB_BRUSH || g->stock)
         return 0;
     g->color = c;
@@ -5138,7 +5148,7 @@ BOOL API SetSolidBrush(HBRUSH h, DWORD c)
 void dc_fillrect(HDC h, const RECT FAR *r, HBRUSH b)
 {
     struct dcs FAR *d = dptr(h);
-    struct gobj *g;
+    struct gobj FAR *g;
     if (!d) return;
     if (b > 0 && b <= 31) {             /* COLOR_xxx + 1                */
         bfill(d, LX(d, r->left), LY(d, r->top), LX(d, r->right), LY(d, r->bottom),
@@ -5545,6 +5555,14 @@ int gdi_init(void)
     static char tv[8];
     BYTE sv;
     WORD want, ww, hh;
+    if (!(i = seg_new(NDC * sizeof(struct dcs))))
+        return -1;
+    dcv = (struct dcs FAR *)MKFP(i, 0);
+    fmemset((void FAR *)dcv, 0, NDC * sizeof(struct dcs));
+    if (!(i = seg_new(NOBJ * sizeof(struct gobj))))
+        return -1;
+    ob = (struct gobj FAR *)MKFP(i, 0);
+    fmemset((void FAR *)ob, 0, NOBJ * sizeof(struct gobj));
     font_load();
     rb_sel = seg_new(CS_OFF + CS_SIZE);         /* + Symbole, Zeiger     */
     if (rb_sel) {                               /* Vorgabe: Pfeil        */
@@ -6282,7 +6300,7 @@ static BOOL blt_i(HDC hd, short x, short y, short w, short h,
                   HDC hs, short sx, short sy, short sw, short sh, DWORD rop)
 {
     struct dcs FAR *d = dptr(hd), FAR *s = hs ? dptr(hs) : 0;
-    struct gobj *br;
+    struct gobj FAR *br;
     BYTE r3 = (BYTE)(rop >> 16), useS, useD, smono, dmono;
     BYTE wn, hn, mx = 0, my = 0, comb = 0, mono;
     PIX P, sbk, dtx, dbk;
@@ -7300,8 +7318,8 @@ short API SelectClipRgn(HDC h, WORD rgn)
         if (!p)
             return 0;
         clip_isect(&d->c, p, d->ox, d->oy);
-        if (!d->mem) {
-            fmemcpy(&dcrg[d - dcv], p, sizeof(struct clip));
+        if (!d->mem && (dcrg_sel || (dcrg_sel = seg_new(NDC * sizeof(struct clip))) != 0)) {
+            fmemcpy(DCRG(d - dcv), p, sizeof(struct clip));
             dcrh[d - dcv] = 1;
         }
     }

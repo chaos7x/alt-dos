@@ -5255,6 +5255,10 @@ short API MessageBox(HWND owner, LPCSTR text, LPCSTR cap, WORD type)
     struct wnd FAR *w, FAR *ow = wptr(owner);
     static MSG msg;
     tr_dump("Aufrufspur vor MessageBox:");
+    if (w16_trace && text) {
+        static const char __far mbt[] = "MessageBox: ";
+        glogfs(mbt, text);
+    }
     switch (type & 15) {
     case 1: ids[0] = 1; ids[1] = 2; nb = 2; break;       /* OKCANCEL    */
     case 2: ids[0] = 3; ids[1] = 4; ids[2] = 5; nb = 3; break;
@@ -5807,12 +5811,67 @@ HWND API SetParent(HWND h, HWND np)
     return old;
 }
 /* DeferWindowPos: sofort ausfuehren, Kennung ist nur ein Merker */
-WORD API BeginDeferWindowPos(short n) { (void)n; return 0x5FF0; }
+/* DeferWindowPos sammelt wie Windows und setzt erst in EndDeferWindowPos
+   alle Lagen (vorher sofort; Excel 5 ordnet so In-Place in Word 6 seine
+   Leisten und Bildlaufleisten an). Block: Anzahl, Platz, je Eintrag 7 Worte
+   (Fenster, Nachfolger, x, y, cx, cy, Flags); gleiches Fenster zweimal
+   wird zusammengefasst wie bei Wine (dlls/user/winpos.c, 2002) */
+DWORD API GlobalLock(WORD h);
+WORD  API GlobalReAlloc(WORD h, DWORD size, WORD flags);
+WORD API BeginDeferWindowPos(short n)
+{
+    WORD hd, FAR *b;
+    if (n < 0)
+        return 0;
+    if (n < 4)
+        n = 4;
+    if (!(hd = GlobalAlloc(0x42, 4 + (DWORD)n * 14)))
+        return 0;
+    b = (WORD FAR *)GlobalLock(hd);
+    b[0] = 0;
+    b[1] = n;
+    return hd;
+}
 WORD API DeferWindowPos(WORD hd, HWND h, HWND after, short x, short y, short cx, short cy, WORD f)
 {
-    return SetWindowPos(h, after, x, y, cx, cy, f) ? hd : 0;
+    WORD FAR *b, FAR *e, i;
+    if (!hd || !wptr(h) || !(b = (WORD FAR *)GlobalLock(hd)))
+        return 0;
+    for (i = 0; i < b[0]; i++) {
+        e = b + 2 + i * 7;
+        if (e[0] != h)
+            continue;
+        if (!(f & 0x0004)) { e[1] = after; e[6] &= ~0x0004; }   /* SWP_NOZORDER */
+        if (!(f & 0x0002)) { e[2] = x; e[3] = y; e[6] &= ~0x0002; }  /* NOMOVE */
+        if (!(f & 0x0001)) { e[4] = cx; e[5] = cy; e[6] &= ~0x0001; } /* NOSIZE */
+        e[6] |= f & 0x00E0;                     /* FRAMECHANGED/SHOW/HIDE */
+        if (!(f & 0x0010))                      /* SWP_NOACTIVATE weg  */
+            e[6] &= ~0x0010;
+        return hd;
+    }
+    if (b[0] == b[1]) {
+        WORD n = b[1] + 8;
+        if (!GlobalReAlloc(hd, 4 + (DWORD)n * 14, 0x42) || !(b = (WORD FAR *)GlobalLock(hd)))
+            return 0;
+        b[1] = n;
+    }
+    e = b + 2 + b[0]++ * 7;
+    e[0] = h; e[1] = after; e[2] = x; e[3] = y; e[4] = cx; e[5] = cy; e[6] = f;
+    return hd;
 }
-BOOL API EndDeferWindowPos(WORD hd) { (void)hd; return 1; }
+BOOL API EndDeferWindowPos(WORD hd)
+{
+    WORD FAR *b, i, n;
+    if (!hd || !(b = (WORD FAR *)GlobalLock(hd)))
+        return 0;
+    n = b[0];
+    for (i = 0; i < n; i++) {
+        WORD FAR *e = (WORD FAR *)GlobalLock(hd) + 2 + i * 7;
+        SetWindowPos(e[0], e[1], e[2], e[3], e[4], e[5], e[6]);
+    }
+    GlobalFree(hd);
+    return 1;
+}
 HWND API GetTopWindow(HWND h)
 {
     HWND API GetWindow(HWND h, WORD cmd);

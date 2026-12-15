@@ -181,12 +181,24 @@ static HRES APIC m_qi(PUNK t, const GUID16 FAR *r, void FAR * FAR *pv)
     return E_NOINTERFACE;
 }
 
-static BYTE ole_init;                           /* CoInitialize-Zaehler  */
+static BYTE ole_init[NWT];                      /* CoInitialize-Zaehler je Task */
 
 /* ======================= COMPOBJ ===================================== */
 DWORD API CoBuildVersion(void) { return 23UL << 16 | 824; }
-HRES API CoInitialize(PUNK m) { (void)m; ole_init++; return ole_init > 1 ? S_FALSE : S_OK; }
-void API CoUninitialize(void) { if (ole_init) ole_init--; }
+/* je Task wie OLE 2: S_FALSE nur, wenn dieselbe Task schon eingerichtet
+   hat (Excel 5 meldet sonst "OLE nicht moeglich", wenn Word schon laeuft) */
+HRES API CoInitialize(PUNK m)
+{
+    (void)m;
+    if (cur_task < 0 || cur_task >= NWT)
+        return S_OK;
+    return ++ole_init[cur_task] > 1 ? S_FALSE : S_OK;
+}
+void API CoUninitialize(void)
+{
+    if (cur_task >= 0 && cur_task < NWT && ole_init[cur_task])
+        ole_init[cur_task]--;
+}
 HRES API CoGetMalloc(DWORD ctx, PUNK FAR *pm)
 {
     (void)ctx;
@@ -196,6 +208,7 @@ HRES API CoGetMalloc(DWORD ctx, PUNK FAR *pm)
 
 /* Klassenregister: was ein Programm mit CoRegisterClassObject anbietet */
 #define NCLS 16
+static const char __far s_creg[] = "OLE: Klasse angemeldet ";
 static struct { GUID16 id; PUNK f; int task; } __far creg[NCLS];
 HRES API CoRegisterClassObject(const GUID16 FAR *id, PUNK f, DWORD ctx, DWORD fl, DWORD FAR *reg)
 {
@@ -211,11 +224,20 @@ HRES API CoRegisterClassObject(const GUID16 FAR *id, PUNK f, DWORD ctx, DWORD fl
     creg[i].f = f;
     creg[i].task = cur_task;
     *reg = i + 1;
+    {
+        WORD w[2];
+        char g[40];
+        ole_meth(f, 1, 2, w);                   /* wie OLE 2: AddRef      */
+        ole_gstr(id, g);
+        glogfs(s_creg, g);
+    }
     return S_OK;
 }
 void ole_task_end(int t)
 {
     WORD i;
+    if (t >= 0 && t < NWT)
+        ole_init[t] = 0;
     for (i = 0; i < NCLS; i++)
         if (creg[i].f && creg[i].task == t)
             creg[i].f = 0;
@@ -229,7 +251,13 @@ HRES API CoRevokeClassObject(DWORD reg)
 {
     if (!reg || reg > NCLS || !creg[(WORD)reg - 1].f)
         return E_INVALIDARG;
-    creg[(WORD)reg - 1].f = 0;
+    {
+        PUNK f = creg[(WORD)reg - 1].f;
+        WORD w[2];
+        creg[(WORD)reg - 1].f = 0;
+        if (creg[(WORD)reg - 1].task == cur_task)
+            ole_meth(f, 2, 2, w);               /* Release                */
+    }
     return S_OK;
 }
 static int creg_find(const GUID16 FAR *id)
@@ -258,6 +286,15 @@ static int clsid_val(const GUID16 FAR *id, const char __far *k, char FAR *b, WOR
     return RegQueryValue(1UL, kb, b, &l) || !b[0];
 }
 #define CO_E_SERVER_EXEC_FAILURE 0x80080005UL
+/* lebt noch eine Task mit dieser Instanz? */
+static int inst_alive(WORD hi)
+{
+    int k;
+    for (k = 0; k < NWT; k++)
+        if (wt[k].used && wt[k].hinst == hi)
+            return 1;
+    return 0;
+}
 HRES API CoGetClassObject(const GUID16 FAR *id, DWORD ctx, void FAR *res, const GUID16 FAR *iid,
                           void FAR * FAR *pv)
 {
@@ -283,14 +320,18 @@ HRES API CoGetClassObject(const GUID16 FAR *id, DWORD ctx, void FAR *res, const 
     /* EXE-Server: mit /Embedding starten, bis er die Klasse anmeldet */
     if (i < 0 && (ctx & 4) && cur_task >= 0 && !clsid_val(id, "LocalServer", b, sizeof(b) - 12)) {
         DWORD t0;
-        WORD n = fstrlen(b);
+        WORD hi, n = fstrlen(b);
         fstrncpy(b + n, " /Embedding", sizeof(b) - n);
         glogfs("OLE: starte ", b);
-        if (WinExec(b, 1) < 32)
+        if ((hi = WinExec(b, 1)) < 32)
             return CO_E_SERVER_EXEC_FAILURE;
+        /* warten, solange der Server lebt (Excel 5 braucht auf langsamen
+           Rechnern lange bis CoRegisterClassObject), hoechstens 3 min */
         t0 = GetTickCount();
-        while ((i = creg_find(id)) < 0 && GetTickCount() - t0 < 30000UL)
+        while ((i = creg_find(id)) < 0 && GetTickCount() - t0 < 180000UL && inst_alive(hi))
             user_sent_wait(cur_task);
+        if (i < 0)
+            glogfn("OLE: Server meldet keine Klasse, Zeit (16 ms) ", (WORD)((GetTickCount() - t0) >> 4));
         if (i < 0)
             return CO_E_SERVER_EXEC_FAILURE;
     }
@@ -392,7 +433,20 @@ HRES API StringFromCLSID(const GUID16 FAR *id, char FAR * FAR *ps)
     ole_gstr(id, s);
     return S_OK;
 }
-HRES API CLSIDFromString(LPCSTR s, GUID16 FAR *id) { return g_parse(s, id); }
+/* wie OLE 2: auch eine ProgID ist gueltig ("Excel.Sheet.5" - Word 6
+   reicht beim Einfuegen eines Objekts den Namen aus der Liste weiter) */
+HRES API CLSIDFromProgID(LPCSTR prog, GUID16 FAR *id);
+HRES API CLSIDFromString(LPCSTR s, GUID16 FAR *id)
+{
+    static BYTE tief;                           /* ProgID -> CLSID nur einmal */
+    HRES r = g_parse(s, id);
+    if (r == CO_E_CLASSSTRING && s && *s != '{' && !tief) {
+        tief = 1;
+        r = CLSIDFromProgID(s, id);
+        tief = 0;
+    }
+    return r;
+}
 HRES API IIDFromString(LPCSTR s, GUID16 FAR *id) { return g_parse(s, id); }
 short API StringFromGUID2(const GUID16 FAR *id, char FAR *s, short n)
 {
@@ -542,8 +596,6 @@ void API ReleaseStgMedium(struct stgm FAR *m)
     m->tymed = 0;
     m->h = 0;
 }
-HRES API CreateOleAdviseHolder(void FAR * FAR *pv) { return no_obj(pv, "OLE2: CreateOleAdviseHolder"); }
-HRES API CreateDataAdviseHolder(void FAR * FAR *pv) { return no_obj(pv, "OLE2: CreateDataAdviseHolder"); }
 /* Kopie eines Datenblocks (Metadatei-/Bitmap-Formate gibt es hier nur
    als globale Bloecke; GDI-Griffe werden nicht kopiert -> 0) */
 WORD API OleDuplicateData(WORD h, WORD cf, WORD fl)

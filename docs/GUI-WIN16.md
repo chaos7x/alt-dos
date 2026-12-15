@@ -4539,6 +4539,52 @@ wie erwartet.
 Offen: OLE2DISP, OleCreateStaticFromData, Hilfe mit F1/Umschalt+F1
 (ContextSensitiveHelp), MDI-Systemkürzel in OleTranslateAccelerator.
 
+## OLE 2 mit Office 4.3c: Excel-Tabelle in Word 6 (15.12.2026, 6.6)
+
+Gegenprobe mit echtem Office (Office 4.3c deutsch, nur unter /tmp zum
+Testen), Microsofts COMPOBJ/OLE2/STORAGE aus dem Suchweg genommen, so
+dass Word 6 und Excel 5 unsere eingebauten Module nutzen. Ergebnis:
+Einfügen > Objekt > Excel 5.0-Tabelle startet Excel mit /Embedding, die
+Tabelle wird In-Place in Word aktiviert (Excel-Symbolleisten und
+Bearbeitungsleiste im Word-Rahmen, gemischtes Menü mit „Daten“, Eingaben
+gehen in die Zellen). Behoben auf dem Weg dorthin:
+
+- **CLSIDFromString** nimmt wie OLE 2 auch ProgIDs („Excel.Sheet.5“);
+  Word gibt sie so weiter (vorher „Server nicht gefunden“).
+- **CoGetClassObject** wartet auf einen EXE-Server, solange dessen Task
+  lebt, höchstens 3 Minuten (vorher 30 s – Excel braucht in QEMU länger).
+  CoRegisterClassObject hält eine Referenz auf die Fabrik und gibt sie
+  mit CoRevokeClassObject frei.
+- **CoInitialize** zählt je Task: vorher bekam Excel als zweite Task
+  S_FALSE und meldete „Objekte verknüpfen und einbetten (OLE) ist nicht
+  möglich“.
+- **Benachrichtigungshalter** (`gui/oleadv.c`, OLE2 38/39): Excel legt
+  die Senken aus IOleObject::Advise und IDataObject::DAdvise darin ab.
+  Ohne sie scheiterten beide mit E_OUTOFMEMORY, und Word lehnte die
+  In-Place-Aktivierung ab (CanInPlaceActivate S_FALSE, Objekt öffnete
+  im eigenen Excel-Fenster). Verhalten nach Wine-20020228
+  `dlls/ole32/oleobj.c` (LGPL) als Landkarte, Code eigen; EnumAdvise
+  gibt E_NOTIMPL.
+- **Gerätekontexte** 24 → 64 Plätze (mehr erlaubt die Kennung 7xxxh
+  nicht), in einem eigenen Segment, die Regionen je DC ebenso, erst bei
+  Bedarf: Word und Excel halten zusammen 14 eigene DCs (CS_OWNDC) und 10
+  Speicher-DCs; danach schlug BeginPaint fehl und Word meldete „Der
+  Arbeitsspeicher reicht nicht aus, um die Grafik anzuzeigen“.
+- **GDI-Objekte** 192 → 1024 Plätze in einem eigenen Segment (DGROUP
+  dadurch 1,5 KB kleiner): CreateFontIndirect gab 0, Excel meldete
+  „Nicht genügend Arbeitsspeicher“.
+- **DeferWindowPos** sammelt wie Windows und setzt erst in
+  EndDeferWindowPos (vorher sofort); gleiches Fenster zweimal wird
+  zusammengefasst wie bei Wine.
+- Mit `SET GUITRACE=1` steht der Text jeder MessageBox im GUI.LOG.
+
+Offen: nach dem Deaktivieren (Esc) zeichnet Word Symbolleisten und Bild
+des Objekts nicht neu; Excel zeigt links oben ein leeres Listenfeld
+(auch allein mit /Embedding); MS Graph 5 (Setup trägt es über die
+STF-Datei ein) und WordArt 2 noch ungeprüft; fehlende OLE2-Einträge für
+Word/Excel: OleConvert* (61/62/70/71), GetConvertStg (82),
+OleRegEnumFormatEtc (91) – bisher nicht aufgerufen.
+
 ## Verlauf aus CLAUDE.md
 
 Aus CLAUDE.md hierher verschoben (08.12.2026, Wunsch des Nutzers: CLAUDE.md
