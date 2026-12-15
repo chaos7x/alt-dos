@@ -13,6 +13,7 @@
 #include "w16log.h"
 #include <dde.h>
 #include <ddeml.h>
+#include <shellapi.h>
 
 static HINSTANCE inst;
 static char s[300];
@@ -745,6 +746,89 @@ static void t_ddeml(void)
     q_clr();
 }
 
+/* ---- OLE 1.0 Server (OLESVR): Anmelden nur fuer registrierte Klassen.
+   SRVRDEMO (SDK) endet unter Windows sofort, solange ServerDemo nicht in
+   der Registrierungsdatenbank steht. Aufruf ueber GetProcAddress, damit
+   keine Importbibliothek noetig ist. ---- */
+typedef WORD (FAR PASCAL *OLEREG)(LPCSTR, LPVOID, DWORD FAR *, HINSTANCE, WORD);
+typedef WORD (FAR PASCAL *OLEREV)(DWORD);
+static int srv_rel;
+WORD CALLBACK __export SvOpen(LPVOID s, DWORD d, LPCSTR n, LPVOID FAR *o)
+{ (void)s; (void)d; (void)n; (void)o; return 19; }
+WORD CALLBACK __export SvCreate(LPVOID s, DWORD d, LPCSTR c, LPCSTR n, LPVOID FAR *o)
+{ (void)s; (void)d; (void)c; (void)n; (void)o; return 19; }
+WORD CALLBACK __export SvTmpl(LPVOID s, DWORD d, LPCSTR c, LPCSTR n, LPCSTR t, LPVOID FAR *o)
+{ (void)s; (void)d; (void)c; (void)n; (void)t; (void)o; return 19; }
+WORD CALLBACK __export SvEdit(LPVOID s, DWORD d, LPCSTR c, LPCSTR n, LPVOID FAR *o)
+{ (void)s; (void)d; (void)c; (void)n; (void)o; return 19; }
+WORD CALLBACK __export SvExit(LPVOID s) { (void)s; return 0; }
+WORD CALLBACK __export SvRelease(LPVOID s) { (void)s; srv_rel++; return 0; }
+WORD CALLBACK __export SvExec(LPVOID s, HGLOBAL h) { (void)s; (void)h; return 19; }
+
+static void t_ole1(void)
+{
+    static FARPROC vt[7];
+    static struct { FARPROC FAR *lpvtbl; } srv;
+    HINSTANCE dll;
+    OLEREG reg;
+    OLEREV rev;
+    DWORD lh;
+    WORD r;
+    int i;
+    lg_group("IPC.Ole1");
+    dll = LoadLibrary("OLESVR.DLL");
+    reg = (OLEREG)GetProcAddress(dll, "OLEREGISTERSERVER");
+    rev = (OLEREV)GetProcAddress(dll, "OLEREVOKESERVER");
+    lg_yes("geladen", (UINT)dll > 32 && reg && rev);
+    if ((UINT)dll <= 32 || !reg || !rev)
+        return;
+    vt[0] = MakeProcInstance((FARPROC)SvOpen, inst);
+    vt[1] = MakeProcInstance((FARPROC)SvCreate, inst);
+    vt[2] = MakeProcInstance((FARPROC)SvTmpl, inst);
+    vt[3] = MakeProcInstance((FARPROC)SvEdit, inst);
+    vt[4] = MakeProcInstance((FARPROC)SvExit, inst);
+    vt[5] = MakeProcInstance((FARPROC)SvRelease, inst);
+    vt[6] = MakeProcInstance((FARPROC)SvExec, inst);
+    srv.lpvtbl = vt;
+    RegDeleteKey(HKEY_CLASSES_ROOT, "RIpcSrv");
+    lh = 0;
+    r = reg("RIpcSrv", (LPVOID)&srv, &lh, inst, 0);
+    lg_num("Server.unbekannt", r);
+    lg_yes("Server.unbekannt.lh0", lh == 0);
+    if (r == 0 || r == 1) {
+        rev(lh);
+        pump();
+    }
+    RegSetValue(HKEY_CLASSES_ROOT, "RIpcSrv", REG_SZ, "R Test", 6);
+    RegSetValue(HKEY_CLASSES_ROOT, "RIpcSrv\\protocol\\StdFileEditing\\server",
+                REG_SZ, "r_ipc.exe", 9);
+    lh = 0;
+    r = reg("RIpcSrv", (LPVOID)&srv, &lh, inst, 0);
+    lg_num("Server.registriert", r);
+    lg_yes("Server.registriert.lh", lh != 0);
+    if (r == 0) {
+        srv_rel = 0;
+        r = rev(lh);
+        for (i = 0; i < 20 && !srv_rel; i++)
+            pump();
+        lg_num("Revoke", r);
+        lg_num("Revoke.Release", srv_rel);
+    }
+    RegSetValue(HKEY_CLASSES_ROOT, "RIpcNur", REG_SZ, "Nur Name", 8);
+    lh = 0;
+    r = reg("RIpcNur", (LPVOID)&srv, &lh, inst, 0);
+    lg_num("Server.ohneProtokoll", r);
+    if (r == 0) {
+        srv_rel = 0;
+        rev(lh);
+        for (i = 0; i < 20 && !srv_rel; i++)
+            pump();
+    }
+    RegDeleteKey(HKEY_CLASSES_ROOT, "RIpcSrv");
+    RegDeleteKey(HKEY_CLASSES_ROOT, "RIpcNur");
+    FreeLibrary(dll);
+}
+
 int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
 {
     static WNDCLASS wc;
@@ -771,6 +855,7 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     t_hook();
     t_dde();
     t_ddeml();
+    t_ole1();
     lg_close();
     if (cmd && (cmd[0] == '/' || cmd[0] == '-') && (cmd[1] == 'x' || cmd[1] == 'X'))
         ExitWindows(0, 0);

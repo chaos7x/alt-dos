@@ -366,6 +366,16 @@ BOOL API IsDialogMessage(HWND d, MSG FAR *m)
                 return 1;
             }
         }
+        /* Kind-Dialog ohne passendes Kuerzel: Menue des Hauptfensters
+           (DDK PRNTTEST, R_DLG Kind.*); Windows 3.1 geht dabei an der
+           Fensterprozedur des Hauptfensters vorbei */
+        if (m->message == WM_SYSCHAR && dw && (dw->style & 0x40000000UL)) {
+            HWND top = d;
+            while (wptr(top) && (wptr(top)->style & 0x40000000UL) && GetParent(top))
+                top = GetParent(top);
+            if (top != d)
+                DefWindowProc(top, 0x0112, 0xF100, (BYTE)m->wParam);
+        }
         if (m->message == WM_SYSCHAR)
             return 1;
     }
@@ -1039,24 +1049,29 @@ LONG WPROC button_proc(HWND h, WORD m, WORD wp, DWORD lp)
         int foc = GetFocus() == h, dn = w->extra[0] & 1, ck = w->extra[1];
         RECT rc;
         HBRUSH cb = 0;
+        short bl = l, tl = l + 18;              /* Kaestchen, Text           */
         GetClientRect(h, &rc);
+        if (w->style & 0x0020) {                /* BS_LEFTTEXT: Text links,  */
+            bl = r - 12;                        /* Kaestchen/Kreis rechts    */
+            tl = l + 2;                         /* (DTA aus dem DDK)         */
+        }
         if (BS_TYPE(w) != 0x0B)                 /* 3.1: Knopf, Kaestchen, Rahmen */
             cb = ctl_color(h, dc, 3, 0, &fg);   /* fragen CTLCOLOR_BTN    */
         switch (BS_TYPE(w)) {
         case 2: case 3: case 5: case 6:                     /* Kaestchen     */
             if (cb) FillRect(dc, &rc, cb); else
             dc_rawfill(dc, l, t, r, b, 15);
-            frame(dc, l, ky + 2, l + 12, ky + 14, 0);
+            frame(dc, bl, ky + 2, bl + 12, ky + 14, 0);
             if (ck == 1) {
                 short k;
                 for (k = 0; k < 8; k++) {
-                    dc_rawfill(dc, l + 2 + k, ky + 4 + k, l + 3 + k, ky + 5 + k, 0);
-                    dc_rawfill(dc, l + 9 - k, ky + 4 + k, l + 10 - k, ky + 5 + k, 0);
+                    dc_rawfill(dc, bl + 2 + k, ky + 4 + k, bl + 3 + k, ky + 5 + k, 0);
+                    dc_rawfill(dc, bl + 9 - k, ky + 4 + k, bl + 10 - k, ky + 5 + k, 0);
                 }
             } else if (ck == 2)
-                dc_rawfill(dc, l + 2, ky + 4, l + 10, ky + 12, 7);
-            mtxt(dc, f, l + 18, ty, w_text(w), fg);
-            if (foc) frame(dc, l + 16, ty, l + 20 + tw, ty + fh, 7);
+                dc_rawfill(dc, bl + 2, ky + 4, bl + 10, ky + 12, 7);
+            mtxt(dc, f, tl, ty, w_text(w), fg);
+            if (foc) frame(dc, tl - 2, ty, tl + 2 + tw, ty + fh, 7);
             break;
         case 4: case 9: {                                   /* Optionsfeld   */
             static const BYTE rr[12][2] = { {4,8},{2,10},{1,11},{1,11},{0,12},{0,12},
@@ -1065,15 +1080,15 @@ LONG WPROC button_proc(HWND h, WORD m, WORD wp, DWORD lp)
             if (cb) FillRect(dc, &rc, cb); else
             dc_rawfill(dc, l, t, r, b, 15);
             for (k = 0; k < 12; k++) {
-                dc_rawfill(dc, l + rr[k][0], ky + 2 + k, l + rr[k][0] + 1, ky + 3 + k, 0);
-                dc_rawfill(dc, l + rr[k][1] - 1, ky + 2 + k, l + rr[k][1], ky + 3 + k, 0);
+                dc_rawfill(dc, bl + rr[k][0], ky + 2 + k, bl + rr[k][0] + 1, ky + 3 + k, 0);
+                dc_rawfill(dc, bl + rr[k][1] - 1, ky + 2 + k, bl + rr[k][1], ky + 3 + k, 0);
             }
-            dc_rawfill(dc, l + 4, ky + 2, l + 8, ky + 3, 0);
-            dc_rawfill(dc, l + 4, ky + 13, l + 8, ky + 14, 0);
+            dc_rawfill(dc, bl + 4, ky + 2, bl + 8, ky + 3, 0);
+            dc_rawfill(dc, bl + 4, ky + 13, bl + 8, ky + 14, 0);
             if (ck)
-                dc_rawfill(dc, l + 4, ky + 6, l + 8, ky + 10, 0);
-            mtxt(dc, f, l + 18, ty, w_text(w), fg);
-            if (foc) frame(dc, l + 16, ty, l + 20 + tw, ty + fh, 7);
+                dc_rawfill(dc, bl + 4, ky + 6, bl + 8, ky + 10, 0);
+            mtxt(dc, f, tl, ty, w_text(w), fg);
+            if (foc) frame(dc, tl - 2, ty, tl + 2 + tw, ty + fh, 7);
             break;
         }
         case 7:                                             /* Gruppenrahmen */

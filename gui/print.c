@@ -271,6 +271,7 @@ static struct prn {
     BYTE  ps, pgh;              /* PostScript; Seitenkopf schon geschrieben */
     BYTE  ctld;                 /* Ausgabe an LPT/COM: Strg+D am Ende    */
     BYTE  spool;                /* Auftrag geht in eine Spooldatei       */
+    BYTE  lz;                   /* Datei erst beim ersten Schreiben anlegen (Name in spf) */
     char  port[8];              /* dahin dann (LPT1)                     */
     char  spf[64];              /* Spooldatei                            */
     BYTE  a85n, a85c;           /* ASCII85: Bytes in a85b, Zeichen in der Zeile */
@@ -547,6 +548,12 @@ short prn_caps(HDC h, short i)
 /* ---- Ausgabe -------------------------------------------------------- */
 static void flush(struct prn *p)
 {
+    if (p->lz && p->on) {               /* Ausgabedatei jetzt anlegen    */
+        p->lz = 0;
+        p->fh = _lcreat(p->spf, 0);
+        if (p->fh == 0xFFFF)
+            p->err = 1;
+    }
     if (p->on && p->fh != 0xFFFF && !p->err &&
         _lwrite(p->fh, (LPCSTR)ob, p->on) != p->on)
         p->err = 1;
@@ -694,14 +701,25 @@ static int out_open(struct prn *p, LPCSTR o)
     p->spool = 0;
     if (p->ctld && fstrlen(n) <= 5 && spool_open(p, n))
         return 1;
+    p->on = 0;
+    if (!p->ctld && fstrlen(n) < sizeof(p->spf)) {
+        /* Datei wie Windows 3.1 erst mit der Ausgabe anlegen: ein
+           abgebrochener Auftrag ohne Seite laesst die Datei des vorigen
+           stehen (DDK PRNTTEST: AbortDoc-Test nach dem Testdruck) */
+        fstrcpy(p->spf, n);
+        p->lz = 1;
+        p->err = 0;
+        return 1;
+    }
     p->fh = _lcreat(n, 0);
     p->err = p->fh == 0xFFFF;
-    p->on = 0;
     return !p->err;
 }
 static void out_close(struct prn *p)
 {
-    if (p->fh == 0xFFFF)
+    if (p->lz && !p->on)                /* nie geschrieben: nichts anlegen */
+        p->lz = 0;
+    if (p->fh == 0xFFFF && !p->lz)
         return;
     flush(p);
     _lclose(p->fh);
@@ -1126,6 +1144,10 @@ static short doc_abort(struct prn *p)
         return -1;
     if (!p->doc)
         return 1;
+    if (p->lz && !p->npage) {                   /* nichts ausgegeben:    */
+        p->lz = 0;                              /* Datei nicht anlegen   */
+        p->on = 0;
+    }
     out_close(p);
     if (p->spool) {                             /* nichts drucken        */
         DeleteFile(p->spf);

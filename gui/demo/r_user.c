@@ -798,6 +798,7 @@ static void t_mbar(void)
 }
 
 static void kindtitel(void);
+static void t_scroll(void);
 
 /* Ueberlappte Fenster ohne WS_CAPTION (SDK-Beispiel EXPENSE): Windows 3.1
    ergaenzt WS_CAPTION und WS_CLIPSIBLINGS, Popups bleiben, wie sie sind */
@@ -835,6 +836,7 @@ static void t_ovl(void)
     ovl("Popup", WS_POPUP | WS_SYSMENU);
     ovl("PopupRand", WS_POPUP | WS_BORDER);
     kindtitel();
+    t_scroll();
     UnregisterClass("R_CWDef", inst);
 }
 
@@ -862,6 +864,46 @@ static void kindtitel(void)
     ReleaseDC(k, d);
     lg_yes("KindTitel.Hauptfenster.aktiv", GetActiveWindow() == w);
     DestroyWindow(w);
+}
+
+/* ScrollWindow und Kindfenster: unsichtbar/sichtbar, mit/ohne Rechteck.
+   FontEdit rollt seinen Oeffnen-Dialog in WM_INITDIALOG, solange er noch
+   unsichtbar ist - Windows 3.1 tut dann nichts */
+static int kid_y(HWND k, HWND w)
+{
+    RECT r;
+    POINT p;
+    GetWindowRect(k, &r);
+    p.x = r.left; p.y = r.top;
+    ScreenToClient(w, &p);
+    return p.y;
+}
+static void scr1(LPCSTR key, int vis, int rect, DWORD xs)
+{
+    HWND w, k;
+    RECT r;
+    char b[40];
+    w = CreateWindow("R_CWDef", "S", WS_OVERLAPPEDWINDOW | xs | (vis ? WS_VISIBLE : 0), 20, 20,
+                     300, 200, 0, 0, inst, NULL);
+    k = CreateWindow("R_CWDef", "K", WS_CHILD | WS_BORDER | WS_VISIBLE,
+                     10, 50, 100, 40, w, (HMENU)5, inst, NULL);
+    if (vis)
+        UpdateWindow(w);
+    GetClientRect(w, &r);
+    ScrollWindow(w, 0, -30, rect ? (RECT FAR *)&r : (RECT FAR *)0, (RECT FAR *)0);
+    { MSG ms; int i; for (i = 0; i < 50 && PeekMessage(&ms, 0, 0, 0, PM_REMOVE); i++) DispatchMessage(&ms); }
+    lstrcpy(b, key);
+    lg_num(b, kid_y(k, w));
+    DestroyWindow(w);
+}
+static void t_scroll(void)
+{
+    lg_group("USER.Scroll");
+    scr1("Kind.unsichtbar.null", 0, 0, 0);
+    scr1("Kind.unsichtbar.rect", 0, 1, 0);
+    scr1("Kind.sichtbar.null", 1, 0, 0);
+    scr1("Kind.sichtbar.rect", 1, 1, 0);
+    scr1("Kind.clipchildren.null", 1, 0, WS_CLIPCHILDREN);
 }
 
 int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)

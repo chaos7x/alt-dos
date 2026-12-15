@@ -528,8 +528,23 @@ static void t_lage(void)
     lage("Overlapped", WS_CAPTION | WS_SYSMENU, 10, 10, P);
 }
 
+static int syslog;                      /* WM_SYSCOMMAND von P mitschreiben */
+
 LRESULT CALLBACK __export PProc(HWND h, UINT m, WPARAM w, LPARAM l)
 {
+    if (syslog && m == WM_INITMENU)
+        add("P.INITMENU");
+    if (syslog && m == WM_COMMAND) {
+        char t[32];
+        wsprintf(t, "P.CMD(%u)", w);
+        add(t);
+    }
+    if (m == WM_SYSCOMMAND && syslog) { /* nicht weiter (kein Menue)  */
+        char t[32];
+        wsprintf(t, "P.SYSCMD(%X/%lX)", w, l);
+        add(t);
+        return 0;
+    }
     if (m == WM_USER + 7) {             /* Dialog laeuft modal: anstossen */
         HWND d = GetLastActivePopup(h);
         if (d && d != h)
@@ -539,6 +554,48 @@ LRESULT CALLBACK __export PProc(HWND h, UINT m, WPARAM w, LPARAM l)
         return 0;
     }
     return DefWindowProc(h, m, w, l);
+}
+
+/* Dialog als Kindfenster (PRNTTEST aus dem DDK: Hauptfenster mit Menue,
+   darin ein nichtmodaler Kind-Dialog): Alt+Buchstabe ohne Kuerzel im
+   Dialog oeffnet das Menue des Hauptfensters - Windows 3.1 ruft dabei
+   die Fensterprozedur des Hauptfensters nicht mit WM_SYSCOMMAND */
+#pragma aux regcall "^" __parm [__ax] [__bx] [__cx] [__dx] __value [__ax] __modify []
+void __far keybd_event(UINT ax, UINT bx);
+#pragma aux (regcall) keybd_event
+static void kalt(UINT vk)               /* Alt+Taste als echte Eingabe   */
+{
+    UINT sa = MapVirtualKey(VK_MENU, 0), sc = MapVirtualKey(vk, 0);
+    keybd_event(VK_MENU, sa);
+    keybd_event(vk, sc);
+    keybd_event(0x8000 | vk, sc);
+    keybd_event(0x8000 | VK_MENU, sa);
+}
+static void t_kind(void)
+{
+    HMENU hm = CreateMenu();
+    AppendMenu(hm, MF_STRING, 900, "&Ende");
+    SetMenu(P, hm);
+    t_begin(WS_CHILD | WS_VISIBLE, 0, 0, 200, 60, "");
+    t_item(50, 5, 80, 12, 102, WS_VISIBLE | WS_BORDER | WS_TABSTOP | ES_AUTOHSCROLL, 0x81, "Text");
+    t_item(5, 22, 60, 10, 107, WS_VISIBLE | WS_TABSTOP | BS_AUTOCHECKBOX, 0x80, "&Kasten");
+    D = CreateDialogIndirect(inst, (LPCSTR)tb, P, (DLGPROC)dproc);
+    lg_yes("Kind.ok", D != 0);
+    if (!D)
+        return;
+    focus(102);
+    syslog = 1;
+    start(); chr(WM_SYSCHAR, 'e'); stop("Kind.Alt.e");
+    start(); chr(WM_SYSCHAR, 'k'); stop("Kind.Alt.k");
+    focus(102);
+    start(); kalt('E'); stop("Kind.echt.Alt.e");
+    focus(102);
+    start(); kalt('Q'); stop("Kind.echt.Alt.q");
+    syslog = 0;
+    SetMenu(P, 0);
+    DestroyWindow(D);
+    D = 0;
+    DestroyMenu(hm);
 }
 
 int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
@@ -564,6 +621,7 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     t_init();
     t_modal();
     t_lage();
+    t_kind();
     FreeProcInstance(dproc);
     FreeProcInstance(eproc);
     DestroyWindow(P);

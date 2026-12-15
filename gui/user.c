@@ -2705,9 +2705,19 @@ void rg_keybd(void)
         keystate[vk] = 0x80;
     if (!h)
         return;
+    if ((keystate[0x12] & 0x80) && vk != 0x12)
+        lp |= 0x20000000UL;             /* Alt gedrueckt                 */
     m = keystate[0x12] & 0x80 ? (up ? 0x0105 : WM_SYSKEYDOWN)
                               : (up ? WM_KEYUP : WM_KEYDOWN);
     post_msg(h, m, vk, lp);
+    if (!up && vk != 0x12 && (keystate[0x12] & 0x80) &&
+        ((vk >= 'A' && vk <= 'Z') || (vk >= '0' && vk <= '9') || vk == ' ')) {
+        /* Alt+Taste -> WM_SYSCHAR wie TranslateMessage (R_DLG
+           Kind.echt.*) */
+        ch = (BYTE)(vk >= 'A' && vk <= 'Z' && !(keystate[0x10] & 0x80) ? vk + 32 : vk);
+        key_char(h, WM_SYSCHAR, ch, lp);
+        return;
+    }
     if (up || (keystate[0x12] & 0x80))
         return;
     if (vk >= 'A' && vk <= 'Z')
@@ -4363,7 +4373,17 @@ LONG API DefWindowProc(HWND h, WORD m, WORD wp, DWORD lp)
             sys_menu(h, 0);
         else if ((wp & 0xFFF0) == SC_KEYMENU) {
             short k = LOWORD(lp) ? menu_mnemonic(w->menu, (BYTE)lp) : -1;
-            if (LOWORD(lp) && k < 0)
+            if (LOWORD(lp) && k < 0 && w->menu) {
+                /* wie Windows 3.1 (R_DLG Kind.echt.Alt.q): Menue-Modus
+                   mit WM_INITMENU, WM_MENUCHAR fragt das Programm */
+                LONG r;
+                send_msg(h, 0x0116, w->menu, 0);
+                r = send_msg(h, 0x0120, (BYTE)lp, MAKELONG(0, w->menu));
+                if (HIWORD(r) == 2 && wptr(h))
+                    menu_track(h, LOWORD(r), 1);
+                else
+                    MessageBeep_c();
+            } else if (LOWORD(lp) && k < 0)
                 MessageBeep_c();
             else
                 menu_track(h, k, 1);

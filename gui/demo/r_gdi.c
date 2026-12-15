@@ -1316,6 +1316,232 @@ static void cleanup(void)
     DeleteObject(bm); DeleteObject(bf); DeleteObject(sbm); DeleteObject(sbf);
 }
 
+/* ROP3 wie DTA aus dem DDK (Options/ROP3s): Quelle gelb, Ziel cyan,
+   Muster magenta, Ergebnis als Farbnummer 0-F. Die Treiber von Windows
+   werten das untere Wort des ROP-Codes aus, daher nur vollstaendige
+   Codes: die benannten aus WINDOWS.H, dazu DPSoon und PSDPxax */
+static char c16(COLORREF c)
+{
+    static const COLORREF t[16] = {
+        RGB(0,0,0), RGB(128,0,0), RGB(0,128,0), RGB(128,128,0), RGB(0,0,128),
+        RGB(128,0,128), RGB(0,128,128), RGB(128,128,128), RGB(192,192,192),
+        RGB(255,0,0), RGB(0,255,0), RGB(255,255,0), RGB(0,0,255),
+        RGB(255,0,255), RGB(0,255,255), RGB(255,255,255) };
+    int i;
+    for (i = 0; i < 16; i++)
+        if (t[i] == (c & 0xFFFFFFUL))
+            return "0123456789ABCDEF"[i];
+    return '?';
+}
+static void rop3map(void)
+{
+    static const DWORD rc[17] = {
+        0x00000042UL, 0x00010289UL, 0x001100A6UL, 0x00330008UL, 0x00440328UL,
+        0x00550009UL, 0x005A0049UL, 0x00660046UL, 0x008800C6UL, 0x00B8074AUL,
+        0x00BB0226UL, 0x00C000CAUL, 0x00CC0020UL, 0x00EE0086UL, 0x00F00021UL,
+        0x00FB0A09UL, 0x00FF0062UL };
+    HDC s = GetDC(0);
+    HDC qs = CreateCompatibleDC(s);
+    HBITMAP qb = CreateCompatibleBitmap(s, 4, 4), oq;
+    HBRUSH by = CreateSolidBrush(RGB(255, 255, 0));
+    HBRUSH bc = CreateSolidBrush(RGB(0, 255, 255));
+    HBRUSH bp = CreateSolidBrush(RGB(255, 0, 255)), ob;
+    RECT r;
+    char key[16], q[4];
+    int i;
+    ReleaseDC(0, s);
+    oq = SelectObject(qs, qb);
+    SetRect(&r, 0, 0, 4, 4);
+    FillRect(qs, &r, by);
+    lg_group("GDI.Rop3");
+    ob = SelectObject(df, bp);
+    for (i = 0; i < 17; i++) {
+        SetRect(&r, 0, 0, 4, 4);
+        FillRect(df, &r, bc);
+        BitBlt(df, 0, 0, 4, 4, qs, 0, 0, rc[i]);
+        q[0] = c16(GetPixel(df, 1, 1));
+        q[1] = 0;
+        wsprintf(key, "%02X", (int)HIWORD(rc[i]));
+        lg_raw(key, q);
+    }
+    SelectObject(df, ob);
+    s = GetDC(0);                       /* dasselbe auf dem Bildschirm */
+    ob = SelectObject(s, bp);
+    for (i = 0; i < 17; i++) {
+        SetRect(&r, 0, 0, 4, 4);
+        FillRect(s, &r, bc);
+        BitBlt(s, 0, 0, 4, 4, qs, 0, 0, rc[i]);
+        q[0] = c16(GetPixel(s, 1, 1));
+        q[1] = 0;
+        wsprintf(key, "Schirm.%02X", (int)HIWORD(rc[i]));
+        lg_raw(key, q);
+    }
+    SelectObject(s, ob);
+    ReleaseDC(0, s);
+    SelectObject(qs, oq);
+    DeleteDC(qs);
+    DeleteObject(qb);
+    DeleteObject(by);
+    DeleteObject(bc);
+    DeleteObject(bp);
+}
+
+/* Rasteroperationen mit Grau in 16 Farben: Windows rechnet auf den
+   Ebenenbits (808080 = 0111, C0C0C0 = 1000) - DDK DTA ROP3-Test */
+static void rop3g1(HDC h, const char *pre, int i, COLORREF dc, COLORREF sc,
+                   COLORREF pc, DWORD rop)
+{
+    HDC s = GetDC(0);
+    HDC qs = CreateCompatibleDC(s);
+    HBITMAP qb = CreateCompatibleBitmap(s, 4, 4), oq;
+    HBRUSH bd = CreateSolidBrush(dc), bs = CreateSolidBrush(sc);
+    HBRUSH bp = CreateSolidBrush(pc), ob;
+    RECT r;
+    char key[24], q[4];
+    ReleaseDC(0, s);
+    oq = SelectObject(qs, qb);
+    SetRect(&r, 0, 0, 4, 4);
+    FillRect(qs, &r, bs);
+    FillRect(h, &r, bd);
+    ob = SelectObject(h, bp);
+    BitBlt(h, 0, 0, 4, 4, qs, 0, 0, rop);
+    q[0] = c16(GetPixel(h, 1, 1));
+    q[1] = 0;
+    wsprintf(key, "%s%d.%02X", (LPSTR)pre, i, (int)HIWORD(rop));
+    lg_raw(key, q);
+    SelectObject(h, ob);
+    SelectObject(qs, oq);
+    DeleteDC(qs);
+    DeleteObject(qb);
+    DeleteObject(bd);
+    DeleteObject(bs);
+    DeleteObject(bp);
+}
+static void rop3grau(void)
+{
+    static const COLORREF t[9][3] = {
+        { RGB(192,192,192), RGB(255,0,0), 0 },
+        { RGB(128,128,128), RGB(255,255,0), 0 },
+        { RGB(128,128,0), RGB(0,0,128), 0 },
+        { RGB(192,192,192), RGB(128,128,128), 0 },
+        { RGB(255,255,0), RGB(0,0,255), 0 },
+        { 0, RGB(0,255,255), RGB(192,192,192) },
+        { RGB(255,0,255), 0, RGB(128,128,128) },
+        { RGB(0,0,128), RGB(192,192,192), 0 },
+        { RGB(0,255,0), RGB(128,128,128), RGB(255,0,0) } };
+    static const DWORD rc[9] = {
+        0x008800C6UL, 0x008800C6UL, 0x00EE0086UL, 0x00660046UL, 0x00660046UL,
+        0x00C000CAUL, 0x005A0049UL, 0x00440328UL, 0x00B8074AUL };
+    HDC s;
+    int i;
+    lg_group("GDI.Rop3.Grau");
+    for (i = 0; i < 9; i++)
+        rop3g1(df, "", i, t[i][0], t[i][1], t[i][2], rc[i]);
+    s = GetDC(0);
+    for (i = 0; i < 9; i++)
+        rop3g1(s, "Schirm.", i, t[i][0], t[i][1], t[i][2], rc[i]);
+    ReleaseDC(0, s);
+}
+
+/* GetBitmapBits/SetBitmapBits einer farbigen (geraetabhaengigen) Bitmap:
+   Aufbau der Bytes (DTA aus dem DDK rechnet ROP3 darauf nach) */
+static void bmbits(void)
+{
+    static const COLORREF c[16] = {
+        RGB(0,0,0), RGB(255,0,0), RGB(0,255,0), RGB(0,0,255),
+        RGB(255,255,255), RGB(255,255,0), RGB(0,255,255), RGB(128,128,128),
+        RGB(128,0,0), RGB(0,128,0), RGB(0,0,128), RGB(192,192,192),
+        RGB(255,0,255), RGB(128,128,0), RGB(0,128,128), RGB(128,0,128) };
+    HDC s = GetDC(0);
+    HDC q = CreateCompatibleDC(s);
+    HBITMAP b = CreateCompatibleBitmap(s, 8, 2), b2 = CreateCompatibleBitmap(s, 8, 2), ob;
+    BITMAP bo;
+    static BYTE buf[64];
+    char key[24], v[24];
+    DWORD n;
+    int i;
+    ReleaseDC(0, s);
+    lg_group("GDI.BmBits");
+    ob = SelectObject(q, b);
+    for (i = 0; i < 16; i++)
+        SetPixel(q, i & 7, i >> 3, c[i]);
+    SelectObject(q, ob);
+    GetObject(b, sizeof(bo), &bo);
+    lg_num("Breite.Bytes", bo.bmWidthBytes);
+    lg_num("Ebenen", bo.bmPlanes);
+    lg_num("BitsProPunkt", bo.bmBitsPixel);
+    fill(buf, 0xEE, sizeof(buf));
+    n = GetBitmapBits(b, sizeof(buf), buf);
+    lg_num("Get", (long)n);
+    lg_bytes("Get.Bytes", buf, (int)(n > 0 && n <= 32 ? n : 16));
+    n = GetBitmapBits(b, 3, buf);
+    lg_num("Get.3", (long)n);
+    GetBitmapBits(b, sizeof(buf), buf);
+    lg_num("Set", (long)SetBitmapBits(b2, sizeof(buf), buf));
+    ob = SelectObject(q, b2);
+    for (i = 0; i < 16; i++)
+        v[i] = c16(GetPixel(q, i & 7, i >> 3));
+    v[16] = 0;
+    lg_raw("Set.Punkte", v);
+    SelectObject(q, ob);
+    DeleteObject(b2);
+    DeleteObject(b);
+    DeleteDC(q);
+    (void)key;
+}
+
+/* EnumObjects (DDK PRNTTEST zaehlt Stifte und Pinsel des Geraets):
+   LOGPEN Stil/Breite/Farbe, LOGBRUSH Stil/Farbe/Schraffur */
+static int eo_n, eo_a[4];
+static char eo_s[4][200];
+int CALLBACK __export EoProc(LPVOID o, LPARAM l)
+{
+    WORD FAR *w = (WORD FAR *)o;
+    char t[24];
+    int j;
+    char *z = 0;
+    for (j = 0; j < 4; j++)             /* je Zeile 10 ab eo_a[j]       */
+        if (eo_n >= eo_a[j] && eo_n < eo_a[j] + 10)
+            z = eo_s[j];
+    if (z) {
+        if (l == 1)
+            wsprintf(t, " %X/%X/%lX", w[0], w[1], *(DWORD FAR *)(w + 3));
+        else
+            wsprintf(t, " %X/%lX/%X", w[0], *(DWORD FAR *)(w + 1), w[3]);
+        lstrcat(z, t);
+    }
+    eo_n++;
+    return 1;
+}
+static void enumobj(HINSTANCE hi)
+{
+    FARPROC fp = MakeProcInstance((FARPROC)EoProc, hi);
+    HDC s = GetDC(0);
+    char key[24];
+    int k, r;
+    lg_group("GDI.EnumObj");
+    for (k = 1; k <= 2; k++) {
+        static const int a1[4] = { 0, 10, 60, 70 }, a2[4] = { 0, 120, 130, 211 };
+        int j;
+        eo_n = 0;
+        for (j = 0; j < 4; j++) {
+            eo_a[j] = k == 1 ? a1[j] : a2[j];
+            eo_s[j][0] = 0;
+        }
+        r = EnumObjects(s, k, (GOBJENUMPROC)fp, (LPSTR)(DWORD)k);
+        wsprintf(key, "%s.rueck", (LPSTR)(k == 1 ? "Stift" : "Pinsel"));
+        lg_num(key, r);
+        wsprintf(key, "%s.Anzahl", (LPSTR)(k == 1 ? "Stift" : "Pinsel"));
+        lg_num(key, eo_n);
+        for (j = 0; j < 4; j++) {
+            wsprintf(key, "%s.%d", (LPSTR)(k == 1 ? "Stift" : "Pinsel"), eo_a[j]);
+            lg_raw(key, eo_s[j][0] ? eo_s[j] + 1 : "-");
+        }
+    }
+    ReleaseDC(0, s);
+    FreeProcInstance(fp);
+}
+
 int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
 {
     (void)hp; (void)cmd; (void)show;
@@ -1378,6 +1604,10 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     ellflach();
     ellrechts();
     ellring();
+    rop3map();
+    rop3grau();
+    bmbits();
+    enumobj(hi);
     cleanup();
     lg_close();
     return 0;

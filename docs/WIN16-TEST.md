@@ -1450,6 +1450,53 @@ das fertige DBWIN des SDK läuft). Gewollt anders: ein Programm, dem
 eine DLL fehlt, startet AT-DOS trotzdem und beendet es erst beim
 ersten Aufruf; Windows meldet „Datei nicht gefunden“ und startet nicht.
 
+Dritter Durchgang: die Reste aus den SDK-Beispielen und die Prüfprogramme
+des DDK (DCT_PCT: DTA, DISPTEST, PRNTTEST) in beiden Systemen – wieder
+nur unter /tmp. Daraus:
+
+- **GDI.Rop3**, **GDI.Rop3.Schirm**, **GDI.Rop3.Grau** (R_GDI): mit 16
+  Farben rechnet Windows die 256 Rasteroperationen auf den rohen
+  Ebenenbits, in denen 808080 = 0111 und C0C0C0 = 1000 liegt (bei AT-DOS
+  Index 7 und 8 vertauscht). Sobald zwei Operanden echte Farbbits tragen
+  (Ziel, nicht einfarbige Quelle, gerasterter Pinsel), vertauscht
+  `blt_i` 7/8 vor und nach der Rechnung (`sw78`); der schnelle Weg
+  bleibt für alles andere. DTA meldet danach „ROP3 Test Complete“.
+- **GDI.BmBits** (R_GDI): GetBitmapBits/SetBitmapBits einer Bitmap mit
+  vier Ebenen liefern Zeile für Zeile die Ebenen hintereinander wie
+  Windows, mit derselben 7/8-Vertauschung (`bm_bits4` in gdi.c).
+- **GDI.EnumObj** (R_GDI): EnumObjects auf dem VGA-Schirm liefert 80
+  Stifte (Stil 0–4 je 16 Farben in Windows-Reihenfolge) und 221 Pinsel
+  (125 Vollfarben aus den Stufen FF C0 80 40 00, dann Schraffur 5 bis 0
+  mit je 16 Farben); Rückgabe ist der Wert des Rückrufs. Drucker-DCs
+  liefern nur Schwarz und Weiß (10 Stifte, 14 Pinsel). Vorher fehlte die
+  Funktion (DTA, PRNTTEST „Object Selection“ leer).
+- **USER.Dlg.Kind.*** (R_DLG): Alt+Buchstabe in einem Kind-Dialog ohne
+  passendes Kürzel öffnet das Menü des obersten Elternfensters; Windows
+  schickt dabei WM_INITMENU und WM_COMMAND, kein WM_SYSCOMMAND an die
+  Fensterprozedur; ohne Treffer WM_INITMENU, WM_MENUCHAR und
+  WM_MENUSELECT (DTA, PRNTTEST: Hauptfenster mit Kind-Dialog). Dazu
+  erzeugt keybd_event mit gedrückter Alt-Taste WM_SYSCHAR wie die
+  Tastatur.
+- **USER.Scroll** (R_USER): ScrollWindow auf ein unsichtbares Fenster
+  tut nichts (STRESS schob Inhalt in verdeckte Fenster).
+- **IPC.Ole1** (R_IPC): OleRegisterServer prüft die Registrierung
+  (`Klasse\protocol\StdFileEditing\server`) und meldet ohne Eintrag
+  OLE_ERROR_CLASS; OleRevokeServer ruft Release des Servers (SRVRDEMO
+  endete unter AT-DOS nicht).
+
+Ohne eigenen Messfall: Druckknöpfe mit BS_LEFTTEXT setzen den Text links
+vom Kästchen, Menüeinträge mit Tabulator stellen den Teil dahinter
+linksbündig in eine gemeinsame Spalte (FontEdit, Menüs aus den
+Beispielen), und ein Druckauftrag in eine Datei legt die Datei erst mit
+der ersten Ausgabe an – ein abgebrochener Auftrag ohne Seite (AbortDoc
+direkt nach StartDoc) lässt die Datei des vorigen stehen wie Windows
+(PRNTTEST schrieb sonst 23 Byte; `lz` in print.c).
+
+DISPTEST (Bildschirmtests aus der DOS-Box) zeigte: die Textmodi mit 80
+Spalten und die Grafikmodi 13h–19h stimmen; die Modi 0/1 (40 Spalten)
+gibt die Box mit 80 Spalten Zeilenlänge aus – zwei Zeilen landen in
+einer. Das ist Kernelarbeit in vio/v86, eigener Schritt.
+
 ## Grenzen und Regeln
 
 - Prüfstufen: die Tests sind Programmlogik, QEMU genügt für AT-DOS;

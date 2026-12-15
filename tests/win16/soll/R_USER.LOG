@@ -300,4 +300,9 @@ USER.Ueberlappt.PopupRand.Titel nein
 USER.Ueberlappt.PopupRand.Rand ja
 USER.Ueberlappt.KindTitel "inaktiv"
 USER.Ueberlappt.KindTitel.Hauptfenster.aktiv ja
+USER.Scroll.Kind.unsichtbar.null 50
+USER.Scroll.Kind.unsichtbar.rect 50
+USER.Scroll.Kind.sichtbar.null 20
+USER.Scroll.Kind.sichtbar.rect 50
+USER.Scroll.Kind.clipchildren.null 20
 # Ende

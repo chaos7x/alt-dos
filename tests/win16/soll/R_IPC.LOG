@@ -135,4 +135,12 @@ IPC.DDEML.NameService.ab ja
 IPC.DDEML.NameService.ab.Folge T80D2 T80D2
 IPC.DDEML.Uninit.C ja
 IPC.DDEML.Uninit.S ja
+IPC.Ole1.geladen ja
+IPC.Ole1.Server.unbekannt 20
+IPC.Ole1.Server.unbekannt.lh0 ja
+IPC.Ole1.Server.registriert 0
+IPC.Ole1.Server.registriert.lh ja
+IPC.Ole1.Revoke 0
+IPC.Ole1.Revoke.Release 1
+IPC.Ole1.Server.ohneProtokoll 20
 # Ende

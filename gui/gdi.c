@@ -5885,10 +5885,50 @@ HBITMAP API CreateBitmapIndirect(const void FAR *lp)
     const BYTE FAR *c = lp;
     return CreateBitmap(w[1], w[2], c[8], c[9], *(void FAR * FAR *)(c + 10));
 }
+/* Get/SetBitmapBits farbig (16 Farben) wie der VGA-Treiber von Windows
+   3.1 (R_GDI GDI.BmBits): je Zeile die vier Ebenen Rot, Gruen, Blau, Hell
+   nacheinander, je bmWidthBytes. Die Ebenen entsprechen unseren Bits
+   0-3, nur 7 (C0C0C0) und 8 (808080) sind vertauscht - an diesen Stellen
+   kippen alle vier Bits. DTA (DDK) rechnet ROP3 auf diesen Bytes nach. */
+static DWORD bm_bits4(struct bmp FAR *b, DWORD n, BYTE FAR *d, int put)
+{
+    DWORD k = (DWORD)b->pitch * b->h * 4, i = 0;
+    WORD x, y, p;
+    if (n < k)
+        k = n;
+    bmgen += put;
+    for (y = 0; y < b->h && i < k; y++) {
+        BYTE FAR *q[4];
+        for (p = 0; p < 4; p++)
+            q[p] = bpl(b, p) + y * b->pitch;
+        for (x = 0; x < b->pitch; x++) {
+            BYTE a[4], m;
+            for (p = 0; p < 4; p++)
+                a[p] = q[p][x];
+            if (put) {
+                for (p = 0; p < 4; p++) {
+                    DWORD j = i + (DWORD)p * b->pitch + x;
+                    a[p] = j < k ? d[j] : a[p];
+                }
+            }
+            m = (a[0] & a[1] & a[2] & ~a[3]) | (~a[0] & ~a[1] & ~a[2] & a[3]);
+            for (p = 0; p < 4; p++) {
+                DWORD j = i + (DWORD)p * b->pitch + x;
+                if (put)
+                    q[p][x] = a[p] ^ m;
+                else if (j < k)
+                    d[j] = a[p] ^ m;
+            }
+        }
+        i += (DWORD)b->pitch * 4;
+    }
+    return k;
+}
 DWORD API SetBitmapBits(HBITMAP o, DWORD n, const void FAR *bits)
 {
     struct bmp FAR *b = bptr(o);
-    (void)n;
+    if (b && b->np == 4 && !ISBAND(b))
+        return bm_bits4(b, n, (BYTE FAR *)bits, 1);
     if (!b || b->np != 1)
         return 0;
     bm_setbits(b, 1, bits);
@@ -5922,6 +5962,8 @@ DWORD API GetBitmapBits(HBITMAP o, DWORD n, void FAR *bits)
 {
     struct bmp FAR *b = bptr(o);
     WORD k;
+    if (b && b->np == 4 && !ISBAND(b))
+        return bm_bits4(b, n, (BYTE FAR *)bits, 0);
     if (!b || b->np != 1)
         return 0;
     k = b->pitch * b->h;
@@ -6331,7 +6373,7 @@ static BOOL blt_i(HDC hd, short x, short y, short w, short h,
     struct dcs FAR *d = dptr(hd), FAR *s = hs ? dptr(hs) : 0;
     struct gobj FAR *br;
     BYTE r3 = (BYTE)(rop >> 16), useS, useD, smono, dmono;
-    BYTE wn, hn, mx = 0, my = 0, comb = 0, mono;
+    BYTE wn, hn, mx = 0, my = 0, comb = 0, mono, w78, nu;
     PIX P, sbk, dtx, dbk;
     short X, Y, W, H, SX, SY, SW, SH, k, yy, i, ex = 0, ey = 0;
     if (!d)
@@ -6417,8 +6459,22 @@ static BOOL blt_i(HDC hd, short x, short y, short w, short h,
     /* Bild auf die Druckerseite (SRCCOPY aus Farbe): gerastert nach
        Helligkeit statt Hintergrundfarbe -> weiss, Rest schwarz */
     pdith = dmono && useS && !smono && r3 == 0xCC && d->mem && prn_isbm(d->bmo);
+    /* 16 Farben: Windows rechnet die Rasteroperation auf den Ebenenbits,
+       in denen 808080 = 0111 und C0C0C0 = 1000 ist (bei uns 7/8
+       umgekehrt, DDK-DTA ROP3-Test, R_GDI GDI.Rop3.Grau). Mit nur einem
+       Operanden ausser Schwarz/Weiss ist das gleich; sonst je Punkt mit
+       Tausch (allgemeiner Weg) */
+    w78 = (BYTE)(tnp == 4 && !hc && !b8);
+    nu = 0;
+    if (w78) {
+        if (useD) nu++;
+        if (useS && !(fsnp == 1 && (dtx == 0 || dtx == 15) && (dbk == 0 || dbk == 15)))
+            nu++;
+        if ((((r3 >> 4) ^ r3) & 0x0F) && (blt_pd || (P != 0 && P != 15)))
+            nu++;
+    }
     /* schneller Weg: ohne Streckung, Quelle ganz innen, Formate passen */
-    if (SW == W && SH == H && !mx && !my &&
+    if (nu < 2 && SW == W && SH == H && !mx && !my &&
         (!useS || (SX >= 0 && SY >= 0 && SX + W <= fsw && SY + H <= fsh &&
                    (fsnp == tnp || (fsnp == 1 && tnp != 1))))) {
         nmint = 0;
@@ -6516,7 +6572,24 @@ static BOOL blt_i(HDC hd, short x, short y, short w, short h,
                 PIX S = useS ? rbs[i] : 0, D = useD ? rbd[i] : 0, rv = 0;
                 BYTE b;
                 if (r3 == 0xCC) { rbd[i] = S; continue; }       /* SRCCOPY */
+                if (blt_pd) {           /* gerasterter Pinsel je Punkt   */
+                    BYTE pm = (BYTE)(0x80 >> ((cx0 + i) & 7)), pr = (BYTE)((yy - blt_poy) & 7);
+                    P = 0;
+                    for (b = 0; b < tnp && b < 4; b++)
+                        if (pbv[b][pr] & pm)
+                            P |= (PIX)1 << b;
+                    if (tnp == 1 && P) P = PWHITE;
+                }
                 if (r3 == 0xF0) { rbd[i] = P; continue; }       /* PATCOPY */
+                if (nu > 1) {           /* Bits wie Windows (s. o.)      */
+                    S = sw78(S); D = sw78(D);
+                    for (b = 0; b < 4; b++) {
+                        BYTE ix = (BYTE)((((sw78(P) >> b) & 1) << 2) | (((S >> b) & 1) << 1) | ((D >> b) & 1));
+                        rv |= (PIX)(((r3 >> ix) & 1) << b);
+                    }
+                    rbd[i] = sw78(rv);
+                    continue;
+                }
                 if (tnp == 8) {         /* Umkehren ueber die Gegenfarbe */
                     if (r3 == 0x33) { rbd[i] = inv8[(BYTE)S]; continue; }
                     if (r3 == 0x55) { rbd[i] = inv8[(BYTE)D]; continue; }
@@ -8605,10 +8678,51 @@ BOOL API InvertRgn(HDC h, WORD rgn)
         dc_invert(h, &p->r[i]);
     return 1;
 }
+/* EnumObjects wie der VGA-Treiber von Windows 3.1 (R_GDI GDI.EnumObj,
+   DDK PRNTTEST): Stifte = Stile 0-4 je 16 Farben; Pinsel = 125
+   Vollfarben (Stufen FF C0 80 40 00, Blau innen, Rot aussen), dann
+   Schraffuren 5..0 je 16 Farben. Drucker: nur Schwarz und Weiss */
+static const DWORD __far eo_c16[16] = {
+    0xFFFFFFUL, 0xFFFF00UL, 0xFF00FFUL, 0xFF0000UL, 0x00FFFFUL, 0x00FF00UL,
+    0x0000FFUL, 0xC0C0C0UL, 0x808080UL, 0x808000UL, 0x800080UL, 0x800000UL,
+    0x008080UL, 0x008000UL, 0x000080UL, 0x000000UL };
+static const BYTE __far eo_lv[5] = { 0xFF, 0xC0, 0x80, 0x40, 0x00 };
+static WORD __far eo_b[5];
+static WORD eo_w[4];
 short API EnumObjects(HDC h, short type, DWORD proc, DWORD lp)
 {
-    (void)h; (void)type; (void)proc; (void)lp;
-    return 0;
+    WORD ds = cur_task >= 0 ? wt[cur_task].hinst : 0;
+    short r = 1, i, n, nc, prn;
+    DWORD c;
+    if (!dptr(h) || !proc || (type != 1 && type != 2))
+        return 0;
+    prn = GetDeviceCaps(h, 2) == 2;
+    nc = prn ? 2 : 16;
+    n = type == 1 ? 5 * nc : (prn ? 2 : 125) + 6 * nc;
+    for (i = 0; i < n && r; i++) {
+        fmemset((void FAR *)eo_b, 0, sizeof(eo_b));
+        if (type == 1) {                /* LOGPEN: Stil, Breite, Farbe   */
+            c = prn ? (i % 2 ? 0 : 0xFFFFFFUL) : eo_c16[i % 16];
+            eo_b[0] = i / nc;
+            eo_b[3] = LOWORD(c); eo_b[4] = HIWORD(c);
+        } else {                        /* LOGBRUSH: Stil, Farbe, Schraffur */
+            short v = prn ? 2 : 125;
+            if (i < v) {
+                c = prn ? (i ? 0 : 0xFFFFFFUL) :
+                    ((DWORD)eo_lv[i % 5] << 16) | ((DWORD)eo_lv[(i / 5) % 5] << 8) | eo_lv[i / 25];
+                eo_b[0] = 0;
+            } else {
+                c = prn ? ((i - v) % 2 ? 0 : 0xFFFFFFUL) : eo_c16[(i - v) % 16];
+                eo_b[0] = 2;
+                eo_b[3] = 5 - (i - v) / nc;
+            }
+            eo_b[1] = LOWORD(c); eo_b[2] = HIWORD(c);
+        }
+        eo_w[0] = SELOF((void FAR *)eo_b); eo_w[1] = OFFOF((void FAR *)eo_b);
+        eo_w[2] = HIWORD(lp); eo_w[3] = LOWORD(lp);
+        r = (short)call16((void FAR *)proc, ds, 4, eo_w);
+    }
+    return r;
 }
 WORD API GetOutlineTextMetrics(HDC h, WORD n, void FAR *p) { (void)h; (void)n; (void)p; return 0; }
 DWORD API SetMapperFlags(HDC h, DWORD f) { (void)h; (void)f; return 0; }

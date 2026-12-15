@@ -2808,4 +2808,76 @@ GDI.EllRing.3.40.30 --------A--L>--O<--Q:--S9--T7BKV6?NW6=PW5;RX4:SY49TY39TZ38UZ
 GDI.EllRing.3.17.33 --------:--<8-->7--?6--@6--@5--A5:<A49=B49=B49=B48>B38>C38>C38>C38>C38>C38>C38>C38>C38>C38>C38>C48>B49<B49<B49<B5:;A5--A6--@6--@7--?8--=:--<----------------------------------------------------
 GDI.EllRing.3.50.20 --------D--S>--Y;--\9--^7--`5BUb4=Zc4:]c39^d38_d38_d39^d4:]c4=Zc5BUb7--`9--^;--\>--YD--S--------------------------------------------------------------------------------------------------------
 GDI.EllRing.3.33.44 --------@--F>--H<--J;--K:--L9AEM8?GN7>HO6=IP6<JP5;KQ5:LQ5:LQ49MR49MR49MR39MS38NS38NS38NS38NS38NS38NS38NS38NS38NS38NS39MS49MR49MR49MR5:LQ5:LQ5;KQ6<JP6=IP7>HO8?GN9AEM:--L;--K<--J>--H@--F--------
+GDI.Rop3.00 0
+GDI.Rop3.01 0
+GDI.Rop3.11 0
+GDI.Rop3.33 4
+GDI.Rop3.44 1
+GDI.Rop3.55 1
+GDI.Rop3.5A 3
+GDI.Rop3.66 5
+GDI.Rop3.88 A
+GDI.Rop3.B8 E
+GDI.Rop3.BB E
+GDI.Rop3.C0 9
+GDI.Rop3.CC B
+GDI.Rop3.EE F
+GDI.Rop3.F0 D
+GDI.Rop3.FB F
+GDI.Rop3.FF F
+GDI.Rop3.Schirm.00 0
+GDI.Rop3.Schirm.01 0
+GDI.Rop3.Schirm.11 0
+GDI.Rop3.Schirm.33 4
+GDI.Rop3.Schirm.44 1
+GDI.Rop3.Schirm.55 1
+GDI.Rop3.Schirm.5A 3
+GDI.Rop3.Schirm.66 5
+GDI.Rop3.Schirm.88 A
+GDI.Rop3.Schirm.B8 E
+GDI.Rop3.Schirm.BB E
+GDI.Rop3.Schirm.C0 9
+GDI.Rop3.Schirm.CC B
+GDI.Rop3.Schirm.EE F
+GDI.Rop3.Schirm.F0 D
+GDI.Rop3.Schirm.FB F
+GDI.Rop3.Schirm.FF F
+GDI.Rop3.Grau.0.88 8
+GDI.Rop3.Grau.1.88 3
+GDI.Rop3.Grau.2.EE 7
+GDI.Rop3.Grau.3.66 F
+GDI.Rop3.Grau.4.66 7
+GDI.Rop3.Grau.5.C0 8
+GDI.Rop3.Grau.6.5A A
+GDI.Rop3.Grau.7.44 8
+GDI.Rop3.Grau.8.B8 A
+GDI.Rop3.Grau.Schirm.0.88 8
+GDI.Rop3.Grau.Schirm.1.88 3
+GDI.Rop3.Grau.Schirm.2.EE 7
+GDI.Rop3.Grau.Schirm.3.66 F
+GDI.Rop3.Grau.Schirm.4.66 7
+GDI.Rop3.Grau.Schirm.5.C0 8
+GDI.Rop3.Grau.Schirm.6.5A A
+GDI.Rop3.Grau.Schirm.7.44 8
+GDI.Rop3.Grau.Schirm.8.B8 A
+GDI.BmBits.Breite.Bytes 2
+GDI.BmBits.Ebenen 4
+GDI.BmBits.BitsProPunkt 1
+GDI.BmBits.Get 16
+GDI.BmBits.Get.Bytes 4D 00 2F 00 1B 00 7E 00 8D 00 46 00 2B 00 18 00
+GDI.BmBits.Get.3 3
+GDI.BmBits.Set 16
+GDI.BmBits.Set.Punkte 09ACFBE71248D365
+GDI.EnumObj.Stift.rueck 1
+GDI.EnumObj.Stift.Anzahl 80
+GDI.EnumObj.Stift.0 0/0/FFFFFF 0/0/FFFF00 0/0/FF00FF 0/0/FF0000 0/0/FFFF 0/0/FF00 0/0/FF 0/0/C0C0C0 0/0/808080 0/0/808000
+GDI.EnumObj.Stift.10 0/0/800080 0/0/800000 0/0/8080 0/0/8000 0/0/80 0/0/0 1/0/FFFFFF 1/0/FFFF00 1/0/FF00FF 1/0/FF0000
+GDI.EnumObj.Stift.60 3/0/8080 3/0/8000 3/0/80 3/0/0 4/0/FFFFFF 4/0/FFFF00 4/0/FF00FF 4/0/FF0000 4/0/FFFF 4/0/FF00
+GDI.EnumObj.Stift.70 4/0/FF 4/0/C0C0C0 4/0/808080 4/0/808000 4/0/800080 4/0/800000 4/0/8080 4/0/8000 4/0/80 4/0/0
+GDI.EnumObj.Pinsel.rueck 1
+GDI.EnumObj.Pinsel.Anzahl 221
+GDI.EnumObj.Pinsel.0 0/FFFFFF/0 0/C0FFFF/0 0/80FFFF/0 0/40FFFF/0 0/FFFF/0 0/FFC0FF/0 0/C0C0FF/0 0/80C0FF/0 0/40C0FF/0 0/C0FF/0
+GDI.EnumObj.Pinsel.120 0/FF0000/0 0/C00000/0 0/800000/0 0/400000/0 0/0/0 2/FFFFFF/5 2/FFFF00/5 2/FF00FF/5 2/FF0000/5 2/FFFF/5
+GDI.EnumObj.Pinsel.130 2/FF00/5 2/FF/5 2/C0C0C0/5 2/808080/5 2/808000/5 2/800080/5 2/800000/5 2/8080/5 2/8000/5 2/80/5
+GDI.EnumObj.Pinsel.211 2/FF/0 2/C0C0C0/0 2/808080/0 2/808000/0 2/800080/0 2/800000/0 2/8080/0 2/8000/0 2/80/0 2/0/0
 # Ende

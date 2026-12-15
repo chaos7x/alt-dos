@@ -179,17 +179,57 @@ BOOL API OleIsDcMeta(HDC dc) { (void)dc; return 0; }
 
 /* ---- OLESVR (OLE 1.0, Server-Seite) -----------------------------------
    Programme wie der Klangrecorder melden sich als Server an. Ohne OLE-
-   Verbindungen zwischen Programmen ruft nie ein Client sie auf: Anmelden
-   und Abmelden gelingen, die Kennungen sind nur Zahlen. */
+   Verbindungen zwischen Programmen ruft nie ein Client sie auf. Wie
+   Windows 3.1 (R_IPC IPC.Ole1.*): Anmelden nur, wenn die Klasse mit
+   protocol\\StdFileEditing\\server registriert ist, sonst OLE_ERROR_CLASS
+   (SRVRDEMO endet dann); Abmelden ruft gleich Release des Servers. */
+#define OLE_ERROR_CLASS     20
+#define NSVR 8
+LONG API RegQueryValue(DWORD key, LPCSTR sub, LPSTR val, LONG FAR *n);
 static WORD svr_next = 1;
+static struct { WORD lh, inst; LPOBJ srv; } svr[NSVR];
+static WORD svr_w[2];
 WORD API OleRegisterServer(LPCSTR cls, LPOBJ srv, DWORD FAR *lh, HANDLE inst, WORD use)
 {
-    (void)cls; (void)srv; (void)inst; (void)use;
+    char kb[80], vb[80];
+    LONG n = sizeof(vb);
+    WORD i = 0;
+    (void)use;
+    if (!cls)
+        return OLE_ERROR_CLASS;
+    while (cls[i] && i < 40) { kb[i] = cls[i]; i++; }
+    fstrncpy(kb + i, "\\protocol\\StdFileEditing\\server", sizeof(kb) - i);
+    vb[0] = 0;
+    if (cls[i] || RegQueryValue(1UL, kb, vb, &n) || !vb[0])
+        return OLE_ERROR_CLASS;
+    for (i = 0; i < NSVR && svr[i].lh; i++)
+        ;
+    if (i < NSVR) {
+        svr[i].lh = svr_next;
+        svr[i].inst = inst;
+        svr[i].srv = srv;
+    }
     if (lh)
-        *lh = svr_next++;
+        *lh = svr_next;
+    svr_next++;
     return OLE_OK;
 }
-WORD API OleRevokeServer(DWORD lh) { (void)lh; return OLE_OK; }
+WORD API OleRevokeServer(DWORD lh)
+{
+    WORD i;
+    for (i = 0; i < NSVR; i++)
+        if (svr[i].lh && svr[i].lh == (WORD)lh) {
+            void FAR * FAR *vt;
+            LPOBJ s = svr[i].srv;
+            svr[i].lh = 0;
+            if (s) {
+                vt = *(void FAR * FAR * FAR *)s;
+                svr_w[0] = HIWORD(s); svr_w[1] = LOWORD(s);
+                call16(vt[5], svr[i].inst, 2, svr_w);  /* Release */
+            }
+        }
+    return OLE_OK;
+}
 WORD API OleBlockServer(DWORD lh) { (void)lh; return OLE_OK; }
 WORD API OleUnblockServer(DWORD lh, BOOL FAR *more) { (void)lh; if (more) *more = 0; return OLE_OK; }
 WORD API OleRegisterServerDoc(DWORD lh, LPCSTR doc, LPOBJ sd, DWORD FAR *lhd)

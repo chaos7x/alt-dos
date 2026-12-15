@@ -676,7 +676,10 @@ Rückport 5.x; 4. Multimedia, PCMCIA, Win32s, USB (alle vor 7.0);
   Importe nach Modulname) und SDK-Beispielen (Dialoglage, PC_EXPLICIT,
   Menü rechtsbündig, Listenleiste, Maus unter neuem Fenster; zweiter
   Durchgang: Titel überlappter Fenster, Kind-Titelleisten, MDI-Kind
-  maximiert samt Menüleiste des Rahmens, SetWindowsHook), 15.12.2026; OLE 2 macht die
+  maximiert samt Menüleiste des Rahmens, SetWindowsHook; dritter
+  Durchgang mit den DDK-Prüfprogrammen: ROP3 mit 16 Farben,
+  GetBitmapBits, EnumObjects, Alt in Kind-Dialogen, OLE-1-Server),
+  15.12.2026; OLE 2 macht die
   Archivprogramm-Sitzung, die R_GDI-Ellipsenreste zum Schluss) –
   `docs/WIN16-TEST.md`.
 - **GUI mit 2 MB** erledigt (11.12.2026, vom Nutzer vorgezogen: der

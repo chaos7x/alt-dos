@@ -176,4 +176,13 @@ USER.Dlg.Lage.Rand dy=999 dxfalsch links8=ja oben=1 rechts=Rand unten=4
 USER.Dlg.Lage.Rand.Besitzer dy=999 dxfalsch links8=ja oben=1 rechts=Rand unten=4
 USER.Dlg.Lage.negativ dy=999 dxfalsch links8=ja oben=0 rechts=frei unten=99
 USER.Dlg.Lage.Overlapped dy=0 dxok links8=ja oben=1 rechts=frei unten=99
+USER.Dlg.Kind.ok ja
+USER.Dlg.Seq.Kind.Alt.e.1 P.INITMENU IDM(1) P.CMD(900)
+USER.Dlg.Seq.Kind.Alt.e.Fokus 102
+USER.Dlg.Seq.Kind.Alt.k.1 CMD(102/512) CMD(107/0) IDM(1)
+USER.Dlg.Seq.Kind.Alt.k.Fokus 107
+USER.Dlg.Seq.Kind.echt.Alt.e.1 P.INITMENU P.CMD(900)
+USER.Dlg.Seq.Kind.echt.Alt.e.Fokus 102
+USER.Dlg.Seq.Kind.echt.Alt.q.1 P.INITMENU
+USER.Dlg.Seq.Kind.echt.Alt.q.Fokus 102
 # Ende

@@ -563,7 +563,14 @@ LONG WPROC menu_pop_proc(HWND h, WORD msg, WORD wp, DWORD lp)
     if (msg == WM_PAINT) {
         static struct { HDC hdc; BOOL e; RECT rc; BOOL r, i; BYTE x[16]; } ps;
         HDC dc = BeginPaint(h, (void FAR *)&ps);
-        short k, y = w->cr.top + 2, x = w->cr.left;
+        short k, y = w->cr.top + 2, x = w->cr.left, rw = 0;
+        for (k = 0; m && k < m->n; k++) {       /* Breite der Tab-Spalte */
+            LPCSTR t = m->it[k].text;
+            while (*t && *t != '\t')
+                t++;
+            if (*t && (short)fstrlen(t + 1) > rw)
+                rw = fstrlen(t + 1);
+        }
         dc_rawfill(dc, w->cr.left, w->cr.top, w->cr.right, w->cr.bottom, 15);
         for (k = 0; m && k < m->n; k++) {
             struct mitem FAR *it = &m->it[k];
@@ -594,9 +601,11 @@ LONG WPROC menu_pop_proc(HWND h, WORD msg, WORD wp, DWORD lp)
                     t++;
                 while (ISSEP(*t) && ISSEP(t[1]))
                     t++;
-                if (ISSEP(*t)) {
+                if (ISSEP(*t)) {        /* \t linksbuendig in der Spalte wie
+                                           Windows 3.1 (DDK DTA), \a rechts */
                     short n = fstrlen(t + 1);
-                    dc_rawtext(dc, w->cr.right - 10 - n * FONT_W, y + 1, t + 1, n, fg);
+                    dc_rawtext(dc, w->cr.right - 10 - (*t == '\t' ? rw : n) * FONT_W,
+                               y + 1, t + 1, n, fg);
                 }
             }
             y += ih;

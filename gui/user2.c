@@ -168,10 +168,15 @@ void API ShowCaret(HWND h)
     }
 }
 
-/* ---- Bildlauf: Kinder verschieben, alles neu zeichnen lassen -------- */
+/* ---- Bildlauf: Kinder verschieben, alles neu zeichnen lassen --------
+   Unsichtbare Fenster laesst Windows 3.1 ganz in Ruhe, auch ihre Kinder
+   (R_USER USER.Scroll.*; FontEdit rollt seinen Dialog in WM_INITDIALOG) */
+BOOL API IsWindowVisible(HWND h);
 void API ScrollWindow(HWND h, short dx, short dy, const RECT FAR *r, const RECT FAR *clip)
 {
     WORD i;
+    if (!IsWindowVisible(h))
+        return;
     ct_off();
     if (!clip && win_scroll(h, dx, dy, r, 1))   /* Bits verschieben */
         return;

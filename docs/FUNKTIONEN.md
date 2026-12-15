@@ -702,7 +702,12 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   WM_MOUSEMOVE, wenn ein Fenster unter der Maus erscheint; Hauptfenster
   immer mit Titel, Kind-Titelleisten inaktiv, maximiertes MDI-Kind mit
   „Rahmen - [Kind]“, Systemfeld und Wiederherstellen-Knopf in der
-  Menüleiste des Rahmens, SetWindowsHook(WH_MSGFILTER) liefert die Kennung
+  Menüleiste des Rahmens, SetWindowsHook(WH_MSGFILTER) liefert die Kennung;
+  aus den DDK-Prüfprogrammen (DTA, PRNTTEST): Rasteroperationen mit 16
+  Farben auf den Ebenenbits wie Windows, GetBitmapBits/SetBitmapBits
+  mit vier Ebenen, EnumObjects (Bildschirm und Drucker), Alt+Buchstabe
+  in Kind-Dialogen öffnet das Menü des Hauptfensters, Druck in eine
+  Datei legt sie erst mit der ersten Ausgabe an
 - Win16-Module nach Wine: WINSOCK (Windows Sockets 1.1 über die Sockets
   des Kernels, blockierende Aufrufe ohne stehende Oberfläche,
   WSAAsyncSelect), DDEML (auf echten DDE-Nachrichten – spricht auch mit
