@@ -281,6 +281,7 @@ void  full_path(LPCSTR n, LPSTR out, WORD max);
 /* k16x.c: grosse Bloecke (GlobalAlloc ueber 64 KB), Zeitgeber von SYSTEM */
 WORD  g_huge(DWORD size);
 int   dpmi31(void FAR *rv);                       /* k16x.c: INT 31h */
+int   fp_int(WORD n, WORD cs, WORD FAR *ip);      /* k16x.c: INT 34h-3Dh */
 /* pal.c: Systempalette im 256-Farben-Betrieb (gdi.c ruft) */
 extern DWORD __far sysp[256];
 extern BYTE  __far pal_live;

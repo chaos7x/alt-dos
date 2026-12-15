@@ -315,7 +315,9 @@ getrennt, je Fund ein Commit mit dem Testfall, der ihn zeigt.
 
 - Gebaut von build.sh: `gui/demo/w16log.c` (Protokoll, jede Zeile sofort
   angehängt, damit ein Hänger nichts verliert), `r_krnl.c` (Atome,
-  lstr*, Global*/Local*, Profile, Dateien, Module, Catch/Throw, MulDiv),
+  lstr*, Global*/Local*, Profile, Dateien, Module, Catch/Throw, MulDiv,
+  seit 15.12.2026 Gleitkomma-Befehle in Emulator-Form mit WIN87EM
+  `KERNEL.FpEmu`),
   `r_user.c` (Rechtecke, Ansi*/lstrcmp, wsprintf, Klassen, Fenster,
   Nachrichten ohne Folgen, Menüs, Zwischenablage, Edit-Meldungen bei
   WM_SETTEXT/EM_REPLACESEL (seit 12.12.2026, Sollwerte aus Windows 3.1

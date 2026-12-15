@@ -4098,6 +4098,24 @@ Fensterbaum und die Lage der Inhaltszeile mit.
   bei uns auch das Gitter der Tabelle unterhalb der bearbeiteten Zeile
   bis zum nächsten Neuzeichnen.
 
+Nachtrag 7 (15.12.2026): **Gleitkomma-Befehle in Emulator-Form
+(INT 34h–3Dh).** CorelDRAW 5 führt nach dem Laden seiner Segmente
+(Selbstlader) `INT 3Dh` aus – Code, der mit dem Emulator der
+Microsoft-C-Laufzeit übersetzt ist (`/FPi`): der Linker macht aus
+„FWAIT ESC“ über die FIxRQQ-Fixups `INT 34h`–`3Dh`, mit Koprozessor
+schreibt WIN87EM sie beim ersten Ausführen in echte Befehle um. Unser
+NE-Lader wendet OSFIXUPs nicht an (die Befehle bleiben echt), manche
+Selbstlader tun es aber selbst. `fp_int` (`gui/k16x.c`, aus `dos_int1`
+gerufen) macht es jetzt wie WIN87EM in WfW 3.11 (gemessen, R_KRNL
+`KERNEL.FpEmu`): aus `CD 34+n m` wird `90 D8+n m`, aus `CD 3C e m`
+`90 Präfix D8+(e&7) m` (Bits 7–6 von e: DS, CS, SS, ES), danach wird
+der Befehl neu ausgeführt; `INT 3Dh` (FWAIT allein) bleibt stehen und
+kehrt nur zurück. Die Meldung „Condition #5000-WALINIT-176“ von
+CorelDRAW ändert das nicht (in WfW 3.11 startet CorelDRAW mit demselben
+Installationsbaum und derselben Registrierung); sie folgt dort auf einen
+Fehlschlag in Microsofts OLE2.DLL beim Anmelden als OLE-Automatisierungs-
+server (Suche nach der Klassenkennung als Datei) – offen.
+
 ## OLE 2 Stufe 1: Programme mit OLE 2 starten (14.12.2026, 6.6)
 
 Freigegeben vom Nutzer („Was muss, muss.“, 14.12.2026), stufenweise:

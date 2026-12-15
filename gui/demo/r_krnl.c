@@ -566,6 +566,63 @@ static void t_mod(HINSTANCE hi)
     lg_num("GetModuleFileName.n5", GetModuleFileName(hi, b, 5));
 }
 
+/* Gleitkomma-Befehle in Emulator-Form (INT 34h-3Dh, Microsoft C /FPi):
+   mit WIN87EM und Koprozessor schreibt Windows sie in echte Befehle um
+   (CorelDRAW 5). Gemessen werden die Bytes nach dem Ausfuehren. */
+static DWORD fp_math;
+static void fp_call(WORD f)
+{
+    _asm {
+        mov bx, f
+        call dword ptr fp_math
+    }
+}
+static void fp_bytes(const char *name, const BYTE *code, int n)
+{
+    HGLOBAL g = GlobalAlloc(GMEM_FIXED, 16);
+    BYTE FAR *p = (BYTE FAR *)GlobalLock(g);
+    WORD cs;
+    DWORD fn;
+    char b[40];
+    int i;
+    for (i = 0; i < n; i++)
+        p[i] = code[i];
+    cs = AllocDStoCSAlias(SELECTOROF(p));
+    fn = (DWORD)cs << 16;
+    _asm {
+        fninit
+        call dword ptr fn
+    }
+    FreeSelector(cs);
+    b[0] = 0;
+    for (i = 0; i < n; i++)
+        wsprintf(b + lstrlen(b), i ? " %02X" : "%02X", p[i]);
+    lg_str(name, b);
+    GlobalUnlock(g);
+    GlobalFree(g);
+}
+static void t_fpemu(void)
+{
+    static const BYTE c3d[] = { 0xCD, 0x3D, 0xCB };
+    static const BYTE c34[] = { 0xCD, 0x34, 0xC0, 0x9B, 0xCB };
+    static const BYTE c3c[] = { 0xCD, 0x3C, 0x19, 0xC0, 0xCB };
+    HINSTANCE h;
+    lg_group("KERNEL.FpEmu");
+    h = LoadLibrary("WIN87EM.DLL");
+    lg_yes("WIN87EM", h >= (HINSTANCE)32);
+    if (h < (HINSTANCE)32)
+        return;
+    fp_math = (DWORD)GetProcAddress(h, (LPCSTR)1L);
+    if (!fp_math)
+        return;
+    fp_call(0);
+    fp_bytes("INT3D", c3d, 3);
+    fp_bytes("INT34", c34, 5);
+    fp_bytes("INT3C", c3c, 5);
+    fp_call(2);
+    FreeLibrary(h);
+}
+
 static void t_misc(void)
 {
     static CATCHBUF cb;
@@ -602,6 +659,7 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     t_file();
     t_mod(hi);
     t_misc();
+    t_fpemu();
     lg_close();
     return 0;
 }

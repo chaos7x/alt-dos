@@ -1770,6 +1770,8 @@ static void dos_int1(void FAR *rv)
             r->fl |= 1;                         /* Flags bleiben (gcrt.asm) */
             return;
         }
+        if (r->n >= 0x34 && r->n <= 0x3D && fp_int(r->n, r->cs, &r->ip))
+            return;                             /* Gleitkomma-Emulator    */
         if (r->n == 0x31 && dpmi31(rv))         /* DPMI (k16x.c)        */
             return;
         if (r->n == 0x1A) {                     /* BIOS-Uhr (ClipStack,   */

@@ -133,7 +133,7 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   Umbenennen, Löschen, Verzeichnis anlegen, alle Dateiangaben mit
   waagerechtem Blättern, „kein Datenträger“ bei leerem Laufwerk; der
   Lader lädt importierte DLLs selbst nach, löst Importe über Namen auf und
-  setzt die Prologe exportierter DLL-Funktionen wie Windows, dazu WIN87EM,
+  setzt die Prologe exportierter DLL-Funktionen wie Windows, dazu WIN87EM (auch Gleitkomma-Befehle in Emulator-Form, INT 34h–3Dh),
   Catch/Throw und Fenster-Eigenschaften, dazu die Registrierungsdatenbank
   von Windows 3.1 (SHELL Reg*, Ablage `%WINDIR%\ATREG.REG`, übernimmt eine
   vorhandene REG.DAT; `GUI /REG Datei.REG` trägt .REG-Dateien ein wie

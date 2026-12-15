@@ -971,3 +971,39 @@ DWORD API EntryAddrProc(WORD hmod, WORD ord)
     m = mod_of_inst(hmod);
     return m < 0 ? 0 : (DWORD)w16_entry(m, ord);
 }
+
+/* INT 34h-3Dh: Gleitkomma-Befehle in Emulator-Form (Microsoft C /FPi).
+   Der Linker macht aus "FWAIT ESC" per FIxRQQ-Fixup "INT 34h+n"; mit
+   Koprozessor schreibt WIN87EM sie beim ersten Ausfuehren in echte
+   Befehle um und fuehrt sie erneut aus. Der NE-Lader wendet OSFIXUPs
+   nicht an, manche Selbstlader schon (CorelDRAW 5). Gemessen in WfW 3.11
+   (R_KRNL KERNEL.FpEmu): das FWAIT wird zum NOP, INT 3Dh (FWAIT allein)
+   bleibt stehen und kehrt nur zurueck.
+   34h-3Bh: CD 3x m      -> 90 D8+(x-34h) m
+   3Ch:     CD 3C e m    -> 90 Praefix D8+(e&7) m  (e>>6: 0 DS, 1 CS,
+                            2 SS, 3 ES - FIARQQ/FJARQQ usw.)
+   3Dh:     bleibt                                                      */
+int fp_int(WORD n, WORD cs, WORD FAR *ip)
+{
+    static const BYTE __far pref[4] = { 0x3E, 0x2E, 0x36, 0x26 };
+    WORD a, o = *ip - 2;
+    BYTE FAR *p;
+    if (n == 0x3D)
+        return 1;
+    if (*ip < 2 || !(a = AllocCStoDSAlias(cs)))
+        return 0;
+    p = MKFP(a, o);
+    if (p[0] != 0xCD || p[1] != (BYTE)n) {
+        FreeSelector(a);
+        return 0;
+    }
+    p[0] = 0x90;
+    if (n <= 0x3B) {
+        p[1] = (BYTE)(0xD8 + n - 0x34);
+    } else {
+        p[1] = pref[p[2] >> 6]; p[2] = 0xD8 | (p[2] & 7);
+    }
+    FreeSelector(a);
+    *ip = o;
+    return 1;
+}
