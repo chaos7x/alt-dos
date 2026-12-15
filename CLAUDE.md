@@ -464,7 +464,10 @@ in ordinals.txt, ReleaseStgMedium TYMED_MFPICT), 03bb09c LB_SETTABSTOPS/
 LBS_USETABSTOPS in gui/dlg.c (`lb_tabs`, `LBTAB`, LB_TXT 3180) und
 LPtoDP in oledh.c `draw`, 27a8a12 gui/oleclip.c (OLE-Zwischenablage,
 `oleclip` in GXFILES, Klasse „#OLECLIP“ als cl[13] in user.c,
-`ole_clip_task_end` in ole2.c, R_OLE Teil 3), CONHOST/NET/CALC/CLOCK
+`ole_clip_task_end` in ole2.c, R_OLE Teil 3), cac0eea gui/olemon.c
+(Moniker, Bindekontext, ROT, `olemon` in GXFILES, OLE2 22/25/44-47 in
+ordinals.txt, `ole_mon_task_end`, R_OLE Teil 4, R_OLESV mit
+IPersistFile), CONHOST/NET/CALC/CLOCK/CONTROL
 auf Diskette 5; auf 5.x
 eigene Diskettenaufteilung prüfen.
 
