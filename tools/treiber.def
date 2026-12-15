@@ -78,6 +78,9 @@ REM True Color; den Modus stellt weiter das VESA-BIOS ein, dazu eigener
 REM Modus 1152x864 (in SYSTEM.INI waehlbar). /R:75 =
 REM Bildwiederholrate in Hz (50-160, ueber die PLL der Karte)
 REM DEVICE=MGA.SYS
+@treiber W32.SYS GRAFIK ISA
+REM Tseng ET4000/W32(i/p): Beschleuniger und Mauszeiger der Oberflaeche
+REM DEVICE=W32.SYS
 @treiber MOUSE.SYS MAUS AN
 REM Maus: sucht PS/2, seriell, Bus. /PS2 /COM1 /COM2 /BUS legt fest
 DEVICE=MOUSE.SYS

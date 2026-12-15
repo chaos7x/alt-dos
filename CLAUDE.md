@@ -712,16 +712,15 @@ Rückport 5.x; 4. Multimedia, PCMCIA, Win32s, USB (alle vor 7.0);
   PLLs erledigt (11.12.2026); eigener Modus 1152×864 (`DH_GFXMODE`,
   Zusatzmodi 3E00h + i, vesa.c dafür in KTEXT4) erledigt (12.12.2026,
   86Box, `docs/TREIBER.md`).
-  Vorgemerkt (Wunsch des Nutzers, 13.12.2026, nach der laufenden
-  Arbeit in gui/ und dem 5.x-Rückport): `W32.SYS` für ET4000/W32(i/p)
-  zuerst (wird aktiv genutzt) – Beschleuniger (ACL-Register im
-  MMU-Fenster B8000h–BFFFFh, also auch auf dem 286 ohne Paging) und
-  Sprite als Mauszeiger (IMA-Ports 217Ah/217Bh); danach `CIRRUS.SYS`
-  (BitBLT GR20h–GR3Fh, Zeiger SR10h–SR13h, nur Ports). Beide auf `main`
-  für den 386 und 286-tauglich für den Rückport; GUI spricht die
-  2D-Einheit heute fest als „MGA.SYS“ an (`acc_io` in gdi.c) – auf
-  ersten gefundenen Grafiktreiber umstellen. ET4000AX braucht keinen
-  (kein Beschleuniger). Prüfung 86Box asus386 (W32i).
+  Tseng `W32.SYS` (ET4000/W32, W32i, W32p: Beschleuniger über die MMU
+  bei B8000h, Sprite als Mauszeiger in 256 Farben, dieselben `MGA_*`-
+  Aufträge; GUI fragt erst MGA.SYS, dann W32.SYS) erledigt (15.12.2026,
+  86Box asus386 W32i, `docs/TREIBER.md` „Tseng“; Diskette 5, Diskette 1
+  hat nur noch 38 Byte bis zum nächsten Cluster der CONFIG.SYS).
+  Vorgemerkt (Wunsch des Nutzers, 13.12.2026): danach `CIRRUS.SYS`
+  (BitBLT GR20h–GR3Fh, Zeiger SR10h–SR13h, nur Ports), auf `main` für
+  den 386 und 286-tauglich für den Rückport; in `acc_setup` (gdi.c) als
+  dritten Namen eintragen. ET4000AX braucht keinen (kein Beschleuniger).
   **Kür** (Entscheidung des Nutzers, 13.12.2026: erst, wenn alles
   andere abgeschlossen ist): Treiber für alles, was 86Box enthält und
   wofür es freie Vorlagen gibt – Grafik Stufe 1 Bankwechsel je Chip in

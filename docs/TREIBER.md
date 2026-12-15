@@ -1279,3 +1279,53 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
     Hardware, Alt+Esc GUI <-> CMD wie bei der PCI-Karte; Speicherprobe
     läuft (das BIOS in 86Box meldet auch hier 2 MB). Auf echter Hardware
     noch nicht.
+
+- Tseng `W32.SYS` (6.6, 15.12.2026, Wunsch des Nutzers – er nutzt eine
+  ET4000/W32): Beschleuniger (ACL) der ET4000/W32, W32i und W32p und das
+  Sprite als Mauszeiger für die GUI, mit denselben Aufträgen wie
+  `MGA.SYS` (`MGA_SETUP`, `MGA_FILL`, `MGA_COPY`, `MGA_CURSOR`,
+  `MGA_CURPOS`; `MGA_INFO` liefert 3200h und die Ausgabe des Chips).
+  Den Modus stellt weiter das VESA-BIOS ein (Fenster bei A0000h). Register
+  nach der Nachbildung von 86Box (`vid_et4000w32.c`, nur gelesen) und
+  VGADOC, eigene Umsetzung:
+  - Erkennung erst lesend: „Tseng“ im Video-BIOS (erste 4 KB, eingeblendet
+    mit `DH_PHYSMAP`), dann Tseng-Schlüssel und IMA-Indexport 217Ah: der
+    geschriebene Index ECh muss sich zurücklesen lassen (nur die W32-Reihe
+    hat ihn, alter Index zurück), 217Bh Bit 4–7 = Ausgabe (0 W32, 1/3/B
+    W32i, 2/5/6/7 W32p).
+  - Jede Operation: CRTC 36h Bit 3 setzen und GDC 6 auf 64 KB bei A0000h,
+    dann liegt die MMU bei B8000h – Fenster 0 (8 KB, Basis im Register
+    00h) und die ACL-Register in den letzten 256 Byte (BFF00h). Der
+    Treiber blendet nur die zwei Seiten B8000h und BF000h ein. Alle
+    Register werden neu geschrieben, Start mit 31h = 09h, Warten auf
+    36h Bit 1/2, danach CRTC 36h und GDC 6 wie vorher – die GUI schreibt
+    weiter selbst über A0000h. Linearer Modus (CRTC 36h Bit 4) oder
+    Textmodus: Auftrag abgelehnt, die GUI zeichnet selbst.
+  - Füllen: ROP F0h mit 4-Byte-Muster der Farbe (Umlauf 02h: 4 Byte,
+    eine Zeile) in den letzten 4 KB des Bildspeichers, geschrieben über
+    Fenster 0; Kopieren: ROP CCh, Richtung (8Fh Bit 0/1) je nach
+    Überlappung wie bei `MGA.SYS`. 256 Farben, High und True Color.
+  - Mauszeiger: 64×64-Sprite mit 2 Bit je Punkt im letzten KB des
+    Bildspeichers (00 schwarz, 01 weiß, 10 durchsichtig, 11 umkehren =
+    UND << 1 | XOR), Lage über IMA E0h–E6h (Versatz statt negativer
+    Stelle), an/aus F7h Bit 7, beim Sitzungswechsel (`DRV_GFX`) aus bzw.
+    wieder an. Nur in 256 Farben und nicht auf der ersten W32 (Rev. 0:
+    in 86Box anderes Feld bei großem Versatz, in High Color doppelt
+    breit) – dort zeichnet die GUI selbst.
+  - Code bleibt 286-tauglich (keine 32-Bit-Befehle, Doppelwörter als zwei
+    Worte) für den Rückport nach `5.x`; dort fehlt `DH_PHYSMAP`.
+  - Auf Diskette 5 (`HDSYS5`, Diskette 4 ist voll); CONFIG.SYS-Block nur
+    eine Zeile, Diskette 1 hat noch 38 Byte bis zum nächsten Cluster.
+  - Geprüft in 86Box (asus386, 386DX/40, ET4000/W32i ISA, Rev. 3):
+    DMESG „Tseng ET4000/W32i (Rev. 3)“, GUI.LOG „2D-Einheit (W32.SYS)“
+    in 256 Farben (800×600) und High Color (640×480), in 256 Farben dazu
+    „Mauszeiger in Hardware“ (Pfeil als Sprite richtig). Prüfbau mit
+    umgekehrter Füllfarbe (`-DW32_TEST`): die gefüllten Flächen kommen
+    von der Einheit und bleiben stehen, beim Verschieben des Programm-
+    managers per Tastatur (Alt+Leertaste, Verschieben) kopiert die
+    Einheit den Inhalt richtig. Mit dem echten Treiber gegen einen Lauf
+    ohne `W32.SYS` (Start, nach dem Verschieben, Alt+Esc und zurück)
+    pixelgleich, in 256 Farben und High Color. Sitzungswechsel CMD <->
+    GUI: Bild der GUI wieder richtig, Sprite in der GUI an, in der
+    Textsitzung aus. W32 (Rev. 0) und W32p nicht geprüft; auf echter
+    Hardware noch nicht.
