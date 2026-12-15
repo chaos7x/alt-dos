@@ -472,6 +472,10 @@ IOleLink, "\1Ole", OLE2 11 in ordinals.txt, R_OLE Teil 5),
 73c528d Ziehen und Ablegen in gui/oleclip.c (RegisterDragDrop,
 DoDragDrop, IDropTarget 0x122 in olerpc.c, `ole_drag_task_end`,
 R_OLE Teil 6, R_OLESV Verb 3),
+06bfef1 In-Place-Aktivierung (neu gui/oleip.c, `oleip` in GXFILES,
+ole_menu_cwp/ole_menu_getmsg in hook_cwp/hook_getmsg von u16x.c,
+IOleInPlace*-Tabellen in olerpc.c, Weiterreichen in oledh.c un_qi,
+`ole_ip_task_end`, R_OLE Teil 7, R_OLESV Verb -5),
 CONHOST/NET/CALC/CLOCK/CONTROL
 auf Diskette 5; auf 5.x
 eigene Diskettenaufteilung prüfen.
