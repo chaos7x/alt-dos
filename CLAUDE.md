@@ -717,11 +717,13 @@ Rückport 5.x; 4. Multimedia, PCMCIA, Win32s, USB (alle vor 7.0);
   bei B8000h, Sprite als Mauszeiger in 256 Farben, dieselben `MGA_*`-
   Aufträge; GUI fragt erst MGA.SYS, dann W32.SYS) erledigt (15.12.2026,
   86Box asus386 W32i, `docs/TREIBER.md` „Tseng“; Diskette 5, Diskette 1
-  hat nur noch 38 Byte bis zum nächsten Cluster der CONFIG.SYS).
-  Vorgemerkt (Wunsch des Nutzers, 13.12.2026): danach `CIRRUS.SYS`
-  (BitBLT GR20h–GR3Fh, Zeiger SR10h–SR13h, nur Ports), auf `main` für
-  den 386 und 286-tauglich für den Rückport; in `acc_setup` (gdi.c) als
-  dritten Namen eintragen. ET4000AX braucht keinen (kein Beschleuniger).
+  war knapp, siehe unten).
+  Cirrus `CIRRUS.SYS` (GD5426–GD5480: BitBLT über GR20h–33h, Zeiger
+  32×32 über SR10h–13h, nur Ports und Fenster A0000h, 286-tauglich;
+  dritter Name in `acc_setup`) erledigt (15.12.2026, 86Box asus386
+  GD5434, `docs/TREIBER.md` „Cirrus“; Diskette 5; CONFIG.SYS-Texte zu
+  MGA/W32 gekürzt, Diskette 1 hat 162 Byte bis zum nächsten Cluster).
+  ET4000AX braucht keinen (kein Beschleuniger).
   **Kür** (Entscheidung des Nutzers, 13.12.2026: erst, wenn alles
   andere abgeschlossen ist): Treiber für alles, was 86Box enthält und
   wofür es freie Vorlagen gibt – Grafik Stufe 1 Bankwechsel je Chip in

@@ -72,15 +72,15 @@ REM USB-Sticks an UHCI (Intel PIIX3/PIIX4, VIA), FAT oder exFAT. /NOIRQ =
 REM Abfragebetrieb. Danach geht eine USB-Tastatur ueber das BIOS nicht mehr
 REM DEVICE=UHCI.SYS
 @treiber MGA.SYS GRAFIK HAND 102B:0519,102B:051A,102B:051B,102B:051F
-REM Matrox Millennium, Mystique, Millennium II: 2D-Einheit der Karte fuer
-REM die Oberflaeche (Fuellen, Fenster verschieben) in 256 Farben, High und
-REM True Color; den Modus stellt weiter das VESA-BIOS ein, dazu eigener
-REM Modus 1152x864 (in SYSTEM.INI waehlbar). /R:75 =
-REM Bildwiederholrate in Hz (50-160, ueber die PLL der Karte)
+REM Matrox Millennium/Mystique/II: 2D-Einheit und Zeiger der Oberflaeche,
+REM Modus 1152x864. /R:75 = Bildwiederholrate in Hz (50-160)
 REM DEVICE=MGA.SYS
 @treiber W32.SYS GRAFIK ISA
-REM Tseng ET4000/W32(i/p): Beschleuniger und Mauszeiger der Oberflaeche
+REM Tseng ET4000/W32(i/p): 2D-Einheit und Zeiger der Oberflaeche
 REM DEVICE=W32.SYS
+@treiber CIRRUS.SYS GRAFIK ISA
+REM Cirrus GD5426-5480: 2D-Einheit und Zeiger der Oberflaeche
+REM DEVICE=CIRRUS.SYS
 @treiber MOUSE.SYS MAUS AN
 REM Maus: sucht PS/2, seriell, Bus. /PS2 /COM1 /COM2 /BUS legt fest
 DEVICE=MOUSE.SYS

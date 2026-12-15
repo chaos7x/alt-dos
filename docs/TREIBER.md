@@ -1315,7 +1315,8 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   - Code bleibt 286-tauglich (keine 32-Bit-Befehle, Doppelwörter als zwei
     Worte) für den Rückport nach `5.x`; dort fehlt `DH_PHYSMAP`.
   - Auf Diskette 5 (`HDSYS5`, Diskette 4 ist voll); CONFIG.SYS-Block nur
-    eine Zeile, Diskette 1 hat noch 38 Byte bis zum nächsten Cluster.
+    eine Zeile, Diskette 1 hatte noch 38 Byte bis zum nächsten Cluster
+    (mit CIRRUS.SYS gekürzt, siehe dort).
   - Geprüft in 86Box (asus386, 386DX/40, ET4000/W32i ISA, Rev. 3):
     DMESG „Tseng ET4000/W32i (Rev. 3)“, GUI.LOG „2D-Einheit (W32.SYS)“
     in 256 Farben (800×600) und High Color (640×480), in 256 Farben dazu
@@ -1329,3 +1330,57 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
     GUI: Bild der GUI wieder richtig, Sprite in der GUI an, in der
     Textsitzung aus. W32 (Rev. 0) und W32p nicht geprüft; auf echter
     Hardware noch nicht.
+- Cirrus `CIRRUS.SYS` (6.6, 15.12.2026, Wunsch des Nutzers – seine
+  zweite Karte in 86Box ist eine GD5434): BitBLT der Cirrus Logic GD5426,
+  GD5428, GD5429, GD5430/40, GD5434, GD5436, GD5446 und GD5480 und der
+  Mauszeiger in Hardware für die GUI, mit denselben Aufträgen wie
+  `MGA.SYS` (`MGA_INFO` liefert 5400h und die Kennung aus CR27h). Den
+  Modus stellt weiter das VESA-BIOS ein (Fenster bei A0000h). Register
+  nach der Nachbildung von 86Box (`vid_cl54xx.c`, nur gelesen) und
+  VGADOC, eigene Umsetzung, nur über Ports:
+  - Erkennung ohne Video-BIOS: SR06h liest bei Cirrus 0Fh (gesperrt)
+    oder 12h (frei) – nur bei 0Fh schreibt der Treiber 12h und liest
+    zurück; dann CR27h Bit 2–7 = Kennung. GD5420/22/24 (ohne BitBLT)
+    lehnt er ab.
+  - BLT über die Grafikregister: GR20h–23h Breite/Zeilen − 1,
+    GR24h–27h Zeilenabstand, GR28h–2Ah Ziel, GR2Ch–2Eh Quelle, GR30h
+    Art, GR32h ROP 0Dh (Quelle), GR31h = 02h startet, Warten auf GR31h
+    Bit 0/3. Grenzen: Breite 2048 Byte (ab GD5434 8192), Zeilen 1024 (ab
+    GD5436 2048) – höhere Rechtecke in Streifen; True Color erst ab
+    GD5434 (Farbregister 32 Bit), sonst lehnt `MGA_SETUP` ab und die GUI
+    zeichnet selbst.
+  - Füllen: Musterkopie mit aufgeweiteter Farbe (GR30h C0h + Byte je
+    Punkt), Muster 8 Byte FFh am Anfang der letzten 16 KB, Farbe in
+    GR01h/GR11h (GR13h/GR15h ab GD5434); GR00h/GR01h (Setzen/Rücksetzen
+    der VGA) stellt der Treiber danach zurück. Kopieren: normaler BLT,
+    rückwärts (GR30h Bit 0, ab dem letzten Byte der letzten Zeile), wenn
+    das Ziel hinter der Quelle liegt.
+  - Mauszeiger 32×32 im letzten 256-Byte-Platz (SR13h = 3Fh): Ebene 0 =
+    XOR, Ebene 1 (ab 80h) = NICHT UND – 00 durchsichtig, 01 Farbe 0,
+    10 umkehren, 11 Farbe 15 der erweiterten Palette (SR12h Bit 1, der
+    Treiber setzt Schwarz und Weiß). Lage SR10h/SR11h (untere 3 Bit im
+    Index); Versatzregister gibt es nicht, am linken/oberen Rand lädt
+    der Treiber die Form verschoben. In 256 Farben, High und True Color.
+  - Bildspeicher (Muster, Zeiger) schreibt der Treiber über das Fenster
+    bei A0000h: GR0Bh Bit 5 (16-KB-Schritte) und GR09h kurz umgestellt,
+    mit CLI, danach zurück – der Kernel stellt GR09h beim Bankwechsel
+    selbst (`hwbank`). Linearer Bildspeicher (SR07h Bit 4–7) oder
+    Textmodus: Auftrag abgelehnt, die GUI zeichnet selbst.
+  - Code 286-tauglich (keine 32-Bit-Befehle, keine 32-Bit-Multiplikation)
+    für den Rückport nach `5.x`; braucht dort `DH_PHYSMAP` nur für das
+    Fenster bei A0000h (4 Seiten).
+  - Auf Diskette 5 (`HDSYS5`). Für den CONFIG.SYS-Block wurden die
+    Erklärungen zu MGA.SYS und W32.SYS gekürzt (Diskette 1: CONFIG.SYS
+    jetzt 8.030 Byte, 162 Byte bis zum nächsten Cluster).
+  - Geprüft in 86Box (asus386, 386DX/40, 16 MB): GD5434 ISA (4 MB) –
+    DMESG „Cirrus Logic GD5434 (ID A8)“, GUI.LOG „2D-Einheit
+    (CIRRUS.SYS)“ und „Mauszeiger in Hardware“ in 256 Farben, High Color
+    und True Color (je 800×600); Prüfbau mit umgekehrter Füllfarbe
+    (`-DCL_TEST`): gefüllte Flächen kommen von der Einheit, beim
+    Verschieben des Programmmanagers kopiert sie den Inhalt richtig. Mit
+    dem echten Treiber gegen einen Lauf ohne `CIRRUS.SYS` (Start, nach
+    dem Verschieben, Alt+Esc und zurück) pixelgleich in allen drei
+    Farbtiefen. Sitzungswechsel CMD <-> GUI: GUI wieder richtig, Zeiger
+    in der GUI an, in der Textsitzung aus. GD5428 ISA (ID 98) in High
+    Color: ebenso pixelgleich. Andere Chips, linearer Bildspeicher und
+    echte Hardware nicht geprüft.
