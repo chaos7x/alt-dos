@@ -686,6 +686,51 @@ static void t_cls2(void)
     UnregisterClass("R_Global", inst);
 }
 
+/* Vorgabelage CW_USEDEFAULT (Fund mit SDK-HeapWalk/DDESpy, 15.12.2026):
+   Lage und Groesse neuer Hauptfenster nacheinander */
+static void t_cwdef(void)
+{
+    HWND w[12];
+    RECT r;
+    int i;
+    char nm[24];
+    WNDCLASS wc;
+    lg_group("USER.CWDef");
+    wc.style = 0; wc.lpfnWndProc = RProc; wc.cbClsExtra = 0; wc.cbWndExtra = 0;
+    wc.hInstance = inst; wc.hIcon = 0; wc.hCursor = 0;
+    wc.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1);
+    wc.lpszMenuName = 0; wc.lpszClassName = "R_CWDef";
+    RegisterClass(&wc);
+    for (i = 0; i < 10; i++) {
+        w[i] = CreateWindow("R_CWDef", "D", WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, 0,
+                            CW_USEDEFAULT, 0, 0, 0, inst, NULL);
+        GetWindowRect(w[i], &r);
+        wsprintf(nm, "Folge.%d", i);
+        lg_rect(nm, &r);
+    }
+    w[10] = CreateWindow("R_CWDef", "D", WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, 0,
+                         200, 100, 0, 0, inst, NULL);
+    GetWindowRect(w[10], &r);
+    lg_rect("NurLage", &r);
+    w[11] = CreateWindow("R_CWDef", "D", WS_OVERLAPPEDWINDOW, 50, 40,
+                         CW_USEDEFAULT, 0, 0, 0, inst, NULL);
+    GetWindowRect(w[11], &r);
+    lg_rect("NurGroesse", &r);
+    for (i = 0; i < 12; i++)
+        DestroyWindow(w[i]);
+    w[0] = CreateWindow("R_CWDef", "D", WS_POPUP | WS_CAPTION, CW_USEDEFAULT, 0,
+                        CW_USEDEFAULT, 0, 0, 0, inst, NULL);
+    GetWindowRect(w[0], &r);
+    lg_rect("Popup", &r);
+    DestroyWindow(w[0]);
+    w[0] = CreateWindow("R_CWDef", "D", WS_OVERLAPPED, CW_USEDEFAULT, 0,
+                        CW_USEDEFAULT, 0, 0, 0, inst, NULL);
+    GetWindowRect(w[0], &r);
+    lg_rect("Overlapped", &r);
+    DestroyWindow(w[0]);
+    UnregisterClass("R_CWDef", inst);
+}
+
 int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
 {
     inst = hi;
@@ -702,6 +747,7 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     t_typeahead();
     t_qopen();
     t_env();
+    t_cwdef();
     lg_close();
     return 0;
 }

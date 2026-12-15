@@ -1313,6 +1313,36 @@ fragt, 0 lässt das Fenster als Symbol) und das Desktop-Fenster
 Gewollt: DdeGetData(h, NULL, 0, 0) liefert bei Windows die Blockgröße
 (auf 32 Byte gerundet, 28 für 5 Byte), bei AT-DOS die Datengröße.
 
+### Funde aus den Werkzeugen des Windows-3.1-SDK (15.12.2026)
+
+Die SDK-Werkzeuge (Spy, DDESpy, HeapWalk, Stress, ZoomIn, Dialog-,
+Bild-, Schrift- und Hotspot-Editor, DBWin) liefen nebeneinander im
+Debug-Windows 3.1 (SDK-Debugdateien in einer W3.11-VM, Ausgabe über
+COM1) und unter AT-DOS – nur unter /tmp, nichts davon im Repository.
+Daraus neue Messfälle:
+
+- **USER.Ctl.Farbe** (R_CTL): Steuerelemente fragen beim Zeichnen den
+  Elternteil per WM_CTLCOLOR – Edit (Art 1) und Liste/Klappliste (Art 2)
+  zweimal (WM_ERASEBKGND und WM_PAINT), Knöpfe/Kästchen/Optionsfelder/
+  Gruppenrahmen (3), Text (6) und Bildlaufleiste (5) einmal. Der Pinsel
+  füllt den Grund (Edit, Liste, Feld der Klappliste, Kästchen,
+  Optionsfeld, Text, Schaft der Bildlaufleiste), nicht aber Druckknöpfe
+  und das Innere des Gruppenrahmens. Ein abgeschaltetes Edit bleibt
+  weiß (AT-DOS zeichnete es grau – Dialog-Editor). `ctl_color` in
+  dlg.c.
+- **USER.CWDef** (R_USER): CW_USEDEFAULT setzt Hauptfenster in 8 Stufen
+  zu je Titelhöhe + 2 (22) ab 0,0 (ein gemeinsamer Zähler, der nur bei
+  Lage-Vorgabe ohne WS_POPUP weiterzählt), die Vorgabegröße reicht bis
+  Bildbreite − Rahmen (636) und bis über die Symbolzeile (Bildhöhe − 72
+  = 408); Popups bekommen 0,0 und Größe 0 (vorher bei AT-DOS 20 + 24·n
+  und fest 480×320 – HeapWalk, DDESpy, Dialog-Editor waren zu klein).
+
+Außerdem im Lader: Importe werden wie bei Windows über den Modulnamen
+zugeordnet, nicht über den Dateinamen – STRESS.EXE (Modul „stress2“)
+importiert aus STRESS.DLL, DBWIN.EXE (DBWINEXE) aus DBWIN.DLL; AT-DOS
+hielt die DLL für das ladende Programm selbst und beendete beide mit
+„Aufruf einer fehlenden Win16-Funktion“ (`dep_mod` in w16ldr.c).
+
 ## Grenzen und Regeln
 
 - Prüfstufen: die Tests sind Programmlogik, QEMU genügt für AT-DOS;

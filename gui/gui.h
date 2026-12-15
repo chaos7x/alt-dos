@@ -338,6 +338,7 @@ WORD gfx_textw(LPCSTR s, WORD n);
 #define FONT_H  16
 #define FONT_W  8
 BYTE rgb2c(DWORD rgb);                           /* -> Palettennummer (16: 0-15) */
+HBRUSH ctl_color(HWND h, HDC dc, WORD type, const RECT FAR *rc, BYTE FAR *fg);   /* dlg.c */
 void dc_clip_update(HDC h, const RECT FAR *r);  /* Bildschirmkoordinaten */
 DWORD pal_rgb(BYTE i);                           /* Nummer -> RGB */
 int   user_busy(void);                           /* Zeichnen steht aus */

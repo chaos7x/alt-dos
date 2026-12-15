@@ -403,12 +403,20 @@ LONG WPROC combo_proc(HWND h, WORD m, WORD wp, DWORD lp)
         c->h = 0;
         return 0;
     case WM_ERASEBKGND:
+        if (c->kind == 3) {                     /* 3.1: Feld mit dem Pinsel */
+            RECT rc;                            /* des Elternteils (R_CTL,  */
+            rc.left = 0; rc.top = 0;            /* CTLCOLOR_LISTBOX)        */
+            rc.right = w->cr.right - w->cr.left - BTN_W; rc.bottom = FLD_H;
+            ctl_color(h, (HDC)wp, 2, &rc, 0);
+        }
         return 1;
     case WM_PAINT: {
         struct paintst ps;                  /* nicht static: BeginPaint kann an andere Tasks abgeben */
         static char t[260];                 /* eigener Puffer: Zeichnen kann abgeben */
         HDC dc = BeginPaint(h, (void FAR *)&ps);
         short l = w->cr.left, tp = w->cr.top, r = w->cr.right, b = tp + FLD_H;
+        BYTE fg = w->enabled ? 0 : 8;
+        RECT rc;
         if (c->kind == 1) {
             EndPaint(h, (void FAR *)&ps);
             return 0;
@@ -416,7 +424,9 @@ LONG WPROC combo_proc(HWND h, WORD m, WORD wp, DWORD lp)
         if (c->kind == 3) {
             short s = cursel(c), n = 0, mx = (r - BTN_W - l - 6) / FONT_W;
             int foc = GetFocus() == h && !c->drop;
-            dc_rawfill(dc, l, tp, r - BTN_W, b, 15);
+            rc.left = 0; rc.top = 0; rc.right = r - BTN_W - l; rc.bottom = FLD_H;
+            if (!ctl_color(h, dc, 2, &rc, &fg))
+                dc_rawfill(dc, l, tp, r - BTN_W, b, 15);
             dc_rawfill(dc, l, tp, r - BTN_W, tp + 1, 0);
             dc_rawfill(dc, l, b - 1, r - BTN_W, b, 0);
             dc_rawfill(dc, l, tp, l + 1, b, 0);
@@ -442,9 +452,9 @@ LONG WPROC combo_proc(HWND h, WORD m, WORD wp, DWORD lp)
             if (foc)
                 dc_rawfill(dc, l + 2, tp + 2, r - BTN_W - 1, b - 2, 4);
             if (w->font)
-                dc_ftext(dc, w->font, l + 3, tp + 3, t, n, foc ? 15 : (w->enabled ? 0 : 8));
+                dc_ftext(dc, w->font, l + 3, tp + 3, t, n, foc ? 15 : fg);
             else
-                dc_rawtext(dc, l + 3, tp + 3, t, n, foc ? 15 : (w->enabled ? 0 : 8));
+                dc_rawtext(dc, l + 3, tp + 3, t, n, foc ? 15 : fg);
         }
     btn:
         ui_bevel(dc, r - BTN_W, tp, r, b, c->drop);

@@ -684,6 +684,11 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   R_CTL (Standardsteuerelemente) und R_DLG (Dialog-Manager)
   (`build/w16ref.img`, `RUNALL /X`) laufen unter Windows 3.1 und AT-DOS,
   `tools/w16cmp.py` vergleicht mit den Sollwerten in `tests/win16/soll/`
+- Win16: Werkzeuge des Windows-3.1-SDK laufen (Spy, DDESpy, HeapWalk,
+  Stress, ZoomIn, Dialog-/Bild-/Schrift-/Hotspot-Editor, DBWin) –
+  Steuerelemente holen ihre Farben per WM_CTLCOLOR, Fenster mit
+  CW_USEDEFAULT bekommen Lage und Größe wie unter Windows 3.1, Importe
+  gehen nach Modulname
 - Win16-Module nach Wine: WINSOCK (Windows Sockets 1.1 über die Sockets
   des Kernels, blockierende Aufrufe ohne stehende Oberfläche,
   WSAAsyncSelect), DDEML (auf echten DDE-Nachrichten – spricht auch mit

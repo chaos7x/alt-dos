@@ -618,10 +618,16 @@ static void fix_prologs(struct w16mod FAR *w, int only)
    VBA, SDM usw. mit. Die Kopf-Puffer (nh, lh) sind danach wieder frei. */
 #define DS_NAMES 128
 #define DS_MAX   20
+/* Modulname (residente Namen, Eintrag 0) der zuletzt mit dep_scan
+   gelesenen Datei - Windows sucht Importe nach Modul-, nicht Dateinamen:
+   STRESS.EXE (Modul "stress2") importiert aus STRESS.DLL (Modul STRESS),
+   DBWIN.EXE (DBWINEXE) aus DBWIN.DLL (SDK 3.1) */
+static char __far dep_mod[9];
 static WORD dep_scan(LPCSTR path)
 {
     WORD sel, n, i, o, l, k, t0, tl, ts = 0;
     BYTE FAR *d;
+    dep_mod[0] = 0;
     sel = seg_new(DS_NAMES + 1 + DS_MAX * 13);
     if (!sel)
         return 0;
@@ -638,6 +644,11 @@ static WORD dep_scan(LPCSTR path)
     tbase = W(mz + 0x3C);
     if (lseek(tbase) || lread_near(nh, 64) || nh[0] != 'N' || nh[1] != 'E')
         goto out;
+    if (!lseek(tbase + W(nh + 0x26)) && !lread_near(mz, 9) && mz[0] && mz[0] < 9) {
+        for (i = 0; i < mz[0]; i++)
+            dep_mod[i] = mz[1 + i];
+        dep_mod[i] = 0;
+    }
     n = W(nh + 0x1E);
     t0 = W(nh + 0x28);
     tl = W(nh + 4) > t0 ? W(nh + 4) - t0 : 0;
@@ -1184,6 +1195,8 @@ int w16_load(LPCSTR path0)
         for (e = 0; e < 8 && path0[k + e] && path0[k + e] != '.'; e++)
             pn[e] = path0[k + e];
         pn[e] = 0;
+        if (dep_mod[0])                 /* Modulname, wenn lesbar        */
+            fstrncpy(pn, dep_mod, 9);
         ld_ref[ld_sp] = 0;
         top = ++ld_sp;
     }

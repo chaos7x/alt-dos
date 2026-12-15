@@ -665,7 +665,9 @@ Rückport 5.x; 4. Multimedia, PCMCIA, Win32s, USB (alle vor 7.0);
   SVGA256.DRV unter QEMU `-vga cirrus`; Systempalette nach außen mit den
   Plätzen von Windows, `gui/pal.c` `pal_w2h`/`pal_h2w`, 5 gewollt),
   14.12.2026; `gui/demo/r_ipc.c`: Zwischenablage (`gui/clipbd.c`),
-  Haken, DDE und DDEML, 1 gewollt, 14.12.2026; OLE 2 macht die
+  Haken, DDE und DDEML, 1 gewollt, 14.12.2026; Funde mit den
+  SDK-Werkzeugen (WM_CTLCOLOR der Steuerelemente, CW_USEDEFAULT,
+  Importe nach Modulname), 15.12.2026; OLE 2 macht die
   Archivprogramm-Sitzung, die R_GDI-Ellipsenreste zum Schluss) –
   `docs/WIN16-TEST.md`.
 - **GUI mit 2 MB** erledigt (11.12.2026, vom Nutzer vorgezogen: der

@@ -968,6 +968,30 @@ static void btn_click(HWND h, struct wnd FAR *w)
     send_msg(w->parent, WM_COMMAND, w->id, MAKELONG(h, 0));    /* wie 3.1: gesendet */
 }
 
+/* wie Windows 3.1 (R_CTL USER.Ctl.Farbe): Farben beim Elternteil
+   erfragen (WM_CTLCOLOR, Art type), rc (Client) mit dem Pinsel fuellen;
+   *fg wird die Textfarbe des DC, wenn ein Pinsel kam und das Feld an
+   ist. Ohne Pinsel (0) zeichnet der Aufrufer wie bisher. */
+HBRUSH ctl_color(HWND h, HDC dc, WORD type, const RECT FAR *rc, BYTE FAR *fg)
+{
+    struct wnd FAR *w = wptr(h);
+    HWND p;
+    HBRUSH br;
+    if (!w)
+        return 0;
+    p = w->parent ? w->parent : w->owner;
+    if (!p)
+        return 0;
+    br = (HBRUSH)send_msg(p, 0x0019, (WORD)dc, MAKELONG(h, type));
+    if (!br)
+        return 0;
+    if (rc)
+        FillRect(dc, rc, br);
+    if (fg && w->enabled)
+        *fg = rgb2c(GetTextColor(dc));
+    return br;
+}
+
 LONG WPROC button_proc(HWND h, WORD m, WORD wp, DWORD lp)
 {
     struct wnd FAR *w = wptr(h);
@@ -988,8 +1012,14 @@ LONG WPROC button_proc(HWND h, WORD m, WORD wp, DWORD lp)
         short ky = (t + b - 16) / 2;            /* Kaestchen/Kreis: 16 hoch */
         BYTE fg = w->enabled ? 0 : 8;
         int foc = GetFocus() == h, dn = w->extra[0] & 1, ck = w->extra[1];
+        RECT rc;
+        HBRUSH cb = 0;
+        GetClientRect(h, &rc);
+        if (BS_TYPE(w) != 0x0B)                 /* 3.1: Knopf, Kaestchen, Rahmen */
+            cb = ctl_color(h, dc, 3, 0, &fg);   /* fragen CTLCOLOR_BTN    */
         switch (BS_TYPE(w)) {
         case 2: case 3: case 5: case 6:                     /* Kaestchen     */
+            if (cb) FillRect(dc, &rc, cb); else
             dc_rawfill(dc, l, t, r, b, 15);
             frame(dc, l, ky + 2, l + 12, ky + 14, 0);
             if (ck == 1) {
@@ -1007,6 +1037,7 @@ LONG WPROC button_proc(HWND h, WORD m, WORD wp, DWORD lp)
             static const BYTE rr[12][2] = { {4,8},{2,10},{1,11},{1,11},{0,12},{0,12},
                                             {0,12},{0,12},{1,11},{1,11},{2,10},{4,8} };
             short k;
+            if (cb) FillRect(dc, &rc, cb); else
             dc_rawfill(dc, l, t, r, b, 15);
             for (k = 0; k < 12; k++) {
                 dc_rawfill(dc, l + rr[k][0], ky + 2 + k, l + rr[k][0] + 1, ky + 3 + k, 0);
@@ -1599,8 +1630,12 @@ LONG WPROC listbox_proc(HWND h, WORD m, WORD wp, DWORD lp)
         seg_del(l->seg);
         l->h = 0;
         return 0;
-    case WM_ERASEBKGND:
+    case WM_ERASEBKGND: {                       /* 3.1: Grund mit dem Pinsel */
+        RECT rc;                                /* des Elternteils (R_CTL)  */
+        GetClientRect(h, &rc);
+        ctl_color(h, (HDC)wp, 2, &rc, 0);
         return 1;
+    }
     case WM_PAINT: {
         struct paintst ps;                  /* nicht static: BeginPaint kann an andere Tasks abgeben */
         static WORD di[13];
@@ -1608,12 +1643,16 @@ LONG WPROC listbox_proc(HWND h, WORD m, WORD wp, DWORD lp)
         WORD i, p = lb_page(l, w);
         int foc = GetFocus() == h;
         RECT rc;
+        BYTE fg;
         /* wie Windows: die Schrift der Liste (WM_SETFONT) steht im DC,
            bevor WM_DRAWITEM kommt - ACDSee misst die Spalten mit ihr und
            zeichnet ohne eigenes SelectObject (sonst Systemschrift) */
         if (LB_OD(w) && w->font)
             SelectObject(dc, w->font);
-        dc_rawfill(dc, w->cr.left, w->cr.top, w->cr.right, w->cr.bottom, 15);
+        GetClientRect(h, &rc);
+        fg = 0;
+        if (!ctl_color(h, dc, 2, &rc, &fg))     /* 3.1: CTLCOLOR_LISTBOX */
+            dc_rawfill(dc, w->cr.left, w->cr.top, w->cr.right, w->cr.bottom, 15);
         for (i = l->top; i < l->n && i < l->top + p; i++) {
             BYTE sel = LB_MSEL(w) ? lb_issel(l, i) : i == l->cur;
             lb_rect(l, w, i, &rc);
@@ -1639,13 +1678,13 @@ LONG WPROC listbox_proc(HWND h, WORD m, WORD wp, DWORD lp)
                     dc_rawfill(dc, w->cr.left + (rc.left > 0 ? rc.left : 0), y,
                                w->cr.left + rc.right, y + l->ih, foc ? 4 : 7);
                 if ((w->style & LBS_USETABS) && lb_tabs(l, w, dc, w->cr.left + rc.left + 2 + sk * FONT_W, y,
-                                                         LBS(l, i), sel && foc ? 15 : 0))
+                                                         LBS(l, i), sel && foc ? 15 : fg))
                     ;                           /* mit Tabstopps (OLE2UI: Klasse versteckt) */
                 else if (w->font)               /* Schrift (WM_SETFONT)  */
                     dc_ftext(dc, w->font, w->cr.left + rc.left + 2, y, LBS(l, i), fstrlen(LBS(l, i)),
-                             sel && foc ? 15 : 0);
+                             sel && foc ? 15 : fg);
                 else if (n > 0)
-                    dc_rawtext(dc, x + 2, y, LBS(l, i) + sk, n, sel && foc ? 15 : 0);
+                    dc_rawtext(dc, x + 2, y, LBS(l, i) + sk, n, sel && foc ? 15 : fg);
             }
         }
         LBPS(l)[0] = l->top;

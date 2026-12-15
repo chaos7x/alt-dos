@@ -14,6 +14,9 @@ static HWND P;
 static char nt[400];                    /* Meldungen an P              */
 static int nnt;
 static char b[128], k[48];
+static char cc[64];                     /* WM_CTLCOLOR-Arten an P      */
+static int ncc, cmode;
+static HBRUSH rbr;
 
 LRESULT CALLBACK __export PProc(HWND h, UINT m, WPARAM w, LPARAM l)
 {
@@ -21,6 +24,14 @@ LRESULT CALLBACK __export PProc(HWND h, UINT m, WPARAM w, LPARAM l)
         if (nnt)
             nt[nnt++] = ' ';
         nnt += wsprintf(nt + nnt, "%u/%u", w, HIWORD(l));
+    }
+    if (m == WM_CTLCOLOR) {
+        if (ncc < (int)sizeof(cc) - 4)
+            ncc += wsprintf(cc + ncc, "%u", HIWORD(l));
+        if (cmode && HIWORD(l) != CTLCOLOR_DLG) {
+            SetBkColor((HDC)w, RGB(255, 0, 0));
+            return (LRESULT)(WORD)rbr;
+        }
     }
     return DefWindowProc(h, m, w, l);
 }
@@ -600,6 +611,50 @@ static void t_static(void)
     DestroyWindow(s);
 }
 
+/* WM_CTLCOLOR beim Zeichnen (Fund mit SDK-DlgEdit, 15.12.2026):
+   welche Arten kommen beim Elternteil an, welche Farbe hat der Grund
+   (Vorgabe bzw. roter Pinsel aus dem Elternteil) */
+static void cpaint(LPCSTR nm, LPCSTR cls, DWORD st, int cx, int cy, int px, int py)
+{
+    HWND h;
+    HDC dc;
+    int m;
+    for (m = 0; m < 2; m++) {
+        cmode = m;
+        h = mk(cls, "", st, 5, 5, cx, cy, 300);
+        ncc = 0; cc[0] = 0;
+        InvalidateRect(h, NULL, TRUE);
+        UpdateWindow(h);
+        wsprintf(k, "%s.%s.Arten", nm, m ? "rot" : "vor");
+        lg_raw(k, ncc ? cc : "-");
+        dc = GetDC(h);
+        wsprintf(k, "%s.%s.Grund", nm, m ? "rot" : "vor");
+        lg_hex(k, GetPixel(dc, px, py));
+        ReleaseDC(h, dc);
+        DestroyWindow(h);
+        UpdateWindow(P);                /* Grund fuer das naechste frisch */
+    }
+    cmode = 0;
+}
+
+static void t_color(void)
+{
+    lg_group("USER.Ctl.Farbe");
+    rbr = CreateSolidBrush(RGB(255, 0, 0));
+    cpaint("Edit", "EDIT", WS_BORDER, 120, 20, 110, 10);
+    cpaint("EditAus", "EDIT", WS_BORDER | WS_DISABLED, 120, 20, 110, 10);
+    cpaint("EditNurLesen", "EDIT", WS_BORDER | ES_READONLY, 120, 20, 110, 10);
+    cpaint("Liste", "LISTBOX", WS_BORDER, 120, 60, 100, 40);
+    cpaint("Kombi", "COMBOBOX", CBS_DROPDOWNLIST, 120, 80, 10, 8);
+    cpaint("Knopf", "BUTTON", BS_PUSHBUTTON, 80, 24, 40, 12);
+    cpaint("Kreuz", "BUTTON", BS_CHECKBOX, 80, 20, 76, 10);
+    cpaint("Radio", "BUTTON", BS_RADIOBUTTON, 80, 20, 76, 10);
+    cpaint("Gruppe", "BUTTON", BS_GROUPBOX, 80, 40, 40, 25);
+    cpaint("Statisch", "STATIC", SS_LEFT, 80, 20, 76, 10);
+    cpaint("Bildlauf", "SCROLLBAR", SBS_HORZ, 120, 16, 60, 8);
+    DeleteObject(rbr);
+}
+
 int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
 {
     WNDCLASS wc;
@@ -620,6 +675,7 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     t_button();
     t_scroll();
     t_static();
+    t_color();
     DestroyWindow(P);
     lg_close();
     return 0;

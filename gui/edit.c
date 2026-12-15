@@ -554,11 +554,17 @@ static void paint(struct ed FAR *e, struct wnd FAR *w)
     short r = rows(e), x0 = w->cr.left + 2, y0 = w->cr.top + 1, k;
     WORD a = e->sa < e->sc ? e->sa : e->sc, b = e->sa < e->sc ? e->sc : e->sa;
     int foc = GetFocus() == e->h, nohide = (w->style & 0x0100) != 0;  /* ES_NOHIDESEL */
-    BYTE bg = w->enabled ? 15 : 7;
+    static BYTE __far fg;               /* -zu: nicht auf dem Stapel     */
+    static RECT __far cr;
     static char lb[96];
     if (!e->ml)
         y0 = w->cr.top + (w->cr.bottom - w->cr.top - e->lh) / 2;
-    dc_rawfill(dc, w->cr.left, w->cr.top, w->cr.right, w->cr.bottom, bg);
+    /* wie Windows 3.1 (R_CTL USER.Ctl.Farbe): Grund und Textfarbe ueber
+       WM_CTLCOLOR (CTLCOLOR_EDIT) vom Elternteil, auch abgeschaltet weiss */
+    fg = w->enabled ? 0 : 8;
+    GetClientRect(e->h, &cr);
+    if (!ctl_color(e->h, dc, 1, &cr, &fg))
+        dc_rawfill(dc, w->cr.left, w->cr.top, w->cr.right, w->cr.bottom, 15);
     for (k = 0; k < r && e->top + k < e->nl; k++) {
         WORD ln = e->top + k, i = LS(e)[ln], en = line_end(e, ln), c = 0, n = 0, cc = cols(e);
         short y = y0 + k * e->lh;
@@ -575,7 +581,7 @@ static void paint(struct ed FAR *e, struct wnd FAR *w)
                     dc_rawfill(dc, x, y, x + cw, y + e->lh, 4);
                 if (ch != '\t') {
                     lb[0] = ch;
-                    dc_ftext(dc, e->fnt, x, y, lb, 1, sel ? 15 : (w->enabled ? 0 : 8));
+                    dc_ftext(dc, e->fnt, x, y, lb, 1, sel ? 15 : fg);
                 }
                 x += cw;
             }
@@ -594,7 +600,7 @@ static void paint(struct ed FAR *e, struct wnd FAR *w)
                     lb[n] = ch == '\t' ? ' ' : ch;
                     if (sel)
                         dc_rawfill(dc, x0 + n * FONT_W, y, x0 + (n + 1) * FONT_W, y + e->lh, 4);
-                    dc_rawtext(dc, x0 + n * FONT_W, y, lb + n, 1, sel ? 15 : (w->enabled ? 0 : 8));
+                    dc_rawtext(dc, x0 + n * FONT_W, y, lb + n, 1, sel ? 15 : fg);
                     n++;
                 }
                 if (ch != '\t') { c++; break; }
@@ -854,8 +860,12 @@ LONG WPROC edit_proc(HWND h, WORD m, WORD wp, DWORD lp)
         if (e->sc > e->len) e->sa = e->sc = e->len;
         show_caret(e);
         return 0;
-    case WM_ERASEBKGND:
+    case WM_ERASEBKGND: {               /* 3.1: Grund mit dem Pinsel des */
+        static RECT __far er;           /* Elternteils (R_CTL)           */
+        GetClientRect(h, &er);
+        ctl_color(h, (HDC)wp, 1, &er, 0);
         return 1;
+    }
     case WM_PAINT:
         paint(e, w);
         return 0;

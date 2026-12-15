@@ -2033,18 +2033,26 @@ static int is_sbctl(struct wnd FAR *w)
 {
     return w->cls && w->internal && !fstricmp(cl[w->cls - 1].name, "SCROLLBAR");
 }
+short API FillRect(HDC dc, const RECT FAR *r, HBRUSH b);
 static void sbctl_paint(struct wnd FAR *w)
 {
     HDC dc = dc_get(HW(w - ww), 1, 0);
     short l = w->cr.left, t = w->cr.top, r = w->cr.right, b = w->cr.bottom, p, k;
+    HBRUSH br;
+    RECT rc;
     if (!dc)
         return;
+    /* wie Windows 3.1 (R_CTL USER.Ctl.Farbe): Schaft mit dem Pinsel aus
+       WM_CTLCOLOR (CTLCOLOR_SCROLLBAR, DefWindowProc: hellgrau) */
+    br = (w->style & SBS_SIZEBOX) ? 0 : ctl_color(HW(w - ww), dc, 5, 0, 0);
     if (w->style & SBS_SIZEBOX)
         dc_rawfill(dc, l, t, r, b, sc(C_BTN));
     else if (w->style & SBS_VERT) {
         k = r - l;
         ui_bevel(dc, l, t, r, t + k, 0); arrow(dc, l + (k - SBW) / 2, t, 0);
         ui_bevel(dc, l, b - k, r, b, 0); arrow(dc, l + (k - SBW) / 2, b - k, 1);
+        rc.left = 0; rc.top = k; rc.right = r - l; rc.bottom = b - t - k;
+        if (br) FillRect(dc, &rc, br); else
         dc_rawfill(dc, l, t + k, r, b - k, 7);
         if (b - t > 3 * k && w->sb[1][1] > w->sb[1][0] && w->enabled) {
             p = t + k + sb_thumb(w, 1, b - t - 3 * k);
@@ -2054,6 +2062,8 @@ static void sbctl_paint(struct wnd FAR *w)
         k = b - t;
         ui_bevel(dc, l, t, l + k, b, 0); arrow(dc, l, t + (k - SBW) / 2, 2);
         ui_bevel(dc, r - k, t, r, b, 0); arrow(dc, r - k, t + (k - SBW) / 2, 3);
+        rc.left = k; rc.top = 0; rc.right = r - l - k; rc.bottom = b - t;
+        if (br) FillRect(dc, &rc, br); else
         dc_rawfill(dc, l + k, t, r - k, b, 7);
         if (r - l > 3 * k && w->sb[0][1] > w->sb[0][0] && w->enabled) {
             p = l + k + sb_thumb(w, 0, r - l - 3 * k);
@@ -2901,6 +2911,7 @@ static void wx_set(struct wnd FAR *w, short i, short n, DWORD v)
 static struct { DWORD param; WORD hinst, hmenu, parent; short cy, cx, y, x; DWORD style;
                 LPCSTR name, cls; DWORD exstyle; } cs;
 static short cascade;
+short API GetSystemMetrics(short i);
 
 HWND API CreateWindowEx(DWORD ex, LPCSTR cname, LPCSTR title, DWORD style,
                         short x, short y, short cx, short cy, HWND parent,
@@ -2963,14 +2974,26 @@ HWND API CreateWindowEx(DWORD ex, LPCSTR cname, LPCSTR title, DWORD style,
         }
     } else {
         w->owner = parent;
+        /* CW_USEDEFAULT wie Windows 3.1 (R_USER USER.CWDef, gemessen
+           15.12.2026): Lage treppt in 8 Stufen um Titel + 2 von 0,0 aus
+           (gemeinsamer Zaehler, nur ohne WS_POPUP), die Groesse reicht bis
+           rechts Bildbreite - Rahmen, unten bis ueber die Symbolzeile
+           (72 Punkte); Popups bekommen 0,0 und keine Groesse */
         if (x == (short)0x8000) {
-            x = 20 + cascade * 24;
-            y = 20 + cascade * 24;
-            cascade = (cascade + 1) % 8;
+            if (style & WS_POPUP)
+                x = y = 0;
+            else {
+                x = y = cascade * (GetSystemMetrics(4) + 2);  /* SM_CYCAPTION */
+                cascade = (cascade + 1) % 8;
+            }
         }
         if (cx == (short)0x8000) {
-            cx = 480;
-            cy = 320;
+            if (style & WS_POPUP)
+                cx = cy = 0;
+            else {
+                cx = GetSystemMetrics(0) - GetSystemMetrics(32) - x;  /* SCREEN, FRAME */
+                cy = GetSystemMetrics(1) - 72 - y;
+            }
         }
         w->z = ++zmax; win_gen++;
     }

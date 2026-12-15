@@ -1,5 +1,4 @@
 # R_CTL, Windows 3.10, DOS 6.22, WinFlags 0C29
-# Gegenprobe: Windows 3.11 deutsch (ohne Netz), erweiterter Modus, MS-DOS 6.22, QEMU 386 16 MB, 13.12.2026
 USER.Ctl.Edit.SetWindowText.Meldungen 201/1024 201/768
 USER.Ctl.Edit.SetWindowText.Sel 0,0
 USER.Ctl.Edit.GetModify.nachSetText 0
@@ -361,4 +360,48 @@ USER.Ctl.Dlg.GetDlgItemText "dlg"
 USER.Ctl.Dlg.GetDlgItemText.n2 1
 USER.Ctl.Dlg.GetDlgItemText.2 "d"
 USER.Ctl.Dlg.SendDlgItemMessage 3
+USER.Ctl.Farbe.Edit.vor.Arten 11
+USER.Ctl.Farbe.Edit.vor.Grund FFFFFF
+USER.Ctl.Farbe.Edit.rot.Arten 11
+USER.Ctl.Farbe.Edit.rot.Grund FF
+USER.Ctl.Farbe.EditAus.vor.Arten 11
+USER.Ctl.Farbe.EditAus.vor.Grund FFFFFF
+USER.Ctl.Farbe.EditAus.rot.Arten 11
+USER.Ctl.Farbe.EditAus.rot.Grund FF
+USER.Ctl.Farbe.EditNurLesen.vor.Arten 11
+USER.Ctl.Farbe.EditNurLesen.vor.Grund FFFFFF
+USER.Ctl.Farbe.EditNurLesen.rot.Arten 11
+USER.Ctl.Farbe.EditNurLesen.rot.Grund FF
+USER.Ctl.Farbe.Liste.vor.Arten 22
+USER.Ctl.Farbe.Liste.vor.Grund FFFFFF
+USER.Ctl.Farbe.Liste.rot.Arten 22
+USER.Ctl.Farbe.Liste.rot.Grund FF
+USER.Ctl.Farbe.Kombi.vor.Arten 22
+USER.Ctl.Farbe.Kombi.vor.Grund FFFFFF
+USER.Ctl.Farbe.Kombi.rot.Arten 22
+USER.Ctl.Farbe.Kombi.rot.Grund FF
+USER.Ctl.Farbe.Knopf.vor.Arten 3
+USER.Ctl.Farbe.Knopf.vor.Grund C0C0C0
+USER.Ctl.Farbe.Knopf.rot.Arten 3
+USER.Ctl.Farbe.Knopf.rot.Grund C0C0C0
+USER.Ctl.Farbe.Kreuz.vor.Arten 3
+USER.Ctl.Farbe.Kreuz.vor.Grund FFFFFF
+USER.Ctl.Farbe.Kreuz.rot.Arten 3
+USER.Ctl.Farbe.Kreuz.rot.Grund FF
+USER.Ctl.Farbe.Radio.vor.Arten 3
+USER.Ctl.Farbe.Radio.vor.Grund FFFFFF
+USER.Ctl.Farbe.Radio.rot.Arten 3
+USER.Ctl.Farbe.Radio.rot.Grund FF
+USER.Ctl.Farbe.Gruppe.vor.Arten 3
+USER.Ctl.Farbe.Gruppe.vor.Grund FFFFFF
+USER.Ctl.Farbe.Gruppe.rot.Arten 3
+USER.Ctl.Farbe.Gruppe.rot.Grund FFFFFF
+USER.Ctl.Farbe.Statisch.vor.Arten 6
+USER.Ctl.Farbe.Statisch.vor.Grund FFFFFF
+USER.Ctl.Farbe.Statisch.rot.Arten 6
+USER.Ctl.Farbe.Statisch.rot.Grund FF
+USER.Ctl.Farbe.Bildlauf.vor.Arten 5
+USER.Ctl.Farbe.Bildlauf.vor.Grund C0C0C0
+USER.Ctl.Farbe.Bildlauf.rot.Arten 5
+USER.Ctl.Farbe.Bildlauf.rot.Grund FF
 # Ende
