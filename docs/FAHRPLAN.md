@@ -84,7 +84,8 @@ auch im Alltag schlagen.
   BitBlt, `far_copy`), Kernel-Codesegment 1 entlasten (fast voll),
   Schalter von Open Watcom prüfen. **Stabilität geht vor Tempo**: keine
   riskanten Schalter oder Kniffe; jede Optimierung mit Testreihe und
-  86Box geprüft. C ist Assembler vorzuziehen.
+  86Box geprüft. C ist Assembler vorzuziehen. Die Liste steht in
+  `docs/OPTIMIERUNG.md` (15.12.2026).
 - **Gleitkomma**: alle AT-DOS-Programme nutzen den Koprozessor, wenn
   einer da ist, sonst den Emulator (Watcom `-fpi`); dazu das Verhalten
   von WIN87EM auf der Win16-Seite prüfen.

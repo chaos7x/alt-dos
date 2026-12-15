@@ -938,6 +938,7 @@ Was zu einer späteren Version gehört, nicht vorziehen, sondern nachfragen.
 | `docs/REGEDIT.md` | REGEDIT.EXE: Kommandozeile, Textmodus, Fenster (6.x und 5.x umgesetzt 15.12.2026) |
 | `docs/SYSTEM-DATEN.md` | System und Daten trennen, Systemverzeichnisse (`\DOS` = WINDIR, `\DOS\SYSTEM`, 7.0 `SYSTEM32`) |
 | `docs/FAHRPLAN.md` | Reihenfolge der Arbeiten bis 7.0 (15.12.2026) |
+| `docs/OPTIMIERUNG.md` | Optimierungsliste Schritt 2: Auslagerung, Rechenzeit Win16, Kernel-Segment 1, Gleitkomma |
 | `docs/LEITLINIEN.md` | Leitlinien, Ideen, alter Fahrplan nach 6.0, Zeitlinie |
 | `docs/TESTMASCHINEN.md` | 86Box-Maschinen und -Bau, Testplan |
 | `docs/SWAP-5X.md` | Auslagerung auf dem 286 |
