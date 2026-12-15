@@ -38,9 +38,10 @@ entscheidet der Nutzer, was zuerst kommt, wo es nicht unten steht.
 
 Echte Programme, die unter Windows 3.1 laufen, bei uns aber noch nicht:
 
-- **CorelDRAW 5**: startet bis zum Hauptfenster, dann „Condition
-  #5000-WALINIT-176“. In der Windows-3.11-Vergleichsmaschine startet es
-  bis zur leeren Zeichnung – der Fehler liegt also bei uns.
+- **CorelDRAW 5**: startet bis zur leeren Zeichnung, Zeichnen und
+  Füllen gehen (15.12.2026: eigene E/A-Prozeduren in MMSYSTEM,
+  zweites Öffnen einer offenen Datei wie im DOS-Kompatibilitätsmodus,
+  `docs/GUI-WIN16.md`).
 - **WS_FTP**: selbstladendes Programm (Blinker-Lader); Setup
   installiert und WS_FTP.EXE startet (15.12.2026: CX nach
   EntryAddrProc, Griffe beweglicher Segmente, MakeProcInstance mit

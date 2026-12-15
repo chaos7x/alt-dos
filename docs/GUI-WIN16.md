@@ -630,7 +630,8 @@ Gemeinsame Definitionen in `gui/mm.h`.
   getrieben aus `mm_pump` nach timeGetTime.
 - `gui/mmio.c`: mmioOpen (PARSE/DELETE/EXIST/CREATE/ALLOCBUF, Speicher-
   dateien), Read/Write/Seek, Puffer (Get/SetInfo, SetBuffer, Flush,
-  Advance), FOURCC, InstallIOProc, Descend/Ascend/CreateChunk (RIFF).
+  Advance), FOURCC, InstallIOProc (eigene E/A-Prozeduren seit
+  15.12.2026), Descend/Ascend/CreateChunk (RIFF).
 - `gui/mci.c`: Geräte waveaudio (Wiedergabe über den Strom von Stufe 1,
   Besitzer 3) und sequencer, bis 4 offen; mciSendCommand (OPEN/CLOSE/
   PLAY/STOP/PAUSE/RESUME/SEEK/STATUS/SET/GETDEVCAPS/INFO/SYSINFO/BREAK/
@@ -4013,6 +4014,39 @@ successful“, und `WS_FTP.EXE` startet mit dem Dialog „Session Profile“
   Fehlerstelle (Freigabe des Nutzers) und einer Messhülle um die
   ZDATA-Aufrufe, beides nur lokal. Testreihe unverändert, WordPerfect
   und 1-2-3 laufen weiter.
+
+Nachtrag (15.12.2026, CorelDRAW 5 startet): CorelDRAW 5 läuft jetzt bis
+zur leeren Zeichnung „UNTITLED.CDR“; Rechteck zeichnen und mit Farbe
+füllen geht (QEMU). Zwei Lücken:
+
+- **Eigene E/A-Prozeduren in MMSYSTEM**: `mmioInstallIOProc` gab immer
+  0 zurück. CDRUTL50 trägt beim Start eine öffentliche Prozedur „CTMP“
+  ein (`MMIO_INSTALLPROC | MMIO_PUBLICPROC`) und meldet bei 0
+  „Condition #5000-WALINIT-176“. Jetzt wie Windows 3.1 (`gui/mmio.c`):
+  Tabelle mit 8 Plätzen je Task bzw. öffentlich, INSTALL liefert die
+  Prozedur, FINDPROC sucht erst beim Task, dann öffentlich, REMOVEPROC
+  liefert die entfernte; mit dem Task, der sie eintrug, fallen sie weg.
+  `mmioOpen` nimmt eine Prozedur aus `pIOProc`, `fccIOProc` oder der
+  Endung vor einem „+“ im Namen („DATEI.EXT+Teil“), schickt ihr
+  MMIOM_OPEN und danach READ/WRITE/SEEK/CLOSE (Pufferung wie bei
+  DOS-Dateien darüber); `lDiskOffset` führt dann die Prozedur.
+  `mmioSendMessage` reicht an sie weiter.
+- **Zweites Öffnen einer offenen Datei**: Corel prüft das Verzeichnis
+  CustomDir, indem es `TEMP.ACT` anlegt, offen lässt und gleich noch
+  einmal öffnet. Unter DOS (Kompatibilitätsmodus, derselbe PSP) und
+  Windows geht das, der Kernel lehnt es ab, solange die Datei zum
+  Schreiben offen ist – Corel meldete „Invalid Custom Directory
+  specified in corelapp.ini“. `f_open` (`gui/krnl.c`, für `_lopen`,
+  `OpenFile`, INT 21h 3Dh/6Ch) nimmt bei „in Benutzung“ ohne
+  Freigabebits jetzt eine Kopie des Handles, wenn derselbe Win16-Task
+  die Datei schon offen hat; beide Handles bekommen eine eigene Stelle
+  (vor jedem Lesen/Schreiben gesetzt), `_llseek` vom Ende fragt die
+  echte Größe. Andere Tasks und Programme bekommen weiter „in
+  Benutzung“. Der Kernel bleibt unverändert.
+
+Gefunden über einen Stapelabzug in MessageBox und den Code der
+Aufrufer im Speicher (Freigabe des Nutzers, nur an der Fehlerstelle,
+nichts davon im Repository). Testreihe unverändert.
 
 Nachtrag 2 (14.12.2026): **Corel-Setup läuft durch** bis „Setup is
 complete“ (Name/Seriennummer, Minimum/Custom, Kopieren aller Dateien

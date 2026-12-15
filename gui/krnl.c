@@ -1212,8 +1212,11 @@ static int f_ent(void)
 static DWORD f_size(void) { return f_ent() ? fd_e.size : 0; }
 
 /* Pfad je Handle (fuer 57h: Datum ueber Handle), eigenes Segment:
-   je Platz 80 Byte Pfad, Datum, Zeit, Merker "beim Schliessen setzen" */
-#define HP_SZ 86
+   je Platz 80 Byte Pfad, Datum, Zeit, Merker "beim Schliessen setzen",
+   Task + 1 und Merker "eigene Stelle" (Zweitoeffnen, f_reopen) */
+#define HP_SZ 88
+#define HP_TASK 86
+#define HP_OWNPOS 87
 static WORD hp_sel;
 #define HP(h) ((BYTE FAR *)MKFP(hp_sel, (h) * HP_SZ))
 static void hp_note(WORD h)
@@ -1224,15 +1227,48 @@ static void hp_note(WORD h)
         return;
     fstrncpy((LPSTR)HP(h), fbuf, 80);
     HP(h)[85] = 0;
+    HP(h)[HP_TASK] = (BYTE)(cur_task + 1);
+    HP(h)[HP_OWNPOS] = 0;
 }
 
+/* Zweites Oeffnen einer Datei, die derselbe Task noch offen hat: unter
+   DOS (Kompatibilitaetsmodus, gleicher PSP) und Windows geht das, der
+   Kernel lehnt es ab, solange sie zum Schreiben offen ist. CorelDRAW 5
+   legt so beim Start CUSTOM\TEMP.ACT an, laesst sie offen und oeffnet sie
+   gleich noch einmal ("Invalid Custom Directory specified in
+   corelapp.ini"). Daher eine Kopie des Handles mit eigener Stelle: vor
+   jedem Lesen/Schreiben setzt f_rw sie (HP_OWNPOS, auch beim Original). */
 static unsigned long f_sp;              /* FAPI_SEEK (f_open, f_seek)   */
+static WORD f_reopen(void)
+{
+    WORD k, h;
+    if (!hp_sel)
+        return FAPI_ERR_INUSE;
+    for (k = 0; k < NFH; k++)
+        if (HP(k)[HP_TASK] == (BYTE)(cur_task + 1) && !fstricmp((LPCSTR)HP(k), fbuf)) {
+            h = DosDup(k);
+            if (FAPI_FAILED(h) || h >= NFH) {
+                if (!FAPI_FAILED(h))
+                    DosClose(h);
+                continue;
+            }
+            fh[h].pos = 0;
+            fh[h].size = fh[k].size;
+            fmemcpy(HP(h), HP(k), HP_SZ);
+            HP(h)[85] = 0;
+            HP(h)[HP_OWNPOS] = HP(k)[HP_OWNPOS] = 1;
+            return h;
+        }
+    return FAPI_ERR_INUSE;
+}
 static WORD f_open(LPCSTR name, WORD mode)
 {
     WORD h;
     fstrncpy(fbuf, name, sizeof(fbuf));
     h = (mode & 3) ? fapi_call(FAPI_OPEN, (WORD)fbuf, OPEN_RW, 0)
                    : fapi_call(FAPI_OPEN, (WORD)fbuf, 0, 0);
+    if (h == FAPI_ERR_INUSE && !(mode & 0x70))  /* Kompatibilitaetsmodus */
+        return f_reopen();
     if (!FAPI_FAILED(h) && h < NFH) {
                                         /* Groesse: hinter das Ende setzen,
                                            FAPI_SEEK gibt die echte Stelle
@@ -1274,6 +1310,10 @@ static WORD f_rw(WORD fn, WORD h, void FAR *p, WORD n)
         fh[h].size = ns;
         return 0;
     }
+    if (hp_sel && h < NFH && HP(h)[HP_OWNPOS]) {
+        f_sp = fh[h].pos;
+        fapi_call(FAPI_SEEK, h, (WORD)&f_sp, 0);
+    }
     while (n) {
         k = n > 0x7000 ? 0x7000 : n;
         r = fapi_sel(fn, SELOF(p), h, OFFOF(p) + got, k);
@@ -1295,6 +1335,11 @@ static DWORD f_seek(WORD h, DWORD pos, WORD how)
 {
     if (h >= NFH)
         return 0xFFFFFFFFUL;
+    if (how == 2 && hp_sel && HP(h)[HP_OWNPOS]) {
+        f_sp = 0xFFFFFFFFUL;            /* die andere Kopie kann sie   */
+        if (!FAPI_FAILED(fapi_call(FAPI_SEEK, h, (WORD)&f_sp, 0)))
+            fh[h].size = f_sp;          /* veraendert haben            */
+    }
     if (how == 1)
         pos += fh[h].pos;
     else if (how == 2)
@@ -1323,6 +1368,8 @@ WORD API _lcreat(LPCSTR name, WORD attr)
 static void h_close(WORD h)
 {
     DosClose(h);
+    if (hp_sel && h < NFH)
+        HP(h)[HP_TASK] = 0;
     if (hp_sel && h < NFH && HP(h)[85]) {
         static struct fapi_finfo fi;
         fstrncpy(fbuf, (LPCSTR)HP(h), 80);
@@ -1402,12 +1449,12 @@ WORD API OpenFile(LPCSTR name, BYTE FAR *of, WORD st)
     if (st & 0x1000)                            /* OF_CREATE                */
         h = f_create(p);
     else {
-        h = f_open(p, st & 3);
+        h = f_open(p, st & 0x73);
         /* wie Windows: Name ohne Pfad auch im Windows- und SYSTEM-
            Verzeichnis, beim Programm und im PATH suchen (MAIN.CPL oeffnet
            die .FOT-Dateien aus [fonts] so) */
         if (FAPI_FAILED(h) && !(st & 0x8000) && path_find(name, p, 128))
-            h = f_open(p, st & 3);
+            h = f_open(p, st & 0x73);
     }
     if (w16_trace == 2) { glogs("OpenFile ", name); glogs(" -> ", FAPI_FAILED(h) ? "fehlt" : p); }
     if (FAPI_FAILED(h) && (st & 0x4000)) {
@@ -1443,7 +1490,7 @@ WORD API OpenFile(LPCSTR name, BYTE FAR *of, WORD st)
         return 0xFFFF;
     }
     if (st & 0x4000) {                          /* OF_EXIST: wieder zu      */
-        DosClose(h);
+        h_close(h);
         return 1;
     }
     return h;
@@ -1905,7 +1952,7 @@ static void dos_int1(void FAR *rv)
         if (ex && (fd_e.attr & 0x10)) { err(r, 5); return; }
         if (ex) {
             switch (r->dx & 0x0F) {
-            case 1: x = f_open(MKFP(r->ds, r->si), r->bx & 3); r->cx = 1; break;
+            case 1: x = f_open(MKFP(r->ds, r->si), r->bx & 0x73); r->cx = 1; break;
             case 2: x = f_create(MKFP(r->ds, r->si)); r->cx = 3; break;
             default: err(r, 80); return;
             }
@@ -1921,7 +1968,7 @@ static void dos_int1(void FAR *rv)
         return;
     }
     case 0x3D:
-        x = f_open(MKFP(r->ds, r->dx), r->ax & 3);
+        x = f_open(MKFP(r->ds, r->dx), r->ax & 0x73);
         if (FAPI_FAILED(x)) err(r, derr(x)); else { r->ax = x; ok(r); }
         return;
     case 0x3E:
