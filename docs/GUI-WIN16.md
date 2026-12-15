@@ -4220,6 +4220,22 @@ erwartet, Testreihe 42, Notepad pixelgleich. CLOCK.EXE auf Diskette 5
 (Diskette 3 voll). Offen: Verknüpfungen (Moniker, OleCreateLink*),
 OLE-Zwischenablage und Ziehen, In-Place-Aktivierung, OLE2DISP.
 
+**KwikDraw 3.02 bettet ein** (15.12.2026): „Edit > Insert OLE Object“
+(Dialog aus MFCOLEUI.DLL) listet die Klassen jetzt ohne angehängte
+CLSID – OLE2UI schreibt „Name\t{CLSID}“ in ein Listenfeld mit
+LBS_USETABSTOPS und einem Tabstopp weit rechts; das Listenfeld kannte
+keine Tabstopps (LB_SETTABSTOPS wurde nur bestätigt). Jetzt zeichnet
+`lb_tabs` (`gui/dlg.c`) die Stücke an den Tabstopps (Dialogeinheiten
+× 2 Pixel, Vorgabe alle 32 Einheiten, bis 16 Stellen im Segment des
+Listenfelds, `LBTAB`). Einfügen startet KwikDraw als Server (dieselbe
+Task bedient ihn, MDI-Fenster „KWIK Document in Kwik1“), Zeichnen und
+„Close“ bringen das Bild zurück in den Container. Dabei behoben: das
+Rechteck von IViewObject::Draw/OleDraw gilt in logischen Einheiten des
+DC (KwikDraw zeichnet mit eigener Abbildung) – der Handler rechnet es
+mit LPtoDP in Gerätepunkte um, bevor er MM_ANISOTROPIC setzt; vorher
+lag das Bild außerhalb. In QEMU geprüft (Bildschirmfoto: Rechteck im
+Objekt), R_OLE unverändert.
+
 ## Verlauf aus CLAUDE.md
 
 Aus CLAUDE.md hierher verschoben (08.12.2026, Wunsch des Nutzers: CLAUDE.md

@@ -1278,7 +1278,10 @@ static struct lb {
 #define LBSEL(l) ((BYTE FAR *)MKFP((l)->seg, 3072))      /* Auswahl-Bits  */
 #define LBPS(l) ((WORD FAR *)MKFP((l)->seg, 3136))  /* letztes Bild: oben, */
                                                 /* Caret, gueltig         */
-#define LB_TXT  3144                            /* Texte dahinter        */
+#define LBTAB(l) ((WORD FAR *)MKFP((l)->seg, 3144))  /* Tabstopps: Zahl, bis */
+                                                /* 16 Stellen in Pixeln   */
+#define LB_TXT  3180                            /* Texte dahinter        */
+#define LBS_USETABS     0x0080
 #define LB_OD(w)   ((w)->style & (LBS_ODFIXED | LBS_ODVAR))
 #define LB_NOSTR(w) (LB_OD(w) && !((w)->style & LBS_HASSTR))
 #define LB_MSEL(w) ((w)->style & (LBS_MULTISEL_ | LBS_EXTSEL))
@@ -1335,6 +1338,48 @@ static void lb_sb(struct lb *l, struct wnd FAR *w)
         sb_setrange(l->h, 1, 0, mx, 0);
         SetScrollPos(l->h, 1, l->top, 1);
     }
+}
+/* Eintrag mit Tabulatoren (LBS_USETABSTOPS): Stuecke an die Tabstopps,
+   0 = kein Tabulator im Text (normal zeichnen) */
+static int lb_tabs(struct lb *l, struct wnd FAR *w, HDC dc, short x0, short y, LPCSTR s, BYTE fg)
+{
+    WORD FAR *tb = LBTAB(l);
+    short x = x0, k = 0, n, mx;
+    LPCSTR e;
+    for (e = s; *e && *e != '\t'; e++)
+        ;
+    if (!*e)
+        return 0;
+    for (;;) {
+        for (e = s; *e && *e != '\t'; e++)
+            ;
+        n = (short)(e - s);
+        mx = (w->cr.right - x - 2) / FONT_W;
+        if (!w->font && n > mx)
+            n = mx > 0 ? mx : 0;
+        if (n > 0 && x < w->cr.right) {
+            if (w->font)
+                dc_ftext(dc, w->font, x, y, s, n, fg);
+            else
+                dc_rawtext(dc, x, y, s, n, fg);
+        }
+        if (!*e)
+            break;
+        s = e + 1;
+        {   /* naechster Tabstopp hinter dem Text */
+            short end = x + n * FONT_W, step, t;
+            if (tb[0] & 0x8000u || !tb[0]) {
+                step = tb[0] ? (short)(tb[0] & 0x7FFF) : 64;
+                t = ((end - x0) / step + 1) * step;
+            } else {
+                while (k < (short)tb[0] && (short)tb[1 + k] <= end - x0)
+                    k++;
+                t = k < (short)tb[0] ? (short)tb[1 + k++] : ((end - x0) / 64 + 1) * 64;
+            }
+            x = x0 + t;
+        }
+    }
+    return 1;
 }
 static int lb_rect(struct lb *l, struct wnd FAR *w, WORD i, RECT FAR *rc);
 /* Nach Rollen bzw. Bewegen des Carets: nur was sich geaendert hat neu -
@@ -1593,7 +1638,10 @@ LONG WPROC listbox_proc(HWND h, WORD m, WORD wp, DWORD lp)
                 if (sel)
                     dc_rawfill(dc, w->cr.left + (rc.left > 0 ? rc.left : 0), y,
                                w->cr.left + rc.right, y + l->ih, foc ? 4 : 7);
-                if (w->font)                    /* Schrift (WM_SETFONT)  */
+                if ((w->style & LBS_USETABS) && lb_tabs(l, w, dc, w->cr.left + rc.left + 2 + sk * FONT_W, y,
+                                                         LBS(l, i), sel && foc ? 15 : 0))
+                    ;                           /* mit Tabstopps (OLE2UI: Klasse versteckt) */
+                else if (w->font)               /* Schrift (WM_SETFONT)  */
                     dc_ftext(dc, w->font, w->cr.left + rc.left + 2, y, LBS(l, i), fstrlen(LBS(l, i)),
                              sel && foc ? 15 : 0);
                 else if (n > 0)
@@ -1827,8 +1875,22 @@ LONG WPROC listbox_proc(HWND h, WORD m, WORD wp, DWORD lp)
             if (lb_issel(l, i)) a[c++] = i;
         return c;
     }
-    case 0x0413:                                /* LB_SETTABSTOPS        */
+    case 0x0413: {                              /* LB_SETTABSTOPS        */
+        /* Dialogeinheiten -> Pixel (Systemschrift 8 breit: x * 8 / 4);
+           0 = alle 32, 1 = alle n, sonst die Liste */
+        WORD FAR *tb = LBTAB(l), k;
+        const short FAR *a = (const short FAR *)lp;
+        if (!wp || !a)
+            tb[0] = 0;
+        else if (wp == 1) {
+            tb[0] = 0x8000u | (WORD)(a[0] > 0 ? a[0] * 2 : 64);
+        } else {
+            for (k = 0; k < wp && k < 16; k++)
+                tb[1 + k] = a[k] > 0 ? a[k] * 2 : 0;
+            tb[0] = k;
+        }
         return 1;
+    }
     case 0x0415:                                /* LB_SETHORIZONTALEXTENT */
         l->hext = wp;
         lb_sb(l, w);

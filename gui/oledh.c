@@ -33,6 +33,7 @@ HRES API OleRegGetMiscStatus(const GUID16 FAR *c, DWORD asp, DWORD FAR *st);
 HRES API OleRegEnumVerbs(const GUID16 FAR *c, void FAR * FAR *pv);
 HRES API ReadClassStg(PUNK st, GUID16 FAR *c);
 BOOL API PlayMetaFile(HDC h, WORD mf);
+BOOL API LPtoDP(HDC h, POINT FAR *p, short n);
 short API SetMapMode(HDC h, short m);
 DWORD API SetWindowOrg(HDC h, short x, short y);
 DWORD API SetWindowExt(HDC h, short x, short y);
@@ -92,6 +93,8 @@ typedef struct dh FAR *DH;
 
 static const char __far s_run[] = "OLE: Server starten fuer ";
 static const char __far s_runf[] = "OLE: Server nicht gestartet, Fehler ";
+static const char __far s_pull[] = "OLE: Bild vom Server, GetData ";
+static const char __far s_pullb[] = "OLE: Bild uebernommen, Bytes ";
 
 /* Methode eines Objekts des Containers in dessen Task: w[2..] Argumente */
 static DWORD cc(DH d, PUNK o, WORD k, WORD nw, WORD FAR *w)
@@ -202,10 +205,18 @@ static void cache_pull(DH d)
     fmemset((void FAR *)&md, 0, sizeof(md));
     w[2] = OFFOF(fe); w[3] = SELOF(fe);
     w[4] = OFFOF(&md); w[5] = SELOF(&md);
-    if (ole_meth(d->srvdo, 3, 6, w))
-        return;
-    if (md.tymed == TYMED_MFPICT && mf_take(d, LOWORD(md.h)))
+    {
+        DWORD r = ole_meth(d->srvdo, 3, 6, w);
+        if (r) {
+            glogfn(s_pull, HIWORD(r));
+            return;
+        }
+    }
+    if (md.tymed == TYMED_MFPICT && mf_take(d, LOWORD(md.h))) {
+        glogfn(s_pullb, (WORD)GlobalSize(d->mf));
         view_changed(d);
+    } else
+        glogfn(s_pull, (WORD)md.tymed);
     ReleaseStgMedium(&md);
 }
 static const char __far pres_name[] = "\2OlePres000";
@@ -806,15 +817,21 @@ static HRES APIC ps_handsoff(PUNK t)
 static HRES draw(DH d, HDC h, const long FAR *rc)
 {
     short n;
+    POINT pt[2];
     if (!d->mf)
         return OLE_E_BLANK;
+    /* das Rechteck gilt in logischen Einheiten des DC (Container mit
+       eigener Abbildung, z. B. KwikDraw) - erst in Geraetepunkte */
+    pt[0].x = (short)rc[0]; pt[0].y = (short)rc[1];
+    pt[1].x = (short)rc[2]; pt[1].y = (short)rc[3];
+    LPtoDP(h, pt, 2);
     n = SaveDC(h);
     SetMapMode(h, 8);                           /* MM_ANISOTROPIC          */
     SetWindowOrg(h, 0, 0);
     SetWindowExt(h, d->cx > 0 && d->cx < 32767 ? (short)d->cx : 1000,
                  d->cy > 0 && d->cy < 32767 ? (short)d->cy : 1000);
-    SetViewportOrg(h, (short)rc[0], (short)rc[1]);
-    SetViewportExt(h, (short)(rc[2] - rc[0]), (short)(rc[3] - rc[1]));
+    SetViewportOrg(h, pt[0].x, pt[0].y);
+    SetViewportExt(h, pt[1].x - pt[0].x, pt[1].y - pt[0].y);
     PlayMetaFile(h, d->mf);
     RestoreDC(h, n);
     return S_OK;
