@@ -523,7 +523,7 @@ wcc $GCFLAGS -fo=$B/gui_gnatab.o $B/gnatab.c
 # Wine"): Modell large mit -zc -zt0 -zdp - Texte im Code, Daten in eigenen
 # Segmenten, nichts in DGROUP (dort sind nur noch wenige Bytes frei)
 GXFLAGS="-q -ml -zc -zt0 -zdp -zu -2 -s -zl -zls -zp1 -d0 -ox -wx -we -i=$B"
-GXFILES="k16x u16x g16x s16x thelp ddeml wsock mm16x print wing pal ole2 stg olereg clipbd olerpc oledh oleclip olemon oleip oleadv"
+GXFILES="k16x u16x g16x s16x thelp ddeml wsock mm16x print wing pal ole2 stg olereg clipbd olerpc oledh oleclip olemon oleip oleadv odisp onls"
 for f in $GXFILES; do
     wcc $GXFLAGS -fo=$B/gui_$f.o gui/$f.c
 done
@@ -535,7 +535,7 @@ wlink option quiet format os2 name $B/gui.exe option stack=8192 \
       option nodefaultlibs option map=$B/gui.map \
       file $B/gui_gcrt.o,$B/gui_main.o,$B/gui_krnl.o,$B/gui_w16ldr.o \
       file $B/gui_gdi.o,$B/gui_user.o,$B/gui_cursor.o,$B/gui_menu.o,$B/gui_edit.o,$B/gui_dlg.o,$B/gui_combo.o,$B/gui_commdlg.o,$B/gui_misc.o,$B/gui_ole.o,$B/gui_reg.o,$B/gui_ini.o,$B/gui_icon.o,$B/gui_mdi.o,$B/gui_user2.o,$B/gui_mmsystem.o,$B/gui_mmio.o,$B/gui_mmmidi.o,$B/gui_mci.o,$B/gui_cpl.o,$B/gui_ttf.o,$B/gui_t1.o,$B/gui_ttint.o,$B/gui_ddeprog.o,$B/gui_gsrv.o,$B/gui_gnatab.o,$B/gui_exports.o,$B/gui_regcli.o \
-      file $B/gui_k16x.o,$B/gui_u16x.o,$B/gui_g16x.o,$B/gui_s16x.o,$B/gui_thelp.o,$B/gui_ddeml.o,$B/gui_wsock.o,$B/gui_mm16x.o,$B/gui_print.o,$B/gui_wing.o,$B/gui_pal.o,$B/gui_ole2.o,$B/gui_stg.o,$B/gui_olereg.o,$B/gui_olerpc.o,$B/gui_oledh.o,$B/gui_oleclip.o,$B/gui_olemon.o,$B/gui_oleip.o,$B/gui_oleadv.o,$B/gui_clipbd.o
+      file $B/gui_k16x.o,$B/gui_u16x.o,$B/gui_g16x.o,$B/gui_s16x.o,$B/gui_thelp.o,$B/gui_ddeml.o,$B/gui_wsock.o,$B/gui_mm16x.o,$B/gui_print.o,$B/gui_wing.o,$B/gui_pal.o,$B/gui_ole2.o,$B/gui_stg.o,$B/gui_olereg.o,$B/gui_olerpc.o,$B/gui_oledh.o,$B/gui_oleclip.o,$B/gui_olemon.o,$B/gui_oleip.o,$B/gui_oleadv.o,$B/gui_odisp.o,$B/gui_onls.o,$B/gui_clipbd.o
 # gcs_hi (gui/main.c) nimmt das Segment vor main13_DATA als letztes Codesegment
 if ! awk '$2=="CODE"{c=1;next} c&&$2=="FAR_DATA"{exit !($1=="main13_DATA")} END{}' $B/gui.map; then
     echo "FEHLER: gui.map - erstes fernes Datensegment nach dem Code ist nicht main13_DATA (gcs_hi)"
@@ -560,7 +560,7 @@ wlink option quiet format windows name $B/w16test.exe \
 # dazu build/w16ref.img, eine Diskette fuer den Sollwert-Lauf
 wcc -q -bt=windows -zW -ms -s -zl -zls -2 -ox -wx -we -wcd=303 -i=$WATCOM/h/win \
     -fo=$B/w16log.o gui/demo/w16log.c
-for t in r_krnl r_user r_msg r_ctl r_dlg r_gdi r_txt r_mf r_prn r_pal r_ipc r_cls2 r_stg r_olesv r_ole runall; do
+for t in r_krnl r_user r_msg r_ctl r_dlg r_gdi r_txt r_mf r_prn r_pal r_ipc r_cls2 r_stg r_olesv r_ole r_disp runall; do
     wcc -q -bt=windows -zW -ms -s -zl -zls -2 -ox -wx -we -wcd=303 -i=$WATCOM/h/win \
         -fo=$B/$t.o gui/demo/$t.c
     python3 tools/w16imp.py $B/$t.o $B/w16log.o $B/w16crt.o > $B/$t.lnk
@@ -568,7 +568,7 @@ for t in r_krnl r_user r_msg r_ctl r_dlg r_gdi r_txt r_mf r_prn r_pal r_ipc r_cl
           option stack=8192, heapsize=4096 option nodefaultlibs \
           file $B/w16crt.o,$B/$t.o,$B/w16log.o @$B/$t.lnk
 done
-python3 tools/w16cov.py --check31 $B/r_krnl.exe $B/r_user.exe $B/r_msg.exe $B/r_ctl.exe $B/r_dlg.exe $B/r_gdi.exe $B/r_txt.exe $B/r_mf.exe $B/r_prn.exe $B/r_pal.exe $B/r_ipc.exe $B/r_cls2.exe $B/r_stg.exe $B/r_olesv.exe $B/r_ole.exe $B/runall.exe
+python3 tools/w16cov.py --check31 $B/r_krnl.exe $B/r_user.exe $B/r_msg.exe $B/r_ctl.exe $B/r_dlg.exe $B/r_gdi.exe $B/r_txt.exe $B/r_mf.exe $B/r_prn.exe $B/r_pal.exe $B/r_ipc.exe $B/r_cls2.exe $B/r_stg.exe $B/r_olesv.exe $B/r_ole.exe $B/r_disp.exe $B/runall.exe
 truncate -s 0 $B/w16ref.img
 truncate -s 1474560 $B/w16ref.img
 MTOOLS_SKIP_CHECK=1 mformat -i $B/w16ref.img -f 1440 -v W16REF ::
@@ -592,6 +592,7 @@ MTOOLS_SKIP_CHECK=1 mcopy -i $B/w16ref.img $B/r_cls2.exe ::R_CLS2.EXE
 MTOOLS_SKIP_CHECK=1 mcopy -i $B/w16ref.img $B/r_stg.exe ::R_STG.EXE
 MTOOLS_SKIP_CHECK=1 mcopy -i $B/w16ref.img $B/r_olesv.exe ::R_OLESV.EXE
 MTOOLS_SKIP_CHECK=1 mcopy -i $B/w16ref.img $B/r_ole.exe ::R_OLE.EXE
+MTOOLS_SKIP_CHECK=1 mcopy -i $B/w16ref.img $B/r_disp.exe ::R_DISP.EXE
 MTOOLS_SKIP_CHECK=1 mcopy -i $B/w16ref.img $B/runall.exe ::RUNALL.EXE
 
 echo "Diskette (FAT12)"
@@ -675,15 +676,16 @@ HDSYS4="$B/net_wd8003.sys WD8003.SYS  $B/net_3c503.sys 3C503.SYS  $B/net_3c509.s
 python3 tools/mkicons.py $B/icons
 HDGUI3=""
 for f in $B/icons/*.ICO; do HDGUI3="$HDGUI3 $f $(basename $f)"; done
-HDDOS3="$B/gui.exe GUI.EXE  $B/task_progman.exe PROGMAN.EXE  $B/task_winfile.exe WINFILE.EXE  $B/task_notepad.exe NOTEPAD.EXE  "
+HDDOS3="$B/gui.exe GUI.EXE  $B/task_progman.exe PROGMAN.EXE  $B/task_notepad.exe NOTEPAD.EXE  "
 # Diskette 5 (\DOS): PSTREE/TOP seit 14.12.2026 (Diskette 3 mit den
 # Metadatei-Saetzen im GUI.EXE wieder voll, Diskette 4 ebenso), PS dazu
 # (14.12.2026, Lader selbstladender Module, REGSRV passte nicht mehr),
 # SYSINFO dazu (14.12.2026 abends, OLE 2 im GUI.EXE), NET dazu
 # (14.12.2026, Systempalette mit Windows-Plaetzen im GUI.EXE), CONHOST
 # mit den Verbunddateien (OLE 2 Stufe 2), CALC mit dem OLE-Querruf, CLOCK
-# mit dem Standard-Handler, CONTROL mit den Monikern (15.12.2026)
-HDDOS5="$B/task_ps.exe PS.EXE  $B/task_pstree.exe PSTREE.EXE  $B/task_top.exe TOP.EXE  $B/task_sysinfo.exe SYSINFO.EXE  $B/task_conhost.exe CONHOST.EXE  $B/task_net.exe NET.EXE  $B/task_calc.exe CALC.EXE  $B/task_clock.exe CLOCK.EXE  $B/task_control.exe CONTROL.EXE"
+# mit dem Standard-Handler, CONTROL mit den Monikern, WINFILE mit
+# OLE2DISP/OLE2NLS (15.12.2026)
+HDDOS5="$B/task_ps.exe PS.EXE  $B/task_pstree.exe PSTREE.EXE  $B/task_top.exe TOP.EXE  $B/task_sysinfo.exe SYSINFO.EXE  $B/task_conhost.exe CONHOST.EXE  $B/task_net.exe NET.EXE  $B/task_calc.exe CALC.EXE  $B/task_clock.exe CLOCK.EXE  $B/task_control.exe CONTROL.EXE  $B/task_winfile.exe WINFILE.EXE"
 # Diskette 4 (Platz, 07.12.2026, zweimal am 08.12.2026, 09.12.2026 und 12.12.2026 (TIMEOUT/UPTIME, dann SHARE, dann XARGS/SEQ/SLEEP, dann TOUCH/TEE mit dem GDI-Umbau, 13.12.2026 ARP/ROUTE, 14.12.2026 KILL mit den selbstladenden Programmen): Diskette 3 war mit dem groesseren GUI.EXE voll;
 # NC/TELNET seit 09.12.2026 hier: Diskette 1 war mit APM im Kernel voll)
 HDDOS4="$B/task_kill.exe KILL.EXE  $B/task_power.exe POWER.EXE  $B/task_nslookup.exe NSLOOKUP.EXE  $B/task_nc.exe NC.EXE  $B/task_telnet.exe TELNET.EXE  $B/task_free.exe FREE.EXE $B/task_uname.exe UNAME.EXE $B/task_base64.exe BASE64.EXE $B/task_sha256sum.exe SHA256SUM.EXE  $B/task_domjoin.exe DOMJOIN.EXE  $B/task_whois.exe WHOIS.EXE  $B/task_curl.exe CURL.EXE  $B/task_corefont.exe COREFONT.EXE  $B/task_diff.exe DIFF.EXE  $B/task_patch.exe PATCH.EXE  $B/task_sed.exe SED.EXE  $B/task_hexedit.exe HEXEDIT.EXE  $B/task_reg.exe REG.EXE  $B/task_taskmgr.exe TASKMGR.EXE  $B/task_druckman.exe DRUCKMAN.EXE  $B/task_winhelp.exe WINHELP.EXE  $B/task_timeout.exe TIMEOUT.EXE  $B/task_uptime.exe UPTIME.EXE $B/task_share.exe SHARE.EXE $B/task_xargs.exe XARGS.EXE $B/task_seq.exe SEQ.EXE $B/task_sleep.exe SLEEP.EXE $B/task_touch.exe TOUCH.EXE $B/task_tee.exe TEE.EXE $B/task_du.exe DU.EXE $B/task_df.exe DF.EXE $B/task_where.exe WHERE.EXE $B/task_tracert.exe TRACERT.EXE $B/task_arp.exe ARP.EXE $B/task_route.exe ROUTE.EXE"
@@ -695,7 +697,7 @@ if [ "$WITH_GUI" = 0 ]; then
     HDDEMO=$(echo "$HDDEMO" | sed 's|[^ ]*/hallow\.exe HALLOW\.EXE||; s|[^ ]*/w16test\.exe W16TEST\.EXE||; s|[^ ]*/task_gtest\.exe GTEST\.EXE||')
     HDDOS4=$(echo "$HDDOS4" | sed 's|[^ ]*/task_corefont\.exe COREFONT\.EXE||; s|[^ ]*/task_taskmgr\.exe TASKMGR\.EXE||; s|[^ ]*/task_druckman\.exe DRUCKMAN\.EXE||; s|[^ ]*/task_winhelp\.exe WINHELP\.EXE||')
     HDDOS3=$(echo "$HDDOS3" | sed 's|[^ ]*/gui\.exe GUI\.EXE||; s|[^ ]*/task_progman\.exe PROGMAN\.EXE||; s|[^ ]*/task_winfile\.exe WINFILE\.EXE||; s|[^ ]*/task_notepad\.exe NOTEPAD\.EXE||; s|[^ ]*/task_clock\.exe CLOCK\.EXE||; s|[^ ]*/task_calc\.exe CALC\.EXE||; s|[^ ]*/task_sysinfo\.exe SYSINFO\.EXE||; s|[^ ]*/task_conhost\.exe CONHOST\.EXE||; s|[^ ]*/task_control\.exe CONTROL\.EXE||')
-    HDDOS5=$(echo "$HDDOS5" | sed 's|[^ ]*/task_sysinfo\.exe SYSINFO\.EXE||; s|[^ ]*/task_conhost\.exe CONHOST\.EXE||; s|[^ ]*/task_calc\.exe CALC\.EXE||; s|[^ ]*/task_clock\.exe CLOCK\.EXE||; s|[^ ]*/task_control\.exe CONTROL\.EXE||')
+    HDDOS5=$(echo "$HDDOS5" | sed 's|[^ ]*/task_sysinfo\.exe SYSINFO\.EXE||; s|[^ ]*/task_conhost\.exe CONHOST\.EXE||; s|[^ ]*/task_calc\.exe CALC\.EXE||; s|[^ ]*/task_clock\.exe CLOCK\.EXE||; s|[^ ]*/task_control\.exe CONTROL\.EXE||; s|[^ ]*/task_winfile\.exe WINFILE\.EXE||')
     HDGUI3=""
     echo "ohne GUI (WITH_GUI=0)"
 fi

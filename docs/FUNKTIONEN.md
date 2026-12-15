@@ -116,8 +116,11 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   (Server-Fenster im Container, gemeinsames Menü, OleTranslateAccelerator;
   Excel-5-Tabelle, WordArt 2 und MS Graph 5 In-Place in Word 6 mit den eingebauten
   OLE-DLLs),
-  Benachrichtigungshalter (CreateOleAdviseHolder/CreateDataAdviseHolder)
-  (COMPOBJ/OLE2/STORAGE eingebaut,
+  Benachrichtigungshalter (CreateOleAdviseHolder/CreateDataAdviseHolder),
+  OLE-Automatisierung (OLE2DISP: BSTR, VARIANT, VariantChangeType mit
+  allen Var*From*, SafeArray, aktive Objekte; OLE2NLS: Gebietsschema,
+  CompareString, LCMapString)
+  (COMPOBJ/OLE2/STORAGE/OLE2DISP/OLE2NLS eingebaut,
   echte DLLs von Office gehen vor), Atome, Steuerelement SCROLLBAR, Aufrufspur mit
   Rückgaben über `SET GUITRACE=1` – Write aus Windows 3.1 läuft; der
   Programm-Manager aus Windows 3.1 legt Gruppen und Programme an, holt

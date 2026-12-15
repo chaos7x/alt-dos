@@ -1,0 +1,1379 @@
+# R_DISP, Windows 3.10, DOS 6.22, WinFlags 0C29
+# Soll: Windows fuer Workgroups 3.11 deutsch, OLE2DISP/OLE2NLS aus Office 4.3c, MS-DOS 6.22, QEMU 386 16 MB, 15.12.2026
+.coinit 0
+.dlls ja
+.procs ja
+bstr.alloc.len 5
+bstr.alloc.vor 05 00 00 00
+bstr.alloc.daten 48 61 6C 6C 6F 00
+bstr.len5.len 5
+bstr.len5.vor 05 00 00 00
+bstr.len5.daten 61 62 00 63 64 00
+bstr.lennull.len 3
+bstr.lennull.vor 03 00 00 00
+bstr.lennull.daten 88 00 00 00
+bstr.leer.len 0
+bstr.leer.vor 00 00 00 00
+bstr.leer.daten 00
+bstr.allocnull ja
+bstr.re.r 1
+bstr.re.len 5
+bstr.re.vor 05 00 00 00
+bstr.re.daten 57 65 6C 74 21 00
+bstr.rel.r 1
+bstr.rel.len 2
+bstr.rel.vor 02 00 00 00
+bstr.rel.daten 78 79 00
+bstr.rel0.r 1
+bstr.rel0.len 4
+bstr.rel0.vor 04 00 00 00
+bstr.rel0.daten 8C 00 6C 74 00
+bstr.lennull0 0
+bstr.frei ja
+var.init 00 00 AA AA AA AA AA AA AA AA AA AA AA AA AA AA
+var.clear.r 0
+var.clear 00 00 AA AA AA AA AA AA 05 00 00 00 AA AA AA AA
+var.clearbad.r 80020008
+var.clearbad.vt 7F
+var.cleararr0.r 0
+var.copy.r 0
+var.copy.vt 8
+var.copy.str "kopie"
+var.copy.neu ja
+var.copyclr 00 00 AA AA AA AA AA AA 50 50 50 50 AA AA AA AA
+var.copyover.r 0
+var.copyover.vt 8
+var.copyover.str "kopie"
+var.copyref.r 0
+var.copyref.zeiger ja
+var.copyind.r 0
+var.copyind.vt 3
+var.copyind.wert 67 12 00 00 AA AA AA AA
+var.copyindstr.r 0
+var.copyindstr.vt 8
+var.copyindstr.str "ref"
+var.copyindstr.neu ja
+var.copyindvar.r 0
+var.copyindvar.vt 2
+var.copyindvar.wert 34 12 00 00 AA AA AA AA
+var.copyself.r 0
+var.copyself.vt 3
+var.copyself.wert 63 00 00 00 AA AA AA AA
+var.copybad.r 80020008
+var.copybad.vt 0
+cvt.empty.empty.r 0
+cvt.empty.empty.vt 0
+cvt.empty.empty.wert 00 00 00 00 00 00 00 00
+cvt.empty.null.r 0
+cvt.empty.null.vt 1
+cvt.empty.null.wert 00 00 00 00 00 00 00 00
+cvt.empty.i2.r 0
+cvt.empty.i2.vt 2
+cvt.empty.i2.wert 00 00 00 00 00 00 00 00
+cvt.empty.i4.r 0
+cvt.empty.i4.vt 3
+cvt.empty.i4.wert 00 00 00 00 00 00 00 00
+cvt.empty.r4.r 0
+cvt.empty.r4.vt 4
+cvt.empty.r4.wert 00 00 00 00 00 00 00 00
+cvt.empty.r8.r 0
+cvt.empty.r8.vt 5
+cvt.empty.r8.wert 00 00 00 00 00 00 00 00
+cvt.empty.cy.r 0
+cvt.empty.cy.vt 6
+cvt.empty.cy.wert 00 00 00 00 00 00 00 00
+cvt.empty.date.r 0
+cvt.empty.date.vt 7
+cvt.empty.date.wert 00 00 00 00 00 00 00 00
+cvt.empty.bstr.r 0
+cvt.empty.bstr.vt 8
+cvt.empty.bstr.str ""
+cvt.empty.err.r 80020005
+cvt.empty.bool.r 0
+cvt.empty.bool.vt B
+cvt.empty.bool.wert 00 00 00 00 00 00 00 00
+cvt.null.empty.r 80020005
+cvt.null.null.r 0
+cvt.null.null.vt 1
+cvt.null.null.wert 00 00 00 00 00 00 00 00
+cvt.null.i2.r 80020005
+cvt.null.i4.r 80020005
+cvt.null.r4.r 80020005
+cvt.null.r8.r 80020005
+cvt.null.cy.r 80020005
+cvt.null.date.r 80020005
+cvt.null.bstr.r 80020005
+cvt.null.err.r 80020005
+cvt.null.bool.r 80020005
+cvt.i2m5.empty.r 0
+cvt.i2m5.empty.vt 0
+cvt.i2m5.empty.wert FB FF 00 00 00 00 00 00
+cvt.i2m5.null.r 0
+cvt.i2m5.null.vt 1
+cvt.i2m5.null.wert FB FF 00 00 00 00 00 00
+cvt.i2m5.i2.r 0
+cvt.i2m5.i2.vt 2
+cvt.i2m5.i2.wert FB FF 00 00 00 00 00 00
+cvt.i2m5.i4.r 0
+cvt.i2m5.i4.vt 3
+cvt.i2m5.i4.wert FB FF FF FF 00 00 00 00
+cvt.i2m5.r4.r 0
+cvt.i2m5.r4.vt 4
+cvt.i2m5.r4.wert 00 00 A0 C0 00 00 00 00
+cvt.i2m5.r8.r 0
+cvt.i2m5.r8.vt 5
+cvt.i2m5.r8.wert 00 00 00 00 00 00 14 C0
+cvt.i2m5.cy.r 0
+cvt.i2m5.cy.vt 6
+cvt.i2m5.cy.wert B0 3C FF FF FF FF FF FF
+cvt.i2m5.date.r 0
+cvt.i2m5.date.vt 7
+cvt.i2m5.date.wert 00 00 00 00 00 00 14 C0
+cvt.i2m5.bstr.r 0
+cvt.i2m5.bstr.vt 8
+cvt.i2m5.bstr.str "-5"
+cvt.i2m5.err.r 80020005
+cvt.i2m5.bool.r 0
+cvt.i2m5.bool.vt B
+cvt.i2m5.bool.wert FF FF 00 00 00 00 00 00
+cvt.i2max.empty.r 0
+cvt.i2max.empty.vt 0
+cvt.i2max.empty.wert FF 7F 00 00 00 00 00 00
+cvt.i2max.null.r 0
+cvt.i2max.null.vt 1
+cvt.i2max.null.wert FF 7F 00 00 00 00 00 00
+cvt.i2max.i2.r 0
+cvt.i2max.i2.vt 2
+cvt.i2max.i2.wert FF 7F 00 00 00 00 00 00
+cvt.i2max.i4.r 0
+cvt.i2max.i4.vt 3
+cvt.i2max.i4.wert FF 7F 00 00 00 00 00 00
+cvt.i2max.r4.r 0
+cvt.i2max.r4.vt 4
+cvt.i2max.r4.wert 00 FE FF 46 00 00 00 00
+cvt.i2max.r8.r 0
+cvt.i2max.r8.vt 5
+cvt.i2max.r8.wert 00 00 00 00 C0 FF DF 40
+cvt.i2max.cy.r 0
+cvt.i2max.cy.vt 6
+cvt.i2max.cy.wert F0 D8 87 13 00 00 00 00
+cvt.i2max.date.r 0
+cvt.i2max.date.vt 7
+cvt.i2max.date.wert 00 00 00 00 C0 FF DF 40
+cvt.i2max.bstr.r 0
+cvt.i2max.bstr.vt 8
+cvt.i2max.bstr.str "32767"
+cvt.i2max.err.r 80020005
+cvt.i2max.bool.r 0
+cvt.i2max.bool.vt B
+cvt.i2max.bool.wert FF FF 00 00 00 00 00 00
+cvt.i4big.empty.r 0
+cvt.i4big.empty.vt 0
+cvt.i4big.empty.wert 70 11 01 00 00 00 00 00
+cvt.i4big.null.r 0
+cvt.i4big.null.vt 1
+cvt.i4big.null.wert 70 11 01 00 00 00 00 00
+cvt.i4big.i2.r 8002000A
+cvt.i4big.i4.r 0
+cvt.i4big.i4.vt 3
+cvt.i4big.i4.wert 70 11 01 00 00 00 00 00
+cvt.i4big.r4.r 0
+cvt.i4big.r4.vt 4
+cvt.i4big.r4.wert 00 B8 88 47 00 00 00 00
+cvt.i4big.r8.r 0
+cvt.i4big.r8.vt 5
+cvt.i4big.r8.wert 00 00 00 00 00 17 F1 40
+cvt.i4big.cy.r 0
+cvt.i4big.cy.vt 6
+cvt.i4big.cy.wert 00 27 B9 29 00 00 00 00
+cvt.i4big.date.r 0
+cvt.i4big.date.vt 7
+cvt.i4big.date.wert 00 00 00 00 00 17 F1 40
+cvt.i4big.bstr.r 0
+cvt.i4big.bstr.vt 8
+cvt.i4big.bstr.str "70000"
+cvt.i4big.err.r 80020005
+cvt.i4big.bool.r 0
+cvt.i4big.bool.vt B
+cvt.i4big.bool.wert FF FF 01 00 00 00 00 00
+cvt.i4m123.empty.r 0
+cvt.i4m123.empty.vt 0
+cvt.i4m123.empty.wert 85 FF FF FF 00 00 00 00
+cvt.i4m123.null.r 0
+cvt.i4m123.null.vt 1
+cvt.i4m123.null.wert 85 FF FF FF 00 00 00 00
+cvt.i4m123.i2.r 0
+cvt.i4m123.i2.vt 2
+cvt.i4m123.i2.wert 85 FF FF FF 00 00 00 00
+cvt.i4m123.i4.r 0
+cvt.i4m123.i4.vt 3
+cvt.i4m123.i4.wert 85 FF FF FF 00 00 00 00
+cvt.i4m123.r4.r 0
+cvt.i4m123.r4.vt 4
+cvt.i4m123.r4.wert 00 00 F6 C2 00 00 00 00
+cvt.i4m123.r8.r 0
+cvt.i4m123.r8.vt 5
+cvt.i4m123.r8.wert 00 00 00 00 00 C0 5E C0
+cvt.i4m123.cy.r 0
+cvt.i4m123.cy.vt 6
+cvt.i4m123.cy.wert 50 3B ED FF FF FF FF FF
+cvt.i4m123.date.r 0
+cvt.i4m123.date.vt 7
+cvt.i4m123.date.wert 00 00 00 00 00 C0 5E C0
+cvt.i4m123.bstr.r 0
+cvt.i4m123.bstr.vt 8
+cvt.i4m123.bstr.str "-123"
+cvt.i4m123.err.r 80020005
+cvt.i4m123.bool.r 0
+cvt.i4m123.bool.vt B
+cvt.i4m123.bool.wert FF FF FF FF 00 00 00 00
+cvt.r4_2.5.empty.r 0
+cvt.r4_2.5.empty.vt 0
+cvt.r4_2.5.empty.wert 00 00 20 40 00 00 00 00
+cvt.r4_2.5.null.r 0
+cvt.r4_2.5.null.vt 1
+cvt.r4_2.5.null.wert 00 00 20 40 00 00 00 00
+cvt.r4_2.5.i2.r 0
+cvt.r4_2.5.i2.vt 2
+cvt.r4_2.5.i2.wert 02 00 20 40 00 00 00 00
+cvt.r4_2.5.i4.r 0
+cvt.r4_2.5.i4.vt 3
+cvt.r4_2.5.i4.wert 02 00 00 00 00 00 00 00
+cvt.r4_2.5.r4.r 0
+cvt.r4_2.5.r4.vt 4
+cvt.r4_2.5.r4.wert 00 00 20 40 00 00 00 00
+cvt.r4_2.5.r8.r 0
+cvt.r4_2.5.r8.vt 5
+cvt.r4_2.5.r8.wert 00 00 00 00 00 00 04 40
+cvt.r4_2.5.cy.r 0
+cvt.r4_2.5.cy.vt 6
+cvt.r4_2.5.cy.wert A8 61 00 00 00 00 00 00
+cvt.r4_2.5.date.r 0
+cvt.r4_2.5.date.vt 7
+cvt.r4_2.5.date.wert 00 00 00 00 00 00 04 40
+cvt.r4_2.5.bstr.r 0
+cvt.r4_2.5.bstr.vt 8
+cvt.r4_2.5.bstr.str "2,5"
+cvt.r4_2.5.err.r 80020005
+cvt.r4_2.5.bool.r 0
+cvt.r4_2.5.bool.vt B
+cvt.r4_2.5.bool.wert FF FF 20 40 00 00 00 00
+cvt.r4_m0.5.empty.r 0
+cvt.r4_m0.5.empty.vt 0
+cvt.r4_m0.5.empty.wert 00 00 00 BF 00 00 00 00
+cvt.r4_m0.5.null.r 0
+cvt.r4_m0.5.null.vt 1
+cvt.r4_m0.5.null.wert 00 00 00 BF 00 00 00 00
+cvt.r4_m0.5.i2.r 0
+cvt.r4_m0.5.i2.vt 2
+cvt.r4_m0.5.i2.wert 00 00 00 BF 00 00 00 00
+cvt.r4_m0.5.i4.r 0
+cvt.r4_m0.5.i4.vt 3
+cvt.r4_m0.5.i4.wert 00 00 00 00 00 00 00 00
+cvt.r4_m0.5.r4.r 0
+cvt.r4_m0.5.r4.vt 4
+cvt.r4_m0.5.r4.wert 00 00 00 BF 00 00 00 00
+cvt.r4_m0.5.r8.r 0
+cvt.r4_m0.5.r8.vt 5
+cvt.r4_m0.5.r8.wert 00 00 00 00 00 00 E0 BF
+cvt.r4_m0.5.cy.r 0
+cvt.r4_m0.5.cy.vt 6
+cvt.r4_m0.5.cy.wert 78 EC FF FF FF FF FF FF
+cvt.r4_m0.5.date.r 0
+cvt.r4_m0.5.date.vt 7
+cvt.r4_m0.5.date.wert 00 00 00 00 00 00 E0 BF
+cvt.r4_m0.5.bstr.r 0
+cvt.r4_m0.5.bstr.vt 8
+cvt.r4_m0.5.bstr.str "-0,5"
+cvt.r4_m0.5.err.r 80020005
+cvt.r4_m0.5.bool.r 0
+cvt.r4_m0.5.bool.vt B
+cvt.r4_m0.5.bool.wert FF FF 00 BF 00 00 00 00
+cvt.r8_m1234.5678.empty.r 0
+cvt.r8_m1234.5678.empty.vt 0
+cvt.r8_m1234.5678.empty.wert AD FA 5C 6D 45 4A 93 C0
+cvt.r8_m1234.5678.null.r 0
+cvt.r8_m1234.5678.null.vt 1
+cvt.r8_m1234.5678.null.wert AD FA 5C 6D 45 4A 93 C0
+cvt.r8_m1234.5678.i2.r 0
+cvt.r8_m1234.5678.i2.vt 2
+cvt.r8_m1234.5678.i2.wert 2D FB 5C 6D 45 4A 93 C0
+cvt.r8_m1234.5678.i4.r 0
+cvt.r8_m1234.5678.i4.vt 3
+cvt.r8_m1234.5678.i4.wert 2D FB FF FF 45 4A 93 C0
+cvt.r8_m1234.5678.r4.r 0
+cvt.r8_m1234.5678.r4.vt 4
+cvt.r8_m1234.5678.r4.wert 2B 52 9A C4 45 4A 93 C0
+cvt.r8_m1234.5678.r8.r 0
+cvt.r8_m1234.5678.r8.vt 5
+cvt.r8_m1234.5678.r8.wert AD FA 5C 6D 45 4A 93 C0
+cvt.r8_m1234.5678.cy.r 0
+cvt.r8_m1234.5678.cy.vt 6
+cvt.r8_m1234.5678.cy.wert B2 9E 43 FF FF FF FF FF
+cvt.r8_m1234.5678.date.r 0
+cvt.r8_m1234.5678.date.vt 7
+cvt.r8_m1234.5678.date.wert AD FA 5C 6D 45 4A 93 C0
+cvt.r8_m1234.5678.bstr.r 0
+cvt.r8_m1234.5678.bstr.vt 8
+cvt.r8_m1234.5678.bstr.str "-1234,5678"
+cvt.r8_m1234.5678.err.r 80020005
+cvt.r8_m1234.5678.bool.r 0
+cvt.r8_m1234.5678.bool.vt B
+cvt.r8_m1234.5678.bool.wert FF FF 5C 6D 45 4A 93 C0
+cvt.r8_3.5.empty.r 0
+cvt.r8_3.5.empty.vt 0
+cvt.r8_3.5.empty.wert 00 00 00 00 00 00 0C 40
+cvt.r8_3.5.null.r 0
+cvt.r8_3.5.null.vt 1
+cvt.r8_3.5.null.wert 00 00 00 00 00 00 0C 40
+cvt.r8_3.5.i2.r 0
+cvt.r8_3.5.i2.vt 2
+cvt.r8_3.5.i2.wert 04 00 00 00 00 00 0C 40
+cvt.r8_3.5.i4.r 0
+cvt.r8_3.5.i4.vt 3
+cvt.r8_3.5.i4.wert 04 00 00 00 00 00 0C 40
+cvt.r8_3.5.r4.r 0
+cvt.r8_3.5.r4.vt 4
+cvt.r8_3.5.r4.wert 00 00 60 40 00 00 0C 40
+cvt.r8_3.5.r8.r 0
+cvt.r8_3.5.r8.vt 5
+cvt.r8_3.5.r8.wert 00 00 00 00 00 00 0C 40
+cvt.r8_3.5.cy.r 0
+cvt.r8_3.5.cy.vt 6
+cvt.r8_3.5.cy.wert B8 88 00 00 00 00 00 00
+cvt.r8_3.5.date.r 0
+cvt.r8_3.5.date.vt 7
+cvt.r8_3.5.date.wert 00 00 00 00 00 00 0C 40
+cvt.r8_3.5.bstr.r 0
+cvt.r8_3.5.bstr.vt 8
+cvt.r8_3.5.bstr.str "3,5"
+cvt.r8_3.5.err.r 80020005
+cvt.r8_3.5.bool.r 0
+cvt.r8_3.5.bool.vt B
+cvt.r8_3.5.bool.wert FF FF 00 00 00 00 0C 40
+cvt.r8_1e20.empty.r 0
+cvt.r8_1e20.empty.vt 0
+cvt.r8_1e20.empty.wert 40 8C B5 78 1D AF 15 44
+cvt.r8_1e20.null.r 0
+cvt.r8_1e20.null.vt 1
+cvt.r8_1e20.null.wert 40 8C B5 78 1D AF 15 44
+cvt.r8_1e20.i2.r 8002000A
+cvt.r8_1e20.i4.r 8002000A
+cvt.r8_1e20.r4.r 0
+cvt.r8_1e20.r4.vt 4
+cvt.r8_1e20.r4.wert EC 78 AD 60 1D AF 15 44
+cvt.r8_1e20.r8.r 0
+cvt.r8_1e20.r8.vt 5
+cvt.r8_1e20.r8.wert 40 8C B5 78 1D AF 15 44
+cvt.r8_1e20.cy.r 8002000A
+cvt.r8_1e20.date.r 0
+cvt.r8_1e20.date.vt 7
+cvt.r8_1e20.date.wert 40 8C B5 78 1D AF 15 44
+cvt.r8_1e20.bstr.r 0
+cvt.r8_1e20.bstr.vt 8
+cvt.r8_1e20.bstr.str "1E+20"
+cvt.r8_1e20.err.r 80020005
+cvt.r8_1e20.bool.r 0
+cvt.r8_1e20.bool.vt B
+cvt.r8_1e20.bool.wert FF FF B5 78 1D AF 15 44
+cvt.r8_0.1.empty.r 0
+cvt.r8_0.1.empty.vt 0
+cvt.r8_0.1.empty.wert 9A 99 99 99 99 99 B9 3F
+cvt.r8_0.1.null.r 0
+cvt.r8_0.1.null.vt 1
+cvt.r8_0.1.null.wert 9A 99 99 99 99 99 B9 3F
+cvt.r8_0.1.i2.r 0
+cvt.r8_0.1.i2.vt 2
+cvt.r8_0.1.i2.wert 00 00 99 99 99 99 B9 3F
+cvt.r8_0.1.i4.r 0
+cvt.r8_0.1.i4.vt 3
+cvt.r8_0.1.i4.wert 00 00 00 00 99 99 B9 3F
+cvt.r8_0.1.r4.r 0
+cvt.r8_0.1.r4.vt 4
+cvt.r8_0.1.r4.wert CD CC CC 3D 99 99 B9 3F
+cvt.r8_0.1.r8.r 0
+cvt.r8_0.1.r8.vt 5
+cvt.r8_0.1.r8.wert 9A 99 99 99 99 99 B9 3F
+cvt.r8_0.1.cy.r 8002000A
+cvt.r8_0.1.date.r 0
+cvt.r8_0.1.date.vt 7
+cvt.r8_0.1.date.wert 9A 99 99 99 99 99 B9 3F
+cvt.r8_0.1.bstr.r 0
+cvt.r8_0.1.bstr.vt 8
+cvt.r8_0.1.bstr.str "0,1"
+cvt.r8_0.1.err.r 80020005
+cvt.r8_0.1.bool.r 0
+cvt.r8_0.1.bool.vt B
+cvt.r8_0.1.bool.wert FF FF 99 99 99 99 B9 3F
+cvt.cy_1.2345.empty.r 0
+cvt.cy_1.2345.empty.vt 0
+cvt.cy_1.2345.empty.wert 39 30 00 00 00 00 00 00
+cvt.cy_1.2345.null.r 0
+cvt.cy_1.2345.null.vt 1
+cvt.cy_1.2345.null.wert 39 30 00 00 00 00 00 00
+cvt.cy_1.2345.i2.r 0
+cvt.cy_1.2345.i2.vt 2
+cvt.cy_1.2345.i2.wert 01 00 00 00 00 00 00 00
+cvt.cy_1.2345.i4.r 0
+cvt.cy_1.2345.i4.vt 3
+cvt.cy_1.2345.i4.wert 01 00 00 00 00 00 00 00
+cvt.cy_1.2345.r4.r 0
+cvt.cy_1.2345.r4.vt 4
+cvt.cy_1.2345.r4.wert 19 04 9E 3F 00 00 00 00
+cvt.cy_1.2345.r8.r 0
+cvt.cy_1.2345.r8.vt 5
+cvt.cy_1.2345.r8.wert 8D 97 6E 12 83 C0 F3 3F
+cvt.cy_1.2345.cy.r 0
+cvt.cy_1.2345.cy.vt 6
+cvt.cy_1.2345.cy.wert 39 30 00 00 00 00 00 00
+cvt.cy_1.2345.date.r 0
+cvt.cy_1.2345.date.vt 7
+cvt.cy_1.2345.date.wert 8D 97 6E 12 83 C0 F3 3F
+cvt.cy_1.2345.bstr.r 0
+cvt.cy_1.2345.bstr.vt 8
+cvt.cy_1.2345.bstr.str "1,2345"
+cvt.cy_1.2345.err.r 80020005
+cvt.cy_1.2345.bool.r 0
+cvt.cy_1.2345.bool.vt B
+cvt.cy_1.2345.bool.wert FF FF 00 00 00 00 00 00
+cvt.cy_m7.empty.r 0
+cvt.cy_m7.empty.vt 0
+cvt.cy_m7.empty.wert 90 EE FE FF FF FF FF FF
+cvt.cy_m7.null.r 0
+cvt.cy_m7.null.vt 1
+cvt.cy_m7.null.wert 90 EE FE FF FF FF FF FF
+cvt.cy_m7.i2.r 0
+cvt.cy_m7.i2.vt 2
+cvt.cy_m7.i2.wert F9 FF FE FF FF FF FF FF
+cvt.cy_m7.i4.r 0
+cvt.cy_m7.i4.vt 3
+cvt.cy_m7.i4.wert F9 FF FF FF FF FF FF FF
+cvt.cy_m7.r4.r 0
+cvt.cy_m7.r4.vt 4
+cvt.cy_m7.r4.wert 00 00 E0 C0 FF FF FF FF
+cvt.cy_m7.r8.r 0
+cvt.cy_m7.r8.vt 5
+cvt.cy_m7.r8.wert 00 00 00 00 00 00 1C C0
+cvt.cy_m7.cy.r 0
+cvt.cy_m7.cy.vt 6
+cvt.cy_m7.cy.wert 90 EE FE FF FF FF FF FF
+cvt.cy_m7.date.r 0
+cvt.cy_m7.date.vt 7
+cvt.cy_m7.date.wert 00 00 00 00 00 00 1C C0
+cvt.cy_m7.bstr.r 0
+cvt.cy_m7.bstr.vt 8
+cvt.cy_m7.bstr.str "-7"
+cvt.cy_m7.err.r 80020005
+cvt.cy_m7.bool.r 0
+cvt.cy_m7.bool.vt B
+cvt.cy_m7.bool.wert FF FF FE FF FF FF FF FF
+cvt.date35000.5.empty.r 0
+cvt.date35000.5.empty.vt 0
+cvt.date35000.5.empty.wert 00 00 00 00 10 17 E1 40
+cvt.date35000.5.null.r 0
+cvt.date35000.5.null.vt 1
+cvt.date35000.5.null.wert 00 00 00 00 10 17 E1 40
+cvt.date35000.5.i2.r 8002000A
+cvt.date35000.5.i4.r 0
+cvt.date35000.5.i4.vt 3
+cvt.date35000.5.i4.wert B8 88 00 00 10 17 E1 40
+cvt.date35000.5.r4.r 0
+cvt.date35000.5.r4.vt 4
+cvt.date35000.5.r4.wert 80 B8 08 47 10 17 E1 40
+cvt.date35000.5.r8.r 0
+cvt.date35000.5.r8.vt 5
+cvt.date35000.5.r8.wert 00 00 00 00 10 17 E1 40
+cvt.date35000.5.cy.r 0
+cvt.date35000.5.cy.vt 6
+cvt.date35000.5.cy.wert 08 A7 DC 14 00 00 00 00
+cvt.date35000.5.date.r 0
+cvt.date35000.5.date.vt 7
+cvt.date35000.5.date.wert 00 00 00 00 10 17 E1 40
+cvt.date35000.5.bstr.r 0
+cvt.date35000.5.bstr.vt 8
+cvt.date35000.5.bstr.str "28.10.1995 12:00:00"
+cvt.date35000.5.err.r 80020005
+cvt.date35000.5.bool.r 0
+cvt.date35000.5.bool.vt B
+cvt.date35000.5.bool.wert FF FF 00 00 10 17 E1 40
+cvt.date0.empty.r 0
+cvt.date0.empty.vt 0
+cvt.date0.empty.wert 00 00 00 00 00 00 00 00
+cvt.date0.null.r 0
+cvt.date0.null.vt 1
+cvt.date0.null.wert 00 00 00 00 00 00 00 00
+cvt.date0.i2.r 0
+cvt.date0.i2.vt 2
+cvt.date0.i2.wert 00 00 00 00 00 00 00 00
+cvt.date0.i4.r 0
+cvt.date0.i4.vt 3
+cvt.date0.i4.wert 00 00 00 00 00 00 00 00
+cvt.date0.r4.r 0
+cvt.date0.r4.vt 4
+cvt.date0.r4.wert 00 00 00 00 00 00 00 00
+cvt.date0.r8.r 0
+cvt.date0.r8.vt 5
+cvt.date0.r8.wert 00 00 00 00 00 00 00 00
+cvt.date0.cy.r 0
+cvt.date0.cy.vt 6
+cvt.date0.cy.wert 00 00 00 00 00 00 00 00
+cvt.date0.date.r 0
+cvt.date0.date.vt 7
+cvt.date0.date.wert 00 00 00 00 00 00 00 00
+cvt.date0.bstr.r 0
+cvt.date0.bstr.vt 8
+cvt.date0.bstr.str "00:00:00"
+cvt.date0.err.r 80020005
+cvt.date0.bool.r 0
+cvt.date0.bool.vt B
+cvt.date0.bool.wert 00 00 00 00 00 00 00 00
+cvt.str42.empty.r 0
+cvt.str42.empty.vt 0
+cvt.str42.empty.wert 50 50 50 50 00 00 00 00
+cvt.str42.null.r 0
+cvt.str42.null.vt 1
+cvt.str42.null.wert 50 50 50 50 00 00 00 00
+cvt.str42.i2.r 0
+cvt.str42.i2.vt 2
+cvt.str42.i2.wert 2A 00 50 50 00 00 00 00
+cvt.str42.i4.r 0
+cvt.str42.i4.vt 3
+cvt.str42.i4.wert 2A 00 00 00 00 00 00 00
+cvt.str42.r4.r 0
+cvt.str42.r4.vt 4
+cvt.str42.r4.wert 00 00 28 42 00 00 00 00
+cvt.str42.r8.r 0
+cvt.str42.r8.vt 5
+cvt.str42.r8.wert 00 00 00 00 00 00 45 40
+cvt.str42.cy.r 0
+cvt.str42.cy.vt 6
+cvt.str42.cy.wert A0 68 06 00 00 00 00 00
+cvt.str42.date.r 80020005
+cvt.str42.bstr.r 0
+cvt.str42.bstr.vt 8
+cvt.str42.bstr.str "42"
+cvt.str42.err.r 80020005
+cvt.str42.bool.r 0
+cvt.str42.bool.vt B
+cvt.str42.bool.wert FF FF 50 50 00 00 00 00
+cvt.str3,5.empty.r 0
+cvt.str3,5.empty.vt 0
+cvt.str3,5.empty.wert 50 50 50 50 00 00 00 00
+cvt.str3,5.null.r 0
+cvt.str3,5.null.vt 1
+cvt.str3,5.null.wert 50 50 50 50 00 00 00 00
+cvt.str3,5.i2.r 0
+cvt.str3,5.i2.vt 2
+cvt.str3,5.i2.wert 04 00 50 50 00 00 00 00
+cvt.str3,5.i4.r 0
+cvt.str3,5.i4.vt 3
+cvt.str3,5.i4.wert 04 00 00 00 00 00 00 00
+cvt.str3,5.r4.r 0
+cvt.str3,5.r4.vt 4
+cvt.str3,5.r4.wert 00 00 60 40 00 00 00 00
+cvt.str3,5.r8.r 0
+cvt.str3,5.r8.vt 5
+cvt.str3,5.r8.wert 00 00 00 00 00 00 0C 40
+cvt.str3,5.cy.r 0
+cvt.str3,5.cy.vt 6
+cvt.str3,5.cy.wert B8 88 00 00 00 00 00 00
+cvt.str3,5.date.r 0
+cvt.str3,5.date.vt 7
+cvt.str3,5.date.wert 00 00 00 00 20 88 E6 40
+cvt.str3,5.bstr.r 0
+cvt.str3,5.bstr.vt 8
+cvt.str3,5.bstr.str " 3,5 "
+cvt.str3,5.err.r 80020005
+cvt.str3,5.bool.r 0
+cvt.str3,5.bool.vt B
+cvt.str3,5.bool.wert FF FF 50 50 00 00 00 00
+cvt.str1.5.empty.r 0
+cvt.str1.5.empty.vt 0
+cvt.str1.5.empty.wert 50 50 50 50 00 00 00 00
+cvt.str1.5.null.r 0
+cvt.str1.5.null.vt 1
+cvt.str1.5.null.wert 50 50 50 50 00 00 00 00
+cvt.str1.5.i2.r 0
+cvt.str1.5.i2.vt 2
+cvt.str1.5.i2.wert 0F 00 50 50 00 00 00 00
+cvt.str1.5.i4.r 0
+cvt.str1.5.i4.vt 3
+cvt.str1.5.i4.wert 0F 00 00 00 00 00 00 00
+cvt.str1.5.r4.r 0
+cvt.str1.5.r4.vt 4
+cvt.str1.5.r4.wert 00 00 70 41 00 00 00 00
+cvt.str1.5.r8.r 0
+cvt.str1.5.r8.vt 5
+cvt.str1.5.r8.wert 00 00 00 00 00 00 2E 40
+cvt.str1.5.cy.r 0
+cvt.str1.5.cy.vt 6
+cvt.str1.5.cy.wert F0 49 02 00 00 00 00 00
+cvt.str1.5.date.r 0
+cvt.str1.5.date.vt 7
+cvt.str1.5.date.wert 00 00 00 00 E0 87 E6 40
+cvt.str1.5.bstr.r 0
+cvt.str1.5.bstr.vt 8
+cvt.str1.5.bstr.str "1.5"
+cvt.str1.5.err.r 80020005
+cvt.str1.5.bool.r 0
+cvt.str1.5.bool.vt B
+cvt.str1.5.bool.wert FF FF 50 50 00 00 00 00
+cvt.strabc.empty.r 0
+cvt.strabc.empty.vt 0
+cvt.strabc.empty.wert 50 50 50 50 00 00 00 00
+cvt.strabc.null.r 0
+cvt.strabc.null.vt 1
+cvt.strabc.null.wert 50 50 50 50 00 00 00 00
+cvt.strabc.i2.r 80020005
+cvt.strabc.i4.r 80020005
+cvt.strabc.r4.r 80020005
+cvt.strabc.r8.r 80020005
+cvt.strabc.cy.r 80020005
+cvt.strabc.date.r 80020005
+cvt.strabc.bstr.r 0
+cvt.strabc.bstr.vt 8
+cvt.strabc.bstr.str "abc"
+cvt.strabc.err.r 80020005
+cvt.strabc.bool.r 80020005
+cvt.strdate.empty.r 0
+cvt.strdate.empty.vt 0
+cvt.strdate.empty.wert 50 50 50 50 00 00 00 00
+cvt.strdate.null.r 0
+cvt.strdate.null.vt 1
+cvt.strdate.null.wert 50 50 50 50 00 00 00 00
+cvt.strdate.i2.r 8002000A
+cvt.strdate.i4.r 0
+cvt.strdate.i4.vt 3
+cvt.strdate.i4.wert FE 4E 02 00 00 00 00 00
+cvt.strdate.r4.r 0
+cvt.strdate.r4.vt 4
+cvt.strdate.r4.wert 80 BF 13 48 00 00 00 00
+cvt.strdate.r8.r 0
+cvt.strdate.r8.vt 5
+cvt.strdate.r8.wert 00 00 00 00 F0 77 02 41
+cvt.strdate.cy.r 0
+cvt.strdate.cy.vt 6
+cvt.strdate.cy.wert E0 A1 2D 5A 00 00 00 00
+cvt.strdate.date.r 0
+cvt.strdate.date.vt 7
+cvt.strdate.date.wert 00 00 00 00 60 EF E0 40
+cvt.strdate.bstr.r 0
+cvt.strdate.bstr.vt 8
+cvt.strdate.bstr.str "15.12.94"
+cvt.strdate.err.r 80020005
+cvt.strdate.bool.r 0
+cvt.strdate.bool.vt B
+cvt.strdate.bool.wert FF FF 50 50 00 00 00 00
+cvt.strzeit.empty.r 0
+cvt.strzeit.empty.vt 0
+cvt.strzeit.empty.wert 50 50 50 50 00 00 00 00
+cvt.strzeit.null.r 0
+cvt.strzeit.null.vt 1
+cvt.strzeit.null.wert 50 50 50 50 00 00 00 00
+cvt.strzeit.i2.r 80020005
+cvt.strzeit.i4.r 80020005
+cvt.strzeit.r4.r 80020005
+cvt.strzeit.r8.r 80020005
+cvt.strzeit.cy.r 80020005
+cvt.strzeit.date.r 0
+cvt.strzeit.date.vt 7
+cvt.strzeit.date.wert 2C 0F 48 56 72 EF E0 40
+cvt.strzeit.bstr.r 0
+cvt.strzeit.bstr.vt 8
+cvt.strzeit.bstr.str "15.12.94 13:45:10"
+cvt.strzeit.err.r 80020005
+cvt.strzeit.bool.r 80020005
+cvt.strwahr.empty.r 0
+cvt.strwahr.empty.vt 0
+cvt.strwahr.empty.wert 50 50 50 50 00 00 00 00
+cvt.strwahr.null.r 0
+cvt.strwahr.null.vt 1
+cvt.strwahr.null.wert 50 50 50 50 00 00 00 00
+cvt.strwahr.i2.r 80020005
+cvt.strwahr.i4.r 80020005
+cvt.strwahr.r4.r 80020005
+cvt.strwahr.r8.r 80020005
+cvt.strwahr.cy.r 80020005
+cvt.strwahr.date.r 80020005
+cvt.strwahr.bstr.r 0
+cvt.strwahr.bstr.vt 8
+cvt.strwahr.bstr.str "Wahr"
+cvt.strwahr.err.r 80020005
+cvt.strwahr.bool.r 80020005
+cvt.strtrue.empty.r 0
+cvt.strtrue.empty.vt 0
+cvt.strtrue.empty.wert 50 50 50 50 00 00 00 00
+cvt.strtrue.null.r 0
+cvt.strtrue.null.vt 1
+cvt.strtrue.null.wert 50 50 50 50 00 00 00 00
+cvt.strtrue.i2.r 80020005
+cvt.strtrue.i4.r 80020005
+cvt.strtrue.r4.r 80020005
+cvt.strtrue.r8.r 80020005
+cvt.strtrue.cy.r 80020005
+cvt.strtrue.date.r 80020005
+cvt.strtrue.bstr.r 0
+cvt.strtrue.bstr.vt 8
+cvt.strtrue.bstr.str "True"
+cvt.strtrue.err.r 80020005
+cvt.strtrue.bool.r 80020005
+cvt.strleer.empty.r 0
+cvt.strleer.empty.vt 0
+cvt.strleer.empty.wert 50 50 50 50 00 00 00 00
+cvt.strleer.null.r 0
+cvt.strleer.null.vt 1
+cvt.strleer.null.wert 50 50 50 50 00 00 00 00
+cvt.strleer.i2.r 80020005
+cvt.strleer.i4.r 80020005
+cvt.strleer.r4.r 80020005
+cvt.strleer.r8.r 80020005
+cvt.strleer.cy.r 0
+cvt.strleer.cy.vt 6
+cvt.strleer.cy.wert 00 00 00 00 00 00 00 00
+cvt.strleer.date.r 80020005
+cvt.strleer.bstr.r 0
+cvt.strleer.bstr.vt 8
+cvt.strleer.bstr.str ""
+cvt.strleer.err.r 80020005
+cvt.strleer.bool.r 80020005
+cvt.boolt.empty.r 0
+cvt.boolt.empty.vt 0
+cvt.boolt.empty.wert FF FF 00 00 00 00 00 00
+cvt.boolt.null.r 0
+cvt.boolt.null.vt 1
+cvt.boolt.null.wert FF FF 00 00 00 00 00 00
+cvt.boolt.i2.r 0
+cvt.boolt.i2.vt 2
+cvt.boolt.i2.wert FF FF 00 00 00 00 00 00
+cvt.boolt.i4.r 0
+cvt.boolt.i4.vt 3
+cvt.boolt.i4.wert FF FF FF FF 00 00 00 00
+cvt.boolt.r4.r 0
+cvt.boolt.r4.vt 4
+cvt.boolt.r4.wert 00 00 80 BF 00 00 00 00
+cvt.boolt.r8.r 0
+cvt.boolt.r8.vt 5
+cvt.boolt.r8.wert 00 00 00 00 00 00 F0 BF
+cvt.boolt.cy.r 0
+cvt.boolt.cy.vt 6
+cvt.boolt.cy.wert F0 D8 FF FF FF FF FF FF
+cvt.boolt.date.r 0
+cvt.boolt.date.vt 7
+cvt.boolt.date.wert 00 00 00 00 00 00 F0 BF
+cvt.boolt.bstr.r 0
+cvt.boolt.bstr.vt 8
+cvt.boolt.bstr.str "-1"
+cvt.boolt.err.r 80020005
+cvt.boolt.bool.r 0
+cvt.boolt.bool.vt B
+cvt.boolt.bool.wert FF FF 00 00 00 00 00 00
+cvt.boolf.empty.r 0
+cvt.boolf.empty.vt 0
+cvt.boolf.empty.wert 00 00 00 00 00 00 00 00
+cvt.boolf.null.r 0
+cvt.boolf.null.vt 1
+cvt.boolf.null.wert 00 00 00 00 00 00 00 00
+cvt.boolf.i2.r 0
+cvt.boolf.i2.vt 2
+cvt.boolf.i2.wert 00 00 00 00 00 00 00 00
+cvt.boolf.i4.r 0
+cvt.boolf.i4.vt 3
+cvt.boolf.i4.wert 00 00 00 00 00 00 00 00
+cvt.boolf.r4.r 0
+cvt.boolf.r4.vt 4
+cvt.boolf.r4.wert 00 00 00 00 00 00 00 00
+cvt.boolf.r8.r 0
+cvt.boolf.r8.vt 5
+cvt.boolf.r8.wert 00 00 00 00 00 00 00 00
+cvt.boolf.cy.r 0
+cvt.boolf.cy.vt 6
+cvt.boolf.cy.wert 00 00 00 00 00 00 00 00
+cvt.boolf.date.r 0
+cvt.boolf.date.vt 7
+cvt.boolf.date.wert 00 00 00 00 00 00 00 00
+cvt.boolf.bstr.r 0
+cvt.boolf.bstr.vt 8
+cvt.boolf.bstr.str "0"
+cvt.boolf.err.r 80020005
+cvt.boolf.bool.r 0
+cvt.boolf.bool.vt B
+cvt.boolf.bool.wert 00 00 00 00 00 00 00 00
+cvt.err5.empty.r 80020005
+cvt.err5.null.r 80020005
+cvt.err5.i2.r 80020005
+cvt.err5.i4.r 80020005
+cvt.err5.r4.r 80020005
+cvt.err5.r8.r 80020005
+cvt.err5.cy.r 80020005
+cvt.err5.date.r 80020005
+cvt.err5.bstr.r 80020005
+cvt.err5.err.r 0
+cvt.err5.err.vt A
+cvt.err5.err.wert 05 00 00 00 00 00 00 00
+cvt.err5.bool.r 80020005
+cvt.inplace.r 0
+cvt.inplace.vt 8
+cvt.inplace.str "12"
+cvt.byref.r 0
+cvt.byref.vt 2
+cvt.byref.wert F7 FF FF FF 37 14 97 14
+cvt.tobyref.r 80020005
+cvt.toarray.r 80020005
+cvt.tovariant.r 80020008
+cvt.todisp.r 80020005
+sa.procs ja
+sa.create ja
+sa.kopf 02 00 00 00 04 00 00 00 00 00 00 00 50 50 50 50 04 00 00 00 FE FF FF FF 03 00 00 00 01 00 00 00
+sa.dim 2
+sa.elem 4
+sa.lb0.r 8002000B
+sa.lb0 77
+sa.ub0.r 8002000B
+sa.ub0 77
+sa.lb1.r 0
+sa.lb1 1
+sa.ub1.r 0
+sa.ub1 3
+sa.lb2.r 0
+sa.lb2 -2
+sa.ub2.r 0
+sa.ub2 1
+sa.lb3.r 8002000B
+sa.lb3 77
+sa.ub3.r 8002000B
+sa.ub3 77
+sa.access.r ja
+sa.kopflock 02 00 00 00 04 00 01 00 00 00 00 00 50 50 50 50 04 00 00 00 FE FF FF FF 03 00 00 00 01 00 00 00
+sa.daten 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 6A 00 00 00 6B 00 00 00 6C 00 00 00 6D 00 00 00 6E 00 00 00 6F 00 00 00
+sa.destroylocked.r 8002000D
+sa.putaus.r 8002000B
+sa.get.r 0
+sa.get 110
+sa.lock.r 0
+sa.unlock.r 0
+sa.unlock2.r 8000FFFF
+sa.copy.r 0
+sa.copykopf 02 00 00 00 04 00 00 00 00 00 00 00 50 50 50 50 04 00 00 00 FE FF FF FF 03 00 00 00 01 00 00 00
+sa.copyget 111
+sa.copydestroy.r 0
+sa.destroy.r 0
+sa.bstr.create ja
+sa.bstr.elem 4
+sa.bstr.put.r 0
+sa.bstr.get.r 0
+sa.bstr.neu ja
+sa.bstr.get "feld"
+sa.bstr.destroy.r 0
+sa.var.create ja
+sa.var.elem 16
+sa.var.put.r 0
+sa.var.get.r 0
+sa.var.get.vt 8
+sa.var.get.str "im feld"
+sa.typ0 -1
+sa.typ1 -1
+sa.typ2 2
+sa.typ3 4
+sa.typ4 4
+sa.typ5 8
+sa.typ6 8
+sa.typ7 8
+sa.typ8 4
+sa.typ9 4
+sa.typ10 4
+sa.typ11 2
+sa.typ12 16
+sa.typ13 4
+sa.dim0 nein
+sa.ads.r 0
+sa.ads.kopf 02 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+sa.ada.r 0
+sa.ada.kopf 02 00 00 00 02 00 00 00 00 00 00 00 50 50 50 50 05 00 00 00 00 00 00 00 02 00 00 00 00 00 00 00
+sa.redim.r 0
+sa.redim.kopf 02 00 00 00 02 00 00 00 00 00 00 00 50 50 50 50 03 00 00 00 01 00 00 00 02 00 00 00 00 00 00 00
+sa.dda.r 0
+sa.dds.r 0
+conv.i2i4big.r 8002000A
+conv.i2i4big 1
+conv.i2i4.r 0
+conv.i2i4 -300
+conv.i4r8.0.r 0
+conv.i4r8.0 02 00 00 00
+conv.r4r8.0.r 0
+conv.r4r8.0 00 00 20 40
+conv.cyr8.0.r 0
+conv.cyr8.0 A8 61 00 00 00 00 00 00
+conv.bstrr8.0.r 0
+conv.bstrr8.0 "2,5"
+conv.bstrdate.0.r 0
+conv.bstrdate.0 "01.01.1900 12:00:00"
+conv.bstrcy.0.r 0
+conv.bstrcy.0 "107400,3968"
+conv.r8cy.0.r 0
+conv.r8cy.0 F1 F4 4A 59 86 38 FA 40
+conv.i4r8.1.r 0
+conv.i4r8.1 04 00 00 00
+conv.r4r8.1.r 0
+conv.r4r8.1 00 00 60 40
+conv.cyr8.1.r 0
+conv.cyr8.1 B8 88 00 00 00 00 00 00
+conv.bstrr8.1.r 0
+conv.bstrr8.1 "3,5"
+conv.bstrdate.1.r 0
+conv.bstrdate.1 "02.01.1900 12:00:00"
+conv.bstrcy.1.r 0
+conv.bstrcy.1 "107452,8256"
+conv.r8cy.1.r 0
+conv.r8cy.1 79 58 A8 35 CD 3B FA 40
+conv.i4r8.2.r 0
+conv.i4r8.2 FE FF FF FF
+conv.r4r8.2.r 0
+conv.r4r8.2 00 00 20 C0
+conv.cyr8.2.r 0
+conv.cyr8.2 58 9E FF FF FF FF FF FF
+conv.bstrr8.2.r 0
+conv.bstrr8.2 "-2,5"
+conv.bstrdate.2.r 0
+conv.bstrdate.2 "28.12.1899 12:00:00"
+conv.bstrcy.2.r 0
+conv.bstrcy.2 "322148,7616"
+conv.r8cy.2.r 0
+conv.r8cy.2 D3 DE E0 0B 93 A9 13 41
+conv.i4r8.3.r 8002000A
+conv.i4r8.3 00 00 00 00
+conv.r4r8.3.r 0
+conv.r4r8.3 00 00 00 4F
+conv.cyr8.3.r 0
+conv.cyr8.3 00 00 00 00 88 13 00 00
+conv.bstrr8.3.r 0
+conv.bstrr8.3 "2147483648"
+conv.bstrdate.3.r 80020005
+conv.bstrdate.3 "(null)"
+conv.bstrcy.3.r 0
+conv.bstrcy.3 "110519,9104"
+conv.r8cy.3.r 0
+conv.r8cy.3 24 97 FF 90 7E FB FA 40
+conv.i4r8.4.r 0
+conv.i4r8.4 00 00 00 00
+conv.r4r8.4.r 0
+conv.r4r8.4 CD CC CC 3D
+conv.cyr8.4.r 0
+conv.cyr8.4 E8 03 00 00 00 00 00 00
+conv.bstrr8.4.r 0
+conv.bstrr8.4 "0,1"
+conv.bstrdate.4.r 0
+conv.bstrdate.4 "02:24:00"
+conv.bstrcy.4.r 0
+conv.bstrcy.4 "-737869762669670,5639"
+conv.r8cy.4.r 0
+conv.r8cy.4 35 63 C1 88 B5 F8 04 C3
+conv.i4r8.5.r 0
+conv.i4r8.5 03 00 00 00
+conv.r4r8.5.r 0
+conv.r4r8.5 DB 0F 49 40
+conv.cyr8.5.r 0
+conv.cyr8.5 B8 7A 00 00 00 00 00 00
+conv.bstrr8.5.r 0
+conv.bstrr8.5 "3,14159265358979"
+conv.bstrdate.5.r 0
+conv.bstrdate.5 "02.01.1900 03:23:54"
+conv.bstrcy.5.r 0
+conv.bstrcy.5 "607202777977907,6603"
+conv.r8cy.5.r 0
+conv.r8cy.5 9D A1 1A 4F FB 41 01 43
+conv.i4r8.6.r 8002000A
+conv.i4r8.6 00 00 00 00
+conv.r4r8.6.r 0
+conv.r4r8.6 EC 78 AD 60
+conv.cyr8.6.r 8002000A
+conv.cyr8.6 00 00 00 00 00 00 00 80
+conv.bstrr8.6.r 0
+conv.bstrr8.6 "1E+20"
+conv.bstrdate.6.r 0
+conv.bstrdate.6 "00:00:00"
+conv.bstrcy.6.r 0
+conv.bstrcy.6 "869801246298404,8413"
+conv.r8cy.6.r 0
+conv.r8cy.6 27 89 7C 12 A3 B8 08 43
+conv.i4r8.7.r 0
+conv.i4r8.7 00 00 00 00
+conv.r4r8.7.r 0
+conv.r4r8.7 95 BF D6 33
+conv.cyr8.7.r 8002000A
+conv.cyr8.7 00 00 00 00 00 00 00 00
+conv.bstrr8.7.r 0
+conv.bstrr8.7 "0,0000001"
+conv.bstrdate.7.r 0
+conv.bstrdate.7 "00:00:00"
+conv.bstrcy.7.r 0
+conv.bstrcy.7 "-729676457142630,1966"
+conv.r8cy.7.r 0
+conv.r8cy.7 32 4B 3B 50 18 BD 04 C3
+conv.i4r8.8.r 0
+conv.i4r8.8 BC 88 00 00
+conv.r4r8.8.r 0
+conv.r4r8.8 72 BC 08 47
+conv.cyr8.8.r 0
+conv.cyr8.8 1C 41 DD 14 00 00 00 00
+conv.bstrr8.8.r 0
+conv.bstrr8.8 "35004,44444"
+conv.bstrdate.8.r 0
+conv.bstrdate.8 "01.11.1995 10:40:00"
+conv.bstrcy.8.r 0
+conv.bstrcy.8 "409665292456696,8206"
+conv.r8cy.8.r 0
+conv.r8cy.8 8D 2F BD 23 6A 49 F7 42
+conv.i4r8.9.r 0
+conv.i4r8.9 2D FB FF FF
+conv.r4r8.9.r 0
+conv.r4r8.9 2B 52 9A C4
+conv.cyr8.9.r 0
+conv.cyr8.9 B2 9E 43 FF FF FF FF FF
+conv.bstrr8.9.r 0
+conv.bstrr8.9 "-1234,5678"
+conv.bstrdate.9.r 0
+conv.bstrdate.9 "13.08.1896 13:37:38"
+conv.bstrcy.9.r 0
+conv.bstrcy.9 "788044907215868,9861"
+conv.r8cy.9.r 0
+conv.r8cy.9 E8 DF 17 06 C8 65 06 43
+conv.r8str.0.r 0
+conv.r8str.0 00 00 00 00 00 00 F8 3F
+conv.i4str.0.r 0
+conv.i4str.0 02 00 00 00
+conv.datestr.0.r 0
+conv.datestr.0 00 00 00 00 E0 87 E6 40
+conv.cystr.0.r 0
+conv.cystr.0 98 3A 00 00 00 00 00 00
+conv.r8str.1.r 0
+conv.r8str.1 00 00 00 00 00 00 2E 40
+conv.i4str.1.r 0
+conv.i4str.1 0F 00 00 00
+conv.datestr.1.r 0
+conv.datestr.1 00 00 00 00 E0 87 E6 40
+conv.cystr.1.r 0
+conv.cystr.1 F0 49 02 00 00 00 00 00
+conv.r8str.2.r 0
+conv.r8str.2 00 00 00 00 00 00 31 C0
+conv.i4str.2.r 0
+conv.i4str.2 EF FF FF FF
+conv.datestr.2.r 80020005
+conv.datestr.2 00 00 00 00 00 00 00 00
+conv.cystr.2.r 0
+conv.cystr.2 F0 67 FD FF FF FF FF FF
+conv.r8str.3.r 0
+conv.r8str.3 00 00 00 00 00 40 8F 40
+conv.i4str.3.r 0
+conv.i4str.3 E8 03 00 00
+conv.datestr.3.r 80020005
+conv.datestr.3 00 00 00 00 00 00 00 00
+conv.cystr.3.r 80020005
+conv.cystr.3 00 00 00 00 00 00 00 00
+conv.r8str.4.r 0
+conv.r8str.4 B8 1E 85 EB 51 B8 8E 3F
+conv.i4str.4.r 0
+conv.i4str.4 00 00 00 00
+conv.datestr.4.r 80020005
+conv.datestr.4 00 00 00 00 00 00 00 00
+conv.cystr.4.r 80020005
+conv.cystr.4 00 00 00 00 00 00 00 00
+conv.r8str.5.r 0
+conv.r8str.5 29 5C 8F C2 D5 1C C8 40
+conv.i4str.5.r 0
+conv.i4str.5 3A 30 00 00
+conv.datestr.5.r 80020005
+conv.datestr.5 00 00 00 00 00 00 00 00
+conv.cystr.5.r 0
+conv.cystr.5 BC CC 5B 07 00 00 00 00
+conv.r8str.6.r 0
+conv.r8str.6 00 00 00 00 00 00 3F 40
+conv.i4str.6.r 0
+conv.i4str.6 1F 00 00 00
+conv.datestr.6.r 80020005
+conv.datestr.6 00 00 00 00 00 00 00 00
+conv.cystr.6.r 0
+conv.cystr.6 F0 BA 04 00 00 00 00 00
+conv.r8str.7.r 80020005
+conv.r8str.7 00 00 00 00 00 00 00 00
+conv.i4str.7.r 80020005
+conv.i4str.7 00 00 00 00
+conv.datestr.7.r 80020005
+conv.datestr.7 00 00 00 00 00 00 00 00
+conv.cystr.7.r 80020005
+conv.cystr.7 00 00 00 00 00 00 00 00
+conv.r8str.8.r 0
+conv.r8str.8 00 00 00 40 C9 D7 6C 41
+conv.i4str.8.r 0
+conv.i4str.8 4A BE E6 00
+conv.datestr.8.r 0
+conv.datestr.8 00 00 00 00 60 EF E0 40
+conv.cystr.8.r 0
+conv.cystr.8 A0 2A 69 35 23 00 00 00
+conv.r8str.9.r 80020005
+conv.r8str.9 00 00 00 00 00 00 00 00
+conv.i4str.9.r 80020005
+conv.i4str.9 00 00 00 00
+conv.datestr.9.r 0
+conv.datestr.9 00 00 00 00 60 EF E0 40
+conv.cystr.9.r 80020005
+conv.cystr.9 00 00 00 00 00 00 00 00
+conv.r8str.10.r 80020005
+conv.r8str.10 00 00 00 00 00 00 00 00
+conv.i4str.10.r 80020005
+conv.i4str.10 00 00 00 00
+conv.datestr.10.r 0
+conv.datestr.10 55 55 55 55 55 55 E2 3F
+conv.cystr.10.r 80020005
+conv.cystr.10 00 00 00 00 00 00 00 00
+conv.r8str.11.r 80020005
+conv.r8str.11 00 00 00 00 00 00 00 00
+conv.i4str.11.r 80020005
+conv.i4str.11 00 00 00 00
+conv.datestr.11.r 0
+conv.datestr.11 00 00 00 00 60 EF E0 40
+conv.cystr.11.r 80020005
+conv.cystr.11 00 00 00 00 00 00 00 00
+conv.r8str.12.r 0
+conv.r8str.12 00 00 00 00 00 00 E0 41
+conv.i4str.12.r 8002000A
+conv.i4str.12 00 00 00 00
+conv.datestr.12.r 80020005
+conv.datestr.12 00 00 00 00 00 00 00 00
+conv.cystr.12.r 0
+conv.cystr.12 00 00 00 00 88 13 00 00
+conv.r8str.13.r 80020005
+conv.r8str.13 00 00 00 00 00 00 00 00
+conv.i4str.13.r 80020005
+conv.i4str.13 00 00 00 00
+conv.datestr.13.r 80020005
+conv.datestr.13 00 00 00 00 00 00 00 00
+conv.cystr.13.r 0
+conv.cystr.13 00 00 00 00 00 00 00 00
+conv.bstri4.r 0
+conv.bstri4 "-1234567"
+conv.bstri4us.r 0
+conv.bstri4us "1234567"
+conv.bstri2.r 0
+conv.bstri2 "-5"
+conv.bstrr8us.r 0
+conv.bstrr8us "-1234.5678"
+nls.procs ja
+nls.lcid 407
+nls.langid 407
+nls.syslcid 407
+nls.syslangid 407
+nls.de.1 "0407"
+nls.de.2 "German"
+nls.de.3 "DEU"
+nls.de.4 "Deutsch"
+nls.de.5 "49"
+nls.de.6 "Deutschland"
+nls.de.7 "DEU"
+nls.de.8 "Deutschland"
+nls.de.9 "0407"
+nls.de.A "49"
+nls.de.B "850"
+nls.de.C ";"
+nls.de.D "0"
+nls.de.E ","
+nls.de.F "."
+nls.de.10 "3;0"
+nls.de.11 "2"
+nls.de.12 "1"
+nls.de.13 "0123456789"
+nls.de.14 "DM"
+nls.de.15 "DEM"
+nls.de.16 ","
+nls.de.17 "."
+nls.de.18 "3;0"
+nls.de.19 "2"
+nls.de.1A "2"
+nls.de.1B "3"
+nls.de.1C "8"
+nls.de.1D "."
+nls.de.1E ":"
+nls.de.1F "dd.MM.yyyy"
+nls.de.20 "dddd, d. MMMM yyyy"
+nls.de.21 "1"
+nls.de.22 "1"
+nls.de.23 "1"
+nls.de.24 "0"
+nls.de.25 "1"
+nls.de.26 "1"
+nls.de.27 "1"
+nls.de.28 ""
+nls.de.29 ""
+nls.de.2A "Montag"
+nls.de.30 "Sonntag"
+nls.de.31 "Mo"
+nls.de.38 "Januar"
+nls.de.43 "Dezember"
+nls.de.44 "Jan"
+nls.de.45 "Feb"
+nls.de.46 "M\E4r"
+nls.de.50 ""
+nls.de.51 "-"
+nls.de.52 "1"
+nls.de.53 "1"
+nls.de.54 "0"
+nls.de.55 "1"
+nls.de.56 "0"
+nls.de.57 "1"
+nls.de.1001 "German"
+nls.de.1002 "Germany"
+nls.de.1003 0
+nls.de.1004 0
+nls.de.1005 0
+nls.de.1006 0
+nls.de.1007 0
+nls.us.1 "0409"
+nls.us.2 "U.S. English"
+nls.us.3 "ENU"
+nls.us.4 "English"
+nls.us.5 "1"
+nls.us.6 "United States"
+nls.us.7 "USA"
+nls.us.8 "United States"
+nls.us.9 "0409"
+nls.us.A "1"
+nls.us.B "437"
+nls.us.C ","
+nls.us.D "1"
+nls.us.E "."
+nls.us.F ","
+nls.us.10 "3;0"
+nls.us.11 "2"
+nls.us.12 "1"
+nls.us.13 "0123456789"
+nls.us.14 "$"
+nls.us.15 "USD"
+nls.us.16 "."
+nls.us.17 ","
+nls.us.18 "3;0"
+nls.us.19 "2"
+nls.us.1A "2"
+nls.us.1B "0"
+nls.us.1C "0"
+nls.us.1D "/"
+nls.us.1E ":"
+nls.us.1F "M/d/yy"
+nls.us.20 "dddd, MMMM dd, yyyy"
+nls.us.21 "0"
+nls.us.22 "0"
+nls.us.23 "0"
+nls.us.24 "0"
+nls.us.25 "0"
+nls.us.26 "0"
+nls.us.27 "0"
+nls.us.28 "AM"
+nls.us.29 "PM"
+nls.us.2A "Monday"
+nls.us.30 "Sunday"
+nls.us.31 "Mon"
+nls.us.38 "January"
+nls.us.43 "December"
+nls.us.44 "Jan"
+nls.us.45 "Feb"
+nls.us.46 "Mar"
+nls.us.50 ""
+nls.us.51 "-"
+nls.us.52 "3"
+nls.us.53 "0"
+nls.us.54 "1"
+nls.us.55 "0"
+nls.us.56 "1"
+nls.us.57 "0"
+nls.us.1001 "English"
+nls.us.1002 "United States"
+nls.us.1003 0
+nls.us.1004 0
+nls.us.1005 0
+nls.us.1006 0
+nls.us.1007 0
+nls.gli.groesse 2
+nls.gli.knapp 0
+nls.gli.bad 0
+nls.gli.badlcid 2
+nls.cmp.0.0 1
+nls.cmp.0.1 2
+nls.cmp.0.2 1
+nls.cmp.0.4 1
+nls.cmp.0.1000 1
+nls.cmp.1.0 1
+nls.cmp.1.1 1
+nls.cmp.1.2 1
+nls.cmp.1.4 1
+nls.cmp.1.1000 1
+nls.cmp.2.0 1
+nls.cmp.2.1 1
+nls.cmp.2.2 2
+nls.cmp.2.4 1
+nls.cmp.2.1000 1
+nls.cmp.3.0 1
+nls.cmp.3.1 1
+nls.cmp.3.2 1
+nls.cmp.3.4 1
+nls.cmp.3.1000 1
+nls.cmp.4.0 2
+nls.cmp.4.1 2
+nls.cmp.4.2 2
+nls.cmp.4.4 2
+nls.cmp.4.1000 2
+nls.cmp.5.0 1
+nls.cmp.5.1 1
+nls.cmp.5.2 1
+nls.cmp.5.4 2
+nls.cmp.5.1000 1
+nls.cmp.6.0 3
+nls.cmp.6.1 3
+nls.cmp.6.2 3
+nls.cmp.6.4 2
+nls.cmp.6.1000 3
+nls.cmp.7.0 3
+nls.cmp.7.1 3
+nls.cmp.7.2 3
+nls.cmp.7.4 3
+nls.cmp.7.1000 3
+nls.cmp.8.0 1
+nls.cmp.8.1 1
+nls.cmp.8.2 1
+nls.cmp.8.4 1
+nls.cmp.8.1000 1
+nls.cmp.9.0 1
+nls.cmp.9.1 1
+nls.cmp.9.2 1
+nls.cmp.9.4 2
+nls.cmp.9.1000 1
+nls.cmp.10.0 3
+nls.cmp.10.1 3
+nls.cmp.10.2 2
+nls.cmp.10.4 3
+nls.cmp.10.1000 3
+nls.cmp.11.0 1
+nls.cmp.11.1 1
+nls.cmp.11.2 1
+nls.cmp.11.4 1
+nls.cmp.11.1000 1
+nls.cmp.12.0 1
+nls.cmp.12.1 1
+nls.cmp.12.2 1
+nls.cmp.12.4 1
+nls.cmp.12.1000 1
+nls.cmp.13.0 3
+nls.cmp.13.1 3
+nls.cmp.13.2 3
+nls.cmp.13.4 3
+nls.cmp.13.1000 3
+nls.cmp.len 2
+nls.map.100.n 16
+nls.map.100 E4 F6 FC DF 20 61 62 63 78 79 7A 20 31 2D 32 00
+nls.map.200.n 16
+nls.map.200 C4 D6 DC DF 20 41 42 43 58 59 5A 20 31 2D 32 00
+nls.map.400.n 48
+nls.map.400 59 68 6F 05 6C 07 59 5A 5B 72 73 74 07 50 51 01 05 05 04 00 00 00 00 00 00 00 00 00 00 00 00 01 01 00 00 00 00 00 00 00
+nls.map.401.n 33
+nls.map.401 59 68 6F 05 6C 07 59 5A 5B 72 73 74 07 50 51 01 05 05 04 00 00 00 00 00 00 00 00 00 00 00 00 01 00
+nls.map.1400.n 48
+nls.map.1400 59 68 6F 05 6C 07 59 5A 5B 72 73 74 07 50 51 01 05 05 04 00 00 00 00 00 00 00 00 00 00 00 00 01 01 00 00 00 00 00 00 00
+nls.map.groesse 0
+# Ende

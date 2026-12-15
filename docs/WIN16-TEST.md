@@ -202,7 +202,7 @@ vergleicht die Protokolle.
   Teil 3 prüft die OLE-Zwischenablage, R_OLESV liest sie mit Verb 1 aus
   seiner Task; Teil 4 Moniker, ROT und Binden, R_OLESV bindet mit
   Verb 2 aus seiner Task; Teil 5 Verknüpfungen; Teil 6 Ziehen und Ablegen;
-  Teil 7 In-Place-Aktivierung, R_OLESV mit Verb -5; Teil 8 OLE-Automatisierung (RegisterActiveObject/GetActiveObject, nur mit Microsofts OLE2DISP.DLL, allein mit `R_OLE /8`; WfW 3.11 und AT-DOS gleich, 15.12.2026);
+  Teil 7 In-Place-Aktivierung, R_OLESV mit Verb -5; Teil 8 OLE-Automatisierung (RegisterActiveObject/GetActiveObject, allein mit `R_OLE /8`; WfW 3.11 und AT-DOS gleich, 15.12.2026, seit OLE2DISP eingebaut ist auch ohne Microsofts DLL);
   ebenfalls ohne Soll) –
   `docs/GUI-WIN16.md`.
 
@@ -1322,6 +1322,26 @@ fragt, 0 lässt das Fenster als Symbol) und das Desktop-Fenster
 Gewollt: DdeGetData(h, NULL, 0, 0) liefert bei Windows die Blockgröße
 (auf 32 Byte gerundet, 28 für 5 Byte), bei AT-DOS die Datengröße.
 
+
+### OLE-Automatisierung (R_DISP, 15.12.2026)
+
+`gui/demo/r_disp.c` prüft OLE2DISP und OLE2NLS: ruft CoInitialize, lädt
+OLE2DISP.DLL/OLE2NLS.DLL mit LoadLibrary und holt alles mit
+GetProcAddress (so testet derselbe Test Microsofts DLLs und die
+eingebauten). Teil 1 BSTR, Teil 2 VARIANT (Init/Clear/Copy/CopyInd), Teil
+3 VariantChangeType über 28 Quellen × 11 Ziele samt VT_BYREF und
+unerlaubten Zielen, Teil 4 SafeArray (Kopf, Grenzen, Elemente,
+Zeichenketten/VARIANT als Elemente, Kopie, Beschreibung von Hand, Redim),
+Teil 5 Var*From* einzeln (Gleitkomma, Währung, Datum, Texte mit
+deutschem und englischem Gebietsschema), Teil 6 OLE2NLS
+(GetLocaleInfoA 0407/0409, CompareStringA mit allen Schaltern,
+LCMapStringA). Die Ziffer auf der Befehlszeile wählt einen Teil. Zeiger
+in Speicherabzügen gibt der Test als `50 50 50 50` aus (sie hängen an der
+Speicherverwaltung). Soll aus WfW 3.11 mit Microsofts DLLs aus Office
+4.3c (`win c:\rd\r_disp.exe`). Ergebnis: 1370 gleich, 6 frei bzw.
+gewollt (ungesetzte Bytes bei SysAllocStringLen(NULL)/SysReAllocStringLen
+ohne Quelle und hinter einem VT_BYREF-Wert, Datum ohne Jahr nimmt das
+laufende Jahr, Sortierschlüssel mit eigenen Gewichten), 0 ungeklärt.
 ### Funde aus den Werkzeugen des Windows-3.1-SDK (15.12.2026)
 
 Die SDK-Werkzeuge (Spy, DDESpy, HeapWalk, Stress, ZoomIn, Dialog-,

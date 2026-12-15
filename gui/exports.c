@@ -50,9 +50,30 @@ static const char __far k_ole2[] = "OLE2";
 static const char __far k_storage[] = "STORAGE";
 static const char __far k_compdll[] = "COMPOBJ.DLL";
 static const char __far k_olenat[] = "OLE 2 von Microsoft: ";
+/* OLE2DISP/OLE2NLS (gui/odisp.c, gui/onls.c) ebenso, eigene Pruefung:
+   OLE2DISP.DLL im Suchweg -> beide von Microsoft */
+static signed char disp_nat = -1;
+static const char __far k_disp[] = "OLE2DISP";
+static const char __far k_nls[] = "OLE2NLS";
+static const char __far k_dispdll[] = "OLE2DISP.DLL";
 void exp_rescan(void)
 {
     ole_nat = -1;
+    disp_nat = -1;
+}
+static int disp_mod(LPCSTR mod)
+{
+    return !fstricmp(mod, k_disp) || !fstricmp(mod, k_nls);
+}
+static int disp_native(void)
+{
+    if (disp_nat < 0) {
+        int path_find(LPCSTR name, LPSTR out, WORD n);
+        disp_nat = (signed char)(w16_byname(k_disp) >= 0 || path_find(k_dispdll, 0, 0));
+        if (disp_nat)
+            glogfs(k_olenat, k_dispdll);
+    }
+    return disp_nat;
 }
 static int ole_mod(LPCSTR mod)
 {
@@ -61,7 +82,7 @@ static int ole_mod(LPCSTR mod)
 }
 int exp_olemod(LPCSTR mod)
 {
-    return ole_mod(mod);
+    return ole_mod(mod) || disp_mod(mod);
 }
 static int ole_native(void)
 {
@@ -81,7 +102,8 @@ int exp_builtin(LPCSTR mod)
     short i;
     for (i = 0; modtab[i].name; i++)
         if (!fstricmp(mod, modtab[i].name))
-            return ole_mod(mod) && ole_native() ? 0 : i + 1;
+            return (ole_mod(mod) && ole_native()) || (disp_mod(mod) && disp_native())
+                   ? 0 : i + 1;
     return 0;
 }
 
@@ -112,6 +134,16 @@ void bda_tick(void)
     b[0x84] = 24;
     *(WORD FAR *)(b + 0x10) = 0x0021;           /* Ausstattung           */
     *(WORD FAR *)(b + 0x13) = 640;              /* KB unten              */
+}
+
+/* Datum und Uhrzeit (DOS-Format) fuer Code im Modell large: DosGetDateTime
+   nimmt einen Zeiger in DGROUP, dort liegen dessen Daten nicht */
+void gui_now(WORD FAR *o)
+{
+    static WORD dt[2];
+    DosGetDateTime(dt);
+    o[0] = dt[0];
+    o[1] = dt[1];
 }
 
 /* Beim Start: Abbild anlegen und dem Kernel als Ersatz fuer den fest

@@ -52,3 +52,13 @@ PAL.Anim.NOSTATIC.Sys.248 gewollt die Karte braucht Platz 255 als Weiss (UND-Mas
 IPC.DDEML.Request.GetData.len gewollt DdeGetData(h, NULL, 0, 0) meldet bei Windows 3.1 die Groesse des Speicherblocks (auf 32 Byte gerundet, ohne Kopf), AT-DOS die Groesse der Daten
 PAL.Explizit.Nearest.PALRGB frei 256 Farben, PALETTERGB auf eine Palette nur aus PC_EXPLICIT-Eintraegen: Windows 3.1 sucht unter den Rohwerten der Eintraege (Index als Farbe) und nimmt dann deren Systemplatz, AT-DOS die naechste feste Farbe; ohne praktische Bedeutung
 PAL.Explizit.Speicher.10 frei 256 Farben: Windows 3.1 setzt auf der Speicher-Bitmap ab Punkt 10 je den Pinsel des naechsten Eintrags (Pinsel-Zwischenspeicher des Treibers), AT-DOS den bestellten; Bildschirm und GetNearestColor gleich
+# OLE-Automatisierung (R_DISP, OLE2DISP/OLE2NLS)
+bstr.lennull.daten frei SysAllocStringLen(NULL, n) laesst den Inhalt ungesetzt (Reste der Speicherverwaltung)
+bstr.rel0.daten frei SysReAllocStringLen ohne Quelle: Inhalt hinter dem alten Text ungesetzt
+cvt.byref.wert frei VT_BYREF-Quelle: Windows laesst hinter dem Wert Bits aus einem eigenen Zwischenspeicher stehen, AT-DOS die der Quelle
+cvt.str3,5.date.wert frei Datum ohne Jahr nimmt das laufende Jahr (Soll gemessen 2026)
+cvt.str1.5.date.wert frei Datum ohne Jahr nimmt das laufende Jahr (Soll gemessen 2026)
+conv.datestr.0 frei Datum ohne Jahr nimmt das laufende Jahr (Soll gemessen 2026)
+conv.datestr.1 frei Datum ohne Jahr nimmt das laufende Jahr (Soll gemessen 2026)
+nls.map.4* gewollt LCMapString-Sortierschluessel nach eigenem Schema (Stufen, Laenge und Reihenfolge wie Microsoft, Gewichte nicht Byte fuer Byte)
+nls.map.14* gewollt LCMapString-Sortierschluessel nach eigenem Schema (Stufen, Laenge und Reihenfolge wie Microsoft, Gewichte nicht Byte fuer Byte)

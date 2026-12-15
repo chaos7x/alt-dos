@@ -81,6 +81,7 @@ static GUID16 FAR *iid_get(WORD num)            /* num FFFFh: GUID_NULL */
     }
     return &iids[i];
 }
+void FAR *odisp_data(int typelib, WORD ord);    /* odisp.c */
 /* exports.c: Datenexport eines OLE-Moduls -> Zeiger, sonst 0 */
 void FAR *ole_data(LPCSTR mod, WORD ord)
 {
@@ -91,6 +92,10 @@ void FAR *ole_data(LPCSTR mod, WORD ord)
                 return iid_get(p[1] == 0xFF ? 0xFFFF : p[1]);
         return 0;
     }
+    if (!fstricmp(mod, "OLE2DISP"))
+        return odisp_data(0, ord);
+    if (!fstricmp(mod, "TYPELIB"))
+        return odisp_data(1, ord);
     if (!fstricmp(mod, "OLE2") && ord >= 120 && ord <= 161) {
         static const BYTE __far tail[] = { 0x27, 0x28, 0x29, 0x26 };  /* 158-161 */
         return iid_get(ord <= 157 ? 0x100 + ord - 120 : 0x100 + tail[ord - 158]);
@@ -548,8 +553,8 @@ BOOL API CoFileTimeToDosDateTime(const DWORD FAR *ft, WORD FAR *date, WORD FAR *
 }
 HRES API CoFileTimeNow(DWORD FAR *ft)
 {
-    static WORD dt[2];                          /* DS (SS != DS)         */
-    DosGetDateTime(dt);
+    WORD dt[2];
+    gui_now(dt);
     CoDosDateTimeToFileTime(dt[0], dt[1], ft);
     return S_OK;
 }

@@ -4157,7 +4157,7 @@ CorelDRAW ändert das nicht (in WfW 3.11 startet CorelDRAW mit demselben
 Installationsbaum und derselben Registrierung) – offen. Kurz davor sucht
 Microsofts OLE2.DLL die Klassenkennung als Datei (Anmeldung als
 OLE-Automatisierungsserver über RegisterActiveObject); das ist aber
-nicht die Ursache: R_OLE Teil 8 (`R_OLE /8`, nur mit OLE2DISP.DLL)
+nicht die Ursache: R_OLE Teil 8 (`R_OLE /8`, damals nur mit OLE2DISP.DLL)
 liefert mit Microsofts DLLs in WfW 3.11 und AT-DOS dieselben Werte.
 Die Spur (GUITRACE=1/2) bricht bei CorelDRAW ab, sobald Code aus einem
 bei Bedarf nachgeladenen Segment (Selbstlader) einen verfolgten Import
@@ -4578,7 +4578,7 @@ SetObjectRects verschiebt das Kindfenster, UIDeactivate stellt das Menü
 des Containers wieder her (danach gehen alle Befehle an den Rahmen),
 InPlaceDeactivate zerstört das Fenster; Referenzen enden bei 1. In QEMU
 wie erwartet.
-Offen: OLE2DISP, OleCreateStaticFromData, Hilfe mit F1/Umschalt+F1
+Offen: OleCreateStaticFromData, Hilfe mit F1/Umschalt+F1
 (ContextSensitiveHelp), MDI-Systemkürzel in OleTranslateAccelerator.
 
 ## OLE 2 mit Office 4.3c: Excel-Tabelle in Word 6 (15.12.2026, 6.6)
@@ -4696,6 +4696,74 @@ bis 90, in WfW bis 100 (Schriftbreiten?).
 Offen: nach Eingabe in die Excel-Tabelle und Esc in einem von fünf Läufen eine
 Schutzverletzung in `fmemmove` (Segment 145C, vermutlich schon
 freigegeben), mit Spur nicht nachzustellen.
+
+## OLE-Automatisierung: OLE2DISP und OLE2NLS eingebaut (15.12.2026, 6.6)
+
+Der letzte fehlende Teil von OLE 2 (Fahrplan Schritt 1): `gui/odisp.c`
+ist OLE2DISP.DLL, `gui/onls.c` OLE2NLS.DLL. Beide sind eingebaut, solange
+keine OLE2DISP.DLL im Suchweg liegt (eigene Prüfung in `exports.c`
+`disp_native`, wie bei COMPOBJ: Microsofts DLLs gehen vor, dann beide).
+Vorlage ist das gemessene Verhalten von Microsofts DLLs aus Office 4.3c
+in WfW 3.11 (Vergleichstest R_DISP, `docs/WIN16-TEST.md`), Wine
+(oleaut32/ole2disp/ole2nls) nur als Landkarte der Schnittstellen.
+
+- **BSTR**: 4 Byte Länge vor den Zeichen, ANSI, mit 0 abgeschlossen.
+  Kleine Blöcke kommen aus eigenen 32-KB-Segmenten (ein Wort Kopf je
+  Block, frei gewordene Nachbarn werden beim Suchen zusammengelegt),
+  größere je aus GlobalAlloc – ein Selektor je Zeichenkette wäre bei VBA
+  zu teuer. SysReAllocStringLen ohne Quelle behält den alten Inhalt.
+- **VARIANT** (16 Byte): VariantInit setzt nur `vt`, VariantClear lässt
+  die Daten stehen, ungültige Typen 80020008h; VariantCopy kopiert
+  Zeichenketten und Felder tief, VariantCopyInd löst VT_BYREF auf (auch
+  BSTR und VARIANT).
+- **VariantChangeType(Ex)** und die 64 Var*From*: Das Ziel bekommt zuerst
+  die Bits der Quelle, dann das Ergebnis in seiner Größe (Rest bleibt
+  stehen, wie Microsoft). Zeichenketten nach dem Gebietsschema: „1.5“ ist
+  mit deutschem Tausenderpunkt 15, „1,5“ als Datum der 1. Mai des
+  laufenden Jahres, „&H1F“ 31, „1e3“ geht als Zahl, nicht als Währung,
+  „“ nur als Währung (0). Ganzzahlen und Währung runden zur geraden
+  Zahl. Texte aus Zahlen mit 15 (R8) bzw. 7 (R4) Stellen, „1E+20“ ab
+  10^Stellen, „0,0000001“ solange die Nachkommastellen reichen; Datum
+  „28.10.1995 12:00:00“ nach `sShortDate`, Tag 0 nur mit Zeit. Eigenheiten
+  übernommen: R8 → Währung mit |x| < 1 meldet bei VariantChangeType
+  Überlauf (VarCyFromR8 nicht), ein zu großer Wert schreibt
+  8000000000000000h und meldet Überlauf. Datum ↔ Text: Tag/Monat/Jahr
+  nach `iDate`, Monatsnamen deutsch und englisch, zweistellige Jahre
+  unter 30 → 20xx. VT_DISPATCH als Quelle holt die Standardeigenschaft
+  über Invoke(DISPID_VALUE).
+- **Gleitkomma** rechnet der Koprozessor über `#pragma aux` (keine
+  C-Gleitkommazahlen, keine Laufzeitbibliothek): Werte bleiben auf dem
+  FPU-Stapel in 64 Bit Genauigkeit, Steuerwort für die Dauer eines
+  Aufrufs auf „nächste gerade, alles maskiert“, danach zurück; Zahlen in
+  Text über FBSTP, Text in Zahlen über FBLD und exakte Zehnerpotenzen.
+  `DosGetDateTime` braucht einen Puffer in DGROUP – Code im Modell large
+  holt Datum/Zeit über `gui_now` (exports.c; CoFileTimeNow las vorher
+  aus dem falschen Segment).
+- **SafeArray**: Kopf 16 Byte, `rgsabound` ab +16 in umgekehrter
+  Reihenfolge (`rgsabound[0]` = letzte Dimension, Index 1 bei
+  Get*Bound die erste), Elementgrößen je Typ wie Microsoft (VT_EMPTY/NULL
+  gehen nicht), Daten über 64 KB in Kacheln (`__AHINCR` 8), negative
+  Indizes sind wie bei Microsoft ungültig, Destroy bei Sperre 8002000Dh,
+  Unlock bei 0 8000FFFFh, Redim ändert die letzte Dimension.
+- **Aktive Objekte**: RegisterActiveObject/GetActiveObject/
+  RevokeActiveObject über die Tabelle laufender Objekte (`olemon.c`) mit
+  Elementmoniker „!“ + Klassenkennung; R_OLE Teil 8 läuft damit auch
+  ohne Microsofts DLL.
+- **DispGetParam** eingebaut; DispGetIDsOfNames, DispInvoke,
+  CreateDispTypeInfo und CreateStdDispatch melden noch E_NOTIMPL (Word 6
+  meldet sich so als Automatisierungsobjekt an und läuft ohne weiter).
+  TYPELIB.DLL bleibt vorerst die von Microsoft.
+- **OLE2NLS**: GetUserDefaultLCID aus WIN.INI [intl] sLanguage,
+  GetLocaleInfoA mit den Tabellen für 0407 und 0409 (gemessen),
+  CompareStringA in Stufen (Buchstaben, Akzente, Groß/Klein, zuletzt
+  Bindestrich/Apostroph; „ß“ = „ss“ auf allen Stufen), LCMapStringA
+  (Groß/Klein, Sortierschlüssel in denselben Stufen, Länge wie
+  Microsoft, Gewichte eigen), GetStringTypeA.
+
+Gegenprobe mit Office 4.3c ohne Microsofts OLE2DISP/OLE2NLS (TYPELIB von
+Microsoft): Word 6 fügt eine Excel-5-Tabelle ein und aktiviert sie
+In-Place wie mit Microsofts DLLs. Diskette 3 war damit voll: WINFILE.EXE
+liegt jetzt auf Diskette 5. Prüfstufe QEMU.
 
 ## Verlauf aus CLAUDE.md
 
