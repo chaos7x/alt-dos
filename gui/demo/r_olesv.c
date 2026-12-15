@@ -1,0 +1,305 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * AT-DOS - Win16-Test R_OLESV.EXE: kleiner OLE-2-Server (EXE) fuer
+ * R_OLE.EXE (docs/WIN16-TEST.md). Meldet mit /Embedding seine Klasse an
+ * und bietet ein Objekt mit IOleObject, IPersistStorage und IDataObject.
+ * Waehrend DoVerb ruft er die Client-Site des Containers (SaveObject ->
+ * der Container ruft wieder IPersistStorage::Save hier), schreibt seine
+ * Task in den Strom "Daten" und in CF_TEXT - so sieht der Container, in
+ * welcher Task die Methoden liefen. Protokoll R_OLESV.LOG.
+ */
+#include <windows.h>
+#include "w16log.h"
+
+#pragma disable_message(309)
+
+typedef DWORD (FAR __cdecl *MF)();
+#define M(o, i) ((*(MF FAR * FAR *)(o))[i])
+typedef void FAR *PU;
+#define METH FAR __cdecl __loadds
+
+static const BYTE clsid[16] = { 0x31, 0x2E, 0x4F, 0x41, 0x44, 0x54, 0x45, 0x53,
+                                0x9A, 0xBC, 0xDE, 0xF0, 0x11, 0x22, 0x33, 0x55 };
+typedef DWORD (FAR PASCAL *T_INIT)(PU);
+typedef void  (FAR PASCAL *T_UNINIT)(void);
+typedef DWORD (FAR PASCAL *T_REG)(const void FAR *, PU, DWORD, DWORD, DWORD FAR *);
+typedef DWORD (FAR PASCAL *T_REV)(DWORD);
+static T_REV pRevoke;
+static DWORD regno;
+static char s[120];
+
+static int is_iid(const BYTE FAR *r, WORD n)
+{
+    WORD i;
+    if (r[0] != (BYTE)n || r[1] != (BYTE)(n >> 8) || r[2] || r[3] || r[8] != 0xC0 || r[15] != 0x46)
+        return 0;
+    for (i = 4; i < 8; i++)
+        if (r[i])
+            return 0;
+    for (i = 9; i < 15; i++)
+        if (r[i])
+            return 0;
+    return 1;
+}
+static void cpy(BYTE FAR *d, const BYTE FAR *q, WORD n)
+{
+    while (n--)
+        *d++ = *q++;
+}
+static void task_log(LPCSTR k)
+{
+    wsprintf(s, "%s.task", k);
+    lg_hex(s, (DWORD)(WORD)GetCurrentTask());
+}
+
+/* ---- das Objekt: drei Schnittstellen, ein Zaehler ---- */
+static struct {
+    const void FAR *vt_oo, FAR *vt_ps, FAR *vt_do;
+    WORD refs;
+    PU site, sink;
+} ob;
+
+static DWORD METH qi(PU t, const BYTE FAR *r, PU FAR *pv)
+{
+    (void)t;
+    *pv = 0;
+    if (is_iid(r, 0) || is_iid(r, 0x112))
+        *pv = (PU)&ob.vt_oo;
+    else if (is_iid(r, 0x10A) || is_iid(r, 0x10C))
+        *pv = (PU)&ob.vt_ps;
+    else if (is_iid(r, 0x10E))
+        *pv = (PU)&ob.vt_do;
+    else
+        return 0x80000004UL;                    /* E_NOINTERFACE */
+    ob.refs++;
+    return 0;
+}
+static DWORD METH addref(PU t) { (void)t; return ++ob.refs; }
+static DWORD METH release(PU t)
+{
+    (void)t;
+    if (--ob.refs)
+        return ob.refs;
+    lg_note("objekt freigegeben");
+    PostQuitMessage(0);
+    return 0;
+}
+static DWORD METH notimpl(PU t) { (void)t; return 0x80000001UL; }
+
+/* IOleObject */
+static DWORD METH oo_setsite(PU t, PU site)
+{
+    (void)t;
+    task_log("sv.setclientsite");
+    if (ob.site)
+        M(ob.site, 2)(ob.site);
+    ob.site = site;
+    if (site)
+        M(site, 1)(site);
+    return 0;
+}
+static DWORD METH oo_hostnames(PU t, LPCSTR a, LPCSTR b)
+{
+    (void)t;
+    lg_str("sv.hostnames", a ? a : (LPCSTR)"-");
+    (void)b;
+    return 0;
+}
+static DWORD METH oo_close(PU t, DWORD how)
+{
+    (void)t;
+    task_log("sv.close");
+    lg_hex("sv.close.art", how);
+    if (ob.sink) {
+        M(ob.sink, 7)(ob.sink);                 /* OnClose */
+        M(ob.sink, 2)(ob.sink);
+        ob.sink = 0;
+    }
+    if (ob.site) {
+        M(ob.site, 2)(ob.site);
+        ob.site = 0;
+    }
+    if (regno) {
+        pRevoke(regno);
+        regno = 0;
+    }
+    return 0;
+}
+static DWORD METH oo_doverb(PU t, long verb, void FAR *msg, PU act, long li, WORD hwnd, void FAR *rc)
+{
+    DWORD r;
+    (void)t; (void)msg; (void)act; (void)li; (void)hwnd; (void)rc;
+    task_log("sv.doverb");
+    lg_num("sv.doverb.verb", verb);
+    if (ob.site) {
+        r = M(ob.site, 3)(ob.site);             /* SaveObject: Container ruft Save */
+        lg_hex("sv.doverb.saveobject", r);
+        r = M(ob.site, 6)(ob.site);             /* ShowObject */
+        lg_hex("sv.doverb.showobject", r);
+        r = M(ob.site, 7)(ob.site, TRUE);       /* OnShowWindow */
+        lg_hex("sv.doverb.onshowwindow", r);
+    }
+    return 0;
+}
+static DWORD METH oo_userclsid(PU t, BYTE FAR *c)
+{
+    (void)t;
+    cpy(c, clsid, 16);
+    return 0;
+}
+static DWORD METH oo_usertype(PU t, DWORD f, LPSTR FAR *p)
+{
+    (void)t; (void)f;
+    *p = 0;
+    return 0x00040000UL;                        /* OLE_S_USEREG */
+}
+static DWORD METH oo_getextent(PU t, DWORD asp, long FAR *sz)
+{
+    (void)t; (void)asp;
+    sz[0] = 2000;
+    sz[1] = 1000;
+    return 0;
+}
+static DWORD METH oo_advise(PU t, PU sink, DWORD FAR *conn)
+{
+    (void)t;
+    task_log("sv.advise");
+    if (ob.sink)
+        M(ob.sink, 2)(ob.sink);
+    ob.sink = sink;
+    M(sink, 1)(sink);
+    *conn = 1;
+    return 0;
+}
+static DWORD METH oo_unadvise(PU t, DWORD c)
+{
+    (void)t; (void)c;
+    if (ob.sink) {
+        M(ob.sink, 2)(ob.sink);
+        ob.sink = 0;
+    }
+    return 0;
+}
+static DWORD METH oo_misc(PU t, DWORD asp, DWORD FAR *st) { (void)t; (void)asp; *st = 0; return 0; }
+static DWORD METH ok0(PU t) { (void)t; return 0; }
+
+static const MF vt_oo[] = {
+    (MF)qi, (MF)addref, (MF)release, (MF)oo_setsite, (MF)notimpl, (MF)oo_hostnames,
+    (MF)oo_close, (MF)notimpl, (MF)notimpl, (MF)notimpl, (MF)notimpl, (MF)oo_doverb,
+    (MF)notimpl, (MF)ok0, (MF)ok0, (MF)oo_userclsid, (MF)oo_usertype, (MF)notimpl,
+    (MF)oo_getextent, (MF)oo_advise, (MF)oo_unadvise, (MF)notimpl, (MF)oo_misc, (MF)notimpl
+};
+
+/* IPersistStorage */
+static DWORD METH ps_classid(PU t, BYTE FAR *c) { (void)t; cpy(c, clsid, 16); return 0; }
+static DWORD METH ps_isdirty(PU t) { (void)t; return 1; }
+static DWORD METH ps_initnew(PU t, PU stg) { (void)t; (void)stg; task_log("sv.initnew"); return 0; }
+static DWORD METH ps_load(PU t, PU stg) { (void)t; (void)stg; task_log("sv.load"); return 0; }
+static DWORD METH ps_save(PU t, PU stg, BOOL same)
+{
+    PU stm = 0;
+    DWORD r, got = 0;
+    (void)t; (void)same;
+    task_log("sv.save");
+    r = M(stg, 3)(stg, (LPCSTR)"Daten", 0x1012L, 0L, 0L, (PU FAR *)&stm);
+    lg_hex("sv.save.create", r);
+    if (r)
+        return r;
+    wsprintf(s, "Server-Task %04X", (WORD)GetCurrentTask());
+    r = M(stm, 4)(stm, (void FAR *)s, (DWORD)lstrlen(s), (DWORD FAR *)&got);
+    lg_hex("sv.save.write", r);
+    M(stm, 2)(stm);
+    return r;
+}
+static DWORD METH ps_one(PU t, PU stg) { (void)t; (void)stg; return 0; }
+static const MF vt_ps[] = {
+    (MF)qi, (MF)addref, (MF)release, (MF)ps_classid, (MF)ps_isdirty, (MF)ps_initnew,
+    (MF)ps_load, (MF)ps_save, (MF)ps_one, (MF)ok0
+};
+
+/* IDataObject: nur CF_TEXT */
+static DWORD METH do_getdata(PU t, WORD FAR *fe, WORD FAR *md)
+{
+    HGLOBAL h;
+    LPSTR p;
+    (void)t;
+    task_log("sv.getdata");
+    if (fe[0] != CF_TEXT)
+        return 0x80040064UL;                    /* DV_E_FORMATETC */
+    wsprintf(s, "Hallo aus Task %04X", (WORD)GetCurrentTask());
+    h = GlobalAlloc(GMEM_MOVEABLE | GMEM_SHARE, lstrlen(s) + 1);
+    p = GlobalLock(h);
+    lstrcpy(p, s);
+    GlobalUnlock(h);
+    md[0] = 1; md[1] = 0;                       /* TYMED_HGLOBAL */
+    md[2] = (WORD)h; md[3] = 0;
+    md[4] = md[5] = 0;
+    return 0;
+}
+static const MF vt_do[] = {
+    (MF)qi, (MF)addref, (MF)release, (MF)do_getdata, (MF)notimpl, (MF)notimpl, (MF)notimpl,
+    (MF)notimpl, (MF)notimpl, (MF)notimpl, (MF)notimpl, (MF)notimpl
+};
+
+/* IClassFactory */
+static DWORD METH cf_qi(PU t, const BYTE FAR *r, PU FAR *pv)
+{
+    if (is_iid(r, 0) || is_iid(r, 1)) {
+        *pv = t;
+        return 0;
+    }
+    *pv = 0;
+    return 0x80000004UL;
+}
+static DWORD METH cf_one(PU t) { (void)t; return 1; }
+static DWORD METH cf_create(PU t, PU outer, const BYTE FAR *riid, PU FAR *pv)
+{
+    (void)t;
+    task_log("sv.createinstance");
+    if (outer)
+        return 0x80040110UL;                    /* CLASS_E_NOAGGREGATION */
+    return qi(0, riid, pv);
+}
+static DWORD METH cf_lock(PU t, BOOL l) { (void)t; (void)l; return 0; }
+static const MF vt_cf[] = { (MF)cf_qi, (MF)cf_one, (MF)cf_one, (MF)cf_create, (MF)cf_lock };
+static const void FAR *cf = (const void FAR *)vt_cf;
+
+int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
+{
+    HINSTANCE hc;
+    T_INIT pInit;
+    T_UNINIT pUninit;
+    T_REG pReg;
+    MSG m;
+    DWORD r;
+    (void)hp; (void)show;
+    lg_open(hi, "R_OLESV");
+    lg_str("sv.befehl", cmd);
+    task_log("sv.start");
+    ob.vt_oo = (const void FAR *)vt_oo;
+    ob.vt_ps = (const void FAR *)vt_ps;
+    ob.vt_do = (const void FAR *)vt_do;
+    hc = LoadLibrary("COMPOBJ.DLL");
+    if (hc < 32) {
+        lg_close();
+        return 0;
+    }
+    pInit = (T_INIT)GetProcAddress(hc, "CoInitialize");
+    pUninit = (T_UNINIT)GetProcAddress(hc, "CoUninitialize");
+    pReg = (T_REG)GetProcAddress(hc, "CoRegisterClassObject");
+    pRevoke = (T_REV)GetProcAddress(hc, "CoRevokeClassObject");
+    pInit((PU)0);
+    r = pReg((const void FAR *)clsid, (PU)&cf, 4L, 0L, (DWORD FAR *)&regno);   /* LOCAL_SERVER, SINGLEUSE */
+    lg_hex("sv.register", r);
+    while (GetMessage(&m, 0, 0, 0)) {
+        TranslateMessage(&m);
+        DispatchMessage(&m);
+    }
+    if (regno)
+        pRevoke(regno);
+    pUninit();
+    FreeLibrary(hc);
+    lg_note("ende");
+    lg_close();
+    return 0;
+}

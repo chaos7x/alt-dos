@@ -59,6 +59,9 @@ void  ole_mfree(void FAR *p);
 void  ole_log(const char __far *s);
 WORD  ole_gstr(const GUID16 FAR *g, char FAR *s); /* {...}, 38 Zeichen + 0 */
 HRES API CLSIDFromString(LPCSTR s, GUID16 FAR *id);
+PUNK  ole_xwrap(PUNK o, int t, const GUID16 FAR *iid); /* olerpc.c */
+void  ole_xtask_end(int t);
+HRES  ole_xqi(PUNK o, int t, const GUID16 FAR *iid, void FAR * FAR *pv);
 HRES API CoFileTimeNow(DWORD FAR *ft);
 HRES API CoCreateInstance(const GUID16 FAR *id, PUNK outer, DWORD ctx, const GUID16 FAR *iid,
                           void FAR * FAR *pv);

@@ -195,7 +195,10 @@ vergleicht die Protokolle.
   (TextPad, KwikDraw), Verbunddateien mit eigenem Test `gui/demo/r_stg.c`
   (R_STG.EXE: eigene Datei und echte Office-Dateien lesen/kopieren,
   Ergebnis mit `olefile` gegengeprüft; kein Soll aus WfW, das OLE 2
-  nicht mitbringt) – `docs/GUI-WIN16.md`.
+  nicht mitbringt), Querruf zwischen Tasks mit `gui/demo/r_ole.c` und
+  dem Testserver `gui/demo/r_olesv.c` (R_OLE.EXE startet R_OLESV.EXE,
+  Protokolle R_OLE.LOG/R_OLESV.LOG; ebenfalls ohne Soll) –
+  `docs/GUI-WIN16.md`.
 
 ### D. Vorlage: die Win32-Tests von Wine
 

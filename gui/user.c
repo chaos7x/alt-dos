@@ -1373,7 +1373,7 @@ long send_msg(HWND h, WORD m, WORD wp, DWORD lp)
     wt[o].s_from = t;
     wt[t].wait_reply = 1;
     while ((wt[o].sent == 1 || wt[o].sent == 3) && wt[o].used && wt[o].state != WT_DEAD) {
-        if (wt[t].sent == 1)
+        if (wt[t].sent == 1 || ole_xpend[t])
             process_sent(t);
         else
             task_yield_to_main();
@@ -1383,9 +1383,21 @@ long send_msg(HWND h, WORD m, WORD wp, DWORD lp)
     return wt[o].s_res;
 }
 
+/* warten (OLE-Querruf, olerpc.c): gesendete Nachrichten bearbeiten oder
+   abgeben */
+void user_sent_wait(int t)
+{
+    if (wt[t].sent == 1)
+        process_sent(t);
+    else
+        task_yield_to_main();
+}
+
 static void process_sent(int t)
 {
     struct wnd FAR *w;
+    if (ole_xpend[t])                   /* OLE: Methodenaufrufe anderer Tasks */
+        ole_xserve(t);
     if (wt[t].sent != 1)
         return;
     /* 3 = in Arbeit: wartet die Prozedur (Vertreter eines FX-Programms,
@@ -1505,8 +1517,8 @@ int user_task_has_work(int t)
     if (!k->waiting)
         return 1;
     if (k->wait_reply)
-        return 0 || k->sent == 1;
-    return k->qh != k->qt || k->quit || k->sent == 1 || paint_win(t) || timer_due_peek(t) ||
+        return k->sent == 1 || ole_xpend[t];
+    return k->qh != k->qt || k->quit || k->sent == 1 || ole_xpend[t] || paint_win(t) || timer_due_peek(t) ||
            mm_has_work(t) || cur_wants(t);
 }
 

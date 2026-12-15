@@ -210,6 +210,14 @@ HRES API CoRegisterClassObject(const GUID16 FAR *id, PUNK f, DWORD ctx, DWORD fl
     *reg = i + 1;
     return S_OK;
 }
+void ole_task_end(int t)
+{
+    WORD i;
+    for (i = 0; i < NCLS; i++)
+        if (creg[i].f && creg[i].task == t)
+            creg[i].f = 0;
+    ole_xtask_end(t);
+}
 HRES API CoRevokeClassObject(DWORD reg)
 {
     if (!reg || reg > NCLS || !creg[(WORD)reg - 1].f)
@@ -217,32 +225,92 @@ HRES API CoRevokeClassObject(DWORD reg)
     creg[(WORD)reg - 1].f = 0;
     return S_OK;
 }
+static int creg_find(const GUID16 FAR *id)
+{
+    WORD i;
+    for (i = 0; i < NCLS; i++)
+        if (creg[i].f && !ole_gcmp((void FAR *)&creg[i].id, id))
+            return i;
+    return -1;
+}
+LONG  API RegQueryValue(DWORD key, LPCSTR sub, LPSTR val, LONG FAR *n);
+DWORD API GetProcAddress(WORD hmod, LPCSTR name);
+WORD  API WinExec(LPCSTR cmd, WORD show);
+DWORD API GetTickCount(void);
+/* Wert von CLSID\{id}\<k> nach b (n Byte); 0: vorhanden */
+static int clsid_val(const GUID16 FAR *id, const char __far *k, char FAR *b, WORD n)
+{
+    char kb[64];
+    LONG l = n;
+    WORD i;
+    fstrncpy(kb, "CLSID\\", sizeof(kb));
+    i = 6 + ole_gstr(id, kb + 6);
+    kb[i++] = '\\';
+    fstrncpy(kb + i, k, sizeof(kb) - i);
+    b[0] = 0;
+    return RegQueryValue(1UL, kb, b, &l) || !b[0];
+}
+#define CO_E_SERVER_EXEC_FAILURE 0x80080005UL
 HRES API CoGetClassObject(const GUID16 FAR *id, DWORD ctx, void FAR *res, const GUID16 FAR *iid,
                           void FAR * FAR *pv)
 {
-    WORD i;
-    (void)ctx; (void)res;
-    if (pv) *pv = 0;
-    for (i = 0; i < NCLS; i++)
-        if (creg[i].f && !ole_gcmp((void FAR *)&creg[i].id, id)) {
-            mw_ptr(2, iid); mw_ptr(4, pv);
-            return meth(creg[i].f, 0, 6);       /* QueryInterface        */
+    int i;
+    char b[144];
+    (void)res;
+    if (!pv || !id)
+        return E_INVALIDARG;
+    *pv = 0;
+    i = creg_find(id);
+    /* DLL-Server: DllGetClassObject(rclsid, riid, ppv), PASCAL */
+    if (i < 0 && (ctx & 1) && !clsid_val(id, "InprocServer", b, sizeof(b))) {
+        WORD h = LoadLibrary(b), w[6];
+        void FAR *fn;
+        if (h >= 32 && (fn = (void FAR *)GetProcAddress(h, "DllGetClassObject")) != 0) {
+            w[0] = OFFOF(pv); w[1] = SELOF(pv);
+            w[2] = OFFOF(iid); w[3] = SELOF(iid);
+            w[4] = OFFOF(id); w[5] = SELOF(id);
+            return (HRES)call16c(fn, ds_of_code(SELOF(fn), 0), 6, w);
         }
-    return REGDB_E_CLASSNOTREG;
+        glogfs("OLE: InprocServer nicht ladbar: ", b);
+    }
+    /* EXE-Server: mit /Embedding starten, bis er die Klasse anmeldet */
+    if (i < 0 && (ctx & 4) && cur_task >= 0 && !clsid_val(id, "LocalServer", b, sizeof(b) - 12)) {
+        DWORD t0;
+        WORD n = fstrlen(b);
+        fstrncpy(b + n, " /Embedding", sizeof(b) - n);
+        glogfs("OLE: starte ", b);
+        if (WinExec(b, 1) < 32)
+            return CO_E_SERVER_EXEC_FAILURE;
+        t0 = GetTickCount();
+        while ((i = creg_find(id)) < 0 && GetTickCount() - t0 < 30000UL)
+            user_sent_wait(cur_task);
+        if (i < 0)
+            return CO_E_SERVER_EXEC_FAILURE;
+    }
+    if (i < 0)
+        return REGDB_E_CLASSNOTREG;
+    if (creg[i].task != cur_task)               /* Klasse einer anderen Task */
+        return ole_xqi(creg[i].f, creg[i].task, iid, pv);
+    mw_ptr(2, iid); mw_ptr(4, pv);
+    return meth(creg[i].f, 0, 6);               /* QueryInterface        */
 }
 HRES API CoCreateInstance(const GUID16 FAR *id, PUNK outer, DWORD ctx, const GUID16 FAR *iid,
                           void FAR * FAR *pv)
 {
-    static void FAR *fac;
+    void FAR *fac = 0;
     HRES r;
-    fac = 0;
     if (pv) *pv = 0;
     r = CoGetClassObject(id, ctx, 0, iid_get(1), (void FAR * FAR *)&fac);   /* IClassFactory */
     if (r & 0x80000000UL)
         return r;
-    mw_ptr(2, outer); mw_ptr(4, iid); mw_ptr(6, pv);
-    r = meth(fac, 3, 8);                        /* CreateInstance        */
-    meth(fac, 2, 2);                            /* Release               */
+    {
+        WORD w[8];
+        w[2] = OFFOF(outer); w[3] = SELOF(outer);
+        w[4] = OFFOF(iid); w[5] = SELOF(iid);
+        w[6] = OFFOF(pv); w[7] = SELOF(pv);
+        r = ole_meth(fac, 3, 8, w);             /* CreateInstance        */
+        ole_meth(fac, 2, 2, w);                 /* Release               */
+    }
     return r;
 }
 HRES API CoDisconnectObject(PUNK o, DWORD r) { (void)o; (void)r; return S_OK; }

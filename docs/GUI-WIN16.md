@@ -4136,7 +4136,57 @@ Doku des OLE-2-SDK, nachgelesen in Wine-20020228 `compobj.c`/`ole2.c`.
 R_STG Teil 3 legt eine Testklasse an, fragt alles ab (auch Fehlercodes
 CO_E_CLASSSTRING, REGDB_E_CLASSNOTREG, MK_E_INVALIDEXTENSION) und löscht
 sie wieder; in QEMU alles wie erwartet, Testreihe 42, Notepad
-pixelgleich. Offen in Stufe 2: Einbetten.
+pixelgleich.
+
+**Querruf zwischen Win16-Tasks** (`gui/olerpc.c`, 15.12.2026): Ein
+OLE-Server als EXE ist eine eigene Win16-Task. Alle Tasks liegen in
+GUI.EXE in einem Adressraum, Zeiger gelten also überall – aber eine
+Methode muss auf dem Stapel ihrer Task laufen (SS = DS des Servers, die
+Methoden laden DS aus SS), ein direkter Aufruf vom Stapel des Containers
+geht nicht. Wine-20020228 hilft hier nicht (`rpc.c`/`marshal.c` dort nur
+Attrappe), daher eigen, nach dem Muster von SendMessage an eine andere
+Task (`user.c`, `process_sent`):
+- Der Container bekommt statt des Server-Objekts einen **Stellvertreter**
+  (`struct px`, eine vtbl mit 24 Einsprüngen für alle Schnittstellen).
+  Ein Aufruf kopiert this und die Argumentworte (cdecl, feste Zahl je
+  Methode aus der Tabelle `ifs[]`) in einen Auftrag auf dem eigenen
+  Stapel, hängt ihn in die Schlange der Ziel-Task (`xq[]`,
+  `ole_xpend[]`) und wartet.
+- Die Ziel-Task arbeitet Aufträge in `process_sent` ab, also in
+  GetMessage/PeekMessage/SendMessage und beim Warten auf eigene
+  Querrufe – so gehen Rückrufe während eines Aufrufs (DoVerb ->
+  IOleClientSite::SaveObject im Container -> IPersistStorage::Save
+  wieder im Server).
+- Schnittstellen in Argumenten (IN), Ausgaben (OUT, auch mit riid und
+  Felder aus IEnum::Next) und STGMEDIUM.pUnkForRelease werden je
+  Schnittstelle eingepackt; kehrt ein Stellvertreter zu seiner Task
+  zurück, gilt wieder das echte Objekt. QueryInterface und AddRef
+  beantwortet der Stellvertreter selbst. Objekte der GUI (IStorage,
+  IStream, IMalloc aus `stg.c`/`ole2.c`) laufen in jeder Task und
+  werden nicht eingepackt. Abgedeckt: IUnknown, IClassFactory,
+  IOleObject, IDataObject, IAdviseSink(2), IOleClientSite,
+  IViewObject(2), IPersist(Storage/File/Stream), IRunnableObject,
+  IOleContainer/IOleItemContainer, IEnumUnknown/FORMATETC/OLEVERB/
+  STATDATA; In-Place-Schnittstellen noch nicht (E_NOINTERFACE).
+- Stirbt der Server, kehren wartende Aufrufe mit RPC_E_SERVER_DIED
+  zurück; beim Task-Ende verlieren seine Stellvertreter ihr Ziel und
+  seine Klassen (CoRegisterClassObject) werden abgemeldet.
+- **CoGetClassObject** startet jetzt Server: `InprocServer` per
+  LoadLibrary und DllGetClassObject, `LocalServer` per WinExec mit
+  „/Embedding“ und wartet bis 30 s, bis die Klasse angemeldet ist
+  (CO_E_SERVER_EXEC_FAILURE sonst).
+- Nebenbei: `gcs_hi` (Grenze der GUI-Codesegmente, `gui/main.c`) reichte
+  nur bis `exports_TEXT`; `ole2`, `stg`, `olerpc` und die anderen
+  GXFILES dahinter galten nicht als GUI-Code. Jetzt bis vor das erste
+  ferne Datensegment (`main13_DATA`, build.sh prüft die Reihenfolge).
+Test: `gui/demo/r_ole.c` (Container) mit `gui/demo/r_olesv.c` (Server,
+schreibt seine Task in CF_TEXT und den Strom „Daten“): CoCreateInstance
+startet R_OLESV, QueryInterface, InitNew, SetClientSite, Advise, DoVerb
+mit SaveObject/ShowObject/OnShowWindow als Rückruf (jeweils in der Task
+des Containers), GetUserClassID, GetExtent, GetData (Text aus der Task
+des Servers), Close mit OnClose; danach enden beide sauber. In QEMU wie
+erwartet, Testreihe 42, Notepad pixelgleich. Offen in Stufe 2:
+OleCreate/OleLoad mit Standard-Handler und Bildcache.
 
 ## Verlauf aus CLAUDE.md
 

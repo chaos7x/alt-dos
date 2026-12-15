@@ -148,6 +148,10 @@ extern int  cur_task;           /* -1 = GUI selbst (Hauptschleife)    */
 extern WORD main_ss, main_sp;
 void task_yield_to_main(void);  /* aus einem Task zur Hauptschleife   */
 void task_run(int t);           /* aus der Hauptschleife in Task t    */
+void user_sent_wait(int t);     /* warten: Gesendetes bearbeiten/abgeben */
+extern BYTE __far ole_xpend[];  /* OLE-Querrufe je Task (olerpc.c)    */
+void ole_xserve(int t);
+void ole_task_end(int t);       /* ole2.c: Klassen und Querrufe der Task */
 extern BYTE fx_wait;           /* WinExec wartet auf das erste Fenster (FX) */
 extern BYTE fx_show;           /* WinExec: Anzeige + 1 fuer das naechste FX-Programm */
 int  task_start(LPCSTR path, LPCSTR args, WORD show);

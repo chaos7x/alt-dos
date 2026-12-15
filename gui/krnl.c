@@ -149,6 +149,7 @@ void task_reap(int t)
     th_drop_task(t);
     ws_task_end(t);                             /* WINSOCK: Sockets zu  */
     dde_task_end(t);                            /* DDEML: Instanzen weg */
+    ole_task_end(t);                            /* OLE: Klassen, Querrufe */
     user_task_end(t);
     mm_task_end(t);
     pal_task_end(t);                            /* Systempalette        */

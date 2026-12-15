@@ -231,12 +231,18 @@ void gui_main(void)
     char *p, *q;
     int any, t, isprg;
     gui_ds = SELOF((void FAR *)&gui_ds);
-    {   /* Codesegmente der GUI: erstes (gcrt) bis letztes (exports) */
+    {   /* Codesegmente der GUI: erstes (gcrt) bis letztes vor den fernen
+           Daten - wlink legt alle CODE-Segmente vor FAR_DATA, main13_DATA
+           (k_tmquit) ist das erste ferne Datensegment, die LDT-Eintraege
+           folgen den Segmenten der Reihe nach (vorher bis exports_TEXT:
+           ole2/stg/olerpc dahinter galten nicht als GUI-Code) */
         void __cdecl InitTask(void);
         int exp_builtin(LPCSTR mod);
         gcs_lo = SELOF((void FAR *)InitTask) | 7;
         gcs_hi = SELOF((void FAR *)exp_builtin) | 7;
         if (gcs_hi < gcs_lo) { WORD t = gcs_lo; gcs_lo = gcs_hi; gcs_hi = t; }
+        if (((SELOF((void FAR *)k_tmquit) - 8) | 7) > gcs_hi)
+            gcs_hi = (SELOF((void FAR *)k_tmquit) - 8) | 7;
     }
     if (w16_init())
         return;
