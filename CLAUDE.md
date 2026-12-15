@@ -421,6 +421,13 @@ fragt MGA.SYS, dann W32.SYS. Auf 5.x muss `acc_setup` auch im
 Höhe, Zeilenlänge, Bit und Bildspeicher. Achtung: die Chipwege
 schalten die Bank über 3CDh, W32.SYS stellt GDC 6 kurz auf 64 KB bei
 A0000h und zurück – mit der Bankumschaltung des Kernels prüfen.
+CIRRUS.SYS ist auf main fertig (bb111bc Treiber, 6f9824c GUI,
+15.12.2026): 286-Code, nur Ports und `DH_PHYSMAP` für 4 Seiten bei
+A0000h (Muster und Zeiger über GR09h/GR0Bh mit CLI, danach zurück –
+der Kernel stellt GR09h beim Bankwechsel selbst); `acc_setup` fragt
+als dritten Namen CIRRUS.SYS. Auf 5.x gilt dasselbe wie für W32.SYS
+(256-Farben-Chipweg ohne VESA); Erkennung ohne ROM (SR06h 0Fh/12h,
+CR27h). In 86Box geprüft mit GD5434 (8/16/32 Bit) und GD5428 (16 Bit).
 (68) erledigt 15.12.2026 (CONTROL gibt es auf 5.x nicht, CONVERT hatte 16 KB schon) – CONFIG.SYS bis 16 KB (main e91a3ec): `CFG_MAX` 16384 in kernel.c
 (Kernelsegment, nach dem Start frei), Meldung „größer als 16 KB“;
 CONTROL `cfg_country` schnitt eine Datei über 8 KB beim Zurückschreiben
