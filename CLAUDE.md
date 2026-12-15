@@ -526,6 +526,8 @@ gui/demo/r_disp.c + Soll; exports.c disp_native + gui_now (DGROUP-Puffer
 fuer DosGetDateTime, auch ole2.c CoFileTimeNow), ole2.c odisp_data,
 mkexp.py MODS, ordinals.txt; x87 per #pragma aux – auf dem 286 braucht
 das einen 287, sonst Gleitkomma-Umwandlungen sperren),
+fddeffe CreateDispTypeInfo/CreateStdDispatch/DispInvoke (odisp.c,
+R_DISP Teil 7 + Soll),
 CONHOST/NET/CALC/CLOCK/CONTROL/WINFILE
 auf Diskette 5; auf 5.x
 eigene Diskettenaufteilung prüfen.
