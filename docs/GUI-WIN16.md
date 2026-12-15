@@ -4677,10 +4677,25 @@ nur Klicks in den Arbeitsbereich. QEMU: Excel-Tabelle in Word,
 Klick darunter – Word zeigt wieder eigene Menüs und Leisten, Objekt
 mit Griffen wie in WfW; Testreihe, R_OLE und Notepad unverändert.
 
+MS Graph 5 (15.12.2026): Die CD hat keine GRAPH5.REG; SETUP trägt den
+Server über `AddRegData`-Zeilen in SETUP.STF ein (Abschnitte
+„REGISTER GRAPH 5.0“ und „GraphREGNew“, `%s` = Graph-Verzeichnis). Daraus
+eine .REG gebaut und mit `GUI /REG` eingetragen: Einfügen > Objekt >
+Microsoft Graph 5.0 läuft in Word In-Place (Diagramm, Datenblatt, Menü
+„Daten“, eigene Leisten), Klick daneben beendet es, das Bild im Dokument
+ist grau schraffiert – in der WfW-VM mit Microsofts OLE-DLLs genauso.
+Standard-Handler dabei angeglichen: IOleObject::EnumVerbs und
+GetUserType lesen wie Windows (Wine `DefaultHandler_*`) zuerst die
+Registrierung, den laufenden Server nur ohne Eintrag. Vorher reichte
+er das OLE_S_USEREG von Excel/Graph an Word durch, Word bekam keine
+Verben und schrieb „Zum Bearbeiten müssen Sie doppelklicken“ statt wie
+in WfW „Doppelklicken zum Edit:“. Rest: Word nennt den Typ „Microsoft
+Graph 5.0 Diagramm“, WfW „Microsoft Graph 5.0“; die Achse geht bei uns
+bis 90, in WfW bis 100 (Schriftbreiten?).
+
 Offen: nach Eingabe in die Excel-Tabelle und Esc in einem von fünf Läufen eine
 Schutzverletzung in `fmemmove` (Segment 145C, vermutlich schon
-freigegeben), mit Spur nicht nachzustellen; MS Graph 5 ungeprüft (keine
-.REG auf der CD).
+freigegeben), mit Spur nicht nachzustellen.
 
 ## Verlauf aus CLAUDE.md
 

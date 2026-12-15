@@ -630,9 +630,15 @@ static HRES APIC oo_enumverbs(PUNK t, void FAR * FAR *pp)
 {
     DH d = DOF(t, O_OO);
     HRES r;
-    if (running(d) && !((r = fwd(d->srv, 12, 2, ARGS(pp))) & 0x80000000UL))
+    /* wie Windows 3.1 (Wine: DefaultHandler_EnumVerbs) aus der
+       Registrierung, der Server nur, wenn dort nichts steht; vorher
+       bekam Word vom laufenden Excel/Graph OLE_S_USEREG ohne Verben und
+       schrieb "Zum Bearbeiten muessen Sie doppelklicken" statt
+       "Doppelklicken zum ..." in die Statuszeile */
+    if ((r = OleRegEnumVerbs(&d->clsid, pp)) == S_OK || !running(d))
         return r;
-    return OleRegEnumVerbs(&d->clsid, pp);
+    r = fwd(d->srv, 12, 2, ARGS(pp));
+    return r == 0x00040000UL ? 0x80040180UL : r;  /* OLEOBJ_E_NOVERBS */
 }
 static HRES APIC oo_update(PUNK t)
 {
@@ -661,9 +667,12 @@ static HRES APIC oo_usertype(PUNK t, DWORD form, char FAR * FAR *pp)
 {
     DH d = DOF(t, O_OO);
     HRES r;
-    if (running(d) && (r = fwd(d->srv, 16, 4, ARGS(form))) != 0x00040000UL)  /* OLE_S_USEREG */
+    /* Registrierung zuerst wie Windows 3.1: Word zeigt in WfW bei Graph 5
+       "Microsoft Graph 5.0" (Schluessel), der laufende Server sagt
+       "Microsoft Graph 5.0 Diagramm" */
+    if ((r = OleRegGetUserType(&d->clsid, form, pp)) == S_OK || !running(d))
         return r;
-    return OleRegGetUserType(&d->clsid, form, pp);
+    return fwd(d->srv, 16, 4, ARGS(form));
 }
 static HRES APIC oo_setextent(PUNK t, DWORD asp, long FAR *sz)
 {
