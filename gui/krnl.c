@@ -893,7 +893,7 @@ WORD API GlobalReAlloc(WORD h, DWORD size, WORD flags)
     }
     return h;
 }
-WORD API GlobalFree(WORD h) { disc_set(h, 0); dable_set(h, 0); if (!g_hfree(h)) seg_del(h & ~3u | 7); return 0; }
+WORD API GlobalFree(WORD h) { ole_unloan(h); disc_set(h, 0); dable_set(h, 0); if (!g_hfree(h)) seg_del(h & ~3u | 7); return 0; }
 DWORD API GlobalLock(WORD h)
 {
     /* Modul-Handle (1..NMOD): die Moduldatenbank wie unter Windows, wo

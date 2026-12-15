@@ -140,6 +140,8 @@ DWORD ole_tcall(int t, PUNK o, WORD k, WORD nw, const WORD FAR *a)
 #define A_MOUT  4                               /* STGMEDIUM heraus       */
 #define A_MIN   5                               /* STGMEDIUM hinein       */
 #define A_AOUT  6                               /* Feld von Zeigern heraus (Next) */
+#define A_MLOAN 7                               /* STGMEDIUM hinein, Empfaenger
+                                                   bekommt eine eigene Kopie */
 struct parg { BYTE m, kind, wd; WORD iid; };    /* iid bei A_OUTR: Wort der riid */
 struct ifd { WORD iid; BYTE n; const BYTE __far *nw; const struct parg __far *pa; BYTE np; };
 
@@ -161,7 +163,7 @@ static const struct parg __far pa_do[] = {
 };
 /* IAdviseSink 3..7, IAdviseSink2 + 8 */
 static const BYTE __far nw_as[] = { 4, 4, 2, 0, 0, 2 };
-static const struct parg __far pa_as[] = { { 3, A_MIN, 2, 0 }, { 5, A_IN, 0, 0x0F }, { 8, A_IN, 0, 0x0F } };
+static const struct parg __far pa_as[] = { { 3, A_MLOAN, 2, 0 }, { 5, A_IN, 0, 0x0F }, { 8, A_IN, 0, 0x0F } };
 /* IOleClientSite 3..8 */
 static const BYTE __far nw_cs[] = { 0, 6, 2, 0, 1, 0 };
 static const struct parg __far pa_cs[] = { { 4, A_OUT, 4, 0x0F }, { 5, A_OUT, 0, 0x11B } };
@@ -391,11 +393,59 @@ static int med_wrap(WORD FAR *m, int t, int fuer, int out, PUNK FAR *tl, int nt)
     return nt;
 }
 
+/* Leihgaben: OnDataChange bekommt wie unter OLE 2 (LRPC kopiert die
+   Daten in den anderen Prozess) eine eigene Kopie von HGLOBAL bzw.
+   METAFILEPICT samt Metadatei, die der Querruf danach freigibt. Word 6
+   gibt die Metadatei aus OnDataChange selbst frei - GlobalFree tilgt
+   dann den Eintrag (ole_unloan). Vorher teilten sich Excel und Word
+   denselben Block: Word gab ihn frei, Excels ReleaseStgMedium danach
+   noch einmal, und traf, was inzwischen dort lag (Bitmap, Strom ->
+   Schutzverletzung nach Esc bei Excel In-Place in Word) */
+#define NLN 8
+static WORD __far ln[NLN];
+static BYTE __far nln;
+void ole_unloan(WORD h)
+{
+    BYTE i;
+    for (i = 0; i < nln; i++)
+        if (ln[i] && (ln[i] | 7) == (h | 7))
+            ln[i] = 0;
+}
+static WORD ln_dup(WORD h)
+{
+    DWORD n;
+    WORD d;
+    if (!h || nln >= NLN || (n = GlobalSize(h)) == 0 || (d = GlobalAlloc(0x2042, n)) == 0)
+        return 0;
+    hmemcpy((void FAR *)GlobalLock(d), (void FAR *)GlobalLock(h), n);
+    ln[nln++] = d;
+    return d;
+}
+static void med_loan(const WORD FAR *m, WORD FAR *c)
+{
+    WORD i, d, FAR *mp;
+    for (i = 0; i < 6; i++)
+        c[i] = m[i];
+    if (m[4] || m[5] || m[1])                   /* pUnkForRelease: teilen */
+        return;
+    if (m[0] == 1 && (d = ln_dup(m[2])) != 0)   /* TYMED_HGLOBAL          */
+        c[2] = d;
+    else if (m[0] == 32 && (d = ln_dup(m[2])) != 0) {   /* TYMED_MFPICT   */
+        c[2] = d;
+        mp = (WORD FAR *)GlobalLock(d);
+        if (mp[3] && (i = ln_dup(mp[3])) != 0)
+            mp[3] = i;
+        else
+            mp[3] = 0;
+    }
+}
+
 static DWORD px_do(PX p, WORD k, WORD FAR *a)
 {
     const struct ifd __far *d = ifd_of(p->iid);
-    WORD nw, i, w[NXW];
+    WORD nw, i, w[NXW], lm[6];
     int me = cur_task, nt = 0, tmp;
+    BYTE lb = nln;
     PUNK tl[8];
     DWORD r;
     if (k == 0) {                               /* QueryInterface        */
@@ -439,8 +489,17 @@ static DWORD px_do(PX p, WORD k, WORD FAR *a)
                 tl[nt++] = o;
         } else if (q->kind == A_MIN)
             nt = med_wrap((WORD FAR *)FARG(w, q->wd), me, p->task, 0, tl, nt);
+        else if (q->kind == A_MLOAN && FARG(w, q->wd)) {
+            med_loan((WORD FAR *)FARG(w, q->wd), lm);
+            w[q->wd] = OFFOF((WORD FAR *)lm);
+            w[q->wd + 1] = SELOF((WORD FAR *)lm);
+            nt = med_wrap(lm, me, p->task, 0, tl, nt);
+        }
     }
     r = xcall(p->task, p->real, k, nw, w);
+    while (nln > lb)                            /* Leihgaben zurueck      */
+        if (ln[--nln])
+            GlobalFree(ln[nln]);
     if (w16_trace) {                            /* GUITRACE: jeder Querruf */
         static const char __far s_x[] = "OLE-Querruf Schnittstelle ",
             __far s_k[] = "  Methode ", __far s_r[] = "  Ergebnis (oben) ";

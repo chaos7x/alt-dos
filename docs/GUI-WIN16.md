@@ -4779,9 +4779,23 @@ in WfW „Doppelklicken zum Edit:“. Rest: Word nennt den Typ „Microsoft
 Graph 5.0 Diagramm“, WfW „Microsoft Graph 5.0“; die Achse geht bei uns
 bis 90, in WfW bis 100 (Schriftbreiten?).
 
-Offen: nach Eingabe in die Excel-Tabelle und Esc in einem von fünf Läufen eine
-Schutzverletzung in `fmemmove` (Segment 145C, vermutlich schon
-freigegeben), mit Spur nicht nachzustellen.
+Schutzverletzung nach Esc (behoben 15.12.2026): Nach Eingabe in die
+Excel-Tabelle und Esc endete Word oft mit einer Schutzverletzung in
+`fmemmove` (aus `hmemcpy`, Lesen eines Stroms in Words Verbunddatei aus
+einem schon freigegebenen Block). Ursache war ein doppelt freigegebenes
+Bild: Excels Data-Advise-Holder holt ein METAFILEPICT und reicht es mit
+IAdviseSink::OnDataChange an Word; Word gibt die Metadatei darin selbst
+frei, danach gab Excels ReleaseStgMedium sie noch einmal frei – und traf
+den Selektor, den inzwischen eine Bitmap und danach ein Strom von Word
+belegten. Unter Windows kopiert LRPC das Medium in den anderen Prozess;
+der Querruf macht das jetzt für OnDataChange auch (`med_loan` in
+`gui/olerpc.c`, Art `A_MLOAN`): Word bekommt eine eigene Kopie von
+HGLOBAL bzw. METAFILEPICT samt Metadatei, die der Querruf nach dem
+Aufruf freigibt; was der Empfänger selbst freigibt, tilgt `GlobalFree`
+aus der Liste (`ole_unloan`). Gefunden mit einer Spur der Vergabe und
+Freigabe des Selektors samt Stapel (nur lokal). QEMU: 5 von 5 Läufen
+ohne Schutzverletzung (vorher 7 von 7 mit), Objektbild zeigt die
+Eingabe.
 
 ## OLE-Automatisierung: OLE2DISP und OLE2NLS eingebaut (15.12.2026, 6.6)
 
