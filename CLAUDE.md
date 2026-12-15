@@ -460,7 +460,9 @@ in user.c, `ole_task_end` in krnl.c, CoGetClassObject startet Server,
 `gcs_hi` bis vor main13_DATA in main.c + Prüfung in build.sh, Tests
 gui/demo/r_ole.c/r_olesv.c), 7095b2f gui/oledh.c (Standard-Handler,
 Bildcache, OleCreate/OleLoad/OleDraw, `oledh` in GXFILES, OLE2 58/59/69
-in ordinals.txt, ReleaseStgMedium TYMED_MFPICT), CONHOST/NET/CALC/CLOCK
+in ordinals.txt, ReleaseStgMedium TYMED_MFPICT), 03bb09c LB_SETTABSTOPS/
+LBS_USETABSTOPS in gui/dlg.c (`lb_tabs`, `LBTAB`, LB_TXT 3180) und
+LPtoDP in oledh.c `draw`, CONHOST/NET/CALC/CLOCK
 auf Diskette 5; auf 5.x
 eigene Diskettenaufteilung prüfen.
 
