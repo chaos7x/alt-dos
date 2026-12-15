@@ -4591,12 +4591,22 @@ gehen in die Zellen). Behoben auf dem Weg dorthin:
   zusammengefasst wie bei Wine.
 - Mit `SET GUITRACE=1` steht der Text jeder MessageBox im GUI.LOG.
 
-Offen: nach dem Deaktivieren (Esc) zeichnet Word Symbolleisten und Bild
-des Objekts nicht neu; Excel zeigt links oben ein leeres Listenfeld
-(auch allein mit /Embedding); MS Graph 5 (Setup trägt es über die
-STF-Datei ein) und WordArt 2 noch ungeprüft; fehlende OLE2-Einträge für
-Word/Excel: OleConvert* (61/62/70/71), GetConvertStg (82),
-OleRegEnumFormatEtc (91) – bisher nicht aufgerufen.
+- Nach dem Deaktivieren (Esc) hängt Excel seine Leisten aus Words
+  Rahmen zurück an sein unsichtbares Hauptfenster. `SetParent` legt
+  dabei die alte Fläche frei (`expose`), sonst blieb sie grau, weil sich
+  die Lage nicht änderte; Word zeichnet danach Leisten, Objektbild (mit
+  der neuen Eingabe) und Statuszeile.
+- Das leere Listenfeld links oben war Excels versteckte ComboLBox:
+  Excel schickt ihr WM_SETREDRAW(TRUE), und unser DefWindowProc setzte
+  dabei WS_VISIBLE. Die Liste beantwortet WM_SETREDRAW jetzt selbst wie
+  in Windows (Wine `LISTBOX_SetRedraw`) und lässt die Sichtbarkeit in Ruhe.
+
+Offen: Nach Eingabe in die Tabelle und Esc gab es in einem von fünf
+Läufen eine Schutzverletzung in `fmemmove` (Segment 145C, vermutlich
+schon freigegeben), mit Spur nicht nachzustellen; MS Graph 5 (Setup
+trägt es über die STF-Datei ein) und WordArt 2 noch ungeprüft;
+fehlende OLE2-Einträge für Word/Excel: OleConvert* (61/62/70/71),
+GetConvertStg (82), OleRegEnumFormatEtc (91) – bisher nicht aufgerufen.
 
 ## Verlauf aus CLAUDE.md
 

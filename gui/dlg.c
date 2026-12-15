@@ -1617,6 +1617,11 @@ LONG WPROC listbox_proc(HWND h, WORD m, WORD wp, DWORD lp)
     struct lb *l = lbp(h);
     if (!w)
         return 0;
+    if (m == 0x000B)                            /* WM_SETREDRAW wie Windows */
+        return 0;                               /* (Wine LISTBOX_SetRedraw):
+                                                   nie WS_VISIBLE setzen -
+                                                   Excel 5 schickt es seiner
+                                                   versteckten ComboLBox */
     if (m == WM_SETFONT && l && !LB_OD(w))      /* Eintraege so hoch wie */
         l->ih = gfx_fh(wp);                     /* die Schrift           */
     if (m == WM_SETFONT || m == WM_GETFONT) {

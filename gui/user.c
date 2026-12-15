@@ -5844,10 +5844,18 @@ HWND API SetParent(HWND h, HWND np)
         y -= p->cr.top;
     }
     o = wptr(h);
-    win_move(o, x, y, w->wr.right - w->wr.left, w->wr.bottom - w->wr.top);
+    {
+        RECT was = w->wr;
+        win_move(o, x, y, w->wr.right - w->wr.left, w->wr.bottom - w->wr.top);
+        /* alte Flaeche neu zeichnen: Excel 5 haengt nach In-Place seine
+           Leisten aus dem Word-Rahmen zurueck an das unsichtbare
+           Hauptfenster; die Stelle blieb grau (Lage gleich, also zeichnete
+           win_move nichts) */
+        if (w->visible && old != np)
+            expose(&was);
+    }
     return old;
 }
-/* DeferWindowPos: sofort ausfuehren, Kennung ist nur ein Merker */
 /* DeferWindowPos sammelt wie Windows und setzt erst in EndDeferWindowPos
    alle Lagen (vorher sofort; Excel 5 ordnet so In-Place in Word 6 seine
    Leisten und Bildlaufleisten an). Block: Anzahl, Platz, je Eintrag 7 Worte
