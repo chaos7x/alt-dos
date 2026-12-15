@@ -718,6 +718,16 @@ NE2000 ISA (5.x hat kein PCI), Socketnetz mit netfuzz 15 Runden (6.226
 Rahmen): Gast bleibt erreichbar (PING v4/v6, TCP); dreimal kam das Echo
 erst beim zweiten Versuch – mit dem alten TCPIP.SYS genauso (3 von 15),
 also kein Folgefehler. Kein Treiber berührt, daher ohne 86Box.
+Codepage je Sitzung (15.12.2026, aus main 670c3e0, Merkliste (47)):
+`cp_ses[NTASK]`, `cp_defi`/`cp_hwi`/`cp_ktab`, `cp_hw()` und
+`cp_set(s, cp)` in kernel.c, CHCP gilt für die Sitzung des Aufrufers,
+EXECPGM (START) erbt; vio.c stellt in `vio_focus` Zeichensatz und Tasten
+um; fat.c rechnet Namen mit `cp_tab()` der Sitzung des laufenden Tasks
+um (auch DH_CPTAB), Tasten über `cp_ktab`. Geprüft QEMU isapc 4 MB
+(`CODEPAGE=850,437,737`: START erbt 737, CHCP 437 nur in Sitzung 2,
+Α (80h) heißt in 737 Α, in 437 `_A.TXT`; Alt+Esc wechselt den
+Zeichensatz) und 86Box mr286 (ET4000/W32i) und n386 (GD5434): Wechsel
+437 ↔ 737 mit Alt+Esc hin und zurück.
 Loop/DoubleSpace/DriveSpace/PACKDISK erledigt: `kernel/loop.c` aus 6.1
 unverändert bis auf die Laufwerkssperren (vk_owner weg – auf 5.x läuft
 alles unter klock) und `blk[].grp`; übersetzt mit `-2` ohne 32-Bit-

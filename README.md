@@ -188,7 +188,8 @@ CAT und `\DOS\LINUX.MAC`. 5.2 steht im Zweig `5.2` (`v5.2`), 5.1 in `5.1`,
   CMD und FM, auch in der Kompatibilitätsbox; je Sitzung mit `SET
   COUNTRY=nnn` änderbar), `CODEPAGE=850,437` (5.2, wie OS/2: vorbereitete
   Codepages, die erste gilt ab dem Start; `CHCP 437`/`CHCP 850` schaltet
-  um – Zeichensatz auf dem Bildschirm, Umsetzung langer Dateinamen und die
+  die eigene Sitzung um, wie OS/2 je Sitzung: START erbt sie, beim
+  Sitzungswechsel folgen Zeichensatz und Tasten – Zeichensatz auf dem Bildschirm, Umsetzung langer Dateinamen und die
   Codepage der Box; vorhanden: 437, 850, 852, 857, 858, 860, 863, 865,
   866, 737, Zeichensätze aus FreeDOS cpidos in `\DOS\SYSTEM\CPnnn.FNT`),
   `SET=` und die Menübefehle von MS-DOS 6 werden angenommen und
