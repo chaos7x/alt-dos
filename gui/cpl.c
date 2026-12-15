@@ -274,18 +274,39 @@ BOOL API GetFileResource(LPCSTR f, LPCSTR t, LPCSTR id, DWORD off, DWORD n, LPVO
     _lclose(h);
     return 1;
 }
+/* Versionsdaten eingebauter Module (COMMDLG, DDEML ...), die es nicht
+   als Datei gibt (bmod_sys): VS_VERSION_INFO nur mit VS_FIXEDFILEINFO,
+   Dateiversion 3.11.0.1000 - neuer als alles, was Setups von Windows-
+   3.1-Programmen mitbringen; die eingebauten bleiben ohnehin in Kraft */
+static const BYTE __far bm_ver[72] = {
+    72, 0, 52, 0, 'V','S','_','V','E','R','S','I','O','N','_','I','N','F','O',0,
+    0xBD, 0x04, 0xEF, 0xFE,  0, 0, 1, 0,        /* Kennung, Aufbau 1.0     */
+    11, 0, 3, 0,  0xE8, 3, 0, 0,                /* Datei 3.11.0.1000       */
+    11, 0, 3, 0,  0xE8, 3, 0, 0,                /* Produkt                 */
+    0x3F, 0, 0, 0,  0, 0, 0, 0,                 /* Merkmale                */
+    1, 0, 1, 0,  2, 0, 0, 0,                    /* VOS_DOS_WINDOWS16, DLL  */
+    0, 0, 0, 0,  0, 0, 0, 0,  0, 0, 0, 0
+};
 /* Versionsdaten = Ressource Typ 16 (RT_VERSION), Kennung 1 */
 DWORD API GetFileVersionInfoSize(LPCSTR f, DWORD FAR *hdl)
 {
-    DWORD o;
+    DWORD o, n;
     if (hdl)
         *hdl = 0;
-    return GetFileResourceSize(f, MKFP(0, 16), MKFP(0, 1), (DWORD FAR *)&o);
+    n = GetFileResourceSize(f, MKFP(0, 16), MKFP(0, 1), (DWORD FAR *)&o);
+    return !o && f && bmod_sys(f, 1) ? sizeof(bm_ver) : n;
 }
 BOOL API GetFileVersionInfo(LPCSTR f, DWORD hdl, DWORD n, LPVOID p)
 {
+    WORD i;
     (void)hdl;
-    return GetFileResource(f, MKFP(0, 16), MKFP(0, 1), 0, n, p);
+    if (GetFileResource(f, MKFP(0, 16), MKFP(0, 1), 0, n, p))
+        return 1;
+    if (!f || !p || !bmod_sys(f, 1))
+        return 0;
+    for (i = 0; i < sizeof(bm_ver) && i < n; i++)
+        ((BYTE FAR *)p)[i] = bm_ver[i];
+    return 1;
 }
 /* Pfad "\StringFileInfo\040704E4\FileVersion" in den Bloecken suchen.
    Block: +0 Groesse, +2 Wertgroesse, +4 Schluessel, Wert auf 4 Byte. */

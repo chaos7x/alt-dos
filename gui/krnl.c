@@ -1426,6 +1426,50 @@ static int ext_mod(LPCSTR x)
            (a == 'E' && b == 'X' && c == 'E');
 }
 WORD API GetSystemDirectory(LPSTR buf, WORD n);
+/* Eingebaute Module (COMMDLG, DDEML, ATPCL ...) gibt es nicht als Datei.
+   OpenFile(OF_EXIST) meldet sie wie Windows im Systemverzeichnis; damit
+   die anderen Wege zur Datei dazu passen, sehen auch INT 21h 4Eh und
+   4300h dort einen Eintrag (bmod_sys). Name: Modulname mit .DRV/.DLL/
+   .EXE (oder ohne Endung, nur OpenFile), nicht die OLE-Module. */
+static int bmod_name(LPCSTR name, int noext)
+{
+    LPCSTR q, x = 0;
+    for (q = name; *q; q++)
+        if (*q == '\\' || *q == '/' || *q == ':')
+            x = 0;
+        else if (*q == '.')
+            x = q + 1;
+    mod_base(name, fbuf, 16);
+    return exp_builtin(fbuf) && !exp_olemod(fbuf) &&
+           (x && *x ? ext_mod(x) : noext);
+}
+/* voller Pfad im Systemverzeichnis und Name eines eingebauten Moduls?
+   bare: Name ohne Pfad gilt wie bei OpenFile (Suche, VER), sonst wie
+   bei DOS relativ zum aktuellen Verzeichnis. Gemessen am Office-4.2c-Setup: es fand COMMDLG.DLL per OpenFile, die
+   Suche (4Eh) danach scheiterte, und die Kostenrechnung nahm Muell als
+   Groesse der vorhandenen Datei ("Erforderlich"/"Verfuegbar" um
+   Gigabyte falsch, docs/GUI-WIN16.md) */
+static char __far bm_p[128], __far bm_s[100];
+int bmod_sys(LPCSTR name, int bare)
+{
+    WORD l, i;
+    LPCSTR q;
+    for (q = name; *q && *q != '\\' && *q != '/' && *q != ':'; q++)
+        ;
+    if (!*q && bare)                            /* ohne Pfad: wie OpenFile */
+        return bmod_name(name, 0);
+    full_path(name, bm_p, sizeof(bm_p));
+    l = GetSystemDirectory(bm_s, sizeof(bm_s));
+    if (!l || l >= fstrlen(bm_p) || bm_p[l] != '\\')
+        return 0;
+    for (i = l + 1; bm_p[i]; i++)
+        if (bm_p[i] == '\\' || bm_p[i] == '*' || bm_p[i] == '?')
+            return 0;
+    bm_p[l] = 0;
+    i = !fstricmp(bm_p, bm_s);
+    bm_p[l] = '\\';
+    return i && bmod_name(bm_p, 0);
+}
 /* OpenFile (KERNEL.74): OFSTRUCT = Laenge, fest, Fehler, 4 frei, Pfad[128] */
 WORD API OpenFile(LPCSTR name, BYTE FAR *of, WORD st)
 {
@@ -1464,20 +1508,19 @@ WORD API OpenFile(LPCSTR name, BYTE FAR *of, WORD st)
            als Drucker ("Unzureichende Systemressourcen") */
         LPCSTR e = name, q;
         WORD l;
-        LPCSTR x = 0;
-        mod_base(name, fbuf, 16);
         for (q = name; *q; q++)
             if (*q == '\\' || *q == '/' || *q == ':')
-                e = q + 1, x = 0;
-            else if (*q == '.')
-                x = q + 1;
+                e = q + 1;
         /* nur Modulnamen (.DRV/.DLL/.EXE oder ohne Endung): Corel-Setup
            prueft SYSTEM.COR, das ist nicht SYSTEM.DRV. Nicht die von
            OLE 2: die bringen Programme selbst mit, und ist die echte
            COMPOBJ.DLL da, tritt sie an die Stelle der eingebauten - das
            Setup von Lotus 1-2-3 5.0 hielt OLE2.DLL sonst fuer vorhanden
-           und "in use by another application" */
-        if (exp_builtin(fbuf) && !exp_olemod(fbuf) && (!x || !*x || ext_mod(x))) {
+           und "in use by another application". Mit Pfad nur im System-
+           verzeichnis: wie Windows sucht OpenFile dann nicht weiter - das
+           Office-4.2c-Setup prueft C:\\<WINDIR>\\COMMDLG.DLL, fand es
+           "vorhanden", aber nicht per 4Eh, und rechnete mit Muell */
+        if (e == name ? bmod_name(name, 1) : bmod_sys(name, 0)) {
             l = GetSystemDirectory(p, 100);
             if (l && p[l - 1] != '\\')
                 p[l++] = '\\';
@@ -1598,6 +1641,23 @@ static void find(struct iregs FAR *r, int first)
             /* wie MS-DOS (ISEARCH.ASM): kein Treffer im vorhandenen
                Verzeichnis 18, fehlendes Verzeichnis 3 (Aldus Setup
                prueft das Laufwerk mit "C:\__XX") */
+            if (first && x != FAPI_ERR_NOTREADY && bmod_sys(MKFP(r->ds, r->dx), 0)) {
+                /* eingebautes Modul im Systemverzeichnis (bmod_sys): wie
+                   eine Datei von Windows 3.1 (10.03.1992 3:10), Groesse 0 -
+                   ein Setup rechnet dann die volle neue Datei als Kosten */
+                dta[0] = 'L';                   /* FINDNEXT: keine weiteren */
+                dta[21] = 0x20;
+                *(WORD FAR *)(dta + 22) = 0x1940;
+                *(WORD FAR *)(dta + 24) = 0x186A;
+                *(DWORD FAR *)(dta + 26) = 0;
+                for (i = 0; bm_p[i]; i++)
+                    if (bm_p[i] == '\\')
+                        n = i + 1;
+                fstrncpy(dta + 30, bm_p + n, 13);
+                r->ax = 0;
+                ok(r);
+                return;
+            }
             err(r, x == FAPI_ERR_NOTREADY ? 21 : first && n == 1 ? 3 : 18);
             return;
         }
@@ -1703,9 +1763,9 @@ static struct fapi_fsinfo fi;
 /* Platz fuer INT 21h 36h und den DPB (32h), beide gleich: Cluster
    hoechstens 16 KB (so klein, dass die Clusterzahl in 16 Bit passt) -
    bisher meldete 36h 32 KB (64 * 512, mit Vorzeichen negativ) und der
-   DPB passte nicht dazu. Office-4.2-Setup zeigt bei Vollinstallation
-   trotzdem "Verfuegbarer Speicher" genau 4 GB zu niedrig - offen,
-   "Ignorieren" fuehrt weiter (docs/GUI-WIN16.md).
+   DPB passte nicht dazu. Die falschen Werte der Platzpruefung im
+   Office-4.2-Setup kamen nicht von hier, sondern von COMMDLG.DLL
+   (bmod_sys, docs/GUI-WIN16.md).
    fr = freie Bytes (vorher DosFreeSpace) -> log2 Sektoren/Cluster */
 static WORD df_tot, df_free;
 static BYTE dfree(WORD drv)
@@ -2182,7 +2242,15 @@ static void dos_int1(void FAR *rv)
                 return;
             }
             f_nodir = 0;
-            if (!f_ent()) { err(r, f_nodir ? 3 : 2); return; }
+            if (!f_ent()) {
+                if (!f_nodir && bmod_sys(MKFP(r->ds, r->dx), 0)) {
+                    r->cx = 0x20;               /* wie 4Eh: eingebautes Modul */
+                    ok(r);
+                    return;
+                }
+                err(r, f_nodir ? 3 : 2);
+                return;
+            }
             r->cx = fd_e.attr;
             ok(r);
         } else {

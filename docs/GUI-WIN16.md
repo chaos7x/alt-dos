@@ -2495,20 +2495,26 @@ gemeldet, in QEMU 16 MB mit `atdos-hd600.vhd` nachgestellt):
   beide gleich über `dfree()` (gui/krnl.c): Cluster höchstens 16 KB,
   so klein, dass die Clusterzahl in 16 Bit passt. Die Optionsseite zeigt
   damit den richtigen Platz (597.216 KB).
-- Offen: die Prüfung danach („Laufwerk C: hat nicht genügend Speicher“)
-  zeigt den verfügbaren Platz genau 2³² Byte zu niedrig (−3.597.183 KB
-  statt 597.184 KB), unabhängig von Clustergröße und -zahl (geprüft mit
-  höchstens 7FFFh Clustern: wieder −4 GB). 36h ist dabei der einzige
-  Platzaufruf (Prüffassung mit Spur von 36h/32h/4Eh/Seek/OpenFile);
-  die Ursache liegt also in einer anderen Antwort. „Ignorieren“ führt
-  weiter.
-- Nachtrag 10.12.2026 (frische Platte, Installationsart „Standard“, in
-  QEMU mit 16 und 256 MB): jetzt stimmt „Verfügbar“, aber
-  „Erforderlich“ ist 1.242.064 KB, obwohl die Liste zusammen nur
-  ~66 MB zeigt. Mit 16 und 256 MB gleich, mit 8-KB- statt 16-KB-
-  Clustern bleibt der Überschuss gleich (~1.176 MB) – ein fester Posten,
-  der nicht aus der SETUP.INF kommt (alle Dateien zusammen ~243 MB).
-  Ursache weiter offen, „Ignorieren“ führt weiter.
+- Erledigt (15.12.2026, vom Nutzer in 86Box auf 1-GB-Platte gemeldet:
+  „Erforderlich“ −1.694.831 KB, „Verfügbar“ −3.194.304 KB): die Prüfung
+  danach („Laufwerk C: hat nicht genügend Speicher“) zeigte je nach
+  Auswahl negative oder um Gigabyte zu hohe Werte (früher: „Verfügbar“
+  2³² Byte zu niedrig, „Erforderlich“ ~1,2 GB zu hoch). INT 21h 36h war
+  richtig; die Ursache lag bei den eingebauten Modulen: OpenFile
+  (OF_EXIST) meldete `C:\DOS\COMMDLG.DLL` als vorhanden (eingebaute
+  Module galten mit jedem Pfad als Datei im Systemverzeichnis), die
+  Dateisuche (4Eh) fand sie dort aber nicht – Setup nahm den Inhalt
+  seines DTA-Puffers (Stapelreste) als Größe der vorhandenen Datei.
+  Jetzt wie Windows: OpenFile mit Pfad meldet ein eingebautes Modul nur
+  im Systemverzeichnis (ohne Pfad wie bisher), und dort passen die
+  anderen Wege dazu (`bmod_sys` in gui/krnl.c): 4Eh liefert einen
+  Eintrag (Attribut 20h, 10.03.1992 3:10, Größe 0), 4300h Attribut 20h,
+  GetFileVersionInfo(Size) eine VS_FIXEDFILEINFO mit 3.11.0.1000 (neuer
+  als das, was Setups mitbringen – sie ersetzen die eingebauten nicht).
+  Geprüft in QEMU (600-MB-Platte, 16 MB): vorher die gemeldeten Werte genau
+  nachgestellt (Vollständig −1.694.831 KB), danach läuft „Vollständig“
+  ohne Platzmeldung bis „Windows neu starten“ (~89 MB belegt); Win16-
+  Testreihe unverändert (R_KRNL 0 ungeklärt).
   Nachtrag 12.12.2026: nicht mehr nachzustellen. In QEMU 16 MB prüft
   das Setup „Minimal“ (31.725 KB benötigt, 596.992 KB frei) und
   „Standard“ ohne Meldung und fragt danach nach der Lotus-Hilfe – auf
