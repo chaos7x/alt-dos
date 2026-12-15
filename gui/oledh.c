@@ -17,6 +17,11 @@
  * Containers (Client-Site, Senken) ruft er daher ueber ole_tcall in dessen
  * Task.
  *
+ * Verknuepfungen (OleCreateLink, OleCreateLinkToFile, OleCreateLinkFromData,
+ * IOleLink): derselbe Handler, aber mit Moniker statt eigener Daten; er
+ * bindet die Quelle mit BindMoniker, speichert CLSID_StdOleLink, den Strom
+ * "\1Ole" ([MS-OLEDS] 2.3.3 OLEStream) und das Bild.
+ *
  * Herkunft: Aufbau (ein Objekt mit IOleObject, IDataObject,
  * IPersistStorage, IViewObject2, IRunnableObject, IOleCache, innerem
  * IUnknown fuer Aggregation, eigener Senke zum Server) nach Wine-20020228
@@ -44,6 +49,16 @@ BOOL  API RestoreDC(HDC h, short n);
 BOOL  API GlobalUnlock(WORD h);
 struct stgm { DWORD tymed; DWORD h; PUNK rel; };
 void  API ReleaseStgMedium(struct stgm FAR *m);
+HRES API BindMoniker(PUNK m, DWORD opt, const GUID16 FAR *iid, void FAR * FAR *pv);
+HRES API CreateFileMoniker(LPCSTR fn, void FAR * FAR *pv);
+HRES API CreateBindCtx(DWORD r, void FAR * FAR *pv);
+HRES API MkParseDisplayName(PUNK bc, LPCSTR s, DWORD FAR *eaten, void FAR * FAR *pm);
+HRES API Ole2SaveToStream(PUNK ps, PUNK st);
+HRES API Ole2LoadFromStream(PUNK st, const GUID16 FAR *iid, void FAR * FAR *pv);
+HRES API CreateStreamOnHGlobal(WORD h, BOOL del, void FAR * FAR *pp);
+HRES API GetHGlobalFromStream(PUNK p, WORD FAR *h);
+HRES API GetClassFile(LPCSTR fn, GUID16 FAR *c);
+WORD API RegisterClipboardFormat(LPCSTR name);
 
 #define OLE_E_BLANK           0x80040007UL
 #define OLE_E_ADVISENOTSUPPORTED 0x80040003UL
@@ -61,11 +76,15 @@ void  API ReleaseStgMedium(struct stgm FAR *m);
 #define IID_IOLECACHE   0x11E
 #define IID_IOLECACHE2  0x128
 #define IID_IADVSINK    0x10F
+#define IID_IOLELINK    0x11D
+#define IID_IMONIKER    0x00F
+#define CLSID_STDOLELINK 0x300
 
 /* ---- das Objekt ---- */
 struct dh {
     void FAR *vt_un, FAR *vt_oo, FAR *vt_do, FAR *vt_ps;
     void FAR *vt_vo, FAR *vt_ro, FAR *vt_oc, FAR *vt_as;
+    void FAR *vt_ol;                            /* IOleLink (Verknuepfung) */
     WORD  refs;
     BYTE  cache_only, render, srvgone, dirty, loaded;
     int   task;                                 /* Container              */
@@ -78,6 +97,9 @@ struct dh {
     WORD  mf;                                   /* Bild: Metadatei        */
     long  cx, cy;                               /* Groesse in HIMETRIC    */
     char  hcont[40], hobj[40];
+    BYTE  link;                                 /* Verknuepfung: Quelle ueber */
+    PUNK  mk;                                   /* diesen Moniker          */
+    DWORD upd;                                  /* OLEUPDATE_*             */
 };
 typedef struct dh FAR *DH;
 #define O_UN 0
@@ -88,6 +110,7 @@ typedef struct dh FAR *DH;
 #define O_RO 20
 #define O_OC 24
 #define O_AS 28
+#define O_OL 32
 #define DOF(p, o) ((DH)((BYTE FAR *)(p) - (o)))
 #define IF(d, o)  ((PUNK)((BYTE FAR *)(d) + (o)))
 
@@ -95,6 +118,7 @@ static const char __far s_run[] = "OLE: Server starten fuer ";
 static const char __far s_runf[] = "OLE: Server nicht gestartet, Fehler ";
 static const char __far s_pull[] = "OLE: Bild vom Server, GetData ";
 static const char __far s_pullb[] = "OLE: Bild uebernommen, Bytes ";
+static const char __far s_bindl[] = "OLE: Verknuepfung binden";
 
 /* Methode eines Objekts des Containers in dessen Task: w[2..] Argumente */
 static DWORD cc(DH d, PUNK o, WORD k, WORD nw, WORD FAR *w)
@@ -324,6 +348,33 @@ static void stop(DH d)
     s_rel(&d->srv);
     d->srvgone = 0;
 }
+/* Verknuepfung: Quelle ueber den Moniker binden (laeuft sie schon, aus
+   der ROT); ihr Speicher und ihre Client-Site bleiben unberuehrt */
+static HRES run_link(DH d, GUID16 FAR *g)
+{
+    WORD w[6];
+    HRES r;
+    if (!d->mk)
+        return 0x8004000AUL;                    /* OLE_E_CANT_BINDTOSOURCE */
+    glogfs(s_bindl, "");
+    r = BindMoniker(d->mk, 0, g, (void FAR * FAR *)&d->srv);
+    if (r) {
+        glogfn(s_runf, HIWORD(r));
+        d->srv = 0;
+        return r;
+    }
+    qi_of(d->srv, IID_IDATAOBJECT, &d->srvdo);
+    if (!d->clsid.d1 && !d->clsid.d2) {
+        w[2] = OFFOF(&d->clsid); w[3] = SELOF(&d->clsid);
+        ole_meth(d->srv, 15, 4, w);             /* GetUserClassID         */
+    }
+    w[2] = OFFOF(IF(d, O_AS)); w[3] = SELOF(IF(d, O_AS));
+    w[4] = OFFOF(&d->conn); w[5] = SELOF(&d->conn);
+    if (ole_meth(d->srv, 19, 6, w))             /* Advise                 */
+        d->conn = 0;
+    cache_pull(d);
+    return S_OK;
+}
 static HRES run(DH d)
 {
     WORD w[8];
@@ -337,6 +388,8 @@ static HRES run(DH d)
         return OLE_E_NOTRUNNING;
     fmemset((void FAR *)&g, 0, sizeof(g));
     g.d1 = IID_IOLEOBJECT; g.d4[0] = 0xC0; g.d4[7] = 0x46;
+    if (d->link)
+        return run_link(d, &g);
     {
         char b[40];
         ole_gstr(&d->clsid, b);
@@ -387,6 +440,8 @@ static void dh_free(DH d)
     if (d->stg)
         s_rel(&d->stg);
     mf_free(d);
+    if (d->mk)
+        s_rel(&d->mk);
     GlobalFree(SELOF(d));
 }
 static HRES APIC un_qi(PUNK t, const GUID16 FAR *r, void FAR * FAR *pv)
@@ -407,6 +462,8 @@ static HRES APIC un_qi(PUNK t, const GUID16 FAR *r, void FAR * FAR *pv)
         p = IF(d, O_RO);
     else if (ole_isiid(r, IID_IOLECACHE) || ole_isiid(r, IID_IOLECACHE2))
         p = IF(d, O_OC);
+    else if (d->link && ole_isiid(r, IID_IOLELINK))
+        p = IF(d, O_OL);
     *pv = p;
     if (!p)
         return E_NOINTERFACE;
@@ -454,6 +511,7 @@ UNK3(ps, O_PS)
 UNK3(vo, O_VO)
 UNK3(ro, O_RO)
 UNK3(oc, O_OC)
+UNK3(ol, O_OL)
 
 /* Weiterreichen an den laufenden Server: Argumente ab a, n Worte */
 static HRES fwd(PUNK o, WORD k, WORD n, WORD FAR *a)
@@ -501,7 +559,8 @@ static HRES APIC oo_close(PUNK t, DWORD how)
     if (!running(d))
         return S_OK;
     cache_pull(d);
-    r = fwd(d->srv, 6, 2, ARGS(how));
+    if (!d->link)                               /* Verknuepfung: nur loesen */
+        r = fwd(d->srv, 6, 2, ARGS(how));
     stop(d);
     return r;
 }
@@ -729,10 +788,141 @@ static HRES APIC do_dunadvise(PUNK t, DWORD conn)
 }
 static HRES APIC do_enumadv(PUNK t, PUNK FAR *pp) { (void)t; *pp = 0; return OLE_E_ADVISENOTSUPPORTED; }
 
+/* ---- Strom "\1Ole" einer Verknuepfung ([MS-OLEDS] 2.3.3 OLEStream:
+   Version 02000001h, Flags 1, Aktualisierung, 0, Groessen jeweils + 4,
+   Moniker als CLSID + Daten, -1, Klasse der Quelle, Rest Zeiten) ---- */
+static const char __far ole1_name[] = "\1Ole";
+static HRES swr(PUNK s, const void FAR *p, DWORD n)
+{
+    WORD w[8];
+    DWORD got = 0;
+    w[2] = OFFOF(p); w[3] = SELOF(p);
+    w[4] = LOWORD(n); w[5] = HIWORD(n);
+    w[6] = OFFOF(&got); w[7] = SELOF(&got);
+    return ole_meth(s, 4, 8, w) ? STG_E_WRITEFAULT : got == n ? S_OK : STG_E_WRITEFAULT;
+}
+static HRES srd(PUNK s, void FAR *p, DWORD n)
+{
+    WORD w[8];
+    DWORD got = 0;
+    w[2] = OFFOF(p); w[3] = SELOF(p);
+    w[4] = LOWORD(n); w[5] = HIWORD(n);
+    w[6] = OFFOF(&got); w[7] = SELOF(&got);
+    return ole_meth(s, 3, 8, w) ? STG_E_READFAULT : got == n ? S_OK : STG_E_READFAULT;
+}
+static HRES sskip(PUNK s, DWORD n)
+{
+    WORD w[10];
+    w[2] = LOWORD(n); w[3] = HIWORD(n); w[4] = w[5] = 0;
+    w[6] = 1; w[7] = 0;                         /* STREAM_SEEK_CUR        */
+    w[8] = w[9] = 0;
+    return ole_meth(s, 5, 10, w);
+}
+static HRES ole1_write(DH d, PUNK stg)
+{
+    PUNK stm = 0, tmp = 0;
+    DWORD h[6], pos[2], n;
+    WORD w[12], hg = 0;
+    BYTE z[32];
+    HRES r;
+    if (!d->mk)
+        return E_FAIL;
+    if ((r = CreateStreamOnHGlobal(0, 1, (void FAR * FAR *)&tmp)) != 0)
+        return r;
+    if ((r = Ole2SaveToStream(d->mk, tmp)) != 0) {
+        s_rel(&tmp);
+        return r;
+    }
+    w[2] = w[3] = w[4] = w[5] = 0;
+    w[6] = 1; w[7] = 0;
+    w[8] = OFFOF(pos); w[9] = SELOF(pos);
+    pos[0] = pos[1] = 0;
+    ole_meth(tmp, 5, 10, w);                    /* Groesse = Stelle       */
+    n = pos[0];
+    GetHGlobalFromStream(tmp, &hg);
+    w[2] = OFFOF(ole1_name); w[3] = SELOF(ole1_name);
+    w[4] = 0x1012; w[5] = 0;
+    w[6] = w[7] = w[8] = w[9] = 0;
+    w[10] = OFFOF(&stm); w[11] = SELOF(&stm);
+    if ((r = ole_meth(stg, 3, 12, w)) != 0 || !stm) {
+        s_rel(&tmp);
+        return r ? r : E_FAIL;
+    }
+    h[0] = 0x02000001UL;
+    h[1] = 1;                                   /* Verknuepfung           */
+    h[2] = d->upd ? d->upd : 1;
+    h[3] = 0;
+    h[4] = 0;                                   /* kein ReservedMoniker   */
+    h[5] = 0;                                   /* kein relativer Moniker */
+    r = swr(stm, h, sizeof(h));
+    n += 4;
+    if (!r)
+        r = swr(stm, &n, 4);
+    if (!r)
+        r = swr(stm, (void FAR *)GlobalLock(hg), n - 4);
+    h[0] = 0xFFFFFFFFUL;
+    if (!r)
+        r = swr(stm, h, 4);
+    if (!r)
+        r = swr(stm, &d->clsid, 16);
+    fmemset(z, 0, sizeof(z));
+    if (!r)                                     /* Name (leer), Reserved2,  */
+        r = swr(stm, z, 32);                    /* drei Zeiten              */
+    s_rel(&stm);
+    s_rel(&tmp);
+    return r;
+}
+static void ole1_read(DH d, PUNK stg)
+{
+    PUNK stm = 0, rel = 0, abs = 0;
+    DWORD h[5], n;
+    WORD w[12];
+    GUID16 g;
+    w[2] = OFFOF(ole1_name); w[3] = SELOF(ole1_name);
+    w[4] = w[5] = 0;
+    w[6] = 0x10; w[7] = 0;
+    w[8] = w[9] = 0;
+    w[10] = OFFOF(&stm); w[11] = SELOF(&stm);
+    if (ole_meth(stg, 4, 12, w) || !stm)
+        return;
+    if (srd(stm, h, sizeof(h)) || h[0] != 0x02000001UL || !(h[1] & 1))
+        goto aus;
+    d->upd = h[2];
+    if (h[4] > 4 && sskip(stm, h[4] - 4))
+        goto aus;
+    fmemset((void FAR *)&g, 0, sizeof(g));
+    g.d1 = IID_IMONIKER; g.d4[0] = 0xC0; g.d4[7] = 0x46;
+    if (srd(stm, &n, 4))
+        goto aus;
+    if (n > 4 && Ole2LoadFromStream(stm, &g, (void FAR * FAR *)&rel))
+        goto aus;
+    if (srd(stm, &n, 4) || n <= 4 || Ole2LoadFromStream(stm, &g, (void FAR * FAR *)&abs))
+        goto aus;
+    if (d->mk)
+        s_rel(&d->mk);
+    d->mk = abs;                                /* relative Moniker setzen  */
+    abs = 0;                                    /* einen Container voraus:  */
+    d->link = 1;                                /* der absolute gilt        */
+    if (!srd(stm, h, 4) && h[0] == 0xFFFFFFFFUL)
+        srd(stm, &d->clsid, 16);
+aus:
+    if (rel)
+        s_rel(&rel);
+    if (abs)
+        s_rel(&abs);
+    s_rel(&stm);
+}
+
 /* ---- IPersistStorage ---- */
 static HRES APIC ps_classid(PUNK t, GUID16 FAR *c)
 {
-    fmemcpy((void FAR *)c, (void FAR *)&DOF(t, O_PS)->clsid, sizeof(GUID16));
+    DH d = DOF(t, O_PS);
+    if (d->link) {                              /* CLSID_StdOleLink        */
+        fmemset((void FAR *)c, 0, sizeof(GUID16));
+        c->d1 = CLSID_STDOLELINK; c->d4[0] = 0xC0; c->d4[7] = 0x46;
+        return S_OK;
+    }
+    fmemcpy((void FAR *)c, (void FAR *)&d->clsid, sizeof(GUID16));
     return S_OK;
 }
 static HRES APIC ps_isdirty(PUNK t)
@@ -766,8 +956,12 @@ static HRES APIC ps_load(PUNK t, PUNK stg)
     d->loaded = 1;
     if (!d->cache_only) {
         GUID16 g;
-        if (!ReadClassStg(stg, &g) && (g.d1 || g.d2 || g.d3))
-            fmemcpy((void FAR *)&d->clsid, (void FAR *)&g, sizeof(g));
+        if (!ReadClassStg(stg, &g) && (g.d1 || g.d2 || g.d3)) {
+            if (ole_isiid(&g, CLSID_STDOLELINK))
+                ole1_read(d, stg);              /* Verknuepfung          */
+            else
+                fmemcpy((void FAR *)&d->clsid, (void FAR *)&g, sizeof(g));
+        }
     }
     cache_load(d, stg);
     d->dirty = 0;
@@ -780,6 +974,14 @@ static HRES APIC ps_save(PUNK t, PUNK stg, BOOL same)
     DH d = DOF(t, O_PS);
     HRES r = S_OK;
     WORD w[10];
+    if (d->link) {                              /* Daten liegen bei der Quelle */
+        if (running(d))
+            cache_pull(d);
+        r = ole1_write(d, stg);
+        cache_save(d, stg);
+        d->dirty = 0;
+        return r;
+    }
     if (running(d) && d->srvps) {
         cache_pull(d);
         r = fwd(d->srvps, 7, 3, ARGS(stg));
@@ -1004,6 +1206,118 @@ static void APIC as_close(PUNK t)
         cc(d, d->sink, 7, 2, w);
 }
 
+/* ---- IOleLink ---- */
+static HRES APIC ol_setupd(PUNK t, DWORD u) { DOF(t, O_OL)->upd = u; return S_OK; }
+static HRES APIC ol_getupd(PUNK t, DWORD FAR *u)
+{
+    DH d = DOF(t, O_OL);
+    *u = d->upd ? d->upd : 1;                   /* OLEUPDATE_ALWAYS       */
+    return S_OK;
+}
+static HRES APIC ol_setmk(PUNK t, PUNK mk, const GUID16 FAR *c)
+{
+    DH d = DOF(t, O_OL);
+    WORD w[2];
+    stop(d);
+    if (mk)
+        ole_meth(mk, 1, 2, w);
+    if (d->mk)
+        s_rel(&d->mk);
+    d->mk = mk;
+    if (c)
+        fmemcpy((void FAR *)&d->clsid, (void FAR *)c, sizeof(GUID16));
+    d->dirty = 1;
+    return S_OK;
+}
+static HRES APIC ol_getmk(PUNK t, PUNK FAR *pp)
+{
+    DH d = DOF(t, O_OL);
+    WORD w[2];
+    *pp = d->mk;
+    if (!d->mk)
+        return 0x800401E3UL;                    /* MK_E_UNAVAILABLE       */
+    ole_meth(d->mk, 1, 2, w);
+    return S_OK;
+}
+static HRES APIC ol_setdn(PUNK t, LPCSTR s)
+{
+    PUNK bc = 0, mk = 0;
+    DWORD n = 0;
+    HRES r;
+    CreateBindCtx(0, (void FAR * FAR *)&bc);
+    r = MkParseDisplayName(bc, s, &n, (void FAR * FAR *)&mk);
+    if (bc)
+        s_rel(&bc);
+    if (r)
+        return r;
+    r = ol_setmk(t, mk, 0);
+    s_rel(&mk);
+    return r;
+}
+static HRES APIC ol_getdn(PUNK t, char FAR * FAR *pp)
+{
+    DH d = DOF(t, O_OL);
+    PUNK bc = 0;
+    WORD w[8];
+    HRES r;
+    *pp = 0;
+    if (!d->mk)
+        return 0x800401E3UL;
+    CreateBindCtx(0, (void FAR * FAR *)&bc);
+    w[2] = OFFOF(bc); w[3] = SELOF(bc);
+    w[4] = w[5] = 0;
+    w[6] = OFFOF(pp); w[7] = SELOF(pp);
+    r = ole_meth(d->mk, 20, 8, w);
+    if (bc)
+        s_rel(&bc);
+    return r;
+}
+static HRES APIC ol_bind(PUNK t, DWORD fl, PUNK bc)
+{
+    (void)fl; (void)bc;
+    return run(DOF(t, O_OL));
+}
+static HRES APIC ol_bindifrun(PUNK t)
+{
+    DH d = DOF(t, O_OL);
+    PUNK bc = 0;
+    WORD w[8];
+    HRES r;
+    if (!d->mk || running(d))
+        return S_OK;
+    CreateBindCtx(0, (void FAR * FAR *)&bc);
+    w[2] = OFFOF(bc); w[3] = SELOF(bc);
+    w[4] = w[5] = w[6] = w[7] = 0;
+    r = ole_meth(d->mk, 15, 8, w);              /* IMoniker::IsRunning    */
+    if (bc)
+        s_rel(&bc);
+    return r == S_OK ? run(d) : S_OK;
+}
+static HRES APIC ol_getbound(PUNK t, PUNK FAR *pp)
+{
+    DH d = DOF(t, O_OL);
+    WORD w[2];
+    *pp = 0;
+    if (!running(d))
+        return E_FAIL;
+    ole_meth(d->srv, 1, 2, w);
+    *pp = d->srv;
+    return S_OK;
+}
+static HRES APIC ol_unbind(PUNK t) { stop(DOF(t, O_OL)); return S_OK; }
+static HRES APIC ol_update(PUNK t, PUNK bc)
+{
+    DH d = DOF(t, O_OL);
+    HRES r;
+    (void)bc;
+    if (running(d)) {
+        cache_pull(d);
+        return S_OK;
+    }
+    r = run(d);
+    return r;
+}
+
 #define FP(f) ((void (__far *)())(f))
 static void (__far * const __far vt_un[])() = { FP(un_qi), FP(un_add), FP(un_rel) };
 static void (__far * const __far vt_oo[])() = {
@@ -1033,6 +1347,11 @@ static void (__far * const __far vt_oc[])() = {
     FP(oc_qi), FP(oc_add), FP(oc_rel), FP(oc_cache), FP(oc_uncache), FP(oc_enum), FP(oc_init),
     FP(oc_setdata)
 };
+static void (__far * const __far vt_ol[])() = {
+    FP(ol_qi), FP(ol_add), FP(ol_rel), FP(ol_setupd), FP(ol_getupd), FP(ol_setmk), FP(ol_getmk),
+    FP(ol_setdn), FP(ol_getdn), FP(ol_bind), FP(ol_bindifrun), FP(ol_getbound), FP(ol_unbind),
+    FP(ol_update)
+};
 static void (__far * const __far vt_as[])() = {
     FP(as_qi), FP(as_add), FP(as_rel), FP(as_data), FP(as_view), FP(as_rename), FP(as_save),
     FP(as_close)
@@ -1053,6 +1372,7 @@ static DH dh_new(const GUID16 FAR *c, PUNK outer, int cache_only)
     d->vt_ro = (void FAR *)vt_ro;
     d->vt_oc = (void FAR *)vt_oc;
     d->vt_as = (void FAR *)vt_as;
+    d->vt_ol = (void FAR *)vt_ol;
     d->refs = 0;
     d->cache_only = (BYTE)cache_only;
     d->render = 1;
@@ -1244,5 +1564,138 @@ HRES API Ole2Draw(PUNK o, DWORD asp, WORD hdc, const RECT FAR *rc)
     w[12] = OFFOF(rl); w[13] = SELOF(rl);
     r = ole_meth(vo, 3, 20, w);
     s_rel(&vo);
+    return r;
+}
+
+/* ---- Verknuepfungen (OleCreateLink ...) ---- */
+/* Handler als Verknuepfung auf den Moniker; bindet die Quelle sofort
+   (Bild fuer den Container) */
+HRES API OleCreateLink(PUNK mk, const GUID16 FAR *iid, DWORD render, WORD FAR *fe, PUNK site,
+                       PUNK stg, void FAR * FAR *pv)
+{
+    PUNK oo = 0, ps = 0, bc = 0;
+    WORD w[8];
+    GUID16 g;
+    DH d;
+    HRES r;
+    if (!pv || !mk || !stg)
+        return E_INVALIDARG;
+    *pv = 0;
+    fmemset((void FAR *)&g, 0, sizeof(g));
+    g.d1 = IID_IOLEOBJECT; g.d4[0] = 0xC0; g.d4[7] = 0x46;
+    if ((r = OleCreateDefaultHandler(0, 0, &g, (void FAR * FAR *)&oo)) != S_OK)
+        return r;
+    d = DOF(oo, O_OO);
+    d->link = 1;
+    d->upd = 1;
+    d->render = render == 1 || (render == 2 && fe && fe[0] == CF_METAFILEPICT);
+    ole_meth(mk, 1, 2, w);
+    d->mk = mk;
+    {                                           /* Klasse der Datei, falls  */
+        char FAR *s = 0;                        /* es eine ist              */
+        CreateBindCtx(0, (void FAR * FAR *)&bc);
+        w[2] = OFFOF(bc); w[3] = SELOF(bc);
+        w[4] = w[5] = 0;
+        w[6] = OFFOF(&s); w[7] = SELOF(&s);
+        if (!ole_meth(mk, 20, 8, w) && s) {
+            char fn[260];
+            WORD i;
+            for (i = 0; s[i] && s[i] != '!' && i < sizeof(fn) - 1; i++)
+                fn[i] = s[i];
+            fn[i] = 0;
+            GetClassFile(fn, &d->clsid);
+            ole_mfree(s);
+        }
+        if (bc)
+            s_rel(&bc);
+    }
+    if (!qi_of(oo, IID_IPERSISTSTG, &ps)) {
+        w[2] = OFFOF(stg); w[3] = SELOF(stg);
+        ole_meth(ps, 5, 4, w);                  /* InitNew                */
+        s_rel(&ps);
+    }
+    if (site) {
+        w[2] = OFFOF(site); w[3] = SELOF(site);
+        ole_meth(oo, 3, 4, w);                  /* SetClientSite          */
+    }
+    r = run(d);
+    if (r & 0x80000000UL) {
+        s_rel(&oo);
+        return r;
+    }
+    d->dirty = 1;
+    w[2] = OFFOF(iid); w[3] = SELOF(iid);
+    w[4] = OFFOF(pv); w[5] = SELOF(pv);
+    r = ole_meth(oo, 0, 6, w);
+    s_rel(&oo);
+    return r;
+}
+HRES API OleCreateLinkToFile(LPCSTR fn, const GUID16 FAR *iid, DWORD render, WORD FAR *fe,
+                             PUNK site, PUNK stg, void FAR * FAR *pv)
+{
+    PUNK mk = 0;
+    HRES r;
+    if (!pv)
+        return E_INVALIDARG;
+    *pv = 0;
+    if ((r = CreateFileMoniker(fn, (void FAR * FAR *)&mk)) != 0)
+        return r;
+    r = OleCreateLink(mk, iid, render, fe, site, stg, pv);
+    s_rel(&mk);
+    return r;
+}
+static const char __far s_lnksrc[] = "Link Source";
+/* "Link Source" (IStream: Moniker, dann Klasse) aus einem IDataObject */
+static HRES link_src(PUNK dob, PUNK FAR *pmk, int query)
+{
+    WORD fe[9], w[6];
+    struct stgm md;
+    GUID16 g;
+    HRES r;
+    fe[0] = RegisterClipboardFormat(s_lnksrc);
+    fe[1] = fe[2] = 0;
+    fe[3] = 1; fe[4] = 0;
+    fe[5] = fe[6] = 0xFFFF;
+    fe[7] = 4; fe[8] = 0;                       /* TYMED_ISTREAM          */
+    w[2] = OFFOF(fe); w[3] = SELOF(fe);
+    if (query)
+        return ole_meth(dob, 5, 4, w) == S_OK ? S_OK : S_FALSE;
+    fmemset((void FAR *)&md, 0, sizeof(md));
+    w[4] = OFFOF(&md); w[5] = SELOF(&md);
+    if ((r = ole_meth(dob, 3, 6, w)) != 0)
+        return r;
+    if (md.tymed != 4 || !md.h) {
+        ReleaseStgMedium(&md);
+        return 0x80040069UL;                    /* DV_E_TYMED             */
+    }
+    {
+        WORD s[10];                             /* an den Anfang          */
+        fmemset((void FAR *)s, 0, sizeof(s));
+        ole_meth((PUNK)md.h, 5, 10, s);
+    }
+    fmemset((void FAR *)&g, 0, sizeof(g));
+    g.d1 = IID_IMONIKER; g.d4[0] = 0xC0; g.d4[7] = 0x46;
+    r = Ole2LoadFromStream((PUNK)md.h, &g, (void FAR * FAR *)pmk);
+    ReleaseStgMedium(&md);
+    return r;
+}
+HRES API OleQueryLinkFromData(PUNK d)
+{
+    return d ? link_src(d, 0, 1) : S_FALSE;
+}
+HRES API OleCreateLinkFromData(PUNK dob, const GUID16 FAR *iid, DWORD render, WORD FAR *fe,
+                               PUNK site, PUNK stg, void FAR * FAR *pv)
+{
+    PUNK mk = 0;
+    HRES r;
+    if (!pv)
+        return E_INVALIDARG;
+    *pv = 0;
+    if (!dob)
+        return E_INVALIDARG;
+    if ((r = link_src(dob, &mk, 0)) != 0)
+        return r;
+    r = OleCreateLink(mk, iid, render, fe, site, stg, pv);
+    s_rel(&mk);
     return r;
 }

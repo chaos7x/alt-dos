@@ -8,7 +8,9 @@
  * wieder drueben), CF_TEXT und der Strom "Daten" tragen die Task des
  * Servers. Teil 3: OLE-Zwischenablage (OleSetClipboard, Liefern in eine
  * andere Task, OleFlushClipboard, OleCreateFromData). Teil 4: Moniker,
- * ROT und Binden (auch aus der Task des Servers). Protokoll R_OLE.LOG
+ * ROT und Binden (auch aus der Task des Servers). Teil 5: Verknuepfungen
+ * (OleCreateLinkToFile, OleLoad, IOleLink, OleCreateLinkFromData).
+ * Protokoll R_OLE.LOG
  * (Server: R_OLESV.LOG).
  */
 #include <windows.h>
@@ -363,7 +365,15 @@ typedef DWORD (FAR PASCAL *T_FLUSH)(void);
 typedef DWORD (FAR PASCAL *T_QCFD)(PU);
 typedef DWORD (FAR PASCAL *T_CFD)(PU, const void FAR *, DWORD, void FAR *, PU, PU, PU FAR *);
 static T_OPEN cpOpen;
-static WORD cf_emb, getdatas;
+static WORD cf_emb, cf_lnk, getdatas;
+typedef DWORD (FAR PASCAL *T_FM2)(LPCSTR, PU FAR *);
+typedef DWORD (FAR PASCAL *T_CSOH2)(HGLOBAL, BOOL, PU FAR *);
+typedef DWORD (FAR PASCAL *T_SAVESTM2)(PU, PU);
+typedef DWORD (FAR PASCAL *T_WCSTM)(PU, const void FAR *);
+static T_FM2 lpFM;                              /* Teil 5: "Link Source" */
+static T_CSOH2 lpCSOH;
+static T_SAVESTM2 lpSave;
+static T_WCSTM lpWCls;
 static struct { const void FAR *vt; WORD refs; } cdo;
 static struct { const void FAR *vt; WORD refs, pos; } cen;
 
@@ -401,6 +411,21 @@ static DWORD METH cd_getdata(PU t, WORD FAR *fe, WORD FAR *md)
         md[0] = 1; md[1] = 0; md[2] = (WORD)h; md[3] = 0;
         return 0;
     }
+    if (cf_lnk && fe[0] == cf_lnk && (fe[7] & 4) && lpFM) {
+        PU stm = 0, mk = 0;
+        long z[2];
+        lg_dir(path, "OLE2.STG");
+        if (lpCSOH((HGLOBAL)0, TRUE, (PU FAR *)&stm) || lpFM(path, (PU FAR *)&mk))
+            return 0x8000FFFFUL;
+        lpSave(mk, stm);
+        lpWCls(stm, (const void FAR *)clsid);
+        REL(mk);
+        z[0] = z[1] = 0;
+        M(stm, 5)(stm, z[0], z[1], 0L, (void FAR *)0);
+        md[0] = 4; md[1] = 0;
+        *(PU FAR *)&md[2] = stm;
+        return 0;
+    }
     if (fe[0] == CF_METAFILEPICT && (fe[7] & 32)) {
         dc = CreateMetaFile((LPCSTR)0);
         SetWindowExt(dc, 2000, 1000);
@@ -436,7 +461,7 @@ static DWORD METH cd_query(PU t, WORD FAR *fe)
 {
     (void)t;
     if ((fe[0] == CF_TEXT && (fe[7] & 1)) || (fe[0] == CF_METAFILEPICT && (fe[7] & 32))
-        || (fe[0] == cf_emb && (fe[7] & 8)))
+        || (fe[0] == cf_emb && (fe[7] & 8)) || (cf_lnk && fe[0] == cf_lnk && (fe[7] & 4)))
         return 0;
     return 0x80040064UL;
 }
@@ -843,6 +868,122 @@ static void teil4(HINSTANCE ho, HINSTANCE hs, T_CREATE pCreate)
     lg_num("cdo.refs", cdo.refs);
 }
 
+/* ---- Teil 5: Verknuepfungen ---- */
+typedef DWORD (FAR PASCAL *T_CLTF)(LPCSTR, const void FAR *, DWORD, void FAR *, PU, PU, PU FAR *);
+typedef DWORD (FAR PASCAL *T_CLFD)(PU, const void FAR *, DWORD, void FAR *, PU, PU, PU FAR *);
+typedef DWORD (FAR PASCAL *T_QLFD)(PU);
+typedef DWORD (FAR PASCAL *T_RCS)(PU, BYTE FAR *);
+static void link_check(LPCSTR k, PU o)
+{
+    PU ol = 0;
+    LPSTR nm = 0;
+    DWORD u = 0;
+    wsprintf(s, "%s.qi.olelink", k);
+    lg_hex(s, M(o, 0)(o, (const void FAR *)mkiid(0x11D), (PU FAR *)&ol));
+    if (!ol)
+        return;
+    M(ol, 4)(ol, (DWORD FAR *)&u);
+    wsprintf(s, "%s.updateoptions", k);
+    lg_num(s, u);
+    wsprintf(s, "%s.quellname", k);
+    lg_yes(s, M(ol, 8)(ol, (LPSTR FAR *)&nm) == 0 && nm && !lstrcmpi(nm, path));
+    REL(ol);
+}
+static void teil5(HINSTANCE ho, HINSTANCE hs, T_CREATE pCreate)
+{
+    T_CLTF pCLTF = (T_CLTF)GetProcAddress(ho, "OleCreateLinkToFile");
+    T_CLFD pCLFD = (T_CLFD)GetProcAddress(ho, "OleCreateLinkFromData");
+    T_QLFD pQLFD = (T_QLFD)GetProcAddress(ho, "OleQueryLinkFromData");
+    T_OLOAD pOL = (T_OLOAD)GetProcAddress(ho, "OleLoad");
+    T_OSAVE pOS = (T_OSAVE)GetProcAddress(ho, "OleSave");
+    T_ISRUN pIR = (T_ISRUN)GetProcAddress(ho, "OleIsRunning");
+    T_ODRAW pDraw = (T_ODRAW)GetProcAddress(ho, "OleDraw");
+    T_RCS pRCS = (T_RCS)GetProcAddress(ho, "ReadClassStg");
+    T_OPEN pOpen = (T_OPEN)GetProcAddress(hs, "StgOpenStorage");
+    PU st = 0, o = 0, ps = 0, ol = 0;
+    BYTE c[16];
+    char lnk[160];
+    DWORD r;
+    lg_group("t5.");
+    lpFM = (T_FM2)GetProcAddress(ho, "CreateFileMoniker");
+    lpCSOH = (T_CSOH2)GetProcAddress(ho, "CreateStreamOnHGlobal");
+    lpSave = (T_SAVESTM2)GetProcAddress(ho, "OleSaveToStream");
+    lpWCls = (T_WCSTM)GetProcAddress(ho, "WriteClassStm");
+    lg_yes("procs", pCLTF && pCLFD && pQLFD && pOL && pOS && pIR && pDraw && pRCS && pOpen && lpFM
+           && lpCSOH && lpSave && lpWCls);
+    if (!(pCLTF && pCLFD && pQLFD && pOL && pOS && pIR && pDraw && pRCS && pOpen && lpFM && lpCSOH
+          && lpSave && lpWCls))
+        return;
+    lg_dir(lnk, "OLE5.STG");
+    if ((r = pCreate(lnk, 0x1012L, 0L, (PU FAR *)&st)) != 0) {
+        lg_hex("stgcreate", r);
+        return;
+    }
+    lg_dir(path, "OLE2.STG");
+    r = pCLTF(path, (const void FAR *)mkiid(0x112), 1L, (void FAR *)0, (PU)&site, st, (PU FAR *)&o);
+    lg_hex("createlinktofile", r);
+    if (!r && o) {
+        lg_yes("laeuft", pIR(o));
+        draw_check("gebunden", pDraw, o);
+        link_check("neu", o);
+        lg_hex("qi.persiststorage", M(o, 0)(o, (const void FAR *)mkiid(0x10A), (PU FAR *)&ps));
+        lg_hex("olesave", pOS(ps, st, TRUE));
+        REL(ps);
+        lg_hex("close", M(o, 6)(o, 0L));
+        lg_yes("nach_close.laeuft", pIR(o));
+        REL(o);
+    }
+    lg_hex("readclassstg", pRCS(st, c));
+    lg_yes("klasse.stdolelink", c[0] == 0 && c[1] == 3 && c[8] == 0xC0 && c[15] == 0x46);
+    {
+        PU stm = 0;
+        lg_hex("strom.ole1", M(st, 4)(st, (LPCSTR)"\1Ole", (void FAR *)0, 0x10L, 0L, (PU FAR *)&stm));
+        REL(stm);
+    }
+    streams("datei", st);
+    REL(st);
+
+    r = pOpen(lnk, (PU)0, 0x12L, (void FAR *)0, 0L, (PU FAR *)&st);
+    lg_hex("stgopen", r);
+    if (r)
+        return;
+    r = pOL(st, (const void FAR *)mkiid(0x112), (PU)&site, (PU FAR *)&o);
+    lg_hex("oleload", r);
+    if (!r && o) {
+        lg_yes("geladen.laeuft", pIR(o));
+        link_check("geladen", o);
+        draw_check("ohne_quelle", pDraw, o);
+        if (!M(o, 0)(o, (const void FAR *)mkiid(0x11D), (PU FAR *)&ol)) {
+            lg_hex("update", M(ol, 13)(ol, (PU)0));
+            lg_yes("update.laeuft", pIR(o));
+            lg_hex("unbindsource", M(ol, 12)(ol));
+            lg_yes("unbind.laeuft", pIR(o));
+            REL(ol);
+        }
+        REL(o);
+    }
+    REL(st);
+
+    cf_lnk = RegisterClipboardFormat("Link Source");
+    lg_hex("querylink", pQLFD((PU)&cdo));
+    lg_dir(lnk, "OLE6.STG");
+    if (!pCreate(lnk, 0x1012L, 0L, (PU FAR *)&st)) {
+        r = pCLFD((PU)&cdo, (const void FAR *)mkiid(0x112), 1L, (void FAR *)0, (PU)&site, st,
+                  (PU FAR *)&o);
+        lg_hex("createlinkfromdata", r);
+        if (!r && o) {
+            link_check("ausdaten", o);
+            draw_check("ausdaten", pDraw, o);
+            lg_hex("ausdaten.close", M(o, 6)(o, 0L));
+            REL(o);
+        }
+        REL(st);
+    }
+    cf_lnk = 0;
+    lg_num("site.refs", site.refs);
+    lg_num("cdo.refs", cdo.refs);
+}
+
 int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
 {
     HINSTANCE hc, ho, hs, hsh;
@@ -887,6 +1028,7 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
         teil2(ho, hs, pCreate);
         teil3(ho, hs, pCreate);
         teil4(ho, hs, pCreate);
+        teil5(ho, hs, pCreate);
         lg_group("");
         lg_hex("regdel", pDel(1L, CK));
         pUninit();

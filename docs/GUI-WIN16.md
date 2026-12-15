@@ -4332,8 +4332,45 @@ nach Revoke meldet Binden MK_E_CANTOPENFILE; ein Dateimoniker auf die
 Verbunddatei aus Teil 2 startet R_OLESV (jetzt mit IPersistFile) und
 liefert ein IOleObject der Testklasse, BindToStorage öffnet die Datei.
 In QEMU wie erwartet. CONTROL.EXE liegt seitdem auf Diskette 5
-(Diskette 3 voll). Offen: Verknüpfungen (OleCreateLink*, IOleLink),
+(Diskette 3 voll). Offen: Verknüpfungen (seit Stufe 5, unten),
 Ziehen, In-Place-Aktivierung, OLE2DISP.
+
+## OLE 2 Stufe 5: Verknüpfungen (15.12.2026, 6.6)
+
+OleCreateLink (OLE2 11, neu), OleCreateLinkToFile, OleCreateLinkFromData,
+OleQueryLinkFromData und IOleLink im Standard-Handler (`gui/oledh.c`):
+Eine Verknüpfung ist ein Handler mit Moniker statt eigener Daten.
+
+- **Binden**: der Handler bindet die Quelle mit BindMoniker an
+  IOleObject (läuft sie, aus der ROT, sonst startet der Dateimoniker den
+  Server), meldet sich als Advise-Senke an und holt das Bild; Speicher
+  und Client-Site der Quelle bleiben unberührt. Close und
+  UnbindSource lösen nur die Verbindung, die Quelle wird nicht
+  geschlossen.
+- **Speichern**: GetClassID liefert CLSID_StdOleLink {00000300-…},
+  OleSave schreibt sie in den Speicher; dazu der Strom „\1Ole“ nach
+  [MS-OLEDS] 2.3.3 (Version 02000001h, Flags 1, Aktualisierung,
+  Größen jeweils + 4, absoluter Moniker als CLSID + Daten, -1, Klasse der
+  Quelle, leerer Name, Zeiten 0) und das Bild „\2OlePres000“. OleLoad
+  erkennt StdOleLink, liest Moniker und Klasse (ein relativer Moniker
+  wird gelesen, aber der absolute gilt) und zeichnet ohne Quelle.
+- **IOleLink**: Update-Optionen, Source-Moniker und -Anzeigename
+  (setzen über MkParseDisplayName), BindToSource, BindIfRunning (nur wenn
+  der Moniker in der ROT steht), GetBoundSource, UnbindSource, Update.
+- **Aus Daten**: „Link Source“ (IStream mit Moniker und Klasse) aus
+  einem IDataObject, z. B. der Ablage.
+
+Herkunft: Format nach der offenen Spezifikation [MS-OLEDS]; Ablauf nach
+der Dokumentation des OLE-2-SDK (Wine-20020228 hat dafür nur Attrappen),
+Code eigen.
+Test: R_OLE Teil 5 – OleCreateLinkToFile auf die Verbunddatei aus
+Teil 2 startet R_OLESV über den Dateimoniker, Bild links schwarz,
+IOleLink mit Quellname; OleSave: Klasse StdOleLink, „\1Ole“ und Bild,
+kein „Daten“; Close löst; OleLoad zeichnet ohne Quelle, Update bindet
+neu, UnbindSource löst; OleQueryLinkFromData/OleCreateLinkFromData über
+„Link Source“ aus dem eigenen IDataObject. In QEMU wie erwartet.
+Offen: Ziehen (DoDragDrop), In-Place-Aktivierung, OLE2DISP,
+OleCreateStaticFromData, relative Moniker, IParseDisplayName.
 
 ## Verlauf aus CLAUDE.md
 

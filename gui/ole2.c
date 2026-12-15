@@ -17,8 +17,8 @@
  * IIDs als Daten, OleDuplicateData/ReleaseStgMedium. Verbunddateien und
  * Speicherstroeme (Stufe 2) stehen in gui/stg.c, die Anmeldung der
  * Klassen in der Registrierung in gui/olereg.c, Einbetten in gui/oledh.c,
- * Zwischenablage in gui/oleclip.c, Moniker in gui/olemon.c. Verknuepfungen
- * und Ziehen ueber OLE melden "nicht vorhanden" mit den
+ * Zwischenablage in gui/oleclip.c, Moniker in gui/olemon.c, Verknuepfungen
+ * in gui/oledh.c. Ziehen ueber OLE meldet "nicht vorhanden" mit den
  * Fehlercodes von OLE 2 - die Programme schalten diese Teile dann ab.
  *
  * Vorrang: liegt eine echte COMPOBJ.DLL im Suchweg (Office 4.x bringt
@@ -508,19 +508,12 @@ static HRES no_obj(void FAR * FAR *pv, const char __far *what)
         ole_log(what);
     return E_NOTIMPL;
 }
-HRES API OleQueryLinkFromData(PUNK d) { (void)d; return S_FALSE; }
-HRES API OleCreateLinkFromData(PUNK d, const GUID16 FAR *i, DWORD r, void FAR *f, PUNK cs, PUNK st,
-                               void FAR * FAR *pv)
-{ (void)d; (void)i; (void)r; (void)f; (void)cs; (void)st; return no_obj(pv, "OLE2: OleCreateLinkFromData"); }
 HRES API OleCreateStaticFromData(PUNK d, const GUID16 FAR *i, DWORD r, void FAR *f, PUNK cs, PUNK st,
                                  void FAR * FAR *pv)
 { (void)d; (void)i; (void)r; (void)f; (void)cs; (void)st; return no_obj(pv, "OLE2: OleCreateStaticFromData"); }
 HRES API Ole2CreateFromFile(const GUID16 FAR *c, LPCSTR fn, const GUID16 FAR *i, DWORD r, void FAR *f,
                            PUNK cs, PUNK st, void FAR * FAR *pv)
 { (void)c; (void)fn; (void)i; (void)r; (void)f; (void)cs; (void)st; return no_obj(pv, "OLE2: OleCreateFromFile"); }
-HRES API OleCreateLinkToFile(LPCSTR fn, const GUID16 FAR *i, DWORD r, void FAR *f, PUNK cs, PUNK st,
-                             void FAR * FAR *pv)
-{ (void)fn; (void)i; (void)r; (void)f; (void)cs; (void)st; return no_obj(pv, "OLE2: OleCreateLinkToFile"); }
 
 /* STGMEDIUM: tymed (DWORD), Handle/Zeiger (DWORD), pUnkForRelease */
 struct stgm { DWORD tymed; DWORD h; PUNK rel; };
