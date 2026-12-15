@@ -186,6 +186,9 @@ static const struct parg __far pa_oc[] = {
     { 3, A_IN, 0, 0x0E }, { 3, A_OUT, 6, 0x0F }, { 4, A_OUT, 2, 0x100 },
     { 6, A_IN, 4, 0x0E }, { 6, A_OUTR, 8, 6 }, { 7, A_IN, 2, 0x0E }, { 7, A_OUTR, 6, 4 }
 };
+/* IDropTarget 3..6 */
+static const BYTE __far nw_dt[] = { 10, 8, 0, 10 };
+static const struct parg __far pa_dt[] = { { 3, A_IN, 0, 0x10E }, { 6, A_IN, 0, 0x10E } };
 /* IEnum*: Next, Skip, Reset, Clone */
 static const BYTE __far nw_en[] = { 6, 2, 0, 2 };
 static const struct parg __far pa_eu[] = { { 3, A_AOUT, 2, 0x000 }, { 6, A_OUT, 0, 0x100 } };
@@ -216,6 +219,7 @@ static const struct ifd __far ifs[] = {
     D(0x103, 4, nw_en, pa_ef),
     D(0x104, 4, nw_en, pa_ev),
     D(0x105, 4, nw_en, pa_ed),
+    D(0x122, 4, nw_dt, pa_dt),
 };
 #define NIFS (sizeof(ifs) / sizeof(ifs[0]))
 static const struct ifd __far *ifd_of(WORD iid)

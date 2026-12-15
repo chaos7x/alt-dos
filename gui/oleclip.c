@@ -751,3 +751,223 @@ HRES API OleCreateFromData(PUNK d, const GUID16 FAR *iid, DWORD render, void FAR
     }
     return OleLoad(st, iid, cs, pv);
 }
+
+/* ---- Ziehen und Ablegen (RegisterDragDrop, RevokeDragDrop, DoDragDrop) ----
+   Ziele stehen je Fenster in einer Tabelle fuer alle Tasks. DoDragDrop
+   laeuft in der Task der Quelle: ein unsichtbares Fenster ("#OLECLIP",
+   nicht cb_wnd) haelt die Maus (SetCapture), je Nachricht fragt die
+   Schleife IDropSource::QueryContinueDrag und GiveFeedback und ruft das
+   Ziel unter der Maus (DragEnter/DragOver/DragLeave/Drop). Ziele anderer
+   Tasks ruft sie ueber einen Stellvertreter des Querrufs (IDropTarget,
+   das IDataObject reist als Stellvertreter mit). Ablauf nach
+   Wine-20020228 dlls/ole32/ole2.c (OLEDD_*, X11-Lizenz) als Landkarte. */
+BOOL  API GetMessage(MSG FAR *m, HWND h, WORD lo, WORD hi);
+BOOL  API TranslateMessage(const MSG FAR *m);
+HWND  API SetCapture(HWND h);
+void  API ReleaseCapture(void);
+short API GetKeyState(short vk);
+void  API GetCursorPos(POINT FAR *p);
+HWND  API WindowFromPoint(POINT p);
+WORD  API SetCursor(WORD c);
+WORD  API LoadCursor(WORD hinst, LPCSTR id);
+
+#define DRAGDROP_S_DROP          0x00040100UL
+#define DRAGDROP_S_CANCEL2       0x00040101UL
+#define DRAGDROP_S_USEDEFCURSORS 0x00040102UL
+#define DRAGDROP_E_NOTREGISTERED 0x80040100UL
+#define DRAGDROP_E_ALREADYREG    0x80040101UL
+#define DRAGDROP_E_INVALIDHWND   0x80040102UL
+#define IID_IDROPTARGET 0x122
+#define NDT 32
+
+static struct { HWND h; PUNK t; int task; } dt[NDT];
+static const char __far s_drop[] = "OLE: Ablegen, Wirkung ";
+
+static short dt_find(HWND h)
+{
+    short i;
+    for (i = 0; i < NDT; i++)
+        if (dt[i].t && dt[i].h == h)
+            return i;
+    return -1;
+}
+HRES API RegisterDragDrop(HWND h, PUNK t)
+{
+    short i;
+    WORD w[2];
+    if (!h || !IsWindow(h))
+        return DRAGDROP_E_INVALIDHWND;
+    if (!t)
+        return E_INVALIDARG;
+    if (dt_find(h) >= 0)
+        return DRAGDROP_E_ALREADYREG;
+    for (i = 0; i < NDT && dt[i].t; i++)
+        ;
+    if (i == NDT)
+        return E_OUTOFMEMORY;
+    ole_meth(t, 1, 2, w);
+    dt[i].h = h;
+    dt[i].t = t;
+    dt[i].task = cur_task;
+    return S_OK;
+}
+HRES API RevokeDragDrop(HWND h)
+{
+    short i = dt_find(h);
+    PUNK t;
+    if (i < 0)
+        return DRAGDROP_E_NOTREGISTERED;
+    t = dt[i].t;
+    dt[i].t = 0;
+    ole_tcall(dt[i].task, t, 2, 2, 0);
+    return S_OK;
+}
+void ole_drag_task_end(int t)
+{
+    short i;
+    for (i = 0; i < NDT; i++)
+        if (dt[i].t && dt[i].task == t)
+            dt[i].t = 0;
+}
+
+/* Ziel unter dem Punkt: Fenster und seine Eltern; -1 = keins */
+static short dt_at(POINT p)
+{
+    HWND h = WindowFromPoint(p);
+    short i;
+    while (h) {
+        if ((i = dt_find(h)) >= 0 && IsWindow(h))
+            return i;
+        h = GetParent(h);
+    }
+    return -1;
+}
+/* Zeiger auf das Ziel fuer diese Task (eigene Referenz, ggf. Stellvertreter) */
+static PUNK dt_ptr(short i)
+{
+    GUID16 g;
+    ole_tcall(dt[i].task, dt[i].t, 1, 2, 0);
+    if (dt[i].task == cur_task)
+        return dt[i].t;
+    mkiid((GUID16 FAR *)&g, IID_IDROPTARGET);
+    return ole_xwrap(dt[i].t, dt[i].task, (GUID16 FAR *)&g);
+}
+static DWORD keys(void)
+{
+    DWORD k = 0;
+    if (GetKeyState(1) < 0) k |= 1;             /* MK_LBUTTON */
+    if (GetKeyState(2) < 0) k |= 2;             /* MK_RBUTTON */
+    if (GetKeyState(0x10) < 0) k |= 4;          /* MK_SHIFT   */
+    if (GetKeyState(0x11) < 0) k |= 8;          /* MK_CONTROL */
+    if (GetKeyState(4) < 0) k |= 0x10;          /* MK_MBUTTON */
+    return k;
+}
+/* DragEnter (3) bzw. Drop (6): Daten, Tasten, Punkt, Wirkung */
+static HRES dt_call4(PUNK t, WORD k, PUNK d, DWORD ks, POINT p, DWORD FAR *eff)
+{
+    WORD w[12];
+    w[2] = OFFOF(d); w[3] = SELOF(d);
+    w[4] = LOWORD(ks); w[5] = HIWORD(ks);
+    w[6] = p.x; w[7] = p.x < 0 ? 0xFFFF : 0;
+    w[8] = p.y; w[9] = p.y < 0 ? 0xFFFF : 0;
+    w[10] = OFFOF(eff); w[11] = SELOF(eff);
+    return ole_meth(t, k, 12, w);
+}
+static HRES dt_over(PUNK t, DWORD ks, POINT p, DWORD FAR *eff)
+{
+    WORD w[10];
+    w[2] = LOWORD(ks); w[3] = HIWORD(ks);
+    w[4] = p.x; w[5] = p.x < 0 ? 0xFFFF : 0;
+    w[6] = p.y; w[7] = p.y < 0 ? 0xFFFF : 0;
+    w[8] = OFFOF(eff); w[9] = SELOF(eff);
+    return ole_meth(t, 4, 10, w);
+}
+static void dt_leave(PUNK FAR *pt)
+{
+    WORD w[2];
+    if (*pt) {
+        ole_meth(*pt, 5, 2, w);                 /* DragLeave */
+        m_rel(*pt);
+        *pt = 0;
+    }
+}
+
+HRES API DoDragDrop(PUNK d, PUNK src, DWORD ok, DWORD FAR *peff)
+{
+    HWND tw, oldcap;
+    PUNK cur = 0;
+    short ci = -1, i;
+    DWORD eff = 0, ks;
+    POINT p;
+    MSG m;
+    WORD w[6];
+    HRES r = S_OK;
+    if (peff)
+        *peff = 0;
+    if (!d || !src || !peff)
+        return E_INVALIDARG;
+    tw = CreateWindow(k_cls, "", 0x80000000UL, 0, 0, 0, 0, 0, 0, 0, 0);
+    if (!tw)
+        return E_OUTOFMEMORY;
+    oldcap = SetCapture(tw);
+    for (;;) {
+        ks = keys();
+        w[2] = GetKeyState(0x1B) < 0;           /* Esc */
+        w[3] = LOWORD(ks); w[4] = HIWORD(ks);
+        r = ole_meth(src, 3, 5, w);             /* QueryContinueDrag */
+        if (r == DRAGDROP_S_DROP || r == DRAGDROP_S_CANCEL2 || (r & 0x80000000UL))
+            break;
+        GetCursorPos(&p);
+        i = dt_at(p);
+        if (i != ci) {                          /* anderes Ziel          */
+            dt_leave(&cur);
+            ci = i;
+            eff = 0;
+            if (i >= 0 && (cur = dt_ptr(i)) != 0) {
+                eff = ok;
+                if (dt_call4(cur, 3, d, ks, p, &eff))
+                    eff = 0;
+            }
+        } else if (cur) {
+            eff = ok;
+            if (dt_over(cur, ks, p, &eff))
+                eff = 0;
+        }
+        eff &= ok | 0x80000000UL;               /* SCROLL bleibt         */
+        w[2] = LOWORD(eff); w[3] = HIWORD(eff);
+        if (ole_meth(src, 4, 4, w) == DRAGDROP_S_USEDEFCURSORS) {
+            WORD c = LoadCursor(0, (LPCSTR)MKFP(0, (eff & 7) ? 32512 : 32648));
+            SetCursor(c ? c : LoadCursor(0, (LPCSTR)MKFP(0, 32512)));
+        }
+        if (!GetMessage(&m, 0, 0, 0)) {         /* WM_QUIT: weiterreichen */
+            PostQuitMessage((short)m.wParam);
+            r = DRAGDROP_S_CANCEL2;
+            break;
+        }
+        if (m.message < 0x0100 || m.message > 0x020F) {  /* Tasten/Maus nur  */
+            TranslateMessage(&m);               /* als Anlass zum Fragen */
+            DispatchMessage(&m);
+        }
+    }
+    if (r == DRAGDROP_S_DROP && cur && (eff & 7)) {
+        GetCursorPos(&p);
+        eff = ok;
+        if (dt_call4(cur, 6, d, keys(), p, &eff))
+            eff = 0;
+        m_rel(cur);
+        cur = 0;
+        *peff = eff & ok;
+        glogfn(s_drop, (WORD)*peff);
+    } else {
+        dt_leave(&cur);
+        if (r == DRAGDROP_S_DROP)
+            *peff = 0;
+        else if (!(r & 0x80000000UL))
+            r = DRAGDROP_S_CANCEL2;
+    }
+    ReleaseCapture();
+    if (oldcap && IsWindow(oldcap))
+        SetCapture(oldcap);
+    DestroyWindow(tw);
+    return r;
+}

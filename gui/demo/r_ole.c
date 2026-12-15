@@ -9,7 +9,8 @@
  * Servers. Teil 3: OLE-Zwischenablage (OleSetClipboard, Liefern in eine
  * andere Task, OleFlushClipboard, OleCreateFromData). Teil 4: Moniker,
  * ROT und Binden (auch aus der Task des Servers). Teil 5: Verknuepfungen
- * (OleCreateLinkToFile, OleLoad, IOleLink, OleCreateLinkFromData).
+ * (OleCreateLinkToFile, OleLoad, IOleLink, OleCreateLinkFromData). Teil 6:
+ * Ziehen und Ablegen (auch auf ein Fenster von R_OLESV).
  * Protokoll R_OLE.LOG
  * (Server: R_OLESV.LOG).
  */
@@ -984,6 +985,174 @@ static void teil5(HINSTANCE ho, HINSTANCE hs, T_CREATE pCreate)
     lg_num("cdo.refs", cdo.refs);
 }
 
+/* ---- Teil 6: Ziehen und Ablegen ---- */
+typedef DWORD (FAR PASCAL *T_RDD)(HWND, PU);
+typedef DWORD (FAR PASCAL *T_REVDD)(HWND);
+typedef DWORD (FAR PASCAL *T_DODD)(PU, PU, DWORD, DWORD FAR *);
+static struct { const void FAR *vt; WORD refs; } ddt, dsrc;
+static WORD dd_enter, dd_over, dd_leave, dd_drop, dd_step, dd_end, dd_fb;
+static short dd_x, dd_y;
+static DWORD dd_eff;
+static HWND dd_a;
+static DWORD METH tg_qi(PU t, const BYTE FAR *r, PU FAR *pv)
+{
+    if (is_iid(r, 0) || is_iid(r, 0x122)) {
+        ddt.refs++;
+        *pv = t;
+        return 0;
+    }
+    *pv = 0;
+    return 0x80000004UL;
+}
+static DWORD METH tg_add(PU t) { (void)t; return ++ddt.refs; }
+static DWORD METH tg_rel(PU t) { (void)t; return --ddt.refs; }
+static DWORD METH tg_enter(PU t, PU d, DWORD ks, long x, long y, DWORD FAR *eff)
+{
+    (void)t; (void)d; (void)ks;
+    dd_enter++;
+    lg_yes("ziel.enter.punkt", x == dd_x && y == dd_y);
+    *eff &= 1;                                  /* DROPEFFECT_COPY */
+    return 0;
+}
+static DWORD METH tg_over(PU t, DWORD ks, long x, long y, DWORD FAR *eff)
+{
+    (void)t; (void)ks; (void)x; (void)y;
+    dd_over++;
+    *eff &= 1;
+    return 0;
+}
+static DWORD METH tg_leave(PU t) { (void)t; dd_leave++; return 0; }
+static DWORD METH tg_drop(PU t, PU d, DWORD ks, long x, long y, DWORD FAR *eff)
+{
+    WORD fe[9], md[6];
+    LPSTR p;
+    (void)t; (void)ks; (void)x; (void)y;
+    dd_drop++;
+    fe_set(fe, CF_TEXT, 1);
+    if (!M(d, 3)(d, (void FAR *)fe, (void FAR *)md) && (p = (LPSTR)GlobalLock((HGLOBAL)md[2])) != 0) {
+        lg_raw("ziel.drop.text", p);
+        GlobalUnlock((HGLOBAL)md[2]);
+        prsm((void FAR *)md);
+    }
+    *eff &= 1;
+    return 0;
+}
+static const MF vt_ddt[] = {
+    (MF)tg_qi, (MF)tg_add, (MF)tg_rel, (MF)tg_enter, (MF)tg_over, (MF)tg_leave, (MF)tg_drop
+};
+static DWORD METH sr_qi(PU t, const BYTE FAR *r, PU FAR *pv)
+{
+    if (is_iid(r, 0) || is_iid(r, 0x121)) {
+        dsrc.refs++;
+        *pv = t;
+        return 0;
+    }
+    *pv = 0;
+    return 0x80000004UL;
+}
+static DWORD METH sr_add(PU t) { (void)t; return ++dsrc.refs; }
+static DWORD METH sr_rel(PU t) { (void)t; return --dsrc.refs; }
+/* gesteuert: erst Maus auf den Zielpunkt, dann zwei Runden, dann Ende */
+static DWORD METH sr_query(PU t, BOOL esc, DWORD ks)
+{
+    (void)t; (void)esc; (void)ks;
+    if (dd_step == 0)
+        SetCursorPos(dd_x, dd_y);
+    if (dd_step++ < 3) {
+        PostMessage(dd_a, WM_NULL, 0, 0);       /* naechste Runde */
+        return 0;
+    }
+    return dd_end ? 0x00040100UL : 0x00040101UL;    /* DROP / CANCEL */
+}
+static DWORD METH sr_feedback(PU t, DWORD eff)
+{
+    (void)t;
+    dd_fb++;
+    dd_eff = eff;
+    return 0x00040102UL;                        /* USEDEFAULTCURSORS */
+}
+static const MF vt_dsrc[] = { (MF)sr_qi, (MF)sr_add, (MF)sr_rel, (MF)sr_query, (MF)sr_feedback };
+
+static DWORD drag(LPCSTR k, T_DODD pDo, short x, short y, WORD drop)
+{
+    DWORD r, eff = 0;
+    dd_enter = dd_over = dd_leave = dd_drop = dd_step = dd_fb = 0;
+    dd_x = x; dd_y = y; dd_end = drop;
+    SetCursorPos(70, 340);                      /* ueber der Quelle */
+    r = pDo((PU)&cdo, (PU)&dsrc, 3L, (DWORD FAR *)&eff);
+    wsprintf(s, "%s", k);
+    lg_hex(s, r);
+    wsprintf(s, "%s.wirkung", k);
+    lg_num(s, eff);
+    wsprintf(lg_buf, "enter %u over %u leave %u drop %u feedback %u letzte %lu", dd_enter, dd_over,
+             dd_leave, dd_drop, dd_fb, dd_eff);
+    wsprintf(s, "%s.ziel", k);
+    lg_raw(s, lg_buf);
+    return r;
+}
+static void teil6(HINSTANCE hi, HINSTANCE ho, HINSTANCE hs, T_CREATE pCreate)
+{
+    T_RDD pReg = (T_RDD)GetProcAddress(ho, "RegisterDragDrop");
+    T_REVDD pRev = (T_REVDD)GetProcAddress(ho, "RevokeDragDrop");
+    T_DODD pDo = (T_DODD)GetProcAddress(ho, "DoDragDrop");
+    T_OCREATE pOC = (T_OCREATE)GetProcAddress(ho, "OleCreate");
+    WNDCLASS wc;
+    HWND hb;
+    PU st = 0;
+    DWORD r;
+    (void)hs;
+    lg_group("t6.");
+    lg_yes("procs", pReg && pRev && pDo && pOC);
+    if (!(pReg && pRev && pDo && pOC))
+        return;
+    wc.style = 0; wc.cbClsExtra = 0; wc.cbWndExtra = 0; wc.hIcon = 0; wc.hCursor = 0;
+    wc.lpszMenuName = 0;
+    wc.lpfnWndProc = DefWindowProc;
+    wc.hInstance = hi;
+    wc.hbrBackground = GetStockObject(WHITE_BRUSH);
+    wc.lpszClassName = "R_OLEDD";
+    RegisterClass(&wc);
+    dd_a = CreateWindow("R_OLEDD", "Quelle", WS_POPUP | WS_BORDER | WS_VISIBLE, 20, 300, 100, 80,
+                        0, 0, hi, 0);
+    hb = CreateWindow("R_OLEDD", "Ziel", WS_POPUP | WS_BORDER | WS_VISIBLE, 160, 300, 100, 80,
+                      0, 0, hi, 0);
+    lg_yes("fenster", dd_a && hb);
+    ddt.vt = (const void FAR *)vt_ddt;
+    ddt.refs = 1;
+    dsrc.vt = (const void FAR *)vt_dsrc;
+    dsrc.refs = 1;
+    cdo.refs = 1;
+    lg_hex("register", pReg(hb, (PU)&ddt));
+    lg_hex("register.doppelt", pReg(hb, (PU)&ddt));
+    drag("ablegen", pDo, 200, 340, 1);
+    drag("abbrechen", pDo, 200, 340, 0);
+    drag("daneben", pDo, 500, 440, 1);
+    lg_hex("revoke", pRev(hb));
+    lg_hex("revoke.nochmal", pRev(hb));
+    lg_num("ziel.refs", ddt.refs);
+
+    /* andere Task: R_OLESV meldet ein Ziel an (Verb 3) */
+    lg_dir(path, "OLE4.STG");
+    r = pCreate(path, 0x1012L, 0L, (PU FAR *)&st);
+    if (!r) {
+        r = pOC((const void FAR *)clsid, (const void FAR *)mkiid(0x112), 1L, (void FAR *)0, (PU)&site,
+                st, (PU FAR *)&oo);
+        lg_hex("olecreate", r);
+        if (!r) {
+            lg_hex("doverb3", M(oo, 11)(oo, 3L, (void FAR *)0, (PU)&site, 0L, (WORD)0, (void FAR *)0));
+            drag("fremd", pDo, 340, 340, 1);
+            sv_line("sv.dd.text");
+            lg_hex("close", M(oo, 6)(oo, 1L));
+            REL(oo);
+        }
+        REL(st);
+    }
+    lg_num("quelle.refs", dsrc.refs);
+    lg_num("cdo.refs", cdo.refs);
+    DestroyWindow(hb);
+    DestroyWindow(dd_a);
+}
+
 int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
 {
     HINSTANCE hc, ho, hs, hsh;
@@ -1029,6 +1198,7 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
         teil3(ho, hs, pCreate);
         teil4(ho, hs, pCreate);
         teil5(ho, hs, pCreate);
+        teil6(hi, ho, hs, pCreate);
         lg_group("");
         lg_hex("regdel", pDel(1L, CK));
         pUninit();

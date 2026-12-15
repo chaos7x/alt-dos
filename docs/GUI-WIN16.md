@@ -4369,8 +4369,41 @@ IOleLink mit Quellname; OleSave: Klasse StdOleLink, „\1Ole“ und Bild,
 kein „Daten“; Close löst; OleLoad zeichnet ohne Quelle, Update bindet
 neu, UnbindSource löst; OleQueryLinkFromData/OleCreateLinkFromData über
 „Link Source“ aus dem eigenen IDataObject. In QEMU wie erwartet.
-Offen: Ziehen (DoDragDrop), In-Place-Aktivierung, OLE2DISP,
+Offen: Ziehen (seit Stufe 6, unten), In-Place-Aktivierung, OLE2DISP,
 OleCreateStaticFromData, relative Moniker, IParseDisplayName.
+
+## OLE 2 Stufe 6: Ziehen und Ablegen (15.12.2026, 6.6)
+
+RegisterDragDrop, RevokeDragDrop und DoDragDrop in `gui/oleclip.c`:
+
+- **Ziele** stehen je Fenster in einer Tabelle für alle Tasks (32
+  Plätze, mit Referenz; doppelt anmelden ergibt
+  DRAGDROP_E_ALREADYREGISTERED, Abmelden ohne Anmeldung
+  DRAGDROP_E_NOTREGISTERED); endet eine Task, fallen ihre Ziele weg.
+- **DoDragDrop** läuft in der Task der Quelle: ein unsichtbares Fenster
+  der Klasse „#OLECLIP“ hält die Maus (SetCapture). Je Nachricht fragt
+  die Schleife IDropSource::QueryContinueDrag (Esc, Tasten MK_*), sucht
+  das Ziel unter der Maus (WindowFromPoint und die Eltern), ruft
+  DragEnter/DragOver bzw. beim Wechsel DragLeave, dann GiveFeedback
+  (DRAGDROP_S_USEDEFAULTCURSORS: Pfeil bzw. IDC_NO). Tasten- und
+  Mausnachrichten sind nur Anlass zum Fragen, andere werden verteilt;
+  WM_QUIT bricht ab und wird wieder eingestellt. Beim Ablegen ruft sie
+  Drop nur, wenn das Ziel zuletzt eine Wirkung zugesagt hat, sonst
+  DragLeave; ohne Ziel liefert sie DRAGDROP_S_DROP mit Wirkung 0.
+- **Ziele anderer Tasks** ruft sie über einen Stellvertreter des
+  Querrufs (IDropTarget, neu in der Tabelle von `olerpc.c`); das
+  IDataObject reist dabei als Stellvertreter mit.
+
+Herkunft: Ablauf nach Wine-20020228 `dlls/ole32/ole2.c` (OLEDD_*,
+Fenster „WineDragDropTracker32“; X11-Lizenz) als Landkarte, Code eigen.
+Test: R_OLE Teil 6 – zwei eigene Fenster, die Quelle setzt die Maus
+selbst (SetCursorPos) und hält die Schleife mit WM_NULL in Gang:
+Ablegen (Enter mit dem richtigen Punkt, Over, Drop mit dem Text aus
+dem IDataObject, Wirkung Kopieren), Abbrechen (DragLeave,
+DRAGDROP_S_CANCEL), daneben (kein Ziel, Wirkung 0), Doppel-/Abmelden;
+R_OLESV meldet mit Verb 3 ein Fenster als Ziel an, Ablegen dort liefert
+den Text über den Querruf. In QEMU wie erwartet.
+Offen: In-Place-Aktivierung, OLE2DISP, OleCreateStaticFromData.
 
 ## Verlauf aus CLAUDE.md
 

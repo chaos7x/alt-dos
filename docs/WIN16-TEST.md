@@ -201,7 +201,7 @@ vergleicht die Protokolle.
   Standard-Handler ein, speichert, lädt und zeichnet ohne Server;
   Teil 3 prüft die OLE-Zwischenablage, R_OLESV liest sie mit Verb 1 aus
   seiner Task; Teil 4 Moniker, ROT und Binden, R_OLESV bindet mit
-  Verb 2 aus seiner Task; Teil 5 Verknüpfungen;
+  Verb 2 aus seiner Task; Teil 5 Verknüpfungen; Teil 6 Ziehen und Ablegen;
   ebenfalls ohne Soll) –
   `docs/GUI-WIN16.md`.
 

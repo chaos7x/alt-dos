@@ -18,7 +18,8 @@
  * Speicherstroeme (Stufe 2) stehen in gui/stg.c, die Anmeldung der
  * Klassen in der Registrierung in gui/olereg.c, Einbetten in gui/oledh.c,
  * Zwischenablage in gui/oleclip.c, Moniker in gui/olemon.c, Verknuepfungen
- * in gui/oledh.c. Ziehen ueber OLE meldet "nicht vorhanden" mit den
+ * in gui/oledh.c, Ziehen und Ablegen in gui/oleclip.c. Was fehlt, meldet
+ * "nicht vorhanden" mit den
  * Fehlercodes von OLE 2 - die Programme schalten diese Teile dann ab.
  *
  * Vorrang: liegt eine echte COMPOBJ.DLL im Suchweg (Office 4.x bringt
@@ -218,6 +219,7 @@ void ole_task_end(int t)
         if (creg[i].f && creg[i].task == t)
             creg[i].f = 0;
     ole_clip_task_end(t);
+    ole_drag_task_end(t);
     ole_mon_task_end(t);
     ole_xtask_end(t);
 }
@@ -538,14 +540,6 @@ void API ReleaseStgMedium(struct stgm FAR *m)
     m->tymed = 0;
     m->h = 0;
 }
-HRES API DoDragDrop(PUNK d, PUNK s, DWORD ok, DWORD FAR *eff)
-{
-    (void)d; (void)s; (void)ok;
-    if (eff) *eff = 0;
-    return DRAGDROP_S_CANCEL;
-}
-HRES API RegisterDragDrop(HWND h, PUNK t) { (void)h; (void)t; return S_OK; }
-HRES API RevokeDragDrop(HWND h) { (void)h; return S_OK; }
 HRES API CreateOleAdviseHolder(void FAR * FAR *pv) { return no_obj(pv, "OLE2: CreateOleAdviseHolder"); }
 HRES API CreateDataAdviseHolder(void FAR * FAR *pv) { return no_obj(pv, "OLE2: CreateDataAdviseHolder"); }
 WORD API OleCreateMenuDescriptor(WORD menu, void FAR *w) { (void)menu; (void)w; return 0; }

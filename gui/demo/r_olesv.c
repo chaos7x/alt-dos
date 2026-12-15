@@ -215,6 +215,84 @@ static void mon_check(void)
     if (ho >= 32)
         FreeLibrary(ho);
 }
+/* Verb 3 (R_OLE Teil 6): Fenster mit Ablageziel; R_OLE zieht Daten
+   darauf, das IDataObject kommt ueber den Querruf */
+typedef DWORD (FAR PASCAL *T_RDD)(HWND, PU);
+static HINSTANCE sv_inst;
+static HWND sv_wnd;
+static struct { const void FAR *vt; WORD refs; } sdt;
+static DWORD METH sd_qi(PU t, const BYTE FAR *r, PU FAR *pv)
+{
+    if (is_iid(r, 0) || is_iid(r, 0x122)) {
+        sdt.refs++;
+        *pv = t;
+        return 0;
+    }
+    *pv = 0;
+    return 0x80000004UL;
+}
+static DWORD METH sd_add(PU t) { (void)t; return ++sdt.refs; }
+static DWORD METH sd_rel(PU t) { (void)t; return --sdt.refs; }
+static DWORD METH sd_enter(PU t, PU d, DWORD ks, long x, long y, DWORD FAR *eff)
+{
+    (void)t; (void)d; (void)ks; (void)x; (void)y;
+    task_log("sv.dd.enter");
+    *eff &= 1;
+    return 0;
+}
+static DWORD METH sd_over(PU t, DWORD ks, long x, long y, DWORD FAR *eff)
+{
+    (void)t; (void)ks; (void)x; (void)y;
+    *eff &= 1;
+    return 0;
+}
+static DWORD METH sd_leave(PU t) { (void)t; lg_note("sv.dd.leave"); return 0; }
+static DWORD METH sd_drop(PU t, PU d, DWORD ks, long x, long y, DWORD FAR *eff)
+{
+    WORD fe[9], md[6];
+    DWORD r;
+    LPSTR p;
+    (void)t; (void)ks; (void)x; (void)y;
+    task_log("sv.dd.drop");
+    fe[0] = CF_TEXT; fe[1] = fe[2] = 0; fe[3] = 1; fe[4] = 0;
+    fe[5] = fe[6] = 0xFFFF; fe[7] = 1; fe[8] = 0;
+    r = M(d, 3)(d, (void FAR *)fe, (void FAR *)md);
+    lg_hex("sv.dd.getdata", r);
+    if (!r && (p = (LPSTR)GlobalLock((HGLOBAL)md[2])) != 0) {
+        lg_raw("sv.dd.text", p);
+        GlobalUnlock((HGLOBAL)md[2]);
+        GlobalFree((HGLOBAL)md[2]);
+    }
+    *eff &= 1;
+    return 0;
+}
+static const MF vt_sdt[] = {
+    (MF)sd_qi, (MF)sd_add, (MF)sd_rel, (MF)sd_enter, (MF)sd_over, (MF)sd_leave, (MF)sd_drop
+};
+static void dd_target(void)
+{
+    HINSTANCE ho = LoadLibrary("OLE2.DLL");
+    T_RDD pReg = ho >= 32 ? (T_RDD)GetProcAddress(ho, "RegisterDragDrop") : 0;
+    WNDCLASS wc;
+    if (!sv_wnd) {
+        wc.style = 0; wc.cbClsExtra = 0; wc.cbWndExtra = 0;
+        wc.hIcon = 0; wc.hCursor = 0; wc.lpszMenuName = 0;
+        wc.lpfnWndProc = DefWindowProc;
+        wc.hInstance = sv_inst;
+        wc.hbrBackground = GetStockObject(WHITE_BRUSH);
+        wc.lpszClassName = "R_OLESVDD";
+        RegisterClass(&wc);
+        sv_wnd = CreateWindow("R_OLESVDD", "Ziel", WS_POPUP | WS_BORDER | WS_VISIBLE, 300, 300, 100, 80,
+                              0, 0, sv_inst, 0);
+    }
+    sdt.vt = (const void FAR *)vt_sdt;
+    sdt.refs = 1;
+    lg_yes("sv.dd.fenster", sv_wnd != 0);
+    if (pReg)
+        lg_hex("sv.dd.register", pReg(sv_wnd, (PU)&sdt));
+    if (ho >= 32)
+        FreeLibrary(ho);
+}
 static DWORD METH oo_doverb(PU t, long verb, void FAR *msg, PU act, long li, WORD hwnd, void FAR *rc)
 {
     DWORD r;
@@ -227,6 +305,10 @@ static DWORD METH oo_doverb(PU t, long verb, void FAR *msg, PU act, long li, WOR
     }
     if (verb == 2) {
         mon_check();
+        return 0;
+    }
+    if (verb == 3) {
+        dd_target();
         return 0;
     }
     if (ob.site) {
@@ -405,6 +487,7 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     DWORD r;
     (void)hp; (void)show;
     lg_open(hi, "R_OLESV");
+    sv_inst = hi;
     lg_str("sv.befehl", cmd);
     task_log("sv.start");
     ob.vt_oo = (const void FAR *)vt_oo;

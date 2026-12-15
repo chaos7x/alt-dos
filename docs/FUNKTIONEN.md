@@ -111,7 +111,8 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   (OleSetClipboard mit verzögertem Liefern über Tasks hinweg,
   OleFlushClipboard, OleCreateFromData), Moniker (Datei, Element,
   zusammengesetzt) mit ROT für alle Tasks und BindMoniker, Verknüpfungen
-  (OleCreateLink*, IOleLink, Strom „\1Ole“)
+  (OleCreateLink*, IOleLink, Strom „\1Ole“), Ziehen und Ablegen
+  (DoDragDrop, auch zwischen Programmen)
   (COMPOBJ/OLE2/STORAGE eingebaut,
   echte DLLs von Office gehen vor), Atome, Steuerelement SCROLLBAR, Aufrufspur mit
   Rückgaben über `SET GUITRACE=1` – Write aus Windows 3.1 läuft; der
