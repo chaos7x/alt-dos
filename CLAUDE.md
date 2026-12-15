@@ -476,6 +476,11 @@ R_OLE Teil 6, R_OLESV Verb 3),
 ole_menu_cwp/ole_menu_getmsg in hook_cwp/hook_getmsg von u16x.c,
 IOleInPlace*-Tabellen in olerpc.c, Weiterreichen in oledh.c un_qi,
 `ole_ip_task_end`, R_OLE Teil 7, R_OLESV Verb -5),
+f0ad80d Office-Gegenprobe (neu gui/oleadv.c Benachrichtigungshalter,
+`oleadv` in GXFILES; ole2.c ProgID in CLSIDFromString, Warten auf
+EXE-Server, CoInitialize je Task; gdi.c NDC 64 + NOBJ 1024 in eigenen
+Segmenten (dcv/ob als Fernzeiger, dcrg_sel bei Bedarf); user.c
+DeferWindowPos sammelt, MessageBox-Text in der Spur),
 CONHOST/NET/CALC/CLOCK/CONTROL
 auf Diskette 5; auf 5.x
 eigene Diskettenaufteilung prüfen.
