@@ -83,6 +83,27 @@ static void tree_set(unsigned i)        /* eine Zeile neu                */
     GuiSendMessageStr(htree, LB_INSERTSTRING, i, row);
 }
 
+/* RE_NOTABS: Listenfelder ohne Tabstopps (GUI von 5.x vor dem
+   GUI-Rueckport, LB_SETTABSTOPS meldet dort nur Erfolg) */
+#ifdef RE_NOTABS
+static int tabs_ok = 0;
+#else
+static int tabs_ok = 1;
+#endif
+
+static unsigned sep(char *row, unsigned k)  /* Spaltentrenner */
+{
+    if (tabs_ok)
+        row[k++] = '\t';
+    else {
+        row[k++] = ' ';
+        row[k++] = ' ';
+        row[k++] = ' ';
+    }
+    row[k] = 0;
+    return k;
+}
+
 static void vals_fill(void)
 {
     unsigned i;
@@ -101,10 +122,10 @@ static void vals_fill(void)
         else
             re_fname((char __far *)re_vn(i), row, 60);
         k = slen(row);
-        row[k++] = '\t';
+        k = sep(row, k);
         re_type(re_val[i].type, row + k);
         k = slen(row);
-        row[k++] = '\t';
+        k = sep(row, k);
         re_fname((char __far *)re_vt(i), row + k, sizeof(row) - k);
         GuiSendMessageStr(hvals, LB_ADDSTRING, 0, row);
     }

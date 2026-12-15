@@ -935,7 +935,7 @@ Was zu einer späteren Version gehört, nicht vorziehen, sondern nachfragen.
 | `docs/WIN16-TEST.md` | Testreihe Win16-API: Abdeckung, Vergleich mit Windows 3.1, Prüfsteine |
 | `docs/WINHELP.md` | Hilfe WINHELP.EXE: HLP-Format, Anbindung über WinHelp()/GnHelpReq, Stufen, Stand |
 | `docs/REGISTRY.md` | Registry-Dienst |
-| `docs/REGEDIT.md` | REGEDIT.EXE: Kommandozeile, Textmodus, Fenster (6.x umgesetzt 15.12.2026; 5.x Stufe 1+2) |
+| `docs/REGEDIT.md` | REGEDIT.EXE: Kommandozeile, Textmodus, Fenster (6.x und 5.x umgesetzt 15.12.2026) |
 | `docs/SYSTEM-DATEN.md` | System und Daten trennen, Systemverzeichnisse (`\DOS` = WINDIR, `\DOS\SYSTEM`, 7.0 `SYSTEM32`) |
 | `docs/FAHRPLAN.md` | Reihenfolge der Arbeiten bis 7.0 (15.12.2026) |
 | `docs/LEITLINIEN.md` | Leitlinien, Ideen, alter Fahrplan nach 6.0, Zeitlinie |

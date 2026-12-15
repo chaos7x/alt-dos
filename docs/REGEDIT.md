@@ -7,6 +7,13 @@ und 6 ist regedit“), vom Nutzer freigegeben („Ok.“: Reihenfolge 1 → 2 �
 siehe „Umsetzung“ am Ende; das Konzept darüber bleibt als Begründung
 stehen.
 
+Auf `5.x` (Kopie von `main`, 15.12.2026): dieselben Quellen mit `-2`,
+Stufen 1–3; Ablage `\DOS` auf der nächsten freien Diskette (5.x verteilt
+der Reihe nach), Fenster mit `-DRE_NOTABS` (Spalten mit Leerzeichen),
+bis der GUI-Rückport LB_SETTABSTOPS mitbringt; GUI.EXE startet REGEDIT
+per WinExec erst nach dem Win16-Rückport (Merkliste 76). In QEMU
+geprüft wie auf `main`.
+
 ## Bestand
 
 - **REGSRV.EXE** (Dienst, `docs/REGISTRY.md`): Baum wie NT, Ablage je
