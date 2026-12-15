@@ -559,6 +559,14 @@ dem Aufruf und löscht danach nur bei 2 (neues InvalidateRect während
 des Zeichnens bleibt). Die Stelle gibt es auf 5.x schon – einzeln
 übernehmbar, 286-tauglich.
 
+(74) MSINFO (Word 6 Info/Systeminfo; main 330d431 Kernel, 3d84fe5 GUI,
+15.12.2026, vom Nutzer gemeldet): kernel/neload.c `ne_cmos` bildet
+IN/OUT AL auf die CMOS-Ports 70h/71h für Prozesse mit Win16-INT-Handler
+nach (Aufruf in `ne_r3int1` bei #GP(0)), gui/krnl.c beantwortet INT 11h/
+12h. Beides 286-tauglich; auf dem 286 liefert die GUI-Task die Ports nur
+über die I/O-Rechte – prüfen, ob IN/OUT dort auch mit #GP(0) ankommt
+(IOPL 3 vorn im TSS der GUI würde den Zugriff einfach durchlassen).
+
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
 dorthin baut per CI das Release `vX.Y` mit `--latest=false` („neueste“
