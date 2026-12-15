@@ -1820,6 +1820,10 @@ static void dos_int1(void FAR *rv)
             return;                             /* Gleitkomma-Emulator    */
         if (r->n == 0x31 && dpmi31(rv))         /* DPMI (k16x.c)        */
             return;
+        if (r->n == 0x11 || r->n == 0x12) {     /* Ausstattung, Speicher  */
+            r->ax = r->n == 0x11 ? 0x0021 : 640;  /* unten (MSINFO): wie    */
+            return;                             /* 0040:0010/0013         */
+        }
         if (r->n == 0x1A) {                     /* BIOS-Uhr (ClipStack,   */
             if (ah == 0) {                      /* WPlany): Takt seit     */
                 DWORD v = bda_ticks();          /* Mitternacht            */
