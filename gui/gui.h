@@ -256,6 +256,7 @@ extern char tr_dlls[40];
 void  tr_tasks(void);                             /* F12: offene Aufrufe je Task */
 void  tr_dump(const char NP *why);                   /* Aufrufspur ins GUI.LOG */
 int   exp_builtin(LPCSTR mod);                    /* 1.. oder 0 */
+int   exp_olemod(LPCSTR mod);                     /* COMPOBJ/OLE2/STORAGE */
 void  exp_rescan(void);                         /* OLE 2: echte DLLs neu suchen */
 /* Handle eines eingebauten Moduls: 100h + Nummer - 1 (bis 32 Module) */
 #define IS_BMOD(h) ((h) >= 0x100 && (h) < 0x120)

@@ -33,7 +33,8 @@ int w16_init(void)
 }
 
 static char lpath[128];
-static WORD lh;                         /* Handle der Datei beim Laden  */
+static WORD lh = 0xFFFF;                /* Handle der Datei beim Laden,
+                                           0xFFFF = keine offen         */
 static unsigned long lpos;
 static BYTE nh[64];                     /* NE-Kopf                       */
 static WORD tsel;                       /* Kopftabellen (Segment)        */
@@ -47,6 +48,16 @@ static WORD nmiss;
 #define TB(o)   (*(BYTE FAR *)MKFP(tsel, (o)))
 #define TW(o)   (*(WORD FAR *)MKFP(tsel, (o)))
 
+/* Datei des Laders schliessen und vergessen: w16_ord_byname stellt die
+   Stelle nur her, wenn noch eine offen ist - sonst verstellte es mit dem
+   alten Handle die Datei, die das Programm inzwischen unter derselben
+   Nummer offen hat (Lotus 1-2-3 5.0: GetProcAddress mit Namen mitten im
+   Entpacken setzte das Archiv auf eine alte Stelle, "cannot transfer") */
+static void lh_close(void)
+{
+    DosClose(lh);
+    lh = 0xFFFF;
+}
 static int lseek(unsigned long p)
 {
     lpos = p;
@@ -654,7 +665,7 @@ static WORD dep_scan(LPCSTR path)
 out:
     if (ts)
         seg_del(ts);
-    DosClose(lh);
+    lh_close();
     return sel;
 }
 
@@ -827,7 +838,7 @@ static int np_read(struct w16mod FAR *w, int s)
 out:
     if (tsel)
         seg_del(tsel);
-    DosClose(lh);
+    lh_close();
     return rc;
 }
 
@@ -1290,7 +1301,7 @@ out:
         glogs("Laden abgebrochen: ", path);
     if (tsel)
         seg_del(tsel);
-    DosClose(lh);
+    lh_close();
     if (rc < 0 && w->used)
         w16_free(m);                            /* gibt auch dep[] frei  */
     else if (rc < 0) {
@@ -1577,12 +1588,12 @@ WORD w16_res_load(int m, DWORD id)
     if (len) {
         glogs("Ressource nicht lesbar: ", lpath); glogn(" h ", lh);
         if (!FAPI_FAILED(lh))
-            DosClose(lh);
+            lh_close();
         if (!g_hfree(sel))
             seg_del(sel);
         return 0;
     }
-    DosClose(lh);
+    lh_close();
     return sel;
 }
 
@@ -1599,7 +1610,7 @@ int w16_res_read(DWORD id, DWORD off, WORD sel, WORD n)
     if (FAPI_FAILED(lh))
         return 1;
     bad = lseek(w16_res_pos(id) + off) || lread_sel(sel, 0, n);
-    DosClose(lh);
+    lh_close();
     return bad;
 }
 
@@ -1671,7 +1682,8 @@ WORD w16_ord_byname(int m, LPCSTR name)
     for (i = 0; i < 64; i++)
         nh[i] = keep[i];
     lh = kh;
-    lseek(kp);
+    if (lh != 0xFFFF)                   /* mitten im Laden: Stelle zurueck */
+        lseek(kp);
     return ord;
 }
 static WORD ord_byname(int m, LPCSTR name)
@@ -1702,7 +1714,7 @@ static WORD ord_byname(int m, LPCSTR name)
         seg_del(sel);
     }
 out:
-    DosClose(lh);
+    lh_close();
     return ord;
 }
 

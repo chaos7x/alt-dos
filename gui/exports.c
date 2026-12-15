@@ -58,6 +58,10 @@ static int ole_mod(LPCSTR mod)
     return !fstricmp(mod, k_compobj) || !fstricmp(mod, k_ole2)
         || !fstricmp(mod, k_storage);
 }
+int exp_olemod(LPCSTR mod)
+{
+    return ole_mod(mod);
+}
 static int ole_native(void)
 {
     if (ole_nat < 0) {

@@ -4032,6 +4032,30 @@ build/gui.map, Selektor = LDT-Eintrag Segment + 1).
 Geprüft in QEMU: Corel-Setup endet sauber, WIN.INI hat danach alle
 Corel-Zeilen; Testreihe R_KRNL…R_PRN unverändert.
 
+Nachtrag 5 (15.12.2026): **Setup von Lotus 1-2-3 5.0 läuft durch.** Vier
+Funde, alle in QEMU bis „Install Complete“ geprüft (86 Programme/DLLs in
+`C:\123R5MM\PROGRAMS`):
+- `GetModuleHandle` nimmt auch den Dateinamen mit Endung gegen den
+  Dateinamen des Moduls (Wine-Regel „base filename“): das Setup lädt
+  PRFTEST.DLL (Modulname TEST) und fragt nach „PRFTEST.DLL“ – mit 0 kam
+  „TOOLKIT+1105: 123+875: Error in loading DLL“. Mit Pfad gelten von den
+  eingebauten Modulen nur KERNEL/USER/GDI/KEYBOARD als geladen.
+- Abbruch bei 9 % („cannot transfer file(s)“): `w16_ord_byname`
+  (GetProcAddress mit Namen) stellte nach dem Lesen der Namenstabelle die
+  Dateistelle des Laders wieder her – auch außerhalb des Ladens, mit dem
+  längst geschlossenen Handle. Die Nummer gehörte inzwischen dem Archiv,
+  das Entpacken las ab 1 MB + 64 KB die falsche Stelle (gefunden über
+  Prüfsummen der gelesenen Blöcke und die ATAPI-Spur von QEMU: Sektor 422
+  statt 927). `lh` ist jetzt nach dem Schließen 0xFFFF (`lh_close`),
+  zurückgesetzt wird nur bei offener Datei.
+- „c:\dos\system\ole2.dll is in use“ bei 39 %: OpenFile(OF_EXIST) meldete
+  eingebaute Module als Datei im Systemverzeichnis; für COMPOBJ/OLE2/
+  STORAGE nicht mehr – die bringen Programme selbst mit, und die echte
+  COMPOBJ.DLL ersetzt dann die eingebauten (`exp_olemod`).
+- „error trying to start Regedit.exe“: AT-DOS hat kein REGEDIT.EXE.
+  `WinExec("REGEDIT [/S] datei.reg")` trägt die Datei jetzt wie
+  `GUI /REG` selbst ein, solange es keine REGEDIT.EXE gibt.
+
 ## OLE 2 Stufe 1: Programme mit OLE 2 starten (14.12.2026, 6.6)
 
 Freigegeben vom Nutzer („Was muss, muss.“, 14.12.2026), stufenweise:

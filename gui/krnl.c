@@ -623,6 +623,22 @@ WORD API GetModuleHandle(LPCSTR name)
         for (m = 0; m < NMOD; m++)
             if (wm[m].used && p != name && !fstricmp(wm[m].path, name))
                 return m + 1;
+        /* Dateiname mit Endung gegen den Dateinamen des Moduls (Wine:
+           "base filename of name matches base filename of the module
+           filename"): Lotus 1-2-3 5.0 laedt PRFTEST.DLL (Modulname TEST)
+           und fragt dann GetModuleHandle("PRFTEST.DLL") - mit 0 meldete
+           das Setup "TOOLKIT+1105: 123+875: Error in loading DLL" */
+        if (*p)
+            for (m = 0; m < NMOD; m++) {
+                LPCSTR f = wm[m].path, r;
+                if (!wm[m].used)
+                    continue;
+                for (r = f; *r; r++)
+                    if (*r == '\\' || *r == '/' || *r == ':')
+                        f = r + 1;
+                if (!fstricmp(f, p))
+                    return m + 1;
+            }
         while (p[k] && p[k] != '.' && k < 8) {
             bn[k] = p[k];
             k++;
@@ -634,7 +650,13 @@ WORD API GetModuleHandle(LPCSTR name)
                     return m + 1;
             m = exp_builtin(bn);        /* "GDI.EXE" (OLE-Registrierung
                                            im Office-Setup)              */
-            if (m)
+            /* mit Pfad nur KERNEL/USER/GDI/KEYBOARD: die uebrigen
+               eingebauten (OLE2, COMMDLG ...) laedt Windows erst bei
+               Bedarf - eine Datei, die es gar nicht gibt, ist nicht "in
+               Benutzung" (Lotus 1-2-3 5.0 wollte C:\DOS\SYSTEM\OLE2.DLL
+               installieren und meldete sonst "in use by another
+               application") */
+            if (m && (p == name || m <= 4))
                 return 0x100 + m - 1;
         }
     }
@@ -1395,8 +1417,12 @@ WORD API OpenFile(LPCSTR name, BYTE FAR *of, WORD st)
             else if (*q == '.')
                 x = q + 1;
         /* nur Modulnamen (.DRV/.DLL/.EXE oder ohne Endung): Corel-Setup
-           prueft SYSTEM.COR, das ist nicht SYSTEM.DRV */
-        if (exp_builtin(fbuf) && (!x || !*x || ext_mod(x))) {
+           prueft SYSTEM.COR, das ist nicht SYSTEM.DRV. Nicht die von
+           OLE 2: die bringen Programme selbst mit, und ist die echte
+           COMPOBJ.DLL da, tritt sie an die Stelle der eingebauten - das
+           Setup von Lotus 1-2-3 5.0 hielt OLE2.DLL sonst fuer vorhanden
+           und "in use by another application" */
+        if (exp_builtin(fbuf) && !exp_olemod(fbuf) && (!x || !*x || ext_mod(x))) {
             l = GetSystemDirectory(p, 100);
             if (l && p[l - 1] != '\\')
                 p[l++] = '\\';
@@ -2355,6 +2381,50 @@ static int fstrchr_s(LPCSTR s, char c)
             return 1;
     return 0;
 }
+/* "REGEDIT [/S] datei.reg" ohne REGEDIT.EXE: AT-DOS hat kein Programm
+   dafuer, die Registry fuehrt die GUI (gui/reg.c). Wie GUI /REG die Datei
+   gleich eintragen - das Setup von Lotus 1-2-3 5.0 meldete sonst "error
+   trying to start Regedit.exe". Nur mit Datei; ohne bleibt es ein
+   Fehler wie bisher. -> 1 = erledigt */
+static const char __far k_regedit[] = "REGEDIT.EXE";
+static const char __far k_regimp[] = "REGEDIT (eingebaut): ";
+static int we_regedit(LPCSTR a)
+{
+    LPCSTR b = we_path, q;
+    WORD h, i;
+    for (q = we_path; *q; q++)
+        if (*q == '\\' || *q == ':')
+            b = q + 1;
+    if (fstricmp(b, k_regedit))
+        return 0;
+    h = _lopen(we_path, 0);
+    if (h != 0xFFFF) {                  /* gibt es doch: das starten     */
+        _lclose(h);
+        return 0;
+    }
+    for (;;) {                          /* Schalter (/S, /V ...) weg     */
+        while (*a == ' ')
+            a++;
+        if (*a != '/' && *a != '-')
+            break;
+        while (*a && *a != ' ')
+            a++;
+    }
+    for (i = 0; a[i] && a[i] != ' ' && i < sizeof(fbuf) - 1; i++)
+        fbuf[i] = a[i];
+    fbuf[i] = 0;
+    if (!i || !(h = seg_new(FAPI_PATHLEN)))
+        return 0;
+    {                                   /* voll machen; reg_import nimmt */
+        LPSTR f = (LPSTR)MKFP(h, 0);    /* fbuf selbst                   */
+        full_path(fbuf, f, FAPI_PATHLEN);
+        glogfs(k_regimp, f);
+        i = reg_import(f) >= 0;
+    }
+    seg_del(h);
+    return i;
+}
+
 WORD API WinExec(LPCSTR cmd, WORD show)
 {
     LPCSTR a;
@@ -2385,6 +2455,8 @@ WORD API WinExec(LPCSTR cmd, WORD show)
         full_path(we_path, fbuf, sizeof(fbuf));
         fstrncpy(we_path, fbuf, sizeof(we_path));
     }
+    if (we_regedit(a))
+        return 33;
     /* wie Windows: Erfolg = hInstance der neuen Task (> 32) - das Setup
        von Office 4.3/Excel 5 wartet mit GetModuleUsage darauf (vorher fest
        33: es hielt ACMSETUP fuer beendet und loeschte dessen Dateien);
