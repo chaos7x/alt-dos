@@ -516,20 +516,12 @@ HRES API OleCreateLinkFromData(PUNK d, const GUID16 FAR *i, DWORD r, void FAR *f
 HRES API OleCreateStaticFromData(PUNK d, const GUID16 FAR *i, DWORD r, void FAR *f, PUNK cs, PUNK st,
                                  void FAR * FAR *pv)
 { (void)d; (void)i; (void)r; (void)f; (void)cs; (void)st; return no_obj(pv, "OLE2: OleCreateStaticFromData"); }
-HRES API Ole2Create(const GUID16 FAR *c, const GUID16 FAR *i, DWORD r, void FAR *f, PUNK cs, PUNK st,
-                   void FAR * FAR *pv)
-{ (void)c; (void)i; (void)r; (void)f; (void)cs; (void)st; return no_obj(pv, "OLE2: OleCreate"); }
 HRES API Ole2CreateFromFile(const GUID16 FAR *c, LPCSTR fn, const GUID16 FAR *i, DWORD r, void FAR *f,
                            PUNK cs, PUNK st, void FAR * FAR *pv)
 { (void)c; (void)fn; (void)i; (void)r; (void)f; (void)cs; (void)st; return no_obj(pv, "OLE2: OleCreateFromFile"); }
 HRES API OleCreateLinkToFile(LPCSTR fn, const GUID16 FAR *i, DWORD r, void FAR *f, PUNK cs, PUNK st,
                              void FAR * FAR *pv)
 { (void)fn; (void)i; (void)r; (void)f; (void)cs; (void)st; return no_obj(pv, "OLE2: OleCreateLinkToFile"); }
-HRES API OleLoad(PUNK st, const GUID16 FAR *i, PUNK cs, void FAR * FAR *pv)
-{ (void)st; (void)i; (void)cs; return no_obj(pv, "OLE2: OleLoad"); }
-HRES API OleRun(PUNK o) { (void)o; return S_OK; }
-BOOL API OleIsRunning(PUNK o) { (void)o; return 0; }
-HRES API OleLockRunning(PUNK o, BOOL l, BOOL c) { (void)o; (void)l; (void)c; return S_OK; }
 HRES API MkParseDisplayName(PUNK bc, LPCSTR s, DWORD FAR *eaten, void FAR * FAR *pm)
 { (void)bc; (void)s; if (eaten) *eaten = 0; return no_obj(pm, "OLE2: MkParseDisplayName"); }
 HRES API Ole2SaveToStream(PUNK ps, PUNK st) { (void)ps; (void)st; return E_NOTIMPL; }
@@ -553,6 +545,12 @@ void API ReleaseStgMedium(struct stgm FAR *m)
         m_free(0, (void FAR *)m->h);
     else if ((m->tymed == 4 || m->tymed == 8) && m->h)  /* IStream/IStorage */
         meth((PUNK)m->h, 2, 2);
+    else if (m->tymed == 32 && LOWORD(m->h)) {    /* TYMED_MFPICT: Bild + Block */
+        short FAR *mp = (short FAR *)GlobalLock(LOWORD(m->h));
+        if (mp && mp[3])
+            GlobalFree((WORD)mp[3]);
+        GlobalFree(LOWORD(m->h));
+    }
     m->tymed = 0;
     m->h = 0;
 }
@@ -592,7 +590,6 @@ WORD API OleGetIconOfClass(const GUID16 FAR *c, LPCSTR l, BOOL tl) { (void)c; (v
 WORD API OleGetIconOfFile(LPCSTR f, BOOL tl) { (void)f; (void)tl; return 0; }
 WORD API OleMetaFilePictFromIconAndLabel(WORD ic, LPCSTR l, LPCSTR f, WORD i)
 { (void)ic; (void)l; (void)f; (void)i; return 0; }
-HRES API OleSetContainedObject(PUNK o, BOOL c) { (void)o; (void)c; return S_OK; }
 HRES API OleTranslateAccelerator(PUNK f, void FAR *fi, MSG FAR *m) { (void)f; (void)fi; (void)m; return S_FALSE; }
 BOOL API IsAccelerator(WORD ha, short n, MSG FAR *m, WORD FAR *cmd) { (void)ha; (void)n; (void)m; if (cmd) *cmd = 0; return 0; }
 

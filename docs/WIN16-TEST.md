@@ -197,7 +197,9 @@ vergleicht die Protokolle.
   Ergebnis mit `olefile` gegengeprüft; kein Soll aus WfW, das OLE 2
   nicht mitbringt), Querruf zwischen Tasks mit `gui/demo/r_ole.c` und
   dem Testserver `gui/demo/r_olesv.c` (R_OLE.EXE startet R_OLESV.EXE,
-  Protokolle R_OLE.LOG/R_OLESV.LOG; ebenfalls ohne Soll) –
+  Protokolle R_OLE.LOG/R_OLESV.LOG; Teil 2 bettet über den
+  Standard-Handler ein, speichert, lädt und zeichnet ohne Server;
+  ebenfalls ohne Soll) –
   `docs/GUI-WIN16.md`.
 
 ### D. Vorlage: die Win32-Tests von Wine

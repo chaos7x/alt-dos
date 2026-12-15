@@ -4185,8 +4185,40 @@ startet R_OLESV, QueryInterface, InitNew, SetClientSite, Advise, DoVerb
 mit SaveObject/ShowObject/OnShowWindow als Rückruf (jeweils in der Task
 des Containers), GetUserClassID, GetExtent, GetData (Text aus der Task
 des Servers), Close mit OnClose; danach enden beide sauber. In QEMU wie
-erwartet, Testreihe 42, Notepad pixelgleich. Offen in Stufe 2:
-OleCreate/OleLoad mit Standard-Handler und Bildcache.
+erwartet, Testreihe 42, Notepad pixelgleich.
+
+**Standard-Handler und Bildcache** (`gui/oledh.c`, 15.12.2026): OLE2
+OleCreateDefaultHandler (59), CreateDataCache (69), OleCreate, OleLoad,
+OleRun, OleIsRunning, OleLockRunning, OleSetContainedObject, OleDraw (58,
+in C `Ole2Draw`, weil OLECLI ein OleDraw hat). Ein eingebettetes Objekt
+ist im Container zuerst nur der Handler: Klasse, IStorage und ein Bild
+(Metadatei aus dem Strom „\2OlePres000“, Aufbau nach der offenen
+Spezifikation [MS-OLEDS] 2.3.4), das er ohne Server zeichnet
+(IViewObject2::Draw, MM_ANISOTROPIC in das Rechteck). DoVerb, OleRun und
+Daten, die nur der Server hat, starten den Server (CoCreateInstance,
+InitNew bzw. Load auf denselben Speicher, SetClientSite, SetHostNames,
+eigene Advise-Senke); dann reicht der Handler IOleObject, IDataObject
+und IPersistStorage weiter und holt nach DoVerb, Update, OnSave/
+OnDataChange und vor dem Speichern ein neues Bild (CF_METAFILEPICT,
+Metadatei kopiert). Save schreibt danach den Bildstrom; ohne Server und
+mit neuem Speicher kopiert er den alten (CopyTo). OnClose des Servers
+baut die Verbindung beim nächsten Aufruf ab. Die Senke des Handlers
+läuft in der Task des Servers; Client-Site und Senken des Containers
+ruft er daher über `ole_tcall` in dessen Task. Innerer IUnknown für
+Aggregation (Handler-DLLs), IOleCache(2) mit einem Bild (Cache, Uncache,
+InitCache, SetData). ReleaseStgMedium gibt TYMED_MFPICT frei. Aufbau
+nach Wine-20020228 `defaulthandler.c`/`datacache.c` als Landkarte (dort
+startet der Handler keinen Server), Code eigen.
+Test: R_OLE Teil 2 mit R_OLESV (liefert jetzt auch CF_METAFILEPICT,
+linke Hälfte schwarz): OleCreate startet den Server, DoVerb mit
+SaveObject über den Handler, OleDraw in ein Speicher-DC (links schwarz,
+rechts weiß), OleSave, Close mit OnClose, danach läuft nichts mehr; die
+Datei hat „\2OlePres000“ und „Daten“; OleLoad ohne Server: GetExtent
+2000×1000 aus dem Bild, OleDraw gleich, GetData CF_METAFILEPICT aus dem
+Cache, Server weiter aus; DoVerb startet ihn neu (Load). In QEMU wie
+erwartet, Testreihe 42, Notepad pixelgleich. CLOCK.EXE auf Diskette 5
+(Diskette 3 voll). Offen: Verknüpfungen (Moniker, OleCreateLink*),
+OLE-Zwischenablage und Ziehen, In-Place-Aktivierung, OLE2DISP.
 
 ## Verlauf aus CLAUDE.md
 

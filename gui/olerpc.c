@@ -122,6 +122,14 @@ direkt:
     }
 }
 
+/* Methode k von o in der Task t (Objekte des Containers aus dem
+   Standard-Handler, gui/oledh.c - der laeuft auch in der Task des Servers,
+   wenn der seine Advise-Senke ruft); a = Argumente ohne this */
+DWORD ole_tcall(int t, PUNK o, WORD k, WORD nw, const WORD FAR *a)
+{
+    return xcall(t, o, k, nw, a);
+}
+
 /* ---- Beschreibung der Schnittstellen ----
    je Schnittstelle: Nummer (IID {0000nnnn-0000-0000-C000-000000000046}),
    Zahl der Methoden ab 3, Argumentworte je Methode (ohne this) und die

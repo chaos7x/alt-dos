@@ -35,6 +35,7 @@ static BYTE iid[16] = { 0, 0, 0, 0, 0, 0, 0, 0, 0xC0, 0, 0, 0, 0, 0, 0, 0x46 };
 static char s[160];
 static char path[144];
 static PU oo, ps, dob, stg;
+static T_RSM prsm;
 
 static const BYTE FAR *mkiid(WORD n)
 {
@@ -219,6 +220,139 @@ static void test(T_CCI pCCI, T_CREATE pCreate, T_RSM pRSM)
     REL(stg);
 }
 
+/* ---- Teil 2: Einbetten ueber den Standard-Handler ---- */
+typedef DWORD (FAR PASCAL *T_OCREATE)(const void FAR *, const void FAR *, DWORD, void FAR *, PU, PU,
+                                      PU FAR *);
+typedef DWORD (FAR PASCAL *T_OLOAD)(PU, const void FAR *, PU, PU FAR *);
+typedef DWORD (FAR PASCAL *T_OSAVE)(PU, PU, BOOL);
+typedef BOOL  (FAR PASCAL *T_ISRUN)(PU);
+typedef DWORD (FAR PASCAL *T_ODRAW)(PU, DWORD, HDC, const RECT FAR *);
+typedef DWORD (FAR PASCAL *T_OPEN)(LPCSTR, PU, DWORD, void FAR *, DWORD, PU FAR *);
+
+static void draw_check(LPCSTR k, T_ODRAW pDraw, PU o)
+{
+    HDC sdc = GetDC(0), mdc = CreateCompatibleDC(sdc);
+    HBITMAP bm = CreateCompatibleBitmap(sdc, 200, 100), old;
+    RECT rc;
+    old = SelectObject(mdc, bm);
+    PatBlt(mdc, 0, 0, 200, 100, WHITENESS);
+    SetRect(&rc, 0, 0, 200, 100);
+    wsprintf(s, "%s.oledraw", k);
+    lg_hex(s, pDraw(o, 1L, mdc, (const RECT FAR *)&rc));
+    wsprintf(s, "%s.links", k);
+    lg_hex(s, GetPixel(mdc, 50, 50) & 0xFFFFFFUL);
+    wsprintf(s, "%s.rechts", k);
+    lg_hex(s, GetPixel(mdc, 150, 50) & 0xFFFFFFUL);
+    SelectObject(mdc, old);
+    DeleteObject(bm);
+    DeleteDC(mdc);
+    ReleaseDC(0, sdc);
+}
+static void streams(LPCSTR k, PU st)
+{
+    PU stm = 0;
+    DWORD r = M(st, 4)(st, (LPCSTR)"\2OlePres000", (void FAR *)0, 0x10L, 0L, (PU FAR *)&stm);
+    wsprintf(s, "%s.olepres", k);
+    lg_hex(s, r);
+    REL(stm);
+    r = M(st, 4)(st, (LPCSTR)"Daten", (void FAR *)0, 0x10L, 0L, (PU FAR *)&stm);
+    wsprintf(s, "%s.daten", k);
+    lg_hex(s, r);
+    REL(stm);
+}
+static void teil2(HINSTANCE ho, HINSTANCE hs, T_CREATE pCreate)
+{
+    T_OCREATE pOC = (T_OCREATE)GetProcAddress(ho, "OleCreate");
+    T_OLOAD pOL = (T_OLOAD)GetProcAddress(ho, "OleLoad");
+    T_OSAVE pOS = (T_OSAVE)GetProcAddress(ho, "OleSave");
+    T_ISRUN pIR = (T_ISRUN)GetProcAddress(ho, "OleIsRunning");
+    T_ODRAW pDraw = (T_ODRAW)GetProcAddress(ho, "OleDraw");
+    T_OPEN pOpen = (T_OPEN)GetProcAddress(hs, "StgOpenStorage");
+    DWORD r, conn = 0;
+    long ext[2];
+    WORD fe[9], md[6];
+    short FAR *mp;
+    lg_group("t2.");
+    lg_yes("procs", pOC && pOL && pOS && pIR && pDraw && pOpen);
+    if (!(pOC && pOL && pOS && pIR && pDraw && pOpen))
+        return;
+    saves = shows = onclose = 0;
+    lg_dir(path, "OLE2.STG");
+    r = pCreate(path, 0x1012L, 0L, (PU FAR *)&stg);
+    lg_hex("stgcreate", r);
+    if (r)
+        return;
+    r = pOC((const void FAR *)clsid, (const void FAR *)mkiid(0x112), 1L, (void FAR *)0, (PU)&site,
+            stg, (PU FAR *)&oo);
+    lg_hex("olecreate", r);
+    if (r)
+        return;
+    lg_yes("laeuft", pIR(oo));
+    lg_hex("qi.persiststorage", M(oo, 0)(oo, (const void FAR *)mkiid(0x10A), (PU FAR *)&ps));
+    lg_hex("advise", M(oo, 19)(oo, (PU)&sink, (DWORD FAR *)&conn));
+    lg_hex("doverb", M(oo, 11)(oo, 0L, (void FAR *)0, (PU)&site, 0L, (WORD)0, (void FAR *)0));
+    lg_num("doverb.saveobject", saves);
+    draw_check("laufend", pDraw, oo);
+    lg_hex("olesave", pOS(ps, stg, TRUE));
+    lg_hex("close", M(oo, 6)(oo, 0L));
+    lg_num("close.onclose", onclose);
+    lg_yes("nach_close.laeuft", pIR(oo));
+    REL(ps);
+    lg_hex("unadvise", M(oo, 20)(oo, conn));
+    REL(oo);
+    REL(stg);
+
+    r = pOpen(path, (PU)0, 0x12L, (void FAR *)0, 0L, (PU FAR *)&stg);
+    lg_hex("stgopen", r);
+    if (r)
+        return;
+    streams("datei", stg);
+    r = pOL(stg, (const void FAR *)mkiid(0x112), (PU)&site, (PU FAR *)&oo);
+    lg_hex("oleload", r);
+    if (r) {
+        REL(stg);
+        return;
+    }
+    lg_yes("geladen.laeuft", pIR(oo));
+    ext[0] = ext[1] = 0;
+    lg_hex("getextent", M(oo, 18)(oo, 1L, (long FAR *)ext));
+    wsprintf(lg_buf, "%ld %ld", ext[0], ext[1]);
+    lg_raw("getextent.wert", lg_buf);
+    draw_check("ohne_server", pDraw, oo);
+    lg_hex("qi.dataobject", M(oo, 0)(oo, (const void FAR *)mkiid(0x10E), (PU FAR *)&dob));
+    fe[0] = CF_METAFILEPICT;
+    fe[1] = fe[2] = 0;
+    fe[3] = 1; fe[4] = 0;
+    fe[5] = 0xFFFF; fe[6] = 0xFFFF;
+    fe[7] = 32; fe[8] = 0;
+    r = M(dob, 3)(dob, (void FAR *)fe, (void FAR *)md);
+    lg_hex("getdata.mfpict", r);
+    if (!r) {
+        lg_num("getdata.tymed", md[0]);
+        mp = (short FAR *)GlobalLock((HGLOBAL)md[2]);
+        if (mp) {
+            wsprintf(lg_buf, "mm %d ext %d %d mf %s", mp[0], mp[1], mp[2], mp[3] ? (LPSTR)"ja" : (LPSTR)"nein");
+            lg_raw("getdata.bild", lg_buf);
+            GlobalUnlock((HGLOBAL)md[2]);
+        }
+        prsm((void FAR *)md);
+    }
+    lg_yes("nach_getdata.laeuft", pIR(oo));
+    REL(dob);
+    lg_hex("qi.persiststorage2", M(oo, 0)(oo, (const void FAR *)mkiid(0x10A), (PU FAR *)&ps));
+    saves = 0;
+    lg_hex("doverb2", M(oo, 11)(oo, 0L, (void FAR *)0, (PU)&site, 0L, (WORD)0, (void FAR *)0));
+    lg_yes("doverb2.laeuft", pIR(oo));
+    lg_num("doverb2.saveobject", saves);
+    lg_hex("close2", M(oo, 6)(oo, 0L));
+    REL(ps);
+    REL(oo);
+    streams("ende", stg);
+    REL(stg);
+    lg_num("site.refs", site.refs);
+    lg_num("sink.refs", sink.refs);
+}
+
 int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
 {
     HINSTANCE hc, ho, hs, hsh;
@@ -258,7 +392,10 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
         pSet(1L, CK, 1L, "R_OLE Testserver", 16L);
         lg_dir(path, "R_OLESV.EXE");
         pSet(1L, CK "\\LocalServer", 1L, path, (DWORD)lstrlen(path));
+        prsm = pRSM;
         test(pCCI, pCreate, pRSM);
+        teil2(ho, hs, pCreate);
+        lg_group("");
         lg_hex("regdel", pDel(1L, CK));
         pUninit();
     }

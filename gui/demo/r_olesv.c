@@ -224,6 +224,27 @@ static DWORD METH do_getdata(PU t, WORD FAR *fe, WORD FAR *md)
     LPSTR p;
     (void)t;
     task_log("sv.getdata");
+    if (fe[0] == CF_METAFILEPICT) {             /* Bild: linke Haelfte schwarz */
+        HDC mdc = CreateMetaFile(0);
+        HMETAFILE mf;
+        METAFILEPICT FAR *mp;
+        SetWindowOrg(mdc, 0, 0);
+        SetWindowExt(mdc, 2000, 1000);
+        SelectObject(mdc, GetStockObject(BLACK_BRUSH));
+        Rectangle(mdc, 0, 0, 1000, 1000);
+        mf = CloseMetaFile(mdc);
+        h = GlobalAlloc(GMEM_MOVEABLE | GMEM_SHARE, sizeof(METAFILEPICT));
+        mp = (METAFILEPICT FAR *)GlobalLock(h);
+        mp->mm = MM_ANISOTROPIC;
+        mp->xExt = 2000;
+        mp->yExt = 1000;
+        mp->hMF = mf;
+        GlobalUnlock(h);
+        md[0] = 32; md[1] = 0;                  /* TYMED_MFPICT */
+        md[2] = (WORD)h; md[3] = 0;
+        md[4] = md[5] = 0;
+        return 0;
+    }
     if (fe[0] != CF_TEXT)
         return 0x80040064UL;                    /* DV_E_FORMATETC */
     wsprintf(s, "Hallo aus Task %04X", (WORD)GetCurrentTask());
