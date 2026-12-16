@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
 # Optimierungsliste (Schritt 2 des Fahrplans)
 
-Stand 15.12.2026 (A1, C1 erledigt, D2 für DOS-Boxen). Auftrag des Nutzers (13.12.2026, freigegeben mit dem
+Stand 16.12.2026 (A1, B1, B7, C1 erledigt, D2 für DOS-Boxen). Auftrag des Nutzers (13.12.2026, freigegeben mit dem
 Fahrplan am 15.12.2026): erst eine Liste konkreter Stellen im C-Code,
 dann abarbeiten. **Stabilität geht vor Tempo** – keine riskanten
 Schalter oder Kniffe, C vor Assembler, jede Optimierung mit Testreihe
@@ -29,7 +29,8 @@ nennt nur, was offen ist. Spalte **5.x**: lohnt den Rückport.
 
 | # | Stelle | Befund | Vorschlag | Risiko | 5.x |
 |---|---|---|---|---|---|
-| B1 | Profil | Die letzten Profile (03.12.2026) betrafen Shell, Rechner, Notizen; für PowerPoint/Office gibt es keins. Die Stichproben-Kopie von 86Box ging mit dem Container verloren. | Stichproben von CS:EIP wieder einrichten: in QEMU über den Monitor (schnell, für Verhältnisse) und in 86Box (für Zeiten), Zuordnung über `build/gui.map`. Erst danach an einzelnen Funktionen drehen. | keins | – |
+| B1 | Profil | **Erledigt** (16.12.2026): `SET PROFILE=ON` + `SET PROCFS=P:` (Ring `P:\PROFILE`, 100 Hz, 163 s), Auswertung `tools/profsym.py`; statische Funktionen über `wcc -d1` + `wdis -s`. 86Box 386DX/40 4 MB, PowerPoint 4.0 legt in Schleife neue Folien an: von 6.825 belegten Stichproben 2.980 im Bitblt-Kern (`blt_i` 988, `fast_row` 935, `rowput` 609, Stauchen 256, `ropb` 113), dann `gfx_fill` 693, `gdi_patbits` 308, `gdi_save` 255, `clip_window` 221, `sys_bitmap` 185, `__U4M` 144. Der allgemeine Weg von `blt_i` lief für SRCPAINT (EEh) mit 16 Farben je Bildpunkt (`rowget`/`ropb`/`rowput`). | – | – |
+| B7 | `gui/gdi.c` `blt_i`: BitBlt mit zwei Operanden in 16 Farben | Siehe B1: Rasteroperationen mit Quelle und Ziel (SRCPAINT, SRCAND, SRCINVERT, MERGEPAINT …) gingen Bildpunkt für Bildpunkt, nur reines Kopieren hatte den Ebenenweg `fast_row`. | **Erledigt** (16.12.2026): `fast_row78` – Ebene für Ebene byteweise (8 Bildpunkte), Quelle/Ziel/Muster vorher und Ergebnis nachher über die 7/8-Vertauschung (`m78`, wie `w78` je Bildpunkt), Rasteroperation je Byte (`rop8`, häufige direkt, sonst `ropb`). Nur ungestreckt, 4 Ebenen (Quelle 4 oder 1 Ebene), Zeilen bis 84 Byte, sonst der alte Weg. R_GDI in QEMU gleich wie vorher (37 ungeklärt wie zuvor, meist Ellipsen und Nullstift). 86Box 386DX/40 4 MB PowerPoint, gleiche Folienzahl je Fenster: Bitblt-Kern 2.980 -> 1.255 Stichproben (`blt_i`+`rowput`+`rowget` 1.662 -> `fast_row78`+`m78`+`rop8`+`blt_i` 302). | niedrig | ja |
 | B2 | Textausgabe (`glyph`, `dglyph`, `bits_draw`, TrueType `ttint.c`) | Vorschlag nach Profil: PowerPoint zeichnet viel TrueType-Text (Platzhalter „Klicken Sie …“). Gerasterte Zeichen je Schrift/Größe zwischenspeichern, falls nicht schon vollständig. | erst B1 | niedrig–mittel | ja |
 | B3 | `gui/main.c` `fmemcpy`/`fmemset`/`fmemmove` | `fmemcpy`/`fmemset` schon `REP MOVSW`; `fmemmove` rückwärts (Überlappung, z. B. Einfügen in Listen/EDIT) ist eine Bytschleife in C. | Rückwärts mit `STD`/`REP MOVSB` (`#pragma aux`); unter `CPU386` vorwärts `REP MOVSD`, 286-Weg daneben. | niedrig | ja (rückwärts) |
 | B4 | Watcom-Schalter GUI | `GCFLAGS`/`GXFLAGS` `-2 -ox -s`; `-ox` = `-obmiler -s`. Nicht drin: `-oh` (Optimierung wiederholen), `-on` (ungenauere Gleitkomma – irrelevant), `-ot` ist Teil von `-ox`. | `-oh` probeweise für gdi.c/ttint.c, Code-Größe und Testreihe vergleichen. Kein `-oa`/`-oc` (Aliasing/Aufrufsprünge: riskant). | niedrig | ja |

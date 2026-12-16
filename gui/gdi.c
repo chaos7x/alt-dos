@@ -493,6 +493,7 @@ static BYTE crm[5], crv[5];             /* Masken einer Zeile (cur_row)  */
 #define CS_XOR(r) ((BYTE FAR *)MKFP(rb_sel, CS_OFF + 136 + (r) * 4))
 #define CUS(p, i) (((BYTE FAR *)MKFP(rb_sel, CS_OFF + 264))[(p) * 160 + (i)])
 #define CS_SIZE (264 + 4 * 160)
+#define W78_OFF (CS_OFF + CS_SIZE)      /* fast_row78: Zielebenen 4 x 84 */
 
 static short cs_hx(void) { return rb_sel ? CS_W(1) : 0; }
 static short cs_hy(void) { return rb_sel ? CS_W(2) : 0; }
@@ -5593,7 +5594,7 @@ int gdi_init(void)
     bm = (struct bmp FAR *)MKFP(i, 0);
     fmemset((void FAR *)bm, 0, NBM * sizeof(struct bmp));
     font_load();
-    rb_sel = seg_new(CS_OFF + CS_SIZE);         /* + Symbole, Zeiger     */
+    rb_sel = seg_new(W78_OFF + 4 * 84);         /* + Symbole, Zeiger, 78 */
     if (rb_sel) {                               /* Vorgabe: Pfeil        */
         for (p = 0; p < 32; p++) {
             WORD a = p < 16 ? cur_and[p] : 0xFFFF, v = p < 16 ? cur_xor[p] : 0;
@@ -6268,6 +6269,102 @@ static void fast_row(BYTE r3, short useS, short yy, short x0, short x1, short sx
     }
 }
 
+/* 16 Farben mit zwei echten Operanden (blt_i: nu >= 2): Windows rechnet
+   die Rasteroperation auf Ebenenbits, in denen 808080 = 0111 und C0C0C0 =
+   1000 ist, bei uns sind 7 und 8 vertauscht. Bis 15.12.2026 ging das nur
+   Punkt fuer Punkt ueber den allgemeinen Weg - in PowerPoint (SRCPAINT
+   der Symbole) der groesste Posten der Rechenzeit (PROFILE, 86Box
+   386DX/40). Hier byteweise ueber alle vier Ebenen: ein Punkt ist 7 oder
+   8 genau dann, wenn m78 sein Bit setzt; 7 <-> 8 heisst alle vier Bits
+   kippen. Also Quelle, Ziel und Pinsel mit ihrer Maske kippen, die
+   Operation je Ebene rechnen, das Ergebnis mit seiner Maske zurueck.
+   -> 0, wenn es nicht geht (allgemeiner Weg). */
+static BYTE m78(BYTE b0, BYTE b1, BYTE b2, BYTE b3)
+{
+    return (BYTE)((~b3 & b2 & b1 & b0) | (b3 & ~b2 & ~b1 & ~b0));
+}
+static BYTE rop8(BYTE r3, BYTE P, BYTE S, BYTE D)
+{
+    switch (r3) {
+    case 0xCC: return S;
+    case 0x88: return (BYTE)(S & D);
+    case 0x66: return (BYTE)(S ^ D);
+    case 0xEE: return (BYTE)(S | D);
+    case 0x22: return (BYTE)(~S & D);
+    case 0xBB: return (BYTE)(~S | D);
+    }
+    return (BYTE)ropb(r3, P, S, D);
+}
+static BYTE fast_row78(BYTE r3, short useS, short yy, short x0, short x1, short sx, short sy,
+                       PIX P, PIX dtx, PIX dbk)
+{
+    short b0 = x0 >> 3, b1 = (x1 - 1) >> 3, nb = b1 - b0 + 1, i, q, p, nq;
+    BYTE mf = (BYTE)(0xFF >> (x0 & 7)), ml = (BYTE)(0xFF << (7 - ((x1 - 1) & 7)));
+    BYTE FAR *dv[4];
+    BYTE FAR *sv[4];
+    if (!rb_sel || nb > 84 || tnp != 4)
+        return 0;
+    if (nb == 1)
+        mf &= ml;
+    if (gdir && (tscr || (useS && fsscr))) {
+        if (tscr)
+            dbeg(x0, yy, x1, yy + 1);
+        if (useS && fsscr)
+            dbeg(sx - 8, sy, sx + (x1 - x0) + 8, sy + 1);
+    }
+    /* Quellzeile(n) ausrichten wie fast_row: Byte i gehoert zu Ziel b0 + i */
+    nq = !useS ? 0 : fsnp == 1 ? 1 : 4;
+    for (q = 0; q < nq; q++) {
+        const BYTE FAR *row = fsnp != 1 ? fsb[q] + (WORD)sy * fsp : srow8(sy);
+        short pos = sx - (x0 & 7), j = pos >> 3, sh = pos & 7;
+        BYTE FAR *o2 = (BYTE FAR *)MKFP(rb_sel, q * 84);
+        BYTE a, c;
+        if (fsscr && gdir)
+            plsel((BYTE)q);
+        a = (j >= 0 && j < (short)fsp) ? row[j] : 0;
+        for (i = 0; i < nb; i++) {
+            j++;
+            c = (j >= 0 && j < (short)fsp) ? row[j] : 0;
+            o2[i] = sh ? (BYTE)((a << sh) | (c >> (8 - sh))) : a;
+            a = c;
+        }
+    }
+    for (p = 0; p < 4; p++) {           /* Ziel einmal je Ebene lesen    */
+        sv[p] = (BYTE FAR *)MKFP(rb_sel, (fsnp == 1 ? 0 : p) * 84);
+        dv[p] = (BYTE FAR *)MKFP(rb_sel, W78_OFF + p * 84);
+        PL(p);
+        fmemcpy(dv[p], TBR(p, yy) + b0, nb);
+    }
+    for (i = 0; i < nb; i++) {
+        BYTE s4[4], d4[4], p4[4], r4[4], m, ms, md, mp, mr;
+        for (p = 0; p < 4; p++) {
+            BYTE sb = 0;
+            if (useS) {
+                sb = sv[p][i];
+                if (fsnp == 1)          /* einfarbig: 1 = Hintergrund    */
+                    sb = (BYTE)(((dbk >> p) & 1 ? sb : 0) | ((dtx >> p) & 1 ? ~sb : 0));
+            }
+            s4[p] = sb;
+            d4[p] = dv[p][i];
+            p4[p] = blt_pd ? pbv[p][(yy - blt_poy) & 7] : (BYTE)((P >> p) & 1 ? 0xFF : 0);
+        }
+        ms = m78(s4[0], s4[1], s4[2], s4[3]);
+        md = m78(d4[0], d4[1], d4[2], d4[3]);
+        mp = m78(p4[0], p4[1], p4[2], p4[3]);
+        for (p = 0; p < 4; p++)
+            r4[p] = rop8(r3, (BYTE)(p4[p] ^ mp), (BYTE)(s4[p] ^ ms), (BYTE)(d4[p] ^ md));
+        mr = m78(r4[0], r4[1], r4[2], r4[3]);
+        m = i == 0 ? mf : i == nb - 1 ? ml : 0xFF;
+        for (p = 0; p < 4; p++)
+            dv[p][i] = (BYTE)((d4[p] & ~m) | ((r4[p] ^ mr) & m));
+    }
+    for (p = 0; p < 4; p++) {           /* und zurueck                   */
+        PL(p);
+        fmemcpy(TBR(p, yy) + b0, dv[p], nb);
+    }
+    return 1;
+}
+
 /* BitBlt/StretchBlt: Rasteroperation (Ternaercode von Windows) Bit fuer
    Bit auf den Farbnummern; einfarbig <-> Farbe wie Windows: Quelle
    einfarbig: 1 = Hintergrund-, 0 = Textfarbe des Ziels; Ziel einfarbig:
@@ -6516,6 +6613,37 @@ static BOOL blt_i(HDC hd, short x, short y, short w, short h,
             gdi_dirty(c.left, c.top, c.right, c.bottom);
         }
         return 1;
+    }
+    /* 16 Farben, zwei echte Operanden, sonst wie oben: byteweise ueber
+       alle Ebenen (fast_row78) statt Punkt fuer Punkt */
+    if (nu >= 2 && SW == W && SH == H && !mx && !my && rb_sel && tnp == 4 &&
+        (!useS || (SX >= 0 && SY >= 0 && SX + W <= fsw && SY + H <= fsh &&
+                   (fsnp == 4 || fsnp == 1)))) {
+        for (k = 0; k < d->c.n; k++) {
+            RECT c = d->c.r[k], q;
+            q.left = X; q.top = Y; q.right = X + W; q.bottom = Y + H;
+            rect_and(&c, &q);
+            if (c.left >= c.right || c.top >= c.bottom || c.right - c.left > 84 * 8 - 16)
+                break;
+        }
+        if (k == d->c.n) {
+            nmint = 0;                  /* ropb: gesetzte Minterme       */
+            for (k = 0; k < 8; k++)
+                if (r3 & (1 << k))
+                    mint[nmint++] = (BYTE)k;
+            for (k = 0; k < d->c.n; k++) {
+                RECT c = d->c.r[k], q;
+                q.left = X; q.top = Y; q.right = X + W; q.bottom = Y + H;
+                rect_and(&c, &q);
+                if (c.left >= c.right || c.top >= c.bottom)
+                    continue;
+                for (yy = c.top; yy < c.bottom; yy++)
+                    fast_row78(r3, useS, yy, c.left, c.right, SX + (c.left - X), SY + (yy - Y),
+                               P, dtx, dbk);
+                gdi_dirty(c.left, c.top, c.right, c.bottom);
+            }
+            return 1;
+        }
     }
     /* Strecken/Stauchen wie Windows 3.1 (R_GDI GDI.Stretch.*): Quellpunkt
        je Zielpunkt aus sm_e; BLACKONWHITE/WHITEONBLACK fassen beim
