@@ -317,6 +317,17 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   sauber, Inhalte gleich), Strom weg nach COPY (Datei fehlt, Dateisystem
   stimmig, Sauber-Bit gelöscht -> AUTOCHECK), CHKDSK /F, zwei XCOPY
   gleichzeitig, Diskette mit 4 MB RAM.
+  Fehler behoben (16.12.2026, Fund beim PowerPoint-Profil in 86Box):
+  `bc_flush_some` zählt Fehlgriffe über Aufrufe hinweg und setzt nach
+  einer ganzen Runde ohne Fund `bc_ndirty` auf 0. Wurde ein Block erst
+  geändert, nachdem die Runde an ihm vorbei war, galt er als gesehen und
+  blieb bis zum nächsten Schreiben nur im Speicher – nach dem Abschalten
+  fehlten Teile einer Minuten vorher kopierten Datei (Cluster voller
+  Nullen, Verzeichnis und FAT stimmten). Jetzt beginnt jedes verzögerte
+  Schreiben die Runde neu, ein Block mitten im Schreiben zählt nicht als
+  Fehlgriff. Geprüft: QEMU (Kopien, dann hart beendet: alle gleich, fsck
+  sauber), 86Box 386DX/40 4 MB (Kopie unter PowerPoint, 30 s später
+  abgeschaltet: vollständig).
   Vorbereitung dynamischer Cache (Wunsch des Nutzers, für 6.0): Daten in
   Stücken zu 16 KB (`bc_unit[]`, 8 Blöcke je Stück, `BC_LIN(i)`), nicht
   mehr am Stück; fehlende Stücke = Blöcke mit dev -2. mem.c ruft bei

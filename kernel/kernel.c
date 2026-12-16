@@ -5684,6 +5684,7 @@ struct bce {
 unsigned              bc_n, bc_ndirty;
 static unsigned       bc_wsel, bc_hand, bc_delay;
 static unsigned long  bc_since, bc_grow_t;
+static unsigned bc_fmiss;               /* bc_flush_some: Fehlgriffe     */
 /* Daten in einzelnen Seiten (4 KB = 2 Bloecke, 25.11.2026; vorher Stuecke
    zu 16 KB): bei Speichermangel gibt mem_alloc saubere Seiten zurueck
    (bc_reclaim), im Leerlauf waechst der Cache wieder (bc_regrow). Bloecke
@@ -6016,9 +6017,14 @@ static unsigned bc_fpos;
    ganzen Cache (8 MB = 4.096 Eintraege, ~40 ms auf dem 386) - bezahlt hat
    der, der gerade zufaellig rief (in 86Box: die GUI beim Neuzeichnen).
    bc_fmiss zaehlt ueber Aufrufe hinweg; erst eine ganze Runde ohne Fund
-   heisst: nichts mehr geaendert. */
+   heisst: nichts mehr geaendert. Jedes neue Verzoegert-Schreiben (blk_write)
+   setzt bc_fmiss auf 0 - sonst zaehlte ein Block, der erst geaendert wurde,
+   nachdem die Runde an ihm vorbei war, als gesehen: bc_ndirty fiel auf 0,
+   und er blieb bis zum naechsten Schreiben im Speicher (86Box, 16.12.2026:
+   Teile einer unter PowerPoint kopierten Datei fehlten nach dem Abschalten
+   noch Minuten spaeter). Ein Block, der gerade geschrieben wird (ref-Bit
+   80h), zaehlt nicht als Fehlgriff. */
 #define BC_FSCAN 256
-static unsigned bc_fmiss;
 static void bc_flush_some(unsigned max)
 {
     unsigned n;
@@ -6026,9 +6032,11 @@ static void bc_flush_some(unsigned max)
         unsigned i = bc_fpos;
         if (++bc_fpos >= bc_n)
             bc_fpos = 0;
-        if (BCE(i)->dev >= 0 && BCE(i)->dirty && !(BCE(i)->ref & 0x80)) {
-            bc_wb(i);
-            max--;
+        if (BCE(i)->dev >= 0 && BCE(i)->dirty) {
+            if (!(BCE(i)->ref & 0x80)) {
+                bc_wb(i);
+                max--;
+            }
             bc_fmiss = 0;
         } else if (++bc_fmiss >= bc_n) {    /* ganze Runde ohne Fund     */
             bc_ndirty = 0;
@@ -6307,6 +6315,7 @@ int blk_write(int dev, unsigned long lba)
                 bc_ndirty++;
             }
             BCE(i)->dirty |= bit;
+            bc_fmiss = 0;               /* Runde neu (bc_flush_some)     */
             lc_dev = dev;
             lc_lba = lba;
             return 0;
