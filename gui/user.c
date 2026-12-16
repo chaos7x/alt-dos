@@ -223,6 +223,11 @@ static struct wnd FAR *top_of(struct wnd FAR *w)
     return w;
 }
 
+/* Hoechster je belegte Platz in ww[] + 1 (waechst nur): CreateWindow
+   vergibt den ersten freien Platz, die Schleifen beim Clipping und
+   Ungueltigmachen muessen nicht ueber alle NWND Plaetze laufen */
+static WORD ww_top;
+
 /* Clipping: Bereich ohne die Fenster darueber */
 void clip_sub(struct clip FAR *c, const RECT FAR *s)
 {
@@ -264,7 +269,7 @@ void clip_and(struct clip FAR *c, const RECT FAR *r);
 void clip_window(HWND h, int client, struct clip FAR *c)
 {
     struct wnd FAR *w = wptr(h), FAR *t, FAR *p;
-    short i;
+    short i, top = ww_top;
     c->n = 1;
     rset(&c->r[0], 0, 0, SCR_W, SCR_H);
     if (!w)                                     /* Bildschirm (Desktop) */
@@ -287,8 +292,12 @@ void clip_window(HWND h, int client, struct clip FAR *c)
     }
     for (p = w; (p->style & WS_CHILD) && p->parent; ) {
         struct wnd FAR *q = wptr(p->parent);
+        HWND pp = p->parent;            /* fest je Ebene: nicht je Fenster */
+        WORD pz = p->z;                 /* ueber den fernen Zeiger lesen   */
+        RECT pr;
         if (!q)
             break;
+        pr = p->wr;
         /* Geschwister mit hoeherem Rang liegen darueber - ausser
            Rahmen-Statics (SS_BLACKFRAME..SS_WHITEFRAME): sie zeichnen nur
            ihren Rand (PowerPoint 4 legt einen ueber die AutoLayout-Auswahl
@@ -296,10 +305,10 @@ void clip_window(HWND h, int client, struct clip FAR *c)
            ganz weggeschnitten) und Gruppenrahmen (BS_GROUPBOX): das
            Office-4.2c-Setup legt "Verzeichnis aendern..." vor den Rahmen
            "Verzeichnis:", der Knopf blieb unsichtbar */
-        for (i = 0; i < NWND; i++) {
+        for (i = 0; i < top; i++) {
             struct wnd FAR *o = &ww[i];
-            if (o->used && o->visible && (o->style & WS_CHILD) && o != p &&
-                o->parent == p->parent && o->z > p->z && rover(&o->wr, &p->wr) &&
+            if (o->used && o->parent == pp && o->z > pz && o->visible &&
+                (o->style & WS_CHILD) && o != p && rover(&o->wr, &pr) &&
                 !(o->cls == 2 && (WORD)(o->style & 0x1F) >= 7 &&
                   (WORD)(o->style & 0x1F) <= 9) &&
                 !(o->cls == 1 && (o->style & 0x0F) == 7))
@@ -313,11 +322,14 @@ void clip_window(HWND h, int client, struct clip FAR *c)
         clip_and(c, &p->cr);
     }
     t = top_of(w);
-    for (i = 0; i < NWND; i++) {
+    {
+    WORD tz = t->z;
+    for (i = 0; i < top; i++) {
         struct wnd FAR *o = &ww[i];
-        if (!o->used || !o->visible || (o->style & WS_CHILD) || o == t || o->z <= t->z)
+        if (!o->used || o->z <= tz || !o->visible || (o->style & WS_CHILD) || o == t)
             continue;
         clip_sub(c, &o->wr);
+    }
     }
     /* WS_CLIPCHILDREN: nicht unter die eigenen Kinder zeichnen - die
        zeichnen sich selbst (vorher fuellte z. B. die Shell den Hinter-
@@ -329,9 +341,9 @@ void clip_window(HWND h, int client, struct clip FAR *c)
         short j;
         HWND me = HW(w - ww);
         k = *c;
-        for (i = 0; i < NWND; i++) {
+        for (i = 0; i < top; i++) {
             struct wnd FAR *o = &ww[i];
-            if (!o->used || !o->visible || !(o->style & WS_CHILD) || o->parent != me)
+            if (!o->used || o->parent != me || !o->visible || !(o->style & WS_CHILD))
                 continue;
             for (j = 0; j < k.n && !rover(&k.r[j], &o->wr); j++)
                 ;
@@ -797,11 +809,13 @@ static void invalidate(struct wnd FAR *w, const RECT FAR *r, int erase)
 static void inval_kids(struct wnd FAR *w, const RECT FAR *s)
 {
     short i;
-    for (i = 0; i < NWND; i++) {
+    HWND me = HW(w - ww);               /* einmal: w - ww ist eine Division */
+    short top = ww_top;
+    for (i = 0; i < top; i++) {
         struct wnd FAR *k = &ww[i];
         RECT r;
-        if (!k->used || !k->visible || !(k->style & WS_CHILD) ||
-            k->parent != HW(w - ww) || !rover(&k->wr, s))
+        if (!k->used || k->parent != me || !k->visible || !(k->style & WS_CHILD) ||
+            !rover(&k->wr, s))
             continue;
         if (s->left < k->cr.left || s->top < k->cr.top ||
             s->right > k->cr.right || s->bottom > k->cr.bottom)
@@ -3106,6 +3120,8 @@ static HWND cw_body(struct crs FAR *cs, DWORD ex, LPCSTR cname, LPCSTR title,
     fmemset(wxt[i], 0, WXN - 16);
     h = HW(i);
     w->used = 1;
+    if (i >= ww_top)
+        ww_top = i + 1;
     w->cls = c + 1;
     w->style = style & ~(WS_VISIBLE | WS_MINIMIZE | WS_MAXIMIZE);   /* erst nach */
     if (!(style & WS_CHILD))                    /* wie Windows (R_USER      */
