@@ -557,7 +557,7 @@ static void tmsg(int t, const char *a, const char *b, const char *c)
 /* Speicher fuer Programme: reicht er nicht, zuerst geparkte DOS-Boxen
    (BOX_PARK, wie NTVDM offen gehalten - je ~750 KB) aufgeben; ihr
    Besitzer startet beim naechsten DOS-Programm eben eine neue */
-static unsigned char park_owner[NBOX];    /* je Box: Besitzer + 1 */
+unsigned char park_owner[NBOX];         /* je Box: Besitzer + 1 (boxld.c) */
 static int unpark(void)
 {
     int i;
@@ -1251,269 +1251,25 @@ static void tss_init(int t, unsigned long cr3)
                                            INT n faengt der Monitor (VME) */
 }
 
-/* DOS-Programm (.COM) in einer DOS-Box (V86, Phase 3 Stufe 1): eigenes
-   erstes MB, PSP bei 1000:0000, Programm ab 1000:0100, Stack am Ende des
-   64-KB-Segments mit 0 obenauf (RET -> INT 20h im PSP). */
-#define BOX_KB  640
-static unsigned box_kb = BOX_KB;        /* RMSIZE=: Speicher je Box (KB) */
-#define BOX_SEG 0x1000
-static unsigned char lcm_psp[256];                  /* Kontext */
-#define psp lcm_psp
-static int load_com(int t, int drive, const char *path)
-{
-    struct ifs_file f;
-    struct tss386 __far *ts;
-    unsigned long cr3;
-    pg_t tu;
-    unsigned tn, i;
-    const char __far *a;
-
-    if (ifs_open(drive, path, &f))
-        return EXEC_ERR_NOTFOUND;
-    if (f.size == 0 || f.size > 0xFF00UL - 0x100)
-        return EXEC_ERR_FORMAT;
-    cr3 = v86_create(t, BOX_KB);
-    if (!cr3)
-        return EXEC_ERR_NOMEM;
-    tn = UNITS(f.size);
-    tu = mem_alloc(tn);
-    if (!tu) {
-        v86_destroy(t);
-        return EXEC_ERR_NOMEM;
-    }
-    scratch_map(PG_LIN(tu), tn * MEM_PAGE - 1);
-    if (ifs_read(&f, 0, SCRATCH, 0, (unsigned)f.size) != (int)f.size) {
-        mem_free(tu, tn);
-        v86_destroy(t);
-        return EXEC_ERR_NOTFOUND;
-    }
-    v86_copy(t, ((unsigned long)BOX_SEG << 4) + 0x100, SCRATCH, 0, (unsigned)f.size);
-    mem_free(tu, tn);
-
-    for (i = 0; i < 256; i++)
-        psp[i] = 0;
-    psp[0] = 0xCD;                              /* INT 20h               */
-    psp[1] = 0x20;
-    psp[2] = (unsigned char)((BOX_KB * 64) & 0xFF);     /* Speicherende  */
-    psp[3] = (unsigned char)((BOX_KB * 64) >> 8);
-    a = TARGS(t);
-    i = 0;
-    if (*a)
-        psp[0x81 + i++] = ' ';                  /* wie DOS: Leerzeichen vorn */
-    for (; *a && i < 126; i++)
-        psp[0x81 + i] = *a++;
-    psp[0x80] = (unsigned char)i;
-    psp[0x81 + i] = 13;
-    v86_copy(t, (unsigned long)BOX_SEG << 4, KDATA, (unsigned)psp, 256);
-
-    task[t].v86 = 1;
-    task[t].lfn = 0;
-    task[t].img_unit = task[t].code_unit = 0;
-    ts = TSS(t);
-    tss_init(t, cr3);
-    ts->cs = ts->ss = ts->ds = ts->es = BOX_SEG;
-    ts->eip = 0x100;
-    ts->esp = 0xFFFE;
-    ts->eflags = 0x00020202UL;          /* VM, IF (echt; das IF der Box  */
-    return 0;                           /* fuehrt v86.c), IOPL 0         */
-}
-#undef psp
-
-/* Startabbild (.IMG, Diskette mit Bootsektor) in einer DOS-Box: der
-   Bootsektor kommt nach 0000:7C00 und startet wie auf einem echten PC
-   (DL = 0); INT 13h fuer Laufwerk 0 liest aus der Datei (v86.c ueber
-   box_ctl BOX_READ). So startet die Box FreeDOS und spaeter auch andere
-   DOS-Versionen aus ihren Abbildern. */
-static struct ifs_file box_img[NBOX];
+/* DOS-Box anlegen: .COM (load_com), Startabbild (load_img), eigener
+   Box-Kern (load_cm), DOSBOX.INI (ini_noframe) und Codepage der Box
+   (box_cp) stehen seit 16.12.2026 in boxld.c (KTEXT4, docs/OPTIMIERUNG.md
+   C4); die Daten hier */
+unsigned box_kb = BOX_KB;               /* RMSIZE=: Speicher je Box (KB) */
+unsigned char lcm_psp[256];             /* Kontext (load_com)            */
+struct ifs_file box_img[NBOX];          /* Startabbild je Box            */
 unsigned char box_sec[512];             /* Sektorpuffer fuer v86.c       */
-
-/* DOSBOX.INI beim Anlegen einer Box: soll sie einen EMS-Rahmen haben?
-   Der Rahmen steht fest, bevor FreeDOS die UMBs verteilt - also hier und
-   nicht erst bei EMS_MEMORY_LIMIT je Programm (BOXSHELL). Kein Rahmen bei
-   EMS_MEMORY_LIMIT=0 oder EMS_FRAME_LOCATION=NONE (wie OS/2) unter [*]
-   oder unter [NAME.EXT] des gestarteten Programms (geht vor). */
 extern unsigned char ems_nf[];
-static char box_prog[13];               /* load_dos: "NAME.EXT", sonst "" */
-static char ini_img[13];                /* DOS_IMAGE= (in \DOS\MDOS), sonst "" */
+char box_prog[13];                      /* load_dos: "NAME.EXT", sonst "" */
+char ini_img[13];                       /* DOS_IMAGE= (in \DOS\MDOS), sonst "" */
 char box_iname[NBOX][13];              /* Abbild je Box (box_reuse, v86.c) */
-
-static int ini_key(const char __far *l, const char *k)
-{
-    while (*k && up(*l) == *k)
-        l++, k++;
-    if (*k)
-        return 0;
-    while (*l == ' ' || *l == '\t')
-        l++;
-    return *l == '=';
-}
-
-static const char __far *ini_val(const char __far *l)
-{
-    while (*l && *l != '=')
-        l++;
-    if (*l)
-        l++;
-    while (*l == ' ' || *l == '\t')
-        l++;
-    return l;
-}
-
-static int ini_noframe(void)
-{
-    struct ifs_file f;
-    unsigned sel, n, i, k;
-    int sec = 0, res = 0, own = 0, v;
-    char __far *b;
-    const char __far *l;
-    const char __far *w;
-
-    int iown = 0;
-    ini_img[0] = 0;
-    if (boot_f5 || ifs_open(sys_drive, "\\DOS\\MDOS\\DOSBOX.INI", &f) || !(sel = kseg_alloc(4096)))
-        return 0;
-    n = f.size > 4095 ? 4095 : (unsigned)f.size;
-    b = MK_FP(sel, 0);
-    if (ifs_read(&f, 0, sel, 0, n) != (int)n)
-        n = 0;
-    b[n] = 0;
-    for (i = 0; i < n; ) {
-        l = b + i;
-        while (i < n && b[i] != '\r' && b[i] != '\n')
-            i++;
-        b[i] = 0;                       /* Zeile abschliessen          */
-        while (i < n && (b[i] == 0 || b[i] == '\r' || b[i] == '\n'))
-            i++;
-        while (*l == ' ' || *l == '\t')
-            l++;
-        if (*l == '[') {
-            l++;
-            if (l[0] == '*' && l[1] == ']')
-                sec = 1;
-            else {
-                for (k = 0; box_prog[k] && up(l[k]) == box_prog[k]; k++)
-                    ;
-                sec = box_prog[0] && !box_prog[k] && l[k] == ']' ? 2 : 0;
-            }
-            continue;
-        }
-        if (!sec)
-            continue;
-        if (ini_key(l, "DOS_IMAGE") ||      /* anderes DOS (MKDOSIMG)    */
-            ini_key(l, "DOS_KERNEL")) {     /* bzw. eigener Kern (.SYS)  */
-            if (sec == 2 || !iown) {
-                w = ini_val(l);
-                for (k = 0; k < 12 && w[k] > ' ' && w[k] != ';'; k++)
-                    ini_img[k] = (char)up(w[k]);
-                ini_img[k] = 0;
-                iown = sec == 2;
-            }
-            continue;
-        }
-        if (ini_key(l, "EMS_MEMORY_LIMIT")) {
-            w = ini_val(l);
-            v = w[0] == '0' && (w[1] < '0' || w[1] > '9');
-        } else if (ini_key(l, "EMS_FRAME_LOCATION")) {
-            w = ini_val(l);
-            v = up(w[0]) == 'N';
-        } else
-            continue;
-        if (sec == 2) {
-            res = v;
-            own = 1;
-        } else if (!own)
-            res = v;
-    }
-    mem_free(desc_base(&gdt[sel >> 3]) >> 12, 1);
-    gdt[sel >> 3].access = 0;
-    return res;
-}
-
-static int load_img(int t, int drive, const char *path)
-{
-    struct tss386 __far *ts;
-    unsigned long cr3;
-    int i;
-
-    if (ifs_open(drive, path, &box_img[t]))
-        return EXEC_ERR_NOTFOUND;
-    if (box_img[t].size < 40UL * 512)
-        return EXEC_ERR_FORMAT;
-    if (ifs_read(&box_img[t], 0, KDATA, (unsigned)box_sec, 512) != 512)
-        return EXEC_ERR_NOTFOUND;
-    if (box_sec[510] != 0x55 || box_sec[511] != 0xAA)
-        return EXEC_ERR_FORMAT;
-    for (i = 0; i < NBOX; i++)          /* Speicher knapp: geparkte Boxen */
-        if (park_owner[i] && mem_avail_kb() < box_kb * 4UL) {   /* zuerst */
-            park_owner[i] = 0;
-            task_end(i);
-        }
-    ems_nf[t] = (unsigned char)ini_noframe();   /* vor v86_create (EFR) */
-    cr3 = v86_create(t, box_kb);
-    if (!cr3)
-        return EXEC_ERR_NOMEM;
-    box_prog[0] = 0;
-    v86_copy(t, 0x7C00, KDATA, (unsigned)box_sec, 512);
-    v86_disk(t, *(unsigned *)(box_sec + 0x18), *(unsigned *)(box_sec + 0x1A),
-             (unsigned)(box_img[t].size >> 9));
-    task[t].v86 = 1;
-    task[t].lfn = 0;
-    task[t].img_unit = task[t].code_unit = 0;
-    ts = TSS(t);
-    tss_init(t, cr3);                   /* CS=DS=ES=SS=0, DL=0           */
-    ts->esp0 -= 16;                     /* DPMI: Platz fuer den V86-Rahmen */
-    ts->eip = 0x7C00;
-    ts->esp = 0x7C00;
-    ts->eflags = 0x00020202UL;
-    return 0;
-}
-
-/* Eigener Box-Kern ATDOSCM.SYS (docs/DOSKERN.md Stufe 2): ohne Abbild und
-   Bootsektor direkt nach 0070:0000 der Box, Start dort mit CS = DS = ES =
-   SS = 0070h. Er startet BOXSHELL wie ein DOS seine SHELL=. */
-#define CM_SEG  0x70                    /* wie IO.SYS (MS-DOS-MEM rechnet ab 0070h) */
-static int load_cm(int t, int drive, const char *path)
-{
-    struct tss386 __far *ts;
-    unsigned long cr3, o;
-    unsigned k;
-    int i;
-
-    if (ifs_open(drive, path, &box_img[t]))
-        return EXEC_ERR_NOTFOUND;
-    if (box_img[t].size < 512 || box_img[t].size > 0xFE00UL)
-        return EXEC_ERR_FORMAT;
-    for (i = 0; i < NBOX; i++)          /* Speicher knapp: geparkte Boxen */
-        if (park_owner[i] && mem_avail_kb() < box_kb * 4UL) {   /* zuerst */
-            park_owner[i] = 0;
-            task_end(i);
-        }
-    ems_nf[t] = (unsigned char)ini_noframe();   /* vor v86_create (EFR) */
-    cr3 = v86_create(t, box_kb);
-    if (!cr3)
-        return EXEC_ERR_NOMEM;
-    box_prog[0] = 0;
-    for (o = 0; o < box_img[t].size; o += k) {
-        k = box_img[t].size - o > 512 ? 512 : (unsigned)(box_img[t].size - o);
-        if (ifs_read(&box_img[t], o, KDATA, (unsigned)box_sec, k) != (int)k) {
-            v86_destroy(t);
-            return EXEC_ERR_NOTFOUND;
-        }
-        v86_copy(t, ((unsigned long)CM_SEG << 4) + o, KDATA, (unsigned)box_sec, k);
-    }
-    v86_disk(t, 9, 2, 0);               /* kein Startabbild: INT 13h leer */
-    task[t].v86 = 1;
-    task[t].lfn = 0;
-    task[t].img_unit = task[t].code_unit = 0;
-    ts = TSS(t);
-    tss_init(t, cr3);
-    ts->esp0 -= 16;                     /* DPMI: Platz fuer den V86-Rahmen */
-    ts->cs = ts->ds = ts->es = ts->ss = CM_SEG;
-    ts->eip = 0;
-    ts->esp = 0xFFFE;
-    ts->eflags = 0x00020202UL;
-    return 0;
-}
+int __far load_com(int t, int drive, const char *path);
+int __far load_img(int t, int drive, const char *path);
+int __far load_cm(int t, int drive, const char *path);
+int __far ini_noframe(void);
+unsigned __far box_cp(unsigned c, unsigned cp);
+void __far kf_tss_init(int t, unsigned long cr3) { tss_init(t, cr3); }
+void __far kf_task_end(int t) { task_end(t); }
 
 /* DOS-Programm? .COM, .BAT und .EXE ohne FX-Kopf laufen in einer
    FreeDOS-Box (wie NT: in derselben Sitzung, Aufrufer wartet) */
@@ -1755,30 +1511,6 @@ static int split_cmd(const char *cmd, char *path, char *name, char __far *args)
 static unsigned char dos_session;
 static unsigned box_ctry;               /* COUNTRY= fuer die DOS-Box (0 = 049) */
 
-/* Codepage fuer die Box: nur Paare, die die COUNTRY.SYS von FreeDOS kennt
-   (850 und 858 hat jedes Land), sonst 850 */
-static unsigned box_cp(unsigned c, unsigned cp)
-{
-    int ok;
-    switch (cp) {
-    case 850: case 858: ok = 1; break;
-    case 437: ok = !(c == 2 || c == 36 || c == 38 || c == 40 || c == 42 || c == 45 ||
-                     c == 47 || c == 48 || c == 90 || (c >= 351 && c <= 999 &&
-                     c != 352 && c != 353 && c != 356 && c != 358));
-              break;
-    case 852: ok = c == 7 || c == 36 || c == 38 || c == 40 || c == 42 || c == 48 ||
-                   c == 355 || (c >= 381 && c <= 387 && c != 384) || c == 420 || c == 421;
-              break;
-    case 865: ok = c == 45 || c == 46 || c == 47 || c == 354 || c == 358; break;
-    case 737: ok = c == 30; break;
-    case 857: ok = c == 90; break;
-    case 860: ok = c == 351; break;
-    case 863: ok = c == 2; break;
-    case 866: ok = c == 7 || c == 359 || c == 380; break;
-    default:  ok = 0;
-    }
-    return ok ? cp : 850;
-}
 
 /* ---- Codepages (CODEPAGE=, CHCP) ----------------------------------------
    Wie OS/2: CODEPAGE=850,437 bereitet bis zu NCP Codepages vor, die erste

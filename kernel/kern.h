@@ -26,6 +26,7 @@
 #define NSES        32              /* Sitzungen hoechstens (6.5 Stufe 5b, vorher = NTASK) */
 #define NBOX        8               /* DOS-Boxen hoechstens: Taskplaetze 0..NBOX-1
                                        (Tabellen in v86.c, redir.c, vdd.c ...) */
+#define BOX_KB      640             /* Speicher je Box ohne RMSIZE= (KB) */
 #define NDRV        16              /* Geraetetreiber und IFS-Module; 6.3:
                                        6 -> 12 (Box-Module VCOM/VSB/VEMS/VEGA),
                                        12 -> 16 (Netz + Box-Module + SCSI) */

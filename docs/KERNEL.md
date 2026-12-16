@@ -160,6 +160,12 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   Thunk `kf_sleep_ticks`. Erstes Codesegment danach 62.923 Byte (2.597
   frei), KTEXT5 38.491. Geprüft wie in OPTIMIERUNG.md C1.
 
+- Box-Start nach KTEXT4 (16.12.2026, Optimierungsliste C4): `load_com`,
+  `load_img`, `load_cm`, `ini_noframe` und `box_cp` in `kernel/boxld.c`
+  (K4MODS, fern), Daten weiter in kernel.c, `BOX_KB` in kern.h, Thunks
+  `kf_tss_init`/`kf_task_end`. Erstes Codesegment danach 60.786 Byte
+  (4.734 frei). Geprüft wie in OPTIMIERUNG.md C4.
+
 - Stichproben (`SET PROFILE=ON`, 12.12.2026, Anlass: PowerPoint 4 auf
   dem 386DX/40 brauchte für eine neue Folie ~23 s statt ~3,5 s unter
   Windows 3.1 – die Schätzung über QEMU `-icount` lag weit daneben):
