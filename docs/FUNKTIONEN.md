@@ -2227,7 +2227,10 @@ eine invertierte Textzelle (`\DEMO\MAUSTEST.EXE` zeigt die Ereignisse).
 In Sitzungen ohne eigenes Mausprogramm arbeitet die Maus wie gpm unter
 Linux: linke Taste ziehen markiert Text, rechte oder mittlere Taste fügt
 ihn ein, als wäre er getippt. Die Zwischenablage gilt für alle Sitzungen
-und für EDIT (DosClipPut/DosClipGet).
+und für EDIT (DosClipPut/DosClipGet); es gibt sie auch ohne Maus (seit
+16.12.2026 mit der ersten Sitzung angelegt, vorher erst mit dem
+Maustreiber – ohne Maus ging Kopieren/Einfügen in Eingabefeldern der
+Oberfläche nicht).
 `SB16.SYS` spielt Ton über eine Sound Blaster (SB16: 8/16 Bit, mono/stereo
 bis 44,1 kHz; SB/SB Pro: 8 Bit mono bis 22 kHz) per Auto-Init-DMA in vier
 Abschnitten (Interrupt je Abschnitt); sucht an

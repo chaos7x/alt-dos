@@ -380,11 +380,15 @@ void __far vio_cls(int s)
     }
 }
 
+static void clip_init(void);
+
 int __far vio_open(const char *title)
 {
     int s;
     pg_t u;
 
+    clip_init();                /* Ablage auch ohne Maus (Win16-Eingabefelder,
+                                   Kopieren zwischen Programmen) */
     for (s = 0; s < NSES; s++)
         if (!ses[s].used)
             break;
@@ -1063,7 +1067,8 @@ static void ptr_draw(void)
     p_drawn = 1;
 }
 
-/* Zwischenablage anlegen (einmal, beim Start) */
+/* Zwischenablage anlegen (einmal, mit der ersten Sitzung beim Start;
+   vorher erst mit dem Maustreiber - ohne Maus ging Kopieren nicht) */
 static void clip_init(void)
 {
     if (!clip_sel)
