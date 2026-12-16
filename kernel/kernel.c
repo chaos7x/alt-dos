@@ -2176,7 +2176,7 @@ static void task_end(int t)
     seg_drop_sw(t, 1);                          /* ausgelagert (5.4)     */
     if (task[t].nemods)
         ne_task_end(t);                         /* DLLs (NE-Lader, 5.6)  */
-    ne_ihnd[t] = 0;
+    ne_hreset(t);
     if (task[t].img_unit) {
         mem_free(task[t].img_unit, task[t].img_cnt);
         image_units -= task[t].img_cnt;
@@ -6716,7 +6716,7 @@ unsigned __far kf_seg_free(int t, unsigned sel) { return seg_free(t, sel); }
 void __far kf_klog(unsigned sel, unsigned off, unsigned n) { klog(sel, off, n); }
 int __far kf_user_str(unsigned sel, unsigned off, char *buf, int max) { return user_str(sel, off, buf, max); }
 int __far kf_resolve(int t, const char *in, int *d, char *out) { return resolve(t, in, d, out); }
-/* start.asm exc13: #GP aus Ring 3 -> INT n an den Handler (SEG_INTHND) */
+/* start.asm r3_try: Ausnahme aus Ring 3 -> Handler des Programms (neload.c) */
 unsigned gp_r3(unsigned *f) { return current >= 0 && !ne_r3int(current, f); }
 void __far kf_shr_memfree(unsigned u, unsigned units)
 {

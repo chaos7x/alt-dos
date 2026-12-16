@@ -1388,7 +1388,13 @@ out:
 /* ---- FAPI_SEGCTL (GUI, docs/GUI-WIN16.md): Segmente fuer einen Lader im
    Ring 3 (Win16-Programme im GUI-Prozess) ---------------------------- */
 unsigned long ne_ihnd[NTASK];           /* SEG_INTHND: CS << 16 | IP, 0 aus */
+unsigned long ne_nphnd[NTASK];          /* SEG_NPHND (Laden bei Bedarf)   */
+static unsigned short ne_xcpt[NTASK][4];   /* SEG_XCPTHND: IP, CS, SP, SS  */
+static unsigned short ne_sel40s[NTASK]; /* SEG_SEL40: Ersatz fuer 0040h   */
+int __far kf_user_ok(unsigned sel, unsigned off, unsigned len, int write);
 
+/* eigener Eintrag (kein Alias, nicht geteilt); P = 0 gilt nur bei Code
+   als belegt (SEG_ABSENT) - fehlende Daten hat die Auslagerung (5.4) */
 static struct desc __far *own_seg(int t, unsigned sel)
 {
     unsigned idx = sel >> 3;
@@ -1396,22 +1402,154 @@ static struct desc __far *own_seg(int t, unsigned sel)
     if (!(sel & 4) || idx < 2 || idx >= nldt || SH(idx))
         return 0;
     d = LDT(t, idx);
-    if (!(d->access & 0x80) || (d->rsv & D_ALIAS))
-        return 0;                       /* frei, ausgelagert, Alias       */
+    if (!d->access || (d->rsv & D_ALIAS) ||
+        (!(d->access & 0x80) && (d->access & 0x18) != 0x18))
+        return 0;                       /* frei, Alias, ausgelagert       */
     return d;
 }
 
-unsigned __far ne_segctl(int t, unsigned op, unsigned a, unsigned b)
+/* ---- Selektoren fuer Win16 (KERNEL.AllocSelector, SetSelectorBase, grosse
+   Bloecke; aus 6.6): nur eigene Eintraege, Basis/Grenze nur innerhalb
+   eigenen Speichers. 286: Grenze hoechstens 64 KB, Basis 24 Bit ---- */
+#define LDT_FIRST 2
+/* lineare Adresse lin in einem eigenen Segment (kein Alias)? */
+static int own_lin(int t, unsigned long lin)
+{
+    unsigned i;
+    struct desc __far *d;
+    unsigned long b;
+    for (i = LDT_FIRST; i < nldt; i++) {
+        d = LDT(t, i);
+        if ((d->access & 0x80) && !(d->rsv & D_ALIAS) && !SH(i) &&
+            lin >= (b = dbase(d)) && lin <= b + d->limit)
+            return 1;
+    }
+    return 0;
+}
+/* k freie LDT-Eintraege am Stueck -> erster, 0 = keine */
+static unsigned ldt_run(int t, unsigned k)
+{
+    unsigned i, j;
+    for (i = LDT_FIRST; i + k <= nldt; i++) {
+        for (j = 0; j < k && !LDT(t, i + j)->access && !SH(i + j); j++)
+            ;
+        if (j == k)
+            return i;
+        i += j;
+    }
+    return 0;
+}
+
+static unsigned sel_ops(int t, unsigned op, unsigned a, unsigned b, unsigned ds)
+{
+    struct desc __far *d, __far *e;
+    struct fapi_segdesc __far *q = MK_FP(ds, b);
+    unsigned i, k;
+    if (op == SEG_NEWSEL) {             /* a Eintraege, P = 0 (Daten)    */
+        if (!a || a > 64 || !(i = ldt_run(t, a)))
+            return FAPI_ERROR;
+        for (k = 0; k < a; k++)
+            desc_put(t, i + k, 0, 0, ACC_UDATA & 0x7F, 1);
+        return USEL(i);
+    }
+    if (op == SEG_HUGE) {               /* a * 256 Byte, Kacheln zu 64 KB */
+        unsigned long rest = (unsigned long)a << 8;
+        unsigned nt = (unsigned)((rest + 0xFFFFUL) >> 16), n;
+        pg_t u;
+        if (a < 2 || !(i = ldt_run(t, nt)))
+            return FAPI_ERROR;
+        u = kf_mem_get(a);              /* am Stueck, eine Einheit 256 B  */
+        if (!u)
+            return FAPI_ERROR;
+        for (k = 0; k < nt; k++, rest -= 0x10000UL) {
+            /* jede Kachel ein eigenes Segment (task_end/seg_free geben sie
+               einzeln frei); Grenze bis zum Blockende, hoechstens 64 KB */
+            n = rest > 0x10000UL ? 256 : (unsigned)(rest >> 8);
+            desc_put(t, i + k, PG_LIN(u + k * 256U), (unsigned)(rest > 0x10000UL ? 0xFFFFUL : rest - 1),
+                     ACC_UDATA, 0);
+            alloc_units += n;
+        }
+        return USEL(i);
+    }
+    k = a >> 3;
+    if (!(a & 4) || k < LDT_FIRST || k >= nldt || SH(k))
+        return FAPI_ERROR;
+    d = LDT(t, k);
+    if (!d->access)
+        return FAPI_ERROR;
+    switch (op) {
+    case SEG_ALIAS:                     /* Alias (Daten/Code) auf a       */
+        if ((!(d->access & 0x80) && (d->access & 0x18) != 0x18) || !(i = ldt_run(t, 1)))
+            return FAPI_ERROR;          /* ausgelagert: Basis ist keine   */
+        e = LDT(t, i);
+        e->limit = d->limit;
+        e->base_lo = d->base_lo;
+        e->base_hi = d->base_hi;
+        e->rsv = d->rsv | D_ALIAS;
+        e->access = (b ? ACC_UCODE : ACC_UDATA) & (d->access | 0x7F);
+        return USEL(i);
+    case SEG_GETDESC:
+        if (!kf_user_ok(ds, b, sizeof(*q), 1))
+            return FAPI_ERROR;
+        q->base = dbase(d);
+        q->limit = d->limit;
+        q->acc = d->access;
+        return 0;
+    case SEG_SETDESC:                   /* nur eigene Alias-Eintraege     */
+        if (!(d->rsv & D_ALIAS) || !kf_user_ok(ds, b, sizeof(*q), 0) ||
+            q->limit > 0xFFFFUL || q->base > 0xFFFFFFUL ||
+            (q->acc & 0x7F) != (ACC_UDATA & 0x7F) && (q->acc & 0x7F) != (ACC_UCODE & 0x7F))
+            return FAPI_ERROR;
+        if ((q->acc & 0x80) &&          /* sichtbar: Speicher muss eigen sein */
+            (!own_lin(t, q->base) || !own_lin(t, q->base + q->limit)))
+            return FAPI_ERROR;
+        desc_put(t, k, q->base, (unsigned)q->limit, (unsigned char)q->acc, 1);
+        return 0;
+    }
+    return FAPI_ERROR;
+}
+
+/* Handler des Platzes t zuruecksetzen (task_end) */
+void __far ne_hreset(int t)
+{
+    ne_ihnd[t] = ne_nphnd[t] = 0;
+    ne_xcpt[t][1] = 0;
+    ne_sel40s[t] = 0;
+}
+
+unsigned __far ne_segctl(int t, unsigned op, unsigned a, unsigned b, unsigned ds)
 {
     struct desc __far *d;
     unsigned long base;
     unsigned oldn, newn;
     pg_t u;
-    if (op == SEG_INTHND) {
-        ne_ihnd[t] = ((unsigned long)a << 16) | b;
+    if (op >= SEG_ALIAS && op <= SEG_HUGE)
+        return sel_ops(t, op, a, b, ds);
+    if (op == SEG_INTHND || op == SEG_NPHND) {
+        unsigned long *h = op == SEG_INTHND ? &ne_ihnd[t] : &ne_nphnd[t];
+        *h = ((unsigned long)a << 16) | b;
         if (a && (a & 7) != 7)
-            ne_ihnd[t] = 0;
-        return a && !ne_ihnd[t] ? FAPI_ERROR : 0;
+            *h = 0;
+        return a && !*h ? FAPI_ERROR : 0;
+    }
+    if (op == SEG_XCPTHND) {
+        unsigned short *x = ne_xcpt[t];
+        struct fapi_xcpt_reg __far *q = MK_FP(ds, b);
+        x[1] = 0;
+        if (!a)
+            return 0;
+        if (!kf_user_ok(ds, b, sizeof(*q), 0) || (q->cs & 7) != 7 || (q->ss & 7) != 7 ||
+            q->sp < sizeof(struct fapi_xcpt_info) + 16)
+            return FAPI_ERROR;
+        x[0] = q->ip; x[2] = q->sp; x[3] = q->ss;
+        x[1] = q->cs;
+        return 0;
+    }
+    if (op == SEG_SEL40) {              /* Ersatz fuer Selektor 0040h  */
+        if (a && ((a & 7) != 7 || !own_seg(t, a)))
+            return FAPI_ERROR;
+        ne_sel40s[t] = a;
+        return 0;
     }
     d = own_seg(t, a);
     if (!d)
@@ -1423,8 +1561,15 @@ unsigned __far ne_segctl(int t, unsigned op, unsigned a, unsigned b)
     case SEG_TODATA:
         d->access = ACC_UDATA;
         return 0;
+    case SEG_ABSENT:                    /* nur Code (Daten: Auslagerung) */
+        if ((d->access & 0x18) != 0x18)
+            return FAPI_ERROR;
+        d->access &= 0x7F;
+        return 0;
+    /* SEG_DISCARD (Speicher freigeben, 6.6 A3): 5.x behaelt ihn - FAPI_ERROR,
+       der Aufrufer laedt dann nichts neu */
     case SEG_REALLOC:
-        if ((d->access & 0x18) != 0x10)
+        if ((d->access & 0x98) != 0x90)
             return FAPI_ERROR;          /* nur Daten                       */
         oldn = PAGES((unsigned long)d->limit + 1);
         newn = b ? PAGES(b) : 16;
@@ -1460,43 +1605,227 @@ unsigned __far ne_segctl(int t, unsigned op, unsigned a, unsigned b)
     return FAPI_ERROR;
 }
 
-/* #GP aus Ring 3 (start.asm exc13 -> gp_r3 in kernel.c) fuer FAPI-
-   Programme: INT n (Fehlercode n * 8 + 2) an den Handler des Programms
-   (SEG_INTHND). f zeigt auf den Rahmen des 286: Fehlercode, IP, CS,
-   FLAGS, SP, SS. Stapel des Programms danach: n, IP hinter dem INT, CS,
-   FLAGS - der Handler nimmt n herunter und endet mit IRET.
-   -> 0 weiter, 1 Fehler */
-unsigned __far ne_r3int(int t, unsigned *f)
+/* Ausnahmen aus Ring 3 (start.asm r3_try -> gp_r3 in kernel.c), Rahmen f
+   auf dem Kernelstapel: f[0] Vektor, f[1] Fehlercode, f[2] IP, f[3] CS,
+   f[4] FLAGS, f[5] SP, f[6] SS; darunter f[-1] BP, f[-2..-9] PUSHA (AX
+   CX DX BX SP BP SI DI), f[-10] DS, f[-11] ES - r3_try stellt sie aus
+   dem Rahmen wieder her. -> 0 erledigt (IRET), 1 Fehler wie bisher */
+static unsigned xc_lsl(unsigned sel);
+#pragma aux xc_lsl = 0x0F 0x03 0xC3 0x74 0x02 0x31 0xC0 __parm [__bx] __value [__ax];
+#define F_DS(f) ((f)[-10])
+#define F_ES(f) ((f)[-11])
+#define F_SP    5
+#define F_SS    6
+
+/* Programmstapel: n Worte w[] darauf, dann CS:IP = h */
+static unsigned r3_push(unsigned *f, unsigned w0, unsigned long h)
 {
-    unsigned cs, ip, sp, n;
-    unsigned char op;
+    unsigned sp = f[F_SP];
     unsigned __far *s;
-    if (t < 0 || t >= NTASK || !ne_ihnd[t] || (f[0] & 7) != 2)
-        return 1;
-    n = f[0] >> 3;
-    cs = f[2];
-    ip = f[1];
-    op = *(unsigned char __far *)MK_FP(cs, ip);
-    if (op == 0xCD)
-        ip += 2;
-    else if (op == 0xCC || op == 0xCE)
-        ip += 1;
-    else
-        return 1;
-    sp = f[4];
-    if (sp < 16)
+    if (sp < 16 || xc_lsl(f[F_SS]) < sp - 1)
         return 1;
     sp -= 8;
-    s = MK_FP(f[5], sp);
-    s[0] = n;
-    s[1] = ip;
-    s[2] = cs;
-    s[3] = f[3];
-    f[4] = sp;
-    f[2] = (unsigned)(ne_ihnd[t] >> 16);
-    f[1] = (unsigned)ne_ihnd[t];
-    f[3] &= ~0x100u;                    /* TF                              */
+    s = MK_FP(f[F_SS], sp);
+    s[0] = w0;
+    s[1] = f[2];
+    s[2] = f[3];
+    s[3] = f[4];
+    f[F_SP] = sp;
+    f[3] = (unsigned)(h >> 16);
+    f[2] = (unsigned)h;
+    f[4] &= ~0x100u;                    /* TF                              */
     return 0;
+}
+
+/* #NP: Codesegment mit P = 0 (SEG_ABSENT) -> Handler des Prozesses
+   (SEG_NPHND) mit dem Selektor statt n; IP bleibt auf dem Befehl, das
+   IRET des Handlers wiederholt ihn */
+static unsigned ne_r3np(int t, unsigned *f)
+{
+    unsigned sel = (f[1] & 0xFFF8u) | 7;
+    struct desc __far *d;
+    if (!ne_nphnd[t] || (f[1] & 3) || !(f[1] & 4))
+        return 1;
+    d = own_seg(t, sel);
+    if (!d || (d->access & 0x80))
+        return 1;
+    return r3_push(f, sel, ne_nphnd[t]);
+}
+
+/* sonst toedliche Ausnahme -> Handler des Prozesses (SEG_XCPTHND) auf
+   dessen eigenem Stapel, struct fapi_xcpt_info oben darauf; danach aus */
+static unsigned ne_r3x(int t, unsigned *f)
+{
+    unsigned short *x = ne_xcpt[t];
+    struct fapi_xcpt_info __far *i;
+    unsigned sp;
+    if (!x[1])
+        return 1;
+    sp = x[2] - sizeof(*i);
+    if (xc_lsl(x[3]) < x[2] - 1)
+        return 1;
+    i = MK_FP(x[3], sp);
+    i->vec = f[0];
+    i->err = f[1];
+    i->ip = f[2];
+    i->cs = f[3];
+    i->flags = f[4];
+    i->sp = f[F_SP];
+    i->ss = f[F_SS];
+    i->ds = F_DS(f);
+    i->es = F_ES(f);
+    i->thread = 0;
+    i->cr2 = 0;
+    f[F_SS] = x[3];
+    f[F_SP] = sp;
+    f[3] = x[1];
+    f[2] = x[0];
+    f[4] &= ~0x100u;
+    x[1] = 0;                           /* einmal: der Handler setzt neu   */
+    return 0;
+}
+
+/* Selektor 0040h aus Win16-Code (aus 6.6): Windows 3.x hat in der GDT
+   einen Eintrag 40h auf den BIOS-Datenbereich, manche Programme laden ihn
+   fest (ClipStack, WPlany: #GP mit Fehlercode 0040h). Mit SEG_SEL40 wird
+   der Befehl nachgebildet: MOV Sreg, r/m16, POP Sreg, LES/LDS (16-Bit-
+   Adressen; ES/SS/DS). -> 0 erledigt */
+static unsigned ne_rd16(unsigned sel, unsigned off, unsigned *v)
+{
+    if (!sel || xc_lsl(sel) < off + 1 || off > 0xFFFEu)
+        return 1;
+    *v = *(unsigned __far *)MK_FP(sel, off);
+    return 0;
+}
+static unsigned *ne_sreg(unsigned *f, unsigned r)
+{
+    switch (r) {
+    case 0: return &F_ES(f);
+    case 2: return &f[F_SS];
+    case 3: return &F_DS(f);
+    }
+    return 0;
+}
+static unsigned *ne_greg(unsigned *f, unsigned r)  /* AX CX DX BX SP BP SI DI */
+{
+    if (r == 4)
+        return &f[F_SP];
+    if (r == 5)
+        return &f[-1];                  /* BP des Programms (vor PUSHA)   */
+    return &f[-2 - (int)r];
+}
+static unsigned ne_sel40(int t, unsigned *f)
+{
+    unsigned cs = f[3], ip = f[2], i;
+    unsigned seg = 0xFFFF, op, m, mod, rm, ea, v, len, sel = ne_sel40s[t] | 3;
+    unsigned *sr;
+    unsigned char b[8];
+    if (xc_lsl(cs) < ip + 7 || ip > 0xFFF0u)
+        return 1;
+    for (i = 0; i < 8; i++)
+        b[i] = *(unsigned char __far *)MK_FP(cs, ip + i);
+    for (i = 0; i < 4; i++) {           /* Praefixe                         */
+        op = b[i];
+        if (op == 0x26) seg = 0;
+        else if (op == 0x2E) seg = 1;
+        else if (op == 0x36) seg = 2;
+        else if (op == 0x3E) seg = 3;
+        else
+            break;
+    }
+    if (i == 4)
+        return 1;
+    op = b[i++];
+    if (op == 0x07 || op == 0x17 || op == 0x1F) {      /* POP Sreg */
+        unsigned r = op == 0x07 ? 0 : op == 0x17 ? 2 : 3;
+        if (ne_rd16(f[F_SS], f[F_SP], &v) || (v & 0xFFFC) != 0x40)
+            return 1;
+        *ne_sreg(f, r) = sel;
+        f[F_SP] += 2;
+        f[2] = ip + i;
+        return 0;
+    }
+    if (op != 0x8E && op != 0xC4 && op != 0xC5)
+        return 1;
+    m = b[i++];
+    mod = m >> 6;
+    rm = m & 7;
+    len = i + (mod == 1 ? 1 : mod == 2 || (mod == 0 && rm == 6) ? 2 : 0);
+    sr = 0;
+    if (op == 0x8E) {
+        sr = ne_sreg(f, (m >> 3) & 7);
+        if (!sr)
+            return 1;
+        if (mod == 3) {
+            if ((*ne_greg(f, rm) & 0xFFFC) != 0x40)
+                return 1;
+            *sr = sel;
+            f[2] = ip + len;
+            return 0;
+        }
+    } else if (mod == 3)
+        return 1;
+    /* rm: 0 BX+SI, 1 BX+DI, 2 BP+SI, 3 BP+DI, 4 SI, 5 DI, 6 BP, 7 BX */
+    if (mod == 0 && rm == 6) {
+        ea = b[i] | (unsigned)b[i + 1] << 8;
+        if (seg == 0xFFFF) seg = 3;
+    } else {
+        ea = *ne_greg(f, rm < 2 || rm == 7 ? 3 : rm < 4 || rm == 6 ? 5 : rm + 2);
+        if (rm < 4)
+            ea += *ne_greg(f, 6 + (rm & 1));
+        if (mod == 1)
+            ea += (signed char)b[i];
+        else if (mod == 2)
+            ea += b[i] | (unsigned)b[i + 1] << 8;
+        if (seg == 0xFFFF)
+            seg = (rm == 2 || rm == 3 || rm == 6) ? 2 : 3;
+    }
+    v = seg == 1 ? cs : *ne_sreg(f, seg);
+    if (op == 0x8E) {
+        if (ne_rd16(v, ea, &m) || (m & 0xFFFC) != 0x40)
+            return 1;
+        *sr = sel;
+    } else {                            /* LES/LDS r16, m16:16             */
+        unsigned o;
+        if (ne_rd16(v, ea + 2, &m) || (m & 0xFFFC) != 0x40 || ne_rd16(v, ea, &o))
+            return 1;
+        *ne_greg(f, (b[i - 1] >> 3) & 7) = o;
+        *ne_sreg(f, op == 0xC4 ? 0 : 3) = sel;
+    }
+    f[2] = ip + len;
+    return 0;
+}
+
+/* INT n aus Ring 3 (#GP, Fehlercode n * 8 + 2) an den Handler (SEG_INTHND).
+   Stapel des Programms danach: n, IP hinter dem INT, CS, FLAGS - der
+   Handler nimmt n herunter und endet mit IRET. */
+unsigned __far ne_r3int(int t, unsigned *f)
+{
+    unsigned ip, op;
+    if (t < 0 || t >= NTASK)
+        return 1;
+    if (f[0] == 11 && !ne_r3np(t, f))
+        return 0;
+    if (f[0] == 13 && (f[1] & 0xFFFC) == 0x40 && ne_sel40s[t] && !ne_sel40(t, f))
+        return 0;
+    if (f[0] == 13 && ne_ihnd[t] && (f[1] & 7) == 2) {
+        ip = f[2];
+        op = *(unsigned char __far *)MK_FP(f[3], ip);
+        if (op == 0xCD)
+            ip += 2;
+        else if (op == 0xCC || op == 0xCE)
+            ip += 1;
+        else
+            op = 0;
+        if (op) {
+            unsigned o = f[2];
+            f[2] = ip;
+            if (!r3_push(f, f[1] >> 3, ne_ihnd[t]))
+                return 0;
+            f[2] = o;
+        }
+    }
+    return ne_r3x(t, f);
 }
 
 /* ---- 5.x: FAPI 64h-67h hier statt in kernel.c (erstes Codesegment
@@ -1519,7 +1848,7 @@ unsigned __far ne_fapi(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
             return 0;
         return ne_getmod(t, nf_buf);
     case FAPI_SEGCTL:
-        return ne_segctl(t, a1, a2, a3);
+        return ne_segctl(t, a1, a2, a3, usel);
     }
     switch (a1) {                               /* FAPI_MODULE            */
     case MODULE_LOAD: {

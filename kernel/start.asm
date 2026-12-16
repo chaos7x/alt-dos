@@ -482,7 +482,7 @@ sanitize_sel:
 %macro EXC 1
 exc%1:  push    word 0
         push    word %1
-        jmp     exc_common
+        jmp     r3_try
 %endmacro
 %macro EXC_ERR 1
 exc%1:  push    word %1
@@ -521,7 +521,7 @@ exc11:  pusha
         add     sp, 2                   ; Fehlercode weg
         iret
 .fault: push    word 11
-        jmp     exc_common
+        jmp     r3_try
 ; #SS (12): ausgelagertes Stapelsegment (5.4), sonst wie jede Ausnahme
 exc12:  pusha
         push    ds
@@ -542,13 +542,17 @@ exc12:  pusha
         add     sp, 2
         iret
 .fault: push    word 12
-        jmp     exc_common
-; #GP (13): aus Ring 3 vielleicht INT n eines Programms mit eigenem
-; Handler (5.6, SEG_INTHND, neload.c) - gp_r3 biegt den Rahmen (Fehler-
-; code, IP, CS, FLAGS, SP, SS) auf den Handler um und gibt 1 zurueck
-exc13:  push    bp
+        jmp     r3_try
+;  Ausnahme aus Ring 3 (5.6/aus 6.6, neload.c ne_r3int): #NP auf ein
+; Codesegment mit P = 0 (SEG_NPHND), Selektor 0040h (SEG_SEL40), INT n
+; (#GP, SEG_INTHND), sonst der Ausnahme-Handler des Prozesses
+; (SEG_XCPTHND). gp_r3 bekommt den Rahmen Vektor, Fehlercode, IP, CS,
+; FLAGS, SP, SS; darunter BP, PUSHA, DS, ES - was es dort aendert, gilt
+; beim IRET. 1 = erledigt, sonst exc_common (Programm beenden/Panik).
+exc13:  push    word 13
+r3_try: push    bp
         mov     bp, sp
-        test    byte [bp+6], 3          ; CS des Unterbrochenen: Ring 3?
+        test    byte [bp+8], 3          ; CS des Unterbrochenen: Ring 3?
         jz      .fault
         pusha
         push    ds
@@ -558,16 +562,15 @@ exc13:  push    bp
         mov     es, ax
         lea     ax, [bp+2]              ; SS = KDATA (Kernelstapel)
         call    gp_r3_
+        test    ax, ax
         pop     es
         pop     ds
-        test    ax, ax
         popa
         jz      .fault
         pop     bp
-        add     sp, 2                   ; Fehlercode weg
+        add     sp, 4                   ; Vektor, Fehlercode weg
         iret
 .fault: pop     bp
-        push    word 13
         jmp     exc_common
 EXC 14
 EXC 15
@@ -593,7 +596,7 @@ exc7:   pusha
         iret
 .fault: push    word 0
         push    word 7
-        jmp     exc_common
+        jmp     r3_try
 
 ; Stack: [vec] [err] [ip] [cs] [flags] ...
 exc_common:
@@ -747,7 +750,7 @@ irq13:  push    ax
         jz      .kern
         push    word 0
         push    word 16
-        jmp     exc_common
+        jmp     r3_try
 .kern:  iret
 
 irq_common:
@@ -915,12 +918,17 @@ load_tr_:
 
 ; unsigned sel_readable(unsigned sel)  - 1, wenn Ring 3 lesen darf
 global sel_readable_
-sel_readable_:
-        verr    ax
-        mov     ax, 0
-        jnz     .no
-        inc     ax
-.no:    ret
+sel_readable_:                          ; Code mit P = 0 (SEG_ABSENT der
+        verr    ax                      ; GUI) gilt als nicht lesbar, sonst
+        jnz     .no                     ; #NP im Kernel
+        lar     ax, ax
+        and     ah, 88h
+        cmp     ah, 08h
+        je      .no
+        mov     ax, 1
+        ret
+.no:    xor     ax, ax
+        ret
 
 ; unsigned sel_writable(unsigned sel)  - 1, wenn Ring 3 schreiben darf
 global sel_writable_
