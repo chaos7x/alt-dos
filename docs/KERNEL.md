@@ -305,6 +305,12 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   nur beim ersten Mal aus (IGNNE nach dem Schreiben auf F0h) – Eigenheit
   von QEMU, nicht des Kernels. Auf dem 286 dauern 300.000 Schritte
   einige Minuten.
+- Ohne Koprozessor (6.6): kmain setzt MSW.EM, jeder ESC-Befehl kommt als
+  #NM. Ist `EMU387.SYS` angemeldet (`DH_FPUEMU`), liefert `fpu_nm` 2 und
+  `exc7` ruft `fpu_emu` mit dem Registerrahmen (IF = 1, der Treiber darf
+  über Seitenfehler schlafen); Zustand je Task in `TD_FPU`, `fpu_used`
+  wie beim 387. Sonst überspringen Boxen ESC (`esc_len`), Programme
+  brechen ab. Einzelheiten `docs/OPTIMIERUNG.md` D3.
 
 ## Programme als 386-Code (6.6, 08.12.2026)
 

@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
 # Optimierungsliste (Schritt 2 des Fahrplans)
 
-Stand 16.12.2026 (A1, A5, B1, B7, B8, C1 erledigt, D2 für DOS-Boxen). Auftrag des Nutzers (13.12.2026, freigegeben mit dem
+Stand 16.12.2026 (A1, A5, B1, B7, B8, C1, D2, D3 erledigt). Auftrag des Nutzers (13.12.2026, freigegeben mit dem
 Fahrplan am 15.12.2026): erst eine Liste konkreter Stellen im C-Code,
 dann abarbeiten. **Stabilität geht vor Tempo** – keine riskanten
 Schalter oder Kniffe, C vor Assembler, jede Optimierung mit Testreihe
@@ -60,8 +60,62 @@ Ziel: 4–6 KB Luft im ersten Segment. Jede Verschiebung mit dmpobj-Prüfung
 | # | Befund | Vorschlag |
 |---|---|---|
 | D1 | Kein AT-DOS-Programm rechnet mit `float`/`double` (nur `gui/odisp.c` über `#pragma aux` mit x87 für VARIANT). Watcom `-fpi` würde die Emulator-Bibliothek ziehen, die es ohne C-Laufzeit (`-zl`) nicht gibt. | Für eigene Programme nichts zu tun; Regel in CLAUDE.md: Gleitkomma nur über den Kernel-Emulator (D3). |
-| D2 | **Teil erledigt** (15.12.2026, 86Box 386DX/40 ohne 387): eine DOS-Box brach schon bei der üblichen FPU-Probe (FNINIT/FNSTSW) mit #NM ab. Jetzt setzt kmain ohne 387 MSW.EM, `v86.c` `esc_len` überspringt ESC-Befehle in V86 und DPMI wie echte Hardware ohne 387 (Probe meldet „keine FPU“, Test `\DEMO\FPUPROB.COM`). Offen für FAPI/Win16: Ohne Koprozessor bricht der Kernel jedes Programm ab, das einen x87-Befehl ausführt (`fpu_nm` -> 1, MSW.EM bleibt 0). WIN87EM in GUI.EXE nimmt immer einen Koprozessor an (`__Win87EmInfo`, `fp_int` schreibt INT 34h–3Dh in echte Befehle um). Alle 86Box-Testmaschinen haben einen 387 – ein 386SX ohne 387 (Untergrenze!) ist ungeprüft. Excel, Graph, PowerPoint rechnen mit Gleitkomma. | Erst prüfen: 386DX in 86Box ohne 387, Excel und PowerPoint starten. |
-| D3 | Windows 3.1 emuliert über WIN87EM (nur INT-34h-Form). | **Emulator als nachladbares Modul** (z. B. `EMU387.SYS`, nur geladen ohne FPU): Kernel setzt MSW.EM, `exc7` gibt den Befehl an das Modul. Hilft FAPI-Programmen, Win16 (auch direktes x87) und DOS-Boxen. In C, eigene Arbeit (Linux math-emu ist 32-Bit-Assembler und GPLv2-only). Größerer Brocken – Konzept zur Freigabe. |
+| D2 | **Erledigt** (15./16.12.2026, 86Box 386DX/40 ohne 387): eine DOS-Box brach schon bei der üblichen FPU-Probe (FNINIT/FNSTSW) mit #NM ab. Jetzt setzt kmain ohne 387 MSW.EM, `v86.c` `esc_len` überspringt ESC-Befehle in V86 und DPMI wie echte Hardware ohne 387 (Probe meldet „keine FPU“, Test `\DEMO\FPUPROB.COM`). FAPI-Programme und Win16 brachen ohne 387 beim ersten x87-Befehl ab – Excel 5 schon beim Start (29 ESC-Befehle bis zum leeren Blatt). Das löst D3. | – |
+| D3 | **Erledigt** (16.12.2026): x87-Emulator `EMU387.SYS`, siehe unten. Windows 3.1 emuliert nur über WIN87EM (INT-34h-Form); AT-DOS jetzt jeden ESC-Befehl. | 5.x: ja (286 ohne 287), Merkliste |
+
+### D3: x87-Emulator `EMU387.SYS`
+
+Freigabe des Nutzers 16.12.2026 („Ja, nach dem Rechenzeit-Profil“).
+`DEVICE=EMU387.SYS [/NB] [/F]` (Diskette 5, `\DOS\SYSTEM`; in der
+mitgelieferten CONFIG.SYS als REM, SETUP schaltet die Zeile ohne 387
+ein – Erkennung `NOFPU` in `tools/treiber.def`, Klasse `CPU`). Mit 387
+lehnt der Treiber ab und wird wieder entladen; `/F` lädt ihn trotzdem
+und schaltet den 387 ab (zum Prüfen), `/NB` lässt DOS-Boxen beim
+Überspringen (für Programme, deren eigene Emulation schneller ist als
+der Weg über die Ausnahme).
+
+- **Kernel** (`kernel.c` `emu_reg`/`fpu_emu`, `start.asm` `exc7`):
+  DevHlp `DH_FPUEMU` (42) meldet den Einsprung an. Ohne 387 steht
+  MSW.EM, jeder ESC-Befehl kommt als #NM; `fpu_nm` liefert 2, `exc7`
+  legt FS/GS auf den Rahmen (`struct emu_regs`, `include/drv.h`) und
+  ruft `fpu_emu` mit IF = 1 (der Treiber kann über einen Seitenfehler
+  schlafen). Der Zustand je Task liegt wie beim 387 in `TD_FPU`
+  (96 Byte), `fpu_used` merkt den ersten Befehl (FNINIT). Aus einer Box
+  bekommt der Treiber `RWIN_SEL(t)` mit Basis 0 und Grenze 10FFEFh.
+  Kernel-`_TEXT` danach 2.250 Byte frei.
+- **Treiber** (`drivers/emu387.c`): liest den Befehl (Präfixe 26/2E/
+  36/3E/64/65/66/67, WAIT, ModRM mit 16- und 32-Bit-Adressen samt SIB,
+  SS bei BP/EBP/ESP), prüft Selektoren mit LAR/LSL/VERR/VERW (auch nach
+  unten wachsende Segmente, 32-Bit-Code von DPMI-Programmen über das
+  D-Bit), liest den Operanden auf den Kernelstapel, rechnet ohne
+  Unterbrechung (Ring 0 wird nicht verdrängt) im Arbeitszustand des
+  Treibers (wird nur bei Taskwechsel aus `TD_FPU` geholt), schreibt
+  Zustand und Ergebnis zurück, setzt EIP weiter. Unmaskierte Ausnahmen
+  setzen ES und B wie der 387; einen Fehler-Interrupt (#MF/IRQ 13)
+  gibt es noch nicht (Stufe 2, falls Programme ihn brauchen).
+- **Rechenkern** (`drivers/fpcore.c`, `fptrans.c`, eigener C-Code ohne
+  Vorlage, 18,5 KB): 80-Bit-Register, RC/PC, alle sechs Ausnahmen mit
+  Masken, Stapelfehler, Umgebung/Zustand in allen vier Formen; FPREM/
+  FPREM1, FXTRACT, FSCALE, FBLD/FBSTP; FSIN/FCOS/FSINCOS/FPTAN/FPATAN/
+  F2XM1/FYL2X/FYL2XP1 über Reihen mit 96 Bit und Reduktion mit 66-Bit-π.
+  Keine Watcom-Hilfsroutinen, keine Zeiger auf lokale Variablen (-zu).
+- **Prüfung**: `tools/fptest.c` (gcc auf dem Wirt) rechnet Zufallsbefehle
+  mit dem Kern und mit dem echten x87 und vergleicht Ergebnis, Statuswort
+  und C1 Bit für Bit: über 1,3 Mio. Befehle ohne Transzendente 0
+  Abweichungen; Transzendente 4 × 60.000 Fälle mit Flags gleich, Ergebnis
+  in 2,2 % um genau eine Einheit der letzten Stelle daneben, nie mehr.
+  `\DEMO\FPT.EXE` (FAPI) und `\DEMO\FPTV86.COM` (DOS-Box) rechnen
+  dieselbe Folge (`apps/fpt.asm`: alle Operandenformen, Adressierung mit
+  16/32 Bit und Präfixen, Rundungsarten, maskierte Ausnahmen,
+  Stapelüberlauf, FSTENV/FSAVE/FRSTOR) und geben sie hex aus. QEMU mit
+  `/F` und 86Box 386DX/40 4 MB ohne 387: FAPI und Box gleich, beide
+  Maschinen gleich, `FPUPROB.COM` meldet „FPU vorhanden“. Gegen die
+  FPU von QEMU bzw. 86Box (mit 387) weicht nur ab, wo die Emulatoren
+  selbst ungenau sind (Transzendente mit 53 Bit, kein Stapelfehler bzw.
+  kein PE/OE, C1). Excel 5 (Office 4.3c) startet in QEMU mit `/F` und
+  rechnet richtig (WURZEL, SIN, EXP, LN, ARCTAN); GetWinFlags meldet
+  wie unter Windows 3.1 ohne 387 keinen Koprozessor, Excel nimmt dann
+  seine eigene Rechenbibliothek.
 
 ## Messung PowerPoint in 86Box (16.12.2026)
 
@@ -85,4 +139,4 @@ GUI verteilt sich danach flach (Muster `pat_core`, Füllen `dfill`/
    rein im Kernel, gut messbar (Schreibaufträge).
 3. C1 (Luft im ersten Codesegment, kleine sichere Änderung).
 4. Nach Profil B2/B6, dann A2, A3.
-5. D2 messen, D3 als Konzept vorlegen.
+5. D2 messen, D3 – erledigt (16.12.2026).

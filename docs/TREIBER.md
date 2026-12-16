@@ -1384,3 +1384,10 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
     in der GUI an, in der Textsitzung aus. GD5428 ISA (ID 98) in High
     Color: ebenso pixelgleich. Andere Chips, linearer Bildspeicher und
     echte Hardware nicht geprüft.
+
+- x87-Emulator `EMU387.SYS` (6.6, 16.12.2026, Freigabe des Nutzers):
+  für Rechner ohne 387 (386SX/DX), kein Gerät, sondern ein Dienst des
+  Kernels über `DH_FPUEMU` (42, `struct emu_req`/`emu_regs` in
+  `include/drv.h`). Aufbau, Schalter `/NB` `/F` und Prüfung in
+  `docs/OPTIMIERUNG.md` D3. Nicht entladbar (DEVLOAD /U: `DRV_ERR_CMD`).
+  Geprüft in QEMU (`/F`) und 86Box 386DX/40 4 MB ohne 387.

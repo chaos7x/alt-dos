@@ -163,6 +163,39 @@ struct drv_req {
                                        Nummer GFX_XMODE + i, der Treiber
                                        stellt Zeitgebung und Zeilenlaenge
                                        um -> AX = 0                      */
+#define DH_FPUEMU       42          /* 6.6, x87-Emulator (EMU387.SYS): BX =
+                                       Einsprung im Treibercode (fern,
+                                       dcrt0 fent0: ES:BX = struct
+                                       emu_req), CX = EMU_* -> AX = 0
+                                       angemeldet, 1 = es gibt einen 387,
+                                       2 = schon einer da. Der Kernel ruft
+                                       ihn bei jedem ESC-Befehl (#NM,
+                                       MSW.EM) mit IF = 1; er darf ueber
+                                       Seitenfehler schlafen. Nicht
+                                       entladbar. */
+#define EMU_FORCE       1           /* auch mit 387 (Test): Kernel schaltet
+                                       ihn ab - fpu_ok 0, MSW.EM          */
+#define EMU_NOBOX       2           /* DOS-Boxen nicht: dort ESC weiter
+                                       ueberspringen (wie ohne Emulator)  */
+struct emu_req {
+    unsigned short status;          /* <- 0 weiter, 1 = Ausnahme 7 an das
+                                       Programm (Box: ueberspringen)      */
+    unsigned short flags;           /* EMR_*                              */
+    unsigned short task;            /* Taskplatz                          */
+    unsigned short regs_off, regs_sel;  /* Registerrahmen struct emu_regs */
+    unsigned short st_off, st_sel;  /* Zustand des Tasks, 96 Byte (TD_FPU) */
+    unsigned short vsel;            /* EMR_VM: Selektor auf linear 0 bis
+                                       10FFEFh der Box                    */
+};
+#define EMR_VM          1           /* Befehl aus einer DOS-Box (V86)     */
+#define EMR_NEW         2           /* erster Befehl des Tasks: FNINIT    */
+struct emu_regs {                   /* start.asm exc7, unten zuerst       */
+    unsigned short gs, fs, es, ds;  /* aus V86: 0, dann v* unten          */
+    unsigned long  edi, esi, ebp, kesp, ebx, edx, ecx, eax;
+    unsigned long  eip, cs, eflags; /* der Ausnahme                       */
+    unsigned long  esp, ss;         /* Ring 3 bzw. V86                    */
+    unsigned long  ves, vds, vfs, vgs;  /* nur aus V86                    */
+};
 #define GFX_XMODE       0x3E00u     /* erste Nummer eines Zusatzmodus     */
 #define GFX_NXMODE      4
 struct gfx_xmode {

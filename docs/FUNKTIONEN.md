@@ -1783,9 +1783,17 @@ Vordergrund hat Vorrang vor MIDI-Programmen. SVGA-Modi (VESA, auch über das Ban
   MSW.EM, DOS-Boxen (V86 und DPMI) laufen ESC-Befehle ins Leere wie auf
   echter Hardware – die übliche Probe meldet „keine FPU“ und das
   Programm nimmt seinen Emulator; vorher brach die Box mit #NM ab.
-  FAPI- und Win16-Programme, die rechnen, brechen weiter ab (Emulator
-  als Modul: Vorschlag D3 in `docs/OPTIMIERUNG.md`). Test
-  `\DEMO\FPUPROB.COM`
+  FAPI- und Win16-Programme, die rechnen, brechen ohne Emulator ab.
+  Test `\DEMO\FPUPROB.COM`
+- x87-Emulator (6.6, 16.12.2026): `DEVICE=EMU387.SYS [/NB] [/F]`
+  rechnet ohne 387 jeden ESC-Befehl nach (#NM bei MSW.EM, DevHlp
+  `DH_FPUEMU` 42) – für FAPI-Programme, Win16 (auch GUI.EXE selbst) und
+  DOS-Boxen samt DPMI mit 16/32 Bit; ganz wie ein 387 (Rundung,
+  Ausnahmen, Stapelfehler, FSIN bis FYL2XP1), nur ohne Fehler-Interrupt.
+  Mit 387 lädt er nicht (`/F` erzwingt es und schaltet den 387 ab, `/NB`
+  lässt DOS-Boxen aus). SETUP trägt ihn ohne 387 ein. Test:
+  `\DEMO\FPT.EXE` und `\DEMO\FPTV86.COM` geben dieselbe Prüffolge hex
+  aus (`docs/OPTIMIERUNG.md` D3)
 
 **MODE CON LINES=25|43|50** stellt die Zeilenzahl der eigenen Sitzung um
 (wie OS/2: jede Sitzung hat ihre eigene, beim Wechsel stellt der Kernel die

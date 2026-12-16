@@ -13,8 +13,8 @@ import re
 import sys
 
 KLASSEN = {"PLATTE", "NETZ", "PROTO", "GRAFIK", "TON", "MAUS", "USB", "VM",
-           "BOX", "IFS"}
-ERKENNUNG = {"AN", "PCI", "ISA", "NETZ", "HAND"}
+           "BOX", "IFS", "CPU"}
+ERKENNUNG = {"AN", "PCI", "ISA", "NETZ", "HAND", "NOFPU"}
 PCI_RE = re.compile(r"^([0-9A-F]{4}:[0-9A-F]{4}|K[0-9A-F]{4}|K[0-9A-F]{6})$")
 ZEILE_RE = re.compile(r"^(REM )?(DEVICE|BASEDEV|IFS)=([A-Z0-9_]+\.(SYS|IFS))\b")
 

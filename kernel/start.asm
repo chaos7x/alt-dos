@@ -72,6 +72,7 @@ extern _reboot_count
 extern gdt_build_, kmain_, fapi_dispatch_, fault_, kbd_irq_, devhlp_dispatch_
 extern fdc_isr_, preempt_
 extern fpu_nm_
+extern fpu_emu_
 extern _gdtr, _idtr
 extern v86_exc_, v86_tick_, _fault_vm, dpmi_trap_, swap_pf_
 extern _kpit_div, _kpit_acc
@@ -577,7 +578,9 @@ EXC 16
 ; #NM (Ausnahme 7): 287-Befehl nach einem Taskwechsel (der 286 setzt bei
 ; jedem Hardware-Taskwechsel MSW.TS). fpu_nm tauscht den 287-Zustand aus
 ; und gibt 0 zurueck - dann wird der Befehl wiederholt; sonst (kein 287)
-; wie jede andere Ausnahme.
+; wie jede andere Ausnahme. 2: ohne 387 mit Emulator (EMU387.SYS) -
+; fpu_emu fuehrt den Befehl aus (mit IF = 1, kann ueber Seitenfehler
+; schlafen) und gibt 0 zurueck, sonst wie oben.
 exc7:   pushad
         push    ds
         push    es
@@ -586,12 +589,24 @@ exc7:   pushad
         mov     es, ax
         clts                            ; der Kernel darf jetzt an den 287
         call    fpu_nm_
-        pop     es
+        cmp     ax, 2
+        je      .emu
+.done:  pop     es
         pop     ds
         test    ax, ax
         popad
         jnz     .fault
         iretd
+.emu:   push    fs
+        push    gs
+        cld
+        mov     ax, sp                  ; -> struct emu_regs
+        sti
+        call    fpu_emu_
+        cli
+        pop     gs
+        pop     fs
+        jmp     .done
 .fault: push    dword 0
         push    word 7
         jmp     exc_common

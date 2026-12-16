@@ -2285,10 +2285,82 @@ static void proc_quit(int p)
 static int fpu_owner = -1;
 static unsigned char fpu_used[NTASK];   /* Task t hat einen Zustand       */
 
+/* x87-Emulator (6.6, EMU387.SYS, DH_FPUEMU, docs/OPTIMIERUNG.md D3):
+   ohne 387 steht MSW.EM, jeder ESC-Befehl kommt als #NM; exc7 ruft dann
+   fpu_emu mit dem Registerrahmen. Der Zustand je Task liegt wie beim 387
+   in TD_FPU, der Treiber haelt den des letzten Tasks bei sich. */
+static int drv_of(unsigned dsel);
+static void pic_update(void);
+extern void drv_call(unsigned code_sel, unsigned data_sel, unsigned entry,
+                     unsigned req_off);
+static unsigned short emu_ent, emu_drv; /* Einsprung, Treiber + 1        */
+static unsigned char emu_nobox;         /* /NB: Boxen ueberspringen ESC  */
+
+static unsigned emu_reg(unsigned dsel, unsigned ent, unsigned fl)
+{
+    int d = drv_of(dsel), t;
+    if (d < 0 || emu_ent)
+        return 2;
+    if (fpu_ok) {                       /* mit 387 nur auf Wunsch (/F)    */
+        if (!(fl & EMU_FORCE))
+            return 1;
+        if (fpu_owner >= 0)
+            fpu_reset();
+        fpu_owner = -1;
+        for (t = 0; t < NTASK; t++)
+            fpu_used[t] = 0;
+        fpu_ok = 0;
+        pic_mask |= 1u << 13;
+        pic_update();
+        __asm {
+            smsw ax
+            and al, 0F5h                /* MP und TS aus ...              */
+            or al, 4                    /* ... EM an                      */
+            lmsw ax
+        }
+    }
+    emu_nobox = (unsigned char)((fl & EMU_NOBOX) != 0);
+    emu_drv = (unsigned short)(d + 1);
+    emu_ent = ent;
+    return 0;
+}
+
+int fpu_emu(unsigned short *fr)         /* aus exc7: gs fs es ds PUSHAD ... */
+{
+    struct emu_req q;
+    int d = emu_drv - 1, t = current;
+
+    q.flags = 0;
+    if (fr[25] & 2) {                   /* EFLAGS.VM (Bit 17): aus einer Box */
+        struct desc *g = &gdt[RWIN_IDX(t)];
+        q.flags = EMR_VM;
+        g->limit = 0xFFEF;              /* linear 0 bis 10FFEFh           */
+        g->base_lo = 0;
+        g->base_hi = 0;
+        g->access = ACC_KDATA;
+        g->rsv = 0x0001;                /* Grenze Bits 16-19, Byte gross */
+        q.vsel = RWIN_SEL(t);
+    } else if (!(fr[22] & 3))
+        return 1;                       /* Kernel: nie                    */
+    if (!fpu_used[t]) {
+        fpu_used[t] = 1;
+        q.flags |= EMR_NEW;
+    }
+    q.task = t;
+    q.status = 1;
+    q.regs_off = (unsigned)fr;
+    q.regs_sel = KDATA;
+    q.st_off = TD_FPU;
+    q.st_sel = TD_SEL(t);
+    drv_call(DRVC_SEL(d), DRVD_SEL(d), emu_ent, (unsigned)&q);
+    return q.status;
+}
+
 int fpu_nm(void)                        /* aus exc7, TS ist schon geloescht */
 {
-    if (!fpu_ok || current < 0)
-        return 1;                       /* kein 287: Programm abbrechen  */
+    if (!fpu_ok || current < 0)         /* kein 387: Emulator (2) oder   */
+        return emu_ent && current >= 0 &&   /* Programm abbrechen (1)    */
+               !(emu_nobox && ISBOX(current)) ? 2 : 1;
     if (fpu_owner == current)
         return 0;
     if (fpu_owner >= 0)
@@ -6569,6 +6641,8 @@ unsigned devhlp_dispatch(unsigned fn, unsigned dsel, unsigned bx, unsigned cx)
         return 0;
     case DH_TZ:                         /* 6.6: TZ des Aufrufers (modfs) */
         return mod_tz(ENVP(current), dsel, bx, cx);
+    case DH_FPUEMU:                     /* 6.6: x87-Emulator             */
+        return emu_reg(dsel, bx, cx);
     case DH_GFXMODE:                    /* 6.6: Zusatzmodi (vesa.c)      */
         return vesa_xmodes(dsel, bx, cx);
     case DH_BLKSYNC:                    /* 6.6: Schranke fuers Journal,  */

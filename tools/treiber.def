@@ -16,12 +16,13 @@
 ;                            danach die REM-Erklaerung, als letzte Zeile die
 ;                            Zeile selbst (DEVICE=/BASEDEV=/IFS=, aktiv oder
 ;                            mit REM)
-; KLASSE:    PLATTE NETZ PROTO GRAFIK TON MAUS USB VM BOX IFS
+; KLASSE:    PLATTE NETZ PROTO GRAFIK TON MAUS USB VM BOX IFS CPU
 ; ERKENNUNG: AN    Zeile aktiv; SETUP laesst sie, wenn der Treiber geladen ist
 ;            PCI   SETUP schaltet frei, wenn eine PCI-Kennung passt
 ;            ISA   SETUP laedt probeweise (Treiber liest erst)
 ;            NETZ  SETUP schaltet frei, wenn eine Netzkarte gefunden wurde
 ;            HAND  nur von Hand bzw. auf Wahl in SETUP
+;            NOFPU SETUP schaltet frei, wenn kein 387 da ist (EMU387)
 ; PCI:       Hersteller:Geraet mit Komma getrennt, Klasse als Knnnn
 ;            (Klasse/Unterklasse) bzw. Knnnnnn (mit Programmierschnittstelle)
 
@@ -81,6 +82,10 @@ REM DEVICE=W32.SYS
 @treiber CIRRUS.SYS GRAFIK ISA
 REM Cirrus GD5426-5480: 2D-Einheit und Zeiger der Oberflaeche
 REM DEVICE=CIRRUS.SYS
+@treiber EMU387.SYS CPU NOFPU
+REM x87-Emulator fuer Rechner ohne 387 (Gleitkomma in Programmen, Win16 und
+REM DOS-Boxen). /NB nicht in DOS-Boxen, /F auch mit 387 (zum Pruefen)
+REM DEVICE=EMU387.SYS
 @treiber MOUSE.SYS MAUS AN
 REM Maus: sucht PS/2, seriell, Bus. /PS2 /COM1 /COM2 /BUS legt fest
 DEVICE=MOUSE.SYS
