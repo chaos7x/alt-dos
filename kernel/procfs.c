@@ -221,8 +221,11 @@ static void g_uptime(void)
     PF("\nTakte %lu\nMinuten %u\n", tk, uptime_m);
 }
 
+void __far swap_ops(unsigned long *outs, unsigned long *ins);  /* swap.c */
+extern unsigned long sa_clean, sa_pre, sa_runs;                 /* segpg.c */
 static void g_meminfo(void)
 {
+    unsigned long so, si;
     PF("RAM:         %8lu KB\n", mem_ram_kb());
     PF("Gesamt:      %8lu KB\n", mem_total_kb());
     PF("Frei:        %8lu KB\n", mem_free_kb());
@@ -230,6 +233,12 @@ static void g_meminfo(void)
     PF("AllocSeg:    %8lu KB\n", (unsigned long)alloc_units << 2);
     PF("Cache:       %8lu KB\n", (unsigned long)bc_present << 2);
     PF("DOS-Boxen:   %8lu KB\n", v86_pages << 2);
+    swap_ops(&so, &si);                 /* Auslagerung: Seiten/Auftraege */
+    PF("Ausgelagert: %8lu Seiten, %lu ohne Schreiben, %lu Auftraege, %lu Laeufe\n",
+       sa_outs, sa_clean, so, sa_runs);
+    PF("Zurueck:     %8lu Seiten, %lu vorausgelesen, %lu Auftraege\n",
+       sa_ins, sa_pre, si);
+    PF("Verworfen:   %8lu Codesegmente\n", sa_drops);
 }
 
 static void g_cache(void)

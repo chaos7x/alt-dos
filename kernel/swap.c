@@ -72,7 +72,8 @@ struct swhdr {
 };
 #define MM_PG   4096U                   /* Umzug nur unter 16 MB          */
 #define SW_EXT  32
-unsigned sw_sel, sw_buf;                /* Tabelle, Puffer (4 KB)          */
+#define SW_RUN  4                       /* Seiten je Auftrag (A2)         */
+unsigned sw_sel, sw_buf;                /* Tabelle, Puffer (SW_RUN x 4 KB) */
 unsigned long sw_bphys;                 /* physische Adresse des Puffers  */
 #define SH      ((struct swhdr __far *)MK_FP(sw_sel, 0))
 #define EX(k)   ((unsigned long __far *)MK_FP(sw_sel, SW_EXT + (k) * 8))
@@ -120,15 +121,15 @@ static void tlb_if(int t)               /* Tabelle der laufenden Box geaendert *
         k2_cr3((unsigned)k2_get_cr3(), (unsigned)(k2_get_cr3() >> 16));
 }
 
-/* Platz s (4 KB) lesen/schreiben: ueber die Bereiche, je Stueck ein
-   Treiberauftrag in sw_buf; 0 = ok */
-static int slot_io(unsigned s, int wr)
+/* n Plaetze ab s (je 4 KB, n <= SW_RUN) lesen/schreiben: ueber die
+   Bereiche, je Stueck ein Treiberauftrag in sw_buf; 0 = ok */
+static int slots_io(unsigned s, unsigned n, int wr)
 {
     struct swhdr __far *h = SH;
     unsigned long u = (unsigned long)s << 3, c, run;
-    unsigned done = 0, k, lo, hi, m;
+    unsigned done = 0, k, lo, hi, m, all = n << 3;
 
-    while (done < 8) {
+    while (done < all) {
         m = h->last;
         if (m >= h->n || u < EX(m)[0] || (m + 1 < h->n && u >= EX(m)[2])) {
             lo = 0;
@@ -145,7 +146,7 @@ static int slot_io(unsigned s, int wr)
         }
         c = EX(m)[1] + (u - EX(m)[0]);
         run = (m + 1 < h->n ? EX(m)[2] : (unsigned long)h->slots << 3) - u;
-        k = 8 - done;
+        k = all - done;
         if (run < k)
             k = (unsigned)run;
         if (kf_swap_rw(h->dev, c, k, done << 9, wr))
@@ -155,6 +156,7 @@ static int slot_io(unsigned s, int wr)
     }
     return 0;
 }
+#define slot_io(s, wr) slots_io(s, 1, wr)
 
 /* segpg.c: behaltene Plaetze zurueckgeprueft (docs/OPTIMIERUNG.md A1) */
 extern unsigned sa_kept;
@@ -584,7 +586,7 @@ void __far swap_boot(const char __far *spec, int sys, char *msg, char *sw_path)
         mcat(msg, nomsg);
         return;
     }
-    if (!(sw_buf = kseg_dma(4096, &sw_bphys)) ||
+    if (!(sw_buf = kseg_dma(4096U * SW_RUN, &sw_bphys)) ||
         !(sw_sel = kseg_alloc(SW_EXT + ((unsigned long)n << 3) + bmb + MM_PG / 8))) {
         sw_sel = 0;
         mcat(msg, nomsg);
@@ -685,22 +687,28 @@ int __far swap_excl(int on)
     return 0;
 }
 
-int __far swap_page_io(unsigned s, pg_t pg, int wr)
+/* n Seiten pg[] (n <= SW_RUN) nach den Plaetzen s.. schreiben (wr = 1)
+   bzw. von dort lesen - ein Auftrag statt n (6.6, docs/OPTIMIERUNG.md
+   A2); 0 = ok */
+int __far swap_run_io(unsigned s, pg_t *pg, unsigned n, int wr)
 {
     unsigned short w[8];
+    unsigned i;
     int r;
-    if (swap_excl(1))
+    if (n == 0 || n > SW_RUN || swap_excl(1))
         return -1;
     win_save(w);
-    if (wr) {
-        scratch_map(PG_LIN(pg), 4095);
-        far_copy(sw_buf, 0, SCRATCH, 0, 4096);
-    }
-    r = slot_io(s, wr);
-    if (!r && !wr) {
-        scratch_map(PG_LIN(pg), 4095);
-        far_copy(SCRATCH, 0, sw_buf, 0, 4096);
-    }
+    if (wr)
+        for (i = 0; i < n; i++) {
+            scratch_map(PG_LIN(pg[i]), 4095);
+            far_copy(sw_buf, i << 12, SCRATCH, 0, 4096);
+        }
+    r = slots_io(s, n, wr);
+    if (!r && !wr)
+        for (i = 0; i < n; i++) {
+            scratch_map(PG_LIN(pg[i]), 4095);
+            far_copy(SCRATCH, 0, sw_buf, i << 12, 4096);
+        }
     if (wr && !r)
         SH->outs++;
     else if (!r)
@@ -708,4 +716,16 @@ int __far swap_page_io(unsigned s, pg_t pg, int wr)
     win_restore(w);
     swap_excl(0);
     return r;
+}
+
+int __far swap_page_io(unsigned s, pg_t pg, int wr)
+{
+    return swap_run_io(s, &pg, 1, wr);
+}
+
+/* Auftraege an die Auslagerungsdatei (PROCFS MEMINFO) */
+void __far swap_ops(unsigned long *outs, unsigned long *ins)
+{
+    *outs = sw_sel ? SH->outs : 0;
+    *ins = sw_sel ? SH->ins : 0;
 }

@@ -394,6 +394,25 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   86Box 386DX/40 4 MB AHA-154x: SWPTEST 80 4 und zwei Sitzungen
   gleichzeitig (2 × 60, 6 Runden) fehlerfrei. 5.x lagert Segmente aus –
   kein Rückport.
+  Läufe statt Einzelseiten (16.12.2026, `docs/OPTIMIERUNG.md` A2): bis
+  6.6 schrieb und las die Auslagerung jede Seite mit einem eigenen
+  Plattenauftrag. Jetzt nimmt `sa_out` zur kalten Seite die folgenden
+  Seiten desselben Platzes mit, die die Uhr gleich danach auch nähme (da,
+  Zugriffsbit aus, ohne behaltenen Platz), bis 4 Seiten (`SW_RUN`), in
+  aufeinanderfolgende Plätze der Datei (`swap_run_alloc`, sonst 2 bzw. 1)
+  und schreibt sie mit einem Auftrag (`swap_run_io`, Puffer `sw_buf` 16
+  statt 4 KB). `sa_in` liest beim Seitenfehler die folgenden Seiten mit,
+  die in den folgenden Plätzen stehen – nur in freie Seiten
+  (`mem_alloc_hi`, ohne dafür auszulagern), ohne Zugriffsbit und mit
+  behaltenem Platz (A1): braucht sie keiner, gibt die Uhr sie zuerst und
+  ohne Schreiben wieder ab. Nach dem Auftrag prüft `sa_in` jede PTE neu
+  (der Auftrag kann schlafen). Zähler in `P:\MEMINFO`. Geprüft QEMU 4 MB:
+  SWPTEST 50 4 und 40 4 gleichzeitig fehlerfrei, 3.420 Seiten in 1.027
+  Leseaufträgen, 2.312 geschriebene Seiten in 1.578 Aufträgen; PowerPoint
+  startet (392 Seiten in 189 Schreibaufträgen). 86Box 386DX/40 4 MB:
+  PowerPoint 47 Folien ohne Fehler, Folie 3,7 -> 3,5 s; SWPTEST 50 4 und
+  40 4 gleichzeitig am AHA-154x fehlerfrei, 5.804 Seiten in 1.699
+  Leseaufträgen (-71 %), 3.857 geschriebene in 2.764 (-28 %).
   Win16 nach Wine (07.12.2026, Auftrag des Nutzers: „Das was wine
   unterstützt.“; Stand in `docs/GUI-WIN16.md` „Win16 nach Wine“):
   Ordinalzahlen aus den 16-Bit-Specs von Wine 2002 (`ordinals.txt` mit

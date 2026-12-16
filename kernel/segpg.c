@@ -47,6 +47,8 @@ pg_t __far kf_mem_get(unsigned n);
 int __far swap_run_alloc(unsigned k);   /* swap.c                        */
 void __far swap_run_free(unsigned s, unsigned k);
 int __far swap_page_io(unsigned s, pg_t pg, int wr);
+int __far swap_run_io(unsigned s, pg_t *pg, unsigned n, int wr);
+#define SW_RUN 4                        /* swap.c: Seiten je Auftrag (A2) */
 extern unsigned sw_sel;
 unsigned long __far kf_mem_avail_kb(void);
 extern pg_t kstk_pg[];                 /* kernel.c: Stapelseite je Platz */
@@ -108,6 +110,7 @@ unsigned long sa_res, sa_lazy, sa_swp, sa_outs, sa_ins, sa_drops;  /* MEM, PROCF
 static unsigned ps_sel, ps_n;
 unsigned sa_kept;                       /* swap.c: swap_info, Engpass    */
 unsigned long sa_clean;                 /* sa_out ohne Schreiben         */
+unsigned long sa_pre, sa_runs;          /* vorausgelesen, Laeufe (A2)    */
 #define PS(f) (((unsigned __far *)MK_FP(ps_sel, 0))[(unsigned)(f)])
 
 /* behaltenen Platz des Rahmens f abholen (0 = keiner), Eintrag leer */
@@ -490,10 +493,43 @@ static int sa_in(unsigned long lp)
         return 1;
     }
     if (e & PTE_SWP) {
+        pg_t f[SW_RUN];
+        unsigned m, i;
         s = (unsigned)(e >> 12);
-        if (swap_page_io(s, p, 0)) {
-            mem_free(p, 1);
+        f[0] = p;
+        /* Vorauslesen (A2): folgende Seiten desselben Platzes, die in den
+           folgenden Plaetzen der Datei stehen (zusammen ausgelagert), mit
+           demselben Auftrag holen - nur mit freiem Speicher, ohne dafuer
+           auszulagern. Sie kommen ohne Zugriffsbit: braucht sie keiner,
+           nimmt die Uhr sie als Erste wieder (behaltener Platz, also ohne
+           Schreiben). */
+        for (m = 1; m < SW_RUN && ((lp + m) & 15); m++) {
+            unsigned long e2 = sa_pte(lp + m, &pt);
+            if (!(e2 & PTE_SWP) || (e2 & PTE_P) || (unsigned)(e2 >> 12) != s + m ||
+                !(f[m] = mem_alloc_hi(1)))
+                break;
+        }
+        if (swap_run_io(s, f, m, 0)) {
+            for (i = 0; i < m; i++)
+                mem_free(f[i], 1);
             return 0;
+        }
+        for (i = m; i-- > 1; ) {        /* Vorausgelesene eintragen      */
+            unsigned long e2 = sa_pte(lp + i, &pt);
+            if (!(e2 & PTE_SWP) || (e2 & PTE_P) || (unsigned)(e2 >> 12) != s + i) {
+                mem_free(f[i], 1);
+                continue;
+            }
+            if (ps_sel && f[i] < ps_n) {
+                PS(f[i]) = s + i + 1;
+                sa_kept++;
+            } else
+                swap_run_free(s + i, 1);
+            sa_put(pt, lp + i, PG_LIN(f[i]) | PTE_P | (e2 & (PTE_W | PTE_U)));
+            sa_swp--;
+            sa_ins++;
+            sa_res++;
+            sa_pre++;
         }
         e = sa_pte(lp, &pt);            /* derweil geaendert?            */
         if (!(e & PTE_SWP) || (unsigned)(e >> 12) != s) {
@@ -656,7 +692,9 @@ unsigned __far sa_out(unsigned n)
     unsigned short w[8];
     pg_t pt;
     int sl;
-    unsigned k;
+    unsigned k, m, i;
+    unsigned long ev[SW_RUN];
+    pg_t f[SW_RUN];
 
     if (!sa_sel || !sw_sel || current < 0 || !sa_res)
         return 0;
@@ -701,25 +739,54 @@ unsigned __far sa_out(unsigned n)
                 done++;
                 continue;
             }
-        } else if ((sl = swap_run_alloc(1)) < 0)
+            m = 1;                                  /* beschrieben: in
+                                                       denselben Platz    */
+        } else {
+            /* Lauf (A2): folgende Seiten desselben Platzes, die die Uhr
+               gleich danach auch naehme (da, Zugriffsbit aus, ohne
+               behaltenen Platz), in Plaetze dahinter - ein Auftrag, und
+               beim Zurueckholen liest sa_in sie zusammen */
+            ev[0] = e;
+            for (m = 1; m < SW_RUN && ((lp + m) & 15); m++) {
+                unsigned long e2 = sa_pte(lp + m, &pt);
+                if ((e2 & (PTE_P | PTE_A)) != PTE_P ||
+                    (ps_sel && (pg_t)(e2 >> 12) < ps_n && PS((pg_t)(e2 >> 12))))
+                    break;
+                ev[m] = e2;
+            }
+            while ((sl = swap_run_alloc(m)) < 0 && m > 1)
+                m = m > 2 ? 2 : 1;
+        }
+        if (sl < 0)
             break;                                  /* Datei voll           */
-        sa_put(pt, lp, ((unsigned long)sl << 12) | PTE_SWP | (e & (PTE_W | PTE_U)));
-        sa_inv(lp, 1);                              /* erst weg, dann
+        ev[0] = e;
+        for (i = 0; i < m; i++) {
+            f[i] = (pg_t)(ev[i] >> 12);
+            sa_pte(lp + i, &pt);
+            sa_put(pt, lp + i, ((unsigned long)(sl + i) << 12) | PTE_SWP | (ev[i] & (PTE_W | PTE_U)));
+        }
+        sa_inv(lp, m);                              /* erst weg, dann
                                                        schreiben: wer sie
                                                        derweil braucht,
                                                        wartet am Riegel   */
-        if (swap_page_io((unsigned)sl, (pg_t)(e >> 12), 1)) {
-            sa_pte(lp, &pt);
-            sa_put(pt, lp, e);                      /* bleibt da (war
+        if (swap_run_io((unsigned)sl, f, m, 1)) {
+            for (i = 0; i < m; i++) {
+                unsigned long e2 = sa_pte(lp + i, &pt);
+                if ((e2 & PTE_SWP) && (unsigned)(e2 >> 12) == (unsigned)sl + i)
+                    sa_put(pt, lp + i, ev[i]);      /* bleibt da (war
                                                        nicht da: kein TLB) */
-            swap_run_free((unsigned)sl, 1);
+            }
+            swap_run_free((unsigned)sl, m);
             break;
         }
-        mem_free((pg_t)(e >> 12), 1);
-        sa_res--;
-        sa_swp++;
-        sa_outs++;
-        done++;
+        for (i = 0; i < m; i++)
+            mem_free(f[i], 1);
+        sa_res -= m;
+        sa_swp += m;
+        sa_outs += m;
+        done += m;
+        if (m > 1)
+            sa_runs++;
     }
     win_restore(w);
     kf_klock_leave();

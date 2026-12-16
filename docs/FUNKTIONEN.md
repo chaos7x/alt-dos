@@ -1304,7 +1304,9 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   von NT)
 - PROCFS-Laufwerk ( 23.11.2026, Vorbild `/proc` von Linux): der
   Zustand des Kernels als Textdateien, nur lesend, jede Datei beim
-  Öffnen frisch erzeugt – `VERSION`, `UPTIME`, `MEMINFO`, `CACHE`,
+  Öffnen frisch erzeugt – `VERSION`, `UPTIME`, `MEMINFO` (seit 16.12.2026
+  mit Zählern der Auslagerung: Seiten und Plattenaufträge hinaus/zurück,
+  Läufe, vorausgelesen, verworfene Codesegmente), `CACHE`,
   `TASKS` (Zustand, gehaltene Sperren, Warten, ungenutzter Kernelstapel,
   Rechenzeit), `LOCKS` (Kernel-, Laufwerks- und Treibersperren mit
   Inhaber, Wartende), `KSEG` (Kernelsegmente mit Besitzer), `DRIVERS`,
