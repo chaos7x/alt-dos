@@ -101,7 +101,9 @@ struct nemod {
 #define NE_TABMAX (NEMSZ - NE_TABOFF)
 
 unsigned char ne_sh[64];                /* LDT-Eintraege der DLLs (unter 512) */
-static unsigned ne_sel;                 /* Kernelsegment der Modultabelle */
+static unsigned ne_sel;                 /* Kernelsegment der Modultabelle,
+                                           erst mit der ersten DLL (ne_tab) */
+static unsigned char ne_ok;             /* NEX() aller Tasks vorbereitet  */
 #define M(m) ((struct nemod __far *)MK_FP(ne_sel, (m) * NEMSZ))
 
 /* Datei und Ressourcen der EXE je Task (hinter den Modulen) */
@@ -537,13 +539,13 @@ static void init_collect(int m)
 void __far ne_task_end(int t)
 {
     int m;
-    if (!ne_sel)
+    if (!ne_ok)
         return;
     NEX(t)->drive = 0xFF;
     NEX(t)->stat = 0;
     for (m = 0; m < NEMOD; m++)
         NEX(t)->dl[m] = 0;
-    for (m = 0; m < NEMOD; m++)
+    for (m = 0; ne_sel && m < NEMOD; m++)
         if (task[t].nemods & (1u << m)) {
             mod_drop(m);
         }
@@ -552,6 +554,7 @@ void __far ne_task_end(int t)
 
 static int ne_do(int t, int drive, const char *path, int m, struct ne_start *st);
 static int ne_init(void);
+static int ne_tab(void);
 
 /* Modulname aus der Tabelle der Stufe c (Pascal bei imptab + o) -> Platz
    der geladenen DLL; laedt sie nach */
@@ -568,6 +571,8 @@ static int mod_get(struct nectx *c, int t, int drive, const char *path, unsigned
             nm[i] -= 32;
     }
     nm[n] = 0;
+    if (ne_tab())
+        return -1;
     for (m = 0; m < NEMOD; m++) {
         if (!M(m)->used) {
             if (free_m < 0)
@@ -1037,7 +1042,7 @@ int __far ne_load(int t, int drive, const char *path, struct ne_start *st)
         for (i = 2; i < LDTN(t); i++)           /* Aliase wieder weg      */
             if (LDT(t, i)->rsv & D_ALIAS)
                 LDT(t, i)->access = 0, LDT(t, i)->rsv = 0;
-        for (m = 0; m < NEMOD; m++)             /* dabei geladen, ohne Benutzer */
+        for (m = 0; ne_sel && m < NEMOD; m++)   /* dabei geladen, ohne Benutzer */
             if (M(m)->used && !M(m)->refs)
                 mod_free(m);
     }
@@ -1083,12 +1088,8 @@ static int ne_init(void)
 {
     int m, t;
     unsigned i;
-    if (!ne_sel) {
-        ne_sel = kseg_alloc((unsigned long)NEMOD * NEMSZ);
-        if (!ne_sel)
-            return EXEC_ERR_NOMEM;
-        for (m = 0; m < NEMOD; m++)
-            M(m)->used = 0;
+    if (!ne_ok) {
+        ne_ok = 1;
         for (t = 0; t < NTASK; t++) {
             if (!td_pg[t])
                 continue;               /* (slot_mem legt 0xFF an)       */
@@ -1110,6 +1111,21 @@ static int ne_init(void)
                 *(unsigned char __far *)MK_FP(SCRATCH, i) = ne_stubc[i];
             image_units++;
         }
+    }
+    return 0;
+}
+
+/* Modultabelle (60 KB) erst anlegen, wenn die erste DLL kommt: NE-
+   Programme ohne eigene DLLs (GUI.EXE) brauchen sie nicht (A4) */
+static int ne_tab(void)
+{
+    int m;
+    if (!ne_sel) {
+        ne_sel = kseg_alloc((unsigned long)NEMOD * NEMSZ);
+        if (!ne_sel)
+            return EXEC_ERR_NOMEM;
+        for (m = 0; m < NEMOD; m++)
+            M(m)->used = 0;
     }
     return 0;
 }
@@ -1185,7 +1201,7 @@ unsigned __far ne_modload(int t, const char *name, int drive, const char *path,
     char nm[9];
     int m, fm = -1, hp, r = 0;
     unsigned k, i, before, j;
-    if (mname(name, nm, &hp) || ne_init())
+    if (mname(name, nm, &hp) || ne_init() || ne_tab())
         return FAPI_ERROR;
     ne_lk();
     for (m = 0; m < NEMOD; m++) {
@@ -1381,7 +1397,7 @@ unsigned __far ne_getres(int t, unsigned h, unsigned type, unsigned id)
     unsigned sh, tid, cnt, k, sel = FAPI_ERROR, drive;
     const char __far *path;
     unsigned i;
-    if (!ne_sel || !(task[t].nemods & NE_EXE))
+    if (!ne_ok || !(task[t].nemods & NE_EXE))
         return FAPI_ERROR;
     if (h == 0) {
         p = NEX(t)->rpos; e = p + NEX(t)->rlen;

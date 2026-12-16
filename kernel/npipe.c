@@ -54,12 +54,14 @@ struct knp {
     char          name[FAPI_PATHLEN];
 };
 
-static unsigned np_sel;                 /* Tabelle + Puffer, 0 = keine    */
+static unsigned np_sel;                 /* Tabelle, 0 = keine             */
+static unsigned np_bs[NNP];             /* Puffer je Platz (2 Ringe), erst
+                                           beim ersten Gebrauch, bleiben  */
 static char np_name[FAPI_PATHLEN];      /* nur zwischen Schlafpunkten     */
 static const char np_pre[] = "\\PIPE\\";
 
 #define P(i)        ((struct knp __far *)MK_FP(np_sel, (i) * sizeof(struct knp)))
-#define BOFF(i, d)  (NNP * sizeof(struct knp) + ((i) * 2 + (d)) * NPBUF)
+#define BOFF(i, d)  ((d) * NPBUF)
 
 static void wake(int i)
 {
@@ -93,9 +95,9 @@ static void rg_put(int i, int d, unsigned ssel, unsigned soff, unsigned n)
 
     if (k > n)
         k = n;
-    far_copy(np_sel, BOFF(i, d) + t, ssel, soff, k);
+    far_copy(np_bs[i], BOFF(i, d) + t, ssel, soff, k);
     if (n > k)
-        far_copy(np_sel, BOFF(i, d), ssel, soff + k, n - k);
+        far_copy(np_bs[i], BOFF(i, d), ssel, soff + k, n - k);
     r->cnt += n;
 }
 
@@ -106,9 +108,9 @@ static void rg_peek(int i, int d, unsigned skip, unsigned dsel, unsigned doff, u
 
     if (k > n)
         k = n;
-    far_copy(dsel, doff, np_sel, BOFF(i, d) + h, k);
+    far_copy(dsel, doff, np_bs[i], BOFF(i, d) + h, k);
     if (n > k)
-        far_copy(dsel, doff + k, np_sel, BOFF(i, d), n - k);
+        far_copy(dsel, doff + k, np_bs[i], BOFF(i, d), n - k);
 }
 
 static void rg_drop(int i, int d, unsigned n)
@@ -405,15 +407,16 @@ unsigned __far np_fapi(unsigned usel, unsigned a1, unsigned a2, unsigned a3)
         if (ipc_name(usel, a2, np_name, np_pre, 6))
             return FAPI_ERROR;
         if (!np_sel) {
-            np_sel = kseg_alloc(BOFF(NNP, 0));
+            np_sel = kseg_alloc(NNP * sizeof(struct knp));
             if (!np_sel)
                 return FAPI_ERR_FULL;
-            zero_seg(np_sel, NNP * sizeof(struct knp) / 2);
         }
         for (i = 0; i < NNP && P(i)->used; i++)
             ;
         if (i == NNP)
             return FAPI_ERR_FULL;
+        if (!np_bs[i] && !(np_bs[i] = kseg_alloc(2 * NPBUF)))
+            return FAPI_ERR_FULL;       /* (A4: nicht alle 32 KB vorweg) */
         p = P(i);
         r = kf_np_new((unsigned)i, 0);
         if (r == 0xFFFF)
