@@ -621,6 +621,9 @@ wird.
 `docs/OPTIMIERUNG.md` B10, reiner C-Code in gui/user.c): `clip_window`
 und `inval_kids` mit Bezugswerten je Ebene und Schleifen bis `ww_top`
 (gesetzt in CreateWindow) – mit dem GUI-Rückport mitnehmen.
+(81) Musterfüllung 16 Farben ohne `ropb` je Byte (main, 16.12.2026,
+`docs/OPTIMIERUNG.md` B11, gui/gdi.c `pat_core`, reiner C-Code) – mit
+dem GUI-Rückport mitnehmen.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
