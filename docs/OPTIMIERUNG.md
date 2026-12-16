@@ -63,6 +63,20 @@ Ziel: 4–6 KB Luft im ersten Segment. Jede Verschiebung mit dmpobj-Prüfung
 | D2 | **Teil erledigt** (15.12.2026, 86Box 386DX/40 ohne 387): eine DOS-Box brach schon bei der üblichen FPU-Probe (FNINIT/FNSTSW) mit #NM ab. Jetzt setzt kmain ohne 387 MSW.EM, `v86.c` `esc_len` überspringt ESC-Befehle in V86 und DPMI wie echte Hardware ohne 387 (Probe meldet „keine FPU“, Test `\DEMO\FPUPROB.COM`). Offen für FAPI/Win16: Ohne Koprozessor bricht der Kernel jedes Programm ab, das einen x87-Befehl ausführt (`fpu_nm` -> 1, MSW.EM bleibt 0). WIN87EM in GUI.EXE nimmt immer einen Koprozessor an (`__Win87EmInfo`, `fp_int` schreibt INT 34h–3Dh in echte Befehle um). Alle 86Box-Testmaschinen haben einen 387 – ein 386SX ohne 387 (Untergrenze!) ist ungeprüft. Excel, Graph, PowerPoint rechnen mit Gleitkomma. | Erst prüfen: 386DX in 86Box ohne 387, Excel und PowerPoint starten. |
 | D3 | Windows 3.1 emuliert über WIN87EM (nur INT-34h-Form). | **Emulator als nachladbares Modul** (z. B. `EMU387.SYS`, nur geladen ohne FPU): Kernel setzt MSW.EM, `exc7` gibt den Befehl an das Modul. Hilft FAPI-Programmen, Win16 (auch direktes x87) und DOS-Boxen. In C, eigene Arbeit (Linux math-emu ist 32-Bit-Assembler und GPLv2-only). Größerer Brocken – Konzept zur Freigabe. |
 
+## Messung PowerPoint in 86Box (16.12.2026)
+
+386DX/40, 4 MB, AHA-154xC, PowerPoint 4.0 aus Office 4.3c: Skript legt
+im Kreis neue Folien an (Strg+M, Enter, je Schritt warten, bis das Bild
+3 bzw. 2 s ruhig ist), `SET PROFILE=ON`, Fenster 163 s vor dem Kopieren
+von `P:\PROFILE`. Folien je Fenster: vorher 13, nach B7/B8 15 (drei
+Läufe); ohne die festen Wartezeiten (~5 s je Folie) etwa 7,5 -> 5,9 s
+Rechenzeit je Folie. Ein Lauf kam nur auf 13: dort war der Kernel
+dauernd mit Nachladen beschäftigt (`far_copy` 1.366, Cache 537
+Stichproben – verworfener Code von PowerPoint aus dem Platten-Cache).
+Die Streuung kommt also aus dem Speicher (A3/A4), die Rechenzeit der
+GUI verteilt sich danach flach (Muster `pat_core`, Füllen `dfill`/
+`rfill`, `clip_window`+`inval_kids` je 1–3 %).
+
 ## Reihenfolge (Vorschlag)
 
 1. Messplatz: PowerPoint „neue Folie“ in QEMU 4 MB mit Zählern
