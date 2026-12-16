@@ -617,6 +617,10 @@ sucht binär (Länge `n` in `modtab`, `tools/mkexp.py` trägt jede Funktion
 nur einmal ein), `fstricmp` ohne `up` je Zeichen – mit dem GUI-Rückport
 mitnehmen; hilft auf dem 286 mit wenig Speicher, wo Code oft nachgeladen
 wird.
+(80) Clipping/Ungültigmachen schneller (main 6f4e97f, 16.12.2026,
+`docs/OPTIMIERUNG.md` B10, reiner C-Code in gui/user.c): `clip_window`
+und `inval_kids` mit Bezugswerten je Ebene und Schleifen bis `ww_top`
+(gesetzt in CreateWindow) – mit dem GUI-Rückport mitnehmen.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
