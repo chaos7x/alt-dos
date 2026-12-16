@@ -771,6 +771,141 @@ static int seg_read(struct w16mod FAR *w, int s, WORD o, WORD len, WORD sh)
    Excel 5 lasen vorher 3,2/3,5 MB beim Start. */
 BYTE w16_lazy = 1;                      /* SET GUILAZY=0 schaltet ab      */
 static BYTE np_busy;
+
+/* Eigene Codesegmente von GUI.EXE verwerfbar (6.6, docs/OPTIMIERUNG.md
+   A3, wie Windows bei Code aus der EXE): bei Speichermangel gibt der
+   Kernel sie frei statt sie auszulagern, der naechste Zugriff gibt #NP
+   und gx_reload liest Inhalt und Relokationen neu aus GUI.EXE (Pfad ueber
+   MODULE_NAME mit Kennung 0). Nur Segmente hinter dem, in dem dieser
+   Lader steht (#NP-Weg: gcrt, main, krnl, w16ldr bleiben da), und vor dem
+   ersten mit Win16-Hilfen aus GXFLAGS (-zc: Texte im Code, die der Kernel
+   per Zeiger lesen koennte). GUI.EXE hat nur interne Relokationen. */
+static WORD gx_lo, gx_hi;               /* LDT-Indizes [gx_lo, gx_hi)    */
+static int gx_reload(WORD sel);
+#define GX_SEGTAB(s) (W(nh + 0x22) + ((s) - 1) * 8)     /* in tsel       */
+
+static int gx_open(void)
+{
+    if (FAPI_FAILED(fapi_call(FAPI_MODULE, MODULE_NAME, 0, (WORD)(void *)lpath)))
+        return 1;
+    lh = DosOpen(lpath);
+    tsel = 0;
+    return FAPI_FAILED(lh) || hdr_read();
+}
+
+static void gx_close(void)
+{
+    if (tsel)
+        seg_del(tsel);
+    tsel = 0;
+    if (!FAPI_FAILED(lh))
+        lh_close();
+    lh = 0xFFFF;
+}
+
+void gx_discard(void)
+{
+    WORD i, lo = (SELOF((void FAR *)np_load) >> 3) + 1;
+    WORD hi = SELOF((void FAR *)win_flags) >> 3;
+    if (!w16_lazy || hi <= lo || gx_open()) {
+        gx_close();
+        return;
+    }
+    for (i = lo; i < hi && i - 1 <= W(nh + 0x1C); i++)
+        if (!(TW(GX_SEGTAB(i - 1) + 4) & 1) && TW(GX_SEGTAB(i - 1)))
+            fapi_call(FAPI_SEGCTL, SEG_DISCARD, (i << 3) | 7, 0);
+    gx_close();
+    gx_lo = lo;
+    gx_hi = hi;
+}
+
+/* eigenes Segment neu laden (wie der Kernel-Lader, neload.c reloc) */
+static int gx_reload(WORD sel)
+{
+    WORD s = (sel >> 3) - 1, sh, o, len, fl, n, k, j, src, rf, off, a, b, v, nxt, lim;
+    WORD rs = 0;
+    BYTE FAR *r;
+    BYTE FAR *d;
+    unsigned long rp;
+    int rc = 1;
+    if (gx_open())
+        goto out;
+    sh = W(nh + 0x32) ? W(nh + 0x32) : 9;
+    o = TW(GX_SEGTAB(s));
+    len = TW(GX_SEGTAB(s) + 2);
+    fl = TW(GX_SEGTAB(s) + 4);
+    fapi_call(FAPI_SEGCTL, SEG_TODATA, sel, 0);
+    lim = lsl_p(sel);
+    if (lseek((unsigned long)o << sh) ||
+        (len ? lread_sel(sel, 0, len) :
+               (lread_sel(sel, 0, 0x8000U) || lread_sel(sel, 0x8000U, 0x8000U))))
+        goto out;
+    if (len && lim >= len)
+        fmemset(MKFP(sel, len), 0, lim - len + 1);
+    d = MKFP(sel, 0);
+    if (fl & 0x100) {
+        rp = ((unsigned long)o << sh) + (len ? len : 0x10000UL);
+        if (!(rs = seg_new(8 * 32)) || lseek(rp) || lread_sel(rs, 0, 2))
+            goto out;
+        n = *(WORD FAR *)MKFP(rs, 0);
+        while (n) {
+            k = n > 32 ? 32 : n;
+            if (lread_sel(rs, 0, k * 8))
+                goto out;
+            n -= k;
+            for (r = MKFP(rs, 0); k--; r += 8) {
+                src = r[0];
+                rf = r[1];
+                off = *(WORD FAR *)(r + 2);
+                a = *(WORD FAR *)(r + 4);
+                b = *(WORD FAR *)(r + 6);
+                if ((rf & 3) || (a & 0xFF) == 0xFF || !(a & 0xFF))
+                    goto out;                   /* nur intern, fest      */
+                sel = (((a & 0xFF) + 1) << 3) | 7;
+                for (j = 0; j < 4096; j++) {
+                    if ((unsigned long)off + (src == 3 ? 4 : src == 0 ? 1 : 2) >
+                        (unsigned long)lim + 1)
+                        goto out;
+                    nxt = *(WORD FAR *)(d + off);
+                    v = b;
+                    switch (src) {
+                    case 0:
+                        d[off] = (BYTE)(rf & 4 ? d[off] + v : v);
+                        break;
+                    case 2:
+                        *(WORD FAR *)(d + off) = sel;
+                        break;
+                    case 3:
+                        if (rf & 4)
+                            v += nxt;
+                        *(WORD FAR *)(d + off) = v;
+                        *(WORD FAR *)(d + off + 2) = sel;
+                        break;
+                    case 5:
+                        if (rf & 4)
+                            v += nxt;
+                        *(WORD FAR *)(d + off) = v;
+                        break;
+                    default:
+                        goto out;
+                    }
+                    if ((rf & 4) || src == 0 || nxt == 0xFFFF)
+                        break;
+                    off = nxt;
+                }
+            }
+        }
+    }
+    rc = 0;
+out:
+    if (rs)
+        seg_del(rs);
+    gx_close();
+    sel = ((s + 1) << 3) | 7;
+    fapi_call(FAPI_SEGCTL, SEG_TOCODE, sel, 0);
+    fapi_call(FAPI_SEGCTL, SEG_DISCARD, sel, 0);
+    return rc;
+}
 static int np_read(struct w16mod FAR *w, int s);
 static int sl_np(struct w16mod FAR *w, int s);
 int np_load(WORD sel)
@@ -780,6 +915,25 @@ int np_load(WORD sel)
     while (np_busy)
         DosSleep(1);
     np_busy = 1;
+    if ((sel >> 3) >= gx_lo && (sel >> 3) < gx_hi) {   /* GUI.EXE selbst */
+        WORD olh = lh, otsel = tsel, otbase = tbase, sv;
+        unsigned long olpos = lpos;
+        int rc = 1;
+        if ((sv = seg_new(64)) != 0) {
+            fmemcpy(MKFP(sv, 0), (void FAR *)nh, 64);
+            rc = gx_reload(sel);
+            fmemcpy((void FAR *)nh, MKFP(sv, 0), 64);
+            seg_del(sv);
+        }
+        lh = olh; tsel = otsel; tbase = otbase; lpos = olpos;
+        np_busy = 0;
+        if (rc) {
+            static const char __far gx_err[] = "GUI.EXE: Segment nicht nachgeladen ";
+            glogfn(gx_err, sel);
+            fapi_call(FAPI_EXIT, 255, 0, 0);
+        }
+        return rc;
+    }
     for (m = 0; m < NMOD; m++) {
         w = &wm[m];
         if (!w->used || !w->seg_sel)

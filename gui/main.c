@@ -348,6 +348,7 @@ void gui_main(void)
     user_init();
     bda_init();                                 /* Selektor 0040h (Kernel) */
     srv_init();
+    gx_discard();                               /* A3: Code verwerfbar */
     /* eigene Shell: ohne Angabe bzw. alter Name PROGRAMM.EXE (bis
        03.12.2026) -> X:\DOS\PROGMAN.EXE; shell=PROGMAN.EXE einer
        Windows-Installation sucht wie Windows (Windows-Verzeichnis zuerst) */

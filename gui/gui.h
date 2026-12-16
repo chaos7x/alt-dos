@@ -246,6 +246,7 @@ int w16_const(int m, WORD ord, WORD FAR *val);
 WORD  w16_ord_byname(int m, LPCSTR name);
 extern BYTE w16_lazy;                            /* LOADONCALL an      */
 int   np_load(WORD sel);                         /* #NP (gcrt np_entry) */
+void  gx_discard(void);                         /* eigene Codesegmente verwerfbar (A3) */
 void  w16_patch(WORD sel);                       /* PatchCodeHandle      */
 WORD  w16_lib_load(LPCSTR name);                  /* LoadLibrary (krnl.c) */
 
