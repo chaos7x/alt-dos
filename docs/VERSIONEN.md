@@ -867,3 +867,52 @@ nutzt AT-DOS ihn ohne Treiber.
   name=text, REM und Leerzeilen; MSD unter DOS: erweiterter Speicher aus
   CMOS 17h/18h. In QEMU geprüft (CODEPAGE=850,737 + Joliet-CD,
   SB16.SYS /V:200 mit SB auf IRQ 7).
+
+GUI-Rückport aus 6.6 (16.12.2026, Fahrplan Schritt 3, Vorlage für 5.6):
+`gui/` und die GUI-Programme (PROGMAN, WINFILE, NOTEPAD, CLOCK, CALC,
+CONHOST, CONTROL, TASKMGR, DRUCKMAN, WINHELP, REGEDIT-Fenster) stehen auf
+dem Stand von main da4fab2, dazu `apps/atgui.c`, `apps/hlpfile.c`,
+PRINT mit Warteschlange (`apps/printq.h`), die Werkzeuge `mkexp.py`,
+`w16imp.py`, `w16cov.py`, `mkfon.py`, `mkicons.py` und die Testreihe
+(`gui/demo/r_*.c`, `w16ref.img`, `tools/w16cmp.py`). `include/
+fapi_abi.h` hat am Ende einen Block „aus 6.6“ mit den Nummern und
+Strukturen, die die GUI braucht; was der 5.x-Kernel nicht kann
+(VioDirect, VESA-Aufrufe, DosDevIOCtl, Joystick, Power), lehnt er ab, die
+GUI nimmt dann den alten Weg. Das alte PROGRAMM/DATEIEN/NOTIZEN/UHR/
+RECHNER ist durch die Programme von main ersetzt. Windows-Verzeichnis
+ist `\DOS` wie auf main (Symbole, WIN.INI, GUI.LOG), alte Installationen
+mit `\DOS\GUI\WIN.INI` behalten es. Freie Schriften (`fonts/`, SIL OFL
+1.1) liegen in `\DOS\FONTS`, SYS /A und ATSYS kopieren sie mit.
+
+Kernel (neload.c, KTEXT3; start.asm): FAPI_SEGCTL kann jetzt auch
+`SEG_NPHND`/`SEG_ABSENT` (Laden bei Bedarf: Codesegmente ohne PRELOAD
+bekommen P = 0, der #NP aus Ring 3 geht an den Handler der GUI, die
+Inhalt und Relokationen nachliest – Daten mit P = 0 gehören weiter der
+Segment-Auslagerung), `SEG_XCPTHND` (Absturzschutz wie Windows 3.1:
+eine Ausnahme in einem Win16-Programm beendet nur dieses), `SEG_SEL40`
+(Selektor 0040h nachgebildet), `SEG_ALIAS`/`GETDESC`/`SETDESC`/`NEWSEL`/
+`HUGE` (AllocSelector & Co., Blöcke über 64 KB als Kacheln zu je
+64 KB). Alle Ausnahmen aus Ring 3 laufen über `r3_try` in start.asm zu
+`ne_r3int`, das den Rahmen samt Registern sieht. `SEG_DISCARD` (6.6 A3:
+GUI-Code verwerfen) gibt es auf dem 286 nicht – ohne Paging fehlt der
+leere Platz, der beim Zugriff neu belegt wird; der Aufrufer lädt dann
+nichts neu. `sel_readable` meldet Code mit P = 0 als nicht lesbar
+(sonst #NP im Kernel). Die Zwischenablage legt `vio_open` an, nicht
+erst der Maustreiber (main 5c770c1). Erstes Codesegment danach 65.484
+von 65.520 Byte.
+
+Falle beim Testen: QEMU 8.2 springt in 16 Bit über 64 KB falsch
+(`tools/wrapcheck.py`), und weil die Segmente hier nur auf 256 Byte
+ausgerichtet sind, trifft es GUI.EXE je nach Speichergröße (gdi_TEXT
+ist fast 64 KB lang: Ausnahme 13 in `pal_def` bei 8 und 16 MB, bei
+12 MB nicht). Kein Fehler im Code – in QEMU mit 12 MB testen, echt in
+86Box.
+
+Geprüft: QEMU 12 MB (GUI, Programme, Testreihe RUNALL: 42 Reste wie auf
+main, nur Bildpunkte in R_GDI und R_MF); 86Box SCAT 286/25 MHz 4 MB
+mit IDE und ET4000/W32i (Start, GUI, Uhr; Testreihe RUNALL läuft in
+256 und 16 Farben durch, ~75 Minuten; mit `SET GUICOLORS=16` – die
+Sollwerte gelten für 16 Farben – dieselben 42 Reste plus 12 Werte in
+R_PRN: die Seitenbitmap für 300 dpi (~1 MB am Stück) bekommt der 286 mit
+4 MB nicht, der Drucker-DC fällt wie vorgesehen auf 150 dpi zurück).
+Mit 256 Farben weichen die GDI-Werte erwartungsgemäß ab (Palettengerät).

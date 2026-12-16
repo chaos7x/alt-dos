@@ -7,6 +7,7 @@
  * Code nach dem Verhalten, das die Windows-3.1-SDK beschreibt.
  */
 #include "gui.h"
+#include "../include/guiproto.h"
 
 BOOL API MoveWindow(HWND h, short x, short y, short cx, short cy, BOOL rep);
 BOOL API SetWindowPos(HWND h, HWND after, short x, short y, short cx, short cy, WORD f);
@@ -19,40 +20,69 @@ BOOL API TextOut(HDC h, short x, short y, LPCSTR s, short n);
 DWORD API SetTextColor(HDC h, DWORD c);
 BOOL API IsIconic(HWND h);
 BOOL API IsZoomed(HWND h);
-int gdi_rgnbox(WORD h, RECT FAR *r);
 
 #define WS_CHILD        0x40000000UL
 #define WS_MINIMIZE     0x20000000UL
 #define WS_MAXIMIZE     0x01000000UL
+
+/* ---- Geschwisterliste der Kinder ------------------------------------
+   Windows fuehrt Kinder in einer Liste: CreateWindow haengt hinten an,
+   GW_CHILD ist das zuerst angelegte, GW_HWNDNEXT das danach (Win16-
+   Vergleichstest R_USER, docs/WIN16-TEST.md). Gezeichnet wird weiter
+   nach z (neuer oben, wie die Malreihenfolge von Windows bei Kindern
+   ohne WS_CLIPSIBLINGS); SetWindowPos/BringWindowToTop stellen beides. */
+static WORD zl_lo = 0x8000u, zl_hi = 0x8000u;
+void zl_front(struct wnd FAR *w) { w->zl = --zl_lo; }
+void zl_back(struct wnd FAR *w)  { w->zl = ++zl_hi; }
+void zl_after(struct wnd FAR *w, struct wnd FAR *a)
+{
+    WORD i, t = a->zl;
+    for (i = 0; i < NWND; i++)
+        if (ww[i].used && &ww[i] != w && ww[i].parent == a->parent &&
+            (ww[i].style & WS_CHILD) && ww[i].zl > t && ++ww[i].zl > zl_hi)
+            zl_hi = ww[i].zl;
+    w->zl = t + 1;
+    if (w->zl > zl_hi)
+        zl_hi = w->zl;
+}
+/* Rang fuer GetWindow: groesser = weiter vorn */
+static WORD rk(struct wnd FAR *o)
+{
+    return (o->style & WS_CHILD) ? (WORD)~o->zl : o->z;
+}
 
 /* ---- GetWindow: Geschwister nach Rang (oben zuerst) ---------------- */
 static HWND sib(HWND par, WORD z, int how)
 {
     WORD i, best = 0, bz = 0;
     for (i = 0; i < NWND; i++) {
-        struct wnd *o = &ww[i];
+        struct wnd FAR *o = &ww[i];
+        WORD oz;
         if (!o->used || o->parent != par || HW(i) == desktop)
             continue;
-        if (how == 1 ? (!best || o->z > bz) :           /* oberstes      */
-            how == 2 ? (!best || o->z < bz) :           /* unterstes     */
-            how == 3 ? (o->z > z && (!best || o->z < bz)) :  /* darueber */
-                       (o->z < z && (!best || o->z > bz))) { /* darunter */
+        oz = rk(o);
+        if (how == 1 ? (!best || oz > bz) :             /* oberstes      */
+            how == 2 ? (!best || oz < bz) :             /* unterstes     */
+            how == 3 ? (oz > z && (!best || oz < bz)) :  /* darueber     */
+                       (oz < z && (!best || oz > bz))) { /* darunter     */
             best = i + 1;
-            bz = o->z;
+            bz = oz;
         }
     }
     return best ? HW(best - 1) : 0;
 }
 HWND API GetWindow(HWND h, WORD cmd)
 {
-    struct wnd *w = wptr(h);
-    if (!w)
+    struct wnd FAR *w = wptr(h);
+    if ((!h || h == desktop) && cmd == 5)       /* wie Windows: Kinder des */
+        return sib(0, 0, 1);                    /* Desktops = oberstes     */
+    if (!w)                                     /* Hauptfenster            */
         return 0;
     switch (cmd) {
     case 0: return sib(w->parent, 0, 1);        /* GW_HWNDFIRST          */
     case 1: return sib(w->parent, 0, 2);        /* GW_HWNDLAST           */
-    case 2: return sib(w->parent, w->z, 0);     /* GW_HWNDNEXT (darunter) */
-    case 3: return sib(w->parent, w->z, 3);     /* GW_HWNDPREV           */
+    case 2: return sib(w->parent, rk(w), 0);    /* GW_HWNDNEXT (darunter) */
+    case 3: return sib(w->parent, rk(w), 3);    /* GW_HWNDPREV           */
     case 4: return w->owner;                    /* GW_OWNER              */
     case 5: return sib(h, 0, 1);                /* GW_CHILD              */
     }
@@ -63,8 +93,8 @@ HWND API GetWindow(HWND h, WORD cmd)
 struct wpl { WORD len, flags, show; POINT mn, mx; RECT nr; };
 BOOL API GetWindowPlacement(HWND h, struct wpl FAR *p)
 {
-    struct wnd *w = wptr(h);
-    struct wnd *pw;
+    struct wnd FAR *w = wptr(h);
+    struct wnd FAR *pw;
     if (!w)
         return 0;
     pw = (w->style & WS_CHILD) ? wptr(w->parent) : 0;
@@ -87,7 +117,7 @@ BOOL API GetWindowPlacement(HWND h, struct wpl FAR *p)
 }
 BOOL API SetWindowPlacement(HWND h, const struct wpl FAR *p)
 {
-    struct wnd *w = wptr(h);
+    struct wnd FAR *w = wptr(h);
     if (!w)
         return 0;
     if (w->style & (WS_MINIMIZE | WS_MAXIMIZE))
@@ -138,12 +168,18 @@ void API ShowCaret(HWND h)
     }
 }
 
-/* ---- Bildlauf: Kinder verschieben, alles neu zeichnen lassen -------- */
+/* ---- Bildlauf: Kinder verschieben, alles neu zeichnen lassen --------
+   Unsichtbare Fenster laesst Windows 3.1 ganz in Ruhe, auch ihre Kinder
+   (R_USER USER.Scroll.*; FontEdit rollt seinen Dialog in WM_INITDIALOG) */
+BOOL API IsWindowVisible(HWND h);
 void API ScrollWindow(HWND h, short dx, short dy, const RECT FAR *r, const RECT FAR *clip)
 {
     WORD i;
-    (void)clip;
+    if (!IsWindowVisible(h))
+        return;
     ct_off();
+    if (!clip && win_scroll(h, dx, dy, r, 1))   /* Bits verschieben */
+        return;
     if (!r)                                     /* nur ohne r: Kinder mit */
         for (i = 0; i < NWND; i++) {
             RECT wr;
@@ -160,24 +196,135 @@ void API ScrollWindow(HWND h, short dx, short dy, const RECT FAR *r, const RECT 
 void API InvalidateRgn(HWND h, WORD rgn, BOOL erase)
 {
     RECT r;
+    short i;
     if (!rgn)
         InvalidateRect(h, 0, erase);
-    else if (gdi_rgnbox(rgn, &r))
-        InvalidateRect(h, &r, erase);
+    else
+        for (i = 0; gdi_rgnrect(rgn, i, &r); i++)
+            InvalidateRect(h, &r, erase);
+}
+
+/* ---- fuer Word 6 ---------------------------------------------------- */
+void API GetClientRect(HWND h, LPRECT r);
+void API UpdateWindow(HWND h);
+void API ValidateRgn(HWND h, WORD rgn);
+void API ValidateRect(HWND h, const RECT FAR *r);
+void API ClientToScreen(HWND h, POINT FAR *p);
+void API SetRectRgn(WORD h, short l, short t, short r, short b);
+/* ScrollWindowEx: wie ScrollWindow; gemeldet wird, was neu zu zeichnen
+   ist - nach dem Verschieben der Bits die Huelle der frei gewordenen
+   Streifen (ws_upd), sonst der ganze Ausschnitt */
+extern RECT __far ws_upd;
+short API ScrollWindowEx(HWND h, short dx, short dy, const RECT FAR *r,
+                         const RECT FAR *clip, WORD rgn, RECT FAR *upd, WORD fl)
+{
+    RECT a;
+    (void)fl;
+    ct_off();
+    if (!clip && win_scroll(h, dx, dy, r, 1))
+        a = ws_upd;
+    else {
+        ScrollWindow(h, dx, dy, r, clip);
+        if (r)
+            a = *r;
+        else
+            GetClientRect(h, &a);
+    }
+    if (upd)
+        *upd = a;
+    if (rgn)
+        SetRectRgn(rgn, a.left, a.top, a.right, a.bottom);
+    return 2;                                   /* SIMPLEREGION          */
+}
+/* RedrawWindow: RDW_INVALIDATE 1, RDW_ERASE 4, RDW_VALIDATE 8,
+   RDW_UPDATENOW 100h, RDW_ERASENOW 200h */
+BOOL API RedrawWindow(HWND h, const RECT FAR *r, WORD rgn, WORD fl)
+{
+    if (h && h == desktop && (fl & 1) && !rgn) {
+        InvalidateRect(h, r, 1);                /* nur der Hintergrund  */
+        return 1;
+    }
+    if (!wptr(h))
+        return 0;
+    if (fl & 1) {
+        if (rgn)
+            InvalidateRgn(h, rgn, (fl & 4) != 0);
+        else
+            InvalidateRect(h, r, (fl & 4) != 0);
+    } else if (fl & 8) {
+        if (rgn)
+            ValidateRgn(h, rgn);
+        else
+            ValidateRect(h, r);
+    }
+    if (fl & 0x300)
+        UpdateWindow(h);
+    return 1;
+}
+HWND API GetNextWindow(HWND h, WORD fl) { return GetWindow(h, fl); }
+/* Punkte von einem Fenster ins andere (0 = Bildschirm) */
+void API MapWindowPoints(HWND from, HWND to, POINT FAR *p, WORD n)
+{
+    WORD i;
+    for (i = 0; i < n; i++) {
+        if (from)
+            ClientToScreen(from, &p[i]);
+        if (to)
+            ScreenToClient(to, &p[i]);
+    }
+}
+/* Fenster, die h gehoeren (Aufklapp-/Werkzeugfenster), aus- und wieder
+   einblenden */
+void API ShowOwnedPopups(HWND h, BOOL show)
+{
+    WORD i;
+    for (i = 0; i < NWND; i++)
+        if (ww[i].used && ww[i].owner == h && !(ww[i].style & WS_CHILD)
+            && (show ? !ww[i].visible : ww[i].visible))
+            ShowWindow(HW(i), show ? 8 : 0);    /* SW_SHOWNA / SW_HIDE   */
+}
+DWORD API GetMenuCheckMarkDimensions(void) { return MAKELONG(13, 13); }
+BOOL API SetMenuItemBitmaps(HMENU m, WORD pos, WORD fl, WORD bu, WORD bc)
+{
+    (void)m; (void)pos; (void)fl; (void)bu; (void)bc;
+    return 1;                                   /* eigenes Haekchen bleibt */
+}
+BOOL API IsCharLower(BYTE c)
+{
+    return (c >= 'a' && c <= 'z') || (c >= 0xDF && c != 0xF7);
 }
 
 /* ---- Zeichnen ------------------------------------------------------ */
+/* Windows 3.1 (R_GDI FrameRect.InvertRect): gepunktet, jeder zweite
+   Punkt (x + y ungerade) invertiert, vier volle Kanten - die Ecken
+   kippen dabei zweimal */
+HBITMAP API CreateBitmap(short w, short h, BYTE planes, BYTE bpp, const void FAR *bits);
+HBRUSH API CreatePatternBrush(HBITMAP hb);
+HGDIOBJ API SelectObject(HDC h, HGDIOBJ o);
 void API DrawFocusRect(HDC dc, const RECT FAR *r)
 {
-    short w = r->right - r->left, hh = r->bottom - r->top;
-    if (w <= 0 || hh <= 0)
+    static const WORD __far bits[8] = { 0x55, 0xAA, 0x55, 0xAA, 0x55, 0xAA, 0x55, 0xAA };
+    static HBRUSH __far fbr;
+    HGDIOBJ ob;
+    short l = r->left, t = r->top, w = r->right - r->left, hh = r->bottom - r->top;
+    if (w < 0) { l = r->right; w = -w; }
+    if (hh < 0) { t = r->bottom; hh = -hh; }
+    if (!w || !hh)
         return;
-    PatBlt(dc, r->left, r->top, w, 1, 0x00550009UL);
-    PatBlt(dc, r->left, r->bottom - 1, w, 1, 0x00550009UL);
-    if (hh > 2) {
-        PatBlt(dc, r->left, r->top + 1, 1, hh - 2, 0x00550009UL);
-        PatBlt(dc, r->right - 1, r->top + 1, 1, hh - 2, 0x00550009UL);
+    if (!fbr) {
+        HBITMAP b = CreateBitmap(8, 8, 1, 1, bits);
+        fbr = b ? CreatePatternBrush(b) : 0;
     }
+    if (!fbr) {
+        PatBlt(dc, l, t, w, hh, 0x00550009UL);
+        return;
+    }
+    ob = SelectObject(dc, fbr);
+    PatBlt(dc, l, t, w, 1, 0x005A0049UL);
+    PatBlt(dc, l, t + hh - 1, w, 1, 0x005A0049UL);
+    PatBlt(dc, l, t, 1, hh, 0x005A0049UL);
+    PatBlt(dc, l + w - 1, t, 1, hh, 0x005A0049UL);
+    SelectObject(dc, ob);
 }
 /* grauer Text; mit eigener Ausgabe (proc) ruft Windows sie auf - hier
    nur der Fall ohne (Text) */
@@ -196,13 +343,92 @@ BOOL API GrayString(HDC dc, HBRUSH br, void FAR *proc, LPCSTR s, short n,
     return 1;
 }
 
-/* ---- Haken (SetWindowsHook): angenommen, aber nie gerufen ---------- */
-DWORD API SetWindowsHook(short id, DWORD proc) { (void)id; (void)proc; return 0; }
-BOOL API UnhookWindowsHook(short id, DWORD proc) { (void)id; (void)proc; return 1; }
+/* ---- Haken: SetWindowsHook/UnhookWindowsHook in u16x.c ---------- */
 DWORD API DefHookProc(short code, WORD wp, DWORD lp, DWORD FAR *next)
 {
     (void)code; (void)wp; (void)lp; (void)next;
     return 0;
+}
+/* SetWindowsHookEx, UnhookWindowsHookEx, CallNextHookEx, CallMsgFilter: u16x.c */
+/* SendMessage wartet hier ohnehin auf die Antwort der Prozedur */
+void API ReplyMessage(DWORD r) { (void)r; }
+/* freie Systemressourcen (GDI/USER-Halden) in Prozent */
+WORD API GetFreeSystemResources(WORD what) { (void)what; return 80; }
+DWORD API GetMessageExtraInfo(void) { return 0; }
+short API GetClipboardFormatName(WORD fmt, LPSTR buf, short n)
+{
+    WORD API GlobalGetAtomName(WORD a, LPSTR s, short n);
+    return fmt >= 0xC000 ? GlobalGetAtomName(fmt, buf, n) : 0;
+}
+void API GetCaretPos(POINT FAR *p) { p->x = ct_x; p->y = ct_y; }
+
+/* ---- Fenster-Eigenschaften (SetProp/GetProp): Name als Atom, eine
+   Tabelle fuer alle Fenster in eigenem Segment ----------------------- */
+#define NPROP 256
+struct prop { HWND h; WORD atom, val; };
+static WORD prop_sel;
+#define PROP(i) (((struct prop FAR *)MKFP(prop_sel, 0))[i])
+static WORD prop_key(LPCSTR s, int add)
+{
+    WORD API GlobalAddAtom(LPCSTR s);
+    WORD API GlobalFindAtom(LPCSTR s);
+    if (!SELOF(s))
+        return OFFOF(s);
+    return add ? GlobalAddAtom(s) : GlobalFindAtom(s);
+}
+static short prop_find(HWND h, WORD a)
+{
+    short i;
+    if (!prop_sel || !a)
+        return -1;
+    for (i = 0; i < NPROP; i++)
+        if (PROP(i).h == h && PROP(i).atom == a)
+            return i;
+    return -1;
+}
+BOOL API SetProp(HWND h, LPCSTR name, WORD v)
+{
+    WORD a = prop_key(name, 1);
+    short i = prop_find(h, a);
+    if (!a || !wptr(h))
+        return 0;
+    if (!prop_sel && (prop_sel = seg_new(NPROP * sizeof(struct prop))) == 0)
+        return 0;
+    if (i < 0)
+        for (i = 0; i < NPROP && PROP(i).h; i++)
+            ;
+    if (i >= NPROP)
+        return 0;
+    PROP(i).h = h;
+    PROP(i).atom = a;
+    PROP(i).val = v;
+    return 1;
+}
+WORD API GetProp(HWND h, LPCSTR name)
+{
+    short i = prop_find(h, prop_key(name, 0));
+    return i < 0 ? 0 : PROP(i).val;
+}
+WORD API RemoveProp(HWND h, LPCSTR name)
+{
+    short i = prop_find(h, prop_key(name, 0));
+    WORD v;
+    if (i < 0)
+        return 0;
+    v = PROP(i).val;
+    PROP(i).h = 0;
+    return v;
+}
+/* beim Zerstoeren des Fensters (Windows verlangt RemoveProp vorher -
+   bleibt etwas stehen, traefe es sonst ein spaeteres Fenster gleicher
+   Nummer) */
+void prop_drop(HWND h)
+{
+    short i;
+    if (prop_sel)
+        for (i = 0; i < NPROP; i++)
+            if (PROP(i).h == h)
+                PROP(i).h = 0;
 }
 HWND API SetSysModalWindow(HWND h) { (void)h; return 0; }
 /* Schlangen haben feste Groesse - Wunsch angenommen */
@@ -213,17 +439,24 @@ DWORD API GetInternalIconHeader(void) { return 0; }
 /* ---- Windows beenden: alle oberen Fenster fragen, dann Ende -------- */
 #define WM_QUERYENDSESSION 0x0011
 #define WM_ENDSESSION      0x0016
+/* ew_down: nach dem Ende der GUI 1 ausschalten, 2 neu starten (main.c) */
+BYTE ew_down;
 BOOL API ExitWindows(DWORD rc, WORD res)
 {
-    WORD i;
+    WORD i, c = LOWORD(rc);
     int t, me = cur_task;
-    (void)rc; (void)res;
+    (void)res;
+    /* wie Windows: den Aufrufer selbst nicht fragen (SETUP lehnt sonst
+       mit "nicht ueber den Programm-Manager beenden" ab) */
+    for (i = 0; i < NWND && c != EW_ATDOS_FORCE; i++)
+        if (ww[i].used && !(ww[i].style & WS_CHILD) && HW(i) != desktop &&
+            !ww[i].internal && ww[i].task != me && !send_msg(HW(i), WM_QUERYENDSESSION, 0, 0))
+            return 0;
+    if (c == EW_REBOOTSYSTEM || c == EW_ATDOS_POWEROFF)
+        ew_down = c == EW_REBOOTSYSTEM ? 2 : 1;
     for (i = 0; i < NWND; i++)
         if (ww[i].used && !(ww[i].style & WS_CHILD) && HW(i) != desktop &&
-            !ww[i].internal && !send_msg(HW(i), WM_QUERYENDSESSION, 0, 0))
-            return 0;
-    for (i = 0; i < NWND; i++)
-        if (ww[i].used && !(ww[i].style & WS_CHILD) && HW(i) != desktop && !ww[i].internal)
+            !ww[i].internal && ww[i].task != me)
             send_msg(HW(i), WM_ENDSESSION, 1, 0);
     /* die anderen nur als beendet markieren - aufgeraeumt wird in der
        Hauptschleife; hier (im Task des Aufrufers) wuerde der Abbau ihrer
@@ -238,6 +471,34 @@ BOOL API ExitWindows(DWORD rc, WORD res)
     return 1;
 }
 
+/* Windows beenden, DOS-Programm laufen lassen, Windows neu starten
+   (SETUP ersetzt so Dateien, die offen sind). Den Befehl merkt sich
+   ewx_sel, ausgefuehrt wird er nach der Hauptschleife (ewx_run). */
+BOOL API ExitWindowsExec(LPCSTR exe, LPCSTR par)
+{
+    LPSTR d;
+    WORD n = 0;
+    if (!exe || !*exe)
+        return 0;
+    if (!ewx_sel && !(ewx_sel = seg_new(FAPI_PATHLEN + FAPI_ARGLEN)))
+        return 0;
+    d = MKFP(ewx_sel, 0);
+    while (*exe && n < FAPI_PATHLEN - 1)
+        d[n++] = *exe++;
+    if (par && *par) {
+        d[n++] = ' ';
+        while (*par && n < FAPI_PATHLEN + FAPI_ARGLEN - 1)
+            d[n++] = *par++;
+    }
+    d[n] = 0;
+    glogs("ExitWindowsExec ", d);
+    if (ExitWindows(0, 0))
+        return 1;
+    seg_del(ewx_sel);                           /* abgelehnt            */
+    ewx_sel = 0;
+    return 0;
+}
+
 /* ---- Zeichenklassen (ANSI = Windows-Latin-1) ------------------------ */
 static int alpha(BYTE c)
 {
@@ -245,6 +506,73 @@ static int alpha(BYTE c)
            (c >= 0xC0 && c != 0xD7 && c != 0xF7);
 }
 BOOL API IsCharAlpha(WORD c) { return alpha((BYTE)c); }
+
+/* Grundbuchstabe der Latin-1-Zeichen C0h-FFh ('*' = kein Buchstabe) */
+static const char __far lat_base[] =
+    "AAAAAAACEEEEIIIIDNOOOOO*OUUUUYTSAAAAAAACEEEEIIIIDNOOOOO*OUUUUYTY";
+/* Gewicht eines Zeichens: Buchstaben hinter allen anderen Zeichen,
+   Umlaute beim Grundbuchstaben; *acc Akzent, *lc klein */
+static WORD cweight(BYTE c, BYTE *acc, BYTE *lc)
+{
+    *acc = 0; *lc = 0;
+    if (c >= 'a' && c <= 'z') { *lc = 1; return 0x100 + c - 32; }
+    if (c >= 'A' && c <= 'Z') return 0x100 + c;
+    if (c >= 0xC0 && lat_base[c - 0xC0] != '*') {
+        *acc = (BYTE)(c - 0xBF);
+        *lc = c >= 0xDF;
+        return 0x100 + (BYTE)lat_base[c - 0xC0];
+    }
+    return c;
+}
+/* Vergleich nach Sprache wie lstrcmp von Windows 3.1: erst Buchstaben
+   (ae wie a, a vor B), dann Akzente, dann Gross vor klein */
+static short ansi_cmp(LPCSTR a, LPCSTR b, int icase)
+{
+    short lvl, d;
+    for (lvl = 0; lvl < (icase ? 2 : 3); lvl++) {
+        LPCSTR p = a, q = b;
+        for (;; p++, q++) {
+            static BYTE a1, l1, a2, l2;         /* SS != DS: nicht lokal */
+            WORD w1 = cweight((BYTE)*p, &a1, &l1);
+            WORD w2 = cweight((BYTE)*q, &a2, &l2);
+            if (!*p || !*q) {
+                if (*p != *q)
+                    return *p ? 1 : -1;
+                break;
+            }
+            d = lvl == 0 ? (w1 > w2) - (w1 < w2) :
+                lvl == 1 ? (a1 > a2) - (a1 < a2) : (l1 > l2) - (l1 < l2);
+            if (d)
+                return d;
+        }
+    }
+    return 0;
+}
+short API lstrcmp(LPCSTR a, LPCSTR b) { return ansi_cmp(a, b, 0); }
+short API lstrcmpi(LPCSTR a, LPCSTR b) { return ansi_cmp(a, b, 1); }
+/* AnsiUpper/AnsiLower: Latin-1 wie AnsiUpperBuff (ss und y-Trema bleiben) */
+static BYTE up_(BYTE c)
+{
+    return (BYTE)((c >= 'a' && c <= 'z') || (c >= 0xE0 && c != 0xF7 && c != 0xFF) ? c - 32 : c);
+}
+static BYTE lo_(BYTE c)
+{
+    return (BYTE)((c >= 'A' && c <= 'Z') || (c >= 0xC0 && c <= 0xDE && c != 0xD7) ? c + 32 : c);
+}
+LPSTR API AnsiUpper(LPSTR s)
+{
+    LPSTR p;
+    if (!SELOF(s)) return (LPSTR)(DWORD)up_((BYTE)OFFOF(s));
+    for (p = s; *p; p++) *p = up_(*p);
+    return s;
+}
+LPSTR API AnsiLower(LPSTR s)
+{
+    LPSTR p;
+    if (!SELOF(s)) return (LPSTR)(DWORD)lo_((BYTE)OFFOF(s));
+    for (p = s; *p; p++) *p = lo_(*p);
+    return s;
+}
 BOOL API IsCharAlphaNumeric(WORD c) { return alpha((BYTE)c) || ((BYTE)c >= '0' && (BYTE)c <= '9'); }
 WORD API AnsiUpperBuff(LPSTR s, WORD n)
 {
@@ -288,6 +616,11 @@ DWORD API GetFreeSpace(WORD fl)
     fmemset(&mi, 0, sizeof mi);
     if (FAPI_FAILED(DosMemInfo(&mi)))
         return 0x100000UL;
+    if (mi.swap_kb > mi.swapped_kb)             /* wie Windows: freier Platz
+                                                   der Auslagerungsdatei zaehlt
+                                                   mit (Excel meldete mit 4 MB
+                                                   sonst "zu wenig Speicher") */
+        mi.free_kb32 += mi.swap_kb - mi.swapped_kb;
     return (mi.free_kb32 > 0x3FFFFFUL ? 0x3FFFFFUL : mi.free_kb32) << 10;
 }
 BOOL API IsRomModule(WORD h) { (void)h; return 0; }
@@ -389,6 +722,7 @@ short API GetKeyNameText(DWORD lp, LPSTR buf, short n)
         return 0;
     }
     fstrncpy(buf, s, n);
+    AnsiUpper(buf);                             /* wie KBDGR: EINGABE ... */
     return fstrlen(buf);
 }
 
@@ -497,4 +831,108 @@ LPSTR API FindEnvironmentString(LPCSTR name)
     if (!i || FAPI_FAILED(DosGetEnv(nm, val, sizeof(val))))
         return 0;
     return (LPSTR)val;
+}
+
+/* ---- fuer Excel/Word (Office 4.x) ---------------------------------- */
+short API GetKeyState(short vk);
+void API GetKeyboardState(BYTE FAR *k)
+{
+    short i;
+    for (i = 0; i < 256; i++)
+        k[i] = (BYTE)(GetKeyState(i) >> 8 ? 0x80 : 0) | (BYTE)(GetKeyState(i) & 1);
+}
+void API SetKeyboardState(BYTE FAR *k) { (void)k; }
+BOOL API GetInputState(void) { return 0; }
+BOOL API IsCharUpper(BYTE c)
+{
+    return (c >= 'A' && c <= 'Z') || (c >= 0xC0 && c <= 0xDE && c != 0xD7);
+}
+WORD API AnsiLowerBuff(LPSTR s, WORD n)
+{
+    WORD i;
+    for (i = 0; i < n; i++) {
+        BYTE c = s[i];
+        if ((c >= 'A' && c <= 'Z') || (c >= 0xC0 && c <= 0xDE && c != 0xD7))
+            s[i] = c + 32;
+    }
+    return n;
+}
+short API GetRgnBox(WORD h, LPRECT r);
+void API ValidateRect(HWND h, const RECT FAR *r);
+void API ValidateRgn(HWND h, WORD rgn)
+{
+    static RECT vr;
+    if (!rgn) { ValidateRect(h, 0); return; }
+    if (GetRgnBox(rgn, &vr))
+        ValidateRect(h, &vr);
+}
+BOOL API GetUpdateRect(HWND h, LPRECT r, BOOL erase);
+void API SetRectRgn(WORD h, short l, short t, short r, short b);
+short API GetUpdateRgn(HWND h, WORD rgn, BOOL erase)
+{
+    static RECT ur;
+    if (!GetUpdateRect(h, &ur, erase) || ur.left >= ur.right || ur.top >= ur.bottom) {
+        SetRectRgn(rgn, 0, 0, 0, 0);
+        return 1;                               /* NULLREGION          */
+    }
+    SetRectRgn(rgn, ur.left, ur.top, ur.right, ur.bottom);
+    return 2;
+}
+/* ungueltigen Bereich des Fensters aus der Beschneidung des DC nehmen ->
+   Art des verbleibenden Ausschnitts (vorher immer SIMPLEREGION) */
+short API ExcludeClipRect(HDC h, short l, short t, short r, short b);
+short API GetClipBox(HDC h, LPRECT r);
+BOOL  API DPtoLP(HDC h, POINT FAR *p, short n);
+short API ExcludeUpdateRgn(HDC dc, HWND h)
+{
+    static RECT __far ur;
+    if (GetUpdateRect(h, &ur, 0) && ur.left < ur.right && ur.top < ur.bottom) {
+        DPtoLP(dc, (POINT FAR *)&ur, 2);
+        return ExcludeClipRect(dc, ur.left, ur.top, ur.right, ur.bottom);
+    }
+    return GetClipBox(dc, &ur);
+}
+/* Tastatur: virtuelle Taste -> Zeichen (nur Buchstaben, Ziffern, Leer) */
+short API ToAscii(WORD vk, WORD sc, BYTE FAR *ks, DWORD FAR *out, WORD fl)
+{
+    BYTE c = 0;
+    int sh = ks && (ks[0x10] & 0x80), cap = ks && (ks[0x14] & 1);
+    (void)sc; (void)fl;
+    if (vk >= 'A' && vk <= 'Z')
+        c = (BYTE)((sh != cap) ? vk : vk + 32);
+    else if (vk >= '0' && vk <= '9' && !sh)
+        c = (BYTE)vk;
+    else if (vk == ' ' || vk == 13 || vk == 8 || vk == 27 || vk == 9)
+        c = (BYTE)vk;
+    if (!c)
+        return 0;
+    *out = c;
+    return 1;
+}
+
+/* EnumProps: Rueckruf (Fenster, Name, Wert) je Eigenschaft; Name als
+   Zeichenkette (fbuf) oder Atom im unteren Wort */
+extern char fbuf[264];                  /* krnl.c, Arbeitspuffer         */
+short API EnumProps(HWND h, DWORD proc)
+{
+    WORD API GlobalGetAtomName(WORD a, LPSTR s, short n);
+    short i, r = -1;
+    WORD w[4];
+    if (!prop_sel || !proc)
+        return -1;
+    for (i = 0; i < NPROP; i++) {
+        LPCSTR nm;
+        if (PROP(i).h != h)
+            continue;
+        if (PROP(i).atom >= 0xC000 && GlobalGetAtomName(PROP(i).atom, fbuf, 64))
+            nm = (LPCSTR)fbuf;
+        else
+            nm = (LPCSTR)MKFP(0, PROP(i).atom);
+        w[0] = h; w[1] = SELOF(nm); w[2] = OFFOF(nm); w[3] = PROP(i).val;
+        r = (short)call16f((void FAR *)proc, cur_task >= 0 ? wt[cur_task].hinst : gui_ds,
+                           4, (const WORD FAR *)w);
+        if (!r)
+            break;
+    }
+    return r;
 }

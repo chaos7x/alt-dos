@@ -63,9 +63,10 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
             box(dc, x, 108, x + 3, 150, RGB(0, 0, v));
             box(dc, x, 158, x + 3, 200, RGB(v, v, v));
         }
-        n = GuiGetDeviceCaps(dc, 24);
+        n = GuiGetDeviceCaps(dc, 12);   /* BITSPIXEL                    */
         {
-            const char *a = n >= 256 ? "256 Farben" : "16 Farben (VGA)";
+            const char *a = n >= 16 ? "High Color (16 Bit)" : n >= 8 ? "256 Farben" :
+                            "16 Farben (VGA)";
             WORD k = 0;
             while (*a) t[k++] = *a++;
             t[k] = 0;

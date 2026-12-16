@@ -1,8 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
  * AT-DOS GUI - kleine Module: KEYBOARD (ANSI <-> OEM), SHELL (Ziehen und
- * Ablegen, Info-Fenster) und die Druck-Teile von GDI, solange es keine
- * Druckertreiber gibt (CreateDC fuer Drucker scheitert, Escape meldet 0).
+ * Ablegen, Info-Fenster); Drucken steht in print.c.
  */
 #include "gui.h"
 
@@ -21,6 +20,12 @@ BYTE oem2ansi(BYTE c)
 BYTE ansi2oem(BYTE c) { return c < 0x80 ? c : a2o[c - 0x80]; }
 
 /* ---- KEYBOARD ---- */
+/* Text: wie Windows auch die Bildzeichen 14h/15h (Pilcrow, Paragraph) -
+   nicht in oem2ansi, das auch Tasten (Strg+T/U) umsetzt */
+static BYTE o2a_txt(BYTE c)
+{
+    return c == 0x14 ? 0xB6 : c == 0x15 ? 0xA7 : oem2ansi(c);
+}
 short API AnsiToOem(LPCSTR a, LPSTR o)
 {
     while (*a)
@@ -31,7 +36,7 @@ short API AnsiToOem(LPCSTR a, LPSTR o)
 BOOL API OemToAnsi(LPCSTR o, LPSTR a)
 {
     while (*o)
-        *a++ = oem2ansi(*o++);
+        *a++ = o2a_txt(*o++);
     *a = 0;
     return -1;
 }
@@ -43,7 +48,7 @@ void API AnsiToOemBuff(LPCSTR a, LPSTR o, WORD n)
 void API OemToAnsiBuff(LPCSTR o, LPSTR a, WORD n)
 {
     while (n--)
-        *a++ = oem2ansi(*o++);
+        *a++ = o2a_txt(*o++);
 }
 
 /* ---- SHELL ---- */
@@ -74,21 +79,7 @@ short API ShellAbout(HWND h, LPCSTR app, LPCSTR other, WORD icon)
     return 1;
 }
 
-/* ---- GDI: Drucker ---- */
-HDC API CreateDC(LPCSTR drv, LPCSTR dev, LPCSTR port, LPVOID init)
-{
-    (void)dev; (void)port; (void)init;
-    if (drv && !fstricmp(drv, "DISPLAY"))
-        return dc_get(0, 0, 0);
-    if (drv)
-        glogs("CreateDC (kein Druckertreiber): ", drv);
-    return 0;
-}
-short API Escape(HDC h, short esc, short n, LPCSTR in, LPVOID out)
-{
-    (void)h; (void)esc; (void)n; (void)in; (void)out;
-    return 0;
-}
+/* ---- GDI: Drucker (CreateDC, Escape ...) in print.c ---- */
 
 /* ---- USER: wsprintf (cdecl, Argumente auf dem Stapel des Programms) ---- */
 static WORD fmtv(LPSTR out, LPCSTR f, const BYTE FAR *ap)
@@ -96,7 +87,7 @@ static WORD fmtv(LPSTR out, LPCSTR f, const BYTE FAR *ap)
     static char num[16];
     WORD o = 0;
     while (*f && o < 1023) {
-        BYTE left = 0, zero = 0, lng = 0, c;
+        BYTE left = 0, zero = 0, lng = 0, alt = 0, c;
         short wd = 0, prec = -1, n = 0, i;
         LPCSTR s;
         if (*f != '%') {
@@ -105,7 +96,7 @@ static WORD fmtv(LPSTR out, LPCSTR f, const BYTE FAR *ap)
         }
         f++;
         if (*f == '-') { left = 1; f++; }
-        if (*f == '#') f++;
+        if (*f == '#') { alt = 1; f++; }       /* 0x/0X vor x/X       */
         if (*f == '0') { zero = 1; f++; }
         while (*f >= '0' && *f <= '9') wd = wd * 10 + (*f++ - '0');
         if (*f == '.') {
@@ -113,6 +104,7 @@ static WORD fmtv(LPSTR out, LPCSTR f, const BYTE FAR *ap)
             for (f++; *f >= '0' && *f <= '9'; f++) prec = prec * 10 + (*f - '0');
         }
         if (*f == 'l' || *f == 'L') { lng = 1; f++; }
+        else if (*f == 'h' || *f == 'H') f++;   /* %hs: wie Windows       */
         c = *f;
         if (!c)                                 /* '%' am Ende           */
             break;
@@ -133,6 +125,10 @@ static WORD fmtv(LPSTR out, LPCSTR f, const BYTE FAR *ap)
                 v /= base;
             } while (v && i > 1);
             if (neg) num[--i] = '-';
+            if (alt && base == 16 && *(num + i) != '0') {
+                num[--i] = c;                   /* 'x' bzw. 'X'          */
+                num[--i] = '0';
+            }
             s = num + i;
             n = fstrlen(s);
             break;
@@ -151,8 +147,9 @@ static WORD fmtv(LPSTR out, LPCSTR f, const BYTE FAR *ap)
         case '%':
             num[0] = '%'; num[1] = 0; n = 1;
             break;
-        default:
-            continue;
+        default:                                /* wie Windows: unbekannte */
+            num[0] = c; num[1] = 0; n = 1;      /* Art (z. B. '+') als Text */
+            break;
         }
         if (!left)
             for (i = n; i < wd && o < 1023; i++)
@@ -182,62 +179,188 @@ short API wvsprintf(LPSTR out, LPCSTR fmt, const BYTE FAR *args)
 
 /* ---- USER: registrierte Nachrichten (C000h..) ---- */
 #define NRMSG 16
-static char rmsg[NRMSG][32];
+static WORD rmsg_sel;                   /* Namen [NRMSG][32], eigenes Segment */
+#define RMSG(i) ((char FAR *)MKFP(rmsg_sel, (i) * 32))
 WORD API RegisterWindowMessage(LPCSTR name)
 {
     short i;
-    for (i = 0; i < NRMSG && rmsg[i][0]; i++)
-        if (!fstricmp(rmsg[i], name))
+    if (!rmsg_sel) {                    /* DGROUP ist voll: erst bei Bedarf */
+        if ((rmsg_sel = seg_new(NRMSG * 32)) == 0)
+            return 0;
+        fmemset(MKFP(rmsg_sel, 0), 0, NRMSG * 32);
+    }
+    for (i = 0; i < NRMSG && RMSG(i)[0]; i++)
+        if (!fstricmp(RMSG(i), name))
             return 0xC100 + i;
     if (i == NRMSG)
         return 0;
-    fstrncpy(rmsg[i], name, 32);
+    fstrncpy(RMSG(i), name, 32);
     return 0xC100 + i;
 }
 
+/* ---- Hilfe: WinHelp() -> WINHELP.EXE (docs/WINHELP.md, 12.12.2026) ----
+   Auftraege (Befehl, Daten, Datei mit vollem Pfad, Stichwort) liegen in
+   einem eigenen Segment; ein laufendes Hilfefenster (Klasse MS_WINHELP)
+   bekommt WM_HLPREQ und holt sie mit GnHelpReq ab, sonst startet WinHelp
+   X:\DOS\WINHELP.EXE, das beim Start abholt. Aufbau wie struct hlpreq in
+   apps/task_winhelp.c. */
+#define WM_HLPREQ   (0x0400 + 0x0700)
+#define NHREQ       4
+#define HREQ_SZ     296
+#define NHUSER      8
+static WORD hq_sel, hq_n;
+static HWND hq_user[NHUSER];
+static const char __far k_hlpcls[] = "MS_WINHELP";
+static const char __far k_hlpexe[] = "C:\\DOS\\WINHELP.EXE";
+static const char __far k_hlpfail[] = "WINHELP.EXE fehlt im Verzeichnis \\DOS - die Hilfe "
+                                      "l\xE4\xDF" "t sich nicht anzeigen.";
+char gui_drive(void);
+WORD API OpenFile(LPCSTR name, BYTE FAR *of, WORD st);
+HWND API FindWindow(LPCSTR cls, LPCSTR title);
+BOOL API IsWindow(HWND h);
+BOOL API PostMessage(HWND h, WORD m, WORD wp, DWORD lp);
+WORD API WinExec(LPCSTR cmd, WORD show);
+
 BOOL API WinHelp(HWND h, LPCSTR file, WORD cmd, DWORD data)
 {
-    (void)data;
-    if (cmd == 2)                               /* HELP_QUIT             */
+    BYTE FAR *of;                               /* hinter den Auftraegen */
+    LPSTR nm;
+    HWND w = FindWindow(k_hlpcls, 0);
+    BYTE FAR *r;
+    LPCSTR key = 0;
+    short i;
+    if (cmd == 2) {                             /* HELP_QUIT: Windows    */
+                                                /* liest file nicht (CORINST */
+                                                /* gibt einen alten Zeiger) */
+        short left = 0;
+        for (i = 0; i < NHUSER; i++) {
+            if (hq_user[i] == h || (hq_user[i] && !IsWindow(hq_user[i])))
+                hq_user[i] = 0;
+            if (hq_user[i])
+                left++;
+        }
+        if (w && !left)
+            PostMessage(w, 0x0010, 0, 0);       /* WM_CLOSE */
+        return 1;
+    }
+    if (cmd == 0x203)                           /* HELP_SETWINPOS        */
         return 1;
     glogs("WinHelp: ", file ? file : "");
-    MessageBox(h, "Die Hilfe (WINHELP) gibt es unter AT-DOS noch nicht.", "Hilfe", 0);
+    if (!hq_sel) {
+        if ((hq_sel = seg_new(NHREQ * HREQ_SZ + 136 + 128)) == 0)
+            return 0;
+        fmemset(MKFP(hq_sel, 0), 0, NHREQ * HREQ_SZ);
+    }
+    of = (BYTE FAR *)MKFP(hq_sel, NHREQ * HREQ_SZ);
+    nm = (LPSTR)MKFP(hq_sel, NHREQ * HREQ_SZ + 136);
+    if (hq_n == NHREQ) {                        /* aeltesten verwerfen   */
+        fmemmove(MKFP(hq_sel, 0), MKFP(hq_sel, HREQ_SZ), (NHREQ - 1) * HREQ_SZ);
+        hq_n--;
+    }
+    r = (BYTE FAR *)MKFP(hq_sel, hq_n * HREQ_SZ);
+    fmemset(r, 0, HREQ_SZ);
+    *(WORD FAR *)r = cmd;
+    if ((cmd == 0x101 || cmd == 0x102 || cmd == 0x105) && SELOF(data))
+        key = (LPCSTR)data;                     /* KEY, COMMAND, PARTIALKEY */
+    else if (cmd == 0x201 && SELOF(data)) {     /* MULTIKEY: Liste, Text */
+        key = (LPCSTR)data + 3;
+        data = ((BYTE FAR *)data)[2];
+    }
+    *(DWORD FAR *)(r + 2) = key ? 0 : data;
+    *(WORD FAR *)(r + 6) = h;
+    if (file && SELOF(file) && *file) {         /* ohne ">Fenster", Pfad */
+        for (i = 0; i < 127 && file[i] && file[i] != '>'; i++)
+            nm[i] = file[i];
+        nm[i] = 0;
+        if (OpenFile(nm, of, 0x4000) != 0xFFFF)  /* OF_EXIST: wie Windows */
+            fstrncpy((LPSTR)(r + 8), (LPCSTR)(of + 8), 128);
+        else
+            fstrncpy((LPSTR)(r + 8), nm, 128);
+    }
+    if (key)
+        fstrncpy((LPSTR)(r + 136), key, 160);
+    hq_n++;
+    for (i = 0; i < NHUSER && hq_user[i] != h; i++)    /* Benutzer merken */
+        ;
+    if (i == NHUSER)
+        for (i = 0; i < NHUSER && hq_user[i]; i++)
+            ;
+    if (i < NHUSER)
+        hq_user[i] = h;
+    if (w) {
+        PostMessage(w, WM_HLPREQ, 0, 0);
+        return 1;
+    }
+    fstrncpy(nm, k_hlpexe, 128);
+    nm[0] = gui_drive();
+    if (WinExec(nm, 1) < 32) {
+        hq_n = 0;
+        MessageBox(h, k_hlpfail, "Hilfe", 0x30);
+        return 0;
+    }
     return 1;
 }
 
-/* Text mit Tabulatoren (USER): Stopps aus der Tabelle oder alle 8 Zeichen */
-DWORD API TabbedTextOut(HDC dc, short x, short y, LPCSTR s, short n, short nt,
-                        short FAR *tabs, short org)
+/* WINHELP.EXE holt den naechsten Auftrag -> 1, 0 = keiner da */
+WORD API GnHelpReq(BYTE FAR *buf, WORD n)
 {
-    short i, a = 0, px = x;
+    if (!hq_n || !hq_sel)
+        return 0;
+    fmemcpy(buf, MKFP(hq_sel, 0), n < HREQ_SZ ? n : HREQ_SZ);
+    hq_n--;
+    if (hq_n)
+        fmemmove(MKFP(hq_sel, 0), MKFP(hq_sel, HREQ_SZ), hq_n * HREQ_SZ);
+    return 1;
+}
+
+/* Text mit Tabulatoren (USER) wie Windows 3.1 (R_TXT Ausmass.tab*):
+   mehrere Stopps aus der Tabelle (relativ zu org), danach und ohne
+   Tabelle alle 8 mittlere Zeichenbreiten - gemessen ueber A-Z und a-z,
+   gerundet -, ein einzelner Wert ist der Abstand. Ergebnis Breite und
+   Zeichenhoehe der Schrift */
+BOOL  API TextOut(HDC h, short x, short y, LPCSTR s, short n);
+DWORD API GetTextExtent(HDC h, LPCSTR s, short n);
+BOOL  API GetTextMetrics(HDC h, void FAR *tm);
+static const char __far tab_az[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+static DWORD tab_text(HDC dc, short x, short y, LPCSTR s, short n, short nt,
+                      short FAR *tabs, short org, BYTE draw)
+{
+    short i, a = 0, px = x, tw = 0, tm[16];
     for (i = 0; i <= n; i++) {
         if (i == n || s[i] == '\t') {
-            if (i > a)
-                ExtTextOut(dc, px, y, 0, 0, s + a, i - a, 0);
-            px += (i - a) * FONT_W;
+            if (i > a) {
+                if (draw)
+                    TextOut(dc, px, y, s + a, i - a);
+                px += LOWORD(GetTextExtent(dc, s + a, i - a));
+            }
             if (i < n) {
                 short k, st = 0, rel = px - org;
-                for (k = 0; k < nt && tabs; k++)
+                for (k = 0; nt > 1 && k < nt && tabs; k++)
                     if (tabs[k] > rel) { st = tabs[k]; break; }
                 if (!st) {
-                    short tw = (nt == 1 && tabs) ? tabs[0] : 8 * FONT_W;
-                    if (tw <= 0) tw = 8 * FONT_W;
-                    st = (rel / tw + 1) * tw;
+                    tw = (nt == 1 && tabs) ? tabs[0] : 0;
+                    if (tw <= 0)
+                        tw = 8 * (short)((LOWORD(GetTextExtent(dc, tab_az, 52)) + 26) / 52);
+                    if (tw <= 0)
+                        tw = 8;
+                    st = (short)(((WORD)rel / (WORD)tw + 1) * (WORD)tw);   /* vorzeichenlos */
                 }
                 px = org + st;
             }
             a = i + 1;
         }
     }
-    return MAKELONG(px - x, FONT_H);
+    GetTextMetrics(dc, (void FAR *)tm);
+    return MAKELONG(px - x, tm[0]);
+}
+DWORD API TabbedTextOut(HDC dc, short x, short y, LPCSTR s, short n, short nt,
+                        short FAR *tabs, short org)
+{
+    return tab_text(dc, x, y, s, n, nt, tabs, org, 1);
 }
 DWORD API GetTabbedTextExtent(HDC dc, LPCSTR s, short n, short nt, short FAR *tabs)
 {
-    short i, px = 0;
-    (void)dc; (void)nt; (void)tabs;
-    for (i = 0; i < n; i++)
-        px = s[i] == '\t' ? (px / (8 * FONT_W) + 1) * 8 * FONT_W : px + FONT_W;
-    return MAKELONG(px, FONT_H);
+    return tab_text(dc, 0, 0, s, n, nt, tabs, 0, 0);
 }
 
 /* KEYBOARD.132: Codepage der Tastatur = aktive Codepage des Systems */
@@ -247,21 +370,34 @@ short API GetKBCodePage(void)
     return FAPI_FAILED(cp) || !cp ? 437 : (short)cp;
 }
 
-/* Drucken gibt es noch nicht: Seiten melden Fehler (SP_ERROR) */
-short API StartPage(HDC h) { (void)h; return -1; }
-short API EndPage(HDC h) { (void)h; return -1; }
 
 /* ---- fuer Write & Co. ---- */
 WORD atom_add(LPCSTR s);
 WORD API RegisterClipboardFormat(LPCSTR name) { return atom_add(name); }
-HDC API CreateIC(LPCSTR drv, LPCSTR dev, LPCSTR port, LPVOID init)
-{
-    return CreateDC(drv, dev, port, init);
-}
-/* Taste zu einem Zeichen (deutsche Belegung grob): Hochbyte 1 = Umschalt */
+/* Taste zu einem Zeichen, deutsche Belegung wie KBDGR von Windows 3.1:
+   Hochbyte 1 = Umschalt, 6 = AltGr (Strg+Alt); Zeichen in ANSI.
+   Buchstaben nach Zeichen (z -> VK_Z, wie Windows), uebrige Tasten mit
+   den VK_OEM-Nummern der deutschen Tastatur (Win16-Vergleichstest R_USER) */
+static const struct { BYTE ch; WORD vk; } __far vk_gr[] = {
+    { 0xDF, 0x0DB }, { 0xFC, 0x0BA }, { 0x2B, 0x0BB }, { 0x23, 0x0BF },
+    { 0xF6, 0x0C0 }, { 0xE4, 0x0DE }, { 0x3C, 0x0E2 }, { 0x2C, 0x0BC },
+    { 0x2E, 0x0BE }, { 0x2D, 0x0BD }, { 0x21, 0x131 }, { 0x22, 0x132 },
+    { 0xA7, 0x133 }, { 0x24, 0x134 }, { 0x25, 0x135 }, { 0x26, 0x136 },
+    { 0x2F, 0x137 }, { 0x28, 0x138 }, { 0x29, 0x139 }, { 0x3D, 0x130 },
+    { 0x3F, 0x1DB }, { 0xDC, 0x1BA }, { 0x2A, 0x1BB }, { 0x27, 0x1BF },
+    { 0xD6, 0x1C0 }, { 0xC4, 0x1DE }, { 0x3E, 0x1E2 }, { 0x3B, 0x1BC },
+    { 0x3A, 0x1BE }, { 0x5F, 0x1BD }, { 0xB0, 0x1DC }, { 0xB2, 0x632 },
+    { 0xB3, 0x633 }, { 0x7B, 0x637 }, { 0x5B, 0x638 }, { 0x5D, 0x639 },
+    { 0x7D, 0x630 }, { 0x5C, 0x6DB }, { 0x40, 0x651 }, { 0x7E, 0x6BB },
+    { 0x7C, 0x6E2 }, { 0xB5, 0x64D },
+};
 WORD API VkKeyScan(WORD ch)
 {
     BYTE c = (BYTE)ch;
+    WORD i;
+    for (i = 0; i < sizeof(vk_gr) / sizeof(vk_gr[0]); i++)
+        if (vk_gr[i].ch == c)
+            return vk_gr[i].vk;
     if (c >= 'a' && c <= 'z')
         return c - 32;
     if (c >= 'A' && c <= 'Z')
@@ -304,6 +440,40 @@ static int fstrstr_i(LPCSTR s, const char *t)
 }
 static WORD ef_w[7];
 void tm_fill(BYTE FAR *tm);
+HGDIOBJ API SelectObject(HDC h, HGDIOBJ o);
+BOOL  API DeleteObject(HGDIOBJ o);
+HGDIOBJ API CreateFontIndirect(const void FAR *lf);
+short API GetDeviceCaps(HDC h, short i);
+short API MulDiv(short a, short b, short c);
+HDC   API GetDC(HWND h);
+short API ReleaseDC(HWND w, HDC h);
+static BYTE ef_dev;
+/* Skalierbare Schriften meldet Windows 3.1 in 32 Punkt Geviert je 96 dpi
+   des Geraets (Schirm: Hoehe 36, HP LaserJet mit 300 dpi: 112 - in WfW
+   gemessen, R_PRN PRN.Schrift); lfHeight = tmHeight, lfWidth =
+   tmAveCharWidth, auf einem Drucker zusaetzlich DEVICE_FONTTYPE */
+static void ef_size(HDC h)
+{
+    HDC d = h ? h : GetDC(0);
+    HGDIOBJ f, o;
+    ef_dev = 0;
+    ((short *)ef_lf)[0] = -MulDiv(32, GetDeviceCaps(d, 90), 96);   /* LOGPIXELSY */
+    f = CreateFontIndirect((void FAR *)ef_lf);
+    o = f ? SelectObject(d, f) : 0;
+    tm_fill(ef_tm);
+    if (o) {
+        GetTextMetrics(d, (void FAR *)ef_tm);
+        SelectObject(d, o);
+    }
+    if (f)
+        DeleteObject(f);
+    ((short *)ef_lf)[0] = ((short *)ef_tm)[0];
+    ((short *)ef_lf)[1] = ((short *)ef_tm)[5];
+    if (GetDeviceCaps(d, 2) == 2)               /* TECHNOLOGY: Drucker   */
+        ef_dev = 2;
+    if (!h)
+        ReleaseDC(0, d);
+}
 short API EnumFonts(HDC h, LPCSTR face, DWORD proc, DWORD data)
 {
     short r = 1;
@@ -331,21 +501,47 @@ short API EnumFonts(HDC h, LPCSTR face, DWORD proc, DWORD data)
         r = (short)call16((void FAR *)proc,
                           cur_task >= 0 ? wt[cur_task].hinst : 0, 7, ef_w);
     }
-    /* TrueType-Familien (gui/ttf.c), jede einmal */
-    for (i = 0; (short)i < tt_nface() && r; i++) {
-        LPCSTR fam = tt_facename(i);
-        BYTE st = tt_facestyle(i), pf;
+    /* TrueType- und Type-1-Familien (gui/ttf.c, t1.c), jede einmal;
+       dahinter die Grundschriften, die nur ueber den Ersatz da sind */
+    for (i = 0; r; i++) {
+        LPCSTR fam;
+        BYTE st, pf;
         WORD k;
-        for (k = 0; k < i; k++)
-            if (!fstricmp(tt_facename(k), fam))
-                break;
-        if (k < i || (face && fstricmp(face, fam)))
+        if ((short)i < tt_nface()) {
+            fam = tt_facename(i);
+            st = tt_facestyle(i);
+            if (!fam[0])                        /* RemoveFontResource   */
+                continue;
+            for (k = 0; k < i; k++)
+                if (!fstricmp(tt_facename(k), fam))
+                    break;
+            if (k < i)
+                continue;
+            if (st & 0x40) {                    /* Rasterschrift (.FON): */
+                if (face && fstricmp(face, fam))    /* jede Groesse,     */
+                    continue;                   /* ohne Namen die erste  */
+                for (k = 0; r && tt_rsenum(i, k, ef_lf, ef_tm); k++) {
+                    ef_w[0] = SELOF((void FAR *)ef_lf); ef_w[1] = OFFOF((void FAR *)ef_lf);
+                    ef_w[2] = SELOF((void FAR *)ef_tm); ef_w[3] = OFFOF((void FAR *)ef_tm);
+                    ef_w[4] = 1;                /* RASTER_FONTTYPE      */
+                    ef_w[5] = HIWORD(data); ef_w[6] = LOWORD(data);
+                    r = (short)call16((void FAR *)proc,
+                                      cur_task >= 0 ? wt[cur_task].hinst : 0, 7, ef_w);
+                    if (!face)
+                        break;
+                }
+                continue;
+            }
+        } else if ((fam = tt_alias(i - tt_nface(), &st)) == 0)
+            break;
+        else if (!fam[0])
+            continue;
+        if (face && fstricmp(face, fam))
             continue;
         pf = (st & 0x20) ? 0x50 : (st & 0x10) ? 0x30 :
              (fstrstr_i(fam, "Times") || fstrstr_i(fam, "Roman")) ? 0x10 : 0x20;
         pf |= (st & 0x10) ? 1 : 2;
         fmemset((void FAR *)ef_lf, 0, sizeof(ef_lf));
-        ((short *)ef_lf)[0] = 16;               /* lfHeight             */
         ((short *)ef_lf)[4] = 400;
         ef_lf[13] = (st & 0x20) ? 2 : 0;
         ef_lf[14] = 3;                          /* OUT_STROKE_PRECIS    */
@@ -353,12 +549,12 @@ short API EnumFonts(HDC h, LPCSTR face, DWORD proc, DWORD data)
         ef_lf[16] = 1;                          /* DRAFT_QUALITY        */
         ef_lf[17] = pf;
         fstrncpy((LPSTR)(ef_lf + 18), fam, 32);
-        tm_fill(ef_tm);
-        ef_tm[23] = (BYTE)((pf & 0xF0) | ((st & 0x10) ? 0 : 1) | 2 | 4);
+        ef_size(h);
+        ef_tm[23] = (BYTE)((pf & 0xF0) | ((st & 0x10) ? 0 : 1) | ((st & 0x80) ? 2 : 2 | 4));
         ef_tm[24] = ef_lf[13];
         ef_w[0] = SELOF((void FAR *)ef_lf); ef_w[1] = OFFOF((void FAR *)ef_lf);
         ef_w[2] = SELOF((void FAR *)ef_tm); ef_w[3] = OFFOF((void FAR *)ef_tm);
-        ef_w[4] = 4;                            /* TRUETYPE_FONTTYPE    */
+        ef_w[4] = (st & 0x80) ? 0 : 4 | ef_dev; /* Type 1: kein TrueType */
         ef_w[5] = HIWORD(data); ef_w[6] = LOWORD(data);
         r = (short)call16((void FAR *)proc,
                           cur_task >= 0 ? wt[cur_task].hinst : 0, 7, ef_w);

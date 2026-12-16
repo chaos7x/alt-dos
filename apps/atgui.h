@@ -217,6 +217,9 @@ typedef struct { POINT ptReserved, ptMaxSize, ptMaxPosition, ptMinTrackSize,
 /* ShowWindow, MessageBox, Menues */
 #define SW_HIDE 0
 #define SW_SHOWNORMAL 1
+#define SWP_NOSIZE 0x0001
+#define SWP_NOMOVE 0x0002
+#define SWP_NOZORDER 0x0004
 #define SW_SHOWMINIMIZED 2
 #define SW_SHOWMAXIMIZED 3
 #define SW_SHOW 5
@@ -290,6 +293,10 @@ typedef struct { POINT ptReserved, ptMaxSize, ptMaxPosition, ptMinTrackSize,
 #define IDI_APPLICATION 32512
 #define SB_HORZ 0
 #define SB_VERT 1
+#define SBS_HORZ 0x0000L
+#define SB_CTL 2
+#define SB_LEFT 6
+#define SB_RIGHT 7
 #define SB_LINEUP 0
 #define SB_LINEDOWN 1
 #define SB_PAGEUP 2
@@ -339,6 +346,8 @@ void  GuiAnsiToOem(const char *s, char *d);
 /* ---- Fenster --------------------------------------------------------- */
 WORD  GuiRegisterClass(const char *name, GUIPROC proc, WORD style,
                        HBRUSH bg, HICON icon, WORD cbwnd);
+void  GuiCreateChild(const char *cls, const char *title, DWORD style,
+                     short x, short y, short cx, short cy, HWND parent, WORD id);
 HWND  GuiCreateWindow(DWORD ex, const char *cls, const char *title, DWORD style,
                       short x, short y, short cx, short cy, HWND parent,
                       WORD menu_or_id, DWORD param);
@@ -359,6 +368,7 @@ BOOL  GuiEnableWindow(HWND h, BOOL on);
 BOOL  GuiIsWindow(HWND h);
 BOOL  GuiIsWindowVisible(HWND h);
 BOOL  GuiIsIconic(HWND h);
+BOOL  GuiIsZoomed(HWND h);
 HWND  GuiGetParent(HWND h);
 HWND  GuiGetDlgItem(HWND h, short id);
 void  GuiSetDlgItemText(HWND h, short id, const char *s);
@@ -378,6 +388,17 @@ void  GuiGetCursorPos(POINT *p);
 short GuiGetKeyState(short vk);
 short GuiGetSystemMetrics(short i);
 DWORD GuiGetSysColor(short i);
+void  GuiSetSysColors(short n, const short *idx, const DWORD *val);  /* Systemsteuerung */
+void  GuiSetDoubleClickTime(WORD ms);
+WORD  GuiGetDoubleClickTime(void);
+BOOL  GuiSwapMouseButton(BOOL on);
+/* Anzeige wechseln (16/256 Farben, Breite, Hoehe): 0 = ok, 1 = ging
+   nicht (alter Modus bleibt), -1 = Fehler */
+short GuiChangeDisplay(WORD colors, WORD cx, WORD cy);
+/* Registry (HKEY_LOCAL_MACHINE\..., voller Pfad): DWORD-Wert schreiben
+   (0 = ok) bzw. lesen (sonst def) */
+long  GuiRegSetDword(const char *path, const char *name, DWORD v);
+DWORD GuiRegGetDword(const char *path, const char *name, DWORD def);
 void  GuiSetScrollRange(HWND h, short bar, short lo, short hi, BOOL redraw);
 short GuiSetScrollPos(HWND h, short bar, short pos, BOOL redraw);
 short GuiGetScrollPos(HWND h, short bar);
@@ -405,6 +426,7 @@ BOOL  GuiKillTimer(HWND h, WORD id);
 short GuiMessageBox(HWND owner, const char *text, const char *cap, WORD type);
 void  GuiMessageBeep(WORD type);
 BOOL  GuiExitWindows(void);
+BOOL  GuiExitWindowsRc(WORD rc);    /* EW_* (guiproto.h) */
 
 /* ---- Zeichnen (ohne Ergebnis: gesammelt) ------------------------------ */
 HDC   GuiBeginPaint(HWND h, PAINTSTRUCT *ps);
@@ -424,6 +446,7 @@ void  GuiSetTextColor(HDC dc, DWORD c);
 void  GuiSetBkColor(HDC dc, DWORD c);
 void  GuiSetBkMode(HDC dc, short m);
 HGDIOBJ GuiSelectObject(HDC dc, HGDIOBJ o);
+void  GuiSelectObjectB(HDC dc, HGDIOBJ o);
 void  GuiDeleteObject(HGDIOBJ o);
 HGDIOBJ GuiGetStockObject(short i);
 HPEN  GuiCreatePen(short style, short w, DWORD c);
@@ -507,6 +530,21 @@ BOOL  GuiOpenIcon(HWND h);
 
 /* Text eines Fensters ab off holen (grosse EDIT-Felder) -> Byte */
 WORD  GuiGetTextPart(HWND h, WORD off, char *buf, WORD n);
+BOOL  GuiTaskInfo(WORD i, void *g);     /* struct gtask (guiproto.h) */
+BOOL  GuiEndTask(WORD i, BOOL hart);
+void  GuiGetCharWidth(HDC dc, WORD first, WORD last, short *buf);
+BOOL  GuiHelpReq(void *buf, WORD n);      /* Auftrag von WinHelp() */
+short GuiSetDIBitsToDevice(HDC dc, short x, short y, short w, short h, short xs, short ys,
+                           WORD start, WORD n, const void __far *bits, WORD nbits,
+                           const void __far *bi, WORD nbi);   /* zusammen <= 16 KB */
+short GuiStretchDIBits(HDC dc, short x, short y, short w, short h, short xs, short ys,
+                       short ws, short hs, const void __far *bits, WORD nbits,
+                       const void __far *bi, WORD nbi, DWORD rop);
+HDC   GuiCreateDC(const char *drv, const char *dev, const char *port);  /* Drucker */
+short GuiStartDoc(HDC dc, const char *title);
+short GuiStartPage(HDC dc);
+short GuiEndPage(HDC dc);
+short GuiEndDoc(HDC dc);
 /* Oeffnen-/Speichern-Dialog: filter "Texte|*.TXT|Alle|*.*", file Vorgabe
    und Ergebnis (ANSI, voller Pfad) */
 BOOL  GuiFileDialog(HWND owner, BOOL save, const char *title, const char *filter,

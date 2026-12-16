@@ -11,6 +11,12 @@
 #include "atgui.h"
 #include "../build/version.h"
 
+static HWND hmain;
+static char ln[12][96];
+static short nl;
+static struct fapi_sysinfo si;
+static struct fapi_meminfo mi;
+static struct fapi_proc2 pr;
 /* cpu = 3: auf main genau der 386 (486 meldet 4), auf 5.x (ohne CPU386)
    "386 oder neuer" - der 5.x-Kernel unterscheidet den 486 nicht */
 #ifdef CPU386
@@ -19,12 +25,7 @@
 #define T386  "80386 oder neuer"
 #endif
 
-static HWND hmain;
-static char ln[12][96];
-static short nl;
-static struct fapi_sysinfo si;
-static struct fapi_meminfo mi;
-static struct fapi_proc2 pr;
+static struct fapi_cacheinfo ci;
 
 static WORD slen(const char *s) { WORD n = 0; while (s[n]) n++; return n; }
 static void cat(char *d, const char *s)
@@ -92,6 +93,14 @@ static void collect(void)
     cat(s, " KB, frei ");
     catn(s, mi.free_kb32);
     cat(s, " KB");
+    /* der Cache waechst in den freien Speicher und gibt ihn bei Bedarf
+       zurueck - "frei 0 KB" allein sieht nach vollem Speicher aus (MEM
+       nennt es "Verfuegbar") */
+    if (!DosCacheInfo(&ci) && ci.max_kb > ci.min_kb && ci.kb > ci.min_kb) {
+        cat(s, ", verf\xFCgbar ");
+        catn(s, mi.free_kb32 + ci.kb - ci.min_kb);
+        cat(s, " KB");
+    }
     s = line();
     if (mi.swap_kb) {
         cat(s, "Auslagerungsdatei: ");
@@ -143,7 +152,13 @@ static void collect(void)
     catn(s, GuiGetSystemMetrics(SM_CXSCREEN));
     cat(s, " \xD7 ");
     catn(s, GuiGetSystemMetrics(SM_CYSCREEN));
-    cat(s, " Punkte, 16 Farben");
+    {                                   /* Farbtiefe wie CONTROL        */
+        short bp = GuiGetDeviceCaps(0, 12); /* BITSPIXEL                    */
+        cat(s, bp >= 32 ? " Punkte, True Color (32 Bit)" :
+               bp >= 24 ? " Punkte, True Color (24 Bit)" :
+               bp >= 16 ? " Punkte, High Color (16 Bit)" :
+               bp >= 8 ? " Punkte, 256 Farben" : " Punkte, 16 Farben");
+    }
     s = line();
     cat(s, "BIOS: ");
     si.bios_name[40] = 0;

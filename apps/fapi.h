@@ -175,6 +175,10 @@ unsigned short fapi_call(unsigned short fn, unsigned short a1,
 #define VioGetPhysBuf()     F2(FAPI_VIOGETPHYSBUF, 0, 0)
 #define VioSetPal(f, n, p)  fapi_call(FAPI_VIOSETPAL, (f), (n), (unsigned short)(p))
 #define VioSetPlane(p)      F2(FAPI_VIOSETPLANE, (p), 0)
+/* aus 6.6 (GUI-Rueckport): der 5.x-Kernel lehnt sie ab, GUI.EXE faellt zurueck */
+#define VioDirect(g)        F2(FAPI_VIOSETPLANE, VIOPL_DIRECT, (unsigned)(g))
+#define VioVesa(sub, n, p)  fapi_call(FAPI_VESA, (sub), (n), (unsigned short)(p))   /* struct fapi_vesamode */
+#define DosDevIOCtl(p)      F2(FAPI_DEVIOCTL, (p), 0)   /* struct fapi_devioctl */
 #define VioSetPage(p)       F2(FAPI_VIOSETPAGE, (p), 0)
 #define DosBeep(hz, ms)     F2(FAPI_BEEP, (hz), (ms))
 #define VioSetTitle(t)      F2(FAPI_SETTITLE, (t), 0)

@@ -12,8 +12,12 @@
 
 struct paintst { HDC hdc; BOOL erase; RECT rc; BOOL res, inc; BYTE rgb[16]; };
 BOOL API RemoveMenu(HMENU h, WORD pos, WORD fl);
+BOOL API InsertMenu(HMENU h, WORD pos, WORD fl, WORD id, LPCSTR s);
+WORD API GetMenuState(HMENU h, WORD id, WORD fl);
+HMENU API GetSystemMenu(HWND h, BOOL r);
 BOOL API AppendMenu(HMENU h, WORD fl, WORD id, LPCSTR s);
 BOOL API BringWindowToTop(HWND h);
+WORD API ArrangeIconicWindows(HWND h);
 BOOL API MoveWindow(HWND h, short x, short y, short cx, short cy, BOOL rep);
 void API OffsetRect(LPRECT r, short x, short y);
 HMENU API GetMenu(HWND h);
@@ -50,6 +54,9 @@ static struct mdi {
     HMENU wmenu;
     WORD first;
     BYTE maxed, nlist;
+    BYTE titled;                        /* Rahmentitel mit " - [Kind]"    */
+    HMENU mbar;                         /* Leiste mit Systemfeld/Knopf    */
+    BYTE sbok;                          /* Leisten erlaubt: WS_H/VSCROLL beim Anlegen (Bit 0/1) */
     RECT rest;                          /* vor dem Vollbild (Client-Koord.) */
     HWND kid[NMDIC];                    /* Reihenfolge des Anlegens       */
 } md[NMDI];
@@ -64,7 +71,7 @@ static struct mdi *mdp(HWND client)
 }
 static struct mdi *mdp_kid(HWND kid)
 {
-    struct wnd *w = wptr(kid);
+    struct wnd FAR *w = wptr(kid);
     return w ? mdp(w->parent) : 0;
 }
 
@@ -79,11 +86,69 @@ int mdi_is_kid(HWND h)
     return mdp_kid(h) != 0;
 }
 
+/* Maximiertes Kind wie Windows 3.1 (R_MSG MDI3): Systemmenue des Kindes
+   als erster Eintrag (MF_POPUP|MF_BITMAP) und SC_RESTORE als letzter
+   (MF_BITMAP|MF_HELP, rechtsbuendig) in der Menueleiste des Rahmens;
+   menu.c zeichnet beide als Systemfeld bzw. Knopf */
+static void mdi_bar(struct mdi *m, HWND f)
+{
+    struct wnd FAR *k = wptr(m->act);
+    HMENU mb = GetMenu(f), sm;
+    if (m->mbar) {                              /* alten Stand weg        */
+        if (GetMenuState(m->mbar, 0, 0x0400) != 0xFFFF &&
+            (GetMenuState(m->mbar, 0, 0x0400) & 0x14) == 0x14)
+            RemoveMenu(m->mbar, 0, 0x0400);     /* MF_BYPOSITION          */
+        RemoveMenu(m->mbar, 0xF120, 0);         /* SC_RESTORE             */
+        if (m->mbar == mb && !m->maxed)
+            DrawMenuBar(f);
+        m->mbar = 0;
+    }
+    if (m->maxed && mb && k && k->visible && (k->style & 0x00080000UL) &&
+        (sm = GetSystemMenu(m->act, 0)) != 0) {
+        InsertMenu(mb, 0, 0x0400 | 0x0010 | 0x0004, sm, (LPCSTR)1L);
+        AppendMenu(mb, 0x4000 | 0x0004, 0xF120, (LPCSTR)2L);
+        m->mbar = mb;
+        DrawMenuBar(f);
+    }
+}
+
+/* Rahmentitel wie Windows 3.1 (R_MSG MDI2.max.Rahmentitel, MULTIPAD):
+   bei maximiertem aktivem Kind "Rahmen - [Kind]", sonst nur "Rahmen" */
+static char __far mt[84];
+static void mdi_title(struct mdi *m)
+{
+    struct wnd FAR *c = wptr(m->client), FAR *f, FAR *k = wptr(m->act);
+    short n, i;
+    if (!c || (f = wptr(c->parent)) == 0 || !(c->style & 0x40000000UL))
+        return;
+    fstrncpy(mt, w_text(f), 44);
+    n = fstrlen(mt);
+    if (m->titled)                              /* eigenen Zusatz weg     */
+        for (i = n - 1; i >= 0; i--)
+            if (mt[i] == ' ' && mt[i + 1] == '-' && mt[i + 2] == ' ' && mt[i + 3] == '[') {
+                mt[i] = 0;
+                n = i;
+                break;
+            }
+    m->titled = 0;
+    if (m->maxed && k && k->visible) {
+        mt[n] = ' '; mt[n + 1] = '-'; mt[n + 2] = ' '; mt[n + 3] = '[';
+        fstrncpy(mt + n + 4, w_text(k), 36);
+        n = fstrlen(mt);
+        mt[n] = ']'; mt[n + 1] = 0;
+        m->titled = 1;
+    }
+    if (fstrcmp(mt, w_text(f)))
+        SetWindowText(c->parent, mt);
+    mdi_bar(m, c->parent);
+}
+
 /* Liste der Kinder im Fenster-Menue: Trennstrich + "&1 Titel" ... */
 static void mdi_menu(struct mdi *m)
 {
     short i, k = 0;
     static char t[72];
+    mdi_title(m);
     if (!m->wmenu)
         return;
     for (i = 0; i < m->nlist + 1; i++)          /* alte Eintraege weg     */
@@ -99,11 +164,11 @@ static void mdi_menu(struct mdi *m)
     AppendMenu(m->wmenu, 0x0800, m->first - 1, 0);       /* MF_SEPARATOR */
     k = 0;
     for (i = 0; i < NMDIC && k < 9; i++) {
-        struct wnd *w = wptr(m->kid[i]);
+        struct wnd FAR *w = wptr(m->kid[i]);
         if (!w)
             continue;
         t[0] = '&'; t[1] = (char)('1' + k); t[2] = ' ';
-        fstrncpy(t + 3, w->title, sizeof(t) - 3);
+        fstrncpy(t + 3, w_text(w), sizeof(t) - 3);
         AppendMenu(m->wmenu, m->act == m->kid[i] ? 0x0008 : 0, m->first + k, t);
         k++;
     }
@@ -113,7 +178,7 @@ static void mdi_menu(struct mdi *m)
 static void mdi_act(struct mdi *m, HWND h)
 {
     HWND o = m->act;
-    struct wnd *w = wptr(h), *ow = wptr(o);
+    struct wnd FAR *w = wptr(h), FAR *ow = wptr(o);
     if (!w)
         return;
     if (o != h) {
@@ -128,6 +193,15 @@ static void mdi_act(struct mdi *m, HWND h)
     }
     BringWindowToTop(h);                        /* USER: Geschwister-Rang */
     SetFocus(h);
+}
+
+/* Klick auf ein Kind (user.c): wie Windows ohne WM_MDIACTIVATE an den
+   Client - der kann unterklasst sein */
+void mdi_click_act(HWND kid)
+{
+    struct mdi *m = mdp_kid(kid);
+    if (m && wptr(kid))
+        mdi_act(m, kid);
 }
 
 /* Fenster-Menue-Eintrag Nr. n -> Kind */
@@ -145,7 +219,7 @@ static HWND mdi_nth(struct mdi *m, WORD n)
 
 static void mdi_arrange(struct mdi *m, int tile)
 {
-    struct wnd *c = wptr(m->client);
+    struct wnd FAR *c = wptr(m->client);
     short i, n = 0, k = 0, cw, ch, rows, cols, x = 0, y = 0;
     if (!c)
         return;
@@ -157,6 +231,7 @@ static void mdi_arrange(struct mdi *m, int tile)
     if (!n)
         return;
     m->maxed = 0;
+    mdi_title(m);
     if (tile) {
         for (cols = 1; cols * cols < n; cols++)
             ;
@@ -193,29 +268,31 @@ void API ScrollWindow(HWND h, short dx, short dy, const RECT FAR *r, const RECT 
 void mdi_calcscroll(HWND client)
 {
     static BYTE busy;
-    struct wnd *c = wptr(client);
+    struct wnd FAR *c = wptr(client);
     struct mdi *m = mdp(client);
     short i, k, l, t, r, b, cw, ch;
-    int any, nh, nv;
+    int any, nh, nv, mx;
     if (busy || !c || !m)
         return;
     busy = 1;
     for (k = 0; k < 2; k++) {                   /* eine Leiste verkleinert den Client */
         cw = c->cr.right - c->cr.left;
         ch = c->cr.bottom - c->cr.top;
-        l = t = 0; r = cw; b = ch; any = 0;
+        l = t = 0; r = cw; b = ch; any = 0; mx = m->maxed;
         for (i = 0; i < NWND; i++) {
-            struct wnd *o = &ww[i];
+            struct wnd FAR *o = &ww[i];
             if (!o->used || !o->visible || o->parent != client || !(o->style & 0x40000000UL))
                 continue;
             any = 1;
+            if (o->style & 0x01000000UL)        /* WS_MAXIMIZE: auch ohne */
+                mx = 1;                         /* WM_MDIMAXIMIZE (1-2-3) */
             if (o->wr.left - c->cr.left < l) l = o->wr.left - c->cr.left;
             if (o->wr.top - c->cr.top < t) t = o->wr.top - c->cr.top;
             if (o->wr.right - c->cr.left > r) r = o->wr.right - c->cr.left;
             if (o->wr.bottom - c->cr.top > b) b = o->wr.bottom - c->cr.top;
         }
-        nh = any && !m->maxed && (l < 0 || r > cw);
-        nv = any && !m->maxed && (t < 0 || b > ch);
+        nh = any && !mx && (m->sbok & 1) && (l < 0 || r > cw);
+        nv = any && !mx && (m->sbok & 2) && (t < 0 || b > ch);
         if (nh) {
             sb_setrange(client, 0, l, r - cw, 0);
             SetScrollPos(client, 0, 0, 1);
@@ -236,7 +313,7 @@ void API CalcChildScroll(HWND h, WORD sb)
 }
 static void mdi_scroll(HWND h, int v, WORD code, short pos)
 {
-    struct wnd *w = wptr(h);
+    struct wnd FAR *w = wptr(h);
     short lo = w ? w->sb[v][0] : 0, hi = w ? w->sb[v][1] : 0, d = 0;
     short pg = w ? (v ? w->cr.bottom - w->cr.top : w->cr.right - w->cr.left) : 0;
     switch (code) {
@@ -257,10 +334,10 @@ static void mdi_scroll(HWND h, int v, WORD code, short pos)
     mdi_calcscroll(h);
 }
 
-LONG FAR PASCAL mdi_client_proc(HWND h, WORD msg, WORD wp, DWORD lp)
+LONG WPROC mdi_client_proc(HWND h, WORD msg, WORD wp, DWORD lp)
 {
     struct mdi *m = mdp(h);
-    struct wnd *w = wptr(h);
+    struct wnd FAR *w = wptr(h);
     short i;
     switch (msg) {
     case WM_CREATE: {
@@ -279,6 +356,9 @@ LONG FAR PASCAL mdi_client_proc(HWND h, WORD msg, WORD wp, DWORD lp)
         }
         if (!m->first)
             m->first = 0x7F00;
+        if (w)                                  /* wie Windows 3.1 (R_MSG */
+            m->sbok = (BYTE)((w->style & 0x00100000UL ? 1 : 0) |   /* "MDI2.*"): */
+                             (w->style & 0x00200000UL ? 2 : 0));   /* nur mit Stil */
         sb_show(h, 3, 0);                       /* Leisten erst bei Bedarf */
         return 0;
     }
@@ -322,7 +402,7 @@ LONG FAR PASCAL mdi_client_proc(HWND h, WORD msg, WORD wp, DWORD lp)
             if (m->kid[i] && wptr(m->kid[i]))
                 n++;
         if (x == (short)0x8000 || cx == (short)0x8000) {
-            struct wnd *cw = w;
+            struct wnd FAR *cw = w;
             short W = cw ? cw->cr.right - cw->cr.left : 400;
             short H = cw ? cw->cr.bottom - cw->cr.top : 300;
             if (x == (short)0x8000) { x = (n % 6) * (CAPH + 4); y = x; }
@@ -339,7 +419,9 @@ LONG FAR PASCAL mdi_client_proc(HWND h, WORD msg, WORD wp, DWORD lp)
         if (!k)
             return 0;
         m->kid[i] = k;
-        ShowWindow(k, 1);
+        if (st & 0x01000000UL)                  /* WS_MAXIMIZE: gilt als */
+            m->maxed = 1;                       /* maximiert (Windows)   */
+        ShowWindow(k, m->maxed ? 3 : 1);        /* MULTIPAD: bleibt maximiert */
         mdi_act(m, k);
         mdi_menu(m);
         mdi_calcscroll(h);
@@ -389,18 +471,20 @@ LONG FAR PASCAL mdi_client_proc(HWND h, WORD msg, WORD wp, DWORD lp)
         return 0;
     }
     case WM_MDIMAXIMIZE: {
-        struct wnd *k = wptr(wp);
+        struct wnd FAR *k = wptr(wp);
         if (!m || !k || !w)
             return 0;
         mdi_act(m, wp);
         m->maxed = 1;
         ShowWindow(wp, 3);                      /* WS_MAXIMIZE, Lage in norm */
+        mdi_title(m);
         return 0;
     }
     case WM_MDIRESTORE:
         if (m && wptr(wp)) {
             m->maxed = 0;
             ShowWindow(wp, 9);
+            mdi_title(m);
         }
         return 0;
     case WM_MDITILE:
@@ -410,12 +494,22 @@ LONG FAR PASCAL mdi_client_proc(HWND h, WORD msg, WORD wp, DWORD lp)
         if (m) mdi_arrange(m, 0);
         return 0;
     case WM_MDIICONARRANGE:
+        ArrangeIconicWindows(h);
         return 0;
     case WM_MDISETMENU: {
         HWND fr = w ? w->parent : 0;
         HMENU old = fr ? GetMenu(fr) : 0;
-        if (LOWORD(lp) && fr)
+        if (LOWORD(lp) && fr) {                 /* Systemfeld/Knopf eines */
+            BYTE mx = m ? m->maxed : 0;         /* maximierten Kindes     */
+            if (m) {                            /* wandern mit (Windows)  */
+                m->maxed = 0;
+                mdi_bar(m, fr);
+                m->maxed = mx;
+            }
             SetMenu(fr, LOWORD(lp));
+            if (m)
+                mdi_bar(m, fr);
+        }
         if (m && HIWORD(lp)) {
             m->wmenu = HIWORD(lp);
             m->nlist = 0;
@@ -439,6 +533,10 @@ LONG API DefFrameProc(HWND h, HWND client, WORD msg, WORD wp, DWORD lp)
             HWND k = mdi_nth(m, wp - m->first);
             if (k)
                 mdi_act(m, k);
+            return 0;
+        }
+        if (m && wp >= 0xF000 && m->act) {     /* Systemmenue des Kindes */
+            send_msg(m->act, WM_SYSCOMMAND, wp, lp);    /* in der Leiste */
             return 0;
         }
         break;
@@ -492,7 +590,7 @@ LONG API DefMDIChildProc(HWND h, WORD msg, WORD wp, DWORD lp)
             return 0;
         }
         if (m && (wp & 0xFFF0) == 0xF020 && m->maxed && m->act == h)
-            m->maxed = 0;                       /* SC_MINIMIZE           */
+            m->maxed = 0, mdi_title(m);         /* SC_MINIMIZE           */
         if (m && (wp & 0xFFF0) == SC_NEXTWINDOW) {
             send_msg(m->client, WM_MDINEXT, h, 0);
             return 0;
@@ -514,8 +612,23 @@ LONG API DefMDIChildProc(HWND h, WORD msg, WORD wp, DWORD lp)
     return DefWindowProc(h, msg, wp, lp);
 }
 
+/* wie Windows: Strg+F4 schliesst das aktive Kind, Strg+F6/Strg+Tab
+   wechselt (Access 2.0 schliesst Formulare so) */
+short API GetKeyState(short vk);
 LONG API TranslateMDISysAccel(HWND client, const MSG FAR *msg)
 {
-    (void)client; (void)msg;
-    return 0;
+    HWND a;
+    if (!msg || (msg->message != 0x0100 && msg->message != 0x0104) ||
+        GetKeyState(0x11) >= 0 || GetKeyState(0x12) < 0)
+        return 0;                               /* nur Strg, ohne Alt    */
+    if (msg->wParam != 0x73 && msg->wParam != 0x75 && msg->wParam != 0x09)
+        return 0;                               /* F4, F6, Tab           */
+    a = (HWND)send_msg(client, WM_MDIGETACTIVE, 0, 0);
+    if (!a)
+        return 0;
+    if (msg->wParam == 0x73)
+        send_msg(a, WM_SYSCOMMAND, SC_CLOSE, 0);
+    else
+        send_msg(client, WM_MDINEXT, a, GetKeyState(0x10) < 0);
+    return 1;
 }

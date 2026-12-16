@@ -7,7 +7,11 @@
  * mmioSetBuffer; dann gilt MMIOINFO wie unter Windows: lBufOffset =
  * Stelle des Puffers in der Datei, pchNext die aktuelle Stelle,
  * pchEndRead das Ende der gueltigen Daten, MMIO_DIRTY = Puffer geaendert.
- * Eigene E/A-Prozeduren (mmioInstallIOProc) gibt es nicht.
+ * Eigene E/A-Prozeduren (mmioInstallIOProc, seit 15.12.2026 - CorelDRAW 5
+ * meldet ohne sie "WALINIT-176"): Tabelle je Task bzw. oeffentlich
+ * (MMIO_PUBLICPROC); mmioOpen waehlt sie ueber pIOProc, fccIOProc oder die
+ * Endung vor einem "+" im Namen und schickt ihr MMIOM_OPEN/READ/WRITE/SEEK/
+ * CLOSE wie Windows 3.1; lDiskOffset fuehrt dann die Prozedur selbst.
  */
 #include "mm.h"
 
@@ -21,6 +25,15 @@
 #define MMIO_ALLOCBUF   0x00010000UL
 #define MMIO_GETTEMP    0x00020000UL
 #define MMIO_DIRTY      0x10000000UL
+#define MMIO_INSTALLPROC 0x00010000UL
+#define MMIO_REMOVEPROC 0x00020000UL
+#define MMIO_FINDPROC   0x00040000UL
+#define MMIO_PUBLICPROC 0x10000000UL
+#define MMIOM_READ      0
+#define MMIOM_WRITE     1
+#define MMIOM_SEEK      2
+#define MMIOM_OPEN      3
+#define MMIOM_CLOSE     4
 #define MMIO_TOUPPER    0x0010
 #define MMIO_FINDCHUNK  0x0010
 #define MMIO_FINDRIFF   0x0020
@@ -60,17 +73,25 @@ struct minfo {                          /* MMIOINFO (Win16), 66 Byte     */
 struct mmck { DWORD ckid, cksize, fccType, dwDataOffset, dwFlags; };
 
 #define NMIO    8
+#define NIOP    8
+struct iop {                            /* eigene E/A-Prozedur           */
+    DWORD fcc, proc;
+    int   task;                         /* -2 = oeffentlich              */
+    int   owner;                        /* eingetragen von               */
+};
 struct miohd {                          /* vorn im Segment: Arbeitsplatz */
     char  mp[FAPI_PATHLEN];
     char  nb[FAPI_PATHLEN];
     struct mmck ck0;
     char  zero;
+    struct iop iop[NIOP];
 };
 struct mio {
     BYTE  used, mem, own;
     int   task;
     WORD  fh;
     WORD  bsel;                         /* eigener Puffer                */
+    DWORD proc;                         /* eigene E/A-Prozedur oder 0    */
     struct minfo i;
 };
 static WORD mio_sel;
@@ -111,6 +132,17 @@ static long lpos(struct mio FAR *m)
         return m->i.lDiskOffset;
     return m->i.lBufOffset + (OFFOF(m->i.pchNext) - OFFOF(m->i.pchBuffer));
 }
+/* Nachricht an die eigene E/A-Prozedur:
+   LRESULT FAR PASCAL IOProc(LPSTR lpmmioinfo, UINT msg, LPARAM l1, LPARAM l2) */
+static long io_msg(struct mio FAR *m, WORD msg, long l1, long l2)
+{
+    WORD a[7];
+    a[0] = SELOF((void FAR *)&m->i); a[1] = OFFOF((void FAR *)&m->i);
+    a[2] = msg;
+    a[3] = HIWORD(l1); a[4] = LOWORD(l1);
+    a[5] = HIWORD(l2); a[6] = LOWORD(l2);
+    return call16f((void FAR *)m->proc, cur_task >= 0 ? wt[cur_task].hinst : gui_ds, 7, a);
+}
 /* huge-Zeiger weiterzaehlen (__AHINCR = 8) */
 static PB hadd(PB p, DWORD n)
 {
@@ -125,6 +157,18 @@ static long raw_rw(struct mio FAR *m, int wr, PB p, long n)
         WORD k = n > 0x4000 ? 0x4000 : (WORD)n, r;
         if ((DWORD)OFFOF(p) + k > 0x10000UL)
             k = (WORD)(0x10000UL - OFFOF(p));
+        if (m->proc) {                  /* fuehrt lDiskOffset selbst     */
+            long q = io_msg(m, wr ? MMIOM_WRITE : MMIOM_READ, (long)p, k);
+            if (q < 0)
+                return done ? done : -1;
+            r = (WORD)q;
+            done += r;
+            n -= r;
+            p = hadd(p, r);
+            if (r < k)
+                break;
+            continue;
+        }
         r = wr ? _lwrite(m->fh, p, k) : _lread(m->fh, p, k);
         if (r == 0xFFFF)
             return done ? done : -1;
@@ -134,13 +178,16 @@ static long raw_rw(struct mio FAR *m, int wr, PB p, long n)
         if (r < k)
             break;
     }
-    m->i.lDiskOffset += done;
+    if (!m->proc)
+        m->i.lDiskOffset += done;
     return done;
 }
 static int disk_seek(struct mio FAR *m, long off)
 {
     if (m->i.lDiskOffset == off)
         return 1;
+    if (m->proc)
+        return io_msg(m, MMIOM_SEEK, off, 0) != -1L;
     if (_llseek(m->fh, off, 0) == 0xFFFFFFFFUL)
         return 0;
     m->i.lDiskOffset = off;
@@ -198,9 +245,13 @@ static WORD set_buf(struct mio FAR *m, PB buf, long cch)
     if (!buf || cch <= 0) {
         m->i.pchBuffer = m->i.pchNext = m->i.pchEndRead = m->i.pchEndWrite = 0;
         m->i.cchBuffer = 0;
-        m->i.lDiskOffset = p;
-        if (!m->mem)
-            _llseek(m->fh, p, 0);
+        if (m->proc)
+            io_msg(m, MMIOM_SEEK, p, 0);
+        else {
+            m->i.lDiskOffset = p;
+            if (!m->mem)
+                _llseek(m->fh, p, 0);
+        }
         return 0;
     }
     m->i.pchBuffer = m->i.pchNext = m->i.pchEndRead = buf;
@@ -210,10 +261,47 @@ static WORD set_buf(struct mio FAR *m, PB buf, long cch)
     return 0;
 }
 
+/* eigene E/A-Prozedur zur Kennung: erst die des Tasks, dann oeffentliche */
+static DWORD find_proc(DWORD fcc)
+{
+    WORD k;
+    for (k = 0; k < NIOP; k++)
+        if (H->iop[k].proc && H->iop[k].fcc == fcc && H->iop[k].task == cur_task)
+            return H->iop[k].proc;
+    for (k = 0; k < NIOP; k++)
+        if (H->iop[k].proc && H->iop[k].fcc == fcc && H->iop[k].task == -2)
+            return H->iop[k].proc;
+    return 0;
+}
+/* "NAME.EXT+Teil": Kennung aus der Endung vor dem "+" (gross), sonst 0 */
+static DWORD plus_fcc(LPCSTR name)
+{
+    LPCSTR p = name, e = 0;
+    for (; *p && *p != '+'; p++)
+        if (*p == '.')
+            e = p + 1;
+        else if (*p == '\\' || *p == '/' || *p == ':')
+            e = 0;
+    if (*p != '+' || !e || e == p)
+        return 0;
+    {
+        BYTE c[4];
+        WORD i;
+        for (i = 0; i < 4; i++) {
+            char ch = e < p ? *e++ : ' ';
+            if (ch >= 'a' && ch <= 'z')
+                ch -= 32;
+            c[i] = ch;
+        }
+        return *(DWORD *)c;
+    }
+}
+
 WORD API mmioOpen(LPSTR name, struct minfo FAR *in, DWORD fl)
 {
     WORD k, h;
     struct mio FAR *m;
+    DWORD proc, fcc;
     if (in)
         in->wErrorRet = 0;
     if (!mio_init()) {
@@ -242,11 +330,21 @@ WORD API mmioOpen(LPSTR name, struct minfo FAR *in, DWORD fl)
         _lclose(h);
         return 1;
     }
-    if (in && (in->pIOProc || (in->fccIOProc && in->fccIOProc != FOURCC_MEM &&
-                               in->fccIOProc != FOURCC_DOS))) {
-        in->wErrorRet = MMIOERR_CANNOTOPEN;
-        return 0;
-    }
+    proc = 0;
+    fcc = 0;
+    if (in && in->pIOProc) {
+        proc = in->pIOProc;
+        fcc = in->fccIOProc;
+    } else if (in && in->fccIOProc && in->fccIOProc != FOURCC_MEM &&
+               in->fccIOProc != FOURCC_DOS) {
+        fcc = in->fccIOProc;
+        proc = find_proc(fcc);
+        if (!proc) {
+            in->wErrorRet = MMIOERR_CANNOTOPEN;
+            return 0;
+        }
+    } else if ((!in || !in->fccIOProc) && name && (fcc = plus_fcc(name)) != 0)
+        proc = find_proc(fcc);          /* "DATEI.EXT+Teil"               */
     for (k = 0; k < NMIO && MIO(k)->used; k++)
         ;
     if (k == NMIO) {
@@ -256,6 +354,34 @@ WORD API mmioOpen(LPSTR name, struct minfo FAR *in, DWORD fl)
     m = MIO(k);
     fmemset(m, 0, sizeof(*m));
     m->task = cur_task;
+    if (proc) {
+        long r;
+        m->proc = proc;
+        m->i.pIOProc = proc;
+        m->i.fccIOProc = fcc;
+        m->i.dwFlags = fl & ~(MMIO_DIRTY | MMIO_ALLOCBUF);
+        m->i.htask = cur_task + 1;
+        m->i.hmmio = HBASE + k;
+        if (in) {
+            m->i.adwInfo[0] = in->adwInfo[0];
+            m->i.adwInfo[1] = in->adwInfo[1];
+            m->i.adwInfo[2] = in->adwInfo[2];
+        }
+        m->used = 1;                    /* die Prozedur darf schon rufen  */
+        r = io_msg(m, MMIOM_OPEN, (long)(LPSTR)name, 0);
+        if (r) {
+            m->used = 0;
+            if (in) in->wErrorRet = (WORD)r;
+            return 0;
+        }
+        if (in && in->pchBuffer && in->cchBuffer > 0)
+            set_buf(m, in->pchBuffer, in->cchBuffer);
+        else if (fl & MMIO_ALLOCBUF)
+            set_buf(m, 0, in && in->cchBuffer > 0 ? in->cchBuffer : 8192);
+        if (in)
+            in->hmmio = HBASE + k;
+        return HBASE + k;
+    }
     if (in && in->fccIOProc == FOURCC_MEM) {
         /* Speicherdatei: der ganze Inhalt ist der Puffer */
         if (!in->pchBuffer) {
@@ -301,12 +427,15 @@ WORD API mmioClose(WORD h, WORD fl)
 {
     struct mio FAR *m = get(h);
     WORD r = 0;
-    (void)fl;
     if (!m)
         return MMSYSERR_INVALHANDLE;
     if (!flush(m))
         r = MMIOERR_CANNOTWRITE;
-    if (!m->mem)
+    if (m->proc) {
+        long q = io_msg(m, MMIOM_CLOSE, fl, 0);
+        if (!r)
+            r = (WORD)q;
+    } else if (!m->mem)
         _lclose(m->fh);
     if (m->own && m->bsel)
         seg_del(m->bsel);
@@ -390,6 +519,8 @@ long API mmioSeek(WORD h, long off, short how)
         return t;
     }
     if (!buffered(m)) {
+        if (m->proc)
+            return io_msg(m, MMIOM_SEEK, off, how);
         if (how == 1)
             off += m->i.lDiskOffset;
         t = _llseek(m->fh, off, how == 1 ? 0 : how);
@@ -398,8 +529,12 @@ long API mmioSeek(WORD h, long off, short how)
         m->i.lDiskOffset = t;
         return t;
     }
-    end = _llseek(m->fh, 0, 2);
-    m->i.lDiskOffset = end;
+    if (m->proc)
+        end = io_msg(m, MMIOM_SEEK, 0, 2);
+    else {
+        end = _llseek(m->fh, 0, 2);
+        m->i.lDiskOffset = end;
+    }
     if (m->i.lBufOffset + (long)(OFFOF(m->i.pchEndRead) - OFFOF(m->i.pchBuffer)) > end)
         end = m->i.lBufOffset + (OFFOF(m->i.pchEndRead) - OFFOF(m->i.pchBuffer));
     t = how == 1 ? lpos(m) + off : how == 2 ? end + off : off;
@@ -500,8 +635,49 @@ DWORD API mmioStringToFOURCC(LPCSTR s, WORD fl)
     }
     return *(DWORD *)c;
 }
-DWORD API mmioInstallIOProc(DWORD fcc, DWORD proc, DWORD fl) { (void)fcc; (void)proc; (void)fl; return 0; }
-long API mmioSendMessage(WORD h, WORD msg, long a, long b) { (void)h; (void)msg; (void)a; (void)b; return 0; }
+/* Windows 3.1: INSTALLPROC liefert proc, FINDPROC die eingetragene,
+   REMOVEPROC die entfernte (proc muss passen, 0 = jede); sonst 0 */
+DWORD API mmioInstallIOProc(DWORD fcc, DWORD proc, DWORD fl)
+{
+    WORD k;
+    int t = (fl & MMIO_PUBLICPROC) ? -2 : cur_task;
+    if (!mio_init())
+        return 0;
+    if (fl & MMIO_INSTALLPROC) {
+        if (!proc)
+            return 0;
+        for (k = 0; k < NIOP && H->iop[k].proc; k++)
+            ;
+        if (k == NIOP)
+            return 0;
+        H->iop[k].fcc = fcc;
+        H->iop[k].proc = proc;
+        H->iop[k].task = t;
+        H->iop[k].owner = cur_task;
+        return proc;
+    }
+    if (fl & MMIO_REMOVEPROC) {
+        for (k = NIOP; k-- > 0;)
+            if (H->iop[k].proc && H->iop[k].fcc == fcc &&
+                (H->iop[k].task == cur_task || H->iop[k].task == -2) &&
+                (!proc || H->iop[k].proc == proc)) {
+                proc = H->iop[k].proc;
+                H->iop[k].proc = 0;
+                return proc;
+            }
+        return 0;
+    }
+    if (fl & MMIO_FINDPROC)
+        return find_proc(fcc);
+    return 0;
+}
+long API mmioSendMessage(WORD h, WORD msg, long a, long b)
+{
+    struct mio FAR *m = get(h);
+    if (!m || !m->proc)
+        return 0;
+    return io_msg(m, msg, a, b);
+}
 WORD API mmioRename(LPCSTR a, LPCSTR b, const void FAR *i, DWORD fl)
 {
     (void)i; (void)fl;
@@ -606,4 +782,8 @@ void mmio_task_end(int t)
     for (k = 0; k < NMIO; k++)
         if (MIO(k)->used && MIO(k)->task == t)
             mmioClose(HBASE + k, 0);
+    for (k = 0; k < NIOP; k++)          /* auch oeffentliche: ihr Code
+                                           geht meist mit dem Task      */
+        if (H->iop[k].proc && H->iop[k].owner == t)
+            H->iop[k].proc = 0;
 }

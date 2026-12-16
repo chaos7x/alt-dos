@@ -54,7 +54,8 @@ CAT und `\DOS\LINUX.MAC`. 5.2 steht im Zweig `5.2` (`v5.2`), 5.1 in `5.1`,
   (OS/2 1.x, Windows; Open Watcom `format os2`), Importe über Ordinalzahl
   und Namen, Start-Routinen der DLLs, Ressourcen (DosGetResource),
   DosLoadModule/DosGetProcAddr und FAPI_SEGCTL für den Lader der GUI
-  (INT n aus Ring 3 an einen eigenen Handler über den #GP des 286).
+  (INT n aus Ring 3 an einen eigenen Handler über den #GP des 286; seit
+  16.12.2026 auch Laden bei Bedarf, Ausnahme-Handler, Selektoren).
   Höchstens 6 DLLs zugleich (Tabelle 25 KB, erst beim ersten NE-Programm).
 - Grafische Oberfläche (5.6, aus 6.5): `GUI` startet den Server mit
   640×480 und der Shell „Programme“ – mit 256 Farben auf ET4000 (auch
@@ -62,9 +63,14 @@ CAT und `\DOS\LINUX.MAC`. 5.2 steht im Zweig `5.2` (`v5.2`), 5.1 in `5.1`,
   `VIO_SVGA8`, ohne BIOS), auf anderen Karten über VESA 1.2 im
   Video-BIOS (z. B. Trident 8900D), sonst VGA mit 16 Farben; `SET GUICOLORS=16`
   erzwingt 16, `\DEMO\FARBEN.EXE` zeigt die Palette; eigene Programme
-  als FX-Prozesse (Dateien, Notizen, Uhr, Rechner, Systeminfo) und
-  Win16-Programme (NE) im GUI-Prozess, Beispiel `\DEMO\HALLOW.EXE`;
-  Symbole in `\DOS\GUI`. Das Symbol „DOS-Box“ startet die
+  als FX-Prozesse und Win16-Programme (NE) im GUI-Prozess, Beispiel
+  `\DEMO\HALLOW.EXE`. Seit dem GUI-Rückport aus 6.6 (16.12.2026,
+  `docs/VERSIONEN.md`) dieselbe Oberfläche wie auf main: Programm-
+  Manager, Dateimanager, Editor, Uhr, Rechner, Befehlszeile im Fenster,
+  Systemsteuerung, Task-Manager, Druck-Manager, Hilfe (WINHELP),
+  Registrierungs-Editor, OLE 2, Win16-Code wird bei Bedarf geladen, ein
+  abstürzendes Win16-Programm reißt die Oberfläche nicht mit; Windows-
+  Verzeichnis `\DOS`, freie Schriften in `\DOS\FONTS`. Das Symbol „DOS-Box“ startet die
   Kompatibilitätsbox in eigener Sitzung oder holt die laufende nach vorn
   (wie bei OS/2 1.x). Auf dem 286 ohne Tonthread (die Hauptschleife
   füttert den Ton nach); Strg+C ist in der Oberfläche eine Taste
@@ -786,7 +792,7 @@ selbst nur 8.3 kennt.
 | 69 | VioSetPage      | Mode X: BX = sichtbare Seite 0/1; im Vordergrund wartet der Aufruf auf den Strahlrücklauf, danach kann das Programm in die andere Seite zeichnen |
 | 100 | DosGetResource | Ressource eines NE-Moduls (5.6 aus 6.3, wie OS/2 1.x): BX = Modulkennung (0 = eigenes Programm, sonst von DosGetModHandle bzw. AX beim DLL-Start), CX = Typ, DX = Kennung (je als Zahl) -> neues Segment mit den Daten (DosFreeSeg gibt es frei), FFFFh = nicht da |
 | 101 | DosGetModHandle | Kennung einer DLL des eigenen Programms (6.3): BX = Name ohne `.DLL` -> Kennung, 0 = nicht geladen |
-| 102 | DosSegCtl | Segmente für einen Lader im Ring 3 (GUI): BX = 0 Datensegment CX wird Code (gleicher Selektor), 1 zurück zu Daten, 2 Größe ändern (CX = Segment, DX = Größe, Inhalt bleibt), 3 Handler für INT n aus dem Programm (CX:DX, Stapel: n, IP, CS, FLAGS) |
+| 102 | DosSegCtl | Segmente für einen Lader im Ring 3 (GUI): BX = 0 Datensegment CX wird Code (gleicher Selektor), 1 zurück zu Daten, 2 Größe ändern (CX = Segment, DX = Größe, Inhalt bleibt), 3 Handler für INT n aus dem Programm (CX:DX, Stapel: n, IP, CS, FLAGS); seit 16.12.2026 wie 6.6 auch 4 Handler für #NP (Laden bei Bedarf), 5 Code P = 0, 7 Alias, 8/9 Deskriptor lesen/setzen, 10 neue Selektoren, 11 Block über 64 KB, 12 Ausnahme-Handler, 13 Ersatz für Selektor 0040h; 6 (verwerfen) nicht |
 | 103 | DosLoadModule/DosFreeModule/DosGetProcAddr/DosGetModName | DLLs zur Laufzeit (5.6 aus 6.5, wie OS/2 1.x, auch für FX-Programme): BX = 0 laden (CX = Name, ohne Pfad gesucht im aktuellen Verzeichnis, Verzeichnis des NE-Programms, `\DOS\SYSTEM`, `\DOS`; DX = Wort für die Kennung; Start-Routinen laufen vor der Rückkehr, Fehler dort -> FFFBh), 1 freigeben (CX = Kennung, gezählt), 2 Einsprung (CX = `struct fapi_procaddr`: Ordinalzahl oder Name -> Selektor:Offset), 3 Pfad (CX = Kennung, DX = Puffer) |
 | 104 | DosCreateSem/DosOpenSem/DosCloseSem/DosSemSet/DosSemClear/DosSemWait/DosSemSetWait/DosSemRequest/DosMuxSemWait | Semaphoren (5.6 aus 6.5, wie OS/2 1.x): BX = 0 anlegen, 1 öffnen (DX = `\SEM\name`), 2 schließen, 3 setzen, 4 freigeben, 5 warten, 6 setzen + warten, 7 nehmen (Besitzer mit Zähler; 1 = Vorbesitzer endete ohne Freigabe), 8 auf eine von bis zu 16 warten; CX = `struct fapi_sem` (Kennung, Frist in ms) bzw. `struct fapi_muxsem`. RAM-Semaphore = Fernzeiger auf ein Doppelwort im eigenen Speicher, Systemsemaphore = Kennung aus Anlegen/Öffnen (32 im System). Frist abgelaufen FFF6h, Signal steht an FFF1h |
 | 105 | DosAllocShrSeg/DosGetShrSeg/DosGiveSeg | gemeinsame Segmente (5.6 aus 6.5, wie OS/2 1.x): BX = 0 anlegen (CX = Größe, 0 = 64 KB; DX = `\SHAREMEM\name` oder 0 = ohne Namen), 1 holen (DX = Name), 2 einem anderen Task geben (CX = Selektor, DX = Task) -> Selektor (bei 2: der im anderen Task gilt). Jeder Task hat seinen eigenen Selektor, DosFreeSeg/Programmende gibt ihn ab, der letzte den Speicher; 32 im System |

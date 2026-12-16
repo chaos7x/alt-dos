@@ -643,7 +643,22 @@ vio.c legte `clip_sel` erst in `vio_mou_reg` an – ohne Maustreiber
 liefen DosClipPut/DosClipGet ins Leere (Kopieren/Einfügen in EDIT und in
 Eingabefeldern der Oberfläche). Auf main ruft `vio_open` `clip_init()`;
 hier steht derselbe Fehler (clip_init nur in vio_mou_reg) – gleich
-übernehmbar.
+übernehmbar. Erledigt 16.12.2026 mit dem GUI-Rückport.
+(86) GUI-Rückport aus 6.6 (16.12.2026, `docs/VERSIONEN.md` „GUI-Rückport
+aus 6.6“): `gui/` und die GUI-Programme vom Stand main da4fab2, dazu
+die Kernelteile `SEG_NPHND`/`ABSENT`/`XCPTHND`/`SEL40`/`ALIAS`/`GETDESC`/
+`SETDESC`/`NEWSEL`/`HUGE` (neload.c) und `r3_try` (start.asm). Damit
+erledigt: alle reinen GUI-Punkte oben ((1)–(7), (13)–(22), (24), (28),
+(29), (31), (32), (34), der GUI-Teil von (42), (55), (63), (65), (70),
+(73), (75), (76), (77), (79)–(81), (84)), aus (71) Windows-Verzeichnis,
+`\DOS\FONTS` (SYS /A, ATSYS) und REGSRV, (85). `include/fapi_abi.h` hat
+dafür einen Block „aus 6.6“ – bei weiteren GUI-Übernahmen dort ergänzen.
+Noch offen: Kernel-Gegenstücke, die die GUI nur nutzt, wenn es sie gibt –
+VioDirect (1), VESA-Aufrufe (66), DosDevIOCtl (51), Grafiktreiber mit
+2D-Einheit/Zeiger (56)/(57)/(67), MSINFO-CMOS (74), `SEG_DISCARD` (84,
+ohne Paging nicht sinnvoll), `ne_modname` Kennung 0 (84); außerdem (78),
+(82), (83). Mit jeder weiteren GUI-Übernahme `gui/` wieder ganz von main
+nehmen und nur build.sh (ohne `-DCPU386`) anpassen.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push

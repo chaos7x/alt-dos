@@ -1336,4 +1336,222 @@ struct fapi_dirent_s {              /* DosFindEntry mit FIND_SNAME      */
 #define OPEN_DENYWRITE      0x20    /* andere duerfen lesen               */
 #define OPEN_DENYREAD       0x30    /* andere duerfen schreiben           */
 #define OPEN_DENYNONE       0x40    /* andere duerfen alles               */
+
+/* ---- Aus 6.6 uebernommen (GUI-Rueckport, 16.12.2026). Was der 5.x-Kernel
+   nicht kennt, lehnt er mit FAPI_ERROR ab; GUI.EXE hat fuer jeden dieser
+   Aufrufe einen Rueckweg. ---- */
+#define FAPI_VESA           0x53    /* BX = VESA_*, CX = Zahl, DX = Zeiger auf
+                                       struct fapi_vesamode (6.0)       */
+#define FAPI_JOYSTICK       0x5F    /* Gameport (6.3): BX = struct
+                                       fapi_joy -> 0, FAPI_ERROR (kein
+                                       Gameport). Misst die vier Achsen
+                                       ueber den PIT, hoechstens 3 ms mit
+                                       gesperrten Interrupts */
+struct fapi_joy {
+    unsigned       buttons;             /* Bit 0-3: Taste 1-4 gedrueckt   */
+    unsigned       axis[4];             /* us bis Ende der Messung (X1, Y1,
+                                           X2, Y2), FFFFh = nicht da     */
+};
+#define SEG_NPHND           4       /* CX:DX = Handler fuer #NP (Selektor
+                                       eines Segments mit P = 0 geladen,
+                                       Laden bei Bedarf), CX = 0 aus. Stapel
+                                       wie SEG_INTHND, statt n der Selektor;
+                                       IP zeigt auf den Befehl selbst
+                                       (IRET wiederholt ihn)              */
+#define SEG_ABSENT          5       /* CX = eigenes Segment -> P = 0 (Zugriff
+                                       gibt #NP); SEG_TOCODE/TODATA setzen
+                                       P wieder                          */
+#define SEG_DISCARD         6       /* CX = eigenes Codesegment im
+                                       Programmbereich: verwerfbar (wie
+                                       DISCARDABLE bei Windows) - braucht
+                                       Speicher, gibt der Kernel es ganz
+                                       frei (P = 0, nichts in die Aus-
+                                       lagerungsdatei), der #NP-Handler
+                                       (SEG_NPHND) laedt es neu        */
+#define SEG_ALIAS           7       /* CX = eigener Selektor, DX = 0 Daten,
+                                       1 Code -> neuer Alias-Eintrag (gleiche
+                                       Basis/Grenze; frei mit DosFreeSeg) */
+#define SEG_GETDESC         8       /* CX = Selektor, DS:DX = struct
+                                       fapi_segdesc <- Basis, Grenze, Zugriff */
+#define SEG_SETDESC         9       /* CX = eigener Alias-Eintrag, DS:DX =
+                                       struct fapi_segdesc: Basis/Grenze nur
+                                       in eigenem Speicher (Programmbereich),
+                                       Zugriff F2h/FAh, mit P = 0 beliebig;
+                                       acc Bit 14 = D (32 Bit). Eigenes
+                                       Codesegment: nur D umschalten, sonst
+                                       alles gleich (6.6, WinG/CMACRO32) */
+#define SEG_NEWSEL          10      /* CX = Anzahl (bis 64) -> erster von CX
+                                       Alias-Eintraegen am Stueck, P = 0  */
+#define SEG_HUGE            11      /* CX = Groesse / 256 -> erster Selektor
+                                       von Kacheln zu 64 KB (Abstand 8, wie
+                                       __AHINCR, Grenze jeweils bis zum
+                                       Blockende wie Windows 3.1), jede
+                                       mit DosFreeSeg frei */
+struct fapi_segdesc { unsigned long base, limit; unsigned short acc; };
+#define SEG_XCPTHND         12      /* Ausnahme-Handler des Prozesses (6.6,
+                                       wie die Schutzverletzung von Windows
+                                       3.1): CX = 0 aus, sonst DS:DX = struct
+                                       fapi_xcpt_reg (Handler, eigener
+                                       Stapel). Eine Ausnahme aus Ring 3
+                                       (#GP, #SS, #PF ...), die sonst den
+                                       Prozess beendet, springt mit IF wie
+                                       vorher dorthin; SS:SP zeigt auf struct
+                                       fapi_xcpt_info. Danach ist der Handler
+                                       aus (erneut setzen) - er kehrt nicht
+                                       zurueck, sondern macht anderswo weiter
+                                       oder beendet den Prozess.        */
+struct fapi_xcpt_reg { unsigned short ip, cs, sp, ss; };
+#define SEG_SEL40           13      /* CX = eigener Datenselektor als Ersatz
+                                       fuer Selektor 0040h (6.6, wie der
+                                       GDT-Eintrag 40h von Windows 3.x auf
+                                       den BIOS-Datenbereich), 0 = aus:
+                                       MOV Sreg, POP Sreg, LES/LDS mit 0040h
+                                       aus Ring 3 laden dann ihn statt #GP */
+struct fapi_xcpt_info {
+    unsigned short vec, err;            /* Ausnahme, Fehlercode           */
+    unsigned short ip, cs, flags, sp, ss, ds, es;   /* beim Fehler        */
+    unsigned short thread;              /* 0 Hauptthread, 1 anderer       */
+    unsigned long  cr2;                 /* #PF: Adresse                   */
+};
+#define FAPI_VIOWIN         0x6F    /* Textsitzung im Fenster (6.6, Wirt
+                                       CONHOST in der GUI): BX = VW_*, CX =
+                                       Sitzung (EXEC_WINDOW), DX = Puffer */
+#define VW_INFO             0       /* -> struct fapi_viowin bei DX        */
+#define VW_GETBUF           1       /* -> Selektor auf den Textpuffer      */
+#define VW_FOCUS            2       /* CX | 8000h: Tasten an die Sitzung,
+                                       ohne: an die GUI zurueck            */
+#define VW_FULL             3       /* Sitzung ins Vollbild (Alt+Eingabe) */
+#define VW_FONT             4       /* 8x16-Zeichensatz der Codepage, 4096
+                                       Byte nach DX (CX egal)             */
+#define FAPI_POWER          0x70    /* Energieverwaltung ueber APM (6.6,
+                                       POWER.EXE): BX = PWR_*, CX = Puffer,
+                                       DX = Groesse */
+#define PWR_QUERY           0       /* -> struct fapi_power bei CX         */
+#define PWR_STANDBY         1       /* Bereitschaft (APM 5307h CX = 1):
+                                       kehrt nach dem Aufwachen zurueck   */
+#define PWR_SUSPEND         2       /* Schlaf (5307h CX = 2), ebenso;
+                                       FAPI_ERR_DENIED ohne APM/APM=OFF,
+                                       FAPI_ERR_NOTREADY BIOS lehnt ab    */
+#define PWR_EVENTS          3       /* CX = 1/0: Anforderungen des BIOS
+                                       (Taste, Deckel, Zeitgeber im
+                                       BIOS-Setup) befolgen/abweisen      */
+struct fapi_power {
+    unsigned char  ver;             /* APM-Version (12h = 1.2), 0 = keins */
+    unsigned char  flags;           /* PWRF_*                             */
+    unsigned char  ac;              /* 530Ah BH: 0 Akku, 1 Netz, 2 Reserve,
+                                       FFh unbekannt                      */
+    unsigned char  bat;             /* BL: 0 hoch, 1 niedrig, 2 kritisch,
+                                       3 laedt, FFh unbekannt/keiner      */
+    unsigned char  pct;             /* CL: Ladung in %, FFh unbekannt     */
+    unsigned char  rsv;
+    unsigned short bat_min;         /* Restlaufzeit in Minuten, FFFFh
+                                       unbekannt                          */
+    unsigned short nsusp;           /* Schlafphasen seit dem Start        */
+    unsigned short last_s;          /* zuletzt geschlafen (Sekunden)      */
+    unsigned short last_ev;         /* letztes Ereignis des BIOS (530Bh)  */
+    unsigned short noresume;        /* Treiber ohne Wiederaufnahme (Bit
+                                       je Treiberplatz)                   */
+};
+#define PWRF_CONN           0x01    /* mit dem APM-BIOS verbunden         */
+#define PWRF_OFF            0x02    /* APM=OFF in CONFIG.SYS              */
+#define PWRF_EVENTS         0x04    /* Anforderungen des BIOS werden befolgt */
+#define PWRF_PEND           0x08    /* eine Anforderung wartet            */
+#define FAPI_DEVIOCTL       0x71
+struct fapi_devioctl {
+    char           name[13];        /* Treiber, z. B. "VIOSER.SYS"       */
+    unsigned char  fn;              /* Funktion des Treibers             */
+    unsigned short len;             /* Puffergroesse -> Ergebnis         */
+    unsigned short buf;             /* Puffer (Offset im DS)             */
+};
+#define MGA_INFO            0       /* -> buf: struct mga_info, len 4     */
+#define MGA_SETUP           1       /* buf: struct mga_setup              */
+#define MGA_FILL            2       /* buf: struct mga_fill               */
+#define MGA_COPY            3       /* buf: struct mga_copy (ueberlappend) */
+#define MGA_CURSOR          4       /* buf: struct mga_cursor - Zeigerform
+                                       (Hardware: TVP3026 bzw. DAC der
+                                       Mystique), ERR_CMD = kann nicht    */
+#define MGA_CURPOS          5       /* buf: struct mga_curpos - Maus an
+                                       x, y; x = -32768: Zeiger aus. Der
+                                       Treiber merkt sich beides auch
+                                       hinten und stellt es beim
+                                       Zurueckholen selbst her (DRV_GFX) */
+struct mga_info {
+    unsigned short dev;             /* PCI-Geraet 0519h/051Ah/051Bh/051Fh */
+    unsigned short rev;
+};
+struct mga_setup {
+    unsigned short w, h;            /* sichtbares Bild                    */
+    unsigned short pitch;           /* Byte je Zeile                      */
+    unsigned short bpp;             /* 8, 15, 16, 32                      */
+    unsigned short mem_kb;          /* Bildspeicher der Karte (VESA); der
+                                       Zeiger der Mystique liegt im
+                                       letzten KB (0 = kein Hardware-
+                                       Zeiger auf der Mystique)            */
+};
+struct mga_cursor {
+    short          hx, hy;          /* Hotspot                            */
+    unsigned char  andm[128];       /* 32 Zeilen zu 4 Byte, links = Bit 7  */
+    unsigned char  xorm[128];       /* UND 0: XOR waehlt weiss/schwarz,
+                                       UND 1: XOR 1 kehrt um, 0 durchsichtig */
+};
+struct mga_curpos {
+    short          x, y;
+};
+struct mga_fill {
+    unsigned short x, y, w, h;
+    unsigned long  c;               /* Punktwert                          */
+};
+struct mga_copy {
+    unsigned short sx, sy, dx, dy, w, h;
+};
+struct fapi_viowin {
+    unsigned char  rows, cols;      /* Zeilen des Puffers, 80             */
+    unsigned char  row, col;        /* Cursor                             */
+    unsigned char  hidecur;         /* Cursor aus                         */
+    unsigned char  gfx;             /* Grafikmodus (dann nur im Vollbild)  */
+    unsigned char  focus;           /* Tasten gehen an die Sitzung        */
+    unsigned char  full;            /* Sitzung steht im Vollbild vorn     */
+    unsigned short task;            /* erster Task der Sitzung (Beenden)  */
+    char           title[13];
+};
+#define VIOPL_DIRECT        0x100
+struct fapi_gdir {
+    unsigned char  busy;            /* Programm: mitten im Zeichnen     */
+    unsigned char  lost;            /* Kernel: Bild neu zeichnen        */
+    unsigned short gen;             /* Kernel: zaehlt jedes Zurueckholen */
+};
+#define KEY_TASKMGR         0x01FF
+#define KEY_CTRLALTDEL      0x02FF
+#define EXEC_WINDOW         4       /* eigene Sitzung im Fenster (6.6): nicht
+                                       nach vorn, Tasten ueber FAPI_VIOWIN;
+                                       Ergebnis 8000h | Sitzung          */
+#define EXEC_REPLACE        5       /* wie execve: das neue Programm tritt an
+                                       die Stelle des Aufrufers (Eltern-
+                                       teil, Sitzung, Handles, Umgebung,
+                                       Verzeichnis); der Aufrufer endet,
+                                       wer auf ihn wartet, wartet weiter
+                                       auf das neue Programm. Kehrt nur
+                                       mit Fehler zurueck.              */
+#define VESA_MODE       0       /* CX = n: n-ter brauchbare Modus, sonst Fehler */
+#define VESA_SET        1       /* CX = Modusnummer: einstellen; danach
+                                   VioGetPhysBuf = 64-KB-Fenster aufs Bild,
+                                   VioSetPlane(n) = n-ter 64-KB-Abschnitt,
+                                   VioSetPal fuer 8 Bit, VioSetGfx(0) = Text */
+#define VESA_SETNS      2       /* wie VESA_SET, aber das Bild wird beim
+                                   Sitzungswechsel nicht gesichert (spart den
+                                   Puffer, bei 1024x768x256 768 KB): hinten
+                                   scheitert VioSetPlane, das erste danach
+                                   liefert 1 = alles neu zeichnen (GUI) */
+#define VESA_BANKED     0x80
+struct fapi_vesamode {
+    unsigned short mode;            /* VBE-Modusnummer                  */
+    unsigned short width, height;   /* Bildpunkte                       */
+    unsigned short pitch;           /* Byte je Zeile                    */
+    unsigned char  bpp;             /* 8, 15, 16, 24, 32                */
+    unsigned char  model;           /* 4 = Palette, 6 = direkte Farben;
+                                       | VESA_BANKED: nur ueber Fenster */
+    unsigned short mem_kb;          /* Bildspeicher der Karte           */
+    unsigned short version;         /* VBE-Version (BCD, z. B. 0300h)   */
+};
+
 #endif

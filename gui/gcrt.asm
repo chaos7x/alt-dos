@@ -19,7 +19,7 @@ segment STACK  stack  class=STACK align=16 use16
 group DGROUP BEGDATA _DATA _BSS STACK
 segment GCRT_TEXT public class=CODE align=1 use16
 
-extern gui_main_, dos_int_
+extern gui_main_, dos_int_, np_load_, gui_xcpt_
 
 segment BEGDATA
         dw      0
@@ -28,6 +28,10 @@ _fapi_gate:
         dw      0x0000, 0x0023
 
 segment _DATA
+c16s_fn: dw 0, 0                        ; Ziel fuer call16s
+global _rg_ss, _rg_sp
+_rg_ss: dw 0
+_rg_sp: dw 0
 global _ts_ax, _ts_bx, _ts_cx, _ts_dx, _ts_si, _ts_di, _ts_es, _ts_ds, _ts_ip, _ts_cs
 _ts_ax: dw 0
 _ts_bx: dw 0
@@ -94,6 +98,50 @@ _tstart:
 
 ; INT n aus einem Win16-Programm. Stapel: n, IP, CS, FLAGS (Kernel).
 ; Rahmen fuer C (struct iregs, von unten): di si dx cx bx ax es ds bp n ip cs fl
+; np_entry: #NP auf ein noch nicht geladenes Segment (FAPI_SEGCTL
+; SEG_NPHND): Stapel Selektor, IP, CS, FLAGS - IP zeigt auf den Befehl,
+; IRET wiederholt ihn, nachdem np_load das Segment geladen hat
+global _np_entry
+_np_entry:
+        push    bp
+        push    ds
+        push    es
+        push    ax
+        push    bx
+        push    cx
+        push    dx
+        push    si
+        push    di
+        mov     bp, sp
+        mov     ax, DGROUP
+        mov     ds, ax
+        mov     ax, [bp+18]             ; Selektor
+        call    far np_load_
+        pop     di
+        pop     si
+        pop     dx
+        pop     cx
+        pop     bx
+        pop     ax
+        pop     es
+        pop     ds
+        pop     bp
+        add     sp, 2
+        iret
+
+; xcpt_entry: Ausnahme in der GUI oder einem Win16-Programm (FAPI_SEGCTL
+; SEG_XCPTHND): eigener Stapel, SS:SP -> struct fapi_xcpt_info. gui_xcpt
+; kehrt nicht zurueck (Task beendet -> Hauptschleife, sonst Ende der GUI)
+global _xcpt_entry
+_xcpt_entry:
+        mov     ax, DGROUP
+        mov     ds, ax
+        mov     es, ax
+        mov     ax, sp
+        mov     dx, ss
+        call    far gui_xcpt_           ; (struct fapi_xcpt_info __far *)
+.h:     jmp     .h
+
 global _int_entry
 _int_entry:
         push    bp
@@ -172,6 +220,94 @@ _call16a:
         mov     ds, ax
         retf                            ; -> fn
 .ret:   pop     es
+        pop     ds
+        pop     di
+        pop     si
+        pop     bp
+        retf
+
+; long call16c(void __far *fn, unsigned ds, unsigned nw, unsigned __far *w)  cdecl
+; wie call16a, aber fuer Ziele mit cdecl (Methoden der OLE-2-Schnittstellen,
+; ole2.c): w[0] ist das erste Argument und liegt zuoberst, die Argumente
+; raeumt hier SP aus BP weg (der Aufgerufene laesst sie liegen)
+global _call16c
+_call16c:
+        push    bp
+        mov     bp, sp
+        push    si
+        push    di
+        push    ds
+        push    es
+        mov     cx, [bp+12]             ; nw
+        les     si, [bp+14]             ; w (fern)
+        add     si, cx
+        add     si, cx                  ; hinter das letzte Wort
+.push:  jcxz    .go
+        sub     si, 2
+        push    word [es:si]
+        dec     cx
+        jmp     .push
+.go:    mov     ax, [bp+10]             ; DS des Programms
+        push    cs
+        push    word .ret
+        push    word [bp+8]
+        push    word [bp+6]
+        mov     es, ax
+        mov     ds, ax
+        retf                            ; -> fn
+.ret:   lea     sp, [bp-8]              ; Argumente weg (cdecl)
+        pop     es
+        pop     ds
+        pop     di
+        pop     si
+        pop     bp
+        retf
+
+; long call16s(void __far *fn, unsigned ds, unsigned nw, unsigned *w,
+;               unsigned ss, unsigned sp)  cdecl
+; wie call16a, aber auf eigenem Stapel ss:sp (Lader selbstladender Module:
+; Wine ruft BootApp/LoadAppSeg auf einem eigenen 0xFF00-Segment). Der alte
+; SS:SP liegt oben auf dem neuen Stapel (verschachtelte Aufrufe gehen).
+global _call16s
+_call16s:
+        push    bp
+        mov     bp, sp
+        push    si
+        push    di
+        push    ds
+        push    es
+        mov     cx, [bp+12]             ; nw
+        mov     si, [bp+14]             ; w (nah, DGROUP)
+        mov     di, [bp+10]             ; DS des Programms
+        mov     ax, [bp+6]
+        mov     [c16s_fn], ax
+        mov     ax, [bp+8]
+        mov     [c16s_fn+2], ax
+        mov     ax, [bp+16]
+        mov     dx, [bp+18]
+        mov     bx, ss
+        mov     bp, sp
+        mov     ss, ax                  ; sperrt Unterbrechungen fuer den
+        mov     sp, dx                  ; naechsten Befehl
+        push    bx                      ; alter SS
+        push    bp                      ; alter SP
+.push:  jcxz    .go
+        push    word [si]
+        add     si, 2
+        dec     cx
+        jmp     .push
+.go:    push    cs
+        push    word .ret
+        push    word [c16s_fn+2]
+        push    word [c16s_fn]
+        mov     es, di
+        mov     ds, di
+        retf                            ; -> fn (Pascal: raeumt die Argumente)
+.ret:   pop     bp
+        pop     bx
+        mov     ss, bx
+        mov     sp, bp
+        pop     es
         pop     ds
         pop     di
         pop     si
@@ -257,16 +393,440 @@ _InitTask:
         pop     ds
         retf
 
+; EntryAddrProc (KERNEL.667, Selbstlader): C-Teil in k16x.c, danach
+; CX = AX | DX wie Windows 3.1 (Blinker prueft JCXZ, WfW 3.11 gemessen)
+extern ENTRYADDRPROCC
+global _EntryAddrProc
+_EntryAddrProc:
+        push    bp
+        mov     bp, sp
+        push    word [bp+8]             ; hmod
+        push    word [bp+6]             ; ord
+        call    far ENTRYADDRPROCC
+        mov     cx, ax
+        or      cx, dx
+        pop     bp
+        retf    4
+
 ; DOS3Call (KERNEL.102): wie INT 21h
 global _Dos3Call
 _Dos3Call:
         int     0x21
         retf
 
+; Register-Schnittstellen nach Wine (docs/GUI-WIN16.md "Registeraufrufe"):
+; alle Register bleiben erhalten; der C-Teil liest den Rahmen bei
+; rg_ss:rg_sp (DS ES DI SI BP SP BX DX CX AX).
+%macro REGCALL 2
+extern %2
+global %1
+%1:
+        pusha
+        push    es
+        push    ds
+        mov     ax, DGROUP
+        mov     ds, ax
+        mov     [_rg_ss], ss
+        mov     [_rg_sp], sp
+        call    far %2
+        pop     ds
+        pop     es
+        popa
+        retf
+%endmacro
+REGCALL _keybd_event, rg_keybd_         ; USER.289
+REGCALL _mouse_event, rg_mouse_         ; USER.299
+REGCALL _K327, rg_paramerr_             ; KERNEL.327 HandleParamError
+REGCALL _DebugBreak, rg_debug_          ; KERNEL.203
+
+; NetBIOSCall (KERNEL.103): wie INT 5Ch, NCB bei ES:BX. Es gibt kein
+; NetBIOS: Rueckgabe FBh ("nicht geladen") in AL und im NCB (Byte 1),
+; wenn ES:BX beschreibbar ist.
+global _NetBIOSCall
+_NetBIOSCall:
+        push    ax
+        push    cx
+        mov     ax, es
+        verw    ax
+        jnz     .nb
+        lsl     cx, ax
+        cmp     cx, bx
+        jbe     .nb
+        mov     byte [es:bx+1], 0xFB
+.nb:    pop     cx
+        pop     ax
+        mov     al, 0xFB
+        retf
+
+; SwitchStackTo (KERNEL.108), Pascal (seg, ptr, top): die laufende Funktion
+; arbeitet ab hier auf dem Stapel seg:ptr. Kopiert werden ihr Rahmen (von
+; SP bis BP + 6: Lokale, gesichertes BP, Ruecksprung); ihre Argumente nicht
+; (wie Windows). In seg wie INSTANCEDATA: +2 alter Stapel (Zeiger auf das
+; dort abgelegte BP), +0Ah top, +0Ch/+0Eh ptr.
+global _SwitchStackTo
+_SwitchStackTo:
+        push    si
+        push    di
+        push    ds
+        mov     bx, sp                  ; [bx]=ds [2]=di [4]=si [6]=IP [8]=CS
+        mov     es, [ss:bx+14]          ; [10]=top [12]=ptr [14]=seg
+        lea     si, [bx+16]             ; SP der Funktion vor dem Aufruf
+        mov     [ss:si-2], bp           ; BP auf den alten Stapel
+        lea     ax, [si-2]
+        mov     [es:2], ax
+        mov     [es:4], ss
+        mov     ax, [ss:bx+10]
+        mov     [es:0x0A], ax
+        mov     di, [ss:bx+12]
+        mov     [es:0x0C], di
+        mov     [es:0x0E], di
+        mov     cx, bp                  ; Laenge = BP + 6 - SP
+        add     cx, 6
+        sub     cx, si
+        jb      .nf
+        cmp     cx, 0x1000
+        jbe     .cp
+.nf:    xor     cx, cx
+.cp:    sub     di, cx                  ; neuer SP
+        mov     ax, bp
+        sub     ax, si
+        add     ax, di
+        mov     bp, ax                  ; neuer BP
+        mov     dx, di
+        mov     ax, [ss:bx]             ; DS, DI, SI, IP, CS unter den neuen SP
+        mov     [es:di-10], ax
+        mov     ax, [ss:bx+2]
+        mov     [es:di-8], ax
+        mov     ax, [ss:bx+4]
+        mov     [es:di-6], ax
+        mov     ax, [ss:bx+6]
+        mov     [es:di-4], ax
+        mov     ax, [ss:bx+8]
+        mov     [es:di-2], ax
+        push    ss
+        pop     ds
+        cld
+        rep     movsb
+        sub     dx, 10
+        mov     ax, es
+        mov     ss, ax
+        mov     sp, dx
+        pop     ds
+        pop     di
+        pop     si
+        retf
+
+; SwitchStackBack (KERNEL.109), Register: zurueck auf den Stapel aus
+; SwitchStackTo (Zeiger bei SS:2, dort das alte BP); alle Register ausser
+; BP bleiben, BP = das alte.
+global _SwitchStackBack
+_SwitchStackBack:
+        push    bp
+        mov     bp, sp                  ; [bp+2]=IP [bp+4]=CS
+        push    ds
+        push    es
+        push    bx
+        push    ax
+        push    cx
+        mov     ax, ss
+        mov     ds, ax
+        mov     cx, [4]
+        jcxz    .none
+        les     bx, [2]
+        mov     word [2], 0
+        mov     word [4], 0
+        mov     ax, [es:bx]             ; altes BP
+        mov     [es:bx-14], ax
+        mov     ax, [bp+4]
+        mov     [es:bx], ax             ; CS
+        mov     ax, [bp+2]
+        mov     [es:bx-2], ax           ; IP
+        mov     ax, [bp-2]
+        mov     [es:bx-4], ax           ; DS
+        mov     ax, [bp-4]
+        mov     [es:bx-6], ax           ; ES
+        mov     ax, [bp-6]
+        mov     [es:bx-8], ax           ; BX
+        mov     ax, [bp-8]
+        mov     [es:bx-10], ax          ; AX
+        mov     ax, [bp-10]
+        mov     [es:bx-12], ax          ; CX
+        lea     bx, [bx-14]
+        mov     ax, es
+        mov     ss, ax
+        mov     sp, bx
+        pop     bp
+        pop     cx
+        pop     ax
+        pop     bx
+        pop     es
+        pop     ds
+        retf
+.none:  pop     cx
+        pop     ax
+        pop     bx
+        pop     es
+        pop     ds
+        pop     bp
+        retf
+
+; __fpMath (WIN87EM.1): Register-Schnittstelle der Microsoft-C-Laufzeit,
+; BX = Funktion. Es gibt immer einen Koprozessor - nur die Verwaltung:
+; 0/1/2 einrichten/zuruecksetzen/abmelden (Steuerwort 1332h, AX = 0),
+; 4 Steuerwort setzen (AX & FF3Ch, zurueck in AX), 5 Steuerwort lesen,
+; 6 ST runden nach AX & 0C00h, 7 ST als Ganzzahl nach DX:AX nehmen,
+; 8 Status (AX & 3Fh), 9 Ausnahmen loeschen, 10 Stapeltiefe 0,
+; 11 vorhanden (DX:AX = 1). Vorlage: Wine win87em.c (wine-20020228).
+; Catch (KERNEL.55) / Throw (KERNEL.56), Pascal, fern: CATCHBUF = 9 Worte
+; wie Windows (nachgelesen in Wine thunk.c): IP, CS, SP, BP, SI, DI, DS, 0,
+; SS - SP ist der Stand nach dem Ruecksprung minus 4 Worte (Windows legt
+; vorher 4 Worte ab). Programme lesen den Puffer selbst (Access Basic).
+; Catch liefert 0, Throw kehrt mit seinem Wert aus dem passenden Catch zurueck.
+global _Catch
+_Catch:
+        push    bp
+        mov     bp, sp
+        push    es
+        push    bx
+        les     bx, [bp+6]              ; CATCHBUF
+        mov     ax, [bp+2]
+        mov     [es:bx], ax             ; IP
+        mov     ax, [bp+4]
+        mov     [es:bx+2], ax           ; CS
+        lea     ax, [bp+2]
+        mov     [es:bx+4], ax           ; SP nach RETF 4, minus 8
+        mov     ax, [bp]
+        mov     [es:bx+6], ax           ; BP des Aufrufers
+        mov     [es:bx+8], si
+        mov     [es:bx+10], di
+        mov     [es:bx+12], ds
+        mov     word [es:bx+14], 0
+        mov     [es:bx+16], ss
+        pop     bx
+        pop     es
+        pop     bp
+        xor     ax, ax
+        retf    4
+
+extern _tr_dseg, _cur_task
+global _Throw
+_Throw:
+        ; Spur: Aufrufe, die Throw verlaesst, vom Schattenstapel nehmen -
+        ; sonst kehrte der naechste tr_post an eine alte Stelle zurueck
+        ; (CorelDRAW 5 mit GUITRACE: Sprung mitten in GetWindowPlacement)
+        mov     bx, sp
+        les     bx, [ss:bx+6]           ; CATCHBUF
+        mov     cx, [es:bx+4]
+        add     cx, 8                   ; SP nach dem Ruecksprung aus Catch
+        mov     dx, [es:bx+16]          ; SS
+        push    ds
+        mov     ax, DGROUP
+        mov     ds, ax
+        mov     ax, [_tr_dseg]
+        or      ax, ax
+        jz      .nt
+        mov     es, ax
+        mov     si, [_cur_task]
+        inc     si
+        shl     si, 1
+.lp:    mov     bx, [es:TR_SP+si]
+        or      bx, bx
+        jz      .nt
+        dec     bx
+        mov     di, si
+        shl     bx, 4
+        shl     di, 8
+        add     bx, di
+        cmp     [es:TR_SHAD+bx+10], dx  ; anderer Stapel: bleibt
+        jne     .nt
+        cmp     [es:TR_SHAD+bx+8], cx   ; unter dem Catch: verlassen
+        jae     .nt
+        dec     word [es:TR_SP+si]
+        jmp     .lp
+.nt:    pop     ds
+        mov     bx, sp
+        mov     ax, [ss:bx+4]           ; Wert
+        les     bx, [ss:bx+6]           ; CATCHBUF
+        mov     si, [es:bx+8]
+        mov     di, [es:bx+10]
+        mov     ds, [es:bx+12]
+        mov     bp, [es:bx+6]
+        mov     ss, [es:bx+16]
+        mov     sp, [es:bx+4]
+        add     sp, 8
+        push    word [es:bx+2]          ; CS
+        push    word [es:bx]            ; IP
+        retf
+
+global _FpMath
+_FpMath:
+        push    bp
+        mov     bp, sp
+        sub     sp, 6
+        cmp     bx, 2
+        ja      .f3
+        fninit
+        mov     word [ss:bp-2], 1330h
+        fldcw   [ss:bp-2]
+        fclex
+        xor     ax, ax
+        jmp     .done
+.f3:    cmp     bx, 4
+        jne     .f5
+        and     ax, 0FF3Ch
+        mov     [ss:bp-2], ax
+        fldcw   [ss:bp-2]
+        jmp     .done
+.f5:    cmp     bx, 5
+        jne     .f6
+        fstcw   [ss:bp-2]
+        fwait
+        mov     ax, [ss:bp-2]
+        jmp     .done
+.f6:    cmp     bx, 6
+        jne     .f7
+        fstcw   [ss:bp-2]
+        fwait
+        mov     dx, [ss:bp-2]
+        and     ax, 0C00h
+        and     dx, 0F3FFh
+        or      dx, ax
+        mov     [ss:bp-4], dx
+        fldcw   [ss:bp-4]
+        frndint
+        fldcw   [ss:bp-2]
+        mov     ax, [ss:bp-2]
+        jmp     .done
+.f7:    cmp     bx, 7
+        jne     .f8
+        fstcw   [ss:bp-2]
+        fwait
+        mov     dx, [ss:bp-2]
+        and     ax, 0C00h
+        and     dx, 0F3FFh
+        or      dx, ax
+        mov     [ss:bp-4], dx
+        fldcw   [ss:bp-4]
+        fistp   dword [ss:bp-6]         ; belegt -6..-3
+        fwait
+        fldcw   [ss:bp-2]
+        mov     ax, [ss:bp-6]
+        mov     dx, [ss:bp-4]
+        jmp     .done
+.f8:    cmp     bx, 8
+        jne     .f9
+        fstsw   ax
+        and     ax, 3Fh
+        jmp     .done
+.f9:    cmp     bx, 9
+        jne     .f10
+        fclex
+        xor     ax, ax
+        jmp     .done
+.f10:   cmp     bx, 10
+        jne     .f11
+        xor     ax, ax
+        jmp     .done
+.f11:   cmp     bx, 11
+        jne     .done
+        xor     dx, dx
+        mov     ax, 1
+.done:  mov     sp, bp
+        pop     bp
+        retf
+
 ; 32-Bit-Multiplikation und -Division fuer den Compiler (Watcom ruft sie
 ; im Modell medium fern): DX:AX * CX:BX -> DX:AX; DX:AX / CX:BX ->
 ; DX:AX Quotient, CX:BX Rest. Eigene Fassung statt der Watcom-Bibliothek.
 global __U4M, __I4M, __U4D, __I4D
+%ifdef CPU386
+; Auf main (6.6, CPU386) mit 386-Befehlen: die 286-Fassung brauchte drei
+; MUL bzw. 32 Runden Schieben; im TrueType-Interpreter war das ein
+; Grossteil der Rechenzeit (PROFILE, PowerPoint auf dem 386DX/40). Obere
+; Haelften von EBX/ECX/ESI/EDI bleiben erhalten (Win16-Code ruft die
+; Exporte), EAX/EDX gelten als verbraucht.
+cpu 386
+__U4M:
+__I4M:
+        push    ebx
+        push    ecx
+        shl     ecx, 16
+        mov     cx, bx                  ; ecx = b
+        shl     edx, 16
+        mov     dx, ax
+        mov     eax, edx                ; eax = a
+        imul    eax, ecx                ; untere 32 Bit, mit/ohne Vorzeichen
+        mov     edx, eax
+        shr     edx, 16
+        pop     ecx
+        pop     ebx
+        retf
+
+udiv32:                                 ; DX:AX / CX:BX (nah)
+        push    esi
+        push    edi
+        mov     di, cx
+        shl     edi, 16
+        mov     di, bx                  ; edi = Teiler
+        test    edi, edi
+        jz      .z
+        mov     si, dx
+        shl     esi, 16
+        mov     si, ax
+        mov     eax, esi
+        xor     edx, edx
+        div     edi                     ; eax Quotient, edx Rest
+        mov     bx, dx
+        shr     edx, 16
+        mov     cx, dx                  ; CX:BX Rest
+        mov     edx, eax
+        shr     edx, 16                 ; DX:AX Quotient
+        pop     edi
+        pop     esi
+        ret
+.z:     mov     bx, ax                  ; wie die 286-Fassung: Quotient
+        mov     cx, dx                  ; FFFFFFFFh, Rest = Dividend
+        mov     ax, 0FFFFh
+        mov     dx, ax
+        pop     edi
+        pop     esi
+        ret
+
+; a * b / c vorzeichenlos mit 64-Bit-Zwischenwert, gerundet (ttint.c
+; muldiv): DX:AX = a, CX:BX = b, DI:SI = c (nicht 0) -> DX:AX; Ueberlauf
+; ergibt 7FFFFFFFh wie die C-Fassung
+global umd386_
+umd386_:
+        push    ebx
+        push    ecx
+        push    esi
+        push    edi
+        shl     edx, 16
+        mov     dx, ax
+        mov     eax, edx                ; eax = a
+        shl     ecx, 16
+        mov     cx, bx                  ; ecx = b
+        mul     ecx                     ; edx:eax = a * b
+        shl     edi, 16
+        mov     di, si                  ; edi = c
+        mov     ecx, edi
+        shr     ecx, 1
+        add     eax, ecx                ; + c / 2
+        adc     edx, 0
+        cmp     edx, edi
+        jae     .ov
+        div     edi
+        jmp     short .r
+.ov:    mov     eax, 7FFFFFFFh
+.r:     mov     edx, eax
+        shr     edx, 16
+        pop     edi
+        pop     esi
+        pop     ecx
+        pop     ebx
+        retf
+cpu 286
+%else
 __U4M:
 __I4M:
         push    si
@@ -313,6 +873,8 @@ udiv32:                                 ; DX:AX / CX:BX (nah)
         pop     si
         ret
 
+%endif
+
 __U4D:
         call    udiv32
         retf
@@ -350,6 +912,30 @@ __I4D:
 ; (w16ldr.c tr_thunk), der mit DS = GUI und AX = Kennung hierher ruft;
 ; die Kennung (Modul << 12 | Nummer) kommt in einen Ring von 128 Worten.
 extern _tr_ring, _tr_pos, _tr_dseg, _cur_task, _w16_trace, tr_logall_, tr_logret_
+extern lb_resolve_
+
+; Stummel der spaeten Bindung (w16ldr.c lb_entry): DS = GUI, AX = Stelle
+; des Stummels; lb_resolve traegt das Ziel in dessen jmp far ein
+global _lb_common
+segment GCRT_TEXT
+_lb_common:
+        push    bx
+        push    cx
+        push    dx
+        push    si
+        push    di
+        push    es
+        push    bp
+        call    far lb_resolve_
+        pop     bp
+        pop     es
+        pop     di
+        pop     si
+        pop     dx
+        pop     cx
+        pop     bx
+        retf
+
 segment GCRT_TEXT
 ; Stapel beim Eintritt: [sp] Ruecksprung in den Stummel, +4 ax, +6 ds
 ; des Stummels, +8/+10 Ruecksprung ins Programm. Ohne Bit 15 in der
@@ -357,7 +943,8 @@ segment GCRT_TEXT
 ; (Schattenstapel), das die Rueckgabe DX:AX vermerkt.
 ; Segment _tr_dseg: Rueckgaben AX bei 0, DX bei 256, gueltig bei 512
 ; (je 128 Worte), Tiefe je Task bei 768 (Platz s = cur_task + 1, 13
-; Worte), Schattenstapel je Task bei 800 + s * 256 (32 x 8 Byte). Je Task,
+; Worte), Schattenstapel je Task bei 800 + s * 512 (32 x 16 Byte: IP, CS,
+; Ringstelle, Kennung, Platz des Ruecksprungs SP/SS fuer Throw). Je Task,
 ; weil ein Aufruf in einen anderen Task wechseln kann (ShellExecute ->
 ; neues Programm, GetMessage) - ein gemeinsamer Stapel gab dann den
 ; Ruecksprung des falschen Tasks zurueck.
@@ -399,9 +986,13 @@ _tr_common:
         cmp     bx, 32
         jae     .nosh
         inc     word [es:TR_SP+si]
-        shl     bx, 3
-        shl     si, 7                           ; 256 s
+        shl     bx, 4
+        shl     si, 8                           ; 512 s
         add     bx, si
+        mov     [es:TR_SHAD+bx+6], ax           ; Kennung (F12: offene Aufrufe)
+        lea     ax, [bp+12]                     ; Platz des Ruecksprungs
+        mov     [es:TR_SHAD+bx+8], ax           ; (Throw baut damit ab)
+        mov     [es:TR_SHAD+bx+10], ss
         mov     ax, [bp+12]
         mov     [es:TR_SHAD+bx], ax
         mov     ax, [bp+14]
@@ -417,10 +1008,12 @@ _tr_common:
         pop     bx
         retf
 
-tr_post:
-        sub     sp, 4
+tr_post:                                ; Flags des Aufgerufenen bleiben
+        push    ax                      ; (CF von DOS3Call!): Platz fuer
+        push    ax                      ; den Ruecksprung ohne SUB
         push    bp
         mov     bp, sp
+        pushf
         push    ds
         push    es
         push    bx
@@ -435,8 +1028,8 @@ tr_post:
         mov     bx, [es:TR_SP+si]
         dec     bx
         mov     [es:TR_SP+si], bx
-        shl     bx, 3
-        shl     si, 7
+        shl     bx, 4
+        shl     si, 8
         add     bx, si
         mov     cx, [es:TR_SHAD+bx]
         mov     [bp+2], cx
@@ -462,5 +1055,6 @@ tr_post:
         pop     bx
         pop     es
         pop     ds
+        popf
         pop     bp
         retf

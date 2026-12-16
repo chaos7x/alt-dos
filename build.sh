@@ -182,7 +182,7 @@ ALINK="option quiet format dos option nodefaultlibs \
 # Werkzeuge mit gemeinsamer Hilfsbibliothek (apps/util.c)
 ARCAPPS="gzip gunzip tar zip unzip"
 LZHAPPS="unarj unzoo unlha lha arj zoo"        # ARJ/ZOO/LHA (lzh.c, lzhenc.c)
-GUIAPPS="gtest programm dateien notizen uhr rechner sysinfo farben regedit"                # Programme der Oberflaeche (5.6, atgui.o, mkfx --gui)
+GUIAPPS="gtest progman winfile notepad clock calc sysinfo conhost control farben taskmgr druckman winhelp regedit"                # Programme der Oberflaeche (5.6, atgui.o, mkfx --gui)
 UTILAPPS="$ARCAPPS $LZHAPPS 7zdec 7za cat attrib move deltree tree label choice sort fc xcopy format sys edit mode mtest grafik fputest fdisk diskcopy subst join ansi fm diskcomp comp replace expand compress cut head tail wc uniq tr strings md5sum sha1sum hexdump xxd dmesg fragtest semtest shrtest nptest ipctest play mixer undel scandisk msd print defrag taskman rbox convert eject aweload devload loop packdisk mkdosimg ping ipconfig nslookup nc netstat firewall wget ftp telnet sntp smbcli net net1 kinit klist kdestroy domjoin logon gpupdate hostname regsrv reg setup diff patch where du df touch tee xargs seq sleep timeout base64 sha256sum sed hexedit whois dig free uname at ps kill pstree top uptime tracert arp route curl backup restore $GUIAPPS corefont"
 wcc $CFLAGS -fo=$B/util.o apps/util.c
 # Programme der Oberflaeche: eigene Schnittstelle zu GUI.EXE (docs/GUI-NATIV.md)
@@ -202,8 +202,9 @@ wcc $CFLAGS -fo=$B/krb5.o apps/krb5.c          # Kerberos v5 (KINIT, SMBCLI)
 wcc $CFLAGS -fo=$B/ldapc.o apps/ldapc.c        # LDAP-Client (DOMJOIN, LOGON, NET1)
 wcc $CFLAGS -fo=$B/regcli.o apps/regcli.c    # Registrierung: Kunde von REGSRV
 wcc $CFLAGS -DRC_SEGDS -DRC_NO_OEM -fo=$B/regcli_s.o apps/regcli.c  # dasselbe, Puffer in eigenem Segment
-wcc $CFLAGS -DRE_NOTABS -fo=$B/regedit_g.o apps/regedit_g.c  # REGEDIT: Fenster (Rueckport von main 6.6; RE_NOTABS bis zum GUI-Rueckport)
-wcc $CFLAGS -fo=$B/polcli.o apps/polcli.c    # Richtlinien lesen (CMD, TASKMAN, SNTP)
+wcc $CFLAGS -fo=$B/regedit_g.o apps/regedit_g.c  # REGEDIT: Fenster (docs/REGEDIT.md)
+wcc $CFLAGS -fo=$B/polcli.o apps/polcli.c    # Richtlinien lesen (CMD, TASKMAN, TASKMGR, SNTP)
+wcc $CFLAGS -fo=$B/hlpfile.o apps/hlpfile.c  # Hilfedateien lesen (WINHELP)
 wcc $CFLAGS -fo=$B/lzh.o apps/lzh.c          # LH5-Familie, lh1, ARJ, ZOO-LZW
 wcc $CFLAGS -fo=$B/lzhenc.o apps/lzhenc.c    # Packer LH5-Familie (LHA, ARJ)
 wcc $CFLAGS -fo=$B/lzma.o apps/lzma.c        # LZMA/LZMA2, Delta (7ZDEC)
@@ -227,7 +228,8 @@ for t in cmd keyb a b c mem more find grep less chkdsk ufat uhpfs $UTILAPPS; do
     case " reg hostname firewall regedit " in *" $t "*) U="$U file $B/regcli.o" ;; esac
     [ $t = regedit ] && U="$U file $B/regedit_g.o"
     [ $t = gpupdate ] && U="$U file $B/regcli_s.o"   # Puffer im eigenen Segment (DGROUP voll)
-    case " cmd taskman sntp " in *" $t "*) U="$U file $B/polcli.o" ;; esac
+    case " cmd taskman taskmgr sntp " in *" $t "*) U="$U file $B/polcli.o" ;; esac
+    [ $t = winhelp ] && U="$U file $B/hlpfile.o"      # Hilfedateien (docs/WINHELP.md)
     case " lha arj zoo " in *" $t "*) U="$U file $B/lzhenc.o" ;; esac
     [ $t = 7zdec ] && U="$U file $B/lzma.o file $B/bcj.o file $B/arcutil.o"   # 7z (lzma.c)
     [ $t = 7za ] && U="$U file $B/lzmaenc.o file $B/bcj.o file $B/arcutil.o"  # 7z-Packer
@@ -289,24 +291,86 @@ echo "GUI (Win16)"
 python3 tools/mkexp.py gui $B >/dev/null
 python3 tools/rc2dlg.py gui/res/commdlg.rc $B/cdlgtpl.h
 GCFLAGS="-q -mm -zu -2 -s -zl -zls -zp1 -d0 -ox -wx -we -i=$B"
-for f in main krnl w16ldr gdi user menu edit dlg combo commdlg misc ole ini icon mdi user2 mmsystem mmio mmmidi mci cpl ttf gsrv exports; do
-    wcc $GCFLAGS -fo=$B/gui_$f.o gui/$f.c || exit 1
+for f in main krnl w16ldr gdi user cursor menu edit dlg combo commdlg misc ole reg ini icon mdi user2 mmsystem mmio mmmidi mci cpl ttf t1 ttint ddeprog gsrv exports; do
+    wcc $GCFLAGS -fo=$B/gui_$f.o gui/$f.c
 done
-wcc $GCFLAGS -fo=$B/gui_gnatab.o $B/gnatab.c || exit 1
+wcc $GCFLAGS -fo=$B/gui_gnatab.o $B/gnatab.c
+# Win16-Zusaetze nach dem Umfang von Wine (docs/GUI-WIN16.md "Win16 nach
+# Wine"): Modell large mit -zc -zt0 -zdp - Texte im Code, Daten in eigenen
+# Segmenten, nichts in DGROUP (dort sind nur noch wenige Bytes frei)
+GXFLAGS="-q -ml -zc -zt0 -zdp -zu -2 -s -zl -zls -zp1 -d0 -ox -wx -we -i=$B"
+GXFILES="k16x u16x g16x s16x thelp ddeml wsock mm16x print wing pal ole2 stg olereg clipbd olerpc oledh oleclip olemon oleip oleadv odisp onls otlb"
+for f in $GXFILES; do
+    wcc $GXFLAGS -fo=$B/gui_$f.o gui/$f.c
+done
+wcc $GCFLAGS -DRC_SEGDS -DRC_TRACE -DRC_NO_OEM -DRC_NO_STR -DRC_NO_RENAME -DREGCLI_NO_WIN32 -fo=$B/gui_regcli.o apps/regcli.c  # Kunde von REGSRV
 # get_bp2() (DS des Aufrufers) nur in Exporten ohne gesicherte Register vor BP
-for f in $B/gui_*.o; do wdis $f; done | python3 tools/bp2check.py || exit 1
+for f in $B/gui_*.o; do wdis $f; done | python3 tools/bp2check.py
 nasm -f obj -o $B/gui_gcrt.o gui/gcrt.asm
 wlink option quiet format os2 name $B/gui.exe option stack=8192 \
       option nodefaultlibs option map=$B/gui.map \
       file $B/gui_gcrt.o,$B/gui_main.o,$B/gui_krnl.o,$B/gui_w16ldr.o \
-      file $B/gui_gdi.o,$B/gui_user.o,$B/gui_menu.o,$B/gui_edit.o,$B/gui_dlg.o,$B/gui_combo.o,$B/gui_commdlg.o,$B/gui_misc.o,$B/gui_ole.o,$B/gui_ini.o,$B/gui_icon.o,$B/gui_mdi.o,$B/gui_user2.o,$B/gui_mmsystem.o,$B/gui_mmio.o,$B/gui_mmmidi.o,$B/gui_mci.o,$B/gui_cpl.o,$B/gui_ttf.o,$B/gui_gsrv.o,$B/gui_gnatab.o,$B/gui_exports.o || exit 1
+      file $B/gui_gdi.o,$B/gui_user.o,$B/gui_cursor.o,$B/gui_menu.o,$B/gui_edit.o,$B/gui_dlg.o,$B/gui_combo.o,$B/gui_commdlg.o,$B/gui_misc.o,$B/gui_ole.o,$B/gui_reg.o,$B/gui_ini.o,$B/gui_icon.o,$B/gui_mdi.o,$B/gui_user2.o,$B/gui_mmsystem.o,$B/gui_mmio.o,$B/gui_mmmidi.o,$B/gui_mci.o,$B/gui_cpl.o,$B/gui_ttf.o,$B/gui_t1.o,$B/gui_ttint.o,$B/gui_ddeprog.o,$B/gui_gsrv.o,$B/gui_gnatab.o,$B/gui_exports.o,$B/gui_regcli.o \
+      file $B/gui_k16x.o,$B/gui_u16x.o,$B/gui_g16x.o,$B/gui_s16x.o,$B/gui_thelp.o,$B/gui_ddeml.o,$B/gui_wsock.o,$B/gui_mm16x.o,$B/gui_print.o,$B/gui_wing.o,$B/gui_pal.o,$B/gui_ole2.o,$B/gui_stg.o,$B/gui_olereg.o,$B/gui_olerpc.o,$B/gui_oledh.o,$B/gui_oleclip.o,$B/gui_olemon.o,$B/gui_oleip.o,$B/gui_oleadv.o,$B/gui_odisp.o,$B/gui_onls.o,$B/gui_otlb.o,$B/gui_clipbd.o
+# gcs_hi (gui/main.c) nimmt das Segment vor main13_DATA als letztes Codesegment
+if ! awk '$2=="CODE"{c=1;next} c&&$2=="FAR_DATA"{exit !($1=="main13_DATA")} END{}' $B/gui.map; then
+    echo "FEHLER: gui.map - erstes fernes Datensegment nach dem Code ist nicht main13_DATA (gcs_hi)"
+    exit 1
+fi
 wcc -q -bt=windows -zW -ms -s -zl -zls -2 -ox -wx -we -i=$WATCOM/h/win \
-    -fo=$B/hallow.o gui/demo/hallow.c || exit 1
+    -fo=$B/hallow.o gui/demo/hallow.c
 nasm -f obj -o $B/w16crt.o gui/demo/w16crt.asm
 python3 tools/w16imp.py $B/hallow.o $B/w16crt.o > $B/hallow.lnk
 wlink option quiet format windows name $B/hallow.exe \
       option stack=8192, heapsize=1024 option nodefaultlibs \
-      file $B/w16crt.o,$B/hallow.o @$B/hallow.lnk || exit 1
+      file $B/w16crt.o,$B/hallow.o @$B/hallow.lnk
+# Pruefprogramm der Win16-Ergaenzungen nach Wine (nur Platte)
+wcc -q -bt=windows -zW -ms -s -zl -zls -2 -ox -wx -we -i=$WATCOM/h/win \
+    -fo=$B/w16test.o gui/demo/w16test.c
+python3 tools/w16imp.py $B/w16test.o $B/w16crt.o > $B/w16test.lnk
+wlink option quiet format windows name $B/w16test.exe \
+      option stack=8192, heapsize=4096 option nodefaultlibs \
+      file $B/w16crt.o,$B/w16test.o @$B/w16test.lnk
+# Win16-Vergleichstests R_*.EXE (docs/WIN16-TEST.md): nur Exporte des
+# Windows-3.1-SDK, damit sie unter echtem Windows 3.1 laden (--check31);
+# dazu build/w16ref.img, eine Diskette fuer den Sollwert-Lauf
+wcc -q -bt=windows -zW -ms -s -zl -zls -2 -ox -wx -we -wcd=303 -i=$WATCOM/h/win \
+    -fo=$B/w16log.o gui/demo/w16log.c
+for t in r_krnl r_user r_msg r_ctl r_dlg r_gdi r_txt r_mf r_prn r_pal r_ipc r_cls2 r_stg r_olesv r_ole r_disp r_tlb runall; do
+    wcc -q -bt=windows -zW -ms -s -zl -zls -2 -ox -wx -we -wcd=303 -i=$WATCOM/h/win \
+        -fo=$B/$t.o gui/demo/$t.c
+    python3 tools/w16imp.py $B/$t.o $B/w16log.o $B/w16crt.o > $B/$t.lnk
+    wlink option quiet format windows name $B/$t.exe \
+          option stack=8192, heapsize=4096 option nodefaultlibs \
+          file $B/w16crt.o,$B/$t.o,$B/w16log.o @$B/$t.lnk
+done
+python3 tools/w16cov.py --check31 $B/r_krnl.exe $B/r_user.exe $B/r_msg.exe $B/r_ctl.exe $B/r_dlg.exe $B/r_gdi.exe $B/r_txt.exe $B/r_mf.exe $B/r_prn.exe $B/r_pal.exe $B/r_ipc.exe $B/r_cls2.exe $B/r_stg.exe $B/r_olesv.exe $B/r_ole.exe $B/r_disp.exe $B/r_tlb.exe $B/runall.exe
+truncate -s 0 $B/w16ref.img
+truncate -s 1474560 $B/w16ref.img
+MTOOLS_SKIP_CHECK=1 mformat -i $B/w16ref.img -f 1440 -v W16REF ::
+MTOOLS_SKIP_CHECK=1 mcopy -i $B/w16ref.img $B/r_krnl.exe ::R_KRNL.EXE
+MTOOLS_SKIP_CHECK=1 mcopy -i $B/w16ref.img $B/r_user.exe ::R_USER.EXE
+MTOOLS_SKIP_CHECK=1 mcopy -i $B/w16ref.img $B/r_msg.exe ::R_MSG.EXE
+MTOOLS_SKIP_CHECK=1 mcopy -i $B/w16ref.img $B/r_ctl.exe ::R_CTL.EXE
+MTOOLS_SKIP_CHECK=1 mcopy -i $B/w16ref.img $B/r_dlg.exe ::R_DLG.EXE
+MTOOLS_SKIP_CHECK=1 mcopy -i $B/w16ref.img $B/r_gdi.exe ::R_GDI.EXE
+MTOOLS_SKIP_CHECK=1 mmd -i $B/w16ref.img ::GDI
+MTOOLS_SKIP_CHECK=1 mcopy -i $B/w16ref.img $B/r_txt.exe ::R_TXT.EXE
+python3 tools/mkfon.py $B/r_test.fon
+MTOOLS_SKIP_CHECK=1 mcopy -i $B/w16ref.img $B/r_test.fon ::R_TEST.FON
+MTOOLS_SKIP_CHECK=1 mmd -i $B/w16ref.img ::TXT
+MTOOLS_SKIP_CHECK=1 mcopy -i $B/w16ref.img $B/r_mf.exe ::R_MF.EXE
+MTOOLS_SKIP_CHECK=1 mmd -i $B/w16ref.img ::MF
+MTOOLS_SKIP_CHECK=1 mcopy -i $B/w16ref.img $B/r_prn.exe ::R_PRN.EXE
+MTOOLS_SKIP_CHECK=1 mcopy -i $B/w16ref.img $B/r_pal.exe ::R_PAL.EXE
+MTOOLS_SKIP_CHECK=1 mcopy -i $B/w16ref.img $B/r_ipc.exe ::R_IPC.EXE
+MTOOLS_SKIP_CHECK=1 mcopy -i $B/w16ref.img $B/r_cls2.exe ::R_CLS2.EXE
+MTOOLS_SKIP_CHECK=1 mcopy -i $B/w16ref.img $B/r_stg.exe ::R_STG.EXE
+MTOOLS_SKIP_CHECK=1 mcopy -i $B/w16ref.img $B/r_olesv.exe ::R_OLESV.EXE
+MTOOLS_SKIP_CHECK=1 mcopy -i $B/w16ref.img $B/r_ole.exe ::R_OLE.EXE
+MTOOLS_SKIP_CHECK=1 mcopy -i $B/w16ref.img $B/r_disp.exe ::R_DISP.EXE
+MTOOLS_SKIP_CHECK=1 mcopy -i $B/w16ref.img $B/runall.exe ::RUNALL.EXE
+
 # Symbole der eigenen GUI-Programme (eigene Zeichnungen) fuer \DOS\GUI
 rm -rf $B/icons
 python3 tools/mkicons.py $B/icons
@@ -432,8 +496,10 @@ add_extra "$B/task_regsrv.exe REGSRV.EXE" "DOS/SYSTEM/"
 # HPFS (Rueckport von main 6.6, 14.12.2026): Modul, nicht auf Diskette 1
 add_extra "$B/ifs_hpfs.ifs HPFS.IFS  $B/task_uhpfs.exe UHPFS.EXE  $B/hpfsboot.bin HPFSBOOT.BIN" "DOS/SYSTEM/"
 # 5.6: Oberflaeche (GUI.EXE, eigene Programme, Symbole in \DOS\GUI)
-add_extra "$B/gui.exe GUI.EXE  $B/task_programm.exe PROGRAMM.EXE  $B/task_dateien.exe DATEIEN.EXE  $B/task_notizen.exe NOTIZEN.EXE  $B/task_uhr.exe UHR.EXE  $B/task_rechner.exe RECHNER.EXE  $B/task_sysinfo.exe SYSINFO.EXE  $B/task_corefont.exe COREFONT.EXE" "DOS/"
-for f in $B/icons/*.ICO; do add_extra "$f $(basename $f)" "DOS/GUI/"; done
+add_extra "$B/gui.exe GUI.EXE  $B/task_progman.exe PROGMAN.EXE  $B/task_winfile.exe WINFILE.EXE  $B/task_notepad.exe NOTEPAD.EXE  $B/task_clock.exe CLOCK.EXE  $B/task_calc.exe CALC.EXE  $B/task_sysinfo.exe SYSINFO.EXE  $B/task_conhost.exe CONHOST.EXE  $B/task_control.exe CONTROL.EXE  $B/task_taskmgr.exe TASKMGR.EXE  $B/task_druckman.exe DRUCKMAN.EXE  $B/task_winhelp.exe WINHELP.EXE  $B/task_corefont.exe COREFONT.EXE" "DOS/"
+for f in $B/icons/*.ICO; do add_extra "$f $(basename $f)" "DOS/"; done  # Windows-Verzeichnis \DOS (main ff5aeee)
+# freie Schriften der Oberflaeche (fonts/, SIL OFL 1.1, aus 6.6)
+for f in fonts/*.TTF fonts/OFL.TXT fonts/README.txt; do add_extra "$f $(basename $f | tr a-z A-Z)" "DOS/FONTS/"; done
 add_extra "$B/hallow.exe HALLOW.EXE  $B/task_gtest.exe GTEST.EXE  $B/task_farben.exe FARBEN.EXE" "DEMO/"
 TARGET="-i $IMG" TO="::" copy_files
 mcopy -i $IMG $B/atsys.com ::ATSYS.COM
@@ -450,7 +516,7 @@ new_fd() {
     FD=$B/dos5-$NFD.img
     rm -f $FD
     mformat -i $FD -C -f 1440 -v "AT-DOS $NFD" ::
-    mmd -i $FD ::DOS ::DOS/SYSTEM ::DOS/GUI ::DEMO
+    mmd -i $FD ::DOS ::DOS/SYSTEM ::DOS/GUI ::DOS/FONTS ::DEMO
 }
 new_fd
 set -- $EXTRA
@@ -491,7 +557,7 @@ python3 tools/sysboot.py $HD $((63 * 512)) $B/hdboot.bin
 mcopy $B/ATDOS.SYS c:ATDOS.SYS
 mattrib +r +s +h c:ATDOS.SYS
 TARGET="" TO="c:" copy_files
-mmd c:DEMO c:DOS/GUI
+mmd c:DEMO c:DOS/GUI c:DOS/FONTS
 set -- $EXTRA
 while [ $# -gt 0 ]; do mcopy -o "$1" "c:$2"; shift 2; done
 mdir -a c: | sed 's/^/  /'

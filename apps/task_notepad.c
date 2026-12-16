@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
- * NOTIZEN - Texteditor der Oberflaeche (docs/GUI-NATIV.md)
+ * NOTEPAD - Texteditor der Oberflaeche (docs/GUI-NATIV.md)
  *
  * Eigener Entwurf auf dem EDIT-Feld des Kerns (Text bis knapp 64 KB in der
  * lokalen Halde des Vertreters): Neu, Oeffnen, Speichern (unter), Rueck-

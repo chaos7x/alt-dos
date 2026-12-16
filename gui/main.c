@@ -12,6 +12,7 @@
 #include "gui.h"
 
 WORD gui_ds;
+WORD gcs_lo, gcs_hi;
 static WORD logh = 0xFFFF;
 static char lbuf[160];
 
@@ -65,12 +66,23 @@ void fstrncpy(char FAR *d, LPCSTR s, WORD n)
     }
     *d = 0;
 }
-static char up(char c) { return (char)(c >= 'a' && c <= 'z' ? c - 32 : c); }
+/* Gleiche Zeichen zuerst ohne Umwandlung (der haeufige Fall beim Laden:
+   Modulnamen stehen gross in der Datei wie in den Tabellen) */
 int fstricmp(LPCSTR a, LPCSTR b)
 {
-    while (*a && up(*a) == up(*b))
-        a++, b++;
-    return (BYTE)up(*a) - (BYTE)up(*b);
+    for (;;) {
+        BYTE x = *a++, y = *b++;
+        if (x != y) {
+            if (x >= 'a' && x <= 'z')
+                x -= 32;
+            if (y >= 'a' && y <= 'z')
+                y -= 32;
+            if (x != y)
+                return x - y;
+        }
+        if (!x)
+            return 0;
+    }
 }
 int fstrcmp(LPCSTR a, LPCSTR b)
 {
@@ -112,6 +124,20 @@ void glogn(const char *s, WORD v)
     lput(h);
     lput("\r\n");
 }
+/* fern (Dateien mit Modell large: Texte im Code) */
+void glogfn(LPCSTR s, WORD v)
+{
+    fstrncpy(lbuf, s, sizeof(lbuf));
+    glogn(lbuf, v);
+}
+/* fern und fern: Text s, dann t (neue Meldungen ohne DGROUP) */
+void glogfs(LPCSTR s, LPCSTR t)
+{
+    fstrncpy(lbuf, s, sizeof(lbuf));
+    lput(lbuf);
+    fstrncpy(lbuf, t, sizeof(lbuf));
+    glog(lbuf);
+}
 void glogs(const char *s, LPCSTR t)
 {
     fstrncpy(lbuf, t, sizeof(lbuf));
@@ -132,6 +158,7 @@ void seg_del(WORD sel)
 
 static char args[FAPI_ARGLEN];
 static char prog[128];
+extern char fbuf[264];                  /* krnl.c Arbeitspuffer  */
 
 static int fstrchr_(const char *s, char c)
 {
@@ -185,6 +212,9 @@ int path_find(LPCSTR name, LPSTR out, WORD n)
                 k = j;
         ok = k && sp_try(p, k, name);
     }
+    if (!ok && !name[i] && ld_dir)              /* Verzeichnis des Moduls,
+                                                   dessen DLLs gerade kommen */
+        ok = sp_try(ld_dir, ld_dlen, name);
     if (!ok && !name[i] && !FAPI_FAILED(DosGetEnv("PATH", sp_path, sizeof(sp_path))))
         for (s = sp_path; *s && !ok; s = *e ? e + 1 : e) {
             for (e = s; *e && *e != ';'; e++)
@@ -195,27 +225,49 @@ int path_find(LPCSTR name, LPSTR out, WORD n)
         fstrncpy(out, sp_full, n);
     return ok;
 }
-/* Programm ohne Pfad starten wie Windows (LoadModule): aktuelles
-   Verzeichnis, Windows-Verzeichnis, Verzeichnis des aufrufenden Programms,
-   PATH (GUI aus C:\ mit PROGMAN in C:\DOS\GUI; PROGMAN wechselt vor
-   WinExec ins Arbeitsverzeichnis) */
-int start_search(LPCSTR name, LPCSTR a, WORD show)
+/* Signal (Weiche sig_tramp aus fapi.h in diesem Codesegment - der Kernel
+   merkt sich CS/DS des Aufrufs von DosSetSigHandler): nur vormerken, die
+   Hauptschleife fragt die Programme */
+static volatile BYTE sd_req;
+static void gui_sig(unsigned s)
 {
-    if (!path_find(name, 0, 0))
-        return 2;
-    return task_start(sp_full, a, show) && fx_start(sp_full, a) ? 2 : 0;
+    if (s == SIG_SHUTDOWN && !sd_req)
+        sd_req = 1;
 }
+static const char __far k_tmquit[] = "TASKMGR.EXE /Q";
+WORD API WinExec(LPCSTR cmd, WORD show);
 
 void gui_main(void)
 {
     char *p, *q;
-    int any, t;
+    int any, t, isprg;
     gui_ds = SELOF((void FAR *)&gui_ds);
-    fapi_call(FAPI_SETSIGHANDLER, 0, SIG_IGNORE | SIG_BREAK, 0);  /* Strg+C = Taste */
+    {   /* Codesegmente der GUI: erstes (gcrt) bis letztes vor den fernen
+           Daten - wlink legt alle CODE-Segmente vor FAR_DATA, main13_DATA
+           (k_tmquit) ist das erste ferne Datensegment, die LDT-Eintraege
+           folgen den Segmenten der Reihe nach (vorher bis exports_TEXT:
+           ole2/stg/olerpc dahinter galten nicht als GUI-Code) */
+        void __cdecl InitTask(void);
+        int exp_builtin(LPCSTR mod);
+        gcs_lo = SELOF((void FAR *)InitTask) | 7;
+        gcs_hi = SELOF((void FAR *)exp_builtin) | 7;
+        if (gcs_hi < gcs_lo) { WORD t = gcs_lo; gcs_lo = gcs_hi; gcs_hi = t; }
+        if (((SELOF((void FAR *)k_tmquit) - 8) | 7) > gcs_hi)
+            gcs_hi = (SELOF((void FAR *)k_tmquit) - 8) | 7;
+    }
+    if (w16_init())
+        return;
+    /* Strg+C = Taste (Signal verworfen); SHUTDOWN/Strg+Alt+Entf ueber den
+       Kernel: Programme fragen (unten in der Schleife) */
+    DosSetSigHandler(gui_sig, SIG_BREAK | SIG_SHUTDOWN);
     {
         static char tv[4];
         if (!FAPI_FAILED(DosGetEnv("GUITRACE", tv, sizeof(tv))) && (tv[0] == '1' || tv[0] == '2'))
             w16_trace = tv[0] - '0';
+        if (w16_trace && FAPI_FAILED(DosGetEnv("GUITRACEDLL", tr_dlls, sizeof(tr_dlls))))
+            tr_dlls[0] = 0;
+        if (!FAPI_FAILED(DosGetEnv("GUILAZY", tv, sizeof(tv))) && tv[0] == '0')
+            w16_lazy = 0;                       /* alles beim Start laden */
     }
     {
         WORD n;
@@ -232,6 +284,8 @@ void gui_main(void)
     else
         DosClose(logh);
     glog("AT-DOS GUI");
+    if (w16_trace && tr_dlls[0])
+        glogs("Spur-DLLs (Modul 14..15): ", tr_dlls);
     if (w16_trace) {                            /* Absturzstellen zuordnen */
         void FAR *seg2 = (void FAR *)path_find;   /* Code 2 (krnl, user, gdi) */
         void FAR *seg3 = (void FAR *)glog;
@@ -246,17 +300,33 @@ void gui_main(void)
         puts("GUI [Programm.EXE [Argumente]]\r\n"
              "Startet ein Windows-3.x-Programm in der Oberflaeche. Ohne Angabe\r\n"
              "die Shell aus SYSTEM.INI im Windows-Verzeichnis ([boot] shell=,\r\n"
-             "Vorgabe PROGRAMM.EXE, die eigene Shell).\r\n");
+             "Vorgabe PROGMAN.EXE, die eigene Shell aus X:\\DOS).\r\n"
+             "GUI /REG Datei.REG  traegt eine .REG-Datei in die\r\n"
+             "Registrierungsdatenbank ein (wie REGEDIT /S).\r\n");
         DosExit(1);
     }
+    if (*p == '/' && (p[1] | 0x20) == 'r' && (p[2] | 0x20) == 'e'
+        && (p[3] | 0x20) == 'g' && (p[4] == ' ' || p[4] == ':')) {
+        int n;
+        for (p += 5; *p == ' '; p++)
+            ;
+        n = *p ? reg_import(p) : -1;
+        if (n < 0) {
+            puts("GUI: .REG-Datei nicht lesbar oder kein Speicher\r\n");
+            DosExit(1);
+        }
+        puts("Registrierungsdatenbank aktualisiert\r\n");
+        DosExit(0);
+    }
+    ini_sysdef();                               /* fehlt sie: anlegen  */
     if (!*p) {                                  /* Shell wie Windows   */
-        GetPrivateProfileString("boot", "shell", "PROGRAMM.EXE", args,
+        GetPrivateProfileString("boot", "shell", "", args,
                                 sizeof(args), "SYSTEM.INI");
         p = args;
         while (*p == ' ')
             p++;
         if (!*p)
-            p = "PROGRAMM.EXE";
+            p = "PROGMAN.EXE";
         glogs("Shell aus SYSTEM.INI: ", p);
     }
     q = prog;
@@ -276,14 +346,34 @@ void gui_main(void)
         DosExit(8);
     }
     user_init();
+    bda_init();                                 /* Selektor 0040h (Kernel) */
     srv_init();
-    t = task_start(prog, p, 1);
-    if (t == 2)
+    gx_discard();                               /* A3: Code verwerfbar */
+    /* eigene Shell: ohne Angabe bzw. alter Name PROGRAMM.EXE (bis
+       03.12.2026) -> X:\DOS\PROGMAN.EXE; shell=PROGMAN.EXE einer
+       Windows-Installation sucht wie Windows (Windows-Verzeichnis zuerst) */
+    isprg = !fstricmp(prog, "PROGRAMM.EXE") || (!*args && !fstricmp(prog, "PROGMAN.EXE"));
+    if (isprg) {
+        fstrncpy(prog, "C:\\DOS\\PROGMAN.EXE", sizeof(prog));
+        prog[0] = gui_drive();
+        if (fx_kind(prog) <= 0)                 /* eigene Shell fehlt    */
+            fstrncpy(prog, "PROGMAN.EXE", sizeof(prog));
+    }
+    /* wie WinExec: erst suchen, dann am Kopf erkennen (ein FX-Programm
+       nicht erst dem Win16-Lader geben) */
+    if (!fstrchr_(prog, '\\') && !fstrchr_(prog, ':'))
+        path_find(prog, prog, sizeof(prog));    /* Windows-Verz., PATH   */
+    else if (prog[1] == ':' && prog[2] != '\\') {  /* "D:SETUP.EXE" voll  */
+        full_path(prog, fbuf, sizeof(fbuf));    /* (wie WinExec)         */
+        fstrncpy(prog, fbuf, sizeof(prog));
+    }
+    if (fx_kind(prog) > 0)
         t = fx_start(prog, p) ? 2 : 0;          /* eigenes FX-Programm  */
-    if (t == 2 && !fstrchr_(prog, '\\') && !fstrchr_(prog, ':'))
-        t = start_search(prog, p, 1);           /* Windows-Verz., PATH   */
-    if (t == 2 && !fstricmp(prog, "PROGRAMM.EXE"))
-        t = start_search("PROGMAN.EXE", p, 1);  /* eigene Shell fehlt   */
+    else {
+        t = task_start(prog, p, 1);
+        if (t == 2 && fx_kind(prog) != 0)       /* NE: nicht an CONHOST  */
+            t = fx_start(prog, p) ? 2 : 0;
+    }
     if (t != 0) {
         gdi_done();
         puts("GUI: Programm nicht geladen (siehe GUI.LOG)\r\n");
@@ -291,9 +381,24 @@ void gui_main(void)
         DosExit(2);
     }
     for (;;) {
+        if (sd_req == 1) {                      /* Kernel faehrt herunter: */
+            sd_req = 2;                         /* warten, bis alle Pro-   */
+            DosShutdownHold();                  /* gramme gefragt sind     */
+            glog("SIG_SHUTDOWN");
+            if (WinExec(k_tmquit, 1) < 32)
+                break;
+        }
         srv_poll();
         user_input();
         user_paint_pending();
+        if (xc_msg[0]) {                        /* Schutzverletzung: Task */
+            static const char __far cap[] = "Anwendungsfehler";
+            for (t = 0; t < NWT; t++)           /* erst aufraeumen        */
+                if (wt[t].used && wt[t].state == WT_DEAD)
+                    task_reap(t);
+            MessageBox(0, xc_msg, cap, 0x10);   /* MB_ICONSTOP            */
+            xc_msg[0] = 0;
+        }
         any = 0;
         for (t = 0; t < NWT; t++) {
             if (!wt[t].used)
@@ -309,10 +414,18 @@ void gui_main(void)
         if (!any && !srv_pending())
             break;
         mm_pump();
+        sys_timers();                           /* SYSTEM.CreateSystemTimer */
+        ws_poll();                              /* WINSOCK: Async-Meldungen */
+        joy_poll();                             /* MMSYSTEM joySetCapture */
+        bda_tick();                             /* KERNEL __0040H         */
         gdi_flush();
+        reg_idle();
         srv_idle();                             /* = DosSleep(10)       */
     }
+    reg_done();
     gdi_done();
     glog("Ende");
-    DosExit(0);
+    if (ew_down && sd_req != 2)                 /* Dialog Strg+Alt+Entf  */
+        DosShutdown(ew_down - 1);               /* kehrt nicht zurueck   */
+    DosExit(ewx_sel ? ewx_run() : 0);
 }

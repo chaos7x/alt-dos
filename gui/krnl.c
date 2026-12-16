@@ -15,6 +15,7 @@
  * (FAPI_SEGCTL SEG_INTHND); dos_int uebersetzt in FAPI-Aufrufe.
  */
 #include "gui.h"
+DWORD API GetTickCount(void);
 
 struct wtask wt[NWT];
 int  cur_task = -1;
@@ -63,10 +64,78 @@ int mod_of_inst(WORD hinst)
     if (t >= 0)
         return wt[t].hmod - 1;
     for (m = 0; m < NMOD; m++)
-        if (wm[m].used && wm[m].autodata && wm[m].seg_sel &&
-            wm[m].seg[wm[m].autodata - 1].sel == hinst)
-            return m;
-    return -1;
+        if (wm[m].used && wm[m].mdb && (wm[m].mdb | 7) == (hinst | 7))
+            return m;                   /* selbstladend: Moduldatenbank  */
+    for (m = 0; m < NMOD; m++)
+        if (wm[m].used && wm[m].seg_sel &&
+            (wm[m].autodata ? wm[m].seg[wm[m].autodata - 1].sel == hinst
+                            : (wm[m].seg_sel | 3) == (hinst | 3)))
+            return m;                   /* ohne Autodata (Ressourcen-DLL, */
+    return -1;                          /* .OLB): Kennung = seg_sel       */
+}
+
+/* Datensegment fuer einen Rueckruf nach dem Codesegment der Prozedur:
+   wie unter Windows der Prolog einer DLL-Funktion bzw. der Thunk von
+   MakeProcInstance - DLL: ihr Autodata, Programm: die Instanz der
+   laufenden Task (sonst die erste Task des Moduls). Unbekannt: fb.
+   Vorher bekam jeder Rueckruf das DS der Instanz des Fensters - der
+   3D-Code von PowerPoint unterklasst Steuerelemente eines anderen Moduls
+   und las seine Farben dann aus fremdem Speicher */
+static WORD __far dsc_sel[8], __far dsc_ds[8];
+static BYTE __far dsc_task[8];
+static BYTE dsc_n;
+void ds_cache_clear(void)
+{
+    BYTE i;
+    for (i = 0; i < 8; i++)
+        dsc_sel[i] = 0;
+}
+static WORD ds_find(WORD sel, WORD fb);
+/* Code ausserhalb der Module (Delphi: MakeObjectInstance-Thunks in einem
+   GlobalAlloc-Block): wie Windows DS = Stapel der Task, nicht ein
+   hInstance, das nur ein Speicherblock ist - Delphi gibt TMemo einen
+   eigenen Block als hInstance und gibt ihn im WM_NCDESTROY frei; das
+   POP DS am Ende der Fensterprozedur lief dann auf den freien Selektor
+   (Setup von PM16) */
+static WORD ds_fb(WORD fb)
+{
+    if (fb && cur_task >= 0 && wt[cur_task].used && mod_of_inst(fb) < 0)
+        return wt[cur_task].hinst;
+    return fb;
+}
+WORD ds_of_code(WORD sel, WORD fb)
+{
+    BYTE i, ct = (BYTE)(cur_task + 1);
+    WORD r;
+    sel |= 3;
+    for (i = 0; i < 8; i++)
+        if (dsc_sel[i] == sel && dsc_task[i] == ct)
+            return dsc_ds[i] ? dsc_ds[i] : ds_fb(fb);
+    r = ds_find(sel, 0);
+    i = dsc_n++ & 7;
+    dsc_sel[i] = sel; dsc_task[i] = ct; dsc_ds[i] = r;
+    return r ? r : ds_fb(fb);
+}
+static WORD ds_find(WORD sel, WORD fb)
+{
+    int m, i, t;
+    for (m = 0; m < NMOD; m++) {
+        if (!wm[m].used || !wm[m].seg_sel)
+            continue;
+        for (i = 0; i < (int)wm[m].nseg; i++)
+            if ((wm[m].seg[i].sel | 3) == (sel | 3) && !(wm[m].seg[i].flags & 1))
+                goto found;                     /* Codesegment (Bit 0 = Daten) */
+    }
+    return fb;
+found:
+    if (cur_task >= 0 && wt[cur_task].hmod == m + 1)
+        return wt[cur_task].hinst;
+    for (t = 0; t < NWT; t++)
+        if (wt[t].used && wt[t].hmod == m + 1)
+            return wt[t].hinst;
+    if (wm[m].autodata)
+        return wm[m].seg[wm[m].autodata - 1].sel;
+    return fb;
 }
 
 /* Task t endet (INT 21h 4Ch, Absturz). Laeuft er gerade, steht er noch
@@ -74,10 +143,16 @@ int mod_of_inst(WORD hinst)
    zur Hauptschleife, die raeumt ihn mit task_reap auf. */
 void task_reap(int t)
 {
+    ds_cache_clear();
     if (!wt[t].used)
         return;
+    th_drop_task(t);
+    ws_task_end(t);                             /* WINSOCK: Sockets zu  */
+    dde_task_end(t);                            /* DDEML: Instanzen weg */
+    ole_task_end(t);                            /* OLE: Klassen, Querrufe */
     user_task_end(t);
     mm_task_end(t);
+    pal_task_end(t);                            /* Systempalette        */
     px_reap(t);
     if (wt[t].psp)
         seg_del(wt[t].psp);
@@ -91,6 +166,7 @@ void task_reap(int t)
 void task_exit(int t, WORD code)
 {
     glogn("Task-Ende ", code);
+    th_notify(5, code & 0xFF);                  /* NFY_EXITTASK          */
     wt[t].quitcode = code;
     wt[t].state = WT_DEAD;
     if (t == cur_task) {
@@ -103,13 +179,16 @@ void task_exit(int t, WORD code)
 }
 
 /* ---- Start eines Programms ------------------------------------------ */
+extern char fbuf[264];
+WORD ts_hinst;                          /* hInstance der zuletzt gestarteten Task (WinExec) */
+
 int task_start(LPCSTR path, LPCSTR args, WORD show)
 {
     int t, m;
-    WORD ds, sp, n;
+    WORD ds, sp, n, hi;
     WORD FAR *st;
     char FAR *psp;
-    struct w16mod *w;
+    struct w16mod FAR *w;
     for (t = 0; t < NWT && wt[t].used; t++)
         ;
     if (t == NWT)
@@ -124,10 +203,13 @@ int task_start(LPCSTR path, LPCSTR args, WORD show)
     }
     fmemset((void FAR *)&wt[t], 0, sizeof(wt[t]));
     wt[t].used = 1;
+    wt[t].poll = GetTickCount();
     wt[t].hmod = m + 1;
     fstrncpy(wt[t].name, w->name, 9);
     ds = w->seg[w->autodata - 1].sel;
     wt[t].hinst = ds;
+    ts_hinst = ds;
+    hi = ds;
     /* PSP: 256 Byte, Befehlszeile bei 80h (Laenge, Text, CR, 0) */
     wt[t].psp = seg_new(256);
     psp = MKFP(wt[t].psp, 0);
@@ -146,16 +228,33 @@ int task_start(LPCSTR path, LPCSTR args, WORD show)
         psp[0x80] = 0;
         psp[0x81] = 0;
     }
-    /* Umgebung wie DOS: leer (0 0), Zaehler 1, Programmpfad. Die
+    /* Umgebung wie DOS: die Eintraege der Umgebung von GUI.EXE (PATH,
+       COMSPEC, TEMP ... - vorher leer: das Setup von Office 4.3/Excel 5
+       sucht SHARE.EXE im PATH), 0, Zaehler 1, Programmpfad. Die
        Startroutinen der C-Laufzeit durchsuchen PSP:2Ch - ein Selektor 0
        gibt dort #GP (QEMU laesst es durch, 86Box und echte CPUs nicht). */
     n = fstrlen(w->path);
-    wt[t].env = seg_new(n + 16);
+    wt[t].env = seg_new(FAPI_ENVSIZE + n + 16);
     if (wt[t].env) {
+        char *eb = fbuf;                        /* DGROUP ist voll      */
         char FAR *e = MKFP(wt[t].env, 0);
-        e[0] = 0; e[1] = 0; e[2] = 1; e[3] = 0;
-        fmemcpy(e + 4, w->path, n);
-        e[4 + n] = 0;
+        WORD o = 0, i, l;
+        for (i = 0; i < 64; i++) {
+            l = DosEnvEntry(i, eb, sizeof(fbuf));
+            if (FAPI_FAILED(l) || !eb[0])
+                break;
+            l = fstrlen(eb);
+            if (o + l + 2 > FAPI_ENVSIZE)
+                break;
+            fmemcpy(e + o, eb, l + 1);
+            o += l + 1;
+        }
+        if (!o)
+            e[o++] = 0;                         /* leer: zwei Nullen    */
+        e[o++] = 0;
+        e[o++] = 1; e[o++] = 0;
+        fmemcpy(e + o, w->path, n);
+        e[o + n] = 0;
         *(WORD FAR *)(psp + 0x2C) = wt[t].env;
     }
     wt[t].dta_s = wt[t].psp;
@@ -178,6 +277,15 @@ int task_start(LPCSTR path, LPCSTR args, WORD show)
     ts_di = ds; ts_si = 0; ts_es = wt[t].psp; ts_ds = ds;
     ts_cs = w->seg[w->entcs - 1].sel; ts_ip = w->entip;
     glogs("Start ", path);
+    {   /* NFY_STARTTASK im Zusammenhang der neuen Task (GetCurrentTask):
+           das Setup von Access 2.0 merkt sich so die Task, die es mit
+           WinExec startet - hier endet sie oft, bevor WinExec zurueckkehrt */
+        int me = cur_task;
+        th_set_parent(t, me);
+        cur_task = t;
+        th_notify(4, MAKELONG(ts_ip, ts_cs));
+        cur_task = me;
+    }
     if (cur_task < 0) {
         task_run(t);                            /* bis zum ersten Warten */
     } else {
@@ -189,6 +297,11 @@ int task_start(LPCSTR path, LPCSTR args, WORD show)
         tsw((WORD FAR *)&wt[me].ss, wt[t].ss, wt[t].sp);
         cur_task = me;
     }
+    /* die neue Task lief schon bis zum ersten Warten; startete sie selbst
+       eine weitere, stand deren hInstance in ts_hinst - WinExec gab dem
+       Aufrufer dann die falsche zurueck (RUNALL hielt R_USER fuer beendet,
+       als das von ihm gestartete R_CLS2 endete) */
+    ts_hinst = hi;
     return 0;
 }
 
@@ -267,6 +380,8 @@ WORD lh_alloc(WORD ds, WORD n, WORD zero)
     if (!hs)
         return 0;
     h = MKFP(ds, hs);
+    if (w16_trace)
+        lh_check(ds);
     need = (n + 2 + 3) & ~3u;
     if (need < 4)
         need = 4;
@@ -369,6 +484,50 @@ found:
     return t + 2 + 4 * i;
 }
 
+/* Spur: Zustand einer lokalen Halde ins GUI.LOG */
+void lh_dump(WORD ds)
+{
+    WORD hs = lh_of(ds), p, sz, fr = 0, us = 0, big = 0, nb = 0;
+    struct lheap FAR *h;
+    glogn("LH ", ds);
+    glogn(" k ", hs);
+    if (!hs)
+        return;
+    h = MKFP(ds, hs);
+    glogn(" a ", h->start);
+    glogn(" e ", h->end);
+    glogn(" g ", lsl_(ds));
+    for (p = h->start; p < h->end; p += sz) {
+        sz = *(WORD FAR *)MKFP(ds, p) & ~1u;
+        if (!sz)
+            break;
+        nb++;
+        if (*(WORD FAR *)MKFP(ds, p) & 1)
+            us += sz;
+        else {
+            fr += sz;
+            if (sz > big) big = sz;
+        }
+    }
+    glogn(" n ", nb);
+    glogn(" b ", us);
+    glogn(" f ", fr);
+    glogn(" m ", big);
+    glogn(" x ", p);
+}
+
+void lh_check(WORD ds)
+{
+    WORD hs = lh_of(ds);
+    static BYTE once;
+    if (hs && !once && ((struct lheap FAR *)MKFP(ds, hs))->start >
+                       ((struct lheap FAR *)MKFP(ds, hs))->end) {
+        once = 1;
+        lh_dump(ds);
+        tr_dump("LH!");
+    }
+}
+
 WORD lh_size(WORD ds, WORD a)
 {
     return raw_size(ds, lh_ptr(ds, a));
@@ -393,15 +552,15 @@ void lh_free(WORD ds, WORD a)
 void init_task_c(void)
 {
     int t = cur_task;
-    struct w16mod *w = &wm[wt[t].hmod - 1];
+    struct w16mod FAR *w = &wm[wt[t].hmod - 1];
     WORD ds = wt[t].hinst, top = w->sp, hs, he;
     WORD FAR *hd = MKFP(ds, 0);
     hd[5] = w->sp - w->stack;           /* pStackTop (oberste Grenze) */
     hd[6] = top;                        /* pStackMin                  */
     hd[7] = top;                        /* pStackBot                  */
-    hs = w->sp;
-    he = hs + w->heap;
-    if (he < hs || w->heap == 0)
+    hs = w->sp + 16;                    /* Abstand: Word 6 schreibt an */
+    he = w->sp + w->heap;               /* die Stapelobergrenze        */
+    if (he < hs + 64 || w->heap == 0)
         he = hs + 512;
     lh_init(ds, hs, he);
     ts_ax = 1;
@@ -423,13 +582,14 @@ void init_task_c(void)
 
 WORD API WaitEvent(WORD task) { (void)task; return 0; }
 DWORD API GetVersion(void) { return 0x06000A03UL; }   /* Win 3.10, DOS 6.0 */
-DWORD API GetWinFlags(void) { return 0x0413UL; }     /* PMODE|286|STANDARD|CPU386? */
 
 short API GetModuleFileName(WORD hinst, LPSTR buf, short n)
 {
     int m = mod_of_inst(hinst);
     if (m >= 0)
         ;
+    else if (hinst >= 0x100 && (m = mod_builtin_path(hinst, buf, n)) > 0)
+        return m;
     else if (cur_task >= 0)
         m = wt[cur_task].hmod - 1;
     else
@@ -447,27 +607,100 @@ WORD API GetModuleHandle(LPCSTR name)
         if (wm[m].used && !fstricmp(wm[m].name, name))
             return m + 1;
     m = exp_builtin(name);
-    return m ? 0x100 + m - 1 : 0;
+    if (m)
+        return 0x100 + m - 1;
+    {   /* wie Windows (Regeln nachgelesen in Wine GetModuleHandle16): auch
+           ein Dateiname geht - voller Pfad gegen den Pfad des Moduls, sonst
+           der Grundname (ohne Pfad und Endung) gegen den Modulnamen. Das
+           SETUP von Office 4.3/Excel 5 wartet so auf ACMSETUP.EXE; mit 0
+           hielt es das Setup fuer beendet und loeschte dessen Dateien. */
+        static char bn[9];
+        LPCSTR p = name, q;
+        WORD k = 0;
+        for (q = name; *q; q++)
+            if (*q == '\\' || *q == '/' || *q == ':')
+                p = q + 1;
+        for (m = 0; m < NMOD; m++)
+            if (wm[m].used && p != name && !fstricmp(wm[m].path, name))
+                return m + 1;
+        /* Dateiname mit Endung gegen den Dateinamen des Moduls (Wine:
+           "base filename of name matches base filename of the module
+           filename"): Lotus 1-2-3 5.0 laedt PRFTEST.DLL (Modulname TEST)
+           und fragt dann GetModuleHandle("PRFTEST.DLL") - mit 0 meldete
+           das Setup "TOOLKIT+1105: 123+875: Error in loading DLL" */
+        if (*p)
+            for (m = 0; m < NMOD; m++) {
+                LPCSTR f = wm[m].path, r;
+                if (!wm[m].used)
+                    continue;
+                for (r = f; *r; r++)
+                    if (*r == '\\' || *r == '/' || *r == ':')
+                        f = r + 1;
+                if (!fstricmp(f, p))
+                    return m + 1;
+            }
+        while (p[k] && p[k] != '.' && k < 8) {
+            bn[k] = p[k];
+            k++;
+        }
+        bn[k] = 0;
+        if (k && (p != name || p[k] == '.')) {
+            for (m = 0; m < NMOD; m++)
+                if (wm[m].used && !fstricmp(wm[m].name, bn))
+                    return m + 1;
+            m = exp_builtin(bn);        /* "GDI.EXE" (OLE-Registrierung
+                                           im Office-Setup)              */
+            /* mit Pfad nur KERNEL/USER/GDI/KEYBOARD: die uebrigen
+               eingebauten (OLE2, COMMDLG ...) laedt Windows erst bei
+               Bedarf - eine Datei, die es gar nicht gibt, ist nicht "in
+               Benutzung" (Lotus 1-2-3 5.0 wollte C:\DOS\SYSTEM\OLE2.DLL
+               installieren und meldete sonst "in use by another
+               application") */
+            if (m && (p == name || m <= 4))
+                return 0x100 + m - 1;
+        }
+    }
+    if (w16_trace) glogs("GetModuleHandle 0: ", name);
+    return 0;
 }
 
 void API OutputDebugString(LPCSTR s) { glogs("Debug: ", s); }
 BOOL API IsDBCSLeadByte(WORD c) { (void)c; return 0; }
 
+void FAR *tr_entry(void FAR *fp, WORD id);
+static const char __far k_w87[] = "WIN87EM";
 DWORD API GetProcAddress(WORD hmod, LPCSTR name)
 {
     void FAR *fp;
-    WORD isc, ord;
+    WORD isc = 0, ord;
     int m;
-    if (hmod >= 0x100 && hmod < 0x110) {
+    if (IS_BMOD(hmod)) {
         ord = SELOF(name) ? exp_byname(hmod - 0x100, name) : OFFOF(name);
         fp = ord ? exp_ord(hmod - 0x100, ord, &isc) : 0;
-        if (!fp)
+        if (!fp) {
             glogn("GetProcAddress fehlt: Modul/Nummer ", ((hmod - 0x100) << 12) | ord);
-        return fp && !isc ? (DWORD)fp : 0;
+            if (SELOF(name))
+                glogs("GetProcAddress: ", name);
+        }
+        /* Konstanten (__AHINCR, __0000H ...): Windows 3.1 liefert
+           FFFF:Wert (gemessen, R_KRNL Modul.GetProcAddress.*) */
+        if (isc)
+            return MAKELONG(OFFOF(fp), 0xFFFF);
+        if (!fp)
+            return 0;
+        /* Spur auch fuer so geholte Adressen (Corel-Setup), ausser den
+           Sonderfaellen wie im Lader (InitTask, DOS3Call, Catch/Throw) */
+        if (w16_trace && !(hmod == 0x100 && (ord == 91 || ord == 102 || ord == 55 || ord == 56))
+            && hmod - 0xFF != exp_builtin(k_w87))
+            fp = tr_entry(fp, TR_ID(hmod - 0xFF, ord));
+        return (DWORD)fp;
     }
     m = mod_of_inst(hmod);
     if (m >= 0) {
+        WORD cv;
         ord = SELOF(name) ? w16_ord_byname(m, name) : OFFOF(name);
+        if (ord && w16_const(m, ord, &cv))
+            return MAKELONG(cv, 0xFFFF);
         fp = ord ? w16_entry(m, ord) : 0;
         if (fp)
             return (DWORD)fp;
@@ -495,24 +728,47 @@ WORD API FindResource(WORD hinst, LPCSTR name, LPCSTR type)
     rs_tab[rs_next] = r;
     return rs_next + 1;
 }
+/* HRSRC -> Kennung: Platz der Tabelle oder (Ressourcen-Lader selbst-
+   ladender Module) Stelle des NAMEINFO in der Moduldatenbank */
+DWORD w16_res_bymdb(int m, WORD hr);
+DWORD rs_of(WORD hinst, WORD hr)
+{
+    if (hr && hr <= NRSRC)
+        return rs_tab[hr - 1];
+    return hr ? w16_res_bymdb(mod_of_inst(hinst), hr) : 0;
+}
 WORD API LoadResource(WORD hinst, WORD hr)
 {
-    (void)hinst;
-    return hr && hr <= NRSRC && rs_tab[hr - 1] ? w16_res_load(0, rs_tab[hr - 1]) : 0;
+    DWORD r = rs_of(hinst, hr);
+    return r ? w16_res_load(0, r) : 0;
 }
 DWORD API SizeofResource(WORD hinst, WORD hr)
 {
-    (void)hinst;
-    return hr && hr <= NRSRC ? w16_res_size(rs_tab[hr - 1]) : 0;
+    return w16_res_size(rs_of(hinst, hr));
 }
-BOOL API FreeResource(WORD h) { if (h) seg_del(h); return 0; }
+BOOL API FreeResource(WORD h) { if (h && !g_hfree(h)) seg_del(h); return 0; }
 WORD API LocalShrink(WORD seg, WORD n) { (void)seg; return n ? n : 0x1000; }
 
-short API GetModuleUsage(WORD h) { return h && h <= NMOD ? wm[h - 1].refs : 0; }
+/* wie Windows (GetExePtr): Modul-Handle oder hInstance einer Task/DLL -
+   das Setup von Office 4.3/Excel 5 fragt mit der hInstance aus WinExec,
+   ob ACMSETUP noch laeuft; mit 0 loeschte es dessen Dateien sofort */
+short API GetModuleUsage(WORD h)
+{
+    int m = mod_of_inst(h);
+    return m >= 0 && m < NMOD && wm[m].used ? wm[m].refs : 0;
+}
 
-WORD API GetCurrentTask(void) { return cur_task + 1; }
+/* wie Windows: DX = erste Task der Liste (THHOOK hFirstTask) */
+DWORD API GetCurrentTask(void)
+{
+    WORD k = 0;
+    while (k < NWT && !wt[k].used)
+        k++;
+    return MAKELONG(cur_task + 1, k < NWT ? k + 1 : 0);
+}
 BOOL API Yield(void)
 {
+    gdi_dsflush();
     task_yield_to_main();
     return 0;
 }
@@ -534,6 +790,29 @@ void API FatalAppExit(WORD f, LPCSTR msg)
    GlobalReAlloc wieder fuellt (PROGMAN laedt seine Gruppen so nach) */
 #define NDISC 16
 static WORD gdisc[NDISC];
+/* mit GMEM_DISCARDABLE angelegt (GlobalFlags meldet 0100h) */
+static WORD gdable[NDISC];
+static void dable_set(WORD h, int on)
+{
+    int i, f = -1;
+    for (i = 0; i < NDISC; i++) {
+        if (gdable[i] == (h | 7)) {
+            if (!on) gdable[i] = 0;
+            return;
+        }
+        if (!gdable[i] && f < 0) f = i;
+    }
+    if (on && f >= 0)
+        gdable[f] = h | 7;
+}
+static int dable_at(WORD h)
+{
+    int i;
+    for (i = 0; i < NDISC; i++)
+        if (h && gdable[i] == (h | 7))
+            return 1;
+    return 0;
+}
 static int disc_at(WORD h)
 {
     int i;
@@ -558,47 +837,86 @@ static void disc_set(WORD h, int on)
 WORD API GlobalAlloc(WORD flags, DWORD size)
 {
     WORD s;
-    if (size > 0x10000UL) {
-        glogn("GlobalAlloc ueber 64 KB, KB: ", (WORD)(size >> 10));
-        return 0;
+    if (size > 0x10000UL) {                     /* Kacheln (k16x.c)       */
+        s = g_huge(size);
+        if (!s)
+            glogn("GlobalAlloc ueber 64 KB gescheitert, KB: ", (WORD)(size >> 10));
+        return s;
     }
+    if (size && size <= 0xFFE0UL)               /* wie Windows: 32 Byte */
+        size = (size + 31) & ~31UL;
     s = seg_new(size ? (WORD)size : 1);          /* Kernel nullt immer */
     if (!s)
         glogn("GlobalAlloc gescheitert: ", (WORD)size);
-    else if (!size && (flags & 0x02))           /* GMEM_MOVEABLE         */
-        disc_set(s, 1);
+    else {
+        /* Merker eines frueheren Besitzers des Selektors loeschen (frei
+           ueber FreeResource o. a. ohne GlobalFree): sonst lieferte
+           GlobalLock fuer den neuen Block 0 (WordPerfect 6.0) */
+        disc_set(s, !size && (flags & 0x02));   /* GMEM_MOVEABLE         */
+        dable_set(s, (flags & 0x0102) == 0x0102);   /* MOVEABLE|DISCARDABLE */
+    }
     return s;
 }
+#pragma aux lar_r = 0x0F 0x02 0xC3 0x74 0x02 0x31 0xC0 __parm [__bx] __value [__ax];
+unsigned lar_r(unsigned sel);
+
 WORD API GlobalReAlloc(WORD h, DWORD size, WORD flags)
 {
-    if (flags & 0x80)                           /* GMEM_MODIFY: nur Merker */
+    WORD rc, code;
+    if (flags & 0x80) {                         /* GMEM_MODIFY: nur Merker */
+        dable_set(h, (flags & 0x0100) != 0);
         return h;
-    if (size > 0x10000UL || !h) {
+    }
+    if (h && (size > 0x10000UL || g_hsize(h)))  /* grosser Block: neu     */
+        return g_hrealloc(h, size);
+    if (!h) {
         glogn("GlobalReAlloc gescheitert, KB: ", (WORD)(size >> 10));
         return 0;
     }
     disc_set(h, !size && (flags & 0x02));       /* 0 + MOVEABLE: verwerfen */
     if (!size)
         size = 1;
-    if (FAPI_FAILED(fapi_call(FAPI_SEGCTL, SEG_REALLOC, h, (WORD)size))) {
+    else if (size <= 0xFFE0UL)
+        size = (size + 31) & ~31UL;
+    /* Codesegmente wie Windows auch: der Lader selbstladender Module
+       (OPTLOAD, CorelDRAW 5) holt sie per MyAlloc und vergroessert sie
+       dann; der Kernel aendert nur Daten */
+    code = (lar_r(h | 7) & 0x0800) != 0;
+    if (code)
+        fapi_call(FAPI_SEGCTL, SEG_TODATA, h | 7, 0);
+    rc = fapi_call(FAPI_SEGCTL, SEG_REALLOC, h | 7, (WORD)size);
+    if (code)
+        fapi_call(FAPI_SEGCTL, SEG_TOCODE, h | 7, 0);
+    if (FAPI_FAILED(rc)) {
         glogn("GlobalReAlloc gescheitert: ", (WORD)size);
         return 0;
     }
     return h;
 }
-WORD API GlobalFree(WORD h) { disc_set(h, 0); seg_del(h & ~3u | 7); return 0; }
-DWORD API GlobalLock(WORD h) { return h && disc_at(h) < 0 ? MAKELONG(0, h | 7) : 0; }
+WORD API GlobalFree(WORD h) { ole_unloan(h); disc_set(h, 0); dable_set(h, 0); if (!g_hfree(h)) seg_del(h & ~3u | 7); return 0; }
+DWORD API GlobalLock(WORD h)
+{
+    /* Modul-Handle (1..NMOD): die Moduldatenbank wie unter Windows, wo
+       hModule ein globaler Block ist (MOVIE.DLL von Lotus 1-2-3 5.0) */
+    if (h && h <= NMOD && wm[h - 1].used) {
+        WORD s = w16_pmdb(h - 1);
+        return s ? MAKELONG(0, s) : 0;
+    }
+    return h && disc_at(h) < 0 ? MAKELONG(0, h | 7) : 0;
+}
 BOOL API GlobalUnlock(WORD h) { (void)h; return 0; }
-DWORD API GlobalSize(WORD h) { return h && disc_at(h) < 0 ? (DWORD)lsl_(h | 7) + 1 : 0; }
+DWORD API GlobalSize(WORD h) { DWORD g = g_hsize(h); return g ? g : h && disc_at(h) < 0 ? (DWORD)lsl_(h | 7) + 1 : 0; }
 DWORD API GlobalHandle(WORD sel) { return MAKELONG(sel, sel); }
-WORD API GlobalFlags(WORD h) { return disc_at(h) >= 0 ? 0x4000 : 0; }   /* GMEM_DISCARDED */
+WORD API GlobalFlags(WORD h)                    /* GMEM_DISCARDED/-ABLE  */
+{
+    return (disc_at(h) >= 0 ? 0x4000 : 0) | (dable_at(h) ? 0x0100 : 0);
+}
 DWORD API GlobalCompact(DWORD n) { (void)n; return 0x100000UL; }
-WORD API LockSegment(WORD s) { return s; }
+/* wie Windows (Wine LockSegment16): -1 = Datensegment des Aufrufers */
+WORD API LockSegment(WORD s) { WORD d = get_bp2(); return s == 0xFFFF ? d : s; }
 void API UnlockSegment(WORD s) { (void)s; }
 DWORD API GlobalWire(WORD h) { return GlobalLock(h); }
 BOOL API GlobalUnWire(WORD h) { (void)h; return 1; }
-WORD API AllocSelector(WORD s) { (void)s; return 0; }
-WORD API FreeSelector(WORD s) { (void)s; return 0; }
 
 static WORD la_impl(WORD ds, WORD flags, WORD n)
 {
@@ -719,6 +1037,26 @@ static WORD lh_largest(WORD ds)
     return best > 2 ? best - 2 : 0;
 }
 WORD API LocalCompact(WORD n) { WORD ds = get_bp2(); (void)n; return lh_largest(ds); }
+/* freie Bytes der lokalen Halde (k16x.c: LocalCountFree, GetHeapSpaces);
+   *tot = Groesse der Halde */
+WORD lh_free_bytes(WORD ds, WORD FAR *tot)
+{
+    WORD hs = lh_of(ds), p, sz, fr = 0;
+    struct lheap FAR *h;
+    *tot = 0;
+    if (!hs)
+        return 0;
+    h = MKFP(ds, hs);
+    *tot = h->end - h->start;
+    for (p = h->start; p < h->end; p += sz) {
+        sz = *(WORD FAR *)MKFP(ds, p) & ~1u;
+        if (!sz)
+            break;
+        if (!(*(WORD FAR *)MKFP(ds, p) & 1))
+            fr += sz;
+    }
+    return fr;
+}
 /* Griffe je Erweiterung der Grifftabelle: wir legen sie in festen
    Bloecken an (LH_NHE), der Wert wird nur gemerkt */
 static WORD lh_delta = 32;
@@ -752,11 +1090,14 @@ BOOL API LocalInit(WORD seg, WORD start, WORD end)
     return lh_init(seg, start, end);
 }
 
-DWORD API MakeProcInstance(DWORD fn, WORD hinst) { (void)hinst; return fn; }
 void API FreeProcInstance(DWORD fn) { (void)fn; }
+/* wie Windows: die Umgebung der laufenden Task (PSP:2Ch) - vorher immer
+   leer; das Setup von Office 4.3/Excel 5 sucht so SHARE.EXE im PATH */
 DWORD API GetDOSEnvironment(void)
 {
     static WORD envsel;
+    if (cur_task >= 0 && wt[cur_task].env)
+        return MAKELONG(0, wt[cur_task].env);
     if (!envsel && (envsel = seg_new(16)) != 0)
         fmemset(MKFP(envsel, 0), 0, 16);
     return MAKELONG(0, envsel);
@@ -784,26 +1125,46 @@ LPSTR API lstrcat(LPSTR d, LPCSTR s)
 /* ---- Dateien (KERNEL _lopen & Co., auch fuer INT 21h) ----------------
    FAPI_SEEK kennt nur die Stelle vom Anfang: Stelle und Groesse fuehrt
    die GUI je Handle selbst. */
-char fbuf[260];                         /* auch cpl.c (Arbeitspuffer)   */
+char fbuf[264];                         /* auch cpl.c (Arbeitspuffer)   */
 #define NFH 48
 static struct { DWORD pos, size; } fh[NFH];
 static struct fapi_dirent fd_e;
 
+static int wm_rec(const char *p, const char FAR *n);
+/* Platzhalter wie DOS (R_KRNL "Suche.*"): ein Muster ohne Punkt passt
+   nur auf Namen ohne Endung ("*" wie "*."), "*." ebenso */
 int wmatch(const char *p, const char FAR *n)
+{
+    const char *q;
+    const char FAR *m;
+    for (q = p; *q && *q != '.'; q++)
+        ;
+    if (!*q)
+        for (m = n; *m; m++)
+            if (*m == '.')
+                return 0;
+    return wm_rec(p, n);
+}
+static int wm_rec(const char *p, const char FAR *n)
 {
     for (;;) {
         if (*p == '*') {
             p++;
             if (!*p)
                 return 1;
-            if (*p == '.' && !p[1] && !*n)
+            /* "*." wie DOS: nur Namen ohne Endung (WinVN) */
+            if (*p == '.' && !p[1]) {
+                for (; *n; n++)
+                    if (*n == '.')
+                        return 0;
                 return 1;
+            }
             while (*n) {
-                if (wmatch(p, n))
+                if (wm_rec(p, n))
                     return 1;
                 n++;
             }
-            return wmatch(p, n);
+            return wm_rec(p, n);
         }
         if (!*p)
             return !*n;
@@ -818,6 +1179,7 @@ int wmatch(const char *p, const char FAR *n)
 }
 
 /* Eintrag einer Datei (fbuf) ueber DosFindEntry suchen -> fd_e */
+static BYTE f_nodir;                    /* f_ent: Verzeichnis leer/fehlt */
 static int f_ent(void)
 {
     static char dir[260];
@@ -839,8 +1201,10 @@ static int f_ent(void)
     }
     for (i = 0; ; i++) {
         x = fapi_call(FAPI_FINDENTRY, (WORD)&fd_e, i, dir[0] ? (WORD)dir : 0);
-        if (FAPI_FAILED(x))
+        if (FAPI_FAILED(x)) {
+            f_nodir = i == 0;
             return 0;
+        }
         if (wmatch(b, fd_e.name))
             return 1;
     }
@@ -848,8 +1212,11 @@ static int f_ent(void)
 static DWORD f_size(void) { return f_ent() ? fd_e.size : 0; }
 
 /* Pfad je Handle (fuer 57h: Datum ueber Handle), eigenes Segment:
-   je Platz 80 Byte Pfad, Datum, Zeit, Merker "beim Schliessen setzen" */
-#define HP_SZ 86
+   je Platz 80 Byte Pfad, Datum, Zeit, Merker "beim Schliessen setzen",
+   Task + 1 und Merker "eigene Stelle" (Zweitoeffnen, f_reopen) */
+#define HP_SZ 88
+#define HP_TASK 86
+#define HP_OWNPOS 87
 static WORD hp_sel;
 #define HP(h) ((BYTE FAR *)MKFP(hp_sel, (h) * HP_SZ))
 static void hp_note(WORD h)
@@ -860,17 +1227,63 @@ static void hp_note(WORD h)
         return;
     fstrncpy((LPSTR)HP(h), fbuf, 80);
     HP(h)[85] = 0;
+    HP(h)[HP_TASK] = (BYTE)(cur_task + 1);
+    HP(h)[HP_OWNPOS] = 0;
 }
 
+/* Zweites Oeffnen einer Datei, die derselbe Task noch offen hat: unter
+   DOS (Kompatibilitaetsmodus, gleicher PSP) und Windows geht das, der
+   Kernel lehnt es ab, solange sie zum Schreiben offen ist. CorelDRAW 5
+   legt so beim Start CUSTOM\TEMP.ACT an, laesst sie offen und oeffnet sie
+   gleich noch einmal ("Invalid Custom Directory specified in
+   corelapp.ini"). Daher eine Kopie des Handles mit eigener Stelle: vor
+   jedem Lesen/Schreiben setzt f_rw sie (HP_OWNPOS, auch beim Original). */
+static unsigned long f_sp;              /* FAPI_SEEK (f_open, f_seek)   */
+static WORD f_reopen(void)
+{
+    WORD k, h;
+    if (!hp_sel)
+        return FAPI_ERR_INUSE;
+    for (k = 0; k < NFH; k++)
+        if (HP(k)[HP_TASK] == (BYTE)(cur_task + 1) && !fstricmp((LPCSTR)HP(k), fbuf)) {
+            h = DosDup(k);
+            if (FAPI_FAILED(h) || h >= NFH) {
+                if (!FAPI_FAILED(h))
+                    DosClose(h);
+                continue;
+            }
+            fh[h].pos = 0;
+            fh[h].size = fh[k].size;
+            fmemcpy(HP(h), HP(k), HP_SZ);
+            HP(h)[85] = 0;
+            HP(h)[HP_OWNPOS] = HP(k)[HP_OWNPOS] = 1;
+            return h;
+        }
+    return FAPI_ERR_INUSE;
+}
 static WORD f_open(LPCSTR name, WORD mode)
 {
     WORD h;
     fstrncpy(fbuf, name, sizeof(fbuf));
     h = (mode & 3) ? fapi_call(FAPI_OPEN, (WORD)fbuf, OPEN_RW, 0)
                    : fapi_call(FAPI_OPEN, (WORD)fbuf, 0, 0);
+    if (h == FAPI_ERR_INUSE && !(mode & 0x70))  /* Kompatibilitaetsmodus */
+        return f_reopen();
     if (!FAPI_FAILED(h) && h < NFH) {
+                                        /* Groesse: hinter das Ende setzen,
+                                           FAPI_SEEK gibt die echte Stelle
+                                           zurueck (vorher f_size: das ganze
+                                           Verzeichnis Eintrag fuer Eintrag
+                                           ueber DosFindEntry - mit 4 MB
+                                           ohne Plattencache Tausende
+                                           Lesezugriffe je Oeffnen) */
+        f_sp = 0xFFFFFFFFUL;
+        if (FAPI_FAILED(fapi_call(FAPI_SEEK, h, (WORD)&f_sp, 0)))
+            f_sp = f_size();
+        fh[h].size = f_sp;
+        f_sp = 0;
+        fapi_call(FAPI_SEEK, h, (WORD)&f_sp, 0);
         fh[h].pos = 0;
-        fh[h].size = f_size();
         hp_note(h);
     }
     return h;
@@ -889,6 +1302,18 @@ static WORD f_create(LPCSTR name)
 static WORD f_rw(WORD fn, WORD h, void FAR *p, WORD n)
 {
     WORD got = 0, k, r;
+    if (!n && fn == FAPI_WRITE && h < NFH) {    /* wie DOS: 0 Byte schreiben */
+        static unsigned long ns;                /* = Groesse auf die Stelle */
+        ns = fh[h].pos;                         /* (Word 6: Hilfsdatei)    */
+        if (FAPI_FAILED(fapi_call(FAPI_NEWSIZE, h, (WORD)&ns, 0)))
+            return 0xFFFF;
+        fh[h].size = ns;
+        return 0;
+    }
+    if (hp_sel && h < NFH && HP(h)[HP_OWNPOS]) {
+        f_sp = fh[h].pos;
+        fapi_call(FAPI_SEEK, h, (WORD)&f_sp, 0);
+    }
     while (n) {
         k = n > 0x7000 ? 0x7000 : n;
         r = fapi_sel(fn, SELOF(p), h, OFFOF(p) + got, k);
@@ -908,15 +1333,19 @@ static WORD f_rw(WORD fn, WORD h, void FAR *p, WORD n)
 }
 static DWORD f_seek(WORD h, DWORD pos, WORD how)
 {
-    static unsigned long sp;
     if (h >= NFH)
         return 0xFFFFFFFFUL;
+    if (how == 2 && hp_sel && HP(h)[HP_OWNPOS]) {
+        f_sp = 0xFFFFFFFFUL;            /* die andere Kopie kann sie   */
+        if (!FAPI_FAILED(fapi_call(FAPI_SEEK, h, (WORD)&f_sp, 0)))
+            fh[h].size = f_sp;          /* veraendert haben            */
+    }
     if (how == 1)
         pos += fh[h].pos;
     else if (how == 2)
         pos += fh[h].size;
-    sp = pos;
-    if (FAPI_FAILED(fapi_call(FAPI_SEEK, h, (WORD)&sp, 0)))
+    f_sp = pos;
+    if (FAPI_FAILED(fapi_call(FAPI_SEEK, h, (WORD)&f_sp, 0)))
         return 0xFFFFFFFFUL;
     fh[h].pos = pos;
     return pos;
@@ -939,6 +1368,8 @@ WORD API _lcreat(LPCSTR name, WORD attr)
 static void h_close(WORD h)
 {
     DosClose(h);
+    if (hp_sel && h < NFH)
+        HP(h)[HP_TASK] = 0;
     if (hp_sel && h < NFH && HP(h)[85]) {
         static struct fapi_finfo fi;
         fstrncpy(fbuf, (LPCSTR)HP(h), 80);
@@ -984,6 +1415,61 @@ void full_path(LPCSTR n, LPSTR out, WORD max)
         out[k] = up(out[k]);
 }
 
+static void mod_base(LPCSTR p, char *buf, short n);
+/* Endung eines Moduls: DRV, DLL, EXE */
+static int ext_mod(LPCSTR x)
+{
+    char a = up(x[0]), b = up(x[1]), c = up(x[2]);
+    if (x[3])
+        return 0;
+    return (a == 'D' && b == 'R' && c == 'V') || (a == 'D' && b == 'L' && c == 'L') ||
+           (a == 'E' && b == 'X' && c == 'E');
+}
+WORD API GetSystemDirectory(LPSTR buf, WORD n);
+/* Eingebaute Module (COMMDLG, DDEML, ATPCL ...) gibt es nicht als Datei.
+   OpenFile(OF_EXIST) meldet sie wie Windows im Systemverzeichnis; damit
+   die anderen Wege zur Datei dazu passen, sehen auch INT 21h 4Eh und
+   4300h dort einen Eintrag (bmod_sys). Name: Modulname mit .DRV/.DLL/
+   .EXE (oder ohne Endung, nur OpenFile), nicht die OLE-Module. */
+static int bmod_name(LPCSTR name, int noext)
+{
+    LPCSTR q, x = 0;
+    for (q = name; *q; q++)
+        if (*q == '\\' || *q == '/' || *q == ':')
+            x = 0;
+        else if (*q == '.')
+            x = q + 1;
+    mod_base(name, fbuf, 16);
+    return exp_builtin(fbuf) && !exp_olemod(fbuf) &&
+           (x && *x ? ext_mod(x) : noext);
+}
+/* voller Pfad im Systemverzeichnis und Name eines eingebauten Moduls?
+   bare: Name ohne Pfad gilt wie bei OpenFile (Suche, VER), sonst wie
+   bei DOS relativ zum aktuellen Verzeichnis. Gemessen am Office-4.2c-Setup: es fand COMMDLG.DLL per OpenFile, die
+   Suche (4Eh) danach scheiterte, und die Kostenrechnung nahm Muell als
+   Groesse der vorhandenen Datei ("Erforderlich"/"Verfuegbar" um
+   Gigabyte falsch, docs/GUI-WIN16.md) */
+static char __far bm_p[128], __far bm_s[100];
+int bmod_sys(LPCSTR name, int bare)
+{
+    WORD l, i;
+    LPCSTR q;
+    for (q = name; *q && *q != '\\' && *q != '/' && *q != ':'; q++)
+        ;
+    if (!*q && bare)                            /* ohne Pfad: wie OpenFile */
+        return bmod_name(name, 0);
+    full_path(name, bm_p, sizeof(bm_p));
+    l = GetSystemDirectory(bm_s, sizeof(bm_s));
+    if (!l || l >= fstrlen(bm_p) || bm_p[l] != '\\')
+        return 0;
+    for (i = l + 1; bm_p[i]; i++)
+        if (bm_p[i] == '\\' || bm_p[i] == '*' || bm_p[i] == '?')
+            return 0;
+    bm_p[l] = 0;
+    i = !fstricmp(bm_p, bm_s);
+    bm_p[l] = '\\';
+    return i && bmod_name(bm_p, 0);
+}
 /* OpenFile (KERNEL.74): OFSTRUCT = Laenge, fest, Fehler, 4 frei, Pfad[128] */
 WORD API OpenFile(LPCSTR name, BYTE FAR *of, WORD st)
 {
@@ -1007,19 +1493,47 @@ WORD API OpenFile(LPCSTR name, BYTE FAR *of, WORD st)
     if (st & 0x1000)                            /* OF_CREATE                */
         h = f_create(p);
     else {
-        h = f_open(p, st & 3);
+        h = f_open(p, st & 0x73);
         /* wie Windows: Name ohne Pfad auch im Windows- und SYSTEM-
            Verzeichnis, beim Programm und im PATH suchen (MAIN.CPL oeffnet
            die .FOT-Dateien aus [fonts] so) */
         if (FAPI_FAILED(h) && !(st & 0x8000) && path_find(name, p, 128))
-            h = f_open(p, st & 3);
+            h = f_open(p, st & 0x73);
+    }
+    if (w16_trace == 2) { glogs("OpenFile ", name); glogs(" -> ", FAPI_FAILED(h) ? "fehlt" : p); }
+    if (FAPI_FAILED(h) && (st & 0x4000)) {
+        /* eingebaute Module (ATPCL, SOUND, MMSYSTEM ...) gibt es nicht als
+           Datei - wie unter Windows im Systemverzeichnis melden. PowerPoint
+           prueft den Druckertreiber so und nahm ohne ihn den Bildschirm
+           als Drucker ("Unzureichende Systemressourcen") */
+        LPCSTR e = name, q;
+        WORD l;
+        for (q = name; *q; q++)
+            if (*q == '\\' || *q == '/' || *q == ':')
+                e = q + 1;
+        /* nur Modulnamen (.DRV/.DLL/.EXE oder ohne Endung): Corel-Setup
+           prueft SYSTEM.COR, das ist nicht SYSTEM.DRV. Nicht die von
+           OLE 2: die bringen Programme selbst mit, und ist die echte
+           COMPOBJ.DLL da, tritt sie an die Stelle der eingebauten - das
+           Setup von Lotus 1-2-3 5.0 hielt OLE2.DLL sonst fuer vorhanden
+           und "in use by another application". Mit Pfad nur im System-
+           verzeichnis: wie Windows sucht OpenFile dann nicht weiter - das
+           Office-4.2c-Setup prueft C:\\<WINDIR>\\COMMDLG.DLL, fand es
+           "vorhanden", aber nicht per 4Eh, und rechnete mit Muell */
+        if (e == name ? bmod_name(name, 1) : bmod_sys(name, 0)) {
+            l = GetSystemDirectory(p, 100);
+            if (l && p[l - 1] != '\\')
+                p[l++] = '\\';
+            fstrncpy(p + l, e, 127 - l);
+            return 1;
+        }
     }
     if (FAPI_FAILED(h)) {
         *(WORD FAR *)(of + 2) = derr(h) == 5 ? 5 : 2;
         return 0xFFFF;
     }
     if (st & 0x4000) {                          /* OF_EXIST: wieder zu      */
-        DosClose(h);
+        h_close(h);
         return 1;
     }
     return h;
@@ -1053,6 +1567,7 @@ static WORD derr(WORD f)
 static struct { char dir[80]; char pat[14]; } fs_t[NFS];
 static BYTE fs_next;
 
+static struct fapi_label f_lb;          /* Bezeichnung (find, FCB 11h)  */
 static void find(struct iregs FAR *r, int first)
 {
     int t = cur_task;
@@ -1080,6 +1595,30 @@ static void find(struct iregs FAR *r, int first)
         }
         n = 0;
         at = (BYTE)r->cx;
+        if (at == 8) {                          /* nur die Bezeichnung wie
+                                                   DOS: Word nannte sonst die
+                                                   erste Datei (WINWORD.EXE)
+                                                   im Laufwerksfeld          */
+            WORD dr = dir[0] && dir[1] == ':' ? up(dir[0]) - 'A' : DosQCurDisk();
+            if (FAPI_FAILED(DosLabel(dr, &f_lb, 0)) || !f_lb.label[0]) {
+                err(r, 18);
+                return;
+            }
+            dta[0] = 'L';                       /* FINDNEXT: keine weiteren */
+            dta[21] = 8;
+            *(WORD FAR *)(dta + 22) = 0;
+            *(WORD FAR *)(dta + 24) = 0;
+            *(DWORD FAR *)(dta + 26) = 0;
+            for (i = n = 0; f_lb.label[i] && i < 11; i++) {
+                if (i == 8)
+                    dta[30 + n++] = '.';
+                dta[30 + n++] = f_lb.label[i];
+            }
+            dta[30 + n] = 0;
+            r->ax = 0;
+            ok(r);
+            return;
+        }
         dta[0] = 'S';
         dta[1] = sl;
         dta[12] = at;
@@ -1099,7 +1638,27 @@ static void find(struct iregs FAR *r, int first)
             *(WORD FAR *)(dta + 2) = n - 1;
             if (x == FAPI_ERR_NOTREADY)
                 nr_drv = dir[0] && dir[1] == ':' ? up(dir[0]) - 'A' + 1 : 0x81;
-            err(r, x == FAPI_ERR_NOTREADY ? 21 : first ? 2 : 18);
+            /* wie MS-DOS (ISEARCH.ASM): kein Treffer im vorhandenen
+               Verzeichnis 18, fehlendes Verzeichnis 3 (Aldus Setup
+               prueft das Laufwerk mit "C:\__XX") */
+            if (first && x != FAPI_ERR_NOTREADY && bmod_sys(MKFP(r->ds, r->dx), 0)) {
+                /* eingebautes Modul im Systemverzeichnis (bmod_sys): wie
+                   eine Datei von Windows 3.1 (10.03.1992 3:10), Groesse 0 -
+                   ein Setup rechnet dann die volle neue Datei als Kosten */
+                dta[0] = 'L';                   /* FINDNEXT: keine weiteren */
+                dta[21] = 0x20;
+                *(WORD FAR *)(dta + 22) = 0x1940;
+                *(WORD FAR *)(dta + 24) = 0x186A;
+                *(DWORD FAR *)(dta + 26) = 0;
+                for (i = 0; bm_p[i]; i++)
+                    if (bm_p[i] == '\\')
+                        n = i + 1;
+                fstrncpy(dta + 30, bm_p + n, 13);
+                r->ax = 0;
+                ok(r);
+                return;
+            }
+            err(r, x == FAPI_ERR_NOTREADY ? 21 : first && n == 1 ? 3 : 18);
             return;
         }
         if ((fd_e.attr & 0x16) & ~(at & 0x16))
@@ -1115,8 +1674,9 @@ static void find(struct iregs FAR *r, int first)
     fstrncpy(dta + 30, fd_e.name, 13);
     if (w16_trace == 2)
         glogs("  -> ", fd_e.name);
-    ok(r);
-}
+    r->ax = 0;                                  /* wie MS-DOS (PackName:  */
+    ok(r);                                      /* XOR AX,AX) - Aldus     */
+}                                               /* Setup nimmt AX als Code */
 
 /* Aenderungsmeldungen wie KERNEL.FileCDR: ein Programm (der Datei-
    Manager) meldet eine Rueckruf-Funktion an, die nach jeder Aenderung im
@@ -1151,6 +1711,20 @@ static void fsc(WORD op, LPCSTR path)
 
 static void dos_int1(void FAR *rv);
 static WORD err_mode;                           /* SetErrorMode         */
+/* INT 21h aus der GUI (k16x.c: Datei-Aufrufe von Windows 95) wie aus dem
+   Programm: rg = ax bx cx dx si di ds es, zurueck geschrieben -> CF */
+int dos_call(WORD FAR *rg)
+{
+    struct iregs r;                 /* auf dem Stapel: DGROUP ist voll */
+    r.ax = rg[0]; r.bx = rg[1]; r.cx = rg[2]; r.dx = rg[3];
+    r.si = rg[4]; r.di = rg[5]; r.ds = rg[6]; r.es = rg[7];
+    r.n = 0x21; r.fl = 0; r.bp = 0;
+    dos_int((void FAR *)&r);
+    rg[0] = r.ax; rg[1] = r.bx; rg[2] = r.cx; rg[3] = r.dx;
+    rg[4] = r.si; rg[5] = r.di; rg[6] = r.ds; rg[7] = r.es;
+    return r.fl & CF;
+}
+
 
 /* Wie der Windows-Kern mit seinem INT-24h-Handler: meldet ein DOS-Aufruf
    "nicht bereit", fragt ein Systemfenster Wiederholen/Abbrechen (ausser
@@ -1182,6 +1756,82 @@ void dos_int(void FAR *rv)
         fmemcpy(r, (void FAR *)&sv[t], sizeof(sv[0]));
     }
 }
+/* INT 21h 1Fh/32h/36h: gemeinsame Puffer (DGROUP voll) */
+static unsigned long fr;
+static struct fapi_fsinfo fi;
+
+/* Platz fuer INT 21h 36h und den DPB (32h), beide gleich: Cluster
+   hoechstens 16 KB (so klein, dass die Clusterzahl in 16 Bit passt) -
+   bisher meldete 36h 32 KB (64 * 512, mit Vorzeichen negativ) und der
+   DPB passte nicht dazu. Die falschen Werte der Platzpruefung im
+   Office-4.2-Setup kamen nicht von hier, sondern von COMMDLG.DLL
+   (bmod_sys, docs/GUI-WIN16.md).
+   fr = freie Bytes (vorher DosFreeSpace) -> log2 Sektoren/Cluster */
+static WORD df_tot, df_free;
+static BYTE dfree(WORD drv)
+{
+    BYTE sh = 0;
+    DWORD t;
+    if (!FAPI_FAILED(DosQFSInfo(drv, &fi)) && fi.bsize) {
+        t = fi.sectors;
+        if (fi.bsize == 2048) {                 /* CD: 2-KB-Cluster      */
+            sh = 2;
+            t <<= 2;                            /* in 512-Byte-Sektoren  */
+        }
+    } else
+        t = fr >> 9;
+    while (sh < 5 && (t >> sh) > 0xFFFEUL)
+        sh++;
+    t >>= sh;
+    df_tot = t > 0xFFFE ? 0xFFFE : (WORD)t;
+    t = fr >> (9 + sh);
+    df_free = t > df_tot ? df_tot : (WORD)t;
+    return sh;
+}
+
+/* INT 21h 4408h (wechselbar?) und 440Dh/0860h (Geraeteparameter mit BPB)
+   wie MS-DOS 6.22 fuer Platten und Disketten; CDs lehnt MSCDEX dort ab
+   (Fehler 1). Das Setup von Lotus 1-2-3 5.0 rechnet mit dem BPB von C:
+   den Platz aus und meldet sonst "Insufficient disk space". */
+static void ioctl_blk(struct iregs FAR *r)
+{
+    WORD drv = (r->bx & 0xFF) ? (r->bx & 0xFF) - 1 : DosQCurDisk();
+    BYTE FAR *p, sh;
+    DWORD n;
+    if (FAPI_FAILED(DosQFSInfo(drv, &fi)) || fi.bsize != 512) {
+        err(r, (r->ax & 0xFF) == 0x08 ? 1 : 15);
+        return;
+    }
+    if ((r->ax & 0xFF) == 0x08) {               /* 0 = wechselbar        */
+        r->ax = drv < 2 ? 0 : 1;
+        ok(r);
+        return;
+    }
+    if (FAPI_FAILED(DosFreeSpace(drv, &fr)))
+        fr = 0;
+    sh = dfree(drv);
+    n = fi.sectors;
+    p = MKFP(r->ds, r->dx);
+    fmemset(p + 1, 0, 32);
+    p[1] = drv < 2 ? 7 : 5;                     /* 1,44 MB bzw. Platte  */
+    p[2] = drv < 2 ? 2 : 1;                     /* Wechselleitung/fest  */
+    *(WORD FAR *)(p + 4) = drv < 2 ? 80 : (WORD)(n / (63UL * 16) + 1);
+    p[7 + 1] = 2;                               /* BPB: 512 Byte/Sektor */
+    p[7 + 2] = (BYTE)(1 << sh);
+    p[7 + 3] = 1;                               /* reservierte Sektoren */
+    p[7 + 5] = 2;                               /* FATs                 */
+    *(WORD FAR *)(p + 7 + 6) = drv < 2 ? 224 : 512;
+    if (n < 0x10000UL)
+        *(WORD FAR *)(p + 7 + 8) = (WORD)n;
+    else
+        *(DWORD FAR *)(p + 7 + 21) = n;
+    p[7 + 10] = drv < 2 ? 0xF0 : 0xF8;
+    *(WORD FAR *)(p + 7 + 11) = (WORD)((n >> sh) / 256 + 1);
+    *(WORD FAR *)(p + 7 + 13) = drv < 2 ? 18 : 63;
+    *(WORD FAR *)(p + 7 + 15) = drv < 2 ? 2 : 16;
+    *(DWORD FAR *)(p + 7 + 17) = drv < 2 ? 0 : fi.hidden;
+    ok(r);
+}
 
 static void dos_int1(void FAR *rv)
 {
@@ -1194,6 +1844,10 @@ static void dos_int1(void FAR *rv)
         if (r->n == 0x2F && r->ax == 0x1600) {  /* Enhanced Mode? nein */
             r->ax &= 0xFF00;
             return;
+        }
+        if (r->n == 0x2F && r->ax == 0x1000) {  /* SHARE geladen? ja: die */
+            r->ax |= 0x00FF;                    /* Freigabemodi macht der  */
+            return;                             /* Kernel (Setup von Excel 5/Office 4.3 bricht sonst ab) */
         }
         if (r->n == 0x2F && (r->ax == 0x1500 || r->ax == 0x150B)) {
             /* MSCDEX: CD-Laufwerke sind die mit 2048-Byte-Bloecken */
@@ -1222,7 +1876,42 @@ static void dos_int1(void FAR *rv)
             r->fl |= 1;                         /* Flags bleiben (gcrt.asm) */
             return;
         }
-        glogn("INT ", r->n);
+        if (r->n >= 0x34 && r->n <= 0x3D && fp_int(r->n, r->cs, &r->ip))
+            return;                             /* Gleitkomma-Emulator    */
+        if (r->n == 0x31 && dpmi31(rv))         /* DPMI (k16x.c)        */
+            return;
+        if (r->n == 0x11 || r->n == 0x12) {     /* Ausstattung, Speicher  */
+            r->ax = r->n == 0x11 ? 0x0021 : 640;  /* unten (MSINFO): wie    */
+            return;                             /* 0040:0010/0013         */
+        }
+        if (r->n == 0x1A) {                     /* BIOS-Uhr (ClipStack,   */
+            if (ah == 0) {                      /* WPlany): Takt seit     */
+                DWORD v = bda_ticks();          /* Mitternacht            */
+                r->cx = (WORD)(v >> 16);
+                r->dx = (WORD)v;
+                r->ax &= 0xFF00;
+                return;
+            }
+            if (ah == 2 || ah == 4) {           /* Uhrzeit/Datum in BCD   */
+                WORD y, a, b, c;
+                DosGetDateTime(dt);
+                if (ah == 2) {
+                    a = dt[1] >> 11; b = (dt[1] >> 5) & 63; c = (dt[1] & 31) * 2;
+                    r->cx = (a / 10 << 12 | a % 10 << 8) | (b / 10 << 4 | b % 10);
+                    r->dx = (c / 10 << 12 | c % 10 << 8);
+                } else {
+                    y = (dt[0] >> 9) + 1980;
+                    a = (dt[0] >> 5) & 15; b = dt[0] & 31;
+                    c = y / 100;
+                    y %= 100;
+                    r->cx = (c / 10 << 12 | c % 10 << 8) | (y / 10 << 4 | y % 10);
+                    r->dx = (a / 10 << 12 | a % 10 << 8) | (b / 10 << 4 | b % 10);
+                }
+                r->fl &= ~1;
+                return;
+            }
+        }
+        glogn("INT ", r->n); glogn(" AX ", r->ax);
         return;                                 /* unbekannt: nichts   */
     }
     if (w16_trace == 2) {                       /* GUITRACE=2: jeder Aufruf */
@@ -1243,6 +1932,9 @@ static void dos_int1(void FAR *rv)
     case 0x00:
         task_exit(t, r->ax & 0xFF);
         return;
+    case 0x0D:                                  /* Platten zuruecksetzen: */
+        ok(r);                                  /* Puffer schreibt der    */
+        return;                                 /* Kernel ohnehin sofort  */
     case 0x30:
         r->ax = 0x0006;                         /* DOS 6.00             */
         r->bx = 0;
@@ -1324,7 +2016,7 @@ static void dos_int1(void FAR *rv)
         if (ex && (fd_e.attr & 0x10)) { err(r, 5); return; }
         if (ex) {
             switch (r->dx & 0x0F) {
-            case 1: x = f_open(MKFP(r->ds, r->si), r->bx & 3); r->cx = 1; break;
+            case 1: x = f_open(MKFP(r->ds, r->si), r->bx & 0x73); r->cx = 1; break;
             case 2: x = f_create(MKFP(r->ds, r->si)); r->cx = 3; break;
             default: err(r, 80); return;
             }
@@ -1340,7 +2032,7 @@ static void dos_int1(void FAR *rv)
         return;
     }
     case 0x3D:
-        x = f_open(MKFP(r->ds, r->dx), r->ax & 3);
+        x = f_open(MKFP(r->ds, r->dx), r->ax & 0x73);
         if (FAPI_FAILED(x)) err(r, derr(x)); else { r->ax = x; ok(r); }
         return;
     case 0x3E:
@@ -1362,6 +2054,50 @@ static void dos_int1(void FAR *rv)
         else { ok(r); fsc(0x4100, fbuf); fsc(0x3C00, to); }
         return;
     }
+    case 0x45:                                  /* Handle verdoppeln     */
+    case 0x46:                                  /* ... auf CX            */
+        /* Word 6 und Excel 5 (Datei wegschreiben ueber eine Kopie des
+           Handles, ohne das Original zu schliessen). Stelle und Groesse
+           fuehrt die GUI je Handle selbst - die Kopie uebernimmt sie */
+        x = ah == 0x45 ? DosDup(r->bx) : fapi_call(FAPI_DUP2, r->bx, r->cx, 0);
+        if (FAPI_FAILED(x)) { err(r, ah == 0x45 ? 4 : 6); return; }
+        if (ah == 0x46)
+            x = r->cx;
+        if (x < NFH && r->bx < NFH) {
+            fh[x] = fh[r->bx];
+            if (hp_sel)
+                fmemcpy(HP(x), HP(r->bx), HP_SZ);
+        }
+        if (ah == 0x45)
+            r->ax = x;
+        ok(r);
+        return;
+    case 0x5C: {                                /* Bereich sperren (SHARE) */
+        /* Word 6 prueft damit, ob SHARE geladen ist ("Sie muessen Windows
+           verlassen und SHARE.EXE laden"). Kernel: FAPI_FILELOCK (lokal
+           immer erfolgreich, auf NET-USE-Laufwerken beim Server) */
+        static struct fapi_lock lk;
+        if ((r->ax & 0xFF) > 1) { err(r, 1); return; }
+        lk.ofs = MAKELONG(r->dx, r->cx);
+        lk.len = MAKELONG(r->di, r->si);
+        lk.flags = (r->ax & 0xFF) ? LOCK_UNLOCK : 0;
+        x = DosFileLock(r->bx, (WORD)(void __near *)&lk);
+        if (x == FAPI_ERR_LOCKED) err(r, 0x21);
+        else if (FAPI_FAILED(x)) err(r, 6);
+        else ok(r);
+        return;
+    }
+    case 0x68: case 0x6A:                       /* Datei festschreiben:    */
+        if (r->bx >= NFH) { err(r, 6); return; }/* Jet (Access 2.0) nach   */
+        ok(r);                                  /* jedem Schreiben; der    */
+        return;                                 /* Kernel schreibt durch   */
+    case 0x5E:                                  /* 5E00h Rechnername: wie  */
+        if ((r->ax & 0xFF) == 0) {              /* MS-DOS ohne Netz - CH 0 */
+            r->cx &= 0x00FF;                    /* = kein Name (Jet fragt  */
+            ok(r);                              /* fuer die .LDB-Datei)    */
+        } else
+            err(r, 1);
+        return;
     case 0x57:                                  /* Datum/Zeit ueber Handle */
         if (!hp_sel || r->bx >= NFH || !HP(r->bx)[0]) { err(r, 6); return; }
         if ((r->ax & 0xFF) == 0) {
@@ -1401,14 +2137,15 @@ static void dos_int1(void FAR *rv)
             x = DosQHandType(r->bx);
             r->dx = (x == HT_FILE) ? 0 : 0x80;
             ok(r);
-        } else
+        } else if ((r->ax & 0xFF) == 0x08 || ((r->ax & 0xFF) == 0x0D && r->cx == 0x0860))
+            ioctl_blk(r);
+        else
             err(r, 1);
         return;
     case 0x4E: case 0x4F:
         find(r, ah == 0x4E);
         return;
     case 0x36: {
-        static unsigned long fr;
         WORD drv = (r->dx & 0xFF) ? (r->dx & 0xFF) - 1 : DosQCurDisk();
         if (FAPI_FAILED(x = DosFreeSpace(drv, &fr))) {
             r->ax = 0xFFFF;
@@ -1416,44 +2153,66 @@ static void dos_int1(void FAR *rv)
             if (last_err == 21) nr_drv = drv + 1;
             return;
         }
-        r->ax = 64; r->cx = 512;                /* 32 KB je Cluster     */
-        fr >>= 15;
-        r->bx = fr > 0xFFFE ? 0xFFFE : (WORD)fr;
-        r->dx = 0xFFFE;
-        {                                       /* Gesamtgroesse         */
-            static struct fapi_fsinfo fi;
-            if (!FAPI_FAILED(DosQFSInfo(drv, &fi))
-                && fi.bsize) {
-                DWORD t = fi.sectors >> 6;      /* 512-Byte-Sektoren     */
-                if (fi.bsize == 2048) {         /* CD: 2-KB-Cluster      */
-                    r->ax = 4;
-                    t = fi.sectors;
-                }
-                r->dx = t > 0xFFFE ? 0xFFFE : (WORD)t;
-                if (r->bx > r->dx) r->bx = r->dx;
-            }
-        }
+        x = dfree(drv);
+        r->ax = 1 << x; r->cx = 512;
+        r->dx = df_tot; r->bx = df_free;
         return;
     }
     case 0x11: case 0x12: {                     /* FCB-Suche: nur die    */
         BYTE FAR *f = MKFP(r->ds, r->dx);       /* Bezeichnung (Attr. 8) */
         BYTE FAR *d = MKFP(wt[t].dta_s, wt[t].dta_o);
-        static struct fapi_label lb;
         BYTE dr, i;
         r->ax |= 0xFF;
         if (ah == 0x12 || f[0] != 0xFF || !(f[6] & 8))
             return;
         dr = f[7] ? f[7] - 1 : (BYTE)DosQCurDisk();
-        if (FAPI_FAILED(DosLabel(dr, &lb, 0)) || !lb.label[0])
+        if (FAPI_FAILED(DosLabel(dr, &f_lb, 0)) || !f_lb.label[0])
             return;
         fmemset(d, 0, 44);
         d[0] = 0xFF; d[6] = 8; d[7] = dr + 1;
         for (i = 0; i < 11; i++) {
-            BYTE c = lb.label[i] && lb.label[i] != '.' ? lb.label[i] : ' ';
-            if (!lb.label[i]) { for (; i < 11; i++) d[8 + i] = ' '; break; }
+            BYTE c = f_lb.label[i] && f_lb.label[i] != '.' ? f_lb.label[i] : ' ';
+            if (!f_lb.label[i]) { for (; i < 11; i++) d[8 + i] = ' '; break; }
             d[8 + i] = c;
         }
         d[8 + 11] = 8;                          /* Attribut im Eintrag   */
+        r->ax &= 0xFF00;
+        return;
+    }
+    case 0x1B: case 0x1C:                       /* Belegungsdaten (FCB-  */
+    case 0x1F: case 0x32: {                     /* Zeit, WPWin-Setup);   */
+        static BYTE __far dpb[33];              /* DPB: Jet (Access 2.0) */
+        WORD drv = ah == 0x1F || ah == 0x1B || !(r->dx & 0xFF) ? DosQCurDisk() : (r->dx & 0xFF) - 1;
+        if (FAPI_FAILED(DosFreeSpace(drv, &fr))) {
+            r->ax |= 0xFF;
+            return;
+        }
+        x = dfree(drv);                         /* wie 36h               */
+        fmemset(dpb, 0, sizeof(dpb));
+        dpb[0] = (BYTE)drv; dpb[1] = (BYTE)drv;
+        *(WORD FAR *)(dpb + 2) = 512;           /* Bytes je Sektor       */
+        dpb[4] = (BYTE)((1 << x) - 1); dpb[5] = (BYTE)x;
+        *(WORD FAR *)(dpb + 6) = 1;
+        dpb[8] = 2;
+        *(WORD FAR *)(dpb + 9) = 512;
+        *(WORD FAR *)(dpb + 0x0B) = 64;
+        *(WORD FAR *)(dpb + 0x0D) = df_tot + 1; /* hoechster Cluster + 1 */
+        *(WORD FAR *)(dpb + 0x0F) = 32;
+        *(WORD FAR *)(dpb + 0x11) = 32;
+        dpb[0x17] = 0xF8;
+        *(WORD FAR *)(dpb + 0x19) = 0xFFFF; *(WORD FAR *)(dpb + 0x1B) = 0xFFFF;
+        *(WORD FAR *)(dpb + 0x1F) = df_free;
+        if (ah == 0x1B || ah == 0x1C) {         /* AL Sekt./Cluster, CX  */
+            dpb[0x17] = drv < 2 ? 0xF0 : 0xF8;  /* Bytes/Sektor, DX      */
+            r->ax = (r->ax & 0xFF00) | (1 << x);/* Cluster, DS:BX ->     */
+            r->cx = 512;                        /* Medienbyte            */
+            r->dx = df_tot;
+            r->ds = SELOF((void FAR *)(dpb + 0x17));
+            r->bx = OFFOF((void FAR *)(dpb + 0x17));
+            return;
+        }
+        r->ds = SELOF((void FAR *)dpb);
+        r->bx = OFFOF((void FAR *)dpb);
         r->ax &= 0xFF00;
         return;
     }
@@ -1465,7 +2224,33 @@ static void dos_int1(void FAR *rv)
     case 0x43:                                  /* Attribute            */
         fstrncpy(fbuf, MKFP(r->ds, r->dx), sizeof(fbuf));
         if ((r->ax & 0xFF) == 0) {
-            if (!f_ent()) { err(r, 2); return; }
+            char *q = fbuf[0] && fbuf[1] == ':' ? fbuf + 2 : fbuf;
+            WORD n = fstrlen(q);
+            /* wie Windows 3.1/MS-DOS 6.22 (R_KRNL File.Attr.*): "C:\\" und
+               "C:\\." 10h, "C:" und "C:\\DOS\\" Fehler 3, "\\." am Ende
+               gilt als das Verzeichnis selbst */
+            if (n >= 2 && q[n - 1] == '.' && (q[n - 2] == '\\' || q[n - 2] == '/'))
+                q[n -= (n == 2 ? 1 : 2)] = 0;
+            if (!n || (n > 1 && (q[n - 1] == '\\' || q[n - 1] == '/'))) {
+                err(r, 3);
+                return;
+            }
+            if ((q[0] == '\\' || q[0] == '/') && !q[1]) {
+                r->cx = 0x10;                   /* Stamm: Verzeichnis (Corel-
+                                                   Setup prueft "C:\\")    */
+                ok(r);
+                return;
+            }
+            f_nodir = 0;
+            if (!f_ent()) {
+                if (!f_nodir && bmod_sys(MKFP(r->ds, r->dx), 0)) {
+                    r->cx = 0x20;               /* wie 4Eh: eingebautes Modul */
+                    ok(r);
+                    return;
+                }
+                err(r, f_nodir ? 3 : 2);
+                return;
+            }
             r->cx = fd_e.attr;
             ok(r);
         } else {
@@ -1482,12 +2267,85 @@ static void dos_int1(void FAR *rv)
     }
 }
 
+/* ---- Schutzverletzung (6.6, wie Windows 3.1) ----------------------
+   Eine Ausnahme in einem Win16-Programm (oder in GUI-Code, den es
+   gerade aufgerufen hat) beendete frueher die ganze Oberflaeche. Jetzt
+   meldet der Kernel sie an xcpt_entry (FAPI_SEGCTL SEG_XCPTHND, eigener
+   Stapel): die Task des Programms bzw. der Vertreter eines FX-Kunden wird
+   beendet, die Hauptschleife zeigt die Meldung. Ausnahmen in der
+   Hauptschleife selbst oder in einem anderen Thread (Ton) beenden die
+   GUI wie bisher, mit Eintrag im GUI.LOG. */
+#define XC_STK 4096
+static struct fapi_xcpt_reg xc_reg;
+char __far xc_msg[200];
+static const char __far xc_fmt[] =
+    "%s hat eine Schutzverletzung verursacht (Ausnahme %d bei %04X:%04X, "
+    "Fehlercode %04X) und wurde beendet.";
+static const char __far xc_fmtg[] =
+    "GUI: Ausnahme %d bei %04X:%04X (Fehlercode %04X, Task %d, Thread %d)";
+static const char __far xc_log[] = "Schutzverletzung, Task ";
+static const char __far xc_gui[] = "Oberfl\xE4" "che";
+void gdi_xreset(void);
+short APIC _wsprintf(LPSTR out, LPCSTR fmt, ...);
+static void xc_arm(void)
+{
+    fapi_call(FAPI_SEGCTL, SEG_XCPTHND, 1, (WORD)(void *)&xc_reg);
+}
+/* Stapelauszug ins GUI.LOG (wie Dr. Watson): DS/ES und 48 Worte ab
+   SS:SP, damit sich der Aufrufer auch ohne GUITRACE finden laesst */
+static const char __far xc_sfmt[] =
+    "  DS %04X ES %04X SS:SP %04X:%04X:";
+static const char __far xc_wfmt[] = " %04X";
+static void xc_stack(struct fapi_xcpt_info FAR *i)
+{
+    WORD lim = lsl_(i->ss), k, n, sp = i->sp;
+    WORD FAR *p = (WORD FAR *)MKFP(i->ss, sp);
+    n = _wsprintf(xc_msg, xc_sfmt, i->ds, i->es, i->ss, sp);
+    for (k = 0; k < 48 && lim && sp + k * 2 + 1 <= lim; k++) {
+        if (k && !(k & 15)) {               /* 16 Worte je Zeile          */
+            glogs("", xc_msg);
+            n = 0;
+        }
+        n += _wsprintf(xc_msg + n, xc_wfmt, p[k]);
+    }
+    glogs("", xc_msg);
+}
+void FAR gui_xcpt(struct fapi_xcpt_info FAR *i)
+{
+    int t = cur_task;
+    gdi_xreset();
+    if (i->thread || t < 0 || !wt[t].used || wt[t].state == WT_DEAD) {
+        _wsprintf(xc_msg, xc_fmtg, i->vec, i->cs, i->ip, i->err, t, i->thread);
+        glogs("", xc_msg);
+        gdi_done();
+        fstrncpy(fbuf, xc_msg, sizeof(fbuf));
+        puts(fbuf);
+        puts("\r\n");
+        DosExit(255);
+    }
+    glogfn(xc_log, t);
+    xc_stack(i);
+    _wsprintf(xc_msg, xc_fmt, px_is(t) ? (LPCSTR)xc_gui : (LPCSTR)wt[t].name,
+              i->vec, i->cs, i->ip, i->err);
+    glogs("", xc_msg);
+    xc_arm();                               /* fuer die naechste          */
+    task_exit(t, 0xFF);                     /* -> Hauptschleife            */
+}
+
 WORD q_sel;
 void krnl_init(void)
 {
     q_sel = seg_new(NWT * NQ * sizeof(MSG));
     fapi_call(FAPI_SEGCTL, SEG_INTHND, SELOF((void FAR *)int_entry),
               OFFOF((void FAR *)int_entry));
+    fapi_call(FAPI_SEGCTL, SEG_NPHND, SELOF((void FAR *)np_entry),
+              OFFOF((void FAR *)np_entry));
+    xc_reg.ss = seg_new(XC_STK);
+    xc_reg.sp = XC_STK;
+    xc_reg.cs = SELOF((void FAR *)xcpt_entry);
+    xc_reg.ip = OFFOF((void FAR *)xcpt_entry);
+    if (xc_reg.ss)
+        xc_arm();
 }
 
 /* ---- Stufe 1 fuer die osFree-Programme (25.11.2026) ---- */
@@ -1565,6 +2423,7 @@ WORD API LoadLibrary(LPCSTR name)
         if (!call_lib(MKFP(wm[m].seg[wm[m].entcs - 1].sel, wm[m].entip), ds,
                       wm[m].heap)) {
             glogs("LibEntry gescheitert: ", name);
+            tr_dump("LE");                  /* Spur (GUITRACE=1) */
             w16_free(m);
             return 14;
         }
@@ -1576,12 +2435,56 @@ WORD w16_lib_load(LPCSTR name) { return LoadLibrary(name); }
 /* Freigeben: WEP rufen und das Modul loswerden, wenn keiner es mehr hat */
 void API FreeLibrary(WORD h)
 {
-    int m = mod_of_inst(h);
+    if (IS_BMOD(h))
+        return;
+    lib_release(mod_of_inst(h));
+}
+
+BOOL API FreeModule(WORD h)                     /* KERNEL.46, Word 6 */
+{
+    FreeLibrary(h);
+    return 1;
+}
+
+/* TOOLHELP.65 TaskFindHandle(TASKENTRY FAR *, HTASK): Angaben zu einer
+   Task (Word 6 fragt die eigene ab). TASKENTRY: dwSize, hTask, hTask-
+   Parent, hInst, hModule, wSS, wSP, wStackTop, wStackMinimum,
+   wStackBottom, wcEvents, hQueue, szModule[10], wPSPOffset, hNext */
+BOOL API TaskFindHandle(WORD FAR *te, WORD task)
+{
+    struct wtask *k;
+    WORD i;
+    if (!task || task > NWT || !wt[task - 1].used)
+        return 0;
+    k = &wt[task - 1];
+    te[2] = task;
+    te[3] = th_parent(task - 1);                /* hTaskParent           */
+    te[4] = k->hinst;
+    te[5] = k->hmod;
+    te[6] = k->ss;
+    te[7] = k->sp;
+    te[8] = te[9] = te[10] = 0;
+    te[11] = 0;                                 /* wcEvents              */
+    te[12] = 0;                                 /* hQueue                */
+    for (i = 0; i < 9 && k->name[i]; i++)
+        ((char FAR *)(te + 13))[i] = k->name[i];
+    ((char FAR *)(te + 13))[i] = 0;
+    te[18] = 0x100;                             /* wPSPOffset            */
+    te[19] = 0;                                 /* hNext                 */
+    for (i = task; i < NWT; i++)
+        if (wt[i].used) {
+            te[19] = i + 1;
+            break;
+        }
+    return 1;
+}
+
+/* Modul m einmal freigeben (FreeLibrary, beim Laden nachgeladene DLLs) */
+void lib_release(int m)
+{
     WORD o, ds;
     void FAR *wep;
-    if (h >= 0x100 && h < 0x110)
-        return;
-    if (m < 0 || !(wm[m].flags & 0x8000u))
+    if (m < 0 || m >= NMOD || !wm[m].used || !(wm[m].flags & 0x8000u))
         return;
     if (wm[m].refs > 1) {
         wm[m].refs--;
@@ -1607,6 +2510,47 @@ static int fstrchr_s(LPCSTR s, char c)
             return 1;
     return 0;
 }
+/* "REGEDIT [/S] datei.reg" ohne REGEDIT.EXE: AT-DOS hat kein Programm
+   dafuer, die Registry fuehrt die GUI (gui/reg.c). Wie GUI /REG die Datei
+   gleich eintragen - das Setup von Lotus 1-2-3 5.0 meldete sonst "error
+   trying to start Regedit.exe". Nur mit Datei; ohne bleibt es ein
+   Fehler wie bisher. -> 1 = erledigt */
+static const char __far k_regedit[] = "REGEDIT.EXE";
+static const char __far k_regimp[] = "REGEDIT (eingebaut): ";
+static int we_regedit(LPCSTR a)
+{
+    LPCSTR b = we_path, q;
+    WORD h, i;
+    for (q = we_path; *q; q++)
+        if (*q == '\\' || *q == ':')
+            b = q + 1;
+    if (fstricmp(b, k_regedit))
+        return 0;
+    /* Mit Datei immer selbst eintragen (Setups warten nicht auf ein
+       zweites Programm), ohne Datei startet WinExec REGEDIT.EXE. */
+    for (;;) {                          /* Schalter (/S, /V ...) weg     */
+        while (*a == ' ')
+            a++;
+        if (*a != '/' && *a != '-')
+            break;
+        while (*a && *a != ' ')
+            a++;
+    }
+    for (i = 0; a[i] && a[i] != ' ' && i < sizeof(fbuf) - 1; i++)
+        fbuf[i] = a[i];
+    fbuf[i] = 0;
+    if (!i || !(h = seg_new(FAPI_PATHLEN)))
+        return 0;
+    {                                   /* voll machen; reg_import nimmt */
+        LPSTR f = (LPSTR)MKFP(h, 0);    /* fbuf selbst                   */
+        full_path(fbuf, f, FAPI_PATHLEN);
+        glogfs(k_regimp, f);
+        i = reg_import(f) >= 0;
+    }
+    seg_del(h);
+    return i;
+}
+
 WORD API WinExec(LPCSTR cmd, WORD show)
 {
     LPCSTR a;
@@ -1624,13 +2568,61 @@ WORD API WinExec(LPCSTR cmd, WORD show)
     we_path[i] = 0;
     while (*a == ' ')
         a++;
-    if (!task_start(we_path, a, show) || !fx_start(we_path, a))
+    /* erst die Datei suchen (wie LoadModule: aktuelles Verzeichnis,
+       Windows-Verzeichnis, Aufrufer, PATH), dann am Kopf erkennen: ein
+       FX-Programm gleich starten - vorher versuchte der Win16-Lader jede
+       Stelle, scheiterte und schrieb jedes Mal ins GUI.LOG (Rechner: 60 ms
+       auf dem 386) */
+    if (!fstrchr_s(we_path, '\\') && !fstrchr_s(we_path, ':'))
+        path_find(we_path, we_path, sizeof(we_path));
+    else if (we_path[1] == ':' && we_path[2] != '\\') {
+        /* "F:SETUP.EXE": relativ zum aktuellen Verzeichnis von F: wie
+           Windows voll machen - sonst startete nichts, ohne Meldung */
+        full_path(we_path, fbuf, sizeof(fbuf));
+        fstrncpy(we_path, fbuf, sizeof(we_path));
+    }
+    if (we_regedit(a))
         return 33;
-    if (!fstrchr_s(we_path, '\\') && !fstrchr_s(we_path, ':') &&
-        !start_search(we_path, a, show))
+    /* wie Windows: Erfolg = hInstance der neuen Task (> 32) - das Setup
+       von Office 4.3/Excel 5 wartet mit GetModuleUsage darauf (vorher fest
+       33: es hielt ACMSETUP fuer beendet und loeschte dessen Dateien);
+       FX-Programme haben keine hInstance, dort weiter 33 */
+    if ((i = fx_kind(we_path)) <= 0) {
+        i = task_start(we_path, a, show);
+        if (!i)
+            return ts_hinst > 32 ? ts_hinst : 33;
+        /* NE, aber keine Task: nie an CONHOST weiterreichen (das meldete
+           irrefuehrend "Das Programm laesst sich nicht starten", Test des
+           Nutzers mit MSCPYDIS.DLL). Wie LoadModule von Windows: eine DLL
+           wird als Bibliothek geladen (hInstance), sonst Fehler 8 (zu
+           wenig Speicher - haeufigster Grund, Einzelheiten im GUI.LOG) */
+        if (i == 3)
+            return LoadLibrary(we_path);
+        if (i != 2 || fx_kind(we_path) == 0) {
+            i = 8;
+            goto fail;
+        }
+    }
+    fx_show = (BYTE)(show + 1);                 /* wie nCmdShow (gsrv.c) */
+    if (!fx_start(we_path, a)) {
+        /* wie Windows: ein mit WinExec gestartetes Programm laeuft, bis
+           es sein Fenster zeigt, dann kehrt WinExec zurueck - sonst
+           erschien die Shell (FX, nebenlaeufig) erst nach dem naechsten
+           Dialog des Aufrufers und verdeckte ihn (Setup von Office 4.3/
+           Excel 5). Hoechstens 5 s. */
+        if (cur_task >= 0) {
+            WORD t0 = (WORD)DosQTicks();
+            fx_wait = 1;
+            while (fx_wait && (WORD)((WORD)DosQTicks() - t0) < 500)
+                task_yield_to_main();
+            fx_wait = 0;
+        }
         return 33;
+    }
+    i = 2;
+fail:
     glogs("WinExec gescheitert: ", we_path);
-    return 2;
+    return i;
 }
 
 /* ---- Atome: eine Tabelle fuer lokale und globale (wie USER.EXE es fuer
@@ -1681,6 +2673,8 @@ WORD atom_add(LPCSTR s)
     short f;
     if (atom_num(s, &v))
         return v;
+    if (!*s)                                    /* wie Windows: "" -> 0  */
+        return 0;
     if (!atom_sel) {
         atom_sel = seg_new(NATOM * (ATOMLEN + 2));
         if (!atom_sel)
@@ -1786,11 +2780,14 @@ WORD API GetTempFileName(BYTE drv, LPCSTR pre, WORD uniq, LPSTR buf)
     WORD u = uniq, k, l, tries;
     static const char hx[] = "0123456789ABCDEF";
     tmp_dir();
-    if (drv & 0x80) {                           /* TF_FORCEDRIVE        */
-        buf[0] = (char)(drv & 0x7F);
-        buf[1] = ':';
-        buf[2] = '\\';
-        buf[3] = 0;
+    if (drv & 0x80) {                           /* TF_FORCEDRIVE: wie   */
+        buf[0] = (char)(drv & 0x7F);            /* Windows 3.1 "C:~...": */
+        buf[1] = ':';                           /* im aktuellen Verzeich- */
+        buf[2] = 0;                             /* nis des Laufwerks. Office-
+                                                   Setup wechselt erst ins
+                                                   Ziel und haengt den Namen
+                                                   ab Zeichen 3 an (sonst
+                                                   "Pfad ... nicht erstellbar") */
     } else
         fstrncpy(buf, tmpdir, 128);
     l = fstrlen(buf);
@@ -1813,9 +2810,10 @@ WORD API GetTempFileName(BYTE drv, LPCSTR pre, WORD uniq, LPSTR buf)
             _lclose(h);
             continue;                           /* gibt es schon         */
         }
-        h = _lcreat(buf, 0);
-        if (h != 0xFFFF)
-            _lclose(h);
+        h = _lcreat(buf, 0);                    /* scheitert auch, wenn  */
+        if (h == 0xFFFF)                        /* die Datei offen ist   */
+            continue;                           /* (Jet: zwei in einem   */
+        _lclose(h);                             /* Takt) - weiterzaehlen */
         return u;
     }
     return 0;
@@ -1853,3 +2851,191 @@ DWORD API LongPtrAdd(DWORD p, DWORD n)
     DWORD o = (DWORD)LOWORD(p) + n;
     return MAKELONG(LOWORD(o), HIWORD(p) + HIWORD(o) * 8);
 }
+
+/* ---- Zeigerpruefungen wie Windows 3.1 (Excel/OLE pruefen damit jeden
+   uebergebenen Zeiger): Selektor gueltig und lesbar/beschreibbar (VERR/
+   VERW), Bereich innerhalb der Grenze (LSL); Huge-Bereiche ueber die
+   Selektorkette (__AHINCR = 8) ---- */
+#pragma aux verr_ = 0xB8 0x01 0x00 0x0F 0x00 0xE3 0x74 0x02 0x31 0xC0 __parm [__bx] __value [__ax];
+#pragma aux verw_ = 0xB8 0x01 0x00 0x0F 0x00 0xEB 0x74 0x02 0x31 0xC0 __parm [__bx] __value [__ax];
+unsigned verr_(unsigned sel);   /* 1 = lesbar                          */
+unsigned verw_(unsigned sel);   /* 1 = beschreibbar                    */
+static BOOL bad_rng(WORD sel, WORD off, DWORD cb, int wr)
+{
+    for (;;) {
+        DWORD room;
+        if (!sel || !(wr ? verw_(sel) : verr_(sel)))
+            return 1;
+        room = (DWORD)lsl_(sel) + 1 - off;
+        if ((DWORD)lsl_(sel) < off)
+            return 1;
+        if (cb <= room)
+            return 0;
+        cb -= room;
+        sel += 8;
+        off = 0;
+    }
+}
+BOOL API IsBadReadPtr(const void FAR *p, WORD cb) { return cb && bad_rng(SELOF(p), OFFOF(p), cb, 0); }
+BOOL API IsBadWritePtr(void FAR *p, WORD cb) { return cb && bad_rng(SELOF(p), OFFOF(p), cb, 1); }
+BOOL API IsBadHugeReadPtr(const void FAR *p, DWORD cb) { return cb && bad_rng(SELOF(p), OFFOF(p), cb, 0); }
+BOOL API IsBadHugeWritePtr(void FAR *p, DWORD cb) { return cb && bad_rng(SELOF(p), OFFOF(p), cb, 1); }
+/* IsBadCodePtr wie Windows: nur ein Codesegment des Programms (LAR:
+   13-14 DPL 3, 11 Code; auch ausgelagert) mit der Stelle innerhalb.
+   Word 6 haelt Fensterprozeduren als Segmentnummer:Stelle in seinen Daten
+   und rechnet sie nur um, wenn IsBadCodePtr sie ablehnt - 0090h ist bei
+   uns ein lesbarer Kernel-Selektor (VERR allein liess ihn durch) */
+#pragma aux lar_ = 0x0F 0x02 0xC3 0x74 0x02 0x31 0xC0 __parm [__bx] __value [__ax];
+unsigned lar_(unsigned sel);    /* LAR ax,bx; bei Fehler 0             */
+BOOL API IsBadCodePtr(void FAR *p)
+{
+    WORD sel = SELOF(p), ar;
+    if (!sel || (sel & 3) != 3)
+        return 1;
+    ar = lar_(sel);
+    if ((ar & 0x6800u) != 0x6800u)             /* ohne Bit 15: ein ausge-
+                                                   lagertes Codesegment (P = 0,
+                                                   #NP holt es) gilt wie unter
+                                                   Windows - Excel hielt es mit
+                                                   4 MB sonst fuer eine Segment-
+                                                   nummer und rechnete um */
+        return 1;
+    return lsl_(sel) < OFFOF(p);
+}
+BOOL API IsBadStringPtr(const void FAR *p, WORD cb)
+{
+    WORD sel = SELOF(p), off = OFFOF(p), lim;
+    const char FAR *s = p;
+    if (!cb)
+        return 0;
+    if (!sel || !verr_(sel) || (lim = lsl_(sel)) < off)
+        return 1;
+    while (cb--) {
+        if (!*s)
+            return 0;
+        if (OFFOF(s) == lim)
+            return 1;
+        s++;
+    }
+    return 0;
+}
+
+/* Huge-Zeiger weiterruecken (Selektorkette) */
+static void FAR *hstep(void FAR *p, WORD k)
+{
+    WORD o = OFFOF(p) + k;
+    return MKFP(SELOF(p) + (o < OFFOF(p) ? 8 : 0), o);
+}
+/* Stueck bis zur Segmentgrenze, hoechstens 32 KB */
+static WORD hpart(void FAR *a, void FAR *b, DWORD n)
+{
+    DWORD m = 0x8000UL, ra = 0x10000UL - OFFOF(a), rb = 0x10000UL - OFFOF(b);
+    if (ra < m) m = ra;
+    if (rb < m) m = rb;
+    if (n < m) m = n;
+    return (WORD)m;
+}
+void API hmemcpy(void FAR *d, const void FAR *s, DWORD n)
+{
+    while (n) {
+        WORD k = hpart(d, (void FAR *)s, n);
+        fmemmove(d, s, k);
+        d = hstep(d, k);
+        s = hstep((void FAR *)s, k);
+        n -= k;
+    }
+}
+static DWORD h_rw(WORD fn, WORD h, void FAR *p, DWORD n)
+{
+    DWORD got = 0;
+    if (!n)                                     /* 0 Byte: Groesse setzen */
+        return f_rw(fn, h, p, 0) == 0xFFFF ? 0xFFFFFFFFUL : 0;
+    while (n) {
+        WORD k = hpart(p, p, n), r = f_rw(fn, h, p, k);
+        if (r == 0xFFFF)
+            return got ? got : 0xFFFFFFFFUL;
+        got += r;
+        if (r < k)
+            break;
+        p = hstep(p, k);
+        n -= k;
+    }
+    return got;
+}
+DWORD API _hread(WORD h, void FAR *p, DWORD n) { return h_rw(FAPI_READ, h, p, n); }
+DWORD API _hwrite(WORD h, const void FAR *p, DWORD n) { return h_rw(FAPI_WRITE, h, (void FAR *)p, n); }
+
+WORD API GetCurrentPDB(void) { return cur_task >= 0 ? wt[cur_task].psp : 0; }
+BOOL API IsTask(WORD t) { return t && t <= NWT && wt[t - 1].used; }
+void API DirectedYield(WORD t) { (void)t; task_yield_to_main(); }
+/* NetBIOS gibt es nicht: Register-Schnittstelle, AX unveraendert */
+/* LoadModule(Name, LOADPARAMS): Befehlszeile mit Laengenbyte -> WinExec */
+WORD API LoadModule(LPCSTR name, void FAR *lp)
+{
+    static char lm_cmd[FAPI_PATHLEN + 130];
+    WORD i = 0, n, show = 1;
+    while (name[i] && i < FAPI_PATHLEN)
+        lm_cmd[i] = name[i], i++;
+    if (lp && SELOF(lp)) {
+        LPCSTR c = *(LPCSTR FAR *)((BYTE FAR *)lp + 2);
+        WORD FAR *sh = *(WORD FAR * FAR *)((BYTE FAR *)lp + 6);
+        if (c && SELOF(c)) {
+            n = (BYTE)c[0];
+            lm_cmd[i++] = ' ';
+            while (n-- && *++c && *c != '\r' && i < sizeof(lm_cmd) - 1)
+                lm_cmd[i++] = *c;
+        }
+        if (sh && SELOF(sh) && sh[0] == 2)
+            show = sh[1];
+    }
+    lm_cmd[i] = 0;
+    return WinExec(lm_cmd, show);
+}
+
+/* ---- WIN87EM: Gleitkomma-Schnittstelle der Microsoft-C-Laufzeit. Der
+   Rechner hat immer einen Koprozessor (287/387 oder eingebaut) - die
+   Programme benutzen ihn direkt (OSFIXUPs bleiben unangewendet), es
+   bleiben Verwaltungsaufrufe: __fpMath (Register, gcrt.asm), Info,
+   Sichern/Laden des Zustands. Vorlage: Wine dlls/kernel/win87em.c
+   (wine-20020228, X11-Lizenz) ---- */
+WORD API __Win87EmInfo(void FAR *p, WORD n)
+{
+    WORD FAR *w = p;
+    if (n < 12)
+        return 1;
+    w[0] = 0x0650;                              /* Version             */
+    w[1] = 94;                                  /* FSAVE-Bereich       */
+    w[2] = gui_ds;
+    w[3] = 0;
+    w[4] = 1;                                   /* 80x87 vorhanden     */
+    w[5] = 0;
+    return 0;
+}
+#pragma aux fpu_save = "fsave es:[bx]" "fwait" __parm [__es __bx];
+#pragma aux fpu_rest = "frstor es:[bx]" __parm [__es __bx];
+void fpu_save(void FAR *p);
+void fpu_rest(void FAR *p);
+WORD API __Win87EmSave(void FAR *p, WORD n) { if (n < 94) return 1; fpu_save(p); return 0; }
+WORD API __Win87EmRestore(void FAR *p, WORD n) { if (n < 94) return 1; fpu_rest(p); return 0; }
+
+WORD API GetCodeHandle(DWORD fp) { return HIWORD(fp); }
+/* Datei des Moduls, an der Stelle der Ressource geoeffnet (TYPELIB liest
+   die Typbibliothek einer .OLB - 190 KB - so mit _lread) */
+short API AccessResource(WORD hinst, WORD hres)
+{
+    DWORD r;
+    WORD h;
+    int m;
+    if (!(r = rs_of(hinst, hres)))
+        return -1;
+    m = HIWORD(r) - 1;
+    h = f_open(wm[m].path, 0);
+    if (FAPI_FAILED(h))
+        return -1;
+    if (f_seek(h, w16_res_pos(r), 0) == 0xFFFFFFFFUL) {
+        h_close(h);
+        return -1;
+    }
+    return h;
+}
+DWORD API SetSwapAreaSize(WORD n) { return MAKELONG(n, n); }

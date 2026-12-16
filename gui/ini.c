@@ -6,12 +6,13 @@
  * Eine Datei zur Zeit liegt im Speicher (Segment ini_sel, bis INI_MAX Byte);
  * Lesen sucht Abschnitt und Schluessel ohne Gross/klein, Schreiben aendert
  * den Puffer und schreibt die Datei sofort ganz zurueck. Dateinamen ohne
- * Pfad liegen im Windows-Verzeichnis (%WINDIR%, sonst X:\DOS\GUI auf dem
- * Laufwerk von COMSPEC - es wird beim ersten Schreiben angelegt).
+ * Pfad liegen im Windows-Verzeichnis (%WINDIR%, sonst X:\DOS auf dem
+ * Laufwerk der Oberflaeche, bei alten Installationen X:\DOS\GUI - windir).
  */
 #include "gui.h"
 
-#define INI_MAX 32000u
+#define INI_MAX 0xFF00u                /* wie Windows 3.1 bis 64 KB (SETDATA.INI
+                                           von CorelDRAW 5: 53 KB) */
 
 static WORD ini_sel, ini_len;
 static char ini_name[FAPI_PATHLEN];     /* geladene Datei ("" = keine)   */
@@ -48,14 +49,41 @@ char gui_drive(void)
     return drv = 'C';
 }
 
+/* Windows-Verzeichnis (docs/SYSTEM-DATEN.md "Systemverzeichnisse"):
+   %WINDIR%, sonst X:\DOS wie fuer die Befehle (GetSystemDirectory dann
+   X:\DOS\SYSTEM neben den Treibern). Installationen von vor dem
+   14.12.2026 hatten X:\DOS\GUI - liegt dort WIN.INI und in X:\DOS
+   keine, bleibt es dabei (Programme haben den Pfad in ihre INI-Dateien
+   und die Registry geschrieben). */
+static const char __far wd_dos[] = "C:\\DOS";
+static const char __far wd_gui[] = "\\GUI";
+static const char __far wd_ini[] = "\\WIN.INI";
+
+static int wd_has(WORD l)               /* win_dir[0..l) + \WIN.INI da? */
+{
+    WORD h;
+    fstrncpy(win_dir + l, wd_ini, sizeof(win_dir) - l);
+    h = DosOpen(win_dir);
+    win_dir[l] = 0;
+    if (FAPI_FAILED(h))
+        return 0;
+    DosClose(h);
+    return 1;
+}
+
 static void windir(void)
 {
     if (win_dir[0])
         return;
     if (!FAPI_FAILED(DosGetEnv("WINDIR", win_dir, sizeof(win_dir))) && win_dir[0])
         return;
-    fstrncpy(win_dir, "C:\\DOS\\GUI", sizeof(win_dir));
+    fstrncpy(win_dir, wd_dos, sizeof(win_dir));
     win_dir[0] = gui_drive();
+    if (!wd_has(6)) {
+        fstrncpy(win_dir + 6, wd_gui, sizeof(win_dir) - 6);
+        if (!wd_has(10))
+            win_dir[6] = 0;
+    }
 }
 
 WORD API GetWindowsDirectory(LPSTR buf, WORD n)
@@ -66,10 +94,23 @@ WORD API GetWindowsDirectory(LPSTR buf, WORD n)
 }
 WORD API GetSystemDirectory(LPSTR buf, WORD n)
 {
-    WORD l = GetWindowsDirectory(buf, n);
+    static char made;
+    WORD w, l = GetWindowsDirectory(buf, n);
     if (l + 8 < n) {
         fstrncpy(buf + l, "\\SYSTEM", n - l);
         l += 7;
+        /* wie bei Windows muss es das Verzeichnis geben: Office-Setup
+           kopiert DDEML.DLL/COMMDLG.DLL hinein und meldete sonst
+           "Pfad ... nicht erstellbar" (vom Nutzer in 86Box gemeldet) */
+        if (!made) {
+            made = 1;
+            w = fstrlen(win_dir);               /* ohne eigenen Puffer   */
+            if (w + 8 < sizeof(win_dir)) {
+                fstrncpy(win_dir + w, "\\SYSTEM", 8);
+                DosMkDir(win_dir);
+                win_dir[w] = 0;
+            }
+        }
     }
     return l;
 }
@@ -109,10 +150,14 @@ static void ini_load(LPCSTR f)
     h = DosOpen(ini_path);
     if (FAPI_FAILED(h))
         return;
-    r = fapi_sel(FAPI_READ, ini_sel, h, 0, INI_MAX);
+    do {                                /* je Aufruf hoechstens 7000h */
+        r = fapi_sel(FAPI_READ, ini_sel, h, ini_len,
+                     INI_MAX - ini_len > 0x7000u ? 0x7000u : INI_MAX - ini_len);
+        if (FAPI_FAILED(r))
+            break;
+        ini_len += r;
+    } while (r && ini_len < INI_MAX);
     DosClose(h);
-    if (!FAPI_FAILED(r))
-        ini_len = r;
 }
 
 static void ini_save(void)
@@ -134,8 +179,12 @@ static void ini_save(void)
             return;
         }
     }
-    if (ini_len)
-        fapi_sel(FAPI_WRITE, ini_sel, h, 0, ini_len);
+    for (i = 0; i < ini_len; ) {                /* je Aufruf bis 7000h   */
+        WORD n = ini_len - i > 0x7000u ? 0x7000u : ini_len - i;
+        if (FAPI_FAILED(fapi_sel(FAPI_WRITE, ini_sel, h, i, n)))
+            break;
+        i += n;
+    }
     DosClose(h);
 }
 
@@ -206,7 +255,10 @@ static WORD key_find(WORD o, LPCSTR key, WORD FAR *v)
         for (q = a; q < e && IB[q] != '='; q++)
             ;
         if (q < e && same(a, q, key)) {
-            *v = q + 1;
+            /* Windows 3.1 liest den Wert ohne Leerzeichen/Tabs vorn und
+               hinten ("Name=  Wert", "Name = Wert" -> "Wert", gemessen
+               R_KRNL Profile.Roh.*; CorelDRAW 5 NSHELL.LST) */
+            *v = skipsp(q + 1, e);
             return o;
         }
     }
@@ -217,7 +269,9 @@ static WORD key_find(WORD o, LPCSTR key, WORD FAR *v)
 static short copy_val(WORD o, LPSTR buf, short n)
 {
     WORD e = lend(o), k = 0;
-    o = skipsp(o, e);
+    /* vorn kuerzt schon key_find; frisch geschriebene Werte liefert
+       Windows 3.1 bis zum Neuladen ungekuerzt aus dem Zwischenspeicher -
+       das bilden wir nicht nach (abweich.txt) */
     while (e > o && (IB[e - 1] == ' ' || IB[e - 1] == '\t'))
         e--;
     if (e - o >= 2 && (IB[o] == '"' || IB[o] == '\'') && IB[e - 1] == IB[o])
@@ -238,12 +292,20 @@ static const char __far v_intl[] =
 /* Tastatur und Sprache wie nach Setup (deutsch): die Systemsteuerung
    (Laendereinstellungen) sucht die Eintraege in den Listen von SETUP.INF -
    fehlten sie, griff sie ins Leere (Absturz mit Text als Selektor) */
-static const char __far v_kbd[] = "SYSTEM.INI\0keyboard\0keyboard.dll\0kbdgr.dll\0type\04\0subtype\00\0oemansi.bin\0xlat850.bin\0\0";
+static const char __far v_kbd[] = "SYSTEM.INI\0keyboard\0keyboard.dll\0kbdgr.dll\0type\0" "4\0" "subtype\0" "0\0" "oemansi.bin\0xlat850.bin\0\0";
 static const char __far v_boot[] = "SYSTEM.INI\0boot\0language.dll\0langger.dll\0\0";
 static const char __far v_bdesc[] = "SYSTEM.INI\0boot.description\0language.dll\0Deutsch\0keyboard.typ\0Erweiterte 101-/102-Tasten-US oder andere\0\0";
 /* Anschluesse wie nach Setup (Drucker der Systemsteuerung) */
 static const char __far v_ports[] = "WIN.INI\0ports\0LPT1:\0\0LPT2:\0\0LPT3:\0\0COM1:\09600,n,8,1,x\0COM2:\09600,n,8,1,x\0COM3:\09600,n,8,1,x\0COM4:\09600,n,8,1,x\0FILE:\0\0\0";
-static const char __far *const __far v_tab[] = { v_mci, v_ext, v_intl, v_kbd, v_boot, v_bdesc, v_ports };
+/* Systemklaenge wie nach Setup (Klang der Systemsteuerung zeigt die
+   Ereignisse aus diesem Abschnitt; Namen hinter dem Komma) */
+static const char __far v_snd[] = "WIN.INI\0sounds\0SystemDefault\0ding.wav,Standard\0SystemExclamation\0chord.wav,Hinweis\0SystemStart\0tada.wav,Windows-Start\0SystemExit\0chimes.wav,Windows beenden\0SystemHand\0chord.wav,Kritischer Abbruch\0SystemQuestion\0chord.wav,Frage\0SystemAsterisk\0chord.wav,Sternchen\0\0";
+/* Drucker: die eingebauten (print.c), "AT-DOS Laserdrucker" als Standard */
+static const char __far v_dev[] = "WIN.INI\0windows\0device\0AT-DOS Laserdrucker,ATPCL,LPT1:\0\0";
+static const char __far v_devs[] = "WIN.INI\0devices\0AT-DOS Laserdrucker\0ATPCL,LPT1:\0AT-DOS Farbdrucker\0ATPCL,LPT1:\0AT-DOS PostScript-Drucker\0ATPCL,LPT1:\0\0";
+static const char __far v_pports[] = "WIN.INI\0PrinterPorts\0AT-DOS Laserdrucker\0ATPCL,LPT1:,15,45\0AT-DOS Farbdrucker\0ATPCL,LPT1:,15,45\0AT-DOS PostScript-Drucker\0ATPCL,LPT1:,15,45\0\0";
+static const char __far *const __far v_tab[] = { v_mci, v_ext, v_intl, v_kbd, v_boot, v_bdesc, v_ports, v_snd,
+                                                v_dev, v_devs, v_pports };
 static int fseq(const char __far *a, const char FAR *b)
 {
     while (*a && up(*a) == up(*b))
@@ -290,6 +352,62 @@ static short ini_virt(LPCSTR sec, LPCSTR key, LPSTR buf, short n)
     return -1;
 }
 
+/* INI-Zuordnung wie NT (IniFileMapping\win.ini): diese Abschnitte der
+   WIN.INI stehen unter HKEY_CURRENT_USER. Gelesen wird zuerst die
+   Registry (sie gilt, wie bei NT), fehlt der Wert dort, die WIN.INI;
+   geschrieben wird beides - Win16-Programme und der Rueckfall ohne
+   REGSRV lesen weiter die Datei. Abschnitt "windows": einzelne
+   Schluessel wie bei NT unter Mouse/Keyboard/Sound, der Rest unter
+   ...\Windows. Abschnitte ganz lesen (Schluessel 0) nur aus der Datei. */
+static const char __far m_hk[] = "HKEY_CURRENT_USER\\";
+static const char __far m_cp[] = "Control Panel\\";
+/* Paare Name\0Ziel\0 ..., Ende \0 (keine Zeiger: Texte bleiben aus DGROUP) */
+static const char __far m_sec[] = "colors\0Colors\0desktop\0Desktop\0intl\0International\0sounds\0Sounds\0";
+static const char __far m_win[] = "DoubleClickSpeed\0Mouse\0SwapMouseButtons\0Mouse\0KeyboardSpeed\0Keyboard\0KeyboardDelay\0Keyboard\0Beep\0Sound\0";
+static const char __far m_wini[] = "WIN.INI", m_wsec[] = "windows";
+static const char __far m_wnt[] = "Software\\Microsoft\\Windows NT\\CurrentVersion\\Windows";
+static char __far m_path[96];
+static void fcat(char __far *d, const char __far *s)
+{
+    while (*d)
+        d++;
+    while ((*d++ = *s++) != 0)
+        ;
+}
+/* -> Pfad in m_path, 0 = nicht zugeordnet */
+static int ini_map(LPCSTR f, LPCSTR sec, LPCSTR key)
+{
+    WORD l;
+    const char __far *t;
+    const char FAR *fn = f;
+    if (!f || !sec || !key)
+        return 0;
+    for (l = 0; f[l]; l++)
+        if (f[l] == '\\' || f[l] == ':')
+            fn = f + l + 1;
+    if (!fseq(m_wini, fn))
+        return 0;
+    m_path[0] = 0;
+    fcat(m_path, m_hk);
+    if (fseq(m_wsec, sec)) {
+        for (t = m_win; *t; t = fskip(fskip(t)))
+            if (fseq(t, key)) {
+                fcat(m_path, m_cp);
+                fcat(m_path, fskip(t));
+                return 1;
+            }
+        fcat(m_path, m_wnt);
+        return 1;
+    }
+    for (t = m_sec; *t; t = fskip(fskip(t)))
+        if (fseq(t, sec)) {
+            fcat(m_path, m_cp);
+            fcat(m_path, fskip(t));
+            return 1;
+        }
+    return 0;
+}
+
 short API GetPrivateProfileString(LPCSTR sec, LPCSTR key, LPCSTR def,
                                   LPSTR buf, short n, LPCSTR f)
 {
@@ -301,7 +419,12 @@ short API GetPrivateProfileString(LPCSTR sec, LPCSTR key, LPCSTR def,
     }
     if (!buf || n <= 0)
         return 0;
-    buf[0] = 0;
+    /* buf erst beschreiben, wenn feststeht was hinein kommt: Programme
+       geben oft denselben Puffer als Vorgabe und Ziel (Access 2.0: der
+       Titel "Microsoft Access" steht schon im Puffer, TitleBar fehlt in
+       MSACC20.INI) - vorher war der Titel danach leer */
+    if (ini_map(f, sec, key) && !reg_get_str(m_path, key, buf, n))
+        return fstrlen(buf);
     ini_load(f);
     if (!sec) {                                 /* alle Abschnitte       */
         for (o = 0; o < ini_len; o = lnext(o)) {
@@ -317,6 +440,8 @@ short API GetPrivateProfileString(LPCSTR sec, LPCSTR key, LPCSTR def,
     }
     o = sec_find(sec);
     if (o != 0xFFFF && !key) {                  /* alle Schluessel       */
+        /* wie Windows 3.1: nur ganze Namen, jeder mit Null, am Ende eine
+           zweite; passt einer nicht mehr, zwei Nullen und n - 2 zurueck */
         for (; o < ini_len && !is_sec(o); o = lnext(o)) {
             e = lend(o); a = skipsp(o, e);
             if (a >= e || IB[a] == ';')
@@ -327,33 +452,58 @@ short API GetPrivateProfileString(LPCSTR sec, LPCSTR key, LPCSTR def,
                 continue;
             while (q > a && (IB[q - 1] == ' ' || IB[q - 1] == '\t'))
                 q--;
-            for (; a < q && (short)k < n - 2; a++)
+            if ((long)k + (q - a) + 1 > (long)n - 1) {
+                buf[k] = 0;
+                if ((short)k + 1 < n)
+                    buf[k + 1] = 0;
+                return n >= 2 ? n - 2 : 0;
+            }
+            for (; a < q; a++)
                 buf[k++] = IB[a];
             buf[k++] = 0;
         }
         buf[k] = 0;
-        return k ? k - 1 : 0;
+        return k;
     }
     if (o != 0xFFFF && key && key_find(o, key, &v) != 0xFFFF)
         return copy_val(v, buf, n);
     if (o == 0xFFFF && (e = ini_virt(sec, key, buf, n)) != 0xFFFF)
         return e;
-    fstrncpy(buf, def ? def : "", n);
+    if (!def)
+        buf[0] = 0;
+    else if (def != buf)
+        fstrncpy(buf, def, n);
+    else if (fstrlen(buf) >= (WORD)n)          /* Vorgabe = Ziel        */
+        buf[n - 1] = 0;
     return fstrlen(buf);
 }
 
+/* wie Windows 3.1: fehlt der Schluessel, die Vorgabe; sonst die Zahl am
+   Anfang (auch 0x.. sedezimal), Text ohne Zahl ergibt 0 */
 WORD API GetPrivateProfileInt(LPCSTR sec, LPCSTR key, short def, LPCSTR f)
 {
     static char b[16];
+    static const char miss[] = "\x01";
     short i = 0, neg = 0;
     WORD v = 0;
-    if (!GetPrivateProfileString(sec, key, "", b, sizeof(b), f))
+    GetPrivateProfileString(sec, key, miss, b, sizeof(b), f);
+    if (b[0] == 1 && !b[1])
         return def;
-    if (b[0] == '-') neg = 1, i = 1;
-    if (b[i] < '0' || b[i] > '9')
-        return def;
-    for (; b[i] >= '0' && b[i] <= '9'; i++)
-        v = v * 10 + (b[i] - '0');
+    while (b[i] == ' ' || b[i] == '\t')
+        i++;
+    if (b[i] == '-') neg = 1, i++;
+    if (b[i] == '0' && (b[i + 1] == 'x' || b[i + 1] == 'X'))
+        for (i += 2;; i++) {
+            BYTE c = b[i];
+            if (c >= '0' && c <= '9') c -= '0';
+            else if (c >= 'a' && c <= 'f') c -= 'a' - 10;
+            else if (c >= 'A' && c <= 'F') c -= 'A' - 10;
+            else break;
+            v = (v << 4) | c;
+        }
+    else
+        for (; b[i] >= '0' && b[i] <= '9'; i++)
+            v = v * 10 + (b[i] - '0');
     return neg ? (WORD)-(short)v : v;
 }
 
@@ -376,6 +526,8 @@ BOOL API WritePrivateProfileString(LPCSTR sec, LPCSTR key, LPCSTR val, LPCSTR f)
     WORD o, v, ln, k;
     if (!sec)                                   /* Puffer leeren: sofort geschrieben */
         return 1;
+    if (ini_map(f, sec, key))                   /* Registry mitfuehren  */
+        reg_set_str(m_path, key, val);
     ini_load(f);
     if (!ini_sel)
         return 0;
@@ -440,6 +592,110 @@ BOOL API WritePrivateProfileString(LPCSTR sec, LPCSTR key, LPCSTR val, LPCSTR f)
     }
     ini_save();
     return 1;
+}
+
+/* SYSTEM.INI anlegen, wenn sie fehlt (beim Start der GUI): Setup-
+   Programme oeffnen sie wie unter Windows direkt als Datei, um
+   [386Enh]/[drivers] zu ergaenzen - Office-4.2c-Setup meldete sonst
+   "Datei ... SYSTEM.INI konnte nicht geoeffnet werden" (vom Nutzer
+   gemeldet). Inhalt: die Vorgaben oben, dazu die leeren Abschnitte. */
+static const char __far k_sysini[] = "SYSTEM.INI";
+static const char __far k_sysx[] = "[386Enh]\r\n\r\n[drivers]\r\n";
+/* [386Enh] device=vshare.386: das Teilen von Dateien (VSHARE unter
+   Windows 3.1) macht der Kernel. Das Setup von CorelDRAW 5 sucht die
+   Zeile und will sonst VSHARE.386 einrichten und Windows neu starten.
+   Fehlt sie, traegt die GUI sie beim Start ein (Wert mit "vshare" gilt). */
+static const char __far k_enh[] = "386Enh", k_dev[] = "device",
+                        k_vsh[] = "device=vshare.386\r\n";
+static void sys_vshare(void)
+{
+    WORD o, l, v, e;
+    ini_load(k_sysini);
+    if ((o = sec_find(k_enh)) == 0xFFFF)
+        return;
+    for (l = o; (l = key_find(l, k_dev, &v)) != 0xFFFF; l = lnext(l))
+        for (e = lend(l); v + 6 <= e; v++)
+            if (up(IB[v]) == 'V' && up(IB[v + 1]) == 'S' && up(IB[v + 2]) == 'H' &&
+                up(IB[v + 3]) == 'A' && up(IB[v + 4]) == 'R' && up(IB[v + 5]) == 'E')
+                return;
+    if (splice(o, o, k_vsh, sizeof(k_vsh) - 1))
+        ini_save();
+}
+/* WIN.INI anlegen, wenn sie fehlt: unter Windows gibt es sie immer.
+   Das Setup von CorelDRAW 5 schreibt seine WIN.INI-Zeilen
+   ([CorelGraphics5] Dir=, [Extensions]) nur in eine vorhandene Datei,
+   ohne sie startete CORELDRW.EXE nicht. Nur eine Kommentarzeile: die
+   Vorgaben oben gelten nur fuer fehlende Abschnitte (ein leeres
+   [windows] nahm R_PRN den Drucker), die Registry bleibt unberuehrt. */
+static const char __far k_winx[] = "; WIN.INI (AT-DOS)\r\n";
+static void win_ini_def(void)
+{
+    WORD h;
+    ini_full(m_wini);
+    h = DosOpen(ini_path);
+    if (!FAPI_FAILED(h)) {
+        DosClose(h);
+        return;
+    }
+    if (!ini_sel && !(ini_sel = seg_new(INI_MAX + 2)))
+        return;
+    fstrncpy(ini_name, ini_path, sizeof(ini_name));
+    ini_len = 0;
+    if (splice(0, 0, k_winx, sizeof(k_winx) - 1))
+        ini_save();
+}
+void ini_sysdef(void)
+{
+    WORD i, h;
+    const char __far *t;
+    const char __far *sec;
+    win_ini_def();
+    ini_full(k_sysini);
+    h = DosOpen(ini_path);
+    if (!FAPI_FAILED(h)) {
+        DosClose(h);
+        sys_vshare();
+        return;
+    }
+    ini_name[0] = 0;                            /* neu laden: leer       */
+    for (i = 0; i < sizeof(v_tab) / sizeof(v_tab[0]); i++) {
+        t = v_tab[i];
+        if (!fseq(t, k_sysini))
+            continue;
+        sec = fskip(t);
+        for (t = fskip(sec); *t; t = fskip(fskip(t)))
+            WritePrivateProfileString(sec, t, fskip(t), k_sysini);
+    }
+    if (ini_sel && !fstricmp(ini_name, ini_path)) {
+        if (ini_len && splice(ini_len, ini_len, "\r\n", 2)
+            && splice(ini_len, ini_len, k_sysx, sizeof(k_sysx) - 1))
+            ini_save();
+    }
+    sys_vshare();
+}
+
+/* Windows 95: ganzer Abschnitt als "Schluessel=Wert\0...\0" (Kommentare
+   und Leerzeilen weg) */
+short API GetPrivateProfileSection(LPCSTR sec, LPSTR buf, WORD n, LPCSTR f)
+{
+    WORD o, e, a, k = 0;
+    if (!buf || n < 2)
+        return 0;
+    ini_load(f);
+    o = sec ? sec_find(sec) : 0xFFFF;
+    for (; o != 0xFFFF && o < ini_len && !is_sec(o); o = lnext(o)) {
+        e = lend(o);
+        a = skipsp(o, e);
+        if (a >= e || IB[a] == ';')
+            continue;
+        if (e - a + 2 > n - k)
+            break;
+        while (a < e)
+            buf[k++] = IB[a++];
+        buf[k++] = 0;
+    }
+    buf[k] = 0;
+    return k;                                   /* ohne die letzte Null   */
 }
 
 short API GetProfileString(LPCSTR sec, LPCSTR key, LPCSTR def, LPSTR buf, short n)

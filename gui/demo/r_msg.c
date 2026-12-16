@@ -1,0 +1,704 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * AT-DOS - Win16-Vergleichstest R_MSG.EXE (docs/WIN16-TEST.md, Stufe 3):
+ * Nachrichtenfolgen. Eine Fensterprozedur und Unterklassen der Felder
+ * schreiben jede Nachricht in eine Folge ("Fenster:Nachricht(Kurzform)"),
+ * je Fall wird die Folge protokolliert. Faelle: Fokus zwischen Feldern
+ * und Kombinationsfeld, SetCapture/ReleaseCapture, Klick (WM_LBUTTONDOWN/
+ * UP an ein Feld), Sperren, Aktivieren, Zerstoeren. Idee nach den
+ * msg-Tests von Wine (dlls/user32/tests/msg.c, LGPL), Code eigen.
+ * Zeichnen (WM_PAINT, WM_NCPAINT, WM_ERASEBKGND, WM_CTLCOLOR) und
+ * Zeitgeber bleiben aus der Folge: ihr Zeitpunkt haengt am Bildschirm.
+ */
+#include "w16log.h"
+
+static HINSTANCE inst;
+static HWND hw[8];                      /* P A B C CE D Q (Namen unten) */
+static const char nm[] = "PABCEDQ";
+static WNDPROC old_a, old_b, old_c, old_ce;
+static char seq[1600];
+static int nseq, rec;
+
+static char wname(HWND h)
+{
+    int i;
+    if (!h) return '0';
+    for (i = 0; i < 7; i++)
+        if (hw[i] == h) return nm[i];
+    return '?';
+}
+
+static const struct { WORD m; const char *n; } mn[] = {
+    { 0x0001, "CREATE" }, { 0x0002, "DESTROY" }, { 0x0003, "MOVE" },
+    { 0x0005, "SIZE" }, { 0x0006, "ACTIVATE" }, { 0x0007, "SETFOCUS" },
+    { 0x0008, "KILLFOCUS" }, { 0x000A, "ENABLE" }, { 0x000B, "SETREDRAW" },
+    { 0x000C, "SETTEXT" }, { 0x000D, "GETTEXT" }, { 0x000E, "GETTEXTLEN" },
+    { 0x0010, "CLOSE" }, { 0x0018, "SHOWWINDOW" }, { 0x001C, "ACTIVATEAPP" },
+    { 0x001F, "CANCELMODE" }, { 0x0020, "SETCURSOR" },
+    { 0x0021, "MOUSEACTIVATE" }, { 0x0024, "GETMINMAXINFO" },
+    { 0x0030, "SETFONT" }, { 0x0031, "GETFONT" }, { 0x0046, "WPCHANGING" },
+    { 0x0047, "WPCHANGED" }, { 0x0081, "NCCREATE" }, { 0x0082, "NCDESTROY" },
+    { 0x0083, "NCCALCSIZE" }, { 0x0084, "NCHITTEST" },
+    { 0x0086, "NCACTIVATE" }, { 0x0087, "GETDLGCODE" }, { 0x0100, "KEYDOWN" },
+    { 0x0101, "KEYUP" }, { 0x0102, "CHAR" }, { 0x0111, "COMMAND" },
+    { 0x0200, "MOUSEMOVE" }, { 0x0201, "LBDOWN" }, { 0x0202, "LBUP" },
+    { 0x0210, "PARENTNOTIFY" }, { 0x0215, "CAPTURECHANGED" },
+    { 0x0112, "SYSCOMMAND" }, { 0x0013, "QUERYOPEN" }, { 0x0026, "PAINTICON" },
+    { 0x0027, "ICONERASEBKGND" }, { 0x0022, "CHILDACTIVATE" }, { 0, 0 }
+};
+
+static void add(LPCSTR s)
+{
+    while (*s && nseq < (int)sizeof(seq) - 1)
+        seq[nseq++] = *s++;
+    seq[nseq] = 0;
+}
+
+static void note(HWND h, UINT m, WPARAM w, LPARAM l)
+{
+    char b[40];
+    int i;
+    if (!rec || m == 0x000F || m == 0x0085 || m == 0x0014 || m == 0x0019 ||
+        m == 0x0113 || m == 0x0118 || m == 0x0121)
+        return;
+    for (i = 0; mn[i].n && mn[i].m != m; i++)
+        ;
+    if (mn[i].n)
+        wsprintf(b, " %c:%s", wname(h), (LPSTR)mn[i].n);
+    else
+        wsprintf(b, " %c:%04X", wname(h), m);
+    add(b);
+    switch (m) {                        /* Kurzform der Argumente   */
+    case 0x0007: case 0x0008:
+        wsprintf(b, "(%c)", wname((HWND)w)); add(b); break;
+    case 0x0006: case 0x0086: case 0x000A: case 0x0018: case 0x001C:
+        wsprintf(b, "(%u)", LOWORD(w) ? 1 : 0); add(b); break;
+    case 0x0111:
+        wsprintf(b, "(%u/%u)", w, HIWORD(l)); add(b); break;
+    case 0x0210:
+        wsprintf(b, "(%u)", w); add(b); break;
+    case 0x0020:
+        wsprintf(b, "(%c,%d,%X)", wname((HWND)w), (int)LOWORD(l), HIWORD(l)); add(b); break;
+    case 0x0005: case 0x0112:           /* Art bzw. SC_*            */
+        if (w) { wsprintf(b, "(%X)", w); add(b); }
+        break;
+    case 0x0046: case 0x0047:
+        wsprintf(b, "(%X)", ((WINDOWPOS FAR *)l)->flags); add(b); break;
+    case 0x0021:
+        wsprintf(b, "(%d,%X)", (int)LOWORD(l), HIWORD(l)); add(b); break;
+    case 0x0201: case 0x0202:
+        wsprintf(b, "(%X,%d,%d)", w, (int)LOWORD(l), (int)HIWORD(l)); add(b); break;
+    default:
+        if (m >= 0x0400 && m < 0x0500) {    /* EM_/CB_ und interne     */
+            wsprintf(b, "(%X,%lX)", w, l); add(b);
+        }
+    }
+}
+
+LRESULT CALLBACK __export LogProc(HWND h, UINT m, WPARAM w, LPARAM l)
+{
+    note(h, m, w, l);
+    return DefWindowProc(h, m, w, l);
+}
+/* Fokus waehrend WM_KILLFOCUS von A (WinVN): 1 = GetFocus notieren,
+   2 = dazu noch einmal SetFocus auf das neue Fenster (hoechstens 3 mal),
+   3 = SetFocus auf P */
+static int kf_mode, kf_n;
+LRESULT CALLBACK __export SubA(HWND h, UINT m, WPARAM w, LPARAM l)
+{
+    note(h, m, w, l);
+    if (m == WM_KILLFOCUS && kf_mode) {
+        char b[16];
+        wsprintf(b, " A:GF=%c", wname(GetFocus()));
+        add(b);
+        if (kf_mode == 2 && kf_n++ < 3)
+            SetFocus((HWND)w);
+        else if (kf_mode == 3 && kf_n++ < 1)
+            SetFocus(hw[0]);
+    }
+    return CallWindowProc((FARPROC)old_a, h, m, w, l);
+}
+LRESULT CALLBACK __export SubB(HWND h, UINT m, WPARAM w, LPARAM l)
+{ note(h, m, w, l); return CallWindowProc((FARPROC)old_b, h, m, w, l); }
+LRESULT CALLBACK __export SubC(HWND h, UINT m, WPARAM w, LPARAM l)
+{ note(h, m, w, l); return CallWindowProc((FARPROC)old_c, h, m, w, l); }
+LRESULT CALLBACK __export SubCE(HWND h, UINT m, WPARAM w, LPARAM l)
+{ note(h, m, w, l); return CallWindowProc((FARPROC)old_ce, h, m, w, l); }
+
+static void pump(void)
+{
+    MSG m;
+    int n;
+    for (n = 0; n < 100 && PeekMessage(&m, 0, 0, 0, PM_REMOVE); n++) {
+        TranslateMessage(&m);
+        DispatchMessage(&m);
+    }
+}
+
+static void start(void) { pump(); nseq = 0; seq[0] = 0; rec = 1; }
+
+/* Folge in Stuecken zu 8 Eintraegen, dazu Fokus und Capture danach */
+static void stop(LPCSTR k)
+{
+    char key[40], b[40];
+    int i = 0, n = 0, part = 0, s0;
+    pump();
+    rec = 0;
+    while (seq[i]) {
+        s0 = i;
+        for (n = 0; seq[i] && n < 8; ) {
+            i++;
+            if (seq[i] == ' ' || !seq[i])
+                n++;
+        }
+        {
+            char c = seq[i];
+            seq[i] = 0;
+            wsprintf(key, "%s.%d", (LPSTR)k, ++part);
+            lg_raw(key, seq + s0 + 1);
+            seq[i] = c;
+        }
+    }
+    if (!part) {
+        wsprintf(key, "%s.1", (LPSTR)k);
+        lg_raw(key, "-");
+    }
+    wsprintf(key, "%s.danach", (LPSTR)k);
+    wsprintf(b, "Fokus=%c Capture=%c Aktiv=%c", wname(GetFocus()),
+             wname(GetCapture()), wname(GetActiveWindow()));
+    lg_raw(key, b);
+}
+
+static WNDPROC sub(HWND h, FARPROC p)
+{
+    return (WNDPROC)SetWindowLong(h, GWL_WNDPROC, (LONG)p);
+}
+
+/* Klick in ein inaktives MDI-Kind, wenn das Programm den MDI-Client
+   unterklasst hat (PowerPoint 4.0: dessen Prozedur lief bei uns in der
+   Hauptschleife der Oberflaeche, Ausnahme 13). Die Unterklasse merkt sich
+   WM_MDIACTIVATE und ob sie in der eigenen Task laeuft. */
+#pragma aux regcall "^" __parm [__ax] [__bx] [__cx] [__dx] __value [__ax] __modify []
+void __far mouse_event(UINT ax, UINT bx, UINT cx, UINT dx);
+#pragma aux (regcall) mouse_event
+static HWND mdi_cl, mdi_k[2];
+static WNDPROC old_m;
+static int mdi_n, mdi_kid, mdi_task;
+static HTASK my_task;
+LRESULT CALLBACK __export FrameProc(HWND h, UINT m, WPARAM w, LPARAM l)
+{
+    return DefFrameProc(h, mdi_cl, m, w, l);
+}
+LRESULT CALLBACK __export KidProc(HWND h, UINT m, WPARAM w, LPARAM l)
+{
+    return DefMDIChildProc(h, m, w, l);
+}
+LRESULT CALLBACK __export SubM(HWND h, UINT m, WPARAM w, LPARAM l)
+{
+    if (m == WM_MDIACTIVATE) {
+        char b[8];                      /* lokal: Stapel = eigenes DS? */
+        mdi_n++;
+        wsprintf(b, "%d", (int)w);
+        if ((HWND)w == mdi_k[0])
+            mdi_kid = 1;
+        if (GetCurrentTask() == my_task && b[0])
+            mdi_task++;
+    }
+    return CallWindowProc((FARPROC)old_m, h, m, w, l);
+}
+static void click_at(HWND h, int x, int y)
+{
+    POINT p;
+    p.x = x; p.y = y;
+    ClientToScreen(h, &p);
+    SetCursorPos(p.x, p.y);
+    mouse_event(0x0002, 0, 0, 0);
+    mouse_event(0x0004, 0, 0, 0);
+}
+static void t_mdi(HINSTANCE hi)
+{
+    static WNDCLASS wc;
+    CLIENTCREATESTRUCT cc;
+    MDICREATESTRUCT mc;
+    HWND f;
+    MSG m;
+    DWORD t0;
+    int i;
+    my_task = GetCurrentTask();
+    wc.lpfnWndProc = FrameProc; wc.hInstance = hi;
+    wc.hCursor = LoadCursor(0, IDC_ARROW);
+    wc.hbrBackground = (HBRUSH)(COLOR_APPWORKSPACE + 1);
+    wc.lpszClassName = "R_MdiF";
+    RegisterClass(&wc);
+    wc.lpfnWndProc = KidProc;
+    wc.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1);
+    wc.lpszClassName = "R_MdiK";
+    RegisterClass(&wc);
+    f = CreateWindow("R_MdiF", "MDI", WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN | WS_VISIBLE,
+                     20, 20, 420, 300, 0, 0, hi, NULL);
+    cc.hWindowMenu = 0;
+    cc.idFirstChild = 500;
+    mdi_cl = CreateWindow("MDICLIENT", NULL, WS_CHILD | WS_CLIPCHILDREN | WS_VISIBLE,
+                          0, 0, 400, 250, f, (HMENU)1, hi, (LPSTR)&cc);
+    old_m = (WNDPROC)SetWindowLong(mdi_cl, GWL_WNDPROC,
+                                   (LONG)MakeProcInstance((FARPROC)SubM, hi));
+    for (i = 0; i < 2; i++) {
+        mc.szClass = "R_MdiK";
+        mc.szTitle = i ? "K2" : "K1";
+        mc.hOwner = hi;
+        mc.x = i ? 180 : 0; mc.y = 0; mc.cx = 170; mc.cy = 120;
+        mc.style = 0; mc.lParam = 0;
+        mdi_k[i] = (HWND)SendMessage(mdi_cl, WM_MDICREATE, 0, (LPARAM)(LPSTR)&mc);
+    }
+    SetActiveWindow(f);
+    pump();
+    lg_yes("MDI.vorher.K2aktiv",
+           (HWND)LOWORD(SendMessage(mdi_cl, WM_MDIGETACTIVE, 0, 0)) == mdi_k[1]);
+    mdi_n = 0; mdi_kid = 0; mdi_task = 0;
+    click_at(mdi_k[0], 60, 50);
+    t0 = GetTickCount();
+    while (GetTickCount() - t0 < 1500UL) {
+        while (PeekMessage(&m, 0, 0, 0, PM_REMOVE)) {
+            TranslateMessage(&m);
+            DispatchMessage(&m);
+        }
+        Yield();
+    }
+    lg_yes("MDI.Klick.K1aktiv",
+           (HWND)LOWORD(SendMessage(mdi_cl, WM_MDIGETACTIVE, 0, 0)) == mdi_k[0]);
+    lg_yes("MDI.Klick.Client.MDIACTIVATE", mdi_n > 0);
+    lg_yes("MDI.Klick.Client.eigeneTask", mdi_n == 0 || mdi_task == mdi_n);
+    /* Bildlaufleisten des Clients: ein Kind ragt hinaus, dann ein
+       maximiertes Kind (1-2-3 R5 legt sein Tabellenfenster mit
+       WS_MAXIMIZE an - die Leisten des Clients verdeckten sonst seine);
+       Leisten nur mit WS_HSCROLL/WS_VSCROLL beim Anlegen */
+    MoveWindow(mdi_k[1], 300, 0, 170, 120, TRUE);
+    pump();
+    lg_hex("MDI.raus.Leisten", GetWindowLong(mdi_cl, GWL_STYLE) & 0x00300000L);
+    {
+        RECT r;
+        HWND c2, k;
+        char tb[40];
+        c2 = CreateWindow("MDICLIENT", NULL, WS_CHILD | WS_CLIPCHILDREN | WS_VISIBLE |
+                          WS_HSCROLL | WS_VSCROLL, 0, 0, 400, 250, f, (HMENU)2, hi, (LPSTR)&cc);
+        lg_hex("MDI2.neu.Leisten", GetWindowLong(c2, GWL_STYLE) & 0x00300000L);
+        mc.szClass = "R_MdiK";
+        mc.szTitle = "K4";
+        mc.hOwner = hi;
+        mc.x = 300; mc.y = 0; mc.cx = 170; mc.cy = 120;
+        mc.style = 0; mc.lParam = 0;
+        k = (HWND)SendMessage(c2, WM_MDICREATE, 0, (LPARAM)(LPSTR)&mc);
+        pump();
+        lg_hex("MDI2.raus.Leisten", GetWindowLong(c2, GWL_STYLE) & 0x00300000L);
+        mc.szTitle = "K5";
+        mc.x = 10; mc.y = 10; mc.cx = 100; mc.cy = 80;
+        mc.style = WS_MAXIMIZE;
+        k = (HWND)SendMessage(c2, WM_MDICREATE, 0, (LPARAM)(LPSTR)&mc);
+        pump();
+        /* MULTIPAD (SDK): Kind mit WS_MAXIMIZE erscheint maximiert */
+        lg_yes("MDI2.max.gezoomt", IsZoomed(k));
+        GetWindowText(f, tb, sizeof(tb));
+        lg_str("MDI2.max.Rahmentitel", tb);
+        lg_hex("MDI2.max.Leisten", GetWindowLong(c2, GWL_STYLE) & 0x00300000L);
+        GetClientRect(c2, &r);
+        lg_rect("MDI2.max.Client", &r);
+        lg_hex("MDI2.max.aktiv", HIWORD(SendMessage(c2, WM_MDIGETACTIVE, 0, 0)));
+        (void)k;
+        DestroyWindow(c2);
+    }
+    SetWindowLong(mdi_cl, GWL_WNDPROC, (LONG)old_m);
+    DestroyWindow(f);
+    pump();
+}
+
+/* Maximiertes MDI-Kind im Rahmen mit Menue (MULTIPAD, Word, Excel):
+   Windows 3.1 schiebt Titel und Rahmen des Kindes aus dem Bild und haengt
+   Systemfeld (vorn) und Wiederherstellen (hinten) an die Menueleiste */
+static void mmenu(LPCSTR key, HMENU mb)
+{
+    char nm[40];
+    int n = GetMenuItemCount(mb);
+    wsprintf(nm, "MDI3.%s.Anzahl", key);
+    lg_num(nm, n);
+    wsprintf(nm, "MDI3.%s.erster", key);
+    lg_hex(nm, GetMenuState(mb, 0, MF_BYPOSITION));
+    wsprintf(nm, "MDI3.%s.erster.Popup", key);
+    lg_yes(nm, GetSubMenu(mb, 0) != 0);
+    wsprintf(nm, "MDI3.%s.letzter.ID", key);
+    lg_hex(nm, GetMenuItemID(mb, n - 1));
+    wsprintf(nm, "MDI3.%s.letzter", key);
+    lg_hex(nm, GetMenuState(mb, n - 1, MF_BYPOSITION));
+}
+
+static void t_mdimax(HINSTANCE hi)
+{
+    CLIENTCREATESTRUCT cc;
+    MDICREATESTRUCT mc;
+    HWND f, c3, k, sv = mdi_cl;
+    HMENU mb;
+    RECT r, rc;
+    POINT pt;
+    char tb[40];
+    mb = CreateMenu();
+    AppendMenu(mb, MF_STRING, 10, "&Datei");
+    AppendMenu(mb, MF_STRING, 11, "&Hilfe");
+    f = CreateWindow("R_MdiF", "MDI", WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN | WS_VISIBLE,
+                     20, 20, 420, 300, 0, mb, hi, NULL);
+    cc.hWindowMenu = 0;
+    cc.idFirstChild = 600;
+    c3 = CreateWindow("MDICLIENT", NULL, WS_CHILD | WS_CLIPCHILDREN | WS_VISIBLE,
+                      0, 0, 400, 230, f, (HMENU)3, hi, (LPSTR)&cc);
+    mdi_cl = c3;
+    pump();
+    mmenu("vorher", mb);
+    mc.szClass = "R_MdiK";
+    mc.szTitle = "K6";
+    mc.hOwner = hi;
+    mc.x = 10; mc.y = 10; mc.cx = 150; mc.cy = 100;
+    mc.style = WS_MAXIMIZE; mc.lParam = 0;
+    k = (HWND)SendMessage(c3, WM_MDICREATE, 0, (LPARAM)(LPSTR)&mc);
+    pump();
+    mmenu("max", mb);
+    lg_yes("MDI3.max.Menue.gleich", GetMenu(f) == mb);
+    GetWindowRect(k, &r);
+    pt.x = pt.y = 0;
+    ClientToScreen(c3, &pt);
+    lg_yes("MDI3.max.Kind.links.Rand", r.left - pt.x == -GetSystemMetrics(SM_CXFRAME));
+    lg_yes("MDI3.max.Kind.oben.Titel", r.top - pt.y < -GetSystemMetrics(SM_CYCAPTION));
+    {                                   /* Arbeitsbereich des Kindes deckt */
+        POINT q;                        /* den des Clients (eigene Rahmen- */
+        q.x = q.y = 0;                  /* maße von AT-DOS gleichen sich so */
+        ClientToScreen(k, &q);          /* aus)                            */
+        lg_yes("MDI3.max.Kind.Ursprung.gleich", q.x == pt.x && q.y == pt.y);
+    }
+    GetClientRect(k, &r);
+    GetClientRect(c3, &rc);
+    lg_yes("MDI3.max.Kind.Arbeitsbereich.gleich",
+           r.right == rc.right && r.bottom == rc.bottom);
+    SendMessage(c3, WM_MDIRESTORE, (WPARAM)k, 0);
+    pump();
+    mmenu("zurueck", mb);
+    GetWindowText(f, tb, sizeof(tb));
+    lg_str("MDI3.zurueck.Rahmentitel", tb);
+    SendMessage(c3, WM_MDIMAXIMIZE, (WPARAM)k, 0);
+    pump();
+    mmenu("wieder", mb);
+    SendMessage(c3, WM_MDIDESTROY, (WPARAM)k, 0);
+    pump();
+    mmenu("zerstoert", mb);
+    GetWindowText(f, tb, sizeof(tb));
+    lg_str("MDI3.zerstoert.Rahmentitel", tb);
+    DestroyWindow(f);
+    mdi_cl = sv;
+    pump();
+}
+
+/* Fenster erscheint unter dem Mauszeiger: Windows schickt ohne Bewegung
+   WM_SETCURSOR/WM_MOUSEMOVE (SDK-Beispiel INPUT, Zeiger der Klasse) */
+static void wait_pump(DWORD ms)
+{
+    DWORD t = GetTickCount();
+    while (GetTickCount() - t < ms)
+        pump();
+}
+
+static void t_unter(HINSTANCE hi)
+{
+    HWND P;
+    hw[0] = hw[1] = 0;
+    SetCursorPos(250, 250);
+    wait_pump(200);
+    start();
+    P = hw[0] = CreateWindow("R_Log", "Unter", WS_OVERLAPPEDWINDOW | WS_VISIBLE,
+                             100, 100, 300, 200, 0, 0, hi, NULL);
+    wait_pump(300);
+    stop("UnterMaus.Fenster");
+    start();
+    hw[1] = CreateWindow("R_Log", "k", WS_CHILD | WS_VISIBLE | WS_BORDER,
+                         100, 80, 100, 100, P, (HMENU)101, hi, NULL);
+    wait_pump(300);
+    stop("UnterMaus.Kind");
+    start();
+    ShowWindow(hw[1], SW_HIDE);
+    wait_pump(300);
+    stop("UnterMaus.Verstecken");
+    start();
+    wait_pump(300);
+    stop("UnterMaus.still");
+    DestroyWindow(P);
+    hw[0] = hw[1] = 0;
+    SetCursorPos(2, 470);
+}
+
+/* Freigelegter Bereich: ein Kindfenster verschwindet oder rueckt weiter -
+   ungueltig wird nur sein Elternfenster, nicht die Vorfahren darueber
+   (1-2-3 R5 versteckt im WM_PAINT seiner Tabelle das Zellfenster und gibt
+   die Stelle per ValidateRect frei - sonst zeichnen Vorfahren endlos) */
+static void upd(LPCSTR k, HWND h)
+{
+    static char b[48];
+    RECT r;
+    BOOL u = GetUpdateRect(h, &r, FALSE);
+    if (u)
+        wsprintf(b, "%d,%d,%d,%d", r.left, r.top, r.right, r.bottom);
+    else
+        lstrcpy(b, "leer");
+    lg_raw(k, b);
+}
+static void t_expose(HINSTANCE hi)
+{
+    HWND g, p, c;
+    lg_group("USER.Expose");
+    g = CreateWindow("R_Log", "Frei", WS_OVERLAPPEDWINDOW | WS_VISIBLE,
+                     60, 60, 300, 200, 0, 0, hi, NULL);
+    p = CreateWindow("R_Log", "", WS_CHILD | WS_VISIBLE, 10, 10, 200, 120, g, (HMENU)1, hi, NULL);
+    c = CreateWindow("R_Log", "", WS_CHILD | WS_VISIBLE | WS_BORDER, 20, 20, 50, 30, p, (HMENU)2, hi, NULL);
+    UpdateWindow(g); UpdateWindow(p); UpdateWindow(c); pump();
+    upd("vorher.G", g);
+    upd("vorher.P", p);
+    ShowWindow(c, SW_HIDE);
+    upd("hide.G", g);
+    upd("hide.P", p);
+    ValidateRect(p, NULL);
+    upd("hide.valid.G", g);
+    ShowWindow(c, SW_SHOWNA);
+    upd("show.G", g);
+    upd("show.P", p);
+    upd("show.C", c);
+    UpdateWindow(g); UpdateWindow(p); UpdateWindow(c); pump();
+    MoveWindow(c, 80, 20, 50, 30, TRUE);
+    upd("move.G", g);
+    upd("move.P", p);
+    DestroyWindow(g);
+    pump();
+}
+
+/* CREATESTRUCT bei verschachteltem CreateWindow: jedes Fenster behaelt
+   seine Struktur (WordPerfect 6.0 legt in WM_NCCREATE weitere Fenster an
+   und liest danach lpCreateParams) */
+static HWND nest_in;
+static DWORD nest_ncc, nest_cre, nest_inp;
+static int nest_same;
+LRESULT CALLBACK __export NestProc(HWND h, UINT m, WPARAM w, LPARAM l)
+{
+    CREATESTRUCT FAR *c = (CREATESTRUCT FAR *)l;
+    if (m == WM_NCCREATE) {
+        if ((DWORD)c->lpCreateParams == 1) {
+            nest_in = CreateWindow("R_Nest", "innen", WS_POPUP, 0, 0, 10, 10, 0, 0,
+                                   inst, (LPVOID)2L);
+            nest_ncc = (DWORD)c->lpCreateParams;
+        } else {
+            nest_inp = (DWORD)c->lpCreateParams;
+            nest_same = 1;
+        }
+    } else if (m == WM_CREATE && (DWORD)c->lpCreateParams != 2)
+        nest_cre = (DWORD)c->lpCreateParams;
+    return DefWindowProc(h, m, w, l);
+}
+static void t_nest(HINSTANCE hi)
+{
+    WNDCLASS wc;
+    HWND o;
+    lg_group("USER.Nest");
+    wc.style = 0; wc.lpfnWndProc = NestProc; wc.cbClsExtra = 0;
+    wc.cbWndExtra = 0; wc.hInstance = hi; wc.hIcon = 0;
+    wc.hCursor = LoadCursor(0, IDC_ARROW); wc.hbrBackground = 0;
+    wc.lpszMenuName = 0; wc.lpszClassName = "R_Nest";
+    RegisterClass(&wc);
+    o = CreateWindow("R_Nest", "aussen", WS_POPUP, 0, 0, 20, 20, 0, 0, hi, (LPVOID)1L);
+    lg_yes("innen", nest_in != 0);
+    lg_hex("innen.param", nest_inp);
+    lg_hex("aussen.ncc", nest_ncc);
+    lg_hex("aussen.create", nest_cre);
+    lg_yes("innen.nccreate", nest_same);
+    if (nest_in) DestroyWindow(nest_in);
+    if (o) DestroyWindow(o);
+}
+
+int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
+{
+    WNDCLASS wc;
+    HWND P;
+    (void)hp; (void)cmd; (void)show;
+    inst = hi;
+    lg_open(hi, "R_MSG");
+    lg_group("USER.Seq");
+    SetCursorPos(2, 470);               /* Maus weit weg von allen Fenstern */
+    wc.style = 0; wc.lpfnWndProc = LogProc; wc.cbClsExtra = 0;
+    wc.cbWndExtra = 0; wc.hInstance = hi; wc.hIcon = 0;
+    wc.hCursor = LoadCursor(0, IDC_ARROW);
+    wc.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1);
+    wc.lpszMenuName = 0; wc.lpszClassName = "R_Log";
+    RegisterClass(&wc);
+
+    start();
+    P = hw[0] = CreateWindow("R_Log", "Folge", WS_OVERLAPPEDWINDOW | WS_VISIBLE,
+                             100, 100, 300, 200, 0, 0, hi, NULL);
+    stop("CreateWindow.P");
+
+    start();
+    hw[1] = CreateWindow("EDIT", "a", WS_CHILD | WS_VISIBLE | WS_BORDER | ES_AUTOHSCROLL,
+                         10, 10, 100, 20, P, (HMENU)101, hi, NULL);
+    hw[2] = CreateWindow("EDIT", "b", WS_CHILD | WS_VISIBLE | WS_BORDER | ES_AUTOHSCROLL,
+                         10, 40, 100, 20, P, (HMENU)102, hi, NULL);
+    hw[3] = CreateWindow("COMBOBOX", "", WS_CHILD | WS_VISIBLE | CBS_DROPDOWN | WS_VSCROLL,
+                         150, 10, 100, 100, P, (HMENU)103, hi, NULL);
+    hw[4] = GetWindow(hw[3], GW_CHILD);
+    hw[5] = CreateWindow("BUTTON", "d", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+                         150, 60, 60, 24, P, (HMENU)104, hi, NULL);
+    stop("Kinder");
+    lg_yes("Kinder.A", hw[1] != 0);
+    lg_yes("Kinder.B", hw[2] != 0);
+    lg_yes("Kinder.Combo", hw[3] != 0);
+    lg_yes("Kinder.D", hw[5] != 0);
+    lg_yes("Combo.Edit", hw[4] != 0 && GetDlgCtrlID(hw[4]) == 1001);
+    old_a = sub(hw[1], MakeProcInstance((FARPROC)SubA, hi));
+    old_b = sub(hw[2], MakeProcInstance((FARPROC)SubB, hi));
+    old_c = sub(hw[3], MakeProcInstance((FARPROC)SubC, hi));
+    if (hw[4])
+        old_ce = sub(hw[4], MakeProcInstance((FARPROC)SubCE, hi));
+
+    start(); SetFocus(hw[1]); stop("SetFocus.A");
+    start(); SetFocus(hw[2]); stop("SetFocus.B");
+    start(); SetFocus(hw[3]); stop("SetFocus.Combo");
+    start(); SetFocus(hw[1]); stop("SetFocus.A.vonCombo");
+    start(); SetFocus(0); stop("SetFocus.0");
+    start(); SetFocus(hw[1]); stop("SetFocus.A.von0");
+    /* Fokus waehrend WM_KILLFOCUS abfragen bzw. neu setzen */
+    kf_mode = 1; start(); SetFocus(hw[2]); stop("SetFocus.B.GetFocusInKill");
+    SetFocus(hw[1]);
+    kf_mode = 2; kf_n = 0; start(); SetFocus(hw[2]); stop("SetFocus.B.nochmalInKill");
+    lg_num("Seq.SetFocus.B.nochmalInKill.anzahl", kf_n);
+    SetFocus(hw[1]);
+    kf_mode = 3; kf_n = 0; start(); SetFocus(hw[2]); stop("SetFocus.B.PinKill");
+    kf_mode = 0;
+    SetFocus(hw[1]);
+
+    start(); SetCapture(hw[1]); stop("SetCapture.A");
+    start(); ReleaseCapture(); stop("ReleaseCapture.A");
+    start(); SetCapture(hw[4]); stop("SetCapture.CE");
+    start(); SetCapture(hw[2]); stop("SetCapture.B.vonCE");
+    start(); ReleaseCapture(); stop("ReleaseCapture.B");
+
+    /* Klick, wie ihn die Maus ausloest: Fokus auf B, dann A angeklickt */
+    SetFocus(hw[2]);
+    start();
+    SendMessage(hw[1], WM_LBUTTONDOWN, MK_LBUTTON, MAKELONG(5, 5));
+    stop("Klick.A.down");
+    start();
+    SendMessage(hw[1], WM_LBUTTONUP, 0, MAKELONG(5, 5));
+    stop("Klick.A.up");
+    /* Excel-Fall: Feld des Kombinationsfelds hat den Fokus, Klick woanders */
+    start();
+    SendMessage(hw[4], WM_LBUTTONDOWN, MK_LBUTTON, MAKELONG(5, 5));
+    SendMessage(hw[4], WM_LBUTTONUP, 0, MAKELONG(5, 5));
+    stop("Klick.CE");
+    start();
+    SendMessage(hw[2], WM_LBUTTONDOWN, MK_LBUTTON, MAKELONG(5, 5));
+    SendMessage(hw[2], WM_LBUTTONUP, 0, MAKELONG(5, 5));
+    stop("Klick.B.vonCE");
+    start();
+    SetWindowText(hw[3], "xyz");
+    stop("SetWindowText.Combo");
+    start();
+    SendMessage(hw[3], CB_SHOWDROPDOWN, 1, 0);
+    stop("ShowDropDown.1");
+    start();
+    SendMessage(hw[3], CB_SHOWDROPDOWN, 0, 0);
+    stop("ShowDropDown.0");
+    /* offene Liste, Feld hat den Fokus, dann Fokus woanders (Excel) */
+    SetFocus(hw[3]);
+    start();
+    SendMessage(hw[3], CB_SHOWDROPDOWN, 1, 0);
+    stop("ShowDropDown.1.Fokus");
+    start(); SetFocus(hw[1]); stop("SetFocus.A.offen");
+    lg_num("GetDroppedState", (int)SendMessage(hw[3], CB_GETDROPPEDSTATE, 0, 0));
+
+    SetFocus(hw[1]);
+    start(); EnableWindow(hw[1], FALSE); stop("EnableWindow.A.aus");
+    start(); EnableWindow(hw[1], TRUE); stop("EnableWindow.A.an");
+
+    start();
+    hw[6] = CreateWindow("R_Log", "Zweites", WS_OVERLAPPEDWINDOW | WS_VISIBLE,
+                         150, 150, 200, 120, 0, 0, hi, NULL);
+    stop("CreateWindow.Q");
+    start(); SetActiveWindow(P); stop("SetActiveWindow.P");
+    start(); SetFocus(hw[6]); stop("SetFocus.Q");
+    start(); DestroyWindow(hw[6]); hw[6] = 0; stop("DestroyWindow.Q");
+
+    /* Lage aendern: MoveWindow/SetWindowPos am Hauptfenster und am Kind A
+       (WM_WINDOWPOSCHANGING/-CHANGED, WM_NCCALCSIZE, WM_SIZE/WM_MOVE) */
+    start(); MoveWindow(P, 110, 110, 300, 200, TRUE); stop("MoveWindow.P.lage");
+    start(); MoveWindow(P, 110, 110, 300, 200, TRUE); stop("MoveWindow.P.gleich");
+    start(); MoveWindow(P, 110, 110, 320, 210, TRUE); stop("MoveWindow.P.groesse");
+    start(); SetWindowPos(P, 0, 0, 0, 300, 200, SWP_NOMOVE | SWP_NOZORDER);
+    stop("SetWindowPos.P.groesse");
+    start(); SetWindowPos(P, 0, 100, 100, 0, 0, SWP_NOSIZE | SWP_NOZORDER);
+    stop("SetWindowPos.P.lage");
+    start(); SetWindowPos(P, 0, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER);
+    stop("SetWindowPos.P.nichts");
+    start(); SetWindowPos(P, 0, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER |
+                          SWP_NOACTIVATE | 0x0020 /* SWP_FRAMECHANGED */);
+    stop("SetWindowPos.P.rahmen");
+    start(); MoveWindow(hw[1], 12, 10, 100, 20, TRUE); stop("MoveWindow.A.lage");
+    start(); SetWindowPos(hw[1], 0, 0, 0, 104, 22, SWP_NOMOVE | SWP_NOZORDER);
+    stop("SetWindowPos.A.groesse");
+    start(); SetWindowPos(hw[1], (HWND)1, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
+    stop("SetWindowPos.A.unten");
+    start(); SetWindowPos(hw[1], 0, 10, 10, 100, 20, SWP_NOZORDER | SWP_NOACTIVATE);
+    stop("SetWindowPos.A.zurueck");
+    /* Minimieren, Maximieren, Wiederherstellen per ShowWindow */
+    start(); ShowWindow(P, SW_MINIMIZE); stop("ShowWindow.P.min");
+    start(); ShowWindow(P, SW_RESTORE); stop("ShowWindow.P.restore1");
+    start(); ShowWindow(P, SW_MAXIMIZE); stop("ShowWindow.P.max");
+    start(); ShowWindow(P, SW_RESTORE); stop("ShowWindow.P.restore2");
+    start(); SendMessage(P, WM_SYSCOMMAND, SC_MAXIMIZE, 0); stop("SysCommand.P.max");
+    start(); SendMessage(P, WM_SYSCOMMAND, SC_RESTORE, 0); stop("SysCommand.P.restore");
+    /* Verschieben und Groesse per Tastatur (wie mit der Maus: Ende mit
+       SetWindowPos); die Tasten liegen schon in der Schlange */
+    start();
+    PostMessage(P, WM_KEYDOWN, VK_RIGHT, 0);
+    PostMessage(P, WM_KEYDOWN, VK_RETURN, 0);
+    SendMessage(P, WM_SYSCOMMAND, SC_MOVE, 0);
+    stop("SysCommand.P.move");
+    start();
+    PostMessage(P, WM_KEYDOWN, VK_DOWN, 0);     /* Kante waehlen        */
+    PostMessage(P, WM_KEYDOWN, VK_DOWN, 0);     /* 8 Pixel hoeher       */
+    PostMessage(P, WM_KEYDOWN, VK_RETURN, 0);
+    SendMessage(P, WM_SYSCOMMAND, SC_SIZE, 0);
+    stop("SysCommand.P.size");
+    SetFocus(P);
+    {
+        static char b[48];
+        RECT r;
+        GetWindowRect(P, &r);
+        wsprintf(b, "%d,%d,%d,%d", r.left, r.top, r.right, r.bottom);
+        lg_raw("Lage.P", b);
+        GetWindowRect(hw[1], &r);
+        wsprintf(b, "%d,%d,%d,%d", r.left, r.top, r.right, r.bottom);
+        lg_raw("Lage.A", b);
+    }
+
+    SetFocus(hw[2]);
+    start(); DestroyWindow(hw[2]); hw[2] = 0; stop("DestroyWindow.B.fokus");
+    /* Felder anlegen: mehrzeilig mit Text, einzeilig ohne Text */
+    start();
+    hw[2] = CreateWindow("EDIT", "m", WS_CHILD | WS_VISIBLE | WS_BORDER | ES_MULTILINE,
+                         10, 40, 100, 40, P, (HMENU)105, hi, NULL);
+    DestroyWindow(hw[2]);
+    stop("CreateWindow.EDIT.mehrzeilig");
+    start();
+    hw[2] = CreateWindow("EDIT", "", WS_CHILD | WS_VISIBLE | WS_BORDER,
+                         10, 40, 100, 20, P, (HMENU)106, hi, NULL);
+    DestroyWindow(hw[2]);
+    hw[2] = 0;
+    stop("CreateWindow.EDIT.leer");
+    start(); DestroyWindow(P); stop("DestroyWindow.P");
+    t_mdi(hi);
+    t_mdimax(hi);
+    t_unter(hi);
+    t_expose(hi);
+    t_nest(hi);
+    lg_close();
+    return 0;
+}

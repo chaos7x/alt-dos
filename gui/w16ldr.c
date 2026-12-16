@@ -15,23 +15,49 @@
  */
 #include "gui.h"
 
+
 #define STK_EXTRA 8192u           /* zusaetzlicher Stapel je Programm */
 
-struct w16mod wm[NMOD];
+struct w16mod FAR *wm;
+LPCSTR ld_dir;                          /* Verzeichnis des Moduls beim Laden */
+WORD   ld_dlen;
+
+int w16_init(void)
+{
+    WORD sel = seg_new(NMOD * sizeof(struct w16mod));
+    if (!sel)
+        return 1;
+    wm = MKFP(sel, 0);
+    fmemset((void FAR *)wm, 0, NMOD * sizeof(struct w16mod));
+    return 0;
+}
 
 static char lpath[128];
-static WORD lh;                         /* Handle der Datei beim Laden  */
+static WORD lh = 0xFFFF;                /* Handle der Datei beim Laden,
+                                           0xFFFF = keine offen         */
 static unsigned long lpos;
 static BYTE nh[64];                     /* NE-Kopf                       */
 static WORD tsel;                       /* Kopftabellen (Segment)        */
 static WORD tbase;                      /* Dateistelle des NE-Kopfes     */
 static BYTE rb[8 * 32];
+static BYTE mz[64];                     /* MZ-Kopf, nur beim Lesen des
+                                           Kopfes gebraucht (gemeinsam) */
 static WORD nmiss;
 
 #define W(p)    (*(WORD *)(p))
 #define TB(o)   (*(BYTE FAR *)MKFP(tsel, (o)))
 #define TW(o)   (*(WORD FAR *)MKFP(tsel, (o)))
 
+/* Datei des Laders schliessen und vergessen: w16_ord_byname stellt die
+   Stelle nur her, wenn noch eine offen ist - sonst verstellte es mit dem
+   alten Handle die Datei, die das Programm inzwischen unter derselben
+   Nummer offen hat (Lotus 1-2-3 5.0: GetProcAddress mit Namen mitten im
+   Entpacken setzte das Archiv auf eine alte Stelle, "cannot transfer") */
+static void lh_close(void)
+{
+    DosClose(lh);
+    lh = 0xFFFF;
+}
 static int lseek(unsigned long p)
 {
     lpos = p;
@@ -39,6 +65,7 @@ static int lseek(unsigned long p)
 }
 static int lread_near(void *b, WORD n)
 {
+    lpos += n;                          /* Stelle mitzaehlen (w16_ord_byname) */
     return DosRead(lh, b, n) != n;
 }
 static int lread_sel(WORD sel, WORD off, WORD n)
@@ -47,6 +74,7 @@ static int lread_sel(WORD sel, WORD off, WORD n)
     while (n) {
         WORD k = n > 0x4000 ? 0x4000 : n;
         r = fapi_sel(FAPI_READ, sel, lh, off, k);
+        lpos += r;
         if (r != k)
             return 1;
         off += k;
@@ -56,7 +84,7 @@ static int lread_sel(WORD sel, WORD off, WORD n)
 }
 
 /* Eintrag `ord` der Eintragstabelle (Kopie in ent_sel) -> Segment/Offset */
-static int ent_lookup(struct w16mod *w, WORD ord, WORD FAR *seg, WORD FAR *off)
+static int ent_lookup(struct w16mod FAR *w, WORD ord, WORD FAR *seg, WORD FAR *off)
 {
     BYTE FAR *e = MKFP(w->ent_sel, 0);
     WORD i = 0, n, k = 1;
@@ -108,6 +136,28 @@ static void modname(WORD k, char *d)
    Stummel liegen je Modul in einem eigenen Segment, das nach dem Laden
    zu Code wird. */
 BYTE  w16_trace;
+char  tr_dlls[40];      /* SET GUITRACEDLL=VBA,TYPELIB: auch diese DLLs */
+/* Spurnummer 14..15 fuer eine echte DLL aus GUITRACEDLL, sonst 0 (1..13
+   sind die eingebauten Module). Vorsicht:
+   DLLs exportieren auch Daten (GUIDs) - nur Module nennen, deren Importe
+   Funktionen sind. */
+static WORD tr_dllid(const char *mn)
+{
+    WORD k = 14, i = 0, j;
+    while (tr_dlls[i] && k <= 15) {
+        for (j = 0; tr_dlls[i + j] && tr_dlls[i + j] != ',' && mn[j]
+             && (tr_dlls[i + j] | 0x20) == (mn[j] | 0x20); j++)
+            ;
+        if (!mn[j] && (!tr_dlls[i + j] || tr_dlls[i + j] == ','))
+            return k;
+        while (tr_dlls[i] && tr_dlls[i] != ',')
+            i++;
+        if (tr_dlls[i])
+            i++;
+        k++;
+    }
+    return 0;
+}
 WORD  tr_ring[128], tr_pos;
 WORD  tr_dseg;          /* Rueckgaben + Schattenstapel (gcrt.asm TR_*) */
 void __far __cdecl tr_common(void);
@@ -117,7 +167,7 @@ static void FAR *tr_thunk(void FAR *fp, WORD id)
     BYTE FAR *t;
     void FAR *tc = (void FAR *)tr_common;
     if (!tr_dseg) {
-        tr_dseg = seg_new(800 + (NWT + 1) * 256);
+        tr_dseg = seg_new(800 + (NWT + 1) * 512);
         if (!tr_dseg)
             return fp;
     }
@@ -140,6 +190,109 @@ static void FAR *tr_thunk(void FAR *fp, WORD id)
     t[22] = t[23] = 0x90;
     tr_off += 24;
     return MKFP(tr_sel | 3, tr_off - 24);
+}
+WORD API AllocDStoCSAlias(WORD s);
+void FAR *tr_entry(void FAR *fp, WORD id)
+{
+    static WORD cs2;
+    WORD os = tr_sel, oo = tr_off;
+    void FAR *r;
+    static WORD s2, o2;
+    if (!w16_trace || !fp)
+        return fp;
+    if (!s2) {
+        s2 = seg_new(0xFFF0u);
+        cs2 = AllocDStoCSAlias(s2);
+    }
+    tr_sel = s2; tr_off = o2;
+    r = tr_thunk(fp, id);
+    o2 = tr_off;
+    tr_sel = os; tr_off = oo;
+    return MKFP(cs2 | 3, OFFOF(r));
+}
+/* Spaete Bindung (14.12.2026): Ein selbstladendes Modul fragt beim
+   Entpacken per EntryAddrProc nach Eintraegen eines Moduls, das gerade
+   selbst noch seine DLLs laedt (Kreis CDRGFX50 -> CDRFNT50 -> CDRGFX50,
+   CorelDRAW 5). Windows legt die Moduldatenbank vor den Importen an;
+   hier gibt es das Modul erst danach. Statt 0 (der Lader bricht dann ab)
+   bekommt der Modulverweis einen Platzhalter FExxh, EntryAddrProc darauf
+   einen Stummel: push ds; push ax; mov ax,GUI-DS; mov ds,ax; mov ax,Stelle;
+   call far lb_common; pop ax; pop ds; jmp far Ziel. Beim ersten Aufruf
+   traegt lb_resolve das Ziel ein (Modul ist dann geladen). Nur fuer
+   Funktionen - exportierte Daten gingen so nicht. */
+#define NLB 8
+static int ld_find(LPCSTR mn);
+static char __far lb_nm[NLB][9];
+static WORD lb_sel, lb_cs, lb_off;
+void __far __cdecl lb_common(void);
+WORD lb_hmod(LPCSTR mn)
+{
+    WORD i, k;
+    if (ld_find(mn) < 0)                /* nicht im Laden: wirklich fehlend */
+        return 0;
+    for (i = 0; i < NLB && lb_nm[i][0]; i++)
+        if (!fstricmp(lb_nm[i], mn))
+            return 0xFE00 | i;
+    if (i == NLB)
+        return 0;
+    for (k = 0; k < 8 && mn[k]; k++)
+        lb_nm[i][k] = mn[k];
+    lb_nm[i][k] = 0;
+    return 0xFE00 | i;
+}
+/* Platzhalter -> echtes Handle, sobald das Modul da ist (sonst 0) */
+WORD lb_real(WORD h)
+{
+    WORD API GetModuleHandle(LPCSTR name);
+    return (h & 0xFF00) == 0xFE00 && (h & 0xFF) < NLB && lb_nm[h & 0xFF][0] ?
+           GetModuleHandle((LPCSTR)lb_nm[h & 0xFF]) : 0;
+}
+DWORD lb_entry(WORD h, WORD ord)
+{
+    BYTE FAR *t;
+    void FAR *tc = (void FAR *)lb_common;
+    int m = w16_byname(lb_nm[h & 0xFF]);
+    if ((h & 0xFF) >= NLB)
+        return 0;
+    if (m >= 0)
+        return (DWORD)w16_entry(m, ord);
+    if (!lb_sel) {
+        lb_sel = seg_new(0x1000);
+        lb_cs = lb_sel ? AllocDStoCSAlias(lb_sel) : 0;
+        if (!lb_cs)
+            return 0;
+    }
+    if (lb_off > 0x1000 - 32)
+        return 0;
+    t = MKFP(lb_sel, lb_off);
+    t[0] = 0x1E; t[1] = 0x50;
+    t[2] = 0xB8; *(WORD FAR *)(t + 3) = gui_ds;
+    t[5] = 0x8E; t[6] = 0xD8;
+    t[7] = 0xB8; *(WORD FAR *)(t + 8) = lb_off;
+    t[10] = 0x9A; *(WORD FAR *)(t + 11) = OFFOF(tc); *(WORD FAR *)(t + 13) = SELOF(tc);
+    t[15] = 0x58; t[16] = 0x1F;
+    t[17] = 0xEA; *(DWORD FAR *)(t + 18) = 0;
+    t[22] = (BYTE)(h & 0xFF);
+    *(WORD FAR *)(t + 24) = ord;
+    lb_off += 32;
+    if (w16_trace) {
+        static const char __far k1[] = "  spaete Bindung: ", k2[] = "    Nummer ";
+        glogfs(k1, lb_nm[h & 0xFF]);
+        glogfn(k2, ord);
+    }
+    return MAKELONG(lb_off - 32, lb_cs | 3);
+}
+void __far lb_resolve(WORD off)
+{
+    BYTE FAR *t = MKFP(lb_sel, off);
+    int m = w16_byname(lb_nm[t[22]]);
+    void FAR *fp = m >= 0 ? w16_entry(m, *(WORD FAR *)(t + 24)) : 0;
+    if (!fp) {
+        static const char __far k1[] = "spaete Bindung gescheitert: ", k2[] = "  Nummer ";
+        glogfs(k1, lb_nm[t[22]]);
+        glogfn(k2, *(WORD FAR *)(t + 24));
+    }
+    *(DWORD FAR *)(t + 18) = (DWORD)fp;
 }
 /* GUITRACE=2: jeden Aufruf sofort (langsam, nur zur Fehlersuche) */
 void __far tr_logall(WORD id)
@@ -168,10 +321,88 @@ void tr_dump(const char *why)
     }
 }
 
-static int reloc_seg(struct w16mod *w, int s)
+/* F12: je Task die offenen Aufrufe (Schattenstapel, innerster zuletzt) -
+   zeigt, worin eine haengende Task steckt */
+void tr_tasks(void)
+{
+    WORD t, i, d;
+    if (!w16_trace || !tr_dseg)
+        return;
+    for (t = 0; t < NWT; t++) {
+        if (!wt[t].used)
+            continue;
+        d = ((WORD FAR *)MKFP(tr_dseg, 768))[t + 1];
+        glogs("Task ", wt[t].name);
+        glogn(" offene Aufrufe ", d);
+        for (i = 0; i < d && i < 32; i++)
+            glogn("   ", TR_SHOW(*(WORD FAR *)MKFP(tr_dseg, 800 + (t + 1) * 512 + i * 16 + 6) & 0x7FFF));
+    }
+}
+
+#pragma aux lsl_p = 0x0F 0x03 0xC3 0x74 0x02 0x31 0xC0 __parm [__bx] __value [__ax];
+static unsigned lsl_p(unsigned sel);    /* LSL ax,bx; Fehler 0           */
+/* Kette (nicht additiv) bzw. einmal (additiv) eintragen. Die Kette endet
+   bei FFFFh, ausserdem wie bei Windows/Wine, wenn das naechste Glied auf
+   sich selbst zeigt oder ausserhalb des Segments liegt: Delphi 1 (Calmira)
+   legt im Datensegment Selektor-Eintraege ohne Kette an, dort steht im
+   Wort schon Inhalt - ohne die Pruefung lief die Schleife endlos. */
+static void patch_chain(WORD sel, WORD cur, BYTE src, BYTE fl, WORD tsg, WORD toff)
+{
+    WORD nxt, lim = lsl_p(sel);
+    WORD w = (src & 0x0F) == 3 ? 3 : 1;    /* Breite - 1             */
+    for (;;) {
+        BYTE FAR *p;
+        if (cur > lim || lim - cur < w)         /* Glied ausserhalb     */
+            break;
+        p = MKFP(sel, cur);
+        nxt = *(WORD FAR *)p;
+        switch (src & 0x0F) {
+        case 0:
+            if (fl & 4) *p += (BYTE)toff; else *p = (BYTE)toff;
+            break;
+        case 2:
+            *(WORD FAR *)p = tsg;
+            break;
+        case 3:
+            if (fl & 4)
+                *(WORD FAR *)p += toff;
+            else
+                *(WORD FAR *)p = toff;
+            *(WORD FAR *)(p + 2) = tsg;
+            break;
+        case 5:
+            if (fl & 4) *(WORD FAR *)p += toff; else *(WORD FAR *)p = toff;
+            break;
+        default:
+            break;
+        }
+        if (fl & 4 || nxt == 0xFFFF || (src & 0x0F) == 0 || nxt == cur)
+            break;
+        cur = nxt;
+    }
+}
+static void pend_add(WORD sel, WORD cur, BYTE src, BYTE fl, WORD ord, BYTE code, BYTE who);
+static char __far *pend_nm;                     /* Import ueber Namen    */
+/* Module, die gerade laden (aeusserstes zuerst): Importe aus ihnen
+   werden gemerkt und nach ihrem Laden eingetragen (pend_apply) */
+#define NLDS 8
+static char __far ld_name[NLDS][9];
+static BYTE __far ld_ref[NLDS];         /* Verweise aus Kreisen (wie Windows:
+                                           MSCUISTF haelt lcomstf, das das
+                                           Programm wieder freigibt)      */
+static BYTE ld_sp;
+static int ld_find(LPCSTR mn)
+{
+    int i;
+    for (i = 0; i < ld_sp; i++)
+        if (!fstricmp(mn, ld_name[i]))
+            return i;
+    return -1;
+}
+static int reloc_seg(struct w16mod FAR *w, int s)
 {
     static WORD cnt;
-    WORD i, j, src, fl, a, b, tsg, toff, cur, nxt;
+    WORD i, j, src, fl, a, b, tsg, toff, cur;
     static char mn[10];
     WORD isc;
     void FAR *fp;
@@ -207,14 +438,25 @@ static int reloc_seg(struct w16mod *w, int s)
                 fp = exp_find(mn, b, &isc);
                 if (!fp && !isc)
                     fp = w16_entry(w16_byname(mn), b);
+                if (!fp && !isc && (tsg = ld_find(mn)) != (WORD)-1) {
+                    pend_add(sel, cur, (BYTE)src, (BYTE)fl, b, !(w->seg[s].flags & 1), (BYTE)tsg);
+                    continue;
+                }
+                /* Spur nur fuer eingebaute Module: echte DLLs exportieren
+                   auch Daten, oft im Codesegment (z. B. die IIDs von
+                   COMPOBJ) - ein Spur-Thunk davor wurde zur GUID */
                 if (!fp) {
                     glogn(mn, b);
                     nmiss++;
                     fp = (void FAR *)w16_stub;
                 }
-                else if (w16_trace && !isc && !(!fstricmp(mn, "KERNEL") && (b == 91 || b == 102)))
+                else if (w16_trace && !isc && exp_builtin(mn) && !ole_data(mn, b) &&
+                         !(!fstricmp(mn, "KERNEL") && (b == 91 || b == 102 || b == 55 || b == 56)) &&
+                         fstricmp(mn, "WIN87EM"))
                     fp = tr_thunk(fp, TR_ID(exp_builtin(mn), b)
                                   | (!fstricmp(mn, "KERNEL") && (b == 55 || b == 56) ? 0x8000u : 0));
+                else if (w16_trace && !isc && tr_dllid(mn))
+                    fp = tr_thunk(fp, TR_ID(tr_dllid(mn), b));
                 tsg = SELOF(fp);
                 toff = OFFOF(fp);
                 if (isc)
@@ -227,84 +469,954 @@ static int reloc_seg(struct w16mod *w, int s)
                     nm[q] = TB(o + 1 + q);
                 nm[q] = 0;
                 modname(a, mn);
-                glogs("Import ueber Namen fehlt: ", nm);
-                nmiss++;
-                fp = (void FAR *)w16_stub;
+                {
+                    int bi = exp_builtin(mn), mm;
+                    WORD od;
+                    fp = 0;
+                    isc = 0;
+                    if (bi) {
+                        od = exp_byname(bi - 1, nm);
+                        if (od)
+                            fp = exp_find(mn, od, &isc);
+                    } else if ((mm = w16_byname(mn)) >= 0 &&
+                               (od = w16_ord_byname(mm, nm)) != 0)
+                        fp = w16_entry(mm, od);
+                    else if (mm < 0 && (tsg = ld_find(mn)) != (WORD)-1) {
+                        pend_nm = nm;           /* laedt gerade (Kreis)  */
+                        pend_add(sel, cur, (BYTE)src, (BYTE)fl, 0, !(w->seg[s].flags & 1), (BYTE)tsg);
+                        pend_nm = 0;
+                        continue;
+                    }
+                }
+                if (!fp) {
+                    glogs("Import ueber Namen fehlt: ", nm);
+                    nmiss++;
+                    fp = (void FAR *)w16_stub;
+                }
                 tsg = SELOF(fp);
                 toff = OFFOF(fp);
+                if (isc)
+                    tsg = toff;
                 break;
             }
             default:
                 continue;                       /* OSFIXUP               */
             }
-            /* Kette (nicht additiv) bzw. einmal (additiv) */
-            for (;;) {
-                BYTE FAR *p = MKFP(sel, cur);
-                nxt = *(WORD FAR *)p;
-                switch (src & 0x0F) {
-                case 0:
-                    if (fl & 4) *p += (BYTE)toff; else *p = (BYTE)toff;
-                    break;
-                case 2:
-                    *(WORD FAR *)p = tsg;
-                    break;
-                case 3:
-                    if (fl & 4)
-                        *(WORD FAR *)p += toff;
-                    else
-                        *(WORD FAR *)p = toff;
-                    *(WORD FAR *)(p + 2) = tsg;
-                    break;
-                case 5:
-                    if (fl & 4) *(WORD FAR *)p += toff; else *(WORD FAR *)p = toff;
-                    break;
-                default:
-                    break;
-                }
-                if (fl & 4 || nxt == 0xFFFF || (src & 0x0F) == 0)
-                    break;
-                cur = nxt;
-            }
+            patch_chain(sel, cur, src, fl, tsg, toff);
         }
     }
     return 0;
 }
 
-int w16_load(LPCSTR path)
+/* Importe einer DLL aus dem Programm, das sie gerade nachlaedt (Word 6:
+   WWINTL.DLL ruft 54 Funktionen von WINWORD.EXE). Windows legt das Modul
+   des Programms vor seinen DLLs an; hier laden die DLLs zuerst, also
+   merken und nach dem Laden des Programms eintragen (pend_apply) */
+struct pend { WORD sel, cur, ord; BYTE src, fl, code, who; char nm[32]; };
+#define NPEND 256
+static WORD pend_sel, pend_n;
+static void pend_add(WORD sel, WORD cur, BYTE src, BYTE fl, WORD ord, BYTE code, BYTE who)
 {
-    int m, s, rc = -1;
-    struct w16mod *w;
-    WORD tlen, sh, o, len, min, sz, i;
-    static BYTE mz[64];
-    for (m = 0; m < NMOD && wm[m].used; m++)
-        ;
-    if (m == NMOD) {
-        glog("keine freie Modultabelle");
-        return -1;
+    struct pend FAR *p;
+    if (!pend_sel && !(pend_sel = seg_new(NPEND * sizeof(struct pend))))
+        return;
+    if (pend_n >= NPEND)
+        return;
+    p = (struct pend FAR *)MKFP(pend_sel, pend_n * sizeof(struct pend));
+    p->sel = sel; p->cur = cur; p->ord = ord;
+    p->src = src; p->fl = fl; p->code = code; p->who = who;
+    p->nm[0] = 0;
+    if (pend_nm)
+        fstrncpy(p->nm, pend_nm, sizeof(p->nm));
+    pend_n++;
+}
+#pragma aux lar_p = 0x0F 0x02 0xC3 0x74 0x02 0x31 0xC0 __parm [__bx] __value [__ax];
+unsigned lar_p(unsigned sel);           /* LAR ax,bx; Fehler 0           */
+static void pend_apply(int m, BYTE who)
+{
+    WORD i, k = 0;
+    for (i = 0; i < pend_n; i++) {
+        struct pend FAR *p = (struct pend FAR *)MKFP(pend_sel, i * sizeof(struct pend));
+        void FAR *fp;
+        if (p->who != who) {                    /* anderes Modul: bleibt */
+            if (k != i)
+                fmemcpy(MKFP(pend_sel, k * sizeof(struct pend)), (void FAR *)p,
+                        sizeof(struct pend));
+            k++;
+            continue;
+        }
+        if (m < 0)                              /* Laden gescheitert     */
+            continue;
+        fp = w16_entry(m, p->nm[0] ? w16_ord_byname(m, p->nm) : p->ord);
+        if (!fp) {
+            glogn("Import aus dem Programm fehlt: ", p->ord);
+            fp = (void FAR *)w16_stub;
+        }
+        if (p->code && !(lar_p(p->sel) & 0x8000u))
+            continue;                   /* verworfen: np_load loest beim
+                                           Neuladen direkt auf           */
+        if (p->code)
+            fapi_call(FAPI_SEGCTL, SEG_TODATA, p->sel, 0);
+        patch_chain(p->sel, p->cur, p->src, p->fl, SELOF(fp), OFFOF(fp));
+        if (p->code)
+            fapi_call(FAPI_SEGCTL, SEG_TOCODE, p->sel, 0);
     }
-    w = &wm[m];
-    fmemset((void FAR *)w, 0, sizeof(*w));
+    pend_n = k;
+}
+
+/* Prologe exportierter Funktionen einer DLL wie der Lader von Windows:
+   "push ds; pop ax; nop" bzw. "mov ax,ds; nop" wird bei Eintraegen mit
+   gemeinsamen Daten (Flag 2) zu "mov ax, DGROUP" - sonst liefe die DLL
+   mit dem DS des Aufrufers (Excel: XLINTL las seine Tabellen aus dem
+   Datensegment von Excel). Vorlage: Wine NE_FixupSegmentPrologs
+   (wine-20020228, X11-Lizenz). Programme (EXE) bleiben, wie sie sind:
+   ihre Rueckrufe bekommen DS ueber call16. */
+static void fix_prologs(struct w16mod FAR *w, int only)
+{
+    BYTE FAR *e = MKFP(w->ent_sel, 0);
+    WORD p = 0, n, i, dg;
+    if (!(w->flags & 0x8000u) || !w->autodata || w->autodata > w->nseg)
+        return;
+    dg = w->seg[w->autodata - 1].sel;
+    while (p + 2 <= w->ent_len && (n = e[p]) != 0) {
+        BYTE ind = e[p + 1];
+        p += 2;
+        if (!ind)                               /* leere Eintraege      */
+            continue;
+        for (i = 0; i < n && p < w->ent_len; i++) {
+            BYTE fl = e[p], sg;
+            WORD off;
+            BYTE FAR *f;
+            if (ind == 0xFF) {                  /* verschiebbar, 6 Byte  */
+                sg = e[p + 3];
+                off = *(WORD FAR *)(e + p + 4);
+                p += 6;
+            } else {                            /* fest, 3 Byte          */
+                sg = ind;
+                off = *(WORD FAR *)(e + p + 1);
+                p += 3;
+            }
+            if (!(fl & 2) || !sg || sg > w->nseg || (w->seg[sg - 1].flags & 1) ||
+                (only < 0 ? w->seg[sg - 1].lazy != 0 : sg - 1 != only) ||
+                (DWORD)off + 3 > (w->seg[sg - 1].minalloc ? (DWORD)w->seg[sg - 1].minalloc : 0x10000UL))
+                continue;
+            f = MKFP(w->seg[sg - 1].sel, off);
+            if (f[2] != 0x90)
+                continue;
+            if ((f[0] == 0x1E && f[1] == 0x58) || (f[0] == 0x8C && f[1] == 0xD8)) {
+                f[0] = 0xB8;                    /* mov ax, DGROUP        */
+                *(WORD FAR *)(f + 1) = dg;
+            }
+        }
+    }
+}
+
+/* Importierte Module eines NE-Moduls -> Segment: Pfad (128 Byte), dann
+   bei DS_NAMES Zahl und je Name 13 Byte ("NAME.DLL"). Wie Windows laedt
+   der Lader DLLs, die nicht eingebaut sind, vor dem Modul selbst (eigene
+   Imports zuerst, LibEntry ueber LoadLibrary) - Excel/Word bringen OLE2,
+   VBA, SDM usw. mit. Die Kopf-Puffer (nh, lh) sind danach wieder frei. */
+#define DS_NAMES 128
+#define DS_MAX   20
+/* Modulname (residente Namen, Eintrag 0) der zuletzt mit dep_scan
+   gelesenen Datei - Windows sucht Importe nach Modul-, nicht Dateinamen:
+   STRESS.EXE (Modul "stress2") importiert aus STRESS.DLL (Modul STRESS),
+   DBWIN.EXE (DBWINEXE) aus DBWIN.DLL (SDK 3.1) */
+static char __far dep_mod[9];
+static WORD dep_scan(LPCSTR path)
+{
+    WORD sel, n, i, o, l, k, t0, tl, ts = 0;
+    BYTE FAR *d;
+    dep_mod[0] = 0;
+    sel = seg_new(DS_NAMES + 1 + DS_MAX * 13);
+    if (!sel)
+        return 0;
+    d = MKFP(sel, 0);
+    fstrncpy((char FAR *)d, path, DS_NAMES);
+    d[DS_NAMES - 1] = 0;
+    d[DS_NAMES] = 0;
     fstrncpy(lpath, path, sizeof(lpath));
     lh = DosOpen(lpath);
-    if (FAPI_FAILED(lh)) {
-        glogs("nicht gefunden: ", path);
-        return -1;
-    }
-    tsel = 0;
-    nmiss = 0;
+    if (FAPI_FAILED(lh))
+        return sel;
     if (lread_near(mz, 64) || mz[0] != 'M' || mz[1] != 'Z')
         goto out;
     tbase = W(mz + 0x3C);
     if (lseek(tbase) || lread_near(nh, 64) || nh[0] != 'N' || nh[1] != 'E')
         goto out;
-    /* Tabellen vom Kopf bis zum Ende der Eintragstabelle in ein Segment */
+    if (!lseek(tbase + W(nh + 0x26)) && !lread_near(mz, 9) && mz[0] && mz[0] < 9) {
+        for (i = 0; i < mz[0]; i++)
+            dep_mod[i] = mz[1 + i];
+        dep_mod[i] = 0;
+    }
+    n = W(nh + 0x1E);
+    t0 = W(nh + 0x28);
+    tl = W(nh + 4) > t0 ? W(nh + 4) - t0 : 0;
+    if (!n || !tl || tl > 0x4000)
+        goto out;
+    ts = seg_new(tl);
+    if (!ts || lseek(tbase + t0) || lread_sel(ts, 0, tl))
+        goto out;
+    for (i = 0, k = 0; i < n && k < DS_MAX; i++) {
+        char FAR *q = (char FAR *)d + DS_NAMES + 1 + k * 13;
+        WORD j;
+        o = *(WORD FAR *)MKFP(ts, i * 2) + W(nh + 0x2A) - t0;
+        if (o >= tl)
+            continue;
+        l = *(BYTE FAR *)MKFP(ts, o);
+        for (j = 0; j < l && j < 8 && o + 1 + j < tl; j++)
+            q[j] = *(char FAR *)MKFP(ts, o + 1 + j);
+        q[j] = 0;
+        if (!j || exp_builtin(q))
+            continue;
+        fstrncpy(q + j, ".DLL", 5);
+        k++;
+    }
+    d[DS_NAMES] = (BYTE)k;
+out:
+    if (ts)
+        seg_del(ts);
+    lh_close();
+    return sel;
+}
+
+/* fertig geladenes Codesegment zu Code; DISCARDABLE (NE-Flag 1000h) und
+   aus der Datei: der Kernel darf es bei Speichermangel verwerfen statt
+   auslagern (SEG_DISCARD), np_load laedt es beim naechsten Zugriff neu */
+static void seg_code(struct w16seg FAR *g)
+{
+    fapi_call(FAPI_SEGCTL, SEG_TOCODE, g->sel, 0);
+    if (w16_lazy && g->fpos && (g->flags & 0x1000))
+        fapi_call(FAPI_SEGCTL, SEG_DISCARD, g->sel, 0);
+}
+
+/* MZ- und NE-Kopf der offenen Datei (lh) lesen, Tabellen vom Kopf bis
+   zum Ende der Eintragstabelle in ein Segment (tsel) */
+static int hdr_read(void)
+{
+    WORD tlen;
+    if (lread_near(mz, 64) || mz[0] != 'M' || mz[1] != 'Z')
+        return 1;
+    tbase = W(mz + 0x3C);
+    if (lseek(tbase) || lread_near(nh, 64) || nh[0] != 'N' || nh[1] != 'E')
+        return 1;
     tlen = W(nh + 4) + W(nh + 6);
     if (W(nh + 0x2A) > tlen)
         tlen = W(nh + 0x2A) + 0x400;
     if (tlen < 0x40)
         tlen = 0x40;
     tsel = seg_new(tlen);
-    if (!tsel || lseek(tbase) || lread_sel(tsel, 0, tlen))
+    return !tsel || lseek(tbase) || lread_sel(tsel, 0, tlen);
+}
+
+/* Iterierte Daten (Segmentflag 0008h, so legen Borland-Linker das
+   Datensegment von Delphi-1-Programmen ab, z. B. Calmira): Folge von
+   Saetzen { WORD Wiederholungen, WORD Laenge, Laenge Byte }, ausgepackt
+   ab Offset 0. Rohdaten in ein Hilfssegment, dann ausbreiten; mehr als
+   ins Segment passt, wird abgeschnitten. 1 = Fehler. */
+static int seg_iter(WORD sel, WORD len)
+{
+    WORD tmp, i = 0, o = 0, lim = lsl_p(sel), r, n;
+    BYTE FAR *t;
+    if (!len || !(tmp = seg_new(len)))
+        return 1;
+    if (lread_sel(tmp, 0, len)) {
+        seg_del(tmp);
+        return 1;
+    }
+    t = MKFP(tmp, 0);
+    while (len - i >= 4) {
+        r = *(WORD FAR *)(t + i);
+        n = *(WORD FAR *)(t + i + 2);
+        i += 4;
+        if (n > len - i)
+            break;
+        while (r--) {
+            if (!n || o > lim || lim - o < n - 1)
+                break;
+            fmemcpy(MKFP(sel, o), t + i, n);
+            o += n;
+        }
+        i += n;
+    }
+    seg_del(tmp);
+    return 0;
+}
+
+/* Inhalt und Relokationen eines Segments (Datei offen, Kopf in nh/tsel) */
+static int seg_read(struct w16mod FAR *w, int s, WORD o, WORD len, WORD sh)
+{
+    if (lseek((unsigned long)o << sh))
+        return 1;
+    if (w->seg[s].flags & 0x0008) {             /* iterierte Daten       */
+        if (seg_iter(w->seg[s].sel, len))
+            return 1;
+    } else if (len ? lread_sel(w->seg[s].sel, 0, len) :
+              (lread_sel(w->seg[s].sel, 0, 0x8000U) ||
+               lread_sel(w->seg[s].sel, 0x8000U, 0x8000U)))
+        return 1;
+    if (w->seg[s].flags & 0x100)
+        return lseek(((unsigned long)o << sh) + (len ? len : 0x10000UL)) ||
+               reloc_seg(w, s);
+    return 0;
+}
+
+/* Laden bei Bedarf wie Windows (LOADONCALL): Codesegmente ohne PRELOAD
+   (Flag 40h) legt w16_load nur an (Seiten erst beim Zugriff) und setzt
+   P = 0; der erste Zugriff gibt #NP, der Kernel ruft np_entry (gcrt.asm,
+   FAPI_SEGCTL SEG_NPHND) und np_load liest Inhalt und Relokationen nach.
+   Kommt der Zugriff mitten aus dem Lader (LibEntry einer DLL), sichert
+   np_load dessen Kopfpuffer (nh, tsel, lh, Stelle) und stellt sie danach
+   her; np_busy laesst einen zweiten Thread (Ton) warten. Word 6 und
+   Excel 5 lasen vorher 3,2/3,5 MB beim Start. */
+BYTE w16_lazy = 1;                      /* SET GUILAZY=0 schaltet ab      */
+static BYTE np_busy;
+
+/* Eigene Codesegmente von GUI.EXE verwerfbar (6.6, docs/OPTIMIERUNG.md
+   A3, wie Windows bei Code aus der EXE): bei Speichermangel gibt der
+   Kernel sie frei statt sie auszulagern, der naechste Zugriff gibt #NP
+   und gx_reload liest Inhalt und Relokationen neu aus GUI.EXE (Pfad ueber
+   MODULE_NAME mit Kennung 0). Nur Segmente hinter dem, in dem dieser
+   Lader steht (#NP-Weg: gcrt, main, krnl, w16ldr bleiben da), und vor dem
+   ersten mit Win16-Hilfen aus GXFLAGS (-zc: Texte im Code, die der Kernel
+   per Zeiger lesen koennte). GUI.EXE hat nur interne Relokationen. */
+static WORD gx_lo, gx_hi;               /* LDT-Indizes [gx_lo, gx_hi)    */
+static int gx_reload(WORD sel);
+#define GX_SEGTAB(s) (W(nh + 0x22) + ((s) - 1) * 8)     /* in tsel       */
+
+static int gx_open(void)
+{
+    if (FAPI_FAILED(fapi_call(FAPI_MODULE, MODULE_NAME, 0, (WORD)(void *)lpath)))
+        return 1;
+    lh = DosOpen(lpath);
+    tsel = 0;
+    return FAPI_FAILED(lh) || hdr_read();
+}
+
+static void gx_close(void)
+{
+    if (tsel)
+        seg_del(tsel);
+    tsel = 0;
+    if (!FAPI_FAILED(lh))
+        lh_close();
+    lh = 0xFFFF;
+}
+
+void gx_discard(void)
+{
+    WORD i, lo = (SELOF((void FAR *)np_load) >> 3) + 1;
+    WORD hi = SELOF((void FAR *)win_flags) >> 3;
+    if (!w16_lazy || hi <= lo || gx_open()) {
+        gx_close();
+        return;
+    }
+    for (i = lo; i < hi && i - 1 <= W(nh + 0x1C); i++)
+        if (!(TW(GX_SEGTAB(i - 1) + 4) & 1) && TW(GX_SEGTAB(i - 1)))
+            fapi_call(FAPI_SEGCTL, SEG_DISCARD, (i << 3) | 7, 0);
+    gx_close();
+    gx_lo = lo;
+    gx_hi = hi;
+}
+
+/* eigenes Segment neu laden (wie der Kernel-Lader, neload.c reloc) */
+static int gx_reload(WORD sel)
+{
+    WORD s = (sel >> 3) - 1, sh, o, len, fl, n, k, j, src, rf, off, a, b, v, nxt, lim;
+    WORD rs = 0;
+    BYTE FAR *r;
+    BYTE FAR *d;
+    unsigned long rp;
+    int rc = 1;
+    if (gx_open())
+        goto out;
+    sh = W(nh + 0x32) ? W(nh + 0x32) : 9;
+    o = TW(GX_SEGTAB(s));
+    len = TW(GX_SEGTAB(s) + 2);
+    fl = TW(GX_SEGTAB(s) + 4);
+    fapi_call(FAPI_SEGCTL, SEG_TODATA, sel, 0);
+    lim = lsl_p(sel);
+    if (lseek((unsigned long)o << sh) ||
+        (len ? lread_sel(sel, 0, len) :
+               (lread_sel(sel, 0, 0x8000U) || lread_sel(sel, 0x8000U, 0x8000U))))
+        goto out;
+    if (len && lim >= len)
+        fmemset(MKFP(sel, len), 0, lim - len + 1);
+    d = MKFP(sel, 0);
+    if (fl & 0x100) {
+        rp = ((unsigned long)o << sh) + (len ? len : 0x10000UL);
+        if (!(rs = seg_new(8 * 32)) || lseek(rp) || lread_sel(rs, 0, 2))
+            goto out;
+        n = *(WORD FAR *)MKFP(rs, 0);
+        while (n) {
+            k = n > 32 ? 32 : n;
+            if (lread_sel(rs, 0, k * 8))
+                goto out;
+            n -= k;
+            for (r = MKFP(rs, 0); k--; r += 8) {
+                src = r[0];
+                rf = r[1];
+                off = *(WORD FAR *)(r + 2);
+                a = *(WORD FAR *)(r + 4);
+                b = *(WORD FAR *)(r + 6);
+                if ((rf & 3) || (a & 0xFF) == 0xFF || !(a & 0xFF))
+                    goto out;                   /* nur intern, fest      */
+                sel = (((a & 0xFF) + 1) << 3) | 7;
+                for (j = 0; j < 4096; j++) {
+                    if ((unsigned long)off + (src == 3 ? 4 : src == 0 ? 1 : 2) >
+                        (unsigned long)lim + 1)
+                        goto out;
+                    nxt = *(WORD FAR *)(d + off);
+                    v = b;
+                    switch (src) {
+                    case 0:
+                        d[off] = (BYTE)(rf & 4 ? d[off] + v : v);
+                        break;
+                    case 2:
+                        *(WORD FAR *)(d + off) = sel;
+                        break;
+                    case 3:
+                        if (rf & 4)
+                            v += nxt;
+                        *(WORD FAR *)(d + off) = v;
+                        *(WORD FAR *)(d + off + 2) = sel;
+                        break;
+                    case 5:
+                        if (rf & 4)
+                            v += nxt;
+                        *(WORD FAR *)(d + off) = v;
+                        break;
+                    default:
+                        goto out;
+                    }
+                    if ((rf & 4) || src == 0 || nxt == 0xFFFF)
+                        break;
+                    off = nxt;
+                }
+            }
+        }
+    }
+    rc = 0;
+out:
+    if (rs)
+        seg_del(rs);
+    gx_close();
+    sel = ((s + 1) << 3) | 7;
+    fapi_call(FAPI_SEGCTL, SEG_TOCODE, sel, 0);
+    fapi_call(FAPI_SEGCTL, SEG_DISCARD, sel, 0);
+    return rc;
+}
+static int np_read(struct w16mod FAR *w, int s);
+static int sl_np(struct w16mod FAR *w, int s);
+int np_load(WORD sel)
+{
+    int m, s;
+    struct w16mod FAR *w;
+    while (np_busy)
+        DosSleep(1);
+    np_busy = 1;
+    if ((sel >> 3) >= gx_lo && (sel >> 3) < gx_hi) {   /* GUI.EXE selbst */
+        WORD olh = lh, otsel = tsel, otbase = tbase, sv;
+        unsigned long olpos = lpos;
+        int rc = 1;
+        if ((sv = seg_new(64)) != 0) {
+            fmemcpy(MKFP(sv, 0), (void FAR *)nh, 64);
+            rc = gx_reload(sel);
+            fmemcpy((void FAR *)nh, MKFP(sv, 0), 64);
+            seg_del(sv);
+        }
+        lh = olh; tsel = otsel; tbase = otbase; lpos = olpos;
+        np_busy = 0;
+        if (rc) {
+            static const char __far gx_err[] = "GUI.EXE: Segment nicht nachgeladen ";
+            glogfn(gx_err, sel);
+            fapi_call(FAPI_EXIT, 255, 0, 0);
+        }
+        return rc;
+    }
+    for (m = 0; m < NMOD; m++) {
+        w = &wm[m];
+        if (!w->used || !w->seg_sel)
+            continue;
+        for (s = 0; s < w->nseg; s++)
+            if ((w->seg[s].sel | 7) == (sel | 7) && w->seg[s].fpos &&
+                !(w->seg[s].flags & 1))
+                goto found;
+    }
+    np_busy = 0;
+    glogn("  Segment/Selektor ", sel);   /* #NP auf Fremdes */
+    fapi_call(FAPI_EXIT, 255, 0, 0);
+    return 1;
+found:
+    {
+        WORD olh = lh, otsel = tsel, otbase = tbase, onm = nmiss, otr = tr_sel, oto = tr_off, sv;
+        unsigned long olpos = lpos;
+        int rc;
+        sv = seg_new(64);
+        if (!sv)
+            goto bad;
+        fmemcpy(MKFP(sv, 0), (void FAR *)nh, 64);
+        tr_sel = 0;                             /* eigene Spur-Stummel   */
+        rc = np_read(w, s);
+        if (tr_sel)
+            fapi_call(FAPI_SEGCTL, SEG_TOCODE, tr_sel, 0);
+        tr_sel = otr;
+        tr_off = oto;
+        fmemcpy((void FAR *)nh, MKFP(sv, 0), 64);
+        seg_del(sv);
+        lh = olh; tsel = otsel; tbase = otbase; nmiss = onm; lpos = olpos;
+        if (rc)
+            goto bad;
+    }
+    np_busy = 0;
+    return 0;
+bad:
+    glogs("Laden abgebrochen: ", w->path);
+    fapi_call(FAPI_EXIT, 255, 0, 0);
+    return 1;
+}
+static int np_read(struct w16mod FAR *w, int s)
+{
+    WORD sh;
+    int rc = 1;
+    fstrncpy(lpath, w->path, sizeof(lpath));    /* DosOpen nimmt DS */
+    lh = DosOpen(lpath);
+    tsel = 0;
+    if (FAPI_FAILED(lh))
+        return 1;
+    if (hdr_read())
+        goto out;
+    if (w->mdb) {
+        rc = sl_np(w, s);
+        goto out;
+    }
+    sh = W(nh + 0x32);
+    if (!sh)
+        sh = 9;
+    fapi_call(FAPI_SEGCTL, SEG_TODATA, w->seg[s].sel, 0);
+    if (seg_read(w, s, w->seg[s].fpos, w->seg[s].flen, sh))
+        goto out;
+    fix_prologs(w, s);
+    w->seg[s].lazy = 0;
+    seg_code(&w->seg[s]);
+    rc = 0;
+out:
+    if (tsel)
+        seg_del(tsel);
+    lh_close();
+    return rc;
+}
+
+/* Moduldatenbank eines gewoehnlichen Moduls bei Bedarf: unter Windows ist
+   hModule der Selektor des NE-Kopfs im Speicher, und manche Programme
+   lesen darin (GlobalLock(hModule)) - MOVIE.DLL von Lotus 1-2-3 5.0 lief
+   sonst mit 000F:0000 in eine Schutzverletzung. Aufbau wie fuer die
+   selbstladenden (sl_boot2): Kopf und Tabellen bis zum Ende der
+   Eintragstabelle wie in der Datei, Benutzungszaehler, Segmenttabelle mit
+   10-Byte-Eintraegen (Griff hinten), Modulverweise als Handles, OFSTRUCT
+   mit dem Pfad. Der Zustand eines gerade laufenden Ladens (Datei, Kopf)
+   wird gesichert wie in np_load. -> Selektor, 0 = keiner */
+WORD w16_pmdb(int m)
+{
+    struct w16mod FAR *w;
+    WORD olh = lh, otsel = tsel, otbase = tbase, sv, tl, st, of, n, i;
+    unsigned long olpos = lpos;
+    BYTE FAR *mb;
+    if (m < 0 || m >= NMOD || !wm[m].used)
+        return 0;
+    w = &wm[m];
+    if (w->mdb)
+        return w->mdb;
+    if (w->pmdb)
+        return w->pmdb;
+    if (!(sv = seg_new(64)))
+        return 0;
+    fmemcpy(MKFP(sv, 0), (void FAR *)nh, 64);
+    fstrncpy(lpath, w->path, sizeof(lpath));
+    lh = DosOpen(lpath);
+    tsel = 0;
+    if (FAPI_FAILED(lh)) {
+        lh = 0xFFFF;
+        goto out;
+    }
+    if (hdr_read())
+        goto close;
+    tl = (W(nh + 4) + W(nh + 6) + 15) & ~15u;
+    st = tl;
+    of = st + w->nseg * 10;
+    n = of + 8 + 128;
+    if (n < of || !(w->pmdb = seg_new(n)))
+        goto close;
+    mb = MKFP(w->pmdb, 0);
+    fmemset(mb, 0, n);
+    fmemcpy(mb, MKFP(tsel, 0), W(nh + 4) + W(nh + 6));
+    *(WORD FAR *)(mb + 2) = w->refs;            /* Benutzungszaehler     */
+    *(WORD FAR *)(mb + 0x0A) = of;              /* OFSTRUCT der Datei    */
+    *(WORD FAR *)(mb + 0x22) = st;              /* Segmenttabelle        */
+    if (w->autodata && w->autodata <= w->nseg)
+        *(WORD FAR *)(mb + 8) = st + (w->autodata - 1) * 10;
+    for (i = 0; i < w->nseg; i++) {
+        WORD FAR *e = (WORD FAR *)(mb + st + i * 10);
+        WORD fe = W(nh + 0x22) + i * 8;
+        e[0] = TW(fe); e[1] = TW(fe + 2); e[2] = TW(fe + 4); e[3] = TW(fe + 6);
+        e[4] = w->seg_sel ? w->seg[i].sel : 0;
+        if (e[4] && !w->seg[i].lazy)
+            e[2] |= 0x0004;                     /* geladen               */
+    }
+    for (i = 0; i < W(nh + 0x1E); i++) {        /* Modulverweise: Handles */
+        WORD FAR *mr = (WORD FAR *)(mb + W(nh + 0x28)) + i;
+        WORD q = W(nh + 0x2A) + *mr, k;
+        static char __far mn[9];
+        if (W(nh + 0x28) + i * 2 + 2 > W(nh + 4) + W(nh + 6))
+            break;
+        for (k = 0; k < TB(q) && k < 8; k++)
+            mn[k] = TB(q + 1 + k);
+        mn[k] = 0;
+        *mr = GetModuleHandle((LPCSTR)mn);
+    }
+    mb[of] = 8 + (BYTE)fstrlen(w->path);         /* cBytes                */
+    fstrncpy((char FAR *)mb + of + 8, w->path, 128);
+close:
+    if (tsel)
+        seg_del(tsel);
+    lh_close();
+out:
+    fmemcpy((void FAR *)nh, MKFP(sv, 0), 64);
+    seg_del(sv);
+    lh = olh; tsel = otsel; tbase = otbase; lpos = olpos;
+    if (lh != 0xFFFF)
+        lseek(lpos);
+    return w->pmdb;
+}
+
+/* ---- Selbstladende Module (NE-Flag 0800h, 12.12.2026) ----
+   Wie Windows 3.1: der Lader liest nur Segment 1 (mit Relokationen), dort
+   steht der SELFLOADHEADER ("A0", BootApp @4, LoadAppSeg @8, MyAlloc @16,
+   EntryAddrProc @20, ExitProc @24, SetOwner @36). Die drei Dienste traegt
+   er ein, ruft BootApp(hModule, hFile) und fuer jedes weitere Segment
+   LoadAppSeg(hModule, hFile, Nummer) -> Selektor. Der Lader des Programms
+   liest die Segmenttabelle aus der Moduldatenbank (hModule): sie ist hier
+   eine Kopie der Kopftabellen aus der Datei (tsel), die Segmenttabelle mit
+   10-Byte-Eintraegen (Stelle, Laenge, Flags, Mindestgroesse, Handle)
+   dahinter, dazu OFSTRUCT mit dem Pfad. Vorlage: Wine NE_LoadAllSegments/
+   NE_LoadSegment (wine-20020228, X11-Lizenz). CorelDRAW 5, WS_FTP16
+   (Blinker). */
+DWORD API MyAlloc(WORD w, WORD sz, WORD el);
+WORD API GetModuleHandle(LPCSTR name);
+void __cdecl EntryAddrProc(void);   /* gcrt.asm */
+void API FarSetOwner(WORD h, WORD owner);
+long __cdecl call16s(void FAR *fn, WORD ds, WORD nw, WORD NP *w, WORD ss, WORD sp);
+#define SL_STK  0xFF00u                 /* Stapel des Laders (wie Wine)   */
+static int sl_boot2(struct w16mod FAR *w, WORD sh, WORD ss);
+static int sl_boot(struct w16mod FAR *w, WORD sh)
+{
+    /* wie Wine NE_LoadAllSegments: BootApp und LoadAppSeg laufen auf
+       einem eigenen, genullten Segment von 0xFF00 Byte (der OPTLOAD-
+       Lader von CorelDRAW 5 entpackt dort) */
+    WORD ss = seg_new(SL_STK);
+    int rc;
+    if (!ss)
+        return 1;
+    fmemset(MKFP(ss, 0), 0, SL_STK);
+    rc = sl_boot2(w, sh, ss);
+    seg_del(ss);
+    return rc;
+}
+static int sl_boot2(struct w16mod FAR *w, WORD sh, WORD ss)
+{
+    WORD tl = W(nh + 4) + W(nh + 6), st, of, n, i, ds, r;
+    static WORD sw[3];                  /* call16 nimmt DS (SS != DS) */
+    BYTE FAR *mb;
+    BYTE FAR *hd;
+    long x;
+    tl = (tl + 15) & ~15u;
+    st = tl;
+    of = st + w->nseg * 10;
+    n = of + 8 + 128 + W(nh + 0x1E) * 2;        /* + Namen der Modulverweise */
+    if (!(w->mdb = seg_new(n)))
+        return 1;
+    mb = MKFP(w->mdb, 0);
+    fmemcpy(mb, MKFP(tsel, 0), tl);
+    *(WORD FAR *)(mb + 2) = 1;                  /* Benutzungszaehler     */
+    *(WORD FAR *)(mb + 0x0A) = of;              /* OFSTRUCT der Datei    */
+    *(WORD FAR *)(mb + 0x22) = st;              /* Segmenttabelle        */
+    if (w->autodata && w->autodata <= w->nseg)
+        *(WORD FAR *)(mb + 8) = st + (w->autodata - 1) * 10;
+    for (i = 0; i < w->nseg; i++) {
+        WORD FAR *e = (WORD FAR *)(mb + st + i * 10);
+        WORD fe = W(nh + 0x22) + i * 8;
+        e[0] = TW(fe); e[1] = TW(fe + 2); e[2] = TW(fe + 4); e[3] = TW(fe + 6);
+        e[4] = i ? 0 : w->seg[i].sel;   /* wie Wine NE_CreateSegment: nur
+                                           Segment 1, den Rest legt der
+                                           Lader selbst an (MyAlloc)     */
+        if (!i)                         /* Segment 1 ist angelegt und     */
+            e[2] |= 0x0006;             /* geladen - sonst laedt der Lader
+                                           von CDRUTL50.DLL (CorelDRAW 5)
+                                           sich selbst neu und stuerzt   */
+        if (i && w->seg[i].sel) {
+            seg_del(w->seg[i].sel);
+            w->seg[i].sel = 0;
+        }
+    }
+    for (i = 0; i < W(nh + 0x1E); i++) {        /* Modulverweise: wie    */
+        WORD FAR *mr = (WORD FAR *)(mb + W(nh + 0x28)) + i;   /* Windows */
+        WORD q = W(nh + 0x2A) + *mr, k;                       /* Handles */
+        static char mn[9];
+        for (k = 0; k < TB(q) && k < 8; k++)
+            mn[k] = TB(q + 1 + k);
+        mn[k] = 0;
+        ((WORD FAR *)(mb + of + 8 + 128))[i] = *mr;  /* fuer sl_np    */
+        *mr = GetModuleHandle((LPCSTR)mn);
+        if (!*mr)                               /* laedt noch (Kreis)    */
+            *mr = lb_hmod((LPCSTR)mn);
+    }
+    mb[of] = 8 + (BYTE)fstrlen(w->path);         /* cBytes                */
+    fstrncpy((char FAR *)mb + of + 8, w->path, 128);
+    /* Segment 1 wie ueblich, dann die Dienste eintragen */
+    i = TW(W(nh + 0x22));
+    w->seg[0].fpos = 0;                         /* nie bei Bedarf laden  */
+    if (!i || seg_read(w, 0, i, TW(W(nh + 0x22) + 2), sh))
+        return 1;
+    hd = MKFP(w->seg[0].sel, 0);
+    if (hd[0] != 'A' || hd[1] != '0') {
+        glogs("selbstladend ohne A0-Kopf: ", w->path);
+        return 1;
+    }
+    *(DWORD FAR *)(hd + 16) = (DWORD)(void FAR *)MyAlloc;
+    *(DWORD FAR *)(hd + 20) = (DWORD)(void FAR *)EntryAddrProc;
+    *(DWORD FAR *)(hd + 36) = (DWORD)(void FAR *)FarSetOwner;
+    if (!(w->seg[0].flags & 1))
+        fapi_call(FAPI_SEGCTL, SEG_TOCODE, w->seg[0].sel, 0);
+    if (tr_sel) {                               /* Spur-Stummel der      */
+        fapi_call(FAPI_SEGCTL, SEG_TOCODE, tr_sel, 0);  /* Importe vor dem */
+        tr_sel = 0;                             /* ersten Aufruf zu Code */
+    }
+    ds = ss;
+    lpos = 0xFFFFFFFFUL;
+    if (w16_trace) {
+        glogs("selbstladend: ", w->path);
+        glogn("  Moduldatenbank ", w->mdb);
+        for (i = 0; i < w->nseg; i++)
+            glogn("  Segment/Selektor ", ((WORD)(i + 1) << 12) | (w->seg[i].sel >> 3));
+    }
+    sw[0] = w->mdb; sw[1] = lh;
+    call16s(*(void FAR * FAR *)(hd + 4), ds, 2, sw, ss, SL_STK - 0x20);
+    for (i = 1; i < w->nseg; i++)               /* BootApp legte DGROUP an */
+        if (((WORD FAR *)(mb + st + i * 10))[4] &&
+            (((WORD FAR *)(mb + st + i * 10))[4] | 7) != (w->seg[i].sel | 7)) {
+            if (w->seg[i].sel)
+                seg_del(w->seg[i].sel);
+            w->seg[i].sel = ((WORD FAR *)(mb + st + i * 10))[4] | 7;
+            if (w16_trace)
+                glogn("  BootApp: neues Segment ", ((WORD)(i + 1) << 12) | (w->seg[i].sel >> 3));
+        }
+    for (i = 1; i < w->nseg; i++) {
+        if (((WORD FAR *)(mb + st + i * 10))[2] & 0x0004)
+            continue;                   /* schon geladen (wie Wine)       */
+        if (w16_lazy && !(w->seg[i].flags & 0x41) && w->seg[i].sel) {
+            /* LOADONCALL wie Windows (Wine laedt hier alles): LoadAppSeg
+               erst beim ersten Zugriff ueber np_load -> sl_np. Sonst
+               scheitern DLL-Kreise: CDRMAI50 und CDRFNT50 (CorelDRAW 5)
+               importieren voneinander, der Lader findet beim Entpacken
+               den Modulverweis auf die noch nicht geladene andere DLL 0 */
+            w->seg[i].lazy = 1;
+            w->seg[i].fpos = 1;
+            fapi_call(FAPI_SEGCTL, SEG_TOCODE, w->seg[i].sel, 0);
+            fapi_call(FAPI_SEGCTL, SEG_ABSENT, w->seg[i].sel, 0);
+            continue;
+        }
+        sw[0] = w->mdb; sw[1] = lh; sw[2] = i + 1;
+        x = call16s(*(void FAR * FAR *)(hd + 8), ds, 3, sw, ss, SL_STK - 0x20);
+        r = LOWORD(x);
+        if (!r) {
+            glogn("LoadAppSeg gescheitert, Segment ", i + 1);
+            return 1;
+        }
+        if ((r | 7) != (w->seg[i].sel | 7)) {  /* eigener Block des Laders */
+            if (w->seg[i].sel)
+                seg_del(w->seg[i].sel);
+            w->seg[i].sel = r | 7;
+            ((WORD FAR *)(mb + st + i * 10))[4] = r | 7;
+        }
+        w->seg[i].fpos = 0;
+        if (!(w->seg[i].flags & 1) && !(lar_p(r | 7) & 0x0800))
+            fapi_call(FAPI_SEGCTL, SEG_TOCODE, r | 7, 0);
+        if (w16_trace)
+            glogn("  LoadAppSeg -> ", r);
+    }
+    /* DGROUP legt der Lader per MyAlloc nur so gross an, wie die Datei
+       sagt; Stapel und Halde kommen hinzu wie beim normalen Laden (der
+       Startwert von SP rechnet damit) - sonst lag beim Setup von
+       CorelDRAW 5 (_CORINST) ein Puffer hinter der Segmentgrenze */
+    if (w->autodata && w->autodata <= w->nseg && w->seg[w->autodata - 1].sel) {
+        WORD API GlobalReAlloc(WORD h, DWORD size, WORD flags);
+        struct w16seg FAR *g = &w->seg[w->autodata - 1];
+        DWORD need = g->minalloc ? g->minalloc : 0x10000UL;
+        if ((DWORD)lsl_p(g->sel) + 1 < need)
+            GlobalReAlloc(g->sel, need, 0);
+    }
+    return 0;
+}
+
+/* Segment s eines selbstladenden Moduls bei Bedarf (np_read, Datei in lh
+   offen): Modulverweise, die beim Laden 0 waren (DLL-Kreis), nachtragen,
+   dann LoadAppSeg auf einem frischen Laderstapel wie in sl_boot */
+static int sl_np(struct w16mod FAR *w, int s)
+{
+    BYTE FAR *mb = MKFP(w->mdb, 0);
+    BYTE FAR *hd = MKFP(w->seg[0].sel, 0);
+    WORD nm = *(WORD FAR *)(mb + 0x1E), of = *(WORD FAR *)(mb + 0x0A);
+    WORD i, ss, r;
+    static WORD sw[3];
+    long x;
+    for (i = 0; i < nm; i++) {
+        WORD FAR *mr = (WORD FAR *)(mb + *(WORD FAR *)(mb + 0x28)) + i;
+        BYTE FAR *q;
+        static char mn[9];
+        WORD k;
+        if (*mr && (*mr & 0xFF00) != 0xFE00)
+            continue;
+        if (*mr && (k = lb_real(*mr)) != 0) {  /* Platzhalter: jetzt da  */
+            *mr = k;
+            continue;
+        }
+        q = mb + *(WORD FAR *)(mb + 0x2A) + ((WORD FAR *)(mb + of + 8 + 128))[i];
+        for (k = 0; k < q[0] && k < 8; k++)
+            mn[k] = q[1 + k];
+        mn[k] = 0;
+        if (!(*mr = GetModuleHandle((LPCSTR)mn)))
+            *mr = lb_hmod((LPCSTR)mn);
+    }
+    if (!(ss = seg_new(SL_STK)))
+        return 1;
+    fmemset(MKFP(ss, 0), 0, SL_STK);
+    fapi_call(FAPI_SEGCTL, SEG_TODATA, w->seg[s].sel, 0);
+    lpos = 0xFFFFFFFFUL;
+    sw[0] = w->mdb; sw[1] = lh; sw[2] = s + 1;
+    x = call16s(*(void FAR * FAR *)(hd + 8), ss, 3, sw, ss, SL_STK - 0x20);
+    seg_del(ss);
+    r = LOWORD(x);
+    if (w16_trace) {
+        static const char __far k[] = "  LoadAppSeg bei Bedarf -> ";
+        glogfn(k, r);
+    }
+    if (!r) {
+        glogn("LoadAppSeg gescheitert, Segment ", s + 1);
+        return 1;
+    }
+    if ((r | 7) != (w->seg[s].sel | 7)) {       /* sollte nicht sein: der */
+        static const char __far k[] = "  LoadAppSeg: anderer Selektor ";
+        glogfn(k, r);                           /* Code kennt den alten  */
+    }
+    w->seg[s].lazy = 0;
+    if (!(lar_p(w->seg[s].sel | 7) & 0x0800))
+        fapi_call(FAPI_SEGCTL, SEG_TOCODE, w->seg[s].sel | 7, 0);
+    return 0;
+}
+
+/* PatchCodeHandle: Prologe im Codesegment sel setzen (fix_prologs) */
+void w16_patch(WORD sel)
+{
+    int m, s;
+    for (m = 0; m < NMOD; m++)
+        if (wm[m].used && wm[m].seg_sel)
+            for (s = 0; s < wm[m].nseg; s++)
+                if ((wm[m].seg[s].sel | 7) == (sel | 7) && !(wm[m].seg[s].flags & 1)) {
+                    fapi_call(FAPI_SEGCTL, SEG_TODATA, wm[m].seg[s].sel, 0);
+                    fix_prologs(&wm[m], s);
+                    fapi_call(FAPI_SEGCTL, SEG_TOCODE, wm[m].seg[s].sel, 0);
+                    return;
+                }
+}
+
+int w16_load(LPCSTR path0)
+{
+    int m, s, rc = -1;
+    struct w16mod FAR *w;
+    WORD sh, o, len, min, sz, i;
+    WORD dsel = (exp_rescan(), dep_scan(path0));   /* echtes OLE 2 da? */
+    BYTE dl[NDEP];
+    int nd = 0;
+    LPCSTR path = dsel ? (LPCSTR)MKFP(dsel, 0) : path0;
+    BYTE top = 0;                       /* eigener Platz in ld_name       */
+    ds_cache_clear();                   /* neue Codesegmente (call16)     */
+    if (ld_sp < NLDS) {                 /* Namen fuer Importe aus dem     */
+        WORD j, k = 0, e;               /* ladenden Modul merken: Programm */
+        char __far *pn = ld_name[ld_sp]; /* (DLL importiert vom EXE) und  */
+        for (j = 0; path0[j]; j++)      /* Kreise zwischen DLLs (MS Setup: */
+            if (path0[j] == '\\' || path0[j] == ':')  /* MSCOMSTF <-> MSSHLSTF) */
+                k = j + 1;
+        for (e = 0; e < 8 && path0[k + e] && path0[k + e] != '.'; e++)
+            pn[e] = path0[k + e];
+        pn[e] = 0;
+        if (dep_mod[0])                 /* Modulname, wenn lesbar        */
+            fstrncpy(pn, dep_mod, 9);
+        ld_ref[ld_sp] = 0;
+        top = ++ld_sp;
+    }
+    if (dsel) {                                 /* DLLs zuerst          */
+        BYTE FAR *d = MKFP(dsel, 0);
+        LPCSTR old = ld_dir;
+        WORD oldl = ld_dlen, j, k = 0;
+        for (j = 0; d[j]; j++)
+            if (d[j] == '\\')
+                k = j;                          /* Verzeichnis = d[0..k) */
+        for (i = 0; i < d[DS_NAMES]; i++) {
+            char FAR *q = (char FAR *)d + DS_NAMES + 1 + i * 13;
+            WORD h, e;
+            int mm;
+            for (e = 0; q[e] && q[e] != '.'; e++)
+                ;
+            q[e] = 0;
+            mm = w16_byname(q);
+            h = ld_find(q);
+            q[e] = '.';
+            if (mm < 0 && h != (WORD)-1) {      /* laedt gerade (Kreis)  */
+                ld_ref[h]++;
+                continue;
+            }
+            if (mm >= 0) {
+                wm[mm].refs++;
+            } else {
+                ld_dir = k ? (LPCSTR)d : 0;
+                ld_dlen = k;
+                h = w16_lib_load(q);
+                ld_dir = old;
+                ld_dlen = oldl;
+                q[e] = 0;
+                mm = h >= 32 ? w16_byname(q) : -1;
+                q[e] = '.';
+                if (mm < 0) {
+                    glogs("DLL fehlt: ", q);
+                    continue;
+                }
+            }
+            if (nd < NDEP)
+                dl[nd++] = (BYTE)mm;
+        }
+    }
+    for (m = 0; m < NMOD && wm[m].used; m++)
+        ;
+    if (m == NMOD) {
+        glog("keine freie Modultabelle");
+        goto deps;
+    }
+    w = &wm[m];
+    fmemset((void FAR *)w, 0, sizeof(*w));
+    for (i = 0; i < (WORD)nd; i++)
+        w->dep[i] = dl[i];
+    w->ndep = (BYTE)nd;
+    nd = 0;
+    fstrncpy(lpath, path, sizeof(lpath));
+    lh = DosOpen(lpath);
+    if (FAPI_FAILED(lh)) {
+        glogs("nicht gefunden: ", path);
+        tsel = 0;
+        goto out;
+    }
+    tsel = 0;
+    nmiss = 0;
+    if (hdr_read())
         goto out;
     w->used = 1;
     w->refs = 1;
@@ -321,9 +1433,9 @@ int w16_load(LPCSTR path)
     w->sp = W(nh + 0x18);
     w->ss = W(nh + 0x1A);
     w->nseg = W(nh + 0x1C);
-    if (!w->nseg || w->nseg > 255)
+    if (w->nseg > 255)                          /* 0: nur Ressourcen (.OLB) */
         goto out;
-    w->seg_sel = seg_new(w->nseg * sizeof(struct w16seg));
+    w->seg_sel = seg_new(w->nseg ? w->nseg * sizeof(struct w16seg) : 2);
     if (!w->seg_sel)
         goto out;
     w->seg = MKFP(w->seg_sel, 0);
@@ -359,12 +1471,16 @@ int w16_load(LPCSTR path)
             /* Programme bekommen mehr Stapel als im NE-Kopf: USER/GDI/
                COMMDLG laufen hier auf dem Stapel des Programms und sind
                tiefer als unter Windows (PROGMAN: vier verschachtelte
-               Dialoge brauchten mehr als seine 8 KB -> "Stack Overflow") */
+               Dialoge brauchten mehr als seine 8 KB -> "Stack Overflow").
+               Hoechstens die Haelfte des freien Platzes: die Halde muss
+               wie unter Windows bis 64 KB wachsen koennen (WordPerfect 6.0
+               WPINST: 44 KB Daten + 12 KB Stapel, Halde 512 Byte - mit
+               dem ganzen Rest als Stapel scheiterte LocalAlloc beim Start) */
             if (!(w->flags & 0x8000u) && w->stack) {
                 unsigned long room = 0x10000UL - sz32 - w->stack
                                      - (w->heap ? w->heap : 1024);
                 if ((long)room > 0)
-                    w->stack += (WORD)(room > STK_EXTRA ? STK_EXTRA : room);
+                    w->stack += (WORD)(room > 2UL * STK_EXTRA ? STK_EXTRA : room / 2);
             }
             sz32 += w->stack;
             if (w->ss == w->autodata && w->sp == 0)
@@ -379,6 +1495,11 @@ int w16_load(LPCSTR path)
         if (!w->seg[s].sel)
             goto out;
     }
+    if ((w->flags & 0x0800) && w->nseg) {      /* selbstladend          */
+        if (sl_boot(w, sh))
+            goto out;
+        goto loaded;
+    }
     /* Inhalt und Relokationen */
     for (s = 0; s < w->nseg; s++) {
         WORD e = W(nh + 0x22) + s * 8;
@@ -386,21 +1507,31 @@ int w16_load(LPCSTR path)
         len = TW(e + 2);
         if (!o)
             continue;
-        if (lseek((unsigned long)o << sh))
-            goto out;
-        if (len ? lread_sel(w->seg[s].sel, 0, len) :
-                  (lread_sel(w->seg[s].sel, 0, 0x8000U) ||
-                   lread_sel(w->seg[s].sel, 0x8000U, 0x8000U)))
-            goto out;
-        if (w->seg[s].flags & 0x100) {
-            if (lseek(((unsigned long)o << sh) + (len ? len : 0x10000UL)) ||
-                reloc_seg(w, s))
-                goto out;
+        w->seg[s].flen = len;
+        w->seg[s].fpos = o;
+        if (w16_lazy && !(w->seg[s].flags & 0x41)) {
+            w->seg[s].lazy = o;                 /* Code ohne PRELOAD     */
+            continue;
         }
+        if (seg_read(w, s, o, len, sh))
+            goto out;
     }
+    fix_prologs(w, -1);
     for (s = 0; s < w->nseg; s++)
-        if (!(w->seg[s].flags & 1))
-            fapi_call(FAPI_SEGCTL, SEG_TOCODE, w->seg[s].sel, 0);
+        if (!(w->seg[s].flags & 1)) {           /* erst Code (die CPU prueft
+                                                   den Typ vor P), dann P = 0 */
+            if (w->seg[s].lazy) {
+                fapi_call(FAPI_SEGCTL, SEG_TOCODE, w->seg[s].sel, 0);
+                fapi_call(FAPI_SEGCTL, SEG_ABSENT, w->seg[s].sel, 0);
+                if (w->seg[s].flags & 0x1000)   /* gleich verwerfbar: die */
+                    fapi_call(FAPI_SEGCTL, SEG_DISCARD, w->seg[s].sel, 0);
+            } else                              /* Seiten zaehlen nicht als
+                                                   Zusage (Excel 5 auf 4 MB:
+                                                   6,7 MB, PRINT startete
+                                                   daneben nicht mehr) */
+                seg_code(&w->seg[s]);
+        }
+loaded:
     if (tr_sel) {                               /* Spur: Stummel zu Code */
         fapi_call(FAPI_SEGCTL, SEG_TOCODE, tr_sel, 0);
         tr_sel = 0;
@@ -419,34 +1550,63 @@ out:
         glogs("Laden abgebrochen: ", path);
     if (tsel)
         seg_del(tsel);
-    DosClose(lh);
+    lh_close();
     if (rc < 0 && w->used)
-        w16_free(m);
+        w16_free(m);                            /* gibt auch dep[] frei  */
+    else if (rc < 0) {
+        for (i = 0; i < w->ndep; i++)
+            lib_release(w->dep[i]);
+        w->ndep = 0;
+    }
+deps:
+    for (i = 0; i < (WORD)nd; i++)              /* ohne Platz: zurueck   */
+        lib_release(dl[i]);
+    if (dsel)
+        seg_del(dsel);
+    if (top) {
+        if (pend_n)
+            pend_apply(rc, (BYTE)(top - 1));
+        if (rc >= 0)
+            wm[rc].refs += ld_ref[top - 1];
+        ld_sp = top - 1;
+    }
     return rc;
 }
 
 void w16_free(int m)
 {
-    struct w16mod *w = &wm[m];
+    struct w16mod FAR *w = &wm[m];
     int s;
+    ds_cache_clear();                   /* Codesegmente werden frei      */
     if (!w->used || --w->refs)
         return;
+    th_notify(6, m + 1);                        /* NFY_DELMODULE         */
+    if (w->seg_sel && w->autodata)
+        user_mod_free(w->seg[w->autodata - 1].sel);
     for (s = 0; w->seg_sel && s < w->nseg; s++)
         if (w->seg[s].sel) {
+            th_drop_sel(w->seg[s].sel);
             fapi_call(FAPI_SEGCTL, SEG_TODATA, w->seg[s].sel, 0);
             seg_del(w->seg[s].sel);
         }
     seg_del(w->seg_sel);
     seg_del(w->ent_sel);
     seg_del(w->res_sel);
+    seg_del(w->mdb);
+    if (w->pmdb)
+        seg_del(w->pmdb);
+    w->pmdb = 0;
     w->used = 0;
+    for (s = 0; s < w->ndep; s++)               /* DLLs des Moduls       */
+        lib_release(w->dep[s]);
+    w->ndep = 0;
 }
 
 /* ---- Ressourcen ----------------------------------------------------
    Kennung: Zahl (Selektor 0, MAKEINTRESOURCE) oder Name. Ergebnis von
    w16_res_find: Modul + 1 im Hochwort, Stelle des Eintrags (12 Byte) in
    der Tabelle im Niedrigwort; 0 = nicht gefunden. */
-static int res_eq(struct w16mod *w, WORD id, LPCSTR want)
+static int res_eq(struct w16mod FAR *w, WORD id, LPCSTR want)
 {
     BYTE FAR *t = MKFP(w->res_sel, 0);
     WORD l, i;
@@ -471,9 +1631,67 @@ static int res_eq(struct w16mod *w, WORD id, LPCSTR want)
     return want[l] == 0;
 }
 
+static int nt_eq(const char FAR *a, LPCSTR b)     /* ohne Gross/klein */
+{
+    for (;; a++, b++) {
+        char x = *a, y = *b;
+        if (x >= 'a' && x <= 'z') x -= 32;
+        if (y >= 'a' && y <= 'z') y -= 32;
+        if (x != y)
+            return 0;
+        if (!x)
+            return 1;
+    }
+}
+
+/* Namenstabelle (RT_NAMETABLE, Typ 15) aus Windows 3.0: Ressourcen mit
+   Namen stehen dort als Zahl. Eintrag: WORD Laenge, WORD Typ (Zahl, Bit
+   15 = Typ als Name dahinter), WORD Kennung, Typname, Name (je mit 0).
+   Das Installationsprogramm von mIRC 5.91 (16 Bit) sucht so "INSTALL_DLG"
+   (Dialog 1). Ergebnis: Kennung oder 0. */
+static WORD res_nametab(int m, LPCSTR type, LPCSTR name)
+{
+    struct w16mod FAR *w = &wm[m];
+    WORD o = 2, cnt, k, sel, len, p, r = 0;
+    while (!r && o + 8 <= w->res_len) {
+        WORD tid = *(WORD FAR *)MKFP(w->res_sel, o);
+        if (!tid)
+            break;
+        cnt = *(WORD FAR *)MKFP(w->res_sel, o + 2);
+        o += 8;
+        if (tid != 0x800Fu) {
+            o += cnt * 12;
+            continue;
+        }
+        for (k = 0; !r && k < cnt; k++, o += 12) {
+            DWORD id = MAKELONG(o, m + 1);
+            len = (WORD)w16_res_size(id);
+            if ((sel = w16_res_load(m, id)) == 0)
+                continue;
+            for (p = 0; !r && p + 7 <= len; ) {
+                WORD FAR *e = MKFP(sel, p);
+                const char FAR *tn = MKFP(sel, p + 6), FAR *nm;
+                if (e[0] < 7 || p + e[0] > len)
+                    break;
+                nm = tn;
+                while (nm < (const char FAR *)MKFP(sel, p + e[0]) && *nm)
+                    nm++;
+                nm++;
+                if (e[1] & 0x8000u ? SELOF(type) && nt_eq(tn, type)
+                                   : !SELOF(type) && e[1] == OFFOF(type))
+                    if (nt_eq(nm, name))
+                        r = e[2];
+                p += e[0];
+            }
+            seg_del(sel);
+        }
+    }
+    return r;
+}
+
 DWORD w16_res_find(int m, LPCSTR type, LPCSTR name)
 {
-    struct w16mod *w;
+    struct w16mod FAR *w;
     WORD o = 2, cnt, k;
     if (m < 0 || m >= NMOD || !wm[m].used || !wm[m].res_sel)
         return 0;
@@ -488,48 +1706,164 @@ DWORD w16_res_find(int m, LPCSTR type, LPCSTR name)
             for (k = 0; k < cnt; k++, o += 12)
                 if (res_eq(w, *(WORD FAR *)MKFP(w->res_sel, o + 6), name))
                     return MAKELONG(o, m + 1);
-            return 0;
+            break;
         }
         o += cnt * 12;
     }
+    if (SELOF(name) && name[0] != '#' && (k = res_nametab(m, type, name)) != 0)
+        return w16_res_find(m, type, MKFP(0, k & 0x7FFF));
     return 0;
 }
 
-WORD w16_res_size(DWORD id)
+/* Groesse (32 Bit - Typbibliotheken haben 190 KB) */
+DWORD w16_res_size(DWORD id)
 {
     int m = HIWORD(id) - 1;
     if (m < 0 || m >= NMOD || !wm[m].used)
         return 0;
-    return *(WORD FAR *)MKFP(wm[m].res_sel, LOWORD(id) + 2) << wm[m].rsh;
+    return (DWORD)*(WORD FAR *)MKFP(wm[m].res_sel, LOWORD(id) + 2) << wm[m].rsh;
+}
+
+/* Stelle in der Datei (AccessResource) */
+DWORD w16_res_pos(DWORD id)
+{
+    int m = HIWORD(id) - 1;
+    if (m < 0 || m >= NMOD || !wm[m].used)
+        return 0;
+    return (DWORD)*(WORD FAR *)MKFP(wm[m].res_sel, LOWORD(id)) << wm[m].rsh;
+}
+
+/* Ressourcen-Lader des Typs, zu dem der Eintrag o gehoert (Feld
+   "resloader" im Typkopf, SetResourceHandler) */
+static DWORD res_handler(struct w16mod FAR *w, WORD o)
+{
+    WORD t = 2, cnt;
+    while (t + 8 <= w->res_len) {
+        if (!*(WORD FAR *)MKFP(w->res_sel, t))
+            break;
+        cnt = *(WORD FAR *)MKFP(w->res_sel, t + 2);
+        if (o >= t + 8 && o < t + 8 + cnt * 12)
+            return *(DWORD FAR *)MKFP(w->res_sel, t + 4);
+        t += 8 + cnt * 12;
+    }
+    return 0;
+}
+
+/* SetResourceHandler (KERNEL.67): Lader fuer alle Typen type eintragen,
+   vorigen zurueck (wie Wine). Selbstladende Module (CorelDRAW 5) packen
+   ihre Ressourcen und entpacken sie im eigenen Lader */
+DWORD w16_res_sethandler(int m, LPCSTR type, DWORD proc)
+{
+    struct w16mod FAR *w;
+    WORD t = 2, cnt;
+    DWORD prev = 0;
+    if (m < 0 || m >= NMOD || !wm[m].used || !wm[m].res_sel)
+        return 0;
+    w = &wm[m];
+    while (t + 8 <= w->res_len) {
+        WORD tid = *(WORD FAR *)MKFP(w->res_sel, t);
+        if (!tid)
+            break;
+        cnt = *(WORD FAR *)MKFP(w->res_sel, t + 2);
+        if (res_eq(w, tid, type)) {
+            prev = *(DWORD FAR *)MKFP(w->res_sel, t + 4);
+            *(DWORD FAR *)MKFP(w->res_sel, t + 4) = proc;
+        }
+        t += 8 + cnt * 12;
+    }
+    return prev;
+}
+
+/* HRSRC wie Windows (Stelle in der Moduldatenbank) -> Kennung */
+DWORD w16_res_bymdb(int m, WORD hr)
+{
+    WORD o;
+    if (m < 0 || m >= NMOD || !wm[m].used || !wm[m].mdb || !wm[m].res_sel)
+        return 0;
+    o = hr - *(WORD FAR *)MKFP(wm[m].mdb, 0x24);
+    return o >= 10 && o < wm[m].res_len ? MAKELONG(o, m + 1) : 0;
 }
 
 WORD w16_res_load(int m, DWORD id)
 {
-    struct w16mod *w;
+    struct w16mod FAR *w;
     unsigned long pos;
+    DWORD l32;
     WORD len, sel;
     (void)m;
     m = HIWORD(id) - 1;
     if (m < 0 || m >= NMOD || !wm[m].used)
         return 0;
     w = &wm[m];
-    pos = (unsigned long)*(WORD FAR *)MKFP(w->res_sel, LOWORD(id)) << w->rsh;
-    len = w16_res_size(id);
-    if (!len)
+    if (w->mdb) {                       /* selbstladend: Lader der Ressource? */
+        DWORD hp = res_handler(w, LOWORD(id));
+        if (hp) {
+            /* wie Wine NE_LoadResource: Handler(hMem, hModule, hRsrc),
+               hRsrc = Stelle des NAMEINFO in der Moduldatenbank */
+            static WORD rw[3];
+            long x;
+            rw[0] = 0; rw[1] = w->mdb;
+            rw[2] = *(WORD FAR *)MKFP(w->mdb, 0x24) + LOWORD(id);
+            x = call16((void FAR *)hp, w->autodata && w->seg[w->autodata - 1].sel ?
+                       w->seg[w->autodata - 1].sel : w->mdb, 3, rw);
+            return LOWORD(x) ? (LOWORD(x) | 7) : 0;
+        }
+    }
+    pos = w16_res_pos(id);
+    l32 = w16_res_size(id);
+    if (!l32)
         return 0;
-    sel = seg_new(len);
+    /* ueber 64 KB wie Windows 3.1 als grosser Block (Selektorkette,
+       __AHINCR = 8): das Setup von Yeah Write 1.5 traegt sein Archiv als
+       806-KB-Ressource und las mit 0 nichts aus */
+    sel = l32 > 0xFFF0u ? g_huge(l32) : seg_new((WORD)l32);
     if (!sel)
         return 0;
     fstrncpy(lpath, w->path, sizeof(lpath));
     lh = DosOpen(lpath);
-    if (FAPI_FAILED(lh) || lseek(pos) || lread_sel(sel, 0, len)) {
+    len = 0;
+    if (!FAPI_FAILED(lh) && !lseek(pos)) {
+        WORD s = sel;
+        DWORD rest = l32;
+        while (rest) {
+            WORD k = rest > 0x8000UL ? 0x8000U : (WORD)rest;
+            if (lread_sel(s, len, k))
+                break;
+            rest -= k;
+            len += k;
+            if (!len)                   /* 64 KB voll: naechste Kachel */
+                s += 8;
+        }
+        len = rest != 0;
+    } else
+        len = 1;
+    if (len) {
+        glogs("Ressource nicht lesbar: ", lpath); glogn(" h ", lh);
         if (!FAPI_FAILED(lh))
-            DosClose(lh);
-        seg_del(sel);
+            lh_close();
+        if (!g_hfree(sel))
+            seg_del(sel);
         return 0;
     }
-    DosClose(lh);
+    lh_close();
     return sel;
+}
+
+/* Teil einer Ressource (ab off, n Byte) nach sel:0 - fuer Ressourcen ueber
+   64 KB, die w16_res_load nicht am Stueck laedt (Startbild von Access 2.0:
+   Bitmap 520x317 mit 16 Farben, 82 KB). 0 = gelesen */
+int w16_res_read(DWORD id, DWORD off, WORD sel, WORD n)
+{
+    int m = HIWORD(id) - 1, bad;
+    if (m < 0 || m >= NMOD || !wm[m].used || off + n > w16_res_size(id))
+        return 1;
+    fstrncpy(lpath, wm[m].path, sizeof(lpath));
+    lh = DosOpen(lpath);
+    if (FAPI_FAILED(lh))
+        return 1;
+    bad = lseek(w16_res_pos(id) + off) || lread_sel(sel, 0, n);
+    lh_close();
+    return bad;
 }
 
 /* geladenes Modul nach Namen (DLL-Importe, LoadLibrary) -> 0.. oder -1 */
@@ -552,9 +1886,22 @@ void FAR *w16_entry(int m, WORD ord)
     return MKFP(wm[m].seg[sg - 1].sel, off);
 }
 
+/* Konstanter Eintrag (Segment FEh) `ord`: 1 und *val = Wert, sonst 0
+   (GetProcAddress liefert dafuer wie Windows 3.1 FFFF:Wert) */
+int w16_const(int m, WORD ord, WORD FAR *val)
+{
+    WORD sg, off;
+    if (m < 0 || m >= NMOD || !wm[m].used || ent_lookup(&wm[m], ord, &sg, &off)
+        || sg != 0xFE)
+        return 0;
+    *val = off;
+    return 1;
+}
+
 /* Ordinalzahl zu einem exportierten Namen: residente Namen, dann die
    nicht residenten - beide liest es neu aus der Datei (die Kopftabellen
-   gibt w16_load nach dem Laden frei). 0 = nicht gefunden */
+   gibt w16_load nach dem Laden frei; DAO2016.DLL hat ueber 16 KB
+   residente Namen). 0 = nicht gefunden */
 static WORD nm_scan(WORD sel, WORD len, LPCSTR name)
 {
     BYTE FAR *t = MKFP(sel, 0);
@@ -573,9 +1920,26 @@ static WORD nm_scan(WORD sel, WORD len, LPCSTR name)
     }
     return 0;
 }
+static WORD ord_byname(int m, LPCSTR name);
+/* auch waehrend des Ladens (Import ueber Namen): Zustand des laufenden
+   Ladens (Datei, Stelle, NE-Kopf) sichern und danach zurueck */
 WORD w16_ord_byname(int m, LPCSTR name)
 {
-    static BYTE mz[64];
+    BYTE keep[64];
+    WORD kh = lh, i, ord;
+    unsigned long kp = lpos;
+    for (i = 0; i < 64; i++)
+        keep[i] = nh[i];
+    ord = ord_byname(m, name);
+    for (i = 0; i < 64; i++)
+        nh[i] = keep[i];
+    lh = kh;
+    if (lh != 0xFFFF)                   /* mitten im Laden: Stelle zurueck */
+        lseek(kp);
+    return ord;
+}
+static WORD ord_byname(int m, LPCSTR name)
+{
     WORD ord = 0, sel = 0, len;
     unsigned long base;
     if (m < 0 || m >= NMOD || !wm[m].used)
@@ -590,19 +1954,19 @@ WORD w16_ord_byname(int m, LPCSTR name)
     if (lseek(base) || lread_near(nh, 64))
         goto out;
     len = W(nh + 0x28) - W(nh + 0x26);          /* residente Namen      */
-    if (len && len < 0x4000 && (sel = seg_new(len)) != 0) {
+    if (len && len < 0xFFF0u && (sel = seg_new(len)) != 0) {
         if (!lseek(base + W(nh + 0x26)) && !lread_sel(sel, 0, len))
             ord = nm_scan(sel, len, name);
         seg_del(sel);
     }
     len = W(nh + 0x20);                         /* nicht residente      */
-    if (!ord && len && len < 0x8000u && (sel = seg_new(len)) != 0) {
+    if (!ord && len && len < 0xFFF0u && (sel = seg_new(len)) != 0) {
         if (!lseek(*(DWORD *)(nh + 0x2C)) && !lread_sel(sel, 0, len))
             ord = nm_scan(sel, len, name);
         seg_del(sel);
     }
 out:
-    DosClose(lh);
+    lh_close();
     return ord;
 }
 

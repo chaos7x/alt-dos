@@ -106,7 +106,7 @@ void main(void)
             puts("\x9A" "bertr\x84gt AT-DOS auf einen Datentr\x84ger.\r\n\r\n"
                  "SYS [Quelle:] Ziel: [/A]\r\n\r\n"
                  "  /A  auch alle Programme aus \\DOS, die DOS-Box (\\DOS\\MDOS) und die\r\n"
-                 "      Klangb\x84nke (\\DOS\\SYSTEM\\SFBANK) und \\DEMO kopieren\r\n");
+                 "      Klangb\x84nke, \\DOS\\FONTS und \\DEMO kopieren\r\n");
             return;
         }
         if (a[0] == '/' && up(a[1]) == 'A') {
@@ -166,7 +166,8 @@ void main(void)
         DosExit(1);
     if (all) {                          /* /A: alle Werkzeuge, DOS-Box,  */
         if (copy_dir("DOS") || copy_dir("DOS\\MDOS") ||   /* Klangbaenke, */
-            copy_dir("DOS\\SYSTEM\\SFBANK") || copy_dir("DEMO"))  /* Demos */
+            copy_dir("DOS\\SYSTEM\\SFBANK") || copy_dir("DOS\\FONTS") ||
+            copy_dir("DEMO"))  /* Demos */
             DosExit(1);
     } else {
         cp("DOS\\CHKDSK.EXE", 0, 0);  /* Pruefung beim Start braucht es */

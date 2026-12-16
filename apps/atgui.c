@@ -94,7 +94,12 @@ static void gwait(WORD off)
             WORD o = (WORD)rq.data;
             if (o == off)
                 break;
-            if (o >= GN_CSTACK && o < GN_SAREA)
+            /* auch das Buendel: hat der Server zwischen dem Absenden und
+               dem Abholen eine gesendete Nachricht zurueckgerufen, kommt
+               seine Antwort in der inneren Wartestelle an - verworfen
+               wartete gflush danach ewig (Office-Setup: DATEIEN und
+               Programme hingen, ExitWindows wurde abgelehnt) */
+            if (o == GN_BATCH || (o >= GN_CSTACK && o < GN_SAREA))
                 FR(o)->done = 1;
             continue;
         }
@@ -405,6 +410,17 @@ HWND GuiCreateWindow(DWORD ex, const char *cls, const char *title, DWORD style,
     gl(param);
     return RW();
 }
+/* Kindfenster ohne Rueckgabe im Buendel (viele Knoepfe: ein Umlauf statt
+   einer je Fenster); das Handle holt GuiGetDlgItem bei Bedarf */
+void GuiCreateChild(const char *cls, const char *title, DWORD style,
+                    short x, short y, short cx, short cy, HWND parent, WORD id)
+{
+    BATCH(CreateWindowEx);
+    gl(0); gstr(cls); gstr(title ? title : ""); gl(style);
+    gw(x); gw(y); gw(cx); gw(cy); gw(parent); gw(id); gw(hinst);
+    gl(0);
+    gv();
+}
 BOOL GuiDestroyWindow(HWND h) { CALL(DestroyWindow); gw(h); return RW(); }
 BOOL GuiShowWindow(HWND h, short c) { CALL(ShowWindow); gw(h); gw(c); return RW(); }
 void GuiUpdateWindow(HWND h) { BATCH(UpdateWindow); gw(h); gv(); }
@@ -454,6 +470,7 @@ BOOL GuiEnableWindow(HWND h, BOOL on) { CALL(EnableWindow); gw(h); gw(on); retur
 BOOL GuiIsWindow(HWND h) { CALL(IsWindow); gw(h); return RW(); }
 BOOL GuiIsWindowVisible(HWND h) { CALL(IsWindowVisible); gw(h); return RW(); }
 BOOL GuiIsIconic(HWND h) { CALL(IsIconic); gw(h); return RW(); }
+BOOL GuiIsZoomed(HWND h) { CALL(IsZoomed); gw(h); return RW(); }
 HWND GuiGetParent(HWND h) { CALL(GetParent); gw(h); return RW(); }
 HWND GuiGetDlgItem(HWND h, short id) { CALL(GetDlgItem); gw(h); gw(id); return RW(); }
 void GuiSetDlgItemText(HWND h, short id, const char *s)
@@ -504,6 +521,25 @@ void GuiGetCursorPos(POINT *p)
 short GuiGetKeyState(short vk) { CALL(GetKeyState); gw(vk); return RW(); }
 short GuiGetSystemMetrics(short i) { CALL(GetSystemMetrics); gw(i); return RW(); }
 DWORD GuiGetSysColor(short i) { CALL(GetSysColor); gw(i); return gcall(); }
+void GuiSetSysColors(short n, const short *idx, const DWORD *val)
+{
+    BATCH(SetSysColors); gw(n); gdat(idx, n * 2); gdat(val, n * 4); gv();
+}
+void GuiSetDoubleClickTime(WORD ms) { BATCH(SetDoubleClickTime); gw(ms); gv(); }
+WORD GuiGetDoubleClickTime(void) { CALL(GetDoubleClickTime); return RW(); }
+BOOL GuiSwapMouseButton(BOOL on) { CALL(SwapMouseButton); gw(on); return RW(); }
+long GuiRegSetDword(const char *path, const char *name, DWORD v)
+{
+    CALL(RegSetDword); gstr(path); gstr(name); gl(v); return (long)gcall();
+}
+DWORD GuiRegGetDword(const char *path, const char *name, DWORD def)
+{
+    CALL(RegGetDword); gstr(path); gstr(name); gl(def); return gcall();
+}
+short GuiChangeDisplay(WORD colors, WORD cx, WORD cy)
+{
+    CALL(ChangeDisplay); gw(colors); gw(cx); gw(cy); return (short)RW();
+}
 void GuiSetScrollRange(HWND h, short bar, short lo, short hi, BOOL r) { BATCH(SetScrollRange); gw(h); gw(bar); gw(lo); gw(hi); gw(r); gv(); }
 short GuiSetScrollPos(HWND h, short bar, short pos, BOOL r) { CALL(SetScrollPos); gw(h); gw(bar); gw(pos); gw(r); return RW(); }
 short GuiGetScrollPos(HWND h, short bar) { CALL(GetScrollPos); gw(h); gw(bar); return RW(); }
@@ -597,6 +633,7 @@ short GuiMessageBox(HWND o, const char *t, const char *c, WORD ty)
 }
 void GuiMessageBeep(WORD t) { BATCH(MessageBeep); gw(t); gv(); }
 BOOL GuiExitWindows(void) { CALL(ExitWindows); gl(0); gw(0); return RW(); }
+BOOL GuiExitWindowsRc(WORD rc) { CALL(ExitWindows); gl(rc); gw(0); return RW(); }
 
 /* ---- Zeichnen --------------------------------------------------------- */
 HDC GuiBeginPaint(HWND h, PAINTSTRUCT *ps)
@@ -659,6 +696,8 @@ void GuiSetTextColor(HDC dc, DWORD c) { BATCH(SetTextColor); gw(dc); gl(c); gv()
 void GuiSetBkColor(HDC dc, DWORD c) { BATCH(SetBkColor); gw(dc); gl(c); gv(); }
 void GuiSetBkMode(HDC dc, short m) { BATCH(SetBkMode); gw(dc); gw(m); gv(); }
 HGDIOBJ GuiSelectObject(HDC dc, HGDIOBJ o) { CALL(SelectObject); gw(dc); gw(o); return RW(); }
+/* ohne Rueckgabe des alten Objekts: gebuendelt, kein Warten auf den Server */
+void GuiSelectObjectB(HDC dc, HGDIOBJ o) { BATCH(SelectObject); gw(dc); gw(o); gv(); }
 void GuiDeleteObject(HGDIOBJ o) { BATCH(DeleteObject); gw(o); gv(); }
 HGDIOBJ GuiGetStockObject(short i) { CALL(GetStockObject); gw(i); return RW(); }
 HPEN GuiCreatePen(short st, short w, DWORD c) { CALL(CreatePen); gw(st); gw(w); gl(c); return RW(); }
@@ -941,6 +980,83 @@ WORD GuiGetTextPart(HWND h, WORD off, char *buf, WORD n)
     CALL(GnGetText); gw(h); gw(off); o = gbuf(n); gw(n);
     r = RW();
     out(buf, o, r);
+    return r;
+}
+
+/* Task-Manager: Task i der Oberflaeche (struct gtask, 64 Byte) -> 0
+   hinter dem letzten Platz; Task beenden (hart 0: WM_CLOSE) */
+BOOL GuiTaskInfo(WORD i, void *g)
+{
+    WORD o, r;
+    CALL(GnTaskInfo); gw(i); o = gbuf(64);
+    r = RW();
+    out(g, o, 64);
+    return r;
+}
+BOOL GuiEndTask(WORD i, BOOL hart) { CALL(GnEndTask); gw(i); gw(hart); return RW(); }
+
+/* Zeichenbreiten first..last (hoechstens 256) der gewaehlten Schrift */
+void GuiGetCharWidth(HDC dc, WORD first, WORD last, short *buf)
+{
+    WORD o, n = last - first + 1;
+    CALL(GetCharWidth); gw(dc); gw(first); gw(last); o = gbuf(n * 2); gcall();
+    out(buf, o, n * 2);
+}
+/* Bild (DIB) in Baendern: bits/bi fern, zusammen hoechstens ~16 KB */
+static WORD gfdat(const void __far *p, WORD n)
+{
+    WORD o = fd;
+    fcpy(FP(fd), (const BYTE __far *)p, n);
+    fd = (fd + n + 1) & ~1u;
+    gptr(o);
+    return o;
+}
+short GuiSetDIBitsToDevice(HDC dc, short x, short y, short w, short h, short xs, short ys,
+                           WORD start, WORD n, const void __far *bits, WORD nbits,
+                           const void __far *bi, WORD nbi)
+{
+    CALL(SetDIBitsToDevice); gw(dc); gw(x); gw(y); gw(w); gw(h); gw(xs); gw(ys);
+    gw(start); gw(n); gfdat(bits, nbits); gfdat(bi, nbi); gw(0);
+    return RW();
+}
+/* wie SetDIBitsToDevice, gestreckt (Drucken) */
+short GuiStretchDIBits(HDC dc, short x, short y, short w, short h, short xs, short ys,
+                       short ws, short hs, const void __far *bits, WORD nbits,
+                       const void __far *bi, WORD nbi, DWORD rop)
+{
+    CALL(StretchDIBits); gw(dc); gw(x); gw(y); gw(w); gw(h); gw(xs); gw(ys);
+    gw(ws); gw(hs); gfdat(bits, nbits); gfdat(bi, nbi); gw(0); gl(rop);
+    return RW();
+}
+/* Drucker: Geraetename leer = Standarddrucker der Oberflaeche */
+HDC GuiCreateDC(const char *drv, const char *dev, const char *port)
+{
+    CALL(CreateDC); gstr(drv); gstr(dev); gstr(port); gl(0); return RW();
+}
+short GuiStartDoc(HDC dc, const char *title)
+{
+    WORD t, d[5];
+    CALL(StartDoc); gw(dc);
+    t = fd;                                     /* Titel, dann DOCINFO   */
+    fcpy(FP(fd), (const BYTE __far *)title, slen(title) + 1);
+    fd = (fd + slen(title) + 2) & ~1u;
+    d[0] = 10;                                  /* cbSize (3.1)          */
+    d[1] = t; d[2] = ssel;                      /* lpszDocName           */
+    d[3] = 0; d[4] = 0;                         /* lpszOutput            */
+    gdat(d, sizeof(d));
+    return RW();
+}
+short GuiStartPage(HDC dc) { CALL(StartPage); gw(dc); return RW(); }
+short GuiEndPage(HDC dc) { CALL(EndPage); gw(dc); return RW(); }
+short GuiEndDoc(HDC dc) { CALL(EndDoc); gw(dc); return RW(); }
+/* naechster Auftrag von WinHelp() (Hilfe, docs/WINHELP.md) -> 1 */
+BOOL GuiHelpReq(void *buf, WORD n)
+{
+    WORD o, r;
+    CALL(GnHelpReq); o = gbuf(n); gw(n);
+    r = RW();
+    if (r)
+        out(buf, o, n);
     return r;
 }
 

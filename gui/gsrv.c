@@ -21,6 +21,10 @@ long __cdecl call16a(void FAR *fn, WORD ds, WORD nw, WORD *w);
 void user_sent(int t);
 short API DialogBoxIndirectParam(WORD hinst, WORD tpl, HWND owner, DWORD proc, DWORD param);
 LONG API SendMessage(HWND h, WORD m, WORD wp, DWORD lp);
+DWORD API GetTickCount(void);
+BOOL API PostMessage(HWND h, WORD m, WORD wp, DWORD lp);
+void API TerminateApp(WORD h, WORD fl);
+int  user_task_hung(int t);
 
 #define PX_STK   12288u                 /* Stapel eines Vertreters       */
 #define NMB      8                      /* Briefkasten                   */
@@ -28,6 +32,10 @@ LONG API SendMessage(HWND h, WORD m, WORD wp, DWORD lp);
 struct px {
     BYTE  used, pw;                     /* pw: wartet in px_wait          */
     WORD  hq;                           /* Schlange des Kunden            */
+    WORD  pid;                          /* Prozess des Kunden (Task-Manager) */
+    BYTE  incall;                       /* Kunde steckt in einem Aufruf   */
+    BYTE  inproc;                       /* wartet auf eine Fernprozedur   */
+    DWORD act;                          /* letzter Aufruf des Kunden (ms) */
     WORD  ssel, csel;                   /* gemeinsames Segment            */
     WORD  stk;                          /* Stapel                         */
     WORD  ssp;                          /* freier Rahmen im Server-Teil   */
@@ -43,7 +51,11 @@ static struct fapi_queue sq, wq;
 static WORD cw[32];
 static char qn[34];
 static WORD alive_cnt;
+static WORD px_cpid;                    /* Schreiber des GQ_CONNECT       */
 static WORD grace_end, grace_on;        /* gestartetes FX-Programm: warten */
+BYTE fx_wait;                           /* WinExec wartet (user.c ShowWindow) */
+BYTE fx_show;                           /* WinExec: Anzeige + 1 (wie nCmdShow) */
+static BYTE fx_pshow;                   /* gilt fuer den naechsten Kunden  */
 
 /* ---- Hilfen ----------------------------------------------------------- */
 static int px_send(int t, WORD code, WORD off)
@@ -58,7 +70,8 @@ static int px_send(int t, WORD code, WORD off)
 static void px_kill(int t)
 {
     if (wt[t].used && wt[t].state != WT_DEAD) {
-        glogn("Kunde weg, Vertreter ", t);
+        if (w16_trace)
+            glogn("Kunde weg, Vertreter ", t);
         wt[t].state = WT_DEAD;              /* Hauptschleife raeumt auf   */
     }
 }
@@ -78,10 +91,12 @@ int px_waiting(int t)
 {
     return px_sel && PX(t)->used && PX(t)->pw;
 }
+static int px_hung(struct px FAR *p);
 int px_ready(int t)
 {
     struct px FAR *p = PX(t);
-    return p->mh != p->mt || wt[t].sent == 1;
+    return p->mh != p->mt || wt[t].sent == 1 ||
+           (p->inproc && px_hung(p));   /* Frist um: px_wait gibt auf */
 }
 
 /* task_reap: Vertreter weg */
@@ -126,8 +141,12 @@ static long px_exec(struct px FAR *p, WORD off, WORD end)
 static void px_call(int t, WORD off)
 {
     struct px FAR *p = PX(t);
+    p->act = GetTickCount();
+    p->incall++;
     if (off >= GN_CSTACK && off < GN_SAREA)
         FR(p, off)->res = px_exec(p, off, GN_SAREA);
+    p->incall--;
+    p->act = GetTickCount();
     px_send(t, GQ_REPLY, off);
 }
 
@@ -135,6 +154,7 @@ static void px_batch(int t, WORD a, WORD e)
 {
     struct px FAR *p = PX(t);
     WORD o = a, s;
+    p->act = GetTickCount();
     if (a >= GN_BATCH && e <= GN_BATCHEND)
         while (o + GN_FRHDR <= e) {
             s = FR(p, o)->size;
@@ -143,18 +163,20 @@ static void px_batch(int t, WORD a, WORD e)
             px_exec(p, o, o + s);
             o += s;
         }
+    p->act = GetTickCount();
     px_send(t, GQ_REPLY, a);
 }
 
 /* Auf den Kunden warten: bis die Fernprozedur im Rahmen fo fertig ist
-   (FFFFh: immer). Neue Aufrufe des Kunden werden dabei ausgefuehrt. */
-static void px_wait(int t, WORD fo)
+   (FFFFh: immer). Neue Aufrufe des Kunden werden dabei ausgefuehrt.
+   -> 0 fertig, 1 aufgegeben (Kunde 5 s still: haengt) */
+static int px_wait(int t, WORD fo)
 {
     struct px FAR *p = PX(t);
     WORD c, lo, hi, old;
     for (;;) {
         if (fo != 0xFFFF && FR(p, fo)->done)
-            return;
+            return 0;
         if (p->mh != p->mt) {
             c = p->mb[p->mt][0]; lo = p->mb[p->mt][1]; hi = p->mb[p->mt][2];
             p->mt = (BYTE)((p->mt + 1) % NMB);
@@ -166,6 +188,11 @@ static void px_wait(int t, WORD fo)
                 FR(p, lo)->done = 1;
             continue;
         }
+        /* erst aufgeben, wenn vom Kunden nichts mehr vorliegt: lief der
+           Vertreter lange nicht (ein Win16-Programm hielt die GUI fest),
+           ist die Frist schon um, obwohl die Antwort im Briefkasten liegt */
+        if (fo != 0xFFFF && px_hung(p))
+            return 1;
         if (wt[t].sent == 1) {
             user_sent(t);
             continue;
@@ -188,6 +215,16 @@ static void __far px_entry(void)
 }
 
 /* ---- Fernprozeduren (Fenster-/Dialogprozeduren des Kunden) ------------- */
+static int px_hung(struct px FAR *p)
+{
+    return GetTickCount() - p->act > 5000UL;
+}
+/* Task-Manager: Kunde haengt (steckt in keinem Aufruf, 5 s still) */
+int px_unresp(int t)
+{
+    return px_is(t) && !PX(t)->incall && px_hung(PX(t));
+}
+
 /* lParam-Daten je Nachricht: Laenge, dazu Bit 14 = zurueckkopieren,
    Bit 15 = nur hinaus (nichts hinkopieren) */
 #define LP_BACK  0x4000u
@@ -237,6 +274,12 @@ static long px_proc(WORD o, WORD nw, WORD *w)
         glogn("GN: Fernprozedur nicht erreichbar ", o);
         return 0;
     }
+    /* haengt der Kunde (steckt in keinem Aufruf, seit 5 s nichts von ihm),
+       holt er die Fernprozedur nie ab - nicht warten, sonst haengt der
+       Absender mit (Task-Manager beim Aktivieren); wie SendMessage unter
+       NT an ein haengendes Programm mit Zeitgrenze */
+    if (!p->incall && px_hung(p))
+        return 0;
     off = p->ssp;
     if (off + GN_FRHDR + 16 + 64 > GN_SEGSIZE)
         return 0;
@@ -279,11 +322,21 @@ static long px_proc(WORD o, WORD nw, WORD *w)
     }
     f->size = (d + n - off + 1) & ~1u;
     p->ssp = off + f->size;
+    /* Frist ab jetzt: ein Kunde, der lange in GetMessage wartete, ist
+       nicht haengend (86Box 386: Zeichnen brach sonst sofort ab) */
+    p->act = GetTickCount();
     if (!px_send(t, GQ_PROC, off)) {
         p->ssp = off;
         return 0;
     }
-    px_wait(t, off);
+    p->inproc++;
+    i = px_wait(t, off);
+    p->inproc--;
+    if (i) {              /* aufgegeben: Rahmen bleibt belegt -
+                                           eine spaete Antwort trifft ihn */
+        glogn("GN: Kunde antwortet nicht, Vertreter ", t);
+        return 0;
+    }
     r = f->res;
     if (n && dir)
         fmemcpy((void FAR *)lp, MKFP(p->ssel, d), n);
@@ -296,7 +349,34 @@ long __cdecl call16(void FAR *fn, WORD ds, WORD nw, WORD *w)
 {
     if (SELOF(fn) == GN_PROCSEL)
         return px_proc(OFFOF(fn), nw, w);
-    return call16a(fn, ds, nw, w);
+    if ((SELOF(fn) & 7) != 7) {                 /* kein Selektor der LDT mit
+                                                   RPL 3: das RETF in call16a
+                                                   braeche die ganze GUI mit
+                                                   #GP ab - lieber melden (mit
+                                                   GUITRACE die Spur) und 0 */
+        extern char fbuf[264];
+        static const char __based(__segname("_CODE")) dg[] = "call16 Zeiger ";
+        WORD i;
+        for (i = 0; i < sizeof(dg); i++) fbuf[i] = dg[i];
+        glogn(fbuf, SELOF(fn));
+        glogn(fbuf, OFFOF(fn));
+        tr_dump(fbuf);
+        return 0;
+    }
+    return call16a(fn, ds_of_code(SELOF(fn), ds), nw, w);
+}
+
+/* Rueckruf aus Dateien mit Modell large: Argumente aus einem fernen Feld
+   (call16a nimmt sie aus DGROUP) */
+long call16f(void FAR *fn, WORD ds, WORD nw, const WORD FAR *w)
+{
+    static WORD cw[16];
+    WORD i;
+    if (nw > 16)
+        nw = 16;
+    for (i = 0; i < nw; i++)
+        cw[i] = w[i];
+    return call16(fn, ds, nw, cw);
 }
 
 /* ---- Verbindung ------------------------------------------------------- */
@@ -333,14 +413,19 @@ static void px_connect(WORD sel)
     fmemset((void FAR *)p, 0, sizeof(*p));
     p->used = 1;
     p->hq = sq.hq;
+    p->pid = px_cpid;
+    p->act = GetTickCount();
     p->ssel = sel;
     p->csel = h->csel;
     p->stk = stk;
     p->ssp = GN_SAREA;
     fmemset((void FAR *)&wt[t], 0, sizeof(wt[t]));
     wt[t].used = 1;
+    wt[t].poll = GetTickCount();
     fstrncpy(wt[t].name, h->name, 9);
     wt[t].hinst = inst;
+    wt[t].show0 = fx_pshow;                     /* erstes Hauptfenster  */
+    fx_pshow = 0;
     st = MKFP(stk, PX_STK - 12);
     st[0] = gui_ds; st[1] = 0; st[2] = 0; st[3] = 0;
     st[4] = OFFOF((void FAR *)px_entry);
@@ -353,8 +438,10 @@ static void px_connect(WORD sel)
     h->hinst = inst;
     h->ok = 1;
     grace_on = 0;
-    glogs("Kunde verbunden: ", wt[t].name);
-    glogn("  Vertreter ", t);
+    if (w16_trace) {                    /* GUI.LOG nur mit GUITRACE      */
+        glogs("Kunde verbunden: ", wt[t].name);
+        glogn("  Vertreter ", t);
+    }
     px_send(t, GQ_REPLY, 0);
 }
 
@@ -381,6 +468,7 @@ static void srv_route(void)
     c = sq.request & 0xFF;
     t = sq.request >> 8;
     if (c == GQ_CONNECT) {
+        px_cpid = sq.pid;               /* sq wird in px_connect neu belegt */
         px_connect((WORD)(sq.data >> 16));
         return;
     }
@@ -477,16 +565,70 @@ WORD API GnGetText(HWND h, WORD off, LPSTR buf, WORD n)
     return k;
 }
 
+/* ---- Task-Manager (TASKMGR.EXE, 09.12.2026) ------------------------- */
+/* Task i der Oberflaeche -> 1 und *g, 0 hinter dem letzten Platz */
+WORD API GnTaskInfo(WORD i, struct gtask FAR *g)
+{
+    short k;
+    if (i >= NWT)
+        return 0;
+    fmemset(g, 0, sizeof(*g));
+    if (!wt[i].used || wt[i].state == WT_DEAD)
+        return 1;
+    g->used = 1;
+    g->kind = px_is(i) ? GT_FX : GT_WIN16;
+    g->pid = px_is(i) ? PX(i)->pid : 0xFFFF;
+    g->hung = (BYTE)user_task_hung(i);
+    fstrncpy(g->name, wt[i].name, 9);
+    for (k = 0; k < NWND; k++) {        /* erstes sichtbares Hauptfenster */
+        struct wnd FAR *w = &ww[k];
+        if (w->used && w->visible && w->task == (int)i &&
+            !(w->style & 0x40000000UL) && !w->owner) {     /* WS_CHILD */
+            g->main = HW(k);
+            fstrncpy(g->title, w_text(w), sizeof(g->title));
+            break;
+        }
+    }
+    return 1;
+}
+
+/* Task i beenden: hart = 0 schliesst das Hauptfenster (WM_CLOSE),
+   sonst sofort (Win16: wie TerminateApp; FX-Programme beendet der
+   Task-Manager selbst ueber DosProc, der Vertreter faellt dann weg) */
+WORD API GnEndTask(WORD i, WORD hart)
+{
+    struct gtask g;
+    if (!GnTaskInfo(i, (struct gtask FAR *)&g) || !g.used)
+        return 0;
+    if (!hart) {
+        if (!g.main)
+            return 0;
+        PostMessage(g.main, 0x0010, 0, 0);      /* WM_CLOSE */
+        return 1;
+    }
+    if (g.kind == GT_FX) {
+        struct fapi_proc pr;
+        DosProc(PROC_KILL, g.pid, &pr);
+        px_kill(i);
+        return 1;
+    }
+    TerminateApp(i + 1, 0);
+    return 1;
+}
+
 /* ---- FX-Programme starten --------------------------------------------- */
 static char fx_path[FAPI_PATHLEN];
 static BYTE fx_buf[64];
 static unsigned long fx_pos;
 
-/* -> -1 keine Datei, 0 kein FX, 1 FX, 2 FX fuer die Oberflaeche */
+/* -> -1 keine Datei, 0 Win16 (NE), 1 FX, 2 FX fuer die Oberflaeche,
+   3 DOS (.COM, .BAT, MZ ohne NE/FX) - so bekommt der Win16-Lader nur
+   NE-Dateien (vorher stand beim Start der DOS-Box "Laden abgebrochen:
+   ...COMMAND.COM" im GUI.LOG) */
 int fx_kind(LPCSTR path)
 {
     WORD h, n;
-    int k = 0;
+    int k = 3;                                  /* DOS (.COM/.BAT/MZ)   */
     fstrncpy(fx_path, path, sizeof(fx_path));
     for (n = 0; fx_path[n]; n++)                /* ANSI -> OEM (FAPI)   */
         fx_path[n] = ansi2oem((BYTE)fx_path[n]);
@@ -496,9 +638,12 @@ int fx_kind(LPCSTR path)
     n = DosRead(h, fx_buf, 64);
     if (n == 64 && fx_buf[0] == 'M' && fx_buf[1] == 'Z') {
         fx_pos = *(unsigned long *)(fx_buf + 0x3C);
-        if (!FAPI_FAILED(DosSeek(h, &fx_pos)) && DosRead(h, fx_buf, 16) == 16 &&
-            fx_buf[0] == 'C' && fx_buf[1] == 'H')
-            k = (*(WORD *)(fx_buf + 14) & FX_FLAG_GUI) ? 2 : 1;
+        if (!FAPI_FAILED(DosSeek(h, &fx_pos)) && DosRead(h, fx_buf, 16) == 16) {
+            if (fx_buf[0] == 'C' && fx_buf[1] == 'H')
+                k = (*(WORD *)(fx_buf + 14) & FX_FLAG_GUI) ? 2 : 1;
+            else if (fx_buf[0] == 'N' && fx_buf[1] == 'E')
+                k = 0;                          /* Win16 (NE)           */
+        }
     }
     DosClose(h);
     return k;
@@ -526,14 +671,72 @@ int fx_start(LPCSTR path, LPCSTR args)
         n += a;
     }
     fx_cmd[n] = 0;
+    fx_pshow = fx_show;                         /* nur fuer diesen Start */
+    fx_show = 0;
     for (a = 0; a < n; a++)                     /* WinExec kommt ANSI   */
         fx_cmd[a] = ansi2oem((BYTE)fx_cmd[a]);
-    if (FAPI_FAILED(DosExecPgm(fx_cmd, k == 2 ? EXEC_DETACH : EXEC_ASYNC)))
-        return 2;
+    if (k != 2) {           /* Text-/DOS-Programm: im Fenster ueber CONHOST
+                               (6.6), ohne CONHOST in eigener Sitzung   */
+        static char ch[] = "C:\\DOS\\CONHOST.EXE ";
+        WORD l = sizeof(ch) - 1;
+        ch[0] = gui_drive();
+        ch[l - 1] = 0;
+        if (fx_kind(ch) == 2 && n + l < sizeof(fx_cmd)) {
+            fmemmove(fx_cmd + l, fx_cmd, n + 1);
+            fmemcpy(fx_cmd, ch, l);
+            fx_cmd[l - 1] = ' ';
+            k = 2;
+        }
+        ch[l - 1] = ' ';
+    }
+    if (DosExecPgm(fx_cmd, k == 2 ? EXEC_DETACH : EXEC_ASYNC))
+        return 2;                       /* EXEC_ERR_* (1..5) oder FAPI_ERROR */
     if (k == 2) {
         grace_on = 1;
         grace_end = (WORD)DosQTicks() + 1000;
     }
-    glogs("FX gestartet: ", fx_cmd);
+    if (w16_trace)
+        glogs("FX gestartet: ", fx_cmd);
     return 0;
+}
+
+/* print.c (Spooler, Drucken Stufe 3b): Programm losgeloest starten,
+   cmd in OEM -> 0 = gestartet */
+WORD fx_detach(LPCSTR cmd)
+{
+    fstrncpy(fx_cmd, cmd, sizeof(fx_cmd));
+    return DosExecPgm(fx_cmd, EXEC_DETACH);     /* 0 = gestartet, sonst  */
+}                                               /* EXEC_ERR_* (1..5)     */
+
+/* ---- ExitWindowsExec: nach dem Ende der Oberflaeche ---------------- */
+/* Windows 3.1 beendet sich, laesst ein DOS-Programm laufen (SETUP
+   ersetzt damit Dateien, die Windows offen haelt) und startet danach
+   wieder. Hier: Befehl im Segment ewx_sel (ANSI), synchron in dieser
+   Sitzung, danach GUI.EXE ohne Argumente (Shell) - wie WIN nach dem
+   Neustart, nicht das Programm des ersten Aufrufs. */
+WORD ewx_sel;
+WORD ewx_run(void)
+{
+    LPSTR s = MKFP(ewx_sel, 0);
+    WORD n = 0;
+    if (srv_hq != 0xFFFF) {                     /* der neue GUI-Server  */
+        sq.hq = srv_hq;                         /* braucht die Schlange */
+        DosQueue(QUEUE_CLOSE, &sq, 0);
+        srv_hq = 0xFFFF;
+    }
+    while (s[n] && n < sizeof(fx_cmd) - 1) {
+        fx_cmd[n] = ansi2oem((BYTE)s[n]);
+        n++;
+    }
+    fx_cmd[n] = 0;
+    glogs("ExitWindowsExec: ", fx_cmd);
+    if (DosExecPgm(fx_cmd, EXEC_SYNC))          /* EXEC_ERR_* (1..5)     */
+        glog("ExitWindowsExec: Programm nicht gestartet");
+    fstrncpy(fx_cmd, "C:\\DOS\\GUI.EXE", sizeof(fx_cmd));
+    fx_cmd[0] = gui_drive();
+    /* tritt an unsere Stelle; kehrt nur mit Fehler zurueck - oder ein
+       Kernel ohne EXEC_REPLACE hat synchron gestartet (dann 0) */
+    if (DosExecPgm(fx_cmd, EXEC_REPLACE))
+        return 2;
+    return DosQChildRC();
 }
