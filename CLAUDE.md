@@ -632,6 +632,12 @@ Importieren (main 3fbda42, `bufs_get`/`bufs_put` in apps/task_regsrv.c,
 DLL (`ne_tab`, `ne_ok` für NEX()), Pipe-Puffer je Instanz (`np_bs`)
 statt 8 × 4 KB beim ersten DosMakeNmPipe – kernel/neload.c und
 kernel/npipe.c gibt es hier schon, gleich übernehmbar (spart ~90 KB).
+(84) GUI.EXE verwirft eigenen Code statt ihn auszulagern (main 9031895
+Kernel + acb89eb GUI, 16.12.2026, `docs/OPTIMIERUNG.md` A3): Kernel
+`ne_modname` mit Kennung 0 = eigenes NE-Programm, `user_ok` prüft P=1
+(LAR) – beides gleich übernehmbar; GUI `gx_discard`/`gx_reload` in
+gui/w16ldr.c mit dem GUI-Rückport (Segmentbereich über `np_load` und
+`win_flags` bestimmt, auf 5.x nach dem Rückport neu prüfen).
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
