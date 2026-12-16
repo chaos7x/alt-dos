@@ -610,6 +610,13 @@ Kernel: `DH_FPUEMU` 42, `emu_reg`/`fpu_emu` in kernel.c, `exc7` mit
 Fall 2 (start.asm; auf dem 286 ohne PUSHAD – Rahmen anpassen), MSW.EM
 ohne 287 setzen, Zustand in `TD_FPU` bzw. dem 5.x-Gegenstück.
 SETUP/`tools/treiber.def`: Klasse `CPU`, Erkennung `NOFPU`.
+(79) Importe beim Laden eines Segments schneller (main 0a8baed,
+16.12.2026, `docs/OPTIMIERUNG.md` B9, reiner 286-C-Code): `exp_builtin`
+merkt sich das letzte Modul (zurückgesetzt in `exp_rescan`), `exp_find`
+sucht binär (Länge `n` in `modtab`, `tools/mkexp.py` trägt jede Funktion
+nur einmal ein), `fstricmp` ohne `up` je Zeichen – mit dem GUI-Rückport
+mitnehmen; hilft auf dem 286 mit wenig Speicher, wo Code oft nachgeladen
+wird.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
