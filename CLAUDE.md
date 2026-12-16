@@ -638,6 +638,12 @@ Kernel + acb89eb GUI, 16.12.2026, `docs/OPTIMIERUNG.md` A3): Kernel
 (LAR) – beides gleich übernehmbar; GUI `gx_discard`/`gx_reload` in
 gui/w16ldr.c mit dem GUI-Rückport (Segmentbereich über `np_load` und
 `win_flags` bestimmt, auf 5.x nach dem Rückport neu prüfen).
+(85) Zwischenablage auch ohne Maus (main 5c770c1, 16.12.2026): kernel/
+vio.c legte `clip_sel` erst in `vio_mou_reg` an – ohne Maustreiber
+liefen DosClipPut/DosClipGet ins Leere (Kopieren/Einfügen in EDIT und in
+Eingabefeldern der Oberfläche). Auf main ruft `vio_open` `clip_init()`;
+hier steht derselbe Fehler (clip_init nur in vio_mou_reg) – gleich
+übernehmbar.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
