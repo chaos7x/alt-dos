@@ -6089,6 +6089,55 @@ static void slow_row(BYTE r3, short useS, short yy, short b0, short b1, short x0
     }
 }
 
+/* Quellzeile ab Bildpunkt pos auf das Bytegitter des Ziels: o[i] = die 8
+   Punkte ab pos + 8 * i, ausserhalb der Zeile (0..np Byte) 0. Nur die
+   Raender mit Pruefung je Byte, die Mitte ohne (ausgerichtet am Stueck) -
+   in PowerPoint der heisseste Teil von fast_row (PROFILE, 86Box; Symbole
+   ab ihrem Ursprung an beliebiger Stelle: pos < 0). */
+#define SRC_R(k) ((k) >= 0 && (k) < np ? row[k] : 0)
+static void src_align(const BYTE FAR *row, short np, short pos, BYTE FAR *o, short nb)
+{
+    short j = pos >> 3, sh = pos & 7, i, k, e;
+    const BYTE FAR *r;
+    if (!sh) {
+        for (i = 0; i < nb && j + i < 0; i++)
+            o[i] = 0;
+        e = np - j < nb ? np - j : nb;
+        if (e > i) {
+            fmemcpy(o + i, row + j + i, e - i);
+            i = e;
+        }
+        for (; i < nb; i++)
+            o[i] = 0;
+        return;
+    }
+    for (i = 0; i < nb; i++) {          /* linker Rand                   */
+        k = j + i;
+        if (k >= 0 && k + 1 < np)
+            break;
+        o[i] = (BYTE)((SRC_R(k) << sh) | (SRC_R(k + 1) >> (8 - sh)));
+    }
+    e = np - 1 - j < nb ? np - 1 - j : nb;
+    if (i < e) {                        /* Mitte: row[j+i] und row[j+i+1] */
+        BYTE FAR *q = o + i;
+        WORD w;
+        BYTE rs = (BYTE)(8 - sh);
+        short n = e - i;
+        r = row + j + i;
+        w = *r++;
+        do {                            /* je Byte: 16 Bit schieben      */
+            w = (w << 8) | *r++;
+            *q++ = (BYTE)(w >> rs);
+        } while (--n);
+        i = e;
+    }
+    for (; i < nb; i++) {               /* rechter Rand                  */
+        k = j + i;
+        o[i] = (BYTE)((SRC_R(k) << sh) | (SRC_R(k + 1) >> (8 - sh)));
+    }
+}
+#undef SRC_R
+
 static BYTE __far blt_pd;               /* fast_row: Pinsel gerastert    */
 static short __far blt_poy;
 static void fast_row(BYTE r3, short useS, short yy, short x0, short x1, short sx, short sy,
@@ -6199,18 +6248,9 @@ static void fast_row(BYTE r3, short useS, short yy, short x0, short x1, short sx
         nq = !useS ? 0 : fsnp == 1 ? 1 : tnp;
         for (q = 0; q < nq; q++) {
             const BYTE FAR *row = fsnp != 1 ? fsb[q] + (WORD)sy * fsp : srow8(sy);
-            short pos = sx - (x0 & 7), j = pos >> 3, sh = pos & 7;
-            BYTE FAR *o2 = (BYTE FAR *)MKFP(rb_sel, q * 84);
-            BYTE a, c;
             if (fsscr && gdir)
                 plsel((BYTE)q);
-            a = (j >= 0 && j < (short)fsp) ? row[j] : 0;
-            for (i = 0; i < nb; i++) {
-                j++;
-                c = (j >= 0 && j < (short)fsp) ? row[j] : 0;
-                o2[i] = sh ? (BYTE)((a << sh) | (c >> (8 - sh))) : a;
-                a = c;
-            }
+            src_align(row, (short)fsp, sx - (x0 & 7), (BYTE FAR *)MKFP(rb_sel, q * 84), nb);
         }
         for (q = 0; q < 4; q++)
             sv[q] = (BYTE FAR *)MKFP(rb_sel, (fsnp == 1 ? 0 : q) * 84);
@@ -6316,18 +6356,9 @@ static BYTE fast_row78(BYTE r3, short useS, short yy, short x0, short x1, short 
     nq = !useS ? 0 : fsnp == 1 ? 1 : 4;
     for (q = 0; q < nq; q++) {
         const BYTE FAR *row = fsnp != 1 ? fsb[q] + (WORD)sy * fsp : srow8(sy);
-        short pos = sx - (x0 & 7), j = pos >> 3, sh = pos & 7;
-        BYTE FAR *o2 = (BYTE FAR *)MKFP(rb_sel, q * 84);
-        BYTE a, c;
         if (fsscr && gdir)
             plsel((BYTE)q);
-        a = (j >= 0 && j < (short)fsp) ? row[j] : 0;
-        for (i = 0; i < nb; i++) {
-            j++;
-            c = (j >= 0 && j < (short)fsp) ? row[j] : 0;
-            o2[i] = sh ? (BYTE)((a << sh) | (c >> (8 - sh))) : a;
-            a = c;
-        }
+        src_align(row, (short)fsp, sx - (x0 & 7), (BYTE FAR *)MKFP(rb_sel, q * 84), nb);
     }
     for (p = 0; p < 4; p++) {           /* Ziel einmal je Ebene lesen    */
         sv[p] = (BYTE FAR *)MKFP(rb_sel, (fsnp == 1 ? 0 : p) * 84);
