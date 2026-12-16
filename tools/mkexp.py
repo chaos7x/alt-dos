@@ -20,8 +20,8 @@ conv = {}
 for f in sorted(glob.glob(os.path.join(gui, '*.c'))):
     for l in open(f, encoding='latin-1'):
         mm = re.match(r'^[A-Za-z][\w \*]*\b(APIC?)\s+(\w+)\s*\(', l)
-        if mm:
-            names.append(mm.group(2))
+        if mm and mm.group(2) not in conv:     # Prototyp und Definition
+            names.append(mm.group(2))           # nur einmal (Tabelle doppelt)
             conv[mm.group(2)] = mm.group(1)
 MODS = ('KERNEL', 'USER', 'GDI', 'KEYBOARD', 'COMMDLG', 'SHELL', 'OLECLI', 'MMSYSTEM', 'OLESVR', 'LZEXPAND', 'VER', 'WIN87EM', 'TOOLHELP',
         'SOUND', 'SYSTEM', 'DDEML', 'WINSOCK', 'DISPLAY', 'MOUSE', 'ATPCL', 'WING', 'COMPOBJ', 'OLE2', 'STORAGE', 'OLE2DISP', 'OLE2NLS', 'TYPELIB')
@@ -71,10 +71,11 @@ with open(os.path.join(out_dir, 'exp_all.h'), 'w') as f:
     # Modulnamen fern (DGROUP der GUI ist voll)
     for m in MODS:
         f.write('static const char __far m_%s[] = "%s";\n' % (m, m))
-    f.write('static const struct { const char __far *name; const struct ex __far *t; } __far modtab[] = {\n')
+    # n = Zahl der Eintraege (exp_find sucht binaer, Tabellen sind sortiert)
+    f.write('static const struct { const char __far *name; const struct ex __far *t; WORD n; } __far modtab[] = {\n')
     for m in MODS:
-        f.write('    { m_%s, t_%s },\n' % (m, m))
-    f.write('    { 0, 0 }\n};\n')
+        f.write('    { m_%s, t_%s, %d },\n' % (m, m, len(out[m])))
+    f.write('    { 0, 0, 0 }\n};\n')
 hdr = open(os.path.join(gui, 'gui.h'), encoding='latin-1').read()
 with open(os.path.join(out_dir, 'expproto.h'), 'w') as f:
     f.write('/* erzeugt von tools/mkexp.py */\n')

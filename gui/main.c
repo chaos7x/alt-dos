@@ -66,12 +66,23 @@ void fstrncpy(char FAR *d, LPCSTR s, WORD n)
     }
     *d = 0;
 }
-static char up(char c) { return (char)(c >= 'a' && c <= 'z' ? c - 32 : c); }
+/* Gleiche Zeichen zuerst ohne Umwandlung (der haeufige Fall beim Laden:
+   Modulnamen stehen gross in der Datei wie in den Tabellen) */
 int fstricmp(LPCSTR a, LPCSTR b)
 {
-    while (*a && up(*a) == up(*b))
-        a++, b++;
-    return (BYTE)up(*a) - (BYTE)up(*b);
+    for (;;) {
+        BYTE x = *a++, y = *b++;
+        if (x != y) {
+            if (x >= 'a' && x <= 'z')
+                x -= 32;
+            if (y >= 'a' && y <= 'z')
+                y -= 32;
+            if (x != y)
+                return x - y;
+        }
+        if (!x)
+            return 0;
+    }
 }
 int fstrcmp(LPCSTR a, LPCSTR b)
 {

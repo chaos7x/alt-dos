@@ -60,8 +60,15 @@ static const char __far k_dispdll[] = "OLE2DISP.DLL";
 static signed char tlb_nat = -1;
 static const char __far k_tlb[] = "TYPELIB";
 static const char __far k_tlbdll[] = "TYPELIB.DLL";
+/* Letzte Antwort von exp_builtin (Name, Ergebnis): reloc_seg fragt beim
+   Laden jedes Segments je Verweis nach demselben Modul - die Suche ueber
+   alle Modulnamen kostete im PowerPoint-Profil rund 3 % der Rechenzeit.
+   Gilt bis zum naechsten exp_rescan (OLE-Pruefungen neu). */
+static char __far eb_name[9];
+static short __far eb_res = -1;
 void exp_rescan(void)
 {
+    eb_res = -1;
     ole_nat = -1;
     disp_nat = -1;
     tlb_nat = -1;
@@ -112,7 +119,7 @@ static int ole_native(void)
 }
 
 /* eingebautes Modul? (fuer LoadLibrary/GetModuleHandle) */
-int exp_builtin(LPCSTR mod)
+static int eb_find(LPCSTR mod)
 {
     short i;
     for (i = 0; modtab[i].name; i++)
@@ -120,6 +127,18 @@ int exp_builtin(LPCSTR mod)
             return (ole_mod(mod) && ole_native()) || (disp_mod(mod) && disp_native())
                    || (!fstricmp(mod, k_tlb) && tlb_native()) ? 0 : i + 1;
     return 0;
+}
+int exp_builtin(LPCSTR mod)
+{
+    short n;
+    if (eb_res >= 0 && !fstricmp(mod, eb_name))
+        return eb_res;
+    n = eb_find(mod);
+    if (fstrlen(mod) < sizeof(eb_name)) {      /* Modulnamen haben 8 Zeichen */
+        fstrncpy(eb_name, mod, sizeof(eb_name));
+        eb_res = n;
+    }
+    return n;
 }
 
 /* KERNEL-Konstanten fuer feste Speicherbereiche (__0040H ...): Windows
@@ -189,9 +208,13 @@ DWORD bda_ticks(void)
 void FAR *exp_find(LPCSTR mod, WORD ord, WORD FAR *isconst)
 {
     const struct ex __far *t;
+    const char __far *n;
     short i;
     *isconst = 0;
-    if (!fstricmp(mod, "KERNEL")) {
+    i = exp_builtin(mod);
+    if (!i)
+        return 0;
+    if (modtab[i - 1].name == m_KERNEL) {
         if (ord == 114) { *isconst = 1; return MKFP(0, 8); }        /* __AHINCR  */
         if (ord == 113) { *isconst = 1; return MKFP(0, 3); }        /* __AHSHIFT */
         if (ord == 178) { *isconst = 1; return MKFP(0, win_flags()); }   /* __WINFLAGS */
@@ -221,17 +244,25 @@ void FAR *exp_find(LPCSTR mod, WORD ord, WORD FAR *isconst)
             return MKFP(0, rom);
         }
     }
-    i = exp_builtin(mod);
-    if (!i)
-        return 0;
-    {                                   /* IIDs von COMPOBJ/OLE2 (Daten) */
-        void FAR *d = ole_data(mod, ord);
+    n = modtab[i - 1].name;
+    if (n == m_COMPOBJ || n == m_OLE2 || n == m_OLE2DISP || n == m_TYPELIB) {
+        void FAR *d = ole_data(mod, ord);       /* IIDs von COMPOBJ/OLE2 (Daten) */
         if (d)
             return d;
     }
-    for (t = modtab[i - 1].t; t->ord; t++)
-        if (t->ord == ord)
-            return t->fn;
+    {                                   /* Tabellen nach Ordinalzahl sortiert */
+        WORD lo = 0, hi = modtab[i - 1].n;
+        t = modtab[i - 1].t;
+        while (lo < hi) {
+            WORD m = (lo + hi) >> 1;
+            if (t[m].ord < ord)
+                lo = m + 1;
+            else
+                hi = m;
+        }
+        if (lo < modtab[i - 1].n && t[lo].ord == ord)
+            return t[lo].fn;
+    }
     return 0;
 }
 
