@@ -32,6 +32,7 @@
 #define PTE_W   2UL
 #define PTE_U   4UL
 #define PTE_A   0x20UL
+#define PTE_D   0x40UL                  /* von der CPU beim Schreiben    */
 #define SA_PDE  256u                    /* erster Verzeichniseintrag     */
 #define SA_NPT  256u                    /* Tabellen (1 GB)               */
 #define SA_SLOTS 16384u                 /* Plaetze zu 64 KB              */
@@ -91,6 +92,56 @@ static unsigned sa_hint, sa_hand;
 static unsigned char sa_hpg;
 unsigned sa_used;                       /* Plaetze                       */
 unsigned long sa_res, sa_lazy, sa_swp, sa_outs, sa_ins, sa_drops;  /* MEM, PROCFS     */
+
+/* Platz in der Auslagerungsdatei behalten (6.6, docs/OPTIMIERUNG.md A1,
+   wie Windows 3.1 und OS/2): sa_in gibt den Platz einer zurueckgeholten
+   Seite nicht frei, sondern merkt ihn je Rahmen (ps_sel, 2 Byte je
+   physischer Seite: Platz + 1). Wird die Seite wieder kalt und hat die
+   CPU sie seither nicht beschrieben (Dirty-Bit der PTE aus), steht ihr
+   Inhalt noch in der Datei - sa_out schreibt nichts. Beschrieben: sie
+   geht in denselben Platz. Behaltene Plaetze zaehlen nicht als belegt
+   (swap_info zieht sa_kept ab); braucht jemand einen Platz und findet
+   keinen, gibt sa_unkeep alle frei. Rahmen ueber ps_n (viel RAM, dann
+   lagert ohnehin kaum etwas aus) bekommen keinen. Der Kernel beschreibt
+   Programmseiten nur ueber ihre Selektoren (setzt das Dirty-Bit) - die
+   einzige Ausnahme, sa_fill ueber SCRATCH2, gibt den Platz frei. */
+static unsigned ps_sel, ps_n;
+unsigned sa_kept;                       /* swap.c: swap_info, Engpass    */
+unsigned long sa_clean;                 /* sa_out ohne Schreiben         */
+#define PS(f) (((unsigned __far *)MK_FP(ps_sel, 0))[(unsigned)(f)])
+
+/* behaltenen Platz des Rahmens f abholen (0 = keiner), Eintrag leer */
+static unsigned ps_take(pg_t f)
+{
+    unsigned k;
+    if (!ps_sel || f >= ps_n || !(k = PS(f)))
+        return 0;
+    PS(f) = 0;
+    sa_kept--;
+    return k;
+}
+
+/* Rahmen f wird frei bzw. beschrieben: behaltenen Platz freigeben */
+static void ps_drop(pg_t f)
+{
+    unsigned k = ps_take(f);
+    if (k)
+        swap_run_free(k - 1, 1);
+}
+
+/* alle behaltenen Plaetze frei (swap.c, wenn ein Platz fehlt) -> Anzahl */
+unsigned __far sa_unkeep(void)
+{
+    unsigned f, n = 0;
+    if (!ps_sel || !sa_kept)
+        return 0;
+    for (f = 0; f < ps_n && sa_kept; f++)
+        if (PS(f)) {
+            ps_drop(f);
+            n++;
+        }
+    return n;
+}
 /* davon in verwerfbaren Plaetzen (Code): zaehlt nicht als Zusage - die
    Seiten lassen sich jederzeit wieder verwerfen. Ohne diese Trennung
    wuchs die Zusage mit jedem verworfenen Codesegment (Excel 5 auf 4 MB:
@@ -137,6 +188,14 @@ static int sa_init(void)
     if (!cr3 || !(sa_sel = kseg_alloc(SA_SIZE)))
         return -1;
     zero_seg(sa_sel, (unsigned)(SA_SIZE / 2));
+    if (sw_sel) {                       /* nur mit Auslagerungsdatei     */
+        pg_t t = mem_top_pg();
+        ps_n = t > 32000UL ? 32000u : (unsigned)t;
+        if ((ps_sel = kseg_alloc((unsigned long)ps_n * 2)) != 0)
+            zero_seg(ps_sel, ps_n);
+        else
+            ps_n = 0;
+    }
     scratch2_map(cr3, 4095);
     for (i = 0; i < SA_NPT; i++)
         wr32(SCRATCH2, SA_PDE + i, 0);
@@ -336,6 +395,7 @@ unsigned long __far sa_new_run(unsigned k, unsigned nl)
 static void sa_drop(unsigned long e, unsigned long lp)
 {
     if (e & PTE_P) {
+        ps_drop((pg_t)(e >> 12));
         mem_free((pg_t)(e >> 12), 1);
         sa_res--;
     } else if (e & PTE_SWP) {
@@ -440,7 +500,11 @@ static int sa_in(unsigned long lp)
             mem_free(p, 1);
             return (e & PTE_P) != 0;
         }
-        swap_run_free(s, 1);
+        if (ps_sel && p < ps_n) {       /* Platz behalten (A1)           */
+            PS(p) = s + 1;
+            sa_kept++;
+        } else
+            swap_run_free(s, 1);
         sa_swp--;
         sa_ins++;
     } else if (e & PTE_LAZY) {
@@ -490,6 +554,7 @@ int __far sa_fill(unsigned long lp, unsigned off, unsigned ssel, unsigned soff, 
             break;
         }
         e = sa_pte(lp + (off >> 12), &pt);
+        ps_drop((pg_t)(e >> 12));       /* ohne Dirty-Bit beschrieben    */
         scratch2_map(e & ~0xFFFUL, 4095);
         far_copy(SCRATCH2, off & 4095, ssel, soff, k);
         off += k;
@@ -622,7 +687,21 @@ unsigned __far sa_out(unsigned n)
             done += k;
             continue;
         }
-        if ((sl = swap_run_alloc(1)) < 0)
+        if ((k = ps_take((pg_t)(e >> 12))) != 0) {  /* Platz behalten (A1) */
+            sl = (int)(k - 1);
+            if (!(e & PTE_D)) {                     /* unveraendert: steht
+                                                       noch in der Datei  */
+                sa_put(pt, lp, ((unsigned long)sl << 12) | PTE_SWP | (e & (PTE_W | PTE_U)));
+                sa_inv(lp, 1);
+                mem_free((pg_t)(e >> 12), 1);
+                sa_res--;
+                sa_swp++;
+                sa_outs++;
+                sa_clean++;
+                done++;
+                continue;
+            }
+        } else if ((sl = swap_run_alloc(1)) < 0)
             break;                                  /* Datei voll           */
         sa_put(pt, lp, ((unsigned long)sl << 12) | PTE_SWP | (e & (PTE_W | PTE_U)));
         sa_inv(lp, 1);                              /* erst weg, dann

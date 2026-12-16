@@ -156,10 +156,16 @@ static int slot_io(unsigned s, int wr)
     return 0;
 }
 
+/* segpg.c: behaltene Plaetze zurueckgeprueft (docs/OPTIMIERUNG.md A1) */
+extern unsigned sa_kept;
+unsigned __far sa_unkeep(void);
+
 static int slot_alloc(void)
 {
     struct swhdr __far *h = SH;
     unsigned s, i;
+    if (h->used >= h->slots && sa_kept)     /* voll: behaltene frei      */
+        sa_unkeep();
     for (i = 0; i < h->slots; i++) {
         s = h->hint + i;
         if (s >= h->slots)
@@ -472,7 +478,7 @@ int __far swap_pf(void)
 void __far swap_info(unsigned long __far *total_kb, unsigned long __far *used_kb)
 {
     *total_kb = sw_sel ? (unsigned long)SH->slots << 2 : 0;
-    *used_kb = sw_sel ? (unsigned long)SH->used << 2 : 0;
+    *used_kb = sw_sel ? (unsigned long)(SH->used - sa_kept) << 2 : 0;
 }
 
 /* ---- Start: SWAPPATH=[X:]\Verzeichnis [KB] -------------------------------
@@ -619,9 +625,11 @@ int __far swap_run_alloc(unsigned k)
 {
     struct swhdr __far *h;
     unsigned s, i;
+    int again = 1;
     if (!sw_sel || !k)
         return -1;
     h = SH;
+retry:
     for (s = 0; s + k <= h->slots; s++) {
         for (i = 0; i < k; i++)
             if (BM(s + i) & (1 << ((s + i) & 7)))
@@ -634,6 +642,8 @@ int __far swap_run_alloc(unsigned k)
         }
         s += i;                         /* hinter den belegten Platz     */
     }
+    if (again-- && sa_kept && sa_unkeep())  /* behaltene Plaetze frei    */
+        goto retry;
     return -1;
 }
 

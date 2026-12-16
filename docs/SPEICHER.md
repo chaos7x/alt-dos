@@ -374,6 +374,26 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   „Hintergrunddruck kann nicht gestartet werden“, jetzt druckt der
   Hintergrund-Task („wird gerade gedruckt“, 342 Byte an LPT1), keine
   abgelehnte Zusage mehr.
+  Platz in der Auslagerungsdatei behalten (15.12.2026, Optimierungsliste
+  A1, `docs/OPTIMIERUNG.md`): bis dahin gab `sa_in` den Platz einer
+  zurückgeholten Seite sofort frei, und `sa_out` schrieb dieselbe Seite
+  beim nächsten Auslagern neu – auch Code, Schriften und Tabellen, die
+  nur gelesen wurden. Jetzt merkt `sa_in` den Platz je physischer Seite
+  (`ps_sel`, 2 Byte je Seite in einem Kernelsegment, bis 32.000 Seiten),
+  und `sa_out` schreibt nicht, wenn das Dirty-Bit der PTE (Bit 6) aus ist:
+  die Seite wird nur verworfen, die PTE zeigt wieder auf den alten Platz
+  (`sa_clean` zählt das). Beschriebene Seiten nehmen beim Schreiben
+  denselben Platz. Frei wird er beim Freigeben der Seite (`sa_drop`), beim
+  Neuladen über `sa_fill` und, wenn die Datei voll ist, für alle auf einmal
+  (`sa_unkeep` aus `slot_alloc`/`swap_run_alloc`); MEM zählt behaltene
+  Plätze nicht als belegt. Test `\DEMO\SWPTEST [n] [runden]` (n × 64 KB,
+  prüft jede Seite, beschreibt jede zweite neu). Geprüft QEMU 4 MB IDE:
+  SWPTEST 80 4 fehlerfrei, Schreibaufträge 5.756 -> 3.538 (-38 %); zwei
+  Sitzungen gleichzeitig (2 × 60 und 2 × 80 Segmente, Datei voll)
+  fehlerfrei; PowerPoint 4 „neue Folie“ ~1 MB weniger geschrieben.
+  86Box 386DX/40 4 MB AHA-154x: SWPTEST 80 4 und zwei Sitzungen
+  gleichzeitig (2 × 60, 6 Runden) fehlerfrei. 5.x lagert Segmente aus –
+  kein Rückport.
   Win16 nach Wine (07.12.2026, Auftrag des Nutzers: „Das was wine
   unterstützt.“; Stand in `docs/GUI-WIN16.md` „Win16 nach Wine“):
   Ordinalzahlen aus den 16-Bit-Specs von Wine 2002 (`ordinals.txt` mit

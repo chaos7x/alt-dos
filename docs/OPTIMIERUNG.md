@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
 # Optimierungsliste (Schritt 2 des Fahrplans)
 
-Stand 15.12.2026. Auftrag des Nutzers (13.12.2026, freigegeben mit dem
+Stand 15.12.2026 (A1, C1 erledigt). Auftrag des Nutzers (13.12.2026, freigegeben mit dem
 Fahrplan am 15.12.2026): erst eine Liste konkreter Stellen im C-Code,
 dann abarbeiten. **Stabilität geht vor Tempo** – keine riskanten
 Schalter oder Kniffe, C vor Assembler, jede Optimierung mit Testreihe
@@ -19,7 +19,7 @@ nennt nur, was offen ist. Spalte **5.x**: lohnt den Rückport.
 
 | # | Stelle | Befund | Vorschlag | Risiko | 5.x |
 |---|---|---|---|---|---|
-| A1 | `kernel/segpg.c` `sa_in`/`sa_out` | Nach dem Zurückholen gibt `sa_in` den Platz in der Auslagerungsdatei sofort frei (`swap_run_free`); wird dieselbe Seite wieder kalt, schreibt `sa_out` sie neu – auch wenn sie seither nur gelesen wurde (Code von GUI.EXE, Tabellen, Schriften). | **Platz behalten** (wie Windows/OS/2): Tabelle Rahmen -> Platz (2 Byte je physischer Seite, `kseg_alloc`, 4 MB = 2 KB). `sa_out` schreibt nicht, wenn das Dirty-Bit der PTE (Bit 6) aus ist und der Platz noch gilt. Plätze werden frei, wenn die Seite beschrieben/freigegeben wird oder die Datei voll ist. | mittel (jeder Freigabeweg muss den Platz kennen) | nein (5.x lagert Segmente aus) |
+| A1 | `kernel/segpg.c` `sa_in`/`sa_out` | Nach dem Zurückholen gibt `sa_in` den Platz in der Auslagerungsdatei sofort frei (`swap_run_free`); wird dieselbe Seite wieder kalt, schreibt `sa_out` sie neu – auch wenn sie seither nur gelesen wurde (Code von GUI.EXE, Tabellen, Schriften). | **Platz behalten** (wie Windows/OS/2): Tabelle Rahmen -> Platz (2 Byte je physischer Seite, `kseg_alloc`, 4 MB = 2 KB). `sa_out` schreibt nicht, wenn das Dirty-Bit der PTE (Bit 6) aus ist und der Platz noch gilt. Plätze werden frei, wenn die Seite beschrieben/freigegeben wird oder die Datei voll ist. | **Erledigt** (15.12.2026, `docs/SPEICHER.md`): SWPTEST 38 % weniger Schreibaufträge, PowerPoint ~1 MB weniger geschrieben; QEMU und 86Box 386DX/40 4 MB fehlerfrei. | nein (5.x lagert Segmente aus) |
 | A2 | `sa_out`/`swap_run_alloc(1)` | Jede Seite bekommt einen einzelnen Platz irgendwo in der Datei; Zurückholen liest Seite für Seite (`swap_page_io(…, 1)`), je eine Umdrehung Wartezeit auf der 5400er-Platte. | Nachbarseiten desselben 64-KB-Platzes zusammen auslagern (Lauf in der Datei), beim Fehler den Lauf auf einmal lesen (Vorauslesen bis 4 Seiten, nur wenn sie im selben Lauf liegen). | mittel | nein |
 | A3 | GUI.EXE selbst | GUI.EXE (924 KB, davon ~800 KB Code in 12 Segmenten) lädt der Kernel-NE-Lader; ihr Code geht wie Daten in die Auslagerungsdatei. Office-Code wird dagegen verworfen (`SEG_DISCARD`). | GUI.EXE-Codesegmente ebenfalls verwerfbar melden (Nachladen aus GUI.EXE über den Kernel-Lader, ohne `np_load` der GUI). Mit A1 kleinerer Gewinn; zuerst messen, wie viel GUI-Code ausgelagert wird. | mittel–hoch | ja (5.x verwirft Code schon) |
 | A4 | Speicherbedarf GUI/Win16 | Noch nicht gegen Windows 3.1 gemessen. | Messen: freier Speicher und Arbeitsmenge (`MEM`, PROCFS `sa_res`/`sa_swp`/`sa_outs`/`sa_ins`) nach Start, nach PowerPoint, nach neuer Folie; gleiche Schritte in Windows 3.1 (HEAPWALK/`GetFreeSpace`). Daraus die großen Posten (Tabellen der GUI, Schriften, Caches) ableiten. | keins | – |
@@ -43,7 +43,7 @@ nennt nur, was offen ist. Spalte **5.x**: lohnt den Rückport.
 
 | # | Stelle | Größe | Vorschlag | Risiko |
 |---|---|---|---|---|
-| C1 | `aud_fapi` + `aud_*` (kernel.c 6740 ff.) | 1,3 KB + Hilfen | Ton-FAPI in eigenes Modul (KTEXT5), `__far`-Einsprung aus `fapi_inner` | niedrig |
+| C1 | `aud_fapi` + `aud_*` (kernel.c 6740 ff.) | 1,3 KB + Hilfen | **Erledigt** (15.12.2026): `kernel/audio.c` in KTEXT5, Einsprünge `aud_fapi`/`aud_task_end`/`kf_box_aud` fern, Treiberaufruf über `kt_drvreq`. `_TEXT` FFDAh -> F5CBh (2.597 statt 22 Byte frei). Geprüft QEMU (SB16 + AdLib, Mitschnitt: WAV, IMF, MIDI über FM, MIXER, OPLTEST in der Box mit PLAY im Hintergrund) und 86Box 386DX/40 AWE32 (WAV, MIDI über MPU-401, IMF, MIXER, OPLTEST). | – |
 | C2 | `gdt_build` | 855 B | Läuft nur beim Start (Real Mode, vor dem Umschalten) – nach ITEXT. Fernaufruf aus start.asm im Real Mode prüfen. | mittel |
 | C3 | `load_driver`, `drv_unload`, `drv_fapi` | 2,5 KB | DEVLOAD/Entladen selten – nach KTEXT5 | niedrig–mittel |
 | C4 | `box_ctl`, `box_reuse`, `box_cp`, `load_com`, `load_cm`, `load_img` | 2,8 KB | Box-Start nach KTEXT3/4 (v86) | niedrig–mittel |

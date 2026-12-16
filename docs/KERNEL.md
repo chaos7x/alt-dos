@@ -151,6 +151,15 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   auch auf der verdeckten Partition (`fsck.fat -n` sauber), unsaubere
   Partition bleibt D:, fehlende Bezeichnung wird gemeldet.
 
+- Ton nach KTEXT5 (15.12.2026, Optimierungsliste C1, `docs/OPTIMIERUNG.md`):
+  FAPI_AUDIO mit FM/MIDI-Vorrang und `box_aud` stehen in `kernel/audio.c`
+  (K5MODS). Fern sind `aud_fapi` (aus fapi_inner), `aud_task_end` (aus
+  task_end), `kf_box_aud` (vdd.c, ersetzt den Thunk in k2thunk.c) und
+  `aud_inuse`/`aud_reset` (drv_unload); `aud_drv` ist global (DH_AUDREG).
+  Den Treiber ruft `kt_drvreq` (kernel.c, wie `kt_modreq`), dazu der
+  Thunk `kf_sleep_ticks`. Erstes Codesegment danach 62.923 Byte (2.597
+  frei), KTEXT5 38.491. Geprüft wie in OPTIMIERUNG.md C1.
+
 - Stichproben (`SET PROFILE=ON`, 12.12.2026, Anlass: PowerPoint 4 auf
   dem 386DX/40 brauchte für eine neue Folie ~23 s statt ~3,5 s unter
   Windows 3.1 – die Schätzung über QEMU `-icount` lag weit daneben):
