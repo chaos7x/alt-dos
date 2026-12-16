@@ -6,7 +6,7 @@ Programme gleichzeitig laufen lassen, hat eine eigene grafische Oberfläche und
 startet sogar Programme für Windows 3.1.**
 
 Aktuelle Version: **6.5.1** (fertig, zum Herunterladen). Daran wird gerade
-gearbeitet: **6.6**.
+gearbeitet: **6.6** – die Testfassung `test-6.6` liegt zum Ausprobieren bereit.
 
 ## Die Idee dahinter
 
@@ -97,8 +97,8 @@ heraus, was der 386 kann.
 
 Fertige Abbilder (Disketten und Festplatte) liegen unter
 [Releases](https://github.com/chaos7x/alt-dos/releases): **v6.5.1** ist die
-fertige Version, **latest** der neueste Zwischenstand von 6.6 (kann Fehler
-enthalten).
+fertige Version, **test-6.6** die Testfassung von 6.6 vor der Freigabe,
+**latest** der neueste Zwischenstand (kann Fehler enthalten).
 
 Was im Release liegt:
 
@@ -147,7 +147,7 @@ Welche nachgebildeten Maschinen genau getestet werden, steht in
 | 5.x | 286 | eigene Linie für den 286, wird weiter gepflegt |
 | 6.0 – 6.4 | 386 | fertig: Multitasking, DOS-Boxen, Netzwerk |
 | 6.5 / 6.5.1 | 386 | fertig: grafische Oberfläche, Windows-3.1-Programme |
-| **6.6** | 386 | **in Arbeit**: schnellere Oberfläche, HPFS, USB, mehr Windows-Programme |
+| **6.6** | 386 | **zur Prüfung** (test-6.6): schnellere Oberfläche, HPFS, USB, mehr Windows-Programme |
 | 7.0 | 386 und neuer | geplant: 32 Bit |
 
 Was in welcher Version dazukam, steht in

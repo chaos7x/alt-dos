@@ -33,6 +33,10 @@ vor dem Push noch einmal; gilt ebenso für `5.x`.
 
 ## Aktueller Stand: AT-DOS 6.5 fertig (Zweig `6.5`, Release `v6.5`), Weiterarbeit auf `main` (6.6, Titel/VER seit 10.12.2026 „6.6“, `FAPI_VERSION` 063Ch)
 
+6.6 zur Prüfung (16.12.2026, Fahrplan Schritt 3): Zweig `6.6` baut per CI
+die Testfassung `test-6.6`; Gesamttest und Funde in `docs/VERSIONEN.md`.
+`v6.6` erst nach Freigabe durch den Nutzer.
+
 AT-DOS 6.5 ist fertig (Entscheidung des Nutzers, 03.12.2026: „Mach die
 temp Verbesserung noch rein und gib dann die 6.5 frei“): Zweig `6.5` =
 Stand der Freigabe mit der Oberfläche, ein Push dorthin baut per CI das

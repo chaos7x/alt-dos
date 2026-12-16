@@ -30,6 +30,21 @@ Prüfung freier Ports las den PnP-Lese-Port mit und verlor so IRQ/DMA der
 Karte; in 86Box mit der PCnet-ISA+ geprüft („ISA-PnP: ADV55AA 220h,
 IRQ 5, DMA 3“).
 
+AT-DOS 6.6 zur Prüfung (16.12.2026, `docs/FAHRPLAN.md` Schritt 3): Zweig
+`6.6` = Stand von `main`, ein Push dorthin baut per CI die Testfassung
+`test-6.6` (Vorabversion, nicht neueste) mit allen fünf Disketten, IDE-
+Platte und VHD. Gesamttest vorher: QEMU (Start, VER/MEM/CHKDSK, DOS-Box,
+Setup von fünf Disketten auf eine leere Platte mit 8 MB, Neustart, GUI,
+`fsck.fat` sauber), Win16-Testreihe RUNALL ohne neue Abweichungen (nur
+die bekannten Pixelreste R_GDI 37, R_MF 4) in QEMU, 86Box 386DX/40 4 MB
+AHA-154xC (dazu zwei DOS-Boxen gleichzeitig) und P3B-F 8 MB; 86Box
+386SX/40 2 MB Rauchtest (Start, XCOPY, CHKDSK, Box, GUI). Zwei Funde
+dabei behoben: Zwischenablage ohne Maus (5c770c1) und GUI-Start mit
+2 MB nach A2 (0afccad, `docs/SPEICHER.md`). Erst nach der Freigabe
+durch den Nutzer kommt der Schritt für `v6.6` dazu (neueste; `v6.5.1`
+dann `--latest=false`, Release 6.5 als „ersetzt durch 6.6“ markiert,
+Tag und Zweig 6.5 bleiben, keine 6.5.2).
+
 AT-DOS 6.5 zur Prüfung (Entscheidung des Nutzers, 01.12.2026: „Mach erst
 einmal die 6.5 zum Test fertig“): Titel/VER „AT-DOS 6.5“, `FAPI_VERSION`
 0632h (VER zeigt „6.50“), Bootsektoren „6.5“. Ein Push auf `6.5` baut per
