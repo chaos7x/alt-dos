@@ -627,6 +627,11 @@ dem GUI-Rückport mitnehmen.
 (82) REGSRV hält die 128 KB Zeilen-/Datenpuffer nur beim Laden und
 Importieren (main 3fbda42, `bufs_get`/`bufs_put` in apps/task_regsrv.c,
 16.12.2026) – gleich übernehmbar, gerade auf dem 286 mit wenig Speicher.
+(83) Kernel-Tabellen erst bei Bedarf (main feb8255, 16.12.2026,
+`docs/OPTIMIERUNG.md` A4): NE-Modultabelle (60 KB) erst mit der ersten
+DLL (`ne_tab`, `ne_ok` für NEX()), Pipe-Puffer je Instanz (`np_bs`)
+statt 8 × 4 KB beim ersten DosMakeNmPipe – kernel/neload.c und
+kernel/npipe.c gibt es hier schon, gleich übernehmbar (spart ~90 KB).
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
