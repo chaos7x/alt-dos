@@ -413,6 +413,18 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   PowerPoint 47 Folien ohne Fehler, Folie 3,7 -> 3,5 s; SWPTEST 50 4 und
   40 4 gleichzeitig am AHA-154x fehlerfrei, 5.804 Seiten in 1.699
   Leseaufträgen (-71 %), 3.857 geschriebene in 2.764 (-28 %).
+  Vorauslesen erst ab 3 MB RAM (`SA_RA_MIN`, 16.12.2026, Fund beim
+  Freigabetest 6.6): mit 2 MB startete die GUI nicht mehr („GN:
+  Warteschlange \QUEUES\ATGUI nicht angelegt“). Die vorausgelesenen
+  Seiten nahmen die letzten freien, und Kernelspeicher (`kseg_alloc`,
+  hier 16,5 KB für die Warteschlangen) holt sich der Kernel nur aus
+  freien Seiten und dem Cache, er lagert dafür nicht aus. Eine Reserve
+  an freien Seiten half nicht, ohne das Vorauslesen auch mit 4 MB
+  abzuwürgen (unter Last bleiben nur wenige Seiten frei). Geprüft: QEMU
+  2 MB und 86Box 386SX/40 2 MB GUI startet; QEMU 4 MB SWPTEST 50 4 + 40
+  4 fehlerfrei, 2.261 Seiten vorausgelesen (wie vorher). Offen für
+  später: Kernelspeicher bei Mangel saubere Benutzerseiten abgeben
+  lassen (wie den Cache), dann kann die Grenze fallen.
   Win16 nach Wine (07.12.2026, Auftrag des Nutzers: „Das was wine
   unterstützt.“; Stand in `docs/GUI-WIN16.md` „Win16 nach Wine“):
   Ordinalzahlen aus den 16-Bit-Specs von Wine 2002 (`ordinals.txt` mit

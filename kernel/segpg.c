@@ -49,6 +49,7 @@ void __far swap_run_free(unsigned s, unsigned k);
 int __far swap_page_io(unsigned s, pg_t pg, int wr);
 int __far swap_run_io(unsigned s, pg_t *pg, unsigned n, int wr);
 #define SW_RUN 4                        /* swap.c: Seiten je Auftrag (A2) */
+#define SA_RA_MIN 3072UL                /* KB RAM, ab denen sa_in vorausliest */
 extern unsigned sw_sel;
 unsigned long __far kf_mem_avail_kb(void);
 extern pg_t kstk_pg[];                 /* kernel.c: Stapelseite je Platz */
@@ -502,8 +503,12 @@ static int sa_in(unsigned long lp)
            demselben Auftrag holen - nur mit freiem Speicher, ohne dafuer
            auszulagern. Sie kommen ohne Zugriffsbit: braucht sie keiner,
            nimmt die Uhr sie als Erste wieder (behaltener Platz, also ohne
-           Schreiben). */
-        for (m = 1; m < SW_RUN && ((lp + m) & 15); m++) {
+           Schreiben). Erst ab SA_RA_MIN RAM: die vorausgelesenen Seiten
+           nehmen die letzten freien, und der Kernel (kseg_alloc) lagert
+           fuer sich nicht aus - mit 2 MB fehlte der GUI sonst beim Start
+           der Platz fuer ihre Warteschlange (16.12.2026). */
+        for (m = 1; m < SW_RUN && ((lp + m) & 15) &&
+                    mem_ram_kb() >= SA_RA_MIN; m++) {
             unsigned long e2 = sa_pte(lp + m, &pt);
             if (!(e2 & PTE_SWP) || (e2 & PTE_P) || (unsigned)(e2 >> 12) != s + m ||
                 !(f[m] = mem_alloc_hi(1)))
