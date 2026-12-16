@@ -591,6 +591,12 @@ mit Leerzeichen) und `we_regedit` aus gui/krnl.c samt main 1371d98
 (WinExec("REGEDIT") ohne Datei startet REGEDIT.EXE, mit Datei trägt
 GUI.EXE selbst ein); im 5.x-GUI.EXE gibt es weder das eine noch das
 andere.
+(77) Tempo-Schritt 2 von main (16.12.2026, `docs/OPTIMIERUNG.md`): A1
+Platz in der Auslagerungsdatei behalten (main 66a2474, kernel/segpg.c
+`ps_sel`/`sa_unkeep`, swap.c) – auf 5.x nur, wenn die Segment-Auslagerung
+einen vergleichbaren Platz je Segment hat (`docs/SWAP-5X.md`), sonst
+weglassen; BitBlt mit zwei Operanden byteweise `fast_row78` (main 3a98015,
+gui/gdi.c, reiner 286-C-Code) mit dem GUI-Rückport mitnehmen.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
