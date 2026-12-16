@@ -437,7 +437,9 @@ struct fapi_xcpt_info {
 #define MODULE_PROCADDR     2       /* CX = struct fapi_procaddr -> 0,
                                        FAPI_ERROR (nicht da)             */
 #define MODULE_NAME         3       /* CX = Kennung, DX = Puffer
-                                       (FAPI_PATHLEN) -> voller Pfad    */
+                                       (FAPI_PATHLEN) -> voller Pfad;
+                                       Kennung 0 = eigenes NE-Programm
+                                       (6.6)                             */
 struct fapi_procaddr {
     unsigned short mod;             /* Kennung                           */
     unsigned short ord;             /* Ordinalzahl, 0 = Name gilt        */

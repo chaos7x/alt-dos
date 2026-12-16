@@ -2785,11 +2785,17 @@ static void sleep_ticks(unsigned n)
 /* ---- Zeiger aus Ring 3 pruefen ----------------------------------------- */
 static unsigned pci_nr;                 /* PCI-Geraete (0 = kein PCI)   */
 
+/* LAR -> Zugriffsrechte (Bit 15 = P), 0 = ungueltig */
+static unsigned sel_lar(unsigned sel);
+#pragma aux sel_lar = 0x0F 0x02 0xC0 0x74 0x02 0x31 0xC0 __parm [__ax] __value [__ax];
+
 static int user_ok(unsigned sel, unsigned off, unsigned len, int write)
 {
     unsigned lim;
     if (write ? !sel_writable(sel) : !sel_readable(sel))
         return 0;
+    if (!(sel_lar(sel) & 0x8000u))      /* nicht da (verworfen, Laden bei */
+        return 0;                       /* Bedarf): sonst #NP im Kernel  */
     if (len == 0)
         return 1;
     lim = sel_limit(sel);

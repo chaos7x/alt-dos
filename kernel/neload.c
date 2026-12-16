@@ -1376,6 +1376,14 @@ unsigned __far ne_modname(int t, unsigned h, char *buf)
 {
     unsigned i;
     int m = h - 1;
+    if (h == 0 && ne_ok && (task[t].nemods & NE_EXE) && NEX(t)->drive != 0xFF) {
+        buf[0] = (char)('A' + NEX(t)->drive);   /* eigenes Programm (A3:  */
+        buf[1] = ':';                           /* GUI.EXE laedt verworfene */
+        for (i = 0; NEX(t)->path[i] && i < sizeof(NEX(t)->path); i++)
+            buf[2 + i] = NEX(t)->path[i];       /* Codesegmente nach)     */
+        buf[2 + i] = 0;
+        return 0;
+    }
     if (!ne_sel || m < 0 || m >= NEMOD || !(task[t].nemods & (1u << m)))
         return FAPI_ERROR;
     buf[0] = (char)('A' + M(m)->drive);
