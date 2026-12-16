@@ -47,6 +47,7 @@
  * rohe Fenster VWIN erreichbar.
  */
 #include "k2.h"
+extern unsigned short fpu_ok;           /* start.asm: 0 = kein 387       */
 
 #define PTE_P   1
 #define PTE_W   2
@@ -4730,6 +4731,52 @@ static unsigned long lrd(unsigned long lin, unsigned n)
     return *(unsigned long __far *)MK_FP(VWIN, 0);
 }
 
+/* Ohne Koprozessor (fpu_ok = 0) fuehrt jeder ESC-Befehl (D8h-DFh) zu
+   #NM. Ein 386 ohne 387 unter DOS liess ihn ins Leere laufen: FNINIT und
+   FNSTSW/FNSTCW schreiben nichts, die uebliche Probe (Wort vorbelegen,
+   FNSTSW, Low-Byte 0?) meldet "keine FPU", und die Programme nehmen ihren
+   Emulator. Bis 15.12.2026 brach die Box hier ab. Laenge des Befehls bei
+   lin (mit Praefixen), 0 = kein ESC-Befehl. a32: 32-Bit-Adressierung. */
+static unsigned esc_len(unsigned long lin, int a32)
+{
+    unsigned i, m, md, rm;
+    unsigned char op = 0;
+    for (i = 0; i < 14; i++) {
+        op = (unsigned char)lrd(lin + i, 1);
+        if (op == 0x67)
+            a32 = !a32;
+        else if (op != 0x66 && op != 0xF0 && op != 0x26 && op != 0x2E &&
+                 op != 0x36 && op != 0x3E && op != 0x64 && op != 0x65)
+            break;
+    }
+    if (op < 0xD8 || op > 0xDF)
+        return 0;
+    m = (unsigned)lrd(lin + ++i, 1);    /* ModRM                         */
+    i++;
+    md = m >> 6;
+    rm = m & 7;
+    if (md == 3)
+        return i;
+    if (a32) {
+        if (rm == 4 && (lrd(lin + i++, 1) & 7) == 5 && md == 0)
+            i += 4;                     /* SIB ohne Basis: disp32        */
+        else if (rm == 5 && md == 0)
+            i += 4;
+        if (md == 1)
+            i += 1;
+        else if (md == 2)
+            i += 4;
+    } else {
+        if (md == 0 && rm == 6)
+            i += 2;
+        else if (md == 1)
+            i += 1;
+        else if (md == 2)
+            i += 2;
+    }
+    return i;
+}
+
 static void lwr(unsigned long lin, unsigned long v, unsigned n)
 {
     lwin(VWIN_IDX, lin);
@@ -6815,6 +6862,13 @@ static unsigned dp_trap(struct v86_frame *f, int t)
         al_more(f, t);
         return 0;
     }
+    if (f->vec == 7 && !fpu_ok) {               /* ESC ohne 387: ins Leere   */
+        lin = sel_base(t, cs) + (dp_32[t] ? f->r.eip : (unsigned)f->r.eip);
+        if ((n = esc_len(lin, dp_32[t])) != 0) {
+            f->r.eip = dp_32[t] ? f->r.eip + n : (unsigned)f->r.eip + n;
+            return 0;
+        }
+    }
     if (f->vec != 13)                           /* LDT-Alias                 */
         return dp_exc(f, t);
     lin = sel_base(t, cs) + (dp_32[t] ? f->r.eip : (unsigned)f->r.eip);
@@ -7209,6 +7263,11 @@ static unsigned monitor(struct v86_frame *f, int t)
     switch (f->vec) {
     case 0: case 1: case 3: case 4: case 5:     /* wie im Real Mode      */
         do_int(f, t, f->vec, ip);
+        return 0;
+    case 7:                                     /* ESC ohne 387 (esc_len) */
+        if (fpu_ok || (v = esc_len(((unsigned long)cs << 4) + ip, 0)) == 0)
+            return 1;
+        f->r.eip = (unsigned)(ip + v);
         return 0;
     case 6:                                     /* ARPL n: Dienst n      */
         if (rd8(cs, ip) != 0x63)

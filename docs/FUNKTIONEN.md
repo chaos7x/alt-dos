@@ -1779,6 +1779,13 @@ Vordergrund hat Vorrang vor MIDI-Programmen. SVGA-Modi (VESA, auch über das Ban
   (#NM nach dem Taskwechsel, wie OS/2); ein 287-Fehler (IRQ 13) beendet
   nur das Programm. Test: `\DEMO\FPUTEST [Start [Schritte]] [/W] [/E]`
   zweimal gleichzeitig
+- Ohne Koprozessor (386 ohne 387, seit 15.12.2026): der Kernel setzt
+  MSW.EM, DOS-Boxen (V86 und DPMI) laufen ESC-Befehle ins Leere wie auf
+  echter Hardware – die übliche Probe meldet „keine FPU“ und das
+  Programm nimmt seinen Emulator; vorher brach die Box mit #NM ab.
+  FAPI- und Win16-Programme, die rechnen, brechen weiter ab (Emulator
+  als Modul: Vorschlag D3 in `docs/OPTIMIERUNG.md`). Test
+  `\DEMO\FPUPROB.COM`
 
 **MODE CON LINES=25|43|50** stellt die Zeilenzahl der eigenen Sitzung um
 (wie OS/2: jede Sitzung hat ihre eigene, beim Wechsel stellt der Kernel die

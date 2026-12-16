@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
 # Optimierungsliste (Schritt 2 des Fahrplans)
 
-Stand 15.12.2026 (A1, C1 erledigt). Auftrag des Nutzers (13.12.2026, freigegeben mit dem
+Stand 15.12.2026 (A1, C1 erledigt, D2 für DOS-Boxen). Auftrag des Nutzers (13.12.2026, freigegeben mit dem
 Fahrplan am 15.12.2026): erst eine Liste konkreter Stellen im C-Code,
 dann abarbeiten. **Stabilität geht vor Tempo** – keine riskanten
 Schalter oder Kniffe, C vor Assembler, jede Optimierung mit Testreihe
@@ -58,7 +58,7 @@ Ziel: 4–6 KB Luft im ersten Segment. Jede Verschiebung mit dmpobj-Prüfung
 | # | Befund | Vorschlag |
 |---|---|---|
 | D1 | Kein AT-DOS-Programm rechnet mit `float`/`double` (nur `gui/odisp.c` über `#pragma aux` mit x87 für VARIANT). Watcom `-fpi` würde die Emulator-Bibliothek ziehen, die es ohne C-Laufzeit (`-zl`) nicht gibt. | Für eigene Programme nichts zu tun; Regel in CLAUDE.md: Gleitkomma nur über den Kernel-Emulator (D3). |
-| D2 | Ohne Koprozessor bricht der Kernel jedes Programm ab, das einen x87-Befehl ausführt (`fpu_nm` -> 1, MSW.EM bleibt 0). WIN87EM in GUI.EXE nimmt immer einen Koprozessor an (`__Win87EmInfo`, `fp_int` schreibt INT 34h–3Dh in echte Befehle um). Alle 86Box-Testmaschinen haben einen 387 – ein 386SX ohne 387 (Untergrenze!) ist ungeprüft. Excel, Graph, PowerPoint rechnen mit Gleitkomma. | Erst prüfen: 386DX in 86Box ohne 387, Excel und PowerPoint starten. |
+| D2 | **Teil erledigt** (15.12.2026, 86Box 386DX/40 ohne 387): eine DOS-Box brach schon bei der üblichen FPU-Probe (FNINIT/FNSTSW) mit #NM ab. Jetzt setzt kmain ohne 387 MSW.EM, `v86.c` `esc_len` überspringt ESC-Befehle in V86 und DPMI wie echte Hardware ohne 387 (Probe meldet „keine FPU“, Test `\DEMO\FPUPROB.COM`). Offen für FAPI/Win16: Ohne Koprozessor bricht der Kernel jedes Programm ab, das einen x87-Befehl ausführt (`fpu_nm` -> 1, MSW.EM bleibt 0). WIN87EM in GUI.EXE nimmt immer einen Koprozessor an (`__Win87EmInfo`, `fp_int` schreibt INT 34h–3Dh in echte Befehle um). Alle 86Box-Testmaschinen haben einen 387 – ein 386SX ohne 387 (Untergrenze!) ist ungeprüft. Excel, Graph, PowerPoint rechnen mit Gleitkomma. | Erst prüfen: 386DX in 86Box ohne 387, Excel und PowerPoint starten. |
 | D3 | Windows 3.1 emuliert über WIN87EM (nur INT-34h-Form). | **Emulator als nachladbares Modul** (z. B. `EMU387.SYS`, nur geladen ohne FPU): Kernel setzt MSW.EM, `exc7` gibt den Befehl an das Modul. Hilft FAPI-Programmen, Win16 (auch direktes x87) und DOS-Boxen. In C, eigene Arbeit (Linux math-emu ist 32-Bit-Assembler und GPLv2-only). Größerer Brocken – Konzept zur Freigabe. |
 
 ## Reihenfolge (Vorschlag)

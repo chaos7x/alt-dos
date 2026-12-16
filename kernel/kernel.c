@@ -8323,6 +8323,15 @@ void __far kmain(void)
         fpu_pm_init();
         pic_mask &= ~((1u << 13) | 4u);
         pic_update();
+    } else {                            /* ohne 387 MSW.EM: jeder ESC-Befehl
+                                           trappt (#NM, nicht erst nach TS),
+                                           Boxen ueberspringen ihn (v86.c
+                                           esc_len), Programme brechen ab */
+        __asm {
+            smsw ax
+            or al, 4
+            lmsw ax
+        }
     }
 
     /* 286-Deskriptoren haben 24 Bit Basis: mehr als 16 MB gibt es fuer
