@@ -3001,20 +3001,30 @@ static void pat_core(struct dcs FAR *d, short x0, short y0, short x1, short y1,
             m0 = (BYTE)(0xFF >> (r.left & 7));
             m1 = (BYTE)(0xFF << (7 - ((r.right - 1) & 7)));
             DB(r.left, r.top, r.right, r.bottom);
+            /* Rasteroperation ohne Quelle je Byte ohne ropb: Ergebnis
+               fuer Ziel-Bit 0 (Minterme 0/4) bzw. 1 (1/5), S = 0 - so
+               rechnet auch ropb; ist beides gleich (PATCOPY, ...), haengt
+               das Ergebnis nicht vom Ziel ab und volle Bytes werden nur
+               geschrieben (im Bildspeicher kein Lesen) */
             for (p = 0; p < tnp; p++) {
                 PL(p);
                 for (y = r.top; y < r.bottom; y++) {
                     BYTE FAR *q = TBR(p, y);
+                    BYTE o0, o1, d;
                     py = (BYTE)((y - oy) & 7);
                     v = pbv[p][py];
+                    o0 = (BYTE)((r3 & 0x01 ? ~v : 0) | (r3 & 0x10 ? v : 0));
+                    o1 = (BYTE)((r3 & 0x02 ? ~v : 0) | (r3 & 0x20 ? v : 0));
                     for (b = b0; b <= b1; b++) {
                         m = pbm[py];
                         if (b == b0) m &= m0;
                         if (b == b1) m &= m1;
-                        if (r3 == 0xF0)
-                            q[b] = (BYTE)((q[b] & ~m) | (v & m));
-                        else
-                            q[b] = (BYTE)((q[b] & ~m) | ((BYTE)ropb(r3, v, 0, q[b]) & m));
+                        if (m == 0xFF && o0 == o1)
+                            q[b] = o0;
+                        else {
+                            d = q[b];
+                            q[b] = (BYTE)((d & ~m) | (((d & o1) | (~d & o0)) & m));
+                        }
                     }
                 }
             }
