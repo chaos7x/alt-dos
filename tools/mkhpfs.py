@@ -223,6 +223,12 @@ class HPFS:
                     continue
                 cur.append(r)
                 used += len(r)
+            if not cur and len(groups[-1]) > 1:
+                # letzter Eintrag wurde Trenner: rechte Gruppe waere leer
+                # (Dnode nur mit Schluss-Eintrag, hpfsck "Dnode leer") -
+                # der vorletzte Eintrag wird Trenner, der alte rechts allein
+                cur = [seps.pop()]
+                seps.append(groups[-1].pop())
             groups.append(cur)
             tails = [self.down_of(sp) if sp[2] & 4 else None for sp in seps] + [tail]
             nodes = [self.alloc_dnode() for _ in groups]
