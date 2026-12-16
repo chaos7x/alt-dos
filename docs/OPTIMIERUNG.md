@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
 # Optimierungsliste (Schritt 2 des Fahrplans)
 
-Stand 16.12.2026 (A1, B1, B7, C1 erledigt, D2 für DOS-Boxen). Auftrag des Nutzers (13.12.2026, freigegeben mit dem
+Stand 16.12.2026 (A1, A5, B1, B7, C1 erledigt, D2 für DOS-Boxen). Auftrag des Nutzers (13.12.2026, freigegeben mit dem
 Fahrplan am 15.12.2026): erst eine Liste konkreter Stellen im C-Code,
 dann abarbeiten. **Stabilität geht vor Tempo** – keine riskanten
 Schalter oder Kniffe, C vor Assembler, jede Optimierung mit Testreihe
@@ -23,7 +23,7 @@ nennt nur, was offen ist. Spalte **5.x**: lohnt den Rückport.
 | A2 | `sa_out`/`swap_run_alloc(1)` | Jede Seite bekommt einen einzelnen Platz irgendwo in der Datei; Zurückholen liest Seite für Seite (`swap_page_io(…, 1)`), je eine Umdrehung Wartezeit auf der 5400er-Platte. | Nachbarseiten desselben 64-KB-Platzes zusammen auslagern (Lauf in der Datei), beim Fehler den Lauf auf einmal lesen (Vorauslesen bis 4 Seiten, nur wenn sie im selben Lauf liegen). | mittel | nein |
 | A3 | GUI.EXE selbst | GUI.EXE (924 KB, davon ~800 KB Code in 12 Segmenten) lädt der Kernel-NE-Lader; ihr Code geht wie Daten in die Auslagerungsdatei. Office-Code wird dagegen verworfen (`SEG_DISCARD`). | GUI.EXE-Codesegmente ebenfalls verwerfbar melden (Nachladen aus GUI.EXE über den Kernel-Lader, ohne `np_load` der GUI). Mit A1 kleinerer Gewinn; zuerst messen, wie viel GUI-Code ausgelagert wird. | mittel–hoch | ja (5.x verwirft Code schon) |
 | A4 | Speicherbedarf GUI/Win16 | Noch nicht gegen Windows 3.1 gemessen. | Messen: freier Speicher und Arbeitsmenge (`MEM`, PROCFS `sa_res`/`sa_swp`/`sa_outs`/`sa_ins`) nach Start, nach PowerPoint, nach neuer Folie; gleiche Schritte in Windows 3.1 (HEAPWALK/`GetFreeSpace`). Daraus die großen Posten (Tabellen der GUI, Schriften, Caches) ableiten. | keins | – |
-| A5 | `gui/gdi.c` Symbol-Cache `icc_get` | 46 KB fest, auch auf 2–4 MB. | Größe nach Speicher (`GetFreeSpace`) wählen, unter 4 MB 16 KB. | niedrig | ja |
+| A5 | `gui/gdi.c` Symbol-Cache `icc_get` | 46 KB fest, auch auf 2–4 MB. | **Erledigt** (16.12.2026): beim ersten Symbol nach `GetFreeMemInfo` – unter 6 MB 8 statt 24 Einträge (15 statt 46 KB). QEMU 4 MB: Programm-Manager mit 9 Symbolen, Fensterwechsel zeichnet alle richtig (Ring läuft über). | niedrig | ja |
 
 ## B. Rechenzeit der Win16-Schicht (PowerPoint: ~10 s)
 

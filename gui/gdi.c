@@ -6781,13 +6781,17 @@ static void ic_align(const BYTE FAR *row, WORD pitch, short pos, BYTE FAR *o, sh
    Farbebenen, ausgerichtet auf das Bytegitter des Ziels (Versatz s = x & 7).
    Beim Neuzeichnen nach dem Schliessen eines Programms kommen dieselben
    Symbole an dieselben Stellen - vorher war das Ausrichten der groesste
-   Posten. Gilt, bis irgendeine Bitmap beschrieben wird (bmgen). */
+   Posten. Gilt, bis irgendeine Bitmap beschrieben wird (bmgen). Unter
+   6 MB nur 8 statt 24 Eintraege (15 statt 46 KB, docs/OPTIMIERUNG.md A5) -
+   dort zaehlt jede Seite, die nicht ausgelagert werden muss. */
 #define NICC 24
+#define NICC_KLEIN 8
 #define ICC_SZ (5 * IC_ROWS * 12)
 #define ICC_DAT 256
 struct icch { WORD a, c, gen; BYTE s, ok; };
 static WORD icc_sel;
-static BYTE icc_next, icc_fail;
+static BYTE icc_next, icc_fail, icc_n;
+DWORD API GetFreeMemInfo(void);         /* k16x.c: HIWORD alle Seiten    */
 static BYTE FAR *icc_get(struct bmp FAR *a, struct bmp FAR *c, short s)
 {
     struct icch FAR *h;
@@ -6796,7 +6800,8 @@ static BYTE FAR *icc_get(struct bmp FAR *a, struct bmp FAR *c, short s)
     if (a->h > IC_ROWS || nbf > 12 || icc_fail)
         return 0;
     if (!icc_sel) {
-        icc_sel = seg_new(ICC_DAT + NICC * ICC_SZ);
+        icc_n = HIWORD(GetFreeMemInfo()) < 1536 ? NICC_KLEIN : NICC;
+        icc_sel = seg_new(ICC_DAT + icc_n * ICC_SZ);
         if (!icc_sel) {
             icc_fail = 1;
             return 0;
@@ -6804,11 +6809,11 @@ static BYTE FAR *icc_get(struct bmp FAR *a, struct bmp FAR *c, short s)
         fmemset(MKFP(icc_sel, 0), 0, ICC_DAT);
     }
     h = (struct icch FAR *)MKFP(icc_sel, 0);
-    for (k = 0; k < NICC; k++)
+    for (k = 0; k < icc_n; k++)
         if (h[k].ok && h[k].a == a->sel && h[k].c == c->sel && h[k].gen == bmgen && h[k].s == (BYTE)s)
             return (BYTE FAR *)MKFP(icc_sel, ICC_DAT + k * ICC_SZ);
     k = icc_next;
-    icc_next = (BYTE)((icc_next + 1) % NICC);
+    icc_next = (BYTE)((icc_next + 1) % icc_n);
     base = (BYTE FAR *)MKFP(icc_sel, ICC_DAT + k * ICC_SZ);
     for (sy = 0; sy < (short)a->h; sy++) {
         ic_align((const BYTE FAR *)MKFP(a->sel, sy * a->pitch), a->pitch, -s,
