@@ -599,6 +599,17 @@ weglassen; BitBlt mit zwei Operanden byteweise `fast_row78` (main 3a98015,
 gui/gdi.c, reiner 286-C-Code), `src_align` (main daf8f08) und der
 kleinere Symbol-Zwischenspeicher unter 6 MB (main 22a8817) mit dem
 GUI-Rückport mitnehmen.
+(78) x87-Emulator `EMU387.SYS` (main fadfac0, 16.12.2026,
+`docs/OPTIMIERUNG.md` D3) – lohnt auf dem 286 ohne 287 besonders.
+Rechenkern `drivers/fpcore.c`/`fptrans.c` ist 16-Bit-C ohne
+386-Befehle (mit `-2` übersetzen, `tools/fptest.c` auf dem Wirt
+mitnehmen); `drivers/emu387.c` braucht eine 286-Fassung: Adressen nur
+16 Bit (66h/67h ablehnen, kein SIB, kein D-Bit), LAR/LSL/VERR/VERW mit
+16 Bit, `rd8`/`wr8` ohne EDX, keine V86-Boxen (`EMR_VM` entfällt).
+Kernel: `DH_FPUEMU` 42, `emu_reg`/`fpu_emu` in kernel.c, `exc7` mit
+Fall 2 (start.asm; auf dem 286 ohne PUSHAD – Rahmen anpassen), MSW.EM
+ohne 287 setzen, Zustand in `TD_FPU` bzw. dem 5.x-Gegenstück.
+SETUP/`tools/treiber.def`: Klasse `CPU`, Erkennung `NOFPU`.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
