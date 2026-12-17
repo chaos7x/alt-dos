@@ -711,13 +711,11 @@ GUI, 17.12.2026, `docs/MULTIMEDIA.md` auf main): SB16.SYS nimmt auf
 54h, SB16 42h + BEh/CEh, DSP 2.01–3.xx 40h + 48h + 2Ch, `AUDCAP_REC`),
 kernel/audio.c `AUD_RECOPEN`/`AUD_READ`/`AUD_RECCLOSE` (14–16,
 `rec_task`, `areq[NAUD + 1]`). MMSYSTEM: waveIn* mit Aufnahmethread
-(`wi_thread`, braucht den Tonthread wegen der Sperre; auf 5.x ohne
-Threads: AUD_READ aus mm_pump nur mit dem, was schon da ist – dafür im
-Treiber/Kernel einen nicht wartenden Lesemodus vorsehen), MCI waveaudio
+(`wi_thread`, braucht den Tonthread wegen der Sperre; Threads gibt es
+auf 5.x, kooperativ prüfen, ob der Leser oft genug drankommt), MCI waveaudio
 record/save/„open new“ (`mr_*` in gui/mmsystem.c, gui/mci.c).
 KLANGREC.EXE (apps/task_klangrec.c, eigener Thread für AUD_READ/
-AUD_WRITE – auf 5.x ohne Threads umbauen: Zeitgeber + nicht wartendes
-Lesen) mit Symbol aus tools/mkicons.py, PROGMAN-/ddeprog-Gruppe Zubehör;
+AUD_WRITE) mit Symbol aus tools/mkicons.py, PROGMAN-/ddeprog-Gruppe Zubehör;
 gui/demo/mmtest.c. Treiber 286-tauglich prüfen (nur 8/16-Bit-Ports).
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
