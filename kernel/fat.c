@@ -1738,6 +1738,8 @@ static int revalidate(int d)
     blk_invalidate();
     if (blk_nomedia(b)) {
         ifs_notready = 1;               /* FAPI meldet "nicht bereit"   */
+        if (IS_HOT(b))
+            hot_drop(b);                /* Stick abgezogen: Buchstabe frei */
         return IFS_ERR;
     }
     if (IS_REM(b)) {
@@ -2754,6 +2756,8 @@ int __far vol_present(int d)
 {
     if ((unsigned)d >= NVOL)
         return 0;
+    if (d >= 2 && d < NDRIVE && hot_on && !vol[d].used && !vol[d].present)
+        hot_scan();                     /* 6.6: USB-Stick gesteckt?       */
     if (d < 2 && !vol[d].used && (floppy_lazy & (1 << d))) {
         blk_media(vol[d].blk);          /* Format erkennen            */
         if (blk_nomedia(vol[d].blk))

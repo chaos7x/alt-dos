@@ -305,10 +305,15 @@ struct blkdev {
     unsigned char  unit;
     unsigned long  blocks;
     unsigned       bsize;           /* 512, CD-ROM 2048                    */
-    unsigned char  rem;             /* Wechselplatte (ZIP, MO): DRV_MEDIA  */
+    unsigned char  rem;             /* Wechselplatte (ZIP, MO): DRV_MEDIA, 2 = Stick */
     unsigned char  grp;             /* Sperrplatz x + 1 (Treiber, Gruppe), 0 = Treiber */
 };
 #define IS_REM(dev) (blk[dev].rem)
+#define IS_HOT(dev) (blk[dev].rem == 2)     /* 6.6: USB-Stick (DRV_BS_HOTPLUG) */
+void __far hot_scan(void);              /* blkmnt.c: Sticks ohne Buchstaben */
+void __far hot_drop(int dev);           /* blkmnt.c: Buchstaben von dev frei */
+void __far hot_start(void);             /* blkmnt.c: Ende des Starts      */
+extern unsigned char hot_on;
 extern struct blkdev blk[NBLK];
 int __far cd_ra(int dev, unsigned long lba);   /* cdra.c (KTEXT4)  */
 int __far hd_ra(int dev, unsigned long lba, unsigned n);   /* ebenso   */

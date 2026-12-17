@@ -908,7 +908,8 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   50h und zwei Bulk-Endpunkten, SET_CONFIGURATION; danach SCSI über CBW/
   CSW: TEST UNIT READY (3Ah = kein Medium, 0204h abwarten), READ
   CAPACITY (nur 512-Byte-Sektoren), MODE SENSE(6) für Schreibschutz,
-  READ(10)/WRITE(10) bis 16 Sektoren, SYNCHRONIZE CACHE bei FLUSH,
+  READ(10)/WRITE(10) bis 16 Sektoren (Schreiben seit 17.12.2026 auch,
+  `DRV_CNT_WMULTI`; vorher je Sektor ein Auftrag), SYNCHRONIZE CACHE bei FLUSH,
   START STOP (LoEj) bei EJECT. Ein- und Ausstecken: DRV_MEDIA prüft
   CSC/CCS des Anschlusses, steckt ein neues Gerät an und meldet den
   Wechsel (dmesg „USB-Anschluß n: Hersteller Produkt, Größe“);
@@ -931,6 +932,34 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   10): FAT32- und exFAT-Stick, XCOPY der Schriften, 1,5 MB hin und
   zurück gleich, CHKDSK, fsck von außen sauber. Ein- und Ausstecken nur
   in QEMU geprüft.
+  **Buchstaben bei Bedarf, EJECT, Abfragebetrieb** (17.12.2026, vom
+  Nutzer gemeldet: Stick in 86Box „sehr langsam, am Anfang hängt es“ –
+  danach nicht mehr nachzustellen; dazu Wunsch des Nutzers: Buchstaben
+  für Sticks dynamisch wie Windows 9x/NT, EJECT ging nicht).
+  `DRV_BS_HOTPLUG` (Bit 0 der INIT-bsize neben `DRV_BS_REMOVABLE`,
+  `blk[].rem` = 2, `IS_HOT`): ein leerer Anschluss hat keinen
+  Buchstaben. `hot_start` (blkmnt.c, am Ende des Starts) merkt die
+  Grenze hinter den festen Laufwerken (Platten, CD) und hängt gesteckte
+  Sticks ein; danach fragt `hot_scan` die Sticks ohne Buchstaben, wenn
+  jemand einen freien Buchstaben anspricht (`vol_present`: CMD „F:“, DIR,
+  Dateimanager, DOS-Box – der Treiber höchstens einmal je Sekunde über
+  `rem_media`), und gibt den ersten freien dahinter (dmesg „F: USB-Stick
+  eingehängt“). Abgezogen (revalidate sieht kein Medium) oder EJECT:
+  `hot_drop` gibt den Buchstaben frei, solange dort nichts offen ist
+  („USB-Stick abgemeldet“). DRV_EJECT in UHCI.SYS: SYNCHRONIZE CACHE,
+  START STOP (LoEj), dann Anschluss aus (PE) und Zustand 3 „ausgeworfen“
+  – der Stick bleibt weg, bis er abgezogen und neu gesteckt wird (86Box
+  und viele Sticks kennen LoEj nicht; vorher hing der Kernel ihn nach
+  EJECT sofort wieder ein). Abfragebetrieb (`/NOIRQ`, oder IRQ belegt):
+  `run()` hielt einen fertigen TD, hinter den der Controller den QH noch
+  nicht weitergestellt hatte, für ein kurzes Paket und brach den
+  Steuerauftrag ab – der Stick galt als „anderes Gerät“. Jetzt zählt nur
+  ein TD mit weniger Bytes als verlangt als kurz, sonst wird weiter
+  gewartet. Geprüft in QEMU (Start mit/ohne Stick, /NOIRQ, EJECT,
+  Abziehen und neu Stecken, zwei Sticks E:/F:, Kopien gleich) und 86Box
+  (P3B-F 256 MB, AHA-2940U, Stick-Abbild wie ZIP-250 mit Partition 4:
+  XCOPY \DOS zweimal auf den Stick, EJECT, fsck sauber, Inhalte gleich;
+  /NOIRQ vorher dort „anderes Gerät“).
 
 - VirtIO Stufe 1 erledigt (20.11.2026; in QEMU geprüft, 86Box hat kein
   VirtIO): `drivers/virtio.h` (Legacy-Register im I/O-BAR 0, `vq_setup`

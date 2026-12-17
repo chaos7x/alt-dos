@@ -8,6 +8,8 @@
  */
 #include "kern.h"
 #include "ifs.h"
+#include "mem.h"
+#include "task.h"
 #include "k2.h"
 
 extern signed char subst_drv[NDRIVE];   /* kernel.c                      */
@@ -100,6 +102,8 @@ void __far mount_disk(int dev)
 
     if (blk[dev].bsize != 512)
         return;                         /* CD-ROM: siehe cd_drives()    */
+    if (IS_HOT(dev))                    /* USB-Stick: Buchstabe erst,    */
+        return;                         /* wenn er steckt (hot_scan)     */
     if (IS_REM(dev)) {                  /* Wechselplatte: ein Buchstabe, */
         if (nd_free()) {                /* eingehaengt wird bei Bedarf   */
             vol[next_drive].blk = dev;  /* (fat.c revalidate)            */
@@ -156,4 +160,102 @@ void __far mount_mods(void)
         if (blk[dev].bsize == 512 && !IS_REM(dev) && !IS_FLOPPY(dev))
             mount_disk(dev);
     mods_only = 0;
+}
+
+
+/* ---- USB-Sticks: Buchstaben bei Bedarf (6.6, DRV_BS_HOTPLUG) ----------
+   Wunsch des Nutzers (17.12.2026), wie Windows 9x/NT: ein leerer USB-
+   Anschluss hat keinen Buchstaben. Steckt ein Stick, bekommt er den
+   ersten freien Buchstaben hinter den festen Laufwerken (Platten, CD,
+   Stand am Ende des Starts); nach EJECT oder Abziehen ist er wieder frei.
+   Gefragt wird, wenn jemand einen Buchstaben ohne Laufwerk anspricht
+   (vol_present in fat.c: CMD "F:", DIR, Dateimanager, DOS-Box) - der
+   Treiber hoechstens einmal je Sekunde (rem_media). */
+unsigned char hot_on;
+static unsigned char hot_busy, hot_base = 2;
+
+static char hot_msg[40];
+
+static void hot_log(int d, const char *what)
+{
+    char *p = hot_msg;
+    const char *q = what;
+    *p++ = (char)('A' + d);
+    *p++ = ':';
+    *p++ = ' ';
+    while (*q)
+        *p++ = *q++;
+    *p++ = '\n';
+    klog(KDATA, (unsigned)hot_msg, (unsigned)(p - hot_msg));
+}
+
+/* Ende des Starts: Grenze merken, gesteckte Sticks einhaengen */
+void __far hot_start(void)
+{
+    int d;
+    for (d = 2; d < NDRIVE; d++)
+        if ((vol[d].used || vol[d].present) && !IS_PRE(d) &&
+            !(vol[d].present && IS_HOT(vol[d].blk)))
+            hot_base = (unsigned char)(d + 1);
+    hot_on = 1;
+    hot_scan();
+}
+
+void __far hot_scan(void)
+{
+    int dev, d;
+
+    if (!hot_on || hot_busy)
+        return;
+    hot_busy = 1;
+    for (dev = 1; dev < nblk; dev++) {
+        if (!IS_HOT(dev))
+            continue;
+        for (d = 2; d < NVOL && !((vol[d].present || vol[d].used) && vol[d].blk == dev); d++)
+            ;
+        if (d < NVOL)
+            continue;                   /* hat einen Buchstaben           */
+        blk_media(dev);
+        if (blk_nomedia(dev))
+            continue;
+        for (d = hot_base; d < NDRIVE && (vol[d].used || vol[d].present ||
+                                          subst_drv[d] >= 0 || d == PRE_DRIVE); d++)
+            ;
+        if (d >= NDRIVE)
+            break;
+        vol[d].blk = dev;
+        vol[d].drv = &fat_driver;
+        vol[d].used = 0;
+        vol[d].locked = 0;
+        vol[d].in_use = 0;
+        vol[d].present = 1;
+        vol_present(d);                 /* einhaengen (FAT oder Modul)    */
+        hot_log(d, "USB-Stick eingeh\x84ngt");
+    }
+    hot_busy = 0;
+}
+
+/* Buchstaben des Sticks dev freigeben (abgezogen, EJECT) - nicht, solange
+   darauf Dateien offen sind */
+void __far hot_drop(int dev)
+{
+    int d;
+    unsigned k;
+
+    for (d = 2; d < NVOL; d++) {
+        if (!(vol[d].present || vol[d].used) || vol[d].blk != dev)
+            continue;
+        for (k = 1; k < nfiles; k++)
+            if (files[k].refs && (files[k].kind == OF_FILE || files[k].kind == OF_DASD) &&
+                files[k].f.drive == d)
+                break;
+        if (k < nfiles)
+            continue;
+        vol[d].used = 0;
+        vol[d].present = 0;
+        vol[d].locked = 0;
+        vol[d].in_use = 0;
+        vol[d].drv = 0;
+        hot_log(d, "USB-Stick abgemeldet");
+    }
 }

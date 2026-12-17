@@ -89,6 +89,13 @@ struct drv_header {
                                        der Kernel haengt neu ein          */
 #define DRV_BS_REMOVABLE 0x8000     /* INIT bsize: Wechselplatte (ZIP, MO):
                                        Einheit auch ohne Medium, DRV_MEDIA */
+#define DRV_BS_HOTPLUG  0x0001      /* 6.6, mit DRV_BS_REMOVABLE: Geraet zum
+                                       Einstecken (USB-Stick) - Buchstabe
+                                       erst, wenn es steckt (hinter den
+                                       festen Laufwerken), nach EJECT oder
+                                       Abziehen wieder frei; Blockgroesse
+                                       512. DRV_EJECT meldet das Geraet ab,
+                                       bis es neu gesteckt wird.         */
 #define DRV_BS_GROUP(n) ((n) << 12)  /* INIT bsize: Sperrgruppe 0-7 (Bits
                                        12-14) - Einheiten verschiedener
                                        Gruppen (IDE-Kanal, SCSI-Ziel) duerfen
