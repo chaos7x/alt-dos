@@ -17,7 +17,7 @@ Video (AVI) und eine Klangauswahl in der eigenen Systemsteuerung.
 | Stufe | Inhalt | Stand |
 |---|---|---|
 | 1 | Klang der Systemsteuerung wie Windows 3.1, eigene Systemklänge, Klänge zu Start/Ende der Oberfläche und zu MessageBox | erledigt (17.12.2026) |
-| 2 | Aufnahme: SB16 per DMA, Audio-FAPI, `waveIn*`, MCI `waveaudio` record/save, eigener Klangrecorder | offen |
+| 2 | Aufnahme: SB16 per DMA, Audio-FAPI, `waveIn*`, MCI `waveaudio` record/save, eigener Klangrecorder | erledigt (17.12.2026) |
 | 3 | CD-Audio: Audiobefehle ATAPI/SCSI über DRV_IOCTL, MCI `cdaudio`, MSCDEX-Audio in der DOS-Box, CD-Spieler | offen |
 | 4 | Video für Windows: MSVIDEO (DrawDib, IC* mit eigenen Decodern), MCI `avivideo`, eigene Medienwiedergabe | offen |
 
@@ -92,3 +92,73 @@ und Endeklang lückenlos. Der Startklang zeigt im Mitschnitt Lücken von
 50 ms, aber vollständigen Inhalt – 86Box fiel beim Laden von PROGMAN
 auf 54–80 % Tempo (Fenstertitel), der Mitschnitt läuft in Echtzeit des
 Wirts; bei 100 % lückenlos.
+
+## Stufe 2: Aufnahme (17.12.2026)
+
+**Treiber** (`drivers/sb16.c`): derselbe Puffer wie die Wiedergabe
+(16 KB, vier Abschnitte), Auto-Init-DMA in die Gegenrichtung (Modus 54h
+statt 58h). SB16 (DSP 4): Eingangsrate 42h, dann BEh (16 Bit) bzw. CEh
+(8 Bit) mit Eingabe/Auto-Init/FIFO; DSP 2.01–3.xx: Zeitkonstante 40h,
+Blockgröße 48h, 2Ch (8 Bit mono). Der Interrupt zählt volle Abschnitte;
+`AR_READ` wartet auf den ersten und holt dann, was da ist. Liest
+niemand rechtzeitig, wird der älteste Abschnitt überschrieben und
+gezählt (`AR_RECSTOP` meldet die Zahl). `AUDCAP_REC` ab DSP 2.01.
+Wiedergabe und Aufnahme schließen sich aus (die Karte kann nur eins).
+
+**Audio-FAPI** (`kernel/audio.c`, `include/fapi_abi.h`): `AUD_RECOPEN`
+(14, Format wie `AUD_OPEN`, `| AUD_SMALL` für Abschnitte von rate/32),
+`AUD_READ` (15, Puffer, Länge → Bytes, wartet), `AUD_RECCLOSE` (16 →
+verlorene Abschnitte). Einer nimmt zur Zeit auf (Prozess, nicht
+Thread); solange er aufnimmt, spielen Schreiber stumm im Echtzeittempo
+weiter (wie Programme im Hintergrund). Endet der Prozess, schließt
+`aud_task_end` die Aufnahme.
+
+**MMSYSTEM** (`gui/mmsystem.c`): `waveIn*` mit einem Gerät (`HWI`
+0B02h). AUD_READ wartet, deshalb liest ein eigener, zeitkritischer
+Aufnahmethread (nur mit Tonthread, wegen der gemeinsamen Sperre) in
+einen Zwischenpuffer und verteilt auf die Puffer des Programms; volle
+Puffer gehen über `MM_WIM_DATA` aus der Hauptschleife zurück (Rückrufe
+Fenster, Task, Funktion wie bei waveOut). `waveInStop` gibt den
+angefangenen Puffer zurück, `waveInReset`/`waveInClose` alle.
+`waveInGetPosition` zählt die aufgenommenen Bytes.
+
+**MCI waveaudio** (`gui/mci.c`, `mr_*` in mmsystem.c): `open new type
+waveaudio`, `set … bitspersample/samplespersec/channels` (auch
+`MCI_WAVE_SET_*`), `record` (`from`/`to`, `insert`/`overwrite` werden
+angenommen), `stop`, `save Datei`, `status … mode` = `recording`,
+`capability … can record`/`can save`. Aufgenommen wird über waveIn in
+eine Zwischendatei `~WR….TMP` im TEMP-Verzeichnis, die gleich eine
+WAV-Datei ist (Kopf beim Stoppen nachgetragen); danach spielt waveaudio
+sie wie jede andere. Ein weiteres `record` hängt an, auf eine geladene
+Datei folgt eine neue Aufnahme (Vereinfachung: kein Einfügen mitten
+hinein). `save` kopiert, `close` löscht die Zwischendatei. Vorgabe
+11025 Hz, 8 Bit, mono.
+
+**Klangrecorder** `KLANGREC.EXE` (`apps/task_klangrec.c`, FX-Programm
+der Oberfläche, Gruppe Zubehör, Symbol aus `tools/mkicons.py`): eigener
+Entwurf nach dem Vorbild von Windows 3.1 – Stelle und Länge, der ganze
+Klang als Hüllkurve mit der Stelle als Strich, Regler, Knöpfe Anfang/
+Ende/Wiedergabe/Stopp/Aufnahme; Menüs Datei (Neu, Öffnen, Speichern,
+Speichern unter), Bearbeiten (vor/nach der Stelle löschen), Effekte
+(lauter, leiser, umkehren). Nimmt direkt über die Audio-FAPI auf und
+spielt ab (eigener zeitkritischer Thread, die Fensterseite sieht alle
+100 ms nach), Klang in Segmenten zu 32 KB bis 512 KB (47 s bei 11025 Hz,
+8 Bit, mono), WAV mit 8/16 Bit mono/stereo. Eine Aufnahme beginnt an
+der Stelle und ersetzt den Rest dahinter. Tasten: Leertaste
+Wiedergabe/Stopp, A Aufnahme, W, S, Pos1, Ende, Pfeile ±0,5 s.
+
+**Prüfprogramm** `MMTEST.EXE` (`gui/demo/mmtest.c`, Win16, Platte
+`\DEMO`): waveIn mit zwei Puffern und Fensterrückruf, danach MCI als
+Text (open new, set, record, stop, status, record dazu, save, play
+wait, close, Datei wieder öffnen); schreibt `MMTEST.TXT`.
+
+Geprüft in 86Box (`n386`, SB16 DSP 4.05): MMTEST 0 Fehler (2 s
+Aufnahme = 5 volle Puffer à 4 KB, 22.520 Byte; MCI 16.544 Byte nach
+1,5 s, angehängt 21.824, `MMREC.WAV` mit 11025 Hz). KLANGREC: Aufnahme,
+Wiedergabe direkt danach, Speichern (`AUFN.WAV` 48.576 Byte, gültiger
+Kopf), Öffnen von `FRAGE.WAV` mit Hüllkurve. Der Eingang von 86Box
+liefert Stille (alle Werte 80h) – geprüft sind also DMA, Interrupt,
+Takt und Weg der Daten, nicht der Klang. Die Länge folgt der Zeit des
+Gasts: 86Box lief während der Aufnahme mit 40–58 % (Fenstertitel),
+8,3 s Wirtszeit ergaben 4,4 s Aufnahme. QEMU kennt keine
+SB16-Aufnahme (ADC fehlt), dort meldet AUD_READ nach 1 s 0 Byte.

@@ -273,6 +273,7 @@ static void defaults(void)
     g[1].x = 60; g[1].y = 160; g[1].cx = 360; g[1].cy = 160;
     add_item(1, "Uhr", "CLOCK.EXE", "CLOCK.ICO");
     add_item(1, "Rechner", "CALC.EXE", "CALC.ICO");
+    add_item(1, "Klangrecorder", "KLANGREC.EXE", "KLANGREC.ICO");
     save_grp(0);
     save_grp(1);
 }

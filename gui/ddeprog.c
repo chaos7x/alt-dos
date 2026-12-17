@@ -174,7 +174,8 @@ static const char __far *const __far dflt[] = {
     "Befehlszeile|CMD.EXE|FENSTER.ICO|0", "DOS-Box|COMMAND.COM|DOS.ICO|0",
     "Systeminfo|SYSINFO.EXE|SYSINFO.ICO|0", "Systemsteuerung|CONTROL.EXE|CONTROL.ICO|0", 0,
     "Zubeh\xF6r|60|160|360|160|0",
-    "Uhr|CLOCK.EXE|CLOCK.ICO|0", "Rechner|CALC.EXE|CALC.ICO|0", 0, 0
+    "Uhr|CLOCK.EXE|CLOCK.ICO|0", "Rechner|CALC.EXE|CALC.ICO|0",
+    "Klangrecorder|KLANGREC.EXE|KLANGREC.ICO|0", 0, 0
 };
 static void defaults(void)
 {

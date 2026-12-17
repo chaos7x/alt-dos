@@ -133,8 +133,9 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   nur bei Bedarf, proportionale Beschriftungen in Dialogen, Zuordnungen
   Dokument → Programm aus WIN.INI, Symbole zwischen Gruppen ziehen;
   MMSYSTEM mit sndPlaySound, MessageBeep-Klängen und waveOut über die
-  Ton-FAPI, midiOut über MPU-401 oder FM, MCI (waveaudio, sequencer)
-  und mmio – Medienwiedergabe und Klangrecorder aus Windows 3.1 spielen;
+  Ton-FAPI, waveIn (Aufnahme, 6.6), midiOut über MPU-401 oder FM, MCI
+  (waveaudio mit record/save, sequencer) und mmio – Medienwiedergabe und
+  Klangrecorder aus Windows 3.1 spielen;
   DLLs zur Laufzeit mit LibEntry, LZEXPAND, VER – die Systemsteuerung aus
   Windows 3.1 öffnet alle Bereiche; TrueType-Schriften mit eigenem
   Rasterer – Write und ChooseFont benutzen Arial, Times New Roman usw.;
@@ -253,6 +254,10 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   15 s zum Bestätigen, sonst zurück; Ablage wie bei Windows NT in der
   Registry (`HKEY_LOCAL_MACHINE\System\CurrentControlSet\Services\VESA\
   Device0`, `DefaultSettings.BitsPerPel`/`XResolution`/`YResolution`)
+- Klangrecorder (`KLANGREC.EXE`, 6.6, eigener Entwurf nach dem Vorbild
+  von Windows 3.1, FX-Prozess, Gruppe Zubehör): WAV öffnen, abspielen,
+  aufnehmen (Audio-FAPI, 11025 Hz/8 Bit/mono, bis 512 KB), vor/nach der
+  Stelle löschen, lauter/leiser/umkehren, speichern; `docs/MULTIMEDIA.md`
 - Druck-Manager (`DRUCKMAN.EXE`, 6.6, eigener Entwurf nach dem Vorbild
   von Windows 3.1, FX-Prozess): Warteschlange von PRINT je Anschluss mit
   Drucker (Standarddrucker mit „(Standard)“) und Zustand
@@ -1949,7 +1954,7 @@ selbst nur 8.3 kennt.
 | 75 | DosJoin         | BX = Laufwerk, CX = leeres Verzeichnis (wird angelegt, wenn es fehlt) oder 0 (aufheben) → 0, FAPI_ERROR, FAPI_ERR_INUSE, FAPI_ERR_DENIED (nicht leer) |
 | 76 | DosQJoin        | BX = Laufwerk, CX = Puffer → "C:\CDROM" oder FAPI_ERROR |
 | 77 | DosCacheInfo    | BX = struct fapi_cacheinfo, CX = Größe (0 = 5.0) → Größe des Platten-Caches (KB), Frist für verzögertes Schreiben (s), Treffer/Fehltreffer, ungeschriebene Blöcke; ab CX = 18 Mindest-/Höchstgröße des dynamischen Caches |
-| 79 | Aud*            | Ton (FAPI_AUDIO), BX = Unterfunktion: AudOpen (CX = struct fapi_audfmt: Rate, Kanäle, Bits; Bits | `AUD_SMALL` = kurzer Puffer, Abschnitte ~1/32 s statt 4 KB, `AUD_NOWAIT` = AudWrite wartet nie, was nicht passt, fällt weg – für DOS-Boxen), AudWrite (CX = Puffer, DX = Länge, wartet auf Platz), AudDrain, AudClose, AudMixer (CX = Regler, DX = 0–100 oder FFFFh), AudInfo (Name der Karte), AudCaps, FmOpen/FmWrite (OPL-Register direkt)/FmClose, MidiOpen/MidiWrite (rohe MIDI-Bytes)/MidiClose, AweCmd (AUD_AWE, CX = struct fapi_awecmd: SoundFont-Bank laden – Info, Zonen, Presets, Samples). Zu hören ist das Programm der Vordergrund-Sitzung, sonst das zuletzt geöffnete; die anderen laufen stumm im Echtzeittempo weiter |
+| 79 | Aud*            | Ton (FAPI_AUDIO), BX = Unterfunktion: AudOpen (CX = struct fapi_audfmt: Rate, Kanäle, Bits; Bits | `AUD_SMALL` = kurzer Puffer, Abschnitte ~1/32 s statt 4 KB, `AUD_NOWAIT` = AudWrite wartet nie, was nicht passt, fällt weg – für DOS-Boxen), AudWrite (CX = Puffer, DX = Länge, wartet auf Platz), AudDrain, AudClose, AudMixer (CX = Regler, DX = 0–100 oder FFFFh), AudInfo (Name der Karte), AudCaps, FmOpen/FmWrite (OPL-Register direkt)/FmClose, MidiOpen/MidiWrite (rohe MIDI-Bytes)/MidiClose, AweCmd (AUD_AWE, CX = struct fapi_awecmd: SoundFont-Bank laden – Info, Zonen, Presets, Samples), Aufnahme (6.6, `AUDCAP_REC`): AUD_RECOPEN (Format wie AudOpen), AUD_READ (CX = Puffer, DX = Länge → Bytes, wartet auf den ersten vollen Abschnitt), AUD_RECCLOSE (→ verlorene Abschnitte) – einer zur Zeit, solange er aufnimmt, spielt niemand. Zu hören ist das Programm der Vordergrund-Sitzung, sonst das zuletzt geöffnete; die anderen laufen stumm im Echtzeittempo weiter |
 | 80 | DosQTicks       | → Systemtakt (100 Hz), untere 16 Bit – Zeitmessung für Spieler und Spiele |
 | 81 | DosBusInfo      | BX = 0 PCI-Gerät / 1 Belegungsliste / 2 ISA-PnP-Gerät, CX = Nummer, DX = struct fapi_pcidev, fapi_res bzw. fapi_pnpdev → 0, FAPI_ERROR am Ende (MSD) |
 | 83 | VioVesa         | BX = 0 (`VESA_MODE`): CX = n → n-ter brauchbare VESA-Modus mit linearem Bildspeicher (8/15/16/24/32 Bit, bis 16 MB Bild, bis 11.12.2026 3,4 MB) oder bei VBE 1.2 mit 64-KB-Fenster (ohne 24 Bit; `model` Bit 7 = `VESA_BANKED`; ab 6.6 meldet ein „16-Bit“-Modus mit 5 Bit Grün als 15) in `struct fapi_vesamode` bei DX (Nummer, Breite, Höhe, Byte je Zeile, Bit, Farbmodell, Bildspeicher der Karte, VBE-Version), Fehler hinter dem letzten; BX = 1 (`VESA_SET`): CX = Modusnummer einstellen (DX wie oben). Danach VioGetPhysBuf = 64-KB-Fenster aufs Bild, VioSetPlane(n) = n-ter 64-KB-Abschnitt, VioSetPal für 8 Bit, VioSetGfx(0) = zurück auf Text. Sitzungswechsel sichert das Bild, im Hintergrund zeichnet das Programm in den Puffer; BX = 2 (`VESA_SETNS`, 6.6): wie VESA_SET ohne Sicherung (kein Puffer fürs ganze Bild) – hinten scheitert VioSetPlane, das erste danach liefert 1 = alles neu zeichnen (die GUI) |

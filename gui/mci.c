@@ -9,7 +9,8 @@
  * Medienwiedergabe und eigene Programme brauchen (OPEN, CLOSE, PLAY, STOP,
  * PAUSE, RESUME, SEEK, STATUS, SET, GETDEVCAPS, INFO, SYSINFO, SOUND),
  * mciSendString mit derselben Befehlssprache als Text, Benachrichtigung
- * ueber MM_MCINOTIFY, MCI_WAIT. Aufnahme, Speichern und CD-Audio fehlen.
+ * ueber MM_MCINOTIFY, MCI_WAIT. waveaudio nimmt seit 6.6 auch auf (RECORD,
+ * SAVE, "open new", Format ueber SET; mmsystem.c mr_*). CD-Audio fehlt.
  *
  * Texte und Schluesselwoerter stehen in fernen Tabellen (DGROUP knapp).
  */
@@ -29,6 +30,16 @@
 #define MCI_BREAK       0x0811
 #define MCI_SOUND       0x0812
 #define MCI_RESUME      0x0855
+#define MCI_RECORD      0x080F
+#define MCI_SAVE        0x0813
+#define MCI_SAVE_FILE   0x00000100UL
+#define MCI_MODE_RECORD 527
+#define MCI_WAVE_SET_FORMATTAG       0x00010000UL
+#define MCI_WAVE_SET_CHANNELS        0x00020000UL
+#define MCI_WAVE_SET_SAMPLESPERSEC   0x00040000UL
+#define MCI_WAVE_SET_AVGBYTESPERSEC  0x00080000UL
+#define MCI_WAVE_SET_BLOCKALIGN      0x00100000UL
+#define MCI_WAVE_SET_BITSPERSAMPLE   0x00200000UL
 
 #define MCI_NOTIFY      0x00000001UL
 #define MCI_WAIT        0x00000002UL
@@ -76,7 +87,8 @@
 #define T_WAVE  1
 #define T_SEQ   2
 struct mdev {
-    BYTE  used, type, mode, autoclose;  /* mode: 0 Halt, 1 Spielt, 2 Pause */
+    BYTE  used, type, mode, autoclose;  /* mode: 0 Halt, 1 Spielt, 2 Pause,
+                                           3 nimmt auf                   */
     BYTE  loaded;
     int   task;
     WORD  tfmt;
@@ -93,7 +105,7 @@ struct mcist {
     WORD  ntok;
     char  out[128];
     char  tmp[160];
-    DWORD parms[8];
+    DWORD parms[12];                    /* auch MCI_WAVE_SET_PARMS (44 Byte) */
 };
 static WORD mci_sel;
 #define C ((struct mcist FAR *)MKFP(mci_sel, 0))
@@ -108,23 +120,28 @@ static const char __far s_inst[] = "WaveAudio\0Sequencer\0";
 static const char __far s_prod[] = "Klang (Wave)\0MIDI-Sequenzer\0";
 static const char __far s_cmds[] =
     "open\0close\0play\0stop\0pause\0resume\0seek\0status\0set\0capability\0"
-    "info\0sysinfo\0break\0sound\0";
+    "info\0sysinfo\0break\0sound\0record\0save\0";
 static const WORD __far cmd_msg[] = {
     MCI_OPEN, MCI_CLOSE, MCI_PLAY, MCI_STOP, MCI_PAUSE, MCI_RESUME, MCI_SEEK,
-    MCI_STATUS, MCI_SET, MCI_GETDEVCAPS, MCI_INFO, MCI_SYSINFO, MCI_BREAK, MCI_SOUND
+    MCI_STATUS, MCI_SET, MCI_GETDEVCAPS, MCI_INFO, MCI_SYSINFO, MCI_BREAK, MCI_SOUND,
+    MCI_RECORD, MCI_SAVE
 };
 /* Status-Woerter (auch zweiteilig) -> Nummer */
 static const char __far s_items[] =
     "length\0position\0number of tracks\0mode\0media present\0time format\0"
-    "ready\0current track\0start position\0";
+    "ready\0current track\0start position\0"
+    "format tag\0channels\0samplespersec\0bytespersec\0alignment\0bitspersample\0";
+/* set: Wave-Format (MCI_WAVE_SET_*, gleiche Reihenfolge) */
+static const char __far s_wset[] =
+    "format tag\0channels\0samplespersec\0bytespersec\0alignment\0bitspersample\0";
 static const char __far s_caps[] =
     "can record\0has audio\0has video\0device type\0uses files\0compound device\0"
     "can eject\0can play\0can save\0";
 static const char __far s_modes[] = "not ready\0stopped\0playing\0recording\0seeking\0paused\0open\0";
 static const char __far s_fmts[] = "milliseconds\0ms\0bytes\0samples\0";
 static const char __far s_bool[] = "false\0true\0";
-static const char __far s_kw[] = "notify\0wait\0quantity\0open\0name\0installname\0type\0alias\0shareable\0from\0to\0start\0end\0time\0format\0audio\0file\0product\0all\0";
-enum { K_NOTIFY, K_WAIT, K_QUANTITY, K_OPEN, K_NAME, K_INSTALLNAME, K_TYPE, K_ALIAS, K_SHAREABLE, K_FROM, K_TO, K_START, K_END, K_TIME, K_FORMAT, K_AUDIO, K_FILE, K_PRODUCT, K_ALL };
+static const char __far s_kw[] = "notify\0wait\0quantity\0open\0name\0installname\0type\0alias\0shareable\0from\0to\0start\0end\0time\0format\0audio\0file\0product\0all\0insert\0overwrite\0pcm\0new\0";
+enum { K_NOTIFY, K_WAIT, K_QUANTITY, K_OPEN, K_NAME, K_INSTALLNAME, K_TYPE, K_ALIAS, K_SHAREABLE, K_FROM, K_TO, K_START, K_END, K_TIME, K_FORMAT, K_AUDIO, K_FILE, K_PRODUCT, K_ALL, K_INSERT, K_OVERWRITE, K_PCM, K_NEW };
 static const char __far s_mciext[] = "mci extensions";
 static const char __far s_wav[] = "wav";
 static const char __far s_mid[] = "mid";
@@ -158,6 +175,9 @@ static const char __far e19[] = "Der Alias wird schon benutzt.";
 static const char __far e20[] = "Eine Zahl wurde erwartet.";
 static const char __far e21[] = "Das Ger\xE4t ist nicht installiert.";
 static const char __far e22[] = "Unbekannter MCI-Fehler.";
+static const char __far e23[] = "Der Wave-Eingang wird schon benutzt.";
+static const char __far e24[] = "Die Datei wurde nicht gespeichert.";
+static const char __far e25[] = "Kein Wave-Eingang f\xFCr dieses Format.";
 static const struct etext __far etab[] = {
     { MCIERR_INVALID_DEVICE_ID, e00 }, { MCIERR_UNRECOGNIZED_KEYWORD, e01 },
     { MCIERR_UNRECOGNIZED_COMMAND, e02 }, { MCIERR_HARDWARE, e03 },
@@ -170,6 +190,8 @@ static const struct etext __far etab[] = {
     { MCIERR_WAVE_OUTPUTSINUSE, e16 }, { MCIERR_SEQ_PORT_INUSE, e17 },
     { MCIERR_SEQ_PORT_NONEXISTENT, e18 }, { MCIERR_DUPLICATE_ALIAS, e19 },
     { MCIERR_BAD_INTEGER, e20 }, { MCIERR_DEVICE_NOT_INSTALLED, e21 },
+    { MCIERR_WAVE_INPUTSINUSE, e23 }, { MCIERR_FILE_NOT_SAVED, e24 },
+    { MCIERR_WAVE_INPUTSUNSUITABLE, e25 },
     { 0, e22 }
 };
 
@@ -250,17 +272,24 @@ static DWORD d_len(struct mdev FAR *d)
 {
     if (!d->loaded)
         return 0;
+    if (d->mode == 3)
+        return S->mr_len;
     return d->type == T_WAVE ? S->mw_dlen : sq_length();
 }
 static DWORD d_pos(struct mdev FAR *d)
 {
     if (!d->loaded)
         return 0;
+    if (d->mode == 3)
+        return S->mr_len;
     return d->type == T_WAVE ? mw_where() : sq_where();
 }
 static void d_halt(struct mdev FAR *d)
 {
-    if (d->type == T_WAVE)
+    if (d->type == T_WAVE && d->mode == 3) {
+        mr_stop();
+        d->mode = 0;
+    } else if (d->type == T_WAVE)
         mw_halt();
     else
         sq_halt();
@@ -279,8 +308,10 @@ static void d_close(WORD id)
     d_halt(d);
     d_abort(id, MCI_NOTIFY_ABORTED);
     if (d->loaded) {
-        if (d->type == T_WAVE)
+        if (d->type == T_WAVE) {
+            mr_discard();               /* Zwischendatei der Aufnahme    */
             mw_unload();
+        }
         else
             sq_unload();
     }
@@ -354,7 +385,10 @@ static DWORD m_open(DWORD fl, DWORD FAR *p)
     fmemset(d, 0, sizeof(*d));
     d->type = (BYTE)type;
     d->task = cur_task;
-    if ((fl & MCI_OPEN_ELEMENT) && el && *el) {
+    if ((fl & MCI_OPEN_ELEMENT) && el && type == T_WAVE && ieq(el, kwget(s_kw, K_NEW))) {
+        mr_new();                       /* "open new type waveaudio"     */
+        d->loaded = 1;
+    } else if ((fl & MCI_OPEN_ELEMENT) && el && *el) {
         full_path(el, d->elem, sizeof(d->elem));
         r = type == T_WAVE ? mw_load(d->elem) : sq_load(d->elem);
         if (r)
@@ -375,10 +409,13 @@ static DWORD m_open(DWORD fl, DWORD FAR *p)
 static DWORD m_play(WORD id, DWORD fl, DWORD FAR *p)
 {
     struct mdev FAR *d = DEV(id);
-    DWORD from, to, len = d_len(d);
+    DWORD from, to, len;
     WORD r;
     if (!d->loaded)
         return MCIERR_FILENAME_REQUIRED;
+    if (d->mode == 3)                           /* Aufnahme zuerst beenden */
+        d_halt(d);
+    len = d_len(d);
     from = (fl & MCI_FROM) ? to_int(d, p[1]) : d_pos(d);
     to = (fl & MCI_TO) ? to_int(d, p[2]) : len;
     if (from > len || to > len)
@@ -416,7 +453,8 @@ static DWORD m_status(WORD id, DWORD fl, DWORD FAR *p)
     case 2: v = (fl & MCI_STATUS_START) ? 0 : from_int(d, d_pos(d)); break;
     case 3: v = 1; break;                                   /* Spuren     */
     case 4: v = !d->loaded ? (d->type == T_WAVE ? MCI_MODE_STOP : MCI_MODE_NOT_READY) :
-                d->mode == 1 ? MCI_MODE_PLAY : d->mode == 2 ? MCI_MODE_PAUSE : MCI_MODE_STOP;
+                d->mode == 1 ? MCI_MODE_PLAY : d->mode == 2 ? MCI_MODE_PAUSE :
+                d->mode == 3 ? MCI_MODE_RECORD : MCI_MODE_STOP;
             break;
     case 5: v = d->loaded; break;                           /* Medium da  */
     case 6: v = d->tfmt; break;
@@ -442,8 +480,11 @@ static DWORD m_caps(WORD id, DWORD fl, DWORD FAR *p)
         return MCIERR_MISSING_PARAMETER;
     switch ((WORD)p[2]) {
     case 2: case 5: case 6: case 8: v = 1; break;
+    case 1: v = d->type == T_WAVE && waveInGetNumDevs(); break;   /* can record */
+    case 9: v = d->type == T_WAVE; break;                   /* can save   */
     case 4: v = d->type == T_WAVE ? MCI_DEVTYPE_WAVEFORM_AUDIO : MCI_DEVTYPE_SEQUENCER; break;
     case 0x4002: v = d->type == T_WAVE ? 1 : 0; break;      /* Ausgaenge  */
+    case 0x4001: v = d->type == T_WAVE ? waveInGetNumDevs() : 0; break;  /* Eingaenge */
     }
     p[1] = v;
     return 0;
@@ -542,7 +583,7 @@ static DWORD mci_cmd(WORD id, WORD msg, DWORD fl, DWORD FAR *p)
         return MCIERR_INVALID_DEVICE_ID;
     d = DEV(id);
     if (!p && msg != MCI_CLOSE && msg != MCI_STOP && msg != MCI_PAUSE &&
-        msg != MCI_RESUME && msg != MCI_PLAY && msg != MCI_BREAK)
+        msg != MCI_RESUME && msg != MCI_PLAY && msg != MCI_BREAK && msg != MCI_RECORD)
         return MCIERR_NULL_PARAMETER_BLOCK;
     switch (msg) {
     case MCI_CLOSE:
@@ -558,6 +599,44 @@ static DWORD mci_cmd(WORD id, WORD msg, DWORD fl, DWORD FAR *p)
         d_halt(d);
         d->mode = 0;
         d_abort(id, MCI_NOTIFY_ABORTED);
+        break;
+    case MCI_RECORD: {
+        DWORD to = 0;
+        if (d->type != T_WAVE)
+            return MCIERR_UNSUPPORTED_FUNCTION;
+        if (p && (fl & MCI_TO))
+            to = to_int(d, p[2]);
+        d_abort(id, MCI_NOTIFY_SUPERSEDED);
+        if (d->mode != 3)
+            d_halt(d);
+        r = mr_record(to);
+        if (r)
+            return r;
+        d->loaded = 1;
+        d->mode = 3;
+        if (p && (fl & MCI_NOTIFY)) {
+            d->pend = 1;
+            d->nwnd = LOWORD(p[0]);
+        }
+        if (fl & MCI_WAIT) {                    /* nur mit TO sinnvoll    */
+            while (d->mode == 3 && to) {
+                mm_pump();
+                DosSleep(10);
+            }
+        }
+        return 0;
+    }
+    case MCI_SAVE:
+        if (d->type != T_WAVE)
+            return MCIERR_UNSUPPORTED_FUNCTION;
+        if (!(fl & MCI_SAVE_FILE) || !p[1])
+            return MCIERR_MISSING_PARAMETER;
+        d_halt(d);
+        d->mode = 0;
+        full_path((LPCSTR)p[1], C->tmp, sizeof(C->tmp));
+        r = mr_save(C->tmp);
+        if (!r)
+            fstrncpy(d->elem, C->tmp, sizeof(d->elem));
         break;
     case MCI_PAUSE:
         d_halt(d);
@@ -597,6 +676,21 @@ static DWORD mci_cmd(WORD id, WORD msg, DWORD fl, DWORD FAR *p)
                 !(d->type == T_WAVE && (f == MCI_FORMAT_BYTES || f == MCI_FORMAT_SAMPLES)))
                 return MCIERR_BAD_TIME_FORMAT;
             d->tfmt = f;
+        }
+        if (fl & 0x003F0000UL) {               /* Wave-Format             */
+            WORD FAR *w = (WORD FAR *)p;
+            if (d->type != T_WAVE || d->mode == 3)
+                return MCIERR_NONAPPLICABLE_FUNCTION;
+            if ((fl & MCI_WAVE_SET_FORMATTAG) && w[10] != 1)
+                return MCIERR_OUTOFRANGE;
+            if (fl & MCI_WAVE_SET_CHANNELS) S->mr_f.nChannels = w[12];
+            if (fl & MCI_WAVE_SET_SAMPLESPERSEC) S->mr_f.nSamplesPerSec = p[7];
+            if (fl & MCI_WAVE_SET_BITSPERSAMPLE) S->mr_f.wBitsPerSample = w[20];
+            S->mr_f.wFormatTag = 1;
+            if (mm_fmtchk(&S->mr_f))
+                return MCIERR_OUTOFRANGE;
+            if (!S->mw_dlen)                    /* noch leer: gilt gleich  */
+                mr_new();
         }
         break;
     case MCI_GETDEVCAPS:
@@ -638,6 +732,15 @@ void mci_poll(void)
     sqe = sq_ended();
     for (k = 0; k < NMCI; k++) {
         struct mdev FAR *d = &C->d[k];
+        if (d->used && d->mode == 3 && S->mr_end) {    /* TO erreicht   */
+            mr_stop();
+            d->mode = 0;
+            if (d->pend) {
+                d->pend = 0;
+                notify(k + 1, d->nwnd, MCI_NOTIFY_SUCCESSFUL);
+            }
+            continue;
+        }
         if (!d->used || d->mode != 1)
             continue;
         if (d->type == T_WAVE ? (mw_playing() || !S->mw_done) : !sqe)
@@ -886,7 +989,7 @@ static DWORD mciSendString_u(LPCSTR cmd, LPSTR ret, WORD rn, WORD wnd)
             return MCIERR_UNRECOGNIZED_KEYWORD;
         fl |= MCI_STATUS_ITEM;
         p[2] = x == 0 ? 1 : x == 1 ? 2 : x == 2 ? 3 : x == 3 ? 4 : x == 4 ? 5 :
-               x == 5 ? 6 : x == 6 ? 7 : x == 7 ? 8 : 2;
+               x == 5 ? 6 : x == 6 ? 7 : x == 7 ? 8 : x >= 9 ? 0x4001 + (x - 9) : 2;
         if (x == 8)
             fl |= MCI_STATUS_START;
         break;
@@ -904,8 +1007,42 @@ static DWORD mciSendString_u(LPCSTR cmd, LPSTR ret, WORD rn, WORD wnd)
                 return MCIERR_BAD_TIME_FORMAT;
             p[1] = x <= 1 ? MCI_FORMAT_MILLISECONDS : x == 2 ? MCI_FORMAT_BYTES : MCI_FORMAT_SAMPLES;
             fl |= MCI_SET_TIME_FORMAT;
-        } else if (!tokis(i, K_AUDIO))
-            return MCIERR_UNRECOGNIZED_KEYWORD;
+        } else if (tokis(i, K_AUDIO))
+            ;
+        else {                                  /* Wave-Format, mehrere   */
+            WORD FAR *w = (WORD FAR *)p;
+            while (i < C->ntok) {
+                x = phrase(s_wset, i);
+                if (x < 0)
+                    return MCIERR_UNRECOGNIZED_KEYWORD;
+                i += x == 0 ? 2 : 1;
+                if (x == 0 && tokis(i, K_PCM))
+                    v = 1;
+                else if (!num(i, &v))
+                    return MCIERR_BAD_INTEGER;
+                i++;
+                fl |= MCI_WAVE_SET_FORMATTAG << x;
+                if (x == 0) w[10] = (WORD)v;
+                else if (x == 1) w[12] = (WORD)v;
+                else if (x == 2) p[7] = v;
+                else if (x == 3) p[8] = v;
+                else if (x == 4) w[18] = (WORD)v;
+                else w[20] = (WORD)v;
+            }
+        }
+        break;
+    case MCI_RECORD:
+        for (; i < C->ntok; i++)
+            if (tokis(i, K_FROM) && num(i + 1, &v)) p[1] = v, fl |= MCI_FROM, i++;
+            else if (tokis(i, K_TO) && num(i + 1, &v)) p[2] = v, fl |= MCI_TO, i++;
+            else if (!tokis(i, K_INSERT) && !tokis(i, K_OVERWRITE))
+                return MCIERR_UNRECOGNIZED_KEYWORD;
+        break;
+    case MCI_SAVE:
+        if (i >= C->ntok)
+            return MCIERR_MISSING_PARAMETER;
+        p[1] = (DWORD)(LPCSTR)C->tok[i];
+        fl |= MCI_SAVE_FILE;
         break;
     case MCI_INFO:
         p[1] = (DWORD)(LPSTR)C->out;
