@@ -31,6 +31,9 @@ struct session {
     unsigned char ast, np;          /* ANSI: Zustand, Zahl der Parameter */
     unsigned char par[6];           /* ANSI: Parameter                  */
     unsigned char arow, acol;       /* ANSI: ESC[s gemerkter Cursor     */
+    unsigned char gfx_dir;          /* Direktzeichnen (VIOPL_DIRECT, 6.6) */
+    unsigned char gfx_lost;         /* ... beim Wegschalten mitten im Zeichnen */
+    unsigned      gfx_lsel, gfx_loff;   /* ... struct fapi_gdir des Programms */
 };
 
 /* Grafikpuffer: 13h 64 KB Bild, 12h/X vier Ebenen zu 38400 Byte; Palette dahinter */

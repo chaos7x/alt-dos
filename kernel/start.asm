@@ -41,6 +41,7 @@ group DGROUP _DSTART CONST CONST2 _DATA _BSS _BSSEND
 extern preload_, reboot_
 extern _reboot_count
 extern fpu_emu_
+extern _current, _gdir_t1
 extern gdt_build_, kmain_, fapi_dispatch_, fault_, kbd_irq_, devhlp_dispatch_
 extern fdc_isr_
 extern fpu_nm_, code_np_, gp_r3_
@@ -467,10 +468,48 @@ fapi_entry_:
         mov     ax, [bp+18]
         call    sanitize_sel
         mov     [bp+18], ax
+        pushf                           ; IOPL je Task (VioDirect: 3 fuer
+        pop     ax                      ; die GUI vorn, sonst 0)
+        and     ah, 0CFh
+        call    r3_iopl
+        or      ah, al
+        push    ax
+        popf
         popa
         pop     es
         pop     ds
         retf                            ; zurueck nach Ring 3
+
+; IOPL fuer den laufenden Task: AL = 30h (Direktzeichnen der GUI vorn,
+; vgagfx.c gdir_t1 = Task + 1) oder 0. Nur AL aendert sich. SS = KDATA.
+r3_iopl:
+        push    bx
+        mov     bx, [ss:_current]
+        inc     bx
+        mov     al, 0
+        jz      .n                      ; current = -1
+        cmp     bl, [ss:_gdir_t1]
+        jne     .n
+        mov     al, 30h
+.n:     pop     bx
+        ret
+
+; vor IRET: geht es nach Ring 3, IOPL im Rahmen je Task setzen (auf dem
+; 286 ohne I/O-Bitmap gibt IOPL 3 der GUI vorn die VGA-Ports; hinten 0,
+; dann wartet der erste Portzugriff in gp_r3). Alle Register bleiben.
+r3_fix: push    bp
+        mov     bp, sp
+        test    byte [bp+6], 3          ; [bp+4] IP, [bp+6] CS, [bp+8] FLAGS
+        jz      .k
+        push    ax
+        pushf
+        call    r3_iopl
+        and     byte [bp+9], 0CFh
+        or      [bp+9], al
+        popf
+        pop     ax
+.k:     pop     bp
+        ret
 
 sanitize_sel:
         verr    ax
@@ -520,6 +559,7 @@ exc11:  pusha
         popa
         jz      .fault
         add     sp, 2                   ; Fehlercode weg
+        call    r3_fix                  ; IOPL je Task (VioDirect)
         iret
 .fault: push    word 11
         jmp     r3_try
@@ -541,6 +581,7 @@ exc12:  pusha
         popa
         jz      .fault
         add     sp, 2
+        call    r3_fix                  ; IOPL je Task (VioDirect)
         iret
 .fault: push    word 12
         jmp     r3_try
@@ -570,6 +611,7 @@ r3_try: push    bp
         jz      .fault
         pop     bp
         add     sp, 4                   ; Vektor, Fehlercode weg
+        call    r3_fix                  ; IOPL je Task (VioDirect)
         iret
 .fault: pop     bp
         jmp     exc_common
@@ -596,6 +638,7 @@ exc7:   pusha
         test    ax, ax
         popa
         jnz     .fault
+        call    r3_fix                  ; IOPL je Task (VioDirect)
         iret
 .emu:   cld                             ; ohne 287 mit EMU387.SYS: fpu_emu
         mov     ax, sp                  ; fuehrt den Befehl aus (struct
@@ -650,6 +693,7 @@ irq0:
         out     0x20, al
         pop     ds
         pop     ax
+        call    r3_fix                  ; IOPL je Task (VioDirect)
         iret
 
 ; IRQ 6: Diskettencontroller fertig - Flag setzen, wartenden Task wecken
@@ -667,6 +711,7 @@ irq6:
         pop     es
         pop     ds
         popa
+        call    r3_fix                  ; IOPL je Task (VioDirect)
         iret
 
 ;; Entropie (FAPI_RANDOM): Zeitpunkt jedes Hardware-Interrupts ausser dem
@@ -718,6 +763,7 @@ irq1:
         pop     es
         pop     ds
         popa
+        call    r3_fix                  ; IOPL je Task (VioDirect)
         iret
 
 ; IRQs fuer Treiber (DevHlp SetIRQ): Tabelle irq_hoff/irq_hcs/irq_hds,
@@ -823,6 +869,7 @@ irq_common:
         pop     cx
         pop     bx
         pop     ax
+        call    r3_fix                  ; IOPL je Task (VioDirect)
         iret
 
 ; 5.1: void irq_replay(unsigned n) - Treiberroutine fuer IRQ n rufen wie
@@ -860,6 +907,7 @@ irq_other:
         out     0xA0, al
         out     0x20, al
         pop     ax
+        call    r3_fix                  ; IOPL je Task (VioDirect)
         iret
 
 ; ---------------------------------------------------------------------------

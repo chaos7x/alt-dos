@@ -942,3 +942,20 @@ dasselbe; GUI und Uhr laufen dort ohne 287.
 Ebenfalls 17.12.2026: CMOS-Ports 70h/71h für Win16-Code (MSINFO, main
 330d431) und DosGetModName mit Kennung 0 (eigenes NE-Programm, main
 9031895) – Testreihe QEMU 4 MB unverändert 42 + 14.
+
+Direktes Zeichnen (17.12.2026, Merkliste (1), main VioDirect): ohne
+I/O-Bitmap bekommt die GUI-Task IOPL 3, solange ihre Grafiksitzung
+(640×480×16) vorn ist. Der Kernel merkt die Task in `gdir_t1` (vgagfx.c,
+gesetzt beim Zurückholen der Sitzung, gelöscht beim Wegschalten und mit
+`vio_setgfx(0)`); start.asm setzt das IOPL-Feld der FLAGS bei jedem
+Rücksprung nach Ring 3 (`r3_fix` vor den IRETs, FAPI-Rückweg), daher
+gilt es nie für eine andere Task. Hinten kommt IN/OUT als #GP(0) an;
+`gp_r3` wartet dann, bis die Sitzung wieder vorn ist (wie die I/O-Bitmap
+auf main), sonst geht der Fall wie bisher an `ne_r3int` (CMOS).
+Schattenbild entfällt in diesem Modus (GUI.LOG „direkt“); 256 Farben
+bleiben beim alten Weg. IOPL 3 gibt der GUI vorn alle Ports und CLI/STI
+– wie Windows 3.x im Standardmodus, vertretbar, weil die GUI die einzige
+solche Task ist. Geprüft: QEMU 12 MB mit `SET GUICOLORS=16` 42 Reste,
+Sitzungswechsel GUI ↔ CMD in beide Richtungen; 86Box SCAT (286/25,
+ET4000W32i, 4 MB) Sitzungswechsel, die Uhr
+wartet hinten und läuft vorn sauber weiter.

@@ -36,15 +36,16 @@ löschte D_ALIAS, der Bildspeicher-Selektor blieb auf der Sicherung
 (`rb_vacate`), das Abbild liegt in 4-KB-Stücken, die bei Speichermangel
 zurückgehen, und das GUI-Symbol „DOS-Box“ schaltet zur laufenden Box
 (`RB_SHOW`). 86Box SCAT geprüft, `docs/VERSIONEN.md` „Box neben der GUI“.
-`_TEXT` hat seit 17.12.2026 7.115 Byte frei (vio.c nach KTEXT3; build.sh
-prüft 65.520).
+`_TEXT` hat seit 17.12.2026 6.613 Byte frei (vio.c nach KTEXT3, danach
+VioDirect; build.sh prüft 65.520).
 
 Beim nächsten Rückport mitnehmen (Wunsch des Nutzers, 03.12.2026): (1) die
 Zeichenschicht von 6.6 Stufe 1 (main b315ef8 und folgende: VioDirect, Rollen
 über die Latches, Symbol-Zwischenspeicher) – Kernel ohne I/O-Bitmap: der
 GUI-Task bekommt vorn IOPL 3 in seinem TSS, hinten IOPL 0 (Portzugriff ->
 #GP -> warten wie auf main); nur 640×480×16, 256 Farben (ET4000/Cirrus)
-bleiben vorerst beim alten Weg; kein Schattenbild mehr (~150 KB). (2) die Win16-API seit fa0d81a (Registrierung
+bleiben vorerst beim alten Weg; kein Schattenbild mehr (~150 KB). VioDirect
+erledigt 17.12.2026 (`docs/VERSIONEN.md` „Nachträge“, `gdir_t1`). (2) die Win16-API seit fa0d81a (Registrierung
 REGEDIT4, TrueType-Ressourcen, VER, WM_ENTERIDLE, UnicodeToAnsi,
 timeSetEvent, 128 Menüs, COMBOLBOX, GUITRACEDLL) per Cherry-Pick; Excel 5
 selbst nicht (braucht 2048 LDT-Einträge und mehr Speicher). (3) GUI.EXE-
@@ -665,7 +666,7 @@ erledigt: alle reinen GUI-Punkte oben ((1)–(7), (13)–(22), (24), (28),
 `\DOS\FONTS` (SYS /A, ATSYS) und REGSRV, (85). `include/fapi_abi.h` hat
 dafür einen Block „aus 6.6“ – bei weiteren GUI-Übernahmen dort ergänzen.
 Noch offen: Kernel-Gegenstücke, die die GUI nur nutzt, wenn es sie gibt –
-VioDirect (1), VESA-Aufrufe (66), DosDevIOCtl (51), Grafiktreiber mit
+VioDirect (1, erledigt 17.12.2026), VESA-Aufrufe (66), DosDevIOCtl (51), Grafiktreiber mit
 2D-Einheit/Zeiger (56)/(57)/(67), MSINFO-CMOS (74, erledigt 17.12.2026), `SEG_DISCARD` (84,
 ohne Paging nicht sinnvoll), `ne_modname` Kennung 0 (84, erledigt
 17.12.2026; `user_ok` mit P-Bit bewusst nicht – auf 5.x hat ein

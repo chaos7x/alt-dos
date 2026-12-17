@@ -4477,7 +4477,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
     }
 
     case FAPI_VIOSETPLANE: {                    /* SVGA8: 1 = neu zeichnen */
-        int r = vio_setplane(s, a1);
+        int r = vio_setplane(s, a1, current, usel, a2);
         return r < 0 ? FAPI_ERROR : r;
     }
 
@@ -6785,7 +6785,30 @@ void __far kf_klog(unsigned sel, unsigned off, unsigned n) { klog(sel, off, n); 
 int __far kf_user_str(unsigned sel, unsigned off, char *buf, int max) { return user_str(sel, off, buf, max); }
 int __far kf_resolve(int t, const char *in, int *d, char *out) { return resolve(t, in, d, out); }
 /* start.asm r3_try: Ausnahme aus Ring 3 -> Handler des Programms (neload.c) */
-unsigned gp_r3(unsigned *f) { return current >= 0 && !ne_r3int(current, f); }
+/* Ring-3-Ausnahme (start.asm r3_try): f[0] Vektor, f[1] Fehlercode,
+   f[2] IP, f[3] CS, f[4] FLAGS. Direktzeichnen (VioDirect): IN/OUT der
+   GUI ohne IOPL 3 = Sitzung hinten -> warten, bis sie wieder vorn ist,
+   dann den Befehl wiederholen (r3_fix setzt IOPL beim IRET). */
+unsigned gp_r3(unsigned *f)
+{
+    if (current < 0)
+        return 0;
+    if (f[0] == 13 && !f[1] && (f[4] & 0x3000) != 0x3000 &&
+        f[2] < sel_limit(f[3]) + 1u) {
+        unsigned char op = *(unsigned char __far *)MK_FP(f[3], f[2]);
+        if ((op & 0xF4) == 0xE4 || (op & 0xFC) == 0x6C) {
+            if (gdir_t1 == (unsigned char)(current + 1))
+                return 1;                       /* vorn: IOPL kommt mit IRET */
+            if (vio_gdir_bg(current) >= 0) {
+                enable_ints();                  /* wie code_np: IRQs an */
+                while (vio_gdir_bg(current) >= 0)
+                    sleep_ticks(2);
+                return 1;
+            }
+        }
+    }
+    return !ne_r3int(current, f);
+}
 void __far kf_shr_memfree(unsigned u, unsigned units)
 {
     mem_free(u, units);

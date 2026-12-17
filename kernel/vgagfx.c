@@ -295,7 +295,7 @@ static void gfx_alias(int s)
         return;
     if (s == fg && hw_gfx == ses[s].gfx)
         ldt_set(ses[s].gfx_task, ses[s].gfx_sel, 0xA0000UL,
-                PLANAR(ses[s].gfx) ? PLANE12 - 1 : 0xFFFF);
+                PLANAR(ses[s].gfx) && !ses[s].gfx_dir ? PLANE12 - 1 : 0xFFFF);
     else
         ldt_set(ses[s].gfx_task, ses[s].gfx_sel, save_part(s, ses[s].gfx_plane),
                 PLANAR(ses[s].gfx) ? PLANE12 - 1 : 0xFFFF);
@@ -314,6 +314,44 @@ static void hw_text(void)
 }
 
 /* nach der Kompatibilitaetsbox (5.1): das BIOS hat die Karte eingestellt */
+/* Direktzeichnen (VIOPL_DIRECT, aus main 6.6, auf dem 286): vorn hat die
+   GUI IOPL 3 (gdir_t1 = Task + 1; start.asm r3_fix bzw. der Rueckweg der
+   FAPI setzen es bei jedem Uebergang nach Ring 3 je Task) und den ganzen
+   Bildspeicher; hinten loest der erste Portzugriff #GP(0) aus, gp_r3
+   laesst ihn warten (vio_gdir_bg). Gesichert wird beim Wechsel wie
+   bisher nur das Bild. Ohne I/O-Bitmap gilt IOPL 3 fuer alle Ports. */
+unsigned char gdir_t1;
+
+/* Merker des Programms (struct fapi_gdir) ueber SCRATCH2, 0 = nicht
+   erreichbar (Datensegment ausgelagert: P = 0) */
+static struct fapi_gdir __far *gdir_lk(int s)
+{
+    struct desc __far *d;
+    int t = ses[s].gfx_task;
+    if (!ses[s].gfx_dir || t < 0 || !ses[s].gfx_lsel)
+        return 0;
+    d = LDT(t, ses[s].gfx_lsel >> 3);
+    if (!(d->access & 0x80) || d->limit < ses[s].gfx_loff + 3u)
+        return 0;
+    scratch2_map((d->base_lo | ((unsigned long)d->base_hi << 16)) + ses[s].gfx_loff, 3);
+    return MK_FP(SCRATCH2, 0);
+}
+
+/* gp_r3: Task t zeichnet direkt und seine Sitzung ist hinten? -> Sitzung
+   (Bild gilt dann nicht mehr), sonst -1 */
+int __far vio_gdir_bg(int t)
+{
+    int s;
+    for (s = 0; s < NTASK; s++)
+        if (ses[s].used && ses[s].gfx_dir && ses[s].gfx_task == t) {
+            if (s == fg && hw_gfx == ses[s].gfx)
+                return -1;
+            ses[s].gfx_lost = 1;
+            return s;
+        }
+    return -1;
+}
+
 void __far gfx_hwreset(void)
 {
     hw_text();
@@ -361,6 +399,16 @@ int __far gfx_in(void)
         set_start(ses[fg].gfx_page ? PAGEX : 0);
     map_save(fg, 4);
     dac_io(1, 0, 256, MK_FP(SCRATCH, 0));
+    if (ses[fg].gfx_dir) {                  /* Direktzeichnen: IOPL 3,   */
+        struct fapi_gdir __far *g;          /* Zurueckholen zaehlen      */
+        gdir_t1 = (unsigned char)(ses[fg].gfx_task + 1);
+        if ((g = gdir_lk(fg)) != 0) {
+            g->gen++;
+            if (ses[fg].gfx_lost)
+                g->lost = 1;
+            ses[fg].gfx_lost = 0;
+        }
+    }
     win_restore(w);
     gfx_alias(fg);
     return 1;
@@ -374,6 +422,15 @@ void __far gfx_out(void)
         return;
     gptr_remove();                          /* Zeiger nicht mitsichern  */
     win_save(w);
+    if (ses[fg].gfx_dir) {                  /* Direktzeichnen: mitten in */
+        struct fapi_gdir __far *g = gdir_lk(fg);    /* einer Operation?  */
+        if (!g || g->busy)
+            ses[fg].gfx_lost = 1;
+        gdir_t1 = 0;                        /* IOPL weg (start.asm r3_fix) */
+        gcr(0x05, 0);                       /* Lesemodus 0 fuers Sichern */
+        gcr(0x03, 0);
+        gcr(0x08, 0xFF);
+    }
     if (hw_gfx != SVGA8)                    /* SVGA8: Puffer nur Attrappe */
         gfx_copy(fg, 1);
     win_restore(w);
@@ -418,6 +475,9 @@ int __far vio_setgfx(int s, int t, unsigned mode)
         if (ses[s].gfx_sel)
             ldt_drop(ses[s].gfx_task, ses[s].gfx_sel);
         ses[s].gfx_sel = 0;
+        if (ses[s].gfx_dir && gdir_t1 == (unsigned char)(ses[s].gfx_task + 1))
+            gdir_t1 = 0;
+        ses[s].gfx_dir = 0;
         mem_free(ses[s].gfx_save, GFX_UNITS(ses[s].gfx));
         ses[s].gfx = 0;
         ses[s].gfx_save = 0;
@@ -481,8 +541,21 @@ unsigned __far vio_gfx_limit(int s)
 }
 
 /* VioSetPlane (12h): Ebene p (0-3) zum Schreiben und Lesen */
-int __far vio_setplane(int s, unsigned p)
+int __far vio_setplane(int s, unsigned p, int t, unsigned sel, unsigned off)
 {
+    if (p == VIOPL_DIRECT) {                /* Direktzeichnen (12h)      */
+        if (s < 0 || !ses[s].used || ses[s].gfx != 0x12 || !ses[s].gfx_sel ||
+            ses[s].gfx_task != t)
+            return -1;
+        ses[s].gfx_lsel = sel;
+        ses[s].gfx_loff = off;
+        ses[s].gfx_lost = 0;
+        ses[s].gfx_dir = 1;
+        gfx_alias(s);
+        if (s == fg && hw_gfx == ses[s].gfx)
+            gdir_t1 = (unsigned char)(t + 1);
+        return 0;
+    }
     if (s >= 0 && ses[s].used && ses[s].gfx == SVGA8) {
         if (p > 4)
             return -1;
