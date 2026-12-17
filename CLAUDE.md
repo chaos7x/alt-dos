@@ -840,6 +840,14 @@ gui/print.c (PCL/PostScript raus, pcall/page_out), gui/commdlg.c `fd_e`
 nicht mehr static. Braucht DosLoadModule (vorhanden). Prüfen: W16TEST
 schreibt W16TEST*.PRN/.PS Byte für Byte gleich wie vorher.
 
+(104) DRV_INFO in allen übrigen Treibern (main fcc4c31, 17.12.2026,
+Auftrag des Nutzers, `docs/DDI.md` „Übrige Klassen“): je `case DRV_INFO`
++ `#include "drvinfo.h"` in SB16, MOUSE, den Netzkarten (Makro
+`NET_INFO` in drivers/netlib.h aus `net_reg`; NE2000 `n_loc`), MGA
+(`g_loc`), W32, CIRRUS, VIOSER, VIORNG, VIOBAL, EMU387 – auf 5.x nur
+die Treiber, die es dort gibt; setzt (99) voraus (drvinfo.h, DRV_INFO
+im Kernel). Doku: Ton-/Maus-DDI 1.0, Entwürfe DH_KBDEVENT/DH_COMREG/USB.
+
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
 dorthin baut per CI das Release `vX.Y` mit `--latest=false` („neueste“
