@@ -755,6 +755,12 @@ Dazu main f36d391: MSCDEX-Audio der Box in kernel/redir.c (`cd_req`,
 `kf_cdaud` in audio.c) – nur, soweit 5.x MSCDEX in redir.c hat.
 Dazu main ee3359c: CD-Spieler CDSPIEL.EXE (apps/task_cdspiel.c, GUIAPPS,
 HDDOS5, Symbol in tools/mkicons.py, Zubehör in task_progman.c/ddeprog.c).
+(94) Matrox im Textmodus (main 0463e49, 17.12.2026, vom Nutzer gemeldet:
+1024x768 True Color abgelehnt): kernel/vesa.c `vbe_size` merkt sich im
+Probemodus Liste, Speicher und ModeInfo-Blöcke (`vb_mx`, `mx_sel` per
+kseg_alloc, 64 Byte je Modus), neues `vbe_mi` statt 4F01h in `vbe_mode`/
+`vesa_boxinfo`, `vesa_bios` schaltet vorher den Probemodus ein. Nur
+nötig, soweit 5.x `vbe_size` und eine Matrox-Karte (AGP/PCI) bedient.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
