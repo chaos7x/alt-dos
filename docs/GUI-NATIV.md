@@ -520,6 +520,17 @@ Windows 3.1 das Weiterblättern ohne Kasten). Geprüft in QEMU (Kasten bei
 gehaltenem Alt, Wechsel PROGMAN <-> TASKMGR, Strg+Esc), RUNALL
 unverändert.
 
+**Programm-Manager-Gruppen** (17.12.2026, vom Nutzer gemeldet: untere
+Reihe der Gruppe „Microsoft Office“ abgeschnitten, Titel wie
+„Medien-Wiede…“ gekürzt): wie Windows 3.1 eine senkrechte
+Bildlaufleiste, sobald Symbole unten herausstehen (`sb_upd`/`set_sy` in
+apps/task_progman.c, Versatz `sy` je Gruppe; die Auswahl per Tastatur
+bleibt sichtbar), und die Beschriftung in der kleinen Schrift der
+Symboltitel (MS Sans Serif 8), umgebrochen an Leerzeichen, sonst hinter
+einem Bindestrich, sonst an der Zeichengrenze (`wrap_title`); die
+Markierung ist so breit wie die längste Zeile. Geprüft in QEMU (Gruppe
+mit Office-Titeln, Zubehör mit Bildlauf).
+
 Grenze: hängt ein **Win16**-Programm, steht die ganze Oberfläche (ein
 Prozess, kooperativ wie Windows 3.x) – dann hilft nur TASKMAN (GUI.EXE
 beenden). Mit „Win16 als eigener Prozess“ (vorgemerkt für 6.6) fällt
