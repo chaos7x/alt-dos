@@ -10,6 +10,7 @@
 #include "fapi.h"
 #include "atgui.h"
 #include "../build/version.h"
+#include "../build/atver.h"
 
 static HWND hmain;
 static char ln[12][96];
@@ -26,6 +27,7 @@ static struct fapi_proc2 pr;
 #endif
 
 static struct fapi_cacheinfo ci;
+
 
 static WORD slen(const char *s) { WORD n = 0; while (s[n]) n++; return n; }
 static void cat(char *d, const char *s)
@@ -55,6 +57,115 @@ static void catn(char *d, DWORD v)
 {
     fmtnum(d + slen(d), v);
 }
+#ifdef CPU386
+/* CPUID (17.12.2026, vom Nutzer gemeldet: der Pentium III hiess
+   "80486 oder neuer, Koprozessor 387"). CPUID ist in Ring 3 erlaubt;
+   ob es ihn gibt, zeigt das ID-Bit (21) in EFLAGS. cq[0] = Blatt, danach
+   EAX, EBX, ECX, EDX; cq[4] Bit 21 = CPUID vorhanden */
+static unsigned long cq[5];
+static void cpuq(void)
+{
+    __asm {
+        pushad
+        lea     si, cq
+        pushfd
+        pop     eax
+        mov     ecx, eax
+        xor     eax, 200000h
+        push    eax
+        popfd
+        pushfd
+        pop     eax
+        push    ecx
+        popfd
+        xor     eax, ecx
+        mov     [si+16], eax
+        test    eax, 200000h
+        jz      kein
+        mov     eax, [si]
+        db      0Fh, 0A2h       ; CPUID (Pentium-Befehl, -3 kennt ihn nicht)
+        mov     [si], eax
+        mov     [si+4], ebx
+        mov     [si+8], ecx
+        mov     [si+12], edx
+    kein:
+        popad
+    }
+}
+static unsigned long cpu_leaf(unsigned long leaf, char *regs)   /* 16 Byte */
+{
+    short i;
+    cq[0] = leaf;
+    cpuq();
+    if (!(cq[4] & 0x200000UL))
+        return 0;
+    for (i = 0; i < 16; i++)
+        regs[i] = ((char *)cq)[i];
+    return cq[0];
+}
+
+/* Name aus CPUID: Markenname (ab Pentium 4/Athlon), sonst Hersteller,
+   Familie, Modell wie MSD/Windows. 0 = kein CPUID */
+static int cpu_name(char *s, int *fpu)
+{
+    static char r[68], v[16];
+    static const char *const intel6[16] = {
+        "Pentium Pro", "Pentium Pro", "Pentium II", "Pentium II", "Pentium II",
+        "Pentium II", "Celeron", "Pentium III", "Pentium III", "Pentium M",
+        "Pentium III", "Pentium III", 0, "Pentium M", 0, 0 };
+    unsigned long mx, fm;
+    short fam, mod, i, k;
+    mx = cpu_leaf(0, r);
+    if (!mx && !(cq[4] & 0x200000UL))
+        return 0;
+    for (i = 0; i < 4; i++) {           /* EBX EDX ECX                    */
+        v[i] = r[4 + i]; v[4 + i] = r[12 + i]; v[8 + i] = r[8 + i];
+    }
+    v[12] = 0;
+    cpu_leaf(1, r);
+    fm = *(unsigned long *)r;
+    fam = (short)(fm >> 8) & 15;
+    mod = (short)(fm >> 4) & 15;
+    if (fam == 15)
+        fam += (short)(fm >> 20) & 0xFF;
+    if (fam == 6 || fam >= 15)
+        mod += (short)((fm >> 12) & 0xF0);
+    *fpu = (r[12] & 1) != 0;            /* EDX Bit 0: FPU eingebaut       */
+    if (cpu_leaf(0x80000000UL, r) >= 0x80000004UL) {
+        for (k = 0; k < 3; k++) {
+            cpu_leaf(0x80000002UL + k, r);
+            for (i = 0; i < 16; i++)
+                r[16 + k * 16 + i] = r[i];
+        }
+        r[64] = 0;
+        for (i = 16; r[i] == ' '; i++)
+            ;
+        if (r[i]) {
+            cat(s, r + i);
+            return 1;
+        }
+    }
+    if (v[0] == 'G' && v[4] == 'i' && v[8] == 'n') {           /* GenuineIntel           */
+        cat(s, fam == 4 ? "Intel 486" : fam == 5 ? (mod >= 4 ? "Pentium MMX" : "Pentium") :
+               fam == 6 && mod < 16 && intel6[mod] ? intel6[mod] :
+               fam == 6 ? "Intel P6" : fam >= 15 ? "Pentium 4" : "Intel");
+    } else if (v[0] == 'A' && v[4] == 'e' && v[5] == 'n') {    /* AuthenticAMD           */
+        cat(s, fam == 4 ? "AMD 486/5x86" : fam == 5 ? (mod < 4 ? "AMD K5" : mod < 8 ? "AMD K6" :
+               mod == 8 ? "AMD K6-2" : "AMD K6-III") : fam == 6 ? "AMD Athlon" : "AMD");
+    } else if (v[0] == 'C' && v[1] == 'y' && v[5] == 'I') {    /* CyrixInstead           */
+        cat(s, fam == 4 ? "Cyrix 5x86" : fam == 5 ? "Cyrix 6x86" : "Cyrix 6x86MX/MII");
+    } else {
+        cat(s, v);
+    }
+    cat(s, " (Familie ");
+    catn(s, fam);
+    cat(s, ", Modell ");
+    catn(s, mod);
+    cat(s, ")");
+    return 1;
+}
+#endif
+
 static char *line(void)
 {
     ln[nl][0] = 0;
@@ -70,22 +181,28 @@ static void collect(void)
     short d;
     nl = 0;
     s = line();
-    cat(s, "AT-DOS ");
-    catn(s, v >> 8);
-    cat(s, ".");
-    {
-        char t[4];
-        WORD m = v & 0xFF;
-        t[0] = (char)('0' + m / 10 % 10); t[1] = (char)('0' + m % 10); t[2] = 0;
-        cat(s, t);
-    }
+    cat(s, "AT-DOS " ATDOS_VER);           /* "6.6" statt "6.60"   */
+    (void)v;
     cat(s, "  (Build " ATDOS_BUILD ", " ATDOS_REV ", " ATDOS_DATE ")");
     DosSysInfo(&si);
     s = line();
     cat(s, "Prozessor: ");
+#ifdef CPU386
+    {
+        int fe = 0;
+        if (si.cpu >= 4 && cpu_name(s, &fe)) {
+            cat(s, fe ? ", FPU eingebaut" : si.fpu ? ", Koprozessor" : ", ohne FPU");
+            goto cpu_done;
+        }
+    }
+#endif
     cat(s, si.cpu >= 4 ? "80486 oder neuer" : si.cpu >= 3 ? T386 : "80286");
-    cat(s, si.fpu == 0 ? ", kein Koprozessor" : si.fpu == 1 ? ", Koprozessor 287"
-                                                            : ", Koprozessor 387");
+    /* ab dem 486 sitzt die FPU im Prozessor (486DX) - nur 486SX + 487 nicht */
+    cat(s, si.fpu == 0 ? ", kein Koprozessor" : si.cpu >= 4 ? ", FPU eingebaut" :
+           si.fpu == 1 ? ", Koprozessor 287" : ", Koprozessor 387");
+#ifdef CPU386
+cpu_done:
+#endif
     DosMemInfo(&mi);
     s = line();
     cat(s, "Arbeitsspeicher: ");
@@ -161,7 +278,7 @@ static void collect(void)
     }
     s = line();
     cat(s, "BIOS: ");
-    si.bios_name[40] = 0;
+    si.bios_name[63] = 0;                 /* ganz, das Fenster passt sich an */
     {
         static char a[64];
         GuiOemToAnsi(si.bios_name, a);
@@ -241,6 +358,24 @@ void main(void)
     GuiRegisterClass("SysInfo", mainproc, 0, GuiGetStockObject(WHITE_BRUSH), 0, 0);
     hmain = GuiCreateWindow(0, "SysInfo", "Systeminfo", WS_OVERLAPPEDWINDOW, 60, 60, 520,
                             8 + 18 * 12 + 50, 0, 0, 0);
+    {   /* Breite nach der laengsten Zeile (vom Nutzer gemeldet, 17.12.2026:
+           "verfuegbar 251.872" ohne KB abgeschnitten); Reserve fuer
+           wachsende Zahlen, hoechstens der Bildschirm */
+        HDC dc = GuiGetDC(hmain);
+        short i, w = 0, cx, sw = GuiGetSystemMetrics(SM_CXSCREEN);
+        for (i = 0; i < nl; i++) {
+            short t = (short)LOWORD(GuiGetTextExtent(dc, ln[i], -1));
+            if (t > w)
+                w = t;
+        }
+        GuiReleaseDC(hmain, dc);
+        cx = w + 20 + 64 + 2 * 4;
+        if (cx < 520)
+            cx = 520;
+        if (cx > sw - 60)
+            cx = sw - 60;
+        GuiMoveWindow(hmain, 60, 60, cx, 8 + 18 * 12 + 50, 0);
+    }
     GuiShowWindow(hmain, SW_SHOWNORMAL);
     GuiUpdateWindow(hmain);
     GuiRun();
