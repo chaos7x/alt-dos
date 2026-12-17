@@ -872,6 +872,9 @@ In Sitzungen ohne eigenes Mausprogramm arbeitet die Maus wie gpm unter
 Linux: linke Taste ziehen markiert Text, rechte oder mittlere Taste fügt
 ihn ein, als wäre er getippt. Die Zwischenablage gilt für alle Sitzungen
 und für EDIT (DosClipPut/DosClipGet).
+`EMU387.SYS` rechnet auf Rechnern ohne 287 die Gleitkommabefehle von
+Programmen und Win16-Programmen nach (x87-Emulator aus 6.6, `/F` auch mit
+287 zum Prüfen; SETUP trägt ihn ohne 287 ein).
 `SB16.SYS` spielt Ton über eine Sound Blaster (SB16: 8/16 Bit, mono/stereo
 bis 44,1 kHz; SB/SB Pro: 8 Bit mono bis 22 kHz) per Auto-Init-DMA; sucht an
 220h–280h, IRQ und DMA liest er beim SB16 aus dem Mixer (`/A:220 /I:5 /D:1

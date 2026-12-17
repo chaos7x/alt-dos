@@ -930,3 +930,11 @@ Jetzt 256 Einträge unter 3 MB, 512 darüber. `kernel/vio.c` liegt jetzt
 in KTEXT3 (wie main KTEXT4, Funktionen `__far`, k2.h zuletzt): erstes
 Codesegment 58.405 Byte, Platz für die Kernelteile der Zeichenschicht.
 Geprüft: QEMU 12 MB 42 Reste, 4 MB 42 + 14 in R_PRN (150 dpi wie oben).
+
+x87-Emulator (17.12.2026, Merkliste (78)): `EMU387.SYS` mit dem
+Rechenkern von main (fpcore.c/fptrans.c unverändert) und einem
+Treiberteil in 286-Form; der Kernel setzt nach der Anmeldung MSW.EM,
+exc7 ruft `fpu_emu` mit dem Rahmen. Diskette 2 ff. (`\DOS\SYSTEM`),
+SETUP schaltet ihn ohne 287 frei. Prüffolge `\DEMO\FPT.EXE`: QEMU mit
+`/F` Byte für Byte wie der Emulator auf main, 86Box SCAT ohne 287
+dasselbe; GUI und Uhr laufen dort ohne 287.

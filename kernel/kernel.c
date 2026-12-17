@@ -2232,15 +2232,78 @@ static void task_end(int t)
    Hardware-Taskwechsel MSW.TS, der naechste 287-Befehl loest #NM aus
    (start.asm exc7, mit MP auch WAIT). fpu_owner: wessen Zustand gerade
    im 287 steht. */
-#define FPU_STATE 94                    /* FNSAVE im 16-Bit-Format        */
+#define FPU_STATE 96                    /* FNSAVE im 16-Bit-Format (94),
+                                           der Emulator braucht 96       */
 static unsigned char fpu_area[NTASK][FPU_STATE];
 static int fpu_owner = -1;
 static unsigned char fpu_used;          /* Bit t: Task t hat einen Zustand */
 
+/* x87-Emulator (aus main 6.6, EMU387.SYS, DH_FPUEMU, Merkliste (78)):
+   ohne 287 steht MSW.EM, jeder ESC-Befehl kommt als #NM; exc7 ruft dann
+   fpu_emu mit dem Registerrahmen (struct emu_regs, 286-Form). Der
+   Zustand je Task liegt in fpu_area wie beim 287, der Treiber haelt den
+   des letzten Tasks bei sich. Keine DOS-Boxen im V86 auf dem 286. */
+static int drv_of(unsigned dsel);
+static unsigned short emu_ent, emu_drv; /* Einsprung, Treiber + 1        */
+
+static void emu_msw(void)               /* EM an, MP aus (auch nach Box) */
+{
+    __asm {
+        smsw ax
+        and al, 0F5h
+        or al, 4
+        lmsw ax
+    }
+}
+
+static unsigned emu_reg(unsigned dsel, unsigned ent, unsigned fl)
+{
+    int d = drv_of(dsel);
+    if (d < 0 || emu_ent)
+        return 2;
+    if (fpu_ok) {                       /* mit 287 nur auf Wunsch (/F)    */
+        if (!(fl & EMU_FORCE))
+            return 1;
+        if (fpu_owner >= 0)
+            fpu_reset();
+        fpu_owner = -1;
+        fpu_used = 0;
+        fpu_ok = 0;
+    }
+    emu_msw();
+    emu_drv = (unsigned short)(d + 1);
+    emu_ent = ent;
+    return 0;
+}
+
+extern void drv_call(unsigned code_sel, unsigned data_sel, unsigned entry,
+                     unsigned req_off);
+int fpu_emu(unsigned short *fr)         /* aus exc7: es ds PUSHA ip cs ... */
+{
+    struct emu_req q;
+    int t = current;
+    if (!(fr[11] & 3))
+        return 1;                       /* Kernel: nie                    */
+    q.flags = 0;
+    if (!(fpu_used & (1u << t))) {
+        fpu_used |= 1u << t;
+        q.flags = EMR_NEW;
+    }
+    q.task = t;
+    q.status = 1;
+    q.regs_off = (unsigned)fr;
+    q.regs_sel = KDATA;
+    q.st_off = (unsigned)fpu_area[t];
+    q.st_sel = KDATA;
+    q.vsel = 0;
+    drv_call(DRVC_SEL(emu_drv - 1), DRVD_SEL(emu_drv - 1), emu_ent, (unsigned)&q);
+    return q.status;
+}
+
 int fpu_nm(void)                        /* aus exc7, TS ist schon geloescht */
 {
-    if (!fpu_ok || current < 0)
-        return 1;                       /* kein 287: Programm abbrechen  */
+    if (!fpu_ok || current < 0)         /* kein 287: Emulator (2) oder   */
+        return emu_ent && current >= 0 ? 2 : 1; /* Programm abbrechen (1) */
     if (fpu_owner == current)
         return 0;
     if (fpu_owner >= 0)
@@ -4629,7 +4692,8 @@ void __far kf_rb_hw(unsigned long lin)
     if (fpu_ok) {
         fpu_pm_init();
         fpu_reset();
-    }
+    } else if (emu_ent)
+        emu_msw();                          /* Reset loescht MSW.EM     */
 }
 
 /* ---- Blockgeraete ----------------------------------------------------- */
@@ -5471,6 +5535,8 @@ unsigned devhlp_dispatch(unsigned fn, unsigned dsel, unsigned bx, unsigned cx)
         vio_tty(boot_session, dsel, bx, n);
         klog(dsel, bx, n);
         return 0;
+    case DH_FPUEMU:                     /* x87-Emulator (EMU387.SYS)     */
+        return emu_reg(dsel, bx, cx);
     case DH_KLOG:                       /* nur ins Protokoll (DMESG)     */
         klog(dsel, bx, cx > 200 ? 200 : cx);
         return 0;

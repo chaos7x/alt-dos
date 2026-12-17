@@ -177,6 +177,31 @@ struct drv_req {
 #define DH_BLKWRITE     34          /* 6.6, IFS-Module: BX = Blockgeraet, CX/DX =
                                        LBA unten/oben: DMA-Puffer -> Block
                                        -> AX = 0 ok, 1 = Fehler/schreibgesch. */
+#define DH_FPUEMU       42          /* x87-Emulator (EMU387.SYS, aus main
+                                       6.6): BX = Einsprung (fern, ES:BX =
+                                       struct emu_req), CX = EMU_* -> AX = 0
+                                       angemeldet, 1 = 287 vorhanden (ohne
+                                       EMU_FORCE), 2 = schon einer da     */
+#define EMU_FORCE       1           /* auch mit 287 (Test): Kernel schaltet
+                                       ihn ab und setzt MSW.EM            */
+#define EMU_NOBOX       2           /* (nur 6.x: DOS-Boxen auslassen)     */
+struct emu_req {
+    unsigned short status;          /* <- 0 weiter, 1 = Ausnahme 7 an das
+                                       Programm                           */
+    unsigned short flags;           /* EMR_*                              */
+    unsigned short task;            /* Taskplatz                          */
+    unsigned short regs_off, regs_sel;  /* Registerrahmen struct emu_regs */
+    unsigned short st_off, st_sel;  /* Zustand des Tasks, 96 Byte         */
+    unsigned short vsel;            /* (nur 6.x: Box)                     */
+};
+#define EMR_VM          1           /* (nur 6.x: Befehl aus einer Box)    */
+#define EMR_NEW         2           /* erster Befehl des Tasks: FNINIT    */
+struct emu_regs {                   /* start.asm exc7, unten zuerst (286) */
+    unsigned short es, ds;
+    unsigned short di, si, bp, ksp, bx, dx, cx, ax;     /* PUSHA          */
+    unsigned short ip, cs, flags;   /* der Ausnahme                       */
+    unsigned short sp, ss;          /* Ring 3                             */
+};
 #define DH_KLOG         31          /* BX = Text (DS des Treibers), CX = Laenge:
                                        nur ins Protokoll (DMESG), nicht auf
                                        den Bildschirm - auch aus dem IRQ */

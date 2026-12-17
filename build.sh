@@ -184,7 +184,7 @@ ALINK="option quiet format dos option nodefaultlibs \
 ARCAPPS="gzip gunzip tar zip unzip"
 LZHAPPS="unarj unzoo unlha lha arj zoo"        # ARJ/ZOO/LHA (lzh.c, lzhenc.c)
 GUIAPPS="gtest progman winfile notepad clock calc sysinfo conhost control farben taskmgr druckman winhelp regedit"                # Programme der Oberflaeche (5.6, atgui.o, mkfx --gui)
-UTILAPPS="$ARCAPPS $LZHAPPS 7zdec 7za cat attrib move deltree tree label choice sort fc xcopy format sys edit mode mtest grafik fputest fdisk diskcopy subst join ansi fm diskcomp comp replace expand compress cut head tail wc uniq tr strings md5sum sha1sum hexdump xxd dmesg fragtest semtest shrtest nptest ipctest play mixer undel scandisk msd print defrag taskman rbox convert eject aweload devload loop packdisk mkdosimg ping ipconfig nslookup nc netstat firewall wget ftp telnet sntp smbcli net net1 kinit klist kdestroy domjoin logon gpupdate hostname regsrv reg setup diff patch where du df touch tee xargs seq sleep timeout base64 sha256sum sed hexedit whois dig free uname at ps kill pstree top uptime tracert arp route curl backup restore $GUIAPPS corefont"
+UTILAPPS="$ARCAPPS $LZHAPPS 7zdec 7za cat attrib move deltree tree label choice sort fc xcopy format sys edit mode mtest grafik fputest fpt fdisk diskcopy subst join ansi fm diskcomp comp replace expand compress cut head tail wc uniq tr strings md5sum sha1sum hexdump xxd dmesg fragtest semtest shrtest nptest ipctest play mixer undel scandisk msd print defrag taskman rbox convert eject aweload devload loop packdisk mkdosimg ping ipconfig nslookup nc netstat firewall wget ftp telnet sntp smbcli net net1 kinit klist kdestroy domjoin logon gpupdate hostname regsrv reg setup diff patch where du df touch tee xargs seq sleep timeout base64 sha256sum sed hexedit whois dig free uname at ps kill pstree top uptime tracert arp route curl backup restore $GUIAPPS corefont"
 wcc $CFLAGS -fo=$B/util.o apps/util.c
 # Programme der Oberflaeche: eigene Schnittstelle zu GUI.EXE (docs/GUI-NATIV.md)
 python3 tools/mknative.py gui/native.txt gui $B
@@ -211,6 +211,7 @@ wcc $CFLAGS -fo=$B/lzhenc.o apps/lzhenc.c    # Packer LH5-Familie (LHA, ARJ)
 wcc $CFLAGS -fo=$B/lzma.o apps/lzma.c        # LZMA/LZMA2, Delta (7ZDEC)
 wcc $CFLAGS -fo=$B/bcj.o apps/bcj.c          # BCJ x86 (7ZDEC, 7ZA)
 wcc $CFLAGS -fo=$B/lzmaenc.o apps/lzmaenc.c  # LZMA-Packer (7ZA)
+nasm -f obj apps/fpt.asm -o $B/fpt.o          # x87-Pruefolge fuer FPT.EXE
 for t in cmd keyb a b c mem more find grep less chkdsk ufat uhpfs $UTILAPPS; do
     U=""
     case " $UTILAPPS " in *" $t "*) U="file $B/util.o" ;; esac
@@ -220,6 +221,7 @@ for t in cmd keyb a b c mem more find grep less chkdsk ufat uhpfs $UTILAPPS; do
     [ $t = net ] && U="$U file $B/tz.o file $B/arcutil.o"
     [ $t = net1 ] && U="$U file $B/tz.o"
     [ $t = sha256sum ] && U="$U file $B/crypto.o"
+    [ $t = fpt ] && U="$U file $B/fpt.o"      # x87-Pruefolge (EMU387, aus main)
     case " $GUIAPPS " in *" $t "*) U="$U file $B/atgui.o" ;; esac
     [ $t = corefont ] && U="$U file $B/crypto.o file $B/lzx.o"
     [ $t = curl ] && U="$U file $B/tlsstub.o"          # kein TLS auf dem 286
@@ -265,7 +267,7 @@ done
 
 echo "Treiber"
 nasm -f obj drivers/dcrt0.asm -o $B/dcrt0.o
-for t in aha154x ide mouse ncr5380 sb16; do
+for t in aha154x ide mouse ncr5380 sb16 emu387; do
     wcc $CFLAGS -zu -fo=$B/drv_$t.o drivers/$t.c
     python3 tools/initcheck.py -q --roots init_ --seg ITEXT $B/drv_$t.o || exit 1
     wlink $LINK name $B/drv_$t.bin option map=$B/drv_$t.map \
@@ -431,7 +433,7 @@ nasm -f bin apps/rbfpu.asm -o $B/rbfpu.com
 nasm -f bin apps/rbtime.asm -o $B/rbtime.com
 nasm -f bin tools/bioscmp.asm -o $B/bioscmp.com          # Vergleichstest (docs/BOX-BIOS.md)
 DEMOFILES="$B/bioscmp.com BIOSCMP.COM  $B/task_a.exe TASKA.EXE  $B/task_b.exe TASKB.EXE  $B/task_fragtest.exe FRAGTEST.EXE  $B/task_semtest.exe SEMTEST.EXE  $B/task_shrtest.exe SHRTEST.EXE  $B/task_nptest.exe NPTEST.EXE  $B/task_ipctest.exe IPCTEST.EXE  $B/task_c.exe TASKC.EXE
-       $B/task_mtest.exe MAUSTEST.EXE  $B/task_grafik.exe GRAFIK.EXE  $B/task_fputest.exe FPUTEST.EXE
+       $B/task_mtest.exe MAUSTEST.EXE  $B/task_grafik.exe GRAFIK.EXE  $B/task_fputest.exe FPUTEST.EXE  $B/task_fpt.exe FPT.EXE
        $B/KLANG.WAV KLANG.WAV  $B/ODE.MID ODE.MID  $B/ODE.IMF ODE.IMF  $B/rbtest.com RBTEST.COM  $B/rbgfx.com RBGFX.COM  $B/rbfpu.com RBFPU.COM  $B/rbtime.com RBTIME.COM"
 # Startabbild der Kompatibilitaetsbox (5.1): 360-KB-Diskette mit FreeDOS-
 # Bootsektor, KERNEL.SYS zuerst (8086-Bau), FreeCOM, RBSHELL
@@ -496,6 +498,9 @@ add_extra "$B/task_reg.exe REG.EXE  $B/task_gpupdate.exe GPUPDATE.EXE  $B/task_r
 add_extra "$B/task_regsrv.exe REGSRV.EXE" "DOS/SYSTEM/"
 # HPFS (Rueckport von main 6.6, 14.12.2026): Modul, nicht auf Diskette 1
 add_extra "$B/ifs_hpfs.ifs HPFS.IFS  $B/task_uhpfs.exe UHPFS.EXE  $B/hpfsboot.bin HPFSBOOT.BIN" "DOS/SYSTEM/"
+# x87-Emulator (Rueckport von main 6.6, 17.12.2026, Merkliste (78)):
+# SETUP schaltet ihn ohne 287 frei (treiber.def NOFPU)
+add_extra "$B/drv_emu387.sys EMU387.SYS" "DOS/SYSTEM/"
 # 5.6: Oberflaeche (GUI.EXE, eigene Programme, Symbole in \DOS\GUI)
 add_extra "$B/gui.exe GUI.EXE  $B/task_progman.exe PROGMAN.EXE  $B/task_winfile.exe WINFILE.EXE  $B/task_notepad.exe NOTEPAD.EXE  $B/task_clock.exe CLOCK.EXE  $B/task_calc.exe CALC.EXE  $B/task_sysinfo.exe SYSINFO.EXE  $B/task_conhost.exe CONHOST.EXE  $B/task_control.exe CONTROL.EXE  $B/task_taskmgr.exe TASKMGR.EXE  $B/task_druckman.exe DRUCKMAN.EXE  $B/task_winhelp.exe WINHELP.EXE  $B/task_corefont.exe COREFONT.EXE" "DOS/"
 for f in $B/icons/*.ICO; do add_extra "$f $(basename $f)" "DOS/"; done  # Windows-Verzeichnis \DOS (main ff5aeee)

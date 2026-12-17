@@ -24,6 +24,7 @@
 ;            ISA   SETUP laedt probeweise (Treiber liest erst)
 ;            NETZ  SETUP schaltet frei, wenn eine Netzkarte gefunden wurde
 ;            HAND  nur von Hand bzw. auf Wahl in SETUP
+;            NOFPU SETUP schaltet frei, wenn kein 287 da ist (EMU387)
 ; PCI:       Hersteller:Geraet mit Komma getrennt, Klasse als Knnnn
 ;            (Klasse/Unterklasse) bzw. Knnnnnn (mit Programmierschnittstelle)
 
@@ -43,6 +44,10 @@ BASEDEV=NCR5380.SYS
 @treiber MOUSE.SYS MAUS AN
 REM Maus: sucht PS/2, seriell, Bus. /PS2 /COM1 /COM2 /BUS legt fest
 DEVICE=MOUSE.SYS
+@treiber EMU387.SYS CPU NOFPU
+REM x87-Emulator fuer Rechner ohne 287 (Gleitkomma in Programmen und
+REM Win16). /F auch mit 287 (zum Pruefen)
+REM DEVICE=EMU387.SYS
 @treiber SB16.SYS TON AN
 REM Sound Blaster 1.0-AWE64, AdLib, MPU-401. /A:220 /I:5 /D:1 /H:5 /M:330
 REM von Hand, /NOFM /NOMPU /NOAWE abschalten, /MPU = MIDI an den MPU-401

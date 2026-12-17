@@ -386,11 +386,11 @@ static int drv_loaded(const char *name)
       alles andere bleibt, wie es ist. */
 #define NHW     80
 #define NPCI    48
-enum { C_PLATTE, C_NETZ, C_PROTO, C_GRAFIK, C_TON, C_MAUS, C_USB, C_VM, C_BOX, C_IFS };
-enum { E_AN, E_PCI, E_ISA, E_NETZ, E_HAND };
+enum { C_PLATTE, C_NETZ, C_PROTO, C_GRAFIK, C_TON, C_MAUS, C_USB, C_VM, C_BOX, C_IFS, C_CPU };
+enum { E_AN, E_PCI, E_ISA, E_NETZ, E_HAND, E_NOFPU };
 static const char *const cls_nm[] = { "PLATTE", "NETZ", "PROTO", "GRAFIK", "TON", "MAUS",
-                                      "USB", "VM", "BOX", "IFS", 0 };
-static const char *const erk_nm[] = { "AN", "PCI", "ISA", "NETZ", "HAND", 0 };
+                                      "USB", "VM", "BOX", "IFS", "CPU", 0 };
+static const char *const erk_nm[] = { "AN", "PCI", "ISA", "NETZ", "HAND", "NOFPU", 0 };
 #define H_HIT   1                       /* PCI-Kennung passt            */
 #define H_TRIED 2                       /* ISA-Versuch gemacht          */
 #define H_BAD   4                       /* hing beim letzten Lauf       */
@@ -707,6 +707,11 @@ static int drv_on(const struct hwe *e)  /* Zustand in der CONFIG.SYS:  */
     int ld = drv_loaded(e->name);
     if ((e->fl & H_USER) && !hw_mode)   /* Aktualisieren: eigene Wahl   */
         return 2;                       /* bleibt (Schalter wie /P:320) */
+    if (e->erk == E_NOFPU) {            /* EMU387.SYS: an ohne 287       */
+        static struct fapi_sysinfo si;
+        DosSysInfo(&si);
+        return ld || !si.fpu ? 2 : 0;   /* mit 287: Zeile weg            */
+    }
     switch (e->cls) {
     case C_BOX:
         return 2;

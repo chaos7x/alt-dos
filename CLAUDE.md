@@ -611,6 +611,13 @@ Kernel: `DH_FPUEMU` 42, `emu_reg`/`fpu_emu` in kernel.c, `exc7` mit
 Fall 2 (start.asm; auf dem 286 ohne PUSHAD – Rahmen anpassen), MSW.EM
 ohne 287 setzen, Zustand in `TD_FPU` bzw. dem 5.x-Gegenstück.
 SETUP/`tools/treiber.def`: Klasse `CPU`, Erkennung `NOFPU`.
+Erledigt 17.12.2026: Rechenkern unverändert von main, `drivers/emu387.c`
+in 286-Form (ohne `#ifdef`, eigene Datei), Kernel wie beschrieben
+(Rahmen `es ds PUSHA ip cs flags sp ss`, Zustand in `fpu_area`, jetzt 96
+Byte; nach der Kompatibilitätsbox setzt `emu_msw` EM wieder), SETUP und
+treiber.def mit `CPU`/`NOFPU`, `\DEMO\FPT.EXE` (apps/fpt.asm ohne CPU386
+ohne 32-Bit-Adressen). QEMU mit `/F`: FPT Byte für Byte wie der Emulator
+auf main; 86Box SCAT ohne 287: FPT gleich, GUI und Uhr laufen.
 (79) Importe beim Laden eines Segments schneller (main 0a8baed,
 16.12.2026, `docs/OPTIMIERUNG.md` B9, reiner 286-C-Code): `exp_builtin`
 merkt sich das letzte Modul (zurückgesetzt in `exp_rescan`), `exp_find`
@@ -657,7 +664,8 @@ dafür einen Block „aus 6.6“ – bei weiteren GUI-Übernahmen dort ergänzen
 Noch offen: Kernel-Gegenstücke, die die GUI nur nutzt, wenn es sie gibt –
 VioDirect (1), VESA-Aufrufe (66), DosDevIOCtl (51), Grafiktreiber mit
 2D-Einheit/Zeiger (56)/(57)/(67), MSINFO-CMOS (74), `SEG_DISCARD` (84,
-ohne Paging nicht sinnvoll), `ne_modname` Kennung 0 (84); außerdem (78),
+ohne Paging nicht sinnvoll), `ne_modname` Kennung 0 (84); außerdem (78)
+(erledigt 17.12.2026),
 (82), (83) – (82)/(83) erledigt 17.12.2026 (`docs/VERSIONEN.md`
 „Nachträge“, dazu LDT 256 unter 3 MB und vio.c in KTEXT3). Mit jeder weiteren GUI-Übernahme `gui/` wieder ganz von main
 nehmen und nur build.sh (ohne `-DCPU386`) anpassen.

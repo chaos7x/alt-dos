@@ -40,6 +40,7 @@ group DGROUP _DSTART CONST CONST2 _DATA _BSS _BSSEND
 
 extern preload_, reboot_
 extern _reboot_count
+extern fpu_emu_
 extern gdt_build_, kmain_, fapi_dispatch_, fault_, kbd_irq_, devhlp_dispatch_
 extern fdc_isr_
 extern fpu_nm_, code_np_, gp_r3_
@@ -588,12 +589,20 @@ exc7:   pusha
         mov     es, ax
         clts                            ; der Kernel darf jetzt an den 287
         call    fpu_nm_
-        pop     es
+        cmp     ax, 2
+        je      .emu
+.done:  pop     es
         pop     ds
         test    ax, ax
         popa
         jnz     .fault
         iret
+.emu:   cld                             ; ohne 287 mit EMU387.SYS: fpu_emu
+        mov     ax, sp                  ; fuehrt den Befehl aus (struct
+        sti                             ; emu_regs, IP dahinter) -> 0
+        call    fpu_emu_
+        cli
+        jmp     .done
 .fault: push    word 0
         push    word 7
         jmp     r3_try
