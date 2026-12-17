@@ -18,7 +18,7 @@ Video (AVI) und eine Klangauswahl in der eigenen Systemsteuerung.
 |---|---|---|
 | 1 | Klang der Systemsteuerung wie Windows 3.1, eigene Systemklänge, Klänge zu Start/Ende der Oberfläche und zu MessageBox | erledigt (17.12.2026) |
 | 2 | Aufnahme: SB16 per DMA, Audio-FAPI, `waveIn*`, MCI `waveaudio` record/save, eigener Klangrecorder | erledigt (17.12.2026) |
-| 3 | CD-Audio: Audiobefehle ATAPI/SCSI (`DRV_CDAUDIO`), FAPI `DosCdAudio`, MCI `cdaudio`, `CDPLAY.EXE`; offen MSCDEX-Audio in der DOS-Box, CD-Spieler mit Fenster | teilweise (17.12.2026) |
+| 3 | CD-Audio: Audiobefehle ATAPI/SCSI (`DRV_CDAUDIO`), FAPI `DosCdAudio`, MCI `cdaudio`, `CDPLAY.EXE`, MSCDEX-Audio in der DOS-Box; offen CD-Spieler mit Fenster | teilweise (17.12.2026) |
 | 4 | Video für Windows: MSVIDEO (DrawDib, IC* mit eigenen Decodern), MCI `avivideo`, eigene Medienwiedergabe | offen |
 
 Lizenz: alles eigener Code (GPL-2.0-or-later). Wine bis 20020228 darf
@@ -210,6 +210,17 @@ Zeitformaten, Spurtyp, Abspielen, Pause, Weiter, Stopp, `play … wait`
 - Win16-Testreihe (RUNALL): unverändert, nur die bekannten
   Bildpunkt-Reste (R_GDI 37, R_MF 4).
 
-Offen: MSCDEX-Audio (INT 2Fh 1510h) in der DOS-Box, CD-Spieler mit
-Fenster, Prüfung am ATAPI-CD in 86Box (dort fand IDE.SYS am `ide_isa`
+**MSCDEX-Audio in der DOS-Box** (`kernel/redir.c` `cd_req`, über
+`kf_cdaud` in audio.c): IOCTL 10 (Spuren, Auslauf) und 11 (Anfang und
+Art einer Spur) aus der TOC, 12 Q-Kanal (Spur/Index in BCD, Zeit in der
+Spur und auf der CD), 15 Audiostatus (angehalten, Anfang/Ende des
+letzten PLAY), Gerätestatus mit Bit 4 (Audio); PLAY AUDIO (HSG oder Red
+Book), STOP AUDIO (spielt → Pause, sonst Stopp), RESUME; Belegt-Bit
+0200h im Auftragskopf, solange die CD spielt. Geprüft in 86Box `n386`
+mit einem eigenen Prüfprogramm (nur /tmp): Spuren 1–3, Auslauf
+00:26:00, Spur 2 bei 00:10:00, PLAY 4 s → 0300h, Q-Kanal nach 1 s Spur
+02 bei 0:00:67, Pause → 0100h und Status angehalten, RESUME, Ende →
+0100h.
+
+Offen: CD-Spieler mit Fenster, Prüfung am ATAPI-CD in 86Box (dort fand IDE.SYS am `ide_isa`
 das Laufwerk nicht – noch nicht untersucht).

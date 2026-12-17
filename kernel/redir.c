@@ -26,6 +26,7 @@
  * Laeuft im Kontext der Box unter der Kernelsperre (BOX_LOCK) - die
  * statischen Puffer stehen im Kontext je Task (redir_ctx).
  */
+#include "../include/drv.h"
 #include "k2.h"
 #include "../include/fapi_abi.h"
 #include "../include/dem.h"
@@ -454,8 +455,10 @@ const unsigned redir_nctx = sizeof(redir_ctx) / sizeof(redir_ctx[0]);
    BOXSHELL reicht AH = 15h mit INT E0h 20h hierher (AL = Unterfunktion).
    Version 2.21 wie MSCDEX von MS-DOS 6.22; CD-Laufwerke sind alle AT-DOS-
    Laufwerke mit 2048-Byte-Bloecken (auch ISO-Loop). Gelesen wird direkt
-   ueber das Blockgeraet (kf_cd_read). Keine CD-Audio-Wiedergabe: Abspiel-
-   befehle melden "erledigt", Spuren gibt es nur als Datenspur.
+   ueber das Blockgeraet (kf_cd_read). CD-Audio (6.6) ueber DRV_CDAUDIO
+   (kf_cdaud in audio.c): Spuren aus der TOC, PLAY/STOP/RESUME, Q-Kanal,
+   Audiostatus, Belegt-Bit waehrend des Spielens; ohne Audio im Treiber
+   (ISO-Loop) wie vorher eine Datenspur und Abspielbefehle ohne Wirkung.
    -> 0 erledigt, > 0 Fehler (CF, AX), -1 nicht zustaendig */
 #define SI  (*(unsigned short *)&f->esi)
 #define E_BADDRV 15
@@ -487,6 +490,60 @@ static int cd_rd(int t, int d, unsigned long lba, unsigned count, unsigned seg, 
     return 0;
 }
 
+int __far kf_cdaud(int d, unsigned fn, unsigned long a, unsigned long b);
+static unsigned long cda_ps, cda_pe;    /* letztes PLAY: Anfang, Ende     */
+static unsigned char cda_pz;            /* angehalten (STOP -> RESUME)    */
+
+/* Block -> m, s, f (mit +150, wenn ab) ohne 32-Bit-Division */
+static void cd_msf(unsigned char *m, unsigned long l)
+{
+    unsigned k = 0;
+    while (l >= 4500UL) {
+        l -= 4500UL;
+        k++;
+    }
+    m[0] = (unsigned char)k;
+    m[1] = (unsigned char)((unsigned)l / 75);
+    m[2] = (unsigned char)((unsigned)l % 75);
+}
+/* Red Book der Box (f, s, m, 0) */
+static void cd_rb(unsigned char __far *p, unsigned long l)
+{
+    unsigned char m[3];
+    cd_msf(m, l + 150);
+    p[0] = m[2];
+    p[1] = m[1];
+    p[2] = m[0];
+    p[3] = 0;
+}
+static unsigned long cd_be(unsigned char __far *x)
+{
+    return (unsigned long)x[0] << 24 | (unsigned long)x[1] << 16 | (unsigned)x[2] << 8 | x[3];
+}
+/* Adresse eines Auftrags (Modus 1 = Red Book) -> Block */
+static unsigned long cd_adr(unsigned char mode, unsigned long a)
+{
+    unsigned long v;
+    unsigned m;
+    if (mode != 1)
+        return a;
+    m = (unsigned)(a >> 16) & 0xFF;
+    v = (unsigned)((a >> 8) & 0xFF) * 75u + ((unsigned)a & 0xFF);
+    while (m--)                         /* ohne 32-Bit-Multiplikation    */
+        v += 4500;
+    return v - 150;
+}
+/* TOC-Eintrag der Spur tr (AAh = Auslauf) in DMABUF, 0 = keiner */
+static unsigned char __far *cd_ent(unsigned char tr)
+{
+    unsigned char __far *x = MK_FP(DMABUF, 0);
+    unsigned n = ((unsigned)(x[3] - x[2]) + 2), i;
+    for (i = 0; i < n; i++)
+        if (x[4 + i * 8 + 2] == tr)
+            return x + 4 + i * 8;
+    return 0;
+}
+
 /* Geraeteauftrag (1510h) bei ES:BX fuer Laufwerk d */
 static void cd_req(int t, int d, unsigned seg, unsigned off)
 {
@@ -495,6 +552,9 @@ static void cd_req(int t, int d, unsigned seg, unsigned off)
     unsigned long lba, v = 0;
     unsigned char code;
     unsigned char __far *c;
+    unsigned char __far *e;
+    unsigned char __far *x;
+    int play = -1, k;
 
     ts = r16(q + 0x10);                 /* Uebergabeadresse (fern)        */
     to = r16(q + 0x0E);
@@ -505,11 +565,21 @@ static void cd_req(int t, int d, unsigned seg, unsigned off)
         case 0: w32(c + 1, 0); break;               /* Kopf des Treibers */
         case 1: c[1] = 0; w32(c + 2, 0); break;     /* Lage des Kopfs    */
         case 4: for (n = 1; n < 9; n++) c[n] = (unsigned char)(n & 1 ? n / 2 : 0xFF); break;
-        case 6: w32(c + 1, 0x00000202UL); break;    /* entriegelt, Red Book */
+        case 6: w32(c + 1, 0x00000212UL); break;    /* entriegelt, Red Book, Audio */
         case 7: c[1] = 0; w16(c + 2, 2048); break;  /* Sektorgroesse      */
         case 8: v = dem_cd_size(d); c = bp(t, ts, to); w32(c + 1, v); break;
         case 9: c[1] = 1; break;                    /* nicht gewechselt   */
-        case 10: c[1] = 1; c[2] = 1;                /* eine (Daten-)Spur  */
+        case 10:                                    /* Spuren und Ende    */
+            if (kf_cdaud(d, CDA_TOC, 0, 0) == DRV_OK && (e = cd_ent(0xAA)) != 0) {
+                x = MK_FP(DMABUF, 0);
+                c = bp(t, ts, to);
+                c[1] = x[2];
+                c[2] = x[3];
+                cd_rb(c + 3, cd_be(e + 4));
+                break;
+            }
+            c = bp(t, ts, to);
+            c[1] = 1; c[2] = 1;                     /* eine (Daten-)Spur  */
             v = dem_cd_size(d) + 150;                   /* Ende als MSF       */
             c = bp(t, ts, to);
             for (n = 0; v >= 4500 && n < 99; n++)   /* ohne 32-Bit-Division */
@@ -519,30 +589,97 @@ static void cd_req(int t, int d, unsigned seg, unsigned off)
             c[3] = (unsigned char)((unsigned)v % 75);
             c[6] = 0;
             break;
-        case 11: c[2] = 2; c[3] = 0; c[4] = 0; c[5] = 0; c[6] = 0x40; break;  /* Spur 1: 00:02:00, Daten */
-        case 12: case 15: for (n = 1; n < 11; n++) c[n] = 0; break;
+        case 11:                                    /* Anfang einer Spur  */
+            n = c[1];
+            if (kf_cdaud(d, CDA_TOC, 0, 0) == DRV_OK && (e = cd_ent((unsigned char)n)) != 0) {
+                c = bp(t, ts, to);
+                cd_rb(c + 2, cd_be(e + 4));
+                c[6] = (unsigned char)((e[1] & 15) << 4 | e[1] >> 4);   /* Control/ADR */
+                break;
+            }
+            c = bp(t, ts, to);
+            c[2] = 2; c[3] = 0; c[4] = 0; c[5] = 0; c[6] = 0x40;    /* Spur 1: 00:02:00, Daten */
+            break;
+        case 12:                                    /* Q-Kanal            */
+            for (n = 1; n < 11; n++)
+                c[n] = 0;
+            if (kf_cdaud(d, CDA_STATUS, 0, 0) == DRV_OK) {
+                unsigned char m[3];
+                x = MK_FP(DMABUF, 0);
+                play = x[1] == 0x11;
+                c = bp(t, ts, to);
+                c[1] = (unsigned char)((x[5] & 15) << 4 | x[5] >> 4);
+                c[2] = (unsigned char)((x[6] / 10) << 4 | x[6] % 10);   /* BCD */
+                c[3] = (unsigned char)((x[7] / 10) << 4 | x[7] % 10);
+                cd_msf(m, (x[12] & 0x80) ? 0 : cd_be(x + 12));
+                c[4] = m[0]; c[5] = m[1]; c[6] = m[2];
+                cd_msf(m, cd_be(x + 8) + 150);
+                c[8] = m[0]; c[9] = m[1]; c[10] = m[2];
+            }
+            break;
+        case 15:                                    /* Audiostatus        */
+            for (n = 1; n < 11; n++)
+                c[n] = 0;
+            c[1] = cda_pz;
+            if (cda_pe) {
+                cd_rb(c + 3, cda_ps);
+                cd_rb(c + 7, cda_pe);
+            }
+            break;
         default: st = 0x8103;
         }
         q = bp(t, seg, off);
     } else if (cmd == 128) {            /* READ LONG                      */
-        lba = r32(q + 0x14);
-        if (q[0x0D] == 1)               /* Red Book (MSF) -> Block        */
-        {
-            unsigned m = (unsigned)(lba >> 16) & 0xFF;
-            v = (unsigned)((lba >> 8) & 0xFF) * 75u + ((unsigned)lba & 0xFF);
-            while (m--)                 /* ohne 32-Bit-Multiplikation    */
-                v += 4500;
-            lba = v - 150;
-        }
+        lba = cd_adr(q[0x0D], r32(q + 0x14));      /* Red Book -> Block */
         n = r16(q + 0x12);
         if (q[0x18])                    /* roh (2352 Byte) gibt es nicht  */
             st = 0x8103;
         else if ((v = (unsigned long)cd_rd(t, d, lba, n, ts, to)) != 0)
             st = v == 1 ? 0x8102 : 0x810F;
         q = bp(t, seg, off);
-    } else if (cmd != 13 && cmd != 14 && cmd != 7 && cmd != 12 && cmd != 131 &&
-               cmd != 132 && cmd != 133 && cmd != 136)
+    } else if (cmd == 132) {            /* PLAY AUDIO                     */
+        lba = cd_adr(q[0x0D], r32(q + 0x0E));
+        v = r32(q + 0x12);
+        if (v) {
+            k = kf_cdaud(d, CDA_PLAY, lba, lba + v);
+            q = bp(t, seg, off);
+            if (k == DRV_OK) {
+                cda_ps = lba;
+                cda_pe = lba + v;
+                cda_pz = 0;
+                play = 1;
+            } else if (k != DRV_ERR_CMD)
+                st = k == DRV_ERR_NOTREADY ? 0x8102 : 0x810C;
+        }
+    } else if (cmd == 133) {            /* STOP AUDIO: Pause, dann Stopp  */
+        if (kf_cdaud(d, CDA_STATUS, 0, 0) == DRV_OK &&
+            ((unsigned char __far *)MK_FP(DMABUF, 0))[1] == 0x11) {
+            kf_cdaud(d, CDA_PAUSE, 0, 0);
+            cda_pz = 1;
+        } else {
+            kf_cdaud(d, CDA_STOP, 0, 0);
+            cda_pz = 0;
+            cda_ps = cda_pe = 0;
+        }
+        q = bp(t, seg, off);
+        play = 0;
+    } else if (cmd == 136) {            /* RESUME AUDIO                   */
+        if (cda_pz) {
+            if (kf_cdaud(d, CDA_RESUME, 0, 0) == DRV_OK)
+                play = 1;
+            cda_pz = 0;
+        } else
+            st = 0x810C;
+        q = bp(t, seg, off);
+    } else if (cmd != 13 && cmd != 14 && cmd != 7 && cmd != 12 && cmd != 131)
         st = 0x8103;                    /* unbekannter Befehl             */
+    /* Belegt-Bit, solange die CD spielt (Spiele fragen danach) */
+    if (cmd == 3 && play < 0 && kf_cdaud(d, CDA_STATUS, 0, 0) == DRV_OK) {
+        play = ((unsigned char __far *)MK_FP(DMABUF, 0))[1] == 0x11;
+        q = bp(t, seg, off);
+    }
+    if (play > 0)
+        st |= 0x0200;
     w16(q + 3, st);
 }
 

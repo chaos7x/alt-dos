@@ -120,10 +120,14 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   nicht unterstützt, 10 Geräteauftrag: IOCTL-Eingabe 0/1/4/6/7/8/9/10/
   11/12/15 (Größe aus dem PVD – Treiber melden oft FFFFFFFFh), READ LONG
   (gekocht, HSG oder Red Book), Öffnen/Schließen/Abspielen/Halt als
-  „erledigt“, sonst 8103h. Keine CD-Audio-Wiedergabe. MSF ohne 32-Bit-
+  „erledigt“, sonst 8103h. CD-Audio seit 17.12.2026 (6.6,
+  `docs/MULTIMEDIA.md` Stufe 3): IOCTL 10/11 aus der TOC, 12 Q-Kanal,
+  15 Audiostatus, PLAY AUDIO (132), STOP AUDIO (133, erst Pause, dann
+  Stopp), RESUME (136), Belegt-Bit 0200h solange die CD spielt; ohne
+  Audio im Treiber (ISO-Loop) wie vorher eine Datenspur. MSF ohne 32-Bit-
   Mul/Div. Ergebnis: 1500h BX=1 CX=4 (E:), 1505h CD001, 1508h Block 16,
   1510h Größe 175 = ISO, 1502h Copyright-Datei. Offen: echte Spiele mit
-  MSCDEX-Prüfung (beim Nutzer), CD-Audio.
+  MSCDEX-Prüfung (beim Nutzer).
   Diskette dafür: CUT, HEAD, TAIL, WC, UNIQ, TR, COMPRESS nur noch auf
   der Platte (`HDDOS`), danach 105 KB frei. EMS-Seiten nicht; die Datei wächst nicht; XMS-/
   EMS-Grenzen der Boxen rechnen den freien Platz der Datei noch nicht
