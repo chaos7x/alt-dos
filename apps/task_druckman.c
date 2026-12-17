@@ -83,31 +83,54 @@ static void kb(char *d, unsigned long v)
     scat(d, " KB", 12);
 }
 
-/* Kopfzeile: "AT-DOS Laserdrucker an LPT1: [Druckt]" */
+/* steht in v ("Treiber,LPT1:" bzw. "Name,Treiber,LPT1:") ab k der Anschluss p? */
+static int on_port(const char *v, short p)
+{
+    short j;
+    for (j = 0; ports[p][j] && up(v[j]) == up(ports[p][j]); j++)
+        ;
+    return !ports[p][j] && (v[j] == ':' || !v[j]);
+}
+
+/* Kopfzeile: "AT-DOS PostScript-Drucker an LPT1: (Standard)  [Druckt]".
+ * Wie der Druck-Manager von Windows 3.1 zuerst der Standarddrucker
+ * ([windows] device=Name,Treiber,Anschluss), wenn er an diesem Anschluss
+ * haengt; sonst der erste installierte Drucker dort ([devices]). */
 static void head_text(short p, short state)
 {
-    static char pv[32];
-    short i, k;
+    static char pv[80];
+    short i, k, n;
     line[0] = 0;
-    for (i = 0; i < 3; i++) {
+    GuiGetProfile("WIN.INI", "windows", "device", "", pv, sizeof(pv));
+    for (k = 0, n = 0; pv[k] && n < 2; k++)
+        if (pv[k] == ',')
+            n++;
+    if (n == 2 && on_port(pv + k, p)) {
+        for (i = 0; pv[i] && pv[i] != ','; i++)
+            ;
+        pv[i] = 0;
+        scopy(line, pv, sizeof(line));
+        scat(line, " an ", sizeof(line));
+        scat(line, ports[p], sizeof(line));
+        scat(line, ":  (Standard)", sizeof(line));
+    }
+    for (i = 0; i < 3 && !line[0]; i++) {
         GuiGetProfile("WIN.INI", "devices", prn_name[i], "", pv, sizeof(pv));
         for (k = 0; pv[k] && pv[k] != ','; k++)
             ;
-        if (pv[k] == ',') {
-            short j;
-            for (j = 0; ports[p][j] && up(pv[k + 1 + j]) == up(ports[p][j]); j++)
-                ;
-            if (!ports[p][j] && (pv[k + 1 + j] == ':' || !pv[k + 1 + j])) {
-                scopy(line, prn_name[i], sizeof(line));
-                break;
-            }
+        if (pv[k] == ',' && on_port(pv + k + 1, p)) {
+            scopy(line, prn_name[i], sizeof(line));
+            scat(line, " an ", sizeof(line));
+            scat(line, ports[p], sizeof(line));
+            scat(line, ":", sizeof(line));
         }
     }
-    if (!line[0])
-        scopy(line, "Drucker", sizeof(line));
-    scat(line, " an ", sizeof(line));
-    scat(line, ports[p], sizeof(line));
-    scat(line, state == 1 ? ":  [Druckt]" : state == 2 ? ":  [Angehalten]" : ":  [Bereit]",
+    if (!line[0]) {
+        scopy(line, "Drucker an ", sizeof(line));
+        scat(line, ports[p], sizeof(line));
+        scat(line, ":", sizeof(line));
+    }
+    scat(line, state == 1 ? "  [Druckt]" : state == 2 ? "  [Angehalten]" : "  [Bereit]",
          sizeof(line));
 }
 
@@ -167,6 +190,22 @@ static int changed(void)
     return c;
 }
 
+/* Anschluss des Standarddruckers in die Liste */
+static void def_port(void)
+{
+    static char pv[80];
+    short k, n, j;
+    GuiGetProfile("WIN.INI", "windows", "device", "", pv, sizeof(pv));
+    for (k = 0, n = 0; pv[k] && n < 2; k++)
+        if (pv[k] == ',')
+            n++;
+    for (j = k; pv[j] && pv[j] != ':'; j++)
+        ;
+    pv[j] = 0;
+    if (n == 2 && pv[k] && j - k < (short)sizeof(ports[0]))
+        port_no(pv + k);
+}
+
 static void rebuild(void)
 {
     static short run[NPORTS], cnt[NPORTS];
@@ -174,6 +213,7 @@ static void rebuild(void)
     unsigned s;
     nports = 0;
     port_no("LPT1");                    /* immer da                       */
+    def_port();                         /* und der des Standarddruckers   */
     for (s = 0; q[s]; ) {               /* Anschluesse in der Schlange    */
         pq_split(q + s, dv, fl, sizeof(fl), 0, 0);
         port_no(dv);

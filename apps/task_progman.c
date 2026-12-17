@@ -187,6 +187,17 @@ static HICON icon_for(struct item *it)
     return h;
 }
 
+/* Symbol aus dem Windows-Verzeichnis (0 = keins, dann das eingebaute) */
+static HICON win_icon(const char *name)
+{
+    HICON h;
+    scpy(tmp, windir, sizeof(tmp));
+    scat(tmp, "\\");
+    scat(tmp, name);
+    h = GuiExtractIcon(tmp, 0);
+    return h > 1 ? h : 0;
+}
+
 /* ---- Ablage --------------------------------------------------------------- */
 static void save_grp(short gi)
 {
@@ -974,9 +985,14 @@ void main(void)
     o_auto = (BYTE)(GuiGetProfileInt_(INI, "Settings", "AutoArrange", 1) != 0);
     o_minrun = (BYTE)(GuiGetProfileInt_(INI, "Settings", "MinOnRun", 0) != 0);
     hsel = GuiCreateSolidBrush(GuiGetSysColor(COLOR_HIGHLIGHT));
-    GuiRegisterClass("Programme", frameproc, 0, GuiGetStockObject(LTGRAY_BRUSH), 0, 0);
+    /* Symbole fuer den minimierten Zustand wie beim Programm-Manager von
+       Windows 3.1: Gruppen als Fenster mit kleinen Programmsymbolen
+       (GRUPPE.ICO), der Rahmen mit PROGMAN.ICO - vorher das leere
+       Fenster IDI_APPLICATION (vom Nutzer gemeldet, 17.12.2026) */
+    GuiRegisterClass("Programme", frameproc, 0, GuiGetStockObject(LTGRAY_BRUSH),
+                     win_icon("PROGMAN.ICO"), 0);
     GuiRegisterClass("PGruppe", grpproc, CS_DBLCLKS | CS_HREDRAW | CS_VREDRAW,
-                     GuiGetStockObject(WHITE_BRUSH), 0, 0);
+                     GuiGetStockObject(WHITE_BRUSH), win_icon("GRUPPE.ICO"), 0);
     mb = GuiCreateMenu();
     m1 = GuiCreatePopupMenu();
     /* Menues wie der Programm-Manager von Windows 3.1 */

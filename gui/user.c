@@ -617,6 +617,12 @@ static void sb_touch(struct wnd FAR *w, const RECT FAR *r)   /* r: Bildschirm */
         r->top < sb_r.bottom && sb_r.top < r->bottom)
         sb_drop();
 }
+
+/* Schrift der Symbolbeschriftung (einmal angelegt, bleibt) */
+HFONT API CreateFont(short h, short w, short e, short o, short wt, BYTE it, BYTE ul,
+                     BYTE so, BYTE cs, BYTE op, BYTE cp, BYTE q, BYTE pf, LPCSTR face);
+static HFONT __far ic_font;
+static const char __far ic_face[] = "MS Sans Serif";
 static void nc_paint(struct wnd FAR *w)
 {
     HDC dc;
@@ -644,13 +650,21 @@ static void nc_paint(struct wnd FAR *w)
         BYTE bg = (w->style & WS_CHILD) ? sc(12) : sc(1);
         dc_rawfill(dc, l, t, r, bt, bg);
         DrawIcon(dc, (ICW - 32) / 2, 2, ic);
-        if (n > ICW / FONT_W) n = ICW / FONT_W;
-        tw = n * FONT_W;
+        /* Beschriftung in der kleinen Schrift wie Windows 3.1 (MS Sans
+           Serif 8, ohne die Rasterschrift AT Sans) - in fester Breite
+           passten nur 9 Zeichen ("Hauptgrup", vom Nutzer gemeldet,
+           17.12.2026); fehlt die Schrift, die eingebaute proportionale */
+        if (!ic_font)
+            ic_font = CreateFont(-11, 0, 0, 0, 400, 0, 0, 0, 0, 0, 0, 0, 0, ic_face);
+        while (n > 0 && (tw = gfx_ftextw(ic_font, w_text(w), n)) > ICW - 4)
+            n--;
+        if (n <= 0)
+            tw = 0;
         if (act)
             dc_rawfill(dc, l + (ICW - tw) / 2 - 2, ty, l + (ICW + tw) / 2 + 2, ty + FONT_H, sc(C_ACAP));
         if (n > 0)
-            dc_rawtext(dc, l + (ICW - tw) / 2, ty, w_text(w), n,
-                       act ? sc(C_CAPTXT) : ((w->style & WS_CHILD) ? 0 : 15));
+            dc_ftext(dc, ic_font, l + (ICW - tw) / 2, ty + (FONT_H - gfx_fh(ic_font)) / 2,
+                     w_text(w), n, act ? sc(C_CAPTXT) : ((w->style & WS_CHILD) ? 0 : 15));
         dc_release(dc);
         return;
     }

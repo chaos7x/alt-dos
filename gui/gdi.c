@@ -5306,14 +5306,26 @@ short gfx_fh(HGDIOBJ f)                 /* Zeilenhoehe                   */
     int t = ctl_tt(f);
     return t < 0 ? FONT_H : tt_metrics(t)->height;
 }
-DWORD gfx_fbase(HGDIOBJ f)              /* Dialog-Basiseinheiten (x, y)  */
+/* Dialog-Basiseinheiten (x, y). Wie Windows 3.1 (KB Q125681, so auch
+   Wine GdiGetCharDimensions): x aus der Breite von "A..Za..z" / 52,
+   gerundet, y = Zeilenhoehe. Vorher tmAveCharWidth - bei TrueType der
+   Wert aus der OS/2-Tabelle, oft kleiner als der Text wirklich ist:
+   Dialoge mit DS_SETFONT wurden zu schmal fuer ihre Beschriftungen
+   (Systeminformation aus Word 6, vom Nutzer gemeldet, 17.12.2026) */
+static const char __far abc52[] =
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+DWORD gfx_fbase(HGDIOBJ f)
 {
     int t = ctl_tt(f);
     const struct ttm FAR *m;
+    WORD w, a, h;
     if (t < 0)
         return MAKELONG(8, 16);
     m = tt_metrics(t);
-    return MAKELONG(m->avgw, m->height);
+    a = m->avgw;
+    h = m->height;
+    w = (WORD)tt_width(t, abc52, 52, 0);
+    return MAKELONG(w ? (w / 26 + 1) / 2 : a, h);
 }
 void dc_ftext(HDC h, HGDIOBJ f, short x, short y, LPCSTR s, WORD n, BYTE fg)
 {

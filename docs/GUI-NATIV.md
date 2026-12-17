@@ -126,6 +126,15 @@ aus dem Programm (Win16), sonst `STANDARD.ICO`. Ohne INI zwei Gruppen
 (Hauptgruppe, Zubehör). Gruppen lassen sich nur verkleinern, Schließen des
 Rahmens beendet die Oberfläche (ExitWindows; die Kunden bekommen GQ_QUIT).
 
+Minimiert (17.12.2026, vom Nutzer gemeldet: vorher leere Fensterkästchen
+und „Hauptgrup“): Gruppen zeigen `GRUPPE.ICO` (Fenster mit sechs kleinen
+Programmsymbolen, `tools/mkicons.py`), der Rahmen `PROGMAN.ICO` – als
+Klassensymbol bei `GuiRegisterClass`. Die Beschriftung minimierter
+Fenster (alle, auch Win16) zeichnet user.c wie Windows 3.1 in der
+kleinen Schrift „MS Sans Serif“ 8 (normal, über den Ersatz AT Sans),
+gekürzt auf die Symbolbreite; ohne TrueType die eingebaute
+proportionale. Geprüft in QEMU („Hauptgruppe“ ganz, RUNALL unverändert).
+
 Dabei im Kern behoben: ExtractIcon las bei .ICO-Dateien das Verzeichnis
 ohne zurückzuspulen – Symbole aus .ICO-Dateien kamen als 1 Punkt breite
 Striche (bisher lud niemand .ICO).

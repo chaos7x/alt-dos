@@ -254,7 +254,8 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   Device0`, `DefaultSettings.BitsPerPel`/`XResolution`/`YResolution`)
 - Druck-Manager (`DRUCKMAN.EXE`, 6.6, eigener Entwurf nach dem Vorbild
   von Windows 3.1, FX-Prozess): Warteschlange von PRINT je Anschluss mit
-  Drucker und Zustand (Druckt/Angehalten/Bereit), Aufträge mit Titel,
+  Drucker (Standarddrucker mit „(Standard)“) und Zustand
+  (Druckt/Angehalten/Bereit), Aufträge mit Titel,
   Größe und Fortschritt; Anhalten, Fortsetzen, Löschen
 - Hilfe (`WINHELP.EXE`, 6.6, eigener Nachbau, FX-Prozess, Diskette 4):
   zeigt Hilfedateien von Windows 3.0 und 3.1 (`.HLP`, LZ77, Phrasen, Bilder,
