@@ -9,7 +9,7 @@
 
 /* LDT je Task: Eintrag 0 Code, 1 Daten/Stack, ab 2 per DosAllocSeg */
 #define NLDT_MAX    512             /* 5.6: LDT-Eintraege je Task (wie main) */
-#define NLDT_MIN    64              /* unter 3,5 MB RAM                    */
+#define NLDT_MIN    256             /* unter 3 MB RAM (vorher 64 unter 3,5 MB) */
 extern unsigned nldt;               /* ldt_init: nach Speichergroesse      */
 #define NLDT        nldt
 /* LDTs aller Tasks am Stueck im Segment LDTD (ldt_init) */

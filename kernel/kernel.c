@@ -516,12 +516,14 @@ static void tmsg(int t, const char *a, const char *b, const char *c)
 }
 
 /* LDTs aller Tasks am Stueck (5.6, wie main): NTASK * NLDT * 8 = 32 KB,
-   unter 3,5 MB RAM 64 Eintraege je Task (4 KB) - mit so wenig Speicher
-   bekaeme ein Programm ohnehin nicht 512 Segmente */
+   unter 3 MB RAM 256 Eintraege je Task (16 KB). Vorher 64 unter 3,5 MB:
+   die GUI traegt alle Win16-Programme in ihrer eigenen LDT, mit 64
+   Eintraegen schlugen schon Symbole und Bitmaps fehl (QEMU -m 4 meldet
+   3.583 KB, 17.12.2026) */
 static void ldt_init(void)
 {
     unsigned u, i, n;
-    if ((unsigned long)mem_conv_kb + mem_ext_kb < 3584)
+    if ((unsigned long)mem_conv_kb + mem_ext_kb < 3072)
         nldt = NLDT_MIN;
     n = UNITS((unsigned long)NTASK * NLDT * 8);
     u = mem_alloc(n);
