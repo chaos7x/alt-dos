@@ -85,7 +85,8 @@ static void collect(void)
     cat(s, "Prozessor: ");
     cat(s, si.cpu >= 4 ? "80486 oder neuer" : si.cpu >= 3 ? T386 : "80286");
     cat(s, si.fpu == 0 ? ", kein Koprozessor" : si.fpu == 1 ? ", Koprozessor 287"
-                                                            : ", Koprozessor 387");
+           : si.cpu < 3 ? ", Koprozessor 287XL"     /* 387-Befehle am 286 */
+                        : ", Koprozessor 387");
     DosMemInfo(&mi);
     s = line();
     cat(s, "Arbeitsspeicher: ");

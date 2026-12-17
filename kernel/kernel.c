@@ -3410,6 +3410,10 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
     case FAPI_EXECPGM:
         if (user_str(usel, a1, buf, sizeof(buf)))
             return EXEC_ERR_NOTFOUND;
+        if (a2 == EXEC_WINDOW)                  /* Fenster (6.6) gibt es  */
+            return FAPI_ERROR;                  /* hier nicht; lief sonst
+                                                   unsichtbar synchron in
+                                                   der Sitzung der GUI    */
         if (a2 == EXEC_ASYNC) {
             int ns = vio_open("");
             if (ns < 0)
@@ -4481,6 +4485,12 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         int r = vio_setplane(s, a1, current, usel, a2);
         return r < 0 ? FAPI_ERROR : r;
     }
+
+    case FAPI_VESA:                             /* SVGA8-Modi (Merkliste 66) */
+        if (!user_ok(usel, a3, sizeof(struct fapi_vesamode), 1) ||
+            vio_vesa(s, current, a1, a2, usel, a3))
+            return FAPI_ERROR;
+        return 0;
 
     case FAPI_VIOSETPAGE:
         return vio_setpage(s, a1) ? FAPI_ERROR : 0;

@@ -22,6 +22,8 @@
  */
 #include "kern.h"
 #include "mem.h"
+#include "../include/fapi_abi.h"
+#include "svm.h"
 #include "k2.h"                         /* KTEXT3: Hilfen ueber Thunks    */
 
 extern unsigned short rbs_code, rbs_len, rbs_entry_off, rbs_inte0_off;
@@ -368,3 +370,212 @@ int __far vbe_probe(void)
     return ok ? !vlog("VESA 1.2: 640x480x256 ueber BIOS und Fensterfunktion\n")
               : vlog("VESA: Bankprobe fehlgeschlagen\n");
 }
+
+/* ---- weitere Modi fuer VIO_SVGA8 (Merkliste 66, 17.12.2026) ----------
+   vgagfx.c fragt hier das BIOS: Liste der VBE-Modi, Angaben je Modus und
+   Modus setzen (je ein Ausflug in den Real Mode) */
+
+/* INT 10h AX/BX/CX fuer vgagfx.c (Sicherung bei Bedarf anlegen) -> AX */
+unsigned __far vbe_call(unsigned ax, unsigned bx, unsigned cx)
+{
+    if (!vb_sel && !(vb_sel = kseg_alloc(SV_BYTES)))
+        return 0xFFFF;
+    return bios10(ax, bx, cx);
+}
+
+/* VBE-Modusnummern aus 4F00h nach out (bis max) -> Anzahl; *kb =
+   Bildspeicher laut BIOS (0 = kein VBE) */
+int __far vbe_list(unsigned *out, int max, unsigned *kb)
+{
+    unsigned short w[8];
+    unsigned off, seg, m, i;
+    int n = 0;
+    *kb = 0;
+    if (vbe_call(0x4F00, 0, 0) != 0x004F || RES(0) != 'V' || RES(1) != 'E' ||
+        RES(2) != 'S' || RES(3) != 'A' || RESW(4) < 0x0102)
+        return 0;
+    *kb = RESW(18) * 64;
+    off = RESW(14);
+    seg = RESW(16);
+    for (i = 0; i < 64 && n < max; i++) {
+        unsigned o = off + 2 * i;
+        if (seg == VB_SEG && o >= VB_BUF && o < VB_BUF + 0x1FE)
+            m = RESW(o - VB_BUF);           /* Liste im Puffer selbst    */
+        else {
+            win_save(w);
+            scratch2_map(((unsigned long)seg << 4) + o, 1);
+            m = *(unsigned short __far *)MK_FP(SCRATCH2, 0);
+            win_restore(w);
+        }
+        if (m == 0xFFFF)
+            break;
+        out[n++] = m;
+    }
+    return n;
+}
+
+/* 4F01h: 8 Bit gepackt, Grafik, Fenster A bei A000h mit 64 KB; bei der
+   Fensterfunktion (bank) auch dieselbe Granularitaet wie 101h.
+   wh = Breite, Hoehe, Zeilenlaenge -> 1 = brauchbar */
+int __far vbe_info(unsigned m, unsigned *wh, int bank)
+{
+    unsigned a, g;
+    if (vbe_call(0x4F01, 0, m) != 0x004F)
+        return 0;
+    a = RESW(0);
+    g = RESW(4);
+    if ((a & 0x1B) != 0x1B || RESW(6) != 64 || RESW(8) != 0xA000 ||
+        !(RES(2) & 1) || RES(0x19) != 8 || RES(0x1B) != 4)
+        return 0;
+    if (bank && (!g || g * vb_mul != 64))
+        return 0;
+    wh[0] = RESW(0x12);
+    wh[1] = RESW(0x14);
+    wh[2] = RESW(0x10);
+    return 1;
+}
+
+/* 64-KB-Abschnitte des Modus k */
+static unsigned sv_nbank(int k)         /* (ohne __U4M: aufsummiert)  */
+{
+    unsigned y, b = 1, o = 0, p = svm[k].pitch;
+    for (y = 0; y < svm[k].h; y++) {
+        if (o + p < o)
+            b++;
+        o += p;
+    }
+    return o ? b : b - 1;
+}
+
+/* ---- FAPI_VESA auf dem 286 (Merkliste 66, 17.12.2026) -----------------
+   Wie main, aber nur 256 Farben gepackt und immer ueber das Fenster
+   (VESA_BANKED); die GUI waehlt damit Aufloesung und Farbtiefe. */
+
+/* Modus k pruefen: setzen, Muster in erster und letzter Bank -> 1 ok */
+static int sv_try(int k)
+{
+    unsigned char __far *v = MK_FP(SCRATCH, 0);
+    unsigned nb = sv_nb[k];
+    int ok;
+    if (sv_fbios(k))
+        return 0;
+    sv_fbank(nb - 1);
+    v[0x1234] = 0xA5;
+    sv_fbank(0);
+    v[0x1234] = 0x5A;
+    sv_fbank(nb - 1);
+    ok = v[0x1234] == 0xA5;
+    sv_fbank(0);
+    return ok && v[0x1234] == 0x5A;
+}
+
+/* Bildspeicher in 64-KB-Baenken zaehlen (im zuletzt gesetzten Modus) */
+static unsigned sv_count(void)
+{
+    unsigned char __far *v = MK_FP(SCRATCH, 0);
+    int b;
+    for (b = 31; b >= 0; b--) {             /* kleinere Karten spiegeln  */
+        sv_fbank((unsigned)b);
+        v[0] = (unsigned char)(0x40 + b);
+    }
+    for (b = 0; b < 32; b++) {
+        sv_fbank((unsigned)b);
+        if (v[0] != (unsigned char)(0x40 + b))
+            break;
+    }
+    if (sv_chip == SV_ET4 && b > 16)        /* 3CDh: nur 4 Bit Bank      */
+        b = 16;
+    return (unsigned)b * 64;
+}
+
+/* Liste einmal aufbauen; danach steht die Karte im BIOS-Textmodus */
+static void sv_listmodes(void)
+{
+    unsigned ml[40], wh[3], kb = 0, i, j;
+    unsigned short w[8];
+    int n, last = 0;
+    sv_listed = 1;
+    if (sv_chip < SV_ET4)
+        return;
+    n = vbe_list(ml, 40, &kb);
+    for (i = 0; i < (unsigned)n && nsvm < NSVM; i++) {
+        if (!vbe_info(ml[i], wh, sv_chip == SV_VBE) || wh[0] <= 640 ||
+            wh[0] > 1280 || wh[1] > 1024 || wh[2] < wh[0])
+            continue;
+        for (j = 1; j < nsvm && (svm[j].w != wh[0] || svm[j].h != wh[1]); j++)
+            ;
+        if (j < nsvm)
+            continue;                       /* gleiche Groesse schon da  */
+        svm[nsvm].mode = ml[i];
+        svm[nsvm].w = wh[0];
+        svm[nsvm].h = wh[1];
+        svm[nsvm].pitch = wh[2];
+        svm[nsvm].how = 1;
+        nsvm++;
+    }
+    if (n == 0 && sv_chip == SV_ET4) {      /* Tseng-BIOS ohne VBE       */
+        static const struct svm et[2] = {
+            { 0x30, 800, 600, 800, 2 }, { 0x38, 1024, 768, 1024, 2 } };
+        svm[1] = et[0];
+        svm[2] = et[1];
+        nsvm = 3;
+    }
+    win_save(w);
+    scratch_map(0xA0000UL, 0xFFFF);
+    for (i = 1; i < nsvm; ) {               /* nur, was wirklich geht    */
+        sv_nb[i] = (unsigned char)sv_nbank((int)i);
+        if (sv_try((int)i)) {
+            last = (int)i++;
+            continue;
+        }
+        for (j = i; j + 1 < nsvm; j++)
+            svm[j] = svm[j + 1];
+        nsvm--;
+    }
+    if (!kb && last)
+        kb = sv_count();
+    if (kb > sv_memkb)
+        sv_memkb = kb;
+    win_restore(w);
+    if (nsvm > 1 || n)
+        vbe_call(0x0003, 0, 0);             /* BIOS-Text, dann AT-DOS    */
+}
+
+int __far vio_vesa(int s, int t, unsigned sub, unsigned n, unsigned sel, unsigned off)
+{
+    struct fapi_vesamode __far *p = MK_FP(sel, off);
+    unsigned k;
+    if (s < 0 || !sv_fok(s))
+        return -1;
+    if (sv_chip == SV_UNK || !sv_listed) {
+        sv_fprep();
+        if (!sv_listed)
+            sv_listmodes();
+        sv_ftext();                         /* nach den BIOS-Ausfluegen  */
+    }
+    if (sv_chip < SV_ET4)
+        return -1;
+    if (sub == VESA_MODE) {
+        if (n >= nsvm)
+            return -1;
+        k = n;
+    } else if (sub == VESA_SET || sub == VESA_SETNS) {
+        for (k = 0; k < nsvm && svm[k].mode != n; k++)
+            ;
+        if (k == nsvm)
+            return -1;
+    } else
+        return -1;
+    p->mode = svm[k].mode;
+    p->width = svm[k].w;
+    p->height = svm[k].h;
+    p->pitch = svm[k].pitch;
+    p->bpp = 8;
+    p->model = 4 | VESA_BANKED;
+    p->mem_kb = sv_memkb;
+    p->version = 0x0102;
+    if (sub == VESA_MODE)
+        return 0;
+    return sv_fset(s, t, (int)k);
+}
+

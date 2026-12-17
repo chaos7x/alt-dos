@@ -985,3 +985,28 @@ Named Pipe ein Puffer) – 24 waren zu wenig. Jetzt 40 wie auf `main`
 (KCODE2/KCODE3 rücken auf 2E8h/2F0h), und die GUI schreibt den
 Fehlercode von DosQueue mit ins GUI.LOG. 86Box SCAT mit W32i, AHA-154xC
 mit CD, SB16 und PROTECTONLY=NO: GUI startet.
+
+Weitere Funde aus der Prüfung des Nutzers (17.12.2026, Build 240.339):
+- **Höhere Auflösungen** (Merkliste (66)): FAPI_VESA gibt es jetzt auch
+  auf 5.x, nur 256 Farben und immer über das Fenster (`VESA_BANKED`).
+  Liste in `kernel/vbe12.c` (KTEXT3, KTEXT2 war voll): VBE-Modi aus
+  4F00h/4F01h (8 Bit gepackt, Fenster A bei A000h, 64 KB), auf
+  Tseng-BIOS ohne VBE die Modi 30h/38h; jeder Modus wird einmal gesetzt
+  und mit einem Muster in erster und letzter Bank geprüft, der
+  Bildspeicher gezählt. Gesetzt wird beim Wechsel per BIOS-Ausflug
+  (wie VBE 1.2), Bänke weiter über die Chipregister (ET4000 3CDh,
+  Cirrus GR09h) bzw. die Fensterfunktion; Grafiktreiber und Maus
+  bekommen Breite/Höhe/Zeilenlänge. GUI.EXE unverändert (vesa_pick,
+  Systemsteuerung „Anzeige“). QEMU Cirrus 800×600 und 1024×768 mit
+  Sitzungswechsel; 86Box SCAT ET4000/W32i 800×600 mit W32.SYS
+  (2D-Einheit, Zeiger) und Sitzungswechsel (8 MB: mit 4 MB,
+  PROTECTONLY=NO und zweiter Sitzung reicht der Speicher für das
+  Schattenbild von 800×600 nicht mehr).
+- **„Befehlszeile“ in der GUI** meldete „Das Programm läßt sich nicht
+  starten“, und nach dem Ende der GUI stand CMD mit „<<<<“ in der
+  Konsole: CONHOST startet mit EXEC_WINDOW (6.6), der 5.x-Kernel nahm
+  das als EXEC_SYNC – CMD lief unsichtbar in der Sitzung der GUI und
+  bekam deren Maus-/Tastenreste. Jetzt lehnt der Kernel EXEC_WINDOW ab,
+  CONHOST.EXE gehört nicht mehr zu 5.x, die GUI startet Textprogramme in
+  eigener Sitzung (QEMU: CMD in Sitzung 2, GUI-Ende sauber).
+- SYSINFO nennt auf dem 286 den 287XL (387-Kern) wie MSD.

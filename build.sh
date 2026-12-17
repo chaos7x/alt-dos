@@ -183,7 +183,7 @@ ALINK="option quiet format dos option nodefaultlibs \
 # Werkzeuge mit gemeinsamer Hilfsbibliothek (apps/util.c)
 ARCAPPS="gzip gunzip tar zip unzip"
 LZHAPPS="unarj unzoo unlha lha arj zoo"        # ARJ/ZOO/LHA (lzh.c, lzhenc.c)
-GUIAPPS="gtest progman winfile notepad clock calc sysinfo conhost control farben taskmgr druckman winhelp regedit"                # Programme der Oberflaeche (5.6, atgui.o, mkfx --gui)
+GUIAPPS="gtest progman winfile notepad clock calc sysinfo control farben taskmgr druckman winhelp regedit"                # Programme der Oberflaeche (5.6, atgui.o, mkfx --gui)
 UTILAPPS="$ARCAPPS $LZHAPPS 7zdec 7za cat attrib move deltree tree label choice sort fc xcopy format sys edit mode mtest grafik fputest fpt fdisk diskcopy subst join ansi fm diskcomp comp replace expand compress cut head tail wc uniq tr strings md5sum sha1sum hexdump xxd dmesg fragtest semtest shrtest nptest ipctest play mixer undel scandisk msd print defrag taskman rbox convert eject aweload devload loop packdisk mkdosimg ping ipconfig nslookup nc netstat firewall wget ftp telnet sntp smbcli net net1 kinit klist kdestroy domjoin logon gpupdate hostname regsrv reg setup diff patch where du df touch tee xargs seq sleep timeout base64 sha256sum sed hexedit whois dig free uname at ps kill pstree top uptime tracert arp route curl backup restore $GUIAPPS corefont"
 wcc $CFLAGS -fo=$B/util.o apps/util.c
 # Programme der Oberflaeche: eigene Schnittstelle zu GUI.EXE (docs/GUI-NATIV.md)
@@ -503,7 +503,7 @@ add_extra "$B/ifs_hpfs.ifs HPFS.IFS  $B/task_uhpfs.exe UHPFS.EXE  $B/hpfsboot.bi
 add_extra "$B/drv_emu387.sys EMU387.SYS" "DOS/SYSTEM/"
 add_extra "$B/drv_w32.sys W32.SYS  $B/drv_cirrus.sys CIRRUS.SYS" "DOS/SYSTEM/"
 # 5.6: Oberflaeche (GUI.EXE, eigene Programme, Symbole in \DOS\GUI)
-add_extra "$B/gui.exe GUI.EXE  $B/task_progman.exe PROGMAN.EXE  $B/task_winfile.exe WINFILE.EXE  $B/task_notepad.exe NOTEPAD.EXE  $B/task_clock.exe CLOCK.EXE  $B/task_calc.exe CALC.EXE  $B/task_sysinfo.exe SYSINFO.EXE  $B/task_conhost.exe CONHOST.EXE  $B/task_control.exe CONTROL.EXE  $B/task_taskmgr.exe TASKMGR.EXE  $B/task_druckman.exe DRUCKMAN.EXE  $B/task_winhelp.exe WINHELP.EXE  $B/task_corefont.exe COREFONT.EXE" "DOS/"
+add_extra "$B/gui.exe GUI.EXE  $B/task_progman.exe PROGMAN.EXE  $B/task_winfile.exe WINFILE.EXE  $B/task_notepad.exe NOTEPAD.EXE  $B/task_clock.exe CLOCK.EXE  $B/task_calc.exe CALC.EXE  $B/task_sysinfo.exe SYSINFO.EXE  $B/task_control.exe CONTROL.EXE  $B/task_taskmgr.exe TASKMGR.EXE  $B/task_druckman.exe DRUCKMAN.EXE  $B/task_winhelp.exe WINHELP.EXE  $B/task_corefont.exe COREFONT.EXE" "DOS/"
 for f in $B/icons/*.ICO; do add_extra "$f $(basename $f)" "DOS/"; done  # Windows-Verzeichnis \DOS (main ff5aeee)
 # freie Schriften der Oberflaeche (fonts/, SIL OFL 1.1, aus 6.6)
 for f in fonts/*.TTF fonts/OFL.TXT fonts/README.txt; do add_extra "$f $(basename $f | tr a-z A-Z)" "DOS/FONTS/"; done

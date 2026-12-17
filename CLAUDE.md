@@ -426,8 +426,9 @@ Bank 4/1/0). Ergebnis in DMESG („VESA …“). 86Box: SCAT mit Trident
 TVGA 8900D-R 256 Farben, auch mit FreeDOS-Box im Hintergrund (Alt+Esc
 reihum), 386DX asus386 ebenso (PE-Weg); IBM VGA, OAK OTI-077, Paradise
 WD90C30 (kein VBE im ROM) bleiben bei 16 Farben, ET4000/W32i
-unverändert. Offen aus (66): weitere Auflösungen/VESA-Modi in GUI.EXE
-(mit den GUI-Rückports).
+unverändert. Weitere Auflösungen erledigt 17.12.2026 (FAPI_VESA mit
+`VESA_BANKED`, Liste in vbe12.c, `kernel/svm.h`, `docs/VERSIONEN.md`
+„Weitere Funde“).
 W32.SYS erledigt 17.12.2026 (`docs/TREIBER.md`, mit DH_PHYSMAP,
 DH_GFXFG/GFXREG/DRV_GFX und DosDevIOCtl (51); 86Box SCAT). Ursprünglicher Plan:
 W32.SYS ist auf main fertig (cd5ff82 Treiber, 3e51320 GUI, 15.12.2026):

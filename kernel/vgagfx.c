@@ -11,6 +11,7 @@
 #include "../include/fapi_abi.h"
 #include "ifs.h"
 #include "task.h"
+#include "svm.h"
 #include "k2.h"                         /* zuletzt: lenkt Kernelhilfen um */
 
 static void crtc(unsigned i, unsigned v) { outb(0x3D4, i); outb(0x3D5, v); }
@@ -75,16 +76,28 @@ static const unsigned char vga_svga[61] = { 0xE3,
     0x00, 0x00, 0x00, 0x00, 0x00, 0x40, 0x05, 0x0F, 0xFF,
     0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B,
     0x0C, 0x0D, 0x0E, 0x0F, 0x01, 0x00, 0x0F, 0x00, 0x00 };
-#define SV_UNK  0
-#define SV_NONE 1
-#define SV_ET4  2
-#define SV_CL   3
-#define SV_VBE  4                       /* VESA 1.2 (vbe12.c), Rueckfall */
 int __far vbe_probe(void);
 int __far vbe_mode(int on);
 void __far vbe_bank(unsigned b);
-static unsigned char sv_chip, sv_bank = 0xFF;
+unsigned char sv_chip;
+static unsigned char sv_bank = 0xFF;
 static unsigned char sv_on;             /* Chip-Erweiterung fuer SVGA8 an */
+
+/* Modi fuer VIO_SVGA8 (FAPI_VESA, Merkliste 66, 17.12.2026): Eintrag 0
+   ist 640x480 (eigene Register bzw. VBE 101h), dazu 800x600, 1024x768 ...
+   in 256 Farben, die das BIOS setzt (VBE 4F02h bzw. Tseng-Modus 30h/38h
+   ueber AH = 0) - je ein Ausflug in den Real Mode beim Wechsel, gezeichnet
+   wird ueber das 64-KB-Fenster mit Bankumschaltung wie bei 640x480 */
+unsigned __far vbe_call(unsigned ax, unsigned bx, unsigned cx);
+int __far vbe_list(unsigned *out, int max, unsigned *kb);
+int __far vbe_info(unsigned m, unsigned *wh, int bank);
+struct svm svm[NSVM] = { { 0x101, 640, 480, 640, 0 } };
+unsigned char nsvm = 1, sv_listed;
+unsigned sv_memkb = 512;
+static unsigned char sv_mi[NTASK];      /* Modus je Sitzung              */
+static unsigned char sv_want;           /* fuer das naechste vio_setgfx  */
+static unsigned char sv_cur;            /* Modus der Karte (sv_on)       */
+unsigned char sv_nb[NSVM] = { 5 };   /* 64-KB-Baenke je Modus     */
 
 /* Kennung im Video-BIOS (C000:0000-7FFF) */
 static int rom_has(const char *t)
@@ -128,8 +141,10 @@ static void sv_probe(void)
             sv_chip = SV_CL;
     }
     win_restore(w);
-    if (sv_chip == SV_NONE && vbe_probe()) /* sonst VESA 1.2: BIOS fuer */
+    if (sv_chip == SV_NONE && vbe_probe()) { /* sonst VESA 1.2: BIOS fuer */
         sv_chip = SV_VBE;                   /* den Modus, Fensterfunktion */
+        svm[0].how = 1;
+    }
 }
 
 /* 64-KB-Abschnitt b fuer Lesen und Schreiben */
@@ -146,12 +161,36 @@ static void sv_setbank(unsigned b)
         vbe_bank(b);
 }
 
+/* Modus k ueber das BIOS setzen, Bankregister des Chips frei -> 0 ok */
+static int sv_bios(int k)
+{
+    int r = 0;
+    if (svm[k].how == 1)
+        r = vbe_call(0x4F02, svm[k].mode, 0) != 0x004F;
+    else
+        vbe_call(svm[k].mode & 0xFF, 0, 0);
+    sv_bank = 0xFF;
+    if (sv_chip == SV_ET4) {
+        outb(0x3BF, 0x03);                  /* Tseng-Schluessel          */
+        outb(0x3D8, 0xA0);
+    } else if (sv_chip == SV_CL) {
+        seqr(0x06, 0x12);
+        gcr(0x0B, 0);                       /* ein Fenster, 4-KB-Schritte */
+    }
+    return r;
+}
+
 /* Erweiterungen fuer 8 Bit gepackt bzw. zurueck auf Standard-VGA */
 static void sv_ext(int on)
 {
+    if (on)
+        sv_cur = fg >= 0 ? sv_mi[fg] : 0;
     sv_on = (unsigned char)on;
-    if (sv_chip == SV_VBE) {                /* BIOS: 101h bzw. Modus 3   */
-        vbe_mode(on);
+    if (svm[sv_cur].how) {                  /* BIOS: Modus bzw. Modus 3  */
+        if (on)
+            sv_bios(sv_cur);
+        else
+            vbe_call(0x0003, 0, 0);
         sv_bank = 0xFF;
         return;
     }
@@ -382,13 +421,14 @@ int __far gfx_in(void)
         text_dac_ok = 1;
     }
     if (ses[fg].gfx == SVGA8) {             /* kein Bild im Puffer: das  */
-        if (sv_chip != SV_VBE)              /* Programm zeichnet neu     */
+        int k = sv_mi[fg];
+        if (!svm[k].how)                    /* Programm zeichnet neu     */
             vga_regs(vga_svga);
         sv_ext(1);
         sv_setbank(ses[fg].gfx_plane);
         ses[fg].gfx_page = 1;
         hw_gfx = SVGA8;
-        gfx_note(fg, 640, 480, 640);        /* Grafiktreiber: Zeiger an  */
+        gfx_note(fg, svm[k].w, svm[k].h, svm[k].pitch); /* Zeiger an     */
         gp_drawn = 0;
         map_save(fg, 4);
         dac_io(1, 0, 256, MK_FP(SCRATCH, 0));
@@ -506,7 +546,8 @@ int __far vio_setgfx(int s, int t, unsigned mode)
     }
     if ((mode != 0x13 && !PLANAR(mode) && (mode != SVGA8 || sv_chip < SV_ET4)) || !vga_ok)
         return -1;
-    if (ses[s].gfx && ses[s].gfx != mode)   /* anderer Modus: neu       */
+    if (ses[s].gfx && (ses[s].gfx != mode ||  /* anderer Modus: neu     */
+                       (mode == SVGA8 && sv_mi[s] != sv_want)))
         vio_setgfx(s, t, 0);
     if (!ses[s].gfx) {
         ses[s].gfx_save = mem_alloc(GFX_UNITS(mode));
@@ -514,6 +555,8 @@ int __far vio_setgfx(int s, int t, unsigned mode)
             return -1;
     }
     ses[s].gfx = (unsigned char)mode;
+    sv_mi[s] = mode == SVGA8 ? sv_want : 0; /* FAPI_VESA: Modus k        */
+    sv_want = 0;
     ses[s].gfx_plane = 0;
     ses[s].gfx_page = 0;
     win_save(w);                            /* Puffer: schwarz, Palette */
@@ -569,7 +612,7 @@ int __far vio_setplane(int s, unsigned p, int t, unsigned sel, unsigned off)
         return 0;
     }
     if (s >= 0 && ses[s].used && ses[s].gfx == SVGA8) {
-        if (p > 4)
+        if (p >= sv_nb[sv_mi[s]])
             return -1;
         ses[s].gfx_plane = (unsigned char)p;
         if (s != fg || hw_gfx != SVGA8)
@@ -1082,4 +1125,32 @@ void __far gfx_textdac(void)
         dac_io(0, 0, 64, (unsigned char __far *)text_dac);
         text_dac_ok = 1;
     }
+}
+
+/* ---- FAPI_VESA (Liste und Wahl in vbe12.c, KTEXT2 ist voll) ---- */
+int __far sv_fbios(int k) { return sv_bios(k); }
+void __far sv_fbank(unsigned b) { sv_setbank(b); }
+int __far sv_fok(int s) { return ses[s].used && vga_ok; }
+void __far sv_fprep(void)               /* Chip kennen, danach Text neu  */
+{
+    if (sv_chip == SV_UNK)
+        sv_probe();
+}
+void __far sv_ftext(void)
+{
+    sv_bank = 0xFF;
+    hw_text();
+    redraw();
+}
+int __far sv_fset(int s, int t, int k)
+{
+    sv_want = (unsigned char)k;
+    return vio_setgfx(s, t, SVGA8);
+}
+
+/* Maus: groesster Punkt der Grafiksitzung s (y = 0 waagrecht) */
+unsigned __far vio_svlim(int s, int y)
+{
+    int k = s >= 0 && ses[s].gfx == SVGA8 ? sv_mi[s] : 0;
+    return (y ? svm[k].h : svm[k].w) - 1;
 }
