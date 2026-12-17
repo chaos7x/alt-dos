@@ -50,6 +50,21 @@ durch den Nutzer kommt der Schritt für `v6.6` dazu (neueste; `v6.5.1`
 dann `--latest=false`, Release 6.5 als „ersetzt durch 6.6“ markiert,
 Tag und Zweig 6.5 bleiben, keine 6.5.2).
 
+Nachgezogen in `6.6` (17.12.2026, Entscheidung des Nutzers: Multimedia
+und die Fehlerbehebungen gehören in 6.6, neue Funktionen bleiben für
+6.7 auf `main`): Multimedia Stufe 1–3 (Klang der Systemsteuerung,
+Systemklänge, Aufnahme über SB16, KLANGREC, CD-Audio in den CD-Treibern
+mit FAPI 72h, CDPLAY, MCI cdaudio, MSCDEX-Audio der Box, CD-Spieler
+CDSPIEL), Access-2.0-Aufklapplisten, USB-Sticks (Buchstaben bei Bedarf,
+EJECT, /NOIRQ), Matrox aus dem Textmodus, CIRRUS-Bildspeicher, GUI-
+Feinschliff (Dialogeinheiten, Gruppensymbole, Standarddrucker, Alt+Tab,
+Haken beim Task-Ende, PROGMAN-Bildlauf), SYSINFO, `mod_unbusy`, mkhpfs,
+GUI.LOG-Spuren – jeweils als `cherry-pick -x` der Commits von `main`,
+dort geprüft. Nicht in 6.6: Start von ext/exFAT, SETUP-Dateisystemwahl,
+CONVERT FAT↔ext, Grafik-DDI, DRV_INFO, Symbole im Programm. Fehler aus
+den Tests des Nutzers (Access, CD) kommen bis zur Freigabe noch dazu.
+Kurztest QEMU (GUI, Zubehör mit Klangrecorder und CD-Spieler).
+
 AT-DOS 6.5 zur Prüfung (Entscheidung des Nutzers, 01.12.2026: „Mach erst
 einmal die 6.5 zum Test fertig“): Titel/VER „AT-DOS 6.5“, `FAPI_VERSION`
 0632h (VER zeigt „6.50“), Bootsektoren „6.5“. Ein Push auf `6.5` baut per
