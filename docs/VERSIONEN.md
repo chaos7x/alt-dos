@@ -975,3 +975,13 @@ GUI; `fsck.fat` sauber); 86Box SCAT 286/25 4 MB mit 287 RUNALL mit
 + 1, genau wie der Lauf vom 16.12.2026. Beobachtung: im ersten Gesamtlauf
 blieb R_DISP einmal nach `cvt.tovariant` stehen; R_DISP allein und ein
 zweiter Gesamtlauf liefen durch (0 ungeklärt) – nicht nachgestellt.
+
+Fund aus der Prüfung des Nutzers (17.12.2026, 286 in 86Box mit
+ET4000/W32i, AHA154X mit CD, PROTECTONLY=NO): mit W32.SYS startete die
+GUI nicht („Warteschlange \QUEUES\ATGUI nicht angelegt“), ohne lief sie.
+W32.SYS blendet drei Bereiche über DH_PHYSMAP ein, die Plätze für eigene
+Kernelsegmente teilt es mit `kseg_alloc` (Tabellen, Warteschlangen, je
+Named Pipe ein Puffer) – 24 waren zu wenig. Jetzt 40 wie auf `main`
+(KCODE2/KCODE3 rücken auf 2E8h/2F0h), und die GUI schreibt den
+Fehlercode von DosQueue mit ins GUI.LOG. 86Box SCAT mit W32i, AHA-154xC
+mit CD, SB16 und PROTECTONLY=NO: GUI startet.

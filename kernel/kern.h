@@ -31,12 +31,12 @@
 #define DRVC_IDX(i) (9 + 3 * NTASK + 2 * (i))   /* Treibercode, Ring 0    */
 #define DRVC_SEL(i) (DRVC_IDX(i) * 8)
 #define DRVD_SEL(i) (DRVC_SEL(i) + 8)           /* Treiberdaten           */
-#define NKSEG       24              /* eigene Kernelsegmente (kseg_alloc)  */
+#define NKSEG       40              /* eigene Kernelsegmente (kseg_alloc); 5.6: 24 -> 40, mit W32.SYS (3 PHYSMAP) und AHA154X war die Warteschlange der GUI nicht mehr anzulegen */
 #define KSEG_IDX(i) (9 + 3 * NTASK + 2 * NDRV + (i))
 #define KCODE2_IDX  (9 + 3 * NTASK + 2 * NDRV + NKSEG)
-#define KCODE2      0x268           /* = KCODE2_IDX * 8; build.sh traegt ihn ein */
+#define KCODE2      0x2E8           /* = KCODE2_IDX * 8; build.sh traegt ihn ein */
 #define KCODE3_IDX  (KCODE2_IDX + 1)  /* 5.6: IPC, NE-Lader          */
-#define KCODE3      0x270           /* = KCODE3_IDX * 8; build.sh traegt ihn ein */
+#define KCODE3      0x2F0           /* = KCODE3_IDX * 8; build.sh traegt ihn ein */
 #define LDTD_IDX    (KCODE3_IDX + 1)  /* 5.6: Fenster auf die LDTs aller Tasks */
 #define LDTD        (LDTD_IDX * 8)
 #define NGDT        (LDTD_IDX + 1)
