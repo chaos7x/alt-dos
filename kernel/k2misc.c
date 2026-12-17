@@ -35,8 +35,8 @@ void __far mem_detail(struct fapi_meminfo __far *p)
         }
     for (i = 0; i < NKSEG; i++) {               /* Kernelsegmente        */
         const struct desc __far *d = &gdt[KSEG_IDX(i)];
-        if (!d->access || i == 0)
-            continue;                           /* frei, KSEG_IDX(0) = Bitmap */
+        if (!d->access || i == 0 || (kseg_own[i] & 0x80))
+            continue;           /* frei, Bitmap, eingeblendet (PHYSMAP) */
         n = DUNITS(d);
         if (kseg_own[i])
             dp += n;

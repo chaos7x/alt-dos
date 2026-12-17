@@ -273,7 +273,7 @@ nicht: 286-Boards haben kein USB (braucht 32-Bit-PCI-Zugriffe).
 (50) entfällt 14.12.2026 wie (48) – UEXFAT.EXE – CHKDSK für exFAT (main b1cd3c5): apps/task_uexfat.c
 neu, in build.sh in beiden App-Schleifen und in HDSYS4; reines
 Programm, mit -2 ohne __U4/__I4 geprüft.
-(51) DosDevIOCtl 71h / DRV_IOCTL 10 (main 3c44139): `dev_ioctl` in
+(51) Erledigt 17.12.2026 mit W32.SYS (`dev_ioctl` in kernel.c). DosDevIOCtl 71h / DRV_IOCTL 10 (main 3c44139): `dev_ioctl` in
 kernel/apm.c, `struct drv_ioc` in drv.h, `struct fapi_devioctl` in
 fapi_abi.h – allgemein nützlich (Programme sprechen Treiber an). Erster
 Nutzer VIOSER.SYS/QEMUGA.EXE (VirtIO, auf dem 286 ohne Sinn, nicht
@@ -428,6 +428,8 @@ reihum), 386DX asus386 ebenso (PE-Weg); IBM VGA, OAK OTI-077, Paradise
 WD90C30 (kein VBE im ROM) bleiben bei 16 Farben, ET4000/W32i
 unverändert. Offen aus (66): weitere Auflösungen/VESA-Modi in GUI.EXE
 (mit den GUI-Rückports).
+W32.SYS erledigt 17.12.2026 (`docs/TREIBER.md`, mit DH_PHYSMAP,
+DH_GFXFG/GFXREG/DRV_GFX und DosDevIOCtl (51); 86Box SCAT). Ursprünglicher Plan:
 W32.SYS ist auf main fertig (cd5ff82 Treiber, 3e51320 GUI, 15.12.2026):
 286-Code ohne 32-Bit-Befehle, braucht hier `DH_PHYSMAP` (3 Seiten:
 C0000h für die ROM-Erkennung, B8000h, BF000h – ohne Paging nur ein
@@ -666,8 +668,8 @@ erledigt: alle reinen GUI-Punkte oben ((1)–(7), (13)–(22), (24), (28),
 `\DOS\FONTS` (SYS /A, ATSYS) und REGSRV, (85). `include/fapi_abi.h` hat
 dafür einen Block „aus 6.6“ – bei weiteren GUI-Übernahmen dort ergänzen.
 Noch offen: Kernel-Gegenstücke, die die GUI nur nutzt, wenn es sie gibt –
-VioDirect (1, erledigt 17.12.2026), VESA-Aufrufe (66), DosDevIOCtl (51), Grafiktreiber mit
-2D-Einheit/Zeiger (56)/(57)/(67), MSINFO-CMOS (74, erledigt 17.12.2026), `SEG_DISCARD` (84,
+VioDirect (1, erledigt 17.12.2026), VESA-Aufrufe (66), DosDevIOCtl (51, erledigt 17.12.2026), Grafiktreiber mit
+2D-Einheit/Zeiger (56)/(57)/(67; W32.SYS erledigt 17.12.2026), MSINFO-CMOS (74, erledigt 17.12.2026), `SEG_DISCARD` (84,
 ohne Paging nicht sinnvoll), `ne_modname` Kennung 0 (84, erledigt
 17.12.2026; `user_ok` mit P-Bit bewusst nicht – auf 5.x hat ein
 ausgelagertes Datensegment P=0 und wird beim Zugriff nachgeladen); außerdem (78)

@@ -182,8 +182,10 @@ static void sv_ext(int on)
 static void vga_regs(const unsigned char *t)
 {
     unsigned i;
-    if (sv_on && t != vga_svga)             /* erst den Chip zurueck     */
+    if (sv_on && t != vga_svga) {           /* erst den Chip zurueck     */
+        gfx_note(-1, 0, 0, 0);              /* Grafiktreiber: Zeiger aus */
         sv_ext(0);
+    }
     seqr(0x00, 0x01);                       /* Sequenzer anhalten       */
     outb(0x3C2, t[0]);
     for (i = 1; i < 5; i++)
@@ -352,6 +354,13 @@ int __far vio_gdir_bg(int t)
     return -1;
 }
 
+/* DH_GFXFG: Sitzung s vorn, Karte haelt ihr Grafikbild? Treiber mit
+   Zeichenwerk (W32.SYS) zeichnen nur dann */
+int __far gfx_isfg(int s)
+{
+    return s >= 0 && s == fg && ses[s].gfx && hw_gfx == ses[s].gfx;
+}
+
 void __far gfx_hwreset(void)
 {
     hw_text();
@@ -379,6 +388,7 @@ int __far gfx_in(void)
         sv_setbank(ses[fg].gfx_plane);
         ses[fg].gfx_page = 1;
         hw_gfx = SVGA8;
+        gfx_note(fg, 640, 480, 640);        /* Grafiktreiber: Zeiger an  */
         gp_drawn = 0;
         map_save(fg, 4);
         dac_io(1, 0, 256, MK_FP(SCRATCH, 0));
@@ -433,6 +443,8 @@ void __far gfx_out(void)
     }
     if (hw_gfx != SVGA8)                    /* SVGA8: Puffer nur Attrappe */
         gfx_copy(fg, 1);
+    else
+        gfx_note(-1, 0, 0, 0);              /* Grafiktreiber: Zeiger aus */
     win_restore(w);
     hw_gfx = 0xFF;                          /* Karte haelt nichts mehr  */
     gfx_alias(fg);

@@ -959,3 +959,8 @@ solche Task ist. Geprüft: QEMU 12 MB mit `SET GUICOLORS=16` 42 Reste,
 Sitzungswechsel GUI ↔ CMD in beide Richtungen; 86Box SCAT (286/25,
 ET4000W32i, 4 MB) Sitzungswechsel, die Uhr
 wartet hinten und läuft vorn sauber weiter.
+
+W32.SYS (17.12.2026, Merkliste (67)/(51)): Beschleuniger und Zeiger der
+ET4000/W32 für die Oberfläche in 256 Farben, dazu DosDevIOCtl,
+DH_PHYSMAP, DH_GFXFG/GFXREG und DRV_GFX im Kernel (`docs/TREIBER.md`).
+86Box SCAT mit ET4000/W32i geprüft.

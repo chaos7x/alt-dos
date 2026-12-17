@@ -44,6 +44,9 @@ BASEDEV=NCR5380.SYS
 @treiber MOUSE.SYS MAUS AN
 REM Maus: sucht PS/2, seriell, Bus. /PS2 /COM1 /COM2 /BUS legt fest
 DEVICE=MOUSE.SYS
+@treiber W32.SYS GRAFIK ISA
+REM Tseng ET4000/W32(i/p): 2D-Einheit und Zeiger der Oberflaeche (256 Farben)
+REM DEVICE=W32.SYS
 @treiber EMU387.SYS CPU NOFPU
 REM x87-Emulator fuer Rechner ohne 287 (Gleitkomma in Programmen und
 REM Win16). /F auch mit 287 (zum Pruefen)

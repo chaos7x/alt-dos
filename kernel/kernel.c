@@ -2244,6 +2244,7 @@ static unsigned char fpu_used;          /* Bit t: Task t hat einen Zustand */
    Zustand je Task liegt in fpu_area wie beim 287, der Treiber haelt den
    des letzten Tasks bei sich. Keine DOS-Boxen im V86 auf dem 286. */
 static int drv_of(unsigned dsel);
+static unsigned dev_ioctl(unsigned usel, unsigned p);
 static unsigned short emu_ent, emu_drv; /* Einsprung, Treiber + 1        */
 
 static void emu_msw(void)               /* EM an, MP aus (auch nach Box) */
@@ -4484,6 +4485,9 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
     case FAPI_VIOSETPAGE:
         return vio_setpage(s, a1) ? FAPI_ERROR : 0;
 
+    case FAPI_DEVIOCTL:                         /* Treiberaufruf (aus 6.6) */
+        return dev_ioctl(usel, a1);
+
     case FAPI_AUDIO:
         return aud_fapi(usel, a1, a2, a3);
 
@@ -5466,8 +5470,85 @@ static int drv_of(unsigned dsel)
 }
 
 /* DevHlp: Dienste des Kernels fuer Treiber */
-unsigned char kseg_own[NKSEG];         /* Treiber + 1, der es holte (DevHlp) */
+unsigned char kseg_own[NKSEG];         /* Treiber + 1, der es holte (DevHlp);
+                                           | 80h: eingeblendet (DH_PHYSMAP) */
 static signed char mou_drv = -1;        /* Maustreiber (DH_MOUREG)        */
+static signed char gfx_drv = -1;        /* Grafiktreiber (DH_GFXREG)      */
+
+/* DH_PHYSMAP: Geraetespeicher (Video-ROM, MMU-Fenster) als Kerneldaten-
+   Deskriptor - ohne Paging nur Basis und Grenze. -> Selektor, 0 = nichts */
+static unsigned phys_map(unsigned dsel, unsigned bx, unsigned long ph)
+{
+    unsigned n;
+    unsigned long sz = bx ? bx : 0x10000UL;
+    if (ph + sz > 0x1000000UL)
+        return 0;
+    for (n = 0; n < NKSEG && gdt[KSEG_IDX(n)].access; n++)
+        ;
+    if (n == NKSEG)
+        return 0;
+    set_desc(KSEG_IDX(n), ph, (unsigned)(sz - 1), ACC_KDATA);
+    kseg_own[n] = (unsigned char)(0x80 | (drv_of(dsel) + 1));
+    return KSEG_IDX(n) * 8;
+}
+
+/* DRV_GFX an den Grafiktreiber (W32.SYS): s >= 0 = Sitzung s steht eben
+   im 256-Farben-Modus vorn, s < 0 = das Bild geht gleich weg. Aus
+   vgagfx.c (gfx_in/gfx_out/hw_text); der Treiber wartet nicht */
+static struct drv_req greq;
+void __far gfx_note(int s, unsigned w, unsigned h, unsigned pitch)
+{
+    int d = gfx_drv;
+    if (d < 0 || !drv[d].used)
+        return;
+    greq.cmd = DRV_GFX;
+    greq.unit = (unsigned char)(s >= 0);
+    greq.count = (unsigned char)(s + 1);
+    greq.status = DRV_ERR_CMD;
+    greq.lba = 0x101;
+    greq.blocks[0] = ((unsigned long)h << 16) | w;
+    greq.blocks[1] = (8UL << 16) | pitch;
+    drv_call(DRVC_SEL(d), DRVD_SEL(d), drv[d].entry, (unsigned)&greq);
+}
+
+/* FAPI_DEVIOCTL (aus 6.6): das Programm nennt den Treiber beim Namen;
+   der Treiber bekommt DRV_IOCTL mit dem Puffer als Fernzeiger (LDT des
+   Programms ist geladen) und wartet nicht */
+static struct drv_ioc dq;
+static unsigned dev_ioctl(unsigned usel, unsigned p)
+{
+    struct fapi_devioctl __far *o = MK_FP(usel, p);
+    unsigned d, k;
+
+    if (!user_ok(usel, p, sizeof(*o), 1) || (o->len && !user_ok(usel, o->buf, o->len, 1)))
+        return FAPI_ERROR;
+    for (d = 0; d < NDRV; d++) {
+        if (!drv[d].used)
+            continue;
+        for (k = 0; k < 12 && o->name[k] && up(o->name[k]) == up(drv[d].name[k]); k++)
+            ;
+        if ((k == 12 || !o->name[k]) && (!drv[d].name[k] || drv[d].name[k] == '.'))
+            break;
+    }
+    if (d < NDRV) {                     /* IFS-Module haben eine andere   */
+        for (k = 0; drv[d].name[k] && drv[d].name[k] != '.'; k++)
+            ;                           /* Anforderung                    */
+        if (drv[d].name[k] == '.' && drv[d].name[k + 1] == 'I')
+            d = NDRV;
+    }
+    if (d == NDRV)
+        return FAPI_ERROR;
+    dq.cmd = DRV_IOCTL;
+    dq.fn = o->fn;
+    dq.status = DRV_ERR_CMD;
+    dq.len = o->len;
+    dq.off = o->buf;
+    dq.sel = usel;
+    drv_call(DRVC_SEL(d), DRVD_SEL(d), drv[d].entry, (unsigned)&dq);
+    o->len = dq.len;
+    return dq.status == DRV_OK ? 0 : dq.status == DRV_ERR_NOTREADY ? FAPI_ERR_NOTREADY
+                                                                  : FAPI_ERROR;
+}
 
 unsigned devhlp_dispatch(unsigned fn, unsigned dsel, unsigned bx, unsigned cx)
 {
@@ -5537,6 +5618,15 @@ unsigned devhlp_dispatch(unsigned fn, unsigned dsel, unsigned bx, unsigned cx)
         return 0;
     case DH_FPUEMU:                     /* x87-Emulator (EMU387.SYS)     */
         return emu_reg(dsel, bx, cx);
+    case DH_PHYSMAP:                    /* Geraetespeicher einblenden    */
+        return phys_map(dsel, bx, ((unsigned long)devhlp_dx << 16) | cx);
+    case DH_GFXFG:                      /* Grafik vorn (W32.SYS)         */
+        if (current < 0)                /* BX = 1: Sitzung + 1 immer      */
+            return 0;
+        return bx || gfx_isfg(task[current].session) ? task[current].session + 1 : 0;
+    case DH_GFXREG:                     /* Grafiktreiber (gfx_note)      */
+        gfx_drv = bx ? (signed char)drv_of(dsel) : -1;
+        return 0;
     case DH_KLOG:                       /* nur ins Protokoll (DMESG)     */
         klog(dsel, bx, cx > 200 ? 200 : cx);
         return 0;
@@ -5963,8 +6053,13 @@ static unsigned drv_unload(int d)
             irq_hcs[k] = 0;
             irq_restore(f);
         }
+    if (gfx_drv == d)
+        gfx_drv = -1;
     for (k = 0; k < NKSEG; k++)         /* DMA-Puffer, Kernelsegmente    */
-        if (kseg_own[k] == d + 1) {
+        if (kseg_own[k] == (0x80 | (d + 1))) {
+            gdt[KSEG_IDX(k)].access = 0;        /* nur eingeblendet      */
+            kseg_own[k] = 0;
+        } else if (kseg_own[k] == d + 1) {
             struct desc *g = &gdt[KSEG_IDX(k)];
             b = (unsigned long)g->base_lo | ((unsigned long)g->base_hi << 16);
             mem_free((unsigned)(b >> 8), (unsigned)(((unsigned long)g->limit + MEM_UNIT) >> 8));

@@ -317,3 +317,17 @@ CLAUDE.md nur noch mit Regeln und Verweisen). Text unverändert.
   (SB16 PnP/AWE32 PnP, nach der Intel/Microsoft-Spezifikation), AWE32-
   Wavetable (6.0). SBEMU/VSBHDA (GPL) nur als Nachschlagewerk für die
   virtuelle SB der DOS-Boxen in 6.0.
+- W32.SYS (17.12.2026, aus main cd5ff82, Merkliste (67)): 2D-Einheit
+  und Sprite der Tseng ET4000/W32, W32i, W32p für die Oberfläche in
+  256 Farben (Chipweg `VIO_SVGA8`, 640×480). Der Treiber ist derselbe
+  Quelltext wie auf main (286-Code); dazu im Kernel `DH_PHYSMAP` 22
+  (auf 5.x nur ein Deskriptor auf die physische Adresse unter 16 MB,
+  `kseg_own` | 80h, DEVLOAD /U gibt ihn frei), `DH_GFXFG` 37,
+  `DH_GFXREG` 38 mit `DRV_GFX` 11 aus `gfx_in`/`gfx_out`/`vga_regs`
+  (`gfx_note`, Zeiger an/aus beim Sitzungswechsel) und FAPI_DEVIOCTL
+  71h (`dev_ioctl` in kernel.c, Merkliste (51)). Die GUI meldet im
+  Chipweg 512 KB Bildspeicher (Muster und Zeiger hinter dem Bild).
+  `DEVICE=W32.SYS` (REM), SETUP probiert ihn (ISA). 86Box SCAT 286
+  mit ET4000/W32i: GUI.LOG „2D-Einheit (W32.SYS)“ und „Mauszeiger in
+  Hardware“, Prüfbau `-DW32_TEST` (Flächen invertiert) zeigt, dass die
+  Einheit zeichnet; Sitzungswechsel ohne Zeigerreste im Text.

@@ -43,6 +43,18 @@ struct drv_header {
                                        Kernel danach selbst frei. Wer den
                                        Befehl nicht kennt (DRV_ERR_CMD),
                                        bleibt geladen. */
+#define DRV_IOCTL       10          /* FAPI_DEVIOCTL (aus 6.6): struct
+                                       drv_ioc, Puffer des Programms als
+                                       Fernzeiger; nicht warten -> DRV_OK,
+                                       DRV_ERR_CMD, DRV_ERR_NOTREADY      */
+#define DRV_GFX         11          /* aus 6.6, an den Grafiktreiber
+                                       (DH_GFXREG): unit = 1: Sitzung
+                                       count - 1 steht vorn im 256-Farben-
+                                       Modus lba (5.x: 101h), blocks[0] =
+                                       Breite | Hoehe << 16, blocks[1] =
+                                       Byte je Zeile | Bit << 16; unit = 0:
+                                       das Bild geht gleich weg (Wechsel,
+                                       Text) - Zeiger aus. Nicht warten   */
 #define DRV_MAXUNITS    8
 
 #define DRV_OK          0
@@ -60,6 +72,15 @@ struct drv_header {
                                        Gruppen (IDE-Kanaele) duerfen
                                        gleichzeitig im Treiber sein; der
                                        Treiber nimmt REQ nur beim Eintritt */
+
+/* DRV_IOCTL (FAPI_DEVIOCTL): Anforderung statt struct drv_req */
+struct drv_ioc {
+    unsigned char  cmd;             /* DRV_IOCTL                        */
+    unsigned char  fn;              /* Funktion (je Treiber)            */
+    unsigned short status;          /* DRV_OK oder DRV_ERR_*            */
+    unsigned short len;             /* Puffergroesse -> Ergebnis        */
+    unsigned short off, sel;        /* Puffer des Programms             */
+};
 
 struct drv_req {
     unsigned char  cmd;
@@ -202,6 +223,22 @@ struct emu_regs {                   /* start.asm exc7, unten zuerst (286) */
     unsigned short ip, cs, flags;   /* der Ausnahme                       */
     unsigned short sp, ss;          /* Ring 3                             */
 };
+#define DH_PHYSMAP      22          /* BX = Bytes (0 = 64 KB), CX/DX = physische
+                                       Adresse unten/oben: Speicher eines
+                                       Geraets (Video-ROM, MMU-Fenster der
+                                       W32) einblenden -> AX = Selektor, 0 =
+                                       kein Platz. Auf 5.x nur ein
+                                       Deskriptor (kein Paging, unter 16 MB).
+                                       DEVLOAD /U gibt ihn frei.         */
+#define DH_GFXFG        37          /* aus 6.6: -> AX = Sitzung + 1, wenn die
+                                       Sitzung des aufrufenden Tasks vorn
+                                       ist und die Karte ihr Grafikbild
+                                       haelt, sonst 0; BX = 1: Sitzung + 1
+                                       auch, wenn sie hinten liegt */
+#define DH_GFXREG       38          /* aus 6.6: BX = 1: Treiber bekommt
+                                       DRV_GFX bei jedem Wechsel des 256-
+                                       Farben-Bildes (einer je System),
+                                       0: abmelden -> AX = 0 */
 #define DH_KLOG         31          /* BX = Text (DS des Treibers), CX = Laenge:
                                        nur ins Protokoll (DMESG), nicht auf
                                        den Bildschirm - auch aus dem IRQ */

@@ -241,7 +241,9 @@ int __far vio_setgfx(int s, int t, unsigned mode);   /* 13h / 0 = Text        */
 unsigned long __far vio_gfx_base(int s);
 unsigned __far vio_gfx_limit(int s);
 int __far vio_setplane(int s, unsigned p, int t, unsigned sel, unsigned off);
-int __far vio_gdir_bg(int t);           /* Direktzeichnen hinten -> Sitzung */
+int __far vio_gdir_bg(int t);
+int __far gfx_isfg(int s);
+void __far gfx_note(int s, unsigned w, unsigned h, unsigned pitch);
 extern unsigned char gdir_t1;           /* Task + 1 mit IOPL 3 (start.asm)  */
 int __far vio_setpage(int s, unsigned p);
 void __far rom_str(unsigned long lin, unsigned len, char __far *out, unsigned max); /* k2misc.c */

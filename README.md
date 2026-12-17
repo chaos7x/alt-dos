@@ -62,7 +62,9 @@ CAT und `\DOS\LINUX.MAC`. 5.2 steht im Zweig `5.2` (`v5.2`), 5.1 in `5.1`,
   W32) und Cirrus (der Kernel stellt die Karte selbst ein, Modus
   `VIO_SVGA8`, ohne BIOS), auf anderen Karten über VESA 1.2 im
   Video-BIOS (z. B. Trident 8900D), sonst VGA mit 16 Farben; `SET GUICOLORS=16`
-  erzwingt 16, `\DEMO\FARBEN.EXE` zeigt die Palette; eigene Programme
+  erzwingt 16, `\DEMO\FARBEN.EXE` zeigt die Palette; auf ET4000/W32
+  zeichnet mit `DEVICE=W32.SYS` die 2D-Einheit der Karte mit, der
+  Mauszeiger kommt aus der Hardware; eigene Programme
   als FX-Prozesse und Win16-Programme (NE) im GUI-Prozess, Beispiel
   `\DEMO\HALLOW.EXE`. Seit dem GUI-Rückport aus 6.6 (16.12.2026,
   `docs/VERSIONEN.md`) dieselbe Oberfläche wie auf main: Programm-
