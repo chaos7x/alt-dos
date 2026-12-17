@@ -181,7 +181,7 @@ static struct {
     char  cur[FAPI_PATHLEN];
     char  buf[FAPI_PATHLEN];
 } fd;
-static struct fapi_dirent fd_e;
+struct fapi_dirent fd_e;       /* auch pdi.c */
 
 static void fd_fill(HWND d)
 {

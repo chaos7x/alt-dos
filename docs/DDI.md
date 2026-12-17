@@ -8,6 +8,13 @@ gegen die Treiber geschrieben werden und die sich nur nach festen Regeln
 unter OS/2). Gilt für 6.x und 5.x; 7.0 übernimmt die Begriffe und
 Strukturen (32-Bit-Kernel, gleiche Aufträge).
 
+**Grundsatz (Entscheidung des Nutzers, 17.12.2026): Die Schnittstellen
+werden in 6.x so weit wie möglich festgezurrt und nach 5.x
+zurückportiert; 7.x übernimmt sie dann nur noch.** In 6.x ist alles
+Watcom-C, 16 Bit und FX – der Weg nach 5.x ist kurz. Aus 7.x (ELF, GCC,
+flacher Speicher) wäre jeder Rückport ein halber Neubau; nach dem
+Wechsel auf 7 muss deshalb nichts mehr an einer Schnittstelle zurück.
+
 ## Regeln für alle Klassen
 
 1. **Nichts ändert seine Bedeutung.** Funktionsnummern (DevHlp, Befehle,
@@ -46,7 +53,7 @@ die Klassen unten setzen darauf auf.
 | Massenspeicher | `drv_req` READ/WRITE/MEDIA/EJECT/FLUSH, `DRV_INFO` | einheitlich (IDE, AHCI, AHA154X, AIC7XXX, NCR8XX, NCR5380, VIOBLK, VIOSCSI, UHCI) | Version 1 festgeschrieben; `DRV_INFO` **umgesetzt 17.12.2026** |
 | Netz | `include/net.h` (DH_NETREG … DH_NETKICK) | einheitlich, mit `version`/`size` und `NF_*` (13 Kartentreiber, TCPIP.SYS) | nur Doku; bleibt Version 1 |
 | Grafik (2D) | Grafik-DDI, `FAPI_DEVIOCTL` an `DISPLAY$` | **umgesetzt 17.12.2026** (MGA, W32, CIRRUS) | siehe unten |
-| Drucker | in GUI.EXE (`gui/print.c`) | kein Treibermodell, PCL/PostScript eingebaut | Druck-DDI (Entwurf, `*.PDR`-Module) |
+| Drucker | Druck-DDI 1.0, `include/pdi.h`, `*.PDR`-Module | **umgesetzt 17.12.2026** (PCL.PDR, PS.PDR) | siehe unten |
 | Ton, Maus, Dateisysteme | `DH_AUDREG`/`aud_req`, `DH_MOUREG`, `include/ifsmod.h` | je eine Schnittstelle | später nach denselben Regeln dokumentieren |
 
 ### Massenspeicher
@@ -156,51 +163,69 @@ Treiber `drivers/gfxddi.h`.
   vorgesehenen Aufträge 6–9 kommen, sobald ein Treiber sie kann (zuerst
   einfarbige Bitmap für Text – dort liegt die meiste Zeit).
 
-### Drucker – Druck-DDI (Entwurf, 17.12.2026)
+### Drucker – Druck-DDI 1.0, umgesetzt (17.12.2026)
 
-Heute erzeugt GUI.EXE die Seite als Raster (`gui/print.c`) und setzt sie
-selbst in PCL (LaserJet, Farbdrucker) oder PostScript um; ein Drucker
-ist ein Eintrag in `devn[]`. Ein neuer Drucker heißt also Code in der
-GUI. Entwurf (Zeitpunkt der Umsetzung entscheidet der Nutzer – vor oder
-nach der Freigabe von 6.6):
+Bis 17.12.2026 erzeugte GUI.EXE die Seite als Raster (`gui/print.c`) und
+setzte sie selbst in PCL oder PostScript um; ein neuer Drucker hieß Code
+in der GUI. Seit der Druck-DDI (Entscheidung des Nutzers: jetzt auf
+`main`, kommt mit 6.7):
 
 - **Aufteilung wie bei Windows 3.1, nur einfacher:** GDI rastert weiter
   selbst (eine Stelle für alle Drucker, gleiche Ergebnisse wie am
-  Bildschirm), der Druckertreiber setzt nur Rasterzeilen in die Sprache
-  des Druckers um. Anschluss, Spooler (PRINT), Abbrechen-Dialog und
+  Bildschirm), das Druckmodul setzt nur Rasterzeilen in die Sprache des
+  Druckers um. Anschluss, Spooler (PRINT), Abbrechen-Dialog, Dialoge und
   WIN.INI bleiben in der GUI.
-- **Druckertreiber = FX-DLL** in `\DOS\SYSTEM` (`*.PDR`, z. B.
-  `PCL.PDR`, `PS.PDR`), geladen mit `DosLoadModule`, ein Einsprung
-  `PDIENTRY` (fern) mit einer Anforderung `struct pdi_req` – wie
-  `drv_req` bei den Gerätetreibern, damit neue Befehle nur hinten
-  dazukommen:
+- **Druckmodul = NE-DLL ohne Datensegment** in `\DOS\SYSTEM` (`*.PDR`),
+  geladen mit `DosLoadModule` (FAPI 67h); einziger Einsprung `PDIENTRY`
+  (fern, pascal) mit einer Anforderung `struct pdi_req` – wie `drv_req`
+  bei den Gerätetreibern, neue Befehle und Felder nur hinten. Das Modul
+  hält keinen Zustand außer im **Arbeitsbereich des Auftrags** (`work`,
+  Größe aus `PDI_INFO`, von der GUI angelegt und genullt); mehrere
+  Aufträge gleichzeitig gehen damit von selbst. Gebaut mit `-mc -zc -zu
+  -zdp -2` (Texte im Code, DS bleibt das des Aufrufers, 286-Code für
+  5.x); build.sh bricht ab, wenn ein Modul Daten bekommt. Lehre: mit
+  `-zdf` lud Watcom DS um und gab es nicht zurück – die GUI stürzte
+  danach in ihrer eigenen Protokollfunktion ab.
 
   | Befehl | Bedeutung |
   |---|---|
-  | `PDI_INFO` | `struct pdi_info`: Version, Größe, Beschreibung, Geräte (Namen wie „AT-DOS Laserdrucker“), Auflösungen, Papier, Ebenen (1 = schwarz, 3 = C/M/Y, 4 = C/M/Y/K), Fähigkeiten (`PDC_COLOR`, `PDC_DUPLEX`, `PDC_COPIES`, `PDC_RAWPS`) |
-  | `PDI_START` | Auftrag: Gerät, Einstellungen (dpi, Papier, quer, Kopien, Farbe – aus WIN.INI/DEVMODE), Titel |
-  | `PDI_PAGE` | neue Seite: bedruckbare Breite/Höhe, Rand |
-  | `PDI_ROWS` | n Rasterzeilen ab y: Zeiger je Ebene, Byte je Zeile (1 Bit je Punkt, 1 = Farbe) |
-  | `PDI_ENDPAGE` | Seite fertig |
-  | `PDI_END` / `PDI_ABORT` | Auftrag fertig bzw. abgebrochen |
-  | `PDI_ESCAPE` | Escape durchreichen (z. B. PASSTHROUGH, GETTECHNOLOGY) |
+  | `PDI_INFO` (0) | Gerät `dev` -> `struct pdi_info`: Version, Größe, Zahl der Geräte, Arbeitsbereich, Fähigkeiten (`PDC_COLOR` immer farbig, `PDC_COLOROPT` Farbe wählbar, `PDC_PS` PostScript-Escapes, `PDC_COPIES`), höchste und Vorgabe-Auflösung, Name, Technik (GETTECHNOLOGY) |
+  | `PDI_START` (1) | Auftrag beginnt, Kopf ausgeben |
+  | `PDI_PAGE` (2) | Seite beginnt, Rasterzeilen folgen |
+  | `PDI_ROWS` (3) | n Zeilen ab y: Zeiger je Ebene (1 = schwarz, 3 = C/M/Y), Byte je Zeile, 1 Bit je Punkt (1 = Punkt, Füllbits 0) |
+  | `PDI_ENDPAGE` (4) | Seite fertig |
+  | `PDI_END` / `PDI_ABORT` (5/6) | Auftrag fertig bzw. abgebrochen |
+  | `PDI_ESCAPE` (7) | Escape durchreichen; `rc` = `PDIR_RAW`: die GUI hängt die Daten roh an (PASSTHROUGH, bei PostScript in die Seite) |
 
-  Ausgabe ohne Rückruf: jede Anforderung trägt einen Puffer der GUI
-  (mindestens 4 KB, eine Zeile passt immer hinein), der Treiber meldet
-  die geschriebenen Byte, die GUI gibt sie an Anschluss oder Spooler.
-- Die Druckerliste (Systemsteuerung, Druckerwahl, `devn[]`) kommt aus
-  `PDI_INFO` aller `*.PDR`; WIN.INI bleibt wie bei Windows
-  (`device=Name,PCL,LPT1:`).
-- PCL und PostScript wandern aus `print.c` in die beiden ersten Module
-  (GUI.EXE wird kleiner); neue Drucker (ESC/P-Nadeldrucker, HP DeskJet,
-  PCL 5 mit Text) brauchen nur ein Modul.
-- Gilt auch für 5.x (Module sind 286-Code) und für 7.0 (GDI32 rastert
-  ebenso, die Module bleiben).
+  Jeder Befehl trägt die aktuellen Einstellungen (`struct pdi_job`:
+  dpi, Papier, Lage, Kopien, Farbe, Maße in Punkten, Ausgabe an LPT/COM,
+  Titel) – ResetDC kann zwischen den Seiten umstellen. Ausgabe ohne
+  Rückruf: die GUI gibt vor jedem Befehl mindestens `PDI_OUTMIN` (4 KB)
+  in ihrem Puffer, eine Zeile bis `PDI_BPRMAX` (512 Byte = 4096 Punkte)
+  passt in jeder Sprache hinein; passt es nicht, meldet das Modul
+  `PDI_ERR_SPACE`.
+- **Druckerliste**: `gui/pdi.c` sucht beim ersten Gebrauch alle `*.PDR`
+  in `\DOS\SYSTEM` des GUI-Laufwerks, lädt sie nach Namen geordnet und
+  fragt die Geräte mit `PDI_INFO` ab (bis 4 Module, 8 Geräte); die Liste
+  nimmt print.c für Druckerwahl, CreateDC, DEVMODE und WIN.INI (wie
+  Windows: `device=Name,ATPCL,LPT1:`, Treibername bleibt `ATPCL`).
+  Ohne Modul gibt es keinen Drucker (CreateDC 0, PrintDlg
+  PDERR_NODEFAULTPRN).
+- **Erste Module**: `PCL.PDR` („AT-DOS Laserdrucker“, „AT-DOS
+  Farbdrucker“, 2 KB) und `PS.PDR` („AT-DOS PostScript-Drucker“, 4 KB),
+  aus print.c herausgelöst, auf Diskette 3 neben GUI.EXE. GUI.EXE wurde
+  10 KB kleiner, DGROUP +128 Byte (a410h -> a490h).
+- Geprüft in QEMU (reine Programmlogik, kein 86Box nötig): W16TEST
+  schreibt W16TEST.PRN, W16TESTC.PRN, W16TESTP.PS und W16TESTQ.PS **Byte
+  für Byte gleich** wie vor dem Umbau (147 OK, 1 bekannter Fehler wie
+  vorher), R_PRN.LOG gleich.
+- Neue Drucker (ESC/P-Nadeldrucker, HP DeskJet, PCL 5 mit Text)
+  brauchen nur ein Modul. Gilt auch für 5.x (Module sind 286-Code) und
+  für 7.0 (GDI32 rastert ebenso, die Befehle bleiben).
 - Offen für den Nutzer: zusätzlich echte Win-3.1-Druckertreiber
   (`HPPCL.DRV`, `PSCRIPT.DRV` …) laden? Das wäre die DDI von Windows
   selbst (Enable/Output/StretchBlt …) – viele Drucker auf einen Schlag,
-  aber großer Aufwand und fremder Code; Vorschlag: erst die eigene
-  Druck-DDI, die Win-3.1-Treiber höchstens später.
+  aber großer Aufwand und fremder Code; Vorschlag: höchstens später.
 
 ## Reihenfolge
 
@@ -211,15 +236,22 @@ nach der Freigabe von 6.6):
 3. **Massenspeicher `DRV_INFO`** – erledigt (17.12.2026), DEVLOAD /L
    zeigt ihn; Netz-, Grafik- und Tontreiber können ihn nach und nach
    lernen.
-4. **Druck-DDI** – Entwurf oben (17.12.2026), Umsetzung vor oder nach
-   der Freigabe von 6.6 nach Wahl des Nutzers.
-5. Ton, Maus, Dateisysteme nach denselben Regeln beschreiben.
+4. **Druck-DDI** – erledigt (17.12.2026, auf `main`, kommt mit 6.7):
+   PCL.PDR und PS.PDR.
+5. Ton/CD-Audio, Maus/Tastatur, seriell, USB und Dateisysteme nach
+   denselben Regeln durchgehen und wo nötig nachziehen (Auftrag des
+   Nutzers, 17.12.2026) – alles noch in 6.x, siehe Grundsatz oben.
 
 ## Rückport 5.x
 
 `DRV_INFO`: `include/drv.h`, `drivers/drvinfo.h`, die neun
 Plattentreiber, `kernel/apm.c` (`drv_info_load`/`drv_info_user`),
 kernel.c (`load_driver`, `drv_fapi`), DEVLOAD.
+
+Druck-DDI: `include/pdi.h`, `pdr/` (PCL.PDR, PS.PDR, Bau in build.sh,
+HDSYS3), `gui/pdi.c`, `gui/pdev.h`, `gui/print.c`, `fd_e` in
+`gui/commdlg.c`; braucht DosLoadModule (auf 5.x seit dem Rückport aus
+6.5 vorhanden).
 
 Grafik-DDI: `include/fapi_abi.h`, `drivers/gfxddi.h`, `kernel/apm.c`
 (`DISPLAY$`), W32.SYS/CIRRUS.SYS, `gui/gdi.c` `acc_setup` – alles

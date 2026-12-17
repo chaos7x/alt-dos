@@ -2667,6 +2667,11 @@ gemeldet, in QEMU 16 MB mit `atdos-hd600.vhd` nachgestellt):
 
 Stand Stufe 1 (`gui/print.c`, Modell large wie k16x.c):
 
+Seit 17.12.2026 (Druck-DDI 1.0, `docs/DDI.md`): PCL und PostScript
+stehen nicht mehr in print.c, sondern in den Druckmodulen `PCL.PDR` und
+`PS.PDR` (`pdr/`, `include/pdi.h`); `gui/pdi.c` lädt sie und baut die
+Druckerliste. Was unten über die Ausgabe steht, gilt für die Module.
+
 - Ein eingebauter Drucker „AT-DOS Laserdrucker“, Treibername `ATPCL`,
   Anschluss aus `[windows] device=` (Vorgabe in ini.c: `AT-DOS
   Laserdrucker,ATPCL,LPT1:`, dazu `[devices]` und `[PrinterPorts]`).

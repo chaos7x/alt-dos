@@ -159,6 +159,14 @@ Feature-Abschluss der 16-Bit-Linie.** Dazu gehören:
 Danach gibt es auf 5.x und 6.x nur noch Pflege und Fehlerbehebungen;
 Neues kommt nur noch in 7.x.
 
+**Schnittstellen in 6.x festzurren** (Entscheidung des Nutzers,
+17.12.2026): Treiberschnittstellen (`docs/DDI.md`) und APIs werden in
+6.x so weit wie möglich fertig und stabil gemacht und nach 5.x
+zurückportiert; 7.x übernimmt sie dann nur noch. Grund: in 6.x ist der
+Rückport nach 5.x kurz (Watcom-C, 16 Bit, FX), aus 7.x (ELF, GCC,
+flacher Speicher) wäre er ein halber Neubau. Nach dem Wechsel auf 7
+muss an den Schnittstellen nichts mehr zurück.
+
 #### Punkt auf dem I: Pixelreste
 
 Die letzten pixelgenauen Abweichungen gegenüber Windows 3.1 in den

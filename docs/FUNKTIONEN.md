@@ -786,7 +786,11 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   POSTSCRIPT_PASSTHROUGH/EPSPRINTING wie PSCRIPT.DRV; Spooler (6.6):
   Aufträge an LPTn/COMn gehen in eine Spooldatei und über PRINT an den
   Drucker, das Programm ist sofort wieder frei (abschaltbar in der
-  Systemsteuerung, `[windows] Spooler=no`)
+  Systemsteuerung, `[windows] Spooler=no`); seit 17.12.2026 (6.7)
+  Druck-DDI 1.0: die Druckersprachen stecken in Druckmodulen `*.PDR` in
+  `\DOS\SYSTEM` (`PCL.PDR` Laser- und Farbdrucker, `PS.PDR` PostScript,
+  NE-DLLs über DosLoadModule, `include/pdi.h`), die Druckerliste kommt
+  aus den Modulen; ein neuer Drucker braucht nur ein Modul (`docs/DDI.md`)
 - Win16: WinG 1.0 als eingebautes Modul WING (WinGCreateDC/-Bitmap/-BitBlt/
   -StretchBlt, Farbtabellen, Halbtonpalette in der Anordnung von WinG) auf
   DIB-Abschnitten, auch über 64 KB; dazu INT 31h (DPMI-Selektoren) für
