@@ -2911,9 +2911,13 @@ Anschluss). Jetzt wie der Druck-Manager von Windows 3.1:
   abgebrochener Spool-Auftrag bekommt nicht die Textzeile „Druck
   abgebrochen“ (das wäre mitten in PCL/PostScript).
 - DRUCKMAN.EXE (`apps/task_druckman.c`, FX-Programm der Oberfläche,
-  Diskette 4, Hauptgruppe neuer PROGMAN.INI mit CPDRUCK.ICO): je
+  seit 17.12.2026 Diskette 5 (Diskette 4 war voll), Hauptgruppe neuer
+  PROGMAN.INI mit CPDRUCK.ICO): je
   Anschluss eine Kopfzeile „Drucker an LPT1: [Druckt|Angehalten|Bereit]“
-  (Name aus `[devices]`), darunter die Aufträge mit Titel und Größe, beim
+  (Name: der Standarddrucker aus `[windows] device=` mit „(Standard)“,
+  wenn er an diesem Anschluss hängt, sonst der erste aus `[devices]` –
+  bis 17.12.2026 immer der erste, der Laserdrucker; der Anschluss des
+  Standarddruckers steht immer in der Liste), darunter die Aufträge mit Titel und Größe, beim
   laufenden „n KB von m KB“; Anhalten/Fortsetzen (Anschluss der
   gewählten Zeile), Löschen (mit Rückfrage). Liest jede Sekunde, baut
   die Liste nur bei Änderungen neu und behält die Auswahl.
@@ -3110,6 +3114,15 @@ und rechnete fest mit 8×16 Basiseinheiten und der eingebauten
   des Dialogs, `GetDialogBaseUnits` bleibt 8×16 (Systemschrift).
   „MS Sans Serif 8“ wird über den Ersatz zu AT Sans (Maße wie Arial):
   7×12 statt 6×13 unter Windows.
+- Basiseinheit x seit 17.12.2026 wie Windows 3.1 (KB Q125681, so auch
+  Wine `GdiGetCharDimensions`) aus der Breite von „A…Za…z“ / 52,
+  gerundet, statt `tmAveCharWidth`: der Wert aus der OS/2-Tabelle ist
+  bei echtem Arial Fett (mit Office installiert) nur 5 – die
+  Systeminformation aus Word 6 (MSINFO, 330 × 180 Einheiten) war zu
+  schmal, Werte und Beschriftungen abgeschnitten (vom Nutzer gemeldet).
+  Jetzt 7 bei AT Sans/Arial Fett, passend zur Schrift, die gezeichnet
+  wird (die schmalere Rasterschrift MS Sans Serif ergibt unter Windows
+  6). Geprüft in QEMU: MSINFO zeigt alle Werte, RUNALL unverändert.
 - Lässt sich die Schrift nicht verwirklichen (z. B. „MS Shell Dlg“ der
   eigenen COMMDLG-Vorlagen), bleibt alles wie bisher.
 - Steuerelemente nehmen `WM_SETFONT`/`WM_GETFONT` an (`struct wnd`
