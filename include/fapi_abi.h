@@ -772,52 +772,100 @@ struct fapi_devioctl {
 #define VBAL_POLL           0       /* VIOBAL.SYS: Vorgabe des Wirts nachziehen,
                                        Statistik -> len = abgegebene MB
                                        (QEMUGA jede Sekunde) */
-/* MGA.SYS (Matrox Millennium, Mystique, Millennium II): 2D-Einheit fuer
-   die Oberflaeche im VESA-Modus. Koordinaten in Punkten des sichtbaren
-   Bildes (Anfang des Bildspeichers). Jede Operation wartet, bis die
-   Einheit fertig ist. FAPI_ERR_NOTREADY: Karte nicht im Grafikmodus der
-   Oberflaeche (Sitzung hinten) - dann wie ohne Treiber zeichnen. */
-#define MGA_INFO            0       /* -> buf: struct mga_info, len 4     */
-#define MGA_SETUP           1       /* buf: struct mga_setup              */
-#define MGA_FILL            2       /* buf: struct mga_fill               */
-#define MGA_COPY            3       /* buf: struct mga_copy (ueberlappend) */
-#define MGA_CURSOR          4       /* buf: struct mga_cursor - Zeigerform
-                                       (Hardware: TVP3026 bzw. DAC der
-                                       Mystique), ERR_CMD = kann nicht    */
-#define MGA_CURPOS          5       /* buf: struct mga_curpos - Maus an
+/* Grafik-DDI (6.6, docs/DDI.md): ein Satz Auftraege fuer jede 2D-Einheit
+   (MGA.SYS Matrox, W32.SYS Tseng, CIRRUS.SYS Cirrus, kuenftige Karten).
+   Programme rufen den Treiber ueber den festen Namen DDI_DISPLAY - der
+   Kernel reicht an den Treiber weiter, der sich mit DH_GFXREG als
+   Grafiktreiber angemeldet hat; den Dateinamen muss niemand kennen.
+   Koordinaten in Punkten des sichtbaren Bildes (Anfang des Bild-
+   speichers). Jede Operation wartet, bis die Einheit fertig ist.
+   FAPI_ERR_NOTREADY: Karte nicht im Grafikmodus der Oberflaeche
+   (Sitzung hinten) - dann wie ohne Treiber zeichnen. FAPI_ERROR bei
+   einem Auftrag: wie ohne Treiber (die CPU zeichnet selbst).
+   Regeln: Nummern und Strukturen aendern nie ihre Bedeutung; Neues
+   kommt hinten dazu (Auftragsnummer, Feld am Ende, Faehigkeitsbit),
+   DDI_VER_MIN steigt dann. Ein anderes DDI_VER_MAJ hiesse: nicht
+   vertraeglich - die Oberflaeche nimmt den Treiber dann nicht. */
+#define DDI_DISPLAY         "DISPLAY$"
+#define DDI_VER_MAJ         1
+#define DDI_VER_MIN         0
+#define DDI_VERSION         (DDI_VER_MAJ << 8 | DDI_VER_MIN)
+#define DDI_INFO            0       /* -> buf: struct ddi_info (len 4: nur
+                                       dev/rev wie bis 17.12.2026) -
+                                       nach DDI_SETUP gilt caps fuer den
+                                       eingestellten Modus               */
+#define DDI_SETUP           1       /* buf: struct ddi_setup              */
+#define DDI_FILL            2       /* buf: struct ddi_fill               */
+#define DDI_COPY            3       /* buf: struct ddi_copy (ueberlappend) */
+#define DDI_CURSOR          4       /* buf: struct ddi_cursor - Zeigerform,
+                                       FAPI_ERROR = kann nicht (Modus)   */
+#define DDI_CURPOS          5       /* buf: struct ddi_curpos - Maus an
                                        x, y; x = -32768: Zeiger aus. Der
                                        Treiber merkt sich beides auch
                                        hinten und stellt es beim
                                        Zurueckholen selbst her (DRV_GFX) */
-struct mga_info {
-    unsigned short dev;             /* PCI-Geraet 0519h/051Ah/051Bh/051Fh */
+/* vorgesehen, noch kein Treiber (FAPI_ERROR, Faehigkeitsbit fehlt):
+   6 Strecken, 7 Musterfuellung 8x8, 8 einfarbige Bitmap aufziehen
+   (Text), 9 Linie - Strukturen kommen mit dem ersten Treiber */
+#define DDIC_FILL       0x0001      /* DDI_FILL                           */
+#define DDIC_COPY       0x0002      /* DDI_COPY                           */
+#define DDIC_CURSOR     0x0004      /* Zeiger in Hardware (DDI_CURSOR/POS) */
+#define DDIC_XMODE      0x0008      /* eigene Modi (DH_GFXMODE)           */
+#define DDIC_STRETCH    0x0010      /* vorgesehen                         */
+#define DDIC_PATTERN    0x0020      /* vorgesehen                         */
+#define DDIC_MONO       0x0040      /* vorgesehen                         */
+#define DDIC_LINE       0x0080      /* vorgesehen                         */
+#define DDIB_8          0x0001      /* Farbtiefen (ddi_info.bpps)         */
+#define DDIB_15         0x0002
+#define DDIB_16         0x0004
+#define DDIB_24         0x0008
+#define DDIB_32         0x0010
+struct ddi_info {
+    unsigned short dev;             /* Chip (PCI-Geraet bzw. eigene Kennung) */
     unsigned short rev;
+    unsigned short ver;             /* DDI_VERSION des Treibers           */
+    unsigned short size;            /* gelieferte Byte (aeltere: weniger)  */
+    unsigned short caps;            /* DDIC_*                             */
+    unsigned short bpps;            /* DDIB_*                             */
+    unsigned short vendor;          /* PCI-Hersteller, 0 = ISA/unbekannt   */
+    char           name[12];        /* Treiber, z. B. "MGA.SYS"           */
 };
-struct mga_setup {
+struct ddi_setup {
     unsigned short w, h;            /* sichtbares Bild                    */
     unsigned short pitch;           /* Byte je Zeile                      */
     unsigned short bpp;             /* 8, 15, 16, 32                      */
-    unsigned short mem_kb;          /* Bildspeicher der Karte (VESA); der
-                                       Zeiger der Mystique liegt im
-                                       letzten KB (0 = kein Hardware-
-                                       Zeiger auf der Mystique)            */
+    unsigned short mem_kb;          /* Bildspeicher der Karte (VESA); ein
+                                       Treiber darf das letzte KB fuer den
+                                       Zeiger nehmen (Mystique)          */
 };
-struct mga_cursor {
+struct ddi_cursor {
     short          hx, hy;          /* Hotspot                            */
     unsigned char  andm[128];       /* 32 Zeilen zu 4 Byte, links = Bit 7  */
     unsigned char  xorm[128];       /* UND 0: XOR waehlt weiss/schwarz,
                                        UND 1: XOR 1 kehrt um, 0 durchsichtig */
 };
-struct mga_curpos {
+struct ddi_curpos {
     short          x, y;
 };
-struct mga_fill {
+struct ddi_fill {
     unsigned short x, y, w, h;
     unsigned long  c;               /* Punktwert                          */
 };
-struct mga_copy {
+struct ddi_copy {
     unsigned short sx, sy, dx, dy, w, h;
 };
+/* alte Namen (bis 17.12.2026), gleiche Nummern und Strukturen */
+#define MGA_INFO            DDI_INFO
+#define MGA_SETUP           DDI_SETUP
+#define MGA_FILL            DDI_FILL
+#define MGA_COPY            DDI_COPY
+#define MGA_CURSOR          DDI_CURSOR
+#define MGA_CURPOS          DDI_CURPOS
+#define mga_setup           ddi_setup
+#define mga_cursor          ddi_cursor
+#define mga_curpos          ddi_curpos
+#define mga_fill            ddi_fill
+#define mga_copy            ddi_copy
 struct fapi_viowin {
     unsigned char  rows, cols;      /* Zeilen des Puffers, 80             */
     unsigned char  row, col;        /* Cursor                             */

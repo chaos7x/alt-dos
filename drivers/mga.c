@@ -42,6 +42,7 @@
  */
 #include "drvlib.h"
 #include "../include/fapi_abi.h"
+#include "gfxddi.h"
 
 unsigned long mrd(void __far *p);
 #pragma aux mrd = "push ecx" "mov ecx,es:[bx]" "mov ax,cx" "shr ecx,16" \
@@ -348,15 +349,10 @@ static void ioctl(struct drv_ioc __far *q)
     for (i = 0; i < n; i++)
         iob[i] = u[i];
     switch (q->fn) {
-    case MGA_INFO:
-        if (q->len < 4) {
-            q->status = DRV_ERR_CMD;
-            return;
-        }
-        ((unsigned short __far *)u)[0] = dev;
-        ((unsigned short __far *)u)[1] = rev;
-        q->len = 4;
-        q->status = DRV_OK;
+    case DDI_INFO:                      /* Zeiger: vor SETUP "vielleicht" */
+        ddi_info_put(q, dev, rev, DDIC_FILL | DDIC_COPY | DDIC_XMODE |
+                     (!ready || c_ok ? DDIC_CURSOR : 0),
+                     DDIB_8 | DDIB_15 | DDIB_16 | DDIB_32, 0x102B, "MGA.SYS");
         return;
     case MGA_SETUP:
         q->status = n < sizeof(struct mga_setup) ? DRV_ERR_CMD : setup();

@@ -1018,22 +1018,19 @@ extern void gdi_flush(void)
         cur_draw();
 }
 
-/* 6.6: 2D-Einheit der Karte (MGA.SYS, Matrox; W32.SYS, Tseng W32;
-   CIRRUS.SYS, Cirrus GD54xx - in dieser Reihenfolge) im VESA-Modus. Das
-   Schattenbild bleibt massgeblich - die CPU fuellt bzw. verschiebt dort
-   wie bisher; auf der Karte erledigt die Einheit dasselbe, der Bereich
-   muss dann nicht mehr ueber den Bus kopiert werden (ax0..ay1, in
-   gdi_dirty). Vor jeder Operation: Zeiger auf der Karte weg, wenn er im
-   Weg ist. Hinten (Sitzung nicht vorn) lehnt der Treiber ab - dann wie
-   ohne Treiber. */
-static const char __far s_acc[] = "Bildschirm: 2D-Einheit (MGA.SYS), Bit (hex) ";
-static const char __far s_accw[] = "Bildschirm: 2D-Einheit (W32.SYS), Bit (hex) ";
-static const char __far s_mga[] = "MGA.SYS";
-static const char __far s_w32[] = "W32.SYS";
-static const char __far s_cl[] = "CIRRUS.SYS";
-static const char __far s_accc[] = "Bildschirm: 2D-Einheit (CIRRUS.SYS), Bit (hex) ";
+/* 6.6: 2D-Einheit der Karte ueber die Grafik-DDI (docs/DDI.md): der Kernel
+   reicht "DISPLAY$" an den angemeldeten Grafiktreiber weiter (heute
+   MGA.SYS, W32.SYS, CIRRUS.SYS) - die Oberflaeche kennt keine Namen mehr,
+   nur Version und Faehigkeiten. Das Schattenbild bleibt massgeblich -
+   die CPU fuellt bzw. verschiebt dort wie bisher; auf der Karte erledigt
+   die Einheit dasselbe, der Bereich muss dann nicht mehr ueber den Bus
+   kopiert werden (ax0..ay1, in gdi_dirty). Vor jeder Operation: Zeiger
+   auf der Karte weg, wenn er im Weg ist. Hinten (Sitzung nicht vorn)
+   lehnt der Treiber ab - dann wie ohne Treiber. */
+static const char __far s_acc[] = "Bildschirm: 2D-Einheit (DDI), Bit (hex) ";
 static const char __far s_hwc[] = "Bildschirm: Mauszeiger in Hardware ";
-static struct fapi_devioctl acc_io = { "MGA.SYS" };
+static struct fapi_devioctl acc_io = { DDI_DISPLAY };
+static WORD acc_caps;                   /* DDIC_* des Treibers            */
 static WORD acc_b[8];
 static WORD vmemkb;                     /* Bildspeicher der Karte (VESA)  */
 static BYTE hwc_on;                     /* ... zuletzt gemeldet: sichtbar */
@@ -1064,7 +1061,7 @@ static int hwc_shape(void)
         x[0] = (BYTE)(v >> 24); x[1] = (BYTE)(v >> 16);
         x[2] = (BYTE)(v >> 8);  x[3] = (BYTE)v;
     }
-    return acc_cb(MGA_CURSOR, 260, fbuf);
+    return acc_cb(DDI_CURSOR, 260, fbuf);
 }
 /* Zeiger in Hardware nachfuehren (gdi_flush): neue Form, Stelle, an/aus */
 static void hwc_upd(void)
@@ -1084,11 +1081,12 @@ static void hwc_upd(void)
     hwc_on = on;
     acc_b[0] = on ? cnx : 0x8000;
     acc_b[1] = cny;
-    if (acc_call(MGA_CURPOS, 4))
+    if (acc_call(DDI_CURPOS, 4))
         hwc = 0;
 }
 static void acc_setup(void)
 {
+    struct ddi_info *inf = (struct ddi_info *)fbuf;
     acc = 0;
     hwc = 0;
     if (!b8)
@@ -1096,33 +1094,34 @@ static void acc_setup(void)
     acc_b[0] = scr_w; acc_b[1] = scr_h; acc_b[2] = vpitch;
     acc_b[3] = TC ? 32 : hc ? (f555 ? 15 : 16) : 8;
     acc_b[4] = vmemkb;
-    fmemcpy(acc_io.name, s_mga, 8);
-    if (acc_call(MGA_SETUP, 10)) {      /* sonst Tseng W32: gleiche Auftraege */
-        fmemcpy(acc_io.name, s_w32, 8);
-        acc_b[0] = scr_w; acc_b[1] = scr_h; acc_b[2] = vpitch;
-        acc_b[3] = TC ? 32 : hc ? (f555 ? 15 : 16) : 8;
-        acc_b[4] = vmemkb;
-        if (acc_call(MGA_SETUP, 10)) {  /* sonst Cirrus GD54xx           */
-            fmemcpy(acc_io.name, s_cl, 11);
-            acc_b[0] = scr_w; acc_b[1] = scr_h; acc_b[2] = vpitch;
-            acc_b[3] = TC ? 32 : hc ? (f555 ? 15 : 16) : 8;
-            acc_b[4] = vmemkb;
-            if (acc_call(MGA_SETUP, 10))
-                return;
-        }
+    if (acc_call(DDI_SETUP, 10))
+        return;
+    /* nach SETUP: Faehigkeiten fuer diesen Modus; Treiber vor der DDI
+       liefern nur 4 Byte - die koennen Fuellen und Kopieren */
+    if (acc_cb(DDI_INFO, sizeof(struct ddi_info), inf))
+        return;
+    if (acc_io.len < 10)
+        acc_caps = DDIC_FILL | DDIC_COPY | DDIC_CURSOR;
+    else if ((inf->ver >> 8) != DDI_VER_MAJ)
+        return;                         /* nicht vertraeglich            */
+    else
+        acc_caps = inf->caps;
+    if (!(acc_caps & (DDIC_FILL | DDIC_COPY)))
+        return;
+    acc = 1;
+    if (acc_io.len >= sizeof(struct ddi_info)) {
+        inf->name[11] = 0;
+        glogs("DDI: ", inf->name);
     }
-    {
-        acc = 1;
-        glogfn(acc_io.name[0] == 'W' ? s_accw : acc_io.name[0] == 'C' ? s_accc : s_acc, acc_b[3]);
-        if (!hwc_shape()) {             /* Zeiger in Hardware            */
-            hwc = 1;
-            hwc_on = 2;
-            cur_new = 0;
-            if (cux >= 0)               /* gezeichneten Zeiger weg        */
-                blitpx(cuy, cuy + cun, cux & ~7, (cux & ~7) + 40);
-            cux = -1;
-            glogfn(s_hwc, 1);
-        }
+    glogfn(s_acc, acc_caps);
+    if ((acc_caps & DDIC_CURSOR) && !hwc_shape()) {  /* Zeiger in Hardware */
+        hwc = 1;
+        hwc_on = 2;
+        cur_new = 0;
+        if (cux >= 0)                   /* gezeichneten Zeiger weg        */
+            blitpx(cuy, cuy + cun, cux & ~7, (cux & ~7) + 40);
+        cux = -1;
+        glogfn(s_hwc, 1);
     }
 }
 /* Zeiger weg, wenn er den Bereich beruehrt (kommt mit gdi_flush zurueck) */
@@ -1139,7 +1138,7 @@ static void acc_fill(short x0, short y0, short x1, short y1, PIX c)
     acc_pre(x0, y0, x1, y1);
     acc_b[0] = x0; acc_b[1] = y0; acc_b[2] = x1 - x0; acc_b[3] = y1 - y0;
     acc_b[4] = (WORD)c; acc_b[5] = (WORD)((DWORD)c >> 16);
-    if (acc_call(MGA_FILL, 12))
+    if (!(acc_caps & DDIC_FILL) || acc_call(DDI_FILL, 12))
         return;
     ax0 = x0; ay0 = y0; ax1 = x1; ay1 = y1;
 }
@@ -1166,7 +1165,7 @@ static int acc_move(short x0, short y0, short x1, short y1, short dx, short dy)
     }
     acc_b[0] = x0; acc_b[1] = y0; acc_b[2] = x0 + dx; acc_b[3] = y0 + dy;
     acc_b[4] = x1 - x0; acc_b[5] = y1 - y0;
-    if (acc_call(MGA_COPY, 12))
+    if (!(acc_caps & DDIC_COPY) || acc_call(DDI_COPY, 12))
         gdi_dirty(x0 + dx, y0 + dy, x1 + dx, y1 + dy);
     return 1;
 }

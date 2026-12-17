@@ -350,6 +350,17 @@ unsigned __far dev_ioctl(unsigned usel, unsigned p)
         return FAPI_ERROR;
     if (o->len && (unsigned long)o->buf + o->len - 1 > (unsigned long)seglim(usel))
         return FAPI_ERROR;
+    /* Grafik-DDI (docs/DDI.md): fester Name fuer den angemeldeten
+       Grafiktreiber (DH_GFXREG) - wer es ist, muss das Programm nicht
+       wissen */
+    for (k = 0; k < 8 && dupc(o->name[k]) == "DISPLAY$"[k]; k++)
+        ;
+    if (k == 8 && !o->name[8]) {
+        if (gfx_drv < 0)
+            return FAPI_ERROR;
+        d = (unsigned)gfx_drv;
+        goto call;
+    }
     for (d = 0; d < NDRV; d++) {
         if (!drv[d].used)
             continue;
@@ -366,6 +377,7 @@ unsigned __far dev_ioctl(unsigned usel, unsigned p)
     }
     if (d == NDRV)
         return FAPI_ERROR;
+call:
     dq.cmd = DRV_IOCTL;
     dq.fn = o->fn;
     dq.status = DRV_ERR_CMD;

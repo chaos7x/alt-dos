@@ -786,14 +786,19 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
 - Tseng ET4000/W32, W32i, W32p (6.6): `DEVICE=W32.SYS` gibt der GUI den
   Beschleuniger der Karte (Rechtecke füllen, Bereiche kopieren) in 256
   Farben, High und True Color und in 256 Farben den Mauszeiger als
-  Sprite; Aufträge wie bei `MGA.SYS`, die GUI nimmt den ersten der
-  beiden, der antwortet. Einzelheiten in `docs/TREIBER.md`
+  Sprite; Aufträge wie bei `MGA.SYS` (Grafik-DDI). Einzelheiten in
+  `docs/TREIBER.md`
 - Cirrus Logic GD5426 bis GD5480 (6.6): `DEVICE=CIRRUS.SYS` gibt der GUI
   den BitBLT der Karte (Rechtecke füllen, Bereiche kopieren) und den
   Mauszeiger in Hardware, in 256 Farben, High Color und (ab GD5434) True
   Color; nur Ports und das Fenster bei A0000h, ohne linearen Bildspeicher.
-  Die GUI fragt MGA.SYS, W32.SYS, dann CIRRUS.SYS. Einzelheiten in
-  `docs/TREIBER.md`
+  Einzelheiten in `docs/TREIBER.md`
+- Grafik-DDI (6.6, 17.12.2026): eine feste, versionierte Schnittstelle
+  für alle 2D-Treiber – Programme rufen DosDevIOCtl an `DISPLAY$`, der
+  Kernel reicht an den angemeldeten Grafiktreiber weiter; `DDI_INFO`
+  meldet Version, Fähigkeiten und Farbtiefen. Die GUI kennt keine
+  Treibernamen mehr, eine neue Karte braucht nur einen Treiber.
+  Regeln und die übrigen Klassen (Platte, Netz, Drucker) in `docs/DDI.md`
 - GUI mit 256 Farben: Palettenverwaltung wie Windows 3.x (RealizePalette
   belegt die Hardware-Palette, AnimatePalette, PALETTEINDEX,
   SYSPAL_NOSTATIC, WM_PALETTECHANGED/WM_QUERYNEWPALETTE)
@@ -2017,7 +2022,7 @@ selbst nur 8.3 kennt.
 | 111 | VioWin (6.6) | Textsitzung im Fenster der GUI: BX = 0 `VW_INFO` (DX = `struct fapi_viowin`: Zeilen, Cursor, Grafik, Fokus, Vollbild, Task, Titel), 1 `VW_GETBUF` -> Selektor auf den Textpuffer, 2 `VW_FOCUS` (CX = Sitzung \| 8000h: Tasten an die Sitzung, ohne: zurück), 3 `VW_FULL` Vollbild, 4 `VW_FONT` (4096 Byte 8x16-Zeichensatz der Codepage nach DX). Die Sitzung startet DosExecPgm mit `EXEC_WINDOW` (4, -> 8000h \| Sitzung); nur ihr Wirt darf sie bedienen |
 | 111 | VioWin (6.6) | Textsitzung im Fenster der GUI: BX = 0 `VW_INFO` (DX = `struct fapi_viowin`: Zeilen, Cursor, Grafik, Fokus, Vollbild, Task, Titel), 1 `VW_GETBUF` -> Selektor auf den Textpuffer, 2 `VW_FOCUS` (CX = Sitzung \| 8000h: Tasten an die Sitzung, ohne: zurück), 3 `VW_FULL` Vollbild, 4 `VW_FONT` (4096 Byte 8x16-Zeichensatz der Codepage nach DX). Die Sitzung startet DosExecPgm mit `EXEC_WINDOW` (4, -> 8000h \| Sitzung); nur ihr Wirt darf sie bedienen |
 | 112 | DosPower (6.6) | Energieverwaltung über APM (POWER.EXE): BX = 0 `PWR_QUERY` (CX = `struct fapi_power`, DX = Größe: Version, verbunden/aus/befolgt/Anforderung offen, Netz, Akku, Ladestand, Restminuten, Schlafphasen, Dauer der letzten, letztes BIOS-Ereignis, Treiber ohne Wiederaufnahme); 1 `PWR_STANDBY`, 2 `PWR_SUSPEND` → kehrt nach dem Aufwachen mit 0 zurück, FAPI_ERR_DENIED (kein APM, `APM=OFF`), FAPI_ERR_NOTREADY (BIOS lehnt ab), FAPI_ERR_INUSE; 3 `PWR_EVENTS` (CX = 1/0) Anforderungen des BIOS befolgen/abweisen |
-| 113 | DosDevIOCtl (6.6) | Anforderung an einen geladenen Treiber (wie DosDevIOCtl in OS/2): BX = `struct fapi_devioctl` (Treibername wie `VIOSER.SYS`, Endung darf fehlen; `fn`, `len`, `buf` = Puffer im eigenen DS) → der Treiber bekommt `DRV_IOCTL` (10) mit `struct drv_ioc`, `len` kommt zurück; FAPI_ERR_NOTREADY (Treiber: nicht bereit), FAPI_ERROR (kein solcher Treiber, IFS-Modul, Befehl unbekannt). Erster Nutzer: VIOSER.SYS (`VSER_*` in `fapi_abi.h`), dazu VIOBAL.SYS, MGA.SYS, W32.SYS und CIRRUS.SYS (`MGA_*`, 2D-Einheit für die GUI) |
+| 113 | DosDevIOCtl (6.6) | Anforderung an einen geladenen Treiber (wie DosDevIOCtl in OS/2): BX = `struct fapi_devioctl` (Treibername wie `VIOSER.SYS`, Endung darf fehlen; `fn`, `len`, `buf` = Puffer im eigenen DS) → der Treiber bekommt `DRV_IOCTL` (10) mit `struct drv_ioc`, `len` kommt zurück; FAPI_ERR_NOTREADY (Treiber: nicht bereit), FAPI_ERROR (kein solcher Treiber, IFS-Modul, Befehl unbekannt). Erster Nutzer: VIOSER.SYS (`VSER_*` in `fapi_abi.h`), dazu VIOBAL.SYS und die Grafik-DDI: Name `DISPLAY$` = der mit `DH_GFXREG` angemeldete Grafiktreiber (MGA.SYS, W32.SYS, CIRRUS.SYS; `DDI_*`, früher `MGA_*`, `docs/DDI.md`) |
 | 114 | DosCdAudio (6.6) | CD-Audio (`FAPI_CDAUDIO`): BX = Laufwerk, CX = `CDA_TOC` 0 / `CDA_PLAY` 1 (a = erster Block, b = Ende ausschließlich) / `CDA_PAUSE` 2 / `CDA_RESUME` 3 / `CDA_STOP` 4 / `CDA_STATUS` 5 / `CDA_CLOSE` 6 (Lade einziehen), DX = `struct fapi_cdaudio` (a, b, Länge, Puffer im DS); TOC = Antwort von READ TOC (Format 0, LBA, Länge aus den Spuren), STATUS = 16 Byte Unterkanal Q (Byte 1 Audiozustand 11h spielt, 12h Pause, 13h fertig, Byte 6 Spur, 8–11 absolute, 12–15 relative Stelle) → 0, FAPI_ERR_NOTREADY (keine CD), FAPI_ERR_DENIED (kein CD-Laufwerk oder Treiber ohne `DRV_CDAUDIO`) |
 | 106 | DosMakeNmPipe/DosConnectNmPipe/DosDisConnectNmPipe/DosPeekNmPipe/DosWaitNmPipe/DosTransactNmPipe/DosCallNmPipe | Named Pipes (6.5, wie OS/2 1.x): BX = 0 Instanz anlegen (CX = `\PIPE\name`, DX = 1 Nachrichtenbetrieb) -> Handle, 1 auf einen Kunden warten, 2 Kunden abhängen, 3 nachsehen (DX = `struct fapi_nppeek`: Daten, Füllstand, Zustand), 4 warten, bis eine Instanz lauscht (DX = Zeiger auf Frist in ms), 5 Nachricht hin und Antwort zurück (DX = `struct fapi_nptrans`), 6 dasselbe mit Öffnen und Schließen (CX = Name, DX = `struct fapi_npcall`). Der Kunde öffnet den Namen mit DosOpen; Lesen, Schreiben, Schließen wie bei Dateien. 8 Instanzen, 2 KB je Richtung |
 | 84 | DosProc         | BX = 0 (`PROC_INFO`): CX = Tasknummer → `struct fapi_proc` bei DX (Zustand, Art FAPI/DOS-Box/ruhende Box, Sitzung, Aufrufer, Merker eigener/geschützt, Größe, Name, Anfang der Befehlszeile), Fehler hinter dem letzten Platz; BX = 1 (`PROC_KILL`): Task CX beenden (Rückgabewert 255 wie Strg+C) → FAPI_ERR_DENIED für den eigenen Task, seine Aufrufer und die Shell der ersten Sitzung BX = 3 (`PROC_INFO3`, 6.5/5.6, MEM /C): wie PROC_INFO2, dahinter `code_kb`, `data_kb`, `alloc_kb`, `nseg` und `shared` (mit wie vielen Tasks der Code geteilt ist) aus der LDT des Programms. |

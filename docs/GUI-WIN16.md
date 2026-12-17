@@ -1486,7 +1486,8 @@ Windows daneben) gibt es nicht.
 - Fensterprozeduren mit Typkennung (16/32 Bit), wie Wine `winproc.c`.
 - Strukturen mit festen Feldbreiten (WORD/DWORD), nie `int`.
 - Eigene Treiberschnittstelle (DDI) für Grafik, unabhängig von GDI16,
-  auch für ein späteres GDI32.
+  auch für ein späteres GDI32 – umgesetzt als Grafik-DDI 1.0
+  (17.12.2026, `docs/DDI.md`).
 - Texte intern in der Codepage, W-Aufrufe später per Umwandlung.
 
 ## Reihenfolge

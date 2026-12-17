@@ -148,6 +148,12 @@ nach dem Kopieren vom Ziel aus) – keine Listen mehr im Code.
 `\DOS\CONFIG.TXT` und `\DOS\SYSTEM\HW.LST`) – nie direkt in die
 CONFIG.SYS des Repositorys, die nur noch Marken `REM @TREIBER x@` hat
 (mkhw.py bricht bei Treiberzeilen dort ab).
+Treiberschnittstellen sind stabil und versioniert (`docs/DDI.md`, Wunsch
+des Nutzers, 17.12.2026): nichts ändert seine Bedeutung, Neues nur
+hinten, Fähigkeiten statt Kartennamen. Neue 2D-Grafiktreiber melden
+sich mit `DH_GFXREG` und beantworten die `DDI_*`-Aufträge
+(`drivers/gfxddi.h`) – die GUI spricht nur `DISPLAY$` an, nie einen
+Treibernamen.
 Treiber mit eigener Hardware beantworten `DRV_SUSPEND`/`DRV_RESUME`
 (8/9, APM-Schlaf, 6.6): Zustand sichern bzw. Chip neu aufsetzen; wer es
 nicht kennt, steht nach dem Aufwachen in POWER unter „Ohne
@@ -938,6 +944,7 @@ Was zu einer späteren Version gehört, nicht vorziehen, sondern nachfragen.
 | `docs/EXFAT-BOOT.md` | exFAT als Startlaufwerk (Konzept), Bauschalter `EXFAT_RW`, Patentlaufzeiten |
 | `docs/EXT-SCHREIBEN.md` | ext2/3/4 schreibend in `EXT.IFS`: Stufe 0–3 und `UEXT.EXE` (CHKDSK) umgesetzt, Journal, Zeitzone, Stufen |
 | `docs/LOOP-DBLSPACE.md` | Loop-Laufwerke, DoubleSpace/DriveSpace, PACKDISK |
+| `docs/DDI.md` | Treiberschnittstellen je Klasse (Grafik-DDI `DISPLAY$`, Platte, Netz, Drucker): Regeln, Stand, Reihenfolge |
 | `docs/TREIBER.md` | VGA/VESA, Maus, IDE, SCSI, AHCI, VirtIO, Ton, Busdienste, APM/ACPI, DEVLOAD |
 | `docs/WERKZEUGE.md` | CMD, EDIT, FM, Packprogramme, Textwerkzeuge, BACKUP, AT, MEM, Stub |
 | `docs/CMD-FREECOM.md` | Befehle aus FreeCOM |

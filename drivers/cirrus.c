@@ -40,6 +40,7 @@
  */
 #include "drvlib.h"
 #include "../include/fapi_abi.h"
+#include "gfxddi.h"
 
 unsigned long mul16(unsigned a, unsigned b);
 #pragma aux mul16 = "mul dx" __parm [__ax] [__dx] __value [__dx __ax] \
@@ -438,15 +439,10 @@ static void ioctl(struct drv_ioc __far *q)
     for (i = 0; i < n; i++)
         iob[i] = u[i];
     switch (q->fn) {
-    case MGA_INFO:
-        if (q->len < 4) {
-            q->status = DRV_ERR_CMD;
-            return;
-        }
-        ((unsigned short __far *)u)[0] = 0x5400;        /* Cirrus GD54xx */
-        ((unsigned short __far *)u)[1] = id;
-        q->len = 4;
-        q->status = DRV_OK;
+    case DDI_INFO:                      /* 32 Bit erst ab GD5434         */
+        ddi_info_put(q, 0x5400, id, DDIC_FILL | DDIC_COPY | DDIC_CURSOR,
+                     DDIB_8 | DDIB_15 | DDIB_16 | (id >= ID_5434 ? DDIB_32 : 0),
+                     0, "CIRRUS.SYS");
         return;
     case MGA_SETUP:
         q->status = n < sizeof(struct mga_setup) ? DRV_ERR_CMD : setup();

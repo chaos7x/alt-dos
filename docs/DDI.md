@@ -1,0 +1,176 @@
+# Treiberschnittstellen (DDI) – stabil und versioniert
+
+Stand 17.12.2026, Wunsch des Nutzers: „sonst hätten wir ja das gleiche wie
+bei DOS früher“ – also nicht jedes Programm mit eigenem Treiber je Karte.
+Ziel: für jede Geräteklasse **eine** feste, dokumentierte Schnittstelle,
+gegen die Treiber geschrieben werden und die sich nur nach festen Regeln
+ändert (wie das DDK unter Windows 3.1/NT oder die Device Driver Reference
+unter OS/2). Gilt für 6.x und 5.x; 7.0 übernimmt die Begriffe und
+Strukturen (32-Bit-Kernel, gleiche Aufträge).
+
+## Regeln für alle Klassen
+
+1. **Nichts ändert seine Bedeutung.** Funktionsnummern (DevHlp, Befehle,
+   IOCTL-Aufträge), Strukturfelder und Fehlerwerte bleiben, wie sie sind.
+2. **Neues kommt hinten dazu**: neue Nummer, neues Feld am Ende, neues
+   Fähigkeitsbit. Strukturen, die wachsen können, tragen `version`/`size`
+   (Netz) bzw. der Treiber meldet, wie viele Byte er geliefert hat
+   (Grafik `ddi_info.size`). Wer weniger liefert, gilt als älter – der
+   Aufrufer nimmt für fehlende Felder die alte Bedeutung.
+3. **Fähigkeiten statt Kartennamen**: der Aufrufer fragt, was der Treiber
+   kann (Bitmaske), und fällt sonst auf den eigenen Weg zurück (CPU
+   zeichnet selbst, Kernel liest ohne Mehrblock usw.). Kein Programm und
+   kein Kernelteil fragt nach „MGA“ oder „RTL8139“.
+4. **Hauptversion = Bruch.** Ändert sich etwas unverträglich (soll nicht
+   vorkommen), steigt die Hauptversion; der Aufrufer nimmt einen Treiber
+   mit fremder Hauptversion nicht und arbeitet ohne ihn.
+5. **Treiber laufen auf 5.x**, wenn ihre Hardware es zulässt: die
+   Schnittstellen selbst brauchen keine 386-Befehle (Strukturen mit
+   festen Breiten, 16-Bit-Felder, Fernzeiger).
+6. Jede Änderung einer Schnittstelle steht hier und in der Kopfdatei.
+
+## Der gemeinsame Rahmen (stabil seit 5.0)
+
+`include/drv.h`: Treiberdatei im FX-Format (Version 1, `FX_FLAG_DRIVER`),
+Kopf `DRV1` + Strategie, Anforderung `struct drv_req` (Befehle `DRV_*`,
+Fehler `DRV_ERR_*`), DevHlp über einen Ferneinsprung (`DH_*`, Nummern
+fortlaufend, nie neu vergeben). Programme erreichen einen Treiber über
+`FAPI_DEVIOCTL` (71h, `DRV_IOCTL`). Treiber mit eigener Hardware
+beantworten `DRV_DEINIT`, `DRV_SUSPEND`/`DRV_RESUME`. Das bleibt so –
+die Klassen unten setzen darauf auf.
+
+## Klassen
+
+| Klasse | Schnittstelle | Ist | Maßnahme |
+|---|---|---|---|
+| Massenspeicher | `drv_req` READ/WRITE/MEDIA/EJECT/FLUSH | einheitlich (IDE, AHCI, AHA154X, AIC7XXX, NCR8XX, NCR5380, VIOBLK, VIOSCSI, UHCI) | als Version 1 festschreiben; Fähigkeiten gebündelt abfragbar machen (Stufe 3) |
+| Netz | `include/net.h` (DH_NETREG … DH_NETKICK) | einheitlich, mit `version`/`size` und `NF_*` (13 Kartentreiber, TCPIP.SYS) | nur Doku; bleibt Version 1 |
+| Grafik (2D) | Grafik-DDI, `FAPI_DEVIOCTL` an `DISPLAY$` | **umgesetzt 17.12.2026** (MGA, W32, CIRRUS) | siehe unten |
+| Drucker | in GUI.EXE (`gui/print.c`) | kein Treibermodell, PCL/PostScript eingebaut | Druckertreiber-Schnittstelle (Stufe 2) |
+| Ton, Maus, Dateisysteme | `DH_AUDREG`/`aud_req`, `DH_MOUREG`, `include/ifsmod.h` | je eine Schnittstelle | später nach denselben Regeln dokumentieren |
+
+### Massenspeicher
+
+Alle Plattentreiber sprechen dieselbe Anforderung: `DRV_INIT` meldet
+Einheiten, Blöcke und Blockgröße (`bsize`, 512 bzw. 2048, Bits
+`DRV_BS_REMOVABLE`, `DRV_BS_HOTPLUG`, Sperrgruppe `DRV_BS_GROUP`), die
+Höchstzahl je READ und `DRV_CNT_WMULTI`/`DRV_CNT_CDRUN` in `count`;
+danach `DRV_READ`/`DRV_WRITE` (LBA 32 Bit, Puffer physisch und als
+Ring-0-Zeiger), `DRV_MEDIA`, `DRV_EJECT`, `DRV_FLUSH`, `DRV_CDAUDIO`.
+Der Kernel kennt keinen Controller beim Namen. Das ist schon die DDI –
+was fehlt, ist nur:
+
+- Die Fähigkeiten stecken in Einzelbits von `count`/`bsize`; neue haben
+  dort kaum noch Platz (`count` Bits 6/7 belegt, `bsize` Bits 0/12–15).
+  Vorschlag Stufe 3: ein Befehl `DRV_INFO` (13) mit `struct drv_info`
+  (`version`, `size`, Klasse, Fähigkeiten 16 Bit, Name, Bus/Port/IRQ zur
+  Anzeige); wer ihn nicht kennt (`DRV_ERR_CMD`), gilt als Version 1 mit
+  den heutigen Bits. Nutzen: MEM/SYSINFO/DEVLOAD zeigen Treiber einheitlich,
+  künftige Merkmale (48-Bit-LBA, TRIM, Sektoren 4 KB) ohne neue Bits.
+- `drv_req` wächst nicht; 48-Bit-LBA käme mit 7.0 als eigener Befehl.
+
+### Netz
+
+`include/net.h` ist von Anfang an als Schnittstelle gebaut (6.2): Karte
+meldet sich mit `DH_NETREG` (`struct net_reg`, `version`, `size`, MAC,
+MTU, `NF_*`), Empfang über `DH_NETRX`/`DH_NETRXDONE`, Senden über
+`send_off`, Steuerung über `ctl_off` (`NC_LINK`, `NC_MCAST`,
+`NC_PROMISC`, `NC_STATS`, `NC_POLL`); der Stapel (TCPIP.SYS) meldet sich
+mit `DH_NETPROTO`. Der Kernel vermittelt nur. Neue Karten (zuletzt
+WD8003 bis DP83815) kamen ohne Änderung am Stapel dazu. Keine Änderung
+nötig; Beschreibung in `docs/NETZWERK.md` „Kartentreiber <-> Kernel“.
+
+### Grafik (2D) – Version 1.0, umgesetzt
+
+Kopfdatei `include/fapi_abi.h` (Abschnitt „Grafik-DDI“), Hilfe für
+Treiber `drivers/gfxddi.h`.
+
+- **Ein Name für alle Karten:** Programme rufen `FAPI_DEVIOCTL` mit dem
+  Namen `DISPLAY$` (`DDI_DISPLAY`). Der Kernel (`dev_ioctl` in
+  `kernel/apm.c`) reicht das an den Treiber weiter, der sich mit
+  `DH_GFXREG` als Grafiktreiber angemeldet hat (einer je System). Ohne
+  angemeldeten Treiber: Fehler, die GUI zeichnet selbst. Den Dateinamen
+  (`MGA.SYS`) zu nennen geht weiter.
+- **Aufträge** (Nummern wie bisher, nur neutrale Namen; die alten
+  `MGA_*`-Namen bleiben als Gleichsetzung):
+
+  | Nr. | Auftrag | Puffer | Bedeutung |
+  |---|---|---|---|
+  | 0 | `DDI_INFO` | `struct ddi_info` | Chip, Version, Fähigkeiten, Farbtiefen, Name |
+  | 1 | `DDI_SETUP` | `struct ddi_setup` | Breite, Höhe, Byte je Zeile, Bit je Punkt, Bildspeicher |
+  | 2 | `DDI_FILL` | `struct ddi_fill` | Rechteck mit Punktwert füllen |
+  | 3 | `DDI_COPY` | `struct ddi_copy` | Rechteck verschieben (überlappend erlaubt) |
+  | 4 | `DDI_CURSOR` | `struct ddi_cursor` | Zeigerform 32×32, UND/XOR |
+  | 5 | `DDI_CURPOS` | `struct ddi_curpos` | Zeiger an x, y (x = −32768: aus) |
+  | 6–9 | vorgesehen | – | Strecken, Musterfüllung 8×8, einfarbige Bitmap aufziehen (Text), Linie |
+
+- **`struct ddi_info`** (26 Byte): `dev`, `rev` (wie bisher die ersten
+  4 Byte), `ver` (`DDI_VERSION`, Haupt << 8 | Neben), `size` (gelieferte
+  Byte), `caps` (`DDIC_FILL`, `DDIC_COPY`, `DDIC_CURSOR`, `DDIC_XMODE`;
+  vorgesehen `DDIC_STRETCH`, `DDIC_PATTERN`, `DDIC_MONO`, `DDIC_LINE`),
+  `bpps` (`DDIB_8/15/16/24/32`), `vendor` (PCI, 0 = ISA), `name`.
+  Nach `DDI_SETUP` gelten `caps` für den eingestellten Modus (W32 hat den
+  Zeiger nur in 256 Farben, Mystique nur mit freiem letzten KB).
+- **Ablauf der Oberfläche** (`acc_setup` in `gui/gdi.c`): `DDI_SETUP` an
+  `DISPLAY$`; angenommen -> `DDI_INFO`; fremde Hauptversion -> ohne
+  Treiber; nur 4 Byte (Treiber vor der DDI) -> Füllen, Kopieren, Zeiger
+  wie bisher; sonst nur, was `caps` meldet. GUI.LOG: „DDI: <Name>“ und
+  „2D-Einheit (DDI), Bit (hex) <caps>“.
+- **Zustand und Sitzungen** bleiben wie gehabt: `DH_GFXFG` (darf ich
+  zeichnen?), `DRV_GFX` (Bild kommt/geht, Zeiger herstellen),
+  `DH_GFXMODE` (eigene Modi). Lehnt der Treiber hinten ab
+  (`FAPI_ERR_NOTREADY`), zeichnet die GUI selbst.
+- **Neue Karte** = neuer Treiber, der `DH_GFXREG` ruft und die Aufträge
+  beantwortet; an der GUI ändert sich nichts. Vorlage: `drivers/cirrus.c`
+  (nur Ports, 286-tauglich) bzw. `drivers/mga.c` (PCI, linear).
+- Geprüft (17.12.2026) in 86Box: asus386 mit Cirrus GD5434 (GUI.LOG
+  „DDI: CIRRUS.SYS“, Fähigkeiten 0007), arb1374 mit ET4000/W32i
+  („DDI: W32.SYS“, 0007), P3B-F mit Millennium II AGP („DDI: MGA.SYS“,
+  000F), je 800×600 in 256 Farben mit Zeiger in Hardware; QEMU mit
+  `-vga cirrus` (linearer Bildspeicher, den CIRRUS.SYS ablehnt) zeichnet
+  wie ohne Treiber. Größe: Treiber je ~170 Byte mehr, DGROUP Kernel
+  +14 Byte, GUI.EXE +16 Byte.
+- 7.0: dieselben Aufträge und Strukturen hinter dem 32-Bit-GDI; die
+  vorgesehenen Aufträge 6–9 kommen, sobald ein Treiber sie kann (zuerst
+  einfarbige Bitmap für Text – dort liegt die meiste Zeit).
+
+### Drucker – Stufe 2 (Vorschlag)
+
+Heute erzeugt GUI.EXE die Seite als Raster (`gui/print.c`) und setzt sie
+selbst in PCL (LaserJet, Farbdrucker) oder PostScript um; ein Drucker
+ist ein Eintrag in `devn[]`. Ein neuer Drucker heißt also Code in der
+GUI. Vorschlag:
+
+- **Druckertreiber als eigenes Modul** (FX-DLL, geladen mit
+  `DosLoadModule`, z. B. `\DOS\SYSTEM\PCL.PDR`, `PS.PDR`), Schnittstelle
+  „Druck-DDI“ Version 1: `pd_info` (Name, Auflösungen, Papier, Farbe
+  1/3/4 Ebenen, Duplex, Fähigkeiten), `pd_start` (Auftrag, Einstellungen
+  aus der WIN.INI/DEVMODE), `pd_page`, `pd_band` (Rasterstreifen y,
+  Zeilen, Ebenen, Zeilenlänge – genau das, was `print.c` heute schon
+  erzeugt), `pd_endpage`, `pd_end`, `pd_escape` (Durchreichen). Die
+  Ausgabe geht über den Spooler (PRINT) wie heute.
+- GDI rastert weiter selbst (eine Stelle für alle Drucker, gleiche
+  Ergebnisse wie am Bildschirm); PCL und PostScript wandern aus der GUI
+  in die beiden ersten Module, die Druckerliste kommt aus den Modulen.
+- Offen für den Nutzer: zusätzlich echte Win-3.1-Druckertreiber
+  (`HPPCL.DRV`, `PSCRIPT.DRV` …) laden? Das wäre die DDI von Windows
+  selbst (Enable/Output/StretchBlt …) – viele Drucker auf einen Schlag,
+  aber großer Aufwand und fremder Code; Vorschlag: erst die eigene
+  Druck-DDI, die Win-3.1-Treiber höchstens später.
+
+## Reihenfolge
+
+1. **Grafik** – erledigt (17.12.2026): Version 1.0, `DISPLAY$`, MGA/W32/
+   CIRRUS umgestellt, GUI nur noch gegen die DDI.
+2. **Doku Rahmen, Massenspeicher, Netz** – erledigt mit diesem Dokument
+   (keine Codeänderung nötig).
+3. **Massenspeicher `DRV_INFO`** – kleiner Schritt, alle Plattentreiber
+   bekommen ihn, MEM/SYSINFO zeigen ihn.
+4. **Druck-DDI** (Stufe 2) – PCL/PostScript als Module.
+5. Ton, Maus, Dateisysteme nach denselben Regeln beschreiben.
+
+## Rückport 5.x
+
+Grafik-DDI: `include/fapi_abi.h`, `drivers/gfxddi.h`, `kernel/apm.c`
+(`DISPLAY$`), W32.SYS/CIRRUS.SYS, `gui/gdi.c` `acc_setup` – alles
+286-tauglich. Merkliste in der CLAUDE.md von `5.x`.

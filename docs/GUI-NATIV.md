@@ -1215,6 +1215,11 @@ Gegenprobe Trio3D/2X 800×600×16 unverändert.
 
 ### 2D-Einheit (MGA.SYS, 11.12.2026)
 
+Seit 17.12.2026 über die Grafik-DDI (`docs/DDI.md`): `acc_setup` ruft
+`DISPLAY$` statt der drei Treibernamen, nach `DDI_SETUP` `DDI_INFO`
+und nutzt nur, was `caps` meldet (fremde Hauptversion: ohne Treiber).
+GUI.LOG „DDI: <Treiber>“, „2D-Einheit (DDI), Bit (hex) <caps>“.
+
 Mit `DEVICE=MGA.SYS` (Matrox, `docs/TREIBER.md`) meldet `gdi_setup` in
 den Modi über VESA (256/High/True Color) die Einheit an (`acc_setup`,
 GUI.LOG „2D-Einheit (MGA.SYS), Bit …“). Das Schattenbild bleibt

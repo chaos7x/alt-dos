@@ -39,6 +39,7 @@
  */
 #include "drvlib.h"
 #include "../include/fapi_abi.h"
+#include "gfxddi.h"
 
 unsigned long mul16(unsigned a, unsigned b);
 #pragma aux mul16 = "mul dx" __parm [__ax] [__dx] __value [__dx __ax] \
@@ -372,15 +373,10 @@ static void ioctl(struct drv_ioc __far *q)
     for (i = 0; i < n; i++)
         iob[i] = u[i];
     switch (q->fn) {
-    case MGA_INFO:
-        if (q->len < 4) {
-            q->status = DRV_ERR_CMD;
-            return;
-        }
-        ((unsigned short __far *)u)[0] = 0x3200;        /* Tseng W32     */
-        ((unsigned short __far *)u)[1] = rev;
-        q->len = 4;
-        q->status = DRV_OK;
+    case DDI_INFO:                      /* Zeiger nur 256 Farben, ab W32i */
+        ddi_info_put(q, 0x3200, rev, DDIC_FILL | DDIC_COPY |
+                     ((ready ? c_ok : rev != 0) ? DDIC_CURSOR : 0),
+                     DDIB_8 | DDIB_15 | DDIB_16 | DDIB_32, 0, "W32.SYS");
         return;
     case MGA_SETUP:
         q->status = n < sizeof(struct mga_setup) ? DRV_ERR_CMD : setup();

@@ -1158,6 +1158,17 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   IP-Anzeige), virtio-rng. Start von virtio-blk braucht das SeaBIOS-
   INT 13h nur für Bootsektor/preload.
 
+- Grafik-DDI (17.12.2026): `MGA.SYS`, `W32.SYS` und `CIRRUS.SYS`
+  beantworten denselben Auftragssatz (`DDI_*` in `include/fapi_abi.h`,
+  früher `MGA_*`, Nummern gleich) und sind für Programme unter dem
+  Namen `DISPLAY$` erreichbar (Kernel: der mit `DH_GFXREG` angemeldete
+  Treiber). `DDI_INFO` liefert zusätzlich Version, Fähigkeiten
+  (`DDIC_*`), Farbtiefen und Namen (`drivers/gfxddi.h`). GUI.LOG zeigt
+  „DDI: <Treiber>“ und „2D-Einheit (DDI), Bit (hex) <Fähigkeiten>“.
+  Geprüft in 86Box: asus386 GD5434 (0007), arb1374 W32i (0007), P3B-F
+  Millennium II AGP (000F), je 800×600×256 mit Zeiger in Hardware;
+  QEMU (cirrus, linearer Bildspeicher) zeichnet wie ohne Treiber.
+  Regeln für neue Treiber: `docs/DDI.md`.
 - Matrox `MGA.SYS` (6.6, 11.12.2026, Wunsch des Nutzers – er nutzt eine
   Millennium II): 2D-Einheit der Millennium (2064W, 102B:0519), Mystique
   (1064SG/1164SG, 051A) und Millennium II (2164W, 051B PCI, 051F AGP)
