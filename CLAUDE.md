@@ -556,7 +556,9 @@ liegen (`foreign`), `/A` mit `\DOS\FONTS` und `\DOS\GUI`, ATSYS mit
 `DOS\FONTS\`; VerInstallFile ersetzt keine FX-Programme, VIF-Werte
 berichtigt (gui/cpl.c). Alles 286-tauglich; Diskette 1 von 5.x auf Platz
 für SYS.EXE prüfen.
-(72) SETUP auf HPFS-Partition aus FDISK (main e4ff018, 15.12.2026,
+(72) erledigt 17.12.2026 (ohne UEXT2/HOSTNAME, die gibt es auf 5.x
+nicht bzw. AUTOEXEC ruft es nicht; Diskette 1 voll: HEAD/TAIL/WC/UNIQ/TR
+dafür auf Diskette 2, wie main; 6 KB frei) – SETUP auf HPFS-Partition aus FDISK (main e4ff018, 15.12.2026,
 vom Nutzer gemeldet: „UHPFS.EXE fehlt“, SETUP fragte immer wieder):
 SETUP lädt HPFS.IFS von Diskette 1 (`DRVL_IFS`) und richtet direkt auf
 HPFS ein, `is_target` nur FAT/FAT32/HPFS/leer (kein 83h), `drv_on`
@@ -728,6 +730,16 @@ Loslassen von Alt, `user_input` fragt den Umschaltzustand ab), Strg+Esc
 und `SC_TASKLIST` -> `taskmgr_key` (TASKMGR). Reiner C-Code; kommt mit
 der nächsten GUI-Übernahme. Prüfen, dass der 5.x-Kernel Alt+Tab und
 Strg+Esc durchreicht (main: nur Alt+Esc bleibt beim Kernel).
+(92) erledigt 17.12.2026 (zusammen mit (72)) – HPFS-Buchstaben in
+Plattenreihenfolge (main a728bd9, 6.6 edaa30f, vom Nutzer gemeldet:
+Setup-Diskette, HPFS auf SCSI-Einheit 0 fehlte, FAT auf Einheit 1 wurde
+C:): `cfg_hpfs_line` sucht vorab eine aktive Zeile `IFS=...HPFS.IFS`,
+`cfg_hpfs_mod` (blkmnt.c, auf main cfgboot.c/kernel.c) lädt das Modul
+dann vor allen Treibern, beim Start von HPFS ebenso (vorher nach
+BASEDEV=); Diskette 1 mit aktiver Zeile (build.sh `config.fd`), SETUP
+schreibt sie aktiv, wenn es ein HPFS-Laufwerk gibt (`hpfs_vol`). QEMU:
+Diskette 1 mit HPFS an IDE 0 und FAT an IDE 1 -> C: HPFS, Setup von vier
+Disketten auf HPFS, Neustart von HPFS.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push

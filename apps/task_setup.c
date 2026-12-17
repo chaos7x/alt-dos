@@ -50,6 +50,7 @@ static unsigned long kbs[NDISK], kb_all, done_b, total_b;
 static unsigned ndisk;                  /* Disketten laut SETUP.ID       */
 static int quit_rc = 3;
 static int want_hpfs;                   /* F4: danach in HPFS umwandeln  */
+static int tgt_hpfs;                    /* Ziel ist schon HPFS           */
 
 /* ---- Bildschirm ---- */
 static void fill(int r, unsigned char a)
@@ -213,8 +214,13 @@ static unsigned disk_id(void)
 
 static int is_target(unsigned d)
 {
-    return d != src && DosQFSInfo(d, &fi) == 0 && !(fi.flags & FSI_REMOVABLE) &&
-           fi.bsize == 512;
+    if (d == src || DosQFSInfo(d, &fi) || (fi.flags & FSI_REMOVABLE) || fi.bsize != 512)
+        return 0;
+    /* startfaehig: FAT, HPFS oder leer (FORMAT) - 5.x ohne FAT32, nicht
+       ext2/3 (leere Linux-Partition 83h, EXT2.IFS), exFAT, NTFS */
+    if (same(fi.fsname, "RAW"))
+        return fi.ptype != 0x83;
+    return same(fi.fsname, "FAT") || same(fi.fsname, "HPFS");
 }
 
 /* Programm von der Diskette (\DOS\name) mit Argumenten im Textbetrieb */
@@ -226,9 +232,17 @@ static unsigned run(const char *name, const char *a)
     scat(cmd, " ", sizeof(cmd));
     scat(cmd, a, sizeof(cmd));
     VioSetMode(0);
-    DosExecPgm(cmd, EXEC_SYNC);
+    if (DosExecPgm(cmd, EXEC_SYNC) || DosQChildRC()) {
+        /* Meldung des Programms lesen lassen (vom Nutzer gemeldet: FORMAT
+           scheiterte, Setup schaltete sofort zurueck und fragte erneut) */
+        puts("\r\nWeiter mit der EINGABETASTE ...");
+        while ((KbdCharIn() & 0xFF) != 13)
+            ;
+        VioSetMode(1);
+        return 1;
+    }
     VioSetMode(1);
-    return DosQChildRC();
+    return 0;
 }
 
 /* erste Festplatte ohne Laufwerk (leer, keine Partition) -> Nummer,
@@ -349,10 +363,7 @@ static void find_target(void)
             run("FORMAT.EXE", a);
             continue;
         }
-        if (!same(fi.fsname, "FAT")) {
-            msg("Das Ziellaufwerk hat kein FAT-Dateisystem - AT-DOS 5 braucht FAT.");
-            leave();
-        }
+        tgt_hpfs = same(fi.fsname, "HPFS");
         return;
     }
 }
@@ -702,6 +713,18 @@ static int isa_probe(unsigned drv)
     return got;
 }
 
+/* gibt es ein HPFS-Laufwerk (Ziel oder Daten)? Dann bleibt IFS=HPFS.IFS
+   aktiv; sonst nur als REM (Diskette 1 und Setup laden es fuer FORMAT) */
+static int hpfs_vol(void)
+{
+    static struct fapi_fsinfo f2;
+    unsigned d;
+    for (d = 2; d < 26; d++)
+        if (!DosQFSInfo(d, &f2) && same(f2.fsname, "HPFS"))
+            return 1;
+    return 0;
+}
+
 static int drv_on(const struct hwe *e)  /* Zustand in der CONFIG.SYS:  */
 {                                       /* 2 aktiv, 1 als REM, 0 weg   */
     int ld = drv_loaded(e->name);
@@ -716,8 +739,8 @@ static int drv_on(const struct hwe *e)  /* Zustand in der CONFIG.SYS:  */
     case C_BOX:
         return 2;
     case C_IFS:
-        if (same(e->name, "HPFS.IFS") && want_hpfs)
-            return 2;
+        if (same(e->name, "HPFS.IFS"))  /* Diskette 1 laedt es immer:  */
+            return want_hpfs || tgt_hpfs || hpfs_vol() ? 2 : 1;  /* HPFS da? */
         return e->erk == E_AN || ld ? 2 : 1;
     case C_PROTO:
         return found_net || ld ? 2 : 0;
@@ -1299,7 +1322,14 @@ void main(void)
     wait_enter();
 
     hw_read(src);
-    detect();                           /* vor find_target (PCI-Platte) */
+    detect();                           /* vor find_target: VirtIO-Platte */
+    /* HPFS.IFS von Diskette 1: HPFS-Partitionen aus FDISK formatieren
+       (UHPFS) und darauf einrichten oder aktualisieren */
+    if (!drv_loaded("HPFS.IFS")) {
+        mk(path, src, "DOS\\SYSTEM\\HPFS.IFS");
+        if (exists(path))               /* Notstart (F5): ohne CONFIG.SYS */
+            DosLoadDriver(path, DRVL_IFS);
+    }
     find_target();
     if (nhw) {
         log_read();

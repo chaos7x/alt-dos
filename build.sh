@@ -418,11 +418,11 @@ DOSFILES="$B/CONFIG.TXT CONFIG.TXT  LINUX.MAC LINUX.MAC  $B/task_dmesg.exe DMESG
        $B/task_sort.exe SORT.EXE  $B/task_fc.exe FC.EXE  $B/task_xcopy.exe XCOPY.EXE
        $B/task_format.exe FORMAT.EXE  $B/task_sys.exe SYS.EXE  $B/task_convert.exe CONVERT.EXE  $B/task_eject.exe EJECT.EXE  $B/task_devload.exe DEVLOAD.EXE
        $B/task_edit.exe EDIT.EXE  $B/task_mode.exe MODE.EXE  $B/task_fdisk.exe FDISK.EXE
-       $B/task_diskcopy.exe DISKCOPY.EXE  $B/task_subst.exe SUBST.EXE  $B/task_join.exe JOIN.EXE  $B/task_ansi.exe ANSI.EXE  $B/task_fm.exe FM.EXE  $B/task_diskcomp.exe DISKCOMP.EXE  $B/task_comp.exe COMP.EXE  $B/task_replace.exe REPLACE.EXE  $B/task_expand.exe EXPAND.EXE  $B/task_head.exe HEAD.EXE  $B/task_tail.exe TAIL.EXE  $B/task_wc.exe WC.EXE  $B/task_uniq.exe UNIQ.EXE  $B/task_tr.exe TR.EXE
+       $B/task_diskcopy.exe DISKCOPY.EXE  $B/task_subst.exe SUBST.EXE  $B/task_join.exe JOIN.EXE  $B/task_ansi.exe ANSI.EXE  $B/task_fm.exe FM.EXE  $B/task_diskcomp.exe DISKCOMP.EXE  $B/task_comp.exe COMP.EXE  $B/task_replace.exe REPLACE.EXE  $B/task_expand.exe EXPAND.EXE
        $B/task_undel.exe UNDELETE.EXE  $B/task_scandisk.exe SCANDISK.EXE
        $B/task_msd.exe MSD.EXE  $B/task_print.exe PRINT.EXE  $B/task_defrag.exe DEFRAG.EXE  $B/task_taskman.exe TASKMAN.EXE  $B/task_rbox.exe RBOX.EXE  $B/task_setup.exe SETUP.EXE"
 # \DOS\SYSTEM: was das System nachlaedt (Treiber, IFS, Pruefprogramme, Belegungen)
-SYSFILES="$B/HW.LST HW.LST  $B/drv_aha154x.sys AHA154X.SYS  $B/drv_ide.sys IDE.SYS  $B/drv_mouse.sys MOUSE.SYS  $B/drv_ncr5380.sys NCR5380.SYS  $B/drv_sb16.sys SB16.SYS
+SYSFILES="$B/HW.LST HW.LST  $B/ifs_hpfs.ifs HPFS.IFS  $B/task_uhpfs.exe UHPFS.EXE  $B/hpfsboot.bin HPFSBOOT.BIN  $B/drv_aha154x.sys AHA154X.SYS  $B/drv_ide.sys IDE.SYS  $B/drv_mouse.sys MOUSE.SYS  $B/drv_ncr5380.sys NCR5380.SYS  $B/drv_sb16.sys SB16.SYS
        $B/ifs_iso9660.ifs ISO9660.IFS  $B/task_ufat.exe UFAT.EXE
        $B/US.KBL US.KBL  $B/GB.KBL GB.KBL  $B/FR.KBL FR.KBL  $B/SP.KBL SP.KBL  $B/IT.KBL IT.KBL
        $B/DK.KBL DK.KBL  $B/NO.KBL NO.KBL  $B/SV.KBL SV.KBL  $B/PL.KBL PL.KBL"
@@ -457,7 +457,9 @@ mcopy -i $B/freedos.img ltemm/LICENSE.txt ::LTEMM.TXT
 BOXFILES="$B/freedos.img FREEDOS.IMG  $B/rbready.com RBREADY.COM  $B/rbshell.com RBSHELL.COM  $B/rbhma.sys RBHMA.SYS  $B/ltemm.exe LTEMM.EXE  ltemm/LICENSE.txt LTEMM.TXT  freedos/DOSBOX.INI DOSBOX.INI  freedos/COMMAND.COM COMMAND.COM  freedos/MEM.EXE MEM.EXE  freedos/MEM.DE MEM.DE  freedos/CTMOUSE.COM CTMOUSE.COM  freedos/README.txt README.TXT  freedos/COPYING COPYING"
 # Netz und Werkzeuge, die nicht auf Diskette 1 passen (Packprogramme, Netz-
 # werkzeuge); Zeichensaetze fuer CODEPAGE=/CHCP (freedos/cp, tools/mkcp.py)
-HDDOS="$B/task_compress.exe COMPRESS.EXE  $B/task_cut.exe CUT.EXE  $B/task_gzip.exe GZIP.EXE  $B/task_gunzip.exe GUNZIP.EXE  $B/task_tar.exe TAR.EXE  $B/task_zip.exe ZIP.EXE  $B/task_unzip.exe UNZIP.EXE  $B/task_unarj.exe UNARJ.EXE  $B/task_unzoo.exe UNZOO.EXE  $B/task_unlha.exe UNLHA.EXE  $B/task_7zdec.exe 7ZDEC.EXE  $B/task_lha.exe LHA.EXE  $B/task_arj.exe ARJ.EXE  $B/task_zoo.exe ZOO.EXE  $B/task_7za.exe 7ZA.EXE  $B/task_cat.exe CAT.EXE  $B/task_strings.exe STRINGS.EXE  $B/task_md5sum.exe MD5SUM.EXE  $B/task_sha1sum.exe SHA1SUM.EXE  $B/task_hexdump.exe HEXDUMP.EXE  $B/task_xxd.exe XXD.EXE  $B/task_loop.exe LOOP.EXE  $B/task_packdisk.exe PACKDISK.EXE  $B/task_mkdosimg.exe MKDOSIMG.EXE  $B/task_ping.exe PING.EXE  $B/task_ipconfig.exe IPCONFIG.EXE  $B/task_nslookup.exe NSLOOKUP.EXE  $B/task_nc.exe NC.EXE  $B/task_wget.exe WGET.EXE  $B/task_ftp.exe FTP.EXE  $B/task_telnet.exe TELNET.EXE  $B/task_sntp.exe SNTP.EXE  $B/task_netstat.exe NETSTAT.EXE  $B/task_firewall.exe FIREWALL.EXE  $B/task_smbcli.exe SMBCLI.EXE  $B/task_net.exe NET.EXE  $B/task_net1.exe NET1.EXE  $B/task_kinit.exe KINIT.EXE  $B/task_klist.exe KLIST.EXE  $B/task_kdestroy.exe KDESTROY.EXE  $B/task_domjoin.exe DOMJOIN.EXE  $B/task_logon.exe LOGON.EXE  $B/task_hostname.exe HOSTNAME.EXE  $B/task_diff.exe DIFF.EXE  $B/task_patch.exe PATCH.EXE  $B/task_where.exe WHERE.EXE  $B/task_du.exe DU.EXE  $B/task_df.exe DF.EXE  $B/task_touch.exe TOUCH.EXE  $B/task_tee.exe TEE.EXE  $B/task_xargs.exe XARGS.EXE  $B/task_seq.exe SEQ.EXE  $B/task_sleep.exe SLEEP.EXE  $B/task_timeout.exe TIMEOUT.EXE  $B/task_base64.exe BASE64.EXE  $B/task_sha256sum.exe SHA256SUM.EXE  $B/task_sed.exe SED.EXE  $B/task_hexedit.exe HEXEDIT.EXE  $B/task_whois.exe WHOIS.EXE  $B/task_dig.exe DIG.EXE  $B/task_free.exe FREE.EXE  $B/task_uname.exe UNAME.EXE  $B/task_at.exe AT.EXE  $B/task_ps.exe PS.EXE  $B/task_kill.exe KILL.EXE  $B/task_pstree.exe PSTREE.EXE  $B/task_top.exe TOP.EXE  $B/task_uptime.exe UPTIME.EXE  $B/task_tracert.exe TRACERT.EXE  $B/task_arp.exe ARP.EXE  $B/task_route.exe ROUTE.EXE  $B/task_curl.exe CURL.EXE  $B/task_backup.exe BACKUP.EXE  $B/task_restore.exe RESTORE.EXE"
+# HEAD/TAIL/WC/UNIQ/TR seit 17.12.2026 hier statt auf Diskette 1 (Platz
+# fuer HPFS.IFS/UHPFS/HPFSBOOT, wie main)
+HDDOS="$B/task_compress.exe COMPRESS.EXE  $B/task_cut.exe CUT.EXE  $B/task_head.exe HEAD.EXE  $B/task_tail.exe TAIL.EXE  $B/task_wc.exe WC.EXE  $B/task_uniq.exe UNIQ.EXE  $B/task_tr.exe TR.EXE  $B/task_gzip.exe GZIP.EXE  $B/task_gunzip.exe GUNZIP.EXE  $B/task_tar.exe TAR.EXE  $B/task_zip.exe ZIP.EXE  $B/task_unzip.exe UNZIP.EXE  $B/task_unarj.exe UNARJ.EXE  $B/task_unzoo.exe UNZOO.EXE  $B/task_unlha.exe UNLHA.EXE  $B/task_7zdec.exe 7ZDEC.EXE  $B/task_lha.exe LHA.EXE  $B/task_arj.exe ARJ.EXE  $B/task_zoo.exe ZOO.EXE  $B/task_7za.exe 7ZA.EXE  $B/task_cat.exe CAT.EXE  $B/task_strings.exe STRINGS.EXE  $B/task_md5sum.exe MD5SUM.EXE  $B/task_sha1sum.exe SHA1SUM.EXE  $B/task_hexdump.exe HEXDUMP.EXE  $B/task_xxd.exe XXD.EXE  $B/task_loop.exe LOOP.EXE  $B/task_packdisk.exe PACKDISK.EXE  $B/task_mkdosimg.exe MKDOSIMG.EXE  $B/task_ping.exe PING.EXE  $B/task_ipconfig.exe IPCONFIG.EXE  $B/task_nslookup.exe NSLOOKUP.EXE  $B/task_nc.exe NC.EXE  $B/task_wget.exe WGET.EXE  $B/task_ftp.exe FTP.EXE  $B/task_telnet.exe TELNET.EXE  $B/task_sntp.exe SNTP.EXE  $B/task_netstat.exe NETSTAT.EXE  $B/task_firewall.exe FIREWALL.EXE  $B/task_smbcli.exe SMBCLI.EXE  $B/task_net.exe NET.EXE  $B/task_net1.exe NET1.EXE  $B/task_kinit.exe KINIT.EXE  $B/task_klist.exe KLIST.EXE  $B/task_kdestroy.exe KDESTROY.EXE  $B/task_domjoin.exe DOMJOIN.EXE  $B/task_logon.exe LOGON.EXE  $B/task_hostname.exe HOSTNAME.EXE  $B/task_diff.exe DIFF.EXE  $B/task_patch.exe PATCH.EXE  $B/task_where.exe WHERE.EXE  $B/task_du.exe DU.EXE  $B/task_df.exe DF.EXE  $B/task_touch.exe TOUCH.EXE  $B/task_tee.exe TEE.EXE  $B/task_xargs.exe XARGS.EXE  $B/task_seq.exe SEQ.EXE  $B/task_sleep.exe SLEEP.EXE  $B/task_timeout.exe TIMEOUT.EXE  $B/task_base64.exe BASE64.EXE  $B/task_sha256sum.exe SHA256SUM.EXE  $B/task_sed.exe SED.EXE  $B/task_hexedit.exe HEXEDIT.EXE  $B/task_whois.exe WHOIS.EXE  $B/task_dig.exe DIG.EXE  $B/task_free.exe FREE.EXE  $B/task_uname.exe UNAME.EXE  $B/task_at.exe AT.EXE  $B/task_ps.exe PS.EXE  $B/task_kill.exe KILL.EXE  $B/task_pstree.exe PSTREE.EXE  $B/task_top.exe TOP.EXE  $B/task_uptime.exe UPTIME.EXE  $B/task_tracert.exe TRACERT.EXE  $B/task_arp.exe ARP.EXE  $B/task_route.exe ROUTE.EXE  $B/task_curl.exe CURL.EXE  $B/task_backup.exe BACKUP.EXE  $B/task_restore.exe RESTORE.EXE"
 CPFILES=""
 for f in freedos/cp/CP*.FNT; do CPFILES="$CPFILES $f $(basename $f)"; done
 # Diskette 1 (startfaehig, Notfall, wie 6.x): System, \DOS, \DOS\SYSTEM mit
@@ -496,8 +498,9 @@ add_extra "$B/task_play.exe PLAY.EXE  $B/task_mixer.exe MIXER.EXE  $B/task_awelo
 # \DOS, der Dienst REGSRV (startet bei Bedarf) in \DOS\SYSTEM
 add_extra "$B/task_reg.exe REG.EXE  $B/task_gpupdate.exe GPUPDATE.EXE  $B/task_regedit.exe REGEDIT.EXE" "DOS/"
 add_extra "$B/task_regsrv.exe REGSRV.EXE" "DOS/SYSTEM/"
-# HPFS (Rueckport von main 6.6, 14.12.2026): Modul, nicht auf Diskette 1
-add_extra "$B/ifs_hpfs.ifs HPFS.IFS  $B/task_uhpfs.exe UHPFS.EXE  $B/hpfsboot.bin HPFSBOOT.BIN" "DOS/SYSTEM/"
+# HPFS (Rueckport von main 6.6, 14.12.2026): seit 17.12.2026 auf Diskette 1
+# (SYSFILES, wie main e4ff018): SETUP formatiert HPFS-Partitionen aus FDISK
+# und richtet darauf ein
 # x87-Emulator (Rueckport von main 6.6, 17.12.2026, Merkliste (78)):
 # SETUP schaltet ihn ohne 287 frei (treiber.def NOFPU)
 add_extra "$B/drv_emu387.sys EMU387.SYS" "DOS/SYSTEM/"
@@ -509,6 +512,12 @@ for f in $B/icons/*.ICO; do add_extra "$f $(basename $f)" "DOS/"; done  # Window
 for f in fonts/*.TTF fonts/OFL.TXT fonts/README.txt; do add_extra "$f $(basename $f | tr a-z A-Z)" "DOS/FONTS/"; done
 add_extra "$B/hallow.exe HALLOW.EXE  $B/task_gtest.exe GTEST.EXE  $B/task_farben.exe FARBEN.EXE" "DEMO/"
 TARGET="-i $IMG" TO="::" copy_files
+# Diskette 1 laedt HPFS.IFS: HPFS-Partitionen bekommen beim Start von
+# Diskette ihre Buchstaben in Plattenreihenfolge (wie main 6.6,
+# 17.12.2026, cfg_hpfs_line); Festplattenabbilder behalten die REM-Zeile
+sed 's/^REM IFS=HPFS\.IFS/IFS=HPFS.IFS/' $B/CONFIG.SYS > $B/config.fd
+grep -q '^IFS=HPFS\.IFS' $B/config.fd || { echo "build.sh: REM IFS=HPFS.IFS fehlt in CONFIG.SYS"; exit 1; }
+mcopy -o -i $IMG $B/config.fd ::CONFIG.SYS
 mcopy -i $IMG $B/atsys.com ::ATSYS.COM
 # Startdatei der Diskette 1 ruft SETUP auf (SETUP laesst die Zeile weg)
 { cat AUTOEXEC.CMD; printf 'SETUP /START\r\n'; } > $B/autoexec.fd

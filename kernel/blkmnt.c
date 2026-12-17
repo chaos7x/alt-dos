@@ -224,19 +224,66 @@ const char * __far cfg_drvpath(const char *v)
     return v;
 }
 
-/* Start von HPFS: das Modul gleich nach den BASEDEV=-Zeilen laden, nicht
-   erst bei seiner IFS=-Zeile - sonst ist C: fuer DEVICE=-Zeilen davor,
-   die nicht mehr vorgeladen sind, noch nicht lesbar (cfg_drvpath) */
-int __far cfg_hpfs_mod(int ses)        /* -> 1 = selbst geladen        */
+/* Aktive Zeile IFS=...HPFS.IFS (vorab gesucht)? -> 1 und der Wert (Pfad)
+   in out. Wie main 6.6 (17.12.2026, cfgboot.c): config_sys laedt das
+   Modul dann vor allen Treibern, HPFS-Partitionen bekommen ihre
+   Buchstaben in der Reihenfolge der Platten, nicht erst hinter allen
+   FAT-Laufwerken (vom Nutzer gemeldet: Setup-Diskette, HPFS auf Einheit 0
+   fehlte, FAT auf Einheit 1 wurde C:). Nicht im Notstart und mit F8;
+   [MENU]-Abschnitte beachtet die Suche nicht. */
+static int cfg_hpfs_line(unsigned sel, int size, char *out, unsigned max)
+{
+    static const char nm[] = "HPFS.IFS";
+    const char __far *c = (const char __far *)((unsigned long)sel << 16);
+    unsigned p = 0, i, b, e, k;
+    if (boot_f5 || boot_f8 == 1)
+        return 0;
+    while (size > 0 && p + 4 <= (unsigned)size) {
+        if ((p == 0 || c[p - 1] == '\n') && (c[p] | 32) == 'i' &&
+            (c[p + 1] | 32) == 'f' && (c[p + 2] | 32) == 's') {
+            for (i = p + 3; i < (unsigned)size && (c[i] == ' ' || c[i] == '\t'); i++)
+                ;
+            if (i < (unsigned)size && c[i] == '=') {
+                while (++i < (unsigned)size && (c[i] == ' ' || c[i] == '\t'))
+                    ;
+                for (b = e = i; e < (unsigned)size && c[e] > ' '; e++)
+                    if (c[e] == '\\' || c[e] == ':')
+                        b = e + 1;      /* Anfang des Dateinamens       */
+                for (k = 0; k < 8 && b + k < e && cup(c[b + k]) == nm[k]; k++)
+                    ;
+                if (k == 8 && b + 8 == e && e - i < max) {
+                    for (k = 0; i + k < e; k++)
+                        out[k] = c[i + k];
+                    out[k] = 0;
+                    return 1;
+                }
+            }
+        }
+        p++;
+    }
+    return 0;
+}
+
+/* Start von HPFS: das Modul vor allen Treibern laden (bis 17.12.2026
+   nach den BASEDEV=-Zeilen), nicht erst bei seiner IFS=-Zeile - sonst
+   ist C: fuer DEVICE=-Zeilen davor, die nicht mehr vorgeladen sind, noch
+   nicht lesbar (cfg_drvpath). Ebenso bei einer aktiven Zeile
+   IFS=HPFS.IFS (cfg_hpfs_line). buf: freier Zeilenpuffer (128 Byte),
+   sel/size: CONFIG.SYS. -> 1 = selbst geladen, Name in buf */
+int __far cfg_hpfs_mod(int ses, unsigned sel, int size, char *buf)
 {
     int i;
-    if (!boot_hpfs)
+    if (boot_hpfs)
+        ccopy(buf, "HPFS.IFS", 128);
+    else if (!cfg_hpfs_line(sel, size, buf, 128))
         return 0;
     for (i = 0; i < nifsmod && !(ifsmod[i].classes & IFS_CLASS_DISK); i++)
         ;
     if (i == nifsmod) {
-        kf_vio_kputs(ses, "\xFE IFS=HPFS.IFS\n");
-        kf_load_driver("HPFS.IFS", 1);
+        kf_vio_kputs(ses, "\xFE IFS=");
+        kf_vio_kputs(ses, buf);
+        kf_vio_kputs(ses, "\n");
+        kf_load_driver(cfg_drvpath(buf), 1);
         return 1;
     }
     return 0;

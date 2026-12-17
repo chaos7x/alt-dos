@@ -6501,20 +6501,17 @@ static void config_sys(void)
         "MENUDEFAULT", "MENUCOLOR", "SUBMENU", "INCLUDE", "DRIVPARM", 0
     };
     unsigned p, n;
-    int size, dev0, i, pass, p_hpfs = 0, hp_auto = 0;
+    int size, dev0, i, pass, hp_auto = 0;
     char *v;
 
     cfg_wait(boot_session);             /* F5/F8 (k2misc.c)              */
     size = read_cfg("\\CONFIG.SYS");
     if (size < 0)
         return;
+    if (cfg_hpfs_mod(boot_session, cfg_sel, size, line))  /* HPFS-Modul vor */
+        hp_auto = cfg_dupifs(line);                       /* den Treibern   */
     for (pass = 0; pass < 2; pass++)    /* erst BASEDEV=, dann der Rest  */
     for (p = 0; next_line(&p, (unsigned)size, line); ) {
-        if (pass && p_hpfs == 0) {      /* HPFS-Start: Modul vor DEVICE= */
-            p_hpfs = 1;
-            if (cfg_hpfs_mod(boot_session))
-                hp_auto = cfg_dupifs("HPFS.IFS");
-        }
         if (line[0] == ';' || cfg_skip(line, pass, boot_session))
             continue;
         for (v = line; *v && *v != '='; v++)
@@ -6646,7 +6643,6 @@ static void config_sys(void)
         }
     }
     cfg_release();
-    cfg_hpfs_mod(boot_session);
     mount_mods();                       /* Partitionen fuer IFS-Module   */
     cd_drives();
 }
