@@ -679,6 +679,15 @@ ausgelagertes Datensegment P=0 und wird beim Zugriff nachgeladen); außerdem (78
 (82), (83) – (82)/(83) erledigt 17.12.2026 (`docs/VERSIONEN.md`
 „Nachträge“, dazu LDT 256 unter 3 MB und vio.c in KTEXT3). Mit jeder weiteren GUI-Übernahme `gui/` wieder ganz von main
 nehmen und nur build.sh (ohne `-DCPU386`) anpassen.
+(87) GUI-Feinschliff (main 5c5a19c, 17.12.2026): gui/gdi.c `gfx_fbase`
+Basiseinheit x aus „A..Za..z“/52 (MSINFO aus Word 6 zu schmal),
+gui/user.c Beschriftung minimierter Fenster in MS Sans Serif 8 (`ic_font`),
+PROGMAN Klassensymbole GRUPPE.ICO/PROGMAN.ICO (tools/mkicons.py neu
+gezeichnet), DRUCKMAN zeigt den Standarddrucker; auf main liegt
+DRUCKMAN.EXE jetzt auf Diskette 5 – hier die Disketteneinteilung prüfen.
+Reiner C-Code, 286-tauglich; kommt mit der nächsten GUI-Übernahme
+(`gui/` ganz von main) mit, Programme apps/task_progman.c,
+apps/task_druckman.c einzeln.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
