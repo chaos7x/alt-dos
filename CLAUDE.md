@@ -811,6 +811,11 @@ DGROUP 65.362 Byte – auf 5.x mit -2 neu messen), task_uext.c `boff` in
 rd_secs/wr_secs, uext_boot.c `bt_load`/`bt_inst`, uext_fmt.c `f_hook`,
 task_convert.c `need_ext`/`cfg_ext` und /FS:EXT2|EXT3, build.sh
 UEXTCV in HDSYS5. Reine C-Logik, 286-tauglich; kommt mit (97).
+  Rückweg ext -> FAT16/FAT32 (main 6486828): apps/uext_tofat.c
+  (/TO16|/TO32 [/NOEA], braucht bootcode.h mit BOOT32 – auf 5.x nur
+  FAT16, wie uhpfs_tofat.c mit NOFAT32 weichen), UEXTCV ohne Prüfung
+  (`#ifndef UEXT_CV` in task_uext.c, do_boot in uext_boot.c),
+  task_convert.c Zweig fsname EXT bei /FS:FAT16|FAT32.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
