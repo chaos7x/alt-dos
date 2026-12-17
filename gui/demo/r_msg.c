@@ -515,6 +515,134 @@ static void t_nest(HINSTANCE hi)
     if (o) DestroyWindow(o);
 }
 
+/* Access 2.0 (Aufklapplisten im Formular, 17.12.2026): Das Bereichsfenster
+   S im MDI-Kind K antwortet auf WM_NCHITTEST mit HTTRANSPARENT, der Klick
+   gehoert dann K; das Feld E in S behaelt den Fokus (Klick in das schon
+   aktive Kind). K zeigt in WM_LBUTTONDOWN eine Liste P mit SetWindowPos
+   (SWP_SHOWWINDOW | SWP_NOACTIVATE), faengt die Maus und wartet mit
+   GetKeyState auf das Loslassen: Windows 3.1 gibt das schon wartende
+   WM_LBUTTONUP an P und meldet die Taste gedrueckt, bis es abgeholt ist. */
+static HWND ac_f, ac_k, ac_s, ac_e, ac_p, ac_up;
+static int ac_nch, ac_dn, ac_key, ac_act, ac_vis;
+static LPARAM ac_lp;
+static POINT ac_pt;
+LRESULT CALLBACK __export AccKProc(HWND h, UINT m, WPARAM w, LPARAM l)
+{
+    if (m == WM_LBUTTONDOWN && h == ac_k && ac_dn == 0) {
+        MSG q;
+        DWORD t0;
+        ac_dn = 'K';
+        ac_p = CreateWindow("R_AccS", NULL, WS_POPUP | WS_BORDER,
+                            ac_pt.x - 20, ac_pt.y + 30, 80, 60, h, 0, inst, NULL);
+        SetWindowPos(ac_p, 0, 0, 0, 0, 0, SWP_SHOWWINDOW | SWP_NOACTIVATE |
+                     SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER);
+        ac_act = GetActiveWindow() == ac_f;
+        ac_vis = IsWindowVisible(ac_p);
+        SetCapture(ac_p);
+        ac_key = GetKeyState(VK_LBUTTON) < 0;
+        t0 = GetTickCount();
+        while (GetKeyState(VK_LBUTTON) < 0 && GetTickCount() - t0 < 2000UL) {
+            if (PeekMessage(&q, 0, 0, 0, PM_REMOVE)) {
+                if (q.message == WM_LBUTTONUP) {
+                    ac_up = q.hwnd;
+                    ac_lp = q.lParam;
+                }
+                DispatchMessage(&q);
+            } else
+                Yield();
+        }
+        ReleaseCapture();
+        return 0;
+    }
+    return DefMDIChildProc(h, m, w, l);
+}
+LRESULT CALLBACK __export AccSProc(HWND h, UINT m, WPARAM w, LPARAM l)
+{
+    if (h == ac_s) {
+        if (m == WM_NCHITTEST) {
+            ac_nch++;
+            return -1;                  /* HTTRANSPARENT            */
+        }
+        if (m == WM_LBUTTONDOWN && !ac_dn)
+            ac_dn = 'S';
+    }
+    return DefWindowProc(h, m, w, l);
+}
+static void t_access(HINSTANCE hi)
+{
+    static WNDCLASS wc;
+    CLIENTCREATESTRUCT cc;
+    MDICREATESTRUCT mc;
+    HWND cl;
+    MSG m;
+    DWORD t0;
+    POINT o;
+    lg_group("USER.Durch");
+    wc.lpfnWndProc = AccKProc; wc.hInstance = hi;
+    wc.hCursor = LoadCursor(0, IDC_ARROW);
+    wc.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1);
+    wc.lpszClassName = "R_AccK";
+    RegisterClass(&wc);
+    wc.lpfnWndProc = AccSProc;
+    wc.lpszClassName = "R_AccS";
+    RegisterClass(&wc);
+    ac_f = CreateWindow("R_MdiF", "Access", WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN | WS_VISIBLE,
+                        20, 20, 420, 300, 0, 0, hi, NULL);
+    cc.hWindowMenu = 0;
+    cc.idFirstChild = 500;
+    cl = CreateWindow("MDICLIENT", NULL, WS_CHILD | WS_CLIPCHILDREN | WS_VISIBLE,
+                      0, 0, 400, 250, ac_f, (HMENU)1, hi, (LPSTR)&cc);
+    mdi_cl = cl;                        /* FrameProc                */
+    mc.szClass = "R_AccK";
+    mc.szTitle = "Formular";
+    mc.hOwner = hi;
+    mc.x = 10; mc.y = 10; mc.cx = 300; mc.cy = 200;
+    mc.style = 0; mc.lParam = 0;
+    ac_k = (HWND)SendMessage(cl, WM_MDICREATE, 0, (LPARAM)(LPSTR)&mc);
+    ac_s = CreateWindow("R_AccS", NULL, WS_CHILD | WS_VISIBLE,
+                        0, 20, 280, 140, ac_k, (HMENU)2, hi, NULL);
+    ac_e = CreateWindow("EDIT", "feld", WS_CHILD | WS_VISIBLE | WS_BORDER,
+                        10, 10, 100, 20, ac_s, (HMENU)3, hi, NULL);
+    SetActiveWindow(ac_f);
+    pump();
+    SetFocus(ac_e);
+    pump();
+    lg_yes("vorher.Fokus.E", GetFocus() == ac_e);
+    ac_nch = 0; ac_dn = 0; ac_key = 0; ac_act = 0; ac_vis = 0;
+    ac_up = 0; ac_lp = 0; ac_p = 0;
+    o.x = 200; o.y = 100;               /* in S, neben E            */
+    ClientToScreen(ac_s, &o);
+    ac_pt = o;
+    click_at(ac_s, 200, 100);
+    t0 = GetTickCount();
+    while (GetTickCount() - t0 < 1500UL) {
+        while (PeekMessage(&m, 0, 0, 0, PM_REMOVE)) {
+            TranslateMessage(&m);
+            DispatchMessage(&m);
+        }
+        Yield();
+    }
+    lg_yes("S.NCHITTEST", ac_nch > 0);
+    lg_num("LBDOWN.an", ac_dn);             /* 'K' = 75                 */
+    lg_yes("Fokus.E", GetFocus() == ac_e);
+    lg_yes("K.aktiv", (HWND)LOWORD(SendMessage(cl, WM_MDIGETACTIVE, 0, 0)) == ac_k);
+    lg_yes("Liste.sichtbar", ac_vis);
+    lg_yes("Liste.nichtaktiv", ac_act);
+    lg_yes("Fang.Taste.unten", ac_key);
+    lg_yes("Fang.LBUP.Liste", ac_up != 0 && ac_up == ac_p);
+    if (ac_p) {
+        o = ac_pt;
+        ScreenToClient(ac_p, &o);
+        lg_yes("Fang.LBUP.lParam", ac_up && LOWORD(ac_lp) == (WORD)o.x &&
+               HIWORD(ac_lp) == (WORD)o.y);
+        lg_yes("Liste.zuletzt.sichtbar", IsWindowVisible(ac_p));
+        DestroyWindow(ac_p);
+    }
+    lg_yes("Fenster.aktiv", GetActiveWindow() == ac_f);
+    DestroyWindow(ac_f);
+    pump();
+}
+
 int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
 {
     WNDCLASS wc;
@@ -699,6 +827,7 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     t_unter(hi);
     t_expose(hi);
     t_nest(hi);
+    t_access(hi);
     lg_close();
     return 0;
 }

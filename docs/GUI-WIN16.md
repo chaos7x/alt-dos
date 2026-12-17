@@ -4965,6 +4965,37 @@ TYPELIB.DLL im Suchweg) führt ein deutsches VBA-Makro aus
 schreibt TYPELIB jede Namenssuche (IsName, FindName, Bind,
 GetIDsOfNames, Invoke) ins GUI.LOG.
 
+## Access 2.0: Aufklapplisten im Formular (17.12.2026, 6.6)
+
+Vom Nutzer gemeldet: im Nordwind-Formular „Artikel“ öffneten weder der
+Pfeil noch F4 die Listen (Lieferant, Kategorie), Klicks in andere Felder
+wirkten nicht. Gemessen mit SPY in WfW 3.11, vier Abweichungen
+(Messfall R_MSG „USER.Durch.*“, `docs/WIN16-TEST.md`):
+- **WM_NCHITTEST**: Das Bereichsfenster (OFormSub) antwortet mit
+  HTTRANSPARENT (-1), der Klick gehört dem Formular (OForm). Die
+  Hauptschleife bestimmt das Ziel weiter selbst; `q_route` in
+  `gui/user.c` fragt beim Abholen (im Task) Fenster von Win16-Programmen
+  mit WM_NCHITTEST und nimmt bei -1 das Geschwister darunter bzw. den
+  Elternteil (`ht_route`, bis 8 Stufen). WM_SETCURSOR geht ebenso an das
+  gefundene Fenster. DefWindowProc beantwortet WM_NCHITTEST jetzt.
+- **Fang beim Abholen**: Hält ein Fenster des Tasks die Maus, gehen auch
+  schon wartende Mausnachrichten an dieses Fenster (lParam neu,
+  Doppelklick ohne CS_DBLCLKS als WM_LBUTTONDOWN) – Access setzt
+  SetCapture erst in WM_LBUTTONDOWN, das WM_LBUTTONUP lag schon da.
+- **GetKeyState** der Maustasten folgt den abgeholten Nachrichten
+  (`mkey`), solange noch Mausnachrichten in der Schlange des Tasks
+  liegen; GetAsyncKeyState bleibt beim Ist-Zustand.
+- **SetWindowPos mit SWP_SHOWWINDOW** zeigt über ShowWindow(SW_SHOWNA),
+  wenn SWP_NOACTIVATE gesetzt ist, sonst SW_SHOW. Vorher wurde die Liste
+  (ODCombo) aktiv, und Access schloss sie über seinen CBT-Haken.
+- Klick in das schon aktive MDI-Kind, in dem der Fokus liegt, ändert
+  den Fokus nicht mehr (`mdi_click_act` in `gui/mdi.c`).
+Unter `GUITRACE=1` mit F11 (Vollspur) schreibt GUI.LOG jetzt auch
+SetWindowPos („SWP“, Fenster, Flags) und ShowWindow („SW“).
+Geprüft in QEMU (Liste öffnet, Auswahl wird übernommen, F4, Klick in
+andere Felder; RUNALL ohne neue Abweichung); reine Programmlogik, daher
+ohne 86Box-Lauf.
+
 ## Verlauf aus CLAUDE.md
 
 Aus CLAUDE.md hierher verschoben (08.12.2026, Wunsch des Nutzers: CLAUDE.md

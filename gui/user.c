@@ -1680,6 +1680,8 @@ static int msg_ok(HWND filt, WORD lo, WORD hi, HWND h, WORD msg)
 #define WM_GETMINMAXINFO 0x0024
 #define HTCLIENT_ 1                     /* wie HTCLIENT/HTSIZE unten     */
 #define HTSIZE_   0x100
+static BYTE mkey;                       /* Maustasten der zuletzt abgeholten */
+                                        /* Mausnachricht (GetKeyState)    */
 static HWND sc_h;                       /* WM_SETCURSOR vorgemerkt       */
 static WORD sc_ht, sc_msg;
 static HWND mc_h;                       /* Klick vorgemerkt: beim Abholen */
@@ -1735,6 +1737,9 @@ static int cur_wants(int t)
            (mv_req && (w = wptr(mv_req)) != 0 && task_win(w) == t) ||
            (mm_req && (w = wptr(mm_req)) != 0 && task_win(w) == t);
 }
+static HWND ht_route(HWND h, short x, short y);
+static void q_route(int t);
+static short hittest(struct wnd FAR *w, short x, short y);
 /* Vorgemerktes fuer Task t erledigen */
 static void cur_pending(int t)
 {
@@ -1753,8 +1758,14 @@ static void cur_pending(int t)
     } else if (mv_req && !wptr(mv_req))
         mv_req = 0;
     if (sc_h && (w = wptr(sc_h)) != 0 && task_win(w) == t) {
-        HWND h = sc_h;
+        HWND h = sc_h, o = sc_h;
         sc_h = 0;
+        if (!capture && (h = ht_route(o, mpos.x, mpos.y)) != o) {
+            struct wnd FAR *u = wptr(h);        /* HTTRANSPARENT: darunter */
+            if (!u)
+                return;
+            sc_ht = ht_win(hittest(u, mpos.x, mpos.y));
+        }
         send_msg(h, WM_SETCURSOR, h, MAKELONG(sc_ht, sc_msg));
     } else if (sc_h && !wptr(sc_h))
         sc_h = 0;
@@ -1853,6 +1864,8 @@ BOOL user_get_msg(MSG FAR *m, HWND filt, WORD lo, WORD hi, int remove, int wait)
         process_sent(t);
         if (sc_h || mm_req)
             cur_pending(t);
+        if (k->rt != k->qt || (capture && k->qh != k->qt))
+            q_route(t);
         if (k->qh != k->qt) {
             MSG FAR *q = &TQ(k)[k->qh];
             /* veraltet: Windows schickt WM_ACTIVATE/WM_SETFOCUS sofort, hier
@@ -1890,6 +1903,8 @@ BOOL user_get_msg(MSG FAR *m, HWND filt, WORD lo, WORD hi, int remove, int wait)
                 kmsg_lp = (sh & KBDSHIFT_SHIFT ? 0x02000000UL : 0) |
                           (sh & KBDSHIFT_CTRL ? 0x04000000UL : 0) |
                           (sh & KBDSHIFT_ALT ? 0x20000000UL : 0);
+                if (remove)                     /* GetKeyState: Stand dieser */
+                    mkey = (BYTE)(m->wParam & 3);   /* Nachricht (Windows)   */
                 if (remove && mc_h && m->hwnd == mc_h && m->message == mc_m &&
                     m->lParam == mc_lp) {
                     mc_h = 0;
@@ -1995,6 +2010,86 @@ static HWND win_at(short x, short y)
             b = w;
     }
     return b ? child_at(HW(b - ww), x, y) : 0;
+}
+
+/* Fenster unter x/y wie Windows 3.1: WM_NCHITTEST an das Fenster, das die
+   Hauptschleife gefunden hat (nur Kinder eines Win16-Tasks, im Task -
+   synchron geht es nur dort). Antwortet es HTTRANSPARENT, bekommt die
+   Maus das naechste Geschwister darunter, sonst der Elternteil (SPY in
+   WfW 3.11: Access 2.0 laesst so Klicks auf seine Formularbereiche ans
+   Formular durch, das die Felder und Aufklapplisten selbst fuehrt). */
+static HWND ht_route(HWND h, short x, short y)
+{
+    short n, i;
+    for (n = 0; n < 8; n++) {
+        struct wnd FAR *w = wptr(h), FAR *b = 0;
+        if (!w || !(w->style & WS_CHILD) || task_win(w) != cur_task ||
+            px_is_inst(w->hinst))
+            return h;
+        if ((short)send_msg(h, 0x0084, 0, MAKELONG(x, y)) != -1)
+            return h;
+        if ((w = wptr(h)) == 0)
+            return h;
+        for (i = 0; i < NWND; i++) {            /* Geschwister darunter  */
+            struct wnd FAR *c = &ww[i];
+            if (c == w || !c->used || !c->visible || !(c->style & WS_CHILD) ||
+                c->parent != w->parent || c->z >= w->z || !rhit(&c->wr, x, y) ||
+                (c->style & WS_DISABLED))
+                continue;
+            if (!b || c->z > b->z)
+                b = c;
+        }
+        h = b ? child_at(HW(b - ww), x, y) : w->parent;
+    }
+    return h;
+}
+
+/* Mausnachrichten in der Schlange von Task t beim Abholen ihrem Fenster
+   zuordnen wie die Systemschlange von Windows 3.1: hat ein Fenster des
+   Tasks inzwischen die Maus eingefangen (SetCapture), bekommt es auch,
+   was vorher schon anstand (SPY in WfW 3.11: Access 2.0 faengt beim Klick
+   auf den Pfeil die Maus mit seiner Aufklappliste ein, das Loslassen
+   kommt dort an - bei uns ging es an das Formular, Access sah die Taste
+   oben und klappte die Liste nicht auf); sonst WM_NCHITTEST (ht_route).
+   k->rt merkt, bis wohin geprueft ist - doppelt geprueft schadet nicht */
+static void q_route(int t)
+{
+    struct wtask *k = &wt[t];
+    WORD qh = k->qh, n = (k->qt + NQ - qh) % NQ, d = (k->rt + NQ - qh) % NQ, i;
+    struct wnd FAR *cw = capture ? wptr(capture) : 0;
+    if (cw && (task_win(cw) != t || px_is_inst(cw->hinst)))
+        cw = 0;
+    if (d > n)
+        d = 0;
+    for (i = cw ? 0 : d; i < n; i++) {
+        MSG FAR *q = &TQ(k)[(qh + i) % NQ];
+        HWND o = q->hwnd, h;
+        struct wnd FAR *w;
+        if (q->message < 0x0200 || q->message > 0x0209 || !o || o == capture)
+            continue;
+        if (cw) {                               /* eingefangen            */
+            q->hwnd = capture;
+            q->lParam = MAKELONG(q->pt.x - cw->cr.left, q->pt.y - cw->cr.top);
+            continue;
+        }
+        h = ht_route(o, q->pt.x, q->pt.y);
+        if (k->qh != qh)                        /* Schlange veraendert    */
+            return;
+        if (h == o || (w = wptr(h)) == 0)
+            continue;
+        q = &TQ(k)[(qh + i) % NQ];
+        if ((q->message == 0x0203 || q->message == 0x0206 || q->message == 0x0209) &&
+            !(w->cls && (cl[w->cls - 1].style & 0x0008)))
+            q->message--;                       /* ohne CS_DBLCLKS: ...DOWN */
+        q->hwnd = h;
+        q->lParam = MAKELONG(q->pt.x - w->cr.left, q->pt.y - w->cr.top);
+        if (mc_h == o && (mc_m == q->message || mc_m == q->message + 1)) {
+            mc_h = h;                           /* Klick vorgemerkt       */
+            mc_m = q->message;
+            mc_lp = q->lParam;
+        }
+    }
+    k->rt = (qh + n) % NQ;
 }
 
 #define HTCLIENT 1
@@ -3373,6 +3468,10 @@ BOOL API ShowWindow(HWND h, short cmd)
 {
     struct wnd FAR *w = wptr(h);
     BYTE was;
+    if (w16_trace == 2) {                       /* Vollspur: Fenster, Art */
+        static const char __far t1[] = "SW ", t2[] = " c ";
+        glogfn(t1, h); glogfn(t2, cmd);
+    }
     win_gen++;                                  /* Lage/Sichtbarkeit: DCs neu */
     if (!w)
         return 0;
@@ -3719,6 +3818,10 @@ BOOL API MoveWindow(HWND h, short x, short y, short cx, short cy, BOOL rep)
 BOOL API SetWindowPos(HWND h, HWND after, short x, short y, short cx, short cy, WORD f)
 {
     struct wnd FAR *w = wptr(h), FAR *p;
+    if (w16_trace == 2) {                       /* Vollspur: Fenster, Flags */
+        static const char __far t1[] = "SWP ", t2[] = " f ";
+        glogfn(t1, h); glogfn(t2, f);
+    }
     if (!w) return 0;
     p = (w->style & WS_CHILD) ? wptr(w->parent) : 0;
     /* Rang unter Geschwistern (Kindfenster; oberste ordnet activate):
@@ -3773,7 +3876,10 @@ BOOL API SetWindowPos(HWND h, HWND after, short x, short y, short cx, short cy, 
     /* nur Zeigen/Verstecken: das meldet ShowWindow selbst */
     if (!((f & 0xC0) && (f & 0x27) == 7))
         wpos_geo(h, x, y, cx, cy, f, !(f & 4));
-    if (f & 0x40) ShowWindow(h, 5);             /* SWP_SHOWWINDOW       */
+    /* SWP_SHOWWINDOW, mit SWP_NOACTIVATE ohne Aktivieren (SW_SHOWNA):
+       Access 2.0 zeigt seine Aufklappliste so und schliesst sie wieder,
+       sobald sie aktiv wird (CBT-Haken) */
+    if (f & 0x40) ShowWindow(h, (f & 0x10) ? 8 : 5);
     if (f & 0x80) ShowWindow(h, 0);
     return 1;
 }
@@ -4462,6 +4568,8 @@ LONG API DefWindowProc(HWND h, WORD m, WORD wp, DWORD lp)
         SetBkColor(wp, GetSysColor_c(5));       /* COLOR_WINDOW          */
         SetTextColor(wp, GetSysColor_c(8));     /* COLOR_WINDOWTEXT      */
         return GetStockObject(0);               /* WHITE_BRUSH           */
+    case 0x0084:                                /* WM_NCHITTEST: Trefferstelle */
+        return (LONG)(short)ht_win(hittest(w, LOWORD(lp), HIWORD(lp)));
     case 0x0083:                                /* WM_NCCALCSIZE: Fenster- -> Arbeitsbereich */
         if (lp) {
             RECT FAR *q = (RECT FAR *)lp;
@@ -5185,6 +5293,24 @@ LONG API SendDlgItemMessage(HWND p, short id, WORD m, WORD wp, DWORD lp)
 HWND API SetCapture(HWND h) { HWND o = capture; capture = h; return o; }
 void API ReleaseCapture(void) { if (capture) mm_fake = 1; capture = 0; }
 HWND API GetCapture(void) { return capture; }
+/* Maustasten fuer GetKeyState wie Windows 3.1: der Stand der zuletzt
+   abgeholten Mausnachricht, solange noch welche anstehen - sonst der
+   jetzige. Access 2.0 haelt den Pfeil seiner Aufklappliste gedrueckt,
+   bis GetKeyState die Taste oben meldet, und liest dazwischen die
+   Schlange; bei uns war der Klick laengst vorbei (Taste oben), bevor
+   Access das Loslassen abgeholt hatte - die Liste klappte nie auf */
+static BYTE mkey_sync(void)
+{
+    struct wtask *k;
+    WORD i;
+    if (cur_task < 0)
+        return mbtn;
+    k = &wt[cur_task];
+    for (i = k->qh; i != k->qt; i = (i + 1) % NQ)
+        if (TQ(k)[i].message >= 0x0200 && TQ(k)[i].message <= 0x0209)
+            return mkey;
+    return mbtn;
+}
 short API GetKeyState(short vk)
 {
     WORD sh = fapi_call(FAPI_KBDSHIFT, 0, 0, 0);
@@ -5192,8 +5318,8 @@ short API GetKeyState(short vk)
     if (vk == 0x11) return (kmsg_lp & 0x04000000UL) ? 0x8000 : 0;
     if (vk == 0x12) return (kmsg_lp & 0x20000000UL) ? 0x8000 : 0;
     if (vk == 0x14) return (sh & KBDSHIFT_CAPS) ? 1 : 0;
-    if (vk == 1) return (mbtn & 1) ? 0x8000 : 0;
-    if (vk == 2) return (mbtn & 2) ? 0x8000 : 0;
+    if (vk == 1 || vk == 2)
+        return (mkey_sync() & vk) ? 0x8000 : 0;
     return (vk >= 0 && vk < 256 && keystate[vk]) ? 0x8000 : 0;
 }
 /* wie Windows: Bit 15 gedrueckt, Bit 0 seit der letzten Frage gedrueckt

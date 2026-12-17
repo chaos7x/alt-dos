@@ -196,12 +196,20 @@ static void mdi_act(struct mdi *m, HWND h)
 }
 
 /* Klick auf ein Kind (user.c): wie Windows ohne WM_MDIACTIVATE an den
-   Client - der kann unterklasst sein */
+   Client - der kann unterklasst sein. Ist das Kind schon aktiv und hat
+   der Fokus darin, bleibt alles, wie es ist (Windows 3.1 aktiviert dann
+   nichts und setzt keinen Fokus). Access 2.0 hielt das SetFocus auf das
+   Formular fuer ein Verlassen des Feldes und warf den Klick weg: keine
+   Aufklappliste, kein Feldwechsel mit der Maus. */
 void mdi_click_act(HWND kid)
 {
     struct mdi *m = mdp_kid(kid);
-    if (m && wptr(kid))
-        mdi_act(m, kid);
+    HWND f = GetFocus();
+    if (!m || !wptr(kid))
+        return;
+    if (m->act == kid && f && (f == kid || IsChild(kid, f)))
+        return;
+    mdi_act(m, kid);
 }
 
 /* Fenster-Menue-Eintrag Nr. n -> Kind */
