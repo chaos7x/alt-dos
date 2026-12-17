@@ -809,6 +809,8 @@ Bei uns vorher: kein WM_NCHITTEST, Klick an S; SetFocus auf das Kind
 (Access schließt die Liste dann über seinen CBT-Haken); LBUTTONUP an K,
 Taste sofort oben. Jetzt alle zwölf Werte gleich (QEMU), Access öffnet
 die Listen und übernimmt die Auswahl.
+Gegenprobe Windows 3.11 (erweitert und `WIN /S`, VM 17.12.2026 neu
+aufgesetzt): R_MSG gleich, auch die zwölf neuen Werte.
 
 ## Stand Stufe 4 (12.12.2026)
 
