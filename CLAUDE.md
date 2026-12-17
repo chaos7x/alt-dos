@@ -789,6 +789,12 @@ Gleichsetzung), drivers/gfxddi.h (`ddi_info_put`), W32.SYS/CIRRUS.SYS
 `DDI_INFO`, kernel/apm.c `dev_ioctl`: Name `DISPLAY$` -> `gfx_drv`
 (DH_GFXREG), gui/gdi.c `acc_setup` nur noch über `DISPLAY$` und `caps`.
 Alles 286-tauglich; docs/DDI.md mit übernehmen.
+(99) DRV_INFO für die Plattentreiber (main 2fb81e6, 17.12.2026, DDI
+Stufe 3, `docs/DDI.md`): include/drv.h `DRV_INFO`/`struct drv_info`/
+`DRVC_*`/`DRVB_*`/`DRVF_*`, drivers/drvinfo.h, die Plattentreiber (hier
+nur die vorhandenen), kernel/apm.c `drv_info_load`/`drv_info_user`
+(kseg), kernel.c `load_driver` (nach drv_trim) und `drv_fapi`
+(`DRVL_DDI` 3), apps/fapi.h `DosDrvDdi`, DEVLOAD /L zweite Zeile.
 (99) Access-2.0-Aufklapplisten (main fc115d8, 17.12.2026, vom Nutzer
 gemeldet): gui/user.c `q_route`/`ht_route` (WM_NCHITTEST beim Abholen,
 HTTRANSPARENT, Mausfang für wartende Nachrichten, WM_SETCURSOR-Ziel),
