@@ -315,7 +315,7 @@ ALINK="option quiet format dos option nodefaultlibs \
 # Werkzeuge mit gemeinsamer Hilfsbibliothek (apps/util.c)
 ARCAPPS="gzip gunzip tar zip unzip"
 LZHAPPS="unarj unzoo unlha lha arj zoo"        # ARJ/ZOO/LHA (lzh.c, lzhenc.c)
-GUIAPPS="gtest progman winfile notepad clock calc sysinfo conhost control farben taskmgr druckman winhelp regedit klangrec"                # Programme der Oberflaeche (atgui.o, mkfx --gui)
+GUIAPPS="gtest progman winfile notepad clock calc sysinfo conhost control farben taskmgr druckman winhelp regedit klangrec cdspiel"                # Programme der Oberflaeche (atgui.o, mkfx --gui)
 UTILAPPS="$ARCAPPS $LZHAPPS 7zdec 7za attrib move deltree tree label choice sort fc xcopy format sys edit mode mtest grafik fputest fpt busy joytest fdisk diskcopy subst join ansi fm diskcomp comp replace expand compress cut head tail wc uniq tr cat strings md5sum sha1sum hexdump xxd dmesg fragtest swptest semtest shrtest nptest thrtest ipctest $GUIAPPS play mixer undel scandisk msd print at backup restore defrag setver vesa vdemo taskman convert aweload eject cdplay devload loop packdisk setup ping ipconfig nslookup dig nc netstat firewall mkdosimg wget ftp telnet sntp smbcli net kinit klist kdestroy ssh sftp domjoin logon gpupdate hostname net1 ps kill pstree top diff patch tracert arp route whois curl where du df touch tee xargs seq sleep share timeout uptime free power uname base64 sha256sum sed hexedit corefont regsrv reg qemuga"
 wcc $CFLAGS -fo=$B/util.o apps/util.c
 # Programme der Oberflaeche: eigene Schnittstelle zu GUI.EXE (docs/GUI-NATIV.md)
@@ -705,7 +705,7 @@ HDDOS3="$B/gui.exe GUI.EXE  $B/task_progman.exe PROGMAN.EXE  $B/task_notepad.exe
 # mit den Verbunddateien (OLE 2 Stufe 2), CALC mit dem OLE-Querruf, CLOCK
 # mit dem Standard-Handler, CONTROL mit den Monikern, WINFILE mit
 # OLE2DISP/OLE2NLS (15.12.2026)
-HDDOS5="$B/task_ps.exe PS.EXE  $B/task_cdplay.exe CDPLAY.EXE  $B/task_druckman.exe DRUCKMAN.EXE  $B/task_klangrec.exe KLANGREC.EXE  $B/task_pstree.exe PSTREE.EXE  $B/task_top.exe TOP.EXE  $B/task_sysinfo.exe SYSINFO.EXE  $B/task_conhost.exe CONHOST.EXE  $B/task_net.exe NET.EXE  $B/task_calc.exe CALC.EXE  $B/task_clock.exe CLOCK.EXE  $B/task_control.exe CONTROL.EXE  $B/task_winfile.exe WINFILE.EXE  $B/task_regedit.exe REGEDIT.EXE
+HDDOS5="$B/task_ps.exe PS.EXE  $B/task_cdplay.exe CDPLAY.EXE  $B/task_druckman.exe DRUCKMAN.EXE  $B/task_klangrec.exe KLANGREC.EXE  $B/task_cdspiel.exe CDSPIEL.EXE  $B/task_pstree.exe PSTREE.EXE  $B/task_top.exe TOP.EXE  $B/task_sysinfo.exe SYSINFO.EXE  $B/task_conhost.exe CONHOST.EXE  $B/task_net.exe NET.EXE  $B/task_calc.exe CALC.EXE  $B/task_clock.exe CLOCK.EXE  $B/task_control.exe CONTROL.EXE  $B/task_winfile.exe WINFILE.EXE  $B/task_regedit.exe REGEDIT.EXE
        $B/GLOCKE.WAV GLOCKE.WAV  $B/HINWEIS.WAV HINWEIS.WAV  $B/STOPP.WAV STOPP.WAV  $B/FRAGE.WAV FRAGE.WAV  $B/STERN.WAV STERN.WAV  $B/ATSTART.WAV ATSTART.WAV  $B/ATENDE.WAV ATENDE.WAV"
 # Diskette 4 (Platz, 07.12.2026, zweimal am 08.12.2026, 09.12.2026 und 12.12.2026 (TIMEOUT/UPTIME, dann SHARE, dann XARGS/SEQ/SLEEP, dann TOUCH/TEE mit dem GDI-Umbau, 13.12.2026 ARP/ROUTE, 14.12.2026 KILL mit den selbstladenden Programmen): Diskette 3 war mit dem groesseren GUI.EXE voll;
 # NC/TELNET seit 09.12.2026 hier: Diskette 1 war mit APM im Kernel voll)
@@ -718,7 +718,7 @@ if [ "$WITH_GUI" = 0 ]; then
     HDDEMO=$(echo "$HDDEMO" | sed 's|[^ ]*/hallow\.exe HALLOW\.EXE||; s|[^ ]*/w16test\.exe W16TEST\.EXE||; s|[^ ]*/mmtest\.exe MMTEST\.EXE||; s|[^ ]*/task_gtest\.exe GTEST\.EXE||')
     HDDOS4=$(echo "$HDDOS4" | sed 's|[^ ]*/task_corefont\.exe COREFONT\.EXE||; s|[^ ]*/task_taskmgr\.exe TASKMGR\.EXE||; s|[^ ]*/task_winhelp\.exe WINHELP\.EXE||')
     HDDOS3=$(echo "$HDDOS3" | sed 's|[^ ]*/gui\.exe GUI\.EXE||; s|[^ ]*/task_progman\.exe PROGMAN\.EXE||; s|[^ ]*/task_winfile\.exe WINFILE\.EXE||; s|[^ ]*/task_notepad\.exe NOTEPAD\.EXE||; s|[^ ]*/task_clock\.exe CLOCK\.EXE||; s|[^ ]*/task_calc\.exe CALC\.EXE||; s|[^ ]*/task_sysinfo\.exe SYSINFO\.EXE||; s|[^ ]*/task_conhost\.exe CONHOST\.EXE||; s|[^ ]*/task_control\.exe CONTROL\.EXE||')
-    HDDOS5=$(echo "$HDDOS5" | sed 's|[^ ]*/task_druckman\.exe DRUCKMAN\.EXE||; s|[^ ]*/task_klangrec\.exe KLANGREC\.EXE||; s|[^ ]*/task_sysinfo\.exe SYSINFO\.EXE||; s|[^ ]*/task_conhost\.exe CONHOST\.EXE||; s|[^ ]*/task_calc\.exe CALC\.EXE||; s|[^ ]*/task_clock\.exe CLOCK\.EXE||; s|[^ ]*/task_control\.exe CONTROL\.EXE||; s|[^ ]*/task_winfile\.exe WINFILE\.EXE||')
+    HDDOS5=$(echo "$HDDOS5" | sed 's|[^ ]*/task_druckman\.exe DRUCKMAN\.EXE||; s|[^ ]*/task_klangrec\.exe KLANGREC\.EXE||; s|[^ ]*/task_cdspiel\.exe CDSPIEL\.EXE||; s|[^ ]*/task_sysinfo\.exe SYSINFO\.EXE||; s|[^ ]*/task_conhost\.exe CONHOST\.EXE||; s|[^ ]*/task_calc\.exe CALC\.EXE||; s|[^ ]*/task_clock\.exe CLOCK\.EXE||; s|[^ ]*/task_control\.exe CONTROL\.EXE||; s|[^ ]*/task_winfile\.exe WINFILE\.EXE||')
     HDGUI3=""
     echo "ohne GUI (WITH_GUI=0)"
 fi

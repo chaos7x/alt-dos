@@ -2127,8 +2127,10 @@ aus, solange dort keine Datei offen ist.
 `CDPLAY [X:] [n [m]] | STOP | PAUSE | WEITER | ZU` spielt Audio-CDs
 (6.6): ohne Angabe Inhalt und Zustand, `n` spielt ab Spur n (bis zum
 Ende oder bis Spur m), der Ton läuft im Laufwerk und kommt über das
-CD-Kabel in die Soundkarte (`MIXER CD`). Win16-Programme erreichen die
-CD über MCI `cdaudio` (`docs/MULTIMEDIA.md`).
+CD-Kabel in die Soundkarte (`MIXER CD`). In der Oberfläche spielt der
+CD-Spieler `CDSPIEL` (Zubehör) Audio-CDs mit Spurliste und Knöpfen;
+Win16-Programme erreichen die CD über MCI `cdaudio`, DOS-Programme der
+Box über MSCDEX (`docs/MULTIMEDIA.md`).
 `DEVLOAD Treiber [Argumente]` lädt einen Gerätetreiber (`.SYS`, wie
 `DEVICE=`) oder ein Dateisystem (`.IFS`, wie `IFS=`) im laufenden Betrieb
 nach – wie `modprobe` unter Linux. Ein Name ohne Pfad wird im aktuellen
