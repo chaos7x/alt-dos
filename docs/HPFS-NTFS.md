@@ -585,8 +585,10 @@ fat/32 hin zu Hpfs und zurück).“ Eigener Code wie das Übrige.
   geprüft: 2 MB, C: 63 MB beim Neustart umgewandelt (`hpfsck.py` 0
   Fehler), 16 MB mit 300 MB (zweites Bitmap-Segment nur teilweise):
   CONVERT, CHKDSK und FORMAT /FS:HPFS, `hpfsck.py` 0 Fehler.
-- **SETUP**: auf dem Bildschirm „Setup ist bereit“ wechselt F4 das
-  Dateisystem (FAT bleibt / HPFS). Mit HPFS richtet SETUP wie bisher
+- **SETUP**: auf dem Bildschirm „Setup ist bereit“ wechselte F4 das
+  Dateisystem (FAT bleibt / HPFS); seit 17.12.2026 ist es der Eintrag
+  „in HPFS umwandeln“ der Dateisystem-Liste wie bei Windows NT
+  (`docs/EXT-SCHREIBEN.md` „SETUP: Dateisystem wählen“). Mit HPFS richtet SETUP wie bisher
   auf FAT ein (SYS, alle Disketten) und ruft danach `CONVERT X:
   /FS:HPFS /AUTO` vom Ziel aus auf (COMSPEC zeigt dafür aufs Ziel, dort
   liegen nach Diskette 4 `UHPFS.EXE`, `HPFS.IFS`, `HPFSBOOT.BIN`);

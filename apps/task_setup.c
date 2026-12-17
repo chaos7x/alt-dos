@@ -14,7 +14,9 @@
  *
  * Ablauf: Ziellaufwerk suchen; fehlt eine Partition -> FDISK (startet
  * selbst neu, die AUTOEXEC.CMD der Diskette ruft SETUP /START wieder auf);
- * nicht formatiert -> FORMAT /Q; dann CONFIG.SYS (Treiberteile nur mit
+ * dann Dateisystem waehlen wie beim Setup von Windows NT (beibehalten,
+ * mit FAT/FAT32/HPFS/ext2/ext3 formatieren, FAT in HPFS umwandeln; ext
+ * holt EXT.IFS von Diskette 5); dann CONFIG.SYS (Treiberteile nur mit
  * den gefundenen Treibern: PCI-Kennungen aus HW.LST, ISA probeweise, siehe
  * "Hardware-Erkennung") und AUTOEXEC.CMD
  * (ohne den SETUP-Aufruf) schreiben, SYS, Diskette 1 kopieren, die
@@ -32,8 +34,10 @@
 #define A_HI    0x1E                    /* gelb auf blau                */
 #define A_BAR   0x70                    /* Statuszeile                  */
 #define K_F3    0x3D00
-#define K_F4    0x3E00
 #define K_F5    0x3F00
+#define K_UP    0x4800
+#define K_DOWN  0x5000
+#define EXT_DISK 5                      /* EXT.IFS liegt auf Diskette 5 (HDSYS5) */
 
 static char args[FAPI_ARGLEN], path[FAPI_PATHLEN], to[FAPI_PATHLEN], cs[FAPI_PATHLEN];
 static char cs2[FAPI_PATHLEN];
@@ -47,8 +51,10 @@ static unsigned rows = 25, src = 0xFFFF, dst, update, start_mode;
 static unsigned long kbs[NDISK], kb_all, done_b, total_b;
 static unsigned ndisk;                  /* Disketten laut SETUP.ID       */
 static int quit_rc = 3;
-static int want_hpfs;                   /* F4: danach in HPFS umwandeln  */
+static int want_hpfs;                   /* danach in HPFS umwandeln      */
 static int tgt_hpfs;                    /* Ziel ist schon HPFS           */
+static void insert_disk(unsigned n);
+static int drv_loaded(const char *name);
 
 /* ---- Bildschirm ---- */
 static void fill(int r, unsigned char a)
@@ -214,10 +220,13 @@ static int is_target(unsigned d)
 {
     if (d == src || DosQFSInfo(d, &fi) || (fi.flags & FSI_REMOVABLE) || fi.bsize != 512)
         return 0;
-    /* startfaehig: FAT, FAT32, HPFS oder leer (FORMAT) - nicht ext2/3
-       (leere Linux-Partition 83h, EXT.IFS), exFAT, NTFS */
+    /* startfaehig: FAT, FAT32, HPFS, ext2/ext3 (EXT.IFS schreibend) oder
+       leer (Auswahl formatiert) - nicht exFAT (Patente, Entscheidung des
+       Nutzers 17.12.2026), NTFS */
     if (same(fi.fsname, "RAW"))
-        return fi.ptype != 0x83;
+        return 1;
+    if (same(fi.fsname, "EXT"))
+        return !(fi.flags & FSI_READONLY);
     return same(fi.fsname, "FAT") || same(fi.fsname, "FAT32") || same(fi.fsname, "HPFS");
 }
 
@@ -262,7 +271,244 @@ static int empty_disk(unsigned long *mb)
     return -1;
 }
 
-/* Ziellaufwerk finden, bei Bedarf FDISK/FORMAT -> dst */
+/* ---- ext2/ext3 (6.6): EXT.IFS liegt auf Diskette 5, Diskette 1 ist voll ----
+   Gibt es auf einer Platte eine Linux-Partition (83h), fragt Setup vor der
+   Wahl des Ziels nach Diskette 5 (ESC: ohne), damit ein ext-Laufwerk als
+   Ziel erscheint. Wird mit ext formatiert (UEXT von Diskette 1), laedt
+   Setup das Modul danach und legt es gleich in \DOS\SYSTEM des Ziels
+   (SYS braucht es dort) - ein Diskettenwechsel. */
+static int has_linux(void)
+{
+    static struct fapi_diskinfo di;
+    unsigned d, h, i, k, t;
+    unsigned long pos, ext, ebr;
+    for (d = 0; DosDiskInfo(d, &di) == 0; d++) {
+        if (di.bsize != 512 || !di.sectors)
+            continue;
+        h = DosOpenDisk(d, DRV_OPEN_READ | DRV_OPEN_LBA);
+        if (FAPI_FAILED(h))
+            continue;
+        ext = 0;
+        for (ebr = 0, k = 0; k < 24; k++) {     /* MBR, dann EBR-Kette */
+            pos = ebr;
+            if (DosSeek(h, &pos) || DosRead(h, buf, 512) != 512 ||
+                buf[510] != 0x55 || buf[511] != 0xAA)
+                break;
+            for (i = 0; i < 4; i++) {
+                t = buf[446 + i * 16 + 4];
+                if (t == 0x83) {
+                    DosClose(h);
+                    return 1;
+                }
+            }
+            for (i = 0, pos = 0; i < 4; i++) {
+                t = buf[446 + i * 16 + 4];
+                if (t == 0x05 || t == 0x0F)
+                    pos = *(unsigned long *)(buf + 446 + i * 16 + 8);
+            }
+            if (!pos)
+                break;
+            if (!ext)
+                ebr = ext = pos;
+            else
+                ebr = ext + pos;
+        }
+        DosClose(h);
+    }
+    return 0;
+}
+
+/* Diskette 5 einlegen lassen und EXT.IFS laden (ESC: ohne), danach
+   wieder Diskette 1. -> 1, wenn EXT.IFS geladen ist */
+static int ext_load(void)
+{
+    unsigned k;
+    if (drv_loaded("EXT.IFS"))
+        return 1;
+    screen("EINGABE=Diskette 5 einlegen  ESC=Ohne ext weiter  F3=Setup beenden");
+    at(5, 4, "Auf der Festplatte gibt es eine Linux-Partition (ext2/ext3).");
+    at(7, 4, "Damit Setup sie als Ziel anbieten kann, l\x84" "dt es den Treiber EXT.IFS");
+    at(8, 4, "von der Setup-Diskette 5. Mit ESC geht es ohne ext weiter.");
+    while ((k = key()) != 13) {
+        if (k == 27)
+            return 0;
+        if (k == K_F3)
+            leave();
+    }
+    insert_disk(EXT_DISK);
+    mk(path, src, "DOS\\SYSTEM\\EXT.IFS");
+    DosLoadDriver(path, DRVL_IFS);
+    k = drv_loaded("EXT.IFS");
+    if (!k)
+        msg("EXT.IFS lie\xE1 sich nicht laden.");
+    insert_disk(1);
+    return (int)k;
+}
+
+/* Ziel ist ext: EXT.IFS laden, Laufwerk neu einlesen (nach FORMAT war
+   noch kein Modul da) und \DOS\SYSTEM\EXT.IFS auf das Ziel legen */
+static int ext_target(void)
+{
+    unsigned h;
+    mk(to, dst, "DOS\\SYSTEM\\EXT.IFS");
+    if (drv_loaded("EXT.IFS") && !DosQFSInfo(dst, &fi) && same(fi.fsname, "EXT") &&
+        exists(to))
+        return 0;
+    insert_disk(EXT_DISK);
+    mk(path, src, "DOS\\SYSTEM\\EXT.IFS");
+    if (!drv_loaded("EXT.IFS"))
+        DosLoadDriver(path, DRVL_IFS);
+    h = DosOpenDrive(dst, DRV_OPEN_LOCK);       /* Schliessen liest neu */
+    if (!FAPI_FAILED(h))                        /* ein (vol_reset)      */
+        DosClose(h);
+    h = 1;
+    if (!DosQFSInfo(dst, &fi) && same(fi.fsname, "EXT")) {
+        mk(to, dst, "DOS");
+        DosMkDir(to);
+        mk(to, dst, "DOS\\SYSTEM");
+        DosMkDir(to);
+        mk(to, dst, "DOS\\SYSTEM\\EXT.IFS");
+        h = copy_file(path, to) != 0;
+    }
+    insert_disk(1);
+    return (int)h;
+}
+
+/* ---- Dateisystem waehlen (6.6, Wunsch des Nutzers: wie das Setup von
+   Windows NT) ----
+   Zum Ziellaufwerk eine Liste: mit FAT, FAT32, HPFS, ext2 oder ext3
+   formatieren, FAT in HPFS umwandeln (CONVERT nach dem Einrichten) oder
+   das bestehende Dateisystem beibehalten. exFAT ist kein Ziel
+   (Patente). Ergebnis: 0 weiter, 1 anderes Laufwerk (ESC) */
+enum { P_KEEP, P_FAT, P_FAT32, P_HPFS, P_EXT2, P_EXT3, P_CONV, P_N };
+static const char *const p_txt[P_N] = {
+    "Bestehendes Dateisystem beibehalten (keine \x8E" "nderungen)",
+    "Laufwerk mit FAT formatieren",
+    "Laufwerk mit FAT32 formatieren",
+    "Laufwerk mit HPFS formatieren",
+    "Laufwerk mit ext2 formatieren",
+    "Laufwerk mit ext3 formatieren",
+    "Laufwerk in HPFS umwandeln (Daten bleiben)"
+};
+static const char *const p_hint[P_N] = {
+    "Die Dateien auf dem Laufwerk bleiben erhalten.",
+    "FAT: lesen alle DOS-Versionen; Laufwerke bis 2 GB.",
+    "FAT32: gro\xE1" "e Laufwerke; lesen Windows 95 OSR2 und neuere.",
+    "HPFS (wie OS/2): lange Namen, schnell bei gro\xE1" "en Verzeichnissen.",
+    "ext2 (Linux): Linux liest und schreibt es. Setup braucht Diskette 5.",
+    "ext3 (Linux) mit Journal: nach Absturz schnell sauber. Diskette 5.",
+    "Setup richtet auf FAT ein und wandelt danach um (zur\x81" "ck mit CONVERT)."
+};
+static const char *const p_fs[P_N] = { 0, "FAT", "FAT32", "HPFS", "EXT2", "EXT3", 0 };
+
+static int choose_fs(int more)
+{
+    static char t[80], a[32];
+    unsigned char ok[P_N];
+    unsigned i, n, r0, k;
+    unsigned long fb, mb;
+    int raw = same(fi.fsname, "RAW"), fat = same(fi.fsname, "FAT") || same(fi.fsname, "FAT32");
+    unsigned sel;
+
+    ok[P_KEEP] = (unsigned char)!raw;
+    ok[P_FAT] = fi.sectors < 4194304UL;                 /* FAT16 bis 2 GB  */
+    ok[P_FAT32] = fi.sectors >= 67584UL;                /* ab etwa 33 MB   */
+    ok[P_HPFS] = ok[P_EXT2] = ok[P_EXT3] = 1;
+    ok[P_CONV] = (unsigned char)fat;
+    if (raw)                            /* Vorgabe nach dem Typ aus FDISK */
+        sel = fi.ptype == 0x07 ? P_HPFS : fi.ptype == 0x83 ? P_EXT2 :
+              (fi.ptype == 0x0B || fi.ptype == 0x0C) && ok[P_FAT32] ? P_FAT32 :
+              ok[P_FAT] ? P_FAT : P_FAT32;
+    else
+        sel = P_KEEP;
+    screen(more ? "EINGABE=Fortsetzen  ESC=Anderes Laufwerk  F3=Setup beenden"
+                : "EINGABE=Fortsetzen  F3=Setup beenden");
+    at(4, 4, "Setup richtet AT-DOS auf diesem Laufwerk ein:");
+    t[0] = (char)('A' + dst);
+    t[1] = ':';
+    t[2] = ' ';
+    t[3] = ' ';
+    t[4] = 0;
+    scat(t, raw ? "nicht formatiert" : fi.fsname, sizeof(t));
+    while (slen(t) < 40)
+        scat(t, " ", sizeof(t));
+    mb = fi.sectors >> 11;
+    scat(t, ns(mb), sizeof(t));
+    scat(t, " MB", sizeof(t));
+    fb = 0;
+    if (!raw && !DosFreeSpace(dst, &fb)) {
+        scat(t, " (", sizeof(t));
+        scat(t, ns(fb >> 20), sizeof(t));
+        scat(t, " MB frei)", sizeof(t));
+    }
+    at(6, 6, t);
+    at(8, 4, "W\x84hlen Sie ein Dateisystem f\x81r das Laufwerk aus der Liste. Mit den");
+    at(9, 4, "Pfeiltasten markieren, mit der EINGABETASTE best\x84tigen.");
+    if (more)
+        at(11, 4, "Mit ESC w\x84hlen Sie ein anderes Laufwerk f\x81r AT-DOS.");
+    r0 = 13;
+    for (;;) {
+        for (i = 0, n = 0; i < P_N; i++) {
+            if (!ok[i])
+                continue;
+            fill(r0 + n, A_BG);
+            VioWrtStrAtt(r0 + n, 6, p_txt[i], i == sel ? A_BAR : A_BG);
+            n++;
+        }
+        fill(r0 + n + 1, A_BG);
+        at(r0 + n + 1, 4, p_hint[sel]);
+        k = key();
+        if (k == K_F3)
+            leave();
+        if (k == 27 && more)
+            return 1;
+        if (k == K_UP || k == K_DOWN) {
+            i = sel;
+            do
+                i = k == K_UP ? (i ? i - 1 : P_N - 1) : (i + 1 < P_N ? i + 1 : 0);
+            while (!ok[i]);
+            sel = i;
+        }
+        if (k == 13)
+            break;
+    }
+    want_hpfs = sel == P_CONV;
+    if (sel == P_KEEP || sel == P_CONV)
+        return sel == P_KEEP && same(fi.fsname, "EXT") ? (ext_target(), 0) : 0;
+    screen("EINGABE=Formatieren  ESC=Zur\x81" "ck  F3=Setup beenden");
+    a[0] = (char)('A' + dst);
+    a[1] = ':';
+    a[2] = 0;
+    t[0] = 0;
+    scat(t, "Setup formatiert Laufwerk ", sizeof(t));
+    scat(t, a, sizeof(t));
+    scat(t, " jetzt mit ", sizeof(t));
+    scat(t, p_fs[sel], sizeof(t));
+    scat(t, " (Schnellformatierung).", sizeof(t));
+    at(5, 4, t);
+    if (!raw)
+        at(7, 4, "ACHTUNG: Alle Dateien auf dem Laufwerk gehen dabei verloren!");
+    at(9, 4, "FORMAT fragt danach noch einmal - mit J beantworten.");
+    while ((k = key()) != 13) {
+        if (k == 27)
+            return 1;
+        if (k == K_F3)
+            leave();
+    }
+    scat(a, " /Q /V:AT-DOS /FS:", sizeof(a));
+    scat(a, p_fs[sel], sizeof(a));
+    if (run("FORMAT.EXE", a))
+        return 1;
+    if (sel == P_EXT2 || sel == P_EXT3) {
+        if (ext_target()) {
+            msg("Das ext-Laufwerk lie\xE1 sich nicht einrichten (EXT.IFS).");
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* Ziellaufwerk finden, bei Bedarf FDISK, Dateisystem waehlen -> dst */
 static void find_target(void)
 {
     static char a[20];
@@ -325,7 +571,7 @@ static void find_target(void)
         for (n = 0, d = 2; d < 26; d++)
             n += is_target(d);
         is_target(dst);
-        if (n > 1) {                    /* mehrere: waehlen lassen      */
+        if (n > 1) {            /* mehrere: waehlen lassen      */
             screen("EINGABE=Weiter  F3=Setup beenden");
             at(5, 4, "Auf welchem Laufwerk soll AT-DOS eingerichtet werden?");
             at(7, 4, "Laufwerk (Buchstabe):");
@@ -346,21 +592,12 @@ static void find_target(void)
             VioSetCurPos(0xFF, 0);
             is_target(dst);
         }
-        if (same(fi.fsname, "RAW")) {
-            screen("EINGABE=Formatieren  F3=Setup beenden");
-            a[0] = (char)('A' + dst);
-            a[1] = ':';
-            a[2] = 0;
-            at(5, 4, "Laufwerk");
-            at(5, 13, a);
-            at(5, 16, "ist nicht formatiert. Setup formatiert es jetzt");
-            at(6, 4, "(Schnellformatierung; mit FAT32 oder HPFS, wenn FDISK es so");
-            at(7, 4, "angelegt hat). Die Abfrage danach mit J beantworten.");
-            wait_enter();
-            scat(a, " /Q /V:AT-DOS", sizeof(a));
-            run("FORMAT.EXE", a);
+        /* Dateisystem waehlen (wie Windows NT): beibehalten, formatieren
+           oder umwandeln; ESC -> Laufwerk waehlen */
+        if (choose_fs(n > 1))
             continue;
-        }
+        if (!is_target(dst))            /* nach FORMAT neu lesen        */
+            continue;
         tgt_hpfs = same(fi.fsname, "HPFS");
         return;
     }
@@ -1328,6 +1565,8 @@ void main(void)
         if (exists(path))               /* Notstart (F5): ohne CONFIG.SYS */
             DosLoadDriver(path, DRVL_IFS);
     }
+    if (has_linux())                    /* ext-Partition: EXT.IFS von 5 */
+        ext_load();
     find_target();
     if (nhw) {
         log_read();
@@ -1350,9 +1589,7 @@ void main(void)
             ;
         leave();
     }
-    k = same(fi.fsname, "FAT") || same(fi.fsname, "FAT32");    /* HPFS waehlbar */
-    screen(k ? "EINGABE=Einrichten  F4=Dateisystem wechseln  F3=Setup beenden"
-             : "EINGABE=Einrichten  F3=Setup beenden");
+    screen("EINGABE=Einrichten  F3=Setup beenden");
     at(5, 4, "Setup ist bereit:");
     mk(path, dst, "");
     path[2] = 0;
@@ -1375,25 +1612,9 @@ void main(void)
         at(21, 27, bad_note);
         at(21, 28 + slen(bad_note), "- diesmal ausgelassen.");
     }
-    /* Dateisystem: FAT bleibt oder danach HPFS (CONVERT, wie OS/2) */
-    if (k) {
-        at(15, 4, "Dateisystem:");
-        at(17, 4, "HPFS (wie OS/2): lange Namen, schneller bei gro\xE1" "en Verzeichnissen.");
-        at(18, 4, "Setup richtet AT-DOS auf FAT ein und wandelt danach um (CONVERT);");
-        at(19, 4, "zur\x81" "ck geht es mit CONVERT /FS:FAT16 oder /FS:FAT32.");
-        for (;;) {
-            VioWrtStrAtt(15, 17, want_hpfs ? "HPFS (wird umgewandelt)" : "FAT (bleibt)           ",
-                         A_HI);
-            k = key();
-            if (k == 13)
-                break;
-            if (k == K_F3)
-                leave();
-            if (k == K_F4)
-                want_hpfs = !want_hpfs;
-        }
-    } else
-        wait_enter();
+    if (want_hpfs)                      /* Auswahl: danach umwandeln    */
+        at(15, 4, "Danach wandelt Setup das Laufwerk in HPFS um (CONVERT).");
+    wait_enter();
 
     quit_rc = 1;
     screen("");

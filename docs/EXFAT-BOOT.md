@@ -105,7 +105,7 @@ CHKDSK /F prüft nur – Abbild danach Byte für Byte unverändert (md5).
 | `config_sys` | lädt `HPFS.IFS` vor den DEVICE=-Zeilen (`cfg_hpfs_mod`) | Name des Moduls aus dem Bootblock statt fest |
 | `find_boot_vol` | Startsektor + Seriennummer, auch Modul-Laufwerke | unverändert |
 | Partitionstyp | 07h geht an die Module (`IFSM_PROBE`); exFAT erkennt sich an `"EXFAT   "` bei Byte 3 | unverändert |
-| SYS, FORMAT, SETUP | HPFS über `HPFSBOOT.BIN`, `UHPFS.EXE`, F4 | dasselbe Muster für exFAT |
+| SYS, FORMAT, SETUP | HPFS über `HPFSBOOT.BIN`, `UHPFS.EXE`, Dateisystem-Liste in SETUP | dasselbe Muster für exFAT |
 
 ## Der Startbereich von exFAT (Spezifikation, Microsoft 2019)
 

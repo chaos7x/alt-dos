@@ -376,6 +376,50 @@ danach mit `e2fsck -fy` glätten, sonst sieht es nach einem Fehler von
 muss ES danach selbst wieder auf 0 stellen (bei extboot vorsorglich,
 bei exfatboot war es ein echter Fehler).
 
+## SETUP: Dateisystem wählen wie bei Windows NT (17.12.2026)
+
+Wunsch des Nutzers („Ext kann man hinzufügen zum setup. Eher aber so
+wie NT damals … nicht konvertieren, sondern die Auswahl. Das dann für
+alle unterstützen Fs.“, mit Bild des Setups von NT 3.51). Nach der Wahl
+des Ziellaufwerks zeigt SETUP Laufwerk, Dateisystem, Größe und freien
+Platz und eine Liste (Pfeiltasten, EINGABE; ESC = anderes Laufwerk,
+wenn es mehrere gibt): bestehendes Dateisystem beibehalten (fehlt bei
+unformatierten), mit FAT (bis 2 GB), FAT32 (ab etwa 33 MB), HPFS, ext2
+oder ext3 formatieren, FAT/FAT32 in HPFS umwandeln (das bisherige F4,
+CONVERT nach dem Einrichten). Unter der Liste eine Zeile zum markierten
+Eintrag. Vorgabe: beibehalten, bei leeren Partitionen nach dem Typ aus
+FDISK (07h HPFS, 83h ext2, 0Bh/0Ch FAT32). Formatiert wird mit `FORMAT
+X: /Q /V:AT-DOS /FS:…`, das wie bisher mit J bestätigt wird. exFAT ist
+kein Ziel (Patente, Entscheidung des Nutzers, 17.12.2026).
+
+`EXT.IFS` liegt auf Diskette 5 (Diskette 1 hat 28 KB frei, das Modul
+hat 35 KB). Gibt es auf einer Platte eine Partition 83h, fragt SETUP
+vor der Wahl des Ziels nach Diskette 5 (ESC: ohne ext), damit ein
+vorhandenes ext-Laufwerk als Ziel erscheint. Formatieren mit ext geht
+mit `UEXT.EXE` von Diskette 1; danach lädt SETUP `EXT.IFS` von
+Diskette 5, liest das Laufwerk neu ein (Sperren und Freigeben) und legt
+das Modul gleich nach `\DOS\SYSTEM` des Ziels, weil SYS es dort
+verlangt – ein Diskettenwechsel. In der CONFIG.SYS steht `IFS=EXT.IFS`
+danach aktiv (geladen = aktiv).
+
+Fund dabei: Nach `SYS` (UEXT /BOOT sperrt das Laufwerk) hängte
+`EXT.IFS` ein ext2 nur noch lesend ein – das VALID-Bit in `s_state`
+war gelöscht, weil das Laufwerk beim Sperren als „in Benutzung“
+stehen blieb (ext3 merkt es über das Journal und war nicht betroffen).
+Jetzt meldet der Kernel ein beschriebenes Modul-Laufwerk vor dem
+Sperren (`DosOpenDrive`/`DosOpenDisk` mit `DRV_OPEN_LOCK`) sauber ab
+(`mod_unbusy` in modfs.c, `IFSM_STATE` 0); das Werkzeug sieht ein
+sauberes Dateisystem, beim nächsten Schreiben wird es wieder „in
+Benutzung“ gesetzt.
+
+Geprüft in QEMU (200-MB-Platte, alle fünf Disketten): neu auf FAT,
+FAT32, HPFS, ext2, ext3; vorhandene Linux-Partition (mke2fs, mit einer
+Datei) beibehalten; FAT-Installation aktualisieren und in HPFS
+umwandeln. Jede Platte startet danach, DIR/CHKDSK/MEM; `e2fsck -fn`
+bzw. `hpfsck.py` sauber, die Linux-Datei ist noch da. 86Box nicht
+nötig (reine Programmlogik, die Diskettenwechsel laufen über den
+bekannten Weg).
+
 ## Was der Kernel dazu braucht (Stufe 0)
 
 - **Zeitzone `DH_UTCOFS`** (Stufe 1, siehe dort; umgesetzt als `DH_TZ`).

@@ -463,8 +463,9 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   oder `EA DATA. SF` werden HPFS-Namen), `CONVERT X: /FS:FAT16` bzw. `/FS:FAT32` ein HPFS
   zurück (Kurznamen + VFAT-Namen; `/NOEA` gibt erweiterte Attribute
   auf); bis kurz vor Schluss bleibt das alte Dateisystem heil, das
-  Startlaufwerk wird beim Neustart umgewandelt. **SETUP** fragt mit F4
-  nach dem Dateisystem (FAT oder HPFS). Einzelheiten in
+  Startlaufwerk wird beim Neustart umgewandelt. **SETUP** lässt das
+  Dateisystem aus einer Liste wählen wie Windows NT (beibehalten, FAT,
+  FAT32, HPFS, ext2, ext3, in HPFS umwandeln; 17.12.2026). Einzelheiten in
   `docs/HPFS-NTFS.md`
 - Linux-Partitionen lesen, exFAT lesen (6.6; schreiben nur mit
   `EXFAT_RW=1 ./build.sh` – Microsoft-Patente bis 2028, siehe
@@ -2352,9 +2353,13 @@ so viele Zahlen, wie es Disketten gibt; SETUP fragt sie der Reihe nach ab). Star
 **SETUP** auf (F3 = Eingabeaufforderung):
 
 1. Ziellaufwerk suchen (bei mehreren wählen); fehlt eine Partition, startet
-   SETUP FDISK (danach Neustart, SETUP läuft von selbst weiter), ist sie
-   nicht formatiert, `FORMAT /Q` (HPFS-Partition aus FDISK: HPFS,
-   Linux-Partition 83h ist kein Ziel – von ext2/3 startet AT-DOS nicht).
+   SETUP FDISK (danach Neustart, SETUP läuft von selbst weiter). Danach
+   wählt man wie beim Setup von Windows NT das Dateisystem (seit
+   17.12.2026): beibehalten, mit FAT, FAT32, HPFS, ext2 oder ext3
+   formatieren oder FAT in HPFS umwandeln; ext holt `EXT.IFS` von
+   Diskette 5, eine vorhandene Linux-Partition (83h) wird so auch Ziel.
+   exFAT ist kein Ziel (Patente). Einzelheiten in `docs/EXT-SCHREIBEN.md`
+   „SETUP: Dateisystem wählen“.
    Seit 15.12.2026 lädt SETUP dafür `HPFS.IFS` von Diskette 1 (dort
    auch `UHPFS.EXE`, `HPFSBOOT.BIN`, `UEXT.EXE`) und richtet AT-DOS
    direkt auf HPFS ein oder aktualisiert es dort; vorher fehlte UHPFS
@@ -2379,7 +2384,7 @@ so viele Zahlen, wie es Disketten gibt; SETUP fragt sie der Reihe nach ab). Star
    PCI erkannt; PCI/ISA, wenn erkannt; die erste Netzkarte und dann
    TCPIP; HAND nur als REM, wenn die PCI-Kennung passt (VirtIO-Dienste,
    UHCI, MGA); Box-Module immer; Dateisysteme ISO9660 aktiv, die übrigen
-   als REM (HPFS aktiv bei F4 oder HPFS-Ziel). In QEMU mit RTL8139: 5,4 statt 7,9 KB.
+   als REM (HPFS aktiv bei Umwandeln oder HPFS-Ziel, EXT aktiv, wenn SETUP es geladen hat). In QEMU mit RTL8139: 5,4 statt 7,9 KB.
    Dazu `AUTOEXEC.CMD` (ohne den SETUP-Aufruf); danach `SYS`.
 3. Diskette 1 kopieren, Diskette 2 anfordern und kopieren (Fortschritts-
    balken, Fehler: Wiederholen/Überspringen), Diskette 1 zurück, Neustart.

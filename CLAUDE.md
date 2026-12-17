@@ -835,7 +835,7 @@ ELF und Subsystem-Formate seit 17.12.2026 ebenda. Offen bzw. vorgemerkt:
   Modul-Schnittstelle, `HPFS.IFS` liest und schreibt, `UHPFS.EXE`
   CHKDSK/FORMAT, Start von HPFS über `boot/hpfsboot.asm` + `boot_hpfs`
   in preload.c, SYS/FORMAT /S, `build/atdos-hpfs.img`; CONVERT FAT
-  ↔ HPFS (`uhpfs_conv.c`, `uhpfs_tofat.c`) und SETUP mit F4 = HPFS;
+  ↔ HPFS (`uhpfs_conv.c`, `uhpfs_tofat.c`) und SETUP mit Dateisystem-Liste wie NT (FAT/FAT32/HPFS/ext2/ext3, 17.12.2026);
   CONVERT FAT -> HPFS liest lange Namen aus `EA DATA. SF` direkt
   (10.12.2026); LBA in MBR, `hdboot` und HPFS-Bootblock hinter
   Zylinder 1023 erledigt (11.12.2026); Start von logischen Laufwerken
