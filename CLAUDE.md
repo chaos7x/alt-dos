@@ -831,6 +831,15 @@ docs/TREIBER.md mitnehmen. Braucht DH_PHYSMAP (auf 5.x vorhanden, für
 das 4-KB-Fenster bei D000h prüfen) und DRV_INFO (drvinfo.h fehlt auf
 5.x noch, kommt mit dem DDI-Rückport – sonst den Fall weglassen).
 
+(103) Druck-DDI 1.0 (main 2a81ece, 17.12.2026, Entscheidung des Nutzers,
+`docs/DDI.md` „Drucker“): include/pdi.h, pdr/ (pcl.c, ps.c, pdrlib.h –
+286-Code, `-mc -zc -zu -zdp -2`, ohne Datensegment; NIE `-zdf`, sonst
+lädt Watcom DS um), build.sh (Bau + Prüfung „kein DGROUP“, HDSYS3 mit
+PCL.PDR/PS.PDR), gui/pdi.c (+ in GCFLAGS-Liste und Link), gui/pdev.h,
+gui/print.c (PCL/PostScript raus, pcall/page_out), gui/commdlg.c `fd_e`
+nicht mehr static. Braucht DosLoadModule (vorhanden). Prüfen: W16TEST
+schreibt W16TEST*.PRN/.PS Byte für Byte gleich wie vorher.
+
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
 dorthin baut per CI das Release `vX.Y` mit `--latest=false` („neueste“
