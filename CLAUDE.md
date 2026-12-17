@@ -740,6 +740,17 @@ BASEDEV=); Diskette 1 mit aktiver Zeile (build.sh `config.fd`), SETUP
 schreibt sie aktiv, wenn es ein HPFS-Laufwerk gibt (`hpfs_vol`). QEMU:
 Diskette 1 mit HPFS an IDE 0 und FAT an IDE 1 -> C: HPFS, Setup von vier
 Disketten auf HPFS, Neustart von HPFS.
+(93) Multimedia Stufe 3, CD-Audio (main 2cceea6 Treiber/Kernel/CDPLAY,
+1933cab GUI, 7d93332 Haken beim Task-Ende, 17.12.2026, `docs/MULTIMEDIA.md`
+auf main): drivers/cdaudio.h + `DRV_CDAUDIO` (12, include/drv.h) in IDE,
+AHCI, AHA154X, NCR8XX, AIC7XXX, NCR5380, VIOSCSI (Sense 5 beim Lesen
+einer CD still); FAPI 72h `FAPI_CDAUDIO`/`CDA_*`/`struct fapi_cdaudio`
+(include/fapi_abi.h), kernel/audio.c `cd_fapi`, kernel.c `blk_cmd` statt
+`blk_eject`-Innenteil (Prüfung gemeinsam mit FAPI_EJECT). CDPLAY.EXE
+(apps/task_cdplay.c, HDDOS5). GUI: MCI cdaudio in gui/mci.c (`T_CD`,
+`cd_*`, Zeitformate MSF/TMSF, `mci_poll`), gui/ini.c `sys_mcicda`,
+gui/u16x.c `hook_task_end` aus `user_task_end`, gui/demo/mmtest.c `CD`.
+Alles C/16 Bit, 286-tauglich (Sektor-/MSF-Rechnung ohne Division).
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
