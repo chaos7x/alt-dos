@@ -289,12 +289,27 @@ static void blt(unsigned char mode, unsigned long src, unsigned long dst,
     gr_wr(0x31, 0x02);                  /* los                            */
 }
 
+/* eingebauter Bildspeicher nach SR0Fh (wie Linux cirrusfb): Bit 3/4
+   Busbreite 512 KB / 1 MB / 2 MB, Bit 7 (vor GD5436) zweite Bank. Der
+   Zeiger liegt fest in den letzten 16 KB des echten Speichers - meldet
+   die Oberflaeche weniger (5.x-Chipweg ohne VESA: 512 KB), gilt dieser
+   Wert. Nach enter() rufen (SR06h) */
+static unsigned long cl_mem(void)
+{
+    unsigned char f = sr_rd(0x0F);
+    unsigned long m = (f & 0x18) == 0x08 ? 0x80000UL :
+                      (f & 0x18) == 0x18 ? 0x200000UL : 0x100000UL;
+    if (id < ID_5436 && (f & 0x80))
+        m <<= 1;
+    return m;
+}
+
 /* ---- Auftraege der Oberflaeche ---------------------------------------- */
 static unsigned setup(void)
 {
     struct mga_setup *s = (struct mga_setup *)iob;
     unsigned b = s->bpp == 8 ? 1 : s->bpp == 32 ? 4 : 2;
-    unsigned long need;
+    unsigned long need, need2;
     ready = 0;
     c_ok = 0;
     if ((s->bpp != 8 && s->bpp != 15 && s->bpp != 16 && s->bpp != 32) ||
@@ -307,10 +322,15 @@ static unsigned setup(void)
         return DRV_ERR_CMD;             /* Zeile zu breit fuer den BLT    */
     need = mul16(s->pitch, s->h);
     vtop = (unsigned long)s->mem_kb << 10;
-    if (need + RES > vtop)
-        return DRV_ERR_CMD;             /* kein Platz fuer Muster/Zeiger  */
     if (enter())
         return DRV_ERR_NOTREADY;
+    need2 = cl_mem();
+    if (need2 > vtop && need2 <= (id >= ID_5434 ? 0x400000UL : 0x200000UL))
+        vtop = need2;
+    if (need + RES > vtop) {
+        leave();
+        return DRV_ERR_CMD;             /* kein Platz fuer Muster/Zeiger  */
+    }
     if (idle()) {
         leave();
         return DRV_ERR_IO;

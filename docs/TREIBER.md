@@ -1384,6 +1384,13 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
     in der GUI an, in der Textsitzung aus. GD5428 ISA (ID 98) in High
     Color: ebenso pixelgleich. Andere Chips, linearer Bildspeicher und
     echte Hardware nicht geprüft.
+  - Speichergröße (17.12.2026, beim Rückport nach `5.x`): der Zeiger
+    liegt fest in den letzten 16 KB des eingebauten Bildspeichers. Der
+    Treiber liest ihn jetzt selbst aus SR0Fh (Bit 3/4 Busbreite 512 KB/
+    1 MB/2 MB, Bit 7 vor dem GD5436 zweite Bank, wie Linux `cirrusfb`)
+    und nimmt den größeren von diesem und dem gemeldeten Wert – auf 5.x
+    meldet die Oberfläche im Chipweg nur 512 KB. 86Box asus386 GD5434
+    (4 MB, VESA 640×480×256): Zeiger und Muster richtig wie vorher.
 
 - x87-Emulator `EMU387.SYS` (6.6, 16.12.2026, Freigabe des Nutzers):
   für Rechner ohne 387 (386SX/DX), kein Gerät, sondern ein Dienst des
