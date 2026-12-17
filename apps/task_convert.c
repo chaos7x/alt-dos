@@ -7,6 +7,7 @@
  *   CONVERT Laufwerk: /LFN:VFAT | /LFN:EA   lange Namen umwandeln
  *   CONVERT Laufwerk: /FS:HPFS         FAT12/16/32 -> HPFS (uhpfs_conv.c, 6.6)
  *   CONVERT Laufwerk: /FS:FAT16|FAT32 [/NOEA]  HPFS -> FAT (uhpfs_tofat.c)
+ *   CONVERT Laufwerk: /FS:FAT16|FAT32 [/NOEA]  ext2/ext3 -> FAT (uext_tofat.c)
  *   CONVERT Laufwerk: /FS:EXT2|EXT3    FAT12/16/32 -> ext2/ext3 (UEXTCV.EXE,
  *                                      uext_conv.c, 6.6)
  *
@@ -362,7 +363,7 @@ void main(void)
             puts("Wandelt das Dateisystem eines Laufwerks um, ohne Daten zu l\x94schen.\r\n\r\n"
                  "CONVERT Laufwerk: /FS:FAT32 | /FS:FAT16 [/LFN:VFAT | /LFN:EA] [/V]\r\n"
                  "CONVERT Laufwerk: /FS:HPFS | /FS:FAT16 | /FS:FAT32 [/NOEA]  (HPFS)\r\n"
-                 "CONVERT Laufwerk: /FS:EXT2 | /FS:EXT3\r\n"
+                 "CONVERT Laufwerk: /FS:EXT2 | /FS:EXT3 bzw. /FS:FAT16 | /FS:FAT32 [/NOEA]  (ext)\r\n"
                  "CONVERT Laufwerk: /LFN:VFAT | /LFN:EA\r\n\r\n"
                  "  /FS:FAT32  FAT16-Partition in FAT32 umwandeln (ab AT-DOS 6.0;\r\n"
                  "             kleinere Zuordnungseinheiten)\r\n"
@@ -370,9 +371,10 @@ void main(void)
                  "             Zuordnungseinheiten, Dateien werden dazu neu geordnet)\r\n"
                  "  /FS:HPFS   FAT- oder FAT32-Partition in HPFS umwandeln (6.6)\r\n"
                  "             HPFS-Partition mit /FS:FAT16 oder /FS:FAT32 zur\x81" "ck\r\n"
-                 "  /NOEA      HPFS -> FAT: erweiterte Attribute aufgeben\r\n"
+                 "  /NOEA      HPFS -> FAT: erweiterte Attribute aufgeben, ext -> FAT:\r\n"
+                 "             Verweise und Ger\x84tedateien aufgeben\r\n"
                  "  /FS:EXT2   FAT- oder FAT32-Partition in ext2 umwandeln (Linux;\r\n"
-                 "  /FS:EXT3   mit Journal), 6.6\r\n"
+                 "  /FS:EXT3   mit Journal), 6.6; ext2/ext3 mit /FS:FAT16 oder /FS:FAT32 zur\x81" "ck\r\n"
                  "  /LFN:VFAT  lange Namen aus EA DATA. SF in VFAT-Eintr\x84ge (wie\r\n"
                  "             Windows 95/98)\r\n"
                  "  /LFN:EA    lange VFAT-Namen nach EA DATA. SF (zur\x81" "ck)\r\n"
@@ -418,9 +420,30 @@ void main(void)
     }
     if (DosGetVersion() < 0x0600 &&     /* 5.x: kein FAT32 im Kernel,    */
         !same(fs, "HPFS") &&            /* HPFS geht (FAT16 <-> HPFS)    */
-        !(same(fs, "FAT16") && DosQFSInfo(d, &fi) == 0 && same(fi.fsname, "HPFS"))) {
+        !(same(fs, "FAT16") && DosQFSInfo(d, &fi) == 0 &&
+          (same(fi.fsname, "HPFS") || same(fi.fsname, "EXT")))) {
         puts("FAT32 gibt es erst ab AT-DOS 6.0.\r\n");
         DosExit(4);
+    }
+    if ((same(fs, "FAT16") || same(fs, "FAT32")) && DosQFSInfo(d, &fi) == 0 &&
+        same(fi.fsname, "EXT")) {       /* ext2/ext3 -> FAT (6.6)        */
+        if (fi.flags & (FSI_READONLY | FSI_REMOVABLE)) {
+            puts("Ung\x81ltiges Laufwerk, Wechseldatentr\x84ger oder schreibgesch\x81tzt.\r\n");
+            DosExit(3);
+        }
+        if (sys_prog(path, "SYSTEM\\", "UEXTCV.EXE") || sys_prog(chk, "", "CHKDSK.EXE")) {
+            puts("UEXTCV.EXE oder CHKDSK.EXE fehlt (Setup-Diskette 5).\r\n");
+            DosExit(3);
+        }
+        puts("Das Laufwerk wird gepr\x81" "ft ...\r\n");
+        if ((need_lock(d), run(chk, d, "")) != 0) {
+            puts("CHKDSK hat Fehler gefunden - zuerst CHKDSK ");
+            putc((char)('A' + d));
+            puts(": /F ausf\x81hren.\r\n");
+            DosExit(3);
+        }
+        DosExit(run(path, d, same(fs, "FAT16") ? (noea ? " /TO16 /NOEA" : " /TO16")
+                                               : (noea ? " /TO32 /NOEA" : " /TO32")) ? 3 : 0);
     }
     if ((same(fs, "FAT16") || same(fs, "FAT32")) && DosQFSInfo(d, &fi) == 0 &&
         same(fi.fsname, "HPFS")) {      /* HPFS -> FAT (6.6)             */

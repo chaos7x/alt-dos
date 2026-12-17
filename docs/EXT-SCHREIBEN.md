@@ -421,7 +421,7 @@ bzw. `hpfsck.py` sauber, die Linux-Datei ist noch da. 86Box nicht
 nötig (reine Programmlogik, die Diskettenwechsel laufen über den
 bekannten Weg).
 
-## CONVERT FAT → ext2/ext3 (17.12.2026)
+## CONVERT FAT ↔ ext2/ext3 (17.12.2026)
 
 Wunsch des Nutzers („Ja“ zu CONVERT zwischen FAT und ext2/ext3, wie
 bei HPFS hin und zurück). `CONVERT X: /FS:EXT2|EXT3` prüft wie bisher
@@ -470,7 +470,45 @@ Cluster umgezogen, ohne Neustart gleich als ext da), lange Namen aus
 1-KB-Blöcke) beim Start -> ext3 und davon gestartet, fast volle
 33-MB-Platte -> Abbruch, FAT-Bereich und Dateien unverändert. Jeweils
 `e2fsck -fn` sauber und Inhalte mit `debugfs rdump` gleich.
-Rückweg ext -> FAT: noch offen.
+
+### Rückweg ext2/ext3 → FAT (17.12.2026)
+
+`CONVERT X: /FS:FAT16` bzw. `/FS:FAT32 [/NOEA]` auf einem ext-Laufwerk
+prüft mit CHKDSK und ruft `UEXTCV X: /TO16|/TO32` (`apps/uext_tofat.c`,
+nach dem Muster von `uhpfs_tofat.c`). `UEXTCV.EXE` enthält dafür die
+Prüfung von `UEXT.EXE` nicht mehr (`#ifndef UEXT_CV`, die macht CHKDSK
+vorher), sonst passte die FAT-Seite nicht in 64 KB.
+
+- Belegt ist, was die Block-Bitmaps sagen. Cluster höchstens so groß
+  wie ein Block (FAT16: so klein wie möglich; FAT32: gleich groß, nur
+  bei zu wenigen Clustern kleiner, bei FAT über 4 MB größer), der
+  Datenbereich beginnt auf Block- und Clustergrenze (reservierte
+  Sektoren werden aufgefüllt) – dann bleiben die Blöcke einer Datei
+  liegen. Kopiert wird, was im künftigen FAT-Bereich liegt, nicht am
+  Stück oder nicht auf Clustergrenze ist, Löcher (als Nullen) und
+  weitere harte Links; Ziel sind nur Cluster, die ext2 nicht belegt.
+  Reicht der Platz nicht, bleibt das Laufwerk unverändert ext.
+- Namen UTF-8 -> VFAT (UCS-2) und 8.3 (CP437, Kleinschreibung als
+  NT-Kennung), auf FAT verbotene Zeichen werden `_`; Namen, die sich
+  nur in Groß-/Kleinschreibung unterscheiden, brechen ab. Zeiten UTC ->
+  Ortszeit, ohne Schreibrecht -> schreibgeschützt, Bezeichnung und
+  Seriennummer aus dem Superblock, ein leeres `lost+found` entfällt.
+  Verweise, Gerätedateien, FIFOs und Sockets brechen ab, mit `/NOEA`
+  entfallen sie. Dateien über 4 GB brechen ab, ext4 ebenso, ein offenes
+  Journal auch (vorher sperrt UEXTCV das Laufwerk, dabei meldet das
+  Modul es sauber ab).
+- Zum Schluss FAT, Stamm, FSInfo, AT-DOS-Bootsektor (startfähig wie
+  nach SYS) und Partitionstyp 06h/04h/0Eh bzw. 0Bh/0Ch; der Eintrag
+  wurde vorher über die UUID des Superblocks gefunden. Ein Datenlaufwerk
+  ist danach gleich FAT, das Startlaufwerk wird über `AUTOCHK.LST` beim
+  Neustart umgewandelt.
+
+Geprüft in QEMU: ext3 mit 4-KB-Blöcken (mke2fs, harter Link, Loch,
+Verweis, Umlaute) -> FAT16 (ohne `/NOEA` Abbruch wegen des Verweises,
+mit: 149 Cluster kopiert), ext2 mit 1-KB-Blöcken -> FAT32 (480
+kopiert), fast volle Platte, zu volle Platte (Abbruch, Abbild
+bitgleich), Startlaufwerk FAT16 -> ext3 -> FAT16 und davon gestartet;
+jeweils `fsck.fat -n` sauber und Inhalte mit mtools gleich.
 
 ## Was der Kernel dazu braucht (Stufe 0)
 

@@ -7,6 +7,9 @@
  *   UEXT Laufwerk: /FORMAT [/FS:EXT3] [/Q] [/V:Bezeichnung]  (uext_fmt.c)
  *   UEXT Laufwerk: /BOOT:EXTBOOT.BIN    Startcode schreiben (uext_boot.c, SYS)
  *
+ * Mit UEXT_CV (task_uextcv.c) entsteht daraus UEXTCV.EXE: ohne Pruefung,
+ * dafuer CONVERT FAT -> ext (uext_conv.c) und ext -> FAT (uext_tofat.c).
+ *
  * Durchgaenge wie bei e2fsck (eigener Code, nur das Verhalten aus der
  * Beschreibung von e2fsck nachgelesen):
  *   1  Superblock, Gruppendeskriptoren, jeder benutzte Inode: Art, Bloecke
@@ -497,6 +500,7 @@ static void claim_meta(void)
     }
 }
 
+#ifndef UEXT_CV                         /* UEXTCV prueft nicht (CHKDSK = UEXT) */
 /* ---- Durchgang 1: Inodes ----------------------------------------------- */
 static unsigned char __far *typ_p(unsigned long ino)
 {
@@ -771,6 +775,7 @@ static int pass1(void)
     return 0;
 }
 
+#endif
 /* ---- Inodes einzeln (Durchgang 2-4) ------------------------------------ */
 static unsigned long ino_sec(unsigned long ino, unsigned *off)
 {
@@ -842,6 +847,7 @@ static unsigned long bmap(const unsigned char *in, unsigned long lb)
     return ind_get(0, b, lb & (per - 1));
 }
 
+#ifndef UEXT_CV                         /* UEXTCV prueft nicht (CHKDSK = UEXT) */
 /* ---- htree (dir_index): Hash wie in ifs/ext.c --------------------------- */
 static unsigned long rol(unsigned long x, unsigned s)
 {
@@ -1606,6 +1612,7 @@ static unsigned rv_sel, rv_n, j_tsz;
 static unsigned long j_max, j_first, j_seq, j_end, j_inc, j_start;
 static unsigned char jin[128], jdb[MAXBS];
 
+#endif
 static unsigned long crc32c(unsigned long c, const unsigned char *p, unsigned k)
 {
     unsigned i;
@@ -1616,6 +1623,7 @@ static unsigned long crc32c(unsigned long c, const unsigned char *p, unsigned k)
     }
     return c;
 }
+#ifndef UEXT_CV
 
 static unsigned long j_phys(unsigned long pos)
 {
@@ -1804,6 +1812,7 @@ static void summary(void)
     cline((nblk - first_data - nused) << sh, " verf\x81gbar", 0, 0);
 }
 
+#endif
 /* ---- Pruefen ------------------------------------------------------------ */
 static int open_vol(unsigned mode)
 {
@@ -1886,6 +1895,7 @@ static int load_gd(void)
     return 0;
 }
 
+#ifndef UEXT_CV                         /* UEXTCV prueft nicht (CHKDSK = UEXT) */
 static int do_check(void)
 {
     int r;
@@ -1976,10 +1986,12 @@ static int do_check(void)
     return errors == 0 ? 0 : (fix && !broken && !left) ? 1 : 3;
 }
 
+#endif
 #include "uext_fmt.c"
 #include "uext_boot.c"
 #ifdef UEXT_CV
 #include "uext_conv.c"
+#include "uext_tofat.c"
 #endif
 
 static char bfile[FAPI_PATHLEN];
@@ -1989,7 +2001,7 @@ void main(void)
     char *a = args;
     int fmt = 0, quick = 0;
 #ifdef UEXT_CV
-    int conv = 0;
+    int conv = 0, tofat = 0;
 #endif
 
     drive = DosQCurDisk();
@@ -2012,6 +2024,10 @@ void main(void)
 #ifdef UEXT_CV
         else if (a[0] == '/' && up(a[1]) == 'C' && up(a[2]) == 'O')
             conv = 1;                   /* /CONVERT (uext_conv.c)       */
+        else if (a[0] == '/' && up(a[1]) == 'T' && up(a[2]) == 'O')
+            tofat = a[3] == '3' ? 32 : 16;  /* /TO16, /TO32 (uext_tofat.c) */
+        else if (a[0] == '/' && up(a[1]) == 'N' && up(a[2]) == 'O')
+            noea = 1;                   /* /NOEA: Sonderdateien entfallen */
 #endif
         else if (a[0] == '/' && up(a[1]) == 'F' && up(a[2]) == 'S' && a[3] == ':')
             f_ext3 = a[4] && a[5] && a[6] && a[7] == '3';   /* /FS:EXT3 */
@@ -2036,10 +2052,17 @@ void main(void)
 #ifdef UEXT_CV
     if (conv)
         DosExit(do_conv(bfile[0] ? bfile : 0));
+    if (tofat)
+        DosExit(do_tofat(tofat));
 #endif
     if (fmt)
         DosExit(do_format(quick));
+#ifdef UEXT_CV
+    puts("Aufruf: UEXTCV Laufwerk: /CONVERT [/FS:EXT3] | /TO16 | /TO32 [/NOEA]\n");
+    DosExit(4);
+#else
     if (bfile[0])
         DosExit(do_boot(bfile));
     DosExit(do_check());
+#endif
 }

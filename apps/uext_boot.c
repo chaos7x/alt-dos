@@ -110,6 +110,7 @@ static unsigned bt_load(const char *file)
     return len;
 }
 
+#ifndef UEXT_CV                         /* UEXTCV: nur bt_inst (CONVERT) */
 static int do_boot(const char *file)
 {
     static struct fapi_fsinfo bfi;
@@ -123,6 +124,7 @@ static int do_boot(const char *file)
         return 3;
     return bt_inst(bfi.hidden, len);
 }
+#endif
 
 /* Startcode in bt (len Byte) auf das gesperrte Laufwerk hd schreiben,
    hidden = Partitionsanfang; schliesst hd -> 0 ok, 3 Fehler */
@@ -145,7 +147,11 @@ static int bt_inst(unsigned long hidden, unsigned len)
         return 3;
     }
     if ((inc & INC_RECOVER) && jino) {
+#ifdef UEXT_CV
+        if (1) {                        /* nach FAT -> ext nie der Fall  */
+#else
         if (j_replay() || read_sb() || load_gd()) {
+#endif
             puts("Das Journal l\x84\xE1t sich nicht nachspielen - zuerst CHKDSK /F.\n");
             DosClose(hd);
             return 3;
