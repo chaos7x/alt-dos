@@ -98,6 +98,18 @@ static unsigned char rd8(unsigned long lin)
 }
 
 static unsigned vb_ver;                 /* VBE-Version (aus vbe_info)    */
+/* Matrox (Millennium II, vom Nutzer gemeldet und in 86Box P3B-F
+   gemessen, 17.12.2026): im Textmodus meldet das BIOS nur 2 MB und nur
+   die Modi bis 2 MB (1024x768 mit 32 Bit fehlt, 4F02h lehnt ihn ab),
+   in jedem VESA-Modus dagegen den ganzen Speicher und alle Modi.
+   vbe_size merkt sich im Grafikmodus Liste, Speicher und die
+   ModeInfo-Bloecke (vb_mx, mx_sel je Modus 64 Byte); vbe_info und
+   vbe_mi liefern danach diese, vesa_bios schaltet vor jedem VESA-Modus
+   erst den kleinen Modus mx_probe ein. */
+#define MX_N 32
+static unsigned char vb_mx;
+static unsigned mx_kb, mx_probe, mx_sel;
+static unsigned mx_list[MX_N + 1];
 static unsigned long vb_phys;           /* vbe_mode: linearer Bildspeicher */
 static unsigned vb_gmul;                /* ... sonst Fenster: Schritte je 64 KB */
 
@@ -115,7 +127,32 @@ static unsigned vbe_info(unsigned long *list, unsigned *mem_kb)
         return 0;
     *list = ((unsigned long)rd16(RM_BUF + 16) << 4) + rd16(RM_BUF + 14);
     *mem_kb = rd16(RM_BUF + 18) << 6;                           /* 64-KB-Bloecke */
+    if (vb_mx && *mem_kb < mx_kb) {             /* Matrox im Textmodus   */
+        *mem_kb = mx_kb;
+        *list = LIN(mx_list);
+    }
     return vb_ver = rd16(RM_BUF + 4);
+}
+
+/* ModeInfoBlock von Modus m nach RM_BUF + 200h -> 1; Matrox aus dem
+   Grafikmodus gemerkt (vb_mx), sonst 4F01h */
+static int vbe_mi(unsigned m)
+{
+    struct rmregs r;
+    unsigned i;
+    if (vb_mx)
+        for (i = 0; mx_list[i] != 0xFFFF; i++)
+            if (mx_list[i] == m) {
+                scratch_map(RM_BUF + 0x200, 63);
+                far_copy(SCRATCH, 0, mx_sel, i * 64, 64);
+                return 1;
+            }
+    r.ax = 0x4F01;
+    r.cx = m;
+    r.es = (unsigned)(RM_BUF >> 4);
+    r.di = 0x200;
+    rm_call(&r);
+    return r.ax == 0x004F;
 }
 
 /* ModeInfoBlock nach RM_BUF + 200h; -> 1, wenn brauchbar (Grafik,
@@ -127,15 +164,9 @@ static unsigned vbe_info(unsigned long *list, unsigned *mem_kb)
    24 Bit (Punkte laegen ueber der Fenstergrenze). model Bit 7 = Fenster */
 static int vbe_mode(unsigned m, struct fapi_vesamode __far *o)
 {
-    struct rmregs r;
     unsigned attr;
     unsigned char bpp, model;
-    r.ax = 0x4F01;
-    r.cx = m;
-    r.es = (unsigned)(RM_BUF >> 4);
-    r.di = 0x200;
-    rm_call(&r);
-    if (r.ax != 0x004F)
+    if (!vbe_mi(m))
         return 0;
     attr = rd16(RM_BUF + 0x200);
     bpp = rd8(RM_BUF + 0x200 + 25);
@@ -230,6 +261,11 @@ int __far vesa_bios(unsigned mode)
         rm_call(&r);
         return 0;
     }
+    if (vb_mx && (mode & 0x1FF) != mx_probe) {  /* Matrox: erst ein VESA- */
+        r.ax = 0x4F02;                  /* Modus, dann kennt das BIOS   */
+        r.bx = mx_probe | 0x4000;       /* den ganzen Speicher          */
+        rm_call(&r);
+    }
     r.ax = 0x4F02;
     r.bx = mode;
     rm_call(&r);
@@ -273,16 +309,16 @@ void __far vesa_setwin(unsigned w, unsigned n)
 }
 
 /* Matrox (vom Nutzer an seiner Millennium II mit 16 MB gesehen): das
-   BIOS meldet in 4F00h nur 2 MB, bis zum ersten Mal ein VESA-Modus
-   eingeschaltet war - die Modusliste ist bis dahin auf 2 MB gekuerzt.
-   Vor der ersten Abfrage daher einmal kurz den ersten 256-Farben-Modus
-   mit linearem Bild und zurueck auf Text, nur wenn vorn Text steht. */
+   BIOS meldet in 4F00h im Textmodus nur 2 MB und eine gekuerzte
+   Modusliste. Vor der ersten Abfrage daher einmal kurz den ersten
+   256-Farben-Modus mit linearem Bild, dort Speicher und Liste merken
+   (vb_mx, s. oben) und zurueck auf Text, nur wenn vorn Text steht. */
 static unsigned char vb_sized;
 static struct fapi_vesamode vb_tmp;
 static void vbe_size(void)
 {
     unsigned long list, oem;
-    unsigned mem_kb, i, m;
+    unsigned mem_kb, i, m, kb;
     static const char mx[] = "Matrox";
     if (vb_sized || !gfx_textfg() || !vbe_info(&list, &mem_kb))
         return;
@@ -303,11 +339,26 @@ static void vbe_size(void)
     if (i == 256)
         return;
     vesa_bios(m | 0x4000);
+    if (vbe_info(&list, &kb) && kb > mem_kb &&  /* im Grafikmodus: alles */
+        (mx_sel || (mx_sel = kseg_alloc(MX_N * 64UL)) != 0)) {
+        for (i = 0; i < MX_N && (mx_list[i] = rd16(list + i * 2)) != 0xFFFF; i++)
+            ;
+        mx_list[i] = 0xFFFF;
+        for (i = 0; mx_list[i] != 0xFFFF; i++) {
+            int ok = vbe_mi(mx_list[i]);
+            scratch_map(RM_BUF + 0x200, 63);
+            if (!ok)                            /* unbrauchbar: Attribut 0 */
+                *(unsigned short __far *)MK_FP(SCRATCH, 0) = 0;
+            far_copy(mx_sel, i * 64, SCRATCH, 0, 64);
+        }
+        mx_kb = kb;
+        mx_probe = m & 0x1FF;
+        vb_mx = 1;
+    }
     vesa_bios(3);
     gfx_textback();                         /* Text neu einstellen       */
-    vbe_info(&list, &i);
-    if (i > mem_kb)                         /* DMESG: hat es gewirkt?    */
-        klog(KDATA, (unsigned)"VESA: Matrox-Speicher nachgemeldet\n", 35);
+    if (vb_mx)                              /* DMESG                     */
+        klog(KDATA, (unsigned)"VESA: Matrox-Speicher aus dem Grafikmodus\n", 42);
     else
         klog(KDATA, (unsigned)"VESA: Matrox bleibt bei 2 MB\n", 29);
 }
@@ -361,7 +412,6 @@ unsigned __far vesa_fapi(int s, int t, unsigned sub, unsigned n,
 /* Modus m (wie die Box ihn per 4F02h verlangt hat) beschreiben; 0 = ok */
 int __far vesa_boxinfo(unsigned m, struct vbox __far *o)
 {
-    struct rmregs r;
     unsigned attr, wa, wb, g;
     unsigned char model;
     unsigned long list;
@@ -369,12 +419,7 @@ int __far vesa_boxinfo(unsigned m, struct vbox __far *o)
     o->bytes = 0;
     if (!vbe_info(&list, &mem_kb))
         return -1;
-    r.ax = 0x4F01;
-    r.cx = m & 0x1FF;
-    r.es = (unsigned)(RM_BUF >> 4);
-    r.di = 0x200;
-    rm_call(&r);
-    if (r.ax != 0x004F)
+    if (!vbe_mi(m & 0x1FF))
         return -1;
     attr = rd16(RM_BUF + 0x200);
     model = rd8(RM_BUF + 0x200 + 27);
