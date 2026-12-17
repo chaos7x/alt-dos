@@ -108,14 +108,14 @@ Begründung in `tests/win16/abweich.txt`.
 | R_DLG | Dialog-Manager | 176 | 1 | 0 |
 | R_GDI | Zeichnen pixelgenau | 2.828 | 8 | 37 |
 | R_TXT | Text und Schriften | 242 | 0 | 0 |
-| R_MF | Metadateien | 308 | 1 | 4 |
+| R_MF | Metadateien | 310 | 1 | 2 |
 | R_PRN | Drucker-DCs | 127 | 3 | 0 |
 | R_PAL | Paletten (16 Farben) | 130 | 1 | 0 |
 | R_IPC | Zwischenablage, Haken, DDE, DDEML | 142 | 1 | 0 |
 | R_DISP | OLE-Automatisierung | 1.448 | 6 | 0 |
-| **Summe** | | **6.456** | **59** | **41** |
+| **Summe** | | **6.458** | **59** | **39** |
 
-Die 41 ungeklärten sind alle Bildpunkte: Ellipsen, Bögen und
+Die 39 ungeklärten sind alle Bildpunkte: Ellipsen, Bögen und
 Rundrechtecke in Sonderfällen (Abschnitt „Stand Stufe 4“) bzw. dieselben
 Formen in Metadateien. Sie stehen nach Entscheidung des Nutzers
 (13.12.2026) bewusst am Schluss („Punkt auf dem I“, `docs/FAHRPLAN.md`
@@ -346,7 +346,7 @@ Kern auch für 3.1. Gesehen im heutigen Wine (master vom 10.12.2026).
 4. **GDI pixelgenau**: `R_GDI` mit CRC und BMP bei Abweichung.
    **Begonnen** (12.12.2026, Abschnitt „Stand Stufe 4“); dazu R_TXT,
    R_MF, R_PRN, R_PAL, R_IPC, R_DISP, R_TLB. Offen nur die Bildpunkt-
-   Sonderfälle (37 R_GDI, 4 R_MF), bewusst am Schluss.
+   Sonderfälle (37 R_GDI, 2 R_MF), bewusst am Schluss.
 5. **Automatik**: Lauf in der CI (QEMU headless) gegen die Sollwerte;
    `R_MISC`. Offen; von Hand geht der Lauf heute in knapp zwei Minuten
    (Abschnitt „Stand heute“).
@@ -1146,6 +1146,33 @@ zwei Punkte rechts unten bei kleinen INSIDEFRAME-Ringen; große
 INSIDEFRAME-Ringe (33×44, 40×30, 50×20) gleich. Geprüft in QEMU;
 Gegenprobe Windows 3.11 (beide Modi): alle 2.801 R_GDI-Werte gleich.
 
+Messprogramm R_ELL und Linienstile an Bögen (17.12.2026, Fahrplan
+Schritt 5 auf `main`): `gui/demo/r_ell.c` (`R_ELL.EXE` auf
+`build/w16ref.img`, nicht in RUNALL) misst ohne Bilder. `/X`: alle
+Ellipsen 1–72 × 1–64 (je Zeile linker und rechter Rand, 4.224 Größen)
+und 288 Ringe mit breitem Stift (PS_SOLID/PS_INSIDEFRAME, Breite 2–7);
+`/S`: Ellipse, Arc (vier Anfänge), Chord, Pie, RoundRect und Rectangle
+mit PS_DASH/DOT/DASHDOT/DASHDOTDOT, je Zeile als Hex. Befunde:
+das Mittelpunktverfahren trifft 1.113 von 1.152 ungeraden Größen, die
+übrigen weichen nur im flachen Teil ab; ein Modell „oberer Lauf von
+(0, b) mit x-Schritten, steiler Lauf von (a, 0) mit y-Schritten,
+Vereinigung“ erklärt alle Größen außer a = 1, offen bleibt, wo beide
+Läufe enden (kein Steigungs-, 45°-, Zeilen- oder Begegnungskriterium
+passt) – die Ellipsen-Grundregel bleibt deshalb wie sie ist
+(Entscheidung des Nutzers, 17.12.2026). Ringe: die Unterseite ist je
+Seite einen Punkt breiter wie bei `ell_bot`.
+Linienstile an Ellipse und Bögen (umgesetzt, `ell_sty` in gdi.c): der
+Rand zählt als Punktfolge gegen den Uhrzeigersinn ab dem Anfangspunkt
+(Ellipse: rechts auf der Mittelzeile, bei gerader Höhe der oberen),
+dort −1, je Schritt +3, wenn die Zeile bleibt, sonst +4; ein Bit des
+Musters = 12 wie bei Linien. Trifft alle gemessenen gestrichelten
+Ellipsen und Bögen, deren voller Rand schon gleich ist, außer
+100 × 90 (wenige Punkte) und Bögen mit Anfang mitten in der oberen bzw.
+unteren Zeile von 44 × 36 (je ein Punkt). Noch nicht gestrichelt:
+Sehne/Keilkanten von Chord/Pie, Rectangle und RoundRect (Windows zieht
+sie als geschlossenen Linienzug, die Zählung an den Ecken ist noch
+nicht geklärt). Geprüft in QEMU (Programmlogik), R_MF „Linien“ gleich.
+
 Gegenprobe (13.12.2026): Windows 3.11 im erweiterten und im
 Standardmodus liefert für R_GDI dieselben Bilder und Werte wie WfW 3.11
 (385 gleich), `tests/win16/gegenprobe/`. Auf Bitte der
@@ -1283,7 +1310,9 @@ Stand: 308 gleich, 1 gewollt (eigene Systemschrift bei GetObject),
 4 ungeklärt – nur Bildpunkte, die zu den GDI-Sonderfällen am Schluss
 gehören: gestrichelte Bögen (PS_DOT auf Arc, Windows zählt anders als
 bei Linien), Endpunkt einer Sehne bei gerader Ellipsenhöhe, ein
-Gleichstand auf einer steilen Kante. Gegenprobe Windows 3.11 erweitert
+Gleichstand auf einer steilen Kante. Seit 17.12.2026 zählen gestrichelte
+Bögen wie Windows (`ell_sty`, Abschnitt „Stand Stufe 4“): 310 gleich,
+2 ungeklärt (Bild „Flaechen“). Gegenprobe Windows 3.11 erweitert
 und Standard: alle 313 Werte gleich.
 
 ### Drucker-DCs (R_PRN, 14.12.2026)

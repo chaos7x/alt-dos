@@ -3183,20 +3183,25 @@ static void wline(struct dcs FAR *d, short x0, short y0, short x1, short y1, sho
    Bit ist dort einen Punkt laenger). Jede Linie beginnt neu; Luecken bei
    OPAQUE in der Hintergrundfarbe. Nur Breite <= 1 (breiter: voll) */
 static const BYTE __far stmask[5] = { 0, 0xE7, 0x55, 0x27, 0x57 };
+/* Farbe der Luecken: einfarbig nimmt Windows 3.1 das Rot-Bit der
+   naechsten der 16 Farben in seiner Nummerierung (C0C0C0 schwarz,
+   808080 weiss; R_GDI GDI.Stil.Mono.Luecke) */
+static PIX sty_bk(struct dcs FAR *d)
+{
+    struct bmp FAR *t;
+    BYTE b;
+    if (d->mem && (t = bptr(d->bmo)) != 0 && t->np == 1) {
+        b = rgb2c(d->bcol);
+        return rp((b == 7 ? 0 : b == 8 ? 1 : b & 1) ? 0xFFFFFFUL : 0);
+    }
+    return rp(d->bcol);
+}
 static void sline(struct dcs FAR *d, short x0, short y0, short x1, short y1, PIX c, BYTE st)
 {
     long dx, dy, e, e2;
     short sx, sy, px, py, cnt;
     BYTE ro = ropof(d), m = stmask[st], yt, b;
-    PIX bk = rp(d->bcol);
-    struct bmp FAR *t;
-    /* einfarbig nimmt Windows 3.1 fuer die Luecken das Rot-Bit der
-       naechsten der 16 Farben in seiner Nummerierung (C0C0C0 schwarz,
-       808080 weiss; R_GDI GDI.Stil.Mono.Luecke) */
-    if (d->mem && (t = bptr(d->bmo)) != 0 && t->np == 1) {
-        b = rgb2c(d->bcol);
-        bk = rp((b == 7 ? 0 : b == 8 ? 1 : b & 1) ? 0xFFFFFFUL : 0);
-    }
+    PIX bk = sty_bk(d);
     LSTEP_INIT;
     yt = (BYTE)(dy * 4 > dx * 3);
     cnt = yt ? -4 : 0;
@@ -4519,10 +4524,13 @@ static short rr_l(short l, short t, short r, short b, short ew, short eh, short 
 /* Ellipse und RoundRect (Geraetekoordinaten, r/b ausschliesslich):
    Zeilen nach rr_l, Rand = Punkte mit einem Nachbarn oben/unten
    draussen (Windows 3.1, R_GDI Ellipse/RoundRect) */
+static void ell_sty(struct dcs FAR *d, short l, short t, short r, short b,
+                    short sx, short sy, short k, short fu, short ex, short ey,
+                    long ex2, long ey2, PIX c, BYTE st);
 static void shp_draw(struct dcs FAR *d, short l, short t, short r, short b, short ew, short eh)
 {
     struct gobj FAR *br = optr(d->brush), FAR *pn = optr(d->pen);
-    short y, L, Lu, Ld, R, e, np, m;
+    short y, L, Lu, Ld, R, e, np, m, sty;
     BYTE ro;
     PIX c = 0;
     if (l > r) { y = l; l = r; r = y; }
@@ -4568,6 +4576,8 @@ static void shp_draw(struct dcs FAR *d, short l, short t, short r, short b, shor
         return;
     }
     ell_bot = (BYTE)np;
+    sty = !np && ew == r - l && eh == b - t && pn->style >= 1 && pn->style <= 4
+          && pwid(d, pn) <= 1;
     Lu = r;
     L = ew ? rr_l(l, t, r, b, ew, eh, t) : l;
     for (y = t; y < b; y++) {
@@ -4584,15 +4594,19 @@ static void shp_draw(struct dcs FAR *d, short l, short t, short r, short b, shor
             } else {
                 if (br && br->style != 1 && e <= m - e)
                     gfill(d, e, y, m - e + 1, y + 1, br);
-                cfill(d, L, y, e, y + 1, c, ro);
-                if (m - e + 1 > e - 1)
-                    cfill(d, m - e + 1 > e ? m - e + 1 : e, y, R + 1, y + 1, c, ro);
+                if (!sty) {             /* gestrichelt: danach ell_sty */
+                    cfill(d, L, y, e, y + 1, c, ro);
+                    if (m - e + 1 > e - 1)
+                        cfill(d, m - e + 1 > e ? m - e + 1 : e, y, R + 1, y + 1, c, ro);
+                }
             }
         }
         Lu = L;
         L = Ld;
     }
     ell_bot = 0;
+    if (sty)
+        ell_sty(d, l, t, r, b, -32768, 0, 0, 1, 0, 0, 0, 0, c, pn->style);
 }
 BOOL API Ellipse(HDC h, short l, short t, short r, short b)
 {
@@ -4828,6 +4842,9 @@ static void arc_draw(struct dcs FAR *d, short k, short l, short t, short r, shor
     if (np)
         return;
     /* Stift: Bogen */
+    if (pn->style >= 1 && pn->style <= 4 && pwid(d, pn) <= 1)
+        ell_sty(d, l, t, r, b, sx, sy, k, fu, ex, ey, ex2, ey2, c, pn->style);
+    else
     for (y = t; y < b; y++) {
         L = ell_row(l, t, r, b, y, &e);
         if (L >= r)
@@ -9075,4 +9092,71 @@ HWND API WindowFromDC(HDC h)
 {
     struct dcs FAR *d = dptr(h);
     return d ? d->hwnd : 0;
+}
+/* Ellipsenrand mit Linienstil (R_ELL STY.*, in WfW 3.11 gemessen): der
+   Rand zaehlt als Punktfolge gegen den Uhrzeigersinn ab dem Anfangspunkt
+   (Ellipse: rechts auf der Mittelzeile, bei gerader Hoehe der oberen),
+   dort -1, je Schritt +3, wenn die Zeile bleibt, sonst +4; ein Bit des
+   Musters = 12 wie bei sline. Viertel: rechts oben (Zeilen aufwaerts, x
+   abwaerts), links oben, links unten, rechts unten. sx = -32768: ganze
+   Ellipse ab Anfang, sonst Bogen ab (sx, sy) mit dem Test aus arc_draw;
+   steht in GDI2_TEXT (gdi_TEXT voll) */
+static void ell_sty(struct dcs FAR *d, short l, short t, short r, short b,
+                    short sx, short sy, short k, short fu, short ex, short ey,
+                    long ex2, long ey2, PIX c, BYTE st)
+{
+    short q, y, y0, y1, x, x0, x1, L, e, m = l + r - 1, h0, cyh, on, py = -32768, rnd, n;
+    short cnt = -1;
+    long cx2 = (long)l + r - 1, cy2 = (long)t + b - 1;
+    BYTE ro = ropof(d), msk = stmask[st];
+    PIX bk = sty_bk(d);
+    h0 = (m + 1) >> 1;
+    cyh = (short)(cy2 >> 1);
+    on = sx == -32768;
+    n = on ? 1 : 2;
+    for (rnd = 0; rnd < n; rnd++)
+        for (q = 0; q < 4; q++) {
+            if (q == 0) { y0 = cyh; y1 = t - 1; }
+            else if (q == 1) { y0 = t; y1 = cyh + 1; }
+            else if (q == 2) { y0 = cyh + 1; y1 = b; }
+            else { y0 = b - 1; y1 = cyh; }
+            for (y = y0; y != y1; y += q == 0 || q == 3 ? -1 : 1) {
+                L = ell_row(l, t, r, b, y, &e);
+                if (L >= r)
+                    continue;
+                if (q == 0 || q == 3) {
+                    x0 = 2 * e > m ? h0 : m - e + 1;
+                    x1 = m - L;
+                } else {
+                    x0 = L;
+                    x1 = 2 * e > m ? h0 - 1 : e - 1;
+                }
+                if (x0 > x1)
+                    continue;
+                for (x = q < 2 ? x1 : x0; q < 2 ? x >= x0 : x <= x1; x += q < 2 ? -1 : 1) {
+                    if (!on) {
+                        if (x != sx || y != sy)
+                            continue;
+                        on = 1;
+                    } else if (py != -32768) {
+                        if (x == sx && y == sy)
+                            return;
+                        cnt += y == py ? 3 : 4;
+                        if (cnt >= 96)
+                            cnt -= 96;
+                    }
+                    py = y;
+                    if (sx != -32768 && !fu) {
+                        if (aless(ex2, ey2, 2L * x - cx2, cy2 - 2L * y))
+                            continue;
+                        if (k < 2 && x == ex && y == ey)
+                            continue;
+                    }
+                    if (msk & (1 << ((cnt < 0 ? 0 : cnt / 12) & 7)))
+                        apx(d, x, y, c, ro);
+                    else if (d->bkmode == 2)
+                        apx(d, x, y, bk, ro);
+                }
+            }
+        }
 }
