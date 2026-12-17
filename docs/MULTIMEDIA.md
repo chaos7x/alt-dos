@@ -18,7 +18,7 @@ Video (AVI) und eine Klangauswahl in der eigenen Systemsteuerung.
 |---|---|---|
 | 1 | Klang der Systemsteuerung wie Windows 3.1, eigene Systemklänge, Klänge zu Start/Ende der Oberfläche und zu MessageBox | erledigt (17.12.2026) |
 | 2 | Aufnahme: SB16 per DMA, Audio-FAPI, `waveIn*`, MCI `waveaudio` record/save, eigener Klangrecorder | erledigt (17.12.2026) |
-| 3 | CD-Audio: Audiobefehle ATAPI/SCSI über DRV_IOCTL, MCI `cdaudio`, MSCDEX-Audio in der DOS-Box, CD-Spieler | offen |
+| 3 | CD-Audio: Audiobefehle ATAPI/SCSI (`DRV_CDAUDIO`), FAPI `DosCdAudio`, MCI `cdaudio`, `CDPLAY.EXE`; offen MSCDEX-Audio in der DOS-Box, CD-Spieler mit Fenster | teilweise (17.12.2026) |
 | 4 | Video für Windows: MSVIDEO (DrawDib, IC* mit eigenen Decodern), MCI `avivideo`, eigene Medienwiedergabe | offen |
 
 Lizenz: alles eigener Code (GPL-2.0-or-later). Wine bis 20020228 darf
@@ -162,3 +162,54 @@ Takt und Weg der Daten, nicht der Klang. Die Länge folgt der Zeit des
 Gasts: 86Box lief während der Aufnahme mit 40–58 % (Fenstertitel),
 8,3 s Wirtszeit ergaben 4,4 s Aufnahme. QEMU kennt keine
 SB16-Aufnahme (ADC fehlt), dort meldet AUD_READ nach 1 s 0 Byte.
+
+## Stufe 3: CD-Audio (17.12.2026)
+
+**Treiber**: neuer Befehl `DRV_CDAUDIO` (12) in allen Treibern mit
+CD-Laufwerken (IDE/ATAPI, AHCI, AHA154X, NCR8XX, AIC7XXX, NCR5380,
+VIOSCSI). Die SCSI-2/MMC-Befehle baut `drivers/cdaudio.h` (READ TOC
+Format 0 in LBA, PLAY AUDIO MSF, PAUSE/RESUME, STOP PLAY, READ
+SUB-CHANNEL Q, START STOP UNIT zum Einziehen der Lade); der Treiber
+schickt sie wie READ, Antwort in DMABUF.
+
+**FAPI 72h `DosCdAudio`** (`kernel/audio.c` `cd_fapi`, KTEXT5; Prüfung
+des Laufwerks gemeinsam mit DosEject in kernel.c, `blk_cmd`): TOC liest
+erst den Kopf und dann so viel, wie erste bis letzte Spur plus Auslauf
+brauchen – 86Box meldet im Kopf einer kurzen Abfrage nur 2 Byte Länge.
+STOP fällt auf PAUSE zurück (ältere SCSI-Laufwerke kennen 4Eh nicht).
+
+**MCI `cdaudio`** (`gui/mci.c`, wie MCICDA von Windows 3.1): open (ohne
+Element das erste CD-Laufwerk, mit Element `X:` dieses), play from/to
+(auch notify/wait), stop, pause, resume, seek, status (length, position,
+number of tracks, current track, mode, media present, ready, start
+position, time format, `type track n` = audio/other, auch mit `track
+n`), set time format milliseconds/msf/tmsf, set door open/closed,
+capability, info product/identity (aus der TOC), break. Zeitformate wie
+Windows: MSF `m | s<<8 | f<<16`, TMSF `t | m<<8 | s<<16 | f<<24`,
+Längen in TMSF kommen als MSF; Text `mm:ss:ff` bzw. `tt:mm:ss:ff`.
+`close` hält die CD nicht an (wie Windows; Programme spielen nebenher
+weiter). Das Ende eines Abspielens erkennt `mci_poll` (Audiostatus 13h/
+14h oder nicht mehr spielend) und schickt MM_MCINOTIFY. GUI.EXE trägt
+`CDAudio=mcicda.drv` in eine vorhandene SYSTEM.INI `[mci]` nach.
+
+**CDPLAY.EXE** (`apps/task_cdplay.c`, Diskette 5 bzw. `\DOS`):
+`CDPLAY [X:] [n [m]] | STOP | PAUSE | WEITER | ZU`. Ohne Laufwerk das
+erste, das STATUS beantwortet (oder ohne Unterkanal wenigstens die TOC,
+QEMU).
+
+**Prüfung**: `MMTEST CD` (`gui/demo/mmtest.c`, Test-CD mit drei
+Audiospuren à 8 s) – Öffnen, TOC, Längen und Stellen in allen
+Zeitformaten, Spurtyp, Abspielen, Pause, Weiter, Stopp, `play … wait`
+(3 s), notify.
+- 86Box `n386` (AHA-154xC, SCSI-CD an ID 3, Abbild als CUE/BIN, SB16):
+  MMTEST CD 0 Fehler; `CDPLAY 2` hörbar im Mitschnitt (660 Hz, dann
+  880 Hz von Spur 3, Ende nach 16 s); die Lesefehler beim Einhängen der
+  reinen Audio-CD (Sektor 10h, Sense 5) sind still.
+- QEMU (IDE/ATAPI, Daten-CD): TOC über IDE.SYS (eine Datenspur); QEMU
+  kann keine Audiobefehle.
+- Win16-Testreihe (RUNALL): unverändert, nur die bekannten
+  Bildpunkt-Reste (R_GDI 37, R_MF 4).
+
+Offen: MSCDEX-Audio (INT 2Fh 1510h) in der DOS-Box, CD-Spieler mit
+Fenster, Prüfung am ATAPI-CD in 86Box (dort fand IDE.SYS am `ide_isa`
+das Laufwerk nicht – noch nicht untersucht).

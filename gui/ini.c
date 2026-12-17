@@ -284,7 +284,7 @@ static short copy_val(WORD o, LPSTR buf, short n)
 
 /* Abschnitte, die Windows-Setup anlegt und die die GUI selbst bedient:
    fehlen sie in der Datei, gelten diese Vorgaben (die Datei bleibt). */
-static const char __far v_mci[] = "SYSTEM.INI\0mci\0WaveAudio\0mciwave.drv\0Sequencer\0mciseq.drv\0\0";
+static const char __far v_mci[] = "SYSTEM.INI\0mci\0WaveAudio\0mciwave.drv\0Sequencer\0mciseq.drv\0CDAudio\0mcicda.drv\0\0";
 static const char __far v_ext[] = "WIN.INI\0mci extensions\0wav\0waveaudio\0mid\0sequencer\0rmi\0sequencer\0\0";
 /* [intl] wie nach Setup mit Land Deutschland (spaeter aus COUNTRY=) */
 static const char __far v_intl[] =
@@ -623,6 +623,19 @@ static void sys_vshare(void)
     if (splice(o, o, k_vsh, sizeof(k_vsh) - 1))
         ini_save();
 }
+/* [mci] CDAudio= (6.6, MCI cdaudio): aeltere SYSTEM.INI kennen nur Wave
+   und Sequenzer; Medienwiedergabe zaehlt die Geraete aus dem Abschnitt */
+static const char __far k_mci[] = "mci", k_cda[] = "CDAudio",
+                        k_cdl[] = "CDAudio=mcicda.drv\r\n";
+static void sys_mcicda(void)
+{
+    WORD o, v;
+    ini_load(k_sysini);
+    if ((o = sec_find(k_mci)) == 0xFFFF || key_find(o, k_cda, &v) != 0xFFFF)
+        return;
+    if (splice(o, o, k_cdl, sizeof(k_cdl) - 1))
+        ini_save();
+}
 /* WIN.INI anlegen, wenn sie fehlt: unter Windows gibt es sie immer.
    Das Setup von CorelDRAW 5 schreibt seine WIN.INI-Zeilen
    ([CorelGraphics5] Dir=, [Extensions]) nur in eine vorhandene Datei,
@@ -657,6 +670,7 @@ void ini_sysdef(void)
     if (!FAPI_FAILED(h)) {
         DosClose(h);
         sys_vshare();
+        sys_mcicda();
         return;
     }
     ini_name[0] = 0;                            /* neu laden: leer       */

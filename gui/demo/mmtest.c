@@ -4,6 +4,8 @@
  * (docs/MULTIMEDIA.md Stufe 2): waveIn mit zwei Puffern und
  * Fensterrueckruf (MM_WIM_DATA), danach MCI waveaudio als Text
  * ("open new", "set", "record", "stop", "status", "save", "play").
+ * MMTEST CD prueft stattdessen MCI cdaudio (Stufe 3) mit einer Audio-CD
+ * aus drei Spuren zu je 8 s im ersten CD-Laufwerk.
  * Schreibt MMTEST.TXT ins aktuelle Verzeichnis (Zeilen "OK ..."/"FEHLER
  * ...") und beendet sich selbst. Ohne Laufzeitbibliothek wie HALLOW.
  */
@@ -46,6 +48,7 @@ static HWAVEIN hwi;
 static WAVEHDR wh[2];
 static char wb[2][4096];
 static BOOL again = TRUE;
+static int nfy, nfy_code;
 
 LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l)
 {
@@ -55,6 +58,10 @@ LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l)
         return 0;
     case MM_WIM_CLOSE:
         wi_close++;
+        return 0;
+    case MM_MCINOTIFY:
+        nfy++;
+        nfy_code = w;
         return 0;
     case MM_WIM_DATA: {
         LPWAVEHDR p = (LPWAVEHDR)l;
@@ -170,11 +177,65 @@ static void t_mci(HWND h)
     mci("close w", 0);
 }
 
+static void t_cd(HWND h)
+{
+    char v[64];
+    DWORD t;
+    res("open cdaudio", mci("open cdaudio alias cd", 0) == 0, 0);
+    mci("status cd media present", v);
+    res("media present", lstrcmp(v, "true") == 0, 0);
+    mci("status cd number of tracks", v);
+    res("3 Spuren", lstrcmp(v, "3") == 0, 0);
+    mci("capability cd device type", v);
+    res("device type", lstrcmp(v, "cdaudio") == 0, 0);
+    mci("sysinfo cdaudio quantity", v);
+    mci("status cd time format", v);
+    res("Vorgabe msf", lstrcmp(v, "msf") == 0, 0);
+    mci("status cd length", v);
+    res("Laenge 00:24:00", lstrcmp(v, "00:24:00") == 0, 0);
+    mci("status cd position track 2", v);
+    res("Spur 2 bei 00:10:00", lstrcmp(v, "00:10:00") == 0, 0);
+    mci("set cd time format tmsf", 0);
+    mci("status cd length track 2", v);
+    res("Laenge Spur 2", lstrcmp(v, "00:08:00") == 0, 0);
+    mci("status cd position track 3", v);
+    res("TMSF Spur 3", lstrcmp(v, "03:00:00:00") == 0, 0);
+    mci("status cd type track 1", v);
+    res("type audio", lstrcmp(v, "audio") == 0, 0);
+    mci("info cd identity", v);
+    res("play 2 bis 3", mci("play cd from 2 to 3", 0) == 0, 0);
+    pump(h, 2000);
+    mci("status cd mode", v);
+    res("mode playing", lstrcmp(v, "playing") == 0, 0);
+    mci("status cd current track", v);
+    res("current track 2", lstrcmp(v, "2") == 0, 0);
+    mci("status cd position", v);
+    res("pause", mci("pause cd", 0) == 0, 0);
+    pump(h, 300);
+    mci("status cd mode", v);
+    res("mode paused", lstrcmp(v, "paused") == 0, 0);
+    res("resume", mci("resume cd", 0) == 0, 0);
+    pump(h, 1000);
+    res("stop", mci("stop cd", 0) == 0, 0);
+    mci("status cd mode", v);
+    res("mode stopped", lstrcmp(v, "stopped") == 0, 0);
+    mci("set cd time format ms", 0);
+    t = GetTickCount();
+    res("play 1:00:05 wait", mci("play cd from 20000 to 23000 wait", 0) == 0, 0);
+    t = GetTickCount() - t;
+    res("wait ~3 s", t >= 2500 && t < 6000, (long)t);
+    nfy = 0;
+    mciSendString("play cd from 2000 to 3000 notify", v, sizeof(v), (UINT)h);
+    pump(h, 3000);
+    res("MM_MCINOTIFY", nfy == 1 && nfy_code == MCI_NOTIFY_SUCCESSFUL, nfy_code);
+    res("close", mci("close cd", 0) == 0, 0);
+}
+
 int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
 {
     WNDCLASS wc;
     HWND h;
-    (void)cmd; (void)show;
+    (void)show;
     if (!hp) {
         wc.style = 0;
         wc.lpfnWndProc = WndProc;
@@ -191,9 +252,14 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
                      40, 40, 300, 100, 0, 0, hi, 0);
     ShowWindow(h, SW_SHOWNORMAL);
     lf = _lcreat("MMTEST.TXT", 0);
-    out("MMTEST - Aufnahme in MMSYSTEM\r\n");
-    t_wavein(h);
-    t_mci(h);
+    if (cmd && (cmd[0] == 'C' || cmd[0] == 'c')) {
+        out("MMTEST - MCI cdaudio\r\n");
+        t_cd(h);
+    } else {
+        out("MMTEST - Aufnahme in MMSYSTEM\r\n");
+        t_wavein(h);
+        t_mci(h);
+    }
     wsprintf(buf, "Ende: %d Fehler\r\n", bad);
     out(buf);
     _lclose(lf);
