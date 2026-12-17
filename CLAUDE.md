@@ -646,8 +646,10 @@ Was erledigt ist, steht mit Prüfung in den Dokumenten unter `docs/`
 (Übersicht unten). Reihenfolge bis 7.0 (vom Nutzer freigegeben,
 15.12.2026): `docs/FAHRPLAN.md` – 1. Programmfehler/Office-In-Place/
 SDK-DDK, OLE2DISP; 2. Tempo und Speicher; 3. 6.6 frei, 6.5 überholt,
-Rückport 5.x; 4. Multimedia, PCMCIA, Win32s, USB (alle vor 7.0);
-5. Pixelreste; 6. 7.0. Offen bzw. vorgemerkt:
+Rückport 5.x (Multimedia vorab); 4. PCMCIA, USB (vor 7.0); 5. 6.7/5.7
+als Abschluss der 16-Bit-Linie (Win16 komplett, Pixelreste, zuletzt
+Win32s nur 6.x), danach nur Pflege; 6. 7.0. Versionsschema 7.x–9.x,
+ELF und Subsystem-Formate seit 17.12.2026 ebenda. Offen bzw. vorgemerkt:
 
 - **6.6 auf `main`**: Zeichenschicht Stufe 2 erledigt (Menüs,
   Verschieben, ScrollWindow/ScrollDC/BitBlt vom Bildschirm über die
@@ -962,7 +964,7 @@ Was zu einer späteren Version gehört, nicht vorziehen, sondern nachfragen.
 | `docs/REGISTRY.md` | Registry-Dienst |
 | `docs/REGEDIT.md` | REGEDIT.EXE: Kommandozeile, Textmodus, Fenster (6.x und 5.x umgesetzt 15.12.2026) |
 | `docs/SYSTEM-DATEN.md` | System und Daten trennen, Systemverzeichnisse (`\DOS` = WINDIR, `\DOS\SYSTEM`, 7.0 `SYSTEM32`) |
-| `docs/FAHRPLAN.md` | Reihenfolge der Arbeiten bis 7.0 (15.12.2026) |
+| `docs/FAHRPLAN.md` | Reihenfolge der Arbeiten bis 7.0, Abschluss 6.7/5.7, Versionsschema 7.x–9.x (15./17.12.2026) |
 | `docs/OPTIMIERUNG.md` | Optimierungsliste Schritt 2: Auslagerung, Rechenzeit Win16, Kernel-Segment 1, Gleitkomma |
 | `docs/LEITLINIEN.md` | Leitlinien, Ideen, alter Fahrplan nach 6.0, Zeitlinie |
 | `docs/TESTMASCHINEN.md` | 86Box-Maschinen und -Bau, Testplan |

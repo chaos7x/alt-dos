@@ -1,7 +1,10 @@
 <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
-# Fahrplan bis 7.0
+# Fahrplan bis 7.0 und danach
 
-Stand 15.12.2026, mit dem Nutzer besprochen und von ihm freigegeben.
+Stand 15.12.2026, mit dem Nutzer besprochen und von ihm freigegeben;
+ergänzt am 17.12.2026 (Abschluss der 16-Bit-Linie mit 6.7/5.7,
+Win32s ans Ende von 6.x, Versionsschema 7.x–9.x, Format und Treiber
+nach 6.x – grob, als Richtung gemeint).
 Dieses Dokument sagt nur, **was in welcher Reihenfolge** kommt. Wie
 weit die einzelnen Arbeiten sind und wie sie geprüft wurden, steht in
 den Fachdokumenten, auf die jeder Abschnitt verweist; die Einzelpunkte
@@ -26,10 +29,10 @@ noch gar nicht gibt (Schritt 4).
 |---|---|---|
 | 1 | Programmfehler und Funde | CorelDRAW, WS_FTP, 1-2-3, WordPerfect, Office In-Place, SDK/DDK, OLE2DISP |
 | 2 | Tempo und Speicher | PowerPoint gegen Windows 3.1, Optimierungsliste, FPU |
-| 3 | 6.6 freigeben, Rückport 5.x | Multimedia vorab (17.12.2026), Release 6.6, 6.5 als überholt, Win16-Schicht nach 5.x |
-| 4 | Lücken schließen | PCMCIA, Win32s, USB – alle vor 7.0 (Multimedia vorgezogen nach 3) |
-| 5 | Punkt auf dem I | Pixelreste der GDI-Tests, kosmetische Office-Reste |
-| 6 | 7.0 | 32 Bit, WOW, UEFI, kleine HAL |
+| 3 | 6.6 freigeben, Rückport 5.x | Multimedia und Klangauswahl vorab (17.12.2026), Release 6.6, 6.5 als überholt, Win16-Schicht nach 5.x |
+| 4 | Lücken schließen | PCMCIA, USB – alle vor 7.0 (Multimedia vorgezogen nach 3, Win32s ans Ende von 5) |
+| 5 | 6.7/5.7: Abschluss der 16-Bit-Linie | Win16 vervollständigen, Pixelreste, Programmfehler-Reste, zuletzt Win32s (6.x) |
+| 6 | 7.0 | 32 Bit, WOW, UEFI, kleine HAL, ELF |
 
 Die Reihenfolge der Schritte steht fest. Innerhalb eines Schritts
 entscheidet der Nutzer, was zuerst kommt, wo es nicht unten steht.
@@ -102,10 +105,12 @@ Tempo), `docs/KERNEL.md` (Codesegmente).
   Aufnahme, CD-Audio (MCI `cdaudio`, MSCDEX-Audio in der DOS-Box),
   Video für Windows (AVI, MCI `avivideo`) und eigene Werkzeuge
   (Klangrecorder, Medienwiedergabe) – noch in 6.6 und per Rückport in
-  5.6, bevor beide freigegeben werden. Stufen und Stand:
+  5.6, bevor beide freigegeben werden; dazu die Klangauswahl
+  (Systemklänge) wie unter Windows 3.1. Stufen und Stand:
   `docs/MULTIMEDIA.md`.
 - **6.6 freigeben** nach dem üblichen Muster (Testfassung `test-6.6`,
-  dann Zweig `6.6` = Release `v6.6`, `docs/VERSIONEN.md`).
+  dann Zweig `6.6` = Release `v6.6`, `docs/VERSIONEN.md`) – nur auf
+  das Wort des Nutzers, ebenso 5.6.
 - **6.5 als überholt kennzeichnen**: das GitHub-Release 6.5 bekommt den
   Hinweis „ersetzt durch 6.6“; Release, Tag und Zweig 6.5 bleiben
   bestehen. Eine 6.5.2 gibt es nicht.
@@ -128,13 +133,29 @@ gibt es vor dem Code ein Konzept zur Freigabe.
 - **PCMCIA**: Kartenleser (Intel 82365SL und Verwandte), Socket- und
   Card-Services, damit Netz-, Modem- und Speicherkarten in Notebooks
   laufen.
-- **Win32s**: Win32-Programme über die Win16-Schicht, wie Win32s 1.30
-  unter Windows 3.1 (Idee in `docs/GUI-WIN16.md`, „Später: Win32“; nur 6.x,
-  nicht 5.x).
+- **Win32s**: verschoben ans Ende von Schritt 5 (Entscheidung des
+  Nutzers, 17.12.2026).
 - **USB**: `UHCI.SYS` mit USB-Sticks läuft (`docs/TREIBER.md`); offen
   sind Hubs, Tastatur und Maus (HID), OHCI und EHCI.
 
-### 5. Punkt auf dem I: Pixelreste
+### 5. 6.7 und 5.7: Abschluss der 16-Bit-Linie
+
+Entscheidung des Nutzers (17.12.2026, grob): **6.7 und 5.7 sind der
+Feature-Abschluss der 16-Bit-Linie.** Dazu gehören:
+
+- **Win16 vervollständigen**, soweit es nicht schon in 6.6 kommt;
+  5.7 bringt die Win16-Schicht vollständig auf den 286.
+- **Programmfehler-Reste** aus Schritt 1 und die Pixelreste unten.
+- **Win32s** als „I-Tüpfelchen“ ganz am Ende: Win32-Programme über die
+  Win16-Schicht, wie Win32s 1.30 unter Windows 3.1 (Idee in
+  `docs/GUI-WIN16.md`, „Später: Win32“). Nur 6.x, weil Win32s einen
+  386 braucht – in 6.7 oder einer kleinen 6.8. Win32 richtig erst
+  mit 7.0.
+
+Danach gibt es auf 5.x und 6.x nur noch Pflege und Fehlerbehebungen;
+Neues kommt nur noch in 7.x.
+
+#### Punkt auf dem I: Pixelreste
 
 Die letzten pixelgenauen Abweichungen gegenüber Windows 3.1 in den
 GDI-Tests (Ellipsen und Verwandte in R_GDI, einzelne Bildpunkte in
@@ -154,7 +175,8 @@ Dazu kosmetische Reste aus Office 4.3c (Entscheidung des Nutzers,
 
 ### 6. AT-DOS 7.0
 
-Erst wenn die Schritte 1–5 durch sind:
+Erst wenn die Schritte 1–5 durch sind. 7.0 soll vor allem unter QEMU
+und modernen VMs laufen; die alte Hardware ist dafür zu schwach.
 
 - **32-Bit-Kernel**, `klock` ganz weg, Win32 (`docs/BUILD-32.md`,
   `docs/LEITLINIEN.md`).
@@ -165,12 +187,53 @@ Erst wenn die Schritte 1–5 durch sind:
 - **Kleine HAL** (Hardware-Abstraktionsschicht), Idee, noch kein
   Konzept.
 - Systemverzeichnis `\DOS\SYSTEM32` (`docs/SYSTEM-DATEN.md`).
+- **ELF** als natives Format, Subsysteme und Treiber wie unten unter
+  „Nach 6.x“.
 
 Was sich aus 7.0 verwerten lässt, wird nach 6.x zurückportiert; 7.0
 wird deshalb so geschnitten, dass Schnittstellen und Werkzeuge auch mit
 16 Bit/Watcom gehen.
 
+## Nach 6.x: Versionsschema und Richtung
+
+Entscheidung des Nutzers (17.12.2026, grob, als Richtung gemeint).
+**Hauptversion = neuer Unterbau, Unterversion = weitere Win32-Stufen.**
+Endziel der AT-DOS-Linie ist ein Win32 auf dem Niveau von Windows 10
+(Programme wie ein aktueller Firefox).
+
+| Linie | Unterbau | Win32-Niveau |
+|---|---|---|
+| 7.x | 32-Bit-Kernel, UEFI, WOW für Win16 | NT 4 / 2000 bis XP |
+| 8.x | x64, WOW64 | NT 6 (Vista/7) |
+| 9.x | – | Windows 10 (Endziel) |
+
+**Ausführbares Format (7.x/8.x)**: ELF ist das native Format (ELF32,
+ELF64) mit der vollen GNU-Kette (GCC, binutils, gdb). Gemeinsamer
+C-Code, der nach 6.x zurückportiert wird, bleibt Watcom-tauglich. Jedes
+Subsystem lädt sein eigenes Format:
+
+| Subsystem | Format |
+|---|---|
+| Win32 | PE |
+| WOW (Win16) | NE |
+| AT-DOS 16 (FAPI) | FX 2 |
+| DOS-Box | MZ/COM |
+| OS/2 (optional) | LX |
+
+**Start**: über UEFI ein kleiner PE-Startlader wie der EFI-Stub von
+Linux; beim BIOS-Start bleibt der eigene Bootblock.
+
+**Treiber**: eine stabile, versionierte DDI je Klasse – Grafik, Drucker,
+Platte, Netz (`docs/DDI.md`, Grafik-DDI 1.0 steht). Die DDI-Aufträge
+gehen 1:1 nach 32 Bit.
+
 ## Vorgemerkt, ohne festen Schritt
+
+- **SETUP mit Dateisystemauswahl wie NT 3.51** (Entscheidung des
+  Nutzers, 17.12.2026): bestehendes Dateisystem beibehalten oder ein
+  anderes wählen, für alle unterstützten Dateisysteme außer exFAT
+  (Patente, frühestens 2028, `docs/EXFAT-BOOT.md`). Wird im Zuge des
+  Starts von ext2/ext3 umgesetzt (`docs/EXT-SCHREIBEN.md`).
 
 - **Eingebaute Win16-Module als eigene DLLs herauslösen** (Entscheidung
   des Nutzers, 15.12.2026: erst Erfahrung sammeln, später herauslösen,
