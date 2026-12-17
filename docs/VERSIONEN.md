@@ -1010,3 +1010,23 @@ Weitere Funde aus der Prüfung des Nutzers (17.12.2026, Build 240.339):
   CONHOST.EXE gehört nicht mehr zu 5.x, die GUI startet Textprogramme in
   eigener Sitzung (QEMU: CMD in Sitzung 2, GUI-Ende sauber).
 - SYSINFO nennt auf dem 286 den 287XL (387-Kern) wie MSD.
+
+Nachgezogen aus 6.6 (17.12.2026 abends, Merkliste (87)–(99) ohne die
+ext-/exFAT-Punkte, Entscheidung des Nutzers):
+- **Multimedia**: Klang der Systemsteuerung und Systemklänge wie
+  Windows 3.1 (WAV-Dateien in `\DOS`), Aufnahme über SB16.SYS
+  (`AUD_RECOPEN`/`AUD_READ`/`AUD_RECCLOSE`), Klangrecorder KLANGREC.EXE,
+  CD-Audio über IDE/AHA154X/NCR5380 (`DRV_CDAUDIO`, FAPI 72h), CDPLAY.EXE
+  und CD-Spieler CDSPIEL.EXE. 5.x hat keine Threads: KLANGREC liest und
+  füttert die Karte aus dem Zeitgeber (alle 50 ms, großer Vorrat, beim
+  Abspielen `AUD_NOWAIT`); waveIn in MMSYSTEM bleibt ohne Thread aus.
+  Die Box-Funktion `AUD_BLASTER`/`AR_BLASTER` rückt auf 17/16, damit die
+  Aufnahme dieselben Nummern hat wie auf main. MSCDEX-Audio der Box
+  fehlt (5.x hat keinen Redirector).
+- **Oberfläche** ganz von main: Alt+Tab, Access-2.0-Aufklapplisten,
+  Dialogeinheiten, Druck-Manager mit Standarddrucker, PROGMAN mit
+  Bildlauf und Gruppe Zubehör, SYSINFO; Grafik über `DISPLAY$` (DDI
+  1.0, W32.SYS/CIRRUS.SYS melden `DDI_INFO`).
+- Geprüft in 86Box SCAT (gw286ct, 287XL, AHA-154xC mit Audio-CD, SB16,
+  8 MB): Start ohne Lesefehler, CDPLAY mit Inhaltsliste und Spur 2,
+  CD-Spieler in der GUI spielt, KLANGREC nimmt 6 s auf und spielt sie ab.

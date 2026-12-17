@@ -1026,7 +1026,15 @@ struct fapi_sysinfo {
    Bank geladen, spielt der Treiber MIDI auf dem EMU8000 (AUDCAP_MPU401
    wird dann mit gemeldet) - ohne Bank wie bisher an den MPU-401. */
 #define AUD_AWE             13
-#define AUD_BLASTER         14      /* CX = Puffer (64 Byte) <- Einstellungen
+/* Aufnahme (6.6, AUDCAP_REC): einer zur Zeit; solange sie laeuft, ist
+   keine Wiedergabe zu hoeren (Schreiber laufen stumm im Echtzeittempo) */
+#define AUD_RECOPEN         14      /* CX = struct fapi_audfmt -> 0, FAPI_ERROR,
+                                       FAPI_ERR_INUSE (nimmt schon wer auf) */
+#define AUD_READ            15      /* CX = Puffer, DX = Laenge -> Bytes (wartet
+                                       auf die ersten, 0 = Karte liefert nichts) */
+#define AUD_RECCLOSE        16      /* -> verlorene Abschnitte (Leser zu langsam) */
+#define AUD_BLASTER         17      /* nur 5.x, bis 17.12.2026 14 (jetzt AUD_RECOPEN
+                                       wie auf main); CX = Puffer (64 Byte) <- Einstellungen
                                        der Karte als BLASTER-Text, z. B.
                                        "A220 I5 D1 H5 P330 T6" (fuer die
                                        Kompatibilitaetsbox) -> 0 / FAPI_ERROR */
@@ -1072,6 +1080,7 @@ struct fapi_awepre {
 #define AUDCAP_OPL3         0x04    /* 18 Stimmen, Register 100h-1FFh    */
 #define AUDCAP_MPU401       0x08
 #define AUDCAP_AWE          0x10    /* Wavetable EMU8000 (AWE32/AWE64)   */
+#define AUDCAP_REC          0x20    /* Aufnahme (AUD_RECOPEN)            */
 struct fapi_fmreg {
     unsigned short reg;             /* 000h-0F5h, OPL3 auch 100h-1F5h    */
     unsigned char  val, rsv;
@@ -1456,6 +1465,31 @@ struct fapi_power {
 #define PWRF_OFF            0x02    /* APM=OFF in CONFIG.SYS              */
 #define PWRF_EVENTS         0x04    /* Anforderungen des BIOS werden befolgt */
 #define PWRF_PEND           0x08    /* eine Anforderung wartet            */
+/* CD-Audio (6.6, Multimedia Stufe 3): BX = Laufwerk (0 = A:, CD), CX =
+   CDA_*, DX = struct fapi_cdaudio (Offset im DS) -> 0, FAPI_ERR_DENIED
+   (kein CD-Laufwerk / Treiber kann kein Audio), FAPI_ERR_NOTREADY (keine
+   CD), FAPI_ERROR. Adressen sind logische Bloecke (LBA, 75 je Sekunde,
+   Block 0 = MSF 00:02:00). Die Daten liefert das Laufwerk roh wie MMC:
+   TOC (Format 0, LBA): 4 Byte Kopf (Laenge hi/lo, erste, letzte Spur),
+   je Spur 8 Byte (0, ADR/Control - Bit 2 = Daten, Spur, 0, LBA hi..lo),
+   zuletzt Spur AAh = Ende der CD; STATUS (Unterkanal Q, aktuelle Stelle):
+   16 Byte, [1] = Zustand (11h spielt, 12h Pause, 13h fertig, 14h Fehler,
+   15h/0 nichts), [5] ADR/Control, [6] Spur, [7] Index, [8..11] LBA
+   absolut, [12..15] LBA in der Spur. Der Ton laeuft im Laufwerk und
+   kommt ueber das CD-Kabel in die Soundkarte (Mischer: CD). */
+#define FAPI_CDAUDIO        0x72
+#define CDA_TOC             0       /* -> buf, len (bis 804)              */
+#define CDA_PLAY            1       /* a = Start, b = Ende (ausschliesslich) */
+#define CDA_PAUSE           2
+#define CDA_RESUME          3
+#define CDA_STOP            4       /* Laufwerke ohne STOP: Pause         */
+#define CDA_STATUS          5       /* -> buf, len 16                     */
+#define CDA_CLOSE           6       /* Lade einziehen (Auswerfen: FAPI_EJECT) */
+struct fapi_cdaudio {
+    unsigned long  a, b;
+    unsigned short len;             /* Puffergroesse -> gelieferte Byte   */
+    unsigned short buf;             /* Puffer (Offset im DS)              */
+};
 #define FAPI_DEVIOCTL       0x71
 struct fapi_devioctl {
     char           name[13];        /* Treiber, z. B. "VIOSER.SYS"       */
@@ -1463,47 +1497,100 @@ struct fapi_devioctl {
     unsigned short len;             /* Puffergroesse -> Ergebnis         */
     unsigned short buf;             /* Puffer (Offset im DS)             */
 };
-#define MGA_INFO            0       /* -> buf: struct mga_info, len 4     */
-#define MGA_SETUP           1       /* buf: struct mga_setup              */
-#define MGA_FILL            2       /* buf: struct mga_fill               */
-#define MGA_COPY            3       /* buf: struct mga_copy (ueberlappend) */
-#define MGA_CURSOR          4       /* buf: struct mga_cursor - Zeigerform
-                                       (Hardware: TVP3026 bzw. DAC der
-                                       Mystique), ERR_CMD = kann nicht    */
-#define MGA_CURPOS          5       /* buf: struct mga_curpos - Maus an
+/* Grafik-DDI (6.6, docs/DDI.md): ein Satz Auftraege fuer jede 2D-Einheit
+   (MGA.SYS Matrox, W32.SYS Tseng, CIRRUS.SYS Cirrus, kuenftige Karten).
+   Programme rufen den Treiber ueber den festen Namen DDI_DISPLAY - der
+   Kernel reicht an den Treiber weiter, der sich mit DH_GFXREG als
+   Grafiktreiber angemeldet hat; den Dateinamen muss niemand kennen.
+   Koordinaten in Punkten des sichtbaren Bildes (Anfang des Bild-
+   speichers). Jede Operation wartet, bis die Einheit fertig ist.
+   FAPI_ERR_NOTREADY: Karte nicht im Grafikmodus der Oberflaeche
+   (Sitzung hinten) - dann wie ohne Treiber zeichnen. FAPI_ERROR bei
+   einem Auftrag: wie ohne Treiber (die CPU zeichnet selbst).
+   Regeln: Nummern und Strukturen aendern nie ihre Bedeutung; Neues
+   kommt hinten dazu (Auftragsnummer, Feld am Ende, Faehigkeitsbit),
+   DDI_VER_MIN steigt dann. Ein anderes DDI_VER_MAJ hiesse: nicht
+   vertraeglich - die Oberflaeche nimmt den Treiber dann nicht. */
+#define DDI_DISPLAY         "DISPLAY$"
+#define DDI_VER_MAJ         1
+#define DDI_VER_MIN         0
+#define DDI_VERSION         (DDI_VER_MAJ << 8 | DDI_VER_MIN)
+#define DDI_INFO            0       /* -> buf: struct ddi_info (len 4: nur
+                                       dev/rev wie bis 17.12.2026) -
+                                       nach DDI_SETUP gilt caps fuer den
+                                       eingestellten Modus               */
+#define DDI_SETUP           1       /* buf: struct ddi_setup              */
+#define DDI_FILL            2       /* buf: struct ddi_fill               */
+#define DDI_COPY            3       /* buf: struct ddi_copy (ueberlappend) */
+#define DDI_CURSOR          4       /* buf: struct ddi_cursor - Zeigerform,
+                                       FAPI_ERROR = kann nicht (Modus)   */
+#define DDI_CURPOS          5       /* buf: struct ddi_curpos - Maus an
                                        x, y; x = -32768: Zeiger aus. Der
                                        Treiber merkt sich beides auch
                                        hinten und stellt es beim
                                        Zurueckholen selbst her (DRV_GFX) */
-struct mga_info {
-    unsigned short dev;             /* PCI-Geraet 0519h/051Ah/051Bh/051Fh */
+/* vorgesehen, noch kein Treiber (FAPI_ERROR, Faehigkeitsbit fehlt):
+   6 Strecken, 7 Musterfuellung 8x8, 8 einfarbige Bitmap aufziehen
+   (Text), 9 Linie - Strukturen kommen mit dem ersten Treiber */
+#define DDIC_FILL       0x0001      /* DDI_FILL                           */
+#define DDIC_COPY       0x0002      /* DDI_COPY                           */
+#define DDIC_CURSOR     0x0004      /* Zeiger in Hardware (DDI_CURSOR/POS) */
+#define DDIC_XMODE      0x0008      /* eigene Modi (DH_GFXMODE)           */
+#define DDIC_STRETCH    0x0010      /* vorgesehen                         */
+#define DDIC_PATTERN    0x0020      /* vorgesehen                         */
+#define DDIC_MONO       0x0040      /* vorgesehen                         */
+#define DDIC_LINE       0x0080      /* vorgesehen                         */
+#define DDIB_8          0x0001      /* Farbtiefen (ddi_info.bpps)         */
+#define DDIB_15         0x0002
+#define DDIB_16         0x0004
+#define DDIB_24         0x0008
+#define DDIB_32         0x0010
+struct ddi_info {
+    unsigned short dev;             /* Chip (PCI-Geraet bzw. eigene Kennung) */
     unsigned short rev;
+    unsigned short ver;             /* DDI_VERSION des Treibers           */
+    unsigned short size;            /* gelieferte Byte (aeltere: weniger)  */
+    unsigned short caps;            /* DDIC_*                             */
+    unsigned short bpps;            /* DDIB_*                             */
+    unsigned short vendor;          /* PCI-Hersteller, 0 = ISA/unbekannt   */
+    char           name[12];        /* Treiber, z. B. "MGA.SYS"           */
 };
-struct mga_setup {
+struct ddi_setup {
     unsigned short w, h;            /* sichtbares Bild                    */
     unsigned short pitch;           /* Byte je Zeile                      */
     unsigned short bpp;             /* 8, 15, 16, 32                      */
-    unsigned short mem_kb;          /* Bildspeicher der Karte (VESA); der
-                                       Zeiger der Mystique liegt im
-                                       letzten KB (0 = kein Hardware-
-                                       Zeiger auf der Mystique)            */
+    unsigned short mem_kb;          /* Bildspeicher der Karte (VESA); ein
+                                       Treiber darf das letzte KB fuer den
+                                       Zeiger nehmen (Mystique)          */
 };
-struct mga_cursor {
+struct ddi_cursor {
     short          hx, hy;          /* Hotspot                            */
     unsigned char  andm[128];       /* 32 Zeilen zu 4 Byte, links = Bit 7  */
     unsigned char  xorm[128];       /* UND 0: XOR waehlt weiss/schwarz,
                                        UND 1: XOR 1 kehrt um, 0 durchsichtig */
 };
-struct mga_curpos {
+struct ddi_curpos {
     short          x, y;
 };
-struct mga_fill {
+struct ddi_fill {
     unsigned short x, y, w, h;
     unsigned long  c;               /* Punktwert                          */
 };
-struct mga_copy {
+struct ddi_copy {
     unsigned short sx, sy, dx, dy, w, h;
 };
+/* alte Namen (bis 17.12.2026), gleiche Nummern und Strukturen */
+#define MGA_INFO            DDI_INFO
+#define MGA_SETUP           DDI_SETUP
+#define MGA_FILL            DDI_FILL
+#define MGA_COPY            DDI_COPY
+#define MGA_CURSOR          DDI_CURSOR
+#define MGA_CURPOS          DDI_CURPOS
+#define mga_setup           ddi_setup
+#define mga_cursor          ddi_cursor
+#define mga_curpos          ddi_curpos
+#define mga_fill            ddi_fill
+#define mga_copy            ddi_copy
 struct fapi_viowin {
     unsigned char  rows, cols;      /* Zeilen des Puffers, 80             */
     unsigned char  row, col;        /* Cursor                             */

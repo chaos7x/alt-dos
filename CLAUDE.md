@@ -682,7 +682,7 @@ ausgelagertes Datensegment P=0 und wird beim Zugriff nachgeladen); außerdem (78
 (82), (83) – (82)/(83) erledigt 17.12.2026 (`docs/VERSIONEN.md`
 „Nachträge“, dazu LDT 256 unter 3 MB und vio.c in KTEXT3). Mit jeder weiteren GUI-Übernahme `gui/` wieder ganz von main
 nehmen und nur build.sh (ohne `-DCPU386`) anpassen.
-(87) GUI-Feinschliff (main 5c5a19c, 17.12.2026): gui/gdi.c `gfx_fbase`
+(87) erledigt 17.12.2026 (`gui/` ganz von main) – GUI-Feinschliff (main 5c5a19c, 17.12.2026): gui/gdi.c `gfx_fbase`
 Basiseinheit x aus „A..Za..z“/52 (MSINFO aus Word 6 zu schmal),
 gui/user.c Beschriftung minimierter Fenster in MS Sans Serif 8 (`ic_font`),
 PROGMAN Klassensymbole GRUPPE.ICO/PROGMAN.ICO (tools/mkicons.py neu
@@ -691,7 +691,7 @@ DRUCKMAN.EXE jetzt auf Diskette 5 – hier die Disketteneinteilung prüfen.
 Reiner C-Code, 286-tauglich; kommt mit der nächsten GUI-Übernahme
 (`gui/` ganz von main) mit, Programme apps/task_progman.c,
 apps/task_druckman.c einzeln.
-(88) Multimedia Stufe 1, Klang wie Windows 3.1 (main 4caf5d0, 17.12.2026,
+(88) erledigt 17.12.2026 (CONTROL Klang, WAVs in \DOS) – Multimedia Stufe 1, Klang wie Windows 3.1 (main 4caf5d0, 17.12.2026,
 `docs/MULTIMEDIA.md` auf main; Multimedia kommt laut Nutzer noch in 5.6):
 CONTROL Bereich Klang (apps/task_control.c `a_klang`: Ereignisse aus
 `[sounds]`, WAV-Dateien, Test, Beep=), neuer Kernaufruf `sndPlaySound`
@@ -707,7 +707,7 @@ kommt mit der nächsten GUI-Übernahme, CONTROL/atgui/mkaudio/build.sh
 einzeln. Die weiteren Stufen (Aufnahme, CD-Audio, AVI) folgen hier als
 eigene Punkte.
 
-(89) Multimedia Stufe 2, Aufnahme (main 1d719ce Treiber/Kernel, b181cfd
+(89) erledigt 17.12.2026 (5.x hat keine Threads: KLANGREC liest/füttert ohne Thread aus dem Zeitgeber, 50 ms, ohne AUD_SMALL; MMSYSTEM-waveIn bleibt ohne Thread aus; AUD_BLASTER/AR_BLASTER der Box nach 17/16 verschoben, damit 14–16/13–15 wie main) – Multimedia Stufe 2, Aufnahme (main 1d719ce Treiber/Kernel, b181cfd
 GUI, 17.12.2026, `docs/MULTIMEDIA.md` auf main): SB16.SYS nimmt auf
 (`AR_RECSTART`/`AR_READ`/`AR_RECSTOP` 13–15 in include/drv.h, DMA-Modus
 54h, SB16 42h + BEh/CEh, DSP 2.01–3.xx 40h + 48h + 2Ch, `AUDCAP_REC`),
@@ -720,11 +720,11 @@ KLANGREC.EXE (apps/task_klangrec.c, eigener Thread für AUD_READ/
 AUD_WRITE) mit Symbol aus tools/mkicons.py, PROGMAN-/ddeprog-Gruppe Zubehör;
 gui/demo/mmtest.c. Treiber 286-tauglich prüfen (nur 8/16-Bit-Ports).
 
-(90) SYSINFO (main 971c361, 17.12.2026): Version aus build/atver.h,
+(90) erledigt 17.12.2026 (287XL bleibt, CPUID nur mit CPU386) – SYSINFO (main 971c361, 17.12.2026): Version aus build/atver.h,
 Fenster nach der längsten Zeile (`GuiGetTextExtent`, `GuiMoveWindow`),
 BIOS-Text ganz, ab 486 „FPU eingebaut“; CPUID-Erkennung (Name, Pentium
 III …) nur unter `#ifdef CPU386` – hier entfällt sie, der 286-Weg bleibt.
-(91) Alt+Tab wie Windows 3.1 (main e16b9ef, 17.12.2026): gui/user.c
+(91) erledigt 17.12.2026 (mit `gui/`) – Alt+Tab wie Windows 3.1 (main e16b9ef, 17.12.2026): gui/user.c
 `cs_step`/`cs_draw`/`cs_poll` (Kasten mit Symbol und Titel, Wechsel beim
 Loslassen von Alt, `user_input` fragt den Umschaltzustand ab), Strg+Esc
 und `SC_TASKLIST` -> `taskmgr_key` (TASKMGR). Reiner C-Code; kommt mit
@@ -740,7 +740,7 @@ BASEDEV=); Diskette 1 mit aktiver Zeile (build.sh `config.fd`), SETUP
 schreibt sie aktiv, wenn es ein HPFS-Laufwerk gibt (`hpfs_vol`). QEMU:
 Diskette 1 mit HPFS an IDE 0 und FAT an IDE 1 -> C: HPFS, Setup von vier
 Disketten auf HPFS, Neustart von HPFS.
-(93) Multimedia Stufe 3, CD-Audio (main 2cceea6 Treiber/Kernel/CDPLAY,
+(93) erledigt 17.12.2026 ohne MSCDEX-Audio der Box (5.x hat kein redir.c) – Multimedia Stufe 3, CD-Audio (main 2cceea6 Treiber/Kernel/CDPLAY,
 1933cab GUI, 7d93332 Haken beim Task-Ende, 17.12.2026, `docs/MULTIMEDIA.md`
 auf main): drivers/cdaudio.h + `DRV_CDAUDIO` (12, include/drv.h) in IDE,
 AHCI, AHA154X, NCR8XX, AIC7XXX, NCR5380, VIOSCSI (Sense 5 beim Lesen
@@ -761,7 +761,7 @@ Probemodus Liste, Speicher und ModeInfo-Blöcke (`vb_mx`, `mx_sel` per
 kseg_alloc, 64 Byte je Modus), neues `vbe_mi` statt 4F01h in `vbe_mode`/
 `vesa_boxinfo`, `vesa_bios` schaltet vorher den Probemodus ein. Nur
 nötig, soweit 5.x `vbe_size` und eine Matrox-Karte (AGP/PCI) bedient.
-(95) PROGMAN-Gruppen (main 51d82a7, 17.12.2026): Bildlaufleiste, wenn
+(95) erledigt 17.12.2026 – PROGMAN-Gruppen (main 51d82a7, 17.12.2026): Bildlaufleiste, wenn
 Symbole herausstehen (`sb_upd`/`set_sy`, `sy` in `struct grp`),
 Symboltitel in MS Sans Serif 8 mit `wrap_title`. Reiner C-Code in
 apps/task_progman.c, kommt mit der nächsten Programmübernahme.
@@ -772,7 +772,7 @@ main), PROGMAN/CONTROL/ddeprog ohne .ICO-Dateien; dabei aus (87) die
 Klassensymbole von PROGMAN (Symbol 0/1 aus PROGMAN.EXE, ohne die
 Schrift). KLANGREC/CDSPIEL bekommen ihr Symbol über `icons_of`, sobald
 sie mit Multimedia herkommen (in PROGMAN-Vorgaben dann ohne .ICO).
-(97) Start von ext2/ext3 und exFAT (main 387f4a3, 17.12.2026, Wunsch
+(97) entfällt 17.12.2026 wie (48) (Entscheidung des Nutzers, ext/exFAT nicht auf 5.x) – Start von ext2/ext3 und exFAT (main 387f4a3, 17.12.2026, Wunsch
 des Nutzers): `boot/extboot.asm` (Schein-BPB in Sektor 0/1, Micro-FSD im
 Inode 5) und `boot/exfatboot.asm` (Sektoren 0–8, zwei NASM-Schritte,
 build.sh) sind 286-Code; preload.c `boot_mufs` statt `boot_hpfs` (1 HPFS,
@@ -782,7 +782,7 @@ EXT.IFS (ifs/ext.c), UEXT2.EXE -> UEXT.EXE (task_uext.c, uext_fmt.c,
 neu uext_boot.c für /BOOT), treiber.def, SYS (task_sys.c) und FORMAT /S.
 EXFAT.IFS: IFSM_BMAP; UEXFAT /BOOT nur mit EXFAT_RW. Kommt mit dem
 HPFS-Rückport (modfs.c, IFS_CLASS_DISK fehlen hier noch, siehe (72)).
-(98) Grafik-DDI 1.0 (main 6a50c5f, 17.12.2026, Wunsch des Nutzers:
+(98) erledigt 17.12.2026 (GUI spricht nur noch DISPLAY$; W32/CIRRUS mit DDI_INFO) – Grafik-DDI 1.0 (main 6a50c5f, 17.12.2026, Wunsch des Nutzers:
 eine stabile Treiberschnittstelle, `docs/DDI.md`): include/fapi_abi.h
 `DDI_*`/`struct ddi_info`/`DDIC_*`/`DDIB_*` (alte `MGA_*` als
 Gleichsetzung), drivers/gfxddi.h (`ddi_info_put`), W32.SYS/CIRRUS.SYS
@@ -795,14 +795,14 @@ Stufe 3, `docs/DDI.md`): include/drv.h `DRV_INFO`/`struct drv_info`/
 nur die vorhandenen), kernel/apm.c `drv_info_load`/`drv_info_user`
 (kseg), kernel.c `load_driver` (nach drv_trim) und `drv_fapi`
 (`DRVL_DDI` 3), apps/fapi.h `DosDrvDdi`, DEVLOAD /L zweite Zeile.
-(99) Access-2.0-Aufklapplisten (main fc115d8, 17.12.2026, vom Nutzer
+(99) erledigt 17.12.2026 (mit `gui/`) – Access-2.0-Aufklapplisten (main fc115d8, 17.12.2026, vom Nutzer
 gemeldet): gui/user.c `q_route`/`ht_route` (WM_NCHITTEST beim Abholen,
 HTTRANSPARENT, Mausfang für wartende Nachrichten, WM_SETCURSOR-Ziel),
 `mkey`/`mkey_sync` für GetKeyState, DefWindowProc WM_NCHITTEST,
 SetWindowPos SWP_SHOWWINDOW ohne Aktivieren bei SWP_NOACTIVATE;
 gui/gui.h `rt` in `struct wtask`, IsChild; gui/mdi.c `mdi_click_act`;
 Test R_MSG „USER.Durch.*“ samt Soll. Reine C-Logik, 286-tauglich.
-(100) SETUP-Dateisystemwahl wie Windows NT (main eeeee37 + 5ee1876,
+(100) entfällt 17.12.2026 wie (48) (Entscheidung des Nutzers, ext/exFAT nicht auf 5.x) – SETUP-Dateisystemwahl wie Windows NT (main eeeee37 + 5ee1876,
 17.12.2026, Wunsch des Nutzers): apps/task_setup.c `choose_fs` (Liste
 beibehalten/FAT/FAT32/HPFS/ext2/ext3/in HPFS umwandeln, ersetzt F4),
 `has_linux`/`ext_load`/`ext_target` (seit main e53e4b8 EXT.IFS auf
@@ -810,7 +810,7 @@ Diskette 1 ohne Wechsel, FC.EXE dafür auf 5; auf 5.x Platz auf
 Diskette 1 prüfen), `is_target` nimmt EXT und jede leere
 Partition; Kernel `mod_unbusy` (modfs.c, vor DRV_OPEN_LOCK in
 kernel.c) – kommt mit dem HPFS-/ext-Rückport (72)/(97). 286-tauglich.
-(101) CONVERT FAT -> ext2/ext3 an Ort und Stelle (main 982b679,
+(101) entfällt 17.12.2026 wie (48) (Entscheidung des Nutzers, ext/exFAT nicht auf 5.x) – CONVERT FAT -> ext2/ext3 an Ort und Stelle (main 982b679,
 17.12.2026, Wunsch des Nutzers): apps/uext_conv.c (neu),
 apps/task_uextcv.c (UEXTCV.EXE = task_uext.c mit UEXT_CV, nur tz.o,
 DGROUP 65.362 Byte – auf 5.x mit -2 neu messen), task_uext.c `boff` in

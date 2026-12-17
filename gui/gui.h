@@ -125,6 +125,7 @@ struct wtask {
     WORD  env;                  /* Umgebung (PSP:2Ch)                */
     WORD  dta_s, dta_o;         /* INT 21h 1Ah                        */
     WORD  qh, qt;               /* Nachrichtenschlange (Ring, TQ)     */
+    WORD  rt;                   /* bis hier Mausziele geprueft (q_route) */
     BYTE  quit;                 /* WM_QUIT steht an                   */
     WORD  quitcode;
     BYTE  waiting;              /* wartet auf Nachrichten             */
@@ -167,6 +168,7 @@ BOOL hook_kbd(MSG FAR *m, BOOL rem);                /* WH_KEYBOARD */
 void hook_kbd_posted(DWORD t);
 void hook_getmsg(MSG FAR *m, BOOL rem);             /* WH_GETMESSAGE */
 BOOL hook_cbt(short code, WORD wp, DWORD lp);       /* WH_CBT allgemein */
+void hook_task_end(int t);                    /* Haken der Task weg */
 BOOL hook_msgf(MSG FAR *m, short code);             /* WH_(SYS)MSGFILTER */
 extern BYTE __far hk_cwp_skip;                      /* DispatchMessage */
 void hook_cwp(HWND FAR *h, WORD FAR *m, WORD FAR *wp, DWORD FAR *lp);
@@ -500,6 +502,7 @@ BOOL API SetWindowText(HWND h, LPCSTR s);
 short API GetWindowText(HWND h, LPSTR s, short n);
 HWND API SetFocus(HWND h);
 HWND API GetFocus(void);
+BOOL API IsChild(HWND p, HWND h);
 int   wmatch(const char NP *p, const char FAR *n);
 void user_task_end(int t);
 long send_msg(HWND h, WORD m, WORD wp, DWORD lp);
@@ -518,6 +521,7 @@ void  mm_task(int t);                            /* GetMessage: Rueckrufe */
 int   mm_has_work(int t);
 void  mm_task_end(int t);
 void  mm_beep(WORD type);
+void  mm_sysnd(LPCSTR key, int sync);
 int   path_find(LPCSTR name, LPSTR out, WORD n);
 int   timer_due_peek(int t);
 BOOL  API ShowWindow(HWND h, short cmd);

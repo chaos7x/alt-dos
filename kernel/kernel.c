@@ -302,6 +302,7 @@ extern int rb_task;
 static void fpu_task_end(int t);
 int __far mod_mount(int drive);   /* modfs.c */
 unsigned __far aud_fapi(unsigned usel, unsigned fn, unsigned a, unsigned b);  /* audio.c */
+unsigned __far cd_fapi(unsigned usel, int dev, unsigned fn, unsigned p);    /* audio.c */
 void __far aud_task_end(int t);
 int __far aud_reg(int d);
 int __far aud_busy(int d);
@@ -4019,6 +4020,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
             return FAPI_ERROR;
         return klog_read(usel, a1, a2, a3);
 
+    case FAPI_CDAUDIO:                          /* CD-Audio (audio.c)    */
     case FAPI_EJECT: {                          /* Medium auswerfen      */
         int dev, st;
         if (a1 >= NDRIVE || IS_PRE(a1) || !vol_present(a1) || join_hidden(a1) ||
@@ -4028,6 +4030,8 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         if (dev < 0 || dev >= nblk || IS_FLOPPY(dev) ||
             (!IS_REM(dev) && blk[dev].bsize != 2048))
             return FAPI_ERR_DENIED;
+        if (fn == FAPI_CDAUDIO)
+            return blk[dev].bsize == 2048 ? cd_fapi(usel, dev, a2, a3) : FAPI_ERR_DENIED;
         for (k = 1; k < NFILE; k++)
             if (files[k].refs && (files[k].kind == OF_FILE || files[k].kind == OF_DASD) &&
                 vol[files[k].f.drive].blk == dev)
@@ -5195,17 +5199,28 @@ static int rem_media(int dev)
 
 /* Medium auswerfen (FAPI_EJECT): Treiberbefehl DRV_EJECT, danach gilt
    das Medium als weg (Cache des Geraets verworfen) -> Treiberstatus */
-static int blk_eject(int dev)
+/* Befehl ohne Blockdaten an ein Geraet (EJECT, CDAUDIO: fn, a, b, Laenge
+   der Antwort in DMABUF) -> Treiberstatus */
+int __far blk_cmd(int dev, unsigned char cmd, unsigned char fn, unsigned long a,
+                  unsigned long b, unsigned len)
 {
-    int st;
-    req.cmd = DRV_EJECT;
+    req.cmd = cmd;
     req.unit = blk[dev].unit;
     req.status = DRV_ERR_CMD;
+    req.count = fn;
+    req.lba = a;
+    req.blocks[0] = b;
+    req.blocks[1] = len;
     req.buf_phys = DMABUF_LIN;
     req.buf_sel = DMABUF;
     req.buf_off = 0;
     drv_request(blk[dev].drv);
-    st = req.status;
+    return req.status;
+}
+
+static int blk_eject(int dev)
+{
+    int st = blk_cmd(dev, DRV_EJECT, 0, 0, 0, 0);
     if (st != DRV_ERR_CMD) {
         lc_dev = -1;
         bc_drop_dev(dev);
@@ -5532,6 +5547,16 @@ static unsigned dev_ioctl(unsigned usel, unsigned p)
 
     if (!user_ok(usel, p, sizeof(*o), 1) || (o->len && !user_ok(usel, o->buf, o->len, 1)))
         return FAPI_ERROR;
+    /* Grafik-DDI (main 6a50c5f, docs/DDI.md): fester Name fuer den mit
+       DH_GFXREG angemeldeten Grafiktreiber */
+    for (k = 0; k < 8 && up(o->name[k]) == "DISPLAY$"[k]; k++)
+        ;
+    if (k == 8 && !o->name[8]) {
+        if (gfx_drv < 0)
+            return FAPI_ERROR;
+        d = (unsigned)gfx_drv;
+        goto call;
+    }
     for (d = 0; d < NDRV; d++) {
         if (!drv[d].used)
             continue;
@@ -5548,6 +5573,7 @@ static unsigned dev_ioctl(unsigned usel, unsigned p)
     }
     if (d == NDRV)
         return FAPI_ERROR;
+call:
     dq.cmd = DRV_IOCTL;
     dq.fn = o->fn;
     dq.status = DRV_ERR_CMD;

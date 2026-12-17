@@ -33,6 +33,7 @@
  * PARAMETERS (91h) eingestellt, damit Treiber und Controller sie teilen.
  */
 #include "drvlib.h"
+#include "cdaudio.h"
 
 #define R_DATA      0
 #define R_ERROR     1
@@ -977,6 +978,30 @@ static void eject(struct drv_req __far *r)
     r->status = atapi_pkt(u, 0, 0, 0) ? DRV_ERR_IO : DRV_OK;
 }
 
+/* CD-Audio (DRV_CDAUDIO, 6.6): Befehl aus cdaudio.h als Paket; ein
+   Fehler (Unit Attention nach Wechsel) wird mit REQUEST SENSE quittiert
+   und einmal wiederholt. Keine CD: NOTREADY (Sense Key 2) */
+static unsigned char cdc[12];
+static void cd_audio(struct drv_req __far *r)
+{
+    struct unit *u = &unit[r->unit];
+    unsigned n, k, i;
+    int s = 0;
+    r->status = DRV_ERR_CMD;
+    if (!u->atapi || !cda_cdb(cdc, r) || (n = cda_n) > 2048)
+        return;
+    for (k = 0; k < 2; k++) {
+        for (i = 0; i < 12; i++)
+            pkts[u->ch][i] = cdc[i];
+        if (!atapi_pkt(u, n, r->buf_sel, r->buf_off)) {
+            r->status = DRV_OK;
+            return;
+        }
+        s = atapi_sense(u);
+    }
+    r->status = s >= 0 && (s >> 8) == 2 ? DRV_ERR_NOTREADY : DRV_ERR_IO;
+}
+
 /* FLUSH CACHE an alle Platten; aeltere Platten kennen den Befehl nicht
    und brechen ihn ab - die haben dann auch keinen Schreib-Cache */
 static void flush(void)
@@ -1026,6 +1051,12 @@ void strategy(void)
             r->status = DRV_ERR_IO;
         else
             eject(r);
+        break;
+    case DRV_CDAUDIO:
+        if (r->unit >= nunit)
+            r->status = DRV_ERR_IO;
+        else
+            cd_audio(r);
         break;
     case DRV_DEINIT: {                  /* DEVLOAD /U: Kanaele still      */
         int ch;

@@ -55,6 +55,14 @@ struct drv_header {
                                        Byte je Zeile | Bit << 16; unit = 0:
                                        das Bild geht gleich weg (Wechsel,
                                        Text) - Zeiger aus. Nicht warten   */
+#define DRV_CDAUDIO     12          /* 6.6, CD-Audio (FAPI_CDAUDIO): count
+                                       = CDA_* (fapi_abi.h), lba = a,
+                                       blocks[0] = b, blocks[1] = Laenge
+                                       der Daten (TOC, STATUS) in den
+                                       Puffer -> DRV_OK, DRV_ERR_CMD (kein
+                                       CD / kann es nicht), DRV_ERR_IO,
+                                       DRV_ERR_NOTREADY. CDB baut
+                                       drivers/cdaudio.h fuer alle        */
 #define DRV_MAXUNITS    8
 
 #define DRV_OK          0
@@ -272,6 +280,12 @@ struct aud_req {
 #define AR_MIDIWRITE    10          /* sel:off, len Bytes an den MPU-401 */
 #define AR_MIDIRESET    11          /* alle Noten aus, Controller zurueck */
 #define AR_AWE          12          /* sel:off, len = struct fapi_awecmd + Daten */
-#define AR_BLASTER      13          /* sel:off <- BLASTER-Text (64 Byte) */
+#define AR_RECSTART     13          /* Aufnahme: a1 Rate, a2 Kanaele, a3 Bits
+                                       (| AUD_SMALL); beendet Wiedergabe */
+#define AR_READ         14          /* sel:off, len -> result = Bytes (wartet
+                                       auf den ersten vollen Abschnitt)  */
+#define AR_RECSTOP      15          /* -> result = verlorene Abschnitte  */
+#define AR_BLASTER      16          /* sel:off <- BLASTER-Text (64 Byte); nur 5.x,
+                                       bis 17.12.2026 13 (jetzt Aufnahme)  */
 
 #endif

@@ -19,6 +19,7 @@
  * Erst wenn das passt, bekommt die Karte einen Reset.
  */
 #include "drvlib.h"
+#include "cdaudio.h"
 
 /* Register */
 #define CTRL(b)     (b)             /* schreiben: Steuerung             */
@@ -599,6 +600,8 @@ static void xfer(int write)
         /* CD: keine drin (2/3Ah, beim zweiten Mal - nach einem Wechsel
            meldet manches Laufwerk das einmal); laeuft an (2/04h): warten */
         if (rc == SCSI_CHECK && bsz[r->unit] != 512) {
+            if ((last_sense >> 8) == 5)     /* Audiospur (5/64h): kein  */
+                break;                      /* Fehler des Laufwerks     */
             if (last_sense == 0x23A && tries > 0) {
                 r->status = DRV_ERR_NOTREADY;
                 return;
@@ -622,6 +625,24 @@ static void xfer(int write)
 /* Wechselplatte: Medium da? gewechselt? (TEST UNIT READY; Wechsel =
    Unit Attention 6/28h, kein Medium 2/3Ah) */
 /* Auswerfen (PREVENT ALLOW 1Eh mit 0, dann START STOP UNIT mit LoEj) */
+/* CD-Audio (DRV_CDAUDIO, 6.6): Befehl aus cdaudio.h, nach einem Fehler
+   (Unit Attention nach Wechsel) einmal wiederholt */
+static void cd_audio(void)
+{
+    struct drv_req __far *r = REQ;
+    unsigned u = r->unit, n, cl, k;
+    r->status = DRV_ERR_CMD;
+    if (u >= nunits || bsz[u] != 2048 || !(cl = cda_cdb(cdb, r)) || (n = cda_n) > 2048)
+        return;
+    r->status = DRV_ERR_IO;
+    for (k = 0; k < 2; k++) {
+        if (scsi(target[u], n, r->buf_phys, cl) == SCSI_OK) {
+            r->status = DRV_OK;
+            return;
+        }
+    }
+}
+
 static void eject(void)
 {
     struct drv_req __far *r = REQ;
@@ -717,6 +738,9 @@ void strategy(void)
         break;
     case DRV_MEDIA:
         media();
+        break;
+    case DRV_CDAUDIO:
+        cd_audio();
         break;
     case DRV_EJECT:
         eject();

@@ -56,12 +56,14 @@ struct grp {
     HWND  h;
     short n, sel;
     short x, y, cx, cy, st;
+    short sy;                           /* Bildlauf: Pixel nach unten     */
     struct item it[NITEM];
 };
 static struct grp g[NGRP];
 static short ng;
 static HWND hframe, hclient;
 static HBRUSH hsel;
+static HFONT hfnt;                      /* kleine Schrift der Beschriftung */
 static HMENU hwinmenu;
 static char windir[80];
 static const char INI[] = "PROGRAMM.INI";
@@ -309,6 +311,8 @@ static void defaults(void)
     g[1].x = 60; g[1].y = 160; g[1].cx = 360; g[1].cy = 160;
     add_item(1, "Uhr", "CLOCK.EXE", "", 0);
     add_item(1, "Rechner", "CALC.EXE", "", 0);
+    add_item(1, "Klangrecorder", "KLANGREC.EXE", "", 0);
+    add_item(1, "CD-Spieler", "CDSPIEL.EXE", "", 0);
     save_grp(0);
     save_grp(1);
 }
@@ -394,16 +398,66 @@ static short cols_of(HWND h)
     return c < 1 ? 1 : c;
 }
 
-static void cell_c(short c, short i, RECT *r)
+static void cell_c(short c, short i, RECT *r, short sy)
 {
     r->left = (i % c) * CW;
-    r->top = (i / c) * CH + 4;
+    r->top = (i / c) * CH + 4 - sy;
     r->right = r->left + CW;
     r->bottom = r->top + CH;
 }
 static void cell(HWND h, short i, RECT *r)
 {
-    cell_c(cols_of(h), i, r);
+    short gi = grp_of(h);
+    cell_c(cols_of(h), i, r, gi >= 0 ? g[gi].sy : 0);
+}
+
+/* Bildlaufleiste wie Windows 3.1: nur, wenn Symbole unten herausstehen
+   (vom Nutzer gemeldet, 17.12.2026: Gruppe "Microsoft Office", untere
+   Reihe abgeschnitten). SetScrollRange blendet die Leiste ein und aus;
+   mit Leiste wird der Bereich schmaler, daher ein zweiter Durchgang */
+static short sb_max(HWND h, short gi)
+{
+    RECT r;
+    short c = cols_of(h), t;
+    GuiGetClientRect(h, &r);
+    t = (g[gi].n + c - 1) / c * CH + 4;
+    return t > r.bottom ? t - r.bottom : 0;
+}
+static void sb_upd(HWND h, short gi)
+{
+    static char busy;
+    short mx;
+    if (busy || !h || gi < 0)
+        return;
+    busy = 1;
+    GuiSetScrollRange(h, SB_VERT, 0, sb_max(h, gi), 0);
+    mx = sb_max(h, gi);
+    GuiSetScrollRange(h, SB_VERT, 0, mx, 0);
+    if (g[gi].sy > mx)
+        g[gi].sy = mx;
+    if (g[gi].sy < 0)
+        g[gi].sy = 0;
+    GuiSetScrollPos(h, SB_VERT, g[gi].sy, 1);
+    busy = 0;
+}
+static void set_sy(HWND h, short gi, short y)
+{
+    short mx = sb_max(h, gi);
+    if (y > mx) y = mx;
+    if (y < 0) y = 0;
+    if (y == g[gi].sy)
+        return;
+    g[gi].sy = y;
+    GuiSetScrollPos(h, SB_VERT, y, 1);
+    GuiInvalidateRect(h, 0, 1);
+}
+/* Gruppe neu zeichnen (Inhalt geaendert): Leiste nachziehen */
+static void grp_inval(short gi)
+{
+    if (!g[gi].h)
+        return;
+    sb_upd(g[gi].h, gi);
+    GuiInvalidateRect(g[gi].h, 0, 1);
 }
 
 static void start(struct item *it)
@@ -443,6 +497,35 @@ static void inv_item(HWND h, short i)
     GuiInvalidateRect(h, &r, 1);
 }
 
+/* Titel in Zeilen fuer die Breite wmax nach tmp: an Leerzeichen, sonst
+   hinter einem Bindestrich, sonst an der Zeichengrenze - wie Windows 3.1
+   die Symboltitel umbricht ("Medien-Wiedergabe", vom Nutzer gemeldet,
+   17.12.2026: wurde abgeschnitten) */
+static void wrap_title(HDC dc, const char *s, short wmax)
+{
+    short n = slen(s), a = 0, o = 0, e, best;
+    while (a < n && o < (short)sizeof(tmp) - 2) {
+        best = -1;
+        for (e = a + 1; e <= n; e++)
+            if (e == n || s[e] == ' ' || s[e - 1] == '-') {
+                if ((short)LOWORD(GuiGetTextExtent(dc, s + a, e - a)) > wmax)
+                    break;
+                best = e;
+            }
+        if (best < 0)                           /* kein Umbruch passt */
+            for (best = a + 1; best < n &&
+                 (short)LOWORD(GuiGetTextExtent(dc, s + a, best + 1 - a)) <= wmax; best++)
+                ;
+        while (a < best && o < (short)sizeof(tmp) - 2)
+            tmp[o++] = s[a++];
+        while (a < n && s[a] == ' ')
+            a++;
+        if (a < n)
+            tmp[o++] = '\n';
+    }
+    tmp[o] = 0;
+}
+
 static void grp_paint(HWND h, short gi)
 {
     PAINTSTRUCT ps;
@@ -452,10 +535,11 @@ static void grp_paint(HWND h, short gi)
     HWND foc = GuiGetFocus();           /* jeder Aufruf mit Ergebnis     */
     DWORD hl = GuiGetSysColor(COLOR_HIGHLIGHTTEXT);     /* leert das Buendel */
     RECT r, t;
+    HGDIOBJ of = hfnt ? GuiSelectObject(dc, hfnt) : 0;
     GuiSetBkMode(dc, TRANSPARENT);
     for (i = 0; p && i < p->n; i++) {
         struct item *it = &p->it[i];
-        cell_c(c, i, &r);
+        cell_c(c, i, &r, p->sy);
         if (r.right <= ps.rcPaint.left || r.left >= ps.rcPaint.right ||
             r.bottom <= ps.rcPaint.top || r.top >= ps.rcPaint.bottom)
             continue;                   /* nicht im neuen Bereich        */
@@ -464,21 +548,17 @@ static void grp_paint(HWND h, short gi)
         GuiDrawIcon(dc, r.left + (CW - 32) / 2, r.top + 2, it->hi);
         t.left = r.left + 2; t.right = r.right - 2;
         t.top = r.top + 36; t.bottom = r.bottom;
-        {                               /* ein Wort zu lang: an der       */
-            short k, n = slen(it->title), wmax = t.right - t.left;  /* Zeichen- */
-            scpy(tmp, it->title, sizeof(tmp));                      /* grenze  */
-            for (k = 0; k < n && it->title[k] != ' '; k++)          /* teilen  */
-                ;
-            if (k == n && n > 1 && (short)LOWORD(GuiGetTextExtent(dc, tmp, n)) > wmax) {
-                for (k = n - 1; k > 1 && (short)LOWORD(GuiGetTextExtent(dc, tmp, k)) > wmax; k--)
-                    ;
-                tmp[k] = '\n';
-                scpy(tmp + k + 1, it->title + k, sizeof(tmp) - k - 1);
-            }
-        }
+        wrap_title(dc, it->title, t.right - t.left);
         if (i == p->sel && foc == h) {
             RECT m;
-            short tw = LOWORD(GuiGetTextExtent(dc, it->title, -1));
+            short tw = 0, a = 0, e, w;          /* breiteste Zeile        */
+            for (e = 0; ; e++)
+                if (!tmp[e] || tmp[e] == '\n') {
+                    w = LOWORD(GuiGetTextExtent(dc, tmp + a, e - a));
+                    if (w > tw) tw = w;
+                    if (!tmp[e]) break;
+                    a = e + 1;
+                }
             if (tw > t.right - t.left)
                 tw = t.right - t.left;
             m.left = r.left + (CW - tw) / 2 - 2;
@@ -489,21 +569,24 @@ static void grp_paint(HWND h, short gi)
                 RECT c;
                 c.left = t.left; c.right = t.right; c.top = 0; c.bottom = 0;
                 m.bottom = t.top + GuiDrawText(dc, tmp, -1, &c,
-                                               DT_CENTER | DT_WORDBREAK | DT_NOPREFIX | 0x0400);
+                                               DT_CENTER | DT_NOPREFIX | 0x0400);
                 if (m.bottom < t.top + 16) m.bottom = t.top + 18;
             }
             GuiFillRect(dc, &m, hsel);
             GuiSetTextColor(dc, hl);
         } else
             GuiSetTextColor(dc, RGB(0, 0, 0));
-        GuiDrawTextB(dc, tmp, -1, &t, DT_CENTER | DT_WORDBREAK | DT_NOPREFIX);
+        GuiDrawTextB(dc, tmp, -1, &t, DT_CENTER | DT_NOPREFIX);
     }
+    if (of)
+        GuiSelectObject(dc, of);
     GuiEndPaint(h, &ps);
 }
 
 static short hit(HWND h, short gi, short x, short y)
 {
     short c = cols_of(h), i;
+    y += g[gi].sy;
     if (x < 0 || y < 4)
         return -1;
     i = ((y - 4) / CH) * c + x / CW;
@@ -567,9 +650,16 @@ static long grpproc(HWND h, WORD m, WORD wp, DWORD lp)
         }
         if (s < 0) s = 0;
         if (s != g[gi].sel) {
+            RECT r, cr;
             inv_item(h, g[gi].sel);
             g[gi].sel = s;
             inv_item(h, s);
+            cell(h, s, &r);                     /* Auswahl sichtbar halten */
+            GuiGetClientRect(h, &cr);
+            if (r.top < 4)
+                set_sy(h, gi, g[gi].sy + r.top - 4);
+            else if (r.bottom > cr.bottom)
+                set_sy(h, gi, g[gi].sy + r.bottom - cr.bottom);
         }
         return 0;
     }
@@ -580,8 +670,26 @@ static long grpproc(HWND h, WORD m, WORD wp, DWORD lp)
         }
         break;
     case WM_SIZE:
+        sb_upd(h, gi);
         GuiInvalidateRect(h, 0, 1);
         break;
+    case WM_VSCROLL: {
+        RECT r;
+        short y = g[gi].sy;
+        GuiGetClientRect(h, &r);
+        switch (wp) {
+        case SB_LINEUP: y -= CH / 2; break;
+        case SB_LINEDOWN: y += CH / 2; break;
+        case SB_PAGEUP: y -= r.bottom; break;
+        case SB_PAGEDOWN: y += r.bottom; break;
+        case SB_THUMBPOSITION:
+        case SB_THUMBTRACK: y = (short)LOWORD(lp); break;
+        case SB_TOP: y = 0; break;
+        case SB_BOTTOM: y = 32000; break;
+        }
+        set_sy(h, gi, y);
+        return 0;
+    }
     case WM_CLOSE:                              /* Gruppen nur verkleinern */
         GuiShowWindow(h, SW_MINIMIZE);
         return 0;
@@ -595,7 +703,9 @@ static void open_grp(short gi)
     short cx = p->cx > 60 ? p->cx : 360, cy = p->cy > 40 ? p->cy : 180;
     p->sel = p->n ? 0 : -1;
     p->h = 0;
+    p->sy = 0;
     p->h = GuiMDICreate(hclient, "PGruppe", p->name, p->x, p->y, cx, cy, 0, gi);
+    sb_upd(p->h, gi);
     if (p->h && p->st == 1)
         GuiShowWindow(p->h, SW_MINIMIZE);
 }
@@ -744,7 +854,7 @@ static void cmd_neu(void)
     icon_split(&g[gi].it[g[gi].n - 1], d3);
     g[gi].sel = g[gi].n - 1;
     save_grp(gi);
-    GuiInvalidateRect(g[gi].h, 0, 1);
+    grp_inval(gi);
 }
 
 static void cmd_eigen(void)
@@ -780,7 +890,7 @@ static void cmd_eigen(void)
         GuiDestroyIcon(it->hi);
     it->hi = 0;
     save_grp(gi);
-    GuiInvalidateRect(g[gi].h, 0, 1);
+    grp_inval(gi);
 }
 
 static void cmd_loeschen(void)
@@ -803,7 +913,7 @@ static void cmd_loeschen(void)
         if (g[gi].sel >= g[gi].n)
             g[gi].sel = g[gi].n - 1;
         save_grp(gi);
-        GuiInvalidateRect(g[gi].h, 0, 1);
+        grp_inval(gi);
         return;
     }
     scpy(tmp, "Gruppe \"", sizeof(tmp));
@@ -859,7 +969,7 @@ static void cmd_movecopy(short copy)
     g[to].it[g[to].n].hi = 0;
     g[to].n++;
     save_grp(to);
-    GuiInvalidateRect(g[to].h, 0, 1);
+    grp_inval(to);
     if (!copy) {
         short i;
         if (g[gi].it[s].hi)
@@ -870,7 +980,7 @@ static void cmd_movecopy(short copy)
         if (g[gi].sel >= g[gi].n)
             g[gi].sel = g[gi].n - 1;
         save_grp(gi);
-        GuiInvalidateRect(g[gi].h, 0, 1);
+        grp_inval(gi);
     }
 }
 
@@ -991,7 +1101,7 @@ static long frameproc(HWND h, WORD m, WORD wp, DWORD lp)
             if (wp == ID_AUTO && o_auto) {      /* gleich anordnen       */
                 short i;
                 for (i = 0; i < ng; i++)
-                    if (g[i].h) GuiInvalidateRect(g[i].h, 0, 1);
+                    grp_inval(i);
             }
             return 0;
         }
@@ -1040,7 +1150,20 @@ void main(void)
     o_auto = (BYTE)(GuiGetProfileInt_(INI, "Settings", "AutoArrange", 1) != 0);
     o_minrun = (BYTE)(GuiGetProfileInt_(INI, "Settings", "MinOnRun", 0) != 0);
     hsel = GuiCreateSolidBrush(GuiGetSysColor(COLOR_HIGHLIGHT));
-    /* Symbole fuer den minimierten Zustand (Symbol 0/1 aus PROGMAN.EXE) */
+    {                   /* Beschriftung klein wie Windows 3.1 (die Schrift */
+        LOGFONT lf;     /* der Symboltitel, MS Sans Serif 8), umgebrochen  */
+        short k;
+        for (k = 0; k < (short)sizeof(lf); k++)
+            ((char *)&lf)[k] = 0;
+        lf.lfHeight = -11;
+        lf.lfWeight = 400;
+        scpy(lf.lfFaceName, "MS Sans Serif", sizeof(lf.lfFaceName));
+        hfnt = GuiCreateFontIndirect(&lf);
+    }
+    /* Symbole fuer den minimierten Zustand wie beim Programm-Manager von
+       Windows 3.1: Gruppen als Fenster mit kleinen Programmsymbolen
+       (Symbol 1 aus PROGMAN.EXE), der Rahmen mit Symbol 0 - vorher das leere
+       Fenster IDI_APPLICATION (vom Nutzer gemeldet, 17.12.2026) */
     GuiRegisterClass("Programme", frameproc, 0, GuiGetStockObject(LTGRAY_BRUSH),
                      own_icon(0), 0);
     GuiRegisterClass("PGruppe", grpproc, CS_DBLCLKS | CS_HREDRAW | CS_VREDRAW,

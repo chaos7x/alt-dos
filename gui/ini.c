@@ -284,7 +284,7 @@ static short copy_val(WORD o, LPSTR buf, short n)
 
 /* Abschnitte, die Windows-Setup anlegt und die die GUI selbst bedient:
    fehlen sie in der Datei, gelten diese Vorgaben (die Datei bleibt). */
-static const char __far v_mci[] = "SYSTEM.INI\0mci\0WaveAudio\0mciwave.drv\0Sequencer\0mciseq.drv\0\0";
+static const char __far v_mci[] = "SYSTEM.INI\0mci\0WaveAudio\0mciwave.drv\0Sequencer\0mciseq.drv\0CDAudio\0mcicda.drv\0\0";
 static const char __far v_ext[] = "WIN.INI\0mci extensions\0wav\0waveaudio\0mid\0sequencer\0rmi\0sequencer\0\0";
 /* [intl] wie nach Setup mit Land Deutschland (spaeter aus COUNTRY=) */
 static const char __far v_intl[] =
@@ -298,8 +298,10 @@ static const char __far v_bdesc[] = "SYSTEM.INI\0boot.description\0language.dll\
 /* Anschluesse wie nach Setup (Drucker der Systemsteuerung) */
 static const char __far v_ports[] = "WIN.INI\0ports\0LPT1:\0\0LPT2:\0\0LPT3:\0\0COM1:\09600,n,8,1,x\0COM2:\09600,n,8,1,x\0COM3:\09600,n,8,1,x\0COM4:\09600,n,8,1,x\0FILE:\0\0\0";
 /* Systemklaenge wie nach Setup (Klang der Systemsteuerung zeigt die
-   Ereignisse aus diesem Abschnitt; Namen hinter dem Komma) */
-static const char __far v_snd[] = "WIN.INI\0sounds\0SystemDefault\0ding.wav,Standard\0SystemExclamation\0chord.wav,Hinweis\0SystemStart\0tada.wav,Windows-Start\0SystemExit\0chimes.wav,Windows beenden\0SystemHand\0chord.wav,Kritischer Abbruch\0SystemQuestion\0chord.wav,Frage\0SystemAsterisk\0chord.wav,Sternchen\0\0";
+   Ereignisse aus diesem Abschnitt; Namen hinter dem Komma). Die Dateien
+   sind eigene (tools/mkaudio.py, in \DOS); eine Windows-Installation
+   bringt ihre WIN.INI mit ding.wav & Co. mit */
+static const char __far v_snd[] = "WIN.INI\0sounds\0SystemDefault\0glocke.wav,Standard\0SystemExclamation\0hinweis.wav,Hinweis\0SystemStart\0atstart.wav,Oberfl\xE4" "che starten\0SystemExit\0atende.wav,Oberfl\xE4" "che beenden\0SystemHand\0stopp.wav,Kritischer Abbruch\0SystemQuestion\0frage.wav,Frage\0SystemAsterisk\0stern.wav,Sternchen\0\0";
 /* Drucker: die eingebauten (print.c), "AT-DOS Laserdrucker" als Standard */
 static const char __far v_dev[] = "WIN.INI\0windows\0device\0AT-DOS Laserdrucker,ATPCL,LPT1:\0\0";
 static const char __far v_devs[] = "WIN.INI\0devices\0AT-DOS Laserdrucker\0ATPCL,LPT1:\0AT-DOS Farbdrucker\0ATPCL,LPT1:\0AT-DOS PostScript-Drucker\0ATPCL,LPT1:\0\0";
@@ -621,6 +623,19 @@ static void sys_vshare(void)
     if (splice(o, o, k_vsh, sizeof(k_vsh) - 1))
         ini_save();
 }
+/* [mci] CDAudio= (6.6, MCI cdaudio): aeltere SYSTEM.INI kennen nur Wave
+   und Sequenzer; Medienwiedergabe zaehlt die Geraete aus dem Abschnitt */
+static const char __far k_mci[] = "mci", k_cda[] = "CDAudio",
+                        k_cdl[] = "CDAudio=mcicda.drv\r\n";
+static void sys_mcicda(void)
+{
+    WORD o, v;
+    ini_load(k_sysini);
+    if ((o = sec_find(k_mci)) == 0xFFFF || key_find(o, k_cda, &v) != 0xFFFF)
+        return;
+    if (splice(o, o, k_cdl, sizeof(k_cdl) - 1))
+        ini_save();
+}
 /* WIN.INI anlegen, wenn sie fehlt: unter Windows gibt es sie immer.
    Das Setup von CorelDRAW 5 schreibt seine WIN.INI-Zeilen
    ([CorelGraphics5] Dir=, [Extensions]) nur in eine vorhandene Datei,
@@ -655,6 +670,7 @@ void ini_sysdef(void)
     if (!FAPI_FAILED(h)) {
         DosClose(h);
         sys_vshare();
+        sys_mcicda();
         return;
     }
     ini_name[0] = 0;                            /* neu laden: leer       */

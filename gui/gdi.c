@@ -1018,22 +1018,19 @@ extern void gdi_flush(void)
         cur_draw();
 }
 
-/* 6.6: 2D-Einheit der Karte (MGA.SYS, Matrox; W32.SYS, Tseng W32;
-   CIRRUS.SYS, Cirrus GD54xx - in dieser Reihenfolge) im VESA-Modus. Das
-   Schattenbild bleibt massgeblich - die CPU fuellt bzw. verschiebt dort
-   wie bisher; auf der Karte erledigt die Einheit dasselbe, der Bereich
-   muss dann nicht mehr ueber den Bus kopiert werden (ax0..ay1, in
-   gdi_dirty). Vor jeder Operation: Zeiger auf der Karte weg, wenn er im
-   Weg ist. Hinten (Sitzung nicht vorn) lehnt der Treiber ab - dann wie
-   ohne Treiber. */
-static const char __far s_acc[] = "Bildschirm: 2D-Einheit (MGA.SYS), Bit (hex) ";
-static const char __far s_accw[] = "Bildschirm: 2D-Einheit (W32.SYS), Bit (hex) ";
-static const char __far s_mga[] = "MGA.SYS";
-static const char __far s_w32[] = "W32.SYS";
-static const char __far s_cl[] = "CIRRUS.SYS";
-static const char __far s_accc[] = "Bildschirm: 2D-Einheit (CIRRUS.SYS), Bit (hex) ";
+/* 6.6: 2D-Einheit der Karte ueber die Grafik-DDI (docs/DDI.md): der Kernel
+   reicht "DISPLAY$" an den angemeldeten Grafiktreiber weiter (heute
+   MGA.SYS, W32.SYS, CIRRUS.SYS) - die Oberflaeche kennt keine Namen mehr,
+   nur Version und Faehigkeiten. Das Schattenbild bleibt massgeblich -
+   die CPU fuellt bzw. verschiebt dort wie bisher; auf der Karte erledigt
+   die Einheit dasselbe, der Bereich muss dann nicht mehr ueber den Bus
+   kopiert werden (ax0..ay1, in gdi_dirty). Vor jeder Operation: Zeiger
+   auf der Karte weg, wenn er im Weg ist. Hinten (Sitzung nicht vorn)
+   lehnt der Treiber ab - dann wie ohne Treiber. */
+static const char __far s_acc[] = "Bildschirm: 2D-Einheit (DDI), Bit (hex) ";
 static const char __far s_hwc[] = "Bildschirm: Mauszeiger in Hardware ";
-static struct fapi_devioctl acc_io = { "MGA.SYS" };
+static struct fapi_devioctl acc_io = { DDI_DISPLAY };
+static WORD acc_caps;                   /* DDIC_* des Treibers            */
 static WORD acc_b[8];
 static WORD vmemkb;                     /* Bildspeicher der Karte (VESA)  */
 static BYTE hwc_on;                     /* ... zuletzt gemeldet: sichtbar */
@@ -1064,7 +1061,7 @@ static int hwc_shape(void)
         x[0] = (BYTE)(v >> 24); x[1] = (BYTE)(v >> 16);
         x[2] = (BYTE)(v >> 8);  x[3] = (BYTE)v;
     }
-    return acc_cb(MGA_CURSOR, 260, fbuf);
+    return acc_cb(DDI_CURSOR, 260, fbuf);
 }
 /* Zeiger in Hardware nachfuehren (gdi_flush): neue Form, Stelle, an/aus */
 static void hwc_upd(void)
@@ -1084,11 +1081,12 @@ static void hwc_upd(void)
     hwc_on = on;
     acc_b[0] = on ? cnx : 0x8000;
     acc_b[1] = cny;
-    if (acc_call(MGA_CURPOS, 4))
+    if (acc_call(DDI_CURPOS, 4))
         hwc = 0;
 }
 static void acc_setup(void)
 {
+    struct ddi_info *inf = (struct ddi_info *)fbuf;
     acc = 0;
     hwc = 0;
     if (!b8)
@@ -1096,33 +1094,34 @@ static void acc_setup(void)
     acc_b[0] = scr_w; acc_b[1] = scr_h; acc_b[2] = vpitch;
     acc_b[3] = TC ? 32 : hc ? (f555 ? 15 : 16) : 8;
     acc_b[4] = vmemkb;
-    fmemcpy(acc_io.name, s_mga, 8);
-    if (acc_call(MGA_SETUP, 10)) {      /* sonst Tseng W32: gleiche Auftraege */
-        fmemcpy(acc_io.name, s_w32, 8);
-        acc_b[0] = scr_w; acc_b[1] = scr_h; acc_b[2] = vpitch;
-        acc_b[3] = TC ? 32 : hc ? (f555 ? 15 : 16) : 8;
-        acc_b[4] = vmemkb;
-        if (acc_call(MGA_SETUP, 10)) {  /* sonst Cirrus GD54xx           */
-            fmemcpy(acc_io.name, s_cl, 11);
-            acc_b[0] = scr_w; acc_b[1] = scr_h; acc_b[2] = vpitch;
-            acc_b[3] = TC ? 32 : hc ? (f555 ? 15 : 16) : 8;
-            acc_b[4] = vmemkb;
-            if (acc_call(MGA_SETUP, 10))
-                return;
-        }
+    if (acc_call(DDI_SETUP, 10))
+        return;
+    /* nach SETUP: Faehigkeiten fuer diesen Modus; Treiber vor der DDI
+       liefern nur 4 Byte - die koennen Fuellen und Kopieren */
+    if (acc_cb(DDI_INFO, sizeof(struct ddi_info), inf))
+        return;
+    if (acc_io.len < 10)
+        acc_caps = DDIC_FILL | DDIC_COPY | DDIC_CURSOR;
+    else if ((inf->ver >> 8) != DDI_VER_MAJ)
+        return;                         /* nicht vertraeglich            */
+    else
+        acc_caps = inf->caps;
+    if (!(acc_caps & (DDIC_FILL | DDIC_COPY)))
+        return;
+    acc = 1;
+    if (acc_io.len >= sizeof(struct ddi_info)) {
+        inf->name[11] = 0;
+        glogs("DDI: ", inf->name);
     }
-    {
-        acc = 1;
-        glogfn(acc_io.name[0] == 'W' ? s_accw : acc_io.name[0] == 'C' ? s_accc : s_acc, acc_b[3]);
-        if (!hwc_shape()) {             /* Zeiger in Hardware            */
-            hwc = 1;
-            hwc_on = 2;
-            cur_new = 0;
-            if (cux >= 0)               /* gezeichneten Zeiger weg        */
-                blitpx(cuy, cuy + cun, cux & ~7, (cux & ~7) + 40);
-            cux = -1;
-            glogfn(s_hwc, 1);
-        }
+    glogfn(s_acc, acc_caps);
+    if ((acc_caps & DDIC_CURSOR) && !hwc_shape()) {  /* Zeiger in Hardware */
+        hwc = 1;
+        hwc_on = 2;
+        cur_new = 0;
+        if (cux >= 0)                   /* gezeichneten Zeiger weg        */
+            blitpx(cuy, cuy + cun, cux & ~7, (cux & ~7) + 40);
+        cux = -1;
+        glogfn(s_hwc, 1);
     }
 }
 /* Zeiger weg, wenn er den Bereich beruehrt (kommt mit gdi_flush zurueck) */
@@ -1139,7 +1138,7 @@ static void acc_fill(short x0, short y0, short x1, short y1, PIX c)
     acc_pre(x0, y0, x1, y1);
     acc_b[0] = x0; acc_b[1] = y0; acc_b[2] = x1 - x0; acc_b[3] = y1 - y0;
     acc_b[4] = (WORD)c; acc_b[5] = (WORD)((DWORD)c >> 16);
-    if (acc_call(MGA_FILL, 12))
+    if (!(acc_caps & DDIC_FILL) || acc_call(DDI_FILL, 12))
         return;
     ax0 = x0; ay0 = y0; ax1 = x1; ay1 = y1;
 }
@@ -1166,7 +1165,7 @@ static int acc_move(short x0, short y0, short x1, short y1, short dx, short dy)
     }
     acc_b[0] = x0; acc_b[1] = y0; acc_b[2] = x0 + dx; acc_b[3] = y0 + dy;
     acc_b[4] = x1 - x0; acc_b[5] = y1 - y0;
-    if (acc_call(MGA_COPY, 12))
+    if (!(acc_caps & DDIC_COPY) || acc_call(DDI_COPY, 12))
         gdi_dirty(x0 + dx, y0 + dy, x1 + dx, y1 + dy);
     return 1;
 }
@@ -5306,14 +5305,26 @@ short gfx_fh(HGDIOBJ f)                 /* Zeilenhoehe                   */
     int t = ctl_tt(f);
     return t < 0 ? FONT_H : tt_metrics(t)->height;
 }
-DWORD gfx_fbase(HGDIOBJ f)              /* Dialog-Basiseinheiten (x, y)  */
+/* Dialog-Basiseinheiten (x, y). Wie Windows 3.1 (KB Q125681, so auch
+   Wine GdiGetCharDimensions): x aus der Breite von "A..Za..z" / 52,
+   gerundet, y = Zeilenhoehe. Vorher tmAveCharWidth - bei TrueType der
+   Wert aus der OS/2-Tabelle, oft kleiner als der Text wirklich ist:
+   Dialoge mit DS_SETFONT wurden zu schmal fuer ihre Beschriftungen
+   (Systeminformation aus Word 6, vom Nutzer gemeldet, 17.12.2026) */
+static const char __far abc52[] =
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+DWORD gfx_fbase(HGDIOBJ f)
 {
     int t = ctl_tt(f);
     const struct ttm FAR *m;
+    WORD w, a, h;
     if (t < 0)
         return MAKELONG(8, 16);
     m = tt_metrics(t);
-    return MAKELONG(m->avgw, m->height);
+    a = m->avgw;
+    h = m->height;
+    w = (WORD)tt_width(t, abc52, 52, 0);
+    return MAKELONG(w ? (w / 26 + 1) / 2 : a, h);
 }
 void dc_ftext(HDC h, HGDIOBJ f, short x, short y, LPCSTR s, WORD n, BYTE fg)
 {
@@ -5405,6 +5416,19 @@ static const char __far s_s8f[] = "Bildschirm: kein Speicher fuer das Schattenbi
 static struct fapi_vesamode vm;
 static WORD vmem0;                      /* Bildspeicher bei der 1. Wahl  */
 static const char __far s_vmem[] = "Bildschirm: BIOS meldet jetzt mehr Bildspeicher, neue Wahl, KB (hex) ";
+/* Spur fuer den Wechsel zur Laufzeit (vom Nutzer gemeldet: Matrox
+   Millennium II lehnt 1024x768 mit 32 Bit ab, ohne Meldung im GUI.LOG,
+   17.12.2026): jeder Modus der gesuchten Groesse mit Bit und Art */
+static BYTE vm_diag;
+static const char __far s_vmc[] = "Bildschirm:  Kandidat Nr./Modus/Bit/Art/Zeile (hex) ";
+static void vm_log(WORD i)
+{
+    glogfn(s_vmc, i);
+    glogfn(s_vmc, vm.mode);
+    glogfn(s_vmc, vm.bpp);
+    glogfn(s_vmc, vm.model);
+    glogfn(s_vmc, vm.pitch);
+}
 static int vesa_pick(WORD w, WORD h, BYTE bits)
 {
     WORD i, k, has15 = 0, ver = 0;
@@ -5421,6 +5445,8 @@ static int vesa_pick(WORD w, WORD h, BYTE bits)
                 vmem0 = vm.mem_kb;
             if (vm.bpp == 15)
                 has15 = 1;
+            if (vm.width == w && vm.height == h && bits == 32 && vm_diag)
+                vm_log(i);              /* Wechsel zur Laufzeit: Kandidaten */
             if (vm.width == w && vm.height == h && vm.bpp == b &&
                 (vm.model & 0x7F) == (bits == 8 ? 4 : 6)) {
                 if (FAPI_FAILED(VioVesa(VESA_SETNS, vm.mode, &vm))) {
@@ -5506,6 +5532,8 @@ static int gdi_setup(WORD want, WORD ww, WORD hh)
         return -1;
     phys = VioGetPhysBuf();
     if (FAPI_FAILED(phys)) {
+        static const char __far s_pbf[] = "Bildschirm: VioGetPhysBuf abgelehnt, Breite (hex) ";
+        glogfn(s_pbf, scr_w);
         VioSetGfx(0);
         return -1;
     }
@@ -5553,12 +5581,20 @@ int gdi_mode(WORD want, WORD ww, WORD hh)
 {
     WORD ow = scr_w, oh = scr_h, oc = BPPV;
     int p, r = 0;
+    static const char __far s_cd[] = "Bildschirm: Wechsel auf Bit/Breite/Hoehe (hex) ";
+    glogfn(s_cd, want);
+    glogfn(s_cd, ww);
+    glogfn(s_cd, hh);
+    vm_diag = 1;
     s8_free();
     for (p = 0; p < 4; p++)
         if (pl[p]) { seg_del(pl[p]); pl[p] = 0; }
     VioSetGfx(0);
     if (gdi_setup(want, ww, hh) || want != (WORD)BPPV ||
         (b8 && (scr_w != (short)ww || scr_h != (short)hh))) {
+        static const char __far s_cdf[] = "Bildschirm: Wechsel nicht moeglich, zurueck auf Bit (hex) ";
+        glogfn(s_cdf, oc);
+        vm_diag = 0;
         r = 1;
         s8_free();
         for (p = 0; p < 4; p++)
@@ -5567,6 +5603,7 @@ int gdi_mode(WORD want, WORD ww, WORD hh)
         if (gdi_setup(oc, ow, oh) && gdi_setup(4, 640, 480))
             return -1;
     }
+    vm_diag = 0;
     bmgen++;                            /* Symbolspeicher: anderes Format */
     for (p = 0; p < 256; p++)
         rc_ok[p] = 0;

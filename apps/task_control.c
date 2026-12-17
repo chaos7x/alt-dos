@@ -570,9 +570,177 @@ static void a_land(void)
 }
 
 /* ---- Klang -------------------------------------------------------------- */
+/* Wie der Klang der Systemsteuerung von Windows 3.1: links die Ereignisse
+   aus WIN.INI [sounds] (Schluessel=Datei,Beschreibung), rechts die
+   WAV-Dateien eines Verzeichnisses (Vorgabe das Windows-Verzeichnis \DOS)
+   mit [..], Unterverzeichnissen und Laufwerken; Wahl einer Datei ordnet sie
+   dem markierten Ereignis zu, <keine> schreibt "none". "Test" spielt die
+   Datei ueber MMSYSTEM in GUI.EXE (sndPlaySound). "Systemklaenge
+   aktivieren" ist [windows] Beep= (aus: MessageBeep bleibt still, Start
+   und Ende der Oberflaeche klingen trotzdem - wie Windows 3.1). Darunter
+   die Lautstaerke des Mischers. Liegt eine Datei im Windows-Verzeichnis,
+   steht nur ihr Name in der WIN.INI (wie bei Windows), sonst der Pfad. */
+#define K_NEV   24
+#define K_FILE  0                               /* LB_SETITEMDATA rechts  */
+#define K_DIR   1
+#define K_NONE  2
+#define K_DRV   3
 static const BYTE mix_ch[3] = { AUDMIX_MASTER, AUDMIX_WAVE, AUDMIX_FM };
 static WORD mix_old[3];
-static short beep;
+static short beep, k_n, k_cur, k_card;
+static char k_key[K_NEV][24], k_file[K_NEV][80], k_desc[K_NEV][40];
+static char k_dir[80];
+static struct fapi_dirent fe;
+
+static short k_ieq(const char *a, const char *b)
+{
+    while (*a && upc(*a) == upc(*b))
+        a++, b++;
+    return !*a && !*b;
+}
+/* Datei des Ereignisses mit Pfad -> tmp (leer: keine) */
+static void k_path(short e)
+{
+    const char *f = k_file[e];
+    short i;
+    tmp[0] = 0;
+    if (!f[0] || k_ieq(f, "none"))
+        return;
+    for (i = 0; f[i] && f[i] != '\\' && f[i] != ':'; i++)
+        ;
+    if (!f[i]) {                                /* nur der Name: Windows- */
+        scpy(tmp, windir, sizeof(tmp));         /* Verzeichnis            */
+        scat(tmp, "\\");
+    }
+    scat(tmp, f);
+}
+static void k_files(HWND h)
+{
+    static struct fapi_fsinfo fs;
+    short n, l, d;
+    long i;
+    GuiSendDlgItemMessage(h, 22, LB_RESETCONTENT, 0, 0);
+    i = GuiSendMessageStr(GuiGetDlgItem(h, 22), LB_ADDSTRING, 0, "<keine>");
+    if (i >= 0)
+        GuiSendDlgItemMessage(h, 22, LB_SETITEMDATA, (WORD)i, K_NONE);
+    for (n = 0; n < 400 && !FAPI_FAILED(DosFindEntry(&fe, n, k_dir)); n++) {
+        if (fe.attr & 0x08)
+            continue;
+        l = slen(fe.name);
+        if (fe.attr & 0x10) {
+            if (fe.name[0] == '.' && !fe.name[1])
+                continue;
+            line[0] = '[';
+            GuiOemToAnsi(fe.name, line + 1);
+            line[120] = 0;
+            scat(line, "]");
+            d = K_DIR;
+        } else {
+            if (l < 5 || fe.name[l - 4] != '.' || upc(fe.name[l - 3]) != 'W' ||
+                upc(fe.name[l - 2]) != 'A' || upc(fe.name[l - 1]) != 'V')
+                continue;
+            GuiOemToAnsi(fe.name, line);
+            line[120] = 0;
+            d = K_FILE;
+        }
+        i = GuiSendMessageStr(GuiGetDlgItem(h, 22), LB_ADDSTRING, 0, line);
+        if (i >= 0)
+            GuiSendDlgItemMessage(h, 22, LB_SETITEMDATA, (WORD)i, d);
+    }
+    for (d = 2; d < 26; d++)                    /* Laufwerke ab C:        */
+        if (!FAPI_FAILED(DosQFSInfo(d, &fs))) {
+            scpy(line, "[-c-]", 8);
+            line[2] = (char)('a' + d);
+            i = GuiSendMessageStr(GuiGetDlgItem(h, 22), LB_ADDSTRING, 0, line);
+            if (i >= 0)
+                GuiSendDlgItemMessage(h, 22, LB_SETITEMDATA, (WORD)i, K_DRV);
+        }
+    GuiOemToAnsi(k_dir, line);
+    line[60] = 0;
+    GuiSetDlgItemText(h, 23, line);
+}
+/* Auswahl rechts zur Datei des markierten Ereignisses */
+static void k_show(HWND h)
+{
+    short i, l;
+    long r = -1;
+    if (k_cur < 0 || k_cur >= k_n)
+        return;
+    k_path(k_cur);
+    if (!tmp[0])
+        r = GuiSendMessageStr(GuiGetDlgItem(h, 22), LB_FINDSTRING, 0xFFFF, "<keine>");
+    else {
+        for (i = l = 0; tmp[i]; i++)
+            if (tmp[i] == '\\')
+                l = i;
+        tmp[l] = 0;
+        GuiOemToAnsi(k_dir, line);
+        if (k_ieq(tmp, line))
+            r = GuiSendMessageStr(GuiGetDlgItem(h, 22), LB_FINDSTRING, 0xFFFF, tmp + l + 1);
+    }
+    GuiSendDlgItemMessage(h, 22, LB_SETCURSEL, (WORD)r, 0);
+}
+static void k_play(void)
+{
+    if (k_cur < 0 || k_cur >= k_n || !k_card)
+        return;
+    k_path(k_cur);
+    if (tmp[0])
+        GuiPlaySound(tmp, SND_ASYNC | SND_NODEFAULT);
+    else
+        GuiPlaySound(0, 0);
+}
+/* Wahl rechts: Datei zuordnen bzw. Verzeichnis/Laufwerk wechseln */
+static void k_pick(HWND h, short dbl)
+{
+    short i = lb_cur(h, 22), l;
+    WORD d;
+    if (i < 0)
+        return;
+    d = (WORD)GuiSendDlgItemMessage(h, 22, LB_GETITEMDATA, i, 0);
+    GuiSendMessageBuf(GuiGetDlgItem(h, 22), LB_GETTEXT, i, line, 120, 1);
+    if (d == K_DIR || d == K_DRV) {
+        if (!dbl)
+            return;
+        if (d == K_DRV) {
+            k_dir[0] = (char)upc(line[2]);
+            k_dir[1] = ':';
+            k_dir[2] = '\\';
+            k_dir[3] = 0;
+        } else if (line[1] == '.' && line[2] == '.') {
+            for (i = l = 0; k_dir[i]; i++)
+                if (k_dir[i] == '\\')
+                    l = i;
+            k_dir[l < 3 ? 3 : l] = 0;           /* "C:\" bleibt           */
+        } else {
+            l = slen(line);
+            line[l - 1] = 0;
+            if (k_dir[slen(k_dir) - 1] != '\\')
+                scat(k_dir, "\\");
+            if (slen(k_dir) + l < (short)sizeof(k_dir))
+                scat(k_dir, line + 1);          /* (ANSI = OEM bei ASCII)  */
+        }
+        k_files(h);
+        k_show(h);
+        return;
+    }
+    if (k_cur < 0 || k_cur >= k_n)
+        return;
+    if (d == K_NONE)
+        scpy(k_file[k_cur], "none", sizeof(k_file[0]));
+    else {
+        GuiOemToAnsi(k_dir, tmp);
+        if (k_ieq(tmp, windir) ||
+            (slen(tmp) == slen(windir) + 1 && tmp[slen(tmp) - 1] == '\\'))
+            tmp[0] = 0;                         /* im Windows-Verzeichnis */
+        else if (tmp[slen(tmp) - 1] != '\\')
+            scat(tmp, "\\");
+        scat(tmp, line);
+        scpy(k_file[k_cur], tmp, sizeof(k_file[0]));
+    }
+    if (dbl)
+        k_play();
+}
 
 static long d_klang(HWND h, WORD m, WORD wp, DWORD lp)
 {
@@ -587,6 +755,18 @@ static long d_klang(HWND h, WORD m, WORD wp, DWORD lp)
             sb_init(h, 11 + i, 0, 100, v);
         }
         GuiCheckDlgButton(h, 15, beep);
+        for (i = 0; i < k_n; i++) {
+            long r = GuiSendMessageStr(GuiGetDlgItem(h, 21), LB_ADDSTRING, 0,
+                                       k_desc[i][0] ? k_desc[i] : k_key[i]);
+            if (r >= 0)
+                GuiSendDlgItemMessage(h, 21, LB_SETITEMDATA, (WORD)r, i);
+        }
+        k_files(h);
+        GuiSendDlgItemMessage(h, 21, LB_SETCURSEL, 0, 0);
+        k_cur = k_n ? (short)GuiSendDlgItemMessage(h, 21, LB_GETITEMDATA, 0, 0) : -1;
+        k_show(h);
+        if (!k_card)
+            GuiEnableWindow(GuiGetDlgItem(h, 24), 0);
         return 1;
     }
     if (m == WM_HSCROLL) {
@@ -597,13 +777,56 @@ static long d_klang(HWND h, WORD m, WORD wp, DWORD lp)
             AudMixer(mix_ch[i], v);             /* gleich hoeren          */
         return 1;
     }
-    if (m == WM_COMMAND && (wp == IDOK || wp == IDCANCEL)) {
+    if (m != WM_COMMAND)
+        return 0;
+    if (wp == 21 && (HIWORD(lp) == LBN_SELCHANGE || HIWORD(lp) == LBN_DBLCLK)) {
+        i = lb_cur(h, 21);
+        if (i >= 0) {
+            k_cur = (short)GuiSendDlgItemMessage(h, 21, LB_GETITEMDATA, i, 0);
+            k_show(h);
+            if (HIWORD(lp) == LBN_DBLCLK)
+                k_play();
+        }
+        return 1;
+    }
+    if (wp == 22 && (HIWORD(lp) == LBN_SELCHANGE || HIWORD(lp) == LBN_DBLCLK)) {
+        k_pick(h, HIWORD(lp) == LBN_DBLCLK);
+        return 1;
+    }
+    if (wp == 24) {
+        k_play();
+        return 1;
+    }
+    if (wp == IDOK || wp == IDCANCEL) {
         if (wp == IDOK)
             beep = GuiIsDlgButtonChecked(h, 15) != 0;
+        if (k_card)
+            GuiPlaySound(0, 0);                 /* Test anhalten          */
         GuiEndDialog(h, wp);
         return 1;
     }
     return 0;
+}
+
+/* WIN.INI [sounds] lesen: Schluessel, Datei, Beschreibung */
+static void k_load(void)
+{
+    static char keys[700];
+    WORD o;
+    short i;
+    k_n = 0;
+    keys[0] = keys[1] = 0;
+    GuiGetProfile("WIN.INI", "sounds", 0, "", keys, sizeof(keys) - 1);
+    for (o = 0; o < sizeof(keys) - 1 && keys[o] && k_n < K_NEV; o += slen(keys + o) + 1) {
+        GuiGetProfile("WIN.INI", "sounds", keys + o, "", tmp, sizeof(tmp));
+        scpy(k_key[k_n], keys + o, sizeof(k_key[0]));
+        for (i = 0; tmp[i] && tmp[i] != ','; i++)
+            ;
+        scpy(k_desc[k_n], tmp[i] ? tmp + i + 1 : "", sizeof(k_desc[0]));
+        tmp[i] = 0;
+        scpy(k_file[k_n], tmp, sizeof(k_file[0]));
+        k_n++;
+    }
 }
 
 static void a_klang(void)
@@ -614,21 +837,32 @@ static void a_klang(void)
     for (i = 0; i < 3; i++)
         mix_old[i] = AudMixer(mix_ch[i], 0xFFFF);
     GuiGetProfile("WIN.INI", "windows", "Beep", "yes", tmp, sizeof(tmp));
-    beep = upc(tmp[0]) != 'N';
-    if (FAPI_FAILED(AudInfo(info)))
+    beep = upc(tmp[0]) != 'N' && tmp[0] != '0';
+    k_card = !FAPI_FAILED(AudInfo(info));
+    if (!k_card)
         scpy(info, "Keine Soundkarte (DEVICE=SB16.SYS)", sizeof(info));
-    DlgBegin(&d, tpl, sizeof(tpl), WS_POPUP | WS_CAPTION | WS_SYSMENU, 60, 30, 210, 128,
+    k_load();
+    scpy(k_dir, windir, sizeof(k_dir));
+    DlgBegin(&d, tpl, sizeof(tpl), WS_POPUP | WS_CAPTION | WS_SYSMENU, 40, 16, 272, 214,
              "Klang");
-    DlgItem(&d, 8, 6, 194, 10, 0xFFFF, SS_LEFT, "STATIC", info);
-    DlgItem(&d, 8, 24, 60, 10, 0xFFFF, SS_LEFT, "STATIC", "&Gesamt:");
-    DlgItem(&d, 70, 24, 132, 10, 11, SBS_HORZ | WS_TABSTOP, "SCROLLBAR", "");
-    DlgItem(&d, 8, 42, 60, 10, 0xFFFF, SS_LEFT, "STATIC", "&Digital:");
-    DlgItem(&d, 70, 42, 132, 10, 12, SBS_HORZ | WS_TABSTOP, "SCROLLBAR", "");
-    DlgItem(&d, 8, 60, 60, 10, 0xFFFF, SS_LEFT, "STATIC", "&FM-Musik:");
-    DlgItem(&d, 70, 60, 132, 10, 13, SBS_HORZ | WS_TABSTOP, "SCROLLBAR", "");
-    DlgItem(&d, 8, 80, 194, 12, 15, BS_AUTOCHECKBOX | WS_TABSTOP, "BUTTON",
-            "&Warnton bei Fehlern");
-    okcancel(&d, 106, 210);
+    DlgItem(&d, 8, 4, 256, 10, 0xFFFF, SS_LEFT, "STATIC", info);
+    DlgItem(&d, 8, 18, 120, 10, 0xFFFF, SS_LEFT, "STATIC", "&Ereignisse:");
+    DlgItem(&d, 8, 28, 124, 84, 21, LBS_NOTIFY | LBS_SORT | WS_VSCROLL | WS_BORDER | WS_TABSTOP,
+            "LISTBOX", "");
+    DlgItem(&d, 140, 18, 120, 10, 0xFFFF, SS_LEFT, "STATIC", "&Dateien:");
+    DlgItem(&d, 140, 28, 124, 84, 22, LBS_NOTIFY | LBS_SORT | WS_VSCROLL | WS_BORDER | WS_TABSTOP,
+            "LISTBOX", "");
+    DlgItem(&d, 140, 113, 124, 10, 23, SS_LEFT, "STATIC", "");
+    DlgItem(&d, 8, 116, 124, 12, 15, BS_AUTOCHECKBOX | WS_TABSTOP, "BUTTON",
+            "&Systemkl\xE4nge aktivieren");
+    DlgItem(&d, 214, 126, 50, 14, 24, BS_PUSHBUTTON | WS_TABSTOP, "BUTTON", "&Test");
+    DlgItem(&d, 8, 146, 60, 10, 0xFFFF, SS_LEFT, "STATIC", "&Gesamt:");
+    DlgItem(&d, 70, 146, 194, 10, 11, SBS_HORZ | WS_TABSTOP, "SCROLLBAR", "");
+    DlgItem(&d, 8, 160, 60, 10, 0xFFFF, SS_LEFT, "STATIC", "D&igital:");
+    DlgItem(&d, 70, 160, 194, 10, 12, SBS_HORZ | WS_TABSTOP, "SCROLLBAR", "");
+    DlgItem(&d, 8, 174, 60, 10, 0xFFFF, SS_LEFT, "STATIC", "&FM-Musik:");
+    DlgItem(&d, 70, 174, 194, 10, 13, SBS_HORZ | WS_TABSTOP, "SCROLLBAR", "");
+    okcancel(&d, 192, 272);
     if (GuiDialogBox(tpl, d.n, hmain, d_klang, 0) != IDOK) {
         for (i = 0; i < 3; i++)
             if (!FAPI_FAILED(mix_old[i]))
@@ -636,6 +870,14 @@ static void a_klang(void)
         return;
     }
     GuiWriteProfile("WIN.INI", "windows", "Beep", beep ? "yes" : "no");
+    for (i = 0; i < k_n; i++) {
+        scpy(line, k_file[i], sizeof(line));
+        if (k_desc[i][0]) {
+            scat(line, ",");
+            scat(line, k_desc[i]);
+        }
+        GuiWriteProfile("WIN.INI", "sounds", k_key[i], line);
+    }
 }
 
 /* ---- Schriftarten ------------------------------------------------------- */
@@ -655,7 +897,6 @@ static void a_klang(void)
 static char f_dir[80], f_pool[F_POOL], f_keys[1600];
 static WORD f_used;
 static BYTE f_buf[256];
-static struct fapi_dirent fe;
 
 static WORD f_be16(const BYTE *p) { return (WORD)p[0] << 8 | p[1]; }
 static int f_at(short h, unsigned long pos, BYTE *b, WORD n)

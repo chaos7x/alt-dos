@@ -47,6 +47,11 @@
 #define HWO             0x0B01          /* das eine Wave-Geraet          */
 #define NCB             8
 #define SBUF            4096            /* Lesepuffer fuer sndPlaySound  */
+#define HWI             0x0B02          /* das eine Aufnahmegeraet       */
+#define NWID            8               /* fertige Aufnahmepuffer        */
+#define MM_WIM_OPEN     0x3BE
+#define MM_WIM_CLOSE    0x3BF
+#define MM_WIM_DATA     0x3C0
 
 typedef struct wavehdr {
     char FAR *lpData;
@@ -97,6 +102,22 @@ struct mmst {
     DWORD mw_dstart, mw_dlen;
     DWORD mw_pos;                       /* Stelle, wenn angehalten        */
     DWORD mw_base, mw_to;               /* Start und Ende der Wiedergabe  */
+    /* waveIn (6.6): Schlange der Puffer, fertige warten auf MM_WIM_DATA */
+    BYTE  wi_open, wi_run, wi_dn;
+    int   wi_task;
+    DWORD wi_cb, wi_inst, wi_flags;
+    LPWAVEHDR wi_head, wi_tail;
+    LPWAVEHDR wi_dq[NWID];
+    DWORD wi_bytes;                     /* aufgenommen (waveInGetPosition) */
+    PCMWAVEFORMAT wi_f;
+    /* MCI waveaudio nimmt auf (record): ueber waveIn in eine Zwischendatei */
+    BYTE  wi_mci;                       /* waveIn gehoert MCI            */
+    BYTE  mr_on, mr_end, mr_tmp;        /* nimmt auf, TO erreicht, mw = Zwischendatei */
+    WORD  mr_fh, mr_sel;
+    DWORD mr_len, mr_to;                /* Byte der Daten                */
+    PCMWAVEFORMAT mr_f;                 /* Format fuer die naechste Aufnahme */
+    WAVEHDR mr_h[2];
+    char  mr_path[128];
     struct mmcb q[NCB];
     BYTE  qn;
     BYTE  buf[SBUF];
@@ -128,6 +149,13 @@ DWORD mw_where(void);
 void  mw_seek(DWORD b);
 DWORD API timeGetTime(void);
 int   mw_playing(void);
+WORD  mr_record(DWORD to);              /* MCI record: anhaengen bzw. neu */
+void  mr_stop(void);
+void  mr_new(void);                     /* "open new": leere Aufnahme    */
+void  mr_discard(void);                 /* Zwischendatei weg             */
+WORD  mr_save(LPCSTR path);
+WORD  mm_fmtchk(const PCMWAVEFORMAT FAR *f); /* 0 = PCM, das die Karte kann */
+WORD  API waveInGetNumDevs(void);
 /* mmmidi.c */
 WORD  md_ndev(void);
 WORD  md_open(WORD dev, BYTE who);
@@ -181,6 +209,9 @@ void  mmio_task_end(int t);
 #define MCIERR_INVALID_FILE         (MCIERR_BASE + 40)
 #define MCIERR_NULL_PARAMETER_BLOCK (MCIERR_BASE + 41)
 #define MCIERR_NONAPPLICABLE_FUNCTION (MCIERR_BASE + 46)
+#define MCIERR_FILE_NOT_SAVED       (MCIERR_BASE + 30)
+#define MCIERR_WAVE_INPUTSINUSE     (MCIERR_BASE + 66)
+#define MCIERR_WAVE_INPUTSUNSUITABLE (MCIERR_BASE + 72)
 #define MCIERR_FILENAME_REQUIRED    (MCIERR_BASE + 48)
 #define MCIERR_EXTRA_CHARACTERS     (MCIERR_BASE + 49)
 #define MCIERR_DEVICE_NOT_INSTALLED (MCIERR_BASE + 50)

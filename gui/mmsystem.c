@@ -27,6 +27,7 @@
 WORD mm_sel;
 
 short API GetProfileString(LPCSTR sec, LPCSTR key, LPCSTR def, LPSTR buf, short n);
+WORD  API GetTempFileName(BYTE drv, LPCSTR pre, WORD uniq, LPSTR buf);
 int  path_find(LPCSTR name, LPSTR out, WORD n);
 
 static void mm_thr_start(void);
@@ -59,27 +60,35 @@ static WORD fmt_ok(const PCMWAVEFORMAT FAR *f)
         return WAVERR_BADFORMAT;
     return 0;
 }
+WORD mm_fmtchk(const PCMWAVEFORMAT FAR *f) { return fmt_ok(f); }
 static int st_open(const PCMWAVEFORMAT FAR *f, BYTE who)
 {
     static struct fapi_audfmt af;
-    WORD seg;
+    WORD seg, big;
     if (fmt_ok(f))
         return WAVERR_BADFORMAT;
     af.rate = (WORD)f->nSamplesPerSec;
     af.channels = (BYTE)f->nChannels;
-    af.bits = (BYTE)f->wBitsPerSample | AUD_SMALL;
+    S->align = f->nChannels * (f->wBitsPerSample >> 3);
+    S->bps = (DWORD)f->nSamplesPerSec * S->align;
+    /* SB16.SYS: mit AUD_SMALL Abschnitt rate/32 Werte (512..8192 Byte),
+       sonst fest 4096 Byte, je vier davon. sndPlaySound (who 2) nimmt
+       den grossen Puffer, wo er laenger reicht: Systemklaenge brauchen
+       keine kurze Verzoegerung, stocken aber sonst, wenn die Oberflaeche
+       gerade viel zu tun hat (Startklang auf dem 386 in 86Box) */
+    seg = (WORD)(S->bps >> 5);
+    if (seg < 512) seg = 512;
+    if (seg > 8192) seg = 8192;
+    big = who == 2 && seg < 4096;
+    if (big)
+        seg = 4096;
+    af.bits = (BYTE)f->wBitsPerSample | (big ? 0 : AUD_SMALL);
     if (FAPI_FAILED(fapi_call(FAPI_AUDIO, AUD_OPEN, (WORD)&af, 0)))
         return WAVERR_BADFORMAT;
     S->owner = who;
     S->rate = af.rate;
     S->ch = af.channels;
     S->bits = (BYTE)f->wBitsPerSample;
-    S->align = S->ch * (S->bits >> 3);
-    S->bps = (DWORD)S->rate * S->align;
-    /* SB16.SYS: Abschnitt rate/32 Werte (512..8192 Byte), vier davon */
-    seg = (WORD)(S->bps >> 5);
-    if (seg < 512) seg = 512;
-    if (seg > 8192) seg = 8192;
     S->cap = (DWORD)seg * 3;
     S->backlog = S->rem = 0;
     S->last = mm_qticks();
@@ -535,20 +544,356 @@ WORD mm_errtext(WORD e, LPSTR buf, WORD n)
 }
 WORD API waveOutGetErrorText(WORD e, LPSTR buf, WORD n) { return mm_errtext(e, buf, n); }
 WORD API waveInGetErrorText(WORD e, LPSTR buf, WORD n) { return mm_errtext(e, buf, n); }
-WORD API waveInGetNumDevs(void) { return 0; }
-WORD API waveInGetDevCaps(WORD d, void FAR *p, WORD n) { (void)d; (void)p; (void)n; return MMSYSERR_NODRIVER; }
-WORD API waveInOpen(WORD FAR *ph, WORD d, const void FAR *f, DWORD cb, DWORD i, DWORD fl)
-{ (void)ph; (void)d; (void)f; (void)cb; (void)i; (void)fl; return MMSYSERR_NODRIVER; }
-/* Aufnahme: der Kernel hat keinen Eingabeweg - nie ein offenes Geraet */
-WORD API waveInClose(WORD h) { (void)h; return MMSYSERR_INVALHANDLE; }
-WORD API waveInPrepareHeader(WORD h, LPWAVEHDR w, WORD s) { (void)h; (void)w; (void)s; return MMSYSERR_INVALHANDLE; }
-WORD API waveInUnprepareHeader(WORD h, LPWAVEHDR w, WORD s) { (void)h; (void)w; (void)s; return MMSYSERR_INVALHANDLE; }
-WORD API waveInAddBuffer(WORD h, LPWAVEHDR w, WORD s) { (void)h; (void)w; (void)s; return MMSYSERR_INVALHANDLE; }
-WORD API waveInStart(WORD h) { (void)h; return MMSYSERR_INVALHANDLE; }
-WORD API waveInStop(WORD h) { (void)h; return MMSYSERR_INVALHANDLE; }
-WORD API waveInReset(WORD h) { (void)h; return MMSYSERR_INVALHANDLE; }
-WORD API waveInGetPosition(WORD h, void FAR *t, WORD s) { (void)h; (void)t; (void)s; return MMSYSERR_INVALHANDLE; }
-WORD API waveInGetID(WORD h, WORD FAR *id) { (void)h; (void)id; return MMSYSERR_INVALHANDLE; }
+/* ---- waveIn (6.6, docs/MULTIMEDIA.md Stufe 2) ---------------------------
+   Aufnahme ueber die Audio-FAPI (AUD_RECOPEN/AUD_READ). AUD_READ wartet
+   auf die Karte, deshalb liest ein eigener Thread (zeitkritisch wie der
+   Tonthread) in einen Zwischenpuffer und verteilt dann unter der Sperre
+   auf die Puffer des Programms. Volle Puffer kommen in wi_dq; MM_WIM_DATA
+   schickt die Hauptschleife (mm_pump) - Rueckrufe wie bei waveOut nur im
+   Zusammenhang des Programms. Kein Puffer in der Schlange: die Daten
+   gehen verloren (wie bei Windows). Waehrend der Aufnahme ist keine
+   Wiedergabe zu hoeren (der Kernel laesst sie stumm weiterlaufen). */
+static BYTE thr_on;
+#define WI_BUF  4096
+#ifndef THR_STK
+#define THR_STK 2048
+#endif
+static WORD wi_ss, wi_sel;              /* Stapel und Zwischenpuffer      */
+static BYTE wi_thr;                     /* 1 laeuft, 2 ging nicht         */
+static BYTE wi_rec;                     /* Aufnahme beim Kernel offen     */
+static WORD wi_chunk;
+
+WORD API waveInGetNumDevs(void) { return (mm_caps() & AUDCAP_REC) ? 1 : 0; }
+WORD API waveInGetDevCaps(WORD dev, void FAR *p, WORD sz)
+{
+    static BYTE c[44];
+    if (dev != 0 && dev != 0xFFFF)
+        return MMSYSERR_BADDEVICEID;
+    if (!waveInGetNumDevs())
+        return MMSYSERR_NODRIVER;
+    fmemset(c, 0, sizeof(c));
+    c[0] = 2; c[2] = 1;
+    c[4] = 0x0A; c[5] = 3;
+    fstrncpy((char FAR *)&c[6], "AT-DOS Aufnahme (FAPI)", 32);
+    *(DWORD *)&c[38] = 0x0FFFUL;
+    *(WORD *)&c[42] = 2;
+    fmemcpy(p, c, sz < sizeof(c) ? sz : sizeof(c));
+    return 0;
+}
+static int wi_ok(WORD h) { return mm_sel && S->wi_open && h == HWI; }
+
+/* Thread: Karte lesen, verteilen */
+static void wi_take(WORD n)
+{
+    WORD k, off = 0;
+    while (n && S->wi_head && S->wi_dn < NWID) {
+        LPWAVEHDR h = S->wi_head;
+        DWORD left = h->dwBufferLength - h->dwBytesRecorded;
+        WORD o = OFFOF(h->lpData) + (WORD)h->dwBytesRecorded;
+        k = left < n ? (WORD)left : n;
+        if ((DWORD)o + k > 0x10000UL)           /* Puffer ueber 64 KB: Rest */
+            k = (WORD)(0x10000UL - o);          /* gilt als voll        */
+        fmemcpy(MKFP(SELOF(h->lpData), o), MKFP(wi_sel, off), k);
+        h->dwBytesRecorded += k;
+        S->wi_bytes += k;
+        off += k;
+        n -= k;
+        if (h->dwBytesRecorded >= h->dwBufferLength || !k) {
+            S->wi_head = h->lpNext;
+            if (!S->wi_head)
+                S->wi_tail = 0;
+            S->wi_dq[S->wi_dn++] = h;
+        }
+    }
+}
+static void __far wi_thread(void)
+{
+    WORD n;
+    for (;;) {
+        if (!wi_rec) {
+            DosSleep(50);
+            continue;
+        }
+        n = fapi_sel(FAPI_AUDIO, wi_sel, AUD_READ, 0, wi_chunk);
+        if (FAPI_FAILED(n) || !n) {
+            DosSleep(20);
+            continue;
+        }
+        mm_lock();
+        if (S->wi_run)
+            wi_take(n);
+        mm_unlock();
+    }
+}
+static int wi_thr_start(void)
+{
+    static struct fapi_thread tc;
+    static struct fapi_prty pr;
+    void (__far *fn)(void) = wi_thread;
+    WORD r;
+    if (wi_thr)
+        return wi_thr == 1;
+    if (thr_on != 1)                    /* Sperre gibt es nur mit Tonthread */
+        return 0;
+    wi_thr = 2;
+    if ((wi_ss = seg_new(THR_STK)) == 0)
+        return 0;
+    if ((wi_sel = seg_new(WI_BUF)) == 0) {
+        seg_del(wi_ss);
+        return 0;
+    }
+    tc.ip = OFFOF(fn);
+    tc.cs = SELOF(fn);
+    tc.sp = THR_STK;
+    tc.ss = wi_ss;
+    tc.ds = gui_ds;
+    r = DosCreateThread(&tc);
+    if (FAPI_FAILED(r)) {
+        seg_del(wi_sel);
+        seg_del(wi_ss);
+        return 0;
+    }
+    pr.scope = PRTYS_THREAD;
+    pr.cls = PRTYC_TIMECRITICAL;
+    pr.delta = 0;
+    pr.id = r;
+    fapi_call(FAPI_PRTY, PRTY_SET, (WORD)&pr, 0);
+    wi_thr = 1;
+    return 1;
+}
+/* Aufnahme beim Kernel an/aus */
+static WORD wi_kstart(void)
+{
+    static struct fapi_audfmt af;
+    WORD c;
+    af.rate = (WORD)S->wi_f.nSamplesPerSec;
+    af.channels = (BYTE)S->wi_f.nChannels;
+    af.bits = (BYTE)S->wi_f.wBitsPerSample | AUD_SMALL;     /* ~30 ms   */
+    if (FAPI_FAILED(fapi_call(FAPI_AUDIO, AUD_RECOPEN, (WORD)&af, 0)))
+        return MMSYSERR_ALLOCATED;
+    c = (WORD)(S->wi_f.nSamplesPerSec / 32) * S->wi_f.nChannels *
+        (S->wi_f.wBitsPerSample >> 3);
+    if (c < 256) c = 256;
+    if (c > WI_BUF) c = WI_BUF;
+    wi_chunk = c;
+    wi_rec = 1;
+    return 0;
+}
+static void wi_kstop(void)
+{
+    if (wi_rec) {
+        wi_rec = 0;
+        fapi_call(FAPI_AUDIO, AUD_RECCLOSE, 0, 0);
+    }
+}
+/* alle Puffer zurueck (waveInReset/Close/Task-Ende): als fertig melden */
+static void wi_flush(void)
+{
+    while (S->wi_head && S->wi_dn < NWID) {
+        LPWAVEHDR h = S->wi_head;
+        S->wi_head = h->lpNext;
+        S->wi_dq[S->wi_dn++] = h;
+    }
+    S->wi_head = S->wi_tail = 0;
+}
+/* Hauptschleife: MM_WIM_DATA */
+static void mr_data(LPWAVEHDR h);
+static void wi_retire(void)
+{
+    BYTE i, n = S->wi_dn;
+    S->wi_dn = 0;
+    for (i = 0; i < n; i++) {
+        LPWAVEHDR h = S->wi_dq[i];
+        h->dwFlags = (h->dwFlags & ~WHDR_INQUEUE) | WHDR_DONE;
+        if (S->wi_mci)
+            mr_data(h);
+        else
+            mm_cbfire(S->wi_cb, S->wi_flags, S->wi_task, HWI, MM_WIM_DATA, S->wi_inst, (DWORD)h);
+    }
+}
+
+static WORD waveInOpen_u(WORD FAR *ph, WORD dev, const PCMWAVEFORMAT FAR *f,
+                         DWORD cb, DWORD inst, DWORD flags)
+{
+    if (!mm_init())
+        return MMSYSERR_NOMEM;
+    if (dev != 0 && dev != 0xFFFF)
+        return MMSYSERR_BADDEVICEID;
+    if (!waveInGetNumDevs())
+        return MMSYSERR_NODRIVER;
+    if (fmt_ok(f))
+        return WAVERR_BADFORMAT;
+    if (flags & WAVE_FORMAT_QUERY)
+        return 0;
+    if (S->wi_open)
+        return MMSYSERR_ALLOCATED;
+    if (!wi_thr_start())
+        return MMSYSERR_NOMEM;
+    fmemcpy(&S->wi_f, f, sizeof(PCMWAVEFORMAT));
+    S->wi_open = 1;
+    S->wi_run = 0;
+    S->wi_dn = 0;
+    S->wi_task = cur_task;
+    S->wi_cb = (flags & CALLBACK_TYPEMASK) ? cb : 0;
+    S->wi_inst = inst;
+    S->wi_flags = flags;
+    S->wi_head = S->wi_tail = 0;
+    S->wi_bytes = 0;
+    if (ph)
+        *ph = HWI;
+    if ((flags & CALLBACK_TYPEMASK) == CALLBACK_FUNCTION) {
+        if (cb && cur_task >= 0)
+            mm_cbcall(cb, HWI, MM_WIM_OPEN, inst, 0, 0, cur_task);
+    } else
+        mm_cbfire(cb, flags, cur_task, HWI, MM_WIM_OPEN, inst, 0);
+    return 0;
+}
+WORD API waveInOpen(WORD FAR *ph, WORD dev, const PCMWAVEFORMAT FAR *f,
+                    DWORD cb, DWORD inst, DWORD flags)
+{
+    WORD r;
+    mm_lock();
+    r = waveInOpen_u(ph, dev, f, cb, inst, flags);
+    mm_unlock();
+    return r;
+}
+static void wi_close_u(void)
+{
+    S->wi_run = 0;
+    wi_kstop();
+    wi_flush();
+    wi_retire();
+    S->wi_open = 0;
+}
+WORD API waveInClose(WORD h)
+{
+    DWORD fl;
+    mm_lock();
+    if (!wi_ok(h)) {
+        mm_unlock();
+        return MMSYSERR_INVALHANDLE;
+    }
+    if (S->wi_head) {
+        mm_unlock();
+        return WAVERR_STILLPLAYING;
+    }
+    fl = S->wi_flags;
+    wi_close_u();
+    mm_unlock();
+    if ((fl & CALLBACK_TYPEMASK) == CALLBACK_FUNCTION) {
+        if (S->wi_cb && cur_task >= 0)
+            mm_cbcall(S->wi_cb, HWI, MM_WIM_CLOSE, S->wi_inst, 0, 0, cur_task);
+    } else
+        mm_cbfire(S->wi_cb, fl, cur_task, HWI, MM_WIM_CLOSE, S->wi_inst, 0);
+    return 0;
+}
+WORD API waveInPrepareHeader(WORD h, LPWAVEHDR w, WORD s)
+{
+    (void)s;
+    if (!wi_ok(h))
+        return MMSYSERR_INVALHANDLE;
+    w->dwFlags |= WHDR_PREPARED;
+    return 0;
+}
+WORD API waveInUnprepareHeader(WORD h, LPWAVEHDR w, WORD s)
+{
+    (void)s;
+    if (!wi_ok(h))
+        return MMSYSERR_INVALHANDLE;
+    if (w->dwFlags & WHDR_INQUEUE)
+        return WAVERR_STILLPLAYING;
+    w->dwFlags &= ~WHDR_PREPARED;
+    return 0;
+}
+WORD API waveInAddBuffer(WORD h, LPWAVEHDR w, WORD s)
+{
+    (void)s;
+    if (!wi_ok(h))
+        return MMSYSERR_INVALHANDLE;
+    if (!(w->dwFlags & WHDR_PREPARED))
+        return WAVERR_UNPREPARED;
+    mm_lock();
+    w->dwFlags = (w->dwFlags & ~WHDR_DONE) | WHDR_INQUEUE;
+    w->dwBytesRecorded = 0;
+    w->lpNext = 0;
+    if (S->wi_tail)
+        S->wi_tail->lpNext = w;
+    else
+        S->wi_head = w;
+    S->wi_tail = w;
+    mm_unlock();
+    return 0;
+}
+WORD API waveInStart(WORD h)
+{
+    WORD r = 0;
+    if (!wi_ok(h))
+        return MMSYSERR_INVALHANDLE;
+    mm_lock();
+    if (!wi_rec)
+        r = wi_kstart();
+    if (!r)
+        S->wi_run = 1;
+    mm_unlock();
+    return r;
+}
+/* Stop: der angefangene Puffer kommt zurueck, der Rest bleibt stehen */
+WORD API waveInStop(WORD h)
+{
+    if (!wi_ok(h))
+        return MMSYSERR_INVALHANDLE;
+    mm_lock();
+    S->wi_run = 0;
+    wi_kstop();
+    if (S->wi_head && S->wi_head->dwBytesRecorded && S->wi_dn < NWID) {
+        LPWAVEHDR w = S->wi_head;
+        S->wi_head = w->lpNext;
+        if (!S->wi_head)
+            S->wi_tail = 0;
+        S->wi_dq[S->wi_dn++] = w;
+    }
+    mm_unlock();
+    return 0;
+}
+WORD API waveInReset(WORD h)
+{
+    if (!wi_ok(h))
+        return MMSYSERR_INVALHANDLE;
+    mm_lock();
+    S->wi_run = 0;
+    wi_kstop();
+    wi_flush();
+    wi_retire();
+    S->wi_bytes = 0;
+    mm_unlock();
+    return 0;
+}
+WORD API waveInGetPosition(WORD h, void FAR *mt, WORD sz)
+{
+    WORD FAR *t = mt;
+    DWORD b, bps;
+    (void)sz;
+    if (!wi_ok(h))
+        return MMSYSERR_INVALHANDLE;
+    b = S->wi_bytes;
+    bps = S->wi_f.nSamplesPerSec * S->wi_f.nChannels * (S->wi_f.wBitsPerSample >> 3);
+    if (t[0] == 1)
+        *(DWORD FAR *)(t + 1) = bps ? b * 10 / (bps / 100) : 0;
+    else if (t[0] == 2)
+        *(DWORD FAR *)(t + 1) = b / (S->wi_f.nChannels * (S->wi_f.wBitsPerSample >> 3));
+    else {
+        t[0] = 4;
+        *(DWORD FAR *)(t + 1) = b;
+    }
+    return 0;
+}
+WORD API waveInGetID(WORD h, WORD FAR *id)
+{
+    if (!wi_ok(h))
+        return MMSYSERR_INVALHANDLE;
+    *id = 0;
+    return 0;
+}
 DWORD API waveInMessage(WORD h, WORD m, DWORD a, DWORD b) { (void)h; (void)m; (void)a; (void)b; return MMSYSERR_NOTSUPPORTED; }
 
 /* ---- sndPlaySound ----------------------------------------------------- */
@@ -824,12 +1169,195 @@ void mm_cbopen(DWORD cb, DWORD flags, WORD h, WORD msg, DWORD inst)
         mm_cbfire(cb, flags, cur_task, h, msg, inst, 0);
 }
 
+/* ---- MCI waveaudio: Aufnahme (6.6) --------------------------------------
+   record schreibt ueber waveIn (zwei Puffer zu 8 KB, Besitzer MCI) in eine
+   Zwischendatei im TEMP-Verzeichnis, die gleich eine WAV-Datei ist (Kopf
+   44 Byte, Laengen beim Stoppen nachgetragen) - danach spielt waveaudio
+   sie wie jede andere. Ein weiteres record haengt an (wie der Klangrecorder
+   von Windows 3.1, der ans Ende anfuegt), auf eine geladene Datei folgt
+   eine neue Aufnahme. save kopiert die Zwischendatei. */
+#define MR_BUF  8192
+static WORD mr_hdr(void)                /* RIFF-Kopf fuer mr_len         */
+{
+    BYTE FAR *b = MKFP(S->mr_sel, 0);
+    PCMWAVEFORMAT FAR *f = &S->mr_f;
+    fmemset(b, 0, 44);
+    *(DWORD FAR *)b = 0x46464952UL;                         /* RIFF      */
+    *(DWORD FAR *)(b + 4) = 36 + S->mr_len;
+    *(DWORD FAR *)(b + 8) = 0x45564157UL;                   /* WAVE      */
+    *(DWORD FAR *)(b + 12) = 0x20746D66UL;                  /* "fmt "    */
+    *(DWORD FAR *)(b + 16) = 16;
+    fmemcpy(b + 20, f, 16);
+    *(DWORD FAR *)(b + 36) = 0x61746164UL;                  /* data      */
+    *(DWORD FAR *)(b + 40) = S->mr_len;
+    S->seekpos = 0;
+    fapi_sel(FAPI_SEEK, mm_sel, S->mr_fh, OFFOF(&S->seekpos), 0);
+    return fapi_sel(FAPI_WRITE, S->mr_sel, S->mr_fh, 0, 44) == 44;
+}
+static void mr_fmt(void)
+{
+    PCMWAVEFORMAT FAR *f = &S->mr_f;
+    if (fmt_ok(f)) {                    /* Vorgabe wie Windows 3.1       */
+        f->wFormatTag = 1;
+        f->nChannels = 1;
+        f->nSamplesPerSec = 11025;
+        f->wBitsPerSample = 8;
+    }
+    f->nBlockAlign = f->nChannels * (f->wBitsPerSample >> 3);
+    f->nAvgBytesPerSec = f->nSamplesPerSec * f->nBlockAlign;
+}
+void mr_discard(void)
+{
+    if (!mm_sel)
+        return;
+    mr_stop();
+    if (S->mr_tmp) {
+        mw_unload();
+        fapi_sel(FAPI_DELETE, mm_sel, OFFOF(S->mr_path), 0, 0);
+        S->mr_tmp = 0;
+    }
+}
+void mr_new(void)
+{
+    if (!mm_init())
+        return;
+    mr_discard();
+    mw_unload();
+    mr_fmt();
+    fmemcpy(&S->mw_f, &S->mr_f, sizeof(PCMWAVEFORMAT));
+    S->mw_pos = 0;
+}
+static void mr_data(LPWAVEHDR h)
+{
+    WORD n = (WORD)h->dwBytesRecorded;
+    if (S->mr_to && S->mr_len + n > S->mr_to)
+        n = (WORD)(S->mr_to - S->mr_len);
+    n -= n % S->mr_f.nBlockAlign;
+    if (n && fapi_sel(FAPI_WRITE, SELOF(h->lpData), S->mr_fh, OFFOF(h->lpData), n) == n)
+        S->mr_len += n;
+    if (S->mr_to && S->mr_len >= S->mr_to) {
+        S->mr_end = 1;                  /* mci_poll stoppt und meldet    */
+        return;
+    }
+    if (S->mr_on && S->wi_run)          /* weiter aufnehmen              */
+        waveInAddBuffer(HWI, h, sizeof(WAVEHDR));
+}
+WORD mr_record(DWORD to)
+{
+    WORD k, h;
+    if (!mm_init())
+        return MCIERR_OUT_OF_MEMORY;
+    if (S->mr_on)
+        return 0;
+    if (S->wi_open)
+        return MCIERR_WAVE_INPUTSINUSE;
+    if (!S->mr_sel && (S->mr_sel = seg_new(2 * MR_BUF)) == 0)
+        return MCIERR_OUT_OF_MEMORY;
+    mr_fmt();
+    if (S->mr_tmp && S->mw_fh) {        /* anhaengen                     */
+        DosClose(S->mw_fh);
+        S->mw_fh = 0;
+        h = fapi_sel(FAPI_OPEN, mm_sel, OFFOF(S->mr_path), OPEN_RW, 0);
+        if (FAPI_FAILED(h))
+            return MCIERR_FILE_NOT_FOUND;
+        S->mr_len = S->mw_dlen;
+        fmemcpy(&S->mr_f, &S->mw_f, sizeof(PCMWAVEFORMAT));
+    } else {
+        mr_discard();
+        mw_unload();
+        if (!GetTempFileName(0, "~WR", 0, S->mr_path))
+            return MCIERR_FILE_NOT_SAVED;
+        h = fapi_sel(FAPI_OPEN, mm_sel, OFFOF(S->mr_path), OPEN_RW, 0);
+        if (FAPI_FAILED(h))
+            return MCIERR_FILE_NOT_SAVED;
+        S->mr_tmp = 1;
+        S->mr_len = 0;
+    }
+    S->mr_fh = h;
+    S->seekpos = 44 + S->mr_len;
+    if (!mr_hdr() || FAPI_FAILED(fapi_sel(FAPI_SEEK, mm_sel, h, OFFOF(&S->seekpos), 0))) {
+        DosClose(h);
+        S->mr_fh = 0;
+        return MCIERR_FILE_NOT_SAVED;
+    }
+    S->seekpos = 44 + S->mr_len;
+    fapi_sel(FAPI_SEEK, mm_sel, h, OFFOF(&S->seekpos), 0);
+    S->mr_to = to;
+    S->mr_end = 0;
+    if (waveInOpen_u(0, 0, &S->mr_f, 0, 0, 0)) {
+        DosClose(h);
+        S->mr_fh = 0;
+        return MCIERR_WAVE_INPUTSUNSUITABLE;
+    }
+    S->wi_mci = 1;
+    for (k = 0; k < 2; k++) {
+        LPWAVEHDR w = &S->mr_h[k];
+        fmemset(w, 0, sizeof(WAVEHDR));
+        w->lpData = MKFP(S->mr_sel, k * MR_BUF);
+        w->dwBufferLength = MR_BUF - MR_BUF % S->mr_f.nBlockAlign;
+        w->dwFlags = WHDR_PREPARED;
+        waveInAddBuffer(HWI, w, sizeof(WAVEHDR));
+    }
+    S->mr_on = 1;
+    if (waveInStart(HWI)) {
+        mr_stop();
+        return MCIERR_WAVE_INPUTSINUSE;
+    }
+    return 0;
+}
+/* Aufnahme beenden, Kopf nachtragen, Datei zum Abspielen laden */
+void mr_stop(void)
+{
+    if (!mm_sel || !S->mr_on)
+        return;
+    S->mr_on = 0;
+    waveInStop(HWI);
+    wi_retire();                        /* angefangener Puffer -> Datei  */
+    wi_close_u();
+    S->wi_mci = 0;
+    mr_hdr();
+    DosClose(S->mr_fh);
+    S->mr_fh = 0;
+    mw_load(S->mr_path);
+    S->mw_pos = S->mw_dlen;             /* steht am Ende                 */
+}
+WORD mr_save(LPCSTR path)
+{
+    WORD in, out, n;
+    if (!mm_sel || !S->mw_fh)
+        return MCIERR_FILE_NOT_FOUND;
+    mr_stop();
+    if (!S->mr_tmp)                     /* nichts aufgenommen: geladene  */
+        fstrncpy(S->mr_path, S->prof, sizeof(S->mr_path));  /* Datei     */
+    if (!S->mr_sel && (S->mr_sel = seg_new(2 * MR_BUF)) == 0)
+        return MCIERR_OUT_OF_MEMORY;
+    fstrncpy(S->path, path, sizeof(S->path));
+    in = fapi_sel(FAPI_OPEN, mm_sel, OFFOF(S->mr_path), 0, 0);
+    if (FAPI_FAILED(in))
+        return MCIERR_FILE_NOT_FOUND;
+    out = fapi_sel(FAPI_CREATE, mm_sel, OFFOF(S->path), 0, 0);
+    if (FAPI_FAILED(out)) {
+        DosClose(in);
+        return MCIERR_FILE_NOT_SAVED;
+    }
+    while ((n = fapi_sel(FAPI_READ, S->mr_sel, in, 0, 2 * MR_BUF)) != 0 && !FAPI_FAILED(n))
+        if (fapi_sel(FAPI_WRITE, S->mr_sel, out, 0, n) != n) {
+            n = FAPI_ERROR;
+            break;
+        }
+    DosClose(in);
+    DosClose(out);
+    return FAPI_FAILED(n) ? MCIERR_FILE_NOT_SAVED : 0;
+}
+
 /* Hauptschleife */
 static void mm_pump_u(void)
 {
     if (!mm_sel)
         return;
     sq_pump();
+    if (S->wi_dn)
+        wi_retire();                    /* MM_WIM_DATA                    */
     mci_poll();
     if (!S->owner)
         return;
@@ -865,14 +1393,15 @@ static DWORD lk_ram;
 static struct fapi_sem lk_sem;
 static WORD lk_depth;                   /* Hauptthread: Schachtelung      */
 static WORD thr_ss;                     /* Stapel des Tonthreads          */
-static BYTE thr_on;                     /* 1 laeuft, 2 ging nicht         */
+#ifndef THR_STK
 #define THR_STK 2048
+#endif
 WORD mm_getss(void);
 #pragma aux mm_getss = "mov ax, ss" value [ax];
 
 void mm_lock(void)
 {
-    if (thr_on == 1 && mm_getss() == thr_ss) {  /* Tonthread             */
+    if (thr_on == 1 && (mm_getss() == thr_ss || mm_getss() == wi_ss)) {  /* Ton-/Aufnahmethread */
         DosSemRequest(&lk_sem);
         return;
     }
@@ -881,7 +1410,7 @@ void mm_lock(void)
 }
 void mm_unlock(void)
 {
-    if (thr_on == 1 && mm_getss() == thr_ss) {
+    if (thr_on == 1 && (mm_getss() == thr_ss || mm_getss() == wi_ss)) {
         DosSemClear(&lk_sem);
         return;
     }
@@ -949,8 +1478,19 @@ static void mm_thr_start(void)
         seg_del(thr_ss);
         thr_ss = 0;
         glog("Tonthread: kein Platz - Ton nur aus der Hauptschleife");
-    } else
+    } else {
+        /* zeitkritisch wie die Audio-Threads von OS/2: sonst kam er auf
+           dem 386 (86Box) neben Hauptschleife und Programmen nur alle
+           ~150 ms dran, der kurze Vorrat (AUD_SMALL) lief leer und der
+           Klang stockte in Stuecken von 50 ms */
+        static struct fapi_prty pr;
+        pr.scope = PRTYS_THREAD;
+        pr.cls = PRTYC_TIMECRITICAL;
+        pr.delta = 0;
+        pr.id = r;
+        fapi_call(FAPI_PRTY, PRTY_SET, (WORD)&pr, 0);
         glogn("Tonthread: Thread ", r);
+    }
 }
 
 void mm_pump(void)
@@ -981,6 +1521,13 @@ static void mm_task_end_u(int t)
         st_close();
         S->wo_open = 0;
     }
+    if (S->wi_open && S->wi_task == t) {
+        S->wi_run = 0;
+        wi_kstop();
+        S->wi_head = S->wi_tail = 0;
+        S->wi_dn = 0;
+        S->wi_open = 0;
+    }
     md_task_end(t);
     mci_task_end(t);
     mmio_task_end(t);
@@ -992,10 +1539,19 @@ static void mm_task_end_u(int t)
             i++;
 }
 
-/* MessageBeep: Klang aus WIN.INI, sonst Piepser */
+/* MessageBeep: Klang aus WIN.INI, sonst Piepser. Ohne "Systemklaenge
+   aktivieren" (WIN.INI [windows] Beep=no, Klang der Systemsteuerung) wie
+   Windows 3.1 ganz still */
+static const char __far k_beep[] = "Beep";
+static const char __far k_wnd[] = "windows";
+static const char __far k_yes[] = "yes";
 void mm_beep(WORD type)
 {
     const char *k = "SystemDefault";
+    char b[4];
+    GetProfileString(k_wnd, k_beep, k_yes, b, sizeof(b));
+    if ((b[0] | 0x20) == 'n' || b[0] == '0')
+        return;
     if (type == 0x10) k = "SystemHand";
     else if (type == 0x20) k = "SystemQuestion";
     else if (type == 0x30) k = "SystemExclamation";
@@ -1004,6 +1560,15 @@ void mm_beep(WORD type)
         sndPlaySound(k, SND_ASYNC | SND_NODEFAULT))
         return;
     fapi_call(FAPI_BEEP, 880, 80, 0);
+}
+
+/* Start und Ende der Oberflaeche (main.c): SystemStart nebenher,
+   SystemExit bis zum Ende abspielen - wie Windows 3.1 auch ohne
+   Beep=yes; ohne Karte oder Eintrag still */
+void mm_sysnd(LPCSTR key, int sync)
+{
+    if (mm_caps() && waveOutGetNumDevs() && mm_init() && !S->wo_open)
+        sndPlaySound(key, (sync ? 0 : SND_ASYNC) | SND_NODEFAULT);
 }
 
 /* ---- Zeit, Version, Kleinkram ----------------------------------------- */

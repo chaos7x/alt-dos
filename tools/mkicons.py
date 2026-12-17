@@ -73,13 +73,25 @@ def i_programme():
 
 
 def i_gruppe():
+    """Programmgruppe (minimiertes Gruppenfenster im Programm-Manager):
+    Fenster mit Schatten, darin 3 x 2 kleine Programmsymbole mit
+    Beschriftungsstrich - Anlehnung an Windows 3.1 und OS/2 PM"""
     p = Pic()
-    window(p, 2, 4, 29, 27, DCYN)
-    for i in range(4):
-        x = 5 + (i % 2) * 12
-        y = 12 + (i // 2) * 7
-        p.rect(x, y, x + 4, y + 4, LGRY, BLK)
-        p.hline(x + 6, x + 9, y + 2, DGRY)
+    p.rect(3, 5, 30, 29, DGRY)                  # Schatten
+    window(p, 1, 3, 28, 27, DBLU)
+    p.rect(2, 4, 4, 7, LGRY, BLK)               # Systemfeld
+    p.hline(3, 3, 6, WHT)
+    minis = (
+        (RED, YEL), (GRN, WHT), (BLU, CYN),
+        (YEL, DRED), (MAG, WHT), (CYN, DBLU),
+    )
+    for i, (c, d) in enumerate(minis):
+        x = 4 + (i % 3) * 8
+        y = 11 + (i // 3) * 8
+        p.rect(x, y, x + 5, y + 4, c, BLK)      # Symbolchen
+        p.px(x + 2, y + 2, d)
+        p.px(x + 3, y + 2, d)
+        p.hline(x, x + 5, y + 6, DGRY)          # Beschriftung
     return p
 
 
@@ -299,6 +311,36 @@ def i_cpdruck():
     return p
 
 
+def i_klangrec():
+    """Klangrecorder: Mikrofon vor einer Welle"""
+    p = Pic()
+    p.rect(1, 4, 30, 20, BLK, DGRY)
+    for x in range(2, 30):                      # Welle
+        import math
+        y = 12 + round(6 * math.sin(x / 2.2) * math.sin(x / 9.0))
+        p.vline(x, min(12, y), max(12, y), CYN)
+    p.circle(22, 16, 5, DGRY, BLK)              # Kopf
+    for y in (13, 15, 17, 19):
+        p.hline(19, 25, y, LGRY)
+    p.vline(22, 21, 27, BLK)                    # Stiel und Fuss
+    p.hline(17, 27, 28, BLK)
+    p.px(8, 26, RED)
+    p.circle(8, 26, 2, RED, DRED)               # Aufnahmelampe
+    return p
+
+
+def i_cdspiel():
+    """CD-Spieler: Scheibe mit Loch und Spielzeichen"""
+    p = Pic()
+    p.circle(13, 15, 12, LGRY, DGRY)
+    p.circle(13, 15, 8, CYN, LGRY)
+    p.circle(13, 15, 3, WHT, DGRY)
+    p.px(13, 15, T)
+    for i in range(7):                          # Dreieck "Spielen"
+        p.vline(23 + i, 20 + i // 2, 30 - i // 2, DGRN)
+    return p
+
+
 ICONS = {
     'PROGMAN': i_programme, 'GRUPPE': i_gruppe, 'WINFILE': i_dateien,
     'NOTEPAD': i_notizen, 'CLOCK': i_uhr, 'CALC': i_rechner,
@@ -306,7 +348,8 @@ ICONS = {
     'STANDARD': i_programm, 'CONTROL': i_control, 'CPFARBE': i_cpfarbe,
     'CPMAUS': i_cpmaus, 'CPTAST': i_cptast, 'CPZEIT': i_cpzeit,
     'CPLAND': i_cpland, 'CPKLANG': i_cpklang, 'CPSCHR': i_cpschr,
-    'CPANZ': i_cpanz, 'CPDRUCK': i_cpdruck,
+    'CPANZ': i_cpanz, 'CPDRUCK': i_cpdruck, 'KLANGREC': i_klangrec,
+    'CDSPIEL': i_cdspiel,
 }
 
 
