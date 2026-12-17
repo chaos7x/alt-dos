@@ -1413,6 +1413,7 @@ void user_task_end(int t)
         if (cl[i].used && !cl[i].internal && task_of_inst(cl[i].hinst) == t)
             cl[i].used = 0;
     menu_task_end(t);
+    hook_task_end(t);                   /* u16x.c: Haken der Task        */
     if (!wptr(active)) active = 0;
     if (!wptr(focus)) focus = 0;
     if (!wptr(capture)) capture = 0;

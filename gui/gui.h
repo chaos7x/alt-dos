@@ -167,6 +167,7 @@ BOOL hook_kbd(MSG FAR *m, BOOL rem);                /* WH_KEYBOARD */
 void hook_kbd_posted(DWORD t);
 void hook_getmsg(MSG FAR *m, BOOL rem);             /* WH_GETMESSAGE */
 BOOL hook_cbt(short code, WORD wp, DWORD lp);       /* WH_CBT allgemein */
+void hook_task_end(int t);                    /* Haken der Task weg */
 BOOL hook_msgf(MSG FAR *m, short code);             /* WH_(SYS)MSGFILTER */
 extern BYTE __far hk_cwp_skip;                      /* DispatchMessage */
 void hook_cwp(HWND FAR *h, WORD FAR *m, WORD FAR *wp, DWORD FAR *lp);

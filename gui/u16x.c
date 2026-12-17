@@ -1146,6 +1146,21 @@ BOOL API UnhookWindowsHookEx(DWORD hh)
     return 0;
 }
 
+/* Task t endet: ihre Haken fallen weg wie bei Windows 3.1 (USER raeumt
+   die Haken der Task beim Ende ab). Sonst blieb z. B. der WH_CBT-Haken
+   von CTL3DV2 stehen, den Systeminfo (MSINFO aus Office) fuer seine
+   Task anmelden kann: die naechste Task im selben Platz haette ihn
+   beim Anlegen ihrer Dialoge gerufen (vermutete Ursache der
+   Schutzverletzung in Systemsteuerung > Klang nach Systeminfo, vom
+   Nutzer gemeldet 17.12.2026; hier nicht nachgestellt). */
+void hook_task_end(int t)
+{
+    short i;
+    for (i = 0; i < NHK; i++)
+        if (hk[i].h && hk[i].task == (WORD)(t + 1))
+            hk_drop(i);
+}
+
 /* alte Schnittstelle (Windows 3.0): Rueckgabe wie gemessen 0 beim ersten
    Haken der Art, bei WH_MSGFILTER aber die Kennung (R_IPC, MAKEAPP bricht
    sonst ab); DefHookProc (user2.c) reicht nicht weiter */
