@@ -5,6 +5,31 @@ Stand: 15.11.2026, abgestimmt mit dem Nutzer; Stil/Shell austauschbar
 nachgetragen 25.11.2026. Erster Code (GUI-Prozess, KERNEL/USER/GDI für
 Win16) seit 25.11.2026, siehe „Stand: GUI-Prozess“.
 
+Dieses Dokument ist ein Verlauf (älteste Abschnitte oben). Was heute
+gilt, in Kürze:
+
+## Überblick (Stand 17.12.2026)
+
+- **Umfang**: vom Windows-3.1-SDK sind 1.242 von 1.375 Exporten
+  umgesetzt; was fehlt, sind fast nur Interna von Windows (Treiber-
+  hilfen, WinOldAp, Debugger-Haken, STRESS.DLL). Dazu eingebaut: OLE 2
+  (COMPOBJ, STORAGE, OLE2, OLE2DISP, OLE2NLS, TYPELIB), COMMDLG, DDEML,
+  MMSYSTEM mit Aufnahme, WinG, WINSOCK, TOOLHELP. Zahlen und Liste:
+  `docs/WIN16-TEST.md` „Stand heute“.
+- **Verhalten**: 12 Messreihen gegen echtes Windows 3.1 (WfW 3.11),
+  6.456 Fälle gleich, 0 ungeklärt außer 41 Bildpunkt-Sonderfällen
+  (Ellipsen/Bögen in R_GDI und R_MF), die bewusst am Schluss kommen.
+- **Programme**: Office 4.3c (Word 6, Excel 5 mit VBA, PowerPoint 4,
+  Access 2.0) samt OLE 2 In-Place, Office-Setup; Beigaben von WfW 3.11
+  (Notepad, Write, PROGMAN, Datei-Manager,
+  Systemsteuerung …); Shareware-Prüfsteine (`docs/WIN16-TEST.md`
+  Teil C). Hilfe über WINHELP.EXE (`docs/WINHELP.md`), Drucken bis
+  PostScript und Druck-Manager (Abschnitt „Drucken“), Klang/MCI
+  (`docs/MULTIMEDIA.md`).
+- **Offen** (`docs/FAHRPLAN.md`): Bildpunkt-Reste, Makro-Dialog ohne
+  Vorauswahl und kleine Office-Reste, Rückport nach 5.x, Win32s ganz am
+  Ende von 6.x.
+
 ## Entscheidungen
 
 - **Win16 nativ** ist die Schnittstelle der GUI. Alte Windows-3.x-Programme

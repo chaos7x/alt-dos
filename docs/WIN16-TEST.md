@@ -1,4 +1,4 @@
-# Testreihe für die Win16-API (Konzept, 11.12.2026)
+# Testreihe für die Win16-API (Konzept 11.12.2026, Stand 17.12.2026)
 
 Frage des Nutzers (11.12.2026): „Gibt es eigentlich ein Test-Tool, ob wir
 die Win16-API überhaupt fehlerfrei eingebaut haben?“ – Antwort: Nein.
@@ -31,36 +31,113 @@ Dieses Dokument plant die Testreihe (freigegeben 11.12.2026).
 - Abgleich mit den Specs von Wine (Stand 28.02.2002) am 07.12.2026
   („Win16 nach Wine“): damals 965 von 1213 Ordinalzahlen umgesetzt.
 
-## Abdeckung heute (gemessen 11.12.2026, main e6c6e92)
+## Stand heute (gemessen 17.12.2026, main 982b679)
 
-`mkexp.py` gegen die 16-Bit-Specs von wine-20020228 (X11-Lizenz, nur als
-Liste gelesen). „Wine“ = alle Ordinalzahlen, „Stummel“ = in Wine selbst
-nur `stub`, „fehlt“ = Wine hat eine echte Funktion, AT-DOS keine.
+Kurz: **Vom Windows-3.1-SDK fehlt nichts, was ein Programm braucht, und
+alle Messreihen außer den Bildpunkt-Sonderfällen stimmen mit Windows 3.1
+überein.** Die Zahl „fehlt“ unten liest sich schlimmer, als sie ist: sie
+zählt Exporte, die nur Windows selbst intern benutzt.
 
-| Modul | Wine | davon Stummel | AT-DOS | fehlt |
-|---|---:|---:|---:|---:|
-| KERNEL | 430 | 84 | 242 | 105 |
-| USER | 539 | 80 | 428 | 32 |
-| GDI | 409 | 110 | 276 | 24 |
-| KEYBOARD | 16 | 0 | 16 | 0 |
-| COMMDLG | 20 | 0 | 19 | 1 |
-| SHELL | 27 | 2 | 22 | 3 |
-| OLECLI | 177 | 165 | 47 | 0 |
-| OLESVR | 22 | 16 | 11 | 0 |
-| MMSYSTEM | 165 | 2 | 160 | 3 |
-| LZEXPAND, VER, WIN87EM, SOUND, SYSTEM, DDEML, WINSOCK, DISPLAY, MOUSE, WING | 194 | 51 | 143 | 0 |
-| TOOLHELP | 37 | 5 | 29 | 3 |
-| **Summe** | **2036** | **515** | **1393** | **171** |
+### Abdeckung (`tools/w16cov.py`)
 
-Die 171 fehlenden sind fast alle **nicht Windows 3.1**: KERNEL 4xx–7xx
-(Win32-Thunks, `ThunkConnect16`, `CallProc32W`, VWin32-Ereignisse,
-SysLevel – Windows 95), USER/GDI 9xx bzw. 5xx (arabische/hebräische
-Fassung, BiDi), `PeekMessage32` u. ä., `SetLayout` (Windows 98). Echte
-3.1-Lücken: nur `ExtractIconEx`/`AboutDlgProc` (SHELL), `Local32*`
-(TOOLHELP, Windows 95) und die undokumentierten K208–K215/K229.
-**Ergebnis: Der Umfang ist da. Die offene Frage ist, ob die vorhandenen
-Funktionen sich wie Windows 3.1 verhalten** – das kann nur ein Vergleich
-mit echtem Windows zeigen.
+Spalte SDK = Exporte der Importbibliotheken des Windows-3.1-SDK (über
+Open Watcom), „Konst“ = umgesetzt, liefert aber einen festen Wert
+(gewollt, z. B. GetVersion, GetCaretBlinkTime, leere Hilfen wie
+EnableDos), Wine = echte Funktionen in wine-20020228.
+
+| Modul | SDK | umgesetzt | davon Konst | fehlt | Wine echt | umgesetzt |
+|---|---:|---:|---:|---:|---:|---:|
+| KERNEL | 237 | 212 | 17 | 25 | 346 | 243 |
+| USER | 411 | 390 | 12 | 21 | 459 | 427 |
+| GDI | 283 | 247 | 0 | 36 | 299 | 275 |
+| MMSYSTEM | 133 | 133 | 4 | 0 | 163 | 160 |
+| WINSOCK | 48 | 47 | 0 | 1 | 48 | 48 |
+| OLECLI | 55 | 47 | 0 | 8 | 12 | 12 |
+| DDEML | 38 | 27 | 0 | 11 | 27 | 27 |
+| TOOLHELP | 35 | 29 | 0 | 6 | 32 | 29 |
+| COMMDLG | 26 | 19 | 0 | 7 | 20 | 19 |
+| SHELL | 26 | 21 | 0 | 5 | 25 | 22 |
+| KEYBOARD, SOUND, LZEXPAND, OLESVR, VER, WIN87EM | 72 | 70 | 8 | 2 | 61 | 61 |
+| STRESS | 11 | 0 | 0 | 11 | 11 | 0 |
+| DISPLAY, MOUSE, SYSTEM, WING | – | – | – | – | 29 | 29 |
+| **Summe** | **1375** | **1242** | **41** | **133** | **1532** | **1352** |
+
+Was unter „fehlt“ steht (133):
+
+- **Gerätetreiber-Innenleben** (GDI 36): `DM*` (die eingebauten Hilfen
+  für Druckertreiber, `DMBITBLT` …), `ENGINE*` (TrueType-Maschine für
+  Treiber), Spooler-Interna (`SpoolFile`, `QueryJob`), `ShrinkGDIHeap`.
+  Programme rufen sie nicht; AT-DOS hat eigene Treiber.
+- **Interna von KERNEL/USER** (46, darunter die wenigen Lücken unten):
+  WinOldAp-Haken für DOS-Fenster, Debugger-Haken (`RegisterPtrace`, `CVWBreak`), `InitTask1`, `BuildPDB`,
+  `EMSCopy`, `HARDWARE_EVENT`, alte Namen wie `OldExitWindows`.
+- **Fensterprozeduren und WEP** der DLLs (DDEML, COMMDLG, SHELL,
+  LZEXPAND, WINSOCK): Einsprünge, die nur die DLL selbst benutzt.
+- **STRESS.DLL** (11): Prüfhilfe des SDK, nimmt Programmen absichtlich
+  Speicher weg; für Anwender ohne Nutzen.
+- **Wenige echte Lücken**, die selten jemand ruft: KERNEL
+  `OpenPathName`/`DeletePathName` (Druck-Manager von WfW, der einzige
+  Treffer unter 25 WfW-Programmen), `CallProcInstance`; USER
+  `QuerySendMessage`, `LockInput`; TOOLHELP `ClassFirst`/`ClassNext`;
+  SHELL `AboutDlgProc`; OLECLI `OleQueryName`, `OleLockServer`/
+  `OleUnlockServer`, `OleExecute`, `OleCreateInvisible`,
+  `OleRequestData`, `OleSetColorScheme`, `OleQueryClientVersion`
+  (OLE 1; Office und die Prüfsteine kommen ohne sie aus).
+
+Gegenüber dem 11.12. kaum Bewegung in den Zahlen (1.241 → 1.242), weil
+die Arbeit seitdem im Verhalten lag, nicht in neuen Namen. Dazu kamen
+Module, die nicht im Windows-3.1-SDK stehen und deshalb in der Tabelle
+fehlen: **OLE 2** eingebaut (`OLE2` 75 Exporte, `COMPOBJ` 32, `STORAGE`
+7, `OLE2DISP` 106, `OLE2NLS` 8, `TYPELIB` 6, Zahlen aus
+`gui/ordinals.txt`), dazu WINHELP.EXE (`docs/WINHELP.md`) und
+Multimedia (`docs/MULTIMEDIA.md`).
+
+### Verhalten: Vergleich mit Windows 3.1 (`tools/w16cmp.py`)
+
+AT-DOS-Lauf in QEMU (`-m 16`, `atdos-hd.img`, `build/w16ref.img` als A:,
+`GUI A:\RUNALL /X`, knapp zwei Minuten), verglichen mit den Sollwerten
+aus WfW 3.11 in `tests/win16/soll/`. „frei/gewollt“ = Abweichung mit
+Begründung in `tests/win16/abweich.txt`.
+
+| Messreihe | Inhalt | gleich | frei/gewollt | ungeklärt |
+|---|---|---:|---:|---:|
+| R_KRNL | Atome, Speicher, Profile, Dateien, Module | 188 | 3 | 0 |
+| R_USER | Fenster, Klassen, Tastatur, Menüs | 288 | 5 | 0 |
+| R_MSG | Nachrichtenfolgen (Fokus, Capture, MDI, Fensterlage) | 172 | 24 | 0 |
+| R_CTL | Standardsteuerelemente | 407 | 6 | 0 |
+| R_DLG | Dialog-Manager | 176 | 1 | 0 |
+| R_GDI | Zeichnen pixelgenau | 2.828 | 8 | 37 |
+| R_TXT | Text und Schriften | 242 | 0 | 0 |
+| R_MF | Metadateien | 308 | 1 | 4 |
+| R_PRN | Drucker-DCs | 127 | 3 | 0 |
+| R_PAL | Paletten (16 Farben) | 130 | 1 | 0 |
+| R_IPC | Zwischenablage, Haken, DDE, DDEML | 142 | 1 | 0 |
+| R_DISP | OLE-Automatisierung | 1.448 | 6 | 0 |
+| **Summe** | | **6.456** | **59** | **41** |
+
+Die 41 ungeklärten sind alle Bildpunkte: Ellipsen, Bögen und
+Rundrechtecke in Sonderfällen (Abschnitt „Stand Stufe 4“) bzw. dieselben
+Formen in Metadateien. Sie stehen nach Entscheidung des Nutzers
+(13.12.2026) bewusst am Schluss („Punkt auf dem I“, `docs/FAHRPLAN.md`
+Schritt 5). Nicht im Lauf oben, weil sie einen eigenen Aufbau brauchen:
+R_PAL8 (256 Farben, zuletzt 5 gewollt, 0 ungeklärt), R_STG/R_OLE/
+R_OLESV (OLE 2, Teile 1–8 wie WfW 3.11) und R_TLB (Typbibliotheken,
+0 ungeklärt); `w16cmp.py` meldet für R_PAL8 deshalb „kein
+Ist-Protokoll“.
+
+Dazu die Prüfsteine mit echten Programmen (Teil C, `docs/GUI-WIN16.md`):
+Office 4.3c mit OLE 2 In-Place, VBA in Excel 5 ohne Microsofts DLLs,
+Access 2.0, PowerPoint, die WfW-Beigaben und die Shareware-Liste.
+
+### Erste Messung (11.12.2026, main e6c6e92, ersetzt)
+
+Am ersten Tag der Testreihe zählte `mkexp.py` gegen die 16-Bit-Specs von
+wine-20020228 (alle Ordinalzahlen einschließlich Wines eigener
+Stummel): 1.393 von 2.036 Ordinalzahlen vorhanden, 171 „fehlten“ – fast
+alle Windows-95-/98-Erweiterungen (Win32-Thunks, BiDi, `SetLayout`).
+Ergebnis damals wie heute: **Der Umfang ist da; die Frage war, ob sich
+die Funktionen wie Windows 3.1 verhalten.** Das beantworten seitdem die
+Messreihen oben.
 
 ## Drei Werkzeuge
 
@@ -264,11 +341,15 @@ Kern auch für 3.1. Gesehen im heutigen Wine (master vom 10.12.2026).
    (11.12.2026, Abschnitt unten).
 3. **Nachrichtenfolgen und Steuerelemente**: `R_CTL`, `R_DLG`, Folgen in
    `R_USER`, Fälle nach Wine `msg.c`, `win.c`, `dialog.c` (Teil D).
-   Vermutlich die meisten Funde.
+   Vermutlich die meisten Funde. **Erledigt** (12.–17.12.2026, alle
+   0 ungeklärt, Abschnitt „Stand Stufe 3“).
 4. **GDI pixelgenau**: `R_GDI` mit CRC und BMP bei Abweichung.
-   **Begonnen** (12.12.2026, Abschnitt „Stand Stufe 4“).
+   **Begonnen** (12.12.2026, Abschnitt „Stand Stufe 4“); dazu R_TXT,
+   R_MF, R_PRN, R_PAL, R_IPC, R_DISP, R_TLB. Offen nur die Bildpunkt-
+   Sonderfälle (37 R_GDI, 4 R_MF), bewusst am Schluss.
 5. **Automatik**: Lauf in der CI (QEMU headless) gegen die Sollwerte;
-   `R_MISC`.
+   `R_MISC`. Offen; von Hand geht der Lauf heute in knapp zwei Minuten
+   (Abschnitt „Stand heute“).
 
 Jede Stufe endet mit der Liste der Abweichungen; behoben wird danach
 getrennt, je Fund ein Commit mit dem Testfall, der ihn zeigt.
