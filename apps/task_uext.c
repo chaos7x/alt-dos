@@ -1,10 +1,11 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
- * UEXT2.EXE - Pruefprogramm fuer ext2/ext3 (AT-DOS 6.6), gestartet von
+ * UEXT.EXE - Pruefprogramm fuer ext2/ext3 (AT-DOS 6.6), gestartet von
  * CHKDSK.EXE wie UFAT/UHPFS/UEXFAT (Stufe 1b aus docs/EXT-SCHREIBEN.md):
  *
- *   UEXT2 Laufwerk: [/F] [/V] [/AUTO]
- *   UEXT2 Laufwerk: /FORMAT [/FS:EXT3] [/Q] [/V:Bezeichnung]  (uext2_fmt.c)
+ *   UEXT Laufwerk: [/F] [/V] [/AUTO]
+ *   UEXT Laufwerk: /FORMAT [/FS:EXT3] [/Q] [/V:Bezeichnung]  (uext_fmt.c)
+ *   UEXT Laufwerk: /BOOT:EXTBOOT.BIN    Startcode schreiben (uext_boot.c, SYS)
  *
  * Durchgaenge wie bei e2fsck (eigener Code, nur das Verhalten aus der
  * Beschreibung von e2fsck nachgelesen):
@@ -25,7 +26,7 @@
  * Verzeichnis dann linear), "..", Verwaistes (nach lost+found, leere
  * Dateien geloescht), Verweiszaehler, Bitmaps, Zaehler, geloeschte
  * Inodes ohne Loeschzeit, die Waisenliste. Ein offenes Journal (ext3)
- * spielt /F vorher nach (gleiche Regeln wie EXT2.IFS, Stufe 2). Danach
+ * spielt /F vorher nach (gleiche Regeln wie EXT.IFS, Stufe 2). Danach
  * s_state sauber und s_lastcheck. ext4-Merkmale (Extents, 64bit,
  * Pruefsummen ...) prueft es nicht: "nur mit Linux e2fsck".
  *
@@ -708,7 +709,8 @@ static int pass1(void)
                             fatal("Das Stammverzeichnis fehlt (Inode 2 ist kein Verzeichnis).");
                             return -1;
                         }
-                    } else if (!(ino == 1 || (ino == 7 && (cmp & CMP_RESIZE)) || ino == jino))
+                    } else if (!(ino == 1 || ino == 5 || (ino == 7 && (cmp & CMP_RESIZE)) ||
+                                 ino == jino))  /* 5: Startlader (SYS)  */
                         continue;
                 } else {
                     if (!links) {
@@ -838,7 +840,7 @@ static unsigned long bmap(const unsigned char *in, unsigned long lb)
     return ind_get(0, b, lb & (per - 1));
 }
 
-/* ---- htree (dir_index): Hash wie in ifs/ext2.c ------------------------- */
+/* ---- htree (dir_index): Hash wie in ifs/ext.c --------------------------- */
 static unsigned long rol(unsigned long x, unsigned s)
 {
     return (x << s) | (x >> (32 - s));
@@ -1587,7 +1589,7 @@ static int pass5(void)
     return 0;
 }
 
-/* ---- Journal nachspielen (/F, wie EXT2.IFS Stufe 2) -------------------- */
+/* ---- Journal nachspielen (/F, wie EXT.IFS Stufe 2) -------------------- */
 #define JBD_MAGIC    0xC03B3998UL
 #define JI_REVOKE    0x01UL
 #define JI_64BIT     0x02UL
@@ -1972,7 +1974,10 @@ static int do_check(void)
     return errors == 0 ? 0 : (fix && !broken && !left) ? 1 : 3;
 }
 
-#include "uext2_fmt.c"
+#include "uext_fmt.c"
+#include "uext_boot.c"
+
+static char bfile[FAPI_PATHLEN];
 
 void main(void)
 {
@@ -1988,6 +1993,12 @@ void main(void)
             break;
         if (a[1] == ':')
             drive = (unsigned)(up(a[0]) - 'A');
+        else if (a[0] == '/' && up(a[1]) == 'B' && up(a[2]) == 'O' && a[5] == ':') {
+            unsigned k;                 /* /BOOT:Datei                  */
+            for (k = 0; a[6 + k] && a[6 + k] != ' ' && k < sizeof(bfile) - 1; k++)
+                bfile[k] = a[6 + k];
+            bfile[k] = 0;
+        }
         else if (a[0] == '/' && up(a[1]) == 'F' && up(a[2]) == 'O')
             fmt = 1;
         else if (a[0] == '/' && up(a[1]) == 'F' && up(a[2]) == 'S' && a[3] == ':')
@@ -2012,5 +2023,7 @@ void main(void)
     }
     if (fmt)
         DosExit(do_format(quick));
+    if (bfile[0])
+        DosExit(do_boot(bfile));
     DosExit(do_check());
 }

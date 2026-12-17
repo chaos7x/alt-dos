@@ -209,12 +209,12 @@ Wiederaufnahme“ (`docs/TREIBER.md` „APM-Schlaf“).
   `tools/hpfsck.py` prüft sie (nach jedem Schreibtest laufen lassen,
   dazu Linux `check=strict`; `HPFS.IFS`, `UHPFS.EXE` und
   `HPFSBOOT.BIN` (Bootblock für SYS) seit 15.12.2026 auf Diskette 1
-  (`SYSFILES`, mit `UEXT2.EXE`; SETUP lädt HPFS.IFS und richtet auf
-  HPFS-Partitionen aus FDISK direkt ein; seit 17.12.2026 hat Diskette 1 `IFS=HPFS.IFS` aktiv, und der Kernel lädt eine aktive HPFS.IFS-Zeile vor den Plattentreibern – Buchstaben in Plattenreihenfolge, `docs/HPFS-NTFS.md`), `CACERT.PEM` dafür in `HDSYS5`). `ext2.c` ->
-  `EXT2.IFS` (ext2/3/4 lesend, ext2 und ext3 (Journal, eine Transaktion
+  (`SYSFILES`, mit `UEXT.EXE`; SETUP lädt HPFS.IFS und richtet auf
+  HPFS-Partitionen aus FDISK direkt ein; seit 17.12.2026 hat Diskette 1 `IFS=HPFS.IFS` aktiv, und der Kernel lädt eine aktive HPFS.IFS-Zeile vor den Plattentreibern – Buchstaben in Plattenreihenfolge, `docs/HPFS-NTFS.md`), `CACERT.PEM` dafür in `HDSYS5`). `ext.c` ->
+  `EXT.IFS` (ext2/3/4 lesend, ext2 und ext3 (Journal, eine Transaktion
   je Auftrag) seit 12.12.2026 auch schreibend – nach jedem Schreibtest
-  `e2fsck -fn`; CHKDSK über `UEXT2.EXE`, auch AUTOCHECK; FORMAT
-  /FS:EXT2|EXT3 ebenso (`apps/uext2_fmt.c`, wie mke2fs, 12.12.2026); Modul füllt es den DMA-Puffer selbst, `DH_BLKSYNC` BX = 1; Zeitzone über
+  `e2fsck -fn`; CHKDSK über `UEXT.EXE`, auch AUTOCHECK; FORMAT
+  /FS:EXT2|EXT3 ebenso (`apps/uext_fmt.c`, wie mke2fs, 12.12.2026); Modul füllt es den DMA-Puffer selbst, `DH_BLKSYNC` BX = 1; Zeitzone über
   `DH_TZ`, Stand `docs/EXT-SCHREIBEN.md`; Puffer `db`/`xb` fern in
   einem `DH_KSEG`-Segment, `le16`/`le32` dort fern über `MU_FARONLY`); lesend und schreibend (seit
   11.12.2026, nach jedem Schreibtest `fsck.exfat -n`): `exfat.c` ->
@@ -229,7 +229,14 @@ Wiederaufnahme“ (`docs/TREIBER.md` „APM-Schlaf“).
   jeder Anforderung, `DH_UNINOTE` für verlustbehaftete Namen), beide in
   `HDSYS5`. Start von HPFS:
   Bootblock `boot/hpfsboot.asm` mit Micro-FSD bei 0000:B000, preload
-  ruft ihn über die Tabelle bei B200h (`boot_hpfs`). Stand und Stufen `docs/HPFS-NTFS.md`.
+  ruft ihn über die Tabelle bei B200h (`boot_mufs`, bis 17.12.2026
+  `boot_hpfs`). Stand und Stufen `docs/HPFS-NTFS.md`. Ebenso seit
+  17.12.2026 Start von ext2/ext3 (`boot/extboot.asm`, Micro-FSD im
+  Inode 5, SYS über `UEXT /BOOT`, `docs/EXT-SCHREIBEN.md`; das Modul
+  heißt seitdem `EXT.IFS`, Prüfprogramm `UEXT.EXE`, `IFS=EXT2.IFS` gilt
+  weiter) und von exFAT (`boot/exfatboot.asm` in den Sektoren 0–8, in
+  zwei NASM-Schritten gebaut; SYS über `UEXFAT /BOOT` und
+  `EXFATBOO.BIN` nur mit `EXFAT_RW`, `docs/EXFAT-BOOT.md`).
 - `CONFIG.SYS` – `DEVICE=` lädt Treiber, `IFS=` Dateisystem-Module (beides
   wird beim Plattenstart vorgeladen)
 - `apps/task_cmd.c` – `CMD.EXE`, der Befehlsinterpreter (bis 6.0 hieß er
@@ -808,9 +815,9 @@ Rückport 5.x; 4. Multimedia, PCMCIA, Win32s, USB (alle vor 7.0);
   Maus (HID), OHCI/EHCI, exFAT-Bezeichnung setzen und BMAP.
 - **Dateisysteme**: Codepage je Sitzung erledigt (11.12.2026,
   `docs/DATEISYSTEME.md`), ext2/3/4 nur lesend und exFAT lesend als
-  `EXT2.IFS`/`EXFAT.IFS` erledigt (11.12.2026), ext2 schreibend
+  `EXT.IFS`/`EXFAT.IFS` erledigt (11.12.2026), ext2 schreibend
   (Stufe 0/1, 12.12.2026), Journal nachspielen (Stufe 2) und ext3
-  schreibend (Stufe 3) und `UEXT2.EXE` (CHKDSK, Stufe 1b) erledigt, FORMAT /FS:EXT2|EXT3
+  schreibend (Stufe 3) und `UEXT.EXE` (CHKDSK, Stufe 1b) erledigt, FORMAT /FS:EXT2|EXT3
   erledigt (12.12.2026, leere 83h bekommt einen Buchstaben, FDISK
   „4. ext2“), offen ext4
   (`docs/EXT-SCHREIBEN.md`), NTFS als `.IFS`
@@ -929,7 +936,7 @@ Was zu einer späteren Version gehört, nicht vorziehen, sondern nachfragen.
 | `docs/DATEISYSTEME.md` | FAT32, CONVERT, Cache, CHKDSK/FORMAT, lange Namen, Joliet, Unicode, Codepages |
 | `docs/HPFS-NTFS.md` | HPFS/JFS/NTFS als Startlaufwerk: Bootblock, Module, Lizenzen, Stufen |
 | `docs/EXFAT-BOOT.md` | exFAT als Startlaufwerk (Konzept), Bauschalter `EXFAT_RW`, Patentlaufzeiten |
-| `docs/EXT-SCHREIBEN.md` | ext2/3/4 schreibend in `EXT2.IFS`: Stufe 0–3 und `UEXT2.EXE` (CHKDSK) umgesetzt, Journal, Zeitzone, Stufen |
+| `docs/EXT-SCHREIBEN.md` | ext2/3/4 schreibend in `EXT.IFS`: Stufe 0–3 und `UEXT.EXE` (CHKDSK) umgesetzt, Journal, Zeitzone, Stufen |
 | `docs/LOOP-DBLSPACE.md` | Loop-Laufwerke, DoubleSpace/DriveSpace, PACKDISK |
 | `docs/TREIBER.md` | VGA/VESA, Maus, IDE, SCSI, AHCI, VirtIO, Ton, Busdienste, APM/ACPI, DEVLOAD |
 | `docs/WERKZEUGE.md` | CMD, EDIT, FM, Packprogramme, Textwerkzeuge, BACKUP, AT, MEM, Stub |

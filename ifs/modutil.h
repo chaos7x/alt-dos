@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
  * AT-DOS 6.6 - gemeinsame Hilfen der nur lesenden Plattenmodule
- * (EXT2.IFS, EXFAT.IFS). Wird per #include in das Modul gezogen (jedes
+ * (EXT.IFS, EXFAT.IFS). Wird per #include in das Modul gezogen (jedes
  * Modul ist ein eigenes Segment, also keine gemeinsame Bibliothek).
  *
  * Namen: die Module halten Namen als UCS-2 (exFAT hat UTF-16, ext UTF-8)
@@ -22,7 +22,7 @@ void far_cpy(void __far *dst, const void __far *src, unsigned n);
 static unsigned dmasel;
 static unsigned char __far *dma(void) { return MK_FP(dmasel, 0); }
 
-#ifndef MU_FARONLY                      /* ext2.c: nur ferne Fassungen */
+#ifndef MU_FARONLY                      /* ext.c: nur ferne Fassungen */
 static unsigned long le32(const unsigned char *p)
 {
     return (p[0] | ((unsigned)p[1] << 8)) |

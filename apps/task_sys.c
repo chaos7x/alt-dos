@@ -14,6 +14,11 @@
  * der ganze Bootblock (Sektoren 0-15, boot/hpfsboot.asm mit Micro-FSD)
  * aus \DOS\SYSTEM\HPFSBOOT.BIN der Quelle, ebenfalls ohne den BPB
  * (eingebaut waere SYS.EXE 8 KB groesser - Diskette 1 ist voll).
+ * ext2/ext3 (6.6): UEXT /BOOT schreibt den Startcode (boot/extboot.asm,
+ * \DOS\SYSTEM\EXTBOOT.BIN der Quelle) in den Bootbereich und Inode 5;
+ * EXT.IFS muss danach in \DOS\SYSTEM des Ziels liegen. exFAT ebenso
+ * ueber UEXFAT /BOOT (boot/exfatboot.asm, EXFATBOO.BIN, EXFAT.IFS) - nur
+ * in der Fassung mit EXFAT_RW (ein Startlaufwerk muss beschreibbar sein).
  * Disketten: ATDOS.SYS muss als erste Datei zusammenhaengend am Anfang
  * liegen - deshalb nur auf eine leere Diskette (FORMAT A: /S).
  * /A kopiert zusaetzlich alle Programme aus \DOS (vollstaendige Installation),
@@ -33,7 +38,7 @@ static unsigned char bs[512];
 static unsigned char hb[8192];          /* HPFS-Bootblock (BSS)          */
 static struct fapi_fsinfo fi;
 static struct fapi_finfo ff;
-static unsigned src = 0xFFFF, dst = 0xFFFF, all, hp;
+static unsigned src = 0xFFFF, dst = 0xFFFF, all, hp, ex;
 
 static void mk(char *p, unsigned d, const char *rest)
 {
@@ -171,8 +176,10 @@ void main(void)
         DosExit(1);
     }
     if (DosQFSInfo(dst, &fi) || (!same(fi.fsname, "FAT") && !same(fi.fsname, "FAT32") &&
-                                 !(hp = same(fi.fsname, "HPFS")))) {
-        puts("Ziel ist kein FAT- oder HPFS-Datentr\x84ger (zuerst FORMAT).\r\n");
+                                 !(hp = same(fi.fsname, "HPFS")) &&
+                                 !(ex = same(fi.fsname, "EXT")) &&
+                                 !(ex = same(fi.fsname, "EXFAT") ? 2 : 0))) {
+        puts("Ziel ist kein FAT-, HPFS-, ext- oder exFAT-Datentr\x84ger (zuerst FORMAT).\r\n");
         DosExit(1);
     }
     h = DosOpenDrive(dst, DRV_OPEN_READ);       /* FAT12 oder FAT16?     */
@@ -183,12 +190,13 @@ void main(void)
     DosClose(h);
     i = (bs[54 + 3] == '1' && bs[54 + 4] == '6') ||     /* "FAT16   "  */
         (bs[82 + 3] == '3' && bs[82 + 4] == '2') ||     /* "FAT32   "  */
-        (hp && bs[54] == 'H' && bs[55] == 'P');         /* "HPFS    "  */
+        (hp && bs[54] == 'H' && bs[55] == 'P') ||       /* "HPFS    "  */
+        ex;                             /* ext2/3, exFAT: U* /BOOT       */
     if (!(fi.flags & FSI_REMOVABLE) && !i) {
-        puts("Startf\x84hig sind nur FAT16-/FAT32-/HPFS-Partitionen und Disketten.\r\n");
+        puts("Startf\x84hig sind nur FAT16-/FAT32-/HPFS-/ext-/exFAT-Partitionen und Disketten.\r\n");
         DosExit(1);
     }
-    if (fi.flags & FSI_REMOVABLE) {
+    if ((fi.flags & FSI_REMOVABLE) && !ex) {
         mk(ddir, dst, "");
         if (DosFindEntry(&e, 0, ddir) != FAPI_ERROR) {
             puts("Die Diskette ist nicht leer. ATDOS.SYS muss am Anfang liegen:\r\n"
@@ -217,6 +225,33 @@ void main(void)
         cp("DOS\\CONFIG.TXT", 0, 0);  /* Treiberbloecke fuer SETUP /HW  */
     }
 
+    if (ex) {                           /* ext2/3: UEXT, exFAT: UEXFAT   */
+        static char cmd[FAPI_ARGLEN];
+        mk(to, dst, ex == 2 ? "DOS\\SYSTEM\\EXFAT.IFS" : "DOS\\SYSTEM\\EXT.IFS");
+        if (FAPI_FAILED(h = DosOpen(to))) {
+            puts(ex == 2 ? "EXFAT.IFS" : "EXT.IFS");
+            puts(" fehlt in \\DOS\\SYSTEM der Quelle (Setup-Diskette 5) - ohne\r\n"
+                 "das Modul startet AT-DOS nicht von diesem Datentr\x84ger.\r\n");
+            DosExit(1);
+        }
+        DosClose(h);
+        mk(cmd, src, ex == 2 ? "DOS\\SYSTEM\\UEXFAT.EXE " : "DOS\\SYSTEM\\UEXT.EXE ");
+        k = slen(cmd);
+        cmd[k++] = (char)('A' + dst);
+        cmd[k++] = ':';
+        cmd[k] = 0;
+        scat(cmd, " /BOOT:", sizeof(cmd));
+        k = slen(cmd);
+        mk(cmd + k, src, ex == 2 ? "DOS\\SYSTEM\\EXFATBOO.BIN" : "DOS\\SYSTEM\\EXTBOOT.BIN");
+        if (DosExecPgm(cmd, EXEC_SYNC) || DosQChildRC()) {
+            puts(ex == 2 ? "Startcode nicht geschrieben (exFAT-Start nur in der Fassung mit\r\n"
+                           "Schreiben: UEXFAT.EXE, EXFATBOO.BIN in \\DOS\\SYSTEM).\r\n"
+                         : "Startcode nicht geschrieben (UEXT.EXE, EXTBOOT.BIN in \\DOS\\SYSTEM).\r\n");
+            DosExit(1);
+        }
+        puts("System \x81" "bertragen\r\n");
+        return;
+    }
     if (hp) {                           /* Bootblock aus der Quelle      */
         mk(from, src, "DOS\\SYSTEM\\HPFSBOOT.BIN");
         h = DosOpen(from);

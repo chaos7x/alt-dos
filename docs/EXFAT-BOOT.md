@@ -13,7 +13,57 @@ Schreiben in `EXFAT.IFS` gibt es seit 11.12.2026 (mit `UHCI.SYS` für
 USB-Sticks, `docs/DATEISYSTEME.md`), wegen der Patente aber nur hinter
 einem Bauschalter (unten).
 
-Der Start selbst (Bootblock, Weiche, SYS) ist noch Konzept, kein Code.
+Der Start selbst ist seit 17.12.2026 umgesetzt (Wunsch des Nutzers:
+„bau auch den bootcode für exFat mit ein, den lokalen Treiber (rw) hab
+ich ja noch“) – Abschnitt „Umgesetzt (E3)“ unten. Wie vorgesehen
+schreibt ihn nur der Bau mit `EXFAT_RW`.
+
+## Umgesetzt (E3, 17.12.2026)
+
+- **`boot/exfatboot.asm`** (286-Code): Sektor 0 (Code ab Byte 120,
+  Sprung `EB 76 90`) verlegt sich nach 0000:B000, lädt die Sektoren 1–8
+  nach D000h und schiebt sie **ohne** die Kennungen `00 00 55 AA` nach
+  B200h zusammen – der Code muss nirgends über sie springen. Gebaut in
+  zwei Schritten aus einer Datei: `exfatflat.bin` (Sektor 0 + Micro-FSD
+  am Stück, so wie im Speicher), `-DPACK` macht daraus `exfatboot.bin`
+  (= `EXFATBOO.BIN`, 4.608 Byte, je 508 Byte + Kennung). Micro-FSD gut
+  1,2 KB von 4.064: Eintragsgruppen 85h/C0h/C1h, Namen UTF-16 ohne
+  Groß/Klein für a–z, FAT-Kette oder NoFatChain, ein FAT-Sektor
+  Zwischenspeicher, Stamm, `\DOS\SYSTEM`, `\DOS`; `mu_open`/`mu_read`
+  bei B200h wie HPFS. Gelesen wird bis DataLength (nicht nur bis zur
+  gültigen Länge). Nur 512-Byte-Sektoren, eine FAT, Cluster bis 32 MB.
+  Steht im Startsektor kein PartitionOffset (mkfs.exfat lässt 0 bei
+  Abbildern), nimmt der Startcode den MBR-Eintrag aus DS:SI und trägt
+  ihn in die Kopie bei 7C00h ein.
+- **Weiche**: `boot_mufs` = 3 (preload.c erkennt `"EXFAT"` bei Byte 3
+  und die `MUFS`-Tabelle), Startsektor aus Byte 64, Seriennummer aus
+  Byte 100; `EXFAT.IFS` wird vor allen Treibern geladen
+  (`cfg_hpfs_mod`), `find_boot_vol` vergleicht Byte 100. Die Felder
+  bleiben im Startsektor statt in der MUFS-Tabelle (anders als oben
+  vorgeschlagen) – HPFS und ext behalten ihren Schein-BPB.
+- **`IFSM_BMAP`** in `EXFAT.IFS` (auch ohne `EXFAT_RW`, es liest nur
+  die Kette): Auslagerungsdatei, Loop, Panik-Abzug. Bis zur Größe, auch
+  hinter der gültigen Länge (roh geschrieben, roh gelesen).
+- **SYS** auf exFAT ruft `UEXFAT X: /BOOT:\DOS\SYSTEM\EXFATBOO.BIN`:
+  Sektor 0 nur Byte 0–2 und 120–509 (Felder des Datenträgers bleiben),
+  Sektoren 1–8, Prüfsumme in Sektor 11 neu, Kopie ab Sektor 12.
+  `/BOOT` und `EXFATBOO.BIN` (Diskette 5) gibt es nur mit `EXFAT_RW`;
+  ohne meldet UEXFAT „abgeschaltet“, SYS dann „exFAT-Start nur in der
+  Fassung mit Schreiben“. FORMAT /FS:EXFAT /S und SETUP fehlen weiter
+  (kein FORMAT für exFAT).
+
+Geprüft in QEMU (Bau mit `EXFAT_RW=1`): mkfs.exfat-Partition (Typ 07h,
+PartitionOffset 0), von FAT aus `SYS D: /A`, danach Start nur von der
+exFAT-Platte: C: = „Partition 1, EXFAT“, 8-MB-Auslagerungsdatei über
+BMAP, DIR, COPY/COMP, MD, langer Name, MEM, CHKDSK C:; `fsck.exfat -n`
+danach sauber (Prüfsumme und Kopie des Startbereichs stimmen). 86Box:
+386DX/40 4 MB (asus386) am AHA-154xC (CHS-Weg, PartitionOffset 0 ->
+Eintrag aus dem MBR) und P3B-F am Board-IDE mit der Partition bei
+Sektor 17.000.000 (INT 13h/42h): Start, COPY/COMP, CHKDSK C:,
+Auslagerungsdatei (asus386), Herunterfahren; `fsck.exfat -n` sauber.
+Die Dateien des RW-Baus legt die Sitzung für den Nutzer in den
+Projektdateien ab (`exfat-rw`), nicht ins Repository.
+
 
 ## Bauschalter `EXFAT_RW` (Entscheidung des Nutzers, 11.12.2026)
 
@@ -241,9 +291,9 @@ das direkt per INT 13h auf die Partition geht, kann exFAT nicht lesen
 
 | Stufe | Inhalt | Prüfung |
 |---|---|---|
-| E1 | `EXFAT.IFS` schreibt – erledigt 11.12.2026 hinter `EXFAT_RW`; offen BMAP | QEMU, `fsck.exfat -n`, 86Box P3B-F mit USB-Stick |
+| E1 | `EXFAT.IFS` schreibt – erledigt 11.12.2026 hinter `EXFAT_RW`; BMAP erledigt 17.12.2026 | QEMU, `fsck.exfat -n`, 86Box P3B-F mit USB-Stick |
 | E2 | `UEXFAT.EXE`: CHKDSK erledigt (`/F` hinter `EXFAT_RW`), FORMAT offen | `fsck.exfat` prüft frisch formatierte Volumes |
-| E3 | Start: `boot/exfatboot.asm`, allgemeine `MUFS`-Weiche (HPFS zieht mit), SYS mit Prüfsumme, `atdos-exfat.img`, SETUP | **86Box Pflicht** (BIOS-Aufrufe): 386DX 4 MB am AHA-154xC (CHS) und P3B-F (LBA), 386SX 2 MB Rauchtest; HPFS-Start als Gegenprobe |
+| E3 | Start: `boot/exfatboot.asm`, Weiche `boot_mufs`, SYS mit Prüfsumme – erledigt 17.12.2026 (hinter `EXFAT_RW`); offen `atdos-exfat.img`, SETUP | **86Box Pflicht** (BIOS-Aufrufe): 386DX 4 MB am AHA-154xC (CHS) und P3B-F (LBA), 386SX 2 MB Rauchtest; HPFS-Start als Gegenprobe |
 | 5.x | Rückport mit HPFS | SCAT |
 
 Übrig für den Start ist vor allem E3 (Assembler auf engem Raum), dazu

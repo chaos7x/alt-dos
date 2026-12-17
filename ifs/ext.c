@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
- * EXT2.IFS - ext2, ext3 und ext4 (Linux) fuer AT-DOS 6.6
+ * EXT.IFS (bis 17.12.2026 EXT2.IFS) - ext2, ext3 und ext4 (Linux) fuer AT-DOS 6.6
  *
- * CONFIG.SYS:  IFS=EXT2.IFS [/RO] [/UID:n] [/GID:n]
+ * CONFIG.SYS:  IFS=EXT.IFS [/RO] [/UID:n] [/GID:n]
  *
  * Plattenmodul (IFS_CLASS_DISK): der Kernel bietet ihm jede Partition an,
  * die kein FAT ist (meist Typ 83h); erkannt wird ext am Superblock (Byte
@@ -407,8 +407,8 @@ static int j_replay(void);
 static void j_sync(void);
 static int j_commit(void);
 static int j_mount(unsigned long jino);
-static const char j_ok[] = "EXT2.IFS: Journal nachgespielt\n";
-static const char j_no[] = "EXT2.IFS: Journal nicht nachgespielt (mit Linux e2fsck pr\x81" "fen) - nur lesend\n";
+static const char j_ok[] = "EXT.IFS: Journal nachgespielt\n";
+static const char j_no[] = "EXT.IFS: Journal nicht nachgespielt (mit Linux e2fsck pr\x81" "fen) - nur lesend\n";
 
 static int mount(void)
 {
@@ -3006,7 +3006,7 @@ static void request(void)
     tz_fetch();
     if (r->cmd == IFSM_PROBE) {
         if (mount() == 0) {
-            r->result = S->dirty;           /* Bit 0: AUTOCHECK (UEXT2) */
+            r->result = S->dirty;           /* Bit 0: AUTOCHECK (UEXT) */
             r->status = 0;
         }
         S->busy = 0;

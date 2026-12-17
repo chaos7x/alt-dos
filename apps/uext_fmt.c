@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
- * UEXT2.EXE /FORMAT - ext2/ext3 anlegen (eingebunden in task_uext2.c)
+ * UEXT.EXE /FORMAT - ext2/ext3 anlegen (eingebunden in task_uext.c)
  *
- *   FORMAT X: /FS:EXT2 [/Q] [/V:Bezeichnung]  ->  UEXT2 X: /FORMAT ...
+ *   FORMAT X: /FS:EXT2 [/Q] [/V:Bezeichnung]  ->  UEXT X: /FORMAT ...
  *   FORMAT X: /FS:EXT3 ...                    ->  ... /FS:EXT3
  *
  * Aufbau wie mke2fs (eigener Code, Werte aus der Beschreibung des

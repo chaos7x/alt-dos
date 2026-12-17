@@ -7551,12 +7551,15 @@ void blk_cache_init(unsigned kb)
 static int find_boot_vol(void)
 {
     int d;
-    for (d = 2; d < NDRIVE; d++)
+    unsigned o;
+    for (d = 2; d < NDRIVE; d++) {
+        o = boot_mufs == 3 ? 100 : vol[d].fat16 == 2 ? 67 : 39;  /* exFAT: Byte 100 */
         if (vol[d].used && (vol[d].drv == &fat_driver || vol[d].drv == &mod_driver) &&
             vol[d].start == boot_hidden && blk_read(vol[d].blk, vol[d].start) == 0 &&
-            rd16(DMABUF, vol[d].fat16 == 2 ? 67 : 39) == (unsigned)boot_serial &&
-            rd16(DMABUF, vol[d].fat16 == 2 ? 69 : 41) == (unsigned)(boot_serial >> 16))
+            rd16(DMABUF, o) == (unsigned)boot_serial &&
+            rd16(DMABUF, o + 2) == (unsigned)(boot_serial >> 16))
             return d;
+    }
     return -1;
 }
 
@@ -7804,7 +7807,7 @@ static int cfg_dupifs(const char *v)
     return 0;
 }
 
-/* Start von HPFS: das Modul vor allen Treibern laden (bis 17.12.2026
+/* Start von HPFS (ext2/3 ebenso, EXT.IFS): das Modul vor allen Treibern laden (bis 17.12.2026
    nach den BASEDEV=-Zeilen), nicht erst bei seiner IFS=-Zeile - sonst ist
    C: fuer DEVICE=-Zeilen davor, die nicht mehr vorgeladen sind, noch
    nicht lesbar (cfg_drvpath). Ebenso bei einer aktiven Zeile
@@ -7815,8 +7818,9 @@ static int cfg_dupifs(const char *v)
 static int cfg_hpfs_mod(char *buf, int size)
 {
     int i;
-    if (boot_hpfs)
-        scopy(buf, "HPFS.IFS", FAPI_ARGLEN);
+    if (boot_mufs)                      /* Start von HPFS, ext2/3, exFAT */
+        scopy(buf, boot_mufs == 1 ? "HPFS.IFS" : boot_mufs == 3 ? "EXFAT.IFS" : "EXT.IFS",
+              FAPI_ARGLEN);
     else if (!cfg_hpfs_line(size, buf, FAPI_ARGLEN))
         return 0;
     for (i = 0; i < nifsmod && !(ifsmod[i].classes & IFS_CLASS_DISK); i++)
@@ -7891,6 +7895,7 @@ static void config_sys(void)
                 for (i = dev0; i < nblk; i++)
                     mount_disk(i);
         } else if (kw(line, ks_38)) {
+            cfg_ifsalias(v);            /* EXT2.IFS -> EXT.IFS          */
             i = cfg_dupifs(v);
             if (i && i == hp_auto)      /* beim HPFS-Start schon selbst  */
                 continue;               /* geladen: Zeile still (Nutzer) */

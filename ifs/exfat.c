@@ -1449,6 +1449,38 @@ static int write_cmd(struct ifs_req __far *r)
 #endif /* EXFAT_RW */
 
 /* ---- Dateien lesen ------------------------------------------------------ */
+/* Plattenbereiche der Datei (Auslagerungsdatei, Loop, Panik-Abzug; wie
+   ifs_bmap in fat.c): je 8 Byte Stelle in der Datei und Sektor auf dem
+   Geraet, in 512-Byte-Einheiten, bis zur Groesse (nicht nur bis zur
+   gueltigen Laenge - wer roh schreibt, liest auch roh). Nur Lesen der
+   Kette, daher auch im Bau ohne EXFAT_RW (17.12.2026). */
+static void do_bmap(struct ifs_req __far *r)
+{
+    unsigned sh = 9 + S->csh;
+    unsigned long ncl = (r->f.size >> sh) + ((r->f.size & ((1UL << sh) - 1)) != 0);
+    unsigned long i, cl, sec, nl = 0;
+    unsigned n = 0, k;
+    r->f.cache_clus = 0;
+    r->f.cache_pos &= ~FL_IDX;
+    for (i = 0; i < ncl; i++) {
+        if ((cl = fclus(&r->f, i << sh)) == 0)
+            return;
+        sec = clus_sec(cl);
+        if (!n || sec != nl) {
+            if (n < r->n) {
+                k = r->off + n * 8;
+                *(unsigned long __far *)MK_FP(r->sel, k) = i << S->csh;
+                *(unsigned long __far *)MK_FP(r->sel, k + 4) = S->start + sec;
+            }
+            if (n < 0x7FFF)
+                n++;
+        }
+        nl = sec + (1UL << S->csh);
+    }
+    r->result = n;
+    r->status = 0;
+}
+
 static void do_read(struct ifs_req __far *r)
 {
     struct ifs_file __far *f = &r->f;
@@ -1623,6 +1655,9 @@ static void request(void)
             break;
         copy_name(r->path, S->np, IFS_PATHLEN);
         r->status = 0;
+        break;
+    case IFSM_BMAP:
+        do_bmap(r);
         break;
     case IFSM_STATE:
 #ifdef EXFAT_RW

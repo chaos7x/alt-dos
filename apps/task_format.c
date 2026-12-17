@@ -9,7 +9,7 @@
  *
  * FORMAT selbst kennt kein Dateisystem: Es startet U<Dateisystem>.EXE
  * (Vorgabe FAT -> UFAT.EXE) aus \DOS\SYSTEM mit /FORMAT - wie CHKDSK.
- * EXT2 und EXT3 legt beide UEXT2.EXE an (/FS:EXT3 wird weitergegeben).
+ * EXT2 und EXT3 legt beide UEXT.EXE an (/FS:EXT3 wird weitergegeben).
  * /S macht den Datentraeger danach mit SYS startfaehig. Das Startlaufwerk
  * wird nicht formatiert.
  * ERRORLEVEL: 0 ok, 3 abgebrochen/Fehler, 4 falscher Aufruf.
@@ -133,12 +133,8 @@ void main(void)
         puts("ext4 und andere ext-Varianten legt nur Linux an (mke2fs).\r\n");
         DosExit(3);
     }
-    if (ext && sys) {
-        puts("Von ext2/ext3 l\x84\xE1t sich nicht starten - /S geht nur mit FAT und HPFS.\r\n");
-        DosExit(4);
-    }
     scopy(prog, "U", sizeof(prog));
-    scat(prog, ext ? "EXT2" : fs, sizeof(prog));
+    scat(prog, ext ? "EXT" : fs, sizeof(prog));
     scat(prog, ".EXE", sizeof(prog));
     if (sys_prog(path, "SYSTEM\\", prog)) {
         puts("Das Dateisystem ");

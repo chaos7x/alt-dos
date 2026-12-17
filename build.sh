@@ -88,6 +88,9 @@ nasm -f bin boot/hdboot.asm -o $B/hdboot.bin
 nasm -f bin boot/fat32boot.asm -o $B/fat32boot.bin
 nasm -f bin boot/mdosboot.asm -o $B/mdosboot.bin    # MKDOSIMG
 nasm -f bin boot/hpfsboot.asm -o $B/hpfsboot.bin    # HPFS-Bootblock (8 KB, 6.6)
+nasm -f bin boot/extboot.asm -o $B/extboot.bin      # ext2/3: Bootbereich + Inode 5 (6.6)
+nasm -f bin boot/exfatboot.asm -o $B/exfatflat.bin  # exFAT: Sektor 0 + Micro-FSD am Stueck,
+nasm -f bin -DPACK boot/exfatboot.asm -o $B/exfatboot.bin  # dann Sektoren 0-8 mit 55AA (6.6)
 # Bootcode fuer FORMAT/SYS (UFAT.EXE, SYS.EXE) als C-Feld
 python3 - $B/boot.bin $B/hdboot.bin $B/fat32boot.bin $B/mdosboot.bin > $B/bootcode.h <<'PYEOF'
 import sys
@@ -350,7 +353,7 @@ wcc $CFLAGS -DRC_SEGDS -DRC_NO_OEM -fo=$B/regcli_s.o apps/regcli.c  # dasselbe, 
 wcc $CFLAGS -fo=$B/polcli.o apps/polcli.c    # Richtlinien lesen (CMD, TASKMAN, TASKMGR, SNTP)
 wcc $CFLAGS -fo=$B/hlpfile.o apps/hlpfile.c  # Hilfedateien lesen (WINHELP)
 wcc $CFLAGS -fo=$B/regedit_g.o apps/regedit_g.c  # REGEDIT in der Oberflaeche (docs/REGEDIT.md)
-for t in cmd keyb a b c mem more find grep less chkdsk ufat ufat32 uhpfs uexfat uext2 $UTILAPPS; do
+for t in cmd keyb a b c mem more find grep less chkdsk ufat ufat32 uhpfs uexfat uext $UTILAPPS; do
     U=""
     case " $UTILAPPS " in *" $t "*) U="file $B/util.o" ;; esac
     case " $ARCAPPS " in *" $t "*) U="$U file $B/flate.o file $B/arcutil.o file $B/arc386.o" ;; esac
@@ -459,7 +462,7 @@ icons_of() {
     for n in $N; do R="$R${R:+,}$B/icons/$n.ICO"; done
     echo "$R"
 }
-for t in cmd keyb a b c mem more find grep less chkdsk ufat ufat32 uhpfs uexfat uext2 $UTILAPPS; do
+for t in cmd keyb a b c mem more find grep less chkdsk ufat ufat32 uhpfs uexfat uext $UTILAPPS; do
     L=""
     case " $LFNAPPS " in *" $t "*) L="--lfn" ;; esac
     case " $BINDAPPS " in *" $t "*) L="$L --bind=$B/dstub.bin,$B/dstub.map" ;; esac
@@ -524,7 +527,7 @@ echo "Dateisysteme (IFS)"
 nasm -f obj -DCPU386 -DFX2 drivers/dcrt0.asm -o $B/dcrt0x.o
 DLINK="option quiet format dos option nodefaultlibs \
        option map order clname CODE clname ICODE clname BEGDATA clname DATA clname BSS"
-for t in iso9660 hpfs ext2 exfat; do
+for t in iso9660 hpfs ext exfat; do
     X=""; [ $t = exfat ] && X="$XFRW"
     wcc $KCFLAGS -zu $X -fo=$B/ifs_$t.o ifs/$t.c
     wlink $DLINK name $B/ifs_$t.bin option map=$B/ifs_$t.map \
@@ -663,7 +666,7 @@ DOSFILES="$B/CONFIG.TXT CONFIG.TXT  LINUX.MAC LINUX.MAC  $B/task_dmesg.exe DMESG
 # \DOS\SYSTEM: was das System nachlaedt (Treiber, IFS, Pruefprogramme, Belegungen)
 SYSFILES="$B/HW.LST HW.LST  $B/drv_aha154x.sys AHA154X.SYS  $B/drv_ide.sys IDE.SYS  $B/drv_mouse.sys MOUSE.SYS  $B/drv_ncr5380.sys NCR5380.SYS  $B/drv_ncr8xx.sys NCR8XX.SYS  $B/drv_aic7xxx.sys AIC7XXX.SYS  $B/drv_ahci.sys AHCI.SYS  $B/drv_sb16.sys SB16.SYS  $B/drv_rtl8139.sys RTL8139.SYS  $B/drv_pcnet.sys PCNET.SYS  $B/drv_e1000.sys E1000.SYS  $B/net_tcpip.sys TCPIP.SYS  $B/net_ne2000.sys NE2000.SYS  $B/drv_vcom.sys VCOM.SYS  $B/drv_vsb.sys VSB.SYS  $B/drv_vems.sys VEMS.SYS  $B/drv_vega.sys VEGA.SYS  $B/drv_vcga.sys VCGA.SYS  $B/drv_vmouse.sys VMOUSE.SYS  $B/drv_vioblk.sys VIOBLK.SYS  $B/drv_vioscsi.sys VIOSCSI.SYS  $B/drv_vionet.sys VIONET.SYS  FIREWALL.INI FIREWALL.INI  HOSTS HOSTS
        $B/ifs_iso9660.ifs ISO9660.IFS  $B/task_ufat.exe UFAT.EXE  $B/task_ufat32.exe UFAT32.EXE
-       $B/ifs_hpfs.ifs HPFS.IFS  $B/task_uhpfs.exe UHPFS.EXE  $B/hpfsboot.bin HPFSBOOT.BIN  $B/task_uext2.exe UEXT2.EXE
+       $B/ifs_hpfs.ifs HPFS.IFS  $B/task_uhpfs.exe UHPFS.EXE  $B/hpfsboot.bin HPFSBOOT.BIN  $B/task_uext.exe UEXT.EXE  $B/extboot.bin EXTBOOT.BIN
        $B/US.KBL US.KBL  $B/GB.KBL GB.KBL  $B/FR.KBL FR.KBL  $B/SP.KBL SP.KBL  $B/IT.KBL IT.KBL
        $B/DK.KBL DK.KBL  $B/NO.KBL NO.KBL  $B/SV.KBL SV.KBL  $B/PL.KBL PL.KBL"
 python3 tools/mkaudio.py $B                # Klangbeispiele fuer PLAY
@@ -701,13 +704,18 @@ HDSYS3=""
 # Diskette 4, \DOS\SYSTEM: weitere Netzkarten (Diskette 1 ist voll; SETUP
 # probiert sie nach dem Kopieren vom Ziel aus, probe_late in task_setup.c)
 # Diskette 5 (12.12.2026, Entscheidung des Nutzers): Dateisystem-Module
-# und ihre Werkzeuge - EXT2.IFS mit Journal passte nicht mehr auf 4;
+# und ihre Werkzeuge - EXT.IFS (bis 17.12.2026 EXT2.IFS) mit Journal
+# passte nicht mehr auf 4;
 # seit 15.12.2026 auch W32.SYS und CIRRUS.SYS (Diskette 4 ist voll).
 # Seit 15.12.2026 abends liegen HPFS.IFS, UHPFS.EXE, HPFSBOOT.BIN und
-# UEXT2.EXE auf Diskette 1 (SETUP formatiert HPFS-Partitionen aus FDISK,
-# FORMAT /FS:EXT2 von der Notfalldiskette, Wunsch des Nutzers); dafuer
+# UEXT.EXE (bis 17.12.2026 UEXT2.EXE) auf Diskette 1 (SETUP formatiert
+# HPFS-Partitionen aus FDISK, FORMAT /FS:EXT2 von der Notfalldiskette,
+# Wunsch des Nutzers), seit 17.12.2026 auch EXTBOOT.BIN (SYS); dafuer
 # kam die CA-Liste CACERT.PEM (TLS, MPL-2.0) hierher
-HDSYS5="$B/task_net1.exe NET1.EXE  $B/task_regsrv.exe REGSRV.EXE  $B/ifs_ext2.ifs EXT2.IFS  $B/ifs_exfat.ifs EXFAT.IFS  $B/task_uexfat.exe UEXFAT.EXE  $B/drv_w32.sys W32.SYS  $B/drv_cirrus.sys CIRRUS.SYS  $B/drv_emu387.sys EMU387.SYS  $B/cacert.pem CACERT.PEM"
+HDSYS5="$B/task_net1.exe NET1.EXE  $B/task_regsrv.exe REGSRV.EXE  $B/ifs_ext.ifs EXT.IFS  $B/ifs_exfat.ifs EXFAT.IFS  $B/task_uexfat.exe UEXFAT.EXE  $B/drv_w32.sys W32.SYS  $B/drv_cirrus.sys CIRRUS.SYS  $B/drv_emu387.sys EMU387.SYS  $B/cacert.pem CACERT.PEM"
+# Startcode fuer exFAT (SYS ueber UEXFAT /BOOT) nur im Bau mit EXFAT_RW:
+# ein Startlaufwerk muss beschreibbar sein (docs/EXFAT-BOOT.md, 17.12.2026)
+[ -n "$XFRW" ] && HDSYS5="$HDSYS5  $B/exfatboot.bin EXFATBOO.BIN"
 HDSYS4="$B/net_wd8003.sys WD8003.SYS  $B/net_3c503.sys 3C503.SYS  $B/net_3c509.sys 3C509.SYS  $B/net_pcnetisa.sys PCNETISA.SYS  $B/drv_e100.sys E100.SYS  $B/drv_tulip.sys TULIP.SYS  $B/drv_rhine.sys RHINE.SYS  $B/drv_epic.sys EPIC.SYS  $B/drv_dp83815.sys DP83815.SYS  $B/drv_uhci.sys UHCI.SYS  $B/drv_vioser.sys VIOSER.SYS  $B/task_qemuga.exe QEMUGA.EXE  $B/drv_viorng.sys VIORNG.SYS  $B/drv_vioball.sys VIOBAL.SYS  $B/drv_mga.sys MGA.SYS"
 # Symbole: bis 17.12.2026 als .ICO-Dateien in \DOS, jetzt im Programm
 # (oben, icons_of); HDGUI3 bleibt fuer weitere Dateien der Oberflaeche

@@ -172,6 +172,27 @@ void __far cfg_pnp(int size)
     }
 }
 
+/* IFS=-Wert mit dem alten Modulnamen EXT2.IFS (bis 17.12.2026; das Modul
+   kann ext2, ext3 und lesend ext4 und heisst seitdem EXT.IFS, wie bei
+   Linux ein Treiber fuer alle): Namen an Ort und Stelle kuerzen, damit
+   bestehende CONFIG.SYS-Dateien weiter starten */
+void __far cfg_ifsalias(char *v)
+{
+    static const char __based(__segname("IDATA")) nm[] = "EXT2.IFS";
+    unsigned b = 0, e, k;
+    for (e = 0; v[e] && v[e] != ' ' && v[e] != '\t'; e++)
+        if (v[e] == '\\' || v[e] == ':')
+            b = e + 1;
+    if (e - b != 8)
+        return;
+    for (k = 0; k < 8 && upc(v[b + k]) == nm[k]; k++)
+        ;
+    if (k < 8)
+        return;
+    for (k = b + 3; v[k]; k++)
+        v[k] = v[k + 1];
+}
+
 /* Aktive Zeile IFS=...HPFS.IFS (vorab gesucht wie PNP=)? -> 1 und der
    Wert (Pfad) in out. config_sys laedt das Modul dann vor den DEVICE=-
    Zeilen wie beim Start von HPFS: so bekommen HPFS-Partitionen ihre

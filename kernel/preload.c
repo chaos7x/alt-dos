@@ -18,6 +18,9 @@
  * sucht und liest die Dateien als Micro-FSD (Tabelle bei B200h) - der
  * Kernel braucht dafuer keinen HPFS-Code im Real Mode. Fehlt HPFS.IFS in
  * CONFIG.SYS, wird es trotzdem vorgeladen (der Kernel laedt es dann).
+ * ext2/ext3 (6.6) genauso: Startcode boot/extboot.asm (1 KB vor dem
+ * Superblock, der Micro-FSD im Inode 5), Modul EXT.IFS; eine alte Zeile
+ * IFS=EXT2.IFS (Name bis 17.12.2026) laedt EXT.IFS.
  * NPRE begrenzt CONFIG.SYS plus Treiber und IFS-Module auf 32 Dateien
  * (bis 10.12.2026 16 - mit Ton, Netz, Boxen und CD war der Bereich voll
  * und HPFS.IFS fehlte); doppelte Zeilen werden nur einmal vorgeladen.
@@ -46,7 +49,7 @@ unsigned        pre_seg = 0x0060, pre_max = 0x760;     /* max in Paragraphen */
 unsigned char   pre_err;            /* PRE_ERR_*                          */
 unsigned long   boot_hidden;        /* Startsektor der Startpartition     */
 unsigned long   boot_serial;        /* Seriennummer der Startpartition    */
-unsigned char   boot_hpfs;          /* Start von HPFS (Micro-FSD)         */
+unsigned char   boot_mufs;          /* Micro-FSD: 1 HPFS, 2 ext2/3, 3 exFAT */
 static unsigned long (__far *mu_open)(const char __far *n83);
 static int (__far *mu_read)(unsigned seg);
 
@@ -210,6 +213,8 @@ static int have(const char *n)
     return 0;
 }
 
+static const char ext_ifs[12] = "EXT     IFS";
+
 /* Datei der FAT-Kette nach in den Vorladebereich lesen; 0 = ok */
 static int load(const char *n)
 {
@@ -219,13 +224,16 @@ static int load(const char *n)
     unsigned long size, lba;
     unsigned char __far *dst;
 
+    if (n[0] == 'E' && n[1] == 'X' && n[2] == 'T' && n[3] == '2' && n[4] == ' ' &&
+        n[8] == 'I' && n[9] == 'F' && n[10] == 'S')
+        n = ext_ifs;                /* alter Name EXT2.IFS              */
     if (have(n))
         return 0;
     if (npre == NPRE) {
         pre_err = PRE_ERR_FULL;
         return -1;
     }
-    if (boot_hpfs) {
+    if (boot_mufs) {
         if ((size = mu_open(n)) == 0xFFFFFFFFUL)
             return -1;
     } else if (find(n, &clus, &size))
@@ -241,13 +249,13 @@ static int load(const char *n)
     p->size = (unsigned)size;
     dst = MK_FP(PRE_SEG + pre_used, 0);
     len = (unsigned)size;
-    if (boot_hpfs) {
+    if (boot_mufs) {
         if (mu_read(PRE_SEG + pre_used))
             len = 1;                /* Lesefehler                       */
         else
             len = 0;
     }
-    while (len && !boot_hpfs && live(clus)) {
+    while (len && !boot_mufs && live(clus)) {
         for (k = 0, j = spc; j > 1; j >>= 1)    /* (clus-2) * spc       */
             k++;
         lba = data_lba + ((unsigned long)(clus - 2) << k);
@@ -281,13 +289,20 @@ void preload(void)
     unsigned long fatsz;
     char name[12];
 
-    if (b[54] == 'H' && b[55] == 'P' &&
+    if (((b[54] == 'H' && b[55] == 'P') || (b[54] == 'E' && b[55] == 'X') ||
+         (b[3] == 'E' && b[4] == 'X' && b[5] == 'F' && b[6] == 'A' && b[7] == 'T')) &&
         *(unsigned long __far *)MK_FP(0, 0xB200) == 0x5346554DUL) {   /* "MUFS" */
-        boot_hpfs = 1;
         mu_open = MK_FP(0, *(unsigned __far *)MK_FP(0, 0xB204));
         mu_read = MK_FP(0, *(unsigned __far *)MK_FP(0, 0xB206));
-        boot_hidden = w32(b + 28);
-        boot_serial = w32(b + 39);
+        if (b[3] == 'E') {          /* exFAT: kein BPB, eigene Felder    */
+            boot_mufs = 3;
+            boot_hidden = w32(b + 64);
+            boot_serial = w32(b + 100);
+        } else {
+            boot_mufs = b[54] == 'H' ? 1 : 2;
+            boot_hidden = w32(b + 28);
+            boot_serial = w32(b + 39);
+        }
         rm_geometry();
         goto cfg;
     }
@@ -329,9 +344,9 @@ cfg:
     c = MK_FP(PRE_SEG + pre[0].off, 0);
     n = pre[0].size;
     for (pass = 0; pass < 2; pass++) {
-    if (pass && boot_hpfs) {            /* HPFS.IFS auch ohne IFS=-Zeile */
-        static const char hn[12] = "HPFS    IFS";
-        load(hn);
+    if (pass && boot_mufs) {            /* HPFS/EXT/EXFAT.IFS auch ohne IFS= */
+        static const char hn[12] = "HPFS    IFS", xn[12] = "EXFAT   IFS";
+        load(boot_mufs == 1 ? hn : boot_mufs == 3 ? xn : ext_ifs);
     }
     for (i = 0; i < n; ) {
         unsigned s = i, k;

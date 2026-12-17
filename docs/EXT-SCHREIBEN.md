@@ -1,6 +1,7 @@
 # ext2, ext3 und ext4 schreibend (Konzept, 11.12.2026)
 
-Stand: **Stufe 0, 1, 1b, 2 und 3 umgesetzt (12.12.2026)**, Abschnitte
+Stand: **Stufe 0, 1, 1b, 2 und 3 umgesetzt (12.12.2026)**, Start von
+ext2/ext3 und Umbenennung in `EXT.IFS`/`UEXT.EXE` (17.12.2026), Abschnitte
 „Stand Stufe 0 und 1“, „Stand Stufe 1b“, „Stand Stufe 2“ und „Stand
 Stufe 3“ unten; Stufe 4 offen (Stufe 3 auf Wunsch des Nutzers: „an ext3 kann
 man sich noch heranwagen“). Konzept auf `main` seit
@@ -27,14 +28,15 @@ Ergebnis vorweg:
   uninit_bg/gdt_csum, metadata_csum mit CRC32C, extra_isize, huge_file,
   dir_nlink. Alles andere hängt das Modul wie heute nur lesend ein.
 - Nicht in 6.x: NTFS schreibend (nur lesend, `docs/HPFS-NTFS.md`), JFS,
-  XFS, Btrfs (7.0). Start von ext ist nicht geplant.
-- Alles bleibt in **`EXT2.IFS`** (`ifs/ext2.c`), eigener Code nach den
+  XFS, Btrfs (7.0). Start von ext2/ext3 kam später doch (17.12.2026,
+  Abschnitt „Start von ext2/ext3“).
+- Alles bleibt in **`EXT.IFS`** (`ifs/ext.c`), eigener Code nach den
   offenen Beschreibungen, Muster `HPFS.IFS`. Prüfung mit `e2fsck -fn`
   nach jedem Schreibtest.
 
 ## Ist-Stand (`main`, 11.12.2026)
 
-`EXT2.IFS` (8,4 KB, `docs/DATEISYSTEME.md` „ext2/3/4 und exFAT als
+`EXT.IFS` (8,4 KB, `docs/DATEISYSTEME.md` „ext2/3/4 und exFAT als
 Module“) hängt ext2/3/4 lesend ein: Superblock, Gruppendeskriptoren 32/64
 Byte, Inodes beliebiger Größe, Extent-Baum beliebiger Tiefe und
 indirekte Blöcke, Verzeichnisse linear (auch htree), Inline-Daten,
@@ -78,8 +80,8 @@ bzw. beim Herunterfahren. Schreibbar ist nur ext2 ohne Journal mit den
 Merkmalen `filetype`, `sparse_super`, `large_file` (und `dir_index`),
 Revision 0/1, sauber abgemeldet – alles andere (ext3, ext4, nicht
 sauber) hängt das Modul wie bisher nur lesend ein; ein nicht sauberes
-ext2 prüft erst AUTOCHECK mit `UEXT2.EXE` (Stufe 1b). Schalter
-`IFS=EXT2.IFS /RO /UID:n /GID:n`, Meldung beim Laden „(ext2
+ext2 prüft erst AUTOCHECK mit `UEXT.EXE` (Stufe 1b). Schalter
+`IFS=EXT.IFS /RO /UID:n /GID:n`, Meldung beim Laden „(ext2
 schreibend)“ bzw. „nur lesend (/RO)“.
 
 Fehler beim Test: `walk` benutzt `S->comp` als Arbeitspuffer – nach dem
@@ -87,7 +89,7 @@ Durchlaufen des Elternpfads stand dort nicht mehr der letzte Teil, CREATE
 fand die vorhandene Datei nicht und legte einen zweiten Eintrag an
 (e2fsck: „Duplicate entry“). `split_path` stellt ihn jetzt wieder her.
 
-Größe: `EXT2.IFS` 28.142 Byte (vorher 8.617), geladen 55.461 Byte
+Größe: `EXT.IFS` 28.142 Byte (vorher 8.617), geladen 55.461 Byte
 (Code + Daten 27.982, BSS 27.479) – nahe an der 64-KB-Grenze eines
 Moduls. Für Stufe 2/3 müssen die Puffer daher in ein Segment per
 `DH_KSEG` oder das Modul wird FX 2 (Stufe 0 unten). Erledigt am selben
@@ -153,7 +155,7 @@ sauber, Journal-Prüfsumme gleich. Das Modul geladen: 42.586 Byte.
 ## Stand Stufe 1b (12.12.2026)
 
 Auf Wunsch des Nutzers („Dann baue erst einmal chkdsk“) umgesetzt:
-`apps/task_uext2.c` -> `UEXT2.EXE` (Diskette 5, `\DOS\SYSTEM`,
+`apps/task_uext.c` -> `UEXT.EXE` (Diskette 5, `\DOS\SYSTEM`,
 `HDSYS5`; 20,4 KB Code, 2,6 KB Daten, BSS 52 KB). `CHKDSK X: [/F] [/V]`
 und AUTOCHECK (`/AUTO`) starten es über den Namen des Moduls.
 
@@ -179,7 +181,7 @@ und AUTOCHECK (`/AUTO`) starten es über den Namen des Moduls.
   leert die Orphan-Liste und setzt am Ende `VALID_FS`, `s_lastcheck` und
   den Einhängezähler 0. Ohne `/F` auf einem ext3 in Benutzung prüft es
   den Stand an Ort und Stelle (Hinweis „Journal nicht leer“).
-- `EXT2.IFS` setzt `needs_recovery` jetzt bei jeder Transaktion wieder,
+- `EXT.IFS` setzt `needs_recovery` jetzt bei jeder Transaktion wieder,
   falls es fehlt: `CHKDSK /F` löscht es beim Nachspielen, das Laufwerk
   bleibt danach eingehängt und beschreibbar.
 
@@ -187,8 +189,8 @@ Geprüft in QEMU (reine Programmlogik): sauberes ext2 (1 KB) ohne und
 mit `/F` – keine Fehler. Gezielt mit `debugfs -w` beschädigtes ext2
 (falsche Zähler in Gruppe und Superblock, `links_count`, `i_blocks`,
 Größe, doppelt belegter Block, gelöschter Name, unerreichbares
-Verzeichnis, Name auf freien Inode, kaputter htree-Hash): UEXT2 meldet
-dieselben Funde wie `e2fsck -fn`, nach `UEXT2 /F` ist `e2fsck -fn`
+Verzeichnis, Name auf freien Inode, kaputter htree-Hash): UEXT meldet
+dieselben Funde wie `e2fsck -fn`, nach `UEXT /F` ist `e2fsck -fn`
 sauber und ein dritter Lauf meldet nichts. ext3 4 KB nach dem großen
 Schreiblauf: ohne `/F` sauber, `/F` spielt nach, danach COPY auf das
 Laufwerk und `e2fsck -fn` sauber. AUTOCHECK: ext2 mitten im Schreiben
@@ -202,7 +204,7 @@ oder v2 mit höchstens `revoke`) ist schreibbar, wenn das Journal beim
 Einhängen leer ist (`s_start` = 0, sonst erst Stufe 2) und keine
 Waisen (`s_last_orphan`) offen sind; ext4 und Journale mit
 Prüfsummen bleiben lesend bis Stufe 4. Umsetzung (`j_mount`,
-`js_put`, `j_commit` in `ifs/ext2.c`) etwas einfacher als oben
+`js_put`, `j_commit` in `ifs/ext.c`) etwas einfacher als oben
 geplant:
 
 - Datenmodus `ordered`: Dateidaten gehen direkt an ihre Stelle
@@ -261,7 +263,7 @@ ext2 und ext4 (lesend) unverändert. Das Modul geladen: 45.732 Byte.
 Nachtrag 12.12.2026: Das Nachspielen lehnte bei 2-/4-KB-Blöcken
 Journal-Einträge für Block 0 ab (dort liegt dann der Superblock, den
 Stufe 3 mitjournalisiert) – ein offenes Journal auf solchen Volumes
-ließ das Laufwerk verschwinden. Behoben (`j_walk`); UEXT2 war nicht
+ließ das Laufwerk verschwinden. Behoben (`j_walk`); UEXT war nicht
 betroffen. Außerdem meldet `DEVLOAD /U` Laufwerke eines Moduls jetzt
 sauber ab (`IFSM_STATE` 0, Journal leer). Geprüft in QEMU und 86Box
 386DX/AHA-154xC (`docs/HPFS-NTFS.md` „FX 2 für Module“).
@@ -269,8 +271,8 @@ sauber ab (`IFSM_STATE` 0, Journal leer). Geprüft in QEMU und 86Box
 
 Wunsch des Nutzers (Frage „ist FORMAT an ext2/3 angepasst?“, danach
 „ja, besser so“). `FORMAT X: /FS:EXT2|EXT3 [/Q] [/V:Name]` startet wie
-bei HPFS das Hilfsprogramm, hier `UEXT2.EXE X: /FORMAT [/FS:EXT3]`
-(Code in `apps/uext2_fmt.c`, eingebunden in `task_uext2.c`, +3,6 KB).
+bei HPFS das Hilfsprogramm, hier `UEXT.EXE X: /FORMAT [/FS:EXT3]`
+(Code in `apps/uext_fmt.c`, eingebunden in `task_uext.c`, +3,6 KB).
 Aufbau wie mke2fs 1.47, eigener Code:
 
 - Blöcke 1 KB unter 512 MB, sonst 4 KB; Inodes 256 Byte
@@ -292,8 +294,8 @@ Aufbau wie mke2fs 1.47, eigener Code:
   nur Linux an (`mke2fs -c`), bei Lesefehlern bricht FORMAT ab.
 - Danach Partitionstyp 83h (MBR bzw. EBR, Eintrag mit unserer UUID).
   Grenze 1.024 Gruppen = 128 GB (so weit reichen die Bitmaps von CHKDSK).
-  Nicht auf Disketten; `/S` lehnt FORMAT ab (Start von ext ist nicht
-  vorgesehen); EXT4 verweist auf Linux.
+  Nicht auf Disketten; `/S` überträgt seit 17.12.2026 das System (SYS,
+  Abschnitt „Start von ext2/ext3“); EXT4 verweist auf Linux.
 
 Drumherum: FORMAT ohne /FS nimmt auf einer 83h-Partition EXT2; FDISK
 bietet „4. ext2“ an (Typ 83h, leert Anfang, Superblock und 64 KB der
@@ -313,6 +315,67 @@ die Abbilder ein (`mount -o loop`), legt 3.000 Dateien an (htree),
 `e2fsck` sauber; danach liest AT-DOS sie, kopiert und löscht, CHKDSK und
 `e2fsck -fn` ohne Befund; kopierte Programme mit `cmp` gleich.
 
+## Start von ext2/ext3 (17.12.2026)
+
+Wunsch des Nutzers („von ext2/3 kann ich auch booten?“, „ok. dann
+los.“). Dabei umbenannt (Vorschlag angenommen, „linux hat ja nur noch
+ext2 und ext4“): das Modul heißt jetzt **`EXT.IFS`** (`ifs/ext.c`), das
+Prüfprogramm **`UEXT.EXE`** (`apps/task_uext.c`, `uext_fmt.c`,
+`uext_boot.c`). Eine alte Zeile `IFS=EXT2.IFS` gilt weiter: der Kernel
+liest sie als `EXT.IFS` (`cfg_ifsalias` in cfgboot.c, preload.c beim
+Vorladen ebenso).
+
+Aufbau wie beim Start von HPFS (`docs/HPFS-NTFS.md` Stufe 3), nur ist
+vor dem Superblock bloß 1 KB frei:
+
+- **Bootbereich** (Sektor 0 und 1 der Partition, `boot/extboot.asm`):
+  Sektor 0 trägt einen Schein-BPB wie der HPFS-Bootblock
+  (Partitionsanfang Byte 28, Seriennummer Byte 39 = UUID-Byte 104–107
+  wie `EXT.IFS` sie meldet, Bezeichnung Byte 43, `"EXT2    "` Byte 54;
+  ext2 liest dort nichts), verlegt sich nach 0000:B000 und lädt Sektor 1.
+  Der liest den Superblock, lehnt ext4-Merkmale ab (incompat außer
+  filetype/recover/flex_bg, kein Extent-Flag an der Datei) und lädt
+  **Inode 5** (`EXT2_BOOT_LOADER_INO`, für Startlader reserviert; e2fsck
+  prüft seine Blöcke, resize2fs verschiebt sie) nach B400h.
+- **Micro-FSD in Inode 5** (höchstens 7 KB, nur direkte Blöcke): sucht
+  im Stamm, in `\DOS\SYSTEM` und `\DOS`, folgt direkten, einfach und
+  zweifach indirekten Blöcken, füllt Löcher mit Nullen (`mke2fs -d`
+  legt Nullblöcke als Löcher an), lädt `ATDOS.SYS` nach 1000:0000 und
+  bietet `mu_open`/`mu_read` bei 0000:B200 an wie `hpfsboot.asm`. Das
+  Journal spielt er nicht nach (wie GRUB) – das macht `EXT.IFS` beim
+  Einhängen. 286-Code (Rückport 5.x).
+- **Weiche** `boot_mufs` in preload.c (vorher `boot_hpfs`): 1 HPFS,
+  2 ext, 3 exFAT; `EXT.IFS` wird vor allen Treibern geladen
+  (`cfg_hpfs_mod`), `find_boot_vol` findet die Partition über Startsektor
+  und Seriennummer.
+- **SYS** auf ein ext-Laufwerk kopiert wie gewohnt und ruft dann
+  `UEXT X: /BOOT:\DOS\SYSTEM\EXTBOOT.BIN` (Quelle): Sektor 0/1 schreiben,
+  Inode 5 anlegen bzw. seine direkten Blöcke weiterverwenden (Bitmap,
+  Zähler in Gruppe und Superblock), BPB-Felder setzen. Vorher spielt UEXT
+  ein offenes Journal nach. `EXT.IFS` muss in `\DOS\SYSTEM` des Ziels
+  liegen (auf der Platte ja, Setup-Diskette 5). `FORMAT X: /FS:EXT3 /S`
+  geht damit auch. `UEXT.EXE` und `EXTBOOT.BIN` liegen auf Diskette 1,
+  `EXT.IFS` auf Diskette 5. CHKDSK (UEXT) prüft die Blöcke von Inode 5
+  mit.
+
+Geprüft in QEMU: Start von ext2 und ext3 (1-KB-Blöcke, 62 MB) und ext3
+mit 4-KB-Blöcken (200 MB), Abbilder mit `mke2fs -d` + debugfs; C: =
+„Partition 1, EXT“, 8-MB-Auslagerungsdatei auf ext, DIR/COPY/COMP/MEM,
+`FORMAT D: /FS:EXT3 /Q /S` auf eine leere 83h-Partition, danach Start
+nur von dieser Platte; FAT-Start mit `IFS=ext2.ifs` (alter Name, klein
+geschrieben) hängt das ext-Laufwerk ein. Nach jedem Lauf `e2fsck -fn`
+sauber. 86Box: 386DX/40 4 MB (asus386) mit der Platte am AHA-154xC
+(CHS-Weg): Start von ext3, COPY/COMP/MEM/CHKDSK, Auslagerungsdatei;
+P3B-F am Board-IDE mit der Partition bei Sektor 17.000.000 (hinter
+Zylinder 1023, INT 13h/42h): Start und Test ebenso – danach jeweils
+`e2fsck -fn` sauber. Der HPFS-Start (Gegenprobe) läuft weiter.
+
+Testfalle: debugfs `freei` berichtigt die Zähler nicht – Testabbilder
+danach mit `e2fsck -fy` glätten, sonst sieht es nach einem Fehler von
+`EXT.IFS` aus. Und INT 13h/08h setzt bei SeaBIOS ES (F000h): Startcode
+muss ES danach selbst wieder auf 0 stellen (bei extboot vorsorglich,
+bei exfatboot war es ein echter Fehler).
+
 ## Was der Kernel dazu braucht (Stufe 0)
 
 - **Zeitzone `DH_UTCOFS`** (Stufe 1, siehe dort; umgesetzt als `DH_TZ`).
@@ -329,10 +392,10 @@ die Abbilder ein (`mount -o loop`), legt 3.000 Dateien an (htree),
   (gibt es schon, `__far`-Zugriff). FX 2 für Module (Code und Daten
   getrennt, vom Nutzer am 09.12.2026 schon bejaht) erst, wenn das nicht
   reicht. Nachtrag 12.12.2026: alle IFS-Module sind jetzt FX 2
-  (`docs/HPFS-NTFS.md` „FX 2 für Module“) – `EXT2.IFS` hat Code 34.192
+  (`docs/HPFS-NTFS.md` „FX 2 für Module“) – `EXT.IFS` hat Code 34.192
   und Daten + BSS 12.126 Byte in getrennten 64-KB-Segmenten.
 - Schreiben ist an wie bei FAT und HPFS (Entscheidung des Nutzers,
-  11.12.2026); Schalter in CONFIG.SYS: `IFS=EXT2.IFS /RO` hängt alle
+  11.12.2026); Schalter in CONFIG.SYS: `IFS=EXT.IFS /RO` hängt alle
   ext-Laufwerke nur lesend ein, `/UID:n /GID:n` für neue Dateien (Vorgabe 0), REM-Beispiele in der
   mitgelieferten CONFIG.SYS.
 
@@ -394,7 +457,7 @@ kommen in Stufe 4). Alle Befehle wie bei HPFS:
   `VALID_FS` wieder. Ein nicht sauber abgemeldetes ext2 (`s_state` ohne
   VALID oder mit ERROR) meldet `IFSM_PROBE` mit Bit 0 – dann prüft
   AUTOCHECK es beim Start wie ein FAT- oder HPFS-Laufwerk mit Dirty-Bit
-  (`UEXT2.EXE /F`, Stufe 1b; Entscheidung des Nutzers, 11.12.2026). Bis
+  (`UEXT.EXE /F`, Stufe 1b; Entscheidung des Nutzers, 11.12.2026). Bis
   dahin hängt das Modul es nur lesend ein. ext3/ext4 mit Journal brauchen
   das nach einem Absturz nicht: dort genügt das Nachspielen (Stufe 2),
   wie unter Linux; nur `ERROR_FS` oder ein Fehler beim Nachspielen
@@ -412,9 +475,9 @@ kommen in Stufe 4). Alle Befehle wie bei HPFS:
   Zeitstempel) und HPFS (Ortszeit wie OS/2) bleiben, wie sie sind.
 - **BMAP** für Loop-Dateien und Auslagerung auf ext.
 
-## Stufe 1b – `UEXT2.EXE`: CHKDSK (Wunsch des Nutzers, 11.12.2026)
+## Stufe 1b – `UEXT.EXE`: CHKDSK (Wunsch des Nutzers, 11.12.2026)
 
-`CHKDSK X: [/F] [/V]` startet `\DOS\SYSTEM\UEXT2.EXE` (Name aus dem
+`CHKDSK X: [/F] [/V]` startet `\DOS\SYSTEM\UEXT.EXE` (Name aus dem
 Modul wie `UHPFS`), ebenso AUTOCHECK beim Start. FAPI-Programm über
 DosOpenDrive mit Sperre wie `UHPFS.EXE`, ERRORLEVEL 0/1/3. Prüfung in
 den Durchgängen, die auch e2fsck kennt (eigener Code, nur das Verhalten
@@ -439,7 +502,7 @@ Journal spielt es vorher nach (gleicher Code wie Stufe 2, als C-Datei
 geteilt). Ab Stufe 4 prüft es auch die Prüfsummen und ext4-Felder;
 vorher meldet es ext4-Volumes als „nur prüfbar mit Linux e2fsck“.
 Abgleich: dieselben kaputten Abbilder (mit `debugfs -w` gezielt
-beschädigt) durch `e2fsck -fn` und `UEXT2`, nach `UEXT2 /F` muss
+beschädigt) durch `e2fsck -fn` und `UEXT`, nach `UEXT /F` muss
 `e2fsck -fn` sauber sein. Größe geschätzt 12–15 KB Code.
 
 ## Stufe 2 – Journal nachspielen (ext3 und ext4)
@@ -534,11 +597,11 @@ ist damit schreibbar.
 | | heute | nach Stufe 4 |
 |---|---|---|
 | Code | ~7 KB | 30–36 KB (Stufe 1 +11, 2 +3, 3 +5, 4 +6, CRC32C) |
-| UEXT2.EXE | – | 12–15 KB Code, Bitmaps in eigenen Segmenten (nur während CHKDSK) |
+| UEXT.EXE | – | 12–15 KB Code, Bitmaps in eigenen Segmenten (nur während CHKDSK) |
 | Daten im Modul | ~20 KB (2 Plätze) | ~22 KB |
 | KSEG | – | 16–32 KB (Bitmap, Deskriptor, Kopierpuffer; Revoke-Tabelle nur beim Nachspielen) |
 
-Zusammen um 70–90 KB, nur wenn `IFS=EXT2.IFS` geladen ist – auf 2 MB
+Zusammen um 70–90 KB, nur wenn `IFS=EXT.IFS` geladen ist – auf 2 MB
 vertretbar wie ein Netzkartentreiber, auf 4 MB unkritisch. Wird das
 Modul enger als ~56 KB, kommt FX 2 für Module (Stufe 0) – erledigt
 12.12.2026, Code und Daten haben je ein eigenes 64-KB-Segment.
@@ -560,7 +623,7 @@ an (`mkfs.ext2/3/4`, Inhalt über `debugfs -w`), danach:
 - **Nachspielen**: Journal mit `debugfs -w` (`jo`, `jw`, `jc`, auch
   `jo -c` für Prüfsummen) füllen – das lässt `needs_recovery` stehen,
   ohne Linux-Absturz. Eine Kopie spielt `e2fsck -fy` nach, die andere
-  `EXT2.IFS`; die Abbilder müssen bis auf Zeiten im Superblock gleich
+  `EXT.IFS`; die Abbilder müssen bis auf Zeiten im Superblock gleich
   sein (`cmp`). Dazu Revoke-Fälle und eine Transaktion ohne Commit;
 - **eigenes Journal**: `debugfs logdump` zeigt die Transaktionen; QEMU
   mitten im XCOPY hart beenden (Monitor `quit`), danach Linux bzw. das
@@ -584,7 +647,7 @@ RFC 1320, TEA ist gemeinfrei. Keine Patente bekannt (anders als exFAT).
 |---|---|---|
 | 0 | `DH_BLKSYNC`, `DH_UTCOFS` (umgesetzt als `DH_TZ`), KSEG-Puffer, Schalter `/RO /UID /GID` – erledigt bis auf KSEG (12.12.2026) | FAT/HPFS-Regression, QEMU |
 | 1 | ext2 schreibend inkl. htree, BMAP, Zustand, Zeitzone – erledigt (12.12.2026, htree ohne Teilen) | e2fsck, Linux-VM |
-| 1b | `UEXT2.EXE` (CHKDSK, /F, AUTOCHECK) – erledigt (12.12.2026) | beschädigte Abbilder gegen e2fsck |
+| 1b | `UEXT.EXE` (CHKDSK, /F, AUTOCHECK) – erledigt (12.12.2026) | beschädigte Abbilder gegen e2fsck |
 | 2 | Journal nachspielen (ext3/ext4) – erledigt (12.12.2026) | Vergleich mit `e2fsck -fy` |
 | 3 | ext3 schreibend mit eigenen Transaktionen – erledigt (12.12.2026) | logdump, Abbruchtests |
 | 4 | ext4-Merkmale aus der Tabelle, CRC32C | e2fsck, Linux-VM |
@@ -600,6 +663,6 @@ er kommt, entscheidet der Nutzer.
 1. ~~Schreiben nur mit `/RW`?~~ Entschieden (11.12.2026): nein, wie bei
    FAT und HPFS gleich schreibend, `/RO` nur zum Abschalten.
 2. ~~Nicht sauberes ext2?~~ Entschieden (11.12.2026): wird beim Start
-   geprüft (AUTOCHECK mit `UEXT2.EXE`, Stufe 1/1b).
-3. ~~CHKDSK für ext?~~ Entschieden (11.12.2026): ja, `UEXT2.EXE` mit /F.
+   geprüft (AUTOCHECK mit `UEXT.EXE`, Stufe 1/1b).
+3. ~~CHKDSK für ext?~~ Entschieden (11.12.2026): ja, `UEXT.EXE` mit /F.
 4. ~~Zeitzone?~~ Entschieden (11.12.2026): ja, über `TZ` (`DH_UTCOFS`).

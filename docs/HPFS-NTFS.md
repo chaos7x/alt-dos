@@ -387,7 +387,10 @@ OS/2 1.2 lief mit HPFS auf 286ern mit 2–4 MB – auch historisch stimmig.
   Zielsegment -> 0 ok); eigener Stapel bei 0000:F000, Watcom-Register.
 - **Vorlader** (`preload.c`): steht `"HP"` bei Byte 54 des BPB und
   `"MUFS"` bei B200h, liest er CONFIG.SYS und die DEVICE=-/IFS=-Dateien
-  über den Micro-FSD statt über FAT (`boot_hpfs`) und lädt `HPFS.IFS`
+  über den Micro-FSD statt über FAT (`boot_hpfs`, seit 17.12.2026
+  `boot_mufs` = 1; 2 = ext2/ext3 mit `"EX"` bei Byte 54,
+  `docs/EXT-SCHREIBEN.md`; 3 = exFAT mit `"EXFAT"` bei Byte 3,
+  `docs/EXFAT-BOOT.md`) und lädt `HPFS.IFS`
   auch ohne `IFS=`-Zeile vor (seit 10.12.2026 gleich nach den
   BASEDEV-Dateien, vorher als letztes – bei vollem Vorladebereich fehlte
   es, `docs/TREIBER.md`); `config_sys` lädt es zu Beginn des zweiten
@@ -591,7 +594,7 @@ fat/32 hin zu Hpfs und zurück).“ Eigener Code wie das Übrige.
   Umwandlung fehl, bleibt AT-DOS auf FAT eingerichtet.
 - **SETUP auf eine HPFS-Partition aus FDISK** (15.12.2026, vom Nutzer
   in 86Box gemeldet: „UHPFS.EXE fehlt“, SETUP fragte immer wieder):
-  `HPFS.IFS`, `UHPFS.EXE`, `HPFSBOOT.BIN` (und `UEXT2.EXE` für FORMAT
+  `HPFS.IFS`, `UHPFS.EXE`, `HPFSBOOT.BIN` (und `UEXT.EXE` für FORMAT
   /FS:EXT2 von der Notfalldiskette) liegen jetzt auf Diskette 1, dafür
   `CACERT.PEM` auf Diskette 5. SETUP lädt `HPFS.IFS` beim Start
   (`DosLoadDriver` mit `DRVL_IFS`), formatiert die leere 07h-Partition
@@ -697,7 +700,7 @@ Vorgabe-Dateisystem für Disketten) aber so schneiden, dass sich ein
 
 Auftrag des Nutzers (12.12.2026: „zuerst aufräumen und auf fx2
 umstellen. Keine halben Sachen“), Entscheidung 3 unten. Alle vier
-IFS-Module (`ISO9660.IFS`, `HPFS.IFS`, `EXT2.IFS`, `EXFAT.IFS`) sind
+IFS-Module (`ISO9660.IFS`, `HPFS.IFS`, `EXT.IFS`, `EXFAT.IFS`) sind
 jetzt FX 2: Code und Daten in getrennten Segmenten, je bis 64 KB.
 Gerätetreiber (`.SYS`) bleiben FX 1 – der Lader kann beides, sie lassen
 sich einzeln umstellen, wenn einer eng wird (Vorsicht bei ISA-Busmastern:
@@ -740,16 +743,16 @@ was sie per DMA lesen, liegt in DS, nicht im Code – unverändert).
   -fn` sauber und alle 141 Dateien mit `cmp` gleich; exFAT mit
   `EXFAT_RW=1` dasselbe, CHKDSK (UEXFAT) „Keine Fehler“, `fsck.exfat -n`
   sauber; CD über ISO9660 (DIR, COPY); `DEVLOAD /U` aller drei IFS, MEM
-  zeigt den Speicher zurück, `DEVLOAD EXT2.IFS`/`ISO9660.IFS` hängt die
+  zeigt den Speicher zurück, `DEVLOAD EXT.IFS`/`ISO9660.IFS` hängt die
   Laufwerke wieder ein. 86Box (386DX/40, 4 MB, AHA-154xC): Start von
   HPFS mit demselben Test, CHKDSK und `hpfsck.py` sauber; ext3 als D:
   (XCOPY, REN, DEL, RD, Kopie von der CD, `FC /B`) mit `e2fsck -fn`
   sauber. Dabei gesehen, mit dem alten FX-1-Kernel genauso (nicht Folge
-  der Umstellung): nach `DEVLOAD /U EXT2.IFS` stand im ext3-Journal noch
+  der Umstellung): nach `DEVLOAD /U EXT.IFS` stand im ext3-Journal noch
   eine Transaktion – behoben (12.12.2026: `drv_unload` rief `ifs_clean`
   nur für FAT-Laufwerke, Module bekamen kein `IFSM_STATE` 0; jetzt für
   alle, QEMU und 86Box 386DX/AHA-154xC: `needs_recovery` danach weg).
-  `DEVLOAD EXT2.IFS` hängte die Partition am AHA-154xC nicht wieder ein;
+  `DEVLOAD EXT.IFS` hängte die Partition am AHA-154xC nicht wieder ein;
   Ursache (12.12.2026, nachgestellt in 86Box 386DX/40, 4 MB, AHA-154xC
   mit 64-MB-ext3 an ID 1): das stehengebliebene Journal ließ sich nicht
   nachspielen – bei 4-KB-Blöcken (`s_first_data_block` 0) liegt der

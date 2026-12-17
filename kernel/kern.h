@@ -222,7 +222,7 @@ extern unsigned char pre_on;        /* Z: gehoert noch dem Vorladen (CONFIG.SYS)
 extern unsigned char boot_drive;    /* BIOS-Nummer, ab 80h Festplatte      */
 extern unsigned char pre_err;
 extern unsigned long boot_hidden, boot_serial;
-extern unsigned char boot_hpfs;     /* Start von HPFS (Bootblock als Micro-FSD) */
+extern unsigned char boot_mufs;     /* Micro-FSD: 1 HPFS, 2 ext2/3, 3 exFAT */
 extern int npre;
 extern unsigned pre_seg;            /* Ablage der vorgeladenen Dateien    */
 void preload(void);                 /* nur im Real Mode                    */
@@ -596,6 +596,7 @@ int  __far cfg_skip(const char *l, int pass);
 void __far cfg_step(void);
 void __far cfg_pnp(int size);
 int  __far cfg_hpfs_line(int size, char *out, unsigned max);
+void __far cfg_ifsalias(char *v);      /* IFS=EXT2.IFS -> EXT.IFS (cfgboot.c) */
 int  kbd_get(void);                 /* Zeichen | Scancode << 8, -1 = leer  */
 int  kbd_peek(void);
 unsigned kbd_rate(unsigned v);      /* Tastatur F3h, FFFFh = abfragen      */

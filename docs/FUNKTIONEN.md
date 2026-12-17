@@ -470,7 +470,7 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   `EXFAT_RW=1 ./build.sh` – Microsoft-Patente bis 2028, siehe
   `docs/EXFAT-BOOT.md`; exFAT ist nach der 2019 offengelegten
   Spezifikation selbst geschrieben):
-  `IFS=EXT2.IFS` hängt ext2, ext3 und ext4 ein (Extents,
+  `IFS=EXT.IFS` hängt ext2, ext3 und ext4 ein (Extents,
   64 Bit, htree-Verzeichnisse, Löcher, Verweise); ext2 ohne Journal
   auch schreibend (12.12.2026: Bitmaps, indirekte Blöcke, htree-
   Verzeichnisse, Zeiten in UTC über `TZ`, `/RO`, `/UID:n /GID:n`;
@@ -482,16 +482,26 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   Bitmap, Eintragssätze mit Prüfsumme und NameHash) – Namen in der
   Codepage der Sitzung, 8.3-Ersatznamen für ältere Programme und die
   DOS-Box, Kopien auf FAT/HPFS behalten den Unicode-Namen. CHKDSK prüft
-  ext2/ext3 über `UEXT2.EXE` (Inodes, Blocklisten, Verzeichnisse und
+  ext2/ext3 über `UEXT.EXE` (Inodes, Blocklisten, Verzeichnisse und
   htree, Erreichbarkeit, Verweiszähler, Bitmaps; `/F` repariert,
   spielt ein offenes Journal nach, AUTOCHECK für unsauberes ext2) und
   exFAT über `UEXFAT.EXE` (Bootbereich, Eintragssätze, Ketten, Bitmap;
   `/F` repariert, nur mit `EXFAT_RW`). `FORMAT X: /FS:EXT2` bzw.
   `/FS:EXT3 [/Q] [/V:Name]` legt ext2/ext3 an wie mke2fs (ebenfalls
-  `UEXT2.EXE`; Blöcke 1 KB unter 512 MB, sonst 4 KB; ext3 mit Journal;
+  `UEXT.EXE`; Blöcke 1 KB unter 512 MB, sonst 4 KB; ext3 mit Journal;
   Partitionstyp danach 83h; bis 128 GB), ohne /FS auf einer 83h-
   Partition EXT2; FDISK bietet „4. ext2“ an. Auf Diskette 5
-  und in `\DOS\SYSTEM`; Einzelheiten in `docs/DATEISYSTEME.md`
+  und in `\DOS\SYSTEM`; Einzelheiten in `docs/DATEISYSTEME.md`.
+  Das Modul hieß bis 17.12.2026 `EXT2.IFS` (CHKDSK-Hilfe `UEXT2.EXE`),
+  eine alte Zeile `IFS=EXT2.IFS` gilt weiter
+- Start von ext2/ext3 (6.6, 17.12.2026): `SYS X:` bzw. `FORMAT X:
+  /FS:EXT3 /S` schreibt den Startcode (`boot/extboot.asm`: Sektor 0/1
+  der Partition, Micro-FSD im Inode 5, über `UEXT /BOOT`), der Kernel
+  lädt `EXT.IFS` vor allen Treibern. ext4 (Extents) startet nicht.
+  Start von exFAT ebenso (`boot/exfatboot.asm` im Startbereich, `SYS`
+  über `UEXFAT /BOOT`), aber nur im Bau mit `EXFAT_RW` (ein
+  Startlaufwerk muss beschreibbar sein). `docs/EXT-SCHREIBEN.md`,
+  `docs/EXFAT-BOOT.md`
 - USB-Sticks (6.6): `DEVICE=UHCI.SYS` – eigener kleiner USB-Stapel für
   UHCI-Controller (Intel PIIX3/PIIX4, VIA; P3B-F), USB-Massenspeicher
   (Bulk-Only, SCSI) als Wechselplatte, Ein- und Ausstecken im Betrieb;
@@ -2099,7 +2109,7 @@ schläft im Treiber bis zum Ereignis oder zur Frist, andere Tasks laufen
 weiter; die Interruptroutine weckt ihn), `DH_DMABUF` (Puffer für ISA-DMA),
 `DH_KSEG` (gewöhnliches Kernelsegment bis 64 KB, z. B. für Tabellen),
 `DH_PHYSMAP` (Geräteregister im Speicher – PCI-MMIO, auch über 2 GB – als
-Selektor einblenden, ungecacht; z. B. AHCI), `DH_KLOG` (Text nur ins DMESG, auch aus der Interruptroutine), `DH_ENTROPY` (6.6: Bytes in den Pool von DosRandom mischen, VIORNG.SYS), `DH_PAGES` (6.6: einzelne Seiten holen/zurückgeben, Speicherstand; VIOBAL.SYS), `DH_GFXFG` (6.6: Sitzung + 1, wenn die des Aufrufers vorn ist und ihr Grafikbild auf der Karte steht, sonst 0; mit BX = 1 die Sitzung + 1 immer; MGA.SYS), `DH_GFXREG` (6.6: Grafiktreiber an-/abmelden; er bekommt dann `DRV_GFX` bei jedem Wechsel des VESA-Bilds, MGA.SYS), `DH_TZ` (6.6: Wert von `TZ` aus der Umgebung des Aufrufers in den Puffer BX, Größe CX -> Länge; EXT2.IFS), `DH_BLKSYNC` (6.6: Blockcache auf die Platte, Schranke fürs Journal; BX = 1 nur vergessen, welcher Sektor im DMA-Puffer steht), `DH_GFXMODE` (6.6: Grafiktreiber meldet bis zu 4 eigene VESA-Modi an, `struct gfx_xmode` mit Grundmodus des BIOS; Programme sehen sie als Modus 3E00h + i hinter denen des BIOS, der Kernel schaltet den Grundmodus ein, `DRV_GFX` meldet die Nummer; MGA.SYS: 1152×864).
+Selektor einblenden, ungecacht; z. B. AHCI), `DH_KLOG` (Text nur ins DMESG, auch aus der Interruptroutine), `DH_ENTROPY` (6.6: Bytes in den Pool von DosRandom mischen, VIORNG.SYS), `DH_PAGES` (6.6: einzelne Seiten holen/zurückgeben, Speicherstand; VIOBAL.SYS), `DH_GFXFG` (6.6: Sitzung + 1, wenn die des Aufrufers vorn ist und ihr Grafikbild auf der Karte steht, sonst 0; mit BX = 1 die Sitzung + 1 immer; MGA.SYS), `DH_GFXREG` (6.6: Grafiktreiber an-/abmelden; er bekommt dann `DRV_GFX` bei jedem Wechsel des VESA-Bilds, MGA.SYS), `DH_TZ` (6.6: Wert von `TZ` aus der Umgebung des Aufrufers in den Puffer BX, Größe CX -> Länge; EXT.IFS), `DH_BLKSYNC` (6.6: Blockcache auf die Platte, Schranke fürs Journal; BX = 1 nur vergessen, welcher Sektor im DMA-Puffer steht), `DH_GFXMODE` (6.6: Grafiktreiber meldet bis zu 4 eigene VESA-Modi an, `struct gfx_xmode` mit Grundmodus des BIOS; Programme sehen sie als Modus 3E00h + i hinter denen des BIOS, der Kernel schaltet den Grundmodus ein, `DRV_GFX` meldet die Nummer; MGA.SYS: 1152×864).
 
 Netzwerk (6.2, `include/net.h`): eine Karte meldet sich mit `DH_NETREG`
 (MAC, MTU, Merkmale, ferne Einsprünge für Senden und Steuerung), der
@@ -2339,7 +2349,7 @@ so viele Zahlen, wie es Disketten gibt; SETUP fragt sie der Reihe nach ab). Star
    nicht formatiert, `FORMAT /Q` (HPFS-Partition aus FDISK: HPFS,
    Linux-Partition 83h ist kein Ziel – von ext2/3 startet AT-DOS nicht).
    Seit 15.12.2026 lädt SETUP dafür `HPFS.IFS` von Diskette 1 (dort
-   auch `UHPFS.EXE`, `HPFSBOOT.BIN`, `UEXT2.EXE`) und richtet AT-DOS
+   auch `UHPFS.EXE`, `HPFSBOOT.BIN`, `UEXT.EXE`) und richtet AT-DOS
    direkt auf HPFS ein oder aktualisiert es dort; vorher fehlte UHPFS
    auf Diskette 1 und SETUP fragte immer wieder nach dem Formatieren
    (vom Nutzer gemeldet). Scheitert ein Werkzeug, bleibt seine Meldung

@@ -215,7 +215,7 @@ static int is_target(unsigned d)
     if (d == src || DosQFSInfo(d, &fi) || (fi.flags & FSI_REMOVABLE) || fi.bsize != 512)
         return 0;
     /* startfaehig: FAT, FAT32, HPFS oder leer (FORMAT) - nicht ext2/3
-       (leere Linux-Partition 83h, EXT2.IFS), exFAT, NTFS */
+       (leere Linux-Partition 83h, EXT.IFS), exFAT, NTFS */
     if (same(fi.fsname, "RAW"))
         return fi.ptype != 0x83;
     return same(fi.fsname, "FAT") || same(fi.fsname, "FAT32") || same(fi.fsname, "HPFS");

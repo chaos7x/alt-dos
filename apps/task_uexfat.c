@@ -4,6 +4,7 @@
  * CHKDSK.EXE wie UFAT/UFAT32/UHPFS:
  *
  *   UEXFAT Laufwerk: [/F] [/V] [/AUTO]
+ *   UEXFAT Laufwerk: /BOOT:Datei   (Startcode EXFATBOO.BIN, nur EXFAT_RW)
  *
  * Prueft: Bootbereich (Kennung, Pruefsumme der Sektoren 0-10 gegen
  * Sektor 11, Sicherung ab Sektor 12), Belegungs-Bitmap und Gross-
@@ -873,6 +874,82 @@ static int check_boot(void)
     return 0;
 }
 
+#ifdef EXFAT_RW
+/* ---- Startcode schreiben (SYS, FORMAT /S; 17.12.2026) -------------------
+ * Datei = EXFATBOO.BIN (boot/exfatboot.asm): Sektor 0 und die erweiterten
+ * Startsektoren 1-8. Aus Sektor 0 kommen nur Sprung und Ladecode (Byte
+ * 0-2, 120-509), die Felder des Datentraegers bleiben. Danach Pruefsumme
+ * (Sektor 11) neu und der ganze Bereich als Kopie ab Sektor 12. */
+static int open_vol(unsigned mode);
+static int read_boot(void);
+
+static int do_boot(const char *file)
+{
+    static const char sig[] = "EXFAT   ";
+    unsigned fh, k, got, s;
+    unsigned long sum;
+    int bad;
+
+    if (open_vol(DRV_OPEN_LOCK))
+        return 3;
+    if (read_boot() || boot[110] != 1) {
+        puts("Kein exFAT-Datentr\x84ger mit einer FAT - kein Startcode geschrieben.\n");
+        DosClose(hd);
+        return 3;
+    }
+    fh = DosOpen(file);
+    if (FAPI_FAILED(fh)) {
+        puts("Startcode-Datei fehlt: ");
+        puts(file);
+        puts("\n");
+        DosClose(hd);
+        return 3;
+    }
+    for (s = 0; s < 9; s++) {
+        got = DosRead(fh, pb, 512);
+        if (got != 512)
+            break;
+        if (s == 0) {
+            for (k = 0; k < 8 && pb[3 + k] == (unsigned char)sig[k]; k++)
+                ;
+            if (k < 8 || pb[510] != 0x55 || pb[511] != 0xAA)
+                break;
+            for (k = 0; k < 3; k++)
+                boot[k] = pb[k];
+            for (k = 120; k < 510; k++)
+                boot[k] = pb[k];
+            if (wr_secs(0, boot, 1))
+                break;
+        } else {
+            if (rd32(pb + 508) != 0xAA550000UL || wr_secs(s, pb, 1))
+                break;
+        }
+    }
+    DosClose(fh);
+    if (s < 9) {
+        puts("Startcode-Datei unbrauchbar oder Schreibfehler.\n");
+        DosClose(hd);
+        return 3;
+    }
+    sum = boot_sum(0, &bad);            /* bad: alte Summe passt nicht   */
+    for (k = 0; k < 512; k += 4)
+        wr32(pb + k, sum);
+    if (wr_secs(11, pb, 1))
+        s = 0;
+    for (k = 0; k < 12 && s; k++)       /* Sicherung ab Sektor 12        */
+        if (rd_secs(k, pb, 1) || wr_secs(12 + k, pb, 1))
+            s = 0;
+    boot_sum(12, &bad);
+    DosClose(hd);
+    if (!s || bad) {
+        puts("Fehler beim Schreiben des Bootbereichs.\n");
+        return 3;
+    }
+    puts("Startcode f\x81r exFAT geschrieben.\n");
+    return 0;
+}
+#endif
+
 /* ---- Zusammenfassung ---------------------------------------------------- */
 static int kb_units;
 
@@ -1035,6 +1112,28 @@ void main(void)
 #else
             puts("/F ist in dieser Fassung abgeschaltet (exFAT nur lesend), "
                  "es wird nur gepr\x81" "ft.\n");
+#endif
+        }
+        else if (a[0] == '/' && up(a[1]) == 'B' && up(a[2]) == 'O') {
+#ifdef EXFAT_RW
+            /* /BOOT:Datei - Startcode schreiben (SYS) */
+            static char bf[FAPI_PATHLEN];
+            unsigned k = 0;
+            char *q = a;
+            while (*q && *q != ':' && *q != ' ')
+                q++;
+            if (*q == ':')
+                for (q++; *q && *q != ' ' && k < FAPI_PATHLEN - 1; )
+                    bf[k++] = *q++;
+            bf[k] = 0;
+            if (!k) {
+                puts("/BOOT:Datei fehlt.\n");
+                DosExit(3);
+            }
+            DosExit(do_boot(bf));
+#else
+            puts("/BOOT ist in dieser Fassung abgeschaltet (exFAT nur lesend).\n");
+            DosExit(3);
 #endif
         }
         else if (a[0] == '/' && up(a[1]) == 'V')

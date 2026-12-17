@@ -828,7 +828,7 @@ so.“). Zwei Plattenmodule (`IFS_CLASS_DISK`) wie `HPFS.IFS`, eigener
 Code nach den offenen Beschreibungen (ext4-Doku im Linux-Kernel,
 Microsofts exFAT-Spezifikation von 2019), kein fremder Code:
 
-- `IFS=EXT2.IFS` (`ifs/ext2.c`) hängt ext2, ext3 und ext4 ein (Linux,
+- `IFS=EXT.IFS` (`ifs/ext.c`) hängt ext2, ext3 und ext4 ein (Linux,
   Typ 83h): Superblock bei Byte 1024, Gruppendeskriptoren 32 oder 64
   Byte, Blöcke 1–4 KB, Inodes beliebiger Größe (Zweierpotenz). Dateien
   über den Extent-Baum (beliebige Tiefe) oder 12 direkte + einfach/
@@ -879,10 +879,10 @@ Microsofts exFAT-Spezifikation von 2019), kein fremder Code:
   Linux) spielt das Modul seit 12.12.2026 beim Einhängen nach, Stufe 2;
   ext3 schreibt seit 12.12.2026 mit eigenen Transaktionen im Journal,
   Stufe 3; ext4 bleibt nur lesend, ein
-  nicht sauber abgemeldetes ext2 prüft AUTOCHECK mit `UEXT2.EXE`
+  nicht sauber abgemeldetes ext2 prüft AUTOCHECK mit `UEXT.EXE`
   (CHKDSK für ext2/ext3 mit `/F`, Stufe 1b, 12.12.2026); Zeiten jetzt mit Zeitzone aus `TZ`,
   Schalter `/RO /UID:n /GID:n`). Für
-  zu große Dateien gilt die FAPI-Grenze 4 GB. Größe: `EXT2.IFS` 8,4 KB
+  zu große Dateien gilt die FAPI-Grenze 4 GB. Größe: `EXT.IFS` 8,4 KB
   (schreibend mit Journal 33,4 KB),
   `EXFAT.IFS` 7,2 KB, beide auf Diskette 4 und in `\DOS\SYSTEM` der
   Platte (`HDSYS4`; seit 12.12.2026 Diskette 5, `HDSYS5`), in CONFIG.SYS
