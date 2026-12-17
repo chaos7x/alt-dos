@@ -718,6 +718,17 @@ KLANGREC.EXE (apps/task_klangrec.c, eigener Thread für AUD_READ/
 AUD_WRITE) mit Symbol aus tools/mkicons.py, PROGMAN-/ddeprog-Gruppe Zubehör;
 gui/demo/mmtest.c. Treiber 286-tauglich prüfen (nur 8/16-Bit-Ports).
 
+(90) SYSINFO (main 971c361, 17.12.2026): Version aus build/atver.h,
+Fenster nach der längsten Zeile (`GuiGetTextExtent`, `GuiMoveWindow`),
+BIOS-Text ganz, ab 486 „FPU eingebaut“; CPUID-Erkennung (Name, Pentium
+III …) nur unter `#ifdef CPU386` – hier entfällt sie, der 286-Weg bleibt.
+(91) Alt+Tab wie Windows 3.1 (main e16b9ef, 17.12.2026): gui/user.c
+`cs_step`/`cs_draw`/`cs_poll` (Kasten mit Symbol und Titel, Wechsel beim
+Loslassen von Alt, `user_input` fragt den Umschaltzustand ab), Strg+Esc
+und `SC_TASKLIST` -> `taskmgr_key` (TASKMGR). Reiner C-Code; kommt mit
+der nächsten GUI-Übernahme. Prüfen, dass der 5.x-Kernel Alt+Tab und
+Strg+Esc durchreicht (main: nur Alt+Esc bleibt beim Kernel).
+
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
 dorthin baut per CI das Release `vX.Y` mit `--latest=false` („neueste“
