@@ -688,6 +688,21 @@ DRUCKMAN.EXE jetzt auf Diskette 5 – hier die Disketteneinteilung prüfen.
 Reiner C-Code, 286-tauglich; kommt mit der nächsten GUI-Übernahme
 (`gui/` ganz von main) mit, Programme apps/task_progman.c,
 apps/task_druckman.c einzeln.
+(88) Multimedia Stufe 1, Klang wie Windows 3.1 (main 4caf5d0, 17.12.2026,
+`docs/MULTIMEDIA.md` auf main; Multimedia kommt laut Nutzer noch in 5.6):
+CONTROL Bereich Klang (apps/task_control.c `a_klang`: Ereignisse aus
+`[sounds]`, WAV-Dateien, Test, Beep=), neuer Kernaufruf `sndPlaySound`
+hinten in gui/native.txt (`GuiPlaySound` in apps/atgui.c/.h), eigene
+Klänge aus tools/mkaudio.py (GLOCKE/HINWEIS/STOPP/FRAGE/STERN/ATSTART/
+ATENDE.WAV nach `\DOS`, auf main Diskette 5 über HDDOS5) mit Vorgaben in
+gui/ini.c `v_snd`, MessageBox spielt den Klang zum Symbol (gui/user.c),
+Beep=no macht MessageBeep still, Start-/Endeklang (gui/main.c `st_snd`,
+gui/mmsystem.c `mm_sysnd`), Tonthread `PRTYC_TIMECRITICAL` (auf 5.x
+kooperativ: prüfen, ob FAPI_PRTY dort wirkt, sonst weglassen),
+sndPlaySound ohne `AUD_SMALL`. Reiner C-Code, 286-tauglich; GUI-Teil
+kommt mit der nächsten GUI-Übernahme, CONTROL/atgui/mkaudio/build.sh
+einzeln. Die weiteren Stufen (Aufnahme, CD-Audio, AVI) folgen hier als
+eigene Punkte.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
