@@ -84,3 +84,63 @@ for i, (t, c, n, on) in enumerate(ev):
     r(0xB0 + c, (0x20 if on else 0) | (b << 2) | (fn >> 8), nxt - t)
 body = b''.join(regs)
 open(out + '/ODE.IMF', 'wb').write(struct.pack('<H', len(body)) + body)
+
+# ---- Systemklaenge (Klang der Systemsteuerung, WIN.INI [sounds]) --------
+# Eigene, hier berechnete Klaenge (keine fremden Dateien): 22050 Hz, 8 Bit
+# mono, nach \DOS. Vorgaben in gui/ini.c (v_snd).
+srate = 22050
+
+def note(n):
+    return 440 * 2 ** ((n - 69) / 12)
+
+def tone(buf, start, f, dur, amp=0.5, decay=4.0, parts=((1, 1),), attack=0.004):
+    s0 = int(start * srate)
+    n = int(dur * srate)
+    if len(buf) < s0 + n:
+        buf.extend([0.0] * (s0 + n - len(buf)))
+    for k in range(n):
+        t = k / srate
+        env = math.exp(-decay * t) * min(1.0, t / attack)
+        if k > n - 200:                   # sanft enden, kein Knacken
+            env *= (n - k) / 200
+        v = 0.0
+        for m, a in parts:
+            v += a * math.sin(2 * math.pi * f * m * t)
+        buf[s0 + k] += v * amp * env
+
+def save(name, buf):
+    peak = max(1e-9, max(abs(x) for x in buf))
+    g = 0.85 / peak if peak > 0.85 else 1.0
+    d = bytes(max(0, min(255, int(round(128 + x * g * 127)))) for x in buf)
+    w = wave.open(out + '/' + name, 'wb')
+    w.setnchannels(1); w.setsampwidth(1); w.setframerate(srate)
+    w.writeframes(d); w.close()
+
+glocke = ((1, 1), (2.76, 0.35), (5.4, 0.15))       # Glocke: unharmonisch
+weich = ((1, 1), (2, 0.3), (3, 0.12))
+
+b = []; tone(b, 0, note(88), 0.7, 0.6, 6.5, glocke)
+save('GLOCKE.WAV', b)                               # Standard
+b = []
+for n in (72, 76, 79):
+    tone(b, 0, note(n), 0.9, 0.3, 4.0, weich)
+save('HINWEIS.WAV', b)                              # Hinweis (Ausrufezeichen)
+b = []; tone(b, 0, note(67), 0.22, 0.45, 3, weich); tone(b, 0.2, note(62), 0.5, 0.5, 5, weich)
+tone(b, 0.2, note(55), 0.5, 0.3, 5, weich)
+save('STOPP.WAV', b)                                # Kritischer Abbruch
+b = []; tone(b, 0, note(72), 0.2, 0.45, 4, weich); tone(b, 0.17, note(79), 0.45, 0.45, 5, weich)
+save('FRAGE.WAV', b)                                # Frage
+b = []
+for i, n in enumerate((88, 91, 96)):
+    tone(b, i * 0.07, note(n), 0.45, 0.35, 8, glocke)
+save('STERN.WAV', b)                                # Sternchen (Information)
+b = []
+for i, n in enumerate((60, 64, 67, 72)):
+    tone(b, i * 0.12, note(n), 1.4 - i * 0.12, 0.22, 2.2, weich)
+tone(b, 0.48, note(76), 0.95, 0.18, 2.5, weich); tone(b, 0.48, note(48), 0.95, 0.22, 2.0, weich)
+save('ATSTART.WAV', b)                              # Start der Oberflaeche
+b = []
+for i, n in enumerate((72, 67, 64, 60)):
+    tone(b, i * 0.14, note(n), 1.2 - i * 0.14, 0.24, 2.8, weich)
+tone(b, 0.42, note(48), 0.8, 0.2, 3.0, weich)
+save('ATENDE.WAV', b)                               # Ende der Oberflaeche

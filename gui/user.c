@@ -5550,7 +5550,8 @@ short API MessageBox(HWND owner, LPCSTR text, LPCSTR cap, WORD type)
         EnableWindow(owner, 0);
     ShowWindow(h, 1);
     focus = h;
-    mb_result = 0;
+    mm_beep(type & 0x70);                       /* wie Windows: Klang zum */
+    mb_result = 0;                              /* Symbol (WIN.INI [sounds]) */
     while (!mb_result && wptr(h)) {
         if (cur_task >= 0) {
             if (!user_get_msg(&msg, 0, 0, 0, 1, 1)) {

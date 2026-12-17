@@ -35,7 +35,9 @@ vor dem Push noch einmal; gilt ebenso für `5.x`.
 
 6.6 zur Prüfung (16.12.2026, Fahrplan Schritt 3): Zweig `6.6` baut per CI
 die Testfassung `test-6.6`; Gesamttest und Funde in `docs/VERSIONEN.md`.
-`v6.6` erst nach Freigabe durch den Nutzer.
+`v6.6` erst nach Freigabe durch den Nutzer. Vorher kommt noch Multimedia
+(Entscheidung des Nutzers, 17.12.2026: Klang wie Windows 3.1, Aufnahme,
+CD-Audio, AVI; auch per Rückport in 5.6) – `docs/MULTIMEDIA.md`.
 
 AT-DOS 6.5 ist fertig (Entscheidung des Nutzers, 03.12.2026: „Mach die
 temp Verbesserung noch rein und gib dann die 6.5 frei“): Zweig `6.5` =
@@ -937,6 +939,7 @@ Was zu einer späteren Version gehört, nicht vorziehen, sondern nachfragen.
 | `docs/GUI-WIN16.md` | NE-Lader, GUI.EXE, Win16, Office, Drucken, WinG |
 | `docs/GUI-NATIV.md` | eigene GUI-Programme, Zeichenschicht, Tempo |
 | `docs/WIN16-TEST.md` | Testreihe Win16-API: Abdeckung, Vergleich mit Windows 3.1, Prüfsteine |
+| `docs/MULTIMEDIA.md` | Multimedia 6.6/5.6: Klang der Systemsteuerung, Systemklänge, Aufnahme, CD-Audio, AVI – Stufen und Stand |
 | `docs/WINHELP.md` | Hilfe WINHELP.EXE: HLP-Format, Anbindung über WinHelp()/GnHelpReq, Stufen, Stand |
 | `docs/REGISTRY.md` | Registry-Dienst |
 | `docs/REGEDIT.md` | REGEDIT.EXE: Kommandozeile, Textmodus, Fenster (6.x und 5.x umgesetzt 15.12.2026) |

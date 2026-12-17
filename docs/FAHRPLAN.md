@@ -26,8 +26,8 @@ noch gar nicht gibt (Schritt 4).
 |---|---|---|
 | 1 | Programmfehler und Funde | CorelDRAW, WS_FTP, 1-2-3, WordPerfect, Office In-Place, SDK/DDK, OLE2DISP |
 | 2 | Tempo und Speicher | PowerPoint gegen Windows 3.1, Optimierungsliste, FPU |
-| 3 | 6.6 freigeben, Rückport 5.x | Release 6.6, 6.5 als überholt, Win16-Schicht nach 5.x |
-| 4 | Lücken schließen | Multimedia, PCMCIA, Win32s, USB – alle vor 7.0 |
+| 3 | 6.6 freigeben, Rückport 5.x | Multimedia vorab (17.12.2026), Release 6.6, 6.5 als überholt, Win16-Schicht nach 5.x |
+| 4 | Lücken schließen | PCMCIA, Win32s, USB – alle vor 7.0 (Multimedia vorgezogen nach 3) |
 | 5 | Punkt auf dem I | Pixelreste der GDI-Tests, kosmetische Office-Reste |
 | 6 | 7.0 | 32 Bit, WOW, UEFI, kleine HAL |
 
@@ -97,6 +97,13 @@ Tempo), `docs/KERNEL.md` (Codesegmente).
 
 ### 3. 6.6 freigeben und Rückport nach 5.x
 
+- **Multimedia vor der Freigabe** (Entscheidung des Nutzers, 17.12.2026,
+  vorher Schritt 4): Klang der Systemsteuerung wie Windows 3.1,
+  Aufnahme, CD-Audio (MCI `cdaudio`, MSCDEX-Audio in der DOS-Box),
+  Video für Windows (AVI, MCI `avivideo`) und eigene Werkzeuge
+  (Klangrecorder, Medienwiedergabe) – noch in 6.6 und per Rückport in
+  5.6, bevor beide freigegeben werden. Stufen und Stand:
+  `docs/MULTIMEDIA.md`.
 - **6.6 freigeben** nach dem üblichen Muster (Testfassung `test-6.6`,
   dann Zweig `6.6` = Release `v6.6`, `docs/VERSIONEN.md`).
 - **6.5 als überholt kennzeichnen**: das GitHub-Release 6.5 bekommt den
@@ -116,10 +123,8 @@ fehlen. Entscheidung des Nutzers (15.12.2026): **alle vor 7.0**. Die
 Reihenfolge innerhalb dieses Schritts ist noch offen; zu jedem Punkt
 gibt es vor dem Code ein Konzept zur Freigabe.
 
-- **Multimedia**: CD-Audio (MCI `cdaudio`, in der DOS-Box die
-  MSCDEX-Audiofunktionen – heute fehlen beide, `docs/DOSBOX.md`) und
-  Video für Windows (AVI, MCI `avivideo`). Ton, MIDI und MCI-Grundlage
-  gibt es schon (MMSYSTEM, `docs/GUI-WIN16.md`).
+- **Multimedia**: vorgezogen in Schritt 3 (vor der Freigabe von 6.6/5.6,
+  `docs/MULTIMEDIA.md`).
 - **PCMCIA**: Kartenleser (Intel 82365SL und Verwandte), Socket- und
   Card-Services, damit Netz-, Modem- und Speicherkarten in Notebooks
   laufen.
