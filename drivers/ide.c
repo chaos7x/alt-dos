@@ -33,6 +33,7 @@
  * PARAMETERS (91h) eingestellt, damit Treiber und Controller sie teilen.
  */
 #include "drvlib.h"
+#include "drvinfo.h"
 #include "cdaudio.h"
 
 #define R_DATA      0
@@ -1075,6 +1076,16 @@ void strategy(void)
     struct drv_req __far *r = REQ;
 
     switch (r->cmd) {
+    case DRV_INFO:                      /* DDI, docs/DDI.md               */
+        drv_info_put(r, DRVC_DISK, bm_loc ? DRVB_PCI : DRVB_ISA,
+                     (chan[0].on || chan[1].on ? DRVF_IRQ : 0) |
+                     (bm_base[0] || bm_base[1] ? DRVF_DMA : 0) | DRVF_FLUSH |
+                     DRVF_EJECT | DRVF_CDAUDIO | DRVF_SUSPEND | DRVF_DEINIT,
+                     "IDE/ATAPI", chan[0].units || !chan[1].units ? 0x1F0 : 0x170,
+                     chan[0].units || !chan[1].units ? (chan[0].on ? 14 : 0)
+                                                     : (chan[1].on ? 15 : 0),
+                     0xFF, bm_loc ? bm_loc : 0xFFFF);
+        break;
     case DRV_INIT:
         devhlp_ptr = MK_FP(r->devhlp_sel, r->devhlp_off);
         init();

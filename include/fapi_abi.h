@@ -241,6 +241,11 @@ struct fapi_sysinfo {
                                        laufwerk), FAPI_ERR_NOTREADY (der
                                        Treiber kennt DRV_DEINIT nicht) */
 #define DRVL_IFS            1
+#define DRVL_DDI            3       /* CX = Platz, DX = struct drv_info
+                                       (include/drv.h, 44 Byte) -> 0,
+                                       FAPI_ERR_NOTREADY (Treiber ohne
+                                       DRV_INFO), FAPI_ERROR (Platz frei
+                                       oder ungueltig) - docs/DDI.md   */
 struct fapi_drvinfo {
     char           name[13];        /* "" = Platz frei                  */
     unsigned char  kind;            /* 0 frei, 1 Treiber, 2 IFS-Modul   */

@@ -140,6 +140,56 @@ static unsigned drv_all(unsigned char cmd)
     return n;
 }
 
+/* DRV_INFO (6.6, DDI, docs/DDI.md): einmal nach DRV_INIT fragen und in
+   einem Kernelsegment merken (NDRV Plaetze); spaeter nie mehr in den
+   Treiber, der dann vielleicht gerade schlaeft. version 0 = Treiber vor
+   der DDI. IFS-Module fragt kernel.c nicht. */
+static unsigned di_sel;
+void __far drv_info_load(int d)
+{
+    unsigned char __far *t;
+    unsigned k;
+
+    if (!di_sel && !(di_sel = kseg_alloc((unsigned long)NDRV * sizeof(struct drv_info))))
+        return;
+    t = MK_FP(di_sel, d * sizeof(struct drv_info));
+    for (k = 0; k < sizeof(struct drv_info); k++)
+        t[k] = 0;
+    pr.cmd = DRV_INFO;
+    pr.unit = 0;
+    pr.status = DRV_ERR_CMD;
+    pr.buf_sel = di_sel;
+    pr.buf_off = d * sizeof(struct drv_info);
+    pr.buf_phys = 0;
+    drv_far(DRVC_SEL(d), drv[d].entry, DRVD_SEL(d), KDATA, (unsigned)&pr);
+    if (pr.status != DRV_OK || (((struct drv_info __far *)t)->version >> 8) != 1)
+        for (k = 0; k < sizeof(struct drv_info); k++)
+            t[k] = 0;
+    else
+        ((struct drv_info __far *)t)->desc[sizeof(((struct drv_info *)0)->desc) - 1] = 0;
+}
+
+/* FAPI_DRIVER DRVL_DDI: Angaben von Platz d nach usel:p (struct drv_info)
+   -> 0, FAPI_ERR_NOTREADY (Treiber vor der DDI), FAPI_ERROR */
+unsigned __far drv_info_user(unsigned usel, unsigned d, unsigned p)
+{
+    unsigned char __far *s, __far *t;
+    unsigned k;
+
+    if (d >= NDRV || !drv[d].used || !segwr(usel) ||
+        (unsigned long)p + sizeof(struct drv_info) - 1 > (unsigned long)seglim(usel))
+        return FAPI_ERROR;
+    if (!di_sel)
+        return FAPI_ERR_NOTREADY;
+    s = MK_FP(di_sel, d * sizeof(struct drv_info));
+    if (!((struct drv_info __far *)s)->version)
+        return FAPI_ERR_NOTREADY;
+    t = MK_FP(usel, p);
+    for (k = 0; k < sizeof(struct drv_info); k++)
+        t[k] = s[k];
+    return 0;
+}
+
 /* DRV_GFX (6.6) an den Grafiktreiber (MGA.SYS): s >= 0 = Sitzung s
    steht eben im VESA-Modus mode vorn, s < 0 = das Bild geht gleich weg.
    Aus vgagfx.c (gfx_in/gfx_out), also im Kernel mit gesichertem

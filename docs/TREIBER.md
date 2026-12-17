@@ -800,6 +800,8 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   belegt, kein SUBST, nicht Z:) – zur Laufzeit liegen Lücken dazwischen.
   `DRVL_INFO` -> `struct fapi_drvinfo` (Name, Art, Geräte, Laufwerke
   als Bitmaske; ein IDE-CD erscheint bei IDE.SYS und bei ISO9660.IFS).
+  `DRVL_DDI` -> `struct drv_info` aus `DRV_INFO` (seit 17.12.2026, die
+  Plattentreiber; `docs/DDI.md`), DEVLOAD /L zeigt es als zweite Zeile.
   load_driver nimmt `resolve(current, …)` (mit Laufwerkssperre zur
   Laufzeit). Ein eigenes IFSLOAD gibt es nicht – DEVLOAD erkennt `.IFS`
   (wie modprobe für alle Module). Grenzen: NDRV 6, NIFSMOD 2 (dritter

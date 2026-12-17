@@ -19,6 +19,7 @@
  * Erst wenn das passt, bekommt die Karte einen Reset.
  */
 #include "drvlib.h"
+#include "drvinfo.h"
 #include "cdaudio.h"
 
 /* Register */
@@ -71,6 +72,7 @@ static unsigned nunits;
 static char line[128];                  /* 80 war bei IDE.SYS zu knapp  */
 static unsigned irq;                    /* 0 = keiner                    */
 static unsigned char irq_on, miss;
+static unsigned char dmach = 0xFF;      /* ISA-DMA (DRV_INFO)           */
 #define IRQ_WAIT    2                   /* Takte bis zum Blick auf die Mailbox */
 #define EV_MBOX     1
 static unsigned char cdb[12];
@@ -388,6 +390,9 @@ static void init(void)
     /* Konfiguration: DMA-Kanal, IRQ, eigene SCSI-ID */
     cmd_out(CMD_CONFIG);
     dma = (unsigned char)data_in();
+    for (k = 0; k < 8; k++)
+        if (dma & (1 << k))
+            dmach = (unsigned char)k;
     irqs = (unsigned char)data_in();        /* Bit 0-3: IRQ 9-12, 5/6: 14/15 */
     host = data_in() & 7;
     cmd_done();
@@ -727,6 +732,11 @@ void strategy(void)
     struct drv_req __far *r = REQ;
 
     switch (r->cmd) {
+    case DRV_INFO:                      /* DDI, docs/DDI.md               */
+        drv_info_put(r, DRVC_DISK, DRVB_ISA, (irq_on ? DRVF_IRQ : 0) | DRVF_DMA |
+                     DRVF_FLUSH | DRVF_MEDIA | DRVF_EJECT | DRVF_CDAUDIO | DRVF_DEINIT, "Adaptec AHA-154x (SCSI)", base,
+                     irq_on ? irq : 0, dmach, 0xFFFF);
+        break;
     case DRV_INIT:
         devhlp_ptr = MK_FP(r->devhlp_sel, r->devhlp_off);
         init();

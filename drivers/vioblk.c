@@ -20,6 +20,7 @@
  * Gebaut mit -zu wie alle Treiber: keine Adressen lokaler Variablen.
  */
 #include "drvlib.h"
+#include "drvinfo.h"
 #include "virtio.h"
 
 #define F_RO        0x00000020UL        /* VIRTIO_BLK_F_RO               */
@@ -35,6 +36,7 @@ static unsigned io[DRV_MAXUNITS], iq[DRV_MAXUNITS];
 static unsigned char ro[DRV_MAXUNITS], fl[DRV_MAXUNITS];
 static unsigned nunits;
 static volatile unsigned char irq_on;
+static unsigned v_loc = 0xFFFF;         /* erstes Geraet (DRV_INFO)       */
 static char line[100];
 
 static void v_irq(unsigned n)
@@ -98,6 +100,8 @@ static void init(void)
     for (i = 0; n < DRV_MAXUNITS && (loc = vio_find(0x1001, 0x1042, i)) != 0xFFFF; i++) {
         if (!(io[n] = vio_bar(loc)))
             continue;
+        if (v_loc == 0xFFFF)
+            v_loc = loc;
         hf = vio_begin(io[n], F_RO | F_FLUSH);
         e = vq_setup(io[n], 0, &q[n], 32);
         p = scat(line, "  VirtIO-Platte (PCI ");
@@ -205,6 +209,11 @@ void strategy(void)
     unsigned u;
 
     switch (r->cmd) {
+    case DRV_INFO:                      /* DDI, docs/DDI.md               */
+        drv_info_put(r, DRVC_DISK, DRVB_PCI, (irq_on ? DRVF_IRQ : 0) | DRVF_DMA |
+                     DRVF_FLUSH | DRVF_DEINIT, "VirtIO-Platte", io[0],
+                     irq_on ? iq[0] : 0, 0xFF, v_loc);
+        break;
     case DRV_INIT:
         devhlp_ptr = MK_FP(r->devhlp_sel, r->devhlp_off);
         init();

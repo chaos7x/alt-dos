@@ -24,6 +24,7 @@
  * DEVICE=NCR5380.SYS /P:340 prueft nur diese Adresse.
  */
 #include "drvlib.h"
+#include "drvinfo.h"
 #include "cdaudio.h"
 
 /* 5380-Register (ab Basis+8 beim T130B) */
@@ -652,6 +653,10 @@ void strategy(void)
     struct drv_req __far *r = REQ;
 
     switch (r->cmd) {
+    case DRV_INFO:                      /* DDI, docs/DDI.md               */
+        drv_info_put(r, DRVC_DISK, DRVB_ISA, DRVF_FLUSH | DRVF_MEDIA | DRVF_EJECT | DRVF_CDAUDIO | DRVF_DEINIT,
+                     "NCR 53C400 (Trantor T130B)", base, 0, 0xFF, 0xFFFF);
+        break;
     case DRV_INIT:
         devhlp_ptr = MK_FP(r->devhlp_sel, r->devhlp_off);
         init();

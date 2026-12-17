@@ -153,7 +153,9 @@ des Nutzers, 17.12.2026): nichts ändert seine Bedeutung, Neues nur
 hinten, Fähigkeiten statt Kartennamen. Neue 2D-Grafiktreiber melden
 sich mit `DH_GFXREG` und beantworten die `DDI_*`-Aufträge
 (`drivers/gfxddi.h`) – die GUI spricht nur `DISPLAY$` an, nie einen
-Treibernamen.
+Treibernamen. Neue Treiber beantworten außerdem `DRV_INFO` (13,
+`drivers/drvinfo.h`; Kernel fragt einmal nach `DRV_INIT`, DEVLOAD /L
+zeigt es; seit 17.12.2026 alle Plattentreiber).
 Treiber mit eigener Hardware beantworten `DRV_SUSPEND`/`DRV_RESUME`
 (8/9, APM-Schlaf, 6.6): Zustand sichern bzw. Chip neu aufsetzen; wer es
 nicht kennt, steht nach dem Aufwachen in POWER unter „Ohne

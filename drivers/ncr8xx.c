@@ -18,6 +18,7 @@
  * Gebaut mit -zu wie alle Treiber: keine Adressen lokaler Variablen.
  */
 #include "drvlib.h"
+#include "drvinfo.h"
 #include "cdaudio.h"
 
 /* ---- 32-Bit-Ports (386) ---------------------------------------------- */
@@ -591,6 +592,11 @@ void strategy(void)
     struct drv_req __far *r = REQ;
 
     switch (r->cmd) {
+    case DRV_INFO:                      /* DDI, docs/DDI.md               */
+        drv_info_put(r, DRVC_DISK, DRVB_PCI, (irq_on ? DRVF_IRQ : 0) | DRVF_DMA |
+                     DRVF_FLUSH | DRVF_MEDIA | DRVF_EJECT | DRVF_CDAUDIO | DRVF_DEINIT, "NCR/Symbios 53C8xx (SCSI)", io,
+                     irq_on ? irq : 0, 0xFF, ploc);
+        break;
     case DRV_INIT:
         devhlp_ptr = MK_FP(r->devhlp_sel, r->devhlp_off);
         init();

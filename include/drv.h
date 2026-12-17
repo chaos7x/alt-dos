@@ -77,6 +77,14 @@ struct drv_header {
                                        CD / kann es nicht), DRV_ERR_IO,
                                        DRV_ERR_NOTREADY. CDB baut
                                        drivers/cdaudio.h fuer alle        */
+#define DRV_INFO        13          /* 6.6, DDI (docs/DDI.md): buf_sel:buf_off
+                                       = struct drv_info (Ring-0-Zeiger,
+                                       genullt), der Treiber fuellt so viel,
+                                       wie er kennt -> DRV_OK. Der Kernel
+                                       fragt einmal nach DRV_INIT und merkt
+                                       es sich; nicht warten, keine Hardware
+                                       anfassen. DRV_ERR_CMD: Treiber vor
+                                       der DDI (Version 1 ohne Angaben)  */
 #define DRV_MAXUNITS    8
 
 #define DRV_OK          0
@@ -331,6 +339,42 @@ struct aud_req {
     unsigned short sel, off, len;   /* WRITE/INFO: Puffer des Programms */
     unsigned short result;
 };
+/* DRV_INFO: wer der Treiber ist und was er kann. Neues nur hinten, size
+   sagt, wie viel der Treiber kennt (DDI-Regeln, docs/DDI.md). */
+struct drv_info {
+    unsigned short version;         /* DRVI_VERSION                     */
+    unsigned short size;            /* gelieferte Byte                  */
+    unsigned char  cls;             /* DRVC_*                           */
+    unsigned char  bus;             /* DRVB_*                           */
+    unsigned short caps;            /* DRVF_*                           */
+    char           desc[32];        /* "Adaptec AHA-154x", mit 0         */
+    unsigned short io;              /* Basisport, 0 = keiner/MMIO       */
+    unsigned char  irq;             /* 0 = Abfragebetrieb               */
+    unsigned char  dma;             /* ISA-DMA-Kanal, FFh = keiner      */
+    unsigned short pci;             /* PCI-Ort (Bus << 8 | Geraet << 3 |
+                                       Funktion), FFFFh = kein PCI       */
+};
+#define DRVI_VERSION    0x0100      /* 1.0                              */
+#define DRVC_OTHER      0
+#define DRVC_DISK       1           /* Blockgeraete (Platte, CD, USB)    */
+#define DRVC_NET        2
+#define DRVC_DISPLAY    3
+#define DRVC_AUDIO      4
+#define DRVC_INPUT      5
+#define DRVB_OTHER      0
+#define DRVB_ISA        1
+#define DRVB_PCI        2           /* auch VirtIO                      */
+#define DRVB_USB        3
+#define DRVF_IRQ        0x0001      /* arbeitet mit Interrupt            */
+#define DRVF_DMA        0x0002      /* Busmaster oder ISA-DMA            */
+#define DRVF_FLUSH      0x0004      /* DRV_FLUSH                        */
+#define DRVF_MEDIA      0x0008      /* DRV_MEDIA                        */
+#define DRVF_EJECT      0x0010      /* DRV_EJECT                        */
+#define DRVF_CDAUDIO    0x0020      /* DRV_CDAUDIO                      */
+#define DRVF_SUSPEND    0x0040      /* DRV_SUSPEND/DRV_RESUME           */
+#define DRVF_DEINIT     0x0080      /* DRV_DEINIT (DEVLOAD /U)          */
+#define DRVF_IOCTL      0x0100      /* DRV_IOCTL                        */
+
 struct drv_ioc {
     unsigned char  cmd;             /* DRV_IOCTL                        */
     unsigned char  fn;              /* Funktion (je Treiber)            */

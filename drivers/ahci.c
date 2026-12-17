@@ -23,6 +23,7 @@
  * Gebaut mit -zu wie alle Treiber: keine Adressen lokaler Variablen.
  */
 #include "drvlib.h"
+#include "drvinfo.h"
 #include "cdaudio.h"
 
 /* ---- 32-Bit-Zugriffe auf die Register (Speicher) ---------------------- */
@@ -72,6 +73,7 @@ void mwr(void __far *p, unsigned lo, unsigned hi);
 static unsigned mm;                     /* Selektor der Register          */
 static unsigned long lin;               /* lineare = physische Basis      */
 static unsigned irq;
+static unsigned a_loc = 0xFFFF;         /* PCI-Ort (DRV_INFO)             */
 static volatile unsigned char irq_on;
 static char line[128];
 
@@ -346,6 +348,7 @@ static void init(void)
     cap = rd(CAP);
     pi = rd(PI);
     irq = (unsigned)pci_rd(loc, 0x3C) & 0xFF;
+    a_loc = loc;
     v = rd(VS);
 
     q = scat(line, "  AHCI ");
@@ -627,6 +630,10 @@ void strategy(void)
     unsigned u;
 
     switch (r->cmd) {
+    case DRV_INFO:                      /* DDI, docs/DDI.md               */
+        drv_info_put(r, DRVC_DISK, DRVB_PCI, (irq_on ? DRVF_IRQ : 0) | DRVF_DMA |
+                     DRVF_FLUSH | DRVF_MEDIA | DRVF_EJECT | DRVF_CDAUDIO | DRVF_DEINIT, "AHCI (SATA)", 0, irq_on ? irq : 0, 0xFF, a_loc);
+        break;
     case DRV_INIT:
         devhlp_ptr = MK_FP(r->devhlp_sel, r->devhlp_off);
         init();

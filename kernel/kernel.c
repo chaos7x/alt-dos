@@ -6612,6 +6612,8 @@ static int load_driver(const char *line, int is_ifs)
     drv[d].used |= (unsigned char)((req.count >> 6) & 2);  /* 80h: CD-Bloecke am Stueck */
     if (req.count & DRV_CNT_WMULTI)
         drv[d].used |= 4;               /* WRITE mit count Bloecken      */
+    if (!is_ifs)
+        drv_info_load(d);               /* DDI: wer, was (apm.c)          */
     if (is_ifs) {
         if (nifsmod < NIFSMOD) {
             ifsmod[nifsmod].drv = d;
@@ -7085,6 +7087,8 @@ static unsigned drv_fapi(unsigned usel, unsigned a1, unsigned a2, unsigned a3)
     int d, k, old, n;
     unsigned i;
 
+    if (a1 == DRVL_DDI)
+        return drv_info_user(usel, a2, a3);
     if (a1 == DRVL_INFO) {
         struct fapi_drvinfo __far *di = MK_FP(usel, a3);
         if (a2 >= NDRV || !user_ok(usel, a3, sizeof(*di), 1))

@@ -43,7 +43,7 @@ die Klassen unten setzen darauf auf.
 
 | Klasse | Schnittstelle | Ist | Maßnahme |
 |---|---|---|---|
-| Massenspeicher | `drv_req` READ/WRITE/MEDIA/EJECT/FLUSH | einheitlich (IDE, AHCI, AHA154X, AIC7XXX, NCR8XX, NCR5380, VIOBLK, VIOSCSI, UHCI) | als Version 1 festschreiben; Fähigkeiten gebündelt abfragbar machen (Stufe 3) |
+| Massenspeicher | `drv_req` READ/WRITE/MEDIA/EJECT/FLUSH, `DRV_INFO` | einheitlich (IDE, AHCI, AHA154X, AIC7XXX, NCR8XX, NCR5380, VIOBLK, VIOSCSI, UHCI) | Version 1 festgeschrieben; `DRV_INFO` **umgesetzt 17.12.2026** |
 | Netz | `include/net.h` (DH_NETREG … DH_NETKICK) | einheitlich, mit `version`/`size` und `NF_*` (13 Kartentreiber, TCPIP.SYS) | nur Doku; bleibt Version 1 |
 | Grafik (2D) | Grafik-DDI, `FAPI_DEVIOCTL` an `DISPLAY$` | **umgesetzt 17.12.2026** (MGA, W32, CIRRUS) | siehe unten |
 | Drucker | in GUI.EXE (`gui/print.c`) | kein Treibermodell, PCL/PostScript eingebaut | Druckertreiber-Schnittstelle (Stufe 2) |
@@ -62,11 +62,33 @@ was fehlt, ist nur:
 
 - Die Fähigkeiten stecken in Einzelbits von `count`/`bsize`; neue haben
   dort kaum noch Platz (`count` Bits 6/7 belegt, `bsize` Bits 0/12–15).
-  Vorschlag Stufe 3: ein Befehl `DRV_INFO` (13) mit `struct drv_info`
-  (`version`, `size`, Klasse, Fähigkeiten 16 Bit, Name, Bus/Port/IRQ zur
-  Anzeige); wer ihn nicht kennt (`DRV_ERR_CMD`), gilt als Version 1 mit
-  den heutigen Bits. Nutzen: MEM/SYSINFO/DEVLOAD zeigen Treiber einheitlich,
-  künftige Merkmale (48-Bit-LBA, TRIM, Sektoren 4 KB) ohne neue Bits.
+  Daher **`DRV_INFO` (13), umgesetzt 17.12.2026** (Wunsch des Nutzers):
+  `struct drv_info` in `include/drv.h` (44 Byte): `version`
+  (`DRVI_VERSION` 1.0), `size`, Klasse (`DRVC_DISK`, `_NET`, `_DISPLAY`,
+  `_AUDIO`, `_INPUT`), Bus (`DRVB_ISA`, `_PCI`, `_USB`), Fähigkeiten
+  (`DRVF_IRQ`, `_DMA`, `_FLUSH`, `_MEDIA`, `_EJECT`, `_CDAUDIO`,
+  `_SUSPEND`, `_DEINIT`, `_IOCTL`), Beschreibung (32 Zeichen), Port,
+  IRQ (0 = Abfragebetrieb), ISA-DMA (FFh = keiner), PCI-Ort.
+  - Der Kernel fragt **einmal direkt nach `DRV_INIT`** (`drv_info_load`
+    in `kernel/apm.c`) und merkt die Antwort in einem Kernelsegment
+    (NDRV Plätze). Später geht nie mehr eine Anfrage in den Treiber –
+    ein Plattentreiber kann mitten in einem Auftrag schlafen. Wer
+    `DRV_ERR_CMD` antwortet, gilt als Version 1 ohne Angaben (alle
+    Treiber außer den Plattentreibern, bis sie es lernen). IFS-Module
+    fragt er nicht (andere Befehlsnummern).
+  - Treiber: `drivers/drvinfo.h` `drv_info_put()`; AHA154X, AHCI,
+    AIC7XXX, IDE, NCR5380, NCR8XX, VIOBLK, VIOSCSI, UHCI.
+  - Programme: FAPI 58h `DRVL_DDI` (3): CX = Platz, DX = `struct
+    drv_info` -> 0, FAPI_ERR_NOTREADY (Treiber ohne `DRV_INFO`).
+    `DEVLOAD /L` zeigt darunter eine zweite Zeile („Adaptec AHA-154x
+    (SCSI), Port 334h, IRQ 11, DMA 6“).
+  - Neue Treiber jeder Klasse sollen `DRV_INFO` beantworten.
+  - Geprüft: QEMU (IDE an PIIX, AHCI, VirtIO-Platte, VirtIO-SCSI, UHCI
+    mit USB-Stick: jeweils Beschreibung, Port, IRQ bzw. Abfragebetrieb
+    – VIOBLK/UHCI teilten in QEMU IRQ 11 mit AHCI und liefen deshalb
+    ohne Interrupt, das zeigt DEVLOAD jetzt), 86Box asus386 mit
+    AHA-154xC („Port 334h, IRQ 11, DMA 6“ wie in der Konfiguration).
+    Größe: Plattentreiber je 200–310 Byte mehr, DGROUP Kernel +2 Byte.
 - `drv_req` wächst nicht; 48-Bit-LBA käme mit 7.0 als eigener Befehl.
 
 ### Netz
@@ -164,12 +186,17 @@ GUI. Vorschlag:
    CIRRUS umgestellt, GUI nur noch gegen die DDI.
 2. **Doku Rahmen, Massenspeicher, Netz** – erledigt mit diesem Dokument
    (keine Codeänderung nötig).
-3. **Massenspeicher `DRV_INFO`** – kleiner Schritt, alle Plattentreiber
-   bekommen ihn, MEM/SYSINFO zeigen ihn.
+3. **Massenspeicher `DRV_INFO`** – erledigt (17.12.2026), DEVLOAD /L
+   zeigt ihn; Netz-, Grafik- und Tontreiber können ihn nach und nach
+   lernen.
 4. **Druck-DDI** (Stufe 2) – PCL/PostScript als Module.
 5. Ton, Maus, Dateisysteme nach denselben Regeln beschreiben.
 
 ## Rückport 5.x
+
+`DRV_INFO`: `include/drv.h`, `drivers/drvinfo.h`, die neun
+Plattentreiber, `kernel/apm.c` (`drv_info_load`/`drv_info_user`),
+kernel.c (`load_driver`, `drv_fapi`), DEVLOAD.
 
 Grafik-DDI: `include/fapi_abi.h`, `drivers/gfxddi.h`, `kernel/apm.c`
 (`DISPLAY$`), W32.SYS/CIRRUS.SYS, `gui/gdi.c` `acc_setup` – alles

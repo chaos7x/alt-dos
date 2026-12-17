@@ -550,6 +550,8 @@ void __far apm_call(void *r, unsigned ax, unsigned bx, unsigned cx, int bios);  
 void __far apm_poll(void);                  /* apm.c: Ereignisse (aus tmr_poll) */
 unsigned __far apm_fapi(unsigned usel, unsigned fn, unsigned p, unsigned n);    /* FAPI_POWER */
 unsigned __far dev_ioctl(unsigned usel, unsigned p);   /* FAPI_DEVIOCTL (apm.c) */
+void __far drv_info_load(int d);            /* apm.c: DRV_INFO nach DRV_INIT */
+unsigned __far drv_info_user(unsigned usel, unsigned d, unsigned p);  /* DRVL_DDI */
 void __far ent_feed(unsigned sel, unsigned off, unsigned n);  /* DH_ENTROPY (apm.c) */
 unsigned __far drv_pages(unsigned op, unsigned sel, unsigned off);  /* DH_PAGES (apm.c) */
 unsigned __far irq_set(int d, unsigned irq, unsigned off);  /* DH_SETIRQ (apm.c) */

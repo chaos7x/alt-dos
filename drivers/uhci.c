@@ -27,6 +27,7 @@
  * Gebaut mit -zu wie alle Treiber: keine Adressen lokaler Variablen.
  */
 #include "drvlib.h"
+#include "drvinfo.h"
 
 unsigned inw(unsigned port);
 #pragma aux inw = "in ax,dx" __parm [__dx] __value [__ax];
@@ -824,6 +825,12 @@ void strategy(void)
     unsigned n;
 
     switch (r->cmd) {
+    case DRV_INFO:                      /* DDI, docs/DDI.md               */
+        drv_info_put(r, DRVC_DISK, DRVB_USB, (irq_on ? DRVF_IRQ : 0) | DRVF_DMA |
+                     DRVF_FLUSH | DRVF_MEDIA | DRVF_EJECT | DRVF_SUSPEND |
+                     DRVF_DEINIT, "USB-Massenspeicher (UHCI)", ctl_io[0],
+                     irq_on ? ctl_irq[0] : 0, 0xFF, 0xFFFF);
+        break;
     case DRV_INIT:
         devhlp_ptr = MK_FP(r->devhlp_sel, r->devhlp_off);
         init();

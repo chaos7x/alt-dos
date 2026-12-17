@@ -11,10 +11,49 @@
  */
 #include "fapi.h"
 #include "util.h"
+#include "../include/drv.h"
 
 static char args[FAPI_ARGLEN];
 static char name[FAPI_PATHLEN], path[FAPI_PATHLEN], line[FAPI_ARGLEN + FAPI_PATHLEN];
 static struct fapi_drvinfo di;
+static struct drv_info dd;              /* DDI: DRV_INFO des Treibers     */
+
+static void put_hex(unsigned v, int n)
+{
+    while (n--)
+        putc("0123456789ABCDEF"[(v >> (n * 4)) & 15]);
+}
+
+/* zweite Zeile: Beschreibung, Port, IRQ, DMA, PCI-Ort (docs/DDI.md) */
+static void put_ddi(unsigned i)
+{
+    if (DosDrvDdi(i, &dd) != 0 || !dd.desc[0])
+        return;
+    puts("  ");
+    puts(dd.desc);
+    if (dd.io) {
+        puts(", Port ");
+        put_hex(dd.io, dd.io > 0xFFF ? 4 : 3);
+        putc('h');
+    }
+    if (dd.irq) {
+        puts(", IRQ ");
+        put_num(dd.irq, 0, 0);
+    }
+    if (dd.dma != 0xFF) {
+        puts(", DMA ");
+        put_num(dd.dma, 0, 0);
+    }
+    if (dd.pci != 0xFFFF) {
+        puts(", PCI ");
+        put_hex(dd.pci >> 8, 2);
+        putc(':');
+        put_hex((dd.pci >> 3) & 31, 2);
+        putc('.');
+        put_num(dd.pci & 7, 0, 0);
+    }
+    puts("\r\n");
+}
 
 static void put_drives(unsigned long m)
 {
@@ -45,6 +84,7 @@ static void list(void)
         puts("  ");
         put_drives(di.drives);
         puts("\r\n");
+        put_ddi(i);
     }
 }
 
