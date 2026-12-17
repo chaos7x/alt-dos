@@ -599,7 +599,7 @@ Doppelklick, Eingabe oder Menü „Einstellungen“ öffnet einen Bereich:
 | Tastatur | Verzögerung, Wiederholrate (FAPI KbdRate, gleich zu spüren, Feld zum Probieren) | `[windows]` KeyboardDelay 0–3, KeyboardSpeed 0–31 |
 | Datum/Uhrzeit | DosSetDateTime, Eingabe im Format des Landes | – |
 | Land | Liste aus `apps/country.h` | `COUNTRY=` in X:\CONFIG.SYS (Zeile ersetzt oder angehängt), gilt nach dem Neustart |
-| Klang | Gesamt, Digital, FM (AudMixer, sofort hörbar), Warnton | `[windows]` Beep |
+| Klang | wie Windows 3.1: Ereignisse und WAV-Dateien zuordnen, Test, „Systemklänge aktivieren“; dazu Gesamt, Digital, FM (AudMixer, sofort hörbar) – `docs/MULTIMEDIA.md` | `[sounds]`, `[windows]` Beep |
 | Schriftarten | Liste mit Anzeigenamen wie Windows 3.1 („AT Sans Bold (TrueType)“, siehe unten): TrueType-Dateien in `\DOS\FONTS` und Einträge aus `[fonts]`; „Laden…“ startet COREFONT (im Fenster), Entfernen löscht die Datei bzw. nur den `[fonts]`-Schlüssel | WIN.INI `[fonts]` (nur lesen und Schlüssel entfernen) |
 | Drucker | Standarddrucker, Anschluss je eingebautem Drucker (Laser-, Farbdrucker), „Als Standarddrucker“ | `[windows]` device=, `[devices]`, `[PrinterPorts]` wie Windows 3.1 |
 
@@ -615,6 +615,7 @@ CreateDC, StartDoc, StartPage, EndPage, EndDoc und StretchDIBits
 (`GuiCreateDC(0, "", 0)` = Standarddrucker, `GuiStartDoc(dc, titel)`
 baut DOCINFO im gemeinsamen Segment, `GuiStretchDIBits` wie
 `GuiSetDIBitsToDevice` in Bändern); DeleteDC beendet wie bei Win16.
+Für den Klang (17.12.2026) sndPlaySound (`GuiPlaySound`).
 
 PROGMAN legt den Eintrag „Systemsteuerung“ in neuen Gruppen an (eine
 vorhandene PROGRAMM.INI bekommt ihn nicht von selbst).

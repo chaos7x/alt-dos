@@ -62,24 +62,31 @@ static WORD fmt_ok(const PCMWAVEFORMAT FAR *f)
 static int st_open(const PCMWAVEFORMAT FAR *f, BYTE who)
 {
     static struct fapi_audfmt af;
-    WORD seg;
+    WORD seg, big;
     if (fmt_ok(f))
         return WAVERR_BADFORMAT;
     af.rate = (WORD)f->nSamplesPerSec;
     af.channels = (BYTE)f->nChannels;
-    af.bits = (BYTE)f->wBitsPerSample | AUD_SMALL;
+    S->align = f->nChannels * (f->wBitsPerSample >> 3);
+    S->bps = (DWORD)f->nSamplesPerSec * S->align;
+    /* SB16.SYS: mit AUD_SMALL Abschnitt rate/32 Werte (512..8192 Byte),
+       sonst fest 4096 Byte, je vier davon. sndPlaySound (who 2) nimmt
+       den grossen Puffer, wo er laenger reicht: Systemklaenge brauchen
+       keine kurze Verzoegerung, stocken aber sonst, wenn die Oberflaeche
+       gerade viel zu tun hat (Startklang auf dem 386 in 86Box) */
+    seg = (WORD)(S->bps >> 5);
+    if (seg < 512) seg = 512;
+    if (seg > 8192) seg = 8192;
+    big = who == 2 && seg < 4096;
+    if (big)
+        seg = 4096;
+    af.bits = (BYTE)f->wBitsPerSample | (big ? 0 : AUD_SMALL);
     if (FAPI_FAILED(fapi_call(FAPI_AUDIO, AUD_OPEN, (WORD)&af, 0)))
         return WAVERR_BADFORMAT;
     S->owner = who;
     S->rate = af.rate;
     S->ch = af.channels;
     S->bits = (BYTE)f->wBitsPerSample;
-    S->align = S->ch * (S->bits >> 3);
-    S->bps = (DWORD)S->rate * S->align;
-    /* SB16.SYS: Abschnitt rate/32 Werte (512..8192 Byte), vier davon */
-    seg = (WORD)(S->bps >> 5);
-    if (seg < 512) seg = 512;
-    if (seg > 8192) seg = 8192;
     S->cap = (DWORD)seg * 3;
     S->backlog = S->rem = 0;
     S->last = mm_qticks();
@@ -949,8 +956,19 @@ static void mm_thr_start(void)
         seg_del(thr_ss);
         thr_ss = 0;
         glog("Tonthread: kein Platz - Ton nur aus der Hauptschleife");
-    } else
+    } else {
+        /* zeitkritisch wie die Audio-Threads von OS/2: sonst kam er auf
+           dem 386 (86Box) neben Hauptschleife und Programmen nur alle
+           ~150 ms dran, der kurze Vorrat (AUD_SMALL) lief leer und der
+           Klang stockte in Stuecken von 50 ms */
+        static struct fapi_prty pr;
+        pr.scope = PRTYS_THREAD;
+        pr.cls = PRTYC_TIMECRITICAL;
+        pr.delta = 0;
+        pr.id = r;
+        fapi_call(FAPI_PRTY, PRTY_SET, (WORD)&pr, 0);
         glogn("Tonthread: Thread ", r);
+    }
 }
 
 void mm_pump(void)
@@ -992,10 +1010,19 @@ static void mm_task_end_u(int t)
             i++;
 }
 
-/* MessageBeep: Klang aus WIN.INI, sonst Piepser */
+/* MessageBeep: Klang aus WIN.INI, sonst Piepser. Ohne "Systemklaenge
+   aktivieren" (WIN.INI [windows] Beep=no, Klang der Systemsteuerung) wie
+   Windows 3.1 ganz still */
+static const char __far k_beep[] = "Beep";
+static const char __far k_wnd[] = "windows";
+static const char __far k_yes[] = "yes";
 void mm_beep(WORD type)
 {
     const char *k = "SystemDefault";
+    char b[4];
+    GetProfileString(k_wnd, k_beep, k_yes, b, sizeof(b));
+    if ((b[0] | 0x20) == 'n' || b[0] == '0')
+        return;
     if (type == 0x10) k = "SystemHand";
     else if (type == 0x20) k = "SystemQuestion";
     else if (type == 0x30) k = "SystemExclamation";
@@ -1004,6 +1031,15 @@ void mm_beep(WORD type)
         sndPlaySound(k, SND_ASYNC | SND_NODEFAULT))
         return;
     fapi_call(FAPI_BEEP, 880, 80, 0);
+}
+
+/* Start und Ende der Oberflaeche (main.c): SystemStart nebenher,
+   SystemExit bis zum Ende abspielen - wie Windows 3.1 auch ohne
+   Beep=yes; ohne Karte oder Eintrag still */
+void mm_sysnd(LPCSTR key, int sync)
+{
+    if (mm_caps() && waveOutGetNumDevs() && mm_init() && !S->wo_open)
+        sndPlaySound(key, (sync ? 0 : SND_ASYNC) | SND_NODEFAULT);
 }
 
 /* ---- Zeit, Version, Kleinkram ----------------------------------------- */

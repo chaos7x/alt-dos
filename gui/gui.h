@@ -518,6 +518,7 @@ void  mm_task(int t);                            /* GetMessage: Rueckrufe */
 int   mm_has_work(int t);
 void  mm_task_end(int t);
 void  mm_beep(WORD type);
+void  mm_sysnd(LPCSTR key, int sync);
 int   path_find(LPCSTR name, LPSTR out, WORD n);
 int   timer_due_peek(int t);
 BOOL  API ShowWindow(HWND h, short cmd);

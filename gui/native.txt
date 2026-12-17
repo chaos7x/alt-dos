@@ -175,3 +175,5 @@ StartPage
 EndPage
 EndDoc
 StretchDIBits
+# Klang der Systemsteuerung (17.12.2026)
+sndPlaySound

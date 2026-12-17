@@ -632,6 +632,10 @@ short GuiMessageBox(HWND o, const char *t, const char *c, WORD ty)
     CALL(MessageBox); gw(o); gstr(t); gstr(c); gw(ty); return RW();
 }
 void GuiMessageBeep(WORD t) { BATCH(MessageBeep); gw(t); gv(); }
+BOOL GuiPlaySound(const char *name, WORD fl)
+{
+    CALL(sndPlaySound); gstr(name); gw(fl); return RW();
+}
 BOOL GuiExitWindows(void) { CALL(ExitWindows); gl(0); gw(0); return RW(); }
 BOOL GuiExitWindowsRc(WORD rc) { CALL(ExitWindows); gl(rc); gw(0); return RW(); }
 

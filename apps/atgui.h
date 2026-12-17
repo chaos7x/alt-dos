@@ -425,6 +425,14 @@ WORD  GuiSetTimer(HWND h, WORD id, WORD ms);
 BOOL  GuiKillTimer(HWND h, WORD id);
 short GuiMessageBox(HWND owner, const char *text, const char *cap, WORD type);
 void  GuiMessageBeep(WORD type);
+/* Klang abspielen wie sndPlaySound (MMSYSTEM): Datei oder Schluessel aus
+   WIN.INI [sounds], NULL haelt an; SND_* wie Windows */
+#define SND_SYNC      0x0000
+#define SND_ASYNC     0x0001
+#define SND_NODEFAULT 0x0002
+#define SND_LOOP      0x0008
+#define SND_NOSTOP    0x0010
+BOOL  GuiPlaySound(const char *name, WORD fl);
 BOOL  GuiExitWindows(void);
 BOOL  GuiExitWindowsRc(WORD rc);    /* EW_* (guiproto.h) */
 

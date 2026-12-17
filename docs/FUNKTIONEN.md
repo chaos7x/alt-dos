@@ -240,7 +240,8 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
 - Systemsteuerung (`CONTROL.EXE`, 6.6, eigener Entwurf, FX-Prozess):
   Farben (sechs Schemata), Maus (Doppelklick, Tasten tauschen), Tastatur
   (Verzögerung, Wiederholrate), Datum/Uhrzeit, Land (COUNTRY= in der
-  CONFIG.SYS), Klang (Lautstärke, Warnton), Schriftarten (Anzeigenamen wie
+  CONFIG.SYS), Klang (Ereignissen Klänge zuordnen wie Windows 3.1, eigene
+  Systemklänge, Lautstärke; `docs/MULTIMEDIA.md`), Schriftarten (Anzeigenamen wie
   Windows 3.1 aus der Schriftdatei bzw. WIN.INI `[fonts]`, TrueType in
   `\DOS\FONTS`, Core Fonts laden), Drucker (Standarddrucker, Anschluss
   je Drucker); Ablage in WIN.INI mit den Schlüsseln von

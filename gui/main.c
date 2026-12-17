@@ -240,7 +240,8 @@ WORD API WinExec(LPCSTR cmd, WORD show);
 void gui_main(void)
 {
     char *p, *q;
-    int any, t, isprg;
+    int any, t, isprg, busy = 0;
+    WORD st_snd = 0;
     gui_ds = SELOF((void FAR *)&gui_ds);
     {   /* Codesegmente der GUI: erstes (gcrt) bis letztes vor den fernen
            Daten - wlink legt alle CODE-Segmente vor FAR_DATA, main13_DATA
@@ -380,6 +381,7 @@ void gui_main(void)
         glogn("task_start ", t);
         DosExit(2);
     }
+    st_snd = 1;                                 /* Startklang, s. unten   */
     for (;;) {
         if (sd_req == 1) {                      /* Kernel faehrt herunter: */
             sd_req = 2;                         /* warten, bis alle Pro-   */
@@ -408,9 +410,20 @@ void gui_main(void)
                 continue;
             }
             any = 1;
-            if (wt[t].state == WT_RUN && user_task_has_work(t))
+            if (wt[t].state == WT_RUN && user_task_has_work(t)) {
                 task_run(t);
+                busy = 1;
+            }
         }
+        /* Klang zum Start (WIN.INI [sounds] SystemStart), sobald die
+           Shell nichts mehr zu tun hat - waehrend sie laedt, stockte er
+           auf dem 386 (86Box) */
+        if (st_snd && (!busy || ++st_snd > 200)) {
+            static const char __far k_st[] = "SystemStart";
+            st_snd = 0;
+            mm_sysnd(k_st, 0);
+        }
+        busy = 0;
         if (!any && !srv_pending())
             break;
         mm_pump();
@@ -421,6 +434,10 @@ void gui_main(void)
         gdi_flush();
         reg_idle();
         srv_idle();                             /* = DosSleep(10)       */
+    }
+    {   /* Klang zum Ende, ganz abspielen (Bild steht noch) */
+        static const char __far k_ex[] = "SystemExit";
+        mm_sysnd(k_ex, 1);
     }
     reg_done();
     gdi_done();
