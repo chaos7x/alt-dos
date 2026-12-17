@@ -24,6 +24,7 @@
 #define VIO_ACK
 #include "virtio.h"
 #include "../include/fapi_abi.h"
+#include "drvinfo.h"
 
 #define F_MULTI     0x00000002UL        /* VIRTIO_CONSOLE_F_MULTIPORT    */
 #define C_MAXP      4                   /* Konfiguration: max_nr_ports   */
@@ -336,6 +337,10 @@ void strategy(void)
     struct drv_req __far *r = REQ;
 
     switch (r->cmd) {
+    case DRV_INFO:                      /* DDI, docs/DDI.md               */
+        drv_info_put(r, DRVC_OTHER, DRVB_PCI, DRVF_IOCTL | DRVF_DEINIT, "VirtIO seriell",
+                     io, 0, 0xFF, 0xFFFF);
+        break;
     case DRV_INIT:
         devhlp_ptr = MK_FP(r->devhlp_sel, r->devhlp_off);
         init();

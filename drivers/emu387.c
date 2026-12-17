@@ -31,6 +31,7 @@
  */
 #include "drvlib.h"
 #include "fpcore.h"
+#include "drvinfo.h"
 
 typedef unsigned (*fent_t)(void __far *);
 extern fent_t fent_fn[5];
@@ -402,6 +403,9 @@ void strategy(void)
     struct drv_req __far *r = REQ;
 
     switch (r->cmd) {
+    case DRV_INFO:                      /* DDI, docs/DDI.md               */
+        drv_info_put(r, DRVC_OTHER, DRVB_OTHER, DRVF_SUSPEND, "x87-Emulator", 0, 0, 0xFF, 0xFFFF);
+        break;
     case DRV_INIT:
         devhlp_ptr = MK_FP(r->devhlp_sel, r->devhlp_off);
         init();

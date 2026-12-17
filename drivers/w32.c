@@ -40,6 +40,7 @@
 #include "drvlib.h"
 #include "../include/fapi_abi.h"
 #include "gfxddi.h"
+#include "drvinfo.h"
 
 unsigned long mul16(unsigned a, unsigned b);
 #pragma aux mul16 = "mul dx" __parm [__ax] [__dx] __value [__dx __ax] \
@@ -495,6 +496,10 @@ void strategy(void)
     struct drv_req __far *r = REQ;
 
     switch (r->cmd) {
+    case DRV_INFO:                      /* DDI, docs/DDI.md               */
+        drv_info_put(r, DRVC_DISPLAY, DRVB_OTHER, DRVF_IOCTL | DRVF_SUSPEND | DRVF_DEINIT,
+                     "Tseng ET4000/W32", 0x3C0, 0, 0xFF, 0xFFFF);
+        break;
     case DRV_INIT:
         devhlp_ptr = MK_FP(r->devhlp_sel, r->devhlp_off);
         init();

@@ -47,6 +47,7 @@
  */
 #include "drvlib.h"
 #include "../include/fapi_abi.h"     /* MOU_* */
+#include "drvinfo.h"
 
 #define RBR(b)  (b)                     /* Empfangspuffer (DLAB 0)      */
 #define DLL(b)  (b)                     /* Teiler unten (DLAB 1)        */
@@ -559,6 +560,11 @@ void strategy(void)
     struct drv_req __far *r = REQ;
 
     switch (r->cmd) {
+    case DRV_INFO:                      /* DDI, docs/DDI.md               */
+        drv_info_put(r, DRVC_INPUT, base || bus ? DRVB_ISA : DRVB_OTHER,
+                     DRVF_IRQ | DRVF_SUSPEND | DRVF_DEINIT,
+                     bus ? "Busmaus" : base ? "Serielle Maus" : "PS/2-Maus", base, irq, 0xFF, 0xFFFF);
+        break;
     case DRV_INIT:
         devhlp_ptr = MK_FP(r->devhlp_sel, r->devhlp_off);
         init();

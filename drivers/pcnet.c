@@ -29,6 +29,7 @@
  */
 #include "drvlib.h"
 #include "netlib.h"
+#include "drvinfo.h"
 
 /* Ports im WIO-Betrieb */
 #define APROM   0x00                    /* MAC in den ersten 6 Byte         */
@@ -745,6 +746,13 @@ void strategy(void)
     struct drv_req __far *r = REQ;
 
     switch (r->cmd) {
+    case DRV_INFO:                      /* DDI, docs/DDI.md               */
+#ifdef ISA                              /* PCNETISA.SYS: ISA-DMA, Busmaster */
+        NET_INFO(r, DRVB_ISA, DRVF_DMA, 0xFFFF);
+#else
+        NET_INFO(r, DRVB_PCI, DRVF_DMA, ploc);
+#endif
+        break;
     case DRV_INIT:
         devhlp_ptr = MK_FP(r->devhlp_sel, r->devhlp_off);
         init();

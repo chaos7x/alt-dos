@@ -43,6 +43,7 @@
 #include "drvlib.h"
 #include "../include/fapi_abi.h"
 #include "gfxddi.h"
+#include "drvinfo.h"
 
 unsigned long mrd(void __far *p);
 #pragma aux mrd = "push ecx" "mov ecx,es:[bx]" "mov ax,cx" "shr ecx,16" \
@@ -91,6 +92,7 @@ unsigned long mul16(unsigned a, unsigned b);
 
 static unsigned mm;                     /* Selektor der Register          */
 static unsigned dev, rev;
+static unsigned g_loc = 0xFFFF;         /* PCI-Ort (DRV_INFO)              */
 static unsigned scr_w, scr_h, pp;       /* Bild, Punkte je Zeile          */
 static unsigned long macc;              /* MACCESS fuer den Modus         */
 static unsigned char ready;             /* MGA_SETUP angenommen           */
@@ -770,6 +772,7 @@ static void init(void)
     for (i = 0; i < 4; i++)
         if ((loc = pci_find(0x102B, ids[i], 0)) != 0xFFFF)
             break;
+    g_loc = loc;
     if (loc == 0xFFFF) {
         dputs("  MGA.SYS: keine Matrox Millennium/Mystique gefunden\n");
         return;
@@ -829,6 +832,10 @@ void strategy(void)
     struct drv_req __far *r = REQ;
 
     switch (r->cmd) {
+    case DRV_INFO:                      /* DDI, docs/DDI.md               */
+        drv_info_put(r, DRVC_DISPLAY, DRVB_PCI, DRVF_IOCTL | DRVF_SUSPEND | DRVF_DEINIT,
+                     "Matrox Millennium/Mystique", 0, 0, 0xFF, g_loc);
+        break;
     case DRV_INIT:
         devhlp_ptr = MK_FP(r->devhlp_sel, r->devhlp_off);
         init();

@@ -19,6 +19,7 @@
  */
 #include "drvlib.h"
 #include "virtio.h"
+#include "drvinfo.h"
 
 #define SEED        64                  /* Byte je Abholung              */
 
@@ -103,6 +104,10 @@ void strategy(void)
     struct drv_req __far *r = REQ;
 
     switch (r->cmd) {
+    case DRV_INFO:                      /* DDI, docs/DDI.md               */
+        drv_info_put(r, DRVC_OTHER, DRVB_PCI, DRVF_SUSPEND | DRVF_DEINIT, "VirtIO Zufall",
+                     io, 0, 0xFF, 0xFFFF);
+        break;
     case DRV_INIT:
         devhlp_ptr = MK_FP(r->devhlp_sel, r->devhlp_off);
         init();

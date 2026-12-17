@@ -28,6 +28,7 @@
  */
 #include "drvlib.h"
 #include "netlib.h"
+#include "drvinfo.h"
 
 #define R_DATA      0x00                /* Fenster 1: FIFO                 */
 #define R_RXSTAT    0x08
@@ -498,6 +499,9 @@ void strategy(void)
     struct drv_req __far *r = REQ;
 
     switch (r->cmd) {
+    case DRV_INFO:                      /* DDI, docs/DDI.md               */
+        NET_INFO(r, DRVB_ISA, 0, 0xFFFF);
+        break;
     case DRV_INIT:
         devhlp_ptr = MK_FP(r->devhlp_sel, r->devhlp_off);
         init();

@@ -2201,7 +2201,7 @@ Neue Platten und Partitionen bekommen die nächsten freien Laufwerks-
 buchstaben, CD-Laufwerke ebenso, sobald ein CD-Dateisystem geladen ist.
 `DEVLOAD /L` zeigt die geladenen Treiber mit ihren Laufwerken (und
 darunter, was der Treiber über `DRV_INFO` meldet: Beschreibung, Port,
-IRQ, DMA, PCI-Ort; seit 17.12.2026 die Plattentreiber, `docs/DDI.md`),
+IRQ, DMA, PCI-Ort; seit 17.12.2026 alle Treiber, `docs/DDI.md`),
 `DEVLOAD /U Name` entlädt einen (wie `rmmod`) – nur wenn auf seinen
 Laufwerken nichts offen ist, kein Programm dort sein aktuelles Laufwerk
 hat, kein SUBST/JOIN darauf zeigt und (beim Tontreiber) kein Programm

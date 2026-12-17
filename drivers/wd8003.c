@@ -33,6 +33,7 @@
  */
 #include "drvlib.h"
 #include "netlib.h"
+#include "drvinfo.h"
 
 #define CR      0x00
 #define PSTART  0x01
@@ -764,6 +765,9 @@ void strategy(void)
     struct drv_req __far *r = REQ;
 
     switch (r->cmd) {
+    case DRV_INFO:                      /* DDI, docs/DDI.md               */
+        NET_INFO(r, DRVB_ISA, 0, 0xFFFF);
+        break;
     case DRV_INIT:
         devhlp_ptr = MK_FP(r->devhlp_sel, r->devhlp_off);
         init();

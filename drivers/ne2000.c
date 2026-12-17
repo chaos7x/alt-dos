@@ -22,6 +22,7 @@
  */
 #include "drvlib.h"
 #include "netlib.h"
+#include "drvinfo.h"
 
 #define CR      0x00
 #define PSTART  0x01
@@ -62,6 +63,7 @@
 #define I_RST   0x80
 
 static unsigned io, irq, w16, txpage, rxs, pstop;
+static unsigned n_loc = 0xFFFF;         /* PCI-Ort (NE2000-PCI), DRV_INFO  */
 static unsigned irq_on, rcr = 0x0C;     /* Rundruf + Mehrfach              */
 static unsigned char txbusy;
 static unsigned char mar[8] = { 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF };  /* Sammeladressen */
@@ -508,6 +510,7 @@ static void init(void)
                 if (probe(k) && read_prom()) {
                     found = 1;
                     pci = 1;
+                    n_loc = ploc;
                     want_irq = (unsigned)pci_rd(ploc, 0x3C) & 0xFF;
                     kind = "NE2000-PCI";
                 }
@@ -593,6 +596,9 @@ void strategy(void)
     struct drv_req __far *r = REQ;
 
     switch (r->cmd) {
+    case DRV_INFO:                      /* DDI, docs/DDI.md               */
+        NET_INFO(r, n_loc != 0xFFFF ? DRVB_PCI : DRVB_ISA, DRVF_SUSPEND, n_loc);
+        break;
     case DRV_INIT:
         devhlp_ptr = MK_FP(r->devhlp_sel, r->devhlp_off);
         init();

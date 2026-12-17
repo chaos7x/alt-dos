@@ -21,6 +21,7 @@
  */
 #include "drvlib.h"
 #include "netlib.h"
+#include "drvinfo.h"
 
 unsigned irq_save(void);
 #pragma aux irq_save = "pushf" "pop ax" "cli" __value [__ax];
@@ -356,6 +357,9 @@ void strategy(void)
     struct drv_req __far *r = REQ;
 
     switch (r->cmd) {
+    case DRV_INFO:                      /* DDI, docs/DDI.md               */
+        NET_INFO(r, DRVB_PCI, DRVF_DMA, ploc);
+        break;
     case DRV_INIT:
         devhlp_ptr = MK_FP(r->devhlp_sel, r->devhlp_off);
         init();

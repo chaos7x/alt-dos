@@ -32,6 +32,7 @@
  */
 #include "drvlib.h"
 #include "../include/fapi_abi.h"
+#include "drvinfo.h"
 
 #define BUFSZ   16384u
 #define NSEG    4               /* Abschnitte des Puffers (Zweierpotenz) */
@@ -1026,6 +1027,10 @@ void strategy(void)
     struct drv_req __far *r = REQ;
 
     switch (r->cmd) {
+    case DRV_INFO:                      /* DDI, docs/DDI.md               */
+        drv_info_put(r, DRVC_AUDIO, DRVB_ISA, DRVF_IRQ | DRVF_DMA | DRVF_DEINIT, name,
+                     base, irq, dma8, 0xFFFF);
+        break;
     case DRV_INIT:
         devhlp_ptr = MK_FP(r->devhlp_sel, r->devhlp_off);
         init();

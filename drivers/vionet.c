@@ -16,6 +16,7 @@
  */
 #include "drvlib.h"
 #include "netlib.h"
+#include "drvinfo.h"
 #include "virtio.h"
 
 #define F_MAC       0x00000020UL
@@ -238,6 +239,9 @@ void strategy(void)
     struct drv_req __far *r = REQ;
 
     switch (r->cmd) {
+    case DRV_INFO:                      /* DDI, docs/DDI.md               */
+        NET_INFO(r, DRVB_PCI, DRVF_DMA, ploc);
+        break;
     case DRV_INIT:
         devhlp_ptr = MK_FP(r->devhlp_sel, r->devhlp_off);
         init();

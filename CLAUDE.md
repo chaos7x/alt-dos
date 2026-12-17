@@ -155,7 +155,7 @@ sich mit `DH_GFXREG` und beantworten die `DDI_*`-Aufträge
 (`drivers/gfxddi.h`) – die GUI spricht nur `DISPLAY$` an, nie einen
 Treibernamen. Neue Treiber beantworten außerdem `DRV_INFO` (13,
 `drivers/drvinfo.h`; Kernel fragt einmal nach `DRV_INIT`, DEVLOAD /L
-zeigt es; seit 17.12.2026 alle Plattentreiber).
+zeigt es; seit 17.12.2026 alle Treiber).
 Drucker sind Druckmodule (`*.PDR`, NE-DLL ohne Datensegment,
 `include/pdi.h`, `pdr/`, seit 17.12.2026): neue Druckersprachen dort,
 nie in `gui/print.c`. Schnittstellen werden in 6.x festgezurrt und nach

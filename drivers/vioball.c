@@ -36,6 +36,7 @@
 #define VIO_ACK
 #include "virtio.h"
 #include "../include/fapi_abi.h"
+#include "drvinfo.h"
 
 #define F_TELL      0x00000001UL        /* VIRTIO_BALLOON_F_MUST_TELL_HOST */
 #define F_STATS     0x00000002UL        /* VIRTIO_BALLOON_F_STATS_VQ     */
@@ -252,6 +253,10 @@ void strategy(void)
     struct drv_req __far *r = REQ;
 
     switch (r->cmd) {
+    case DRV_INFO:                      /* DDI, docs/DDI.md               */
+        drv_info_put(r, DRVC_OTHER, DRVB_PCI, DRVF_IOCTL | DRVF_SUSPEND | DRVF_DEINIT,
+                     "VirtIO Ballon", io, 0, 0xFF, 0xFFFF);
+        break;
     case DRV_INIT:
         devhlp_ptr = MK_FP(r->devhlp_sel, r->devhlp_off);
         init();

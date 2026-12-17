@@ -54,7 +54,12 @@ die Klassen unten setzen darauf auf.
 | Netz | `include/net.h` (DH_NETREG … DH_NETKICK) | einheitlich, mit `version`/`size` und `NF_*` (13 Kartentreiber, TCPIP.SYS) | nur Doku; bleibt Version 1 |
 | Grafik (2D) | Grafik-DDI, `FAPI_DEVIOCTL` an `DISPLAY$` | **umgesetzt 17.12.2026** (MGA, W32, CIRRUS) | siehe unten |
 | Drucker | Druck-DDI 1.0, `include/pdi.h`, `*.PDR`-Module | **umgesetzt 17.12.2026** (PCL.PDR, PS.PDR) | siehe unten |
-| Ton, Maus, Dateisysteme | `DH_AUDREG`/`aud_req`, `DH_MOUREG`, `include/ifsmod.h` | je eine Schnittstelle | später nach denselben Regeln dokumentieren |
+| Ton, CD-Audio | `DH_AUDREG`/`aud_req` (`AR_*`), `DRV_CDAUDIO` | einheitlich (SB16; CD-Audio in allen CD-Treibern) | Ton-DDI 1.0 festgeschrieben, `DRV_INFO` (17.12.2026) |
+| Maus | `DH_MOUREG`/`DH_MOUEVENT` | einheitlich (MOUSE.SYS: PS/2, seriell, Bus) | Maus-DDI 1.0 festgeschrieben, `DRV_INFO` (17.12.2026) |
+| Tastatur | im Kernel (`kernel/kbd.c`) | kein Treiber | Entwurf `DH_KBDEVENT` für USB-Tastaturen (unten) |
+| Seriell | im Kernel (16550, `FAPI_COMCTL`), VIOSER über `DRV_IOCTL` | kein Treibermodell | Entwurf `DH_COMREG` (unten) |
+| USB | `UHCI.SYS` (Host + Massenspeicher in einem) | kein Treibermodell | Entwurf USB-DDI (Host-Treiber + Klassentreiber, unten) |
+| Dateisysteme | `include/ifsmod.h` (`IFS_CLASS_*`, `IFSM_*`) | einheitlich (HPFS, EXT, EXFAT, ISO9660) | später beschreiben |
 
 ### Massenspeicher
 
@@ -84,7 +89,11 @@ was fehlt, ist nur:
     Treiber außer den Plattentreibern, bis sie es lernen). IFS-Module
     fragt er nicht (andere Befehlsnummern).
   - Treiber: `drivers/drvinfo.h` `drv_info_put()`; AHA154X, AHCI,
-    AIC7XXX, IDE, NCR5380, NCR8XX, VIOBLK, VIOSCSI, UHCI.
+    AIC7XXX, IDE, NCR5380, NCR8XX, VIOBLK, VIOSCSI, UHCI, PCMCIA; seit
+    dem Durchgang der übrigen Klassen (17.12.2026, unten) **alle
+    Treiber**: SB16, MOUSE, die 13 Netzkarten (`NET_INFO` in
+    `drivers/netlib.h` nimmt Name, Port und IRQ aus `net_reg`), MGA,
+    W32, CIRRUS, VIOSER, VIORNG, VIOBAL, EMU387.
   - Programme: FAPI 58h `DRVL_DDI` (3): CX = Platz, DX = `struct
     drv_info` -> 0, FAPI_ERR_NOTREADY (Treiber ohne `DRV_INFO`).
     `DEVLOAD /L` zeigt darunter eine zweite Zeile („Adaptec AHA-154x
@@ -227,6 +236,64 @@ in der GUI. Seit der Druck-DDI (Entscheidung des Nutzers: jetzt auf
   selbst (Enable/Output/StretchBlt …) – viele Drucker auf einen Schlag,
   aber großer Aufwand und fremder Code; Vorschlag: höchstens später.
 
+### Übrige Klassen – Durchgang 17.12.2026
+
+Auftrag des Nutzers (17.12.2026, „Ja“): Ton/CD-Audio, Maus/Tastatur,
+seriell und USB nach den DDI-Regeln durchgehen und wo nötig nachziehen,
+alles noch in 6.x (Grundsatz oben).
+
+**Ton – Ton-DDI 1.0 (festgeschrieben).** `DH_AUDREG` (13) meldet den
+Treiber als Audiogerät, Aufträge kommen als `DRV_AUDIO` mit `struct
+aud_req` (`include/drv.h`): `AR_CHECK` … `AR_RECSTOP` (0–15) behalten
+ihre Nummern und Bedeutung, neue nur hinten. Fähigkeiten statt Namen
+gibt es schon: `AR_CAPS` -> `AUDCAP_*` (`include/fapi_abi.h`: OPL2/3,
+MPU-401, AWE, Aufnahme …), Name der Karte über `AR_INFO`. Neu nur
+`DRV_INFO` (Klasse `DRVC_AUDIO`, Port, IRQ, 8-Bit-DMA). Ein zweiter
+Tontreiber (AC'97, ES1371, HDA in 7.x) schreibt gegen genau diese
+Aufträge; FAPI 4Fh und MMSYSTEM ändern sich dafür nicht.
+**CD-Audio**: `DRV_CDAUDIO` mit `drivers/cdaudio.h` in allen
+CD-fähigen Plattentreibern, `DRVF_CDAUDIO` in `DRV_INFO` – festgeschrieben.
+
+**Maus – Maus-DDI 1.0 (festgeschrieben).** `DH_MOUREG` (9: Tasten, Art
+wie INT 33h 24h, IRQ) und `DH_MOUEVENT` (10: Tasten `MOU_*`, dx/dy in
+Mickeys aus der Interruptroutine) bleiben, wie sie sind; MOUSE.SYS
+beantwortet jetzt `DRV_INFO` (Klasse `DRVC_INPUT`, „PS/2-Maus“, „Serielle
+Maus“, „Busmaus“). Für ein Mausrad oder absolute Lage (Tablett, VirtIO-
+Eingabe, USB-HID) kommt ein **neuer** DevHlp hinten dazu
+(`DH_MOUEVENT2`: Tasten, dx, dy, Rad; Nummer erst mit dem ersten
+Abnehmer), `DH_MOUEVENT` bleibt.
+
+**Tastatur – Entwurf.** Die Tastatur gehört heute dem Kernel (IRQ 1,
+`kernel/kbd.c`, Belegungen aus `.KBL`); es gibt keinen Treiber, also
+auch nichts festzuschreiben. Sobald eine Tastatur nicht am
+Tastaturcontroller hängt (USB-HID, VirtIO-Eingabe), meldet ihr Treiber
+sich mit `DH_KBDEVENT`: BX = Scancode Satz 1 (mit E0h-Vorsatz als
+Wort), so dass Belegung, Sitzungswechsel, Strg+Alt+Entf und die Boxen
+(INT 9) ohne Änderung weiterlaufen – wie die USB-Tastaturemulation im
+BIOS, nur ohne SMI. Nummer und Code mit dem ersten HID-Treiber.
+
+**Seriell – Entwurf.** COM1–4 bedient der Kernel selbst (16550 im
+Abfragebetrieb, `com_io`, Einstellungen über `FAPI_COMCTL`, belegt von
+der seriellen Maus über `com_busy`); VIOSER spricht Programme über
+`DRV_IOCTL` an. Für Treiber mit eigenen Anschlüssen (USB-seriell,
+Mehrfachkarten, VirtIO-Konsole als COMn) später `DH_COMREG`: der
+Treiber meldet einen Anschluss mit Lesen/Schreiben/Einstellen als
+Ferneinsprüngen (wie `net_reg`, mit `version`/`size`), der Kernel
+hängt ihn als COM5.. ein; `FAPI_COMCTL` und `OF_COM` bleiben für
+Programme gleich.
+
+**USB – Entwurf USB-DDI.** `UHCI.SYS` ist heute Host-Treiber und
+Massenspeicher in einem. Für OHCI/EHCI und HID (Fahrplan Schritt 4)
+wird er geteilt, wie bei OS/2 und Windows: ein **Host-Treiber** je
+Controller (UHCI, OHCI, EHCI) meldet sich mit `DH_USBREG` und bietet
+Übertragungen an (Steuer-, Massen-, Interrupt-Übertragung als
+Auftragsblock mit `version`/`size`, Fertigmeldung über Rückruf),
+**Klassentreiber** (Massenspeicher, HID-Tastatur/-Maus über
+`DH_KBDEVENT`/`DH_MOUEVENT`, Hub) melden sich für Klassen-/Gerätekennungen
+an und bekommen neue Geräte zugeteilt. Die Aufteilung ist größer als
+ein Nachziehen; sie gehört zum USB-Schritt des Fahrplans und kommt dort
+als eigenes Konzept, festgezurrt noch in 6.x.
+
 ## Reihenfolge
 
 1. **Grafik** – erledigt (17.12.2026): Version 1.0, `DISPLAY$`, MGA/W32/
@@ -238,15 +305,22 @@ in der GUI. Seit der Druck-DDI (Entscheidung des Nutzers: jetzt auf
    lernen.
 4. **Druck-DDI** – erledigt (17.12.2026, auf `main`, kommt mit 6.7):
    PCL.PDR und PS.PDR.
-5. Ton/CD-Audio, Maus/Tastatur, seriell, USB und Dateisysteme nach
-   denselben Regeln durchgehen und wo nötig nachziehen (Auftrag des
-   Nutzers, 17.12.2026) – alles noch in 6.x, siehe Grundsatz oben.
+5. Ton/CD-Audio, Maus/Tastatur, seriell, USB durchgegangen (17.12.2026):
+   Ton- und Maus-DDI 1.0 festgeschrieben, `DRV_INFO` in allen Treibern;
+   Tastatur (`DH_KBDEVENT`), seriell (`DH_COMREG`) und USB-DDI als
+   Entwürfe oben, umgesetzt mit ihrem ersten Abnehmer, noch in 6.x.
+6. Dateisysteme (`ifsmod.h`) nach denselben Regeln beschreiben.
 
 ## Rückport 5.x
 
 `DRV_INFO`: `include/drv.h`, `drivers/drvinfo.h`, die neun
 Plattentreiber, `kernel/apm.c` (`drv_info_load`/`drv_info_user`),
 kernel.c (`load_driver`, `drv_fapi`), DEVLOAD.
+
+`DRV_INFO` aller Treiber: SB16, MOUSE, 13 Netzkarten (`NET_INFO` in
+`drivers/netlib.h`, NE2000 merkt `n_loc`), MGA (`g_loc`), W32, CIRRUS,
+VIOSER, VIORNG, VIOBAL, EMU387 – je ein `case DRV_INFO` und
+`#include "drvinfo.h"`.
 
 Druck-DDI: `include/pdi.h`, `pdr/` (PCL.PDR, PS.PDR, Bau in build.sh,
 HDSYS3), `gui/pdi.c`, `gui/pdev.h`, `gui/print.c`, `fd_e` in
