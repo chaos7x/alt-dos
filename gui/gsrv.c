@@ -447,16 +447,17 @@ static void px_connect(WORD sel)
 
 void srv_init(void)
 {
+    WORD rc;
     px_sel = seg_new(NWT * sizeof(struct px));
     if (!px_sel)
         return;
     fmemset(MKFP(px_sel, 0), 0, NWT * sizeof(struct px));
     fmemset((void FAR *)&sq, 0, sizeof(sq));
     sq.order = QUE_FIFO;
-    if (!DosQueue(QUEUE_CREATE, &sq, GN_QUEUE))
+    if ((rc = DosQueue(QUEUE_CREATE, &sq, GN_QUEUE)) == 0)
         srv_hq = sq.hq;
-    else
-        glog("GN: Warteschlange \\QUEUES\\ATGUI nicht angelegt");
+    else                                /* Fehlercode mit ins Protokoll  */
+        glogn("GN: Warteschlange \\QUEUES\\ATGUI nicht angelegt, Fehler (hex) ", rc);
 }
 
 /* einen gelesenen Eintrag (sq) verteilen */
