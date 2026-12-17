@@ -5417,6 +5417,19 @@ static const char __far s_s8f[] = "Bildschirm: kein Speicher fuer das Schattenbi
 static struct fapi_vesamode vm;
 static WORD vmem0;                      /* Bildspeicher bei der 1. Wahl  */
 static const char __far s_vmem[] = "Bildschirm: BIOS meldet jetzt mehr Bildspeicher, neue Wahl, KB (hex) ";
+/* Spur fuer den Wechsel zur Laufzeit (vom Nutzer gemeldet: Matrox
+   Millennium II lehnt 1024x768 mit 32 Bit ab, ohne Meldung im GUI.LOG,
+   17.12.2026): jeder Modus der gesuchten Groesse mit Bit und Art */
+static BYTE vm_diag;
+static const char __far s_vmc[] = "Bildschirm:  Kandidat Nr./Modus/Bit/Art/Zeile (hex) ";
+static void vm_log(WORD i)
+{
+    glogfn(s_vmc, i);
+    glogfn(s_vmc, vm.mode);
+    glogfn(s_vmc, vm.bpp);
+    glogfn(s_vmc, vm.model);
+    glogfn(s_vmc, vm.pitch);
+}
 static int vesa_pick(WORD w, WORD h, BYTE bits)
 {
     WORD i, k, has15 = 0, ver = 0;
@@ -5433,6 +5446,8 @@ static int vesa_pick(WORD w, WORD h, BYTE bits)
                 vmem0 = vm.mem_kb;
             if (vm.bpp == 15)
                 has15 = 1;
+            if (vm.width == w && vm.height == h && bits == 32 && vm_diag)
+                vm_log(i);              /* Wechsel zur Laufzeit: Kandidaten */
             if (vm.width == w && vm.height == h && vm.bpp == b &&
                 (vm.model & 0x7F) == (bits == 8 ? 4 : 6)) {
                 if (FAPI_FAILED(VioVesa(VESA_SETNS, vm.mode, &vm))) {
@@ -5518,6 +5533,8 @@ static int gdi_setup(WORD want, WORD ww, WORD hh)
         return -1;
     phys = VioGetPhysBuf();
     if (FAPI_FAILED(phys)) {
+        static const char __far s_pbf[] = "Bildschirm: VioGetPhysBuf abgelehnt, Breite (hex) ";
+        glogfn(s_pbf, scr_w);
         VioSetGfx(0);
         return -1;
     }
@@ -5565,12 +5582,20 @@ int gdi_mode(WORD want, WORD ww, WORD hh)
 {
     WORD ow = scr_w, oh = scr_h, oc = BPPV;
     int p, r = 0;
+    static const char __far s_cd[] = "Bildschirm: Wechsel auf Bit/Breite/Hoehe (hex) ";
+    glogfn(s_cd, want);
+    glogfn(s_cd, ww);
+    glogfn(s_cd, hh);
+    vm_diag = 1;
     s8_free();
     for (p = 0; p < 4; p++)
         if (pl[p]) { seg_del(pl[p]); pl[p] = 0; }
     VioSetGfx(0);
     if (gdi_setup(want, ww, hh) || want != (WORD)BPPV ||
         (b8 && (scr_w != (short)ww || scr_h != (short)hh))) {
+        static const char __far s_cdf[] = "Bildschirm: Wechsel nicht moeglich, zurueck auf Bit (hex) ";
+        glogfn(s_cdf, oc);
+        vm_diag = 0;
         r = 1;
         s8_free();
         for (p = 0; p < 4; p++)
@@ -5579,6 +5604,7 @@ int gdi_mode(WORD want, WORD ww, WORD hh)
         if (gdi_setup(oc, ow, oh) && gdi_setup(4, 640, 480))
             return -1;
     }
+    vm_diag = 0;
     bmgen++;                            /* Symbolspeicher: anderes Format */
     for (p = 0; p < 256; p++)
         rc_ok[p] = 0;
