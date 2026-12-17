@@ -114,9 +114,13 @@ static int zr_add(unsigned long b)
 }
 
 /* naechster freier Datenblock (der Reihe nach) -> Block, 0 = voll */
+static unsigned long (*f_hook)(void);           /* UEXTCV: eigene Wahl   */
+
 static unsigned long f_alloc(void)
 {
     unsigned long gs;
+    if (f_hook)
+        return f_hook();
     while (f_g < ngrp) {
         gs = g_start(f_g);
         if (f_cur < gs + g_meta(f_g))

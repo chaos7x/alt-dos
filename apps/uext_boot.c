@@ -86,19 +86,18 @@ static int bt_gdwrite(void)
     return 0;
 }
 
-static int do_boot(const char *file)
-{
-    static struct fapi_fsinfo bfi;
-    unsigned h, len, nb, k, j;
-    unsigned long sz, ser;
-    int r;
+static int bt_inst(unsigned long hidden, unsigned len);
 
+/* EXTBOOT.BIN nach bt lesen -> Laenge, 0 = Fehler (gemeldet) */
+static unsigned bt_load(const char *file)
+{
+    unsigned h, len;
     h = DosOpen(file);
     if (FAPI_FAILED(h)) {
         puts("Startcode nicht gefunden: ");
         puts(file);
         puts("\n");
-        return 3;
+        return 0;
     }
     len = DosRead(h, bt, BT_MAX + 1);
     DosClose(h);
@@ -106,13 +105,33 @@ static int do_boot(const char *file)
         bt[1024] != 'E' || bt[1025] != 'X' || bt[1026] != 'T' || bt[1027] != 'L' ||
         bt[512] != 'M' || bt[513] != 'U') {
         puts("Der Startcode (EXTBOOT.BIN) ist kaputt oder zu gross.\n");
-        return 3;
+        return 0;
     }
+    return len;
+}
+
+static int do_boot(const char *file)
+{
+    static struct fapi_fsinfo bfi;
+    unsigned len = bt_load(file);
+    if (!len)
+        return 3;
     if (DosQFSInfo(drive, &bfi))
         return 3;
     fix = 1;
     if (open_vol(DRV_OPEN_LOCK))
         return 3;
+    return bt_inst(bfi.hidden, len);
+}
+
+/* Startcode in bt (len Byte) auf das gesperrte Laufwerk hd schreiben,
+   hidden = Partitionsanfang; schliesst hd -> 0 ok, 3 Fehler */
+static int bt_inst(unsigned long hidden, unsigned len)
+{
+    unsigned nb, k, j;
+    unsigned long sz, ser;
+    int r;
+
     r = read_sb();
     if (r) {
         puts(r == 1 ? "Kein ext2/ext3-Datentr\x84ger.\n"
@@ -191,7 +210,7 @@ static int do_boot(const char *file)
     if (ino_write(5) || bt_gdwrite())
         goto ioerr;
     /* BPB des Startcodes: Partitionsanfang, Seriennummer, Bezeichnung */
-    wr32(bt + 28, bfi.hidden);
+    wr32(bt + 28, hidden);
     ser = be32(sb + 104);
     wr32(bt + 39, ser);
     for (k = 0, j = 1; k < 11; k++) {

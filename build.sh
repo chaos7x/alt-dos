@@ -353,7 +353,7 @@ wcc $CFLAGS -DRC_SEGDS -DRC_NO_OEM -fo=$B/regcli_s.o apps/regcli.c  # dasselbe, 
 wcc $CFLAGS -fo=$B/polcli.o apps/polcli.c    # Richtlinien lesen (CMD, TASKMAN, TASKMGR, SNTP)
 wcc $CFLAGS -fo=$B/hlpfile.o apps/hlpfile.c  # Hilfedateien lesen (WINHELP)
 wcc $CFLAGS -fo=$B/regedit_g.o apps/regedit_g.c  # REGEDIT in der Oberflaeche (docs/REGEDIT.md)
-for t in cmd keyb a b c mem more find grep less chkdsk ufat ufat32 uhpfs uexfat uext $UTILAPPS; do
+for t in cmd keyb a b c mem more find grep less chkdsk ufat ufat32 uhpfs uexfat uext uextcv $UTILAPPS; do
     U=""
     case " $UTILAPPS " in *" $t "*) U="file $B/util.o" ;; esac
     case " $ARCAPPS " in *" $t "*) U="$U file $B/flate.o file $B/arcutil.o file $B/arc386.o" ;; esac
@@ -365,6 +365,7 @@ for t in cmd keyb a b c mem more find grep less chkdsk ufat ufat32 uhpfs uexfat 
     [ $t = sntp ] && U="$U file $B/tz.o file $B/arcutil.o"
     [ $t = net ] && U="$U file $B/tz.o file $B/arcutil.o"
     [ $t = net1 ] && U="$U file $B/tz.o"
+    [ $t = uextcv ] && U="$U file $B/tz.o"   # TZ fuer FAT -> ext
     [ $t = wget -o $t = curl ] && U="$U file $B/tls.o file $B/pki.o file $B/sha512.o file $B/sha5386.o file $B/rnd.o file $B/crypto.o file $B/crypt386.o"
     case " ssh sftp " in *" $t "*) U="$U file $B/ssh.o file $B/ed25519.o file $B/pki.o file $B/sha512.o file $B/sha5386.o file $B/rnd.o file $B/crypto.o file $B/crypt386.o" ;; esac
     [ $t = smbcli ] && U="$U file $B/smb3c.o file $B/sha512.o file $B/sha5386.o file $B/krb5.o file $B/krbcrypt.o file $B/rnd.o file $B/crypto.o file $B/crypt386.o file $B/arcutil.o"
@@ -462,7 +463,7 @@ icons_of() {
     for n in $N; do R="$R${R:+,}$B/icons/$n.ICO"; done
     echo "$R"
 }
-for t in cmd keyb a b c mem more find grep less chkdsk ufat ufat32 uhpfs uexfat uext $UTILAPPS; do
+for t in cmd keyb a b c mem more find grep less chkdsk ufat ufat32 uhpfs uexfat uext uextcv $UTILAPPS; do
     L=""
     case " $LFNAPPS " in *" $t "*) L="--lfn" ;; esac
     case " $BINDAPPS " in *" $t "*) L="$L --bind=$B/dstub.bin,$B/dstub.map" ;; esac
@@ -714,7 +715,7 @@ HDSYS3=""
 # kam die CA-Liste CACERT.PEM (TLS, MPL-2.0) hierher; seit 17.12.2026
 # abends auch EXT.IFS auf Diskette 1 (SETUP bietet ext ohne
 # Diskettenwechsel an, Entscheidung des Nutzers), dafuer FC.EXE hierher
-HDSYS5="$B/task_net1.exe NET1.EXE  $B/task_regsrv.exe REGSRV.EXE  $B/ifs_exfat.ifs EXFAT.IFS  $B/task_uexfat.exe UEXFAT.EXE  $B/drv_w32.sys W32.SYS  $B/drv_cirrus.sys CIRRUS.SYS  $B/drv_emu387.sys EMU387.SYS  $B/cacert.pem CACERT.PEM"
+HDSYS5="$B/task_net1.exe NET1.EXE  $B/task_uextcv.exe UEXTCV.EXE  $B/task_regsrv.exe REGSRV.EXE  $B/ifs_exfat.ifs EXFAT.IFS  $B/task_uexfat.exe UEXFAT.EXE  $B/drv_w32.sys W32.SYS  $B/drv_cirrus.sys CIRRUS.SYS  $B/drv_emu387.sys EMU387.SYS  $B/cacert.pem CACERT.PEM"
 # Startcode fuer exFAT (SYS ueber UEXFAT /BOOT) nur im Bau mit EXFAT_RW:
 # ein Startlaufwerk muss beschreibbar sein (docs/EXFAT-BOOT.md, 17.12.2026)
 [ -n "$XFRW" ] && HDSYS5="$HDSYS5  $B/exfatboot.bin EXFATBOO.BIN"

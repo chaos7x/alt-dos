@@ -231,12 +231,14 @@ static unsigned long unix_now(void)
 }
 
 /* ---- Sektoren (DRV_OPEN_LBA: Stelle = Sektor) --------------------------- */
+static unsigned long boff;                       /* Versatz (UEXTCV)     */
+
 static int rd_secs(unsigned long lba, void *buf, unsigned k)
 {
     static unsigned long pos;
     if (lba >= n || lba + k > n)
         return -1;
-    pos = lba;
+    pos = lba + boff;
     if (DosSeek(hd, &pos))
         return -1;
     return DosRead(hd, buf, k << 9) == (k << 9) ? 0 : -1;
@@ -247,7 +249,7 @@ static int wr_secs(unsigned long lba, void *buf, unsigned k)
     static unsigned long pos;
     if (!fix || lba >= n || lba + k > n)
         return -1;
-    pos = lba;
+    pos = lba + boff;
     if (DosSeek(hd, &pos))
         return -1;
     if (DosWrite(hd, buf, k << 9) != (k << 9)) {
@@ -1976,6 +1978,9 @@ static int do_check(void)
 
 #include "uext_fmt.c"
 #include "uext_boot.c"
+#ifdef UEXT_CV
+#include "uext_conv.c"
+#endif
 
 static char bfile[FAPI_PATHLEN];
 
@@ -1983,6 +1988,9 @@ void main(void)
 {
     char *a = args;
     int fmt = 0, quick = 0;
+#ifdef UEXT_CV
+    int conv = 0;
+#endif
 
     drive = DosQCurDisk();
     DosGetArgs(args);
@@ -2001,6 +2009,10 @@ void main(void)
         }
         else if (a[0] == '/' && up(a[1]) == 'F' && up(a[2]) == 'O')
             fmt = 1;
+#ifdef UEXT_CV
+        else if (a[0] == '/' && up(a[1]) == 'C' && up(a[2]) == 'O')
+            conv = 1;                   /* /CONVERT (uext_conv.c)       */
+#endif
         else if (a[0] == '/' && up(a[1]) == 'F' && up(a[2]) == 'S' && a[3] == ':')
             f_ext3 = a[4] && a[5] && a[6] && a[7] == '3';   /* /FS:EXT3 */
         else if (a[0] == '/' && up(a[1]) == 'F' && a[2] == ':')
@@ -2021,6 +2033,10 @@ void main(void)
         while (*a && *a != ' ')
             a++;
     }
+#ifdef UEXT_CV
+    if (conv)
+        DosExit(do_conv(bfile[0] ? bfile : 0));
+#endif
     if (fmt)
         DosExit(do_format(quick));
     if (bfile[0])

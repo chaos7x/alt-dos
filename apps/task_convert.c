@@ -7,6 +7,8 @@
  *   CONVERT Laufwerk: /LFN:VFAT | /LFN:EA   lange Namen umwandeln
  *   CONVERT Laufwerk: /FS:HPFS         FAT12/16/32 -> HPFS (uhpfs_conv.c, 6.6)
  *   CONVERT Laufwerk: /FS:FAT16|FAT32 [/NOEA]  HPFS -> FAT (uhpfs_tofat.c)
+ *   CONVERT Laufwerk: /FS:EXT2|EXT3    FAT12/16/32 -> ext2/ext3 (UEXTCV.EXE,
+ *                                      uext_conv.c, 6.6)
  *
  * Wie FORMAT und CHKDSK nur der Verteiler: erst CHKDSK Laufwerk: (bricht
  * bei Fehlern ab), dann U<Ziel>.EXE Laufwerk: /CONVERT aus \DOS\SYSTEM
@@ -40,6 +42,81 @@ static int sys_prog(char *out, const char *sub, const char *name)
 
 static int aut;                         /* /AUTO: beim Start, ohne Fragen */
 static int noea;                        /* /NOEA: HPFS-EAs aufgeben      */
+
+/* EXT.IFS laden (wie need_hpfs) */
+static void need_ext(void)
+{
+    static struct fapi_drvinfo di;
+    static char p[FAPI_PATHLEN];
+    unsigned i;
+    for (i = 0; DosDrvInfo(i, &di) == 0; i++)
+        if (di.kind == 2 && (same(di.name, "EXT.IFS") || same(di.name, "EXT2.IFS")))
+            return;
+    if (sys_prog(p, "SYSTEM\\", "EXT.IFS") == 0)
+        DosLoadDriver(p, DRVL_IFS);
+}
+
+/* IFS=EXT.IFS in der CONFIG.SYS des Startlaufwerks einschalten: eine
+   REM-Zeile "REM IFS=EXT.IFS" (bzw. EXT2.IFS) verliert ihr REM, sonst
+   kommt die Zeile ans Ende */
+static void cfg_ext(void)
+{
+    static char cfg[16384], p[16], w[20];
+    unsigned h, k, i, j, ln, o, rem_at = 0xFFFF;
+    p[0] = 'C';
+    if (!FAPI_FAILED(DosGetEnv("COMSPEC", cs, sizeof(cs))) && cs[1] == ':')
+        p[0] = up(cs[0]);
+    p[1] = 0;
+    scat(p, ":\\CONFIG.SYS", sizeof(p));
+    h = DosOpen(p);
+    if (FAPI_FAILED(h))
+        return;
+    k = DosRead(h, cfg, sizeof(cfg) - 1);
+    DosClose(h);
+    if (FAPI_FAILED(k) || k + 16 >= sizeof(cfg) - 1) {
+        if (!FAPI_FAILED(k))
+            puts("CONFIG.SYS zu gro\xE1 - IFS=EXT.IFS bitte von Hand eintragen.\r\n");
+        return;
+    }
+    for (i = 0; i < k; i = ln) {
+        for (ln = i; ln < k && cfg[ln] != '\n'; ln++)
+            ;
+        if (ln < k)
+            ln++;
+        for (o = i; o < ln && (cfg[o] == ' ' || cfg[o] == '\t'); o++)
+            ;
+        for (j = 0; j < sizeof(w) - 1 && o + j < ln && cfg[o + j] > ' '; j++)
+            w[j] = up(cfg[o + j]);
+        w[j] = 0;
+        if (same(w, "REM") && o + 4 < ln) {
+            unsigned q = o + 4;
+            for (j = 0; j < sizeof(w) - 1 && q + j < ln && cfg[q + j] > ' '; j++)
+                w[j] = up(cfg[q + j]);
+            w[j] = 0;
+            if ((same(w, "IFS=EXT.IFS") || same(w, "IFS=EXT2.IFS")) && rem_at == 0xFFFF)
+                rem_at = o;
+        } else if (same(w, "IFS=EXT.IFS") || same(w, "IFS=EXT2.IFS"))
+            return;                     /* schon eingeschaltet           */
+    }
+    if (rem_at != 0xFFFF) {             /* "REM " herausnehmen           */
+        for (i = rem_at; i + 4 < k; i++)
+            cfg[i] = cfg[i + 4];
+        k -= 4;
+    } else {
+        if (k && cfg[k - 1] != '\n') {
+            cfg[k++] = '\r';
+            cfg[k++] = '\n';
+        }
+        for (i = 0; "IFS=EXT.IFS\r\n"[i]; i++)
+            cfg[k++] = "IFS=EXT.IFS\r\n"[i];
+    }
+    h = DosCreate(p);
+    if (FAPI_FAILED(h))
+        return;
+    DosWrite(h, cfg, k);
+    DosClose(h);
+    puts("IFS=EXT.IFS in CONFIG.SYS eingeschaltet.\r\n");
+}
 
 /* HPFS.IFS laden, falls noch nicht da - sonst verschwindet das Laufwerk
    nach der Umwandlung bis zum Neustart */
@@ -285,6 +362,7 @@ void main(void)
             puts("Wandelt das Dateisystem eines Laufwerks um, ohne Daten zu l\x94schen.\r\n\r\n"
                  "CONVERT Laufwerk: /FS:FAT32 | /FS:FAT16 [/LFN:VFAT | /LFN:EA] [/V]\r\n"
                  "CONVERT Laufwerk: /FS:HPFS | /FS:FAT16 | /FS:FAT32 [/NOEA]  (HPFS)\r\n"
+                 "CONVERT Laufwerk: /FS:EXT2 | /FS:EXT3\r\n"
                  "CONVERT Laufwerk: /LFN:VFAT | /LFN:EA\r\n\r\n"
                  "  /FS:FAT32  FAT16-Partition in FAT32 umwandeln (ab AT-DOS 6.0;\r\n"
                  "             kleinere Zuordnungseinheiten)\r\n"
@@ -293,6 +371,8 @@ void main(void)
                  "  /FS:HPFS   FAT- oder FAT32-Partition in HPFS umwandeln (6.6)\r\n"
                  "             HPFS-Partition mit /FS:FAT16 oder /FS:FAT32 zur\x81" "ck\r\n"
                  "  /NOEA      HPFS -> FAT: erweiterte Attribute aufgeben\r\n"
+                 "  /FS:EXT2   FAT- oder FAT32-Partition in ext2 umwandeln (Linux;\r\n"
+                 "  /FS:EXT3   mit Journal), 6.6\r\n"
                  "  /LFN:VFAT  lange Namen aus EA DATA. SF in VFAT-Eintr\x84ge (wie\r\n"
                  "             Windows 95/98)\r\n"
                  "  /LFN:EA    lange VFAT-Namen nach EA DATA. SF (zur\x81" "ck)\r\n"
@@ -388,6 +468,54 @@ void main(void)
         }
         DosExit(0);
     }
+    if (same(fs, "EXT2") || same(fs, "EXT3")) {     /* FAT -> ext (6.6)  */
+        static char bt[FAPI_PATHLEN], opt[FAPI_PATHLEN + 32];
+        if (DosQFSInfo(d, &fi) || (fi.flags & (FSI_READONLY | FSI_REMOVABLE))) {
+            puts("Ung\x81ltiges Laufwerk, Wechseldatentr\x84ger oder schreibgesch\x81tzt.\r\n");
+            DosExit(3);
+        }
+        if (same(fi.fsname, "EXT")) {
+            puts("Das Laufwerk ist bereits ext2/ext3.\r\n");
+            DosExit(3);
+        }
+        if (!same(fi.fsname, "FAT") && !same(fi.fsname, "FAT32")) {
+            puts("Nur FAT- und FAT32-Laufwerke lassen sich nach ext2/ext3 umwandeln.\r\n");
+            DosExit(3);
+        }
+        if (sys_prog(path, "SYSTEM\\", "UEXTCV.EXE") || sys_prog(chk, "", "CHKDSK.EXE")) {
+            puts("UEXTCV.EXE oder CHKDSK.EXE fehlt (Setup-Diskette 5).\r\n");
+            DosExit(3);
+        }
+        scopy(opt, same(fs, "EXT3") ? " /CONVERT /FS:EXT3" : " /CONVERT", sizeof(opt));
+        bt[0] = (char)('A' + d);        /* Startlaufwerk: Startcode mit  */
+        bt[1] = 0;
+        scat(bt, ":\\ATDOS.SYS", sizeof(bt));
+        k = DosOpen(bt);
+        if (!FAPI_FAILED(k)) {
+            DosClose(k);
+            bt[3] = 0;
+            scat(bt, "DOS\\SYSTEM\\EXTBOOT.BIN", sizeof(bt));
+            k = DosOpen(bt);
+            if (FAPI_FAILED(k) && sys_prog(bt, "SYSTEM\\", "EXTBOOT.BIN")) {
+                puts("EXTBOOT.BIN fehlt - das Laufwerk w\x84re danach nicht startf\x84hig.\r\n");
+                DosExit(3);
+            }
+            if (!FAPI_FAILED(k))
+                DosClose(k);
+            scat(opt, " /BOOT:", sizeof(opt));
+            scat(opt, bt, sizeof(opt));
+        }
+        need_ext();
+        puts("Das Laufwerk wird gepr\x81" "ft ...\r\n");
+        if ((need_lock(d), run(chk, d, "")) != 0) {
+            puts("CHKDSK hat Fehler gefunden - zuerst CHKDSK ");
+            putc((char)('A' + d));
+            puts(": /F ausf\x81hren.\r\n");
+            DosExit(3);
+        }
+        cfg_ext();                      /* vorher: Startlaufwerk ist     */
+        DosExit(run(path, d, opt) ? 3 : 0); /* danach bis zum Neustart weg */
+    }
     if (same(fs, "HPFS")) {             /* FAT -> HPFS (6.6)             */
         if (DosQFSInfo(d, &fi) || (fi.flags & (FSI_READONLY | FSI_REMOVABLE))) {
             puts("Ung\x81ltiges Laufwerk, Wechseldatentr\x84ger oder schreibgesch\x81tzt.\r\n");
@@ -422,7 +550,7 @@ void main(void)
     if (!same(fs, "FAT32")) {
         puts("Umwandeln nach ");
         puts(fs);
-        puts(" wird nicht unterst\x81tzt (FAT32, FAT16 oder HPFS).\r\n");
+        puts(" wird nicht unterst\x81tzt (FAT32, FAT16, HPFS, EXT2 oder EXT3).\r\n");
         DosExit(4);
     }
     if (DosQFSInfo(d, &fi) || (fi.flags & (FSI_READONLY | FSI_REMOVABLE))) {

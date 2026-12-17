@@ -503,6 +503,14 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   über `UEXFAT /BOOT`), aber nur im Bau mit `EXFAT_RW` (ein
   Startlaufwerk muss beschreibbar sein). `docs/EXT-SCHREIBEN.md`,
   `docs/EXFAT-BOOT.md`
+- **CONVERT FAT → ext2/ext3** (6.6, 17.12.2026): `CONVERT X: /FS:EXT2`
+  bzw. `/FS:EXT3` wandelt FAT12/16/32 an Ort und Stelle um (Daten
+  bleiben liegen, Blockgröße = Cluster, höchstens 4 KB; lange Namen aus
+  VFAT oder `EA DATA. SF` werden UTF-8-Namen, Zeiten UTC, Bezeichnung
+  bleibt). Bis kurz vor Schluss bleibt FAT heil; reicht der Platz nicht,
+  bleibt es FAT. Das Startlaufwerk wird beim Neustart umgewandelt und
+  startet danach von ext. Hilfsprogramm `UEXTCV.EXE` (Diskette 5,
+  `\DOS\SYSTEM`), schaltet `IFS=EXT.IFS` ein. `docs/EXT-SCHREIBEN.md`
 - USB-Sticks (6.6): `DEVICE=UHCI.SYS` – eigener kleiner USB-Stapel für
   UHCI-Controller (Intel PIIX3/PIIX4, VIA; P3B-F), USB-Massenspeicher
   (Bulk-Only, SCSI) als Wechselplatte, Ein- und Ausstecken im Betrieb;

@@ -421,6 +421,57 @@ bzw. `hpfsck.py` sauber, die Linux-Datei ist noch da. 86Box nicht
 nötig (reine Programmlogik, die Diskettenwechsel laufen über den
 bekannten Weg).
 
+## CONVERT FAT → ext2/ext3 (17.12.2026)
+
+Wunsch des Nutzers („Ja“ zu CONVERT zwischen FAT und ext2/ext3, wie
+bei HPFS hin und zurück). `CONVERT X: /FS:EXT2|EXT3` prüft wie bisher
+erst mit CHKDSK, schaltet `IFS=EXT.IFS` in der CONFIG.SYS ein (vorher,
+weil ein Startlaufwerk danach bis zum Neustart nicht lesbar ist) und
+ruft `UEXTCV X: /CONVERT /FS:…`. `UEXTCV.EXE` ist `UEXT.EXE` mit
+`apps/uext_conv.c` (`task_uextcv.c` bindet `task_uext.c` mit
+`UEXT_CV` ein) – ein eigenes Programm, weil `UEXT.EXE` auf Diskette 1
+liegt und dort kein Platz ist; es liegt auf Diskette 5. Ohne `util.o`
+(DGROUP 65.362 Byte), Zeitzone über `tz.o`.
+
+Ablauf (an Ort und Stelle, die FAT bleibt bis kurz vor Schluss heil):
+
+- Blockgröße = Clustergröße, höchstens 4 KB (Cluster zu 512 Byte
+  lehnt es ab). Damit die Cluster auf Blockgrenzen liegen, wandert der
+  Partitionsanfang um `Datenbeginn mod Sektoren je Block` (0–7
+  Sektoren) nach hinten, die Länge schrumpft entsprechend; danach ist
+  ein Neustart nötig (Meldung). Partitionstyp 83h, CHS neu aus der
+  Geometrie der Tabelle.
+- Je Gruppe ein Fenster aus Block-Bitmap, Inode-Bitmap und
+  Inode-Tabelle an der freiesten Stelle außerhalb des FAT-Bereichs;
+  Cluster auf festen Plätzen (Superblock-/GDT-Kopien) und in den
+  Fenstern ziehen in freie Cluster um (Tabelle bis 8.192 Einträge, fern,
+  sortiert). Ein Zähldurchgang bestimmt die Inode-Zahl.
+- Dateien behalten ihre Cluster (direkte bis dreifach indirekte
+  Blöcke), Verzeichnisse und `lost+found` werden neu geschrieben. Namen
+  aus VFAT oder `EA DATA. SF` (die Datei selbst fällt weg) als UTF-8,
+  sonst der 8.3-Name über CP437; Zeiten von Ortszeit nach UTC;
+  Bezeichnung -> `s_volume_name`. ext3 bekommt das Journal wie bei
+  FORMAT (`f_hook` in `uext_fmt.c`).
+- Erst zum Schluss: Bitmaps, Zähler, Superblock-/GDT-Kopien, dann
+  Sektoren 0.. des alten Bootbereichs, Superblock und GDT von Gruppe 0,
+  ggf. Startcode (`bt_inst` aus `uext_boot.c`, wenn `ATDOS.SYS` darauf
+  liegt) und zuletzt die Partitionstabelle. Reicht der Platz nicht,
+  bricht es vorher ab: „Das Laufwerk ist unverändert FAT.“
+- Startlaufwerk: lässt es sich nicht sperren, merkt CONVERT es wie bei
+  HPFS in `AUTOCHK.LST` vor; CMD.EXE /P wandelt beim nächsten Start um
+  und startet neu, danach startet AT-DOS von ext.
+
+Geprüft in QEMU (reine Programmlogik, der Startcode ist derselbe wie
+bei `SYS`): FAT16 mit 2-KB-Clustern -> ext3 (305 Dateien, 482 Cluster
+umgezogen), FAT16 mit 4-KB-Clustern und verschobenem Anfang -> ext2
+(Neustart, DIR/CHKDSK/TYPE), FAT32 mit 1-KB-Clustern -> ext3 (1.048
+Cluster umgezogen, ohne Neustart gleich als ext da), lange Namen aus
+`EA DATA. SF` -> ext3 (Bezeichnung bleibt), Startlaufwerk C: (FAT16,
+1-KB-Blöcke) beim Start -> ext3 und davon gestartet, fast volle
+33-MB-Platte -> Abbruch, FAT-Bereich und Dateien unverändert. Jeweils
+`e2fsck -fn` sauber und Inhalte mit `debugfs rdump` gleich.
+Rückweg ext -> FAT: noch offen.
+
 ## Was der Kernel dazu braucht (Stufe 0)
 
 - **Zeitzone `DH_UTCOFS`** (Stufe 1, siehe dort; umgesetzt als `DH_TZ`).
