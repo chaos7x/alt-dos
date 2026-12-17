@@ -342,6 +342,19 @@ void __far mod_state(int drive, int on)
     mod_call(drive, IFSM_STATE);
 }
 
+/* vor dem Sperren (DosOpenDrive/DosOpenDisk mit DRV_OPEN_LOCK): ein
+   beschriebenes Modul-Laufwerk sauber abmelden. Das Werkzeug (UEXT /BOOT
+   aus SYS, CHKDSK) sieht dann ein sauberes Dateisystem, und beim
+   Entsperren haengt vol_reset es wieder schreibbar ein - ext2 blieb sonst
+   mit geloeschtem VALID-Bit nur lesend (SETUP auf ext2, 17.12.2026) */
+void __far mod_unbusy(int d)
+{
+    if (vol[d].used && vol[d].in_use && vol[d].drv == &mod_driver && !vol[d].locked) {
+        mod_state(d, 0);
+        vol[d].in_use = 0;
+    }
+}
+
 /* Laufwerk d (Partition, FAT passt nicht mehr - FORMAT /FS:HPFS) einem
    Modul anbieten -> 0: gehoert jetzt dem Modul */
 int __far mod_reprobe(int d)

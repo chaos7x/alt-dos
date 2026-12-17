@@ -106,6 +106,7 @@ int __far mod_part(int dev, unsigned long start, unsigned long size,
                    unsigned char type, unsigned part);
 int __far mod_bmap(struct ifs_file __far *f, unsigned sel, unsigned off, unsigned max);
 void __far mod_state(int drive, int on);
+void __far mod_unbusy(int d);           /* vor dem Sperren sauber abmelden */
 int __far mod_remount(int drive);       /* modfs.c: nach vol_reset */
 int __far mod_reprobe(int drive);       /* modfs.c: FAT -> Modul      */
 void __far mod_refit(int drive, int m);  /* modfs.c: nach vol_reset Module fragen */
