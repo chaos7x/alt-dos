@@ -938,3 +938,7 @@ exc7 ruft `fpu_emu` mit dem Rahmen. Diskette 2 ff. (`\DOS\SYSTEM`),
 SETUP schaltet ihn ohne 287 frei. Prüffolge `\DEMO\FPT.EXE`: QEMU mit
 `/F` Byte für Byte wie der Emulator auf main, 86Box SCAT ohne 287
 dasselbe; GUI und Uhr laufen dort ohne 287.
+
+Ebenfalls 17.12.2026: CMOS-Ports 70h/71h für Win16-Code (MSINFO, main
+330d431) und DosGetModName mit Kennung 0 (eigenes NE-Programm, main
+9031895) – Testreihe QEMU 4 MB unverändert 42 + 14.

@@ -573,6 +573,9 @@ nach (Aufruf in `ne_r3int1` bei #GP(0)), gui/krnl.c beantwortet INT 11h/
 12h. Beides 286-tauglich; auf dem 286 liefert die GUI-Task die Ports nur
 über die I/O-Rechte – prüfen, ob IN/OUT dort auch mit #GP(0) ankommt
 (IOPL 3 vorn im TSS der GUI würde den Zugriff einfach durchlassen).
+Erledigt 17.12.2026: `ne_cmos` in neload.c (Rahmen von `r3_try`: AX =
+f[-2], DX = f[-4]); IN/OUT kommt auf dem 286 ohne IOPL als #GP(0) an.
+Nicht eigens mit MSINFO geprüft (Testreihe unverändert).
 
 (75) Platzprüfung Office-Setup (main c8cd336, 15.12.2026, vom Nutzer
 gemeldet: negative Werte „Erforderlich/Verfügbar“ bei „Vollständig“):
@@ -663,8 +666,10 @@ erledigt: alle reinen GUI-Punkte oben ((1)–(7), (13)–(22), (24), (28),
 dafür einen Block „aus 6.6“ – bei weiteren GUI-Übernahmen dort ergänzen.
 Noch offen: Kernel-Gegenstücke, die die GUI nur nutzt, wenn es sie gibt –
 VioDirect (1), VESA-Aufrufe (66), DosDevIOCtl (51), Grafiktreiber mit
-2D-Einheit/Zeiger (56)/(57)/(67), MSINFO-CMOS (74), `SEG_DISCARD` (84,
-ohne Paging nicht sinnvoll), `ne_modname` Kennung 0 (84); außerdem (78)
+2D-Einheit/Zeiger (56)/(57)/(67), MSINFO-CMOS (74, erledigt 17.12.2026), `SEG_DISCARD` (84,
+ohne Paging nicht sinnvoll), `ne_modname` Kennung 0 (84, erledigt
+17.12.2026; `user_ok` mit P-Bit bewusst nicht – auf 5.x hat ein
+ausgelagertes Datensegment P=0 und wird beim Zugriff nachgeladen); außerdem (78)
 (erledigt 17.12.2026),
 (82), (83) – (82)/(83) erledigt 17.12.2026 (`docs/VERSIONEN.md`
 „Nachträge“, dazu LDT 256 unter 3 MB und vio.c in KTEXT3). Mit jeder weiteren GUI-Übernahme `gui/` wieder ganz von main

@@ -1337,6 +1337,14 @@ unsigned __far ne_modname(int t, unsigned h, char *buf)
 {
     unsigned i;
     int m = h - 1;
+    if (h == 0 && nex_sel && (task[t].nemods & NE_EXE) && NEX(t)->drive != 0xFF) {
+        buf[0] = (char)('A' + NEX(t)->drive);   /* eigenes Programm (main  */
+        buf[1] = ':';                           /* 9031895, Merkliste (84)) */
+        for (i = 0; NEX(t)->path[i] && i < sizeof(NEX(t)->path); i++)
+            buf[2 + i] = NEX(t)->path[i];
+        buf[2 + i] = 0;
+        return 0;
+    }
     if (!ne_sel || m < 0 || m >= NEMOD || !(task[t].nemods & (1u << m)))
         return FAPI_ERROR;
     buf[0] = (char)('A' + M(m)->drive);
@@ -1840,6 +1848,45 @@ static unsigned ne_sel40(int t, unsigned *f)
 /* INT n aus Ring 3 (#GP, Fehlercode n * 8 + 2) an den Handler (SEG_INTHND).
    Stapel des Programms danach: n, IP hinter dem INT, CS, FLAGS - der
    Handler nimmt n herunter und endet mit IRET. */
+/* MSINFO (Word 6 Info/Systeminfo, main 330d431, Merkliste (74)): IN/OUT
+   AL an die CMOS-Ports 70h/71h aus einem Prozess mit Win16-INT-Handler -
+   auf dem 286 kommt der Zugriff ohne IOPL als #GP(0) an. Index merken,
+   71h lesen; Schreiben nach 71h wird verworfen. f[-2] = AX, f[-4] = DX
+   (PUSHA unter dem Rahmen, start.asm r3_try) */
+static unsigned char ne_cmix;
+static unsigned ne_cmos(unsigned *f)
+{
+    unsigned cs = f[3], ip = f[2], port, len = 1, fl;
+    unsigned char op;
+    if (xc_lsl(cs) < ip + 1 || ip > 0xFFFDu)
+        return 1;
+    op = *(unsigned char __far *)MK_FP(cs, ip);
+    if (op == 0xE4 || op == 0xE6) {
+        port = *(unsigned char __far *)MK_FP(cs, ip + 1);
+        len = 2;
+    } else if (op == 0xEC || op == 0xEE)
+        port = f[-4];
+    else
+        return 1;
+    if (port != 0x70 && port != 0x71)
+        return 1;
+    if (op == 0xE6 || op == 0xEE) {             /* OUT                     */
+        if (port == 0x70)
+            ne_cmix = (unsigned char)f[-2] & 0x7F;
+    } else {                                    /* IN                      */
+        unsigned char v = ne_cmix;
+        if (port == 0x71) {
+            fl = irq_off();
+            outb(0x70, ne_cmix);
+            v = inb(0x71);
+            irq_restore(fl);
+        }
+        f[-2] = (f[-2] & 0xFF00u) | v;
+    }
+    f[2] = ip + len;
+    return 0;
+}
+
 unsigned __far ne_r3int(int t, unsigned *f)
 {
     unsigned ip, op;
@@ -1848,6 +1895,8 @@ unsigned __far ne_r3int(int t, unsigned *f)
     if (f[0] == 11 && !ne_r3np(t, f))
         return 0;
     if (f[0] == 13 && (f[1] & 0xFFFC) == 0x40 && ne_sel40s[t] && !ne_sel40(t, f))
+        return 0;
+    if (f[0] == 13 && !f[1] && ne_ihnd[t] && !ne_cmos(f))
         return 0;
     if (f[0] == 13 && ne_ihnd[t] && (f[1] & 7) == 2) {
         ip = f[2];
