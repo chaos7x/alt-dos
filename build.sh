@@ -667,18 +667,18 @@ FILES="$B/task_cmd.exe CMD.EXE
        $B/CONFIG.SYS CONFIG.SYS  AUTOEXEC.CMD AUTOEXEC.CMD"
 DOSFILES="$B/CONFIG.TXT CONFIG.TXT  LINUX.MAC LINUX.MAC  $B/task_dmesg.exe DMESG.EXE  $B/task_keyb.exe KEYB.EXE  $B/task_mem.exe MEM.EXE
        $B/task_more.exe MORE.EXE  $B/task_find.exe FIND.EXE  $B/task_grep.exe GREP.EXE
-       $B/task_less.exe LESS.EXE  $B/task_chkdsk.exe CHKDSK.EXE
+  $B/task_chkdsk.exe CHKDSK.EXE
        $B/task_attrib.exe ATTRIB.EXE  $B/task_move.exe MOVE.EXE  $B/task_deltree.exe DELTREE.EXE
        $B/task_tree.exe TREE.EXE  $B/task_label.exe LABEL.EXE  $B/task_choice.exe CHOICE.EXE
        $B/task_sort.exe SORT.EXE  $B/task_xcopy.exe XCOPY.EXE
        $B/task_format.exe FORMAT.EXE  $B/task_sys.exe SYS.EXE  $B/task_convert.exe CONVERT.EXE
        $B/task_edit.exe EDIT.EXE  $B/task_mode.exe MODE.EXE  $B/task_fdisk.exe FDISK.EXE
-       $B/task_diskcopy.exe DISKCOPY.EXE  $B/task_subst.exe SUBST.EXE  $B/task_join.exe JOIN.EXE  $B/task_ansi.exe ANSI.EXE  $B/task_fm.exe FM.EXE  $B/task_diskcomp.exe DISKCOMP.EXE  $B/task_comp.exe COMP.EXE  $B/task_replace.exe REPLACE.EXE  $B/task_expand.exe EXPAND.EXE  $B/task_play.exe PLAY.EXE  $B/task_mixer.exe MIXER.EXE  $B/task_eject.exe EJECT.EXE  $B/task_devload.exe DEVLOAD.EXE  $B/task_setup.exe SETUP.EXE
+       $B/task_diskcopy.exe DISKCOPY.EXE  $B/task_subst.exe SUBST.EXE  $B/task_join.exe JOIN.EXE  $B/task_ansi.exe ANSI.EXE  $B/task_diskcomp.exe DISKCOMP.EXE  $B/task_comp.exe COMP.EXE  $B/task_replace.exe REPLACE.EXE  $B/task_expand.exe EXPAND.EXE  $B/task_eject.exe EJECT.EXE  $B/task_devload.exe DEVLOAD.EXE  $B/task_setup.exe SETUP.EXE
        $B/task_undel.exe UNDELETE.EXE  $B/task_scandisk.exe SCANDISK.EXE
-       $B/task_msd.exe MSD.EXE  $B/task_print.exe PRINT.EXE  $B/task_at.exe AT.EXE  $B/task_defrag.exe DEFRAG.EXE $B/task_vesa.exe VESA.EXE  $B/task_taskman.exe TASKMAN.EXE  $B/task_ping.exe PING.EXE  $B/task_ipconfig.exe IPCONFIG.EXE  $B/task_wget.exe WGET.EXE  $B/task_ftp.exe FTP.EXE  $B/task_sntp.exe SNTP.EXE  $B/task_smbcli.exe SMBCLI.EXE  $B/task_netstat.exe NETSTAT.EXE  $B/task_firewall.exe FIREWALL.EXE  $B/task_hostname.exe HOSTNAME.EXE
+  $B/task_print.exe PRINT.EXE  $B/task_at.exe AT.EXE  $B/task_defrag.exe DEFRAG.EXE $B/task_vesa.exe VESA.EXE  $B/task_taskman.exe TASKMAN.EXE  $B/task_firewall.exe FIREWALL.EXE  $B/task_hostname.exe HOSTNAME.EXE
        apps/dosbox.cmd DOSBOX.CMD"
 # \DOS\SYSTEM: was das System nachlaedt (Treiber, IFS, Pruefprogramme, Belegungen)
-SYSFILES="$B/HW.LST HW.LST  $B/drv_aha154x.sys AHA154X.SYS  $B/drv_ide.sys IDE.SYS  $B/drv_mouse.sys MOUSE.SYS  $B/drv_ncr5380.sys NCR5380.SYS  $B/drv_ncr8xx.sys NCR8XX.SYS  $B/drv_aic7xxx.sys AIC7XXX.SYS  $B/drv_ahci.sys AHCI.SYS  $B/drv_sb16.sys SB16.SYS  $B/drv_rtl8139.sys RTL8139.SYS  $B/drv_pcnet.sys PCNET.SYS  $B/drv_e1000.sys E1000.SYS  $B/net_tcpip.sys TCPIP.SYS  $B/net_ne2000.sys NE2000.SYS  $B/drv_vcom.sys VCOM.SYS  $B/drv_vsb.sys VSB.SYS  $B/drv_vems.sys VEMS.SYS  $B/drv_vega.sys VEGA.SYS  $B/drv_vcga.sys VCGA.SYS  $B/drv_vmouse.sys VMOUSE.SYS  $B/drv_vioblk.sys VIOBLK.SYS  $B/drv_vioscsi.sys VIOSCSI.SYS  $B/drv_vionet.sys VIONET.SYS  FIREWALL.INI FIREWALL.INI  HOSTS HOSTS
+SYSFILES="$B/HW.LST HW.LST  $B/drv_aha154x.sys AHA154X.SYS  $B/drv_ide.sys IDE.SYS  $B/drv_mouse.sys MOUSE.SYS  $B/drv_ncr5380.sys NCR5380.SYS  $B/drv_ncr8xx.sys NCR8XX.SYS  $B/drv_aic7xxx.sys AIC7XXX.SYS  $B/drv_ahci.sys AHCI.SYS  $B/drv_sb16.sys SB16.SYS  $B/drv_rtl8139.sys RTL8139.SYS  $B/drv_pcnet.sys PCNET.SYS  $B/drv_e1000.sys E1000.SYS  $B/net_ne2000.sys NE2000.SYS  $B/drv_vcom.sys VCOM.SYS  $B/drv_vsb.sys VSB.SYS  $B/drv_vems.sys VEMS.SYS  $B/drv_vega.sys VEGA.SYS  $B/drv_vcga.sys VCGA.SYS  $B/drv_vmouse.sys VMOUSE.SYS  $B/drv_vioblk.sys VIOBLK.SYS  $B/drv_vioscsi.sys VIOSCSI.SYS  $B/drv_vionet.sys VIONET.SYS  FIREWALL.INI FIREWALL.INI  HOSTS HOSTS
        $B/ifs_iso9660.ifs ISO9660.IFS  $B/task_ufat.exe UFAT.EXE  $B/task_ufat32.exe UFAT32.EXE
        $B/ifs_hpfs.ifs HPFS.IFS  $B/task_uhpfs.exe UHPFS.EXE  $B/hpfsboot.bin HPFSBOOT.BIN  $B/task_uext.exe UEXT.EXE  $B/extboot.bin EXTBOOT.BIN  $B/ifs_ext.ifs EXT.IFS
        $B/US.KBL US.KBL  $B/GB.KBL GB.KBL  $B/FR.KBL FR.KBL  $B/SP.KBL SP.KBL  $B/IT.KBL IT.KBL
@@ -728,7 +728,7 @@ HDSYS3="$B/pcl.pdr PCL.PDR  $B/ps.pdr PS.PDR"   # Druckmodule (Druck-DDI, 17.12.
 # kam die CA-Liste CACERT.PEM (TLS, MPL-2.0) hierher; seit 17.12.2026
 # abends auch EXT.IFS auf Diskette 1 (SETUP bietet ext ohne
 # Diskettenwechsel an, Entscheidung des Nutzers), dafuer FC.EXE hierher
-HDSYS5="$B/task_net1.exe NET1.EXE  $B/task_uextcv.exe UEXTCV.EXE  $B/task_regsrv.exe REGSRV.EXE  $B/ifs_exfat.ifs EXFAT.IFS  $B/task_uexfat.exe UEXFAT.EXE  $B/drv_w32.sys W32.SYS  $B/drv_cirrus.sys CIRRUS.SYS  $B/drv_emu387.sys EMU387.SYS  $B/drv_pcmcia.sys PCMCIA.SYS  $B/cacert.pem CACERT.PEM"
+HDSYS5="$B/net_tcpip.sys TCPIP.SYS  $B/task_net1.exe NET1.EXE  $B/task_uextcv.exe UEXTCV.EXE  $B/task_regsrv.exe REGSRV.EXE  $B/ifs_exfat.ifs EXFAT.IFS  $B/task_uexfat.exe UEXFAT.EXE  $B/drv_w32.sys W32.SYS  $B/drv_cirrus.sys CIRRUS.SYS  $B/drv_emu387.sys EMU387.SYS  $B/drv_pcmcia.sys PCMCIA.SYS  $B/cacert.pem CACERT.PEM"
 # Startcode fuer exFAT (SYS ueber UEXFAT /BOOT) nur im Bau mit EXFAT_RW:
 # ein Startlaufwerk muss beschreibbar sein (docs/EXFAT-BOOT.md, 17.12.2026)
 [ -n "$XFRW" ] && HDSYS5="$HDSYS5  $B/exfatboot.bin EXFATBOO.BIN"
@@ -737,6 +737,10 @@ HDSYS4="$B/net_wd8003.sys WD8003.SYS  $B/net_3c503.sys 3C503.SYS  $B/net_3c509.s
 # (oben, icons_of); HDGUI3 bleibt fuer weitere Dateien der Oberflaeche
 HDGUI3=""
 HDDOS3="$B/gui.exe GUI.EXE  $B/task_progman.exe PROGMAN.EXE  $B/task_notepad.exe NOTEPAD.EXE  "
+# Seit 17.12.2026 spaet (Diskette 1 hatte 1 KB frei, Entscheidung des
+# Nutzers: Kern-OS bleibt auf 1, Zusatzwerkzeuge wandern) auch die
+# Netzprogramme samt TCPIP.SYS (Kartentreiber bleiben fuer die Erkennung
+# auf 1), FM, LESS, MSD, PLAY und MIXER hier
 # Diskette 5 (\DOS): PSTREE/TOP seit 14.12.2026 (Diskette 3 mit den
 # Metadatei-Saetzen im GUI.EXE wieder voll, Diskette 4 ebenso), PS dazu
 # (14.12.2026, Lader selbstladender Module, REGSRV passte nicht mehr),
@@ -745,7 +749,7 @@ HDDOS3="$B/gui.exe GUI.EXE  $B/task_progman.exe PROGMAN.EXE  $B/task_notepad.exe
 # mit den Verbunddateien (OLE 2 Stufe 2), CALC mit dem OLE-Querruf, CLOCK
 # mit dem Standard-Handler, CONTROL mit den Monikern, WINFILE mit
 # OLE2DISP/OLE2NLS (15.12.2026)
-HDDOS5="$B/task_ps.exe PS.EXE  $B/task_fc.exe FC.EXE  $B/task_cdplay.exe CDPLAY.EXE  $B/task_druckman.exe DRUCKMAN.EXE  $B/task_klangrec.exe KLANGREC.EXE  $B/task_cdspiel.exe CDSPIEL.EXE  $B/task_pstree.exe PSTREE.EXE  $B/task_top.exe TOP.EXE  $B/task_sysinfo.exe SYSINFO.EXE  $B/task_conhost.exe CONHOST.EXE  $B/task_net.exe NET.EXE  $B/task_calc.exe CALC.EXE  $B/task_clock.exe CLOCK.EXE  $B/task_control.exe CONTROL.EXE  $B/task_winfile.exe WINFILE.EXE  $B/task_regedit.exe REGEDIT.EXE
+HDDOS5="$B/task_ps.exe PS.EXE  $B/task_less.exe LESS.EXE $B/task_fm.exe FM.EXE $B/task_play.exe PLAY.EXE $B/task_mixer.exe MIXER.EXE $B/task_msd.exe MSD.EXE $B/task_ping.exe PING.EXE $B/task_ipconfig.exe IPCONFIG.EXE $B/task_wget.exe WGET.EXE $B/task_ftp.exe FTP.EXE $B/task_sntp.exe SNTP.EXE $B/task_smbcli.exe SMBCLI.EXE $B/task_netstat.exe NETSTAT.EXE  $B/task_fc.exe FC.EXE  $B/task_cdplay.exe CDPLAY.EXE  $B/task_druckman.exe DRUCKMAN.EXE  $B/task_klangrec.exe KLANGREC.EXE  $B/task_cdspiel.exe CDSPIEL.EXE  $B/task_pstree.exe PSTREE.EXE  $B/task_top.exe TOP.EXE  $B/task_sysinfo.exe SYSINFO.EXE  $B/task_conhost.exe CONHOST.EXE  $B/task_net.exe NET.EXE  $B/task_calc.exe CALC.EXE  $B/task_clock.exe CLOCK.EXE  $B/task_control.exe CONTROL.EXE  $B/task_winfile.exe WINFILE.EXE  $B/task_regedit.exe REGEDIT.EXE
        $B/GLOCKE.WAV GLOCKE.WAV  $B/HINWEIS.WAV HINWEIS.WAV  $B/STOPP.WAV STOPP.WAV  $B/FRAGE.WAV FRAGE.WAV  $B/STERN.WAV STERN.WAV  $B/ATSTART.WAV ATSTART.WAV  $B/ATENDE.WAV ATENDE.WAV"
 # Diskette 4 (Platz, 07.12.2026, zweimal am 08.12.2026, 09.12.2026 und 12.12.2026 (TIMEOUT/UPTIME, dann SHARE, dann XARGS/SEQ/SLEEP, dann TOUCH/TEE mit dem GDI-Umbau, 13.12.2026 ARP/ROUTE, 14.12.2026 KILL mit den selbstladenden Programmen): Diskette 3 war mit dem groesseren GUI.EXE voll;
 # NC/TELNET seit 09.12.2026 hier: Diskette 1 war mit APM im Kernel voll)

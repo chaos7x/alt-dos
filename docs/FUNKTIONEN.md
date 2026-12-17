@@ -2434,6 +2434,18 @@ Aktualisieren einer CONFIG.SYS von vor 6.6 mit `TCPIP /IP:…`,
 gefundene Vorgabetreiber weg, 7,8 -> 5,5 KB, `fsck.fat` sauber) und
 Neuinstallation unverändert. Diskette 1 hat danach noch 1 KB frei.
 
+Platz auf Diskette 1 (17.12.2026, Entscheidung des Nutzers: das Kern-OS
+bleibt auf Diskette 1, Zusatzwerkzeuge wandern): die Netzprogramme
+(`PING`, `IPCONFIG`, `NETSTAT`, `WGET`, `FTP`, `SNTP`, `SMBCLI`) samt
+`TCPIP.SYS` sowie `FM`, `LESS`, `MSD`, `PLAY` und `MIXER` liegen auf
+Diskette 5; die Netzkartentreiber bleiben für die Erkennung auf
+Diskette 1. Danach 257 KB frei auf 1, 399 KB auf 5. Geprüft in QEMU:
+SETUP mit allen fünf Disketten auf eine leere FAT16-Platte (E1000 und
+TCPIP erkannt), Start von der Platte, `IPCONFIG` mit Adresse. Messung
+für später (Packen mit `lzh.c` brächte auf 1 rund 190 KB, über alle
+Disketten etwa eine ganze; DMF 1,68 MB lohnt nicht; der gebundene
+DOS-Stub bleibt, die Box braucht ihn).
+
 Treiberliste (seit 14.12.2026): alle Treiber und Dateisystem-Module stehen
 mit Erklärung, Zeile, Klasse, Erkennung (AN/PCI/ISA/NETZ/HAND) und
 PCI-Kennungen in `tools/treiber.def`. `tools/mkhw.py` erzeugt daraus beim
