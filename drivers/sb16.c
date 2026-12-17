@@ -20,6 +20,13 @@
  * 44100 Hz (16 Bit ueber den 16-Bit-DMA-Kanal); DSP 2/3: 8 Bit mono bis
  * 22050 Hz ueber die Zeitkonstante. Mixer: SB16 (30h-3Ah) und SB Pro.
  *
+ * Aufnahme (6.6, docs/MULTIMEDIA.md): derselbe Puffer, Auto-Init-DMA in
+ * die andere Richtung (Karte -> Speicher); der Interrupt meldet einen
+ * vollen Abschnitt, AR_READ holt ab (wartet, bis einer da ist). Laeuft
+ * der Leser nicht mit, wird der aelteste Abschnitt ueberschrieben. SB16
+ * wie bei der Wiedergabe, DSP 2.01-3.xx 8 Bit mono bis 13 kHz (2.xx)
+ * bzw. 22050 Hz; Wiedergabe und Aufnahme schliessen sich aus.
+ *
  * Gebaut mit -zu wie alle Treiber: SS ist der Kernelstack, also keine
  * Adressen lokaler Variablen weitergeben.
  */
@@ -62,6 +69,9 @@ static unsigned char nowait;            /* AUD_NOWAIT: nie warten        */
 static volatile unsigned char playing, play, fill, fill_full, cur_dma16;
 static volatile unsigned fill_off, irq_count, gen;
 static unsigned char silence;
+/* Aufnahme */
+static volatile unsigned char recording, rd_seg, rd_ready;
+static volatile unsigned rd_off, rec_lost;
 
 /* ---- DSP und Mixer -------------------------------------------------- */
 static int dsp_w(unsigned char v)
@@ -121,12 +131,13 @@ static const unsigned char page16[4] = { 0x8F, 0x8B, 0x89, 0x8A };
 static void dma_start(void)
 {
     unsigned c;
+    unsigned char md = recording ? 0x54 : 0x58;  /* Auto-Init, Richtung   */
     if (cur_dma16) {                    /* Kanaele 5-7: Worte, 128 KB    */
         unsigned long w = bphys >> 1;
         c = dma16 & 3;
         outp(0xD4, (unsigned char)(4 | c));     /* maskieren             */
         outp(0xD8, 0);                          /* Flipflop              */
-        outp(0xD6, (unsigned char)(0x58 | c));  /* Auto-Init, Speicher->Karte */
+        outp(0xD6, (unsigned char)(md | c));    /* Auto-Init, 58h Speicher->Karte, 54h zurueck */
         outp(0xC0 + c * 4, (unsigned char)w);
         outp(0xC0 + c * 4, (unsigned char)(w >> 8));
         outp(page16[c], (unsigned char)((bphys >> 16) & 0xFE));
@@ -137,7 +148,7 @@ static void dma_start(void)
         c = dma8 & 3;
         outp(0x0A, (unsigned char)(4 | c));
         outp(0x0C, 0);
-        outp(0x0B, (unsigned char)(0x58 | c));
+        outp(0x0B, (unsigned char)(md | c));
         outp(c * 2, (unsigned char)bphys);
         outp(c * 2, (unsigned char)(bphys >> 8));
         outp(page8[c], (unsigned char)(bphys >> 16));
@@ -281,6 +292,18 @@ static void sb_irq(unsigned n)
             inp(base + 0x0F);
     } else
         inp(base + 0x0E);
+    if (recording) {                    /* ein Abschnitt ist voll        */
+        if (rd_ready < NSEG - 1)
+            rd_ready++;
+        else {                          /* Leser zu langsam: aeltester   */
+            rd_seg = (unsigned char)((rd_seg + 1) & (NSEG - 1));    /* weg */
+            rd_off = 0;
+            rec_lost++;
+        }
+        irq_count++;
+        proc_run(EV_AUD);
+        return;
+    }
     if (!playing)
         return;
     if (dspv < 0x200)
@@ -391,6 +414,88 @@ static void aud_drain(void)
         stop_play();
 }
 
+/* ---- Aufnahme ------------------------------------------------------- */
+static void rec_stop(void)
+{
+    if (!recording)
+        return;
+    if (dspv >= 0x400) {
+        dsp_w(cur_dma16 ? 0xD9 : 0xDA);         /* Auto-Init beenden     */
+        dsp_w(cur_dma16 ? 0xD5 : 0xD0);
+    } else {
+        dsp_w(0xD0);
+        dsp_reset(base);                        /* wie bei stop_play     */
+    }
+    dma_stop();
+    recording = 0;
+    gen++;
+    proc_run(EV_AUD);
+}
+
+static void rec_start(void)
+{
+    unsigned n;
+    stop_play();
+    cur_dma16 = (unsigned char)(bits16 && dspv >= 0x400);
+    rd_seg = 0;
+    rd_off = 0;
+    rd_ready = 0;
+    rec_lost = 0;
+    recording = 1;
+    dma_start();
+    if (dspv >= 0x400) {
+        n = (bits16 ? SEG / 2 : SEG) - 1;
+        dsp_w(0x42);                            /* Eingangsrate          */
+        dsp_w((unsigned char)(rate >> 8));
+        dsp_w((unsigned char)rate);
+        dsp_w(bits16 ? 0xBE : 0xCE);            /* Eingabe, Auto-Init, FIFO */
+        dsp_w((unsigned char)((chans == 2 ? 0x20 : 0) | (bits16 ? 0x10 : 0)));
+        dsp_w((unsigned char)n);
+        dsp_w((unsigned char)(n >> 8));
+    } else {
+        dsp_w(0xD3);                            /* Lautsprecher aus      */
+        dsp_w(0x40);
+        dsp_w((unsigned char)(256 - div32(1000000UL, rate)));
+        dsp_w(0x48);
+        dsp_w((unsigned char)((SEG - 1) & 0xFF));
+        dsp_w((unsigned char)((SEG - 1) >> 8));
+        dsp_w(0x2C);                            /* 8 Bit Eingabe, Auto-Init */
+    }
+}
+
+/* volle Abschnitte abholen: wartet auf den ersten, nimmt dann, was da ist */
+static void rec_read(struct aud_req __far *q)
+{
+    unsigned done = 0, n, my = gen;
+    unsigned char __far *dst = MK_FP(q->sel, q->off);
+    while (done < q->len && recording && gen == my) {
+        cli();
+        if (!rd_ready) {
+            if (done)
+                break;
+            if (proc_block(EV_AUD, 100) && !rd_ready)
+                break;                  /* Karte liefert nichts          */
+            continue;
+        }
+        sti();
+        n = SEG - rd_off;
+        if (n > q->len - done)
+            n = q->len - done;
+        far_cpy(dst + done, MK_FP(bsel, rd_seg * SEG + rd_off), n);
+        done += n;
+        cli();
+        rd_off += n;
+        if (rd_off >= SEG) {
+            rd_off = 0;
+            rd_seg = (unsigned char)((rd_seg + 1) & (NSEG - 1));
+            rd_ready--;
+        }
+        sti();
+    }
+    sti();
+    q->result = done;
+}
+
 static int fmt_ok(unsigned r, unsigned c, unsigned b)
 {
     b &= ~(AUD_SMALL | AUD_NOWAIT);
@@ -450,6 +555,7 @@ static void audio(void)
             q->status = DRV_ERR_CMD;
         break;
     case AR_START:
+        rec_stop();
         stop_play();
         if (!fmt_ok(q->a1, q->a2, q->a3)) {
             q->status = DRV_ERR_CMD;
@@ -478,6 +584,33 @@ static void audio(void)
         break;
     case AR_STOP:
         stop_play();
+        break;
+    case AR_RECSTART:
+        rec_stop();
+        if (!(caps & AUDCAP_REC) || !fmt_ok(q->a1, q->a2, q->a3)) {
+            q->status = DRV_ERR_CMD;
+            break;
+        }
+        rate = q->a1;
+        chans = q->a2;
+        bits16 = (q->a3 & ~(AUD_SMALL | AUD_NOWAIT)) == 16;
+        seg = BUFSZ / NSEG;
+        if (q->a3 & AUD_SMALL) {        /* wie bei der Wiedergabe        */
+            seg = (rate >> 5) * chans << bits16;
+            seg = (seg + 15) & ~15u;
+            if (seg < 256)
+                seg = 256;
+            if (seg > BUFSZ / NSEG)
+                seg = BUFSZ / NSEG;
+        }
+        rec_start();
+        break;
+    case AR_READ:
+        rec_read(q);
+        break;
+    case AR_RECSTOP:
+        q->result = rec_lost;
+        rec_stop();
         break;
     case AR_MIXER:
         cli();                          /* Indexregister teilt sich der IRQ */
@@ -811,8 +944,11 @@ static void init(void)
 
     r->units = 0;
     r->status = DRV_ERR_NODEV;
-    if (init_pcm(r) == 0)
+    if (init_pcm(r) == 0) {
         caps |= AUDCAP_PCM;
+        if (dspv >= 0x201)              /* Auto-Init-Eingabe (2Ch) ab 2.01 */
+            caps |= AUDCAP_REC;
+    }
     if (!has_opt(r->args, "NOFM") && (o = opl_detect()) != 0) {
         caps |= o;
         opl_reset();

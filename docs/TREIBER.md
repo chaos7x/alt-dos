@@ -480,6 +480,10 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   `PLAY.EXE` (WAV PCM 8/16, VOC Block 1/2/9; nur Esc bricht ab, damit ein
   DETACH-PLAY COMMAND die Tasten nicht wegnimmt), `MIXER.EXE`. Testfalle:
   q.py tippt ~0,45 s je Taste – zeitkritische Abläufe per Stapeldatei.
+  Aufnahme (6.6, `docs/MULTIMEDIA.md` Stufe 2): `AR_RECSTART`/`AR_READ`/
+  `AR_RECSTOP` (13–15), derselbe Puffer mit DMA-Modus 54h, SB16 42h +
+  BEh/CEh, DSP 2.01–3.xx 40h + 48h + 2Ch; `AUDCAP_REC`; in 86Box geprüft
+  (Eingang Stille), QEMU kann keine SB16-Aufnahme.
   Stufe 3/4 erledigt (FM in QEMU mit `-device adlib,iobase=0x380` geprüft
   – QEMU legt die AdLib auf iobase+8 = 388h; MPU-401 nur in 86Box
   prüfbar): `SB16.SYS` erkennt OPL an 388h (Zeitgeber-Test, Status 06h =
