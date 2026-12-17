@@ -18,7 +18,7 @@ Video (AVI) und eine Klangauswahl in der eigenen Systemsteuerung.
 |---|---|---|
 | 1 | Klang der Systemsteuerung wie Windows 3.1, eigene Systemklänge, Klänge zu Start/Ende der Oberfläche und zu MessageBox | erledigt (17.12.2026) |
 | 2 | Aufnahme: SB16 per DMA, Audio-FAPI, `waveIn*`, MCI `waveaudio` record/save, eigener Klangrecorder | erledigt (17.12.2026) |
-| 3 | CD-Audio: Audiobefehle ATAPI/SCSI (`DRV_CDAUDIO`), FAPI `DosCdAudio`, MCI `cdaudio`, `CDPLAY.EXE`, MSCDEX-Audio in der DOS-Box; offen CD-Spieler mit Fenster | teilweise (17.12.2026) |
+| 3 | CD-Audio: Audiobefehle ATAPI/SCSI (`DRV_CDAUDIO`), FAPI `DosCdAudio`, MCI `cdaudio`, `CDPLAY.EXE`, MSCDEX-Audio in der DOS-Box, CD-Spieler `CDSPIEL.EXE` | erledigt (17.12.2026) |
 | 4 | Video für Windows: MSVIDEO (DrawDib, IC* mit eigenen Decodern), MCI `avivideo`, eigene Medienwiedergabe | offen |
 
 Lizenz: alles eigener Code (GPL-2.0-or-later). Wine bis 20020228 darf
@@ -222,5 +222,17 @@ mit einem eigenen Prüfprogramm (nur /tmp): Spuren 1–3, Auslauf
 02 bei 0:00:67, Pause → 0100h und Status angehalten, RESUME, Ende →
 0100h.
 
-Offen: CD-Spieler mit Fenster, Prüfung am ATAPI-CD in 86Box (dort fand IDE.SYS am `ide_isa`
+**CD-Spieler** `CDSPIEL.EXE` (`apps/task_cdspiel.c`, FX-Programm der
+Oberfläche, Gruppe Zubehör, Symbol aus `tools/mkicons.py`; eigener
+Entwurf): Anzeige mit Spur und Zeit in der Spur (bzw. Spuren und
+Gesamtlänge, „Pause“, ohne CD „Keine Audio-CD eingelegt“), Knöpfe
+Zurück (in der Spur an den Anfang, sonst vorige Spur), Spielen, Pause
+(auch Weiter), Stopp, Vor, Auswurf; Liste der Spuren (Doppelklick
+spielt, Auswahl folgt der laufenden Spur), Menü CD mit denselben
+Befehlen. Fragt zweimal je Sekunde den Zustand ab, ohne CD alle 2 s die
+TOC; Datenspuren überspringt es. Die CD spielt nach dem Beenden weiter.
+Geprüft in 86Box `n386`: Spur 2 spielen, Wechsel auf Spur 3 in der
+Liste, Pause/Weiter, Ende der CD zurück auf die Übersicht.
+
+Offen: Prüfung am ATAPI-CD in 86Box (dort fand IDE.SYS am `ide_isa`
 das Laufwerk nicht – noch nicht untersucht).

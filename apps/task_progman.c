@@ -274,6 +274,7 @@ static void defaults(void)
     add_item(1, "Uhr", "CLOCK.EXE", "CLOCK.ICO");
     add_item(1, "Rechner", "CALC.EXE", "CALC.ICO");
     add_item(1, "Klangrecorder", "KLANGREC.EXE", "KLANGREC.ICO");
+    add_item(1, "CD-Spieler", "CDSPIEL.EXE", "CDSPIEL.ICO");
     save_grp(0);
     save_grp(1);
 }

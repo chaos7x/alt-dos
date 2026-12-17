@@ -329,6 +329,18 @@ def i_klangrec():
     return p
 
 
+def i_cdspiel():
+    """CD-Spieler: Scheibe mit Loch und Spielzeichen"""
+    p = Pic()
+    p.circle(13, 15, 12, LGRY, DGRY)
+    p.circle(13, 15, 8, CYN, LGRY)
+    p.circle(13, 15, 3, WHT, DGRY)
+    p.px(13, 15, T)
+    for i in range(7):                          # Dreieck "Spielen"
+        p.vline(23 + i, 20 + i // 2, 30 - i // 2, DGRN)
+    return p
+
+
 ICONS = {
     'PROGMAN': i_programme, 'GRUPPE': i_gruppe, 'WINFILE': i_dateien,
     'NOTEPAD': i_notizen, 'CLOCK': i_uhr, 'CALC': i_rechner,
@@ -337,6 +349,7 @@ ICONS = {
     'CPMAUS': i_cpmaus, 'CPTAST': i_cptast, 'CPZEIT': i_cpzeit,
     'CPLAND': i_cpland, 'CPKLANG': i_cpklang, 'CPSCHR': i_cpschr,
     'CPANZ': i_cpanz, 'CPDRUCK': i_cpdruck, 'KLANGREC': i_klangrec,
+    'CDSPIEL': i_cdspiel,
 }
 
 
