@@ -439,6 +439,8 @@ fragt MGA.SYS, dann W32.SYS. Auf 5.x muss `acc_setup` auch im
 Höhe, Zeilenlänge, Bit und Bildspeicher. Achtung: die Chipwege
 schalten die Bank über 3CDh, W32.SYS stellt GDC 6 kurz auf 64 KB bei
 A0000h und zurück – mit der Bankumschaltung des Kernels prüfen.
+CIRRUS.SYS erledigt 17.12.2026 (`docs/TREIBER.md`, Speichergröße aus
+SR0Fh, auch auf main e24accd; 86Box SCAT GD5428 ISA). Ursprünglicher Plan:
 CIRRUS.SYS ist auf main fertig (bb111bc Treiber, 6f9824c GUI,
 15.12.2026): 286-Code, nur Ports und `DH_PHYSMAP` für 4 Seiten bei
 A0000h (Muster und Zeiger über GR09h/GR0Bh mit CLI, danach zurück –
@@ -669,7 +671,7 @@ erledigt: alle reinen GUI-Punkte oben ((1)–(7), (13)–(22), (24), (28),
 dafür einen Block „aus 6.6“ – bei weiteren GUI-Übernahmen dort ergänzen.
 Noch offen: Kernel-Gegenstücke, die die GUI nur nutzt, wenn es sie gibt –
 VioDirect (1, erledigt 17.12.2026), VESA-Aufrufe (66), DosDevIOCtl (51, erledigt 17.12.2026), Grafiktreiber mit
-2D-Einheit/Zeiger (56)/(57)/(67; W32.SYS erledigt 17.12.2026), MSINFO-CMOS (74, erledigt 17.12.2026), `SEG_DISCARD` (84,
+2D-Einheit/Zeiger (56)/(57)/(67; W32.SYS und CIRRUS.SYS erledigt 17.12.2026), MSINFO-CMOS (74, erledigt 17.12.2026), `SEG_DISCARD` (84,
 ohne Paging nicht sinnvoll), `ne_modname` Kennung 0 (84, erledigt
 17.12.2026; `user_ok` mit P-Bit bewusst nicht – auf 5.x hat ein
 ausgelagertes Datensegment P=0 und wird beim Zugriff nachgeladen); außerdem (78)

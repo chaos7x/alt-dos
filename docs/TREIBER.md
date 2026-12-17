@@ -331,3 +331,11 @@ CLAUDE.md nur noch mit Regeln und Verweisen). Text unverändert.
   mit ET4000/W32i: GUI.LOG „2D-Einheit (W32.SYS)“ und „Mauszeiger in
   Hardware“, Prüfbau `-DW32_TEST` (Flächen invertiert) zeigt, dass die
   Einheit zeichnet; Sitzungswechsel ohne Zeigerreste im Text.
+- CIRRUS.SYS (17.12.2026, aus main bb111bc/e24accd, Merkliste (67)):
+  BitBLT und Zeiger der Cirrus GD5426–GD5480 in 256 Farben (Chipweg),
+  dieselben Kerneldienste wie W32.SYS, `DH_PHYSMAP` für das Fenster bei
+  A0000h. Den eingebauten Bildspeicher liest der Treiber aus SR0Fh (der
+  Zeiger liegt fest in den letzten 16 KB; die GUI meldet im Chipweg nur
+  512 KB). 86Box SCAT 286 mit GD5428 ISA: DMESG „Cirrus Logic GD5428
+  (ID 98)“, GUI.LOG „2D-Einheit (CIRRUS.SYS)“ und „Mauszeiger in
+  Hardware“, Zeiger folgt der Maus, Sitzungswechsel GUI ↔ CMD sauber.
