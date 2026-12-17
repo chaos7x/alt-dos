@@ -822,6 +822,14 @@ UEXTCV in HDSYS5. Reine C-Logik, 286-tauglich; kommt mit (97).
   FAT16, wie uhpfs_tofat.c mit NOFAT32 weichen), UEXTCV ohne Prüfung
   (`#ifndef UEXT_CV` in task_uext.c, do_boot in uext_boot.c),
   task_convert.c Zweig fsname EXT bei /FS:FAT16|FAT32.
+(102) PCMCIA.SYS (main 7263779, 17.12.2026, Freigabe des Nutzers):
+drivers/pcmcia.c (neu, 286-Code), build.sh Treiberliste und HDSYS5,
+tools/treiber.def (HAND, `REM BASEDEV=PCMCIA.SYS` vor AHA154X),
+NE2000.SYS mit /P: auch ohne PROM-Kennung "WW". UNGETESTET, nur nach
+Datenblatt (kein Emulator hat einen PCMCIA-Controller) – Warnbox in
+docs/TREIBER.md mitnehmen. Braucht DH_PHYSMAP (auf 5.x vorhanden, für
+das 4-KB-Fenster bei D000h prüfen) und DRV_INFO (drvinfo.h fehlt auf
+5.x noch, kommt mit dem DDI-Rückport – sonst den Fall weglassen).
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
