@@ -46,8 +46,6 @@ void __far kf_zero_seg(unsigned sel, unsigned words);
 unsigned __far kf_mem_alloc(unsigned units);
 void __far kf_mem_free(unsigned start, unsigned units);
 void __far kf_ldt_drop(int t, unsigned sel);
-void __far kf_redraw(void);
-void __far kf_vio_flush(void);
 #define scratch_map(b, l)           kf_scratch_map((b), (l))
 #define scratch2_map(b, l)          kf_scratch2_map((b), (l))
 #define win_save(b)                 kf_win_save(b)
@@ -56,18 +54,24 @@ void __far kf_vio_flush(void);
 #define mem_alloc(u)                kf_mem_alloc(u)
 #define mem_free(s, u)              kf_mem_free((s), (u))
 #define ldt_drop(t, s)              kf_ldt_drop((t), (s))
-#define redraw()                    kf_redraw()
-#define vio_flush()                 kf_vio_flush()
 int __far kf_mem_is_free(unsigned from, unsigned to);
 void __far kf_mem_reserve(unsigned from, unsigned to);
 unsigned __far kf_mem_avail_kb(void);  /* frei + Cache, den er abgibt */
 void __far kf_sleep_ticks(unsigned n);
-int __far kf_vio_fg(void);
 void __far kf_rb_hw(unsigned long lin);
 #define mem_is_free(a, b)           kf_mem_is_free((a), (b))
 #define mem_reserve(a, b)           kf_mem_reserve((a), (b))
 #define sleep_ticks(n)              kf_sleep_ticks(n)
-#define vio_fg()                    kf_vio_fg()
+
+/* fuer vio.c (KTEXT3); redraw/vio_* sind selbst __far (kern.h) */
+void __far kf_klog(unsigned sel, unsigned off, unsigned n);
+void __far kf_set_desc(int idx, unsigned long base, unsigned limit, unsigned char acc);
+void __far kf_cp_hw(unsigned i);
+void __far kf_kbd_flush(void);
+#define klog(s, o, n)               kf_klog((s), (o), (n))
+#define set_desc(i, b, l, a)        kf_set_desc((i), (b), (l), (a))
+#define cp_hw(i)                    kf_cp_hw(i)
+#define kbd_flush()                 kf_kbd_flush()
 
 /* fat.c */
 int __far kf_blk_read(int dev, unsigned long lba);

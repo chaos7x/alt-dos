@@ -905,8 +905,9 @@ Falle beim Testen: QEMU 8.2 springt in 16 Bit über 64 KB falsch
 (`tools/wrapcheck.py`), und weil die Segmente hier nur auf 256 Byte
 ausgerichtet sind, trifft es GUI.EXE je nach Speichergröße (gdi_TEXT
 ist fast 64 KB lang: Ausnahme 13 in `pal_def` bei 8 und 16 MB, bei
-12 MB nicht). Kein Fehler im Code – in QEMU mit 12 MB testen, echt in
-86Box.
+12 MB nicht). Kein Fehler im Code; seit 17.12.2026 legt der NE-Lader
+Codesegmente ab 32 KB auf 4 KB ausgerichtet an (`mem_get_code`), damit
+läuft die GUI in QEMU mit jeder Speichergröße.
 
 Geprüft: QEMU 12 MB (GUI, Programme, Testreihe RUNALL: 42 Reste wie auf
 main, nur Bildpunkte in R_GDI und R_MF); 86Box SCAT 286/25 MHz 4 MB
@@ -916,3 +917,16 @@ Sollwerte gelten für 16 Farben – dieselben 42 Reste plus 12 Werte in
 R_PRN: die Seitenbitmap für 300 dpi (~1 MB am Stück) bekommt der 286 mit
 4 MB nicht, der Drucker-DC fällt wie vorgesehen auf 150 dpi zurück).
 Mit 256 Farben weichen die GDI-Werte erwartungsgemäß ab (Palettengerät).
+
+Nachträge 17.12.2026: Kernel-Tabellen erst bei Bedarf (Merkliste (83):
+NE-Modultabelle mit der ersten DLL, `NEX()` in eigenem kleinen Segment,
+Pipe-Puffer je Instanz) und REGSRV-Puffer nur beim Laden (82); zwei alte
+Fehler im NE-Lader gaben beim Entladen (DosFreeModule, Abbruch beim Laden)
+Speicher mit `>> 12` statt `>> 8` (Einheiten zu 256 Byte) frei. Fund beim
+Test mit 4 MB in QEMU (3.583 KB): unter 3,5 MB bekam jeder Task nur 64
+LDT-Einträge – die GUI trägt alle Win16-Programme in ihrer LDT, Symbole,
+Bitmaps und Steuerelemente schlugen fehl (Testreihe 4.181 Abweichungen).
+Jetzt 256 Einträge unter 3 MB, 512 darüber. `kernel/vio.c` liegt jetzt
+in KTEXT3 (wie main KTEXT4, Funktionen `__far`, k2.h zuletzt): erstes
+Codesegment 58.405 Byte, Platz für die Kernelteile der Zeichenschicht.
+Geprüft: QEMU 12 MB 42 Reste, 4 MB 42 + 14 in R_PRN (150 dpi wie oben).

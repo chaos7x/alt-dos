@@ -36,7 +36,8 @@ löschte D_ALIAS, der Bildspeicher-Selektor blieb auf der Sicherung
 (`rb_vacate`), das Abbild liegt in 4-KB-Stücken, die bei Speichermangel
 zurückgehen, und das GUI-Symbol „DOS-Box“ schaltet zur laufenden Box
 (`RB_SHOW`). 86Box SCAT geprüft, `docs/VERSIONEN.md` „Box neben der GUI“.
-`_TEXT` hat 59 Byte frei (build.sh prüft 65.520).
+`_TEXT` hat seit 17.12.2026 7.115 Byte frei (vio.c nach KTEXT3; build.sh
+prüft 65.520).
 
 Beim nächsten Rückport mitnehmen (Wunsch des Nutzers, 03.12.2026): (1) die
 Zeichenschicht von 6.6 Stufe 1 (main b315ef8 und folgende: VioDirect, Rollen
@@ -657,7 +658,8 @@ Noch offen: Kernel-Gegenstücke, die die GUI nur nutzt, wenn es sie gibt –
 VioDirect (1), VESA-Aufrufe (66), DosDevIOCtl (51), Grafiktreiber mit
 2D-Einheit/Zeiger (56)/(57)/(67), MSINFO-CMOS (74), `SEG_DISCARD` (84,
 ohne Paging nicht sinnvoll), `ne_modname` Kennung 0 (84); außerdem (78),
-(82), (83). Mit jeder weiteren GUI-Übernahme `gui/` wieder ganz von main
+(82), (83) – (82)/(83) erledigt 17.12.2026 (`docs/VERSIONEN.md`
+„Nachträge“, dazu LDT 256 unter 3 MB und vio.c in KTEXT3). Mit jeder weiteren GUI-Übernahme `gui/` wieder ganz von main
 nehmen und nur build.sh (ohne `-DCPU386`) anpassen.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
@@ -670,7 +672,7 @@ Freigabezweig und `5.x`. Build-Nummer fest 240 + Commits seit 5.0.
 
 5.6 (Rückport aus 6.5, Auftrag des Nutzers, 01.12.2026; Stand und
 Schritte in `docs/VERSIONEN.md`): KTEXT3, LDTs am Stück (512 Einträge,
-unter 3,5 MB 64), IPC (Semaphoren, gemeinsame Segmente, Named Pipes,
+unter 3 MB 256, vor dem 17.12.2026 unter 3,5 MB 64), IPC (Semaphoren, gemeinsame Segmente, Named Pipes,
 `PR(t)` = t, keine Threads), NE-Lader, FAPI 66h, GUI mit Win16 und den
 eigenen Programmen (ET4000/Cirrus 256 Farben). Zur Prüfung als
 `test-5.6`.

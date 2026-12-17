@@ -8,8 +8,8 @@
  */
 #include "kern.h"
 #include "mem.h"
+void cp_hw(unsigned i);                 /* kernel.c */
 
-void redraw(void);
 
 unsigned long __far kf_get_ticks(void) { return get_ticks(); }
 unsigned __far kf_proc_block(unsigned long id, unsigned t) { return proc_block(id, t); }
@@ -27,11 +27,8 @@ void __far kf_zero_seg(unsigned sel, unsigned w) { zero_seg(sel, w); }
 unsigned __far kf_mem_alloc(unsigned u) { return mem_alloc(u); }
 void __far kf_mem_free(unsigned s, unsigned u) { mem_free(s, u); }
 void __far kf_ldt_drop(int t, unsigned sel) { ldt_drop(t, sel); }
-void __far kf_redraw(void) { redraw(); }
-void __far kf_vio_flush(void) { vio_flush(); }
 int __far kf_mem_is_free(unsigned a, unsigned b) { return mem_is_free(a, b); }
 void __far kf_mem_reserve(unsigned a, unsigned b) { mem_reserve(a, b); }
-int __far kf_vio_fg(void) { return vio_fg(); }
 void __far kf_vio_rehw(void) { vio_rehw(); }
 int __far kf_kbd_get(void) { return kbd_get(); }
 void __far kf_vio_kputs(int s, const char *t) { vio_kputs(s, t); }
@@ -48,3 +45,5 @@ int __far kf_blk_media(int dev) { return blk_media(dev); }
 int __far kf_blk_nomedia(int dev) { return blk_nomedia(dev); }
 unsigned __far kf_kseg_alloc(unsigned long bytes) { return kseg_alloc(bytes); }
 void __far kf_blk_flush(void) { blk_flush(); }
+void __far kf_set_desc(int i, unsigned long b, unsigned l, unsigned char a) { set_desc(i, b, l, a); }
+void __far kf_cp_hw(unsigned i) { cp_hw(i); }
