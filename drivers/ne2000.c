@@ -12,7 +12,8 @@
  * der Stapel ueber DH_NETRX vergibt. Nachschlagewerke: Datenblatt
  * DP8390D (National Semiconductor), Linux 8390.c/ne.c nur gelesen.
  *
- * Suche (erst lesen): /P:300 /I:3 legen Port und IRQ fest; sonst PCI,
+ * Suche (erst lesen): /P:300 /I:3 legen Port und IRQ fest (mit /P auch
+ * Karten ohne Kennung "WW", z. B. PC-Cards hinter PCMCIA.SYS); sonst PCI,
  * dann 300h, 280h, 320h, 340h, 360h, 240h. Ein Port gilt erst, wenn das
  * Befehlsregister wie ein DP8390 aussieht, der Zaehler beim Lesen 0 wird
  * und das Adress-PROM die Kennung "WW" traegt. Ohne /I sucht der Treiber
@@ -487,7 +488,16 @@ static void init(void)
         want_irq = 9;
     if ((a = opt(r->args, "/P:")) != 0) {
         k = hexval(a);
-        found = probe(k) && read_prom();
+        /* von Hand gewaehlter Port: auch ohne Kennung "WW" (PC-Card-
+           Nachbauten, PCMCIA.SYS), wenn die Adresse wie eine MAC aussieht */
+        if (probe(k)) {
+            found = read_prom();
+            if (!found && !(prom[0] & 1) &&
+                (prom[0] | prom[1] | prom[2] | prom[3] | prom[4] | prom[5]) != 0) {
+                found = 1;
+                kind = "NE2000 ohne PROM-Kennung";
+            }
+        }
     } else {
         for (i = 0; i < sizeof(pci_ids) / sizeof(pci_ids[0]) && !found; i++)
             if ((ploc = pci_find(pci_ids[i][0], pci_ids[i][1], 0)) != 0xFFFF &&

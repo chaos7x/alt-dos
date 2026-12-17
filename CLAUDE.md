@@ -818,6 +818,13 @@ ELF und Subsystem-Formate seit 17.12.2026 ebenda. Offen bzw. vorgemerkt:
   Dateien ohne Marken werden umgestellt, CONFIG.BAK, CONFIG.NEW nur zum
   Vergleich), SYS nimmt CONFIG.TXT mit, Abbilder bleiben voll mit Marken;
   QEMU. Danach auf 5.x übernehmen (Merkliste dort).
+- **PCMCIA** (Fahrplan Schritt 4, Freigabe des Nutzers 17.12.2026):
+  `PCMCIA.SYS` (`drivers/pcmcia.c`, Diskette 5) für 82365SL/ExCA richtet
+  ATA- und NE2000-Karten als ISA-Geräte ein; **ungetestet, nur nach
+  Datenblatt** (kein Emulator hat einen PCMCIA-Controller), daher nur von
+  Hand (`HAND`, `BASEDEV=` vor IDE.SYS) und in der Doku als Warnbox
+  (`docs/TREIBER.md` „PCMCIA“). Commit und Doku sagen „ungetestet“, bis
+  echte Hardware da ist.
 - **USB** (vorgezogen aus 7.0, Wunsch des Nutzers, 11.12.2026):
   `UHCI.SYS` mit USB-Sticks als Wechselplatte (FAT oder exFAT) und
   exFAT schreibend erledigt (11.12.2026, QEMU + 86Box P3B-F,

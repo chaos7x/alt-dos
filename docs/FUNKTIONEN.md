@@ -522,6 +522,13 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   Buchstaben frei, ebenso das Abziehen (17.12.2026); FAT12/16/32 oder exFAT
   (`IFS=EXFAT.IFS`); Hubs, Tastatur/Maus und OHCI/EHCI noch nicht.
   Einzelheiten in `docs/TREIBER.md`
+- PC-Cards (17.12.2026, **ungetestet, nur nach Datenblatt** – kein
+  Emulator hat einen PCMCIA-Controller): `BASEDEV=PCMCIA.SYS` vor
+  `IDE.SYS`/`NE2000.SYS` richtet an Intel-82365SL-kompatiblen Sockeln
+  ATA-Karten als IDE-Kanal (170h bzw. 1F0h) und NE2000-kompatible
+  Netzkarten an 300h ein; nie automatisch geladen. `NE2000.SYS /P:300`
+  nimmt dafür auch Karten ohne PROM-Kennung „WW“. Einzelheiten und
+  Grenzen in `docs/TREIBER.md` „PCMCIA“
 - Unicode-Dateinamen verlustfrei (Stufe 1): Namen mit Zeichen außerhalb
   von CP437 (Japanisch, Kyrillisch, Griechisch …) sehen Programme mit `_`
   an diesen Stellen, Kopieren (COPY, XCOPY, FM), Verschieben und der

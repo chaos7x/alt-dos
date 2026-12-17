@@ -30,6 +30,12 @@
 @text
 REM BASEDEV= wie DEVICE=, fuer Plattentreiber: zuerst geladen, beim
 REM Notstart (F5 beim Start) als einzige Zeilen
+@treiber PCMCIA.SYS PLATTE HAND
+REM PC-Card-Sockel (Intel 82365SL/ExCA), UNGETESTET, nur nach Datenblatt:
+REM richtet ATA-Karten als IDE-Kanal 170h/1F0h und NE2000-Netzkarten an
+REM 300h ein, muss VOR IDE.SYS/NE2000.SYS stehen. /I:n IRQ der Netzkarte,
+REM /M:D000 Speicherfenster, /S:n nur Sockel n, /CB CardBus, /V ausfuehrlich
+REM BASEDEV=PCMCIA.SYS
 @treiber AHA154X.SYS PLATTE AN
 REM Adaptec AHA-154x/BusLogic (ISA-SCSI)          /NOIRQ = Abfragebetrieb
 BASEDEV=AHA154X.SYS

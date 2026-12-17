@@ -130,9 +130,13 @@ gibt es vor dem Code ein Konzept zur Freigabe.
 
 - **Multimedia**: vorgezogen in Schritt 3 (vor der Freigabe von 6.6/5.6,
   `docs/MULTIMEDIA.md`).
-- **PCMCIA**: Kartenleser (Intel 82365SL und Verwandte), Socket- und
-  Card-Services, damit Netz-, Modem- und Speicherkarten in Notebooks
-  laufen.
+- **PCMCIA**: `PCMCIA.SYS` (17.12.2026) für Intel 82365SL und
+  ExCA-Verwandte richtet ATA- und NE2000-Karten als ISA-Geräte ein
+  (wie die „Point Enabler“ der Zeit). **Ungetestet, nur nach
+  Datenblatt** – kein Emulator hat einen PCMCIA-Controller; nur von
+  Hand per CONFIG.SYS. Offen bis echte Hardware da ist: Modem- und
+  Speicherkarten, Ein- und Ausstecken im Betrieb (`docs/TREIBER.md`
+  „PCMCIA“).
 - **Win32s**: verschoben ans Ende von Schritt 5 (Entscheidung des
   Nutzers, 17.12.2026).
 - **USB**: `UHCI.SYS` mit USB-Sticks läuft (`docs/TREIBER.md`); offen

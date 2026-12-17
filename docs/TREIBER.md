@@ -1469,3 +1469,78 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   `include/drv.h`). Aufbau, Schalter `/NB` `/F` und Prüfung in
   `docs/OPTIMIERUNG.md` D3. Nicht entladbar (DEVLOAD /U: `DRV_ERR_CMD`).
   Geprüft in QEMU (`/F`) und 86Box 386DX/40 4 MB ohne 387.
+
+## PCMCIA (PC-Cards, 16 Bit)
+
+> [!WARNING]
+> **Ungetestet, nur nach Datenblatt.** Kein Emulator (QEMU, 86Box,
+> Bochs) bildet einen PCMCIA-Controller nach, und es gab keinen echten
+> Notebook mit Karte. `PCMCIA.SYS` ist nach den Datenblättern geschrieben
+> und nie mit einem Sockel gelaufen. Geprüft ist nur, dass er ohne
+> Controller sauber „nicht gefunden“ meldet und der Start sonst gleich
+> bleibt (QEMU). Rückmeldungen von echter Hardware bitte mit dem
+> Startprotokoll (`DMESG`, mit `/V`).
+
+`drivers/pcmcia.c` -> `PCMCIA.SYS` (17.12.2026, Freigabe des Nutzers,
+Fahrplan Schritt 4; Diskette 5, `\DOS\SYSTEM`, 5,5 KB). Wird **nie
+automatisch** geladen, auch nicht von SETUP: in `tools/treiber.def`
+Klasse PLATTE, Erkennung HAND, in der CONFIG.SYS nur als REM-Zeile.
+Zum Einschalten die Zeile vor `IDE.SYS` und `NE2000.SYS` stellen:
+
+    BASEDEV=PCMCIA.SYS [/I:n] [/M:D000] [/S:n] [/CB] [/V]
+
+Arbeitsweise wie die „Point Enabler“ der DOS-Zeit, nicht wie Card und
+Socket Services: der Treiber bietet anderen Treibern keine Schnittstelle,
+sondern richtet beim Start jede gesteckte Karte so ein, dass sie wie
+eine gewöhnliche ISA-Karte aussieht. Danach findet sie der vorhandene
+Treiber mit seiner eigenen Suche.
+
+- Controller: Intel 82365SL und alle ExCA-kompatiblen (Cirrus PD67xx,
+  Vadem, Ricoh, IBM; Kennungsbyte 82h–84h oder 88h–8Ah wie Linux),
+  Indexport 3E0h und 3E2h, je Sockel A (Index 00h) und B (40h), bis
+  4 Sockel. Erst lesen: der Indexport muss etwas anderes als FFh
+  liefern, bevor ein Index geschrieben wird. CardBus-Brücken (PCI,
+  Klasse 0607h) zeigen ihre ExCA-Register an 3E0h nur, wenn das BIOS
+  den 16-Bit-Altbetrieb eingeschaltet hat; `/CB` setzt ihn selbst
+  (PCI 44h = 3E1h) und leitet die Kartenunterbrechungen auf ISA
+  (Brückensteuerung 3Eh Bit 7). Ob sie dort ankommen, hängt vom Chip
+  ab (TI: Register 92h, serielle IRQs) – das bleibt dem BIOS.
+- Karte einschalten: Vcc 5 V, 300 ms warten, Ausgänge an, Reset los,
+  bis 5 s auf READY. Dann das CIS aus dem Attributspeicher (4-KB-Fenster,
+  Vorgabe D000h, `/M:` ändert es; nur benutzt, wenn der Bereich vorher
+  FFh liest; nur während des Einrichtens eingeblendet). Gelesen werden
+  FUNCID, CONFIG (Adresse der Konfigurationsregister), VERS_1 (Name fürs
+  Protokoll) und die Einträge der Konfigurationstabelle (Ports,
+  Adressleitungen, IRQ, Vorgabeeintrag).
+- **ATA-Karten** (Funktion 4: PC-Card-Platten, CompactFlash im Adapter):
+  Konfiguration „sekundärer IDE-Kanal“ (170h–177h/376h, Index 3, IRQ 15),
+  ist der belegt, „primärer“ (1F0h/3F6h, Index 2, IRQ 14) – beides
+  schreibt der PC-Card-ATA-Standard jeder Karte vor; steht ein passender
+  Eintrag im CIS, gilt dessen Index. Ein Kanal gilt als frei, wenn alle
+  seine Ports FFh lesen. `IDE.SYS` findet die Platte dann am Kanal wie
+  eine fest eingebaute.
+- **Netzkarten** (Funktion 6, NE2000-kompatibel): 32 Ports an 300h,
+  sonst 320h, 340h, 360h (frei und zur Ausrichtung der Karte passend;
+  Karten mit festem Port bekommen ihn, wenn er frei ist), IRQ 10 oder
+  der erste aus 10, 11, 5, 9, 3, 15, den das CIS erlaubt (`/I:n` legt
+  ihn fest). `NE2000.SYS` findet die Karte an 300h; viele PC-Card-
+  Nachbauten haben im Adress-PROM nicht die Kennung „WW“ – dann
+  `DEVICE=NE2000.SYS /P:300`: mit von Hand gewähltem Port nimmt der
+  Treiber seit 17.12.2026 auch eine Karte ohne Kennung, wenn das PROM
+  eine Einzeladresse liefert (in QEMU mit ISA-NE2000 geprüft, `/P:300`
+  verhält sich mit Kennung wie vorher).
+- Andere Karten (Modem, SRAM-/Flash-Speicherkarten ohne ATA, SCSI):
+  nur gemeldet, Sockel wird abgeschaltet.
+- Karten nur bei ausgeschaltetem Rechner wechseln: kein Ein- und
+  Ausstecken im Betrieb (`IDE.SYS` und `NE2000.SYS` rechnen nicht damit,
+  dass ihr Gerät verschwindet). Nach dem APM-Schlaf richtet
+  `DRV_RESUME` die Karten wieder ein, bevor die Treiber dahinter ihren
+  Chip neu aufsetzen (der Kernel ruft in Ladereihenfolge).
+  `DRV_INFO`, `DRV_DEINIT` (Sockel stromlos) ebenso.
+- Nachschlagewerke: Intel 82365SL/82365SL DF (Datenblatt), PC Card
+  Standard (Metaformat/CIS, ATA), Linux `i82365.c`/`cistpl.c` nur
+  gelesen. 286-Code, läuft auch auf `5.x` (Merkliste dort).
+- Offen, bis echte Hardware da ist: Prüfung überhaupt; 3,3-V-Karten
+  (Spannungserkennung der DF-Stufe), Modemkarten als COM2/COM4,
+  Speicherkarten (SRAM als Blockgerät, Flash braucht FTL), Ein- und
+  Ausstecken im Betrieb (Statusänderungs-IRQ), CardBus-Karten (32 Bit).
