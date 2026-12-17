@@ -796,6 +796,13 @@ HTTRANSPARENT, Mausfang für wartende Nachrichten, WM_SETCURSOR-Ziel),
 SetWindowPos SWP_SHOWWINDOW ohne Aktivieren bei SWP_NOACTIVATE;
 gui/gui.h `rt` in `struct wtask`, IsChild; gui/mdi.c `mdi_click_act`;
 Test R_MSG „USER.Durch.*“ samt Soll. Reine C-Logik, 286-tauglich.
+(100) SETUP-Dateisystemwahl wie Windows NT (main eeeee37 + 5ee1876,
+17.12.2026, Wunsch des Nutzers): apps/task_setup.c `choose_fs` (Liste
+beibehalten/FAT/FAT32/HPFS/ext2/ext3/in HPFS umwandeln, ersetzt F4),
+`has_linux`/`ext_load`/`ext_target` (EXT.IFS von Diskette 5, `EXT_DISK`;
+auf 5.x Diskettennummer prüfen), `is_target` nimmt EXT und jede leere
+Partition; Kernel `mod_unbusy` (modfs.c, vor DRV_OPEN_LOCK in
+kernel.c) – kommt mit dem HPFS-/ext-Rückport (72)/(97). 286-tauglich.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
