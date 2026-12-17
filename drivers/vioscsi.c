@@ -24,6 +24,7 @@
  * Gebaut mit -zu wie alle Treiber: keine Adressen lokaler Variablen.
  */
 #include "drvlib.h"
+#include "cdaudio.h"
 #include "virtio.h"
 
 #define NCTL        DRV_MAXUNITS
@@ -462,6 +463,24 @@ static void media(void)
     r->status = DRV_OK;
 }
 
+/* CD-Audio (DRV_CDAUDIO, 6.6): Befehl aus cdaudio.h, nach einem Fehler
+   (Unit Attention nach Wechsel) einmal wiederholt */
+static void cd_audio(void)
+{
+    struct drv_req __far *r = REQ;
+    unsigned u = r->unit, n, cl, k;
+    r->status = DRV_ERR_CMD;
+    if (u >= nunits || bsz[u] != 2048 || !(cl = cda_cdb(cdb, r)) || (n = cda_n) > 2048)
+        return;
+    r->status = DRV_ERR_IO;
+    for (k = 0; k < 2; k++) {
+        if (run(cu[u], tg[u], ln[u], cl, r->buf_phys, n, 0, 1000) == R_OK) {
+            r->status = DRV_OK;
+            return;
+        }
+    }
+}
+
 static void eject(void)
 {
     struct drv_req __far *r = REQ;
@@ -511,6 +530,9 @@ void strategy(void)
         break;
     case DRV_MEDIA:
         media();
+        break;
+    case DRV_CDAUDIO:
+        cd_audio();
         break;
     case DRV_EJECT:
         eject();

@@ -344,6 +344,7 @@ static void fpu_task_end(int t);
 int __far mod_mount(int drive);         /* modfs.c */
 unsigned __far mod_tz(char __far *e, unsigned ds, unsigned bx, unsigned n);
 unsigned __far aud_fapi(unsigned usel, unsigned fn, unsigned a, unsigned b);  /* audio.c */
+unsigned __far cd_fapi(unsigned usel, int dev, unsigned fn, unsigned p);    /* audio.c */
 void __far aud_task_end(int t);
 int __far aud_inuse(void);
 void __far aud_reset(void);
@@ -4373,6 +4374,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
             return FAPI_ERROR;
         return klog_read(usel, a1, a2, a3);
 
+    case FAPI_CDAUDIO:                          /* CD-Audio (audio.c)    */
     case FAPI_EJECT: {                          /* Medium auswerfen      */
         int dev, st;
         if (a1 >= NDRIVE || IS_PRE(a1) || !vol_present(a1) || join_hidden(a1) ||
@@ -4382,6 +4384,8 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         if (dev < 0 || dev >= nblk || IS_FLOPPY(dev) ||
             (!IS_REM(dev) && blk[dev].bsize != 2048))
             return FAPI_ERR_DENIED;
+        if (fn == FAPI_CDAUDIO)
+            return blk[dev].bsize == 2048 ? cd_fapi(usel, dev, a2, a3) : FAPI_ERR_DENIED;
         for (k = 1; k < NFILE; k++)
             if (files[k].refs && (files[k].kind == OF_FILE || files[k].kind == OF_DASD) &&
                 vol[files[k].f.drive].blk == dev)
@@ -5918,21 +5922,34 @@ static int rem_media(int dev)
 
 /* Medium auswerfen (FAPI_EJECT): Treiberbefehl DRV_EJECT, danach gilt
    das Medium als weg (Cache des Geraets verworfen) -> Treiberstatus */
-static int blk_eject(int dev)
+/* Befehl ohne Blockdaten an ein Geraet (EJECT, CDAUDIO: fn, a, b, Laenge
+   der Antwort in DMABUF) -> Treiberstatus */
+int __far blk_cmd(int dev, unsigned char cmd, unsigned char fn, unsigned long a,
+                  unsigned long b, unsigned len)
 {
     struct drv_req *r;
     int st;
     drv_lock(DLB(dev));
     r = DRQB(dev);
-    r->cmd = DRV_EJECT;
+    r->cmd = cmd;
     r->unit = blk[dev].unit;
     r->status = DRV_ERR_CMD;
+    r->count = fn;
+    r->lba = a;
+    r->blocks[0] = b;
+    r->blocks[1] = len;
     r->buf_phys = dmab_phys;
     r->buf_sel = DMABUF;
     r->buf_off = 0;
     drv_request_rel(blk[dev].drv, r);   /* eigener DMABUF: Sperre darf weg */
     st = r->status;
     drv_unlock(DLB(dev));
+    return st;
+}
+
+static int blk_eject(int dev)
+{
+    int st = blk_cmd(dev, DRV_EJECT, 0, 0, 0, 0);
     if (st != DRV_ERR_CMD) {
         lc_dev = -1;
         bc_drop_dev(dev);

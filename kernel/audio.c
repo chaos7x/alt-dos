@@ -515,3 +515,58 @@ void __far aud_reset(void)
 {
     aud_drv = aud_cur = fm_cur = md_cur = rec_task = -1;
 }
+
+/* ---- CD-Audio (FAPI_CDAUDIO, 6.6) ---------------------------------------
+   kernel.c prueft das Laufwerk (CD, Blockgroesse 2048) und ruft hier; der
+   Treiber bekommt DRV_CDAUDIO ueber blk_cmd (Sperre des Geraets, eigener
+   DMABUF des Tasks), die Antwort wird aus DMABUF ins DS kopiert. Die TOC
+   liest der Kernel in zwei Schritten (Kopf, dann genau die Laenge):
+   ATAPI-Laufwerke liefern sonst weniger, als der Befehl verlangt. */
+int __far blk_cmd(int dev, unsigned char cmd, unsigned char fn, unsigned long a,
+                  unsigned long b, unsigned len);           /* kernel.c */
+
+static unsigned cd_err(int st)
+{
+    return st == DRV_OK ? 0 : st == DRV_ERR_CMD ? FAPI_ERR_DENIED :
+           st == DRV_ERR_NOTREADY ? FAPI_ERR_NOTREADY : FAPI_ERROR;
+}
+
+unsigned __far cd_fapi(unsigned usel, int dev, unsigned fn, unsigned p)
+{
+    struct fapi_cdaudio __far *o = MK_FP(usel, p);
+    unsigned char __far *d = MK_FP(DMABUF, 0);
+    unsigned char __far *u;
+    unsigned n = 0, k;
+    int st;
+
+    if (fn > CDA_CLOSE || !kf_user_ok(usel, p, sizeof(*o), 1))
+        return FAPI_ERROR;
+    if (fn == CDA_TOC || fn == CDA_STATUS) {
+        if (!kf_user_ok(usel, o->buf, o->len, 1))
+            return FAPI_ERROR;
+        n = 16;
+        if (fn == CDA_TOC) {
+            if ((st = blk_cmd(dev, DRV_CDAUDIO, CDA_TOC, 0, 0, 4)) != DRV_OK)
+                return cd_err(st);
+            /* Laenge aus den Spuren (erste..letzte + Auslauf); manche
+               Laufwerke (86Box) melden im Kopf nur, was die kurze
+               Abfrage liefert (2) */
+            if (!d[2] || d[3] < d[2] || d[3] > 99)
+                return FAPI_ERROR;
+            n = 4 + ((unsigned)(d[3] - d[2]) + 2) * 8;
+        }
+        if (n > o->len)
+            n = o->len;
+        n &= ~1u;                       /* ATAPI: gerade Byteanzahl       */
+    }
+    st = blk_cmd(dev, DRV_CDAUDIO, (unsigned char)fn, o->a, o->b, n);
+    if (st != DRV_OK && fn == CDA_STOP)     /* SCSI-2: kein STOP PLAY     */
+        st = blk_cmd(dev, DRV_CDAUDIO, CDA_PAUSE, 0, 0, 0);
+    if (st != DRV_OK)
+        return cd_err(st);
+    u = MK_FP(usel, o->buf);
+    for (k = 0; k < n; k++)
+        u[k] = d[k];
+    o->len = n;
+    return 0;
+}

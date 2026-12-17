@@ -23,6 +23,7 @@
  * Gebaut mit -zu wie alle Treiber: keine Adressen lokaler Variablen.
  */
 #include "drvlib.h"
+#include "cdaudio.h"
 
 /* ---- 32-Bit-Zugriffe auf die Register (Speicher) ---------------------- */
 unsigned long mrd(void __far *p);
@@ -577,6 +578,27 @@ static void media(struct drv_req __far *r)
 }
 
 /* Auswerfen (nur ATAPI): Entnahme erlauben, dann START STOP UNIT LoEj */
+static unsigned char cdc[12];
+/* CD-Audio (DRV_CDAUDIO, 6.6): Befehl aus cdaudio.h, nach einem Fehler
+   (Unit Attention nach Wechsel) einmal wiederholt */
+static void cd_audio(void)
+{
+    struct drv_req __far *r = REQ;
+    unsigned u = r->unit, n, k, i;
+    r->status = DRV_ERR_CMD;
+    if (u >= nunits || !pkt[u] || !cda_cdb(cdc, r) || (n = cda_n) > 2048)
+        return;
+    r->status = DRV_ERR_IO;
+    for (k = 0; k < 2; k++) {
+        for (i = 0; i < 12; i++)
+            cdbu[u][i] = cdc[i];
+        if (run(u, r->buf_phys, n, 0, 1000) == R_OK) {
+            r->status = DRV_OK;
+            return;
+        }
+    }
+}
+
 static void eject(struct drv_req __far *r)
 {
     unsigned u = r->unit;
@@ -620,6 +642,9 @@ void strategy(void)
         break;
     case DRV_MEDIA:
         media(r);
+        break;
+    case DRV_CDAUDIO:
+        cd_audio();
         break;
     case DRV_EJECT:
         eject(r);
