@@ -782,6 +782,13 @@ EXT.IFS (ifs/ext.c), UEXT2.EXE -> UEXT.EXE (task_uext.c, uext_fmt.c,
 neu uext_boot.c für /BOOT), treiber.def, SYS (task_sys.c) und FORMAT /S.
 EXFAT.IFS: IFSM_BMAP; UEXFAT /BOOT nur mit EXFAT_RW. Kommt mit dem
 HPFS-Rückport (modfs.c, IFS_CLASS_DISK fehlen hier noch, siehe (72)).
+(98) Grafik-DDI 1.0 (main 6a50c5f, 17.12.2026, Wunsch des Nutzers:
+eine stabile Treiberschnittstelle, `docs/DDI.md`): include/fapi_abi.h
+`DDI_*`/`struct ddi_info`/`DDIC_*`/`DDIB_*` (alte `MGA_*` als
+Gleichsetzung), drivers/gfxddi.h (`ddi_info_put`), W32.SYS/CIRRUS.SYS
+`DDI_INFO`, kernel/apm.c `dev_ioctl`: Name `DISPLAY$` -> `gfx_drv`
+(DH_GFXREG), gui/gdi.c `acc_setup` nur noch über `DISPLAY$` und `caps`.
+Alles 286-tauglich; docs/DDI.md mit übernehmen.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
