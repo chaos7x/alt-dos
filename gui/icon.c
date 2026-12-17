@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
  * AT-DOS GUI - Symbole (Icons) wie Windows 3.x: LoadIcon (RT_GROUP_ICON),
- * ExtractIcon aus NE-Dateien und .ICO, CreateIcon, DrawIcon, DestroyIcon.
+ * ExtractIcon aus NE-Dateien, FX-Programmen (Ressourcenteil) und .ICO, CreateIcon, DrawIcon, DestroyIcon.
  * Eigener Code.
  *
  * Ein Symbol = Farbteil (XOR, 16 Farben oder einfarbig) + AND-Maske
@@ -366,6 +366,66 @@ static WORD ne_count(WORD type)
     }
 }
 
+/* .ICO ab Stelle base der Datei (ganze Datei oder Ressource eines
+   FX-Programms): idx 0xFFFF -> 1, sonst Symbol 0 in der besten Form */
+static WORD ico_at(unsigned long base, WORD idx)
+{
+    WORD n, i, bi = 0, bs = 0, len;
+    const BYTE FAR *e;
+    if (xseek(base) || xread(0, 6) || *(WORD FAR *)XB != 0 ||
+        *(WORD FAR *)(XB + 2) != 1)
+        return 0;
+    n = *(WORD FAR *)(XB + 4);
+    if (idx == 0xFFFF)
+        return 1;
+    if (idx || !n || n > 64 || xseek(base) || xread(0, 6 + n * 16))
+        return 0;
+    for (i = 0; i < n; i++) {                   /* wie grp_best, Index   */
+        WORD s = 0;
+        e = XB + 6 + i * 16;
+        if (e[0] == 32 && e[1] == 32) s += 4;
+        if (e[2] == 16) s += 2;
+        if (s > bs || !i) { bs = s; bi = i; }
+    }
+    e = XB + 6 + bi * 16;
+    len = (WORD)*(DWORD FAR *)(e + 8);
+    if (len > 16000 || xseek(base + *(DWORD FAR *)(e + 12)) || xread(0, len))
+        return 0;
+    return icon_dib(XB);
+}
+
+/* FX-Programm (eigene Programme, include/fx.h): Symbol idx aus dem
+   Ressourcenteil (FX_FLAG_RES), 0xFFFF = Anzahl; 0xFFFE = kein FX */
+static WORD fx_icon(WORD idx)
+{
+    unsigned long ro, o;
+    WORD n, i, k = 0;
+    if (xseek(0) || xread(0, 64) || XB[0] != 'M' || XB[1] != 'Z')
+        return 0xFFFE;
+    if (xseek(*(DWORD FAR *)(XB + 0x3C)) || xread(0, 22) || XB[0] != 'C' ||
+        XB[1] != 'H')
+        return 0xFFFE;
+    if (*(WORD FAR *)(XB + 2) != 2 || !(*(WORD FAR *)(XB + 14) & 0x0020))
+        return 0;                               /* FX ohne Symbole       */
+    ro = *(DWORD FAR *)(XB + 18);
+    if (xseek(ro) || xread(0, 4) || *(WORD FAR *)XB != 0x5352)
+        return 0;
+    n = *(WORD FAR *)(XB + 2);
+    if (!n || n > 64 || xseek(ro + 4) || xread(0, n * 12))
+        return 0;
+    for (i = 0; i < n; i++) {
+        BYTE FAR *e = XB + i * 12;
+        if (*(WORD FAR *)e != 1)                /* FXR_ICON              */
+            continue;
+        if (idx == k) {
+            o = ro + *(DWORD FAR *)(e + 4);
+            return ico_at(o, 0);
+        }
+        k++;
+    }
+    return idx == 0xFFFF ? k : 0;
+}
+
 static char xpath[FAPI_PATHLEN];
 WORD API ExtractIcon(WORD hinst, LPCSTR file, WORD idx)
 {
@@ -376,8 +436,14 @@ WORD API ExtractIcon(WORD hinst, LPCSTR file, WORD idx)
         return 0;
     fstrncpy(xpath, file, sizeof(xpath));
     xh = DosOpen(xpath);
-    if (FAPI_FAILED(xh))
-        return 0;
+    if (FAPI_FAILED(xh)) {                      /* "CALC.EXE": wie beim  */
+        int path_find(LPCSTR name, LPSTR out, WORD n);  /* Laden suchen */
+        if (!path_find(file, xpath, sizeof(xpath)))
+            return 0;
+        xh = DosOpen(xpath);
+        if (FAPI_FAILED(xh))
+            return 0;
+    }
     if (ne_restab(&nt)) {
         if (idx == 0xFFFF)
             r = ne_count(0x800E);
@@ -388,28 +454,8 @@ WORD API ExtractIcon(WORD hinst, LPCSTR file, WORD idx)
                 !xseek(pos) && !xread(0, len))
                 r = icon_dib(XB);
         }
-    } else if (!xseek(0) && !xread(0, 6) && *(WORD FAR *)XB == 0 &&
-               *(WORD FAR *)(XB + 2) == 1) {        /* .ICO              */
-        WORD n = *(WORD FAR *)(XB + 4);
-        if (idx == 0xFFFF)
-            r = 1;
-        else if (!idx && n && n <= 64 && !xseek(0) && !xread(0, 6 + n * 16)) {
-            const BYTE FAR *e;
-            WORD i, bi = 0, bs = 0;
-            for (i = 0; i < n; i++) {               /* wie grp_best, Index */
-                WORD s = 0;
-                e = XB + 6 + i * 16;
-                if (e[0] == 32 && e[1] == 32) s += 4;
-                if (e[2] == 16) s += 2;
-                if (s > bs || !i) { bs = s; bi = i; }
-            }
-            e = XB + 6 + bi * 16;
-            pos = *(DWORD FAR *)(e + 12);
-            len = (WORD)*(DWORD FAR *)(e + 8);
-            if (len <= 16000 && !xseek(pos) && !xread(0, len))
-                r = icon_dib(XB);
-        }
-    }
+    } else if ((r = fx_icon(idx)) == 0xFFFE)    /* sonst .ICO            */
+        r = ico_at(0, idx);
     DosClose(xh);
     return r;
 }

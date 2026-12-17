@@ -10,6 +10,9 @@ DOS-Stub mit der FAPI-Uebersetzung davor (stub/, wie BIND bei OS/2); die
 .EXE laeuft dann auch unter MS-DOS 3.1+. Der Stub wird um sein BSS und
 einen eigenen Stack ergaenzt, bei Offset 2 steht der Abstand zum FX-Kopf.
 
+--res=A.ICO,B.ICO: Symbole als Ressourcenteil hinter das Abbild (nur
+Version 2, FX_FLAG_RES); A.ICO ist Symbol 0 (ExtractIcon), B.ICO Symbol 1.
+
 Die BSS-Groesse wird aus der Watcom-Map gelesen (Ende von DGROUP minus
 Dateigroesse des Abbilds). Format siehe include/fx.h.
 """
@@ -20,6 +23,25 @@ MZ_HDR = 64             # Kopfgroesse, Stub beginnt danach
 STUB_STACK = 1536       # Stack des DOS-Stubs (Gate, DOS-Aufrufe)
 FX_HDR = 16             # Version 1 (Treiber, "format raw")
 FX_HDR2 = 18            # Version 2 (Programme, IFS-Module): + code_size
+FX_HDR2R = 22           # Version 2 mit Ressourcenteil: + res_off
+FILE_MAX = 0xFF00       # groesste Datei, die der Kernel laedt (load_image)
+FXR_ICON = 1
+
+
+def res_part(icons):
+    """Ressourcenteil: "RS", Anzahl, Eintraege (Typ, Kennung, Offset,
+    Laenge), dann die .ICO-Dateien je auf Paragraph (include/fx.h)"""
+    data = [open(f, 'rb').read() for f in icons]
+    for f, d in zip(icons, data):
+        if d[:4] != b'\0\0\1\0':
+            sys.exit('%s: keine .ICO-Datei' % f)
+    off = (4 + 12 * len(data) + 15) & ~15
+    ent, body = b'', b''
+    for i, d in enumerate(data):
+        ent += struct.pack('<HHII', FXR_ICON, i, off + len(body), len(d))
+        body += d + b'\0' * (-len(d) & 15)
+    head = struct.pack('<HH', 0x5352, len(data)) + ent
+    return head + b'\0' * (off - len(head)) + body
 
 
 def group_end(mapfile):
@@ -71,6 +93,8 @@ def main():
         if a.startswith('--stack='):
             stack = int(a[8:])
 
+    res = [a[6:] for a in sys.argv if a.startswith('--res=')]
+    res = res[0].split(',') if res and res[0] else []
     bind = [a[7:] for a in sys.argv if a.startswith('--bind=')]
     if bind:
         dstub, dmap = bind[0].split(',')
@@ -126,17 +150,21 @@ def main():
             sys.exit('%s: Abbild + BSS + Stack = %d Bytes, mehr als 64 KB'
                      % (image_f, total))
 
-    fx_hdr = FX_HDR2 if code_size else FX_HDR
+    if res and not code_size:
+        sys.exit('%s: Ressourcen nur in Version 2' % out_f)
+    fx_hdr = (FX_HDR2R if res else FX_HDR2) if code_size else FX_HDR
     fx_off = (MZ_HDR + len(stub) + 15) & ~15
     if bind:
         struct.pack_into('<H', stub, 2, fx_off - MZ_HDR)
         stub = bytes(stub)
     image_off = (fx_off + fx_hdr + 15) & ~15    # Abbild auf Paragraph (DOS-Stub)
 
-    flags = (1 if driver else 0) | (2 if lfn else 0) | (4 if bind else 0) | (8 if gap else 0) | (16 if gui else 0)
+    flags = (1 if driver else 0) | (2 if lfn else 0) | (4 if bind else 0) | (8 if gap else 0) | (16 if gui else 0) | (32 if res else 0)
     if code_size:
         fx = struct.pack('<2sHHHHHHHH', b'CH', 2, image_off, len(image),
                          bss, stack, 0, flags, code_size)
+        if res:     # Platz bis image_off: Kopf ist ohnehin aufgefuellt
+            fx += b'\0\0\0\0'       # res_off, unten eingetragen
     else:
         fx = struct.pack('<2sHHHHHHH', b'CH', 1, image_off, len(image),
                          bss, stack, entry, flags)
@@ -144,6 +172,16 @@ def main():
     body = stub + b'\0' * (fx_off - MZ_HDR - len(stub)) + fx
     body += b'\0' * (image_off - MZ_HDR - len(body)) + image
     size = MZ_HDR + len(body)
+    tail = b''
+    if res:                     # hinter dem Abbild, ausserhalb des MZ-Bilds
+        pad = -size & 15
+        res_off = size + pad
+        tail = b'\0' * pad + res_part(res)
+        p = fx_off - MZ_HDR + 18
+        body = body[:p] + struct.pack('<I', res_off) + body[p + 4:]
+        if res_off + len(tail) - pad > FILE_MAX:
+            sys.exit('%s: mit Symbolen %d Bytes, der Kernel laedt hoechstens %d'
+                     % (out_f, res_off + len(tail) - pad, FILE_MAX))
     if bind:                    # DOS: Platz fuer das Datensegment (V2) bzw.
         end = code_size + total if code_size else 0x10000   # das ganze
         extra = (image_off - MZ_HDR) + end - len(body)       # 64-KB-Segment
@@ -165,11 +203,12 @@ def main():
     mz += b'\0' * (0x3C - len(mz)) + struct.pack('<I', fx_off)
     assert len(mz) == MZ_HDR
 
-    open(out_f, 'wb').write(mz + body)
+    open(out_f, 'wb').write(mz + body + tail)
     print('  %-12s %sDaten %5d, BSS %5d, Stack %5d -> %5d Bytes%s'
           % (out_f.split('/')[-1], 'Code %5d, ' % code_size if code_size else '',
              len(image) - code_size, bss, stack, total,
-             ', DOS-Stub %d' % len(stub) if bind else ''))
+             ', DOS-Stub %d' % len(stub) if bind else '') +
+          (', %d Symbol(e) %d Bytes' % (len(res), len(tail)) if res else ''))
 
 
 if __name__ == '__main__':

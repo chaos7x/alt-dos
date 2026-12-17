@@ -121,14 +121,22 @@ Sitzung, `.CMD` über `CMD.EXE /C`). Ablage `PROGRAMM.INI` im Verzeichnis
 der Oberfläche (Windows-Verzeichnis, Vorgabe `X:\DOS`, bei alten
 Installationen `X:\DOS\GUI` – `docs/SYSTEM-DATEN.md` „Systemverzeichnisse“):
 `[Gruppen] n=Name|x|y|cx|cy|zustand`, `[Gruppe n] k=Titel|Befehl|Symbol|Nr`.
-Symbol: angegebene .ICO (ohne Pfad im Verzeichnis der Oberfläche), sonst
-aus dem Programm (Win16), sonst `STANDARD.ICO`. Ohne INI zwei Gruppen
+Symbol: angegebene Datei mit Nummer (.ICO oder Programm, ohne Pfad im
+Verzeichnis der Oberfläche; im Dialog „Eigenschaften“ als `DATEI,Nummer`),
+sonst aus dem Programm (Win16 und seit 17.12.2026 FX mit Ressourcenteil,
+`docs/FUNKTIONEN.md` „Programmformat“), sonst Symbol 2 aus PROGMAN.EXE.
+Alte Einträge mit .ICO-Namen (bis 17.12.2026 lagen die Symbole als
+Dateien in `\DOS`), deren Datei fehlt, nehmen das Symbol aus dem Programm
+(`old_ico` in task_progman.c: FENSTER/DOS/STANDARD → PROGMAN.EXE,
+CP* → CONTROL.EXE, sonst NAME.EXE). In QEMU geprüft: neue Vorgaben, alte
+INI ohne .ICO-Dateien, fremdes Programm (Standard), `PROGMAN.EXE,3`. Ohne INI zwei Gruppen
 (Hauptgruppe, Zubehör). Gruppen lassen sich nur verkleinern, Schließen des
 Rahmens beendet die Oberfläche (ExitWindows; die Kunden bekommen GQ_QUIT).
 
 Minimiert (17.12.2026, vom Nutzer gemeldet: vorher leere Fensterkästchen
 und „Hauptgrup“): Gruppen zeigen `GRUPPE.ICO` (Fenster mit sechs kleinen
-Programmsymbolen, `tools/mkicons.py`), der Rahmen `PROGMAN.ICO` – als
+Programmsymbolen, `tools/mkicons.py`; seit 17.12.2026 Symbol 1 in
+PROGMAN.EXE), der Rahmen `PROGMAN.ICO` (Symbol 0) – als
 Klassensymbol bei `GuiRegisterClass`. Die Beschriftung minimierter
 Fenster (alle, auch Win16) zeichnet user.c wie Windows 3.1 in der
 kleinen Schrift „MS Sans Serif“ 8 (normal, über den Ersatz AT Sans),

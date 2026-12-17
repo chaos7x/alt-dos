@@ -10,6 +10,8 @@
  *          der sie unter MS-DOS ausfuehrt
  *   e_lfanew  FX-Kopf (struct fx_header), Signatur "CH"
  *   image_off Programmabbild (Code und Daten, ein Segment, ab Offset 0)
+ *   res_off   Ressourcenteil (nur Version 2 mit FX_FLAG_RES, seit 6.6/5.6):
+ *             hinter dem Abbild, vom Lader nicht gelesen
  *
  * Die Signatur folgt dem Vorbild von MZ (Mark Zbikowski): das Kuerzel des
  * Entwicklers, hier CH fuer chaos7x.
@@ -46,6 +48,8 @@
                                        Schnittstelle, docs/GUI-NATIV.md):
                                        GUI.EXE startet es losgeloest ohne
                                        eigene Sitzung                     */
+#define FX_FLAG_RES     0x0020      /* Version 2: res_off gilt (Ressourcen-
+                                       teil mit Symbolen, struct fx_res)  */
 
 struct fx_header {
     char           sig[2];          /* "CH"                             */
@@ -60,6 +64,29 @@ struct fx_header {
        initialisierte Daten; Datensegment = Daten + bss_size + stack_size,
        beide Segmente ab Offset 0, entry im Code */
     unsigned short code_size;
+    /* ab Version 2 mit FX_FLAG_RES: Dateioffset des Ressourcenteils (hinter
+       dem Abbild, Paragraph); aeltere Dateien haben hier Nullen (Kopf wird
+       auf den naechsten Paragraphen aufgefuellt), aeltere Lader lesen es
+       nicht */
+    unsigned long  res_off;
+};
+
+/* Ressourcenteil (6.6/5.6, wie die Ressourcen einer NE-Datei, nur kleiner):
+   bei res_off "RS", Anzahl, dahinter die Eintraege. Der Programm-Manager
+   und ExtractIcon (gui/icon.c) holen so die Symbole aus dem Programm statt
+   aus einzelnen .ICO-Dateien; der Lader kuemmert sich nicht darum. */
+#define FX_RES_SIG      0x5352      /* "RS"                              */
+#define FXR_ICON        1           /* ganze .ICO-Datei; der n-te Eintrag
+                                       dieses Typs = Symbol n (ExtractIcon) */
+struct fx_res {
+    unsigned short sig;             /* FX_RES_SIG                       */
+    unsigned short count;           /* Eintraege                        */
+};
+struct fx_res_ent {
+    unsigned short type;            /* FXR_*                            */
+    unsigned short id;              /* Kennung (Symbole: laufende Nummer) */
+    unsigned long  off;             /* ab Anfang des Ressourcenteils    */
+    unsigned long  len;             /* Bytes                            */
 };
 
 #endif

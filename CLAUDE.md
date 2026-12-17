@@ -268,7 +268,11 @@ Wiederaufnahme“ (`docs/TREIBER.md` „APM-Schlaf“).
   (`path_key` aus Laufwerk + kanonischem Pfad, dazu Dateigröße), jede
   Instanz eigenes Datensegment (Daten, BSS, Stack); `task_end` gibt den
   Code erst mit dem letzten Benutzer frei. In QEMU geprüft: jede weitere
-  COMMAND-Sitzung kostet 42 statt 62 KB. Treiber bleiben Version 1
+  COMMAND-Sitzung kostet 42 statt 62 KB. Symbole der eigenen
+  GUI-Programme stecken seit 17.12.2026 im Programm (Ressourcenteil
+  hinter dem Abbild, `FX_FLAG_RES`, `mkfx.py --res`, build.sh
+  `icons_of`, ExtractIcon in gui/icon.c; Datei höchstens 65.280 Byte) –
+  keine .ICO-Dateien mehr auf den Disketten. Treiber bleiben Version 1
   (ein Segment, `format raw`); IFS-Module seit 12.12.2026 Version 2
   (`dcrt0.asm -DFX2`, `format dos`, Code in eigenen Seiten, Lader
   `drv_cload`/`drv_desc`/`drv_trim`/`drv_free` in modfs.c,

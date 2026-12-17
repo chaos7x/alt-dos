@@ -442,12 +442,31 @@ BINDAPPS="semtest share $ARCAPPS $LZHAPPS 7zdec 7za setver hostname dig nslookup
 # anderen bekommen bei der Dateisuche nur 8.3-Namen (wie OS/2 1.2)
 LFNAPPS="$ARCAPPS $LZHAPPS 7zdec 7za diff patch cmd attrib tree deltree grep print backup restore xcopy move join edit fm comp replace expand compress cut head tail wc uniq tr cat strings md5sum sha1sum hexdump xxd packdisk wget curl ftp smbcli sftp where du touch tee sed hexedit base64 sha256sum"
 wcc $CFLAGS -fo=$B/polcli.o apps/polcli.c    # Richtlinien lesen (CMD, TASKMAN, TASKMGR, SNTP)
+# Symbole der eigenen GUI-Programme (eigene Zeichnungen, tools/mkicons.py)
+# stecken seit 17.12.2026 im Programm selbst (Ressourcenteil im FX-Format,
+# include/fx.h, mkfx --res; Wunsch des Nutzers): Reihenfolge = Nummer fuer
+# ExtractIcon. Keine .ICO-Dateien mehr auf den Disketten.
+python3 tools/mkicons.py $B/icons
+icons_of() {
+    case $1 in
+        progman) N="PROGMAN GRUPPE STANDARD FENSTER DOS" ;;    # 0-4
+        control) N="CONTROL CPFARBE CPANZ CPMAUS CPTAST CPZEIT CPLAND CPKLANG CPSCHR CPDRUCK" ;;
+        druckman) N="CPDRUCK" ;;
+        winfile|notepad|clock|calc|sysinfo|klangrec|cdspiel) N=$(echo $1 | tr a-z A-Z) ;;
+        *) N="" ;;
+    esac
+    R=""
+    for n in $N; do R="$R${R:+,}$B/icons/$n.ICO"; done
+    echo "$R"
+}
 for t in cmd keyb a b c mem more find grep less chkdsk ufat ufat32 uhpfs uexfat uext2 $UTILAPPS; do
     L=""
     case " $LFNAPPS " in *" $t "*) L="--lfn" ;; esac
     case " $BINDAPPS " in *" $t "*) L="$L --bind=$B/dstub.bin,$B/dstub.map" ;; esac
     case " $GUIAPPS " in *" $t "*) L="$L --lfn --gui --stack=8192" ;; esac
     [ $t = regsrv ] && L="$L --stack=4096"
+    R=$(icons_of $t)
+    [ -n "$R" ] && L="$L --res=$R"
     python3 tools/mkfx.py $L $B/stub.bin $B/task_$t.bin $B/task_$t.map $B/task_$t.exe
 done
 
@@ -690,12 +709,9 @@ HDSYS3=""
 # kam die CA-Liste CACERT.PEM (TLS, MPL-2.0) hierher
 HDSYS5="$B/task_net1.exe NET1.EXE  $B/task_regsrv.exe REGSRV.EXE  $B/ifs_ext2.ifs EXT2.IFS  $B/ifs_exfat.ifs EXFAT.IFS  $B/task_uexfat.exe UEXFAT.EXE  $B/drv_w32.sys W32.SYS  $B/drv_cirrus.sys CIRRUS.SYS  $B/drv_emu387.sys EMU387.SYS  $B/cacert.pem CACERT.PEM"
 HDSYS4="$B/net_wd8003.sys WD8003.SYS  $B/net_3c503.sys 3C503.SYS  $B/net_3c509.sys 3C509.SYS  $B/net_pcnetisa.sys PCNETISA.SYS  $B/drv_e100.sys E100.SYS  $B/drv_tulip.sys TULIP.SYS  $B/drv_rhine.sys RHINE.SYS  $B/drv_epic.sys EPIC.SYS  $B/drv_dp83815.sys DP83815.SYS  $B/drv_uhci.sys UHCI.SYS  $B/drv_vioser.sys VIOSER.SYS  $B/task_qemuga.exe QEMUGA.EXE  $B/drv_viorng.sys VIORNG.SYS  $B/drv_vioball.sys VIOBAL.SYS  $B/drv_mga.sys MGA.SYS"
-# Symbole der eigenen GUI-Programme (eigene Zeichnungen, tools/mkicons.py)
-# im Windows-Verzeichnis \DOS (dort auch PROGRAMM.INI, die Einstellungen von
-# PROGMAN; bis 14.12.2026 \DOS\GUI, docs/SYSTEM-DATEN.md "Systemverzeichnisse")
-python3 tools/mkicons.py $B/icons
+# Symbole: bis 17.12.2026 als .ICO-Dateien in \DOS, jetzt im Programm
+# (oben, icons_of); HDGUI3 bleibt fuer weitere Dateien der Oberflaeche
 HDGUI3=""
-for f in $B/icons/*.ICO; do HDGUI3="$HDGUI3 $f $(basename $f)"; done
 HDDOS3="$B/gui.exe GUI.EXE  $B/task_progman.exe PROGMAN.EXE  $B/task_notepad.exe NOTEPAD.EXE  "
 # Diskette 5 (\DOS): PSTREE/TOP seit 14.12.2026 (Diskette 3 mit den
 # Metadatei-Saetzen im GUI.EXE wieder voll, Diskette 4 ebenso), PS dazu

@@ -170,13 +170,14 @@ static void sec_copy(short from, short to)
    Zubehoer nie an */
 static const char __far *const __far dflt[] = {
     "Hauptgruppe|10|10|430|220|0",
-    "Dateien|WINFILE.EXE|WINFILE.ICO|0", "Notizen|NOTEPAD.EXE|NOTEPAD.ICO|0",
-    "Befehlszeile|CMD.EXE|FENSTER.ICO|0", "DOS-Box|COMMAND.COM|DOS.ICO|0",
-    "Systeminfo|SYSINFO.EXE|SYSINFO.ICO|0", "Systemsteuerung|CONTROL.EXE|CONTROL.ICO|0", 0,
+    "Dateien|WINFILE.EXE||0", "Notizen|NOTEPAD.EXE||0",
+    "Befehlszeile|CMD.EXE|PROGMAN.EXE|3", "DOS-Box|COMMAND.COM|PROGMAN.EXE|4",
+    "Systeminfo|SYSINFO.EXE||0", "Systemsteuerung|CONTROL.EXE||0",
+    "Druck-Manager|DRUCKMAN.EXE||0", 0,
     "Zubeh\xF6r|60|160|360|160|0",
-    "Uhr|CLOCK.EXE|CLOCK.ICO|0", "Rechner|CALC.EXE|CALC.ICO|0",
-    "Klangrecorder|KLANGREC.EXE|KLANGREC.ICO|0",
-    "CD-Spieler|CDSPIEL.EXE|CDSPIEL.ICO|0", 0, 0
+    "Uhr|CLOCK.EXE||0", "Rechner|CALC.EXE||0",
+    "Klangrecorder|KLANGREC.EXE||0",
+    "CD-Spieler|CDSPIEL.EXE||0", 0, 0
 };
 static void defaults(void)
 {

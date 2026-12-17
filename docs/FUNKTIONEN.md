@@ -199,9 +199,11 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   Starten per Doppelklick oder Eingabe (Win16-, FX- und DOS-Programme,
   Textprogramme in eigener Sitzung), Neu/Eigenschaften/Löschen,
   Ausführen, Fenster anordnen, Strg+F6 nächste Gruppe, Oberfläche
-  beenden; Ablage `\DOS\PROGRAMM.INI`, Symbole als .ICO in `\DOS` (Windows-Verzeichnis,
-  bei alten Installationen `\DOS\GUI`, `docs/SYSTEM-DATEN.md`)
-  (eigene Zeichnungen, `tools/mkicons.py`). Auf der Platte und Setup-
+  beenden; Ablage `PROGRAMM.INI` in `\DOS` (Windows-Verzeichnis,
+  bei alten Installationen `\DOS\GUI`, `docs/SYSTEM-DATEN.md`); Symbole
+  (eigene Zeichnungen, `tools/mkicons.py`) seit 17.12.2026 im Programm
+  selbst (Ressourcenteil im FX-Format, „Programmformat“), keine .ICO-Dateien
+  mehr. Auf der Platte und Setup-
   Diskette 3
 - „Dateien“ (`WINFILE.EXE`, vorher `DATEIEN.EXE`, 6.5, nach dem Vorbild des Datei-Managers von
   Microsoft – MIT-Quelltext – und der Fassung von H. Schinagl, eigener
@@ -1874,6 +1876,21 @@ bei OS/2, jede hat nur ihr eigenes Datensegment. Die IFS-Module (`.IFS`)
 haben seit 6.6 dasselbe Format (FX 2, Code und Daten je bis 64 KB, ohne
 Teilen); Gerätetreiber (`.SYS`) sind FX 1 (ein Segment). `tools/mkfx.py` erzeugt die
 Dateien aus dem Watcom-Abbild.
+
+**Symbole im Programm** (6.6/5.6, 17.12.2026, Wunsch des Nutzers): FX 2
+kann hinter dem Abbild einen Ressourcenteil tragen (`FX_FLAG_RES`,
+`res_off` im Kopf, „RS“ + Einträge Typ/Kennung/Offset/Länge,
+`include/fx.h`); Typ `FXR_ICON` ist eine ganze .ICO-Datei. Der Lader
+liest ihn nicht (ältere Lader sehen nur Nullen im aufgefüllten Kopf),
+die Datei bleibt unter 65.280 Byte (`load_image`, mkfx prüft).
+`mkfx.py --res=A.ICO,B.ICO` hängt die Symbole an (build.sh `icons_of`);
+ExtractIcon (`gui/icon.c`) liest sie wie aus NE-Dateien – n-tes Symbol,
+0xFFFF = Anzahl – und sucht Namen ohne Pfad wie beim Laden (Windows-,
+SYSTEM-Verzeichnis, PATH). Symbole: PROGMAN.EXE 0 Programm-Manager,
+1 Gruppe, 2 Standard, 3 Befehlszeile, 4 DOS-Box; CONTROL.EXE 0 und
+1–9 die Bereiche; WINFILE, NOTEPAD, CLOCK, CALC, SYSINFO, DRUCKMAN,
+KLANGREC, CDSPIEL je eins. Spart Diskette 3 die 22 .ICO-Dateien
+(je 766 Byte, 22 Cluster).
 
 ## FAPI (Stand Meilenstein 9)
 
