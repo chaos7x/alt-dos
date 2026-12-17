@@ -38,9 +38,13 @@ static struct {
 int aud_drv = -1;                       /* kernel.c: DH_AUDREG, Entladen  */
 static int aud_cur = -1;
 static unsigned aud_seq;
-static struct aud_req areq[NAUD + 1];   /* je Programm eine, [NAUD] fuer
+static struct aud_req areq[NAUD + 2];   /* je Programm eine, [NAUD] fuer
                                            START/STOP/MIXER (ein schlafender
-                                           Schreiber behaelt seine)      */
+                                           Schreiber behaelt seine),
+                                           [NAUD + 1] fuer AUD_READ      */
+/* Aufnahme (6.6): einer zur Zeit; solange sie laeuft, spielt niemand
+   (Schreiber laufen stumm im Echtzeittempo weiter) */
+static signed char rec_task = -1;
 
 static unsigned aud_call(int r, unsigned fn, unsigned a1, unsigned a2, unsigned a3)
 {
@@ -139,6 +143,10 @@ void __far aud_task_end(int t)
         aud_close(i);
     if (aud_drv < 0)
         return;
+    if (rec_task == t) {
+        aud_call(NAUD, AR_RECSTOP, 0, 0, 0);
+        rec_task = -1;
+    }
     if ((i = cl_find(fmc, t)) >= 0) {
         if (fm_cur == i) {
             aud_call(NAUD, AR_FMRESET, 0, 0, 0);
@@ -409,7 +417,7 @@ unsigned __far aud_fapi(unsigned usel, unsigned fn, unsigned a, unsigned b)
     case AUD_WRITE:
         if (i < 0 || !kf_user_ok(usel, a, b, 0))
             return FAPI_ERROR;
-        w = aud_pick();
+        w = rec_task >= 0 ? -1 : aud_pick();    /* Aufnahme: alle stumm  */
         if (w == i && aud_cur != i) {           /* wechseln              */
             aud_stop();
             if (aud_call(NAUD, AR_START, aud[i].rate, aud[i].ch, aud[i].bits) == DRV_OK)
@@ -438,6 +446,35 @@ unsigned __far aud_fapi(unsigned usel, unsigned fn, unsigned a, unsigned b)
     case AUD_MIXER:
         if (aud_call(NAUD, AR_MIXER, a, b, 0) != DRV_OK)
             return FAPI_ERROR;
+        return areq[NAUD].result;
+    case AUD_RECOPEN: {
+        struct fapi_audfmt __far *f = MK_FP(usel, a);
+        if (!(aud_caps() & AUDCAP_REC) || !kf_user_ok(usel, a, sizeof(*f), 0))
+            return FAPI_ERROR;
+        if (rec_task >= 0 && rec_task != me)
+            return FAPI_ERR_INUSE;
+        aud_stop();                             /* Wiedergabe endet      */
+        if (aud_call(NAUD, AR_RECSTART, f->rate, f->channels, f->bits) != DRV_OK) {
+            rec_task = -1;
+            return FAPI_ERROR;
+        }
+        rec_task = (signed char)me;
+        return 0;
+    }
+    case AUD_READ:
+        if (rec_task != me || !kf_user_ok(usel, a, b, 1))
+            return FAPI_ERROR;
+        q = &areq[NAUD + 1];
+        q->sel = usel;
+        q->off = a;
+        q->len = b;
+        aud_call(NAUD + 1, AR_READ, 0, 0, 0);
+        return areq[NAUD + 1].result;
+    case AUD_RECCLOSE:
+        if (rec_task != me)
+            return FAPI_ERROR;
+        aud_call(NAUD, AR_RECSTOP, 0, 0, 0);
+        rec_task = -1;
         return areq[NAUD].result;
     case AUD_INFO:
         if (!kf_user_ok(usel, a, 64, 1))
@@ -470,11 +507,11 @@ int __far aud_inuse(void)
     for (k = 0; k < NFM; k++)           /* NAUD == NFM                   */
         if (aud[k].task >= 0 || fmc[k].task >= 0 || mdc[k].task >= 0)
             return 1;
-    return 0;
+    return rec_task >= 0;
 }
 
 /* ... und danach vergessen */
 void __far aud_reset(void)
 {
-    aud_drv = aud_cur = fm_cur = md_cur = -1;
+    aud_drv = aud_cur = fm_cur = md_cur = rec_task = -1;
 }

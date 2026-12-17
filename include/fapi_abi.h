@@ -1204,6 +1204,13 @@ struct fapi_res {
    Bank geladen, spielt der Treiber MIDI auf dem EMU8000 (AUDCAP_MPU401
    wird dann mit gemeldet) - ohne Bank wie bisher an den MPU-401. */
 #define AUD_AWE             13
+/* Aufnahme (6.6, AUDCAP_REC): einer zur Zeit; solange sie laeuft, ist
+   keine Wiedergabe zu hoeren (Schreiber laufen stumm im Echtzeittempo) */
+#define AUD_RECOPEN         14      /* CX = struct fapi_audfmt -> 0, FAPI_ERROR,
+                                       FAPI_ERR_INUSE (nimmt schon wer auf) */
+#define AUD_READ            15      /* CX = Puffer, DX = Laenge -> Bytes (wartet
+                                       auf die ersten, 0 = Karte liefert nichts) */
+#define AUD_RECCLOSE        16      /* -> verlorene Abschnitte (Leser zu langsam) */
 struct fapi_awecmd {
     unsigned short op;              /* AWE_*                             */
     unsigned short n;               /* Anzahl (Zonen, Presets, Worte)    */
@@ -1246,6 +1253,7 @@ struct fapi_awepre {
 #define AUDCAP_OPL3         0x04    /* 18 Stimmen, Register 100h-1FFh    */
 #define AUDCAP_MPU401       0x08
 #define AUDCAP_AWE          0x10    /* Wavetable EMU8000 (AWE32/AWE64)   */
+#define AUDCAP_REC          0x20    /* Aufnahme (AUD_RECOPEN)            */
 struct fapi_fmreg {
     unsigned short reg;             /* 000h-0F5h, OPL3 auch 100h-1F5h    */
     unsigned char  val, rsv;

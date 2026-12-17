@@ -339,5 +339,10 @@ struct drv_ioc {
 #define AR_MIDIWRITE    10          /* sel:off, len Bytes an den MPU-401 */
 #define AR_MIDIRESET    11          /* alle Noten aus, Controller zurueck */
 #define AR_AWE          12          /* sel:off, len = struct fapi_awecmd + Daten */
+#define AR_RECSTART     13          /* Aufnahme: a1 Rate, a2 Kanaele, a3 Bits
+                                       (| AUD_SMALL); beendet Wiedergabe */
+#define AR_READ         14          /* sel:off, len -> result = Bytes (wartet
+                                       auf den ersten vollen Abschnitt)  */
+#define AR_RECSTOP      15          /* -> result = verlorene Abschnitte  */
 
 #endif
