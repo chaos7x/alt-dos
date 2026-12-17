@@ -620,6 +620,12 @@ mit Funktionsrückruf (4 s, 16 × WOM_DONE, Close 0), dann AKKORD.WAV
 asynchron (1,1 s); Notepad danach unverändert. Nicht geprüft: 86Box,
 Programme aus Windows 3.1 mit Ton (Klangrecorder kommt mit Stufe 2).
 
+### Stand: MMSYSTEM Aufnahme (17.12.2026)
+
+waveIn* und MCI waveaudio record/save/„open new“ über die Aufnahme der
+Audio-FAPI, eigener Aufnahmethread in GUI.EXE; Einzelheiten und Prüfung
+in `docs/MULTIMEDIA.md` Stufe 2 (Prüfprogramm `MMTEST.EXE`).
+
 ### Stand: MMSYSTEM Stufe 2 – MIDI, MCI, mmio (26.11.2026)
 
 Ziel: Medienwiedergabe (MPLAYER) und Klangrecorder (SOUNDREC) aus

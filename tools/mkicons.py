@@ -311,6 +311,24 @@ def i_cpdruck():
     return p
 
 
+def i_klangrec():
+    """Klangrecorder: Mikrofon vor einer Welle"""
+    p = Pic()
+    p.rect(1, 4, 30, 20, BLK, DGRY)
+    for x in range(2, 30):                      # Welle
+        import math
+        y = 12 + round(6 * math.sin(x / 2.2) * math.sin(x / 9.0))
+        p.vline(x, min(12, y), max(12, y), CYN)
+    p.circle(22, 16, 5, DGRY, BLK)              # Kopf
+    for y in (13, 15, 17, 19):
+        p.hline(19, 25, y, LGRY)
+    p.vline(22, 21, 27, BLK)                    # Stiel und Fuss
+    p.hline(17, 27, 28, BLK)
+    p.px(8, 26, RED)
+    p.circle(8, 26, 2, RED, DRED)               # Aufnahmelampe
+    return p
+
+
 ICONS = {
     'PROGMAN': i_programme, 'GRUPPE': i_gruppe, 'WINFILE': i_dateien,
     'NOTEPAD': i_notizen, 'CLOCK': i_uhr, 'CALC': i_rechner,
@@ -318,7 +336,7 @@ ICONS = {
     'STANDARD': i_programm, 'CONTROL': i_control, 'CPFARBE': i_cpfarbe,
     'CPMAUS': i_cpmaus, 'CPTAST': i_cptast, 'CPZEIT': i_cpzeit,
     'CPLAND': i_cpland, 'CPKLANG': i_cpklang, 'CPSCHR': i_cpschr,
-    'CPANZ': i_cpanz, 'CPDRUCK': i_cpdruck,
+    'CPANZ': i_cpanz, 'CPDRUCK': i_cpdruck, 'KLANGREC': i_klangrec,
 }
 
 
