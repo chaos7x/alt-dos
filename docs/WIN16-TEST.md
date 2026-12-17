@@ -1172,6 +1172,15 @@ unteren Zeile von 44 × 36 (je ein Punkt). Noch nicht gestrichelt:
 Sehne/Keilkanten von Chord/Pie, Rectangle und RoundRect (Windows zieht
 sie als geschlossenen Linienzug, die Zählung an den Ecken ist noch
 nicht geklärt). Geprüft in QEMU (Programmlogik), R_MF „Linien“ gleich.
+Ebenso aus R_ELL und R_MF „Flaechen“ (17.12.2026): Chord zieht die
+Sehne ab dem Endpunkt, wenn dieser genau auf dem Strahl oder davor
+liegt, sonst ab dem letzten Bogenpunkt (STY.5.0.44.36); Vieleck-Füllung
+rundet die Kante je Zeile auf floor(x + ½), also halbe Punkte immer nach
+rechts (vorher von der Ecke weg; `pfill`, jetzt in GDI2_TEXT); Ellipsen
+2 Punkte breit sind über die ganze Höhe 2 breit (`ex_build` a = 0,
+vorher 4 breit in der Mitte). R_ELL /X danach: 156 von 4.224 Größen
+anders (vorher 217). Die beiden letzten R_MF-Bilder hängen nur noch an
+der Grundregel (Ecken 10 × 10 im RoundRect, Pie 24 × 24).
 
 Gegenprobe (13.12.2026): Windows 3.11 im erweiterten und im
 Standardmodus liefert für R_GDI dieselben Bilder und Werte wie WfW 3.11
@@ -1312,7 +1321,8 @@ gehören: gestrichelte Bögen (PS_DOT auf Arc, Windows zählt anders als
 bei Linien), Endpunkt einer Sehne bei gerader Ellipsenhöhe, ein
 Gleichstand auf einer steilen Kante. Seit 17.12.2026 zählen gestrichelte
 Bögen wie Windows (`ell_sty`, Abschnitt „Stand Stufe 4“): 310 gleich,
-2 ungeklärt (Bild „Flaechen“). Gegenprobe Windows 3.11 erweitert
+2 ungeklärt (Bild „Flaechen“: nur noch die Ellipsen-Grundregel bei
+10 × 10 und 24 × 24; Sehne und Vieleck-Füllung dort berichtigt). Gegenprobe Windows 3.11 erweitert
 und Standard: alle 313 Werte gleich.
 
 ### Drucker-DCs (R_PRN, 14.12.2026)

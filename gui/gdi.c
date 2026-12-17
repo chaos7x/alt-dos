@@ -4196,67 +4196,7 @@ short API GetPolyFillMode(HDC h);
 static BYTE __far pf_wind;              /* 1: WINDING (Polygon setzt es) */
 static short __far pf_rc[32];           /* PolyPolygon: Punkte je Ring   */
 static short __far pf_nr;               /* 0: ein Ring aus n Punkten     */
-static void pfill(struct dcs FAR *d, short n, PIX c, struct gobj FAR *br)
-{
-    short y0 = 32767, y1 = -32767, y, i, j, k, m;
-    for (i = 0; i < n; i++) {
-        if (pfy[i] < y0) y0 = pfy[i];
-        if (pfy[i] > y1) y1 = pfy[i];
-    }
-    for (y = y0; y < y1; y++) {
-        short rs = 0, re = pf_nr ? pf_rc[0] : n, ri = 0;
-        m = 0;
-        for (i = rs, j = re - 1; i < n; j = i++) {
-            short ya, yb;
-            if (i == re) {                      /* naechster Ring        */
-                rs = re;
-                re = ++ri < pf_nr ? rs + pf_rc[ri] : n;
-                j = re - 1;
-            }
-            if (pf_nr && i == rs)               /* Ringe offen (s. u.)   */
-                continue;
-            ya = pfy[j]; yb = pfy[i];
-            if ((ya <= y && yb > y) || (yb <= y && ya > y)) {
-                long t = (long)(y - ya) * (pfx[i] - pfx[j]) * 2 / (yb - ya);
-                pxd[m] = (signed char)(yb > ya ? 1 : -1);
-                pxs[m++] = pfx[j] + (short)((t + (t < 0 ? -1 : 1)) / 2);
-            }
-        }
-        for (i = 1; i < m; i++)               /* einfuegen sortieren   */
-            for (k = i; k > 0 && pxs[k - 1] > pxs[k]; k--) {
-                short t = pxs[k]; signed char u = pxd[k];
-                pxs[k] = pxs[k - 1]; pxs[k - 1] = t;
-                pxd[k] = pxd[k - 1]; pxd[k - 1] = u;
-            }
-        if (pf_wind) {                        /* WINDING: Umlauf != 0  */
-            short w = 0, xs = 0;
-            k = 0;
-            for (i = 0; i < m; i++) {
-                if (!w)
-                    xs = pxs[i];
-                w += pxd[i];
-                if (!w) {
-                    pxs[k++] = xs;              /* Spanne xs..pxs[i]     */
-                    pxs[k++] = pxs[i];
-                }
-            }
-            if (w && m) {                       /* offene Ringe: Umlauf
-                                                   kehrt nicht auf 0 -
-                                                   bis zur letzten Kante
-                                                   (R_MF Flaechen)        */
-                pxs[k++] = xs;
-                pxs[k++] = pxs[m - 1];
-            }
-            m = k;
-        }
-        for (i = 0; i + 1 < m; i += 2)
-            if (pxs[i] < pxs[i + 1])
-                if (br)                         /* gerastert wie Rectangle */
-                    gfill(d, pxs[i], y, pxs[i + 1], y + 1, br);
-                else
-                    cfill(d, pxs[i], y, pxs[i + 1], y + 1, c, 0);
-    }
-}
+static void pfill(struct dcs FAR *d, short n, PIX c, struct gobj FAR *br); /* GDI2_TEXT */
 BOOL API Polygon(HDC h, POINT FAR *p, short n)
 {
     struct dcs FAR *d = dptr(h);
@@ -4441,6 +4381,11 @@ static void ex_build(short a, short b)
         ex_tab[i] = -1;
     if (!b) {                                   /* flach: ganze Zeile  */
         ex_tab[0] = a;                          /* (R_GDI Ellipse 15x2) */
+        return;
+    }
+    if (!a) {                                   /* eine Spalte (R_ELL  */
+        for (i = 0; i <= b; i++)                /* ELL.2.h: ganze Hoehe */
+            ex_tab[i] = 0;                      /* 2 breit)            */
         return;
     }
     if (b == 1 && a > 0) {                      /* drei Zeilen: aussen  */
@@ -4860,8 +4805,14 @@ static void arc_draw(struct dcs FAR *d, short k, short l, short t, short r, shor
             apx(d, x, y, c, ro);
         }
     }
-    if (k == 1)
+    if (k == 1) {
+        /* Sehne ab dem Endpunkt, wenn er auf dem Strahl oder davor liegt,
+           sonst ab dem letzten Bogenpunkt (R_ELL STY.5.0.44.36, R_MF) */
+        if (((long)x2 - ox) * ((long)ey - oy) - ((long)y2 - oy) * ((long)ex - ox) >= 0) {
+            lx = ex; ly = ey;
+        }
         aline(d, lx, ly, sx, sy, 1, c, ro);
+    }
     else if (k == 2) {
         aline(d, sx, sy, ox, oy, 0, c, ro);
         aline(d, ox, oy, ex, ey, 1, c, ro);
@@ -9159,4 +9110,72 @@ static void ell_sty(struct dcs FAR *d, short l, short t, short r, short b,
                 }
             }
         }
+}
+/* Vieleck fuellen (Zeilen, ALTERNATE/WINDING); in GDI2_TEXT, gdi_TEXT voll */
+static void pfill(struct dcs FAR *d, short n, PIX c, struct gobj FAR *br)
+{
+    short y0 = 32767, y1 = -32767, y, i, j, k, m;
+    for (i = 0; i < n; i++) {
+        if (pfy[i] < y0) y0 = pfy[i];
+        if (pfy[i] > y1) y1 = pfy[i];
+    }
+    for (y = y0; y < y1; y++) {
+        short rs = 0, re = pf_nr ? pf_rc[0] : n, ri = 0;
+        m = 0;
+        for (i = rs, j = re - 1; i < n; j = i++) {
+            short ya, yb;
+            if (i == re) {                      /* naechster Ring        */
+                rs = re;
+                re = ++ri < pf_nr ? rs + pf_rc[ri] : n;
+                j = re - 1;
+            }
+            if (pf_nr && i == rs)               /* Ringe offen (s. u.)   */
+                continue;
+            ya = pfy[j]; yb = pfy[i];
+            if ((ya <= y && yb > y) || (yb <= y && ya > y)) {
+                /* x gerundet, halbe Punkte aufwaerts (floor(x + 1/2);
+                   R_MF Flaechen: Kanten mit x,5 nach links, R_GDI Stern
+                   nach rechts) */
+                long dn = yb - ya, t = (long)(y - ya) * (pfx[i] - pfx[j]) * 2;
+                if (dn < 0) { dn = -dn; t = -t; }
+                t += dn;
+                dn *= 2;
+                pxd[m] = (signed char)(yb > ya ? 1 : -1);
+                pxs[m++] = pfx[j] + (short)(t >= 0 ? t / dn : -((-t + dn - 1) / dn));
+            }
+        }
+        for (i = 1; i < m; i++)               /* einfuegen sortieren   */
+            for (k = i; k > 0 && pxs[k - 1] > pxs[k]; k--) {
+                short t = pxs[k]; signed char u = pxd[k];
+                pxs[k] = pxs[k - 1]; pxs[k - 1] = t;
+                pxd[k] = pxd[k - 1]; pxd[k - 1] = u;
+            }
+        if (pf_wind) {                        /* WINDING: Umlauf != 0  */
+            short w = 0, xs = 0;
+            k = 0;
+            for (i = 0; i < m; i++) {
+                if (!w)
+                    xs = pxs[i];
+                w += pxd[i];
+                if (!w) {
+                    pxs[k++] = xs;              /* Spanne xs..pxs[i]     */
+                    pxs[k++] = pxs[i];
+                }
+            }
+            if (w && m) {                       /* offene Ringe: Umlauf
+                                                   kehrt nicht auf 0 -
+                                                   bis zur letzten Kante
+                                                   (R_MF Flaechen)        */
+                pxs[k++] = xs;
+                pxs[k++] = pxs[m - 1];
+            }
+            m = k;
+        }
+        for (i = 0; i + 1 < m; i += 2)
+            if (pxs[i] < pxs[i + 1])
+                if (br)                         /* gerastert wie Rectangle */
+                    gfill(d, pxs[i], y, pxs[i + 1], y + 1, br);
+                else
+                    cfill(d, pxs[i], y, pxs[i + 1], y + 1, c, 0);
+    }
 }
