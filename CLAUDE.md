@@ -210,7 +210,7 @@ Wiederaufnahme“ (`docs/TREIBER.md` „APM-Schlaf“).
   dazu Linux `check=strict`; `HPFS.IFS`, `UHPFS.EXE` und
   `HPFSBOOT.BIN` (Bootblock für SYS) seit 15.12.2026 auf Diskette 1
   (`SYSFILES`, mit `UEXT2.EXE`; SETUP lädt HPFS.IFS und richtet auf
-  HPFS-Partitionen aus FDISK direkt ein), `CACERT.PEM` dafür in `HDSYS5`). `ext2.c` ->
+  HPFS-Partitionen aus FDISK direkt ein; seit 17.12.2026 hat Diskette 1 `IFS=HPFS.IFS` aktiv, und der Kernel lädt eine aktive HPFS.IFS-Zeile vor den Plattentreibern – Buchstaben in Plattenreihenfolge, `docs/HPFS-NTFS.md`), `CACERT.PEM` dafür in `HDSYS5`). `ext2.c` ->
   `EXT2.IFS` (ext2/3/4 lesend, ext2 und ext3 (Journal, eine Transaktion
   je Auftrag) seit 12.12.2026 auch schreibend – nach jedem Schreibtest
   `e2fsck -fn`; CHKDSK über `UEXT2.EXE`, auch AUTOCHECK; FORMAT

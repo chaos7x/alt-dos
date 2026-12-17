@@ -602,6 +602,26 @@ fat/32 hin zu Hpfs und zurück).“ Eigener Code wie das Übrige.
   Geprüft in QEMU (Programmlogik): 1 GB, Typ 07h, alle fünf Disketten,
   Start von HPFS, CHKDSK und `hpfsck.py` sauber; Gegenprobe leere
   FAT16-Partition: `IFS=HPFS.IFS` nur als REM, `fsck.fat` sauber.
+- **Buchstaben in Plattenreihenfolge** (17.12.2026, vom Nutzer in 86Box
+  gemeldet: Setup-Diskette von `test-6.6`, AIC7XXX, HPFS auf Einheit 0,
+  FAT16 auf Einheit 1 – C: fehlte, mit `IFS=HPFS.IFS` kam HPFS als E:
+  hinter FAT und Wechselplatte). Ursache: die IFS=-Zeile kommt nach den
+  Plattentreibern (BASEDEV=), `mount_mods` hängt HPFS danach hinten an.
+  Jetzt sucht `cfg_hpfs_line` (cfgboot.c) vorab eine aktive Zeile
+  `IFS=...HPFS.IFS`; `cfg_hpfs_mod` lädt das Modul dann vor allen
+  Treibern (wie beim Start von HPFS, dort bisher nach BASEDEV=), und
+  jeder Plattentreiber hängt FAT- und HPFS-Partitionen seiner Einheiten
+  der Reihe nach ein. Nicht im Notstart (F5) und mit F8, `[MENU]`-
+  Abschnitte beachtet die Suche nicht. Diskette 1 hat die Zeile aktiv
+  (build.sh `config.fd`), die Festplattenabbilder als REM; SETUP
+  schreibt sie aktiv, wenn es ein HPFS-Laufwerk gibt (Ziel oder Daten,
+  `hpfs_vol`), sonst als REM. Startet man von FAT mit aktiver Zeile und
+  HPFS auf einer anderen Platte, ändern sich dadurch die Buchstaben
+  (Reihenfolge der Platten statt FAT zuerst). Geprüft: QEMU (Diskette 1
+  mit HPFS an IDE 0 und FAT an IDE 1: C: HPFS; Start von HPFS und von
+  FAT; Setup von fünf Disketten auf HPFS und auf FAT, Neustart),
+  86Box 386DX/40 4 MB AHA-154xC (Diskette 1: C: HPFS Einheit 0, D:
+  FAT16 Einheit 1, CHKDSK C:; Start von HPFS über das SCSI-BIOS).
 - Geprüft in QEMU (Programmlogik): FAT12 (7 MB), FAT16 und FAT32
   (40 MB, 620 Dateien, 600 lange Namen in einem Verzeichnis, tiefe
   Ordner, Umlaute, eine zerstückelte Datei) -> HPFS: `hpfsck.py`

@@ -7781,23 +7781,29 @@ static int cfg_dupifs(const char *v)
     return 0;
 }
 
-/* Start von HPFS: das Modul gleich nach den BASEDEV=-Zeilen laden, nicht
-   erst bei seiner IFS=-Zeile - sonst ist C: fuer DEVICE=-Zeilen davor,
-   die nicht mehr vorgeladen sind, noch nicht lesbar (cfg_drvpath).
+/* Start von HPFS: das Modul vor allen Treibern laden (bis 17.12.2026
+   nach den BASEDEV=-Zeilen), nicht erst bei seiner IFS=-Zeile - sonst ist
+   C: fuer DEVICE=-Zeilen davor, die nicht mehr vorgeladen sind, noch
+   nicht lesbar (cfg_drvpath). Ebenso bei einer aktiven Zeile
+   IFS=HPFS.IFS (cfg_hpfs_line, 17.12.2026): HPFS-Partitionen bekommen
+   ihre Buchstaben dann mit den FAT-Partitionen derselben Platte, wenn
+   deren Treiber (BASEDEV=) laedt. buf: freier Zeilenpuffer.
    -> cfg_dupifs-Wert des selbst geladenen Moduls, 0 = keins */
-static int cfg_hpfs_mod(void)
+static int cfg_hpfs_mod(char *buf, int size)
 {
     int i;
-    if (!boot_hpfs)
+    if (boot_hpfs)
+        scopy(buf, "HPFS.IFS", FAPI_ARGLEN);
+    else if (!cfg_hpfs_line(size, buf, FAPI_ARGLEN))
         return 0;
     for (i = 0; i < nifsmod && !(ifsmod[i].classes & IFS_CLASS_DISK); i++)
         ;
     if (i == nifsmod) {
         ks_i(boot_session, ks_10);
-        vio_kputs(boot_session, "HPFS.IFS");
+        vio_kputs(boot_session, buf);
         ks_i(boot_session, ks_11);
-        load_driver("HPFS.IFS", 1);
-        return cfg_dupifs("HPFS.IFS");
+        load_driver(cfg_drvpath(buf), 1);
+        return cfg_dupifs(buf);
     }
     return 0;
 }
@@ -7806,7 +7812,7 @@ static void config_sys(void)
 {
     static char line[FAPI_ARGLEN];
     unsigned p, n;
-    int size, dev0, i, pass, p_hpfs = 0, hp_auto = 0;
+    int size, dev0, i, pass, hp_auto = 0;
     char *v;
 
     cfg_wait();                         /* F5/F8 (cfgboot.c)             */
@@ -7814,12 +7820,9 @@ static void config_sys(void)
     cfg_pnp(size);                      /* vor der ersten DEVICE=-Zeile  */
     if (size < 0)
         return;
+    hp_auto = cfg_hpfs_mod(line, size); /* HPFS-Modul vor den Treibern  */
     for (pass = 0; pass < 2; pass++)    /* erst BASEDEV=, dann der Rest  */
     for (p = 0; next_line(&p, (unsigned)size, line); ) {
-        if (pass && p_hpfs == 0) {      /* HPFS-Start: Modul vor DEVICE= */
-            p_hpfs = 1;
-            hp_auto = cfg_hpfs_mod();
-        }
         if (line[0] == ';' || cfg_skip(line, pass))
             continue;
         for (v = line; *v && *v != '='; v++)
@@ -7991,7 +7994,6 @@ static void config_sys(void)
         }
     }
     cfg_release();
-    cfg_hpfs_mod();
     mount_mods();                       /* 6.6: Partitionen fuer IFS-Module */
     cd_drives();
 }

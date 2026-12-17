@@ -40,7 +40,12 @@ die bekannten Pixelreste R_GDI 37, R_MF 4) in QEMU, 86Box 386DX/40 4 MB
 AHA-154xC (dazu zwei DOS-Boxen gleichzeitig) und P3B-F 8 MB; 86Box
 386SX/40 2 MB Rauchtest (Start, XCOPY, CHKDSK, Box, GUI). Zwei Funde
 dabei behoben: Zwischenablage ohne Maus (5c770c1) und GUI-Start mit
-2 MB nach A2 (0afccad, `docs/SPEICHER.md`). Erst nach der Freigabe
+2 MB nach A2 (0afccad, `docs/SPEICHER.md`). Fund des Nutzers in
+`test-6.6` (17.12.2026, 86Box AIC7XXX, HPFS auf Einheit 0, FAT16 auf
+Einheit 1): Diskette 1 lud `HPFS.IFS` nicht, C: fehlte; mit aktiver
+Zeile kam HPFS erst als E: hinter allen FAT-Laufwerken – behoben
+(Kernel lädt `IFS=HPFS.IFS` vor den Plattentreibern, Diskette 1 mit
+aktiver Zeile, `docs/HPFS-NTFS.md`). Erst nach der Freigabe
 durch den Nutzer kommt der Schritt für `v6.6` dazu (neueste; `v6.5.1`
 dann `--latest=false`, Release 6.5 als „ersetzt durch 6.6“ markiert,
 Tag und Zweig 6.5 bleiben, keine 6.5.2).
