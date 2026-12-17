@@ -848,6 +848,14 @@ Auftrag des Nutzers, `docs/DDI.md` „Übrige Klassen“): je `case DRV_INFO`
 die Treiber, die es dort gibt; setzt (99) voraus (drvinfo.h, DRV_INFO
 im Kernel). Doku: Ton-/Maus-DDI 1.0, Entwürfe DH_KBDEVENT/DH_COMREG/USB.
 
+(105) GDI-Pixelreste (main 23a2485 und 901d8f3, 17.12.2026, Auftrag des
+Nutzers, Fahrplan Schritt 5): gui/gdi.c `ell_sty` (Linienstile an
+Ellipse/Arc/Chord/Pie), `sty_bk`, Chord-Sehne ab Endpunkt auf dem Strahl,
+`pfill` mit floor(x + 1/2) und in GDI2_TEXT, `ex_build` a = 0; dazu das
+Messprogramm gui/demo/r_ell.c (build.sh, w16ref.img). Reiner GUI-Code,
+286-tauglich (-2); kommt mit dem nächsten gui/-Abgleich von main.
+Prüfen: RUNALL wie main (R_MF 2, R_GDI 37 ungeklärt).
+
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
 dorthin baut per CI das Release `vX.Y` mit `--latest=false` („neueste“
