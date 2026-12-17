@@ -505,6 +505,21 @@ im Tastenring (die GUI hängt – etwa ein Win16-Programm in einer
 Endlosschleife, das den ganzen Prozess anhält) oder drückt man zweimal,
 startet der Kernel wie bisher den Text-Task-Manager TASKMAN.
 
+**Alt+Tab** (17.12.2026, vom Nutzer gemeldet: ging nicht) wie Windows 3.1:
+solange Alt gehalten wird, zeigt ein Kasten in der Bildmitte Symbol und
+Titel des Ziels, jedes weitere Tab geht eins weiter, Umschalt+Tab
+zurück; beim Loslassen von Alt wird das Ziel aktiv, ein Symbol wird
+wiederhergestellt (`cs_step`/`cs_poll` in user.c – der Kernel meldet das
+Loslassen nicht, `user_input` fragt den Umschaltzustand ab). Ziele sind
+die sichtbaren obersten Fenster ohne Besitzer mit Titelleiste, nach
+Rang; ein kurzes Alt+Tab wechselt also zum vorigen Fenster.
+**Strg+Esc** und „Wechseln zu…“ im Systemmenü (`SC_TASKLIST`) holen
+TASKMGR (Karte „Anwendungen“ mit „Wechseln zu“) statt der Taskliste von
+Windows. **Alt+Esc** bleibt der Sitzungswechsel des Kernels (bei
+Windows 3.1 das Weiterblättern ohne Kasten). Geprüft in QEMU (Kasten bei
+gehaltenem Alt, Wechsel PROGMAN <-> TASKMGR, Strg+Esc), RUNALL
+unverändert.
+
 Grenze: hängt ein **Win16**-Programm, steht die ganze Oberfläche (ein
 Prozess, kooperativ wie Windows 3.x) – dann hilft nur TASKMAN (GUI.EXE
 beenden). Mit „Win16 als eigener Prozess“ (vorgemerkt für 6.6) fällt
