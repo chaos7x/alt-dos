@@ -772,6 +772,16 @@ main), PROGMAN/CONTROL/ddeprog ohne .ICO-Dateien; dabei aus (87) die
 Klassensymbole von PROGMAN (Symbol 0/1 aus PROGMAN.EXE, ohne die
 Schrift). KLANGREC/CDSPIEL bekommen ihr Symbol über `icons_of`, sobald
 sie mit Multimedia herkommen (in PROGMAN-Vorgaben dann ohne .ICO).
+(97) Start von ext2/ext3 und exFAT (main 387f4a3, 17.12.2026, Wunsch
+des Nutzers): `boot/extboot.asm` (Schein-BPB in Sektor 0/1, Micro-FSD im
+Inode 5) und `boot/exfatboot.asm` (Sektoren 0–8, zwei NASM-Schritte,
+build.sh) sind 286-Code; preload.c `boot_mufs` statt `boot_hpfs` (1 HPFS,
+2 ext, 3 exFAT), `cfg_hpfs_mod` lädt EXT.IFS/EXFAT.IFS, `find_boot_vol`
+Byte 100 bei exFAT, `cfg_ifsalias` (cfgboot.c). Umbenennung EXT2.IFS ->
+EXT.IFS (ifs/ext.c), UEXT2.EXE -> UEXT.EXE (task_uext.c, uext_fmt.c,
+neu uext_boot.c für /BOOT), treiber.def, SYS (task_sys.c) und FORMAT /S.
+EXFAT.IFS: IFSM_BMAP; UEXFAT /BOOT nur mit EXFAT_RW. Kommt mit dem
+HPFS-Rückport (modfs.c, IFS_CLASS_DISK fehlen hier noch, siehe (72)).
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
