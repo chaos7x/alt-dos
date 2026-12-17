@@ -753,6 +753,8 @@ gui/u16x.c `hook_task_end` aus `user_task_end`, gui/demo/mmtest.c `CD`.
 Alles C/16 Bit, 286-tauglich (Sektor-/MSF-Rechnung ohne Division).
 Dazu main f36d391: MSCDEX-Audio der Box in kernel/redir.c (`cd_req`,
 `kf_cdaud` in audio.c) – nur, soweit 5.x MSCDEX in redir.c hat.
+Dazu main ee3359c: CD-Spieler CDSPIEL.EXE (apps/task_cdspiel.c, GUIAPPS,
+HDDOS5, Symbol in tools/mkicons.py, Zubehör in task_progman.c/ddeprog.c).
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
