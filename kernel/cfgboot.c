@@ -171,3 +171,44 @@ void __far cfg_pnp(int size)
         kc_i(boot_session, kc_4);
     }
 }
+
+/* Aktive Zeile IFS=...HPFS.IFS (vorab gesucht wie PNP=)? -> 1 und der
+   Wert (Pfad) in out. config_sys laedt das Modul dann vor den DEVICE=-
+   Zeilen wie beim Start von HPFS: so bekommen HPFS-Partitionen ihre
+   Buchstaben in der Reihenfolge der Platten, nicht erst hinter allen
+   FAT-Laufwerken (vom Nutzer gemeldet, 17.12.2026: Setup-Diskette, HPFS
+   auf SCSI-Einheit 0 fehlte, FAT auf Einheit 1 wurde C:). Im Notstart
+   und mit F8 (Zeile einzeln bestaetigen) nicht. [MENU]-Abschnitte
+   beachtet die Suche nicht. */
+int __far cfg_hpfs_line(int size, char *out, unsigned max)
+{
+    static const char __based(__segname("IDATA")) nm[] = "HPFS.IFS";
+    const char __far *c = MK_FP(cfg_sel, 0);
+    unsigned p = 0, i, b, e, k;
+    if (boot_f5 || boot_f8 == 1)
+        return 0;
+    while (size > 0 && p + 4 <= (unsigned)size) {
+        if ((p == 0 || c[p - 1] == '\n') && (c[p] | 32) == 'i' &&
+            (c[p + 1] | 32) == 'f' && (c[p + 2] | 32) == 's') {
+            for (i = p + 3; i < (unsigned)size && (c[i] == ' ' || c[i] == '\t'); i++)
+                ;
+            if (i < (unsigned)size && c[i] == '=') {
+                while (++i < (unsigned)size && (c[i] == ' ' || c[i] == '\t'))
+                    ;
+                for (b = e = i; e < (unsigned)size && c[e] > ' '; e++)
+                    if (c[e] == '\\' || c[e] == ':')
+                        b = e + 1;      /* Anfang des Dateinamens       */
+                for (k = 0; k < 8 && b + k < e && upc(c[b + k]) == nm[k]; k++)
+                    ;
+                if (k == 8 && b + 8 == e && e - i < max) {
+                    for (k = 0; i + k < e; k++)
+                        out[k] = c[i + k];
+                    out[k] = 0;
+                    return 1;
+                }
+            }
+        }
+        p++;
+    }
+    return 0;
+}

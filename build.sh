@@ -747,6 +747,13 @@ copy_list() {
     done
 }
 TARGET="-i $IMG" TO="::" copy_files
+# Diskette 1 laedt HPFS.IFS (liegt seit 15.12.2026 dort): HPFS-Partitionen
+# bekommen beim Start von Diskette ihre Buchstaben in Plattenreihenfolge
+# (vom Nutzer gemeldet, 17.12.2026: sonst fehlte C:, cfg_hpfs_line);
+# Festplattenabbilder behalten die REM-Zeile
+sed 's/^REM IFS=HPFS\.IFS/IFS=HPFS.IFS/' $B/CONFIG.SYS > $B/config.fd
+grep -q '^IFS=HPFS\.IFS' $B/config.fd || { echo "build.sh: REM IFS=HPFS.IFS fehlt in CONFIG.SYS"; exit 1; }
+mcopy -o -i $IMG $B/config.fd ::CONFIG.SYS
 mcopy -i $IMG $B/atsys.com ::ATSYS.COM
 # Startdatei der Diskette 1 ruft SETUP auf (SETUP laesst die Zeile weg)
 { cat AUTOEXEC.CMD; printf 'SETUP /START\r\n'; } > $B/autoexec.fd

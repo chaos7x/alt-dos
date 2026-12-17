@@ -49,7 +49,6 @@ static unsigned ndisk;                  /* Disketten laut SETUP.ID       */
 static int quit_rc = 3;
 static int want_hpfs;                   /* F4: danach in HPFS umwandeln  */
 static int tgt_hpfs;                    /* Ziel ist schon HPFS           */
-static int hpfs_own;                    /* HPFS.IFS hat Setup geladen    */
 
 /* ---- Bildschirm ---- */
 static void fill(int r, unsigned char a)
@@ -712,6 +711,18 @@ static int isa_probe(unsigned drv)
     return got;
 }
 
+/* gibt es ein HPFS-Laufwerk (Ziel oder Daten)? Dann bleibt IFS=HPFS.IFS
+   aktiv; sonst nur als REM (Diskette 1 und Setup laden es fuer FORMAT) */
+static int hpfs_vol(void)
+{
+    static struct fapi_fsinfo f2;
+    unsigned d;
+    for (d = 2; d < 26; d++)
+        if (!DosQFSInfo(d, &f2) && same(f2.fsname, "HPFS"))
+            return 1;
+    return 0;
+}
+
 static int drv_on(const struct hwe *e)  /* Zustand in der CONFIG.SYS:  */
 {                                       /* 2 aktiv, 1 als REM, 0 weg   */
     int ld = drv_loaded(e->name);
@@ -726,10 +737,8 @@ static int drv_on(const struct hwe *e)  /* Zustand in der CONFIG.SYS:  */
     case C_BOX:
         return 2;
     case C_IFS:
-        if (same(e->name, "HPFS.IFS") && (want_hpfs || tgt_hpfs))
-            return 2;
-        if (same(e->name, "HPFS.IFS") && hpfs_own)
-            return 1;                   /* nur fuer Setup geladen        */
+        if (same(e->name, "HPFS.IFS"))  /* Diskette 1 laedt es immer:  */
+            return want_hpfs || tgt_hpfs || hpfs_vol() ? 2 : 1;  /* HPFS da? */
         return e->erk == E_AN || ld ? 2 : 1;
     case C_PROTO:
         return found_net || ld ? 2 : 0;
@@ -1316,8 +1325,8 @@ void main(void)
        (UHPFS) und darauf einrichten oder aktualisieren */
     if (!drv_loaded("HPFS.IFS")) {
         mk(path, src, "DOS\\SYSTEM\\HPFS.IFS");
-        if (exists(path) && !FAPI_FAILED(DosLoadDriver(path, DRVL_IFS)))
-            hpfs_own = 1;
+        if (exists(path))               /* Notstart (F5): ohne CONFIG.SYS */
+            DosLoadDriver(path, DRVL_IFS);
     }
     find_target();
     if (nhw) {
