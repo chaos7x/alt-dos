@@ -49,8 +49,10 @@ schreibt ihn nur der Bau mit `EXFAT_RW`.
   Sektoren 1–8, Prüfsumme in Sektor 11 neu, Kopie ab Sektor 12.
   `/BOOT` und `EXFATBOO.BIN` (Diskette 5) gibt es nur mit `EXFAT_RW`;
   ohne meldet UEXFAT „abgeschaltet“, SYS dann „exFAT-Start nur in der
-  Fassung mit Schreiben“. FORMAT /FS:EXFAT /S und SETUP fehlen weiter
-  (kein FORMAT für exFAT).
+  Fassung mit Schreiben“. FORMAT /FS:EXFAT /S fehlt weiter
+  (kein FORMAT für exFAT). SETUP bietet exFAT bewusst nicht an
+  (Entscheidung des Nutzers, 17.12.2026: wegen der Patente kein
+  Setup-Ziel).
 
 Geprüft in QEMU (Bau mit `EXFAT_RW=1`): mkfs.exfat-Partition (Typ 07h,
 PartitionOffset 0), von FAT aus `SYS D: /A`, danach Start nur von der
@@ -293,7 +295,7 @@ das direkt per INT 13h auf die Partition geht, kann exFAT nicht lesen
 |---|---|---|
 | E1 | `EXFAT.IFS` schreibt – erledigt 11.12.2026 hinter `EXFAT_RW`; BMAP erledigt 17.12.2026 | QEMU, `fsck.exfat -n`, 86Box P3B-F mit USB-Stick |
 | E2 | `UEXFAT.EXE`: CHKDSK erledigt (`/F` hinter `EXFAT_RW`), FORMAT offen | `fsck.exfat` prüft frisch formatierte Volumes |
-| E3 | Start: `boot/exfatboot.asm`, Weiche `boot_mufs`, SYS mit Prüfsumme – erledigt 17.12.2026 (hinter `EXFAT_RW`); offen `atdos-exfat.img`, SETUP | **86Box Pflicht** (BIOS-Aufrufe): 386DX 4 MB am AHA-154xC (CHS) und P3B-F (LBA), 386SX 2 MB Rauchtest; HPFS-Start als Gegenprobe |
+| E3 | Start: `boot/exfatboot.asm`, Weiche `boot_mufs`, SYS mit Prüfsumme – erledigt 17.12.2026 (hinter `EXFAT_RW`); offen `atdos-exfat.img`; SETUP bewusst nicht (Patente, Nutzer 17.12.2026) | **86Box Pflicht** (BIOS-Aufrufe): 386DX 4 MB am AHA-154xC (CHS) und P3B-F (LBA), 386SX 2 MB Rauchtest; HPFS-Start als Gegenprobe |
 | 5.x | Rückport mit HPFS | SCAT |
 
 Übrig für den Start ist vor allem E3 (Assembler auf engem Raum), dazu
