@@ -4397,6 +4397,10 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         st = blk_eject(dev);
         if (st == DRV_ERR_CMD)
             return FAPI_ERR_DENIED;
+        if (IS_HOT(dev)) {                      /* Stick: abgemeldet, der */
+            hot_drop(dev);                      /* Buchstabe wird frei    */
+            return st == DRV_OK ? 0 : FAPI_ERROR;
+        }
         for (k = 0; k < NVOL; k++)              /* FAT neu einhaengen; das */
             if (vol_present(k) && vol[k].blk == dev && vol[k].drv == &fat_driver)
                 vol_reset(k);                   /* CD-Modul prueft selbst */
@@ -6627,8 +6631,10 @@ static int load_driver(const char *line, int is_ifs)
         blk[j].drv = (signed char)d;
         blk[j].unit = (unsigned char)k;
         blk[j].blocks = req.blocks[k];
-        blk[j].bsize = (req.bsize[k] & 0x0FFF) ? req.bsize[k] & 0x0FFF : 512;
+        blk[j].bsize = (req.bsize[k] & 0x0FFE) ? req.bsize[k] & 0x0FFE : 512;
         blk[j].rem = (unsigned char)(req.bsize[k] >> 15);
+        if (blk[j].rem && (req.bsize[k] & DRV_BS_HOTPLUG))
+            blk[j].rem = 2;             /* USB-Stick: Buchstabe bei Bedarf */
         blk[j].grp = xg_slot(d, (req.bsize[k] >> 12) & 7);
     }
     return req.units;
@@ -8312,6 +8318,7 @@ void __far kmain(void)
        (DMABUF/FAT-Cache ohne eigene Seite), 9000h-AFFFh (Bitmap) */
     mem_free(0x1, 5);
     mem_free(0xB, 5);
+    hot_start();                        /* USB-Sticks hinter die festen   */
     list_drives(fd_ok, boot_session);
     if (cache_kb == 0xFFFF) {           /* ohne CACHE=: nach Speicher    */
         cache_kb = mem_ext_kb >= 4096 ? 1024 : mem_ext_kb >= 1536 ? 256 :

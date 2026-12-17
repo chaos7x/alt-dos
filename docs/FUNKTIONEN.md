@@ -492,8 +492,10 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   und in `\DOS\SYSTEM`; Einzelheiten in `docs/DATEISYSTEME.md`
 - USB-Sticks (6.6): `DEVICE=UHCI.SYS` – eigener kleiner USB-Stapel für
   UHCI-Controller (Intel PIIX3/PIIX4, VIA; P3B-F), USB-Massenspeicher
-  (Bulk-Only, SCSI) als Wechselplatte mit eigenem Buchstaben je
-  Anschluss, Ein- und Ausstecken im Betrieb, FAT12/16/32 oder exFAT
+  (Bulk-Only, SCSI) als Wechselplatte, Ein- und Ausstecken im Betrieb;
+  ein Stick bekommt seinen Buchstaben erst, wenn er steckt (der erste
+  freie hinter Platten und CD), `EJECT X:` meldet ihn ab und gibt den
+  Buchstaben frei, ebenso das Abziehen (17.12.2026); FAT12/16/32 oder exFAT
   (`IFS=EXFAT.IFS`); Hubs, Tastatur/Maus und OHCI/EHCI noch nicht.
   Einzelheiten in `docs/TREIBER.md`
 - Unicode-Dateinamen verlustfrei (Stufe 1): Namen mit Zeichen außerhalb
@@ -1962,7 +1964,7 @@ selbst nur 8.3 kennt.
 | 82 | DosNewSize      | BX = Handle (schreibend), CX = Zeiger auf neue Größe (4 Byte) → 0: kürzen oder mit Nullen verlängern (wie OS/2) |
 | 85 | –               | in 6.0 frei (in 5.1/5.2 DosRBox, Kompatibilitätsbox) |
 | 86 | DosGetCp / DosSetCp / DosCpList | BX = 0: Codepage der eigenen Sitzung → AX; BX = FFFFh, CX = Platz: vorbereitete Codepage aus `CODEPAGE=` (0 = Ende); sonst BX = Codepage der eigenen Sitzung einschalten (437 immer, sonst nur vorbereitete; steht die Sitzung vorn, lädt es den Zeichensatz; Dateinamen folgen) → 0 / FAPI_ERROR |
-| 87 | DosEject        | BX = Laufwerk (0 = A:): Medium auswerfen (CD, ZIP, MO; Treiberbefehl `DRV_EJECT` = START STOP UNIT mit LoEj) → FAPI_ERR_INUSE (Dateien offen), FAPI_ERR_DENIED (kein Wechseldatenträger oder Treiber kann es nicht) |
+| 87 | DosEject        | BX = Laufwerk (0 = A:): Medium auswerfen (CD, ZIP, MO; Treiberbefehl `DRV_EJECT` = START STOP UNIT mit LoEj; USB-Stick: abgemeldet, Buchstabe frei) → FAPI_ERR_INUSE (Dateien offen), FAPI_ERR_DENIED (kein Wechseldatenträger oder Treiber kann es nicht) |
 | 88 | DosLoadDriver / DosUnloadDriver / DosDrvInfo | BX = 0 (`DRVL_LOAD`): CX = „voller Pfad [Argumente]“, DX = 1 (`DRVL_IFS`) für ein IFS-Modul → Treiberplatz; neue Blockgeräte bekommen die nächsten freien Buchstaben, CDs nach einem IFS-Modul; FAPI_ERR_EXIST (schon geladen), FAPI_ERR_FULL (kein Platz), FAPI_ERR_NOTREADY (kein Gerät gefunden), FAPI_ERROR (Datei fehlt/kein Treiber). BX = 1 (`DRVL_INFO`): CX = Platz → `struct fapi_drvinfo` bei DX (Name, Art, Geräte, Laufwerke als Bitmaske), Fehler hinter dem letzten Platz. BX = 2 (`DRVL_UNLOAD`): CX = Name (mit oder ohne Endung) → 0, FAPI_ERR_INUSE (Dateien offen, aktuelles Laufwerk eines Programms, SUBST/JOIN, Ton offen), FAPI_ERR_DENIED (Startlaufwerk oder Treiber kennt `DRV_DEINIT` nicht), FAPI_ERROR (nicht geladen) |
 | 89 | DosLoop         | BX = 0 (`LOOP_ATTACH`): CX = Pfad der Datei, DX = Laufwerk (2 = C: … 25, 0 = nächster freier), dazu `LOOP_RO` (100h) = nur lesend → erstes Laufwerk; FAPI_ERR_INUSE (zum Schreiben offen), FAPI_ERR_EXIST (Buchstabe belegt), FAPI_ERR_FULL (kein Platz), FAPI_ERR_FRAG (FFF8h, über 8.188 Stücke), FAPI_ERR_DENIED (nicht auf FAT/CD, dynamische VHD), FAPI_ERR_NOTREADY (kein Dateisystem im Abbild). BX = 1 (`LOOP_DETACH`): CX = Laufwerk → 0, FAPI_ERR_INUSE. BX = 2 (`LOOP_INFO`): CX = Platz 0–7 → `struct fapi_loopinfo` bei DX (Laufwerke, Blöcke, Blockgröße, Stücke, Art – 1 ISO, 2 Abbild, 3 Platte, 4 VHD, 5 `LOOPK_DBL` DoubleSpace/DriveSpace, Bit 7 `LOOPK_RO` = nur lesend –, Laufwerk und Pfad der Datei). BX = 3 (`LOOP_BOOTLATE`): Auslagerungsdatei und LOOP= nachholen, die wegen einer Prüfung beim Start ausgelassen wurden (CMD /P nach AUTOCHECK) → 0, FAPI_ERROR (nichts ausgelassen) |
 | 90 | DosKlog         | Kernelmeldungen (`DMESG`): BX = Puffer, CX = Länge, DX = Stelle ab der ältesten → kopierte Bytes; CX = 0 → Länge des Protokolls (bis 8 KB, `KLOG_SIZE`); CX = 0, DX = FFFFh → löschen |
@@ -2123,7 +2125,10 @@ Maus und Bild weiter, die Uhr wird nachgestellt. Anforderungen des BIOS
 Programm mitten in einer Operation steckt; `POWER EVENTS OFF` weist sie
 ab. Geprüft in QEMU und 86Box (P3B-F, echter Schlaf).
 `EJECT X:` wirft CDs (IDE/ATAPI, SCSI) und SCSI-Wechselplatten (ZIP, MO)
-aus, solange dort keine Datei offen ist.
+aus, solange dort keine Datei offen ist. Einen USB-Stick meldet es ab
+(„X: abgemeldet, der USB-Stick kann jetzt entfernt werden.“): Puffer
+geschrieben, Anschluss aus, der Buchstabe ist frei, bis der Stick neu
+gesteckt wird.
 `CDPLAY [X:] [n [m]] | STOP | PAUSE | WEITER | ZU` spielt Audio-CDs
 (6.6): ohne Angabe Inhalt und Zustand, `n` spielt ab Spur n (bis zum
 Ende oder bis Spur m), der Ton läuft im Laufwerk und kommt über das

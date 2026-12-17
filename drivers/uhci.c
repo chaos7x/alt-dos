@@ -90,7 +90,8 @@ static unsigned nctl;
 static volatile unsigned char irq_on;
 
 struct unit {
-    unsigned char  ctl, port, state;    /* 0 leer/neu, 1 Stick, 2 anderes Geraet */
+    unsigned char  ctl, port, state;    /* 0 leer/neu, 1 Stick, 2 anderes Geraet,
+                                           3 ausgeworfen (bis neu gesteckt) */
     unsigned char  addr, mps0, ls, iface;
     unsigned char  ein, eout, tin, tout, lun, wp, chg;
     unsigned char  msh;                 /* log2 der Paketgroesse Bulk     */
@@ -161,8 +162,18 @@ static int run(unsigned n, unsigned lim)
             k = (unsigned)(e - base) >> 5;
             st = rd32(TDP(k) + 4);
             rc = -1;
-            if (!(st & T_ACTIVE))
-                rc = (st & T_STALL) ? 2 : (st & T_ERRS) ? 3 : 1;
+            if (!(st & T_ACTIVE)) {
+                if (st & T_ERRS)
+                    rc = (st & T_STALL) ? 2 : 3;
+                else if (((unsigned)st + 1 & 0x7FF) <
+                         ((unsigned)(rd32(TDP(k) + 8) >> 21) + 1 & 0x7FF))
+                    rc = 1;             /* kurzes Paket: QH bleibt stehen */
+                /* sonst: TD voll fertig, der Controller hat den QH nur
+                   noch nicht weitergestellt. Ohne IRQ sieht man diesen
+                   Zwischenstand; frueher galt er als kurzes Paket und
+                   brach Steuerauftraege ab (Stick unter /NOIRQ nicht
+                   erkannt). Weiter warten, bis der QH steht. */
+            }
         }
         if (rc >= 0) {
             sti();
@@ -647,11 +658,15 @@ static void init(void)
         log_unit(&un[u], u);
         dputs(line);
         r->blocks[u] = un[u].state == 1 ? un[u].blocks : 0;
-        r->bsize[u] = DRV_BS_REMOVABLE;
+        r->bsize[u] = DRV_BS_REMOVABLE | DRV_BS_HOTPLUG;    /* Buchstabe
+                                           nur, wenn ein Stick steckt   */
         un[u].chg = 0;
     }
     r->units = (unsigned char)nunits;
-    r->count = MAXN;
+    r->count = MAXN | DRV_CNT_WMULTI;   /* auch WRITE bis 16 Sektoren:
+                                           je Auftrag CBW + Daten + CSW,
+                                           sektorweise kam USB 1.1 kaum
+                                           ueber 100 KB/s */
     r->status = DRV_OK;
 }
 #pragma code_seg("_TEXT", "CODE")
@@ -665,6 +680,8 @@ static int check_port(unsigned n)
     cc = u->ctl;
     p = ctl_io[cc] + PORTSC + 2 * u->port;
     s = inw(p);
+    if (u->state == 3 && (s & 3) == 1)
+        return 0;                       /* ausgeworfen, steckt noch       */
     if (s & 2) {                        /* Stecker gewechselt             */
         u->state = 0;
         u->chg = 1;
@@ -721,7 +738,7 @@ static void media(struct drv_req __far *r)
 
 static void xfer(struct drv_req __far *r, int write)
 {
-    unsigned n = r->unit, cnt = write || r->count == 0 ? 1 : r->count, k, sk;
+    unsigned n = r->unit, cnt = r->count ? r->count : 1, k, sk;
     unsigned long l = r->lba, ph = r->buf_phys;
     struct unit *u;
     int rc;
@@ -834,6 +851,14 @@ void strategy(void)
             cdb_clr(0x1B);              /* START STOP UNIT, LoEj          */
             cdb[4] = 2;
             scsi(&un[n], 6, 0, 0, 0);
+            /* wie "sicher entfernen": Anschluss aus, der Stick bleibt
+               abgemeldet, bis er abgezogen und neu gesteckt wird (viele
+               Sticks und 86Box kennen LoEj nicht und waeren sonst beim
+               naechsten Zugriff wieder da) */
+            n = ctl_io[cc] + PORTSC + 2 * un[n].port;
+            outw(n, inw(n) & P_RW & ~4);
+            un[r->unit].state = 3;
+            un[r->unit].chg = 1;
             r->status = DRV_OK;
         }
         break;
