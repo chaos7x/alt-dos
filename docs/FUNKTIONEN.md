@@ -491,8 +491,8 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   `/FS:EXT3 [/Q] [/V:Name]` legt ext2/ext3 an wie mke2fs (ebenfalls
   `UEXT.EXE`; Blöcke 1 KB unter 512 MB, sonst 4 KB; ext3 mit Journal;
   Partitionstyp danach 83h; bis 128 GB), ohne /FS auf einer 83h-
-  Partition EXT2; FDISK bietet „4. ext2“ an. Auf Diskette 5
-  und in `\DOS\SYSTEM`; Einzelheiten in `docs/DATEISYSTEME.md`.
+  Partition EXT2; FDISK bietet „4. ext2“ an. Auf Diskette 1
+  (seit 17.12.2026 abends, vorher 5; `FC.EXE` dafür auf 5) und in `\DOS\SYSTEM`; Einzelheiten in `docs/DATEISYSTEME.md`.
   Das Modul hieß bis 17.12.2026 `EXT2.IFS` (CHKDSK-Hilfe `UEXT2.EXE`),
   eine alte Zeile `IFS=EXT2.IFS` gilt weiter
 - Start von ext2/ext3 (6.6, 17.12.2026): `SYS X:` bzw. `FORMAT X:

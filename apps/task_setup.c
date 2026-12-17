@@ -15,8 +15,8 @@
  * Ablauf: Ziellaufwerk suchen; fehlt eine Partition -> FDISK (startet
  * selbst neu, die AUTOEXEC.CMD der Diskette ruft SETUP /START wieder auf);
  * dann Dateisystem waehlen wie beim Setup von Windows NT (beibehalten,
- * mit FAT/FAT32/HPFS/ext2/ext3 formatieren, FAT in HPFS umwandeln; ext
- * holt EXT.IFS von Diskette 5); dann CONFIG.SYS (Treiberteile nur mit
+ * mit FAT/FAT32/HPFS/ext2/ext3 formatieren, FAT in HPFS umwandeln; HPFS.IFS
+ * und EXT.IFS liegen auf Diskette 1); dann CONFIG.SYS (Treiberteile nur mit
  * den gefundenen Treibern: PCI-Kennungen aus HW.LST, ISA probeweise, siehe
  * "Hardware-Erkennung") und AUTOEXEC.CMD
  * (ohne den SETUP-Aufruf) schreiben, SYS, Diskette 1 kopieren, die
@@ -37,7 +37,6 @@
 #define K_F5    0x3F00
 #define K_UP    0x4800
 #define K_DOWN  0x5000
-#define EXT_DISK 5                      /* EXT.IFS liegt auf Diskette 5 (HDSYS5) */
 
 static char args[FAPI_ARGLEN], path[FAPI_PATHLEN], to[FAPI_PATHLEN], cs[FAPI_PATHLEN];
 static char cs2[FAPI_PATHLEN];
@@ -271,12 +270,11 @@ static int empty_disk(unsigned long *mb)
     return -1;
 }
 
-/* ---- ext2/ext3 (6.6): EXT.IFS liegt auf Diskette 5, Diskette 1 ist voll ----
-   Gibt es auf einer Platte eine Linux-Partition (83h), fragt Setup vor der
-   Wahl des Ziels nach Diskette 5 (ESC: ohne), damit ein ext-Laufwerk als
-   Ziel erscheint. Wird mit ext formatiert (UEXT von Diskette 1), laedt
-   Setup das Modul danach und legt es gleich in \DOS\SYSTEM des Ziels
-   (SYS braucht es dort) - ein Diskettenwechsel. */
+/* ---- ext2/ext3 (6.6): EXT.IFS liegt seit 17.12.2026 auf Diskette 1 ----
+   Gibt es auf einer Platte eine Linux-Partition (83h), laedt Setup das
+   Modul vor der Wahl des Ziels, damit ein ext-Laufwerk als Ziel
+   erscheint. Wird mit ext formatiert (UEXT), laedt Setup es danach und
+   legt es gleich in \DOS\SYSTEM des Ziels (SYS braucht es dort). */
 static int has_linux(void)
 {
     static struct fapi_diskinfo di;
@@ -318,31 +316,15 @@ static int has_linux(void)
     return 0;
 }
 
-/* Diskette 5 einlegen lassen und EXT.IFS laden (ESC: ohne), danach
-   wieder Diskette 1. -> 1, wenn EXT.IFS geladen ist */
+/* EXT.IFS von Diskette 1 laden -> 1, wenn es geladen ist */
 static int ext_load(void)
 {
-    unsigned k;
-    if (drv_loaded("EXT.IFS"))
-        return 1;
-    screen("EINGABE=Diskette 5 einlegen  ESC=Ohne ext weiter  F3=Setup beenden");
-    at(5, 4, "Auf der Festplatte gibt es eine Linux-Partition (ext2/ext3).");
-    at(7, 4, "Damit Setup sie als Ziel anbieten kann, l\x84" "dt es den Treiber EXT.IFS");
-    at(8, 4, "von der Setup-Diskette 5. Mit ESC geht es ohne ext weiter.");
-    while ((k = key()) != 13) {
-        if (k == 27)
-            return 0;
-        if (k == K_F3)
-            leave();
+    if (!drv_loaded("EXT.IFS")) {
+        mk(path, src, "DOS\\SYSTEM\\EXT.IFS");
+        if (exists(path))
+            DosLoadDriver(path, DRVL_IFS);
     }
-    insert_disk(EXT_DISK);
-    mk(path, src, "DOS\\SYSTEM\\EXT.IFS");
-    DosLoadDriver(path, DRVL_IFS);
-    k = drv_loaded("EXT.IFS");
-    if (!k)
-        msg("EXT.IFS lie\xE1 sich nicht laden.");
-    insert_disk(1);
-    return (int)k;
+    return (int)drv_loaded("EXT.IFS");
 }
 
 /* Ziel ist ext: EXT.IFS laden, Laufwerk neu einlesen (nach FORMAT war
@@ -354,10 +336,8 @@ static int ext_target(void)
     if (drv_loaded("EXT.IFS") && !DosQFSInfo(dst, &fi) && same(fi.fsname, "EXT") &&
         exists(to))
         return 0;
-    insert_disk(EXT_DISK);
+    ext_load();
     mk(path, src, "DOS\\SYSTEM\\EXT.IFS");
-    if (!drv_loaded("EXT.IFS"))
-        DosLoadDriver(path, DRVL_IFS);
     h = DosOpenDrive(dst, DRV_OPEN_LOCK);       /* Schliessen liest neu */
     if (!FAPI_FAILED(h))                        /* ein (vol_reset)      */
         DosClose(h);
@@ -370,7 +350,6 @@ static int ext_target(void)
         mk(to, dst, "DOS\\SYSTEM\\EXT.IFS");
         h = copy_file(path, to) != 0;
     }
-    insert_disk(1);
     return (int)h;
 }
 
@@ -395,8 +374,8 @@ static const char *const p_hint[P_N] = {
     "FAT: lesen alle DOS-Versionen; Laufwerke bis 2 GB.",
     "FAT32: gro\xE1" "e Laufwerke; lesen Windows 95 OSR2 und neuere.",
     "HPFS (wie OS/2): lange Namen, schnell bei gro\xE1" "en Verzeichnissen.",
-    "ext2 (Linux): Linux liest und schreibt es. Setup braucht Diskette 5.",
-    "ext3 (Linux) mit Journal: nach Absturz schnell sauber. Diskette 5.",
+    "ext2 (Linux): Linux liest und schreibt es.",
+    "ext3 (Linux) mit Journal: nach einem Absturz schnell wieder sauber.",
     "Setup richtet auf FAT ein und wandelt danach um (zur\x81" "ck mit CONVERT)."
 };
 static const char *const p_fs[P_N] = { 0, "FAT", "FAT32", "HPFS", "EXT2", "EXT3", 0 };
@@ -1565,7 +1544,7 @@ void main(void)
         if (exists(path))               /* Notstart (F5): ohne CONFIG.SYS */
             DosLoadDriver(path, DRVL_IFS);
     }
-    if (has_linux())                    /* ext-Partition: EXT.IFS von 5 */
+    if (has_linux())                    /* ext-Partition: EXT.IFS laden */
         ext_load();
     find_target();
     if (nhw) {

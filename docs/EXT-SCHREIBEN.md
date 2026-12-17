@@ -353,9 +353,9 @@ vor dem Superblock bloß 1 KB frei:
   Inode 5 anlegen bzw. seine direkten Blöcke weiterverwenden (Bitmap,
   Zähler in Gruppe und Superblock), BPB-Felder setzen. Vorher spielt UEXT
   ein offenes Journal nach. `EXT.IFS` muss in `\DOS\SYSTEM` des Ziels
-  liegen (auf der Platte ja, Setup-Diskette 5). `FORMAT X: /FS:EXT3 /S`
-  geht damit auch. `UEXT.EXE` und `EXTBOOT.BIN` liegen auf Diskette 1,
-  `EXT.IFS` auf Diskette 5. CHKDSK (UEXT) prüft die Blöcke von Inode 5
+  liegen (auf der Platte ja, Setup-Diskette 1). `FORMAT X: /FS:EXT3 /S`
+  geht damit auch. `UEXT.EXE`, `EXTBOOT.BIN` und (seit 17.12.2026 abends)
+  `EXT.IFS` liegen auf Diskette 1. CHKDSK (UEXT) prüft die Blöcke von Inode 5
   mit.
 
 Geprüft in QEMU: Start von ext2 und ext3 (1-KB-Blöcke, 62 MB) und ext3
@@ -392,15 +392,16 @@ FDISK (07h HPFS, 83h ext2, 0Bh/0Ch FAT32). Formatiert wird mit `FORMAT
 X: /Q /V:AT-DOS /FS:…`, das wie bisher mit J bestätigt wird. exFAT ist
 kein Ziel (Patente, Entscheidung des Nutzers, 17.12.2026).
 
-`EXT.IFS` liegt auf Diskette 5 (Diskette 1 hat 28 KB frei, das Modul
-hat 35 KB). Gibt es auf einer Platte eine Partition 83h, fragt SETUP
-vor der Wahl des Ziels nach Diskette 5 (ESC: ohne ext), damit ein
-vorhandenes ext-Laufwerk als Ziel erscheint. Formatieren mit ext geht
-mit `UEXT.EXE` von Diskette 1; danach lädt SETUP `EXT.IFS` von
-Diskette 5, liest das Laufwerk neu ein (Sperren und Freigeben) und legt
-das Modul gleich nach `\DOS\SYSTEM` des Ziels, weil SYS es dort
-verlangt – ein Diskettenwechsel. In der CONFIG.SYS steht `IFS=EXT.IFS`
-danach aktiv (geladen = aktiv).
+`EXT.IFS` liegt seit 17.12.2026 abends auf Diskette 1 (Entscheidung des
+Nutzers; dafür ging `FC.EXE` auf Diskette 5, Diskette 1 hat danach
+9 KB frei). Gibt es auf einer Platte eine Partition 83h, lädt SETUP das
+Modul vor der Wahl des Ziels, damit ein vorhandenes ext-Laufwerk als
+Ziel erscheint – ohne Diskettenwechsel. Formatieren mit ext geht mit
+`UEXT.EXE`; danach lädt SETUP `EXT.IFS`, liest das Laufwerk neu ein
+(Sperren und Freigeben) und legt das Modul gleich nach `\DOS\SYSTEM`
+des Ziels, weil SYS es dort verlangt. (Erster Stand am selben Tag:
+Modul auf Diskette 5, SETUP fragte danach.) In der CONFIG.SYS steht
+`IFS=EXT.IFS` danach aktiv (geladen = aktiv).
 
 Fund dabei: Nach `SYS` (UEXT /BOOT sperrt das Laufwerk) hängte
 `EXT.IFS` ein ext2 nur noch lesend ein – das VALID-Bit in `s_state`
