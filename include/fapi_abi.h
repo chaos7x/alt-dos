@@ -730,6 +730,31 @@ struct fapi_power {
    DRV_IOCTL mit fn und dem Puffer und darf nicht warten (Programme
    fragen mit DosSleep wieder). Funktionen je Treiber in dessen Kopf,
    VIOSER.SYS: VSER_* unten. */
+/* CD-Audio (6.6, Multimedia Stufe 3): BX = Laufwerk (0 = A:, CD), CX =
+   CDA_*, DX = struct fapi_cdaudio (Offset im DS) -> 0, FAPI_ERR_DENIED
+   (kein CD-Laufwerk / Treiber kann kein Audio), FAPI_ERR_NOTREADY (keine
+   CD), FAPI_ERROR. Adressen sind logische Bloecke (LBA, 75 je Sekunde,
+   Block 0 = MSF 00:02:00). Die Daten liefert das Laufwerk roh wie MMC:
+   TOC (Format 0, LBA): 4 Byte Kopf (Laenge hi/lo, erste, letzte Spur),
+   je Spur 8 Byte (0, ADR/Control - Bit 2 = Daten, Spur, 0, LBA hi..lo),
+   zuletzt Spur AAh = Ende der CD; STATUS (Unterkanal Q, aktuelle Stelle):
+   16 Byte, [1] = Zustand (11h spielt, 12h Pause, 13h fertig, 14h Fehler,
+   15h/0 nichts), [5] ADR/Control, [6] Spur, [7] Index, [8..11] LBA
+   absolut, [12..15] LBA in der Spur. Der Ton laeuft im Laufwerk und
+   kommt ueber das CD-Kabel in die Soundkarte (Mischer: CD). */
+#define FAPI_CDAUDIO        0x72
+#define CDA_TOC             0       /* -> buf, len (bis 804)              */
+#define CDA_PLAY            1       /* a = Start, b = Ende (ausschliesslich) */
+#define CDA_PAUSE           2
+#define CDA_RESUME          3
+#define CDA_STOP            4       /* Laufwerke ohne STOP: Pause         */
+#define CDA_STATUS          5       /* -> buf, len 16                     */
+#define CDA_CLOSE           6       /* Lade einziehen (Auswerfen: FAPI_EJECT) */
+struct fapi_cdaudio {
+    unsigned long  a, b;
+    unsigned short len;             /* Puffergroesse -> gelieferte Byte   */
+    unsigned short buf;             /* Puffer (Offset im DS)              */
+};
 #define FAPI_DEVIOCTL       0x71
 struct fapi_devioctl {
     char           name[13];        /* Treiber, z. B. "VIOSER.SYS"       */

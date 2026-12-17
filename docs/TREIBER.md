@@ -623,6 +623,15 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   `blk_eject` (Cache des Geräts weg, blk_nm/blk_chg), FAT-Volumes neu
   einhängen (das CD-Modul prüft selbst – vol_reset machte daraus
   „Ungültiges Laufwerk“). `EJECT.EXE` (apps/task_eject.c).
+  CD-Audio (6.6, `docs/MULTIMEDIA.md` Stufe 3): Treiberbefehl
+  `DRV_CDAUDIO` (12; count = `CDA_*`, lba/blocks[0] = Anfang/Ende,
+  blocks[1] = Länge der Antwort, Daten in den Puffer der Anforderung),
+  in IDE.SYS, AHCI.SYS, AHA154X.SYS, NCR8XX.SYS, AIC7XXX.SYS,
+  NCR5380.SYS und VIOSCSI.SYS; Befehle aus `drivers/cdaudio.h` (READ
+  TOC 43h, PLAY AUDIO MSF 47h, PAUSE/RESUME 4Bh, STOP PLAY 4Eh, READ
+  SUB-CHANNEL 42h, START STOP UNIT 1Bh), nach einem Fehler einmal
+  wiederholt (Unit Attention). AHA154X/NCR5380 melden Lesefehler mit
+  Sense 5 (Audiospur, beim Einhängen) nicht mehr.
   Nummer 57h (vorher 55h – das ist in 5.1/5.2 `FAPI_RBOX`; Nummern
   bleiben über beide Linien eindeutig, damit ein Programm der anderen
   Linie nie eine fremde Funktion trifft).

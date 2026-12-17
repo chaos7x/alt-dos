@@ -69,6 +69,14 @@ struct drv_header {
                                        unit = 0: das Bild geht gleich weg
                                        (Wechsel, Text, Schlaf) - Zeiger
                                        aus. Nicht warten -> DRV_OK      */
+#define DRV_CDAUDIO     12          /* 6.6, CD-Audio (FAPI_CDAUDIO): count
+                                       = CDA_* (fapi_abi.h), lba = a,
+                                       blocks[0] = b, blocks[1] = Laenge
+                                       der Daten (TOC, STATUS) in den
+                                       Puffer -> DRV_OK, DRV_ERR_CMD (kein
+                                       CD / kann es nicht), DRV_ERR_IO,
+                                       DRV_ERR_NOTREADY. CDB baut
+                                       drivers/cdaudio.h fuer alle        */
 #define DRV_MAXUNITS    8
 
 #define DRV_OK          0
