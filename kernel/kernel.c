@@ -4311,6 +4311,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
                     files[k].f.drive == a1 &&
                     !((a2 & DRV_OPEN_OWNER) && files[k].owner == PR(current)))
                     return FAPI_ERR_INUSE;
+            mod_unbusy(a1);                     /* Modul: sauber abmelden */
         }
         k = of_alloc();
         if (k < 0)
@@ -4433,6 +4434,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
             for (d = 0; d < NVOL; d++)
                 if (vol_present(d) && vol[d].blk == dev) {
                     vol_lock(d);                /* nichts mehr unterwegs */
+                    mod_unbusy(d);
                     vol[d].locked = 1;
                 }
         return k + HBASE;
