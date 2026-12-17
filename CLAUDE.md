@@ -751,6 +751,8 @@ einer CD still); FAPI 72h `FAPI_CDAUDIO`/`CDA_*`/`struct fapi_cdaudio`
 `cd_*`, Zeitformate MSF/TMSF, `mci_poll`), gui/ini.c `sys_mcicda`,
 gui/u16x.c `hook_task_end` aus `user_task_end`, gui/demo/mmtest.c `CD`.
 Alles C/16 Bit, 286-tauglich (Sektor-/MSF-Rechnung ohne Division).
+Dazu main f36d391: MSCDEX-Audio der Box in kernel/redir.c (`cd_req`,
+`kf_cdaud` in audio.c) – nur, soweit 5.x MSCDEX in redir.c hat.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
