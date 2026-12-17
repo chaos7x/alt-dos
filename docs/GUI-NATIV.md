@@ -300,6 +300,14 @@ unter neben die Datei.
   gemeldet): Farbtiefe aus GetDeviceCaps(BITSPIXEL) wie CONTROL statt
   fest „16 Farben“, und neben „frei“ „verfügbar“ (frei + Cache, den er
   abgibt, wie MEM) – „frei 0 KB“ bei 8 MB sah nach vollem Speicher aus.
+  Seit 17.12.2026 (vom Nutzer gemeldet, P3B-F: „80486 oder neuer,
+  Koprozessor 387“, Zeile Arbeitsspeicher abgeschnitten): Prozessor über
+  CPUID (in Ring 3 erlaubt, ID-Bit in EFLAGS; Markenname ab 80000004h,
+  sonst Hersteller/Familie/Modell, z. B. „Pentium III (Familie 6,
+  Modell 7)“; nur auf main, `#ifdef CPU386`), ab dem 486 „FPU eingebaut“
+  statt „Koprozessor 387“, Version aus `ATDOS_VER` („6.6“ statt „6.60“),
+  BIOS-Text ganz, Fensterbreite nach der längsten Zeile. QEMU
+  `-cpu pentium3`.
 
 Geprüft in QEMU: Uhr läuft sekundengenau weiter, Rechner 12+30=42, −7=35,
 /3=11,666666666666, Systeminfo mit allen Zeilen.
