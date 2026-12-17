@@ -799,8 +799,9 @@ Test R_MSG „USER.Durch.*“ samt Soll. Reine C-Logik, 286-tauglich.
 (100) SETUP-Dateisystemwahl wie Windows NT (main eeeee37 + 5ee1876,
 17.12.2026, Wunsch des Nutzers): apps/task_setup.c `choose_fs` (Liste
 beibehalten/FAT/FAT32/HPFS/ext2/ext3/in HPFS umwandeln, ersetzt F4),
-`has_linux`/`ext_load`/`ext_target` (EXT.IFS von Diskette 5, `EXT_DISK`;
-auf 5.x Diskettennummer prüfen), `is_target` nimmt EXT und jede leere
+`has_linux`/`ext_load`/`ext_target` (seit main e53e4b8 EXT.IFS auf
+Diskette 1 ohne Wechsel, FC.EXE dafür auf 5; auf 5.x Platz auf
+Diskette 1 prüfen), `is_target` nimmt EXT und jede leere
 Partition; Kernel `mod_unbusy` (modfs.c, vor DRV_OPEN_LOCK in
 kernel.c) – kommt mit dem HPFS-/ext-Rückport (72)/(97). 286-tauglich.
 
