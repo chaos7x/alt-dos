@@ -274,7 +274,8 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   Hand `WINHELP datei [-i nummer | -k stichwort]` – `docs/WINHELP.md`
 - Task-Manager (`TASKMGR.EXE`, 6.6, eigener Entwurf nach dem Vorbild von
   Windows NT, FX-Prozess): **Strg+Umschalt+Esc** in der Oberfläche öffnet
-  ihn (läuft er schon, kommt er nach vorn); Karten „Anwendungen“
+  ihn (läuft er schon, kommt er nach vorn; ebenso Strg+Esc, Alt+Tab
+  wechselt wie Windows 3.1 mit Kasten zwischen den Programmen); Karten „Anwendungen“
   (Programme der Oberfläche mit Status „Läuft“/„Keine Rückmeldung“, Task
   beenden – hängt das Programm, nach Rückfrage sofort –, Wechseln zu,
   Neuer Task), „Prozesse“ (alle Prozesse des Kernels mit PID, Art,

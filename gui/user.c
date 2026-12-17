@@ -2570,6 +2570,96 @@ static void taskmgr_key(void)
     WinExec(k_tmexe, 1);
 }
 
+/* Alt+Tab wie Windows 3.1 ("CoolSwitch"): solange Alt gehalten wird,
+   zeigt ein Kasten in der Bildmitte Symbol und Titel des Ziels, jedes
+   weitere Tab geht eins weiter (Umschalt+Tab zurueck); laesst man Alt
+   los, wird das Ziel aktiv (ein Symbol wird wiederhergestellt). Ziele
+   sind die sichtbaren obersten Fenster ohne Besitzer, nach Rang. Der
+   Kernel meldet das Loslassen nicht als Taste - user_input fragt den
+   Umschaltzustand ab (cs_poll). Alt+Esc bleibt der Sitzungswechsel des
+   Kernels (vom Nutzer gemeldet: Alt+Tab ging nicht, 17.12.2026) */
+#define NCS 24
+static BYTE cs_on, cs_n, cs_i;
+static BYTE cs_lst[NCS];
+static DWORD cs_t;
+static RECT cs_r;
+static int cs_ok(struct wnd FAR *w)
+{
+    return w->used && w->visible && !(w->style & WS_CHILD) && !w->owner &&
+           HW(w - ww) != desktop &&
+           ((w->style & WS_CAPTION) == WS_CAPTION || (w->style & WS_MINIMIZE));
+}
+static void cs_draw(void)
+{
+    struct wnd FAR *w;
+    struct wcls FAR *c;
+    HDC dc;
+    WORD ic;
+    short n, tw, l = cs_r.left, t = cs_r.top, r = cs_r.right, b = cs_r.bottom;
+    if (cs_i >= cs_n || (w = &ww[cs_lst[cs_i]]) == 0 || !w->used || (dc = dc_get(0, 0, 0)) == 0)
+        return;
+    c = w->cls ? &cl[w->cls - 1] : 0;
+    ic = c && c->icon ? c->icon : LoadIcon(0, MKFP(0, 32512));
+    dc_rawfill(dc, l, t, r, b, sc(C_FRAME));
+    dc_rawfill(dc, l + 2, t + 2, r - 2, b - 2, sc(C_BTN));
+    ui_bevel(dc, l + 2, t + 2, r - 2, b - 2, 0);
+    DrawIcon(dc, l + 16, t + (b - t - 32) / 2, ic);
+    n = fstrlen(w_text(w));
+    while (n > 0 && (tw = gfx_ftextw(0, w_text(w), n)) > r - l - 76)
+        n--;
+    if (n > 0)
+        dc_ftext(dc, 0, l + 64, t + (b - t - gfx_fh(0)) / 2, w_text(w), n, 0);
+    dc_release(dc);
+    cs_t = ticks();
+}
+static void cs_step(int back)
+{
+    short i, j, k;
+    if (!cs_on) {                       /* Ziele nach Rang, oberstes zuerst */
+        cs_n = 0;
+        for (i = 0; i < NWND; i++)
+            if (cs_ok(&ww[i]) && cs_n < NCS) {
+                for (j = cs_n; j > 0 && ww[cs_lst[j - 1]].z < ww[i].z; j--)
+                    cs_lst[j] = cs_lst[j - 1];
+                cs_lst[j] = (BYTE)i;
+                cs_n++;
+            }
+        if (cs_n < 2)                   /* nichts zum Wechseln            */
+            return;
+        k = SCR_W / 2 < 360 ? 360 : SCR_W / 2;
+        if (k > SCR_W - 8)
+            k = SCR_W - 8;
+        cs_r.left = (SCR_W - k) / 2; cs_r.right = cs_r.left + k;
+        cs_r.top = (SCR_H - 72) / 2; cs_r.bottom = cs_r.top + 72;
+        cs_on = 1;
+        cs_i = 0;
+    }
+    cs_i = (BYTE)(back ? (cs_i + cs_n - 1) % cs_n : (cs_i + 1) % cs_n);
+    cs_draw();
+}
+static void cs_poll(void)
+{
+    HWND h;
+    struct wnd FAR *w;
+    if (fapi_call(FAPI_KBDSHIFT, 0, 0, 0) & KBDSHIFT_ALT) {
+        if (ticks() - cs_t >= 20)       /* von Programmen uebermalt?     */
+            cs_draw();
+        return;
+    }
+    cs_on = 0;
+    expose(&cs_r);                      /* Kasten weg                    */
+    if (cs_i >= cs_n)
+        return;
+    w = &ww[cs_lst[cs_i]];
+    h = HW(cs_lst[cs_i]);
+    if (!cs_ok(w))                      /* inzwischen geschlossen        */
+        return;
+    if (w->style & WS_MINIMIZE)
+        ShowWindow(h, 9);               /* SW_RESTORE                    */
+    activate(h);
+    BringWindowToTop(h);
+}
+
 static void key_event(WORD k)
 {
     BYTE ch = (BYTE)k, scn = k >> 8, vk = 0;
@@ -2583,6 +2673,17 @@ static void key_event(WORD k)
     }
     if (k == KEY_CTRLALTDEL) {          /* Dialog wie NT (TASKMGR /C)    */
         WinExec(k_tmcad, 1);
+        return;
+    }
+    if (scn == 0x0F && (sh & KBDSHIFT_ALT) && !(sh & KBDSHIFT_CTRL)) {
+        cs_step((sh & KBDSHIFT_SHIFT) != 0);    /* Alt+Tab, Alt+Umschalt+Tab */
+        return;
+    }
+    if (cs_on)                          /* andere Taste bei gehaltenem Alt */
+        return;
+    if (scn == 0x01 && (sh & KBDSHIFT_CTRL) && !(sh & (KBDSHIFT_ALT | KBDSHIFT_SHIFT))) {
+        taskmgr_key();                  /* Strg+Esc: Taskliste (wie Windows
+                                           "Wechseln zu", hier TASKMGR)  */
         return;
     }
     if (ch >= 'a' && ch <= 'z' && !ext)
@@ -2809,6 +2910,8 @@ void user_input(void)
     static struct fapi_mouevent ev;
     WORD k;
     short n = 0;
+    if (cs_on)
+        cs_poll();
     while (n++ < 32 && MouReadEvent(&ev, MOU_XY) == 0) {
         mouse_event(ev.x, ev.y, ev.buttons);
     }
@@ -4391,8 +4494,8 @@ LONG API DefWindowProc(HWND h, WORD m, WORD wp, DWORD lp)
             ShowWindow(h, 3);
         else if ((wp & 0xFFF0) == SC_RESTORE)
             ShowWindow(h, 9);
-        else if ((wp & 0xFFF0) == SC_TASKLIST)  /* wie Windows: TASKMAN.EXE */
-            WinExec("TASKMAN.EXE", 1);
+        else if ((wp & 0xFFF0) == SC_TASKLIST)  /* "Wechseln zu": wie Strg+Esc */
+            taskmgr_key();                      /* (TASKMAN ist Textmodus)  */
         else if ((wp & 0xFFF0) == SC_MOUSEMENU) {
             short ht = hittest(w, LOWORD(lp), HIWORD(lp));
             if (ht == HTSYSMENU || (ht == HTCAPTION && (w->style & WS_MINIMIZE)))
