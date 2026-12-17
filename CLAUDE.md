@@ -804,6 +804,13 @@ Diskette 1 ohne Wechsel, FC.EXE dafür auf 5; auf 5.x Platz auf
 Diskette 1 prüfen), `is_target` nimmt EXT und jede leere
 Partition; Kernel `mod_unbusy` (modfs.c, vor DRV_OPEN_LOCK in
 kernel.c) – kommt mit dem HPFS-/ext-Rückport (72)/(97). 286-tauglich.
+(101) CONVERT FAT -> ext2/ext3 an Ort und Stelle (main 982b679,
+17.12.2026, Wunsch des Nutzers): apps/uext_conv.c (neu),
+apps/task_uextcv.c (UEXTCV.EXE = task_uext.c mit UEXT_CV, nur tz.o,
+DGROUP 65.362 Byte – auf 5.x mit -2 neu messen), task_uext.c `boff` in
+rd_secs/wr_secs, uext_boot.c `bt_load`/`bt_inst`, uext_fmt.c `f_hook`,
+task_convert.c `need_ext`/`cfg_ext` und /FS:EXT2|EXT3, build.sh
+UEXTCV in HDSYS5. Reine C-Logik, 286-tauglich; kommt mit (97).
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
