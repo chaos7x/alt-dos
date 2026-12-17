@@ -5490,6 +5490,8 @@ static int gdi_setup(WORD want, WORD ww, WORD hh)
     if (!b8 && want != 4 && !FAPI_FAILED(VioSetGfx(VIO_SVGA8))) {
         b8 = 1;                         /* 640x480 ueber das Fenster    */
         scr_w = 640; scr_h = 480; vpitch = 640;
+        if (!vmemkb)                    /* Chipweg: 640x480 braucht 512 KB */
+            vmemkb = 512;               /* (2D-Einheit: Muster dahinter) */
     }
     if (b8 && s8_alloc()) {             /* zu wenig Speicher: 16 Farben */
         s8_free();
