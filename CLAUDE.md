@@ -761,6 +761,10 @@ Probemodus Liste, Speicher und ModeInfo-Blöcke (`vb_mx`, `mx_sel` per
 kseg_alloc, 64 Byte je Modus), neues `vbe_mi` statt 4F01h in `vbe_mode`/
 `vesa_boxinfo`, `vesa_bios` schaltet vorher den Probemodus ein. Nur
 nötig, soweit 5.x `vbe_size` und eine Matrox-Karte (AGP/PCI) bedient.
+(95) PROGMAN-Gruppen (main 51d82a7, 17.12.2026): Bildlaufleiste, wenn
+Symbole herausstehen (`sb_upd`/`set_sy`, `sy` in `struct grp`),
+Symboltitel in MS Sans Serif 8 mit `wrap_title`. Reiner C-Code in
+apps/task_progman.c, kommt mit der nächsten Programmübernahme.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
