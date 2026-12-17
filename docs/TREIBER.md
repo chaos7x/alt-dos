@@ -1194,6 +1194,22 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
     nachgestellt nur der Ablauf: Probe läuft, Textsitzung danach heil,
     GUI startet wie vorher, QEMU unberührt; die Wirkung zeigt erst die
     Karte des Nutzers.
+    Nachtrag 17.12.2026 (vom Nutzer gemeldet: Systemsteuerung lehnt
+    1024×768 True Color ab, auch ohne MGA.SYS; in 86Box 7.0 P3B-F mit
+    Millennium II AGP 16 MB nachgestellt): das BIOS meldet in **jedem**
+    VESA-Modus 16 MB und alle Modi (auch 0118h, 0119h, 011Ah, 011Dh,
+    011Eh), im Textmodus aber immer wieder nur 2 MB – und 4F01h/4F02h
+    kennen 0118h dann nicht. Die GUI geht beim Wechsel über Text, der
+    Kernel schaltet jeden Grafikmodus aus Text ein, also scheiterte es.
+    Jetzt merkt sich `vbe_size` im Probemodus Liste, Speicher und die
+    ModeInfo-Blöcke (64 Byte je Modus in einem `kseg_alloc`-Segment,
+    `vb_mx`); `vbe_info` und `vbe_mi` liefern danach diese, und
+    `vesa_bios` schaltet vor jedem VESA-Modus erst den Probemodus ein
+    (dann nimmt das BIOS auch 0118h). In 86Box geprüft: VESA zeigt im
+    Text alle Modi, die Systemsteuerung schaltet auf True Color 32 Bit
+    um, Sitzungswechsel Text ↔ GUI in 32 Bit; QEMU unverändert. Andere
+    Karten berührt das nicht (nur OEM „Matrox“ mit höchstens 2 MB im
+    Text).
   - Großes Bild (Stufe 2, 11.12.2026): der Kernel blendet jetzt bis
     16 MB linearen Bildspeicher ein statt 3,375 MB. Bis 864 Seiten
     bleibt es bei den Plätzen der Fenster-Seitentabelle (PDE 1023);
