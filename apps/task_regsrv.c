@@ -1401,6 +1401,34 @@ static WORD ih, ipos, ilen;
 static BYTE ieof;
 static WORD lsel;                       /* Zeile (bis 64 KB)             */
 static WORD dsel;                       /* Daten eines Werts             */
+/* Beide Puffer (128 KB) nur waehrend Laden und Import: der Dienst
+   laeuft die ganze Sitzung und belegte sie vorher dauernd (A4,
+   docs/OPTIMIERUNG.md) */
+static int bufs_get(void)
+{
+    if (lsel)
+        return 1;
+    lsel = DosAllocSeg(0);
+    if (FAPI_FAILED(lsel)) {
+        lsel = 0;
+        return 0;
+    }
+    dsel = DosAllocSeg(0);
+    if (FAPI_FAILED(dsel)) {
+        DosFreeSeg(lsel);
+        lsel = dsel = 0;
+        return 0;
+    }
+    return 1;
+}
+static void bufs_put(void)
+{
+    if (lsel) {
+        DosFreeSeg(dsel);
+        DosFreeSeg(lsel);
+        lsel = dsel = 0;
+    }
+}
 #define LINE ((char FAR *)MK_FP(lsel, 0))
 #define DATA ((BYTE FAR *)MK_FP(dsel, 0))
 #define LMAX 65000u
@@ -2223,7 +2251,8 @@ static WORD handle_rq(WORD got)
             p[i] = (char)nm[i];
         p[i] = 0;
         if (RQ->op == RQ_IMPORT) {
-            r = reg_import(p);
+            r = bufs_get() ? reg_import(p) : -1;
+            bufs_put();
             if (r < 0)
                 st = STATUS_OBJECT_NAME_NOT_FOUND;
             else
@@ -2366,9 +2395,7 @@ void main(void)
         puts("REGSRV: \\PIPE\\REGISTRY nicht anlegbar (Dienst laeuft schon?)\r\n");
         DosExit(1);
     }
-    lsel = DosAllocSeg(0);
-    dsel = DosAllocSeg(0);
-    if (FAPI_FAILED(lsel) || FAPI_FAILED(dsel)) {
+    if (!bufs_get()) {
         puts("REGSRV: zu wenig Speicher\r\n");
         DosExit(8);
     }
@@ -2385,6 +2412,7 @@ void main(void)
     tree_links();
     mirror_in();                        /* Einzeldateien (Stufe 3)       */
     netuse_in();
+    bufs_put();
     loading = 0;
     if (fresh)
         for (h = 1; h <= 3; h++)
