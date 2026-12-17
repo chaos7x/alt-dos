@@ -965,3 +965,13 @@ ET4000/W32 für die Oberfläche in 256 Farben, dazu DosDevIOCtl,
 DH_PHYSMAP, DH_GFXFG/GFXREG und DRV_GFX im Kernel (`docs/TREIBER.md`).
 86Box SCAT mit ET4000/W32i geprüft.
 Ebenso CIRRUS.SYS (GD5426–GD5480, 86Box SCAT mit GD5428 ISA).
+
+Testfassung `test-5.6` neu (17.12.2026, Zweig `5.6` auf den Stand von
+`5.x` vorgezogen, Plan des Nutzers vom 15.12.2026: 5.6 = 5.x nach dem
+GUI-Rückport). Gesamttest: QEMU 4 MB Setup von den vier Disketten auf
+eine leere 64-MB-Platte (FDISK, FORMAT, Hardware-Erkennung, Neustart,
+GUI; `fsck.fat` sauber); 86Box SCAT 286/25 4 MB mit 287 RUNALL mit
+`SET GUICOLORS=16`: 54 ungeklärt = 37 R_GDI + 4 R_MF + 12 R_PRN (150 dpi)
++ 1, genau wie der Lauf vom 16.12.2026. Beobachtung: im ersten Gesamtlauf
+blieb R_DISP einmal nach `cvt.tovariant` stehen; R_DISP allein und ein
+zweiter Gesamtlauf liefen durch (0 ungeklärt) – nicht nachgestellt.
