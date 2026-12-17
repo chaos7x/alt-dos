@@ -789,6 +789,13 @@ Gleichsetzung), drivers/gfxddi.h (`ddi_info_put`), W32.SYS/CIRRUS.SYS
 `DDI_INFO`, kernel/apm.c `dev_ioctl`: Name `DISPLAY$` -> `gfx_drv`
 (DH_GFXREG), gui/gdi.c `acc_setup` nur noch über `DISPLAY$` und `caps`.
 Alles 286-tauglich; docs/DDI.md mit übernehmen.
+(99) Access-2.0-Aufklapplisten (main fc115d8, 17.12.2026, vom Nutzer
+gemeldet): gui/user.c `q_route`/`ht_route` (WM_NCHITTEST beim Abholen,
+HTTRANSPARENT, Mausfang für wartende Nachrichten, WM_SETCURSOR-Ziel),
+`mkey`/`mkey_sync` für GetKeyState, DefWindowProc WM_NCHITTEST,
+SetWindowPos SWP_SHOWWINDOW ohne Aktivieren bei SWP_NOACTIVATE;
+gui/gui.h `rt` in `struct wtask`, IsChild; gui/mdi.c `mdi_click_act`;
+Test R_MSG „USER.Durch.*“ samt Soll. Reine C-Logik, 286-tauglich.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
