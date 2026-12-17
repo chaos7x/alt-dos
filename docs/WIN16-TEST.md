@@ -786,6 +786,30 @@ Auf Bitte des Kollegen (WordPerfect) misst R_CTL `LB_GETITEMRECT` bei
 leerer Liste: Windows 3.1 liefert für Index 0 ein Rechteck (1, links/
 oben 0), für Index 1 LB_ERR – wie bei uns. R_CTL 353 gleich.
 
+### Aufklapplisten in Access 2.0 (R_MSG „USER.Durch.*“, 17.12.2026)
+
+Vom Nutzer gemeldet (Video, 86Box): im Nordwind-Formular „Artikel“
+öffnen die Pfeile von Lieferant/Kategorie keine Liste, F4 auch nicht.
+R_CTL hatte das nicht fangen können: es prüft nur die COMBOBOX von
+USER, Access zeichnet seine Listen selbst (Klassen OKttbx, ODCombo) und
+hängt an Dingen, die R_MSG bis dahin nicht maß. Mit SPY in WfW 3.11
+gemessen und in R_MSG nachgebaut (MDI-Kind K, darin Bereichsfenster S
+mit HTTRANSPARENT, darin Feld E mit Fokus; Klick per `mouse_event`
+auf S; K zeigt in WM_LBUTTONDOWN eine Liste P mit `SetWindowPos`
+(SWP_SHOWWINDOW | SWP_NOACTIVATE), fängt die Maus und wartet mit
+`GetKeyState` auf das Loslassen). Windows 3.1:
+- WM_NCHITTEST geht an S; HTTRANSPARENT gibt den Klick an K weiter.
+- Klick in das schon aktive MDI-Kind lässt den Fokus im Feld.
+- `SetWindowPos` mit SWP_NOACTIVATE zeigt P, ohne es zu aktivieren.
+- Das schon wartende WM_LBUTTONUP geht an P (Fang gilt beim Abholen),
+  `GetKeyState(VK_LBUTTON)` meldet die Taste gedrückt, bis es abgeholt
+  ist.
+Bei uns vorher: kein WM_NCHITTEST, Klick an S; SetFocus auf das Kind
+(Access hielt das für ein Verlassen des Feldes); P wurde aktiviert
+(Access schließt die Liste dann über seinen CBT-Haken); LBUTTONUP an K,
+Taste sofort oben. Jetzt alle zwölf Werte gleich (QEMU), Access öffnet
+die Listen und übernimmt die Auswahl.
+
 ## Stand Stufe 4 (12.12.2026)
 
 `gui/demo/r_gdi.c` (`R_GDI.EXE`, in RUNALL) zeichnet jeden Fall auf zwei

@@ -125,6 +125,7 @@ struct wtask {
     WORD  env;                  /* Umgebung (PSP:2Ch)                */
     WORD  dta_s, dta_o;         /* INT 21h 1Ah                        */
     WORD  qh, qt;               /* Nachrichtenschlange (Ring, TQ)     */
+    WORD  rt;                   /* bis hier Mausziele geprueft (q_route) */
     BYTE  quit;                 /* WM_QUIT steht an                   */
     WORD  quitcode;
     BYTE  waiting;              /* wartet auf Nachrichten             */
@@ -501,6 +502,7 @@ BOOL API SetWindowText(HWND h, LPCSTR s);
 short API GetWindowText(HWND h, LPSTR s, short n);
 HWND API SetFocus(HWND h);
 HWND API GetFocus(void);
+BOOL API IsChild(HWND p, HWND h);
 int   wmatch(const char NP *p, const char FAR *n);
 void user_task_end(int t);
 long send_msg(HWND h, WORD m, WORD wp, DWORD lp);

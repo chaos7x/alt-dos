@@ -734,7 +734,9 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   PlaySound, DriverCallback, mmTask), Registry-Aufrufe von Windows 95
   (RegQueryValueEx & Co.), MapSL/MapLS, __0040H mit laufendem Takt
 - Win16: Access 2.0 (Setup, NWIND.MDB öffnen, Tabellen, Formulare) – Haken WH_CBT/
-  WH_CALLWNDPROC (MFC 2.x), WM_SETREDRAW, GlobalAlloc in 32-Byte-Schritten
+  WH_CALLWNDPROC (MFC 2.x), WM_SETREDRAW, GlobalAlloc in 32-Byte-Schritten;
+  Aufklapplisten in Formularen (WM_NCHITTEST/HTTRANSPARENT, Mausfang für schon
+  wartende Klicks, GetKeyState nach abgeholten Nachrichten, SWP_NOACTIVATE)
 - Win16: Drucken – eingebauter Drucker „AT-DOS Laserdrucker“ (Treiber ATPCL):
   Druckerkontext als einfarbige Seitenbitmap (A4/Letter, 75/150/300 dpi, hoch/quer),
   Ausgabe als PCL-Raster (HP LaserJet) an LPTn (auch Netzdrucker per NET USE) oder
