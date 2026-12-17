@@ -156,20 +156,62 @@ static void secname(char *d, short gi)
 }
 
 /* ---- Symbole ------------------------------------------------------------ */
+/* Seit 17.12.2026 stecken die Symbole im Programm (Ressourcenteil im
+   FX-Format, include/fx.h): PROGMAN.EXE 0 Programm-Manager, 1 Gruppe,
+   2 Standard, 3 Befehlszeile, 4 DOS-Box; CONTROL.EXE 0, dann die Bereiche.
+   Alte Eintraege mit .ICO-Namen, deren Datei fehlt, finden hier hin.     */
+static const char *const old_ico[] = {
+    "PROGMAN", "PROGMAN.EXE", "0", "GRUPPE", "PROGMAN.EXE", "1",
+    "STANDARD", "PROGMAN.EXE", "2", "FENSTER", "PROGMAN.EXE", "3",
+    "DOS", "PROGMAN.EXE", "4", "CPFARBE", "CONTROL.EXE", "1",
+    "CPANZ", "CONTROL.EXE", "2", "CPMAUS", "CONTROL.EXE", "3",
+    "CPTAST", "CONTROL.EXE", "4", "CPZEIT", "CONTROL.EXE", "5",
+    "CPLAND", "CONTROL.EXE", "6", "CPKLANG", "CONTROL.EXE", "7",
+    "CPSCHR", "CONTROL.EXE", "8", "CPDRUCK", "CONTROL.EXE", "9", 0 };
+
+/* Symbol idx aus Datei f (ohne Pfad: im Windows-Verzeichnis) */
+static HICON icon_file(const char *f, short idx)
+{
+    if (f[1] == ':' || f[0] == '\\')
+        scpy(tmp, f, sizeof(tmp));
+    else {
+        scpy(tmp, windir, sizeof(tmp));
+        scat(tmp, "\\");
+        scat(tmp, f);
+    }
+    return GuiExtractIcon(tmp, idx);
+}
+
+/* "NAME.ICO" ohne die Datei: Symbol aus dem Programm (Tabelle oben, sonst
+   NAME.EXE) */
+static HICON icon_old(const char *f)
+{
+    char n[13];
+    short i, k;
+    for (i = 0; f[i]; i++)
+        if (f[i] == '\\' || f[i] == ':')
+            return 0;
+    if (!ends_with(f, ".ICO") || i > 12)
+        return 0;
+    for (k = 0; k < i - 4; k++)
+        n[k] = f[k];
+    n[k] = 0;
+    for (i = 0; old_ico[i]; i += 3)
+        if (ieq(n, old_ico[i]))
+            return icon_file(old_ico[i + 1], (short)(old_ico[i + 2][0] - '0'));
+    scat(n, ".EXE");
+    return icon_file(n, 0);
+}
+
 static HICON icon_for(struct item *it)
 {
     HICON h = 0;
     if (it->icon[0]) {
-        if (it->icon[1] == ':' || it->icon[0] == '\\')
-            scpy(tmp, it->icon, sizeof(tmp));
-        else {
-            scpy(tmp, windir, sizeof(tmp));
-            scat(tmp, "\\");
-            scat(tmp, it->icon);
-        }
-        h = GuiExtractIcon(tmp, it->idx);
+        h = icon_file(it->icon, it->idx);
+        if (h <= 1)
+            h = icon_old(it->icon);
     }
-    if (h <= 1) {                       /* aus dem Programm (Win16)       */
+    if (h <= 1) {                       /* aus dem Programm (Win16, FX)   */
         short i;
         for (i = 0; it->cmd[i] && it->cmd[i] != ' '; i++)
             tmp[i] = it->cmd[i];
@@ -177,14 +219,18 @@ static HICON icon_for(struct item *it)
         if (ends_with(tmp, ".EXE"))
             h = GuiExtractIcon(tmp, 0);
     }
-    if (h <= 1) {
-        scpy(tmp, windir, sizeof(tmp));
-        scat(tmp, "\\STANDARD.ICO");
-        h = GuiExtractIcon(tmp, 0);
-    }
+    if (h <= 1)
+        h = icon_file("PROGMAN.EXE", 2);        /* Standard              */
     if (h <= 1)
         h = GuiLoadIcon(IDI_APPLICATION);
     return h;
+}
+
+/* eigenes Symbol (0 = keins, dann das eingebaute) */
+static HICON own_icon(short idx)
+{
+    HICON h = icon_file("PROGMAN.EXE", idx);
+    return h > 1 ? h : 0;
 }
 
 /* ---- Ablage --------------------------------------------------------------- */
@@ -233,7 +279,7 @@ static void save_list(void)
     }
 }
 
-static void add_item(short gi, const char *t, const char *c, const char *ic)
+static void add_item(short gi, const char *t, const char *c, const char *ic, short idx)
 {
     struct item *it;
     if (g[gi].n >= NITEM)
@@ -242,7 +288,7 @@ static void add_item(short gi, const char *t, const char *c, const char *ic)
     scpy(it->title, t, sizeof(it->title));
     scpy(it->cmd, c, sizeof(it->cmd));
     scpy(it->icon, ic, sizeof(it->icon));
-    it->idx = 0;
+    it->idx = (BYTE)idx;
     it->hi = 0;
 }
 
@@ -251,17 +297,18 @@ static void defaults(void)
     ng = 2;
     scpy(g[0].name, "Hauptgruppe", sizeof(g[0].name));
     g[0].x = 10; g[0].y = 10; g[0].cx = 430; g[0].cy = 220;
-    add_item(0, "Dateien", "WINFILE.EXE", "WINFILE.ICO");
-    add_item(0, "Notizen", "NOTEPAD.EXE", "NOTEPAD.ICO");
-    add_item(0, "Befehlszeile", "CMD.EXE", "FENSTER.ICO");
-    add_item(0, "DOS-Box", "COMMAND.COM", "DOS.ICO");
-    add_item(0, "Systeminfo", "SYSINFO.EXE", "SYSINFO.ICO");
-    add_item(0, "Systemsteuerung", "CONTROL.EXE", "CONTROL.ICO");
-    add_item(0, "Druck-Manager", "DRUCKMAN.EXE", "CPDRUCK.ICO");
+    /* Symbole aus dem Programm (leer), CMD und DOS-Box aus PROGMAN.EXE */
+    add_item(0, "Dateien", "WINFILE.EXE", "", 0);
+    add_item(0, "Notizen", "NOTEPAD.EXE", "", 0);
+    add_item(0, "Befehlszeile", "CMD.EXE", "PROGMAN.EXE", 3);
+    add_item(0, "DOS-Box", "COMMAND.COM", "PROGMAN.EXE", 4);
+    add_item(0, "Systeminfo", "SYSINFO.EXE", "", 0);
+    add_item(0, "Systemsteuerung", "CONTROL.EXE", "", 0);
+    add_item(0, "Druck-Manager", "DRUCKMAN.EXE", "", 0);
     scpy(g[1].name, "Zubeh\xF6r", sizeof(g[1].name));
     g[1].x = 60; g[1].y = 160; g[1].cx = 360; g[1].cy = 160;
-    add_item(1, "Uhr", "CLOCK.EXE", "CLOCK.ICO");
-    add_item(1, "Rechner", "CALC.EXE", "CALC.ICO");
+    add_item(1, "Uhr", "CLOCK.EXE", "", 0);
+    add_item(1, "Rechner", "CALC.EXE", "", 0);
     save_grp(0);
     save_grp(1);
 }
@@ -612,6 +659,20 @@ static short dlg_field(const char *title, const char *label)
     return GuiDialogBox(tpl, d.n, hframe, dproc, 0);
 }
 
+/* Feld "Symbol" des Dialogs: "DATEI" oder "DATEI,Nummer" */
+static void icon_split(struct item *it, char *f)
+{
+    short i;
+    it->idx = 0;
+    for (i = 0; f[i]; i++)
+        if (f[i] == ',') {
+            f[i] = 0;
+            it->idx = (BYTE)atoi_(f + i + 1);
+            break;
+        }
+    scpy(it->icon, f, sizeof(it->icon));
+}
+
 static short dlg_item(const char *title)
 {
     struct dlgb d;
@@ -623,7 +684,7 @@ static short dlg_item(const char *title)
     DlgItem(&d, 8, 50, 56, 10, 0xFFFF, SS_LEFT, "STATIC", "&Symbol:");
     DlgItem(&d, 66, 48, 146, 12, 13, ES_AUTOHSCROLL | WS_BORDER | WS_TABSTOP, "EDIT", "");
     DlgItem(&d, 8, 66, 204, 10, 0xFFFF, SS_LEFT, "STATIC",
-            "(Symboldatei .ICO oder Programm; leer = aus dem Programm)");
+            "(.ICO oder Programm[,Nummer]; leer = aus dem Programm)");
     okcancel(&d, 84, 220);
     return GuiDialogBox(tpl, d.n, hframe, dproc, 0);
 }
@@ -679,7 +740,8 @@ static void cmd_neu(void)
         return;
     if (!d1[0])
         scpy(d1, d2, sizeof(d1));
-    add_item(gi, d1, d2, d3);
+    add_item(gi, d1, d2, "", 0);
+    icon_split(&g[gi].it[g[gi].n - 1], d3);
     g[gi].sel = g[gi].n - 1;
     save_grp(gi);
     GuiInvalidateRect(g[gi].h, 0, 1);
@@ -705,11 +767,15 @@ static void cmd_eigen(void)
     scpy(d1, it->title, sizeof(d1));
     scpy(d2, it->cmd, sizeof(d2));
     scpy(d3, it->icon, sizeof(d3));
+    if (it->idx && d3[0]) {                     /* "PROGMAN.EXE,3"       */
+        scat(d3, ",");
+        num(d3 + slen(d3), it->idx);
+    }
     if (dlg_item("Eigenschaften") != IDOK || !d2[0])
         return;
     scpy(it->title, d1[0] ? d1 : d2, sizeof(it->title));
     scpy(it->cmd, d2, sizeof(it->cmd));
-    scpy(it->icon, d3, sizeof(it->icon));
+    icon_split(it, d3);
     if (it->hi)
         GuiDestroyIcon(it->hi);
     it->hi = 0;
@@ -974,9 +1040,11 @@ void main(void)
     o_auto = (BYTE)(GuiGetProfileInt_(INI, "Settings", "AutoArrange", 1) != 0);
     o_minrun = (BYTE)(GuiGetProfileInt_(INI, "Settings", "MinOnRun", 0) != 0);
     hsel = GuiCreateSolidBrush(GuiGetSysColor(COLOR_HIGHLIGHT));
-    GuiRegisterClass("Programme", frameproc, 0, GuiGetStockObject(LTGRAY_BRUSH), 0, 0);
+    /* Symbole fuer den minimierten Zustand (Symbol 0/1 aus PROGMAN.EXE) */
+    GuiRegisterClass("Programme", frameproc, 0, GuiGetStockObject(LTGRAY_BRUSH),
+                     own_icon(0), 0);
     GuiRegisterClass("PGruppe", grpproc, CS_DBLCLKS | CS_HREDRAW | CS_VREDRAW,
-                     GuiGetStockObject(WHITE_BRUSH), 0, 0);
+                     GuiGetStockObject(WHITE_BRUSH), own_icon(1), 0);
     mb = GuiCreateMenu();
     m1 = GuiCreatePopupMenu();
     /* Menues wie der Programm-Manager von Windows 3.1 */

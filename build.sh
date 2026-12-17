@@ -212,6 +212,24 @@ wcc $CFLAGS -fo=$B/lzma.o apps/lzma.c        # LZMA/LZMA2, Delta (7ZDEC)
 wcc $CFLAGS -fo=$B/bcj.o apps/bcj.c          # BCJ x86 (7ZDEC, 7ZA)
 wcc $CFLAGS -fo=$B/lzmaenc.o apps/lzmaenc.c  # LZMA-Packer (7ZA)
 nasm -f obj apps/fpt.asm -o $B/fpt.o          # x87-Pruefolge fuer FPT.EXE
+# Symbole der eigenen GUI-Programme (eigene Zeichnungen, tools/mkicons.py)
+# stecken seit 17.12.2026 im Programm selbst (Ressourcenteil im FX-Format,
+# include/fx.h, mkfx --res; Wunsch des Nutzers, wie main 0dbbc38):
+# Reihenfolge = Nummer fuer ExtractIcon. Keine .ICO-Dateien mehr.
+rm -rf $B/icons
+python3 tools/mkicons.py $B/icons
+icons_of() {
+    case $1 in
+        progman) N="PROGMAN GRUPPE STANDARD FENSTER DOS" ;;    # 0-4
+        control) N="CONTROL CPFARBE CPANZ CPMAUS CPTAST CPZEIT CPLAND CPKLANG CPSCHR CPDRUCK" ;;
+        druckman) N="CPDRUCK" ;;
+        winfile|notepad|clock|calc|sysinfo|klangrec|cdspiel) N=$(echo $1 | tr a-z A-Z) ;;
+        *) N="" ;;
+    esac
+    R=""
+    for n in $N; do R="$R${R:+,}$B/icons/$n.ICO"; done
+    echo "$R"
+}
 for t in cmd keyb a b c mem more find grep less chkdsk ufat uhpfs $UTILAPPS; do
     U=""
     case " $UTILAPPS " in *" $t "*) U="file $B/util.o" ;; esac
@@ -256,12 +274,32 @@ BINDAPPS="$ARCAPPS $LZHAPPS 7zdec 7za cat more find grep less sort fc comp cut h
 # Programme, die lange Namen sauber verarbeiten (FX_FLAG_LONGNAMES); alle
 # anderen bekommen bei der Dateisuche nur 8.3-Namen (wie OS/2 1.2)
 LFNAPPS="$ARCAPPS $LZHAPPS 7zdec 7za cat cmd attrib tree deltree grep print xcopy move join edit fm comp replace expand compress cut head tail wc uniq tr strings md5sum sha1sum hexdump xxd packdisk wget ftp smbcli diff patch where du touch tee sed hexedit base64 sha256sum curl backup restore"
+# Symbole der eigenen GUI-Programme (eigene Zeichnungen, tools/mkicons.py)
+# stecken seit 17.12.2026 im Programm selbst (Ressourcenteil im FX-Format,
+# include/fx.h, mkfx --res; Wunsch des Nutzers, wie main 0dbbc38):
+# Reihenfolge = Nummer fuer ExtractIcon. Keine .ICO-Dateien mehr.
+rm -rf $B/icons
+python3 tools/mkicons.py $B/icons
+icons_of() {
+    case $1 in
+        progman) N="PROGMAN GRUPPE STANDARD FENSTER DOS" ;;    # 0-4
+        control) N="CONTROL CPFARBE CPANZ CPMAUS CPTAST CPZEIT CPLAND CPKLANG CPSCHR CPDRUCK" ;;
+        druckman) N="CPDRUCK" ;;
+        winfile|notepad|clock|calc|sysinfo|klangrec|cdspiel) N=$(echo $1 | tr a-z A-Z) ;;
+        *) N="" ;;
+    esac
+    R=""
+    for n in $N; do R="$R${R:+,}$B/icons/$n.ICO"; done
+    echo "$R"
+}
 for t in cmd keyb a b c mem more find grep less chkdsk ufat uhpfs $UTILAPPS; do
     L=""
     case " $LFNAPPS " in *" $t "*) L="--lfn" ;; esac
     case " $BINDAPPS " in *" $t "*) L="$L --bind=$B/dstub.bin,$B/dstub.map" ;; esac
     case " $GUIAPPS " in *" $t "*) L="$L --lfn --gui --stack=8192" ;; esac
     [ $t = regsrv ] && L="$L --stack=4096"
+    R=$(icons_of $t)
+    [ -n "$R" ] && L="$L --res=$R"
     python3 tools/mkfx.py $L $B/stub.bin $B/task_$t.bin $B/task_$t.map $B/task_$t.exe
 done
 
@@ -373,10 +411,6 @@ MTOOLS_SKIP_CHECK=1 mcopy -i $B/w16ref.img $B/r_olesv.exe ::R_OLESV.EXE
 MTOOLS_SKIP_CHECK=1 mcopy -i $B/w16ref.img $B/r_ole.exe ::R_OLE.EXE
 MTOOLS_SKIP_CHECK=1 mcopy -i $B/w16ref.img $B/r_disp.exe ::R_DISP.EXE
 MTOOLS_SKIP_CHECK=1 mcopy -i $B/w16ref.img $B/runall.exe ::RUNALL.EXE
-
-# Symbole der eigenen GUI-Programme (eigene Zeichnungen) fuer \DOS\GUI
-rm -rf $B/icons
-python3 tools/mkicons.py $B/icons
 
 echo "Diskette (FAT12)"
 IMG=$B/dos5.img
@@ -505,9 +539,8 @@ add_extra "$B/task_regsrv.exe REGSRV.EXE" "DOS/SYSTEM/"
 # SETUP schaltet ihn ohne 287 frei (treiber.def NOFPU)
 add_extra "$B/drv_emu387.sys EMU387.SYS" "DOS/SYSTEM/"
 add_extra "$B/drv_w32.sys W32.SYS  $B/drv_cirrus.sys CIRRUS.SYS" "DOS/SYSTEM/"
-# 5.6: Oberflaeche (GUI.EXE, eigene Programme, Symbole in \DOS\GUI)
+# 5.6: Oberflaeche (GUI.EXE, eigene Programme mit ihren Symbolen)
 add_extra "$B/gui.exe GUI.EXE  $B/task_progman.exe PROGMAN.EXE  $B/task_winfile.exe WINFILE.EXE  $B/task_notepad.exe NOTEPAD.EXE  $B/task_clock.exe CLOCK.EXE  $B/task_calc.exe CALC.EXE  $B/task_sysinfo.exe SYSINFO.EXE  $B/task_control.exe CONTROL.EXE  $B/task_taskmgr.exe TASKMGR.EXE  $B/task_druckman.exe DRUCKMAN.EXE  $B/task_winhelp.exe WINHELP.EXE  $B/task_corefont.exe COREFONT.EXE" "DOS/"
-for f in $B/icons/*.ICO; do add_extra "$f $(basename $f)" "DOS/"; done  # Windows-Verzeichnis \DOS (main ff5aeee)
 # freie Schriften der Oberflaeche (fonts/, SIL OFL 1.1, aus 6.6)
 for f in fonts/*.TTF fonts/OFL.TXT fonts/README.txt; do add_extra "$f $(basename $f | tr a-z A-Z)" "DOS/FONTS/"; done
 add_extra "$B/hallow.exe HALLOW.EXE  $B/task_gtest.exe GTEST.EXE  $B/task_farben.exe FARBEN.EXE" "DEMO/"

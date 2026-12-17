@@ -40,9 +40,6 @@ static BYTE tpl[1200];
 static const char *const app_name[NAPP] = {
     "Farben", "Anzeige", "Maus", "Tastatur", "Datum/Uhrzeit", "Land", "Klang",
     "Schriftarten", "Drucker" };
-static const char *const app_ico[NAPP] = {
-    "CPFARBE.ICO", "CPANZ.ICO", "CPMAUS.ICO", "CPTAST.ICO", "CPZEIT.ICO", "CPLAND.ICO",
-    "CPKLANG.ICO", "CPSCHR.ICO", "CPDRUCK.ICO" };
 
 /* ---- kleine Hilfen ------------------------------------------------------ */
 static short slen(const char *s) { short n = 0; while (s[n]) n++; return n; }
@@ -1569,9 +1566,10 @@ void main(void)
     GuiGetWindowsDirectory(windir, sizeof(windir) - 16);
     for (i = 0; i < NAPP; i++) {
         scpy(line, windir, sizeof(line));
-        scat(line, "\\");
-        scat(line, app_ico[i]);
-        ico[i] = GuiExtractIcon(line, 0);
+        scat(line, "\\CONTROL.EXE");          /* Symbole im Programm:  */
+        ico[i] = GuiExtractIcon(line, i + 1);   /* 0 CONTROL, 1.. Bereiche */
+        if (ico[i] <= 1)                        /* (build.sh icons_of)   */
+            ico[i] = GuiExtractIcon("CONTROL.EXE", i + 1);
         if (ico[i] <= 1)
             ico[i] = GuiLoadIcon(IDI_APPLICATION);
     }

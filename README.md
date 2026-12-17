@@ -695,6 +695,19 @@ COMMAND in jeder Sitzung), teilen sich alle Instanzen das Codesegment wie
 bei OS/2, jede hat nur ihr eigenes Datensegment. `tools/mkfx.py` erzeugt die
 Dateien aus dem Watcom-Abbild.
 
+**Symbole im Programm** (5.6, 17.12.2026, wie main 0dbbc38, Wunsch des
+Nutzers): FX 2 kann hinter dem Abbild einen Ressourcenteil tragen
+(`FX_FLAG_RES`, `res_off` im Kopf, „RS“ + Einträge Typ/Kennung/Offset/
+Länge, `include/fx.h`); Typ `FXR_ICON` ist eine ganze .ICO-Datei. Der
+Lader liest ihn nicht, die Datei bleibt unter 65.280 Byte. `mkfx.py
+--res=A.ICO,B.ICO` hängt die Symbole an (build.sh `icons_of`);
+ExtractIcon (`gui/icon.c`) liest sie wie aus NE-Dateien und sucht Namen
+ohne Pfad wie beim Laden. PROGMAN.EXE trägt 0 Programm-Manager, 1 Gruppe,
+2 Standard, 3 Befehlszeile, 4 DOS-Box; CONTROL.EXE 0 und 1–9 die
+Bereiche; WINFILE, NOTEPAD, CLOCK, CALC, SYSINFO, DRUCKMAN je eins. Keine
+.ICO-Dateien mehr in `\DOS`; alte PROGRAMM.INI-Einträge mit .ICO-Namen
+finden das Symbol im Programm.
+
 ## FAPI (Stand Meilenstein 9)
 
 Dateinamen und Pfade nehmen bis 260 Zeichen an (wie bei OS/2), auch wenn FAT

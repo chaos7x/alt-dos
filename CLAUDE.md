@@ -765,6 +765,13 @@ nötig, soweit 5.x `vbe_size` und eine Matrox-Karte (AGP/PCI) bedient.
 Symbole herausstehen (`sb_upd`/`set_sy`, `sy` in `struct grp`),
 Symboltitel in MS Sans Serif 8 mit `wrap_title`. Reiner C-Code in
 apps/task_progman.c, kommt mit der nächsten Programmübernahme.
+(96) erledigt 17.12.2026 direkt hier – Symbole im Programm (main
+0dbbc38): Ressourcenteil im FX-Format (`include/fx.h` `FX_FLAG_RES`,
+`mkfx.py --res`, build.sh `icons_of`), ExtractIcon in gui/icon.c (wie
+main), PROGMAN/CONTROL/ddeprog ohne .ICO-Dateien; dabei aus (87) die
+Klassensymbole von PROGMAN (Symbol 0/1 aus PROGMAN.EXE, ohne die
+Schrift). KLANGREC/CDSPIEL bekommen ihr Symbol über `icons_of`, sobald
+sie mit Multimedia herkommen (in PROGMAN-Vorgaben dann ohne .ICO).
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
