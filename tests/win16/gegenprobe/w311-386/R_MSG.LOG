@@ -1,5 +1,5 @@
 # R_MSG, Windows 3.10, DOS 6.22, WinFlags 0C29
-# Gegenprobe: Windows 3.11 deutsch (ohne Netz), erweiterter Modus, MS-DOS 6.22, QEMU 386 16 MB, 15.12.2026
+# Gegenprobe: Windows 3.11 deutsch (ohne Netz), erweiterter Modus, MS-DOS 6.22, QEMU 386 16 MB, 17.12.2026
 USER.Seq.CreateWindow.P.1 ?:GETMINMAXINFO ?:NCCREATE ?:NCCALCSIZE ?:CREATE ?:SHOWWINDOW(1) ?:0009 ?:WPCHANGING(43) ?:ACTIVATEAPP(1)
 USER.Seq.CreateWindow.P.2 ?:NCACTIVATE(1) ?:GETTEXT ?:ACTIVATE(1) ?:SETFOCUS(0) ?:GETTEXT ?:WPCHANGED(1847) ?:SIZE ?:MOVE
 USER.Seq.CreateWindow.P.danach Fokus=P Capture=0 Aktiv=P
@@ -197,4 +197,21 @@ USER.Expose.show.P 20,20,70,50
 USER.Expose.show.C 0,0,48,28
 USER.Expose.move.G leer
 USER.Expose.move.P 20,20,70,50
+USER.Nest.innen ja
+USER.Nest.innen.param 2
+USER.Nest.aussen.ncc 1
+USER.Nest.aussen.create 1
+USER.Nest.innen.nccreate ja
+USER.Durch.vorher.Fokus.E ja
+USER.Durch.S.NCHITTEST ja
+USER.Durch.LBDOWN.an 75
+USER.Durch.Fokus.E ja
+USER.Durch.K.aktiv ja
+USER.Durch.Liste.sichtbar ja
+USER.Durch.Liste.nichtaktiv ja
+USER.Durch.Fang.Taste.unten ja
+USER.Durch.Fang.LBUP.Liste ja
+USER.Durch.Fang.LBUP.lParam ja
+USER.Durch.Liste.zuletzt.sichtbar ja
+USER.Durch.Fenster.aktiv ja
 # Ende
