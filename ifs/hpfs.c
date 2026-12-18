@@ -1705,7 +1705,7 @@ static void ent_pos(void)
 
 static void do_write(struct ifs_req __far *r)
 {
-    unsigned long pos = r->pos, end, need, x, sec, lim;
+    unsigned long pos = r->pos, end, need, x, sec, lim, got;
     unsigned done = 0, o, n;
     int e = 0;
 
@@ -1728,13 +1728,14 @@ static void do_write(struct ifs_req __far *r)
                 e = IFS_FULL;
                 break;
             }
-            e = add_ext(r->f.first, S->al_n, S->got, x);
+            got = S->got;               /* add_ext kann fuer einen Anode */
+            e = add_ext(r->f.first, S->al_n, got, x);   /* S->got aendern */
             if (e) {
-                free_run(x, S->got);
+                free_run(x, got);
                 break;
             }
-            S->al_n += S->got;
-            S->al_end = x + S->got;
+            S->al_n += got;
+            S->al_end = x + got;
         }
         r->f.cache_clus = 0;
         if (wr_from(r->f.first, S->fn))
