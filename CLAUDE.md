@@ -960,7 +960,7 @@ Was zu einer späteren Version gehört, nicht vorziehen, sondern nachfragen.
 | `docs/EXFAT-BOOT.md` | exFAT als Startlaufwerk (Konzept), Bauschalter `EXFAT_RW`, Patentlaufzeiten |
 | `docs/EXT-SCHREIBEN.md` | ext2/3/4 schreibend in `EXT.IFS`: Stufe 0–3 und `UEXT.EXE` (CHKDSK) umgesetzt, Journal, Zeitzone, Stufen |
 | `docs/LOOP-DBLSPACE.md` | Loop-Laufwerke, DoubleSpace/DriveSpace, PACKDISK |
-| `docs/DDI.md` | Treiberschnittstellen je Klasse (Grafik-DDI `DISPLAY$`, Platte, Netz, Druck-DDI `*.PDR`): Regeln, Grundsatz „in 6.x festzurren“, Stand, Reihenfolge |
+| `docs/DDI.md` | Treiberschnittstellen je Klasse (Grafik-DDI `DISPLAY$`, Platte, Netz, Druck-DDI `*.PDR`, IFS-DDI 1.0): Regeln, Grundsatz „in 6.x festzurren“, Stand, Reihenfolge |
 | `docs/TREIBER.md` | VGA/VESA, Maus, IDE, SCSI, AHCI, VirtIO, Ton, Busdienste, APM/ACPI, DEVLOAD |
 | `docs/WERKZEUGE.md` | CMD, EDIT, FM, Packprogramme, Textwerkzeuge, BACKUP, AT, MEM, Stub |
 | `docs/CMD-FREECOM.md` | Befehle aus FreeCOM |

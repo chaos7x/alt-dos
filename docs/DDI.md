@@ -59,7 +59,7 @@ die Klassen unten setzen darauf auf.
 | Tastatur | im Kernel (`kernel/kbd.c`) | kein Treiber | Entwurf `DH_KBDEVENT` für USB-Tastaturen (unten) |
 | Seriell | im Kernel (16550, `FAPI_COMCTL`), VIOSER über `DRV_IOCTL` | kein Treibermodell | Entwurf `DH_COMREG` (unten) |
 | USB | `UHCI.SYS` (Host + Massenspeicher in einem) | kein Treibermodell | Entwurf USB-DDI (Host-Treiber + Klassentreiber, unten) |
-| Dateisysteme | `include/ifsmod.h` (`IFS_CLASS_*`, `IFSM_*`) | einheitlich (HPFS, EXT, EXFAT, ISO9660) | später beschreiben |
+| Dateisysteme | `include/ifsmod.h` (`IFS_CLASS_*`, `IFSM_*`) | einheitlich (HPFS, EXT, EXFAT, ISO9660) | IFS-DDI 1.0 festgeschrieben (18.12.2026, unten) |
 
 ### Massenspeicher
 
@@ -294,6 +294,60 @@ an und bekommen neue Geräte zugeteilt. Die Aufteilung ist größer als
 ein Nachziehen; sie gehört zum USB-Schritt des Fahrplans und kommt dort
 als eigenes Konzept, festgezurrt noch in 6.x.
 
+### Dateisysteme – IFS-DDI 1.0 (festgeschrieben 18.12.2026)
+
+Keine Codeänderung: die Schnittstelle der nachladbaren Dateisysteme
+(`include/ifsmod.h`, Kernelseite `kernel/modfs.c`) erfüllt die Regeln
+schon. Sie wird hiermit als **IFS-DDI 1.0** festgeschrieben – Stand 6.6,
+wie ihn ISO9660.IFS, HPFS.IFS, EXT.IFS und EXFAT.IFS sprechen.
+
+- **Modul**: FX-Datei mit Treiberkopf `DRV1` wie ein Gerätetreiber,
+  seit 12.12.2026 FX 2 (Code in eigenen Seiten). Geladen mit `IFS=`.
+  `DRV_INIT` über `struct drv_req` meldet in `units` die
+  **Medienklassen** (`IFS_CLASS_CD` 01h = Geräte mit 2048er-Blöcken,
+  `IFS_CLASS_DISK` 02h = Partitionen auf 512er-Geräten). Die Klassen
+  sind die Fähigkeiten – der Kernel kennt kein Dateisystem beim Namen,
+  er fragt reihum mit `IFSM_PROBE`.
+- **Aufträge**: danach nur noch `struct ifs_req` mit `IFSM_*` ab 10h
+  (`DRV_*`-Nummern liegen darunter, daher kein Zusammenstoß mit
+  `DRV_INFO` 13). Lesend: `MOUNT` 10h, `OPEN`, `READ`, `READDIR`,
+  `ISDIR`, `LABEL`, `NAMEPATH` 16h. Seit 6.6 Partitionen und Schreiben:
+  `PROBE` 17h, `CREATE`, `WRITE`, `CLOSE`, `REMOVE`, `MKDIR`, `RMDIR`,
+  `MOVE`, `SPACE`, `SETINFO`, `TRUNCATE`, `BMAP`, `STATE` 23h.
+- **Unbekannte Aufträge** (die Versionsregel dieser Klasse): Der Kernel
+  setzt vor jedem Aufruf `status` = 1 und in `result` die Antwort für
+  „kennt das Modul nicht“ (bei schreibenden Aufträgen `IFS_WP`). Ein
+  Modul lässt beides bei jedem Befehl, den es nicht kennt, unverändert.
+  So lief ISO9660.IFS (nur lesend) ohne Änderung weiter, als 6.6 das
+  Schreiben brachte – und so kommen künftige Aufträge dazu: **neue
+  Nummern nur ab 24h**, alte Module melden sie automatisch als
+  „nicht unterstützt“.
+- **Strukturen**: `struct ifs_req` wächst nur hinten (`start`, `psize`,
+  `path2`, `ftime` sind die Felder „ab 6.6“); Bedeutung und Lage der
+  vorhandenen Felder bleiben. `struct ifs_dirent` ist bis `time` gleich
+  `struct fapi_dirent` und geht so an die Programme – dieser Teil ist
+  zugleich Programmschnittstelle und ändert sich nie. In
+  `struct ifs_file` gehören `first`, `cache_*`, `dir_clus`, `dir_idx`
+  und `fsdata` dem Dateisystem; der Kernel trägt sie nur weiter.
+  Fehler sind die negativen `IFS_*`-Werte (`IFS_ERR` … `IFS_INUSE`),
+  neue nur unterhalb von `IFS_INUSE` (-7).
+- **Pfade**: kanonisch `\DIR\DATEI`, bis 260 Zeichen (`IFS_PATHLEN`),
+  lange Namen immer erlaubt – das Modul lehnt ab, was es nicht kann.
+- **Zustand**: je Gerät und Startsektor (`dev`, `start`), nie je
+  Laufwerksbuchstabe (`vol_move` beim Start, Sticks mit Buchstaben bei
+  Bedarf). Schutz durch die Laufwerkssperre des Kernels.
+- **DevHlp für Module**: `DH_BLKREAD` (3), `DH_BLKWRITE` (34),
+  `DH_BLKSYNC` (40), `DH_KSEG` (19), `DH_CPTAB` (21), `DH_UNINOTE` (20),
+  `DH_TZ` (39), `DH_KLOG` (31) – Nummern und Bedeutung fest wie alle
+  DevHlp.
+- **Offen, nur bei Bedarf**: ein `IFSM_INFO` (24h) mit `version`/`size`
+  und Fähigkeitsbits (z. B. „schreibt“, „lange Namen“, „Journal“),
+  falls Programme wie SETUP oder CHKDSK das einmal fragen müssen. Heute
+  reicht die Regel oben; `DRV_INFO` fragt der Kernel bei IFS-Modulen
+  weiterhin nicht.
+- **7.x**: Aufträge und Fehlercodes 1:1, Felder auf 32 Bit (Zeiger
+  statt `sel:off`); `IFS_CLASS_*` und die Nummern bleiben.
+
 ## Reihenfolge
 
 1. **Grafik** – erledigt (17.12.2026): Version 1.0, `DISPLAY$`, MGA/W32/
@@ -309,7 +363,8 @@ als eigenes Konzept, festgezurrt noch in 6.x.
    Ton- und Maus-DDI 1.0 festgeschrieben, `DRV_INFO` in allen Treibern;
    Tastatur (`DH_KBDEVENT`), seriell (`DH_COMREG`) und USB-DDI als
    Entwürfe oben, umgesetzt mit ihrem ersten Abnehmer, noch in 6.x.
-6. Dateisysteme (`ifsmod.h`) nach denselben Regeln beschreiben.
+6. **Dateisysteme** – erledigt (18.12.2026): IFS-DDI 1.0 beschrieben und
+   festgeschrieben, keine Codeänderung (oben).
 
 ## Rückport 5.x
 
