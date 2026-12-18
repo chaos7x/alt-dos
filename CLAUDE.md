@@ -959,6 +959,14 @@ Systemfeld, MSG.time) und `mv_req` in `user_get_msg` gleich erledigen.
 Auf 5.x kein v86.c-Teil, falls dort kein `kf_vio_mou_read`. Kernel und
 GUI getrennt übernehmen; 286-tauglich. Prüfen: Programm, das nach
 einem Klick beschäftigt ist, Titel anklicken und kurz danach ziehen.
+(115) Maus im Fenster einer Textsitzung (main 833ffb5, 18.12.2026, vom
+Nutzer gemeldet: MSD in DOS-Box und CMD-Fenster ohne Maus, im Vollbild
+mit): FAPI_VIOWIN `VW_MOUSE` (5) in include/fapi_abi.h, kernel/vio.c
+`vio_wmouse` + `wm_s`/`wm_br`/`wm_bc`/`wm_dx`/`wm_dy` (vio_mou_pos merkt
+die Zelle der Box, vio_mou_delta gibt den Weg dazu), apps/task_conhost.c
+`mouse()` mit SetCapture. Reiner 286-Code; Box-Teil nur, wenn 5.x
+VMOUSE/VM_POS hat (sonst nur MouOpen-Programme). Prüfen: MAUSTEST/MSD
+im CONHOST-Fenster klicken.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
