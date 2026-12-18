@@ -856,6 +856,12 @@ Messprogramm gui/demo/r_ell.c (build.sh, w16ref.img). Reiner GUI-Code,
 286-tauglich (-2); kommt mit dem nächsten gui/-Abgleich von main.
 Prüfen: RUNALL wie main (R_MF 2, R_GDI 37 ungeklärt).
 
+(106) Ellipsen-Tabelle (main 7cf9d5a, 18.12.2026, Entscheidung des
+Nutzers): gui/gdi.c `ex_ftab`/`ex_fix` (GDI2_TEXT, 66 gemessene Zeilen
+für a <= 35, b <= 31), Aufruf am Ende von `ex_build`. Reiner GUI-Code,
+286-tauglich; mit dem nächsten gui/-Abgleich. Prüfen: RUNALL wie main
+(R_MF 0, R_GDI 20 ungeklärt, nur Ringe).
+
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
 dorthin baut per CI das Release `vX.Y` mit `--latest=false` („neueste“
