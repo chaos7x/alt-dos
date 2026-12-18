@@ -19,7 +19,7 @@ Video (AVI) und eine Klangauswahl in der eigenen Systemsteuerung.
 | 1 | Klang der Systemsteuerung wie Windows 3.1, eigene Systemklänge, Klänge zu Start/Ende der Oberfläche und zu MessageBox | erledigt (17.12.2026) |
 | 2 | Aufnahme: SB16 per DMA, Audio-FAPI, `waveIn*`, MCI `waveaudio` record/save, eigener Klangrecorder | erledigt (17.12.2026) |
 | 3 | CD-Audio: Audiobefehle ATAPI/SCSI (`DRV_CDAUDIO`), FAPI `DosCdAudio`, MCI `cdaudio`, `CDPLAY.EXE`, MSCDEX-Audio in der DOS-Box, CD-Spieler `CDSPIEL.EXE` | erledigt (17.12.2026) |
-| 4 | Video für Windows: AVI mit RLE8 und MS Video 1 samt Ton, MCI `avivideo`, eigene Medienwiedergabe `MEDIA.EXE` (Schritt 1); Cinepak und MSVIDEO (DrawDib, IC*) als Schritt 2 | Schritt 1 erledigt (18.12.2026), Schritt 2 offen |
+| 4 | Video für Windows: AVI mit RLE8 und MS Video 1 samt Ton, MCI `avivideo`, eigene Medienwiedergabe `MEDIA.EXE` (Schritt 1); Cinepak und MSVIDEO (DrawDib, IC*) als Schritt 2 | Schritt 1 erledigt (18.12.2026), Schritt 2: Cinepak erledigt (18.12.2026), MSVIDEO offen |
 
 Lizenz: alles eigener Code (GPL-2.0-or-later). Wine bis 20020228 darf
 übernommen werden, Neueres nur nach Einzelfallentscheid des Nutzers.
@@ -337,6 +337,39 @@ pause/resume/stop, setaudio, close) und `MMTEST P Datei` (nur abspielen).
 - Win16-Testreihe (RUNALL, QEMU): unverändert, R_GDI 20 (Ringe), sonst
   0 ungeklärt.
 
-Offen (Schritt 2): Cinepak, MSVIDEO (DrawDib*, IC*), schnellere
-Ausgabe in 16 Farben (heute je Punkt über die Farbtabelle), Prüfung mit
-Programmen aus Windows 3.1, die MCIAVI benutzen.
+## Stufe 4, Schritt 2: Cinepak (18.12.2026)
+
+Dekoder `d_cvid` in `gui/avi.c` (eigener Code nach der Formatbeschreibung
+in der Wiki von multimedia.cx): Bildkopf und Streifen (auch mit y1 = 0,
+also relativ zum vorigen), Codebücher v4/v1 voll und teilweise (20h–27h,
+auch nur Y = 8 Bit bzw. grau), Blöcke 30h/31h/32h (gemischt, mit
+Überspringen, nur v1). Codebücher bleiben je Streifen über die Bilder
+erhalten (8 Streifen mit eigenen Büchern, `CV_NS`; Flags Bit 0 = 0:
+Streifen übernimmt die Bücher des vorigen). Ausgabe 24 Bit (Farbe
+r = y + 2v, g = y − u/2 − v, b = y + 2u, schon beim Laden des Buchs
+umgerechnet), 8-Bit-Filme mit Palette bzw. ohne Farbtabelle grau.
+
+**Geprüft**: ein Python-Nachbau mit genau dem Ablauf von `d_cvid` liefert
+für Filme aus ffmpeg (320×240 mit 1 und 3 Streifen, 160×120 grau) und
+für `CVTEST.AVI` alle Bilder gleich wie ffmpeg (±1). `tools/mkavi.py
+--cvid` erzeugt `CVTEST.AVI` (nur Platte, `\DEMO`, 191 KB): 160×120,
+24 Bit, zwei Streifen (der zweite relativ), Schlüsselbilder mit vollen
+Büchern und Blöcken 30h/32h, dazwischen Teilbücher 21h/23h und Blöcke
+31h. `MMTEST AVI` prüft es mit (Länge, Quelle, `play … wait`, Stelle,
+seek, close).
+- QEMU: 0 Fehler; ffmpeg-Filme in High Color und 16 Farben sehen aus wie
+  in ffmpeg.
+- 86Box `n386` (386DX/40, 16 Farben): 0 Fehler; 2 s Cinepak 160×120
+  brauchen 5,6 s. Cinepak lässt keine Bilder aus (jedes Bild baut auf
+  dem vorigen auf), die Zeit geht fast ganz in die Ausgabe:
+  `MMTEST T` misst StretchDIBits 160×120 1:1 – 187 ms mit 8 Bit, 664 ms
+  mit 24 Bit (lauter verschiedene Farben). Dafür jetzt ein schneller Weg
+  für 24-Bit-DIBs in 16/256 Farben (`dib_rowfast`, acht Punkte je Byte
+  wie bei 8 Bit; Farbspeicher von `rgb2c` 256 -> 1024 Plätze, Ergebnis
+  unverändert): vorher 9,1 s für dieselben 2 s. RUNALL unverändert (R_GDI
+  20 Ringe, sonst 0 ungeklärt).
+
+Offen (Schritt 2): MSVIDEO (DrawDib*, IC*); schnellere Ausgabe von DIBs
+in 16 Farben (direkt in die Ebenen statt über eine Bitmap, Vorschlag für
+`docs/OPTIMIERUNG.md`); Prüfung mit Programmen aus Windows 3.1, die
+MCIAVI benutzen.
