@@ -313,6 +313,7 @@ static void defaults(void)
     add_item(1, "Rechner", "CALC.EXE", "", 0);
     add_item(1, "Klangrecorder", "KLANGREC.EXE", "", 0);
     add_item(1, "CD-Spieler", "CDSPIEL.EXE", "", 0);
+    add_item(1, "Medienwiedergabe", "MEDIA.EXE", "", 0);
     save_grp(0);
     save_grp(1);
 }

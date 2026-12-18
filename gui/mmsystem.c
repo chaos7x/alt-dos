@@ -101,6 +101,13 @@ static void st_close(void)
         fapi_call(FAPI_AUDIO, AUD_CLOSE, 0, 0);
     S->owner = 0;
 }
+static void st_clock(void);
+static WORD st_write(WORD sel, WORD off, WORD n);
+/* fuer avi.c: Ton einer AVI-Datei (Besitzer 4) */
+int  mm_stopen(const PCMWAVEFORMAT FAR *f, BYTE who) { return st_open(f, who); }
+void mm_stclose(void) { st_close(); }
+void mm_stclock(void) { st_clock(); }
+WORD mm_stwrite(WORD sel, WORD off, WORD n) { return st_write(sel, off, n); }
 /* Uhr nachfuehren: was seit dem letzten Mal gespielt sein kann */
 static void st_clock(void)
 {
@@ -310,7 +317,7 @@ static WORD waveOutOpen_u(WORD FAR *ph, WORD dev, const PCMWAVEFORMAT FAR *f,
         return WAVERR_BADFORMAT;
     if (flags & WAVE_FORMAT_QUERY)
         return 0;
-    if (S->wo_open || S->owner == 3)
+    if (S->wo_open || S->owner >= 3)
         return MMSYSERR_ALLOCATED;
     if (S->owner == 2) {                        /* sndPlaySound weicht     */
         S->snd = 0;
@@ -1029,7 +1036,7 @@ static BOOL sndPlaySound_u(LPCSTR name, WORD fl)
         snd_stop();
         return 1;
     }
-    if (S->wo_open || S->owner == 3)    /* Geraet gehoert waveOut/MCI    */
+    if (S->wo_open || S->owner >= 3)    /* Geraet gehoert waveOut/MCI    */
         return 0;
     if (S->snd && (fl & SND_NOSTOP))
         return 0;
@@ -1113,7 +1120,7 @@ WORD mw_play(DWORD from, DWORD to)
 {
     if (!mm_sel || !S->mw_fh)
         return MCIERR_FILE_NOT_FOUND;
-    if (S->wo_open)
+    if (S->wo_open || S->owner == 4)    /* waveOut, AVI-Ton             */
         return MCIERR_WAVE_OUTPUTSINUSE;
     mw_halt();
     if (S->owner == 2)
@@ -1374,6 +1381,9 @@ static void mm_pump_u(void)
             st_close();
             S->mw_done = 1;
         }
+    } else if (S->owner == 4) {         /* AVI-Ton (avi.c)                */
+        if (!av_feed() && !S->backlog)
+            st_close();
     }
 }
 /* ---- Tonthread (6.5 Stufe 6) ------------------------------------------
@@ -1417,6 +1427,25 @@ void mm_unlock(void)
     if (--lk_depth == 0 && thr_on == 1)
         DosSemClear(&lk_sem);
 }
+/* MCI_WAIT: Sperre fuer die Dauer des Wartens ganz abgeben, sonst
+   steht der Tonthread (mciSendCommand/-String halten sie) und speist nur
+   noch die Warteschleife nach - mit AVI zwischen zwei Bildern zu selten,
+   der Ton stockte auf dem 386 (86Box n386) und das Spielen dauerte
+   doppelt so lange. -> Tiefe fuer mm_lkback */
+WORD mm_lkfree(void)
+{
+    WORD d = lk_depth;
+    if (d && thr_on == 1)
+        DosSemClear(&lk_sem);
+    lk_depth = 0;
+    return d;
+}
+void mm_lkback(WORD d)
+{
+    if (d && thr_on == 1)
+        DosSemRequest(&lk_sem);
+    lk_depth = d;
+}
 
 /* nur Daten nachschieben - keine Rueckrufe, nichts beenden (das macht
    die Hauptschleife, wenn sie drankommt) -> 1 = es spielt etwas */
@@ -1438,6 +1467,8 @@ static int mm_feed(void)
         snd_pump(S->fh, S->smem, S->sloop);
     else if (S->owner == 3)
         snd_pump(S->mw_fh, 0, 0);
+    else if (S->owner == 4)
+        av_feed();
     return 1;
 }
 
@@ -1498,7 +1529,8 @@ void mm_pump(void)
     mm_lock();
     mm_pump_u();
     mm_unlock();
-}
+    av_tick();                          /* Bild dekodieren: ohne Sperre,  */
+}                                       /* der Tonthread laeuft weiter    */
 
 /* Task endet: was ihm gehoert, schliessen */
 static void mm_task_end_u(int t);

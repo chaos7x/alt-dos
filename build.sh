@@ -183,7 +183,7 @@ ALINK="option quiet format dos option nodefaultlibs \
 # Werkzeuge mit gemeinsamer Hilfsbibliothek (apps/util.c)
 ARCAPPS="gzip gunzip tar zip unzip"
 LZHAPPS="unarj unzoo unlha lha arj zoo"        # ARJ/ZOO/LHA (lzh.c, lzhenc.c)
-GUIAPPS="gtest progman winfile notepad clock calc sysinfo control farben taskmgr druckman winhelp regedit klangrec cdspiel"                # Programme der Oberflaeche (5.6, atgui.o, mkfx --gui)
+GUIAPPS="gtest progman winfile notepad clock calc sysinfo control farben taskmgr druckman winhelp regedit klangrec cdspiel media"                # Programme der Oberflaeche (5.6, atgui.o, mkfx --gui)
 UTILAPPS="$ARCAPPS $LZHAPPS 7zdec 7za cat attrib move deltree tree label choice sort fc xcopy format sys edit mode mtest grafik fputest fpt fdisk diskcopy subst join ansi fm diskcomp comp replace expand compress cut head tail wc uniq tr strings md5sum sha1sum hexdump xxd dmesg fragtest semtest shrtest nptest ipctest play mixer undel scandisk msd print defrag taskman rbox convert eject aweload cdplay devload loop packdisk mkdosimg ping ipconfig nslookup nc netstat firewall wget ftp telnet sntp smbcli net net1 kinit klist kdestroy domjoin logon gpupdate hostname regsrv reg setup diff patch where du df touch tee xargs seq sleep timeout base64 sha256sum sed hexedit whois dig free uname at ps kill pstree top uptime tracert arp route curl backup restore $GUIAPPS corefont"
 wcc $CFLAGS -fo=$B/util.o apps/util.c
 # Programme der Oberflaeche: eigene Schnittstelle zu GUI.EXE (docs/GUI-NATIV.md)
@@ -223,7 +223,7 @@ icons_of() {
         progman) N="PROGMAN GRUPPE STANDARD FENSTER DOS" ;;    # 0-4
         control) N="CONTROL CPFARBE CPANZ CPMAUS CPTAST CPZEIT CPLAND CPKLANG CPSCHR CPDRUCK" ;;
         druckman) N="CPDRUCK" ;;
-        winfile|notepad|clock|calc|sysinfo|klangrec|cdspiel) N=$(echo $1 | tr a-z A-Z) ;;
+        winfile|notepad|clock|calc|sysinfo|klangrec|cdspiel|media) N=$(echo $1 | tr a-z A-Z) ;;
         *) N="" ;;
     esac
     R=""
@@ -285,7 +285,7 @@ icons_of() {
         progman) N="PROGMAN GRUPPE STANDARD FENSTER DOS" ;;    # 0-4
         control) N="CONTROL CPFARBE CPANZ CPMAUS CPTAST CPZEIT CPLAND CPKLANG CPSCHR CPDRUCK" ;;
         druckman) N="CPDRUCK" ;;
-        winfile|notepad|clock|calc|sysinfo|klangrec|cdspiel) N=$(echo $1 | tr a-z A-Z) ;;
+        winfile|notepad|clock|calc|sysinfo|klangrec|cdspiel|media) N=$(echo $1 | tr a-z A-Z) ;;
         *) N="" ;;
     esac
     R=""
@@ -340,7 +340,7 @@ wcc $GCFLAGS -fo=$B/gui_gnatab.o $B/gnatab.c
 # Wine"): Modell large mit -zc -zt0 -zdp - Texte im Code, Daten in eigenen
 # Segmenten, nichts in DGROUP (dort sind nur noch wenige Bytes frei)
 GXFLAGS="-q -ml -zc -zt0 -zdp -zu -2 -s -zl -zls -zp1 -d0 -ox -wx -we -i=$B"
-GXFILES="k16x u16x g16x s16x thelp ddeml wsock mm16x print wing pal ole2 stg olereg clipbd olerpc oledh oleclip olemon oleip oleadv odisp onls otlb"
+GXFILES="k16x u16x g16x s16x thelp ddeml wsock mm16x print wing pal ole2 stg olereg clipbd olerpc oledh oleclip olemon oleip oleadv odisp onls otlb avi"
 for f in $GXFILES; do
     wcc $GXFLAGS -fo=$B/gui_$f.o gui/$f.c
 done
@@ -352,7 +352,7 @@ wlink option quiet format os2 name $B/gui.exe option stack=8192 \
       option nodefaultlibs option map=$B/gui.map \
       file $B/gui_gcrt.o,$B/gui_main.o,$B/gui_krnl.o,$B/gui_w16ldr.o \
       file $B/gui_gdi.o,$B/gui_user.o,$B/gui_cursor.o,$B/gui_menu.o,$B/gui_edit.o,$B/gui_dlg.o,$B/gui_combo.o,$B/gui_commdlg.o,$B/gui_misc.o,$B/gui_ole.o,$B/gui_reg.o,$B/gui_ini.o,$B/gui_icon.o,$B/gui_mdi.o,$B/gui_user2.o,$B/gui_mmsystem.o,$B/gui_mmio.o,$B/gui_mmmidi.o,$B/gui_mci.o,$B/gui_cpl.o,$B/gui_ttf.o,$B/gui_t1.o,$B/gui_ttint.o,$B/gui_ddeprog.o,$B/gui_gsrv.o,$B/gui_gnatab.o,$B/gui_exports.o,$B/gui_regcli.o \
-      file $B/gui_k16x.o,$B/gui_u16x.o,$B/gui_g16x.o,$B/gui_s16x.o,$B/gui_thelp.o,$B/gui_ddeml.o,$B/gui_wsock.o,$B/gui_mm16x.o,$B/gui_print.o,$B/gui_wing.o,$B/gui_pal.o,$B/gui_ole2.o,$B/gui_stg.o,$B/gui_olereg.o,$B/gui_olerpc.o,$B/gui_oledh.o,$B/gui_oleclip.o,$B/gui_olemon.o,$B/gui_oleip.o,$B/gui_oleadv.o,$B/gui_odisp.o,$B/gui_onls.o,$B/gui_otlb.o,$B/gui_clipbd.o
+      file $B/gui_k16x.o,$B/gui_u16x.o,$B/gui_g16x.o,$B/gui_s16x.o,$B/gui_thelp.o,$B/gui_ddeml.o,$B/gui_wsock.o,$B/gui_mm16x.o,$B/gui_print.o,$B/gui_wing.o,$B/gui_pal.o,$B/gui_ole2.o,$B/gui_stg.o,$B/gui_olereg.o,$B/gui_olerpc.o,$B/gui_oledh.o,$B/gui_oleclip.o,$B/gui_olemon.o,$B/gui_oleip.o,$B/gui_oleadv.o,$B/gui_odisp.o,$B/gui_onls.o,$B/gui_otlb.o,$B/gui_clipbd.o,$B/gui_avi.o
 # gcs_hi (gui/main.c) nimmt das Segment vor main13_DATA als letztes Codesegment
 if ! awk '$2=="CODE"{c=1;next} c&&$2=="FAR_DATA"{exit !($1=="main13_DATA")} END{}' $B/gui.map; then
     echo "FEHLER: gui.map - erstes fernes Datensegment nach dem Code ist nicht main13_DATA (gcs_hi)"
@@ -554,7 +554,7 @@ add_extra "$B/hallow.exe HALLOW.EXE  $B/task_gtest.exe GTEST.EXE  $B/task_farben
 # Multimedia (Rueckport von main 6.6, 17.12.2026, Merkliste (88)/(89)/(93)):
 # Klangrecorder, CD-Spieler, CDPLAY und die Systemklaenge im Windows-
 # Verzeichnis (WIN.INI [sounds], CONTROL "Klang")
-add_extra "$B/task_klangrec.exe KLANGREC.EXE  $B/task_cdspiel.exe CDSPIEL.EXE  $B/task_cdplay.exe CDPLAY.EXE  $B/GLOCKE.WAV GLOCKE.WAV  $B/HINWEIS.WAV HINWEIS.WAV  $B/STOPP.WAV STOPP.WAV  $B/FRAGE.WAV FRAGE.WAV  $B/STERN.WAV STERN.WAV  $B/ATSTART.WAV ATSTART.WAV  $B/ATENDE.WAV ATENDE.WAV" "DOS/"
+add_extra "$B/task_klangrec.exe KLANGREC.EXE  $B/task_cdspiel.exe CDSPIEL.EXE  $B/task_cdplay.exe CDPLAY.EXE  $B/task_media.exe MEDIA.EXE  $B/GLOCKE.WAV GLOCKE.WAV  $B/HINWEIS.WAV HINWEIS.WAV  $B/STOPP.WAV STOPP.WAV  $B/FRAGE.WAV FRAGE.WAV  $B/STERN.WAV STERN.WAV  $B/ATSTART.WAV ATSTART.WAV  $B/ATENDE.WAV ATENDE.WAV" "DOS/"
 TARGET="-i $IMG" TO="::" copy_files
 # Diskette 1 laedt HPFS.IFS: HPFS-Partitionen bekommen beim Start von
 # Diskette ihre Buchstaben in Plattenreihenfolge (wie main 6.6,
@@ -620,6 +620,9 @@ TARGET="" TO="c:" copy_files
 mmd c:DEMO c:DOS/GUI c:DOS/FONTS
 set -- $EXTRA
 while [ $# -gt 0 ]; do mcopy -o "$1" "c:$2"; shift 2; done
+# Test-AVI fuer MCI avivideo (MMTEST AVI, Medienwiedergabe), nur Platte
+python3 tools/mkavi.py $B/avitest.avi
+mcopy -o $B/avitest.avi c:DEMO/AVITEST.AVI
 mdir -a c: | sed 's/^/  /'
 mdir c:DOS | sed 's/^/  /'
 # Startplatte mit HPFS (Rueckport 6.6): derselbe Inhalt, Bootblock boot/hpfsboot.asm

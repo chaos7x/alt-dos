@@ -433,6 +433,11 @@ void  GuiMessageBeep(WORD type);
 #define SND_LOOP      0x0008
 #define SND_NOSTOP    0x0010
 BOOL  GuiPlaySound(const char *name, WORD fl);
+/* MCI-Befehl als Text wie mciSendString (MMSYSTEM), Antwort nach ret
+   (bis n Zeichen); -> 0 oder MCIERR_*. Fehlertext mit GuiMciError. Ohne
+   "wait": der Server wartet sonst mit (docs/MULTIMEDIA.md) */
+DWORD GuiMciSend(const char *cmd, char *ret, WORD n);
+BOOL  GuiMciError(DWORD err, char *buf, WORD n);
 BOOL  GuiExitWindows(void);
 BOOL  GuiExitWindowsRc(WORD rc);    /* EW_* (guiproto.h) */
 

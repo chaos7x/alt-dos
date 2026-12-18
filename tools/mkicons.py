@@ -341,6 +341,19 @@ def i_cdspiel():
     return p
 
 
+def i_media():
+    """Medienwiedergabe: Filmstreifen mit Spielzeichen"""
+    p = Pic()
+    p.rect(2, 6, 29, 25, BLK, DGRY)
+    for x in range(4, 29, 4):                   # Lochreihen
+        p.rect(x, 7, x + 1, 8, WHT)
+        p.rect(x, 23, x + 1, 24, WHT)
+    p.rect(4, 10, 27, 21, CYN)                  # Bild
+    for i in range(8):                          # Dreieck "Spielen"
+        p.vline(12 + i, 11 + i // 2, 20 - i // 2, DGRN)
+    return p
+
+
 ICONS = {
     'PROGMAN': i_programme, 'GRUPPE': i_gruppe, 'WINFILE': i_dateien,
     'NOTEPAD': i_notizen, 'CLOCK': i_uhr, 'CALC': i_rechner,
@@ -349,7 +362,7 @@ ICONS = {
     'CPMAUS': i_cpmaus, 'CPTAST': i_cptast, 'CPZEIT': i_cpzeit,
     'CPLAND': i_cpland, 'CPKLANG': i_cpklang, 'CPSCHR': i_cpschr,
     'CPANZ': i_cpanz, 'CPDRUCK': i_cpdruck, 'KLANGREC': i_klangrec,
-    'CDSPIEL': i_cdspiel,
+    'CDSPIEL': i_cdspiel, 'MEDIA': i_media,
 }
 
 
