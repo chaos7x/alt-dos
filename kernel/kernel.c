@@ -5521,6 +5521,11 @@ static unsigned bc_fmiss;               /* bc_flush_some: Fehlgriffe     */
 #define BC_NSEG     4
 #define BC_MAXKB    32768u              /* 16.384 Bloecke                */
 static unsigned       bc_esel[BC_NSEG], bc_hoff;
+/* Eintragssegmente erst, wenn der Cache sie braucht (18.12.2026): bc_n
+   zaehlt nur die angelegten Eintraege, bc_nmax die fuer die Hoechst-
+   groesse. Vorher lagen bei viel RAM gleich 228 KB Eintraege fuer 32 MB
+   da, auch wenn der Cache erst 1 MB gross war. */
+static unsigned       bc_nmax, bc_nseg;
 unsigned              bc_nch, bc_present;     /* Seiten: alle / da   */
 static unsigned       bc_growing;
 #define BC_PG(c)    (BCE((c) << 1)->pg)
@@ -5553,6 +5558,33 @@ static int bc_chunk_get(unsigned c)
     BC_PG(c) = u;
     BCE(c << 1)->dev = BCE((c << 1) + 1)->dev = -1;
     bc_present++;
+    return 0;
+}
+
+/* naechstes Eintragssegment anlegen (je 4096 Eintraege = 8 MB Cache,
+   im ersten dahinter die Hash-Koepfe); 0 = ok. Die neuen Bloecke fehlen
+   (dev = -2), bc_regrow holt ihre Seiten. */
+static int bc_seg_add(void)
+{
+    unsigned s = bc_nseg, c, i;
+    if (s >= BC_NSEG || bc_n >= bc_nmax)
+        return -1;
+    c = bc_nmax - bc_n > BC_PER ? BC_PER : bc_nmax - bc_n;
+    bc_growing = 1;                     /* kein bc_reclaim waehrenddessen */
+    bc_esel[s] = kseg_alloc((unsigned long)(c * sizeof(struct bce) +
+                                            (s ? 0 : BC_HASH * 2)));
+    bc_growing = 0;
+    if (!bc_esel[s])
+        return -1;
+    if (!s)
+        bc_hoff = c * sizeof(struct bce);
+    bc_nseg++;
+    for (i = bc_n; i < bc_n + c; i++) {
+        BCE(i)->dev = -2;
+        BCE(i)->pg = 0;
+    }
+    bc_n += c;
+    bc_nch = bc_n >> 1;
     return 0;
 }
 
@@ -5617,9 +5649,13 @@ static pg_t bc_reclaim(unsigned units)
 static void bc_regrow(void)
 {
     unsigned c, n = 0;
-    if (bc_present == bc_nch || get_ticks() - bc_grow_t < 91)
+    if ((bc_present == bc_nch && bc_n == bc_nmax) || get_ticks() - bc_grow_t < 91)
         return;
     bc_grow_t = get_ticks();
+    if (bc_present == bc_nch) {         /* alles da: naechstes Segment,  */
+        if (mem_free_kb() < bc_rsv + 16UL + 60 || bc_seg_add())  /* wenn */
+            return;                     /* die Reserve frei bleibt       */
+    }
     for (c = 0; c < bc_nch && n < 256; c++)
         if (!BC_PG(c)) {
             if (mem_free_kb() < (bc_present < bc_minch ? 256 + 16 : bc_rsv + 16UL) ||
@@ -5634,7 +5670,7 @@ static void cache_info(struct fapi_cacheinfo __far *ci, unsigned size)
     ci->kb = bc_present << 2;           /* gerade belegt (kann schrumpfen) */
     if (size >= sizeof(*ci)) {          /* 6.0: Grenzen des dynamischen Caches */
         ci->min_kb = bc_minch << 2;
-        ci->max_kb = bc_nch << 2;
+        ci->max_kb = (bc_nmax >> 1) << 2;
     }
     ci->delay_s = bc_n && bc_delay ? cache_s : 0;
     ci->hits = bc_hits;
@@ -7215,7 +7251,7 @@ static void sched_start(void)
    #define unten lenken sie um. initcheck.py prueft beim Bau, dass kein
    Aufruf nah ueber die Grenze geht und niemand sonst ITEXT ruft. */
 static int __far kt_bc_chunk_get(unsigned c) { return bc_chunk_get(c); }
-static struct bce __far * __far kt_bc_e(unsigned i) { return bc_e(i); }
+static int __far kt_bc_seg_add(void) { return bc_seg_add(); }
 static int __far kt_blk_media(int d) { return blk_media(d); }
 static void __far kt_cd_drives(void) { cd_drives(); }
 static unsigned __far kt_cp_idx(unsigned cp) { return cp_idx(cp); }
@@ -7253,7 +7289,7 @@ static void __far kt_kstk_init(void)
     kstk_flags = *(unsigned long __far *)MK_FP(KSTKPT, 0) & 0xFFFUL;
 }
 #define bc_chunk_get kt_bc_chunk_get
-#define bc_e kt_bc_e
+#define bc_seg_add kt_bc_seg_add
 #define blk_media kt_blk_media
 #define cd_drives kt_cd_drives
 #define cp_idx kt_cp_idx
@@ -7513,40 +7549,29 @@ void blk_cache_init(unsigned kb)
     kb &= ~3u;                          /* ganze Seiten                  */
     max &= ~3u;
     bc_rsv = ram / 8 < 512 ? 512 : ram / 8 > 4096 ? 4096 : (unsigned)(ram / 8);
-    bc_n = 0;
+    bc_n = bc_nch = bc_nseg = 0;
     if (max < 4)
         return;
     w = kseg_alloc(16);                 /* nur fuer den Deskriptor       */
     if (!w)
         return;
-    {
-        unsigned n = max >> 1, s, c;
-        for (s = 0; s * BC_PER < n; s++) {      /* Eintraege, im ersten  */
-            c = n - s * BC_PER > BC_PER ? BC_PER : n - s * BC_PER;  /* Hash */
-            bc_esel[s] = kseg_alloc((unsigned long)(c * sizeof(struct bce) +
-                                                    (s ? 0 : BC_HASH * 2)));
-            if (!bc_esel[s]) {          /* kein Platz: kleiner           */
-                if (!s)
-                    return;
-                n = s * BC_PER;
-                break;
-            }
-            if (!s)
-                bc_hoff = c * sizeof(struct bce);
+    bc_nmax = max >> 1;                 /* Bloecke fuer die Hoechstgroesse */
+    bc_minch = kb >> 2;
+    if (bc_minch > (bc_nmax >> 1))
+        bc_minch = bc_nmax >> 1;
+    do                                  /* Eintraege fuer die Mindest-   */
+        if (bc_seg_add()) {             /* groesse gleich, der Rest mit  */
+            if (!bc_nseg)               /* dem Cache (bc_regrow)         */
+                return;
+            bc_nmax = bc_n;             /* kein Platz: kleiner           */
+            break;
         }
-        bc_n = n;
-    }
+    while (bc_nch < bc_minch);
+    if (bc_minch > bc_nch)
+        bc_minch = bc_nch;
     bc_wsel = win_csel = w;
     if (mem_top_pg() > 0x1000)          /* ueber 16 MB: Umweg fuer ISA-  */
         bc_bsel = kseg_dma(512, &bc_bphys); /* Busmaster (bc_wb)        */
-    bc_nch = bc_n >> 1;
-    bc_minch = kb >> 2;
-    if (bc_minch > bc_nch)
-        bc_minch = bc_nch;
-    for (i = 0; i < bc_n; i++) {
-        BCE(i)->dev = -2;
-        BCE(i)->pg = 0;
-    }
     for (i = 0; i < BC_HASH; i++)
         BCH(i) = BC_END;
     for (i = 0; i < bc_minch; i++)      /* so viel, wie der Speicher hergibt */
