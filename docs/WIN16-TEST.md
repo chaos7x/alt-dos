@@ -812,6 +812,17 @@ die Listen und übernimmt die Auswahl.
 Gegenprobe Windows 3.11 (erweitert und `WIN /S`, VM 17.12.2026 neu
 aufgesetzt): R_MSG gleich, auch die zwölf neuen Werte.
 
+Nachtrag 18.12.2026: nach der Auswahl blieb das Feld leer (vom Nutzer
+gemeldet). Access versteckt sein Eingabefeld mit SWP_HIDEWINDOW |
+SWP_NOREDRAW und lässt dessen Bild als Feldinhalt stehen. Neue Werte
+„USER.Expose.nr.*“ in R_MSG (Soll aus WfW 3.11): Verstecken und Zeigen
+eines Kindfensters mit SWP_NOREDRAW machen weder es noch sein
+Elternfenster ungültig, das Bild bleibt stehen (`GetPixel` auf dem
+Rahmen), ebenso beim Verstecken eines nicht aktiven Popups über dem
+Hauptfenster. Bei uns waren Eltern- bzw. Hauptfenster vorher ungültig;
+jetzt alle sieben Werte gleich. Gegenprobe Windows 3.11 (erweitert und
+`WIN /S`): gleich.
+
 ## Stand Stufe 4 (12.12.2026)
 
 `gui/demo/r_gdi.c` (`R_GDI.EXE`, in RUNALL) zeichnet jeden Fall auf zwei
