@@ -135,7 +135,8 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   MMSYSTEM mit sndPlaySound, MessageBeep-Klängen und waveOut über die
   Ton-FAPI, waveIn (Aufnahme, 6.6), midiOut über MPU-401 oder FM, MCI
   (waveaudio mit record/save, sequencer, cdaudio, avivideo mit AVI in
-  RLE8, MS Video 1 und Cinepak samt Ton, 6.6) und mmio – Medienwiedergabe und
+  RLE8, MS Video 1 und Cinepak samt Ton, 6.6) und mmio, MSVIDEO (DrawDib,
+  Video für Windows 1.1, ohne Dekompressoren) – Medienwiedergabe und
   Klangrecorder aus Windows 3.1 spielen;
   DLLs zur Laufzeit mit LibEntry, LZEXPAND, VER – die Systemsteuerung aus
   Windows 3.1 öffnet alle Bereiche; TrueType-Schriften mit eigenem
