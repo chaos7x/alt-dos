@@ -379,6 +379,10 @@ python3 tools/w16imp.py $B/mmtest.o $B/w16crt.o > $B/mmtest.lnk
 wlink option quiet format windows name $B/mmtest.exe \
       option stack=8192, heapsize=4096 option nodefaultlibs \
       file $B/w16crt.o,$B/mmtest.o @$B/mmtest.lnk
+# Test-AVI fuer MCI avivideo (MMTEST AVI, Medienwiedergabe; eigenes Bild
+# und eigener Ton, MS Video 1 - docs/MULTIMEDIA.md Stufe 4)
+python3 tools/mkavi.py $B/avitest.avi
+python3 tools/mkavi.py --cvid $B/cvtest.avi   # Cinepak (Stufe 4 Schritt 2)
 # Win16-Vergleichstests R_*.EXE (docs/WIN16-TEST.md): nur Exporte des
 # Windows-3.1-SDK, damit sie unter echtem Windows 3.1 laden (--check31);
 # dazu build/w16ref.img, eine Diskette fuer den Sollwert-Lauf
@@ -620,9 +624,9 @@ TARGET="" TO="c:" copy_files
 mmd c:DEMO c:DOS/GUI c:DOS/FONTS
 set -- $EXTRA
 while [ $# -gt 0 ]; do mcopy -o "$1" "c:$2"; shift 2; done
-# Test-AVI fuer MCI avivideo (MMTEST AVI, Medienwiedergabe), nur Platte
-python3 tools/mkavi.py $B/avitest.avi
+# Test-AVIs fuer MCI avivideo (MMTEST AVI, Medienwiedergabe), nur Platte
 mcopy -o $B/avitest.avi c:DEMO/AVITEST.AVI
+mcopy -o $B/cvtest.avi c:DEMO/CVTEST.AVI
 mdir -a c: | sed 's/^/  /'
 mdir c:DOS | sed 's/^/  /'
 # Startplatte mit HPFS (Rueckport 6.6): derselbe Inhalt, Bootblock boot/hpfsboot.asm

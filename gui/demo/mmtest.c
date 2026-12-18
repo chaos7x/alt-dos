@@ -304,6 +304,66 @@ static void t_avi(HWND h)
     res("Fenster weg", !IsWindow(w), 0);
 }
 
+/* Cinepak (Stufe 4 Schritt 2): CVTEST.AVI (mkavi.py --cvid), 160x120,
+   24 Bit, zwei Streifen, 90 Bilder mit Ton */
+static void t_cvid(void)
+{
+    char v[64];
+    DWORD t;
+    res("open cvid", mci("open CVTEST.AVI alias c", 0) == 0, 0);
+    mci("status c length", v);
+    res("cvid Laenge 90", lstrcmp(v, "90") == 0, 0);
+    mci("where c source", v);
+    res("cvid Quelle 0 0 160 120", lstrcmp(v, "0 0 160 120") == 0, 0);
+    t = GetTickCount();
+    res("cvid play wait", mci("play c from 0 to 30 wait", 0) == 0, 0);
+    t = GetTickCount() - t;
+    res("cvid wait ~2 s", t >= 1500 && t < 9000, (long)t);  /* 386/40 16 Farben ~5,6 s */
+    mci("status c position", v);
+    res("cvid Stelle 30", lstrcmp(v, "30") == 0, 0);
+    res("cvid seek 75", mci("seek c to 75", 0) == 0, 0);
+    res("cvid close", mci("close c", 0) == 0, 0);
+}
+
+/* MMTEST T: Zeit fuer StretchDIBits 160x120 1:1 mit 8 und 24 Bit
+   (je 10 Aufrufe, Werte in ms; nur zum Messen, keine Pruefung) */
+static void t_dibtime(HWND h)
+{
+    HGLOBAL g = GlobalAlloc(GMEM_MOVEABLE | GMEM_ZEROINIT, 40 + 1024 + 160L * 120 * 3);
+    BYTE FAR *b = (BYTE FAR *)GlobalLock(g);
+    BITMAPINFOHEADER FAR *bi = (BITMAPINFOHEADER FAR *)b;
+    BYTE FAR *bits = b + 40 + 1024;
+    HDC dc = GetDC(h);
+    DWORD t;
+    WORD i, k;
+    char m[64];
+    for (i = 0; i < 256; i++) {
+        b[40 + i * 4] = (BYTE)(i * 7);
+        b[41 + i * 4] = (BYTE)(i * 3);
+        b[42 + i * 4] = (BYTE)i;
+    }
+    for (i = 0; i < 160 * 120 * 3U; i++)
+        bits[i] = (BYTE)(i * 13 + (i >> 8));
+    bi->biSize = 40;
+    bi->biWidth = 160;
+    bi->biHeight = 120;
+    bi->biPlanes = 1;
+    for (k = 8; k <= 24; k += 16) {
+        bi->biBitCount = k;
+        bi->biClrUsed = k == 8 ? 256 : 0;
+        t = GetTickCount();
+        for (i = 0; i < 10; i++)
+            StretchDIBits(dc, 0, 0, 160, 120, 0, 0, 160, 120, bits,
+                          (BITMAPINFO FAR *)bi, DIB_RGB_COLORS, SRCCOPY);
+        t = GetTickCount() - t;
+        wsprintf(m, "StretchDIBits %u Bit 10x", k);
+        res(m, 1, (long)t);
+    }
+    ReleaseDC(h, dc);
+    GlobalUnlock(g);
+    GlobalFree(g);
+}
+
 /* MMTEST P DATEI: Datei ueber MCI abspielen (ohne Pruefung, zum Ansehen) */
 static void t_play(LPSTR f)
 {
@@ -338,9 +398,13 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     if (cmd && (cmd[0] == 'P' || cmd[0] == 'p') && cmd[1] == ' ') {
         out("MMTEST - abspielen\r\n");
         t_play(cmd + 2);
+    } else if (cmd && (cmd[0] == 'T' || cmd[0] == 't')) {
+        out("MMTEST - Zeit StretchDIBits\r\n");
+        t_dibtime(h);
     } else if (cmd && (cmd[0] == 'A' || cmd[0] == 'a')) {
         out("MMTEST - MCI avivideo\r\n");
         t_avi(h);
+        t_cvid();
     } else if (cmd && (cmd[0] == 'C' || cmd[0] == 'c')) {
         out("MMTEST - MCI cdaudio\r\n");
         t_cd(h);
