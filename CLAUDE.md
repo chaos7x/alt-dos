@@ -880,6 +880,11 @@ Strg+Alt+Entf, TASKMGR /Q oder ExitWindows verloren. Nur
 apps/task_progman.c (ein `case`), reine Programmlogik, 286-tauglich.
 Prüfen: Nebeneinander, Strg+Alt+Entf -> Herunterfahren, PROGRAMM.INI.
 
+(109) GetKeyState nach Menüwahl (main, 18.12.2026): `kmsg_sync()` in
+gui/user.c, Aufruf in gui/menu.c vor WM_COMMAND (menu_track,
+TrackPopupMenu), Deklaration gui/gui.h. Reiner GUI-Code, 286-tauglich.
+Prüfen: Datei, Umschalt+B gehalten -> kein Dialog, PROGRAMM.INI.
+
 (109) Audio-CD neben leerer Wechselplatte (main 0f4b8e8 + e037c6c,
 18.12.2026, vom Nutzer am P3B-F mit ZIP und AIC7XXX gemeldet): Der
 CD-Spieler nahm die leere ZIP (meldete „nicht bereit“) für das
