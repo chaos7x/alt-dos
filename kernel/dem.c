@@ -733,7 +733,9 @@ unsigned long __far dem_cd_size(int d)
         if (b[1] == 'C' && b[2] == 'D' && b[3] == '0')
             n = r32(b + 80);
     }
-    return n;
+    return n == 0xFFFFFFFFUL ? 0 : n;   /* reine Audio-CD: kein PVD, der
+                                           Treiber kennt die Groesse nicht
+                                           (Datei-Manager zeigte 4 TB) */
 }
 
 static unsigned d_space(struct dem_req *q)

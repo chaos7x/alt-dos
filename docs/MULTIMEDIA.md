@@ -234,6 +234,17 @@ TOC; Datenspuren überspringt es. Die CD spielt nach dem Beenden weiter.
 Geprüft in 86Box `n386`: Spur 2 spielen, Wechsel auf Spur 3 in der
 Liste, Pause/Weiter, Ende der CD zurück auf die Übersicht.
 
+Fund des Nutzers (18.12.2026, P3B-F mit AIC7XXX, leeres ZIP-Laufwerk
+vor dem CD-ROM): CD-Spieler und CDPLAY nahmen das ZIP-Laufwerk, weil
+DosCdAudio auf einer leeren Wechselplatte erst `vol_present` prüfte und
+„nicht bereit“ meldete (für die Programme „CD-Laufwerk ohne CD“). Jetzt
+prüft der Kernel zuerst die Geräteart (FAPI_ERR_DENIED, wenn nicht
+2048er-Blöcke). Dazu zeigte der Datei-Manager bei einer reinen Audio-CD
+„0 KB von 4.294.967.294 KB frei“ (`dem_cd_size` gab die unbekannte
+Größe FFFFFFFFh des Treibers weiter) – jetzt 0, und der Datei-Manager
+verweist auf CD-Spieler/Medienwiedergabe. Nachgestellt und geprüft in
+86Box `n386` mit ZIP 250 an SCSI-ID 2 und der Test-CD an ID 3.
+
 Offen: Prüfung am ATAPI-CD in 86Box (dort fand IDE.SYS am `ide_isa`
 das Laufwerk nicht – noch nicht untersucht).
 
