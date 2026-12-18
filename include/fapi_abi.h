@@ -689,6 +689,9 @@ struct fapi_timer {
 #define VW_FULL             3       /* Sitzung ins Vollbild (Alt+Eingabe) */
 #define VW_FONT             4       /* 8x16-Zeichensatz der Codepage, 4096
                                        Byte nach DX (CX egal)             */
+#define VW_MOUSE            5       /* Maus im Fenster: CX = Sitzung |
+                                       Tasten (MOU_*) << 8, DX = Zeile << 8
+                                       | Spalte unter dem Zeiger         */
 #define FAPI_POWER          0x70    /* Energieverwaltung ueber APM (6.6,
                                        POWER.EXE): BX = PWR_*, CX = Puffer,
                                        DX = Groesse */
