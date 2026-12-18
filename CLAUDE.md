@@ -920,6 +920,11 @@ beiden anderen Teile nur, wenn 5.x den Code hat: Cache-Einträge
 segmentweise mit dem Cache (`bc_seg_add`, `bc_nmax`), CD-Vorauslesepuffer
 (kernel/cdra.c) erst nach dem ersten gelesenen Block, unter 4 MB 16 KB.
 286-tauglich. Prüfen: MEM vorher/nachher, Kopieren mit Maus und EDIT.
+(112) Access-2.0: Feld nach Auswahl aus der Aufklappliste leer (main
+5f9d59f, 18.12.2026, vom Nutzer gemeldet; setzt (99) voraus):
+gui/user.c `sw_nored` – SetWindowPos mit SWP_NOREDRAW lässt ShowWindow
+beim Zeigen/Verstecken nichts ungültig machen; Test R_MSG
+„USER.Expose.nr.*“ samt Soll. Reine C-Logik, 286-tauglich.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
