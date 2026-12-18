@@ -469,6 +469,35 @@ static void t_expose(HINSTANCE hi)
     MoveWindow(c, 80, 20, 50, 30, TRUE);
     upd("move.G", g);
     upd("move.P", p);
+    /* SWP_NOREDRAW: Access 2.0 versteckt sein Eingabefeld so und laesst
+       dessen Bild als Feldinhalt stehen - nichts wird ungueltig */
+    UpdateWindow(g); UpdateWindow(p); UpdateWindow(c); pump();
+    SetWindowPos(c, 0, 0, 0, 0, 0, SWP_HIDEWINDOW | SWP_NOREDRAW | SWP_NOMOVE |
+                 SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+    upd("nr.hide.G", g);
+    upd("nr.hide.P", p);
+    UpdateWindow(p); pump();
+    {
+        HDC dc = GetDC(p);
+        lg_hex("nr.hide.Bild", GetPixel(dc, 80, 20) & 0xFFFFFFL);
+        ReleaseDC(p, dc);
+    }
+    SetWindowPos(c, 0, 0, 0, 0, 0, SWP_SHOWWINDOW | SWP_NOREDRAW | SWP_NOMOVE |
+                 SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+    upd("nr.show.P", p);
+    upd("nr.show.C", c);
+    lg_yes("nr.show.sichtbar", IsWindowVisible(c));
+    UpdateWindow(c); pump();
+    {
+        HWND q = CreateWindow("R_Log", "", WS_POPUP | WS_BORDER,   /* wie die */
+                              100, 100, 60, 40, g, 0, hi, NULL);   /* Liste */
+        ShowWindow(q, SW_SHOWNA);
+        UpdateWindow(q); pump();
+        SetWindowPos(q, 0, 0, 0, 0, 0, SWP_HIDEWINDOW | SWP_NOREDRAW | SWP_NOMOVE |
+                     SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+        upd("nr.popup.G", g);
+        DestroyWindow(q);
+    }
     DestroyWindow(g);
     pump();
 }
