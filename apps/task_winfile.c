@@ -1997,6 +1997,11 @@ static void set_drive(short d)
         err("Laufwerk nicht bereit - kein Datentr\xE4ger eingelegt.");
         return;
     }
+    if (!FAPI_FAILED(DosQFSInfo(d, &fs)) && fs.bsize == 2048 && !fs.sectors) {
+        err("Keine Dateien auf dieser CD (Audio-CD?). Abspielen mit dem CD-Spieler "
+            "oder der Medienwiedergabe.");
+        return;
+    }
     if (FAPI_FAILED(DosSelectDisk(d))) {
         err("Fehler beim Ausw\xE4hlen des Laufwerks.");
         return;
