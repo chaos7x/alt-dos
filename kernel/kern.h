@@ -230,7 +230,7 @@ void __far vio_mou_reg(unsigned buttons);             /* Maus angemeldet       *
 void __far vio_mou_unreg(void);                           /* Maustreiber entladen */
 void __far vio_mou_event(unsigned buttons, int dx, int dy);  /* aus dem Interrupt */
 unsigned __far vio_mou_open(int s, int t);            /* -> Tasten, 0 = keine  */
-int __far vio_mou_read(int s, unsigned char *e);     /* 1 = Ereignis (3 Byte) */
+int __far vio_mou_read(int s, unsigned char *e);     /* 1 = Ereignis (10 Byte) */
 void __far vio_mou_show(int s, int on);
 int __far vio_paste(int take);                       /* Konsolenmaus: einfuegen */
 unsigned long __far vio_buf_lin(int s);               /* VioGetBuf: Pufferbasis */

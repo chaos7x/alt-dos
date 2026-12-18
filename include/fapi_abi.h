@@ -1155,11 +1155,18 @@ struct fapi_label {
                                        Warteschlange leer, Zeiger aus */
 #define FAPI_MOUREADEVENT   0x39    /* BX = struct fapi_mouevent, CX = MOU_WAIT
                                        (warten) | MOU_XY (8 Byte mit x, y)
+                                       | MOU_TIME (6.6: 10 Byte, dazu der
+                                       Takt beim Eintreffen, struct
+                                       fapi_mouevtime)
                                        -> 0 Ereignis, 1 keins (oder Signal) */
 #define MOU_WAIT            1
 #define MOU_XY              2       /* x/y: Grafik in Bildpunkten (12h
                                        640x480, 13h 320x200), Text im
                                        virtuellen Raster (8 je Spalte) */
+#define MOU_TIME            4       /* 6.6: mit x/y und Zeitpunkt (Takt
+                                       100 Hz, untere 16 Bit wie FAPI_QTICKS)
+                                       - Doppelklick nach dem Eintreffen,
+                                       nicht nach dem Abholen */
 #define FAPI_MOUSHOWPTR     0x3A    /* BX = 1 Zeiger zeigen, 0 verbergen */
 /* Zwischenablage des Kernels, fuer alle Sitzungen gemeinsam (auch die
    Konsolenmaus legt markierten Text hier ab). Zeilenende CR LF oder LF. */
@@ -1208,6 +1215,10 @@ struct fapi_mouevent {
     unsigned char  row, col;        /* Zelle, row FFh = ausserhalb      */
     unsigned char  rsv;
     unsigned short x, y;            /* nur mit MOU_XY                   */
+};
+struct fapi_mouevtime {             /* mit MOU_TIME (6.6)               */
+    struct fapi_mouevent e;
+    unsigned short time;            /* Takt beim Eintreffen (100 Hz)    */
 };
 #define MOU_LEFT            0x01
 #define MOU_RIGHT           0x02
