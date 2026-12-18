@@ -58,6 +58,8 @@ static unsigned lcanon(const char __far *in, char *out, int wild)
     }
     if (d >= NDRV || !drive_ok(d))
         return E_NOPATH;
+    if (rdr_drive(d))                   /* Redirector der Box: nur 8.3   */
+        return 0x7100;                  /* (Programme nehmen 4Eh usw.)   */
     if (*in == '\\' || *in == '/') {
         out[0] = (char)('A' + d);
         out[1] = ':';
@@ -526,6 +528,10 @@ void lfn_fn(struct frame __far *f)
         d = DL(f) ? DL(f) - 1 : cur_drv;
         if (!drive_ok(d)) {
             set_err(f, E_DRIVE);
+            return;
+        }
+        if (rdr_drive(d)) {
+            set_err(f, 0x7100);
             return;
         }
         scp(q.path, cdstab[d].path);

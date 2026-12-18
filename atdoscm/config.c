@@ -143,12 +143,23 @@ void config_box(unsigned drv)
 {
     static char path[] = "?:\\DOS\\MDOS\\CONFIG.SYS";
     unsigned n, line = 0;
-    u16 tb;
+    u16 tb, ps;
     u8 __far *p, __far *e, __far *z;
     path[0] = (char)('A' + drv);
     tb = mem_alloc_top(0x100);              /* 4 KB, nur waehrend des Lesens */
     if (!tb)
         return;
+    /* PSP fuer die INIT der Treiber wie SYSINIT: NDIS-Treiber lesen
+       PROTOCOL.INI und sprechen PROTMAN$ ueber Handles an */
+    ps = mem_alloc_top(0x10);
+    if (ps) {
+        for (n = 0; n < 0x100; n++)
+            B(ps, n) = 0;
+        W(ps, 0x00) = 0x20CD;
+        W(ps, 0x16) = ps;
+        psp_handles(ps, 0);
+        *(u16 *)(sda + SDA_PSP) = ps;
+    }
     n = read_file(path, tb, 0x1000);
     z = (u8 __far *)MK_FP(tb, n);
     for (p = (u8 __far *)MK_FP(tb, 0); p < z; p = e) {
@@ -181,6 +192,11 @@ void config_box(unsigned drv)
             if (q >= e || *q != '=')
                 msg_line(line);
         }
+    }
+    if (ps) {
+        close_all(ps);
+        *(u16 *)(sda + SDA_PSP) = 0;
+        mem_free(ps);
     }
     mem_free(tb);
 }

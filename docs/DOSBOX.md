@@ -1696,3 +1696,83 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   Sam & Max mit DOS/4GW 2.01a) und 86Box P3B-F (Boom 192 fps, DOOM 1.9).
   DOS/4GW 2.01a (Upload des Nutzers, nur zum Testen) lädt DOOM nur aus
   der LE-Datei ohne gebundenen 1.95 (Teil ab dem MZ-Stub bei 25214h).
+
+## Netzwerkkarte in der Box (VNE2000.SYS, 6.7 – vorgezogen in 6.6, 18.12.2026)
+
+Wunsch des Nutzers: DOS-Programme mit eigenem Netz sollen in der Box
+unverändert laufen – MS Network Client 3.0 mit NE2000.DOS, Packet
+Driver, IPX/ODI. Der Nutzer hat die 6.6-Freigabe dafür zurückgehalten.
+
+**Aufbau.** `VNE2000.SYS` (Box-Modul, `drivers/vne2000.c`, Diskette 5,
+`tools/treiber.def` Klasse BOX, nach dem Kartentreiber laden) bildet den
+DP8390 einer NE2000 nach, so weit ihn NE2000-Treiber benutzen (Seiten
+0–2, Remote-DMA über den Datenport auch als REP INSW/OUTSW, Empfangsring,
+Adressfilter, Reset, Adress-PROM; Verhalten wie die NE2000 von QEMU, nur
+gelesen). Jede Box, die die Ports anspricht (Vorgabe 300h, IRQ 3;
+Schalter `/P:` `/I:` `/N:` Karte des Kernels), bekommt eine eigene Karte
+mit 16 KB Speicher und eigener MAC; zwei Boxen gleichzeitig. Die Rahmen
+gehen über die neue Netz-Schnittstelle `DH_NETTAP` (43, `include/net.h`,
+`struct net_tap`) an die echte Karte – welcher Kartentreiber, ist egal.
+Ist ein Abnehmer angemeldet, verteilt der Kernel (`kernel/net.c`) nach
+der Zieladresse: AT-DOS, die Boxen, Rundruf/Mehrfach an beide; Rahmen
+zwischen AT-DOS und den Boxen reicht er direkt weiter, die Karte läuft
+dafür mit `NC_PROMISC`. Wortzugriffe und INS/OUTS auf den Datenport
+reicht der Monitor gebündelt an das Modul (`VDDF_WORDIO`, `VDD_INSB` ..
+`VDD_OUTSW` in `include/vdd.h`). Wartet die Box in INT 16h 00h auf eine
+Taste, kehrt der Monitor zurück, wenn das Modul einen IRQ zustellen will
+(`svc_redo`) – sonst beantwortete der MS Client während der
+Kennworteingabe kein ARP mehr. Box ohne `DEVICE=VNE2000.SYS` bleibt
+unverändert.
+
+**MS Network Client 3.0 in der Box** (Einrichtung): `DEVICE=IFSHLP.SYS`
+in der CONFIG.SYS der Box (`\DOS\MDOS\CONFIG.SYS`), `EMS_MEMORY_LIMIT=0`
+in der DOSBOX.INI (EMM386-Rahmen stört NEMM), NE2000 an 300h IRQ 3 in
+PROTOCOL.INI; Start in der Box mit `NET INITIALIZE`, `NETBIND`,
+`TCPTSR`, `TINYRFC`, `NMTSR`, `NET START` (ohne NET INITIALIZE scheitert
+NDISHLP.SYS beim Laden durch NET START, ohne NETBIND/NMTSR fehlt
+NetBIOS, Fehler 7361).
+
+**Was dafür an der Box geändert wurde:**
+- Kernel-Redirector (`kernel/redir.c` `fn_drive`): BOXSHELL hängt INT 2Fh
+  11xxh ein und rief für jedes Laufwerk den Kernel; Laufwerke eines
+  Redirectors in der Box (NET USE X:) bekamen „Datei nicht gefunden“.
+  Jetzt nur noch AT-DOS-Laufwerke (Maske `BOX_DRIVES`), sonst weiter in
+  der Kette – betraf auch echtes MS-DOS 6.22 in der Box. BOXSHELL hängt
+  in `cds_sync` nur noch eigene CDS-Einträge aus (`mine`).
+- ATDOSCM: das SDA liegt wie bei MS-DOS 5/6 bei DS:0320h
+  (`atdoscm/entry.asm` DOSHDR): IFSHLP.SYS liest WFP_START, THISCDS usw.
+  an festen Stellen und reichte sonst keine Dateiaufrufe weiter. Jede CDS
+  trägt von Anfang an „X:\\“ wie bei MS-DOS. Pfade auf Laufwerken eines
+  Redirectors (`RDR_PATH`) und UNC-Pfade gehen über INT 2Fh 11xxh an den
+  Redirector (`atdoscm/rdr.c`, DS = Datensegment mit dem SDA); Öffnen
+  ruft gleich 1116h wie MS-DOS `$OPEN`. Seek vom Ende (42h AL=2) fragt den
+  Redirector nur bei Freigabe „keine“/„Lesen verweigern“ (MS-DOS 4.0
+  HANDLE.ASM), sonst die Größe im SFT. 4A02h vergibt HMA (PROTMAN.DOS),
+  11xxh ohne Redirector davor endet mit Fehler 1, Treiber-INIT bekommt
+  einen PSP wie bei SYSINIT, `bint` ist wiedereintrittsfest (der
+  Redirector ruft zurück).
+- SFT-Eintrag 0 bleibt frei: bei MS-DOS hält ihn immer AUX. REDIR.EXE
+  fängt Handle-Aufrufe in INT 21h selbst ab und hielt eine lokale Datei
+  in SFT 0 für seine – `COPY X:DATEI C:` schrieb dann auf die Netzdatei.
+- 5701h löscht wie MS-DOS `$FILE_TIMES` „unverändert“ (40h) und setzt
+  „kein Datum beim Schließen“ (4000h).
+
+**Geprüft** (QEMU mit RTL8139 am tap, Samba 4 als Server): Packet
+Driver (NE2000.COM, mTCP DHCP/PING); MS-DOS 6.22 in der Box: NET
+VIEW/USE, DIR, TYPE, COPY in beide Richtungen, Dateidatum stimmt;
+eigener Box-Kern ATDOSCM: NET VIEW/USE/USE /DELETE, DIR, TYPE, COPY
+X:→C:, X:→X:, C:→X:, MD/RD/DEL auf X:; Box ohne Modul unverändert.
+86Box (Pflichtprüfung): `n386` (asus386, 386DX/40, 4 MB, ISA-NE2000 an
+320h/IRQ 10 als echte Karte, IDE): eigener Box-Kern ATDOSCM mit MS
+Client: NET USE X:, DIR, COPY X:→C:, TYPE, COPY C:→X: (Datei gleich),
+dabei AT-DOS und Box gleichzeitig per Ping erreichbar. Falle: 86Box
+filtert mit pcap auf die MAC-Adresse der Karte (`net_pcap.c`), Rahmen
+an die Box-MAC kommen trotz Promiscuous-Modus nie an (Fehler 53) – für
+den Test lokal den Filter auf `inbound` gestellt; echte Karten im
+Promiscuous-Modus betrifft das nicht. Außerdem pcap nicht auf einem
+tap ohne Besitzer (kein Träger), sondern auf einem veth-Paar.
+
+**Offen:** Dateien, die der eigene Box-Kern nach X: schreibt, bekommen
+das Datum 8.2.1982 (Uhrzeit stimmt) – unter MS-DOS 6.22 in der Box nicht.
+REDIR.EXE fragt dafür weder INT 21h 2Ah/2Ch, INT 2Fh 120Dh noch CLOCK$;
+Quelle noch nicht gefunden. IPX (NWLINK) noch nicht versucht.

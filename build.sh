@@ -389,7 +389,7 @@ wlink $LINK name $B/dstub.bin option map=$B/dstub.map \
 
 echo "Eigener Box-Kern (atdoscm/)"
 nasm -f obj atdoscm/entry.asm -o $B/cmentry.o
-for f in kern file fcb con exec dosint config lfn; do
+for f in kern file fcb con exec dosint config lfn rdr; do
     wcc -q -ms -0 -s -zl -zls -zp1 -d0 -os -wx -we -fo=$B/cm_$f.o atdoscm/$f.c
 done
 # Code und Daten getrennt (DOS=HIGH: Code in die HMA), als DOS-EXE gelinkt
@@ -398,7 +398,7 @@ done
 wlink option quiet format dos option nodefaultlibs \
       option map order clname CODE clname DATA clname BSS \
       name $B/atdoscm.exe option map=$B/atdoscm.map file $B/cmentry.o \
-      file $B/cm_kern.o file $B/cm_file.o file $B/cm_fcb.o file $B/cm_con.o file $B/cm_exec.o file $B/cm_dosint.o file $B/cm_config.o file $B/cm_lfn.o \
+      file $B/cm_kern.o file $B/cm_file.o file $B/cm_fcb.o file $B/cm_con.o file $B/cm_exec.o file $B/cm_dosint.o file $B/cm_config.o file $B/cm_lfn.o file $B/cm_rdr.o \
       2>&1 | grep -v W1014 || true
 python3 - $B/atdoscm.exe $B/atdoscm.sys $B/atdoscm.map <<'PYEOF'
 import struct, sys
@@ -453,7 +453,7 @@ done
 
 echo "Treiber"
 nasm -f obj -DCPU386 drivers/dcrt0.asm -o $B/dcrt0.o
-for t in aha154x ahci aic7xxx ide mouse ncr5380 ncr8xx rtl8139 pcnet e1000 e100 tulip rhine epic dp83815 sb16 vcom vsb vems vega vmouse vioblk vioscsi vioser viorng vioball vionet uhci mga w32 cirrus emu387; do
+for t in aha154x ahci aic7xxx ide mouse ncr5380 ncr8xx rtl8139 pcnet e1000 e100 tulip rhine epic dp83815 sb16 vcom vsb vems vega vmouse vne2000 vioblk vioscsi vioser viorng vioball vionet uhci mga w32 cirrus emu387; do
     wcc $KCFLAGS -zu -fo=$B/drv_$t.o drivers/$t.c
     python3 tools/initcheck.py -q --near-ok --roots init_ --seg ITEXT $B/drv_$t.o || exit 1
     wlink $LINK name $B/drv_$t.bin option map=$B/drv_$t.map \
@@ -692,7 +692,7 @@ HDSYS3=""
 # UEXT2.EXE auf Diskette 1 (SETUP formatiert HPFS-Partitionen aus FDISK,
 # FORMAT /FS:EXT2 von der Notfalldiskette, Wunsch des Nutzers); dafuer
 # kam die CA-Liste CACERT.PEM (TLS, MPL-2.0) hierher
-HDSYS5="$B/task_net1.exe NET1.EXE  $B/task_regsrv.exe REGSRV.EXE  $B/ifs_ext2.ifs EXT2.IFS  $B/ifs_exfat.ifs EXFAT.IFS  $B/task_uexfat.exe UEXFAT.EXE  $B/drv_w32.sys W32.SYS  $B/drv_cirrus.sys CIRRUS.SYS  $B/drv_emu387.sys EMU387.SYS  $B/cacert.pem CACERT.PEM"
+HDSYS5="$B/task_net1.exe NET1.EXE  $B/task_regsrv.exe REGSRV.EXE  $B/ifs_ext2.ifs EXT2.IFS  $B/ifs_exfat.ifs EXFAT.IFS  $B/task_uexfat.exe UEXFAT.EXE  $B/drv_w32.sys W32.SYS  $B/drv_cirrus.sys CIRRUS.SYS  $B/drv_emu387.sys EMU387.SYS  $B/drv_vne2000.sys VNE2000.SYS  $B/cacert.pem CACERT.PEM"
 HDSYS4="$B/net_wd8003.sys WD8003.SYS  $B/net_3c503.sys 3C503.SYS  $B/net_3c509.sys 3C509.SYS  $B/net_pcnetisa.sys PCNETISA.SYS  $B/drv_e100.sys E100.SYS  $B/drv_tulip.sys TULIP.SYS  $B/drv_rhine.sys RHINE.SYS  $B/drv_epic.sys EPIC.SYS  $B/drv_dp83815.sys DP83815.SYS  $B/drv_uhci.sys UHCI.SYS  $B/drv_vioser.sys VIOSER.SYS  $B/task_qemuga.exe QEMUGA.EXE  $B/drv_viorng.sys VIORNG.SYS  $B/drv_vioball.sys VIOBAL.SYS  $B/drv_mga.sys MGA.SYS"
 # Symbole der eigenen GUI-Programme (eigene Zeichnungen, tools/mkicons.py)
 # im Windows-Verzeichnis \DOS (dort auch PROGRAMM.INI, die Einstellungen von

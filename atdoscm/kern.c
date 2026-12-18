@@ -11,10 +11,8 @@
 #include "cm.h"
 
 /* ---- Daten -------------------------------------------------------------- */
-u8  sda[0x80];                  /* Swappable Data Area wie MS-DOS 4.0    */
+/* sda (Swappable Data Area wie MS-DOS 4.0) in entry.asm, Segment SDASEG */
 #define SDA_INDOS   1
-#define SDA_DTA     0x0C
-#define SDA_PSP     0x10
 #define SDA_RET     0x14
 #define SDA_DRIVE   0x16
 #define SDA_BREAK   0x17
@@ -64,6 +62,8 @@ int drive_ok(unsigned d)
     u16 m;
     if (d >= NDRV)
         return 0;
+    if (rdr_drive(d))                   /* Redirector der Box (rdr.c)    */
+        return 1;
     m = d < 16 ? drives_lo : drives_hi;
     if (m & (1u << (d & 15)))
         goto cds;                       /* CDS auch hier anlegen: sonst
@@ -303,7 +303,10 @@ static void mem_fn(struct frame __far *f)
             set_err(f, e);
             if (e == E_NOMEM)
                 f->bx = big;
-        }
+        } else                          /* Besitzer = aktueller PSP wie  */
+            MO(f->es - 1) = cur_psp();  /* MS-DOS ($SETBLOCK): NET.EXE
+                                           nimmt so den freien Block ueber
+                                           seinem Programm (oben geladen) */
         break;
     case 0x58:
         switch (AL(f)) {
@@ -450,6 +453,8 @@ struct frame __far *int21_c(struct frame __far *f)
         W(p, 0x30) = FP_SEG(f);         /* wie MS-DOS (DISP.ASM): dorthin */
     }                                   /* kehrt das Ende eines Kindes   */
     f->fl &= ~FL_CF;
+    if (ah > 0x0C && sda[SDA_INDOS] == 1)
+        net_crit();                     /* wie MS-DOS DSKROUT: INT 2Ah 82h */
     switch (ah) {
     case 0x00:
         if (f->cs != cur_psp())         /* MS-DOS $ABORT: CS ist nicht   */
@@ -609,7 +614,7 @@ struct frame __far *int21_c(struct frame __far *f)
         if (AL(f) == 6) {               /* SDA                           */
             f->ds = kseg;
             f->si = (u16)sda;
-            f->cx = sizeof(sda);
+            f->cx = SDA_SIZE;
             f->dx = 0x18;
         } else if (AL(f) == 0x0A) {     /* erweiterten Fehler setzen     */
             *(u16 *)(sda + SDA_EXTERR) = W(f->ds, f->dx);
@@ -874,6 +879,12 @@ void cm_main(void)
     *(u16 *)(LOL + 0x0A) = kseg;
     *(u16 *)(LOL + 0x10) = 512;
     *(u16 *)(LOL + 0x16) = (u16)cdstab;
+    for (d = 0; d < NDRV; d++) {        /* wie MS-DOS: jeder Eintrag hat */
+        cdstab[d].path[0] = (char)('A' + d);    /* "X:\" (Flags 0): IFSHLP */
+        cdstab[d].path[1] = ':';        /* setzt bei NET USE nur Flags   */
+        cdstab[d].path[2] = '\\';       /* und Zeiger, Pfade gehen dann   */
+        cdstab[d].bsoff = 2;            /* als "X:\..." an den Client    */
+    }
     *(u16 *)(LOL + 0x18) = kseg;
     LOL[0x20] = 0;
     LOL[0x63] = 0;                      /* UMBs getrennt                 */

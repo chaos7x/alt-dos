@@ -429,6 +429,27 @@ static unsigned e0_std(unsigned h, u16 seg, u16 off, unsigned n)
     return r.ax;
 }
 
+/* geladener Zeichentreiber hinter SFT s: Anforderung cmd (3 IOCTL lesen,
+   4 lesen, 8 schreiben, 12 IOCTL schreiben, 13/14 OPEN/CLOSE) wie DOS;
+   -> uebertragene Bytes, st = Statuswort */
+static u8 ex_rq[0x16];
+unsigned ext_io(struct sft *s, unsigned cmd, u16 seg, u16 off, unsigned n, u16 *st)
+{
+    u16 ds = (u16)(s->dev >> 16), dof = (u16)s->dev;
+    unsigned i;
+    for (i = 0; i < sizeof(ex_rq); i++)
+        ex_rq[i] = 0;
+    ex_rq[0] = cmd >= 13 ? 0x0D : 0x16;
+    ex_rq[2] = (u8)cmd;
+    W(kseg, (u16)ex_rq + 0x0E) = off;
+    W(kseg, (u16)ex_rq + 0x10) = seg;
+    W(kseg, (u16)ex_rq + 0x12) = n;
+    devcall(ds, W(ds, dof + 6), W(ds, dof + 8), (u16)ex_rq);
+    if (st)
+        *st = W(kseg, (u16)ex_rq + 3);
+    return cmd >= 13 ? 0 : W(kseg, (u16)ex_rq + 0x12);
+}
+
 unsigned dev_read(int d, struct sft *s, u16 seg, u16 off, unsigned n)
 {
     unsigned i;
@@ -468,6 +489,8 @@ unsigned dev_read(int d, struct sft *s, u16 seg, u16 off, unsigned n)
             B(seg, off + i) = (u8)c;
         }
         return i;
+    case DV_EXT:
+        return ext_io(s, 4, seg, off, n, 0);
     default:
         return 0;
     }
@@ -515,6 +538,8 @@ unsigned dev_write(int d, struct sft *s, u16 seg, u16 off, unsigned n)
             bint(0x14, &r);
         }
         return n;
+    case DV_EXT:
+        return ext_io(s, 8, seg, off, n, 0);
     default:
         return n;
     }

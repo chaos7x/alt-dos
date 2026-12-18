@@ -75,6 +75,13 @@ Ein Packet Driver (INT 60h-Schnittstelle von FTP Software) für die
 DOS-Boxen kommt später obendrauf: eine Box bekommt eigene Ethertypen oder
 alle Rahmen, die TCPIP.SYS nicht für sich nimmt.
 
+Zweiter Abnehmer (6.6, 18.12.2026): `DH_NETTAP` (43, `struct net_tap`)
+hängt `VNE2000.SYS`, die virtuelle NE2000 der DOS-Boxen, an eine Karte.
+Der Kernel verteilt Empfang nach der Zieladresse (AT-DOS, Boxen, Rundruf
+an beide), die Karte läuft dafür mit `NC_PROMISC`; Senden der Boxen geht
+über `DH_NETSEND`, Rahmen zwischen AT-DOS und Boxen ohne Karte. Einzelheiten
+`docs/DOSBOX.md` „Netzwerkkarte in der Box“.
+
 ## Wo die Protokolle laufen
 
 Im IRQ nur kopieren und `net_kick` (Merker setzen). Die eigentliche

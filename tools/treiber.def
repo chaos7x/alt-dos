@@ -148,6 +148,11 @@ DEVICE=VSB.SYS
 DEVICE=VEMS.SYS
 @treiber VMOUSE.SYS BOX AN
 DEVICE=VMOUSE.SYS
+@treiber VNE2000.SYS BOX HAND
+REM Netzwerkkarte NE2000 in jeder DOS-Box (MS Network Client, Packet
+REM Driver, IPX): eigene MAC je Box, Rahmen ueber die Karte des Kernels
+REM (nach dem Kartentreiber laden). /P:300 Port, /I:3 IRQ (2-7), /N:0 Karte
+REM DEVICE=VNE2000.SYS
 
 @abschnitt IFS
 @treiber ISO9660.IFS IFS AN

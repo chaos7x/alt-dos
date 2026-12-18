@@ -13,7 +13,7 @@ struct dem_req q;
 extern u8 sys_drv;                       /* kern.c: Startlaufwerk         */
 
 /* SFT: Kopf (Fernzeiger auf die naechste Tabelle, Zahl) + Eintraege */
-extern u8 sft_area[];                   /* entry.asm (DOSHDR)            */
+extern u8 sft_area[];                   /* entry.asm (BSS)               */
 extern u16 fast_table[];
 struct sft *sftab;
 u16 sft_head(void) { return (u16)sft_area; }
@@ -134,7 +134,8 @@ static char upc(char c)
 /* in (Box) -> out "X:\A\B" (gross, 8.3, . und .. aufgeloest); 0 oder Fehler */
 static int canon8(const char __far *in, char *out, unsigned *drv)
 {
-    unsigned d = cur_drv, o, n, e, dot;
+    const char *cp;
+    unsigned d = cur_drv, o, n, e, dot, root = 2;
     char c;
     if (in[0] && in[1] == ':') {
         d = (unsigned)(upc(in[0]) - 'A');
@@ -144,14 +145,19 @@ static int canon8(const char __far *in, char *out, unsigned *drv)
         return E_NOPATH;                /* wie MS-DOS bei Dateiaufrufen  */
     if (drv)
         *drv = d;
+    rdr_d = 0xFF;
+    cp = cdstab[d].path;
+    if (rdr_drive(d)) {                 /* Redirector der Box (rdr.c)    */
+        rdr_d = (u8)d;                  /* CDS-Text "X:\" (IFSHLP) oder */
+        root = rdr_root(cp);            /* "\\SERVER\FREIGABE"          */
+    }
     if (*in == '\\' || *in == '/') {
-        out[0] = (char)('A' + d);
-        out[1] = ':';
-        out[2] = 0;
-        o = 2;
+        for (o = 0; o < root; o++)
+            out[o] = root == 2 ? (o ? ':' : (char)('A' + d)) : cp[o];
+        out[o] = 0;
     } else {
-        for (o = 0; cdstab[d].path[o] && o < 66; o++)
-            out[o] = cdstab[d].path[o];
+        for (o = 0; cp[o] && o < 66; o++)
+            out[o] = cp[o];
         if (out[o - 1] == '\\')
             o--;                        /* Stamm "X:\" -> "X:"           */
         out[o] = 0;
@@ -168,9 +174,9 @@ static int canon8(const char __far *in, char *out, unsigned *drv)
         if (in[0] == '.' && in[1] == '.' &&
             (in[2] == 0 || in[2] == '\\' || in[2] == '/')) {
             in += 2;
-            while (o > 2 && out[o - 1] != '\\')
+            while (o > root && out[o - 1] != '\\')
                 o--;
-            if (o > 2)
+            if (o > root)
                 o--;
             out[o] = 0;
             continue;
@@ -199,9 +205,9 @@ static int canon8(const char __far *in, char *out, unsigned *drv)
             o--;                        /* "NAME." -> "NAME"             */
         out[o] = 0;
     }
-    if (o == 2) {
-        out[2] = '\\';
-        out[3] = 0;
+    if (o == root) {
+        out[o] = '\\';
+        out[o + 1] = 0;
     }
     return 0;
 }
@@ -263,7 +269,8 @@ int canon(const char __far *in, char *out, unsigned *drv)
 {
     static char tmp[DEM_PATHLEN];
     int e;
-    if (is_long(in)) {
+    unsigned d = in[0] && in[1] == ':' ? (unsigned)(upc(in[0]) - 'A') : cur_drv;
+    if (!rdr_drive(d) && is_long(in)) {
         e = lfn_canon(in, tmp);
         if (e)
             return e;
@@ -274,6 +281,8 @@ int canon(const char __far *in, char *out, unsigned *drv)
         cfg_redirect(out);
     return e;
 }
+
+static u32 ext_dev;                     /* Treffer von dev_of (DV_EXT)   */
 
 /* letzter Teil des Pfads ein Geraetename? -> DV_xx oder -1 */
 int dev_of(const char *path)
@@ -298,7 +307,41 @@ int dev_of(const char *path)
         if (i == 8)
             return (int)k;
     }
+    /* geladene Zeichentreiber (Box-CONFIG.SYS: PROTMAN$, MS2000$ ...) -
+       Kette ab NUL wie MS-DOS, die eigenen Koepfe kennt devdef schon */
+    {
+        u32 p = *(u32 *)(lol_ptr() + 0x22);    /* NUL der LoL: NET.EXE
+                                       haengt seine Treiber dort ein */
+        for (k = 0; k < 64 && (u16)p != 0xFFFF; k++) {
+            u16 sg = (u16)(p >> 16), o = (u16)p;
+            if (sg != kseg && (W(sg, o + 4) & 0x8000)) {
+                for (i = 0; i < 8; i++) {
+                    char c = b[i] == '.' ? 0 : b[i];
+                    char n = (char)B(sg, o + 10 + i);
+                    if (n == ' ') {
+                        if (c)
+                            break;
+                        i = 8;
+                        break;
+                    }
+                    if (c != n)
+                        break;
+                }
+                if (i == 8) {
+                    ext_dev = p;
+                    return DV_EXT;
+                }
+            }
+            p = ((u32)W(sg, o + 2) << 16) | W(sg, o);
+        }
+    }
     return -1;
+}
+
+/* Attribut des Geraets hinter SFT s (eigener oder geladener Kopf) */
+u16 sft_dattr(int s)
+{
+    return W((u16)(sftab[s].dev >> 16), (u16)sftab[s].dev + 4);
 }
 
 /* ---- SFT und JFT -------------------------------------------------------- */
@@ -325,7 +368,12 @@ void file_init(void)
 static int sft_new(void)
 {
     int s;
-    for (s = 0; s < NSFT; s++)
+    /* Eintrag 0 bleibt frei: bei MS-DOS haelt ihn immer AUX (Handle 3
+       der ersten Shell). REDIR.EXE (MS Client) faengt Handle-Aufrufe in
+       INT 21h selbst ab und hielt eine Datei in SFT 0 fuer seine eigene -
+       Seek/Schreiben auf die lokale Zieldatei von COPY X: C: landeten auf
+       der Netzdatei. */
+    for (s = 1; s < NSFT; s++)
         if (!sftab[s].refs) {
             u8 *p = (u8 *)&sftab[s];
             unsigned i;
@@ -351,6 +399,8 @@ int hnd_sft(unsigned h)
     b = jft(p)[h];
     if (b >= NSFT || !sftab[b].refs)
         return -1;
+    *(u16 *)(sda + SDA_SFT) = (u16)&sftab[b];   /* THISSFT wie MS-DOS  */
+    *(u16 *)(sda + SDA_SFT + 2) = kseg;         /* (SFFromHandle)      */
     return b;
 }
 
@@ -379,10 +429,19 @@ static int sft_dev(int d, unsigned mode)
     sftab[s].mode = mode;
     sftab[s].flags = 0x80 | 0x40 | (d == DV_CON ? 0x13 : d == DV_NUL ? 0x04 :
                                     d == DV_CLOCK ? 0x08 : 0);
-    sftab[s].dev = ((u32)kseg << 16) | (u16)&devs[d];
     sftab[s].hnd = (u16)d;
-    for (i = 0; i < 8; i++)
-        sftab[s].name[i] = devdef[d].name[i];
+    if (d == DV_EXT) {                  /* geladener Treiber             */
+        u16 sg = (u16)(ext_dev >> 16), o = (u16)ext_dev;
+        sftab[s].dev = ext_dev;
+        for (i = 0; i < 8; i++)
+            sftab[s].name[i] = (char)B(sg, o + 10 + i);
+        if (W(sg, o + 4) & 0x0800)      /* OPEN/CLOSE (13/14) gewuenscht */
+            ext_io(&sftab[s], 13, 0, 0, 0, 0);
+    } else {
+        sftab[s].dev = ((u32)kseg << 16) | (u16)&devs[d];
+        for (i = 0; i < 8; i++)
+            sftab[s].name[i] = devdef[d].name[i];
+    }
     for (; i < 11; i++)
         sftab[s].name[i] = ' ';
     sftab[s].psp = cur_psp();
@@ -390,6 +449,7 @@ static int sft_dev(int d, unsigned mode)
 }
 
 #define IS_DEV(s)   (sftab[s].flags & 0x80)
+#define IS_NET(s)   ((sftab[s].flags & 0x8080) == 0x8000)
 
 /* Name "X:\DIR\NAME.EXT" -> 11 Zeichen FCB-Form */
 static void fcbname(const char *p, char *o)
@@ -424,6 +484,13 @@ int open_path(const char *path, unsigned mode, unsigned act, unsigned attr, unsi
     }
     if ((s = sft_new()) < 0)
         return -E_NOHANDLES;
+    if (RDR_PATH(path)) {                 /* Redirector der Box (rdr.c)    */
+        if ((i = rdr_open(s, path, mode, act, attr, res)) != 0) {
+            sftab[s].refs = 0;
+            return -(int)i;
+        }
+        return s;
+    }
     for (i = 0; path[i] && i < DEM_PATHLEN - 1; i++)
         q.path[i] = path[i];
     q.path[i] = 0;
@@ -455,10 +522,17 @@ void sft_close(int s)
     struct sft *f = &sftab[s];
     if (!f->refs)
         return;
+    if (IS_NET(s)) {                    /* Redirector zaehlt selbst      */
+        rdr_close(f);
+        return;
+    }
     if (--f->refs)
         return;
-    if (IS_DEV(s))
+    if (IS_DEV(s)) {
+        if (f->hnd == DV_EXT && (sft_dattr(s) & 0x0800))
+            ext_io(f, 14, 0, 0, 0, 0);
         return;
+    }
     q.handle = f->hnd;
     q.mode = f->mode;
     q.flags = (f->flags & 0x4000) ? DEM_F_TIME : 0;
@@ -533,6 +607,11 @@ unsigned h_read(unsigned h, u16 seg, u16 off, unsigned n, unsigned *err)
         return dev_read(f->hnd, f, seg, off, n);
     if (!n)
         return 0;
+    if (IS_NET(s)) {
+        unsigned c;
+        *err = rdr_rw(f, 0, seg, off, n, &c);
+        return c;
+    }
     if (n < RC_SIZE / 2) {              /* klein: ueber den Lesepuffer    */
         unsigned i, k, c, done = 0;     /* (ganz liefern - weniger heisst */
         while (done < n) {              /* fuer Programme Dateiende)      */
@@ -595,6 +674,11 @@ unsigned h_write(unsigned h, u16 seg, u16 off, unsigned n, unsigned *err)
     }
     if (IS_DEV(s))
         return dev_write(f->hnd, f, seg, off, n);
+    if (IS_NET(s)) {
+        unsigned c;
+        *err = rdr_rw(f, 1, seg, off, n, &c);
+        return c;
+    }
     q.handle = f->hnd;
     q.pos = f->pos;
     q.size = f->size;
@@ -922,7 +1006,7 @@ static void ioctl_fn(struct frame __far *f)
         case 0x00:
             f->dx = sftab[s].flags & 0xFF;
             if (IS_DEV(s))
-                f->dx |= devs[sftab[s].hnd].attr & 0xFF00;
+                f->dx |= sft_dattr(s) & 0xFF00;
             break;
         case 0x01:
             if (IS_DEV(s))
@@ -938,13 +1022,24 @@ static void ioctl_fn(struct frame __far *f)
             AL(f) = 0xFF;
             break;
         case 0x0A:                      /* Handle fern? lokal: Flags     */
-            f->dx = IS_DEV(s) ? devs[sftab[s].hnd].attr : sftab[s].flags;
+            f->dx = IS_DEV(s) ? sft_dattr(s) : sftab[s].flags;
             break;
         case 0x02:                      /* EMMXXXX0 u. a.: nichts        */
         case 0x03:
-            if (!IS_DEV(s) || !(devs[sftab[s].hnd].attr & 0x4000)) {
+            if (!IS_DEV(s) || !(sft_dattr(s) & 0x4000)) {
                 set_err(f, E_FUNC);
                 return;
+            }
+            if (sftab[s].hnd == DV_EXT) {   /* IOCTL-Lesen/-Schreiben 3/12 */
+                u16 st;                     /* (PROTMAN$ der NDIS-Treiber) */
+                unsigned n = ext_io(&sftab[s], AL(f) == 2 ? 3 : 12,
+                                    f->ds, f->dx, f->cx, &st);
+                if (st & 0x8000) {
+                    set_err(f, 0x13 + (st & 0xFF));
+                    return;
+                }
+                f->ax = n;
+                break;
             }
             f->ax = 0;
             break;
@@ -983,10 +1078,10 @@ static void ioctl_fn(struct frame __far *f)
             r.ax = 0x200B;
             r.cx = d;
             bint(0xE0, &r);
-            f->dx = r.ax == 0x5AD8 || net_drive(d) ? 0x1000 : 0x08C2;
+            f->dx = r.ax == 0x5AD8 || net_drive(d) || rdr_drive(d) ? 0x1000 : 0x08C2;
             break;
         }
-        if (net_drive(d)) {             /* NET USE: wie MS-DOS mit Redirector */
+        if (net_drive(d) || rdr_drive(d)) {     /* NET USE: wie MS-DOS mit */
             set_err(f, E_FUNC);         /* (MSD: 4408h scheitert -> fern) */
             break;
         }
@@ -1106,6 +1201,20 @@ void file_fn(struct frame __far *f)
             f->ax = 0xFFFF;
             return;
         }
+        if (rdr_drive(d)) {             /* Redirector (rdr.c)            */
+            struct rregs r;
+            if ((e = rdr_space(d, &r)) != 0) {
+                set_err(f, e);
+                f->fl &= ~FL_CF;
+                f->ax = 0xFFFF;
+                return;
+            }
+            f->ax = r.ax;
+            f->bx = r.bx;
+            f->cx = r.cx;
+            f->dx = r.dx;
+            return;
+        }
         q.drive = d;
         if (dem(DEM_SPACE)) {
             set_err(f, q.err ? q.err : E_DRIVE);
@@ -1133,6 +1242,33 @@ void file_fn(struct frame __far *f)
     case 0x39: case 0x3A: case 0x3B:
         if (!path_arg(f, f->ds, f->dx, p1))
             return;
+        if (RDR_PATH(p1)) {               /* Redirector: 1103h/1101h/1105h */
+            struct rregs r;
+            d = rdr_d;
+            if (AH(f) == 0x3A) {
+                for (n = 0; p1[n] && p1[n] == cdstab[d].path[n]; n++)
+                    ;
+                if (!p1[n] && !cdstab[d].path[n]) {
+                    set_err(f, E_CURDIR);
+                    return;
+                }
+            }
+            e = rdr_path(AH(f) == 0x39 ? 0x1103 : AH(f) == 0x3A ? 0x1101 : 0x1105,
+                         p1, 0, 0, &r);
+            if (e) {
+                set_err(f, e);
+                return;
+            }
+            if (AH(f) == 0x3B) {        /* wie MS-DOS: Pfad in die CDS,  */
+                for (n = 0; p1[n] && n < 66; n++)   /* ohne Backslash am */
+                    cdstab[d].path[n] = p1[n];      /* Ende             */
+                if (n > rdr_root(p1) && cdstab[d].path[n - 1] == '\\')
+                    n--;
+                cdstab[d].path[n] = 0;
+                cdstab[d].bsoff = rdr_root(cdstab[d].path);
+            }
+            return;
+        }
         cpy(q.path, p1);
         if (AH(f) == 0x3B) {
             if (p1[3] && dem(DEM_CHDIR)) {
@@ -1165,12 +1301,15 @@ void file_fn(struct frame __far *f)
         }
         q.drive = d;                    /* Medium pruefen wie MS-DOS     */
         q.path[0] = 0;
-        if (!net_drive(d) && dem(DEM_MEDIA)) {  /* (PATH.ASM: "utilities */
-            set_err(f, q.err);          /* using GetCurrentDir to do     */
-            return;                     /* media check", WINFILE)        */
+        if (!net_drive(d) && !rdr_drive(d) && dem(DEM_MEDIA)) {  /* (PATH.ASM: */
+            set_err(f, q.err);          /* "utilities using GetCurrentDir */
+            return;                     /* to do media check", WINFILE)  */
         }
-        for (n = 0; cdstab[d].path[3 + n]; n++)
-            B(f->ds, f->si + n) = (u8)cdstab[d].path[3 + n];
+        e = rdr_drive(d) ? rdr_root(cdstab[d].path) : cdstab[d].bsoff;
+        n = 0;
+        if (e < 64 && cdstab[d].path[e])
+            for (; cdstab[d].path[e + 1 + n] && e + 1 + n < 67; n++)
+                B(f->ds, f->si + n) = (u8)cdstab[d].path[e + 1 + n];
         B(f->ds, f->si + n) = 0;
         f->ax = 0x0100;
         return;
@@ -1245,6 +1384,12 @@ void file_fn(struct frame __far *f)
             set_err(f, E_NOPATH);
             return;
         }
+        if (RDR_PATH(p1)) {
+            struct rregs r;
+            if ((e = rdr_path(0x1113, p1, 0, 0, &r)) != 0)
+                set_err(f, e);
+            return;
+        }
         cpy(q.path, p1);
         if (dem(DEM_DELETE))
             set_err(f, q.err);
@@ -1258,8 +1403,19 @@ void file_fn(struct frame __far *f)
         p = ((u32)f->cx << 16) | f->dx;
         if (AL(f) == 1)
             p += sftab[s].pos;
-        else if (AL(f) == 2) {
-            if (!IS_DEV(s)) {           /* Groesse frisch (andere Handles) */
+        else if (AL(f) == 2 && IS_NET(s) && !(sftab[s].mode & 0x8000) &&
+                 ((sftab[s].mode & 0x70) == 0x40 || (sftab[s].mode & 0x70) == 0x30)) {
+            /* Redirector: 1121h wie MS-DOS $LSEEK nur bei "deny none" und
+               "deny read" (andere sehen die Groesse sonst nicht); sonst
+               wie lokal ueber die Groesse in der SFT - MS Client 3.0
+               setzt nach 1121h die Position spaeter noch einmal (COPY von
+               X: las danach nichts mehr) */
+            if ((e = rdr_seekend(&sftab[s], p, &p)) != 0) {
+                set_err(f, e);
+                return;
+            }
+        } else if (AL(f) == 2) {
+            if (!IS_DEV(s) && !IS_NET(s)) { /* Groesse frisch (andere Handles) */
                 q.handle = sftab[s].hnd;
                 q.size = sftab[s].size;
                 if (!dem(DEM_SIZE))
@@ -1280,6 +1436,14 @@ void file_fn(struct frame __far *f)
             return;
         if (dev_of(p1) >= 0) {
             f->cx = 0;
+            return;
+        }
+        if (RDR_PATH(p1) && AL(f) <= 1) { /* 110Fh / 110Eh                 */
+            struct rregs r;
+            if ((e = rdr_path(AL(f) ? 0x110E : 0x110F, p1, 0, f->cx, &r)) != 0)
+                set_err(f, e);
+            else if (!AL(f))
+                f->cx = r.ax;
             return;
         }
         cpy(q.path, p1);
@@ -1323,6 +1487,13 @@ void file_fn(struct frame __far *f)
     case 0x4E:
         if (!path_arg(f, f->ds, f->dx, p1))
             return;
+        if (RDR_PATH(p1)) {               /* 111Bh                         */
+            if ((e = rdr_find(1, p1, f->cx, 0, 0)) != 0)
+                set_err(f, e);
+            else
+                find_out(dta_seg, dta_off);
+            return;
+        }
         cpy(q.path, p1);
         q.attr = f->cx;
         if (dem(DEM_FINDFIRST)) {
@@ -1332,6 +1503,13 @@ void file_fn(struct frame __far *f)
         find_out(dta_seg, dta_off);
         return;
     case 0x4F:
+        if (B(dta_seg, dta_off) & 0x80) {       /* Suche im Netz (111Ch) */
+            if ((e = rdr_find(0, 0, 0, dta_seg, dta_off)) != 0)
+                set_err(f, e);
+            else
+                find_out(dta_seg, dta_off);
+            return;
+        }
         for (n = 0; n < 21; n++)
             q.find[n] = B(dta_seg, dta_off + n);
         if (dem(DEM_FINDNEXT)) {
@@ -1343,6 +1521,14 @@ void file_fn(struct frame __far *f)
     case 0x56:
         if (!path_arg(f, f->ds, f->dx, p1) || !path_arg(f, f->es, f->di, p2))
             return;
+        if (RDR_PATH(p1) || RDR_PATH(p2)) {
+            struct rregs r;
+            if (!RDR_PATH(p1) || !RDR_PATH(p2))
+                set_err(f, 0x11);       /* nicht dasselbe Geraet         */
+            else if ((e = rdr_path(0x1111, p1, p2, 0, &r)) != 0)
+                set_err(f, e);
+            return;
+        }
         cpy(q.path, p1);
         cpy(q.path2, p2);
         if (dem(DEM_RENAME))
@@ -1359,7 +1545,9 @@ void file_fn(struct frame __far *f)
         } else if (AL(f) == 1) {
             sftab[s].time = f->cx;
             sftab[s].date = f->dx;
-            sftab[s].flags |= 0x4000;
+            /* wie MS-DOS $FILE_TIMES: "kein Datum beim Schliessen" setzen
+               und "unveraendert" loeschen (Redirectoren lesen die Bits) */
+            sftab[s].flags = (sftab[s].flags & ~0x40) | 0x4000;
         } else if (AL(f) == 2 || AL(f) == 3) {
             /* erweiterte Attribute (DOS 4.0): wie dessen EXTATTR.ASM eine
                leere Liste - COMMAND.COM 4.0 fragt so die Codepage einer
@@ -1381,6 +1569,12 @@ void file_fn(struct frame __far *f)
         }
         if (IS_DEV(s))
             return;
+        if (IS_NET(s)) {
+            if ((e = rdr_lock(&sftab[s], AL(f), ((u32)f->cx << 16) | f->dx,
+                              ((u32)f->si << 16) | f->di)) != 0)
+                set_err(f, e);
+            return;
+        }
         q.handle = sftab[s].hnd;
         q.pos = ((u32)f->cx << 16) | f->dx;
         q.count = ((u32)f->si << 16) | f->di;

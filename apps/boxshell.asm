@@ -1232,6 +1232,7 @@ cds_sync:
         mov     byte [es:di+3], 0
         mov     word [es:di+43h], 0C000h    ; Netz + physisch
         mov     word [es:di+4Fh], 2     ; Stamm-Backslash
+        mov     byte [mine+si], 1
         jmp     .next
 .cd:    mov     word [es:di], 5C5Ch     ; wie MSCDEX: "\\X.\A.", Flags
         mov     ax, si                  ; C080h, Stamm ab Stelle 7 (CheckIt
@@ -1242,8 +1243,12 @@ cds_sync:
         mov     word [es:di+6], 002Eh   ; ".", 0
         mov     word [es:di+43h], 0C080h
         mov     word [es:di+4Fh], 7
+        mov     byte [mine+si], 1
         jmp     .next
-.gone:  mov     ax, [es:di+43h]
+.gone:  cmp     byte [mine+si], 0       ; nur eigene: NET USE eines
+        je      .next                   ; Redirectors in der Box bleibt
+        mov     byte [mine+si], 0
+        mov     ax, [es:di+43h]
         and     ax, 0FF7Fh
         cmp     ax, 0C000h
         jne     .next
@@ -1645,6 +1650,7 @@ SVSZ      equ 768
 t_dosbox  db "DOSBOX=X:\DOS\MDOS\FREEDOS.IMG", 0
 t_setver  db "X:\DOS\MDOS\SETVER.LST", 0
 dmask     dd 0
+mine      times 26 db 0         ; von BOXSHELL eingehaengte Laufwerke
 old21     dd 0
 dbuf      times 32 db 0
 old2f     dd 0

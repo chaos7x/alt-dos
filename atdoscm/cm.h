@@ -88,6 +88,7 @@ struct devh {
 };
 enum { DV_NUL, DV_CON, DV_AUX, DV_PRN, DV_CLOCK, DV_EMM, DV_IN, DV_OUT, DV_ERR,
        DV_LPT1, DV_COM1, DV_BLK, NDEV };
+#define DV_EXT  NDEV    /* Geraet aus der CONFIG.SYS der Box (sft.dev)  */
 
 /* Fehler (DOS) */
 #define E_FUNC      1
@@ -107,7 +108,21 @@ enum { DV_NUL, DV_CON, DV_AUX, DV_PRN, DV_CLOCK, DV_EMM, DV_IN, DV_OUT, DV_ERR,
 #define E_NOMORE    18
 
 /* kern.c */
-extern u8  sda[0x80];
+/* SDA im Aufbau von MS-DOS 4.0-6.22 (CONST2.ASM, MS_DATA.ASM): Redirectoren
+   in der Box (MS Client) lesen dort Namen und Zeiger (rdr.c) */
+#define SDA_SIZE    0x300
+extern u8  sda[SDA_SIZE];       /* bei DS:0320h wie MS-DOS (entry.asm)  */
+#define SDA_DTA     0x0C        /* DMAADD                        */
+#define SDA_PSP     0x10        /* aktueller PSP im SDA          */
+#define SDA_CURDRV  0x16
+#define SDA_FN1     0x9E        /* OPENBUF                       */
+#define SDA_FN2     0x11E       /* RenBuf                        */
+#define SDA_SATTR   0x24D       /* SATTRIB                       */
+#define SDA_SFT     0x27E       /* THISSFT                       */
+#define SDA_CDS     0x282       /* THISCDS                       */
+#define SDA_WFP     0x292       /* WFP_START                     */
+#define SDA_RWFP    0x294       /* REN_WFP                       */
+#define SDA_CDE     0x296       /* CURR_DIR_END                  */
 extern u16 kseg;
 extern u16 cur_psp(void);
 extern u16 dta_off, dta_seg;
@@ -117,6 +132,8 @@ extern struct cds cdstab[NDRV];
 extern struct sft *sftab;
 void cfg_redirect(char *p);             /* file.c: X:\CONFIG.SYS der Box */
 u16  sft_head(void);
+u16  sft_dattr(int s);                  /* file.c: Attribut des Geraets  */
+unsigned ext_io(struct sft *s, unsigned cmd, u16 seg, u16 off, unsigned n, u16 *st);
 extern struct devh devs[NDEV];
 extern char setver_dx_dummy;
 int  drive_ok(unsigned d);
@@ -184,13 +201,33 @@ extern struct frame __far *user_frame;
 void net_fn(struct frame __far *f);
 void net_sync(void);
 int  net_drive(unsigned d);
-int  net_drive(unsigned d);
 struct frame __far *int2f12_c(struct frame __far *f);
 struct frame __far *int25_c(struct frame __far *f);
 struct frame __far *int26_c(struct frame __far *f);
 void abs7305(struct frame __far *f);
 void dlock_fn(struct frame __far *f, unsigned d);
 void dlock_end(u16 psp);
+
+/* rdr.c: Netzlaufwerke eines Redirectors in der Box */
+extern u8 rdr_d;
+int  rdr_drive(unsigned d);
+unsigned rdr_root(const char *p);
+int box_redir(void);
+void net_crit(void);
+void net_end(int keep);
+unsigned rdr_path(unsigned fn, const char *p1, const char *p2, u16 w, struct rregs *r);
+unsigned rdr_find(int first, const char *p, unsigned attr, u16 dseg, u16 doff);
+unsigned rdr_open(int s, const char *p, unsigned mode, unsigned act,
+                  unsigned attr, unsigned *res);
+unsigned rdr_rw(struct sft *f, int wr, u16 seg, u16 off, unsigned n, unsigned *cnt);
+void rdr_close(struct sft *f);
+unsigned rdr_seekend(struct sft *f, u32 off, u32 *pos);
+unsigned rdr_lock(struct sft *f, unsigned un, u32 pos, u32 len);
+unsigned rdr_space(unsigned d, struct rregs *r);
+#define IS_UNC(p)   ((p)[0] == '\\' && (p)[1] == '\\')
+/* Pfad fuer den Redirector der Box: UNC oder Laufwerk, das er eingehaengt
+   hat (IFSHLP laesst die CDS wie MS-DOS bei "X:\", canon8 in Grossbuchstaben) */
+#define RDR_PATH(p) (IS_UNC(p) || ((p)[1] == ':' && rdr_drive((unsigned)((p)[0] - 'A'))))
 
 /* lfn.c */
 void lfn_fn(struct frame __far *f);
