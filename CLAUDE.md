@@ -939,6 +939,10 @@ segmentweise mit dem Cache (`bc_seg_add`, `bc_nmax`), CD-Vorauslesepuffer
 gui/user.c `sw_nored` – SetWindowPos mit SWP_NOREDRAW lässt ShowWindow
 beim Zeigen/Verstecken nichts ungültig machen; Test R_MSG
 „USER.Expose.nr.*“ samt Soll. Reine C-Logik, 286-tauglich.
+(113) Virtuelle NE2000 der DOS-Boxen VNE2000.SYS, DH_NETTAP 43 (main
+86e453d, 18.12.2026): entfällt auf 5.x – keine V86-Boxen und kein
+ATDOSCM. Nur falls die Kompatibilitätsbox je Netz bekommt: DH_NETTAP
+(kernel/net.c) als Vorlage. Nichts zu tun.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
