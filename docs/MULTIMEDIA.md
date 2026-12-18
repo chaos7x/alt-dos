@@ -19,7 +19,7 @@ Video (AVI) und eine Klangauswahl in der eigenen Systemsteuerung.
 | 1 | Klang der Systemsteuerung wie Windows 3.1, eigene Systemklänge, Klänge zu Start/Ende der Oberfläche und zu MessageBox | erledigt (17.12.2026) |
 | 2 | Aufnahme: SB16 per DMA, Audio-FAPI, `waveIn*`, MCI `waveaudio` record/save, eigener Klangrecorder | erledigt (17.12.2026) |
 | 3 | CD-Audio: Audiobefehle ATAPI/SCSI (`DRV_CDAUDIO`), FAPI `DosCdAudio`, MCI `cdaudio`, `CDPLAY.EXE`, MSCDEX-Audio in der DOS-Box, CD-Spieler `CDSPIEL.EXE` | erledigt (17.12.2026) |
-| 4 | Video für Windows: AVI mit RLE8 und MS Video 1 samt Ton, MCI `avivideo`, eigene Medienwiedergabe `MEDIA.EXE` (Schritt 1); Cinepak und MSVIDEO (DrawDib, IC*) als Schritt 2 | Schritt 1 erledigt (18.12.2026), Schritt 2: Cinepak erledigt (18.12.2026), MSVIDEO offen |
+| 4 | Video für Windows: AVI mit RLE8 und MS Video 1 samt Ton, MCI `avivideo`, eigene Medienwiedergabe `MEDIA.EXE` (Schritt 1); Cinepak und MSVIDEO (DrawDib, IC*) als Schritt 2 | Schritt 1 und 2 erledigt (18.12.2026; MSVIDEO ohne Dekompressoren) |
 
 Lizenz: alles eigener Code (GPL-2.0-or-later). Wine bis 20020228 darf
 übernommen werden, Neueres nur nach Einzelfallentscheid des Nutzers.
@@ -369,7 +369,23 @@ seek, close).
   unverändert): vorher 9,1 s für dieselben 2 s. RUNALL unverändert (R_GDI
   20 Ringe, sonst 0 ungeklärt).
 
-Offen (Schritt 2): MSVIDEO (DrawDib*, IC*); schnellere Ausgabe von DIBs
-in 16 Farben (direkt in die Ebenen statt über eine Bitmap, Vorschlag für
+**MSVIDEO** (Video für Windows 1.1) als eingebautes Modul
+`gui/msvideo.c` (Ordinalzahlen aus der Exportliste von Wine
+`dlls/msvideo.dll16`, nur nachgelesen; Verhalten nach der Doku des
+VfW-SDK): `VideoForWindowsVersion` (1.10), DrawDib
+(`Open/Close/Begin/End/Draw/Start/Stop`, `GetPalette/SetPalette/
+Realize`, `ProfileDisplay`) zeichnet unverdichtete und RLE8-DIBs über
+StretchDIBits, Palette je Griff aus der Farbtabelle. Die
+Dekompressoren (IC*) gibt es bewusst nicht: `ICOpen`/`ICLocate` finden
+nichts, `ICInfo` meldet keinen Eintrag, `ICDecompress` usw.
+`ICERR_UNSUPPORTED`; MCIWnd (`MCIWndCreate`) fehlt ebenso. AVI läuft
+über MCI avivideo mit den eigenen Dekodern. Liegt eine MSVIDEO.DLL im
+Suchweg (Video für Windows installiert), geht sie vor (`gui/exports.c`
+wie bei OLE 2). Prüfung `MMTEST V` (DrawDib gestreckt, Farben per
+GetPixel, IC* findet nichts): QEMU 0 Fehler; RUNALL unverändert.
+
+Offen: Dekompressoren über IC* (eigene Dekoder aus `avi.c` als
+Treiber), MCIWnd; schnellere Ausgabe von DIBs
+in 16 Farben (direkt in die Ebenen statt über eine Bitmap, Vorschlag B12 in
 `docs/OPTIMIERUNG.md`); Prüfung mit Programmen aus Windows 3.1, die
 MCIAVI benutzen.

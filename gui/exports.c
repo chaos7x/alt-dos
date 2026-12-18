@@ -60,6 +60,12 @@ static const char __far k_dispdll[] = "OLE2DISP.DLL";
 static signed char tlb_nat = -1;
 static const char __far k_tlb[] = "TYPELIB";
 static const char __far k_tlbdll[] = "TYPELIB.DLL";
+/* MSVIDEO (gui/msvideo.c) ebenso: MSVIDEO.DLL im Suchweg (Video fuer
+   Windows installiert) -> die von Microsoft */
+static signed char vfw_nat = -1;
+static const char __far k_vfw[] = "MSVIDEO";
+static const char __far k_vfwdll[] = "MSVIDEO.DLL";
+static const char __far k_vfwnat[] = "Video fuer Windows von Microsoft: ";
 /* Letzte Antwort von exp_builtin (Name, Ergebnis): reloc_seg fragt beim
    Laden jedes Segments je Verweis nach demselben Modul - die Suche ueber
    alle Modulnamen kostete im PowerPoint-Profil rund 3 % der Rechenzeit.
@@ -72,6 +78,17 @@ void exp_rescan(void)
     ole_nat = -1;
     disp_nat = -1;
     tlb_nat = -1;
+    vfw_nat = -1;
+}
+static int vfw_native(void)
+{
+    if (vfw_nat < 0) {
+        int path_find(LPCSTR name, LPSTR out, WORD n);
+        vfw_nat = (signed char)(w16_byname(k_vfw) >= 0 || path_find(k_vfwdll, 0, 0));
+        if (vfw_nat)
+            glogfs(k_vfwnat, k_vfwdll);
+    }
+    return vfw_nat;
 }
 static int tlb_native(void)
 {
@@ -125,7 +142,8 @@ static int eb_find(LPCSTR mod)
     for (i = 0; modtab[i].name; i++)
         if (!fstricmp(mod, modtab[i].name))
             return (ole_mod(mod) && ole_native()) || (disp_mod(mod) && disp_native())
-                   || (!fstricmp(mod, k_tlb) && tlb_native()) ? 0 : i + 1;
+                   || (!fstricmp(mod, k_tlb) && tlb_native())
+                   || (!fstricmp(mod, k_vfw) && vfw_native()) ? 0 : i + 1;
     return 0;
 }
 int exp_builtin(LPCSTR mod)

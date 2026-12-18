@@ -325,6 +325,59 @@ static void t_cvid(void)
     res("cvid close", mci("close c", 0) == 0, 0);
 }
 
+/* MSVIDEO (Video fuer Windows 1.1), eingebaut: DrawDib zeichnet ein
+   8-Bit-DIB 4x2 (rot/blau) gestreckt auf 40x20, IC* findet nichts */
+DWORD FAR PASCAL VideoForWindowsVersion(void);
+WORD  FAR PASCAL DrawDibOpen(void);
+BOOL  FAR PASCAL DrawDibClose(WORD h);
+BOOL  FAR PASCAL DrawDibBegin(WORD h, HDC dc, int dxd, int dyd, LPBITMAPINFOHEADER bi,
+                              int dxs, int dys, UINT fl);
+BOOL  FAR PASCAL DrawDibDraw(WORD h, HDC dc, int xd, int yd, int dxd, int dyd,
+                             LPBITMAPINFOHEADER bi, LPVOID bits, int xs, int ys,
+                             int dxs, int dys, UINT fl);
+BOOL  FAR PASCAL DrawDibEnd(WORD h);
+HPALETTE FAR PASCAL DrawDibGetPalette(WORD h);
+UINT  FAR PASCAL DrawDibRealize(WORD h, HDC dc, BOOL bg);
+WORD  FAR PASCAL ICOpen(DWORD type, DWORD handler, UINT mode);
+WORD  FAR PASCAL ICLocate(DWORD type, DWORD handler, LPBITMAPINFOHEADER in,
+                          LPBITMAPINFOHEADER out, WORD fl);
+static void t_vfw(HWND h)
+{
+    static struct { BITMAPINFOHEADER b; RGBQUAD c[2]; BYTE bits[8]; } d;
+    WORD dd;
+    HDC dc;
+    COLORREF c0, c1;
+    res("VideoForWindowsVersion 1.10", VideoForWindowsVersion() == 0x010AUL,
+        (long)VideoForWindowsVersion());
+    d.b.biSize = 40;
+    d.b.biWidth = 4;
+    d.b.biHeight = 2;
+    d.b.biPlanes = 1;
+    d.b.biBitCount = 8;
+    d.b.biClrUsed = 2;
+    d.c[0].rgbRed = 255;                /* 0 rot, 1 blau                 */
+    d.c[1].rgbBlue = 255;
+    d.bits[0] = d.bits[1] = 0;          /* untere Zeile: links rot ...   */
+    d.bits[2] = d.bits[3] = 1;          /* ... rechts blau               */
+    d.bits[4] = d.bits[5] = d.bits[6] = d.bits[7] = 1;  /* oben blau     */
+    dd = DrawDibOpen();
+    res("DrawDibOpen", dd != 0, (long)dd);
+    dc = GetDC(h);
+    res("DrawDibBegin", DrawDibBegin(dd, dc, 40, 20, &d.b, 4, 2, 0), 0);
+    res("DrawDibDraw", DrawDibDraw(dd, dc, 0, 0, 40, 20, &d.b, d.bits, 0, 0, -1, -1, 0), 0);
+    c0 = GetPixel(dc, 5, 15);           /* unten links: rot              */
+    c1 = GetPixel(dc, 35, 5);           /* oben rechts: blau             */
+    res("Punkt unten links rot", c0 == RGB(255, 0, 0), (long)c0);
+    res("Punkt oben rechts blau", c1 == RGB(0, 0, 255), (long)c1);
+    res("DrawDibGetPalette", DrawDibGetPalette(dd) != 0, 0);
+    DrawDibRealize(dd, dc, FALSE);
+    ReleaseDC(h, dc);
+    res("ICOpen cvid -> 0", ICOpen(0x63646976UL, 0x64697663UL, 2) == 0, 0);
+    res("ICLocate -> 0", ICLocate(0x63646976UL, 0, &d.b, 0, 2) == 0, 0);
+    res("DrawDibEnd", DrawDibEnd(dd), 0);
+    res("DrawDibClose", DrawDibClose(dd), 0);
+}
+
 /* MMTEST T: Zeit fuer StretchDIBits 160x120 1:1 mit 8 und 24 Bit
    (je 10 Aufrufe, Werte in ms; nur zum Messen, keine Pruefung) */
 static void t_dibtime(HWND h)
@@ -398,6 +451,9 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     if (cmd && (cmd[0] == 'P' || cmd[0] == 'p') && cmd[1] == ' ') {
         out("MMTEST - abspielen\r\n");
         t_play(cmd + 2);
+    } else if (cmd && (cmd[0] == 'V' || cmd[0] == 'v')) {
+        out("MMTEST - MSVIDEO\r\n");
+        t_vfw(h);
     } else if (cmd && (cmd[0] == 'T' || cmd[0] == 't')) {
         out("MMTEST - Zeit StretchDIBits\r\n");
         t_dibtime(h);

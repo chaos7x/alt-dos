@@ -90,7 +90,8 @@ Module, die nicht im Windows-3.1-SDK stehen und deshalb in der Tabelle
 fehlen: **OLE 2** eingebaut (`OLE2` 75 Exporte, `COMPOBJ` 32, `STORAGE`
 7, `OLE2DISP` 106, `OLE2NLS` 8, `TYPELIB` 6, Zahlen aus
 `gui/ordinals.txt`), dazu WINHELP.EXE (`docs/WINHELP.md`) und
-Multimedia (`docs/MULTIMEDIA.md`).
+Multimedia (`docs/MULTIMEDIA.md`, seit 18.12.2026 auch `MSVIDEO` mit 27
+Exporten).
 
 ### Verhalten: Vergleich mit Windows 3.1 (`tools/w16cmp.py`)
 
