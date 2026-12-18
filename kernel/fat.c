@@ -2578,6 +2578,38 @@ int __far ifs_bmap(struct ifs_file __far *f, unsigned sel, unsigned off, unsigne
     return (int)n;
 }
 
+/* leere Datei soll size Byte bekommen: Belegungszeiger (hint) auf einen
+   freien Lauf passender Laenge stellen - fat_write haengt dann Cluster fuer
+   Cluster dahinter an, die Datei liegt am Stueck (SYS: ATDOS.SYS, wie OS/2
+   OS2KRNL; main 31d2244, 18.12.2026). Kein Lauf: alles wie bisher */
+static void fat_prealloc(int d, unsigned long size)
+{
+    struct volume *v = &vol[d];
+    unsigned long kl = (((size + 511) >> 9) + v->spc - 1) >> v->spc_shift;
+    unsigned c = v->hint, run = 0, beg = 0, k;
+    unsigned long n;
+
+    if (kl > v->clusters)
+        return;
+    k = (unsigned)kl;
+    for (n = 0; n < (unsigned long)v->clusters + k; n++, c++) {
+        if (!valid(v, c)) {
+            c = 2;
+            run = 0;
+        }
+        if (fat_raw(d, c) != 0) {
+            run = 0;
+            continue;
+        }
+        if (!run++)
+            beg = c;
+        if (run >= k) {
+            v->hint = beg;
+            return;
+        }
+    }
+}
+
 int __far ifs_setsize(struct ifs_file __far *f, unsigned long size)
 {
     static char zero[512];
@@ -2588,6 +2620,12 @@ int __far ifs_setsize(struct ifs_file __far *f, unsigned long size)
         return IFS_WP;
     if (size < f->size)
         return HAS(f->drive, truncate) ? vol[f->drive].drv->truncate(f, size) : IFS_DENIED;
+    if (!f->size && size > 512) {       /* leer: Platz am Stueck suchen  */
+        if (vol[f->drive].drv == &mod_driver)
+            mod_prealloc(f, size);
+        else if (vol[f->drive].drv == &fat_driver)
+            fat_prealloc(f->drive, size);
+    }
     while (f->size < size) {
         n = size - f->size > sizeof(zero) ? sizeof(zero) : (unsigned)(size - f->size);
         r = vol[f->drive].drv->write(f, f->size, KDATA, (unsigned)zero, n);

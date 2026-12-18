@@ -95,6 +95,7 @@ int __far ifs_mount(int drive, int blk, unsigned long start, struct ifs_driver *
 int __far mod_mount(int drive);
 int __far mod_remount(int drive);
 int __far mod_bmap(struct ifs_file __far *f, unsigned sel, unsigned off, unsigned max);
+void __far mod_prealloc(struct ifs_file __far *f, unsigned long size);
 void __far mod_state(int drive, int on);
 int __far mod_reprobe(int d);
 void __far mod_refit(int d, int m);
