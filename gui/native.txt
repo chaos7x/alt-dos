@@ -177,3 +177,6 @@ EndDoc
 StretchDIBits
 # Klang der Systemsteuerung (17.12.2026)
 sndPlaySound
+# Medienwiedergabe MEDIA.EXE (18.12.2026)
+mciSendString
+mciGetErrorString

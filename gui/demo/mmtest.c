@@ -5,7 +5,9 @@
  * Fensterrueckruf (MM_WIM_DATA), danach MCI waveaudio als Text
  * ("open new", "set", "record", "stop", "status", "save", "play").
  * MMTEST CD prueft stattdessen MCI cdaudio (Stufe 3) mit einer Audio-CD
- * aus drei Spuren zu je 8 s im ersten CD-Laufwerk.
+ * aus drei Spuren zu je 8 s im ersten CD-Laufwerk, MMTEST AVI MCI
+ * avivideo mit AVITEST.AVI (tools/mkavi.py) im aktuellen Verzeichnis;
+ * MMTEST P DATEI spielt eine Datei nur ab (zum Ansehen).
  * Schreibt MMTEST.TXT ins aktuelle Verzeichnis (Zeilen "OK ..."/"FEHLER
  * ...") und beendet sich selbst. Ohne Laufzeitbibliothek wie HALLOW.
  */
@@ -231,6 +233,87 @@ static void t_cd(HWND h)
     res("close", mci("close cd", 0) == 0, 0);
 }
 
+/* MCI avivideo (Stufe 4): AVITEST.AVI im aktuellen Verzeichnis, 160x120,
+   90 Bilder zu 15/s mit Ton (tools/mkavi.py) */
+static void t_avi(HWND h)
+{
+    char v[64];
+    DWORD t;
+    HWND w;
+    res("open avi", mci("open AVITEST.AVI alias v", 0) == 0, 0);
+    mci("capability v device type", v);
+    res("device type", lstrcmp(v, "avivideo") == 0, 0);
+    mci("capability v has video", v);
+    res("has video", lstrcmp(v, "true") == 0, 0);
+    mci("status v time format", v);
+    res("Vorgabe frames", lstrcmp(v, "frames") == 0, 0);
+    mci("status v length", v);
+    res("Laenge 90", lstrcmp(v, "90") == 0, 0);
+    mci("status v window handle", v);
+    w = 0;
+    { char *q; for (q = v; *q >= '0' && *q <= '9'; q++) w = w * 10 + (*q - '0'); }
+    res("Fenster", w && IsWindow(w), (long)w);
+    mci("where v source", v);
+    res("Quelle 0 0 160 120", lstrcmp(v, "0 0 160 120") == 0, 0);
+    mci("set v time format ms", 0);
+    mci("status v length", v);
+    res("Laenge 6000 ms", lstrcmp(v, "6000") == 0, 0);
+    t = GetTickCount();
+    res("play wait", mci("play v from 0 to 2000 wait", 0) == 0, 0);
+    t = GetTickCount() - t;
+    res("wait ~2 s", t >= 1500 && t < 4000, (long)t);
+    res("Fenster sichtbar", IsWindowVisible(w), 0);
+    mci("set v time format frames", 0);
+    mci("status v position", v);
+    res("Stelle 30", lstrcmp(v, "30") == 0, 0);
+    res("seek 45", mci("seek v to 45", 0) == 0, 0);
+    mci("status v position", v);
+    res("Stelle 45", lstrcmp(v, "45") == 0, 0);
+    res("step by 5", mci("step v by 5", 0) == 0, 0);
+    mci("status v position", v);
+    res("Stelle 50", lstrcmp(v, "50") == 0, 0);
+    res("put destination", mci("put v destination at 0 0 320 240", 0) == 0, 0);
+    mci("where v destination", v);
+    res("Ziel 0 0 320 240", lstrcmp(v, "0 0 320 240") == 0, 0);
+    mci("put v window at 20 20 320 240", 0);
+    nfy = 0;
+    t = GetTickCount();
+    mciSendString("play v from 0 to 45 notify", v, sizeof(v), (UINT)h);
+    pump(h, 1000);
+    mci("status v mode", v);
+    res("mode playing", lstrcmp(v, "playing") == 0, 0);
+    while (!nfy && GetTickCount() - t < 12000)  /* 3 s Film; vergroessert
+                                                   braucht der 386/40 in 16
+                                                   Farben ~6 s (86Box)     */
+        pump(h, 50);
+    t = GetTickCount() - t;
+    res("MM_MCINOTIFY", nfy == 1 && nfy_code == MCI_NOTIFY_SUCCESSFUL, nfy_code);
+    res("notify nach 3 s oder spaeter", t >= 2500 && t < 12000, (long)t);
+    res("play", mci("play v from 0", 0) == 0, 0);
+    pump(h, 500);
+    res("pause", mci("pause v", 0) == 0, 0);
+    mci("status v mode", v);
+    res("mode paused", lstrcmp(v, "paused") == 0, 0);
+    res("resume", mci("resume v", 0) == 0, 0);
+    pump(h, 500);
+    res("stop", mci("stop v", 0) == 0, 0);
+    mci("status v mode", v);
+    res("mode stopped", lstrcmp(v, "stopped") == 0, 0);
+    res("setaudio off", mci("setaudio v off", 0) == 0, 0);
+    res("close", mci("close v", 0) == 0, 0);
+    res("Fenster weg", !IsWindow(w), 0);
+}
+
+/* MMTEST P DATEI: Datei ueber MCI abspielen (ohne Pruefung, zum Ansehen) */
+static void t_play(LPSTR f)
+{
+    char c[160];
+    wsprintf(c, "open %s alias p", f);
+    res(c, mci(c, 0) == 0, 0);
+    res("play wait", mci("play p wait", 0) == 0, 0);
+    mci("close p", 0);
+}
+
 int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
 {
     WNDCLASS wc;
@@ -252,7 +335,13 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
                      40, 40, 300, 100, 0, 0, hi, 0);
     ShowWindow(h, SW_SHOWNORMAL);
     lf = _lcreat("MMTEST.TXT", 0);
-    if (cmd && (cmd[0] == 'C' || cmd[0] == 'c')) {
+    if (cmd && (cmd[0] == 'P' || cmd[0] == 'p') && cmd[1] == ' ') {
+        out("MMTEST - abspielen\r\n");
+        t_play(cmd + 2);
+    } else if (cmd && (cmd[0] == 'A' || cmd[0] == 'a')) {
+        out("MMTEST - MCI avivideo\r\n");
+        t_avi(h);
+    } else if (cmd && (cmd[0] == 'C' || cmd[0] == 'c')) {
         out("MMTEST - MCI cdaudio\r\n");
         t_cd(h);
     } else {

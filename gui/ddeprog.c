@@ -176,7 +176,8 @@ static const char __far *const __far dflt[] = {
     "Zubeh\xF6r|60|160|360|160|0",
     "Uhr|CLOCK.EXE|CLOCK.ICO|0", "Rechner|CALC.EXE|CALC.ICO|0",
     "Klangrecorder|KLANGREC.EXE|KLANGREC.ICO|0",
-    "CD-Spieler|CDSPIEL.EXE|CDSPIEL.ICO|0", 0, 0
+    "CD-Spieler|CDSPIEL.EXE|CDSPIEL.ICO|0",
+    "Medienwiedergabe|MEDIA.EXE|MEDIA.ICO|0", 0, 0
 };
 static void defaults(void)
 {

@@ -284,8 +284,8 @@ static short copy_val(WORD o, LPSTR buf, short n)
 
 /* Abschnitte, die Windows-Setup anlegt und die die GUI selbst bedient:
    fehlen sie in der Datei, gelten diese Vorgaben (die Datei bleibt). */
-static const char __far v_mci[] = "SYSTEM.INI\0mci\0WaveAudio\0mciwave.drv\0Sequencer\0mciseq.drv\0CDAudio\0mcicda.drv\0\0";
-static const char __far v_ext[] = "WIN.INI\0mci extensions\0wav\0waveaudio\0mid\0sequencer\0rmi\0sequencer\0\0";
+static const char __far v_mci[] = "SYSTEM.INI\0mci\0WaveAudio\0mciwave.drv\0Sequencer\0mciseq.drv\0CDAudio\0mcicda.drv\0AVIVideo\0mciavi.drv\0\0";
+static const char __far v_ext[] = "WIN.INI\0mci extensions\0wav\0waveaudio\0mid\0sequencer\0rmi\0sequencer\0avi\0AVIVideo\0\0";
 /* [intl] wie nach Setup mit Land Deutschland (spaeter aus COUNTRY=) */
 static const char __far v_intl[] =
     "WIN.INI\0" "intl\0" "sLanguage\0" "deu\0" "sCountry\0" "Deutschland\0" "iCountry\0" "49\0" "sList\0" ";\0" "iMeasure\0" "0\0" "sDecimal\0" ",\0" "sThousand\0" ".\0" "iDigits\0" "2\0" "iLzero\0" "1\0" "sCurrency\0" "DM\0" "iCurrency\0" "3\0" "iCurrDigits\0" "2\0" "iNegCurr\0" "8\0" "iDate\0" "1\0" "sDate\0" ".\0" "sShortDate\0" "dd.MM.yy\0" "sLongDate\0" "dddd, d. MMMM yyyy\0" "iTime\0" "1\0" "sTime\0" ":\0" "iTLZero\0" "1\0" "s1159\0" "\0" "s2359\0" "\0\0";
@@ -607,8 +607,9 @@ static const char __far k_sysx[] = "[386Enh]\r\n\r\n[drivers]\r\n";
    Windows 3.1) macht der Kernel. Das Setup von CorelDRAW 5 sucht die
    Zeile und will sonst VSHARE.386 einrichten und Windows neu starten.
    Fehlt sie, traegt die GUI sie beim Start ein (Wert mit "vshare" gilt). */
-static const char __far k_enh[] = "386Enh", k_dev[] = "device",
-                        k_vsh[] = "device=vshare.386\r\n";
+static const char __far k_enh[] = "386Enh";
+static const char __far k_dev[] = "device";
+static const char __far k_vsh[] = "device=vshare.386\r\n";
 static void sys_vshare(void)
 {
     WORD o, l, v, e;
@@ -623,18 +624,33 @@ static void sys_vshare(void)
     if (splice(o, o, k_vsh, sizeof(k_vsh) - 1))
         ini_save();
 }
-/* [mci] CDAudio= (6.6, MCI cdaudio): aeltere SYSTEM.INI kennen nur Wave
-   und Sequenzer; Medienwiedergabe zaehlt die Geraete aus dem Abschnitt */
-static const char __far k_mci[] = "mci", k_cda[] = "CDAudio",
-                        k_cdl[] = "CDAudio=mcicda.drv\r\n";
-static void sys_mcicda(void)
+/* [mci] CDAudio=, AVIVideo= (6.6, MCI cdaudio/avivideo): aeltere
+   SYSTEM.INI kennen nur Wave und Sequenzer; Medienwiedergabe zaehlt die
+   Geraete aus dem Abschnitt. [mci extensions] avi= in WIN.INI ebenso. */
+static const char __far k_mci[] = "mci";
+static const char __far k_cda[] = "CDAudio";
+static const char __far k_cdl[] = "CDAudio=mcicda.drv\r\n";
+static const char __far k_avv[] = "AVIVideo";
+static const char __far k_avl[] = "AVIVideo=mciavi.drv\r\n";
+static const char __far k_mex[] = "mci extensions";
+static const char __far k_avx[] = "avi";
+static const char __far k_axl[] = "avi=AVIVideo\r\n";
+static const char __far k_wini[] = "WIN.INI";
+static void sec_add(const char __far *file, const char __far *sec, const char __far *key,
+                    const char __far *line, WORD n)
 {
     WORD o, v;
-    ini_load(k_sysini);
-    if ((o = sec_find(k_mci)) == 0xFFFF || key_find(o, k_cda, &v) != 0xFFFF)
+    ini_load(file);
+    if ((o = sec_find(sec)) == 0xFFFF || key_find(o, key, &v) != 0xFFFF)
         return;
-    if (splice(o, o, k_cdl, sizeof(k_cdl) - 1))
+    if (splice(o, o, line, n))
         ini_save();
+}
+static void sys_mcicda(void)
+{
+    sec_add(k_sysini, k_mci, k_cda, k_cdl, sizeof(k_cdl) - 1);
+    sec_add(k_sysini, k_mci, k_avv, k_avl, sizeof(k_avl) - 1);
+    sec_add(k_wini, k_mex, k_avx, k_axl, sizeof(k_axl) - 1);
 }
 /* WIN.INI anlegen, wenn sie fehlt: unter Windows gibt es sie immer.
    Das Setup von CorelDRAW 5 schreibt seine WIN.INI-Zeilen

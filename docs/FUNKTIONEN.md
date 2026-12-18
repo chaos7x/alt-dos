@@ -134,7 +134,8 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   Dokument → Programm aus WIN.INI, Symbole zwischen Gruppen ziehen;
   MMSYSTEM mit sndPlaySound, MessageBeep-Klängen und waveOut über die
   Ton-FAPI, waveIn (Aufnahme, 6.6), midiOut über MPU-401 oder FM, MCI
-  (waveaudio mit record/save, sequencer) und mmio – Medienwiedergabe und
+  (waveaudio mit record/save, sequencer, cdaudio, avivideo mit AVI in
+  RLE8 und MS Video 1 samt Ton, 6.6) und mmio – Medienwiedergabe und
   Klangrecorder aus Windows 3.1 spielen;
   DLLs zur Laufzeit mit LibEntry, LZEXPAND, VER – die Systemsteuerung aus
   Windows 3.1 öffnet alle Bereiche; TrueType-Schriften mit eigenem
@@ -258,6 +259,11 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   von Windows 3.1, FX-Prozess, Gruppe Zubehör): WAV öffnen, abspielen,
   aufnehmen (Audio-FAPI, 11025 Hz/8 Bit/mono, bis 512 KB), vor/nach der
   Stelle löschen, lauter/leiser/umkehren, speichern; `docs/MULTIMEDIA.md`
+- Medienwiedergabe (`MEDIA.EXE`, 6.6, eigener Entwurf, FX-Prozess,
+  Gruppe Zubehör, Diskette 5): Videos (AVI), Klänge (WAV), MIDI und
+  Audio-CDs über MCI, Leiste zum Springen, Spielen/Pause/Stopp,
+  Wiederholen; Videos im eigenen Fenster; `MEDIA Datei` spielt gleich;
+  `docs/MULTIMEDIA.md` Stufe 4
 - Druck-Manager (`DRUCKMAN.EXE`, 6.6, eigener Entwurf nach dem Vorbild
   von Windows 3.1, FX-Prozess): Warteschlange von PRINT je Anschluss mit
   Drucker (Standarddrucker mit „(Standard)“) und Zustand

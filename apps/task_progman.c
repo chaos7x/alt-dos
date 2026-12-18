@@ -277,6 +277,7 @@ static void defaults(void)
     add_item(1, "Rechner", "CALC.EXE", "CALC.ICO");
     add_item(1, "Klangrecorder", "KLANGREC.EXE", "KLANGREC.ICO");
     add_item(1, "CD-Spieler", "CDSPIEL.EXE", "CDSPIEL.ICO");
+    add_item(1, "Medienwiedergabe", "MEDIA.EXE", "MEDIA.ICO");
     save_grp(0);
     save_grp(1);
 }

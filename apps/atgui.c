@@ -636,6 +636,25 @@ BOOL GuiPlaySound(const char *name, WORD fl)
 {
     CALL(sndPlaySound); gstr(name); gw(fl); return RW();
 }
+DWORD GuiMciSend(const char *cmd, char *ret, WORD n)
+{
+    WORD o;
+    DWORD r;
+    CALL(mciSendString); gstr(cmd); o = gbuf(n); gw(n); gw(0);
+    r = gcall();
+    if (n)
+        out(ret, o, n);
+    return r;
+}
+BOOL GuiMciError(DWORD err, char *buf, WORD n)
+{
+    WORD o, r;
+    CALL(mciGetErrorString); gl(err); o = gbuf(n); gw(n);
+    r = RW();
+    if (n)
+        out(buf, o, n);
+    return r;
+}
 BOOL GuiExitWindows(void) { CALL(ExitWindows); gl(0); gw(0); return RW(); }
 BOOL GuiExitWindowsRc(WORD rc) { CALL(ExitWindows); gl(rc); gw(0); return RW(); }
 
