@@ -183,15 +183,17 @@ static long cdist(DWORD a, DWORD b)
 }
 
 static BYTE rgb2c_calc(DWORD rgb);
-/* zuletzt umgerechnete Farben (256 Plaetze, fern; vorher 32 in
-   DGROUP - spart dort 192 Byte) */
-static DWORD __far rc_key[256];
-static BYTE __far rc_val[256], __far rc_ok[256];
+/* zuletzt umgerechnete Farben (1024 Plaetze, fern; vorher 32 in
+   DGROUP - spart dort 192 Byte; 256 reichten fuer Cinepak-Filme mit
+   24 Bit nicht, 18.12.2026) */
+#define RCN 1024
+static DWORD __far rc_key[RCN];
+static BYTE __far rc_val[RCN], __far rc_ok[RCN];
 BYTE rgb2c(DWORD rgb)
 {
     WORD h;
     rgb &= 0xFFFFFFUL;
-    h = (WORD)(rgb ^ (rgb >> 7) ^ (rgb >> 13) ^ (rgb >> 19)) & 255;
+    h = (WORD)(rgb ^ (rgb >> 7) ^ (rgb >> 13) ^ (rgb >> 19)) & (RCN - 1);
     if (rc_ok[h] != (BYTE)(b8 + 1) || rc_key[h] != rgb) {
         rc_key[h] = rgb;
         rc_val[h] = rgb2c_calc(rgb);
@@ -216,7 +218,7 @@ static BYTE dacb[256 * 3];
 void gdi_dac(WORD f, WORD n)
 {
     WORD i;
-    for (i = 0; i < 256; i++)
+    for (i = 0; i < RCN; i++)
         rc_ok[i] = 0;
     dh_gen++;                           /* Abbildung der DIB-Farben neu  */
     for (i = 0; i < n; i++) {
@@ -5576,7 +5578,7 @@ int gdi_mode(WORD want, WORD ww, WORD hh)
     }
     vm_diag = 0;
     bmgen++;                            /* Symbolspeicher: anderes Format */
-    for (p = 0; p < 256; p++)
+    for (p = 0; p < RCN; p++)
         rc_ok[p] = 0;
     cbank = 0xFFFF;
     b8_all = 0;
@@ -7120,10 +7122,42 @@ static BYTE __far dr_rb[4096];          /* Zeile ueber eine Kachelgrenze */
    ohne Fallunterscheidung je Punkt, Ebenen 8 Punkte je Byte. Vorher lief
    jeder Punkt durch alle Faelle und setzte im 16-Farben-Betrieb jedes Bit
    einzeln - WinGStretchBlt baut die Bitmap bei jedem Aufruf neu */
+/* 24 Bit: Farbe des Punkts x (BGR) ueber den Farbspeicher von rgb2c */
+#define DIB24(row, x) rgb2c((DWORD)(row)[(x) * 3 + 2] | \
+    ((DWORD)(row)[(x) * 3 + 1] << 8) | ((DWORD)(row)[(x) * 3] << 16))
 static void dib_rowfast(struct bmp FAR *b, WORD w, WORD bpp, const BYTE FAR *map,
                         const BYTE FAR *row, WORD y)
 {
     WORD x, p, k;
+    if (bpp == 24) {                    /* 16/256 Farben: Filme (Cinepak,
+                                           MS Video 1 mit 16 Bit), 18.12. */
+        if (b->np == 8) {
+            BYTE FAR *d = bmrow(b, y);
+            for (x = 0; x < w; x++)
+                d[x] = DIB24(row, x);
+            return;
+        }
+        for (x = 0; x < w; x += 8) {
+            BYTE pl[4], m = 0x80, keep;
+            WORD n = w - x < 8 ? w - x : 8, i;
+            pl[0] = pl[1] = pl[2] = pl[3] = 0;
+            for (i = 0; i < n; i++, m >>= 1) {
+                BYTE c = DIB24(row, x + i);
+                if (c > 15)
+                    c = i16[c];
+                if (c & 1) pl[0] |= m;
+                if (c & 2) pl[1] |= m;
+                if (c & 4) pl[2] |= m;
+                if (c & 8) pl[3] |= m;
+            }
+            keep = (BYTE)(n == 8 ? 0 : 0xFF >> n);
+            for (p = 0; p < 4; p++) {
+                BYTE FAR *q = bpl(b, p) + y * b->pitch + (x >> 3);
+                *q = (BYTE)((*q & keep) | pl[p]);
+            }
+        }
+        return;
+    }
     if (b->np == 8) {
         BYTE FAR *d = bmrow(b, y);
         if (bpp == 8)
@@ -7183,7 +7217,8 @@ static void dib_rows(struct bmp FAR *b, WORD w, WORD h, WORD bpp, const BYTE FAR
             row = dr_rb;
         }
         y = td ? r : h - 1 - r;
-        if (bpp <= 8 && (b->np == 4 || b->np >= 8)) {  /* schnelle Wege (6.6) */
+        if ((bpp <= 8 && (b->np == 4 || b->np >= 8)) ||   /* schnelle Wege (6.6) */
+            (bpp == 24 && (b->np == 4 || b->np == 8))) {
             dib_rowfast(b, w, bpp, map, row, y);
             continue;
         }

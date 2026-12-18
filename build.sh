@@ -607,6 +607,7 @@ wlink option quiet format windows name $B/mmtest.exe \
 # Test-AVI fuer MCI avivideo (MMTEST AVI, Medienwiedergabe; eigenes Bild
 # und eigener Ton, MS Video 1 - docs/MULTIMEDIA.md Stufe 4)
 python3 tools/mkavi.py $B/avitest.avi
+python3 tools/mkavi.py --cvid $B/cvtest.avi   # Cinepak (Stufe 4 Schritt 2)
 # Win16-Vergleichstests R_*.EXE (docs/WIN16-TEST.md): nur Exporte des
 # Windows-3.1-SDK, damit sie unter echtem Windows 3.1 laden (--check31);
 # dazu build/w16ref.img, eine Diskette fuer den Sollwert-Lauf
@@ -898,7 +899,7 @@ TARGET="" TO="c:" copy_list "$HDSYS3" "DOS/SYSTEM/"
 TARGET="" TO="c:" copy_list "$HDSYS4" "DOS/SYSTEM/"
 TARGET="" TO="c:" copy_list "$HDSYS5" "DOS/SYSTEM/"
 TARGET="" TO="c:" copy_list "$HDGUI3" "DOS/"
-TARGET="" TO="c:" copy_list "$B/avitest.avi AVITEST.AVI" "DEMO/"   # nur Platte (133 KB)
+TARGET="" TO="c:" copy_list "$B/avitest.avi AVITEST.AVI  $B/cvtest.avi CVTEST.AVI" "DEMO/"   # nur Platte (133 KB)
 mmd c:DOS/FONTS
 TARGET="" TO="c:" copy_list "$FONTFILES" "DOS/FONTS/"
 mdir -a c: | sed 's/^/  /'
