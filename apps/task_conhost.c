@@ -27,6 +27,7 @@ static struct fapi_viowin vi;
 static WORD shadow[MAXR * 80];          /* zuletzt gezeichnet              */
 static BYTE rows = 25, full, gfx, alive = 1;
 static BYTE cur_on, cur_r, cur_c, blink, bcnt;
+static BYTE mbtn;                       /* Maustasten im Fenster (MOU_*)   */
 static char args[FAPI_ARGLEN + 2], title[64];
 static HFONT oem;
 
@@ -215,6 +216,28 @@ static void kill_all(void)
     }
 }
 
+/* Maus im Fenster an die Sitzung (Programme mit MouOpen, INT 33h der
+   DOS-Box): Zelle unter dem Zeiger und Tasten; bei gedrueckter Taste
+   bleibt die Maus beim Fenster (Ziehen ueber den Rand) */
+static void mouse(HWND h, WORD b, DWORD lp)
+{
+    short x = (short)(WORD)lp, y = (short)(WORD)(lp >> 16);
+    if (!alive || gfx || full)
+        return;
+    if (b && !mbtn)
+        GuiSetCapture(h);
+    else if (!b && mbtn)
+        GuiReleaseCapture();
+    mbtn = (BYTE)b;
+    x = x < 0 ? 0 : x / CW;
+    y = y < 0 ? 0 : y / CH;
+    if (x > 79)
+        x = 79;
+    if (y >= rows)
+        y = rows - 1;
+    fapi_call(FAPI_VIOWIN, VW_MOUSE, ses | (b << 8), (WORD)(y << 8 | x));
+}
+
 static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
 {
     PAINTSTRUCT ps;
@@ -245,9 +268,24 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
     case WM_KEYDOWN: case WM_SYSKEYDOWN: case WM_CHAR:
         VioWin(VW_FOCUS, ses | 0x8000, 0);  /* Tasten kamen hier an: */
         return 0;                           /* zurueck an die Sitzung */
-    case WM_LBUTTONDOWN:
-        if (gfx)
+    case WM_LBUTTONDOWN: case WM_LBUTTONDBLCLK:
+        if (gfx) {
             VioWin(VW_FULL, ses, 0);
+            return 0;
+        }
+        mouse(h, mbtn | MOU_LEFT, lp);
+        return 0;
+    case WM_RBUTTONDOWN:
+        mouse(h, mbtn | MOU_RIGHT, lp);
+        return 0;
+    case WM_LBUTTONUP:
+        mouse(h, mbtn & ~MOU_LEFT, lp);
+        return 0;
+    case WM_RBUTTONUP:
+        mouse(h, mbtn & ~MOU_RIGHT, lp);
+        return 0;
+    case WM_MOUSEMOVE:
+        mouse(h, wp & (MOU_LEFT | MOU_RIGHT), lp);
         return 0;
     case WM_CLOSE:
         if (alive && GuiMessageBox(h, "Das Programm l\xE4uft noch. Beenden?",

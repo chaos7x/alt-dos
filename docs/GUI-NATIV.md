@@ -438,13 +438,31 @@ ist das Fenster einer DOS-Anwendung im erweiterten Modus von Windows 3.x
   anderen Sitzung bekommt jetzt ihren Bildschirm.
 
 Grenzen: Fenster 640 × Zeilen·16 Punkte (bei 640×480 bleibt wenig Platz;
-43/50 Zeilen ragen unten hinaus), keine Maus für das Programm im Fenster,
-kein Markieren/Einfügen, Tasten nur, solange das Fenster den Fokus hat
+43/50 Zeilen ragen unten hinaus), kein Markieren/Einfügen, Tasten nur, solange das Fenster den Fokus hat
 (Tastenkürzel der GUI wirken dann nicht – Mausklick daneben oder Alt+Esc).
 Geprüft: QEMU (CMD und COMMAND.COM im Fenster, DIR, Alt+Eingabe hin und
 zurück, BGTEST schaltet ins Vollbild, EXIT schließt, „DOS-Box“ aus
 PROGMAN) und 86Box 386DX/40 mit 16 MB und Cirrus GD5434 (COMMAND.COM im
 Fenster, Tippen, Vollbild und zurück, EXIT).
+
+**Maus im Fenster** (18.12.2026, vom Nutzer gemeldet: MSD in der DOS-Box
+und im CMD-Fenster ohne Maus, im Vollbild mit): Die Sitzung im Fenster ist
+nie `fg`, `vio_mou_event` stellte ihr also nie etwas zu. Jetzt meldet
+CONHOST bei WM_MOUSEMOVE/Tasten Zelle und Tasten über `VW_MOUSE` (5;
+CX = Sitzung | Tasten << 8, DX = Zeile << 8 | Spalte; beim Ziehen hält
+es die Maus mit SetCapture). `vio_wmouse` reiht für Programme mit MouOpen
+ein Ereignis ein wie `vio_mou_event`; der DOS-Box (VMOUSE.SYS rechnet
+relativ aus Mickeys) gibt es als Mickeys den Weg von der Zelle, die sie
+zuletzt mit VM_POS gemeldet hat, zur Zielzelle (8 je Spalte, 16 je
+Zeile) – so läuft ihr Zeiger nicht weg, auch wenn sie ihn selbst setzt
+(INT 33h 04h). Der Zeiger ist der der GUI; ohne Mausprogramm passiert
+nichts. Geprüft in QEMU (`-serial msmouse`, MOUSE.SYS /COM1): Testprogramm
+mit INT 33h 03h/05h und Rückruf 0Ch in der Box im Fenster (Zelle unter
+dem GUI-Zeiger, Tasten, Rückrufe), `\DEMO\MAUSTEST.EXE` und MSD von
+AT-DOS im Fenster (Klick auf „Maus…“ öffnet die Seite), Vollbild-Box
+unverändert; 86Box 386DX/40 mit 4 MB, Cirrus GD5434, serieller Maus
+(Box im Fenster: Zelle, rechte/linke Taste, Rückrufe – die linke Taste
+ohne Bewegung meldete 86Box unter Xvfb erst beim Loslassen, QEMU sofort).
 
 ## Druck-Manager (DRUCKMAN.EXE, 6.6, 09.12.2026)
 

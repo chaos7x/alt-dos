@@ -78,6 +78,9 @@ int mx, my;                             /* Mickeys                       */
 static unsigned char mbtn;              /* Tasten jetzt                  */
 static int mou_adx, mou_ady;            /* DOS-Box: Mickeys ungekuerzt   */
 static signed char mou_as = -1;         /* ... fuer diese Sitzung        */
+static signed char wm_s = -1;           /* Box im Fenster (VW_MOUSE)     */
+static unsigned char wm_br, wm_bc;      /* ... Zeigerzelle laut Box      */
+static int wm_dx, wm_dy;                /* ... Mickeys bis zur Zielzelle */
 static unsigned char p_drawn;           /* Zeiger steht im Bildspeicher  */
 static unsigned p_idx;                  /* ... an dieser Zelle           */
 static unsigned short p_saved, p_inv;   /* Zelle vorher / mit Zeiger     */
@@ -983,11 +986,13 @@ void __far vio_winfull(void)
     }
 }
 
+static void vio_wmouse(unsigned s, unsigned b, unsigned row, unsigned col);
+
 /* FAPI_VIOWIN fuer den Task t; p zeigt auf den Puffer des Aufrufers
    (VW_INFO, VW_FONT, Groesse geprueft). -> 0 / FAPI_ERROR */
 unsigned __far vio_win(unsigned sub, unsigned s, void __far *p, int t, int ftask)
 {
-    unsigned on;
+    unsigned on, b;
     if (sub == VW_FONT) {
         unsigned char __far *d = p;
         unsigned short w[8];
@@ -1003,7 +1008,8 @@ unsigned __far vio_win(unsigned sub, unsigned s, void __far *p, int t, int ftask
         return 0;
     }
     on = s & 0x8000;
-    s &= 0x7FFF;
+    b = (s >> 8) & 7;                       /* VW_MOUSE: Tasten         */
+    s &= sub == VW_MOUSE ? 0xFF : 0x7FFF;
     if (s >= NSES || !ses[s].used || ses[s].wtask != t)
         return FAPI_ERROR;
     if (sub == VW_INFO) {
@@ -1033,6 +1039,11 @@ unsigned __far vio_win(unsigned sub, unsigned s, void __far *p, int t, int ftask
     if (sub == VW_FULL) {
         kwin = (signed char)s;
         vio_focus(s);
+        return 0;
+    }
+    if (sub == VW_MOUSE) {
+        on = (unsigned)(unsigned long)p;      /* DX: Zeile << 8 | Spalte */
+        vio_wmouse(s, b, on >> 8, on & 0xFF);
         return 0;
     }
     return sub == VW_GETBUF ? 0 : FAPI_ERROR;
@@ -1365,14 +1376,78 @@ unsigned __far vio_mou_delta(int s, int *dx, int *dy)
         *dy = mou_ady;
         mou_adx = mou_ady = 0;
     }
+    if (wm_s == s) {                        /* Fenster: Maus der GUI    */
+        *dx += wm_dx;
+        *dy += wm_dy;
+        wm_dx = wm_dy = 0;
+    }
     irq_restore(f);
     return mbtn;
+}
+
+/* Maus im Fenster einer Textsitzung (VW_MOUSE, 6.6): der Wirt (CONHOST)
+   meldet Zelle und Tasten unter dem Mauszeiger der GUI. Programme mit
+   MouOpen bekommen ein Ereignis wie von vio_mou_event; die DOS-Box
+   (VMOUSE.SYS rechnet relativ) bekommt als Mickeys den Weg von der Zelle,
+   die sie zuletzt mit VM_POS gemeldet hat, zur Zielzelle - so laeuft ihr
+   Zeiger nicht weg, auch wenn sie ihn selbst setzt (INT 33h 04h). */
+static void vio_wmouse(unsigned s, unsigned b, unsigned row, unsigned col)
+{
+    unsigned f, n;
+    struct session *p = &ses[s];
+    struct mouev *e;
+    if (p->mou_owner < 0 || p->gfx)
+        return;                             /* kein Mausprogramm        */
+    if (row >= p->rows)
+        row = p->rows - 1;
+    if (col >= SCOLS)
+        col = SCOLS - 1;
+    f = irq_off();
+    if (wm_s != (int)s) {                   /* Box hat noch nichts gemeldet */
+        wm_s = (signed char)s;
+        wm_br = (unsigned char)row;
+        wm_bc = (unsigned char)col;
+    }
+    wm_dx = ((int)col - wm_bc) * 8;         /* VMOUSE: 8 Mickeys je Zelle */
+    wm_dy = ((int)row - wm_br) * 16;        /* waagrecht, 16 senkrecht  */
+    if (p->mq_n) {                          /* gleiche Zelle und Tasten */
+        e = &mq[s][(p->mq_head + p->mq_n - 1) % MQ_LEN];
+        if (e->b == b && e->row == row && e->col == col) {
+            irq_restore(f);
+            return;
+        }
+    }
+    if (p->mq_n == MQ_LEN && mq[s][(p->mq_head + MQ_LEN - 1) % MQ_LEN].b == b)
+        n = (p->mq_head + MQ_LEN - 1) % MQ_LEN;
+    else if (p->mq_n == MQ_LEN) {
+        irq_restore(f);
+        return;
+    } else
+        n = (p->mq_head + p->mq_n++) % MQ_LEN;
+    e = &mq[s][n];
+    e->b = (unsigned char)b;
+    e->row = (unsigned char)row;
+    e->col = (unsigned char)col;
+    e->x = (unsigned short)(col * 8);
+    e->y = (unsigned short)((row + p->top) * 16);
+    e->t = (unsigned short)ticks;
+    irq_restore(f);
 }
 
 /* DOS-Box im Textmodus: Zeiger an Zeile/Spalte (die Box rechnet selbst) */
 void __far vio_mou_pos(int s, int row, int col)
 {
     unsigned f;
+    if (s >= 0 && s < NSES && ses[s].wtask >= 0) {  /* Fenster: Stand merken */
+        f = irq_off();
+        if (wm_s != s) {
+            wm_s = (signed char)s;
+            wm_dx = wm_dy = 0;
+        }
+        wm_br = (unsigned char)row;
+        wm_bc = (unsigned char)col;
+        irq_restore(f);
+    }
     if (s != fg || ses[s].gfx)
         return;
     f = irq_off();
