@@ -1,0 +1,99 @@
+<!-- SPDX-License-Identifier: GPL-2.0-or-later -->
+# Grafik und Subsysteme in AT-DOS 7.x
+
+Stand 19.12.2026, Entscheidung des Nutzers (Gespräch, „Dann halten wir
+das ganze mal fest“). Nur Leitbild für 7.x, noch kein Code; die
+16-Bit-Linie (5.x/6.x) bleibt davon unberührt. Format, Werkzeuge und
+Versionsschema stehen in `docs/FAHRPLAN.md` („Nach 6.x“), die
+Treiberschnittstellen in `docs/DDI.md` – hier nur, was die Grafik und
+die Subsysteme darüber betrifft.
+
+## 1. Leitbild: gleichrangige Subsysteme wie NT
+
+Ein neutraler Kernel mit eigener nativer Schnittstelle; darüber
+Subsysteme, die einander gleichgestellt sind:
+
+| Subsystem | Format | Bemerkung |
+|---|---|---|
+| Win32 | PE | Hauptweg für Programme (`docs/FAHRPLAN.md`) |
+| WOW | NE | Win16 als eigene Prozesse |
+| AT-DOS 16 | FX 2 | FAPI-Programme aus 5.x/6.x |
+| DOS-Box | MZ/COM | V86 |
+| OS/2 (optional) | LX | |
+| Linux/POSIX (später, optional) | ELF | eigenes Subsystem, siehe Abschnitt 4 |
+
+Natives Format des Systems selbst bleibt ELF mit GCC/binutils/gdb, PE
+nur für Win32 und den UEFI-Startlader (`docs/FAHRPLAN.md`).
+
+**Lehre aus NT:** Dort hingen OS/2 und POSIX an CSRSS, also am
+Win32-Subsystem. Bei AT-DOS darf **Win32 nicht Pflicht-Unterbau** der
+anderen werden – jedes Subsystem setzt nur auf dem Kernel und dem
+Anzeigedienst (Abschnitt 3) auf.
+
+## 2. GUI und Grafik nicht im Kernel
+
+Kein win32k-Weg wie NT 4. Aufbau wie **NT 3.51**: USER und GDI laufen
+in Ring 3, im Kernel liegt nur der hardwarenahe Teil der Grafik-DDI
+(Miniport, `DISPLAY$`, `docs/DDI.md`).
+
+- Stürzt ein Grafiktreiber-Teil in Ring 3 oder GDI ab, reißt das nur die
+  GUI mit; sie lässt sich neu starten. Das passt zum bisherigen
+  Grundsatz „GUI als eigener Prozess, bei Bedarf gestartet wie startx“
+  (`docs/GUI-WIN16.md`).
+- Begründung: NT 4 zog die Grafik wegen der Hardware seiner Zeit in den
+  Kernel (Kosten der Prozesswechsel). Auf heutiger Hardware und unter
+  QEMU sind diese Kosten gering; Stabilität geht vor.
+
+## 3. Schichten
+
+Von unten nach oben:
+
+1. **Kernel**: Grafik-DDI `DISPLAY$` als Miniport (Modus, Bildspeicher,
+   2D-Einheit, Zeiger), Eingabe (Tastatur, Maus), Sockets.
+2. **Anzeigedienst** (neutral): Fenster als Flächen, Eingabe und Fokus,
+   Besitz des Bildschirms (welche Sitzung zeichnen darf). Kein Wissen
+   über Win32 oder X11.
+3. **Gleichrangig darauf**: Win32 USER/GDI (mit WOW für Win16), ein
+   X-Server, ggf. ein POSIX-Toolkit.
+
+Das ist die Bauregel der Win16-Schicht „Kern von USER/GDI getrennt von
+der API-Schicht“ (`docs/GUI-WIN16.md`, „Regeln für die Win16-Schicht“)
+weitergedacht: dieser Kern wird in 7.x zum neutralen Anzeigedienst.
+
+## 4. X11
+
+- Der X-Server ist ein gewöhnlicher Ring-3-Prozess über dem
+  Anzeigedienst. **Bevorzugt eingebettet**: jedes X-Fenster ist ein
+  Fenster unserer GUI (wie VcXsrv unter Windows); daneben möglich als
+  Vollbild-Sitzung.
+- X-Programme laufen lokal oder kommen über das Netz von Linux-Rechnern.
+- **Kein Wayland**: zu eng an Linux gebunden (Weitergabe von
+  Dateideskriptoren über Unix-Sockets, dmabuf/DRM) und nicht netzfähig.
+- Mögliche Vorlage: X.Org bzw. der Cygwin-X-Server (MIT). Übernahme
+  entscheidet der Nutzer im Einzelfall (Regel in `CLAUDE.md`, Herkunft
+  je Übernahme vermerken).
+- Linux-Programme direkt auf AT-DOS erst mit einem Linux/POSIX-
+  Subsystem. ELF als natives Format allein reicht dafür nicht, hilft
+  aber beim Portieren schlanker Toolkits (SDL, FLTK, Nano-X, Qt über
+  QPA) auf den Anzeigedienst.
+
+## 5. Win32 nativ, nicht über X11
+
+Win32 USER/GDI zeichnen direkt über den Anzeigedienst, nicht über einen
+X-Server (der Wine-Weg mit `winex11.drv` ist nicht der Hauptweg). Werden
+in 7.x einzelne Wine-DLLs eingesetzt (`docs/GUI-WIN16.md` „Später:
+Win32“), bekommen sie einen eigenen Wine-Treiber für unsere GUI – Vorbild
+`winemac.drv` bzw. `wineandroid.drv`.
+
+## 6. Zielplattformen 7.x
+
+- **Proxmox/QEMU**: UEFI, VirtIO-Netz, Grafik über virtio-gpu bzw.
+  bochs-display, Bild über SPICE/VNC. Ein X-Server ohne eigenen
+  Bildschirm (nur für ferne Anzeige) ist denkbar.
+- **„Echte“ Hardware: der P2 (ASUS P3B-F) in 86Box**: BIOS-Start ohne
+  UEFI, IDE, Grafik **Matrox Millennium** (bevorzugte Karte des Nutzers,
+  erste echte Grafikkarte für 7.x; der 6.x-Treiber `MGA.SYS` steht hinter
+  `DISPLAY$` und ist in 86Box auf dem P3B-F mit Millennium II AGP
+  geprüft) und S3 Trio3D/2X.
+- Folgerung: neben dem UEFI-Startlader bleibt der **klassische
+  BIOS-Start** (eigener Bootblock, wie in `docs/FAHRPLAN.md`).

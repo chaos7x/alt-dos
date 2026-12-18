@@ -173,6 +173,9 @@ Treiber `drivers/gfxddi.h`.
 - 7.0: dieselben Aufträge und Strukturen hinter dem 32-Bit-GDI; die
   vorgesehenen Aufträge 6–9 kommen, sobald ein Treiber sie kann (zuerst
   einfarbige Bitmap für Text – dort liegt die meiste Zeit).
+  In 7.x bleibt nur dieser hardwarenahe Teil (Miniport) im Kernel;
+  USER/GDI laufen in Ring 3 über einem neutralen Anzeigedienst
+  (`docs/GRAFIK-7X.md`).
 
 ### Drucker – Druck-DDI 1.0, umgesetzt (17.12.2026)
 

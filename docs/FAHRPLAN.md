@@ -203,6 +203,8 @@ und modernen VMs laufen; die alte Hardware ist dafür zu schwach.
 - Systemverzeichnis `\DOS\SYSTEM32` (`docs/SYSTEM-DATEN.md`).
 - **ELF** als natives Format, Subsysteme und Treiber wie unten unter
   „Nach 6.x“.
+- **Grafik ohne Kernel-GUI**, Anzeigedienst, X11, Zielplattformen:
+  `docs/GRAFIK-7X.md`.
 
 Was sich aus 7.0 verwerten lässt, wird nach 6.x zurückportiert; 7.0
 wird deshalb so geschnitten, dass Schnittstellen und Werkzeuge auch mit
@@ -240,6 +242,13 @@ Linux; beim BIOS-Start bleibt der eigene Bootblock.
 **Treiber**: eine stabile, versionierte DDI je Klasse – Grafik, Drucker,
 Platte, Netz (`docs/DDI.md`, Grafik-DDI 1.0 steht). Die DDI-Aufträge
 gehen 1:1 nach 32 Bit.
+
+**Grafik und Subsysteme** (Entscheidung des Nutzers, 19.12.2026):
+Subsysteme gleichrangig wie bei NT, Win32 nicht Pflicht-Unterbau; USER/
+GDI in Ring 3 wie NT 3.51, im Kernel nur der Miniport der Grafik-DDI;
+neutraler Anzeigedienst, darauf Win32 und ein X-Server (kein Wayland);
+Ziele Proxmox/QEMU und P3B-F mit Matrox Millennium in 86Box –
+`docs/GRAFIK-7X.md`.
 
 ## Vorgemerkt, ohne festen Schritt
 
