@@ -939,6 +939,12 @@ segmentweise mit dem Cache (`bc_seg_add`, `bc_nmax`), CD-Vorauslesepuffer
 gui/user.c `sw_nored` – SetWindowPos mit SWP_NOREDRAW lässt ShowWindow
 beim Zeigen/Verstecken nichts ungültig machen; Test R_MSG
 „USER.Expose.nr.*“ samt Soll. Reine C-Logik, 286-tauglich.
+(113) Access-2.0: Klick aktiviert erst nach WM_MOUSEACTIVATE (main
+681bb45, 18.12.2026, vom Nutzer gemeldet; setzt (99) und (112) voraus):
+gui/user.c `mc_act` – Hauptschleife aktiviert bei Klicks in den
+Arbeitsbereich von Win16-Fenstern nicht mehr selbst, `click_notify`
+aktiviert nach WM_MOUSEACTIVATE außer bei MA_NOACTIVATE(ANDEAT); Test
+R_MSG „USER.Durch.Auswahl.*“ samt Soll. Reine C-Logik, 286-tauglich.
 (113) Virtuelle NE2000 der DOS-Boxen VNE2000.SYS, DH_NETTAP 43 (main
 86e453d, 18.12.2026): entfällt auf 5.x – keine V86-Boxen und kein
 ATDOSCM. Nur falls die Kompatibilitätsbox je Netz bekommt: DH_NETTAP
