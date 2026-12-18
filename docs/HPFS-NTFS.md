@@ -622,6 +622,27 @@ fat/32 hin zu Hpfs und zurück).“ Eigener Code wie das Übrige.
   FAT; Setup von fünf Disketten auf HPFS und auf FAT, Neustart),
   86Box 386DX/40 4 MB AHA-154xC (Diskette 1: C: HPFS Einheit 0, D:
   FAT16 Einheit 1, CHKDSK C:; Start von HPFS über das SCSI-BIOS).
+- **Neunter Bereich einer Datei** (18.12.2026, vom Nutzer in 86Box
+  gemeldet: P3B-F, AHA-2940U mit Karten-BIOS, `test-6.6` Build 1961,
+  HPFS 1 GB auf Einheit 0 – nach „AT-DOS 6.6 wird geladen (HPFS)“ stand
+  alles, auch Strg+Alt+Entf; CHKDSK von Diskette: `C:\ATDOS.SYS`
+  „Bereiche nicht lückenlos“). Ursache in `HPFS.IFS` `do_write`: Braucht
+  eine Datei ihren neunten Bereich, legt `add_ext` einen Anode an – dessen
+  `alloc_run` überschreibt `S->got`, und `do_write` zählte danach 1 statt
+  der Länge des neuen Bereichs weiter (ebenso beim nächsten Anode). Die
+  folgenden Bereiche standen an falschen Dateisektoren; der Bootblock
+  liest die Bereiche nur nacheinander und lud den Kernel verschoben.
+  Behoben: `do_write` merkt sich die Länge vor `add_ext`. Der Bootblock
+  prüft außerdem, dass die Bereiche lückenlos sind, und meldet sonst
+  „HPFS beschädigt“ statt in einen kaputten Kernel zu springen. Eine so
+  beschädigte Datei behebt `CHKDSK /F` nicht: löschen und neu schreiben
+  (beim Kernel `DEL C:\ATDOS.SYS`, dann `SYS C:` von Diskette).
+  Geprüft: QEMU (120 Dateien à 2 KB anlegen, jede zweite löschen,
+  ATDOS.SYS kopieren: alter Stand `hpfsck.py` „Bereich bei 194 statt
+  198“, neuer Stand 63 Bereiche mit Anodes sauber; ATDOS.SYS so
+  zerstückelt startet), 86Box P3B-F 256 MB mit AHA-2940U und Karten-BIOS
+  (Start von zerstückelter ATDOS.SYS; mit der alten, lückenhaften
+  Fassung „HPFS beschädigt“).
 - Geprüft in QEMU (Programmlogik): FAT12 (7 MB), FAT16 und FAT32
   (40 MB, 620 Dateien, 600 lange Namen in einem Verzeichnis, tiefe
   Ordner, Umlaute, eine zerstückelte Datei) -> HPFS: `hpfsck.py`
