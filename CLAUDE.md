@@ -874,6 +874,12 @@ wie KLANGREC) - pruefen, ob der Ton auf dem 286 reicht (sonst Vorrat
 groesser). mm_lkfree/mm_lkback sind ohne Thread wirkungslos. Pruefen:
 MMTEST AVI im SCAT (scata, SB16), RUNALL wie main.
 
+(108) PROGMAN sichert bei WM_ENDSESSION (main 53f8cfc, 18.12.2026, vom
+Nutzer gemeldet): Lage/Größe der Gruppen gingen bei Ende über
+Strg+Alt+Entf, TASKMGR /Q oder ExitWindows verloren. Nur
+apps/task_progman.c (ein `case`), reine Programmlogik, 286-tauglich.
+Prüfen: Nebeneinander, Strg+Alt+Entf -> Herunterfahren, PROGRAMM.INI.
+
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
 dorthin baut per CI das Release `vX.Y` mit `--latest=false` („neueste“
