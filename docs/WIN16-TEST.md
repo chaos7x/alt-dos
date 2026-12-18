@@ -106,18 +106,19 @@ Begründung in `tests/win16/abweich.txt`.
 | R_MSG | Nachrichtenfolgen (Fokus, Capture, MDI, Fensterlage) | 172 | 24 | 0 |
 | R_CTL | Standardsteuerelemente | 407 | 6 | 0 |
 | R_DLG | Dialog-Manager | 176 | 1 | 0 |
-| R_GDI | Zeichnen pixelgenau | 2.828 | 8 | 37 |
+| R_GDI | Zeichnen pixelgenau | 2.845 | 8 | 20 |
 | R_TXT | Text und Schriften | 242 | 0 | 0 |
-| R_MF | Metadateien | 310 | 1 | 2 |
+| R_MF | Metadateien | 312 | 1 | 0 |
 | R_PRN | Drucker-DCs | 127 | 3 | 0 |
 | R_PAL | Paletten (16 Farben) | 130 | 1 | 0 |
 | R_IPC | Zwischenablage, Haken, DDE, DDEML | 142 | 1 | 0 |
 | R_DISP | OLE-Automatisierung | 1.448 | 6 | 0 |
-| **Summe** | | **6.458** | **59** | **39** |
+| **Summe** | | **6.477** | **59** | **20** |
 
-Die 39 ungeklärten sind alle Bildpunkte: Ellipsen, Bögen und
-Rundrechtecke in Sonderfällen (Abschnitt „Stand Stufe 4“) bzw. dieselben
-Formen in Metadateien. Sie stehen nach Entscheidung des Nutzers
+Die 20 ungeklärten sind alle Bildpunkte von Ellipsen mit breitem Stift
+(Ringe, `GDI.EllRing.*`, und zwei Punkte in `Stift.Null.Inside`,
+Abschnitt „Stand Stufe 4“); Ellipsen mit dünnem Stift sind bis 71 × 63
+punktgleich (Tabelle, 18.12.2026). Sie stehen nach Entscheidung des Nutzers
 (13.12.2026) bewusst am Schluss („Punkt auf dem I“, `docs/FAHRPLAN.md`
 Schritt 5). Nicht im Lauf oben, weil sie einen eigenen Aufbau brauchen:
 R_PAL8 (256 Farben, zuletzt 5 gewollt, 0 ungeklärt), R_STG/R_OLE/
@@ -346,7 +347,7 @@ Kern auch für 3.1. Gesehen im heutigen Wine (master vom 10.12.2026).
 4. **GDI pixelgenau**: `R_GDI` mit CRC und BMP bei Abweichung.
    **Begonnen** (12.12.2026, Abschnitt „Stand Stufe 4“); dazu R_TXT,
    R_MF, R_PRN, R_PAL, R_IPC, R_DISP, R_TLB. Offen nur die Bildpunkt-
-   Sonderfälle (37 R_GDI, 2 R_MF), bewusst am Schluss.
+   Sonderfälle (20 R_GDI, nur Ringe; Stand 18.12.2026), bewusst am Schluss.
 5. **Automatik**: Lauf in der CI (QEMU headless) gegen die Sollwerte;
    `R_MISC`. Offen; von Hand geht der Lauf heute in knapp zwei Minuten
    (Abschnitt „Stand heute“).
@@ -1181,6 +1182,19 @@ rechts (vorher von der Ecke weg; `pfill`, jetzt in GDI2_TEXT); Ellipsen
 vorher 4 breit in der Mitte). R_ELL /X danach: 156 von 4.224 Größen
 anders (vorher 217). Die beiden letzten R_MF-Bilder hängen nur noch an
 der Grundregel (Ecken 10 × 10 im RoundRect, Pie 24 × 24).
+
+Gemessene Tabelle für die Grundregel (18.12.2026, Entscheidung des
+Nutzers: Tabelle statt weiterer Regelsuche): Das Mittelpunktverfahren
+in `ex_build` trifft bei den ungeraden Größen bis 71 × 63 (a ≤ 35,
+b ≤ 31) alle bis auf 39; deren abweichende Zeilen (66 Einträge zu je
+a, b, dy, halbe Breite, 264 Byte fern) stehen in `ex_ftab`, `ex_fix`
+(GDI2_TEXT) setzt sie nach dem Verfahren ein. Gerade Größen folgen
+daraus (Mittelspalte/-zeile doppelt), 1 Punkt breit oder hoch zeichnet
+nichts. Damit R_ELL /X: alle 4.224 Größen wie WfW 3.11 (vorher 156
+anders); RING 232 von 288 anders (vorher 240). RUNALL: R_MF 0
+ungeklärt, R_GDI 20 (nur noch Ringe mit breitem Stift, dazu zwei Punkte
+in Stift.Null.Inside); alle übrigen Reihen 0. Größere Ellipsen bleiben
+beim Verfahren (Näherung). Geprüft in QEMU (Programmlogik).
 
 Gegenprobe (13.12.2026): Windows 3.11 im erweiterten und im
 Standardmodus liefert für R_GDI dieselben Bilder und Werte wie WfW 3.11

@@ -4373,6 +4373,7 @@ static short ell_lo(short l, short t, short r, short b, short y)
 #define EXT_MAX 512
 static short __far ex_tab[EXT_MAX];
 static short __far ex_a = -1, __far ex_b = -1;
+static void ex_fix(short a, short b);           /* GDI2_TEXT */
 static void ex_build(short a, short b)
 {
     long a2 = (long)a * a, b2 = (long)b * b, d, x = 0, y = b;
@@ -4415,6 +4416,8 @@ static void ex_build(short a, short b)
         }
         y--;
     }
+    if (a <= 35 && b <= 31)
+        ex_fix(a, b);
 }
 /* Untere Haelfte gefuellter Ellipsen ohne Rand (elliptische Regionen,
    Ellipse mit NULL-Stift): Windows 3.1 nimmt dort je Seite einen Punkt
@@ -9178,4 +9181,31 @@ static void pfill(struct dcs FAR *d, short n, PIX c, struct gobj FAR *br)
                 else
                     cfill(d, pxs[i], y, pxs[i + 1], y + 1, c, 0);
     }
+}
+/* Ellipsen bis 71x63 (a <= 35, b <= 31) genau wie Windows 3.1: das
+   Mittelpunktverfahren in ex_build trifft dort alle Groessen bis auf 39;
+   deren abweichende Zeilen stehen hier, gemessen mit R_ELL in Windows
+   for Workgroups 3.11 (ELL.w.h, alle 4.224 Groessen danach gleich,
+   Entscheidung des Nutzers 18.12.2026: Tabelle statt weiterer
+   Regelsuche). Je Eintrag a, b, dy, halbe Breite. */
+static const BYTE __far ex_ftab[] = {
+    3,2,1,3, 3,2,2,2, 3,15,13,1, 3,16,14,1, 4,4,3,2, 4,28,26,1,
+    4,29,27,1, 4,30,28,1, 6,11,9,3, 6,11,10,2, 6,22,20,2, 7,5,4,5,
+    7,31,29,2, 8,3,1,8, 8,3,2,7, 9,26,24,3, 9,26,25,2, 11,11,8,7,
+    12,27,24,5, 12,27,25,4, 14,4,1,14, 14,4,2,13, 14,26,22,7,
+    14,26,23,6, 15,3,0,15, 15,3,1,14, 15,4,1,15, 15,4,2,14, 15,7,3,14,
+    15,7,4,13, 15,14,9,11, 15,14,10,10, 15,30,26,7, 15,30,27,6,
+    20,8,3,19, 20,8,4,18, 22,5,1,22, 22,5,2,21, 23,5,1,23, 23,5,2,22,
+    24,5,1,24, 24,5,2,23, 26,14,7,22, 28,4,0,28, 28,4,1,27, 29,4,0,29,
+    29,4,1,28, 30,15,7,26, 32,2,0,32, 32,2,1,31, 32,6,1,32, 32,6,2,31,
+    32,10,3,31, 32,10,4,30, 33,2,0,33, 33,2,1,32, 33,6,1,33, 33,6,2,32,
+    34,2,0,34, 34,2,1,33, 34,6,1,34, 34,6,2,33, 35,2,0,35, 35,2,1,34,
+    35,6,1,35, 35,6,2,34
+};
+static void ex_fix(short a, short b)
+{
+    unsigned i;
+    for (i = 0; i < sizeof(ex_ftab); i += 4)
+        if (ex_ftab[i] == a && ex_ftab[i + 1] == b)
+            ex_tab[ex_ftab[i + 2]] = ex_ftab[i + 3];
 }
