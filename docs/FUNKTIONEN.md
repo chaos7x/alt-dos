@@ -1391,7 +1391,11 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   MBR-Startcode zu ersetzen.
 - `SYS [Quelle:] Ziel: [/A]` überträgt `ATDOS.SYS`, `CMD.EXE`, `\DOS\SYSTEM`,
   `CHKDSK.EXE` und (falls fehlend) `CONFIG.SYS`/`AUTOEXEC.CMD`, dazu den
-  Startcode in den Bootsektor; mit `/A` zusätzlich alle Programme aus
+  Startcode in den Bootsektor. `ATDOS.SYS` schreibt SYS auf Platten am
+  Stück (seit 18.12.2026, wie OS/2 OS2KRNL): alte Datei erst löschen,
+  dann die volle Größe vorab mit DosNewSize reservieren – FAT, HPFS und
+  exFAT suchen dafür einen freien Lauf (`IFSM_PREALLOC`), ext belegt wie
+  bisher. SETUP ruft SYS vor allen anderen Dateien; mit `/A` zusätzlich alle Programme aus
   `\DOS`, die DOS-Box (`\DOS\MDOS`), die Klangbänke
   (`\DOS\SYSTEM\SFBANK`), die Schriften (`\DOS\FONTS`), eine alte
   `\DOS\GUI` und `\DEMO` – vollständige Installation. Was Win16-Programme

@@ -334,6 +334,17 @@ int __far mod_bmap(struct ifs_file __far *f, unsigned sel, unsigned off, unsigne
     return (int)ireq.result;
 }
 
+/* Platz fuer eine leere Datei moeglichst am Stueck vorbereiten (DosNewSize,
+   SYS fuer ATDOS.SYS); Module ohne IFSM_PREALLOC: nichts */
+void __far mod_prealloc(struct ifs_file __far *f, unsigned long size)
+{
+    vol_lock(f->drive);
+    f_in(f);
+    ireq.pos = size;
+    if (!mod_call(f->drive, IFSM_PREALLOC))
+        f_out(f);
+}
+
 /* Sauber-Bit: on = 1 "in Benutzung" (vor dem ersten Schreiben), 0 sauber */
 void __far mod_state(int drive, int on)
 {

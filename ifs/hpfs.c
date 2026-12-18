@@ -1835,6 +1835,27 @@ static int do_create(struct ifs_req __far *r)
     return 0;
 }
 
+/* IFSM_PREALLOC: Platz bis r->pos am Stueck belegen, wenn es einen
+   passenden freien Lauf gibt (sonst nichts - do_write belegt wie immer) */
+static int do_prealloc(struct ifs_req __far *r)
+{
+    unsigned long need = (r->pos + 511) >> 9, x, got;
+    if (!(r->f.flags & IFS_F_WRITE) || rd_fnode(r->f.first) || last_ext())
+        return IFS_ERR;
+    if (need <= S->al_n)
+        return 0;
+    x = alloc_run(S->al_end ? S->al_end : r->f.first + 1, need - S->al_n, 1, need - S->al_n);
+    if (!x)
+        return 0;
+    got = S->got;
+    if (add_ext(r->f.first, S->al_n, got, x)) {
+        free_run(x, got);
+        return 0;
+    }
+    r->f.cache_clus = 0;
+    return wr_from(r->f.first, S->fn) ? IFS_ERR : 0;
+}
+
 static int do_close(struct ifs_req __far *r)
 {
     unsigned char fl = r->f.flags;
@@ -2149,6 +2170,8 @@ static int write_cmd(struct ifs_req __far *r)
         return do_setinfo(r);
     case IFSM_TRUNCATE:
         return do_truncate(r);
+    case IFSM_PREALLOC:
+        return do_prealloc(r);
     }
     return IFS_ERR;
 }
