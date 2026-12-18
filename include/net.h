@@ -42,6 +42,10 @@
 #define DH_NETINFO      29          /* Stapel: BX = ifc, CX = struct net_reg
                                        (Ziel im DS) -> AX = 0, 1 = keine Karte */
 #define DH_NETKICK      30          /* Stapel: Nachlauf bald rufen         */
+#define DH_NETTAP       43          /* 6.6, Netz der DOS-Boxen (VNE2000.SYS):
+                                       BX = struct net_tap -> AX = 0 ok, 1
+                                       belegt/ungueltig; ifc = FFFFh meldet
+                                       ab                                  */
 
 /* Merkmale einer Karte (net_reg.features) */
 #define NF_MCAST        0x0001      /* Mehrfachempfang mit Adressliste    */
@@ -125,6 +129,27 @@ struct net_call {                   /* FAPI_NET eines Programms            */
     unsigned short sock;            /* Socket im Stapel (Handle uebersetzt) */
     char           prog[14];        /* Programm des Tasks (z. B. "NC.EXE"),
                                        "" fuer den Kernel - Firewall-Regeln */
+};
+/* Zweiter Abnehmer an einer Karte (6.7): die virtuellen Netzkarten der
+   DOS-Boxen. Sie haben eigene MAC-Adressen (mac[0..4] gleich, mac[5] bis
+   mac[5] + nmac - 1). Ist ein Abnehmer an der Karte ifc angemeldet,
+   verteilt der Kernel nach der Zieladresse: an AT-DOS (eigene Adresse der
+   Karte), an die Boxen (ihre Adressen), Rundruf und Mehrfach an beide,
+   alles andere verwirft er (die Karte laeuft dafuer mit NC_PROMISC, das
+   schaltet der Abnehmer). Empfang wie beim Stapel: rx_off setzt sel:off
+   auf einen Platz (der Abnehmer hat einen; er gilt bis zum naechsten
+   rx_off), done_off meldet den fertigen Rahmen. Gesendet wird ueber
+   DH_NETSEND mit derselben Karte; Rahmen zwischen AT-DOS und den Boxen
+   reicht der Kernel direkt weiter, ohne die Karte. */
+struct net_tap {
+    unsigned short version;         /* 1                                   */
+    unsigned short size;
+    unsigned short ifc;             /* Karte (FFFFh: abmelden)             */
+    unsigned char  mac[6];          /* erste Adresse der Boxen             */
+    unsigned short nmac;            /* Anzahl Adressen                     */
+    unsigned short rx_off;          /* IRQ: ES:BX = net_pkt (ifc, len) ->
+                                       sel:off setzen, 0:0 = verwerfen     */
+    unsigned short done_off;        /* IRQ: ES:BX = net_pkt, Rahmen fertig */
 };
 #pragma pack()
 

@@ -44,7 +44,6 @@ extern int21_c_
 extern int2f12_c_
 extern int25_c_
 extern int26_c_
-extern _sda
 extern _old2f
 extern _setver_dx
 extern _xms_ent
@@ -150,14 +149,18 @@ segment DOSHDR
         times   24h db 0
 global _lol_area
 _lol_area: times 82h db 0               ; LoL-2 (erster MCB) .. LoL+7Fh
-; SFT (file.c, 6 + 40 * 3Bh) und Bootsektor-Puffer (dpb_of) liegen hier,
-; damit die FASTOPEN-Tabelle ohne Verlust an derselben Stelle wie bei
-; MS-DOS 6.22 steht (DS:0D30h): DEFRAG liest sie dort und bricht sonst mit
-; "FASTOPEN entdeckt" ab
-global _sft_area, _bsec, _fast_table
-_sft_area: times 6 + 40 * 3Bh db 0
+; Bootsektor-Puffer (dpb_of), dann die SDA bei DS:0320h wie MS-DOS 5/6:
+; IFSHLP.SYS (MS Client) liest WFP_START, THISCDS usw. an diesen festen
+; Stellen ueber das DOS-Datensegment (INT 21h 34h, DS beim Aufruf des
+; Redirectors) und laesst den Client sonst nicht starten bzw. reicht keine
+; Dateiaufrufe an ihn weiter. Die FASTOPEN-Tabelle steht wie bei MS-DOS
+; 6.22 bei DS:0D30h: DEFRAG liest sie dort und bricht sonst mit "FASTOPEN
+; entdeckt" ab. Die SFT liegt im BSS.
+global _bsec, _sda, _fast_table
 _bsec:  times 512 db 0
-        times 0D30h - ($ - $$) db 0
+        times 320h - ($ - $$) db 0
+_sda:   times 300h db 0                 ; SDA_SIZE (cm.h)
+        times 0D30h - ($ - $$) db 0     ; frei (1808 Byte)
 _fast_table:
         dw      2                       ; zwei Eintraege (FASTOPEN, FASTSEEK)
         dw      fast_ret wrt DGROUP, 0  ; Segment setzt file_init (= DS)
@@ -200,7 +203,15 @@ dosgo:  mov     ax, sp                  ; DX:AX = Rahmen
         mov     ds, bx
         mov     cx, kstack_top          ; ohne CLI/STI: in der Box ist jedes
         inc     byte [_sda + 1]         ; davon eine Falle (386 ohne VME);
-        cmp     byte [_sda + 1], 1      ; nach MOV SS sperrt die CPU selbst
+        cmp     dx, bx                  ; schon auf einem Kernstapel (INIT
+        jne     .fr                     ; eines Treibers ruft 4402h, der
+        mov     cx, ax                  ; Treiber dahinter wieder INT 21h):
+        jmp     short .one              ; darunter weiter statt von oben
+.fr:    cmp     word [kout_sp], 0       ; Kern ist mit bint draussen (der
+        je      .f1                     ; Redirector ruft zurueck, auch
+        mov     cx, [kout_sp]           ; mehrfach verschachtelt): unter
+        jmp     short .one              ; dessen Stapelstand weiter
+.f1:    cmp     byte [_sda + 1], 1      ; nach MOV SS sperrt die CPU selbst
         je      .one                    ; Interrupts bis nach dem MOV SP
         mov     cx, kstack2_top
 .one:   mov     ss, bx
@@ -530,12 +541,16 @@ int2f_entry_:
         je      .ver
         cmp     ax, 4A01h               ; freie HMA (DOS=HIGH wie MS-DOS 5)
         je      .hma
+        cmp     ax, 4A02h               ; HMA belegen (PROTMAN.DOS des MS
+        je      .hmal                   ; Client legt sich dorthin)
         cmp     ax, 1100h               ; Netz: Redirector, LAN-Software
         je      i2f12                   ; (dosint.c net2f)
         cmp     ax, 0B800h
         je      i2f12
         cmp     ax, 0B809h
         je      i2f12
+        cmp     ah, 11h                 ; 11xxh ohne Redirector davor:
+        je      .nored                  ; Fehler 1 wie MS-DOS ohne Netz
         cmp     ah, 15h                 ; MSCDEX: Kernel (INT E0h 20h,
         je      .cd                     ; AL = Unterfunktion), wie BOXSHELL
         jmp     far [cs:_old2f]
@@ -554,18 +569,42 @@ int2f_entry_:
         retf    2
 .cdn:   pop     ax
         jmp     far [cs:_old2f]
+.nored: mov     ax, 1
+        stc
+        sti
+        retf    2
 .hma:   xor     bx, bx
         cmp     byte [cs:_in_hma], 0
         je      .h0
         mov     bx, 0FFFFh
         mov     es, bx
-        mov     di, text_end            ; hinter dem Code
-        mov     bx, 0                   ; bis zum Ende: 10000h - text_end
-        sub     bx, di
-        iret
+        mov     di, [cs:.hnext]       ; hinter dem Code und dem Belegten
+        mov     bx, 0FFF0h              ; bis zum Ende (FFFF:FFFFh), in
+        sub     bx, di                  ; Absaetzen wie MS-DOS
+        jnc     .hr
+        xor     bx, bx
+.hr:    iret
 .h0:    mov     di, 0FFFFh              ; keine HMA: ES:DI = FFFF:FFFF
         mov     es, di
         iret
+; 4A02h: BX Bytes -> ES:DI (FFFF:FFFF = nichts frei), BX = belegt (auf
+; Absaetze gerundet); wie MS-DOS 5 ohne Freigabe (4A04h kam erst mit 7)
+.hmal:  cmp     byte [cs:_in_hma], 0
+        je      .h0
+        add     bx, 15
+        jc      .h0
+        and     bl, 0F0h
+        mov     di, 0FFF0h
+        sub     di, [cs:.hnext]
+        jc      .h0
+        cmp     bx, di
+        ja      .h0
+        mov     di, 0FFFFh
+        mov     es, di
+        mov     di, [cs:.hnext]
+        add     [cs:.hnext], bx
+        iret
+.hnext: dw      text_end
 .share: mov     al, 0FFh
         iret
 .ver:   mov     [cs:_setver_dx], dx
@@ -597,21 +636,26 @@ cc_sp:  dw      0
 
 ; ---- Hilfen fuer C (im Code; DS = SS = Daten) ------------------------------
 segment _TEXT
+
 ; void bint(unsigned n, struct rregs *r) - AX = n, DX = r
 ; struct rregs: ax bx cx dx si di bp ds es fl
 global bint_
-bint_:
-        push    bx
-        push    cx
-        push    si
-        push    di
-        push    bp
-        push    ds
-        push    es
-        mov     [cs:.n + 1], al         ; Nummer eintragen (Code ist schreibbar)
-        jmp     short .go               ; Vorabholung leeren
-.go:    mov     [rptr], dx
-        mov     bx, dx
+bint_:                                  ; wiedereintrittsfest: Waehrend des
+        push    bx                      ; INT kann der Redirector selbst
+        push    cx                      ; wieder INT 21h/2Fh 12xxh rufen,
+        push    si                      ; und deren C-Teil wieder bint -
+        push    di                      ; der Zeiger r liegt daher auf dem
+        push    bp                      ; Stapel, nicht in einer festen
+        push    ds                      ; Variablen (sonst Ergebnis in die
+        push    es                      ; falsche Struktur)
+        push    dx                      ; r
+        push    word [kout_sp]          ; Stapelstand fuer Rueckrufe
+        mov     [kout_sp], sp           ; (dosgo) waehrend des INT: unter
+        sub     word [kout_sp], 16      ; Wort und IRET-Rahmen
+        push    word [_bint_pw]         ; Wort vor dem INT (INT 2Fh 111Eh:
+        mov     [cs:.n + 1], al         ; AX des Aufrufers wie MS-DOS
+        jmp     short .go               ; $AssignOper; sonst stoert es nicht)
+.go:    mov     bx, dx
         mov     ax, [bx + 0]
         mov     cx, [bx + 4]
         mov     dx, [bx + 6]
@@ -623,24 +667,29 @@ bint_:
         mov     bx, [bx + 2]
         pop     ds
 .n:     int     0                       ; (Nummer wird eingetragen)
-        push    ds                      ; Flags ueber LAHF statt PUSHF -
-        push    bx                      ; PUSHF ist in der Box ohne VME
-        push    ax                      ; eine Falle; gebraucht werden
-        lahf                            ; nur CF und ZF (Bits 0-7)
+        push    bp                      ; Flags ueber LAHF statt PUSHF -
+        push    ds                      ; PUSHF ist in der Box ohne VME
+        push    bx                      ; eine Falle; gebraucht werden
+        push    ax                      ; nur CF und ZF (Bits 0-7)
+        lahf
+        mov     bp, sp                  ; [bp] ax bx ds bp, Wort, kout, r
         mov     bx, ss
         mov     ds, bx
-        mov     bx, [rptr]
+        mov     bx, [bp + 10]
+        mov     [kout_sp], bx
+        mov     bx, [bp + 12]
         mov     [bx + 18], ah
         mov     byte [bx + 19], 0
-        pop     word [bx + 0]
-        pop     word [bx + 2]
         mov     [bx + 4], cx
         mov     [bx + 6], dx
         mov     [bx + 8], si
         mov     [bx + 10], di
-        mov     [bx + 12], bp
-        pop     word [bx + 14]
         mov     [bx + 16], es
+        pop     word [bx + 0]
+        pop     word [bx + 2]
+        pop     word [bx + 14]
+        pop     word [bx + 12]
+        add     sp, 6                   ; Wort, kout, r
         pop     es
         pop     ds
         pop     bp
@@ -711,11 +760,15 @@ devcall_:
         push    ds
         pop     es
         mov     bx, cx
-        push    es
-        push    bx
+        mov     ds, ax                  ; DS = Segment des Geraetekopfs wie
+        xor     si, si                  ; MS-DOS (DEVIOCALL2: DS:SI); der
+        push    es                      ; Stummel von PROTMAN.DOS liest
+        push    bx                      ; ueber DS
         call    far [cs:dv_st]
         pop     bx
         pop     es
+        mov     ds, [cs:dv_seg]
+        xor     si, si
         call    far [cs:dv_in]
         pop     es
         pop     ds
@@ -784,10 +837,13 @@ text_end:
 
 segment _BSS
 bss_start:
-rptr:   resw    1
+global _bint_pw, _sft_area
+_sft_area: resb 6 + 40 * 3Bh            ; SFT (file.c, NSFT 40)
+_bint_pw: resw  1
+kout_sp: resw   1                       ; SP des Kerns, solange bint draussen
         resb    3072
 kstack_top:
-        resb    1024
+        resb    2048
 kstack2_top:
 
 segment ZZEND

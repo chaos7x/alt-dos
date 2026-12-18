@@ -13,6 +13,7 @@
 #include "../include/drv.h"
 #include "../include/vdd.h"
 #include "../include/fapi_abi.h"
+#include "v86int.h"
 #include "k2.h"                         /* KTEXT4, k2.h zuletzt           */
 
 unsigned __far kf_box_fapi(unsigned fn, unsigned usel, unsigned a1, unsigned a2, unsigned a3);
@@ -29,8 +30,10 @@ unsigned vd_call(unsigned cs, unsigned ip, unsigned ds, unsigned es, unsigned bx
 
 typedef char vdd_chk[VDD_NTASK == NBOX ? 1 : -1];
 static struct vdd_reg vt[NVDD];         /* Kopie der Anmeldung           */
+static unsigned vtw[NBOX];              /* VS_TICK je Modul, 2 Bit       */
 static unsigned char vt_drv[NVDD];      /* Treiber + 1, 0 = frei         */
 static unsigned char vd_any;            /* ein Modul will "alle Ports"   */
+unsigned char vd_word;                  /* eins will Worte (VDDF_WORDIO)  */
 unsigned char vid_class;                /* Grafikmodul da: 1 CGA, 2 EGA  */
 static unsigned char vid_drv;           /* dessen Treiber + 1            */
 unsigned char vid_regs[64];             /* VS_VREGS (vgagfx.c raw_out)   */
@@ -44,6 +47,17 @@ static void fcopy(void __far *d, const void __far *s, unsigned n)
     const unsigned char __far *b = s;
     while (n--)
         *a++ = *b++;
+}
+
+static void vdd_flags(void)
+{
+    unsigned i;
+    for (vd_any = vd_word = 0, i = 0; i < NVDD; i++)
+        if (vt_drv[i] && (vt[i].flags & VDDF_ANYPORT) && vt[i].io_off) {
+            vd_any = 1;
+            if (vt[i].flags & VDDF_WORDIO)
+                vd_word = 1;
+        }
 }
 
 /* DH_VDDREG: d = Treiber des Aufrufers */
@@ -69,9 +83,7 @@ unsigned __far vdd_reg(int d, unsigned dsel, unsigned bx)
     }
     fcopy(&vt[i], r, sizeof(struct vdd_reg));
     vt_drv[i] = (unsigned char)(d + 1);
-    for (vd_any = 0, k = 0; k < NVDD; k++)
-        if (vt_drv[k] && (vt[k].flags & VDDF_ANYPORT) && vt[k].io_off)
-            vd_any = 1;
+    vdd_flags();
     return 0;
 }
 
@@ -87,9 +99,7 @@ void __far vdd_drop(int d)
     for (i = 0; i < NBOX; i++)         /* Rueckrufe: v86.c fragt, findet   */
         if (cb_mod[i] && !vt_drv[cb_mod[i] - 1])    /* niemanden          */
             cb_mod[i] = 0;
-    for (vd_any = 0, i = 0; i < NVDD; i++)
-        if (vt_drv[i] && (vt[i].flags & VDDF_ANYPORT) && vt[i].io_off)
-            vd_any = 1;
+    vdd_flags();
 }
 
 /* Port, den der Monitor nicht kennt: IN -> Wert, OUT -> 0; VDD_NOTMINE,
@@ -114,6 +124,104 @@ unsigned __far vdd_io(int t, unsigned fn, unsigned port, unsigned val, int fgb)
             return fn == VDD_IN || fn == VDD_INW ? c.val : 0;
     }
     return VDD_NOTMINE;
+}
+
+/* 6.7: Wort an einem Port unter 400h (v86.c nur bei vd_word) bzw. Block
+   (VDD_INSB..VDD_OUTSW, c.val Anzahl, Puffer c.ds:c.si) an die Module mit
+   VDDF_WORDIO -> 1 erledigt (*v: gelesenes Wort), 0 keins */
+static unsigned vdd_wcall(int t, struct vdd_call *c, int fgb)
+{
+    unsigned i;
+    for (i = 0; i < NVDD; i++) {
+        if (!vt_drv[i] || !vt[i].io_off || (vt[i].flags & (VDDF_ANYPORT | VDDF_WORDIO))
+                                           != (VDDF_ANYPORT | VDDF_WORDIO))
+            continue;
+        c->task = (unsigned)t;
+        c->flags = (unsigned)fgb;
+        if (vd_call(CS(i), vt[i].io_off, DS(i), KDATA, (unsigned)c) != VDD_NOTMINE)
+            return 1;
+    }
+    return 0;
+}
+
+int __far vdd_word(int t, unsigned fn, unsigned port, unsigned *v, int fgb)
+{
+    struct vdd_call c;
+    c.fn = fn;
+    c.port = port;
+    c.val = *v;
+    if (!vdd_wcall(t, &c, fgb))
+        return 0;
+    *v = c.val;
+    return 1;
+}
+
+/* REP INS/OUTS der Box im V86-Modus (op 6Ch-6Fh, pfx Segmentvorsatz,
+   w 1/2/4 Byte). Bis 6.6 uebersprang der Monitor sie (nur CX = 0); jetzt
+   gehen sie an die Module - in Bloecken an eins mit VDDF_WORDIO, sonst
+   einzeln. Ports, die kein Modul nimmt, lesen FFh. */
+void __far vdd_sio(struct v86_frame *f, int t, unsigned op, unsigned rep,
+                   unsigned pfx, unsigned w, int fgb)
+{
+    unsigned char b[128];               /* Kernelstapel (SS = KDATA)     */
+    struct vdd_call c;
+    unsigned short wsv[8];
+    unsigned n = rep ? (unsigned)f->ecx : 1, k, j, seg, idx, port = (unsigned)f->edx;
+    int in = op < 0x6E, df = (f->r.eflags & 0x400) != 0;
+
+    seg = (unsigned)(in ? f->r.es : pfx == 0x26 ? f->r.es : pfx == 0x2E ? f->r.cs :
+                     pfx == 0x36 ? f->r.ss : pfx == 0x64 ? f->r.fs :
+                     pfx == 0x65 ? f->r.gs : f->r.ds);
+    idx = (unsigned)(in ? f->edi : f->esi);
+    win_save(wsv);
+    while (n) {
+        k = df ? 1 : sizeof(b) / w;     /* rueckwaerts: einzeln          */
+        if (k > n)
+            k = n;
+        if (!df && idx && k > (0U - idx) / w)   /* nicht ueber 64 KB     */
+            k = (0U - idx) / w ? (0U - idx) / w : 1;
+        if (!in)
+            v86_xfer(t, ((unsigned long)seg << 4) + idx, KDATA, (unsigned)b, k * w, 1);
+        c.fn = in ? (w == 1 ? VDD_INSB : VDD_INSW) : (w == 1 ? VDD_OUTSB : VDD_OUTSW);
+        c.port = port;
+        c.val = w == 4 ? k * 2 : k;
+        c.ds = KDATA;
+        c.si = (unsigned)b;
+        if (!vd_word || !vdd_wcall(t, &c, fgb))
+            for (j = 0; j < k * w; j += w > 1 ? 2 : 1) {
+                unsigned v = in ? 0xFFFF : b[j] | (w > 1 ? b[j + 1] << 8 : 0), r;
+                if (w > 1 && vd_word && vdd_word(t, in ? VDD_INW : VDD_OUTW, port, &v, fgb))
+                    ;
+                else if (in) {
+                    r = vdd_io(t, VDD_IN, port, 0, fgb);
+                    v = r == VDD_NOTMINE ? 0xFF : r & 0xFF;
+                    if (w > 1) {
+                        r = vdd_io(t, VDD_IN, port + 1, 0, fgb);
+                        v |= (r == VDD_NOTMINE ? 0xFF : r & 0xFF) << 8;
+                    }
+                } else {
+                    vdd_io(t, VDD_OUT, port, v & 0xFF, fgb);
+                    if (w > 1)
+                        vdd_io(t, VDD_OUT, port + 1, v >> 8, fgb);
+                }
+                if (in) {
+                    b[j] = (unsigned char)v;
+                    if (w > 1)
+                        b[j + 1] = (unsigned char)(v >> 8);
+                }
+            }
+        if (in)
+            v86_xfer(t, ((unsigned long)seg << 4) + idx, KDATA, (unsigned)b, k * w, 0);
+        idx += df ? 0U - k * w : k * w;
+        n -= k;
+    }
+    win_restore(wsv);
+    if (in)
+        *(unsigned short *)&f->edi = idx;
+    else
+        *(unsigned short *)&f->esi = idx;
+    if (rep)
+        *(unsigned short *)&f->ecx = 0;
 }
 
 /* Interrupt n der Box, den ein Modul angemeldet hat: Register in c (der
@@ -155,6 +263,8 @@ void __far vdd_event(int t, unsigned ev, unsigned val)
 {
     struct vdd_call c;
     unsigned i;
+    if ((ev == VDD_EV_CREATE || ev == VDD_EV_DESTROY) && (unsigned)t < NBOX)
+        vtw[t] = 0;                     /* v86.c setzt den Takt auch ab   */
     for (i = 0; i < NVDD; i++) {
         if (!vt_drv[i] || !vt[i].ev_off)
             continue;
@@ -243,6 +353,15 @@ unsigned __far vdd_svc(int d, unsigned dsel, unsigned bx)
         if (n == NVDD)
             return 0xFFFF;
         cb_mod[k.task] = (unsigned char)(k.a1 || k.a2 ? n + 1 : 0);
+    }
+    if (k.fn == VS_TICK) {              /* Takt je Modul: setzt VSB.SYS  */
+        for (n = 0; n < NVDD && vt_drv[n] != d + 1; n++)   /* ihn beim    */
+            ;                           /* Ruecksetzen ab, laeuft der     */
+        if (n == NVDD)                  /* von VNE2000.SYS weiter         */
+            return 0xFFFF;
+        n <<= 1;
+        vtw[k.task] = (vtw[k.task] & ~(3U << n)) | ((k.a1 > 2 ? 2U : k.a1) << n);
+        k.a1 = vtw[k.task] & 0xAAAAU ? 2 : vtw[k.task] ? 1 : 0;
     }
     if ((k.fn >= VS_IRQ && k.fn <= VS_INFO) || k.fn == VS_MOUSE || k.fn == VS_CBARM) {
         win_save(w);                    /* VS_MAP/VS_COPY legen Fenster um */

@@ -392,10 +392,41 @@ static int op(struct v86_frame *f, int t, unsigned fn)
     return -1;                                  /* nicht unser           */
 }
 
+/* Laufwerk eines Redirector-Aufrufs (0 = A:), -1 = keines von AT-DOS.
+   Ein Redirector in der Box (MS Client mit VNE2000, NET USE X:) haengt
+   seine Laufwerke ebenfalls mit C000h in die CDS; dessen Aufrufe reicht
+   BOXSHELL weiter, statt sie hier mit "nicht gefunden" zu beenden */
+static int fn_drive(struct v86_frame *f, int t, unsigned fn)
+{
+    unsigned char __far *s;
+    switch (fn) {
+    case 0x06: case 0x07: case 0x08: case 0x09: /* ES:DI = SFT           */
+    case 0x0A: case 0x0B: case 0x21:
+        s = bp(t, (unsigned)f->r.es, DI);
+        return s[5] & 0x1F;
+    case 0x0C:                                  /* ES:DI = CDS           */
+        s = bp(t, (unsigned)f->r.es, DI);
+        return up(s[0] == '\\' ? s[2] : s[0]) - 'A';
+    case 0x1C:                                  /* ES:DI = Suchblock     */
+        s = bp(t, (unsigned)f->r.es, DI);
+        return s[0] & 0x1F;
+    case 0x1D: case 0x22:                       /* alle Redirectoren      */
+        return -1;                              /* (hier nichts zu tun)   */
+    }
+    s = sda(t, 0x9E);                           /* Pfad: SDA FN1         */
+    if (s[0] == '\\' && s[1] == '\\')
+        return s[3] == '.' && s[4] == '\\' ? up(s[2]) - 'A' : -1;  /* CD */
+    return s[1] == ':' ? up(s[0]) - 'A' : -1;
+}
+
 int __far redir(struct v86_frame *f, int t)
 {
     int r;
     if (!sda_seg[t] || !dem_ready())        /* (kein Kernelsegment frei) */
+        return -1;
+    r = fn_drive(f, t, AL);
+    if (r < 0 || r > 25 ||
+        !((unsigned)kf_box_ctl(BOX_DRIVES, r >> 4) & (1u << (r & 15))))
         return -1;
     kf_box_ctl(BOX_LOCK, 1);
     r = op(f, t, AL);

@@ -6537,7 +6537,7 @@ unsigned devhlp_dispatch(unsigned fn, unsigned dsel, unsigned bx, unsigned cx)
         return vdd_reg(drv_of(dsel), dsel, bx);
     if (fn == DH_VDDSVC)
         return vdd_svc(drv_of(dsel), dsel, bx);
-    if (fn >= DH_NETREG && fn <= DH_NETKICK)    /* Netzwerk (net.c)     */
+    if ((fn >= DH_NETREG && fn <= DH_NETKICK) || fn == DH_NETTAP)  /* Netz */
         return net_devhlp(fn, drv_of(dsel), dsel, bx, cx);
     return 0xFFFF;
 }

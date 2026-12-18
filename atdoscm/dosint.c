@@ -67,7 +67,7 @@ void net_sync(void)                     /* Programmstart                 */
         if (net_drive(d)) {
             if (drive_ok(d))
                 cdstab[d].flags |= 0x8000;
-        } else
+        } else if (!rdr_drive(d))       /* Redirector der Box: seins     */
             cdstab[d].flags &= ~0x8000;
 }
 
@@ -108,9 +108,54 @@ static void net_list(struct frame __far *f)
 }
 
 /* ---- 21h 5Eh/5Fh -------------------------------------------------------- */
+/* Eigener Redirector in der Box (MS Client ueber VNE2000: PROTMAN$ in der
+   Kette)? Dann gehoeren ihm 2Fh 1100h und die Netzaufrufe 5Exxh/5Fxxh. */
+int box_redir(void)
+{
+    return dev_of("PROTMAN$") == DV_EXT;
+}
+
+/* 5Fxxh (ausser 07h/08h) und 5E02h-5E05h an den Redirector wie MS-DOS
+   ($AssignOper/$UserOper): AX des Aufrufers auf den Stapel, AX = 111Eh
+   bzw. 111Fh, INT 2Fh, CF = Fehler in AX */
+static void redir_pass(struct frame __far *f, unsigned fn)
+{
+    extern u16 bint_pw;
+    struct rregs r;
+    r.ax = fn;
+    r.bx = f->bx;
+    r.cx = f->cx;
+    r.dx = f->dx;
+    r.si = f->si;
+    r.di = f->di;
+    r.bp = f->bp;
+    r.ds = f->ds;
+    r.es = f->es;
+    bint_pw = f->ax;
+    bint(0x2F, &r);
+    f->bx = r.bx;
+    f->cx = r.cx;
+    f->dx = r.dx;
+    f->si = r.si;
+    f->di = r.di;
+    f->ds = r.ds;
+    f->es = r.es;
+    if (r.fl & FL_CF) {
+        set_err(f, r.ax);
+        return;
+    }
+    f->ax = r.ax;
+    f->fl &= ~FL_CF;
+}
+
 void net_fn(struct frame __far *f)
 {
     unsigned i;
+    if (box_redir() && (AH(f) == 0x5F ? AL(f) != 0x07 && AL(f) != 0x08
+                                      : AL(f) >= 0x02 && AL(f) <= 0x05)) {
+        redir_pass(f, AH(f) == 0x5F ? 0x111E : 0x111F);
+        return;
+    }
     if (AH(f) == 0x5E) {
         switch (AL(f)) {
         case 0x00:                      /* Rechnername: CH = 0 ungesetzt */
@@ -180,6 +225,10 @@ static void net2f(struct frame __far *f)
 {
     if (!net_st)
         return;                         /* AL bleibt 0: nicht da         */
+    if (box_redir())                    /* eigenes Netz in der Box: dessen
+                                           Redirector antwortet selbst,
+                                           NET START fragt hier          */
+        return;
     if (f->ax == 0x1100)
         AL(f) = 0xFF;
     else if (f->ax == 0xB800) {
@@ -320,11 +369,14 @@ struct frame __far *int2f12_c(struct frame __far *f)
         f->di = (u16)&sftab[f->bx];
         break;
     case 0x17: {                        /* CDS des Laufwerks -> DS:SI    */
-        unsigned d = STK(f);
-        if (d >= NDRV || !drive_ok(d)) {
-            cf(f, 1);
+        unsigned d = STK(f);            /* wie MS-DOS bis LASTDRIVE, auch */
+        if (d >= NDRV) {                /* unbenutzte: Redirectoren legen */
+            cf(f, 1);                   /* dort ihr Laufwerk an (NET USE) */
             break;
         }
+        drive_ok(d);
+        *(u16 *)(sda + SDA_CDS) = (u16)&cdstab[d];
+        *(u16 *)(sda + SDA_CDS + 2) = kseg;
         f->ds = kseg;
         f->si = (u16)&cdstab[d];
         AL(f) = (u8)d;

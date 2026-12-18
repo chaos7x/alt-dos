@@ -344,6 +344,11 @@ void __far vdd_drop(int d);
 unsigned __far vdd_io(int t, unsigned fn, unsigned port, unsigned val, int fgb);
 unsigned __far vdd_int(int t, unsigned n, struct vdd_call *c);
 unsigned __far vdd_cbq(int t, struct vdd_call *c);
+struct v86_frame;
+int __far vdd_word(int t, unsigned fn, unsigned port, unsigned *v, int fgb);
+void __far vdd_sio(struct v86_frame *f, int t, unsigned op, unsigned rep,
+                   unsigned pfx, unsigned w, int fgb);
+extern unsigned char vd_word;           /* vdd.c: Modul will Worte       */
 unsigned __far ufs_fapi(unsigned usel, unsigned a1, unsigned a2, unsigned a3);
 void __far ufs_task_end(int t);
 unsigned __far sem_fapi(unsigned usel, unsigned a1, unsigned a2, unsigned a3);    /* sem.c */

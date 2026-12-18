@@ -2161,6 +2161,15 @@ Empfangsring des Stapels, kopiert den Rahmen einmal dorthin und meldet
 ihn mit `DH_NETRXDONE`; die Protokollarbeit macht ein Nachlauf, den der
 Scheduler ruft (antwortet auch, wenn kein Programm das Netz benutzt).
 Gesendet wird über `DH_NETSEND` direkt in den Sendepuffer der Karte.
+Seit 6.6 (18.12.2026) kann sich ein zweiter Abnehmer mit `DH_NETTAP`
+(43, `struct net_tap`) an eine Karte hängen: `VNE2000.SYS`, die
+virtuelle NE2000 der DOS-Boxen (300h, IRQ 3, eigene MAC je Box). Der
+Kernel verteilt nach der Zieladresse zwischen AT-DOS und den Boxen, die
+Karte läuft dafür im Promiscuous-Modus; Rahmen zwischen AT-DOS und den
+Boxen gehen direkt, ohne Karte. In der Box laufen Packet Driver
+(NE2000.COM) und MS Network Client 3.0 mit DOS TCP/IP gegen Samba – im
+eigenen Box-Kern ATDOSCM wie unter MS-DOS 6.22 (QEMU, 86Box n386;
+`docs/DOSBOX.md` „Netzwerkkarte in der Box“).
 
 Treiber mit Interrupt: Während ein Task in einem Treiber auf das Gerät
 wartet, gibt er seit 6.0 die Kernelsperre ab (Phase 6): andere Tasks

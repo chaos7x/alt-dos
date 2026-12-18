@@ -39,6 +39,11 @@ struct vdd_reg {
                                        Modul prueft und meldet VDD_NOTMINE) */
 #define VDDF_VCGA       0x02        /* Grafikmodul fuer CGA (VCGA.SYS)    */
 #define VDDF_VEGA       0x04        /* Grafikmodul fuer EGA (VEGA.SYS)    */
+#define VDDF_WORDIO     0x08        /* 6.7: Wortzugriffe auf Ports unter
+                                       400h als VDD_INW/VDD_OUTW (statt
+                                       zweier Bytes) und INS/OUTS der Box
+                                       als VDD_INSB..VDD_OUTSW an io_off
+                                       (Datenport der NE2000)            */
 /* Grafikmodul: die Register von CGA und EGA kann man nicht lesen. Hat
    eine Box Rohgrafik (eigener BIOS-Modus), bleiben die Ports 3B0h-3DFh
    gesperrt; jeder Zugriff kommt an io_off (flags Bit 0 = vorn: an die
@@ -72,6 +77,10 @@ struct vdd_call {
 #define VDD_CBQ         7           /* Rueckruf (VS_CBARM) an int_off: val 0
                                        nachsehen, 1 nehmen -> 0 mit den
                                        Registern ax..di, VDD_NOTMINE nichts */
+#define VDD_INSB        8           /* 6.7, VDDF_WORDIO: REP INS/OUTS der */
+#define VDD_INSW        9           /* Box, val = Anzahl Bytes bzw. Worte, */
+#define VDD_OUTSB       10          /* Puffer ds:si (Kernelstapel) -> 0,  */
+#define VDD_OUTSW       11          /* VDD_NOTMINE: einzeln weiter       */
 #define VDD_EV_DESTROY  0x10        /* Box endet (Handles schliessen)    */
 #define VDD_EV_PARK     0x11        /* Box wird geparkt (Programmende)   */
 #define VDD_EV_CREATE   0x12        /* Box angelegt (Zustand zuruecksetzen) */

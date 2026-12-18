@@ -114,7 +114,9 @@ meldet sich mit `DH_NETREG` (`struct net_reg`, `version`, `size`, MAC,
 MTU, `NF_*`), Empfang über `DH_NETRX`/`DH_NETRXDONE`, Senden über
 `send_off`, Steuerung über `ctl_off` (`NC_LINK`, `NC_MCAST`,
 `NC_PROMISC`, `NC_STATS`, `NC_POLL`); der Stapel (TCPIP.SYS) meldet sich
-mit `DH_NETPROTO`. Der Kernel vermittelt nur. Neue Karten (zuletzt
+mit `DH_NETPROTO`. Der Kernel vermittelt nur. Seit 18.12.2026 hinten angefügt:
+`DH_NETTAP` (43) für einen zweiten Abnehmer an einer Karte (virtuelle
+NE2000 der Boxen, `struct net_tap` Version 1, `docs/DOSBOX.md`). Neue Karten (zuletzt
 WD8003 bis DP83815) kamen ohne Änderung am Stapel dazu. Keine Änderung
 nötig; Beschreibung in `docs/NETZWERK.md` „Kartentreiber <-> Kernel“.
 

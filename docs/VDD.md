@@ -419,3 +419,9 @@ gegen FreeDOS direkt). Eine Zwischenstufe wäre ein schneller Weg für die
 häufigsten Dateiaufrufe (INT 21h 3Fh/40h/42h auf Redirector-Handles)
 direkt im Monitor, an FreeDOS vorbei – dabei muss der SFT-Stand für
 FreeDOS stimmig bleiben.
+
+## Netzwerkkarte als `VNE2000.SYS` (18.12.2026)
+
+Virtuelle NE2000 der Boxen (300h, IRQ 3) als Box-Modul über `DH_VDDREG`,
+Datenport über Wort-Ein-/Ausgabe (`VDDF_WORDIO`), Netz über `DH_NETTAP`
+an der echten Karte – `docs/DOSBOX.md` „Netzwerkkarte in der Box“.

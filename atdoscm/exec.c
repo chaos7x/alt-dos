@@ -459,6 +459,7 @@ struct frame __far *term(struct frame __far *f, unsigned type, unsigned rc, u16 
         close_all(psp);
         mem_free_owner(psp);
     }
+    net_end(type == 3);                 /* Redirector: Prozess zu Ende   */
     set_cur(par);
     r = (struct frame __far *)MK_FP(W(par, 0x30), W(par, 0x2E));
     r->ip = W(psp, 0x0A);

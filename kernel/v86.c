@@ -2401,6 +2401,8 @@ static long key(int t, int wait)       /* -1L: keine Taste (FFFFh ist eine) */
             return -1L;
         kf_box_ctl(BOX_SLEEP, 1);
         account(t);                     /* Takt im BIOS-Datenbereich     */
+        if (wait == 2 && (virq[t] || vtk[t]))
+            return -2L;                 /* Modul will in die Box (IRQ)   */
     }
 }
 
@@ -2614,6 +2616,10 @@ static void wtrace(struct v86_frame *f, int t, unsigned n, char tag,
     klog(KDATA, (unsigned)m, (unsigned)(o - m));
 }
 
+/* INT 16h 00h wartet im Monitor; hat ein Modul einen IRQ fuer die Box
+   (VNE2000: MS Client wartete auf die Kennworteingabe und beantwortete
+   kein ARP mehr), kehrt es zurueck und der INT kommt danach noch einmal */
+static unsigned char svc_redo;
 static void svc(int n, struct v86_frame *f, int t)
 {
     unsigned i, off;
@@ -2708,8 +2714,13 @@ static void svc(int n, struct v86_frame *f, int t)
         break;
     case 0x16:                                  /* Tastatur              */
         if (AH == 0x00 || AH == 0x10) {
+            long kk = key(t, 2);
+            if (kk == -2L) {                    /* wie das BIOS mit STI: */
+                svc_redo = 1;                   /* IRQ der Module (Netz-  */
+                break;                          /* karte) zustellen, dann */
+            }                                   /* noch einmal warten     */
             i = AH;
-            AX = (unsigned)key(t, 1);
+            AX = (unsigned)kk;
             if (i == 0 && AL == 0xE0 && AH >= 0x47 && AH <= 0x53)
                 AL = 0;                         /* graue Tasten wie AT-BIOS 00h */
         } else if (AH == 0x01 || AH == 0x11) {
@@ -3037,6 +3048,12 @@ static unsigned run_svc(int n, struct v86_frame *f, int t, unsigned fl)
 {
     svc_cf = svc_zf = 0xFF;
     svc(n, f, t);
+    if (svc_redo) {                     /* INT bzw. ARPL noch einmal, IF an */
+        svc_redo = 0;
+        f->r.eip -= 2;
+        set_flags(&f->r, t, vflags(&f->r, t) | FL_IF);
+        return fl | FL_IF;
+    }
     if (svc_cf != 0xFF)
         fl = svc_cf ? fl | 1 : fl & ~1;
     if (svc_zf != 0xFF)
@@ -3869,6 +3886,26 @@ static void kb_out(int t, unsigned p, unsigned char v)
     case 0xFF: kb_reply(t, 0xFA, 0xAA, 2); break;   /* Reset + Selbsttest */
     default:   kb_reply(t, 0xFA, 0, 1); break;  /* ED/F3-Daten, F4, F5 ... */
     }
+}
+
+static void port_out(int t, unsigned p, unsigned char v);
+
+/* Wort an einem Port unter 400h: erst ein Modul mit VDDF_WORDIO (NE2000-
+   Datenport, 6.7), sonst zwei Bytes wie bisher */
+static unsigned port_inw(int t, unsigned p)
+{
+    unsigned v;
+    if (vd_word && vdd_word(t, VDD_INW, p, &v, box_fg(t)))
+        return v;
+    return port_in(t, p) | (port_in(t, p + 1) << 8);
+}
+
+static void port_outw(int t, unsigned p, unsigned v)
+{
+    if (vd_word && vdd_word(t, VDD_OUTW, p, &v, box_fg(t)))
+        return;
+    port_out(t, p, (unsigned char)v);
+    port_out(t, p + 1, (unsigned char)(v >> 8));
 }
 
 static void port_out(int t, unsigned p, unsigned char v)
@@ -6992,7 +7029,7 @@ static unsigned dp_trap(struct v86_frame *f, int t)
         } else if (n >= 0x400 && (op & 1))     /* ueber 3FFh als Wort an */
             AX = vdd_io(t, VDD_INW, n, 0, box_fg(t));   /* die Module (EMU8000) */
         else if (op & 1)
-            AX = port_in(t, n) | (port_in(t, n + 1) << 8);
+            AX = port_inw(t, n);
         else
             AL = port_in(t, n);
         f->r.eip += op <= 0xE5 ? 2 : 1;
@@ -7006,11 +7043,10 @@ static unsigned dp_trap(struct v86_frame *f, int t)
                 outb(n, AL);
         } else if (n >= 0x400 && (op & 1))
             vdd_io(t, VDD_OUTW, n, AX, box_fg(t));
-        else {
+        else if (op & 1)
+            port_outw(t, n, AX);
+        else
             port_out(t, n, AL);
-            if (op & 1)
-                port_out(t, n + 1, AH);
-        }
         f->r.eip += op <= 0xE7 ? 2 : 1;
         return 0;
     }
@@ -7258,7 +7294,7 @@ static void hlt_wait(int t)
 static unsigned monitor(struct v86_frame *f, int t)
 {
     unsigned cs = (unsigned)f->r.cs, ip = (unsigned)f->r.eip, i, v, p;
-    unsigned char op, o32 = 0, rep = 0;
+    unsigned char op, o32 = 0, rep = 0, pfx = 0;
 
     switch (f->vec) {
     case 0: case 1: case 3: case 4: case 5:     /* wie im Real Mode      */
@@ -7336,10 +7372,10 @@ static unsigned monitor(struct v86_frame *f, int t)
             o32 = 1;
         else if (op == 0xF2 || op == 0xF3)
             rep = 1;
-        else if (op == 0x67 || op == 0xF0 || op == 0x26 || op == 0x2E ||
-                 op == 0x36 || op == 0x3E || op == 0x64 || op == 0x65)
-            ;
-        else
+        else if (op == 0x26 || op == 0x2E || op == 0x36 || op == 0x3E ||
+                 op == 0x64 || op == 0x65)
+            pfx = op;
+        else if (op != 0x67 && op != 0xF0)
             break;
     }
     ip += i + 1;
@@ -7449,7 +7485,7 @@ static unsigned monitor(struct v86_frame *f, int t)
             else
                 AX = lo;
         } else if (op & 1) {
-            AX = port_in(t, p) | (port_in(t, p + 1) << 8);
+            AX = port_inw(t, p);
             if (o32)
                 f->eax = AX | 0xFFFF0000UL;
         } else
@@ -7478,15 +7514,13 @@ static unsigned monitor(struct v86_frame *f, int t)
             vdd_io(t, VDD_OUTW, p, AX, fb);
             if (o32)
                 vdd_io(t, VDD_OUTW, p + 2, (unsigned)(f->eax >> 16), fb);
-        } else {
+        } else if (op & 1)
+            port_outw(t, p, AX);
+        else
             port_out(t, p, AL);
-            if (op & 1)
-                port_out(t, p + 1, AH);
-        }
         break;
-    case 0x6C: case 0x6D: case 0x6E: case 0x6F: /* INS/OUTS              */
-        if (rep)
-            CX = 0;
+    case 0x6C: case 0x6D: case 0x6E: case 0x6F: /* INS/OUTS: an die Module */
+        vdd_sio(f, t, op, rep, pfx, op & 1 ? (o32 ? 4 : 2) : 1, box_fg(t));
         break;
     default:
         return 1;                               /* unbekannt: Abbruch    */

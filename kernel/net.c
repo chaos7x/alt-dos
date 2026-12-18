@@ -72,6 +72,57 @@ static void fcopy(void __far *d, const void __far *s, unsigned n)
         *a++ = *b++;
 }
 
+/* Zweiter Abnehmer: Netz der DOS-Boxen (DH_NETTAP, VNE2000.SYS) */
+static struct net_tap tap;
+static unsigned char tap_drv;           /* Treiber + 1, 0 = keiner       */
+static struct net_pkt tp_pkt;           /* Weiterreichen im Kernel       */
+#define TCS()   DRVC_SEL(tap_drv - 1)
+#define TDS()   DRVD_SEL(tap_drv - 1)
+#define TO_HOST 1                       /* Zieladresse: AT-DOS           */
+#define TO_BOX  2                       /*              Boxen            */
+
+/* Wohin gehoert ein Rahmen an Karte i (erste 6 Byte = Ziel)? */
+static unsigned tap_class(unsigned i, const unsigned char __far *d)
+{
+    unsigned k;
+    if (d[0] & 1)                       /* Rundruf, Mehrfach             */
+        return TO_HOST | TO_BOX;
+    for (k = 0; k < 6 && d[k] == nif[i].mac[k]; k++)
+        ;
+    if (k == 6)
+        return TO_HOST;
+    for (k = 0; k < 5 && d[k] == tap.mac[k]; k++)
+        ;
+    if (k == 5 && (unsigned char)(d[5] - tap.mac[5]) < tap.nmac)
+        return TO_BOX;
+    return 0;
+}
+
+/* Rahmen sel:off (len) an den Stapel bzw. an die Boxen - mit gesperrten
+   Interrupts (wie aus dem IRQ einer Karte) */
+static void tap_give(unsigned i, unsigned to, unsigned sel, unsigned off, unsigned len)
+{
+    unsigned f = irq_off();
+    tp_pkt.ifc = i;
+    tp_pkt.len = len;
+    tp_pkt.sel = tp_pkt.off = 0;
+    if (to == TO_HOST && np_drv) {
+        nf_call(PCS(), np.rx_off, PDS(), KDATA, (unsigned)&tp_pkt);
+        if (tp_pkt.sel) {
+            fcopy(MK_FP(tp_pkt.sel, tp_pkt.off), MK_FP(sel, off), len);
+            nf_call(PCS(), np.done_off, PDS(), KDATA, (unsigned)&tp_pkt);
+            net_pend = 1;
+        }
+    } else if (to == TO_BOX && tap_drv) {
+        nf_call(TCS(), tap.rx_off, TDS(), KDATA, (unsigned)&tp_pkt);
+        if (tp_pkt.sel) {
+            fcopy(MK_FP(tp_pkt.sel, tp_pkt.off), MK_FP(sel, off), len);
+            nf_call(TCS(), tap.done_off, TDS(), KDATA, (unsigned)&tp_pkt);
+        }
+    }
+    irq_restore(f);
+}
+
 static void link_tell(int i)            /* Stapel: neue Karte i          */
 {
     if (!np_drv || !np.link_off)
@@ -127,21 +178,73 @@ unsigned __far net_devhlp(unsigned fn, int d, unsigned dsel, unsigned bx, unsign
     }
     case DH_NETRX:                      /* Karte im IRQ: Platz holen     */
         p->sel = p->off = 0;
-        if (!np_drv || p->ifc >= NNETIF || nif_drv[p->ifc] != d + 1)
+        if (p->ifc >= NNETIF || nif_drv[p->ifc] != d + 1)
+            return 1;
+        if (tap_drv && p->ifc == tap.ifc) { /* Boxen dran: erst in deren  */
+            nf_call(TCS(), tap.rx_off, TDS(), dsel, bx);    /* Platz,    */
+            if (p->sel)                 /* beim Fertigmelden verteilen   */
+                return 0;
+        }
+        if (!np_drv)
             return 1;
         nf_call(PCS(), np.rx_off, PDS(), dsel, bx);
         return p->sel == 0;
     case DH_NETRXDONE:
-        if (!np_drv || !p->sel)
+        if (!p->sel)
+            return 1;
+        if (tap_drv && p->sel == TDS() && p->ifc == tap.ifc) {
+            n = tap_class(p->ifc, MK_FP(p->sel, p->off));
+            if (n & TO_HOST)            /* Kopie an AT-DOS               */
+                tap_give(p->ifc, TO_HOST, p->sel, p->off, p->len);
+            if (n & TO_BOX)
+                nf_call(TCS(), tap.done_off, TDS(), dsel, bx);
+            return 0;
+        }
+        if (!np_drv)
             return 1;
         nf_call(PCS(), np.done_off, PDS(), dsel, bx);
         net_pend = 1;
         return 0;
-    case DH_NETSEND:                    /* Stapel -> Karte               */
+    case DH_NETSEND:                    /* Stapel/Boxen -> Karte         */
         i = p->ifc;
-        if (i >= NNETIF || !nif_drv[i] || np_drv != d + 1)
+        if (i >= NNETIF || !nif_drv[i] || p->len < 14)
+            return NS_ERR;
+        if (np_drv == d + 1) {
+            if (tap_drv && i == tap.ifc &&
+                ((n = tap_class(i, MK_FP(p->sel, p->off))) & TO_BOX)) {
+                tap_give(i, TO_BOX, p->sel, p->off, p->len);
+                if (n == TO_BOX)        /* nur fuer die Boxen            */
+                    return NS_OK;
+            }
+        } else if (tap_drv == d + 1 && i == tap.ifc) {
+            if ((n = tap_class(i, MK_FP(p->sel, p->off))) & TO_HOST) {
+                tap_give(i, TO_HOST, p->sel, p->off, p->len);
+                if (n == TO_HOST)       /* nur fuer AT-DOS               */
+                    return NS_OK;
+            }
+        } else
             return NS_ERR;
         return nf_call(CCS(i), nif[i].send_off, CDS(i), dsel, bx);
+    case DH_NETTAP: {                   /* Netz der Boxen an-/abmelden   */
+        const struct net_tap __far *r = MK_FP(dsel, bx);
+        unsigned char *z = (unsigned char *)&tap;
+        if (r->version != 1 || r->size < sizeof(tap))
+            return 1;
+        if (r->ifc == 0xFFFF) {
+            if (tap_drv == d + 1)
+                tap_drv = 0;
+            return 0;
+        }
+        if ((tap_drv && tap_drv != d + 1) || r->ifc >= NNETIF || !nif_drv[r->ifc])
+            return 1;
+        i = irq_off();
+        for (n = 0; n < sizeof(tap); n++)
+            z[n] = 0;
+        fcopy(&tap, r, sizeof(tap));
+        tap_drv = (unsigned char)(d + 1);
+        irq_restore(i);
+        return 0;
+    }
     case DH_NETCTL:
         i = ((struct net_ctl __far *)p)->ifc;
         if (i >= NNETIF || !nif_drv[i] || !nif[i].ctl_off)
@@ -280,7 +383,7 @@ int __far net_inuse(int d)
 {
     int i;
     for (i = 0; i < NNETIF; i++)
-        if (nif_drv[i] == d + 1 && np_drv)
+        if (nif_drv[i] == d + 1 && (np_drv || (tap_drv && tap.ifc == i)))
             return 1;
     return 0;
 }
@@ -296,4 +399,6 @@ void __far net_drop(int d)
         np_drv = 0;
         net_tick = 0;
     }
+    if (tap_drv == d + 1 || (tap_drv && !nif_drv[tap.ifc]))
+        tap_drv = 0;
 }
