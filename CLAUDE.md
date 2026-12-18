@@ -912,6 +912,15 @@ ATDOS.SYS, `SYS A: C:` -> ein Bereich (tools/hpfsck.py); FAT16 mit
 Lücken -> mshowfat ein Lauf. Der HPFS-Zählfehler (9. Bereich) ist auf
 5.x schon behoben (b45acb6).
 
+(111) Kernel-Tabellen erst bei Bedarf (main dc88fbc, 18.12.2026,
+Freigabe des Nutzers, docs/OPTIMIERUNG.md A6): Zwischenablage (16 KB)
+erst beim ersten Kopieren (`clip_init` aus `vio_open`/`vio_mou_reg` in
+`sel_finish` und `vio_clip_put`, kernel/vio.c) – gilt auch hier. Die
+beiden anderen Teile nur, wenn 5.x den Code hat: Cache-Einträge
+segmentweise mit dem Cache (`bc_seg_add`, `bc_nmax`), CD-Vorauslesepuffer
+(kernel/cdra.c) erst nach dem ersten gelesenen Block, unter 4 MB 16 KB.
+286-tauglich. Prüfen: MEM vorher/nachher, Kopieren mit Maus und EDIT.
+
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
 dorthin baut per CI das Release `vX.Y` mit `--latest=false` („neueste“
