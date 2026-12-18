@@ -527,7 +527,14 @@ static void probe(int ch, int dev)
     outp(base + R_DRIVE, (unsigned char)(0xA0 | (dev << 4)));
     settle(ctl);
     s = inp(base + R_STATUS);
-    if (s == 0x00 || s == 0xFF || s == 0x7F)
+    if (s == 0x00) {
+        /* ATAPI-Geraete loeschen DRDY nach dem Reset (ATA-4): Status 00h,
+           aber Signatur 14h/EBh im Zylinderregister (86Box ide_isa) */
+        if (inp(base + R_CYL_LO) == 0x14 && inp(base + R_CYL_HI) == 0xEB)
+            goto atapi;
+        return;                             /* kein Geraet              */
+    }
+    if (s == 0xFF || s == 0x7F)
         return;                             /* kein Geraet              */
     if (wait_status(base, 0, 0, 100) && !(inp(base + R_STATUS) & ST_ERR))
         return;
@@ -547,6 +554,7 @@ static void probe(int ch, int dev)
                 old_disk(ch, dev);
             return;
         }
+atapi:
         outp(base + R_CMD, 0xA1);           /* IDENTIFY PACKET DEVICE   */
         settle(ctl);
         if (wait_status(base, ST_DRQ, ST_DRQ, 300))
