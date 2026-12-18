@@ -943,6 +943,16 @@ beim Zeigen/Verstecken nichts ungültig machen; Test R_MSG
 86e453d, 18.12.2026): entfällt auf 5.x – keine V86-Boxen und kein
 ATDOSCM. Nur falls die Kompatibilitätsbox je Netz bekommt: DH_NETTAP
 (kernel/net.c) als Vorlage. Nichts zu tun.
+(114) Doppelklick nach dem Zeitpunkt des Klicks (main a12dce3 Kernel,
+ce1cada GUI, 18.12.2026, vom Nutzer gemeldet: Fenster sprang beim
+Verschieben auf Vollbild): kernel/vio.c `struct mouev` mit Takt `t`,
+`vio_mou_read` 10 Byte (Puffer in kernel.c/v86.c), MouReadEvent
+`MOU_TIME` (4) und `struct fapi_mouevtime` in include/fapi_abi.h;
+gui/user.c `mev_t`/`ev_ticks`/`dbl_near`/`ldown_t` (Titel, CS_DBLCLKS,
+Systemfeld, MSG.time) und `mv_req` in `user_get_msg` gleich erledigen.
+Auf 5.x kein v86.c-Teil, falls dort kein `kf_vio_mou_read`. Kernel und
+GUI getrennt übernehmen; 286-tauglich. Prüfen: Programm, das nach
+einem Klick beschäftigt ist, Titel anklicken und kurz danach ziehen.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
