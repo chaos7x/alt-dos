@@ -909,6 +909,12 @@ MMTEST AVI/T. Reiner GUI-Code, 286-tauglich (keine 32-Bit-Rechnung außer
 DWORD-Masken). Auf dem 286 langsam erwartet (jedes Bild wird dekodiert);
 prüfen: MMTEST AVI im SCAT, RUNALL.
 
+(112) MSVIDEO als eingebautes Modul (main 9c27943, 18.12.2026): neu
+gui/msvideo.c (GX), MSVIDEO-Zeilen in gui/ordinals.txt, `MSVIDEO` in
+tools/mkexp.py MODS (hinten), exports.c `vfw_native` (MSVIDEO.DLL im
+Suchweg geht vor), build.sh GXFILES/Linkliste, MMTEST V. Reiner GUI-Code,
+286-tauglich. Prüfen: MMTEST V, RUNALL.
+
 (110) ATDOS.SYS am Stück (main 31d2244, 18.12.2026, Wunsch des Nutzers
 wie OS/2 OS2KRNL): SYS `cp_kernel` (alte Datei löschen, DosNewSize auf
 volle Größe, dann Daten); Kernel `ifs_setsize` ruft bei leerer Datei
