@@ -4800,9 +4800,9 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         return vio_mou_open(s, current);
 
     case FAPI_MOUREADEVENT: {
-        static unsigned char ev[8];             /* nolock: nur kurz benutzt */
+        static unsigned char ev[10];            /* nolock: nur kurz benutzt */
         unsigned char __far *p;
-        unsigned n = (a2 & MOU_XY) ? 8 : 4;    /* mit x/y: 8 Byte        */
+        unsigned n = (a2 & MOU_TIME) ? 10 : (a2 & MOU_XY) ? 8 : 4;  /* x/y 8, Zeit 10 */
         if (!user_ok(usel, a1, n, 1))
             return FAPI_ERROR;
         for (;;) {

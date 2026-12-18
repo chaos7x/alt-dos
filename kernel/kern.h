@@ -463,7 +463,7 @@ void __far vio_mou_unreg(void);                           /* Maustreiber entlade
 extern unsigned char mou_kind, mou_irqn;        /* INT 33h 24h           */
 void __far vio_mou_event(unsigned buttons, int dx, int dy);  /* aus dem Interrupt */
 unsigned __far vio_mou_open(int s, int t);            /* -> Tasten, 0 = keine  */
-int __far vio_mou_read(int s, unsigned char *e);     /* 1 = Ereignis (3 Byte) */
+int __far vio_mou_read(int s, unsigned char *e);     /* 1 = Ereignis (10 Byte) */
 void __far vio_mou_show(int s, int on);
 unsigned __far vio_mou_delta(int s, int *dx, int *dy);    /* DOS-Box: Mickeys */
 void __far vio_mou_pos(int s, int row, int col);
