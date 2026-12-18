@@ -880,6 +880,16 @@ Strg+Alt+Entf, TASKMGR /Q oder ExitWindows verloren. Nur
 apps/task_progman.c (ein `case`), reine Programmlogik, 286-tauglich.
 Prüfen: Nebeneinander, Strg+Alt+Entf -> Herunterfahren, PROGRAMM.INI.
 
+(109) Audio-CD neben leerer Wechselplatte (main 0f4b8e8 + e037c6c,
+18.12.2026, vom Nutzer am P3B-F mit ZIP und AIC7XXX gemeldet): Der
+CD-Spieler nahm die leere ZIP (meldete „nicht bereit“) für das
+CD-Laufwerk. Kernel: FAPI_CDAUDIO lehnt Laufwerke mit Blockgröße
+ungleich 2048 sofort mit FAPI_ERR_DENIED ab (kernel.c `case FAPI_EJECT`);
+dem.c `dem_cd_size` meldet 0 statt FFFFFFFFh (Datei-Manager zeigte
+4.294.967.294 KB frei). WINFILE (`set_drive`): CD ohne Sektoren ->
+Hinweis „Keine Dateien auf dieser CD (Audio-CD?)“. Prüfen: SCAT scata
+mit leerem Wechselträger vor der CD, CDPLAY ohne Laufwerk, WINFILE.
+
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
 dorthin baut per CI das Release `vX.Y` mit `--latest=false` („neueste“
