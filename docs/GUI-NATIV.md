@@ -177,6 +177,11 @@ aus der VM des Nutzers gelesen, Code eigen):
   (18.12.2026, vom Nutzer gemeldet: Größe der Gruppe „Microsoft Office“
   ging nach Neustart verloren; QEMU: Nebeneinander, Strg+Alt+Entf →
   Herunterfahren, `[Gruppen]` und `[Settings]` danach in PROGRAMM.INI).
+  Umschalt + Datei/Beenden wirkte bis dahin nur mit der Maus zufällig:
+  die Menüschleife bekommt Tasten und Maus als `MT_KEY`/`MT_MOUSE`,
+  `GetKeyState` sah den alten Stand. Jetzt setzt `kmsg_sync()` (gui/user.c)
+  ihn beim Wählen eines Menüeintrags auf den jetzigen, wie Windows
+  (QEMU: Datei, Umschalt+B gehalten – kein Dialog, Lage gesichert).
 - Titel, die als ein Wort nicht in die Zelle passen („Systemsteuerung“),
   werden wie beim Original zweizeilig geteilt; die Markierung deckt beide
   Zeilen.

@@ -920,8 +920,10 @@ void menu_track(HWND h, short bar, int bykey)
     mt_cur = -1;
     if (wptr(h))
         wptr(h)->need_ncpaint = 1, wptr(h)->ncsub = 0, pend_any = 1;
-    if (cmd && wptr(h))
+    if (cmd && wptr(h)) {
+        kmsg_sync();                            /* GetKeyState: Umschalt */
         post_msg(h, WM_COMMAND, cmd, 0);
+    }
 }
 
 /* Klappmenue frei auf dem Bildschirm (Systemmenue, TrackPopupMenu):
@@ -1003,8 +1005,10 @@ BOOL API TrackPopupMenu(HMENU hm, WORD fl, short x, short y, short r, HWND h, co
     WORD c;
     (void)fl; (void)r; (void)rc;
     c = menu_popup(h, hm, x, y, 0, 0);
-    if (c && c != 0xFFFF)
+    if (c && c != 0xFFFF) {
+        kmsg_sync();
         post_msg(h, WM_COMMAND, c, 0);
+    }
     return 1;
 }
 
