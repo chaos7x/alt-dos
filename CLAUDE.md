@@ -895,6 +895,12 @@ dem.c `dem_cd_size` meldet 0 statt FFFFFFFFh (Datei-Manager zeigte
 Hinweis „Keine Dateien auf dieser CD (Audio-CD?)“. Prüfen: SCAT scata
 mit leerem Wechselträger vor der CD, CDPLAY ohne Laufwerk, WINFILE.
 
+(110) IDE.SYS: ATAPI mit Status 00h nach dem Reset (main d6b5164,
+18.12.2026): Paketgeräte löschen DRDY (ATA-4), `probe` hielt Status 00h
+für „kein Gerät“ (86Box `ide_isa` fand das CD nicht). Jetzt bei 00h
+Signatur 14h/EBh prüfen und direkt zu IDENTIFY PACKET (Marke `atapi`).
+Nur drivers/ide.c, 286-tauglich. Prüfen: SCAT mit ATAPI-CD am IDE.
+
 (110) ATDOS.SYS am Stück (main 31d2244, 18.12.2026, Wunsch des Nutzers
 wie OS/2 OS2KRNL): SYS `cp_kernel` (alte Datei löschen, DosNewSize auf
 volle Größe, dann Daten); Kernel `ifs_setsize` ruft bei leerer Datei
