@@ -50,6 +50,17 @@ unsigned nf_call_stk(unsigned cs, unsigned ip, unsigned ds, unsigned es, unsigne
     __parm [__ax] [__dx] [__si] [__es] [__bx] [__di] __value [__ax] \
     __modify [__bx __cx __dx __si __di __es];
 
+/* 6.7: IDC-Namen (DH_IDCREG/DH_ATTACHDD) und Nachlauf der Treiber */
+#define NIDC   8
+#define NDPOLL 4
+static char idc_nm[NIDC][8];
+static unsigned short idc_ip[NIDC];
+static unsigned char idc_drv[NIDC];     /* Treiber + 1, 0 = frei         */
+static unsigned short dp_ip[NDPOLL], dp_every[NDPOLL];
+static unsigned long dp_last[NDPOLL];
+static unsigned char dp_drv[NDPOLL];
+static unsigned char dp_busy;
+
 static struct net_proto np;
 static unsigned char np_drv;            /* Stapel: Treiber + 1           */
 static volatile unsigned char net_pend; /* Nachlauf faellig              */
@@ -155,8 +166,74 @@ unsigned __far net_devhlp(unsigned fn, int d, unsigned dsel, unsigned bx, unsign
     case DH_NETKICK:
         net_pend = 1;
         return 0;
+    case DH_IDCREG:                     /* 6.7: IDC (wie OS/2 AttachDD)  */
+    case DH_ATTACHDD: {
+        const char __far *nm = MK_FP(dsel, bx);
+        for (i = 0; i < NIDC; i++) {
+            if (!idc_drv[i])
+                continue;
+            for (n = 0; n < 8 && idc_nm[i][n] == nm[n]; n++)
+                ;
+            if (n == 8)
+                break;
+        }
+        if (fn == DH_ATTACHDD) {
+            struct idc_ent __far *e = MK_FP(dsel, cx);
+            if (i == NIDC)
+                return 1;
+            e->ip = idc_ip[i];
+            e->cs = DRVC_SEL(idc_drv[i] - 1);
+            e->ds = DRVD_SEL(idc_drv[i] - 1);
+            return 0;
+        }
+        if (i < NIDC)
+            return 1;                   /* Name belegt                   */
+        for (i = 0; i < NIDC && idc_drv[i]; i++)
+            ;
+        if (i == NIDC)
+            return 1;
+        fcopy(idc_nm[i], nm, 8);
+        idc_ip[i] = cx;
+        idc_drv[i] = (unsigned char)(d + 1);
+        return 0;
+    }
+    case DH_POLL:                       /* 6.7: Nachlauf fuer Treiber    */
+        for (i = 0; i < NDPOLL && dp_drv[i] != d + 1; i++)
+            ;
+        if (i == NDPOLL)
+            for (i = 0; i < NDPOLL && dp_drv[i]; i++)
+                ;
+        if (i == NDPOLL)
+            return 1;
+        dp_drv[i] = 0;
+        if (bx) {
+            dp_ip[i] = bx;
+            dp_every[i] = cx ? cx : 1;
+            dp_last[i] = ticks;
+            dp_drv[i] = (unsigned char)(d + 1);
+        }
+        return 0;
     }
     return 0xFFFF;
+}
+
+/* Nachlauf der Treiber (DH_POLL) auf dem Stapel des Netz-Nachlaufs: beide
+   laufen nacheinander, nie geschachtelt (net_busy/dp_busy) */
+static void drv_poll(void)
+{
+    unsigned long now = ticks;
+    unsigned i;
+    if (dp_busy || net_busy)
+        return;
+    dp_busy = 1;
+    for (i = 0; i < NDPOLL; i++)
+        if (dp_drv[i] && now - dp_last[i] >= dp_every[i]) {
+            dp_last[i] = now;
+            nl_run.ticks = now;
+            nf_call_stk(DRVC_SEL(dp_drv[i] - 1), dp_ip[i], DRVD_SEL(dp_drv[i] - 1),
+                        KDATA, (unsigned)&nl_run, (unsigned)&net_stk[NSTK]);
+        }
+    dp_busy = 0;
 }
 
 /* Nachlauf: aus dem Scheduler (vor HLT, bei jedem Durchlauf) und aus dem
@@ -164,6 +241,7 @@ unsigned __far net_devhlp(unsigned fn, int d, unsigned dsel, unsigned bx, unsign
 void __far net_poll(void)
 {
     unsigned long now;
+    drv_poll();                         /* 6.7: Treiber (DH_POLL)        */
     if (!np_drv || net_busy)
         return;
     now = ticks;

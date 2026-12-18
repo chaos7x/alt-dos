@@ -196,6 +196,38 @@ struct drv_req {
                                        MSW.EM) mit IF = 1; er darf ueber
                                        Seitenfehler schlafen. Nicht
                                        entladbar. */
+#define DH_IDCREG       43          /* 6.7, Aufrufe zwischen Treibern (IDC,
+                                       wie OS/2 AttachDD): BX = Name, 8
+                                       Zeichen mit Leerzeichen (DS), CX =
+                                       Einsprung im Treibercode (fent0..4)
+                                       -> AX = 0, 1 = Name belegt/voll    */
+#define DH_ATTACHDD     44          /* 6.7: BX = Name (8 Zeichen, DS), CX =
+                                       struct idc_ent (DS) -> AX = 0 und
+                                       ip/cs/ds gesetzt, 1 = unbekannt. Der
+                                       Aufrufer ruft dann fern mit DS =
+                                       ds, ES:BX = Struktur (usblib.h
+                                       idc_call), Rueckgabe in AX         */
+#define DH_POLL         45          /* 6.7: Nachlauf fuer Treiber: BX =
+                                       Einsprung (fent0..4, ES:BX = struct
+                                       net_run), CX = Abstand in Takten
+                                       (1 = jeder Takt); BX = 0 meldet ab.
+                                       Der Kernel ruft ihn aus dem
+                                       Scheduler und aus dem Takt (wie den
+                                       Netz-Nachlauf) auf eigenem Stapel,
+                                       mit IF = 1; er darf NICHT schlafen
+                                       (kein ProcBlock/Delay). -> AX = 0,
+                                       1 = Tabelle voll                   */
+#define DH_KBDEVENT     46          /* 6.7: Tastatur, die nicht am
+                                       Tastaturcontroller haengt (USB-HID):
+                                       BX = Scancode Satz 1, mit Vorsatz
+                                       als E0xxh; 0 = nur abfragen. Geht
+                                       wie IRQ 1 an Belegung, Sitzungs-
+                                       wechsel und DOS-Boxen. -> AL = LEDs
+                                       (1 Rollen, 2 Num, 4 Feststell), AH
+                                       = Wiederholrate wie Befehl F3h     */
+struct idc_ent {                    /* DH_ATTACHDD                        */
+    unsigned short ip, cs, ds;
+};
 #define EMU_FORCE       1           /* auch mit 387 (Test): Kernel schaltet
                                        ihn ab - fpu_ok 0, MSW.EM          */
 #define EMU_NOBOX       2           /* DOS-Boxen nicht: dort ESC weiter

@@ -134,6 +134,30 @@ unsigned kbd_rate(unsigned v)
 #define KB_UNI    (KB_HDR + 4 * KBL_N)  /* Vorlage: 4 Ebenen in Unicode */
 #define KB_SZ     (KB_UNI + 8 * KBL_N)
 unsigned kbd_sel;                       /* Kernelsegment der Belegung  */
+
+unsigned kf_save(void);
+#pragma aux kf_save = "pushf" "pop ax" "cli" __value [__ax];
+void kf_rest(unsigned f);
+#pragma aux kf_rest = "push ax" "popf" __parm [__ax];
+
+/* DH_KBDEVENT (6.7): Scancode einer Tastatur, die nicht am Controller
+   haengt (USB-HID) - wie IRQ 1, auch aus dem Nachlauf (IF = 1) gerufen.
+   -> LEDs | Wiederholrate << 8, damit der Treiber seine LEDs nachzieht
+   und selbst wiederholt (USB-Tastaturen wiederholen nicht) */
+void kbd_irq(unsigned sc);
+
+unsigned kbd_event(unsigned sc)
+{
+    unsigned f;
+    if (sc) {
+        f = kf_save();
+        if (sc >> 8)
+            kbd_irq(sc >> 8);
+        kbd_irq(sc & 0xFF);
+        kf_rest(f);
+    }
+    return led_val() | (k_rate << 8);
+}
 #define KB        ((unsigned char __far *)MK_FP(kbd_sel, 0))
 #define KBU       ((unsigned short __far *)MK_FP(kbd_sel, KB_UNI))
 #define NORM(sc)  KB[KB_HDR + (sc)]
