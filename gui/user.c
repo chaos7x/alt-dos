@@ -1524,6 +1524,13 @@ static DWORD ticks(void)
 
 static POINT mpos;
 static DWORD key_tlast;                 /* Zeit der letzten Tastennachricht */
+/* Zeitpunkt des Mausereignisses, das mouse_event gerade verarbeitet (in
+   Takten wie ticks()): wann es beim Kernel eintraf, nicht wann die GUI es
+   abholte. Vom Nutzer in 86Box gemeldet (386, Access/Word): war die GUI
+   beschaeftigt, holte sie Loslassen und erneutes Druecken auf der
+   Titelleiste im selben Durchgang ab - das galt als Doppelklick, das
+   Fenster sprang beim Verschieben auf Vollbild. 0 = keins (jetzt) */
+static DWORD mev_t;
 BOOL post_msg(HWND h, WORD m, WORD wp, DWORD lp)
 {
     struct wnd FAR *w = wptr(h);
@@ -1544,7 +1551,7 @@ BOOL post_msg(HWND h, WORD m, WORD wp, DWORD lp)
     TQ(k)[k->qt].message = m;
     TQ(k)[k->qt].wParam = wp;
     TQ(k)[k->qt].lParam = lp;
-    TQ(k)[k->qt].time = ticks() * 10;
+    TQ(k)[k->qt].time = (mev_t && m >= 0x0200 && m <= 0x0209 ? mev_t : ticks()) * 10;
     if (m >= 0x0100 && m <= 0x0108) {   /* Tasten: jede eigene Zeit (die */
         if ((long)(TQ(k)[k->qt].time - key_tlast) <= 0) /* WM_CHAR haengt */
             TQ(k)[k->qt].time = key_tlast + 1;          /* daran, key_char) */
@@ -1865,8 +1872,8 @@ BOOL user_get_msg(MSG FAR *m, HWND filt, WORD lo, WORD hi, int remove, int wait)
     for (;;) {
         mm_task(t);
         process_sent(t);
-        if (sc_h || mm_req)
-            cur_pending(t);
+        if (sc_h || mm_req || mv_req)           /* Ziehen fertig: ohne */
+            cur_pending(t);                     /* weitere Mausbewegung */
         if (k->rt != k->qt || (capture && k->qh != k->qt))
             q_route(t);
         if (k->qh != k->qt) {
@@ -1951,8 +1958,10 @@ static RECT dgr;
 static BYTE dg_shown;
 static BYTE dg_edge;                    /* Groesse: 1 links, 2 rechts,   */
                                         /* 4 oben, 8 unten; 0 = schieben */
-static DWORD last_click;
+static DWORD last_click;                /* Zeit des Klicks (Eintreffen)  */
 static HWND last_click_h;
+static POINT last_click_pt;
+static DWORD ldown_t;                   /* Zeit des letzten Druecks links */
 static WORD dbl_t = 50;                 /* Doppelklick in Takten (10 ms) */
 static BYTE mswap;                      /* SwapMouseButton               */
 static BYTE keystate[256];
@@ -2374,6 +2383,21 @@ static void mod_sync(HWND h, WORD sh);
    ReleaseCapture) eine Mausnachricht, in der Windows-Spur kommen sie an
    derselben Stelle; ohne sie blieb nach dem Schriftfeld die Sanduhr */
 static BYTE mm_fake;
+/* zweiter Klick ein Doppelklick? Wie Windows 3.1: innerhalb der
+   Doppelklickzeit (Eintreffen, mev_t) und im Rechteck SM_CXDOUBLECLK x
+   SM_CYDOUBLECLK (4 x 4) um den ersten */
+static int dbl_near(DWORD now, short x, short y)
+{
+    short dx = x - last_click_pt.x, dy = y - last_click_pt.y;
+    return now - last_click < dbl_t && dx >= -2 && dx <= 2 && dy >= -2 && dy <= 2;
+}
+/* Takt des Kernels (untere 16 Bit) -> Zeit wie ticks(); ticks() laeuft
+   in den unteren 16 Bit gleich mit DosQTicks */
+static DWORD ev_ticks(WORD t)
+{
+    DWORD now = ticks();
+    return now - (WORD)((WORD)now - t);
+}
 static void mouse_event(short x, short y, BYTE btn)
 {
     HWND h;
@@ -2386,6 +2410,8 @@ static void mouse_event(short x, short y, BYTE btn)
         btn = (btn & ~3) | ((btn & 1) << 1) | ((btn & 2) >> 1);
     down = btn & ~mbtn; up = mbtn & ~btn;
     mpress |= down;
+    if (down & 1)                               /* Systemfeld: Doppelklick */
+        ldown_t = mev_t ? mev_t : ticks();      /* (sys_menu)             */
     if (down && moddn)                          /* Umschalt/Strg los?    */
         mod_sync(focus ? focus : active, fapi_call(FAPI_KBDSHIFT, 0, 0, 0));
     mpos.x = x; mpos.y = y;
@@ -2493,8 +2519,8 @@ static void mouse_event(short x, short y, BYTE btn)
         return;
     }
     if (ht == HTCAPTION && (down & 1)) {
-        DWORD now = ticks();
-        if (last_click_h == h && now - last_click < dbl_t) {
+        DWORD now = mev_t ? mev_t : ticks();
+        if (last_click_h == h && dbl_near(now, x, y)) {
             last_click_h = 0;                   /* Doppelklick           */
             if (w->style & WS_MINIMIZE)
                 post_msg(h, WM_SYSCOMMAND, SC_RESTORE, 0);
@@ -2504,6 +2530,7 @@ static void mouse_event(short x, short y, BYTE btn)
         }
         last_click = now;
         last_click_h = h;
+        last_click_pt.x = x; last_click_pt.y = y;
         if (w->style & WS_MAXIMIZE)
             return;                             /* nicht verschieben     */
         drag = (w->style & WS_CHILD) ? h : HW(top_of(w) - ww);
@@ -2531,8 +2558,9 @@ static void mouse_event(short x, short y, BYTE btn)
         return;
     }
     if (ht == HTSYSMENU && (down & 1)) {
-        last_click = ticks();
+        last_click = mev_t ? mev_t : ticks();
         last_click_h = h;
+        last_click_pt.x = x; last_click_pt.y = y;
         post_msg(h, WM_SYSCOMMAND, SC_MOUSEMENU, MAKELONG(x, y));
         return;
     }
@@ -2545,15 +2573,16 @@ static void mouse_event(short x, short y, BYTE btn)
             post_msg(h, WM_MOUSEMOVE, kf, lp);
         if (down & 1) {
             /* Doppelklick nur fuer Klassen mit CS_DBLCLKS (wie Windows) */
-            DWORD now = ticks();
+            DWORD now = mev_t ? mev_t : ticks();
             if (w->cls && (cl[w->cls - 1].style & 0x0008) && last_click_h == h
-                && now - last_click < dbl_t) {
+                && dbl_near(now, x, y)) {
                 last_click_h = 0;
                 post_msg(h, WM_LBUTTONDBLCLK, kf, lp);
                 click_mark(w, h, WM_LBUTTONDBLCLK, lp);
             } else {
                 last_click = now;
                 last_click_h = h;
+                last_click_pt.x = x; last_click_pt.y = y;
                 post_msg(h, WM_LBUTTONDOWN, kf, lp);
                 click_mark(w, h, WM_LBUTTONDOWN, lp);
             }
@@ -3006,13 +3035,15 @@ void rg_paramerr(void)
 
 void user_input(void)
 {
-    static struct fapi_mouevent ev;
+    static struct fapi_mouevtime ev;
     WORD k;
     short n = 0;
     if (cs_on)
         cs_poll();
-    while (n++ < 32 && MouReadEvent(&ev, MOU_XY) == 0) {
-        mouse_event(ev.x, ev.y, ev.buttons);
+    while (n++ < 32 && MouReadEvent(&ev, MOU_XY | MOU_TIME) == 0) {
+        mev_t = ev_ticks(ev.time);              /* Zeit des Eintreffens  */
+        mouse_event(ev.e.x, ev.e.y, ev.e.buttons);
+        mev_t = 0;
     }
     if (mm_fake) {                      /* nach ReleaseCapture            */
         BYTE b = mbtn;
@@ -4426,7 +4457,7 @@ static void sys_menu(HWND h, int mouse)
     if (m != w->sysm)
         DestroyMenu(m);
     if (c == 0xFFFF)                            /* zweiter Klick aufs Feld */
-        c = (ticks() - t0 < 50 && !(w->style & WS_MINIMIZE)) ? SC_CLOSE : 0;
+        c = (ldown_t - t0 < dbl_t && !(w->style & WS_MINIMIZE)) ? SC_CLOSE : 0;
     if (c && wptr(h))
         send_msg(h, WM_SYSCOMMAND, c, 0);
 }
