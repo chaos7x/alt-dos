@@ -1125,6 +1125,14 @@ static long frameproc(HWND h, WORD m, WORD wp, DWORD lp)
             save_settings();                    /* Lage nur auf Wunsch   */
         GuiExitWindows();
         return 0;
+    /* Ende von aussen (TASKMGR /Q, Strg+Alt+Entf, SHUTDOWN, Setup-
+       Programme mit ExitWindows): WM_CLOSE kommt dann nie - wie der
+       Programm-Manager von Windows 3.1 hier sichern (vom Nutzer gemeldet,
+       18.12.2026: Groesse der Gruppe "Microsoft Office" ging verloren) */
+    case WM_ENDSESSION:
+        if (wp && o_save)
+            save_settings();
+        return 0;
     case WM_DESTROY:
         GuiPostQuitMessage(0);
         return 0;

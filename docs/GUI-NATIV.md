@@ -171,7 +171,12 @@ aus der VM des Nutzers gelesen, Code eigen):
   unten nach oben – beim Start in dieser Folge geöffnet) nur beim Beenden mit
   „Einstellungen beim Beenden speichern“, oder **Umschalt + Datei/Beenden**:
   speichert, ohne zu beenden. Optionen in `SaveSettings`, `AutoArrange`,
-  `MinOnRun`.
+  `MinOnRun`. Endet die Oberfläche von außen (Strg+Alt+Entf → Neu
+  starten/Herunterfahren, `TASKMGR /Q` bei SHUTDOWN, Setup-Programme mit
+  `ExitWindows`), sichert PROGMAN wie das Original bei `WM_ENDSESSION`
+  (18.12.2026, vom Nutzer gemeldet: Größe der Gruppe „Microsoft Office“
+  ging nach Neustart verloren; QEMU: Nebeneinander, Strg+Alt+Entf →
+  Herunterfahren, `[Gruppen]` und `[Settings]` danach in PROGRAMM.INI).
 - Titel, die als ein Wort nicht in die Zelle passen („Systemsteuerung“),
   werden wie beim Original zweizeilig geteilt; die Markierung deckt beide
   Zeilen.
