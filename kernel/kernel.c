@@ -4023,6 +4023,12 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
     case FAPI_CDAUDIO:                          /* CD-Audio (audio.c)    */
     case FAPI_EJECT: {                          /* Medium auswerfen      */
         int dev, st;
+        /* CD-Audio: erst die Geraeteart, ohne vol_present - eine leere
+           Wechselplatte (ZIP) meldete sonst "nicht bereit" und galt den
+           CD-Spielern als CD-Laufwerk ohne CD (Nutzer, P3B-F AIC7XXX) */
+        if (fn == FAPI_CDAUDIO && a1 < NDRIVE && (vol[a1].present || vol[a1].used) &&
+            (dev = vol[a1].blk) >= 0 && dev < nblk && blk[dev].bsize != 2048)
+            return FAPI_ERR_DENIED;
         if (a1 >= NDRIVE || IS_PRE(a1) || !vol_present(a1) || join_hidden(a1) ||
             subst_real(a1) != a1)
             return FAPI_ERROR;
