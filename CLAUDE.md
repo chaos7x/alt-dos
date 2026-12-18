@@ -862,6 +862,18 @@ für a <= 35, b <= 31), Aufruf am Ende von `ex_build`. Reiner GUI-Code,
 286-tauglich; mit dem nächsten gui/-Abgleich. Prüfen: RUNALL wie main
 (R_MF 0, R_GDI 20 ungeklärt, nur Ringe).
 
+(107) AVI-Wiedergabe, MCI avivideo, Medienwiedergabe (main ac738e8,
+18.12.2026, Entscheidung des Nutzers: Multimedia auch in 5.6): neu
+gui/avi.c (GX), apps/task_media.c (MEDIA.EXE, GUIAPPS, Diskette 5),
+tools/mkavi.py (AVITEST.AVI nur auf die Platte), MMTEST AVI/P; Aenderungen
+in gui/mci.c, mmsystem.c (Besitzer 4, mm_lkfree/mm_lkback), ini.c, user.c
+(Klasse AVIWnd), native.txt (mciSendString, mciGetErrorString hinten),
+apps/atgui.c/h (GuiMciSend/GuiMciError), mkicons.py, PROGMAN/ddeprog.
+5.x hat KEINE Threads: av_feed laeuft dort nur aus mm_pump (Hauptschleife,
+wie KLANGREC) - pruefen, ob der Ton auf dem 286 reicht (sonst Vorrat
+groesser). mm_lkfree/mm_lkback sind ohne Thread wirkungslos. Pruefen:
+MMTEST AVI im SCAT (scata, SB16), RUNALL wie main.
+
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
 dorthin baut per CI das Release `vX.Y` mit `--latest=false` („neueste“
