@@ -5869,6 +5869,7 @@ static void win_ini(void)
     if (k <= 31)
         fapi_call(FAPI_KBDRATE, ((GetProfileInt(k_win, k_kdl, 1) & 3) << 5) | (31 - k), 0, 0);
 }
+static const char __far k_aviwnd[] = "AVIWnd";  /* MCI avivideo */
 
 void user_init(void)
 {
@@ -5921,8 +5922,11 @@ void user_init(void)
     /* Besitzer der Ablage fuer OleSetClipboard (oleclip.c), unsichtbar */
     cl[13].used = 1; cl[13].internal = 1; fstrncpy(cl[13].name, "#OLECLIP", 24);
     cl[13].proc = ole_clip_proc;
+    /* eigenes Fenster von MCI avivideo (avi.c), Name wie bei MCIAVI */
+    cl[14].used = 1; cl[14].internal = 1; fstrncpy(cl[14].name, k_aviwnd, 24);
+    cl[14].proc = avi_wnd_proc; cl[14].style = 3;          /* H/VREDRAW */
     cursor_init();
-    for (i = 0; i < 14; i++)                    /* eingebaute: Pfeil,    */
+    for (i = 0; i < 15; i++)                    /* eingebaute: Pfeil,    */
         cl[i].cursor = cursor_sys(i == 4 ? 1 : 0);  /* Edit: I-Balken    */
     win_ini();
     rset(&r, 0, 0, SCR_W, SCR_H);

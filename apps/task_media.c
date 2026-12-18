@@ -1,0 +1,448 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * MEDIA - Medienwiedergabe der Oberflaeche (docs/MULTIMEDIA.md Stufe 4)
+ *
+ * Eigener Entwurf: spielt alles, wofuer es ein MCI-Geraet gibt - Video
+ * (AVI), Klang (WAV), MIDI und Audio-CDs. Oben eine Anzeige (Geraet,
+ * Datei, Stelle/Laenge, Zustand), darunter eine Leiste zum Springen und
+ * die Knoepfe Spielen, Pause, Stopp, Auswerfen. Gesteuert wird nur ueber
+ * MCI-Befehle als Text (GuiMciSend = mciSendString), viermal je Sekunde
+ * fragt das Programm Stelle und Zustand ab; nie mit "wait" (der Server
+ * wartete sonst mit). Videos laufen im eigenen Fenster des Geraets.
+ * Aufruf: MEDIA [Datei] - mit Datei spielt es gleich. FX-Prozess.
+ */
+#include "fapi.h"
+#include "atgui.h"
+#include "util.h"
+
+#define ID_PLAY     1
+#define ID_PAUSE    2
+#define ID_STOP     3
+#define ID_AUSWURF  4
+#define ID_LEISTE   10
+#define ID_OEFFNEN  20
+#define ID_CD       21
+#define ID_SCHLIESS 22
+#define ID_ENDE     23
+#define ID_WDH      24
+#define ID_INFO     25
+
+#define AW 340                          /* Breite der Anzeige            */
+#define AH 44
+
+static const char app[] = "Medienwiedergabe";
+static const char al[] = " medienw";    /* Alias (mit Leerzeichen davor) */
+static const char filt[] = "Medien|*.AVI;*.WAV;*.MID;*.RMI|Video (AVI)|*.AVI|"
+                           "Klang (WAV)|*.WAV|MIDI|*.MID;*.RMI|Alle Dateien|*.*";
+static HWND hmain, hbar, hbtn[4];
+static HMENU hdev;
+static char name[80];                   /* Anzeige: Datei oder "CD-Audio" */
+static char kind[24];                   /* Geraetetyp (status ... device type) */
+static char ans[128];
+static unsigned char open_, cd_, wdh, mode_, running;
+static unsigned long len, pos;
+static unsigned shift;                  /* Leiste: Stelle >> shift        */
+
+/* ---- Text und Zahlen (ohne 32-Bit-Multiplikation/Division) ------------- */
+static char *put_ul(char *p, unsigned long v)
+{
+    static const unsigned long pw[] = { 1000000000UL, 100000000UL, 10000000UL, 1000000UL,
+                                        100000UL, 10000UL, 1000UL, 100UL, 10UL, 1UL };
+    unsigned i, any = 0;
+    for (i = 0; i < 10; i++) {
+        char c = '0';
+        while (v >= pw[i]) {
+            v -= pw[i];
+            c++;
+        }
+        if (c != '0' || any || i == 9) {
+            *p++ = c;
+            any = 1;
+        }
+    }
+    *p = 0;
+    return p;
+}
+static unsigned long get_ul(const char *s)
+{
+    unsigned long v = 0;
+    while (*s == ' ')
+        s++;
+    while (*s >= '0' && *s <= '9')
+        v = (v << 3) + (v << 1) + (unsigned)(*s++ - '0');
+    return v;
+}
+/* Millisekunden als m:ss */
+static char *mmss(char *p, unsigned long ms)
+{
+    unsigned m = 0, s = 0;
+    while (ms >= 60000UL) {
+        ms -= 60000UL;
+        m++;
+    }
+    while (ms >= 1000UL) {
+        ms -= 1000UL;
+        s++;
+    }
+    p = put_ul(p, m);
+    *p++ = ':';
+    *p++ = (char)('0' + s / 10);
+    *p++ = (char)('0' + s % 10);
+    *p = 0;
+    return p;
+}
+
+/* ---- MCI -------------------------------------------------------------- */
+/* Befehl "<verb> medienw <rest>" -> 0 oder MCIERR_*, Antwort in ans */
+static DWORD mci(const char *verb, const char *rest)
+{
+    static char c[200];
+    scopy(c, verb, sizeof(c));
+    scat(c, al, sizeof(c));
+    if (rest) {
+        scat(c, " ", sizeof(c));
+        scat(c, rest, sizeof(c));
+    }
+    ans[0] = 0;
+    return GuiMciSend(c, ans, sizeof(ans));
+}
+static void err_box(DWORD e)
+{
+    static char t[160];
+    if (!GuiMciError(e, t, sizeof(t)) || !t[0])
+        scopy(t, "Unbekannter MCI-Fehler.", sizeof(t));
+    GuiMessageBox(hmain, t, app, MB_OK | MB_ICONEXCLAMATION);
+}
+
+static void enable(void)
+{
+    GuiEnableWindow(hbtn[0], open_ && mode_ != 1);
+    GuiEnableWindow(hbtn[1], open_ && (mode_ == 1 || mode_ == 2));
+    GuiEnableWindow(hbtn[2], open_ && (mode_ == 1 || mode_ == 2 || pos));
+    GuiEnableWindow(hbtn[3], open_ && cd_);
+    GuiEnableWindow(hbar, open_ && len);
+    GuiEnableMenuItem(hdev, ID_SCHLIESS, open_ ? 0 : MF_GRAYED);
+}
+
+/* Stelle und Zustand holen; 1 = geaendert */
+static int poll(void)
+{
+    unsigned long op = pos;
+    unsigned char om = mode_;
+    if (!open_)
+        return 0;
+    if (!mci("status", "position"))
+        pos = get_ul(ans);
+    if (!mci("status", "mode")) {
+        if (same(ans, "playing"))
+            mode_ = 1;
+        else if (same(ans, "paused"))
+            mode_ = 2;
+        else if (same(ans, "stopped"))
+            mode_ = 3;
+        else if (same(ans, "seeking"))
+            mode_ = 4;
+        else if (same(ans, "open"))
+            mode_ = 5;
+        else
+            mode_ = 6;                  /* not ready / unbekannt         */
+    }
+    if (running && mode_ == 3 && om == 1) {     /* zu Ende gespielt      */
+        if (wdh) {
+            mci("seek", "to start");
+            mci("play", 0);
+            mode_ = 1;
+        } else
+            running = 0;
+    }
+    return pos != op || mode_ != om;
+}
+
+static void set_bar(void)
+{
+    unsigned long l = len;
+    shift = 0;
+    while (l > 1000UL) {
+        l >>= 1;
+        shift++;
+    }
+    GuiSetScrollRange(hbar, SB_CTL, 0, (short)l, 0);
+    GuiSetScrollPos(hbar, SB_CTL, (short)(pos >> shift), 1);
+}
+
+static void show(void)
+{
+    static RECT r = { 8, 8, 8 + AW, 8 + AH };
+    GuiInvalidateRect(hmain, &r, 0);
+    if (open_ && len)
+        GuiSetScrollPos(hbar, SB_CTL, (short)(pos >> shift), 1);
+    enable();
+}
+
+static void do_close(void)
+{
+    if (open_) {
+        mci("stop", 0);
+        mci("close", 0);
+    }
+    open_ = cd_ = running = 0;
+    mode_ = 0;
+    len = pos = 0;
+    name[0] = kind[0] = 0;
+    GuiSetWindowText(hmain, app);
+    GuiSetScrollRange(hbar, SB_CTL, 0, 0, 1);
+    show();
+}
+
+/* Datei oder CD oeffnen (path == 0: CD-Audio) */
+static int do_open(const char *path)
+{
+    static char c[200], t[120];
+    DWORD e;
+    do_close();
+    if (path) {
+        scopy(c, "open \"", sizeof(c));
+        scat(c, path, sizeof(c));
+        scat(c, "\" alias", sizeof(c));
+        scat(c, al, sizeof(c));
+    } else
+        scopy(c, "open cdaudio alias medienw shareable", sizeof(c));
+    ans[0] = 0;
+    if ((e = GuiMciSend(c, ans, sizeof(ans))) != 0) {
+        err_box(e);
+        show();
+        return 0;
+    }
+    open_ = 1;
+    cd_ = path == 0;
+    if (!mci("capability", "device type"))
+        scopy(kind, same(ans, "avivideo") ? "Video" : same(ans, "waveaudio") ? "Klang" :
+                    same(ans, "sequencer") ? "MIDI" : same(ans, "cdaudio") ? "CD-Audio" : ans,
+              sizeof(kind));
+    mci("set", "time format milliseconds");
+    len = mci("status", "length") ? 0 : get_ul(ans);
+    scopy(name, path ? base_name((char *)path) : "CD-Audio", sizeof(name));
+    scopy(t, app, sizeof(t));
+    scat(t, " - ", sizeof(t));
+    scat(t, name, sizeof(t));
+    GuiSetWindowText(hmain, t);
+    pos = 0;
+    poll();
+    set_bar();
+    show();
+    return 1;
+}
+
+static void play(void)
+{
+    DWORD e;
+    if (!open_)
+        return;
+    poll();
+    if (len && pos + 50 >= len)         /* am Ende: von vorn             */
+        mci("seek", "to start");
+    if ((e = mci("play", 0)) != 0) {
+        err_box(e);
+        return;
+    }
+    running = 1;
+    mode_ = 1;
+}
+
+static void seek_to(unsigned long p)
+{
+    char t[24];
+    unsigned char was = mode_ == 1;
+    if (!open_)
+        return;
+    if (p > len)
+        p = len;
+    scopy(t, "to ", sizeof(t));
+    put_ul(t + 3, p);
+    mci("seek", t);
+    if (was)
+        mci("play", 0);
+    pos = p;
+}
+
+static void paint(HWND h)
+{
+    PAINTSTRUCT ps;
+    HDC dc = GuiBeginPaint(h, &ps);
+    RECT r;
+    HBRUSH b;
+    static char t[120];
+    char *p;
+    r.left = 8;
+    r.top = 8;
+    r.right = 8 + AW;
+    r.bottom = 8 + AH;
+    b = GuiCreateSolidBrush(RGB(0, 0, 0));
+    GuiFillRect(dc, &r, b);
+    GuiDeleteObject(b);
+    GuiSetBkMode(dc, TRANSPARENT);
+    GuiSetTextColor(dc, RGB(0, 255, 0));
+    r.top += 4;
+    if (!open_)
+        scopy(t, "Keine Datei ge\xF6" "ffnet (Datei, \xD6" "ffnen)", sizeof(t));
+    else {
+        p = mmss(t, pos);
+        *p++ = ' '; *p++ = '/'; *p++ = ' ';
+        p = mmss(p, len);
+        scopy(p, mode_ == 1 ? "   spielt" : mode_ == 2 ? "   Pause" :
+                 mode_ == 5 ? "   offen" : mode_ == 6 ? "   nicht bereit" : "", 20);
+    }
+    GuiDrawTextB(dc, t, -1, &r, DT_CENTER | DT_SINGLELINE);
+    if (open_) {
+        r.top += 18;
+        scopy(t, kind, sizeof(t));
+        scat(t, ": ", sizeof(t));
+        scat(t, name, sizeof(t));
+        GuiSetTextColor(dc, RGB(0, 160, 0));
+        GuiDrawTextB(dc, t, -1, &r, DT_CENTER | DT_SINGLELINE);
+    }
+    GuiEndPaint(h, &ps);
+}
+
+static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
+{
+    static const char *lab[4] = { "Spielen", "Pause", "Stopp", "Auswurf" };
+    static char file[260];
+    short i;
+    switch (m) {
+    case WM_CREATE:
+        hbar = GuiCreateWindow(0, "SCROLLBAR", "", WS_CHILD | WS_VISIBLE | SBS_HORZ,
+                               8, 8 + AH + 6, AW, 16, h, ID_LEISTE, 0);
+        for (i = 0; i < 4; i++)
+            hbtn[i] = GuiCreateWindow(0, "BUTTON", lab[i], WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+                                      8 + i * 86, 8 + AH + 28, 82, 24, h, ID_PLAY + i, 0);
+        GuiSetTimer(h, 1, 250);
+        return 0;
+    case WM_TIMER:
+        if (poll())
+            show();
+        return 0;
+    case WM_HSCROLL: {
+        unsigned long p = pos, step = len >> 4;
+        if (!open_ || !len)
+            return 0;
+        switch (wp) {
+        case SB_LINEUP:   p = p > 1000 ? p - 1000 : 0; break;
+        case SB_LINEDOWN: p += 1000; break;
+        case SB_PAGEUP:   p = p > step ? p - step : 0; break;
+        case SB_PAGEDOWN: p += step; break;
+        case SB_TOP:      p = 0; break;
+        case SB_BOTTOM:   p = len; break;
+        case SB_THUMBTRACK:
+            GuiSetScrollPos(hbar, SB_CTL, (short)LOWORD(lp), 1);
+            return 0;
+        case SB_THUMBPOSITION: p = (unsigned long)LOWORD(lp) << shift; break;
+        default: return 0;
+        }
+        seek_to(p);
+        show();
+        return 0;
+    }
+    case WM_COMMAND:
+        switch (wp) {
+        case ID_PLAY:
+            play();
+            break;
+        case ID_PAUSE:
+            if (mode_ == 2)
+                play();
+            else
+                mci("pause", 0);
+            break;
+        case ID_STOP:
+            mci("stop", 0);
+            mci("seek", "to start");
+            running = 0;
+            break;
+        case ID_AUSWURF:
+            mci("set", "door open");
+            break;
+        case ID_OEFFNEN:
+            file[0] = 0;
+            if (GuiFileDialog(h, 0, "\xD6" "ffnen", filt, file, sizeof(file)) && file[0] &&
+                do_open(file))
+                play();
+            return 0;
+        case ID_CD:
+            do_open(0);
+            return 0;
+        case ID_SCHLIESS:
+            do_close();
+            return 0;
+        case ID_WDH:
+            wdh = !wdh;
+            GuiCheckMenuItem(hdev, ID_WDH, wdh ? MF_CHECKED : 0);
+            return 0;
+        case ID_ENDE:
+            GuiSendMessage(h, WM_CLOSE, 0, 0);
+            return 0;
+        case ID_INFO:
+            GuiMessageBox(h, "Medienwiedergabe der AT-DOS-Oberfl\xE4" "che\n\n"
+                          "Spielt Videos (AVI), Kl\xE4nge (WAV), MIDI-Dateien\n"
+                          "und Audio-CDs \xFC" "ber die MCI-Ger\xE4te der Oberfl\xE4" "che.\n"
+                          "Videos erscheinen in einem eigenen Fenster.\n\n"
+                          "Aufruf auch als MEDIA Datei (spielt gleich).",
+                          app, MB_OK | MB_ICONINFORMATION);
+            return 0;
+        }
+        poll();
+        show();
+        return 0;
+    case WM_PAINT:
+        paint(h);
+        return 0;
+    case WM_DESTROY:
+        GuiKillTimer(h, 1);
+        do_close();
+        GuiPostQuitMessage(0);
+        return 0;
+    }
+    return GuiDefWindowProc(h, m, wp, lp);
+}
+
+void main(void)
+{
+    static char args[FAPI_ARGLEN], full[260], line[260];
+    HMENU mb, m2;
+    char *a;
+    if (!GuiInit("MEDIA")) {
+        puts("MEDIA l\x84uft nur in der Oberfl\x84" "che (GUI). Ohne Oberfl\x84" "che: PLAY.\r\n");
+        DosExit(1);
+    }
+    GuiRegisterClass("Medien", mainproc, 0, GuiGetStockObject(LTGRAY_BRUSH), 0, 0);
+    mb = GuiCreateMenu();
+    hdev = GuiCreatePopupMenu();
+    GuiAppendMenu(hdev, MF_STRING, ID_OEFFNEN, "\xD6" "&ffnen...");
+    GuiAppendMenu(hdev, MF_STRING, ID_CD, "&Audio-CD");
+    GuiAppendMenu(hdev, MF_STRING, ID_SCHLIESS, "&Schlie\xDF" "en");
+    GuiAppendMenu(hdev, MF_SEPARATOR, 0, 0);
+    GuiAppendMenu(hdev, MF_STRING, ID_WDH, "&Wiederholen");
+    GuiAppendMenu(hdev, MF_SEPARATOR, 0, 0);
+    GuiAppendMenu(hdev, MF_STRING, ID_ENDE, "&Beenden");
+    m2 = GuiCreatePopupMenu();
+    GuiAppendMenu(m2, MF_STRING, ID_INFO, "&Info...");
+    GuiAppendMenu(mb, MF_POPUP, hdev, "&Datei");
+    GuiAppendMenu(mb, MF_POPUP, m2, "&Hilfe");
+    hmain = GuiCreateWindow(0, "Medien", app, WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU |
+                            WS_MINIMIZEBOX, 60, 300, AW + 24, AH + 28 + 24 + 64, 0, mb, 0);
+    enable();
+    GuiShowWindow(hmain, SW_SHOWNORMAL);
+    GuiUpdateWindow(hmain);
+    DosGetArgs(args);
+    a = skip(args);
+    if (*a) {
+        if (abs_path(a, full))          /* der Server hat ein anderes    */
+            scopy(full, a, sizeof(full));  /* aktuelles Verzeichnis      */
+        GuiOemToAnsi(full, line);       /* Befehlszeile ist OEM          */
+        if (do_open(line))
+            play();
+    }
+    GuiRun();
+    GuiTerm();
+    DosExit(0);
+}

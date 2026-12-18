@@ -19,7 +19,7 @@ Video (AVI) und eine Klangauswahl in der eigenen Systemsteuerung.
 | 1 | Klang der Systemsteuerung wie Windows 3.1, eigene Systemklänge, Klänge zu Start/Ende der Oberfläche und zu MessageBox | erledigt (17.12.2026) |
 | 2 | Aufnahme: SB16 per DMA, Audio-FAPI, `waveIn*`, MCI `waveaudio` record/save, eigener Klangrecorder | erledigt (17.12.2026) |
 | 3 | CD-Audio: Audiobefehle ATAPI/SCSI (`DRV_CDAUDIO`), FAPI `DosCdAudio`, MCI `cdaudio`, `CDPLAY.EXE`, MSCDEX-Audio in der DOS-Box, CD-Spieler `CDSPIEL.EXE` | erledigt (17.12.2026) |
-| 4 | Video für Windows: MSVIDEO (DrawDib, IC* mit eigenen Decodern), MCI `avivideo`, eigene Medienwiedergabe | offen |
+| 4 | Video für Windows: AVI mit RLE8 und MS Video 1 samt Ton, MCI `avivideo`, eigene Medienwiedergabe `MEDIA.EXE` (Schritt 1); Cinepak und MSVIDEO (DrawDib, IC*) als Schritt 2 | Schritt 1 erledigt (18.12.2026), Schritt 2 offen |
 
 Lizenz: alles eigener Code (GPL-2.0-or-later). Wine bis 20020228 darf
 übernommen werden, Neueres nur nach Einzelfallentscheid des Nutzers.
@@ -236,3 +236,93 @@ Liste, Pause/Weiter, Ende der CD zurück auf die Übersicht.
 
 Offen: Prüfung am ATAPI-CD in 86Box (dort fand IDE.SYS am `ide_isa`
 das Laufwerk nicht – noch nicht untersucht).
+
+## Stufe 4: Video (AVI), Schritt 1 (18.12.2026)
+
+Entscheidung des Nutzers (18.12.2026): zwei Schritte – 1. Wiedergabe
+mit RLE8 und MS Video 1 samt Ton, MCI und Medienwiedergabe (für 6.6);
+2. Cinepak danach (6.6 oder 6.7). MSVIDEO-Exporte (DrawDib, IC*) gehören
+zu Schritt 2.
+
+**AVI-Leser und Decoder** (`gui/avi.c`, GX-Code, eigener Code):
+RIFF `AVI ` mit `hdrl` (avih, strl/strh/strf), `movi` und `idx1`
+(Versatz relativ zu `movi` oder zum Dateianfang, Schlüsselbilder 10h);
+ohne Index liest es `movi` der Reihe nach. Tabellen der Bild- und
+Tonstücke in eigenen Segmenten (4.096 Einträge je Segment). Bildpuffer
+in Bändern ganzer Zeilen (je unter 64 KB), Zeile 0 unten wie im DIB.
+Decoder: unverdichtet 8/24 Bit, RLE8 (BI_RLE8, `mrle`), MS Video 1
+(`cram`/`msvc`/`wham`) mit 8 Bit (Farbtabelle) und 16 Bit (RGB555,
+ausgegeben als 24 Bit). Ein Bild dekodiert ab dem letzten
+Schlüsselbild bzw. ab dem aktuellen. Andere Formate: Fehler „Für dieses
+Videoformat gibt es keinen Dekompressor.“ (`MCIERR_AVI_NOCODEC`).
+
+**Ton**: PCM-Spur als vierter Besitzer des Tonstroms in
+`gui/mmsystem.c` (1 waveOut, 2 sndPlaySound, 3 MCI waveaudio, 4 AVI); der
+Tonthread holt die Stücke mit `av_feed()` aus der Datei (eigener
+Dateizeiger). Die Uhr der Wiedergabe ist der gespielte Ton (geschrieben
+minus Vorrat), ohne Ton oder danach die Systemuhr; Bilder, die zu spät
+kommen, werden übersprungen (nur dekodiert, nicht gezeigt). Spielt schon
+ein anderer Besitzer, läuft das Video stumm.
+
+**Ausgabe**: eigenes Fenster (Klasse `AVIWnd`, Titel = Dateiname,
+erscheint mit PLAY) oder ein Fenster des Programms (`window handle`).
+StretchDIBits Band für Band; ist das Ziel anders groß als das Bild,
+streckt `paint_sc` selbst (nächster Punkt) und gibt 1:1 aus – über
+StretchBlt brauchte 320×240 in QEMU 300 ms je Bild, auf dem 386/40
+über 10 s. In 256 Farben wählt und realisiert es eine Palette aus der
+Farbtabelle des Films (wie MCIAVI) und gibt das Bild sofort aus
+(`gdi_flush`, auch während MCI_WAIT).
+
+**MCI `avivideo`** (`gui/mci.c`, Befehle wie MCIAVI von Windows 3.1):
+open (auch `style`/`parent`), close, play (from/to, repeat, window,
+fullscreen wie window; reverse → nicht unterstützt), pause, resume,
+stop, seek, step (by, reverse), cue/realize (ohne Wirkung), status
+(length, position, mode, window handle, speed 1000, frame rate,
+palette handle, time format, ready, media present), set time format
+frames/milliseconds, set audio all on/off, setaudio on/off, window
+(handle default|n, state hide/show/minimize/…, text), put/where
+(source, destination, window; `at x y w h`), update (hdc), capability
+(has video, device type 515). Vorgabe-Zeitformat Bilder. Gerät
+`AVIVideo` (`[mci]` `AVIVideo=mciavi.drv`, `[mci extensions]`
+`avi=AVIVideo` – GUI.EXE trägt beides in vorhandene SYSTEM.INI/WIN.INI
+nach). `MCI_WAIT` gibt seit 18.12.2026 während des Wartens die Sperre
+des Tonzustands ab (`mm_lkfree`/`mm_lkback`): vorher fütterte nur die
+Warteschleife nach, und mit AVI stockte der Ton auf dem 386.
+
+**Medienwiedergabe** `MEDIA.EXE` (`apps/task_media.c`, FX-Programm der
+Oberfläche, Gruppe Zubehör, Diskette 5; eigener Entwurf): Datei öffnen
+(Video, Klang, MIDI) oder Audio-CD, Anzeige Stelle/Länge/Zustand und
+Gerät, Leiste zum Springen, Knöpfe Spielen, Pause, Stopp, Auswurf (CD),
+Menü mit Wiederholen. Steuert nur über MCI-Befehle als Text
+(`GuiMciSend`/`GuiMciError`, neue Einträge `mciSendString`/
+`mciGetErrorString` in `gui/native.txt`), nie mit `wait`; Videos laufen
+im Fenster des Geräts. `MEDIA Datei` spielt gleich.
+
+**Testvideo**: `tools/mkavi.py` erzeugt beim Bauen `AVITEST.AVI`
+(nur auf der Platte, `\DEMO`): 160×120, 8 Bit, 15 Bilder/s, 6 s,
+springendes Quadrat über einem Verlauf und ein Sekundenbalken, MS Video
+1 mit allen Blockarten (oder `--rle` RLE8), Ton 11.025 Hz 8 Bit mit 440/
+660/880 Hz je 2 s. Mit ffmpeg dekodiert punktgleich (Bilder 0, 40, 89,
+beide Formate).
+
+**Prüfung**: `MMTEST AVI` (30 Fälle: Öffnen, Fähigkeiten, Länge in
+Bildern und ms, `play … wait`, Fenster, seek/step, put/where, notify,
+pause/resume/stop, setaudio, close) und `MMTEST P Datei` (nur abspielen).
+- QEMU (SB16, Mitschnitt): 0 Fehler; Ton 440/660 Hz passend zu den
+  Bildern; 16 Farben (Farben auf die 16 gerundet) und 256 Farben (mit
+  Palette des Films); fremde Dateien aus ffmpeg (MS Video 1 320×240
+  16 Bit mit 22 kHz/16 Bit, RLE8 160×120) spielen richtig.
+- 86Box `n386` (386DX/40, 4 MB, SB16, 16 Farben): 0 Fehler. Gemessen:
+  `play … wait` über 2 s dauert 3,0 s (Anlaufen), 3 s Film auf 320×240
+  vergrößert bis zur Benachrichtigung 6,3 s; unvergrößert schafft der
+  386/40 in 16 Farben etwa 4 Bilder/s (der Rest wird übersprungen, der
+  Ton läuft durch).
+- Medienwiedergabe in QEMU: AVITEST.AVI und KLANG.WAV von der
+  Befehlszeile, Öffnen-Dialog mit Dateitypen, ODE.MID meldet ohne
+  MIDI-Ausgang den Fehler im Fenster.
+- Win16-Testreihe (RUNALL, QEMU): unverändert, R_GDI 20 (Ringe), sonst
+  0 ungeklärt.
+
+Offen (Schritt 2): Cinepak, MSVIDEO (DrawDib*, IC*), schnellere
+Ausgabe in 16 Farben (heute je Punkt über die Farbtabelle), Prüfung mit
+Programmen aus Windows 3.1, die MCIAVI benutzen.

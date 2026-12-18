@@ -478,6 +478,7 @@ LONG WPROC ddeprog_proc(HWND h, WORD msg, WORD wp, DWORD lp);  /* ddeprog.c */
 void ddeprog_initiate(HWND client, DWORD lp);
 LONG WPROC ddeml_proc(HWND h, WORD msg, WORD wp, DWORD lp);    /* ddeml.c */
 LONG WPROC ole_clip_proc(HWND h, WORD msg, WORD wp, DWORD lp); /* oleclip.c */
+LONG WPROC avi_wnd_proc(HWND h, WORD msg, WORD wp, DWORD lp); /* avi.c */
 void ddeml_initiate(HWND client, DWORD lp);
 void dde_task_end(int t);
 LONG WPROC combo_proc(HWND h, WORD msg, WORD wp, DWORD lp);

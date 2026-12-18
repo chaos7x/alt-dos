@@ -135,6 +135,8 @@ extern WORD mm_sel;
 int   mm_init(void);
 void  mm_lock(void);                    /* Tonthread: gemeinsamer Zustand */
 void  mm_unlock(void);
+WORD  mm_lkfree(void);                  /* MCI_WAIT: Sperre abgeben ...  */
+void  mm_lkback(WORD depth);             /* ... und wiedernehmen          */
 WORD  mm_qticks(void);
 WORD  mm_caps(void);
 WORD  mm_errtext(WORD e, LPSTR buf, WORD n);
@@ -156,6 +158,34 @@ void  mr_discard(void);                 /* Zwischendatei weg             */
 WORD  mr_save(LPCSTR path);
 WORD  mm_fmtchk(const PCMWAVEFORMAT FAR *f); /* 0 = PCM, das die Karte kann */
 WORD  API waveInGetNumDevs(void);
+/* Strom zur Karte fuer avi.c (Besitzer 4) */
+int   mm_stopen(const PCMWAVEFORMAT FAR *f, BYTE who);
+void  mm_stclose(void);
+void  mm_stclock(void);
+WORD  mm_stwrite(WORD sel, WORD off, WORD n);
+/* avi.c: AVI-Wiedergabe fuer MCI avivideo (eine Datei zur Zeit) */
+WORD  av_open(LPCSTR path, DWORD style, int use_style, HWND parent);
+void  av_close(void);
+int   av_feed(void);                    /* Tonthread: Ton nachschieben   */
+void  av_tick(void);                    /* Hauptschleife: Bild zeigen    */
+DWORD av_frames(void);
+DWORD av_usf(void);                     /* Mikrosekunden je Bild         */
+int   av_playing(void);
+DWORD av_where(void);
+HWND  av_hwnd(void);
+WORD  av_hpal(void);
+void  av_size(WORD FAR *w, WORD FAR *h);
+WORD  av_play(DWORD from, DWORD to, int loop);
+void  av_halt(void);
+void  av_seek(DWORD f);
+void  av_window(HWND h);
+void  av_state(short cmd);
+void  av_text(LPCSTR t);
+void  av_mute(int on);
+void  av_put(WORD what, const RECT FAR *r);
+void  av_rect(WORD what, RECT FAR *r);
+void  av_update(HDC hd, const RECT FAR *r);
+void  av_step(long n);
 /* mmmidi.c */
 WORD  md_ndev(void);
 WORD  md_open(WORD dev, BYTE who);
@@ -219,4 +249,5 @@ void  mmio_task_end(int t);
 #define MCIERR_WAVE_OUTPUTSINUSE    (MCIERR_BASE + 64)
 #define MCIERR_SEQ_PORT_INUSE       (MCIERR_BASE + 80)
 #define MCIERR_SEQ_PORT_NONEXISTENT (MCIERR_BASE + 82)
+#define MCIERR_AVI_NOCODEC          (MCIERR_BASE + 256 + 1)  /* eigener Treiberfehler */
 #endif
