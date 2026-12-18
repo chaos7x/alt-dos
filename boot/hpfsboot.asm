@@ -491,6 +491,9 @@ loadfile:
         mov     di, 56                  ; Kopf im Fnode
         mov     cx, 64                  ; Eintraege
         mov     byte [depth], 0
+        xor     ax, ax
+        mov     [fpos], ax              ; Dateisektor des naechsten Bereichs
+        mov     [fpos + 2], ax
         call    walk
         xor     ax, ax
         mov     es, ax
@@ -507,9 +510,17 @@ walk:
         mov     di, ax                  ; Blatt: (Dateisektor, Laenge, Platte)
 .leaf:  test    di, di
         jz      .ret
+        mov     ax, [si]                ; Bereiche lueckenlos? Sonst liefe
+        cmp     ax, [fpos]              ; der Kernel verschoben an (18.12.2026)
+        jne     bad
+        mov     ax, [si + 2]
+        cmp     ax, [fpos + 2]
+        jne     bad
         mov     cx, [si + 4]            ; Laenge (unter 64 K)
         cmp     word [si + 6], 0
         jne     bad
+        add     [fpos], cx
+        adc     word [fpos + 2], 0
         mov     ax, [si + 8]
         mov     dx, [si + 10]
         jcxz    .nx
@@ -595,6 +606,7 @@ dosfn     dd 0
 curfn     dd 0
 fsize     dd 0
 left      dd 0
+fpos      dd 0
 mu_ss     dw 0
 mu_sp     dw 0
 res       dw 0
