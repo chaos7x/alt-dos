@@ -513,6 +513,7 @@ void wpos_msg(HWND h, WORD m, WORD f);          /* WM_WINDOWPOS* (user.c)  */
 void user_nccalc(HWND h);                       /* WM_NCCALCSIZE (user.c)  */
 void sb_show(HWND h, WORD bar, int on);          /* Bildlaufleiste ein/aus */
 BOOL post_msg(HWND h, WORD m, WORD wp, DWORD lp);
+void kmsg_sync(void);
 extern HWND desktop;
 DWORD GetSysColor_c(WORD i);
 void  MessageBeep_c(void);

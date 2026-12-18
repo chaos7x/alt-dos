@@ -5311,6 +5311,17 @@ static BYTE mkey_sync(void)
             return mkey;
     return mbtn;
 }
+/* Menue gewaehlt: Umschalttasten fuer GetKeyState auf jetzt setzen. Die
+   Tasten der Menueschleife kommen als MT_KEY/MT_MOUSE, kmsg_lp sah sie
+   nie - Umschalt+Datei/Beenden im Programm-Manager (Einstellungen nur
+   sichern) wirkte nicht (vom Nutzer erwartet, 18.12.2026) */
+void kmsg_sync(void)
+{
+    WORD sh = fapi_call(FAPI_KBDSHIFT, 0, 0, 0);
+    kmsg_lp = (sh & KBDSHIFT_SHIFT ? 0x02000000UL : 0) |
+              (sh & KBDSHIFT_CTRL ? 0x04000000UL : 0) |
+              (sh & KBDSHIFT_ALT ? 0x20000000UL : 0);
+}
 short API GetKeyState(short vk)
 {
     WORD sh = fapi_call(FAPI_KBDSHIFT, 0, 0, 0);
