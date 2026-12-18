@@ -69,8 +69,9 @@ void __far cp_hw(unsigned i);
    umgedrehtem Attribut (XOR 77h, Blinken und Helligkeit bleiben), nur im
    Bildspeicher - der Sitzungspuffer bleibt unberuehrt. */
 #define MQ_LEN  8
-struct mouev { unsigned char b, row, col; unsigned short x, y; };
+struct mouev { unsigned char b, row, col; unsigned short x, y, t; };  /* t: Takt (MOU_TIME) */
 static struct mouev mq[NSES][MQ_LEN];
+extern volatile unsigned long ticks;    /* start.asm, 100 Hz             */
 unsigned char mou_nbtn;                 /* 0 = keine Maus                */
 unsigned char mou_kind, mou_irqn;       /* Art (INT 33h 24h) und IRQ     */
 int mx, my;                             /* Mickeys                       */
@@ -1306,6 +1307,7 @@ void __far vio_mou_event(unsigned buttons, int dx, int dy)
     e->col = (unsigned char)c;
     e->x = (unsigned short)(gm ? gx : mx);  /* Text: virtuell 640x... */
     e->y = (unsigned short)(gm ? gy : my);
+    e->t = (unsigned short)ticks;           /* Zeitpunkt (Doppelklick)  */
 }
 
 /* MouOpen: Ereignisse fuer die Sitzung an -> Tasten, 0 = keine Maus */
@@ -1322,8 +1324,8 @@ unsigned __far vio_mou_open(int s, int t)
     return mou_nbtn;
 }
 
-/* naechstes Ereignis nach e (8 Byte: Tasten, Zeile, Spalte, 0, x, y);
-   0 = keins */
+/* naechstes Ereignis nach e (10 Byte: Tasten, Zeile, Spalte, 0, x, y,
+   Takt beim Eintreffen); 0 = keins */
 int __far vio_mou_read(int s, unsigned char *e)
 {
     unsigned f;
@@ -1344,6 +1346,8 @@ int __far vio_mou_read(int s, unsigned char *e)
     e[5] = (unsigned char)(q->x >> 8);
     e[6] = (unsigned char)q->y;
     e[7] = (unsigned char)(q->y >> 8);
+    e[8] = (unsigned char)q->t;
+    e[9] = (unsigned char)(q->t >> 8);
     ses[s].mq_head = (unsigned char)((ses[s].mq_head + 1) % MQ_LEN);
     ses[s].mq_n--;
     irq_restore(f);

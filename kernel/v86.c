@@ -1560,7 +1560,7 @@ unsigned __far v86_vsvc(int t, struct vdd_svc *k, unsigned dsel)
         return 0;
     case VS_MOUSE: {                    /* Maus der Sitzung (VMOUSE.SYS)  */
         int s = box_ses[t], dx, dy;
-        unsigned char ev[8];
+        unsigned char ev[10];                   /* vio_mou_read: 10 Byte */
         unsigned __far *w = MK_FP(dsel, k->buf);
         if (a1 == VM_INFO)
             return mou_kind ? (unsigned)mou_kind << 8 | (mou_kind == 4 ? 0 : mou_irqn) : 0;
