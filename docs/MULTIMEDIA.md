@@ -245,8 +245,11 @@ Größe FFFFFFFFh des Treibers weiter) – jetzt 0, und der Datei-Manager
 verweist auf CD-Spieler/Medienwiedergabe. Nachgestellt und geprüft in
 86Box `n386` mit ZIP 250 an SCSI-ID 2 und der Test-CD an ID 3.
 
-Offen: Prüfung am ATAPI-CD in 86Box (dort fand IDE.SYS am `ide_isa`
-das Laufwerk nicht – noch nicht untersucht).
+ATAPI-CD in 86Box (18.12.2026): `IDE.SYS` fand das CD-ROM am `ide_isa`
+nicht, weil Paketgeräte nach dem Reset Status 00h melden (DRDY aus,
+ATA-4); jetzt zählt die Signatur 14h/EBh (`docs/TREIBER.md`). Geprüft in
+86Box `n386` mit `ide_isa` und der Test-CD als primärer Master: CDPLAY
+listet und spielt (Ton im Mitschnitt), MMTEST CD 0 Fehler.
 
 ## Stufe 4: Video (AVI), Schritt 1 (18.12.2026)
 

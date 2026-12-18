@@ -84,6 +84,14 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   INT 16h 0305h aus der Box). Platz: KLIST/KDESTROY von Diskette 1 auf
   Diskette 2 (Diskette 1 hatte 3 KB frei, jetzt 49 KB).
 
+- ATAPI-Laufwerke mit Status 00h (18.12.2026): Nach dem Reset löschen
+  Paketgeräte DRDY (ATA-4), der Status lautet dann 00h – `IDE.SYS` hielt
+  das für „kein Gerät“ und fand das CD-ROM am ISA-IDE von 86Box
+  (`ide_isa`, CD als primärer Master) nicht. Jetzt gilt bei 00h die
+  Signatur 14h/EBh im Zylinderregister (nur lesen) als ATAPI-Gerät,
+  weiter mit IDENTIFY PACKET DEVICE. Geprüft in 86Box `n386` mit
+  `ide_isa`: CD erkannt, CDPLAY spielt, MMTEST CD 0 Fehler.
+
 - MFM/RLL (WD1003) und ESDI (WD1007) in `IDE.SYS`: IDENTIFY abgebrochen
   (ERR + ABRT, keine ATAPI-Signatur) -> `old_disk()`: Geometrie aus der
   BIOS-Tabelle (`DH_BIOSDISK`; `start.asm` kopiert INT 41h/46h und
