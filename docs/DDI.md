@@ -314,6 +314,15 @@ wie ihn ISO9660.IFS, HPFS.IFS, EXT.IFS und EXFAT.IFS sprechen.
   `ISDIR`, `LABEL`, `NAMEPATH` 16h. Seit 6.6 Partitionen und Schreiben:
   `PROBE` 17h, `CREATE`, `WRITE`, `CLOSE`, `REMOVE`, `MKDIR`, `RMDIR`,
   `MOVE`, `SPACE`, `SETINFO`, `TRUNCATE`, `BMAP`, `STATE` 23h.
+  Als erster Nachtrag nach der Regel unten (18.12.2026): `PREALLOC`
+  24h – leere Datei, `pos` = künftige Größe: Platz dafür möglichst am
+  Stück vorbereiten. Nur ein Hinweis, die Größe bleibt; der Kernel ruft
+  es in `ifs_setsize` (DosNewSize auf eine leere Datei) und schreibt
+  danach wie immer Nullen bis `pos`. HPFS.IFS belegt einen freien Lauf
+  gleich, EXFAT.IFS (nur `EXFAT_RW`) stellt seinen Belegungszeiger
+  darauf, FAT im Kernel ebenso (`fat_prealloc`); EXT.IFS und
+  ISO9660.IFS kennen es nicht (Fehler, wird übergangen). Abnehmer: SYS
+  für `ATDOS.SYS`.
 - **Unbekannte Aufträge** (die Versionsregel dieser Klasse): Der Kernel
   setzt vor jedem Aufruf `status` = 1 und in `result` die Antwort für
   „kennt das Modul nicht“ (bei schreibenden Aufträgen `IFS_WP`). Ein
@@ -340,7 +349,7 @@ wie ihn ISO9660.IFS, HPFS.IFS, EXT.IFS und EXFAT.IFS sprechen.
   `DH_BLKSYNC` (40), `DH_KSEG` (19), `DH_CPTAB` (21), `DH_UNINOTE` (20),
   `DH_TZ` (39), `DH_KLOG` (31) – Nummern und Bedeutung fest wie alle
   DevHlp.
-- **Offen, nur bei Bedarf**: ein `IFSM_INFO` (24h) mit `version`/`size`
+- **Offen, nur bei Bedarf**: ein `IFSM_INFO` (25h) mit `version`/`size`
   und Fähigkeitsbits (z. B. „schreibt“, „lange Namen“, „Journal“),
   falls Programme wie SETUP oder CHKDSK das einmal fragen müssen. Heute
   reicht die Regel oben; `DRV_INFO` fragt der Kernel bei IFS-Modulen

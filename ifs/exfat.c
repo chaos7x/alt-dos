@@ -1253,6 +1253,37 @@ static void do_write(struct ifs_req __far *r)
         r->result = (unsigned short)e;
 }
 
+/* IFSM_PREALLOC: S->hint auf einen freien Lauf fuer r->pos Byte stellen -
+   grow nimmt dann den ersten freien Cluster ab hint und haengt hinten an,
+   die Datei bleibt ohne FAT-Kette (18.12.2026). Kein Lauf: nichts */
+static int do_prealloc(struct ifs_req __far *r)
+{
+    unsigned long k = (r->pos + (512UL << S->csh) - 1) >> (9 + S->csh), b, n, run = 0, beg = 0;
+    unsigned char *p;
+
+    b = S->hint >= 2 && S->hint - 2 < S->nclus ? S->hint - 2 : 0;
+    for (n = 0; n < S->nclus + k; n++, b++) {
+        if (b >= S->nclus) {
+            b = 0;
+            run = 0;
+        }
+        p = bm_at(b + 2);
+        if (!p)
+            return 0;
+        if (*p & bmask) {
+            run = 0;
+            continue;
+        }
+        if (!run++)
+            beg = b;
+        if (run >= k) {
+            S->hint = beg + 2;
+            return 0;
+        }
+    }
+    return 0;
+}
+
 static int do_close(struct ifs_req __far *r)
 {
     struct ifs_file __far *f = &r->f;
@@ -1442,6 +1473,8 @@ static int write_cmd(struct ifs_req __far *r)
         return do_setinfo(r);
     case IFSM_TRUNCATE:
         return do_truncate(r);
+    case IFSM_PREALLOC:
+        return do_prealloc(r);
     }
     return IFS_ERR;
 }

@@ -648,6 +648,15 @@ fat/32 hin zu Hpfs und zurück).“ Eigener Code wie das Übrige.
   zerstückelt startet), 86Box P3B-F 256 MB mit AHA-2940U und Karten-BIOS
   (Start von zerstückelter ATDOS.SYS; mit der alten, lückenhaften
   Fassung „HPFS beschädigt“).
+  Dazu (Wunsch des Nutzers, 18.12.2026, wie OS/2 OS2KRNL): SYS schreibt
+  `ATDOS.SYS` auf Platten am Stück – alte Datei löschen, neue mit
+  DosNewSize auf volle Größe (`IFSM_PREALLOC` 24h, HPFS.IFS belegt einen
+  freien Lauf, FAT/exFAT stellen den Belegungszeiger darauf), dann die
+  Daten. Geprüft in QEMU: HPFS-Platte mit ATDOS.SYS in 63 Bereichen,
+  `SYS A: C:` von Diskette 1 -> ein Bereich, `hpfsck.py` sauber, Start
+  davon; FAT16-Platte, Anfang mit 47-Cluster-Lücken durchlöchert ->
+  ATDOS.SYS in einem Lauf (mshowfat), `fsck.fat` sauber, Start davon.
+  exFAT nur übersetzt (`EXFAT_RW`), ext unverändert.
 - Geprüft in QEMU (Programmlogik): FAT12 (7 MB), FAT16 und FAT32
   (40 MB, 620 Dateien, 600 lange Namen in einem Verzeichnis, tiefe
   Ordner, Umlaute, eine zerstückelte Datei) -> HPFS: `hpfsck.py`

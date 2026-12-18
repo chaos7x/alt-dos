@@ -49,6 +49,43 @@ static void mk(char *p, unsigned d, const char *rest)
     scat(p, rest, FAPI_PATHLEN);
 }
 
+/* ATDOS.SYS auf eine Platte (18.12.2026, wie OS/2 OS2KRNL): die alte Datei
+   zuerst loeschen, damit ihr Platz frei ist, dann die neue mit DosNewSize
+   auf volle Groesse bringen - FAT, HPFS und exFAT suchen dafuer einen
+   freien Lauf (IFSM_PREALLOC), der Kernel liegt am Stueck und der Start
+   liest ihn in einem Zug. Erst danach die Daten. -1: wie bisher kopieren */
+static int cp_kernel(void)
+{
+    unsigned long sz = 0xFFFFFFFFUL, p = 0;
+    unsigned hi, ho, n;
+    int rc = 0;
+
+    hi = DosOpen(from);
+    if (FAPI_FAILED(hi))
+        return -1;
+    DosSeek(hi, &sz);                   /* hinter das Ende: Groesse      */
+    DosSeek(hi, &p);
+    DosDelete(to);
+    ho = DosCreate(to);
+    if (FAPI_FAILED(ho)) {
+        DosClose(hi);
+        return -1;
+    }
+    if (DosNewSize(ho, &sz))            /* zu wenig Platz o. ae.          */
+        rc = -1;
+    p = 0;
+    DosSeek(ho, &p);
+    while (!rc && (n = DosRead(hi, hb, sizeof(hb))) != 0)
+        if (FAPI_FAILED(n) || DosWrite(ho, hb, n) != n)
+            rc = -1;
+    DosClose(hi);
+    if (FAPI_FAILED(DosClose(ho)))
+        rc = -1;
+    if (rc)
+        DosDelete(to);
+    return rc;
+}
+
 static int cp(const char *name, int only_new, unsigned attr)
 {
     unsigned h;
@@ -64,7 +101,9 @@ static int cp(const char *name, int only_new, unsigned attr)
         ff.attr = 0;
         DosSetFInfo(to, &ff);
     }
-    if (copy_file(from, to)) {
+    if (attr == 0x07 && !(fi.flags & FSI_REMOVABLE) && !cp_kernel())
+        ;                               /* ATDOS.SYS am Stueck geschrieben */
+    else if (copy_file(from, to)) {
         if (only_new)
             return 0;                   /* Quelle hat keine: egal        */
         puts("Fehler beim Kopieren von ");

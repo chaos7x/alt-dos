@@ -103,6 +103,14 @@ struct ifs_dirent {
                                        Einheiten; wie ifs_bmap in fat.c)  */
 #define IFSM_STATE      0x23        /* n = 1: Datentraeger "in Benutzung"
                                        markieren, 0: sauber abmelden      */
+#define IFSM_PREALLOC   0x24        /* f (leer), pos = kuenftige Groesse:
+                                       Platz dafuer moeglichst am Stueck
+                                       vorbereiten (18.12.2026). Nur ein
+                                       Hinweis: die Groesse bleibt, der
+                                       Kernel schreibt danach Nullen bis
+                                       pos (DosNewSize); belegt das Modul
+                                       schon, gehoert es zur Datei.
+                                       Unbekannt -> Fehler, wird ignoriert */
 
 struct ifs_req {
     unsigned char  cmd;             /* IFSM_*                              */
