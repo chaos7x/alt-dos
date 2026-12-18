@@ -6,7 +6,8 @@
  * das Laufwerk, ohne Platten-Cache (der kennt nur 512er-Sektoren). Beim
  * Windows-SETUP von CD (Lesen in 32-KB-Stuecken, je 16 Befehle) waren das
  * in 86Box ~120 KB/s, unter MS-DOS mit MSCDEX ein Vielfaches. Jetzt liest
- * cd_ra bis zu 16 Bloecke (32 KB) mit einem Befehl in einen eigenen Puffer
+ * cd_ra bis zu 16 Bloecke (32 KB, unter 4 MB RAM 8 = 16 KB; angelegt
+ * beim ersten gelesenen Block) mit einem Befehl in einen eigenen Puffer
  * (unter 16 MB, ohne 64-KB-Grenze - Busmaster/ISA-DMA) und bedient die
  * folgenden Bloecke daraus. Nur fuer Treiber, die beim INIT Bit 80h in
  * count melden (CD-Bloecke am Stueck): IDE.SYS, AIC7XXX.SYS.
@@ -30,7 +31,7 @@ extern unsigned char blk_nm[NBLK];
 
 #define RA_N    16                      /* Bloecke je Befehl (32 KB)      */
 
-static unsigned ra_sel, ra_n, ra_busy, ra_fail;
+static unsigned ra_sel, ra_n, ra_busy, ra_fail, ra_max;
 static int ra_dev = -1;
 static unsigned long ra_lin, ra_lba, ra_t;
 
@@ -38,8 +39,15 @@ int __far cd_ra(int dev, unsigned long lba)
 {
     unsigned n;
     int r;
-    if (!ra_sel && !ra_fail && !(ra_sel = kseg_dma(RA_N * 2048U, &ra_lin)))
-        ra_fail = 1;
+    if (!ra_sel && !ra_fail) {          /* Puffer erst, wenn eine CD da  */
+        r = kf_dev_read(dev, lba, 1, 0, 0); /* ist (18.12.2026: vorher   */
+        if (r)                          /* schon bei der Suche nach     */
+            return r;                   /* Laufwerken ohne Medium);     */
+        ra_max = mem_ram_kb() < 4096 ? RA_N / 2 : RA_N;  /* unter 4 MB  */
+        if (!(ra_sel = kseg_dma(ra_max * 2048U, &ra_lin)))  /* 16 KB    */
+            ra_fail = 1;
+        return 0;                       /* der Block steht im DMABUF    */
+    }
     if (ra_sel && !ra_busy && ra_dev == dev && lba >= ra_lba && lba < ra_lba + ra_n &&
         get_ticks() - ra_t < 100) {
         far_copy(DMABUF, 0, ra_sel, (unsigned)(lba - ra_lba) << 11, 2048);
@@ -47,7 +55,7 @@ int __far cd_ra(int dev, unsigned long lba)
     }
     if (!ra_sel || ra_busy)
         return kf_dev_read(dev, lba, 1, 0, 0);
-    n = RA_N;
+    n = ra_max;
     if (drv[blk[dev].drv].maxcnt < n)
         n = drv[blk[dev].drv].maxcnt;
     if (blk[dev].blocks - lba < n)

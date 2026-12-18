@@ -387,8 +387,6 @@ int __far vio_open(const char *title)
     int s;
     pg_t u;
 
-    clip_init();                /* Ablage auch ohne Maus (Win16-Eingabefelder,
-                                   Kopieren zwischen Programmen) */
     for (s = 0; s < NSES; s++)
         if (!ses[s].used)
             break;
@@ -1067,8 +1065,10 @@ static void ptr_draw(void)
     p_drawn = 1;
 }
 
-/* Zwischenablage anlegen (einmal, mit der ersten Sitzung beim Start;
-   vorher erst mit dem Maustreiber - ohne Maus ging Kopieren nicht) */
+/* Zwischenablage anlegen (einmal, beim ersten Kopieren: Markierung mit
+   der Maus oder ClipPut; 18.12.2026 - vorher mit der ersten Sitzung,
+   16 KB auch auf Rechnern, die nie kopieren). Nur ausserhalb von
+   Interrupts (vio_flush, FAPI): kseg_alloc schlaeft nicht. */
 static void clip_init(void)
 {
     if (!clip_sel)
@@ -1112,6 +1112,8 @@ static void sel_finish(void)
     unsigned short __far *bp;
     char __far *d;
 
+    if (sel_on)
+        clip_init();
     f = irq_off();
     sel_copy = 0;
     if (!sel_on) {
@@ -1179,6 +1181,8 @@ int __far vio_paste(int take)
 /* ClipPut/ClipGet: Zwischenablage <-> sel:off (Laenge geprueft) */
 unsigned __far vio_clip_put(unsigned sel, unsigned off, unsigned len)
 {
+    if (len)
+        clip_init();
     if (!clip_sel)
         return 0;
     if (len > CLIP_MAX)
@@ -1205,7 +1209,6 @@ void __far vio_mou_reg(unsigned buttons, unsigned irq)
     mou_nbtn = (unsigned char)(buttons > 3 ? 3 : buttons);
     mx = SCOLS * 8 / 2;
     my = 12 * 16;
-    clip_init();
 }
 
 void __far vio_mou_unreg(void)
