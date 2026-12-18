@@ -895,6 +895,17 @@ dem.c `dem_cd_size` meldet 0 statt FFFFFFFFh (Datei-Manager zeigte
 Hinweis „Keine Dateien auf dieser CD (Audio-CD?)“. Prüfen: SCAT scata
 mit leerem Wechselträger vor der CD, CDPLAY ohne Laufwerk, WINFILE.
 
+(110) ATDOS.SYS am Stück (main 31d2244, 18.12.2026, Wunsch des Nutzers
+wie OS/2 OS2KRNL): SYS `cp_kernel` (alte Datei löschen, DosNewSize auf
+volle Größe, dann Daten); Kernel `ifs_setsize` ruft bei leerer Datei
+`fat_prealloc` (fat.c, Belegungszeiger auf freien Lauf) bzw.
+`mod_prealloc` (modfs.c, neuer Auftrag `IFSM_PREALLOC` 24h in
+include/ifsmod.h); HPFS.IFS `do_prealloc` (belegt den Lauf). Auf 5.x
+ohne exFAT-Teil. 286-tauglich. Prüfen: HPFS mit zerstückelter
+ATDOS.SYS, `SYS A: C:` -> ein Bereich (tools/hpfsck.py); FAT16 mit
+Lücken -> mshowfat ein Lauf. Der HPFS-Zählfehler (9. Bereich) ist auf
+5.x schon behoben (b45acb6).
+
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
 dorthin baut per CI das Release `vX.Y` mit `--latest=false` („neueste“
