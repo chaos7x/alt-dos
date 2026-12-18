@@ -906,6 +906,13 @@ Hauptfenster. Bei uns waren Eltern- bzw. Hauptfenster vorher ungültig;
 jetzt alle sieben Werte gleich. Gegenprobe Windows 3.11 (erweitert und
 `WIN /S`): gleich.
 
+Zweiter Nachtrag 18.12.2026: neue Werte „USER.Durch.Auswahl.*“ – ein
+zweiter Klick in die offene Liste P, deren Prozedur auf WM_MOUSEACTIVATE
+MA_NOACTIVATE antwortet: P bekommt WM_MOUSEACTIVATE und WM_LBUTTONDOWN,
+wird aber nicht aktiv, das Hauptfenster bleibt es. Bei uns aktivierte
+die Hauptschleife P vorher schon beim Klick. Soll aus WfW 3.11, AT-DOS
+gleich, Gegenprobe Windows 3.11 (erweitert und `WIN /S`) gleich.
+
 ## Stand Stufe 4 (12.12.2026)
 
 `gui/demo/r_gdi.c` (`R_GDI.EXE`, in RUNALL) zeichnet jeden Fall auf zwei

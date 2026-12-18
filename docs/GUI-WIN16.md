@@ -5040,6 +5040,20 @@ Windows 3.1 (R_MSG „USER.Expose.nr.*“, `sw_nored` in `gui/user.c`).
 Geprüft in QEMU: Kategorie und Lieferant zeigen nach der Auswahl den
 neuen Wert.
 
+Zweiter Nachtrag 18.12.2026 (Video des Nutzers, 86Box, Build 2005,
+Formular „Artikel und Lieferanten“): das Feld blieb trotzdem leer, kurz
+fehlten auch alle Texte. Ursache: der Klick in die offene Liste machte
+sie aktiv – die Hauptschleife aktivierte jedes angeklickte Fenster
+sofort. Access antwortet auf WM_MOUSEACTIVATE aber MA_NOACTIVATE. So
+bekam das Hauptfenster WM_NCACTIVATE(0), Access schloss die Liste schon
+dort, und Aktivieren zeichnete das ganze Fenster neu – in 86Box nach dem
+Feld, das dann leer war; in QEMU zufällig vorher. Jetzt aktiviert die
+Hauptschleife bei Klicks in den Arbeitsbereich von Win16-Fenstern (ohne
+Mausfang) nicht mehr selbst; `click_notify` aktiviert beim Abholen nach
+WM_MOUSEACTIVATE, außer bei MA_NOACTIVATE(ANDEAT) (`mc_act`, wie
+Windows 3.1: R_MSG „USER.Durch.Auswahl.*“). Geprüft in QEMU (Kategorie,
+Lieferant mit Nachschlagefeldern, RUNALL ohne neue Abweichung).
+
 ## Doppelklick nach dem Zeitpunkt des Klicks (18.12.2026, 6.6)
 
 Vom Nutzer gemeldet (Video, Build 2005, 86Box): beim Verschieben sprang
