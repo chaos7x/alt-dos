@@ -5009,6 +5009,39 @@ Windows 3.1 (R_MSG „USER.Expose.nr.*“, `sw_nored` in `gui/user.c`).
 Geprüft in QEMU: Kategorie und Lieferant zeigen nach der Auswahl den
 neuen Wert.
 
+## Doppelklick nach dem Zeitpunkt des Klicks (18.12.2026, 6.6)
+
+Vom Nutzer gemeldet (Video, Build 2005, 86Box): beim Verschieben sprang
+das Fenster von Access bzw. Word auf Vollbild, „als ob ein unsichtbarer
+Doppelklick durchkommt“; einmal ging danach auch das Menü unter dem
+Zeiger auf. Ursache: die GUI maß den Abstand zweier Klicks beim
+Abholen (`ticks()` in `mouse_event`), nicht beim Eintreffen. War sie
+gerade beschäftigt (Win16-Programm zeichnet nach dem Aktivieren, auf
+dem 386 schnell eine Sekunde), holte sie Loslassen und erneutes Drücken
+auf der Titelleiste im selben Durchgang ab – das galt als Doppelklick
+(SC_MAXIMIZE). Ebenso beim Systemfeld (Schließen) und bei WM_LBUTTONDBLCLK.
+
+- Der Kernel merkt sich zu jedem Mausereignis den Takt beim Eintreffen
+  (`struct mouev` in `kernel/vio.c`); MouReadEvent liefert ihn mit
+  `MOU_TIME` (4) als zehn Byte (`struct fapi_mouevtime`,
+  `include/fapi_abi.h`; ohne den Schalter wie bisher 4 bzw. 8 Byte).
+- GUI.EXE liest mit `MOU_XY | MOU_TIME` und rechnet den Takt in ihre
+  Zeit um (`ev_ticks`, `mev_t`). Doppelklick auf Titelleiste, im
+  Arbeitsbereich (CS_DBLCLKS) und aufs Systemfeld zählt danach; dazu wie
+  Windows 3.1 nur im Rechteck 4 × 4 um den ersten Klick (`dbl_near`).
+  Mausnachrichten tragen diese Zeit auch in `MSG.time` (GetMessageTime).
+- Nebenbei: Ein mit der Maus verschobenes Win16-Fenster sprang erst bei
+  der nächsten Mausbewegung an die neue Stelle – `user_get_msg` erledigte
+  das Vorgemerkte (`mv_req`) nur zusammen mit WM_SETCURSOR. Jetzt gleich.
+
+Geprüft in QEMU mit einem Prüfprogramm, das nach einem Klick 2,5 s
+rechnet (nur im Scratchpad): Klick auf die Titelleiste, 0,9 s später
+Drücken und Ziehen – vorher maximiert, jetzt verschoben; echter
+Doppelklick auf Titel (maximiert) und Systemfeld (schließt) wie zuvor;
+RUNALL mit gleichen Protokollen wie vorher. Kein 86Box-Lauf im
+Container; die Ursache ist Zeitverhalten der GUI, der Kernel stempelt
+nur.
+
 ## Verlauf aus CLAUDE.md
 
 Aus CLAUDE.md hierher verschoben (08.12.2026, Wunsch des Nutzers: CLAUDE.md
