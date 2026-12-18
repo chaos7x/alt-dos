@@ -901,6 +901,14 @@ für „kein Gerät“ (86Box `ide_isa` fand das CD nicht). Jetzt bei 00h
 Signatur 14h/EBh prüfen und direkt zu IDENTIFY PACKET (Marke `atapi`).
 Nur drivers/ide.c, 286-tauglich. Prüfen: SCAT mit ATAPI-CD am IDE.
 
+(111) Cinepak + schneller Weg für 24-Bit-DIBs (main 4c37e1e, 18.12.2026):
+gui/avi.c `d_cvid` (Codebücher in eigenem Segment 48 KB, `cvsel`),
+gui/gdi.c `dib_rowfast` mit 24 Bit + `rgb2c`-Speicher 1024 Plätze
+(`RCN`, fern), tools/mkavi.py `--cvid` -> CVTEST.AVI (nur Platte),
+MMTEST AVI/T. Reiner GUI-Code, 286-tauglich (keine 32-Bit-Rechnung außer
+DWORD-Masken). Auf dem 286 langsam erwartet (jedes Bild wird dekodiert);
+prüfen: MMTEST AVI im SCAT, RUNALL.
+
 (110) ATDOS.SYS am Stück (main 31d2244, 18.12.2026, Wunsch des Nutzers
 wie OS/2 OS2KRNL): SYS `cp_kernel` (alte Datei löschen, DosNewSize auf
 volle Größe, dann Daten); Kernel `ifs_setsize` ruft bei leerer Datei
