@@ -140,7 +140,9 @@ gibt es vor dem Code ein Konzept zur Freigabe.
 - **Win32s**: verschoben ans Ende von Schritt 5 (Entscheidung des
   Nutzers, 17.12.2026).
 - **USB**: `UHCI.SYS` mit USB-Sticks läuft (`docs/TREIBER.md`); offen
-  sind Hubs, Tastatur und Maus (HID), OHCI und EHCI.
+  sind Hubs, Tastatur und Maus (HID), OHCI und EHCI. Ziel 6.7 (Wunsch des
+  Nutzers, 18.12.2026), über die USB-DDI aus `docs/DDI.md` (Host- und
+  Klassentreiber getrennt, `DH_KBDEVENT` für Tastaturen).
 
 ### 5. 6.7 und 5.7: Abschluss der 16-Bit-Linie
 
