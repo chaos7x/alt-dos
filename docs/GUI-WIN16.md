@@ -5026,6 +5026,20 @@ Geprüft in QEMU (Liste öffnet, Auswahl wird übernommen, F4, Klick in
 andere Felder; RUNALL ohne neue Abweichung); reine Programmlogik, daher
 ohne 86Box-Lauf.
 
+Nachtrag 18.12.2026 (vom Nutzer gemeldet, Video): nach der Auswahl aus
+der Liste blieb das Feld leer. Access hat ein einziges Eingabefenster
+(OKttbx), das es über das gerade bearbeitete Feld legt. Nach der Auswahl
+zeichnet es darin den neuen Wert und versteckt es mit `SetWindowPos`
+(SWP_HIDEWINDOW | SWP_NOREDRAW): das Bild soll als Feldinhalt stehen
+bleiben, das Formular (OFormSub) zeichnet diese Stelle selbst nicht.
+Wir machten die Stelle trotzdem ungültig, das Formular löschte sie.
+Jetzt macht ShowWindow aus SetWindowPos mit SWP_NOREDRAW nichts
+ungültig, weder beim Verstecken (Elternfenster bzw. Fenster darunter)
+noch beim Zeigen (das Fenster selbst und sein Elternfenster) – wie
+Windows 3.1 (R_MSG „USER.Expose.nr.*“, `sw_nored` in `gui/user.c`).
+Geprüft in QEMU: Kategorie und Lieferant zeigen nach der Auswahl den
+neuen Wert.
+
 ## Verlauf aus CLAUDE.md
 
 Aus CLAUDE.md hierher verschoben (08.12.2026, Wunsch des Nutzers: CLAUDE.md

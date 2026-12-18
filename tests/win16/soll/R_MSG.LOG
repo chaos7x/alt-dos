@@ -197,6 +197,13 @@ USER.Expose.show.P 20,20,70,50
 USER.Expose.show.C 0,0,48,28
 USER.Expose.move.G leer
 USER.Expose.move.P 20,20,70,50
+USER.Expose.nr.hide.G leer
+USER.Expose.nr.hide.P leer
+USER.Expose.nr.hide.Bild 0
+USER.Expose.nr.show.P leer
+USER.Expose.nr.show.C leer
+USER.Expose.nr.show.sichtbar ja
+USER.Expose.nr.popup.G leer
 USER.Nest.innen ja
 USER.Nest.innen.param 2
 USER.Nest.aussen.ncc 1
