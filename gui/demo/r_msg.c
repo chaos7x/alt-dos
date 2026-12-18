@@ -552,7 +552,7 @@ static void t_nest(HINSTANCE hi)
    GetKeyState auf das Loslassen: Windows 3.1 gibt das schon wartende
    WM_LBUTTONUP an P und meldet die Taste gedrueckt, bis es abgeholt ist. */
 static HWND ac_f, ac_k, ac_s, ac_e, ac_p, ac_up;
-static int ac_nch, ac_dn, ac_key, ac_act, ac_vis;
+static int ac_nch, ac_dn, ac_key, ac_act, ac_vis, ac_ma, ac_pdn;
 static LPARAM ac_lp;
 static POINT ac_pt;
 LRESULT CALLBACK __export AccKProc(HWND h, UINT m, WPARAM w, LPARAM l)
@@ -594,6 +594,14 @@ LRESULT CALLBACK __export AccSProc(HWND h, UINT m, WPARAM w, LPARAM l)
         }
         if (m == WM_LBUTTONDOWN && !ac_dn)
             ac_dn = 'S';
+    }
+    if (h == ac_p && ac_p) {            /* Liste: wie Access nicht    */
+        if (m == WM_MOUSEACTIVATE) {    /* aktivieren                 */
+            ac_ma++;
+            return MA_NOACTIVATE;
+        }
+        if (m == WM_LBUTTONDOWN)
+            ac_pdn++;
     }
     return DefWindowProc(h, m, w, l);
 }
@@ -665,6 +673,22 @@ static void t_access(HINSTANCE hi)
         lg_yes("Fang.LBUP.lParam", ac_up && LOWORD(ac_lp) == (WORD)o.x &&
                HIWORD(ac_lp) == (WORD)o.y);
         lg_yes("Liste.zuletzt.sichtbar", IsWindowVisible(ac_p));
+        /* zweiter Klick in die offene Liste (Auswahl): MA_NOACTIVATE -
+           die Liste wird nicht aktiv, das Hauptfenster bleibt es */
+        ac_ma = 0; ac_pdn = 0;
+        click_at(ac_p, 10, 10);
+        t0 = GetTickCount();
+        while (GetTickCount() - t0 < 1000UL) {
+            while (PeekMessage(&m, 0, 0, 0, PM_REMOVE)) {
+                TranslateMessage(&m);
+                DispatchMessage(&m);
+            }
+            Yield();
+        }
+        lg_num("Auswahl.MOUSEACTIVATE", ac_ma);
+        lg_num("Auswahl.LBDOWN", ac_pdn);
+        lg_yes("Auswahl.Liste.nichtaktiv", GetActiveWindow() != ac_p);
+        lg_yes("Auswahl.Fenster.aktiv", GetActiveWindow() == ac_f);
         DestroyWindow(ac_p);
     }
     lg_yes("Fenster.aktiv", GetActiveWindow() == ac_f);

@@ -1697,6 +1697,7 @@ static WORD sc_ht, sc_msg;
 static HWND mc_h;                       /* Klick vorgemerkt: beim Abholen */
 static WORD mc_m;                       /* WM_PARENTNOTIFY und            */
 static DWORD mc_lp;                     /* WM_MOUSEACTIVATE senden        */
+static BYTE mc_act;                     /* danach erst aktivieren         */
 static HWND mm_req, mm_h;               /* MINMAXINFO angefragt / gilt   */
 static POINT __far mmi[5];              /* MINMAXINFO (Puffer fuer Prog.) */
 
@@ -1844,9 +1845,18 @@ static int click_notify(MSG FAR *m)
         if ((w = wptr(p)) == 0)
             break;
     }
-    if (h == active || (w = wptr(h)) == 0 || (t = top_of(w)) == 0)
+    if (h == active || (w = wptr(h)) == 0 || (t = top_of(w)) == 0) {
+        mc_act = 0;
         return 0;
+    }
     r = send_msg(h, 0x0021, HW(t - ww), MAKELONG(1, m->message));  /* HTCLIENT */
+    /* MA_ACTIVATE(ANDEAT): jetzt aktivieren (Hauptschleife hat es fuer
+       Klicks in den Arbeitsbereich aufgeschoben), MA_NOACTIVATE(ANDEAT)
+       nicht - Access 2.0, Aufklappliste (R_MSG "USER.Durch.*") */
+    if (mc_act && r != 3 && r != 4 && (w = wptr(h)) != 0 && (t = top_of(w)) != 0 &&
+        HW(t - ww) != active)
+        activate(HW(t - ww));
+    mc_act = 0;
     return r == 2 || r == 4;                    /* MA_(NO)ACTIVATEANDEAT */
 }
 
@@ -2484,7 +2494,16 @@ static void mouse_event(short x, short y, BYTE btn)
             MessageBeep_c();
             return;
         }
-        activate(h);
+        /* Klick in den Arbeitsbereich eines Win16-Fensters: wie Windows
+           3.1 erst beim Abholen nach WM_MOUSEACTIVATE aktivieren
+           (click_notify) - Access 2.0 antwortet in seiner Aufklappliste
+           MA_NOACTIVATE; wurde sie hier aktiv, schloss Access sie schon
+           bei WM_NCACTIVATE(0) des Hauptfensters und zeichnete alles neu */
+        if (!capture && ht == HTCLIENT && !(w->style & WS_DISABLED) &&
+            task_win(w) >= 0 && !px_is_inst(w->hinst) && tw && HW(tw - ww) != active)
+            mc_act = 1;
+        else
+            activate(h);
         {                                       /* MDI-Kind darunter aktivieren */
             struct wnd FAR *q = w;
             while (q && (q->style & WS_CHILD)) {
