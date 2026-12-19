@@ -863,7 +863,9 @@ ELF und Subsystem-Formate seit 17.12.2026 ebenda. Offen bzw. vorgemerkt:
   (USER/GDI in Ring 3 wie NT 3.51, neutraler Anzeigedienst, X11 statt
   Wayland, Win32 nicht Unterbau der anderen Subsysteme, Ziele QEMU/
   Proxmox und P3B-F mit Matrox Millennium; Nutzer, 19.12.2026):
-  `docs/GRAFIK-7X.md`.
+  `docs/GRAFIK-7X.md`; Kernel-Anforderungen für gleichrangige
+  Subsysteme (neutrale API, Copy-on-Write/fork, einheitliche Handles,
+  Signale, POSIX-Dateisystem-Semantik): `docs/KERNEL-7X.md`.
 - **5.x nicht vergessen** (Wunsch des Nutzers, 08.12.2026): 5.6 hat GUI,
   IPC und NE-Lader schon (Rückport aus 6.5). Sobald die GUI auf `main`
   fertig ist, folgt der nächste Rückport nach `5.x`: Zeichenschicht 6.6
@@ -989,3 +991,4 @@ Was zu einer späteren Version gehört, nicht vorziehen, sondern nachfragen.
 | `docs/SWAP-5X.md` | Auslagerung auf dem 286 |
 | `docs/BUILD-32.md` | Werkzeuge für 7.0 |
 | `docs/GRAFIK-7X.md` | 7.x: Subsysteme wie NT, Grafik ohne Kernel-GUI, Anzeigedienst, X11, Zielplattformen |
+| `docs/KERNEL-7X.md` | 7.x: Anforderungen an den Kernel (neutrale API, fork/Copy-on-Write, Handles, Signale, POSIX-Dateisystem) |

@@ -204,7 +204,8 @@ und modernen VMs laufen; die alte Hardware ist dafür zu schwach.
 - **ELF** als natives Format, Subsysteme und Treiber wie unten unter
   „Nach 6.x“.
 - **Grafik ohne Kernel-GUI**, Anzeigedienst, X11, Zielplattformen:
-  `docs/GRAFIK-7X.md`.
+  `docs/GRAFIK-7X.md`; Anforderungen an den Kernel für gleichrangige
+  Subsysteme (auch POSIX): `docs/KERNEL-7X.md`.
 
 Was sich aus 7.0 verwerten lässt, wird nach 6.x zurückportiert; 7.0
 wird deshalb so geschnitten, dass Schnittstellen und Werkzeuge auch mit

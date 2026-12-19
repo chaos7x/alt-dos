@@ -28,7 +28,8 @@ nur für Win32 und den UEFI-Startlader (`docs/FAHRPLAN.md`).
 **Lehre aus NT:** Dort hingen OS/2 und POSIX an CSRSS, also am
 Win32-Subsystem. Bei AT-DOS darf **Win32 nicht Pflicht-Unterbau** der
 anderen werden – jedes Subsystem setzt nur auf dem Kernel und dem
-Anzeigedienst (Abschnitt 3) auf.
+Anzeigedienst (Abschnitt 3) auf. Was der Kernel dafür können muss:
+`docs/KERNEL-7X.md`.
 
 ## 2. GUI und Grafik nicht im Kernel
 

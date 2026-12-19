@@ -1,0 +1,57 @@
+<!-- SPDX-License-Identifier: GPL-2.0-or-later -->
+# Anforderungen an den Kernel von AT-DOS 7.x
+
+Stand 19.12.2026, Entscheidung des Nutzers („32 Bit braucht ja eh einen
+neuen Kernel“, Vorschlag angenommen). Nur Anforderungen, noch kein Code
+und kein Entwurf. Ziel: alle Subsysteme setzen **gleichrangig** auf dem
+Kernel auf – Win32 (PE), WOW (NE), AT-DOS 16 (FX 2, FAPI), DOS-Box
+(MZ/COM), ggf. OS/2 (LX) und später POSIX/Linux (ELF). Leitbild und
+Schichten der Grafik: `docs/GRAFIK-7X.md`.
+
+**Lehre aus NT:** Das POSIX-Subsystem von NT blieb schwach, bis WSL kam,
+weil der Kernel Dinge wie `fork()` und einheitliche Deskriptoren nicht
+von Anfang an vorsah; Cygwin muss `fork()` bis heute mühsam nachbauen.
+Was der Kernel nicht von Beginn an kann, ist später teuer. Daher gehört
+das Folgende in den 7.x-Kernel von der ersten Fassung an.
+
+## Anforderungen
+
+1. **Neutrale native Schnittstelle.** Der Kernel hat eine eigene API
+   (Aufrufe, Objekte, Fehlercodes), die keinem Subsystem gehört. Win32,
+   FAPI, POSIX usw. sind Übersetzungen darauf; keines ist Unterbau eines
+   anderen.
+2. **Prozesse mit Copy-on-Write-Seiten.** Ein Prozess lässt sich mit
+   seinem Adressraum verdoppeln, Seiten werden erst beim Schreiben
+   kopiert. Damit ist `fork()` billig und ohne Umweg; Win32
+   `CreateProcess` und FAPI `DosExecPgm` brauchen es nicht, stören es
+   aber auch nicht. Threads als eigene Kernelobjekte im Prozess.
+3. **Einheitliche Handles.** Dateien, Pipes, Sockets, Geräte, Ereignisse
+   und Prozesse sind Kernelobjekte hinter **einem** Handle-Raum je
+   Prozess. Das Subsystem bildet darauf seine Sicht ab (Win32-HANDLE,
+   FAPI-Handle, POSIX-Dateideskriptor mit kleinen Zahlen, Vererbung bei
+   `fork`/`exec`, close-on-exec). Warten auf mehrere Handles zugleich
+   (wie `select`/`poll` bzw. `WaitForMultipleObjects`) ist ein
+   Kernelaufruf, nicht Sache jedes Subsystems.
+4. **Signale als Kernelobjekte.** Zustellung, Maske und Warten auf
+   Signale im Kernel, unterbrechbare Aufrufe kehren definiert zurück.
+   Die heutigen FAPI-Signale (`sig_deliver`, `docs/KERNEL.md`) und
+   Win32-Ereignisse/APCs setzen darauf auf.
+5. **Dateisystem-Semantik für POSIX.** Das IFS reicht durch, was das
+   Dateisystem kann: Groß-/Kleinschreibung (wahrend oder unterscheidend
+   je Datenträger), Besitzer, Gruppe und Rechte, symbolische und harte
+   Verknüpfungen, Löschen offener Dateien. Neben den Laufwerksbuchstaben
+   gibt es **einen Baum ab `/`**, in den Laufwerke eingehängt werden.
+   Vorarbeit vorhanden: `EXT.IFS` (ext2/ext3 schreibend,
+   `docs/EXT-SCHREIBEN.md`), PROCFS (`docs/KERNEL.md`), Laufwerke ohne
+   Buchstaben (`MOUNT=`).
+
+## Schon festgelegt (nur Verweise)
+
+- Wiedereintrittsfest von der ersten Zeile an, kein `klock`:
+  `docs/BIGLOCK.md` (Zeile 7.0).
+- Kleine HAL, UEFI- und BIOS-Start: `docs/FAHRPLAN.md`,
+  `docs/LEITLINIEN.md`, `docs/GRAFIK-7X.md` (Zielplattformen).
+- ELF nativ, GCC/binutils/gdb, Subsystem-Formate: `docs/FAHRPLAN.md`
+  („Nach 6.x“), Werkzeuge `docs/BUILD-32.md`.
+- Treiberschnittstellen 1:1 nach 32 Bit: `docs/DDI.md`.
+- GUI und Grafik nicht im Kernel, Anzeigedienst: `docs/GRAFIK-7X.md`.
