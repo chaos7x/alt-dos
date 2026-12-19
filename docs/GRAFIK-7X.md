@@ -60,6 +60,8 @@ Von unten nach oben:
 Das ist die Bauregel der Win16-Schicht „Kern von USER/GDI getrennt von
 der API-Schicht“ (`docs/GUI-WIN16.md`, „Regeln für die Win16-Schicht“)
 weitergedacht: dieser Kern wird in 7.x zum neutralen Anzeigedienst.
+Ebenso neutral ist die Konsole (`CONHOST`) als eigener Dienst für
+Textprogramme aller Subsysteme (`docs/KERNEL-7X.md`, „Konsole und CMD“).
 
 ## 4. X11
 

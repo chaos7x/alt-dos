@@ -88,6 +88,26 @@ Entscheidung des Nutzers (19.12.2026):
   Dateisystem) liegt in einer gemeinsamen Bibliothek und wird einmal als
   CHKDSK (FAPI32) und einmal als `AUTOCHK.EXE` (nativ) gebaut.
 
+## Konsole und CMD
+
+Entscheidung des Nutzers (19.12.2026, „Hört sich gut an“):
+
+- **CMD ist in 7.x ein FAPI32-Programm**, wie die übrigen Werkzeuge.
+- **Die Konsole (`CONHOST`) ist ein eigener, neutraler Dienst** – wie
+  der Anzeigedienst für die Grafik (`docs/GRAFIK-7X.md`, Abschnitt 3):
+  Zeichenpuffer, Eingabe, Fenster bzw. Vollbild, Sitzungen. Sie kennt
+  kein Subsystem; Konsolenprogramme von Win32, FAPI32/FAPI16 und
+  später POSIX benutzen sie gleichrangig, jedes über eine dünne
+  Anpassung in seinem Subsystem (Win32 `Console*`, FAPI `Vio*`/`Kbd*`,
+  POSIX als Terminal mit `termios`).
+- **Lehre aus NT**: die Konsole gehörte zu CSRSS, also zum
+  Win32-Subsystem (erst spät als `conhost.exe` herausgelöst). OS/2- und
+  POSIX-Programme brauchten deshalb Win32 für jede Textausgabe – genau
+  die Abhängigkeit, die 7.x vermeiden will.
+- In 6.x gibt es `CONHOST` schon als Fenster für Textprogramme und
+  DOS-Boxen in der GUI; in 7.x wird daraus der Dienst, der auch ohne
+  GUI (Textmodus, serielle Konsole) die Sitzungen trägt.
+
 ## Schon festgelegt (nur Verweise)
 
 - Wiedereintrittsfest von der ersten Zeile an, kein `klock`:
