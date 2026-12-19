@@ -45,6 +45,31 @@ das Folgende in den 7.x-Kernel von der ersten Fassung an.
    `docs/EXT-SCHREIBEN.md`), PROCFS (`docs/KERNEL.md`), Laufwerke ohne
    Buchstaben (`MOUNT=`).
 
+## Schichten der Programmierschnittstellen
+
+Entscheidung des Nutzers (19.12.2026, „So machen wir es“):
+
+```
+Kernel: native API (neutral, nur für Subsysteme, wie ntdll bei NT)
+ ├─ FAPI32   hauseigene AT-DOS-API  ── darauf FAPI16 für FX-2-Programme
+ ├─ Win32                           ── darauf WOW für Win16
+ ├─ POSIX/libc (später)
+ └─ DOS-Box über DEM
+```
+
+- **Native API**: schlicht und neutral; Programme rufen sie nicht
+  direkt, nur die Subsysteme.
+- **FAPI32**: die hauseigene API von AT-DOS für eigene native
+  ELF-Programme und Werkzeuge – dieselben `Dos*`-Namen und Bedeutungen
+  wie FAPI16, aber 32 Bit mit flachen Zeigern. Vorbild OS/2 2.0
+  (`Dos32*`-Aufrufe, alte 16-Bit-Programme über Thunks). Gewinn: die
+  Werkzeuge aus 6.x müssen großteils nur neu übersetzt werden.
+- **FAPI16** bleibt für FX-2-Programme und wird per Thunk auf FAPI32
+  umgesetzt.
+- **FAPI32 ist ausdrücklich nicht der Unterbau** von Win32, POSIX oder
+  der Box – sonst wäre es derselbe Fehler wie bei NT, nur mit FAPI statt
+  Win32. Alle Subsysteme stehen gleichrangig auf der nativen API.
+
 ## Schon festgelegt (nur Verweise)
 
 - Wiedereintrittsfest von der ersten Zeile an, kein `klock`:
