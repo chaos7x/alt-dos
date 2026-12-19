@@ -70,6 +70,27 @@ Kernel: native API (neutral, nur für Subsysteme, wie ntdll bei NT)
   der Box – sonst wäre es derselbe Fehler wie bei NT, nur mit FAPI statt
   Win32. Alle Subsysteme stehen gleichrangig auf der nativen API.
 
+## Werkzeuge und Startprüfung
+
+Entscheidung des Nutzers (19.12.2026):
+
+- **Werkzeuge wie CHKDSK, FORMAT, XCOPY, MEM sind FAPI32-Programme.**
+  Plattenzugriff wie bei OS/2: `DosOpen` auf das ganze Laufwerk und
+  `DosDevIOCtl`; die Werkzeuge brauchen keinen Sonderweg in den Kernel.
+- **Startprüfung als natives Programm `AUTOCHECK.EXE`** (Name vom
+  Nutzer, Vorbild `autochk.exe` von NT). Es läuft vor allen Subsystemen,
+  etwa bei gesetztem Dirty-Bit vor dem Anlegen der Auslagerungsdatei,
+  und benutzt nur die native API. In 6.x heißt der Mechanismus schon
+  AUTOCHECK (`AUTOCHK.LST`, `CMD /P` ruft `CHKDSK X: /F /AUTO`,
+  `docs/DATEISYSTEME.md`); in 7.x wird daraus ein eigenes Programm.
+- **Ein Prüfkern, zwei Hüllen**: die Prüflogik (`U*`-Module je
+  Dateisystem) liegt in einer gemeinsamen Bibliothek und wird einmal als
+  CHKDSK (FAPI32) und einmal als `AUTOCHECK.EXE` (nativ) gebaut.
+- Der Name hat 9 Zeichen vor dem Punkt, ist also kein 8.3-Name: Das
+  Startlaufwerk braucht lange Namen, oder der Lader findet die Datei über
+  einen festen Weg (z. B. Kurzname `AUTOCH~1.EXE` auf FAT ohne lange
+  Namen). Beim Entwurf des Startablaufs festlegen.
+
 ## Schon festgelegt (nur Verweise)
 
 - Wiedereintrittsfest von der ersten Zeile an, kein `klock`:

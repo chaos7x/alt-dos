@@ -866,7 +866,9 @@ ELF und Subsystem-Formate seit 17.12.2026 ebenda. Offen bzw. vorgemerkt:
   `docs/GRAFIK-7X.md`; Kernel-Anforderungen für gleichrangige
   Subsysteme (neutrale API, Copy-on-Write/fork, einheitliche Handles,
   Signale, POSIX-Dateisystem-Semantik; FAPI32 als hauseigene API
-  gleichrangig neben Win32/POSIX, FAPI16 darauf): `docs/KERNEL-7X.md`.
+  gleichrangig neben Win32/POSIX, FAPI16 darauf; Werkzeuge als
+  FAPI32-Programme, Startprüfung als natives `AUTOCHECK.EXE`):
+  `docs/KERNEL-7X.md`.
 - **5.x nicht vergessen** (Wunsch des Nutzers, 08.12.2026): 5.6 hat GUI,
   IPC und NE-Lader schon (Rückport aus 6.5). Sobald die GUI auf `main`
   fertig ist, folgt der nächste Rückport nach `5.x`: Zeichenschicht 6.6
