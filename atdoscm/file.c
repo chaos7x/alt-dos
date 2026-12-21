@@ -1027,6 +1027,7 @@ static void ioctl_fn(struct frame __far *f)
             f->dx = sftab[s].flags & 0xFF;
             if (IS_DEV(s))
                 f->dx |= sft_dattr(s) & 0xFF00;
+            f->ax = f->dx;                  /* MS-DOS 6.22: AX = DX       */
             break;
         case 0x01:
             if (IS_DEV(s))
