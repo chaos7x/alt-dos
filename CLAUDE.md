@@ -1019,6 +1019,17 @@ DH_KBDEVENT 47 und struct idc_ent (Nummern frei halten); kernel/kbd.c
 `kbd_event`, kernel/net.c IDC-Tabellen, `drv_poll` in `net_poll`,
 devhlp_dispatch in kernel.c. 286-tauglich. Prüfen: bauen, Tastatur,
 Netz (net_poll) unverändert.
+(121) Funde aus osFree-win16test (main 60c56b2, 21.12.2026,
+docs/WIN16-TEST.md): gui/krnl.c Atomtabelle (eigenes 8-KB-Segment,
+128 Einträge, Namen bis 255), gui/u16x.c BuildCommDCB streng (vorher
+Endlosschleife), gui/ini.c GetSystem-/GetWindowsDirectory mit zu kleinem
+Puffer, gui/user.c CloseWindow, WM_SYSCOMMAND bei WS_DISABLED,
+SetParent-Antwort. Reiner GUI-Code (-2). Prüfen: RUNALL ohne neue
+Abweichung.
+(122) GW-BASIC für die Box (main d296c38, 21.12.2026): gwbasic/
+(GWBASIC.EXE, LICENSE, README.txt), tools/gwbasic.sh, build.sh HDMDOS5
+auf Diskette 5 bzw. \DOS\MDOS der Platte. 8086-Code, läuft auch in der
+5.x-Box. Prüfen: GWBASIC in der Box, Datei schreiben, SYSTEM.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
