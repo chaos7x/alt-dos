@@ -2094,6 +2094,7 @@ selbst nur 8.3 kennt.
 | 112 | DosPower (6.6) | Energieverwaltung über APM (POWER.EXE): BX = 0 `PWR_QUERY` (CX = `struct fapi_power`, DX = Größe: Version, verbunden/aus/befolgt/Anforderung offen, Netz, Akku, Ladestand, Restminuten, Schlafphasen, Dauer der letzten, letztes BIOS-Ereignis, Treiber ohne Wiederaufnahme); 1 `PWR_STANDBY`, 2 `PWR_SUSPEND` → kehrt nach dem Aufwachen mit 0 zurück, FAPI_ERR_DENIED (kein APM, `APM=OFF`), FAPI_ERR_NOTREADY (BIOS lehnt ab), FAPI_ERR_INUSE; 3 `PWR_EVENTS` (CX = 1/0) Anforderungen des BIOS befolgen/abweisen |
 | 113 | DosDevIOCtl (6.6) | Anforderung an einen geladenen Treiber (wie DosDevIOCtl in OS/2): BX = `struct fapi_devioctl` (Treibername wie `VIOSER.SYS`, Endung darf fehlen; `fn`, `len`, `buf` = Puffer im eigenen DS) → der Treiber bekommt `DRV_IOCTL` (10) mit `struct drv_ioc`, `len` kommt zurück; FAPI_ERR_NOTREADY (Treiber: nicht bereit), FAPI_ERROR (kein solcher Treiber, IFS-Modul, Befehl unbekannt). Erster Nutzer: VIOSER.SYS (`VSER_*` in `fapi_abi.h`), dazu VIOBAL.SYS und die Grafik-DDI: Name `DISPLAY$` = der mit `DH_GFXREG` angemeldete Grafiktreiber (MGA.SYS, W32.SYS, CIRRUS.SYS; `DDI_*`, früher `MGA_*`, `docs/DDI.md`) |
 | 114 | DosCdAudio (6.6) | CD-Audio (`FAPI_CDAUDIO`): BX = Laufwerk, CX = `CDA_TOC` 0 / `CDA_PLAY` 1 (a = erster Block, b = Ende ausschließlich) / `CDA_PAUSE` 2 / `CDA_RESUME` 3 / `CDA_STOP` 4 / `CDA_STATUS` 5 / `CDA_CLOSE` 6 (Lade einziehen), DX = `struct fapi_cdaudio` (a, b, Länge, Puffer im DS); TOC = Antwort von READ TOC (Format 0, LBA, Länge aus den Spuren), STATUS = 16 Byte Unterkanal Q (Byte 1 Audiozustand 11h spielt, 12h Pause, 13h fertig, Byte 6 Spur, 8–11 absolute, 12–15 relative Stelle) → 0, FAPI_ERR_NOTREADY (keine CD), FAPI_ERR_DENIED (kein CD-Laufwerk oder Treiber ohne `DRV_CDAUDIO`) |
+| 115 | NetBIOS-Brücke (6.6) | `FAPI_NBQ` 73h, nur für den Dienst `NETBIOS.EXE`: BX = `NBQ_REG` 1 (anmelden, ein Prozess) / `NBQ_GET` 2 (nächsten Auftrag holen, wartet `timeout` ms ohne Kernelsperre; `NBQF_GONE` = Box beendet) / `NBQ_XFER` 3 (`len` Byte Box-Speicher bei `lin` <-> DX:`off`, `dir` 1 = in die Box) / `NBQ_DONE` 4 (NCB zurück in die Box, wartende Box läuft weiter) / `NBQ_DEL` 5, CX = `struct fapi_nbq` (Auftrag, Box, NCB-Kopie 64 Byte) → 0, FAPI_ERR_INUSE, FAPI_ERR_TIMEOUT, FAPI_ERR_INTR. Box-Seite: Modul ruft `VS_NBQ` (`NBQ_POST`/`NBQ_WAIT`/`NBQ_GONE`), `docs/NETBIOS-BOX.md` |
 | 106 | DosMakeNmPipe/DosConnectNmPipe/DosDisConnectNmPipe/DosPeekNmPipe/DosWaitNmPipe/DosTransactNmPipe/DosCallNmPipe | Named Pipes (6.5, wie OS/2 1.x): BX = 0 Instanz anlegen (CX = `\PIPE\name`, DX = 1 Nachrichtenbetrieb) -> Handle, 1 auf einen Kunden warten, 2 Kunden abhängen, 3 nachsehen (DX = `struct fapi_nppeek`: Daten, Füllstand, Zustand), 4 warten, bis eine Instanz lauscht (DX = Zeiger auf Frist in ms), 5 Nachricht hin und Antwort zurück (DX = `struct fapi_nptrans`), 6 dasselbe mit Öffnen und Schließen (CX = Name, DX = `struct fapi_npcall`). Der Kunde öffnet den Namen mit DosOpen; Lesen, Schreiben, Schließen wie bei Dateien. 8 Instanzen, 2 KB je Richtung |
 | 84 | DosProc         | BX = 0 (`PROC_INFO`): CX = Tasknummer → `struct fapi_proc` bei DX (Zustand, Art FAPI/DOS-Box/ruhende Box, Sitzung, Aufrufer, Merker eigener/geschützt, Größe, Name, Anfang der Befehlszeile), Fehler hinter dem letzten Platz; BX = 1 (`PROC_KILL`): Task CX beenden (Rückgabewert 255 wie Strg+C) → FAPI_ERR_DENIED für den eigenen Task, seine Aufrufer und die Shell der ersten Sitzung BX = 3 (`PROC_INFO3`, 6.5/5.6, MEM /C): wie PROC_INFO2, dahinter `code_kb`, `data_kb`, `alloc_kb`, `nseg` und `shared` (mit wie vielen Tasks der Code geteilt ist) aus der LDT des Programms. |
 | 78 | VioSetAnsi      | BX = 1 an, 0 aus, 2 abfragen → bisheriger Zustand; ANSI-Folgen (ESC[…H/f/A–D/s/u/J/K/m) in der TTY-Ausgabe der eigenen Sitzung, wie OS/2 |
@@ -2209,8 +2210,16 @@ NetBIOS (INT 5Ch) in jeder Box ohne MS Client: Box-Modul
 03h; Vektor EF00:1170 statt im BIOS-Segment, sonst hält Microsofts
 Erkennung wie MSD es für „kein NetBIOS“), RESET, ADAPTER STATUS des
 eigenen Adapters, ADD/ADD GROUP/DELETE NAME im Namenstisch der Box,
-SESSION STATUS, CANCEL, UNLINK; Netzbefehle folgen mit dem Dienst
-`NETBIOS.EXE` (N2b–N2d). Unbekannte Box-Interrupts gehen seit
+SESSION STATUS, CANCEL, UNLINK. Stufe N2b: Dienst `NETBIOS.EXE`
+(`apps/task_netbios.c`, Diskette 5, `RUN=NETBIOS.EXE` in CONFIG.SYS,
+endet gleich ohne TCPIP.SYS) über die Kernelbrücke `FAPI_NBQ`
+(`kernel/nbq.c`): Namen der Boxen im Netz anmelden (Rundruf wie
+Windows 3 × 750 ms, auf Wunsch WINS `/WINS:a.b.c.d`), verteidigen,
+Abfragen und Knotenstatus beantworten (`nmblookup -A` zeigt die Namen
+aller Boxen und den Rechnernamen), FIND NAME und ADAPTER STATUS fremder
+Rechner (eigene Boxen, `LMHOSTS`, WINS, Rundruf); Befehle ohne Warten
+laufen im Hintergrund (NCB_CPLT FFh bis fertig). Datagramme (N2c) und
+Sitzungen (N2d) folgen. Unbekannte Box-Interrupts gehen seit
 21.12.2026 an ein Modul, das den Vektor angemeldet hat (`v86.c` `svc`).
 
 Treiber mit Interrupt: Während ein Task in einem Treiber auf das Gerät

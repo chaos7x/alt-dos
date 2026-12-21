@@ -27,6 +27,9 @@ REM   Ausgaben nach NUL), bis 8 Zeilen; ohne Pfad: Stamm, \DOS, \DOS\SYSTEM
 REM RUN=PRINT.EXE /WORK
 REM Zeitplandienst fuer AT (endet gleich, wenn nichts geplant ist)
 RUN=AT.EXE /SERVICE
+REM NetBIOS der DOS-Boxen ueber TCP/IP (Dienst zu VNETBIOS.SYS, endet
+REM gleich ohne TCPIP.SYS; /WINS:a.b.c.d) - abschalten: REM davor
+RUN=NETBIOS.EXE
 REM Registrierungsdatenbank REGSRV startet bei Bedarf (Oberflaeche, REG)
 REM RUN=REGSRV.EXE
 REM Gastagent fuer Proxmox/QEMU (IP-Anzeige, Herunterfahren), mit VIOSER.SYS

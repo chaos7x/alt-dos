@@ -329,6 +329,14 @@ unsigned __far vdd_svc(int d, unsigned dsel, unsigned bx)
         v86_xfer(k.task, k.lin, dsel, k.buf, k.len, k.fn == VS_RD);
         win_restore(w);
         return 0;
+    case VS_NBQ:                        /* NetBIOS-Dienst (nbq.c)        */
+        if (k.a1 == NBQ_POST)
+            return nbq_post(k.task, k.lin, k.a2);
+        if (k.a1 == NBQ_WAIT)
+            return nbq_wait(k.task, k.a2);
+        if (k.a1 == NBQ_GONE)
+            nbq_gone(k.task);
+        return 0;
     case VS_AUD:                        /* Ton im Namen der Box          */
         if (k.ffn < 0xFE && (int)k.task != kf_box_ctl(BOX_TASK, 0))
             return 0xFFFF;              /* (der Kernel ordnet Ton dem

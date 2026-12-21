@@ -1976,6 +1976,7 @@ static void task_end(int t)
     dmab_free(t);                           /* eigener DMABUF             */
     locks_task_end(t);
     ufs_task_end(t);                        /* Dienst eines Netzlaufwerks */
+    nbq_task_end(t);                        /* NetBIOS-Dienst bzw. -Box    */
     sem_task_end(t);                        /* Semaphoren freigeben       */
     ipc7_end(t);                            /* Zeitgeber, Warteschlangen  */
     np_task_end(t);                         /* DosCallNmPipe unterwegs    */
@@ -3575,6 +3576,8 @@ static int fapi_nolock(unsigned fn, unsigned a1)
         return 1;
     case FAPI_VIOSETGFX:                        /* einschalten holt den Puffer */
         return a1 == 0;                         /* ueber mem_get (Auslagern) */
+    case FAPI_NBQ:                              /* NetBIOS-Dienst: nur das */
+        return a1 == NBQ_GET;                   /* Warten auf Auftraege    */
     case FAPI_READ:
     case FAPI_WRITE:
         k = h2e(a1);
@@ -4983,6 +4986,8 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         return user_ok(usel, a1, sizeof(struct fapi_joy), 1) ? joy_fapi(usel, a1) : FAPI_ERROR;
     case FAPI_UFS:                              /* NET USE (ufs.c)        */
         return ufs_fapi(usel, a1, a2, a3);
+    case FAPI_NBQ:                              /* NetBIOS der Boxen (nbq.c) */
+        return nbq_fapi(usel, a1, a2, a3);
     case FAPI_SEM:                              /* Semaphoren (sem.c)     */
         return sem_fapi(usel, a1, a2, a3);
     case FAPI_SHRSEG:                           /* gemeinsame Segmente    */

@@ -104,6 +104,17 @@ static void box_xfer(unsigned t, unsigned fn, unsigned long lin, void *buf, unsi
     devhlp(DH_VDDSVC, 0, (unsigned)&sv, 0);
 }
 
+/* Kernelbruecke zum Dienst NETBIOS.EXE (VS_NBQ, kernel/nbq.c) */
+static unsigned nbq(unsigned t, unsigned fn, unsigned long lin, unsigned a2)
+{
+    sv.fn = VS_NBQ;
+    sv.task = t;
+    sv.lin = lin;
+    sv.a1 = fn;
+    sv.a2 = a2;
+    return devhlp(DH_VDDSVC, 0, (unsigned)&sv, 0);
+}
+
 static unsigned long lin_of(unsigned off, unsigned seg)
 {
     return ((unsigned long)seg << 4) + off;
@@ -304,7 +315,7 @@ static unsigned do_ncb(unsigned t)
 static unsigned int_fn(void __far *a)
 {
     struct vdd_call __far *c = a;
-    unsigned t = c->task, r;
+    unsigned t = c->task, r, cmd, nw, id;
     unsigned long lin;
     if (t >= NT || c->fn != VDD_INT || c->port != 0x5C)
         return VDD_NOTMINE;
@@ -314,6 +325,26 @@ static unsigned int_fn(void __far *a)
         box_reset(t);
     lin = lin_of(c->bx, c->es);
     box_xfer(t, VS_RD, lin, ncb, NCB_SIZE);
+    cmd = ncb[NCB_CMD] & 0x7F;
+    if (cmd != 0x7F && (ncb[NCB_LANA] == 0 || cmd == C_RESET)) {
+        /* Dienst da: er fuehrt das NCB aus (Namen im Netz, Sitzungen,
+           Datagramme) und schreibt es selbst zurueck. Sonst (FFFFh: kein
+           Dienst, Warteschlange voll) antwortet das Modul wie in N2a. */
+        nw = ncb[NCB_CMD] & 0x80;
+        id = nbq(t, NBQ_POST, lin, !nw);
+        if (id != 0xFFFF) {
+            if (nw) {                   /* ohne Warten: laeuft (FFh)      */
+                ncb[0] = 0xFF;
+                box_xfer(t, VS_WR, lin + NCB_RET, ncb, 1);
+                box_xfer(t, VS_WR, lin + NCB_CPLT, ncb, 1);
+                AL_SET(0);
+                return 0;
+            }
+            r = nbq(t, NBQ_WAIT, 0, id);    /* (ncb[] gilt danach nicht   */
+            AL_SET(r == 0xFFFF ? R_NETCOND : r);  /* mehr: andere Box)   */
+            return 0;
+        }
+    }
     r = do_ncb(t);
     ncb[NCB_RET] = (unsigned char)r;
     ncb[NCB_CPLT] = (unsigned char)r;
@@ -332,6 +363,8 @@ static unsigned event(void __far *a)
         return 0;
     if (c->fn == VDD_EV_CREATE || c->fn == VDD_EV_DESTROY)
         box_reset(t);
+    if (c->fn == VDD_EV_DESTROY)        /* Dienst gibt Namen/Sitzungen frei */
+        nbq(t, NBQ_GONE, 0, 0);
     if (c->fn == VDD_EV_CREATE) {
         /* Vektor 5Ch: derselbe Stummel "ARPL 5Ch; IRET" bei F000:0170,
            aber ueber EF00:1170 - Microsofts Erkennung (LAN-Handbuch, MSD)

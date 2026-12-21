@@ -351,6 +351,12 @@ void __far vdd_sio(struct v86_frame *f, int t, unsigned op, unsigned rep,
 extern unsigned char vd_word;           /* vdd.c: Modul will Worte       */
 unsigned __far ufs_fapi(unsigned usel, unsigned a1, unsigned a2, unsigned a3);
 void __far ufs_task_end(int t);
+/* nbq.c (KTEXT5): NetBIOS der Boxen, Bruecke VNETBIOS.SYS <-> NETBIOS.EXE */
+unsigned __far nbq_fapi(unsigned usel, unsigned fn, unsigned p, unsigned dsel);
+void __far nbq_task_end(int t);
+unsigned __far nbq_post(int t, unsigned long lin, unsigned wait);
+unsigned __far nbq_wait(int t, unsigned id);
+void __far nbq_gone(int t);
 unsigned __far sem_fapi(unsigned usel, unsigned a1, unsigned a2, unsigned a3);    /* sem.c */
 unsigned __far ipc7_fapi(unsigned fn, unsigned usel, unsigned a1, unsigned a2, unsigned a3); /* ipc7.c */
 void __far ipc7_end(int t);             /* Prozessende: Zeitgeber, Warteschlangen */

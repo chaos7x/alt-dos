@@ -61,8 +61,88 @@
         mov byte [ncb+48], 1
         call run2
         call crlf
+
+; Teil 2 (mit Dienst NETBIOS.EXE und einem NBT-Rechner "SAMBAPI" im Netz)
+        mov al, 0
+        call clear
+        mov si, nm3                     ; ADD NAME NBBOX1 (bleibt)
+        mov al, 30h
+        call runn
+        mov si, nm4                     ; SAMBAPI<00>: im Netz vergeben -> 16
+        mov al, 30h
+        call runn
+        mov si, nm5                     ; FIND NAME SAMBAPI<20>
+        mov word [ncb+4], abuf
+        mov [ncb+6], cs
+        mov word [ncb+8], 400
+        mov al, 78h
+        call runn
+        mov al, [abuf]                  ; Knoten
+        call hex2
+        call crlf
+        mov si, nm5                     ; ADAPTER STATUS fern
+        mov word [ncb+4], abuf
+        mov [ncb+6], cs
+        mov word [ncb+8], 400
+        mov al, 33h
+        call runn
+        call names
+        mov si, nm6                     ; ohne Warten: ADD NAME NBBOX2
+        mov al, 0B0h
+        call runn
+        mov cx, 0                       ; bis NCB_CPLT <> FFh
+.w:     cmp byte [ncb+49], 0FFh
+        jne .f
+        push cx
+        mov ah, 2Ch                     ; (Zeit vergehen lassen)
+        int 21h
+        pop cx
+        loop .w
+.f:     mov al, [ncb+49]
+        call hex2
+        mov al, [ncb+3]
+        call hex2
+        call crlf
+        mov ah, 2Ch                     ; 25 s warten: nmblookup von aussen
+        int 21h
+        mov bl, dh
+        mov bh, 25
+.s:     mov ah, 2Ch
+        int 21h
+        cmp dh, bl
+        je .s
+        mov bl, dh
+        dec bh
+        jnz .s
         mov ax, 4C00h
         int 21h
+
+; Namen aus abuf (ADAPTER STATUS): Zahl, dann je Name Text, Nummer, Status
+names:  mov al, [abuf+58]
+        call hex2
+        call crlf
+        xor cx, cx
+        mov cl, [abuf+58]
+        jcxz .e
+        mov si, abuf+60
+.n:     push cx
+        mov cx, 15
+.c:     mov dl, [si]
+        call putc
+        inc si
+        loop .c
+        mov dl, ' '
+        call putc
+        lodsb
+        call hex2
+        lodsb
+        call hex2
+        lodsb
+        call hex2
+        call crlf
+        pop cx
+        loop .n
+.e:     ret
 
 ; Befehl AL mit Name aus SI (16 Byte) in NCB_NAME und NCB_CALL
 runn:   push ax
@@ -140,5 +220,9 @@ crlf:   mov dl, 13
 
 nm1:    db 'ATTEST          '
 nm2:    db 'ATGRUPPE        '
+nm3:    db 'NBBOX1          '
+nm4:    db 'SAMBAPI        ', 0
+nm5:    db 'SAMBAPI        ', 20h
+nm6:    db 'NBBOX2          '
 ncb:    times 64 db 0
 abuf:   times 400 db 0

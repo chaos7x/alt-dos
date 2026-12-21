@@ -393,6 +393,19 @@ static int same_net(struct nif *n, const unsigned char __far *a)
     return 1;
 }
 
+/* gerichteter Rundruf ins eigene Netz (a.b.c.255 bei /24) - NetBIOS
+   ueber TCP (NETBIOS.EXE, Samba, Windows) ruft so, nicht 255.255.255.255 */
+static int net_bcast(struct nif *n, const unsigned char __far *a)
+{
+    int k;
+    if (is_zero4(n->ip) || n->mask[3] == 0xFF || !same_net(n, a))
+        return 0;
+    for (k = 0; k < 4; k++)
+        if ((a[k] | n->mask[k]) != 0xFF)
+            return 0;
+    return 1;
+}
+
 #define IS_LL(a)    ((a)[0] == 0xFE && ((a)[1] & 0xC0) == 0x80)
 #define IS_MC(a)    ((a)[0] == 0xFF)
 
@@ -443,7 +456,8 @@ static int ip4_out(int i, const unsigned char __far *dst, unsigned char proto,
     P16(txb + 24, csum(csum_add(0, txb + 14, 20)));
     cpy(txb + 6, n->mac, 6);
     P16(txb + 12, 0x0800);
-    if (dst[0] == 255 && dst[1] == 255 && dst[2] == 255 && dst[3] == 255) {
+    if ((dst[0] == 255 && dst[1] == 255 && dst[2] == 255 && dst[3] == 255) ||
+        net_bcast(n, dst)) {
         cpy(txb, bcast, 6);
         return eth_send(i, 34 + dlen);
     }
@@ -787,6 +801,7 @@ static void ip4_in(int i, fp f, unsigned len)
     rnd_mix((unsigned long)G16(f + 18) << 16 | G16(f + 24));
     if (!(eq(f + 30, n->ip, 4) && !is_zero4(n->ip)) &&
         !(f[30] == 255 && f[31] == 255 && f[32] == 255 && f[33] == 255) &&
+        !net_bcast(n, f + 30) &&
         n->dstate != D_DISCOVER && n->dstate != D_REQUEST)
         return;
     if (!eq(f + 30, n->ip, 4) || is_zero4(n->ip)) {

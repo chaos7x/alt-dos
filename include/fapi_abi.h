@@ -1664,4 +1664,38 @@ struct fapi_dirent_s {              /* DosFindEntry mit FIND_SNAME      */
                                        (CD-Module kennen ihn nicht: "")  */
 };
 
+
+/* ---- NetBIOS der DOS-Boxen (6.6, kernel/nbq.c, docs/NETBIOS-BOX.md) --- */
+#define FAPI_NBQ            0x73    /* Bruecke Box-Modul VNETBIOS.SYS <->
+                                       Dienst NETBIOS.EXE: BX = NBQ_*, CX =
+                                       struct fapi_nbq (DS), DX = Selektor
+                                       des Datensegments (NBQ_XFER)     */
+#define NBQ_REG             1       /* Dienst anmelden (ein Prozess) -> 0,
+                                       FAPI_ERR_INUSE                   */
+#define NBQ_GET             2       /* naechsten Auftrag holen, wartet bis
+                                       timeout ms (FFFFh ewig, 0 nur
+                                       nachsehen) -> 0, FAPI_ERR_TIMEOUT,
+                                       FAPI_ERR_INTR; ohne Kernelsperre */
+#define NBQ_XFER            3       /* id, lin, len, dir: Speicher der Box
+                                       des Auftrags <-> DX:off -> 0      */
+#define NBQ_DONE            4       /* id, ncb: NCB in die Box zurueck,
+                                       Auftrag fertig (wartende Box laeuft
+                                       weiter, POST folgt) -> 0         */
+#define NBQ_DEL             5       /* Dienst abmelden -> 0              */
+#define NBQF_GONE           0x01    /* NBQ_GET: Box endet (id ungueltig) */
+#define NBQF_WAIT           0x02    /* NBQ_GET: Box wartet (Bit 7 aus)   */
+#define NBQ_NCB             64
+struct fapi_nbq {
+    unsigned short id;              /* Auftrag (NBQ_GET liefert ihn)     */
+    unsigned short box;             /* Task der Box                      */
+    unsigned short flags;           /* NBQF_*                            */
+    unsigned short timeout;         /* NBQ_GET: ms                       */
+    unsigned long  lin;             /* NBQ_GET: Adresse des NCB in der
+                                       Box; NBQ_XFER: Adresse dort       */
+    unsigned short off, len;        /* NBQ_XFER: Offset in DX, Laenge    */
+    unsigned short dir;             /* NBQ_XFER: 0 Box -> Dienst, 1 zurueck */
+    unsigned short res;
+    unsigned char  ncb[NBQ_NCB];    /* NBQ_GET: Kopie; NBQ_DONE: Ergebnis */
+};
+
 #endif

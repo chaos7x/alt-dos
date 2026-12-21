@@ -1690,6 +1690,20 @@ seit 27.11.2026 wie die U*.EXE in `\DOS\SYSTEM` (`HDSYS3`, Wunsch des
 Nutzers); NET sucht dort zuerst, dann in `\DOS` und im PATH (auch dessen
 `SYSTEM\`). In QEMU geprüft: `NET USER /DOMAIN` startet NET1 von dort.
 
+## NetBIOS über TCP/IP und gerichteter Rundruf (6.6, 21.12.2026)
+
+`NETBIOS.EXE` (Dienst zu `VNETBIOS.SYS`, NetBIOS INT 5Ch in den
+DOS-Boxen) spricht den NBT-Namensdienst auf UDP 137 – Einzelheiten in
+`docs/NETBIOS-BOX.md`. Dafür nimmt `TCPIP.SYS` jetzt auch den
+gerichteten Rundruf ins eigene Netz an (a.b.c.255 bei /24; vorher nur
+255.255.255.255) und sendet ihn an die Rundruf-MAC statt per ARP
+(`net_bcast` in `net/tcpip.c`, eingehend nur UDP wie bisher bei
+255.255.255.255). So rufen Samba und Windows NetBIOS-Namen und
+Browser-Ankündigungen. `CONFIG.SYS` startet den Dienst mit
+`RUN=NETBIOS.EXE` (endet gleich ohne TCPIP.SYS); er trägt sich selbst
+in die Firewall ein (UDP 137–138 aus dem eigenen Netz). Geprüft in
+QEMU gegen Samba-nmbd.
+
 ## Verlauf aus CLAUDE.md
 
 Aus CLAUDE.md hierher verschoben (08.12.2026, Wunsch des Nutzers: CLAUDE.md

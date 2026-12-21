@@ -179,6 +179,17 @@ struct vdd_svc {
                                        als vier Worte auf dem Stapel (ax
                                        zuerst), der Kernel nimmt sie nach
                                        dem RETF wieder herunter         */
+#define VS_NBQ          19          /* NetBIOS-Dienst (kernel/nbq.c): a1 =
+                                       NBQ_POST: NCB bei lin an den Dienst
+                                       (a2 = 1: Box wartet) -> Auftrag,
+                                       FFFFh ohne Dienst/voll; NBQ_WAIT:
+                                       Auftrag a2 abwarten -> Rueckgabe
+                                       (NCB schon zurueckgeschrieben),
+                                       FFFFh abgebrochen; NBQ_GONE: Box
+                                       endet                             */
+#define NBQ_POST        0
+#define NBQ_WAIT        1
+#define NBQ_GONE        2
 #define VDD_HK_ADLIB    16          /* ADLIB_COPY=ON                     */
 
 #endif

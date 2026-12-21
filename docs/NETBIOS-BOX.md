@@ -187,5 +187,71 @@ Managers), passt zur Entscheidung „SMB im Ring 3“ und zur 7.x-Linie
 - Geprüft mit `tests/netbios/nbtest.asm` (`NBTEST.COM`, alle Befehle
   oben, Ausgabe je Befehl AL/Rückgabe/CPLT/Nummer): QEMU in der Box mit
   ATDOSCM und mit FreeDOS, 86Box n386 (386DX/40, 4 MB, AHA-154xC) mit
-  ATDOSCM – alle Werte wie erwartet, Vektor EF00:1170. MSD 2.11 selbst
-  (Windows 3.1 des Nutzers) steht noch aus.
+  ATDOSCM – alle Werte wie erwartet, Vektor EF00:1170. MSD 2.11 (von
+  der MS-DOS-6.22-Diskette 1 des Nutzers, `MSD /F Datei < Eingaben`) in
+  der ATDOSCM-Box: „Network Detected: Yes“, „NetBIOS Present: Yes“,
+  „NetBIOS INT 5C Address: EF00:1170“ (QEMU).
+
+## 9. Stand N2b (21.12.2026)
+
+- **Kernelbrücke** `kernel/nbq.c` (KTEXT5): 16 Aufträge, Tabelle und
+  NCB-Kopien in einem Kernelsegment (DGROUP ist voll), angelegt bei
+  `NBQ_REG`. Box-Seite über `VS_NBQ` (`include/vdd.h`): `NBQ_POST`
+  kopiert das NCB und weckt den Dienst, `NBQ_WAIT` legt die Box schlafen
+  (`kf_ufs_block`, wie ein Netzlaufwerk), `NBQ_GONE` beim Ende der Box.
+  Dienst-Seite über `FAPI_NBQ` 73h (`include/fapi_abi.h`): `NBQ_GET`
+  ohne Kernelsperre (`fapi_nolock` nur für GET), `NBQ_XFER` liest und
+  schreibt nur in der Box des laufenden Auftrags, `NBQ_DONE` schreibt
+  das NCB zurück. Box-Speicher nur über `v86_xfer` und nur, solange
+  der Box-Code geladen ist (`k3_on`, `docs/BOXCODE-BEDARF.md`): ein
+  Auftrag lebt nie länger als seine Box. Endet der Dienst, bekommen
+  offene Aufträge 40h; endet eine Box, verwirft der Kernel ihre
+  Aufträge.
+- **Modul**: reicht jedes gültige NCB (LANA 0, nicht 7Fh) an den Dienst;
+  mit Warten schläft die Box bis `NBQ_DONE` (AL = NCB_RETCODE), ohne
+  Warten setzt es NCB_RETCODE/NCB_CMD_CPLT = FFh und kehrt zurück. Ohne
+  Dienst (oder Schlange voll) antwortet es wie in N2a.
+- **Dienst** `NETBIOS.EXE` (`apps/task_netbios.c`, Diskette 5,
+  `RUN=NETBIOS.EXE`): wartet beim Start bis 2 min auf eine IPv4-Adresse
+  (DHCP), bindet UDP 137, meldet den Rechnernamen als `NAME<00>` an.
+  Ein Thread: die Schleife holt abwechselnd Aufträge der Boxen
+  (`NBQ_GET` ohne Warten) und Pakete von UDP 137 (bis 20 ms); wartet der
+  Dienst auf eine Antwort aus dem Netz, beantwortet er eingehende
+  Anfragen weiter. Namenstisch 72 Einträge, 16 je Box. (Erst gebaut mit
+  zwei Threads und RAM-Semaphore: in QEMU gut, in 86Box n386 #SS im
+  Dienst – mit einem Thread ohne Sperren ist das weg und einfacher.)
+  Namensdienst nach RFC 1001/1002 als B-Knoten
+  (Rundruf ins eigene Netz, a.b.c.255, 3 × 750 ms wie Windows), mit
+  `/WINS:a.b.c.d` erst WINS (2 × 1,5 s, WACK beachtet). ADD NAME prüft
+  erst die eigenen Boxen (eindeutiger Name einer anderen Box -> 16h,
+  Gruppen teilen sich), dann das Netz (Einspruch -> 16h). Eingehend:
+  Abfrage eines eigenen Namens -> positive Antwort, Anmeldung eines
+  eigenen eindeutigen Namens -> Einspruch (ACT_ERR), Knotenstatus ->
+  alle Namen + MAC. Auflösen (FIND NAME, ADAPTER STATUS fern, CALL):
+  eigene Boxen, `LMHOSTS` (Ort wie `HOSTS`: `%ETC%` bzw.
+  `X:\DOS\SYSTEM`), WINS, Rundruf. ADAPTER STATUS fern = Knoten-
+  status-Anfrage, umgesetzt in den IBM-Aufbau (Nummern ab 2, Status
+  aus den NBT-Flags). FIND NAME: 1 Knoten, Absender-IPv4 in den
+  letzten vier Byte der Adressfelder. Bis N2c/N2d: CALL auf einen
+  gefundenen Namen 12h, sonst 14h; LISTEN/Datagramme 40h.
+- **Firewall**: der Dienst trägt `ALLOW NETBIOS.EXE UDP 137-138` aus
+  dem eigenen Netz ein (nur im Speicher; `FIREWALL /LOAD` aus
+  AUTOEXEC.CMD setzt die Regeln zurück, der Dienst prüft sie bei jedem
+  Auftrag und alle 10 s).
+- **TCP/IP**: `TCPIP.SYS` nahm bisher nur 255.255.255.255 als Rundruf
+  an und schickte a.b.c.255 per ARP ins Leere. Samba und Windows rufen
+  NetBIOS-Namen aber ins eigene Netz – jetzt geht beides
+  (`net_bcast` in `net/tcpip.c`, nur UDP).
+- Geprüft: QEMU (RTL8139, Tap + Brücke) gegen Samba-nmbd: ADD NAME
+  `NBBOX1` 00h, ADD NAME `SAMBAPI<00>` -> 16h (Einspruch von Samba),
+  FIND NAME `SAMBAPI<20>` 00h, ADAPTER STATUS `SAMBAPI` 00h mit 7 Namen
+  (`__MSBROWSE__`, Gruppe/Domäne), ADD NAME ohne Warten (CPLT FFh, dann
+  00h). Von außen: `nmblookup ATDOS` (Rundruf und unicast) antwortet,
+  `nmblookup -A` zeigt `ATDOS<00>`, `NBBOX1<20>`, `NBBOX2<20>` und die
+  MAC.
+  86Box n386 (386DX/40, 4 MB, AHA-154xC, NE2000 ISA 300h/IRQ 10, SLiRP
+  ohne NBT-Gegenstelle): alle Befehle laufen über den Dienst (CALL auf
+  einen eigenen Namen 12h), ADD NAME ohne Einspruch, ohne Warten FFh ->
+  00h, kein Absturz. Offen: warum der Dienst mit zwei Threads in 86Box
+  #SS bekam (Thread-Wechsel im Kernel oder eigener Fehler) – lohnt eine
+  Gegenprobe mit THRTEST in 86Box.
