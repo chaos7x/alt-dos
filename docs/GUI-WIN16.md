@@ -5085,6 +5085,18 @@ Dritter Nachtrag 21.12.2026 (Videos des Nutzers, Build 2015):
 Geprüft in QEMU (Formular „Artikel und Lieferanten“: Auswahl ohne Rest,
 Menü, Beenden ohne Fehler), RUNALL ohne neue Abweichung.
 
+Vierter Nachtrag 21.12.2026: **schwarze Symbolleiste** (auch zwei Reihen
+übereinander) nach dem Wechsel der Leiste, z. B. Datenbank schließen
+oder Formular öffnen. Access zeichnet die Leiste in eine neue
+kompatible Bitmap und füllt den Grund nur, wenn `fErase` gesetzt ist;
+danach macht es die Leiste selbst ohne Löschen ungültig und kopiert die
+ganze neue Bitmap – unter Windows 3.1 enthält eine neue Bitmap gleicher
+Größe den Speicher der eben gelöschten samt Bild (R_MSG
+„GDI.NeuBitmap.*“, WfW und W3.11). Jetzt ebenso: gdi.c hält den Speicher
+der zuletzt gelöschten Bitmap (ein Segment) zurück und gibt ihn
+`CreateCompatibleBitmap` gleicher Größe ungelöscht (`bm_keep`,
+`bm_reuse`). Geprüft in QEMU.
+
 ## Doppelklick nach dem Zeitpunkt des Klicks (18.12.2026, 6.6)
 
 Vom Nutzer gemeldet (Video, Build 2005, 86Box): beim Verschieben sprang

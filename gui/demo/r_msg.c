@@ -458,6 +458,35 @@ static void t_posttot(HINSTANCE hi)
     PostMessage(q, WM_USER + 77, 1, 2);
     lg_yes("tot.PostMessage", PeekMessage(&m, 0, WM_USER + 77, WM_USER + 77, PM_REMOVE));
 }
+/* Inhalt einer neuen kompatiblen Bitmap (Access 2.0: Symbolleiste
+   zeichnet ohne fErase den Grund nicht und kopiert die ganze neue
+   Bitmap - unter Windows stand dort noch das alte Bild) */
+static void t_newbmp(void)
+{
+    HDC dc = GetDC(0), m = CreateCompatibleDC(dc);
+    HBITMAP b, o;
+    RECT r;
+    lg_group("GDI.NeuBitmap");
+    SetRect(&r, 0, 0, 640, 28);
+    b = CreateCompatibleBitmap(dc, 640, 28);
+    o = SelectObject(m, b);
+    FillRect(m, &r, GetStockObject(LTGRAY_BRUSH));
+    SelectObject(m, o);
+    DeleteObject(b);
+    b = CreateCompatibleBitmap(dc, 640, 28);
+    o = SelectObject(m, b);
+    lg_hex("gleich.Punkt", GetPixel(m, 5, 5) & 0xFFFFFFL);
+    FillRect(m, &r, GetStockObject(LTGRAY_BRUSH));
+    SelectObject(m, o);
+    DeleteObject(b);
+    b = CreateCompatibleBitmap(dc, 100, 10);
+    o = SelectObject(m, b);
+    lg_hex("kleiner.Punkt", GetPixel(m, 5, 5) & 0xFFFFFFL);
+    SelectObject(m, o);
+    DeleteObject(b);
+    DeleteDC(m);
+    ReleaseDC(0, dc);
+}
 static void t_expose(HINSTANCE hi)
 {
     HWND g, p, c;
@@ -973,6 +1002,7 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     t_unter(hi);
     t_expose(hi);
     t_posttot(hi);
+    t_newbmp();
     t_nest(hi);
     t_access(hi);
     lg_close();

@@ -218,6 +218,8 @@ USER.Expose.sb.getdc.leer.G nein
 USER.Expose.sb.getdc.leer.Bild 0
 USER.Post.tot.abgeholt nein
 USER.Post.tot.PostMessage nein
+GDI.NeuBitmap.gleich.Punkt C0C0C0
+GDI.NeuBitmap.kleiner.Punkt 0
 USER.Nest.innen ja
 USER.Nest.innen.param 2
 USER.Nest.aussen.ncc 1
