@@ -257,6 +257,65 @@ static unsigned run(const char *name, const char *a)
     return 0;
 }
 
+/* MBR ohne Startcode (21.12.2026, Entscheidung des Nutzers: mit
+   Rueckfrage): liegt das Ziel als primaere Partition auf der ersten
+   Platte und sind die ersten 440 Byte des MBR leer (Tabelle von einem
+   anderen Werkzeug als FDISK), startet die Platte nach dem Setup nicht.
+   Setup fragt und laesst FDISK /MBR den Startcode schreiben - die
+   Partitionstabelle bleibt. Vor dem Kopieren: noch nichts offen. */
+static void mbr_check(void)
+{
+    unsigned h, i, k, hit = 0;
+    unsigned char *mbr = buf + 512, *bs = buf + 1024;
+    unsigned long pos;
+    h = DosOpenDrive(dst, DRV_OPEN_READ);       /* Startsektor des Ziels */
+    if (FAPI_FAILED(h))
+        return;
+    i = DosRead(h, buf, 512);
+    DosClose(h);
+    if (i != 512)
+        return;
+    h = DosOpenDisk(0, DRV_OPEN_READ | DRV_OPEN_LBA);
+    if (FAPI_FAILED(h))
+        return;
+    pos = 0;
+    if (!DosSeek(h, &pos) && DosRead(h, mbr, 512) == 512 &&
+        mbr[510] == 0x55 && mbr[511] == 0xAA)
+        for (i = 0; i < 4 && !hit; i++) {   /* Ziel = Partition i?      */
+            pos = *(unsigned long *)(mbr + 446 + i * 16 + 8);
+            if (!mbr[446 + i * 16 + 4] || !pos || DosSeek(h, &pos) ||
+                DosRead(h, bs, 512) != 512)
+                continue;           /* Startsektor gleich (ohne BPB-
+                                       Feld 28, das SYS erst setzt)  */
+            for (k = 0; k < 512 && (bs[k] == buf[k] || (k >= 28 && k < 32)); k++)
+                ;
+            hit = k == 512;
+        }
+    DosClose(h);
+    if (!hit)
+        return;                         /* nicht auf der ersten Platte  */
+    for (i = 0; i < 440 && !mbr[i]; i++)
+        ;
+    if (i < 440)
+        return;                         /* Startcode vorhanden          */
+    screen("J=Startcode schreiben  N=So lassen  F3=Setup beenden");
+    at(5, 4, "Der Master Boot Record der ersten Festplatte hat keinen Startcode");
+    at(6, 4, "(die Partitionen wurden nicht mit FDISK angelegt). So startet der");
+    at(7, 4, "Computer nach dem Setup nicht von der Festplatte.");
+    at(9, 4, "Soll Setup den Standard-Startcode schreiben? Die Partitionstabelle");
+    at(10, 4, "bleibt unver\x84ndert.");
+    for (;;) {
+        i = key();
+        if (i == K_F3)
+            leave();
+        if (i == 'N')
+            return;
+        if (i == 'J')
+            break;
+    }
+    run("FDISK.EXE", "/MBR");
+}
+
 /* erste Festplatte ohne Laufwerk (leer, keine Partition) -> Nummer,
    sonst -1. Gemeldet vom Nutzer: eine frisch angelegte Platte neben einer
    schon eingerichteten wurde stillschweigend uebergangen - Setup nahm das
@@ -1623,6 +1682,7 @@ void main(void)
     if (want_hpfs)                      /* Auswahl: danach umwandeln    */
         at(15, 4, "Danach wandelt Setup das Laufwerk in HPFS um (CONVERT).");
     wait_enter();
+    mbr_check();
 
     quit_rc = 1;
     screen("");

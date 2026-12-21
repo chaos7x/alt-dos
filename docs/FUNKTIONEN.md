@@ -2609,7 +2609,13 @@ erst beim ersten Zugriff eingehängt.
 Zwei Wege auf die Platte:
 
 - **SETUP** von den Setup-Disketten oder der Setup-CD `atdos-cd.iso`
-  (siehe „Bauen“).
+  (siehe „Bauen“). Liegt das Ziel auf der ersten Platte und hat deren
+  MBR keinen Startcode (Partition nicht mit FDISK angelegt, z. B. mit
+  mtools oder Linux), fragt SETUP vor dem Kopieren und schreibt dann den
+  Standard-Startcode über `FDISK /MBR`; die Partitionstabelle bleibt
+  (21.12.2026, Entscheidung des Nutzers). Erkannt wird das Ziel am
+  gleichen Startsektor, nicht am BPB-Feld „versteckte Sektoren“ (das
+  setzen fremde Formatierer oft auf 0, SYS berichtigt es erst).
 - **Fertige Platte:** `build/atdos-hd.img` (im Release als
   `atdos-hd.zip`), 63 MB, Geometrie 130 Zylinder / 16 Köpfe / 63 Sektoren.
   In 86Box als IDE-Platte einhängen und im BIOS-Setup als Typ „User“ mit
