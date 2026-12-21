@@ -5023,6 +5023,37 @@ WM_MOUSEACTIVATE, außer bei MA_NOACTIVATE(ANDEAT) (`mc_act`, wie
 Windows 3.1: R_MSG „USER.Durch.Auswahl.*“). Geprüft in QEMU (Kategorie,
 Lieferant mit Nachschlagefeldern, RUNALL ohne neue Abweichung).
 
+Dritter Nachtrag 21.12.2026 (Videos des Nutzers, Build 2015):
+
+- **Rest der Liste „Gesuchter Artikel“** nach der Auswahl. Access meldet
+  seine Liste `ODCombo` mit `CS_SAVEBITS` (0800h) an und löscht den
+  Formulargrund darunter nicht selbst: Windows stellt beim Verstecken
+  das gesicherte Bild zurück. Jetzt ebenso – die Sicherung des
+  Aufklappmenüs (`sb_*` in user.c) gilt auch für oberste Fenster einer
+  Klasse mit CS_SAVEBITS (`sb_cls`), gesichert beim Zeigen (vor dem
+  ersten Zeichnen, auch der Kinder), zurückgestellt beim Verstecken.
+  Verworfen wird sie wie in Windows 3.1, wenn darunter etwas ungültig
+  wird oder ein Fenster darunter in den Bereich zeichnet: gdi.c sammelt
+  dazu je DC die Ausgabe auf den Bildschirm als Rechteck (`gdi_sbon`,
+  `sb_chk` beim Freigeben des DC; entspricht den Grenzen von Windows,
+  vor dem Ausschneiden). Ohne CS_SAVEBITS löscht das Verstecken den
+  Grund darunter jetzt sofort (`erase_now`, wie Windows), und
+  `expose`/`paint_win` übergehen Fenster mit unsichtbarem Vorfahren.
+  R_MSG „USER.Expose.popup.*“ und „USER.Expose.sb.*“.
+- **Menü flackert:** beim Wechsel der Auswahl zeichnete das Menü sich
+  ganz neu; jetzt nur die alte und die neue Zeile (`inv_item` in
+  menu.c).
+- **Schutzverletzung beim Beenden** (Ausnahme 13 bei …:1069), sobald die
+  Liste einmal offen war: Access meldet beim Beenden seinen DDEML-Dienst
+  ab, die Mitteilung XTYP_UNREGISTER liegt als Nachricht für das
+  Horchfenster in der Schlange; nach DdeUninitialize holte Access sie
+  noch ab und stürzte ab. Windows nimmt Nachrichten an zerstörte Fenster
+  aus der Schlange (R_MSG „USER.Post.tot.*“) – `user_get_msg` überspringt
+  sie jetzt.
+
+Geprüft in QEMU (Formular „Artikel und Lieferanten“: Auswahl ohne Rest,
+Menü, Beenden ohne Fehler), RUNALL ohne neue Abweichung.
+
 ## Doppelklick nach dem Zeitpunkt des Klicks (18.12.2026, 6.6)
 
 Vom Nutzer gemeldet (Video, Build 2005, 86Box): beim Verschieben sprang

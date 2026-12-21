@@ -399,10 +399,36 @@ static PIX px_conv(PIX v, BYTE from, BYTE to)
 }
 
 static short ax0 = 32767, ay0, ax1, ay1;   /* 2D-Einheit (acc_fill) */
+/* CS_SAVEBITS (user.c sb_*): solange ein Hintergrund gesichert ist,
+   Ausgabe auf den Bildschirm je DC als umfassendes Rechteck sammeln -
+   wie die Grenzen (Bounds) von Windows 3.1: zeichnet ein Fenster darunter
+   in den Bereich, verwirft user.c die Sicherung (R_MSG Expose.sb) */
+BYTE gdi_sbon;
+HDC gdi_sbdc;
+RECT gdi_sbr;
+void sb_chk(HDC dc, const RECT FAR *r);
+static void sb_out(short x0, short y0, short x1, short y1)
+{
+    if (pal_cur != gdi_sbdc) {
+        if (gdi_sbdc)
+            sb_chk(gdi_sbdc, &gdi_sbr);
+        if (!gdi_sbon)                  /* sb_chk hat verworfen         */
+            return;
+        gdi_sbdc = pal_cur;
+        gdi_sbr.left = x0; gdi_sbr.top = y0; gdi_sbr.right = x1; gdi_sbr.bottom = y1;
+        return;
+    }
+    if (x0 < gdi_sbr.left) gdi_sbr.left = x0;
+    if (y0 < gdi_sbr.top) gdi_sbr.top = y0;
+    if (x1 > gdi_sbr.right) gdi_sbr.right = x1;
+    if (y1 > gdi_sbr.bottom) gdi_sbr.bottom = y1;
+}
 void gdi_dirty(short x0, short y0, short x1, short y1)
 {
     if (!tscr)
         return;
+    if (gdi_sbon)
+        sb_out(x0, y0, x1, y1);
     if (ax0 <= x0 && ay0 <= y0 && ax1 >= x1 && ay1 >= y1) {
         ax0 = 32767;                    /* von der 2D-Einheit gefuellt   */
         return;
@@ -2562,6 +2588,10 @@ static long dc_palrgb(HDC h, WORD k);
 void dc_release(HDC h)
 {
     struct dcs FAR *d = dptr(h);
+    if (gdi_sbdc == h) {                /* CS_SAVEBITS: Grenzen pruefen */
+        gdi_sbdc = 0;
+        sb_chk(h, &gdi_sbr);
+    }
     if (d && (d->client & 2)) {         /* eigener DC: nur Neuzeichnen aus */
         d->paint = 0;
         d->hasp = 0;
