@@ -89,6 +89,23 @@ static int rc_s = -1;                   /* SFT-Platz, -1 = leer          */
 static u32 rc_pos;                      /* Dateistelle von rc_buf[0]     */
 static unsigned rc_len;
 
+static char upc(char c);
+
+/* DEM_RENAME in ein anderes Verzeichnis? */
+static int moved(void)
+{
+    unsigned i, a = 0, b = 0;
+    for (i = 0; q.path[i]; i++)
+        if (q.path[i] == '\\')
+            a = i;
+    for (i = 0; q.path2[i]; i++)
+        if (q.path2[i] == '\\')
+            b = i;
+    for (i = 0; i < a && upc(q.path[i]) == upc(q.path2[i]); i++)
+        ;
+    return a != b || i < a;
+}
+
 unsigned dem(unsigned fn)
 {
     struct rregs r;
@@ -102,6 +119,9 @@ unsigned dem(unsigned fn)
         r.es = kseg;
         r.di = (u16)&q;
         bint(0xE0, &r);
+        if (!q.err && (fn == DEM_DELETE || fn == DEM_RMDIR ||
+                       (fn == DEM_RENAME && moved())))
+            lfn_gone++;
         if ((q.err != 0x13 && q.err != 0x15 && q.err != 0x1F) ||
             fn == DEM_DINFO || fn == DEM_ABSREAD || fn == DEM_ABSWRITE || fn == DEM_DLOCK || (a = crit(fn, q.err)) < 0)
             return q.err;
@@ -1500,6 +1520,7 @@ void file_fn(struct frame __far *f)
             set_err(f, q.err);
             return;
         }
+        q.find[0] &= 0x7F;              /* Bit 7 nur im Netz (4Fh unten) */
         find_out(dta_seg, dta_off);
         return;
     case 0x4F:
@@ -1516,6 +1537,7 @@ void file_fn(struct frame __far *f)
             set_err(f, q.err);
             return;
         }
+        q.find[0] &= 0x7F;              /* bleibt eine lokale Suche      */
         find_out(dta_seg, dta_off);
         return;
     case 0x56:

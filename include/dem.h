@@ -61,7 +61,9 @@ typedef unsigned long  dem_u32;         /* 32 Bit (Watcom 16 Bit)        */
                                angehaengt; fehlt ein Verzeichnis: 03h     */
 #define DEM_LFIND       22  /* path = "X:\KURZ\Muster" (Muster lang), attr
                                = erlaubte (unten) | verlangte (oben)
-                               Attribute, find[0/1] = Eintrag -> naechster;
+                               Attribute, find[0/1] = Eintrag -> naechster,
+                               find[2/3] = Hash des letzten Treffers,
+                               find[4] = 1: seither geloescht, Hash pruefen;
                                path2 = langer, name = kurzer Name (FCB-Form),
                                attr, time, date, size; 12h = keine mehr  */
 #define DEM_FCLUS       23  /* path (kurz) -> pos = erster Cluster (440Dh

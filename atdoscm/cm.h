@@ -152,6 +152,7 @@ int  mem_resize(u16 seg, u16 paras, u16 *maxp);
 /* file.c */
 extern struct dem_req q;
 unsigned dem(unsigned fn);
+extern u16 lfn_gone;                    /* lfn.c: geloeschte Eintraege   */
 extern u8 crit_abort;
 unsigned crit24(unsigned ax, unsigned di, unsigned bp, unsigned si);
 int  canon(const char __far *in, char *out, unsigned *drv);

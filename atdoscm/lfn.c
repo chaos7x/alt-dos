@@ -253,8 +253,16 @@ static void ft2dos(const u16 __far *in, u16 *date, u16 *time, u16 *cs)
 static struct {
     u16  psp;                           /* 0 = frei                      */
     u16  idx, attr, fmt;
+    u16  hash, gone;                    /* letzter Treffer, Stand lfn_gone */
     char path[DEM_PATHLEN];             /* "X:\KURZ\Muster"              */
 } lf[NLF];
+
+/* zaehlt Eintraege, die aus einem Verzeichnis verschwunden sind (dem() in
+   file.c). Der Kernel zaehlt nur belegte Eintraege: loescht ein Programm
+   den letzten Treffer, rueckt der Rest nach vorn - DEM_LFIND prueft das
+   dann am Hash. Nicht bei jedem Schritt: nach REN im selben Verzeichnis
+   passt der Hash auch nicht, die Datei kaeme sonst noch einmal. */
+u16 lfn_gone;
 
 /* naechster Treffer fuer Platz i -> Win32-Suchdaten nach ES:DI */
 static unsigned lf_next(unsigned i, u16 seg, u16 off)
@@ -265,9 +273,14 @@ static unsigned lf_next(unsigned i, u16 seg, u16 off)
     q.attr = lf[i].attr;
     q.find[0] = (u8)lf[i].idx;
     q.find[1] = (u8)(lf[i].idx >> 8);
+    q.find[2] = (u8)lf[i].hash;
+    q.find[3] = (u8)(lf[i].hash >> 8);
+    q.find[4] = lf[i].idx && lf[i].gone != lfn_gone;
     if (dem(DEM_LFIND))
         return q.err;
     lf[i].idx = q.find[0] | (q.find[1] << 8);
+    lf[i].hash = q.find[2] | (q.find[3] << 8);
+    lf[i].gone = lfn_gone;
     for (k = 0; k < 0x13E; k++)
         p[k] = 0;
     p[0] = (u8)q.attr;
@@ -465,10 +478,8 @@ void lfn_fn(struct frame __far *f)
                 lp2[e + d] = 0;
                 if (!(fd[0] & 0x18)) {
                     scp(q.path, lp2);
-                    if (!dem(DEM_DELETE)) {
-                        n++;
-                        lf[i].idx--;
-                    }
+                    if (!dem(DEM_DELETE))
+                        n++;            /* lf_next merkt es (lfn_gone)   */
                 }
             } while (!lf_next(i, getds(), (u16)fd));
             lf[i].psp = 0;
