@@ -414,6 +414,18 @@ löst lange Pfade über das DEM auf:
   Neue Namen legt der Kernel an wie für FAPI-Programme: VFAT oder EA je
   nach Laufwerk (LONGNAMES=, bei AUTO EA, wenn `EA DATA. SF` im Stamm
   liegt – auch auf FAT32 nach `CONVERT X: /LFN:EA`).
+- Suchzustand im DTA (21.12.2026, vom Nutzer gemeldet: DIR zeigte nur
+  den ersten Eintrag): Bit 7 in Byte 0 heißt wie bei MS-DOS „Suche im
+  Netz“ (111Ch). Das DEM setzt es immer (für den Redirector der
+  Startabbilder), ATDOSCM löscht es bei lokalen Suchen – seit 86e453d
+  (18.12.2026) schickte 4Fh sonst jede Suche an den Redirector.
+- `DEL *.TXT` (FreeCOM sucht mit 714Eh/714Fh) ließ jede zweite Datei
+  stehen: `DEM_LFIND` zählt belegte Einträge, nach dem Löschen rückt der
+  Rest nach vorn. Jetzt Hash des letzten Treffers wie bei 4Fh, geprüft
+  aber nur, wenn seither etwas gelöscht oder in ein anderes Verzeichnis
+  verschoben wurde (`lfn_gone`) – sonst käme eine umbenannte Datei noch
+  einmal. Beides geprüft in QEMU (FAT16, FAT32, HPFS; fsck/hpfsck ohne
+  Fehler) und 86Box (P3B-F IDE, 386DX/40 4 MB AHA-154xC).
 - Alte Aufrufe (3Dh, 4Eh, 4Bh …) mit langen Pfadteilen lösen wie bei
   Windows 95 ebenfalls über `DEM_LPATH` auf (`is_long` in file.c) –
   FreeCOM gibt DIR den per 7160h langen Pfad.

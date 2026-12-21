@@ -1076,7 +1076,15 @@ static unsigned d_lfind(struct dem_req *q)
         lp_c[0] = '*';
         lp_c[1] = 0;
     }
-    for (i = g16(q->find); ; i++) {
+    i = g16(q->find);
+    /* seit dem letzten Treffer (Eintrag i-1) wurde geloescht: steht dort
+       jetzt ein anderer, ist alles eins nach vorn gerueckt (wie find_next) */
+    if (i && q->find[4] && !FAILED(both(i - 1, lp_in))) {
+        to_fcb(lp_sn, (char *)q->name);
+        if (h11((char *)q->name) != g16(q->find + 2))
+            i--;
+    }
+    for (; ; i++) {
         r = fe(i, lp_in, 1);
         if (FAILED(r))
             return r == NK_E_NOTREADY ? E_NOTREADY : E_NOMORE;
@@ -1095,6 +1103,7 @@ static unsigned d_lfind(struct dem_req *q)
             continue;
         to_fcb(lp_sn, (char *)q->name);
         p16(q->find, i + 1);
+        p16(q->find + 2, h11((char *)q->name));
         q->attr = a;
         q->time = de.time;
         q->date = de.date;
