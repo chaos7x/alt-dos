@@ -2680,6 +2680,12 @@ in build.sh oder einer CONFIG.SYS über 16 KB. Die erzeugte CONFIG.SYS ist
 bis auf die Marken `REM @TREIBER x@ …`/`REM @ENDE@` um jeden Treiberteil
 gleich der bisherigen; `CONFIG.TXT` trennt die Blöcke durch Leerzeilen.
 
+`DEVICE=MOUSE.SYS` bleibt seit dem 21.12.2026 immer in der CONFIG.SYS,
+auch wenn SETUP keine Maus findet (vorher fiel die Zeile weg, eine später
+angeschlossene Maus wurde nie mehr gesucht); ohne Maus entlädt sich der
+Treiber beim Start wieder. Geprüft in 86Box (386DX/40, 4 MB): `SETUP /HW`
+ohne COM-Schnittstelle, danach mit – Maus an COM1 erkannt.
+
 **SETUP /HW** (seit 14.12.2026) auf dem eingerichteten System, z. B. nach
 einem Kartentausch: dieselbe Suche (PCI, ISA mit Protokoll; bei /HW auch
 Treiber mit Erkennung AN, die nicht geladen sind), dann ersetzt es nur,
