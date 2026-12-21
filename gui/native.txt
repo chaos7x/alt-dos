@@ -180,3 +180,6 @@ sndPlaySound
 # Medienwiedergabe MEDIA.EXE (18.12.2026)
 mciSendString
 mciGetErrorString
+# Tastenkombinationen des Programm-Managers (21.12.2026)
+GnSetHotKey
+GnExecDir

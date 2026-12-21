@@ -2625,6 +2625,25 @@ fail:
     return i;
 }
 
+/* WinExec mit Arbeitsverzeichnis (Programm-Manager, Eigenschaft
+   "Arbeitsverzeichnis", .GRP-Kennung 8101h): wie Windows 3.1 vorher dorthin
+   wechseln - das Programm findet es als aktuelles Verzeichnis vor. Nicht
+   zurueckgestellt (Windows tat es auch nicht). 21.12.2026 */
+short API AnsiToOem(LPCSTR a, LPSTR o);
+WORD API GnExecDir(LPCSTR cmd, WORD show, LPCSTR dir)
+{
+    WORD i;
+    if (dir && *dir) {
+        for (i = 0; dir[i] && i < sizeof(fbuf) - 1; i++)
+            fbuf[i] = dir[i];
+        fbuf[i] = 0;
+        AnsiToOem(fbuf, fbuf);
+        if (!FAPI_FAILED(DosChDir(fbuf)) && fbuf[1] == ':')
+            DosSelectDisk(up(fbuf[0]) - 'A');
+    }
+    return WinExec(cmd, show);
+}
+
 /* ---- Atome: eine Tabelle fuer lokale und globale (wie USER.EXE es fuer
    globale tut); Eintrag [Zaehler][Laenge][Name], Atom = C000h + Platz.
    Zahlen (MAKEINTATOM, "#123") sind ihr eigenes Atom. ---- */

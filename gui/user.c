@@ -2807,6 +2807,57 @@ static void cs_poll(void)
     BringWindowToTop(h);
 }
 
+/* Tastenkombinationen der Programmgruppen (Programm-Manager von Windows
+   3.1: Strg+Alt+Taste startet bzw. holt ein Programm von ueberall).
+   Schluessel wie im .GRP-Format (Kennung 8102h): unten VK, oben
+   1 Umschalt, 2 Strg, 4 Alt. Treffer -> WM_HOTKEY (0312h, wp = Nummer)
+   an das Fenster, das sie angemeldet hat (PROGMAN.EXE, 21.12.2026) */
+#define NHOTKEY 32
+BOOL API PostMessage(HWND h, WORD m, WORD wp, DWORD lp);
+static struct { HWND h; WORD id, key; } __far hotk[NHOTKEY];
+
+/* key = 0 meldet ab; id 0xFFFF mit key 0: alle Kombinationen von h */
+WORD API GnSetHotKey(HWND h, WORD id, WORD key)
+{
+    WORD i, fr = NHOTKEY;
+    for (i = 0; i < NHOTKEY; i++) {
+        if (hotk[i].h == h && (hotk[i].id == id || (id == 0xFFFF && !key)))
+            hotk[i].h = 0;
+        if (!hotk[i].h && fr == NHOTKEY)
+            fr = i;
+    }
+    if (!key)
+        return 1;
+    if (fr == NHOTKEY || !h)
+        return 0;
+    hotk[fr].h = h;
+    hotk[fr].id = id;
+    hotk[fr].key = key;
+    return 1;
+}
+
+static int hotkey_hit(BYTE vk, WORD sh)
+{
+    WORD i, m = 0;
+    if (!vk)
+        return 0;
+    if (sh & KBDSHIFT_SHIFT) m |= 0x100;
+    if (sh & KBDSHIFT_CTRL) m |= 0x200;
+    if (sh & KBDSHIFT_ALT) m |= 0x400;
+    if (!(m & 0x600))                   /* nur mit Strg oder Alt         */
+        return 0;
+    for (i = 0; i < NHOTKEY; i++)
+        if (hotk[i].h && hotk[i].key == (m | vk)) {
+            if (!wptr(hotk[i].h)) {     /* Fenster weg: abmelden         */
+                hotk[i].h = 0;
+                continue;
+            }
+            PostMessage(hotk[i].h, 0x0312, hotk[i].id, 0);
+            return 1;
+        }
+    return 0;
+}
+
 static void key_event(WORD k)
 {
     BYTE ch = (BYTE)k, scn = k >> 8, vk = 0;
@@ -2859,6 +2910,8 @@ static void key_event(WORD k)
         if (!vk && ch < ' ')
             vk = ch;
     }
+    if (hotkey_hit(vk, sh))
+        return;
     if (w16_trace && scn == 0x58) {             /* F12: Spur ins GUI.LOG */
         tr_dump("Aufrufspur (F12):");
         tr_tasks();
