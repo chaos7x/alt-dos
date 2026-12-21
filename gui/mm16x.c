@@ -3,7 +3,7 @@
  * AT-DOS GUI - MMSYSTEM-Reste nach dem Umfang von Wine (docs/GUI-WIN16.md
  * "Win16 nach Wine"; Aufrufe aus dlls/winmm/mmsystem.spec von
  * Wine-20020228, X11-Lizenz, nur nachgelesen; Code eigen): Joystick ueber
- * FAPI_JOYSTICK, AUX (CD-Lautstaerke ueber den Mischer der Karte),
+ * NKD_JOYSTICK, AUX (CD-Lautstaerke ueber den Mischer der Karte),
  * DriverCallback, PlaySound, mmTask, MCI-Treiberhilfen. MIDI-Eingang,
  * Mixer- und midiStream-Geraete (Windows 95) gibt es nicht: die Aufrufe
  * melden "kein Geraet".
@@ -52,7 +52,7 @@ static struct jcap {
 
 static BOOL joy_read(void)
 {
-    return !FAPI_FAILED(fapi_sel(FAPI_JOYSTICK, SELOF((void FAR *)&jy),
+    return !NK_FAILED(fapi_sel(NKD_JOYSTICK, SELOF((void FAR *)&jy),
                                  OFFOF((void FAR *)&jy), 0, 0));
 }
 static WORD axis(WORD us)
@@ -255,7 +255,7 @@ DWORD API midiInMessage(WORD h, WORD m, DWORD a, DWORD b) { (void)h; (void)m; (v
 /* ---- AUX: CD-Audio ueber den Mischer der Karte ---- */
 static BOOL aux_ok(void)
 {
-    return !FAPI_FAILED(fapi_call(FAPI_AUDIO, AUD_MIXER, AUDMIX_CD, 0xFFFF));
+    return !NK_FAILED(fapi_call(NKD_AUDIO, AUD_MIXER, AUDMIX_CD, 0xFFFF));
 }
 WORD API auxGetNumDevs(void) { return aux_ok() ? 1 : 0; }
 WORD API auxGetDevCaps(WORD id, BYTE FAR *c, WORD sz)
@@ -281,8 +281,8 @@ WORD API auxGetVolume(WORD id, DWORD FAR *v)
     WORD x;
     if (id != 0 && id != 0xFFFF)
         return MMSYSERR_BADDEVICEID;
-    x = fapi_call(FAPI_AUDIO, AUD_MIXER, AUDMIX_CD, 0xFFFF);
-    if (FAPI_FAILED(x))
+    x = fapi_call(NKD_AUDIO, AUD_MIXER, AUDMIX_CD, 0xFFFF);
+    if (NK_FAILED(x))
         return MMSYSERR_NODRIVER;
     x = (WORD)((DWORD)x * 0xFFFF / 100);
     if (v)
@@ -294,7 +294,7 @@ WORD API auxSetVolume(WORD id, DWORD v)
     WORD l = LOWORD(v), r = HIWORD(v);
     if (id != 0 && id != 0xFFFF)
         return MMSYSERR_BADDEVICEID;
-    if (FAPI_FAILED(fapi_call(FAPI_AUDIO, AUD_MIXER, AUDMIX_CD,
+    if (NK_FAILED(fapi_call(NKD_AUDIO, AUD_MIXER, AUDMIX_CD,
                               (WORD)(((DWORD)(l > r ? l : r) * 100) / 0xFFFF))))
         return MMSYSERR_NODRIVER;
     return 0;

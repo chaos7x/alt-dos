@@ -210,7 +210,7 @@ void bda_init(void)
     if (!bda_sel && (bda_sel = seg_new(0x300)) != 0)
         bda_tick();
     if (bda_sel)
-        fapi_call(FAPI_SEGCTL, SEG_SEL40, bda_sel, 0);
+        fapi_call(NK_SEGCTL, SEG_SEL40, bda_sel, 0);
 }
 
 /* INT 1Ah AH = 0 (Takt seit Mitternacht) fuer Win16-Programme: derselbe

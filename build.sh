@@ -82,6 +82,10 @@ cat > $B/version.h <<VEREOF
 #define ATDOS_DATE  "$(date +%d.%m.%Y)"
 VEREOF
 
+# Native API (docs/NATIVE-API-6X.md): jeder FAPI-Aufruf hat eine Klasse,
+# die Subsysteme nennen Kernelaufrufe nur ueber include/natapi.h
+python3 tools/nkcheck.py || exit 1
+
 echo "Bootsektoren"
 nasm -f bin boot/boot.asm -o $B/boot.bin
 nasm -f bin boot/hdboot.asm -o $B/hdboot.bin

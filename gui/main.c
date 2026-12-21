@@ -103,7 +103,7 @@ static void lput(const char *s)
     while (s[n])
         n++;
     h = DosAppend(logpath);
-    if (FAPI_FAILED(h))
+    if (NK_FAILED(h))
         return;
     DosWrite(h, s, n);
     DosClose(h);
@@ -148,7 +148,7 @@ void glogs(const char *s, LPCSTR t)
 WORD seg_new(WORD bytes)
 {
     WORD s = DosAllocSeg(bytes);
-    return FAPI_FAILED(s) ? 0 : s;
+    return NK_FAILED(s) ? 0 : s;
 }
 void seg_del(WORD sel)
 {
@@ -180,7 +180,7 @@ static int sp_try(LPCSTR dir, WORD n, LPCSTR name)
         sp_full[k++] = name[i];
     sp_full[k] = 0;
     h = DosOpen(sp_full);
-    if (FAPI_FAILED(h))
+    if (NK_FAILED(h))
         return 0;
     DosClose(h);
     return 1;
@@ -215,7 +215,7 @@ int path_find(LPCSTR name, LPSTR out, WORD n)
     if (!ok && !name[i] && ld_dir)              /* Verzeichnis des Moduls,
                                                    dessen DLLs gerade kommen */
         ok = sp_try(ld_dir, ld_dlen, name);
-    if (!ok && !name[i] && !FAPI_FAILED(DosGetEnv("PATH", sp_path, sizeof(sp_path))))
+    if (!ok && !name[i] && !NK_FAILED(DosGetEnv("PATH", sp_path, sizeof(sp_path))))
         for (s = sp_path; *s && !ok; s = *e ? e + 1 : e) {
             for (e = s; *e && *e != ';'; e++)
                 ;
@@ -263,11 +263,11 @@ void gui_main(void)
     DosSetSigHandler(gui_sig, SIG_BREAK | SIG_SHUTDOWN);
     {
         static char tv[4];
-        if (!FAPI_FAILED(DosGetEnv("GUITRACE", tv, sizeof(tv))) && (tv[0] == '1' || tv[0] == '2'))
+        if (!NK_FAILED(DosGetEnv("GUITRACE", tv, sizeof(tv))) && (tv[0] == '1' || tv[0] == '2'))
             w16_trace = tv[0] - '0';
-        if (w16_trace && FAPI_FAILED(DosGetEnv("GUITRACEDLL", tr_dlls, sizeof(tr_dlls))))
+        if (w16_trace && NK_FAILED(DosGetEnv("GUITRACEDLL", tr_dlls, sizeof(tr_dlls))))
             tr_dlls[0] = 0;
-        if (!FAPI_FAILED(DosGetEnv("GUILAZY", tv, sizeof(tv))) && tv[0] == '0')
+        if (!NK_FAILED(DosGetEnv("GUILAZY", tv, sizeof(tv))) && tv[0] == '0')
             w16_lazy = 0;                       /* alles beim Start laden */
     }
     {
@@ -280,7 +280,7 @@ void gui_main(void)
         fstrncpy(logpath + n, "GUI.LOG", 8);
     }
     logh = DosCreate(logpath);
-    if (FAPI_FAILED(logh))
+    if (NK_FAILED(logh))
         logh = 0xFFFF;
     else
         DosClose(logh);

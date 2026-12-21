@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
  * AT-DOS GUI - WINSOCK.DLL (Windows Sockets 1.1) ueber die Sockets des
- * Kernels (FAPI_NET, docs/NETZWERK.md). Welche Aufrufe es gibt, steht in
+ * Kernels (NKD_NET, docs/NETZWERK.md). Welche Aufrufe es gibt, steht in
  * der 16-Bit-Spec von Wine-20020228 (dlls/winsock/winsock.spec, X11-
  * Lizenz, nur nachgelesen) und der Spezifikation Windows Sockets 1.1; der
  * Code ist eigener (docs/GUI-WIN16.md "Win16 nach Wine").
@@ -101,7 +101,7 @@ static struct wsx {
 
 static WORD net(WORD fn, WORD off, WORD n)
 {
-    return fapi_sel(FAPI_NET, WSEL, fn, off, n);
+    return fapi_sel(NKD_NET, WSEL, fn, off, n);
 }
 
 /* ---- Sockets der Programme ---- */
@@ -146,12 +146,12 @@ static struct wsock FAR *find(WORD s)
 static WORD maperr(WORD r)
 {
     switch (r) {
-    case FAPI_ERR_AGAIN:    return WSAEWOULDBLOCK;
-    case FAPI_ERR_RESET:    return WSAECONNRESET;
-    case FAPI_ERR_TIMEOUT:  return WSAETIMEDOUT;
-    case FAPI_ERR_NONET:    return WSAENETDOWN;
-    case FAPI_ERR_FULL:     return WSAENOBUFS;
-    case FAPI_ERR_INUSE:    return WSAEADDRINUSE;
+    case NK_E_AGAIN:    return WSAEWOULDBLOCK;
+    case NK_E_RESET:    return WSAECONNRESET;
+    case NK_E_TIMEOUT:  return WSAETIMEDOUT;
+    case NK_E_NONET:    return WSAENETDOWN;
+    case NK_E_FULL:     return WSAENOBUFS;
+    case NK_E_INUSE:    return WSAEADDRINUSE;
     }
     return WSAEINVAL;
 }
@@ -181,7 +181,7 @@ static BYTE ready(WORD h, BYTE want)
     wx.sl.e[0].h = h;
     wx.sl.e[0].want = want;
     wx.sl.e[0].ready = 0;
-    if (FAPI_FAILED(net(NET_SELECT, WOFF(sl), sizeof(wx.sl))))
+    if (NK_FAILED(net(NET_SELECT, WOFF(sl), sizeof(wx.sl))))
         return SEL_ERR;
     return wx.sl.e[0].ready;
 }
@@ -396,8 +396,8 @@ WORD API ws_socket(short af, short type, short proto)
     wx.so.type = type;
     wx.so.proto = 0;
     r = net(NET_SOCKET, WOFF(so), sizeof(wx.so));
-    if (FAPI_FAILED(r) || !r) {
-        seterr(FAPI_FAILED(r) ? maperr(r) : WSAENOBUFS);
+    if (NK_FAILED(r) || !r) {
+        seterr(NK_FAILED(r) ? maperr(r) : WSAENOBUFS);
         return INVALID_SOCKET;
     }
     fmemset((void FAR *)&ws[i], 0, sizeof(ws[0]));
@@ -435,8 +435,8 @@ short API ws_bind(WORD s, const BYTE FAR *a, short len)
     sa_in(a, len);
     wx.io.h = s;
     r = net(NET_BIND, WOFF(io), sizeof(wx.io));
-    if (FAPI_FAILED(r)) {
-        seterr(r == FAPI_ERR_INUSE ? WSAEADDRINUSE : WSAEINVAL);
+    if (NK_FAILED(r)) {
+        seterr(r == NK_E_INUSE ? WSAEADDRINUSE : WSAEINVAL);
         return SOCKET_ERROR;
     }
     return 0;
@@ -455,7 +455,7 @@ short API ws_listen(WORD s, short n)
     wx.io.h = s;
     wx.io.len = n < 1 ? 1 : n > 5 ? 5 : n;
     r = net(NET_LISTEN, WOFF(io), sizeof(wx.io));
-    if (FAPI_FAILED(r)) {
+    if (NK_FAILED(r)) {
         seterr(maperr(r));
         return SOCKET_ERROR;
     }
@@ -484,7 +484,7 @@ WORD API ws_accept(WORD s, BYTE FAR *a, short FAR *len)
         wx.io.h = s;
         wx.io.timeout = 0;
         r = net(NET_ACCEPT, WOFF(io), sizeof(wx.io));
-        if (r != FAPI_ERR_AGAIN)
+        if (r != NK_E_AGAIN)
             break;
         w->last &= ~SEL_READ;                   /* FD_ACCEPT neu melden */
         if (w->fl & WF_NB) {
@@ -496,7 +496,7 @@ WORD API ws_accept(WORD s, BYTE FAR *a, short FAR *len)
             return INVALID_SOCKET;
         }
     }
-    if (FAPI_FAILED(r) || !r) {
+    if (NK_FAILED(r) || !r) {
         seterr(maperr(r));
         return INVALID_SOCKET;
     }
@@ -538,7 +538,7 @@ short API ws_connect(WORD s, const BYTE FAR *a, short len)
     wx.io.h = s;
     wx.io.timeout = 0;
     r = net(NET_CONNECT, WOFF(io), sizeof(wx.io));
-    if (r == FAPI_ERR_AGAIN) {
+    if (r == NK_E_AGAIN) {
         w->fl |= WF_CONN;
         w->last &= ~SEL_WRITE;
         if (w->fl & WF_NB) {
@@ -556,8 +556,8 @@ short API ws_connect(WORD s, const BYTE FAR *a, short len)
         }
         return 0;
     }
-    if (FAPI_FAILED(r)) {
-        seterr(r == FAPI_ERR_RESET ? WSAECONNREFUSED : r == FAPI_ERR_INUSE ?
+    if (NK_FAILED(r)) {
+        seterr(r == NK_E_RESET ? WSAECONNREFUSED : r == NK_E_INUSE ?
                WSAEISCONN : maperr(r));
         return SOCKET_ERROR;
     }
@@ -599,7 +599,7 @@ static short xfer(WORD s, BYTE FAR *b, short n, short fl, const BYTE FAR *to,
         wx.io.timeout = 0;
         r = net(send ? (to ? NET_SENDTO : NET_SEND) : (from ? NET_RECVFROM : NET_RECV),
                 WOFF(io), sizeof(wx.io));
-        if (r == FAPI_ERR_AGAIN) {
+        if (r == NK_E_AGAIN) {
             if (send)
                 w->fl &= ~WF_WRSENT;
             else
@@ -616,10 +616,10 @@ static short xfer(WORD s, BYTE FAR *b, short n, short fl, const BYTE FAR *to,
             }
             continue;
         }
-        if (FAPI_FAILED(r)) {
+        if (NK_FAILED(r)) {
             if (done)
                 return (short)done;
-            seterr(!send && r == FAPI_ERR_RESET ? WSAECONNRESET : maperr(r));
+            seterr(!send && r == NK_E_RESET ? WSAECONNRESET : maperr(r));
             return SOCKET_ERROR;
         }
         if (!send) {
@@ -681,7 +681,7 @@ static short getname(WORD s, BYTE FAR *a, short FAR *len, WORD fn)
     }
     wx.io.h = s;
     r = net(fn, WOFF(io), sizeof(wx.io));
-    if (FAPI_FAILED(r)) {
+    if (NK_FAILED(r)) {
         seterr(fn == NET_GETPEER ? WSAENOTCONN : WSAEINVAL);
         return SOCKET_ERROR;
     }
@@ -718,7 +718,7 @@ short API ioctlsocket(WORD s, long cmd, DWORD FAR *arg)
         wx.io.flags = MSG_PEEK;
         wx.io.timeout = 0;
         r = net(NET_RECV, WOFF(io), sizeof(wx.io));
-        *arg = FAPI_FAILED(r) ? 0 : r;
+        *arg = NK_FAILED(r) ? 0 : r;
         return 0;
     }
     if (cmd == SIOCATMARK) {
@@ -915,7 +915,7 @@ static WORD resolve(LPCSTR name)
     wx.rs.family = AF_INET;
     wx.rs.count = 0;
     r = net(NET_RESOLVE, WOFF(rs), sizeof(wx.rs));
-    if (FAPI_FAILED(r))
+    if (NK_FAILED(r))
         return 0;
     for (i = 0; i < wx.rs.count && i < 4; i++) {
         const BYTE FAR *p = wx.rs.addr[i];
@@ -968,7 +968,7 @@ short API gethostname(LPSTR s, short n)
     }
     fmemcpy((void FAR *)wx.name, (const void FAR *)"COMPUTERNAME", 13);
     r = fapi_sel(FAPI_GETENV, WSEL, WOFF(name), WOFF(buf), 64);
-    if (FAPI_FAILED(r) || !wx.buf[0])
+    if (NK_FAILED(r) || !wx.buf[0])
         fmemcpy((void FAR *)wx.buf, (const void FAR *)"atdos", 6);
     if (fstrlen(wx.buf) >= (WORD)n) {
         seterr(WSAEFAULT);

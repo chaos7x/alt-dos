@@ -904,7 +904,7 @@ int reg_import(LPCSTR f)
             n = 2;
             if (f[0] != '\\') {
                 fp[2] = '\\';
-                if (!FAPI_FAILED(DosQCurDir(fbuf)))
+                if (!NK_FAILED(DosQCurDir(fbuf)))
                     fstrncpy(fp + 3, fbuf, FAPI_CURDIRLEN);
                 n = fstrlen(fp);
                 if (fp[n - 1] != '\\')

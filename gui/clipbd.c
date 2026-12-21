@@ -14,7 +14,7 @@
  * Betrachter WM_DRAWCLIPBOARD; Betrachterkette mit WM_CHANGECBCHAIN.
  *
  * Text teilt die GUI mit den FAPI-Programmen ueber die Ablage des Kernels
- * (FAPI_CLIPPUT/CLIPGET, Zeichen in CP437): gesetzter Text geht sofort
+ * (NKD_CLIPPUT/CLIPGET, Zeichen in CP437): gesetzter Text geht sofort
  * dorthin. Steht dort etwas anderes als zuletzt gesehen (ein FAPI-Programm
  * oder ein Eingabefeld hat kopiert), gilt die Ablage als neu: Besitzer
  * bekommt WM_DESTROYCLIPBOARD, die Tabelle enthaelt dann CF_TEXT und
@@ -121,8 +121,8 @@ static WORD kget(WORD FAR *len)
     *len = 0;
     if (!s)
         return 0;
-    n = fapi_call(FAPI_CLIPGET, s, 0, CMAX);
-    if (FAPI_FAILED(n))
+    n = fapi_call(NKD_CLIPGET, s, 0, CMAX);
+    if (NK_FAILED(n))
         n = 0;
     ((char FAR *)MKFP(s, 0))[n] = 0;
     *len = n;
@@ -186,7 +186,7 @@ static void kput(WORD h, int ansi)
     if (s) {
         for (i = 0; i < n; i++)
             ((char FAR *)MKFP(s, 0))[i] = ansi ? ansi2oem(p[i]) : p[i];
-        fapi_call(FAPI_CLIPPUT, s, 0, n);
+        fapi_call(NKD_CLIPPUT, s, 0, n);
         seg_del(s);
     }
     GlobalUnlock(h);
@@ -295,7 +295,7 @@ BOOL API EmptyClipboard(void)
     cf_clear();
     c_own = c_wnd;
     c_chg = 1;
-    fapi_call(FAPI_CLIPPUT, 0, 0, 0);
+    fapi_call(NKD_CLIPPUT, 0, 0, 0);
     kseen();
     return 1;
 }

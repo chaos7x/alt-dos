@@ -465,8 +465,8 @@ static void scan_dir(LPCSTR dir)
         pat[n] = dir[n];
     pat[n] = 0;
     for (i = 0; fc_n < NFACE; i++) {
-        x = fapi_call(FAPI_FINDENTRY, (WORD)&e, i, (WORD)pat);
-        if (FAPI_FAILED(x))
+        x = fapi_call(NK_FINDENTRY, (WORD)&e, i, (WORD)pat);
+        if (NK_FAILED(x))
             break;
         x = fstrlen(e.name);
         if (x < 5 || (e.attr & 0x10) || n + x + 2 > 63 ||
@@ -1429,7 +1429,7 @@ static void tt_hint(struct rfont *r)
     {                                           /* auf das Noetige kuerzen */
         DWORD need = (WORD)(DWORD)ti_prep(r->xsel) + lp + 0x100;
         if (need < 0xFFF0u)
-            fapi_call(FAPI_SEGCTL, SEG_REALLOC, r->xsel, (WORD)((need + 15) & ~15UL));
+            fapi_call(NK_SEGCTL, SEG_REALLOC, r->xsel, (WORD)((need + 15) & ~15UL));
     }
     if ((hd = tbl("hdmx", &hl)) != 0 && f_rd16(hd) == 0) {  /* Breiten   */
         WORD nr = f_rd16(hd + 2), i;
@@ -1897,7 +1897,7 @@ static int gc_room(struct rfont *r, WORD sz)
     n = (need + 0x1FFFu) & ~0xFFFUL;
     if (n > 0xC000u)
         n = 0xC000u;
-    if (FAPI_FAILED(fapi_call(FAPI_SEGCTL, SEG_REALLOC, r->sel, (WORD)n)))
+    if (NK_FAILED(fapi_call(NK_SEGCTL, SEG_REALLOC, r->sel, (WORD)n)))
         return 0;
     r->selsz = (WORD)n;
     return 1;

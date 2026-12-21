@@ -35,13 +35,13 @@ char gui_drive(void)
         return drv;
     for (k = 0; k < 3; k++) {
         if (k == 0) {
-            if (FAPI_FAILED(DosGetEnv("COMSPEC", cs, sizeof(cs))) || cs[1] != ':')
+            if (NK_FAILED(DosGetEnv("COMSPEC", cs, sizeof(cs))) || cs[1] != ':')
                 continue;
             t[0] = cs[0] & 0xDF;
         } else
             t[0] = k == 1 ? (char)('A' + DosQCurDisk()) : 'C';
         h = DosOpen(t);
-        if (!FAPI_FAILED(h)) {
+        if (!NK_FAILED(h)) {
             DosClose(h);
             return drv = t[0];
         }
@@ -65,7 +65,7 @@ static int wd_has(WORD l)               /* win_dir[0..l) + \WIN.INI da? */
     fstrncpy(win_dir + l, wd_ini, sizeof(win_dir) - l);
     h = DosOpen(win_dir);
     win_dir[l] = 0;
-    if (FAPI_FAILED(h))
+    if (NK_FAILED(h))
         return 0;
     DosClose(h);
     return 1;
@@ -77,7 +77,7 @@ static void windir(void)
         return;
     /* hoechstens 52 Zeichen: die GUI fragt intern mit 60- bis 80-Byte-
        Puffern, und zu kleine Puffer bleiben seit 21.12.2026 leer */
-    if (!FAPI_FAILED(DosGetEnv("WINDIR", win_dir, sizeof(win_dir))) && win_dir[0]
+    if (!NK_FAILED(DosGetEnv("WINDIR", win_dir, sizeof(win_dir))) && win_dir[0]
         && fstrlen(win_dir) <= 52)
         return;
     fstrncpy(win_dir, wd_dos, sizeof(win_dir));
@@ -159,12 +159,12 @@ static void ini_load(LPCSTR f)
     fstrncpy(ini_name, ini_path, sizeof(ini_name));
     ini_len = 0;
     h = DosOpen(ini_path);
-    if (FAPI_FAILED(h))
+    if (NK_FAILED(h))
         return;
     do {                                /* je Aufruf hoechstens 7000h */
-        r = fapi_sel(FAPI_READ, ini_sel, h, ini_len,
+        r = fapi_sel(NK_READ, ini_sel, h, ini_len,
                      INI_MAX - ini_len > 0x7000u ? 0x7000u : INI_MAX - ini_len);
-        if (FAPI_FAILED(r))
+        if (NK_FAILED(r))
             break;
         ini_len += r;
     } while (r && ini_len < INI_MAX);
@@ -176,7 +176,7 @@ static void ini_save(void)
     WORD h, i;
     static char dir[FAPI_PATHLEN];
     h = DosCreate(ini_path);
-    if (FAPI_FAILED(h)) {                       /* Verzeichnis anlegen   */
+    if (NK_FAILED(h)) {                       /* Verzeichnis anlegen   */
         fstrncpy(dir, ini_path, sizeof(dir));
         for (i = fstrlen(dir); i && dir[i - 1] != '\\'; i--)
             ;
@@ -185,14 +185,14 @@ static void ini_save(void)
             DosMkDir(dir);
         }
         h = DosCreate(ini_path);
-        if (FAPI_FAILED(h)) {
+        if (NK_FAILED(h)) {
             glogs("INI nicht schreibbar: ", ini_path);
             return;
         }
     }
     for (i = 0; i < ini_len; ) {                /* je Aufruf bis 7000h   */
         WORD n = ini_len - i > 0x7000u ? 0x7000u : ini_len - i;
-        if (FAPI_FAILED(fapi_sel(FAPI_WRITE, ini_sel, h, i, n)))
+        if (NK_FAILED(fapi_sel(NK_WRITE, ini_sel, h, i, n)))
             break;
         i += n;
     }
@@ -675,7 +675,7 @@ static void win_ini_def(void)
     WORD h;
     ini_full(m_wini);
     h = DosOpen(ini_path);
-    if (!FAPI_FAILED(h)) {
+    if (!NK_FAILED(h)) {
         DosClose(h);
         return;
     }
@@ -694,7 +694,7 @@ void ini_sysdef(void)
     win_ini_def();
     ini_full(k_sysini);
     h = DosOpen(ini_path);
-    if (!FAPI_FAILED(h)) {
+    if (!NK_FAILED(h)) {
         DosClose(h);
         sys_vshare();
         sys_mcicda();

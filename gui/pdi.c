@@ -47,14 +47,14 @@ static void pdi_add(LPCSTR file)
     fstrncpy(pnm + b + 1, file, sizeof(pnm) - b - 1);
     k = DosLoadModule(pnm, &pmh);
     pnm[b] = 0;
-    if (FAPI_FAILED(k)) {
+    if (NK_FAILED(k)) {
         glogs(pbad, file);
         return;
     }
     fmemset(&pq, 0, sizeof(pq));
     pq.mod = pmh;
     fstrncpy(pq.name, PDI_ENTRY, sizeof(pq.name));
-    if (FAPI_FAILED(DosGetProcAddr(&pq))) {
+    if (NK_FAILED(DosGetProcAddr(&pq))) {
         glogs(pbad, file);
         DosFreeModule(pmh);
         return;
@@ -95,7 +95,7 @@ short pdi_scan(void)
     pnm[0] = gui_drive();
     fstrncpy(pnm + 1, ":\\DOS\\SYSTEM", sizeof(pnm) - 1);
     for (i = 0; n < NPMOD; i++) {
-        if (FAPI_FAILED(DosFindEntry(&fd_e, i, pnm)))
+        if (NK_FAILED(DosFindEntry(&fd_e, i, pnm)))
             break;
         if ((fd_e.attr & 0x10) || !is_pdr(fd_e.name))
             continue;

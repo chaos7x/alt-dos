@@ -157,7 +157,7 @@ WORD md_ndev(void)
 static void fm_flush(void)
 {
     if (M->fmn)
-        fapi_sel(FAPI_AUDIO, md_sel, AUD_FMWRITE, OFFOF(M->fmq), M->fmn);
+        fapi_sel(NKD_AUDIO, md_sel, AUD_FMWRITE, OFFOF(M->fmq), M->fmn);
     M->fmn = 0;
 }
 static void fm(WORD reg, BYTE val)
@@ -267,7 +267,7 @@ static void fm_msg(BYTE st, BYTE d1, BYTE d2)
 static void mpu_flush(void)
 {
     if (M->mbn)
-        fapi_sel(FAPI_AUDIO, md_sel, AUD_MIDIWRITE, OFFOF(M->mb), M->mbn);
+        fapi_sel(NKD_AUDIO, md_sel, AUD_MIDIWRITE, OFFOF(M->mb), M->mbn);
     M->mbn = 0;
 }
 static void mpu_byte(BYTE b)
@@ -304,9 +304,9 @@ WORD md_open(WORD dev, BYTE who)
     k = dev_kind(dev);
     if (!k)
         return md_ndev() ? MMSYSERR_BADDEVICEID : MMSYSERR_NODRIVER;
-    r = fapi_call(FAPI_AUDIO, k == 1 ? AUD_MIDIOPEN : AUD_FMOPEN, 0, 0);
-    if (FAPI_FAILED(r))
-        return r == FAPI_ERR_INUSE ? MMSYSERR_ALLOCATED : MMSYSERR_NODRIVER;
+    r = fapi_call(NKD_AUDIO, k == 1 ? AUD_MIDIOPEN : AUD_FMOPEN, 0, 0);
+    if (NK_FAILED(r))
+        return r == NK_E_INUSE ? MMSYSERR_ALLOCATED : MMSYSERR_NODRIVER;
     M->who = who;
     M->kind = (BYTE)k;
     M->rs = 0;
@@ -346,7 +346,7 @@ void md_close(void)
     if (!md_sel || !M->who)
         return;
     md_reset();
-    fapi_call(FAPI_AUDIO, M->kind == 1 ? AUD_MIDICLOSE : AUD_FMCLOSE, 0, 0);
+    fapi_call(NKD_AUDIO, M->kind == 1 ? AUD_MIDICLOSE : AUD_FMCLOSE, 0, 0);
     M->who = 0;
 }
 void md_short(DWORD m)
@@ -666,8 +666,8 @@ WORD sq_load(LPCSTR path)
         return MCIERR_OUT_OF_MEMORY;
     sq_unload();
     fstrncpy(M->path, path, sizeof(M->path));
-    h = fapi_sel(FAPI_OPEN, md_sel, OFFOF(M->path), 0, 0);
-    if (FAPI_FAILED(h))
+    h = fapi_sel(NK_OPEN, md_sel, OFFOF(M->path), 0, 0);
+    if (NK_FAILED(h))
         return MCIERR_FILE_NOT_FOUND;
     M->fsel = seg_new(0);                       /* 64 KB              */
     if (!M->fsel) {
@@ -675,8 +675,8 @@ WORD sq_load(LPCSTR path)
         return MCIERR_OUT_OF_MEMORY;
     }
     for (n = 0; n < 0xC000; ) {                 /* hoechstens 48 KB    */
-        WORD r = fapi_sel(FAPI_READ, M->fsel, h, n, 0x4000);
-        if (FAPI_FAILED(r) || !r)
+        WORD r = fapi_sel(NK_READ, M->fsel, h, n, 0x4000);
+        if (NK_FAILED(r) || !r)
             break;
         n += r;
     }
@@ -690,7 +690,7 @@ WORD sq_load(LPCSTR path)
                 break;
             }
     }
-    if (FAPI_FAILED(n) || n < 22 || be32(0) != 0x4D546864UL) {   /* "MThd" */
+    if (NK_FAILED(n) || n < 22 || be32(0) != 0x4D546864UL) {   /* "MThd" */
         sq_unload();
         return MCIERR_INVALID_FILE;
     }

@@ -845,7 +845,7 @@ static int b8_bank(WORD b)
     if (b == cbank)
         return 0;
     r = VioSetPlane(b);
-    if (FAPI_FAILED(r)) {
+    if (NK_FAILED(r)) {
         cbank = 0xFFFF;
         b8_all = 1;                     /* hinten: spaeter alles        */
         return -1;
@@ -1067,7 +1067,7 @@ static int acc_cb(BYTE fn, WORD len, void *buf)
     acc_io.fn = fn;
     acc_io.len = len;
     acc_io.buf = (WORD)buf;
-    return FAPI_FAILED(DosDevIOCtl(&acc_io)) ? -1 : 0;
+    return NK_FAILED(DosDevIOCtl(&acc_io)) ? -1 : 0;
 }
 #define acc_call(fn, len) acc_cb((fn), (len), acc_b)
 /* Zeigerform an den Treiber (struct mga_cursor in fbuf aus krnl.c - DGROUP
@@ -3998,13 +3998,13 @@ static BOOL tt_text(struct dcs FAR *d, HDC h, int t, BYTE FAR *l, short X, short
 }
 
 /* OEM_FIXED_FONT (10): Zeichen ohne ANSI->OEM-Umsetzung mit dem 8x16-
-   Zeichensatz der Codepage vom Kernel (FAPI_VIOWIN VW_FONT) - fuer CONHOST
+   Zeichensatz der Codepage vom Kernel (NKD_VIOWIN VW_FONT) - fuer CONHOST
    (Textsitzung im Fenster: Rahmenzeichen wie im Textmodus) */
 static WORD osel;
 static WORD oem_font(void)
 {
     if (!osel && (osel = seg_new(4096)) != 0 &&
-        FAPI_FAILED(fapi_sel(FAPI_VIOWIN, osel, VW_FONT, 0, 0))) {
+        NK_FAILED(fapi_sel(NKD_VIOWIN, osel, VW_FONT, 0, 0))) {
         seg_del(osel);
         osel = 0;
     }
@@ -5386,13 +5386,13 @@ static void font_load(void)
     fstrncpy(fpath, "C:\\DOS\\SYSTEM\\CP850.FNT", sizeof(fpath));
     fpath[0] = gui_drive();
     h = DosOpen(fpath);
-    if (FAPI_FAILED(h)) {
+    if (NK_FAILED(h)) {
         glogs("Schrift fehlt: ", fpath);
         return;
     }
     fsel = seg_new(4096);
     if (fsel) {
-        r = fapi_sel(FAPI_READ, fsel, h, 0, 4096);
+        r = fapi_sel(NK_READ, fsel, h, 0, 4096);
         if (r != 4096) {
             seg_del(fsel);
             fsel = 0;
@@ -5419,7 +5419,7 @@ static int vesa_any15(void)
 {
     static struct fapi_vesamode v;
     WORD i;
-    for (i = 0; i < 128 && !FAPI_FAILED(VioVesa(VESA_MODE, i, &v)); i++)
+    for (i = 0; i < 128 && !NK_FAILED(VioVesa(VESA_MODE, i, &v)); i++)
         if (v.bpp == 15)
             return 1;
     return 0;
@@ -5455,7 +5455,7 @@ static int vesa_pick(WORD w, WORD h, BYTE bits)
     for (k = 0; k < (bits == 16 ? 2 : 1); k++) {
         b = (BYTE)(bits == 16 && k ? 15 : bits);
         for (i = 0; i < 128; i++) {
-            if (FAPI_FAILED(VioVesa(VESA_MODE, i, &vm)))
+            if (NK_FAILED(VioVesa(VESA_MODE, i, &vm)))
                 break;
             ver = vm.version;
             if (!vmem0)
@@ -5466,7 +5466,7 @@ static int vesa_pick(WORD w, WORD h, BYTE bits)
                 vm_log(i);              /* Wechsel zur Laufzeit: Kandidaten */
             if (vm.width == w && vm.height == h && vm.bpp == b &&
                 (vm.model & 0x7F) == (bits == 8 ? 4 : 6)) {
-                if (FAPI_FAILED(VioVesa(VESA_SETNS, vm.mode, &vm))) {
+                if (NK_FAILED(VioVesa(VESA_SETNS, vm.mode, &vm))) {
                     glogfn(s_vsf, vm.mode);
                     return 0;
                 }
@@ -5530,7 +5530,7 @@ static int gdi_setup(WORD want, WORD ww, WORD hh)
     }
     if (!b8 && want != 4 && (want >= 8 || ww != 640 || hh != 480))
         b8 = vesa_pick(ww, hh, 8);
-    if (!b8 && want != 4 && !FAPI_FAILED(VioSetGfx(VIO_SVGA8))) {
+    if (!b8 && want != 4 && !NK_FAILED(VioSetGfx(VIO_SVGA8))) {
         b8 = 1;                         /* 640x480 ueber das Fenster    */
         scr_w = 640; scr_h = 480; vpitch = 640;
         if (!vmemkb)                    /* Chipweg: 640x480 braucht 512 KB */
@@ -5545,10 +5545,10 @@ static int gdi_setup(WORD want, WORD ww, WORD hh)
         scr_w = 640; scr_h = 480; vpitch = 640;
     }
     rowb = (WORD)scr_w * bpx;
-    if (!b8 && FAPI_FAILED(VioSetGfx(0x12)))
+    if (!b8 && NK_FAILED(VioSetGfx(0x12)))
         return -1;
     phys = VioGetPhysBuf();
-    if (FAPI_FAILED(phys)) {
+    if (NK_FAILED(phys)) {
         static const char __far s_pbf[] = "Bildschirm: VioGetPhysBuf abgelehnt, Breite (hex) ";
         glogfn(s_pbf, scr_w);
         VioSetGfx(0);
@@ -5556,8 +5556,8 @@ static int gdi_setup(WORD want, WORD ww, WORD hh)
     }
     /* 16 Farben: direkt in den Bildspeicher (6.6), sonst Schattenbild */
     gdir = 0;
-    if (!b8 && (FAPI_FAILED(DosGetEnv("GUIDIRECT", tv, sizeof(tv))) || tv[0] != '0') &&
-        rb_sel && !FAPI_FAILED(VioDirect(&gd))) {
+    if (!b8 && (NK_FAILED(DosGetEnv("GUIDIRECT", tv, sizeof(tv))) || tv[0] != '0') &&
+        rb_sel && !NK_FAILED(VioDirect(&gd))) {
         gdir = 1;
         ogen = gd.gen;
     }
@@ -5704,7 +5704,7 @@ int gdi_init(void)
             RegSetDword(k_reg, k_yr, hh);
         }
     }
-    if (!FAPI_FAILED(DosGetEnv("GUICOLORS", tv, sizeof(tv))) && tv[0] == '1')
+    if (!NK_FAILED(DosGetEnv("GUICOLORS", tv, sizeof(tv))) && tv[0] == '1')
         want = 4;
     if (gdi_setup(want, ww, hh))
         return -1;
@@ -5712,7 +5712,7 @@ int gdi_init(void)
        Nutzer gemeldet, 16 MB erst beim zweiten Start) - fehlte der Modus
        deshalb, nach dem Einschalten noch einmal waehlen */
     if (want >= 8 && (want != (WORD)BPPV || scr_w != (short)ww || scr_h != (short)hh) &&
-        vmem0 && !FAPI_FAILED(VioVesa(VESA_MODE, 0, &vm)) && vm.mem_kb > vmem0) {
+        vmem0 && !NK_FAILED(VioVesa(VESA_MODE, 0, &vm)) && vm.mem_kb > vmem0) {
         glogfn(s_vmem, vm.mem_kb);
         vmem0 = vm.mem_kb;
         gdi_mode(want, ww, hh);

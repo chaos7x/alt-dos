@@ -801,7 +801,7 @@ WORD API WNetGetUser(LPSTR dev, LPSTR user, WORD FAR *n)
     fstrncpy(e.nm, "USERNAME", sizeof(e.nm));
     r = fapi_sel(FAPI_GETENV, SELOF((void FAR *)&e), OFFOF((void FAR *)e.nm),
                  OFFOF((void FAR *)e.u), sizeof(e.u));
-    if (FAPI_FAILED(r) || !e.u[0])
+    if (NK_FAILED(r) || !e.u[0])
         return 2;                                       /* nicht angemeldet */
     if (fstrlen(e.u) + 1 > *n) {
         *n = fstrlen(e.u) + 1;
@@ -849,7 +849,7 @@ static struct fapi_comcfg cm_cf;
 
 static int cm_cfg(int n, int set)
 {
-    return !FAPI_FAILED(fapi_sel(FAPI_COMCTL, SELOF((void FAR *)&cm_cf), n,
+    return !NK_FAILED(fapi_sel(NKD_COMCTL, SELOF((void FAR *)&cm_cf), n,
                                  OFFOF((void FAR *)&cm_cf), set));
 }
 static int cm_ok(short id) { return id >= 0 && id < NCOMM && cm_h[id]; }
@@ -868,8 +868,8 @@ short API OpenComm(LPCSTR name, WORD inq, WORD outq)
     k = nm[3] - '1';
     if (cm_h[lpt ? NCOMM + k : k])
         return -1;                                      /* IE_OPEN         */
-    h = fapi_sel(FAPI_OPEN, SELOF((LPSTR)nm), OFFOF((LPSTR)nm), 0, 0);
-    if (FAPI_FAILED(h))
+    h = fapi_sel(NK_OPEN, SELOF((LPSTR)nm), OFFOF((LPSTR)nm), 0, 0);
+    if (NK_FAILED(h))
         return -10;                                     /* IE_HARDWARE     */
     if (lpt) {
         cm_h[NCOMM + k] = h;
@@ -955,8 +955,8 @@ short API ReadComm(short id, LPSTR buf, short n)
         cm_unget[id] = -1;
     }
     if (k < n) {
-        r = fapi_sel(FAPI_READ, SELOF(buf), cm_h[id], OFFOF(buf) + k, n - k);
-        if (FAPI_FAILED(r)) {
+        r = fapi_sel(NK_READ, SELOF(buf), cm_h[id], OFFOF(buf) + k, n - k);
+        if (NK_FAILED(r)) {
             cm_err[id] |= 0x8000;
             return -k;
         }
@@ -969,8 +969,8 @@ short API WriteComm(short id, LPCSTR buf, short n)
     WORD r, h = id >= 0x80 && id < 0x83 ? cm_h[NCOMM + id - 0x80] : cm_ok(id) ? cm_h[id] : 0;
     if (!h || n < 0)
         return -1;
-    r = fapi_sel(FAPI_WRITE, SELOF(buf), h, OFFOF(buf), n);
-    if (FAPI_FAILED(r)) {
+    r = fapi_sel(NK_WRITE, SELOF(buf), h, OFFOF(buf), n);
+    if (NK_FAILED(r)) {
         if (id < NCOMM) cm_err[id] |= 0x0004;           /* CE_TXFULL       */
         return -1;
     }

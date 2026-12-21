@@ -487,7 +487,7 @@ static void copy_sel(struct ed FAR *e)
         return;
     for (i = a; i < b; i++)
         ((char FAR *)MKFP(s, 0))[i - a] = ansi2oem(t[i]);
-    fapi_call(FAPI_CLIPPUT, s, 0, b - a);
+    fapi_call(NKD_CLIPPUT, s, 0, b - a);
     seg_del(s);
 }
 static void paste(struct ed FAR *e)

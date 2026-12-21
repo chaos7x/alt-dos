@@ -30,11 +30,11 @@ static unsigned nbw_semop(unsigned fn, unsigned long sem)
 {
     nb_sm.sem = sem;
     nb_sm.ms = 0xFFFFFFFFUL;
-    return fapi_sel(FAPI_SEM, SELOF(&nb_sm), fn, OFFOF(&nb_sm), 0);
+    return fapi_sel(NK_SEM, SELOF(&nb_sm), fn, OFFOF(&nb_sm), 0);
 }
 static unsigned nbw_getseg(void)
 {
-    return fapi_sel(FAPI_SHRSEG, SELOF(nb_name), SHRSEG_GET, 0, OFFOF(nb_name));
+    return fapi_sel(NK_SHRSEG, SELOF(nb_name), SHRSEG_GET, 0, OFFOF(nb_name));
 }
 #define NBW_NOCLI
 #include "../include/nbwcli.h"

@@ -1965,7 +1965,7 @@ BOOL user_get_msg(MSG FAR *m, HWND filt, WORD lo, WORD hi, int remove, int wait)
                 kmsg_lp = m->lParam;
             else if (m->message >= 0x0200 && m->message <= 0x0209) {
                 /* Maus: Umschalttasten jetzt (Ziehen mit Strg/Umschalt) */
-                WORD sh = fapi_call(FAPI_KBDSHIFT, 0, 0, 0);
+                WORD sh = fapi_call(NKD_KBDSHIFT, 0, 0, 0);
                 kmsg_lp = (sh & KBDSHIFT_SHIFT ? 0x02000000UL : 0) |
                           (sh & KBDSHIFT_CTRL ? 0x04000000UL : 0) |
                           (sh & KBDSHIFT_ALT ? 0x20000000UL : 0);
@@ -2469,7 +2469,7 @@ static void mouse_event(short x, short y, BYTE btn)
     if (down & 1)                               /* Systemfeld: Doppelklick */
         ldown_t = mev_t ? mev_t : ticks();      /* (sys_menu)             */
     if (down && moddn)                          /* Umschalt/Strg los?    */
-        mod_sync(focus ? focus : active, fapi_call(FAPI_KBDSHIFT, 0, 0, 0));
+        mod_sync(focus ? focus : active, fapi_call(NKD_KBDSHIFT, 0, 0, 0));
     mpos.x = x; mpos.y = y;
     if (moved)
         gdi_cursor(x, y);
@@ -2834,7 +2834,7 @@ static void cs_poll(void)
 {
     HWND h;
     struct wnd FAR *w;
-    if (fapi_call(FAPI_KBDSHIFT, 0, 0, 0) & KBDSHIFT_ALT) {
+    if (fapi_call(NKD_KBDSHIFT, 0, 0, 0) & KBDSHIFT_ALT) {
         if (ticks() - cs_t >= 20)       /* von Programmen uebermalt?     */
             cs_draw();
         return;
@@ -2908,7 +2908,7 @@ static void key_event(WORD k)
 {
     BYTE ch = (BYTE)k, scn = k >> 8, vk = 0;
     DWORD lp;
-    WORD sh = fapi_call(FAPI_KBDSHIFT, 1, 0, 0);   /* beim Druecken */
+    WORD sh = fapi_call(NKD_KBDSHIFT, 1, 0, 0);   /* beim Druecken */
     HWND h = focus ? focus : active;
     int ext = KEY_EXT(ch, scn);
     if (k == KEY_TASKMGR) {
@@ -5115,7 +5115,7 @@ DWORD API GetQueueStatus(WORD fl)
     (void)qs_tmp;
     return 0;
 }
-void MessageBeep_c(void) { fapi_call(FAPI_BEEP, 880, 80, 0); }
+void MessageBeep_c(void) { fapi_call(NKD_BEEP, 880, 80, 0); }
 void API MessageBeep(WORD t) { mm_beep(t); }
 
 BOOL API SetWindowText(HWND h, LPCSTR s) { return (BOOL)send_msg(h, WM_SETTEXT, 0, (DWORD)s); }
@@ -5523,14 +5523,14 @@ static BYTE mkey_sync(void)
    sichern) wirkte nicht (vom Nutzer erwartet, 18.12.2026) */
 void kmsg_sync(void)
 {
-    WORD sh = fapi_call(FAPI_KBDSHIFT, 0, 0, 0);
+    WORD sh = fapi_call(NKD_KBDSHIFT, 0, 0, 0);
     kmsg_lp = (sh & KBDSHIFT_SHIFT ? 0x02000000UL : 0) |
               (sh & KBDSHIFT_CTRL ? 0x04000000UL : 0) |
               (sh & KBDSHIFT_ALT ? 0x20000000UL : 0);
 }
 short API GetKeyState(short vk)
 {
-    WORD sh = fapi_call(FAPI_KBDSHIFT, 0, 0, 0);
+    WORD sh = fapi_call(NKD_KBDSHIFT, 0, 0, 0);
     if (vk == 0x10) return (kmsg_lp & 0x02000000UL) ? 0x8000 : 0;
     if (vk == 0x11) return (kmsg_lp & 0x04000000UL) ? 0x8000 : 0;
     if (vk == 0x12) return (kmsg_lp & 0x20000000UL) ? 0x8000 : 0;
@@ -6084,7 +6084,7 @@ static void win_ini(void)
     SwapMouseButton(GetProfileInt(k_win, k_swp, 0) != 0);
     k = GetProfileInt(k_win, k_ksp, 99);        /* Tastatur: 31 = schnell */
     if (k <= 31)
-        fapi_call(FAPI_KBDRATE, ((GetProfileInt(k_win, k_kdl, 1) & 3) << 5) | (31 - k), 0, 0);
+        fapi_call(NKD_KBDRATE, ((GetProfileInt(k_win, k_kdl, 1) & 3) << 5) | (31 - k), 0, 0);
 }
 static const char __far k_aviwnd[] = "AVIWnd";  /* MCI avivideo */
 

@@ -542,7 +542,7 @@ void srv_poll(void)
             if (wt[t].used && PX(t)->used) {
                 fmemset((void FAR *)&sq, 0, sizeof(sq));
                 sq.hq = PX(t)->hq;
-                if (FAPI_FAILED(DosQueue(QUEUE_QUERY, &sq, 0)))
+                if (NK_FAILED(DosQueue(QUEUE_QUERY, &sq, 0)))
                     px_kill(t);
             }
     }
@@ -668,12 +668,12 @@ int fx_kind(LPCSTR path)
     for (n = 0; fx_path[n]; n++)                /* ANSI -> OEM (FAPI)   */
         fx_path[n] = ansi2oem((BYTE)fx_path[n]);
     h = DosOpen(fx_path);
-    if (FAPI_FAILED(h))
+    if (NK_FAILED(h))
         return -1;
     n = DosRead(h, fx_buf, 64);
     if (n == 64 && fx_buf[0] == 'M' && fx_buf[1] == 'Z') {
         fx_pos = *(unsigned long *)(fx_buf + 0x3C);
-        if (!FAPI_FAILED(DosSeek(h, &fx_pos)) && DosRead(h, fx_buf, 16) == 16) {
+        if (!NK_FAILED(DosSeek(h, &fx_pos)) && DosRead(h, fx_buf, 16) == 16) {
             if (fx_buf[0] == 'C' && fx_buf[1] == 'H')
                 k = (*(WORD *)(fx_buf + 14) & FX_FLAG_GUI) ? 2 : 1;
             else if (fx_buf[0] == 'N' && fx_buf[1] == 'E')
@@ -725,7 +725,7 @@ int fx_start(LPCSTR path, LPCSTR args)
         ch[l - 1] = ' ';
     }
     if (DosExecPgm(fx_cmd, k == 2 ? EXEC_DETACH : EXEC_ASYNC))
-        return 2;                       /* EXEC_ERR_* (1..5) oder FAPI_ERROR */
+        return 2;                       /* EXEC_ERR_* (1..5) oder NK_ERROR */
     if (k == 2) {
         grace_on = 1;
         grace_end = (WORD)DosQTicks() + 1000;

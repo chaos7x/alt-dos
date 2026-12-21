@@ -9,7 +9,7 @@
  * eigenen Segmenten - DGROUP der GUI ist voll. Nahe Zeiger nach DGROUP nur
  * ueber die mit NP markierten Hilfen aus gui.h.
  *
- * Inhalt: Selektoren (AllocSelector, Alias, Basis/Grenze ueber FAPI_SEGCTL
+ * Inhalt: Selektoren (AllocSelector, Alias, Basis/Grenze ueber NK_SEGCTL
  * SEG_ALIAS/GETDESC/SETDESC/NEWSEL), grosse Bloecke ueber 64 KB (SEG_HUGE,
  * Kacheln im Abstand __AHINCR), Profile-Abschnitte und -Strukturen, die
  * Datei-Aufrufe aus dem KERNEL von Windows 95 (CreateDirectory,
@@ -48,12 +48,12 @@ static struct fapi_segdesc sd;          /* fern (-zt0), ueber fapi_sel    */
 
 static int getdesc(WORD sel)
 {
-    return !FAPI_FAILED(fapi_sel(FAPI_SEGCTL, SELOF((void FAR *)&sd), SEG_GETDESC,
+    return !NK_FAILED(fapi_sel(NK_SEGCTL, SELOF((void FAR *)&sd), SEG_GETDESC,
                                  sel, OFFOF((void FAR *)&sd)));
 }
 static int setdesc(WORD sel)
 {
-    return !FAPI_FAILED(fapi_sel(FAPI_SEGCTL, SELOF((void FAR *)&sd), SEG_SETDESC,
+    return !NK_FAILED(fapi_sel(NK_SEGCTL, SELOF((void FAR *)&sd), SEG_SETDESC,
                                  sel, OFFOF((void FAR *)&sd)));
 }
 
@@ -110,29 +110,29 @@ WORD API AllocSelector(WORD s)
 {
     WORD n;
     if (s && lar_k(s))
-        n = fapi_call(FAPI_SEGCTL, SEG_ALIAS, s, (lar_k(s) & 0x0800) ? 1 : 0);
+        n = fapi_call(NK_SEGCTL, SEG_ALIAS, s, (lar_k(s) & 0x0800) ? 1 : 0);
     else
-        n = fapi_call(FAPI_SEGCTL, SEG_NEWSEL, 1, 0);
-    return FAPI_FAILED(n) ? 0 : n;
+        n = fapi_call(NK_SEGCTL, SEG_NEWSEL, 1, 0);
+    return NK_FAILED(n) ? 0 : n;
 }
 WORD API AllocSelectorArray(WORD n)
 {
-    WORD s = fapi_call(FAPI_SEGCTL, SEG_NEWSEL, n, 0);
-    return FAPI_FAILED(s) ? 0 : s;
+    WORD s = fapi_call(NK_SEGCTL, SEG_NEWSEL, n, 0);
+    return NK_FAILED(s) ? 0 : s;
 }
 WORD API FreeSelector(WORD s)
 {
-    return FAPI_FAILED(fapi_call(FAPI_FREESEG, s, 0, 0)) ? s : 0;
+    return NK_FAILED(fapi_call(NK_FREESEG, s, 0, 0)) ? s : 0;
 }
 WORD API AllocCStoDSAlias(WORD s)
 {
-    WORD n = fapi_call(FAPI_SEGCTL, SEG_ALIAS, s, 0);
-    return FAPI_FAILED(n) ? 0 : n;
+    WORD n = fapi_call(NK_SEGCTL, SEG_ALIAS, s, 0);
+    return NK_FAILED(n) ? 0 : n;
 }
 WORD API AllocDStoCSAlias(WORD s)
 {
-    WORD n = fapi_call(FAPI_SEGCTL, SEG_ALIAS, s, 1);
-    return FAPI_FAILED(n) ? 0 : n;
+    WORD n = fapi_call(NK_SEGCTL, SEG_ALIAS, s, 1);
+    return NK_FAILED(n) ? 0 : n;
 }
 /* Ziel dst bekommt Basis/Grenze von src, Art umgedreht (Code <-> Daten).
    src == dst kehrt den eigenen Eintrag um (Delphi 1, MakeObjectInstance:
@@ -148,7 +148,7 @@ WORD API PrestoChangoSelector(WORD src, WORD dst)
     if (setdesc(dst))
         return dst;
     if ((src | 7) == (dst | 7) &&
-        !FAPI_FAILED(fapi_call(FAPI_SEGCTL, code ? SEG_TODATA : SEG_TOCODE, dst, 0)))
+        !NK_FAILED(fapi_call(NK_SEGCTL, code ? SEG_TODATA : SEG_TOCODE, dst, 0)))
         return dst;
     return 0;
 }
@@ -265,7 +265,7 @@ WORD API SelectorAccessRights(WORD s, WORD op, WORD val)
     /* SEG_SETDESC aendert nur Alias-Eintraege; eigene Segmente schaltet
        der Kernel mit TODATA/TOCODE um (Lader von CDRUTL50.DLL, CorelDRAW 5:
        macht sein Segment 1 zu Daten und schreibt ueber ES hinein) */
-    if (FAPI_FAILED(fapi_call(FAPI_SEGCTL, (val & 0x08) ? SEG_TOCODE : SEG_TODATA, s | 7, 0))) {
+    if (NK_FAILED(fapi_call(NK_SEGCTL, (val & 0x08) ? SEG_TOCODE : SEG_TODATA, s | 7, 0))) {
         sd.acc = (sd.acc & 0x80) | ((val & 0x08) ? 0x7A : 0x72);
         setdesc(s);
     }
@@ -298,8 +298,8 @@ WORD g_huge(DWORD size)
     if (i == NHUGE)
         return 0;
     n = (WORD)((size + 255) >> 8);
-    s = fapi_call(FAPI_SEGCTL, SEG_HUGE, n, 0);
-    if (FAPI_FAILED(s))
+    s = fapi_call(NK_SEGCTL, SEG_HUGE, n, 0);
+    if (NK_FAILED(s))
         return 0;
     hg_sel[i] = s | 7;
     hg_size[i] = size;
@@ -314,7 +314,7 @@ int g_hfree(WORD h)
         return 0;
     n = (WORD)((hg_size[i] + 0xFFFFUL) >> 16);
     for (k = 0; k < n; k++)
-        fapi_call(FAPI_FREESEG, hg_sel[i] + k * 8, 0, 0);
+        fapi_call(NK_FREESEG, hg_sel[i] + k * 8, 0, 0);
     hg_sel[i] = 0;
     return 1;
 }
@@ -412,7 +412,7 @@ DWORD API GetFreeMemInfo(void)
     static struct fapi_meminfo mi;
     WORD r = fapi_sel(FAPI_MEMINFO, SELOF((void FAR *)&mi), OFFOF((void FAR *)&mi),
                       sizeof(mi), 0);
-    if (FAPI_FAILED(r))
+    if (NK_FAILED(r))
         return 0xFFFFFFFFUL;
     return MAKELONG(mi.free_kb32 >> 2 > 0xFFFFUL ? 0xFFFF : (WORD)(mi.free_kb32 >> 2),
                     mi.total_kb32 >> 2 > 0xFFFFUL ? 0xFFFF : (WORD)(mi.total_kb32 >> 2));
@@ -969,7 +969,7 @@ WORD win_flags(void)
 {
     if (!wf_val) {
         wf_val = 0x0821;
-        if (FAPI_FAILED(fapi_sel(FAPI_SYSINFO, SELOF((void FAR *)&wf_si),
+        if (NK_FAILED(fapi_sel(FAPI_SYSINFO, SELOF((void FAR *)&wf_si),
                                  OFFOF((void FAR *)&wf_si), 0, 0)))
             wf_val |= 0x0402;
         else
@@ -995,7 +995,7 @@ DWORD API MyAlloc(WORD w, WORD sz, WORD el)
     if (sz || (w & 0x10))
         h = GlobalAlloc(0x42, n);               /* GMEM_MOVEABLE|ZEROINIT */
     if (h && (w & 7) != 1 && (w & 7) != 7)
-        fapi_call(FAPI_SEGCTL, SEG_TOCODE, h, 0);
+        fapi_call(NK_SEGCTL, SEG_TOCODE, h, 0);
     /* wie Windows (Wine GLOBAL_CreateBlock): Griff eines beweglichen
        Segments = Selektor - 1; der Blinker-Lader (WS_FTP) rechnet den
        Selektor als Griff + 1 */
