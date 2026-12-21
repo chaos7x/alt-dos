@@ -1086,6 +1086,9 @@ Verzeichnis mit gleich langem Pfad (`MOVE C:\Z1\*.DAT C:\Z2`) meldete
 „Datei nicht gefunden“ – `same(sdir, to)` statt Längenvergleich, gleiche
 Zeile in apps/task_move.c. (e643e717, DIR/DEL in der Box, betrifft nur
 ATDOSCM.SYS, nicht 5.x.)
+(132) main c301732d (21.12.2026): SETUP behält `DEVICE=MOUSE.SYS` immer
+(`drv_on` C_MAUS -> 2, `hw_names` zeigt sie nur, wenn geladen) und
+MOUSE.SYS nennt beim Fehlschlag die COM-Ports (`com_seen`). 286-tauglich.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
