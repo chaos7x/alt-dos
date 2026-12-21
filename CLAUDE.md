@@ -292,8 +292,9 @@ Wiederaufnahme“ (`docs/TREIBER.md` „APM-Schlaf“).
   `manyautodata`, `-zu`: Puffer statisch, nie Adressen lokaler
   Variablen an `fx()`); Ordinalzahlen in `os2/ordinals.txt`, Stummel und
   Exportliste aus `tools/os2stubs.py`; neue Funktion = `USHORT API NAME(`
-  in der Quelle, der Stummel fällt dann von selbst weg. Prüfprogramm
-  `tests/os2/os2test.c` und `clibtest.c` (Watcom `-bt=os2 -l=os2`,
+  in der Quelle (DOSCALLS: `doscalls.c` + `dosproc.c`), der Stummel
+  fällt dann von selbst weg. Prüfprogramm
+  `tests/os2/os2test.c`, `clibtest.c` und `os2thr.c` (Watcom `-bt=os2 -l=os2`,
   nur Platte), DLLs Diskette 5. Gebundene Programme (NEBOUND) laufen
   nativ, bei fehlender DLL/Funktion als DOS-Programm in der Box
   (`dos_session`-Bits `DS_BOUND`/`DS_FORCE` in kernel.c, `BOUND=BOX`)

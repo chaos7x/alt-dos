@@ -163,11 +163,51 @@ CONFIG.SYS schickt gebundene Programme immer in die Box (wie früher).
 Geprüft mit eigenen gebundenen Testprogrammen: nativ, fehlende DLL,
 fehlende Ordinalzahl, BOUND=BOX, mehrfach hintereinander.
 
-Offen für Stufe 4: Signale (Strg+C an den Handler des Programms),
-DosExitList ausführen, Semaphoren/Pipes/Threads/Module über die
-vorhandene FAPI (FAPI_SEM, FAPI_NPIPE, FAPI_THREAD, FAPI_MODULE),
-Maus, DosGetMessage mit Meldungsdatei, Umgebung bei DosExecPgm,
-DosQFileInfo mit Datum, DosCWait.
+**Stufe 4 umgesetzt (21.12.2026, QEMU):** `os2/dosproc.c` (in
+DOSCALLS.DLL gelinkt; `tools/os2stubs.py` nimmt dafür mehrere Quellen,
+durch Komma getrennt) und eine echte MOUCALLS.DLL:
+
+- **Threads**: DosCreateThread über FAPI_THREAD (Stapel des Programms,
+  DS = SS des Aufrufers; ein Rücksprung aus der Thread-Funktion beendet
+  den Thread), DosExit(EXIT_THREAD), DosSuspendThread/ResumeThread,
+  DosEnterCritSec/ExitCritSec (hält die anderen Threads an). TIDs
+  zählen ab 1 wie bei OS/2, DosGetPID und das lokale Infosegment
+  melden den echten TID.
+- **Signale**: DosSetSigHandler für SIG_CTRLC/SIG_CTRLBREAK (Strg+C,
+  FAPI SIG_BREAK) und SIG_KILLPROCESS (SIG_SHUTDOWN), Aktionen
+  Annehmen/Ignorieren/Standard; der Handler läuft `far pascal (arg,
+  signum)` mit DS = SS des Programms über eine Weiche der DLL, danach
+  FAPI_SIGRETURN. DosKillProcess über PROC_KILL.
+- **Abmeldeliste**: DosExitList ADD/REMOVE/EXIT; DosExit(EXIT_PROCESS)
+  ruft die Routinen (neueste zuerst) mit TC_EXIT, ein Strg+C ohne
+  eigenen Handler mit TC_KILLPROCESS.
+- **Semaphoren**: DosCreateSem/OpenSem/CloseSem/SemSet/SemClear/
+  SemWait/SemSetWait/SemRequest/MuxSemWait (RAM- und
+  Systemsemaphoren, FAPI_SEM), DosFSRamSemRequest/Clear (mit Zähler
+  je Thread).
+- **Module**: DosLoadModule (Name des fehlenden Moduls im Puffer),
+  DosGetProcAddr (Name, „#n“ oder Ordinalzahl), DosFreeModule,
+  DosGetModName.
+- **Gemeinsame Segmente und Pipes**: DosAllocShrSeg/GetShrSeg/GiveSeg/
+  GetSeg (FAPI_SHRSEG), DosMakePipe.
+- **Maus**: MouOpen/Close, MouReadEventQue (Ereignisbits von OS/2 aus
+  Tastenzustand und Stelle, Zeit in ms, Ereignismaske), MouGetNumQueEl,
+  MouFlushQue, MouDrawPtr/RemovePtr, MouGetNumButtons/NumMickeys/
+  PtrPos/DevStatus/ScaleFact u. a.
+
+Prüfung: `tests/os2/os2thr.c` (`\DEMO\OS2THR.EXE`, nur Platte): zwei
+Threads zählen unter einer FSRAM-Semaphore auf 200 (einer endet mit
+DosExit, einer mit Rücksprung), SemWait/MuxSemWait, Frist (121),
+Systemsemaphore, VIOCALLS über DosLoadModule/DosGetProcAddr nach Name
+und Ordinalzahl, fehlendes Modul (2), gemeinsames Segment, Pipe,
+Strg+C an den Handler (Signal 1), Maus mit 3 Tasten, Abmeldeliste beim
+Ende – in QEMU alle Zeilen richtig; OS2TEST und CLIBTEST unverändert.
+
+Offen: DosCWait und PID bei DosExecPgm nebenher (die FAPI meldet die
+PID des Kindes nicht), DosTimerAsync/Start/Stop, Named Pipes
+(NAMPIPES über FAPI_NPIPE), DosGetMessage mit Meldungsdatei, Umgebung
+bei DosExecPgm, DosQFileInfo mit Datum, DosHoldSignal/SIGA_ACKNOWLEDGE
+halten nichts zurück; DosExecPgm sucht wie bisher nicht im PATH.
 
 ## FamilyAPI als Vorlage
 

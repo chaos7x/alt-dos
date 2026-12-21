@@ -1,0 +1,596 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * DOSCALLS.DLL, Stufe 4 der OS/2-1.x-Schicht (docs/OS2-1X.md): Threads,
+ * Signale, Abmeldeliste, Semaphoren, Module, gemeinsame Segmente, Pipes.
+ * Eigener Code nach der veroeffentlichten Schnittstelle von OS/2 1.x; die
+ * FAPI hat alles schon (FAPI_THREAD, FAPI_SETSIGHANDLER, FAPI_SEM,
+ * FAPI_MODULE, FAPI_SHRSEG, FAPI_PIPE), hier wird nur uebersetzt.
+ *
+ * Rueckrufe ins Programm (Signal-Handler, Abmeldeliste) laufen mit
+ * DS = SS des Programms: OS/2-1.x-Programme im kleinen, mittleren und
+ * grossen Modell haben den Stapel in DGROUP. Die Daten dieser DLL gibt es
+ * je Prozess einmal (MULTIPLEDATA); Threads teilen sie.
+ */
+#include "os2dll.h"
+
+#define ERROR_INVALID_PROCID         303
+#define ERROR_TOO_MANY_SEMAPHORES    100
+#define ERROR_EXCL_SEM_ALREADY_OWNED 101
+#define ERROR_SEM_IS_SET             102
+#define ERROR_SEM_OWNER_DIED         105
+#define ERROR_SEM_TIMEOUT            121
+#define ERROR_INVALID_NAME           123
+#define ERROR_MOD_NOT_FOUND          126
+#define ERROR_PROC_NOT_FOUND         127
+#define ERROR_ALREADY_EXISTS         183
+#define ERROR_SEM_NOT_FOUND          187
+#define ERROR_INVALID_SIGNAL_NUMBER  209
+#define ERROR_BAD_LENGTH             24
+#define ERROR_NO_PROC_SLOTS          89
+#define ERROR_NOT_OWNER              288
+
+unsigned my_ss(void);
+#pragma aux my_ss = 0x8C 0xD0 __value [__ax];   /* mov ax, ss */
+
+/* Ruft fn (far pascal, zwei Worte) mit DS = ds; rettet DS und BP */
+static void call2(void __far *fn, unsigned a1, unsigned a2, unsigned ds);
+#pragma aux call2 = \
+    0x1E                /* push ds                 */ \
+    0x55                /* push bp                 */ \
+    0x51                /* push cx    (Segment)    */ \
+    0x53                /* push bx    (Offset)     */ \
+    0x89 0xE5           /* mov bp, sp              */ \
+    0x50                /* push ax    (a1)         */ \
+    0x52                /* push dx    (a2)         */ \
+    0x8E 0xDE           /* mov ds, si              */ \
+    0xFF 0x5E 0x00      /* call far [bp]           */ \
+    0x83 0xC4 0x04      /* add sp, 4               */ \
+    0x5D                /* pop bp                  */ \
+    0x1F                /* pop ds                  */ \
+    __parm [__cx __bx] [__ax] [__dx] [__si] \
+    __modify [__ax __bx __cx __dx __si __di __es];
+
+/* dasselbe mit einem Wort */
+static void call1(void __far *fn, unsigned a1, unsigned ds);
+#pragma aux call1 = \
+    0x1E 0x55 0x51 0x53 0x89 0xE5 \
+    0x50                /* push ax    (a1)         */ \
+    0x8E 0xDE 0xFF 0x5E 0x00 0x83 0xC4 0x04 0x5D 0x1F \
+    __parm [__cx __bx] [__ax] [__si] \
+    __modify [__ax __bx __cx __dx __si __di __es];
+
+static unsigned fpsleep(unsigned ms)
+{
+    return F(FAPI_SLEEP, ms, 0, 0);
+}
+
+/* ---- Threads ---------------------------------------------------------- */
+
+#define NTID 32
+static unsigned char tid_tab[NTID];     /* TID - 1 -> FAPI-Nummer + 1      */
+static struct fapi_thread th;
+
+static void tid_init(void)
+{
+    if (!tid_tab[0])
+        tid_tab[0] = (UCHAR)(F(FAPI_THREAD, THREAD_SELF, 0, 0) + 1);
+}
+
+USHORT os2_tid(void)
+{
+    unsigned me = F(FAPI_THREAD, THREAD_SELF, 0, 0) + 1, i;
+    for (i = 0; i < NTID; i++)
+        if (tid_tab[i] == me)
+            return i + 1;
+    return 1;                           /* noch kein zweiter Thread        */
+}
+
+/* Ruecksprung aus der Thread-Funktion: Thread beenden (bei OS/2 1.x
+   soll die Funktion DosExit rufen; Watcom und MS C tun es) */
+static void __far __loadds thr_end(void)
+{
+    F(FAPI_THREAD, THREAD_EXIT, 0, 0);
+}
+
+USHORT API DOSCREATETHREAD(PVOID fn, PUSHORT ptid, PBYTE stack)
+{
+    USHORT __far *sp = (USHORT __far *)stack;
+    unsigned r, i;
+    void (__far *e)(void) = thr_end;
+    tid_init();
+    for (i = 1; i < NTID && tid_tab[i] &&
+         F(FAPI_THREAD, THREAD_STATE, tid_tab[i] - 1, 0); i++)
+        ;
+    if (i == NTID)
+        return ERROR_NO_PROC_SLOTS;
+    sp[-1] = FP_SEG(e);                 /* Ruecksprung -> thr_end          */
+    sp[-2] = FP_OFF(e);
+    th.ip = FP_OFF(fn);
+    th.cs = FP_SEG(fn);
+    th.sp = FP_OFF(stack) - 4;
+    th.ss = FP_SEG(stack);
+    th.ds = my_ss();
+    r = F(FAPI_THREAD, THREAD_CREATE, OWN(&th), 0);
+    if (r >= FAPI_ERR_FIRST)
+        return r == FAPI_ERR_FULL ? ERROR_NO_PROC_SLOTS : ERROR_INVALID_PARAMETER;
+    tid_tab[i] = (UCHAR)(r + 1);
+    *ptid = i + 1;
+    return NO_ERROR;
+}
+
+static unsigned tid2n(USHORT tid)
+{
+    if (!tid || tid > NTID || !tid_tab[tid - 1])
+        return 0xFFFF;
+    return tid_tab[tid - 1] - 1;
+}
+
+/* Anhalten wartet, bis der Thread nicht mehr im Kernel steckt */
+static USHORT suspend(unsigned n)
+{
+    unsigned k, r;
+    for (k = 0; k < 250; k++) {
+        r = F(FAPI_THREAD, THREAD_SUSPEND, n, 0);
+        if (r != FAPI_ERR_INUSE)
+            return r ? 309 : NO_ERROR;  /* ERROR_INVALID_THREADID          */
+        fpsleep(20);
+    }
+    return 309;
+}
+
+USHORT API DOSSUSPENDTHREAD(USHORT tid)
+{
+    unsigned n = tid2n(tid);
+    if (n == 0xFFFF || tid == os2_tid())
+        return 309;
+    return suspend(n);
+}
+
+USHORT API DOSRESUMETHREAD(USHORT tid)
+{
+    unsigned n = tid2n(tid);
+    if (n == 0xFFFF || F(FAPI_THREAD, THREAD_RESUME, n, 0))
+        return 309;
+    return NO_ERROR;
+}
+
+/* kritischer Abschnitt: alle anderen Threads anhalten */
+static unsigned crit;
+
+USHORT API DOSENTERCRITSEC(void)
+{
+    unsigned i, me = os2_tid();
+    if (crit++)
+        return NO_ERROR;
+    for (i = 0; i < NTID; i++)
+        if (tid_tab[i] && i + 1 != me &&
+            F(FAPI_THREAD, THREAD_STATE, tid_tab[i] - 1, 0))
+            suspend(tid_tab[i] - 1);
+    return NO_ERROR;
+}
+
+USHORT API DOSEXITCRITSEC(void)
+{
+    unsigned i, me = os2_tid();
+    if (!crit)
+        return 186;                     /* ERROR_CRITSEC_UNDERFLOW         */
+    if (--crit)
+        return NO_ERROR;
+    for (i = 0; i < NTID; i++)
+        if (tid_tab[i] && i + 1 != me)
+            F(FAPI_THREAD, THREAD_RESUME, tid_tab[i] - 1, 0);
+    return NO_ERROR;
+}
+
+/* ---- Abmeldeliste und Ende -------------------------------------------- */
+
+#define NEXIT 16
+static void __far *exl[NEXIT];
+static unsigned nexl, exiting, exit_code, exit_tc;
+
+/* Abmeldeliste abarbeiten (neueste zuerst) und Prozess beenden. Eine
+   Routine endet mit DosExitList(EXLST_EXIT), das landet wieder hier. */
+static void run_exit(void)
+{
+    void __far *f;
+    unsigned ds = my_ss();
+    while (nexl) {
+        f = exl[--nexl];
+        call1(f, exit_tc, ds);
+    }
+    F(FAPI_EXIT, exit_code, 0, 0);
+}
+
+static void do_exit(unsigned code, unsigned tc)
+{
+    if (!exiting) {
+        exiting = 1;
+        exit_code = code;
+        exit_tc = tc;
+    }
+    run_exit();
+}
+
+USHORT API DOSEXIT(USHORT action, USHORT code)
+{
+    if (action == 0 && os2_tid() != 1) {        /* EXIT_THREAD             */
+        F(FAPI_THREAD, THREAD_EXIT, code, 0);
+        return 0;
+    }
+    do_exit(code, 0);                           /* TC_EXIT                 */
+    return 0;
+}
+
+static void sig_update(void);
+
+USHORT API DOSEXITLIST(USHORT fn, PVOID p)
+{
+    unsigned i;
+    switch (fn & 0xFF) {
+    case 1:                                     /* EXLST_ADD               */
+        if (nexl == NEXIT)
+            return ERROR_NOT_ENOUGH_MEMORY;
+        exl[nexl++] = p;
+        sig_update();
+        return NO_ERROR;
+    case 2:                                     /* EXLST_REMOVE            */
+        for (i = 0; i < nexl && exl[i] != p; i++)
+            ;
+        if (i == nexl)
+            return ERROR_INVALID_FUNCTION;
+        for (nexl--; i < nexl; i++)
+            exl[i] = exl[i + 1];
+        sig_update();
+        return NO_ERROR;
+    case 3:                                     /* EXLST_EXIT              */
+        if (!exiting)
+            return ERROR_INVALID_FUNCTION;
+        run_exit();
+    }
+    return ERROR_INVALID_FUNCTION;
+}
+
+/* ---- Signale ---------------------------------------------------------- */
+/* OS/2: 1 SIG_CTRLC, 2 SIG_BROKENPIPE, 3 SIG_KILLPROCESS, 4 SIG_CTRLBREAK,
+   5-7 Prozessmerker A-C. Die FAPI kennt SIG_BREAK (Strg+C) und
+   SIG_SHUTDOWN; Strg+C geht an SIG_CTRLC, sonst SIG_CTRLBREAK, SHUTDOWN
+   an SIG_KILLPROCESS. */
+#define SIGA_KILL    0
+#define SIGA_IGNORE  1
+#define SIGA_ACCEPT  2
+#define SIGA_ERROR   3
+#define SIGA_ACK     4
+
+static void __far *sh_fn[8];
+static unsigned char sh_act[8];
+
+static void sig_tramp(unsigned sig);
+
+static unsigned accepted(unsigned s)
+{
+    return sh_act[s] == SIGA_ACCEPT && sh_fn[s];
+}
+
+/* Anmeldung bei der FAPI nach dem Stand der Tabelle */
+static void sig_update(void)
+{
+    unsigned m = 0;
+    if (accepted(1) || accepted(4) || nexl ||
+        (sh_act[1] == SIGA_IGNORE && (accepted(3) || nexl)))
+        m |= SIG_BREAK;
+    if (accepted(3) || nexl)
+        m |= SIG_SHUTDOWN;
+    if (m)
+        F(FAPI_SETSIGHANDLER, (unsigned)sig_tramp, m, 0);
+    else if (sh_act[1] == SIGA_IGNORE || sh_act[1] == SIGA_ERROR)
+        F(FAPI_SETSIGHANDLER, 0, SIG_IGNORE, 0);
+    else
+        F(FAPI_SETSIGHANDLER, 0, 0, 0);
+}
+
+/* Weiche: der Kernel springt mit AX = Signal hierher (DS = diese DLL,
+   Stapel des Programms) und erwartet am Ende FAPI_SIGRETURN */
+static void sig_tramp(unsigned sig)
+{
+    unsigned s = 0;
+    if (!exiting) {
+        if (sig == SIG_BREAK) {
+            s = accepted(1) ? 1 : accepted(4) ? 4 : 0;
+            if (!s && sh_act[1] != SIGA_IGNORE && sh_act[1] != SIGA_ERROR)
+                do_exit(255, 3);        /* TC_KILLPROCESS, wie Strg+C  */
+        } else if (sig == SIG_SHUTDOWN) {
+            s = accepted(3) ? 3 : 0;
+            if (!s)
+                do_exit(255, 3);
+        }
+        if (s)
+            call2(sh_fn[s], 0, s, my_ss());
+    }
+    F(FAPI_SIGRETURN, 0, 0, 0);
+}
+
+USHORT API DOSSETSIGHANDLER(PVOID fn, PVOID __far *prev, PUSHORT pact,
+                            USHORT act, USHORT sig)
+{
+    if (!sig || sig > 7)
+        return ERROR_INVALID_SIGNAL_NUMBER;
+    if (act == SIGA_ACK)                /* nichts zurueckhalten (Stufe 4)  */
+        return NO_ERROR;
+    if (act > SIGA_ACK || (act == SIGA_ACCEPT && !fn))
+        return ERROR_INVALID_PARAMETER;
+    if (prev)
+        *prev = sh_fn[sig];
+    if (pact)
+        *pact = sh_act[sig];
+    sh_fn[sig] = act == SIGA_ACCEPT ? fn : 0;
+    sh_act[sig] = (UCHAR)act;
+    sig_update();
+    return NO_ERROR;
+}
+
+USHORT API DOSKILLPROCESS(USHORT action, USHORT pid)
+{
+    (void)action;
+    if (!pid || F(FAPI_PROC, PROC_KILL, pid - 1, 0))
+        return ERROR_INVALID_PROCID;
+    return NO_ERROR;
+}
+
+/* ---- Semaphoren ------------------------------------------------------- */
+/* Kennung: RAM-Semaphore = Fernzeiger auf das Doppelwort (wie OS/2),
+   Systemsemaphore = Wert aus FAPI SEM_CREATE/OPEN (Selektor 0) */
+
+static struct fapi_sem sm;
+static struct fapi_muxsem mx;
+static char sname[FAPI_PATHLEN];
+
+static USHORT semerr(unsigned r)
+{
+    switch (r) {
+    case 0:                 return NO_ERROR;
+    case 1:                 return ERROR_SEM_OWNER_DIED;
+    case FAPI_ERR_TIMEOUT:  return ERROR_SEM_TIMEOUT;
+    case FAPI_ERR_INTR:     return ERROR_INTERRUPT;
+    case FAPI_ERR_DENIED:   return ERROR_EXCL_SEM_ALREADY_OWNED;
+    case FAPI_ERR_EXIST:    return ERROR_ALREADY_EXISTS;
+    case FAPI_ERR_FULL:     return ERROR_TOO_MANY_SEMAPHORES;
+    case FAPI_ERR_INUSE:    return ERROR_SEM_IS_SET;
+    }
+    return ERROR_INVALID_HANDLE;
+}
+
+static int getname(PSZ s)
+{
+    unsigned i;
+    for (i = 0; i < sizeof(sname); i++)
+        if ((sname[i] = s[i]) == 0)
+            return 0;
+    return 1;
+}
+
+static USHORT semop(unsigned op, PVOID h, LONG ms)
+{
+    sm.sem = (ULONG)h;
+    sm.ms = (ULONG)ms;
+    return semerr(F(FAPI_SEM, op, OWN(&sm), 0));
+}
+
+USHORT API DOSCREATESEM(USHORT noexcl, PULONG ph, PSZ name)
+{
+    unsigned r;
+    if (getname(name))
+        return ERROR_INVALID_NAME;
+    sm.ms = noexcl ? 0 : SEM_EXCL;
+    r = F(FAPI_SEM, SEM_CREATE, OWN(&sm), OWN(sname));
+    if (r == FAPI_ERROR)
+        return ERROR_INVALID_NAME;
+    if (!r)
+        *ph = sm.sem;
+    return semerr(r);
+}
+
+USHORT API DOSOPENSEM(PULONG ph, PSZ name)
+{
+    unsigned r;
+    if (getname(name))
+        return ERROR_INVALID_NAME;
+    r = F(FAPI_SEM, SEM_OPEN, OWN(&sm), OWN(sname));
+    if (r == FAPI_ERROR)
+        return ERROR_SEM_NOT_FOUND;
+    if (!r)
+        *ph = sm.sem;
+    return semerr(r);
+}
+
+USHORT API DOSCLOSESEM(PVOID h)          { return semop(SEM_CLOSE, h, 0); }
+USHORT API DOSSEMSET(PVOID h)            { return semop(SEM_SET, h, 0); }
+USHORT API DOSSEMCLEAR(PVOID h)          { return semop(SEM_CLEAR, h, 0); }
+USHORT API DOSSEMWAIT(PVOID h, LONG ms)  { return semop(SEM_WAIT, h, ms); }
+USHORT API DOSSEMSETWAIT(PVOID h, LONG ms) { return semop(SEM_SETWAIT, h, ms); }
+USHORT API DOSSEMREQUEST(PVOID h, LONG ms) { return semop(SEM_REQUEST, h, ms); }
+
+/* MUXSEMLIST: Anzahl, dann je { Wort 0, Kennung } */
+USHORT API DOSMUXSEMWAIT(PUSHORT idx, PVOID list, LONG ms)
+{
+    USHORT __far *l = (USHORT __far *)list;
+    unsigned i, r;
+    if (!l[0] || l[0] > FAPI_MUXSEM_MAX)
+        return ERROR_INVALID_PARAMETER;
+    mx.n = l[0];
+    mx.ms = (ULONG)ms;
+    for (i = 0; i < mx.n; i++)
+        mx.sem[i] = *(ULONG __far *)(l + 2 + i * 3);
+    r = F(FAPI_SEM, SEM_MUXWAIT, OWN(&mx), 0);
+    if (!r)
+        *idx = mx.index;
+    return semerr(r);
+}
+
+/* Schnelle RAM-Semaphore: { cb, pid, tid, cUsage, client, sem } */
+struct fsram {
+    USHORT cb, pid, tid, use, client;
+    ULONG  sem;
+};
+
+USHORT API DOSFSRAMSEMREQUEST(PVOID p, LONG ms)
+{
+    struct fsram __far *f = (struct fsram __far *)p;
+    USHORT par, pid = os2_pid(&par), tid = os2_tid(), r;
+    if (f->use && f->pid == pid && f->tid == tid) {
+        f->use++;
+        return NO_ERROR;
+    }
+    r = semop(SEM_REQUEST, &f->sem, ms);
+    if (r)
+        return r;
+    if (!f->sem)                        /* die FAPI nimmt sie mit REQUEST  */
+        f->sem = 1;
+    f->pid = pid;
+    f->tid = tid;
+    f->use = 1;
+    return NO_ERROR;
+}
+
+USHORT API DOSFSRAMSEMCLEAR(PVOID p)
+{
+    struct fsram __far *f = (struct fsram __far *)p;
+    if (!f->use)
+        return ERROR_NOT_OWNER;
+    if (--f->use)
+        return NO_ERROR;
+    f->pid = f->tid = 0;
+    return semop(SEM_CLEAR, &f->sem, 0);
+}
+
+/* ---- Module ----------------------------------------------------------- */
+
+static struct fapi_procaddr pa;
+static USHORT hmod;
+
+USHORT API DOSLOADMODULE(PSZ fail, USHORT cbfail, PSZ name, PUSHORT ph)
+{
+    unsigned r, i;
+    if (getname(name))
+        return ERROR_INVALID_NAME;
+    r = F(FAPI_MODULE, MODULE_LOAD, OWN(sname), OWN(&hmod));
+    if (!r) {
+        *ph = hmod;
+        return NO_ERROR;
+    }
+    if (fail && cbfail) {               /* Name des fehlenden Moduls       */
+        for (i = 0; i + 1 < cbfail && sname[i]; i++)
+            fail[i] = sname[i];
+        fail[i] = 0;
+    }
+    return r == FAPI_ERR_FULL ? ERROR_NOT_ENOUGH_MEMORY :
+           r == FAPI_ERR_DENIED ? ERROR_INVALID_FUNCTION : ERROR_FILE_NOT_FOUND;
+}
+
+USHORT API DOSFREEMODULE(USHORT h)
+{
+    return F(FAPI_MODULE, MODULE_FREE, h, 0) ? ERROR_INVALID_HANDLE : NO_ERROR;
+}
+
+/* Name als Zeichenkette, "#123" oder Selektor 0 mit der Ordinalzahl */
+USHORT API DOSGETPROCADDR(USHORT h, PSZ name, PVOID __far *pfn)
+{
+    unsigned i, o = 0;
+    pa.mod = h;
+    pa.name[0] = 0;
+    if (!FP_SEG(name))
+        o = FP_OFF(name);
+    else if (name[0] == '#') {
+        for (i = 1; name[i] >= '0' && name[i] <= '9'; i++)
+            o = o * 10 + (name[i] - '0');
+    } else {
+        for (i = 0; i < sizeof(pa.name) - 1 && name[i]; i++)
+            pa.name[i] = name[i];
+        if (name[i])
+            return ERROR_PROC_NOT_FOUND;
+        pa.name[i] = 0;
+    }
+    pa.ord = o;
+    if (F(FAPI_MODULE, MODULE_PROCADDR, OWN(&pa), 0))
+        return ERROR_PROC_NOT_FOUND;
+    *pfn = MK_FP(pa.sel, pa.off);
+    return NO_ERROR;
+}
+
+USHORT API DOSGETMODNAME(USHORT h, USHORT cb, PSZ buf)
+{
+    unsigned i;
+    if (F(FAPI_MODULE, MODULE_NAME, h, OWN(sname)))
+        return ERROR_INVALID_HANDLE;
+    for (i = 0; sname[i]; i++)
+        ;
+    if (i >= cb)
+        return ERROR_BAD_LENGTH;
+    for (i = 0; (buf[i] = sname[i]) != 0; i++)
+        ;
+    return NO_ERROR;
+}
+
+/* ---- Gemeinsame Segmente, Pipes ---------------------------------------- */
+
+static USHORT shrerr(unsigned r, USHORT allg)
+{
+    return r == FAPI_ERR_EXIST ? ERROR_ALREADY_EXISTS :
+           r == FAPI_ERR_FULL ? ERROR_NOT_ENOUGH_MEMORY : allg;
+}
+
+USHORT API DOSALLOCSHRSEG(USHORT size, PSZ name, PSEL sel)
+{
+    unsigned r;
+    if (getname(name))
+        return ERROR_INVALID_NAME;
+    r = F(FAPI_SHRSEG, SHRSEG_ALLOC, size, OWN(sname));
+    if (r >= FAPI_ERR_FIRST)
+        return shrerr(r, ERROR_INVALID_NAME);
+    *sel = r;
+    return NO_ERROR;
+}
+
+USHORT API DOSGETSHRSEG(PSZ name, PSEL sel)
+{
+    unsigned r;
+    if (getname(name))
+        return ERROR_INVALID_NAME;
+    r = F(FAPI_SHRSEG, SHRSEG_GET, 0, OWN(sname));
+    if (r >= FAPI_ERR_FIRST)
+        return shrerr(r, ERROR_FILE_NOT_FOUND);
+    *sel = r;
+    return NO_ERROR;
+}
+
+USHORT API DOSGIVESEG(USHORT sel, USHORT pid, PSEL rsel)
+{
+    unsigned r;
+    if (!pid)
+        return ERROR_INVALID_PROCID;
+    r = F(FAPI_SHRSEG, SHRSEG_GIVE, sel, pid - 1);
+    if (r >= FAPI_ERR_FIRST)
+        return shrerr(r, ERROR_INVALID_PARAMETER);
+    *rsel = r;
+    return NO_ERROR;
+}
+
+/* DosGiveSeg hat den Selektor beim Empfaenger schon eingetragen */
+USHORT API DOSGETSEG(USHORT sel)
+{
+    (void)sel;
+    return NO_ERROR;
+}
+
+static unsigned pp[2];
+
+USHORT API DOSMAKEPIPE(PUSHORT rd, PUSHORT wr, USHORT size)
+{
+    unsigned r;
+    (void)size;
+    r = F(FAPI_PIPE, OWN(pp), 0, 0);
+    if (r)
+        return os2_err(r, ERROR_TOO_MANY_OPEN_FILES);
+    *rd = pp[0];
+    *wr = pp[1];
+    return NO_ERROR;
+}

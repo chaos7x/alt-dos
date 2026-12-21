@@ -60,7 +60,10 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   Stufe 2/3 auch QUECALLS.DLL und SESMGR.DLL (system()/spawn der
   Watcom-Laufzeit, Test `\DEMO\CLIBTEST`) und gebundene Programme
   (Family API) nativ – fehlt eine DLL oder Funktion, läuft ihr DOS-Teil
-  in der Box; `BOUND=BOX` in CONFIG.SYS nimmt immer die Box
+  in der Box; `BOUND=BOX` in CONFIG.SYS nimmt immer die Box; seit Stufe 4
+  Threads, Signale (Strg+C), Abmeldeliste, Semaphoren, Module zur
+  Laufzeit, gemeinsame Segmente, Pipes und die Maus (Test
+  `\DEMO\OS2THR`)
 - Semaphoren wie OS/2 1.x (ab 6.5): RAM-Semaphoren (ein Doppelwort im
   Programm) und Systemsemaphoren `\SEM\name` zwischen Programmen, mit
   Frist, Besitzer und Zähler (DosSemRequest), Warten auf eine von mehreren

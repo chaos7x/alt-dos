@@ -91,4 +91,8 @@ void __far __loadds os2_missing(unsigned ord);
 
 unsigned os2_strlen(const char __far *s);
 
+/* DOSCALLS: PID (Taskplatz + 1) und TID (1 = erster Thread) */
+USHORT os2_pid(USHORT __far *parent);
+USHORT os2_tid(void);
+
 #endif

@@ -43,13 +43,6 @@ static USHORT perr(unsigned r)
 
 /* ---- Prozess ---------------------------------------------------------- */
 
-USHORT API DOSEXIT(USHORT action, USHORT code)
-{
-    (void)action;                       /* ein Thread je Prozess (Stufe 1) */
-    F(FAPI_EXIT, code, 0, 0);
-    return 0;
-}
-
 USHORT API DOSGETVERSION(PUSHORT v)
 {
     *v = 0x0A1E;                        /* 10.30 = OS/2 1.3                */
@@ -96,7 +89,7 @@ USHORT API DOSSCANENV(PSZ name, PSZ __far *val)
 static struct fapi_proc pi;
 
 /* Platz des eigenen Tasks in der Prozessliste -> PID (Platz + 1) */
-static USHORT mypid(USHORT __far *parent)
+USHORT os2_pid(USHORT __far *parent)
 {
     unsigned i;
     for (i = 0; i < 128; i++) {
@@ -114,8 +107,8 @@ static USHORT mypid(USHORT __far *parent)
 USHORT API DOSGETPID(PUSHORT p)        /* PIDINFO: pid, tid, pidParent    */
 {
     USHORT par;
-    p[0] = mypid(&par);
-    p[1] = 1;
+    p[0] = os2_pid(&par);
+    p[1] = os2_tid();
     p[2] = par;
     return NO_ERROR;
 }
@@ -171,8 +164,6 @@ USHORT API DOSEXECPGM(PSZ fail, SHORT cbfail, USHORT flags, PSZ args,
 
 USHORT API DOSERROR(USHORT f)          { (void)f; return NO_ERROR; }
 USHORT API DOSHOLDSIGNAL(USHORT f)     { (void)f; return NO_ERROR; }
-USHORT API DOSENTERCRITSEC(void)       { return NO_ERROR; }
-USHORT API DOSEXITCRITSEC(void)        { return NO_ERROR; }
 USHORT API DOSSETMAXFH(USHORT n)       { (void)n; return NO_ERROR; }
 USHORT API DOSSETVERIFY(USHORT f)      { (void)f; return NO_ERROR; }
 USHORT API DOSBUFRESET(USHORT h)       { (void)h; return NO_ERROR; }
@@ -180,25 +171,6 @@ USHORT API DOSBUFRESET(USHORT h)       { (void)h; return NO_ERROR; }
 USHORT API DOSQVERIFY(PUSHORT f)
 {
     *f = 0;
-    return NO_ERROR;
-}
-
-/* Strg+C wie bisher; die Anmeldung merkt sich nichts (Stufe 1) */
-USHORT API DOSSETSIGHANDLER(PVOID fn, PVOID __far *prev, PUSHORT pact,
-                            USHORT act, USHORT sig)
-{
-    (void)fn; (void)act; (void)sig;
-    if (prev)
-        *prev = 0;
-    if (pact)
-        *pact = 0;
-    return NO_ERROR;
-}
-
-/* Abmeldeliste: angenommen, aber nicht aufgerufen (Stufe 1) */
-USHORT API DOSEXITLIST(USHORT fn, PVOID p)
-{
-    (void)fn; (void)p;
     return NO_ERROR;
 }
 
@@ -320,10 +292,10 @@ static void fill_info(void)
     *(unsigned short __far *)(g + 32) = 32;      /* Zeitscheibe min, max  */
     *(unsigned short __far *)(g + 34) = 32;
     *(unsigned short __far *)(g + 36) = F(FAPI_QCURDISK, 0, 0, 0) + 1;  /* Start-LW (Naeherung) */
-    l[0] = mypid(&par);                 /* pidCurrent                      */
+    l[0] = os2_pid(&par);                /* pidCurrent                      */
     l[1] = par;
     l[2] = 0x0200;                      /* Prioritaet                      */
-    l[3] = 1;                           /* tidCurrent                      */
+    l[3] = os2_tid();                   /* tidCurrent                      */
     l[4] = 0;                           /* sgCurrent                       */
     l[5] = 0;                           /* rfProcStatus                    */
     l[6] = 1;                           /* fForeground                     */

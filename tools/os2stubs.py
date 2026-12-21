@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """OS/2-1.x-Schicht (docs/OS2-1X.md): Exportliste und Stummel einer DLL.
 
-    os2stubs.py MODUL os2/ordinals.txt quelle.c stummel.asm exporte.lnk
+    os2stubs.py MODUL os2/ordinals.txt quelle.c[,quelle2.c] stummel.asm exporte.lnk
 
 Liest aus os2/ordinals.txt alle Funktionen von MODUL. Was quelle.c als
 `USHORT API NAME(` selbst bietet, wird nur exportiert; fuer den Rest
@@ -18,8 +18,10 @@ import sys
 
 def main():
     mod, ordf, src, asm, lnk = sys.argv[1:6]
-    have = set(re.findall(r'USHORT\s+API\s+(\w+)\s*\(',
-                          open(src, encoding='latin-1').read()))
+    have = set()
+    for f in src.split(','):
+        have |= set(re.findall(r'USHORT\s+API\s+(\w+)\s*\(',
+                               open(f, encoding='latin-1').read()))
     rows = []
     for line in open(ordf, encoding='latin-1'):
         line = line.split('#', 1)[0].split()

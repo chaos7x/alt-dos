@@ -650,16 +650,22 @@ O2DLLS=""
 for o2m in doscalls viocalls kbdcalls moucalls nls msg quecalls sesmgr; do
     o2M=$(echo $o2m | tr a-z A-Z)
     wcc $O2FLAGS -fo=$B/os2_$o2m.o os2/$o2m.c
-    python3 tools/os2stubs.py $o2M os2/ordinals.txt os2/$o2m.c $B/os2_${o2m}_s.asm $B/os2_$o2m.exp
+    o2src=os2/$o2m.c; o2obj=$B/os2_$o2m.o
+    if [ $o2m = doscalls ]; then        # Stufe 4: Threads, Signale, Semaphoren ...
+        wcc $O2FLAGS -fo=$B/os2_dosproc.o os2/dosproc.c
+        o2src=$o2src,os2/dosproc.c; o2obj=$o2obj,$B/os2_dosproc.o
+    fi
+    python3 tools/os2stubs.py $o2M os2/ordinals.txt $o2src $B/os2_${o2m}_s.asm $B/os2_$o2m.exp
     nasm -f obj -o $B/os2_${o2m}_s.o $B/os2_${o2m}_s.asm
     wlink option quiet format os2 dll name $B/$o2m.dll \
           option manyautodata, nodefaultlibs, modname=$o2M \
-          file $B/os2_$o2m.o,$B/os2_${o2m}_s.o,$B/os2lib.o @$B/os2_$o2m.exp
+          file $o2obj,$B/os2_${o2m}_s.o,$B/os2lib.o @$B/os2_$o2m.exp
     O2DLLS="$O2DLLS  $B/$o2m.dll $o2M.DLL"
 done
 # Pruefprogramm mit dem OS/2-1.x-Laufzeitsystem von Watcom (tests/os2)
 wcl -q -bt=os2 -l=os2 -i=$WATCOM/h/os21x -fo=$B/os2test.o -fe=$B/os2test.exe tests/os2/os2test.c
 wcl -q -bt=os2 -l=os2 -i=$WATCOM/h/os21x -fo=$B/clibtest.o -fe=$B/clibtest.exe tests/os2/clibtest.c
+wcl -q -s -bt=os2 -l=os2 -i=$WATCOM/h/os21x -fo=$B/os2thr.o -fe=$B/os2thr.exe tests/os2/os2thr.c
 # Test-AVI fuer MCI avivideo (MMTEST AVI, Medienwiedergabe; eigenes Bild
 # und eigener Ton, MS Video 1 - docs/MULTIMEDIA.md Stufe 4)
 python3 tools/mkavi.py $B/avitest.avi
@@ -977,7 +983,7 @@ TARGET="" TO="c:" copy_list "$HDSYS4" "DOS/SYSTEM/"
 TARGET="" TO="c:" copy_list "$HDSYS5" "DOS/SYSTEM/"
 TARGET="" TO="c:" copy_list "$HDGUI3" "DOS/"
 TARGET="" TO="c:" copy_list "$B/avitest.avi AVITEST.AVI  $B/cvtest.avi CVTEST.AVI" "DEMO/"   # nur Platte (133 KB)
-TARGET="" TO="c:" copy_list "$B/os2test.exe OS2TEST.EXE  $B/clibtest.exe CLIBTEST.EXE" "DEMO/"   # nur Platte (Diskette 2 voll)
+TARGET="" TO="c:" copy_list "$B/os2test.exe OS2TEST.EXE  $B/clibtest.exe CLIBTEST.EXE  $B/os2thr.exe OS2THR.EXE" "DEMO/"   # nur Platte (Diskette 2 voll)
 mmd c:DOS/FONTS
 TARGET="" TO="c:" copy_list "$FONTFILES" "DOS/FONTS/"
 mdir -a c: | sed 's/^/  /'
