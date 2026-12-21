@@ -355,3 +355,8 @@ Managers), passt zur Entscheidung „SMB im Ring 3“ und zur 7.x-Linie
 - Für Samba als Gegenstelle (AD-DC): `disable netbios = no`, für
   DOS-Clients über die Sitzungen `server min protocol = NT1` (Samba ab
   4.11 erlaubt sonst nur SMB2).
+- Gegen echtes Samba (smbd 4.x, `server min protocol = LANMAN1`,
+  `smb ports = 139`, QEMU über Tap): `tests/netbios/nbsmb.asm` (ADD
+  NAME, CALL `SAMBAPI<20>`, SMB1 NEGOTIATE mit LANMAN1.0/NT LM 0.12,
+  RECEIVE, HANG UP) -> alle 00h, Antwort 107 Byte `FF 'SMB' 72h`,
+  Status 0, Dialekt 1 (NT LM 0.12).
