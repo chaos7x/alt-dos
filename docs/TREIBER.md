@@ -150,6 +150,12 @@ CLAUDE.md nur noch mit Regeln und Verweisen). Text unverändert.
   Warten. Höchstens 0,4 s statt 0,9 s, mit Maus ~0,2 s. In QEMU geprüft
   (/COM1 und /COM2 mit `-serial msmouse` „Logitech, 3 Tasten“, /COM1
   ohne Maus „keine Maus gefunden“, Bewegung). Auch auf 5.x.
+  Meldung mit Grund (21.12.2026, Fund des Nutzers: serielle Maus auf dem
+  386 in 86Box nicht erkannt): „keine Maus gefunden, keine COM-Schnitt-
+  stelle vorhanden“ bzw. „…, ohne Antwort: COM1 und COM2“ (keine
+  Microsoft-/Logitech-Maus; Mouse Systems meldet sich nicht mit 'M' und
+  wird nicht unterstützt). 86Box 386DX/40, 4 MB: ohne COM-Karte, mit
+  Karte an COM1 und COM2 (IRQ 3, NE2000 gesteckt), Zeiger in der GUI.
   Busmaus (nach seriell, `/BUS`), in 86Box vom Nutzer bestätigt (wird
   erkannt; QEMU hat keine): InPort an 23Ch/238h über
   die Kennung (Basis+2 abwechselnd DEh/Version, nur lesen), Modus 11h
