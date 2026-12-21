@@ -2183,6 +2183,32 @@ sanft an die Family API von OS/2 1.x heran (Entscheidung des Nutzers,
 | `VioSetMode(0/1)`, `VioSetLines` | `VioSetMode` mit `VIOMODEINFO` | Schalter statt Struktur |
 | `KbdCharIn`, `MouReadEvent` | gleich, mit `KBDKEYINFO`/`MOUEVENTINFO` | Ergebnis in Registern |
 
+### Native API (6.7, Stufen N0–N4)
+
+Die Subsysteme – OS/2-1.x-Schicht (`os2/`), DOS-Box (`kernel/dem.c`,
+`redir.c`) und Win16/GUI (`gui/`) – nennen Kernelaufrufe nicht mehr als
+`FAPI_*`, sondern über die neutralen Namen aus `include/natapi.h`
+(21.12.2026, Entscheidung des Nutzers, Konzept `docs/NATIVE-API-6X.md`).
+Die Namen sind nur zweite Namen der FAPI-Nummern – keine neue
+Schnittstelle, kein Byte Code; alle Programme, DLLs, GUI.EXE und der
+Kernel sind bis auf den Versionstext bytegleich gebaut.
+
+- **Klassen** jedes der 117 FAPI-Aufrufe stehen in `natapi.h`: **N**
+  nativ (`NK_OPEN`, `NK_THREAD` …), **D** Dienst (`NKD_VIOWRTSTR`,
+  `NKD_AUDIO` … – Konsole, Grafik, Ton, Netz), **H** Haus (Umgebung,
+  aktuelles Laufwerk/Verzeichnis) und **V** Verwaltung (Treiber,
+  Laufwerke, Energie) bleiben `FAPI_*`. Fehler heißen `NK_E_*`,
+  `NK_ERROR`, `NK_FAILED(r)`; `include/fapi_err.h` setzt sie je
+  Subsystem um.
+- **Neue FAPI-Aufrufe** bekommen in `natapi.h` eine Klasse, sonst bricht
+  der Bau ab (`tools/nkcheck.py` in build.sh). Die Prüfung bricht auch
+  ab, wenn ein Subsystem einen N- oder D-Aufruf oder einen Fehler als
+  `FAPI_*` schreibt.
+- `tools/nkcheck.py -v` listet, welche H- und V-Aufrufe jedes Subsystem
+  noch braucht (direkt oder über die Makros aus `apps/fapi.h`) – die
+  Liste dessen, was es in 7.x selbst halten oder über die
+  Verwaltungsschnittstelle tun muss.
+
 ## Gerätetreiber
 
 Dateisystem-Module (`IFS=`) sind gleich aufgebaut, melden bei der

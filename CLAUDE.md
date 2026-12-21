@@ -542,7 +542,12 @@ Wiederaufnahme“ (`docs/TREIBER.md` „APM-Schlaf“).
   `FAPI_OS2ERR`, eine Tabelle für OS/2, Box und Win16 in
   `include/fapi_err.h` (neue `FAPI_ERR_*` dort eintragen,
   `docs/SUBSYSTEME-6X.md`), OS/2-Signaturen für FAPI-Programme in `apps/fapios2.h`
-  (`docs/FUNKTIONEN.md` „OS/2-Namen“).
+  (`docs/FUNKTIONEN.md` „OS/2-Namen“). Jeder neue Aufruf bekommt in
+  `include/natapi.h` eine Klasse (N/D/H/V, sonst bricht
+  `tools/nkcheck.py` den Bau ab); die Subsysteme (`os2/`, `kernel/dem.c`,
+  `redir.c`, `gui/`) schreiben N- und D-Aufrufe und Fehler nur als
+  `NK_*`/`NKD_*`/`NK_E_*` (native API 6.x, Stufen N0–N4 seit 21.12.2026,
+  `docs/NATIVE-API-6X.md`).
 - FAPI-Schnittstellen für Dateien müssen lange Namen und Pfade annehmen
   können (bis 260 Zeichen, wie bei OS/2), auch wenn FAT nur 8.3 kennt – der
   IFS-Treiber lehnt ab, was er nicht kann. So laufen Programme später unter
@@ -1038,4 +1043,4 @@ Was zu einer späteren Version gehört, nicht vorziehen, sondern nachfragen.
 | `docs/GRAFIK-7X.md` | 7.x: Subsysteme wie NT, Grafik ohne Kernel-GUI, Anzeigedienst, X11, Zielplattformen, Anregungen aus Impossible OS/SDK (Look aus WinUI 3, Compositor) |
 | `docs/KERNEL-7X.md` | 7.x: Anforderungen an den Kernel (neutrale API, fork/Copy-on-Write, Handles, Signale, POSIX-Dateisystem), API-Schichten (FAPI32/FAPI16, Win32/WOW, POSIX, Box), Anregungen aus Impossible OS (Aufrufnummern, Objekt-Namensraum, Übergabeblock, A/B-Start, HAL) |
 | `docs/SUBSYSTEME-6X.md` | 6.x im Vergleich mit dem 7.x-Subsystemmodell: was schon passt (FAPI, OS/2-1.x-Schicht, Box/DEM, GUI nicht im Kernel), wo es abweicht (keine native API, Win16+GUI ein Prozess), kleine Schritte für 6.x (21.12.2026); native API für 6.x als Konzept: `docs/NATIVE-API-6X.md` |
-| `docs/NATIVE-API-6X.md` | Konzept native API für 6.x (21.12.2026, nur Doku, frühestens 6.7): neutrale Teilmenge der FAPI (Klassen N/H/D/S/V), Header `natapi.h` ohne Kernelcode, Umstellung OS/2-Schicht, DEM, Win16 in Stufen N0–N6, Kosten, Nutzen für 7.x |
+| `docs/NATIVE-API-6X.md` | Native API für 6.x: neutrale Teilmenge der FAPI (Klassen N/D/H/V), Header `include/natapi.h` ohne Kernelcode, Prüfung `tools/nkcheck.py`; N0–N4 umgesetzt 21.12.2026 (OS/2-Schicht, DEM, Win16 bytegleich umgestellt), N5 Regel, N6 offen; Kosten, Nutzen für 7.x |
