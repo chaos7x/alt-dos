@@ -936,3 +936,27 @@ short API EnumProps(HWND h, DWORD proc)
     }
     return r;
 }
+
+/* aus user.c (Platz in user_TEXT) */
+/* wie Windows: ein leeres Rechteck zaehlt nicht mit (PROGMAN beginnt mit
+   SetRectEmpty und vereinigt dann seine Elemente) */
+BOOL API UnionRect(LPRECT d, const RECT FAR *a, const RECT FAR *b)
+{
+    int ea = a->left >= a->right || a->top >= a->bottom;
+    int eb = b->left >= b->right || b->top >= b->bottom;
+    RECT r;
+    if (ea && eb) {
+        d->left = d->top = d->right = d->bottom = 0;
+        return 0;
+    }
+    if (ea) { r.left = b->left; r.top = b->top; r.right = b->right; r.bottom = b->bottom; }
+    else if (eb) { r.left = a->left; r.top = a->top; r.right = a->right; r.bottom = a->bottom; }
+    else {
+        r.left = a->left < b->left ? a->left : b->left;
+        r.top = a->top < b->top ? a->top : b->top;
+        r.right = a->right > b->right ? a->right : b->right;
+        r.bottom = a->bottom > b->bottom ? a->bottom : b->bottom;
+    }
+    d->left = r.left; d->top = r.top; d->right = r.right; d->bottom = r.bottom;
+    return 1;
+}

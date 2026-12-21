@@ -2251,9 +2251,22 @@ static BYTE FAR *bpl(struct bmp FAR *b, WORD p)
    bekommt den Speicher der zuletzt geloeschten samt Inhalt (WfW und
    W3.11 gemessen, R_MSG GDI.NeuBitmap; Access 2.0 zeichnet seine
    Symbolleiste ohne fErase in eine neue Bitmap ohne Grund - sonst
-   schwarz). Ein Platz, nur Bitmaps in einem Segment. */
-static WORD bm_keep, bm_keepsz;
+   schwarz). Nur Bitmaps in einem Segment. Vier Plaetze: Access legt
+   zwischen zwei Leistenbildern kleine Bitmaps an und gibt sie frei
+   (Symbole 16x16, zweite Leiste) - mit einem Platz verdraengten die
+   das Leistenbild, die Leiste wurde wieder schwarz. */
+#define NKEEP 4
+static WORD bm_keep[NKEEP], bm_keepsz[NKEEP];   /* [NKEEP-1] = juengste */
 static BYTE bm_reuse;                   /* CreateCompatibleBitmap ruft    */
+static void bm_keepfree(void)           /* Speicher knapp: alle frei      */
+{
+    WORD k;
+    for (k = 0; k < NKEEP; k++)
+        if (bm_keep[k]) {
+            seg_del(bm_keep[k]);
+            bm_keep[k] = 0;
+        }
+}
 static void bm_segfree(struct bmp FAR *b)
 {
     WORD p;
@@ -2267,10 +2280,14 @@ static void bm_segfree(struct bmp FAR *b)
         for (p = 0; p < 4; p++)
             seg_del(BPS(b - bm)[p]);
     else {
-        if (bm_keep)
-            seg_del(bm_keep);
-        bm_keep = b->sel;
-        bm_keepsz = b->pitch * b->h * (b->np >= 8 ? 1 : b->np);
+        if (bm_keep[0])
+            seg_del(bm_keep[0]);
+        for (p = 0; p < NKEEP - 1; p++) {
+            bm_keep[p] = bm_keep[p + 1];
+            bm_keepsz[p] = bm_keepsz[p + 1];
+        }
+        bm_keep[NKEEP - 1] = b->sel;
+        bm_keepsz[NKEEP - 1] = b->pitch * b->h * (b->np >= 8 ? 1 : b->np);
     }
 }
 static HGDIOBJ bm_new(WORD w, WORD h, BYTE np)
@@ -2335,15 +2352,29 @@ static HGDIOBJ bm_new(WORD w, WORD h, BYTE np)
         }
         bm[i].used = 2;
         bm[i].sel = BPS(i)[0];
-    } else if (bm_reuse && bm_keep && bm_keepsz == (WORD)sz) {
-        bm[i].sel = bm_keep;                    /* alter Inhalt bleibt  */
-        bm_keep = 0;
     } else {
+        WORD k = bm_reuse ? NKEEP : 0;          /* juengste passende    */
+        while (k && !(bm_keep[k - 1] && bm_keepsz[k - 1] == (WORD)sz))
+            k--;
+        if (k) {
+            bm[i].sel = bm_keep[--k];           /* alter Inhalt bleibt  */
+            for (; k; k--) {
+                bm_keep[k] = bm_keep[k - 1];
+                bm_keepsz[k] = bm_keepsz[k - 1];
+            }
+            bm_keep[0] = 0;
+            goto made;
+        }
         bm[i].sel = seg_new((WORD)sz);
+        if (!bm[i].sel) {
+            bm_keepfree();
+            bm[i].sel = seg_new((WORD)sz);
+        }
         if (!bm[i].sel)
             goto fail;
         fmemset(MKFP(bm[i].sel, 0), 0, (WORD)sz);
     }
+made:
     bm[i].np = np; bm[i].w = w; bm[i].h = h; bm[i].pitch = pitch;
     o = onew(OB_BITMAP, 0, 0, i);
     if (!o) {
@@ -3493,19 +3524,7 @@ HFONT API CreateFontIndirect(void FAR *lf)
         fmemcpy(LF(OI(o)), lf, 50);
     return o;
 }
-HFONT API CreateFont(short h, short w, short e, short o, short wt, BYTE it, BYTE ul,
-                     BYTE so, BYTE cs, BYTE op, BYTE cp, BYTE q, BYTE pf, LPCSTR face)
-{
-    static BYTE l[50];
-    short *v = (short *)l;
-    fmemset((void FAR *)l, 0, 50);
-    v[0] = h; v[1] = w; v[2] = e; v[3] = o; v[4] = wt;
-    l[10] = it; l[11] = ul; l[12] = so; l[13] = cs; l[14] = op; l[15] = cp;
-    l[16] = q; l[17] = pf;
-    if (face)
-        fstrncpy((LPSTR)(l + 18), face, 32);
-    return CreateFontIndirect((void FAR *)l);
-}
+/* CreateFont: hinten in GDI2_TEXT (Platz in gdi_TEXT) */
 short pal_count(WORD hp);
 short API GetObject(HGDIOBJ o, short n, void FAR *buf)
 {
@@ -9159,4 +9178,19 @@ HWND API WindowFromDC(HDC h)
 {
     struct dcs FAR *d = dptr(h);
     return d ? d->hwnd : 0;
+}
+
+/* aus dem vorderen Teil (Platz in gdi_TEXT) */
+HFONT API CreateFont(short h, short w, short e, short o, short wt, BYTE it, BYTE ul,
+                     BYTE so, BYTE cs, BYTE op, BYTE cp, BYTE q, BYTE pf, LPCSTR face)
+{
+    static BYTE l[50];
+    short *v = (short *)l;
+    fmemset((void FAR *)l, 0, 50);
+    v[0] = h; v[1] = w; v[2] = e; v[3] = o; v[4] = wt;
+    l[10] = it; l[11] = ul; l[12] = so; l[13] = cs; l[14] = op; l[15] = cp;
+    l[16] = q; l[17] = pf;
+    if (face)
+        fstrncpy((LPSTR)(l + 18), face, 32);
+    return CreateFontIndirect((void FAR *)l);
 }

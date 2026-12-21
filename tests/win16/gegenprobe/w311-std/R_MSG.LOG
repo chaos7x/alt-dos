@@ -240,5 +240,11 @@ USER.Durch.Auswahl.MOUSEACTIVATE 1
 USER.Durch.Auswahl.LBDOWN 1
 USER.Durch.Auswahl.Liste.nichtaktiv ja
 USER.Durch.Auswahl.Fenster.aktiv ja
+USER.Durch.Bild.MOUSEACTIVATE 1
+USER.Durch.Bild.MOUSEACTIVATE.ht 7
+USER.Durch.Bild.MOUSEACTIVATE.msg 513
+USER.Durch.Bild.VSCROLL ja
+USER.Durch.Bild.Liste.nichtaktiv ja
+USER.Durch.Bild.Fenster.aktiv ja
 USER.Durch.Fenster.aktiv ja
 # Ende
