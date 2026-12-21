@@ -967,6 +967,14 @@ die Zelle der Box, vio_mou_delta gibt den Weg dazu), apps/task_conhost.c
 `mouse()` mit SetCapture. Reiner 286-Code; Box-Teil nur, wenn 5.x
 VMOUSE/VM_POS hat (sonst nur MouOpen-Programme). Prüfen: MAUSTEST/MSD
 im CONHOST-Fenster klicken.
+(116) Programm-Manager wie Windows 3.1 (main 022c883f + cc172423,
+21.12.2026): erst GUI (gui/user.c `GnSetHotKey`/`hotkey_hit` vor der
+F12-Spur in `key_event`, gui/krnl.c `GnExecDir`, gui/ddeprog.c AddItem
+mit DefDir, ENT 260, gui/native.txt hinten GnSetHotKey, GnExecDir),
+dann apps/atgui.c/h (`GuiSetHotKey`, `GuiExecDir`, WM_HOTKEY) und
+apps/task_progman.c (.GRP-Import, [Restrictions], Eigenschaftsdialog,
+Autostart; DGROUP 52 KB). Reiner 286-Code. Prüfen: PROGMAN.INI mit
+.GRP im Windows-Verzeichnis, erster Start, Strg+Alt+Taste, EditLevel=2.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
