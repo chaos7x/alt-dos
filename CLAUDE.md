@@ -1008,6 +1008,15 @@ allein in `subst_sel` (`KLOG_OFF` 0, kern.h); Pipe-Puffer `pipe_sel` in
 nur wenn 5.x die verdeckten Plätze (NHID) schon hat, sonst nur SUBST/JOIN.
 Prüfen: SUBST, JOIN, Pipe, DMESG, MEM vorher/nachher.
 
+(120) USB-DDI 1.0 und DH_KBDEVENT (main aec6d34, 21.12.2026,
+docs/USB.md): nur die Schnittstellen übernehmen, nicht die Treiber
+(UHCI/OHCI/EHCI/USBD/USBSTOR/USBHID sind 386-Code). include/usbddi.h
+unverändert; include/drv.h DH_IDCREG 44, DH_ATTACHDD 45, DH_POLL 46,
+DH_KBDEVENT 47 und struct idc_ent (Nummern frei halten); kernel/kbd.c
+`kbd_event`, kernel/net.c IDC-Tabellen, `drv_poll` in `net_poll`,
+devhlp_dispatch in kernel.c. 286-tauglich. Prüfen: bauen, Tastatur,
+Netz (net_poll) unverändert.
+
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
 dorthin baut per CI das Release `vX.Y` mit `--latest=false` („neueste“
