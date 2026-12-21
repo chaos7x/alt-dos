@@ -7883,10 +7883,9 @@ static int cfg_dupifs(const char *v)
 static int cfg_hpfs_mod(char *buf, int size)
 {
     int i;
-    if (boot_mufs)                      /* Start von HPFS, ext2/3, exFAT */
-        scopy(buf, boot_mufs == 1 ? "HPFS.IFS" : boot_mufs == 3 ? "EXFAT.IFS" :
-                   boot_mufs == 4 ? "ISO9660.IFS" : "EXT.IFS",
-              FAPI_ARGLEN);
+    if (boot_mufs && boot_mufs != 4)    /* Start von HPFS, ext2/3, exFAT; */
+        scopy(buf, boot_mufs == 1 ? "HPFS.IFS" :   /* Setup-CD wie Platte */
+                   boot_mufs == 3 ? "EXFAT.IFS" : "EXT.IFS", FAPI_ARGLEN);
     else if (!cfg_hpfs_line(size, buf, FAPI_ARGLEN))
         return 0;
     for (i = 0; i < nifsmod && !(ifsmod[i].classes & IFS_CLASS_DISK); i++)
