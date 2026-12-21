@@ -1030,6 +1030,11 @@ Abweichung.
 (GWBASIC.EXE, LICENSE, README.txt), tools/gwbasic.sh, build.sh HDMDOS5
 auf Diskette 5 bzw. \DOS\MDOS der Platte. 8086-Code, läuft auch in der
 5.x-Box. Prüfen: GWBASIC in der Box, Datei schreiben, SYSTEM.
+(123) FX-Vertreter stellt den Aufruf des Kunden zurück, bis seine
+Fernprozedur fertig ist (main 08fba1a, 21.12.2026, Office-Setup hing
+bei „Setup aktualisiert Ihr System“): gui/gsrv.c px_wait mit hold,
+px_proc merkt incall, px_batch zählt incall. Reiner GUI-Code (-2).
+Prüfen: Office-Setup aus „Programme“ mit Mausbewegung, RUNALL.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
