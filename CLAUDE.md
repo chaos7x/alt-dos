@@ -1030,3 +1030,4 @@ Was zu einer späteren Version gehört, nicht vorziehen, sondern nachfragen.
 | `docs/OS2-1X.md` | OS/2-1.x-Schicht (Konzept 21.12.2026): DOSCALLS/VIOCALLS/KBDCALLS/MOUCALLS über FAPI für OS/2-1.x- und Family-API-Programme, FamilyAPI von osFree als Vorlage, Stufen |
 | `docs/GRAFIK-7X.md` | 7.x: Subsysteme wie NT, Grafik ohne Kernel-GUI, Anzeigedienst, X11, Zielplattformen, Anregungen aus Impossible OS/SDK (Look aus WinUI 3, Compositor) |
 | `docs/KERNEL-7X.md` | 7.x: Anforderungen an den Kernel (neutrale API, fork/Copy-on-Write, Handles, Signale, POSIX-Dateisystem), API-Schichten (FAPI32/FAPI16, Win32/WOW, POSIX, Box), Anregungen aus Impossible OS (Aufrufnummern, Objekt-Namensraum, Übergabeblock, A/B-Start, HAL) |
+| `docs/SUBSYSTEME-6X.md` | 6.x im Vergleich mit dem 7.x-Subsystemmodell: was schon passt (FAPI, OS/2-1.x-Schicht, Box/DEM, GUI nicht im Kernel), wo es abweicht (keine native API, Win16+GUI ein Prozess), kleine Schritte für 6.x (21.12.2026) |
