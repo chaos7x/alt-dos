@@ -822,7 +822,8 @@ static int drv_on(const struct hwe *e)  /* Zustand in der CONFIG.SYS:  */
     }
     switch (e->cls) {
     case C_BOX:
-        return 2;
+    case C_MAUS:                        /* Maus kommt oft spaeter dazu: */
+        return 2;                       /* Zeile bleibt, sucht je Start */
     case C_IFS:
         if (same(e->name, "HPFS.IFS"))  /* Diskette 1 laedt es immer:  */
             return want_hpfs || tgt_hpfs || hpfs_vol() ? 2 : 1;  /* HPFS da? */
@@ -844,7 +845,8 @@ static void hw_names(void)              /* Anzeige der gefundenen       */
     unsigned i;
     hw_list[0] = 0;
     for (i = 0; i < nhw; i++)
-        if ((is_dev(&hw[i]) || hw[i].cls == C_PROTO) && drv_on(&hw[i])) {
+        if ((is_dev(&hw[i]) || hw[i].cls == C_PROTO) && drv_on(&hw[i]) &&
+            (hw[i].cls != C_MAUS || drv_loaded(hw[i].name))) {
             if (hw_list[0])
                 scat(hw_list, ", ", sizeof(hw_list));
             scat(hw_list, hw[i].name, sizeof(hw_list));

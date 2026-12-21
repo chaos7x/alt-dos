@@ -203,6 +203,7 @@ static int looks_like_uart(unsigned b)
    Schluss, sobald eine Maus geantwortet hat. -> Port-Index, Tasten in *nb;
    -1 = keine. Ports ohne Maus bekommen DTR/RTS wieder weg. */
 static unsigned probe_nb;                /* Tasten der gefundenen Maus   */
+static unsigned char com_seen;           /* Bit i: an COM i+1 ist ein UART */
 
 #pragma code_seg("ITEXT", "ICODE")   /* nur beim Start */
 static int probe_all(unsigned m)
@@ -217,6 +218,7 @@ static int probe_all(unsigned m)
             m &= ~(1u << i);
             continue;
         }
+        com_seen |= (unsigned char)(1u << i);
         b = com_port[i];
         outp(IER(b), 0x00);             /* keine Interrupts             */
         outp(LCR(b), 0x80);             /* DLAB                         */
@@ -475,6 +477,7 @@ static void init(void)
         only = 3;
     base = 0;
     bus = 0;
+    com_seen = 0;
     pn = 0;
     btn = 0;
     if (only < 0 || only == 2) {        /* zuerst PS/2                  */
@@ -525,7 +528,21 @@ static void init(void)
         return;
     }
     if (!base) {
-        dputs("  MOUSE.SYS: keine Maus gefunden\n");
+        /* Welche COM-Ports da sind, gehoert zur Meldung: ohne Schnittstelle
+           (abgeschaltet, Karte fehlt - neuere 86Box-Staende) hilft kein
+           Umstecken der Maus. */
+        p = scat(line, "  MOUSE.SYS: keine Maus gefunden");
+        if (only < 2) {
+            if (!com_seen)
+                p = scat(p, only < 0 ? ", keine COM-Schnittstelle vorhanden" :
+                                       ", COM-Schnittstelle nicht vorhanden");
+            else {
+                p = scat(p, ", ohne Antwort: COM");
+                p = scat(p, com_seen == 3 ? "1 und COM2" : com_seen == 1 ? "1" : "2");
+            }
+        }
+        scat(p, "\n");
+        dputs(line);
         r->status = DRV_ERR_NODEV;
         return;
     }

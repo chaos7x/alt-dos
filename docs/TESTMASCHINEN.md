@@ -59,6 +59,13 @@ AWE32 „OPL2“ (behoben, s. AWE). Tippen (Vorschlag des Nutzers): zuerst
 `keyb us` (über typ.py mit deutscher Zuordnung: y/z vertauscht), danach
 `xdotool type` direkt – alle Zeichen inkl. \ | * " kommen richtig an.
 
+COM-Schnittstellen sind in neueren 86Box-Ständen eine eigene Karte
+(21.12.2026): Boards ohne eingebaute (z. B. `asus386`) brauchen im
+Abschnitt `[Ports (COM & LPT)]` `serial_board = ibm_at_serial_16450`
+(Einstellungen, Anschlüsse), sonst gibt es weder COM1 noch COM2 und eine
+serielle Maus (`mouse_type = msserial`) bleibt ohne Wirkung. Ältere
+Konfigurationen werden beim Umstieg nicht ergänzt.
+
 Untergrenze in 86Box (vom Nutzer, 15.11.2026): `86box/386dx.cfg` (ASUS
 ISA-386C `asus386`, 386DX/40, 4 MB, 387, Cirrus GD5434 ISA, AHA-154xC
 mit atdos-hd.img an ID 0, AWE32) und `86box/386sx.cfg` (`arb1374`,
