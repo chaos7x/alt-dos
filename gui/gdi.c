@@ -2246,6 +2246,13 @@ static BYTE FAR *bpl(struct bmp FAR *b, WORD p)
         return MKFP(BPS(b - bm)[p], 0);
     return MKFP(b->sel, p * b->pitch * b->h);
 }
+/* wie Windows 3.1: eine neue kompatible Bitmap gleicher Groesse
+   bekommt den Speicher der zuletzt geloeschten samt Inhalt (WfW und
+   W3.11 gemessen, R_MSG GDI.NeuBitmap; Access 2.0 zeichnet seine
+   Symbolleiste ohne fErase in eine neue Bitmap ohne Grund - sonst
+   schwarz). Ein Platz, nur Bitmaps in einem Segment. */
+static WORD bm_keep, bm_keepsz;
+static BYTE bm_reuse;                   /* CreateCompatibleBitmap ruft    */
 static void bm_segfree(struct bmp FAR *b)
 {
     WORD p;
@@ -2258,8 +2265,12 @@ static void bm_segfree(struct bmp FAR *b)
     } else if (b->used == 2)
         for (p = 0; p < 4; p++)
             seg_del(BPS(b - bm)[p]);
-    else
-        seg_del(b->sel);
+    else {
+        if (bm_keep)
+            seg_del(bm_keep);
+        bm_keep = b->sel;
+        bm_keepsz = b->pitch * b->h * (b->np >= 8 ? 1 : b->np);
+    }
 }
 static HGDIOBJ bm_new(WORD w, WORD h, BYTE np)
 {
@@ -2323,6 +2334,9 @@ static HGDIOBJ bm_new(WORD w, WORD h, BYTE np)
         }
         bm[i].used = 2;
         bm[i].sel = BPS(i)[0];
+    } else if (bm_reuse && bm_keep && bm_keepsz == (WORD)sz) {
+        bm[i].sel = bm_keep;                    /* alter Inhalt bleibt  */
+        bm_keep = 0;
     } else {
         bm[i].sel = seg_new((WORD)sz);
         if (!bm[i].sel)
@@ -5888,7 +5902,11 @@ HBITMAP API CreateCompatibleBitmap(HDC h, short w, short hh)
 {
     struct dcs FAR *d = dptr(h);
     struct bmp FAR *b = d && d->mem ? bptr(d->bmo) : 0;
-    return bm_new(w, hh, (BYTE)(b && b->np == 1 ? 1 : NPC));
+    HGDIOBJ o;
+    bm_reuse = 1;
+    o = bm_new(w, hh, (BYTE)(b && b->np == 1 ? 1 : NPC));
+    bm_reuse = 0;
+    return o;
 }
 HBITMAP API CreateDiscardableBitmap(HDC h, short w, short hh)
 {
