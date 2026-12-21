@@ -1060,6 +1060,8 @@ os2_pid/os2_tid, tests/os2/os2thr.c (nur Platte). Reine DLL-Seite, kein
 Kernel. 5.x hat keine Threads: DosCreateThread meldet dort Fehler (im
 Test erwartet), Rest wie main. Prüfen: \DEMO\OS2THR ausser den
 Thread-Zeilen.
+(127) main e90372f7: DOSCALLS DosSetFileInfo/DosSetPathInfo (Pfad je
+Handle, Datum beim Schliessen), DosQFileInfo mit Datum. Nur os2/doscalls.c.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
