@@ -5,10 +5,12 @@
 Aufruf: mkhw.py treiber.def CONFIG.SYS-Vorlage ausgabeverzeichnis [build.sh]
 
 Die Vorlage ist die CONFIG.SYS des Repositorys mit den Marken
-"REM @TREIBER name@"; jede Marke wird durch den Abschnitt name ersetzt.
+"REM @TREIBER name@"; jede Marke wird durch den Abschnitt name ersetzt,
+@VERSION@ durch die Versionsnummer aus der Datei VERSION neben der Vorlage.
 Mit build.sh prueft das Skript, dass jeder Treiber dort gebaut wird.
 Bricht bei jedem Fehler ab (Rueckgabe 1).
 """
+import os
 import re
 import sys
 
@@ -138,7 +140,13 @@ def main():
                        % e["name"])
 
     with open(vorl, encoding="latin-1") as f:
-        v = f.read().split("\n")
+        v = f.read()
+    with open(os.path.join(os.path.dirname(vorl), "VERSION"),
+              encoding="latin-1") as f:
+        ver = f.readline().strip()
+    if "@VERSION@" not in v:
+        fehler(vorl, 0, "Marke @VERSION@ fehlt")
+    v = v.replace("@VERSION@", ver).split("\n")
     out = []
     benutzt = set()
     for nr, z in enumerate(v, 1):
