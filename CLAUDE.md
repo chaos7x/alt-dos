@@ -1053,6 +1053,13 @@ os2/quecalls.c, os2/sesmgr.c, DosQAppType in doscalls.c,
 tests/os2/clibtest.c, build.sh (Liste der DLLs, CLIBTEST nur Platte).
 Prüfen: \DEMO\CLIBTEST alle Zeilen wie auf main, gebundenes Programm
 nativ und mit fehlender DLL (Box).
+(126) OS/2-1.x-Schicht Stufe 4 (main c2636b06, 21.12.2026): os2/dosproc.c
+(in DOSCALLS gelinkt, build.sh o2src/o2obj, tools/os2stubs.py mit
+Komma-Liste), MOUCALLS ueber FAPI_MOUOPEN/READEVENT/SHOWPTR, os2dll.h
+os2_pid/os2_tid, tests/os2/os2thr.c (nur Platte). Reine DLL-Seite, kein
+Kernel. 5.x hat keine Threads: DosCreateThread meldet dort Fehler (im
+Test erwartet), Rest wie main. Prüfen: \DEMO\OS2THR ausser den
+Thread-Zeilen.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
