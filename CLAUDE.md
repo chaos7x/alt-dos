@@ -975,6 +975,15 @@ dann apps/atgui.c/h (`GuiSetHotKey`, `GuiExecDir`, WM_HOTKEY) und
 apps/task_progman.c (.GRP-Import, [Restrictions], Eigenschaftsdialog,
 Autostart; DGROUP 52 KB). Reiner 286-Code. Prüfen: PROGMAN.INI mit
 .GRP im Windows-Verzeichnis, erster Start, Strg+Alt+Taste, EditLevel=2.
+(117) Setup-CD wie NT/2000 (main 924fd54, 21.12.2026): boot/cdboot.asm
+(El Torito ohne Emulation, ISO 9660 als Micro-FSD bei B200h, ist schon
+286-Code), kernel/preload.c `boot_mufs` 4 (Ersatz-BPB "CD" bei Byte 54,
+ISO9660.IFS vorladen), kernel.c find_boot_vol (PVD Byte 80/821), kein
+bios_attach/vol_move bei 4, ks_20c, TEMP; apps/task_setup.c `on_cd`/`sub`
+(\DISK2..\DISKn), SETUP in LFNAPPS; tools/mkiso.py, build.sh
+atdos-cd.iso, CI. Auf 5.x gibt es keinen INT-13h-Rückfall – nichts zu
+überspringen. Prüfen: QEMU -cdrom -boot d mit leerer Platte bis zum Start
+von Platte; der SCAT startet nicht von CD (dort SETUP D: von Diskette 1).
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
