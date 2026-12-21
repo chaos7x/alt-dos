@@ -7874,8 +7874,8 @@ static int cfg_dupifs(const char *v)
 static int cfg_hpfs_mod(char *buf, int size)
 {
     int i;
-    if (boot_hpfs)                      /* Start von HPFS oder Setup-CD */
-        scopy(buf, boot_hpfs == 4 ? "ISO9660.IFS" : "HPFS.IFS", FAPI_ARGLEN);
+    if (boot_hpfs == 1)                 /* Start von HPFS; Setup-CD (4)  */
+        scopy(buf, "HPFS.IFS", FAPI_ARGLEN);  /* wie Platte: IFS=HPFS.IFS */
     else if (!cfg_hpfs_line(size, buf, FAPI_ARGLEN))
         return 0;
     for (i = 0; i < nifsmod && !(ifsmod[i].classes & IFS_CLASS_DISK); i++)

@@ -70,6 +70,11 @@ Setup-CD (21.12.2026, Wunsch des Nutzers): `atdos-cd.iso` wie auf
 `boot_hpfs` 1 HPFS bzw. 4 Setup-CD (auf `main` `boot_mufs`). Geprüft in
 QEMU (Start von CD, Einrichten auf FAT16, Start von Platte, `fsck.fat`
 sauber) und 86Box P3B-F (Start von der ATAPI-CD bis zum Setup).
+Fund des Nutzers (86Box, AIC7XXX, HPFS auf Einheit 0, FAT16 auf
+Einheit 1): beim Start von CD wurde HPFS E: statt C: – der Kernel lud
+vorab ISO9660.IFS statt der aktiven Zeile `IFS=HPFS.IFS`; jetzt gilt
+beim CD-Start dieselbe Regel wie beim Plattenstart (QEMU nachgestellt,
+vorher C: FAT, danach C: HPFS).
 
 AT-DOS 6.5 zur Prüfung (Entscheidung des Nutzers, 01.12.2026: „Mach erst
 einmal die 6.5 zum Test fertig“): Titel/VER „AT-DOS 6.5“, `FAPI_VERSION`
