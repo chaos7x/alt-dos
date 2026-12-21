@@ -250,10 +250,11 @@ static unsigned run(const char *name, const char *a)
    Platte und sind die ersten 440 Byte des MBR leer (Tabelle von einem
    anderen Werkzeug als FDISK), startet die Platte nach dem Setup nicht.
    Setup fragt und laesst FDISK /MBR den Startcode schreiben - die
-   Partitionstabelle bleibt. Vor dem Kopieren: noch nichts offen. */
+   Partitionstabelle bleibt. Ist keine Partition aktiv, setzt Setup das
+   Ziel aktiv (ohne Frage; eine aktive bleibt, wie sie ist). Vor dem Kopieren: noch nichts offen. */
 static void mbr_check(void)
 {
-    unsigned h, i, k, hit = 0;
+    unsigned h, i, k, hit = 0, part = 0;
     unsigned char *mbr = buf + 512, *bs = buf + 1024;
     unsigned long pos;
     h = DosOpenDrive(dst, DRV_OPEN_READ);       /* Startsektor des Ziels */
@@ -270,6 +271,7 @@ static void mbr_check(void)
     if (!DosSeek(h, &pos) && DosRead(h, mbr, 512) == 512 &&
         mbr[510] == 0x55 && mbr[511] == 0xAA)
         for (i = 0; i < 4 && !hit; i++) {   /* Ziel = Partition i?      */
+            part = i;
             pos = *(unsigned long *)(mbr + 446 + i * 16 + 8);
             if (!mbr[446 + i * 16 + 4] || !pos || DosSeek(h, &pos) ||
                 DosRead(h, bs, 512) != 512)
@@ -282,6 +284,22 @@ static void mbr_check(void)
     DosClose(h);
     if (!hit)
         return;                         /* nicht auf der ersten Platte  */
+    for (i = 0; i < 4 && !(mbr[446 + i * 16] & 0x80); i++)
+        ;
+    if (i == 4) {                       /* keine aktiv: Ziel aktiv setzen */
+        h = DosOpenDisk(0, DRV_OPEN_LOCK | DRV_OPEN_LBA);   /* (Entschei-  */
+        if (!FAPI_FAILED(h)) {          /* dung des Nutzers 21.12.2026)  */
+            pos = 0;
+            if (!DosSeek(h, &pos) && DosRead(h, mbr, 512) == 512 &&
+                mbr[510] == 0x55 && mbr[511] == 0xAA) {
+                mbr[446 + part * 16] = 0x80;
+                pos = 0;
+                DosSeek(h, &pos);
+                DosWrite(h, mbr, 512);
+            }
+            DosClose(h);
+        }
+    }
     for (i = 0; i < 440 && !mbr[i]; i++)
         ;
     if (i < 440)
