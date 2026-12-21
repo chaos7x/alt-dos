@@ -168,4 +168,9 @@ Kernel, Konsole aus dem Kernel.
 Weg B in den Stufen N0–N5, frühestens für 6.7 (nicht 6.6) und per
 Rückport in 5.7. Reihenfolge N0 -> N1 -> N2 (OS/2, klein) -> N3 (DEM)
 -> N4 (Win16). N6 erst, wenn ein Programm oder ein Rückport aus 7.x es
-braucht. Ob und ab wann umgesetzt wird, entscheidet der Nutzer.
+braucht.
+
+**Entscheidung des Nutzers (21.12.2026, Karte „N0–N4 für 6.7
+vormerken“):** Stufen N0–N4 sind für 6.7 vorgemerkt, mit Testlauf je
+Stufe; N5 gilt als Regel ab dann. N6 nur auf eigenen Wunsch. Begonnen
+wird erst auf das Wort des Nutzers (nicht in 6.6).
