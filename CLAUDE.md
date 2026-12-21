@@ -1035,6 +1035,14 @@ Fernprozedur fertig ist (main 08fba1a, 21.12.2026, Office-Setup hing
 bei „Setup aktualisiert Ihr System“): gui/gsrv.c px_wait mit hold,
 px_proc merkt incall, px_batch zählt incall. Reiner GUI-Code (-2).
 Prüfen: Office-Setup aus „Programme“ mit Mausbewegung, RUNALL.
+(124) OS/2-1.x-Schicht Stufe 1 (main f3d87088 Kernel, 034295da DLLs,
+21.12.2026, docs/OS2-1X.md): Kernel ne_env (Umgebungssegment wie OS/2,
+AX/BX beim Start, SEG_OS2ENV 14), FAPI_SEEK DX = 0/1/2, FAPI_VIOSETCURPOS
+BX = FFFEh fragt ab; os2/ (DOSCALLS/VIOCALLS/KBDCALLS/MOUCALLS/NLS/MSG,
+-2, ohne 386-Befehle), tools/os2stubs.py, os2/ordinals.txt,
+tests/os2/os2test.c, build.sh (Diskette 5, OS2TEST nur Platte). Auf 5.x
+SEG_HUGE/SEG_ALIAS/SEG_GETDESC pruefen (DosAllocHuge, DosCreateCSAlias,
+DosSizeSeg). Prüfen: \DEMO\OS2TEST > Datei, alle rc=0 wie auf main.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
