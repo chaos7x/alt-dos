@@ -255,3 +255,43 @@ Managers), passt zur Entscheidung „SMB im Ring 3“ und zur 7.x-Linie
   00h, kein Absturz. Offen: warum der Dienst mit zwei Threads in 86Box
   #SS bekam (Thread-Wechsel im Kernel oder eigener Fehler) – lohnt eine
   Gegenprobe mit THRTEST in 86Box.
+
+## 10. Stand N2c (21.12.2026)
+
+- **Datagramme** über den NBT-Datagrammdienst (RFC 1002 4.4, UDP 138):
+  SEND DATAGRAM (20h), SEND BROADCAST DATAGRAM (22h), RECEIVE DATAGRAM
+  (21h, für eine Namensnummer oder FFh = alle Namen der Box), RECEIVE
+  BROADCAST DATAGRAM (23h). Daten bis 512 Byte (wie NetBIOS), längere
+  -> 01h; Puffer zu klein -> 06h mit den ersten Bytes. Absendername
+  steht nach dem Empfang in NCB_CALLNAME.
+- Senden: zuerst an die eigenen Boxen (offene RECEIVE der Box, die den
+  Zielnamen hat; Rundruf an alle offenen RECEIVE BROADCAST, auch der
+  sendenden Box). Ist der Zielname eindeutig hier, geht nichts ins Netz.
+  Sonst: eindeutiger Name, den LMHOSTS/WINS/Rundruf auflöst -> DIRECT
+  UNIQUE (10h) direkt an dessen Adresse; Gruppe oder unbekannt -> DIRECT
+  GROUP (11h) als Rundruf; SEND BROADCAST -> BROADCAST (12h) an a.b.c.255.
+- Empfang: ganze Datagramme (Bruchstücke verwirft der Dienst, eigene
+  Pakete ebenso). 10h/11h an jede Box, die den Zielnamen hat, 12h an
+  alle offenen RECEIVE BROADCAST.
+- **Offene Befehle**: RECEIVE (mit und ohne Warten) bleiben im Dienst
+  liegen (24 Plätze, voll -> 22h), bis ein Datagramm kommt. CANCEL
+  (35h, NCB_BUFFER = Adresse des offenen NCB) beendet ihn mit 0Bh
+  (unbekannt/schon fertig: 24h), RESET mit 0Bh, DELETE NAME die
+  Empfänge dieses Namens mit 17h; endet die Box, vergisst der Dienst
+  ihre Befehle. Die Kernelschlange hat dafür jetzt 32 Plätze (vorher
+  16; ein offener Befehl hält seinen Platz bis zum Ende).
+- Der Dienst wartet auf UDP 137 und 138 zugleich (`NET_SELECT`); die
+  Firewallregel deckt 137–138 schon seit N2b ab.
+- POST-Rückruf (NCB_POST) noch nicht: ohne Warten fragen Programme
+  NCB_CMD_CPLT ab (wie bisher); kommt mit N2d.
+- Geprüft: QEMU (RTL8139, Tap + Brücke, Samba-nmbd als Nachbar,
+  `tests/netbios/nbtest.asm` Teil 3): RECEIVE BROADCAST und RECEIVE ohne
+  Warten (FFh), SEND DATAGRAM an den eigenen Namen -> 00h, 12 Byte,
+  Absender `NBBOX1`; SEND BROADCAST -> kommt im eigenen RECEIVE
+  BROADCAST an; SEND DATAGRAM an `SAMBAPI<20>` geht laut tcpdump als
+  10h direkt an 10.9.0.1, der Rundruf als 12h an 10.9.0.255; ein
+  Rundruf-Datagramm vom Linux-Rechner (Python, Absender `HOSTPY`) kommt
+  im RECEIVE BROADCAST an; CANCEL -> 00h, der abgebrochene RECEIVE
+  meldet 0Bh. 86Box n386 (386DX/40, 4 MB, NE2000 ISA, SLiRP ohne
+  NBT-Gegenstelle): dieselben Abläufe ohne Netz-Gegenstelle gleich
+  (RECEIVE BROADCAST von außen bleibt erwartungsgemäß FFh), kein Absturz.

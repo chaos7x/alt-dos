@@ -43,16 +43,22 @@
 #define NCB_CPLT    49
 
 #define R_OK        0x00
+#define R_BADLEN    0x01
 #define R_BADCMD    0x03
 #define R_TIMEOUT   0x05
 #define R_INCOMPL   0x06
 #define R_BADLSN    0x08
+#define R_CANCEL    0x0B                /* Befehl abgebrochen (CANCEL)    */
 #define R_DUPNAME   0x0D
 #define R_TABFULL   0x0E
 #define R_REJECT    0x12
+#define R_BADNUM    0x13
 #define R_NOFIND    0x14
 #define R_BADNAME   0x15
 #define R_INUSE     0x16                /* Name woanders angemeldet       */
+#define R_NAMEDEL   0x17                /* Name geloescht                 */
+#define R_TOOMANY   0x22                /* zu viele Befehle offen         */
+#define R_PEND      0xFFFF              /* bleibt offen (kein NBQ_DONE)   */
 #define R_BADLANA   0x23
 #define R_CANCELD   0x24
 #define R_NETCOND   0x40
@@ -79,7 +85,21 @@ static struct nm {
 static unsigned char nextnum[NBOXES], maxsess[NBOXES], boxon[NBOXES];
 
 static unsigned char myip[4], wins[4], mac[6];
-static unsigned h137;
+static unsigned h137, h138;
+
+/* offene Befehle (RECEIVE DATAGRAM, ...): Auftrag bleibt beim Dienst,
+   bis etwas ankommt oder CANCEL/RESET/DELETE NAME ihn beenden */
+#define NPEND       24
+static struct pend {
+    unsigned char  used, box, cmd, num;
+    unsigned short id;
+    unsigned long  lin;                 /* NCB in der Box (CANCEL)        */
+    unsigned char  ncb[NBQ_NCB];
+} pd[NPEND];
+static struct fapi_nbq dq;              /* Abschluss offener Befehle      */
+static unsigned char dbuf[512];         /* Daten eines Datagramms         */
+static unsigned char obuf[600];         /* Datagramm senden               */
+static unsigned dgid;
 static int quiet;
 
 /* Antwort auf die laufende eigene Anfrage (rx_packet fuellt sie) */
@@ -205,7 +225,7 @@ static void send_to(const unsigned char *ip, unsigned port, unsigned char *pkt,
 {
     struct fapi_sockio io;
     unsigned k;
-    io.h = h137;
+    io.h = port == 138 ? h138 : h137;
     io.buf = (unsigned)pkt;
     io.len = len;
     io.flags = 0;
@@ -222,16 +242,18 @@ static unsigned char bcast[4] = { 255, 255, 255, 255 };  /* -> Netz.255 */
 
 static void rx_packet(unsigned len, const unsigned char *from, unsigned port);
 
-/* ein Paket von UDP 137 holen (wartet bis ms) -> Laenge, 0 = nichts */
-static unsigned rx_one(unsigned ms)
+static void dg_packet(unsigned len, const unsigned char *from);
+
+/* ein Paket von h holen -> Laenge, 0 = nichts */
+static unsigned rx_one(unsigned h)
 {
     struct fapi_sockio io;
     unsigned r, k;
-    io.h = h137;
+    io.h = h;
     io.buf = (unsigned)rbuf;
     io.len = sizeof(rbuf);
     io.flags = 0;
-    io.timeout = ms;
+    io.timeout = 1;
     r = DosNet(NET_RECVFROM, &io, sizeof(io));
     if (FAPI_FAILED(r) || !r)
         return 0;
@@ -241,14 +263,33 @@ static unsigned rx_one(unsigned ms)
     return r;
 }
 
+/* UDP 137 und 138: bis ms warten, Angekommenes bearbeiten */
+static void net_poll(unsigned ms)
+{
+    static struct fapi_select sl;
+    unsigned n;
+    sl.n = 2;
+    sl.timeout = ms;
+    sl.e[0].h = h137;
+    sl.e[1].h = h138;
+    sl.e[0].want = sl.e[1].want = SEL_READ;
+    sl.e[0].ready = sl.e[1].ready = 0;
+    n = DosNet(NET_SELECT, &sl, sizeof(sl));
+    if (FAPI_FAILED(n) || !n)
+        return;
+    if ((sl.e[0].ready & SEL_READ) && (n = rx_one(h137)) != 0)
+        rx_packet(n, rx_from, rx_port);
+    if ((sl.e[1].ready & SEL_READ) && (n = rx_one(h138)) != 0)
+        dg_packet(n, rx_from);
+}
+
 /* bis zur Antwort auf pq_trn oder Ablauf von wait Takten (10 ms);
    andere Pakete werden dabei normal bearbeitet */
 static void rx_until(unsigned wait)
 {
-    unsigned t0 = (unsigned)DosQTicks(), n;
+    unsigned t0 = (unsigned)DosQTicks();
     while (!pq_got && (unsigned)DosQTicks() - t0 < wait)
-        if ((n = rx_one(20)) != 0)
-            rx_packet(n, rx_from, rx_port);
+        net_poll(20);
 }
 
 /* Anfrage senden und auf die erste Antwort warten (tries x wait Takte).
@@ -513,6 +554,182 @@ static int resolve(const unsigned char *n, unsigned char *ip, unsigned *grp)
     return 0;
 }
 
+/* ---- Offene Befehle und Datagramme (N2c) ------------------------------- */
+/* offenen Befehl beenden: Daten (len, 0 = keine) in seinen Puffer, Absender-
+   name nach NCB_CALLNAME, Rueckgabe rc (0: 06h, wenn der Puffer zu kurz war) */
+static void pend_done(struct pend *p, const unsigned char *data, unsigned len,
+                      const unsigned char *src, unsigned rc)
+{
+    unsigned k, max = w16(p->ncb + NCB_LEN), n = len;
+    dq.id = p->id;
+    if (n > max)
+        n = max;
+    if (n && !rc) {
+        dq.lin = ((unsigned long)w16(p->ncb + NCB_BUF + 2) << 4) + w16(p->ncb + NCB_BUF);
+        dq.off = (unsigned)data;
+        dq.len = n;
+        dq.dir = 1;
+        fapi_call(FAPI_NBQ, NBQ_XFER, (unsigned)&dq, (unsigned)ds_sel());
+    }
+    if (!rc) {
+        p->ncb[NCB_LEN] = (unsigned char)n;
+        p->ncb[NCB_LEN + 1] = (unsigned char)(n >> 8);
+        if (src)
+            for (k = 0; k < 16; k++)
+                p->ncb[NCB_CALL + k] = src[k];
+        rc = n < len ? R_INCOMPL : R_OK;
+    }
+    p->ncb[NCB_RET] = p->ncb[NCB_CPLT] = (unsigned char)rc;
+    for (k = 0; k < NBQ_NCB; k++)
+        dq.ncb[k] = p->ncb[k];
+    fapi_call(FAPI_NBQ, NBQ_DONE, (unsigned)&dq, 0);
+    p->used = 0;
+}
+
+/* offene Befehle einer Box beenden (rc) bzw. vergessen (rc 0: Box weg);
+   num 0 = alle, sonst nur die fuer diese Namensnummer */
+static void pend_drop(unsigned b, unsigned num, unsigned rc)
+{
+    unsigned i;
+    for (i = 0; i < NPEND; i++)
+        if (pd[i].used && pd[i].box == (unsigned char)b &&
+            (!num || pd[i].num == (unsigned char)num)) {
+            if (rc)
+                pend_done(&pd[i], 0, 0, 0, rc);
+            pd[i].used = 0;
+        }
+}
+
+static unsigned pend_add(unsigned b, unsigned cmd)
+{
+    unsigned i, k;
+    for (i = 0; i < NPEND && pd[i].used; i++)
+        ;
+    if (i == NPEND)
+        return R_TOOMANY;
+    pd[i].used = 1;
+    pd[i].box = (unsigned char)b;
+    pd[i].cmd = (unsigned char)cmd;
+    pd[i].num = q.ncb[NCB_NUM];
+    pd[i].id = q.id;
+    pd[i].lin = q.lin;
+    for (k = 0; k < NBQ_NCB; k++)
+        pd[i].ncb[k] = q.ncb[k];
+    return R_PEND;
+}
+
+/* Datagramm an die Boxen dieses Rechners verteilen: Rundruf an alle
+   offenen RECEIVE BROADCAST DATAGRAM, sonst je Box, die den Zielnamen
+   hat, ein RECEIVE DATAGRAM fuer seine Nummer oder FFh */
+static void dg_local(int bc, const unsigned char *src, const unsigned char *dst,
+                     const unsigned char *data, unsigned len)
+{
+    unsigned i, b;
+    struct nm *e;
+    if (bc) {
+        for (i = 0; i < NPEND; i++)
+            if (pd[i].used && pd[i].cmd == 0x23)
+                pend_done(&pd[i], data, len, src, 0);
+        return;
+    }
+    for (b = 0; b < NBOXES; b++) {
+        if (!(e = nm_find(b, dst)))
+            continue;
+        for (i = 0; i < NPEND; i++)
+            if (pd[i].used && pd[i].box == (unsigned char)b && pd[i].cmd == 0x21 &&
+                (pd[i].num == e->num || pd[i].num == 0xFF)) {
+                pend_done(&pd[i], data, len, src, 0);
+                break;
+            }
+    }
+}
+
+/* Datagramm von UDP 138 (RFC 1002 4.4.1): nur ganze, keine Bruchstuecke */
+static void dg_packet(unsigned len, const unsigned char *from)
+{
+    unsigned char src[16], dst[16];
+    unsigned o, k, t = rbuf[0], dl;
+    if (len < 14 + 68 || t < 0x10 || t > 0x12 || same4(from, myip) ||
+        (rbuf[1] & 0x01) || b16(rbuf + 12))
+        return;                         /* M-Bit/Versatz: Bruchstueck     */
+    o = 14;
+    if (!(k = get_name(rbuf, len, o, src)))
+        return;
+    o += k;
+    if (!(k = get_name(rbuf, len, o, dst)))
+        return;
+    o += k;
+    dl = b16(rbuf + 10);                /* DGM_LENGTH: Namen + Daten      */
+    if (dl < o - 14 || 14 + dl > len)
+        dl = len - 14;
+    dg_local(t == 0x12, src, dst, rbuf + o, 14 + dl - o);
+}
+
+/* SEND (BROADCAST) DATAGRAM: aus der Box lesen, an eigene Boxen und ins
+   Netz (eindeutige Namen ueber LMHOSTS/WINS direkt, sonst Rundruf) */
+static unsigned dg_send(unsigned b, int bc)
+{
+    static const unsigned char star[16] = { '*' };
+    unsigned char ip[4], *p, *dst = bc ? (unsigned char *)star : q.ncb + NCB_CALL;
+    unsigned len = w16(q.ncb + NCB_LEN), i, grp = 0, t;
+    struct nm *e = 0, *l;
+    for (i = 0; i < NNM; i++)
+        if (nm[i].used && nm[i].box == (unsigned char)b && nm[i].num == q.ncb[NCB_NUM])
+            e = &nm[i];
+    if (!e)
+        return R_BADNUM;
+    if (len > sizeof(dbuf))
+        return R_BADLEN;
+    if (len) {
+        q.lin = ((unsigned long)w16(q.ncb + NCB_BUF + 2) << 4) + w16(q.ncb + NCB_BUF);
+        q.off = (unsigned)dbuf;
+        q.len = len;
+        q.dir = 0;
+        if (fapi_call(FAPI_NBQ, NBQ_XFER, (unsigned)&q, (unsigned)ds_sel()))
+            return R_NETCOND;
+    }
+    dg_local(bc, e->n, dst, dbuf, len);
+    l = bc ? 0 : nm_find(-1, dst);
+    if (l && !l->group)
+        return R_OK;                    /* eindeutig hier: nicht ins Netz */
+    t = bc ? 0x12 : 0x11;               /* Gruppe/unbekannt: Rundruf      */
+    if (!bc && !l && resolve(dst, ip, &grp) && !grp)
+        t = 0x10;                       /* eindeutig, Adresse bekannt     */
+    else
+        for (i = 0; i < 4; i++)
+            ip[i] = bcast[i];
+    p = obuf;
+    p[0] = (unsigned char)t;
+    p[1] = 0x02;                        /* erstes Stueck, B-Knoten        */
+    if (!++dgid)
+        dgid++;
+    pb16(p + 2, dgid);
+    for (i = 0; i < 4; i++)
+        p[4 + i] = myip[i];
+    pb16(p + 8, 138);
+    pb16(p + 10, 68 + len);
+    pb16(p + 12, 0);
+    p = put_name(p + 14, e->n);
+    p = put_name(p, dst);
+    for (i = 0; i < len; i++)
+        p[i] = dbuf[i];
+    send_to(ip, 138, obuf, (unsigned)(p + len - obuf));
+    return R_OK;
+}
+
+/* CANCEL: offenen Befehl der Box (NCB bei NCB_BUFFER) beenden */
+static unsigned cancel(unsigned b)
+{
+    unsigned long lin = ((unsigned long)w16(q.ncb + NCB_BUF + 2) << 4) + w16(q.ncb + NCB_BUF);
+    unsigned i;
+    for (i = 0; i < NPEND; i++)
+        if (pd[i].used && pd[i].box == (unsigned char)b && pd[i].lin == lin) {
+            pend_done(&pd[i], 0, 0, 0, R_CANCEL);
+            return R_OK;
+        }
+    return R_CANCELD;                   /* schon fertig / unbekannt       */
+}
+
 /* ---- Befehle der Boxen ------------------------------------------------- */
 static unsigned put_box(unsigned len)   /* abuf -> Puffer des NCB         */
 {
@@ -640,6 +857,7 @@ static unsigned do_ncb(unsigned b)
         box_reset(b);
     switch (cmd) {
     case 0x32:                          /* RESET                          */
+        pend_drop(b, 0, R_CANCEL);
         box_reset(b);
         if (n[NCB_LSN])
             maxsess[b] = n[NCB_LSN] > 32 ? 32 : n[NCB_LSN];
@@ -651,6 +869,7 @@ static unsigned do_ncb(unsigned b)
     case 0x31:                          /* DELETE NAME                    */
         if (!(e = nm_find(b, n + NCB_NAME)))
             return R_BADNAME;
+        pend_drop(b, e->num, R_NAMEDEL);
         nm_del(e);
         return R_OK;
     case 0x33:                          /* ADAPTER STATUS                 */
@@ -669,8 +888,23 @@ static unsigned do_ncb(unsigned b)
         return put_box(4);
     case 0x78:                          /* FIND NAME                      */
         return find_name(n + NCB_CALL);
-    case 0x35:                          /* CANCEL (N2d)                   */
-        return R_CANCELD;
+    case 0x35:                          /* CANCEL                         */
+        return cancel(b);
+    case 0x20:                          /* SEND DATAGRAM                  */
+        return dg_send(b, 0);
+    case 0x22:                          /* SEND BROADCAST DATAGRAM        */
+        return dg_send(b, 1);
+    case 0x21:                          /* RECEIVE DATAGRAM               */
+        if (n[NCB_NUM] != 0xFF) {
+            for (k = 0; k < NNM && !(nm[k].used && nm[k].box == (unsigned char)b &&
+                                     nm[k].num == n[NCB_NUM]); k++)
+                ;
+            if (k == NNM)
+                return R_BADNUM;
+        }
+        return pend_add(b, cmd);
+    case 0x23:                          /* RECEIVE BROADCAST DATAGRAM     */
+        return pend_add(b, cmd);
     case 0x70:                          /* UNLINK                         */
         return R_OK;
     case 0x10:                          /* CALL: Sitzungen erst mit N2d   */
@@ -678,7 +912,6 @@ static unsigned do_ncb(unsigned b)
     case 0x12: case 0x14: case 0x15: case 0x17: case 0x71: case 0x72:
         return R_BADLSN;
     case 0x11: case 0x16:               /* LISTEN, RECEIVE ANY (N2d)      */
-    case 0x20: case 0x21: case 0x22: case 0x23:     /* Datagramme (N2c)  */
         return R_NETCOND;
     }
     return R_BADCMD;
@@ -877,6 +1110,19 @@ void main(void)
     io.len = SO_BROADCAST;
     io.flags = 1;
     DosNet(NET_SETOPT, &io, sizeof(io));
+    h138 = DosNet(NET_SOCKET, &so, sizeof(so));
+    io.h = h138;
+    io.addr.len = 16;
+    io.addr.family = AF_INET;
+    io.addr.port = htons(138);
+    if (FAPI_FAILED(h138) || DosNet(NET_BIND, &io, sizeof(io))) {
+        say("NETBIOS: UDP 138 ist belegt.\r\n");
+        DosExit(1);
+    }
+    io.h = h138;
+    io.len = SO_BROADCAST;
+    io.flags = 1;
+    DosNet(NET_SETOPT, &io, sizeof(io));
     fw_rule();
 
     /* auf die Adresse warten (DHCP beim Start), hoechstens 2 Minuten */
@@ -918,8 +1164,7 @@ void main(void)
         q.timeout = 0;
         r = fapi_call(FAPI_NBQ, NBQ_GET, (unsigned)&q, 0);
         if (FAPI_FAILED(r)) {
-            if ((k = rx_one(20)) != 0)
-                rx_packet(k, rx_from, rx_port);
+            net_poll(20);
             if ((unsigned)DosQTicks() - tfw >= 1000) {
                 fw_rule();              /* FIREWALL /LOAD (AUTOEXEC.CMD)  */
                 tfw = (unsigned)DosQTicks();    /* setzt Regeln zurueck */
@@ -929,12 +1174,15 @@ void main(void)
         if (q.box >= NBOXES)
             continue;
         if (q.flags & NBQF_GONE) {      /* Box endet: Namen freigeben     */
+            pend_drop(q.box, 0, 0);
             box_reset(q.box);
             boxon[q.box] = 0;
             continue;
         }
         fw_rule();
         r = do_ncb(q.box);
+        if (r == R_PEND)
+            continue;                   /* bleibt offen (pd[])            */
         q.ncb[NCB_RET] = (unsigned char)r;
         q.ncb[NCB_CPLT] = (unsigned char)r;
         fapi_call(FAPI_NBQ, NBQ_DONE, (unsigned)&q, 0);

@@ -6,10 +6,12 @@
  * Stufe N2a: das Modul beantwortet INT 5Ch selbst - Erkennung (MSD und
  * andere schicken den ungueltigen Befehl 7Fh und erwarten 03h), RESET,
  * ADAPTER STATUS fuer den eigenen Adapter, Namen (ADD/ADD GROUP/DELETE)
- * im Namenstisch der Box, SESSION STATUS, CANCEL, UNLINK. Was das Netz
- * braucht (Namen anmelden, CALL/LISTEN, Datagramme, fremder Adapter-
- * status), uebernimmt ab Stufe N2b der Dienst NETBIOS.EXE ueber die
- * Kernelbruecke; bis dahin meldet das Modul dafuer 40h bzw. 14h.
+ * im Namenstisch der Box, SESSION STATUS, CANCEL, UNLINK.
+ * Ab Stufe N2b reicht es jedes gueltige NCB (LANA 0) ueber die
+ * Kernelbruecke (VS_NBQ) an den Dienst NETBIOS.EXE: Namen im Netz (N2b),
+ * Datagramme (N2c), spaeter Sitzungen (N2d). Mit Warten schlaeft die Box
+ * bis zur Antwort, ohne Warten steht NCB_CMD_CPLT auf FFh. Laeuft kein
+ * Dienst, antwortet das Modul wie in N2a (Netz: 40h bzw. 14h).
  *
  * Ein Adapter (LANA 0). NCB nach IBM NetBIOS 3.0 (64 Byte). Haengt ein
  * Programm der Box INT 5Ch selbst ein (NMTSR des MS Client), erreicht der

@@ -68,6 +68,8 @@
         mov si, nm3                     ; ADD NAME NBBOX1 (bleibt)
         mov al, 30h
         call runn
+        mov al, [ncb+3]
+        mov [n1], al
         mov si, nm4                     ; SAMBAPI<00>: im Netz vergeben -> 16
         mov al, 30h
         call runn
@@ -103,10 +105,61 @@
         mov al, [ncb+3]
         call hex2
         call crlf
-        mov ah, 2Ch                     ; 25 s warten: nmblookup von aussen
+;
+; Teil 3: Datagramme (N2c)
+        mov bx, nc2                     ; RECV BCAST DG ohne Warten
+        mov byte [bx], 0A3h
+        call post
+        mov bx, nc3                     ; RECV DG fuer NBBOX1 ohne Warten
+        mov byte [bx], 0A1h
+        call post
+        mov si, nm3                     ; SEND DG an NBBOX1 (hier)
+        mov al, 20h
+        call sendd
+        mov bx, nc3
+        call show
+        mov si, nm3                     ; SEND BCAST DG (auch an uns)
+        mov al, 22h
+        call sendd
+        mov bx, nc2
+        call show
+        mov si, nm5                     ; SEND DG an SAMBAPI<20> (Netz)
+        mov al, 20h
+        call sendd
+        mov bx, nc2                     ; RECV BCAST: Rundruf von aussen
+        mov byte [bx], 0A3h
+        call post
+        mov bh, 40
+.r:     cmp byte [nc2+49], 0FFh
+        jne .rf
+        push bx
+        mov bh, 1
+        call wsec
+        pop bx
+        dec bh
+        jnz .r
+.rf:    mov bx, nc2
+        call show
+        mov bx, nc3                     ; CANCEL eines offenen RECV DG
+        mov byte [bx], 0A1h
+        call post
+        call clear
+        mov word [ncb+4], nc3
+        mov [ncb+6], cs
+        mov al, 35h
+        call run2
+        call crlf
+        mov bx, nc3
+        call show
+        mov bh, 25                      ; 25 s warten: nmblookup von aussen
+        call wsec
+        mov ax, 4C00h
+        int 21h
+
+; BH Sekunden warten
+wsec:   mov ah, 2Ch
         int 21h
         mov bl, dh
-        mov bh, 25
 .s:     mov ah, 2Ch
         int 21h
         cmp dh, bl
@@ -114,8 +167,77 @@
         mov bl, dh
         dec bh
         jnz .s
-        mov ax, 4C00h
-        int 21h
+        ret
+
+; NCB bei BX (Befehl schon gesetzt) mit NBBOX1-Nummer und dbuf abschicken
+post:   mov al, [n1]
+        mov [bx+3], al
+        mov word [bx+4], dbuf
+        cmp bx, nc2
+        jne .p
+        mov word [bx+4], dbuf2
+.p:     mov [bx+6], cs
+        mov word [bx+8], 100
+        mov byte [bx+48], 0
+        push bx
+        mov al, [bx]
+        call hex2
+        mov dl, ' '
+        call putc
+        pop bx
+        int 5Ch
+        call hex2
+        jmp crlf
+
+; SEND (BCAST) DG AL an Name SI, Text "HALLO AT-DOS"
+sendd:  push ax
+        call clear
+        mov di, ncb+10
+        mov cx, 16
+        rep movsb
+        mov al, [n1]
+        mov [ncb+3], al
+        mov word [ncb+4], txt
+        mov [ncb+6], cs
+        mov word [ncb+8], 12
+        pop ax
+        call run2
+        jmp crlf
+
+; Ergebnis eines NCB bei BX: CPLT, Laenge, Absender, Daten
+show:   mov al, [bx+49]
+        call hex2
+        mov dl, ' '
+        call putc
+        mov ax, [bx+8]
+        call hex4
+        mov dl, ' '
+        call putc
+        mov si, bx
+        add si, 10
+        mov cx, 16
+.a:     mov dl, [si]
+        call putc
+        inc si
+        loop .a
+        mov dl, ' '
+        call putc
+        mov si, [bx+4]
+        mov cx, [bx+8]
+        cmp byte [bx+49], 0
+        jne .e
+        jcxz .e
+        cmp cx, 40
+        jbe .d
+        mov cx, 40
+.d:     mov dl, [si]
+        cmp dl, ' '
+        jae .k
+        mov dl, '.'
+.k:     call putc
+        inc si
+        loop .d
+.e:     jmp crlf
 
 ; Namen aus abuf (ADAPTER STATUS): Zahl, dann je Name Text, Nummer, Status
 names:  mov al, [abuf+58]
@@ -226,3 +348,9 @@ nm5:    db 'SAMBAPI        ', 20h
 nm6:    db 'NBBOX2          '
 ncb:    times 64 db 0
 abuf:   times 400 db 0
+n1:     db 0
+txt:    db 'HALLO AT-DOS'
+nc2:    times 64 db 0
+nc3:    times 64 db 0
+dbuf:   times 100 db 0
+dbuf2:  times 100 db 0

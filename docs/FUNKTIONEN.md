@@ -2226,8 +2226,10 @@ Windows 3 × 750 ms, auf Wunsch WINS `/WINS:a.b.c.d`), verteidigen,
 Abfragen und Knotenstatus beantworten (`nmblookup -A` zeigt die Namen
 aller Boxen und den Rechnernamen), FIND NAME und ADAPTER STATUS fremder
 Rechner (eigene Boxen, `LMHOSTS`, WINS, Rundruf); Befehle ohne Warten
-laufen im Hintergrund (NCB_CPLT FFh bis fertig). Datagramme (N2c) und
-Sitzungen (N2d) folgen. Unbekannte Box-Interrupts gehen seit
+laufen im Hintergrund (NCB_CPLT FFh bis fertig). Stufe N2c: Datagramme
+(SEND/RECEIVE DATAGRAM und BROADCAST, NBT-Datagrammdienst UDP 138, an
+eigene Boxen direkt, ins Netz direkt oder als Rundruf), CANCEL offener
+Empfänge. Sitzungen (N2d) und POST-Rückruf folgen. Unbekannte Box-Interrupts gehen seit
 21.12.2026 an ein Modul, das den Vektor angemeldet hat (`v86.c` `svc`).
 
 Treiber mit Interrupt: Während ein Task in einem Treiber auf das Gerät

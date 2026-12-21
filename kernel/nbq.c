@@ -25,7 +25,7 @@
 #include "task.h"
 #include "k2.h"                         /* KTEXT5, k2.h zuletzt           */
 
-#define NNBQ        16                  /* Auftraege gleichzeitig         */
+#define NNBQ        32                  /* Auftraege gleichzeitig         */
 #define QS_FREE     0
 #define QS_POST     1                   /* wartet auf NBQ_GET             */
 #define QS_BUSY     2                   /* beim Dienst                    */
