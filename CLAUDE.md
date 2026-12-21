@@ -1068,6 +1068,12 @@ task.bg = 2, FAPI_CWAIT 75h + cw_end in ipc7.c (Tabelle hinter den
 Warteschlangen, ipc_seg), FAPI_OS2ERR in fapi_abi.h, apps/fapios2.h
 (286-tauglich), OS2NTEST, DOSCALLS DosCWait/DosQ/SetFileInfo ohne
 Pfadtabelle (ersetzt (127) weitgehend).
+(129) main 9f006623 + 60bf732a (21.12.2026): eine Fehlertabelle
+FAPI -> DOS/OS/2 in include/fapi_err.h (FAPI_ERRCODE, FAPI_ERRCODE_ALT;
+FAPI_OS2ERR in fapi_abi.h ist jetzt FAPI_ERRCODE(.., FERR_OS2)), benutzt
+von os2/os2lib.c, kernel/dem.c (errmap) und gui/krnl.c (derr, Win16
+INT 21h; neu: Sperrverletzung -> 5 statt 2). Reine Makros, 286-tauglich.
+Doku docs/SUBSYSTEME-6X.md. Prüfen: OS2TEST/OS2NTEST, Box, RUNALL.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
