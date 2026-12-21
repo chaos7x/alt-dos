@@ -985,6 +985,14 @@ atdos-cd.iso, CI. Auf 5.x gibt es keinen INT-13h-Rückfall – nichts zu
 überspringen. Prüfen: QEMU -cdrom -boot d mit leerer Platte bis zum Start
 von Platte; der SCAT startet nicht von CD (dort SETUP D: von Diskette 1).
 
+(112) SUBST/JOIN-Pfade und Pipe-Puffer erst bei Bedarf (main b099dff,
+21.12.2026, docs/OPTIMIERUNG.md A7): Pfade in eigenem Segment `pt_sel`
+über `pt_get` (erster SUBST/JOIN, verdeckter Platz), Kernelprotokoll
+allein in `subst_sel` (`KLOG_OFF` 0, kern.h); Pipe-Puffer `pipe_sel` in
+`FAPI_PIPE` statt beim Start (Meldung ks_71 fällt weg). 286-tauglich,
+nur wenn 5.x die verdeckten Plätze (NHID) schon hat, sonst nur SUBST/JOIN.
+Prüfen: SUBST, JOIN, Pipe, DMESG, MEM vorher/nachher.
+
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
 dorthin baut per CI das Release `vX.Y` mit `--latest=false` („neueste“
