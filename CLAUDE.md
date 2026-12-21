@@ -995,6 +995,7 @@ Was zu einer späteren Version gehört, nicht vorziehen, sondern nachfragen.
 | `docs/NETZWERK.md` | TCP/IP, IPv6, Firewall, WGET/FTP, TLS, SSH, SMB, Domäne |
 | `docs/DOSBOX.md` | V86, DPMI, XMS/EMS, virtuelle VGA/SB/MPU/AWE, Maus, Spiele, MS-DOS-Abbilder |
 | `docs/DOSKERN.md` | eigener Box-Kern ATDOSCM.SYS, Windows 3.1 Weg B |
+| `docs/NETBIOS-BOX.md` | NetBIOS (INT 5Ch) in der DOS-Box über NBT: Wege, Dienst + Box-Modul, Stufen N2a–N2e (Konzept 21.12.2026, wartet auf Freigabe) |
 | `docs/BOX-BIOS.md` | BIOSCMP, CheckIt, BIOS-Liste |
 | `docs/VDD.md` | Box-Module |
 | `docs/WIN31-GRAFIK.md` | Grafiktreiber für Windows 3.1 |

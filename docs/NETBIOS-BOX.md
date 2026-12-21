@@ -1,0 +1,162 @@
+<!-- SPDX-License-Identifier: GPL-2.0-or-later -->
+# NetBIOS in der DOS-Box (Teil 2, „N2“) – Konzept
+
+Stand: 21.12.2026, Konzept zur Freigabe. Anlass: MSD zeigt in der Box
+„NetBIOS Present: No“ (Meldung des Nutzers, 86Box, ATDOSCM). Wunsch
+des Nutzers: „man sucht die maximale Kompatibilität“ – NetBIOS soll in
+jeder Box da sein, ohne dass man den MS Client 3.0 lädt.
+
+Vorgeschichte: Teil 1 (Redirector-Antworten, `docs/DOSKERN.md` „Netz in
+der Box“) ist seit 23.11.2026 da. Teil 2 ruhte („Reicht erst einmal“,
+09.12.2026); stattdessen kam die virtuelle NE2000 (`VNE2000.SYS`,
+18.12.2026), mit der der MS Client 3.0 sein eigenes NetBIOS (NMTSR)
+mitbringt. Messungen am MS Client: `project-files/konzepte/
+netbios-referenz.md` (Kurzfassung unten).
+
+## 1. Was gebraucht wird
+
+- **Erkennung**: MSD und andere Programme prüfen NetBIOS, indem sie über
+  INT 5Ch einen ungültigen Befehl (7Fh) schicken – ist NetBIOS da, kommt
+  Fehler 03h („ungültiger Befehl“) zurück, sonst bleibt das NCB
+  unberührt. Dazu INT 2Ah AH=00h (Netz installiert) – das beantwortet
+  Teil 1 schon.
+- **Benutzer**: Programme, die NetBIOS direkt sprechen – Mehrspieler-
+  Spiele der Zeit, Chat/Nachrichten (NET SEND-artig), Host-Emulationen,
+  Datenbanken mit eigenem Server (Btrieve, Clipper-/Paradox-Netz),
+  Lotus Notes 2/3, Backup- und Fernwartungsprogramme. Laufwerke laufen
+  nicht darüber: Der Redirector des MS Client ruft NetBIOS nicht über
+  INT 5Ch (gemessen, 09.12.2026), und in der Box kommen Netzlaufwerke
+  ohnehin über NET USE von AT-DOS.
+- **Draht**: NetBIOS über TCP/IP nach RFC 1001/1002 (NBT), wie Windows
+  und Samba – Namensdienst UDP 137 (Rundruf und WINS), Datagramme UDP
+  138, Sitzungen TCP 139. NetBEUI (eigenes Protokoll ohne IP) nicht:
+  braucht Rohzugriff auf die Karte und trägt nur im eigenen Segment.
+  Gegenstellen: Samba (Marcs DCs), Windows, andere AT-DOS-Rechner.
+
+## 2. Wege (Abwägung)
+
+| | Weg | Dafür | Dagegen |
+|---|---|---|---|
+| A | **Dienst in Ring 3** (`NETBIOS.EXE`, FAPI) + Box-Modul `VNETBIOS.SYS` | Ein NetBIOS je Rechner wie bei NT/OS/2 (ein Namenstisch, Port 137/138/139 einmal); alle Boxen gleichzeitig; später auch Win16 (`NetBIOSCall`, KERNEL.103, heute Attrappe) und FAPI-Programme; wie SMBCLI im Ring 3, läuft in 7.0 weiter | Kleine Kernelbrücke Box -> Dienst nötig (wie `ufs.c`) |
+| B | TSR in der Box (`NBT.COM`), spricht die Sockets über INT E0h 23h | Kein Kernelcode | Kostet jeder Box 20–40 KB unten; Port 137/139 kann nur eine Box binden; Arbeit im Takt-Interrupt der Box |
+| C | Alles im Box-Modul (Ring 0) | Kein Dienst | Sockets gehören immer einem Task – das Modul hätte sie nur im Namen einer Box (endet die Box, ist der Namenstisch weg); viel Protokollcode im Ring 0 |
+
+**Empfehlung A.** Es ist der Weg von NT (VDD `vdmredir`/`netbios` ->
+ein NetBIOS des Systems) und OS/2 (VNETBIOS.SYS -> NETBIOS des LAN
+Managers), passt zur Entscheidung „SMB im Ring 3“ und zur 7.x-Linie
+(Dienste in Ring 3, `docs/KERNEL-7X.md`).
+
+## 3. Aufbau (Weg A)
+
+```
+ Box: Programm --INT 5Ch--> Stummel F000 --Falle--> VNETBIOS.SYS (Ring 0)
+                                                         |  NCB kopieren
+                                     Kernel: Warteschlange NBQ (KTEXT4/5)
+                                                         |  NBQ_GET / NBQ_PUT
+                                         NETBIOS.EXE (Ring 3, Sockets)
+                                          UDP 137 / UDP 138 / TCP 139
+```
+
+- **`VNETBIOS.SYS`** (Box-Modul, `DEVICE=` wie VMOUSE): hängt INT 5Ch
+  (und INT 2Ah 01h/04h, „Befehl über INT 2Ah“, wie Windows es nimmt)
+  ein. Prüft das NCB (64 Byte), kopiert es mit dem Puffer in die
+  Schlange und
+  - **mit Warten** (Bit 7 von Befehl 0): legt die Box schlafen, bis die
+    Antwort da ist (wie ein Treiberauftrag; Strg+C/Box-Ende brechen ab);
+  - **ohne Warten**: setzt `NCB_RETCODE`/`NCB_CMD_CPLT` = FFh, kehrt
+    sofort zurück; kommt die Antwort, schreibt das Modul Rückgabe,
+    Länge, LSN, Namen und Daten in den Box-Speicher und ruft die
+    POST-Routine (`NCB_POST`, ES:BX = NCB, AX = Rückgabe, mit IRET-Rahmen
+    wie bei echter Karte) über `VS_CBARM`; ohne POST pollt das Programm
+    `NCB_CMD_CPLT`.
+  - Box endet: alle Namen, Sitzungen und offenen Aufträge dieser Box
+    beim Dienst abmelden (Ereignis an den Dienst).
+  - Steht der Vektor nicht mehr auf unserem Stummel (MS Client/NMTSR
+    geladen), geht INT 5Ch an dessen NetBIOS – beide stören sich nicht
+    (der MS Client hat über die VNE2000 eine eigene IP-Adresse).
+- **Kernelbrücke `NBQ`** (neu, klein, nach dem Muster von `ufs.c`):
+  ein Dienst meldet sich an (`FAPI_NBQ` neu in `fapi_abi.h`), holt
+  Aufträge (`NBQ_GET`, wartet ohne Kernelsperre, mit Frist für die
+  Zeitgeber des Dienstes) und antwortet (`NBQ_PUT`, mit Folgenummer).
+  Je Auftrag: Box/Task, NCB-Kopie, Puffer bis 64 KB in einem eigenen
+  Segment. Ohne Dienst antwortet das Modul selbst: 7Fh -> 03h, RESET
+  und ADAPTER STATUS örtlich, alles andere „Schnittstelle belegt/
+  nicht bereit“ (Fehler 23h/40h) – MSD zeigt dann trotzdem „Yes“.
+  Die Schlange ist allgemein gehalten (Auftrag = Kopf + Puffer), damit
+  später IPX (NWLINK in der Box) oder Win16 `NetBIOSCall` sie mitnutzen.
+- **`NETBIOS.EXE`** (FAPI-Dienst in `\DOS`, gestartet aus AUTOEXEC.CMD
+  bzw. von `NET START NETBIOS`, losgelöst wie SMBCLI): ein Namenstisch
+  für den Rechner (je Eintrag: Name, Nummer, Gruppe/eindeutig, Besitzer-
+  Box), bis 32 Sitzungen, Datagramm-Empfangsaufträge. Hält SELECT über
+  die Sockets und die Schlange.
+
+## 4. Befehle (NCB) und NBT
+
+| NCB | Befehl | NBT |
+|---|---|---|
+| 32h RESET | Tische der Box leeren, Größen setzen | – |
+| 33h ADAPTER STATUS | örtlich: MAC, Namen; fern: Name -> | Knotenstatus (NBSTAT, UDP 137) |
+| 30h/36h ADD (GROUP) NAME | Namen eintragen | Registrierung: Rundruf 3× bzw. WINS, Verteidigung bei fremder Anfrage |
+| 31h DELETE NAME | | Freigabe |
+| 10h CALL / 11h LISTEN | Sitzung auf / warten | Name auflösen (Rundruf + WINS, LMHOSTS), TCP 139, Session Request; LISTEN = Annahme auf 139 |
+| 14h/15h/17h SEND/RECEIVE/CHAIN SEND, 71h/72h SEND NO-ACK | Daten | Session Message (Länge 17 Bit) |
+| 16h RECEIVE ANY | | |
+| 12h HANG UP, 34h SESSION STATUS | | |
+| 20h/21h SEND/RECEIVE DATAGRAM, 22h/23h BROADCAST | | UDP 138 (Direkt-/Gruppen-/Rundruf-Datagramm, Fragmente) |
+| 35h CANCEL, 70h UNLINK, 7Fh | | |
+| 78h/79h FIND NAME (NetBIOS 3.0) | | Namensabfrage |
+
+- **Ein Adapter (LANA 0).** Namenstisch 16 + 1 Einträge je Box
+  (Vorgabe wie IBM, Name 1 = fester Knotenname aus der MAC), Sitzungen
+  bis 32 je Box, Grenzen über RESET wie üblich.
+- **Rechnername**: der AT-DOS-Name (`HOSTNAME`, Domäne `NAME$`) wird beim
+  Start des Dienstes als `NAME<00>` angemeldet – damit findet man den
+  Rechner auch mit `nmblookup`/NET VIEW, wenn kein Box-Programm läuft.
+  Antworten auf Knotenstatus wie Windows (Namen + MAC).
+- **WINS**: Adresse aus der Konfiguration des Netzes (DHCP Option 44,
+  sonst `NBNS=` in `\DOS\SYSTEM\TCPIP.INI` o. ä. – wo es heute die DNS-
+  Server gibt), `LMHOSTS` wie HOSTS. Bereich (Scope) leer, auf Wunsch
+  einstellbar.
+- **Firewall**: eingehend 137/138/139 nur, solange der Dienst läuft
+  (Regel je Programm, wie die übrigen Dienste).
+
+## 5. Stufen
+
+1. **N2a Erkennung + örtlich**: Box-Modul mit Stummel, 7Fh -> 03h,
+   RESET, ADAPTER STATUS örtlich, ADD/DELETE NAME nur im Tisch, ohne
+   Dienst. Ergebnis: MSD „NetBIOS Present: Yes“.
+2. **N2b Brücke + Namensdienst**: `NBQ`, `NETBIOS.EXE`, Registrierung/
+   Abfrage/Verteidigung, Knotenstatus, WINS, LMHOSTS, FIND NAME,
+   ADAPTER STATUS fern.
+3. **N2c Datagramme**: UDP 138, Rundruf, RECEIVE (BROADCAST) DATAGRAM.
+4. **N2d Sitzungen**: CALL/LISTEN/SEND/RECEIVE/HANG UP/SESSION STATUS,
+   mit und ohne Warten, POST-Rückrufe, CANCEL.
+5. **N2e (später, nach Freigabe)**: Win16 `NetBIOSCall` und eine FAPI-
+   Schnittstelle (`NetBios*` wie der LAN Manager von OS/2) über denselben
+   Dienst; Rückport 5.x prüfen (die 5.x-Box ist eine echte DOS-Box ohne
+   Module – dort ginge nur ein TSR nach Weg B).
+
+## 6. Prüfung
+
+- MSD 2.11 (Windows 3.1 des Nutzers): „NetBIOS Present: Yes“ in
+  ATDOSCM- und MS-DOS-6.22-Box.
+- Eigenes Prüfprogramm `NBTEST.COM` (in `tests/`, nicht auf den
+  Disketten): alle Befehle mit und ohne Warten/POST, gegen Samba 4.19
+  auf dem Rechner (QEMU-Tap/Brücke wie bei VNE2000): `nmblookup -A`
+  sieht die Namen der Box, `nmblookup NAME` findet sie, Sitzung zu Samba
+  139 mit Session Request (positive Antwort), Datagramm von
+  `nmblookup`/`smbclient` kommt in RECEIVE DATAGRAM an, zwei Boxen
+  sprechen über NetBIOS miteinander (CALL/LISTEN, lokal und über das
+  Netz zwischen zwei QEMU).
+- 86Box n386 (NE2000) und P3B-F: dasselbe – Netz und Zeitverhalten
+  (Pflicht: Hardware im Spiel).
+- Ein echtes NetBIOS-Programm der Zeit als Prüfstein (Vorschlag: ein
+  Mehrspielerspiel mit NetBIOS-Modus oder ein Chat-Programm; Auswahl
+  des Nutzers).
+
+## 7. Offene Fragen an den Nutzer
+
+- Weg A wie empfohlen?
+- Soll der Dienst immer mitlaufen, wenn TCP/IP geladen ist (wie bei
+  Windows „NetBIOS über TCP/IP aktiviert“), oder nur auf Wunsch
+  (`NET START NETBIOS`)? Vorschlag: immer, abschaltbar.
