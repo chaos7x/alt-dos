@@ -1081,6 +1081,11 @@ tools/nkcheck.py in build.sh; os2/, kernel/dem.c, redir.c (auf 5.x nur,
 soweit vorhanden) und gui/*.c umbenannt (gui.h bindet natapi.h ein,
 os2/nls.c FAPI_FAILED als Brücke für apps/country.h). Reine Namen,
 286-tauglich; auf main bytegleich. Doku docs/NATIVE-API-6X.md.
+(131) main 49fc6c91 (21.12.2026): MOVE.EXE mit Platzhaltern in ein
+Verzeichnis mit gleich langem Pfad (`MOVE C:\Z1\*.DAT C:\Z2`) meldete
+„Datei nicht gefunden“ – `same(sdir, to)` statt Längenvergleich, gleiche
+Zeile in apps/task_move.c. (e643e717, DIR/DEL in der Box, betrifft nur
+ATDOSCM.SYS, nicht 5.x.)
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
