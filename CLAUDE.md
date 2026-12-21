@@ -536,6 +536,11 @@ Wiederaufnahme“ (`docs/TREIBER.md` „APM-Schlaf“).
   Struct-Zuweisungen.
 - FAPI-Aufruf: `call far 0023:0000`, AX = Funktion, BX/CX = Argumente.
   Neue FAPI-Funktionen immer in `include/fapi_abi.h` und in `docs/FUNKTIONEN.md` eintragen.
+  Sie bekommen den OS/2-1.x-Namen und, wo es geht, dessen Bedeutung und
+  Parameterreihenfolge (sanfte Angleichung an die Family API,
+  Entscheidung des Nutzers 21.12.2026); Fehler auf OS/2 über
+  `FAPI_OS2ERR`, OS/2-Signaturen für FAPI-Programme in `apps/fapios2.h`
+  (`docs/FUNKTIONEN.md` „OS/2-Namen“).
 - FAPI-Schnittstellen für Dateien müssen lange Namen und Pfade annehmen
   können (bis 260 Zeichen, wie bei OS/2), auch wenn FAT nur 8.3 kennt – der
   IFS-Treiber lehnt ab, was er nicht kann. So laufen Programme später unter

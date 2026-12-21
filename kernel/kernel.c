@@ -2015,6 +2015,7 @@ static void task_end(int t)
     nbq_task_end(t);                        /* NetBIOS-Dienst bzw. -Box    */
     sem_task_end(t);                        /* Semaphoren freigeben       */
     ipc7_end(t);                            /* Zeitgeber, Warteschlangen  */
+    cw_end(t, task[t].bg == 2 ? p : -1, RCAB(t));   /* FAPI_CWAIT (ipc7.c) */
     np_task_end(t);                         /* DosCallNmPipe unterwegs    */
     for (i = 0; i < NTASK; i++)
         if (task[i].state != T_FREE && task[i].parent == t)
@@ -3604,6 +3605,7 @@ static int fapi_nolock(unsigned fn, unsigned a1)
     case FAPI_SEM:                              /* Semaphoren (sem.c)    */
     case FAPI_NPIPE:                            /* Named Pipes (npipe.c) */
     case FAPI_QUEUE: case FAPI_PRTY: case FAPI_TIMER:   /* ipc7.c       */
+    case FAPI_CWAIT:
     case FAPI_BEEP:                             /* wartet die Tondauer   */
     /* 6.5 (docs/BIGLOCK.md): schlafen nie und fassen keinen Puffer des
        Kontexts (fi_buf, fi_u ...) an - ohne Sperre und ohne dass ein
@@ -3805,6 +3807,8 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
     case FAPI_EXECPGM:
         if (user_str(usel, a1, buf, sizeof(buf)))
             return EXEC_ERR_NOTFOUND;
+        a3 = a2 & EXEC_PID;                     /* PID zurueck (6.6)     */
+        a2 &= ~EXEC_PID;
         if (a2 == EXEC_SYNC && (dos_session & DS_SESSION) && dos_cmd(buf))
             a2 = EXEC_ASYNC;                    /* DOSSTART=SESSION      */
         if (a2 == EXEC_ASYNC || a2 == EXEC_WINDOW) {
@@ -3826,7 +3830,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
                 return 0x8000 | ns;
             }
             vio_focus(ns);
-            return 0;
+            return a3 ? EXEC_PIDRET | (t + 1) : 0;
         }
         if (a2 == EXEC_REPLACE) {               /* wie execve            */
             int me = PR(current);
@@ -3851,8 +3855,8 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         if (t < 0)
             return -t;
         if (a2 == EXEC_BG || a2 == EXEC_DETACH) {                    /* Pipe: nicht warten    */
-            task[t].bg = 1;
-            return 0;
+            task[t].bg = a3 ? 2 : 1;            /* 2: Ende fuer FAPI_CWAIT */
+            return a3 ? EXEC_PIDRET | (t + 1) : 0;
         }
         task[current].state = T_WAIT;           /* bis das Kind endet   */
         schedule_next();
@@ -4346,6 +4350,44 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         fl = MK_FP(usel, a2);
         far_copy(usel, a2, KDATA, (unsigned)fi_u.l.lb, 12);
         fl->serial = fi_u.l.ser;
+        return 0;
+    }
+
+    case FAPI_FHINFO: {                 /* wie DosQ/SetFileInfo (6.6) */
+        struct fapi_fhinfo __far *fh;
+        if ((k = h2e(a1)) < 0 || files[k].kind != OF_FILE || a3 > 1 ||
+            !user_ok(usel, a2, sizeof(*fh), !a3))
+            return FAPI_ERROR;
+        fh = MK_FP(usel, a2);
+        if (a3)                                 /* beim Schliessen        */
+            return kf_hmeta(a1, (fh->mask & 2) >> 1 | (fh->mask & 1) << 1,
+                            fh->attr, fh->date, fh->time) ? FAPI_ERROR : 0;
+        fh->date = fh->time = 0;
+        if (files[k].f.flags & IFS_F_TIME) {    /* schon gesetzt          */
+            fh->date = (unsigned)(files[k].f.fsdata >> 16);
+            fh->time = (unsigned)files[k].f.fsdata;
+        } else {                                /* Eintrag im Verzeichnis */
+            far_copy(KDATA, (unsigned)canon, FP_SEG(files), FP_OFF(files[k].path), IFS_PATHLEN);
+            for (t = row = 0; canon[t]; t++)
+                if (canon[t] == '\\')
+                    row = t;                    /* letzter Trenner        */
+            scopy(fi_buf, canon + row + 1, sizeof(fi_buf));
+            canon[row ? row : 1] = 0;
+            for (col = 0; de.sname[0] = 0, ifs_readdir(files[k].f.drive, canon, col, &de) == 0; col++) {
+                for (t = 0; de.name[t] && up(de.name[t]) == up(fi_buf[t]); t++)
+                    ;
+                for (d = 0; de.sname[d] && up(de.sname[d]) == up(fi_buf[d]); d++)
+                    ;
+                if ((!de.name[t] && !fi_buf[t]) || (de.sname[0] && !de.sname[d] && !fi_buf[d])) {
+                    fh->date = de.date;
+                    fh->time = de.time;
+                    break;
+                }
+            }
+        }
+        fh->attr = files[k].f.attr;
+        fh->size = files[k].f.size;
+        fh->mask = 0;
         return 0;
     }
 
@@ -5037,6 +5079,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
     case FAPI_NPIPE:                            /* Named Pipes (npipe.c)  */
         return np_fapi(usel, a1, a2, a3);
     case FAPI_QUEUE: case FAPI_PRTY: case FAPI_TIMER:   /* Stufe 7 (ipc7.c) */
+    case FAPI_CWAIT:                            /* DosCWait (ipc7.c)      */
         return ipc7_fapi(fn, usel, a1, a2, a3);
 
     case FAPI_RANDOM:                           /* Pool aus start.asm     */

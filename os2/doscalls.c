@@ -145,9 +145,9 @@ USHORT API DOSEXECPGM(PSZ fail, SHORT cbfail, USHORT flags, PSZ args,
             cmdl[n++] = args[i];
     }
     cmdl[n] = 0;
-    m = flags == 0 ? EXEC_SYNC : flags == 4 ? EXEC_DETACH : EXEC_BG;
+    m = flags == 0 ? EXEC_SYNC : flags == 4 ? EXEC_DETACH | EXEC_PID : EXEC_BG | EXEC_PID;
     r = F(FAPI_EXECPGM, OWN(cmdl), m, 0);
-    if (r)
+    if (r && !(r & EXEC_PIDRET))
         return r == EXEC_ERR_NOMEM ? ERROR_NOT_ENOUGH_MEMORY :
                r == EXEC_ERR_FORMAT ? 193 :         /* ERROR_BAD_EXE_FORMAT */
                r == EXEC_ERR_DLL ? 2 : ERROR_FILE_NOT_FOUND;
@@ -156,9 +156,32 @@ USHORT API DOSEXECPGM(PSZ fail, SHORT cbfail, USHORT flags, PSZ args,
         res[0] = (r & 0x100) ? 1 : 0;   /* TC_EXIT / TC_HARDERROR          */
         res[1] = r & 0xFF;
     } else {
-        res[0] = 0;                     /* PID des Kindes kennt die FAPI   */
-        res[1] = 0;                     /* hier nicht                      */
+        res[0] = r & ~EXEC_PIDRET;      /* PID des Kindes (DosCWait)       */
+        res[1] = 0;
     }
+    return NO_ERROR;
+}
+
+/* DosCWait: nur direkte Kinder (DCWA_PROCESS und DCWA_PROCESSTREE gleich),
+   gestartet mit EXEC_ASYNC/EXEC_ASYNCRESULT/EXEC_BACKGROUND */
+static struct fapi_cwait cw;
+
+USHORT API DOSCWAIT(USHORT scope, USHORT wait, PUSHORT res, PUSHORT ppid,
+                    USHORT pid)
+{
+    unsigned r;
+    (void)scope;
+    cw.pid = pid;
+    r = F(FAPI_CWAIT, OWN(&cw), wait ? CW_NOWAIT : 0, 0);
+    if (r == FAPI_ERR_AGAIN)
+        return 129;                     /* ERROR_CHILD_NOT_COMPLETE        */
+    if (r == FAPI_ERR_INTR)
+        return ERROR_INTERRUPT;
+    if (r)
+        return pid ? 303 : 128;         /* ERROR_INVALID_PROCID / _WAIT_NO_CHILDREN */
+    res[0] = (cw.rcab & 0x100) ? 1 : 0;
+    res[1] = cw.rcab & 0xFF;
+    *ppid = cw.pid;
     return NO_ERROR;
 }
 
@@ -405,40 +428,6 @@ USHORT API DOSMEMAVAIL(PULONG n)
    Bit 4-6 Freigabe wie OPEN_DENY*. pact: 1 da, 2 angelegt, 3 ersetzt */
 static unsigned long nsz;
 
-/* Pfad je offenem Handle: die FAPI kennt Datum/Uhrzeit nur ueber den
-   Pfad (FAPI_SETFINFO, Suche). DosSetFileInfo merkt Datum/Uhrzeit vor,
-   DosClose setzt sie nach dem Schliessen (sonst ueberschriebe das
-   Schliessen sie wieder). Pfade ueber 127 Zeichen werden nicht gemerkt. */
-#define NHP 12
-static struct {
-    USHORT h, set, date, time;
-    char   path[128];
-} hp[NHP];
-
-static void hp_add(USHORT h, PSZ name)
-{
-    unsigned i, k;
-    for (i = 0; i < NHP && hp[i].h; i++)
-        ;
-    if (i == NHP)
-        return;
-    for (k = 0; k < sizeof(hp[i].path) && (hp[i].path[k] = name[k]) != 0; k++)
-        ;
-    if (k == sizeof(hp[i].path))
-        return;
-    hp[i].h = h;
-    hp[i].set = 0;
-}
-
-static int hp_find(USHORT h)
-{
-    int i;
-    for (i = 0; i < NHP; i++)
-        if (hp[i].h == h)
-            return i;
-    return -1;
-}
-
 USHORT API DOSOPEN(PSZ name, PUSHORT ph, PUSHORT pact, ULONG size,
                    USHORT attr, USHORT oflag, USHORT omode, ULONG rsv)
 {
@@ -453,7 +442,6 @@ USHORT API DOSOPEN(PSZ name, PUSHORT ph, PUSHORT pact, ULONG size,
         case 1:
             *ph = h;
             *pact = 1;
-            hp_add(h, name);
             return NO_ERROR;
         case 2:
             F(FAPI_CLOSE, h, 0, 0);
@@ -479,7 +467,6 @@ USHORT API DOSOPEN(PSZ name, PUSHORT ph, PUSHORT pact, ULONG size,
     }
     *ph = h;
     *pact = act;
-    hp_add(h, name);
     return NO_ERROR;
 }
 
@@ -487,19 +474,7 @@ static struct fapi_finfo fi;
 
 USHORT API DOSCLOSE(USHORT h)
 {
-    int i = hp_find(h);
-    if (F(FAPI_CLOSE, h, 0, 0))
-        return ERROR_INVALID_HANDLE;
-    if (i >= 0) {
-        if (hp[i].set) {
-            fi.mask = 2;
-            fi.date = hp[i].date;
-            fi.time = hp[i].time;
-            F(FAPI_SETFINFO, OWN(hp[i].path), OWN(&fi), 0);
-        }
-        hp[i].h = 0;
-    }
-    return NO_ERROR;
+    return F(FAPI_CLOSE, h, 0, 0) ? ERROR_INVALID_HANDLE : NO_ERROR;
 }
 
 /* Lesen/Schreiben in Stuecken bis 7FFFh (FAPI-Grenze) */
@@ -872,35 +847,20 @@ USHORT API DOSQPATHINFO(PSZ name, USHORT lvl, PBYTE buf, USHORT cb, ULONG rsv)
     return NO_ERROR;
 }
 
-/* Groesse ueber DosSeek; Datum aus dem gemerkten Pfad (vorgemerktes
-   DosSetFileInfo zuerst), sonst jetzt */
+/* Datum, Attribut und Groesse ueber das Handle (FAPI_FHINFO, 6.6);
+   Geraete und Pipes: alles 0 */
+static struct fapi_fhinfo fh;
+
 USHORT API DOSQFILEINFO(USHORT h, USHORT lvl, PBYTE buf, USHORT cb)
 {
-    unsigned long here;
-    int i = hp_find(h);
     if (lvl != 1)
         return ERROR_INVALID_LEVEL;
     if (cb < 22)
         return ERROR_BUFFER_OVERFLOW;
-    fpos = 0;
-    if (F(FAPI_SEEK, h, OWN(&fpos), 1)) {
-        put_status(buf, 0, 0, 0, 0);    /* Geraet                          */
-        return NO_ERROR;
-    }
-    here = fpos;
-    fpos = 0;
-    F(FAPI_SEEK, h, OWN(&fpos), 2);
-    nsz = fpos;
-    fpos = here;
-    F(FAPI_SEEK, h, OWN(&fpos), 0);
-    if (i >= 0 && hp[i].set)
-        put_status(buf, hp[i].date, hp[i].time, nsz, 0);
-    else if (i >= 0 && stat_path((PSZ)hp[i].path))
-        put_status(buf, de.date, de.time, nsz, de.attr & 0x3F);
-    else {
-        F(FAPI_GETDATETIME, OWN(dt), 0, 0);
-        put_status(buf, dt[0], dt[1], nsz, 0);
-    }
+    if (F(FAPI_FHINFO, h, OWN(&fh), 0))
+        put_status(buf, 0, 0, 0, 0);
+    else
+        put_status(buf, fh.date, fh.time, fh.size, fh.attr & 0x3F);
     return NO_ERROR;
 }
 
@@ -913,17 +873,16 @@ static int fs_time(PBYTE b, USHORT __far *d, USHORT __far *t)
     return *d || *t;
 }
 
+/* Datum/Uhrzeit traegt das Dateisystem beim Schliessen ein */
 USHORT API DOSSETFILEINFO(USHORT h, USHORT lvl, PBYTE buf, USHORT cb)
 {
-    int i = hp_find(h);
     if (lvl != 1)
         return ERROR_INVALID_LEVEL;
     if (cb < 12)
         return ERROR_BUFFER_OVERFLOW;
-    if (i < 0)
-        return NO_ERROR;                /* Pfad unbekannt: nichts zu tun   */
-    if (fs_time(buf, &hp[i].date, &hp[i].time))
-        hp[i].set = 1;
+    fh.mask = fs_time(buf, &fh.date, &fh.time) ? 2 : 0;
+    if (fh.mask && F(FAPI_FHINFO, h, OWN(&fh), 1))
+        return ERROR_INVALID_HANDLE;
     return NO_ERROR;
 }
 

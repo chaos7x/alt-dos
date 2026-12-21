@@ -1592,6 +1592,12 @@ struct fapi_fsinfo {
                                        wer auf ihn wartet, wartet weiter
                                        auf das neue Programm. Kehrt nur
                                        mit Fehler zurueck.              */
+#define EXEC_PID            0x0100  /* | EXEC_BG/DETACH/ASYNC: Ergebnis
+                                       EXEC_PIDRET | PID (Platz + 1, wie
+                                       DosGetPID); bei BG/DETACH merkt der
+                                       Kernel den Rueckgabewert fuer
+                                       FAPI_CWAIT (6.6)                  */
+#define EXEC_PIDRET         0x4000
 #define EXEC_ERR_NOTFOUND   1
 #define EXEC_ERR_NOMEM      2
 #define EXEC_ERR_FORMAT     3
@@ -1708,5 +1714,47 @@ struct fapi_nbq {
     unsigned short res;
     unsigned char  ncb[NBQ_NCB];    /* NBQ_GET: Kopie; NBQ_DONE: Ergebnis */
 };
+
+/* ---- Angleichung an OS/2 1.x (6.6, docs/FUNKTIONEN.md "OS/2-Namen") ---- */
+#define FAPI_FHINFO         0x74    /* Datei-Info ueber das Handle (wie
+                                       DosQFileInfo/DosSetFileInfo): BX =
+                                       Handle, CX = struct fapi_fhinfo, DX =
+                                       0 abfragen, 1 setzen (nach mask; das
+                                       Dateisystem traegt es beim Schliessen
+                                       ein) -> 0, FAPI_ERROR             */
+struct fapi_fhinfo {
+    unsigned short mask;            /* setzen: 1 Attribut, 2 Datum/Uhrzeit */
+    unsigned short attr;
+    unsigned short date, time;      /* FAT-Format (Abfrage: Eintrag im
+                                       Verzeichnis bzw. das gesetzte)    */
+    unsigned long  size;            /* nur Abfrage: jetzige Groesse      */
+};
+#define FAPI_CWAIT          0x75    /* auf ein Kind warten (wie DosCWait):
+                                       BX = struct fapi_cwait, CX = CW_* ->
+                                       0, FAPI_ERR_AGAIN (CW_NOWAIT, Kind
+                                       laeuft noch), FAPI_ERR_INTR, FAPI_ERROR
+                                       (kein solches Kind). Nur Kinder, die
+                                       mit EXEC_BG/EXEC_DETACH | EXEC_PID
+                                       gestartet sind; ohne Kernelsperre */
+#define CW_NOWAIT           1
+struct fapi_cwait {
+    unsigned short pid;             /* ein: PID oder 0 = irgendeins; aus:
+                                       PID des beendeten Kindes          */
+    unsigned short rcab;            /* aus: Rueckgabewert, Bit 8 = vom
+                                       System abgebrochen (wie QCHILDRC 1) */
+};
+
+/* FAPI-Fehler -> OS/2-Fehlernummer (gemeinsame Tabelle fuer die
+   OS/2-1.x-Schicht und apps/fapios2.h); allg fuer FAPI_ERROR */
+#define FAPI_OS2ERR(r, allg) \
+    ((r) == FAPI_ERR_WP ? 19 :          /* ERROR_WRITE_PROTECT     */ \
+     (r) == FAPI_ERR_FULL ? 112 :       /* ERROR_DISK_FULL         */ \
+     (r) == FAPI_ERR_EXIST ? 80 :       /* ERROR_FILE_EXISTS       */ \
+     (r) == FAPI_ERR_DENIED ? 5 :       /* ERROR_ACCESS_DENIED     */ \
+     (r) == FAPI_ERR_INUSE ? 32 :       /* ERROR_SHARING_VIOLATION */ \
+     (r) == FAPI_ERR_NOTREADY ? 21 :    /* ERROR_NOT_READY         */ \
+     (r) == FAPI_ERR_LOCKED ? 33 :      /* ERROR_LOCK_VIOLATION    */ \
+     (r) == FAPI_ERR_INTR ? 95 :        /* ERROR_INTERRUPT         */ \
+     (allg))
 
 #endif

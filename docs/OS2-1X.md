@@ -206,17 +206,23 @@ Ende – in QEMU alle Zeilen richtig; OS2TEST und CLIBTEST unverändert.
 **Fremdprogramm Info-ZIP UnZip 5.52** (21.12.2026, aus den Quellen mit
 Watcom für OS/2 1.x gebaut, nur unter /tmp; die fertige 16-Bit-Fassung
 ist nicht mehr erreichbar): Testen, Auflisten und Entpacken in QEMU
-richtig (Inhalte gleich). Fund: DosSetFileInfo fehlte – jetzt merkt sich
-DOSCALLS den Pfad je Handle (DosOpen), DosSetFileInfo merkt Datum/
-Uhrzeit vor, DosClose setzt sie danach über FAPI_SETFINFO;
-DosQFileInfo liefert damit auch das echte Datum; DosSetPathInfo
-(Stufe 1, Stufe 2 = EAs nimmt an und tut nichts).
+richtig (Inhalte gleich). Fund: DosSetFileInfo fehlte – erst über eine
+Pfadtabelle in DOSCALLS gelöst, seit der sanften Angleichung der FAPI
+(21.12.2026, `docs/FUNKTIONEN.md` „OS/2-Namen“) direkt über das Handle:
+`FAPI_FHINFO` (74h) liefert Datum, Attribut und Größe und merkt ein
+neues Datum vor, das das Dateisystem beim Schließen einträgt;
+DosSetPathInfo (Stufe 1, Stufe 2 = EAs nimmt an und tut nichts).
 
-Offen: DosCWait und PID bei DosExecPgm nebenher (die FAPI meldet die
-PID des Kindes nicht), DosTimerAsync/Start/Stop, Named Pipes
-(NAMPIPES über FAPI_NPIPE), DosGetMessage mit Meldungsdatei, Umgebung
-bei DosExecPgm, DosQFileInfo mit Datum, DosHoldSignal/SIGA_ACKNOWLEDGE
-halten nichts zurück; DosExecPgm sucht wie bisher nicht im PATH.
+DosCWait und PID bei DosExecPgm nebenher (EXEC_ASYNC, EXEC_ASYNCRESULT,
+EXEC_BACKGROUND): seit 21.12.2026 über `EXEC_PID` und `FAPI_CWAIT`
+(75h); `RESULTCODES.codeTerminate` ist dabei die PID des Kindes. Nur
+direkte Kinder (DCWA_PROCESSTREE wirkt wie DCWA_PROCESS). Fehler aller
+Funktionen über die gemeinsame Tabelle `FAPI_OS2ERR`.
+
+Offen: DosTimerAsync/Start/Stop, Named Pipes (NAMPIPES über
+FAPI_NPIPE), DosGetMessage mit Meldungsdatei, Umgebung bei DosExecPgm,
+DosHoldSignal/SIGA_ACKNOWLEDGE halten nichts zurück; DosExecPgm sucht
+wie bisher nicht im PATH.
 
 ## FamilyAPI als Vorlage
 

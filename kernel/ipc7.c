@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
- * AT-DOS 6.5 - IPC Stufe 7 (docs/FAPI-IPC.md, KTEXT5): Zeitgeber (FAPI
+ * AT-DOS 6.5 - IPC Stufe 7 (docs/FAPI-IPC.md, KTEXT5): Warten auf Kinder
+ * (FAPI_CWAIT 75h, 6.6), Zeitgeber (FAPI
  * 6Eh), Warteschlangen (6Ch) und Prioritaeten (6Dh) wie OS/2 1.x.
  *
  * Laeuft ohne Kernelsperre (fapi_nolock) wie die Semaphoren: Tabellen
@@ -133,6 +134,31 @@ static unsigned que_sel;
 static char qn_name[FAPI_PATHLEN];      /* nur zwischen Schlafpunkten     */
 #define Q(i)        ((struct que __far *)MK_FP(que_sel, (i) * sizeof(struct que)))
 #define EV_Q(i)     (0x51554500UL + (i))
+
+/* Eintraege fuer FAPI_CWAIT (unten) hinter den Warteschlangen im selben
+   Kernelsegment - DGROUP ist voll, ein eigener Selektor passt nicht */
+#define NCW         32
+struct cwz {
+    unsigned char used, parent;
+    unsigned short pid, rcab;
+};
+#define CWZ(i)      ((struct cwz __far *)MK_FP(que_sel, NQUE * sizeof(struct que) + \
+                                           (i) * sizeof(struct cwz)))
+
+/* Segment beim ersten Bedarf anlegen -> 0 = kein Speicher */
+static unsigned ipc_seg(void)
+{
+    unsigned j;
+    if (!que_sel) {
+        que_sel = kseg_alloc((unsigned long)NQUE * sizeof(struct que) +
+                             NCW * sizeof(struct cwz));
+        for (j = 0; que_sel && j < NQUE; j++)
+            Q(j)->used = Q(j)->gen = 0;
+        for (j = 0; que_sel && j < NCW; j++)
+            CWZ(j)->used = 0;
+    }
+    return que_sel;
+}
 
 static int q_find(const char *nm)
 {
@@ -285,13 +311,8 @@ static unsigned q_open(unsigned usel, unsigned noff, struct fapi_queue __far *p,
             return FAPI_ERR_EXIST;
         if (p->order > QUE_PRIORITY)
             return FAPI_ERROR;
-        if (!que_sel) {
-            que_sel = kseg_alloc((unsigned long)NQUE * sizeof(struct que));
-            if (!que_sel)
-                return FAPI_ERR_FULL;
-            for (j = 0; j < NQUE; j++)
-                Q(j)->used = Q(j)->gen = 0;
-        }
+        if (!ipc_seg())
+            return FAPI_ERR_FULL;
         for (i = 0; i < NQUE && Q(i)->used; i++)
             ;
         if (i == NQUE)
@@ -391,10 +412,83 @@ static unsigned prty_fapi(struct fapi_prty __far *p, unsigned op)
 
 /* ---- Eingang ----------------------------------------------------------- */
 /* fn = FAPI_QUEUE/PRTY/TIMER, a1 = Unterfunktion, a2 = Struktur, a3 = Name */
+/* ---- DosCWait (FAPI_CWAIT, 6.6) ----------------------------------------
+   Kinder, die mit EXEC_BG/EXEC_DETACH | EXEC_PID starten (task.bg = 2),
+   hinterlassen beim Ende PID und Rueckgabewert in CWZ, bis der
+   Elternprozess sie mit FAPI_CWAIT abholt oder selbst endet. */
+#define EV_CW(p)    (0x43574100UL + (p))
+
+/* t endet: seine Eintraege verwerfen; p >= 0: Ende fuer p merken */
+void __far cw_end(int t, int p, unsigned rcab)
+{
+    unsigned i, f;
+    if (p >= 0)
+        ipc_seg();
+    if (!que_sel)
+        return;
+    f = irq_off();
+    for (i = 0; i < NCW; i++)
+        if (CWZ(i)->used && CWZ(i)->parent == (unsigned char)t)
+            CWZ(i)->used = 0;
+    if (p >= 0) {
+        p = PR(p);
+        for (i = 0; i < NCW && CWZ(i)->used; i++)
+            ;
+        if (i < NCW) {                  /* voll: Ergebnis geht verloren   */
+            CWZ(i)->used = 1;
+            CWZ(i)->parent = (unsigned char)p;
+            CWZ(i)->pid = t + 1;
+            CWZ(i)->rcab = rcab;
+        }
+        irq_restore(f);
+        kf_proc_run(EV_CW(p));
+        return;
+    }
+    irq_restore(f);
+}
+
+static unsigned cw_wait(struct fapi_cwait __far *w, unsigned fl)
+{
+    unsigned i, f, me = PR(current), live;
+    for (;;) {
+        f = irq_off();
+        for (i = 0; que_sel && i < NCW; i++) {
+            struct cwz __far *z = CWZ(i);
+            if (z->used && z->parent == (unsigned char)me && (!w->pid || w->pid == z->pid)) {
+                z->used = 0;
+                w->pid = z->pid;
+                w->rcab = z->rcab;
+                irq_restore(f);
+                return 0;
+            }
+        }
+        for (live = i = 0; i < NTASK && !live; i++)
+            live = task[i].state != T_FREE && task[i].proc == (unsigned char)i &&
+                   task[i].bg == 2 && task[i].parent >= 0 &&
+                   PR(task[i].parent) == (unsigned char)me && (!w->pid || w->pid == i + 1);
+        if (!live) {
+            irq_restore(f);
+            return FAPI_ERROR;          /* ERROR_WAIT_NO_CHILDREN         */
+        }
+        if (fl & CW_NOWAIT) {
+            irq_restore(f);
+            return FAPI_ERR_AGAIN;
+        }
+        if (kf_sig_waiting()) {
+            irq_restore(f);
+            return FAPI_ERR_INTR;
+        }
+        proc_block(EV_CW(me), CHUNK);   /* -> STI                         */
+    }
+}
+
 unsigned __far ipc7_fapi(unsigned fn, unsigned usel, unsigned a1, unsigned a2, unsigned a3)
 {
     unsigned n = fn == FAPI_QUEUE ? sizeof(struct fapi_queue) :
                  fn == FAPI_PRTY ? sizeof(struct fapi_prty) : sizeof(struct fapi_timer);
+    if (fn == FAPI_CWAIT)               /* BX = struct, CX = CW_*         */
+        return kf_user_ok(usel, a1, sizeof(struct fapi_cwait), 1) ?
+               cw_wait(MK_FP(usel, a1), a2) : FAPI_ERROR;
     if (!kf_user_ok(usel, a2, n, 1))
         return FAPI_ERROR;
     if (fn == FAPI_QUEUE)

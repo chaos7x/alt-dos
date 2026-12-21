@@ -4,17 +4,7 @@
 
 USHORT os2_err(unsigned r, USHORT allg)
 {
-    switch (r) {
-    case FAPI_ERR_WP:       return ERROR_WRITE_PROTECT;
-    case FAPI_ERR_FULL:     return ERROR_DISK_FULL;
-    case FAPI_ERR_EXIST:    return ERROR_FILE_EXISTS;
-    case FAPI_ERR_DENIED:   return ERROR_ACCESS_DENIED;
-    case FAPI_ERR_INUSE:    return ERROR_SHARING_VIOLATION;
-    case FAPI_ERR_NOTREADY: return ERROR_NOT_READY;
-    case FAPI_ERR_LOCKED:   return ERROR_LOCK_VIOLATION;
-    case FAPI_ERR_INTR:     return ERROR_INTERRUPT;
-    }
-    return allg;
+    return FAPI_OS2ERR(r, allg);        /* Tabelle in fapi_abi.h          */
 }
 
 unsigned os2_strlen(const char __far *s)

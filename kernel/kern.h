@@ -365,6 +365,7 @@ extern unsigned char nbq_cbm;           /* Boxen mit faelligem POST (Bits) */
 unsigned __far sem_fapi(unsigned usel, unsigned a1, unsigned a2, unsigned a3);    /* sem.c */
 unsigned __far ipc7_fapi(unsigned fn, unsigned usel, unsigned a1, unsigned a2, unsigned a3); /* ipc7.c */
 void __far ipc7_end(int t);             /* Prozessende: Zeitgeber, Warteschlangen */
+void __far cw_end(int t, int p, unsigned rcab);  /* Prozessende: FAPI_CWAIT */
 void __far tmr_poll(void);              /* Zeitgeber faellig?             */
 void __far sem_task_end(int t);
 unsigned __far shr_fapi(unsigned usel, unsigned a1, unsigned a2, unsigned a3);    /* shrseg.c */
