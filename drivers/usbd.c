@@ -1,0 +1,1005 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * USBD.SYS - USB-Kern (USB-DDI 1.0, include/usbddi.h, docs/USB.md)
+ * - AT-DOS 6.7, braucht einen 386
+ *
+ * CONFIG.SYS:  DEVICE=USBD.SYS        (vor den Host- und Klassentreibern)
+ *
+ * Aufteilung wie OS/2 (USBD.SYS + USBxHCD + Klassentreiber): Host-Treiber
+ * (UHCI.SYS, OHCI.SYS, EHCI.SYS) melden ihre Controller an, Klassentreiber
+ * (USBSTOR.SYS, USBHID.SYS) ihre Klassen. USBD bemerkt Ein- und
+ * Ausstecken am Root-Hub und an Hubs (die bedient es selbst, Klasse 09h),
+ * vergibt Adressen, liest Geraete- und Konfigurationsdeskriptor, setzt die
+ * Konfiguration, fuehrt die Datenumschaltbits und teilt die
+ * Schnittstellen den Klassentreibern zu. Uebertragungen der
+ * Klassentreiber gehen durch USBD (UD_XFER) zum Host-Treiber.
+ *
+ * Anschluesse laufen als kleine Zustandsmaschine (leer -> entprellen 100 ms
+ * -> Reset -> anmelden), damit sie auch aus dem Nachlauf (DH_POLL, darf
+ * nicht schlafen) weiterkommen: dort wird nur gefragt, wenn der Controller
+ * gerade keinen Auftrag einer Aufgabe hat; Steuerauftraege laufen dann mit
+ * UF_NOSLEEP. Aus Aufgaben (INIT, UD_SCAN von USBSTOR) laeuft dieselbe
+ * Maschine mit Schlafen bis zum Stillstand.
+ *
+ * Eigener Code nach USB 2.0 Kap. 9 und 11 (Hub), kein fremder Code.
+ * Gebaut mit -zu wie alle Treiber: keine Adressen lokaler Variablen.
+ */
+#define USBD_CORE
+#include "drvlib.h"
+#include "drvinfo.h"
+#include "usblib.h"
+
+#define NBUS    6
+#define NROOT   8                       /* Anschluesse je Root-Hub        */
+#define NDEV    16                      /* Plaetze 1..15                  */
+#define NHUB    4
+#define NHP     8                       /* Anschluesse je Hub             */
+#define NPORT   (NBUS * NROOT + NHUB * NHP)
+#define NIF     4
+#define NCL     6
+#define NINTR   12
+
+/* DMA-Speicher (eine Seite) */
+#define O_DESC  0x000                   /* Deskriptoren, 512 Byte         */
+#define DESCSZ  512
+#define O_HST   0x200                   /* Anschlusszustand eines Hubs    */
+#define O_HUBI  0x300                   /* Wechselbits je Hub, 16 Byte    */
+
+/* Anschlusszustaende */
+#define P_EMPTY 0
+#define P_DEB   1                       /* entprellen                     */
+#define P_RST   2                       /* Reset laeuft                   */
+#define P_DEV   3                       /* Geraet angemeldet              */
+#define P_FAIL  4                       /* Geraet unbrauchbar, bis abgezogen */
+#define P_OFF   5                       /* abgeschaltet (UD_PORTOFF)      */
+
+struct bus {
+    struct idc_ent ent;
+    unsigned char  used, hc, np, kind;
+    unsigned short active;              /* laufende Auftraege von Aufgaben */
+    unsigned short irq, io, pci;
+    unsigned char  amap[16];            /* Adressen 1..127 belegt         */
+};
+struct prt {
+    unsigned char  st, dev, tries;
+    unsigned short t;
+};
+struct ifc {
+    unsigned char  num, cls, sub, proto, nep, owner;    /* owner FFh = frei */
+    struct usb_ep  ep[USB_NEP];
+};
+struct dev {
+    unsigned char  used, gen, bus, addr, speed, hub, port, level, mps0, cfg, nif;
+    unsigned char  hubix;               /* Platz in hubs[], FFh = kein Hub */
+    unsigned char  pi;                  /* Anschluss (prt[])              */
+    unsigned char  dcls;
+    unsigned short vid, pid, rel, togi, togo;
+    struct ifc     ifc[NIF];
+};
+struct hub {
+    unsigned char  dev, np, chg, ep;
+    unsigned short last;
+    struct usb_req ir;                  /* Wechselbits (Interrupt-Endpunkt) */
+};
+struct cl {
+    struct usb_clreg r;
+    unsigned char  used;
+};
+struct intr {
+    struct usb_req __far *r;
+    unsigned char  dev;
+};
+
+static struct bus  bs[NBUS];
+static struct prt  pt[NPORT];
+static struct dev  dv[NDEV];
+static struct hub  hubs[NHUB];
+static struct cl   cls[NCL];
+static struct intr irs[NINTR];
+
+static unsigned dsel;                   /* DMA-Seite                      */
+static unsigned long dphys;
+static unsigned char nosleep;           /* Nachlauf: nicht schlafen       */
+static unsigned char busy;              /* Maschine laeuft (Aufgabe)      */
+static unsigned char in_init;           /* Ausgaben ins Startprotokoll    */
+static unsigned short next_scan;
+static struct usb_call hc_c, cl_c, pc_c;
+static struct usb_req cr;               /* eigene Steuerauftraege         */
+static struct usb_dev di;
+static char line[100];
+static struct idc_ent self_hub;         /* Fertigmeldung der Hub-Bits     */
+
+#define D(o)    ((unsigned char __far *)MK_FP(dsel, (o)))
+
+static void say(void)
+{
+    unsigned n;
+    if (in_init) {
+        dputs(line);
+        return;
+    }
+    for (n = 0; line[n]; n++)
+        ;
+    devhlp(DH_KLOG, 0, (unsigned)line, n);
+}
+
+static void bwait(unsigned n)
+{
+    if (nosleep)
+        spin(n);
+    else
+        delay(n);
+}
+
+/* --- Uebertragungen -------------------------------------------------- */
+
+static unsigned hdl(unsigned s)
+{
+    return ((unsigned)dv[s].gen << 8) | s;
+}
+
+/* Kennung -> Platz, 0 = ungueltig */
+static unsigned slot_of(unsigned h)
+{
+    unsigned s = h & 0xFF;
+    if (!s || s >= NDEV || !dv[s].used || dv[s].gen != (unsigned char)(h >> 8))
+        return 0;
+    return s;
+}
+
+static unsigned ep_mps(struct dev *d, unsigned ep)
+{
+    unsigned i, k;
+    if (!(ep & 15))
+        return d->mps0;
+    for (i = 0; i < d->nif; i++)
+        for (k = 0; k < d->ifc[i].nep; k++)
+            if (d->ifc[i].ep[k].addr == ep)
+                return d->ifc[i].ep[k].mps;
+    return 0;
+}
+
+/* Auftrag an den Host-Treiber (Kennung in r->dev) */
+static unsigned xfer(struct usb_req __far *r)
+{
+    unsigned s = slot_of(r->dev), st, b, in, bit;
+    struct dev *d;
+
+    r->actual = 0;
+    if (r->version != USB_DDI_VER || r->size < sizeof(struct usb_req))
+        return r->status = US_BAD;
+    if (!s)
+        return r->status = US_GONE;
+    d = &dv[s];
+    r->addr = d->addr;
+    r->speed = d->speed;
+    r->mps = ep_mps(d, r->ep);
+    r->tt_hub = r->tt_port = 0;
+    if (!r->mps)
+        return r->status = US_BAD;
+    in = (r->ep & 0x80) != 0;
+    bit = 1u << (r->ep & 15);
+    r->toggle = (unsigned char)(((in ? d->togi : d->togo) & bit) != 0);
+    if (nosleep)
+        r->flags |= UF_NOSLEEP;
+    b = d->bus;
+    hc_c.fn = HC_XFER;
+    hc_c.hc = bs[b].hc;
+    hc_c.p = r;
+    if (r->type == UT_INTR) {
+        for (in = 0; in < NINTR && irs[in].r; in++)
+            ;
+        if (in == NINTR)
+            return r->status = US_NOMEM;
+        r->status = US_PENDING;
+        irs[in].r = r;
+        irs[in].dev = (unsigned char)s;
+        st = IDC(&bs[b].ent, &hc_c);
+        if (st != US_PENDING)
+            irs[in].r = 0;
+        return r->status = st;
+    }
+    if (!nosleep)
+        bs[b].active++;
+    st = IDC(&bs[b].ent, &hc_c);
+    if (!nosleep)
+        bs[b].active--;
+    if (!dv[s].used)                    /* waehrenddessen abgezogen        */
+        return r->status = US_GONE;
+    if (r->type != UT_CTRL) {
+        if (r->toggle)
+            in ? (d->togi |= bit) : (d->togo |= bit);
+        else
+            in ? (d->togi &= ~bit) : (d->togo &= ~bit);
+    } else if (st == US_OK) {
+        /* SET_CONFIGURATION/SET_INTERFACE: alle Bits auf 0; CLEAR_FEATURE
+           (ENDPOINT_HALT): das Bit dieses Endpunkts */
+        if (r->setup[0] == 0 && r->setup[1] == 9 || r->setup[0] == 1 && r->setup[1] == 11)
+            d->togi = d->togo = 0;
+        else if (r->setup[0] == 2 && r->setup[1] == 1 && !r->setup[2]) {
+            bit = 1u << (r->setup[4] & 15);
+            if (r->setup[4] & 0x80)
+                d->togi &= ~bit;
+            else
+                d->togo &= ~bit;
+        }
+    }
+    return r->status = st;
+}
+
+static unsigned cancel(struct usb_req __far *r)
+{
+    unsigned i, s;
+    for (i = 0; i < NINTR && irs[i].r != r; i++)
+        ;
+    if (i == NINTR)
+        return US_BAD;
+    s = irs[i].dev;
+    irs[i].r = 0;
+    hc_c.fn = HC_CANCEL;
+    hc_c.hc = bs[dv[s].bus].hc;
+    hc_c.p = r;
+    IDC(&bs[dv[s].bus].ent, &hc_c);
+    return US_OK;
+}
+
+/* Steuerauftrag von USBD selbst an Platz s, Daten in D(O_DESC)/O_HST
+   -> Bytes, -1 = Fehler */
+static int ctrl(unsigned s, unsigned rt, unsigned rq, unsigned val, unsigned idx,
+                unsigned len, unsigned off)
+{
+    cr.version = USB_DDI_VER;
+    cr.size = sizeof(cr);
+    cr.dev = hdl(s);
+    cr.type = UT_CTRL;
+    cr.ep = (unsigned char)(rt & 0x80);
+    cr.flags = UF_SHORTOK;
+    cr.len = len;
+    cr.buf = dphys + off;
+    cr.setup[0] = (unsigned char)rt;
+    cr.setup[1] = (unsigned char)rq;
+    cr.setup[2] = (unsigned char)val;
+    cr.setup[3] = (unsigned char)(val >> 8);
+    cr.setup[4] = (unsigned char)idx;
+    cr.setup[5] = (unsigned char)(idx >> 8);
+    cr.setup[6] = (unsigned char)len;
+    cr.setup[7] = (unsigned char)(len >> 8);
+    cr.timeout = 50;
+    if (xfer(&cr) != US_OK)
+        return -1;
+    return cr.actual;
+}
+
+/* --- Anschluesse ------------------------------------------------------ */
+
+#define ROOT(pi)    ((pi) < NBUS * NROOT)
+#define HUBOF(pi)   (((pi) - NBUS * NROOT) / NHP)
+#define HPORT(pi)   (((pi) - NBUS * NROOT) % NHP)
+
+/* Zustand -> UP_*, FFFFh = nicht zu erfahren (Controller belegt) */
+static unsigned pstat(unsigned pi)
+{
+    unsigned b, h, s, w, c, r;
+    unsigned char __far *d = D(O_HST);
+
+    if (ROOT(pi)) {
+        b = pi / NROOT;
+        hc_c.fn = HC_PORT;
+        hc_c.hc = bs[b].hc;
+        hc_c.port = (unsigned char)(pi % NROOT);
+        hc_c.arg = PO_GET;
+        return IDC(&bs[b].ent, &hc_c);
+    }
+    h = HUBOF(pi);
+    s = hubs[h].dev;
+    if (ctrl(s, 0xA3, 0, 0, HPORT(pi) + 1, 4, O_HST) < 4)
+        return 0xFFFF;
+    w = d[0] | (d[1] << 8);
+    c = d[2] | (d[3] << 8);
+    r = 0;
+    if (w & 1)
+        r |= UP_CONN;
+    if (w & 2)
+        r |= UP_ENABLE;
+    if (w & 8)
+        r |= UP_OVERCUR;
+    if (w & 0x10)
+        r |= UP_RESET;
+    if (w & 0x200)
+        r |= UP_LOW;
+    if (w & 0x400)
+        r |= UP_HIGH;
+    if (c & 1)
+        r |= UP_CHG;
+    if (c & 0x10)                       /* C_PORT_RESET loeschen          */
+        ctrl(s, 0x23, 1, 20, HPORT(pi) + 1, 0, O_HST);
+    if (c & 0x08)                       /* C_PORT_OVER_CURRENT            */
+        ctrl(s, 0x23, 1, 19, HPORT(pi) + 1, 0, O_HST);
+    return r;
+}
+
+static void pop(unsigned pi, unsigned op)
+{
+    unsigned b, s, p;
+    if (ROOT(pi)) {
+        b = pi / NROOT;
+        hc_c.fn = HC_PORT;
+        hc_c.hc = bs[b].hc;
+        hc_c.port = (unsigned char)(pi % NROOT);
+        hc_c.arg = op;
+        IDC(&bs[b].ent, &hc_c);
+        return;
+    }
+    s = hubs[HUBOF(pi)].dev;
+    p = HPORT(pi) + 1;
+    if (op == PO_RESET)
+        ctrl(s, 0x23, 3, 4, p, 0, O_HST);       /* SET_FEATURE PORT_RESET  */
+    else if (op == PO_DISABLE)
+        ctrl(s, 0x23, 1, 1, p, 0, O_HST);       /* CLEAR PORT_ENABLE       */
+    else if (op == PO_CLRCHG) {
+        ctrl(s, 0x23, 1, 16, p, 0, O_HST);      /* C_PORT_CONNECTION       */
+        ctrl(s, 0x23, 1, 17, p, 0, O_HST);      /* C_PORT_ENABLE           */
+    }
+}
+
+/* Name des Anschlusses an line anhaengen */
+static char *pname(char *p, unsigned pi)
+{
+    unsigned s;
+    if (ROOT(pi)) {
+        p = scat(p, "Bus ");
+        p = udec(p, pi / NROOT + 1);
+        p = scat(p, ", Anschlu\xE1 ");
+        return udec(p, pi % NROOT + 1);
+    }
+    s = hubs[HUBOF(pi)].dev;
+    p = pname(p, dv[s].pi);
+    p = scat(p, ".");
+    return udec(p, HPORT(pi) + 1);
+}
+
+/* --- Geraete ---------------------------------------------------------- */
+
+static void fill_info(unsigned s, unsigned i)
+{
+    struct dev *d = &dv[s];
+    struct ifc *f = &d->ifc[i];
+    unsigned k;
+    unsigned char *z = (unsigned char *)&di;
+    for (k = 0; k < sizeof(di); k++)
+        z[k] = 0;
+    di.version = USB_DDI_VER;
+    di.size = sizeof(di);
+    di.dev = hdl(s);
+    di.bus = d->bus;
+    di.addr = d->addr;
+    di.speed = d->speed;
+    di.hub = d->hub;
+    di.port = d->port;
+    di.iface = f->num;
+    di.cls = f->cls;
+    di.sub = f->sub;
+    di.proto = f->proto;
+    di.nep = f->nep;
+    for (k = 0; k < f->nep; k++) {
+        di.ep[k].addr = f->ep[k].addr;
+        di.ep[k].attr = f->ep[k].attr;
+        di.ep[k].mps = f->ep[k].mps;
+        di.ep[k].interval = f->ep[k].interval;
+    }
+    di.vid = d->vid;
+    di.pid = d->pid;
+    di.rel = d->rel;
+    di.cfg = d->cfg;
+    di.level = d->level;
+}
+
+static int cl_match(unsigned c, struct ifc *f, struct dev *d)
+{
+    struct usb_clreg *r = &cls[c].r;
+    return cls[c].used &&
+           (r->cls == 0xFF || r->cls == f->cls) && (r->sub == 0xFF || r->sub == f->sub) &&
+           (r->proto == 0xFF || r->proto == f->proto) &&
+           (r->vid == 0xFFFF || r->vid == d->vid) && (r->pid == 0xFFFF || r->pid == d->pid);
+}
+
+/* freie Schnittstellen von s den Klassentreibern anbieten */
+static void offer(unsigned s)
+{
+    unsigned i, c;
+    struct dev *d = &dv[s];
+    for (i = 0; i < d->nif && dv[s].used; i++) {
+        if (d->ifc[i].owner != 0xFF || d->ifc[i].cls == 9)
+            continue;
+        for (c = 0; c < NCL; c++) {
+            if (!cl_match(c, &d->ifc[i], d))
+                continue;
+            fill_info(s, i);
+            cl_c.fn = CL_ATTACH;
+            cl_c.arg = i;
+            cl_c.p = &di;
+            if (IDC(&cls[c].r.ent, &cl_c) == 0) {
+                d->ifc[i].owner = (unsigned char)c;
+                break;
+            }
+        }
+    }
+}
+
+static void detach(unsigned s)
+{
+    struct dev *d = &dv[s];
+    unsigned i, h, k;
+
+    for (i = 1; i < NDEV; i++)          /* zuerst alles hinter einem Hub   */
+        if (dv[i].used && dv[i].hub == s)
+            detach(i);
+    if (d->hubix != 0xFF) {
+        h = d->hubix;
+        hubs[h].dev = 0;
+        for (k = 0; k < NHP; k++) {
+            pt[NBUS * NROOT + h * NHP + k].st = P_EMPTY;
+            pt[NBUS * NROOT + h * NHP + k].dev = 0;
+        }
+    }
+    for (i = 0; i < NINTR; i++)         /* Dauerauftraege beenden          */
+        if (irs[i].r && irs[i].dev == s)
+            cancel(irs[i].r);
+    for (i = 0; i < d->nif; i++)
+        if (d->ifc[i].owner != 0xFF) {
+            k = d->ifc[i].owner;
+            d->ifc[i].owner = 0xFF;
+            cl_c.fn = CL_DETACH;
+            cl_c.arg = hdl(s);
+            cl_c.p = 0;
+            IDC(&cls[k].r.ent, &cl_c);
+        }
+    if (d->addr)
+        bs[d->bus].amap[d->addr >> 3] &= (unsigned char)~(1 << (d->addr & 7));
+    d->used = 0;
+    d->gen++;
+    if (d->pi < NPORT && pt[d->pi].dev == s)
+        pt[d->pi].dev = 0;
+}
+
+static unsigned hub_done(void __far *p)
+{
+    struct usb_req __far *r = p;
+    if (r->user < NHUB)
+        hubs[r->user].chg = 1;
+    return 0;
+}
+
+/* Hub einrichten: Anschluesse einschalten, Wechselbits abonnieren */
+static void hub_setup(unsigned s)
+{
+    unsigned char __far *b = D(O_DESC);
+    struct dev *d = &dv[s];
+    unsigned h, n, k, i, ep = 0, mps = 0, iv = 0;
+
+    for (h = 0; h < NHUB && hubs[h].dev; h++)
+        ;
+    line[0] = 0;
+    if (h == NHUB)
+        scat(line, "  USB: zu viele Hubs\n");
+    else if (d->level >= 5)
+        scat(line, "  USB: Hubs zu tief geschachtelt\n");
+    if (line[0]) {
+        say();
+        return;
+    }
+    if (ctrl(s, 0xA0, 6, 0x2900, 0, 8, O_DESC) < 7)
+        return;
+    n = b[2];
+    if (n > NHP)
+        n = NHP;
+    k = b[5];                           /* Einschaltzeit / 2 ms            */
+    for (i = 0; i < d->nif; i++)
+        if (d->ifc[i].cls == 9 && d->ifc[i].nep) {
+            ep = d->ifc[i].ep[0].addr;
+            mps = d->ifc[i].ep[0].mps;
+            iv = d->ifc[i].ep[0].interval;
+            d->ifc[i].owner = 0xFE;     /* gehoert USBD                    */
+        }
+    for (i = 1; i <= n; i++)
+        ctrl(s, 0x23, 3, 8, i, 0, O_HST);   /* PORT_POWER                  */
+    bwait((k * 2) / 10 + 2);
+    d->hubix = (unsigned char)h;
+    hubs[h].dev = (unsigned char)s;
+    hubs[h].np = (unsigned char)n;
+    hubs[h].chg = 1;
+    hubs[h].last = ticks();
+    for (i = 0; i < NHP; i++) {
+        pt[NBUS * NROOT + h * NHP + i].st = P_EMPTY;
+        pt[NBUS * NROOT + h * NHP + i].dev = 0;
+        pt[NBUS * NROOT + h * NHP + i].tries = 0;
+    }
+    if (ep && mps) {
+        struct usb_req *r = &hubs[h].ir;
+        unsigned char *z = (unsigned char *)r;
+        for (i = 0; i < sizeof(*r); i++)
+            z[i] = 0;
+        r->version = USB_DDI_VER;
+        r->size = sizeof(*r);
+        r->dev = hdl(s);
+        r->type = UT_INTR;
+        r->ep = (unsigned char)ep;
+        r->flags = UF_SHORTOK;
+        r->len = (n + 8) >> 3;
+        if (r->len > mps)
+            r->len = mps;
+        r->buf = dphys + O_HUBI + h * 16;
+        r->interval = d->speed == USB_HIGH ? 8 : (iv ? iv : 255);
+        r->done.ip = self_hub.ip;
+        r->done.cs = self_hub.cs;
+        r->done.ds = self_hub.ds;
+        r->user = h;
+        xfer(r);
+    }
+    {
+        char *p = scat(line, "  USB-Hub mit ");
+        p = udec(p, n);
+        p = scat(p, " Anschl\x81ssen an ");
+        p = pname(p, d->pi);
+        scat(p, "\n");
+        say();
+    }
+}
+
+static const char *cls_name(unsigned c, unsigned pr)
+{
+    if (c == 8)
+        return "Massenspeicher";
+    if (c == 9)
+        return "Hub";
+    if (c == 3)
+        return pr == 1 ? "Tastatur" : pr == 2 ? "Maus" : "Eingabeger\x84t";
+    if (c == 1)
+        return "Audio";
+    if (c == 7)
+        return "Drucker";
+    return 0;
+}
+
+/* Geraet an pi (Reset ist durch, Anschluss an) anmelden -> Platz, 0 */
+static unsigned enum_dev(unsigned pi, unsigned speed, unsigned parent, unsigned port)
+{
+    unsigned char __far *b = D(O_DESC);
+    unsigned s, a, bus, tot, i, k, w, ni = 0;
+    struct dev *d;
+    struct ifc *f = 0;
+    char *p;
+    const char *cn;
+
+    bus = ROOT(pi) ? pi / NROOT : dv[parent].bus;
+    for (s = 1; s < NDEV && dv[s].used; s++)
+        ;
+    for (a = 1; a < 128 && (bs[bus].amap[a >> 3] & (1 << (a & 7))); a++)
+        ;
+    if (s == NDEV || a == 128) {
+        scat(line, "  USB: zu viele Ger\x84te\n");
+        say();
+        return 0;
+    }
+    if (parent && dv[parent].speed == USB_HIGH && speed != USB_HIGH) {
+        p = scat(line, "  USB: Full/Low-Speed hinter USB-2.0-Hub (Split) nicht unterst\x81tzt, ");
+        p = pname(p, pi);
+        scat(p, "\n");
+        say();
+        return 0;
+    }
+    d = &dv[s];
+    {
+        unsigned char *z = (unsigned char *)d + 2;  /* used/gen bleiben  */
+        for (k = 2; k < sizeof(*d); k++)
+            *z++ = 0;
+    }
+    d->used = 1;
+    d->bus = (unsigned char)bus;
+    d->speed = (unsigned char)speed;
+    d->hub = (unsigned char)parent;
+    d->port = (unsigned char)port;
+    d->level = (unsigned char)(parent ? dv[parent].level + 1 : 1);
+    d->pi = (unsigned char)pi;
+    d->hubix = 0xFF;
+    d->mps0 = speed == USB_HIGH ? 64 : 8;
+    for (i = 0; i < NIF; i++)
+        d->ifc[i].owner = 0xFF;
+    if (ctrl(s, 0x80, 6, 0x0100, 0, 8, O_DESC) < 8)
+        goto bad;
+    w = b[7];
+    if (w == 8 || w == 16 || w == 32 || w == 64)
+        d->mps0 = (unsigned char)w;
+    if (ctrl(s, 0x00, 5, a, 0, 0, O_DESC) < 0)
+        goto bad;
+    bwait(2);                           /* 2 ms Erholung (USB 9.2.6.3)     */
+    d->addr = (unsigned char)a;
+    bs[bus].amap[a >> 3] |= (unsigned char)(1 << (a & 7));
+    if (ctrl(s, 0x80, 6, 0x0100, 0, 18, O_DESC) < 18)
+        goto bad;
+    d->dcls = b[4];
+    d->vid = b[8] | (b[9] << 8);
+    d->pid = b[10] | (b[11] << 8);
+    d->rel = b[12] | (b[13] << 8);
+    if (ctrl(s, 0x80, 6, 0x0200, 0, 9, O_DESC) < 9)
+        goto bad;
+    tot = b[2] | (b[3] << 8);
+    if (tot > DESCSZ)
+        tot = DESCSZ;
+    if ((int)(tot = ctrl(s, 0x80, 6, 0x0200, 0, tot, O_DESC)) < 9)
+        goto bad;
+    d->cfg = b[5];
+    for (i = 0; i + 2 <= tot && b[i] >= 2; i += b[i]) {
+        if (b[i + 1] == 4) {            /* Schnittstelle (nur Alternative 0) */
+            f = 0;
+            if (b[i + 3] || ni >= NIF)
+                continue;
+            f = &d->ifc[ni++];
+            f->num = b[i + 2];
+            f->cls = b[i + 5];
+            f->sub = b[i + 6];
+            f->proto = b[i + 7];
+            f->owner = 0xFF;
+        } else if (b[i + 1] == 5 && f && f->nep < USB_NEP) {
+            k = f->nep++;
+            f->ep[k].addr = b[i + 2];
+            f->ep[k].attr = b[i + 3] & 3;
+            f->ep[k].mps = (b[i + 4] | (b[i + 5] << 8)) & 0x7FF;
+            f->ep[k].interval = b[i + 6];
+        }
+    }
+    d->nif = (unsigned char)ni;
+    if (ctrl(s, 0x00, 9, d->cfg, 0, 0, O_DESC) < 0)
+        goto bad;
+    pt[pi].dev = (unsigned char)s;
+    p = scat(line, "  USB: ");
+    p = hex(p, d->vid, 4);
+    p = scat(p, ":");
+    p = hex(p, d->pid, 4);
+    cn = cls_name(d->dcls, 0);
+    for (i = 0; !cn && i < ni; i++)
+        cn = cls_name(d->ifc[i].cls, d->ifc[i].proto);
+    p = scat(p, " ");
+    if (cn)
+        p = scat(p, cn);
+    else {
+        p = scat(p, "Klasse ");
+        p = hex(p, ni ? d->ifc[0].cls : d->dcls, 2);
+        p = scat(p, "h");
+    }
+    p = scat(p, speed == USB_HIGH ? " (480" : speed == USB_LOW ? " (1,5" : " (12");
+    p = scat(p, " Mbit/s) an ");
+    p = pname(p, pi);
+    scat(p, "\n");
+    say();
+    if (d->dcls == 9 || (ni && d->ifc[0].cls == 9))
+        hub_setup(s);
+    offer(s);
+    return dv[s].used ? s : 0;
+bad:
+    if (d->addr)
+        bs[bus].amap[d->addr >> 3] &= (unsigned char)~(1 << (d->addr & 7));
+    d->used = 0;
+    d->gen++;
+    return 0;
+}
+
+/* Anschluss einen Schritt weiter. -> 1, wenn er noch in Bewegung ist */
+static int step(unsigned pi)
+{
+    struct prt *q = &pt[pi];
+    unsigned st = pstat(pi), sp, now = ticks();
+    char *p;
+
+    if (st == 0xFFFF)
+        return 0;
+    switch (q->st) {
+    case P_EMPTY:
+        if (st & UP_CHG)
+            pop(pi, PO_CLRCHG);
+        if (!(st & UP_CONN)) {
+            q->tries = 0;
+            return 0;
+        }
+        q->st = P_DEB;
+        q->t = now;
+        return 1;
+    case P_DEB:
+        if (st & UP_CHG)
+            pop(pi, PO_CLRCHG);
+        if (!(st & UP_CONN)) {
+            q->st = P_EMPTY;
+            return 0;
+        }
+        if ((unsigned)(now - q->t) < 10)        /* 100 ms (USB 7.1.7.3)  */
+            return 1;
+        pop(pi, PO_RESET);
+        q->st = P_RST;
+        q->t = now;
+        return 1;
+    case P_RST:
+        if (st & UP_RESET) {
+            if ((unsigned)(now - q->t) > 50)
+                goto fail;
+            return 1;
+        }
+        if ((unsigned)(now - q->t) < 2)         /* Erholung 10 ms          */
+            return 1;
+        if (!(st & UP_CONN) || (st & UP_OTHER)) {
+            q->st = P_EMPTY;            /* weg bzw. an den Begleiter       */
+            return 0;
+        }
+        if (!(st & UP_ENABLE))
+            goto fail;
+        if (st & UP_CHG)
+            pop(pi, PO_CLRCHG);
+        sp = (st & UP_HIGH) ? USB_HIGH : (st & UP_LOW) ? USB_LOW : USB_FULL;
+        if (enum_dev(pi, sp, ROOT(pi) ? 0 : hubs[HUBOF(pi)].dev, ROOT(pi) ? pi % NROOT : HPORT(pi))) {
+            q->st = P_DEV;
+            q->tries = 0;
+            return 0;
+        }
+    fail:
+        pop(pi, PO_DISABLE);
+        if (++q->tries < 3) {
+            q->st = P_EMPTY;            /* nochmal von vorn                */
+            return 1;
+        }
+        q->st = P_FAIL;
+        p = scat(line, "  USB: Ger\x84t meldet sich nicht an, ");
+        p = pname(p, pi);
+        scat(p, "\n");
+        say();
+        return 0;
+    default:                            /* P_DEV, P_FAIL, P_OFF            */
+        if ((st & UP_CONN) && !(st & UP_CHG))
+            return 0;
+        if (q->dev)
+            detach(q->dev);
+        if (q->st == P_DEV) {
+            p = scat(line, "  USB: abgezogen, ");
+            p = pname(p, pi);
+            scat(p, "\n");
+            say();
+        }
+        q->dev = 0;
+        q->st = P_EMPTY;
+        q->tries = 0;
+        if (st & UP_CHG)
+            pop(pi, PO_CLRCHG);
+        return (st & UP_CONN) != 0;
+    }
+}
+
+/* alle Anschluesse einen Schritt; all = 1: auch Hubs ohne Wechselbit.
+   -> Zahl der Anschluesse in Bewegung */
+static unsigned scan(int all)
+{
+    unsigned b, k, h, n = 0, mv, pi;
+
+    for (b = 0; b < NBUS; b++) {
+        if (!bs[b].used || bs[b].active)
+            continue;
+        for (k = 0; k < bs[b].np; k++)
+            n += step(b * NROOT + k);
+    }
+    for (h = 0; h < NHUB; h++) {
+        if (!hubs[h].dev || bs[dv[hubs[h].dev].bus].active)
+            continue;
+        mv = 0;
+        for (k = 0; k < hubs[h].np; k++) {
+            pi = NBUS * NROOT + h * NHP + k;
+            if (pt[pi].st == P_DEB || pt[pi].st == P_RST)
+                mv = 1;
+        }
+        if (!all && !mv && !hubs[h].chg && (unsigned)(ticks() - hubs[h].last) < 200)
+            continue;
+        hubs[h].chg = 0;
+        hubs[h].last = ticks();
+        for (k = 0; k < hubs[h].np && hubs[h].dev; k++)
+            n += step(NBUS * NROOT + h * NHP + k);
+    }
+    return n;
+}
+
+/* aus einer Aufgabe: laufen lassen, bis alles steht (hoechstens 3 s) */
+static unsigned scan_wait(void)
+{
+    unsigned t0 = ticks(), n = 0;
+    if (busy)
+        return 0;
+    busy = 1;
+    while (scan(1) && (unsigned)(ticks() - t0) < 300) {
+        n++;
+        delay(1);
+    }
+    busy = 0;
+    return n;
+}
+
+/* Nachlauf (DH_POLL, jeder Takt, darf nicht schlafen) */
+static unsigned poll(void __far *p)
+{
+    unsigned b, k, now = ticks(), mv = 0;
+    (void)p;
+    for (b = 0; b < NBUS; b++)          /* Host-Treiber ohne IRQ          */
+        if (bs[b].used && !bs[b].irq) {
+            pc_c.fn = HC_POLL;
+            pc_c.hc = bs[b].hc;
+            IDC(&bs[b].ent, &pc_c);
+        }
+    if (busy)
+        return 0;
+    for (k = 0; k < NPORT; k++)
+        if (pt[k].st == P_DEB || pt[k].st == P_RST)
+            mv = 1;
+    for (k = 0; k < NHUB; k++)
+        if (hubs[k].dev && hubs[k].chg)
+            mv = 1;
+    if (!mv && (int)(now - next_scan) < 0)
+        return 0;
+    next_scan = now + 25;               /* Root-Hubs alle 250 ms           */
+    busy = 1;
+    nosleep = 1;
+    scan(0);
+    nosleep = 0;
+    busy = 0;
+    return 0;
+}
+
+/* --- IDC-Einsprung ---------------------------------------------------- */
+
+static unsigned idc(void __far *p)
+{
+    struct usb_call __far *c = p;
+    unsigned i, s, r = 0;
+
+    switch (c->fn) {
+    case UD_HCREG: {
+        struct usb_hcreg __far *h = c->p;
+        if (h->version != USB_DDI_VER || h->size < sizeof(struct usb_hcreg))
+            return 0xFFFF;
+        for (i = 0; i < NBUS && bs[i].used; i++)
+            ;
+        if (i == NBUS)
+            return 0xFFFF;
+        bs[i].ent.ip = h->ent.ip;
+        bs[i].ent.cs = h->ent.cs;
+        bs[i].ent.ds = h->ent.ds;
+        bs[i].hc = h->hc;
+        bs[i].np = h->nports > NROOT ? NROOT : h->nports;
+        bs[i].kind = h->kind;
+        bs[i].irq = h->irq;
+        bs[i].io = h->io;
+        bs[i].pci = h->pci;
+        bs[i].active = 0;
+        for (s = 0; s < 16; s++)
+            bs[i].amap[s] = 0;
+        bs[i].amap[0] = 1;              /* Adresse 0 nie vergeben          */
+        bs[i].used = 1;
+        in_init = 1;
+        scan_wait();
+        in_init = 0;
+        return i;
+    }
+    case UD_HCRESET:
+        i = c->arg;
+        if (i >= NBUS || !bs[i].used)
+            return 1;
+        for (s = 1; s < NDEV; s++)
+            if (dv[s].used && dv[s].bus == i && !dv[s].hub)
+                detach(s);
+        for (s = 0; s < NROOT; s++) {
+            pt[i * NROOT + s].st = P_EMPTY;
+            pt[i * NROOT + s].dev = 0;
+        }
+        bs[i].active = 0;
+        return 0;
+    case UD_CLREG: {
+        struct usb_clreg __far *g = c->p;
+        unsigned k;
+        if (g->version != USB_DDI_VER || g->size < sizeof(struct usb_clreg))
+            return 1;
+        for (i = 0; i < NCL && cls[i].used; i++)
+            ;
+        if (i == NCL)
+            return 1;
+        {
+            unsigned char *z = (unsigned char *)&cls[i].r;
+            const unsigned char __far *y = (const unsigned char __far *)g;
+            for (k = 0; k < sizeof(struct usb_clreg); k++)
+                z[k] = y[k];
+        }
+        cls[i].used = 1;
+        in_init = 1;
+        busy++;                         /* Nachlauf haelt still            */
+        for (s = 1; s < NDEV; s++)
+            if (dv[s].used)
+                offer(s);
+        busy--;
+        in_init = 0;
+        return 0;
+    }
+    case UD_XFER:
+        return xfer(c->p);
+    case UD_CANCEL:
+        return cancel(c->p);
+    case UD_SCAN:
+        return scan_wait();
+    case UD_PORTOFF:
+        s = slot_of(c->arg);
+        if (!s)
+            return 1;
+        i = dv[s].pi;
+        detach(s);
+        pop(i, PO_DISABLE);
+        pt[i].st = P_OFF;
+        pt[i].dev = 0;
+        return 0;
+    case UD_RELEASE:
+        s = slot_of(c->arg);
+        if (!s)
+            return 1;
+        for (i = 0; i < dv[s].nif; i++)
+            if (dv[s].ifc[i].owner < NCL)
+                dv[s].ifc[i].owner = 0xFF;
+        return 0;
+    case UD_INFO:
+        s = slot_of(c->arg);
+        if (!s)
+            return 1;
+        fill_info(s, 0);
+        {
+            unsigned char __far *z = (unsigned char __far *)c->p;
+            unsigned char *y = (unsigned char *)&di;
+            for (i = 0; i < sizeof(di); i++)
+                z[i] = y[i];
+        }
+        return 0;
+    }
+    return r ? r : 0xFFFF;
+}
+
+#pragma code_seg("ITEXT", "ICODE")   /* nur beim INIT */
+static void init(void)
+{
+    struct drv_req __far *r = REQ;
+    static char nm[] = USBD_IDC;
+    unsigned i;
+
+    r->units = 0;
+    r->status = DRV_ERR_NODEV;
+    dsel = devhlp(DH_DMABUF, 0, 0x1000, (unsigned)&dphys);
+    if (!dsel) {
+        dputs("  USBD.SYS: kein Speicher\n");
+        return;
+    }
+    for (i = 0; i < NDEV; i++)
+        dv[i].hubix = 0xFF;
+    idc_self(&self_hub, 1, hub_done);
+    if (devhlp(DH_IDCREG, 0, (unsigned)nm, fent(0, idc))) {
+        dputs("  USBD.SYS: schon geladen\n");
+        return;
+    }
+    devhlp(DH_POLL, 0, fent(2, poll), 1);
+    dputs("  USB-Kern (USBD.SYS, USB-DDI 1.0)\n");
+    r->status = DRV_OK;
+}
+#pragma code_seg("_TEXT", "CODE")
+
+void strategy(void)
+{
+    struct drv_req __far *r = REQ;
+
+    switch (r->cmd) {
+    case DRV_INFO:                      /* DDI, docs/DDI.md               */
+        drv_info_put(r, DRVC_OTHER, DRVB_USB, 0, "USB-Kern", 0, 0, 0xFF, 0xFFFF);
+        break;
+    case DRV_INIT:
+        devhlp_ptr = MK_FP(r->devhlp_sel, r->devhlp_off);
+        init();
+        break;
+    default:
+        r->status = DRV_ERR_CMD;
+    }
+}

@@ -607,6 +607,7 @@ void __far cfg_ifsalias(char *v);      /* IFS=EXT2.IFS -> EXT.IFS (cfgboot.c) */
 int  kbd_get(void);                 /* Zeichen | Scancode << 8, -1 = leer  */
 int  kbd_peek(void);
 unsigned kbd_rate(unsigned v);      /* Tastatur F3h, FFFFh = abfragen      */
+unsigned kbd_event(unsigned sc);    /* DH_KBDEVENT (USB-Tastatur)          */
 unsigned kbd_shift(void);           /* KBDSHIFT_*                          */
 extern unsigned char kbd_lsh;       /* KBDSHIFT_* der zuletzt geholten Taste */
 void kbd_flush(void);

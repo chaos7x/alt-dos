@@ -1,52 +1,34 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
- * UHCI.SYS - USB-Sticks an UHCI-Controllern (Intel PIIX3/PIIX4, VIA)
- * - AT-DOS 6.6, braucht einen 386
+ * UHCI.SYS - Host-Treiber fuer UHCI-Controller (Intel PIIX3/PIIX4, VIA)
+ * - AT-DOS 6.7, braucht einen 386, USB-DDI 1.0 (include/usbddi.h)
  *
- * CONFIG.SYS:  DEVICE=UHCI.SYS [/NOIRQ]
+ * CONFIG.SYS:  DEVICE=USBD.SYS
+ *              DEVICE=UHCI.SYS [/NOIRQ]
+ *              DEVICE=USBSTOR.SYS      (Sticks), DEVICE=USBHID.SYS (Tastatur, Maus)
  *
- * Jeder Anschluss des Root-Hubs ist eine Wechselplatte (DRV_BS_REMOVABLE):
- * ein Laufwerksbuchstabe, auch wenn nichts steckt. Steckt ein USB-Stick
- * (Massenspeicher, Klasse 08h, SCSI-Befehlssatz 06h, Bulk-Only 50h), wird
- * er beim naechsten Zugriff (DRV_MEDIA) angemeldet; abgezogen meldet der
- * Anschluss "kein Medium". FAT12/16/32 haengt der Kernel ein wie beim ZIP.
- * Andere Geraete (Tastatur, Maus, Hub) bleiben unbenutzt.
+ * Bis 6.6 war UHCI.SYS Host und Massenspeicher in einem; seit 6.7 kennt
+ * er nur noch den Controller (wie USBUHCD.SYS bei OS/2): Uebertragungen
+ * und die beiden Anschluesse des Root-Hubs. Geraete meldet USBD.SYS an,
+ * Sticks bedient USBSTOR.SYS (docs/USB.md).
  *
- * Achtung: der Treiber uebernimmt den Controller vom BIOS. Eine USB-
- * Tastatur, die das BIOS als PS/2-Tastatur nachbildet (Legacy-Emulation),
- * geht danach nicht mehr - dann UHCI.SYS weglassen (docs/TREIBER.md).
- *
- * Aufbau (nach der UHCI-Beschreibung von Intel, Rev. 1.1, USB 1.1 Kap. 9
- * und der Bulk-Only-Spezifikation 1.0 - eigener Code): eine Rahmenliste
- * mit 1024 Zeigern auf denselben Warteschlangenkopf (QH). Ein Auftrag ist
- * eine Kette von Transferdeskriptoren (TD), der Treiber haengt sie in den
- * QH, wartet (Interrupt am letzten TD, sonst Abfrage) und wertet aus. Die
- * Daten gehen per Busmaster direkt in den Puffer des Kernels. Je Auftrag
- * ein Kommando zur Zeit (alle Anschluesse in einer Sperrgruppe).
+ * Aufbau (nach der UHCI-Beschreibung von Intel, Rev. 1.1 - eigener Code):
+ * Rahmenliste mit 1024 Zeigern. Jeder achte Rahmen beginnt mit der
+ * Interrupt-Kette (Anker-QH, 8 QHs mit je einem TD fuer Dauerauftraege),
+ * alle enden im Async-QH, an den ein Steuer- oder Massenauftrag als
+ * TD-Kette gehaengt wird (einer zur Zeit je Controller). Der Treiber
+ * wartet am letzten TD auf den Interrupt (sonst Abfrage) und wertet aus.
  *
  * Gebaut mit -zu wie alle Treiber: keine Adressen lokaler Variablen.
  */
 #include "drvlib.h"
 #include "drvinfo.h"
+#include "usblib.h"
 
-unsigned inw(unsigned port);
-#pragma aux inw = "in ax,dx" __parm [__dx] __value [__ax];
-void outw(unsigned port, unsigned v);
-#pragma aux outw = "out dx,ax" __parm [__dx] [__ax];
 void outl(unsigned port, unsigned lo, unsigned hi);
 #pragma aux outl = "push ebx" "mov bx,cx" "shl ebx,16" "mov bx,ax" \
     "mov eax,ebx" "out dx,eax" "pop ebx" \
     __parm [__dx] [__ax] [__cx] __modify [__ax];
-/* Doppelwort im DMA-Speicher am Stueck lesen/schreiben (der Controller
-   liest dieselben Felder gleichzeitig) */
-unsigned long rd32(volatile void __far *p);
-#pragma aux rd32 = "mov eax,es:[bx]" "mov edx,eax" "shr edx,16" \
-    __parm [__es __bx] __value [__dx __ax];
-void wr32(volatile void __far *p, unsigned lo, unsigned hi);
-#pragma aux wr32 = "push ecx" "shl ecx,16" "mov cx,ax" "mov es:[bx],ecx" \
-    "pop ecx" __parm [__es __bx] [__ax] [__cx];
-
-#define wl(p, v)    wr32((p), (unsigned)(v), (unsigned)((v) >> 16))
 
 /* Register (UHCI 1.1, Kap. 2.1) */
 #define CMD         0x00                /* RS 1, HCRESET 2, GRESET 4, CF 40h, MAXP 80h */
@@ -72,46 +54,94 @@ void wr32(volatile void __far *p, unsigned lo, unsigned hi);
 #define PID_OUT     0xE1
 
 /* Lage im DMA-Speicher eines Controllers (3 Seiten) */
-#define O_QH        0x1000
-#define O_TD        0x1020
-#define NTD         127
-#define O_SETUP     0x2000
-#define O_CBW       0x2010
-#define O_CSW       0x2040
-#define O_DATA      0x2100              /* 512 Byte: Deskriptoren, SCSI-Antworten */
+#define O_ASYNC     0x1000              /* QH fuer Steuer-/Massenauftraege */
+#define O_IANCH     0x1010              /* Anker der Interrupt-Kette       */
+#define NIS         8                   /* Dauerauftraege je Controller    */
+#define O_IQH       0x1020              /* NIS QHs zu 16 Byte              */
+#define O_ITD       0x10A0              /* NIS TDs zu 32 Byte              */
+#define O_SETUP     0x11A0
+#define O_TD        0x1200
+#define NTD         240
 #define MEMSZ       0x3000
 
 #define NCTL        4
-#define MAXN        16                  /* Sektoren je Lesen              */
 #define EV(c)       (0x40 + (c))
 
-static unsigned ctl_io[NCTL], ctl_sel[NCTL], ctl_irq[NCTL], ctl_np[NCTL];
+static unsigned ctl_io[NCTL], ctl_sel[NCTL], ctl_irq[NCTL], ctl_np[NCTL], ctl_pci[NCTL];
 static unsigned long ctl_phys[NCTL];
+static unsigned char ctl_bus[NCTL], ctl_busy[NCTL];
+static unsigned char rst_on[NCTL][2];
+static unsigned rst_t[NCTL][2];
+static struct usb_req __far *is_req[NCTL][NIS];
+static unsigned char is_tog[NCTL][NIS];
 static unsigned nctl;
 static volatile unsigned char irq_on;
-
-struct unit {
-    unsigned char  ctl, port, state;    /* 0 leer/neu, 1 Stick, 2 anderes Geraet,
-                                           3 ausgeworfen (bis neu gesteckt) */
-    unsigned char  addr, mps0, ls, iface;
-    unsigned char  ein, eout, tin, tout, lun, wp, chg;
-    unsigned char  msh;                 /* log2 der Paketgroesse Bulk     */
-    unsigned long  blocks;
-};
-static struct unit un[DRV_MAXUNITS];
-static unsigned nunits;
+static struct idc_ent usbd;
+static struct usb_call uc;
+static struct usb_hcreg hr;
 
 /* gerade benutzter Controller */
 static unsigned cc;
-static unsigned long tag = 1;
 static unsigned td_done;                /* fertige TDs des letzten Laufs  */
 static unsigned long xgot;              /* uebertragene Bytes             */
-static unsigned char cdb[12];
+static unsigned char sleep_ok;
 static char line[100];
 
 #define MEM         ((unsigned char __far *)MK_FP(ctl_sel[cc], 0))
+#define MEMC(c)     ((unsigned char __far *)MK_FP(ctl_sel[c], 0))
 #define PH(o)       (ctl_phys[cc] + (o))
 #define TDP(i)      (MEM + O_TD + ((i) << 5))
+
+static unsigned long tok(unsigned pid, unsigned addr, unsigned ep, unsigned tog, unsigned len)
+{
+    return pid | ((unsigned long)addr << 8) | ((unsigned long)(ep & 15) << 15) |
+           ((unsigned long)tog << 19) | ((unsigned long)((len - 1) & 0x7FF) << 21);
+}
+
+/* fertige Dauerauftraege von Controller c melden und neu stellen (IF aus) */
+static void intr_done(unsigned c)
+{
+    unsigned k, n;
+    unsigned long st;
+    unsigned char __far *t, __far *q;
+    struct usb_req __far *r;
+    unsigned ip, cs, ds;
+
+    for (k = 0; k < NIS; k++) {
+        if (!(r = is_req[c][k]))
+            continue;
+        t = MEMC(c) + O_ITD + (k << 5);
+        st = rd32(t + 4);
+        if (st & T_ACTIVE)
+            continue;
+        q = MEMC(c) + O_IQH + (k << 4);
+        if (st & T_ERRS) {              /* Fehler: Auftrag endet           */
+            wl(q + 4, 1UL);
+            is_req[c][k] = 0;
+            r->status = (st & T_STALL) ? US_STALL : US_ERR;
+            r->actual = 0;
+            r->toggle = is_tog[c][k];
+        } else {
+            n = ((unsigned)st + 1) & 0x7FF;
+            r->actual = n == 0x800 ? 0 : n;
+            r->status = US_OK;
+            is_tog[c][k] ^= 1;
+            r->toggle = is_tog[c][k];
+        }
+        ip = r->done.ip;
+        cs = r->done.cs;
+        ds = r->done.ds;
+        if (cs)
+            idc_call(cs, ip, ds, FP_SEG(r), FP_OFF(r));
+        if (is_req[c][k] == r) {        /* nicht abgebrochen: neu stellen  */
+            st = rd32(t + 8);
+            wl(t + 8, (st & ~(1UL << 19)) | ((unsigned long)is_tog[c][k] << 19));
+            st = rd32(t + 4);
+            wl(t + 4, (st & T_LS) | T_ACTIVE | T_CERR3 | T_IOC | T_SPD);
+            wl(q + 4, ctl_phys[c] + O_ITD + (k << 5));
+        }
+    }
+}
 
 static void u_irq(unsigned n)
 {
@@ -119,25 +149,20 @@ static void u_irq(unsigned n)
     for (c = 0; c < nctl; c++)
         if (ctl_irq[c] == n && ((s = inw(ctl_io[c] + STS)) & 0x1F)) {
             outw(ctl_io[c] + STS, s & 0x1F);
+            intr_done(c);
             proc_run(EV(c));
         }
 }
 
-/* TD i: naechster folgt (oder letzter), pid, Geraet/Endpunkt, Toggle,
-   Laenge, Pufferadresse, Zusatzbits */
-static void td_set(unsigned i, int last, unsigned pid, unsigned addr, unsigned ep,
-                   unsigned tog, unsigned len, unsigned long buf, unsigned long fl)
+/* TD i: naechster folgt (oder letzter), Token, Pufferadresse, Zusatzbits */
+static void td_set(unsigned i, int last, unsigned long tk, unsigned long buf, unsigned long fl)
 {
     unsigned char __far *t = TDP(i);
-    unsigned long tok;
-
-    tok = pid | ((unsigned long)addr << 8) | ((unsigned long)ep << 15) |
-          ((unsigned long)tog << 19) | ((unsigned long)((len - 1) & 0x7FF) << 21);
     if (last)
         wl(t, 1UL);
     else
         wl(t, PH(O_TD + ((i + 1) << 5)) | 4);   /* Vf: Tiefe zuerst       */
-    wl(t + 8, tok);
+    wl(t + 8, tk);
     wl(t + 12, buf);
     wl(t + 4, fl | T_ACTIVE | T_CERR3 | (last ? T_IOC : 0));
 }
@@ -147,7 +172,7 @@ static void td_set(unsigned i, int last, unsigned pid, unsigned addr, unsigned e
    der erfolgreichen TDs (das kurze mitgezaehlt), xgot += Bytes */
 static int run(unsigned n, unsigned lim)
 {
-    unsigned char __far *qh = MEM + O_QH;
+    unsigned char __far *qh = MEM + O_ASYNC;
     unsigned long e, st, base = PH(O_TD);
     unsigned t0 = ticks(), i, k;
     int rc;
@@ -170,20 +195,20 @@ static int run(unsigned n, unsigned lim)
                          ((unsigned)(rd32(TDP(k) + 8) >> 21) + 1 & 0x7FF))
                     rc = 1;             /* kurzes Paket: QH bleibt stehen */
                 /* sonst: TD voll fertig, der Controller hat den QH nur
-                   noch nicht weitergestellt. Ohne IRQ sieht man diesen
-                   Zwischenstand; frueher galt er als kurzes Paket und
-                   brach Steuerauftraege ab (Stick unter /NOIRQ nicht
-                   erkannt). Weiter warten, bis der QH steht. */
+                   noch nicht weitergestellt (ohne IRQ sichtbar) */
             }
         }
         if (rc >= 0) {
             sti();
             break;
         }
-        if (irq_on)
+        if (irq_on && sleep_ok)
             proc_block(EV(cc), 2);      /* kehrt mit STI zurueck          */
-        else
+        else {
             sti();
+            if (!irq_on)
+                intr_done(cc);          /* Dauerauftraege nebenher         */
+        }
         if ((unsigned)(ticks() - t0) > lim) {
             rc = 4;
             break;
@@ -196,7 +221,7 @@ static int run(unsigned n, unsigned lim)
             wl(TDP(i) + 4, st & ~T_ACTIVE);
         }
         if (rc == 4)
-            delay(1);                   /* laufendes Paket ausklingen     */
+            spin(1);                    /* laufendes Paket ausklingen     */
     }
     if (rc == 1)
         k++;                            /* das kurze Paket ist fertig     */
@@ -208,224 +233,115 @@ static int run(unsigned n, unsigned lim)
     return rc;
 }
 
-/* Steuerauftrag an Endpunkt 0: Daten in O_DATA (len <= 512).
-   -> Bytes, -1 = Fehler */
-static int ctrl(struct unit *u, unsigned rt, unsigned rq, unsigned val,
-                unsigned idx, unsigned len)
+static unsigned code(int rc)
+{
+    return rc <= 1 ? US_OK : rc == 2 ? US_STALL : rc == 3 ? US_ERR : US_TIMEOUT;
+}
+
+/* Steuerauftrag (Setup, Daten bis NTD-2 Pakete, Status) */
+static unsigned ctrl(struct usb_req __far *r)
 {
     unsigned char __far *s = MEM + O_SETUP;
-    unsigned n = 0, off = 0, l, tog = 1, in = rt & 0x80;
-    unsigned long ls = u->ls ? T_LS : 0;
+    unsigned n = 0, off = 0, l, tog = 1, in = r->setup[0] & 0x80, len = r->len, k;
+    unsigned long ls = r->speed == USB_LOW ? T_LS : 0;
+    unsigned lim = r->timeout ? r->timeout : 100;
     int rc;
 
-    s[0] = (unsigned char)rt;
-    s[1] = (unsigned char)rq;
-    s[2] = (unsigned char)val;
-    s[3] = (unsigned char)(val >> 8);
-    s[4] = (unsigned char)idx;
-    s[5] = (unsigned char)(idx >> 8);
-    s[6] = (unsigned char)len;
-    s[7] = (unsigned char)(len >> 8);
-    td_set(0, !len, PID_SETUP, u->addr, 0, 0, 8, PH(O_SETUP), ls);
+    for (k = 0; k < 8; k++)
+        s[k] = r->setup[k];
+    td_set(0, !len, tok(PID_SETUP, r->addr, 0, 0, 8), PH(O_SETUP), ls);
     while (off < len && n < NTD - 2) {
-        l = len - off > u->mps0 ? u->mps0 : len - off;
+        l = len - off > r->mps ? r->mps : len - off;
         n++;
-        td_set(n, off + l >= len, in ? PID_IN : PID_OUT, u->addr, 0, tog, l,
-               PH(O_DATA + off), ls | (in ? T_SPD : 0));
+        td_set(n, off + l >= len, tok(in ? PID_IN : PID_OUT, r->addr, 0, tog, l),
+               r->buf + off, ls | (in ? T_SPD : 0));
         tog ^= 1;
         off += l;
     }
     xgot = 0;
-    rc = run(n + 1, 100);
-    if (rc != 0 && rc != 1)
-        return -1;
+    rc = run(n + 1, lim);
+    if (rc > 1)
+        return code(rc);
     xgot -= 8;                          /* SETUP zaehlt nicht             */
-    l = (unsigned)xgot;
+    r->actual = (unsigned)xgot;
     /* Statusstufe: andere Richtung, Toggle 1, ohne Daten */
-    td_set(0, 1, in && len ? PID_OUT : PID_IN, u->addr, 0, 1, 0, 0, ls);
-    if (run(1, 100))
-        return -1;
-    return (int)l;
+    td_set(0, 1, tok(in && len ? PID_OUT : PID_IN, r->addr, 0, 1, 0), 0, ls);
+    return code(run(1, lim));
 }
 
-/* Bulk: in = 1 vom Geraet. 0 = ok (auch kurz), 1 = STALL, 2 = Fehler */
-static int bulk(struct unit *u, int in, unsigned long ph, unsigned long len)
+/* Massenauftrag in Stuecken zu NTD Paketen; Toggle in r->toggle */
+static unsigned bulk(struct usb_req __far *r)
 {
-    unsigned n, i, l, mps = 1u << u->msh;
-    unsigned char *tg = in ? &u->tin : &u->tout;
-    unsigned long need;
-    int rc;
+    unsigned n, i, l, mps = r->mps, in = (r->ep & 0x80) != 0, len = r->len, need;
+    unsigned long ph = r->buf;
+    unsigned long ls = r->speed == USB_LOW ? T_LS : 0;
+    unsigned lim = r->timeout ? r->timeout : 500;
+    unsigned char tg = r->toggle;
+    int rc = 0;
 
+    xgot = 0;
     while (len) {
-        need = (len + mps - 1) >> u->msh;
-        n = need > NTD ? NTD : (unsigned)need;
+        need = len / mps + (len % mps != 0);
+        n = need > NTD ? NTD : need;
         for (i = 0; i < n; i++) {
-            l = len > mps ? mps : (unsigned)len;
-            td_set(i, i == n - 1, in ? PID_IN : PID_OUT, u->addr, in ? u->ein : u->eout,
-                   *tg, l, ph, in ? T_SPD : 0);
-            *tg ^= 1;
+            l = len > mps ? mps : len;
+            td_set(i, i == n - 1, tok(in ? PID_IN : PID_OUT, r->addr, r->ep, tg, l),
+                   ph, ls | (in ? T_SPD : 0));
+            tg ^= 1;
             ph += l;
             len -= l;
         }
-        rc = run(n, 500);
+        rc = run(n, lim);
         if (rc) {
-            /* Toggle nach den wirklich fertigen TDs */
-            *tg ^= (unsigned char)((n - td_done) & 1);
-            if (rc == 1)
-                return 0;
-            return rc == 2 ? 1 : 2;
-        }
-    }
-    return 0;
-}
-
-static void clear_halt(struct unit *u, int in)
-{
-    ctrl(u, 0x02, 1, 0, in ? (u->ein | 0x80) : u->eout, 0);
-    if (in)
-        u->tin = 0;
-    else
-        u->tout = 0;
-}
-
-static void reset_rec(struct unit *u)
-{
-    ctrl(u, 0x21, 0xFF, 0, u->iface, 0);    /* Bulk-Only Mass Storage Reset */
-    clear_halt(u, 1);
-    clear_halt(u, 0);
-}
-
-/* SCSI-Befehl cdb[0..n-1] ueber Bulk-Only. 0 = ok, 1 = CHECK CONDITION,
-   2 = Transportfehler */
-static int scsi(struct unit *u, unsigned n, int in, unsigned long ph, unsigned long len)
-{
-    unsigned char __far *w = MEM + O_CBW;
-    unsigned char __far *s = MEM + O_CSW;
-    unsigned i;
-    int rc;
-
-    wl(w, 0x43425355UL);                /* "USBC"                         */
-    tag++;
-    wl(w + 4, tag);
-    wl(w + 8, len);
-    w[12] = len && in ? 0x80 : 0;
-    w[13] = u->lun;
-    w[14] = (unsigned char)n;
-    for (i = 0; i < 16; i++)
-        w[15 + i] = (unsigned char)(i < n ? cdb[i] : 0);
-    if (bulk(u, 0, PH(O_CBW), 31)) {
-        reset_rec(u);
-        return 2;
-    }
-    if (len) {
-        rc = bulk(u, in, ph, len);
-        if (rc == 1)
-            clear_halt(u, in);
-        else if (rc) {
-            reset_rec(u);
-            return 2;
-        }
-    }
-    s[0] = 0;
-    rc = bulk(u, 1, PH(O_CSW), 13);
-    if (rc == 1) {
-        clear_halt(u, 1);
-        rc = bulk(u, 1, PH(O_CSW), 13);
-    }
-    if (rc || rd32(s) != 0x53425355UL || rd32(s + 4) != tag || s[12] > 1) {
-        reset_rec(u);
-        return 2;
-    }
-    return s[12];
-}
-
-static void cdb_clr(unsigned char op)
-{
-    unsigned i;
-    for (i = 1; i < 12; i++)
-        cdb[i] = 0;
-    cdb[0] = op;
-}
-
-/* REQUEST SENSE -> Schluessel << 8 | ASC */
-static unsigned sense(struct unit *u)
-{
-    unsigned char __far *d = MEM + O_DATA;
-    cdb_clr(0x03);
-    cdb[4] = 18;
-    d[2] = d[12] = 0;
-    if (scsi(u, 6, 1, PH(O_DATA), 18))
-        return 0;
-    return ((d[2] & 15) << 8) | d[12];
-}
-
-static unsigned long be32(unsigned char __far *p)
-{
-    return ((unsigned long)p[0] << 24) | ((unsigned long)p[1] << 16) | ((unsigned)p[2] << 8) | p[3];
-}
-
-/* Bereit? 0 = ja (blocks, wp gesetzt), 1 = kein Medium, 2 = Fehler */
-static int ready(struct unit *u)
-{
-    unsigned char __far *d = MEM + O_DATA;
-    unsigned k, sk, spin = 0;
-    unsigned long n;
-
-    for (k = 0; k < 6; k++) {
-        cdb_clr(0x00);                  /* TEST UNIT READY                */
-        if (scsi(u, 6, 0, 0, 0) == 0)
+            tg ^= (unsigned char)((n - td_done) & 1);   /* nach den fertigen */
             break;
-        sk = sense(u);
-        if ((sk >> 8) == 6)
-            u->chg = 1;
-        else if ((sk >> 8) == 2 && (sk & 0xFF) == 0x3A)
-            return 1;
-        else if (sk == 0x204 && spin < 20) {
-            spin++;
-            k--;
-            delay(10);
         }
     }
-    if (k == 6)
-        return 2;
-    cdb_clr(0x25);                      /* READ CAPACITY(10)              */
-    if (scsi(u, 10, 1, PH(O_DATA), 8))
-        return 2;
-    if (be32(d + 4) != 512)             /* nur 512-Byte-Sektoren          */
-        return 2;
-    n = be32(d) + 1;
-    if (u->blocks != n)
-        u->chg = 1;
-    u->blocks = n;
-    cdb_clr(0x1A);                      /* MODE SENSE(6), alle Seiten      */
-    cdb[2] = 0x3F;
-    cdb[4] = 4;
-    d[2] = 0;
-    u->wp = scsi(u, 6, 1, PH(O_DATA), 4) == 0 && (d[2] & 0x80);
-    return 0;
+    r->actual = (unsigned)xgot;
+    r->toggle = tg;
+    return code(rc);
 }
 
-/* Name aus INQUIRY (Hersteller + Produkt) an p haengen */
-static char *inq_name(struct unit *u, char *p)
+/* Dauerauftrag in einen freien Platz der Interrupt-Kette */
+static unsigned intr_start(unsigned c, struct usb_req __far *r)
 {
-    unsigned char __far *d = MEM + O_DATA;
-    unsigned i, sp = 0;
-    cdb_clr(0x12);
-    cdb[4] = 36;
-    if (scsi(u, 6, 1, PH(O_DATA), 36))
-        return scat(p, "USB-Speicher");
-    for (i = 8; i < 32; i++) {
-        if (d[i] <= ' ' || d[i] >= 0x7F) {
-            sp = 1;
-            continue;
+    unsigned k, l = r->len;
+    unsigned char __far *t;
+    unsigned long ls = r->speed == USB_LOW ? T_LS : 0;
+
+    for (k = 0; k < NIS && is_req[c][k]; k++)
+        ;
+    if (k == NIS)
+        return US_NOMEM;
+    if (l > r->mps)
+        l = r->mps;
+    if (!l || !(r->ep & 0x80))
+        return US_BAD;                  /* nur IN                         */
+    t = MEMC(c) + O_ITD + (k << 5);
+    is_tog[c][k] = r->toggle;
+    cli();
+    is_req[c][k] = r;
+    wl(t, 1UL);
+    wl(t + 8, tok(PID_IN, r->addr, r->ep, r->toggle, l));
+    wl(t + 12, r->buf);
+    wl(t + 4, ls | T_ACTIVE | T_CERR3 | T_IOC | T_SPD);
+    wl(MEMC(c) + O_IQH + (k << 4) + 4, ctl_phys[c] + O_ITD + (k << 5));
+    sti();
+    return US_PENDING;
+}
+
+static void intr_stop(unsigned c, struct usb_req __far *r)
+{
+    unsigned k;
+    cli();
+    for (k = 0; k < NIS; k++)
+        if (is_req[c][k] == r) {
+            wl(MEMC(c) + O_IQH + (k << 4) + 4, 1UL);
+            is_req[c][k] = 0;
+            r->toggle = is_tog[c][k];
         }
-        if (sp && *(p - 1) != ' ' && *(p - 1) != ':')
-            *p++ = ' ';
-        sp = 0;
-        *p++ = (char)d[i];
-    }
-    *p = 0;
-    return p;
+    sti();
+    spin(1);                            /* laufender Rahmen ist durch      */
 }
 
 static void port_wr(unsigned p, unsigned set)
@@ -433,114 +349,103 @@ static void port_wr(unsigned p, unsigned set)
     outw(p, (inw(p) & P_RW) | set);
 }
 
-/* Geraet am Anschluss anmelden. 1 = Massenspeicher bereit zum Fragen,
-   0 = nichts/anderes Geraet (state 2) */
-static int attach(struct unit *u, unsigned addr)
+/* Anschluss: Reset nach 50-60 ms beenden und einschalten */
+static unsigned port_op(unsigned c, unsigned n, unsigned op)
 {
-    unsigned p = ctl_io[cc] + PORTSC + 2 * u->port, k, tot, i, ok = 0;
-    unsigned char __far *d = MEM + O_DATA;
-    unsigned char cfg, cls, in_if = 0, ep, mi = 0, mo = 0;
-    unsigned w;
+    unsigned p = ctl_io[c] + PORTSC + 2 * n, s, k, j, r = 0;
 
-    u->state = 2;
-    port_wr(p, 0x000A);                 /* Wechselmerker loeschen         */
-    if (!(inw(p) & 1))
-        return u->state = 0;
-    delay(10);                          /* Stecker sitzt (USB: 100 ms)    */
-    port_wr(p, 0x0200);                 /* Reset 50 ms                    */
-    delay(6);
-    outw(p, inw(p) & P_RW & ~0x0200);
-    for (k = 0; k < 10 && !(inw(p) & 4); k++) {
-        port_wr(p, 0x000E);             /* einschalten, Merker weg        */
-        delay(1);
-    }
-    if (!(inw(p) & 4))
+    if (n >= ctl_np[c])
         return 0;
-    delay(2);
-    u->ls = (inw(p) & 0x100) != 0;
-    if (u->ls)
-        return 0;                       /* langsam: Tastatur/Maus         */
-    u->addr = 0;
-    u->mps0 = 8;
-    if (ctrl(u, 0x80, 6, 0x0100, 0, 8) < 8)
-        return 0;
-    w = d[7];
-    if (w == 16 || w == 32 || w == 64)
-        u->mps0 = (unsigned char)w;
-    if (ctrl(u, 0x00, 5, addr, 0, 0) < 0)
-        return 0;
-    delay(2);
-    u->addr = (unsigned char)addr;
-    if (ctrl(u, 0x80, 6, 0x0200, 0, 9) < 9)
-        return 0;
-    tot = d[2] | (d[3] << 8);
-    if (tot > 512)
-        tot = 512;
-    if ((int)(tot = ctrl(u, 0x80, 6, 0x0200, 0, tot)) < 9)
-        return 0;
-    cfg = d[5];
-    for (i = 0; i + 2 <= tot && d[i] >= 2; i += d[i]) {
-        if (d[i + 1] == 4) {            /* Schnittstelle                  */
-            if (ok)
-                break;
-            cls = d[i + 5];
-            in_if = cls == 8 && (d[i + 6] == 6 || d[i + 6] == 5 || d[i + 6] == 2) &&
-                    d[i + 7] == 0x50;
-            u->iface = d[i + 2];
-        } else if (d[i + 1] == 5 && in_if && (d[i + 3] & 3) == 2) {
-            ep = d[i + 2];
-            w = d[i + 4] | (d[i + 5] << 8);
-            if (ep & 0x80) {
-                u->ein = ep & 15;
-                mi = (unsigned char)w;
-            } else {
-                u->eout = ep & 15;
-                mo = (unsigned char)w;
-            }
-            ok = mi && mo;
+    if (op == PO_RESET) {
+        port_wr(p, 0x0200);
+        rst_on[c][n] = 1;
+        rst_t[c][n] = ticks();
+    } else if (op == PO_DISABLE)
+        outw(p, inw(p) & P_RW & ~4);
+    else if (op == PO_CLRCHG)
+        port_wr(p, 0x000A);
+    if (rst_on[c][n] && (unsigned)(ticks() - rst_t[c][n]) >= 6) {
+        outw(p, inw(p) & P_RW & ~0x0200);
+        for (k = 0; k < 10 && !(inw(p) & 4); k++) {
+            for (j = 0; j < 200; j++)   /* ein paar Mikrosekunden          */
+                inw(p);
+            port_wr(p, 0x0004);         /* einschalten (Merker bleiben)    */
         }
+        rst_on[c][n] = 0;
     }
-    if (!ok)
-        return 0;
-    w = mi < mo ? mi : mo;
-    for (u->msh = 3; u->msh < 6 && (1u << (u->msh + 1)) <= w; u->msh++)
-        ;
-    if (ctrl(u, 0x00, 9, cfg, 0, 0) < 0)
-        return 0;
-    u->tin = u->tout = 0;
-    u->lun = 0;
-    u->blocks = 0;
-    u->chg = 1;
-    u->state = 1;
-    return 1;
+    s = inw(p);
+    if (s & 1)
+        r |= UP_CONN;
+    if (s & 4)
+        r |= UP_ENABLE;
+    if (s & 2)
+        r |= UP_CHG;
+    if (s & 0x100)
+        r |= UP_LOW;
+    if (rst_on[c][n])
+        r |= UP_RESET;
+    return r;
 }
 
-/* Text ins Protokoll: "USB n: ..." */
-static void log_unit(struct unit *u, unsigned n)
+/* IDC-Einsprung (USBD -> Host-Treiber) */
+static unsigned hc(void __far *p)
 {
-    char *p = scat(line, "  USB-Anschlu\xE1 ");
-    p = udec(p, n + 1);
-    p = scat(p, ": ");
-    if (u->state == 1) {
-        p = inq_name(u, p);
-        if (u->blocks) {
-            p = scat(p, ", ");
-            p = udec(p, (unsigned)(u->blocks >> 11));
-            p = scat(p, " MB");
+    struct usb_call __far *c = p;
+    struct usb_req __far *r;
+    unsigned h = c->hc, st, k;
+
+    if (h >= nctl)
+        return US_BAD;
+    switch (c->fn) {
+    case HC_XFER:
+        r = c->p;
+        if (r->type == UT_INTR)
+            return intr_start(h, r);
+        if (ctl_busy[h]) {
+            if (r->flags & UF_NOSLEEP)
+                return US_BUSY;
+            for (k = 0; k < 500 && ctl_busy[h]; k++)
+                delay(1);
+            if (ctl_busy[h])
+                return US_BUSY;
         }
-        if (u->wp)
-            p = scat(p, ", schreibgesch\x81tzt");
-    } else
-        p = scat(p, u->state == 2 ? "anderes Ger\x84t" : "leer");
-    scat(p, "\n");
+        {
+            /* Nachlauf kann mitten in einen schlafenden Auftrag (anderer
+               Controller) fallen: Laufzustand sichern */
+            unsigned occ = cc, otd = td_done;
+            unsigned long oxg = xgot;
+            unsigned char osl = sleep_ok;
+            ctl_busy[h] = 1;
+            cc = h;
+            sleep_ok = !(r->flags & UF_NOSLEEP);
+            st = r->type == UT_CTRL ? ctrl(r) : bulk(r);
+            ctl_busy[h] = 0;
+            cc = occ;
+            td_done = otd;
+            xgot = oxg;
+            sleep_ok = osl;
+        }
+        return st;
+    case HC_CANCEL:
+        intr_stop(h, c->p);
+        return US_OK;
+    case HC_PORT:
+        return port_op(h, c->port, c->arg);
+    case HC_POLL:
+        cli();
+        intr_done(h);
+        sti();
+        return 0;
+    }
+    return US_BAD;
 }
 
 /* Controller einrichten (Start und nach dem Aufwachen) */
 static void hc_start(unsigned c)
 {
     unsigned io = ctl_io[c], k;
-    unsigned char __far *m = MK_FP(ctl_sel[c], 0);
-    unsigned long qh = ctl_phys[c] + O_QH;
+    unsigned char __far *m = MEMC(c);
+    unsigned long ph = ctl_phys[c];
 
     outw(io + CMD, 0);
     for (k = 0; k < 20 && !(inw(io + STS) & 0x20); k++)
@@ -552,11 +457,19 @@ static void hc_start(unsigned c)
     outw(io + CMD, 2);                  /* Controller-Reset               */
     for (k = 0; k < 20 && (inw(io + CMD) & 2); k++)
         delay(1);
-    for (k = 0; k < 1024; k++)
-        wl(m + 4 * k, qh | 2);
-    wl(m + O_QH, 1UL);
-    wl(m + O_QH + 4, 1UL);
-    outl(io + FRBASE, (unsigned)ctl_phys[c], (unsigned)(ctl_phys[c] >> 16));
+    for (k = 0; k < 1024; k++)          /* jeder 8. Rahmen: Interrupt-Kette */
+        wl(m + 4 * k, (ph + ((k & 7) ? O_ASYNC : O_IANCH)) | 2);
+    wl(m + O_ASYNC, 1UL);
+    wl(m + O_ASYNC + 4, 1UL);
+    wl(m + O_IANCH, (ph + O_IQH) | 2);
+    wl(m + O_IANCH + 4, 1UL);
+    for (k = 0; k < NIS; k++) {
+        wl(m + O_IQH + (k << 4), (ph + (k + 1 < NIS ? O_IQH + ((k + 1) << 4) : O_ASYNC)) | 2);
+        wl(m + O_IQH + (k << 4) + 4, 1UL);
+        is_req[c][k] = 0;
+    }
+    rst_on[c][0] = rst_on[c][1] = 0;
+    outl(io + FRBASE, (unsigned)ph, (unsigned)(ph >> 16));
     outw(io + FRNUM, 0);
     outp(io + SOFMOD, 64);
     outw(io + STS, 0x3F);
@@ -568,12 +481,16 @@ static void hc_start(unsigned c)
 static void init(void)
 {
     struct drv_req __far *r = REQ;
-    unsigned loc, i, k, io, np, c, u, firq = 0;
+    unsigned loc, i, k, io, np, c, firq = 0;
     unsigned long v;
     char *p;
 
     r->units = 0;
     r->status = DRV_ERR_NODEV;
+    if (usbd_find(&usbd)) {
+        dputs("  UHCI.SYS: USBD.SYS fehlt (DEVICE=USBD.SYS davor)\n");
+        return;
+    }
     for (i = 0; nctl < NCTL && (loc = devhlp(DH_PCICLASS, i, 0x0C03, 0)) != 0xFFFF; i++) {
         if (((pci_rd(loc, 8) >> 8) & 0xFF) != 0x00)
             continue;                   /* nicht UHCI (OHCI/EHCI)         */
@@ -591,8 +508,9 @@ static void init(void)
         v = pci_rd(loc, 0xC0) & 0xFFFF;
         pci_wr(loc, 0xC0, 0x8F00, 2);   /* BIOS-Nachbildung (SMI) aus      */
         ctl_io[c] = io;
+        ctl_pci[c] = loc;
         ctl_irq[c] = (unsigned)pci_rd(loc, 0x3C) & 0xFF;
-        for (np = 0; np < 8 && nunits + np < DRV_MAXUNITS; np++) {
+        for (np = 0; np < 8; np++) {
             k = inw(io + PORTSC + 2 * np);
             if (!(k & 0x80) || k == 0xFFFF)
                 break;
@@ -600,7 +518,7 @@ static void init(void)
         if (np > 2)
             np = 2;                     /* UHCI: zwei Anschluesse          */
         ctl_np[c] = np;
-        p = scat(line, "  USB (UHCI, PCI ");
+        p = scat(line, "  USB-Host UHCI (PCI ");
         p = hex(p, loc >> 8, 2);
         p = scat(p, ":");
         p = hex(p, (loc >> 3) & 31, 2);
@@ -615,11 +533,6 @@ static void init(void)
             p = scat(p, " (BIOS-Nachbildung abgeschaltet)");
         scat(p, "\n");
         dputs(line);
-        for (k = 0; k < np; k++) {
-            un[nunits].ctl = (unsigned char)c;
-            un[nunits].port = (unsigned char)k;
-            nunits++;
-        }
         nctl++;
     }
     if (!nctl) {
@@ -634,7 +547,7 @@ static void init(void)
             }
             for (k = 0; k < c && ctl_irq[k] != ctl_irq[c]; k++)
                 ;
-            if (k == c && set_irq(ctl_irq[c], u_irq)) {
+            if (k == c && set_irq(ctl_irq[c] | IRQ_SHARE, u_irq)) {
                 firq = 1;
                 for (k = 0; k < c; k++)
                     unset_irq(ctl_irq[k]);
@@ -652,163 +565,24 @@ static void init(void)
     for (i = 0; (loc = devhlp(DH_PCICLASS, i, 0x0C03, 0)) != 0xFFFF; i++)
         if (((pci_rd(loc, 8) >> 8) & 0xFF) == 0)
             pci_wr(loc, 0xC0, 0x2000, 2);
-    for (u = 0; u < nunits; u++) {
-        cc = un[u].ctl;
-        if (attach(&un[u], u + 1) && ready(&un[u]))
-            un[u].blocks = 0;
-        log_unit(&un[u], u);
-        dputs(line);
-        r->blocks[u] = un[u].state == 1 ? un[u].blocks : 0;
-        r->bsize[u] = DRV_BS_REMOVABLE | DRV_BS_HOTPLUG;    /* Buchstabe
-                                           nur, wenn ein Stick steckt   */
-        un[u].chg = 0;
+    r->status = DRV_OK;                 /* auch wenn USBD einen nicht nimmt */
+    for (c = 0; c < nctl; c++) {
+        hr.version = USB_DDI_VER;
+        hr.size = sizeof(hr);
+        idc_self(&hr.ent, 0, hc);
+        hr.hc = (unsigned char)c;
+        hr.nports = (unsigned char)ctl_np[c];
+        hr.kind = HCK_UHCI;
+        hr.speeds = (1 << USB_FULL) | (1 << USB_LOW);
+        hr.irq = irq_on ? ctl_irq[c] : 0;
+        hr.io = ctl_io[c];
+        hr.pci = ctl_pci[c];
+        uc.fn = UD_HCREG;
+        uc.p = &hr;
+        ctl_bus[c] = (unsigned char)IDC(&usbd, &uc);
     }
-    r->units = (unsigned char)nunits;
-    r->count = MAXN | DRV_CNT_WMULTI;   /* auch WRITE bis 16 Sektoren:
-                                           je Auftrag CBW + Daten + CSW,
-                                           sektorweise kam USB 1.1 kaum
-                                           ueber 100 KB/s */
-    r->status = DRV_OK;
 }
 #pragma code_seg("_TEXT", "CODE")
-
-/* Anschluss abfragen: neu gesteckt/abgezogen? -> 1 = Stick da */
-static int check_port(unsigned n)
-{
-    struct unit *u = &un[n];
-    unsigned p, s;
-
-    cc = u->ctl;
-    p = ctl_io[cc] + PORTSC + 2 * u->port;
-    s = inw(p);
-    if (u->state == 3 && (s & 3) == 1)
-        return 0;                       /* ausgeworfen, steckt noch       */
-    if (s & 2) {                        /* Stecker gewechselt             */
-        u->state = 0;
-        u->chg = 1;
-    }
-    if (!(s & 1)) {
-        if (u->state)
-            u->chg = 1;
-        u->state = 0;
-        return 0;
-    }
-    if (u->state == 0) {                /* neu gesteckt: anmelden          */
-        if (attach(u, n + 1) && ready(u))
-            u->blocks = 0;
-        log_unit(u, n);
-        for (s = 0; line[s]; s++)
-            ;
-        devhlp(DH_KLOG, 0, (unsigned)line, s);
-    }
-    return u->state == 1;
-}
-
-static void media(struct drv_req __far *r)
-{
-    unsigned n = r->unit;
-    struct unit *u;
-    int rc;
-
-    r->count = 0;
-    r->status = DRV_ERR_IO;
-    if (n >= nunits)
-        return;
-    u = &un[n];
-    if (!check_port(n)) {
-        if (u->chg)
-            r->count = 1;
-        u->chg = 0;
-        r->status = DRV_ERR_NOTREADY;
-        return;
-    }
-    rc = ready(u);
-    if (rc == 1) {
-        r->status = DRV_ERR_NOTREADY;
-        return;
-    }
-    if (rc)
-        return;
-    if (u->chg) {
-        r->lba = u->blocks;
-        r->count = 1;
-        u->chg = 0;
-    }
-    r->status = DRV_OK;
-}
-
-static void xfer(struct drv_req __far *r, int write)
-{
-    unsigned n = r->unit, cnt = r->count ? r->count : 1, k, sk;
-    unsigned long l = r->lba, ph = r->buf_phys;
-    struct unit *u;
-    int rc;
-
-    if (n >= nunits) {
-        r->status = DRV_ERR_IO;
-        return;
-    }
-    u = &un[n];
-    cc = u->ctl;
-    if (u->state != 1 || (inw(ctl_io[cc] + PORTSC + 2 * u->port) & 3) != 1) {
-        r->status = u->state == 1 ? DRV_ERR_CHANGED : DRV_ERR_NOTREADY;
-        if (u->state == 1)
-            u->chg = 1;
-        return;
-    }
-    if (write && u->wp) {
-        r->status = DRV_ERR_WP;
-        return;
-    }
-    if (cnt > MAXN)
-        cnt = MAXN;
-    for (k = 0; k < 3; k++) {
-        cdb_clr(write ? 0x2A : 0x28);
-        cdb[2] = (unsigned char)(l >> 24);
-        cdb[3] = (unsigned char)(l >> 16);
-        cdb[4] = (unsigned char)(l >> 8);
-        cdb[5] = (unsigned char)l;
-        cdb[8] = (unsigned char)cnt;
-        rc = scsi(u, 10, !write, ph, (unsigned long)cnt << 9);
-        if (rc == 0) {
-            r->status = DRV_OK;
-            return;
-        }
-        if ((inw(ctl_io[cc] + PORTSC + 2 * u->port) & 3) != 1) {
-            u->chg = 1;                 /* abgezogen                      */
-            r->status = DRV_ERR_CHANGED;
-            return;
-        }
-        if (rc == 1) {
-            sk = sense(u);
-            if ((sk >> 8) == 6) {
-                u->chg = 1;
-                r->status = DRV_ERR_CHANGED;
-                return;
-            }
-            if ((sk >> 8) == 7) {
-                r->status = DRV_ERR_WP;
-                return;
-            }
-            if (sk == 0x23A) {
-                r->status = DRV_ERR_NOTREADY;
-                return;
-            }
-        }
-    }
-    r->status = DRV_ERR_IO;
-}
-
-static void flush_all(void)
-{
-    unsigned n;
-    for (n = 0; n < nunits; n++)
-        if (un[n].state == 1) {
-            cc = un[n].ctl;
-            cdb_clr(0x35);              /* SYNCHRONIZE CACHE (darf fehlen) */
-            scsi(&un[n], 10, 0, 0, 0);
-        }
-}
 
 static void stop_all(void)
 {
@@ -826,65 +600,25 @@ void strategy(void)
 
     switch (r->cmd) {
     case DRV_INFO:                      /* DDI, docs/DDI.md               */
-        drv_info_put(r, DRVC_DISK, DRVB_USB, (irq_on ? DRVF_IRQ : 0) | DRVF_DMA |
-                     DRVF_FLUSH | DRVF_MEDIA | DRVF_EJECT | DRVF_SUSPEND |
-                     DRVF_DEINIT, "USB-Massenspeicher (UHCI)", ctl_io[0],
-                     irq_on ? ctl_irq[0] : 0, 0xFF, 0xFFFF);
+        drv_info_put(r, DRVC_OTHER, DRVB_PCI, (irq_on ? DRVF_IRQ : 0) | DRVF_DMA |
+                     DRVF_SUSPEND, "USB-Host (UHCI)", ctl_io[0],
+                     irq_on ? ctl_irq[0] : 0, 0xFF, nctl ? ctl_pci[0] : 0xFFFF);
         break;
     case DRV_INIT:
         devhlp_ptr = MK_FP(r->devhlp_sel, r->devhlp_off);
         init();
         break;
-    case DRV_READ:
-        xfer(r, 0);
-        break;
-    case DRV_WRITE:
-        xfer(r, 1);
-        break;
-    case DRV_MEDIA:
-        media(r);
-        break;
-    case DRV_FLUSH:
-        flush_all();
-        r->status = DRV_OK;
-        break;
-    case DRV_EJECT:                     /* Stick darf raus                */
-        n = r->unit;
-        r->status = DRV_ERR_CMD;
-        if (n < nunits && un[n].state == 1) {
-            cc = un[n].ctl;
-            cdb_clr(0x35);
-            scsi(&un[n], 10, 0, 0, 0);
-            cdb_clr(0x1B);              /* START STOP UNIT, LoEj          */
-            cdb[4] = 2;
-            scsi(&un[n], 6, 0, 0, 0);
-            /* wie "sicher entfernen": Anschluss aus, der Stick bleibt
-               abgemeldet, bis er abgezogen und neu gesteckt wird (viele
-               Sticks und 86Box kennen LoEj nicht und waeren sonst beim
-               naechsten Zugriff wieder da) */
-            n = ctl_io[cc] + PORTSC + 2 * un[n].port;
-            outw(n, inw(n) & P_RW & ~4);
-            un[r->unit].state = 3;
-            un[r->unit].chg = 1;
-            r->status = DRV_OK;
-        }
-        break;
     case DRV_SUSPEND:
-        flush_all();
         stop_all();
         r->status = DRV_OK;
         break;
     case DRV_RESUME:                    /* alles neu anmelden              */
-        for (n = 0; n < nctl; n++)
+        for (n = 0; n < nctl; n++) {
             hc_start(n);
-        for (n = 0; n < nunits; n++) {
-            un[n].state = 0;
-            un[n].chg = 1;
+            uc.fn = UD_HCRESET;
+            uc.arg = ctl_bus[n];
+            IDC(&usbd, &uc);
         }
-        r->status = DRV_OK;
-        break;
-    case DRV_DEINIT:
-        stop_all();
         r->status = DRV_OK;
         break;
     default:

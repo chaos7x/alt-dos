@@ -58,6 +58,15 @@ inzwischen unterstützt, s. Busdienste; FM-Erkennung meldet auf der
 AWE32 „OPL2“ (behoben, s. AWE). Tippen (Vorschlag des Nutzers): zuerst
 `keyb us` (über typ.py mit deutscher Zuordnung: y/z vertauscht), danach
 `xdotool type` direkt – alle Zeichen inkl. \ | * " kommen richtig an.
+USB in 86Box (21.12.2026, `docs/USB.md`): `keyboard_type = usb_keyboard`
+und `mouse_type = usb_mouse` hängen Tastatur und Maus an den ersten
+USB-Controller (dann kommt keine Taste mehr über PS/2); Sticks mit
+`[USB flash drives] usb_flash_01_fn/_port`, Anschlüsse über alle
+Controller durchgezählt (P3B-F: 1–2 PIIX4-UHCI, 3–4 die Karte); OHCI-
+Karte mit `usb_card = opti_82c861` im Abschnitt `[Ports (COM & LPT)]`
+(`via_vt83c572` = UHCI). 86Box hat kein EHCI. Ein Plattenabbild nach
+hartem Ende hat FAT[1] ohne Sauber-Bit – mtools dann mit
+`MTOOLS_SKIP_CHECK=1`.
 
 Untergrenze in 86Box (vom Nutzer, 15.11.2026): `86box/386dx.cfg` (ASUS
 ISA-386C `asus386`, 386DX/40, 4 MB, 387, Cirrus GD5434 ISA, AHA-154xC

@@ -1,0 +1,136 @@
+# USB in AT-DOS 6.7
+
+Stand 21.12.2026. Wunsch des Nutzers (18.12.2026): Hubs, USB-Tastatur
+und -Maus, OHCI und EHCI für 6.7, über eine stabile USB-DDI wie bei den
+anderen Treiberklassen (`docs/DDI.md`). Bis 6.6 war `UHCI.SYS` Host
+und Massenspeicher in einem (`docs/TREIBER.md` „USB-Sticks“).
+
+## Aufbau (wie OS/2)
+
+| Datei | OS/2-Gegenstück | Aufgabe |
+|---|---|---|
+| `USBD.SYS` | USBD.SYS | USB-Kern: Ein-/Ausstecken an Root-Hub und Hubs, Adressen, Deskriptoren, Umschaltbits, Zuteilung an Klassentreiber; bedient Hubs selbst |
+| `UHCI.SYS` | USBUHCD.SYS | Host-Treiber UHCI (Intel PIIX3/PIIX4/ICH, VIA) |
+| `OHCI.SYS` | USBOHCD.SYS | Host-Treiber OHCI (SiS, ALi, OPTi, NEC, Apple) |
+| `EHCI.SYS` | USBEHCD.SYS | Host-Treiber USB 2.0, gibt Full/Low-Speed an den Begleiter (UHCI/OHCI) ab |
+| `USBSTOR.SYS` | USBMSD.ADD | Sticks und Platten (Bulk-Only, SCSI), bis 4 Einheiten |
+| `USBHID.SYS` | USBHID.SYS + USBKBD/USBMOUSE | Tastatur und Maus im Boot-Protokoll |
+
+    DEVICE=USBD.SYS
+    DEVICE=EHCI.SYS          (vor den Begleitern)
+    DEVICE=UHCI.SYS          bzw. OHCI.SYS, beide gehen auch zusammen
+    DEVICE=USBSTOR.SYS
+    DEVICE=USBHID.SYS
+
+Alle Host-Treiber kennen `/NOIRQ` (Abfragebetrieb). Wer bisher nur
+`DEVICE=UHCI.SYS` hatte, braucht `USBD.SYS` davor und `USBSTOR.SYS`
+dahinter (UHCI.SYS meldet sonst „USBD.SYS fehlt“). Alle sechs liegen
+auf Diskette 5 (`HDSYS5`), Einträge in `tools/treiber.def` (Klasse USB,
+von Hand). Größen: USBD 8,1 KB, UHCI 6,8 KB, OHCI 8,0 KB, EHCI 9,2 KB,
+USBSTOR 4,3 KB, USBHID 3,2 KB.
+
+## USB-DDI 1.0 (`include/usbddi.h`)
+
+Die Treiber verbinden sich über IDC (neu im Kernel, `kernel/net.c`):
+`DH_IDCREG` (44) meldet einen Namen mit Einsprung an, `DH_ATTACHDD`
+(45) liefert ihn einem anderen Treiber (`struct idc_ent` ip/cs/ds).
+USBD meldet sich als `USBD$   `. Ein Aufruf ist fern mit DS = Daten des
+Gerufenen, ES:BX = `struct usb_call` (fn, hc, port, arg, res, p),
+Ergebnis in AX. Jede Struktur hat vorn `version`/`size`, Neues nur
+hinten, nur 16-Bit-Felder und `unsigned long` (286-tauglich, Regeln aus
+`docs/DDI.md`).
+
+- Host-Treiber -> USBD: `UD_HCREG` (Controller mit Einsprung,
+  Anschlusszahl, Art, Tempo), `UD_HCRESET` (nach dem Aufwachen).
+- USBD -> Host-Treiber: `HC_XFER` (Auftrag `struct usb_req`),
+  `HC_CANCEL`, `HC_PORT` (`PO_GET/RESET/DISABLE/CLRCHG` -> `UP_*`),
+  `HC_POLL` (ohne IRQ: fertige Dauerauftraege melden).
+- Klassentreiber -> USBD: `UD_CLREG` (Klasse/Unterklasse/Protokoll bzw.
+  Hersteller/Produkt, FFh = jede), `UD_XFER`, `UD_CANCEL`, `UD_SCAN`
+  (Anschlüsse jetzt prüfen), `UD_PORTOFF` (EJECT), `UD_RELEASE`,
+  `UD_INFO`.
+- USBD -> Klassentreiber: `CL_ATTACH` (`struct usb_dev`, 0 = genommen),
+  `CL_DETACH`.
+
+Steuer- und Massenaufträge sind synchron (der Aufruf kehrt fertig
+zurück), Interrupt-Aufträge (`UT_INTR`) sind Daueraufträge: der
+Host-Treiber ruft je Bericht die Fertigmeldung (`usb_req.done`) im
+Interrupt und stellt den Auftrag neu, bis `UD_CANCEL`. Ergebnisse
+`US_*`; `UF_NOSLEEP` für Aufrufe, die nicht schlafen dürfen (ein
+belegter Controller meldet dann `US_BUSY`).
+
+Drei Zusammenhänge: Aufgabe (Treiberauftrag, INIT – darf schlafen),
+Nachlauf (`DH_POLL` 46, jeder Takt auf dem Stapel des Netz-Nachlaufs,
+darf nicht schlafen: Ein-/Ausstecken, Tastenwiederholung, LEDs) und
+Interrupt (Fertigmeldungen, IF aus).
+
+Tastatur: `DH_KBDEVENT` (47) reicht Scancodes Satz 1 (E0h-Vorsatz im
+oberen Byte) an `kbd_irq` – Belegung, Sitzungswechsel, Strg+Alt+Entf und
+die Boxen (INT 9) laufen unverändert; Rückgabe sind die LEDs und die
+Wiederholrate. Maus über die vorhandenen `DH_MOUREG`/`DH_MOUEVENT`.
+
+## Einzelheiten
+
+- **Anschlüsse** (USBD): Zustände leer -> Entprellen 100 ms -> Reset ->
+  Gerät/Fehler/aus. Root-Hub über `HC_PORT`, Hubs über ihren
+  Interrupt-Endpunkt (Wechselbits) bzw. alle 2 s. Abgezogen: rekursiv
+  mit allem dahinter, `CL_DETACH` an den Klassentreiber, dmesg „USB:
+  abgezogen, Bus n, Anschluß m“. Bis 4 Hubs, 16 Geräte, 6 Busse.
+- **UHCI**: Rahmenliste, jeder 8. Rahmen läuft durch 8 Interrupt-QHs,
+  dahinter der Async-QH für den laufenden Steuer-/Massenauftrag. LEGSUP
+  wie bisher (BIOS-Nachbildung aus).
+- **OHCI** (eigener Code nach OpenHCI 1.0a): Register über
+  `DH_PHYSMAP`, HCCA, je ein Steuer- und Massen-ED, der für jeden Auftrag
+  neu beschrieben wird; jeder 4. Rahmen 8 Interrupt-EDs mit zwei
+  wechselnden TDs. Kurze Pakete wie bei Linux: TD ohne Rounding ->
+  Data Underrun hält den ED an und gilt als kurzes Paket. Vom BIOS (SMM)
+  über OCR übernommen.
+- **EHCI** (eigener Code nach EHCI 1.0): Übernahme vom BIOS über
+  USBLEGSUP, `CONFIGFLAG` = 1; Low-Speed sofort, Full-Speed nach dem
+  Reset (PE bleibt aus) an den Begleiter (Port Owner, `UP_OTHER`); nach
+  dem Abziehen fällt der Anschluss von selbst an EHCI zurück. Async-QH
+  wird je Auftrag bei angehaltener Async-Liste beschrieben; qTDs bis
+  16 KB, „Alternate Next“ auf einen leeren qTD beendet kurze Pakete.
+  Interrupt-QHs in Mikrorahmen 0 jedes 8. Rahmens.
+- **USBSTOR**: wie der alte Massenspeicherteil von UHCI.SYS (Buchstaben
+  bei Bedarf, EJECT, `DRV_BS_HOTPLUG`), Geräte kommen über `CL_ATTACH`.
+- **USBHID**: SET_PROTOCOL Boot, SET_IDLE 0; Tastatur-Berichte werden
+  gegen den letzten verglichen (Umschalttasten, losgelassen, neu
+  gedrückt, Pause als E1-Folge), Wiederholung im Nachlauf nach der
+  eingestellten Rate (Verzögerung 250–1000 ms), LEDs per SET_REPORT.
+  Maus: Tasten 1–3, dx/dy an `DH_MOUEVENT`; meldet sich beim ersten
+  Gerät mit `DH_MOUREG` an.
+
+## Nicht unterstützt
+
+- Full/Low-Speed-Geräte hinter einem USB-2.0-Hub (Split-Transaktionen,
+  `tt_hub`/`tt_port` sind in `usb_req` vorgesehen): USBD meldet
+  „Full/Low-Speed hinter USB-2.0-Hub (Split) nicht unterstützt“.
+- Isochrone Übertragungen (USB-Audio, Kameras), HID-Berichtsprotokoll
+  (Mausrad, Sondertasten), USB-seriell, Drucker.
+- Abfrageabstände der Interrupt-Endpunkte werden nicht beachtet (UHCI
+  8 ms, OHCI 4 ms, EHCI 8 ms).
+- Vor `USBHID.SYS` gibt es keine USB-Tastatur: die Tastaturnachbildung
+  des BIOS endet, sobald ein Host-Treiber den Controller übernimmt.
+
+## Prüfung
+
+- QEMU 8.2: UHCI (`piix3-usb-uhci`), OHCI (`pci-ohci`), EHCI
+  (`usb-ehci`, und `ich9-usb-ehci1` mit drei `ich9-usb-uhci*` als
+  Begleiter). Stick (FAT32, 64 MB): XCOPY von 148 Programmen, `fsck.fat
+  -n` sauber, alle 148 gleich – an UHCI, OHCI und EHCI (480 Mbit/s);
+  Umstecken, EJECT, Stick hinter einem Hub, `/NOIRQ` mit Tastatur und
+  Stick gleichzeitig. Tastatur (Umschalt, Feststell, Wiederholung)
+  und Maus über UHCI, OHCI und EHCI (QEMU meldet usb-kbd
+  dort als High-Speed). EHCI mit Begleitern: Hub (nur Full-Speed) geht
+  an die Begleit-UHCI, Maus dahinter; Stecken im Betrieb (High-Speed
+  bleibt bei EHCI, Hub geht an den Begleiter), Abziehen.
+  Tempo 4-MB-Datei vom Stick auf C:: EHCI 4,2 s, UHCI 5,9 s (QEMU
+  bedient die Async-Liste nach dem Anhalten träge; die Liste dauernd
+  laufen zu lassen, braucht das Aushängen über den Doorbell – später).
+- 86Box (P3B-F, PIIX4-UHCI IRQ 11 bzw. 10): Stick 64 MB an UHCI
+  (148 Dateien, fsck sauber, alle gleich, EJECT); USB-Tastatur und
+  USB-Maus (beide Low-Speed, ohne PS/2-Tastatur) an UHCI – Tippen mit
+  Umschalt-/AltGr-Zeichen, Mauszeiger bewegt sich; PCI-Karte OPTi
+  82C861 (OHCI, IRQ 11) mit dem Stick (148 Dateien, fsck sauber, alle
+  gleich) neben Tastatur/Maus an der UHCI. 86Box hat kein EHCI.

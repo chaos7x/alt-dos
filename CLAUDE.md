@@ -843,8 +843,12 @@ ELF und Subsystem-Formate seit 17.12.2026 ebenda. Offen bzw. vorgemerkt:
 - **USB** (vorgezogen aus 7.0, Wunsch des Nutzers, 11.12.2026):
   `UHCI.SYS` mit USB-Sticks als Wechselplatte (FAT oder exFAT) und
   exFAT schreibend erledigt (11.12.2026, QEMU + 86Box P3B-F,
-  `docs/TREIBER.md`, `docs/DATEISYSTEME.md`); offen Hubs, Tastatur/
-  Maus (HID), OHCI/EHCI, exFAT-Bezeichnung setzen und BMAP.
+  `docs/TREIBER.md`, `docs/DATEISYSTEME.md`); Hubs, Tastatur/Maus
+  (HID), OHCI/EHCI erledigt für 6.7 (21.12.2026, USB-DDI 1.0: `USBD.SYS`
+  + Host-Treiber + Klassentreiber `USBSTOR.SYS`/`USBHID.SYS`, IDC
+  `DH_IDCREG`/`DH_ATTACHDD`, Nachlauf `DH_POLL`, `DH_KBDEVENT`; neue
+  USB-Treiber nur über `include/usbddi.h`, `docs/USB.md`); offen Split
+  hinter USB-2.0-Hubs, exFAT-Bezeichnung setzen und BMAP.
 - **Dateisysteme**: Codepage je Sitzung erledigt (11.12.2026,
   `docs/DATEISYSTEME.md`), ext2/3/4 nur lesend und exFAT lesend als
   `EXT.IFS`/`EXFAT.IFS` erledigt (11.12.2026), ext2 schreibend
@@ -982,6 +986,7 @@ Was zu einer späteren Version gehört, nicht vorziehen, sondern nachfragen.
 | `docs/LOOP-DBLSPACE.md` | Loop-Laufwerke, DoubleSpace/DriveSpace, PACKDISK |
 | `docs/DDI.md` | Treiberschnittstellen je Klasse (Grafik-DDI `DISPLAY$`, Platte, Netz, Druck-DDI `*.PDR`, IFS-DDI 1.0): Regeln, Grundsatz „in 6.x festzurren“, Stand, Reihenfolge |
 | `docs/TREIBER.md` | VGA/VESA, Maus, IDE, SCSI, AHCI, VirtIO, Ton, Busdienste, APM/ACPI, DEVLOAD |
+| `docs/USB.md` | USB 6.7: USB-DDI 1.0 (USBD, UHCI/OHCI/EHCI, USBSTOR, USBHID), IDC zwischen Treibern, Grenzen, Prüfung |
 | `docs/WERKZEUGE.md` | CMD, EDIT, FM, Packprogramme, Textwerkzeuge, BACKUP, AT, MEM, Stub |
 | `docs/CMD-FREECOM.md` | Befehle aus FreeCOM |
 | `docs/NETZWERK.md` | TCP/IP, IPv6, Firewall, WGET/FTP, TLS, SSH, SMB, Domäne |

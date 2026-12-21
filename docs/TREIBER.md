@@ -971,6 +971,16 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   XCOPY \DOS zweimal auf den Stick, EJECT, fsck sauber, Inhalte gleich;
   /NOIRQ vorher dort „anderes Gerät“).
 
+- **USB 6.7: geteilte Treiber, Hubs, Tastatur/Maus, OHCI, EHCI**
+  (21.12.2026, Wunsch des Nutzers vom 18.12.2026): `UHCI.SYS` ist nur
+  noch Host-Treiber; dazu `USBD.SYS` (USB-Kern mit Hubs), `OHCI.SYS`,
+  `EHCI.SYS`, `USBSTOR.SYS` (der Stick-Teil von oben, Verhalten gleich)
+  und `USBHID.SYS` (Tastatur über `DH_KBDEVENT`, Maus über
+  `DH_MOUEVENT`). CONFIG.SYS braucht jetzt `DEVICE=USBD.SYS` vor dem
+  Host-Treiber und `DEVICE=USBSTOR.SYS` dahinter. Alle auf Diskette 5.
+  Aufbau, USB-DDI 1.0, Grenzen und Prüfung (QEMU UHCI/OHCI/EHCI, 86Box
+  P3B-F mit PIIX4-UHCI und OPTi-OHCI-Karte): `docs/USB.md`.
+
 - VirtIO Stufe 1 erledigt (20.11.2026; in QEMU geprüft, 86Box hat kein
   VirtIO): `drivers/virtio.h` (Legacy-Register im I/O-BAR 0, `vq_setup`
   per DH_DMABUF, `vq_desc`/`vq_put`/`vq_get`, `vio_begin`), `VIOBLK.SYS`

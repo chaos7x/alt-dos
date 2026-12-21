@@ -56,9 +56,9 @@ die Klassen unten setzen darauf auf.
 | Drucker | Druck-DDI 1.0, `include/pdi.h`, `*.PDR`-Module | **umgesetzt 17.12.2026** (PCL.PDR, PS.PDR) | siehe unten |
 | Ton, CD-Audio | `DH_AUDREG`/`aud_req` (`AR_*`), `DRV_CDAUDIO` | einheitlich (SB16; CD-Audio in allen CD-Treibern) | Ton-DDI 1.0 festgeschrieben, `DRV_INFO` (17.12.2026) |
 | Maus | `DH_MOUREG`/`DH_MOUEVENT` | einheitlich (MOUSE.SYS: PS/2, seriell, Bus) | Maus-DDI 1.0 festgeschrieben, `DRV_INFO` (17.12.2026) |
-| Tastatur | im Kernel (`kernel/kbd.c`) | kein Treiber | Entwurf `DH_KBDEVENT` für USB-Tastaturen (unten) |
+| Tastatur | im Kernel (`kernel/kbd.c`), `DH_KBDEVENT` (47) | **umgesetzt 21.12.2026** (USBHID.SYS) | siehe unten |
 | Seriell | im Kernel (16550, `FAPI_COMCTL`), VIOSER über `DRV_IOCTL` | kein Treibermodell | Entwurf `DH_COMREG` (unten) |
-| USB | `UHCI.SYS` (Host + Massenspeicher in einem) | kein Treibermodell | Entwurf USB-DDI (Host-Treiber + Klassentreiber, unten) |
+| USB | USB-DDI 1.0, `include/usbddi.h`, IDC (`DH_IDCREG`/`DH_ATTACHDD`) | **umgesetzt 21.12.2026** (USBD, UHCI/OHCI/EHCI, USBSTOR, USBHID) | `docs/USB.md` |
 | Dateisysteme | `include/ifsmod.h` (`IFS_CLASS_*`, `IFSM_*`) | einheitlich (HPFS, EXT, EXFAT, ISO9660) | IFS-DDI 1.0 festgeschrieben (18.12.2026, unten) |
 
 ### Massenspeicher
@@ -268,14 +268,17 @@ Eingabe, USB-HID) kommt ein **neuer** DevHlp hinten dazu
 (`DH_MOUEVENT2`: Tasten, dx, dy, Rad; Nummer erst mit dem ersten
 Abnehmer), `DH_MOUEVENT` bleibt.
 
-**Tastatur – Entwurf.** Die Tastatur gehört heute dem Kernel (IRQ 1,
-`kernel/kbd.c`, Belegungen aus `.KBL`); es gibt keinen Treiber, also
-auch nichts festzuschreiben. Sobald eine Tastatur nicht am
-Tastaturcontroller hängt (USB-HID, VirtIO-Eingabe), meldet ihr Treiber
-sich mit `DH_KBDEVENT`: BX = Scancode Satz 1 (mit E0h-Vorsatz als
-Wort), so dass Belegung, Sitzungswechsel, Strg+Alt+Entf und die Boxen
-(INT 9) ohne Änderung weiterlaufen – wie die USB-Tastaturemulation im
-BIOS, nur ohne SMI. Nummer und Code mit dem ersten HID-Treiber.
+**Tastatur – `DH_KBDEVENT` 1.0 (festgeschrieben 21.12.2026).** Die
+Tastatur am Tastaturcontroller gehört weiter dem Kernel (IRQ 1,
+`kernel/kbd.c`, Belegungen aus `.KBL`). Eine Tastatur, die nicht dort
+hängt (USB-HID, später VirtIO-Eingabe), meldet ihre Tasten mit
+`DH_KBDEVENT` (47): BX = Scancode Satz 1, ein E0h-Vorsatz steht im
+oberen Byte (0 = nur abfragen); der Kernel gibt sie an `kbd_irq`, so
+dass Belegung, Sitzungswechsel, Strg+Alt+Entf und die Boxen (INT 9)
+ohne Änderung weiterlaufen – wie die USB-Tastaturemulation im BIOS, nur
+ohne SMI. Rückgabe AX: LEDs (Bit 0 Rollen, 1 Num, 2 Feststell) | Rate
+und Verzögerung wie Befehl F3h << 8 – die Wiederholung macht der
+Treiber selbst. Erster Abnehmer `USBHID.SYS`.
 
 **Seriell – Entwurf.** COM1–4 bedient der Kernel selbst (16550 im
 Abfragebetrieb, `com_io`, Einstellungen über `FAPI_COMCTL`, belegt von
@@ -287,17 +290,14 @@ Ferneinsprüngen (wie `net_reg`, mit `version`/`size`), der Kernel
 hängt ihn als COM5.. ein; `FAPI_COMCTL` und `OF_COM` bleiben für
 Programme gleich.
 
-**USB – Entwurf USB-DDI.** `UHCI.SYS` ist heute Host-Treiber und
-Massenspeicher in einem. Für OHCI/EHCI und HID (Fahrplan Schritt 4)
-wird er geteilt, wie bei OS/2 und Windows: ein **Host-Treiber** je
-Controller (UHCI, OHCI, EHCI) meldet sich mit `DH_USBREG` und bietet
-Übertragungen an (Steuer-, Massen-, Interrupt-Übertragung als
-Auftragsblock mit `version`/`size`, Fertigmeldung über Rückruf),
-**Klassentreiber** (Massenspeicher, HID-Tastatur/-Maus über
-`DH_KBDEVENT`/`DH_MOUEVENT`, Hub) melden sich für Klassen-/Gerätekennungen
-an und bekommen neue Geräte zugeteilt. Die Aufteilung ist größer als
-ein Nachziehen; sie gehört zum USB-Schritt des Fahrplans und kommt dort
-als eigenes Konzept, festgezurrt noch in 6.x.
+**USB – USB-DDI 1.0 (festgeschrieben 21.12.2026).** Aufgeteilt wie bei
+OS/2: Host-Treiber je Controller (`UHCI.SYS`, `OHCI.SYS`, `EHCI.SYS`),
+der USB-Kern `USBD.SYS` (Anmelden, Hubs, Zuteilung) und Klassentreiber
+(`USBSTOR.SYS`, `USBHID.SYS`). Verbunden über IDC zwischen Treibern
+(`DH_IDCREG` 44, `DH_ATTACHDD` 45, `struct idc_ent`), Nachlauf über
+`DH_POLL` (46). Strukturen mit `version`/`size` in
+`include/usbddi.h`; Aufrufe, Zusammenhänge (Aufgabe, Nachlauf,
+Interrupt) und Grenzen in `docs/USB.md`.
 
 ### Dateisysteme – IFS-DDI 1.0 (festgeschrieben 18.12.2026)
 
@@ -377,6 +377,8 @@ wie ihn ISO9660.IFS, HPFS.IFS, EXT.IFS und EXFAT.IFS sprechen.
    Ton- und Maus-DDI 1.0 festgeschrieben, `DRV_INFO` in allen Treibern;
    Tastatur (`DH_KBDEVENT`), seriell (`DH_COMREG`) und USB-DDI als
    Entwürfe oben, umgesetzt mit ihrem ersten Abnehmer, noch in 6.x.
+   Tastatur und USB-DDI umgesetzt (21.12.2026, Ziel 6.7, `docs/USB.md`);
+   seriell bleibt Entwurf.
 6. **Dateisysteme** – erledigt (18.12.2026): IFS-DDI 1.0 beschrieben und
    festgeschrieben, keine Codeänderung (oben).
 

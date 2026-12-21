@@ -139,10 +139,10 @@ gibt es vor dem Code ein Konzept zur Freigabe.
   „PCMCIA“).
 - **Win32s**: verschoben ans Ende von Schritt 5 (Entscheidung des
   Nutzers, 17.12.2026).
-- **USB**: `UHCI.SYS` mit USB-Sticks läuft (`docs/TREIBER.md`); offen
-  sind Hubs, Tastatur und Maus (HID), OHCI und EHCI. Ziel 6.7 (Wunsch des
-  Nutzers, 18.12.2026), über die USB-DDI aus `docs/DDI.md` (Host- und
-  Klassentreiber getrennt, `DH_KBDEVENT` für Tastaturen).
+- **USB**: erledigt für 6.7 (21.12.2026, `docs/USB.md`): USB-DDI 1.0
+  mit `USBD.SYS`, Host-Treibern UHCI/OHCI/EHCI, `USBSTOR.SYS` und
+  `USBHID.SYS` (Tastatur über `DH_KBDEVENT`, Maus), Hubs. Offen: Geräte
+  hinter USB-2.0-Hubs mit 12/1,5 Mbit/s (Split), isochron.
 
 ### 5. 6.7 und 5.7: Abschluss der 16-Bit-Linie
 

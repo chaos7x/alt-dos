@@ -74,10 +74,27 @@ REM DEVICE=VIOBAL.SYS
 @treiber VIORNG.SYS VM HAND 1AF4:1005,1AF4:1044
 REM virtio-rng: Zufall des Wirts fuer TLS/SSH (Proxmox: VirtIO RNG)
 REM DEVICE=VIORNG.SYS
+@treiber USBD.SYS USB HAND
+REM USB-Kern: meldet Geraete an (auch hinter Hubs), vor allen USB-Treibern
+REM DEVICE=USBD.SYS
+@treiber EHCI.SYS USB HAND K0C0320
+REM USB 2.0 (480 Mbit/s), vor UHCI.SYS/OHCI.SYS; langsame Geraete gibt er
+REM an diese ab. /NOIRQ = Abfragebetrieb
+REM DEVICE=EHCI.SYS
 @treiber UHCI.SYS USB HAND K0C0300
-REM USB-Sticks an UHCI (Intel PIIX3/PIIX4, VIA), FAT oder exFAT. /NOIRQ =
-REM Abfragebetrieb. Danach geht eine USB-Tastatur ueber das BIOS nicht mehr
+REM USB-Host UHCI (Intel PIIX3/PIIX4, VIA), braucht USBD.SYS davor. /NOIRQ
+REM = Abfragebetrieb. Die USB-Tastatur des BIOS geht danach nur mit USBHID
 REM DEVICE=UHCI.SYS
+@treiber OHCI.SYS USB HAND K0C0310
+REM USB-Host OHCI (SiS, ALi, OPTi, NEC, Apple), braucht USBD.SYS davor.
+REM /NOIRQ = Abfragebetrieb
+REM DEVICE=OHCI.SYS
+@treiber USBSTOR.SYS USB HAND
+REM USB-Sticks und -Platten (FAT, mit EXFAT.IFS exFAT), nach dem Host-Treiber
+REM DEVICE=USBSTOR.SYS
+@treiber USBHID.SYS USB HAND
+REM USB-Tastatur und USB-Maus (Boot-Protokoll), nach dem Host-Treiber
+REM DEVICE=USBHID.SYS
 @treiber MGA.SYS GRAFIK HAND 102B:0519,102B:051A,102B:051B,102B:051F
 REM Matrox Millennium/Mystique/II: 2D-Einheit und Zeiger der Oberflaeche,
 REM Modus 1152x864. /R:75 = Bildwiederholrate in Hz (50-160)
