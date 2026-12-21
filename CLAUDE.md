@@ -63,7 +63,7 @@ Nutzers): build.sh erzeugt `build/atver.h` (`ATDOS_VER`, `ATDOS_OEM`,
 `ATDOS_FAPI` – `FAPI_VERSION` = Haupt << 8 | Neben * 10) und
 `build/atver.inc` für NASM (`%include "atver.inc"`, `NASMENV=-Ibuild/`);
 Titel/VER/MSD, Bootsektoren, ATSYS, FDISK, Box-Begrüßung, HPFS-OEM
-nehmen sie daher. Neue Versionstexte nie fest schreiben. Die 5.x-Linie (286) liegt auf `5.x` mit eigener CLAUDE.md.
+nehmen sie daher, die CONFIG.SYS über die Marke `@VERSION@` (mkhw.py). Neue Versionstexte nie fest schreiben. Die 5.x-Linie (286) liegt auf `5.x` mit eigener CLAUDE.md.
 
 Prüfstufen (Entscheidung des Nutzers, 17./18.11.2026): QEMU (schnell,
 nachsichtig) zum Ausprobieren, **86Box (Referenz) ist Pflicht vor dem
