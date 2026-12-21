@@ -222,7 +222,7 @@ extern unsigned char pre_on;        /* Z: gehoert noch dem Vorladen (CONFIG.SYS)
 extern unsigned char boot_drive;    /* BIOS-Nummer, ab 80h Festplatte      */
 extern unsigned char pre_err;
 extern unsigned long boot_hidden, boot_serial;
-extern unsigned char boot_mufs;     /* Micro-FSD: 1 HPFS, 2 ext2/3, 3 exFAT */
+extern unsigned char boot_mufs;     /* Micro-FSD: 1 HPFS, 2 ext2/3, 3 exFAT, 4 CD */
 extern int npre;
 extern unsigned pre_seg;            /* Ablage der vorgeladenen Dateien    */
 void preload(void);                 /* nur im Real Mode                    */

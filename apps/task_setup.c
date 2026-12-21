@@ -23,6 +23,9 @@
  * weiteren anfordern und kopieren, Neustart. Ist AT-DOS schon da, bleiben
  * CONFIG.SYS und AUTOEXEC.CMD; die neuen Fassungen heissen .NEW.
  * ERRORLEVEL: 0 fertig (Neustart), 1 Fehler, 3 abgebrochen.
+ * Setup-CD (6.6, wie NT/2000): im Stamm Diskette 1 (davon startet die
+ * CD, boot/cdboot.asm), die weiteren Disketten in \DISK2 ... \DISKn mit
+ * eigener SETUP.ID - Setup kopiert dann alles ohne Wechsel (on_cd).
  * SETUP /HW laeuft auf dem eingerichteten System (nach einem Kartentausch):
  * gleiche Erkennung, ersetzt nur, was in der CONFIG.SYS zwischen den
  * Marken steht (alte Fassung CONFIG.BAK).
@@ -53,6 +56,8 @@ static int quit_rc = 3;
 static int want_hpfs;                   /* danach in HPFS umwandeln      */
 static int tgt_hpfs;                    /* Ziel ist schon HPFS           */
 static void insert_disk(unsigned n);
+static unsigned on_cd;                  /* Quelle ist die Setup-CD       */
+static char sub[8];                     /* "DISKn\\" auf der CD, sonst "" */
 static int drv_loaded(const char *name);
 
 /* ---- Bildschirm ---- */
@@ -191,7 +196,8 @@ static unsigned disk_id(void)
 {
     unsigned h, n;
     char *p;
-    mk(path, src, "SETUP.ID");
+    mk(path, src, sub);
+    scat(path, "SETUP.ID", sizeof(path));
     h = DosOpen(path);
     if (FAPI_FAILED(h))
         return 0;
@@ -510,7 +516,8 @@ static void find_target(void)
             at(7, 4, "Soll AT-DOS darauf eingerichtet werden, legen Sie mit FDISK eine");
             at(8, 4, "Partition an (Men\x81punkt 1; bei mehreren Platten erst mit Punkt 5");
             at(9, 4, "die Platte w\x84hlen). Danach startet der Computer neu; lassen Sie");
-            at(10, 4, "die Setup-Diskette 1 im Laufwerk, Setup macht dann weiter.");
+            at(10, 4, on_cd ? "die Setup-CD im Laufwerk, Setup macht dann weiter." :
+                              "die Setup-Diskette 1 im Laufwerk, Setup macht dann weiter.");
             at(12, 4, "Mit F5 nimmt Setup ein schon vorhandenes Laufwerk.");
             for (;;) {
                 n = key();
@@ -541,7 +548,8 @@ static void find_target(void)
             at(5, 4, "Auf der Festplatte ist noch kein Laufwerk f\x81r AT-DOS eingerichtet.");
             at(7, 4, "Setup startet jetzt FDISK. Legen Sie dort eine prim\x84re DOS-Partition");
             at(8, 4, "an (Men\x81punkt 1). Danach startet der Computer neu; lassen Sie die");
-            at(9, 4, "Setup-Diskette 1 im Laufwerk, Setup macht dann weiter.");
+            at(9, 4, on_cd ? "Setup-CD im Laufwerk, Setup macht dann weiter." :
+                             "Setup-Diskette 1 im Laufwerk, Setup macht dann weiter.");
             wait_enter();
             run("FDISK.EXE", "");
             continue;
@@ -1319,10 +1327,12 @@ static unsigned skip_root, skip_sys;
 
 static int visit(char *p, struct fapi_dirent *e, int what, int depth)
 {
-    const char *rel = p + 3;            /* hinter "A:\"                 */
+    const char *rel = p + 3 + slen(sub);    /* hinter "A:\" (CD: "A:\DISKn\") */
     unsigned k;
     if (what == WT_LEAVE)
         return 0;
+    if (on_cd && what == WT_DIR && depth == 0 && !sub[0] && pre(e->name, "DISK"))
+        return 0;                       /* CD: weitere Disketten spaeter */
     to[0] = (char)('A' + dst);
     to[1] = ':';
     to[2] = '\\';
@@ -1372,14 +1382,16 @@ static void copy_disk(unsigned n)       /* Diskette n (1: Stamm und      */
 {                                       /* \DOS\SYSTEM hat SYS schon)    */
     static char t[3];
     skip_root = skip_sys = n == 1;
-    mk(path, src, "");
+    mk(path, src, sub);
     screen("F3=Setup beenden");
-    at(5, 4, "Setup kopiert die Dateien von Diskette");
+    at(5, 4, on_cd ? "Setup kopiert die Dateien von der CD, Teil" :
+                     "Setup kopiert die Dateien von Diskette");
     t[0] = (char)('0' + n);
     t[1] = '.';
     t[2] = 0;
-    at(5, 43, t);
+    at(5, on_cd ? 47 : 43, t);
     walk_tree(path, visit);
+    sub[0] = 0;
 }
 
 static void insert_disk(unsigned n)
@@ -1387,6 +1399,16 @@ static void insert_disk(unsigned n)
     static char t[4];
     t[0] = (char)('0' + n);
     t[1] = 0;
+    if (on_cd) {                        /* CD: \DISKn, kein Wechsel     */
+        scopy(sub, "DISK", sizeof(sub));
+        scat(sub, t, sizeof(sub));
+        scat(sub, "\\", sizeof(sub));
+        if (disk_id() == n)
+            return;
+        sub[0] = 0;
+        msg("Auf der Setup-CD fehlt ein Teil - ist es die richtige CD?");
+        leave();
+    }
     for (;;) {
         screen("EINGABE=Weiter  F3=Setup beenden");
         at(5, 4, "Legen Sie die Diskette");
@@ -1514,6 +1536,8 @@ void main(void)
         puts("SETUP l\x84uft nur von der AT-DOS-Setup-Diskette 1 (SETUP.ID fehlt).\r\n");
         DosExit(1);
     }
+    mk(path, src, "DISK2\\SETUP.ID");
+    on_cd = exists(path);
     k = VioSetMode(1);
     if (!FAPI_FAILED(k) && k >= 25)
         rows = k;
@@ -1524,14 +1548,19 @@ void main(void)
     at(6, 4, "Setup richtet AT-DOS 6 auf der Festplatte Ihres Computers ein. Ist");
     at(7, 4, "schon ein AT-DOS darauf, wird es aktualisiert; CONFIG.SYS und");
     at(8, 4, "AUTOEXEC.CMD bleiben dann erhalten.");
-    at(10, 4, "Sie brauchen alle   Setup-Disketten. Diskette 1 ist zugleich eine");
-    {
-        static char nd[2];
-        nd[0] = (char)('0' + ndisk);    /* Zahl aus SETUP.ID              */
-        at(10, 22, nd);
+    if (on_cd) {
+        at(10, 4, "Alle Dateien liegen auf der Setup-CD. Mit F3 kommen Sie zur");
+        at(11, 4, "Eingabeaufforderung (FDISK, FORMAT, CHKDSK, EDIT, ...).");
+    } else {
+        at(10, 4, "Sie brauchen alle   Setup-Disketten. Diskette 1 ist zugleich eine");
+        {
+            static char nd[2];
+            nd[0] = (char)('0' + ndisk);    /* Zahl aus SETUP.ID          */
+            at(10, 22, nd);
+        }
+        at(11, 4, "Notfalldiskette: mit F3 kommen Sie zur Eingabeaufforderung (FDISK,");
+        at(12, 4, "FORMAT, CHKDSK, EDIT, ...).");
     }
-    at(11, 4, "Notfalldiskette: mit F3 kommen Sie zur Eingabeaufforderung (FDISK,");
-    at(12, 4, "FORMAT, CHKDSK, EDIT, ...).");
     at(14, 4, "Weiter mit der EINGABETASTE.");
     wait_enter();
 
@@ -1663,8 +1692,14 @@ void main(void)
         hw_names();
         show_list(11);
     }
-    at(7, 4, "Entfernen Sie die Diskette aus dem Laufwerk und dr\x81" "cken Sie die");
-    at(8, 4, "EINGABETASTE, um den Computer von der Festplatte neu zu starten.");
+    if (on_cd) {                        /* cdboot.asm fragt 5 s nach     */
+        at(7, 4, "Dr\x81" "cken Sie die EINGABETASTE, um den Computer neu zu starten.");
+        at(8, 4, "Die CD kann im Laufwerk bleiben: ohne Tastendruck startet AT-DOS");
+        at(9, 4, "nach 5 Sekunden von der Festplatte.");
+    } else {
+        at(7, 4, "Entfernen Sie die Diskette aus dem Laufwerk und dr\x81" "cken Sie die");
+        at(8, 4, "EINGABETASTE, um den Computer von der Festplatte neu zu starten.");
+    }
     wait_enter();
     VioSetMode(0);
     DosShutdown(1);

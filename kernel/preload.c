@@ -21,6 +21,9 @@
  * ext2/ext3 (6.6) genauso: Startcode boot/extboot.asm (1 KB vor dem
  * Superblock, der Micro-FSD im Inode 5), Modul EXT.IFS; eine alte Zeile
  * IFS=EXT2.IFS (Name bis 17.12.2026) laedt EXT.IFS.
+ * Setup-CD (6.6, wie NT/2000): El Torito ohne Emulation, boot/cdboot.asm
+ * liest ISO 9660 als Micro-FSD (dieselbe Tabelle bei B200h) und legt bei
+ * 7C00h einen Ersatz-BPB mit "CD" bei Byte 54 ab; Modul ISO9660.IFS.
  * NPRE begrenzt CONFIG.SYS plus Treiber und IFS-Module auf 32 Dateien
  * (bis 10.12.2026 16 - mit Ton, Netz, Boxen und CD war der Bereich voll
  * und HPFS.IFS fehlte); doppelte Zeilen werden nur einmal vorgeladen.
@@ -49,7 +52,7 @@ unsigned        pre_seg = 0x0060, pre_max = 0x760;     /* max in Paragraphen */
 unsigned char   pre_err;            /* PRE_ERR_*                          */
 unsigned long   boot_hidden;        /* Startsektor der Startpartition     */
 unsigned long   boot_serial;        /* Seriennummer der Startpartition    */
-unsigned char   boot_mufs;          /* Micro-FSD: 1 HPFS, 2 ext2/3, 3 exFAT */
+unsigned char   boot_mufs;          /* Micro-FSD: 1 HPFS, 2 ext2/3, 3 exFAT, 4 CD */
 static unsigned long (__far *mu_open)(const char __far *n83);
 static int (__far *mu_read)(unsigned seg);
 
@@ -290,6 +293,7 @@ void preload(void)
     char name[12];
 
     if (((b[54] == 'H' && b[55] == 'P') || (b[54] == 'E' && b[55] == 'X') ||
+         (b[54] == 'C' && b[55] == 'D') ||
          (b[3] == 'E' && b[4] == 'X' && b[5] == 'F' && b[6] == 'A' && b[7] == 'T')) &&
         *(unsigned long __far *)MK_FP(0, 0xB200) == 0x5346554DUL) {   /* "MUFS" */
         mu_open = MK_FP(0, *(unsigned __far *)MK_FP(0, 0xB204));
@@ -299,7 +303,7 @@ void preload(void)
             boot_hidden = w32(b + 64);
             boot_serial = w32(b + 100);
         } else {
-            boot_mufs = b[54] == 'H' ? 1 : 2;
+            boot_mufs = b[54] == 'H' ? 1 : b[54] == 'C' ? 4 : 2;
             boot_hidden = w32(b + 28);
             boot_serial = w32(b + 39);
         }
@@ -345,8 +349,9 @@ cfg:
     n = pre[0].size;
     for (pass = 0; pass < 2; pass++) {
     if (pass && boot_mufs) {            /* HPFS/EXT/EXFAT.IFS auch ohne IFS= */
-        static const char hn[12] = "HPFS    IFS", xn[12] = "EXFAT   IFS";
-        load(boot_mufs == 1 ? hn : boot_mufs == 3 ? xn : ext_ifs);
+        static const char hn[12] = "HPFS    IFS", xn[12] = "EXFAT   IFS",
+                          cn[12] = "ISO9660 IFS";
+        load(boot_mufs == 1 ? hn : boot_mufs == 3 ? xn : boot_mufs == 4 ? cn : ext_ifs);
     }
     for (i = 0; i < n; ) {
         unsigned s = i, k;
