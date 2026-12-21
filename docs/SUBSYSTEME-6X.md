@@ -97,4 +97,6 @@ Bewusst **nicht** für 6.x: eigene native API unter der FAPI, Win16 als
 eigene Prozesse, `fork()`/Copy-on-Write, Lader aus dem Kernel in die
 Subsysteme verlegen, Konsole aus dem Kernel lösen. Das wären Umbauten
 gegen die Leitlinie „Kernel bleibt 16 Bit und schlank“
-(`docs/LEITLINIEN.md`) und gehört zu 7.x.
+(`docs/LEITLINIEN.md`) und gehört zu 7.x. Wie sich eine native API in 6.x
+ohne zweites Gate nachbilden ließe (neutrale Teilmenge der FAPI, Header
+ohne Kernelcode): Konzept `docs/NATIVE-API-6X.md` (21.12.2026).
