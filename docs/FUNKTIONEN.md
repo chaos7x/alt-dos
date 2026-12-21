@@ -205,7 +205,12 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   bei alten Installationen `\DOS\GUI`, `docs/SYSTEM-DATEN.md`); Symbole
   (eigene Zeichnungen, `tools/mkicons.py`) seit 17.12.2026 im Programm
   selbst (Ressourcenteil im FX-Format, „Programmformat“), keine .ICO-Dateien
-  mehr. Auf der Platte und Setup-
+  mehr. Seit 21.12.2026 wie der Programm-Manager von Windows 3.1:
+  Gruppendateien (.GRP) und PROGMAN.INI übernehmen (beim ersten Start von
+  selbst), `[Restrictions]` (NoRun, NoClose, NoSaveSettings, NoFileMenu,
+  EditLevel), Eigenschaften mit Arbeitsverzeichnis, Tastenkombination
+  (überall gültig, `GuiSetHotKey`), Als Symbol, Durchsuchen und Anderes
+  Symbol, Autostart-Gruppe (`docs/GUI-NATIV.md`). Auf der Platte und Setup-
   Diskette 3
 - „Dateien“ (`WINFILE.EXE`, vorher `DATEIEN.EXE`, 6.5, nach dem Vorbild des Datei-Managers von
   Microsoft – MIT-Quelltext – und der Fassung von H. Schinagl, eigener

@@ -203,6 +203,70 @@ bei 256 Farben ganz weg); Verschieben/Größe per Tastatur zeichnet erst alles
 Ausstehende und nimmt danach nur Maus und Tasten (wie Windows) – ein spätes
 WM_PAINT eines FX-Programms konnte sonst den Umriss übermalen.
 
+### Wie der Programm-Manager von Windows 3.1 (21.12.2026)
+
+Auftrag des Nutzers (21.12.2026, „Ja“ zu den vier vorgemerkten Schritten
+aus dem osFree-Abgleich, `berichte/osfree-abgleich.md`). Aufbau der
+Gruppendateien und Verhalten nachgelesen in `grpfile.c` des
+Programm-Managers von Wine/osFree Janus (LGPL-2.1-or-later, U. Schmid,
+P. Schlaile; github.com/osfree-project/WIN16 `applications/progman`) –
+eigener Code, nichts übernommen.
+
+- **Gruppendateien von Windows 3.x übernehmen**: Datei → „Windows-Gruppen
+  übernehmen…“ wählt eine `PROGMAN.INI` (alle Gruppen aus `[Groups]`,
+  relative Pfade neben der INI) oder eine einzelne `.GRP`. Gelesen werden
+  Kopf „PMCC“, Gruppenname, `nCmdShow` (minimiert), je Eintrag Titel,
+  Befehlszeile, Symboldatei und -nummer und die Kennungen 8101h
+  (Arbeitsverzeichnis), 8102h (Tastenkombination), 8103h (Als Symbol);
+  die eingebetteten Symbolbilder nicht (das Symbol kommt wie sonst aus
+  Datei und Nummer). Gibt es die Gruppe schon (gleicher Name), kommen nur
+  Einträge mit neuer Befehlszeile dazu (Vergleich ohne Pfad). Programme
+  ohne Pfad, die im Verzeichnis der Quelle liegen (`C:\WINDOWS\WRITE.EXE`),
+  bekommen den Pfad davor. Höchstens 8 Gruppen zu je 24 Einträgen
+  (`NGRP`/`NITEM`; DGROUP von PROGMAN 52 KB). Beim **ersten Start** (keine
+  PROGRAMM.INI) übernimmt PROGMAN von selbst die Gruppen aus einer
+  `PROGMAN.INI` im Windows-Verzeichnis (`\DOS`).
+- **`[Restrictions]`** wie Windows 3.1, aus PROGRAMM.INI, sonst aus
+  PROGMAN.INI im Windows-Verzeichnis: `NoRun=1` (Ausführen grau),
+  `NoClose=1` (Beenden grau, Alt+F4 wirkungslos; Umschalt+Beenden
+  speichert weiter), `NoSaveSettings=1` (Einstellungen werden nie
+  gesichert), `NoFileMenu=1` (kein Menü Datei), `EditLevel=1` keine
+  Gruppen anlegen, löschen, umbenennen und keine Windows-Gruppen
+  übernehmen, `2` auch keine Programme anlegen, löschen, verschieben,
+  kopieren, `3` Befehlszeile fest, `4` keine Eigenschaft änderbar.
+  Gesperrtes meldet „Diese Funktion ist vom Systemverwalter gesperrt.“
+- **Programmeigenschaften** wie Windows 3.1: Beschreibung, Befehlszeile,
+  Arbeitsverzeichnis, Tastenkombination (als Text „Strg+Alt+N“,
+  „Strg+Umschalt+F5“, „Keine“; nur mit Strg oder Alt), „Als Symbol“,
+  Durchsuchen… (Öffnen-Dialog) und Anderes Symbol… (Dateiname,
+  Durchsuchen, Vorschau mit < > durch die Symbole der Datei). Ablage
+  hinten an der Zeile: `k=Titel|Befehl|Symbol|Nr|Arbeitsverz.|Taste|
+  Als Symbol` (alte Zeilen gelten weiter). Gestartet wird über
+  `GuiExecDir` (neu, `GnExecDir` in gui/krnl.c: wechselt wie Windows
+  vorher ins Arbeitsverzeichnis, dann WinExec; „Als Symbol“ =
+  SW_SHOWMINIMIZED).
+- **Tastenkombinationen** gelten überall in der Oberfläche: PROGMAN meldet
+  sie mit `GuiSetHotKey` an (`GnSetHotKey` in gui/user.c, 32 Plätze fern;
+  `key_event` schickt bei Treffer `WM_HOTKEY` 0312h). Läuft das Programm
+  schon (Modulname = Dateiname), holt PROGMAN es nach vorn, sonst startet
+  es. Wie bei Windows: auf der deutschen Tastatur ist Strg+Alt zugleich
+  AltGr – Strg+Alt+Q nähme das @.
+- **Autostart-Gruppe**: beim Start der Shell startet PROGMAN alle
+  Einträge der Gruppe aus `[Settings] Startup=` (Vorgabe „Autostart“);
+  mit gedrückter Umschalttaste nicht. Neue Installationen bekommen die
+  leere Gruppe minimiert.
+- Der DDE-Befehl `AddItem` übernimmt jetzt auch das Arbeitsverzeichnis
+  (7. Argument, gui/ddeprog.c).
+
+Geprüft in QEMU (`-m 16`, Testgruppen aus einem eigenen Erzeuger im
+PMCC-Format: Hauptgruppe zusammengeführt ohne Doppel, „Windows-Zubehör“
+mit Arbeitsverzeichnis/Taste/Als Symbol, „Spiele“ minimiert): erster Start
+übernimmt die Gruppen, Strg+Alt+R startet den Rechner, zweimal holt ihn
+nur nach vorn, Eigenschaften mit allen Feldern, Anderes Symbol mit
+Blättern, Herunterfahren sichert alles; Autostart mit der Uhr;
+`NoRun`/`NoClose`/`EditLevel=2` graue Menüs und Meldung beim Löschen.
+Mit echten Windows-3.1-Gruppendateien noch nicht geprüft.
+
 ## Dateien (WINFILE.EXE)
 
 Vorbild (Auftrag des Nutzers, 02.12.2026: „Nimm die html-Seite und den
