@@ -2645,24 +2645,31 @@ WORD API GnExecDir(LPCSTR cmd, WORD show, LPCSTR dir)
 }
 
 /* ---- Atome: eine Tabelle fuer lokale und globale (wie USER.EXE es fuer
-   globale tut); Eintrag [Zaehler][Laenge][Name], Atom = C000h + Platz.
-   Zahlen (MAKEINTATOM, "#123") sind ihr eigenes Atom. ---- */
+   globale tut). Namen bis 255 Zeichen wie Windows (21.12.2026, win16test;
+   vorher fest 40): vorn NATOM Worte mit dem Ort je Platz (0 = frei), dahinter
+   die Eintraege [Zaehler][Laenge][Name] am Stueck; wird es eng, schiebt
+   atom_pack die lebenden zusammen. Atom = C000h + Platz. Zahlen
+   (MAKEINTATOM, "#123") sind ihr eigenes Atom. ---- */
 #define NATOM   128
-#define ATOMLEN 40
-static WORD atom_sel;
-#define ATOMP(i) ((BYTE FAR *)MKFP(atom_sel, (i) * (ATOMLEN + 2)))
+#define ATOMLEN 255
+#define ATOMSZ  8192u                   /* Segment: Ortstabelle + Namen  */
+static WORD atom_sel, atom_end;         /* atom_end: erstes freies Byte  */
+#define ATOMOFF(i) (((WORD FAR *)MKFP(atom_sel, 0))[i])
+#define ATOMP(i) ((BYTE FAR *)MKFP(atom_sel, ATOMOFF(i)))
 static int atom_num(LPCSTR s, WORD FAR *v)
 {
     WORD i, n = 0;
-    if (SELOF(s) == 0) {
-        *v = OFFOF(s);
+    if (SELOF(s) == 0) {                /* MAKEINTATOM: 1..BFFFh, sonst 0 */
+        *v = OFFOF(s) < 0xC000u ? OFFOF(s) : 0;
         return 1;
     }
     if (s[0] != '#')
         return 0;
     for (i = 1; s[i] >= '0' && s[i] <= '9'; i++)
         n = n * 10 + (s[i] - '0');
-    *v = n;
+    if (s[i])                           /* "#12x" ist ein Name (wie Wine) */
+        return 0;
+    *v = n < 0xC000u ? n : 0;
     return 1;
 }
 static short atom_look(LPCSTR s)
@@ -2671,8 +2678,11 @@ static short atom_look(LPCSTR s)
     if (!atom_sel || l > ATOMLEN)
         return -1;
     for (i = 0; i < NATOM; i++) {
-        BYTE FAR *p = ATOMP(i);
-        if (!p[0] || p[1] != l)
+        BYTE FAR *p;
+        if (!ATOMOFF(i))
+            continue;
+        p = ATOMP(i);
+        if (p[1] != l)
             continue;
         for (k = 0; k < l; k++) {
             BYTE a = p[2 + k], b = s[k];
@@ -2686,6 +2696,28 @@ static short atom_look(LPCSTR s)
     }
     return -1;
 }
+/* lebende Eintraege nach vorn schieben (aufsteigend nach Ort) */
+static void atom_pack(void)
+{
+    WORD to = NATOM * 2, last = 0, i, k, n;
+    BYTE FAR *b = MKFP(atom_sel, 0);
+    for (;;) {
+        short m = -1;
+        for (i = 0; i < NATOM; i++)
+            if (ATOMOFF(i) > last && (m < 0 || ATOMOFF(i) < ATOMOFF(m)))
+                m = (short)i;
+        if (m < 0)
+            break;
+        last = ATOMOFF(m);
+        n = b[last + 1] + 2;
+        for (k = 0; k < n; k++)         /* nach unten: vorwaerts sicher  */
+            b[to + k] = b[last + k];
+        ATOMOFF(m) = to;
+        last = to;                      /* weiter hinter dem neuen Ort   */
+        to += n;
+    }
+    atom_end = to;
+}
 WORD atom_add(LPCSTR s)
 {
     WORD v, i, l;
@@ -2694,11 +2726,15 @@ WORD atom_add(LPCSTR s)
         return v;
     if (!*s)                                    /* wie Windows: "" -> 0  */
         return 0;
+    l = fstrlen(s);
+    if (l > ATOMLEN)                            /* wie Windows: zu lang  */
+        return 0;
     if (!atom_sel) {
-        atom_sel = seg_new(NATOM * (ATOMLEN + 2));
+        atom_sel = seg_new(ATOMSZ);
         if (!atom_sel)
             return 0;
-        fmemset(MKFP(atom_sel, 0), 0, NATOM * (ATOMLEN + 2));
+        fmemset(MKFP(atom_sel, 0), 0, NATOM * 2);
+        atom_end = NATOM * 2;
     }
     f = atom_look(s);
     if (f >= 0) {
@@ -2706,15 +2742,19 @@ WORD atom_add(LPCSTR s)
             ATOMP(f)[0]++;
         return 0xC000u + f;
     }
-    l = fstrlen(s);
-    if (l > ATOMLEN)
-        l = ATOMLEN;
     for (i = 0; i < NATOM; i++)
-        if (!ATOMP(i)[0]) {
-            BYTE FAR *p = ATOMP(i);
+        if (!ATOMOFF(i)) {
+            BYTE FAR *p;
+            if (atom_end + l + 2 > ATOMSZ)
+                atom_pack();
+            if (atom_end + l + 2 > ATOMSZ)
+                break;
+            ATOMOFF(i) = atom_end;
+            p = ATOMP(i);
             p[0] = 1;
             p[1] = (BYTE)l;
             fmemcpy(p + 2, s, l);
+            atom_end += l + 2;
             return 0xC000u + i;
         }
     glog("Atomtabelle voll");
@@ -2731,17 +2771,19 @@ static WORD atom_find(LPCSTR s)
 }
 static WORD atom_del(WORD a)
 {
-    if (a >= 0xC000u && a - 0xC000u < NATOM && atom_sel) {
+    if (a >= 0xC000u && a - 0xC000u < NATOM && atom_sel &&
+        ATOMOFF(a - 0xC000u)) {
         BYTE FAR *p = ATOMP(a - 0xC000u);
-        if (p[0] && p[0] < 255)
-            p[0]--;
+        if (p[0] < 255 && !--p[0])      /* letzter Verweis: Platz frei   */
+            ATOMOFF(a - 0xC000u) = 0;
+        return 0;
     }
-    return 0;
+    return a < 0xC000u ? 0 : a;         /* Zahlenatome: immer Erfolg     */
 }
 static WORD atom_name(WORD a, LPSTR buf, short n)
 {
     WORD l;
-    if (!buf || n <= 0)
+    if (!buf || n <= 0 || !a)
         return 0;
     if (a < 0xC000u) {                          /* Zahl -> "#123"        */
         static char t[8];
@@ -2752,7 +2794,7 @@ static WORD atom_name(WORD a, LPSTR buf, short n)
         fstrncpy(buf, t + i, n);
         return fstrlen(buf);
     }
-    if (!atom_sel || a - 0xC000u >= NATOM || !ATOMP(a - 0xC000u)[0]) {
+    if (!atom_sel || a - 0xC000u >= NATOM || !ATOMOFF(a - 0xC000u)) {
         buf[0] = 0;
         return 0;
     }

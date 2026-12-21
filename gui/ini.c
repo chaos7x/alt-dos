@@ -75,7 +75,10 @@ static void windir(void)
 {
     if (win_dir[0])
         return;
-    if (!FAPI_FAILED(DosGetEnv("WINDIR", win_dir, sizeof(win_dir))) && win_dir[0])
+    /* hoechstens 52 Zeichen: die GUI fragt intern mit 60- bis 80-Byte-
+       Puffern, und zu kleine Puffer bleiben seit 21.12.2026 leer */
+    if (!FAPI_FAILED(DosGetEnv("WINDIR", win_dir, sizeof(win_dir))) && win_dir[0]
+        && fstrlen(win_dir) <= 52)
         return;
     fstrncpy(win_dir, wd_dos, sizeof(win_dir));
     win_dir[0] = gui_drive();
@@ -86,33 +89,41 @@ static void windir(void)
     }
 }
 
+/* Wie Windows 3.1 (SDK): passt der Pfad samt Null nicht in n Byte,
+   bleibt der Puffer unberuehrt und die Antwort ist die noetige Groesse
+   (win16test sysdir.c, auch NULL/0 fragt so die Laenge ab). */
+static WORD dir_out(LPSTR buf, WORD n, WORD l)
+{
+    if (!buf || l + 1 > n)
+        return l + 1;
+    fstrncpy(buf, win_dir, l + 1);
+    return l;
+}
+
 WORD API GetWindowsDirectory(LPSTR buf, WORD n)
 {
     windir();
-    fstrncpy(buf, win_dir, n);
-    return fstrlen(buf);
+    return dir_out(buf, n, fstrlen(win_dir));
 }
 WORD API GetSystemDirectory(LPSTR buf, WORD n)
 {
     static char made;
-    WORD w, l = GetWindowsDirectory(buf, n);
-    if (l + 8 < n) {
-        fstrncpy(buf + l, "\\SYSTEM", n - l);
-        l += 7;
-        /* wie bei Windows muss es das Verzeichnis geben: Office-Setup
-           kopiert DDEML.DLL/COMMDLG.DLL hinein und meldete sonst
-           "Pfad ... nicht erstellbar" (vom Nutzer in 86Box gemeldet) */
-        if (!made) {
-            made = 1;
-            w = fstrlen(win_dir);               /* ohne eigenen Puffer   */
-            if (w + 8 < sizeof(win_dir)) {
-                fstrncpy(win_dir + w, "\\SYSTEM", 8);
-                DosMkDir(win_dir);
-                win_dir[w] = 0;
-            }
-        }
+    WORD r, w;
+    windir();
+    w = fstrlen(win_dir);
+    if (w + 8 > sizeof(win_dir))
+        return dir_out(buf, n, w);
+    fstrncpy(win_dir + w, "\\SYSTEM", 8);
+    /* wie bei Windows muss es das Verzeichnis geben: Office-Setup
+       kopiert DDEML.DLL/COMMDLG.DLL hinein und meldete sonst
+       "Pfad ... nicht erstellbar" (vom Nutzer in 86Box gemeldet) */
+    if (!made) {
+        made = 1;
+        DosMkDir(win_dir);
     }
-    return l;
+    r = dir_out(buf, n, w + 7);
+    win_dir[w] = 0;
+    return r;
 }
 
 /* voller Pfad der INI-Datei -> ini_path */

@@ -1728,6 +1728,39 @@ einer – behoben (Modi 0/1 roh an die Karte, `docs/DOSBOX.md`). Helle
 Hintergründe blinken in 86Box (Cirrus-BIOS) bei DISPTEST auch unter
 MS-DOS 6.22 – kein Fehler der Box; QEMU zeigt sie hell.
 
+### win16test von osFree (21.12.2026)
+
+osFree hat 26 Win16-Testprogramme nach Wine-Art (`win16test`, LGPL,
+Sollwerte meist Windows 98/XP, nicht 3.1). Einmal von Hand in QEMU
+gegen AT-DOS laufen lassen (Quellen nur unter /tmp, nicht im Repo;
+übersetzt mit Watcom, eigene WinMain, Protokoll je Test). Behoben, wo
+Windows 3.1 sicher gleich ist:
+
+- Atomtabelle (`gui/krnl.c`): 128 Einträge in einem eigenen 8-KB-Segment
+  statt fester kleiner Tabelle, Namen bis 255 Zeichen, `#1234` und
+  MAKEINTATOM ab C000h wie Windows, DeleteAtom gibt bei Erfolg 0 zurück.
+- BuildCommDCB (`gui/u16x.c`): streng wie Windows (COMn, `:` oder
+  Leerzeichen, Baudrate Pflicht, Tabulator/Fremdes = -1, fBinary,
+  XON/XOFF); vorher hing die GUI bei „COM1::2400“ in einer Schleife.
+- GetSystemDirectory/GetWindowsDirectory (`gui/ini.c`): zu kleiner Puffer
+  bleibt leer, Antwort ist die nötige Größe (wie Windows 3.1 SDK); WINDIR
+  über 52 Zeichen gilt nicht.
+- CloseWindow minimiert oberste Fenster (war leer); WM_SYSCOMMAND an ein
+  gesperrtes Fenster tut nichts (Minimieren/Schließen trotz Sperre);
+  SetParent meldet bei obersten Fenstern den Desktop als alten Vater.
+
+Danach sauber: atom (bis auf GetAtomName mit zu kleinem Puffer, XP-Wert),
+comm16, sysdir, timer, mapping, filedlg; window bis auf 3 (GetUpdateRect
+nach ShowWindow(SW_HIDE) eines Kindes, BringWindowToTop(NULL) – in 3.1
+void). Offen, weil Win98/XP-Sollwerte oder unklar, ob Windows 3.1 gleich
+ist: class (26, u. a. Systemklassen #32769/#32771/#32772, siehe
+`abweich.txt`), combo (60, Höhen), listbox (88), dce (36, DC-Cache),
+dialog (18), bitmap (7), dos_file (29, SetHandleCount/INT 21h 67h),
+dosmem (15, GlobalDosAlloc), file (12), text (Tabulatoren mit negativen
+Stopps, erst Windows 95), profile/str/socket16; msg und printdlg brauchen
+Eingaben, sys endete mit Ausnahme 13. Diese Punkte gehören in die eigene
+Testreihe (Sollwerte aus WfW 3.11), bevor etwas geändert wird.
+
 ## Grenzen und Regeln
 
 - Prüfstufen: die Tests sind Programmlogik, QEMU genügt für AT-DOS;

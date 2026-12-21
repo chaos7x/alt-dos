@@ -4795,6 +4795,8 @@ LONG API DefWindowProc(HWND h, WORD m, WORD wp, DWORD lp)
             return 1;
         return def_cursor(wp, (short)LOWORD(lp));
     case WM_SYSCOMMAND:
+        if (w->style & WS_DISABLED)             /* gesperrt: nichts tun  */
+            return 0;                           /* (win16test window.c)  */
         if (hook_cbt(8, wp, lp))                /* HCBT_SYSCOMMAND       */
             return 0;
         if ((wp & 0xFFF0) == SC_MOVE || (wp & 0xFFF0) == SC_SIZE)
@@ -6220,7 +6222,13 @@ void API SwitchToThisWindow(HWND h, BOOL restore)
     }
 }
 /* Symbolgroesse gibt es noch nicht: Schliessen = Verkleinern bleibt aus */
-void API CloseWindow(HWND h) { (void)h; }
+/* minimiert (Windows 3.1, wie Wine CloseWindow): nur oberste Fenster */
+void API CloseWindow(HWND h)
+{
+    struct wnd FAR *w = wptr(h);
+    if (w && !(w->style & WS_CHILD))
+        ShowWindow(h, 6);                       /* SW_MINIMIZE           */
+}
 BOOL API OpenIcon(HWND h) { return ShowWindow(h, 9); }      /* SW_RESTORE */
 /* Symbole (minimierte Kinder von h, oben: Desktop) unten links in
    Reihen anordnen wie wnd_state sie vergibt; Ergebnis Hoehe einer Reihe */
@@ -6470,7 +6478,9 @@ HWND API SetParent(HWND h, HWND np)
     short x, y;
     if (!w)
         return 0;
-    old = w->parent;
+    /* Antwort: altes Elternfenster, bei obersten der Desktop (wie
+       Windows, win16test window.c) */
+    old = (w->style & WS_CHILD) && w->parent ? w->parent : desktop;
     x = w->wr.left;
     y = w->wr.top;
     w->parent = np;
