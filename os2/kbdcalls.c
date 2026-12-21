@@ -19,7 +19,7 @@ static unsigned mask = KM_ECHO_ON | KM_ASCII;
 /* Umschaltzustand wie OS/2 (Bits wie 0040:0017) aus KBDSHIFT_* */
 static unsigned state(void)
 {
-    unsigned k = F(FAPI_KBDSHIFT, 0, 0, 0), s = 0;
+    unsigned k = F(NKD_KBDSHIFT, 0, 0, 0), s = 0;
     if (k & KBDSHIFT_SHIFT)  s |= 0x0002;       /* linke Umschalt         */
     if (k & KBDSHIFT_CTRL)   s |= 0x0104;       /* Strg, linke Strg       */
     if (k & KBDSHIFT_ALT)    s |= 0x0208;       /* Alt, linke Alt         */
@@ -46,9 +46,9 @@ static unsigned getkey(void)
 {
     unsigned k;
     do                                  /* 0 = von einem Signal geweckt    */
-        k = F(FAPI_KBDCHARIN, 0, 0, 0);
-    while (!k || k >= FAPI_ERR_FIRST && k != FAPI_ERR_INTR);
-    return k == FAPI_ERR_INTR ? 0 : k;
+        k = F(NKD_KBDCHARIN, 0, 0, 0);
+    while (!k || k >= NK_E_FIRST && k != NK_E_INTR);
+    return k == NK_E_INTR ? 0 : k;
 }
 
 /* wait: 0 warten, 1 nicht warten */
@@ -59,22 +59,22 @@ USHORT API KBDCHARIN(PBYTE ki, USHORT wait, USHORT h)
     if (wait > 1)
         return ERROR_KBD_INVALID_IOWAIT;
     if (wait) {
-        k = F(FAPI_KBDPEEK, 0, 0, 0);
-        if (k && k < FAPI_ERR_FIRST)
-            k = F(FAPI_KBDCHARIN, 0, 0, 0);
+        k = F(NKD_KBDPEEK, 0, 0, 0);
+        if (k && k < NK_E_FIRST)
+            k = F(NKD_KBDCHARIN, 0, 0, 0);
         else
             k = 0;
     } else
         k = getkey();
-    fill(ki, k < FAPI_ERR_FIRST ? k : 0);
+    fill(ki, k < NK_E_FIRST ? k : 0);
     return NO_ERROR;
 }
 
 USHORT API KBDPEEK(PBYTE ki, USHORT h)
 {
-    unsigned k = F(FAPI_KBDPEEK, 0, 0, 0);
+    unsigned k = F(NKD_KBDPEEK, 0, 0, 0);
     (void)h;
-    fill(ki, k < FAPI_ERR_FIRST ? k : 0);
+    fill(ki, k < NK_E_FIRST ? k : 0);
     return NO_ERROR;
 }
 
@@ -82,8 +82,8 @@ USHORT API KBDFLUSHBUFFER(USHORT h)
 {
     unsigned k;
     (void)h;
-    while ((k = F(FAPI_KBDPEEK, 0, 0, 0)) != 0 && k < FAPI_ERR_FIRST)
-        F(FAPI_KBDCHARIN, 0, 0, 0);
+    while ((k = F(NKD_KBDPEEK, 0, 0, 0)) != 0 && k < NK_E_FIRST)
+        F(NKD_KBDCHARIN, 0, 0, 0);
     return NO_ERROR;
 }
 
@@ -123,7 +123,7 @@ static char echo[3];
 static void out(const char *s, unsigned n)
 {
     if (mask & KM_ECHO_ON)
-        F(FAPI_VIOWRTTTY, OWN(s), n, 0);
+        F(NKD_VIOWRTTTY, OWN(s), n, 0);
 }
 
 /* STRINGINBUF: cb (Platz), cchIn (gelesen). ASCII: Zeile bis Enter mit
@@ -138,8 +138,8 @@ USHORT API KBDSTRINGIN(PBYTE b, PUSHORT si, USHORT wait, USHORT h)
         return NO_ERROR;
     while (n < max) {
         if (wait) {
-            k = F(FAPI_KBDPEEK, 0, 0, 0);
-            if (!k || k >= FAPI_ERR_FIRST)
+            k = F(NKD_KBDPEEK, 0, 0, 0);
+            if (!k || k >= NK_E_FIRST)
                 break;
         }
         k = getkey();

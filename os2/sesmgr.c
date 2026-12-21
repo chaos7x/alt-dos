@@ -42,7 +42,7 @@ USHORT API DOSSTARTSESSION(PBYTE sd, PUSHORT sid, PUSHORT pid)
     }
     cmd[n] = 0;
     rel = *(PUSHORT)(sd + 2) == 1;
-    r = F(FAPI_EXECPGM, OWN(cmd), rel ? EXEC_SYNC : EXEC_ASYNC, 0);
+    r = F(NK_EXECPGM, OWN(cmd), rel ? EXEC_SYNC : EXEC_ASYNC, 0);
     if (r)
         return r == EXEC_ERR_NOMEM ? ERROR_NOT_ENOUGH_MEMORY : ERROR_FILE_NOT_FOUND;
     tq = *(PSZ __far *)(sd + 20);
@@ -51,13 +51,13 @@ USHORT API DOSSTARTSESSION(PBYTE sd, PUSHORT sid, PUSHORT pid)
             qn[i] = tq[i];
         qn[i] = 0;
         term[0] = 0;
-        term[1] = F(FAPI_QCHILDRC, 0, 0, 0) & 0xFF;
-        if (!F(FAPI_QUEUE, QUEUE_OPEN, OWN(&q), OWN(qn))) {
+        term[1] = F(NK_QCHILDRC, 0, 0, 0) & 0xFF;
+        if (!F(NK_QUEUE, QUEUE_OPEN, OWN(&q), OWN(qn))) {
             q.request = 0;
             q.len = sizeof(term);
             q.data = (unsigned long)(void __far *)term;
             q.prty = 0;
-            F(FAPI_QUEUE, QUEUE_WRITE, OWN(&q), 0);
+            F(NK_QUEUE, QUEUE_WRITE, OWN(&q), 0);
         }
     }
     if (sid)

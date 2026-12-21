@@ -22,12 +22,12 @@ static unsigned rows;
 static unsigned char __far *buf(void)
 {
     if (!lvb) {
-        unsigned s = F(FAPI_VIOGETBUF, 0, 0, 0);
-        if (s >= FAPI_ERR_FIRST)
+        unsigned s = F(NKD_VIOGETBUF, 0, 0, 0);
+        if (s >= NK_E_FIRST)
             return 0;
         lvb = s;
     }
-    rows = F(FAPI_VIOGETROWS, 0, 0, 0);
+    rows = F(NKD_VIOGETROWS, 0, 0, 0);
     if (!rows || rows > 50)
         rows = 25;
     return (unsigned char __far *)MK_FP(lvb, 0);
@@ -37,7 +37,7 @@ static void show(unsigned from, unsigned to)
 {
     if (to >= rows)
         to = rows - 1;
-    F(FAPI_VIOSHOWBUF, from, to, 0);
+    F(NKD_VIOSHOWBUF, from, to, 0);
 }
 
 /* Lage pruefen -> Offset im Puffer oder FFFFh */
@@ -90,7 +90,7 @@ USHORT API VIOWRTTTY(PSZ s, USHORT n, USHORT h)
     (void)h;
     while (n) {                         /* FAPI nimmt bis 7FFFh            */
         k = n > 0x4000 ? 0x4000 : n;
-        fx(FAPI_VIOWRTTTY, FP_SEG(s), off, k, 0);
+        fx(NKD_VIOWRTTTY, FP_SEG(s), off, k, 0);
         off += k;
         n -= k;
     }
@@ -245,7 +245,7 @@ static unsigned char cur_off;           /* VioSetCurType attr = -1         */
 
 USHORT API VIOGETCURPOS(PUSHORT row, PUSHORT col, USHORT h)
 {
-    unsigned p = F(FAPI_VIOSETCURPOS, 0xFFFE, 0, 0);
+    unsigned p = F(NKD_VIOSETCURPOS, 0xFFFE, 0, 0);
     (void)h;
     *row = (p >> 8) & 0x7F;
     *col = p & 0xFF;
@@ -258,9 +258,9 @@ USHORT API VIOSETCURPOS(USHORT row, USHORT col, USHORT h)
     (void)h;
     if (at(row, col, &err) == 0xFFFF)
         return err;
-    F(FAPI_VIOSETCURPOS, (row << 8) | col, 0, 0);
+    F(NKD_VIOSETCURPOS, (row << 8) | col, 0, 0);
     if (cur_off)                        /* Lage merken, Cursor bleibt aus  */
-        F(FAPI_VIOSETCURPOS, 0xFF00, 0, 0);
+        F(NKD_VIOSETCURPOS, 0xFF00, 0, 0);
     return NO_ERROR;
 }
 
@@ -280,8 +280,8 @@ USHORT API VIOSETCURTYPE(PUSHORT ci, USHORT h)
     unsigned p;
     (void)h;
     cur_off = ci[3] == 0xFFFF;
-    p = F(FAPI_VIOSETCURPOS, 0xFFFE, 0, 0) & 0x7FFF;
-    F(FAPI_VIOSETCURPOS, cur_off ? 0xFF00 : p, 0, 0);
+    p = F(NKD_VIOSETCURPOS, 0xFFFE, 0, 0) & 0x7FFF;
+    F(NKD_VIOSETCURPOS, cur_off ? 0xFF00 : p, 0, 0);
     return NO_ERROR;
 }
 
@@ -370,7 +370,7 @@ USHORT API VIOGETANSI(PUSHORT on, USHORT h)
 USHORT API VIOSETANSI(USHORT on, USHORT h)
 {
     (void)h;
-    F(FAPI_VIOSETANSI, on ? 1 : 0, 0, 0);
+    F(NKD_VIOSETANSI, on ? 1 : 0, 0, 0);
     return NO_ERROR;
 }
 

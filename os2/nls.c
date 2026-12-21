@@ -9,7 +9,8 @@
 
 const char os2_mod[] = "NLS";
 
-#define FAPI_FAILED(r)       ((r) >= FAPI_ERR_FIRST)
+#define FAPI_FAILED(r) NK_FAILED(r)    /* fuer apps/country.h; nkcheck: ok */
+
 #define DosGetEnv(n, b, l)   F(FAPI_GETENV, OWN(n), OWN(b), (l))
 #define CTRY_MIN
 #include "../apps/country.h"

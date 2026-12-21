@@ -35,5 +35,5 @@ void __far __loadds os2_missing(unsigned ord)
         m[n++] = (char)('0' + ord / d % 10);
     for (i = 0; b[i]; i++)
         m[n++] = b[i];
-    F(FAPI_WRITE, 2, OWN(m), n);
+    F(NK_WRITE, 2, OWN(m), n);
 }

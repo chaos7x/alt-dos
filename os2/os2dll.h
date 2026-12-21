@@ -16,6 +16,7 @@
 #define OS2DLL_H
 
 #include "../include/fapi_abi.h"
+#include "../include/natapi.h"
 #include "../include/fapi_err.h"
 
 typedef unsigned short USHORT;
@@ -82,7 +83,7 @@ unsigned my_ds(void);
 #define ERROR_VIO_INVALID_PARMS  421
 #define ERROR_KBD_INVALID_IOWAIT 445
 
-/* FAPI-Fehler -> OS/2-Fehler; `allg` fuer FAPI_ERROR */
+/* FAPI-Fehler -> OS/2-Fehler; `allg` fuer NK_ERROR */
 USHORT os2_err(unsigned r, USHORT allg);
 
 /* fehlende Funktion (Stummel aus tools/os2stubs.py): Meldung auf die

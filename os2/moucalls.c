@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
  * MOUCALLS.DLL der OS/2-1.x-Schicht (docs/OS2-1X.md, Stufe 4): Mou*
- * auf die Maus-FAPI (FAPI_MOUOPEN, FAPI_MOUREADEVENT, FAPI_MOUSHOWPTR).
+ * auf die Maus-FAPI (NKD_MOUOPEN, NKD_MOUREADEVENT, NKD_MOUSHOWPTR).
  * Zeile/Spalte sind Textzellen der Sitzung wie bei der FAPI. Die FAPI
  * meldet Tastenzustand und Stelle; die Ereignisbits von OS/2 (bewegt mit
  * Taste n gedrueckt ...) entstehen hier aus dem Vergleich mit dem letzten
@@ -21,8 +21,8 @@ static struct fapi_mouevtime ev, pend;
 USHORT API MOUOPEN(PSZ drv, PUSHORT h)
 {
     (void)drv;
-    nbtn = F(FAPI_MOUOPEN, 0, 0, 0);
-    if (!nbtn || nbtn >= FAPI_ERR_FIRST) {
+    nbtn = F(NKD_MOUOPEN, 0, 0, 0);
+    if (!nbtn || nbtn >= NK_E_FIRST) {
         *h = 0;
         return ERROR_MOUSE_NO_DEVICE;
     }
@@ -36,7 +36,7 @@ USHORT API MOUCLOSE(USHORT h)
 {
     if (h != 1 || !opened)
         return ERROR_MOUSE_INV_HANDLE;
-    F(FAPI_MOUSHOWPTR, 0, 0, 0);
+    F(NKD_MOUSHOWPTR, 0, 0, 0);
     opened = 0;
     return NO_ERROR;
 }
@@ -54,7 +54,7 @@ USHORT API MOUSYNCH(USHORT w)                      { (void)w; return NO_ERROR; }
 USHORT API MOUDRAWPTR(USHORT h)
 {
     CHK();
-    F(FAPI_MOUSHOWPTR, 1, 0, 0);
+    F(NKD_MOUSHOWPTR, 1, 0, 0);
     return NO_ERROR;
 }
 
@@ -63,7 +63,7 @@ USHORT API MOUREMOVEPTR(PVOID rect, USHORT h)
 {
     (void)rect;
     CHK();
-    F(FAPI_MOUSHOWPTR, 0, 0, 0);
+    F(NKD_MOUSHOWPTR, 0, 0, 0);
     return NO_ERROR;
 }
 
@@ -103,7 +103,7 @@ static int fetch(unsigned wait)
             ((char *)&ev)[i] = ((char *)&pend)[i];
         return 1;
     }
-    return F(FAPI_MOUREADEVENT, OWN(&ev), MOU_TIME | (wait ? MOU_WAIT : 0), 0) == 0;
+    return F(NKD_MOUREADEVENT, OWN(&ev), MOU_TIME | (wait ? MOU_WAIT : 0), 0) == 0;
 }
 
 USHORT API MOUGETNUMQUEEL(PUSHORT q, USHORT h)

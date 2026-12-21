@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
  * QUECALLS.DLL der OS/2-1.x-Schicht (docs/OS2-1X.md): Warteschlangen von
- * OS/2 1.x ueber FAPI_QUEUE (docs/FAPI-IPC.md), die sie schon in der
+ * OS/2 1.x ueber NK_QUEUE (docs/FAPI-IPC.md), die sie schon in der
  * Art von OS/2 kennt. Eigener Code nach der veroeffentlichten
  * Schnittstelle (os2/ordinals.txt).
  */
@@ -36,11 +36,11 @@ USHORT API DOSCREATEQUEUE(PUSHORT hq, USHORT order, PSZ n)
     if (name(n))
         return ERROR_INVALID_PARAMETER;
     q.order = (UCHAR)order;
-    r = F(FAPI_QUEUE, QUEUE_CREATE, OWN(&q), OWN(nm));
-    if (r == FAPI_ERR_EXIST)
+    r = F(NK_QUEUE, QUEUE_CREATE, OWN(&q), OWN(nm));
+    if (r == NK_E_EXIST)
         return ERROR_QUE_DUPLICATE;
     if (r)
-        return r == FAPI_ERR_FULL ? ERROR_QUE_NO_MEMORY : ERROR_INVALID_PARAMETER;
+        return r == NK_E_FULL ? ERROR_QUE_NO_MEMORY : ERROR_INVALID_PARAMETER;
     *hq = q.hq;
     return NO_ERROR;
 }
@@ -49,7 +49,7 @@ USHORT API DOSOPENQUEUE(PUSHORT pid, PUSHORT hq, PSZ n)
 {
     if (name(n))
         return ERROR_INVALID_PARAMETER;
-    if (F(FAPI_QUEUE, QUEUE_OPEN, OWN(&q), OWN(nm)))
+    if (F(NK_QUEUE, QUEUE_OPEN, OWN(&q), OWN(nm)))
         return ERROR_QUE_NAME_NOT_EXIST;
     *hq = q.hq;
     *pid = q.pid + 1;                   /* PID = Taskplatz + 1 (DOSCALLS) */
@@ -64,8 +64,8 @@ USHORT API DOSWRITEQUEUE(USHORT hq, USHORT req, USHORT cb, PBYTE buf, USHORT prt
     q.len = cb;
     q.data = (unsigned long)(void __far *)buf;
     q.prty = (UCHAR)(prty & 15);
-    r = F(FAPI_QUEUE, QUEUE_WRITE, OWN(&q), 0);
-    if (r == FAPI_ERR_FULL)
+    r = F(NK_QUEUE, QUEUE_WRITE, OWN(&q), 0);
+    if (r == NK_E_FULL)
         return ERROR_QUE_NO_MEMORY;
     return r ? ERROR_QUE_INVALID_HANDLE : NO_ERROR;
 }
@@ -80,10 +80,10 @@ static USHORT rd(unsigned op, USHORT hq, PUSHORT res, PUSHORT cb, PULONG data,
     q.hq = hq;
     q.elem = elem;
     q.ms = wait ? 0 : 0xFFFFFFFFUL;
-    r = F(FAPI_QUEUE, op, OWN(&q), 0);
-    if (r == FAPI_ERR_AGAIN)
+    r = F(NK_QUEUE, op, OWN(&q), 0);
+    if (r == NK_E_AGAIN)
         return ERROR_QUE_EMPTY;
-    if (r == FAPI_ERR_INTR)
+    if (r == NK_E_INTR)
         return ERROR_INTERRUPT;
     if (r)
         return ERROR_QUE_INVALID_HANDLE;
@@ -117,21 +117,21 @@ USHORT API DOSPEEKQUEUE(USHORT hq, PUSHORT res, PUSHORT cb, PULONG data,
 USHORT API DOSPURGEQUEUE(USHORT hq)
 {
     q.hq = hq;
-    return F(FAPI_QUEUE, QUEUE_PURGE, OWN(&q), 0) ? ERROR_QUE_PROC_NOT_OWNED : NO_ERROR;
+    return F(NK_QUEUE, QUEUE_PURGE, OWN(&q), 0) ? ERROR_QUE_PROC_NOT_OWNED : NO_ERROR;
 }
 
 USHORT API DOSCLOSEQUEUE(USHORT hq)
 {
     q.hq = hq;
-    return F(FAPI_QUEUE, QUEUE_CLOSE, OWN(&q), 0) ? ERROR_QUE_INVALID_HANDLE : NO_ERROR;
+    return F(NK_QUEUE, QUEUE_CLOSE, OWN(&q), 0) ? ERROR_QUE_INVALID_HANDLE : NO_ERROR;
 }
 
 USHORT API DOSQUERYQUEUE(USHORT hq, PUSHORT n)
 {
     unsigned r;
     q.hq = hq;
-    r = F(FAPI_QUEUE, QUEUE_QUERY, OWN(&q), 0);
-    if (r >= FAPI_ERR_FIRST)
+    r = F(NK_QUEUE, QUEUE_QUERY, OWN(&q), 0);
+    if (r >= NK_E_FIRST)
         return ERROR_QUE_INVALID_HANDLE;
     *n = r;
     return NO_ERROR;

@@ -10,8 +10,8 @@ const char os2_mod[] = "MSG";
 
 USHORT API DOSPUTMESSAGE(USHORT h, USHORT n, PSZ m)
 {
-    unsigned r = fx(FAPI_WRITE, FP_SEG(m), h, FP_OFF(m), n);
-    return r >= FAPI_ERR_FIRST ? os2_err(r, ERROR_INVALID_HANDLE) : NO_ERROR;
+    unsigned r = fx(NK_WRITE, FP_SEG(m), h, FP_OFF(m), n);
+    return r >= NK_E_FIRST ? os2_err(r, ERROR_INVALID_HANDLE) : NO_ERROR;
 }
 
 /* tab[0..cnt-1] = Einsetztexte; Ergebnis in d (Platz dlen), Laenge *pn */
