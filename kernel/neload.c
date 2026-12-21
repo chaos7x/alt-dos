@@ -887,6 +887,7 @@ static int ne_do(int t, int drive, const char *path, int m, struct ne_start *st)
         if (fo && (t16(o + 4) & 0x100) &&
             reloc(c, m, k, fo + (len ? len : 0x10000UL))) {
             ne_log("NE: Relokation gescheitert ", m >= 0 ? M(m)->name : 0);
+            err = EXEC_ERR_DLL;                 /* meist fehlender Import  */
             goto out;
         }
         if (m >= 0)

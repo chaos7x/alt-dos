@@ -89,6 +89,10 @@ REM EMS_FRAME_LOCATION=NONE
 REM DOS-Programme aus CMD in eigener Sitzung starten (wie OS/2) statt
 REM in derselben (wie NT):
 REM DOSSTART=SESSION
+REM Gebundene Programme (OS/2 1.x und DOS in einer EXE) nativ ueber die
+REM OS/2-1.x-Schicht (Vorgabe; fehlt eine Funktion, laeuft der DOS-Teil
+REM in der Box) oder immer in der Box:
+REM BOUND=BOX
 REM Einstellungen je Programm: \DOS\MDOS\DOSBOX.INI
 
 REM --- Hardware ---

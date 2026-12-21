@@ -1285,6 +1285,13 @@ void __far kf_task_end(int t) { task_end(t); }
 
 /* DOS-Programm? .COM, .BAT und .EXE ohne FX-Kopf laufen in einer
    FreeDOS-Box (wie NT: in derselben Sitzung, Aufrufer wartet) */
+/* 1 DOSSTART=SESSION, 2 BOUND=BOX (CONFIG.SYS), 4 zuletzt gebundene NE
+   (dos_kind) - ein Byte, DGROUP ist knapp */
+static unsigned char dos_session;
+#define DS_SESSION 1
+#define DS_BOUNDBOX 2
+#define DS_BOUND 4
+#define DS_FORCE 8                      /* load_program: DOS-Teil (Box)  */
 static struct ifs_file dk_f;                        /* Kontext */
 static unsigned char dk_hb[64];
 #define f dk_f
@@ -1309,8 +1316,15 @@ static int dos_kind(int drive, const char *path)
     fx = hb[0x3C] | (hb[0x3D] << 8);
     if ((unsigned long)fx + 2 > f.size || ifs_read(&f, fx, KDATA, (unsigned)hb, 2) != 2)
         return 1;
-    if (hb[0] == 'N' && hb[1] == 'E')               /* NE (OS/2 1.x, Win16) */
-        return 0;
+    if (hb[0] == 'N' && hb[1] == 'E') {             /* NE (OS/2 1.x, Win16) */
+        /* gebunden (Family API, NEBOUND 0800h im NE-Kopf, keine DLL):
+           OS/2-1.x-Schicht oder mit BOUND=BOX der DOS-Teil in der Box
+           (docs/OS2-1X.md) */
+        if (ifs_read(&f, fx + 0x0C, KDATA, (unsigned)hb, 2) == 2 &&
+            (hb[1] & 0x88) == 0x08)
+            dos_session |= DS_BOUND;
+        return (dos_session & (DS_BOUND | DS_BOUNDBOX)) == (DS_BOUND | DS_BOUNDBOX);
+    }
     return hb[0] != FX_SIG0 || hb[1] != FX_SIG1;
 }
 #undef f
@@ -1417,6 +1431,9 @@ static int load_program(int t, int drive, const char *path)
     for (n = 0; path[n]; n++)
         ;
     task[t].v86 = 0;
+    if (dos_session & DS_FORCE)                 /* gebunden, Import fehlt */
+        return load_dos(t, drive, path);
+    dos_session &= ~DS_BOUND;
     if (dos_kind(drive, path))
         return load_dos(t, drive, path);
     if (n > 4 && path[n - 4] == '.' && path[n - 3] == 'I' && path[n - 2] == 'M' &&
@@ -1523,7 +1540,6 @@ static int split_cmd(const char *cmd, char *path, char *name, char __far *args)
 
 /* DOSSTART=SESSION (CONFIG.SYS): DOS-Programme wie bei OS/2 in einer
    eigenen Sitzung statt wie NT in der des Aufrufers */
-static unsigned char dos_session;
 static unsigned box_ctry;               /* COUNTRY= fuer die DOS-Box (0 = 049) */
 
 
@@ -1850,18 +1866,27 @@ static int task_create(const char *cmd, int session, int parent, int from)
         return -EXEC_ERR_NOTFOUND;
     for (n = 0; canon[n]; n++)
         ;
-    if (!ISBOX(t) && (dos_kind(d, canon) || (n > 4 && canon[n - 4] == '.' &&
+again:
+    if (!ISBOX(t) && ((dos_session & DS_FORCE) || dos_kind(d, canon) ||
+        (n > 4 && canon[n - 4] == '.' &&
         canon[n - 3] == 'I' && canon[n - 2] == 'M' && canon[n - 1] == 'G'))) {
-        if ((b = free_slot(0, NBOX)) < 0)
-            return -EXEC_ERR_NOSLOT;    /* alle Box-Plaetze belegt      */
-        if (slot_mem(b))
-            return -EXEC_ERR_NOMEM;
+        err = (b = free_slot(0, NBOX)) < 0 ? EXEC_ERR_NOSLOT :
+              slot_mem(b) ? EXEC_ERR_NOMEM : 0;
+        if (err) {                      /* alle Box-Plaetze belegt      */
+            dos_session &= ~DS_FORCE;
+            return -err;
+        }
         far_copy(KDATA, (unsigned)task[b].name, KDATA, (unsigned)task[t].name,
                  sizeof(task[t].name));
         fscopy(TARGS(b), TARGS(t), FAPI_ARGLEN);
         t = b;
     }
     err = load_program(t, d, canon);
+    if (err == EXEC_ERR_DLL && (dos_session & (DS_BOUND | DS_FORCE)) == DS_BOUND) {
+        dos_session |= DS_FORCE;                /* gebunden, Import fehlt: */
+        goto again;                             /* DOS-Teil in einer Box   */
+    }
+    dos_session &= ~DS_FORCE;
     if (err)
         return -err;
     task[t].drive = from >= 0 ? task[PR(from)].drive : (unsigned char)sys_drive;
@@ -3780,7 +3805,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
     case FAPI_EXECPGM:
         if (user_str(usel, a1, buf, sizeof(buf)))
             return EXEC_ERR_NOTFOUND;
-        if (a2 == EXEC_SYNC && dos_session && dos_cmd(buf))
+        if (a2 == EXEC_SYNC && (dos_session & DS_SESSION) && dos_cmd(buf))
             a2 = EXEC_ASYNC;                    /* DOSSTART=SESSION      */
         if (a2 == EXEC_ASYNC || a2 == EXEC_WINDOW) {
             int ns = vio_open("");
@@ -7463,6 +7488,7 @@ static const char __based(__segname("IDATA")) ks_82[] = "  Startpartition ist ni
 static const char __based(__segname("IDATA")) ks_83[] = "  Vorladebereich voll - Rest von der Startpartition\n";
 static const char __based(__segname("IDATA")) ks_84[] = "  BIOS-Lesefehler beim Vorladen\n";
 static const char __based(__segname("IDATA")) ks_85[] = "TASKS";
+static const char __based(__segname("IDATA")) ks_86[] = "BOUND";
 static const char __based(__segname("IDATA")) ks_mnt[] = "MOUNT";
 static const char __based(__segname("IDATA")) ks_mnt1[] = "  MOUNT=";
 static const char __based(__segname("IDATA")) ks_mnt2[] = " - Laufwerk nicht gefunden\n";
@@ -8044,8 +8070,12 @@ static void config_sys(void)
         } else if (kw(line, ks_48)) {         /* OFF: nur ueber APM aus  */
             if (up(v[0]) == 'O' && up(v[1]) == 'F')
                 apm_none |= 2;
+        } else if (kw(line, ks_86)) {     /* BOX: gebundene in die Box */
+            if (up(v[0]) == 'B')
+                dos_session |= DS_BOUNDBOX;
         } else if (kw(line, ks_49)) {     /* SESSION wie OS/2, sonst NT */
-            dos_session = up(v[0]) == 'S';
+            if (up(v[0]) == 'S')
+                dos_session |= DS_SESSION;
         } else if (kw(line, ks_50)) {      /* nnn[,cp[,datei]]        */
             static char cv[12] = "COUNTRY=";
             unsigned n = 0;
