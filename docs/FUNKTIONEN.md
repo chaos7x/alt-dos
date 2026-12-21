@@ -2512,7 +2512,10 @@ Zwei Wege auf die Platte:
   Standard-Startcode über `FDISK /MBR`; die Partitionstabelle bleibt
   (21.12.2026, Entscheidung des Nutzers). Erkannt wird das Ziel am
   gleichen Startsektor, nicht am BPB-Feld „versteckte Sektoren“ (das
-  setzen fremde Formatierer oft auf 0, SYS berichtigt es erst).
+  setzen fremde Formatierer oft auf 0, SYS berichtigt es erst). Ist
+  auf der ersten Platte keine Partition aktiv, setzt SETUP das Ziel
+  ohne Frage aktiv; eine schon aktive Partition bleibt, wie sie ist
+  (21.12.2026, Entscheidung des Nutzers).
 - **Fertige Platte:** `build/atdos-hd.img` (im Release als
   `atdos-hd.zip`), 63 MB, Geometrie 130 Zylinder / 16 Köpfe / 63 Sektoren.
   In 86Box als IDE-Platte einhängen und im BIOS-Setup als Typ „User“ mit
