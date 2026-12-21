@@ -755,7 +755,8 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   SWP_NOREDRAW beim Zeigen/Verstecken macht nichts ungültig, Klick
   aktiviert erst nach WM_MOUSEACTIVATE, MA_NOACTIVATE wird beachtet;
   CS_SAVEBITS stellt das Bild unter Popups zurück, Nachrichten an
-  zerstörte Fenster entfallen)
+  zerstörte Fenster entfallen, neue Bitmap gleicher Größe behält wie in
+  Windows den alten Inhalt)
 - Win16: Drucken – eingebauter Drucker „AT-DOS Laserdrucker“ (Treiber ATPCL):
   Druckerkontext als einfarbige Seitenbitmap (A4/Letter, 75/150/300 dpi, hoch/quer),
   Ausgabe als PCL-Raster (HP LaserJet) an LPTn (auch Netzdrucker per NET USE) oder

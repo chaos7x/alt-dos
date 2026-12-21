@@ -838,6 +838,8 @@ ungültig wurde, nicht bei Zeichnen daneben oder einem DC ohne Ausgabe)
 und „USER.Post.tot.*“ (gepostete Nachricht an ein danach zerstörtes
 Fenster wird nicht mehr abgeholt). Anlass Access 2.0. Soll aus WfW 3.11,
 AT-DOS gleich, Gegenprobe Windows 3.11 (erweitert und `WIN /S`) gleich.
+Dazu „GDI.NeuBitmap.*“: eine neue kompatible Bitmap gleicher Größe hat
+den Inhalt der eben gelöschten (grau), eine kleinere ist schwarz.
 
 ## Stand Stufe 4 (12.12.2026)
 
