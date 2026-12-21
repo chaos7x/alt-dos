@@ -101,7 +101,7 @@ extern unsigned char pre_on;        /* Z: gehoert noch dem Vorladen (CONFIG.SYS)
 extern unsigned char boot_drive;    /* BIOS-Nummer, ab 80h Festplatte      */
 extern unsigned char pre_err;
 extern unsigned long boot_hidden, boot_serial;
-extern unsigned char boot_hpfs;     /* Start von HPFS (Bootblock als Micro-FSD) */
+extern unsigned char boot_hpfs;     /* Micro-FSD: 1 HPFS, 4 Setup-CD */
 int __far hd_ra(int dev, unsigned long lba, unsigned n);   /* blkmnt.c (KTEXT3) */
 extern int npre;
 extern unsigned pre_seg;            /* Ablage der vorgeladenen Dateien    */

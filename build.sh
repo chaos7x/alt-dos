@@ -76,6 +76,7 @@ nasm -f bin boot/boot.asm -o $B/boot.bin
 nasm -f bin boot/hdboot.asm -o $B/hdboot.bin
 nasm -f bin boot/hpfsboot.asm -o $B/hpfsboot.bin    # HPFS-Bootblock (8 KB, Rueckport 6.6)
 nasm -f bin boot/mdosboot.asm -o $B/mdosboot.bin    # MKDOSIMG
+nasm -f bin boot/cdboot.asm -o $B/cdboot.bin        # Setup-CD, El Torito (2 KB, 6.6)
 # Bootcode fuer FORMAT/SYS (UFAT.EXE, SYS.EXE) als C-Feld
 python3 - $B/boot.bin $B/hdboot.bin $B/mdosboot.bin > $B/bootcode.h <<'PYEOF'
 import sys
@@ -273,7 +274,7 @@ nasm -f bin tools/stub.asm -o $B/stub.bin
 BINDAPPS="$ARCAPPS $LZHAPPS 7zdec 7za cat more find grep less sort fc comp cut head tail wc uniq tr strings md5sum sha1sum hexdump xxd expand compress edit fm tree attrib grafik mtest fputest xcopy move deltree choice replace label msd"
 # Programme, die lange Namen sauber verarbeiten (FX_FLAG_LONGNAMES); alle
 # anderen bekommen bei der Dateisuche nur 8.3-Namen (wie OS/2 1.2)
-LFNAPPS="$ARCAPPS $LZHAPPS 7zdec 7za cat cmd attrib tree deltree grep print xcopy move join edit fm comp replace expand compress cut head tail wc uniq tr strings md5sum sha1sum hexdump xxd packdisk wget ftp smbcli diff patch where du touch tee sed hexedit base64 sha256sum curl backup restore"
+LFNAPPS="$ARCAPPS $LZHAPPS 7zdec 7za cat cmd attrib tree deltree grep print xcopy move join edit fm comp replace expand compress cut head tail wc uniq tr strings md5sum sha1sum hexdump xxd packdisk wget ftp smbcli diff patch where du touch tee sed hexedit base64 sha256sum curl backup restore setup"
 # Symbole der eigenen GUI-Programme (eigene Zeichnungen, tools/mkicons.py)
 # stecken seit 17.12.2026 im Programm selbst (Ressourcenteil im FX-Format,
 # include/fx.h, mkfx --res; Wunsch des Nutzers, wie main 0dbbc38):
@@ -607,6 +608,20 @@ for n in $(seq 2 $NFD); do
     echo "Setup-Diskette $n (dos5-$n.img)"
     mdir -i $B/dos5-$n.img :: | tail -1 | sed 's/^/  /'
 done
+
+# Setup-CD (6.6/5.6, wie NT/2000): Stamm = Diskette 1, \DISK2..\DISK5 die
+# weiteren Disketten; startet per El Torito ohne Emulation (cdboot.asm,
+# Micro-FSD fuer ISO 9660), Kernel liest sie danach mit IDE.SYS und
+# ISO9660.IFS; SETUP kopiert alles ohne Diskettenwechsel
+echo "Setup-CD (atdos-cd.iso)"
+rm -rf $B/cdtree && mkdir -p $B/cdtree
+mcopy -s -n -m -Q -i $IMG ::* $B/cdtree/
+for n in $(seq 2 $NFD); do
+    mkdir -p $B/cdtree/DISK$n
+    mcopy -s -n -m -Q -i $B/dos5-$n.img ::* $B/cdtree/DISK$n/
+done
+python3 tools/mkiso.py $B/atdos-cd.iso --tree $B/cdtree --boot $B/cdboot.bin \
+    --label "ATDOS_$(cat VERSION | tr . _)" || exit 1
 
 echo "Festplatte (atdos-hd.img, 130/16/63 = 63 MB, FAT16)"
 HD=$B/atdos-hd.img

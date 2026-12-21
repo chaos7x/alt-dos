@@ -273,8 +273,8 @@ static int cfg_hpfs_line(unsigned sel, int size, char *out, unsigned max)
 int __far cfg_hpfs_mod(int ses, unsigned sel, int size, char *buf)
 {
     int i;
-    if (boot_hpfs)
-        ccopy(buf, "HPFS.IFS", 128);
+    if (boot_hpfs)                      /* Start von HPFS oder Setup-CD */
+        ccopy(buf, boot_hpfs == 4 ? "ISO9660.IFS" : "HPFS.IFS", 128);
     else if (!cfg_hpfs_line(sel, size, buf, 128))
         return 0;
     for (i = 0; i < nifsmod && !(ifsmod[i].classes & IFS_CLASS_DISK); i++)

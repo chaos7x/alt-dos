@@ -5881,12 +5881,24 @@ static int load_driver(const char *line, int is_ifs)
 static int find_boot_vol(void)
 {
     int d;
-    for (d = 2; d < NDRIVE; d++)
+    for (d = 2; d < NDRIVE; d++) {
+        if (boot_hpfs == 4) {           /* Setup-CD: PVD (Block 16) wie im */
+            if (vol[d].used && vol[d].drv == &mod_driver &&    /* Ersatz-BPB */
+                blk[vol[d].blk].bsize == 2048 &&               /* (cdboot) */
+                (blk_read(vol[d].blk, 16) == 0 || blk_read(vol[d].blk, 16) == 0) &&
+                rd16(DMABUF, 80) == (unsigned)boot_serial &&
+                rd16(DMABUF, 82) == (unsigned)(boot_serial >> 16) &&
+                rd16(DMABUF, 821) == (unsigned)boot_hidden &&
+                rd16(DMABUF, 823) == (unsigned)(boot_hidden >> 16))
+                return d;
+            continue;
+        }
         if (vol[d].used && (vol[d].drv == &fat_driver || vol[d].drv == &mod_driver) &&
             vol[d].start == boot_hidden && blk_read(vol[d].blk, vol[d].start) == 0 &&
             rd16(DMABUF, 39) == (unsigned)boot_serial &&
             rd16(DMABUF, 41) == (unsigned)(boot_serial >> 16))
             return d;
+    }
     return -1;
 }
 
@@ -6808,8 +6820,11 @@ void kmain(void)
         sys_drive = find_boot_vol();
         if (sys_drive < 0)
             panic("Startpartition nicht gefunden - Treiber in CONFIG.SYS?");
-        vio_kputs(s0, "\xFE Startlaufwerk C:\n");
-        if (sys_drive != 2) {                   /* immer C:, Rest rueckt nach */
+        vio_kputs(s0, boot_hpfs == 4 ? "\xFE Startlaufwerk: Setup-CD (ISO 9660)\n"
+                                     : "\xFE Startlaufwerk C:\n");
+        if (sys_drive != 2 && boot_hpfs != 4) { /* immer C:, Rest rueckt nach;
+                                                   die Setup-CD bleibt hinter
+                                                   den Platten (wie NT) */
             vol_move(sys_drive, 2);
             sys_drive = 2;
         }
@@ -6830,8 +6845,9 @@ void kmain(void)
     env_set(-1, line);
     {                                           /* TEMP/TMP wie Windows:  */
         char td = (char)('A' + sys_drive);      /* Startlaufwerk, von     */
-        if (sys_drive < 2 && vol_present(2) && vol[2].used)
-            td = 'C';                           /* Diskette lieber C:     */
+        if ((sys_drive < 2 || boot_hpfs == 4) && sys_drive != 2 &&
+            vol_present(2) && vol[2].used)
+            td = 'C';                           /* Diskette/CD lieber C:  */
         if (env_find(-1, "TEMP", 4) < 0) {
             scopy(line, "TEMP=A:\\TEMP", sizeof(line));
             line[5] = td;
