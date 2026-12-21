@@ -123,7 +123,7 @@ void main(void)
         }
         join(from, sdir, e.name, sizeof(from));
         join(dst, to, e.name, sizeof(dst));
-        if (up(from[0]) == up(dst[0]) && slen(sdir) == slen(to)) {
+        if (same(sdir, to)) {
             n++;                        /* gleiches Verzeichnis: nichts */
             continue;
         }
