@@ -547,7 +547,11 @@ Wiederaufnahme“ (`docs/TREIBER.md` „APM-Schlaf“).
   `tools/nkcheck.py` den Bau ab); die Subsysteme (`os2/`, `kernel/dem.c`,
   `redir.c`, `gui/`) schreiben N- und D-Aufrufe und Fehler nur als
   `NK_*`/`NKD_*`/`NK_E_*` (native API 6.x, Stufen N0–N4 seit 21.12.2026,
-  `docs/NATIVE-API-6X.md`).
+  `docs/NATIVE-API-6X.md`). Regel N5 (Entscheidung des Nutzers,
+  21.12.2026): neue Kernelaufrufe zuerst neutral als Klasse N entwerfen
+  (kein Subsystem-Wissen im Kernel, OS/2-Name erst in Schicht/FAPI),
+  Lücken der Schichten neutral schließen; N6 (`NkWaitMulti`) nur
+  vorgemerkt, erst wenn ein Programm oder Rückport es braucht.
 - FAPI-Schnittstellen für Dateien müssen lange Namen und Pfade annehmen
   können (bis 260 Zeichen, wie bei OS/2), auch wenn FAT nur 8.3 kennt – der
   IFS-Treiber lehnt ab, was er nicht kann. So laufen Programme später unter

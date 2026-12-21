@@ -211,6 +211,11 @@ Regel ab dann. N6 nur auf eigenen Wunsch. Am selben Abend per Karte
   `SELECTDISK`, `QCURDISK`, `GETENV`, `CODEPAGE`, `MEMINFO`, `PROC`;
   Box nur `GETENV`; Win16 dazu `GETARGS`, `ENVENTRY`, `SHUTDOWN`,
   `SHUTDOWNHOLD`, `SYSINFO`, `EJECT`.
+- **N5/N6 entschieden** (Entscheidung des Nutzers per Karte,
+  21.12.2026: „N5 als Regel, N6 vormerken“): N5 gilt ab jetzt als feste
+  Regel (auch in `CLAUDE.md` „Konventionen“). N6 bleibt vorgemerkt und
+  wird erst gebaut, wenn ein Programm oder ein Rückport aus 7.x das
+  Warten auf mehrere Objekte braucht.
 - **Prüfung**: Bau vorher (43c246de) und nachher verglichen – alle
   292 gebauten Dateien (Kernel, Programme, DLLs, Treiber, Module) bytegleich,
   bis auf Build-Nummer und Kurz-Hash im Versionstext (Kernel, CMD,
