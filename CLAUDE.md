@@ -1043,6 +1043,16 @@ BX = FFFEh fragt ab; os2/ (DOSCALLS/VIOCALLS/KBDCALLS/MOUCALLS/NLS/MSG,
 tests/os2/os2test.c, build.sh (Diskette 5, OS2TEST nur Platte). Auf 5.x
 SEG_HUGE/SEG_ALIAS/SEG_GETDESC pruefen (DosAllocHuge, DosCreateCSAlias,
 DosSizeSeg). Prüfen: \DEMO\OS2TEST > Datei, alle rc=0 wie auf main.
+(125) OS/2-1.x-Schicht Stufe 2/3 (main b7360ae9 Kernel, 3c140a5e DLLs,
+21.12.2026): kernel.c dos_session als Bitfeld (DS_SESSION/DS_BOUNDBOX/
+DS_BOUND/DS_FORCE), dos_kind erkennt NEBOUND (0800h) und laesst
+gebundene Programme nativ laufen, task_create wiederholt bei
+EXEC_ERR_DLL als DOS-Programm im Boxplatz (Marke again), neload.c
+Relokationsfehler -> EXEC_ERR_DLL, CONFIG BOUND=BOX (ks_86) + REM-Block;
+os2/quecalls.c, os2/sesmgr.c, DosQAppType in doscalls.c,
+tests/os2/clibtest.c, build.sh (Liste der DLLs, CLIBTEST nur Platte).
+Prüfen: \DEMO\CLIBTEST alle Zeilen wie auf main, gebundenes Programm
+nativ und mit fehlender DLL (Box).
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
