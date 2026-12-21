@@ -349,14 +349,23 @@ static void defaults(void)
     add_item(1, "Klangrecorder", "KLANGREC.EXE", "", 0);
     add_item(1, "CD-Spieler", "CDSPIEL.EXE", "", 0);
     add_item(1, "Medienwiedergabe", "MEDIA.EXE", "", 0);
-    ng = 3;                             /* leer wie bei Windows 3.1      */
+    add_item(1, "Kartei", "CARDFILE.EXE", "", 0);      /* osFree */
+    add_item(1, "Paintbrush", "PBRUSH.EXE", "", 0);
+    ng = 4;                             /* Autostart leer wie Windows 3.1 */
     scpy(g[2].name, "Autostart", sizeof(g[2].name));
     g[2].x = 110; g[2].y = 250; g[2].cx = 300; g[2].cy = 110;
     g[2].n = 0;
     g[2].st = 1;
+    scpy(g[3].name, "Spiele", sizeof(g[3].name));
+    g[3].x = 160; g[3].y = 200; g[3].cx = 240; g[3].cy = 110;
+    g[3].n = 0;
+    add_item(3, "Reversi", "REVERSI.EXE", "", 0);
+    add_item(3, "Minesweeper", "WINMINE.EXE", "", 0);
+    g[3].st = 1;
     save_grp(0);
     save_grp(1);
     save_grp(2);
+    save_grp(3);
 }
 
 /* alte Dateinamen der eigenen Programme (bis 03.12.2026) */

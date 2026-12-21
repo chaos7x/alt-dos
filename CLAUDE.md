@@ -279,6 +279,11 @@ Wiederaufnahme“ (`docs/TREIBER.md` „APM-Schlaf“).
 - `tools/` – `stub.asm` (DOS-Stub), `mkfx.py` (Abbild + Map -> FX-`.EXE`),
   `mkkbl.py` (alle Tastaturbelegungen: `.KBL`-Dateien und `kbd_gr.h` für den
   Kernel – Belegungen nur dort ändern)
+- `osfree/` – Win16-Zubehör aus osFree (Kartei, Reversi, Minesweeper,
+  Paintbrush; BSD-3/LGPL-2.1+, Herkunft und Änderungen in
+  `osfree/README.md`), gebaut ohne Watcom-Bibliotheken (`osf_app` in
+  build.sh, `osfree/w16libc.c`), Diskette 5. Im kleinen Modell Zeiger
+  an `LPARAM`/`wsprintf` immer `(LPSTR)` (21.12.2026)
 - `include/fx.h` – Programmformat: MZ-Stub, `e_lfanew` -> FX-Kopf
 - `include/fapi_abi.h` – FAPI-Funktionsnummern, gemeinsam für Kernel und Apps
 

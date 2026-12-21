@@ -5087,6 +5087,41 @@ RUNALL mit gleichen Protokollen wie vorher. Kein 86Box-Lauf im
 Container; die Ursache ist Zeitverhalten der GUI, der Kernel stempelt
 nur.
 
+## Zubehör aus osFree: Kartei, Reversi, Minesweeper, Paintbrush (21.12.2026, 6.6)
+
+Entscheidung des Nutzers (21.12.2026, Empfehlung 1 aus
+`berichte/osfree-abgleich.md`): die Win16-Zubehörprogramme des
+osFree-Projekts mitliefern. Quellen, Herkunft, Lizenzen (BSD-3-Clause,
+LGPL-2.1-or-later) und die kleinen Änderungen stehen in
+`osfree/README.md`. Es sind echte Win16-Programme (NE), sie laufen über
+denselben Weg wie Programme von Windows 3.1 – ein Prüfstein für die
+Win16-Schicht, der Quelltext ist da.
+
+- Bau ohne Watcom-Bibliotheken wie die Testprogramme (`-zl`,
+  `gui/demo/w16crt.asm`, Importe über `tools/w16imp.py`), kleines
+  Modell; was sie aus der C-Bibliothek brauchen, liefern
+  `osfree/w16libc.c` und `osfree/w16math.asm` (eigener Code). Die
+  Rückrufe stehen als `export` in der Linkdatei (wie die makefiles von
+  osFree), Ressourcen mit `wrc`. build.sh-Funktion `osf_app`.
+- Falle im kleinen Modell: `(LPARAM)zeiger` und `%s` in `wsprintf`
+  brauchen einen fernen Zeiger (`(LPSTR)`) – sonst kommt bei der GUI
+  `0000:offset` an. Kartei verlor so alle Listeneinträge (mit `-ml`
+  gebaut fiel es nicht auf).
+- Kartei: Dateidialog in osFree lud in allen drei Fällen (Öffnen,
+  Speichern unter, Zusammenführen) und warf die Karten weg – für AT-DOS
+  unterschieden (`dlg_mode`).
+- Auf der Platte in `\DOS`, Setup-Diskette 5 (`HDDOS5`); der
+  Programm-Manager legt bei einer neuen PROGRAMM.INI Kartei und
+  Paintbrush in „Zubehör“, Reversi und Minesweeper in eine Gruppe
+  „Spiele“ (als Symbol, wie Windows 3.1).
+- Nicht übernommen: Charmap (Win32/Unicode aus ReactOS) und Solitaire
+  (C++ mit CardLib) – bräuchten eine Portierung.
+
+Geprüft in QEMU (Oberfläche, 16 MB): Kartei (Karten anlegen, sortiert,
+speichern als `C:\TEST.CRD`), Reversi (Zug und Gegenzug), Minesweeper
+(Aufdecken, Zeitanzeige), Paintbrush (Stift, Ellipse). Reine
+Programmlogik, kein 86Box-Lauf.
+
 ## Verlauf aus CLAUDE.md
 
 Aus CLAUDE.md hierher verschoben (08.12.2026, Wunsch des Nutzers: CLAUDE.md

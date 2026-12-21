@@ -218,6 +218,12 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   (überall gültig, `GuiSetHotKey`), Als Symbol, Durchsuchen und Anderes
   Symbol, Autostart-Gruppe (`docs/GUI-NATIV.md`). Auf der Platte und Setup-
   Diskette 3
+- Zubehör aus osFree (21.12.2026, `osfree/README.md`): Kartei
+  (`CARDFILE.EXE`), Reversi (`REVERSI.EXE`), Minesweeper (`WINMINE.EXE`)
+  und Paintbrush (`PBRUSH.EXE`) – echte Win16-Programme, Quelltext im
+  Repository (BSD-3-Clause bzw. LGPL-2.1-or-later), englisch. Im
+  Programm-Manager unter „Zubehör“ und „Spiele“. Auf der Platte und
+  Setup-Diskette 5
 - „Dateien“ (`WINFILE.EXE`, vorher `DATEIEN.EXE`, 6.5, nach dem Vorbild des Datei-Managers von
   Microsoft – MIT-Quelltext – und der Fassung von H. Schinagl, eigener
   Code, FX-Prozess mit langen Namen): Laufwerksleiste, mehrere
