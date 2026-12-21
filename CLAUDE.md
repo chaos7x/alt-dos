@@ -999,6 +999,9 @@ Fenster; gui/gdi.c `gdi_sbon`/`sb_out` in `gdi_dirty`, `sb_chk` in
 `dc_release`; gui/menu.c `inv_item`; R_MSG USER.Expose.popup/sb,
 USER.Post.tot (Soll + Gegenproben). Reiner GUI-Code (-2). Prüfen:
 Access-Formular „Artikel und Lieferanten“, Liste wählen, Beenden.
+Dazu main 9bdb0dc: gui/gdi.c `bm_keep`/`bm_reuse` (neue kompatible
+Bitmap gleicher Größe behält den alten Inhalt, R_MSG GDI.NeuBitmap) –
+Access-Symbolleiste nach Datenbank schließen grau statt schwarz.
 
 (112) SUBST/JOIN-Pfade und Pipe-Puffer erst bei Bedarf (main b099dff,
 21.12.2026, docs/OPTIMIERUNG.md A7): Pfade in eigenem Segment `pt_sel`
