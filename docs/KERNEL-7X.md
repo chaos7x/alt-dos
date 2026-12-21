@@ -66,6 +66,18 @@ Kernel: native API (neutral, nur für Subsysteme, wie ntdll bei NT)
   Werkzeuge aus 6.x müssen großteils nur neu übersetzt werden.
 - **FAPI16** bleibt für FX-2-Programme und wird per Thunk auf FAPI32
   umgesetzt.
+- **FAPI32 wird nach den `Dos*`-Aufrufen von OS/2 2.x geschnitten**
+  (Entscheidung des Nutzers, 21.12.2026, nach dem Abgleich FAPI ↔
+  Family API): Namen, Parameter und ihre Reihenfolge, Fehlernummern von
+  OS/2 (`APIRET`, 0 = `NO_ERROR`), Ergebnisse über Zeiger statt im
+  Rückgabewert, Strukturen wie `FILESTATUS3`, `RESULTCODES`. Damit
+  fällt der FAPI16-Thunk im Wesentlichen mit der OS/2-1.x-Schicht aus
+  6.x zusammen (`docs/OS2-1X.md`: dieselbe Umsetzung 16 → 32 Bit für
+  FX-2- und OS/2-1.x-Programme), und ein späteres OS/2-2.x-Subsystem
+  wird klein. Vorarbeit in 6.x: neue FAPI-Aufrufe tragen schon die
+  OS/2-Namen, Fehler laufen über `FAPI_OS2ERR`, OS/2-Signaturen in
+  `apps/fapios2.h` (`docs/FUNKTIONEN.md` „OS/2-Namen“). Am Grundsatz
+  darüber ändert das nichts: FAPI32 bleibt gleichrangig, nicht Unterbau.
 - **FAPI32 ist ausdrücklich nicht der Unterbau** von Win32, POSIX oder
   der Box – sonst wäre es derselbe Fehler wie bei NT, nur mit FAPI statt
   Win32. Alle Subsysteme stehen gleichrangig auf der nativen API.
