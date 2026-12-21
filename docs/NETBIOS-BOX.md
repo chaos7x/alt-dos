@@ -2,7 +2,7 @@
 # NetBIOS in der DOS-Box (Teil 2, „N2“) – Konzept
 
 Stand: 21.12.2026, Weg A freigegeben (Nutzer, 21.12.2026); Stufen
-N2a–N2d umgesetzt (Abschnitte 8–11), N2e später. Anlass: MSD zeigt in der Box
+N2a–N2e umgesetzt (Abschnitte 8–12; N2e ohne FAPI-`NetBios*`). Anlass: MSD zeigt in der Box
 „NetBIOS Present: No“ (Meldung des Nutzers, 86Box, ATDOSCM). Wunsch
 des Nutzers: „man sucht die maximale Kompatibilität“ – NetBIOS soll in
 jeder Box da sein, ohne dass man den MS Client 3.0 lädt.
@@ -132,7 +132,7 @@ Managers), passt zur Entscheidung „SMB im Ring 3“ und zur 7.x-Linie
 3. **N2c Datagramme**: UDP 138, Rundruf, RECEIVE (BROADCAST) DATAGRAM.
 4. **N2d Sitzungen**: CALL/LISTEN/SEND/RECEIVE/HANG UP/SESSION STATUS,
    mit und ohne Warten, POST-Rückrufe, CANCEL.
-5. **N2e (später, nach Freigabe)**: Win16 `NetBIOSCall` und eine FAPI-
+5. **N2e (freigegeben 21.12.2026, Win16-Teil umgesetzt)**: Win16 `NetBIOSCall` und eine FAPI-
    Schnittstelle (`NetBios*` wie der LAN Manager von OS/2) über denselben
    Dienst; Rückport 5.x prüfen (die 5.x-Box ist eine echte DOS-Box ohne
    Module – dort ginge nur ein TSR nach Weg B).
@@ -360,3 +360,56 @@ Managers), passt zur Entscheidung „SMB im Ring 3“ und zur 7.x-Linie
   NAME, CALL `SAMBAPI<20>`, SMB1 NEGOTIATE mit LANMAN1.0/NT LM 0.12,
   RECEIVE, HANG UP) -> alle 00h, Antwort 107 Byte `FF 'SMB' 72h`,
   Status 0, Dialekt 1 (NT LM 0.12).
+
+## 12. Stand N2e (21.12.2026)
+
+Freigabe des Nutzers (21.12.2026, Auswahlkarte „Ja, N2e + MSD-Anzeige“):
+NetBIOS auch für Win16-Programme, dazu ein richtiger Netzname in MSD
+(Abschnitt in `docs/DOSKERN.md`, `wksta_info`).
+
+- **NetBIOSCall** (KERNEL.103, `gui/netbios.c`, Einsprung `REGCALL` in
+  `gui/gcrt.asm`): wie INT 5Ch, NCB bei ES:BX, Ergebnis in AL. Ohne
+  Dienst wie bisher FBh („nicht geladen“).
+- **Weg**: nicht über den Kernel, sondern über ein gemeinsames Segment
+  `\SHAREMEM\NETBIOS` (60 KB, `include/nbw.h`), das `NETBIOS.EXE` beim
+  Start anlegt. 16 Plätze (Zustand, Reihenfolge, RAM-Semaphore, NCB),
+  dahinter ein Datenbereich. GUI.EXE kopiert NCB und Puffer (beim
+  Senden) hinein, schreibt NCB_BUFFER (bei CHAIN SEND auch den zweiten
+  Puffer) als 0:Versatz um und meldet den Platz; der Dienst führt das
+  NCB aus wie für eine Box (Kunde 8, Kennung mit Bit 7 – die Kennungen
+  des Kernels haben unten höchstens 31) und schreibt Daten und NCB in
+  das Segment zurück. Alle Zugriffe des Dienstes auf Box-Speicher laufen
+  dafür über `nbq_xfer`/`nbq_done`, die beides unterscheiden. Der Dienst
+  nimmt die Plätze in der Reihenfolge der Aufrufe (`seq`) – sonst kam ein
+  SEND DATAGRAM vor dem RECEIVE DATAGRAM an, das das Programm vorher
+  abgeschickt hatte. Startet die GUI neu (`gen`), vergisst der Dienst
+  Namen, Sitzungen und offene Befehle des alten Laufs.
+- **Mit Warten**: die GUI wartet auf die Semaphore des Platzes (die ganze
+  Oberfläche steht so lange, wie unter Windows 3.1 im Standard-Modus).
+  **Ohne Warten**: Rückkehr mit 00h, NCB_RETCODE/NCB_CMD_CPLT FFh; die
+  Hauptschleife der GUI (`nb_poll`) holt fertige Befehle ab, schreibt
+  Daten und NCB ins Programm und ruft POST mit ES:BX = NCB, AL = Ergebnis
+  und DS des Programms (`ds_of_code`). Die POST-Routine darf mit IRET
+  oder RETF enden (FLAGS liegen unter dem Rücksprung, SP kommt aus einer
+  Ablage zurück). Interrupts bleiben dabei an – CLI ist in Ring 3 ein
+  #GP (erster Lauf: Ausnahme 13 in `nb_postcall`).
+- **Grenzen**: POST kommt aus der Hauptschleife, nicht zur
+  Interruptzeit – ein Programm, das ohne GetMessage/PeekMessage/Yield
+  auf NCB_CMD_CPLT wartet, wartet ewig. Puffer eines Befehls zusammen
+  höchstens 59 KB (sonst 01h). Endet ein Programm mit offenen Befehlen,
+  schreibt die GUI nichts mehr in sein Gedächtnis (`nb_task_end`); seine
+  Namen bleiben beim Dienst bis zum nächsten RESET bzw. GUI-Start. Die
+  FAPI-Schnittstelle `NetBios*` (LAN Manager von OS/2) ist noch nicht
+  gebaut.
+- **Prüfprogramm** `NBW16.EXE` (`gui/demo/nbw16.c`, nur Platte): RESET,
+  ADD NAME (zwei Namen, doppelt -> 0Dh), RECEIVE DATAGRAM ohne Warten
+  mit POST + SEND DATAGRAM an den eigenen Namen, CANCEL (-> 0Bh),
+  Sitzung zwischen den beiden Namen (LISTEN ohne Warten, CALL, SEND/
+  RECEIVE, CHAIN SEND ohne Warten gegen RECEIVE mit Warten, SESSION
+  STATUS, HANG UP -> Gegenseite 0Ah), ADAPTER STATUS, FIND NAME, DELETE
+  NAME; `NBW16 NAME` ruft zusätzlich NAME an, `/X` beendet die GUI.
+  Schreibt `NBW16.TXT`.
+- Geprüft: QEMU (RTL8139, Tap + Brücke, nmbd/smbd auf 10.9.0.1): 27 OK,
+  0 Fehler; `NBW16 /X SAMBAPI` ruft dazu echtes smbd über TCP 139 an
+  (CALL und HANG UP 00h). 86Box n386 (386DX/40, 4 MB, NE2000, SLiRP):
+  27 OK, 0 Fehler.

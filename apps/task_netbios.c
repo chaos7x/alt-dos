@@ -24,8 +24,14 @@
 #include "fapi.h"
 #include "util.h"
 #include "net.h"
+#include "../include/nbw.h"
 
 #define NBOXES      8                   /* = VDD_NTASK                    */
+#define MK_FP(s, o) ((void __far *)(((unsigned long)(s) << 16) | (unsigned)(o)))
+#define WCLI        NBOXES              /* Kunde 8: Win16 in GUI.EXE (N2e) */
+#define NCLI        (NBOXES + 1)
+#define WID         0x80                /* Auftrag der GUI: Bit 7 der id
+                                           (Kernel: unteres Byte < 32)   */
 #define NNAME       16                  /* Namen je Box                   */
 #define NNM         72                  /* Namenstisch: Boxen + Rechner   */
 #define HOSTBOX     0xFF                /* Name des Rechners selbst       */
@@ -85,7 +91,7 @@ static struct nm {
     unsigned char n[16];
     unsigned char used, box, num, group;
 } nm[NNM];
-static unsigned char nextnum[NBOXES], maxsess[NBOXES], boxon[NBOXES];
+static unsigned char nextnum[NCLI], maxsess[NCLI], boxon[NCLI];
 
 static unsigned char myip[4], wins[4], mac[6];
 static unsigned h137, h138;
@@ -115,7 +121,7 @@ static struct ss {
     unsigned char  rn[16];              /* Name der Gegenseite            */
 } ss[NSS];
 static unsigned h139 = NOH;
-static unsigned char nextlsn[NBOXES];
+static unsigned char nextlsn[NCLI];
 static unsigned char sreq[80];          /* Sitzungsanfrage/-antwort       */
 static struct fapi_nbq dq;              /* Abschluss offener Befehle      */
 static unsigned char dbuf[512];         /* Daten eines Datagramms         */
@@ -140,6 +146,103 @@ static char args[128];
 
 unsigned short ds_sel(void);
 #pragma aux ds_sel = "mov ax,ds" __value [__ax];
+
+/* ---- Kunde GUI.EXE (N2e, include/nbw.h) -------------------------------
+   Auftraege der GUI kommen nicht ueber den Kernel, sondern aus dem
+   gemeinsamen Segment; ihre id hat Bit 7 (Platz im unteren Nibble), ihre
+   Adressen (NCB, Puffer) sind Versaetze im Segment. Alle Zugriffe auf
+   Box-Speicher laufen ueber nbq_xfer/nbq_done, die beides unterscheiden. */
+static struct nbw_hdr __far *wh;
+static unsigned wgen;
+
+static unsigned nbq_xfer(struct fapi_nbq *r)
+{
+    unsigned char __far *f;
+    unsigned char *d = (unsigned char *)r->off;
+    unsigned k;
+    if (!(r->id & WID))
+        return fapi_call(FAPI_NBQ, NBQ_XFER, (unsigned)r, (unsigned)ds_sel());
+    if (!wh || r->lin < NBW_ARENA || r->lin + r->len > NBW_SIZE)
+        return FAPI_ERROR;
+    f = (unsigned char __far *)wh + (unsigned)r->lin;
+    if (r->dir)
+        for (k = 0; k < r->len; k++)
+            f[k] = d[k];
+    else
+        for (k = 0; k < r->len; k++)
+            d[k] = f[k];
+    return 0;
+}
+
+static void nbq_done(struct fapi_nbq *r)
+{
+    static struct fapi_sem sm;
+    struct nbw_slot __far *sl;
+    unsigned k;
+    if (!(r->id & WID)) {
+        fapi_call(FAPI_NBQ, NBQ_DONE, (unsigned)r, 0);
+        return;
+    }
+    if (!wh)
+        return;
+    sl = &wh->s[r->id & (NBW_SLOTS - 1)];
+    if (sl->st != NBWS_BUSY)
+        return;                         /* GUI neu gestartet              */
+    for (k = 0; k < NBQ_NCB; k++)
+        sl->ncb[k] = r->ncb[k];
+    sl->st = NBWS_DONE;
+    sm.sem = (unsigned long)(void __far *)(sl->nowait ? &wh->sem_done : &sl->sem);
+    sm.ms = 0;
+    DosSemClear(&sm);
+}
+
+static void box_reset(unsigned b);
+static void pend_drop(unsigned b, unsigned num, unsigned rc);
+static void ss_box_end(unsigned b);
+static unsigned do_ncb(unsigned b);
+static void local_pump(void);
+static void fw_rule(void);
+
+/* neue Auftraege der GUI ausfuehren */
+static void w_poll(void)
+{
+    struct nbw_slot __far *sl;
+    unsigned i, k, r;
+    if (!wh)
+        return;
+    if (wh->gen != wgen) {              /* GUI neu: alles vergessen       */
+        wgen = wh->gen;
+        pend_drop(WCLI, 0, 0);
+        ss_box_end(WCLI);
+        box_reset(WCLI);
+        boxon[WCLI] = 0;
+    }
+    for (;;) {                          /* aeltester Auftrag zuerst       */
+        for (sl = 0, k = 0; k < NBW_SLOTS; k++)
+            if (wh->s[k].st == NBWS_POST &&
+                (!sl || (short)(wh->s[k].seq - sl->seq) < 0)) {
+                sl = &wh->s[k];
+                i = k;
+            }
+        if (!sl)
+            break;
+        sl->st = NBWS_BUSY;
+        q.id = WID | i;
+        q.box = WCLI;
+        q.flags = sl->nowait ? 0 : NBQF_WAIT;
+        q.lin = (unsigned)(unsigned long)(void __far *)sl->ncb;
+        for (k = 0; k < NBQ_NCB; k++)
+            q.ncb[k] = sl->ncb[k];
+        fw_rule();
+        r = do_ncb(WCLI);
+        if (r != R_PEND) {
+            q.ncb[NCB_RET] = (unsigned char)r;
+            q.ncb[NCB_CPLT] = (unsigned char)r;
+            nbq_done(&q);
+        }
+        local_pump();
+    }
+}
 
 static void say(const char *s)
 {
@@ -621,7 +724,7 @@ static void pend_done(struct pend *p, const unsigned char *data, unsigned len,
         dq.off = (unsigned)data;
         dq.len = n;
         dq.dir = 1;
-        fapi_call(FAPI_NBQ, NBQ_XFER, (unsigned)&dq, (unsigned)ds_sel());
+        nbq_xfer(&dq);
     }
     if (!rc) {
         p->ncb[NCB_LEN] = (unsigned char)n;
@@ -634,7 +737,7 @@ static void pend_done(struct pend *p, const unsigned char *data, unsigned len,
     p->ncb[NCB_RET] = p->ncb[NCB_CPLT] = (unsigned char)rc;
     for (k = 0; k < NBQ_NCB; k++)
         dq.ncb[k] = p->ncb[k];
-    fapi_call(FAPI_NBQ, NBQ_DONE, (unsigned)&dq, 0);
+    nbq_done(&dq);
     p->used = 0;
 }
 
@@ -685,7 +788,7 @@ static void dg_local(int bc, const unsigned char *src, const unsigned char *dst,
                 pend_done(&pd[i], data, len, src, 0);
         return;
     }
-    for (b = 0; b < NBOXES; b++) {
+    for (b = 0; b < NCLI; b++) {
         if (!(e = nm_find(b, dst)))
             continue;
         for (i = 0; i < NPEND; i++)
@@ -746,7 +849,7 @@ static unsigned dg_send(unsigned b, int bc)
         q.off = (unsigned)dbuf;
         q.len = len;
         q.dir = 0;
-        if (fapi_call(FAPI_NBQ, NBQ_XFER, (unsigned)&q, (unsigned)ds_sel()))
+        if (nbq_xfer(&q))
             return R_NETCOND;
     }
     dg_local(bc, e->n, dst, dbuf, len);
@@ -801,7 +904,7 @@ static unsigned xfer(unsigned id, unsigned long lin, unsigned char *p,
     dq.off = (unsigned)p;
     dq.len = len;
     dq.dir = dir;
-    return fapi_call(FAPI_NBQ, NBQ_XFER, (unsigned)&dq, (unsigned)ds_sel());
+    return nbq_xfer(&dq);
 }
 
 /* offenen Befehl mit rc beenden (NCB wie in p->ncb) */
@@ -812,7 +915,7 @@ static void pend_fin(struct pend *p, unsigned rc)
     dq.id = p->id;
     for (k = 0; k < NBQ_NCB; k++)
         dq.ncb[k] = p->ncb[k];
-    fapi_call(FAPI_NBQ, NBQ_DONE, (unsigned)&dq, 0);
+    nbq_done(&dq);
     p->used = 0;
 }
 
@@ -1144,7 +1247,7 @@ static unsigned ss_call(unsigned b)
         return R_SSFULL;
     if ((t = nm_find(-1, n + NCB_CALL)) != 0) {     /* Name hier          */
         for (i = 0; i < NPEND; i++)
-            if (pd[i].used && pd[i].cmd == 0x11 && t->box < NBOXES &&
+            if (pd[i].used && pd[i].cmd == 0x11 && t->box < NCLI &&
                 pd[i].box == t->box && same16(pd[i].ncb + NCB_NAME, n + NCB_CALL) &&
                 (pd[i].ncb[NCB_CALL] == '*' || same16(pd[i].ncb + NCB_CALL, n + NCB_NAME)))
                 break;
@@ -1294,7 +1397,7 @@ static unsigned put_box(unsigned len)   /* abuf -> Puffer des NCB         */
         q.off = (unsigned)abuf;
         q.len = n;
         q.dir = 1;
-        fapi_call(FAPI_NBQ, NBQ_XFER, (unsigned)&q, (unsigned)ds_sel());
+        nbq_xfer(&q);
     }
     q.ncb[NCB_LEN] = (unsigned char)n;
     q.ncb[NCB_LEN + 1] = (unsigned char)(n >> 8);
@@ -1760,8 +1863,17 @@ void main(void)
     say(w);
     say(nm[0].used ? ", Rechnername angemeldet.\r\n" : ", Rechnername nicht angemeldet.\r\n");
 
+    /* Win16-Programme (NetBIOSCall in GUI.EXE): gemeinsames Segment */
+    r = DosAllocShrSeg(NBW_SIZE, NBW_NAME);
+    if (!FAPI_FAILED(r)) {
+        wh = (struct nbw_hdr __far *)MK_FP(r, 0);
+        wgen = wh->gen;
+        wh->magic = NBW_MAGIC;
+    }
+
     tfw = (unsigned)DosQTicks();
     for (;;) {
+        w_poll();
         q.timeout = 0;
         r = fapi_call(FAPI_NBQ, NBQ_GET, (unsigned)&q, 0);
         if (FAPI_FAILED(r)) {
@@ -1786,7 +1898,7 @@ void main(void)
         if (r != R_PEND) {              /* sonst bleibt er offen (pd[])   */
             q.ncb[NCB_RET] = (unsigned char)r;
             q.ncb[NCB_CPLT] = (unsigned char)r;
-            fapi_call(FAPI_NBQ, NBQ_DONE, (unsigned)&q, 0);
+            nbq_done(&q);
         }
         local_pump();
     }

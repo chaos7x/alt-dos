@@ -29,6 +29,13 @@ _fapi_gate:
 
 segment _DATA
 c16s_fn: dw 0, 0                        ; Ziel fuer call16s
+global _nb_pfn, _nb_pes, _nb_pbx, _nb_pal, _nb_pds
+_nb_pfn: dw 0, 0                        ; POST (netbios.c)
+_nb_pes: dw 0
+_nb_pbx: dw 0
+_nb_pal: dw 0
+_nb_pds: dw 0
+nb_ssp:  dw 0
 global _rg_ss, _rg_sp
 _rg_ss: dw 0
 _rg_sp: dw 0
@@ -439,23 +446,37 @@ REGCALL _mouse_event, rg_mouse_         ; USER.299
 REGCALL _K327, rg_paramerr_             ; KERNEL.327 HandleParamError
 REGCALL _DebugBreak, rg_debug_          ; KERNEL.203
 
-; NetBIOSCall (KERNEL.103): wie INT 5Ch, NCB bei ES:BX. Es gibt kein
-; NetBIOS: Rueckgabe FBh ("nicht geladen") in AL und im NCB (Byte 1),
-; wenn ES:BX beschreibbar ist.
-global _NetBIOSCall
-_NetBIOSCall:
-        push    ax
-        push    cx
-        mov     ax, es
-        verw    ax
-        jnz     .nb
-        lsl     cx, ax
-        cmp     cx, bx
-        jbe     .nb
-        mov     byte [es:bx+1], 0xFB
-.nb:    pop     cx
-        pop     ax
-        mov     al, 0xFB
+; NetBIOSCall (KERNEL.103): wie INT 5Ch, NCB bei ES:BX, Ergebnis in AL
+; (gui/netbios.c, ueber den Dienst NETBIOS.EXE; ohne ihn FBh)
+REGCALL _NetBIOSCall, rg_netbios_
+
+; POST eines fertigen NCB (gui/netbios.c nb_fin): ES:BX = NCB, AL =
+; Ergebnis, DS = nb_pds (IF bleibt an: CLI waere in Ring 3 ohne IOPL ein
+; #GP). Auf dem Stapel FLAGS unter dem
+; Ruecksprung - POST darf mit IRET (wie unter DOS) oder RETF enden, SP
+; kommt aus nb_ssp zurueck.
+global nb_postcall_
+nb_postcall_:
+        pusha
+        push    ds
+        push    es
+        mov     [nb_ssp], sp
+        mov     ax, [_nb_pal]
+        mov     bx, [_nb_pbx]
+        mov     es, [_nb_pes]
+        pushf
+        push    cs
+        push    word .back
+        push    word [_nb_pfn+2]
+        push    word [_nb_pfn]
+        mov     ds, [_nb_pds]
+        retf                            ; -> POST
+.back:  mov     ax, DGROUP
+        mov     ds, ax
+        mov     sp, [nb_ssp]
+        pop     es
+        pop     ds
+        popa
         retf
 
 ; SwitchStackTo (KERNEL.108), Pascal (seg, ptr, top): die laufende Funktion

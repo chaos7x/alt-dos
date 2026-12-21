@@ -149,6 +149,7 @@ void task_reap(int t)
         return;
     th_drop_task(t);
     ws_task_end(t);                             /* WINSOCK: Sockets zu  */
+    nb_task_end(t);                             /* NetBIOS: NCBs weg    */
     dde_task_end(t);                            /* DDEML: Instanzen weg */
     ole_task_end(t);                            /* OLE: Klassen, Querrufe */
     user_task_end(t);

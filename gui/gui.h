@@ -313,6 +313,8 @@ WORD  g_hrealloc(WORD h, DWORD size);
 void  sys_timers(void);
 void  ws_poll(void);                    /* wsock.c: WINSOCK */
 void  ws_task_end(int t);
+void  nb_poll(void);                    /* netbios.c: NetBIOSCall */
+void  nb_task_end(int t);
 void  joy_poll(void);                   /* mm16x.c */
 void  bda_tick(void);                   /* exports.c: __0040H */
 void  bda_init(void);                   /* exports.c: Selektor 0040h */

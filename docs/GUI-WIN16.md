@@ -2125,7 +2125,9 @@ ein (wie InitTask/Dos3Call).
 - **NetBIOSCall** (KERNEL.103) und **DebugBreak** (KERNEL.203) waren C-
   Funktionen und zerstörten Register: jetzt in Assembler. NetBIOSCall
   meldet FBh („nicht geladen“) in AL und im NCB bei ES:BX, wenn es
-  beschreibbar ist.
+  beschreibbar ist. Seit 21.12.2026 (N2e) führt NetBIOSCall das NCB über
+  den Dienst `NETBIOS.EXE` aus, wenn er läuft (`gui/netbios.c`,
+  `docs/NETBIOS-BOX.md` Abschnitt 12).
 
 Dabei behoben (Teil 1): FloodFill füllte bis zur Randfarbe immer wieder
 dieselben Zeilen (gefüllte Punkte bleiben „füllbar“, wenn der Pinsel nicht

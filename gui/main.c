@@ -429,6 +429,7 @@ void gui_main(void)
         mm_pump();
         sys_timers();                           /* SYSTEM.CreateSystemTimer */
         ws_poll();                              /* WINSOCK: Async-Meldungen */
+        nb_poll();                              /* NetBIOSCall: POST    */
         joy_poll();                             /* MMSYSTEM joySetCapture */
         bda_tick();                             /* KERNEL __0040H         */
         gdi_flush();
