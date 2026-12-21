@@ -13,6 +13,7 @@
  * je Prozess eins), nie auf dem Stapel (SS ist der des Programms).
  */
 #include "os2dll.h"
+#include "../include/fx.h"
 
 const char os2_mod[] = "DOSCALLS";
 
@@ -953,5 +954,47 @@ USHORT API DOSGETMODHANDLE(PSZ name, PUSHORT h)
     if (!r || r >= FAPI_ERR_FIRST)
         return 126;                     /* ERROR_MOD_NOT_FOUND             */
     *h = r;
+    return NO_ERROR;
+}
+
+/* Programmart aus dem Kopf: NE-Flags Bit 8-10 (1 Vollbild, 2 Fenster,
+   3 PM), 8 gebunden, 10h DLL; MZ ohne NE/FX 20h (DOS); FX 2 (laeuft im
+   Vollbild wie im Fenster - sonst startet die Watcom-Laufzeit es ueber
+   DosStartSession) */
+static unsigned char hdr[64];
+
+USHORT API DOSQAPPTYPE(PSZ name, PUSHORT type)
+{
+    unsigned i, dot = 0, h, n, o;
+    if (getstr(path1, name, sizeof(path1) - 4))
+        return 206;
+    for (i = 0; path1[i]; i++)
+        if (path1[i] == '\\' || path1[i] == '/' || path1[i] == ':')
+            dot = 0;
+        else if (path1[i] == '.')
+            dot = 1;
+    if (!dot) {
+        path1[i++] = '.'; path1[i++] = 'E'; path1[i++] = 'X'; path1[i++] = 'E';
+        path1[i] = 0;
+    }
+    h = F(FAPI_OPEN, OWN(path1), OPEN_READ | OPEN_DENYNONE, 0);
+    if (h >= FAPI_ERR_FIRST)
+        return ERROR_FILE_NOT_FOUND;
+    *type = 0x20;                       /* FAPPTYP_DOS                     */
+    n = F(FAPI_READ, h, OWN(hdr), 64);
+    if (n == 64 && hdr[0] == 'M' && hdr[1] == 'Z') {
+        o = hdr[0x3C] | (hdr[0x3D] << 8);
+        fpos = o;
+        if (o >= 64 && !F(FAPI_SEEK, h, OWN(&fpos), 0) &&
+            F(FAPI_READ, h, OWN(hdr), 16) == 16) {
+            if (hdr[0] == 'N' && hdr[1] == 'E')
+                *type = (hdr[13] & 7) | (hdr[13] & 0x08) |
+                        ((hdr[13] & 0x80) ? 0x10 : 0);
+            else if (hdr[0] == FX_SIG0 && hdr[1] == FX_SIG1)
+                *type = 2;
+        }
+    } else if (n < 2)
+        *type = 0;
+    F(FAPI_CLOSE, h, 0, 0);
     return NO_ERROR;
 }

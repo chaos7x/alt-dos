@@ -288,12 +288,15 @@ Wiederaufnahme“ (`docs/TREIBER.md` „APM-Schlaf“).
   wie `msdos4/`, neu bauen mit `tools/gwbasic.sh` (JWasm + wlink),
   Diskette 5 `\DOS\MDOS` (21.12.2026)
 - `os2/` – OS/2-1.x-Schicht (`docs/OS2-1X.md`): DOSCALLS/VIOCALLS/
-  KBDCALLS/MOUCALLS/NLS/MSG als NE-DLLs über die FAPI (`format os2 dll`,
+  KBDCALLS/MOUCALLS/NLS/MSG/QUECALLS/SESMGR als NE-DLLs über die FAPI (`format os2 dll`,
   `manyautodata`, `-zu`: Puffer statisch, nie Adressen lokaler
   Variablen an `fx()`); Ordinalzahlen in `os2/ordinals.txt`, Stummel und
   Exportliste aus `tools/os2stubs.py`; neue Funktion = `USHORT API NAME(`
   in der Quelle, der Stummel fällt dann von selbst weg. Prüfprogramm
-  `tests/os2/os2test.c` (Watcom `-bt=os2 -l=os2`), Diskette 5
+  `tests/os2/os2test.c` und `clibtest.c` (Watcom `-bt=os2 -l=os2`,
+  nur Platte), DLLs Diskette 5. Gebundene Programme (NEBOUND) laufen
+  nativ, bei fehlender DLL/Funktion als DOS-Programm in der Box
+  (`dos_session`-Bits `DS_BOUND`/`DS_FORCE` in kernel.c, `BOUND=BOX`)
 - `include/fx.h` – Programmformat: MZ-Stub, `e_lfanew` -> FX-Kopf
 - `include/fapi_abi.h` – FAPI-Funktionsnummern, gemeinsam für Kernel und Apps
 

@@ -647,7 +647,7 @@ osf_app pbrush pbrush "MAINWNDPROC CANVASWNDPROC PALETTEWNDPROC TEXTEDIT_SUBCLAS
 O2FLAGS="-q -bt=os2 -ms -zu -2 -s -zl -zls -zp1 -os -wx -we -i=$B"
 wcc $O2FLAGS -fo=$B/os2lib.o os2/os2lib.c
 O2DLLS=""
-for o2m in doscalls viocalls kbdcalls moucalls nls msg; do
+for o2m in doscalls viocalls kbdcalls moucalls nls msg quecalls sesmgr; do
     o2M=$(echo $o2m | tr a-z A-Z)
     wcc $O2FLAGS -fo=$B/os2_$o2m.o os2/$o2m.c
     python3 tools/os2stubs.py $o2M os2/ordinals.txt os2/$o2m.c $B/os2_${o2m}_s.asm $B/os2_$o2m.exp
@@ -659,6 +659,7 @@ for o2m in doscalls viocalls kbdcalls moucalls nls msg; do
 done
 # Pruefprogramm mit dem OS/2-1.x-Laufzeitsystem von Watcom (tests/os2)
 wcl -q -bt=os2 -l=os2 -i=$WATCOM/h/os21x -fo=$B/os2test.o -fe=$B/os2test.exe tests/os2/os2test.c
+wcl -q -bt=os2 -l=os2 -i=$WATCOM/h/os21x -fo=$B/clibtest.o -fe=$B/clibtest.exe tests/os2/clibtest.c
 # Test-AVI fuer MCI avivideo (MMTEST AVI, Medienwiedergabe; eigenes Bild
 # und eigener Ton, MS Video 1 - docs/MULTIMEDIA.md Stufe 4)
 python3 tools/mkavi.py $B/avitest.avi
@@ -976,7 +977,7 @@ TARGET="" TO="c:" copy_list "$HDSYS4" "DOS/SYSTEM/"
 TARGET="" TO="c:" copy_list "$HDSYS5" "DOS/SYSTEM/"
 TARGET="" TO="c:" copy_list "$HDGUI3" "DOS/"
 TARGET="" TO="c:" copy_list "$B/avitest.avi AVITEST.AVI  $B/cvtest.avi CVTEST.AVI" "DEMO/"   # nur Platte (133 KB)
-TARGET="" TO="c:" copy_list "$B/os2test.exe OS2TEST.EXE" "DEMO/"   # nur Platte (Diskette 2 voll)
+TARGET="" TO="c:" copy_list "$B/os2test.exe OS2TEST.EXE  $B/clibtest.exe CLIBTEST.EXE" "DEMO/"   # nur Platte (Diskette 2 voll)
 mmd c:DOS/FONTS
 TARGET="" TO="c:" copy_list "$FONTFILES" "DOS/FONTS/"
 mdir -a c: | sed 's/^/  /'

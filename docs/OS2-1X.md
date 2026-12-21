@@ -133,11 +133,41 @@ löschen, Verzeichnisse, DosExecPgm mit Rückgabewert 7, Infosegmente,
 Vio-Ausgabe und -Lesen, KbdCharIn). Ein Watcom-C-Programm für OS/2 mit
 printf, fopen, malloc, getenv, time/ctime und argv läuft unverändert.
 
-Offen für die nächsten Stufen: Signale (Strg+C an den Handler des
-Programms), DosExitList ausführen, Semaphoren/Queues/Pipes/Threads/
-Module über die vorhandene FAPI (FAPI_SEM, FAPI_QUEUE, FAPI_NPIPE,
-FAPI_THREAD, FAPI_MODULE), Maus, DosGetMessage mit Meldungsdatei,
-Umgebung bei DosExecPgm, DosQFileInfo mit Datum, SESMGR/QUECALLS.
+**Stufe 2 umgesetzt (21.12.2026, QEMU): Laufzeit von Watcom C.**
+`tests/os2/clibtest.c` (beim Bauen `\DEMO\CLIBTEST.EXE`) prüft die
+Bibliothek von Open Watcom für OS/2 1.x: getcwd, mkdir/chdir/rmdir,
+fopen/fseek/ftell, opendir/readdir mit qsort, stat/fstat, rename,
+access, remove, isatty, system(), spawnlp(P_WAIT) mit Rückgabewert,
+localtime/strftime, clock, kbhit – alle Zeilen stimmen. Dazu neu:
+
+- **DosQAppType** (DOSCALLS): NE-Programme nach den Kopfbits
+  (Fenstertyp, gebunden, DLL), FX-Programme als WINDOWCOMPAT (2),
+  reine DOS-Programme als DOS (20h). Watcom startet bei
+  NOTWINDOWCOMPAT über DosStartSession und wartet an einer Queue;
+  FX-Programme laufen deshalb über DosExecPgm.
+- **QUECALLS.DLL**: DosCreateQueue/OpenQueue/WriteQueue/ReadQueue/
+  PeekQueue/PurgeQueue/CloseQueue/QueryQueue über FAPI_QUEUE.
+- **SESMGR.DLL**: DosStartSession – verwandte Sitzungen (Related = 1)
+  laufen synchron in der Sitzung des Aufrufers, danach legt die
+  Schicht das Endeelement (Rückgabewert) in die TermQ, wie es der
+  Aufrufer erwartet; unverwandte laufen nebenher.
+  DosSelectSession/SetSession/StopSession nehmen an.
+
+**Stufe 3 umgesetzt (21.12.2026, QEMU): gebundene Programme.**
+Programme mit Family-API (NE-Kopf mit NEBOUND, 0800h, und DOS-Teil
+im Stub) laufen jetzt nativ als OS/2-Programm. Fehlt eine DLL, eine
+Funktion (Ordinalzahl) oder scheitert eine Relokation, startet der
+Kernel dieselbe Datei als DOS-Programm in der Box (`EXEC_ERR_DLL` aus
+neload.c, Wiederholung in `task_create` mit Boxplatz). `BOUND=BOX` in
+CONFIG.SYS schickt gebundene Programme immer in die Box (wie früher).
+Geprüft mit eigenen gebundenen Testprogrammen: nativ, fehlende DLL,
+fehlende Ordinalzahl, BOUND=BOX, mehrfach hintereinander.
+
+Offen für Stufe 4: Signale (Strg+C an den Handler des Programms),
+DosExitList ausführen, Semaphoren/Pipes/Threads/Module über die
+vorhandene FAPI (FAPI_SEM, FAPI_NPIPE, FAPI_THREAD, FAPI_MODULE),
+Maus, DosGetMessage mit Meldungsdatei, Umgebung bei DosExecPgm,
+DosQFileInfo mit Datum, DosCWait.
 
 ## FamilyAPI als Vorlage
 

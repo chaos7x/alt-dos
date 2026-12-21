@@ -56,7 +56,11 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   Speicher, Prozesse, Zeit, Infosegmente, Bildschirm über den logischen
   Puffer, Tastatur, Länderangaben); Umgebung und Befehlszeile beim Start
   wie OS/2. Fehlt eine Funktion, meldet das Programm
-  „OS/2-Schicht: DOSCALLS.nn fehlt“. Test `\DEMO\OS2TEST`
+  „OS/2-Schicht: DOSCALLS.nn fehlt“. Test `\DEMO\OS2TEST`; seit
+  Stufe 2/3 auch QUECALLS.DLL und SESMGR.DLL (system()/spawn der
+  Watcom-Laufzeit, Test `\DEMO\CLIBTEST`) und gebundene Programme
+  (Family API) nativ – fehlt eine DLL oder Funktion, läuft ihr DOS-Teil
+  in der Box; `BOUND=BOX` in CONFIG.SYS nimmt immer die Box
 - Semaphoren wie OS/2 1.x (ab 6.5): RAM-Semaphoren (ein Doppelwort im
   Programm) und Systemsemaphoren `\SEM\name` zwischen Programmen, mit
   Frist, Besitzer und Zähler (DosSemRequest), Warten auf eine von mehreren
@@ -458,7 +462,7 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   linear): neue Segmente bekommen ihre Seiten erst beim ersten Zugriff,
   selten benutzte Seiten gehen in die Datei und kommen beim nächsten
   Zugriff zurück – kein Segment braucht mehr Speicher am Stück; die
-  Segment-Auslagerung wie OS/2 1.x gibt es nur noch auf `5.x`), `LONGNAMES=AUTO|VFAT|EA`, `DOSSTART=SESSION`, `TASKS=` (Programme gleichzeitig, 16–96), `DOS=HIGH,UMB`, `RMSIZE=` und `EMS_FRAME_LOCATION=NONE` (für die DOS-Boxen, wie bei OS/2); `STACKS=`, `FCBS=`, `BREAK=`, `LASTDRIVE=`, `DOS=`, `SHELL=`,
+  Segment-Auslagerung wie OS/2 1.x gibt es nur noch auf `5.x`), `LONGNAMES=AUTO|VFAT|EA`, `DOSSTART=SESSION`, `BOUND=BOX` (gebundene Programme immer in der Box), `TASKS=` (Programme gleichzeitig, 16–96), `DOS=HIGH,UMB`, `RMSIZE=` und `EMS_FRAME_LOCATION=NONE` (für die DOS-Boxen, wie bei OS/2); `STACKS=`, `FCBS=`, `BREAK=`, `LASTDRIVE=`, `DOS=`, `SHELL=`,
   `COUNTRY=nnn` (Land wie MS-DOS: Datum, Uhrzeit, Tausendertrenner in CMD
   und FM, auch in der DOS-Box; je Sitzung mit `SET COUNTRY=nnn` änderbar),
   `CODEPAGE=850,437` (wie OS/2: vorbereitete Codepages, die erste gilt ab
