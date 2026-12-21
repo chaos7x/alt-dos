@@ -426,7 +426,27 @@ pm_entry:
         mov     ds, ax
         mov     es, ax
         mov     ss, ax
+        ; Startstapel fuer kmain: die Seite des Stapelfensters (erste ganze
+        ; Seite hinter DGROUP, kernel.c kstk_lin) - 4 KB statt der 1 KB
+        ; kstack. Bis zum ersten task_jump ist sie frei und 1:1 abgebildet
+        ; (mem_init faengt dahinter an). Der Start von CD (ISO9660.IFS ->
+        ; Platte -> ProcBlock -> IRQ) lief ueber kstack hinaus und
+        ; ueberschrieb boot_f5 & Co. ("Notstart" in der Statuszeile)
+        movzx   ebx, word [_kdata_seg]
+        shl     ebx, 4                  ; DGROUP linear
+        movzx   eax, word [_kdata_size]
+        add     eax, ebx
+        add     eax, 4095 + 4096        ; Ende der Fensterseite
+        and     eax, ~4095
+        sub     eax, ebx                ; als Offset in DS
+        cmp     eax, 0x10000
+        ja      .ksmall                 ; passt nicht (build.sh prueft das)
+        sub     ax, 2                   ; 10000h -> FFFEh
+        mov     sp, ax
+        jmp     .kgo
+.ksmall:
         mov     sp, kstack_top
+.kgo:
         call    KCODEI:kmain_           ; Startcode (ITEXT, fern)
         jmp     halt_forever_
 
