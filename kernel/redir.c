@@ -29,6 +29,7 @@
 #include "../include/drv.h"
 #include "k2.h"
 #include "../include/fapi_abi.h"
+#include "../include/natapi.h"
 #include "../include/dem.h"
 #include "v86int.h"
 #include "dembox.h"
@@ -166,9 +167,9 @@ unsigned __far redir_std(int t, unsigned h, unsigned seg, unsigned off, unsigned
     unsigned err, done = 0, r, idle = 0;
     unsigned long lin = ((unsigned long)seg << 4) + off;
     if (!h)                                 /* lesen: was da ist          */
-        return dem_xfer(t, FAPI_READ, 0, lin, n, &err);
+        return dem_xfer(t, NK_READ, 0, lin, n, &err);
     while (done < n) {                      /* schreiben: alles (Pipe voll */
-        r = dem_xfer(t, FAPI_WRITE, h, lin + done, n - done, &err);   /* -> warten) */
+        r = dem_xfer(t, NK_WRITE, h, lin + done, n - done, &err);   /* -> warten) */
         done += r;
         if (err)
             break;

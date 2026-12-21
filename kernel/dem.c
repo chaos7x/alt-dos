@@ -19,6 +19,7 @@
  */
 #include "k2.h"
 #include "../include/fapi_abi.h"
+#include "../include/natapi.h"
 #include "../include/fapi_err.h"
 #include "../include/dem.h"
 #include "v86int.h"
@@ -119,7 +120,7 @@ static unsigned errmap(unsigned r, unsigned def)
 {
     /* Box: voll (Platte/Verzeichnis) meldet MS-DOS beim Anlegen als
        "Zugriff verweigert" - bewusst anders als die gemeinsame Tabelle */
-    if (r == FAPI_ERR_FULL)
+    if (r == NK_E_FULL)
         return E_DENIED;
     return FAPI_ERRCODE(r, def, FERR_DOS);      /* include/fapi_err.h */
 }
@@ -155,7 +156,7 @@ static int stat_path(const char *p)
     }
     to_fcb(n, tmpl);
     for (i = 0; ; i++) {
-        if (FAILED(FAPI(FAPI_FINDENTRY, KDATA, (unsigned)&de, i, (unsigned)st_dir)))
+        if (FAILED(FAPI(NK_FINDENTRY, KDATA, (unsigned)&de, i, (unsigned)st_dir)))
             return -1;
         to_fcb(de.name, st_fcb);
         for (k = 0; k < 11 && st_fcb[k] == tmpl[k]; k++)
@@ -209,7 +210,7 @@ struct rbx {
     unsigned char  dfl[26];             /* dazu Bit 0 FAT32, 1 ueber 32 MB */
 };
 static unsigned rb_sel;
-static struct fapi_lock rlk;            /* Auftrag an FAPI_FILELOCK       */
+static struct fapi_lock rlk;            /* Auftrag an NK_FILELOCK       */
 #define RBX(t)  ((struct rbx __far *)MK_FP(rb_sel, (unsigned)(t) * sizeof(struct rbx)))
 
 /* neue Box: Tabellen leer -> 0, -1 kein Kernelsegment frei */
@@ -317,9 +318,9 @@ static unsigned find_next(int t, struct dem_req *q)
         ;                                   /* Pfad nach DGROUP (FAPI)   */
     fn_dir[k] = 0;
     if (mask == 0x08) {                     /* nur Datentraegerbezeichnung */
-        k = FAPI(FAPI_LABEL, KDATA, s[0] & 0x1F, (unsigned)&fn_lb, 0);
-        if (k == FAPI_ERR_NOTREADY ||       /* leer: INT 24h wie MS-DOS -  */
-            (!FAILED(FAPI(FAPI_QFSINFO, KDATA, s[0] & 0x1F, (unsigned)&fsi, 0)) &&
+        k = FAPI(NK_LABEL, KDATA, s[0] & 0x1F, (unsigned)&fn_lb, 0);
+        if (k == NK_E_NOTREADY ||       /* leer: INT 24h wie MS-DOS -  */
+            (!FAILED(FAPI(NK_QFSINFO, KDATA, s[0] & 0x1F, (unsigned)&fsi, 0)) &&
              (fsi.flags & FSI_NOMEDIA)))    /* der Datei-Manager von       */
             return E_NOTREADY;              /* Windows sah sonst eine leere */
         if (FAILED(k) || !fn_lb.label[0])   /* Diskette ohne Bezeichnung   */
@@ -340,15 +341,15 @@ static unsigned find_next(int t, struct dem_req *q)
     /* Eintrag n-1 inzwischen geloescht (DEL *.* loescht zwischen den
        Suchschritten)? Dann sind alle folgenden eins nach vorn gerueckt. */
     if (n && n < 0xFFFE &&
-        !FAILED(FAPI(FAPI_FINDENTRY, KDATA, (unsigned)&de, n - 1, (unsigned)fn_dir))) {
+        !FAILED(FAPI(NK_FINDENTRY, KDATA, (unsigned)&de, n - 1, (unsigned)fn_dir))) {
         to_fcb(de.name, fn_fcb);
         if (h11(fn_fcb) != lh)
             n--;
     }
     for (;; n++) {
-        k = FAPI(FAPI_FINDENTRY, KDATA, (unsigned)&de, n, (unsigned)fn_dir);
+        k = FAPI(NK_FINDENTRY, KDATA, (unsigned)&de, n, (unsigned)fn_dir);
         if (FAILED(k))                      /* leeres Laufwerk: INT 24h  */
-            return k == FAPI_ERR_NOTREADY ? E_NOTREADY : E_NOMORE;
+            return k == NK_E_NOTREADY ? E_NOTREADY : E_NOMORE;
         a = de.attr;
         if ((a & 0x08) && mask != 0x08)
             continue;                       /* Datentraegerbezeichnung   */
@@ -439,7 +440,7 @@ static unsigned ren_wild(struct dem_req *q)
     to_fcb(split(q->path2, ff_dir), t2);        /* Ziel: ff_dir + Muster  */
     n = split(q->path, op_dir);
     to_fcb(n, tmpl);
-    while (!FAILED(FAPI(FAPI_FINDENTRY, KDATA, (unsigned)&de, i++, (unsigned)op_dir))) {
+    while (!FAILED(FAPI(NK_FINDENTRY, KDATA, (unsigned)&de, i++, (unsigned)op_dir))) {
         to_fcb(de.name, op_fcb);
         if ((de.attr & 0x1E) || !fcb_match(tmpl, op_fcb))
             continue;
@@ -457,9 +458,9 @@ static unsigned ren_wild(struct dem_req *q)
         if (q->path2[l - 1] != '\\')
             q->path2[l++] = '\\';
         fcb_name(nn, q->path2 + l);
-        r = FAPI(FAPI_MOVE, KDATA, (unsigned)op_one, (unsigned)q->path2, 0);
+        r = FAPI(NK_MOVE, KDATA, (unsigned)op_one, (unsigned)q->path2, 0);
         if (FAILED(r))
-            err = r == FAPI_ERR_EXIST ? E_DENIED : errmap(r, E_DENIED);
+            err = r == NK_E_EXIST ? E_DENIED : errmap(r, E_DENIED);
         else
             hit++;
     }
@@ -474,7 +475,7 @@ static unsigned del_wild(struct dem_req *q)
     unsigned i = 0, hit = 0, j, l;
     n = split(q->path, op_dir);
     to_fcb(n, tmpl);
-    while (!FAILED(FAPI(FAPI_FINDENTRY, KDATA, (unsigned)&de, i, (unsigned)op_dir))) {
+    while (!FAILED(FAPI(NK_FINDENTRY, KDATA, (unsigned)&de, i, (unsigned)op_dir))) {
         to_fcb(de.name, op_fcb);
         if ((de.attr & 0x1F) || !fcb_match(tmpl, op_fcb)) {
             i++;
@@ -487,7 +488,7 @@ static unsigned del_wild(struct dem_req *q)
         for (j = 0; de.name[j] && l < 95; j++)
             op_one[l++] = de.name[j];
         op_one[l] = 0;
-        if (FAILED(FAPI(FAPI_DELETE, KDATA, (unsigned)op_one, 0, 0)))
+        if (FAILED(FAPI(NK_DELETE, KDATA, (unsigned)op_one, 0, 0)))
             i++;                            /* bleibt stehen: weiter */
         else
             hit++;
@@ -527,10 +528,10 @@ static unsigned d_open(int t, struct dem_req *q)
         if ((M_WR(mode) || act != 1) && !e->kw) {   /* (Windows-SETUP und */
                                             /* geladene Schriften)        */
                                             /* Handle nur lesend: neu RW  */
-            FAPI(FAPI_CLOSE, KDATA, e->h1 - 1, 0, 0);
-            h = FAPI(FAPI_OPEN, KDATA, (unsigned)q->path, OPEN_RW | (mode & OPEN_SHARE_MASK), 0);
+            FAPI(NK_CLOSE, KDATA, e->h1 - 1, 0, 0);
+            h = FAPI(NK_OPEN, KDATA, (unsigned)q->path, OPEN_RW | (mode & OPEN_SHARE_MASK), 0);
             if (FAILED(h)) {
-                unsigned r = FAPI(FAPI_OPEN, KDATA, (unsigned)q->path,
+                unsigned r = FAPI(NK_OPEN, KDATA, (unsigned)q->path,
                                   OPEN_READ | (mode & OPEN_SHARE_MASK), 0);
                 e->h1 = FAILED(r) ? 0 : r + 1;
                 return errmap(h, E_DENIED);
@@ -540,7 +541,7 @@ static unsigned d_open(int t, struct dem_req *q)
         }
         if (act != 1) {                     /* nur bei SHARE=OFF: kuerzen */
             l32 = 0;
-            FAPI(FAPI_NEWSIZE, KDATA, e->h1 - 1, (unsigned)&l32, 0);
+            FAPI(NK_NEWSIZE, KDATA, e->h1 - 1, (unsigned)&l32, 0);
             e->size = 0;
             de.size = 0;
         }
@@ -552,10 +553,10 @@ static unsigned d_open(int t, struct dem_req *q)
         goto ok;
     }
     if (act == 1)                           /* vorhanden: lesen oder      */
-        h = FAPI(FAPI_OPEN, KDATA, (unsigned)q->path,     /* Freigabe an  */
+        h = FAPI(NK_OPEN, KDATA, (unsigned)q->path,     /* Freigabe an  */
                  ((mode & 3) ? OPEN_RW : OPEN_READ) | (mode & OPEN_SHARE_MASK), 0);
     else                                    /* lesen+schreiben            */
-        h = FAPI(FAPI_CREATE, KDATA, (unsigned)q->path, mode & OPEN_SHARE_MASK, 0);
+        h = FAPI(NK_CREATE, KDATA, (unsigned)q->path, mode & OPEN_SHARE_MASK, 0);
     if (FAILED(h))
         return errmap(h, act == 1 ? E_NOFILE : no_dir(q->path) ? E_NOPATH : E_DENIED);
     if (act != 1) {
@@ -601,14 +602,14 @@ static unsigned d_close(int t, struct dem_req *q)
     if (e) {
         sh_add(e, q->mode, -1);
         if (--e->refs == 0) {               /* letzte Oeffnung: zu,   */
-            FAPI(FAPI_CLOSE, KDATA, h, 0, 0);
+            FAPI(NK_CLOSE, KDATA, h, 0, 0);
             e->h1 = 0;                      /* Sperren weg            */
             for (r = 0; r < NLK; r++)
                 if (RBX(t)->lk[r].slot == ((unsigned)q->handle & 0xFF))
                     RBX(t)->lk[r].used = 0;
         }
     } else
-        FAPI(FAPI_CLOSE, KDATA, h, 0, 0);
+        FAPI(NK_CLOSE, KDATA, h, 0, 0);
     return 0;
 }
 
@@ -619,25 +620,25 @@ static unsigned d_rw(int t, struct dem_req *q)
     if (h == 0xFFFF)
         return E_HANDLE;
     l32 = q->pos;
-    if (FAILED(FAPI(FAPI_SEEK, KDATA, h, (unsigned)&l32, 0)))
+    if (FAILED(FAPI(NK_SEEK, KDATA, h, (unsigned)&l32, 0)))
         return E_DENIED;
     if (l32 < q->pos && q->count && q->fn == DEM_WRITE) {
         /* hinter dem Dateiende schreiben: DOS laesst die Datei bis zur
            Stelle wachsen (WSWAP schreibt erst ab Stelle 4 und traegt den
            Kopf zuletzt ein), der Kernel setzt die Stelle aufs Ende */
         l32 = q->pos;
-        r = FAPI(FAPI_NEWSIZE, KDATA, h, (unsigned)&l32, 0);
+        r = FAPI(NK_NEWSIZE, KDATA, h, (unsigned)&l32, 0);
         if (FAILED(r))
             return errmap(r, E_DENIED);
         if (e && q->pos > e->size)
             e->size = q->pos;
         l32 = q->pos;
-        if (FAILED(FAPI(FAPI_SEEK, KDATA, h, (unsigned)&l32, 0)))
+        if (FAILED(FAPI(NK_SEEK, KDATA, h, (unsigned)&l32, 0)))
             return E_DENIED;
     }
     if (q->count == 0 && q->fn == DEM_WRITE) {  /* Groesse setzen (DOS):  */
         l32 = q->pos;                           /* kuerzen/verlaengern    */
-        r = FAPI(FAPI_NEWSIZE, KDATA, h, (unsigned)&l32, 0);
+        r = FAPI(NK_NEWSIZE, KDATA, h, (unsigned)&l32, 0);
         if (FAILED(r))
             return errmap(r, E_DENIED);
         q->size = q->pos;
@@ -645,7 +646,7 @@ static unsigned d_rw(int t, struct dem_req *q)
             e->size = q->pos;
         return 0;
     }
-    k = q->count ? dem_xfer(t, q->fn == DEM_READ ? FAPI_READ : FAPI_WRITE, h,
+    k = q->count ? dem_xfer(t, q->fn == DEM_READ ? NK_READ : NK_WRITE, h,
                             q->buf, (unsigned)q->count, &err) : 0;
     if (q->fn == DEM_WRITE && k < q->count && q->pos + k > q->size) {
         /* Datentraeger voll: MS-DOS legt erst alle Cluster an und
@@ -654,7 +655,7 @@ static unsigned d_rw(int t, struct dem_req *q)
            zaehlt einen Teil-Schreibvorgang nicht mit (sonst fehlen in
            CONTROL.nnn Bytes). Also auf die alte Groesse zurueck. */
         l32 = q->size > q->pos ? q->size : q->pos;
-        FAPI(FAPI_NEWSIZE, KDATA, h, (unsigned)&l32, 0);
+        FAPI(NK_NEWSIZE, KDATA, h, (unsigned)&l32, 0);
         k = 0;
         err = 0;
     }
@@ -702,8 +703,8 @@ static unsigned d_lock(int t, struct dem_req *q)
     rlk.ofs = o;
     rlk.len = n;
     rlk.flags = un ? LOCK_UNLOCK : 0;
-    if (FAILED(err = FAPI(FAPI_FILELOCK, KDATA, kh, (unsigned)&rlk, 0)))
-        return err == FAPI_ERR_LOCKED ? E_LOCK : E_DENIED;
+    if (FAILED(err = FAPI(NK_FILELOCK, KDATA, kh, (unsigned)&rlk, 0)))
+        return err == NK_E_LOCKED ? E_LOCK : E_DENIED;
     if (e) {
         if (un)
             RBX(t)->lk[r].used = 0;
@@ -739,13 +740,13 @@ static unsigned d_space(struct dem_req *q)
     unsigned spc = 1, sh = 9, cs, k = q->drive;
     unsigned long tot, fr, cl;
     l32 = 0;                                /* CD: nichts frei (MSCDEX) */
-    if (FAILED(FAPI(FAPI_QFSINFO, KDATA, k, (unsigned)&fsi, 0)) ||
+    if (FAILED(FAPI(NK_QFSINFO, KDATA, k, (unsigned)&fsi, 0)) ||
         (fsi.flags & FSI_NOMEDIA) ||        /* leer: "nicht bereit" (sonst
                                                "0 KB von 0 KB frei", der
                                                Datei-Manager von Windows
                                                zeigte ein leeres Laufwerk) */
         (fsi.bsize != 2048 &&
-         FAILED(FAPI(FAPI_FREESPACE, KDATA, k, (unsigned)&l32, 0))))
+         FAILED(FAPI(NK_FREESPACE, KDATA, k, (unsigned)&l32, 0))))
         return E_NOTREADY;
     tot = fsi.bsize == 2048 ? dem_cd_size(k) << 2 : fsi.sectors;  /* CD: PVD */
     while ((tot >> (sh - 9)) > 0xFFF0UL && spc < 128) {
@@ -783,7 +784,7 @@ static unsigned d_dinfo(int t, struct dem_req *q)
     unsigned long cl = 0;
     o = bl(t, q->buf);
     o[0] = 0;                               /* Art unbekannt          */
-    if (FAILED(FAPI(FAPI_QFSINFO, KDATA, d, (unsigned)&fsi, 0)))
+    if (FAILED(FAPI(NK_QFSINFO, KDATA, d, (unsigned)&fsi, 0)))
         return E_NOTREADY;
     if (fsi.bsize == 2048 || (fsi.flags & FSI_NOMEDIA)) {
         /* CD/leer: Fehler wie bisher, aber die Art bleibt sichtbar -
@@ -801,7 +802,7 @@ static unsigned d_dinfo(int t, struct dem_req *q)
         cl >>= 1;
     di_lb.label[0] = 0;
     di_lb.serial = 0;
-    FAPI(FAPI_LABEL, KDATA, d, (unsigned)&di_lb, 0);
+    FAPI(NK_LABEL, KDATA, d, (unsigned)&di_lb, 0);
     o = bl(t, q->buf);
     for (k = 0; k < 32; k++)
         o[k] = 0;
@@ -844,19 +845,19 @@ static unsigned d_dlock(int t, struct dem_req *q)
         return 0x0F;
     if (q->flags & 1) {
         if (RBX(t)->dlk[d])
-            FAPI(FAPI_CLOSE, KDATA, RBX(t)->dlk[d] - 1, 0, 0);
+            FAPI(NK_CLOSE, KDATA, RBX(t)->dlk[d] - 1, 0, 0);
         RBX(t)->dlk[d] = 0;
         return 0;
     }
     if (RBX(t)->dlk[d])
         return 0;
-    if (FAILED(FAPI(FAPI_QFSINFO, KDATA, d, (unsigned)&fsi, 0)))
+    if (FAILED(FAPI(NK_QFSINFO, KDATA, d, (unsigned)&fsi, 0)))
         return E_NOTREADY;
     if (fsi.bsize != 512 || (fsi.flags & FSI_REMOTE))
         return E_DENIED;
-    r = FAPI(FAPI_OPENDRIVE, KDATA, d, DRV_OPEN_LOCK | DRV_OPEN_LBA | DRV_OPEN_OWNER, 0);
+    r = FAPI(NK_OPENDRIVE, KDATA, d, DRV_OPEN_LOCK | DRV_OPEN_LBA | DRV_OPEN_OWNER, 0);
     if (FAILED(r))
-        return r == FAPI_ERR_NOTREADY ? E_NOTREADY : E_DENIED;
+        return r == NK_E_NOTREADY ? E_NOTREADY : E_DENIED;
     RBX(t)->dlk[d] = r + 1;
     RBX(t)->dfl[d] = (unsigned char)((fsi.fsname[3] == '3' ? 1 : 0) |
                                      (fsi.sectors > 0xFFFFUL ? 2 : 0));
@@ -885,11 +886,11 @@ static unsigned d_abs(int t, struct dem_req *q, int wr)
             return 0x0207;
         h--;
         l32 = lba;
-        if (FAILED(FAPI(FAPI_SEEK, KDATA, h, (unsigned)&l32, 0)))
+        if (FAILED(FAPI(NK_SEEK, KDATA, h, (unsigned)&l32, 0)))
             return 0x8002;
         for (; n; n -= c, buf += (unsigned long)c << 9) {
             c = n > 64 ? 64 : (unsigned)n;
-            k = dem_xfer(t, wr ? FAPI_WRITE : FAPI_READ, h, buf, c << 9, &err);
+            k = dem_xfer(t, wr ? NK_WRITE : NK_READ, h, buf, c << 9, &err);
             if (k != c << 9)
                 return k || !err ? 0x0408 : (wr ? 0x040A : 0x080C);
         }
@@ -900,7 +901,7 @@ static unsigned d_abs(int t, struct dem_req *q, int wr)
     if (wr)
         return 0x0300;
     if (!(q->flags & 2)) {                  /* FAT32: nur 7305h (Win 95)  */
-        if (FAILED(FAPI(FAPI_QFSINFO, KDATA, q->drive, (unsigned)&fsi, 0)))
+        if (FAILED(FAPI(NK_QFSINFO, KDATA, q->drive, (unsigned)&fsi, 0)))
             return 0x8002;
         if (fsi.fsname[3] == '3')
             return 0x0207;
@@ -935,7 +936,7 @@ static unsigned fe(unsigned i, const char *dir, int lng)
     unsigned char o = task[current].lfn;
     unsigned r;
     task[current].lfn = (unsigned char)lng;
-    r = FAPI(FAPI_FINDENTRY, KDATA, (unsigned)&de, i, (unsigned)dir);
+    r = FAPI(NK_FINDENTRY, KDATA, (unsigned)&de, i, (unsigned)dir);
     task[current].lfn = o;
     return r;
 }
@@ -1033,7 +1034,7 @@ static unsigned d_lpath(struct dem_req *q)
         for (i = 0; ; i++) {
             r = both(i, q->path);
             if (FAILED(r)) {
-                if (r == FAPI_ERR_NOTREADY)
+                if (r == NK_E_NOTREADY)
                     return E_NOTREADY;
                 if (!last)
                     return E_NOPATH;
@@ -1078,7 +1079,7 @@ static unsigned d_lfind(struct dem_req *q)
     for (i = g16(q->find); ; i++) {
         r = fe(i, lp_in, 1);
         if (FAILED(r))
-            return r == FAPI_ERR_NOTREADY ? E_NOTREADY : E_NOMORE;
+            return r == NK_E_NOTREADY ? E_NOTREADY : E_NOMORE;
         a = de.attr;
         if ((a & 0x08) || (a & ~al & 0x16) || (a & rq2) != rq2)
             continue;
@@ -1104,11 +1105,11 @@ static unsigned d_lfind(struct dem_req *q)
 
 static unsigned d_fclus(struct dem_req *q)
 {
-    unsigned h = FAPI(FAPI_OPEN, KDATA, (unsigned)q->path, OPEN_READ, 0);
+    unsigned h = FAPI(NK_OPEN, KDATA, (unsigned)q->path, OPEN_READ, 0);
     if (FAILED(h))
         return errmap(h, nf(q->path));
     q->pos = kf_hfirst(h);
-    FAPI(FAPI_CLOSE, KDATA, h, 0, 0);
+    FAPI(NK_CLOSE, KDATA, h, 0, 0);
     return 0;
 }
 
@@ -1141,7 +1142,7 @@ static unsigned d_netinfo(struct dem_req *q)
     hn[0] = dn[0] = 0;
     q->act = q->pos || q->flags;
     ni->ifc = 0;
-    if (!FAILED(FAPI(FAPI_NET, KDATA, NET_IFINFO, (unsigned)ni, sizeof(*ni)))) {
+    if (!FAILED(FAPI(NKD_NET, KDATA, NET_IFINFO, (unsigned)ni, sizeof(*ni)))) {
         q->act = 1;
         for (k = 0; k < 31 && ni->host[k]; k++)
             hn[k] = ni->host[k];
@@ -1194,12 +1195,12 @@ unsigned __far dem_call(int t, struct dem_req *q)
     case DEM_LOCK:      r = d_lock(t, q); break;
     case DEM_MKDIR:
     case DEM_RMDIR:
-        r = FAPI(q->fn == DEM_RMDIR ? FAPI_RMDIR : FAPI_MKDIR, KDATA, (unsigned)q->path, 0, 0);
+        r = FAPI(q->fn == DEM_RMDIR ? NK_RMDIR : NK_MKDIR, KDATA, (unsigned)q->path, 0, 0);
         if (!FAILED(r))
             r = 0;
-        else if (q->fn == DEM_MKDIR && r == FAPI_ERR_EXIST)
+        else if (q->fn == DEM_MKDIR && r == NK_E_EXIST)
             r = E_DENIED;                   /* MKDIR wie MS-DOS: 05h */
-        else if (q->fn == DEM_RMDIR && r == FAPI_ERR_INUSE)
+        else if (q->fn == DEM_RMDIR && r == NK_E_INUSE)
             r = 0x10;                       /* aktuelles Verzeichnis */
         else
             r = errmap(r, q->fn == DEM_RMDIR ? (no_dir(q->path) ? E_NOPATH : E_DENIED)
@@ -1222,7 +1223,7 @@ unsigned __far dem_call(int t, struct dem_req *q)
     case DEM_SETATTR:
         fin.mask = 1;
         fin.attr = q->attr & 0x27;
-        r = FAPI(FAPI_SETFINFO, KDATA, (unsigned)q->path, (unsigned)&fin, 0);
+        r = FAPI(NK_SETFINFO, KDATA, (unsigned)q->path, (unsigned)&fin, 0);
         r = FAILED(r) ? errmap(r, nf(q->path)) : 0;
         break;
     case DEM_RENAME:
@@ -1230,8 +1231,8 @@ unsigned __far dem_call(int t, struct dem_req *q)
             r = ren_wild(q);
             break;
         }
-        r = FAPI(FAPI_MOVE, KDATA, (unsigned)q->path, (unsigned)q->path2, 0);
-        if (r == FAPI_ERR_EXIST)
+        r = FAPI(NK_MOVE, KDATA, (unsigned)q->path, (unsigned)q->path2, 0);
+        if (r == NK_E_EXIST)
             r = E_DENIED;                   /* Ziel gibt es: 05h     */
         else
             r = FAILED(r) ? errmap(r, nf(q->path)) : 0;
@@ -1241,7 +1242,7 @@ unsigned __far dem_call(int t, struct dem_req *q)
             r = del_wild(q);
             break;
         }
-        r = FAPI(FAPI_DELETE, KDATA, (unsigned)q->path, 0, 0);
+        r = FAPI(NK_DELETE, KDATA, (unsigned)q->path, 0, 0);
         r = FAILED(r) ? errmap(r, nf(q->path)) : 0;
         break;
     case DEM_FINDFIRST: r = find_first(t, q); break;
@@ -1269,13 +1270,13 @@ unsigned __far dem_call(int t, struct dem_req *q)
         while (j && lb_n[j - 1] == ' ')
             j--;
         lb_n[j] = 0;
-        r = FAPI(FAPI_LABEL, KDATA, (q->path[0] & 0x1F) - 1, (unsigned)&fn_lb,
+        r = FAPI(NK_LABEL, KDATA, (q->path[0] & 0x1F) - 1, (unsigned)&fn_lb,
                  (unsigned)lb_n);
         r = FAILED(r) ? E_DENIED : 0;
         break;
     }
     case DEM_MEDIA:                             /* 47h: Medium da?       */
-        r = FAILED(FAPI(FAPI_QFSINFO, KDATA, q->drive, (unsigned)&fsi, 0)) ||
+        r = FAILED(FAPI(NK_QFSINFO, KDATA, q->drive, (unsigned)&fsi, 0)) ||
             (fsi.flags & FSI_NOMEDIA) ? E_NOTREADY : 0;
         break;
     default:            r = 1;              /* unbekannt (01h)       */
