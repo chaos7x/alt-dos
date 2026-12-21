@@ -79,7 +79,10 @@ Kernel: native API (neutral, nur für Subsysteme, wie ntdll bei NT)
   FAPI-Aufrufe tragen schon die OS/2-Namen, Fehler laufen über
   `FAPI_OS2ERR`, OS/2-Signaturen in `apps/fapios2.h` (`docs/FUNKTIONEN.md`
   „OS/2-Namen“). Am Grundsatz darüber ändert das nichts: FAPI32 bleibt
-  gleichrangig, nicht Unterbau.
+  gleichrangig, nicht Unterbau. Das alles ist reine Subsystem-Ebene
+  (Ring 3): Kernel und native API sind davon nicht berührt – sie
+  bleiben neutral, die Namen, Fehlernummern und Aufrufkonventionen von
+  FAPI32 und OS/2 entstehen erst in den Bibliotheken der Subsysteme.
 - **FAPI32 ist ausdrücklich nicht der Unterbau** von Win32, POSIX oder
   der Box – sonst wäre es derselbe Fehler wie bei NT, nur mit FAPI statt
   Win32. Alle Subsysteme stehen gleichrangig auf der nativen API.
