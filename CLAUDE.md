@@ -991,6 +991,14 @@ mmtest-Block, HDDOS5 (und WITH_GUI=0-Liste), apps/task_progman.c
 Standardgruppen (Kartei/Paintbrush in Zubehör, Gruppe Spiele). Win16-
 Code mit -2, läuft auf dem 286 ohne Änderung. Prüfen: die vier Programme
 aus dem Programm-Manager starten, Kartei speichern.
+(119) Access 2.0: CS_SAVEBITS, Menü, Nachrichten an zerstörte Fenster
+(main c2ecca4, 21.12.2026): gui/user.c `sb_cls`/`sb_chk`/`erase_now`,
+Sichern beim Zeigen, Zurückstellen beim Verstecken, `vis_all` in
+expose/paint_win, `user_get_msg` überspringt Nachrichten an zerstörte
+Fenster; gui/gdi.c `gdi_sbon`/`sb_out` in `gdi_dirty`, `sb_chk` in
+`dc_release`; gui/menu.c `inv_item`; R_MSG USER.Expose.popup/sb,
+USER.Post.tot (Soll + Gegenproben). Reiner GUI-Code (-2). Prüfen:
+Access-Formular „Artikel und Lieferanten“, Liste wählen, Beenden.
 
 (112) SUBST/JOIN-Pfade und Pipe-Puffer erst bei Bedarf (main b099dff,
 21.12.2026, docs/OPTIMIERUNG.md A7): Pfade in eigenem Segment `pt_sel`
