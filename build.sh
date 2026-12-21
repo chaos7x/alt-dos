@@ -747,6 +747,9 @@ BOXFILES="$B/atdoscm.sys ATDOSCM.SYS  atdoscm/CONFIG.SYS CONFIG.SYS  atdoscm/CON
 # Diskette 3 (Diskette 2 ist voll): FreeDOS-Abbild (Rueckfall, DOS_KERNEL=
 # FREEDOS.IMG), COMMAND.COM 4.0 (msdos4/, MIT), LOCK/UNLOCK
 HDMDOS="$B/freedos.img FREEDOS.IMG  msdos4/COMMAND4.COM COMMAND4.COM  msdos4/README.txt COMMAND4.TXT  msdos4/LICENSE COMMAND4.LIC  $B/lock.com LOCK.COM  $B/unlock.com UNLOCK.COM"
+# GW-BASIC (MIT, gwbasic/README.txt) fuer die Box: Diskette 3 ist voll,
+# daher Diskette 5 (21.12.2026)
+HDMDOS5="gwbasic/GWBASIC.EXE GWBASIC.EXE  gwbasic/LICENSE GWBASIC.LIC"
 # Diskette 3, \DOS (Disketten 1 und 2 sind voll): NET mit Unterbefehlen
 # Hilfsprogramme, die nur andere aufrufen (wie U*.EXE): \DOS\SYSTEM
 # seit 15.12.2026 abends leer: NET1/REGSRV auf Diskette 5 (TYPELIB im
@@ -881,9 +884,10 @@ TARGET="-i $IMG4" TO="::" copy_list "$HDSYS4" "DOS/SYSTEM/"
 IMG5=$B/atdos-fd5.img
 rm -f $IMG5
 mformat -i $IMG5 -C -f 1440 -v 'AT-DOS 5' ::
-mmd -i $IMG5 ::DOS ::DOS/SYSTEM
+mmd -i $IMG5 ::DOS ::DOS/SYSTEM ::DOS/MDOS
 TARGET="-i $IMG5" TO="::" copy_list "$HDDOS5" "DOS/"
 TARGET="-i $IMG5" TO="::" copy_list "$HDSYS5" "DOS/SYSTEM/"
+TARGET="-i $IMG5" TO="::" copy_list "$HDMDOS5" "DOS/MDOS/"
 # SETUP.ID: Nummer, belegte KB aller Disketten (Fortschritt, Platz; SETUP
 # fordert so viele Disketten an, wie Groessen dastehen)
 used_kb() { mdu -s -i "$1" :: | awk '{print int($2 / 2)}'; }
@@ -939,6 +943,7 @@ mattrib +r +s +h c:ATDOS.SYS
 TARGET="" TO="c:" copy_files
 TARGET="" TO="c:" copy_extra
 TARGET="" TO="c:" copy_list "$HDMDOS" "DOS/MDOS/"
+TARGET="" TO="c:" copy_list "$HDMDOS5" "DOS/MDOS/"
 TARGET="" TO="c:" copy_list "$HDDOS3" "DOS/"
 TARGET="" TO="c:" copy_list "$HDDOS4" "DOS/"
 TARGET="" TO="c:" copy_list "$HDDOS5" "DOS/"

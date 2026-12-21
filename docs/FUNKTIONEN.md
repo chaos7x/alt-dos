@@ -1604,6 +1604,9 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   ANSI.SYS), LOADHIGH in den oberen Speicher, DOSKEY von MS-DOS, als
   zweite Shell COMMAND.COM 4.0 aus den MIT-Quellen von Microsoft
   (`COMMAND4`, deutsch, auf Setup-Diskette 3 und der Platte; `msdos4/`).
+  GW-BASIC aus den MIT-Quellen von Microsoft (Fassung osFree/TK Chia,
+  JWasm) als `\DOS\MDOS\GWBASIC.EXE` auf Setup-Diskette 5 und der Platte
+  (21.12.2026, `gwbasic/`, neu bauen mit `tools/gwbasic.sh`).
   Netz in der Box (23.11.2026, Teil 1): mit NET USE oder Rechnernamen
   meldet sich der Box-Kern wie ein DOS mit Microsoft-Network-Redirector
   (INT 2Fh 1100h/B800h, 21h 5E00h Rechnername, 5F02h listet die NET-USE-

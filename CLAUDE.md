@@ -284,6 +284,9 @@ Wiederaufnahme“ (`docs/TREIBER.md` „APM-Schlaf“).
   `osfree/README.md`), gebaut ohne Watcom-Bibliotheken (`osf_app` in
   build.sh, `osfree/w16libc.c`), Diskette 5. Im kleinen Modell Zeiger
   an `LPARAM`/`wsprintf` immer `(LPSTR)` (21.12.2026)
+- `gwbasic/` – GW-BASIC (MIT) für die DOS-Box als fertige `GWBASIC.EXE`
+  wie `msdos4/`, neu bauen mit `tools/gwbasic.sh` (JWasm + wlink),
+  Diskette 5 `\DOS\MDOS` (21.12.2026)
 - `include/fx.h` – Programmformat: MZ-Stub, `e_lfanew` -> FX-Kopf
 - `include/fapi_abi.h` – FAPI-Funktionsnummern, gemeinsam für Kernel und Apps
 
@@ -1010,5 +1013,6 @@ Was zu einer späteren Version gehört, nicht vorziehen, sondern nachfragen.
 | `docs/TESTMASCHINEN.md` | 86Box-Maschinen und -Bau, Testplan |
 | `docs/SWAP-5X.md` | Auslagerung auf dem 286 |
 | `docs/BUILD-32.md` | Werkzeuge für 7.0 |
+| `docs/OS2-1X.md` | OS/2-1.x-Schicht (Konzept 21.12.2026): DOSCALLS/VIOCALLS/KBDCALLS/MOUCALLS über FAPI für OS/2-1.x- und Family-API-Programme, FamilyAPI von osFree als Vorlage, Stufen |
 | `docs/GRAFIK-7X.md` | 7.x: Subsysteme wie NT, Grafik ohne Kernel-GUI, Anzeigedienst, X11, Zielplattformen, Anregungen aus Impossible OS/SDK (Look aus WinUI 3, Compositor) |
 | `docs/KERNEL-7X.md` | 7.x: Anforderungen an den Kernel (neutrale API, fork/Copy-on-Write, Handles, Signale, POSIX-Dateisystem), API-Schichten (FAPI32/FAPI16, Win32/WOW, POSIX, Box), Anregungen aus Impossible OS (Aufrufnummern, Objekt-Namensraum, Übergabeblock, A/B-Start, HAL) |
