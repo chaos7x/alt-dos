@@ -405,6 +405,40 @@ USHORT API DOSMEMAVAIL(PULONG n)
    Bit 4-6 Freigabe wie OPEN_DENY*. pact: 1 da, 2 angelegt, 3 ersetzt */
 static unsigned long nsz;
 
+/* Pfad je offenem Handle: die FAPI kennt Datum/Uhrzeit nur ueber den
+   Pfad (FAPI_SETFINFO, Suche). DosSetFileInfo merkt Datum/Uhrzeit vor,
+   DosClose setzt sie nach dem Schliessen (sonst ueberschriebe das
+   Schliessen sie wieder). Pfade ueber 127 Zeichen werden nicht gemerkt. */
+#define NHP 12
+static struct {
+    USHORT h, set, date, time;
+    char   path[128];
+} hp[NHP];
+
+static void hp_add(USHORT h, PSZ name)
+{
+    unsigned i, k;
+    for (i = 0; i < NHP && hp[i].h; i++)
+        ;
+    if (i == NHP)
+        return;
+    for (k = 0; k < sizeof(hp[i].path) && (hp[i].path[k] = name[k]) != 0; k++)
+        ;
+    if (k == sizeof(hp[i].path))
+        return;
+    hp[i].h = h;
+    hp[i].set = 0;
+}
+
+static int hp_find(USHORT h)
+{
+    int i;
+    for (i = 0; i < NHP; i++)
+        if (hp[i].h == h)
+            return i;
+    return -1;
+}
+
 USHORT API DOSOPEN(PSZ name, PUSHORT ph, PUSHORT pact, ULONG size,
                    USHORT attr, USHORT oflag, USHORT omode, ULONG rsv)
 {
@@ -419,6 +453,7 @@ USHORT API DOSOPEN(PSZ name, PUSHORT ph, PUSHORT pact, ULONG size,
         case 1:
             *ph = h;
             *pact = 1;
+            hp_add(h, name);
             return NO_ERROR;
         case 2:
             F(FAPI_CLOSE, h, 0, 0);
@@ -444,12 +479,27 @@ USHORT API DOSOPEN(PSZ name, PUSHORT ph, PUSHORT pact, ULONG size,
     }
     *ph = h;
     *pact = act;
+    hp_add(h, name);
     return NO_ERROR;
 }
 
+static struct fapi_finfo fi;
+
 USHORT API DOSCLOSE(USHORT h)
 {
-    return F(FAPI_CLOSE, h, 0, 0) ? ERROR_INVALID_HANDLE : NO_ERROR;
+    int i = hp_find(h);
+    if (F(FAPI_CLOSE, h, 0, 0))
+        return ERROR_INVALID_HANDLE;
+    if (i >= 0) {
+        if (hp[i].set) {
+            fi.mask = 2;
+            fi.date = hp[i].date;
+            fi.time = hp[i].time;
+            F(FAPI_SETFINFO, OWN(hp[i].path), OWN(&fi), 0);
+        }
+        hp[i].h = 0;
+    }
+    return NO_ERROR;
 }
 
 /* Lesen/Schreiben in Stuecken bis 7FFFh (FAPI-Grenze) */
@@ -785,8 +835,6 @@ USHORT API DOSQFILEMODE(PSZ name, PUSHORT attr, ULONG rsv)
     return NO_ERROR;
 }
 
-static struct fapi_finfo fi;
-
 USHORT API DOSSETFILEMODE(PSZ name, USHORT attr, ULONG rsv)
 {
     (void)rsv;
@@ -824,11 +872,12 @@ USHORT API DOSQPATHINFO(PSZ name, USHORT lvl, PBYTE buf, USHORT cb, ULONG rsv)
     return NO_ERROR;
 }
 
-/* Ueber das Handle kennt die FAPI weder Datum noch Namen: Groesse ueber
-   DosSeek, Datum = jetzt (Stufe 1) */
+/* Groesse ueber DosSeek; Datum aus dem gemerkten Pfad (vorgemerktes
+   DosSetFileInfo zuerst), sonst jetzt */
 USHORT API DOSQFILEINFO(USHORT h, USHORT lvl, PBYTE buf, USHORT cb)
 {
     unsigned long here;
+    int i = hp_find(h);
     if (lvl != 1)
         return ERROR_INVALID_LEVEL;
     if (cb < 22)
@@ -844,9 +893,53 @@ USHORT API DOSQFILEINFO(USHORT h, USHORT lvl, PBYTE buf, USHORT cb)
     nsz = fpos;
     fpos = here;
     F(FAPI_SEEK, h, OWN(&fpos), 0);
-    F(FAPI_GETDATETIME, OWN(dt), 0, 0);
-    put_status(buf, dt[0], dt[1], nsz, 0);
+    if (i >= 0 && hp[i].set)
+        put_status(buf, hp[i].date, hp[i].time, nsz, 0);
+    else if (i >= 0 && stat_path((PSZ)hp[i].path))
+        put_status(buf, de.date, de.time, nsz, de.attr & 0x3F);
+    else {
+        F(FAPI_GETDATETIME, OWN(dt), 0, 0);
+        put_status(buf, dt[0], dt[1], nsz, 0);
+    }
     return NO_ERROR;
+}
+
+/* FILESTATUS: drei Paare Datum/Uhrzeit (Anlage, Zugriff, Schreiben) -
+   FAT kennt nur das Schreiben (Paar 3); 0/0 = nicht aendern */
+static int fs_time(PBYTE b, USHORT __far *d, USHORT __far *t)
+{
+    *d = *(PUSHORT)(b + 8);
+    *t = *(PUSHORT)(b + 10);
+    return *d || *t;
+}
+
+USHORT API DOSSETFILEINFO(USHORT h, USHORT lvl, PBYTE buf, USHORT cb)
+{
+    int i = hp_find(h);
+    if (lvl != 1)
+        return ERROR_INVALID_LEVEL;
+    if (cb < 12)
+        return ERROR_BUFFER_OVERFLOW;
+    if (i < 0)
+        return NO_ERROR;                /* Pfad unbekannt: nichts zu tun   */
+    if (fs_time(buf, &hp[i].date, &hp[i].time))
+        hp[i].set = 1;
+    return NO_ERROR;
+}
+
+USHORT API DOSSETPATHINFO(PSZ name, USHORT lvl, PBYTE buf, USHORT cb,
+                          USHORT flags, ULONG rsv)
+{
+    (void)flags; (void)rsv;
+    if (lvl != 1)
+        return lvl == 2 ? NO_ERROR : ERROR_INVALID_LEVEL;  /* EAs: keine */
+    if (cb < 22)
+        return ERROR_BUFFER_OVERFLOW;
+    if (getstr(path1, name, sizeof(path1)))
+        return 206;
+    fi.mask = fs_time(buf, &fi.date, &fi.time) ? 3 : 1;
+    fi.attr = *(PUSHORT)(buf + 20) & 0x27;
+    return perr(F(FAPI_SETFINFO, OWN(path1), OWN(&fi), 0));
 }
 
 static unsigned long fre[2];

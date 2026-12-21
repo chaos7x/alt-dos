@@ -203,6 +203,15 @@ und Ordinalzahl, fehlendes Modul (2), gemeinsames Segment, Pipe,
 Strg+C an den Handler (Signal 1), Maus mit 3 Tasten, Abmeldeliste beim
 Ende – in QEMU alle Zeilen richtig; OS2TEST und CLIBTEST unverändert.
 
+**Fremdprogramm Info-ZIP UnZip 5.52** (21.12.2026, aus den Quellen mit
+Watcom für OS/2 1.x gebaut, nur unter /tmp; die fertige 16-Bit-Fassung
+ist nicht mehr erreichbar): Testen, Auflisten und Entpacken in QEMU
+richtig (Inhalte gleich). Fund: DosSetFileInfo fehlte – jetzt merkt sich
+DOSCALLS den Pfad je Handle (DosOpen), DosSetFileInfo merkt Datum/
+Uhrzeit vor, DosClose setzt sie danach über FAPI_SETFINFO;
+DosQFileInfo liefert damit auch das echte Datum; DosSetPathInfo
+(Stufe 1, Stufe 2 = EAs nimmt an und tut nichts).
+
 Offen: DosCWait und PID bei DosExecPgm nebenher (die FAPI meldet die
 PID des Kindes nicht), DosTimerAsync/Start/Stop, Named Pipes
 (NAMPIPES über FAPI_NPIPE), DosGetMessage mit Meldungsdatei, Umgebung
