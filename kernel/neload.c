@@ -114,6 +114,7 @@ struct neexe {
     unsigned       rlen;
     unsigned short stat;                /* DLLs der EXE (Importe, Bitmaske) */
     unsigned char  dl[NEMOD];           /* DosLoadModule je DLL (Zaehler)   */
+    unsigned short envsel, cmdoff;      /* OS/2-Umgebung (ne_env)           */
 };
 #define NEX(t) ((struct neexe __far *)MK_FP(TD_SEL(PR(t)), TD_NE))  /* Taskbereich */
 typedef char nex_chk[sizeof(struct neexe) <= TD_MISC - TD_NE ? 1 : -1];
@@ -1028,6 +1029,7 @@ int __far ne_load(int t, int drive, const char *path, struct ne_start *st)
         LDT(t, i)->rsv = 0;
     }
     ne_floor = 2;
+    NEX(t)->envsel = NEX(t)->cmdoff = 0;
     r = ne_do(t, drive, path, -1, st);
     NEX(t)->stat = r ? 0 : task[t].nemods & 0x7FFF;
     if (r) {
@@ -1049,6 +1051,56 @@ int __far ne_load(int t, int drive, const char *path, struct ne_start *st)
     ne_floor = 2;
     ne_ulk();
     return r;
+}
+
+/* Umgebungssegment wie OS/2 1.x fuer ein NE-Programm (docs/OS2-1X.md):
+   "NAME=WERT\0...\0\0", dahinter der Programmname "D:\PFAD\PROG.EXE\0"
+   und die Befehlszeile "argv[0]\0Argumente\0\0" (argv[0] ebenfalls der
+   volle Name). Beim Start AX = Selektor, BX = Offset der Befehlszeile (die
+   OS/2-Laufzeit von Watcom und Microsoft C liest beides). Eigene Seite,
+   freigegeben wie ein DosAllocSeg-Segment. 0 = kein Platz. */
+unsigned __far ne_env(int t, int drive, const char *path, unsigned *bx)
+{
+    char __far *e = (char __far *)MK_FP(TD_SEL(PR(t)), TD_ENV);
+    char __far *a = TARGS(t);
+    char __far *o = (char __far *)MK_FP(SCRATCH2, 0);
+    unsigned i = 0, n = 0, idx, k;
+    pg_t u;
+    for (idx = 2; idx < LDTN(t); idx++)
+        if (!LDT(t, idx)->access && !SH(idx))
+            break;
+    if (idx >= LDTN(t) || !(u = kf_mem_get(1)))
+        return 0;
+    scratch2_map(PG_LIN(u), MEM_PAGE - 1);
+    while (e[i] && i < FAPI_ENVSIZE - 1) {      /* Umgebung               */
+        while (e[i] && i < FAPI_ENVSIZE - 1)
+            o[n++] = e[i++];
+        o[n++] = 0;
+        i++;
+    }
+    if (!n)
+        o[n++] = 0;
+    o[n++] = 0;
+    for (k = 0; k < 2; k++) {                   /* Programm mit Pfad, dann */
+        if (k)                                  /* als argv[0] noch einmal */
+            *bx = n;
+        o[n++] = (char)('A' + drive);
+        o[n++] = ':';
+        for (i = 0; path[i] && i < IFS_PATHLEN; i++)
+            o[n++] = path[i];
+        o[n++] = 0;
+    }
+    for (i = 0; a[i] == ' '; i++)               /* Argumente              */
+        ;
+    for (; a[i] && i < FAPI_ARGLEN; i++)
+        o[n++] = a[i];
+    o[n++] = 0;
+    o[n++] = 0;
+    desc_put(t, idx, PG_LIN(u), n - 1, ACC_UDATA, 0);
+    alloc_units += 1;
+    NEX(t)->envsel = USEL(idx);
+    NEX(t)->cmdoff = *bx;
+    return USEL(idx);
 }
 
 /* FAPI_GETMOD: Kennung der DLL `nm` (Grossbuchstaben, ohne .DLL), die
@@ -1646,6 +1698,8 @@ unsigned __far ne_segctl(int t, unsigned op, unsigned a, unsigned b, unsigned ds
     unsigned long base;
     unsigned oldn, newn;
     pg_t u;
+    if (op == SEG_OS2ENV)               /* DOSCALLS.DosGetEnv          */
+        return a ? NEX(t)->cmdoff : NEX(t)->envsel;
     if (op == SEG_INTHND) {
         ne_ihnd[t] = ((unsigned long)a << 16) | b;
         if (a && (a & 7) != 7)

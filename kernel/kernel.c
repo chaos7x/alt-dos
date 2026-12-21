@@ -1402,6 +1402,8 @@ static int load_dos(int t, int drive, const char *path)
 #undef a
 #undef keep
 
+static signed char ne_new = -1;         /* eben als NE geladen (ne_env)  */
+
 /* Programm in Task t laden. 0 = ok, sonst EXEC_ERR_* */
 static int load_program(int t, int drive, const char *path)
 {
@@ -1443,6 +1445,7 @@ static int load_program(int t, int drive, const char *path)
         ts->ds = ts->es = st.ds;
         ts->ldt = LDT_SEL(t);
         ts->eflags = 0x0202;
+        ne_new = (signed char)t;
         return 0;
     }
     if (err)
@@ -1863,6 +1866,14 @@ static int task_create(const char *cmd, int session, int parent, int from)
         return -err;
     task[t].drive = from >= 0 ? task[PR(from)].drive : (unsigned char)sys_drive;
     far_copy(TD_SEL(t), TD_ENV, FP_SEG(ENVP(from)), FP_OFF(ENVP(from)), FAPI_ENVSIZE);
+    if (ne_new == t) {                          /* OS/2 1.x: AX/BX Umgebung */
+        unsigned bx, sel = ne_env(t, d, canon, &bx);
+        if (sel) {
+            TSS(t)->eax = sel;
+            TSS(t)->ebx = bx;
+        }
+    }
+    ne_new = -1;
     if (from >= 0) {
         fscopy(TCWD(t), TCWD(from), IFS_PATHLEN);
         dcwd_copy(t, from);
@@ -3696,6 +3707,8 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         return 0;
 
     case FAPI_VIOSETCURPOS:
+        if (a1 == 0xFFFE)                       /* fragen (OS/2-Schicht)  */
+            return vio_getcur(s);
         vio_setcur(s, a1 >> 8, a1 & 0xFF);
         return 0;
 
@@ -4486,6 +4499,10 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         if (files[k].kind != OF_FILE && files[k].kind != OF_DASD)
             return FAPI_ERROR;
         p = MK_FP(usel, a2);
+        if (a3 == 1)                            /* DX: 1 ab hier, 2 ab Ende */
+            *p += files[k].pos;                 /* (DosChgFilePtr, OS/2)  */
+        else if (a3 == 2 && files[k].kind == OF_FILE)
+            *p += files[k].f.size;
         files[k].pos = *p;
         if (files[k].kind == OF_FILE && files[k].pos > files[k].f.size)
             *p = files[k].pos = files[k].f.size;    /* keine Loecher; die  */

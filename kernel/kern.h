@@ -102,6 +102,7 @@ struct ctxblk { void *p; unsigned n; };
 /* NE-Lader (neload.c, KTEXT5): Startwerte einer NE-EXE */
 struct ne_start { unsigned cs, ip, ss, sp, ds; unsigned char lfn; };
 int  __far ne_load(int t, int drive, const char *path, struct ne_start *st);
+unsigned __far ne_env(int t, int drive, const char *path, unsigned *bx);
 void __far ne_task_end(int t);
 unsigned __far ne_getres(int t, unsigned h, unsigned type, unsigned id);
 unsigned __far ne_getmod(int t, const char *nm);
@@ -475,6 +476,7 @@ int  __far vio_winkey(void);                        /* Alt+Eingabe zustaendig? *
 void __far vio_winfull(void);                       /* Alt+Eingabe ausfuehren  */
 unsigned __far vio_win(unsigned sub, unsigned s, void __far *p, int t, int ftask);
 void __far vio_setcur(int s, int row, int col);       /* row 0xFF = verbergen */
+unsigned __far vio_getcur(int s);                     /* Zeile << 8 | Spalte */
 void __far vio_mou_reg(unsigned buttons, unsigned irq);   /* Maus angemeldet    */
 void __far vio_mou_unreg(void);                           /* Maustreiber entladen */
 extern unsigned char mou_kind, mou_irqn;        /* INT 33h 24h           */

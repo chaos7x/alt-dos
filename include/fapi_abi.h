@@ -418,6 +418,12 @@ struct fapi_xcpt_reg { unsigned short ip, cs, sp, ss; };
                                        den BIOS-Datenbereich), 0 = aus:
                                        MOV Sreg, POP Sreg, LES/LDS mit 0040h
                                        aus Ring 3 laden dann ihn statt #GP */
+#define SEG_OS2ENV          14      /* CX = 0: Umgebungssegment des
+                                       NE-Programms (wie OS/2 1.x beim Start
+                                       in AX), CX = 1: Offset der
+                                       Befehlszeile darin (BX); 0 = keins
+                                       (21.12.2026, DOSCALLS.DosGetEnv,
+                                       docs/OS2-1X.md) */
 struct fapi_xcpt_info {
     unsigned short vec, err;            /* Ausnahme, Fehlercode           */
     unsigned short ip, cs, flags, sp, ss, ds, es;   /* beim Fehler        */
@@ -1370,7 +1376,10 @@ struct fapi_cacheinfo {
 struct fapi_fmttrack {
     unsigned short cyl, head, blocks;
 };
-#define FAPI_SEEK           0x2C    /* BX = Handle, CX = Zeiger auf Position (4 Bytes) */
+#define FAPI_SEEK           0x2C    /* BX = Handle, CX = Zeiger auf Position (4 Bytes),
+                                       DX = 0 ab Anfang, 1 ab hier, 2 ab Ende
+                                       (21.12.2026, Abstand mit Vorzeichen);
+                                       neue Stelle steht danach dort */
 #define FAPI_QCHILDRC       0x2E    /* -> Rueckgabewert des zuletzt beendeten Kindes
                                        (ERRORLEVEL); BX = 1: dazu Bit 8 = vom
                                        System abgebrochen (Strg+C, Ausnahme) */
@@ -1390,7 +1399,9 @@ struct fapi_label {
 #define FAPI_VIOSETMODE     0x32    /* BX = 1 Vollbild (alle Zeilen, ohne Titel- und
                                        Statusleiste), 0 normal (2 weniger) -> Zeilenzahl;
                                        endet das Programm, gilt wieder normal */
-#define FAPI_VIOSETCURPOS   0x33    /* BX = Zeile << 8 | Spalte, Zeile FFh = Cursor aus */
+#define FAPI_VIOSETCURPOS   0x33    /* BX = Zeile << 8 | Spalte, Zeile FFh = Cursor aus;
+                                       BX = FFFEh fragt -> Zeile << 8 | Spalte,
+                                       Bit 15 = aus (21.12.2026) */
 #define FAPI_KBDSHIFT       0x34    /* -> AX = KBDSHIFT_* (Zustand jetzt);
                                        BX = 1: Umschalt/Strg/Alt/AltGr beim
                                        Druecken der zuletzt mit KbdCharIn
