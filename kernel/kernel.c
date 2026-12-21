@@ -734,7 +734,19 @@ int sys_drive = 0;
    X:-Pfade (aktuelles Verzeichnis, QCurDir); die IFS-Treiber bekommen
    den umgesetzten Pfad auf dem Ziellaufwerk. */
 signed char subst_drv[NDRIVE];          /* auch blkmnt.c */
-unsigned subst_sel;                     /* auch panic.c (DMESG-Ring) */
+unsigned subst_sel;                     /* DMESG-Ring (auch panic.c, procfs.c);
+                                           0 = Kernel noch nicht so weit */
+/* Pfade von SUBST (NDRIVE) und JOIN (NVOL) in einem eigenen Segment, erst
+   beim ersten SUBST/JOIN (21.12.2026; vorher 14 KB fest im Segment des
+   Protokolls, auch ohne SUBST) */
+static unsigned pt_sel;
+#define join_sel pt_sel
+static unsigned pt_get(void)
+{
+    if (!pt_sel)
+        pt_sel = kseg_alloc((unsigned long)(NDRIVE + NVOL) * IFS_PATHLEN);
+    return pt_sel;
+}
 
 /* Laufwerk + kanonischer Pfad auf das Ziel umsetzen; -1 = zu lang */
 static int subst_map(int *d, char *path)
@@ -744,7 +756,7 @@ static int subst_map(int *d, char *path)
     char __far *pre;
     if (*d < 0 || *d >= NDRIVE || subst_drv[*d] < 0)
         return 0;
-    pre = MK_FP(subst_sel, *d * IFS_PATHLEN);
+    pre = MK_FP(pt_sel, *d * IFS_PATHLEN);
     while (pre[n] && n < IFS_PATHLEN - 1)
         tmp[n] = pre[n], n++;
     if (path[1])                            /* nicht nur "\"           */
@@ -773,8 +785,7 @@ static unsigned subst_real(unsigned d)
    Pfade unter dem Verzeichnis gehen an X:, X: selbst ist nicht mehr
    erreichbar. Gegenstueck zu subst_map, laeuft danach. */
 static signed char join_drv[NVOL];
-static unsigned join_sel;                   /* = subst_sel, hintere Haelfte */
-#define JOIN_OFF (NDRIVE * IFS_PATHLEN)
+#define JOIN_OFF (NDRIVE * IFS_PATHLEN)        /* in pt_sel hinter SUBST */
 /* Protokoll der Kernelmeldungen (DMESG): Ring im selben Segment hinter
    den Pfaden (kein eigener GDT-Platz), jede Zeile mit [h:mm:ss] */
 unsigned klog_head, klog_len;           /* naechste Stelle, belegt       */
@@ -4089,13 +4100,13 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
             subst_drv[a1] = -1;
             return 0;
         }
-        if (subst_drv[a1] >= 0 || !subst_sel ||
+        if (subst_drv[a1] >= 0 || !pt_get() ||
             user_str(usel, a2, buf, sizeof(buf)) ||
             resolve(current, buf, &d, fi_u.r.real) || !ifs_isdir(d, fi_u.r.real))
             return FAPI_ERROR;
         if (fi_u.r.real[1] == 0)
             fi_u.r.real[0] = 0;                        /* Stamm: leerer Vorsatz */
-        far_copy(subst_sel, a1 * IFS_PATHLEN, KDATA, (unsigned)fi_u.r.real, IFS_PATHLEN);
+        far_copy(pt_sel, a1 * IFS_PATHLEN, KDATA, (unsigned)fi_u.r.real, IFS_PATHLEN);
         subst_drv[a1] = (signed char)d;
         return 0;
     }
@@ -4116,7 +4127,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
             join_drv[a1] = -1;
             return 0;
         }
-        if (join_drv[a1] >= 0 || !join_sel || !vol_present(a1) || !vol[a1].used || a1 == sys_drive ||
+        if (join_drv[a1] >= 0 || !pt_get() || !vol_present(a1) || !vol[a1].used || a1 == sys_drive ||
             subst_drv[a1] >= 0)
             return FAPI_ERROR;
         for (k = 0; k < NDRIVE; k++)            /* traegt selbst einen JOIN */
@@ -4175,7 +4186,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         char __far *pre;
         if (a1 >= NDRIVE || subst_drv[a1] < 0 || !user_ok(usel, a2, IFS_PATHLEN + 2, 1))
             return FAPI_ERROR;
-        pre = MK_FP(subst_sel, a1 * IFS_PATHLEN);
+        pre = MK_FP(pt_sel, a1 * IFS_PATHLEN);
         buf[0] = (char)('A' + subst_drv[a1]);
         buf[1] = ':';
         for (k = 0; pre[k] && k < IFS_PATHLEN - 1; k++)
@@ -4570,8 +4581,9 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
             return FAPI_ERROR;
         for (p = 0; p < NPIPE && pipes[p].used; p++)
             ;
-        if (p == NPIPE || (r = of_alloc()) < 0)
-            return FAPI_ERROR;
+        if (p == NPIPE || (!pipe_sel && !(pipe_sel = kseg_alloc(NPIPE * PIPESZ))) ||
+            (r = of_alloc()) < 0)               /* Puffer mit der ersten */
+            return FAPI_ERROR;                  /* Pipe (21.12.2026)     */
         if ((w = of_alloc()) < 0) {
             files[r].refs = 0;
             return FAPI_ERROR;
@@ -7252,6 +7264,7 @@ static void sched_start(void)
    Aufruf nah ueber die Grenze geht und niemand sonst ITEXT ruft. */
 static int __far kt_bc_chunk_get(unsigned c) { return bc_chunk_get(c); }
 static int __far kt_bc_seg_add(void) { return bc_seg_add(); }
+static unsigned __far kt_pt_get(void) { return pt_get(); }
 static int __far kt_blk_media(int d) { return blk_media(d); }
 static void __far kt_cd_drives(void) { cd_drives(); }
 static unsigned __far kt_cp_idx(unsigned cp) { return cp_idx(cp); }
@@ -7290,6 +7303,7 @@ static void __far kt_kstk_init(void)
 }
 #define bc_chunk_get kt_bc_chunk_get
 #define bc_seg_add kt_bc_seg_add
+#define pt_get kt_pt_get
 #define blk_media kt_blk_media
 #define cd_drives kt_cd_drives
 #define cp_idx kt_cp_idx
@@ -7402,7 +7416,6 @@ static const char __based(__segname("IDATA")) ks_67[] = "Diskettencontroller ant
 static const char __based(__segname("IDATA")) ks_68[] = "Diskette A: hat kein lesbares FAT-Dateisystem.";
 static const char __based(__segname("IDATA")) ks_69[] = "Startpartition nicht gefunden - Treiber in CONFIG.SYS?";
 static const char __based(__segname("IDATA")) ks_70[] = "Kein Speicher f\x81r die Dateitabelle (FILES=).";
-static const char __based(__segname("IDATA")) ks_71[] = "Kein Speicher f\x81r Pipes.";
 static const char __based(__segname("IDATA")) ks_72[] = "Kein Befehlsinterpreter.";
 static const char __based(__segname("IDATA")) ks_73[] = "nicht gefunden";
 static const char __based(__segname("IDATA")) ks_74[] = "kein Speicher";
@@ -8074,6 +8087,8 @@ static int hid_join(int s, int h, char *path, int sys)
         if (!(fi_u.r.jde.name[0] == '.' && (!fi_u.r.jde.name[1] ||
               (fi_u.r.jde.name[1] == '.' && !fi_u.r.jde.name[2]))))
             return -1;                          /* nicht leer           */
+    if (!pt_get())
+        return -1;
     jp = MK_FP(join_sel, JOIN_OFF + s * IFS_PATHLEN);
     for (k = 0; (jp[k] = path[k]) != 0; k++)    /* far_copy: _TEXT      */
         ;
@@ -8237,11 +8252,9 @@ void __far kmain(void)
     kt_kstk_init();
     for (i = 0; i < NDRIVE; i++)        /* vor dem ersten resolve()   */
         subst_drv[i] = -1;
-    /* SUBST- und JOIN-Pfade teilen sich ein Kernelsegment */
-    subst_sel = kseg_alloc((unsigned long)KLOG_OFF + KLOG_SIZE);  /* + Protokoll */
+    subst_sel = kseg_alloc(KLOG_SIZE);  /* Protokoll; SUBST/JOIN pt_get */
     for (i = 0; i < NVOL; i++)
         join_drv[i] = -1;
-    join_sel = subst_sel;
     for (i = 0; i < NTASK; i++)
         dcwd_clear(i);
 
@@ -8421,9 +8434,6 @@ void __far kmain(void)
     } else                                      /* nichts darf offen sein */
         swap_loop(line);
     files[CONS].refs = 255;
-    pipe_sel = kseg_alloc(NPIPE * PIPESZ);
-    if (!pipe_sel)
-        pn_i(ks_71);
 
     /* Befehlsinterpreter aus PROTSHELL= (Vorgabe CMD.EXE /P) in der
        ersten Sitzung; er fuehrt AUTOEXEC.CMD aus. SHELL= bleibt wie bei
