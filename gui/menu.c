@@ -616,6 +616,24 @@ LONG WPROC menu_pop_proc(HWND h, WORD msg, WORD wp, DWORD lp)
     return DefWindowProc(h, msg, wp, lp);
 }
 
+/* nur die Zeile von Eintrag k der Ebene l neu (Wechsel der Markierung):
+   vorher wurde das ganze Menue geloescht und neu beschriftet - auf dem
+   386 in 86Box flackerte es bei jeder Mausbewegung (vom Nutzer gemeldet,
+   Access 2.0) */
+static void inv_item(short l, short k)
+{
+    struct menu FAR *m = mptr(pm_[l]);
+    struct wnd FAR *w = wptr(pw_[l]);
+    RECT r;
+    if (!m || !w || k < 0 || k >= m->n)
+        return;
+    r.top = pop_top(l, k) - w->cr.top;
+    r.bottom = r.top + item_h(&m->it[k]);
+    r.left = 0;
+    r.right = w->cr.right - w->cr.left;
+    InvalidateRect(pw_[l], &r, 0);
+}
+
 static void pop_cut(short l)                    /* Ebenen ab l schliessen */
 {
     while (nlv > l) {
@@ -707,9 +725,9 @@ static void pop_move(short d)                   /* oberste Ebene         */
         if (!(m->it[k].flags & MF_SEPARATOR))
             break;
     }
+    inv_item(l, ps_[l]);
     ps_[l] = k;
-    if (pw_[l])
-        InvalidateRect(pw_[l], 0, 0);
+    inv_item(l, k);
 }
 
 /* Maus ueber den Ebenen: 1 = in einer Ebene (cmd ggf. gesetzt), 0 daneben */
@@ -724,8 +742,9 @@ static int lv_mouse(HWND own, short x, short y, BYTE up, WORD FAR *cmd)
         s = pop_at(l, y);
         if (s != ps_[l]) {
             pop_cut(l + 1);
+            inv_item(l, ps_[l]);
             ps_[l] = s;
-            InvalidateRect(pw_[l], 0, 0);
+            inv_item(l, s);
             if (s >= 0 && (mptr(pm_[l])->it[s].flags & MF_POPUP))
                 sub_open(own);
         }
