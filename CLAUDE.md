@@ -984,6 +984,13 @@ bios_attach/vol_move bei 4, ks_20c, TEMP; apps/task_setup.c `on_cd`/`sub`
 atdos-cd.iso, CI. Auf 5.x gibt es keinen INT-13h-Rückfall – nichts zu
 überspringen. Prüfen: QEMU -cdrom -boot d mit leerer Platte bis zum Start
 von Platte; der SCAT startet nicht von CD (dort SETUP D: von Diskette 1).
+(118) Zubehör aus osFree (main 37f42ab, 21.12.2026): Verzeichnis
+osfree/ (Kartei, Reversi, Minesweeper, Paintbrush, w16libc.c,
+w16math.asm, README.md) übernehmen, build.sh `osf_app` hinter dem
+mmtest-Block, HDDOS5 (und WITH_GUI=0-Liste), apps/task_progman.c
+Standardgruppen (Kartei/Paintbrush in Zubehör, Gruppe Spiele). Win16-
+Code mit -2, läuft auf dem 286 ohne Änderung. Prüfen: die vier Programme
+aus dem Programm-Manager starten, Kartei speichern.
 
 (112) SUBST/JOIN-Pfade und Pipe-Puffer erst bei Bedarf (main b099dff,
 21.12.2026, docs/OPTIMIERUNG.md A7): Pfade in eigenem Segment `pt_sel`
