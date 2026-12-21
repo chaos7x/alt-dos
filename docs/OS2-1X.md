@@ -2,8 +2,9 @@
 
 Konzept (21.12.2026), Empfehlung 2 aus dem osFree-Abgleich
 (`berichte/osfree-abgleich.md`, vom Nutzer am 21.12.2026 freigegeben:
-„Die Empfehlung 1 bis 6 aus dem Dokument passt ganz gut“). Noch kein
-Code; Umsetzung und Zielversion entscheidet der Nutzer (Vorschlag unten).
+„Die Empfehlung 1 bis 6 aus dem Dokument passt ganz gut“). Umsetzung
+freigegeben am 21.12.2026 („Rein mit der os/2 1.x Schicht“); Stufe 1 ist
+auf `main` (Abschnitt „Stand“), Zielversion siehe unten.
 
 ## Ziel
 
@@ -68,6 +69,75 @@ Namen und Ordinalzahlen wie OS/2 1.x, innen Aufrufe der FAPI.
 - **Bildschirm**: VIOCALLS über die Sitzungen (`vio.c`), VioGetPhysBuf
   nur im Vollbild wie bei OS/2; VioRegister/KbdRegister/MouRegister wie
   bei FamilyAPI nicht (selten benutzt).
+
+## Stand
+
+**Stufe 1 umgesetzt (21.12.2026, QEMU):** `os2/` mit DOSCALLS.DLL,
+VIOCALLS.DLL, KBDCALLS.DLL, MOUCALLS.DLL, NLS.DLL und MSG.DLL in
+`\DOS\SYSTEM` (Diskette 5, zusammen 21 KB). Je DLL eine C-Quelle
+(`os2/doscalls.c` …, gemeinsam `os2/os2dll.h`, `os2/os2lib.c`),
+übersetzt mit `-bt=os2 -ms -zu -zl`, gelinkt als `format os2 dll` mit
+`manyautodata` (eigenes Datensegment je Prozess wie MULTIPLEDATA). Die
+Ordinalzahlen und Argumentgrößen stehen in `os2/ordinals.txt` (Fakten
+aus der Importbibliothek und den Kopfdateien von Open Watcom);
+`tools/os2stubs.py` macht daraus beim Bauen die Exportliste und für
+jede nicht umgesetzte Funktion einen Stummel, der
+„OS/2-Schicht: DOSCALLS.nn fehlt“ auf die Fehlerausgabe schreibt und
+ERROR_INVALID_FUNCTION liefert. Funktionen ohne bekannte
+Argumentgröße (interne wie DosSMxxx) bekommen keinen Stummel.
+
+Kernel (dafür, im selben Zug):
+
+- **Umgebungssegment wie OS/2**: Jedes NE-Programm bekommt beim Start
+  ein eigenes Segment `Umgebung\0\0 D:\PFAD\PROG.EXE\0 argv[0]\0
+  Argumente\0\0`, AX = Selektor, BX = Offset von argv[0] (`ne_env` in
+  neload.c). Die Startcodes von Watcom und Microsoft C lesen das so;
+  vorher fanden OS/2-Programme weder Umgebung noch Argumente.
+  `DosSegCtl` `SEG_OS2ENV` (14) fragt beides ab (DosGetEnv).
+- **DosSeek** (FAPI 2Ch) nimmt in DX die Bezugsstelle 0/1/2 wie
+  DosChgFilePtr (Abstand mit Vorzeichen); alle bisherigen Aufrufer
+  übergeben 0.
+- **VioSetCurPos** (FAPI 33h) mit BX = FFFEh fragt die Cursorstelle ab
+  (VioGetCurPos).
+
+Umgesetzt: DOSCALLS – DosExit, DosGetVersion (10.30), DosGetMachineMode,
+DosGetEnv, DosScanEnv, DosGetPID/PPID, DosExecPgm (synchron mit
+Rückgabewert, sonst nebenher ohne PID), DosGetDateTime/SetDateTime,
+DosSleep, DosBeep, DosGetInfoSeg (globales und lokales Infosegment je
+Prozess, bei jedem Aufruf neu gefüllt – die Uhr läuft dort nicht von
+selbst mit), DosAllocSeg/ReallocSeg/FreeSeg/AllocHuge/GetHugeShift (3)/
+CreateCSAlias/SizeSeg/MemAvail, DosOpen (alle Aktionen, Freigabe wie
+OPEN_DENY*, ohne DASD), DosClose/Read/Write (in Stücken bis 7FFFh)/
+ChgFilePtr/NewSize/DupHandle (neu oder 0–2)/QHandType (Konsole
+8083h)/Delete/MkDir/RmDir/ChDir/Move/SelectDisk/QCurDisk/QCurDir,
+DosFindFirst/Next/Close (vier Suchen je Prozess, 8.3-Namen),
+DosQFileMode/SetFileMode/QPathInfo/QFileInfo (über das Handle nur
+Größe, Datum = jetzt)/QFSInfo (Stufe 1 und 2), DosGetCP,
+DosGetResource, DosGetModHandle; DosError, DosHoldSignal,
+DosSetSigHandler, DosExitList, DosSetPrty usw. nehmen an und tun
+nichts. VIOCALLS – WrtTTY, WrtCharStr/CellStr/CharStrAtt/NChar/NAttr/
+NCell, ReadCellStr/CharStr, ScrollUp/Dn/Lf/Rt, Get/SetCurPos,
+Get/SetCurType (nur sichtbar/unsichtbar), GetMode, SetMode (nur der
+laufende Textmodus), GetBuf/ShowBuf, GetConfig, Get/SetAnsi, Get/SetCP,
+ScrLock/ScrUnLock, Get/SetState. KBDCALLS – CharIn (warten/nicht
+warten), Peek, FlushBuffer, StringIn (Zeile mit Echo und Rücktaste bzw.
+binär), Get/SetStatus (Echo, binär), GetCP, Open/Close/Focus/Synch.
+NLS – DosGetCtryInfo (aus `COUNTRY=`, Tabelle `apps/country.h`),
+DosCaseMap, DosGetCollate, DosGetDBCSEv (leer). MSG – DosPutMessage,
+DosInsMessage. MOUCALLS – MouOpen meldet „keine Maus“.
+
+Prüfung: `tests/os2/os2test.c` (Watcom `-bt=os2 -l=os2`, beim Bauen
+als `\DEMO\OS2TEST.EXE` auf der Platte) ruft die Funktionen der Reihe
+nach auf; in QEMU stimmen alle Zeilen (Datei anlegen/lesen/suchen/
+löschen, Verzeichnisse, DosExecPgm mit Rückgabewert 7, Infosegmente,
+Vio-Ausgabe und -Lesen, KbdCharIn). Ein Watcom-C-Programm für OS/2 mit
+printf, fopen, malloc, getenv, time/ctime und argv läuft unverändert.
+
+Offen für die nächsten Stufen: Signale (Strg+C an den Handler des
+Programms), DosExitList ausführen, Semaphoren/Queues/Pipes/Threads/
+Module über die vorhandene FAPI (FAPI_SEM, FAPI_QUEUE, FAPI_NPIPE,
+FAPI_THREAD, FAPI_MODULE), Maus, DosGetMessage mit Meldungsdatei,
+Umgebung bei DosExecPgm, DosQFileInfo mit Datum, SESMGR/QUECALLS.
 
 ## FamilyAPI als Vorlage
 

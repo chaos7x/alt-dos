@@ -641,6 +641,24 @@ osf_app cardfile cardfile "WNDPROC FILEOPENDLGPROC SEARCHDLGPROC ADDDLGPROC INDE
 osf_app reversi reversi "WNDPROC DPPRODINFO DPEVE"
 osf_app winmine winmine "MAINPROC CUSTOMDLGPROC CONGRATSDLGPROC TIMESDLGPROC"
 osf_app pbrush pbrush "MAINWNDPROC CANVASWNDPROC PALETTEWNDPROC TEXTEDIT_SUBCLASSPROC OPENDLGPROC SAVEDLGPROC COLORDLGPROC TOOLBOXWNDPROC" -DSTRICT
+# OS/2-1.x-Schicht (docs/OS2-1X.md): DLLs wie bei OS/2 1.x, ein NE-Modul
+# je DLL mit eigenen Daten je Prozess (manyautodata = MULTIPLEDATA);
+# fehlende Funktionen als Stummel aus tools/os2stubs.py
+O2FLAGS="-q -bt=os2 -ms -zu -2 -s -zl -zls -zp1 -os -wx -we -i=$B"
+wcc $O2FLAGS -fo=$B/os2lib.o os2/os2lib.c
+O2DLLS=""
+for o2m in doscalls viocalls kbdcalls moucalls nls msg; do
+    o2M=$(echo $o2m | tr a-z A-Z)
+    wcc $O2FLAGS -fo=$B/os2_$o2m.o os2/$o2m.c
+    python3 tools/os2stubs.py $o2M os2/ordinals.txt os2/$o2m.c $B/os2_${o2m}_s.asm $B/os2_$o2m.exp
+    nasm -f obj -o $B/os2_${o2m}_s.o $B/os2_${o2m}_s.asm
+    wlink option quiet format os2 dll name $B/$o2m.dll \
+          option manyautodata, nodefaultlibs, modname=$o2M \
+          file $B/os2_$o2m.o,$B/os2_${o2m}_s.o,$B/os2lib.o @$B/os2_$o2m.exp
+    O2DLLS="$O2DLLS  $B/$o2m.dll $o2M.DLL"
+done
+# Pruefprogramm mit dem OS/2-1.x-Laufzeitsystem von Watcom (tests/os2)
+wcl -q -bt=os2 -l=os2 -i=$WATCOM/h/os21x -fo=$B/os2test.o -fe=$B/os2test.exe tests/os2/os2test.c
 # Test-AVI fuer MCI avivideo (MMTEST AVI, Medienwiedergabe; eigenes Bild
 # und eigener Ton, MS Video 1 - docs/MULTIMEDIA.md Stufe 4)
 python3 tools/mkavi.py $B/avitest.avi
@@ -774,7 +792,7 @@ HDSYS3="$B/pcl.pdr PCL.PDR  $B/ps.pdr PS.PDR"   # Druckmodule (Druck-DDI, 17.12.
 # kam die CA-Liste CACERT.PEM (TLS, MPL-2.0) hierher; seit 17.12.2026
 # abends auch EXT.IFS auf Diskette 1 (SETUP bietet ext ohne
 # Diskettenwechsel an, Entscheidung des Nutzers), dafuer FC.EXE hierher
-HDSYS5="$B/net_tcpip.sys TCPIP.SYS  $B/drv_usbd.sys USBD.SYS  $B/drv_ehci.sys EHCI.SYS  $B/drv_uhci.sys UHCI.SYS  $B/drv_ohci.sys OHCI.SYS  $B/drv_usbstor.sys USBSTOR.SYS  $B/drv_usbhid.sys USBHID.SYS  $B/task_net1.exe NET1.EXE  $B/task_uextcv.exe UEXTCV.EXE  $B/task_regsrv.exe REGSRV.EXE  $B/ifs_exfat.ifs EXFAT.IFS  $B/task_uexfat.exe UEXFAT.EXE  $B/drv_w32.sys W32.SYS  $B/drv_cirrus.sys CIRRUS.SYS  $B/drv_emu387.sys EMU387.SYS  $B/drv_pcmcia.sys PCMCIA.SYS  $B/drv_vne2000.sys VNE2000.SYS  $B/drv_vnetbios.sys VNETBIOS.SYS  $B/cacert.pem CACERT.PEM"
+HDSYS5="$B/net_tcpip.sys TCPIP.SYS  $B/drv_usbd.sys USBD.SYS  $B/drv_ehci.sys EHCI.SYS  $B/drv_uhci.sys UHCI.SYS  $B/drv_ohci.sys OHCI.SYS  $B/drv_usbstor.sys USBSTOR.SYS  $B/drv_usbhid.sys USBHID.SYS  $B/task_net1.exe NET1.EXE  $B/task_uextcv.exe UEXTCV.EXE  $B/task_regsrv.exe REGSRV.EXE  $B/ifs_exfat.ifs EXFAT.IFS  $B/task_uexfat.exe UEXFAT.EXE  $B/drv_w32.sys W32.SYS  $B/drv_cirrus.sys CIRRUS.SYS  $B/drv_emu387.sys EMU387.SYS  $B/drv_pcmcia.sys PCMCIA.SYS  $B/drv_vne2000.sys VNE2000.SYS  $B/drv_vnetbios.sys VNETBIOS.SYS  $B/cacert.pem CACERT.PEM$O2DLLS"
 # Startcode fuer exFAT (SYS ueber UEXFAT /BOOT) nur im Bau mit EXFAT_RW:
 # ein Startlaufwerk muss beschreibbar sein (docs/EXFAT-BOOT.md, 17.12.2026)
 [ -n "$XFRW" ] && HDSYS5="$HDSYS5  $B/exfatboot.bin EXFATBOO.BIN"
@@ -958,6 +976,7 @@ TARGET="" TO="c:" copy_list "$HDSYS4" "DOS/SYSTEM/"
 TARGET="" TO="c:" copy_list "$HDSYS5" "DOS/SYSTEM/"
 TARGET="" TO="c:" copy_list "$HDGUI3" "DOS/"
 TARGET="" TO="c:" copy_list "$B/avitest.avi AVITEST.AVI  $B/cvtest.avi CVTEST.AVI" "DEMO/"   # nur Platte (133 KB)
+TARGET="" TO="c:" copy_list "$B/os2test.exe OS2TEST.EXE" "DEMO/"   # nur Platte (Diskette 2 voll)
 mmd c:DOS/FONTS
 TARGET="" TO="c:" copy_list "$FONTFILES" "DOS/FONTS/"
 mdir -a c: | sed 's/^/  /'

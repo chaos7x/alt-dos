@@ -1,0 +1,957 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * DOSCALLS.DLL der OS/2-1.x-Schicht (docs/OS2-1X.md, Stufe 1): die
+ * Dos*-Aufrufe von OS/2 1.x auf die FAPI von AT-DOS abgebildet.
+ * Eigener Code nach der veroeffentlichten Schnittstelle von OS/2 1.x
+ * (Ordinalzahlen und Argumente in os2/ordinals.txt); FamilyAPI von
+ * osFree (BSD-3) diente als Landkarte, nichts davon ist uebernommen.
+ *
+ * Was hier fehlt, beantwortet ein Stummel aus tools/os2stubs.py mit
+ * ERROR_INVALID_FUNCTION und einer Zeile auf der Fehlerausgabe.
+ * Zeiger des Programms gehen per fx() mit DS = ihr Selektor an die FAPI;
+ * Zwischenpuffer liegen statisch im Datensegment der DLL (MULTIPLEDATA:
+ * je Prozess eins), nie auf dem Stapel (SS ist der des Programms).
+ */
+#include "os2dll.h"
+
+const char os2_mod[] = "DOSCALLS";
+
+/* 16 x 16 -> 32 Bit ohne Laufzeitbibliothek (mul dx) */
+static unsigned long mul16(unsigned a, unsigned b);
+#pragma aux mul16 = 0xF7 0xE2 __parm [__ax] [__dx] __value [__dx __ax];
+
+static char path1[FAPI_PATHLEN], path2[FAPI_PATHLEN];
+
+/* Zeichenkette des Programms in einen eigenen Puffer (fuer FAPI-Aufrufe
+   mit zwei Zeigern oder zum Zerlegen) -> 0, 1 = zu lang */
+static int getstr(char *d, const char __far *s, unsigned max)
+{
+    unsigned i;
+    for (i = 0; i < max; i++)
+        if ((d[i] = s[i]) == 0)
+            return 0;
+    d[max - 1] = 0;
+    return 1;
+}
+
+/* Fehler eines Pfadaufrufs */
+static USHORT perr(unsigned r)
+{
+    return r ? os2_err(r, ERROR_PATH_NOT_FOUND) : NO_ERROR;
+}
+
+/* ---- Prozess ---------------------------------------------------------- */
+
+USHORT API DOSEXIT(USHORT action, USHORT code)
+{
+    (void)action;                       /* ein Thread je Prozess (Stufe 1) */
+    F(FAPI_EXIT, code, 0, 0);
+    return 0;
+}
+
+USHORT API DOSGETVERSION(PUSHORT v)
+{
+    *v = 0x0A1E;                        /* 10.30 = OS/2 1.3                */
+    return NO_ERROR;
+}
+
+USHORT API DOSGETMACHINEMODE(PBYTE m)
+{
+    *m = 1;                             /* MODE_PROTECTED                  */
+    return NO_ERROR;
+}
+
+USHORT API DOSGETENV(PSEL env, PUSHORT cmd)
+{
+    unsigned s = F(FAPI_SEGCTL, SEG_OS2ENV, 0, 0);
+    if (!s || s >= FAPI_ERR_FIRST)
+        return ERROR_INVALID_FUNCTION;
+    *env = s;
+    *cmd = F(FAPI_SEGCTL, SEG_OS2ENV, 1, 0);
+    return NO_ERROR;
+}
+
+USHORT API DOSSCANENV(PSZ name, PSZ __far *val)
+{
+    unsigned s = F(FAPI_SEGCTL, SEG_OS2ENV, 0, 0), i, k;
+    char __far *e;
+    if (!s || s >= FAPI_ERR_FIRST)
+        return ERROR_ENVVAR_NOT_FOUND;
+    e = (char __far *)MK_FP(s, 0);
+    for (i = 0; e[i]; ) {
+        for (k = 0; name[k] && (e[i + k] | 0x20) == (name[k] | 0x20); k++)
+            ;
+        if (!name[k] && e[i + k] == '=') {
+            *val = (PSZ)(e + i + k + 1);
+            return NO_ERROR;
+        }
+        while (e[i])
+            i++;
+        i++;
+    }
+    return ERROR_ENVVAR_NOT_FOUND;
+}
+
+static struct fapi_proc pi;
+
+/* Platz des eigenen Tasks in der Prozessliste -> PID (Platz + 1) */
+static USHORT mypid(USHORT __far *parent)
+{
+    unsigned i;
+    for (i = 0; i < 128; i++) {
+        if (F(FAPI_PROC, PROC_INFO, i, OWN(&pi)))
+            break;
+        if (pi.state && (pi.flags & PROC_SELF)) {
+            *parent = pi.parent == 0xFF ? 0 : pi.parent + 1;
+            return i + 1;
+        }
+    }
+    *parent = 0;
+    return 1;
+}
+
+USHORT API DOSGETPID(PUSHORT p)        /* PIDINFO: pid, tid, pidParent    */
+{
+    USHORT par;
+    p[0] = mypid(&par);
+    p[1] = 1;
+    p[2] = par;
+    return NO_ERROR;
+}
+
+USHORT API DOSGETPPID(USHORT child, PUSHORT parent)
+{
+    if (!child || F(FAPI_PROC, PROC_INFO, child - 1, OWN(&pi)) || !pi.state)
+        return 303;                     /* ERROR_INVALID_PROCID            */
+    *parent = pi.parent == 0xFF ? 0 : pi.parent + 1;
+    return NO_ERROR;
+}
+
+static char cmdl[FAPI_ARGLEN + FAPI_PATHLEN];
+
+/* DosExecPgm: Name + Argumente (zweite Zeichenkette in args) als
+   Befehlszeile; die Umgebung erbt das Kind (env wird nicht ausgewertet,
+   docs/OS2-1X.md) */
+USHORT API DOSEXECPGM(PSZ fail, SHORT cbfail, USHORT flags, PSZ args,
+                      PSZ env, PUSHORT res, PSZ name)
+{
+    unsigned n = 0, i, r, m;
+    (void)env;
+    if (fail && cbfail > 0)
+        fail[0] = 0;
+    for (i = 0; name[i] && n < sizeof(cmdl) - 2; i++)
+        cmdl[n++] = name[i];
+    if (args) {
+        for (i = 0; args[i]; i++)       /* Programmname ueberspringen      */
+            ;
+        i++;
+        if (args[i] && args[i] != ' ')
+            cmdl[n++] = ' ';
+        for (; args[i] && n < sizeof(cmdl) - 1; i++)
+            cmdl[n++] = args[i];
+    }
+    cmdl[n] = 0;
+    m = flags == 0 ? EXEC_SYNC : flags == 4 ? EXEC_DETACH : EXEC_BG;
+    r = F(FAPI_EXECPGM, OWN(cmdl), m, 0);
+    if (r)
+        return r == EXEC_ERR_NOMEM ? ERROR_NOT_ENOUGH_MEMORY :
+               r == EXEC_ERR_FORMAT ? 193 :         /* ERROR_BAD_EXE_FORMAT */
+               r == EXEC_ERR_DLL ? 2 : ERROR_FILE_NOT_FOUND;
+    if (m == EXEC_SYNC) {
+        r = F(FAPI_QCHILDRC, 1, 0, 0);
+        res[0] = (r & 0x100) ? 1 : 0;   /* TC_EXIT / TC_HARDERROR          */
+        res[1] = r & 0xFF;
+    } else {
+        res[0] = 0;                     /* PID des Kindes kennt die FAPI   */
+        res[1] = 0;                     /* hier nicht                      */
+    }
+    return NO_ERROR;
+}
+
+USHORT API DOSERROR(USHORT f)          { (void)f; return NO_ERROR; }
+USHORT API DOSHOLDSIGNAL(USHORT f)     { (void)f; return NO_ERROR; }
+USHORT API DOSENTERCRITSEC(void)       { return NO_ERROR; }
+USHORT API DOSEXITCRITSEC(void)        { return NO_ERROR; }
+USHORT API DOSSETMAXFH(USHORT n)       { (void)n; return NO_ERROR; }
+USHORT API DOSSETVERIFY(USHORT f)      { (void)f; return NO_ERROR; }
+USHORT API DOSBUFRESET(USHORT h)       { (void)h; return NO_ERROR; }
+
+USHORT API DOSQVERIFY(PUSHORT f)
+{
+    *f = 0;
+    return NO_ERROR;
+}
+
+/* Strg+C wie bisher; die Anmeldung merkt sich nichts (Stufe 1) */
+USHORT API DOSSETSIGHANDLER(PVOID fn, PVOID __far *prev, PUSHORT pact,
+                            USHORT act, USHORT sig)
+{
+    (void)fn; (void)act; (void)sig;
+    if (prev)
+        *prev = 0;
+    if (pact)
+        *pact = 0;
+    return NO_ERROR;
+}
+
+/* Abmeldeliste: angenommen, aber nicht aufgerufen (Stufe 1) */
+USHORT API DOSEXITLIST(USHORT fn, PVOID p)
+{
+    (void)fn; (void)p;
+    return NO_ERROR;
+}
+
+USHORT API DOSSETPRTY(USHORT scope, USHORT cls, SHORT delta, USHORT id)
+{
+    (void)scope; (void)cls; (void)delta; (void)id;
+    return NO_ERROR;
+}
+
+USHORT API DOSGETPRTY(USHORT scope, PUSHORT prty, USHORT id)
+{
+    (void)scope; (void)id;
+    *prty = 0x0200;                     /* PRTYC_REGULAR, Stufe 0          */
+    return NO_ERROR;
+}
+
+/* ---- Zeit ------------------------------------------------------------- */
+
+static unsigned short dt[2];            /* FAT-Datum, -Uhrzeit             */
+
+/* Tage seit 1.1.1970 aus dem FAT-Datum */
+static unsigned days1970(unsigned d)
+{
+    static const unsigned short mon[12] =
+        { 0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334 };
+    unsigned y = 1980 + (d >> 9), m = (d >> 5) & 15, t = d & 31, n;
+    n = (y - 1970) * 365 + (y - 1969) / 4;      /* Schaltjahre davor       */
+    if (m >= 1 && m <= 12)
+        n += mon[m - 1];
+    if (m > 2 && !(y & 3))
+        n++;
+    return n + t - 1;
+}
+
+USHORT API DOSGETDATETIME(PBYTE p)
+{
+    unsigned d, t;
+    F(FAPI_GETDATETIME, OWN(dt), 0, 0);
+    d = dt[0];
+    t = dt[1];
+    p[0] = (UCHAR)(t >> 11);            /* Stunden                         */
+    p[1] = (UCHAR)((t >> 5) & 63);
+    p[2] = (UCHAR)((t & 31) * 2);
+    p[3] = 0;                           /* Hundertstel                     */
+    p[4] = (UCHAR)(d & 31);
+    p[5] = (UCHAR)((d >> 5) & 15);
+    *(PUSHORT)(p + 6) = 1980 + (d >> 9);
+    *(PUSHORT)(p + 8) = 0xFFFF;         /* Zeitzone unbekannt (-1)         */
+    p[10] = (UCHAR)((days1970(d) + 4) % 7);     /* 1.1.1970 = Donnerstag */
+    return NO_ERROR;
+}
+
+USHORT API DOSSETDATETIME(PBYTE p)
+{
+    dt[0] = ((*(PUSHORT)(p + 6) - 1980) << 9) | (p[5] << 5) | p[4];
+    dt[1] = (p[0] << 11) | (p[1] << 5) | (p[2] >> 1);
+    return F(FAPI_SETDATETIME, OWN(dt), 0, 0) ? ERROR_INVALID_PARAMETER : NO_ERROR;
+}
+
+USHORT API DOSSLEEP(ULONG ms)
+{
+    if (!ms)
+        F(FAPI_YIELD, 0, 0, 0);
+    while (ms) {
+        unsigned n = ms > 30000 ? 30000 : (unsigned)ms;
+        if (F(FAPI_SLEEP, n, 0, 0) == FAPI_ERR_INTR)
+            return ERROR_INTERRUPT;
+        ms -= n;
+    }
+    return NO_ERROR;
+}
+
+USHORT API DOSBEEP(USHORT hz, USHORT ms)
+{
+    if (hz < 37 || hz > 32767)
+        return 395;                     /* ERROR_INVALID_FREQUENCY         */
+    F(FAPI_BEEP, hz, ms, 0);
+    return NO_ERROR;
+}
+
+/* ---- Infosegmente ----------------------------------------------------- */
+
+/* Globales und lokales Infosegment: je Prozess zwei eigene Segmente,
+   bei jedem DosGetInfoSeg neu gefuellt (bei OS/2 laufen sie selbst mit
+   - Programme, die die Uhr dort beobachten, sehen nur den Stand des
+   letzten Aufrufs; docs/OS2-1X.md) */
+static SEL gseg, lseg;
+
+static void fill_info(void)
+{
+    unsigned char __far *g = (unsigned char __far *)MK_FP(gseg, 0);
+    unsigned short __far *l = (unsigned short __far *)MK_FP(lseg, 0);
+    unsigned d, t, i;
+    unsigned long s;
+    USHORT par;
+    F(FAPI_GETDATETIME, OWN(dt), 0, 0);
+    d = dt[0];
+    t = dt[1];
+    for (i = 0; i < 64; i++)
+        g[i] = 0;
+    s = mul16(days1970(d), 43200U) << 1;        /* Sekunden seit 1970     */
+    s += mul16(t >> 11, 3600) + ((t >> 5) & 63) * 60 + (t & 31) * 2;
+    *(unsigned long __far *)g = s;
+    g[8] = (UCHAR)(t >> 11);
+    g[9] = (UCHAR)((t >> 5) & 63);
+    g[10] = (UCHAR)((t & 31) * 2);
+    *(unsigned short __far *)(g + 12) = 0xFFFF;  /* Zeitzone              */
+    *(unsigned short __far *)(g + 14) = 550;     /* Takt 55,0 ms (1/10 ms) */
+    g[16] = (UCHAR)(d & 31);
+    g[17] = (UCHAR)((d >> 5) & 15);
+    *(unsigned short __far *)(g + 18) = 1980 + (d >> 9);
+    g[20] = (UCHAR)((days1970(d) + 4) % 7);
+    g[21] = 10;                         /* Version 10.30                   */
+    g[22] = 30;
+    g[24] = 0;                          /* sgCurrent                       */
+    g[25] = 32;                         /* sgMax                           */
+    g[26] = 3;                          /* cHugeShift (SEG_HUGE: Abstand 8) */
+    g[27] = 1;                          /* nur Protected Mode              */
+    *(unsigned short __far *)(g + 32) = 32;      /* Zeitscheibe min, max  */
+    *(unsigned short __far *)(g + 34) = 32;
+    *(unsigned short __far *)(g + 36) = F(FAPI_QCURDISK, 0, 0, 0) + 1;  /* Start-LW (Naeherung) */
+    l[0] = mypid(&par);                 /* pidCurrent                      */
+    l[1] = par;
+    l[2] = 0x0200;                      /* Prioritaet                      */
+    l[3] = 1;                           /* tidCurrent                      */
+    l[4] = 0;                           /* sgCurrent                       */
+    l[5] = 0;                           /* rfProcStatus                    */
+    l[6] = 1;                           /* fForeground                     */
+    l[7] = 0;                           /* typeProcess: Vollbild           */
+    l[8] = F(FAPI_SEGCTL, SEG_OS2ENV, 0, 0);
+    l[9] = F(FAPI_SEGCTL, SEG_OS2ENV, 1, 0);
+}
+
+USHORT API DOSGETINFOSEG(PSEL g, PSEL l)
+{
+    if (!gseg) {
+        gseg = F(FAPI_ALLOCSEG, 64, 0, 0);
+        lseg = F(FAPI_ALLOCSEG, 32, 0, 0);
+        if (gseg >= FAPI_ERR_FIRST || lseg >= FAPI_ERR_FIRST) {
+            gseg = lseg = 0;
+            return ERROR_NOT_ENOUGH_MEMORY;
+        }
+    }
+    fill_info();
+    *g = gseg;
+    *l = lseg;
+    return NO_ERROR;
+}
+
+/* ---- Speicher --------------------------------------------------------- */
+
+USHORT API DOSALLOCSEG(USHORT size, PSEL sel, USHORT flags)
+{
+    unsigned s = F(FAPI_ALLOCSEG, size, 0, 0);
+    (void)flags;
+    if (s >= FAPI_ERR_FIRST)
+        return ERROR_NOT_ENOUGH_MEMORY;
+    *sel = s;
+    return NO_ERROR;
+}
+
+USHORT API DOSREALLOCSEG(USHORT size, SEL sel)
+{
+    return F(FAPI_SEGCTL, SEG_REALLOC, sel, size) ? ERROR_NOT_ENOUGH_MEMORY : NO_ERROR;
+}
+
+USHORT API DOSFREESEG(SEL sel)
+{
+    return F(FAPI_FREESEG, sel, 0, 0) ? 5 : NO_ERROR;  /* ERROR_ACCESS_DENIED */
+}
+
+USHORT API DOSALLOCHUGE(USHORT nseg, USHORT part, PSEL sel, USHORT maxseg,
+                        USHORT flags)
+{
+    unsigned n = (nseg << 8) + ((part + 255U) >> 8), s;
+    (void)maxseg; (void)flags;
+    if (!part && !nseg)
+        return ERROR_INVALID_PARAMETER;
+    if (!part)
+        n = nseg << 8;
+    if (nseg > 255)
+        return ERROR_NOT_ENOUGH_MEMORY;
+    s = F(FAPI_SEGCTL, SEG_HUGE, n, 0);
+    if (!s || s >= FAPI_ERR_FIRST)
+        return ERROR_NOT_ENOUGH_MEMORY;
+    *sel = s;
+    return NO_ERROR;
+}
+
+USHORT API DOSGETHUGESHIFT(PUSHORT sh)
+{
+    *sh = 3;                            /* Abstand 8 wie SEG_HUGE          */
+    return NO_ERROR;
+}
+
+USHORT API DOSCREATECSALIAS(SEL ds, PSEL cs)
+{
+    unsigned s = F(FAPI_SEGCTL, SEG_ALIAS, ds, 1);
+    if (!s || s >= FAPI_ERR_FIRST)
+        return ERROR_INVALID_SEGMENT_NUMBER;
+    *cs = s;
+    return NO_ERROR;
+}
+
+static struct fapi_segdesc sd;
+
+USHORT API DOSSIZESEG(SEL sel, PULONG size)
+{
+    if (F(FAPI_SEGCTL, SEG_GETDESC, sel, OWN(&sd)))
+        return ERROR_INVALID_SEGMENT_NUMBER;
+    *size = sd.limit + 1;
+    return NO_ERROR;
+}
+
+USHORT API DOSLOCKSEG(SEL s)   { (void)s; return NO_ERROR; }
+USHORT API DOSUNLOCKSEG(SEL s) { (void)s; return NO_ERROR; }
+
+static struct fapi_meminfo mi;
+
+USHORT API DOSMEMAVAIL(PULONG n)
+{
+    F(FAPI_MEMINFO, OWN(&mi), sizeof(mi), 0);
+    *n = mi.free_kb32 << 10;
+    return NO_ERROR;
+}
+
+/* ---- Dateien ---------------------------------------------------------- */
+
+/* DosOpen: Aktion (fsOpenFlags) Bit 0-3 wenn vorhanden 0 Fehler,
+   1 oeffnen, 2 ersetzen; Bit 4-7 wenn nicht vorhanden 0 Fehler,
+   1 anlegen. Modus Bit 0-2 Zugriff (0 lesen, 1 schreiben, 2 beides),
+   Bit 4-6 Freigabe wie OPEN_DENY*. pact: 1 da, 2 angelegt, 3 ersetzt */
+static unsigned long nsz;
+
+USHORT API DOSOPEN(PSZ name, PUSHORT ph, PUSHORT pact, ULONG size,
+                   USHORT attr, USHORT oflag, USHORT omode, ULONG rsv)
+{
+    unsigned share = omode & OPEN_SHARE_MASK, h, act;
+    unsigned s = FP_SEG(name), o = FP_OFF(name);
+    (void)attr; (void)rsv;
+    if (omode & 0x8000)                 /* DASD: Laufwerk als Ganzes       */
+        return ERROR_ACCESS_DENIED;
+    h = fx(FAPI_OPEN, s, o, ((omode & 7) ? OPEN_RW : OPEN_READ) | share, 0);
+    if (h < FAPI_ERR_FIRST) {
+        switch (oflag & 15) {
+        case 1:
+            *ph = h;
+            *pact = 1;
+            return NO_ERROR;
+        case 2:
+            F(FAPI_CLOSE, h, 0, 0);
+            act = 3;
+            break;
+        default:
+            F(FAPI_CLOSE, h, 0, 0);
+            return ERROR_OPEN_FAILED;
+        }
+    } else if (h != FAPI_ERROR) {
+        return os2_err(h, ERROR_OPEN_FAILED);
+    } else if (!(oflag & 0xF0)) {
+        return ERROR_OPEN_FAILED;
+    } else {
+        act = 2;
+    }
+    h = fx(FAPI_CREATE, s, o, share, 0);
+    if (h >= FAPI_ERR_FIRST)
+        return os2_err(h, ERROR_PATH_NOT_FOUND);
+    if (size) {
+        nsz = size;
+        F(FAPI_NEWSIZE, h, OWN(&nsz), 0);
+    }
+    *ph = h;
+    *pact = act;
+    return NO_ERROR;
+}
+
+USHORT API DOSCLOSE(USHORT h)
+{
+    return F(FAPI_CLOSE, h, 0, 0) ? ERROR_INVALID_HANDLE : NO_ERROR;
+}
+
+/* Lesen/Schreiben in Stuecken bis 7FFFh (FAPI-Grenze) */
+USHORT API DOSREAD(USHORT h, PVOID buf, USHORT cb, PUSHORT got)
+{
+    unsigned s = FP_SEG(buf), o = FP_OFF(buf), n = 0, r, k;
+    while (n < cb) {
+        k = cb - n > 0x7FFF ? 0x7FFF : cb - n;
+        r = fx(FAPI_READ, s, h, o + n, k);
+        if (r >= FAPI_ERR_FIRST) {
+            if (n)
+                break;
+            *got = 0;
+            return os2_err(r, ERROR_INVALID_HANDLE);
+        }
+        n += r;
+        if (r < k)
+            break;
+    }
+    *got = n;
+    return NO_ERROR;
+}
+
+USHORT API DOSWRITE(USHORT h, PVOID buf, USHORT cb, PUSHORT put)
+{
+    unsigned s = FP_SEG(buf), o = FP_OFF(buf), n = 0, r, k;
+    while (n < cb) {
+        k = cb - n > 0x7FFF ? 0x7FFF : cb - n;
+        r = fx(FAPI_WRITE, s, h, o + n, k);
+        if (r >= FAPI_ERR_FIRST) {
+            *put = n;
+            return n ? NO_ERROR : os2_err(r, ERROR_INVALID_HANDLE);
+        }
+        n += r;
+        if (r < k)
+            break;
+    }
+    *put = n;
+    return NO_ERROR;
+}
+
+static unsigned long fpos;
+
+USHORT API DOSCHGFILEPTR(USHORT h, LONG dist, USHORT how, PULONG np)
+{
+    if (how > 2)
+        return 1;                       /* ERROR_INVALID_FUNCTION          */
+    fpos = dist;
+    if (F(FAPI_SEEK, h, OWN(&fpos), how))
+        return 132;                     /* ERROR_SEEK_ON_DEVICE            */
+    if (np)
+        *np = fpos;
+    return NO_ERROR;
+}
+
+USHORT API DOSNEWSIZE(USHORT h, ULONG size)
+{
+    unsigned r;
+    nsz = size;
+    r = F(FAPI_NEWSIZE, h, OWN(&nsz), 0);
+    return r ? os2_err(r, ERROR_ACCESS_DENIED) : NO_ERROR;
+}
+
+USHORT API DOSDUPHANDLE(USHORT h, PUSHORT nh)
+{
+    unsigned r;
+    if (*nh == 0xFFFF) {
+        r = F(FAPI_DUP, h, 0, 0);
+        if (r >= FAPI_ERR_FIRST)
+            return ERROR_TOO_MANY_OPEN_FILES;
+        *nh = r;
+        return NO_ERROR;
+    }
+    if (*nh > 2)                        /* FAPI legt nur 0-2 um            */
+        return ERROR_INVALID_HANDLE;
+    return F(FAPI_DUP2, h, *nh, 0) ? ERROR_INVALID_HANDLE : NO_ERROR;
+}
+
+/* Art: 0 Datei, 1 Geraet, 2 Pipe; Geraeteattribut wie OS/2 (Konsole
+   8083h: Zeichengeraet, Standardein- und -ausgabe) */
+USHORT API DOSQHANDTYPE(USHORT h, PUSHORT type, PUSHORT attr)
+{
+    unsigned r = F(FAPI_QHANDTYPE, h, 0, 0);
+    switch (r) {
+    case HT_FILE:    *type = 0; *attr = 0; break;
+    case HT_PIPE:    *type = 2; *attr = 0; break;
+    case HT_CONSOLE: *type = 1; *attr = 0x8083; break;
+    case HT_DEVICE:  *type = 1; *attr = 0x8080; break;
+    case HT_DRIVE:   *type = 0; *attr = 0; break;
+    default:         return ERROR_INVALID_HANDLE;
+    }
+    return NO_ERROR;
+}
+
+USHORT API DOSDELETE(PSZ name, ULONG rsv)
+{
+    (void)rsv;
+    return perr(fx(FAPI_DELETE, FP_SEG(name), FP_OFF(name), 0, 0));
+}
+
+USHORT API DOSMKDIR(PSZ name, ULONG rsv)
+{
+    (void)rsv;
+    return perr(fx(FAPI_MKDIR, FP_SEG(name), FP_OFF(name), 0, 0));
+}
+
+USHORT API DOSRMDIR(PSZ name, ULONG rsv)
+{
+    (void)rsv;
+    return perr(fx(FAPI_RMDIR, FP_SEG(name), FP_OFF(name), 0, 0));
+}
+
+USHORT API DOSCHDIR(PSZ name, ULONG rsv)
+{
+    (void)rsv;
+    return perr(fx(FAPI_CHDIR, FP_SEG(name), FP_OFF(name), 0, 0));
+}
+
+USHORT API DOSMOVE(PSZ from, PSZ to, ULONG rsv)
+{
+    (void)rsv;
+    if (getstr(path1, from, sizeof(path1)) || getstr(path2, to, sizeof(path2)))
+        return 206;                     /* ERROR_FILENAME_EXCED_RANGE      */
+    return perr(F(FAPI_MOVE, OWN(path1), OWN(path2), 0));
+}
+
+USHORT API DOSSELECTDISK(USHORT d)
+{
+    return d && !F(FAPI_SELECTDISK, d - 1, 0, 0) ? NO_ERROR : ERROR_INVALID_DRIVE;
+}
+
+static char cwd[FAPI_CURDIRLEN];
+
+USHORT API DOSQCURDISK(PUSHORT d, PULONG map)
+{
+    unsigned i;
+    unsigned long m = 0;
+    *d = F(FAPI_QCURDISK, 0, 0, 0) + 1;
+    for (i = 0; i < 26; i++)            /* Laufwerk da = Verzeichnis lesbar */
+        if (!F(FAPI_QCURDIR, OWN(cwd), i + 1, 0))
+            m |= 1UL << i;
+    *map = m;
+    return NO_ERROR;
+}
+
+/* Verzeichnis ohne "X:\" wie bei OS/2 */
+USHORT API DOSQCURDIR(USHORT d, PBYTE buf, PUSHORT cb)
+{
+    unsigned n, i;
+    if (F(FAPI_QCURDIR, OWN(cwd), d, 0))
+        return ERROR_INVALID_DRIVE;
+    n = os2_strlen(cwd + 3);
+    if (*cb < n + 1) {
+        *cb = n + 1;
+        return ERROR_BUFFER_OVERFLOW;
+    }
+    for (i = 0; i <= n; i++)
+        buf[i] = cwd[3 + i];
+    return NO_ERROR;
+}
+
+/* ---- Verzeichnisse durchsuchen ---------------------------------------- */
+
+/* FILEFINDBUF (36 Byte): Datum/Zeit Anlage, Zugriff, Schreiben;
+   Groesse, belegt; Attribut; Namenslaenge; Name[13] */
+#define NFIND 4
+static struct find {
+    unsigned char used, attr;
+    unsigned next;                      /* naechste Nummer fuer FINDENTRY  */
+    char dir[FAPI_PATHLEN];             /* "" = aktuelles                  */
+    char pat[13];
+} fs[NFIND];
+static struct fapi_dirent_s de;
+
+static unsigned char up(unsigned char c)
+{
+    return c >= 'a' && c <= 'z' ? c - 32 : c;
+}
+
+/* Muster mit * und ? (Gross/klein egal); "*.*" passt auch ohne Punkt */
+static int match(const char *p, const char *n)
+{
+    while (*p) {
+        if (*p == '*') {
+            p++;
+            if (!*p)
+                return 1;
+            for (; *n; n++)
+                if (match(p, n))
+                    return 1;
+            return !*n && match(p, n) ? 1 : 0;
+        }
+        if (!*n) {                      /* "X.*" / "X.?" passt auf "X"     */
+            if (*p == '.')
+                p++;
+            while (*p == '*' || *p == '?')
+                p++;
+            return !*p;
+        }
+        if (*p != '?' && up(*p) != up(*n))
+            return 0;
+        p++;
+        n++;
+    }
+    return !*n;
+}
+
+static int find_one(struct find *f, PBYTE buf)
+{
+    const char *nm;
+    unsigned i, a;
+    for (;;) {
+        if (F(FAPI_FINDENTRY, OWN(&de), f->next | FIND_SNAME,
+              f->dir[0] ? OWN(f->dir) : 0))
+            return 0;
+        f->next++;
+        nm = de.sname[0] ? de.sname : de.name;
+        if (nm[0] == '.' && (!nm[1] || (nm[1] == '.' && !nm[2])) && !(f->attr & 0x10))
+            continue;
+        a = de.attr & 0x3F;
+        if ((a & 0x16) & ~f->attr)      /* versteckt/System/Verz. nur auf Wunsch */
+            continue;
+        if (!match(f->pat, nm) && !match(f->pat, de.name))
+            continue;
+        for (i = 0; i < 12; i++)
+            buf[i] = 0;
+        *(PUSHORT)(buf + 8) = de.date;
+        *(PUSHORT)(buf + 10) = de.time;
+        *(PULONG)(buf + 12) = de.size;
+        *(PULONG)(buf + 16) = (de.size + 511) & ~511UL;
+        *(PUSHORT)(buf + 20) = a;
+        for (i = 0; nm[i] && i < 12; i++)
+            buf[23 + i] = nm[i];
+        buf[23 + i] = 0;
+        buf[22] = (UCHAR)i;
+        return 1;
+    }
+}
+
+static USHORT find_more(struct find *f, PBYTE buf, USHORT cb, PUSHORT cnt)
+{
+    unsigned n = 0, want = *cnt;
+    while (n < want && cb >= 36 && find_one(f, buf)) {
+        buf += 36;
+        cb -= 36;
+        n++;
+    }
+    *cnt = n;
+    return n ? NO_ERROR : ERROR_NO_MORE_FILES;
+}
+
+USHORT API DOSFINDFIRST(PSZ spec, PUSHORT hdir, USHORT attr, PBYTE buf,
+                        USHORT cb, PUSHORT cnt, ULONG rsv)
+{
+    struct find *f;
+    unsigned i, k = 0, h = *hdir;
+    (void)rsv;
+    if (h == 0xFFFF) {                  /* HDIR_CREATE                     */
+        for (h = 2; h <= NFIND && fs[h - 1].used; h++)
+            ;
+        if (h > NFIND)
+            return 113;                 /* ERROR_NO_MORE_SEARCH_HANDLES    */
+    } else if (h != 1)                  /* HDIR_SYSTEM                     */
+        return 6;
+    f = &fs[h - 1];
+    if (getstr(f->dir, spec, sizeof(f->dir)))
+        return 206;
+    for (i = 0; f->dir[i]; i++)
+        if (f->dir[i] == '\\' || f->dir[i] == '/' || f->dir[i] == ':')
+            k = i + 1;
+    for (i = 0; f->dir[k + i] && i < 12; i++)
+        f->pat[i] = f->dir[k + i];
+    f->pat[i] = 0;
+    if (k > 1 && (f->dir[k - 1] == '\\' || f->dir[k - 1] == '/') && f->dir[k - 2] != ':')
+        k--;                            /* "\X\*.*" -> "\X", "C:\*" bleibt */
+    f->dir[k] = 0;
+    f->attr = (UCHAR)attr;
+    f->next = 0;
+    f->used = 1;
+    *hdir = h;
+    if (find_more(f, buf, cb, cnt)) {
+        f->used = 0;
+        return ERROR_NO_MORE_FILES;     /* Anfang: nichts gefunden         */
+    }
+    return NO_ERROR;
+}
+
+USHORT API DOSFINDNEXT(USHORT h, PBYTE buf, USHORT cb, PUSHORT cnt)
+{
+    if (!h || h > NFIND || !fs[h - 1].used)
+        return 6;                       /* ERROR_INVALID_HANDLE            */
+    return find_more(&fs[h - 1], buf, cb, cnt);
+}
+
+USHORT API DOSFINDCLOSE(USHORT h)
+{
+    if (!h || h > NFIND || !fs[h - 1].used)
+        return 6;
+    fs[h - 1].used = 0;
+    return NO_ERROR;
+}
+
+/* Eintrag zu einem Pfad suchen (DosQFileMode, DosQPathInfo) */
+static int stat_path(PSZ name)
+{
+    static struct find q;
+    static unsigned char b[36];
+    unsigned i, k = 0;
+    if (getstr(q.dir, name, sizeof(q.dir)))
+        return 0;
+    for (i = 0; q.dir[i]; i++)
+        if (q.dir[i] == '\\' || q.dir[i] == '/' || q.dir[i] == ':')
+            k = i + 1;
+    for (i = 0; q.dir[k + i] && i < 12; i++)
+        q.pat[i] = q.dir[k + i];
+    q.pat[i] = 0;
+    if (!q.pat[0])
+        return 0;
+    if (k > 1 && (q.dir[k - 1] == '\\' || q.dir[k - 1] == '/') && q.dir[k - 2] != ':')
+        k--;
+    q.dir[k] = 0;
+    q.attr = 0x16;
+    q.next = 0;
+    return find_one(&q, (PBYTE)b);
+}
+
+USHORT API DOSQFILEMODE(PSZ name, PUSHORT attr, ULONG rsv)
+{
+    (void)rsv;
+    if (!stat_path(name))
+        return ERROR_FILE_NOT_FOUND;
+    *attr = de.attr & 0x3F;
+    return NO_ERROR;
+}
+
+static struct fapi_finfo fi;
+
+USHORT API DOSSETFILEMODE(PSZ name, USHORT attr, ULONG rsv)
+{
+    (void)rsv;
+    if (getstr(path1, name, sizeof(path1)))
+        return 206;
+    fi.mask = 1;
+    fi.attr = attr & 0x27;
+    return perr(F(FAPI_SETFINFO, OWN(path1), OWN(&fi), 0));
+}
+
+/* FILESTATUS (22 Byte) */
+static void put_status(PBYTE p, unsigned date, unsigned time, unsigned long size,
+                       unsigned attr)
+{
+    unsigned i;
+    for (i = 0; i < 3; i++) {
+        *(PUSHORT)(p + 4 * i) = date;
+        *(PUSHORT)(p + 4 * i + 2) = time;
+    }
+    *(PULONG)(p + 12) = size;
+    *(PULONG)(p + 16) = (size + 511) & ~511UL;
+    *(PUSHORT)(p + 20) = attr;
+}
+
+USHORT API DOSQPATHINFO(PSZ name, USHORT lvl, PBYTE buf, USHORT cb, ULONG rsv)
+{
+    (void)rsv;
+    if (lvl != 1)
+        return ERROR_INVALID_LEVEL;
+    if (cb < 22)
+        return ERROR_BUFFER_OVERFLOW;
+    if (!stat_path(name))
+        return ERROR_FILE_NOT_FOUND;
+    put_status(buf, de.date, de.time, de.size, de.attr & 0x3F);
+    return NO_ERROR;
+}
+
+/* Ueber das Handle kennt die FAPI weder Datum noch Namen: Groesse ueber
+   DosSeek, Datum = jetzt (Stufe 1) */
+USHORT API DOSQFILEINFO(USHORT h, USHORT lvl, PBYTE buf, USHORT cb)
+{
+    unsigned long here;
+    if (lvl != 1)
+        return ERROR_INVALID_LEVEL;
+    if (cb < 22)
+        return ERROR_BUFFER_OVERFLOW;
+    fpos = 0;
+    if (F(FAPI_SEEK, h, OWN(&fpos), 1)) {
+        put_status(buf, 0, 0, 0, 0);    /* Geraet                          */
+        return NO_ERROR;
+    }
+    here = fpos;
+    fpos = 0;
+    F(FAPI_SEEK, h, OWN(&fpos), 2);
+    nsz = fpos;
+    fpos = here;
+    F(FAPI_SEEK, h, OWN(&fpos), 0);
+    F(FAPI_GETDATETIME, OWN(dt), 0, 0);
+    put_status(buf, dt[0], dt[1], nsz, 0);
+    return NO_ERROR;
+}
+
+static unsigned long fre[2];
+static struct fapi_fsinfo fsi;
+static struct fapi_label lab;
+
+/* Stufe 1: FSALLOCATE ueber Sektoren zu 512 Byte; Stufe 2: Bezeichnung */
+USHORT API DOSQFSINFO(USHORT d, USHORT lvl, PBYTE buf, USHORT cb)
+{
+    unsigned i;
+    if (!d)
+        d = F(FAPI_QCURDISK, 0, 0, 0) + 1;
+    if (lvl == 1) {
+        if (cb < 18)
+            return ERROR_BUFFER_OVERFLOW;
+        if (F(FAPI_QFSINFO, d - 1, OWN(&fsi), 0))
+            return ERROR_INVALID_DRIVE;
+        if (F(FAPI_FREESPACE, (d - 1) | FREESPACE_KB, OWN(fre), 0) >= FAPI_ERR_FIRST)
+            fre[1] = 0;
+        *(PULONG)buf = 0;
+        *(PULONG)(buf + 4) = 2;         /* 2 Sektoren je Einheit = 1 KB    */
+        *(PULONG)(buf + 8) = fsi.bsize == 512 ? fsi.sectors >> 1 : fsi.sectors;
+        *(PULONG)(buf + 12) = fre[1];
+        *(PUSHORT)(buf + 16) = 512;
+        return NO_ERROR;
+    }
+    if (lvl == 2) {                     /* FSINFO: Datum, Zeit, Laenge, Name */
+        if (cb < 17)
+            return ERROR_BUFFER_OVERFLOW;
+        if (F(FAPI_LABEL, d - 1, OWN(&lab), 0))
+            lab.label[0] = 0;
+        for (i = 0; i < 4; i++)
+            buf[i] = 0;
+        for (i = 0; lab.label[i] && i < 11; i++)
+            buf[5 + i] = lab.label[i];
+        buf[5 + i] = 0;
+        buf[4] = (UCHAR)i;
+        return NO_ERROR;
+    }
+    return ERROR_INVALID_LEVEL;
+}
+
+/* ---- Landessprache, Module -------------------------------------------- */
+
+USHORT API DOSGETCP(USHORT cb, PUSHORT cp, PUSHORT got)
+{
+    unsigned n = 0, i, c;
+    if (cb < 2)
+        return ERROR_BUFFER_OVERFLOW;
+    cp[n++] = F(FAPI_CODEPAGE, 0, 0, 0);        /* aktive zuerst          */
+    for (i = 0; n < cb / 2; i++) {
+        c = F(FAPI_CODEPAGE, 0xFFFF, i, 0);
+        if (!c || c >= FAPI_ERR_FIRST)
+            break;
+        if (c != cp[0])
+            cp[n++] = c;
+    }
+    *got = n * 2;
+    return NO_ERROR;
+}
+
+USHORT API DOSGETRESOURCE(USHORT mod, USHORT type, USHORT id, PSEL sel)
+{
+    unsigned s = F(FAPI_GETRES, mod, type, id);
+    if (!s || s >= FAPI_ERR_FIRST)
+        return 1609;                    /* ERROR_INVALID_RESOURCE ... (1.x: 87) */
+    *sel = s;
+    return NO_ERROR;
+}
+
+USHORT API DOSGETMODHANDLE(PSZ name, PUSHORT h)
+{
+    unsigned r;
+    if (getstr(path1, name, 9))
+        return 123;                     /* ERROR_INVALID_NAME              */
+    r = F(FAPI_GETMOD, OWN(path1), 0, 0);
+    if (!r || r >= FAPI_ERR_FIRST)
+        return 126;                     /* ERROR_MOD_NOT_FOUND             */
+    *h = r;
+    return NO_ERROR;
+}
