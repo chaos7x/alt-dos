@@ -861,6 +861,23 @@ Umgesetzt, Abweichungen vom Plan in Klammern:
   durch Zerlegen von MSD. „Non MS-DOS 6.22“ bleibt: es ist kein MS-DOS
   (ein verstecktes `IO.SYS` im Stamm ändert daran nichts; woran MSD es
   festmacht, ist offen).
+- „Non MS-DOS 6.22“ weiter verfolgt (21.12.2026, Wunsch des Nutzers):
+  Echtes MS-DOS 6.22 als Box-Kern (`MKDOSIMG`, `DOS_KERNEL=`) zeigt in
+  derselben Box „MS-DOS 6.22“ – es liegt also am Box-Kern. Die Aufrufe
+  beider Kerne nebeneinander mitgeschrieben und die Antworten verglichen
+  (eigene Prüfprogramme, nicht durch Zerlegen): MSD entscheidet vor
+  21h 52h. Dabei drei Abweichungen von MS-DOS gefunden und behoben
+  (`atdoscm/kern.c`, `file.c`): 21h 3001h meldete BH FFh statt 00h (AL
+  war beim Prüfen schon überschrieben), 4400h gibt jetzt wie MS-DOS
+  AX = DX zurück, 65h 02h/04h/05h/06h/07h (Großbuchstaben-, Namens-,
+  Trennzeichen-, Sortier- und DBCS-Tabelle, Codepage 437) fehlten ganz
+  (CF, Fehler 1) – jetzt Kennung + Fernzeiger wie MS-DOS, AX = 437, auch
+  bei 65h 01h. MSD bleibt trotzdem bei „Non“. Ausgeschlossen: Versions-
+  antworten (30h/3306h), Startlaufwerk, Text „MS-DOS“ im Kern, erster
+  MCB „SD“, Felder der Liste der Listen (−0Ch und ab +34h wie MS-DOS),
+  Segment der Liste, lange Namen (71h), VER von COMMAND.COM (bestimmt
+  nur die Zeile „OEM Version String“; FreeCOM liefert dort nichts).
+  Geprüft QEMU und 86Box n386.
 
 Geprüft mit einem eigenen Testprogramm (alle obigen Aufrufe, 4409h
 für C:–Z:, CDS-Flags) gegen einen Samba-Testserver (Freigabe und

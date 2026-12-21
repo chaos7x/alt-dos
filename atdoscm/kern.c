@@ -421,6 +421,49 @@ static void country_fn(struct frame __far *f)
     f->ax = 49;
 }
 
+/* ---- NLS-Tabellen fuer 65h 02h/04h-07h (Codepage 437, Land 049) ------
+   wie MS-DOS 6.22: der Puffer bekommt Kennung + Fernzeiger (5 Byte), die
+   Tabellen beginnen mit ihrer Laenge. MSD 2.11 haelt einen DOS-Kern, der
+   65h 06h nicht kennt, fuer "Non MS-DOS"; Programme mit eigener
+   Sortierung (z. B. Laufzeitsysteme von Microsoft C) lesen sie ebenso. */
+static u8 nls_up[2 + 128];              /* 02h Grossbuchstaben, 04h Namen */
+static u8 nls_coll[2 + 256];            /* 06h Sortierfolge              */
+static const u8 nls_term[2 + 22] = {    /* 05h Zeichen, die Namen enden  */
+    22, 0, 1, 0x00, 0xFF, 0, 0x00, 0x20, 2, 14,
+    '.', '"', '/', '\\', '[', ']', ':', '|', '<', '>', '+', '=', ';', ','
+};
+static const u8 nls_dbcs[4] = { 0, 0, 0, 0 };   /* 07h: keine DBCS     */
+/* Codepage 437 ab 80h: Grossbuchstabe bzw. Sortierbuchstabe, 0 = gleich */
+static const u8 up_hi[40] = {
+    0x80, 0x9A, 0x45, 0x41, 0x8E, 0x41, 0x8F, 0x80,
+    0x45, 0x45, 0x45, 0x49, 0x49, 0x49, 0x8E, 0x8F,
+    0x90, 0x92, 0x92, 0x4F, 0x99, 0x4F, 0x55, 0x55,
+    0x59, 0x99, 0x9A, 0, 0, 0, 0, 0,
+    0x41, 0x49, 0x4F, 0x55, 0xA5, 0xA5, 0, 0
+};
+static const u8 co_hi[40] = {
+    0x43, 0x55, 0x45, 0x41, 0x41, 0x41, 0x41, 0x43,
+    0x45, 0x45, 0x45, 0x49, 0x49, 0x49, 0x41, 0x41,
+    0x45, 0x41, 0x41, 0x4F, 0x4F, 0x4F, 0x55, 0x55,
+    0x59, 0x4F, 0x55, 0x24, 0x24, 0x24, 0x24, 0x24,
+    0x41, 0x49, 0x4F, 0x55, 0x4E, 0x4E, 0, 0
+};
+
+static void nls_init(void)
+{
+    unsigned i;
+    if (nls_up[0])
+        return;
+    nls_up[0] = 128;
+    nls_coll[1] = 1;                    /* 256                            */
+    for (i = 0; i < 128; i++)
+        nls_up[2 + i] = (u8)(i < 40 && up_hi[i] ? up_hi[i] : 0x80 + i);
+    for (i = 0; i < 256; i++)
+        nls_coll[2 + i] = (u8)(i >= 'a' && i <= 'z' ? i - 32 :
+                               i >= 0x80 && i < 0xA8 && co_hi[i - 0x80] ? co_hi[i - 0x80] :
+                               i == 0xE1 ? 'S' : i);
+}
+
 /* ---- Verteiler ---------------------------------------------------------- */
 /* INT 21h 00h aus Code, dessen CS nicht der aktuelle PSP ist: MS-DOS
    (CTRLC.ASM reset_environment, ThisPDB = CS) macht dann einen Ruecksprung
@@ -548,8 +591,8 @@ struct frame __far *int21_c(struct frame __far *f)
         u16 v = cur_psp() ? W(cur_psp(), 0x40) : 0;     /* INIT: kein PSP */
         if (!v)
             v = 0x1606;
-        f->ax = v;
-        f->bx = AL(f) == 1 ? 0 : 0xFF00;    /* OEM FFh wie MS-DOS        */
+        f->bx = AL(f) == 1 ? 0 : 0xFF00;    /* OEM FFh wie MS-DOS; AL 1:  */
+        f->ax = v;                          /* BH Merker (0: nicht im ROM) */
         f->cx = 0;
         break;
     }
@@ -657,7 +700,21 @@ struct frame __far *int21_c(struct frame __far *f)
             for (i = 0; i < n; i++)
                 B(f->es, f->di + i) = ci[i];
             f->cx = n;
-            f->ax = 49;
+            f->ax = 437;                /* wie MS-DOS 6.22: Codepage      */
+        } else if (AL(f) >= 0x02 && AL(f) <= 0x07 && AL(f) != 0x03) {
+            const u8 *t;
+            if (f->cx < 5) {
+                set_err(f, E_FUNC);
+                break;
+            }
+            nls_init();
+            t = AL(f) == 0x05 ? nls_term : AL(f) == 0x06 ? nls_coll :
+                AL(f) == 0x07 ? nls_dbcs : nls_up;
+            B(f->es, f->di) = AL(f);
+            W(f->es, f->di + 1) = (u16)t;
+            W(f->es, f->di + 3) = kseg;
+            f->cx = 5;
+            f->ax = 437;
         } else if (AL(f) == 0x20) {            /* Zeichen DL gross              */
             if (DL(f) >= 'a' && DL(f) <= 'z')
                 DL(f) -= 32;
