@@ -55,6 +55,7 @@ Nur Dateinamen und Zweck – kein Code von OS/2 (nicht freigegeben).
 | VTOUCH.SYS    | Berührungsbildschirm            | –                                   |
 | –             | Sound Blaster, AdLib, AWE, MPU-401 | v86.c: vsb, opl_*, emu_*, mpu_* (OS/2 2.0 hatte keinen Ton-VDD; MMPM/2 kam später) |
 | COMDD/LPTDD.SYS | DOS-Treiber in der Box für COM/LPT | ATBOX.SYS (ATIN$/ATOUT$/ATERR$, EMMXXXX0) |
+| VNETBIOS.SYS (LAN-Server-Zusatz) | NetBIOS INT 5Ch | VNETBIOS.SYS (21.12.2026, `docs/NETBIOS-BOX.md`) |
 
 ## PIC, Zeitgeber und CMOS als Module? (Abwägung, 19.11.2026)
 

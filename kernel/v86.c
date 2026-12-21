@@ -2989,6 +2989,9 @@ static void svc(int n, struct v86_frame *f, int t)
             DX = (unsigned)kf_box_ctl(BOX_DRIVES, 1);
         }
         break;
+    default:                                    /* sonst ein Modul, das den */
+        vdd_svc_int(n, f, t);                   /* Vektor angemeldet hat  */
+        break;                                  /* (INT 5Ch VNETBIOS.SYS) */
     }
 }
 

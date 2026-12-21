@@ -2203,6 +2203,15 @@ Boxen gehen direkt, ohne Karte. In der Box laufen Packet Driver
 (NE2000.COM) und MS Network Client 3.0 mit DOS TCP/IP gegen Samba – im
 eigenen Box-Kern ATDOSCM wie unter MS-DOS 6.22 (QEMU, 86Box n386;
 `docs/DOSBOX.md` „Netzwerkkarte in der Box“).
+NetBIOS (INT 5Ch) in jeder Box ohne MS Client: Box-Modul
+`VNETBIOS.SYS` (`drivers/vnetbios.c`, Diskette 5, 21.12.2026, Konzept
+`docs/NETBIOS-BOX.md`). Stufe N2a: Erkennung (ungültiger Befehl 7Fh ->
+03h; Vektor EF00:1170 statt im BIOS-Segment, sonst hält Microsofts
+Erkennung wie MSD es für „kein NetBIOS“), RESET, ADAPTER STATUS des
+eigenen Adapters, ADD/ADD GROUP/DELETE NAME im Namenstisch der Box,
+SESSION STATUS, CANCEL, UNLINK; Netzbefehle folgen mit dem Dienst
+`NETBIOS.EXE` (N2b–N2d). Unbekannte Box-Interrupts gehen seit
+21.12.2026 an ein Modul, das den Vektor angemeldet hat (`v86.c` `svc`).
 
 Treiber mit Interrupt: Während ein Task in einem Treiber auf das Gerät
 wartet, gibt er seit 6.0 die Kernelsperre ab (Phase 6): andere Tasks

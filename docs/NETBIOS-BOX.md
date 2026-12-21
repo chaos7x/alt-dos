@@ -1,7 +1,8 @@
 <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
 # NetBIOS in der DOS-Box (Teil 2, „N2“) – Konzept
 
-Stand: 21.12.2026, Konzept zur Freigabe. Anlass: MSD zeigt in der Box
+Stand: 21.12.2026, Weg A freigegeben (Nutzer, 21.12.2026); Stufe N2a
+umgesetzt (Abschnitt 8), N2b–N2d folgen. Anlass: MSD zeigt in der Box
 „NetBIOS Present: No“ (Meldung des Nutzers, 86Box, ATDOSCM). Wunsch
 des Nutzers: „man sucht die maximale Kompatibilität“ – NetBIOS soll in
 jeder Box da sein, ohne dass man den MS Client 3.0 lädt.
@@ -154,9 +155,37 @@ Managers), passt zur Entscheidung „SMB im Ring 3“ und zur 7.x-Linie
   Mehrspielerspiel mit NetBIOS-Modus oder ein Chat-Programm; Auswahl
   des Nutzers).
 
-## 7. Offene Fragen an den Nutzer
+## 7. Entscheidungen
 
-- Weg A wie empfohlen?
-- Soll der Dienst immer mitlaufen, wenn TCP/IP geladen ist (wie bei
-  Windows „NetBIOS über TCP/IP aktiviert“), oder nur auf Wunsch
-  (`NET START NETBIOS`)? Vorschlag: immer, abschaltbar.
+- Weg A (Nutzer, 21.12.2026).
+- Der Dienst läuft immer mit, wenn TCP/IP geladen ist (wie bei Windows
+  „NetBIOS über TCP/IP aktiviert“), abschaltbar – Vorschlag, gilt bis
+  der Nutzer anders entscheidet.
+
+## 8. Stand N2a (21.12.2026)
+
+- `drivers/vnetbios.c` -> `VNETBIOS.SYS` (Diskette 5, `tools/treiber.def`
+  Klasse BOX, Erkennung NETZ: SETUP trägt es ein, wenn es ein Netz gibt).
+  Meldet sich mit `DH_VDDREG` für INT 5Ch an; der Monitor reicht jetzt
+  jeden Interrupt, den er nicht selbst kennt, an ein Modul weiter, das
+  den Vektor angemeldet hat (`kernel/v86.c` `svc`, `default`).
+- **Vektor**: Microsofts Erkennung (LAN-Handbuch; MSD) sieht nach, ob
+  INT 5Ch gesetzt ist und nicht ins BIOS-Segment F000h zeigt, und schickt
+  dann 7Fh. Der Kernel stellt alle Vektoren auf Stummel bei F000:n*4. Das
+  Modul setzt beim Anlegen der Box 5Ch auf EF00:1170 – dieselbe Stelle
+  wie F000:0170, aber ein anderes Segment (wie EMS F060:0020). Ohne
+  Modul bleibt F000:0170, also „kein NetBIOS“.
+- Befehle: 7Fh (und jeder unbekannte) -> 03h, RESET (Sitzungszahl aus
+  NCB_LSN), ADAPTER STATUS `*` (60-Byte-Kopf wie IBM, MAC vorerst lokal
+  verwaltet 02-41-54-4E-42-Box, 06h bei zu kurzem Puffer), ADD NAME/ADD
+  GROUP NAME (Nummern 2–254, 0Dh doppelt, 0Eh voll, 15h ungültig),
+  DELETE NAME, SESSION STATUS (keine Sitzungen), CANCEL (24h), UNLINK,
+  LANA ≠ 0 -> 23h. Bis zum Dienst: Sitzungsbefehle 08h, CALL/FIND NAME
+  14h, LISTEN/Datagramme 40h, fremder ADAPTER STATUS 05h. Ohne Warten
+  (Bit 7) ist der Befehl bei der Rückkehr fertig; POST folgt mit N2d.
+  Aufrufe aus dem PM ohne Übersetzung (DPMI) gehen am Modul vorbei.
+- Geprüft mit `tests/netbios/nbtest.asm` (`NBTEST.COM`, alle Befehle
+  oben, Ausgabe je Befehl AL/Rückgabe/CPLT/Nummer): QEMU in der Box mit
+  ATDOSCM und mit FreeDOS, 86Box n386 (386DX/40, 4 MB, AHA-154xC) mit
+  ATDOSCM – alle Werte wie erwartet, Vektor EF00:1170. MSD 2.11 selbst
+  (Windows 3.1 des Nutzers) steht noch aus.
