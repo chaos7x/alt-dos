@@ -58,7 +58,7 @@ int __far load_com(int t, int drive, const char *path)
         return EXEC_ERR_NOTFOUND;
     if (f.size == 0 || f.size > 0xFF00UL - 0x100)
         return EXEC_ERR_FORMAT;
-    cr3 = v86_create(t, BOX_KB);
+    cr3 = k3_load(t) ? v86_create(t, BOX_KB) : 0;     /* Box-Code holen */
     if (!cr3)
         return EXEC_ERR_NOMEM;
     tn = UNITS(f.size);
@@ -216,7 +216,7 @@ int __far load_img(int t, int drive, const char *path)
             task_end(i);
         }
     ems_nf[t] = (unsigned char)ini_noframe();   /* vor v86_create (EFR) */
-    cr3 = v86_create(t, box_kb);
+    cr3 = k3_load(t) ? v86_create(t, box_kb) : 0;     /* Box-Code holen */
     if (!cr3)
         return EXEC_ERR_NOMEM;
     box_prog[0] = 0;
@@ -256,7 +256,7 @@ int __far load_cm(int t, int drive, const char *path)
             task_end(i);
         }
     ems_nf[t] = (unsigned char)ini_noframe();   /* vor v86_create (EFR) */
-    cr3 = v86_create(t, box_kb);
+    cr3 = k3_load(t) ? v86_create(t, box_kb) : 0;     /* Box-Code holen */
     if (!cr3)
         return EXEC_ERR_NOMEM;
     box_prog[0] = 0;

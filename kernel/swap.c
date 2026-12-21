@@ -723,6 +723,39 @@ int __far swap_page_io(unsigned s, pg_t pg, int wr)
     return swap_run_io(s, &pg, 1, wr);
 }
 
+/* n Seiten ab physisch lin (beliebig ausgerichtet) nach den Plaetzen
+   s.. schreiben (wr = 1) bzw. von dort lesen, je SW_RUN Seiten ein
+   Auftrag: Box-Code KTEXT3 (boxcode.c, docs/BOXCODE-BEDARF.md); 0 = ok */
+int __far swap_lin_io(unsigned s, unsigned long lin, unsigned n, int wr)
+{
+    unsigned short w[8];
+    unsigned i, k;
+    int r = 0;
+    if (swap_excl(1))
+        return -1;
+    win_save(w);
+    while (n && !r) {
+        k = n > SW_RUN ? SW_RUN : n;
+        if (wr)
+            for (i = 0; i < k; i++) {
+                scratch_map(lin + ((unsigned long)i << 12), 4095);
+                far_copy(sw_buf, i << 12, SCRATCH, 0, 4096);
+            }
+        r = slots_io(s, k, wr);
+        if (!r && !wr)
+            for (i = 0; i < k; i++) {
+                scratch_map(lin + ((unsigned long)i << 12), 4095);
+                far_copy(SCRATCH, 0, sw_buf, i << 12, 4096);
+            }
+        s += k;
+        n -= k;
+        lin += (unsigned long)k << 12;
+    }
+    win_restore(w);
+    swap_excl(0);
+    return r;
+}
+
 /* Auftraege an die Auslagerungsdatei (PROCFS MEMINFO) */
 void __far swap_ops(unsigned long *outs, unsigned long *ins)
 {

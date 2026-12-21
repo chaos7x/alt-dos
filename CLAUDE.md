@@ -360,7 +360,9 @@ Wiederaufnahme“ (`docs/TREIBER.md` „APM-Schlaf“).
 - Codesegmente des Kernels (Verlauf in `docs/KERNEL.md`): erstes Segment
   `_TEXT` höchstens 65.520 Byte (start.asm rundet auf 16, darüber hängt
   der Start; build.sh bricht ab) – voll (6.6: 22 Byte frei, 12.12.2026; seit 15.12.2026 2.597 frei, Ton nach KTEXT5 `kernel/audio.c`; seit 16.12.2026 4.734 frei, Box-Start nach KTEXT4 `kernel/boxld.c`, `docs/OPTIMIERUNG.md` C) – Neues weiter in die anderen. KTEXT2
-  (`K2MODS`), KTEXT3 (`v86`), KTEXT4 (`K4MODS`), KTEXT5 (`K5MODS`),
+  (`K2MODS`), KTEXT3 (`v86`; seit 21.12.2026 nur bei Bedarf im
+  Speicher, Aufrufe von außen nur über die Weichen in `kernel/boxcode.c`,
+  build.sh prüft mit `tools/k3check.py`, `docs/BOXCODE-BEDARF.md`), KTEXT4 (`K4MODS`), KTEXT5 (`K5MODS`),
   Startcode ITEXT/IDATA (wird nach dem Start freigegeben, `kinit_done`),
   PTEXT (PROCFS). Je Modul `-nt=KTEXTn`, Gruppen CGROUPn hintereinander,
   DS = CS + Summe der Codegrößen. Selektoren in `kern.h` (build.sh setzt
@@ -1009,7 +1011,7 @@ Was zu einer späteren Version gehört, nicht vorziehen, sondern nachfragen.
 | `docs/SYSTEM-DATEN.md` | System und Daten trennen, Systemverzeichnisse (`\DOS` = WINDIR, `\DOS\SYSTEM`, 7.0 `SYSTEM32`) |
 | `docs/FAHRPLAN.md` | Reihenfolge der Arbeiten bis 7.0, Abschluss 6.7/5.7, Versionsschema 7.x–9.x (15./17.12.2026) |
 | `docs/OPTIMIERUNG.md` | Optimierungsliste Schritt 2: Auslagerung, Rechenzeit Win16, Kernel-Segment 1, Gleitkomma |
-| `docs/BOXCODE-BEDARF.md` | Konzept: DOS-Box-Code (KTEXT3) erst mit der ersten Box laden, Stufen, Risiken, Tests (21.12.2026, wartet auf Freigabe) |
+| `docs/BOXCODE-BEDARF.md` | DOS-Box-Code (KTEXT3) nur bei Bedarf im Speicher: `kernel/boxcode.c`, Weichen, `tools/k3check.py`, `BOXCODE=RESIDENT` (umgesetzt 21.12.2026) |
 | `docs/LEITLINIEN.md` | Leitlinien, Ideen, alter Fahrplan nach 6.0, Zeitlinie |
 | `docs/TESTMASCHINEN.md` | 86Box-Maschinen und -Bau, Testplan |
 | `docs/SWAP-5X.md` | Auslagerung auf dem 286 |

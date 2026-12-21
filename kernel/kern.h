@@ -387,6 +387,17 @@ unsigned __far v86_vsvc(int t, struct vdd_svc *k, unsigned dsel);           /* l
 extern unsigned long lazy_pg;           /* so reservierte Seiten          */
 unsigned __far swap_out(unsigned n);    /* n Seiten hinaus -> geschafft */
 unsigned __far swap_make_run(unsigned n);   /* n Seiten am Stueck freiraeumen */
+int __far swap_run_alloc(unsigned k);        /* k Plaetze am Stueck -> erster */
+void __far swap_run_free(unsigned s, unsigned k);
+int __far swap_lin_io(unsigned s, unsigned long lin, unsigned n, int wr);
+/* boxcode.c: Box-Code (KTEXT3) nur bei Bedarf, docs/BOXCODE-BEDARF.md */
+extern unsigned char k3_on, k3_res;
+extern int k3_kb;                           /* MEM: Kernel um so viel KB anders */
+int __far k3_load(int t);                   /* Box-Start: 0 = kein Speicher */
+void k3_release(void);                      /* nach swap_boot: abgeben    */
+void k3_poll(void);                         /* Scheduler (statt v86_poll) */
+void k3_key(unsigned sc);                   /* kbd_irq (statt v86_key)    */
+int  k3_fgbox(void);                        /* kbd.c (statt v86_fgbox)    */
 int __far swap_pf(void);                /* Seitenfehler: 1 = eingelagert */
 int __far swap_need(int t, unsigned long lp);
 void __far swap_slot_free(unsigned long e);

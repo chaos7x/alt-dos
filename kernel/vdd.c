@@ -317,6 +317,9 @@ unsigned __far vdd_svc(int d, unsigned dsel, unsigned bx)
     }
     if (k.task >= NBOX)
         return 0xFFFF;
+    if (!k3_on && (k.fn == VS_RD || k.fn == VS_WR || (k.fn >= VS_IRQ &&
+        k.fn <= VS_INFO) || k.fn == VS_MOUSE || k.fn == VS_CBARM))
+        return 0xFFFF;                  /* keine Box (Box-Code nicht da) */
     switch (k.fn) {
     case VS_RD:                         /* Box-Speicher -> Puffer        */
     case VS_WR:                         /* Puffer -> Box-Speicher        */

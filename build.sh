@@ -144,8 +144,8 @@ K3MODS="v86"
 # KTEXT4: viertes Codesegment (KCODE4), Erreichbarkeit wie KTEXT2 (k2.h)
 K4MODS="loop vio net redir dem vdd ufs panic cdra cfgboot biosdisk vesa boxld"
 # KTEXT5: fuenftes Codesegment (KCODE5): IPC und NE-Lader (6.5), wie KTEXT4
-K5MODS="sem shrseg npipe ipc7 neload segpg modfs audio"
-for m in kernel mem floppy fat vio kbd preload vgagfx bus pnp paging v86 redir dem k2misc vesa loop swap blkmnt segpg net vdd ufs sem shrseg npipe ipc7 panic procfs cdra cfgboot biosdisk neload apm modfs audio boxld k2thunk; do
+K5MODS="sem shrseg npipe ipc7 neload segpg modfs audio joy"
+for m in kernel mem floppy fat vio kbd preload vgagfx bus pnp paging v86 redir dem k2misc vesa loop swap blkmnt segpg net vdd ufs sem shrseg npipe ipc7 panic procfs cdra cfgboot biosdisk neload apm modfs audio boxld joy boxcode k2thunk; do
     S=""
     case " $K2MODS " in *" $m "*) S="-nt=KTEXT2" ;; esac
     case " $K3MODS " in *" $m "*) S="-nt=KTEXT3" ;; esac
@@ -269,6 +269,12 @@ for pass in 1 2 3 4 5; do
     echo "  Spruenge ueber 64 KB (QEMU 8.2): KTEXT2 +$KPAD2, KTEXT3 +$KPAD3, KTEXT4 +$KPAD4 Byte"
     klink || exit 1
 done
+# Box-Code (KTEXT3) nur bei Bedarf im Speicher (docs/BOXCODE-BEDARF.md):
+# Aufrufe von aussen nur ueber die Weichen in boxcode.c bzw. Box-Wege
+python3 tools/k3check.py $B/kernel.exe $B/kernel.map || exit 1
+if grep -n "KCODE3:" kernel/start.asm | grep -v "KCODE3:v86_exc_"; then
+    echo "FEHLER: start.asm ruft KTEXT3 direkt - nur ueber boxcode.c (k3_*)"; exit 1
+fi
 # Seitengrenze hinter den Starttexten (docs/INIT-SEGMENT.md): kinit_done gibt
 # nur ganze Seiten frei, der Rest der letzten Seite teilt sie mit DGROUP.
 # Ist dieser Rest groesser als das Auffuellen bis zur Grenze, IDATA bis dorthin
@@ -307,7 +313,7 @@ klink || exit 1
 # 80000h (darueber Real-Mode-Reste, ab 9FC00h das EBDA)
 # Startcode (ITEXT): nur aus Startcode gerufen, fern ueber Segmentgrenzen
 python3 tools/initcheck.py -q --roots kmain_,gdt_build_,preload_ --seg ITEXT $B/start.o \
-    $(for m in kernel mem floppy fat vio kbd preload vgagfx bus pnp paging v86 redir dem k2misc vesa loop swap blkmnt segpg net vdd ufs sem shrseg npipe ipc7 panic procfs cdra cfgboot biosdisk neload apm modfs audio boxld k2thunk; do echo $B/$m.o; done) || exit 1
+    $(for m in kernel mem floppy fat vio kbd preload vgagfx bus pnp paging v86 redir dem k2misc vesa loop swap blkmnt segpg net vdd ufs sem shrseg npipe ipc7 panic procfs cdra cfgboot biosdisk neload apm modfs audio boxld joy boxcode k2thunk; do echo $B/$m.o; done) || exit 1
 [ $(stat -c %s $B/kernel.bin) -le 458752 ] || { echo "FEHLER: ATDOS.SYS groesser als 448 KB"; exit 1; }
 
 echo "Anwendungen"

@@ -28,6 +28,14 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   44.510 Byte – das erste Segment bleibt voll, KTEXT2 hat wieder ~50 KB
   frei (Ziel für Seltenes aus kernel.c), KTEXT3 ~20 KB für die Boxen.
   Stand vorher: Code 48 + 8 KB (vorher 56 KB in einem Segment).
+  Seit 21.12.2026 liegt KTEXT3 nur bei Bedarf im Speicher
+  (`kernel/boxcode.c`, `docs/BOXCODE-BEDARF.md`): unter 16 MB mit
+  Auslagerungsdatei nach dem Start in der Datei, geholt mit der ersten
+  Box, 30 s nach der letzten wieder abgegeben. start.asm ruft seitdem
+  nur noch `v86_exc` direkt über KCODE3, `dpmi_trap`/`v86_tick` über die
+  Weichen `k3_trap`/`k3_tick` im ersten Segment; `tools/k3check.py`
+  prüft beim Bauen alle Fernaufrufe nach KTEXT3. Der Gameport
+  (`joy_fapi`, `joy_read`) steht dafür in `kernel/joy.c` (KTEXT5).
   Viertes Codesegment KCODE4 (16.11.2026, Selektor 280h, `KCODE4_IDX` =
   KCODE3_IDX + 5 hinter LDTD, NGDT + 1; build.sh `K4MODS`, `-nt=KTEXT4`,
   Gruppe CGROUP4 hinter CGROUP3, DS = CS + alle vier Größen; Anlass:

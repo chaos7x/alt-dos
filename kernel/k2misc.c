@@ -44,7 +44,7 @@ void __far sys_info2(struct fapi_sysinfo __far *si, unsigned irq_used)
         si->lpt[i] = bios_ports[4 + i];
     si->conv_kb = mem_conv_kb;
     si->ext_kb = mem_ext_kb;
-    si->kernel_kb = (unsigned)((KDATA_LIN + kdata_size - KCODE_LIN + 1023) >> 10) - (kinit_pg << 2);
+    si->kernel_kb = (unsigned)((KDATA_LIN + kdata_size - KCODE_LIN + 1023) >> 10) - (kinit_pg << 2) + k3_kb;
     si->irq_used = irq_used;
     si->uptime_s = uptime_s;
     rom_str(0xF0000UL, 0xFFFF, si->bios_name, 64);

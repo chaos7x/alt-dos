@@ -270,7 +270,7 @@ void kbd_irq(unsigned sc)
     if (!(alt && code == 0x01) &&   /* Alt+Esc (Sitzungswechsel) und     */
         !(alt && code == 0x1C && vio_winkey()) &&   /* Alt+Eingabe (Fenster) */
         !(ctrl && shift && code == 0x01))   /* Strg+Umschalt+Esc (Task- */
-        v86_key(sc);                /* manager) gehoeren dem Kernel, sonst
+        k3_key(sc);                /* manager) gehoeren dem Kernel, sonst
                                        DOS-Box: Port 60h */
     if (sc == 0xE0) {
         e0 = 1;
@@ -294,7 +294,7 @@ void kbd_irq(unsigned sc)
         else if (code == 0x35 && !rel && !alt) put('/' | (0x35 << 8));  /* / */
         else if (code == 0x53 && !rel && ctrl && (alt || altgr))
             cad();                          /* Strg+Alt+Entf (Entf-Taste)       */
-        else if (code == 0x4F && !rel && ctrl && (alt || altgr) && v86_fgbox())
+        else if (code == 0x4F && !rel && ctrl && (alt || altgr) && k3_fgbox())
             kbd_break_req = 1;              /* Strg+Alt+Ende: DOS-Box beenden   */
         else if (!rel && code >= 0x47 && code <= 0x53)
             put(0xE0 | (code << 8));        /* graue Pfeile, Bild, Pos1, Ende,
@@ -336,11 +336,11 @@ void kbd_irq(unsigned sc)
         kbd_switch_req = 2;         /* im Fenster <-> Vollbild (6.6)    */
         return;
     }
-    if (ctrl && alt && code == 0x4F && v86_fgbox()) {  /* Strg+Alt+Ende:  */
+    if (ctrl && alt && code == 0x4F && k3_fgbox()) {  /* Strg+Alt+Ende:  */
         kbd_break_req = 1;          /* haengende DOS-Box abschiessen    */
         return;
     }
-    if (ctrl && code == 0x2E && !v86_fgbox() && !ctrlc_key()) { /* Strg+C (Box: */
+    if (ctrl && code == 0x2E && !k3_fgbox() && !ctrlc_key()) { /* Strg+C (Box: */
         kbd_break_req = 1;          /* mit DOS gehoert es dem DOS)      */
         return;
     }

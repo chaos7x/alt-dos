@@ -74,7 +74,7 @@ extern fdc_isr_, preempt_
 extern fpu_nm_
 extern fpu_emu_
 extern _gdtr, _idtr
-extern v86_exc_, v86_tick_, _fault_vm, dpmi_trap_, swap_pf_
+extern v86_exc_, k3_tick_, _fault_vm, k3_trap_, swap_pf_
 extern _kpit_div, _kpit_acc
 extern _prof_sel, _prof_i
 
@@ -680,7 +680,8 @@ exc_common:
         jnz     .dpok
 .dpm:   mov     ax, sp
         add     ax, 4                   ; -> struct v86_frame (ab ES)
-        call    KCODE3:dpmi_trap_       ; 0 weiter, 1 Fehler, 2 nach V86
+        call    k3_trap_                ; 0 weiter, 1 Fehler, 2 nach V86
+                                        ; (boxcode.c -> v86.c dpmi_trap)
 .dpok:
         cmp     al, 1
         je      .r3f
@@ -837,7 +838,7 @@ irq0:
         test    byte [ss:bx+46], 3      ; (Ring 3): nur Einfrieren
         jz      .nov                    ; pruefen (Grafik im Hintergrund)
 .tk:    lea     ax, [bx+42]
-        call    KCODE3:v86_tick_
+        call    k3_tick_                ; boxcode.c -> v86.c v86_tick
 .nov:   pop     gs
         pop     fs
         pop     es

@@ -2636,7 +2636,7 @@ static void sched_in(int keep)
             kill_pending();             /* Taskmanager: vertagtes Beenden */
         now = get_ticks();
         fd_tick();                      /* Diskettenmotoren aus          */
-        v86_poll();                     /* DOS-Boxen: Bild geaendert?    */
+        k3_poll();                      /* DOS-Boxen: Bild geaendert?    */
         net_poll();                     /* Netz: Nachlauf des Stapels    */
         vio_flush();                    /* Programm wartet: Bild zeigen  */
         vio_status();
@@ -3729,7 +3729,8 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         p->total_kb = tk > 0xFFFFUL ? 0xFFFF : (unsigned)tk;   /* alte Programme */
         p->free_kb = fk > 0xFFFFUL ? 0xFFFF : (unsigned)fk;
         p->kernel_kb = (unsigned)((KDATA_LIN + kdata_size - KCODE_LIN + 1023) >> 10) -
-                       (kinit_pg << 2);         /* Startcode frei (ITEXT) */
+                       (kinit_pg << 2) + k3_kb; /* Startcode frei (ITEXT),
+                                                   Box-Code (boxcode.c) */
         {   /* Programmbereich: nur vorhandene Seiten zaehlen */
             unsigned long a = alloc_units, i = image_units, n = sa_lazy + sa_swp;
             if (a >= n)
@@ -6996,6 +6997,7 @@ static void swap_loop(char *msg)
     int i = env_find(-1, "SWAPPATH", 8);
     swap_boot(i < 0 ? 0 : (const char __far *)(ENVP(-1) + i + 9),
               sys_drive, msg, fi_canon);
+    k3_release();                       /* Box-Code in die Datei (boxcode.c) */
     if (msg[0])
         vio_kputs(boot_session, msg);
     loop_boot();
@@ -7409,6 +7411,7 @@ static const char __based(__segname("IDATA")) ks_52[] = "LOOP";
 static const char __based(__segname("IDATA")) ks_53[] = "RUN";
 static const char __based(__segname("IDATA")) ks_54[] = "SWAPPATH";
 static const char __based(__segname("IDATA")) ks_55[] = "LONGNAMES";
+static const char __based(__segname("IDATA")) ks_bxc[] = "BOXCODE";
 static const char __based(__segname("IDATA")) ks_56[] = "\\AUTOCHK.LST";
 static const char __based(__segname("IDATA")) ks_57[] = "AUTOCHECK=";
 static const char __based(__segname("IDATA")) ks_58[] = "COMSPEC=A:\\CMD.EXE";
@@ -8066,6 +8069,8 @@ static void config_sys(void)
                 line[6] = '=';
                 env_set(-1, line);
             }
+        } else if (kw(line, ks_bxc)) {   /* RESIDENT: Box-Code bleibt */
+            k3_res = up(v[0]) == 'R';   /* im Speicher (boxcode.c)  */
         } else if (kw(line, ks_55)) {    /* AUTO, VFAT, EA          */
             static char lv[16];
             lfn_cfg = (up(v[0]) == 'V') ? 1 : (up(v[0]) == 'E') ? 2 : 0;

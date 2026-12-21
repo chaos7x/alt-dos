@@ -1,8 +1,9 @@
 <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
 # DOS-Box-Code erst mit der ersten Box (Konzept)
 
-Stand: 21.12.2026, Konzept zur Freigabe (Wunsch des Nutzers: „erst
-Konzept, dann bauen“). Anlass: Nach den Einsparungen A6/A7
+Stand: 21.12.2026, **umgesetzt** (Konzept vom selben Tag, Freigabe des
+Nutzers: „Freigeben macht bei knappem RAM Sinn“, „Den Eintrag in der
+config sys auch“; Abschnitt 8 „Umsetzung“). Anlass: Nach den Einsparungen A6/A7
 (`docs/OPTIMIERUNG.md`) ist auf 2–4 MB der Kernelcode selbst der größte
 Posten (MEM bei 2 MB: Kernel 348 KB). Davon ist das dritte Codesegment
 `KTEXT3` (nur `kernel/v86.c`, 64.233 Byte) der DOS-Box vorbehalten. Wer
@@ -156,3 +157,36 @@ QEMU und 86Box (386DX/40 4 MB, 386SX/40 2 MB, AHA-154xC), je Stufe:
   Stufe 1+2? Vorschlag: alle drei, Stufe 3 ist klein.
 - Schalter `BOXCODE=RESIDENT` gleich mit oder erst bei Bedarf?
   Vorschlag: gleich mit, kostet ein paar Zeilen in `config_sys`.
+
+## 8. Umsetzung (21.12.2026)
+
+- `kernel/boxcode.c` (erstes Segment): `k3_on`, Weichen `k3_tick`,
+  `k3_trap`, `k3_key`, `k3_fgbox`, `k3_poll` (ersetzt `v86_poll` im
+  Scheduler), `k3_release` (in `swap_loop` nach `swap_boot`),
+  `k3_load` (boxld.c vor jedem `v86_create`). Abgegeben wird nur unter
+  16 MB RAM, mit Auslagerungsdatei und ohne `BOXCODE=RESIDENT`.
+- Ausgelagert werden 16 Seiten ab `KCODE3_LIN` (`swap_lin_io` in
+  swap.c, 4 Seiten je Auftrag); beim ersten Abgeben gehen die 15 ganzen
+  Seiten des Abbilds an die Speicherverwaltung, danach die 16 Seiten der
+  geholten Kopie. Die Kopie liegt seitenausgerichtet, der Deskriptor
+  bekommt die neue Basis.
+- Abgegeben wird im Scheduler, wenn keine Box mehr da ist, keine im
+  Aufbau (`k3_hold`), nichts mehr zurückzusetzen ist (`v86_idle`:
+  schneller Takt, Lautsprecher, Gameport, DPMI), niemand die
+  Kernelsperre hält und 30 s vergangen sind. Eine geparkte Box (CMD
+  hält die Box nach einem DOS-Programm offen) zählt als Box – der Code
+  bleibt, bis sie endet oder der Speicher sie verdrängt.
+- Box-Module (vdd.c): Dienste, die eine Box brauchen, antworten ohne
+  Box-Code mit FFFFh (wie ohne Box).
+- Gameport in `kernel/joy.c` (KTEXT5).
+- `tools/k3check.py` (build.sh): Fernaufrufe nach KTEXT3 nur aus den
+  Weichen bzw. von Box-Wegen; ein neuer Einsprung bricht den Bau ab,
+  bis er dort eingeordnet ist. start.asm darf KCODE3 nur noch für
+  `v86_exc` direkt rufen.
+- MEM: `k3_kb` verschiebt „Kernel“ um die abgegebenen bzw. geholten KB;
+  die Auslagerungsdatei zeigt 64 KB belegt.
+
+Gemessen (MEM „Kernel und Kernel-Tabellen“): QEMU 4 MB 476 KB mit
+`BOXCODE=RESIDENT`, 420 KB abgegeben, 492 KB mit Box, nach dem Ende der
+Box und 30 s 428 KB; konventionell frei 260 -> 316 KB. 86Box 386SX/40
+2 MB: 404 KB ohne Box, 476 KB mit Box, 412 KB nach dem Abgeben.
