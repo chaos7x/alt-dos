@@ -539,7 +539,9 @@ Wiederaufnahme“ (`docs/TREIBER.md` „APM-Schlaf“).
   Sie bekommen den OS/2-1.x-Namen und, wo es geht, dessen Bedeutung und
   Parameterreihenfolge (sanfte Angleichung an die Family API,
   Entscheidung des Nutzers 21.12.2026); Fehler auf OS/2 über
-  `FAPI_OS2ERR`, OS/2-Signaturen für FAPI-Programme in `apps/fapios2.h`
+  `FAPI_OS2ERR`, eine Tabelle für OS/2, Box und Win16 in
+  `include/fapi_err.h` (neue `FAPI_ERR_*` dort eintragen,
+  `docs/SUBSYSTEME-6X.md`), OS/2-Signaturen für FAPI-Programme in `apps/fapios2.h`
   (`docs/FUNKTIONEN.md` „OS/2-Namen“).
 - FAPI-Schnittstellen für Dateien müssen lange Namen und Pfade annehmen
   können (bis 260 Zeichen, wie bei OS/2), auch wenn FAT nur 8.3 kennt – der
