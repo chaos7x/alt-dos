@@ -47,17 +47,30 @@ in seine Sprache. In 6.x spielen die FAPI-Fehler (`FAPI_ERROR`,
 `FAPI_ERR_WP` … in `include/fapi_abi.h`) diese Rolle schon. Übersetzt
 wird heute an **drei Stellen getrennt**: `os2/os2lib.c` (OS/2-Codes),
 `kernel/dem.c` (DOS-Codes der Box) und `gui/krnl.c` (Win16). Die drei
-Tabellen können auseinanderlaufen.
+Tabellen konnten auseinanderlaufen.
+
+**Umgesetzt (21.12.2026, Entscheidung des Nutzers: „Nur die
+Fehlertabelle jetzt“):** `include/fapi_err.h` mit `FAPI_ERRCODE(r, def,
+welt)` (erweiterter Code wie INT 21h 59h bzw. OS/2; „Platte voll“ 39
+für DOS, 112 für OS/2; „unterbrochen“ 95 nur für OS/2) und
+`FAPI_ERRCODE_ALT` (alte DOS-2.x-Aufrufe melden Teilungs-, Sperr- und
+Schreibschutzfehler in AX als 5). Alle drei Stellen nehmen sie;
+was ein Subsystem bewusst anders meldet, steht dort vor dem Aufruf
+(Box: „voll“ als „Zugriff verweigert“ wie MS-DOS beim Anlegen). Einzige
+Änderung im Verhalten: Win16 meldet eine Sperrverletzung jetzt als 5
+statt 2 („Datei nicht gefunden“). Geprüft in QEMU: OS2TEST, CLIBTEST,
+OS2THR alle Zeilen wie vorher, DOS-Box (FreeCOM: MD doppelt, TYPE auf
+fehlende Datei), Win16-Vergleichslauf RUNALL unverändert (nur die 20
+bekannten Ellipsenpunkte in R_GDI).
 
 ## Kleine Schritte in 6.x, die 7.x erleichtern
 
 Nur, was ohne Umbau geht und auch nach 5.x passt (alles 16-Bit-C ohne
-386-Befehle). Keiner dieser Schritte ist freigegeben.
+386-Befehle). Freigegeben ist nur Schritt 1.
 
-1. **Eine Fehlertabelle**: FAPI-Fehler -> DOS/OS/2-Code in einer
-   gemeinsamen Kopfdatei (z. B. `include/fapi_err.h`), genutzt von
-   `os2lib.c`, `dem.c` und `krnl.c`. In 7.x wird daraus die Tabelle
-   „native API -> Subsystem“.
+1. **Eine Fehlertabelle** – erledigt (21.12.2026, siehe oben,
+   `include/fapi_err.h`). In 7.x wird daraus die Tabelle „native API ->
+   Subsystem“; neue FAPI-Fehler dort eintragen, nicht je Subsystem.
 2. **Aufrufe für Subsysteme kennzeichnen**: in `include/fapi_abi.h` und
    der FAPI-Tabelle in `docs/FUNKTIONEN.md` markieren, welche Aufrufe
    nur von Subsystemschichten kommen (OS/2-Umgebung, `VW_*`, Box). Das

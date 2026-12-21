@@ -19,6 +19,7 @@
  */
 #include "k2.h"
 #include "../include/fapi_abi.h"
+#include "../include/fapi_err.h"
 #include "../include/dem.h"
 #include "v86int.h"
 #include "ifs.h"
@@ -116,16 +117,11 @@ static int has_wild(const char *p)
 
 static unsigned errmap(unsigned r, unsigned def)
 {
-    switch (r) {
-    case FAPI_ERR_WP:       return E_WP;
-    case FAPI_ERR_DENIED:   return E_DENIED;
-    case FAPI_ERR_EXIST:    return E_EXISTS;
-    case FAPI_ERR_NOTREADY: return E_NOTREADY;
-    case FAPI_ERR_INUSE:    return E_SHARE;
-    case FAPI_ERR_LOCKED:   return E_LOCK;          /* Sperrverletzung       */
-    case FAPI_ERR_FULL:     return E_DENIED;
-    }
-    return def;
+    /* Box: voll (Platte/Verzeichnis) meldet MS-DOS beim Anlegen als
+       "Zugriff verweigert" - bewusst anders als die gemeinsame Tabelle */
+    if (r == FAPI_ERR_FULL)
+        return E_DENIED;
+    return FAPI_ERRCODE(r, def, FERR_DOS);      /* include/fapi_err.h */
 }
 
 /* Pruefsumme eines Namens in FCB-Form (Suchzustand) */

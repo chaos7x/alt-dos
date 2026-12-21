@@ -1557,7 +1557,9 @@ struct fapi_fsinfo {
 #define FREESPACE_KB        0x8000
 
 /* Fehler: alle Werte ab FAPI_ERR_FIRST. FAPI_ERROR heisst "nicht gefunden
-   oder unzulaessig", die uebrigen sagen genauer, was schiefging. */
+   oder unzulaessig", die uebrigen sagen genauer, was schiefging. Neue
+   Fehler auch in include/fapi_err.h eintragen (Uebersetzung fuer OS/2,
+   Box und Win16, docs/SUBSYSTEME-6X.md). */
 #define FAPI_ERROR          0xFFFF
 #define FAPI_ERR_WP         0xFFFE  /* Datentraeger schreibgeschuetzt   */
 #define FAPI_ERR_FULL       0xFFFD  /* Datentraeger oder Verzeichnis voll */

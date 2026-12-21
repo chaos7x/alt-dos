@@ -15,6 +15,7 @@
  * (FAPI_SEGCTL SEG_INTHND); dos_int uebersetzt in FAPI-Aufrufe.
  */
 #include "gui.h"
+#include "../include/fapi_err.h"
 DWORD API GetTickCount(void);
 
 struct wtask wt[NWT];
@@ -1549,15 +1550,10 @@ static BYTE nr_drv;                             /* Laufwerk + 1, das    */
 static void err(struct iregs FAR *r, WORD c) { r->fl |= CF; r->ax = c; last_err = c; }
 static WORD derr(WORD f)
 {
-    switch (f) {
-    case FAPI_ERR_EXIST: return 80;
-    case FAPI_ERR_DENIED: case FAPI_ERR_INUSE: case FAPI_ERR_WP: return 5;
-    case FAPI_ERR_FULL: return 39;
-    case FAPI_ERR_NOTREADY:
-        if (!nr_drv) nr_drv = 0x80;             /* Laufwerk aus fbuf    */
-        return 21;
-    default: return 2;
-    }
+    WORD c = FAPI_ERRCODE(f, 2, FERR_DOS);      /* include/fapi_err.h */
+    if (c == 21 && !nr_drv)
+        nr_drv = 0x80;                          /* Laufwerk aus fbuf    */
+    return FAPI_ERRCODE_ALT(c);                 /* AX alter Aufrufe     */
 }
 
 /* Suchzustand wie DOS im reservierten Teil des DTA: Byte 0 Kennung 'S',

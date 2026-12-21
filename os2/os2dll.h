@@ -16,6 +16,7 @@
 #define OS2DLL_H
 
 #include "../include/fapi_abi.h"
+#include "../include/fapi_err.h"
 
 typedef unsigned short USHORT;
 typedef short          SHORT;
