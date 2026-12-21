@@ -4,11 +4,7 @@
 
 USHORT os2_err(unsigned r, USHORT allg)
 {
-<<<<<<< Updated upstream
-    return FAPI_OS2ERR(r, allg);        /* Tabelle in fapi_abi.h          */
-=======
-    return FAPI_ERRCODE(r, allg, FERR_OS2);     /* include/fapi_err.h */
->>>>>>> Stashed changes
+    return FAPI_OS2ERR(r, allg);        /* include/fapi_err.h             */
 }
 
 unsigned os2_strlen(const char __far *s)

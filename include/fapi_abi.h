@@ -1746,17 +1746,10 @@ struct fapi_cwait {
                                        System abgebrochen (wie QCHILDRC 1) */
 };
 
-/* FAPI-Fehler -> OS/2-Fehlernummer (gemeinsame Tabelle fuer die
-   OS/2-1.x-Schicht und apps/fapios2.h); allg fuer FAPI_ERROR */
-#define FAPI_OS2ERR(r, allg) \
-    ((r) == FAPI_ERR_WP ? 19 :          /* ERROR_WRITE_PROTECT     */ \
-     (r) == FAPI_ERR_FULL ? 112 :       /* ERROR_DISK_FULL         */ \
-     (r) == FAPI_ERR_EXIST ? 80 :       /* ERROR_FILE_EXISTS       */ \
-     (r) == FAPI_ERR_DENIED ? 5 :       /* ERROR_ACCESS_DENIED     */ \
-     (r) == FAPI_ERR_INUSE ? 32 :       /* ERROR_SHARING_VIOLATION */ \
-     (r) == FAPI_ERR_NOTREADY ? 21 :    /* ERROR_NOT_READY         */ \
-     (r) == FAPI_ERR_LOCKED ? 33 :      /* ERROR_LOCK_VIOLATION    */ \
-     (r) == FAPI_ERR_INTR ? 95 :        /* ERROR_INTERRUPT         */ \
-     (allg))
+/* FAPI-Fehler -> OS/2-Fehlernummer fuer die OS/2-1.x-Schicht und
+   apps/fapios2.h; allg fuer FAPI_ERROR. Die Tabelle selbst steht in
+   include/fapi_err.h (eine fuer OS/2, Box und Win16) */
+#include "fapi_err.h"
+#define FAPI_OS2ERR(r, allg) FAPI_ERRCODE(r, allg, FERR_OS2)
 
 #endif
