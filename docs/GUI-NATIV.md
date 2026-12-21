@@ -597,6 +597,28 @@ DATEIEN, „Minimal“, Neustart – Batch läuft, GUI kommt mit „Programme“
 Office-Gruppe wieder, Fenster bedienbar. Alle FX-Programme sind neu zu
 binden (atgui.c).
 
+Zurückgestellter Aufruf des Kunden (21.12.2026, vom Nutzer in 86Box
+gemeldet: Office-4.2c-Setup blieb unregelmäßig bei „Setup aktualisiert
+Ihr System...“ stehen, die Maus ging noch): Setup schickt nach dem
+Kopieren WM_WININICHANGE an alle Fenster, auch an „Programme“. Der
+Vertreter ruft die Fensterprozedur des Kunden (`px_proc`, `GQ_PROC`).
+Rechnete der Kunde in diesem Moment (steckte in keinem Aufruf), holt er
+die Fernprozedur erst in der Wartestelle seines nächsten Aufrufs ab –
+meist GetMessage. Dieser Aufruf kam vor der Antwort der Fernprozedur im
+Briefkasten an; `px_wait` führte ihn gleich aus, der Vertreter wartete
+in GetMessage auf Nachrichten, und `GQ_PROCRET` blieb unbearbeitet
+liegen. Setup wartete ewig auf das Ende von SendMessage, seine Schlange
+lief mit Mausbewegungen voll (darum nahm die GUI auch keine Tasten mehr,
+nicht einmal F12 oder Strg+Umschalt+Esc). Gefunden über den Kernel-
+Taskstand (alle blockiert, GUI im Leerlauf) und `wt[]` der GUI:
+„Programme“ mit `sent` = 3 (in Arbeit), Setup mit `wait_reply`. Jetzt
+merkt `px_proc`, ob der Kunde beim Absenden in einem Aufruf steckte
+(`incall`, auch während `px_batch`); wenn nicht, stellt `px_wait` den
+ersten Aufruf zurück, bis die Fernprozedur fertig ist, und legt ihn
+danach wieder vorn in den Briefkasten. Geprüft in QEMU (16 MB, frisches
+`atdos-hd600.vhd`, Office-CD, Setup aus „Programme“ mit Mausbewegung):
+vorher hing es in 2 von 3 Läufen, danach 5 Läufe ohne Hänger.
+
 **Strg+Umschalt+Esc**: der Kernel (`vio_tm_key` in vio.c, KTEXT4 – das
 erste Codesegment hat nur noch gut 100 Byte frei) reicht die Taste als
 `KEY_TASKMGR` (01FFh) an GUI.EXE weiter, wenn sie in der Vordergrund-
