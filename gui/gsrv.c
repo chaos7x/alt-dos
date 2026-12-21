@@ -155,6 +155,7 @@ static void px_batch(int t, WORD a, WORD e)
     struct px FAR *p = PX(t);
     WORD o = a, s;
     p->act = GetTickCount();
+    p->incall++;                        /* Kunde wartet (px_proc: hold)  */
     if (a >= GN_BATCH && e <= GN_BATCHEND)
         while (o + GN_FRHDR <= e) {
             s = FR(p, o)->size;
@@ -163,23 +164,35 @@ static void px_batch(int t, WORD a, WORD e)
             px_exec(p, o, o + s);
             o += s;
         }
+    p->incall--;
     p->act = GetTickCount();
     px_send(t, GQ_REPLY, a);
 }
 
 /* Auf den Kunden warten: bis die Fernprozedur im Rahmen fo fertig ist
    (FFFFh: immer). Neue Aufrufe des Kunden werden dabei ausgefuehrt.
+   hold: der Kunde steckte beim Absenden der Fernprozedur in keinem
+   Aufruf - sein naechster Aufruf (GQ_CALL/GQ_BATCH) kam dann vor dem
+   Abholen der Fernprozedur und gehoert nicht zu ihr; er bleibt im
+   Briefkasten, bis die Fernprozedur fertig ist (s. px_proc).
    -> 0 fertig, 1 aufgegeben (Kunde 5 s still: haengt) */
-static int px_wait(int t, WORD fo)
+static int px_wait(int t, WORD fo, BYTE hold)
 {
     struct px FAR *p = PX(t);
-    WORD c, lo, hi, old;
+    WORD c, lo, hi, old, hc = 0, hlo = 0, hhi = 0;
+    int r;
     for (;;) {
-        if (fo != 0xFFFF && FR(p, fo)->done)
-            return 0;
+        if (fo != 0xFFFF && FR(p, fo)->done) {
+            r = 0;
+            break;
+        }
         if (p->mh != p->mt) {
             c = p->mb[p->mt][0]; lo = p->mb[p->mt][1]; hi = p->mb[p->mt][2];
             p->mt = (BYTE)((p->mt + 1) % NMB);
+            if (hold && !hc && (c == GQ_CALL || c == GQ_BATCH)) {
+                hc = c; hlo = lo; hhi = hi;     /* zurueckstellen        */
+                continue;
+            }
             if (c == GQ_CALL)
                 px_call(t, lo);
             else if (c == GQ_BATCH)
@@ -191,8 +204,10 @@ static int px_wait(int t, WORD fo)
         /* erst aufgeben, wenn vom Kunden nichts mehr vorliegt: lief der
            Vertreter lange nicht (ein Win16-Programm hielt die GUI fest),
            ist die Frist schon um, obwohl die Antwort im Briefkasten liegt */
-        if (fo != 0xFFFF && px_hung(p))
-            return 1;
+        if (fo != 0xFFFF && px_hung(p)) {
+            r = 1;
+            break;
+        }
         if (wt[t].sent == 1) {
             user_sent(t);
             continue;
@@ -204,6 +219,15 @@ static int px_wait(int t, WORD fo)
         p->pw = 0;
         wt[t].waiting = old;
     }
+    if (hc) {                           /* zurueckgestellter Aufruf wieder */
+        if ((BYTE)((p->mh + 1) % NMB) == p->mt)   /* vorn hinein (Platz:  */
+            glog("GN: Briefkasten voll");        /* er kam aus ihm)      */
+        else {
+            p->mt = (BYTE)((p->mt + NMB - 1) % NMB);
+            p->mb[p->mt][0] = hc; p->mb[p->mt][1] = hlo; p->mb[p->mt][2] = hhi;
+        }
+    }
+    return r;
 }
 
 /* Einsprung des Vertreters (per tsw/RETF, DS = gui_ds, eigener Stapel) */
@@ -211,7 +235,7 @@ static void __far px_entry(void)
 {
     int t = cur_task;
     for (;;)
-        px_wait(t, 0xFFFF);
+        px_wait(t, 0xFFFF, 0);
 }
 
 /* ---- Fernprozeduren (Fenster-/Dialogprozeduren des Kunden) ------------- */
@@ -270,6 +294,7 @@ static long px_proc(WORD o, WORD nw, WORD *w)
     WORD off, d, n = 0, i, dir = 0;
     DWORD lp = 0;
     long r;
+    BYTE hold;
     if (t >= NWT || !px_sel || !(p = PX(t))->used || cur_task != t || nw > 8) {
         glogn("GN: Fernprozedur nicht erreichbar ", o);
         return 0;
@@ -325,12 +350,21 @@ static long px_proc(WORD o, WORD nw, WORD *w)
     /* Frist ab jetzt: ein Kunde, der lange in GetMessage wartete, ist
        nicht haengend (86Box 386: Zeichnen brach sonst sofort ab) */
     p->act = GetTickCount();
+    /* Steckt der Kunde gerade in keinem Aufruf (er rechnet), holt er die
+       Fernprozedur erst in der Wartestelle seines naechsten Aufrufs ab -
+       dieser Aufruf kommt also vorher an, gehoert aber nicht zur
+       Fernprozedur. Fuehrte px_wait ihn gleich aus (GetMessage), wartete
+       der Vertreter darin auf Nachrichten, und die Antwort der
+       Fernprozedur lag unbearbeitet im Briefkasten: der Absender hing
+       (Office-4.2c-Setup, WM_WININICHANGE an PROGMAN bei "Setup
+       aktualisiert Ihr System", vom Nutzer gemeldet, 21.12.2026) */
+    hold = !p->incall;
     if (!px_send(t, GQ_PROC, off)) {
         p->ssp = off;
         return 0;
     }
     p->inproc++;
-    i = px_wait(t, off);
+    i = px_wait(t, off, hold);
     p->inproc--;
     if (i) {              /* aufgegeben: Rahmen bleibt belegt -
                                            eine spaete Antwort trifft ihn */
