@@ -523,8 +523,9 @@ Zeile) – so läuft ihr Zeiger nicht weg, auch wenn sie ihn selbst setzt
 nichts. Geprüft in QEMU (`-serial msmouse`, MOUSE.SYS /COM1): Testprogramm
 mit INT 33h 03h/05h und Rückruf 0Ch in der Box im Fenster (Zelle unter
 dem GUI-Zeiger, Tasten, Rückrufe), `\DEMO\MAUSTEST.EXE` und MSD von
-AT-DOS im Fenster (Klick auf „Maus…“ öffnet die Seite), Vollbild-Box
-unverändert; 86Box 386DX/40 mit 4 MB, Cirrus GD5434, serieller Maus
+AT-DOS im Fenster (Klick auf „Maus…“ öffnet die Seite), MSD 2.11 von
+MS-DOS 6.22 in der Box im Fenster (21.12.2026, Klick auf „Mouse…“
+öffnet die Seite), Vollbild-Box unverändert; 86Box 386DX/40 mit 4 MB, Cirrus GD5434, serieller Maus
 (Box im Fenster: Zelle, rechte/linke Taste, Rückrufe – die linke Taste
 ohne Bewegung meldete 86Box unter Xvfb erst beim Loslassen, QEMU sofort).
 
