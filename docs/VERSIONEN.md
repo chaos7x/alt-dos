@@ -75,6 +75,12 @@ Einheit 1): beim Start von CD wurde HPFS E: statt C: – der Kernel lud
 vorab ISO9660.IFS statt der aktiven Zeile `IFS=HPFS.IFS`; jetzt gilt
 beim CD-Start dieselbe Regel wie beim Plattenstart (QEMU nachgestellt,
 vorher C: FAT, danach C: HPFS).
+Fund beim CD-Start auf `main` (21.12.2026): der 1-KB-Startstapel lief
+beim Lesen von CD (ISO9660.IFS -> IDE.SYS -> IRQ) über und überschrieb
+`boot_f5`, `bios_pic` und die Zeichensatz-Zeiger („Notstart“ in der
+Statuszeile); kmain läuft jetzt auf der 4-KB-Seite des Stapelfensters
+(`docs/KERNEL.md`), auch in `6.6`. Geprüft in QEMU (CD, Diskette,
+Platte) und 86Box P3B-F (Start von Platte).
 
 AT-DOS 6.5 zur Prüfung (Entscheidung des Nutzers, 01.12.2026: „Mach erst
 einmal die 6.5 zum Test fertig“): Titel/VER „AT-DOS 6.5“, `FAPI_VERSION`

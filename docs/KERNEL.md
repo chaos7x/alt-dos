@@ -62,6 +62,17 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   jetzt bekommt swap_boot den Puffer `fi_canon` von kmain, Rest 218–
   284 Byte. Lehre: im Startpfad (kmain) keine großen Puffer auf den
   Stapel – der Startstapel bleibt der Stapel des Leerlaufs.
+  Seit 21.12.2026 läuft kmain nicht mehr auf `kstack`, sondern auf der
+  Seite des Stapelfensters (erste ganze Seite hinter DGROUP, 4 KB,
+  start.asm `pm_entry`): bis zum ersten `task_jump` ist sie frei und 1:1
+  abgebildet, `mem_init` fängt dahinter an; `kstack` bleibt nur für den
+  Real-Mode-Teil von start.asm. Anlass: beim Start von der Setup-CD
+  (ISO9660.IFS -> IDE.SYS -> ProcBlock -> IRQ) brauchte der Start
+  ~1.050 Byte und überschrieb `boot_f5` & Co. – die Statuszeile zeigte
+  „Notstart“, obwohl die CONFIG.SYS normal lief (sichtbar erst, als der
+  USB-Commit die Lage im BSS verschob; `bios_pic` und die
+  Zeichensatz-Zeiger traf es schon vorher). Gemessen in QEMU: 1.048 Byte
+  benutzt, 3 KB frei.
   6.0, vor FAT32 (in QEMU geprüft: Start von C:, XCOPY \DOS, CHKDSK /F,
   SHUTDOWN, fsck sauber, Kopien gleich): `fat.c` (14 KB) nach KTEXT2 –
   `struct ifs_driver` hat `__far`-Funktionszeiger, fat_*/mod_*/pre_*
