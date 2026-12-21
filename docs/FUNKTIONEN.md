@@ -2239,7 +2239,8 @@ eigene Boxen direkt, ins Netz direkt oder als Rundruf), CANCEL offener
 Empfänge. Stufe N2d: Sitzungen (CALL, LISTEN, SEND, CHAIN SEND,
 RECEIVE, RECEIVE ANY, HANG UP, SESSION STATUS) über TCP 139 und zwischen
 zwei Boxen, POST-Routinen bei Befehlen ohne Warten (Kernel ruft sie in
-der Box mit ES:BX = NCB, `kernel/nbq.c`/`v86.c`). Unbekannte Box-Interrupts gehen seit
+der Box mit ES:BX = NCB, `kernel/nbq.c`/`v86.c`). MSD 2.11 zeigt das Netz der Box als
+„LANMAN 3.00“ (21h 5F44h NetWkstaGetInfo im Box-Kern ATDOSCM). Unbekannte Box-Interrupts gehen seit
 21.12.2026 an ein Modul, das den Vektor angemeldet hat (`v86.c` `svc`).
 
 Treiber mit Interrupt: Während ein Task in einem Treiber auf das Gerät

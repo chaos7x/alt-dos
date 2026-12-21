@@ -846,6 +846,21 @@ Umgesetzt, Abweichungen vom Plan in Klammern:
   (C000h), andere lokal (`net_drive`). (Der CDS-Pfad bleibt `X:\` statt
   UNC – der Kern löst über den Buchstaben auf; MSD und Windows nehmen
   die UNC aus 5F02h. 440Ah meldet weiter lokal – offen.)
+- 21h 5F44h NetWkstaGetInfo (Enhanced DOS API des LAN Manager, wie der
+  MS Client 3.0; 21.12.2026): Stufe 0, 1, 10 mit Rechnername, Benutzer
+  (`USERNAME`), Arbeitsgruppe/Domäne (`USERDOMAIN`, sonst DHCP-Domäne,
+  sonst `WORKGROUP`), Netzwurzel `C:\DOS`, Version 3.0 wie B809h;
+  Puffer zu klein -> CF, AX 2123, DX = nötig (`atdoscm/dosint.c`
+  `wksta_info`, Benutzer kommt über DEM_NETINFO `path2 + 32`). MSD 2.11
+  fragt Stufe 0 und zeigte vorher „Unknown Network“, jetzt „Network
+  Name: LANMAN“, „Network Version: 3.00“, Rechnername, Netzwurzel,
+  Arbeitsgruppe, „MS-DOS Network Functions: Supported“, „API Support:
+  Yes“ und die NetBIOS-Karte (MAC aus ADAPTER STATUS, VNETBIOS.SYS).
+  Geprüft QEMU und 86Box n386 (NE2000). Ermittelt mit einem eigenen
+  Spurprogramm (INT 21h/2Fh eines Kindprogramms mitschreiben), nicht
+  durch Zerlegen von MSD. „Non MS-DOS 6.22“ bleibt: es ist kein MS-DOS
+  (ein verstecktes `IO.SYS` im Stamm ändert daran nichts; woran MSD es
+  festmacht, ist offen).
 
 Geprüft mit einem eigenen Testprogramm (alle obigen Aufrufe, 4409h
 für C:–Z:, CDS-Flags) gegen einen Samba-Testserver (Freigabe und

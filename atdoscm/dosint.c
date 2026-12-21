@@ -36,6 +36,8 @@ static u8 up(u8 c)
 }
 
 /* ---- Netz --------------------------------------------------------------- */
+static void wksta_info(struct frame __far *f);
+
 static int net_q(void)                  /* Stand holen, path = Name      */
 {
     q.drive = 0xFFFF;
@@ -205,6 +207,10 @@ void net_fn(struct frame __far *f)
             cdstab[d].flags &= ~0x4000;
         return;
     }
+    if (net_st && AL(f) == 0x44) {      /* NetWkstaGetInfo (LAN Manager) */
+        wksta_info(f);
+        return;
+    }
     if (net_st) {
         switch (AL(f)) {
         case 0x00:                      /* Umleitung an                  */
@@ -218,6 +224,89 @@ void net_fn(struct frame __far *f)
         }
     }
     set_err(f, E_FUNC);                 /* kein Redirector bzw. 03h/04h  */
+}
+
+/* 21h 5F44h NetWkstaGetInfo (Enhanced DOS API des LAN Manager, wie der
+   MS Client 3.0): BX = Stufe 0, 1 oder 10, CX = Groesse, ES:DI = Puffer
+   -> AX 0, DX = belegte Bytes; zu klein: CF, AX 2123 (NERR_BufTooSmall),
+   DX = noetig. Aufbau nach wksta_info_0/1/10 (LAN Manager 2.x, 16 Bit,
+   Zeichenketten hinter der Struktur, ferne Zeiger). MSD fragt Stufe 0
+   und zeigt danach Name, Gruppe und Version des Netzes. */
+static u16 wk_put(u16 es, u16 *o, u16 base, const char *s)
+{
+    u16 p = *o;
+    while (*s)
+        B(es, (*o)++) = (u8)*s++;
+    B(es, (*o)++) = 0;
+    (void)base;
+    return p;
+}
+
+static void wk_ptr(u16 es, u16 at, u16 off)
+{
+    W(es, at) = off;
+    W(es, at + 2) = es;
+}
+
+static void wksta_info(struct frame __far *f)
+{
+    static char cn[16], dom[16], usr[21];
+    u16 es = f->es, di = f->di, lvl = f->bx, sz, need, o, i;
+    if (lvl != 0 && lvl != 1 && lvl != 10) {
+        set_err(f, 124);                /* ERROR_INVALID_LEVEL           */
+        return;
+    }
+    net_q();
+    for (i = 0; i < 15 && q.path[i]; i++)
+        cn[i] = (char)up((u8)q.path[i]);
+    cn[i] = 0;
+    for (i = 0; i < 15 && q.path2[i]; i++)
+        dom[i] = (char)up((u8)q.path2[i]);
+    dom[i] = 0;
+    if (!dom[0])
+        dom[0] = 'W', dom[1] = 'O', dom[2] = 'R', dom[3] = 'K', dom[4] = 'G',
+        dom[5] = 'R', dom[6] = 'O', dom[7] = 'U', dom[8] = 'P', dom[9] = 0;
+    for (i = 0; i < 20 && q.path2[32 + i]; i++)
+        usr[i] = (char)up((u8)q.path2[32 + i]);
+    usr[i] = 0;
+    sz = lvl == 10 ? 22 : lvl == 1 ? 92 : 82;
+    need = sz + 8 + 16 + 21 + 16 + 1 + 1;     /* Zeichenketten          */
+    if (f->cx < need) {
+        f->dx = need;
+        set_err(f, 2123);
+        return;
+    }
+    for (i = 0; i < sz; i++)
+        B(es, di + i) = 0;
+    o = di + sz;
+    if (lvl == 10) {
+        wk_ptr(es, di, wk_put(es, &o, di, cn));
+        wk_ptr(es, di + 4, wk_put(es, &o, di, usr));
+        wk_ptr(es, di + 8, wk_put(es, &o, di, dom));
+        B(es, di + 12) = 3;             /* Version 3.0 wie B809h         */
+        B(es, di + 13) = 0;
+        wk_ptr(es, di + 14, wk_put(es, &o, di, dom));
+        wk_ptr(es, di + 18, wk_put(es, &o, di, ""));
+    } else {
+        wk_ptr(es, di + 6, wk_put(es, &o, di, "C:\\DOS"));   /* lanroot */
+        wk_ptr(es, di + 10, wk_put(es, &o, di, cn));
+        wk_ptr(es, di + 14, wk_put(es, &o, di, usr));
+        wk_ptr(es, di + 18, wk_put(es, &o, di, dom));
+        B(es, di + 22) = 3;             /* ver_major/minor               */
+        B(es, di + 23) = 0;
+        W(es, di + 40) = 600;           /* keepconn (s)                  */
+        W(es, di + 46) = 15;            /* maxcmds                       */
+        W(es, di + 56) = 45;            /* sesstimeout (s)               */
+        wk_ptr(es, di + 72, wk_put(es, &o, di, ""));   /* logon_server  */
+        wk_ptr(es, di + 76, wk_put(es, &o, di, ""));   /* wrkheuristics */
+        if (lvl == 1) {
+            wk_ptr(es, di + 82, wk_put(es, &o, di, dom));
+            wk_ptr(es, di + 86, wk_put(es, &o, di, ""));
+        }
+    }
+    f->ax = 0;
+    f->dx = (u16)(o - di);
+    f->fl &= ~FL_CF;
 }
 
 /* INT 2Fh 1100h/B800h/B809h (entry.asm leitet nur diese hierher) */

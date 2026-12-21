@@ -71,7 +71,8 @@ typedef unsigned long  dem_u32;         /* 32 Bit (Watcom 16 Bit)        */
                                Drucker (Bit 0 = LPT1), act 1 = Netz da
                                (Karte oder NET USE), path = Rechnername
                                (COMPUTERNAME, sonst DHCP/HOSTNAME), path2
-                               = Domaene; drive d bzw. 80h + n (LPTn+1)
+                               = Domaene, path2 + 32 = Benutzer
+                               (USERNAME); drive d bzw. 80h + n (LPTn+1)
                                -> path = \\server\freigabe, sonst 0Fh  */
 #define DEM_MEDIA       25  /* drive: Medium da? (INT 21h 47h prueft wie
                                MS-DOS ValidateCDS das Medium - WINFILE

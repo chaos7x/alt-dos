@@ -1162,6 +1162,14 @@ static unsigned d_netinfo(struct dem_req *q)
     if (FAILED(r) || !q->path2[0])
         for (k = 0; (q->path2[k] = dn[k]) != 0; k++)
             ;
+    /* Benutzer ab path2 + 32 (LOGON setzt USERNAME); der Name der
+       Variablen entsteht im Code, DGROUP hat keine 9 Byte mehr frei */
+    dn[0] = 'U'; dn[1] = 'S'; dn[2] = 'E'; dn[3] = 'R';
+    dn[4] = 'N'; dn[5] = 'A'; dn[6] = 'M'; dn[7] = 'E'; dn[8] = 0;
+    q->path2[32] = 0;
+    r = FAPI(FAPI_GETENV, KDATA, (unsigned)dn, (unsigned)(q->path2 + 32), 32);
+    if (FAILED(r))
+        q->path2[32] = 0;
     return 0;
 }
 
