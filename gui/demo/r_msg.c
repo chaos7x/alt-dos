@@ -445,6 +445,19 @@ static void upd(LPCSTR k, HWND h)
         lstrcpy(b, "leer");
     lg_raw(k, b);
 }
+/* Nachricht an ein Fenster, das vor dem Abholen zerstoert wird (Access
+   2.0 beim Beenden: DDEML-Horchfenster nach DdeUninitialize) */
+static void t_posttot(HINSTANCE hi)
+{
+    HWND q = CreateWindow("R_Log", "", WS_POPUP, 0, 0, 10, 10, 0, 0, hi, NULL);
+    MSG m;
+    lg_group("USER.Post");
+    PostMessage(q, WM_USER + 77, 1, 2);
+    DestroyWindow(q);
+    lg_yes("tot.abgeholt", PeekMessage(&m, 0, WM_USER + 77, WM_USER + 77, PM_REMOVE));
+    PostMessage(q, WM_USER + 77, 1, 2);
+    lg_yes("tot.PostMessage", PeekMessage(&m, 0, WM_USER + 77, WM_USER + 77, PM_REMOVE));
+}
 static void t_expose(HINSTANCE hi)
 {
     HWND g, p, c;
@@ -497,6 +510,83 @@ static void t_expose(HINSTANCE hi)
                      SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
         upd("nr.popup.G", g);
         DestroyWindow(q);
+    }
+    /* Liste ohne SWP_NOREDRAW versteckt, danach gibt das Programm sein
+       Fenster per ValidateRect frei (Access 2.0 "Gesuchter Artikel"
+       nach dem Wechsel des Datensatzes): bleibt das Bild der Liste? */
+    {
+        HWND q = CreateWindow("R_Log", "", WS_POPUP | WS_BORDER,
+                              100, 100, 60, 40, g, 0, hi, NULL);
+        POINT o;
+        HDC dc;
+        ShowWindow(q, SW_SHOWNA);
+        UpdateWindow(q); pump();
+        o.x = 100; o.y = 100;
+        ScreenToClient(g, &o);
+        SetWindowPos(q, 0, 0, 0, 0, 0, SWP_HIDEWINDOW | SWP_NOMOVE |
+                     SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+        lg_yes("popup.hide.G", GetUpdateRect(g, NULL, FALSE));
+        ValidateRect(g, NULL);
+        UpdateWindow(g);
+        dc = GetDC(g);
+        lg_hex("popup.valid.Bild", GetPixel(dc, o.x, o.y) & 0xFFFFFFL);
+        ReleaseDC(g, dc);
+        DestroyWindow(q);
+        pump();
+    }
+    /* CS_SAVEBITS (Access 2.0: Liste ODCombo loescht den Formulargrund
+       nicht): Windows stellt das Bild darunter beim Verstecken zurueck,
+       solange darunter nichts ungueltig wurde. "sb.*.G" Aktualisierung
+       von g, "Bild" Punkt unter der Liste (g war schwarz gefuellt) */
+    {
+        HWND q = CreateWindow("R_Sb", "", WS_POPUP | WS_BORDER,
+                              100, 100, 60, 40, g, 0, hi, NULL);
+        POINT o;
+        RECT r;
+        HDC dc;
+        int k;
+        static const char *const nm[5] = { "sb.hide", "sb.getdc", "sb.inval",
+                                           "sb.getdc.weg", "sb.getdc.leer" };
+        char b[32];
+        o.x = 110; o.y = 110;
+        ScreenToClient(g, &o);
+        for (k = 0; k < 5; k++) {
+            UpdateWindow(g); pump();
+            dc = GetDC(g);                      /* Grund schwarz, gueltig */
+            GetClientRect(g, &r);
+            FillRect(dc, &r, GetStockObject(BLACK_BRUSH));
+            ReleaseDC(g, dc);
+            ShowWindow(q, SW_SHOWNA);
+            UpdateWindow(q); pump();
+            if (k == 1) {                       /* darunter zeichnen */
+                dc = GetDC(g);
+                FillRect(dc, &r, GetStockObject(GRAY_BRUSH));
+                ReleaseDC(g, dc);
+            } else if (k == 2) {                /* darunter ungueltig */
+                InvalidateRect(g, NULL, FALSE);
+                ValidateRect(g, NULL);
+            } else if (k == 3) {                /* abseits der Liste */
+                RECT e;
+                SetRect(&e, 0, 0, 10, 10);
+                dc = GetDC(g);
+                FillRect(dc, &e, GetStockObject(GRAY_BRUSH));
+                ReleaseDC(g, dc);
+            } else if (k == 4) {                /* DC ohne Ausgabe */
+                dc = GetDC(g);
+                ReleaseDC(g, dc);
+            }
+            SetWindowPos(q, 0, 0, 0, 0, 0, SWP_HIDEWINDOW | SWP_NOMOVE |
+                         SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+            lstrcpy(b, nm[k]); lstrcat(b, ".G");
+            lg_yes(b, GetUpdateRect(g, NULL, FALSE));
+            dc = GetDC(g);
+            lstrcpy(b, nm[k]); lstrcat(b, ".Bild");
+            lg_hex(b, GetPixel(dc, o.x, o.y) & 0xFFFFFFL);
+            ReleaseDC(g, dc);
+            ValidateRect(g, NULL);
+        }
+        DestroyWindow(q);
+        pump();
     }
     DestroyWindow(g);
     pump();
@@ -711,6 +801,9 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     wc.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1);
     wc.lpszMenuName = 0; wc.lpszClassName = "R_Log";
     RegisterClass(&wc);
+    wc.style = CS_SAVEBITS; wc.lpszClassName = "R_Sb";
+    RegisterClass(&wc);
+    wc.style = 0;
 
     start();
     P = hw[0] = CreateWindow("R_Log", "Folge", WS_OVERLAPPEDWINDOW | WS_VISIBLE,
@@ -879,6 +972,7 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     t_mdimax(hi);
     t_unter(hi);
     t_expose(hi);
+    t_posttot(hi);
     t_nest(hi);
     t_access(hi);
     lg_close();

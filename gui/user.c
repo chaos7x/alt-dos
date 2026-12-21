@@ -574,12 +574,17 @@ static WORD sb_sel;
 static RECT sb_r;
 WORD gdi_save(const RECT FAR *r, int back, WORD sel);
 void gdi_unsave(WORD sel);
+extern BYTE gdi_sbon;                   /* gdi.c: Ausgabe sammeln       */
+extern HDC gdi_sbdc;
+extern RECT gdi_sbr;
 static void sb_drop(void)
 {
     if (sb_h && sb_sel)
         gdi_unsave(sb_sel);
     sb_h = 0;
     sb_sel = 0;
+    gdi_sbon = 0;
+    gdi_sbdc = 0;
 }
 /* vor dem ersten Zeichnen des Menues w (Rahmen oder Inhalt, was zuerst
    kommt): Hintergrund sichern, wenn darunter nichts mehr aussteht */
@@ -593,8 +598,8 @@ static void sb_take(struct wnd FAR *w)
     for (i = 0; i < NWND; i++) {
         struct wnd FAR *o = &ww[i];
         RECT u;
-        if (!o->used || !o->visible || o == w || !rover(&o->wr, &w->wr))
-            continue;
+        if (!o->used || !o->visible || o == w || top_of(o) == w || !rover(&o->wr, &w->wr))
+            continue;                           /* eigene Kinder: zeichnen gleich */
         if (o->need_ncpaint && !(w->wr.left >= o->cr.left && w->wr.right <= o->cr.right &&
                                  w->wr.top >= o->cr.top && w->wr.bottom <= o->cr.bottom))
             break;                              /* Rahmen darunter offen  */
@@ -609,11 +614,47 @@ static void sb_take(struct wnd FAR *w)
     if (i == NWND && (sb_sel = gdi_save(&w->wr, 0, 0)) != 0) {
         sb_h = HW(w - ww);
         sb_r = w->wr;
+        gdi_sbon = 1;
+        gdi_sbdc = 0;
     }
+}
+/* Fenster, deren Hintergrund gesichert wird: das Aufklappmenue und wie
+   Windows 3.1 oberste Fenster einer Klasse mit CS_SAVEBITS (0800h) -
+   Access 2.0: Liste ODCombo, sie loescht den Formulargrund nicht selbst */
+static int rsame(const RECT FAR *a, const RECT FAR *b)
+{
+    return a->left == b->left && a->top == b->top && a->right == b->right &&
+           a->bottom == b->bottom;
+}
+static int sb_cls(struct wnd FAR *w)
+{
+    return w->cls == 4 || !(w->style & WS_CHILD) && w->cls && !cl[w->cls - 1].internal &&
+           (cl[w->cls - 1].style & 0x0800);
+}
+HWND API WindowFromDC(HDC h);
+/* gdi.c: DC dc hat seit der Sicherung im Rechteck r gezeichnet (Grenzen
+   vor dem Ausschneiden wie Windows: GetDC unter die Liste verwirft,
+   daneben nicht - R_MSG Expose.sb.getdc*) */
+void sb_chk(HDC dc, const RECT FAR *r)
+{
+    HWND h = WindowFromDC(dc);
+    struct wnd FAR *w = wptr(h);
+    if (!sb_h || w && (h == sb_h || HW(top_of(w) - ww) == sb_h))
+        return;
+    if (rover(r, &sb_r))
+        sb_drop();
+}
+static void sb_flush(void)              /* gesammelte Ausgabe pruefen    */
+{
+    HDC d = gdi_sbdc;
+    gdi_sbdc = 0;
+    if (d)
+        sb_chk(d, &gdi_sbr);
 }
 static void sb_touch(struct wnd FAR *w, const RECT FAR *r)   /* r: Bildschirm */
 {
-    if (sb_h && HW(w - ww) != sb_h && r->left < sb_r.right && sb_r.left < r->right &&
+    if (sb_h && HW(w - ww) != sb_h && HW(top_of(w) - ww) != sb_h   /* Kinder zeichnen */
+        && r->left < sb_r.right && sb_r.left < r->right &&
         r->top < sb_r.bottom && sb_r.top < r->bottom)
         sb_drop();
 }
@@ -639,10 +680,8 @@ static void nc_paint(struct wnd FAR *w)
         return;
     if (nc_clip)                                /* nur der aufgedeckte Teil */
         dc_clip_update(dc, nc_clip);
-    if (w->cls == 4)
+    if (sb_cls(w))
         sb_take(w);
-    else
-        sb_touch(w, &w->wr);
     if (w->style & WS_MINIMIZE) {               /* als Symbol            */
         struct wcls FAR *c = w->cls ? &cl[w->cls - 1] : 0;
         WORD ic = c && c->icon ? c->icon : LoadIcon(0, MKFP(0, 32512));
@@ -844,6 +883,7 @@ static void inval_kids(struct wnd FAR *w, const RECT FAR *s)
 /* Bildschirmbereich neu: Desktop und alle Fenster darin */
 static RECT desk_upd;
 static BYTE desk_need;
+static int vis_all(struct wnd FAR *w);
 static void expose(const RECT FAR *s)
 {
     short i;
@@ -859,9 +899,9 @@ static void expose(const RECT FAR *s)
     for (i = 0; i < NWND; i++) {
         struct wnd FAR *w = &ww[i];
         RECT r;
-        if (!w->used || !w->visible || !rover(&w->wr, s))
-            continue;
-        nc_part(w, s);
+        if (!w->used || !w->visible || !rover(&w->wr, s) || !vis_all(w))
+            continue;                   /* Kinder versteckter Fenster nicht: */
+        nc_part(w, s);                  /* sie zeichneten an alter Stelle   */
         r = *s;
         r.left -= w->cr.left; r.right -= w->cr.left;
         r.top -= w->cr.top; r.bottom -= w->cr.top;
@@ -1043,6 +1083,7 @@ static void activate(HWND h);
 static void activate_next(void);
 static void act_msg(HWND h, WORD m, WORD wp, DWORD lp);
 static int no_act(struct wnd FAR *w);
+static void erase_now(void);
 static BYTE sw_nored;                   /* SetWindowPos mit SWP_NOREDRAW: */
                                         /* ShowWindow macht nichts       */
                                         /* ungueltig (Access 2.0)        */
@@ -1612,8 +1653,9 @@ static struct wnd FAR *paint_win(int t)
     if (!pend_any || !(pend_pt & (t < 15 ? 1u << t : 0x8000u)))
         return 0;
     for (i = 0; i < NWND; i++)
-        if (ww[i].used && ww[i].task == t && ww[i].need_paint && ww[i].visible)
-            return &ww[i];
+        if (ww[i].used && ww[i].task == t && ww[i].need_paint && ww[i].visible &&
+            vis_all(&ww[i]))                    /* nicht unter verstecktem */
+            return &ww[i];                      /* Elternteil (Access-Liste) */
     return 0;
 }
 
@@ -1892,8 +1934,12 @@ BOOL user_get_msg(MSG FAR *m, HWND filt, WORD lo, WORD hi, int remove, int wait)
                liegen sie in der Schlange - ist die Lage inzwischen eine
                andere (zweiter Dialog direkt nach dem ersten, PROGMAN), setzte
                die alte Nachricht den Fokus falsch */
+            /* Fenster schon zerstoert: Windows nimmt seine Nachrichten mit
+               aus der Schlange (Access 2.0 beim Beenden: WM_DMLREG an das
+               Horchfenster der DDEML nach DdeUninitialize -> Schutzverletzung) */
             if ((q->message == WM_ACTIVATE && (q->wParam ? q->hwnd != active : q->hwnd == active)) ||
-                (q->message == WM_SETFOCUS && q->hwnd != focus)) {
+                (q->message == WM_SETFOCUS && q->hwnd != focus) ||
+                (q->hwnd && !wptr(q->hwnd))) {
                 k->qh = (k->qh + 1) % NQ;
                 continue;
             }
@@ -3623,8 +3669,19 @@ BOOL API ShowWindow(HWND h, short cmd)
         if (was) {
             w->visible = 0; win_gen++;
             mm_fake = 1;                        /* Zeiger neu (R_MSG UnterMaus) */
-            if (!nr)                            /* SWP_NOREDRAW: Bild bleibt */
+            sb_flush();
+            if (!nr && sb_h == h && sb_sel && rsame(&sb_r, &w->wr) &&
+                gdi_save(&sb_r, 1, sb_sel)) {   /* CS_SAVEBITS: Bild zurueck */
+                sb_sel = 0;                     /* (R_MSG Expose.sb)     */
+                sb_h = 0;
+            } else if (!nr) {                   /* SWP_NOREDRAW: Bild bleibt */
                 expose_kid(w, &w->wr);          /* (R_MSG Expose.nr)     */
+                erase_now();                    /* Grund gleich loeschen */
+                if ((w = wptr(h)) == 0)
+                    return was;
+            }
+            if (sb_h == h)                      /* Sicherung gilt nicht mehr */
+                sb_drop();
             wpos_msg(h, 0x0047, 0x1897);
             if ((w = wptr(h)) == 0)
                 return was;
@@ -3640,7 +3697,10 @@ BOOL API ShowWindow(HWND h, short cmd)
            Aktivieren, WM_WINDOWPOSCHANGED, beim ersten Mal WM_SIZE/MOVE */
         WORD sf = (w->style & WS_CHILD) || cmd == 4 || cmd == 7 || cmd == 8
                   ? 0x0057 : 0x0043;            /* SHOWWINDOW|NOSIZE|NOMOVE */
-        send_msg(h, WM_SHOWWINDOW, 1, 0);       /* wie Windows zuerst   */
+        w->sbdone = 0;                          /* CS_SAVEBITS: wie Windows */
+        if (sb_cls(w))                          /* vor dem ersten Zeichnen */
+            sb_take(w);                         /* (Kinder zeichnen evtl. */
+        send_msg(h, WM_SHOWWINDOW, 1, 0);       /* vor dem Fenster selbst) */
         wpos_msg(h, 0x0046, sf);
         if ((w = wptr(h)) == 0)
             return 0;
@@ -4148,6 +4208,38 @@ static int own_dc(struct wnd FAR *w)
 {
     return w->cls && (cl[w->cls - 1].style & 0x60);
 }
+/* Grund freigelegter Fenster gleich loeschen (WM_ERASEBKGND), wie
+   SetWindowPos/ShowWindow unter Windows 3.1 beim Verstecken (R_MSG
+   "Expose.popup.valid.Bild": nach ValidateRect ist die Stelle geloescht).
+   Access 2.0 zeichnet nach der Auswahl in "Gesuchter Artikel" das
+   Formular selbst und gibt es per ValidateRect frei - das Bild der Liste
+   blieb sonst stehen. Nur Fenster des laufenden Tasks (synchron). */
+static void erase_now(void)
+{
+    void dc_clip_update(HDC h, const RECT FAR *r);
+    short i;
+    for (i = 0; i < NWND; i++) {
+        struct wnd FAR *w = &ww[i];
+        HWND h = HW(i);
+        HDC dc;
+        RECT s;
+        if (!w->used || !w->visible || !w->erase || !w->need_paint || !vis_all(w) ||
+            !(w->internal || (cur_task >= 0 && task_win(w) == cur_task)))
+            continue;
+        dc = own_dc(w) ? dc_own(h, 1) : dc_get(h, 1, 1);
+        if (!dc)
+            continue;
+        s = w->upd;
+        s.left += w->cr.left; s.right += w->cr.left;
+        s.top += w->cr.top; s.bottom += w->cr.top;
+        dc_clip_update(dc, &s);
+        w->erase = 0;
+        if (!send_msg(h, WM_ERASEBKGND, dc, 0) && (w = wptr(h)) != 0)
+            w->erase = 1;                       /* Programm loescht selbst */
+        dc_release(dc);
+    }
+}
+
 HDC API BeginPaint(HWND h, void FAR *pv)
 {
     struct paintst FAR *ps = pv;
@@ -4157,7 +4249,7 @@ HDC API BeginPaint(HWND h, void FAR *pv)
     void dc_clip_update(HDC h, const RECT FAR *r);
     if (!w)
         return 0;
-    if (w->cls == 4)
+    if (sb_cls(w))
         sb_take(w);
     dc = own_dc(w) ? dc_own(h, 1) : dc_get(h, 1, 1);
     if (dc)
@@ -4202,15 +4294,10 @@ BOOL API EndPaint(HWND h, void FAR *pv)
 HDC API GetDC(HWND h)
 {
     struct wnd FAR *w = wptr(h);
-    if (w && sb_h)
-        sb_touch(w, &w->wr);                    /* zeichnet evtl. darunter */
     return w && own_dc(w) ? dc_own(h, 0) : dc_get(h, 1, 0);
 }
 HDC API GetWindowDC(HWND h)
 {
-    struct wnd FAR *w = wptr(h);
-    if (w && sb_h)
-        sb_touch(w, &w->wr);
     return dc_get(h, 0, 0);
 }
 short API ReleaseDC(HWND h, HDC dc) { (void)h; dc_release(dc); return 1; }

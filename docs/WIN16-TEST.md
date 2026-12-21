@@ -913,6 +913,15 @@ wird aber nicht aktiv, das Hauptfenster bleibt es. Bei uns aktivierte
 die Hauptschleife P vorher schon beim Klick. Soll aus WfW 3.11, AT-DOS
 gleich, Gegenprobe Windows 3.11 (erweitert und `WIN /S`) gleich.
 
+Dritter Nachtrag 21.12.2026: „USER.Expose.popup.*“ (Popup ohne
+CS_SAVEBITS versteckt: Grund darunter sofort ungültig und gelöscht),
+„USER.Expose.sb.*“ (Popup mit CS_SAVEBITS: Bild darunter kommt zurück;
+verworfen, wenn darunter per GetDC in den Bereich gezeichnet oder etwas
+ungültig wurde, nicht bei Zeichnen daneben oder einem DC ohne Ausgabe)
+und „USER.Post.tot.*“ (gepostete Nachricht an ein danach zerstörtes
+Fenster wird nicht mehr abgeholt). Anlass Access 2.0. Soll aus WfW 3.11,
+AT-DOS gleich, Gegenprobe Windows 3.11 (erweitert und `WIN /S`) gleich.
+
 ## Stand Stufe 4 (12.12.2026)
 
 `gui/demo/r_gdi.c` (`R_GDI.EXE`, in RUNALL) zeichnet jeden Fall auf zwei

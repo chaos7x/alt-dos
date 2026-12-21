@@ -795,7 +795,9 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   Aufklapplisten in Formularen (WM_NCHITTEST/HTTRANSPARENT, Mausfang für schon
   wartende Klicks, GetKeyState nach abgeholten Nachrichten, SWP_NOACTIVATE;
   SWP_NOREDRAW beim Zeigen/Verstecken macht nichts ungültig, Klick
-  aktiviert erst nach WM_MOUSEACTIVATE, MA_NOACTIVATE wird beachtet)
+  aktiviert erst nach WM_MOUSEACTIVATE, MA_NOACTIVATE wird beachtet;
+  CS_SAVEBITS stellt das Bild unter Popups zurück, Nachrichten an
+  zerstörte Fenster entfallen)
 - Win16: Drucken – eingebauter Drucker „AT-DOS Laserdrucker“ (Treiber ATPCL):
   Druckerkontext als einfarbige Seitenbitmap (A4/Letter, 75/150/300 dpi, hoch/quer),
   Ausgabe als PCL-Raster (HP LaserJet) an LPTn (auch Netzdrucker per NET USE) oder
