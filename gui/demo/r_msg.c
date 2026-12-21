@@ -671,7 +671,8 @@ static void t_nest(HINSTANCE hi)
    GetKeyState auf das Loslassen: Windows 3.1 gibt das schon wartende
    WM_LBUTTONUP an P und meldet die Taste gedrueckt, bis es abgeholt ist. */
 static HWND ac_f, ac_k, ac_s, ac_e, ac_p, ac_up;
-static int ac_nch, ac_dn, ac_key, ac_act, ac_vis, ac_ma, ac_pdn;
+static int ac_nch, ac_dn, ac_key, ac_act, ac_vis, ac_ma, ac_pdn, ac_vs;
+static LPARAM ac_mal;
 static LPARAM ac_lp;
 static POINT ac_pt;
 LRESULT CALLBACK __export AccKProc(HWND h, UINT m, WPARAM w, LPARAM l)
@@ -680,8 +681,9 @@ LRESULT CALLBACK __export AccKProc(HWND h, UINT m, WPARAM w, LPARAM l)
         MSG q;
         DWORD t0;
         ac_dn = 'K';
-        ac_p = CreateWindow("R_AccS", NULL, WS_POPUP | WS_BORDER,
+        ac_p = CreateWindow("R_AccS", NULL, WS_POPUP | WS_BORDER | WS_VSCROLL,
                             ac_pt.x - 20, ac_pt.y + 30, 80, 60, h, 0, inst, NULL);
+        SetScrollRange(ac_p, SB_VERT, 0, 10, FALSE);
         SetWindowPos(ac_p, 0, 0, 0, 0, 0, SWP_SHOWWINDOW | SWP_NOACTIVATE |
                      SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER);
         ac_act = GetActiveWindow() == ac_f;
@@ -717,10 +719,13 @@ LRESULT CALLBACK __export AccSProc(HWND h, UINT m, WPARAM w, LPARAM l)
     if (h == ac_p && ac_p) {            /* Liste: wie Access nicht    */
         if (m == WM_MOUSEACTIVATE) {    /* aktivieren                 */
             ac_ma++;
+            ac_mal = l;
             return MA_NOACTIVATE;
         }
         if (m == WM_LBUTTONDOWN)
             ac_pdn++;
+        if (m == WM_VSCROLL)
+            ac_vs++;
     }
     return DefWindowProc(h, m, w, l);
 }
@@ -808,6 +813,28 @@ static void t_access(HINSTANCE hi)
         lg_num("Auswahl.LBDOWN", ac_pdn);
         lg_yes("Auswahl.Liste.nichtaktiv", GetActiveWindow() != ac_p);
         lg_yes("Auswahl.Fenster.aktiv", GetActiveWindow() == ac_f);
+        /* Klick in die Bildlaufleiste der offenen Liste (Access 2.0,
+           "Gesuchter Artikel"): auch hier erst WM_MOUSEACTIVATE */
+        {
+            RECT r;
+            ac_ma = 0; ac_vs = 0; ac_mal = 0;
+            GetClientRect(ac_p, &r);
+            click_at(ac_p, r.right + 8, r.bottom - 4);
+            t0 = GetTickCount();
+            while (GetTickCount() - t0 < 1000UL) {
+                while (PeekMessage(&m, 0, 0, 0, PM_REMOVE)) {
+                    TranslateMessage(&m);
+                    DispatchMessage(&m);
+                }
+                Yield();
+            }
+            lg_num("Bild.MOUSEACTIVATE", ac_ma);
+            lg_num("Bild.MOUSEACTIVATE.ht", LOWORD(ac_mal));
+            lg_num("Bild.MOUSEACTIVATE.msg", HIWORD(ac_mal));
+            lg_yes("Bild.VSCROLL", ac_vs > 0);
+            lg_yes("Bild.Liste.nichtaktiv", GetActiveWindow() != ac_p);
+            lg_yes("Bild.Fenster.aktiv", GetActiveWindow() == ac_f);
+        }
         DestroyWindow(ac_p);
     }
     lg_yes("Fenster.aktiv", GetActiveWindow() == ac_f);

@@ -5099,6 +5099,29 @@ der zuletzt gelöschten Bitmap (ein Segment) zurück und gibt ihn
 `CreateCompatibleBitmap` gleicher Größe ungelöscht (`bm_keep`,
 `bm_reuse`). Geprüft in QEMU.
 
+Fünfter Nachtrag 21.12.2026 (Build 2101, 86Box, Video des Nutzers):
+nach einer Weile Arbeit ließ sich in „Gesuchter Artikel“ nichts mehr
+auswählen, und die Symbolleiste war wieder schwarz.
+
+- **Liste**: der Klick ging in die Bildlaufleiste der offenen Liste. Die
+  Hauptschleife aktivierte bei Klicks außerhalb des Arbeitsbereichs
+  sofort – die Liste wurde aktiv, Access schloss sie (wie beim Auswahl-
+  Fehler vom 18.12.), das Feld blieb leer und grau. Windows 3.1 schickt
+  auch hier erst WM_MOUSEACTIVATE (Trefferzone HTVSCROLL, Nachricht
+  WM_LBUTTONDOWN) und aktiviert bei MA_NOACTIVATE nicht; WM_VSCROLL kommt
+  trotzdem an (R_MSG „USER.Durch.Bild.*“). Jetzt ebenso: Klick in die
+  Bildlaufleiste eines nicht aktiven Win16-Fensters wird beim Abholen
+  der ersten WM_VSCROLL/WM_HSCROLL über `click_notify` entschieden
+  (`mc_ht`). UnionRect ist dafür nach user2.c gewandert (user_TEXT voll).
+- **Symbolleiste**: zwischen zwei Leistenbildern legt Access kleine
+  Bitmaps an und löscht sie wieder (Symbole 16×16, ein Stück der Leiste);
+  mit nur einem gemerkten Speicher verdrängten sie das Leistenbild. gdi.c
+  merkt jetzt die vier zuletzt gelöschten (`NKEEP`), nimmt die jüngste
+  passender Größe und gibt sie frei, wenn Speicher fehlt.
+
+Geprüft in QEMU (Liste rollen und auswählen, Kategorie-Liste, Leiste
+bleibt grau), R_MSG 0 ungeklärt.
+
 ## Doppelklick nach dem Zeitpunkt des Klicks (18.12.2026, 6.6)
 
 Vom Nutzer gemeldet (Video, Build 2005, 86Box): beim Verschieben sprang

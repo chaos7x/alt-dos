@@ -1740,6 +1740,8 @@ static HWND mc_h;                       /* Klick vorgemerkt: beim Abholen */
 static WORD mc_m;                       /* WM_PARENTNOTIFY und            */
 static DWORD mc_lp;                     /* WM_MOUSEACTIVATE senden        */
 static BYTE mc_act;                     /* danach erst aktivieren         */
+static BYTE mc_ht = 1;                  /* Trefferzone: 1 HTCLIENT, 6/7   */
+                                        /* Bildlaufleiste (WM_xSCROLL)    */
 static HWND mm_req, mm_h;               /* MINMAXINFO angefragt / gilt   */
 static POINT __far mmi[5];              /* MINMAXINFO (Puffer fuer Prog.) */
 
@@ -1878,7 +1880,7 @@ static int click_notify(MSG FAR *m)
         return 0;
     x = LOWORD(m->lParam) + w->cr.left;         /* Bildschirm            */
     y = HIWORD(m->lParam) + w->cr.top;
-    while ((w->style & WS_CHILD) && !(w->exstyle & 0x0004L)) {  /* NOPARENTNOTIFY */
+    while (mc_ht == 1 && (w->style & WS_CHILD) && !(w->exstyle & 0x0004L)) {  /* NOPARENTNOTIFY */
         HWND p = w->parent;
         struct wnd FAR *pw = wptr(p);
         if (!pw)
@@ -1889,9 +1891,13 @@ static int click_notify(MSG FAR *m)
     }
     if (h == active || (w = wptr(h)) == 0 || (t = top_of(w)) == 0) {
         mc_act = 0;
+        mc_ht = 1;
         return 0;
     }
-    r = send_msg(h, 0x0021, HW(t - ww), MAKELONG(1, m->message));  /* HTCLIENT */
+    /* Bildlaufleiste: Trefferzone HTVSCROLL/HTHSCROLL, Nachricht
+       WM_LBUTTONDOWN (WfW gemessen, R_MSG "USER.Durch.Bild.*") */
+    r = send_msg(h, 0x0021, HW(t - ww), MAKELONG(mc_ht, mc_ht == 1 ? m->message : WM_LBUTTONDOWN));
+    mc_ht = 1;
     /* MA_ACTIVATE(ANDEAT): jetzt aktivieren (Hauptschleife hat es fuer
        Klicks in den Arbeitsbereich aufgeschoben), MA_NOACTIVATE(ANDEAT)
        nicht - Access 2.0, Aufklappliste (R_MSG "USER.Durch.*") */
@@ -1960,6 +1966,11 @@ BOOL user_get_msg(MSG FAR *m, HWND filt, WORD lo, WORD hi, int remove, int wait)
                 *m = *q;
                 if (remove)
                     k->qh = (k->qh + 1) % NQ;
+            }
+            if (remove && mc_h && mc_ht != 1 && m->hwnd == mc_h && m->message == mc_m) {
+                mc_h = 0;                       /* Klick in Bildlaufleiste */
+                if (click_notify(m))
+                    continue;
             }
             if (m->message >= 0x0100 && m->message <= 0x0108)
                 kmsg_lp = m->lParam;
@@ -2037,6 +2048,7 @@ static void click_mark(struct wnd FAR *w, HWND h, WORD m, DWORD lp)
     mc_h = h;
     mc_m = m;
     mc_lp = lp;
+    mc_ht = 1;
 }
 
 static HWND child_at(HWND h, short x, short y)
@@ -2545,7 +2557,9 @@ static void mouse_event(short x, short y, BYTE btn)
            (click_notify) - Access 2.0 antwortet in seiner Aufklappliste
            MA_NOACTIVATE; wurde sie hier aktiv, schloss Access sie schon
            bei WM_NCACTIVATE(0) des Hauptfensters und zeichnete alles neu */
-        if (!capture && ht == HTCLIENT && !(w->style & WS_DISABLED) &&
+        if (!capture && (ht == HTCLIENT ||
+                         ((ht == HTVSCROLL || ht == HTHSCROLL) && (down & 1))) &&
+            !(w->style & WS_DISABLED) &&
             task_win(w) >= 0 && !px_is_inst(w->hinst) && tw && HW(tw - ww) != active)
             mc_act = 1;
         else
@@ -2620,6 +2634,16 @@ static void mouse_event(short x, short y, BYTE btn)
     }
     if ((ht == HTVSCROLL || ht == HTHSCROLL) && (down & 1)) {
         sb_down(w, ht == HTVSCROLL, x, y, 0);
+        if (mc_act) {                   /* Aktivieren nach WM_MOUSEACTIVATE */
+            if (sbm.h) {                /* beim Abholen der ersten       */
+                mc_h = h;               /* WM_xSCROLL (Access 2.0: Liste */
+                mc_m = ht == HTVSCROLL ? WM_VSCROLL : WM_HSCROLL;   /* bleibt offen) */
+                mc_ht = (BYTE)ht;
+            } else {                    /* nichts zu rollen: gleich       */
+                mc_act = 0;
+                activate(h);
+            }
+        }
         return;
     }
     if (ht == HTSYSMENU && (down & 1)) {
@@ -5777,28 +5801,7 @@ BOOL API IntersectRect(LPRECT d, const RECT FAR *a, const RECT FAR *b)
     }
     return 1;
 }
-/* wie Windows: ein leeres Rechteck zaehlt nicht mit (PROGMAN beginnt mit
-   SetRectEmpty und vereinigt dann seine Elemente) */
-BOOL API UnionRect(LPRECT d, const RECT FAR *a, const RECT FAR *b)
-{
-    int ea = a->left >= a->right || a->top >= a->bottom;
-    int eb = b->left >= b->right || b->top >= b->bottom;
-    RECT r;
-    if (ea && eb) {
-        d->left = d->top = d->right = d->bottom = 0;
-        return 0;
-    }
-    if (ea) { r.left = b->left; r.top = b->top; r.right = b->right; r.bottom = b->bottom; }
-    else if (eb) { r.left = a->left; r.top = a->top; r.right = a->right; r.bottom = a->bottom; }
-    else {
-        r.left = a->left < b->left ? a->left : b->left;
-        r.top = a->top < b->top ? a->top : b->top;
-        r.right = a->right > b->right ? a->right : b->right;
-        r.bottom = a->bottom > b->bottom ? a->bottom : b->bottom;
-    }
-    d->left = r.left; d->top = r.top; d->right = r.right; d->bottom = r.bottom;
-    return 1;
-}
+/* UnionRect: user2.c (Platz in user_TEXT) */
 
 /* Zeichenketten */
 /* lstrcmp/lstrcmpi, AnsiUpper/AnsiLower: user2.c (nach Sprache) */

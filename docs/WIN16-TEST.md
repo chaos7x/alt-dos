@@ -924,6 +924,12 @@ AT-DOS gleich, Gegenprobe Windows 3.11 (erweitert und `WIN /S`) gleich.
 Dazu „GDI.NeuBitmap.*“: eine neue kompatible Bitmap gleicher Größe hat
 den Inhalt der eben gelöschten (grau), eine kleinere ist schwarz.
 
+Vierter Nachtrag 21.12.2026: „USER.Durch.Bild.*“ – Klick in die
+Bildlaufleiste der offenen Liste P (MA_NOACTIVATE): P bekommt
+WM_MOUSEACTIVATE mit HTVSCROLL (7) und WM_LBUTTONDOWN (513), dazu
+WM_VSCROLL, wird aber nicht aktiv. Soll aus WfW 3.11, AT-DOS gleich,
+Gegenprobe Windows 3.11 (erweitert und `WIN /S`) gleich.
+
 ## Stand Stufe 4 (12.12.2026)
 
 `gui/demo/r_gdi.c` (`R_GDI.EXE`, in RUNALL) zeichnet jeden Fall auf zwei
