@@ -45,7 +45,12 @@ dabei behoben: Zwischenablage ohne Maus (5c770c1) und GUI-Start mit
 Einheit 1): Diskette 1 lud `HPFS.IFS` nicht, C: fehlte; mit aktiver
 Zeile kam HPFS erst als E: hinter allen FAT-Laufwerken – behoben
 (Kernel lädt `IFS=HPFS.IFS` vor den Plattentreibern, Diskette 1 mit
-aktiver Zeile, `docs/HPFS-NTFS.md`). Erst nach der Freigabe
+aktiver Zeile, `docs/HPFS-NTFS.md`). Fund beim CD-Start (21.12.2026):
+der 1-KB-Startstapel lief über und überschrieb `boot_f5`, `bios_pic`
+und die Zeichensatz-Zeiger („Notstart“ in der Statuszeile) – kmain
+läuft jetzt auf der 4-KB-Seite des Stapelfensters (`docs/KERNEL.md`),
+auf `main` (912a360) und `6.6` (80bab7f); QEMU (CD, Diskette, Platte),
+86Box P3B-F. Erst nach der Freigabe
 durch den Nutzer kommt der Schritt für `v6.6` dazu (neueste; `v6.5.1`
 dann `--latest=false`, Release 6.5 als „ersetzt durch 6.6“ markiert,
 Tag und Zweig 6.5 bleiben, keine 6.5.2).
