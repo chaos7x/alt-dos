@@ -7364,6 +7364,7 @@ static const char __based(__segname("IDATA")) ks_17[] = "\xFE Laufwerk A: Disket
 static const char __based(__segname("IDATA")) ks_18[] = "\xFE Start von Festplatte, ";
 static const char __based(__segname("IDATA")) ks_19[] = " Datei(en) vorgeladen\n";
 static const char __based(__segname("IDATA")) ks_20[] = "\xFE Startlaufwerk C:\n";
+static const char __based(__segname("IDATA")) ks_20c[] = "\xFE Startlaufwerk: Setup-CD (ISO 9660)\n";
 static const char __based(__segname("IDATA")) ks_21[] = "\xFE PROTSHELL=";
 static const char __based(__segname("IDATA")) ks_22[] = " - ";
 static const char __based(__segname("IDATA")) ks_23[] = ", nehme CMD.EXE /P\n";
@@ -7597,12 +7598,24 @@ void blk_cache_init(unsigned kb)
 static int find_boot_vol(void)
 {
     int d;
-    for (d = 2; d < NDRIVE; d++)
+    for (d = 2; d < NDRIVE; d++) {
+        if (boot_hpfs == 4) {           /* Setup-CD: PVD (Block 16) wie im */
+            if (vol[d].used && vol[d].drv == &mod_driver &&    /* Ersatz-BPB */
+                blk[vol[d].blk].bsize == 2048 &&               /* (cdboot) */
+                (blk_read(vol[d].blk, 16) == 0 || blk_read(vol[d].blk, 16) == 0) &&
+                rd16(DMABUF, 80) == (unsigned)boot_serial &&
+                rd16(DMABUF, 82) == (unsigned)(boot_serial >> 16) &&
+                rd16(DMABUF, 821) == (unsigned)boot_hidden &&
+                rd16(DMABUF, 823) == (unsigned)(boot_hidden >> 16))
+                return d;
+            continue;
+        }
         if (vol[d].used && (vol[d].drv == &fat_driver || vol[d].drv == &mod_driver) &&
             vol[d].start == boot_hidden && blk_read(vol[d].blk, vol[d].start) == 0 &&
             rd16(DMABUF, vol[d].fat16 == 2 ? 67 : 39) == (unsigned)boot_serial &&
             rd16(DMABUF, vol[d].fat16 == 2 ? 69 : 41) == (unsigned)(boot_serial >> 16))
             return d;
+    }
     return -1;
 }
 
@@ -7861,8 +7874,8 @@ static int cfg_dupifs(const char *v)
 static int cfg_hpfs_mod(char *buf, int size)
 {
     int i;
-    if (boot_hpfs)
-        scopy(buf, "HPFS.IFS", FAPI_ARGLEN);
+    if (boot_hpfs)                      /* Start von HPFS oder Setup-CD */
+        scopy(buf, boot_hpfs == 4 ? "ISO9660.IFS" : "HPFS.IFS", FAPI_ARGLEN);
     else if (!cfg_hpfs_line(size, buf, FAPI_ARGLEN))
         return 0;
     for (i = 0; i < nifsmod && !(ifsmod[i].classes & IFS_CLASS_DISK); i++)
@@ -8346,12 +8359,14 @@ void __far kmain(void)
         if (npre && pre_seg == 0x8000 && mem_conv_kb > 512)
             mem_free(0x80, mem_conv_kb / 4 - 0x80);      /* 80000h frei */
         sys_drive = find_boot_vol();
-        if (sys_drive < 0 && bios_attach() >= 0)   /* Rueckfall: INT 13h */
+        if (sys_drive < 0 && boot_hpfs != 4 && bios_attach() >= 0)  /* Rueckfall: INT 13h */
             sys_drive = find_boot_vol();
         if (sys_drive < 0)
             pn_i(ks_69);
-        ks_i(s0, ks_20);
-        if (sys_drive != 2) {                   /* immer C:, Rest rueckt nach */
+        ks_i(s0, boot_hpfs == 4 ? (const char __far *)ks_20c : (const char __far *)ks_20);
+        if (sys_drive != 2 && boot_hpfs != 4) { /* immer C:, Rest rueckt nach;
+                                                   die Setup-CD bleibt hinter
+                                                   den Platten (wie NT) */
             vol_move(sys_drive, 2);
             sys_drive = 2;
         }
@@ -8383,8 +8398,9 @@ void __far kmain(void)
     env_set(-1, line);
     {                                           /* TEMP/TMP wie Windows:  */
         char td = (char)('A' + sys_drive);      /* Startlaufwerk, von     */
-        if (sys_drive < 2 && vol_present(2) && vol[2].used)
-            td = 'C';                           /* Diskette lieber C:     */
+        if ((sys_drive < 2 || boot_hpfs == 4) && sys_drive != 2 &&
+            vol_present(2) && vol[2].used)
+            td = 'C';                           /* Diskette/CD lieber C:  */
         if (env_find(-1, "TEMP", 4) < 0) {
             fscopy(line, ks_60, sizeof(line));
             line[5] = td;

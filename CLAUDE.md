@@ -158,7 +158,12 @@ Wiederaufnahme“ (`docs/TREIBER.md` „APM-Schlaf“).
 - `boot/` – `boot.asm`: Diskette, Standard-FAT12-BPB, lädt `ATDOS.SYS` (erste
   Datei, zusammenhängend ab Cluster 2, auf 64 KB aufgefüllt) nach 1000:0000;
   `hdboot.asm`: FAT16-Partition, sucht `ATDOS.SYS` und folgt der FAT-Kette
-  (CHS per INT 13h/08h-Geometrie); `mbr.asm`: MBR nur für `atdos-hd.img`
+  (CHS per INT 13h/08h-Geometrie); `mbr.asm`: MBR nur für `atdos-hd.img`;
+  `cdboot.asm` (21.12.2026): Setup-CD wie NT/2000, El Torito ohne
+  Emulation, Micro-FSD für ISO 9660 (B200h wie HPFS), Ersatz-BPB „CD“ bei
+  Byte 54 -> `boot_hpfs` 4 (auf 6.6; `main` `boot_mufs` 4), Start-CD hinter den Platten (kein `vol_move`),
+  „Taste drücken“ bei startfähiger Platte; ISO aus `tools/mkiso.py`
+  (Stamm = Diskette 1, `\DISK2`–`\DISK5`), `docs/FUNKTIONEN.md` „Setup-CD“
 - `kernel/preload.c` – Start von Platte: liest im **Real Mode** per BIOS
   `CONFIG.SYS` und die `DEVICE=`-Dateien nach 0600h–7BFFh; das
   Pseudo-Dateisystem `BOOT` stellt sie während `CONFIG.SYS` als `Z:` bereit.
@@ -834,7 +839,7 @@ Rückport 5.x; 4. Multimedia, PCMCIA, Win32s, USB (alle vor 7.0);
   Win16-API seit fa0d81a, die Office-Lücken, soweit sie ohne große LDT
   gehen, dazu EXEC_REPLACE. Merkliste in der CLAUDE.md von `5.x`
   („Beim nächsten Rückport mitnehmen“) – dort nachtragen, was auf `main`
-  dazukommt (seit 09.12.2026 auch HPFS.IFS mit modfs.c/IFS_CLASS_DISK/DH_BLKWRITE, seit 12.12.2026 WINHELP.EXE (apps/hlpfile.c, apps/task_winhelp.c, WinHelp() in gui/misc.c, GnHelpReq/GetCharWidth/SetDIBitsToDevice, seit 14.12.2026 auch CreateDC/StartDoc/StartPage/EndPage/EndDoc/StretchDIBits in native.txt), seit 12.12.2026 IFS-Module als FX 2 (Lader drv_cload/drv_desc/drv_trim/drv_free, dcrt0 -DFX2), UHPFS.EXE (auch CONVERT FAT <-> HPFS) und mod_reprobe, Start von HPFS (hpfsboot.asm ist 286-Code, boot_hpfs in preload.c, SYS) und WD8003.SYS/3C503.SYS: 286-Code, auf
+  dazukommt (seit 21.12.2026 die Setup-CD: cdboot.asm ist 286-Code, boot_mufs 4 bzw. auf 6.6 boot_hpfs 4 in preload.c/kernel.c, SETUP on_cd, mkiso.py; seit 09.12.2026 auch HPFS.IFS mit modfs.c/IFS_CLASS_DISK/DH_BLKWRITE, seit 12.12.2026 WINHELP.EXE (apps/hlpfile.c, apps/task_winhelp.c, WinHelp() in gui/misc.c, GnHelpReq/GetCharWidth/SetDIBitsToDevice, seit 14.12.2026 auch CreateDC/StartDoc/StartPage/EndPage/EndDoc/StretchDIBits in native.txt), seit 12.12.2026 IFS-Module als FX 2 (Lader drv_cload/drv_desc/drv_trim/drv_free, dcrt0 -DFX2), UHPFS.EXE (auch CONVERT FAT <-> HPFS) und mod_reprobe, Start von HPFS (hpfsboot.asm ist 286-Code, boot_hpfs in preload.c, SYS) und WD8003.SYS/3C503.SYS: 286-Code, auf
   `5.x` fehlt dafür `DH_PHYSMAP`; 3C509.SYS braucht nichts Neues, PCNETISA.SYS braucht `-2`-tauglichen Code wie die anderen). Code in `gui/` bleibt deshalb 286-Code (`-2`, auch
   `GXFLAGS`); Commits für GUI und Kernel getrennt halten, damit sie sich
   einzeln übernehmen lassen.

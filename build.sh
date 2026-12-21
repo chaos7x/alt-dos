@@ -88,6 +88,7 @@ nasm -f bin boot/hdboot.asm -o $B/hdboot.bin
 nasm -f bin boot/fat32boot.asm -o $B/fat32boot.bin
 nasm -f bin boot/mdosboot.asm -o $B/mdosboot.bin    # MKDOSIMG
 nasm -f bin boot/hpfsboot.asm -o $B/hpfsboot.bin    # HPFS-Bootblock (8 KB, 6.6)
+nasm -f bin boot/cdboot.asm -o $B/cdboot.bin        # Setup-CD, El Torito (2 KB, 6.6)
 # Bootcode fuer FORMAT/SYS (UFAT.EXE, SYS.EXE) als C-Feld
 python3 - $B/boot.bin $B/hdboot.bin $B/fat32boot.bin $B/mdosboot.bin > $B/bootcode.h <<'PYEOF'
 import sys
@@ -440,7 +441,7 @@ nasm -f bin -DCOM apps/fpt.asm -o $B/fptv86.com
 BINDAPPS="semtest share $ARCAPPS $LZHAPPS 7zdec 7za setver hostname dig nslookup more find grep less sort fc comp cut head tail wc uniq tr cat strings md5sum sha1sum hexdump xxd expand compress edit fm tree attrib grafik xcopy move deltree choice replace label msd"
 # Programme, die lange Namen sauber verarbeiten (FX_FLAG_LONGNAMES); alle
 # anderen bekommen bei der Dateisuche nur 8.3-Namen (wie OS/2 1.2)
-LFNAPPS="$ARCAPPS $LZHAPPS 7zdec 7za diff patch cmd attrib tree deltree grep print backup restore xcopy move join edit fm comp replace expand compress cut head tail wc uniq tr cat strings md5sum sha1sum hexdump xxd packdisk wget curl ftp smbcli sftp where du touch tee sed hexedit base64 sha256sum"
+LFNAPPS="$ARCAPPS $LZHAPPS 7zdec 7za diff patch cmd attrib tree deltree grep print backup restore xcopy move join edit fm comp replace expand compress cut head tail wc uniq tr cat strings md5sum sha1sum hexdump xxd packdisk wget curl ftp smbcli sftp where du touch tee sed hexedit base64 sha256sum setup"
 wcc $CFLAGS -fo=$B/polcli.o apps/polcli.c    # Richtlinien lesen (CMD, TASKMAN, TASKMGR, SNTP)
 for t in cmd keyb a b c mem more find grep less chkdsk ufat ufat32 uhpfs uexfat uext2 $UTILAPPS; do
     L=""
@@ -829,6 +830,22 @@ echo "Setup-Diskette 4 (atdos-fd4.img)"
 mdir -i $IMG4 :: | tail -2 | sed 's/^/  /'
 echo "Setup-Diskette 5 (atdos-fd5.img)"
 mdir -i $IMG5 :: | tail -2 | sed 's/^/  /'
+
+# Setup-CD (6.6, wie NT/2000): Stamm = Diskette 1, \DISK2..\DISK5 die
+# weiteren Disketten; startet per El Torito ohne Emulation (cdboot.asm,
+# Micro-FSD fuer ISO 9660), Kernel liest sie danach mit IDE.SYS und
+# ISO9660.IFS; SETUP kopiert alles ohne Diskettenwechsel
+echo "Setup-CD (atdos-cd.iso)"
+rm -rf $B/cdtree && mkdir -p $B/cdtree
+mcopy -s -n -m -Q -i $IMG ::* $B/cdtree/
+n=2
+for im in $IMG2 $IMG3 $IMG4 $IMG5; do
+    mkdir -p $B/cdtree/DISK$n
+    mcopy -s -n -m -Q -i $im ::* $B/cdtree/DISK$n/
+    n=$((n + 1))
+done
+python3 tools/mkiso.py $B/atdos-cd.iso --tree $B/cdtree --boot $B/cdboot.bin \
+    --label "ATDOS_$(cat VERSION | tr . _)" || exit 1
 
 echo "Festplatte (atdos-hd.img, 130/16/63 = 63 MB, FAT16)"
 HD=$B/atdos-hd.img

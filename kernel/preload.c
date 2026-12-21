@@ -18,6 +18,9 @@
  * sucht und liest die Dateien als Micro-FSD (Tabelle bei B200h) - der
  * Kernel braucht dafuer keinen HPFS-Code im Real Mode. Fehlt HPFS.IFS in
  * CONFIG.SYS, wird es trotzdem vorgeladen (der Kernel laedt es dann).
+ * Setup-CD (6.6, wie NT/2000): El Torito ohne Emulation, boot/cdboot.asm
+ * liest ISO 9660 als Micro-FSD (dieselbe Tabelle bei B200h) und legt bei
+ * 7C00h einen Ersatz-BPB mit "CD" bei Byte 54 ab; Modul ISO9660.IFS.
  * NPRE begrenzt CONFIG.SYS plus Treiber und IFS-Module auf 32 Dateien
  * (bis 10.12.2026 16 - mit Ton, Netz, Boxen und CD war der Bereich voll
  * und HPFS.IFS fehlte); doppelte Zeilen werden nur einmal vorgeladen.
@@ -281,9 +284,9 @@ void preload(void)
     unsigned long fatsz;
     char name[12];
 
-    if (b[54] == 'H' && b[55] == 'P' &&
+    if (((b[54] == 'H' && b[55] == 'P') || (b[54] == 'C' && b[55] == 'D')) &&
         *(unsigned long __far *)MK_FP(0, 0xB200) == 0x5346554DUL) {   /* "MUFS" */
-        boot_hpfs = 1;
+        boot_hpfs = b[54] == 'C' ? 4 : 1;
         mu_open = MK_FP(0, *(unsigned __far *)MK_FP(0, 0xB204));
         mu_read = MK_FP(0, *(unsigned __far *)MK_FP(0, 0xB206));
         boot_hidden = w32(b + 28);
@@ -329,9 +332,9 @@ cfg:
     c = MK_FP(PRE_SEG + pre[0].off, 0);
     n = pre[0].size;
     for (pass = 0; pass < 2; pass++) {
-    if (pass && boot_hpfs) {            /* HPFS.IFS auch ohne IFS=-Zeile */
-        static const char hn[12] = "HPFS    IFS";
-        load(hn);
+    if (pass && boot_hpfs) {            /* HPFS.IFS/ISO9660.IFS ohne IFS= */
+        static const char hn[12] = "HPFS    IFS", cn[12] = "ISO9660 IFS";
+        load(boot_hpfs == 4 ? cn : hn);
     }
     for (i = 0; i < n; ) {
         unsigned s = i, k;

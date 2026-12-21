@@ -13,6 +13,12 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
 
 ## Was läuft
 
+- Setup-CD wie Windows NT/2000 (6.6, 21.12.2026): `atdos-cd.iso` startet
+  per El Torito ohne Diskettenabbild (`boot/cdboot.asm`, ISO 9660 als
+  Micro-FSD), der Kernel nimmt die CD als Startlaufwerk (IDE.SYS +
+  ISO9660.IFS), SETUP kopiert alle Disketten ohne Wechsel; bei
+  eingerichteter Platte „Zum Starten von CD eine Taste drücken“, sonst nach
+  5 s Start von der Platte. Einzelheiten unter „Bauen“ („Setup-CD“).
 - Programme als 386-Code (6.6): FAPI-Programme werden auf `main` für den
   386 übersetzt (16 Bit, segmentiert); der Kernel erhält beim FAPI-Aufruf
   und bei Signalen die oberen Registerhälften und FS/GS, gebundene
@@ -2376,6 +2382,34 @@ so viele Zahlen, wie es Disketten gibt; SETUP fragt sie der Reihe nach ab). Star
 3. Diskette 1 kopieren, Diskette 2 anfordern und kopieren (Fortschritts-
    balken, Fehler: Wiederholen/Überspringen), Diskette 1 zurück, Neustart.
 
+**Setup-CD** (seit 21.12.2026, Wunsch des Nutzers: „wie NT/2000“):
+`build/atdos-cd.iso` enthält im Stamm Diskette 1 und in `\DISK2` bis
+`\DISK5` die übrigen Disketten (je mit `SETUP.ID`); SETUP erkennt das an
+`\DISK2\SETUP.ID` und kopiert alles ohne Diskettenwechsel. Die CD
+startet per El Torito **ohne Diskettenabbild** wie Windows NT: der
+Startblock `boot/cdboot.asm` (2 KB, 286-Code) liest ISO 9660 per INT 13h/42h
+als Micro-FSD (Tabelle bei B200h wie beim HPFS-Bootblock), lädt
+`ATDOS.SYS` und für den Vorlader `CONFIG.SYS`, `IDE.SYS`, `ISO9660.IFS` usw.;
+danach liest der Kernel die CD mit IDE.SYS (bzw. AHCI/SCSI) und
+`ISO9660.IFS` und erkennt die Start-CD am Primary Volume Descriptor
+(Größe und Erstellungszeit, im Ersatz-BPB bei 7C00h). Die CD bleibt hinter
+den Platten (meist D:), die Platte wird C:, TEMP zeigt auf C:, ohne
+Auslagerungsdatei. Wie bei NT: ist die Platte schon startfähig (aktive
+Partition, Startsektor mit 55AAh), fragt die CD „Zum Starten von CD eine
+Taste drücken“ und startet nach 5 s von der Platte – eine frisch mit
+FDISK angelegte, leere Partition startet ohne Rückfrage wieder von CD.
+Das Abbild baut `tools/mkiso.py` (eigener Code, ISO 9660 Stufe 1 plus
+Joliet für lange Namen, Boot-Katalog; die CI braucht kein weiteres
+Paket). SETUP gehört seitdem zu den Programmen mit langen Namen
+(`LFNAPPS`) – vorher kam z. B. `SHA256SUM.EXE` von Diskette wie von CD
+als `SHA256~1.EXE` auf die Platte.
+Geprüft: QEMU (SeaBIOS) und 86Box P3B-F (Award, ATAPI-CD am zweiten
+IDE-Kanal, 16 MB): leere Platte -> Start von CD, FDISK, Neustart von CD,
+FAT formatieren, Kopieren, Neustart mit Rückfrage, Start von Platte,
+CHKDSK sauber; Taste gedrückt -> Setup von CD über dem eingerichteten
+System. Rechner der 386/486-Zeit starten meist nicht von CD – dort
+weiter Diskette 1 (oder `SETUP D:` von Diskette 1 mit der CD in D:).
+
 Ist schon ein AT-DOS da, wird es aktualisiert (seit 14.12.2026): in der
 `CONFIG.SYS` bleibt alles Eigene, nur die Treiberteile werden neu (alte
 Fassung `CONFIG.BAK`); `CONFIG.NEW` ist die frische Fassung der Diskette
@@ -2468,7 +2502,8 @@ erst beim ersten Zugriff eingehängt.
 
 Zwei Wege auf die Platte:
 
-- **SETUP** von den drei Setup-Disketten (siehe „Bauen“).
+- **SETUP** von den Setup-Disketten oder der Setup-CD `atdos-cd.iso`
+  (siehe „Bauen“).
 - **Fertige Platte:** `build/atdos-hd.img` (im Release als
   `atdos-hd.zip`), 63 MB, Geometrie 130 Zylinder / 16 Köpfe / 63 Sektoren.
   In 86Box als IDE-Platte einhängen und im BIOS-Setup als Typ „User“ mit

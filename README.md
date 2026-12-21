@@ -109,6 +109,10 @@ Was im Release liegt:
   für VirtualBox, Hyper-V, 86Box und QEMU.
 - `atdos-fd.img`, `atdos-fd2.img`, … – die Setup-Disketten, wie früher bei
   MS-DOS. Diskette 1 startet und richtet AT-DOS auf einer Festplatte ein.
+- `atdos-cd.iso` (nur in *latest*) – die Setup-CD wie bei Windows NT/2000:
+  alle Disketten auf einer CD, man startet direkt von ihr. Ist AT-DOS schon
+  eingerichtet, fragt die CD kurz nach einer Taste und startet sonst von
+  der Festplatte.
 
 ### Mit QEMU (am schnellsten)
 
@@ -129,6 +133,11 @@ Ausprobieren:
 
 Nur von Diskette, ohne Festplatte:
 `qemu-system-i386 -m 16 -fda atdos-fd.img`
+
+Selbst einrichten von der Setup-CD auf eine leere Platte:
+
+    qemu-img create -f raw platte.img 200M
+    qemu-system-i386 -m 16 -hda platte.img -cdrom atdos-cd.iso -boot d
 
 ### Mit 86Box (wie ein echter alter PC)
 

@@ -64,6 +64,12 @@ dort geprüft. Nicht in 6.6: Start von ext/exFAT, SETUP-Dateisystemwahl,
 CONVERT FAT↔ext, Grafik-DDI, DRV_INFO, Symbole im Programm. Fehler aus
 den Tests des Nutzers (Access, CD) kommen bis zur Freigabe noch dazu.
 Kurztest QEMU (GUI, Zubehör mit Klangrecorder und CD-Spieler).
+Setup-CD (21.12.2026, Wunsch des Nutzers): `atdos-cd.iso` wie auf
+`main` (924fd54, `cdboot.asm`, `mkiso.py`, SETUP `on_cd`) auch in
+`test-6.6`; angepasst an 6.6, das nur den HPFS-Start kennt: Merker
+`boot_hpfs` 1 HPFS bzw. 4 Setup-CD (auf `main` `boot_mufs`). Geprüft in
+QEMU (Start von CD, Einrichten auf FAT16, Start von Platte, `fsck.fat`
+sauber) und 86Box P3B-F (Start von der ATAPI-CD bis zum Setup).
 
 AT-DOS 6.5 zur Prüfung (Entscheidung des Nutzers, 01.12.2026: „Mach erst
 einmal die 6.5 zum Test fertig“): Titel/VER „AT-DOS 6.5“, `FAPI_VERSION`
