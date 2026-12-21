@@ -1074,6 +1074,13 @@ FAPI_OS2ERR in fapi_abi.h ist jetzt FAPI_ERRCODE(.., FERR_OS2)), benutzt
 von os2/os2lib.c, kernel/dem.c (errmap) und gui/krnl.c (derr, Win16
 INT 21h; neu: Sperrverletzung -> 5 statt 2). Reine Makros, 286-tauglich.
 Doku docs/SUBSYSTEME-6X.md. Prüfen: OS2TEST/OS2NTEST, Box, RUNALL.
+(130) main 5f7cc50b..030c7f09 (21.12.2026): native API 6.x N0–N4 –
+include/natapi.h (NK_*/NKD_* = zweite Namen der FAPI-Nummern, Klassen
+N/D/H/V, NK_E_*/NK_ERROR/NK_FAILED), fapi_err.h auf NK_E_*,
+tools/nkcheck.py in build.sh; os2/, kernel/dem.c, redir.c (auf 5.x nur,
+soweit vorhanden) und gui/*.c umbenannt (gui.h bindet natapi.h ein,
+os2/nls.c FAPI_FAILED als Brücke für apps/country.h). Reine Namen,
+286-tauglich; auf main bytegleich. Doku docs/NATIVE-API-6X.md.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
