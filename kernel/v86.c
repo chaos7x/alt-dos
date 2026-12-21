@@ -7490,7 +7490,7 @@ static unsigned monitor(struct v86_frame *f, int t)
    E7h"), aus dem Takt ueber den Stummel F000:0574 (mit VME faellt sonst
    nichts mehr: MSD 2.11 wartet ohne INT) und waehrend eines DPMI-Programms
    im PM ueber F000:0578 (CT_MOU, Aufruf im Real Mode). */
-#define CB_ON(t)  ((cb_seg[t] || cb_ofs[t]) && !cb_in[t])
+#define CB_ON(t)  ((cb_seg[t] || cb_ofs[t] || (nbq_cbm & (1 << (t)))) && !cb_in[t])
 
 /* INT aus dem PM ohne Uebersetzung (dp_reflect setzt ES auf den Host-
    Bereich): ES ist dann keine Real-Mode-Adresse */
@@ -7499,8 +7499,15 @@ static int pm_esbad(int t, unsigned es)
     return dp_on[t] && dp_dep[t] && es == dp_rmseg[t];
 }
 
-static int cb_q(int t, int take, struct vdd_call *c)
+/* -> 0 nichts, 1 Rueckruf des Moduls, 2 POST einer NetBIOS-Routine
+   (kernel/nbq.c: c->cs:ip, ES:BX = NCB, Ende mit IRET; nur im V86-Modus,
+   pm = 1 fragt nur das Modul) */
+static int cb_q(int t, int take, struct vdd_call *c, int pm)
 {
+    if (!pm && (nbq_cbm & (1 << t)) && nbq_cbq(t, take, c) == 0)
+        return 2;
+    if (!cb_seg[t] && !cb_ofs[t])
+        return 0;
     c->val = (unsigned short)take;
     return vdd_cbq(t, c) == 0;
 }
@@ -7509,19 +7516,22 @@ static void cb_v86(struct v86_frame *f, int t, int force)
 {
     struct v86_iret *r = &f->r;
     struct vdd_call c;
-    if (!CB_ON(t) || (!force && (!(vfl[t] & FL_IF) || sti_sh)) || !cb_q(t, 1, &c))
+    int k;
+    if (!CB_ON(t) || (!force && (!(vfl[t] & FL_IF) || sti_sh)) || !(k = cb_q(t, 1, &c, 0)))
         return;
-    cb_in[t] = 1;
+    cb_in[t] = (unsigned char)k;
     push16(r, vflags(r, t));                    /* wie ein Interrupt     */
     push16(r, (unsigned)r->cs);
     push16(r, (unsigned)r->eip);
     push16(r, AX); push16(r, BX); push16(r, CX); push16(r, DX);
     push16(r, (unsigned)f->esi); push16(r, DI); push16(r, BP);
     push16(r, (unsigned)r->ds); push16(r, (unsigned)r->es);
-    if (cb_ps2[t]) {                            /* PS/2-BIOS: Status, X,  */
+    if (cb_ps2[t] && k == 1) {                  /* PS/2-BIOS: Status, X,  */
         push16(r, c.ax); push16(r, c.bx);       /* Y, Z wie das BIOS      */
         push16(r, c.cx); push16(r, c.dx);
     }
+    if (k == 2)                                 /* POST endet mit IRET    */
+        push16(r, vflags(r, t) & ~FL_IF);
     push16(r, VBIOS);                           /* RETF -> ARPL E7h       */
     push16(r, MOU_RET);
     AX = c.ax; BX = c.bx; CX = c.cx; DX = c.dx;
@@ -7529,8 +7539,14 @@ static void cb_v86(struct v86_frame *f, int t, int force)
     DI = c.di;
     vfl[t] &= ~FL_IF;
     r->eflags &= ~(unsigned long)FL_TF;
-    r->cs = cb_seg[t];
-    r->eip = cb_ofs[t];
+    if (k == 2) {                               /* POST: ES:BX = NCB      */
+        r->es = c.es;
+        r->cs = c.cs;
+        r->eip = c.ip;
+    } else {
+        r->cs = cb_seg[t];
+        r->eip = cb_ofs[t];
+    }
 }
 
 /* Aus dem Takt (v86_tick): dort fehlen die Register der Box - steht etwas
@@ -7538,7 +7554,7 @@ static void cb_v86(struct v86_frame *f, int t, int force)
 static void cb_tick(struct v86_iret *r, int t)
 {
     struct vdd_call c;
-    if (!CB_ON(t) || !(vfl[t] & FL_IF) || sti_sh || !cb_q(t, 0, &c))
+    if (!CB_ON(t) || !(vfl[t] & FL_IF) || sti_sh || !cb_q(t, 0, &c, 0))
         return;
     push16(r, vflags(r, t));                    /* wie ein Interrupt     */
     push16(r, (unsigned)r->cs);
@@ -7553,7 +7569,7 @@ static void cb_tick(struct v86_iret *r, int t)
 static int cb_ret(struct v86_frame *f, int t)
 {
     struct v86_iret *r = &f->r;
-    if (cb_ps2[t])                              /* Worte des PS/2-BIOS    */
+    if (cb_ps2[t] && cb_in[t] == 1)             /* Worte des PS/2-BIOS    */
         r->esp = (r->esp & 0xFFFF0000UL) | ((unsigned)r->esp + 8);
     r->es = pop16(r);
     r->ds = pop16(r);
@@ -7577,7 +7593,7 @@ static void cb_pmtick(struct v86_iret *r, int t)
 {
     unsigned long sp, b, fl;
     struct vdd_call c;
-    if (!CB_ON(t) || dp_dep[t] >= DPCT || !cb_q(t, 0, &c))
+    if (!CB_ON(t) || dp_dep[t] >= DPCT || !cb_q(t, 0, &c, 1))
         return;
     cb_in[t] = 1;                               /* bis der Rueckruf fertig */
     fl = (r->eflags & ~(unsigned long)FL_IF) | (vfl[t] & FL_IF);
@@ -7604,7 +7620,7 @@ static unsigned cb_pmcb(struct v86_frame *f, int t)
 {
     struct vdd_call c;
     f->r.eip++;                                 /* weiter beim IRET(D)   */
-    if ((!cb_seg[t] && !cb_ofs[t]) || !cb_q(t, 1, &c) || !ctx_push(f, t, CT_MOU)) {
+    if ((!cb_seg[t] && !cb_ofs[t]) || !cb_q(t, 1, &c, 1) || !ctx_push(f, t, CT_MOU)) {
         cb_in[t] = 0;
         return 0;
     }

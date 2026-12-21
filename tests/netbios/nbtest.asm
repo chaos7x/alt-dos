@@ -56,6 +56,15 @@
         call runn
         mov al, 0B2h                    ; RESET ohne Warten
         call run
+        mov cx, 0                       ; fertig abwarten: das NCB darf
+.bw:    cmp byte [ncb+49], 0FFh         ; vorher nicht wiederverwendet
+        jne .bf                         ; werden (der Dienst schreibt es
+        push cx                         ; spaeter zurueck)
+        mov ah, 2Ch
+        int 21h
+        pop cx
+        loop .bw
+.bf:
         mov al, 33h                     ; LANA 1 -> 23
         call clear
         mov byte [ncb+48], 1
@@ -151,10 +160,237 @@
         call crlf
         mov bx, nc3
         call show
+;
+; Teil 4: Sitzungen (N2d)
+; (a) CALL SAMBAPI<20> (auf 10.9.0.1:139 ein Echo-Dienst), SEND, RECEIVE
+        call clear
+        mov si, nm5
+        mov di, ncb+10
+        call cp16
+        mov si, nm3
+        mov di, ncb+26
+        call cp16
+        mov al, 10h
+        call run2
+        call lsnout
+        mov al, [ncb+2]
+        mov [l1], al
+        call ssend                      ; "HALLO AT-DOS"
+        call srecv
+        call shang
+; (b) LISTEN NBBOX1 * ohne Warten, Linux-Rechner ruft an
+        mov bx, nc2
+        call lsnb
+        mov si, nm3
+        mov di, nc2+26
+        call cp16
+        mov byte [nc2+10], '*'
+        mov byte [nc2], 91h
+        call post
+        mov bh, 90
+.l:     cmp byte [nc2+49], 0FFh
+        jne .lf
+        push bx
+        mov bh, 1
+        call wsec
+        pop bx
+        dec bh
+        jnz .l
+.lf:    mov al, [nc2+49]
+        call hex2
+        mov al, [nc2+2]
+        mov [l1], al
+        call hex2
+        mov dl, ' '
+        call putc
+        mov si, nc2+10
+        mov cx, 16
+.c:     mov dl, [si]
+        call putc
+        inc si
+        loop .c
+        call crlf
+        call srecv
+        call ssend
+        call shang
+; (c) zwischen zwei Boxnamen: LISTEN NBBOX2 ohne Warten, CALL von NBBOX1
+        mov bx, nc2
+        call lsnb
+        mov si, nm6
+        mov di, nc2+26
+        call cp16
+        mov byte [nc2+10], '*'
+        mov byte [nc2], 91h
+        call post
+        call clear
+        mov si, nm6
+        mov di, ncb+10
+        call cp16
+        mov si, nm3
+        mov di, ncb+26
+        call cp16
+        mov al, 10h
+        call run2
+        call lsnout
+        mov al, [ncb+2]
+        mov [l1], al
+        mov al, [nc2+49]                ; LISTEN fertig?
+        call hex2
+        mov al, [nc2+2]
+        mov [l2], al
+        call hex2
+        call crlf
+        mov bx, nc3                     ; CHAIN SEND ohne Warten
+        call lsnb
+        mov al, [l1]
+        mov [nc3+2], al
+        mov word [nc3+4], txt
+        mov [nc3+6], cs
+        mov word [nc3+8], 6
+        mov word [nc3+10], 6
+        mov word [nc3+12], txt+6
+        mov [nc3+14], cs
+        mov byte [nc3], 97h
+        mov byte [nc3+48], 0
+        mov bx, nc3
+        int 5Ch
+        call hex2
+        mov al, [nc3+49]
+        call hex2
+        call crlf
+        mov al, [l2]                    ; RECEIVE (8 Byte) -> 06h
+        mov [l1], al
+        mov word [rlen], 8
+        call srecv
+        mov word [rlen], 100
+        call srecv                      ; Rest -> 00h
+        mov al, [nc3+49]                ; CHAIN SEND jetzt fertig
+        call hex2
+        call crlf
+        call clear                      ; SESSION STATUS NBBOX1
+        mov si, nm3
+        mov di, ncb+26
+        call cp16
+        mov word [ncb+4], abuf
+        mov [ncb+6], cs
+        mov word [ncb+8], 400
+        mov al, 34h
+        call run2
+        mov al, [abuf+1]
+        call hex2
+        mov al, [abuf+4+1]
+        call hex2
+        call crlf
+        mov al, [ncb+2]                 ; (Rufer-LSN steht noch in ncb? nein)
+        mov al, [l2]
+        push ax
+        mov al, [nc3+2]                 ; HANGUP der Rufer-Seite
+        mov [l1], al
+        call shang
+        pop ax
+        mov [l1], al
+        call srecv                      ; Gegenseite: 0Ah
+;
+; Teil 5: POST-Routine (RECEIVE DG ohne Warten, dann SEND DG an uns)
+        mov bx, nc3
+        call lsnb
+        mov word [nc3+44], postr
+        mov [nc3+46], cs
+        mov byte [nc3], 0A1h
+        mov bx, nc3
+        call post
+        mov si, nm3
+        mov al, 20h
+        call sendd
+        mov cx, 0
+.p:     cmp byte [pcnt], 0
+        jne .pf
+        push cx
+        mov ah, 2Ch
+        int 21h
+        pop cx
+        loop .p
+.pf:    mov al, [pcnt]                  ; Aufrufe, AL, ES:BX = NCB?
+        call hex2
+        mov al, [pal]
+        call hex2
+        mov dl, ' '
+        call putc
+        mov ax, [pes]
+        mov bx, cs
+        sub ax, bx
+        call hex4
+        mov ax, [pbx]
+        sub ax, nc3
+        call hex4
+        mov dl, ' '
+        call putc
+        mov al, [pif]
+        call hex2
+        call crlf
         mov bh, 25                      ; 25 s warten: nmblookup von aussen
         call wsec
         mov ax, 4C00h
         int 21h
+
+; POST-Routine: zaehlen, AL/ES:BX/IF merken, IRET
+postr:  inc byte [cs:pcnt]
+        mov [cs:pal], al
+        mov [cs:pbx], bx
+        mov [cs:pes], es
+        push ax
+        pushf
+        pop ax
+        mov [cs:pif], ah                ; Bit 1 = IF
+        pop ax
+        iret
+
+; 16 Byte SI -> DI
+cp16:   mov cx, 16
+        rep movsb
+        ret
+
+; NCB bei BX leeren
+lsnb:   mov di, bx
+        mov cx, 64
+        xor al, al
+        rep stosb
+        ret
+
+lsnout: mov al, [ncb+2]
+        call hex2
+        jmp crlf
+
+; SEND "HALLO AT-DOS" auf Sitzung l1
+ssend:  call clear
+        mov al, [l1]
+        mov [ncb+2], al
+        mov word [ncb+4], txt
+        mov [ncb+6], cs
+        mov word [ncb+8], 12
+        mov al, 14h
+        call run2
+        jmp crlf
+
+; RECEIVE auf l1 (rlen Byte) und zeigen
+srecv:  call clear
+        mov al, [l1]
+        mov [ncb+2], al
+        mov word [ncb+4], dbuf
+        mov [ncb+6], cs
+        mov ax, [rlen]
+        mov [ncb+8], ax
+        mov al, 15h
+        call run2
+        mov bx, ncb
+        jmp show
+
+shang:  call clear
+        mov al, [l1]
+        mov [ncb+2], al
+        mov al, 12h
+        call run2
+        jmp crlf
 
 ; BH Sekunden warten
 wsec:   mov ah, 2Ch
@@ -349,6 +585,14 @@ nm6:    db 'NBBOX2          '
 ncb:    times 64 db 0
 abuf:   times 400 db 0
 n1:     db 0
+l1:     db 0
+l2:     db 0
+rlen:   dw 100
+pcnt:   db 0
+pal:    db 0
+pif:    db 0
+pbx:    dw 0
+pes:    dw 0
 txt:    db 'HALLO AT-DOS'
 nc2:    times 64 db 0
 nc3:    times 64 db 0

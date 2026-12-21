@@ -186,10 +186,19 @@ struct vdd_svc {
                                        Auftrag a2 abwarten -> Rueckgabe
                                        (NCB schon zurueckgeschrieben),
                                        FFFFh abgebrochen; NBQ_GONE: Box
-                                       endet                             */
+                                       endet; NBQ_PROG: neues Programm,
+                                       keine POST-Rueckrufe mehr fuer die
+                                       Auftraege davor. NBQ_POST: a3 = BX
+                                       des Aufrufs (ES:BX fuer POST): ein
+                                       Auftrag ohne Warten mit NCB_POST
+                                       ruft nach dem Ende die POST-Routine
+                                       (ES:BX = NCB, AL = NCB_RETCODE, IF
+                                       aus, Ende mit IRET; v86.c, nur aus
+                                       dem V86-Modus)                    */
 #define NBQ_POST        0
 #define NBQ_WAIT        1
 #define NBQ_GONE        2
+#define NBQ_PROG        3
 #define VDD_HK_ADLIB    16          /* ADLIB_COPY=ON                     */
 
 #endif

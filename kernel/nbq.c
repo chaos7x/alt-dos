@@ -30,6 +30,7 @@
 #define QS_POST     1                   /* wartet auf NBQ_GET             */
 #define QS_BUSY     2                   /* beim Dienst                    */
 #define QS_DONE     3                   /* fertig, Box wartet noch        */
+#define QS_CB       4                   /* fertig, POST-Rueckruf faellig  */
 #define EV_SV       0x4E420000UL        /* Dienst wartet auf Auftraege    */
 #define EV_BX(t)    (0x4E420100UL + (t))  /* Box wartet auf ihren Auftrag */
 #define R_NETCOND   0x40
@@ -46,7 +47,10 @@ struct nbq {
     unsigned char wait;                 /* Box wartet (NBQ_WAIT)          */
     unsigned char seq;                  /* gegen veraltete id             */
     unsigned long lin;                  /* NCB in der Box                 */
+    unsigned      bx;                   /* BX des Aufrufs (ES:BX fuer POST) */
+    unsigned char nopost;               /* Programm der Box gewechselt    */
 };
+unsigned char nbq_cbm;                  /* Boxen mit faelligem POST (v86.c) */
 static int svc = -1;                    /* Prozess des Dienstes, -1 keiner */
 static unsigned qsel;                   /* Kernelsegment: Tabelle + NCBs  */
 static unsigned char gone;              /* Boxen, die endeten (Bitmaske)  */
@@ -76,21 +80,44 @@ static void put_ncb(int i)
     win_restore(w);
 }
 
+/* Bit der Box t in nbq_cbm neu setzen */
+static void cbm_fix(int t)
+{
+    unsigned i;
+    for (i = 0; i < NNBQ && !(q[i].st == QS_CB && q[i].box == (unsigned char)t); i++)
+        ;
+    if (i < NNBQ)
+        nbq_cbm |= (unsigned char)(1 << t);
+    else
+        nbq_cbm &= (unsigned char)~(1 << t);
+}
+
+/* Auftrag i ist fertig (NCB schon in der Box): Box wecken, POST-Rueckruf
+   vormerken (ohne Warten mit NCB_POST) oder freigeben */
+static void done(int i)
+{
+    unsigned char __far *n = QNCB(i);
+    if (q[i].wait) {
+        q[i].st = QS_DONE;
+        kf_proc_run(EV_BX(q[i].box));
+    } else if (!q[i].nopost && (n[44] | n[45] | n[46] | n[47])) {
+        q[i].st = QS_CB;
+        nbq_cbm |= (unsigned char)(1 << q[i].box);
+    } else
+        q[i].st = QS_FREE;
+}
+
 /* Auftrag i mit Rueckgabe r beenden (ohne Dienst): NCB_RETCODE/CPLT */
 static void fail(int i, unsigned char r)
 {
     QNCB(i)[1] = r;
     QNCB(i)[49] = r;
     put_ncb(i);
-    if (q[i].wait) {
-        q[i].st = QS_DONE;
-        kf_proc_run(EV_BX(q[i].box));
-    } else
-        q[i].st = QS_FREE;
+    done(i);
 }
 
 /* ---- Box-Seite (vdd.c, VS_NBQ, im Zusammenhang der Box) --------------- */
-unsigned __far nbq_post(int t, unsigned long lin, unsigned wait)
+unsigned __far nbq_post(int t, unsigned long lin, unsigned wait, unsigned bx)
 {
     unsigned short w[8];
     unsigned i;
@@ -106,6 +133,8 @@ unsigned __far nbq_post(int t, unsigned long lin, unsigned wait)
     q[i].box = (unsigned char)t;
     q[i].lin = lin;
     q[i].wait = (unsigned char)(wait != 0);
+    q[i].bx = bx > lin ? 0 : bx;
+    q[i].nopost = 0;
     q[i].seq++;
     q[i].st = QS_POST;
     kf_proc_run(EV_SV);
@@ -143,10 +172,55 @@ void __far nbq_gone(int t)
     for (i = 0; i < NNBQ; i++)
         if (q[i].st != QS_FREE && q[i].box == (unsigned char)t)
             q[i].st = QS_FREE;
+    nbq_cbm &= (unsigned char)~(1 << t);
     if (svc >= 0) {
         gone |= (unsigned char)(1 << t);
         kf_proc_run(EV_SV);
     }
+}
+
+/* neues Programm in der Box: kein POST mehr in den alten Speicher */
+void __far nbq_prog(int t)
+{
+    unsigned i;
+    if (t < 0 || t >= NBOX || !qsel)
+        return;
+    for (i = 0; i < NNBQ; i++)
+        if (q[i].st != QS_FREE && q[i].box == (unsigned char)t) {
+            q[i].nopost = 1;
+            if (q[i].st == QS_CB)
+                q[i].st = QS_FREE;
+        }
+    nbq_cbm &= (unsigned char)~(1 << t);
+}
+
+/* POST-Rueckruf der Box t faellig? (v86.c, Box nimmt Rueckrufe an)
+   take 0 nachsehen, 1 nehmen -> 0 mit c->cs:ip (POST), es:bx (NCB),
+   ax (AL = NCB_RETCODE); VDD_NOTMINE nichts */
+unsigned __far nbq_cbq(int t, int take, struct vdd_call *c)
+{
+    unsigned char __far *n;
+    unsigned i;
+    if (!qsel || t < 0 || t >= NBOX)
+        return VDD_NOTMINE;
+    for (i = 0; i < NNBQ && !(q[i].st == QS_CB && q[i].box == (unsigned char)t); i++)
+        ;
+    if (i == NNBQ) {
+        nbq_cbm &= (unsigned char)~(1 << t);
+        return VDD_NOTMINE;
+    }
+    if (!take)
+        return 0;
+    n = QNCB(i);
+    c->ip = n[44] | ((unsigned)n[45] << 8);
+    c->cs = n[46] | ((unsigned)n[47] << 8);
+    c->bx = q[i].bx;
+    c->es = (unsigned)((q[i].lin - q[i].bx) >> 4);
+    c->ax = n[1];
+    c->cx = c->dx = c->si = c->di = 0;
+    q[i].st = QS_FREE;
+    cbm_fix(t);
+    return 0;
 }
 
 /* ---- Dienst ------------------------------------------------------------ */
@@ -159,6 +233,8 @@ void __far nbq_task_end(int t)
         for (i = 0; i < NNBQ; i++)      /* (der Dienst erfaehrt es ueber  */
             if (q[i].st != QS_FREE && q[i].box == (unsigned char)t)
                 q[i].st = QS_FREE;      /*  VNETBIOS.SYS, NBQ_GONE)       */
+    if (t < NBOX)
+        nbq_cbm &= (unsigned char)~(1 << t);
     if (svc < 0 || (unsigned)t != (unsigned)svc)
         return;                         /* nur mit dem Prozess selbst     */
     svc = -1;
@@ -262,11 +338,7 @@ unsigned __far nbq_fapi(unsigned usel, unsigned fn, unsigned p, unsigned dsel)
         far_copy(qsel, QOFF(s), usel,
                  p + (unsigned)&((struct fapi_nbq *)0)->ncb, NBQ_NCB);
         put_ncb(s);
-        if (q[s].wait) {
-            q[s].st = QS_DONE;
-            kf_proc_run(EV_BX(q[s].box));
-        } else
-            q[s].st = QS_FREE;
+        done(s);
         return 0;
     }
     return FAPI_ERROR;

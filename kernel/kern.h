@@ -355,9 +355,13 @@ void __far ufs_task_end(int t);
 /* nbq.c (KTEXT5): NetBIOS der Boxen, Bruecke VNETBIOS.SYS <-> NETBIOS.EXE */
 unsigned __far nbq_fapi(unsigned usel, unsigned fn, unsigned p, unsigned dsel);
 void __far nbq_task_end(int t);
-unsigned __far nbq_post(int t, unsigned long lin, unsigned wait);
+unsigned __far nbq_post(int t, unsigned long lin, unsigned wait, unsigned bx);
 unsigned __far nbq_wait(int t, unsigned id);
 void __far nbq_gone(int t);
+void __far nbq_prog(int t);
+struct vdd_call;
+unsigned __far nbq_cbq(int t, int take, struct vdd_call *c);
+extern unsigned char nbq_cbm;           /* Boxen mit faelligem POST (Bits) */
 unsigned __far sem_fapi(unsigned usel, unsigned a1, unsigned a2, unsigned a3);    /* sem.c */
 unsigned __far ipc7_fapi(unsigned fn, unsigned usel, unsigned a1, unsigned a2, unsigned a3); /* ipc7.c */
 void __far ipc7_end(int t);             /* Prozessende: Zeitgeber, Warteschlangen */

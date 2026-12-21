@@ -1,8 +1,8 @@
 <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
 # NetBIOS in der DOS-Box (Teil 2, „N2“) – Konzept
 
-Stand: 21.12.2026, Weg A freigegeben (Nutzer, 21.12.2026); Stufe N2a
-umgesetzt (Abschnitt 8), N2b–N2d folgen. Anlass: MSD zeigt in der Box
+Stand: 21.12.2026, Weg A freigegeben (Nutzer, 21.12.2026); Stufen
+N2a–N2d umgesetzt (Abschnitte 8–11), N2e später. Anlass: MSD zeigt in der Box
 „NetBIOS Present: No“ (Meldung des Nutzers, 86Box, ATDOSCM). Wunsch
 des Nutzers: „man sucht die maximale Kompatibilität“ – NetBIOS soll in
 jeder Box da sein, ohne dass man den MS Client 3.0 lädt.
@@ -295,3 +295,63 @@ Managers), passt zur Entscheidung „SMB im Ring 3“ und zur 7.x-Linie
   meldet 0Bh. 86Box n386 (386DX/40, 4 MB, NE2000 ISA, SLiRP ohne
   NBT-Gegenstelle): dieselben Abläufe ohne Netz-Gegenstelle gleich
   (RECEIVE BROADCAST von außen bleibt erwartungsgemäß FFh), kein Absturz.
+
+## 11. Stand N2d (21.12.2026)
+
+- **Sitzungen** nach RFC 1002 4.3 über TCP 139: CALL (10h), LISTEN
+  (11h, NCB_CALLNAME `*` = jeder), SEND (14h), CHAIN SEND (17h, zweiter
+  Puffer: Länge bei NCB_CALLNAME, Adresse +2), SEND NO ACK/CHAIN SEND
+  NO ACK (71h/72h wie 14h/17h), RECEIVE (15h), RECEIVE ANY (16h,
+  Nummer oder FFh), HANG UP (12h), SESSION STATUS (34h, Kopf 4 Byte, je
+  Sitzung 36 Byte nach IBM). Nachrichten bis 128 KB (NBT-Längenbit);
+  ist der Puffer zu klein, gibt RECEIVE 06h und der Rest kommt mit dem
+  nächsten RECEIVE. Gegenseite weg -> 0Ah (geschlossen) bzw. 18h
+  (abgebrochen) beim nächsten Befehl der Sitzung oder beim offenen
+  RECEIVE/RECEIVE ANY; HANG UP beendet offene SEND/RECEIVE der Sitzung
+  mit 0Ah. Sitzungen je Box: RESET NCB_LSN (Vorgabe 6, höchstens 32),
+  im Dienst zusammen 16 (`NSS`; Sockets von TCPIP.SYS sind knapp: 16
+  für alle Programme).
+- CALL: Name einer Box dieses Rechners -> Sitzung im Dienst ohne Netz
+  (TCPIP.SYS kennt keinen Rückweg an die eigene Adresse); sonst Auflösen
+  (LMHOSTS, WINS, Rundruf), TCP 139, SESSION REQUEST. Antwort 83h ->
+  12h (abgelehnt), keine Verbindung -> 14h. Eingehend: der Dienst hört
+  auf TCP 139 (belegt -> nur abgehend) und nimmt einen Anruf an, wenn
+  eine Box mit LISTEN auf dem gerufenen Namen wartet; sonst 83h mit 80h
+  (Name da, niemand hört) bzw. 82h (Name unbekannt). Firewall: der
+  Dienst trägt dafür `NETBIOS.EXE TCP 139` aus dem eigenen Netz ein.
+- Zwischen zwei Boxen: SEND bleibt offen, bis die andere Seite RECEIVE
+  ruft; der Dienst kopiert in Stücken von 512 Byte von Box zu Box.
+- **POST-Rückruf** (`kernel/nbq.c` + `kernel/v86.c`): ein Befehl ohne
+  Warten mit NCB_POST ungleich 0 merkt sich beim Abschluss einen
+  Rückruf (`QS_CB`, Bitmaske `nbq_cbm` je Box). Die Box bekommt ihn wie
+  den Rückruf eines Moduls (`cb_v86`, VS_CBARM): sobald sie im
+  V86-Modus mit IF an läuft, ruft der Kernel die POST-Routine mit ES:BX
+  = NCB (dasselbe ES:BX wie beim INT 5Ch, VNETBIOS gibt BX mit), AL =
+  NCB_RETCODE, IF aus; sie endet mit IRET (der Kernel legt dafür FLAGS
+  unter die Rücksprungadresse F000:0570). Maus-Rückruf und POST stören
+  sich nicht (Art in `cb_in`). Während ein DPMI-Programm im PM läuft,
+  wartet der POST, bis die Box wieder im V86-Modus ist. Beginnt ein
+  neues Programm in der Box (VDD_EV_PROG), ruft der Kernel für ältere
+  Befehle keine POST-Routine mehr (`NBQ_PROG`).
+- Geprüft: QEMU (RTL8139, Tap + Brücke; Gegenstelle ein kleiner
+  NBT-Dienst in Python auf 10.9.0.1:139 unter dem Namen `SAMBAPI`,
+  `tests/netbios/nbtest.asm` Teil 4/5): CALL `SAMBAPI<20>` -> 00h, SEND
+  „HALLO AT-DOS“, RECEIVE „ECHO:HALLO AT-DOS“, HANG UP; LISTEN ohne
+  Warten, Anruf vom Linux-Rechner als `HOSTPY` (vorher, ohne LISTEN,
+  83h/80h bzw. 82h), RECEIVE „HI FROM HOST“, SEND kommt dort an, HANG
+  UP schließt die Verbindung; Box zu Box: LISTEN `NBBOX2`, CALL von
+  `NBBOX1`, CHAIN SEND ohne Warten (FFh), RECEIVE mit 8 Byte -> 06h,
+  Rest „-DOS“ -> 00h, CHAIN SEND danach 00h, SESSION STATUS 1 Sitzung
+  im Zustand 3, HANG UP -> Gegenseite RECEIVE 0Ah; POST: RECEIVE
+  DATAGRAM ohne Warten mit POST, SEND DATAGRAM an sich -> POST einmal
+  gerufen, AL 00h, ES:BX = NCB, IF aus.
+  86Box n386 (386DX/40, 4 MB, AHA-154xC, NE2000 ISA, SLiRP ohne
+  NBT-Gegenstelle): Box zu Box (LISTEN/CALL, CHAIN SEND, 06h/00h,
+  SESSION STATUS, HANG UP -> 0Ah) und POST wie in QEMU, CALL ins Netz
+  14h (keine Gegenstelle), kein Absturz. Lehre aus dem 86Box-Lauf: ein
+  NCB, dessen Befehl ohne Warten noch läuft, darf das Programm nicht
+  wiederverwenden – der Dienst schreibt es später zurück (NBTEST wartet
+  deshalb nach RESET ohne Warten auf NCB_CMD_CPLT).
+- Für Samba als Gegenstelle (AD-DC): `disable netbios = no`, für
+  DOS-Clients über die Sitzungen `server min protocol = NT1` (Samba ab
+  4.11 erlaubt sonst nur SMB2).

@@ -48,13 +48,16 @@
 #define R_TIMEOUT   0x05
 #define R_INCOMPL   0x06
 #define R_BADLSN    0x08
+#define R_CLOSED    0x0A                /* Sitzung geschlossen            */
 #define R_CANCEL    0x0B                /* Befehl abgebrochen (CANCEL)    */
 #define R_DUPNAME   0x0D
 #define R_TABFULL   0x0E
+#define R_SSFULL    0x11                /* Sitzungstabelle voll           */
 #define R_REJECT    0x12
 #define R_BADNUM    0x13
 #define R_NOFIND    0x14
 #define R_BADNAME   0x15
+#define R_ABORT     0x18                /* Sitzung abgebrochen            */
 #define R_INUSE     0x16                /* Name woanders angemeldet       */
 #define R_NAMEDEL   0x17                /* Name geloescht                 */
 #define R_TOOMANY   0x22                /* zu viele Befehle offen         */
@@ -94,8 +97,26 @@ static struct pend {
     unsigned char  used, box, cmd, num;
     unsigned short id;
     unsigned long  lin;                 /* NCB in der Box (CANCEL)        */
+    unsigned long  off;                 /* SEND einer lokalen Sitzung:
+                                           schon uebergeben               */
     unsigned char  ncb[NBQ_NCB];
 } pd[NPEND];
+
+/* Sitzungen (N2d): ueber TCP 139 (h) oder zwischen zwei Boxen dieses
+   Rechners (peer = Index + 1 der Gegenseite, h = NOH) */
+#define NSS         16
+#define NOH         0xFFFF
+#define SS_OPEN     3
+#define SS_DEAD     6                   /* Gegenseite weg, noch zu melden */
+static struct ss {
+    unsigned char  used, box, lsn, num, st, peer, inmsg;
+    unsigned       h;
+    unsigned long  rem;                 /* Rest der laufenden Nachricht   */
+    unsigned char  rn[16];              /* Name der Gegenseite            */
+} ss[NSS];
+static unsigned h139 = NOH;
+static unsigned char nextlsn[NBOXES];
+static unsigned char sreq[80];          /* Sitzungsanfrage/-antwort       */
 static struct fapi_nbq dq;              /* Abschluss offener Befehle      */
 static unsigned char dbuf[512];         /* Daten eines Datagramms         */
 static unsigned char obuf[600];         /* Datagramm senden               */
@@ -263,24 +284,55 @@ static unsigned rx_one(unsigned h)
     return r;
 }
 
-/* UDP 137 und 138: bis ms warten, Angekommenes bearbeiten */
+/* UDP 137/138, TCP 139 und Sitzungen mit offenem RECEIVE: bis ms warten,
+   Angekommenes bearbeiten (je Aufruf hoechstens NSEL_MAX Sockets) */
+static struct ss *rx_ss(unsigned i);
+static void ss_netrx(struct ss *s);
+static void ss_accept(void);
 static void net_poll(unsigned ms)
 {
     static struct fapi_select sl;
-    unsigned n;
-    sl.n = 2;
-    sl.timeout = ms;
-    sl.e[0].h = h137;
-    sl.e[1].h = h138;
-    sl.e[0].want = sl.e[1].want = SEL_READ;
-    sl.e[0].ready = sl.e[1].ready = 0;
-    n = DosNet(NET_SELECT, &sl, sizeof(sl));
-    if (FAPI_FAILED(n) || !n)
-        return;
-    if ((sl.e[0].ready & SEL_READ) && (n = rx_one(h137)) != 0)
-        rx_packet(n, rx_from, rx_port);
-    if ((sl.e[1].ready & SEL_READ) && (n = rx_one(h138)) != 0)
-        dg_packet(n, rx_from);
+    static unsigned char who[NSEL_MAX];
+    unsigned n, i, k, j = 0;
+    struct ss *s;
+    for (;;) {
+        n = 0;
+        if (!j) {
+            sl.e[n].h = h137, who[n++] = 0xF0;
+            sl.e[n].h = h138, who[n++] = 0xF1;
+            if (h139 != NOH)
+                sl.e[n].h = h139, who[n++] = 0xF2;
+        }
+        for (; j < NSS && n < NSEL_MAX; j++)
+            if ((s = rx_ss(j)) != 0)
+                sl.e[n].h = s->h, who[n++] = (unsigned char)j;
+        if (!n)
+            return;
+        for (i = 0; i < n; i++) {
+            sl.e[i].want = SEL_READ;
+            sl.e[i].ready = 0;
+        }
+        sl.n = n;
+        sl.timeout = who[0] == 0xF0 ? ms : 0;
+        k = DosNet(NET_SELECT, &sl, sizeof(sl));
+        if (!FAPI_FAILED(k) && k)
+            for (i = 0; i < n; i++) {
+                if (!(sl.e[i].ready & (SEL_READ | SEL_ERR)))
+                    continue;
+                if (who[i] == 0xF0) {
+                    if ((k = rx_one(h137)) != 0)
+                        rx_packet(k, rx_from, rx_port);
+                } else if (who[i] == 0xF1) {
+                    if ((k = rx_one(h138)) != 0)
+                        dg_packet(k, rx_from);
+                } else if (who[i] == 0xF2)
+                    ss_accept();
+                else if ((s = rx_ss(who[i])) != 0)
+                    ss_netrx(s);
+            }
+        if (j >= NSS)
+            return;
+    }
 }
 
 /* bis zur Antwort auf pq_trn oder Ablauf von wait Takten (10 ms);
@@ -613,6 +665,7 @@ static unsigned pend_add(unsigned b, unsigned cmd)
     pd[i].num = q.ncb[NCB_NUM];
     pd[i].id = q.id;
     pd[i].lin = q.lin;
+    pd[i].off = 0;
     for (k = 0; k < NBQ_NCB; k++)
         pd[i].ncb[k] = q.ncb[k];
     return R_PEND;
@@ -680,6 +733,14 @@ static unsigned dg_send(unsigned b, int bc)
         return R_BADNUM;
     if (len > sizeof(dbuf))
         return R_BADLEN;
+    l = bc ? 0 : nm_find(-1, dst);
+    t = bc ? 0x12 : 0x11;               /* Gruppe/unbekannt: Rundruf      */
+    if (!bc && !l && resolve(dst, ip, &grp) && !grp)
+        t = 0x10;                       /* eindeutig, Adresse bekannt     */
+    else
+        for (i = 0; i < 4; i++)
+            ip[i] = bcast[i];
+    /* erst jetzt lesen: resolve bearbeitet nebenher Pakete (dbuf) */
     if (len) {
         q.lin = ((unsigned long)w16(q.ncb + NCB_BUF + 2) << 4) + w16(q.ncb + NCB_BUF);
         q.off = (unsigned)dbuf;
@@ -689,15 +750,8 @@ static unsigned dg_send(unsigned b, int bc)
             return R_NETCOND;
     }
     dg_local(bc, e->n, dst, dbuf, len);
-    l = bc ? 0 : nm_find(-1, dst);
     if (l && !l->group)
         return R_OK;                    /* eindeutig hier: nicht ins Netz */
-    t = bc ? 0x12 : 0x11;               /* Gruppe/unbekannt: Rundruf      */
-    if (!bc && !l && resolve(dst, ip, &grp) && !grp)
-        t = 0x10;                       /* eindeutig, Adresse bekannt     */
-    else
-        for (i = 0; i < 4; i++)
-            ip[i] = bcast[i];
     p = obuf;
     p[0] = (unsigned char)t;
     p[1] = 0x02;                        /* erstes Stueck, B-Knoten        */
@@ -728,6 +782,505 @@ static unsigned cancel(unsigned b)
             return R_OK;
         }
     return R_CANCELD;                   /* schon fertig / unbekannt       */
+}
+
+static unsigned put_box(unsigned len);
+
+/* ---- Sitzungen (N2d, RFC 1002 4.3: TCP 139) ---------------------------- */
+static unsigned long nlin(const unsigned char *n, unsigned o)
+{
+    return ((unsigned long)w16(n + o + 2) << 4) + w16(n + o);
+}
+
+/* Box-Speicher des Auftrags id <-> p (dir 1 = in die Box) */
+static unsigned xfer(unsigned id, unsigned long lin, unsigned char *p,
+                     unsigned len, unsigned dir)
+{
+    dq.id = id;
+    dq.lin = lin;
+    dq.off = (unsigned)p;
+    dq.len = len;
+    dq.dir = dir;
+    return fapi_call(FAPI_NBQ, NBQ_XFER, (unsigned)&dq, (unsigned)ds_sel());
+}
+
+/* offenen Befehl mit rc beenden (NCB wie in p->ncb) */
+static void pend_fin(struct pend *p, unsigned rc)
+{
+    unsigned k;
+    p->ncb[NCB_RET] = p->ncb[NCB_CPLT] = (unsigned char)rc;
+    dq.id = p->id;
+    for (k = 0; k < NBQ_NCB; k++)
+        dq.ncb[k] = p->ncb[k];
+    fapi_call(FAPI_NBQ, NBQ_DONE, (unsigned)&dq, 0);
+    p->used = 0;
+}
+
+static unsigned sock_io(unsigned fn, unsigned h, unsigned char *buf,
+                        unsigned len, unsigned ms)
+{
+    static struct fapi_sockio io;
+    io.h = h;
+    io.buf = (unsigned)buf;
+    io.len = len;
+    io.flags = 0;
+    io.timeout = ms;
+    return DosNet(fn, &io, sizeof(io));
+}
+
+/* genau len Byte lesen (ms je Teil) -> gelesen; 0 = Gegenseite zu */
+static unsigned recv_all(unsigned h, unsigned char *p, unsigned len, unsigned ms)
+{
+    unsigned n = 0, r;
+    while (n < len) {
+        r = sock_io(NET_RECV, h, p + n, len - n, ms);
+        if (FAPI_FAILED(r) || !r)
+            break;
+        n += r;
+    }
+    return n;
+}
+
+static int send_all(unsigned h, unsigned char *p, unsigned len)
+{
+    unsigned n = 0, r;
+    while (n < len) {
+        r = sock_io(NET_SEND, h, p + n, len - n, 10000);
+        if (FAPI_FAILED(r) || !r)
+            return 0;
+        n += r;
+    }
+    return 1;
+}
+
+static struct ss *ss_find(unsigned b, unsigned lsn)
+{
+    unsigned i;
+    for (i = 0; i < NSS; i++)
+        if (ss[i].used && ss[i].box == (unsigned char)b && ss[i].lsn == (unsigned char)lsn)
+            return &ss[i];
+    return 0;
+}
+
+static unsigned ss_count(unsigned b)
+{
+    unsigned i, n = 0;
+    for (i = 0; i < NSS; i++)
+        if (ss[i].used && ss[i].box == (unsigned char)b)
+            n++;
+    return n;
+}
+
+/* neue Sitzung der Box b (Platz vorher pruefen) */
+static struct ss *ss_new(unsigned b, unsigned num, const unsigned char *rn, unsigned h)
+{
+    unsigned i, k;
+    struct ss *s;
+    if (ss_count(b) >= maxsess[b])
+        return 0;
+    for (i = 0; i < NSS && ss[i].used; i++)
+        ;
+    if (i == NSS)
+        return 0;
+    s = &ss[i];
+    do {                                /* LSN 1..254, frei in der Box    */
+        if (++nextlsn[b] == 0 || nextlsn[b] == 0xFF)
+            nextlsn[b] = 1;
+    } while (ss_find(b, nextlsn[b]));
+    s->used = 1;
+    s->box = (unsigned char)b;
+    s->lsn = nextlsn[b];
+    s->num = (unsigned char)num;
+    s->st = SS_OPEN;
+    s->peer = 0;
+    s->inmsg = 0;
+    s->h = h;
+    s->rem = 0;
+    for (k = 0; k < 16; k++)
+        s->rn[k] = rn[k];
+    return s;
+}
+
+/* offener RECEIVE fuer s: erst 15h dieser Sitzung, dann 16h (Nummer/FFh) */
+static struct pend *rx_pend(struct ss *s)
+{
+    unsigned i;
+    for (i = 0; i < NPEND; i++)
+        if (pd[i].used && pd[i].box == s->box && pd[i].cmd == 0x15 &&
+            pd[i].ncb[NCB_LSN] == s->lsn)
+            return &pd[i];
+    for (i = 0; i < NPEND; i++)
+        if (pd[i].used && pd[i].box == s->box && pd[i].cmd == 0x16 &&
+            (pd[i].num == 0xFF || pd[i].num == s->num))
+            return &pd[i];
+    return 0;
+}
+
+/* Sitzung i, wenn sie auf TCP 139 liest und jemand empfangen will */
+static struct ss *rx_ss(unsigned i)
+{
+    struct ss *s = &ss[i];
+    if (!s->used || s->st != SS_OPEN || s->h == NOH || !rx_pend(s))
+        return 0;
+    return s;
+}
+
+/* offener SEND der Sitzung s (lokal) */
+static struct pend *tx_pend(struct ss *s)
+{
+    unsigned i;
+    for (i = 0; i < NPEND; i++)
+        if (pd[i].used && pd[i].box == s->box && (pd[i].cmd == 0x14 || pd[i].cmd == 0x17) &&
+            pd[i].ncb[NCB_LSN] == s->lsn)
+            return &pd[i];
+    return 0;
+}
+
+static void ss_free(struct ss *s)
+{
+    if (s->h != NOH)
+        DosClose(s->h);
+    s->used = 0;
+}
+
+/* offene Befehle der Sitzung s mit rc beenden (RECEIVE ANY nicht) */
+static void ss_flush(struct ss *s, unsigned rc)
+{
+    unsigned i;
+    for (i = 0; i < NPEND; i++)
+        if (pd[i].used && pd[i].box == s->box && pd[i].ncb[NCB_LSN] == s->lsn &&
+            (pd[i].cmd == 0x14 || pd[i].cmd == 0x15 || pd[i].cmd == 0x17))
+            pend_fin(&pd[i], rc);
+}
+
+/* Gegenseite ist weg: melden (offener RECEIVE bekommt rc), dann frei;
+   ohne offenen RECEIVE bleibt sie bis zum naechsten Befehl stehen */
+static void ss_dead(struct ss *s, unsigned rc)
+{
+    struct pend *p;
+    if (s->h != NOH) {
+        DosClose(s->h);
+        s->h = NOH;
+    }
+    s->peer = 0;
+    s->st = SS_DEAD;
+    s->inmsg = (unsigned char)rc;       /* (merkt den Grund)              */
+    if ((p = rx_pend(s)) == 0) {
+        ss_flush(s, rc);                /* offene SENDs (lokal)           */
+        return;
+    }
+    p->ncb[NCB_LSN] = s->lsn;
+    p->ncb[NCB_NUM] = s->num;
+    ss_flush(s, rc);
+    if (p->used)                        /* RECEIVE ANY                    */
+        pend_fin(p, rc);
+    s->used = 0;
+}
+
+/* Sitzung von hier aus beenden (HANGUP, RESET, Box weg): Gegenseite
+   (lokal) erfaehrt es als 0Ah */
+static void ss_hang(struct ss *s, unsigned rc)
+{
+    if (rc)
+        ss_flush(s, rc);
+    if (s->peer)
+        ss_dead(&ss[s->peer - 1], R_CLOSED);
+    ss_free(s);
+}
+
+/* lokale Sitzungen: offene SENDs in offene RECEIVEs der Gegenseite */
+static void local_pump(void)
+{
+    unsigned i, k, n, max;
+    unsigned long tot, o, l1;
+    struct ss *r, *t;
+    struct pend *ps, *pr;
+    for (i = 0; i < NSS; i++) {
+        r = &ss[i];
+        if (!r->used || r->st != SS_OPEN || !r->peer)
+            continue;
+        t = &ss[r->peer - 1];
+        while ((ps = tx_pend(t)) != 0 && (pr = rx_pend(r)) != 0) {
+            l1 = w16(ps->ncb + NCB_LEN);
+            tot = l1 + (ps->cmd == 0x17 ? w16(ps->ncb + NCB_CALL) : 0);
+            max = w16(pr->ncb + NCB_LEN);
+            n = tot - ps->off > max ? max : (unsigned)(tot - ps->off);
+            for (o = 0; o < n; o += k) {
+                k = n - (unsigned)o > sizeof(dbuf) ? sizeof(dbuf) : n - (unsigned)o;
+                if (ps->off + o < l1 && ps->off + o + k > l1)
+                    k = (unsigned)(l1 - ps->off - o);   /* bis Puffer 1 zu Ende */
+                if (ps->off + o < l1)
+                    xfer(ps->id, nlin(ps->ncb, NCB_BUF) + ps->off + o, dbuf, k, 0);
+                else
+                    xfer(ps->id, nlin(ps->ncb, NCB_CALL + 2) + ps->off + o - l1, dbuf, k, 0);
+                xfer(pr->id, nlin(pr->ncb, NCB_BUF) + o, dbuf, k, 1);
+            }
+            ps->off += n;
+            pr->ncb[NCB_LEN] = (unsigned char)n;
+            pr->ncb[NCB_LEN + 1] = (unsigned char)(n >> 8);
+            pr->ncb[NCB_LSN] = r->lsn;
+            pr->ncb[NCB_NUM] = r->num;
+            k = ps->off < tot ? R_INCOMPL : R_OK;
+            if (ps->off >= tot)         /* erst den Sender, dann den      */
+                pend_fin(ps, R_OK);     /* Empfaenger (der laeuft gleich) */
+            pend_fin(pr, k);
+        }
+    }
+}
+
+/* Daten von TCP 139 an einen offenen RECEIVE (Socket ist lesbar) */
+static void ss_netrx(struct ss *s)
+{
+    struct pend *p;
+    unsigned char h[4];
+    unsigned max, n, k, o;
+    if (!s->inmsg) {
+        k = recv_all(s->h, h, 4, 2000);
+        if (k != 4) {
+            ss_dead(s, k ? R_ABORT : R_CLOSED);
+            return;
+        }
+        if (h[0] == 0x85)               /* SESSION KEEP ALIVE             */
+            return;
+        if (h[0] != 0x00) {             /* in offener Sitzung: Unsinn     */
+            ss_dead(s, R_ABORT);
+            return;
+        }
+        s->rem = ((unsigned long)(h[1] & 1) << 16) | b16(h + 2);
+        s->inmsg = 1;
+    }
+    if ((p = rx_pend(s)) == 0)
+        return;
+    max = w16(p->ncb + NCB_LEN);
+    n = s->rem > max ? max : (unsigned)s->rem;
+    for (o = 0; o < n; o += k) {
+        k = n - o > sizeof(dbuf) ? sizeof(dbuf) : n - o;
+        if (recv_all(s->h, dbuf, k, 5000) != k) {
+            ss_dead(s, R_ABORT);
+            return;
+        }
+        xfer(p->id, nlin(p->ncb, NCB_BUF) + o, dbuf, k, 1);
+    }
+    s->rem -= n;
+    if (!s->rem)
+        s->inmsg = 0;
+    p->ncb[NCB_LEN] = (unsigned char)n;
+    p->ncb[NCB_LEN + 1] = (unsigned char)(n >> 8);
+    p->ncb[NCB_LSN] = s->lsn;
+    p->ncb[NCB_NUM] = s->num;
+    pend_fin(p, s->rem ? R_INCOMPL : R_OK);
+}
+
+/* NBT-Sitzungskopf */
+static void ss_hdr(unsigned char *p, unsigned type, unsigned long len)
+{
+    p[0] = (unsigned char)type;
+    p[1] = (unsigned char)((len >> 16) & 1);
+    pb16(p + 2, (unsigned)len);
+}
+
+/* Anruf auf TCP 139 annehmen (Listener lesbar) */
+static void ss_accept(void)
+{
+    static struct fapi_sockio io;
+    unsigned char cn[16], rn[16];
+    unsigned h, n, k, i, code;
+    struct nm *e;
+    struct ss *s;
+    io.h = h139;
+    io.timeout = 1;
+    h = DosNet(NET_ACCEPT, &io, sizeof(io));
+    if (FAPI_FAILED(h))
+        return;
+    n = recv_all(h, sreq, 4, 3000);
+    code = 0x8F;                        /* unbestimmter Fehler            */
+    if (n != 4 || sreq[0] != 0x81 || sreq[1] || b16(sreq + 2) < 68 ||
+        b16(sreq + 2) > sizeof(sreq) - 4 ||
+        recv_all(h, sreq + 4, b16(sreq + 2), 3000) != b16(sreq + 2))
+        goto no;
+    n = 4 + b16(sreq + 2);
+    if (!(k = get_name(sreq, n, 4, cn)) || !get_name(sreq, n, 4 + k, rn))
+        goto no;
+    code = nm_find(-1, cn) ? 0x80 : 0x82;   /* nicht im Listen / unbekannt */
+    for (i = 0; i < NPEND; i++) {
+        if (!pd[i].used || pd[i].cmd != 0x11 || !same16(pd[i].ncb + NCB_NAME, cn) ||
+            (pd[i].ncb[NCB_CALL] != '*' && !same16(pd[i].ncb + NCB_CALL, rn)) ||
+            !(e = nm_find(pd[i].box, cn)))
+            continue;
+        if (!(s = ss_new(pd[i].box, e->num, rn, h))) {
+            code = 0x83;                /* keine Mittel                   */
+            break;
+        }
+        ss_hdr(sreq, 0x82, 0);
+        if (!send_all(h, sreq, 4)) {
+            ss_free(s);
+            return;
+        }
+        pd[i].ncb[NCB_LSN] = s->lsn;
+        for (k = 0; k < 16; k++)
+            pd[i].ncb[NCB_CALL + k] = rn[k];
+        pend_fin(&pd[i], R_OK);
+        return;
+    }
+no:
+    ss_hdr(sreq, 0x83, 1);
+    sreq[4] = (unsigned char)code;
+    send_all(h, sreq, 5);
+    DosClose(h);
+}
+
+/* CALL: lokal an eine LISTEN einer Box, sonst TCP 139 */
+static unsigned ss_call(unsigned b)
+{
+    static struct fapi_socket so;
+    static struct fapi_sockio io;
+    unsigned char *n = q.ncb, ip[4];
+    unsigned i, k, h, r, grp;
+    struct nm *e, *t;
+    struct ss *s, *s2;
+    if (!(e = nm_find(b, n + NCB_NAME)))
+        return R_BADNAME;
+    if (ss_count(b) >= maxsess[b])
+        return R_SSFULL;
+    if ((t = nm_find(-1, n + NCB_CALL)) != 0) {     /* Name hier          */
+        for (i = 0; i < NPEND; i++)
+            if (pd[i].used && pd[i].cmd == 0x11 && t->box < NBOXES &&
+                pd[i].box == t->box && same16(pd[i].ncb + NCB_NAME, n + NCB_CALL) &&
+                (pd[i].ncb[NCB_CALL] == '*' || same16(pd[i].ncb + NCB_CALL, n + NCB_NAME)))
+                break;
+        if (i == NPEND)
+            return R_REJECT;            /* niemand hoert                  */
+        if (!(s = ss_new(b, e->num, n + NCB_CALL, NOH)))
+            return R_SSFULL;
+        if (!(s2 = ss_new(t->box, t->num, n + NCB_NAME, NOH))) {
+            ss_free(s);
+            return R_REJECT;
+        }
+        s->peer = (unsigned char)(s2 - ss + 1);
+        s2->peer = (unsigned char)(s - ss + 1);
+        pd[i].ncb[NCB_LSN] = s2->lsn;
+        for (k = 0; k < 16; k++)
+            pd[i].ncb[NCB_CALL + k] = n[NCB_NAME + k];
+        pend_fin(&pd[i], R_OK);
+        n[NCB_LSN] = s->lsn;
+        return R_OK;
+    }
+    if (!resolve(n + NCB_CALL, ip, &grp) || grp)
+        return R_NOFIND;
+    so.family = AF_INET;
+    so.type = SOCK_STREAM;
+    h = DosNet(NET_SOCKET, &so, sizeof(so));
+    if (FAPI_FAILED(h))
+        return R_SSFULL;
+    io.h = h;
+    io.addr.len = 16;
+    io.addr.family = AF_INET;
+    io.addr.port = htons(139);
+    for (k = 0; k < 4; k++)
+        io.addr.a4[k] = ip[k];
+    io.timeout = 6000;
+    r = DosNet(NET_CONNECT, &io, sizeof(io));
+    if (r) {
+        DosClose(h);
+        return r == FAPI_ERR_RESET ? R_REJECT : R_NOFIND;
+    }
+    ss_hdr(sreq, 0x81, 68);
+    put_name(put_name(sreq + 4, n + NCB_CALL), n + NCB_NAME);
+    if (!send_all(h, sreq, 72) || recv_all(h, sreq, 4, 6000) != 4) {
+        DosClose(h);
+        return R_NOFIND;
+    }
+    if (sreq[0] != 0x82) {              /* 83h abgelehnt, 84h umleiten    */
+        DosClose(h);
+        return R_REJECT;
+    }
+    if (!(s = ss_new(b, e->num, n + NCB_CALL, h))) {
+        DosClose(h);
+        return R_SSFULL;
+    }
+    n[NCB_LSN] = s->lsn;
+    return R_OK;
+}
+
+/* SEND / CHAIN SEND (chain: zweiter Puffer Laenge NCB_CALL, Adresse +2) */
+static unsigned ss_send(struct ss *s, int chain)
+{
+    unsigned char h[4];
+    unsigned long tot, o;
+    unsigned l1 = w16(q.ncb + NCB_LEN), l2 = chain ? w16(q.ncb + NCB_CALL) : 0, k, b;
+    if (s->peer)
+        return pend_add(s->box, chain ? 0x17 : 0x14);
+    tot = (unsigned long)l1 + l2;
+    ss_hdr(h, 0x00, tot);
+    if (!send_all(s->h, h, 4))
+        goto bad;
+    for (b = 0; b < 2; b++) {
+        tot = b ? l2 : l1;
+        for (o = 0; o < tot; o += k) {
+            k = tot - o > sizeof(dbuf) ? sizeof(dbuf) : (unsigned)(tot - o);
+            xfer(q.id, nlin(q.ncb, b ? NCB_CALL + 2 : NCB_BUF) + o, dbuf, k, 0);
+            if (!send_all(s->h, dbuf, k))
+                goto bad;
+        }
+    }
+    return R_OK;
+bad:
+    ss_hang(s, R_ABORT);
+    return R_ABORT;
+}
+
+/* SESSION STATUS: Kopf 4 Byte, je Sitzung 36 Byte */
+static unsigned ss_status(unsigned b)
+{
+    unsigned char *n = q.ncb, *p;
+    unsigned i, k, c;
+    struct nm *e = 0;
+    if (n[NCB_NAME] != '*' && !(e = nm_find(b, n + NCB_NAME)))
+        return R_BADNAME;
+    abuf[0] = e ? e->num : 0;
+    abuf[1] = abuf[2] = abuf[3] = 0;
+    for (i = 0; i < NPEND; i++)
+        if (pd[i].used && pd[i].box == (unsigned char)b && (!e || pd[i].num == e->num ||
+                                                         pd[i].num == 0xFF)) {
+            if (pd[i].cmd == 0x21)
+                abuf[2]++;
+            else if (pd[i].cmd == 0x16)
+                abuf[3]++;
+        }
+    p = abuf + 4;
+    for (i = 0; i < NSS && p + 36 <= abuf + sizeof(abuf); i++) {
+        if (!ss[i].used || ss[i].box != (unsigned char)b || (e && ss[i].num != e->num))
+            continue;
+        p[0] = ss[i].lsn;
+        p[1] = ss[i].st == SS_OPEN ? 3 : 5;
+        for (k = 0; k < NNM; k++)
+            if (nm[k].used && nm[k].box == (unsigned char)b && nm[k].num == ss[i].num)
+                break;
+        for (c = 0; c < 16; c++) {
+            p[2 + c] = k < NNM ? nm[k].n[c] : ' ';
+            p[18 + c] = ss[i].rn[c];
+        }
+        p[34] = p[35] = 0;
+        for (k = 0; k < NPEND; k++)
+            if (pd[k].used && pd[k].box == (unsigned char)b && pd[k].ncb[NCB_LSN] == ss[i].lsn) {
+                if (pd[k].cmd == 0x15)
+                    p[34]++;
+                else if (pd[k].cmd == 0x14 || pd[k].cmd == 0x17)
+                    p[35]++;
+            }
+        abuf[1]++;
+        p += 36;
+    }
+    return put_box((unsigned)(p - abuf));
+}
+
+/* alle Sitzungen der Box beenden (RESET, Box weg) */
+static void ss_box_end(unsigned b)
+{
+    unsigned i;
+    for (i = 0; i < NSS; i++)
+        if (ss[i].used && ss[i].box == (unsigned char)b)
+            ss_hang(&ss[i], 0);
 }
 
 /* ---- Befehle der Boxen ------------------------------------------------- */
@@ -847,8 +1400,8 @@ static unsigned do_ncb(unsigned b)
 {
     unsigned char *n = q.ncb;
     unsigned cmd = n[NCB_CMD] & 0x7F, k;
-    unsigned char ip[4];
     struct nm *e;
+    struct ss *s;
     if (cmd == 0x7F)
         return R_BADCMD;
     if (n[NCB_LANA] != 0)
@@ -858,6 +1411,7 @@ static unsigned do_ncb(unsigned b)
     switch (cmd) {
     case 0x32:                          /* RESET                          */
         pend_drop(b, 0, R_CANCEL);
+        ss_box_end(b);
         box_reset(b);
         if (n[NCB_LSN])
             maxsess[b] = n[NCB_LSN] > 32 ? 32 : n[NCB_LSN];
@@ -876,16 +1430,8 @@ static unsigned do_ncb(unsigned b)
         if (n[NCB_CALL] == '*')
             return astat_local(b);
         return astat_remote(n + NCB_CALL);
-    case 0x34:                          /* SESSION STATUS (N2d)           */
-        if (n[NCB_NAME] == '*')
-            e = 0;
-        else if (!(e = nm_find(b, n + NCB_NAME)))
-            return R_BADNAME;
-        if (w16(n + NCB_LEN) < 4)
-            return R_INCOMPL;
-        abuf[0] = e ? e->num : 0;
-        abuf[1] = abuf[2] = abuf[3] = 0;
-        return put_box(4);
+    case 0x34:                          /* SESSION STATUS                 */
+        return ss_status(b);
     case 0x78:                          /* FIND NAME                      */
         return find_name(n + NCB_CALL);
     case 0x35:                          /* CANCEL                         */
@@ -907,12 +1453,45 @@ static unsigned do_ncb(unsigned b)
         return pend_add(b, cmd);
     case 0x70:                          /* UNLINK                         */
         return R_OK;
-    case 0x10:                          /* CALL: Sitzungen erst mit N2d   */
-        return resolve(n + NCB_CALL, ip, &k) ? R_REJECT : R_NOFIND;
+    case 0x10:                          /* CALL                           */
+        return ss_call(b);
+    case 0x11:                          /* LISTEN                         */
+        if (!nm_find(b, n + NCB_NAME))
+            return R_BADNAME;
+        if (ss_count(b) >= maxsess[b])
+            return R_SSFULL;
+        return pend_add(b, cmd);
+    case 0x16:                          /* RECEIVE ANY                    */
+        if (n[NCB_NUM] != 0xFF) {
+            for (k = 0; k < NNM && !(nm[k].used && nm[k].box == (unsigned char)b &&
+                                     nm[k].num == n[NCB_NUM]); k++)
+                ;
+            if (k == NNM)
+                return R_BADNUM;
+        }
+        for (k = 0; k < NSS; k++)       /* geschlossene Sitzung melden    */
+            if (ss[k].used && ss[k].box == (unsigned char)b && ss[k].st == SS_DEAD &&
+                (n[NCB_NUM] == 0xFF || n[NCB_NUM] == ss[k].num)) {
+                n[NCB_LSN] = ss[k].lsn;
+                n[NCB_NUM] = ss[k].num;
+                ss[k].used = 0;
+                return ss[k].inmsg;
+            }
+        return pend_add(b, cmd);
     case 0x12: case 0x14: case 0x15: case 0x17: case 0x71: case 0x72:
-        return R_BADLSN;
-    case 0x11: case 0x16:               /* LISTEN, RECEIVE ANY (N2d)      */
-        return R_NETCOND;
+        if ((s = ss_find(b, n[NCB_LSN])) == 0)
+            return R_BADLSN;
+        if (s->st == SS_DEAD) {         /* Gegenseite weg: Grund melden   */
+            s->used = 0;
+            return s->inmsg;
+        }
+        if (cmd == 0x12) {              /* HANGUP                         */
+            ss_hang(s, R_CLOSED);
+            return R_OK;
+        }
+        if (cmd == 0x15)                /* RECEIVE                        */
+            return pend_add(b, cmd);
+        return ss_send(s, cmd == 0x17 || cmd == 0x72);
     }
     return R_BADCMD;
 }
@@ -1038,7 +1617,7 @@ static int get_if(void)                 /* -> 1, wenn IPv4 da ist          */
 static void fw_rule(void)
 {
     static struct fapi_fwctl fc;
-    unsigned i, n;
+    unsigned i, n, have = 0, p;
     fc.op = FW_GET;
     fc.idx = 0xFFFF;
     if (DosNet(NET_FWCTL, &fc, sizeof(fc)))
@@ -1050,19 +1629,22 @@ static void fw_rule(void)
         if (DosNet(NET_FWCTL, &fc, sizeof(fc)))
             break;
         if (same(fc.r.prog, "NETBIOS.EXE") && !(fc.r.flags & (FWR_DENY | FWR_OUT)))
-            return;                     /* schon da (auch eigene Regel)  */
+            have |= fc.r.proto == FWP_TCP ? 2 : fc.r.proto == FWP_UDP ? 1 : 3;
+    }                                   /* (auch eigene Regeln zaehlen)   */
+    for (p = 1; p <= 2; p++) {
+        if (have & p)
+            continue;
+        for (i = 0; i < sizeof(fc.r); i++)
+            ((unsigned char *)&fc.r)[i] = 0;
+        scopy(fc.r.prog, "NETBIOS.EXE", sizeof(fc.r.prog));
+        fc.r.proto = p == 1 ? FWP_UDP : FWP_TCP;
+        fc.r.lo = p == 1 ? 137 : 139;   /* Namen/Datagramme, Sitzungen   */
+        fc.r.hi = p == 1 ? 138 : 139;
+        fc.r.flags = FWR_LOCAL;
+        fc.op = FW_ADD;
+        DosNet(NET_FWCTL, &fc, sizeof(fc));
     }
-    for (i = 0; i < sizeof(fc.r); i++)
-        ((unsigned char *)&fc.r)[i] = 0;
-    scopy(fc.r.prog, "NETBIOS.EXE", sizeof(fc.r.prog));
-    fc.r.proto = FWP_UDP;
-    fc.r.lo = 137;
-    fc.r.hi = 138;
-    fc.r.flags = FWR_LOCAL;
-    fc.op = FW_ADD;
-    DosNet(NET_FWCTL, &fc, sizeof(fc));
 }
-
 void main(void)
 {
     static struct fapi_socket so;
@@ -1123,6 +1705,25 @@ void main(void)
     io.len = SO_BROADCAST;
     io.flags = 1;
     DosNet(NET_SETOPT, &io, sizeof(io));
+    so.type = SOCK_STREAM;              /* Sitzungen: TCP 139 (ohne geht  */
+    h139 = DosNet(NET_SOCKET, &so, sizeof(so));     /* nur CALL)          */
+    io.h = h139;
+    io.addr.len = 16;
+    io.addr.family = AF_INET;
+    io.addr.port = htons(139);
+    if (!FAPI_FAILED(h139) && DosNet(NET_BIND, &io, sizeof(io)) == 0) {
+        io.h = h139;
+        io.len = 4;
+        if (DosNet(NET_LISTEN, &io, sizeof(io))) {
+            DosClose(h139);
+            h139 = NOH;
+        }
+    } else {
+        if (!FAPI_FAILED(h139))
+            DosClose(h139);
+        h139 = NOH;
+        say("NETBIOS: TCP 139 ist belegt, Sitzungen nur abgehend.\r\n");
+    }
     fw_rule();
 
     /* auf die Adresse warten (DHCP beim Start), hoechstens 2 Minuten */
@@ -1175,16 +1776,18 @@ void main(void)
             continue;
         if (q.flags & NBQF_GONE) {      /* Box endet: Namen freigeben     */
             pend_drop(q.box, 0, 0);
+            ss_box_end(q.box);
             box_reset(q.box);
             boxon[q.box] = 0;
             continue;
         }
         fw_rule();
         r = do_ncb(q.box);
-        if (r == R_PEND)
-            continue;                   /* bleibt offen (pd[])            */
-        q.ncb[NCB_RET] = (unsigned char)r;
-        q.ncb[NCB_CPLT] = (unsigned char)r;
-        fapi_call(FAPI_NBQ, NBQ_DONE, (unsigned)&q, 0);
+        if (r != R_PEND) {              /* sonst bleibt er offen (pd[])   */
+            q.ncb[NCB_RET] = (unsigned char)r;
+            q.ncb[NCB_CPLT] = (unsigned char)r;
+            fapi_call(FAPI_NBQ, NBQ_DONE, (unsigned)&q, 0);
+        }
+        local_pump();
     }
 }

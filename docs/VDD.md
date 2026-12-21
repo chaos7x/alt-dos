@@ -341,7 +341,11 @@ Register AX–DI), im V86-Modus nach einer Falle mit IF an, aus dem Takt
 über den Stummel F000:0574 und für DPMI-Programme im PM über F000:0578
 (Aufruf im Real Mode, CT_MOU). INT 33h aus dem PM ohne Übersetzung meldet
 der Kernel dem Modul (`val` Bit 0 bei VDD_INT) – ES:DX ist dann keine
-Real-Mode-Adresse, der Rückruf wird nicht gesetzt. `NVDD` 4 -> 8 (mit
+Real-Mode-Adresse, der Rückruf wird nicht gesetzt. Seit 21.12.2026
+nutzt dieselbe Zustellung auch der POST-Rückruf von NetBIOS
+(`kernel/nbq.c`, `nbq_cbm`/`nbq_cbq`; nur im V86-Modus, ES:BX = NCB,
+Ende mit IRET – `cb_in` merkt die Art, `docs/NETBIOS-BOX.md` „Stand
+N2d“). `NVDD` 4 -> 8 (mit
 VCOM, VSB, VEMS, VMOUSE und einem Grafikmodul waren es fünf). KTEXT3
 51.093 Byte (1,3 KB weniger), VMOUSE.SYS 3,6 KB.
 

@@ -331,11 +331,13 @@ unsigned __far vdd_svc(int d, unsigned dsel, unsigned bx)
         return 0;
     case VS_NBQ:                        /* NetBIOS-Dienst (nbq.c)        */
         if (k.a1 == NBQ_POST)
-            return nbq_post(k.task, k.lin, k.a2);
+            return nbq_post(k.task, k.lin, k.a2, k.a3);
         if (k.a1 == NBQ_WAIT)
             return nbq_wait(k.task, k.a2);
         if (k.a1 == NBQ_GONE)
             nbq_gone(k.task);
+        if (k.a1 == NBQ_PROG)
+            nbq_prog(k.task);
         return 0;
     case VS_AUD:                        /* Ton im Namen der Box          */
         if (k.ffn < 0xFE && (int)k.task != kf_box_ctl(BOX_TASK, 0))

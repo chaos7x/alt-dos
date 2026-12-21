@@ -107,13 +107,15 @@ static void box_xfer(unsigned t, unsigned fn, unsigned long lin, void *buf, unsi
 }
 
 /* Kernelbruecke zum Dienst NETBIOS.EXE (VS_NBQ, kernel/nbq.c) */
-static unsigned nbq(unsigned t, unsigned fn, unsigned long lin, unsigned a2)
+static unsigned nbq(unsigned t, unsigned fn, unsigned long lin, unsigned a2,
+                    unsigned a3)
 {
     sv.fn = VS_NBQ;
     sv.task = t;
     sv.lin = lin;
     sv.a1 = fn;
     sv.a2 = a2;
+    sv.a3 = a3;
     return devhlp(DH_VDDSVC, 0, (unsigned)&sv, 0);
 }
 
@@ -333,7 +335,7 @@ static unsigned int_fn(void __far *a)
            Datagramme) und schreibt es selbst zurueck. Sonst (FFFFh: kein
            Dienst, Warteschlange voll) antwortet das Modul wie in N2a. */
         nw = ncb[NCB_CMD] & 0x80;
-        id = nbq(t, NBQ_POST, lin, !nw);
+        id = nbq(t, NBQ_POST, lin, !nw, c->bx);  /* (BX: ES:BX fuer POST) */
         if (id != 0xFFFF) {
             if (nw) {                   /* ohne Warten: laeuft (FFh)      */
                 ncb[0] = 0xFF;
@@ -342,7 +344,7 @@ static unsigned int_fn(void __far *a)
                 AL_SET(0);
                 return 0;
             }
-            r = nbq(t, NBQ_WAIT, 0, id);    /* (ncb[] gilt danach nicht   */
+            r = nbq(t, NBQ_WAIT, 0, id, 0);    /* (ncb[] gilt danach nicht   */
             AL_SET(r == 0xFFFF ? R_NETCOND : r);  /* mehr: andere Box)   */
             return 0;
         }
@@ -351,8 +353,8 @@ static unsigned int_fn(void __far *a)
     ncb[NCB_RET] = (unsigned char)r;
     ncb[NCB_CPLT] = (unsigned char)r;
     box_xfer(t, VS_WR, lin, ncb, NCB_SIZE);
-    /* ohne Warten (Bit 7) mit POST-Routine: Rueckruf folgt mit N2d; bis
-       dahin ist der Befehl bei der Rueckkehr fertig (NCB_CPLT gesetzt) */
+    /* ohne Dienst: auch ohne Warten bei der Rueckkehr fertig (NCB_CPLT
+       gesetzt), POST ruft nur der Dienstweg (kernel/nbq.c) */
     AL_SET(r);
     return 0;
 }
@@ -366,7 +368,9 @@ static unsigned event(void __far *a)
     if (c->fn == VDD_EV_CREATE || c->fn == VDD_EV_DESTROY)
         box_reset(t);
     if (c->fn == VDD_EV_DESTROY)        /* Dienst gibt Namen/Sitzungen frei */
-        nbq(t, NBQ_GONE, 0, 0);
+        nbq(t, NBQ_GONE, 0, 0, 0);
+    if (c->fn == VDD_EV_PROG)           /* alte POST-Routinen sind weg    */
+        nbq(t, NBQ_PROG, 0, 0, 0);
     if (c->fn == VDD_EV_CREATE) {
         /* Vektor 5Ch: derselbe Stummel "ARPL 5Ch; IRET" bei F000:0170,
            aber ueber EF00:1170 - Microsofts Erkennung (LAN-Handbuch, MSD)
