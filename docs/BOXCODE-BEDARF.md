@@ -1,0 +1,158 @@
+<!-- SPDX-License-Identifier: GPL-2.0-or-later -->
+# DOS-Box-Code erst mit der ersten Box (Konzept)
+
+Stand: 21.12.2026, Konzept zur Freigabe (Wunsch des Nutzers: „erst
+Konzept, dann bauen“). Anlass: Nach den Einsparungen A6/A7
+(`docs/OPTIMIERUNG.md`) ist auf 2–4 MB der Kernelcode selbst der größte
+Posten (MEM bei 2 MB: Kernel 348 KB). Davon ist das dritte Codesegment
+`KTEXT3` (nur `kernel/v86.c`, 64.233 Byte) der DOS-Box vorbehalten. Wer
+keine Box startet – FAPI-Programme, die GUI mit Win16 –, braucht es fast
+nie.
+
+## 1. Ausgangslage (gemessen am Bau vom 21.12.2026)
+
+| Segment | Größe | Inhalt |
+|---|---|---|
+| `_TEXT` | 61.527 | Kern, FAPI, Dateien (4,7 KB frei) |
+| `KTEXT2` | 61.205 | K2MODS |
+| **`KTEXT3`** | **64.233** | **`v86.c`: V86-Monitor, DPMI, virtuelle Geräte** |
+| `KTEXT4` | 58.766 | K4MODS (u. a. Box-Start `boxld.c`) |
+| `KTEXT5` | 40.379 | IPC, NE-Lader, Ton |
+| `DGROUP` | 61.276 | Daten (bleiben ganz) |
+
+`KTEXT3` liegt im Abbild ab linear 2DF70h bis 3DA59h. Ganz darin liegen
+15 Seiten (2E000h–3CFFFh, 60 KB); mit Auffüllen auf Seitengrenzen beim
+Bauen wären es 16 Seiten (64 KB, ATDOS.SYS wächst dafür um bis zu 8 KB
+Füllbytes).
+
+Die Daten von `v86.c` stehen in DGROUP und bleiben, wo sie sind. Nur der
+Code wandert.
+
+## 2. Wer ruft heute in KTEXT3
+
+Gefunden über die `__far`-Einsprünge von `v86.c` und die drei Aufrufe in
+`start.asm`:
+
+| Einsprung | Aufrufer | Ohne Box? |
+|---|---|---|
+| `v86_exc` | start.asm, Fehler aus V86 | nein (nur aus einer Box) |
+| `dpmi_trap` | start.asm, **jeder Ring-3-Fehler** außer #NP/#SS | **ja**: für FAPI-Programme und die GUI geht es nur an `vio_gdir_bg`/`ne_r3int` weiter |
+| `v86_tick` | start.asm, irq0 bei Ring-3-Code | **ja**: kehrt ohne Box sofort zurück |
+| `v86_poll` | Scheduler (kernel.c), paging.c | **ja**: läuft nur über die Boxen |
+| `v86_key` | Tastatur-Interrupt (kbd.c) | **ja**: „keine Box: schnell zurück“ |
+| `v86_fgbox` | kbd.c (Strg+C, Strg+Alt+Ende) | **ja**: 0 ohne Box |
+| `joy_fapi` | FAPI-Aufruf Joystick | **ja**: gehört gar nicht zur Box |
+| `v86_pfs` | PROCFS | nur für Box-Tasks |
+| `v86_create`, `v86_disk`, `v86_copy`, `v86_destroy` | boxld.c, swap.c | Box |
+| `v86_start`, `v86_park`, `v86_replay` | kernel.c | Box |
+| `v86_xfer`, `v86_vsvc` | vdd.c | Box |
+| `v86_noshare` | dem.c | Box |
+
+Ohne Box laufen also nur Prüfungen, die gleich zurückkehren, dazu der
+Weg der Ring-3-Fehler für FAPI-Programme und der Joystick.
+
+## 3. Vorschlag
+
+### Stufe 1: Weichen vorn, ohne Verhaltensänderung
+
+- Ein Merker `k3_on` (DGROUP) sagt, ob KTEXT3 im Speicher ist.
+- Kleine Weichen im ersten Segment (`_TEXT`, ~300 Byte von 4,7 KB frei)
+  für alle Einsprünge, die ohne Box vorkommen: `k3_tick`, `k3_poll`,
+  `k3_key`, `k3_fgbox` kehren bei `!k3_on` sofort zurück; `k3_trap`
+  erledigt den Fall „kein Box-Task“ selbst (die vier Zeilen mit
+  `vio_gdir_bg`/`ne_r3int` aus `dpmi_trap`) und ruft KTEXT3 nur für
+  Box-Tasks. start.asm ruft die Weichen statt `KCODE3:…`.
+- `joy_fapi` und `joy_read` ziehen nach KTEXT5 (Joystick der
+  FAPI-Programme hat mit der Box nichts zu tun; die Box ruft `joy_read`
+  dann fern).
+- Prüfung beim Bauen (wie `initcheck.py`): `tools/k3check.py` liest die
+  Fernaufrufe aus der Map/den Objekten und bricht ab, wenn außer den
+  Weichen und den reinen Box-Wegen (Tabelle oben, „Box“) jemand
+  `CGROUP3` ruft. So kann später niemand versehentlich einen Weg ohne
+  Box nach KTEXT3 legen.
+
+Stufe 1 lässt KTEXT3 noch im Speicher und ändert nichts am Verhalten –
+sie ist einzeln prüfbar.
+
+### Stufe 2: nach dem Start abgeben, mit der ersten Box holen
+
+- **Woher der Code wiederkommt:** aus der **Auslagerungsdatei**, nicht
+  aus `ATDOS.SYS`. Grund: Wer mit `SYS` eine neue `ATDOS.SYS`
+  aufspielt, hätte sonst bis zum Neustart einen Kernel, der fremden
+  Box-Code nachlädt. Beim Start (nach `swap_boot`, vor `kinit_done`)
+  schreibt der Kernel die Seiten von KTEXT3 in einen eigenen Lauf der
+  Auslagerungsdatei (`swap_run_alloc`, 16 Plätze), gibt die Seiten in
+  der Speicherverwaltung frei und setzt den Deskriptor `KCODE3` auf
+  „nicht vorhanden“ (P = 0).
+- **Ohne Auslagerungsdatei** (`SWAPPATH=OFF`, ab 16 MB legt AT-DOS
+  keine an) bleibt KTEXT3 einfach im Speicher wie heute. Genau dort, wo
+  es zählt (2–4 MB), gibt es die Datei immer.
+- **Holen:** `boxld.c` (Box-Start, Taskkontext, Sperre gehalten) ruft
+  vor `v86_create` ein `k3_load()`: 16 Seiten am Stück
+  (`mem_alloc`, bei Zerstückelung erst `swap_make_run` wie bei
+  `ldt_grow`), Lauf aus der Auslagerungsdatei lesen, Deskriptor `KCODE3`
+  auf die neue Basis setzen (`set_desc`, wie `kseg_alloc`), `k3_on = 1`.
+  Der Code ist segmentrelativ gelinkt (`CGROUP3` ab Offset 0) – er läuft
+  an jeder Basis, nichts muss verschoben werden.
+- Klappt das Holen nicht (kein Speicher), schlägt der Box-Start mit der
+  üblichen Meldung „Zu wenig Speicher für die DOS-Box“ fehl; eine Box
+  braucht ohnehin ~660 KB.
+- **Fehlerbild bei vergessenem Weg:** Ruft doch jemand nach KTEXT3,
+  solange es fehlt, gibt es wegen P = 0 ein #NP mit sauberer Panik
+  („Box-Code nicht geladen“, Aufrufer aus dem Rahmen) statt eines
+  Sprungs ins Leere.
+- MEM: „Kernel (Code und Daten)“ zieht die abgegebenen Seiten ab
+  (`kernel_kb` in kernel.c/k2misc.c, wie schon `kinit_pg`), PROCFS
+  `KSEG`/`MEMINFO` zeigen „Box-Code: geladen/abgegeben“.
+
+### Stufe 3: nach der letzten Box wieder abgeben
+
+- Endet die letzte Box, gibt der Scheduler den Code nach 30 s ohne Box
+  wieder ab (im ersten Segment, nie aus KTEXT3 selbst heraus – `v86_destroy`
+  läuft ja dort). Die Kopie in der Auslagerungsdatei bleibt liegen, es
+  wird nichts neu geschrieben.
+- Wer oft Boxen startet, zahlt jedes Mal das Nachladen (64 KB von der
+  Platte, auf dem 386SX/40 mit AHA geschätzt unter 0,5 s). Falls das
+  stört: Schalter `BOXCODE=RESIDENT` in der CONFIG.SYS, der Stufe 2/3
+  abschaltet.
+
+## 4. Was es bringt, was es kostet
+
+| | 2 MB | 4 MB | ab 16 MB |
+|---|---|---|---|
+| Frei ohne Box | +60–64 KB (≈ 4 % des RAM) | +60–64 KB | unverändert (keine Auslagerungsdatei) |
+| Mit Box | unverändert | unverändert | unverändert |
+| Kosten | ~300 Byte in `_TEXT`, 64 KB in der Auslagerungsdatei, Nachladen beim ersten Box-Start | ebenso | – |
+
+## 5. Risiken und wie sie abgefangen werden
+
+- **Vergessener Aufrufweg** -> Prüfung beim Bauen (`k3check.py`) und
+  P = 0 im Deskriptor (saubere Panik statt Absturz).
+- **Interrupts während des Holens** -> irq0/Tastatur gehen über die
+  Weichen; `k3_on` wird erst gesetzt, wenn der Deskriptor stimmt.
+- **Zerstückelter Speicher** -> `swap_make_run` wie bei `ldt_grow`,
+  sonst Box-Start mit Meldung.
+- **Sprünge über 64 KB in QEMU 8.2** (`wrapcheck.py`) -> unverändert,
+  die Lage im Segment bleibt gleich; nur die Basis wandert.
+- **5.x** -> betrifft nur `main`/6.x (5.x hat keine V86-Boxen).
+
+## 6. Prüfplan
+
+QEMU und 86Box (386DX/40 4 MB, 386SX/40 2 MB, AHA-154xC), je Stufe:
+
+1. Start ohne Box: MEM vorher/nachher, FAPI-Programme, GUI mit
+   Win16-Programmen (Ring-3-Fehler über `k3_trap`, direktes Zeichnen im
+   Hintergrund), Joystick-Test (`JOYTEST`), Tasten Strg+C/Strg+Alt+Ende.
+2. Erste Box (COMMAND.COM 4.0, FreeDOS-Abbild), Programme darin, DOSBENCH,
+   DPMI (DOOM-Timedemo in QEMU), zwei Boxen gleichzeitig (4 MB).
+3. Alle Boxen beenden, 30 s warten (MEM zeigt den Code wieder frei),
+   neue Box.
+4. Windows 3.1 in der Box (4 MB), Box im Fenster der GUI.
+5. Schreibtests danach mit `fsck.fat -n`.
+
+## 7. Offene Punkte für die Freigabe
+
+- Stufe 3 (wieder abgeben nach der letzten Box) mitbauen oder erst
+  Stufe 1+2? Vorschlag: alle drei, Stufe 3 ist klein.
+- Schalter `BOXCODE=RESIDENT` gleich mit oder erst bei Bedarf?
+  Vorschlag: gleich mit, kostet ein paar Zeilen in `config_sys`.
