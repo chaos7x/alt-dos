@@ -100,3 +100,37 @@ Win32“), bekommen sie einen eigenen Wine-Treiber für unsere GUI – Vorbild
   geprüft) und S3 Trio3D/2X.
 - Folgerung: neben dem UEFI-Startlader bleibt der **klassische
   BIOS-Start** (eigener Bootblock, wie in `docs/FAHRPLAN.md`).
+
+## 7. Anregungen aus Impossible OS und Impossible SDK
+
+Entscheidung des Nutzers (21.12.2026). Impossible OS
+(GPL-3.0-only) nur gelesen, kein Code übernommen; Impossible SDK
+(github.com/rizonesoft/ImpossibleSDK) ist MIT und wäre übernehmbar,
+Übernahme aber wie immer im Einzelfall durch den Nutzer, mit
+Herkunftsvermerk. Bericht: Projektdateien
+`berichte/impossible-os-vergleich-7x.md`.
+
+- **Späterer moderner Look aus WinUI 3.** Das SDK nimmt Farben,
+  Rundungen, Abstände und Kontrastwerte (hell, dunkel, hoher Kontrast)
+  aus dem Quelltext von WinUI 3 (MIT) an festem Stand. Dieselbe Quelle
+  können wir direkt nutzen: die Werte als Themendatei des
+  Anzeigedienstes, nicht fest im Code; der Look „zwischen OS/2 PM und
+  Windows 3.1“ bleibt Vorgabe, Win-11-Art nur als weiteres Thema.
+- **Liste erlaubter Aufrufe mit Importprüfung.** Jede Funktion, die
+  ein eigenes Programm rufen darf, steht in einer Liste; der Bau liest
+  die Importe des fertigen Programms und bricht bei allem anderen ab.
+  Für die eigenen Win32-Programme von 7.x (Zubehör, Systemsteuerung)
+  übernehmen wir das Verfahren; Gegenstück in 6.x ist `gui/native.txt`.
+- **Lehre Compositor.** Das README dort nennt einen
+  Dirty-Rect-Compositor, die eigene Doku zeigt: ein einziges
+  „neu zeichnen“-Merkmal, jedes Bild der ganze Bildschirm, der
+  vorhandene Rechteck-Verfolger bleibt ungenutzt, kein VSync. Der
+  Anzeigedienst führt deshalb von Anfang an **geänderte Bereiche je
+  Fenster** und kopiert nur diese (wie die 6.x-Zeichenschicht mit
+  `dlo..dhi` und `VioDirect`, `docs/GUI-NATIV.md`). Übernehmenswert
+  ist nur die Messung: Bildzeit gegen das Bildintervall, Zähler für
+  verspätete und verworfene Bilder.
+- **Gegenmodell bestätigt.** Dort laufen Fenstermanager, Desktop und
+  Compositor im Kernel (erste Task); die geplante win32k-Tabelle soll
+  diese Aufrufe später umziehen. Das bestärkt Abschnitt 2.
+

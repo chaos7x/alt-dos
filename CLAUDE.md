@@ -994,5 +994,5 @@ Was zu einer späteren Version gehört, nicht vorziehen, sondern nachfragen.
 | `docs/TESTMASCHINEN.md` | 86Box-Maschinen und -Bau, Testplan |
 | `docs/SWAP-5X.md` | Auslagerung auf dem 286 |
 | `docs/BUILD-32.md` | Werkzeuge für 7.0 |
-| `docs/GRAFIK-7X.md` | 7.x: Subsysteme wie NT, Grafik ohne Kernel-GUI, Anzeigedienst, X11, Zielplattformen |
-| `docs/KERNEL-7X.md` | 7.x: Anforderungen an den Kernel (neutrale API, fork/Copy-on-Write, Handles, Signale, POSIX-Dateisystem), API-Schichten (FAPI32/FAPI16, Win32/WOW, POSIX, Box) |
+| `docs/GRAFIK-7X.md` | 7.x: Subsysteme wie NT, Grafik ohne Kernel-GUI, Anzeigedienst, X11, Zielplattformen, Anregungen aus Impossible OS/SDK (Look aus WinUI 3, Compositor) |
+| `docs/KERNEL-7X.md` | 7.x: Anforderungen an den Kernel (neutrale API, fork/Copy-on-Write, Handles, Signale, POSIX-Dateisystem), API-Schichten (FAPI32/FAPI16, Win32/WOW, POSIX, Box), Anregungen aus Impossible OS (Aufrufnummern, Objekt-Namensraum, Übergabeblock, A/B-Start, HAL) |

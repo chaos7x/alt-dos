@@ -108,6 +108,63 @@ Entscheidung des Nutzers (19.12.2026, „Hört sich gut an“):
   DOS-Boxen in der GUI; in 7.x wird daraus der Dienst, der auch ohne
   GUI (Textmodus, serielle Konsole) die Sitzungen trägt.
 
+## Anregungen aus Impossible OS
+
+Entscheidung des Nutzers (21.12.2026, „Den Rest von der Liste auch“).
+Nachgelesen in Impossible OS (github.com/rizonesoft/impossible-os,
+Stand 21.12.2026) – **GPL-3.0-only, nur gelesen, kein Code
+übernommen**; übernommen werden nur Verfahren, die dort selbst auf
+ältere Vorbilder zurückgehen (NT, Android/ChromeOS). Bericht:
+Projektdateien `berichte/impossible-os-vergleich-7x.md`.
+
+1. **Aufrufnummern mit Tabellenwahl.** Die Nummer eines Kernelaufrufs
+   trägt in den oberen Bits die Tabelle, unten den Index (dort Bits
+   13:12 bzw. 11:0, wie NT mit der Shadow-SSDT). Bei uns: eine Tabelle
+   für die native API, weitere nur für Dienste, die der Kernel selbst
+   anbietet – keine Tabelle je Subsystem (die Subsysteme übersetzen in
+   Ring 3, Abschnitt „Schichten“). Unbelegte Plätze liefern einen
+   festen Fehlercode. Dazu von Anfang an ein **Aufruffilter je
+   Prozess** (Bitmaske erlaubter Aufrufe, vererbt), damit z. B.
+   `AUTOCHK.EXE` oder Netzdienste nur ihren Teil der API sehen.
+2. **Objekt-Namensraum.** Alle benannten Kernelobjekte (Geräte,
+   Dateisysteme, Ereignisse, Pipes, Sitzungen) hängen in **einem**
+   Baum. Laufwerksbuchstaben sind darin nur Verknüpfungen auf ein
+   eingehängtes Dateisystem (wie `\DosDevices\C:` bei NT). Das ist der
+   Unterbau für den „Baum ab `/`“ aus Anforderung 5: `/` und `C:`
+   zeigen auf dieselben Objekte, nur die Schreibweise gehört dem
+   Subsystem.
+3. **Versionierter Übergabeblock.** UEFI-Lader und BIOS-Bootblock
+   übergeben dem Kernel denselben Block (Kennung, Version, Größe,
+   Prüfsumme, danach Speicherkarte, Bildspeicher, Startlaufwerk,
+   Befehlszeile). Der Kernel prüft Version und Größe vor jedem Zugriff
+   und hält bei Abweichung mit Meldung an; neue Felder nur hinten
+   (Regel wie `docs/DDI.md`).
+4. **A/B-Start mit Rückfall.** Zwei Systempartitionen (A und B) und
+   ein kleiner Metadatenbereich in **zwei Kopien** mit Prüfsumme und
+   Generationszähler; geschrieben wird immer die ältere Kopie, so
+   bleibt bei Stromausfall eine gültige stehen. Der Lader erhöht den
+   Versuchszähler der gewählten Seite **vor** dem Sprung in den Kernel;
+   nach drei Fehlversuchen nimmt er die andere Seite. Als „gut“ markiert
+   erst das System selbst, spät im Start (nach `AUTOCHK.EXE` und dem
+   ersten Anmeldebild). Lehre von dort: auch der Kernel gehört je Seite
+   in die Partition, nicht gemeinsam auf die ESP – sonst schützt A/B
+   nicht vor einem kaputten Kernel. Ein Update schreibt immer die
+   gerade nicht laufende Seite.
+5. **HAL von der ersten Zeile an.** Impossible OS will die HAL
+   nachträglich aus einem flachen x86-64-Kernel herauslösen (rund
+   15 Dateien, eigener Arbeitsplan). Bei uns stehen CPU-, Interrupt-,
+   Zeitgeber- und Startteile von Anfang an hinter der HAL, auch wenn es
+   zunächst nur x86 gibt.
+6. **Abdeckungslisten für Win32.** Exporttabellen je DLL (user32,
+   comctl32, shell32 …) als Liste mit Stand je Funktion, wie für Win16
+   mit `tools/w16cov.py` und `tools/w16exports.txt` – die Liste wird aus
+   Wine-Specs erzeugt, nicht aus Impossible OS.
+
+**Nicht übernehmen** (Gegenmodell zu diesem Dokument und
+`docs/GRAFIK-7X.md`): Win32/NT-Namen als Kernel-API, Bindung der
+Win32-Importe direkt an Kernelaufrufe ohne ntdll-artige Schicht, eine
+Linux-Aufruftabelle im Kernel, Desktop und Compositor im Kernel.
+
 ## Schon festgelegt (nur Verweise)
 
 - Wiedereintrittsfest von der ersten Zeile an, kein `klock`:
