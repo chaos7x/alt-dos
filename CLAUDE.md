@@ -1062,6 +1062,12 @@ Test erwartet), Rest wie main. Prüfen: \DEMO\OS2THR ausser den
 Thread-Zeilen.
 (127) main e90372f7: DOSCALLS DosSetFileInfo/DosSetPathInfo (Pfad je
 Handle, Datum beim Schliessen), DosQFileInfo mit Datum. Nur os2/doscalls.c.
+(128) main f3b79e9a: FAPI sanft an OS/2 angeglichen: Kernel FAPI_FHINFO
+74h (kernel.c, nutzt kf_hmeta), EXEC_PID/EXEC_PIDRET in FAPI_EXECPGM,
+task.bg = 2, FAPI_CWAIT 75h + cw_end in ipc7.c (Tabelle hinter den
+Warteschlangen, ipc_seg), FAPI_OS2ERR in fapi_abi.h, apps/fapios2.h
+(286-tauglich), OS2NTEST, DOSCALLS DosCWait/DosQ/SetFileInfo ohne
+Pfadtabelle (ersetzt (127) weitgehend).
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
