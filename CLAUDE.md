@@ -1002,6 +1002,12 @@ Access-Formular „Artikel und Lieferanten“, Liste wählen, Beenden.
 Dazu main 9bdb0dc: gui/gdi.c `bm_keep`/`bm_reuse` (neue kompatible
 Bitmap gleicher Größe behält den alten Inhalt, R_MSG GDI.NeuBitmap) –
 Access-Symbolleiste nach Datenbank schließen grau statt schwarz.
+Dazu main 1c4eb70 (6.6 0815f47): gui/user.c `mc_ht` – Klick in die
+Bildlaufleiste eines nicht aktiven Win16-Fensters erst nach
+WM_MOUSEACTIVATE (HTVSCROLL) aktivieren (R_MSG USER.Durch.Bild.*,
+UnionRect nach user2.c); gui/gdi.c `NKEEP` 4 gemerkte Bitmaps,
+`bm_keepfree`. Prüfen: Liste „Gesuchter Artikel“ rollen und wählen,
+Kategorie-Liste öffnen (Leiste bleibt grau).
 
 (112) SUBST/JOIN-Pfade und Pipe-Puffer erst bei Bedarf (main b099dff,
 21.12.2026, docs/OPTIMIERUNG.md A7): Pfade in eigenem Segment `pt_sel`
