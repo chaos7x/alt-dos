@@ -529,6 +529,20 @@ MS-DOS 6.22 in der Box im Fenster (21.12.2026, Klick auf „Mouse…“
 (Box im Fenster: Zelle, rechte/linke Taste, Rückrufe – die linke Taste
 ohne Bewegung meldete 86Box unter Xvfb erst beim Loslassen, QEMU sofort).
 
+Blinken nach dem Wechsel Fenster -> Vollbild (21.12.2026, vom Nutzer
+gemeldet mit Video: MS-DOS-MSD im Fenster gestartet, nach Alt+Eingabe
+blinkten die Dialoge): MSD schaltet mit INT 10h 1003h BL = 0 auf helle
+Hintergründe. `box_fg` gilt auch im Fenster, der Aufruf schrieb also das
+Attribut-Modusregister der Karte, während die GUI vorn war; beim Wechsel
+GUI -> Textmodus stand dann wieder Blinken. Jetzt schreibt 1003h nur,
+wenn die Box wirklich vorn ist (`box_ses == fg`), und `redraw` stellt
+Bit 3 nach jedem Wechsel nach der Sitzung vorn (`v86_noblink`, sonst
+Blinken wie bisher). Geprüft in 86Box P3B-F (Matrox Millennium, MGA.SYS,
+GUI 1152×864, PS/2-Maus: Dialog „Mouse…“ ruhig, auch nach Fenster ->
+Vollbild -> Fenster -> Vollbild) und QEMU. Dabei auch gesehen: Alt+Eingabe
+erreicht MSD als Alt-Taste, MSD steht danach in der Menüleiste – erst Esc,
+dann nimmt es die Maus wie gewohnt (Verhalten von MSD, wie unter Windows).
+
 ## Druck-Manager (DRUCKMAN.EXE, 6.6, 09.12.2026)
 
 Warteschlange von PRINT als Liste (LISTBOX) je Anschluss, Knöpfe

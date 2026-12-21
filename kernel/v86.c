@@ -99,7 +99,7 @@ static unsigned long k3_ticks(void)
 pg_t pd_box[NBOX], pt_box[NBOX];   /* auch swap.c */
 static unsigned char wtr_n[NBOX];     /* Messung Windows: Zeilen je Box */
 static unsigned short vfl[NBOX];       /* IF/IOPL/NT der Box            */
-static signed char box_ses[NBOX] = { -1, -1, -1, -1, -1, -1, -1, -1 };
+signed char box_ses[NBOX] = { -1, -1, -1, -1, -1, -1, -1, -1 };
 static unsigned long vt_last[NBOX];    /* Kerneltakt der letzten Abrechnung */
 static unsigned vt_acc[NBOX];          /* Tausendstel eines BIOS-Takts  */
 static unsigned vt_pend[NBOX];         /* fehlende BIOS-Takte           */
@@ -122,7 +122,7 @@ static unsigned char alrm_on[NBOX];     /* 1 gesetzt, 2 erst nach Mitternacht */
 static unsigned alrm_tk[NBOX];          /* zuletzt geprueft (Kerneltakt)  */
 static unsigned char cmos_ov[NBOX][128], cmos_om[NBOX][16];  /* geschriebene
                                            CMOS-Bytes (nur fuer die Box)    */    /* Port 70h der Box              */
-static unsigned char noblink[NBOX];     /* INT 10h 1003h: Hintergrund hell */
+unsigned char noblink[NBOX];            /* INT 10h 1003h: Hintergrund hell (vio.c redraw) */
 static unsigned pit_c[NBOX];          /* (alt, ungenutzt)              */
 /* virtueller PIT: Kanal 0 mit der Rate des Programms, Zaehler nach
    echter Zeit (in PIT-Schritten, 1,193 MHz) */
@@ -463,7 +463,7 @@ void __far v86_destroy(int t)
     spk_ports(t, 0);
     vfgr[t] = vtk[t] = virq[t] = 0;     /* Ton: VSB.SYS (Ereignis oben)  */
     spk[t] = 0;
-    if (noblink[t])
+    if (noblink[t] && box_ses[t] >= 0 && box_ses[t] == fg)
         blink_hw(0);
     noblink[t] = 0;
     if ((pit_rl[t] || k8[t]) && box_fg(t))
@@ -863,7 +863,7 @@ void __far v86_park(int t)
         kpit_set(0);
     k8[t] = 0;
     pit_rl[t] = 0;
-    if (noblink[t])
+    if (noblink[t] && box_ses[t] >= 0 && box_ses[t] == fg)
         blink_hw(0);
     noblink[t] = 0;
     vga_leave(t);
@@ -2036,8 +2036,8 @@ static void int10(struct v86_frame *f, int t)
     case 0x10:                                  /* 1003h: Blinken/hell   */
         if (AL == 0x03) {
             noblink[t] = BL == 0;
-            if (box_fg(t))
-                blink_hw(noblink[t]);
+            if (box_ses[t] >= 0 && box_ses[t] == fg)  /* nur auf dem Schirm: */
+                blink_hw(noblink[t]);   /* im Fenster gilt redraw beim Wechsel */
         } else if (AL == 0x07) {                /* Attributregister lesen */
             static const unsigned char atr[16] = {  /* Textmodus 03h     */
                 0, 1, 2, 3, 4, 5, 0x14, 7, 0x38, 0x39, 0x3A, 0x3B,

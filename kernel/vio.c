@@ -321,6 +321,24 @@ void __far vio_refont(void)
     irq_restore(f);
 }
 
+/* Box (v86.c, Daten in DGROUP auch ohne geladenen Box-Code): Sitzung
+   je Box und INT 10h 1003h BL = 0 (helle Hintergruende statt Blinken).
+   redraw stellt das Attribut-Modusregister danach ein - sonst setzte der
+   Wechsel GUI -> Vollbild das Blinken zurueck (MS-DOS-MSD im Fenster
+   gestartet, dann Alt+Eingabe: Dialoge blinkten, 21.12.2026) */
+extern signed char box_ses[NBOX];
+extern unsigned char noblink[NBOX];
+
+/* Attribut-Modusregister Bit 3: 1 = Blinken, 0 = helle Hintergruende */
+static void ac_blink(int on)
+{
+    unsigned v;
+    inb(0x3DA);
+    outb(0x3C0, 0x30);                      /* Index 10h, Bild an       */
+    v = inb(0x3C1);
+    outb(0x3C0, on ? v | 8 : v & ~8);
+}
+
 void __far redraw(void)
 {
     int r;
@@ -331,6 +349,9 @@ void __far redraw(void)
         return;
     if (fg >= 0)
         set_hw_lines(ses[fg].lines);
+    for (r = 0; r < NBOX && (fg < 0 || box_ses[r] != fg); r++)
+        ;
+    ac_blink(r == NBOX || !noblink[r]);     /* Box mit hellen Hintergruenden */
     for (r = hw_lines; r < SLINES_MAX; r++)     /* 43: Rest der 44. Zeile */
         vfill(r, ATTR);
     if (fg >= 0 && !ses[fg].top) {          /* Vollbild                 */
