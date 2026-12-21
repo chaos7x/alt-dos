@@ -1,7 +1,9 @@
 <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
 # Plan: System und Daten trennen
 
-Stand: 15.11.2026, abgestimmt mit dem Nutzer. Nur Plan – noch kein Code.
+Stand: Plan vom 15.11.2026, abgestimmt mit dem Nutzer. Umgesetzt sind
+`MOUNT=` (12.12.2026) und die Systemverzeichnisse (14.12.2026, Abschnitt
+unten); die Datenordner mit `DOCS=`/`DESKTOP=` sind noch Plan.
 
 Heute: Stamm nur `ATDOS.SYS`, `CMD.EXE`, `CONFIG.SYS`, `AUTOEXEC.CMD`;
 System in `\DOS`, `\DOS\SYSTEM`, `\DOS\MDOS`; dazu `\TEMP`.

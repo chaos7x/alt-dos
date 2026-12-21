@@ -4,7 +4,8 @@
 Stand 15.12.2026, mit dem Nutzer besprochen und von ihm freigegeben;
 ergänzt am 17.12.2026 (Abschluss der 16-Bit-Linie mit 6.7/5.7,
 Win32s ans Ende von 6.x, Versionsschema 7.x–9.x, Format und Treiber
-nach 6.x – grob, als Richtung gemeint).
+nach 6.x – grob, als Richtung gemeint). Stand der Schritte nachgezogen
+am 21.12.2026.
 Dieses Dokument sagt nur, **was in welcher Reihenfolge** kommt. Wie
 weit die einzelnen Arbeiten sind und wie sie geprüft wurden, steht in
 den Fachdokumenten, auf die jeder Abschnitt verweist; die Einzelpunkte
@@ -20,8 +21,12 @@ ist in der Testreihe gegen echtes Windows 3.1/3.11 gemessen
 (`docs/WIN16-TEST.md`), Office 4.x, OLE 2 bis zur In-Place-Aktivierung,
 DDE und eine lange Liste echter Programme laufen (`docs/GUI-WIN16.md`).
 Die Kompatibilität ist damit kaum noch das Hauptproblem; offen sind vor
-allem einzelne Programmfehler, das Tempo und einige Bereiche, die es
-noch gar nicht gibt (Schritt 4).
+allem einzelne Programmfehler und das Tempo.
+
+Stand 21.12.2026: Schritt 1 und 2 sind bis auf Reste durch, Schritt 3
+steht vor der Freigabe – 6.6 liegt als `test-6.6` mit Multimedia bereit,
+der Rückport nach 5.6 läuft –, Schritt 4 ist erledigt (PCMCIA
+ungetestet), und von Schritt 5 liegt auf `main` schon einiges (dort).
 
 ## Die Schritte
 
@@ -37,7 +42,7 @@ noch gar nicht gibt (Schritt 4).
 Die Reihenfolge der Schritte steht fest. Innerhalb eines Schritts
 entscheidet der Nutzer, was zuerst kommt, wo es nicht unten steht.
 
-### 1. Programmfehler und Funde (jetzt)
+### 1. Programmfehler und Funde (bis auf Reste erledigt)
 
 Echte Programme, die unter Windows 3.1 laufen, bei uns aber noch nicht:
 
@@ -53,9 +58,9 @@ Echte Programme, die unter Windows 3.1 laufen, bei uns aber noch nicht:
   nach Enter ist behoben (15.12.2026, `docs/GUI-WIN16.md`, Nachtrag 6).
 - **WordPerfect 6.0**: Setup und Start laufen (15.12.2026, gemeinsame
   CREATESTRUCT behoben, `docs/GUI-WIN16.md`).
-- **Office In-Place**: OLE 2 ist mit eigenen Testprogrammen bis zur
-  In-Place-Aktivierung fertig; der Gegentest mit Office (z. B.
-  Excel-Tabelle in Word bearbeiten) steht aus.
+- **Office In-Place**: OLE 2 ist bis zur In-Place-Aktivierung fertig,
+  auch mit Office 4.3c geprüft (15.12.2026: Excel-Tabelle in Word 6 an
+  Ort und Stelle bearbeiten, `docs/GUI-WIN16.md`).
 - **Funde aus SDK und DDK von Windows 3.1**: die Prüfprogramme
   (DISPTEST/DTA gegen die Zeichenschicht, SPY, DDESPY, HEAPWALK,
   STRESS) und die Debug-Fassung von Windows als Vergleich. SDK und DDK
@@ -106,7 +111,8 @@ Tempo), `docs/KERNEL.md` (Codesegmente).
   Video für Windows (AVI, MCI `avivideo`) und eigene Werkzeuge
   (Klangrecorder, Medienwiedergabe) – noch in 6.6 und per Rückport in
   5.6, bevor beide freigegeben werden; dazu die Klangauswahl
-  (Systemklänge) wie unter Windows 3.1. Stufen und Stand:
+  (Systemklänge) wie unter Windows 3.1. Auf `main` und im Zweig `6.6`
+  umgesetzt (Stufen 1–4, 17./18.12.2026); Stufen und Stand:
   `docs/MULTIMEDIA.md`.
 - **6.6 freigeben** nach dem üblichen Muster (Testfassung `test-6.6`,
   dann Zweig `6.6` = Release `v6.6`, `docs/VERSIONEN.md`) – nur auf
@@ -121,12 +127,11 @@ Tempo), `docs/KERNEL.md` (Codesegmente).
   fertig ist und nichts mehr dazukommt. Prüfung auf dem 286 in 86Box
   mit 2–4 MB.
 
-### 4. Lücken schließen (vor 7.0)
+### 4. Lücken schließen (vor 7.0, erledigt)
 
 Bereiche, die ein 16-Bit-Betriebssystem der Zeit hatte und AT-DOS noch
-fehlen. Entscheidung des Nutzers (15.12.2026): **alle vor 7.0**. Die
-Reihenfolge innerhalb dieses Schritts ist noch offen; zu jedem Punkt
-gibt es vor dem Code ein Konzept zur Freigabe.
+fehlten. Entscheidung des Nutzers (15.12.2026): **alle vor 7.0**. Stand
+21.12.2026: umgesetzt, PCMCIA ohne Test an Hardware.
 
 - **Multimedia**: vorgezogen in Schritt 3 (vor der Freigabe von 6.6/5.6,
   `docs/MULTIMEDIA.md`).
@@ -157,6 +162,15 @@ Feature-Abschluss der 16-Bit-Linie.** Dazu gehören:
   `docs/GUI-WIN16.md`, „Später: Win32“). Nur 6.x, weil Win32s einen
   386 braucht – in 6.7 oder einer kleinen 6.8. Win32 richtig erst
   mit 7.0.
+
+Schon auf `main` (Stand 21.12.2026, nicht im Zweig `6.6`, siehe
+`docs/VERSIONEN.md`): USB-DDI mit Tastatur/Maus (`docs/USB.md`),
+OS/2-1.x-Schicht für Textprogramme (`docs/OS2-1X.md`), NetBIOS in der
+DOS-Box und als API (`docs/NETBIOS-BOX.md`), native API N0–N5
+(`docs/NATIVE-API-6X.md`), Angleichung der FAPI an OS/2-Namen, Ausbau des
+Programm-Managers, Zubehör aus osFree und GW-BASIC
+(`docs/FUNKTIONEN.md`), DOS-Box-Code nur bei Bedarf
+(`docs/BOXCODE-BEDARF.md`).
 
 Danach gibt es auf 5.x und 6.x nur noch Pflege und Fehlerbehebungen;
 Neues kommt nur noch in 7.x.

@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
-# Netzwerk (AT-DOS 6.2) – Entwurf
+# Netzwerk (seit AT-DOS 6.2)
 
 Stand 18.11.2026, abgestimmt mit dem Nutzer: TCP/IP als **Ring-0-Modul**
 (nicht im Kernel – erstes Codesegment und DGROUP sind voll –, nicht als
@@ -7,7 +7,9 @@ Ring-3-Dienst – Taskwechsel je Paket kosten auf dem 386 zu viel), Karten-
 treiber über eine **eigene schlanke Schnittstelle** statt NDIS 2 (ein
 Stapel, also kein Protocol Manager; je Richtung genau eine Kopie).
 Vorbild für die Aufteilung: OS/2 TCP/IP 1.x (INET.SYS + Socket-Aufrufe).
-Noch kein Code.
+Der Entwurf ist umgesetzt (mit 6.2 freigegeben) und seitdem gewachsen: IPv6,
+Firewall, TLS, SSH, SMB, Domäne, weitere Netzkarten – Stand in den
+Abschnitten unten.
 
 Zukunftsfähig gebaut (Wunsch des Nutzers): die Treiberanmeldung trägt
 Version und Merkmale (später DMA direkt in die Puffer des Stapels für
@@ -665,10 +667,8 @@ bleibt der Fehler am Netz des Nutzers, diese Zeile nachreichen lassen.
 
 ## Offene Punkte
 
-- Platz im Kernel für `net.c`: KTEXT4 hat ~45 KB frei; DGROUP nur ein
-  paar Byte (Tabellen der Schnittstellen in ein Kernelsegment).
-- Die Kernelsegmente (`NKSEG` 20) werden mit Empfangsringen und Modul-
-  puffern knapp – evtl. anheben.
+- Kernelsegmente für Empfangsringe und Modulpuffer: erledigt, `NKSEG`
+  steht heute bei 40.
 - Speicher: 16-Byte-Adressen kosten je TCP-Block ~24 Byte mehr – bei
   32 Sockets unter 1 KB, dafür kein zweiter Code für IPv6 in TCP/UDP.
 - IPv6-Datenschutzadressen (RFC 4941), DHCPv6 mit Adressvergabe,

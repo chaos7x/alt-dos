@@ -3,8 +3,9 @@
 Konzept (21.12.2026), Empfehlung 2 aus dem osFree-Abgleich
 (`berichte/osfree-abgleich.md`, vom Nutzer am 21.12.2026 freigegeben:
 „Die Empfehlung 1 bis 6 aus dem Dokument passt ganz gut“). Umsetzung
-freigegeben am 21.12.2026 („Rein mit der os/2 1.x Schicht“); Stufe 1 ist
-auf `main` (Abschnitt „Stand“), Zielversion siehe unten.
+freigegeben am 21.12.2026 („Rein mit der os/2 1.x Schicht“); **Stufe 1–4
+sind umgesetzt** (21.12.2026, auf `main`, nicht im Zweig `6.6`; Abschnitt
+„Stand“), Zielversion siehe unten.
 
 ## Ziel
 
@@ -13,7 +14,7 @@ Textprogramme für OS/2 1.x (16 Bit, NE, „VIO-Programme“) und
 Real-Mode-Teil über BIND für DOS) laufen **nativ** als AT-DOS-Programme
 – nicht in der DOS-Box. Beispiele der Zeit: Microsoft C 5.1/6.0 und
 MASM 5.1 (gebunden), Werkzeuge aus den OS/2-SDKs, Editoren wie
-M/MEP, viele Shareware-Werkzeuge. Heute laufen gebundene Programme nur
+M/MEP, viele Shareware-Werkzeuge. Vorher liefen gebundene Programme nur
 über ihren Real-Mode-Teil in der Box (`docs/KERNEL.md` „gebunden“).
 
 Kein Presentation Manager – PMWIN/PMGPI bleiben das Gedankenspiel in
@@ -101,7 +102,9 @@ Kernel (dafür, im selben Zug):
 - **VioSetCurPos** (FAPI 33h) mit BX = FFFEh fragt die Cursorstelle ab
   (VioGetCurPos).
 
-Umgesetzt: DOSCALLS – DosExit, DosGetVersion (10.30), DosGetMachineMode,
+Umgesetzt mit Stufe 1 (Lücken wie DosExecPgm ohne PID, QFileInfo „Datum =
+jetzt“, DosSetSigHandler/DosExitList ohne Wirkung und „keine Maus“ sind
+seitdem geschlossen, siehe die folgenden Stufen): DOSCALLS – DosExit, DosGetVersion (10.30), DosGetMachineMode,
 DosGetEnv, DosScanEnv, DosGetPID/PPID, DosExecPgm (synchron mit
 Rückgabewert, sonst nebenher ohne PID), DosGetDateTime/SetDateTime,
 DosSleep, DosBeep, DosGetInfoSeg (globales und lokales Infosegment je
@@ -271,3 +274,4 @@ Vorschlag: Stufe 1–3 in 6.7/5.7 (Abschluss der 16-Bit-Linie,
 `docs/FAHRPLAN.md`), weil es fast nur DLLs über die vorhandene FAPI
 sind und die 16-Bit-Linie damit OS/2-1.x-Textprogramme abdeckt; in 7.x
 übernimmt FAPI16 (Thunk auf FAPI32, `docs/KERNEL-7X.md`) dieselben DLLs.
+Stand 21.12.2026: Stufe 1–4 liegen auf `main` (also 6.7), nicht in 6.6.

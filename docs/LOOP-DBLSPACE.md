@@ -1,9 +1,9 @@
 <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
-# Plan: Loop-Laufwerke und Plattenkomprimierung (6.1)
+# Loop-Laufwerke und Plattenkomprimierung (6.1)
 
-Stand: 16.11.2026, Konzept mit dem Nutzer besprochen. Stufen 1, 2 und 4
-(Loop lesend/schreibend, DoubleSpace lesend) gebaut, siehe CLAUDE.md; der
-Rest ist Plan. Siehe auch [BIGLOCK.md](BIGLOCK.md).
+Stand: Konzept vom 16.11.2026, **komplett umgesetzt** und mit 6.1
+freigegeben (Loop lesend/schreibend, DoubleSpace/DriveSpace lesend und
+schreibend, PACKDISK). Siehe auch [BIGLOCK.md](BIGLOCK.md).
 
 ## Kurzfassung
 

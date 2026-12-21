@@ -2,7 +2,10 @@
 # Plan: Big Lock abbauen – über die Versionen
 
 Stand: 15.11.2026, Wunsch des Nutzers: die eine Kernelsperre `klock` ist
-weg, bevor 7.0 auf 32 Bit umstellt. Nur Plan – noch kein Code. Anlass:
+weg, bevor 7.0 auf 32 Bit umstellt. **Nachtrag 21.12.2026**: Kontext je
+Task, Laufwerks- und Objektsperren sind umgesetzt (Abschnitte „Stand
+6.2“ und „Stand 6.5“); `klock` gibt es noch, vor allem als Marke für den
+Kontexttausch, und entfällt erst mit 7.0. Anlass:
 Loop-Laufwerke, siehe [LOOP-DBLSPACE.md](LOOP-DBLSPACE.md).
 
 ## Warum es geht

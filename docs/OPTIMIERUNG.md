@@ -1,7 +1,8 @@
 <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
 # Optimierungsliste (Schritt 2 des Fahrplans)
 
-Stand 16.12.2026 (A1, A5, B1, B7, B8, C1, D2, D3 erledigt). Auftrag des Nutzers (13.12.2026, freigegeben mit dem
+Stand 21.12.2026 (erledigt: A1–A8, B1, B7–B11, C1, C4, D2, D3;
+zurückgestellt: C2, C3, C5; B12 ist Vorschlag). Auftrag des Nutzers (13.12.2026, freigegeben mit dem
 Fahrplan am 15.12.2026): erst eine Liste konkreter Stellen im C-Code,
 dann abarbeiten. **Stabilität geht vor Tempo** – keine riskanten
 Schalter oder Kniffe, C vor Assembler, jede Optimierung mit Testreihe

@@ -33,7 +33,7 @@ IRQ 5, DMA 3“).
 AT-DOS 6.6 zur Prüfung (16.12.2026, `docs/FAHRPLAN.md` Schritt 3): Zweig
 `6.6` = Stand von `main`, ein Push dorthin baut per CI die Testfassung
 `test-6.6` (Vorabversion, nicht neueste) mit allen fünf Disketten, IDE-
-Platte und VHD. Gesamttest vorher: QEMU (Start, VER/MEM/CHKDSK, DOS-Box,
+Platte, VHD und (seit 21.12.2026) der Setup-CD `atdos-cd.iso`. Gesamttest vorher: QEMU (Start, VER/MEM/CHKDSK, DOS-Box,
 Setup von fünf Disketten auf eine leere Platte mit 8 MB, Neustart, GUI,
 `fsck.fat` sauber), Win16-Testreihe RUNALL ohne neue Abweichungen (nur
 die bekannten Pixelreste R_GDI 37, R_MF 4) in QEMU, 86Box 386DX/40 4 MB
@@ -54,6 +54,22 @@ auf `main` (912a360) und `6.6` (80bab7f); QEMU (CD, Diskette, Platte),
 durch den Nutzer kommt der Schritt für `v6.6` dazu (neueste; `v6.5.1`
 dann `--latest=false`, Release 6.5 als „ersetzt durch 6.6“ markiert,
 Tag und Zweig 6.5 bleiben, keine 6.5.2).
+
+Was `6.6` und `main` unterscheidet (Stand 21.12.2026; `main` meldet sich
+ebenfalls als 6.6, ist aber weiter):
+
+- **Seit dem 17.12.2026 in `6.6` nachgezogen**: Multimedia (Systemklänge,
+  Aufnahme, CD-Audio, AVI samt Cinepak und MSVIDEO), virtuelle Netzkarte
+  `VNE2000.SYS`, Maus im Fenster der DOS-Box, kleinere Kernel-Tabellen,
+  Setup-CD, Rückfrage zum MBR und zum Aktiv-Kennzeichen, Startstapel,
+  Hänger beim Office-Setup, Korrekturen aus Access 2.0.
+- **Nur auf `main`** (Ziel 6.7): Start von ext2/ext3 und exFAT und CONVERT
+  FAT <-> ext (`EXT.IFS`, in `6.6` noch `EXT2.IFS`), Grafik-DDI `DISPLAY$`
+  und `DRV_INFO`, Druckmodule (`.PDR`), PCMCIA, USB-DDI (USBD, OHCI, EHCI,
+  USBSTOR, USBHID), Programm-Manager mit .GRP-Import, Eigenschaftsdialog,
+  Autostart und [Restrictions], osFree-Zubehör, GW-BASIC, DOS-Box-Code
+  nur bei Bedarf, NetBIOS (`VNETBIOS.SYS`, `NETBIOS.EXE`, `NETAPI.DLL`),
+  OS/2-1.x-Schicht, FAPI-Angleichung an OS/2, native API.
 
 AT-DOS 6.5 zur Prüfung (Entscheidung des Nutzers, 01.12.2026: „Mach erst
 einmal die 6.5 zum Test fertig“): Titel/VER „AT-DOS 6.5“, `FAPI_VERSION`

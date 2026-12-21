@@ -1,8 +1,9 @@
 # FAPI-IPC: Module, Semaphoren, gemeinsame Segmente, Named Pipes, Threads
 
-Entwurf (27.11.2026). Anlass: Vergleich mit OS/2 1.x (Hinweis über den
-Nutzer) – AT-DOS fehlen Threads, Semaphoren, gemeinsamer Speicher, Named
-Pipes, DosLoadModule; die Task-Grenze liegt bei 8. Entscheidung des
+Entwurf vom 27.11.2026, **umgesetzt** und mit AT-DOS 6.5 freigegeben.
+Anlass: Vergleich mit OS/2 1.x (Hinweis über den
+Nutzer) – AT-DOS fehlten Threads, Semaphoren, gemeinsamer Speicher, Named
+Pipes, DosLoadModule; die Task-Grenze lag bei 8. Entscheidung des
 Nutzers: Umsetzung auf `main`, erscheint mit **AT-DOS 6.5**; 6.4 bekommt
 bis zur Freigabe nur Fehlerbehebungen.
 

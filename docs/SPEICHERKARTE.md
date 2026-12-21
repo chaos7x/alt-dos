@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
 # Speicherkarte
 
-Stand: 17.11.2026 (`main`, 6.1). Teil 1 beschreibt, wie AT-DOS den
+Stand: 17.11.2026 (6.1), nachgezogen am 21.12.2026 (6.6/`main`). Teil 1 beschreibt, wie AT-DOS den
 Speicher heute aufteilt (geprüft gegen `kernel/mem.c`, `kernel/kernel.c`
 kmain, `kernel/paging.c`, `kernel/v86.c`, `kernel/start.asm`), Teil 2
 die Planung für AT-DOS 7.0 (32 Bit, noch kein Code).
@@ -35,13 +35,17 @@ Speicher“).
 | 08800h – 08BFFh | gemeinsamer FAT-Cache (`FCACHE_LIN`, 1 KB), ebenfalls Rückfall |
 | 09000h – 0AFFFh | Belegungs-Bitmap (8 KB, reicht für 256 MB); bei mehr RAM liegt sie im ersten passenden RAM über 1 MB (bis 128 KB, zwei Selektoren) |
 | 0B000h – 0FFFFh | nach dem Start frei |
-| ab 10000h | Kernel (`ATDOS.SYS`, höchstens 448 KB): Codesegmente KCODE, KCODE2, KCODE3, KCODE4 hintereinander, dahinter DGROUP (Daten, BSS, Kernelstacks), je bis 64 KB |
+| ab 10000h | Kernel (`ATDOS.SYS`, höchstens 448 KB): Codesegmente KCODE, KCODE2 bis KCODE5 hintereinander, dazu PROCFS (PTEXT) und der Startcode ITEXT/IDATA, dahinter DGROUP (Daten, BSS), je bis 64 KB. Startcode wird nach dem Start freigegeben (`docs/INIT-SEGMENT.md`), KCODE3 (DOS-Box) unter 16 MB RAM ohne Box ausgelagert (`docs/BOXCODE-BEDARF.md`) |
+| hinter DGROUP | Fenster für den Kernelstapel des laufenden Tasks (`kstk_off`, seit 6.5: je Task eine eigene Seite, eingeblendet beim Taskwechsel) |
 | Kernelende – INT-12h-Grenze | frei, Speicherverwaltung |
 | 80000h – EBDA | nur beim Start von Platte mit ≥ 600 KB konventionell: Vorladebereich (`pre_seg` 8000h, ~127 KB), wird nach `CONFIG.SYS` freigegeben |
 | EBDA – 9FFFFh | EBDA des BIOS (Adresse in 40:0Eh), nie vergeben |
 | A0000h – BFFFFh | Bildspeicher (VGA, B8000h Text) – nie vergeben |
 | C0000h – FFFFFh | Video-BIOS, Options-ROMs, Shadow-RAM, System-BIOS – nie vergeben |
 | ab 100000h | freier Speicher laut E820h bis knapp 4 GB (`MEM_MAX_PG` FFFFFh) |
+
+Seit 6.5 hat jeder Task außerdem einen Taskbereich (TSS, LDT …, `TD_SEL`)
+in eigenen Seiten, angelegt beim ersten Gebrauch (`docs/FAPI-IPC.md`).
 
 Je Task eine Seitengruppe unter 16 MB (`dmab_pg`, `mem_alloc_low`):
 DMABUF 2 KB, FAT-Cache 1 KB, Schreibpuffer `WBUF` 512 Byte bei 3584,

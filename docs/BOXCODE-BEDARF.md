@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
-# DOS-Box-Code erst mit der ersten Box (Konzept)
+# DOS-Box-Code erst mit der ersten Box
 
 Stand: 21.12.2026, **umgesetzt** (Konzept vom selben Tag, Freigabe des
 Nutzers: „Freigeben macht bei knappem RAM Sinn“, „Den Eintrag in der
@@ -151,7 +151,10 @@ QEMU und 86Box (386DX/40 4 MB, 386SX/40 2 MB, AHA-154xC), je Stufe:
 4. Windows 3.1 in der Box (4 MB), Box im Fenster der GUI.
 5. Schreibtests danach mit `fsck.fat -n`.
 
-## 7. Offene Punkte für die Freigabe
+## 7. Punkte für die Freigabe (entschieden)
+
+Gebaut sind alle drei Stufen und der Schalter `BOXCODE=RESIDENT`
+(21.12.2026). Die Fragen damals:
 
 - Stufe 3 (wieder abgeben nach der letzten Box) mitbauen oder erst
   Stufe 1+2? Vorschlag: alle drei, Stufe 3 ist klein.

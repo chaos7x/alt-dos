@@ -1,6 +1,6 @@
 # Treiberschnittstellen (DDI) – stabil und versioniert
 
-Stand 17.12.2026, Wunsch des Nutzers: „sonst hätten wir ja das gleiche wie
+Stand 21.12.2026 (begonnen 17.12.2026), Wunsch des Nutzers: „sonst hätten wir ja das gleiche wie
 bei DOS früher“ – also nicht jedes Programm mit eigenem Treiber je Karte.
 Ziel: für jede Geräteklasse **eine** feste, dokumentierte Schnittstelle,
 gegen die Treiber geschrieben werden und die sich nur nach festen Regeln

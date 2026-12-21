@@ -6,10 +6,13 @@ FAPI-Tabelle, Gerätetreiber, Speicher, Bauen und Start von Festplatte.
 Die allgemeinverständliche Einführung steht im [README](../README.md),
 der Verlauf der Versionen in [VERSIONEN.md](VERSIONEN.md).
 
-Oberfläche (ein Push baut das Release `v6.5`), `6.4` = freigegebener
-Stand ohne die Oberfläche (ein Push baut das Release `v6.4`), `6.3`/`6.2`/`6.1`/`6.0` = freigegebene 386-Fassungen (ein
-Push baut das jeweilige Release), `5.x` = Weiterarbeit
-der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
+Zweige (Stand 21.12.2026): `main` = Weiterarbeit der 386-Linie; sie meldet
+sich als 6.6, enthält aber schon Teile, die für 6.7 vorgesehen sind (was
+davon nicht in der Testfassung `test-6.6` steckt, nennt
+[VERSIONEN.md](VERSIONEN.md)). `6.6` = Testfassung `test-6.6`,
+`6.0` bis `6.5.1` = freigegebene Fassungen (neueste: `v6.5.1`; ein Push baut
+das jeweilige Release). `5.x` = Weiterarbeit der 286-Linie (freigegeben:
+`5.0` bis `5.5`, 5.6 zur Prüfung).
 
 ## Was läuft
 
@@ -559,7 +562,8 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   /FS:FAT16` bzw. `/FS:FAT32` (Dateien bleiben liegen, wo Block und
   Cluster passen; Verweise/Gerätedateien nur mit `/NOEA`, sie
   entfallen). `docs/EXT-SCHREIBEN.md`
-- USB-Sticks (6.6): `DEVICE=UHCI.SYS` – eigener kleiner USB-Stapel für
+- USB-Sticks (6.6: `DEVICE=UHCI.SYS` allein; seit 21.12.2026 auf `main`
+  `USBD.SYS`, dann Host-Treiber, dann `USBSTOR.SYS`) – eigener kleiner USB-Stapel für
   UHCI-Controller (Intel PIIX3/PIIX4, VIA; P3B-F), USB-Massenspeicher
   (Bulk-Only, SCSI) als Wechselplatte, Ein- und Ausstecken im Betrieb;
   ein Stick bekommt seinen Buchstaben erst, wenn er steckt (der erste
@@ -1992,14 +1996,14 @@ SYSTEM-Verzeichnis, PATH). Symbole: PROGMAN.EXE 0 Programm-Manager,
 KLANGREC, CDSPIEL, MEDIA je eins. Spart Diskette 3 die 22 .ICO-Dateien
 (je 766 Byte, 22 Cluster).
 
-## FAPI (Stand Meilenstein 9)
+## FAPI (Stand 21.12.2026)
 
 Dateinamen und Pfade nehmen bis 260 Zeichen an (wie bei OS/2), auch wenn FAT
 selbst nur 8.3 kennt.
 
 | AX | Funktion        | Argumente                       |
 |----|-----------------|---------------------------------|
-| 0  | DosGetVersion   | → AX = 0500h                    |
+| 0  | DosGetVersion   | → AX = Haupt << 8 \| Neben * 10 (`FAPI_VERSION`, 6.6: 063Ch) |
 | 1  | VioWrtStr       | BX = String, CX = Zeile<<8\|Spalte |
 | 2  | DosYield        | –                               |
 | 3  | DosExit         | BX = Rückgabewert 0–255 (ERRORLEVEL); `main` ohne DosExit liefert 0 |
@@ -2105,7 +2109,6 @@ selbst nur 8.3 kennt.
 | 109 | DosSetPrty/DosGetPrty | Prioritäten (6.5, wie OS/2 1.x): BX = 0 setzen (CX = `struct fapi_prty`: Bereich Prozess/Prozessbaum/Thread, Klasse 1 Leerlauf, 2 normal, 3 zeitkritisch, 0 = bleibt, Stufe ± 31, Kennung FFFFh = eigener Thread), 1 abfragen -> Klasse << 8 \| Stufe. DOS-Boxen bleiben normal |
 | 110 | DosTimerAsync/DosTimerStart/DosTimerStop | Zeitgeber (6.5, wie OS/2 1.x): BX = 0 einmal, 1 regelmäßig, 2 anhalten; CX = `struct fapi_timer` (`ms`, `sem` = Systemsemaphore aus DosCreateSem, `ht` Kennung zurück). Bei Ablauf wird die Semaphore freigegeben; höchstens 16 Zeitgeber, sie enden mit dem Prozess |
 | 111 | VioWin (6.6) | Textsitzung im Fenster der GUI: BX = 0 `VW_INFO` (DX = `struct fapi_viowin`: Zeilen, Cursor, Grafik, Fokus, Vollbild, Task, Titel), 1 `VW_GETBUF` -> Selektor auf den Textpuffer, 2 `VW_FOCUS` (CX = Sitzung \| 8000h: Tasten an die Sitzung, ohne: zurück), 3 `VW_FULL` Vollbild, 4 `VW_FONT` (4096 Byte 8x16-Zeichensatz der Codepage nach DX), 5 `VW_MOUSE` (Maus im Fenster: CX = Sitzung \| Tasten << 8, DX = Zeile << 8 \| Spalte). Die Sitzung startet DosExecPgm mit `EXEC_WINDOW` (4, -> 8000h \| Sitzung); nur ihr Wirt darf sie bedienen |
-| 111 | VioWin (6.6) | Textsitzung im Fenster der GUI: BX = 0 `VW_INFO` (DX = `struct fapi_viowin`: Zeilen, Cursor, Grafik, Fokus, Vollbild, Task, Titel), 1 `VW_GETBUF` -> Selektor auf den Textpuffer, 2 `VW_FOCUS` (CX = Sitzung \| 8000h: Tasten an die Sitzung, ohne: zurück), 3 `VW_FULL` Vollbild, 4 `VW_FONT` (4096 Byte 8x16-Zeichensatz der Codepage nach DX), 5 `VW_MOUSE` (Maus im Fenster: CX = Sitzung \| Tasten << 8, DX = Zeile << 8 \| Spalte). Die Sitzung startet DosExecPgm mit `EXEC_WINDOW` (4, -> 8000h \| Sitzung); nur ihr Wirt darf sie bedienen |
 | 112 | DosPower (6.6) | Energieverwaltung über APM (POWER.EXE): BX = 0 `PWR_QUERY` (CX = `struct fapi_power`, DX = Größe: Version, verbunden/aus/befolgt/Anforderung offen, Netz, Akku, Ladestand, Restminuten, Schlafphasen, Dauer der letzten, letztes BIOS-Ereignis, Treiber ohne Wiederaufnahme); 1 `PWR_STANDBY`, 2 `PWR_SUSPEND` → kehrt nach dem Aufwachen mit 0 zurück, FAPI_ERR_DENIED (kein APM, `APM=OFF`), FAPI_ERR_NOTREADY (BIOS lehnt ab), FAPI_ERR_INUSE; 3 `PWR_EVENTS` (CX = 1/0) Anforderungen des BIOS befolgen/abweisen |
 | 113 | DosDevIOCtl (6.6) | Anforderung an einen geladenen Treiber (wie DosDevIOCtl in OS/2): BX = `struct fapi_devioctl` (Treibername wie `VIOSER.SYS`, Endung darf fehlen; `fn`, `len`, `buf` = Puffer im eigenen DS) → der Treiber bekommt `DRV_IOCTL` (10) mit `struct drv_ioc`, `len` kommt zurück; FAPI_ERR_NOTREADY (Treiber: nicht bereit), FAPI_ERROR (kein solcher Treiber, IFS-Modul, Befehl unbekannt). Erster Nutzer: VIOSER.SYS (`VSER_*` in `fapi_abi.h`), dazu VIOBAL.SYS und die Grafik-DDI: Name `DISPLAY$` = der mit `DH_GFXREG` angemeldete Grafiktreiber (MGA.SYS, W32.SYS, CIRRUS.SYS; `DDI_*`, früher `MGA_*`, `docs/DDI.md`) |
 | 114 | DosCdAudio (6.6) | CD-Audio (`FAPI_CDAUDIO`): BX = Laufwerk, CX = `CDA_TOC` 0 / `CDA_PLAY` 1 (a = erster Block, b = Ende ausschließlich) / `CDA_PAUSE` 2 / `CDA_RESUME` 3 / `CDA_STOP` 4 / `CDA_STATUS` 5 / `CDA_CLOSE` 6 (Lade einziehen), DX = `struct fapi_cdaudio` (a, b, Länge, Puffer im DS); TOC = Antwort von READ TOC (Format 0, LBA, Länge aus den Spuren), STATUS = 16 Byte Unterkanal Q (Byte 1 Audiozustand 11h spielt, 12h Pause, 13h fertig, Byte 6 Spur, 8–11 absolute, 12–15 relative Stelle) → 0, FAPI_ERR_NOTREADY (keine CD), FAPI_ERR_DENIED (kein CD-Laufwerk oder Treiber ohne `DRV_CDAUDIO`) |
@@ -2183,7 +2186,7 @@ sanft an die Family API von OS/2 1.x heran (Entscheidung des Nutzers,
 | `VioSetMode(0/1)`, `VioSetLines` | `VioSetMode` mit `VIOMODEINFO` | Schalter statt Struktur |
 | `KbdCharIn`, `MouReadEvent` | gleich, mit `KBDKEYINFO`/`MOUEVENTINFO` | Ergebnis in Registern |
 
-### Native API (6.7, Stufen N0–N4)
+### Native API (6.7, Stufen N0–N4, Regel N5)
 
 Die Subsysteme – OS/2-1.x-Schicht (`os2/`), DOS-Box (`kernel/dem.c`,
 `redir.c`) und Win16/GUI (`gui/`) – nennen Kernelaufrufe nicht mehr als
@@ -2200,7 +2203,10 @@ Kernel sind bis auf den Versionstext bytegleich gebaut.
   Laufwerke, Energie) bleiben `FAPI_*`. Fehler heißen `NK_E_*`,
   `NK_ERROR`, `NK_FAILED(r)`; `include/fapi_err.h` setzt sie je
   Subsystem um.
-- **Neue FAPI-Aufrufe** bekommen in `natapi.h` eine Klasse, sonst bricht
+- **Neue FAPI-Aufrufe** entstehen neutral, als Klasse N ohne Subsystem-
+  Wissen im Kernel (Regel N5, Entscheidung des Nutzers, 21.12.2026; N6
+  `NkWaitMulti` ist nur vorgemerkt), und bekommen in `natapi.h` eine
+  Klasse, sonst bricht
   der Bau ab (`tools/nkcheck.py` in build.sh). Die Prüfung bricht auch
   ab, wenn ein Subsystem einen N- oder D-Aufruf oder einen Fehler als
   `FAPI_*` schreibt.
@@ -2243,7 +2249,7 @@ Stapel). Module gleichzeitig (`NVDD`): 8.
 Grafikmodule `VEGA.SYS`/`VCGA.SYS` (nur auf EGA- bzw. CGA-Karten): Ports
 der Box mit Rohgrafik bleiben gesperrt und gehen ans Modul, das die
 Register mitschreibt (`VDDF_VEGA`/`VDDF_VCGA`, Ereignisse VSAVE/VREST,
-`VS_VREGS`). Treiberplätze (`NDRV`) seit 6.3: 12, CONFIG.SYS bis 8 KB, seit 14.12.2026 bis 16 KB (darüber Meldung „größer als 16 KB – übergangen“; CONTROL, CONVERT und SETUP schreiben eine zu große Datei nicht mehr abgeschnitten zurück).
+`VS_VREGS`). Treiberplätze (`NDRV`): 16 (in 6.3: 12), CONFIG.SYS bis 8 KB, seit 14.12.2026 bis 16 KB (darüber Meldung „größer als 16 KB – übergangen“; CONTROL, CONVERT und SETUP schreiben eine zu große Datei nicht mehr abgeschnitten zurück).
 
 Befehle: `DRV_INIT`, `DRV_READ`, `DRV_WRITE` (je ein Block über den
 DMA-Puffer; meldet der Treiber beim INIT in `count` neben der
@@ -2271,6 +2277,16 @@ weiter; die Interruptroutine weckt ihn), `DH_DMABUF` (Puffer für ISA-DMA),
 `DH_KSEG` (gewöhnliches Kernelsegment bis 64 KB, z. B. für Tabellen),
 `DH_PHYSMAP` (Geräteregister im Speicher – PCI-MMIO, auch über 2 GB – als
 Selektor einblenden, ungecacht; z. B. AHCI), `DH_KLOG` (Text nur ins DMESG, auch aus der Interruptroutine), `DH_ENTROPY` (6.6: Bytes in den Pool von DosRandom mischen, VIORNG.SYS), `DH_PAGES` (6.6: einzelne Seiten holen/zurückgeben, Speicherstand; VIOBAL.SYS), `DH_GFXFG` (6.6: Sitzung + 1, wenn die des Aufrufers vorn ist und ihr Grafikbild auf der Karte steht, sonst 0; mit BX = 1 die Sitzung + 1 immer; MGA.SYS), `DH_GFXREG` (6.6: Grafiktreiber an-/abmelden; er bekommt dann `DRV_GFX` bei jedem Wechsel des VESA-Bilds, MGA.SYS), `DH_TZ` (6.6: Wert von `TZ` aus der Umgebung des Aufrufers in den Puffer BX, Größe CX -> Länge; EXT.IFS), `DH_BLKSYNC` (6.6: Blockcache auf die Platte, Schranke fürs Journal; BX = 1 nur vergessen, welcher Sektor im DMA-Puffer steht), `DH_GFXMODE` (6.6: Grafiktreiber meldet bis zu 4 eigene VESA-Modi an, `struct gfx_xmode` mit Grundmodus des BIOS; Programme sehen sie als Modus 3E00h + i hinter denen des BIOS, der Kernel schaltet den Grundmodus ein, `DRV_GFX` meldet die Nummer; MGA.SYS: 1152×864).
+Dazu: `DH_BLKWRITE` (6.6: Block eines anderen Geräts schreiben, für
+IFS-Module), `DH_CPTAB`/`DH_UNINOTE` (Codepage-Tabelle und verlustbehaftete
+Namen, IFS-Module), `DH_MOUREG`/`DH_MOUEVENT` (Maus an-/abmelden, Ereignis
+melden), `DH_KBDLOCK` (Tastatur-IRQ sperren, solange der Maustreiber mit
+dem Controller spricht), `DH_AUDREG` (Audiogerät anmelden), `DH_FPUEMU`
+(x87-Emulator) und seit 21.12.2026 für USB (`docs/USB.md`) `DH_IDCREG`/
+`DH_ATTACHDD` (Aufrufe zwischen Treibern), `DH_POLL` (Nachlauf für
+Treiber) und `DH_KBDEVENT` (Tastatur, die nicht am 8042 hängt). Die
+übrigen stehen unten bei Netz, Box-Modulen und Busdiensten; maßgeblich ist
+`include/drv.h`.
 
 Netzwerk (6.2, `include/net.h`): eine Karte meldet sich mit `DH_NETREG`
 (MAC, MTU, Merkmale, ferne Einsprünge für Senden und Steuerung), der
@@ -2374,8 +2390,9 @@ IRQ, DMA, PCI-Ort; seit 17.12.2026 alle Treiber, `docs/DDI.md`),
 `DEVLOAD /U Name` entlädt einen (wie `rmmod`) – nur wenn auf seinen
 Laufwerken nichts offen ist, kein Programm dort sein aktuelles Laufwerk
 hat, kein SUBST/JOIN darauf zeigt und (beim Tontreiber) kein Programm
-spielt. Entladen können NCR8XX, AIC7XXX, AHCI, SB16, MOUSE und die IFS-Module;
-andere Treiber lehnen ab. Beim nächsten Laden bekommen die Laufwerke
+spielt. Entladen lassen sich heute fast alle Treiber und die
+IFS-Module; die USB-Treiber (USBD, UHCI, OHCI, EHCI, USBSTOR, USBHID),
+EMU387, VEGA und VCGA lehnen ab. Beim nächsten Laden bekommen die Laufwerke
 wieder die freien Buchstaben. In `LINUX.MAC` heißen die drei `modprobe`,
 `lsmod` und `rmmod`.
 `LOOP [X:] Datei [/RO]` hängt eine Datei als Laufwerk ein (6.1) – ein CD-Abbild (`.ISO`, braucht `ISO9660.IFS`, unter AT-DOS ohne
@@ -2534,14 +2551,22 @@ etwas weniger ein. Bei Platten ohne LBA und ohne gültige aktuelle Geometrie
 Benötigt NASM, mtools und Open Watcom 2.0 (`WATCOM` gesetzt, `wcc`/`wlink`
 im PATH):
 
-    ./build.sh      # -> build/atdos-fd.img, build/atdos-fd2.img, build/atdos-fd3.img (je 1,44 MB), build/atdos-hd.img und build/atdos-hd600.vhd
+    ./build.sh      # -> build/atdos-fd.img, build/atdos-fd2.img … atdos-fd5.img (je 1,44 MB),
+                    #    build/atdos-cd.iso, build/atdos-hd.img und build/atdos-hd600.vhd
 
-Verteilt wird AT-DOS wie MS-DOS 6 auf **drei Setup-Disketten**:
-`atdos-fd.img` (Diskette 1, startfähig: System, alle Werkzeuge in `\DOS`,
-Treiber – zugleich Notfalldiskette) und `atdos-fd2.img` (Diskette 2: DOS-Box
-`\DOS\MDOS`, Zeichensätze, Packprogramme und GNU-Textwerkzeuge, LOOP,
-AWELOAD, `\DEMO`) und `atdos-fd3.img` (Diskette 3: COMMAND.COM 4.0 für die
-Box). Alle tragen im Stamm `SETUP.ID` (Nummer, belegte KB je Diskette –
+Verteilt wird AT-DOS wie MS-DOS 6 auf **Setup-Disketten** – inzwischen
+fünf – oder als Setup-CD (unten). Aufteilung (Stand 21.12.2026,
+maßgeblich sind die Listen in build.sh):
+
+| Diskette | Inhalt |
+|---|---|
+| 1 `atdos-fd.img` | startfähig, zugleich Notfalldiskette: System, Grundwerkzeuge, SETUP, Treiber für Platten, Ton, Box und gängige Netzkarten, ISO 9660, HPFS und ext |
+| 2 `atdos-fd2.img` | DOS-Box (`\DOS\MDOS`), Zeichensätze, Packprogramme, GNU-Textwerkzeuge, SSH/SFTP, Domänenanmeldung, LOOP/PACKDISK, `\DEMO` |
+| 3 `atdos-fd3.img` | GUI.EXE, PROGMAN, NOTEPAD, Druckmodule (`.PDR`), FREEDOS.IMG und COMMAND.COM 4.0 |
+| 4 `atdos-fd4.img` | Schriften der Oberfläche, WINHELP, TASKMGR, weitere Werkzeuge (REG, SED, CURL …), weitere Netzkarten, VirtIO-Dienste, MGA |
+| 5 `atdos-fd5.img` | TCPIP und Netzprogramme, USB, exFAT, W32/CIRRUS, EMU387, PCMCIA, VNE2000, NetBIOS, OS/2-DLLs, GW-BASIC, übrige GUI-Programme samt Multimedia und Zubehör |
+
+Alle tragen im Stamm `SETUP.ID` (Nummer, belegte KB je Diskette –
 so viele Zahlen, wie es Disketten gibt; SETUP fragt sie der Reihe nach ab). Startet man von Diskette 1, ruft `AUTOEXEC.CMD`
 **SETUP** auf (F3 = Eingabeaufforderung):
 
@@ -2549,8 +2574,8 @@ so viele Zahlen, wie es Disketten gibt; SETUP fragt sie der Reihe nach ab). Star
    SETUP FDISK (danach Neustart, SETUP läuft von selbst weiter). Danach
    wählt man wie beim Setup von Windows NT das Dateisystem (seit
    17.12.2026): beibehalten, mit FAT, FAT32, HPFS, ext2 oder ext3
-   formatieren oder FAT in HPFS umwandeln; ext holt `EXT.IFS` von
-   Diskette 5, eine vorhandene Linux-Partition (83h) wird so auch Ziel.
+   formatieren oder FAT in HPFS umwandeln; `EXT.IFS` liegt dafür auf
+   Diskette 1, eine vorhandene Linux-Partition (83h) wird so auch Ziel.
    exFAT ist kein Ziel (Patente). Einzelheiten in `docs/EXT-SCHREIBEN.md`
    „SETUP: Dateisystem wählen“.
    Seit 15.12.2026 lädt SETUP dafür `HPFS.IFS` von Diskette 1 (dort
@@ -2579,8 +2604,8 @@ so viele Zahlen, wie es Disketten gibt; SETUP fragt sie der Reihe nach ab). Star
    UHCI, MGA); Box-Module immer; Dateisysteme ISO9660 aktiv, die übrigen
    als REM (HPFS aktiv bei Umwandeln oder HPFS-Ziel, EXT aktiv, wenn SETUP es geladen hat). In QEMU mit RTL8139: 5,4 statt 7,9 KB.
    Dazu `AUTOEXEC.CMD` (ohne den SETUP-Aufruf); danach `SYS`.
-3. Diskette 1 kopieren, Diskette 2 anfordern und kopieren (Fortschritts-
-   balken, Fehler: Wiederholen/Überspringen), Diskette 1 zurück, Neustart.
+3. Diskette 1 kopieren, die Disketten 2 bis 5 der Reihe nach anfordern
+   und kopieren (Fortschrittsbalken, Fehler: Wiederholen/Überspringen), Diskette 1 zurück, Neustart.
 
 **Setup-CD** (seit 21.12.2026, Wunsch des Nutzers: „wie NT/2000“):
 `build/atdos-cd.iso` enthält im Stamm Diskette 1 und in `\DISK2` bis
@@ -2629,7 +2654,8 @@ wie die Disketten mit der vollen CONFIG.SYS (alle Treiber, mit Marken –
 Aktualisieren einer CONFIG.SYS von vor 6.6 mit `TCPIP /IP:…`,
 `NE2000 /P:320` und eigenem Treiber/Kommentar (alles erhalten, nicht
 gefundene Vorgabetreiber weg, 7,8 -> 5,5 KB, `fsck.fat` sauber) und
-Neuinstallation unverändert. Diskette 1 hat danach noch 1 KB frei.
+Neuinstallation unverändert. Diskette 1 hatte danach noch 1 KB frei
+(seit 17.12.2026 wieder mehr, nächster Absatz).
 
 Platz auf Diskette 1 (17.12.2026, Entscheidung des Nutzers: das Kern-OS
 bleibt auf Diskette 1, Zusatzwerkzeuge wandern): die Netzprogramme
@@ -2690,7 +2716,8 @@ mtools oder unter jedem anderen System lesen. `ATDOS.SYS` ist versteckt
 (`DIR /A` zeigt sie) und muss die erste Datei bleiben; beim Austauschen
 also nicht einfach überschreiben, sondern das Image neu bauen.
 
-In 86Box als Diskette A: einlegen, beliebige 286-Maschine mit VGA.
+In 86Box als Diskette A: einlegen, beliebige Maschine ab 386 mit VGA
+(für den 286 gibt es die Linie `5.x`).
 
 ## Start von Festplatte
 

@@ -1,6 +1,8 @@
-# Eigener DOS-Kern für die DOS-Box (Konzept)
+# Eigener DOS-Kern für die DOS-Box
 
-Stand: 21.11.2026, vom Nutzer freigegeben, noch kein Code. Anlass: Wunsch
+Stand: Konzept vom 21.11.2026, vom Nutzer freigegeben und **umgesetzt**
+(`ATDOSCM.SYS`, wählbar über `DOS_KERNEL=`; Stand der einzelnen Teile in
+den Abschnitten unten). Anlass: Wunsch
 des Nutzers (21.11.2026), aus der Idee „DOS-Kern wie `DOSKRNL` von OS/2“
 (`docs/VDD.md`, Abschnitt „Vorgemerkt“) ein Konzept zu machen – mit der
 Kompatibilität von OS/2 oder der heutigen von AT-DOS und der Technik von
@@ -889,6 +891,10 @@ der Stand davor, BIOSCMP unverändert. Offen: MSD 2.11 und Windows 3.1
 (5F03h/5F04h), 440Ah, Teil 2.
 
 ### Teil 2: NetBIOS (Stufe N2)
+
+Umgesetzt am 21.12.2026, anders geschnitten als hier geplant (Dienst
+`NETBIOS.EXE` in Ring 3 und Box-Modul `VNETBIOS.SYS`):
+`docs/NETBIOS-BOX.md`. Der ursprüngliche Plan:
 
 INT 5Ch (NCB, Netzwerkkontrollblock) wie der NetBIOS-Teil des MS
 Network Client, darunter NetBIOS über TCP/IP nach RFC 1001/1002 –

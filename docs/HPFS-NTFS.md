@@ -6,8 +6,10 @@ Schnittstelle für Plattendateisysteme, `HPFS.IFS` liest und schreibt,
 `UHPFS.EXE` prüft (CHKDSK) und legt an (FORMAT), AT-DOS startet von
 HPFS (Bootblock mit Micro-FSD, SYS, FORMAT /FS:HPFS /S,
 `build/atdos-hpfs.img`). Dazu CONVERT FAT ↔ HPFS in beide Richtungen
-und SETUP mit Wahl FAT oder HPFS (09.12.2026, Abschnitt „Umwandeln“).
-Offen: Stufe 4 (JFS/NTFS lesend), Rückport 5.x.
+und SETUP mit Wahl des Dateisystems (09.12.2026, seit 17.12.2026 als
+Liste FAT/FAT32/HPFS/ext2/ext3; Abschnitt „Umwandeln“). Der Rückport
+nach `5.x` ist dort ebenfalls angekommen (`HPFS.IFS`, `UHPFS.EXE`,
+`HPFSBOOT.BIN`). Offen: Stufe 4 (JFS/NTFS lesend).
 Gefragt vom Nutzer: „wie man HPFS oder JFS implementieren könnte als
 Boot-Laufwerk“. Ergebnis vorweg:
 

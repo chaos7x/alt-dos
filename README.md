@@ -48,6 +48,10 @@ Darüber hinaus:
   Windows-Schnittstelle mit. Kleine Programme wie Notepad oder Write laufen
   schon gut; an großen wie Microsoft Office wird gearbeitet. (Die
   Windows-Programme selbst sind nicht dabei – man braucht eigene Kopien.)
+- **Textprogramme für OS/2 1.x** (ab 6.7) laufen ebenfalls direkt, ohne
+  OS/2. Dazu kommen in 6.7 GW-BASIC für die DOS-Box, Zubehör wie Kartei,
+  Malprogramm, Reversi und Minesweeper und ein Programm-Manager, der
+  Gruppendateien von Windows 3.1 übernimmt.
 - **Netzwerk und Internet**: Dateien aus dem Internet laden, sichere
   Verbindungen (TLS, SSH), Zugriff auf Windows- und Samba-Freigaben, sogar
   Anmeldung an einer Windows-Domäne.
@@ -105,11 +109,11 @@ fertige Version, **test-6.6** die Testfassung von 6.6 vor der Freigabe,
 Was im Release liegt:
 
 - `atdos-hd.zip` – eine fertig eingerichtete Festplatte. **Am einfachsten.**
-- `atdos-vhd.zip` (nur in *latest*) – dieselbe Platte als VHD mit 600 MB,
+- `atdos-vhd.zip` (in *latest* und *test-6.6*) – dieselbe Platte als VHD mit 600 MB,
   für VirtualBox, Hyper-V, 86Box und QEMU.
 - `atdos-fd.img`, `atdos-fd2.img`, … – die Setup-Disketten, wie früher bei
   MS-DOS. Diskette 1 startet und richtet AT-DOS auf einer Festplatte ein.
-- `atdos-cd.iso` (nur in *latest*) – die Setup-CD wie bei Windows NT/2000:
+- `atdos-cd.iso` (in *latest* und *test-6.6*) – die Setup-CD wie bei Windows NT/2000:
   alle Disketten auf einer CD, man startet direkt von ihr. Ist AT-DOS schon
   eingerichtet, fragt die CD kurz nach einer Taste und startet sonst von
   der Festplatte.
@@ -159,6 +163,7 @@ Welche nachgebildeten Maschinen genau getestet werden, steht in
 | 6.0 – 6.4 | 386 | fertig: Multitasking, DOS-Boxen, Netzwerk |
 | 6.5 / 6.5.1 | 386 | fertig: grafische Oberfläche, Windows-3.1-Programme |
 | **6.6** | 386 | **zur Prüfung** (test-6.6): schnellere Oberfläche, HPFS, USB, mehr Windows-Programme |
+| 6.7 | 386 | in Arbeit (in *latest* schon enthalten): USB-Tastatur und -Maus, Textprogramme für OS/2 1.x, mehr Zubehör; danach Abschluss der 16-Bit-Linie |
 | 7.0 | 386 und neuer | geplant: 32 Bit |
 
 Was in welcher Version dazukam, steht in

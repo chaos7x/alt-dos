@@ -1,8 +1,9 @@
 <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
-# NetBIOS in der DOS-Box (Teil 2, „N2“) – Konzept
+# NetBIOS in der DOS-Box (Teil 2, „N2“)
 
 Stand: 21.12.2026, Weg A freigegeben (Nutzer, 21.12.2026); Stufen
-N2a–N2e umgesetzt (Abschnitte 8–12; N2e ohne FAPI-`NetBios*`). Anlass: MSD zeigt in der Box
+N2a–N2e umgesetzt (ab Abschnitt 8), auch `NetBios*` für FAPI- und
+OS/2-Programme samt `NETAPI.DLL`; auf `main`, nicht im Zweig `6.6`. Anlass: MSD zeigt in der Box
 „NetBIOS Present: No“ (Meldung des Nutzers, 86Box, ATDOSCM). Wunsch
 des Nutzers: „man sucht die maximale Kompatibilität“ – NetBIOS soll in
 jeder Box da sein, ohne dass man den MS Client 3.0 lädt.

@@ -1,13 +1,15 @@
 <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
-# Entwurf: Registrierungsdatenbank als Systemdienst (6.x)
+# Registrierungsdatenbank als Systemdienst (6.x)
 
 Stand: 04.12.2026, Entwurf auf Wunsch des Nutzers („was spricht dagegen,
 eine echte Registry schon für 6.x zu nutzen?“), ergänzt um die
 Anforderungen von Wine und ReactOS (Frage des Nutzers: „das aktuelle Wine
-oder auch ReactOS müssen damit auch umgehen können?“). Noch kein Code,
-Umfang und Version entscheidet der Nutzer.
+oder auch ReactOS müssen damit auch umgehen können?“). **Umgesetzt**
+in 6.6: Stufe 1 und 2 (05.12.2026), Stufe 3 (10.12.2026), Abschnitte
+„Stand Stufe 1“ bis „Stand Stufe 3“; Werkzeug `docs/REGEDIT.md`. Der
+Entwurf davor beschreibt den Zustand vor der Umsetzung.
 
-## Heute
+## Ausgangslage (vor der Umsetzung)
 
 - Die Registry ist ein Baum in GUI.EXE (`gui/reg.c`). Innen ist sie schon
   wie bei Windows 95/NT aufgebaut: unsichtbare Wurzel, Hauptschlüssel, je

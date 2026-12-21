@@ -10,7 +10,8 @@ Ausgangslage `docs/SUBSYSTEME-6X.md` und `include/fapi_err.h`.
 
 **Stand: N0–N4 umgesetzt** (21.12.2026 abends, Nutzer per Karte „Ja,
 jetzt anfangen“, auf `main`, nicht im Zweig `6.6`) – Abschnitt
-„Umsetzung“ unten. Die Abschnitte davor sind das Konzept, wie es
+„Umsetzung“ unten. N5 gilt seitdem als feste Regel (neue Kernelaufrufe
+neutral als Klasse N), N6 (`NkWaitMulti`) ist nur vorgemerkt. Die Abschnitte davor sind das Konzept, wie es
 freigegeben wurde.
 
 ## Kurzfassung

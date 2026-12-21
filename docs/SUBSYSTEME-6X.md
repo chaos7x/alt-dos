@@ -2,8 +2,9 @@
 # 6.x im Vergleich mit dem Subsystemmodell von 7.x
 
 Stand 21.12.2026, auf Wunsch des Nutzers („Ja“ zum Vorschlag, festzuhalten,
-wie weit 6.x schon dem 7.x-Modell entspricht). Nur Bestandsaufnahme, kein
-Code und kein Umbau in 6.x. Das Modell selbst steht in `docs/KERNEL-7X.md`
+wie weit 6.x schon dem 7.x-Modell entspricht). Bestandsaufnahme; am
+selben Abend sind daraus die gemeinsame Fehlertabelle und die native API
+(N0–N5, `docs/NATIVE-API-6X.md`) entstanden, unten jeweils vermerkt. Das Modell selbst steht in `docs/KERNEL-7X.md`
 (native API, FAPI32, Handles, Signale, Konsole) und `docs/GRAFIK-7X.md`
 (gleichrangige Subsysteme, Anzeigedienst, GUI nicht im Kernel).
 
@@ -13,9 +14,10 @@ Code und kein Umbau in 6.x. Das Modell selbst steht in `docs/KERNEL-7X.md`
 **FX-Programme über die FAPI**, die **OS/2-1.x-Schicht** (eigene DLLs,
 NE, eigene Fehlersprache), **Win16 in GUI.EXE** und die **DOS-Box** mit
 DEM. Die Grafik liegt nicht im Kernel. Es fehlen vor allem zwei Dinge:
-eine **neutrale native API** unter der FAPI (die FAPI ist beides,
-Hausschnittstelle und Kernelgrenze) und die **Trennung von Win16 und
-GUI** in eigene Prozesse. Beides ist bewusst 7.x vorbehalten
+ein **eigenes Gate für die native API** (die FAPI ist beides,
+Hausschnittstelle und Kernelgrenze; die neutrale Teilmenge hat seit
+21.12.2026 eigene Namen in `include/natapi.h`) und die **Trennung von
+Win16 und GUI** in eigene Prozesse. Beides ist bewusst 7.x vorbehalten
 (`docs/LEITLINIEN.md`, Gespräch des Nutzers vom 09.12.2026: Win16 und
 GUI bleiben in 6.x ein Prozess wie Windows 3.1).
 
@@ -23,7 +25,7 @@ GUI bleiben in 6.x ein Prozess wie Windows 3.1).
 
 | 7.x-Modell | 6.x heute | Bewertung |
 |---|---|---|
-| Native API, neutral, nur für Subsysteme | FAPI-Gate `0023:0000` für alle; einige Aufrufe dienen nur Subsystemen (`SEG_OS2ENV`, `VW_*` für CONHOST, DEM-Wege der Box) | weicht ab |
+| Native API, neutral, nur für Subsysteme | FAPI-Gate `0023:0000` für alle; einige Aufrufe dienen nur Subsystemen (`SEG_OS2ENV`, `VW_*` für CONHOST, DEM-Wege der Box); seit 21.12.2026 rufen die Subsysteme neutrale Namen `NK_*`/`NKD_*` (`include/natapi.h`) | teils (Namen ja, eigenes Gate nein) |
 | FAPI32 hauseigen, FAPI16 per Thunk darauf | FAPI16 ist die Hausschnittstelle, Werkzeuge sind FX-2-Programme | passt (Vorstufe) |
 | Subsysteme übersetzen in Ring 3 | OS/2-Schicht: DLLs in Ring 3 über FAPI (`os2/`, `docs/OS2-1X.md`) | passt |
 | Win32 nicht Unterbau der anderen | kein Subsystem steht auf einem anderen; OS/2-DLLs und Win16 rufen direkt die FAPI | passt |
@@ -45,7 +47,7 @@ GUI bleiben in 6.x ein Prozess wie Windows 3.1).
 In 7.x hat die native API eigene Fehlercodes, jedes Subsystem übersetzt
 in seine Sprache. In 6.x spielen die FAPI-Fehler (`FAPI_ERROR`,
 `FAPI_ERR_WP` … in `include/fapi_abi.h`) diese Rolle schon. Übersetzt
-wird heute an **drei Stellen getrennt**: `os2/os2lib.c` (OS/2-Codes),
+wurde bis 21.12.2026 an **drei Stellen getrennt**: `os2/os2lib.c` (OS/2-Codes),
 `kernel/dem.c` (DOS-Codes der Box) und `gui/krnl.c` (Win16). Die drei
 Tabellen konnten auseinanderlaufen.
 
@@ -66,16 +68,19 @@ bekannten Ellipsenpunkte in R_GDI).
 ## Kleine Schritte in 6.x, die 7.x erleichtern
 
 Nur, was ohne Umbau geht und auch nach 5.x passt (alles 16-Bit-C ohne
-386-Befehle). Freigegeben ist nur Schritt 1.
+386-Befehle). Schritt 1 bis 3 sind erledigt bzw. gelten als Regel
+(21.12.2026), 4 bis 6 sind Vorschläge.
 
 1. **Eine Fehlertabelle** – erledigt (21.12.2026, siehe oben,
    `include/fapi_err.h`). In 7.x wird daraus die Tabelle „native API ->
    Subsystem“; neue FAPI-Fehler dort eintragen, nicht je Subsystem.
-2. **Aufrufe für Subsysteme kennzeichnen**: in `include/fapi_abi.h` und
+2. **Aufrufe für Subsysteme kennzeichnen** – erledigt mit den Klassen
+   N/D/H/V in `include/natapi.h` (`docs/NATIVE-API-6X.md`). Vorschlag war: in `include/fapi_abi.h` und
    der FAPI-Tabelle in `docs/FUNKTIONEN.md` markieren, welche Aufrufe
    nur von Subsystemschichten kommen (OS/2-Umgebung, `VW_*`, Box). Das
    ist die Vorliste der nativen API; Programme sollen sie nicht rufen.
-3. **Neue Kernel-Lücken neutral schließen**: was die OS/2-Schicht noch
+3. **Neue Kernel-Lücken neutral schließen** – feste Regel N5 (Entscheidung
+   des Nutzers, 21.12.2026): was die OS/2-Schicht noch
    braucht (PID des Kindes für DosCWait, Zeitgeber, Umgebung bei
    DosExecPgm), als allgemeine FAPI-Aufrufe ohne OS/2-Namen anlegen,
    damit Win16 und später FAPI32 sie ebenso nutzen.
@@ -93,10 +98,10 @@ Nur, was ohne Umbau geht und auch nach 5.x passt (alles 16-Bit-C ohne
    Vertreter-Modell schon, wie Kunden in eigenen Prozessen angebunden
    werden.
 
-Bewusst **nicht** für 6.x: eigene native API unter der FAPI, Win16 als
+Bewusst **nicht** für 6.x: ein eigenes Gate für die native API, Win16 als
 eigene Prozesse, `fork()`/Copy-on-Write, Lader aus dem Kernel in die
 Subsysteme verlegen, Konsole aus dem Kernel lösen. Das wären Umbauten
 gegen die Leitlinie „Kernel bleibt 16 Bit und schlank“
-(`docs/LEITLINIEN.md`) und gehört zu 7.x. Wie sich eine native API in 6.x
-ohne zweites Gate nachbilden ließe (neutrale Teilmenge der FAPI, Header
-ohne Kernelcode): Konzept `docs/NATIVE-API-6X.md` (21.12.2026).
+(`docs/LEITLINIEN.md`) und gehört zu 7.x. Die native API gibt es in 6.x
+ohne zweites Gate (neutrale Teilmenge der FAPI, Header ohne Kernelcode):
+`docs/NATIVE-API-6X.md`.
