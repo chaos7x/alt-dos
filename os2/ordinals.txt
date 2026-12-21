@@ -347,3 +347,12 @@ VIOCALLS 73 XVIODESTROYCA -
 VIOCALLS 74 XVIOCREATECA -
 VIOCALLS 75 VIOCHECKCHARTYPE -
 VIOCALLS 76 XVIOGETCASTATE -
+# NETAPI (LAN Manager, NetBios*): die Ordinalzahlen von NETAPI.DLL sind
+# nicht bekannt - eigene hohe Nummern, damit ein Programm, das per Zahl
+# importiert, nie eine falsche Funktion bekommt (der Lader meldet sie
+# dann im DMESG); per Name importiert passt es (docs/OS2-1X.md).
+NETAPI 901 NETBIOSOPEN 14
+NETAPI 902 NETBIOSCLOSE 4
+NETAPI 903 NETBIOSENUM 20
+NETAPI 904 NETBIOSGETINFO 20
+NETAPI 905 NETBIOSSUBMIT 8

@@ -42,7 +42,8 @@ Namen und Ordinalzahlen wie OS/2 1.x, innen Aufrufe der FAPI.
     OS/2-1.x-Programm (NE)
        |  call far DOSCALLS.nn  (Pascal, Argumente auf dem Stapel)
     DOSCALLS.DLL / VIOCALLS.DLL / KBDCALLS.DLL / MOUCALLS.DLL /
-    NLS.DLL / MSG.DLL / SESMGR.DLL / QUECALLS.DLL   (\DOS\SYSTEM)
+    NLS.DLL / MSG.DLL / SESMGR.DLL / QUECALLS.DLL /
+    NETAPI.DLL   (\DOS\SYSTEM)
        |  call far 0023:0000  (FAPI, Register)
     Kernel
 
@@ -218,6 +219,12 @@ EXEC_BACKGROUND): seit 21.12.2026 über `EXEC_PID` und `FAPI_CWAIT`
 (75h); `RESULTCODES.codeTerminate` ist dabei die PID des Kindes. Nur
 direkte Kinder (DCWA_PROCESSTREE wirkt wie DCWA_PROCESS). Fehler aller
 Funktionen über die gemeinsame Tabelle `FAPI_OS2ERR`.
+
+**NETAPI.DLL** (21.12.2026, QEMU + 86Box): NetBiosOpen/Close/Submit/
+Enum/GetInfo des LAN Manager über den Dienst NETBIOS.EXE, gemeinsamer
+Kern mit den FAPI-Programmen (`include/nbapi.h`); Ordinalzahlen des
+Originals unbekannt, Export per Name (eigene Zahlen 901–905).
+Prüfprogramm `tests/os2/nbos2.c`, `docs/NETBIOS-BOX.md` Abschnitt 13.
 
 Offen: DosTimerAsync/Start/Stop, Named Pipes (NAMPIPES über
 FAPI_NPIPE), DosGetMessage mit Meldungsdatei, Umgebung bei DosExecPgm,

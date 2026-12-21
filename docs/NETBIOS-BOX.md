@@ -399,8 +399,7 @@ NetBIOS auch für Win16-Programme, dazu ein richtiger Netzname in MSD
   höchstens 59 KB (sonst 01h). Endet ein Programm mit offenen Befehlen,
   schreibt die GUI nichts mehr in sein Gedächtnis (`nb_task_end`); seine
   Namen bleiben beim Dienst bis zum nächsten RESET bzw. GUI-Start. Die
-  FAPI-Schnittstelle `NetBios*` (LAN Manager von OS/2) ist noch nicht
-  gebaut.
+  FAPI-Schnittstelle `NetBios*` folgt in Abschnitt 13.
 - **Prüfprogramm** `NBW16.EXE` (`gui/demo/nbw16.c`, nur Platte): RESET,
   ADD NAME (zwei Namen, doppelt -> 0Dh), RECEIVE DATAGRAM ohne Warten
   mit POST + SEND DATAGRAM an den eigenen Namen, CANCEL (-> 0Bh),
@@ -413,3 +412,65 @@ NetBIOS auch für Win16-Programme, dazu ein richtiger Netzname in MSD
   0 Fehler; `NBW16 /X SAMBAPI` ruft dazu echtes smbd über TCP 139 an
   (CALL und HANG UP 00h). 86Box n386 (386DX/40, 4 MB, NE2000, SLiRP):
   27 OK, 0 Fehler.
+
+## 13. FAPI und OS/2: NetBios* (21.12.2026)
+
+Freigabe des Nutzers (21.12.2026: „Bau es schnell. Das wäre das Thema
+erledigt“): NetBIOS auch für FAPI-Programme und die OS/2-1.x-Schicht,
+mit den Namen des LAN Manager für OS/2 (Regel „neue FAPI-Aufrufe mit
+OS/2-Namen“). Damit erreichen DOS-Boxen (INT 5Ch), Win16 (`NetBIOSCall`),
+FAPI- und OS/2-Programme denselben Dienst.
+
+- **Schnittstelle** wie NETAPI.DLL: `NetBiosOpen(Gerät, Reserve,
+  Option, &Handle)`, `NetBiosClose(Handle, Reserve)`,
+  `NetBiosSubmit(Handle, Option, NCB)`, `NetBiosEnum(Server, Stufe,
+  Puffer, Größe, &gelesen, &gesamt)`, `NetBiosGetInfo(Server, Gerät,
+  Stufe, Puffer, Größe, &benötigt)`. Ein Gerät `NET1` (Stufe 0 = 17
+  Byte, Stufe 1 = 42 Byte mit Treibername `NETBIOS`, 16 Sitzungen/NCBs/
+  Namen). Fehler wie beim LAN Manager: 2102 (`NERR_NetNotStarted`,
+  Dienst läuft nicht), 2123 (`NERR_BufTooSmall`), 6, 87, 124, 234. Was
+  das NCB selbst ergibt, steht in dessen Rückgabebyte. Handle 0 bei
+  `NetBiosSubmit` öffnet das erste Gerät stillschweigend. Verkettete NCBs
+  (Option ungleich 0) gibt es nicht (87).
+- **Ohne Warten** (Befehl mit Bit 7): Rückkehr sofort, NCB_RETCODE/
+  NCB_CMD_CPLT FFh; in NCB_POST steht wie bei OS/2 eine Semaphore
+  (RAM-Semaphore als Fernzeiger oder Systemsemaphore), 0 = keine. Ein
+  Helfer-Thread des Programms (beim ersten Befehl ohne Warten angelegt,
+  Stapel in den eigenen Daten) wartet an der Semaphore seines
+  Kundenplatzes, schreibt fertige Befehle samt Daten ins Programm und
+  gibt die Semaphore aus NCB_POST frei.
+- **Weg**: dasselbe gemeinsame Segment wie die GUI. Ein Kern für alle
+  Kunden: `include/nbwcli.h` (Plätze belegen, Puffer hin und zurück,
+  CANCEL), `include/nbapi.h` (NetBios*, Helfer-Thread), eingebunden von
+  `apps/nbapi.c` (FAPI-Programme, `apps/nbapi.h`), `os2/netapi.c`
+  (NETAPI.DLL) und `gui/netbios.c`. Jeder Prozess bekommt einen der
+  Kundenplätze 1–7 (`nbw_cli`: PID, `gen`, eigene Semaphore für fertige
+  Befehle); Plätze beendeter Prozesse nimmt der nächste und räumt
+  liegengebliebene Befehle ab. Beim Dienst sind das die Kunden 9–15
+  (GUI 8, Boxen 0–7), jeder mit eigenen Namen und Sitzungen.
+  `NetBiosClose` des letzten Handles erhöht `gen`: der Dienst vergisst
+  Namen und Sitzungen des Prozesses.
+- **NETAPI.DLL** (Diskette 5, `\DOS\SYSTEM`): die Ordinalzahlen des
+  echten NETAPI.DLL sind nicht bekannt (keine freie Quelle); exportiert
+  wird über den Namen und hohe eigene Zahlen (901–905), damit ein
+  Programm, das per Zahl importiert, nie eine falsche Funktion bekommt –
+  der Lader meldet sie dann. Weitere Net*-Funktionen des LAN Manager
+  gibt es nicht.
+- **Fund beim gleichzeitigen Betrieb**: Der Dienst prüfte `gen` nur am
+  Anfang seiner Runde; liefen GUI, FAPI- und OS/2-Programm zugleich,
+  arbeitete er Aufträge ab, ohne die Runde zu verlassen, und setzte die
+  GUI erst mitten im Test zurück (Namen weg, 16 Fehler). Jetzt prüft
+  `w_gen` vor jedem Auftrag, nachdem er gewählt ist – der Kunde erhöht
+  `gen`, bevor er neue Aufträge stellt.
+- **Prüfprogramme** (nur Platte, `\DEMO`): `NBFTEST.EXE`
+  (`apps/task_nbftest.c`): Enum/GetInfo/Fehlerfälle, Open, ADD NAME,
+  RECEIVE DATAGRAM ohne Warten mit RAM-Semaphore in NCB_POST, SEND
+  DATAGRAM an sich selbst, DELETE NAME, Close; `NBFTEST NAME` ruft
+  zusätzlich NAME an (CALL/HANG UP). `NBOS2.EXE` (`tests/os2/nbos2.c`,
+  Watcom für OS/2 1.x, importiert NETAPI per Name): dasselbe über
+  NETAPI.DLL.
+- Geprüft: QEMU (RTL8139, Brücke, smbd): NBFTEST und NBOS2 je 0 Fehler,
+  mit `SAMBAPI` auch CALL/HANG UP gegen echtes smbd; gleichzeitig
+  NBOS2 und NBFTEST (DETACH) neben NBW16 in der GUI: alle drei 0 Fehler.
+  86Box n386 (386DX/40, 4 MB, NE2000, SLiRP): dieselbe gleichzeitige
+  Folge, alle drei 0 Fehler.

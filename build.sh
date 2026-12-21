@@ -326,7 +326,7 @@ ALINK="option quiet format dos option nodefaultlibs \
 ARCAPPS="gzip gunzip tar zip unzip"
 LZHAPPS="unarj unzoo unlha lha arj zoo"        # ARJ/ZOO/LHA (lzh.c, lzhenc.c)
 GUIAPPS="gtest progman winfile notepad clock calc sysinfo conhost control farben taskmgr druckman winhelp regedit klangrec cdspiel media"                # Programme der Oberflaeche (atgui.o, mkfx --gui)
-UTILAPPS="$ARCAPPS $LZHAPPS 7zdec 7za attrib move deltree tree label choice sort fc xcopy format sys edit mode mtest grafik fputest fpt busy joytest fdisk diskcopy subst join ansi fm diskcomp comp replace expand compress cut head tail wc uniq tr cat strings md5sum sha1sum hexdump xxd dmesg fragtest swptest semtest shrtest nptest thrtest ipctest os2ntest $GUIAPPS play mixer undel scandisk msd print at backup restore defrag setver vesa vdemo taskman convert aweload eject cdplay devload loop packdisk setup ping ipconfig nslookup dig nc netstat firewall mkdosimg wget ftp telnet sntp netbios smbcli net kinit klist kdestroy ssh sftp domjoin logon gpupdate hostname net1 ps kill pstree top diff patch tracert arp route whois curl where du df touch tee xargs seq sleep share timeout uptime free power uname base64 sha256sum sed hexedit corefont regsrv reg qemuga"
+UTILAPPS="$ARCAPPS $LZHAPPS 7zdec 7za attrib move deltree tree label choice sort fc xcopy format sys edit mode mtest grafik fputest fpt busy joytest fdisk diskcopy subst join ansi fm diskcomp comp replace expand compress cut head tail wc uniq tr cat strings md5sum sha1sum hexdump xxd dmesg fragtest swptest semtest shrtest nptest thrtest ipctest os2ntest nbftest $GUIAPPS play mixer undel scandisk msd print at backup restore defrag setver vesa vdemo taskman convert aweload eject cdplay devload loop packdisk setup ping ipconfig nslookup dig nc netstat firewall mkdosimg wget ftp telnet sntp netbios smbcli net kinit klist kdestroy ssh sftp domjoin logon gpupdate hostname net1 ps kill pstree top diff patch tracert arp route whois curl where du df touch tee xargs seq sleep share timeout uptime free power uname base64 sha256sum sed hexedit corefont regsrv reg qemuga"
 wcc $CFLAGS -fo=$B/util.o apps/util.c
 # Programme der Oberflaeche: eigene Schnittstelle zu GUI.EXE (docs/GUI-NATIV.md)
 python3 tools/mknative.py gui/native.txt gui $B
@@ -359,6 +359,7 @@ wcc $CFLAGS -fo=$B/regcli.o apps/regcli.c    # Registrierung: Kunde von REGSRV
 wcc $CFLAGS -DRC_SEGDS -DRC_NO_OEM -fo=$B/regcli_s.o apps/regcli.c  # dasselbe, Puffer in eigenem Segment
 wcc $CFLAGS -fo=$B/polcli.o apps/polcli.c    # Richtlinien lesen (CMD, TASKMAN, TASKMGR, SNTP)
 wcc $CFLAGS -fo=$B/hlpfile.o apps/hlpfile.c  # Hilfedateien lesen (WINHELP)
+wcc $CFLAGS -fo=$B/nbapi.o apps/nbapi.c      # NetBios* wie LAN Manager (NBFTEST, docs/NETBIOS-BOX.md)
 wcc $CFLAGS -fo=$B/regedit_g.o apps/regedit_g.c  # REGEDIT in der Oberflaeche (docs/REGEDIT.md)
 for t in cmd keyb a b c mem more find grep less chkdsk ufat ufat32 uhpfs uexfat uext uextcv $UTILAPPS; do
     U=""
@@ -385,6 +386,7 @@ for t in cmd keyb a b c mem more find grep less chkdsk ufat ufat32 uhpfs uexfat 
     [ $t = gpupdate ] && U="$U file $B/regcli_s.o"   # Puffer im eigenen Segment (DGROUP voll)
     case " cmd taskman taskmgr sntp " in *" $t "*) U="$U file $B/polcli.o" ;; esac
     [ $t = winhelp ] && U="$U file $B/hlpfile.o"      # Hilfedateien (docs/WINHELP.md)
+    [ $t = nbftest ] && U="$U file $B/nbapi.o"         # NetBios* (docs/NETBIOS-BOX.md)
     [ $t = 7za ] && U="$U file $B/lzmaenc.o file $B/bcj.o file $B/arcutil.o file $B/arc386.o"  # 7z-Packer
     X=""; [ $t = uexfat ] && X="$XFRW"
     wcc $CFLAGS $X -fo=$B/task_$t.o apps/task_$t.c
@@ -654,7 +656,7 @@ osf_app pbrush pbrush "MAINWNDPROC CANVASWNDPROC PALETTEWNDPROC TEXTEDIT_SUBCLAS
 O2FLAGS="-q -bt=os2 -ms -zu -2 -s -zl -zls -zp1 -os -wx -we -i=$B"
 wcc $O2FLAGS -fo=$B/os2lib.o os2/os2lib.c
 O2DLLS=""
-for o2m in doscalls viocalls kbdcalls moucalls nls msg quecalls sesmgr; do
+for o2m in doscalls viocalls kbdcalls moucalls nls msg quecalls sesmgr netapi; do
     o2M=$(echo $o2m | tr a-z A-Z)
     wcc $O2FLAGS -fo=$B/os2_$o2m.o os2/$o2m.c
     o2src=os2/$o2m.c; o2obj=$B/os2_$o2m.o
@@ -673,6 +675,11 @@ done
 wcl -q -bt=os2 -l=os2 -i=$WATCOM/h/os21x -fo=$B/os2test.o -fe=$B/os2test.exe tests/os2/os2test.c
 wcl -q -bt=os2 -l=os2 -i=$WATCOM/h/os21x -fo=$B/clibtest.o -fe=$B/clibtest.exe tests/os2/clibtest.c
 wcl -q -s -bt=os2 -l=os2 -i=$WATCOM/h/os21x -fo=$B/os2thr.o -fe=$B/os2thr.exe tests/os2/os2thr.c
+wcc -q -bt=os2 -ms -i=$WATCOM/h/os21x -fo=$B/nbos2.o tests/os2/nbos2.c   # NETAPI.DLL (NetBios*)
+wlink option quiet system os2 name $B/nbos2.exe file $B/nbos2.o \
+      import NETBIOSOPEN NETAPI.NETBIOSOPEN import NETBIOSCLOSE NETAPI.NETBIOSCLOSE \
+      import NETBIOSENUM NETAPI.NETBIOSENUM import NETBIOSGETINFO NETAPI.NETBIOSGETINFO \
+      import NETBIOSSUBMIT NETAPI.NETBIOSSUBMIT
 # Test-AVI fuer MCI avivideo (MMTEST AVI, Medienwiedergabe; eigenes Bild
 # und eigener Ton, MS Video 1 - docs/MULTIMEDIA.md Stufe 4)
 python3 tools/mkavi.py $B/avitest.avi
@@ -991,7 +998,7 @@ TARGET="" TO="c:" copy_list "$HDSYS5" "DOS/SYSTEM/"
 TARGET="" TO="c:" copy_list "$HDGUI3" "DOS/"
 TARGET="" TO="c:" copy_list "$B/avitest.avi AVITEST.AVI  $B/cvtest.avi CVTEST.AVI" "DEMO/"   # nur Platte (133 KB)
 TARGET="" TO="c:" copy_list "$B/os2test.exe OS2TEST.EXE  $B/clibtest.exe CLIBTEST.EXE  $B/os2thr.exe OS2THR.EXE" "DEMO/"   # nur Platte (Diskette 2 voll)
-TARGET="" TO="c:" copy_list "$B/nbw16.exe NBW16.EXE" "DEMO/"   # nur Platte (Diskette 2 voll), NetBIOSCall N2e
+TARGET="" TO="c:" copy_list "$B/nbw16.exe NBW16.EXE  $B/task_nbftest.exe NBFTEST.EXE  $B/nbos2.exe NBOS2.EXE" "DEMO/"   # nur Platte (Diskette 2 voll), NetBIOSCall/NetBios*
 mmd c:DOS/FONTS
 TARGET="" TO="c:" copy_list "$FONTFILES" "DOS/FONTS/"
 mdir -a c: | sed 's/^/  /'

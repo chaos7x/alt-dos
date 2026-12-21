@@ -28,8 +28,8 @@
 
 #define NBOXES      8                   /* = VDD_NTASK                    */
 #define MK_FP(s, o) ((void __far *)(((unsigned long)(s) << 16) | (unsigned)(o)))
-#define WCLI        NBOXES              /* Kunde 8: Win16 in GUI.EXE (N2e) */
-#define NCLI        (NBOXES + 1)
+#define WCLI        NBOXES              /* Kunde 8: Win16 in GUI.EXE (N2e), */
+#define NCLI        (NBOXES + NBW_NCLI) /* 9..15: NetBios* der Programme */
 #define WID         0x80                /* Auftrag der GUI: Bit 7 der id
                                            (Kernel: unteres Byte < 32)   */
 #define NNAME       16                  /* Namen je Box                   */
@@ -153,7 +153,7 @@ unsigned short ds_sel(void);
    Adressen (NCB, Puffer) sind Versaetze im Segment. Alle Zugriffe auf
    Box-Speicher laufen ueber nbq_xfer/nbq_done, die beides unterscheiden. */
 static struct nbw_hdr __far *wh;
-static unsigned wgen;
+static unsigned wgen[NBW_NCLI];      /* [0] GUI, sonst c[k].gen      */
 
 static unsigned nbq_xfer(struct fapi_nbq *r)
 {
@@ -191,7 +191,12 @@ static void nbq_done(struct fapi_nbq *r)
     for (k = 0; k < NBQ_NCB; k++)
         sl->ncb[k] = r->ncb[k];
     sl->st = NBWS_DONE;
-    sm.sem = (unsigned long)(void __far *)(sl->nowait ? &wh->sem_done : &sl->sem);
+    if (!sl->nowait)
+        sm.sem = (unsigned long)(void __far *)&sl->sem;
+    else if (sl->cli && sl->cli < NBW_NCLI)
+        sm.sem = (unsigned long)(void __far *)&wh->c[sl->cli].sem_done;
+    else
+        sm.sem = (unsigned long)(void __far *)&wh->sem_done;
     sm.ms = 0;
     DosSemClear(&sm);
 }
@@ -203,20 +208,32 @@ static unsigned do_ncb(unsigned b);
 static void local_pump(void);
 static void fw_rule(void);
 
-/* neue Auftraege der GUI ausfuehren */
+/* Kunde neu angemeldet (gen + 1): alles vergessen, was er hatte. Wird
+   vor jedem Auftrag geprueft, nachdem er gewaehlt ist - der Kunde erhoeht
+   gen, bevor er Auftraege stellt, die schon neu gelten. */
+static void w_gen(void)
+{
+    unsigned k, r;
+    for (k = 0; k < NBW_NCLI; k++) {
+        r = k ? wh->c[k].gen : wh->gen;
+        if (r == wgen[k])
+            continue;
+        wgen[k] = r;
+        pend_drop(WCLI + k, 0, 0);
+        ss_box_end(WCLI + k);
+        box_reset(WCLI + k);
+        boxon[WCLI + k] = 0;
+    }
+}
+
+/* neue Auftraege der GUI und der NetBios*-Kunden ausfuehren */
 static void w_poll(void)
 {
     struct nbw_slot __far *sl;
     unsigned i, k, r;
     if (!wh)
         return;
-    if (wh->gen != wgen) {              /* GUI neu: alles vergessen       */
-        wgen = wh->gen;
-        pend_drop(WCLI, 0, 0);
-        ss_box_end(WCLI);
-        box_reset(WCLI);
-        boxon[WCLI] = 0;
-    }
+    w_gen();
     for (;;) {                          /* aeltester Auftrag zuerst       */
         for (sl = 0, k = 0; k < NBW_SLOTS; k++)
             if (wh->s[k].st == NBWS_POST &&
@@ -226,15 +243,16 @@ static void w_poll(void)
             }
         if (!sl)
             break;
+        w_gen();
         sl->st = NBWS_BUSY;
         q.id = WID | i;
-        q.box = WCLI;
+        q.box = WCLI + (sl->cli < NBW_NCLI ? sl->cli : 0);
         q.flags = sl->nowait ? 0 : NBQF_WAIT;
         q.lin = (unsigned)(unsigned long)(void __far *)sl->ncb;
         for (k = 0; k < NBQ_NCB; k++)
             q.ncb[k] = sl->ncb[k];
         fw_rule();
-        r = do_ncb(WCLI);
+        r = do_ncb(q.box);
         if (r != R_PEND) {
             q.ncb[NCB_RET] = (unsigned char)r;
             q.ncb[NCB_CPLT] = (unsigned char)r;
@@ -1867,7 +1885,9 @@ void main(void)
     r = DosAllocShrSeg(NBW_SIZE, NBW_NAME);
     if (!FAPI_FAILED(r)) {
         wh = (struct nbw_hdr __far *)MK_FP(r, 0);
-        wgen = wh->gen;
+        wgen[0] = wh->gen;
+        for (k = 1; k < NBW_NCLI; k++)
+            wgen[k] = wh->c[k].gen;
         wh->magic = NBW_MAGIC;
     }
 
