@@ -1201,8 +1201,12 @@ von 6.6“; Zweig `6.6` bis 938c5f0, Merkliste (107)–(139)):
   TrueType-Rastern (Hinting) verteilt sich auf viele kleine Posten.
 - MSD.EXE liegt nicht mehr auf Diskette 1 (war auf 512 Byte voll),
   sondern wie auf `main` auf einer späteren.
-- **Fehlerbehebungen nach dem Einfrieren** (`cherry-pick -x` von `5.x`,
-  22.12.2026): die beiden folgenden Punkte.
+- **Oberfläche endete nach dem Speicher-Hinweis** (22.12.2026; auch 5.6
+  und `main`): Mit 4 MB und `PROTECTONLY=NO` weicht GUI.EXE auf 16 Farben
+  aus und zeigt einen Hinweis. Er kam, bevor PROGMAN verbunden war; blieb
+  er länger als 10 s stehen, war dessen Startfrist (`srv_pending`) vorbei
+  und die GUI beendete sich mit OK. Der Hinweis wartet jetzt auf die Shell.
+  Geprüft in 86Box (SCAT, 4 MB, mit und ohne `RMSIZE=384`).
 - **Auslagerung: zwei Fehler behoben** (Merkliste (134), 22.12.2026; auch
   5.6). (1) `SEG_ALIAS`/`SEG_SETDESC` (AllocSelector, AllocDStoCSAlias,
   Thunks von MakeProcInstance): der Alias-Eintrag kopiert die Basis. Wurde
