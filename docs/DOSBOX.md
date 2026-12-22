@@ -129,11 +129,29 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   1510h Größe 175 = ISO, 1502h Copyright-Datei. Offen: echte Spiele mit
   MSCDEX-Prüfung (beim Nutzer).
   Diskette dafür: CUT, HEAD, TAIL, WC, UNIQ, TR, COMPRESS nur noch auf
-  der Platte (`HDDOS`), danach 105 KB frei. EMS-Seiten nicht; die Datei wächst nicht; XMS-/
-  EMS-Grenzen der Boxen rechnen den freien Platz der Datei noch nicht
-  mit (eine Box sieht nur den freien RAM als XMS). DPMI-Programme unter
-  Auslagerung (DOOM) noch nicht geprüft – in 86Box auf dem 386 mit 4 MB.
+  der Platte (`HDDOS`), danach 105 KB frei. Die Auslagerungsdatei wächst nicht.
 
+- XMS und EMS mit Auslagerung (22.12.2026, `kernel/vmem.c`): eine Box
+  sieht jetzt freien RAM **und** freien Platz der Auslagerungsdatei als
+  XMS/EMS (`vm_room`: RAM + freie Plätze − schon zugesagte Seiten − 64 KB
+  Reserve; darüber gelten weiter `XMS_MEMORY_LIMIT`/`EMS_MEMORY_LIMIT`).
+  Mit Datei wird Speicher nur zugesagt (`PTE_LAZY` wie bei DPMI 0501h),
+  die Seite kommt beim ersten Zugriff; ohne Datei (`SWAPPATH=OFF`) wird
+  sofort belegt, eine Zusage wäre dort nicht einzulösen. EMS-Seiten waren
+  bis dahin nie auslagerbar: sie liegen jetzt im Modulbereich der Box
+  (32 MB ab linear 3E000000h, ohne `PTE_U`), der Rahmen ist ein zweiter
+  Eintrag auf dieselbe Seite und hält sie fest, solange sie dort steht.
+  4 MB RAM, leere Box mit Grenze −1: XMS 1.792 -> 8.832 KB, EMS 2.544 ->
+  9.008 KB; 6.000 KB EMS gingen vorher gar nicht. Passt eine Anforderung
+  nicht mehr in RAM und Datei, meldet die Box „kein Speicher“ wie bisher.
+  Geprüft in 86Box (386DX/40, 4 MB, AHA-154xC): 6.000 KB XMS und EMS
+  hintereinander je mehrfach mit Mustern gelesen (je rund 11 s, vorher
+  „nicht belegt“ bei EMS), danach 4 × drei Boxen gleichzeitig mit
+  1–1,5 MB, alle 18 Läufe richtig, Platte sauber; DOOM 1.9 Shareware
+  `-timedemo demo3` (ohne Ton) läuft mit 4 MB durch: 9.054 Takte = 8,2
+  Bilder/s, alter Stand 9.038. QEMU mit 2, 4 und 16 MB und mit
+  `SWAPPATH=OFF`. Behobene Fehler dabei: `docs/SPEICHER.md` „Fehler unter
+  Speichermangel mit mehreren Boxen“.
 - DOS-Boxen, Phase 3 Stufe 1 erledigt (in QEMU geprüft): Grundlage V86.
   Umbau des Kerns dafür: (1) **Kernel-Alias**: paging.c trägt jede
   Seitentabelle zusätzlich bei Verzeichniseintrag 512+i ein (physisch

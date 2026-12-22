@@ -68,7 +68,7 @@ ebenfalls als 6.6, ist aber weiter):
   und `DRV_INFO`, Druckmodule (`.PDR`), PCMCIA, USB-DDI (USBD, OHCI, EHCI,
   USBSTOR, USBHID), Programm-Manager mit .GRP-Import, Eigenschaftsdialog,
   Autostart und [Restrictions], osFree-Zubehör, GW-BASIC, DOS-Box-Code
-  nur bei Bedarf, NetBIOS (`VNETBIOS.SYS`, `NETBIOS.EXE`, `NETAPI.DLL`),
+  nur bei Bedarf, XMS/EMS mit Auslagerung (22.12.2026), NetBIOS (`VNETBIOS.SYS`, `NETBIOS.EXE`, `NETAPI.DLL`),
   OS/2-1.x-Schicht, FAPI-Angleichung an OS/2, native API.
 
 AT-DOS 6.5 zur Prüfung (Entscheidung des Nutzers, 01.12.2026: „Mach erst

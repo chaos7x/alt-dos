@@ -223,7 +223,13 @@ Reihenfolge:
   PTE_OWN – sonst ginge sie verloren; lin 0 = Ersatzseite), `VS_COPY`
   (Box linear < 4 MB, physisch, DS des Moduls – je Seite ein Fenster,
   ausgelagerte Box-Seiten werden geholt), `VS_INFO` (Rahmen, EMS-Grenze,
-  verfügbarer Speicher in 16 KB). `struct vdd_call` trägt bei Interrupts
+  verfügbarer Speicher in 16 KB). Seit 22.12.2026 für auslagerbaren
+  Speicher (kernel/vmem.c, `VEMS.SYS` nimmt nur noch diese): `VS_VRES`
+  (a1 Seiten ab Seite `lin` des Modulbereichs der Box, 32 MB je Box, mit
+  Auslagerungsdatei nur zugesagt), `VS_VFREE`, `VS_VMAP` (solche Seiten
+  in den Bereich C0h–EFh einblenden; eingeblendet bleiben sie im RAM),
+  Adressart `VA_VMEM` für `VS_COPY`, `VI_ROOM16` für `VS_INFO` (was
+  `VS_VRES` noch zusagt, in 16 KB). `struct vdd_call` trägt bei Interrupts
   auch CS:IP und SS:SP der Box (ein/aus) – für 55h/56h.
 - Kernel behält: Wahl des Seitenrahmens (`ems_pick_frame`, vor den UMBs,
   `EMS_FRAME_LOCATION=NONE`, `ems_nf` aus DOSBOX.INI), den INT-67h-

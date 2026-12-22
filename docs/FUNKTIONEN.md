@@ -1747,8 +1747,10 @@ das jeweilige Release). `5.x` = Weiterarbeit der 286-Linie (freigegeben:
 - EMS 4.0 in jeder DOS-Box (wie VEMM bei OS/2, kein EMM386; seit 6.3 im
   Modul `VEMS.SYS`, ohne das Modul meldet INT 67h „kein EMS“):
   Seitenrahmen in der ersten freien 64-KB-Lücke ab C8000 (vor den UMBs),
-  Vorgabe 2 MB je Box, bis 32 MB (`EMS_MEMORY_LIMIT`), zusammen 32 MB; Erkennung über `EMMXXXX0` am INT-67h-
-  Vektor und als Gerät. Speicher wird erst beim Anlegen belegt. Auch
+  Vorgabe 2 MB je Box, bis 32 MB (`EMS_MEMORY_LIMIT`), Erkennung über `EMMXXXX0` am INT-67h-
+  Vektor und als Gerät. XMS und EMS zählen den freien Platz der
+  Auslagerungsdatei mit (mit 4 MB RAM je Box bis rund 9 MB), Seiten
+  werden erst beim ersten Zugriff belegt. Auch
   55h/56h (Seiten einblenden und springen bzw. aufrufen).
   `EMS_FRAME_LOCATION=NONE` in der CONFIG.SYS (wie OS/2): kein EMS, der
   Rahmen bleibt als UMB frei (64 KB mehr). DMESG nennt die Lage des

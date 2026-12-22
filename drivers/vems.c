@@ -7,10 +7,14 @@
  * IRET", Geraet EMMXXXX0 = ATBOX.SYS). Der Seitenrahmen (4 x 16 KB) bleibt
  * Sache des Kernels - er waehlt ihn einmal fuer alle Boxen vor den UMBs
  * (VI_EMSFRAME, 0 = keiner: EMS_FRAME_LOCATION=NONE bzw. DOSBOX.INI).
- * Eine logische Seite = 4 zusammenhaengende Kernelseiten (VS_PGALLOC),
- * eingeblendet ueber die Seitentabelle der Box (VS_MAP), 57h kopiert ueber
- * VS_COPY. Verwaltung im DS des Moduls: ein Vorrat von NPOOL logischen
- * Seiten fuer alle Boxen (32 MB), je Box bis 32 Handles.
+ * Eine logische Seite = 4 Seiten im Modulbereich der Box (VS_VRES, Platz im
+ * Vorrat * 4), seit 6.7 auslagerbar: nur was im Rahmen steht (VS_VMAP),
+ * haelt der Kernel fest. 57h kopiert ueber VS_COPY. Verwaltung im DS des
+ * Moduls: ein Vorrat von NPOOL logischen Seiten fuer alle Boxen (32 MB), je
+ * Box bis 32 Handles.
+ * VS_VMAP und VS_COPY koennen schlafen (Seite holen), solange kann eine
+ * andere Box hier hereinkommen: was danach noch gebraucht wird, steht auf
+ * dem Stapel oder je Box.
  * Ohne dieses Modul meldet INT 67h 80h (kein EMS).
  */
 #include "drvlib.h"
@@ -27,7 +31,6 @@
 #define VBIOS    0xF000
 
 static struct epg {
-    unsigned long base;                 /* erste Kernelseite (4 am Stueck) */
     unsigned idx;                       /* logische Seite im Handle      */
     unsigned char box, h;               /* box FFh = frei                */
 } pool[NPOOL];
@@ -39,6 +42,8 @@ static unsigned char name[NT][NEH][8];
 static struct { unsigned char h; unsigned lg; } sav[NT][NEH][4];  /* 47h/48h */
 static unsigned char cn[NT];
 static struct { unsigned seg, off; unsigned char n, mode, h; } cst[NT][NEMSC];
+static int cur[NT][4];                  /* im Rahmen: Platz im Vorrat, -1 */
+static unsigned char xb[NT][256];       /* 57h: Tauschpuffer             */
 static unsigned fr[NT];                 /* erste Rahmenseite je Box      */
 
 static struct vdd_svc sv;
@@ -91,11 +96,28 @@ static unsigned pgn(unsigned t)                 /* Grenze in Seiten      */
     return l ? l - 1 : EMS_KB / 16;
 }
 
-/* Platz s in Rahmenplatz pp, s < 0: leer (Ersatzseite) */
-static void show(unsigned t, unsigned pp, int s)
+/* Platz s in Rahmenplatz pp, s < 0: leer (Ersatzseite) -> 0, Fehlercode
+   80h (Seite nicht zu holen, der Rahmenplatz ist dann leer) */
+static unsigned show(unsigned t, unsigned pp, int s)
 {
-    sv.lin = s >= 0 ? pool[s].base : 0;
-    svc(VS_MAP, t, fr[t] + pp * 4, 4);
+    unsigned i, r, old = cur[t][pp];
+    if (s >= 0 && old == s)             /* steht schon da                */
+        return 0;
+    cur[t][pp] = s;
+    sv.a3 = s >= 0;
+    sv.lin = s >= 0 ? (unsigned long)s << 2 : 0;
+    if ((int)old >= 0) {                /* alte loslassen, wenn sie in    */
+        for (i = 0; i < 4 && cur[t][i] != old; i++)     /* keinem anderen */
+            ;                           /* Platz mehr steht              */
+        if (i == 4) {
+            sv.a3 |= 2;
+            sv.lin2 = (unsigned long)old << 2;
+        }
+    }
+    r = svc(VS_VMAP, t, fr[t] + pp * 4, 4);
+    if (r)
+        cur[t][pp] = -1;
+    return r ? 0x80 : 0;
 }
 
 static int slot(unsigned t, unsigned h, unsigned k)  /* k-te Seite von h  */
@@ -119,7 +141,7 @@ static unsigned used(unsigned t)
 
 static unsigned efree(unsigned t)
 {
-    unsigned u = used(t), n = pgn(t), sys = svc(VS_INFO, t, VI_FREE16, 0);
+    unsigned u = used(t), n = pgn(t), sys = svc(VS_INFO, t, VI_ROOM16, 0);
     n = u >= n ? 0 : n - u;
     return sys < n ? sys : n;
 }
@@ -130,10 +152,14 @@ static int grow(unsigned t, unsigned h, unsigned n)   /* n Seiten anhaengen */
     while (n) {
         for (s = 0; s < NPOOL && pool[s].box != 0xFF; s++)
             ;
-        if (s == NPOOL || svc(VS_PGALLOC, t, 4, 0))
+        if (s == NPOOL)
             return 0;
-        pool[s].base = sv.lin;
-        pool[s].box = (unsigned char)t;
+        pool[s].box = (unsigned char)t; /* vor dem Aufruf: er kann       */
+        sv.lin = (unsigned long)s << 2; /* schlafen                      */
+        if (svc(VS_VRES, t, 4, 0)) {
+            pool[s].box = 0xFF;
+            return 0;
+        }
         pool[s].h = (unsigned char)h;
         pool[s].idx = np[t][h];
         if (!np[t][h])
@@ -157,8 +183,8 @@ static void shrink(unsigned t, unsigned h, unsigned n) /* auf n Seiten     */
     while (np[t][h] > n) {
         s = slot(t, h, np[t][h] - 1);
         if (s >= 0) {
-            sv.lin = pool[s].base;
-            svc(VS_PGFREE, t, 4, 0);
+            sv.lin = (unsigned long)s << 2;
+            svc(VS_VFREE, t, 4, 0);
             pool[s].box = 0xFF;
         }
         np[t][h]--;
@@ -172,7 +198,7 @@ static void box_reset(unsigned t)
     for (i = 0; i < NEH; i++)
         on[t][i] = (unsigned char)(i == 0);     /* Handle 0: System      */
     for (i = 0; i < 4; i++)
-        mh[t][i] = 0;
+        mh[t][i] = 0, cur[t][i] = -1;
 }
 
 static void box_end(unsigned t)
@@ -216,7 +242,7 @@ static unsigned maplist(unsigned t, unsigned h, unsigned mode, unsigned seg,
         } else if (lg >= np[t][h])
             r = 0x8A;
         else {
-            show(t, pp, slot(t, h, lg));
+            r = show(t, pp, slot(t, h, lg));
             mh[t][pp] = (unsigned char)(h + 1);
             ml[t][pp] = lg;
         }
@@ -314,8 +340,8 @@ static unsigned x57(unsigned t, unsigned char typ, unsigned h, unsigned off, uns
     o = (unsigned)x & 0x3FFF;
     if (h >= NEH || !on[t][h] || lp >= np[t][h] || (sl = slot(t, h, lp)) < 0)
         return 0;
-    *a = (pool[sl].base << 12) + o;
-    *ty = VA_PHYS;
+    *a = ((unsigned long)sl << 14) + o;
+    *ty = VA_VMEM;
     return 0x4000 - o;
 }
 
@@ -380,9 +406,10 @@ static unsigned ems(struct vdd_call __far *c, unsigned t)
         } else {
             if (c->bx >= np[t][h])
                 ERET(0x8A);
-            show(t, AL, slot(t, h, c->bx));
+            i = show(t, AL, slot(t, h, c->bx));
             mh[t][AL] = (unsigned char)(h + 1);
             ml[t][AL] = c->bx;
+            ERET(i);
         }
         ERET(0);
     case 0x45:                                  /* freigeben             */
@@ -475,10 +502,10 @@ static unsigned ems(struct vdd_call __far *c, unsigned t)
         }
         ERET(AL > 2 ? 0x8F : 0xA0);
     case 0x57: {                                /* Bereich kopieren/tauschen */
-        static unsigned char xb[512];
         static unsigned long sa, da;    /* im DS (SS ist der Kernelstapel) */
         static unsigned short sty, dty;
-        unsigned long len, pos = 0;
+        unsigned long len, pos = 0, s0, d0;
+        unsigned ts, td;
         unsigned char st, dt;
         unsigned sh, so, ssp, dh, dof, dsp, a, b;
         box_io(t, ds, si, 18, 1);
@@ -501,16 +528,20 @@ static unsigned ems(struct vdd_call __far *c, unsigned t)
             if (!a || !b)
                 ERET(0x8A);
             n = a < b ? a : b;
-            if (AL == 1 && n > sizeof(xb))
-                n = sizeof(xb);
+            if (AL == 1 && n > sizeof(xb[0]))
+                n = sizeof(xb[0]);
             if (len - pos < n)
                 n = (unsigned)(len - pos);
+            s0 = sa;                            /* copy kann schlafen     */
+            d0 = da;
+            ts = sty;
+            td = dty;
             if (AL == 0) {
-                if (copy(t, sa, sty, da, dty, n))
+                if (copy(t, s0, ts, d0, td, n))
                     ERET(0x8A);
-            } else if (copy(t, da, dty, (unsigned)xb, VA_MOD, n) ||    /* tauschen */
-                       copy(t, sa, sty, da, dty, n) ||
-                       copy(t, (unsigned)xb, VA_MOD, sa, sty, n))
+            } else if (copy(t, d0, td, (unsigned)xb[t], VA_MOD, n) ||  /* tauschen */
+                       copy(t, s0, ts, d0, td, n) ||
+                       copy(t, (unsigned)xb[t], VA_MOD, s0, ts, n))
                 ERET(0x8A);
             pos += n;
         }

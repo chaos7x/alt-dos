@@ -318,7 +318,8 @@ unsigned __far vdd_svc(int d, unsigned dsel, unsigned bx)
     if (k.task >= NBOX)
         return 0xFFFF;
     if (!k3_on && (k.fn == VS_RD || k.fn == VS_WR || (k.fn >= VS_IRQ &&
-        k.fn <= VS_INFO) || k.fn == VS_MOUSE || k.fn == VS_CBARM))
+        k.fn <= VS_INFO) || k.fn == VS_MOUSE || k.fn == VS_CBARM ||
+        (k.fn >= VS_VRES && k.fn <= VS_VMAP)))
         return 0xFFFF;                  /* keine Box (Box-Code nicht da) */
     switch (k.fn) {
     case VS_RD:                         /* Box-Speicher -> Puffer        */
@@ -376,12 +377,19 @@ unsigned __far vdd_svc(int d, unsigned dsel, unsigned bx)
         vtw[k.task] = (vtw[k.task] & ~(3U << n)) | ((k.a1 > 2 ? 2U : k.a1) << n);
         k.a1 = vtw[k.task] & 0xAAAAU ? 2 : vtw[k.task] ? 1 : 0;
     }
-    if ((k.fn >= VS_IRQ && k.fn <= VS_INFO) || k.fn == VS_MOUSE || k.fn == VS_CBARM) {
-        win_save(w);                    /* VS_MAP/VS_COPY legen Fenster um */
-        r = v86_vsvc(k.task, &k, dsel);
+    if ((k.fn >= VS_PGALLOC && k.fn <= VS_COPY) || (k.fn >= VS_VRES && k.fn <= VS_VMAP) ||
+        (k.fn == VS_INFO && k.a1 == VI_ROOM16)) {
+        win_save(w);                    /* Speicher (vmem.c)             */
+        r = vm_svc(k.task, &k, dsel);
         win_restore(w);
         if (k.fn == VS_PGALLOC)         /* Seitennummer zurueck          */
             fcopy(&((struct vdd_svc __far *)MK_FP(dsel, bx))->lin, &k.lin, 4);
+        return r;
+    }
+    if ((k.fn >= VS_IRQ && k.fn <= VS_INFO) || k.fn == VS_MOUSE || k.fn == VS_CBARM) {
+        win_save(w);
+        r = v86_vsvc(k.task, &k, dsel);
+        win_restore(w);
         return r;
     }
     return 0xFFFF;

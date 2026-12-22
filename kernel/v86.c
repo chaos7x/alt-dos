@@ -503,7 +503,7 @@ void __far v86_destroy(int t)
         scratch_map(PG_LIN(pt_box[t]), 4095);
         for (i = 0; i < 0x400; i++) {           /* bis 4 MB, auch XMS     */
             e = get32(SCRATCH, i);
-            if ((e & (PTE_P | PTE_SWP)) && (i <= 0xA0 || i == 0xF0 || (e & PTE_OWN)))  /* nicht B8/B9! */
+            if ((e & (PTE_P | PTE_SWP | PTE_LAZY)) && (i <= 0xA0 || i == 0xF0 || (e & PTE_OWN)))  /* nicht B8/B9! */
                 pte_drop(e);
         }
         vp_free(pt_box[t]);
@@ -932,7 +932,7 @@ void __far v86_xfer(int t, unsigned long lin, unsigned sel, unsigned off, unsign
         scratch2_map(PG_LIN(pt_box[t]), 4095);
         e = get32(SCRATCH2, (unsigned)(lin >> 12));
         if (!(e & PTE_P)) {
-            if ((e & PTE_SWP) && swap_need(t, lin >> 12))
+            if ((e & (PTE_SWP | PTE_LAZY)) && swap_need(t, lin >> 12))
                 continue;               /* eingelagert: noch einmal       */
             return;
         }
@@ -1398,46 +1398,6 @@ static void vdd_tk(int t)
     irq_off();
 }
 
-/* VS_COPY: Fenster sel auf Adresse a der Art ty -> Bytes bis zur Grenze
-   (0 = nicht da), *o = Offset. Jede Seite ueber ihren eigenen Selektor
-   nachgeschlagen (die Seitentabelle der Box ueber sel selbst). */
-static unsigned vs_win(int t, unsigned ty, unsigned long a, unsigned sel,
-                       unsigned dsel, unsigned *ps, unsigned *o)
-{
-    unsigned long e;
-    unsigned k;
-    if (ty == VA_MOD) {
-        *ps = dsel;
-        *o = (unsigned)a;
-        return a > 0xF000UL ? (unsigned)(0x10000UL - a) : 0x1000;
-    }
-    *ps = sel;
-    *o = 0;
-    k = 4096 - ((unsigned)a & 0xFFF);
-    if (ty == VA_BOX) {
-        if (a >= 0x400000UL)
-            return 0;
-        for (;;) {
-            if (sel == SCRATCH)
-                scratch_map(PG_LIN(pt_box[t]), 4095);
-            else
-                scratch2_map(PG_LIN(pt_box[t]), 4095);
-            e = get32(sel, (unsigned)(a >> 12));
-            if (e & PTE_P)
-                break;
-            if (!(e & PTE_SWP) || !swap_need(t, a >> 12))
-                return 0;
-        }
-        a = (e & ~0xFFFUL) | ((unsigned)a & 0xFFF);
-    } else if (ty != VA_PHYS)
-        return 0;
-    if (sel == SCRATCH)
-        scratch_map(a, k - 1);
-    else
-        scratch2_map(a, k - 1);
-    return k;
-}
-
 /* DOSBOX.INI SHARE=OFF: der DEM prueft keine Freigabemodi in der Box */
 unsigned __far v86_noshare(int t)
 {
@@ -1488,50 +1448,6 @@ unsigned __far v86_vsvc(int t, struct vdd_svc *k, unsigned dsel)
         return 0;
     case VS_HK:
         return box_hk[t];
-    case VS_PGALLOC:
-        if (!a1 || !(k->lin = mem_alloc_hi(a1)))
-            return 0xFFFF;
-        v86_pages += a1;
-        return 0;
-    case VS_PGFREE:
-        if (k->lin && a1) {
-            mem_free((pg_t)k->lin, a1);
-            v86_pages -= a1;
-        }
-        return 0;
-    case VS_MAP: {                      /* Seiten in den Oberen Speicher  */
-        unsigned long e, spare = pte_get(t, 0xA0) & ~0xFFFUL;
-        if (a1 < 0xC0 || a2 > 0x30 || a1 + a2 > 0xF0)
-            return 0xFFFF;
-        for (i = 0; i < a2; i++)        /* nie eine eigene Seite der Box  */
-            if (pte_get(t, a1 + i) & PTE_OWN)   /* ueberdecken (UMB)      */
-                return 0xFFFF;
-        for (i = 0; i < a2; i++) {
-            e = k->lin ? PG_LIN((pg_t)k->lin + i) : spare;
-            pte_set(t, a1 + i, e | PTE_BOX);
-        }
-        tlb(t);
-        return 0;
-    }
-    case VS_COPY: {                     /* EMS 57h: Box/Seiten/Modul      */
-        unsigned long s = k->lin, d = k->lin2;
-        unsigned n = k->len, ss, so, ds, dof, x, y;
-        while (n) {
-            x = vs_win(t, k->ty1, s, SCRATCH, dsel, &ss, &so);
-            y = vs_win(t, k->ty2, d, SCRATCH2, dsel, &ds, &dof);
-            if (!x || !y)
-                return 0xFFFF;
-            if (x > y)
-                x = y;
-            if (x > n)
-                x = n;
-            far_copy(ds, dof, ss, so, x);
-            s += x;
-            d += x;
-            n -= x;
-        }
-        return 0;
-    }
     case VS_CBARM:                      /* Rueckruf (vdd.c merkt das Modul) */
         cb_seg[t] = a1;
         cb_ofs[t] = a2;
@@ -3808,7 +3724,7 @@ static unsigned char port_in(int t, unsigned p)
         return pit_in(t, p);
     case 0x71: {                                /* CMOS: Speicher der Box, */
         unsigned kb, f, n = emb_free_pg(t), lim = xms_lim[t] ? xms_lim[t] - 1 : 512;
-        unsigned long fr = kf_mem_avail_kb() >> 2;
+        unsigned long fr = vm_room();           /* RAM + Auslagerungsdatei */
         unsigned char v;
         if (n > fr)                             /* nur, was die Box bekommen */
             lim -= n - (unsigned)fr;            /* kann (XMS_MEMORY_LIMIT=-1) */
@@ -4277,20 +4193,9 @@ static unsigned emb_gap(int t, unsigned n, unsigned *largest)
     return found;
 }
 
-static void emb_unmap(int t, unsigned base, unsigned n);
-static int emb_map(int t, unsigned base, unsigned n)
-{
-    unsigned i;
-    pg_t p;
-    for (i = 0; i < n; i++)
-        if (!(p = own_page_hi()) || !lpte_set(t, base + i, PG_LIN(p) | PTE_BOX | PTE_OWN)) {
-            if (p)
-                vp_free(p);
-            emb_unmap(t, base, i);
-            return 0;
-        }
-    return 1;
-}
+/* Seiten eines EMB: mit Auslagerungsdatei nur zugesagt, der Speicher kommt
+   beim ersten Zugriff (vmem.c vm_res, wie DPMI 0501h) */
+#define emb_map(t, base, n) vm_res((t), (base), (n), PTE_W | PTE_U)
 
 static void emb_unmap(int t, unsigned base, unsigned n)
 {
@@ -4329,7 +4234,7 @@ static void xms_ent(unsigned *e, unsigned fl, unsigned lk, unsigned long ad, uns
 static void xms_table(int t)
 {
     unsigned i, e = XMS_TAB + 16, s = XMS_PG0, nx, n = 0, u = 0;
-    unsigned long bud = kf_mem_avail_kb() >> 2, g;  /* Seiten, die das System hat */
+    unsigned long bud = vm_room(), g;  /* Seiten, die das System hat */
     for (i = 0; i < NXH; i++)
         if (xh[t][i].used)
             u += xh[t][i].npg;
@@ -4469,7 +4374,7 @@ static void xms(struct v86_frame *f, int t)
     case 0x08: case 0x88:                       /* freier Speicher       */
         emb_gap(t, 0xFFFF, &lg);
         n = emb_free_pg(t);
-        kb = kf_mem_avail_kb() >> 2;                /* auch das System zaehlt */
+        kb = vm_room();                             /* auch das System zaehlt */
         if (xms_snap[t]) {                          /* wie xms_table: fest  */
             i = XMS_PGN - n;                        /* aus der Gesamtgroesse */
             kb = xms_snap[t] - 1 > i ? xms_snap[t] - 1 - i : 0;  /* (LoL+45h) */
@@ -5329,24 +5234,11 @@ static int dmem_res(int t, unsigned long lp, unsigned long n)
     return 1;
 }
 
-/* frei fuer DPMI, ohne Reserviertes: RAM und freie Plaetze der Auslage-
-   rungsdatei (lazy_in lagert bei Bedarf aus, wie die Zusagegrenze im
-   Programmbereich, segpg.c sa_room). 16 Seiten bleiben fuer das System.
-   Mit 2 MB RAM blieben ohne die Datei ~20 KB - zu wenig fuer Windows */
-static unsigned long dmem_free_pg(void)
-{
-    unsigned long fr = kf_mem_avail_kb() >> 2, tk, uk;
-    swap_info(&tk, &uk);
-    if (tk > uk)
-        fr += (tk - uk) >> 2;
-    return fr > lazy_pg + 16 ? fr - lazy_pg - 16 : 0;
-}
-
-/* frei fuer DPMI in dieser Box: wie dmem_free_pg, hoechstens bis zur
+/* frei fuer DPMI in dieser Box: wie vm_room (vmem.c), hoechstens bis zur
    Grenze aus DOSBOX.INI (DPMI_MEMORY_LIMIT, wie OS/2 in MB) */
 static unsigned long dmem_room(int t)
 {
-    unsigned long fr = dmem_free_pg(), lim, used = 0;
+    unsigned long fr = vm_room(), lim, used = 0;
     unsigned k;
     if (!dp_lim[t] || dp_lim[t] == 0xFFFF)
         return fr;
@@ -5358,7 +5250,8 @@ static unsigned long dmem_room(int t)
 }
 
 #define DPHYS_LP 0x30000UL              /* 0800h-Einblendungen ab 768 MB */
-/* Luecke fuer n Seiten ab 64 MB (Seite 4000h, darunter XMS), bis 1 GB */
+/* Luecke fuer n Seiten ab 64 MB (Seite 4000h, darunter XMS), bis VM_LP
+   (EMS, knapp unter 1 GB) */
 static unsigned long dmem_gap_at(int t, unsigned long n, unsigned long s);
 static unsigned long dmem_gap(int t, unsigned long n)
 {
@@ -5380,7 +5273,7 @@ again:
             s = dp_phys[t][i].lpg + dp_phys[t][i].npg;
             goto again;
         }
-    return s + n <= 0x40000UL ? s : 0;
+    return s + n <= VM_LP ? s : 0;
 }
 
 static void dphys_unmap(int t, unsigned i)

@@ -116,6 +116,7 @@ struct vdd_svc {
 #define VA_BOX          0           /* lineare Adresse der Box (< 4 MB)  */
 #define VA_PHYS         1           /* physische Adresse (Seiten aus VS_PGALLOC) */
 #define VA_MOD          2           /* Offset im DS des Moduls           */
+#define VA_VMEM         3           /* 6.7: Byte im Modulbereich (VS_VRES) */
 #define VS_RD           1           /* len Byte Box-Speicher -> buf      */
 #define VS_WR           2           /* buf -> Box-Speicher               */
 #define VS_FAPI         3           /* FAPI ffn(a1..a3) im Namen der Box, mit
@@ -154,6 +155,8 @@ struct vdd_svc {
 #define VI_EMSFRAME     0           /* -> erste Seite des EMS-Rahmens, 0 */
 #define VI_EMSLIM       1           /* -> EMS_MEMORY_LIMIT (16 KB) + 1, 0 */
 #define VI_FREE16       2           /* -> verfuegbarer Speicher in 16 KB  */
+#define VI_ROOM16       4           /* 6.7: -> was VS_VRES noch zusagt, in
+                                       16 KB (RAM + freie Auslagerungsdatei) */
 #define VI_VIDEO        3           /* -> Grafikklasse: 0 MDA, 1 CGA, 2 EGA,
                                           3 VGA (task beliebig)          */
 #define VS_VREGS        16          /* VDD_EV_VSAVE: len (bis 64) Byte buf
@@ -199,6 +202,20 @@ struct vdd_svc {
 #define NBQ_WAIT        1
 #define NBQ_GONE        2
 #define NBQ_PROG        3
+/* Auslagerbarer Speicher (6.7, kernel/vmem.c): jede Box hat dafuer einen
+   eigenen Bereich von 32 MB (8192 Seiten), den nur das Modul sieht. Seiten
+   liegen einzeln im Speicher oder in der Auslagerungsdatei; nur was im
+   Oberen Speicher eingeblendet ist, wird festgehalten. */
+#define VS_VRES         20          /* a1 Seiten ab Seite lin des Bereichs
+                                       zusagen -> 0, FFFFh kein Speicher  */
+#define VS_VFREE        21          /* a1 Seiten ab lin zurueck          */
+#define VS_VMAP         22          /* Box-Seiten a1..a1+a2-1 (wie VS_MAP):
+                                       a3 Bit 0: Seiten ab lin des Bereichs
+                                       einblenden und festhalten (sonst
+                                       Ersatzseite), Bit 1: Seiten ab lin2
+                                       loslassen -> 0, FFFFh nicht lesbar
+                                       (dann steht dort die Ersatzseite).
+                                       Kann schlafen                     */
 #define VDD_HK_ADLIB    16          /* ADLIB_COPY=ON                     */
 
 #endif

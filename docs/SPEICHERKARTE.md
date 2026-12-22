@@ -97,12 +97,13 @@ nach der Box entstehen.
 | F1000h – FFFFFh | System-BIOS 1:1, nur lesbar |
 | 100000h – 10FFFFh | HMA: bei A20 aus Umlauf auf 0–64 KB, bei A20 an eigene Seiten (`hma_pg`) – A20 je Box |
 | 110000h – 3FFFFFFh | XMS-Blöcke der Box (bis 64 MB, `XMS_TOP`), Seiten mit `PTE_OWN` |
-| 4000000h – 3FFFFFFFh | DPMI-Speicher (0501h, 64 MB – 1 GB, `dmem_gap`), dazu physische Einblendungen über DPMI 0800h (VESA-LFB, nur Seiten ab `mem_top_pg()`) |
+| 4000000h – 3DFFFFFFh | DPMI-Speicher (0501h, 64 MB – 992 MB, `dmem_gap`), dazu physische Einblendungen über DPMI 0800h (VESA-LFB, nur Seiten ab `mem_top_pg()`) |
+| 3E000000h – 3FFFFFFFh | Modulbereich der Box (`VM_LP`, 32 MB, ohne `PTE_U`): EMS-Seiten von `VEMS.SYS` (seit 22.12.2026) |
 
-EMS-Seiten (je 4 zusammenhängende 4-KB-Seiten) werden im Rahmen über die
-PTEs eingeblendet. Ausgelagerte Box-Seiten (`swap.c`) haben P = 0 und
-`PTE_SWP`; nie ausgelagert werden Seiten 0–Fh, A0–C7h, F0h–10Fh und
-Seitentabellen.
+EMS-Seiten (je 4 Einträge im Modulbereich) werden im Rahmen über die
+PTEs ein zweites Mal eingeblendet und bleiben so lange im RAM. Ausgelagerte Box-Seiten (`swap.c`) haben P = 0 und
+`PTE_SWP`; nie ausgelagert werden Seiten 0–Fh, A0–C7h, F0h–10Fh,
+eingeblendete EMS-Seiten und Seitentabellen.
 
 ### 5.x (286, ohne Paging)
 

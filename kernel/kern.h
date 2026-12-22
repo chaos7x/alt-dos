@@ -388,6 +388,7 @@ unsigned __far vid_hwclass(void);
 extern unsigned char vid_class, vid_regs[64];
 struct vdd_svc;
 unsigned __far v86_noshare(int t);                    /* SHARE=OFF   */
+unsigned __far vm_svc(int t, struct vdd_svc *k, unsigned dsel);
 unsigned __far v86_vsvc(int t, struct vdd_svc *k, unsigned dsel);           /* loop_attach/loop_info: ifs.h */
 /* Auslagerungsdatei (swap.c, KTEXT2): ausgelagerte Seite einer Box =
    Eintrag ohne P, mit PTE_SWP und der Platznummer in Bit 12-31 */
@@ -397,6 +398,12 @@ unsigned __far v86_vsvc(int t, struct vdd_svc *k, unsigned dsel);           /* l
    Speicher, benutzt aber nur einen Teil) */
 #define PTE_LAZY    0x800UL
 extern unsigned long lazy_pg;           /* so reservierte Seiten          */
+/* vmem.c: Speicher der Boxen, der ausgelagert werden kann. P mit PTE_LAZY =
+   festgehalten (im EMS-Rahmen sichtbar), swap.c laesst die Seite da */
+#define VM_LP       0x3E000UL           /* Modulbereich (EMS): 32 MB unter 1 GB */
+#define VM_NPG      0x2000U
+unsigned long __far vm_room(void);      /* Seiten: RAM + Datei - zugesagt  */
+int __far vm_res(int t, unsigned long lp, unsigned n, unsigned long fl);
 unsigned __far swap_out(unsigned n);    /* n Seiten hinaus -> geschafft */
 unsigned __far swap_make_run(unsigned n);   /* n Seiten am Stueck freiraeumen */
 int __far swap_run_alloc(unsigned k);        /* k Plaetze am Stueck -> erster */
