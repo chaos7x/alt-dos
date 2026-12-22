@@ -234,6 +234,20 @@ static void gui_sig(unsigned s)
     if (s == SIG_SHUTDOWN && !sd_req)
         sd_req = 1;
 }
+/* Shell bzw. Programm des Aufrufs starten -> 0 oder Fehler (EXEC_ERR_*,
+   bei Win16 ueber den eigenen Lader 2) */
+static BYTE lm_note;                    /* Rueckfall auf 16 Farben melden */
+static int shell_start(char *prog, char *p)
+{
+    int t;
+    if (fx_kind(prog) > 0)
+        return fx_start(prog, p);               /* eigenes FX-Programm  */
+    t = task_start(prog, p, 1);
+    if (t == 2 && fx_kind(prog) != 0)           /* NE: nicht an CONHOST  */
+        t = fx_start(prog, p);
+    return t;
+}
+
 static const char __far k_tmquit[] = "TASKMGR.EXE /Q";
 WORD API WinExec(LPCSTR cmd, WORD show);
 
@@ -368,16 +382,25 @@ void gui_main(void)
         full_path(prog, fbuf, sizeof(fbuf));    /* (wie WinExec)         */
         fstrncpy(prog, fbuf, sizeof(prog));
     }
-    if (fx_kind(prog) > 0)
-        t = fx_start(prog, p) ? 2 : 0;          /* eigenes FX-Programm  */
-    else {
-        t = task_start(prog, p, 1);
-        if (t == 2 && fx_kind(prog) != 0)       /* NE: nicht an CONHOST  */
-            t = fx_start(prog, p) ? 2 : 0;
+    t = shell_start(prog, p);
+    /* Kein Speicher fuer die Shell: das Schattenbild (256 Farben/High
+       Color, bei 800x600 rund 470 KB) abgeben und mit 640x480 und 16
+       Farben (direkt, ohne Schattenbild) noch einmal versuchen - auf dem
+       286 mit 4 MB und PROTECTONLY=NO fehlte genau das (5.6, 22.12.2026) */
+    if (t != 0 && t != EXEC_ERR_NOTFOUND && gdi_bpp() != 4 && !gdi_mode(4, 640, 480)) {
+        static const char __far s_lm[] = "Start: zu wenig Speicher, jetzt 640x480 mit 16 Farben, Fehler (hex) ";
+        glogfn(s_lm, t);
+        t = shell_start(prog, p);
+        if (t == 0)
+            lm_note = 1;
     }
     if (t != 0) {
         gdi_done();
-        puts("GUI: Programm nicht geladen (siehe GUI.LOG)\r\n");
+        if (t == EXEC_ERR_NOMEM)
+            puts("GUI: zu wenig Arbeitsspeicher f\x81r die Shell. Abhilfe: Auslagerungsdatei\r\n"
+                 "(SWAPPATH= in CONFIG.SYS), siehe GUI.LOG\r\n");
+        else
+            puts("GUI: Programm nicht geladen (siehe GUI.LOG)\r\n");
         glogn("task_start ", t);
         DosExit(2);
     }
@@ -422,6 +445,15 @@ void gui_main(void)
             static const char __far k_st[] = "SystemStart";
             st_snd = 0;
             mm_sysnd(k_st, 0);
+        }
+        if (lm_note && !st_snd && !busy) {      /* nach dem Rueckfall oben */
+            static const char __far k_lmc[] = "Oberfl\xE4" "che";
+            static const char __far k_lmt[] =
+                "Zu wenig Arbeitsspeicher f\xFCr die eingestellte Aufl\xF6sung. "
+                "Die Oberfl\xE4" "che l\xE4uft daher mit 640 x 480 Punkten und 16 Farben.\n\n"
+                "Mehr Platz schafft eine Auslagerungsdatei (SWAPPATH= in CONFIG.SYS).";
+            lm_note = 0;
+            MessageBox(0, k_lmt, k_lmc, 0x40);  /* MB_ICONINFORMATION    */
         }
         ran = busy;
         busy = 0;

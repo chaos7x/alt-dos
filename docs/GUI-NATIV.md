@@ -1489,6 +1489,18 @@ Hardware laut GUI.LOG) sauber; Win16-Testreihe (RUNALL, QEMU) mit und
 ohne Änderung gleich ausgewertet (R_GDI 37, R_MF 4 Bildpunkt-Reste wie
 bisher).
 
+### Kein Speicher für die Shell: Rückfall auf 16 Farben (22.12.2026)
+
+Bekommt die Shell (bzw. das Programm des Aufrufs) beim Start keinen
+Speicher und läuft die Anzeige mit Schattenbild (256 Farben, High/True
+Color – bei 800×600 mit 256 Farben rund 470 KB), gibt GUI.EXE das
+Schattenbild ab, schaltet auf 640×480 mit 16 Farben (direkt, ohne
+Schattenbild) und versucht es noch einmal; danach ein Hinweis mit der
+Abhilfe (Auslagerungsdatei). Geht auch das nicht, nennt die Meldung
+den Speichermangel statt nur „Programm nicht geladen“ (`fx_start`
+liefert den `EXEC_ERR_*`-Wert). Anlass: Fund des Nutzers auf 5.6 (286,
+4 MB, `PROTECTONLY=NO`, 800×600×256), dort in 86Box SCAT geprüft.
+
 ### Ablage in der Registry (04.12.2026)
 
 Frage des Nutzers, ob Windows Auflösung und Farbtiefe in der Registry

@@ -332,6 +332,7 @@ extern short scr_w, scr_h;
 #define SCR_HMAX 1200
 int  gdi_init(void);
 short API GetDeviceCaps(HDC h, short i);
+WORD gdi_bpp(void);                         /* Bit je Punkt der Anzeige */
 int  gdi_mode(WORD bits, WORD w, WORD h);     /* Anzeige wechseln (4/8/16 Bit) */
 void gdi_done(void);
 void gdi_flush(void);                            /* Schatten -> Karte  */
