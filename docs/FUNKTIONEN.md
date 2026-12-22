@@ -327,8 +327,9 @@ das jeweilige Release). `5.x` = Weiterarbeit der 286-Linie (freigegeben:
   Neuer Task), „Prozesse“ (alle Prozesse des Kernels mit PID, Art,
   Sitzung, CPU-Anteil, Speicher, Priorität; Prozess beenden mit Rückfrage,
   Priorität über die rechte Maustaste) und „Leistung“ (CPU-Auslastung und
-  Speicher mit Verlauf, Speicher, Auslagerung, Prozesse, Threads,
-  Laufzeit), Statuszeile, Aktualisierung 0,5/1/4 s oder angehalten;
+  Speicher mit Verlauf, Speicher, Platten-Cache, Auslagerung, Prozesse,
+  Threads, Laufzeit; die Speicherauslastung zählt den Platten-Cache seit
+  22.12.2026 nicht mit, wie MEM ihn getrennt zeigt), Statuszeile, Aktualisierung 0,5/1/4 s oder angehalten;
   zeichnet je Takt nur Geändertes (auf dem 386DX GUI.EXE 2 % statt 27 %
   im Leerlauf).
   Hängt die Oberfläche selbst (liest die Taste 3 s nicht) oder drückt man

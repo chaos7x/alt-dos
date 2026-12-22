@@ -71,6 +71,7 @@ static const struct col colp[] = {
 /* ---- Messwerte -------------------------------------------------------- */
 static struct fapi_proc3 p3;
 static struct fapi_meminfo mi;
+static struct fapi_cacheinfo ci;        /* Platten-Cache (wie MEM)        */
 static struct gtask gt[NA];
 static DWORD lcpu[NP];                  /* Rechenzeit beim letzten Mal    */
 static DWORD lage[NP];                  /* Alter (neuer Prozess am Platz?) */
@@ -153,7 +154,16 @@ static void sample(void)
     lnow = now;
     up_ticks = now;
     DosMemInfo(&mi);
-    mem_pct = mi.total_kb32 ? percent(mi.total_kb32 - mi.free_kb32, mi.total_kb32) : 0;
+    if (FAPI_FAILED(DosCacheInfo(&ci)))
+        ci.kb = ci.min_kb = ci.max_kb = 0;
+    /* Auslastung ohne Platten-Cache (Wunsch des Nutzers, 22.12.2026):
+       der Cache waechst in freien Speicher und gibt ihn bei Bedarf ab -
+       wie MEM, das ihn als eigene Gruppe zeigt */
+    {
+        DWORD u = mi.total_kb32 - mi.free_kb32;
+        u = u > ci.kb ? u - ci.kb : 0;
+        mem_pct = mi.total_kb32 ? percent(u, mi.total_kb32) : 0;
+    }
     for (t = 0; t + 1 < NHIST; t++) {
         hcpu[t] = hcpu[t + 1];
         hmem[t] = hmem[t + 1];
@@ -289,7 +299,7 @@ static void list_update(int all)
    die Textzeilen darunter nur, wenn sich ein Wert geaendert hat */
 static short perf_gh(void)
 {
-    short gh = (ch_ - 30 - 22 - 96) / 2;
+    short gh = (ch_ - 30 - 22 - 114) / 2;
     return gh < 50 ? 50 : gh;
 }
 static WORD uptime_min(void)          /* ohne 32-Bit-Division           */
@@ -303,7 +313,7 @@ static DWORD pf_sig = 0xFFFFFFFFUL;
 static void perf_update(int all)
 {
     short gh = perf_gh();
-    DWORD sig = mi.free_kb32 + mi.swapped_kb + mi.box_kb
+    DWORD sig = mi.free_kb32 + mi.swapped_kb + mi.box_kb + ci.kb
                 + ((DWORD)uptime_min() << 16) + ((WORD)nproc << 8) + (WORD)nthr;
     RECT r;
     r.left = 0; r.right = cw_;
@@ -498,6 +508,15 @@ static void draw_perf(HDC dc, short bot)
     GuiSetBkMode(dc, TRANSPARENT);
     scopy(s, "Physischer Speicher (KB): gesamt ", sizeof(s)); catnum(s, mi.total_kb32);
     scat(s, ", frei ", sizeof(s)); catnum(s, mi.free_kb32);
+    GuiTextOut(dc, l, y, s, -1);
+    y += 18;
+    if (ci.kb) {
+        scopy(s, "Platten-Cache (KB): ", sizeof(s)); catnum(s, ci.kb);
+        if (ci.max_kb > ci.min_kb && ci.kb > ci.min_kb) {
+            scat(s, ", bei Bedarf frei ", sizeof(s)); catnum(s, ci.kb - ci.min_kb);
+        }
+    } else
+        scopy(s, "Platten-Cache: keiner", sizeof(s));
     GuiTextOut(dc, l, y, s, -1);
     if (mi.swap_kb) {
         scopy(s, "Auslagerungsdatei (KB): ", sizeof(s)); catnum(s, mi.swap_kb);

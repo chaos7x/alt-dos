@@ -582,7 +582,15 @@ läuft (Vorbild Windows NT/XP). Eigener Entwurf, FX-Prozess
   (PROC_PROT) nicht.
 - **Leistung**: CPU-Auslastung (Summe der Rechenzeit) und Speicher-
   auslastung als Säule und Verlauf (64 Punkte), darunter Speicher,
-  Auslagerung, Prozesse, Threads, DOS-Boxen, Laufzeit.
+  Platten-Cache (Größe, davon bei Bedarf frei), Auslagerung, Prozesse,
+  Threads, DOS-Boxen, Laufzeit. Die Speicherauslastung (auch in der
+  Statuszeile) zählt den Platten-Cache nicht mit (Wunsch des Nutzers,
+  22.12.2026): er wächst in freien Speicher – auf 32 MB zeigte sie im
+  Leerlauf 69 %, davon 16 MB Cache.
+- **Speicher** je Prozess (Karte „Prozesse“, wie MEM /C) ist die Größe
+  aller Segmente, nicht die belegten Seiten: Seiten, die erst beim
+  Zugriff kommen oder ausgelagert sind, zählen mit. Bei GUI.EXE steckt
+  darin das Schattenbild des Bildschirms (1024×768 True Color 3 MB).
 - Statuszeile, Ansicht: Aktualisieren (F5), 0,5/1/4 s, angehalten;
   Strg+Tab wechselt die Karte; Alt+B/W/N für die Knöpfe (das Fenster ist
   kein Dialog), Entf beendet, Eingabe wechselt.
