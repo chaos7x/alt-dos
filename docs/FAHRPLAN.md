@@ -165,30 +165,13 @@ Feature-Abschluss der 16-Bit-Linie.** Dazu gehören:
   mit 7.0.
 - **Trennung von Kernel und Subsystemen** (vorgemerkt 22.12.2026, nur
   6.x), Abschnitt unten.
-- **Schnellere Videoausgabe** (vorgemerkt per Karte, 22.12.2026; begonnen
-  wird nach der Freigabe von 6.6): Heute macht der Prozessor alles –
-  entpacken, Farben umrechnen, jedes Bild über StretchDIBits in den
-  Grafikspeicher schieben; in True Color mit vier Byte je Punkt bremst
-  das spürbar (Meldung des Nutzers, Video-Test-CD in 86Box). Zwei Stufen:
-  1. Bilder ohne Umweg über eine Bitmap direkt in den Grafikspeicher
-     schreiben (in 16 Farben Vorschlag B12, `docs/OPTIMIERUNG.md`; ebenso
-     für 256 Farben, High und True Color), ähnlich DCI unter Windows 3.1.
-  2. Vergrößern und Farbumrechnung von der Karte machen lassen, als neue
-     Fähigkeit im Grafik-DDI (`docs/DDI.md`, nur hinten anfügen).
-     **Offen, noch nicht geprüft:** ob Matrox Millennium (`MGA.SYS`) und
-     S3 Trio3D das mit unseren Treibern hergeben – für den Trio3D gibt
-     es noch keinen eigenen Treiber, die Millennium hat womöglich keinen
-     Video-Skalierer; vor Beginn je Karte nachsehen.
-  Gilt für **6.7 und 5.7** (Wunsch des Nutzers, 22.12.2026: „nimm es
-  in die 5.7 und 6.7 mit auf“). Beschleunigt werden außer Millennium und
-  S3 auch **Tseng ET4000/W32 (`W32.SYS`) und Cirrus (`CIRRUS.SYS`)**,
-  weil beide auf 5.x und 6.x zugleich gebraucht werden. Füllen,
-  Kopieren und Mauszeiger können sie schon; ob ihre Chips beim
-  Vergrößern und Umrechnen der Farben helfen, ist ebenso ungeprüft.
-  Stufe 1 ist 286-tauglich zu halten (Rückport 5.7).
-  Stand und Messwerte: `docs/MULTIMEDIA.md` „Schnellere Ausgabe (6.7/5.7)“.
-  Hängt eng mit dem nächsten Punkt zusammen (beide schreiben direkt in
-  den Grafikspeicher).
+- **Schnellere Videoausgabe** – erledigt 22.12.2026 für 6.7 und 5.7
+  (Auftrag des Nutzers): Bilder gehen ohne Umweg über eine Bitmap in den
+  Grafikspeicher, Matrox, ET4000/W32 und Cirrus verdoppeln beim
+  Vergrößern gleiche Zeilen selbst (`DDI_ROWS`). Je Bild auf dem P3B-F
+  154 -> 4 ms, auf dem 386DX/40 504 -> 11 ms, auf dem 286/25
+  2300 -> 109 ms. Einzelheiten und was die Karten nicht können:
+  `docs/MULTIMEDIA.md` „Schnellere Ausgabe (6.7/5.7)“.
 - **GUI ohne Schattenbild ab 256 Farben** (vorgemerkt per Karte,
   22.12.2026, „Vormerken und erst messen“; nur 6.7): Ab 256 Farben
   zeichnet die GUI in eine Kopie des Bildschirms im Speicher und bringt

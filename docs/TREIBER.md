@@ -1189,7 +1189,8 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   früher `MGA_*`, Nummern gleich) und sind für Programme unter dem
   Namen `DISPLAY$` erreichbar (Kernel: der mit `DH_GFXREG` angemeldete
   Treiber). `DDI_INFO` liefert zusätzlich Version, Fähigkeiten
-  (`DDIC_*`), Farbtiefen und Namen (`drivers/gfxddi.h`). GUI.LOG zeigt
+  (`DDIC_*`), Farbtiefen und Namen (`drivers/gfxddi.h`), seit 22.12.2026
+  `DDI_ROWS` (Zeilen verdoppeln für vergrößerte Filme). GUI.LOG zeigt
   „DDI: <Treiber>“ und „2D-Einheit (DDI), Bit (hex) <Fähigkeiten>“.
   Geprüft in 86Box: asus386 GD5434 (0007), arb1374 W32i (0007), P3B-F
   Millennium II AGP (000F), je 800×600×256 mit Zeiger in Hardware;

@@ -11,10 +11,13 @@
  * idx1 aus einem Lauf durch movi - zwei Tabellen: Stelle und Laenge
  * jedes Bildes (Bit 31: Schluesselbild) und jedes Tonstuecks. Bilder
  * kommen als DIB in Baendern (je Segment so viele ganze Zeilen, wie
- * hineinpassen, Zeile 0 unten wie im DIB) und gehen per StretchDIBits je
- * Band ins Fenster. Dekoder: unverdichtet 8/24 Bit, RLE8, MS Video 1 mit
- * 8 Bit (Palette) und 16 Bit (RGB 555, ausgegeben als 24 Bit), Cinepak
- * (YUV-Codebuecher, ausgegeben als 24 Bit; 8 Bit mit Palette oder grau).
+ * hineinpassen, Zeile 0 unten wie im DIB) und gehen mit gdi_video()
+ * gestreckt direkt ins Schattenbild bzw. auf die Karte (6.7/5.7).
+ * Dekoder: unverdichtet 8/24 Bit, RLE8, MS Video 1 mit 8 Bit (Palette)
+ * und 16 Bit (RGB 555), Cinepak (YUV-Codebuecher; 8 Bit mit Palette oder
+ * grau). Filme ohne Palette liegen im Puffer schon als Punktwerte des
+ * Geraets (gdi_vfmt: Nummer, 16 oder 32 Bit) - umgerechnet werden nur
+ * die Farben der Codebuecher und Bloecke, nicht jeder Punkt jedes Bildes.
  *
  * Ton (PCM wie waveaudio) laeuft als Besitzer 4 ueber den Strom von
  * mmsystem.c; der Tonthread holt mit av_feed() die Stuecke aus der Datei
@@ -88,14 +91,18 @@ BOOL  API DeleteObject(HGDIOBJ o);
 #define CO_CVID   6                     /* Cinepak, 24 Bit               */
 #define CO_CVID8  7                     /* Cinepak, 8 Bit (Index/grau)   */
 #define CV_NS     8                     /* Streifen mit eigenen Buechern  */
-#define CV_ENT    12                    /* Eintrag: 4 Punkte BGR (8 Bit:
-                                           4 Indizes)                      */
-#define CV_BOOK   (256u * CV_ENT)        /* ein Codebuch                   */
+#define CCN       1024                  /* Farbspeicher c555               */
+#define CV_ENT    (4 * A->px)           /* Eintrag: 4 Punkte             */
+#define CV_BOOK   (256u * CV_ENT)       /* ein Codebuch                  */
 
 struct avst {
     WORD  vfh, afh;                     /* Bild und Ton je eigenes Handle */
     DWORD vseek, aseek;                 /* NK_SEEK: Stelle               */
     WORD  w, h, bpp, codec;
+    WORD  px;                           /* Byte je Punkt im Puffer        */
+    WORD  vf;                           /* Punktwerte: gdi_vfmt, sonst 0  */
+    BYTE  nofb;                         /* kein Speicher fuer das Bild    */
+    BYTE  pal[256 * 3];                 /* Farben der Punktwerte (8 Bit)  */
     WORD  stride, rpb, nband;           /* Zeilen je Band                 */
     WORD  band[NBAND];
     WORD  rowsel;                       /* Zeilenzeiger (BYTE FAR *)[h]   */
@@ -126,7 +133,8 @@ struct avst {
     RECT  dst;                          /* x, y, Breite, Hoehe            */
     BYTE  bi[40 + 1024];                /* BITMAPINFO fuer StretchDIBits  */
     WORD  sbuf;                         /* vergroessertes Band (paint_sc) */
-    WORD  cvsel;                        /* Cinepak: CV_NS x (v4, v1)      */
+    WORD  ccs;                          /* MS Video 1: Farbspeicher (c555) */
+    WORD  cvsel[CV_NS];                 /* Cinepak: (v4, v1) je Streifen  */
     char  title[80];
     char  path[128];
     BYTE  abuf[ABUF];
@@ -338,9 +346,9 @@ static WORD movi_scan(DWORD p, DWORD end, int vs, int as, WORD tmp)
 static int fb_alloc(void)
 {
     WORD k, y, n;
-    if ((DWORD)A->w * A->bpp > 0x7FFFUL * 8 || !A->h || A->h > 4096)
+    if (!A->w || (DWORD)A->w * A->px > 0x7FFFUL || !A->h || A->h > 4096)
         return 0;
-    A->stride = (WORD)((((DWORD)A->w * A->bpp + 31) >> 5) << 2);
+    A->stride = (A->w * A->px + 3) & ~3;
     A->rpb = RBMAX / A->stride;
     A->nband = (A->h + A->rpb - 1) / A->rpb;
     if (A->nband > NBAND || (A->rowsel = seg_new(A->h * 4)) == 0)
@@ -354,6 +362,75 @@ static int fb_alloc(void)
     for (y = 0; y < A->h; y++)
         ROW(y) = (BYTE FAR *)MKFP(A->band[y / A->rpb], (y % A->rpb) * A->stride);
     return 1;
+}
+
+static void fb_free(void)
+{
+    WORD k;
+    for (k = 0; k < NBAND; k++)
+        if (A->band[k]) {
+            seg_del(A->band[k]);
+            A->band[k] = 0;
+        }
+    if (A->rowsel)
+        seg_del(A->rowsel);
+    A->rowsel = 0;
+    for (k = 0; k < CV_NS; k++)
+        if (A->cvsel[k]) {
+            seg_del(A->cvsel[k]);
+            A->cvsel[k] = 0;
+        }
+}
+/* Punktwerte gelten nur fuer das Format, mit dem sie gerechnet wurden */
+static void vf_set(void)
+{
+    BYTE id[4];
+    WORD i;
+    A->vf = gdi_vfmt();
+    if (A->ccs)
+        fmemset(MKFP(A->ccs, 0), 0, CCN * 2);
+    A->px = A->vf & 7;
+    if (A->px == 1)
+        for (i = 0; i < 256; i++) {
+            id[0] = (BYTE)i;
+            gdi_vrgb(id, A->pal + i * 3, 1);
+        }
+}
+static void remap(WORD sel, WORD n, const BYTE FAR *m)
+{
+    BYTE FAR *p = MKFP(sel, 0);
+    while (n--) {
+        *p = m[*p];
+        p++;
+    }
+}
+static void show(DWORD f);
+/* vor dem Zeichnen: hat sich das Format geaendert? Neue Systempalette:
+   Puffer und Buecher auf die naechsten Farben umschreiben; andere
+   Farbtiefe: neu anlegen und ab dem Schluesselbild dekodieren */
+static void vf_check(void)
+{
+    static BYTE __far m[256];
+    DWORD c = A->cur;
+    WORD k;
+    if (!A->vf || A->vf == gdi_vfmt())
+        return;
+    if (A->px == 1 && (gdi_vfmt() & 7) == 1) {
+        gdi_vpx(A->pal, m, 256);
+        for (k = 0; k < A->nband; k++)
+            remap(A->band[k], (k + 1 < A->nband ? A->rpb : A->h - k * A->rpb) * A->stride, m);
+        for (k = 0; k < CV_NS; k++)
+            if (A->cvsel[k])
+                remap(A->cvsel[k], 2 * CV_BOOK, m);
+        vf_set();
+        return;
+    }
+    fb_free();
+    vf_set();
+    A->nofb = !fb_alloc();
+    A->cur = NONE;
+    if (c != NONE)
+        show(c);
 }
 
 /* RLE8 (BI_RLE8): Laeufe, Zeilenende, Ende, Sprung, unverdichtete Folgen */
@@ -458,18 +535,37 @@ static void rgb555(BYTE FAR *d, WORD c)
     d[1] = (BYTE)((g << 3) | (g >> 2));
     d[2] = (BYTE)((r << 3) | (r >> 2));
 }
+/* Farbe c (RGB 555) als Punktwert nach o (schreibt 4 Byte): die zuletzt
+   gebrauchten Farben liegen in A->ccs (1024 Kennungen c + 1, dann die
+   Werte) - ein Block hat bis acht, und die Suche in der Palette kostet
+   auf dem 386 mehr als das Schreiben des Blocks */
+static void c555(BYTE FAR *o, WORD c)
+{
+    WORD FAR *t = MKFP(A->ccs, 0);
+    WORD h = (c ^ (c >> 8)) & (CCN - 1);
+    DWORD FAR *v = (DWORD FAR *)(t + CCN) + h;
+    if (t[h] != c + 1) {
+        BYTE b[3];
+        rgb555(b, c);
+        gdi_vpx(b, (BYTE FAR *)v, 1);
+        t[h] = c + 1;
+    }
+    *(DWORD FAR *)o = *v;
+}
 static void d_cram16(const BYTE FAR *s, WORD n)
 {
+    static const WORD __far m2[4] = { 0, 0x00FF, 0xFF00, 0xFFFF };
     const BYTE FAR *e = s + n;
-    WORD bw = A->w >> 2, bh = A->h >> 2, bx, by, skip = 0, px, py, fl, k;
-    BYTE c[8][3];
+    WORD bw = A->w >> 2, bh = A->h >> 2, bx, by, skip = 0, i, py, fl, k, px = A->px;
+    WORD b0 = 0, b1 = 0, x0 = 0, x1 = 0;
+    BYTE v[8 * 4 + 4];                  /* Farben des Blocks              */
     for (by = 0; by < bh; by++) {
         BYTE FAR *r[4];
         for (py = 0; py < 4; py++)
             r[py] = ROW(by * 4 + py);
         for (bx = 0; bx < bw; bx++) {
             BYTE a, b;
-            WORD x = bx * 12;
+            WORD x = bx * 4 * px;
             if (skip) {
                 skip--;
                 continue;
@@ -483,30 +579,51 @@ static void d_cram16(const BYTE FAR *s, WORD n)
                 skip = ((WORD)(b - 0x84) << 8) + a - 1;
                 continue;
             }
+            k = 1;
             if (b < 0x80) {
-                int eight;
                 if (s + 4 > e)
                     return;
-                eight = (s[1] & 0x80) != 0;
-                if (eight && s + 16 > e)
+                k = (s[1] & 0x80) ? 8 : 2;
+                if (k == 8 && s + 16 > e)
                     return;
-                for (k = 0; k < (eight ? 8u : 2u); k++, s += 2)
-                    rgb555(c[k], *(const WORD FAR *)s & 0x7FFF);
+                for (i = 0; i < k; i++, s += 2)
+                    c555(v + i * px, *(const WORD FAR *)s & 0x7FFF);
                 fl = ((WORD)b << 8) | a;
-                for (py = 0; py < 4; py++)
-                    for (px = 0; px < 4; px++, fl >>= 1) {
-                        WORD q = eight ? ((py & 2) << 1) + (px & 2) : 0;
-                        BYTE FAR *d = r[py] + x + px * 3;
-                        const BYTE FAR *f = c[(fl & 1) ? q : q + 1];
-                        d[0] = f[0]; d[1] = f[1]; d[2] = f[2];
-                    }
             } else {
-                rgb555(c[0], ((WORD)b << 8) | a);
-                for (py = 0; py < 4; py++)
-                    for (px = 0; px < 4; px++) {
-                        BYTE FAR *d = r[py] + x + px * 3;
-                        d[0] = c[0][0]; d[1] = c[0][1]; d[2] = c[0][2];
+                c555(v, (((WORD)b << 8) | a) & 0x7FFF);
+                fl = 0xFFFF;
+            }
+            /* Farbe je Punkt: Paar des Viertels (acht Farben), Bit = erste */
+            for (py = 0; py < 4; py++) {
+                BYTE FAR *d = r[py] + x;
+                WORD q0 = k == 8 ? (py & 2) << 1 : 0, q1 = k == 8 ? q0 + 2 : q0;
+                if (px == 1) {          /* je zwei Punkte ueber eine Maske */
+                    if (!py || (py == 2 && k == 8)) {
+                        b1 = b0 = v[q0 + 1] | ((WORD)v[q0 + 1] << 8);
+                        x1 = x0 = (v[q0] | ((WORD)v[q0] << 8)) ^ b0;
+                        if (k == 8) {
+                            b1 = v[q1 + 1] | ((WORD)v[q1 + 1] << 8);
+                            x1 = (v[q1] | ((WORD)v[q1] << 8)) ^ b1;
+                        }
                     }
+                    ((WORD FAR *)d)[0] = b0 ^ (x0 & m2[(WORD)fl & 3]);
+                    ((WORD FAR *)d)[1] = b1 ^ (x1 & m2[((WORD)fl >> 2) & 3]);
+                } else if (px == 2) {
+                    WORD FAR *o = (WORD FAR *)d;
+                    const WORD FAR *f = (const WORD FAR *)v;
+                    o[0] = f[(fl & 1) ? q0 : q0 + 1];
+                    o[1] = f[(fl & 2) ? q0 : q0 + 1];
+                    o[2] = f[(fl & 4) ? q1 : q1 + 1];
+                    o[3] = f[(fl & 8) ? q1 : q1 + 1];
+                } else {
+                    DWORD FAR *o = (DWORD FAR *)d;
+                    const DWORD FAR *f = (const DWORD FAR *)v;
+                    o[0] = f[(fl & 1) ? q0 : q0 + 1];
+                    o[1] = f[(fl & 2) ? q0 : q0 + 1];
+                    o[2] = f[(fl & 4) ? q1 : q1 + 1];
+                    o[3] = f[(fl & 8) ? q1 : q1 + 1];
+                }
+                fl >>= 4;
             }
         }
     }
@@ -526,18 +643,24 @@ static void d_cram16(const BYTE FAR *s, WORD n)
 static WORD rb16(const BYTE FAR *p) { return ((WORD)p[0] << 8) | p[1]; }
 static DWORD rb24(const BYTE FAR *p) { return ((DWORD)p[0] << 16) | ((WORD)p[1] << 8) | p[2]; }
 static BYTE clip8(int v) { return (BYTE)(v < 0 ? 0 : v > 255 ? 255 : v); }
-static BYTE FAR *cv_book(WORD st, int v1)
+static BYTE FAR *cv_book(WORD st, int v1)       /* 0 = kein Speicher       */
 {
     if (st >= CV_NS)
         st = CV_NS - 1;
-    return (BYTE FAR *)MKFP(A->cvsel, (st * 2 + v1) * CV_BOOK);
+    if (!A->cvsel[st]) {
+        if ((A->cvsel[st] = seg_new(2 * CV_BOOK)) == 0)
+            return 0;
+        fmemset(MKFP(A->cvsel[st], 0), 0, 2 * CV_BOOK);
+    }
+    return (BYTE FAR *)MKFP(A->cvsel[st], v1 * CV_BOOK);
 }
 static void cv_books(BYTE FAR *cb, BYTE id, const BYTE FAR *s, const BYTE FAR *e)
 {
-    WORD i, k, n = (id & 4) ? 4 : 6;
+    WORD i, k, n = (id & 4) ? 4 : 6, ent = CV_ENT;
     DWORD fl = 0, m = 0;
+    BYTE c[12];
     int u, v;
-    for (i = 0; i < 256; i++, cb += CV_ENT) {
+    for (i = 0; i < 256; i++, cb += ent) {
         if ((id & 1) && !(m >>= 1)) {
             if (s + 4 > e)
                 return;
@@ -556,48 +679,83 @@ static void cv_books(BYTE FAR *cb, BYTE id, const BYTE FAR *s, const BYTE FAR *e
             v = n == 6 ? (signed char)s[5] : 0;
             for (k = 0; k < 4; k++) {
                 int y = s[k];
-                cb[k * 3 + 2] = clip8(y + 2 * v);
-                cb[k * 3 + 1] = clip8(y - u / 2 - v);
-                cb[k * 3]     = clip8(y + 2 * u);
+                c[k * 3 + 2] = clip8(y + 2 * v);
+                c[k * 3 + 1] = clip8(y - u / 2 - v);
+                c[k * 3]     = clip8(y + 2 * u);
             }
+            gdi_vpx(c, cb, 4);
         }
         s += n;
     }
 }
-/* 4x4-Block an x der Zeilen r[0..3] (oben zuerst; 0 = ausserhalb):
-   q[k] zeigt auf die Farbe des Punkts k (Zeile fuer Zeile) */
-static void cv_put(BYTE FAR * FAR *r, WORD x, const BYTE FAR * FAR *q, WORD px)
+/* 4x4-Block an x der Zeilen r[0..3] (oben zuerst). v1: jeder der vier
+   Punkte von c 2x2 gross; v4: vier Eintraege c[0..3] je 2x2 */
+static void cv_v1(BYTE FAR * FAR *r, WORD x, const BYTE FAR *c, WORD px)
 {
-    WORD dy, dx, n = A->w - x;
-    if (n > 4)
-        n = 4;
-    for (dy = 0; dy < 4; dy++, q += 4) {
-        BYTE FAR *d = r[dy];
-        if (!d)
-            continue;
-        d += x * px;
-        if (px == 3)
-            for (dx = 0; dx < n; dx++, d += 3) {
-                const BYTE FAR *c = q[dx];
-                d[0] = c[0]; d[1] = c[1]; d[2] = c[2];
-            }
-        else
-            for (dx = 0; dx < n; dx++)
-                d[dx] = q[dx][0];
+    WORD k;
+    for (k = 0; k < 4; k += 2, c += 2 * px)
+        if (px == 1) {
+            WORD a = c[0] | ((WORD)c[0] << 8), b = c[1] | ((WORD)c[1] << 8);
+            WORD FAR *d = (WORD FAR *)(r[k] + x);
+            d[0] = a; d[1] = b;
+            d = (WORD FAR *)(r[k + 1] + x);
+            d[0] = a; d[1] = b;
+        } else if (px == 2) {
+            WORD a = ((const WORD FAR *)c)[0], b = ((const WORD FAR *)c)[1];
+            WORD FAR *d = (WORD FAR *)(r[k] + x * 2);
+            d[0] = a; d[1] = a; d[2] = b; d[3] = b;
+            d = (WORD FAR *)(r[k + 1] + x * 2);
+            d[0] = a; d[1] = a; d[2] = b; d[3] = b;
+        } else {
+            DWORD a = ((const DWORD FAR *)c)[0], b = ((const DWORD FAR *)c)[1];
+            DWORD FAR *d = (DWORD FAR *)(r[k] + x * 4);
+            d[0] = a; d[1] = a; d[2] = b; d[3] = b;
+            d = (DWORD FAR *)(r[k + 1] + x * 4);
+            d[0] = a; d[1] = a; d[2] = b; d[3] = b;
+        }
+}
+static void cv_v4(BYTE FAR * FAR *r, WORD x, const BYTE FAR * FAR *c, WORD px)
+{
+    WORD k;
+    x *= px;
+    for (k = 0; k < 4; k++) {
+        const BYTE FAR *s = c[k];
+        BYTE FAR *d = r[k & 2] + x + (k & 1) * 2 * px, FAR *f = r[(k & 2) + 1] + x + (k & 1) * 2 * px;
+        if (px == 1) {
+            *(WORD FAR *)d = *(const WORD FAR *)s;
+            *(WORD FAR *)f = *(const WORD FAR *)(s + 2);
+        } else if (px == 2) {
+            *(DWORD FAR *)d = *(const DWORD FAR *)s;
+            *(DWORD FAR *)f = *(const DWORD FAR *)(s + 4);
+        } else {
+            ((DWORD FAR *)d)[0] = ((const DWORD FAR *)s)[0];
+            ((DWORD FAR *)d)[1] = ((const DWORD FAR *)s)[1];
+            ((DWORD FAR *)f)[0] = ((const DWORD FAR *)s)[2];
+            ((DWORD FAR *)f)[1] = ((const DWORD FAR *)s)[3];
+        }
     }
 }
 static void cv_blocks(WORD st, BYTE id, const BYTE FAR *s, const BYTE FAR *e,
                       WORD x1, WORD y1, WORD x2, WORD y2)
 {
     BYTE FAR *b1 = cv_book(st, 1), FAR *b4 = cv_book(st, 0);
-    WORD x, y, k, px = A->codec == CO_CVID8 ? 1 : 3;
+    WORD x, y, k, px = A->px, ent = CV_ENT;
     DWORD fl = 0, m = 0;
-    BYTE FAR *r[4];
-    const BYTE FAR *q[16];
+    BYTE FAR *r[4], FAR *rr[4];         /* rr: Rand ueber einen Block     */
+    BYTE t[4 * 16];
+    const BYTE FAR *q[4];
+    BYTE rand;
+    if (!b1)
+        return;
+    for (k = 0; k < 4; k++)
+        rr[k] = t + k * 16;
     for (y = y1; y < y2; y += 4) {
+        rand = 0;
         for (k = 0; k < 4; k++)         /* Zeilen dieses Blockstreifens   */
-            r[k] = y + k < A->h ? ROW(A->h - 1 - (y + k)) : 0;
+            if ((r[k] = y + k < A->h ? ROW(A->h - 1 - (y + k)) : 0) == 0)
+                rand = 1;
         for (x = x1; x < x2; x += 4) {
+            BYTE am;
             if ((id & 1) && !(m >>= 1)) {
                 if (s + 4 > e)
                     return;
@@ -614,30 +772,22 @@ static void cv_blocks(WORD st, BYTE id, const BYTE FAR *s, const BYTE FAR *e,
                 s += 4;
                 m = 0x80000000UL;
             }
+            am = (BYTE)(rand || x + 4 > A->w);
             if ((id & 2) || !(fl & m)) {        /* v1: Punkt je 2x2       */
-                const BYTE FAR *c;
                 if (s + 1 > e)
                     return;
-                c = b1 + *s++ * CV_ENT;
-                q[0] = q[1] = q[4] = q[5] = c;
-                q[2] = q[3] = q[6] = q[7] = c + px;
-                q[8] = q[9] = q[12] = q[13] = c + 2 * px;
-                q[10] = q[11] = q[14] = q[15] = c + 3 * px;
+                cv_v1(am ? rr : r, am ? 0 : x, b1 + *s++ * ent, px);
             } else {                            /* v4: Eintrag je 2x2     */
-                const BYTE FAR *c;
                 if (s + 4 > e)
                     return;
-                for (k = 0; k < 4; k++) {
-                    WORD o = ((k >> 1) << 3) + ((k & 1) << 1);  /* 0 2 8 10 */
-                    c = b4 + s[k] * CV_ENT;
-                    q[o] = c;
-                    q[o + 1] = c + px;
-                    q[o + 4] = c + 2 * px;
-                    q[o + 5] = c + 3 * px;
-                }
-                s += 4;
+                for (k = 0; k < 4; k++)
+                    q[k] = b4 + *s++ * ent;
+                cv_v4(am ? rr : r, am ? 0 : x, q, px);
             }
-            cv_put(r, x, q, px);
+            if (am)                     /* nur, was im Bild liegt         */
+                for (k = 0; k < 4; k++)
+                    if (r[k])
+                        fmemcpy(r[k] + x * px, rr[k], (A->w - x < 4 ? A->w - x : 4) * px);
         }
     }
 }
@@ -667,6 +817,8 @@ static void d_cvid(const BYTE FAR *s, WORD n)
         }
         if (x2 > A->w) x2 = A->w;
         if (y2 > A->h + 3) y2 = A->h + 3;
+        if (!cv_book(i, 0))
+            return;
         if (i > 0 && i < CV_NS && !(fl & 1))
             fmemcpy(cv_book(i, 0), cv_book(i - 1, 0), 2 * CV_BOOK);
         for (c = s + 12; c + 4 <= se; ) {
@@ -696,7 +848,22 @@ static void decode(DWORD i)
     DWORD off = t[0], len = t[1] & ~KEYF;
     if (!len)                           /* leeres Stueck: Bild bleibt     */
         return;
-    if (A->codec == CO_RAW8 || A->codec == CO_RAW24) {
+    if (A->codec == CO_RAW24) {         /* ueber den Lesepuffer umrechnen */
+        WORD ls = (WORD)((((DWORD)A->w * 24 + 31) >> 5) << 2), y, k, nr = A->rbsz / ls;
+        if (len < (DWORD)ls * A->h)
+            return;
+        for (y = 0; y < A->h; y += nr) {
+            if (nr > A->h - y)
+                nr = A->h - y;
+            if (!rd(A->vfh, &A->vseek, off, A->rbuf, 0, nr * ls))
+                return;
+            for (k = 0; k < nr; k++)
+                gdi_vpx(MKFP(A->rbuf, k * ls), ROW(y + k), A->w);
+            off += (DWORD)nr * ls;
+        }
+        return;
+    }
+    if (A->codec == CO_RAW8) {
         WORD k, nr;
         if (len < (DWORD)A->stride * A->h)
             return;
@@ -728,7 +895,7 @@ static int is_key(DWORD i)
 static void show(DWORD f)
 {
     DWORD k, i;
-    if (!A->nf)
+    if (!A->nf || A->nofb)
         return;
     if (f >= A->nf)
         f = A->nf - 1;
@@ -761,17 +928,16 @@ static void out_rect(RECT FAR *d)       /* Ziel: x, y, Breite, Hoehe      */
         d->bottom = A->h;
     }
 }
-/* Ziel anders gross als das Bild: selbst strecken (naechster Punkt) und
-   Band fuer Band 1:1 ausgeben. StretchBlt der GDI rechnet jeden Punkt
-   einzeln - 320x240 brauchte in QEMU 300 ms je Bild, auf dem 386 (86Box)
-   ueber 10 s; so kostet es nur das Kopieren. */
-#define SC_MAXW 1024
-#define SC_MAXH 768
+/* Ziel ohne den schnellen Weg (Drucker, einfarbige oder fremde Bitmap aus
+   MCI_UPDATE): selbst strecken (naechster Punkt) und in Baendern als DIB
+   ausgeben, Punktwerte dafuer zurueck nach B-G-R */
+#define SC_MAXW 1600
+#define SC_MAXH 1200
 static void paint_sc(HDC hd, const RECT FAR *d)
 {
     static WORD __far xs[SC_MAXW];      /* Quellbyte je Zielpunkt         */
     WORD DW = (WORD)d->right, DH = (WORD)d->bottom, bp = A->bpp >> 3;
-    WORD st, nr, r0, r, x, y, acc;
+    WORD st, nr, r0, r, x, y, acc, lb = 0, ly = 0xFFFF;
     DWORD FAR *hh = (DWORD FAR *)(A->bi + 8);
     DWORD FAR *ww = (DWORD FAR *)(A->bi + 4);
     BYTE FAR *b;
@@ -779,6 +945,8 @@ static void paint_sc(HDC hd, const RECT FAR *d)
         return;
     st = (WORD)((((DWORD)DW * A->bpp + 31) >> 5) << 2);
     if (!A->sbuf && (A->sbuf = seg_new(RBMAX)) == 0)
+        return;
+    if (A->vf && (lb = seg_new(A->w * 3)) == 0)
         return;
     for (x = 0, y = 0, acc = 0; x < DW; x++) {     /* x -> Quellspalte y */
         xs[x] = y * bp;
@@ -796,6 +964,12 @@ static void paint_sc(HDC hd, const RECT FAR *d)
         for (r = 0; r < n; r++) {
             const BYTE FAR *q = ROW(y);
             b = (BYTE FAR *)MKFP(A->sbuf, r * st);
+            if (lb) {
+                if (y != ly)
+                    gdi_vrgb(q, MKFP(lb, 0), A->w);
+                ly = y;
+                q = MKFP(lb, 0);
+            }
             if (bp == 1)
                 for (x = 0; x < DW; x++)
                     b[x] = q[xs[x]];
@@ -815,28 +989,22 @@ static void paint_sc(HDC hd, const RECT FAR *d)
     }
     *ww = A->w;
     *hh = A->h;
+    if (lb)
+        seg_del(lb);
 }
 static void paint(HDC hd, const RECT FAR *d)
 {
-    WORD k, nr, op = 0;
-    DWORD FAR *hh = (DWORD FAR *)(A->bi + 8);
+    WORD op = 0;
+    vf_check();
     if (A->cur == NONE)
         show(A->pos);
     if (A->hpal) {                      /* wie MCIAVI: Farben des Films   */
         op = SelectPalette(hd, A->hpal, 0);
         RealizePalette(hd);
     }
-    if ((WORD)d->right != A->w || (WORD)d->bottom != A->h) {
-        if (d->right > 0 && d->bottom > 0)
-            paint_sc(hd, d);
-    } else
-        for (k = 0; k < A->nband; k++) {    /* 1:1, Baender von unten     */
-            nr = k + 1 < A->nband ? A->rpb : A->h - k * A->rpb;
-            *hh = nr;
-            StretchDIBits(hd, d->left, d->top + (short)(A->h - k * A->rpb - nr), A->w, nr,
-                          0, 0, A->w, nr, MKFP(A->band[k], 0), A->bi, 0, SRCCOPY);
-        }
-    *hh = A->h;
+    if (!A->nofb && d->right > 0 && d->bottom > 0 &&
+        !gdi_video(hd, d, A->w, A->h, (BYTE FAR * FAR *)MKFP(A->rowsel, 0), A->vf ? 0 : A->bi))
+        paint_sc(hd, d);
     if (op)
         SelectPalette(hd, op, 0);
 }
@@ -917,19 +1085,15 @@ void av_close(void)
         if (A->vt[k]) seg_del(A->vt[k]);
         if (A->at[k]) seg_del(A->at[k]);
     }
-    for (k = 0; k < NBAND; k++)
-        if (A->band[k])
-            seg_del(A->band[k]);
-    if (A->rowsel)
-        seg_del(A->rowsel);
+    fb_free();
+    if (A->ccs)
+        seg_del(A->ccs);
     if (A->hpal)
         DeleteObject(A->hpal);
     if (A->rbuf)
         seg_del(A->rbuf);
     if (A->sbuf)
         seg_del(A->sbuf);
-    if (A->cvsel)
-        seg_del(A->cvsel);
     seg_del(av_sel);
     av_sel = 0;
 }
@@ -991,13 +1155,9 @@ WORD av_open(LPCSTR path, DWORD style, int use_style, HWND parent)
         goto fail;
     }
     A->bpp = A->codec == CO_RAW24 || A->codec == CO_CRAM16 || A->codec == CO_CVID ? 24 : 8;
-    if (A->codec == CO_CVID || A->codec == CO_CVID8) {
-        if ((A->cvsel = seg_new(CV_NS * 2 * CV_BOOK)) == 0) {
-            r = MCIERR_OUT_OF_MEMORY;
-            goto fail;
-        }
-        fmemset(MKFP(A->cvsel, 0), 0, CV_NS * 2 * CV_BOOK);
-    }
+    A->px = 1;
+    if (A->bpp == 24)                   /* gleich als Punktwerte          */
+        vf_set();
     /* fuer StretchDIBits: unverdichtet mit der eigenen Bittiefe */
     *(WORD FAR *)(A->bi + 14) = A->bpp;
     *(DWORD FAR *)(A->bi + 16) = 0;
@@ -1033,11 +1193,13 @@ WORD av_open(LPCSTR path, DWORD style, int use_style, HWND parent)
         if ((ent(A->vt, i)[1] & ~KEYF) > maxv)
             maxv = ent(A->vt, i)[1] & ~KEYF;
     A->rbsz = maxv > RBMAX ? RBMAX : maxv < 16 ? 16 : (WORD)maxv;
-    if (!fb_alloc() || (A->codec != CO_RAW8 && A->codec != CO_RAW24 &&
-                        (A->rbuf = seg_new(A->rbsz)) == 0)) {
+    if (A->w > 10000 || !fb_alloc() || (A->codec != CO_RAW8 && (A->rbuf = seg_new(A->rbsz)) == 0) ||
+        (A->codec == CO_CRAM16 && (A->ccs = seg_new(CCN * 6)) == 0)) {
         r = MCIERR_OUT_OF_MEMORY;
         goto fail;
     }
+    if (A->ccs)
+        fmemset(MKFP(A->ccs, 0), 0, CCN * 2);
     if (A->bpp == 8 && gdi_paldev()) {  /* LOGPALETTE aus der Farbtabelle */
         BYTE FAR *lp = MKFP(tmp, 0);
         const BYTE FAR *ct = A->bi + 40;

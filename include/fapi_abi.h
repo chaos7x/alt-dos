@@ -803,7 +803,7 @@ struct fapi_devioctl {
    vertraeglich - die Oberflaeche nimmt den Treiber dann nicht. */
 #define DDI_DISPLAY         "DISPLAY$"
 #define DDI_VER_MAJ         1
-#define DDI_VER_MIN         0
+#define DDI_VER_MIN         1           /* 1: DDI_ROWS                    */
 #define DDI_VERSION         (DDI_VER_MAJ << 8 | DDI_VER_MIN)
 #define DDI_INFO            0       /* -> buf: struct ddi_info (len 4: nur
                                        dev/rev wie bis 17.12.2026) -
@@ -819,6 +819,8 @@ struct fapi_devioctl {
                                        Treiber merkt sich beides auch
                                        hinten und stellt es beim
                                        Zurueckholen selbst her (DRV_GFX) */
+#define DDI_ROWS           10       /* buf: struct ddi_rows - Zeilen
+                                       verdoppeln (ab 1.1)                */
 /* vorgesehen, noch kein Treiber (FAPI_ERROR, Faehigkeitsbit fehlt):
    6 Strecken, 7 Musterfuellung 8x8, 8 einfarbige Bitmap aufziehen
    (Text), 9 Linie - Strukturen kommen mit dem ersten Treiber */
@@ -830,6 +832,7 @@ struct fapi_devioctl {
 #define DDIC_PATTERN    0x0020      /* vorgesehen                         */
 #define DDIC_MONO       0x0040      /* vorgesehen                         */
 #define DDIC_LINE       0x0080      /* vorgesehen                         */
+#define DDIC_ROWS       0x0100      /* DDI_ROWS                           */
 #define DDIB_8          0x0001      /* Farbtiefen (ddi_info.bpps)         */
 #define DDIB_15         0x0002
 #define DDIB_16         0x0004
@@ -868,6 +871,14 @@ struct ddi_fill {
 };
 struct ddi_copy {
     unsigned short sx, sy, dx, dy, w, h;
+};
+/* gestreckte Bilder: im Rechteck x, y, w, h bekommt jede Zeile y + i, deren
+   Bit i (Byte i / 8, Bit i % 8) gesetzt ist, den Inhalt der Zeile darueber -
+   von oben nach unten, also auch mehrfach. Bit 0 ist immer 0. Laenge des
+   Puffers: 8 + (h + 7) / 8 */
+struct ddi_rows {
+    unsigned short x, y, w, h;
+    unsigned char  bits[1];
 };
 /* alte Namen (bis 17.12.2026), gleiche Nummern und Strukturen */
 #define MGA_INFO            DDI_INFO

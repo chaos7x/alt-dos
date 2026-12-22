@@ -300,6 +300,7 @@ extern HDC   __far pal_cur;
 DWORD pal_def(BYTE i);                              /* gdi.c: feste Palette */
 void  gdi_dac(WORD f, WORD n);                      /* gdi.c: DAC laden    */
 void  pal_clear(void);
+void  pal_touch(void);                  /* Paletteneintraege geaendert  */
 BYTE  pal_near(DWORD rgb);
 WORD  pal_map(WORD j, WORD k);
 WORD  pal_realize(WORD j, BYTE FAR *e, WORD n, BYTE bg);
@@ -345,6 +346,11 @@ extern BYTE lm_note;                        /* main.c: Hinweis 16 Farben */
 WORD gdi_bpp(void);                         /* Bit je Punkt der Anzeige */
 int  gdi_mode(WORD bits, WORD w, WORD h);     /* Anzeige wechseln (4/8/16 Bit) */
 void gdi_done(void);
+WORD gdi_vfmt(void);                             /* Bilder: Format des Geraets */
+void gdi_vpx(const BYTE FAR *bgr, BYTE FAR *o, WORD n);  /* B-G-R -> Punktwerte */
+void gdi_vrgb(const BYTE FAR *p, BYTE FAR *bgr, WORD n); /* und zurueck          */
+int  gdi_video(HDC h, const RECT FAR *r, WORD w, WORD hh, BYTE FAR * FAR *rows,
+               const BYTE FAR *bi);
 void gdi_flush(void);                            /* Schatten -> Karte  */
 void gdi_dsflush(void);                          /* DIB-Abschnitte: Bitmap -> Bits */
 void gdi_cursor(short x, short y);

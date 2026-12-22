@@ -427,33 +427,60 @@ QEMU `MMTEST A`/`V` 0 Fehler.
 
 ### Schnellere Ausgabe (6.7/5.7)
 
-Vorgemerkt (Karte des Nutzers, 22.12.2026, „Vormerken für 6.7“;
-begonnen wird nach der Freigabe von 6.6, `docs/FAHRPLAN.md` Schritt 5).
-Eng verwandt: „GUI ohne Schattenbild ab 256 Farben“ (`docs/FAHRPLAN.md`,
-`docs/OPTIMIERUNG.md` A9) – beides schreibt direkt in den Grafikspeicher,
-Messungen und Wege mit Beschleuniger gemeinsam planen.
-Heute macht der Prozessor alles: entpacken, Farben umrechnen und jedes
-Bild über StretchDIBits (Bitmap anlegen, füllen, StretchBlt) in den
-Grafikspeicher schieben. In True Color sind das vier Byte je Punkt; mit
-256 Farben oder High Color und dem Video in Originalgröße geht es
-deutlich flotter. Gemessen (86Box 386DX/40, 16 Farben, `MMTEST T`):
-160×120 mit 8 Bit 187 ms, mit 24 Bit 664 ms je Bild.
+Umgesetzt 22.12.2026 auf `main` und `5.x` (Auftrag des Nutzers; 6.6 und
+5.6 bleiben unberührt). Zeit je Bild für Vergrößern, Farbumrechnung und
+Ausgabe, ohne Entpacken (386: 35 ms, 286: 176 ms, P3B-F: 3 ms):
 
-1. **Direkt in den Grafikspeicher**: DIB-Zeilen ohne Umweg über eine
-   Bitmap schreiben – in 16 Farben in die vier Ebenen (B12,
-   `docs/OPTIMIERUNG.md`), in 256 Farben, High und True Color Zeile für
-   Zeile ins Bildfenster. Entspricht dem, was unter Windows 3.1 später
-   DCI brachte.
-2. **Die Karte arbeiten lassen**: Vergrößern und Farbumrechnung (YUV,
-   Skalierer, Overlay) als neue Fähigkeit im Grafik-DDI
-   (`docs/DDI.md`). Offen und nicht geprüft: ob Matrox Millennium
-   (`MGA.SYS`) und S3 Trio3D das mit unseren Treibern hergeben; für den
-   Trio3D gibt es noch keinen eigenen Treiber.
+| Rechner (86Box) | Film | Größe | vorher | jetzt |
+|---|---|---|---|---|
+| P3B-F, PII/233, Millennium, 1024×768 True Color | MS Video 1, 16 Bit | 320×240 | 154 ms | 4 ms |
+| | | 640×480 | 625 ms | 17 ms |
+| 386DX/40, ET4000/W32i, 640×480×256 | MS Video 1, 8 Bit | 160×120 | 504 ms | 11 ms |
+| | | 320×240 | 2229 ms | 40 ms |
+| | | 640×400 | 7399 ms | 86 ms |
+| 386DX/40, Cirrus GD5434, 640×480×256 | derselbe | 160×120 / 320×240 / 640×400 | – | 10 / 41 / 88 ms |
+| 286/25 (SCAT), 640×480×16, Zweig `5.x` | derselbe | 160×120 | 2300 ms | 109 ms |
+| | | 320×240 | 10,4 s | 275 ms |
+| | | 640×400 | 34,6 s | 609 ms |
 
-Ziel sind **6.7 und 5.7** (Wunsch des Nutzers, 22.12.2026). Dazu
-gehören außer Millennium und S3 auch **Tseng ET4000/W32 (`W32.SYS`)
-und Cirrus (`CIRRUS.SYS`)** – sie laufen auf 5.x und 6.x zugleich.
-Füllen, Kopieren und Mauszeiger in Hardware haben sie schon; was ihre
-Chips beim Vergrößern und Farbumrechnen können, ist noch zu prüfen.
-Stufe 1 bleibt 286-Code, damit sie nach 5.7 zurückgeht.
+Vorher ging jedes Bild über StretchDIBits: Bitmap anlegen, füllen,
+Punkt für Punkt strecken, kopieren.
 
+1. **Ohne Umweg in den Grafikspeicher** (`gui/gdi.c` `gdi_video`,
+   `vid_out`): Zeile für Zeile umrechnen, strecken (nächster Punkt, wie
+   bisher) und schreiben, in 16 Farben gleich in die vier Ebenen. Die
+   Zeilenroutinen stehen in `gui/gcrt.asm` (`vr_map`, `vr_24`, `vr_sc`,
+   `vr_pl`, 286-Code; `vr_pl` setzt zwei Punkte je Schritt über Tabellen
+   um). Ab 256 Farben wird das Schattenbild weiter mitgeführt.
+   Filme ohne Palette entpackt `gui/avi.c` gleich in Punktwerte des
+   Bildschirms (Cinepak-Bücher und MS-Video-1-Farben je einmal
+   umgerechnet statt je Punkt). Andere Ziele (Drucker, Speicher-DCs mit
+   einer Ebene) nehmen den alten Weg. StretchDIBits 1:1 mit SRCCOPY und
+   ungepackten Bits geht denselben Weg (`vid_dib`), davon haben auch
+   DrawDib (MSVIDEO) und andere Programme etwas.
+2. **Die Karte arbeiten lassen**: Beim Vergrößern sind viele Zeilen
+   gleich. Die GUI schreibt nur die verschiedenen, die Karte verdoppelt
+   den Rest (`DDI_ROWS`, `docs/DDI.md`, Grafik-DDI 1.1): `MGA.SYS`,
+   `W32.SYS`, `CIRRUS.SYS`. Auf dem 386DX/40 spart das bei 640×400 noch
+   einmal 40 % (145 -> 86 ms).
+   Mehr geben die Karten nach heutigem Stand nicht her: Für ET4000/W32
+   und GD5434 ist kein nutzbarer Skalierer mit Farbumrechnung belegt; für die Millennium
+   bildet 86Box einen nach (ILOAD_SCALE), ob ihn die echte 2064W so
+   kann, ist ungeklärt. Er würde zudem das Schattenbild umgehen und
+   bei 17 ms je Vollbild kaum noch etwas bringen. S3 Trio3D: kein
+   eigener Treiber, läuft über Stufe 1.
+
+Auf dem 286 bremst jetzt das Rechnen, nicht mehr die Karte: 160×120
+schafft rund 3–4 Bilder/s (vorher 0,4), davon ist Entpacken der größere Teil.
+
+Lehren: `pal_realize` lief bei jedem Bild durch, auch ohne Wirkung –
+`gui/pal.c` merkt sich das jetzt (`pal_touch` macht es ungültig). Die
+Millennium darf beim Verdoppeln nicht je Zeile warten (20 -> 85 ms),
+nur auf Platz in der Warteschlange. Zeilen im Bildspeicher über die
+VGA-Latches zu verdoppeln brachte in 16 Farben nichts.
+
+**Prüfung**: Bilder alt/neu in QEMU punktgleich (16, 256 Farben, High
+und True Color; Standbilder in drei Größen), RUNALL mit 16 und 256 Farben
+(13 Protokolle) unverändert, `MMTEST AVI`, `V` und `T` 0 Fehler; 86Box:
+P3B-F mit Millennium, 386DX/40 mit ET4000/W32i und Cirrus GD5434 (beide
+Bilder gleich), 286/25 mit VGA.

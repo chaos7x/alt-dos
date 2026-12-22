@@ -1323,3 +1323,225 @@ shlrow_:
         stosb
 .e:     pop     ds
         retf
+
+; ---- Bilder ohne Umweg (gdi.c vid_out, docs/MULTIMEDIA.md) -------------
+; void vr_map(src, dst, n, px): n Nummern ueber die Tabelle bei ES:0 (px =
+; Byte je Eintrag, 1/2/4) in Punktwerte. DS:SI (DX = DS) Quelle, ES:DI
+; Ziel, CX = n > 0, AX = px
+global vr_map_
+vr_map_:
+        push    ds
+        mov     ds, dx
+        cld
+        xor     bx, bx
+        cmp     al, 2
+        ja      .d
+        je      .w
+.b:     mov     bl, [si]
+        inc     si
+        mov     al, [es:bx]
+        stosb
+        dec     cx
+        jnz     .b
+        pop     ds
+        retf
+.w:     mov     bl, [si]
+        inc     si
+        shl     bx, 1
+        mov     ax, [es:bx]
+        stosw
+        xor     bh, bh
+        dec     cx
+        jnz     .w
+        pop     ds
+        retf
+.d:     mov     bl, [si]
+        inc     si
+        shl     bx, 2
+        mov     ax, [es:bx]
+        stosw
+        mov     ax, [es:bx+2]
+        stosw
+        xor     bh, bh
+        dec     cx
+        jnz     .d
+        pop     ds
+        retf
+
+; void vr_24(src, dst, n, fmt): n Punkte B-G-R nach 5-6-5 (fmt 2), 5-5-5
+; (12h) oder x-R-G-B (4). Register wie vr_map
+global vr_24_
+vr_24_:
+        push    ds
+        mov     ds, dx
+        cld
+        mov     bx, cx
+        cmp     al, 4
+        je      .d
+        mov     cl, 5
+        mov     ch, 0FCh
+        cmp     al, 2
+        je      .w
+        mov     cl, 6                   ; 5-5-5
+        mov     ch, 0F8h
+.w:     lodsw                           ; b, g
+        mov     dx, ax
+        shr     dl, 3
+        lodsb                           ; r
+        and     ax, 00F8h
+        xchg    al, ah
+        cmp     cl, 6
+        jne     .h
+        shr     ax, 1
+.h:     or      al, dl
+        and     dh, ch
+        xor     dl, dl
+        shr     dx, cl
+        or      ax, dx
+        stosw
+        dec     bx
+        jnz     .w
+        pop     ds
+        retf
+.d:     movsw
+        lodsb
+        xor     ah, ah
+        stosw
+        dec     bx
+        jnz     .d
+        pop     ds
+        retf
+
+; void vr_sc(struct vr_s FAR *p): Zeile strecken oder stauchen (naechster
+; Punkt; Schrittweite 16.16). DX:BX -> Quelle, Ziel (je Offset, Segment),
+; Punkte n > 0, Schritt ganz/Bruch, Anfangsbruch, Byte je Punkt
+global vr_sc_
+vr_sc_:
+        push    ds
+        push    es
+        push    bp
+        push    si
+        push    di
+        mov     ds, dx
+        cld
+        les     di, [bx+4]
+        mov     cx, [bx+8]
+        mov     bp, [bx+10]
+        mov     dx, [bx+12]
+        mov     al, [bx+16]
+        push    word [bx+14]
+        lds     si, [bx]
+        pop     bx                      ; Bruch
+        cmp     al, 2
+        ja      .d
+        je      .w
+        or      bp, bp                  ; genau doppelt?
+        jnz     .b
+        cmp     dx, 8000h
+        jne     .b
+        or      bx, bx
+        jnz     .b
+        shr     cx, 1
+        jz      .br
+.b2:    lodsb
+        mov     ah, al
+        stosw
+        dec     cx
+        jnz     .b2
+.br:    jnc     .e                      ; CF noch von SHR (DEC, LODS und
+        movsb                           ; STOS lassen es stehen)
+        jmp     .e
+.b:     mov     ah, cl
+        shr     cx, 2
+        jz      .bq
+.b4:
+%rep 4
+        mov     al, [si]
+        stosb
+        add     bx, dx
+        adc     si, bp
+%endrep
+        dec     cx
+        jnz     .b4
+.bq:    mov     cl, ah
+        and     cx, 3
+        jz      .e
+.b1:    mov     al, [si]
+        stosb
+        add     bx, dx
+        adc     si, bp
+        dec     cx
+        jnz     .b1
+        jmp     .e
+.w:     shl     bp, 1
+.w1:    mov     ax, [si]
+        stosw
+        add     bx, dx
+        sbb     ax, ax
+        shl     ax, 1
+        sub     si, ax
+        add     si, bp
+        dec     cx
+        jnz     .w1
+        jmp     .e
+.d:     shl     bp, 2
+.d1:    mov     ax, [si]
+        stosw
+        mov     ax, [si+2]
+        stosw
+        add     bx, dx
+        sbb     ax, ax
+        shl     ax, 2
+        sub     si, ax
+        add     si, bp
+        dec     cx
+        jnz     .d1
+.e:     pop     di
+        pop     si
+        pop     bp
+        pop     es
+        pop     ds
+        retf
+
+; void vr_pl(seg, src, dst, nb): 8 * nb Farbnummern (0-15) in vier Ebenen,
+; je Ebene VR_PB Byte weiter. Alles in einem Segment (DX), ab VR_TAB dort
+; die Tabellen: fuer das Punktpaar k (0-3) eines Bytes je 256 Worte fuer
+; die Ebenen 0/1 (niedriges/hohes Byte) und 256 fuer 2/3, Nummer = erster
+; Punkt * 16 + zweiter. SI Quelle, DI Ziel, CX = nb > 0
+VR_PB   equ     84
+VR_TAB  equ     2048
+global vr_pl_
+vr_pl_:
+        push    ds
+        push    bp
+        mov     ds, dx
+        cld
+.l:
+%assign k 0
+%rep 4
+        lodsw
+        shl     al, 4
+        or      al, ah
+        xor     bh, bh
+        mov     bl, al
+        add     bx, bx
+%if k = 0
+        mov     dx, [bx+VR_TAB]
+        mov     bp, [bx+VR_TAB+512]
+%else
+        or      dx, [bx+VR_TAB+k*1024]
+        or      bp, [bx+VR_TAB+k*1024+512]
+%endif
+%assign k k+1
+%endrep
+        mov     [di], dl
+        mov     [di+VR_PB], dh
+        mov     ax, bp
+        mov     [di+2*VR_PB], al
+        mov     [di+3*VR_PB], ah
+        inc     di
+        dec     cx
+        jnz     .l
+        pop     bp
+        pop     ds
+        retf

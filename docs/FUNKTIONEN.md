@@ -883,6 +883,10 @@ das jeweilige Release). `5.x` = Weiterarbeit der 286-Linie (freigegeben:
   meldet Version, Fähigkeiten und Farbtiefen. Die GUI kennt keine
   Treibernamen mehr, eine neue Karte braucht nur einen Treiber.
   Regeln und die übrigen Klassen (Platte, Netz, Drucker) in `docs/DDI.md`
+- Schnellere Videos (6.7, 22.12.2026): Bilder gehen ohne Umweg in den
+  Grafikspeicher, Matrox, ET4000/W32 und Cirrus verdoppeln beim
+  Vergrößern gleiche Zeilen selbst (`DDI_ROWS`); je Bild 20- bis 85-mal
+  schneller, Werte in `docs/MULTIMEDIA.md` „Schnellere Ausgabe“
 - GUI mit 256 Farben: Palettenverwaltung wie Windows 3.x (RealizePalette
   belegt die Hardware-Palette, AnimatePalette, PALETTEINDEX,
   SYSPAL_NOSTATIC, WM_PALETTECHANGED/WM_QUERYNEWPALETTE)
@@ -2568,9 +2572,9 @@ maßgeblich sind die Listen in build.sh):
 |---|---|
 | 1 `atdos-fd.img` | startfähig, zugleich Notfalldiskette: System, Grundwerkzeuge, SETUP, Treiber für Platten, Ton, Box und gängige Netzkarten, ISO 9660, HPFS und ext |
 | 2 `atdos-fd2.img` | DOS-Box (`\DOS\MDOS`), Zeichensätze, Packprogramme, GNU-Textwerkzeuge, SSH/SFTP, Domänenanmeldung, LOOP/PACKDISK, `\DEMO` |
-| 3 `atdos-fd3.img` | GUI.EXE, PROGMAN, NOTEPAD, Druckmodule (`.PDR`), FREEDOS.IMG und COMMAND.COM 4.0 |
+| 3 `atdos-fd3.img` | GUI.EXE, PROGMAN, Druckmodule (`.PDR`), FREEDOS.IMG und COMMAND.COM 4.0 |
 | 4 `atdos-fd4.img` | Schriften der Oberfläche, WINHELP, TASKMGR, weitere Werkzeuge (REG, SED, CURL …), weitere Netzkarten, VirtIO-Dienste, MGA |
-| 5 `atdos-fd5.img` | TCPIP und Netzprogramme, USB, exFAT, W32/CIRRUS, EMU387, PCMCIA, VNE2000, NetBIOS, OS/2-DLLs, GW-BASIC, übrige GUI-Programme samt Multimedia und Zubehör |
+| 5 `atdos-fd5.img` | TCPIP und Netzprogramme, USB, exFAT, W32/CIRRUS, EMU387, PCMCIA, VNE2000, NetBIOS, OS/2-DLLs, GW-BASIC, NOTEPAD (seit 22.12.2026), übrige GUI-Programme samt Multimedia und Zubehör |
 
 Alle tragen im Stamm `SETUP.ID` (Nummer, belegte KB je Diskette –
 so viele Zahlen, wie es Disketten gibt; SETUP fragt sie der Reihe nach ab). Startet man von Diskette 1, ruft `AUTOEXEC.CMD`

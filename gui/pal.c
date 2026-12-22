@@ -40,6 +40,11 @@ static BYTE lmap[NPAL][256];            /* logisch -> System (h)        */
 static BYTE lok[NPAL];                  /* lmap gilt                    */
 static signed char pfg = -1;            /* im Vordergrund realisiert    */
 static int fgt = -2;                    /* ... von diesem Task          */
+/* letztes Realisieren aenderte nichts: dasselbe noch einmal aendert auch
+   nichts (Filme und Spiele rufen RealizePalette je Bild, und die Suche
+   geht je Eintrag ueber 256 Plaetze). pal_touch: Eintraege geaendert */
+static struct { BYTE ok, bg; WORD j, n; } __far rz;
+void pal_touch(void) { rz.ok = 0; }
 
 /* Windows-Platz <-> Platz der Karte: 0-7 gleich, 8/9 -> 251/252,
    10-244 -> 16-250, 245 -> 255, 246/247 -> 253/254, 248-255 -> 8-15 */
@@ -116,6 +121,7 @@ BYTE pal_near(DWORD rgb) { return near_in(sysp, rgb & 0xFFFFFFUL); }
 void pal_clear(void)
 {
     WORD i;
+    rz.ok = 0;
     pal_live = 0;
     pfg = -1;
     for (i = 0; i < 256; i++) {
@@ -144,6 +150,12 @@ WORD pal_realize(WORD j, BYTE FAR *e, WORD n, BYTE bg)
         return 0;
     if (n > 256)
         n = 256;
+    if (rz.ok && rz.j == j && rz.n == n && rz.bg == bg) {
+        if (!bg)
+            fgt = cur_task;
+        pal_syschg = 0;
+        return 0;
+    }
     if (!pal_live)
         pal_clear();
     /* hielt die Palette die Systempalette schon (zuletzt im Vordergrund
@@ -227,6 +239,10 @@ again:
     pal_syschg = lo < 256;
     if (lo < 256)
         gdi_dac(lo, hi - lo + 1);
+    rz.ok = !chg && !pal_syschg;
+    rz.j = j;
+    rz.n = n;
+    rz.bg = bg;
     return chg;
 }
 
@@ -235,6 +251,7 @@ again:
 void pal_anim(WORD j, BYTE FAR *e, WORD start, WORD n, const BYTE FAR *q, BYTE dev)
 {
     WORD k, s, lo = 256, hi = 0;
+    rz.ok = 0;
     for (k = 0; k < n; k++) {
         BYTE FAR *o = e + (start + k) * 4;
         if (!(o[3] & 1))                /* PC_RESERVED                  */
@@ -259,6 +276,7 @@ int pal_drop(WORD j)
 {
     if (j >= NPAL)
         return 0;
+    rz.ok = 0;
     lok[j] = 0;
     if ((signed char)j == pfg)
         pfg = -1;
@@ -271,6 +289,7 @@ void pal_setuse(WORD u)
 {
     WORD s, o = sys_pal_use;
     sys_pal_use = u;
+    rz.ok = 0;
     if (u != 1 || o == 1 || !pal_live)
         return;
     for (s = 0; s < 256; s++)

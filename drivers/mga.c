@@ -42,6 +42,7 @@
  */
 #include "drvlib.h"
 #include "../include/fapi_abi.h"
+#define DDI_ROWS_OWN                    /* eigene Fassung, s. rows()     */
 #include "gfxddi.h"
 #include "drvinfo.h"
 
@@ -73,6 +74,7 @@ unsigned long mul16(unsigned a, unsigned b);
 #define YTOP        0x1C98
 #define YBOT        0x1C9C
 #define EXEC        0x0100
+#define FIFOSTATUS 0x1E10                /* Bit 0-6: freie Plaetze       */
 #define STATUS      0x1E14
 #define CRTCEXT_I   0x1FDE
 #define CRTCEXT_D   0x1FDF
@@ -343,6 +345,40 @@ static unsigned copy(void)
     return idle() ? DRV_ERR_IO : DRV_OK;
 }
 
+/* DDI_ROWS: je Zeile ein Auftrag, aber ohne zwischendurch auf die Einheit
+   zu warten (sie arbeitet der Reihe nach) - nur Platz in der Warteschlange
+   muss sein. Mit copy() je Zeile wartete die CPU laenger, als sie zum
+   Kopieren ueber den Bus gebraucht haette (86Box, P3B-F) */
+static void rows(struct drv_ioc __far *q)
+{
+    const struct ddi_rows __far *r = MK_FP(q->sel, q->off);
+    unsigned x, y, w, h, i, n = q->len, t;
+    unsigned long a;
+
+    q->status = DRV_ERR_CMD;
+    if (n < 9)
+        return;
+    x = r->x; y = r->y; w = r->w; h = r->h;
+    if (!w || x >= scr_w || w > scr_w - x || y >= scr_h || h > scr_h - y || h > ((n - 8) << 3))
+        return;
+    state();
+    W(DWGCTL, OP_BITBLT | D_SHFTZERO | BLT_BFCOL | BOP_COPY);
+    W(SGN, 0);
+    W(AR5, pp);
+    W(FXBNDRY, ((unsigned long)(x + w - 1) << 16) | x);
+    a = mul16(y, pp) + x;
+    for (i = 1; i < h; i++, a += pp) {
+        if (!(r->bits[i >> 3] & (1 << (i & 7))))
+            continue;
+        for (t = 0; t < 4000 && ((unsigned)mrd(MK_FP(mm, FIFOSTATUS)) & 0x7F) < 3; t++)
+            ;                           /* haengt sie, merkt es idle()   */
+        W(AR0, a + w - 1);
+        W(AR3, a);
+        W(YDSTLEN + EXEC, ((unsigned long)(y + i) << 16) | 1);
+    }
+    q->status = idle() ? DRV_ERR_IO : DRV_OK;
+}
+
 static void ioctl(struct drv_ioc __far *q)
 {
     unsigned char __far *u = MK_FP(q->sel, q->off);
@@ -352,7 +388,7 @@ static void ioctl(struct drv_ioc __far *q)
         iob[i] = u[i];
     switch (q->fn) {
     case DDI_INFO:                      /* Zeiger: vor SETUP "vielleicht" */
-        ddi_info_put(q, dev, rev, DDIC_FILL | DDIC_COPY | DDIC_XMODE |
+        ddi_info_put(q, dev, rev, DDIC_FILL | DDIC_COPY | DDIC_ROWS | DDIC_XMODE |
                      (!ready || c_ok ? DDIC_CURSOR : 0),
                      DDIB_8 | DDIB_15 | DDIB_16 | DDIB_32, 0x102B, "MGA.SYS");
         return;
@@ -392,7 +428,8 @@ static void ioctl(struct drv_ioc __far *q)
     }
     case MGA_FILL:
     case MGA_COPY:
-        if (n < (q->fn == MGA_FILL ? sizeof(struct mga_fill) : sizeof(struct mga_copy))) {
+    case DDI_ROWS:
+        if (q->fn != DDI_ROWS && n < (q->fn == MGA_FILL ? sizeof(struct mga_fill) : sizeof(struct mga_copy))) {
             q->status = DRV_ERR_CMD;
             return;
         }
@@ -400,7 +437,10 @@ static void ioctl(struct drv_ioc __far *q)
             q->status = DRV_ERR_NOTREADY;   /* Sitzung hinten, Textmodus */
             return;
         }
-        q->status = q->fn == MGA_FILL ? fill() : copy();
+        if (q->fn == DDI_ROWS)
+            rows(q);
+        else
+            q->status = q->fn == MGA_FILL ? fill() : copy();
         return;
     }
     q->status = DRV_ERR_CMD;

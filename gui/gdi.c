@@ -8669,6 +8669,7 @@ WORD API CreatePalette(const void FAR *lp)
     if (i == NPAL || n > 256 || (pal_sel[i] = seg_new(4 + n * 4)) == 0)
         return 0;
     fmemcpy(MKFP(pal_sel[i], 0), lp, 4 + n * 4);
+    pal_touch();
     pal_rz[i] = 0;
     return HPAL(i);
 }
@@ -8817,6 +8818,7 @@ static BYTE FAR *pal_ent(WORD hp, WORD FAR * FAR *cnt)
     WORD i = (hp - 0x5800u) >> 2;
     if ((hp & 0xFF00u) != 0x5800u || i >= NPAL || !pal_sel[i])
         return 0;
+    pal_touch();                        /* der Aufrufer aendert sie wohl */
     *cnt = MKFP(pal_sel[i], 2);
     return MKFP(pal_sel[i], 4);
 }
@@ -8886,6 +8888,8 @@ DWORD API GetFontData(HDC h, DWORD tab, DWORD off, void FAR *b, DWORD n)
     return 0xFFFFFFFFUL;
 }
 
+static int vid_dib(HDC hd, short x, short y, short w, short h, short xs, short ys,
+                   const BYTE FAR *bits, const BYTE FAR *bi, WORD use);
 /* DIB auf ein Ziel strecken: ueber eine Bitmap und StretchBlt (die Zeilen
    des DIB stehen von unten nach oben) */
 short API StretchDIBits(HDC hd, short x, short y, short w, short h,
@@ -8899,6 +8903,8 @@ short API StretchDIBits(HDC hd, short x, short y, short w, short h,
     if (!bi || !bits)
         return 0;
     if (prn_sdib(hd, x, y, w, h, xs, ys, ws, hs, bits, bi, use, rop))
+        return hs;
+    if (rop == 0x00CC0020UL && w == ws && h == hs && vid_dib(hd, x, y, w, h, xs, ys, bits, bi, use))
         return hs;
     bh = (short)*(const DWORD FAR *)((const BYTE FAR *)bi + 8);
     if (bh < 0) bh = -bh;
@@ -10015,4 +10021,377 @@ HFONT API CreateFont(short h, short w, short e, short o, short wt, BYTE it, BYTE
     if (face)
         fstrncpy((LPSTR)(l + 18), face, 32);
     return CreateFontIndirect((void FAR *)l);
+}
+
+/* ---- Bilder ohne Umweg (6.7/5.7, docs/MULTIMEDIA.md "Schnellere Ausgabe")
+   StretchDIBits legte bisher fuer jedes Bild eine Bitmap an und kopierte
+   sie dann ins Schattenbild; Filme strecken dazu selbst. Hier gehen die
+   Zeilen des Bildes direkt an ihren Platz: Schattenbild ab 256 Farben,
+   mit 16 Farben gleich die vier Ebenen der Karte. Je Quellzeile einmal:
+   in Punktwerte umrechnen (vr_map, vr_24), strecken (vr_sc), mit 16
+   Farben in Ebenen (vr_pl) - gleiche Zielzeilen kosten nur das Kopieren. */
+struct vr_s { const BYTE FAR *s; BYTE FAR *d; WORD n, si, sf, sa, px; };
+void vr_map(const BYTE FAR *s, BYTE FAR *d, WORD n, WORD px);           /* gcrt.asm */
+#pragma aux vr_map "vr_map_" far parm [dx si] [es di] [cx] [ax] modify exact [ax bx cx si di];
+void vr_24(const BYTE FAR *s, BYTE FAR *d, WORD n, WORD fmt);
+#pragma aux vr_24 "vr_24_" far parm [dx si] [es di] [cx] [ax] modify exact [ax bx cx dx si di];
+void vr_sc(const struct vr_s FAR *p);
+#pragma aux vr_sc "vr_sc_" far parm [dx bx] modify exact [ax bx cx dx];
+void vr_pl(WORD seg, WORD s, WORD d, WORD nb);
+#pragma aux vr_pl "vr_pl_" far parm [dx] [si] [di] [cx] modify exact [ax bx cx dx si di];
+#define VR_PB 84                        /* Byte je Ebene (gcrt.asm)      */
+#define VR_TAB 2048                     /* Tabellen fuer vr_pl: 4 x 512 Worte */
+
+/* Format der Punktwerte: untere 3 Bit = Byte je Punkt, sonst nur eine
+   Kennung - aendert sie sich (Palette, Aufloesung), gelten gemerkte
+   Punktwerte nicht mehr */
+WORD gdi_vfmt(void)
+{
+    return hc ? (TC ? 4 : f555 ? 0x12 : 2) : b8 ? (dh_gen << 8) | 0x21 : 0x11;
+}
+/* n Punkte B-G-R in Punktwerte des Geraets */
+void gdi_vpx(const BYTE FAR *bgr, BYTE FAR *o, WORD n)
+{
+    WORD x;
+    if (!n)
+        return;
+    if (hc)
+        vr_24(bgr, o, n, gdi_vfmt());
+    else
+        for (x = 0; x < n; x++)
+            o[x] = DIB24(bgr, x);
+}
+/* und zurueck (Ziel ohne schnellen Weg: Drucker, einfarbige Bitmap) */
+void gdi_vrgb(const BYTE FAR *p, BYTE FAR *bgr, WORD n)
+{
+    WORD x;
+    for (x = 0; x < n; x++, bgr += 3) {
+        DWORD c = px_rgb(hc ? DGET(NPC, p, x) : p[x]);
+        bgr[0] = (BYTE)(c >> 16); bgr[1] = (BYTE)(c >> 8); bgr[2] = (BYTE)c;
+    }
+}
+
+/* Arbeitssegment: 0 Tabelle fuer vr_map (256 Eintraege), dahinter die
+   Zeile in Punktwerten, die gestreckte Zeile, vier Ebenen; mit 16 Farben
+   liegen bei VR_TAB die Tabellen fuer vr_pl (Zeile und Ebenen dahinter) */
+static WORD __far vj_sel, __far vj_sz;
+static BYTE __far vj_tab;               /* Tabellen fuer vr_pl stehen    */
+static struct {
+    short x, y, w, h;                   /* Ziel in Geraetepunkten        */
+    WORD sx, sy, sw, sh;                /* Ausschnitt der Quelle (sy von
+                                           unten)                        */
+    WORD k;                             /* Bit je Punkt, 0 = Punktwerte  */
+    BYTE FAR * FAR *rows;               /* Zeiger je Zeile (0 unten) ... */
+    const BYTE FAR *bits;               /* ... oder DIB am Stueck        */
+    WORD lp;
+} __far vj;
+#define VJ_ROWS (b8 ? 1024 : VR_TAB + 4096)
+static BYTE FAR *vj_seg(void)
+{
+    WORD n = VJ_ROWS + 2 * (SCR_W * (b8 ? bpx : 1) + 16) + 4 * VR_PB, i, k;
+    if (vj_sel && vj_sz < n) {
+        seg_del(vj_sel);
+        vj_sel = 0;
+    }
+    if (!vj_sel) {
+        if ((vj_sel = seg_new(n)) == 0)
+            return 0;
+        vj_sz = n;
+        vj_tab = 0;
+    }
+    if (!b8 && !vj_tab) {               /* Punktpaar -> Bits der Ebenen  */
+        WORD FAR *t = (WORD FAR *)MKFP(vj_sel, VR_TAB);
+        for (k = 0; k < 4; k++, t += 512)
+            for (i = 0; i < 256; i++) {
+                BYTE b[4], p;
+                for (p = 0; p < 4; p++)
+                    b[p] = (BYTE)((((i >> (4 + p)) & 1) << 1 | ((i >> p) & 1)) << (6 - 2 * k));
+                t[i] = b[0] | (WORD)b[1] << 8;
+                t[i + 256] = b[2] | (WORD)b[3] << 8;
+            }
+    }
+    vj_tab = !b8;                       /* ab 256 Farben ueberschrieben  */
+    return MKFP(vj_sel, 0);
+}
+/* Farbtabelle (gdi_dibhdr) als Punktwerte nach t */
+static void vj_map(BYTE FAR *t, const BYTE FAR *map, WORD n)
+{
+    WORD i;
+    for (i = 0; i < n; i++) {
+        PIX c = !hc ? map[i] : map == dm16for ? dmap16[i] : pal565[map[i]];
+        if (TC)
+            ((DWORD FAR *)t)[i] = c;
+        else if (hc)
+            ((WORD FAR *)t)[i] = (WORD)c;
+        else
+            t[i] = !b8 && c > 15 ? i16[(BYTE)c] : (BYTE)c;
+    }
+}
+/* n Punkte ab x0 der Zeile r (vj.k Bit je Punkt) nach o; o liegt im
+   Segment der Tabelle */
+static void vj_conv(const BYTE FAR *r, WORD x0, WORD n, BYTE FAR *o)
+{
+    WORD px = b8 ? bpx : 1, i;
+    if (vj.k == 24)
+        gdi_vpx(r + x0 * 3, o, n);
+    else if (vj.k == 8)
+        vr_map(r + x0, o, n, px);
+    else {                              /* 1/4 Bit: Nummern ans Ende der
+                                           Zeile, dann umrechnen         */
+        BYTE FAR *q = o + n * (px - 1);
+        for (i = 0; i < n; i++)
+            q[i] = DIBK(r, x0 + i, vj.k);
+        vr_map(q, o, n, px);
+    }
+}
+/* Bereich r eines gestreckten Bildes auf die Karte: nur die Zeilen, die
+   sich von der darueber unterscheiden, gehen ueber den Bus, die gleichen
+   (dup, Bit je Zeile ab y0) kopiert die 2D-Einheit (DDI_ROWS). 0 = nein */
+static BYTE __far vj_dup[SCR_HMAX / 8];
+static int vid_rows(const RECT FAR *r, short y0)
+{
+    struct ddi_rows *p = (struct ddi_rows *)fbuf;
+    short y, h = r->bottom - r->top, i, a;
+    acc_pre(r->left, r->top, r->right, r->bottom);
+    cbank = 0xFFFF;
+    p->x = r->left; p->y = r->top; p->w = r->right - r->left; p->h = h;
+    fmemset(p->bits, 0, (h + 7) >> 3);
+    for (a = r->top, y = a + 1; y < r->bottom; y++) {
+        i = y - y0;
+        if (!(vj_dup[i >> 3] & (1 << (i & 7))))
+            continue;
+        i = y - r->top;
+        p->bits[i >> 3] |= (BYTE)(1 << (i & 7));
+        if (a < y)
+            blitpx(a, y, r->left, r->right);
+        a = y + 1;
+    }
+    if (a < r->bottom)
+        blitpx(a, r->bottom, r->left, r->right);
+    if (acc_cb(DDI_ROWS, 8 + ((h + 7) >> 3), fbuf))
+        return 0;
+    ax0 = r->left; ay0 = r->top; ax1 = r->right; ay1 = r->bottom;
+    return 1;
+}
+/* vj zeichnen, d = Ziel (Clip); 0 = geht hier nicht */
+static int vid_out(struct dcs FAR *d)
+{
+    BYTE FAR *t, FAR *la, FAR *lb, FAR *pl4;
+    WORD px = b8 ? bpx : 1, n, lx, a0, an, last = 0xFFFF, b0, nb, nd = 0;
+    short i, yy, c0 = 32767, c1 = -32768, y0 = 32767, y1 = -32768;
+    DWORD st = 0x10000UL, p0;
+    BYTE sc = (BYTE)(vj.w != (short)vj.sw);
+    struct vr_s v;
+    const BYTE FAR *s = 0;
+    RECT q;
+    tgt(d);
+    if (tnp != NPC || TBAND && !b8)
+        return 0;
+    q.left = vj.x; q.top = vj.y; q.right = vj.x + vj.w; q.bottom = vj.y + vj.h;
+    for (i = 0; i < d->c.n; i++) {      /* Huelle des Sichtbaren         */
+        RECT c = d->c.r[i];
+        rect_and(&c, &q);
+        if (c.left >= c.right || c.top >= c.bottom)
+            continue;
+        if (c.left < c0) c0 = c.left;
+        if (c.right > c1) c1 = c.right;
+        if (c.top < y0) y0 = c.top;
+        if (c.bottom > y1) y1 = c.bottom;
+    }
+    if (c0 >= c1)
+        return 1;
+    n = c1 - c0;
+    if (n > SCR_W || (t = vj_seg()) == 0)
+        return 0;
+    la = t + VJ_ROWS;
+    lb = la + SCR_W * px + 16;
+    pl4 = lb + SCR_W * px + 16;
+    lx = b8 ? 0 : c0 & 7;
+    b0 = c0 >> 3;
+    nb = ((c1 - 1) >> 3) - b0 + 1;
+    if (sc)                             /* aufgerundet: genaue Vielfache
+                                           treffen ihren Punkt           */
+        st = (((DWORD)vj.sw << 16) + vj.w - 1) / vj.w;
+    p0 = (DWORD)(c0 - vj.x) * st;
+    a0 = (WORD)(p0 >> 16);              /* gebrauchte Quellpunkte        */
+    an = (WORD)((p0 + (n - 1) * st) >> 16) - a0 + 1;
+    if (vj.k && an > SCR_W)
+        return 0;
+    v.si = (WORD)(st >> 16);
+    v.sf = (WORD)st;
+    v.sa = (WORD)p0;
+    v.n = n;
+    v.px = px;
+    v.d = lb + lx;
+    DB(c0, y0, c1, y1);
+    fmemset(vj_dup, 0, sizeof vj_dup);
+    for (yy = y0; yy < y1; yy++) {
+        WORD r = vj.y + vj.h - 1 - yy;
+        if (vj.sh != (WORD)vj.h)
+            r = (WORD)((DWORD)r * vj.sh / (WORD)vj.h);
+        if (r != last) {
+            last = r;
+            r += vj.sy;
+            if (vj.rows)
+                s = vj.rows[r];
+            else {                      /* Kacheln im Abstand 8          */
+                DWORD l = (DWORD)OFFOF(vj.bits) + mulw(r, vj.lp);
+                s = MKFP(SELOF(vj.bits) + (WORD)(l >> 16) * 8, (WORD)l);
+                if ((WORD)l + (DWORD)vj.lp > 0x10000UL) {
+                    WORD a = (WORD)(0x10000UL - (WORD)l);
+                    fmemcpy(dr_rb, s, a);
+                    fmemcpy(dr_rb + a, MKFP(SELOF(s) + 8, 0), vj.lp - a);
+                    s = dr_rb;
+                }
+            }
+            if (!vj.k)
+                s += (vj.sx + a0) * px;
+            else {
+                BYTE FAR *o = sc ? la : lb + lx;
+                vj_conv(s, vj.sx + a0, an, o);
+                s = o;
+            }
+            if (sc) {
+                v.s = s;
+                vr_sc(&v);
+                s = lb + lx;
+            }
+            if (!b8) {
+                if (s != lb + lx)
+                    fmemcpy(lb + lx, s, n);
+                vr_pl(vj_sel, OFFOF(lb), OFFOF(pl4), nb);
+            }
+        } else if (b8 && tscr) {        /* wie die Zeile darueber        */
+            vj_dup[(yy - y0) >> 3] |= (BYTE)(1 << ((yy - y0) & 7));
+            nd++;
+        }
+        if (b8) {
+            BYTE FAR *o = row8(yy);
+            for (i = 0; i < d->c.n; i++) {
+                const RECT FAR *c = &d->c.r[i];
+                short l = c->left > c0 ? c->left : c0, e = c->right < c1 ? c->right : c1;
+                if (yy >= c->top && yy < c->bottom && l < e)
+                    fmemcpy(o + l * px, s + (l - c0) * px, (e - l) * px);
+            }
+        } else
+            for (i = 0; i < d->c.n; i++) {
+                const RECT FAR *c = &d->c.r[i];
+                short l = c->left > c0 ? c->left : c0, e = c->right < c1 ? c->right : c1;
+                WORD k, m, p;
+                BYTE mf, ml;
+                if (yy < c->top || yy >= c->bottom || l >= e)
+                    continue;
+                k = l >> 3;
+                m = ((e - 1) >> 3) - k;
+                mf = (BYTE)(0xFF >> (l & 7));
+                ml = (BYTE)(0xFF << (7 - ((e - 1) & 7)));
+                if (!m)
+                    mf &= ml;
+                for (p = 0; p < 4; p++) {
+                    const BYTE FAR *f = pl4 + p * VR_PB + (k - b0);
+                    BYTE FAR *o = tb[p] + (WORD)yy * tpitch + k;
+                    PL(p);
+                    o[0] = (BYTE)((o[0] & ~mf) | (f[0] & mf));
+                    if (!m)
+                        continue;
+                    if (m > 1)
+                        fmemcpy(o + 1, f + 1, m - 1);
+                    o[m] = (BYTE)((o[m] & ~ml) | (f[m] & ml));
+                }
+            }
+    }
+    /* lohnt die 2D-Einheit? ab einem Viertel gleicher Zeilen, nicht fuer
+       schmale Bilder (ein Auftrag je Zeile) */
+    if (!tscr || !b8 || !acc || !(acc_caps & DDIC_ROWS) || nd < (WORD)(y1 - y0) >> 2 || n * px < 128)
+        nd = 0;
+    for (i = 0; i < d->c.n; i++) {
+        RECT c = d->c.r[i];
+        rect_and(&c, &q);
+        if (c.left < c.right && c.top < c.bottom) {
+            if (nd)
+                vid_rows(&c, y0);
+            gdi_dirty(c.left, c.top, c.right, c.bottom);
+        }
+    }
+    return 1;
+}
+/* DC fuer den schnellen Weg? Abbildung 1:1, keine Metadatei */
+static struct dcs FAR *vid_dc(HDC hd)
+{
+    struct dcs FAR *d;
+    struct bmp FAR *b;
+    if (GXMF(hd) || (d = dptr(hd)) == 0 || d->mm != 1)
+        return 0;
+    if (d->mem && (dsn || (b = bptr(d->bmo)) == 0 || b->np != NPC))
+        return 0;
+    return d;
+}
+/* StretchDIBits ohne Strecken mit SRCCOPY */
+static int vid_dib(HDC hd, short x, short y, short w, short h, short xs, short ys,
+                   const BYTE FAR *bits, const BYTE FAR *bi, WORD use)
+{
+    static BYTE __far map[256];
+    struct dcs FAR *d = vid_dc(hd);
+    WORD bw, bh, bpp, i;
+    BYTE FAR *t;
+    if (!d || w <= 0 || h <= 0 || xs < 0 || ys < 0 || !SELOF(bits))
+        return 0;
+    if (*(const WORD FAR *)bi != 12 && (*(const DWORD FAR *)(bi + 16) || (long)*(const DWORD FAR *)(bi + 8) <= 0))
+        return 0;                       /* gepackt oder von oben         */
+    bpp = *(const WORD FAR *)(bi + (*(const WORD FAR *)bi == 12 ? 10 : 14));
+    if (bpp != 8 && bpp != 24 && bpp != 4 && bpp != 1 || (t = vj_seg()) == 0)
+        return 0;
+    gdi_dibhdr(bi, &bw, &bh, &bpp, map);
+    if ((WORD)xs + (WORD)w > bw || (WORD)ys + (WORD)h > bh)
+        return 0;
+    if (bpp <= 8) {
+        if (use == 1)                   /* DIB_PAL_COLORS wie cdib       */
+            for (i = 0; i < (1u << bpp); i++) {
+                WORD k = *(const WORD FAR *)(bi + *(const WORD FAR *)bi + i * 2);
+                long c = dc_palrgb(hd, k);
+                map[i] = c >= 0 ? rgb2c((DWORD)c) : (BYTE)(b8 ? k : k & 15);
+                dm16for = 0;
+            }
+        vj_map(t, map, 1 << bpp);
+    }
+    vj.lp = (WORD)((((DWORD)bw * bpp + 31) >> 5) << 2);
+    if (vj.lp > sizeof dr_rb)
+        return 0;
+    vj.x = LX(d, x); vj.y = LY(d, y);
+    vj.w = vj.sw = w; vj.h = vj.sh = h;
+    vj.sx = xs; vj.sy = ys;
+    vj.k = bpp;
+    vj.rows = 0;
+    vj.bits = bits;
+    return vid_out(d);
+}
+/* Filmbild w x hh ins Rechteck r (x, y, Breite, Hoehe) strecken (naechster
+   Punkt). rows: Zeiger je Zeile, 0 unten; mit bi 8 Bit und Farbtabelle,
+   sonst Punktwerte (gdi_vfmt). 0 = dieses Ziel nur ueber StretchDIBits */
+int gdi_video(HDC hd, const RECT FAR *r, WORD w, WORD hh, BYTE FAR * FAR *rows,
+              const BYTE FAR *bi)
+{
+    static BYTE __far map[256];
+    struct dcs FAR *d = vid_dc(hd);
+    WORD bw, bh, bpp;
+    BYTE FAR *t;
+    if (!d || (t = vj_seg()) == 0)
+        return 0;
+    if (r->right <= 0 || r->bottom <= 0)
+        return 1;
+    if ((WORD)r->right >> 5 >= w)       /* vid_out: Rundung des Schritts */
+        return 0;
+    vj.k = 0;
+    if (bi) {
+        fmemset(map, 0, 256);
+        gdi_dibhdr(bi, &bw, &bh, &bpp, map);
+        vj_map(t, map, 256);
+        vj.k = 8;
+    }
+    vj.x = LX(d, r->left); vj.y = LY(d, r->top);
+    vj.w = r->right; vj.h = r->bottom;
+    vj.sx = vj.sy = 0;
+    vj.sw = w; vj.sh = hh;
+    vj.rows = rows;
+    return vid_out(d);
 }
