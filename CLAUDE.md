@@ -1013,6 +1013,11 @@ Streifen-Bitmaps (über 64 KB, High/True Color) merken; gui/user.c
 `clip_window`: Symbole schneiden keine Kinder aus, Kinder eines
 Symbols unsichtbar. Prüfen: Access in 1024×768 True Color (Leiste
 grau), Access verkleinern (Beschriftung sauber).
+Dazu main 948e10b (6.6 34f047e): gui/user.c `clip_window` schneidet
+bei WS_CLIPCHILDREN nur den Teil jedes Kindes im Arbeitsbereich aus
+(fehlender Rahmen rechts/unten nach Vergrößern/Verkleinern, Linie unter
+Access-Menü). Prüfen: Programm-Manager verkleinern, vergrößern,
+wiederherstellen (Rahmen vollständig).
 
 (112) SUBST/JOIN-Pfade und Pipe-Puffer erst bei Bedarf (main b099dff,
 21.12.2026, docs/OPTIMIERUNG.md A7): Pfade in eigenem Segment `pt_sel`
