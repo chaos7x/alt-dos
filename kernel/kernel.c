@@ -1154,7 +1154,7 @@ static int seg_movable(int t, unsigned i)
 {
     const struct desc __far *d = LDT(t, i);
     if (task[t].state == T_FREE || t == rb_task || !(d->access & 0x80) || (d->access & 0x18) != 0x10 ||
-        (LDT(t, i)->rsv & D_ALIAS) || (!task[t].img_unit && i == 1))
+        (LDT(t, i)->rsv & (D_ALIAS | D_PIN)) || (!task[t].img_unit && i == 1))
         return 0;
     if (i == 1 && !task[t].code_unit && !task[t].code_gone && (LDT(t, 0)->access & 0x80))
         return 0;                       /* Version 1: Code im selben Block */
@@ -1698,7 +1698,7 @@ share:
 /* #NP (start.asm exc11) mit Fehlercode err: verworfener Code des
    laufenden Tasks? -> 1 nachgeladen (Befehl wiederholen), 0 nicht
    zustaendig (dann wie jede Ausnahme) */
-unsigned code_np(unsigned err)
+static unsigned np_do(unsigned err)
 {
     int t = current, r;
     if (t >= 0 && (err & 4) && (err >> 3) && seg_np(t, err >> 3))
@@ -1717,6 +1717,21 @@ unsigned code_np(unsigned err)
     }
     klock_leave();
     return 1;
+}
+
+/* Der Fehler kann mitten in einer Kernelkopie kommen (far_copy: ES =
+   SCRATCH steht schon, dann erst laedt DS den fehlenden Puffer des
+   Programms). seg_np legt SCRATCH um, und exc11 laedt ES beim Ruecksprung
+   neu - die Kopie ginge an fremden Speicher. Darum die Fenster erhalten
+   (Merkliste (134), wie main 54e0675e) */
+unsigned code_np(unsigned err)
+{
+    unsigned short w[8];
+    unsigned r;
+    win_save(w);
+    r = np_do(err);
+    win_restore(w);
+    return r;
 }
 
 static int load_image(int drive, const char *path, struct fx_header *h,

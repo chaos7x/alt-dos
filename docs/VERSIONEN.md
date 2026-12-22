@@ -1269,3 +1269,23 @@ Neu in 5.7:
   gelöscht, Inhalt gleich, `fsck.fat` sauber; 86Box SCAT wie oben. Der
   Rest verteilt sich auf viele kleine Posten (Bilder und Flächen
   zeichnen, Segmente anlegen, Hinting) – weiter in der vierten Runde.
+  zeichnen, Segmente anlegen, Hinting) – hier lohnt kein weiterer Umbau.
+- **Auslagerung: zwei Fehler behoben** (Merkliste (134), 22.12.2026; auch
+  5.6). (1) `SEG_ALIAS`/`SEG_SETDESC` (AllocSelector, AllocDStoCSAlias,
+  Thunks von MakeProcInstance): der Alias-Eintrag kopiert die Basis. Wurde
+  das Segment selbst danach verschoben (`seg_compact`) oder ausgelagert
+  (`seg_out`), zeigte der Alias weiter auf den alten Speicher – Win16-
+  Programme liefen mit wenig Speicher in fremden Inhalt
+  („Schutzverletzung bei 01C7:…“). Solche Segmente tragen jetzt `D_PIN`
+  (kern.h) und bleiben liegen (gemessen 4 KB; beim Räumen der unteren
+  640 KB für die DOS-Box ziehen beide um, `rv_alias`). (2) Kommt #NP
+  mitten in einer Kernelkopie, legte `seg_np` das Fenster SCRATCH um und
+  die Kopie ging an fremden Speicher: `code_np` erhält beide Fenster. Die
+  Muster von main (`sw_buf`, `code_pin`) gibt es hier nicht, `klock`
+  bleibt auf 5.x beim Warten auf den Treiber gehalten.
+  QEMU 4 MB mit `SWAPPATH=C:\SWAP 2048`, RUNALL: vorher
+  Schutzverletzungen in R_TXT, R_PRN oder R_IPC, jetzt keine. Grenze: mit
+  zusätzlich `PROTECTONLY=NO` reichen 2 MB Auslagerungsdatei für die
+  ganzseitigen Drucktests manchmal nicht („Ausgelagertes Segment: kein
+  Speicher“, der Speicher ist dann zerstückelt); mit 4 MB Datei liefen
+  sie durch.

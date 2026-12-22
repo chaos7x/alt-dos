@@ -1463,7 +1463,8 @@ static struct desc __far *own_seg(int t, unsigned sel)
    Bloecke; aus 6.6): nur eigene Eintraege, Basis/Grenze nur innerhalb
    eigenen Speichers. 286: Grenze hoechstens 64 KB, Basis 24 Bit ---- */
 #define LDT_FIRST 2
-/* lineare Adresse lin in einem eigenen Segment (kein Alias)? */
+/* lineare Adresse lin in einem eigenen Segment (kein Alias)? Es bekommt
+   gleich einen Alias, bleibt also ab jetzt liegen (D_PIN) */
 static int own_lin(int t, unsigned long lin)
 {
     unsigned i;
@@ -1472,8 +1473,10 @@ static int own_lin(int t, unsigned long lin)
     for (i = LDT_FIRST; i < nldt; i++) {
         d = LDT(t, i);
         if ((d->access & 0x80) && !(d->rsv & D_ALIAS) && !SH(i) &&
-            lin >= (b = dbase(d)) && lin <= b + d->limit)
+            lin >= (b = dbase(d)) && lin <= b + d->limit) {
+            d->rsv |= D_PIN;
             return 1;
+        }
     }
     return 0;
 }
@@ -1536,7 +1539,8 @@ static unsigned sel_ops(int t, unsigned op, unsigned a, unsigned b, unsigned ds)
         e->limit = d->limit;
         e->base_lo = d->base_lo;
         e->base_hi = d->base_hi;
-        e->rsv = d->rsv | D_ALIAS;
+        e->rsv = (d->rsv & 0xFF00) | D_ALIAS;
+        d->rsv |= D_PIN;
         e->access = (b ? ACC_UCODE : ACC_UDATA) & (d->access | 0x7F);
         return USEL(i);
     case SEG_GETDESC:

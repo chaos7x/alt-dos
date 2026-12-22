@@ -1112,12 +1112,12 @@ ATDOSCM.SYS, nicht 5.x.)
 (132) erledigt 22.12.2026 – main c301732d (21.12.2026): SETUP behält `DEVICE=MOUSE.SYS` immer
 (`drv_on` C_MAUS -> 2, `hw_names` zeigt sie nur, wenn geladen) und
 MOUSE.SYS nennt beim Fehlschlag die COM-Ports (`com_seen`). 286-tauglich.
-(133) main 7b8be76c (22.12.2026): CMD sucht `.COM` vor `.EXE`, `.CMD`,
+(133) entfällt 22.12.2026 (5.x startet .COM nicht nativ, eine .COM vor der .EXE gäbe nur eine Meldung) – main 7b8be76c (22.12.2026): CMD sucht `.COM` vor `.EXE`, `.CMD`,
 `.BAT` wie MS-DOS (`find_program` und Tab-Ergänzung in apps/task_cmd.c,
 reines C); auf 5.x die Reihenfolge der Tabelle `ext` und die Folgen für
 `.COM` (Box) prüfen. Der Rest (atdoscm/, dem.c, boxshell.asm) betrifft
 nur 6.x.
-(134) main 54e0675e (22.12.2026): Fehler beim Auslagern mit mehreren
+(134) erledigt 22.12.2026 (eigene Ursache: Alias auf verschobenes Segment, `D_PIN`; `code_np` erhält SCRATCH) – main 54e0675e (22.12.2026): Fehler beim Auslagern mit mehreren
 Programmen (docs/SPEICHER.md dort). Auf 5.x prüfen, ob dieselben Muster
 bestehen: `sw_buf` in seg_out/seg_in (kernel.c), wenn der Treiber beim
 Warten `klock` abgibt; load_image teilt den Code, bevor es für die Daten
