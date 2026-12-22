@@ -14,7 +14,8 @@ CLAUDE.md nur noch mit Regeln und Verweisen). Text unverändert.
   (Ziffer weiß auf schwarz, Text schwarz auf cyan, 6 Zeichen).
   Vollbild über VioGetBuf/VioShowBuf wie EDIT, zwei Fenster (`struct
   panel`, je 350 Einträge + 8-KB-Namenspool, Shellsort, Verzeichnisse
-  zuerst, versteckte/System nicht gezeigt), Befehlszeile und Programme
+  zuerst, versteckte/System seit 5.7 gezeigt, Alt+. blendet sie aus wie
+  mc), Knöpfe in Dialogen mit Tab/Pfeilen und Enter (5.7), Befehlszeile und Programme
   über `COMSPEC /C` im Verzeichnis des aktiven Fensters (VioSetMode(0)
   davor, danach VioSetMode(1), MouOpen neu, alles neu einlesen), CD in der
   Befehlszeile wechselt das Fenster. Kopieren/Löschen von Bäumen über

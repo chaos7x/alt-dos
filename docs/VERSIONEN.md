@@ -1300,3 +1300,5 @@ Neu in 5.7:
   `include/natapi.h` ((129), (130), Kernel und Nummern unverändert). QEMU
   RUNALL (12 MB, 16 Farben): 21 statt 42 ungeklärte Abweichungen
   (R_GDI 20, nur Ellipsenringe wie main).
+- CMD `EXIT n` gibt n als Rückgabewert zurück; FM zeigt versteckte und
+  Systemdateien (Alt+. blendet um), Dialogknöpfe mit Tab und Pfeilen. QEMU.

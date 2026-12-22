@@ -28,6 +28,7 @@ static unsigned char dis_cmd;           /* Richtlinie DisableCMD (1/2)    */
 static const char dis_txt[] =
     "Die Eingabeaufforderung wurde vom Administrator deaktiviert.\n";
 static unsigned errorlevel;             /* Rueckgabewert des letzten Programms */
+static unsigned char exit_n;          /* EXIT n: Wert an den Aufrufer */
 static int  break_on, verify_on, keys_on = 1, ctty; /* BREAK, VERIFY, KEYS, CTTY */
 static int  ran_prog;                   /* letzte Zeile startete ein Programm */
 
@@ -2590,7 +2591,7 @@ static void cmd_help(void)
          "                  FOR [/D] [/R] [/L] [/F] %%v IN (Satz) DO, SETLOCAL/ENDLOCAL\n"
          "  a & b, a && b, a || b  nacheinander / nur bei Erfolg / nur bei Fehler\n"
          "  TRUENAME, BREAK, VERIFY, CHCP, CTTY, KEYS [ON|OFF|LIST], LH\n"
-         "  EXIT            Befehlsinterpreter beenden\n"
+         "  EXIT [n]        Befehlsinterpreter beenden (n = R\x81ckgabewert)\n"
          "Programme in \\DOS (HELP Befehl zeigt die Hilfe dazu):\n"
          "  ANSI ATTRIB CHKDSK CHOICE COMP COMPRESS CUT DEFRAG DELTREE DISKCOMP\n"
          "  DISKCOPY EDIT EXPAND FC FDISK FIND FM FORMAT GREP HEAD JOIN KEYB LABEL\n"
@@ -4889,8 +4890,14 @@ static int execute(char *l)
         else
             run_program(arg, 0, 0);
     } else if (same(cmd, "EXIT")) {
-        if (!permanent)
+        if (!permanent) {
+            unsigned v[3];
+            if (nums(arg, v)) {                 /* EXIT n wie NT: Rueck-  */
+                errorlevel = v[0] & 0xFF;       /* gabewert der Sitzung   */
+                exit_n = 1;
+            }
             return 0;
+        }
         puts("Dieser Befehlsinterpreter ist permanent (/P) und kann nicht beendet werden.\n");
     } else
         return run_program(cmd, 1, 0);
@@ -5162,4 +5169,6 @@ void main(void)
         if (!run_chain(mac_expand(line, mx, sizeof(mx)) ? mx : line))
             break;
     }
+    if (exit_n)
+        DosExit(errorlevel);
 }
