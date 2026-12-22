@@ -1095,6 +1095,11 @@ ATDOSCM.SYS, nicht 5.x.)
 (132) main c301732d (21.12.2026): SETUP behält `DEVICE=MOUSE.SYS` immer
 (`drv_on` C_MAUS -> 2, `hw_names` zeigt sie nur, wenn geladen) und
 MOUSE.SYS nennt beim Fehlschlag die COM-Ports (`com_seen`). 286-tauglich.
+(133) main 7b8be76c (22.12.2026): CMD sucht `.COM` vor `.EXE`, `.CMD`,
+`.BAT` wie MS-DOS (`find_program` und Tab-Ergänzung in apps/task_cmd.c,
+reines C); auf 5.x die Reihenfolge der Tabelle `ext` und die Folgen für
+`.COM` (Box) prüfen. Der Rest (atdoscm/, dem.c, boxshell.asm) betrifft
+nur 6.x.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
