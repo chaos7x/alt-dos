@@ -425,7 +425,8 @@ CAT und `\DOS\LINUX.MAC`. 5.2 steht im Zweig `5.2` (`v5.2`), 5.1 in `5.1`,
   nach dem ersten Prompt geht es von selbst zurück zu AT-DOS; Alt+Esc
   wechselt danach sofort, EXIT und Strg+Alt+Entf starten sie neu) – AT-DOS steht, solange sie vorn ist; Alt+Esc wechselt
   zurück in die Sitzungen und wieder hinein, EXIT oder Strg+Alt+Entf
-  beendet sie. Die AT-DOS-Laufwerke ab C: erscheinen in der Box als
+  beendet sie. `RMSIZE=384` (256–640, Vorgabe 640) gibt der Box weniger
+  Speicher und lässt AT-DOS den Rest – mit `PROTECTONLY=NO` 256 KB mehr. Die AT-DOS-Laufwerke ab C: erscheinen in der Box als
   Netzlaufwerke (RBOX erledigt die Zugriffe); Platten direkt und der
   erweiterte Speicher bleiben für die Box unsichtbar. Die Box beginnt im
   aktuellen Verzeichnis und hat dieselbe Tastaturbelegung wie AT-DOS (KEYB).

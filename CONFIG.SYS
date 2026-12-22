@@ -62,6 +62,9 @@ REM --- Kompatibilitaetsbox (RBOX, Real Mode, 0-640 KB) --------------
 REM Box gleich beim Start laden (wie OS/2 1.x): nimmt die 640 KB dauerhaft,
 REM Alt+Esc wechselt dann sofort
 REM PROTECTONLY=NO
+REM Speicher der Box in KB (256-640, Vorgabe 640): weniger laesst AT-DOS
+REM mehr frei, vor allem mit PROTECTONLY=NO bei 2-4 MB (384 bringt 256 KB)
+REM RMSIZE=384
 REM XMS der Box in KB (0 = keins, bis 16383, Vorgabe 1024)
 REM RBXMS=1024
 REM AT-DOS laeuft je n BIOS-Takte kurz weiter, solange die Box vorn ist

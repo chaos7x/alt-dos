@@ -313,6 +313,25 @@ daraus RB_SWITCH = zurück zu AT-DOS), nach jedem Ende von COMMAND.COM
 startet RBSHELL es neu. Platz im ersten Codesegment dafür: FAPI_RBOX
 ganz nach rbox.c (`rb_fapi`, Thunk `kf_user_ok`), RBSLICE=/RBRESET=/
 PROTECTONLY= in `rb_cfg` -> 65.079 Byte.
+Speicher der Box einstellbar (5.7, 22.12.2026, Auftrag des Nutzers):
+CONFIG.SYS `RMSIZE=n` KB wie bei OS/2 1.x und 6.x (256–640, Vorgabe 640).
+`rb_common` legt den Zustandsblock der Box (`rb_lin`) an das Ende von
+min(RMSIZE, BIOS-Speicher), belegt nur bis dorthin und meldet DOS die
+kleinere Größe; darüber laufen AT-DOS-Programme weiter. Kein Schutz: im
+Real Mode kann ein Programm der Box auch dort hineinschreiben, deshalb
+bleibt die Vorgabe 640. Gemessen mit 4 MB (MEM „Verfügbar“ in AT-DOS,
+FreeDOS MEM in der Box):
+
+| CONFIG.SYS | AT-DOS verfügbar | frei in der Box |
+|---|---|---|
+| PROTECTONLY=YES | 2.776 KB (Box belegt nur, solange sie läuft) | 603 KB |
+| PROTECTONLY=NO | 1.916 KB | 603 KB |
+| PROTECTONLY=NO, RMSIZE=512 | 2.043 KB | 476 KB |
+| PROTECTONLY=NO, RMSIZE=384 | 2.171 KB | 348 KB |
+| PROTECTONLY=NO, RMSIZE=256 | 2.299 KB | 220 KB |
+
+QEMU isapc und 86Box SCAT (286-Weg): beide Einstellungen von
+PROTECTONLY, Alt+Esc hin und zurück, GW-BASIC in der Box, EXIT.
 Lesepuffer in RBSHELL (vom Nutzer gemeldet: MEM startet in der Box sehr
 langsam): FreeDOS-MEM (kitten.c) liest MEM.DE byteweise, jedes Byte war
 ein Redirector-READ = Ausflug (286: CPU-Reset). `rd_cache`: READ mit CX

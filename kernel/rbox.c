@@ -45,6 +45,7 @@ void __far kf_vio_focus(int s);         /* Sitzung nach vorn        */
 int rb_task = -1;
 static unsigned char rb_perm;           /* PROTECTONLY=NO: Box beim Start */
 static unsigned char rb_hold;           /* 640 KB bleiben der Box         */
+static unsigned rb_kb = 640;            /* RMSIZE=: Speicher der Box (KB) */
 extern unsigned char rb_fault;
 int __far kf_user_ok(unsigned sel, unsigned off, unsigned len, int write);
 static unsigned long rb_lin;
@@ -309,7 +310,8 @@ static unsigned rb_common(void)
 
     if (!kmoved || rb_task >= 0 || rbs_len > RB_STUBMAX)
         return FAPI_ERROR;
-    rb_lin = ((unsigned long)mem_conv_kb << 10) - RB_SIZE;
+    rb_lin = ((unsigned long)(rb_kb < mem_conv_kb ? rb_kb : mem_conv_kb)
+              << 10) - RB_SIZE;
     hi = (unsigned)((rb_lin + RB_SIZE) / MEM_UNIT);
     if (!rb_hold) {                         /* PROTECTONLY=NO: schon da  */
         if (!mem_is_free(RB_LO, hi))
@@ -1171,6 +1173,10 @@ int __far rb_cfg(const char *k, const char *v)
         while (*v >= '0' && *v <= '9')
             n = n * 10 + (unsigned)(*v++ - '0');
         rb_xms_kb = n > 16383 ? 16383 : n;
+    } else if (rb_kw(k, "RMSIZE")) {        /* wie OS/2 1.x und main: was */
+        while (*v >= '0' && *v <= '9')      /* darueber liegt, behaelt    */
+            n = n * 10 + (unsigned)(*v++ - '0');            /* AT-DOS    */
+        rb_kb = n < 256 ? 256 : n;
     } else if (rb_kw(k, "PROTECTONLY"))       /* NO: Box beim Start laden  */
         rb_perm = rb_up(v[0]) == 'N';       /* (wie OS/2 1.x)            */
     else

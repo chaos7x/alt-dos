@@ -1289,3 +1289,5 @@ Neu in 5.7:
   ganzseitigen Drucktests manchmal nicht („Ausgelagertes Segment: kein
   Speicher“, der Speicher ist dann zerstückelt); mit 4 MB Datei liefen
   sie durch.
+- `RMSIZE=n` (256–640 KB): Speicher der DOS-Box einstellbar, der Rest
+  bleibt AT-DOS (`docs/KOMPATBOX.md`). QEMU, 86Box SCAT.
