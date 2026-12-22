@@ -556,7 +556,7 @@ static void paint(struct ed FAR *e, struct wnd FAR *w)
     int foc = GetFocus() == e->h, nohide = (w->style & 0x0100) != 0;  /* ES_NOHIDESEL */
     static BYTE __far fg;               /* -zu: nicht auf dem Stapel     */
     static RECT __far cr;
-    static char lb[96];
+    static char __far lb[SCR_WMAX / FONT_W];   /* 96 Spalten: Text fehlte rechts */
     if (!e->ml)
         y0 = w->cr.top + (w->cr.bottom - w->cr.top - e->lh) / 2;
     /* wie Windows 3.1 (R_CTL USER.Ctl.Farbe): Grund und Textfarbe ueber
