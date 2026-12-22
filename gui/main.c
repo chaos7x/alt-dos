@@ -461,7 +461,10 @@ void gui_main(void)
             gdi_logmem();                       /* Speicher nach dem Start */
             mm_sysnd(k_st, 0);
         }
-        if (lm_note && !st_snd && !busy) {      /* nach dem Rueckfall oben */
+        /* Nach dem Rueckfall oben - erst wenn die Shell verbunden ist: der
+           Dialog haelt diese Schleife an, nach 10 s waere ihre Frist
+           (srv_pending) vorbei und die GUI endete mit OK (22.12.2026) */
+        if (lm_note && !st_snd && !busy && !srv_pending()) {
             static const char __far k_lmc[] = "Oberfl\xE4" "che";
             static const char __far k_lmt[] =
                 "Zu wenig Arbeitsspeicher f\xFCr die eingestellte Aufl\xF6sung. "
