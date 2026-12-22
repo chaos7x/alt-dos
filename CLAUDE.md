@@ -1100,6 +1100,12 @@ MOUSE.SYS nennt beim Fehlschlag die COM-Ports (`com_seen`). 286-tauglich.
 reines C); auf 5.x die Reihenfolge der Tabelle `ext` und die Folgen für
 `.COM` (Box) prüfen. Der Rest (atdoscm/, dem.c, boxshell.asm) betrifft
 nur 6.x.
+(134) main 54e0675e (22.12.2026): Fehler beim Auslagern mit mehreren
+Programmen (docs/SPEICHER.md dort). Auf 5.x prüfen, ob dieselben Muster
+bestehen: `sw_buf` in seg_out/seg_in (kernel.c), wenn der Treiber beim
+Warten `klock` abgibt; load_image teilt den Code, bevor es für die Daten
+schläft (Benutzer kann enden, `code_pin`), und hält SCRATCH über den
+Schlaf. d5d865a1 (XMS/EMS mit Auslagerung) betrifft nur die Box auf 6.x.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
