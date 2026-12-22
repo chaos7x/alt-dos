@@ -109,7 +109,11 @@ static DWORD mci(const char *verb, const char *rest)
 static void err_box(DWORD e)
 {
     static char t[160];
-    if (!GuiMciError(e, t, sizeof(t)) || !t[0])
+    if (e == 0x100 + 9)                 /* MCIERR_DEVICE_OPEN: je Art    */
+        scopy(t, "Ein anderes Programm hat schon eine Datei dieser\n"
+                 "Art ge\xF6" "ffnet, vielleicht eine zweite Medienwiedergabe.\n"
+                 "Bitte dort erst schlie\xDF" "en.", sizeof(t));
+    else if (!GuiMciError(e, t, sizeof(t)) || !t[0])
         scopy(t, "Unbekannter MCI-Fehler.", sizeof(t));
     GuiMessageBox(hmain, t, app, MB_OK | MB_ICONEXCLAMATION);
 }

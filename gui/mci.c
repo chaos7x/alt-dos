@@ -801,9 +801,9 @@ static DWORD m_open(DWORD fl, DWORD FAR *p)
             return MCIERR_EXTENSION_NOT_FOUND;
     } else
         return MCIERR_MISSING_PARAMETER;
-    if ((fl & MCI_OPEN_ALIAS) && al)
+    if ((fl & MCI_OPEN_ALIAS) && al)    /* wie Windows: je Programm      */
         for (k = 0; k < NMCI; k++)
-            if (C->d[k].used && ieq(C->d[k].alias, al))
+            if (C->d[k].used && C->d[k].task == cur_task && ieq(C->d[k].alias, al))
                 return MCIERR_DUPLICATE_ALIAS;
     for (k = 0; k < NMCI; k++)                  /* je Art eine Datei     */
         if (C->d[k].used && C->d[k].type == type && C->d[k].loaded && (fl & MCI_OPEN_ELEMENT) &&
@@ -1313,8 +1313,11 @@ WORD API mciGetDeviceID(LPCSTR name)
         return 0;
     if (ieq(name, kwget(s_kw, K_ALL)))
         return MCI_ALL_DEVICE_ID;
+    /* Namen gelten wie unter Windows je Programm: zwei Programme
+     * duerfen denselben Alias benutzen (z. B. zwei Medienwiedergaben) */
     for (k = 0; k < NMCI; k++)
-        if (C->d[k].used && (ieq(C->d[k].alias, name) || ieq(C->d[k].elem, name)))
+        if (C->d[k].used && C->d[k].task == cur_task &&
+            (ieq(C->d[k].alias, name) || ieq(C->d[k].elem, name)))
             return k + 1;
     return 0;
 }
