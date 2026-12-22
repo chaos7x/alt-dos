@@ -5210,6 +5210,7 @@ static int rem_media(int dev)
 int __far blk_cmd(int dev, unsigned char cmd, unsigned char fn, unsigned long a,
                   unsigned long b, unsigned len)
 {
+    lc_dev = -1;                        /* DMABUF gilt nicht mehr als Sektor */
     req.cmd = cmd;
     req.unit = blk[dev].unit;
     req.status = DRV_ERR_CMD;
