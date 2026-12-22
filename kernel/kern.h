@@ -234,6 +234,7 @@ int __far vio_setlines(int s, int n);    /* 25/43/50 Bildschirmzeilen, 0 = frage
 void __far vio_setmode(int s, int full, int owner);   /* owner: Task oder -1 */
 void __far vio_task_end(int s, int t);    /* Vollbild des Tasks zuruecknehmen   */
 void __far vio_setcur(int s, int row, int col);       /* row 0xFF = verbergen */
+unsigned __far vio_getcur(int s);                     /* Zeile << 8 | Spalte */
 void __far vio_mou_reg(unsigned buttons);             /* Maus angemeldet       */
 void __far vio_mou_unreg(void);                           /* Maustreiber entladen */
 void __far vio_mou_event(unsigned buttons, int dx, int dy);  /* aus dem Interrupt */
@@ -291,6 +292,7 @@ extern volatile unsigned char kbd_switch_req, kbd_break_req, kbd_tm_req;
 unsigned __far sem_fapi(unsigned usel, unsigned a1, unsigned a2, unsigned a3);    /* sem.c */
 unsigned __far ipc7_fapi(unsigned fn, unsigned usel, unsigned a1, unsigned a2, unsigned a3); /* ipc7.c */
 void __far ipc7_end(int t);             /* Prozessende: Zeitgeber, Warteschlangen */
+void __far cw_end(int t, int p, unsigned rcab);  /* Prozessende: FAPI_CWAIT */
 void __far tmr_poll(void);              /* Zeitgeber faellig?             */
 void __far sem_task_end(int t);
 unsigned __far shr_fapi(unsigned usel, unsigned a1, unsigned a2, unsigned a3);    /* shrseg.c */
@@ -304,6 +306,8 @@ void __far proc_fill5(int t, struct fapi_proc __far *pi, unsigned lvl,
 /* NE-Lader (neload.c, KTEXT3, aus 6.5): Startwerte einer NE-EXE */
 struct ne_start { unsigned cs, ip, ss, sp, ds; unsigned char lfn; };
 int  __far ne_load(int t, int drive, const char *path, struct ne_start *st);
+unsigned __far ne_env(int t, int drive, const char *path, const char __far *e,
+                      const char __far *a, unsigned *bx);
 void __far ne_task_end(int t);
 unsigned __far ne_getres(int t, unsigned h, unsigned type, unsigned id);
 unsigned __far ne_getmod(int t, const char *nm);

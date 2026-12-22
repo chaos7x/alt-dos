@@ -35,6 +35,7 @@ struct task {
     unsigned      code_unit, code_cnt;      /* V2: Codesegment, geteilt  */
     unsigned long code_key, code_fsize;     /* gleiches Programm?        */
     unsigned      sig_tramp, sig_mask;          /* DosSetSigHandler      */
+    unsigned      sig_cs, sig_ds;               /* ... CS/DS des Aufrufers (NE) */
     unsigned char std[3];                       /* Eintraege fuer Handle 0-2 */
     unsigned char bg;                           /* EXEC_BG: weckt/schliesst nichts */
     unsigned char lfn;                          /* FX_FLAG_LONGNAMES         */

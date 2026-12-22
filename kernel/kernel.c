@@ -2162,6 +2162,11 @@ static int task_create(const char *cmd, int session, int parent, int from)
         return -err;
     task[t].drive = from >= 0 ? task[from].drive : (unsigned char)sys_drive;
     far_copy(env_sel, env_off(t), env_sel, env_off(from), FAPI_ENVSIZE);
+    if (!task[t].img_unit) {                    /* NE: AX/BX Umgebung wie */
+        unsigned bx = 0;                        /* OS/2 1.x (neload.c)    */
+        tss[t].ax = ne_env(t, d, canon, MK_FP(env_sel, env_off(t)), task[t].args, &bx);
+        tss[t].bx = bx;
+    }
     if (from >= 0) {
         scopy(task[t].cwd, task[from].cwd, IFS_PATHLEN);
         if (subst_sel)
@@ -2210,6 +2215,7 @@ static void task_end(int t)
     ufs_task_end(t);
     sem_task_end(t);                        /* Semaphoren freigeben (5.6) */
     ipc7_end(t);                            /* Zeitgeber, Warteschlangen  */
+    cw_end(t, task[t].bg == 2 ? p : -1, RCAB(t));   /* FAPI_CWAIT (ipc7.c) */
     np_task_end(t);                         /* Named Pipes               */
     for (idx = LDT_FIRST_FREE; idx < NLDT; idx++)
         if (LDT(t, idx)->access != 0)
@@ -3256,7 +3262,9 @@ static unsigned sig_deliver(unsigned r)
     tk->sig_save[14] = (unsigned short)r;
     tk->in_sig = 1;
     fr[10] = tk->sig_tramp;                     /* IP: Weiche            */
-    fr[8] = fr[9] = USEL(1);                    /* ES, DS: Programmdaten */
+    fr[11] = tk->sig_cs;                        /* CS, DS des Aufrufs von */
+    fr[8] = fr[9] = tk->sig_ds;                 /* DosSetSigHandler (NE:  */
+                                                /* mehrere Segmente, 5.7) */
     return sig;                                 /* AX = Signal           */
 }
 
@@ -3299,6 +3307,7 @@ static int fapi_nolock(unsigned fn, unsigned a1)
     case FAPI_RANDOM:
     case FAPI_SEM: case FAPI_NPIPE:             /* 5.6: IPC aus 6.5      */
     case FAPI_QUEUE: case FAPI_PRTY: case FAPI_TIMER: case FAPI_THREAD:
+    case FAPI_CWAIT:
         return 1;
     case FAPI_READ:
     case FAPI_WRITE:
@@ -3394,6 +3403,8 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         return 0;
 
     case FAPI_VIOSETCURPOS:
+        if (a1 == 0xFFFE)                       /* fragen (OS/2-Schicht)  */
+            return vio_getcur(s);
         vio_setcur(s, a1 >> 8, a1 & 0xFF);
         return 0;
 
@@ -3449,6 +3460,8 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
     case FAPI_EXECPGM:
         if (user_str(usel, a1, buf, sizeof(buf)))
             return EXEC_ERR_NOTFOUND;
+        a3 = a2 & EXEC_PID;                     /* PID zurueck (5.7)     */
+        a2 &= ~EXEC_PID;
         if (a2 == EXEC_WINDOW)                  /* Fenster (6.6) gibt es  */
             return FAPI_ERROR;                  /* hier nicht; lief sonst
                                                    unsichtbar synchron in
@@ -3468,7 +3481,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
             }
             vio_title(ns, task[t].name);
             vio_focus(ns);
-            return 0;
+            return a3 ? EXEC_PIDRET | (t + 1) : 0;
         }
         exec_nocon = a2 == EXEC_DETACH;
         t = task_create(buf, s, current, current);
@@ -3476,8 +3489,8 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         if (t < 0)
             return -t;
         if (a2 == EXEC_BG || a2 == EXEC_DETACH) {   /* Pipe/DETACH: nicht warten */
-            task[t].bg = 1;
-            return 0;
+            task[t].bg = a3 ? 2 : 1;            /* 2: Ende fuer FAPI_CWAIT */
+            return a3 ? EXEC_PIDRET | (t + 1) : 0;
         }
         task[current].state = T_WAIT;           /* bis das Kind endet   */
         schedule_next();
@@ -3945,6 +3958,52 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         vio_title(task[current].session, a1 && buf[0] ? buf : task[current].name);
         return 0;
 
+    case FAPI_FHINFO: {                 /* wie DosQ/SetFileInfo (5.7) */
+        struct fapi_fhinfo __far *fh;
+        if ((k = h2e(a1)) < 0 || files[k].kind != OF_FILE || a3 > 1 ||
+            !user_ok(usel, a2, sizeof(*fh), !a3))
+            return FAPI_ERROR;
+        fh = MK_FP(usel, a2);
+        if (a3) {                               /* beim Schliessen        */
+            if (fh->mask & 2) {
+                files[k].f.fsdata = ((unsigned long)fh->date << 16) | fh->time;
+                files[k].f.flags |= IFS_F_TIME;
+            }
+            if (fh->mask & 1) {
+                files[k].f.attr = (unsigned char)fh->attr;
+                files[k].f.flags |= IFS_F_ATTR;
+            }
+            return 0;
+        }
+        fh->date = fh->time = 0;
+        if (files[k].f.flags & IFS_F_TIME) {    /* schon gesetzt          */
+            fh->date = (unsigned)(files[k].f.fsdata >> 16);
+            fh->time = (unsigned)files[k].f.fsdata;
+        } else {                                /* Eintrag im Verzeichnis */
+            far_copy(KDATA, (unsigned)canon, FP_SEG(files), FP_OFF(files[k].path), IFS_PATHLEN);
+            for (t = row = 0; canon[t]; t++)
+                if (canon[t] == '\\')
+                    row = t;                    /* letzter Trenner        */
+            scopy(buf, canon + row + 1, sizeof(buf));
+            canon[row ? row : 1] = 0;
+            for (col = 0; de.sname[0] = 0, ifs_readdir(files[k].f.drive, canon, col, &de) == 0; col++) {
+                for (t = 0; de.name[t] && up(de.name[t]) == up(buf[t]); t++)
+                    ;
+                for (d = 0; de.sname[d] && up(de.sname[d]) == up(buf[d]); d++)
+                    ;
+                if ((!de.name[t] && !buf[t]) || (de.sname[0] && !de.sname[d] && !buf[d])) {
+                    fh->date = de.date;
+                    fh->time = de.time;
+                    break;
+                }
+            }
+        }
+        fh->attr = files[k].f.attr;
+        fh->size = files[k].f.size;
+        fh->mask = 0;
+        return 0;
+    }
+
     case FAPI_QCHILDRC:                 /* BX = 1: Bit 8 = abgebrochen */
         return a1 == 1 ? CRCAB(current) : task[current].child_rc;
 
@@ -4032,6 +4091,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
     case FAPI_NPIPE:
         return np_fapi(usel, a1, a2, a3);
     case FAPI_QUEUE: case FAPI_PRTY: case FAPI_TIMER:
+    case FAPI_CWAIT:                            /* DosCWait (ipc7.c)      */
         return ipc7_fapi(fn, usel, a1, a2, a3);
     case FAPI_THREAD:                           /* 5.x: ein Thread je Task */
         if (a1 == THREAD_SELF)
@@ -4147,6 +4207,10 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         if (files[k].kind != OF_FILE && files[k].kind != OF_DASD)
             return FAPI_ERROR;
         p = MK_FP(usel, a2);
+        if (a3 == 1)                            /* DX: 1 ab hier, 2 ab Ende */
+            *p += files[k].pos;                 /* (DosChgFilePtr, OS/2)  */
+        else if (a3 == 2 && files[k].kind == OF_FILE)
+            *p += files[k].f.size;
         files[k].pos = *p;
         if (files[k].kind == OF_FILE && files[k].pos > files[k].f.size)
             *p = files[k].pos = files[k].f.size;    /* keine Loecher; die  */
@@ -4463,9 +4527,11 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         return 0;
 
     case FAPI_SETSIGHANDLER:
-        if (a1 && a1 > sel_limit(USEL(0)))
+        if (a1 && a1 > sel_limit(FRAME(current)[11]))
             return FAPI_ERROR;
         task[current].sig_tramp = a1;
+        task[current].sig_cs = FRAME(current)[11];  /* Weiche im Segment des */
+        task[current].sig_ds = FRAME(current)[9];   /* Aufrufers, sein DS    */
         task[current].sig_mask = a1 ? a2 & (SIG_BREAK | SIG_SHUTDOWN)
                                : (a2 & SIG_IGNORE) ? a2 & SIG_BREAK : 0;
         return 0;

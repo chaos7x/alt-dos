@@ -1177,6 +1177,15 @@ void __far vio_setcur(int s, int row, int col)
         cur_dirty = 1;
 }
 
+/* Cursor der Sitzung: Zeile << 8 | Spalte, Bit 15 = verborgen
+   (FAPI_VIOSETCURPOS BX = FFFEh, VIOCALLS.VioGetCurPos) */
+unsigned __far vio_getcur(int s)
+{
+    if (s < 0 || !ses[s].used)
+        return 0;
+    return (ses[s].row << 8) | ses[s].col | (ses[s].hidecur ? 0x8000U : 0);
+}
+
 /* Bildschirmzeilen der Sitzung (MODE CON LINES=): 25, 43, 50 (nur VGA);
    0 = nur fragen. Nicht im Vollbild. Der Inhalt wird geloescht.
    -> Zeilenzahl oder -1 */

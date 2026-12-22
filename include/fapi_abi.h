@@ -1117,7 +1117,10 @@ struct fapi_cacheinfo {
 struct fapi_fmttrack {
     unsigned short cyl, head, blocks;
 };
-#define FAPI_SEEK           0x2C    /* BX = Handle, CX = Zeiger auf Position (4 Bytes) */
+#define FAPI_SEEK           0x2C    /* BX = Handle, CX = Zeiger auf Position (4 Bytes),
+                                       DX = 0 ab Anfang, 1 ab hier, 2 ab Ende
+                                       (5.7, Abstand mit Vorzeichen);
+                                       neue Stelle steht danach dort */
 #define FAPI_QCHILDRC       0x2E    /* -> Rueckgabewert des zuletzt beendeten Kindes
                                        (ERRORLEVEL); BX = 1: dazu Bit 8 = vom
                                        System abgebrochen (Strg+C, Ausnahme) */
@@ -1137,7 +1140,9 @@ struct fapi_label {
 #define FAPI_VIOSETMODE     0x32    /* BX = 1 Vollbild (alle Zeilen, ohne Titel- und
                                        Statusleiste), 0 normal (2 weniger) -> Zeilenzahl;
                                        endet das Programm, gilt wieder normal */
-#define FAPI_VIOSETCURPOS   0x33    /* BX = Zeile << 8 | Spalte, Zeile FFh = Cursor aus */
+#define FAPI_VIOSETCURPOS   0x33    /* BX = Zeile << 8 | Spalte, Zeile FFh = Cursor aus;
+                                       BX = FFFEh fragt -> Zeile << 8 | Spalte,
+                                       Bit 15 = aus (5.7) */
 #define FAPI_KBDSHIFT       0x34    /* -> AX = KBDSHIFT_* (Zustand jetzt)  */
 #define FAPI_VIOSETLINES    0x35    /* BX = Bildschirmzeilen 25/43/50 (nur VGA)
                                        der eigenen Sitzung, 0 = nur fragen;
@@ -1293,6 +1298,12 @@ struct fapi_fsinfo2 {
 #define EXEC_BG             2       /* diese Sitzung, laeuft nebenher (Pipes) */
 #define EXEC_DETACH         3       /* losgeloest (DETACH): ohne Konsole, Eingabe
                                        NUL, Kbd/Mou -> FAPI_ERR_NOCON; Kinder erben */
+#define EXEC_PID            0x0100  /* | EXEC_BG/DETACH/ASYNC: Ergebnis
+                                       EXEC_PIDRET | PID (Platz + 1, wie
+                                       DosGetPID); bei BG/DETACH merkt der
+                                       Kernel den Rueckgabewert fuer
+                                       FAPI_CWAIT (6.6)                  */
+#define EXEC_PIDRET         0x4000
 #define EXEC_ERR_NOTFOUND   1
 #define EXEC_ERR_NOMEM      2
 #define EXEC_ERR_FORMAT     3
@@ -1428,6 +1439,12 @@ struct fapi_xcpt_reg { unsigned short ip, cs, sp, ss; };
                                        den BIOS-Datenbereich), 0 = aus:
                                        MOV Sreg, POP Sreg, LES/LDS mit 0040h
                                        aus Ring 3 laden dann ihn statt #GP */
+#define SEG_OS2ENV          14      /* CX = 0: Umgebungssegment des
+                                       NE-Programms (wie OS/2 1.x beim Start
+                                       in AX), CX = 1: Offset der
+                                       Befehlszeile darin (BX); 0 = keins
+                                       (21.12.2026, DOSCALLS.DosGetEnv,
+                                       docs/OS2-1X.md) */
 struct fapi_xcpt_info {
     unsigned short vec, err;            /* Ausnahme, Fehlercode           */
     unsigned short ip, cs, flags, sp, ss, ds, es;   /* beim Fehler        */
@@ -1663,5 +1680,40 @@ struct fapi_vesamode {
     unsigned short mem_kb;          /* Bildspeicher der Karte           */
     unsigned short version;         /* VBE-Version (BCD, z. B. 0300h)   */
 };
+
+/* ---- Angleichung an OS/2 1.x (5.7, docs/FUNKTIONEN.md "OS/2-Namen") ---- */
+#define FAPI_FHINFO         0x74    /* Datei-Info ueber das Handle (wie
+                                       DosQFileInfo/DosSetFileInfo): BX =
+                                       Handle, CX = struct fapi_fhinfo, DX =
+                                       0 abfragen, 1 setzen (nach mask; das
+                                       Dateisystem traegt es beim Schliessen
+                                       ein) -> 0, FAPI_ERROR             */
+struct fapi_fhinfo {
+    unsigned short mask;            /* setzen: 1 Attribut, 2 Datum/Uhrzeit */
+    unsigned short attr;
+    unsigned short date, time;      /* FAT-Format (Abfrage: Eintrag im
+                                       Verzeichnis bzw. das gesetzte)    */
+    unsigned long  size;            /* nur Abfrage: jetzige Groesse      */
+};
+#define FAPI_CWAIT          0x75    /* auf ein Kind warten (wie DosCWait):
+                                       BX = struct fapi_cwait, CX = CW_* ->
+                                       0, FAPI_ERR_AGAIN (CW_NOWAIT, Kind
+                                       laeuft noch), FAPI_ERR_INTR, FAPI_ERROR
+                                       (kein solches Kind). Nur Kinder, die
+                                       mit EXEC_BG/EXEC_DETACH | EXEC_PID
+                                       gestartet sind; ohne Kernelsperre */
+#define CW_NOWAIT           1
+struct fapi_cwait {
+    unsigned short pid;             /* ein: PID oder 0 = irgendeins; aus:
+                                       PID des beendeten Kindes          */
+    unsigned short rcab;            /* aus: Rueckgabewert, Bit 8 = vom
+                                       System abgebrochen (wie QCHILDRC 1) */
+};
+
+/* FAPI-Fehler -> OS/2-Fehlernummer fuer die OS/2-1.x-Schicht und
+   apps/fapios2.h; allg fuer FAPI_ERROR. Die Tabelle selbst steht in
+   include/fapi_err.h (eine fuer OS/2, Box und Win16) */
+#include "fapi_err.h"
+#define FAPI_OS2ERR(r, allg) FAPI_ERRCODE(r, allg, FERR_OS2)
 
 #endif
