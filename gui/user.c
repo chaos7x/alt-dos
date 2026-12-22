@@ -1801,6 +1801,7 @@ static int cur_wants(int t)
 static HWND ht_route(HWND h, short x, short y);
 static void q_route(int t);
 static short hittest(struct wnd FAR *w, short x, short y);
+static LONG def_cursor(HWND hw, short ht);
 /* Vorgemerktes fuer Task t erledigen */
 static void cur_pending(int t)
 {
@@ -1821,6 +1822,10 @@ static void cur_pending(int t)
     if (sc_h && (w = wptr(sc_h)) != 0 && task_win(w) == t) {
         HWND h = sc_h, o = sc_h;
         sc_h = 0;
+        if (px_is_inst(w->hinst)) {             /* FX-Programm: ohne seine */
+            def_cursor(h, (short)sc_ht);        /* Fensterprozedur         */
+            return;
+        }
         if (!capture && (h = ht_route(o, mpos.x, mpos.y)) != o) {
             struct wnd FAR *u = wptr(h);        /* HTTRANSPARENT: darunter */
             if (!u)
@@ -1861,7 +1866,7 @@ static void cur_req(HWND h, struct wnd FAR *w, short ht, WORD msg)
         SetCursor(cursor_sys(0));
         return;
     }
-    if (task_win(w) < 0 || px_is_inst(w->hinst)) {  /* ohne Task, FX-Prog. */
+    if (task_win(w) < 0) {                      /* ohne Task             */
         def_cursor(h, (short)ht_win(ht));
         return;
     }
@@ -3301,6 +3306,10 @@ WORD API RegisterClass(void FAR *wcp)
     cl[i].bg = *(WORD FAR *)(p + 16);
     cl[i].icon = *(WORD FAR *)(p + 12);
     cl[i].cursor = *(WORD FAR *)(p + 14);
+    /* FX-Programme geben keinen Zeiger an (GuiRegisterClass): Pfeil, sonst
+       blieb im Arbeitsbereich der Groessenpfeil vom Rand stehen */
+    if (!cl[i].cursor && px_is_inst(cl[i].hinst))
+        cl[i].cursor = cursor_sys(0);
     cl[i].menu = *(LPCSTR FAR *)(p + 18);
     cl[i].cbcls = *(WORD FAR *)(p + 6);
     fmemset(cl[i].cx, 0, CXN);
