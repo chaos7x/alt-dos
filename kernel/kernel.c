@@ -533,14 +533,31 @@ static void ldt_init(void)
 
 /* ---- Segmente fuer Anwendungen ----------------------------------------- */
 /* freier LDT-Eintrag (nicht einer der DLLs, neload.c) -> NLDT = voll */
+/* darunter ist sicher nichts frei: Freigeben senkt es, vergisst es eine
+   Stelle, findet der zweite Durchgang den Eintrag doch noch */
+unsigned ldt_lo[NTASK];
 static unsigned ldt_free(int t)
 {
-    unsigned idx;
-    struct desc __far *e = LDT(t, LDT_FIRST_FREE);
-    for (idx = LDT_FIRST_FREE; idx < NLDT; idx++, e++)
-        if (e->access == 0 && !NE_SH(idx))
-            break;
-    return idx;
+    unsigned idx = ldt_lo[t];
+    struct desc __far *e;
+    if (idx < LDT_FIRST_FREE)
+        idx = LDT_FIRST_FREE;
+    for (;;) {
+        e = LDT(t, idx);
+        for (; idx < NLDT; idx++, e++)
+            if (e->access == 0 && !NE_SH(idx)) {
+                ldt_lo[t] = idx;
+                return idx;
+            }
+        if (ldt_lo[t] <= LDT_FIRST_FREE)
+            return NLDT;
+        idx = ldt_lo[t] = LDT_FIRST_FREE;
+    }
+}
+static void ldt_low(int t, unsigned idx)
+{
+    if (idx < ldt_lo[t])
+        ldt_lo[t] = idx;
 }
 
 /* Alias-Eintrag auf fremden Speicher (D_ALIAS: seg_free gibt ihn nicht frei) */
@@ -593,6 +610,7 @@ void ldt_drop(int t, unsigned sel)
         return;
     LDT(t, idx)->access = 0;
     LDT(t, idx)->rsv = 0;
+    ldt_low(t, idx);
 }
 
 static unsigned seg_free(int t, unsigned sel)
@@ -605,6 +623,7 @@ static unsigned seg_free(int t, unsigned sel)
     d = LDT(t, idx);
     if (d->access == 0)
         return FAPI_ERROR;
+    ldt_low(t, idx);
     if (seg_drop_sw(t, idx))                    /* ausgelagert (5.4)     */
         return 0;
     start = (d->base_lo >> 8) | ((unsigned)d->base_hi << 8);
@@ -1843,6 +1862,7 @@ static int load_program(int t, int drive, const char *path)
         image_units += ld_cn;
     for (n = 0; n < NLDT; n++)
         LDT(t, n)->access = 0;
+    ldt_lo[t] = 0;
     task[t].code_gone = 0;
     if (ld_cu) {                                /* V2: eigenes Codesegment */
         put_desc(LDT(t, 0), (unsigned long)ld_cu << 8, h.code_size - 1, ACC_UCODE);

@@ -111,6 +111,7 @@ struct nemod {
 #define NE_TABOFF ((unsigned)((char *)((struct nemod *)0)->tab - (char *)0))
 #define NE_TABMAX (NEMSZ - NE_TABOFF)
 
+extern unsigned ldt_lo[];               /* kernel.c, ldt_free            */
 unsigned char ne_sh[64];                /* LDT-Eintraege der DLLs (512)   */
 static unsigned ne_sel;                 /* Kernelsegment der Modultabelle,
                                            erst mit der ersten DLL (ne_tab) */
@@ -988,6 +989,7 @@ int __far ne_load(int t, int drive, const char *path, struct ne_start *st)
         LDT(t, i)->access = 0;
         LDT(t, i)->rsv = 0;
     }
+    ldt_lo[t] = 0;
     ne_floor = 2;
     r = ne_do(t, drive, path, -1, st);
     NEX(t)->stat = r ? 0 : task[t].nemods & 0x7FFF;

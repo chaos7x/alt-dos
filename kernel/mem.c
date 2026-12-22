@@ -27,6 +27,8 @@ static unsigned      free_units, mem_end;
 
 /* Merker: ab 1 MB ist darunter nichts frei (try_alloc beginnt dort) */
 static unsigned      hint = MEM_HIGH_START;
+static unsigned      full_lo;   /* zwischen dem Byte mit hint und diesem Byte
+                                   der Bitmap ist keins ganz frei         */
 
 /* erstes Byte ungleich FFh in n > 0 Bytes ab p -> Restzahl samt diesem
    Byte, 0 = alle FFh. Der belegte Teil der Karte ist bei 4 MB bis 2 KB
@@ -59,6 +61,11 @@ static void take_range(unsigned u, unsigned n)
 static void release_range(unsigned from, unsigned to)   /* [from, to) */
 {
     unsigned u;
+    if (to > MEM_HIGH_START) {
+        u = (from > MEM_HIGH_START ? from : MEM_HIGH_START) >> 3;
+        if (u < full_lo)
+            full_lo = u;
+    }
     if (from < hint && to > MEM_HIGH_START)
         hint = from > MEM_HIGH_START ? from : MEM_HIGH_START;
     for (u = from; u < to; u++) {
@@ -108,11 +115,16 @@ static unsigned try_range(unsigned units, unsigned from, unsigned to)
         if (run == 0 && units >= 15 && (u & 7) == 0 && u > from) {
             /* 15 Einheiten am Stueck enthalten ein ganz freies Byte:
                dorthin springen, dann die freien Bits davor mitnehmen  */
-            k = ((to - 1) >> 3) - (u >> 3) + 1;
-            k = skip_used(bitmap + (u >> 3), k);
+            unsigned at = u >> 3;
+            if (from == hint && at < full_lo && full_lo <= ((to - 1) >> 3))
+                at = full_lo;           /* davor schon einmal gesucht    */
+            k = ((to - 1) >> 3) - at + 1;
+            k = skip_used(bitmap + at, k);
             if (k == 0)
                 return 0;
             u = (((to - 1) >> 3) + 1 - k) << 3;
+            if (from == hint && (at == full_lo || at == (from >> 3) + 1))
+                full_lo = u >> 3;
             while (u > from && !USED(u - 1))
                 u--;
             start = u;
@@ -143,17 +155,26 @@ static unsigned try_range(unsigned units, unsigned from, unsigned to)
                 continue;
             }
             if (to - u >= 8) {          /* gemischtes Byte am Stueck     */
-                unsigned char m;
-                for (m = 1; m; m <<= 1, u++) {
-                    if (b & m) {
-                        run = 0;
-                        continue;
-                    }
-                    if (run == 0)
-                        start = u;
-                    if (++run == units)
-                        goto found;
+                unsigned char f = (unsigned char)~b, m;
+                if (run) {              /* Luecke davor geht hier weiter? */
+                    for (m = 1; f & m; m <<= 1)
+                        if (++run == units)
+                            goto found;
                 }
+                if (units < 8) {        /* Bit i in m: ab i passt es      */
+                    m = f;
+                    for (k = 1; k < units && m; k++)
+                        m &= m >> 1;
+                    if (m) {
+                        for (start = u; !(m & 1); m >>= 1)
+                            start++;
+                        goto found;
+                    }
+                }
+                u += 8;
+                for (run = 0; f & 0x80; f <<= 1)
+                    run++;              /* freies Ende des Bytes          */
+                start = u - run;
                 continue;
             }
         }
