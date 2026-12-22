@@ -183,3 +183,5 @@ mciGetErrorString
 # Tastenkombinationen des Programm-Managers (21.12.2026)
 GnSetHotKey
 GnExecDir
+# Verlauf im Task-Manager rollen (22.12.2026)
+ScrollWindow
