@@ -4,8 +4,9 @@
 Stand 15.12.2026, mit dem Nutzer besprochen und von ihm freigegeben;
 ergänzt am 17.12.2026 (Abschluss der 16-Bit-Linie mit 6.7/5.7,
 Win32s ans Ende von 6.x, Versionsschema 7.x–9.x, Format und Treiber
-nach 6.x – grob, als Richtung gemeint). Stand der Schritte nachgezogen
-am 21.12.2026.
+nach 6.x – grob, als Richtung gemeint) und am 22.12.2026 (Trennung von
+Kernel und Subsystemen in 6.7/6.8). Stand der Schritte nachgezogen am
+21.12.2026.
 Dieses Dokument sagt nur, **was in welcher Reihenfolge** kommt. Wie
 weit die einzelnen Arbeiten sind und wie sie geprüft wurden, steht in
 den Fachdokumenten, auf die jeder Abschnitt verweist; die Einzelpunkte
@@ -36,7 +37,7 @@ ungetestet), und von Schritt 5 liegt auf `main` schon einiges (dort).
 | 2 | Tempo und Speicher | PowerPoint gegen Windows 3.1, Optimierungsliste, FPU |
 | 3 | 6.6 freigeben, Rückport 5.x | Multimedia und Klangauswahl vorab (17.12.2026), Release 6.6, 6.5 als überholt, Win16-Schicht nach 5.x |
 | 4 | Lücken schließen | PCMCIA, USB – alle vor 7.0 (Multimedia vorgezogen nach 3, Win32s ans Ende von 5) |
-| 5 | 6.7/5.7: Abschluss der 16-Bit-Linie | Win16 vervollständigen, Pixelreste, Programmfehler-Reste, zuletzt Win32s (6.x) |
+| 5 | 6.7/5.7: Abschluss der 16-Bit-Linie | Win16 vervollständigen, Pixelreste, Programmfehler-Reste, Trennung von Kernel und Subsystemen (6.7/6.8), zuletzt Win32s (6.x) |
 | 6 | 7.0 | 32 Bit, WOW, UEFI, kleine HAL, ELF |
 
 Die Reihenfolge der Schritte steht fest. Innerhalb eines Schritts
@@ -162,6 +163,8 @@ Feature-Abschluss der 16-Bit-Linie.** Dazu gehören:
   `docs/GUI-WIN16.md`, „Später: Win32“). Nur 6.x, weil Win32s einen
   386 braucht – in 6.7 oder einer kleinen 6.8. Win32 richtig erst
   mit 7.0.
+- **Trennung von Kernel und Subsystemen** (vorgemerkt 22.12.2026, nur
+  6.x), Abschnitt unten.
 
 Schon auf `main` (Stand 21.12.2026, nicht im Zweig `6.6`, siehe
 `docs/VERSIONEN.md`): USB-DDI mit Tastatur/Maus (`docs/USB.md`),
@@ -182,6 +185,43 @@ zurückportiert; 7.x übernimmt sie dann nur noch. Grund: in 6.x ist der
 Rückport nach 5.x kurz (Watcom-C, 16 Bit, FX), aus 7.x (ELF, GCC,
 flacher Speicher) wäre er ein halber Neubau. Nach dem Wechsel auf 7
 muss an den Schnittstellen nichts mehr zurück.
+
+#### Trennung von Kernel und Subsystemen (6.7/6.8, vorgemerkt)
+
+Entscheidung des Nutzers (22.12.2026): Als letzte größere Neuerung kommt
+ab 6.7 oder 6.8 die Trennung von Kernel und Subsystemen in die 6.x, so
+weit sie dort geht. Noch kein Code; der Versuch unten beginnt erst nach
+der Freigabe von 6.6.
+
+- **Ausgangslage**: FAPI, OS/2-1.x-Schicht und DOS-Box stehen schon
+  gleichrangig auf dem Kernel, die Subsysteme rufen ihn über die Namen
+  der nativen API (`docs/NATIVE-API-6X.md`). Was noch vom 7.x-Modell
+  abweicht, steht in `docs/SUBSYSTEME-6X.md`.
+- **Umfang noch offen**: Welche der dort genannten Punkte (z. B. eigenes
+  Gate für die native API, Lader und Konsole aus dem Kernel) in 6.x
+  gehen, wird vor Beginn je Punkt festgelegt, mit Kosten bei 4 MB.
+  `fork()`/Copy-on-Write bleibt 7.x.
+- **Ausnahme Win16**: Win16 und GUI bleiben ein Prozess wie unter
+  Windows 3.1, mit Rücksicht auf die schwachen Prozessoren der Zeit.
+
+**Versuch „Win16 und GUI getrennt“** (Machbarkeitsnachweis, Idee des
+Nutzers, 22.12.2026; per Karte für 6.7/6.8 vorgemerkt): Auf Pentium und
+Pentium II, eventuell auch auf dem 486, könnte auch diese Trennung
+tragen. NT 3.51 hielt Fenster und Zeichnen ebenfalls in einem eigenen
+Prozess. Rahmen:
+
+- **Abschaltbar**: Standard bleibt der gemeinsame Prozess, die
+  getrennte Fassung ist eine wählbare Variante.
+- **Messen** auf 486, Pentium und Pentium II in 86Box gegen den
+  gemeinsamen Prozess: Tempo, dazu der Speicherbedarf. Zu klären ist, was
+  der Wechsel über die Prozessgrenze kostet und ob es reicht,
+  Zeichenaufrufe zu sammeln und gebündelt zu übergeben.
+- **Nutzen auch ohne Übernahme**: 7.0 bekommt genau diesen Aufbau (WOW,
+  USER/GDI in Ring 3, `docs/GRAFIK-7X.md`); die Messwerte liegen dann
+  vorher vor.
+- Ob die Variante in 6.x bleibt, entscheidet der Nutzer nach den
+  Messungen. Was dafür zu bauen wäre: `docs/GUI-NATIV.md` „Vorgemerkt für
+  6.7/6.8“.
 
 #### Punkt auf dem I: Pixelreste
 
@@ -209,7 +249,8 @@ und modernen VMs laufen; die alte Hardware ist dafür zu schwach.
 - **32-Bit-Kernel**, `klock` ganz weg, Win32 (`docs/BUILD-32.md`,
   `docs/LEITLINIEN.md`).
 - **WOW**: Win16-Programme als eigene Prozesse wie unter Windows NT;
-  in 6.x bleiben GUI und Win16 ein Prozess wie in Windows 3.1.
+  in 6.x bleiben GUI und Win16 ein Prozess wie in Windows 3.1 (getrennt
+  dort nur als abschaltbarer Versuch, Schritt 5).
 - **UEFI-Start**, weil neue Rechner und VMs kein BIOS (CSM) mehr
   haben.
 - **Kleine HAL** (Hardware-Abstraktionsschicht), Idee, noch kein

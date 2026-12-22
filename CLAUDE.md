@@ -696,14 +696,17 @@ Was erledigt ist, steht mit Prüfung in den Dokumenten unter `docs/`
 15.12.2026): `docs/FAHRPLAN.md` – 1. Programmfehler/Office-In-Place/
 SDK-DDK, OLE2DISP; 2. Tempo und Speicher; 3. 6.6 frei, 6.5 überholt,
 Rückport 5.x (Multimedia vorab); 4. PCMCIA, USB (vor 7.0); 5. 6.7/5.7
-als Abschluss der 16-Bit-Linie (Win16 komplett, Pixelreste, zuletzt
+als Abschluss der 16-Bit-Linie (Win16 komplett, Pixelreste, Trennung von
+Kernel und Subsystemen nur 6.x (22.12.2026), zuletzt
 Win32s nur 6.x), danach nur Pflege; 6. 7.0. Versionsschema 7.x–9.x,
 ELF und Subsystem-Formate seit 17.12.2026 ebenda. Offen bzw. vorgemerkt:
 
 - **6.6 auf `main`**: Zeichenschicht Stufe 2 erledigt (Menüs,
   Verschieben, ScrollWindow/ScrollDC/BitBlt vom Bildschirm über die
   Latches, 09.12.2026, `docs/GUI-NATIV.md`); Win16 als eigener Prozess
-  zurückgestellt (Nutzer, 09.12.2026), stattdessen Absturzschutz wie
+  zurückgestellt (Nutzer, 09.12.2026; seit 22.12.2026 als abschaltbarer
+  Versuch für 6.7/6.8 vorgemerkt, Beginn erst nach der Freigabe von 6.6,
+  `docs/FAHRPLAN.md` Schritt 5), stattdessen Absturzschutz wie
   Windows 3.1 (`SEG_XCPTHND`, `docs/GUI-WIN16.md`);
   Rechenkerne mit 32-Bit-Code erledigt (Kryptographie, SHA-512, AES-GCM,
   CRC-32, LZMA, 09./10.12.2026, Regel oben).
@@ -1036,7 +1039,7 @@ Was zu einer späteren Version gehört, nicht vorziehen, sondern nachfragen.
 | `docs/REGISTRY.md` | Registry-Dienst |
 | `docs/REGEDIT.md` | REGEDIT.EXE: Kommandozeile, Textmodus, Fenster (6.x und 5.x umgesetzt 15.12.2026) |
 | `docs/SYSTEM-DATEN.md` | System und Daten trennen, Systemverzeichnisse (`\DOS` = WINDIR, `\DOS\SYSTEM`, 7.0 `SYSTEM32`) |
-| `docs/FAHRPLAN.md` | Reihenfolge der Arbeiten bis 7.0, Abschluss 6.7/5.7, Versionsschema 7.x–9.x (15./17.12.2026) |
+| `docs/FAHRPLAN.md` | Reihenfolge der Arbeiten bis 7.0, Abschluss 6.7/5.7, Trennung von Kernel und Subsystemen 6.7/6.8, Versionsschema 7.x–9.x (15./17./22.12.2026) |
 | `docs/OPTIMIERUNG.md` | Optimierungsliste Schritt 2: Auslagerung, Rechenzeit Win16, Kernel-Segment 1, Gleitkomma |
 | `docs/BOXCODE-BEDARF.md` | DOS-Box-Code (KTEXT3) nur bei Bedarf im Speicher: `kernel/boxcode.c`, Weichen, `tools/k3check.py`, `BOXCODE=RESIDENT` (umgesetzt 21.12.2026) |
 | `docs/LEITLINIEN.md` | Leitlinien, Ideen, alter Fahrplan nach 6.0, Zeitlinie |

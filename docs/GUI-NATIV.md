@@ -427,7 +427,7 @@ geprüft in QEMU (^ ° § ² ä ö ü ß in Notizen, 2^10 im Rechner).
 - 32-KB-Segment: Text über ~18 KB geht in Stücken (EM_REPLACESEL).
 - Text der Schnittstelle ist ANSI (Latin-1) wie in der ganzen Oberfläche.
 
-## Vorgemerkt für 6.6: Kern und Win16 trennen
+## Vorgemerkt für 6.7/6.8: Kern und Win16 trennen
 
 Idee des Nutzers (01.12.2026: „theoretisch in 6.6“), noch kein Plan und
 kein Code. Heute stecken Kern (Fenster, Zeichnen, Dialoge) und das Win16-
@@ -450,6 +450,11 @@ wären zu bauen: Stummel aller USER/GDI-Exporte in WIN16.EXE mit
 Zeigerumsetzung je Funktion (heute nimmt `px_exec` nur Zeiger ins
 gemeinsame Segment), Nachrichten mit Zeigern in beide Richtungen,
 Fensterprozeduren über die Prozessgrenze.
+
+Stand 22.12.2026 (Entscheidung des Nutzers): als abschaltbarer Versuch
+für 6.7/6.8 vorgemerkt, Beginn erst nach der Freigabe von 6.6; Standard
+bleibt der gemeinsame Prozess. Rahmen und Messplan: `docs/FAHRPLAN.md`
+Schritt 5.
 
 ## DOS-Box aus „Programme“ (02.12.2026)
 
@@ -670,7 +675,7 @@ mit Office-Titeln, Zubehör mit Bildlauf).
 
 Grenze: hängt ein **Win16**-Programm, steht die ganze Oberfläche (ein
 Prozess, kooperativ wie Windows 3.x) – dann hilft nur TASKMAN (GUI.EXE
-beenden). Mit „Win16 als eigener Prozess“ (vorgemerkt für 6.6) fällt
+beenden). Mit „Win16 als eigener Prozess“ (Versuch für 6.7/6.8) fällt
 das weg.
 
 Geprüft in QEMU: Strg+Umschalt+Esc aus PROGMAN öffnet ihn, zweites
@@ -1625,6 +1630,6 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   routinen. Lehre: DGROUP von GUI.EXE ist voll (192 Byte frei) – neue
   Puffer per seg_new. Messplatz /tmp/claude-0/86b/sp (cmp.sh, lat.py,
   Stichproben mit LDT/CR3 in der lokalen 86Box-Kopie).
-  Vorgemerkt für 6.6 (Nutzer, 01.12.2026, „theoretisch“; kein Plan): Kern
+  Vorgemerkt (Nutzer, 01.12.2026; seit 22.12.2026 Versuch für 6.7/6.8): Kern
   und Win16-Teilsystem trennen – GUI.EXE nur Server, Win16 eigener Prozess
-  wie die FX-Programme (`docs/GUI-NATIV.md` „Vorgemerkt für 6.6“).
+  wie die FX-Programme (`docs/GUI-NATIV.md` „Vorgemerkt für 6.7/6.8“).

@@ -21,6 +21,13 @@ Win16 und GUI** in eigene Prozesse. Beides ist bewusst 7.x vorbehalten
 (`docs/LEITLINIEN.md`, Gespräch des Nutzers vom 09.12.2026: Win16 und
 GUI bleiben in 6.x ein Prozess wie Windows 3.1).
 
+**Nachtrag 22.12.2026** (Entscheidung des Nutzers): Die Trennung von
+Kernel und Subsystemen soll ab 6.7 oder 6.8 so weit wie möglich schon in
+die 6.x. Win16 und GUI bleiben die Ausnahme, ihre Trennung ist nur als
+abschaltbarer Versuch vorgemerkt – `docs/FAHRPLAN.md` Schritt 5. Die
+Liste „Bewusst nicht für 6.x“ am Ende ist der Stand vom 21.12.2026 und
+wird vor Beginn Punkt für Punkt neu entschieden.
+
 ## Gegenüberstellung
 
 | 7.x-Modell | 6.x heute | Bewertung |
@@ -98,7 +105,7 @@ Nur, was ohne Umbau geht und auch nach 5.x passt (alles 16-Bit-C ohne
    Vertreter-Modell schon, wie Kunden in eigenen Prozessen angebunden
    werden.
 
-Bewusst **nicht** für 6.x: ein eigenes Gate für die native API, Win16 als
+Bewusst **nicht** für 6.x (Stand 21.12.2026, siehe Nachtrag oben): ein eigenes Gate für die native API, Win16 als
 eigene Prozesse, `fork()`/Copy-on-Write, Lader aus dem Kernel in die
 Subsysteme verlegen, Konsole aus dem Kernel lösen. Das wären Umbauten
 gegen die Leitlinie „Kernel bleibt 16 Bit und schlank“

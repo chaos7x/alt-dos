@@ -164,7 +164,8 @@ einen 6.x-Stand, in dem jede Schicht nur noch über benannte, feste
 Schnittstellen mit dem Kernel spricht – das ist der Zuschnitt, den
 7.x in groß braucht.
 
-Bewusst **nicht** für 6.x (wie in `docs/SUBSYSTEME-6X.md`): zweites
+Bewusst **nicht** für 6.x (wie in `docs/SUBSYSTEME-6X.md`, seit
+22.12.2026 für 6.7/6.8 wieder offen, siehe Nachtrag dort): zweites
 Gate oder zweite Nummerntabelle, eigene Handle-Schicht neben der
 Dateitabelle, Win16 als eigene Prozesse, `fork()`, Lader aus dem
 Kernel, Konsole aus dem Kernel.
