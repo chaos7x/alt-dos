@@ -4,7 +4,7 @@
  *
  * sndPlaySound (Datei, WIN.INI [sounds], Speicher, Schleife), waveOut*,
  * die Zeitfunktionen und die Wiedergabe fuer MCI waveaudio (mci.c). Ausgegeben wird ueber die Audio-FAPI
- * (FAPI_AUDIO, Treiber SB16.SYS). Der Kernel kennt je AT-DOS-Task einen
+ * (NKD_AUDIO, Treiber SB16.SYS). Der Kernel kennt je AT-DOS-Task einen
  * Strom - die GUI ist ein Task, also gibt es ein Wave-Geraet, das
  * sndPlaySound und waveOut sich teilen (wie bei Windows mit einer SB).
  *
@@ -44,11 +44,11 @@ int mm_init(void)
     return 1;
 }
 
-WORD mm_qticks(void) { return fapi_call(FAPI_QTICKS, 0, 0, 0); }
+WORD mm_qticks(void) { return fapi_call(NK_QTICKS, 0, 0, 0); }
 WORD mm_caps(void)
 {
-    WORD c = fapi_call(FAPI_AUDIO, AUD_CAPS, 0, 0);
-    return FAPI_FAILED(c) ? 0 : c;
+    WORD c = fapi_call(NKD_AUDIO, AUD_CAPS, 0, 0);
+    return NK_FAILED(c) ? 0 : c;
 }
 
 /* ---- Strom zur Karte ------------------------------------------------- */
@@ -88,7 +88,7 @@ static int st_open(const PCMWAVEFORMAT FAR *f, BYTE who)
     if (big)
         seg = 4096;
     af.bits = (BYTE)f->wBitsPerSample | (big ? 0 : AUD_SMALL);
-    if (FAPI_FAILED(fapi_call(FAPI_AUDIO, AUD_OPEN, (WORD)&af, 0)))
+    if (NK_FAILED(fapi_call(NKD_AUDIO, AUD_OPEN, (WORD)&af, 0)))
         return WAVERR_BADFORMAT;
     S->owner = who;
     S->rate = af.rate;
@@ -103,7 +103,7 @@ static int st_open(const PCMWAVEFORMAT FAR *f, BYTE who)
 static void st_close(void)
 {
     if (S->owner)
-        fapi_call(FAPI_AUDIO, AUD_CLOSE, 0, 0);
+        fapi_call(NKD_AUDIO, AUD_CLOSE, 0, 0);
     S->owner = 0;
 }
 static void st_clock(void);
@@ -135,7 +135,7 @@ static WORD st_write(WORD sel, WORD off, WORD n)
     n -= n % S->align;
     if (!n)
         return 0;
-    fapi_sel(FAPI_AUDIO, sel, AUD_WRITE, off, n);
+    fapi_sel(NKD_AUDIO, sel, AUD_WRITE, off, n);
     S->backlog += n;
     S->written += n;
     return n;
@@ -444,7 +444,7 @@ static WORD waveOutReset_u(WORD h)
     /* Strom neu oeffnen: der Vorrat in der Karte verstummt */
     f.wFormatTag = 1; f.nChannels = S->ch; f.nSamplesPerSec = S->rate;
     f.wBitsPerSample = S->bits;
-    fapi_call(FAPI_AUDIO, AUD_CLOSE, 0, 0);
+    fapi_call(NKD_AUDIO, AUD_CLOSE, 0, 0);
     S->owner = 0;
     st_open(&f, 1);
     S->wr = 0;
@@ -498,9 +498,9 @@ WORD API waveOutGetPosition(WORD h, void FAR *mt, WORD sz)
 }
 WORD API waveOutGetVolume(WORD dev, DWORD FAR *v)
 {
-    WORD x = fapi_call(FAPI_AUDIO, AUD_MIXER, AUDMIX_WAVE, 0xFFFF);
+    WORD x = fapi_call(NKD_AUDIO, AUD_MIXER, AUDMIX_WAVE, 0xFFFF);
     (void)dev;
-    if (FAPI_FAILED(x))
+    if (NK_FAILED(x))
         x = 100;
     x = (WORD)((DWORD)x * 0xFFFF / 100);
     *v = MAKELONG(x, x);
@@ -510,7 +510,7 @@ WORD API waveOutSetVolume(WORD dev, DWORD v)
 {
     WORD l = LOWORD(v), r = HIWORD(v);
     (void)dev;
-    fapi_call(FAPI_AUDIO, AUD_MIXER, AUDMIX_WAVE, (WORD)(((DWORD)(l > r ? l : r) * 100) / 0xFFFF));
+    fapi_call(NKD_AUDIO, AUD_MIXER, AUDMIX_WAVE, (WORD)(((DWORD)(l > r ? l : r) * 100) / 0xFFFF));
     return 0;
 }
 WORD API waveOutGetID(WORD h, WORD FAR *id)
@@ -625,8 +625,8 @@ static void __far wi_thread(void)
             DosSleep(50);
             continue;
         }
-        n = fapi_sel(FAPI_AUDIO, wi_sel, AUD_READ, 0, wi_chunk);
-        if (FAPI_FAILED(n) || !n) {
+        n = fapi_sel(NKD_AUDIO, wi_sel, AUD_READ, 0, wi_chunk);
+        if (NK_FAILED(n) || !n) {
             DosSleep(20);
             continue;
         }
@@ -659,7 +659,7 @@ static int wi_thr_start(void)
     tc.ss = wi_ss;
     tc.ds = gui_ds;
     r = DosCreateThread(&tc);
-    if (FAPI_FAILED(r)) {
+    if (NK_FAILED(r)) {
         seg_del(wi_sel);
         seg_del(wi_ss);
         return 0;
@@ -668,7 +668,7 @@ static int wi_thr_start(void)
     pr.cls = PRTYC_TIMECRITICAL;
     pr.delta = 0;
     pr.id = r;
-    fapi_call(FAPI_PRTY, PRTY_SET, (WORD)&pr, 0);
+    fapi_call(NK_PRTY, PRTY_SET, (WORD)&pr, 0);
     wi_thr = 1;
     return 1;
 }
@@ -680,7 +680,7 @@ static WORD wi_kstart(void)
     af.rate = (WORD)S->wi_f.nSamplesPerSec;
     af.channels = (BYTE)S->wi_f.nChannels;
     af.bits = (BYTE)S->wi_f.wBitsPerSample | AUD_SMALL;     /* ~30 ms   */
-    if (FAPI_FAILED(fapi_call(FAPI_AUDIO, AUD_RECOPEN, (WORD)&af, 0)))
+    if (NK_FAILED(fapi_call(NKD_AUDIO, AUD_RECOPEN, (WORD)&af, 0)))
         return MMSYSERR_ALLOCATED;
     c = (WORD)(S->wi_f.nSamplesPerSec / 32) * S->wi_f.nChannels *
         (S->wi_f.wBitsPerSample >> 3);
@@ -694,7 +694,7 @@ static void wi_kstop(void)
 {
     if (wi_rec) {
         wi_rec = 0;
-        fapi_call(FAPI_AUDIO, AUD_RECCLOSE, 0, 0);
+        fapi_call(NKD_AUDIO, AUD_RECCLOSE, 0, 0);
     }
 }
 /* alle Puffer zurueck (waveInReset/Close/Task-Ende): als fertig melden */
@@ -931,7 +931,7 @@ static int snd_parse(WORD fh, int mem, PCMWAVEFORMAT FAR *f, DWORD FAR *ds, DWOR
             return 0;
         end = *(DWORD FAR *)(m + 4) + 8;
     } else {
-        if (fapi_sel(FAPI_READ, mm_sel, fh, OFFOF(S->buf), 12) != 12)
+        if (fapi_sel(NK_READ, mm_sel, fh, OFFOF(S->buf), 12) != 12)
             return 0;
         if (*(DWORD FAR *)S->buf != 0x46464952UL || *(DWORD FAR *)(S->buf + 8) != 0x45564157UL)
             return 0;
@@ -943,8 +943,8 @@ static int snd_parse(WORD fh, int mem, PCMWAVEFORMAT FAR *f, DWORD FAR *ds, DWOR
             fmemcpy(hd, m + (WORD)p, 8);
         else {
             S->seekpos = p;
-            fapi_sel(FAPI_SEEK, mm_sel, fh, OFFOF(&S->seekpos), 0);
-            if (fapi_sel(FAPI_READ, mm_sel, fh, OFFOF(S->buf), 8) != 8)
+            fapi_sel(NK_SEEK, mm_sel, fh, OFFOF(&S->seekpos), 0);
+            if (fapi_sel(NK_READ, mm_sel, fh, OFFOF(S->buf), 8) != 8)
                 return 0;
             fmemcpy(hd, S->buf, 8);
         }
@@ -953,7 +953,7 @@ static int snd_parse(WORD fh, int mem, PCMWAVEFORMAT FAR *f, DWORD FAR *ds, DWOR
             if (mem)
                 fmemcpy(f, m + (WORD)p + 8, sz < sizeof(*f) ? (WORD)sz : sizeof(*f));
             else
-                fapi_sel(FAPI_READ, mm_sel, fh, OFFOF(S->buf),
+                fapi_sel(NK_READ, mm_sel, fh, OFFOF(S->buf),
                          sz < sizeof(*f) ? (WORD)sz : sizeof(*f)),
                 fmemcpy(f, S->buf, sz < sizeof(*f) ? (WORD)sz : sizeof(*f));
         } else if (*(DWORD *)hd == 0x61746164UL) {  /* "data" */
@@ -973,7 +973,7 @@ static void snd_rewind(void)
     S->bpos = S->blen = 0;
     if (!S->smem) {
         S->seekpos = S->dstart;
-        fapi_sel(FAPI_SEEK, mm_sel, S->fh, OFFOF(&S->seekpos), 0);
+        fapi_sel(NK_SEEK, mm_sel, S->fh, OFFOF(&S->seekpos), 0);
     }
 }
 /* Daten weiterreichen; -> 0 fertig */
@@ -995,8 +995,8 @@ static int snd_pump(WORD fh, int mem, int loop)
                     return 0;
                 fmemcpy(S->buf, S->mp + (WORD)o, n);
             } else {
-                n = fapi_sel(FAPI_READ, mm_sel, fh, OFFOF(S->buf), n);
-                if (FAPI_FAILED(n) || !n)
+                n = fapi_sel(NK_READ, mm_sel, fh, OFFOF(S->buf), n);
+                if (NK_FAILED(n) || !n)
                     return 0;
             }
             S->dleft -= n;
@@ -1053,8 +1053,8 @@ static BOOL sndPlaySound_u(LPCSTR name, WORD fl)
         WORD h;
         if (!snd_find(name, fl))
             return 0;
-        h = fapi_sel(FAPI_OPEN, mm_sel, OFFOF(S->path), 0, 0);
-        if (FAPI_FAILED(h))
+        h = fapi_sel(NK_OPEN, mm_sel, OFFOF(S->path), 0, 0);
+        if (NK_FAILED(h))
             return 0;
         S->fh = h;
     }
@@ -1096,8 +1096,8 @@ WORD mw_load(LPCSTR path)
         return MCIERR_OUT_OF_MEMORY;
     mw_unload();
     fstrncpy(S->prof, path, sizeof(S->prof));
-    h = fapi_sel(FAPI_OPEN, mm_sel, OFFOF(S->prof), 0, 0);
-    if (FAPI_FAILED(h))
+    h = fapi_sel(NK_OPEN, mm_sel, OFFOF(S->prof), 0, 0);
+    if (NK_FAILED(h))
         return MCIERR_FILE_NOT_FOUND;
     if (!snd_parse(h, 0, &S->mw_f, &S->mw_dstart, &S->mw_dlen) || fmt_ok(&S->mw_f)) {
         DosClose(h);
@@ -1142,7 +1142,7 @@ WORD mw_play(DWORD from, DWORD to)
     S->dleft = to - from;
     S->bpos = S->blen = 0;
     S->seekpos = S->mw_dstart + from;
-    fapi_sel(FAPI_SEEK, mm_sel, S->mw_fh, OFFOF(&S->seekpos), 0);
+    fapi_sel(NK_SEEK, mm_sel, S->mw_fh, OFFOF(&S->seekpos), 0);
     snd_pump(S->mw_fh, 0, 0);
     return 0;
 }
@@ -1202,8 +1202,8 @@ static WORD mr_hdr(void)                /* RIFF-Kopf fuer mr_len         */
     *(DWORD FAR *)(b + 36) = 0x61746164UL;                  /* data      */
     *(DWORD FAR *)(b + 40) = S->mr_len;
     S->seekpos = 0;
-    fapi_sel(FAPI_SEEK, mm_sel, S->mr_fh, OFFOF(&S->seekpos), 0);
-    return fapi_sel(FAPI_WRITE, S->mr_sel, S->mr_fh, 0, 44) == 44;
+    fapi_sel(NK_SEEK, mm_sel, S->mr_fh, OFFOF(&S->seekpos), 0);
+    return fapi_sel(NK_WRITE, S->mr_sel, S->mr_fh, 0, 44) == 44;
 }
 static void mr_fmt(void)
 {
@@ -1224,7 +1224,7 @@ void mr_discard(void)
     mr_stop();
     if (S->mr_tmp) {
         mw_unload();
-        fapi_sel(FAPI_DELETE, mm_sel, OFFOF(S->mr_path), 0, 0);
+        fapi_sel(NK_DELETE, mm_sel, OFFOF(S->mr_path), 0, 0);
         S->mr_tmp = 0;
     }
 }
@@ -1244,7 +1244,7 @@ static void mr_data(LPWAVEHDR h)
     if (S->mr_to && S->mr_len + n > S->mr_to)
         n = (WORD)(S->mr_to - S->mr_len);
     n -= n % S->mr_f.nBlockAlign;
-    if (n && fapi_sel(FAPI_WRITE, SELOF(h->lpData), S->mr_fh, OFFOF(h->lpData), n) == n)
+    if (n && fapi_sel(NK_WRITE, SELOF(h->lpData), S->mr_fh, OFFOF(h->lpData), n) == n)
         S->mr_len += n;
     if (S->mr_to && S->mr_len >= S->mr_to) {
         S->mr_end = 1;                  /* mci_poll stoppt und meldet    */
@@ -1268,8 +1268,8 @@ WORD mr_record(DWORD to)
     if (S->mr_tmp && S->mw_fh) {        /* anhaengen                     */
         DosClose(S->mw_fh);
         S->mw_fh = 0;
-        h = fapi_sel(FAPI_OPEN, mm_sel, OFFOF(S->mr_path), OPEN_RW, 0);
-        if (FAPI_FAILED(h))
+        h = fapi_sel(NK_OPEN, mm_sel, OFFOF(S->mr_path), OPEN_RW, 0);
+        if (NK_FAILED(h))
             return MCIERR_FILE_NOT_FOUND;
         S->mr_len = S->mw_dlen;
         fmemcpy(&S->mr_f, &S->mw_f, sizeof(PCMWAVEFORMAT));
@@ -1278,21 +1278,21 @@ WORD mr_record(DWORD to)
         mw_unload();
         if (!GetTempFileName(0, "~WR", 0, S->mr_path))
             return MCIERR_FILE_NOT_SAVED;
-        h = fapi_sel(FAPI_OPEN, mm_sel, OFFOF(S->mr_path), OPEN_RW, 0);
-        if (FAPI_FAILED(h))
+        h = fapi_sel(NK_OPEN, mm_sel, OFFOF(S->mr_path), OPEN_RW, 0);
+        if (NK_FAILED(h))
             return MCIERR_FILE_NOT_SAVED;
         S->mr_tmp = 1;
         S->mr_len = 0;
     }
     S->mr_fh = h;
     S->seekpos = 44 + S->mr_len;
-    if (!mr_hdr() || FAPI_FAILED(fapi_sel(FAPI_SEEK, mm_sel, h, OFFOF(&S->seekpos), 0))) {
+    if (!mr_hdr() || NK_FAILED(fapi_sel(NK_SEEK, mm_sel, h, OFFOF(&S->seekpos), 0))) {
         DosClose(h);
         S->mr_fh = 0;
         return MCIERR_FILE_NOT_SAVED;
     }
     S->seekpos = 44 + S->mr_len;
-    fapi_sel(FAPI_SEEK, mm_sel, h, OFFOF(&S->seekpos), 0);
+    fapi_sel(NK_SEEK, mm_sel, h, OFFOF(&S->seekpos), 0);
     S->mr_to = to;
     S->mr_end = 0;
     if (waveInOpen_u(0, 0, &S->mr_f, 0, 0, 0)) {
@@ -1343,22 +1343,22 @@ WORD mr_save(LPCSTR path)
     if (!S->mr_sel && (S->mr_sel = seg_new(2 * MR_BUF)) == 0)
         return MCIERR_OUT_OF_MEMORY;
     fstrncpy(S->path, path, sizeof(S->path));
-    in = fapi_sel(FAPI_OPEN, mm_sel, OFFOF(S->mr_path), 0, 0);
-    if (FAPI_FAILED(in))
+    in = fapi_sel(NK_OPEN, mm_sel, OFFOF(S->mr_path), 0, 0);
+    if (NK_FAILED(in))
         return MCIERR_FILE_NOT_FOUND;
-    out = fapi_sel(FAPI_CREATE, mm_sel, OFFOF(S->path), 0, 0);
-    if (FAPI_FAILED(out)) {
+    out = fapi_sel(NK_CREATE, mm_sel, OFFOF(S->path), 0, 0);
+    if (NK_FAILED(out)) {
         DosClose(in);
         return MCIERR_FILE_NOT_SAVED;
     }
-    while ((n = fapi_sel(FAPI_READ, S->mr_sel, in, 0, 2 * MR_BUF)) != 0 && !FAPI_FAILED(n))
-        if (fapi_sel(FAPI_WRITE, S->mr_sel, out, 0, n) != n) {
-            n = FAPI_ERROR;
+    while ((n = fapi_sel(NK_READ, S->mr_sel, in, 0, 2 * MR_BUF)) != 0 && !NK_FAILED(n))
+        if (fapi_sel(NK_WRITE, S->mr_sel, out, 0, n) != n) {
+            n = NK_ERROR;
             break;
         }
     DosClose(in);
     DosClose(out);
-    return FAPI_FAILED(n) ? MCIERR_FILE_NOT_SAVED : 0;
+    return NK_FAILED(n) ? MCIERR_FILE_NOT_SAVED : 0;
 }
 
 /* Hauptschleife */
@@ -1506,7 +1506,7 @@ static void mm_thr_start(void)
     if (lk_depth)                       /* wir stehen in einer gesperrten  */
         DosSemRequest(&lk_sem);         /* Stelle: Semaphore nachnehmen    */
     r = DosCreateThread(&tc);
-    if (FAPI_FAILED(r)) {
+    if (NK_FAILED(r)) {
         if (lk_depth)
             DosSemClear(&lk_sem);
         thr_on = 2;
@@ -1523,7 +1523,7 @@ static void mm_thr_start(void)
         pr.cls = PRTYC_TIMECRITICAL;
         pr.delta = 0;
         pr.id = r;
-        fapi_call(FAPI_PRTY, PRTY_SET, (WORD)&pr, 0);
+        fapi_call(NK_PRTY, PRTY_SET, (WORD)&pr, 0);
         glogn("Tonthread: Thread ", r);
     }
 }
@@ -1607,7 +1607,7 @@ void mm_beep(WORD type)
     if (type != 0xFFFF && waveOutGetNumDevs() && mm_init() && !S->wo_open &&
         sndPlaySound(k, SND_ASYNC | SND_NODEFAULT))
         return;
-    fapi_call(FAPI_BEEP, 880, 80, 0);
+    fapi_call(NKD_BEEP, 880, 80, 0);
 }
 
 /* Start und Ende der Oberflaeche (main.c): SystemStart nebenher,

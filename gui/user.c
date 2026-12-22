@@ -1997,7 +1997,7 @@ BOOL user_get_msg(MSG FAR *m, HWND filt, WORD lo, WORD hi, int remove, int wait)
                 kmsg_lp = m->lParam;
             else if (m->message >= 0x0200 && m->message <= 0x0209) {
                 /* Maus: Umschalttasten jetzt (Ziehen mit Strg/Umschalt) */
-                WORD sh = fapi_call(FAPI_KBDSHIFT, 0, 0, 0);
+                WORD sh = fapi_call(NKD_KBDSHIFT, 0, 0, 0);
                 kmsg_lp = (sh & KBDSHIFT_SHIFT ? 0x02000000UL : 0) |
                           (sh & KBDSHIFT_CTRL ? 0x04000000UL : 0) |
                           (sh & KBDSHIFT_ALT ? 0x20000000UL : 0);
@@ -2502,7 +2502,7 @@ static void mouse_event(short x, short y, BYTE btn)
     if (down & 1)                               /* Systemfeld: Doppelklick */
         ldown_t = mev_t ? mev_t : ticks();      /* (sys_menu)             */
     if (down && moddn)                          /* Umschalt/Strg los?    */
-        mod_sync(focus ? focus : active, fapi_call(FAPI_KBDSHIFT, 0, 0, 0));
+        mod_sync(focus ? focus : active, fapi_call(NKD_KBDSHIFT, 0, 0, 0));
     mpos.x = x; mpos.y = y;
     if (moved)
         gdi_cursor(x, y);
@@ -2879,7 +2879,7 @@ static void cs_poll(void)
 {
     HWND h;
     struct wnd FAR *w;
-    if (fapi_call(FAPI_KBDSHIFT, 0, 0, 0) & KBDSHIFT_ALT) {
+    if (fapi_call(NKD_KBDSHIFT, 0, 0, 0) & KBDSHIFT_ALT) {
         if (ticks() - cs_t >= 20)       /* von Programmen uebermalt?     */
             cs_draw();
         return;
@@ -2898,11 +2898,62 @@ static void cs_poll(void)
     BringWindowToTop(h);
 }
 
+/* Tastenkombinationen der Programmgruppen (Programm-Manager von Windows
+   3.1: Strg+Alt+Taste startet bzw. holt ein Programm von ueberall).
+   Schluessel wie im .GRP-Format (Kennung 8102h): unten VK, oben
+   1 Umschalt, 2 Strg, 4 Alt. Treffer -> WM_HOTKEY (0312h, wp = Nummer)
+   an das Fenster, das sie angemeldet hat (PROGMAN.EXE, 21.12.2026) */
+#define NHOTKEY 32
+BOOL API PostMessage(HWND h, WORD m, WORD wp, DWORD lp);
+static struct { HWND h; WORD id, key; } __far hotk[NHOTKEY];
+
+/* key = 0 meldet ab; id 0xFFFF mit key 0: alle Kombinationen von h */
+WORD API GnSetHotKey(HWND h, WORD id, WORD key)
+{
+    WORD i, fr = NHOTKEY;
+    for (i = 0; i < NHOTKEY; i++) {
+        if (hotk[i].h == h && (hotk[i].id == id || (id == 0xFFFF && !key)))
+            hotk[i].h = 0;
+        if (!hotk[i].h && fr == NHOTKEY)
+            fr = i;
+    }
+    if (!key)
+        return 1;
+    if (fr == NHOTKEY || !h)
+        return 0;
+    hotk[fr].h = h;
+    hotk[fr].id = id;
+    hotk[fr].key = key;
+    return 1;
+}
+
+static int hotkey_hit(BYTE vk, WORD sh)
+{
+    WORD i, m = 0;
+    if (!vk)
+        return 0;
+    if (sh & KBDSHIFT_SHIFT) m |= 0x100;
+    if (sh & KBDSHIFT_CTRL) m |= 0x200;
+    if (sh & KBDSHIFT_ALT) m |= 0x400;
+    if (!(m & 0x600))                   /* nur mit Strg oder Alt         */
+        return 0;
+    for (i = 0; i < NHOTKEY; i++)
+        if (hotk[i].h && hotk[i].key == (m | vk)) {
+            if (!wptr(hotk[i].h)) {     /* Fenster weg: abmelden         */
+                hotk[i].h = 0;
+                continue;
+            }
+            PostMessage(hotk[i].h, 0x0312, hotk[i].id, 0);
+            return 1;
+        }
+    return 0;
+}
+
 static void key_event(WORD k)
 {
     BYTE ch = (BYTE)k, scn = k >> 8, vk = 0;
     DWORD lp;
-    WORD sh = fapi_call(FAPI_KBDSHIFT, 1, 0, 0);   /* beim Druecken */
+    WORD sh = fapi_call(NKD_KBDSHIFT, 1, 0, 0);   /* beim Druecken */
     HWND h = focus ? focus : active;
     int ext = KEY_EXT(ch, scn);
     if (k == KEY_TASKMGR) {
@@ -2950,6 +3001,8 @@ static void key_event(WORD k)
         if (!vk && ch < ' ')
             vk = ch;
     }
+    if (hotkey_hit(vk, sh))
+        return;
     if (w16_trace && scn == 0x58) {             /* F12: Spur ins GUI.LOG */
         tr_dump("Aufrufspur (F12):");
         tr_tasks();
@@ -4791,6 +4844,8 @@ LONG API DefWindowProc(HWND h, WORD m, WORD wp, DWORD lp)
             return 1;
         return def_cursor(wp, (short)LOWORD(lp));
     case WM_SYSCOMMAND:
+        if (w->style & WS_DISABLED)             /* gesperrt: nichts tun  */
+            return 0;                           /* (win16test window.c)  */
         if (hook_cbt(8, wp, lp))                /* HCBT_SYSCOMMAND       */
             return 0;
         if ((wp & 0xFFF0) == SC_MOVE || (wp & 0xFFF0) == SC_SIZE)
@@ -5109,7 +5164,7 @@ DWORD API GetQueueStatus(WORD fl)
     (void)qs_tmp;
     return 0;
 }
-void MessageBeep_c(void) { fapi_call(FAPI_BEEP, 880, 80, 0); }
+void MessageBeep_c(void) { fapi_call(NKD_BEEP, 880, 80, 0); }
 void API MessageBeep(WORD t) { mm_beep(t); }
 
 BOOL API SetWindowText(HWND h, LPCSTR s) { return (BOOL)send_msg(h, WM_SETTEXT, 0, (DWORD)s); }
@@ -5517,14 +5572,14 @@ static BYTE mkey_sync(void)
    sichern) wirkte nicht (vom Nutzer erwartet, 18.12.2026) */
 void kmsg_sync(void)
 {
-    WORD sh = fapi_call(FAPI_KBDSHIFT, 0, 0, 0);
+    WORD sh = fapi_call(NKD_KBDSHIFT, 0, 0, 0);
     kmsg_lp = (sh & KBDSHIFT_SHIFT ? 0x02000000UL : 0) |
               (sh & KBDSHIFT_CTRL ? 0x04000000UL : 0) |
               (sh & KBDSHIFT_ALT ? 0x20000000UL : 0);
 }
 short API GetKeyState(short vk)
 {
-    WORD sh = fapi_call(FAPI_KBDSHIFT, 0, 0, 0);
+    WORD sh = fapi_call(NKD_KBDSHIFT, 0, 0, 0);
     if (vk == 0x10) return (kmsg_lp & 0x02000000UL) ? 0x8000 : 0;
     if (vk == 0x11) return (kmsg_lp & 0x04000000UL) ? 0x8000 : 0;
     if (vk == 0x12) return (kmsg_lp & 0x20000000UL) ? 0x8000 : 0;
@@ -6033,7 +6088,7 @@ static void win_ini(void)
     SwapMouseButton(GetProfileInt(k_win, k_swp, 0) != 0);
     k = GetProfileInt(k_win, k_ksp, 99);        /* Tastatur: 31 = schnell */
     if (k <= 31)
-        fapi_call(FAPI_KBDRATE, ((GetProfileInt(k_win, k_kdl, 1) & 3) << 5) | (31 - k), 0, 0);
+        fapi_call(NKD_KBDRATE, ((GetProfileInt(k_win, k_kdl, 1) & 3) << 5) | (31 - k), 0, 0);
 }
 static const char __far k_aviwnd[] = "AVIWnd";  /* MCI avivideo */
 
@@ -6171,7 +6226,13 @@ void API SwitchToThisWindow(HWND h, BOOL restore)
     }
 }
 /* Symbolgroesse gibt es noch nicht: Schliessen = Verkleinern bleibt aus */
-void API CloseWindow(HWND h) { (void)h; }
+/* minimiert (Windows 3.1, wie Wine CloseWindow): nur oberste Fenster */
+void API CloseWindow(HWND h)
+{
+    struct wnd FAR *w = wptr(h);
+    if (w && !(w->style & WS_CHILD))
+        ShowWindow(h, 6);                       /* SW_MINIMIZE           */
+}
 BOOL API OpenIcon(HWND h) { return ShowWindow(h, 9); }      /* SW_RESTORE */
 /* Symbole (minimierte Kinder von h, oben: Desktop) unten links in
    Reihen anordnen wie wnd_state sie vergibt; Ergebnis Hoehe einer Reihe */
@@ -6421,7 +6482,9 @@ HWND API SetParent(HWND h, HWND np)
     short x, y;
     if (!w)
         return 0;
-    old = w->parent;
+    /* Antwort: altes Elternfenster, bei obersten der Desktop (wie
+       Windows, win16test window.c) */
+    old = (w->style & WS_CHILD) && w->parent ? w->parent : desktop;
     x = w->wr.left;
     y = w->wr.top;
     w->parent = np;

@@ -301,13 +301,13 @@ BOOL API DrawIcon(HDC hdc, short x, short y, WORD h)
 /* ---- ExtractIcon: Symbol aus einer anderen Datei (NE oder .ICO) ---- */
 static WORD xh;
 static unsigned long xpos;
-static int xseek(unsigned long p) { xpos = p; return FAPI_FAILED(DosSeek(xh, &xpos)); }
+static int xseek(unsigned long p) { xpos = p; return NK_FAILED(DosSeek(xh, &xpos)); }
 static WORD xsel;                               /* 16 KB Arbeitspuffer   */
 #define XB ((BYTE FAR *)MKFP(xsel, 0))
 static int xread(WORD off, WORD n)
 {
-    WORD r = fapi_sel(FAPI_READ, xsel, xh, off, n);
-    return FAPI_FAILED(r) || r != n;
+    WORD r = fapi_sel(NK_READ, xsel, xh, off, n);
+    return NK_FAILED(r) || r != n;
 }
 
 /* NE: Ressourcentabelle nach xsel:8192, -> Verschiebung (0 = Fehler) */
@@ -436,12 +436,12 @@ WORD API ExtractIcon(WORD hinst, LPCSTR file, WORD idx)
         return 0;
     fstrncpy(xpath, file, sizeof(xpath));
     xh = DosOpen(xpath);
-    if (FAPI_FAILED(xh)) {                      /* "CALC.EXE": wie beim  */
+    if (NK_FAILED(xh)) {                      /* "CALC.EXE": wie beim  */
         int path_find(LPCSTR name, LPSTR out, WORD n);  /* Laden suchen */
         if (!path_find(file, xpath, sizeof(xpath)))
             return 0;
         xh = DosOpen(xpath);
-        if (FAPI_FAILED(xh))
+        if (NK_FAILED(xh))
             return 0;
     }
     if (ne_restab(&nt)) {

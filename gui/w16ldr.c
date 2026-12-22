@@ -5,7 +5,7 @@
  * Anders als der NE-Lader des Kernels (kernel/neload.c, Programme mit
  * eigener LDT je Task) laedt dieser in die LDT des GUI-Prozesses: alle
  * Win16-Programme teilen einen Adressraum wie unter Windows. Segmente
- * ueber DosAllocSeg, Codesegmente danach per FAPI_SEGCTL SEG_TOCODE.
+ * ueber DosAllocSeg, Codesegmente danach per NK_SEGCTL SEG_TOCODE.
  * Importe aus KERNEL, USER, GDI (und weiteren eingebauten Modulen) loest
  * exports.c ueber die Ordinalzahl auf; was fehlt, zeigt auf w16_stub und
  * steht in GUI.LOG.
@@ -72,7 +72,7 @@ void rh_drop(void)
 static int lseek(unsigned long p)
 {
     lpos = p;
-    return FAPI_FAILED(DosSeek(lh, &lpos));
+    return NK_FAILED(DosSeek(lh, &lpos));
 }
 static int lread_near(void *b, WORD n)
 {
@@ -84,7 +84,7 @@ static int lread_sel(WORD sel, WORD off, WORD n)
     WORD r;
     while (n) {
         WORD k = n > 0x4000 ? 0x4000 : n;
-        r = fapi_sel(FAPI_READ, sel, lh, off, k);
+        r = fapi_sel(NK_READ, sel, lh, off, k);
         lpos += r;
         if (r != k)
             return 1;
@@ -567,10 +567,10 @@ static void pend_apply(int m, BYTE who)
             continue;                   /* verworfen: np_load loest beim
                                            Neuladen direkt auf           */
         if (p->code)
-            fapi_call(FAPI_SEGCTL, SEG_TODATA, p->sel, 0);
+            fapi_call(NK_SEGCTL, SEG_TODATA, p->sel, 0);
         patch_chain(p->sel, p->cur, p->src, p->fl, SELOF(fp), OFFOF(fp));
         if (p->code)
-            fapi_call(FAPI_SEGCTL, SEG_TOCODE, p->sel, 0);
+            fapi_call(NK_SEGCTL, SEG_TOCODE, p->sel, 0);
     }
     pend_n = k;
 }
@@ -648,7 +648,7 @@ static WORD dep_scan(LPCSTR path)
     d[DS_NAMES] = 0;
     fstrncpy(lpath, path, sizeof(lpath));
     lh = DosOpen(lpath);
-    if (FAPI_FAILED(lh))
+    if (NK_FAILED(lh))
         return sel;
     if (lread_near(mz, 64) || mz[0] != 'M' || mz[1] != 'Z')
         goto out;
@@ -696,9 +696,9 @@ out:
    auslagern (SEG_DISCARD), np_load laedt es beim naechsten Zugriff neu */
 static void seg_code(struct w16seg FAR *g)
 {
-    fapi_call(FAPI_SEGCTL, SEG_TOCODE, g->sel, 0);
+    fapi_call(NK_SEGCTL, SEG_TOCODE, g->sel, 0);
     if (w16_lazy && g->fpos && (g->flags & 0x1000))
-        fapi_call(FAPI_SEGCTL, SEG_DISCARD, g->sel, 0);
+        fapi_call(NK_SEGCTL, SEG_DISCARD, g->sel, 0);
 }
 
 /* MZ- und NE-Kopf der offenen Datei (lh) lesen, Tabellen vom Kopf bis
@@ -775,7 +775,7 @@ static int seg_read(struct w16mod FAR *w, int s, WORD o, WORD len, WORD sh)
 /* Laden bei Bedarf wie Windows (LOADONCALL): Codesegmente ohne PRELOAD
    (Flag 40h) legt w16_load nur an (Seiten erst beim Zugriff) und setzt
    P = 0; der erste Zugriff gibt #NP, der Kernel ruft np_entry (gcrt.asm,
-   FAPI_SEGCTL SEG_NPHND) und np_load liest Inhalt und Relokationen nach.
+   NK_SEGCTL SEG_NPHND) und np_load liest Inhalt und Relokationen nach.
    Kommt der Zugriff mitten aus dem Lader (LibEntry einer DLL), sichert
    np_load dessen Kopfpuffer (nh, tsel, lh, Stelle) und stellt sie danach
    her; np_busy laesst einen zweiten Thread (Ton) warten. Word 6 und
@@ -797,11 +797,11 @@ static int gx_reload(WORD sel);
 
 static int gx_open(void)
 {
-    if (FAPI_FAILED(fapi_call(FAPI_MODULE, MODULE_NAME, 0, (WORD)(void *)lpath)))
+    if (NK_FAILED(fapi_call(NK_MODULE, MODULE_NAME, 0, (WORD)(void *)lpath)))
         return 1;
     lh = DosOpen(lpath);
     tsel = 0;
-    return FAPI_FAILED(lh) || hdr_read();
+    return NK_FAILED(lh) || hdr_read();
 }
 
 static void gx_close(void)
@@ -809,7 +809,7 @@ static void gx_close(void)
     if (tsel)
         seg_del(tsel);
     tsel = 0;
-    if (!FAPI_FAILED(lh))
+    if (!NK_FAILED(lh))
         lh_close();
     lh = 0xFFFF;
 }
@@ -824,7 +824,7 @@ void gx_discard(void)
     }
     for (i = lo; i < hi && i - 1 <= W(nh + 0x1C); i++)
         if (!(TW(GX_SEGTAB(i - 1) + 4) & 1) && TW(GX_SEGTAB(i - 1)))
-            fapi_call(FAPI_SEGCTL, SEG_DISCARD, (i << 3) | 7, 0);
+            fapi_call(NK_SEGCTL, SEG_DISCARD, (i << 3) | 7, 0);
     gx_close();
     gx_lo = lo;
     gx_hi = hi;
@@ -845,7 +845,7 @@ static int gx_reload(WORD sel)
     o = TW(GX_SEGTAB(s));
     len = TW(GX_SEGTAB(s) + 2);
     fl = TW(GX_SEGTAB(s) + 4);
-    fapi_call(FAPI_SEGCTL, SEG_TODATA, sel, 0);
+    fapi_call(NK_SEGCTL, SEG_TODATA, sel, 0);
     lim = lsl_p(sel);
     if (lseek((unsigned long)o << sh) ||
         (len ? lread_sel(sel, 0, len) :
@@ -913,8 +913,8 @@ out:
         seg_del(rs);
     gx_close();
     sel = ((s + 1) << 3) | 7;
-    fapi_call(FAPI_SEGCTL, SEG_TOCODE, sel, 0);
-    fapi_call(FAPI_SEGCTL, SEG_DISCARD, sel, 0);
+    fapi_call(NK_SEGCTL, SEG_TOCODE, sel, 0);
+    fapi_call(NK_SEGCTL, SEG_DISCARD, sel, 0);
     return rc;
 }
 static int np_read(struct w16mod FAR *w, int s);
@@ -941,7 +941,7 @@ int np_load(WORD sel)
         if (rc) {
             static const char __far gx_err[] = "GUI.EXE: Segment nicht nachgeladen ";
             glogfn(gx_err, sel);
-            fapi_call(FAPI_EXIT, 255, 0, 0);
+            fapi_call(NK_EXIT, 255, 0, 0);
         }
         return rc;
     }
@@ -956,7 +956,7 @@ int np_load(WORD sel)
     }
     np_busy = 0;
     glogn("  Segment/Selektor ", sel);   /* #NP auf Fremdes */
-    fapi_call(FAPI_EXIT, 255, 0, 0);
+    fapi_call(NK_EXIT, 255, 0, 0);
     return 1;
 found:
     {
@@ -970,7 +970,7 @@ found:
         tr_sel = 0;                             /* eigene Spur-Stummel   */
         rc = np_read(w, s);
         if (tr_sel)
-            fapi_call(FAPI_SEGCTL, SEG_TOCODE, tr_sel, 0);
+            fapi_call(NK_SEGCTL, SEG_TOCODE, tr_sel, 0);
         tr_sel = otr;
         tr_off = oto;
         fmemcpy((void FAR *)nh, MKFP(sv, 0), 64);
@@ -983,7 +983,7 @@ found:
     return 0;
 bad:
     glogs("Laden abgebrochen: ", w->path);
-    fapi_call(FAPI_EXIT, 255, 0, 0);
+    fapi_call(NK_EXIT, 255, 0, 0);
     return 1;
 }
 static int np_read(struct w16mod FAR *w, int s)
@@ -993,7 +993,7 @@ static int np_read(struct w16mod FAR *w, int s)
     fstrncpy(lpath, w->path, sizeof(lpath));    /* DosOpen nimmt DS */
     lh = DosOpen(lpath);
     tsel = 0;
-    if (FAPI_FAILED(lh))
+    if (NK_FAILED(lh))
         return 1;
     if (hdr_read())
         goto out;
@@ -1004,7 +1004,7 @@ static int np_read(struct w16mod FAR *w, int s)
     sh = W(nh + 0x32);
     if (!sh)
         sh = 9;
-    fapi_call(FAPI_SEGCTL, SEG_TODATA, w->seg[s].sel, 0);
+    fapi_call(NK_SEGCTL, SEG_TODATA, w->seg[s].sel, 0);
     if (seg_read(w, s, w->seg[s].fpos, w->seg[s].flen, sh))
         goto out;
     fix_prologs(w, s);
@@ -1046,7 +1046,7 @@ WORD w16_pmdb(int m)
     fstrncpy(lpath, w->path, sizeof(lpath));
     lh = DosOpen(lpath);
     tsel = 0;
-    if (FAPI_FAILED(lh)) {
+    if (NK_FAILED(lh)) {
         lh = 0xFFFF;
         goto out;
     }
@@ -1197,9 +1197,9 @@ static int sl_boot2(struct w16mod FAR *w, WORD sh, WORD ss)
     *(DWORD FAR *)(hd + 20) = (DWORD)(void FAR *)EntryAddrProc;
     *(DWORD FAR *)(hd + 36) = (DWORD)(void FAR *)FarSetOwner;
     if (!(w->seg[0].flags & 1))
-        fapi_call(FAPI_SEGCTL, SEG_TOCODE, w->seg[0].sel, 0);
+        fapi_call(NK_SEGCTL, SEG_TOCODE, w->seg[0].sel, 0);
     if (tr_sel) {                               /* Spur-Stummel der      */
-        fapi_call(FAPI_SEGCTL, SEG_TOCODE, tr_sel, 0);  /* Importe vor dem */
+        fapi_call(NK_SEGCTL, SEG_TOCODE, tr_sel, 0);  /* Importe vor dem */
         tr_sel = 0;                             /* ersten Aufruf zu Code */
     }
     ds = ss;
@@ -1232,8 +1232,8 @@ static int sl_boot2(struct w16mod FAR *w, WORD sh, WORD ss)
                den Modulverweis auf die noch nicht geladene andere DLL 0 */
             w->seg[i].lazy = 1;
             w->seg[i].fpos = 1;
-            fapi_call(FAPI_SEGCTL, SEG_TOCODE, w->seg[i].sel, 0);
-            fapi_call(FAPI_SEGCTL, SEG_ABSENT, w->seg[i].sel, 0);
+            fapi_call(NK_SEGCTL, SEG_TOCODE, w->seg[i].sel, 0);
+            fapi_call(NK_SEGCTL, SEG_ABSENT, w->seg[i].sel, 0);
             continue;
         }
         sw[0] = w->mdb; sw[1] = lh; sw[2] = i + 1;
@@ -1251,7 +1251,7 @@ static int sl_boot2(struct w16mod FAR *w, WORD sh, WORD ss)
         }
         w->seg[i].fpos = 0;
         if (!(w->seg[i].flags & 1) && !(lar_p(r | 7) & 0x0800))
-            fapi_call(FAPI_SEGCTL, SEG_TOCODE, r | 7, 0);
+            fapi_call(NK_SEGCTL, SEG_TOCODE, r | 7, 0);
         if (w16_trace)
             glogn("  LoadAppSeg -> ", r);
     }
@@ -1301,7 +1301,7 @@ static int sl_np(struct w16mod FAR *w, int s)
     if (!(ss = seg_new(SL_STK)))
         return 1;
     fmemset(MKFP(ss, 0), 0, SL_STK);
-    fapi_call(FAPI_SEGCTL, SEG_TODATA, w->seg[s].sel, 0);
+    fapi_call(NK_SEGCTL, SEG_TODATA, w->seg[s].sel, 0);
     lpos = 0xFFFFFFFFUL;
     sw[0] = w->mdb; sw[1] = lh; sw[2] = s + 1;
     x = call16s(*(void FAR * FAR *)(hd + 8), ss, 3, sw, ss, SL_STK - 0x20);
@@ -1321,7 +1321,7 @@ static int sl_np(struct w16mod FAR *w, int s)
     }
     w->seg[s].lazy = 0;
     if (!(lar_p(w->seg[s].sel | 7) & 0x0800))
-        fapi_call(FAPI_SEGCTL, SEG_TOCODE, w->seg[s].sel | 7, 0);
+        fapi_call(NK_SEGCTL, SEG_TOCODE, w->seg[s].sel | 7, 0);
     return 0;
 }
 
@@ -1333,9 +1333,9 @@ void w16_patch(WORD sel)
         if (wm[m].used && wm[m].seg_sel)
             for (s = 0; s < wm[m].nseg; s++)
                 if ((wm[m].seg[s].sel | 7) == (sel | 7) && !(wm[m].seg[s].flags & 1)) {
-                    fapi_call(FAPI_SEGCTL, SEG_TODATA, wm[m].seg[s].sel, 0);
+                    fapi_call(NK_SEGCTL, SEG_TODATA, wm[m].seg[s].sel, 0);
                     fix_prologs(&wm[m], s);
-                    fapi_call(FAPI_SEGCTL, SEG_TOCODE, wm[m].seg[s].sel, 0);
+                    fapi_call(NK_SEGCTL, SEG_TOCODE, wm[m].seg[s].sel, 0);
                     return;
                 }
 }
@@ -1420,7 +1420,7 @@ int w16_load(LPCSTR path0)
     nd = 0;
     fstrncpy(lpath, path, sizeof(lpath));
     lh = DosOpen(lpath);
-    if (FAPI_FAILED(lh)) {
+    if (NK_FAILED(lh)) {
         glogs("nicht gefunden: ", path);
         tsel = 0;
         goto out;
@@ -1532,10 +1532,10 @@ int w16_load(LPCSTR path0)
         if (!(w->seg[s].flags & 1)) {           /* erst Code (die CPU prueft
                                                    den Typ vor P), dann P = 0 */
             if (w->seg[s].lazy) {
-                fapi_call(FAPI_SEGCTL, SEG_TOCODE, w->seg[s].sel, 0);
-                fapi_call(FAPI_SEGCTL, SEG_ABSENT, w->seg[s].sel, 0);
+                fapi_call(NK_SEGCTL, SEG_TOCODE, w->seg[s].sel, 0);
+                fapi_call(NK_SEGCTL, SEG_ABSENT, w->seg[s].sel, 0);
                 if (w->seg[s].flags & 0x1000)   /* gleich verwerfbar: die */
-                    fapi_call(FAPI_SEGCTL, SEG_DISCARD, w->seg[s].sel, 0);
+                    fapi_call(NK_SEGCTL, SEG_DISCARD, w->seg[s].sel, 0);
             } else                              /* Seiten zaehlen nicht als
                                                    Zusage (Excel 5 auf 4 MB:
                                                    6,7 MB, PRINT startete
@@ -1544,7 +1544,7 @@ int w16_load(LPCSTR path0)
         }
 loaded:
     if (tr_sel) {                               /* Spur: Stummel zu Code */
-        fapi_call(FAPI_SEGCTL, SEG_TOCODE, tr_sel, 0);
+        fapi_call(NK_SEGCTL, SEG_TOCODE, tr_sel, 0);
         tr_sel = 0;
     }
     w->rsh = w->res_sel ? *(WORD FAR *)MKFP(w->res_sel, 0) : 0;
@@ -1599,7 +1599,7 @@ void w16_free(int m)
     for (s = 0; w->seg_sel && s < w->nseg; s++)
         if (w->seg[s].sel) {
             th_drop_sel(w->seg[s].sel);
-            fapi_call(FAPI_SEGCTL, SEG_TODATA, w->seg[s].sel, 0);
+            fapi_call(NK_SEGCTL, SEG_TODATA, w->seg[s].sel, 0);
             seg_del(w->seg[s].sel);
         }
     seg_del(w->seg_sel);
@@ -1847,7 +1847,7 @@ WORD w16_res_load(int m, DWORD id)
         lh = DosOpen(lpath);
     }
     len = 0;
-    if (!FAPI_FAILED(lh) && !lseek(pos)) {
+    if (!NK_FAILED(lh) && !lseek(pos)) {
         WORD s = sel;
         DWORD rest = l32;
         while (rest) {
@@ -1864,7 +1864,7 @@ WORD w16_res_load(int m, DWORD id)
         len = 1;
     if (len) {
         glogs("Ressource nicht lesbar: ", w->path); glogn(" h ", lh);
-        if (!FAPI_FAILED(lh))
+        if (!NK_FAILED(lh))
             lh_close();
         if (!g_hfree(sel))
             seg_del(sel);
@@ -1886,7 +1886,7 @@ int w16_res_read(DWORD id, DWORD off, WORD sel, WORD n)
         return 1;
     fstrncpy(lpath, wm[m].path, sizeof(lpath));
     lh = DosOpen(lpath);
-    if (FAPI_FAILED(lh))
+    if (NK_FAILED(lh))
         return 1;
     bad = lseek(w16_res_pos(id) + off) || lread_sel(sel, 0, n);
     lh_close();
@@ -1973,7 +1973,7 @@ static WORD ord_byname(int m, LPCSTR name)
         return 0;
     fstrncpy(lpath, wm[m].path, sizeof(lpath));
     lh = DosOpen(lpath);
-    if (FAPI_FAILED(lh))
+    if (NK_FAILED(lh))
         return 0;
     if (lread_near(mz, 64))
         goto out;

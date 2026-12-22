@@ -501,6 +501,14 @@ HCURSOR GuiLoadCursor(WORD id);
 void  GuiSetCursor(HCURSOR c);
 HICON GuiLoadIcon(WORD id);
 HICON GuiExtractIcon(const char *file, WORD idx);
+/* globale Tastenkombination (unten VK, oben 100h Umschalt, 200h Strg,
+   400h Alt; 0 = abmelden) -> WM_HOTKEY (wp = id) an h */
+BOOL  GuiSetHotKey(HWND h, WORD id, WORD key);
+/* WinExec mit Arbeitsverzeichnis (ANSI; leer = keins) */
+WORD  GuiExecDir(const char *cmd, WORD show, const char *dir);
+#ifndef WM_HOTKEY
+#define WM_HOTKEY 0x0312
+#endif
 void  GuiDrawIcon(HDC dc, short x, short y, HICON i);
 void  GuiDestroyIcon(HICON i);
 

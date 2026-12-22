@@ -181,7 +181,7 @@ static struct {
     char  cur[FAPI_PATHLEN];
     char  buf[FAPI_PATHLEN];
 } fd;
-static struct fapi_dirent fd_e;
+struct fapi_dirent fd_e;       /* auch pdi.c */
 
 static void fd_fill(HWND d)
 {
@@ -191,8 +191,8 @@ static void fd_fill(HWND d)
     send_msg(lf, LB_RESETCONTENT, 0, 0);
     send_msg(ld, LB_RESETCONTENT, 0, 0);
     for (i = 0; ; i++) {
-        x = fapi_call(FAPI_FINDENTRY, (WORD)&fd_e, i, 0);
-        if (FAPI_FAILED(x))
+        x = fapi_call(NK_FINDENTRY, (WORD)&fd_e, i, 0);
+        if (NK_FAILED(x))
             break;
         if (fd_e.attr & 0x06)                   /* versteckt, System     */
             continue;
@@ -228,7 +228,7 @@ static void fd_fill(HWND d)
     send_msg(cd, CB_RESETCONTENT, 0, 0);
     for (i = 0; i < 26; i++) {
         static char dummy[FAPI_PATHLEN];
-        if (FAPI_FAILED(DosQCurDirD(i, dummy)))
+        if (NK_FAILED(DosQCurDirD(i, dummy)))
             continue;
         line[0] = (char)('a' + i); line[1] = ':'; line[2] = 0;
         x = (WORD)send_msg(cd, CB_ADDSTRING, 0, (DWORD)(void FAR *)line);
@@ -314,7 +314,7 @@ static int fd_ok(HWND d)
         fd_fill(d);
         return 0;
     }
-    if (!FAPI_FAILED(DosChDir(fd.buf))) {       /* Verzeichnis           */
+    if (!NK_FAILED(DosChDir(fd.buf))) {       /* Verzeichnis           */
         if (fd.buf[1] == ':')
             DosSelectDisk((fd.buf[0] | 32) - 'a');
         SetDlgItemText(d, ID_NAME, "");
@@ -338,16 +338,16 @@ static int fd_ok(HWND d)
             if (fd.buf[i] >= 'a' && fd.buf[i] <= 'z') fd.buf[i] -= 32;
     }
     h = DosOpen(fd.buf);
-    if (!FAPI_FAILED(h))
+    if (!NK_FAILED(h))
         DosClose(h);
-    if (!fd.save && FAPI_FAILED(h) && (fl & 0x1000)) {      /* MUSTEXIST */
+    if (!fd.save && NK_FAILED(h) && (fl & 0x1000)) {      /* MUSTEXIST */
         static char m[FAPI_PATHLEN + 40];
         fstrncpy(m, fd.buf + off, sizeof(m));
         fstrncpy(m + fstrlen(m), "\nDatei nicht gefunden.", 30);
         MessageBox(d, m, "\xD6" "ffnen", 0x30);
         return 0;
     }
-    if (fd.save && !FAPI_FAILED(h) && (fl & 2)) {           /* OVERWRITEPROMPT */
+    if (fd.save && !NK_FAILED(h) && (fl & 2)) {           /* OVERWRITEPROMPT */
         static char m[FAPI_PATHLEN + 60];
         fstrncpy(m, fd.buf + off, sizeof(m));
         fstrncpy(m + fstrlen(m), " ist schon vorhanden.\nErsetzen?", 40);
@@ -450,7 +450,7 @@ static BOOL fd_proc(HWND d, WORD m, WORD wp, DWORD lp)
             short s = (short)SendDlgItemMessage(d, ID_DRIVES, CB_GETCURSEL, 0, 0);
             if (s >= 0) {
                 SendDlgItemMessage(d, ID_DRIVES, CB_GETLBTEXT, s, (DWORD)(void FAR *)fd.buf);
-                if (FAPI_FAILED(DosSelectDisk(fd.buf[0] - 'a')))
+                if (NK_FAILED(DosSelectDisk(fd.buf[0] - 'a')))
                     MessageBox(d, "Laufwerk nicht bereit.", "Laufwerke", 0x30);
             }
             SetDlgItemText(d, ID_NAME, fd.pat);

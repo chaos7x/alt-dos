@@ -2,7 +2,7 @@
 /*
  * AT-DOS GUI - kleinere Module nach dem Umfang von Wine (docs/GUI-WIN16.md
  * "Win16 nach Wine"): SOUND (Notenschlange von Windows 3.0, gespielt ueber
- * den PC-Lautsprecher, FAPI_BEEP), KEYBOARD/DISPLAY/MOUSE (die Abfragen der
+ * den PC-Lautsprecher, NKD_BEEP), KEYBOARD/DISPLAY/MOUSE (die Abfragen der
  * Treiber von Windows 3.x) und SHELL-Reste. Welche Aufrufe es gibt, steht
  * in den 16-Bit-Specs von Wine-20020228 (X11-Lizenz, nur nachgelesen);
  * der Code ist eigener.
@@ -97,7 +97,7 @@ short API StartSound(void)
     WORD i;
     for (i = 0; i < sq_n; i++) {
         if (sq[i].hz >= 37)
-            fapi_call(FAPI_BEEP, sq[i].hz, sq[i].ms, 0);
+            fapi_call(NKD_BEEP, sq[i].hz, sq[i].ms, 0);
         else if (sq[i].ms)
             DosSleep(sq[i].ms);
     }

@@ -865,7 +865,7 @@ static int b8_bank(WORD b)
     if (b == cbank)
         return 0;
     r = VioSetPlane(b);
-    if (FAPI_FAILED(r)) {
+    if (NK_FAILED(r)) {
         cbank = 0xFFFF;
         b8_all = 1;                     /* hinten: spaeter alles        */
         return -1;
@@ -1087,7 +1087,7 @@ static int acc_cb(BYTE fn, WORD len, void *buf)
     acc_io.fn = fn;
     acc_io.len = len;
     acc_io.buf = (WORD)buf;
-    return FAPI_FAILED(DosDevIOCtl(&acc_io)) ? -1 : 0;
+    return NK_FAILED(DosDevIOCtl(&acc_io)) ? -1 : 0;
 }
 #define acc_call(fn, len) acc_cb((fn), (len), acc_b)
 /* Zeigerform an den Treiber (struct mga_cursor in fbuf aus krnl.c - DGROUP
@@ -2601,8 +2601,12 @@ static void bm_segfree(struct bmp FAR *b)
     if (ISBAND(b)) {
         if (bk_band[0].sel)
             band_del(bk_band[0].sel, bk_band[0].used, bk_band[0].h);
-        fmemmove((void FAR *)&bk_band[0], (void FAR *)&bk_band[1],
-                (NKEEPB - 1) * sizeof(bk_band[0]));
+        for (p = 0; p < NKEEPB - 1; p++) {
+            bk_band[p].sel = bk_band[p + 1].sel;
+            bk_band[p].h = bk_band[p + 1].h;
+            bk_band[p].pitch = bk_band[p + 1].pitch;
+            bk_band[p].used = bk_band[p + 1].used;
+        }
         bk_band[NKEEPB - 1].sel = b->sel;
         bk_band[NKEEPB - 1].h = b->h;
         bk_band[NKEEPB - 1].pitch = b->pitch;
@@ -2658,8 +2662,12 @@ static HGDIOBJ bm_new(WORD w, WORD h, BYTE np)
                 break;
         if (k) {
             bm[i].sel = bk_band[--k].sel;       /* alter Inhalt bleibt  */
-            fmemmove((void FAR *)&bk_band[1], (void FAR *)&bk_band[0],
-                     k * sizeof(bk_band[0]));
+            for (; k; k--) {
+                bk_band[k].sel = bk_band[k - 1].sel;
+                bk_band[k].h = bk_band[k - 1].h;
+                bk_band[k].pitch = bk_band[k - 1].pitch;
+                bk_band[k].used = bk_band[k - 1].used;
+            }
             bk_band[0].sel = 0;
             bm[i].used = (BYTE)(BM_BAND | sh);
             goto made;
@@ -3613,20 +3621,25 @@ static void wline(struct dcs FAR *d, short x0, short y0, short x1, short y1, sho
    Bit ist dort einen Punkt laenger). Jede Linie beginnt neu; Luecken bei
    OPAQUE in der Hintergrundfarbe. Nur Breite <= 1 (breiter: voll) */
 static const BYTE __far stmask[5] = { 0, 0xE7, 0x55, 0x27, 0x57 };
+/* Farbe der Luecken: einfarbig nimmt Windows 3.1 das Rot-Bit der
+   naechsten der 16 Farben in seiner Nummerierung (C0C0C0 schwarz,
+   808080 weiss; R_GDI GDI.Stil.Mono.Luecke) */
+static PIX sty_bk(struct dcs FAR *d)
+{
+    struct bmp FAR *t;
+    BYTE b;
+    if (d->mem && (t = bptr(d->bmo)) != 0 && t->np == 1) {
+        b = rgb2c(d->bcol);
+        return rp((b == 7 ? 0 : b == 8 ? 1 : b & 1) ? 0xFFFFFFUL : 0);
+    }
+    return rp(d->bcol);
+}
 static void sline(struct dcs FAR *d, short x0, short y0, short x1, short y1, PIX c, BYTE st)
 {
     long dx, dy, e, e2;
     short sx, sy, px, py, cnt;
     BYTE ro = ropof(d), m = stmask[st], yt, b;
-    PIX bk = rp(d->bcol);
-    struct bmp FAR *t;
-    /* einfarbig nimmt Windows 3.1 fuer die Luecken das Rot-Bit der
-       naechsten der 16 Farben in seiner Nummerierung (C0C0C0 schwarz,
-       808080 weiss; R_GDI GDI.Stil.Mono.Luecke) */
-    if (d->mem && (t = bptr(d->bmo)) != 0 && t->np == 1) {
-        b = rgb2c(d->bcol);
-        bk = rp((b == 7 ? 0 : b == 8 ? 1 : b & 1) ? 0xFFFFFFUL : 0);
-    }
+    PIX bk = sty_bk(d);
     LSTEP_INIT;
     yt = (BYTE)(dy * 4 > dx * 3);
     cnt = yt ? -4 : 0;
@@ -3978,7 +3991,7 @@ HFONT API CreateFontIndirect(void FAR *lf)
         fmemcpy(LF(OI(o)), lf, 50);
     return o;
 }
-/* CreateFont: hinten in GDI2_TEXT (Platz in gdi_TEXT) */
+/* CreateFont steht am Ende (GDI2_TEXT, gdi_TEXT voll) */
 short pal_count(WORD hp);
 /* GetObject: hinten in GDI2_TEXT (Platz in gdi_TEXT, 22.12.2026) */
 
@@ -4419,13 +4432,13 @@ static BOOL tt_text(struct dcs FAR *d, HDC h, int t, BYTE FAR *l, short X, short
 }
 
 /* OEM_FIXED_FONT (10): Zeichen ohne ANSI->OEM-Umsetzung mit dem 8x16-
-   Zeichensatz der Codepage vom Kernel (FAPI_VIOWIN VW_FONT) - fuer CONHOST
+   Zeichensatz der Codepage vom Kernel (NKD_VIOWIN VW_FONT) - fuer CONHOST
    (Textsitzung im Fenster: Rahmenzeichen wie im Textmodus) */
 static WORD osel;
 static WORD oem_font(void)
 {
     if (!osel && (osel = seg_new(4096)) != 0 &&
-        FAPI_FAILED(fapi_sel(FAPI_VIOWIN, osel, VW_FONT, 0, 0))) {
+        NK_FAILED(fapi_sel(NKD_VIOWIN, osel, VW_FONT, 0, 0))) {
         seg_del(osel);
         osel = 0;
     }
@@ -4658,67 +4671,7 @@ short API GetPolyFillMode(HDC h);
 static BYTE __far pf_wind;              /* 1: WINDING (Polygon setzt es) */
 static short __far pf_rc[32];           /* PolyPolygon: Punkte je Ring   */
 static short __far pf_nr;               /* 0: ein Ring aus n Punkten     */
-static void pfill(struct dcs FAR *d, short n, PIX c, struct gobj FAR *br)
-{
-    short y0 = 32767, y1 = -32767, y, i, j, k, m;
-    for (i = 0; i < n; i++) {
-        if (pfy[i] < y0) y0 = pfy[i];
-        if (pfy[i] > y1) y1 = pfy[i];
-    }
-    for (y = y0; y < y1; y++) {
-        short rs = 0, re = pf_nr ? pf_rc[0] : n, ri = 0;
-        m = 0;
-        for (i = rs, j = re - 1; i < n; j = i++) {
-            short ya, yb;
-            if (i == re) {                      /* naechster Ring        */
-                rs = re;
-                re = ++ri < pf_nr ? rs + pf_rc[ri] : n;
-                j = re - 1;
-            }
-            if (pf_nr && i == rs)               /* Ringe offen (s. u.)   */
-                continue;
-            ya = pfy[j]; yb = pfy[i];
-            if ((ya <= y && yb > y) || (yb <= y && ya > y)) {
-                long t = (long)(y - ya) * (pfx[i] - pfx[j]) * 2 / (yb - ya);
-                pxd[m] = (signed char)(yb > ya ? 1 : -1);
-                pxs[m++] = pfx[j] + (short)((t + (t < 0 ? -1 : 1)) / 2);
-            }
-        }
-        for (i = 1; i < m; i++)               /* einfuegen sortieren   */
-            for (k = i; k > 0 && pxs[k - 1] > pxs[k]; k--) {
-                short t = pxs[k]; signed char u = pxd[k];
-                pxs[k] = pxs[k - 1]; pxs[k - 1] = t;
-                pxd[k] = pxd[k - 1]; pxd[k - 1] = u;
-            }
-        if (pf_wind) {                        /* WINDING: Umlauf != 0  */
-            short w = 0, xs = 0;
-            k = 0;
-            for (i = 0; i < m; i++) {
-                if (!w)
-                    xs = pxs[i];
-                w += pxd[i];
-                if (!w) {
-                    pxs[k++] = xs;              /* Spanne xs..pxs[i]     */
-                    pxs[k++] = pxs[i];
-                }
-            }
-            if (w && m) {                       /* offene Ringe: Umlauf
-                                                   kehrt nicht auf 0 -
-                                                   bis zur letzten Kante
-                                                   (R_MF Flaechen)        */
-                pxs[k++] = xs;
-                pxs[k++] = pxs[m - 1];
-            }
-            m = k;
-        }
-        for (i = 0; i + 1 < m; i += 2)
-            if (pxs[i] < pxs[i + 1])
-                if (br)                         /* gerastert wie Rectangle */
-                    gfill(d, pxs[i], y, pxs[i + 1], y + 1, br);
-                else
-                    cfill(d, pxs[i], y, pxs[i + 1], y + 1, c, 0);
-    }
-}
+static void pfill(struct dcs FAR *d, short n, PIX c, struct gobj FAR *br); /* GDI2_TEXT */
 BOOL API Polygon(HDC h, POINT FAR *p, short n)
 {
     struct dcs FAR *d = dptr(h);
@@ -4895,6 +4848,7 @@ static short ell_lo(short l, short t, short r, short b, short y)
 #define EXT_MAX 512
 static short __far ex_tab[EXT_MAX];
 static short __far ex_a = -1, __far ex_b = -1;
+static void ex_fix(short a, short b);           /* GDI2_TEXT */
 static void ex_build(short a, short b)
 {
     long a2 = (long)a * a, b2 = (long)b * b, d, x = 0, y = b;
@@ -4903,6 +4857,11 @@ static void ex_build(short a, short b)
         ex_tab[i] = -1;
     if (!b) {                                   /* flach: ganze Zeile  */
         ex_tab[0] = a;                          /* (R_GDI Ellipse 15x2) */
+        return;
+    }
+    if (!a) {                                   /* eine Spalte (R_ELL  */
+        for (i = 0; i <= b; i++)                /* ELL.2.h: ganze Hoehe */
+            ex_tab[i] = 0;                      /* 2 breit)            */
         return;
     }
     if (b == 1 && a > 0) {                      /* drei Zeilen: aussen  */
@@ -4932,6 +4891,8 @@ static void ex_build(short a, short b)
         }
         y--;
     }
+    if (a <= 35 && b <= 31)
+        ex_fix(a, b);
 }
 /* Untere Haelfte gefuellter Ellipsen ohne Rand (elliptische Regionen,
    Ellipse mit NULL-Stift): Windows 3.1 nimmt dort je Seite einen Punkt
@@ -4986,10 +4947,13 @@ static short rr_l(short l, short t, short r, short b, short ew, short eh, short 
 /* Ellipse und RoundRect (Geraetekoordinaten, r/b ausschliesslich):
    Zeilen nach rr_l, Rand = Punkte mit einem Nachbarn oben/unten
    draussen (Windows 3.1, R_GDI Ellipse/RoundRect) */
+static void ell_sty(struct dcs FAR *d, short l, short t, short r, short b,
+                    short sx, short sy, short k, short fu, short ex, short ey,
+                    long ex2, long ey2, PIX c, BYTE st);
 static void shp_draw(struct dcs FAR *d, short l, short t, short r, short b, short ew, short eh)
 {
     struct gobj FAR *br = optr(d->brush), FAR *pn = optr(d->pen);
-    short y, y2, L, Lu, Ld, R, e, np, m;
+    short y, y2, L, Lu, Ld, R, e, np, m, sty;
     BYTE ro;
     PIX c = 0;
     if (l > r) { y = l; l = r; r = y; }
@@ -5040,6 +5004,8 @@ static void shp_draw(struct dcs FAR *d, short l, short t, short r, short b, shor
         for (y = 0; y < d->c.n; y++)    /* einmal ganz statt je Zeile    */
             dirty_in(d->c.r[y].left, d->c.r[y].top, d->c.r[y].right, d->c.r[y].bottom,
                      l, t, r, b);
+    sty = !np && ew == r - l && eh == b - t && pn->style >= 1 && pn->style <= 4
+          && pwid(d, pn) <= 1;
     Lu = r;
     L = ew ? rr_l(l, t, r, b, ew, eh, t) : l;
     for (y = t; y < b; y = y2) {
@@ -5062,15 +5028,19 @@ static void shp_draw(struct dcs FAR *d, short l, short t, short r, short b, shor
             } else {
                 if (br && br->style != 1 && e <= m - e)
                     gfill(d, e, y, m - e + 1, y2, br);
-                cfill(d, L, y, e, y2, c, ro);
-                if (m - e + 1 > e - 1)
-                    cfill(d, m - e + 1 > e ? m - e + 1 : e, y, R + 1, y2, c, ro);
+                if (!sty) {             /* gestrichelt: danach ell_sty */
+                    cfill(d, L, y, e, y2, c, ro);
+                    if (m - e + 1 > e - 1)
+                        cfill(d, m - e + 1 > e ? m - e + 1 : e, y, R + 1, y2, c, ro);
+                }
             }
         }
         Lu = L;
         L = Ld;
     }
     ell_bot = 0;
+    if (sty)
+        ell_sty(d, l, t, r, b, -32768, 0, 0, 1, 0, 0, 0, 0, c, pn->style);
 }
 BOOL API Ellipse(HDC h, short l, short t, short r, short b)
 {
@@ -5306,6 +5276,9 @@ static void arc_draw(struct dcs FAR *d, short k, short l, short t, short r, shor
     if (np)
         return;
     /* Stift: Bogen */
+    if (pn->style >= 1 && pn->style <= 4 && pwid(d, pn) <= 1)
+        ell_sty(d, l, t, r, b, sx, sy, k, fu, ex, ey, ex2, ey2, c, pn->style);
+    else
     for (y = t; y < b; y++) {
         L = ell_row(l, t, r, b, y, &e);
         if (L >= r)
@@ -5321,8 +5294,14 @@ static void arc_draw(struct dcs FAR *d, short k, short l, short t, short r, shor
             apx(d, x, y, c, ro);
         }
     }
-    if (k == 1)
+    if (k == 1) {
+        /* Sehne ab dem Endpunkt, wenn er auf dem Strahl oder davor liegt,
+           sonst ab dem letzten Bogenpunkt (R_ELL STY.5.0.44.36, R_MF) */
+        if (((long)x2 - ox) * ((long)ey - oy) - ((long)y2 - oy) * ((long)ex - ox) >= 0) {
+            lx = ex; ly = ey;
+        }
         aline(d, lx, ly, sx, sy, 1, c, ro);
+    }
     else if (k == 2) {
         aline(d, sx, sy, ox, oy, 0, c, ro);
         aline(d, ox, oy, ex, ey, 1, c, ro);
@@ -5838,13 +5817,13 @@ static void font_load(void)
     fstrncpy(fpath, "C:\\DOS\\SYSTEM\\CP850.FNT", sizeof(fpath));
     fpath[0] = gui_drive();
     h = DosOpen(fpath);
-    if (FAPI_FAILED(h)) {
+    if (NK_FAILED(h)) {
         glogs("Schrift fehlt: ", fpath);
         return;
     }
     fsel = seg_new(4096);
     if (fsel) {
-        r = fapi_sel(FAPI_READ, fsel, h, 0, 4096);
+        r = fapi_sel(NK_READ, fsel, h, 0, 4096);
         if (r != 4096) {
             seg_del(fsel);
             fsel = 0;
@@ -5871,7 +5850,7 @@ static int vesa_any15(void)
 {
     static struct fapi_vesamode v;
     WORD i;
-    for (i = 0; i < 128 && !FAPI_FAILED(VioVesa(VESA_MODE, i, &v)); i++)
+    for (i = 0; i < 128 && !NK_FAILED(VioVesa(VESA_MODE, i, &v)); i++)
         if (v.bpp == 15)
             return 1;
     return 0;
@@ -5907,7 +5886,7 @@ static int vesa_pick(WORD w, WORD h, BYTE bits)
     for (k = 0; k < (bits == 16 ? 2 : 1); k++) {
         b = (BYTE)(bits == 16 && k ? 15 : bits);
         for (i = 0; i < 128; i++) {
-            if (FAPI_FAILED(VioVesa(VESA_MODE, i, &vm)))
+            if (NK_FAILED(VioVesa(VESA_MODE, i, &vm)))
                 break;
             ver = vm.version;
             if (!vmem0)
@@ -5918,7 +5897,7 @@ static int vesa_pick(WORD w, WORD h, BYTE bits)
                 vm_log(i);              /* Wechsel zur Laufzeit: Kandidaten */
             if (vm.width == w && vm.height == h && vm.bpp == b &&
                 (vm.model & 0x7F) == (bits == 8 ? 4 : 6)) {
-                if (FAPI_FAILED(VioVesa(VESA_SETNS, vm.mode, &vm))) {
+                if (NK_FAILED(VioVesa(VESA_SETNS, vm.mode, &vm))) {
                     glogfn(s_vsf, vm.mode);
                     return 0;
                 }
@@ -5973,10 +5952,10 @@ static int gdi_room(DWORD bytes)
     static const char __far s_rm[] = "Speicher: frei + Cache (KB) / Schattenbild (KB) ";
     DWORD kb, need = (bytes + 1023) >> 10;
     fmemset(&rm_mi, 0, sizeof rm_mi);
-    if (FAPI_FAILED(DosMemInfo(&rm_mi)))
+    if (NK_FAILED(DosMemInfo(&rm_mi)))
         return 1;
     kb = rm_mi.free_kb32;
-    if (!FAPI_FAILED(DosCacheInfo(&rm_ci)) && rm_ci.kb > rm_ci.min_kb)
+    if (!NK_FAILED(DosCacheInfo(&rm_ci)) && rm_ci.kb > rm_ci.min_kb)
         kb += rm_ci.kb - rm_ci.min_kb;
     glogfn(s_rm, (WORD)kb);
     glogfn(s_rm, (WORD)need);
@@ -6008,7 +5987,7 @@ static int gdi_setup(WORD want, WORD ww, WORD hh)
     }
     if (!b8 && want != 4 && (want >= 8 || ww != 640 || hh != 480))
         b8 = vesa_pick(ww, hh, 8);
-    if (!b8 && want != 4 && !FAPI_FAILED(VioSetGfx(VIO_SVGA8))) {
+    if (!b8 && want != 4 && !NK_FAILED(VioSetGfx(VIO_SVGA8))) {
         b8 = 1;                         /* 640x480 ueber das Fenster    */
         scr_w = 640; scr_h = 480; vpitch = 640;
         if (!vmemkb)                    /* Chipweg: 640x480 braucht 512 KB */
@@ -6030,10 +6009,10 @@ static int gdi_setup(WORD want, WORD ww, WORD hh)
         scr_w = 640; scr_h = 480; vpitch = 640;
     }
     rowb = (WORD)scr_w * bpx;
-    if (!b8 && FAPI_FAILED(VioSetGfx(0x12)))
+    if (!b8 && NK_FAILED(VioSetGfx(0x12)))
         return -1;
     phys = VioGetPhysBuf();
-    if (FAPI_FAILED(phys)) {
+    if (NK_FAILED(phys)) {
         static const char __far s_pbf[] = "Bildschirm: VioGetPhysBuf abgelehnt, Breite (hex) ";
         glogfn(s_pbf, scr_w);
         VioSetGfx(0);
@@ -6041,8 +6020,8 @@ static int gdi_setup(WORD want, WORD ww, WORD hh)
     }
     /* 16 Farben: direkt in den Bildspeicher (6.6), sonst Schattenbild */
     gdir = 0;
-    if (!b8 && (FAPI_FAILED(DosGetEnv("GUIDIRECT", tv, sizeof(tv))) || tv[0] != '0') &&
-        rb_sel && !FAPI_FAILED(VioDirect(&gd))) {
+    if (!b8 && (NK_FAILED(DosGetEnv("GUIDIRECT", tv, sizeof(tv))) || tv[0] != '0') &&
+        rb_sel && !NK_FAILED(VioDirect(&gd))) {
         gdir = 1;
         ogen = gd.gen;
     }
@@ -6192,7 +6171,7 @@ int gdi_init(void)
             RegSetDword(k_reg, k_yr, hh);
         }
     }
-    if (!FAPI_FAILED(DosGetEnv("GUICOLORS", tv, sizeof(tv))) && tv[0] == '1')
+    if (!NK_FAILED(DosGetEnv("GUICOLORS", tv, sizeof(tv))) && tv[0] == '1')
         want = 4;
     if (gdi_setup(want, ww, hh))
         return -1;
@@ -6200,7 +6179,7 @@ int gdi_init(void)
        Nutzer gemeldet, 16 MB erst beim zweiten Start) - fehlte der Modus
        deshalb, nach dem Einschalten noch einmal waehlen */
     if (want >= 8 && (want != (WORD)BPPV || scr_w != (short)ww || scr_h != (short)hh) &&
-        vmem0 && !FAPI_FAILED(VioVesa(VESA_MODE, 0, &vm)) && vm.mem_kb > vmem0) {
+        vmem0 && !NK_FAILED(VioVesa(VESA_MODE, 0, &vm)) && vm.mem_kb > vmem0) {
         glogfn(s_vmem, vm.mem_kb);
         vmem0 = vm.mem_kb;
         gdi_mode(want, ww, hh);
@@ -9812,8 +9791,170 @@ HWND API WindowFromDC(HDC h)
     struct dcs FAR *d = dptr(h);
     return d ? d->hwnd : 0;
 }
+/* Ellipsenrand mit Linienstil (R_ELL STY.*, in WfW 3.11 gemessen): der
+   Rand zaehlt als Punktfolge gegen den Uhrzeigersinn ab dem Anfangspunkt
+   (Ellipse: rechts auf der Mittelzeile, bei gerader Hoehe der oberen),
+   dort -1, je Schritt +3, wenn die Zeile bleibt, sonst +4; ein Bit des
+   Musters = 12 wie bei sline. Viertel: rechts oben (Zeilen aufwaerts, x
+   abwaerts), links oben, links unten, rechts unten. sx = -32768: ganze
+   Ellipse ab Anfang, sonst Bogen ab (sx, sy) mit dem Test aus arc_draw;
+   steht in GDI2_TEXT (gdi_TEXT voll) */
+static void ell_sty(struct dcs FAR *d, short l, short t, short r, short b,
+                    short sx, short sy, short k, short fu, short ex, short ey,
+                    long ex2, long ey2, PIX c, BYTE st)
+{
+    short q, y, y0, y1, x, x0, x1, L, e, m = l + r - 1, h0, cyh, on, py = -32768, rnd, n;
+    short cnt = -1;
+    long cx2 = (long)l + r - 1, cy2 = (long)t + b - 1;
+    BYTE ro = ropof(d), msk = stmask[st];
+    PIX bk = sty_bk(d);
+    h0 = (m + 1) >> 1;
+    cyh = (short)(cy2 >> 1);
+    on = sx == -32768;
+    n = on ? 1 : 2;
+    for (rnd = 0; rnd < n; rnd++)
+        for (q = 0; q < 4; q++) {
+            if (q == 0) { y0 = cyh; y1 = t - 1; }
+            else if (q == 1) { y0 = t; y1 = cyh + 1; }
+            else if (q == 2) { y0 = cyh + 1; y1 = b; }
+            else { y0 = b - 1; y1 = cyh; }
+            for (y = y0; y != y1; y += q == 0 || q == 3 ? -1 : 1) {
+                L = ell_row(l, t, r, b, y, &e);
+                if (L >= r)
+                    continue;
+                if (q == 0 || q == 3) {
+                    x0 = 2 * e > m ? h0 : m - e + 1;
+                    x1 = m - L;
+                } else {
+                    x0 = L;
+                    x1 = 2 * e > m ? h0 - 1 : e - 1;
+                }
+                if (x0 > x1)
+                    continue;
+                for (x = q < 2 ? x1 : x0; q < 2 ? x >= x0 : x <= x1; x += q < 2 ? -1 : 1) {
+                    if (!on) {
+                        if (x != sx || y != sy)
+                            continue;
+                        on = 1;
+                    } else if (py != -32768) {
+                        if (x == sx && y == sy)
+                            return;
+                        cnt += y == py ? 3 : 4;
+                        if (cnt >= 96)
+                            cnt -= 96;
+                    }
+                    py = y;
+                    if (sx != -32768 && !fu) {
+                        if (aless(ex2, ey2, 2L * x - cx2, cy2 - 2L * y))
+                            continue;
+                        if (k < 2 && x == ex && y == ey)
+                            continue;
+                    }
+                    if (msk & (1 << ((cnt < 0 ? 0 : cnt / 12) & 7)))
+                        apx(d, x, y, c, ro);
+                    else if (d->bkmode == 2)
+                        apx(d, x, y, bk, ro);
+                }
+            }
+        }
+}
+/* Vieleck fuellen (Zeilen, ALTERNATE/WINDING); in GDI2_TEXT, gdi_TEXT voll */
+static void pfill(struct dcs FAR *d, short n, PIX c, struct gobj FAR *br)
+{
+    short y0 = 32767, y1 = -32767, y, i, j, k, m;
+    for (i = 0; i < n; i++) {
+        if (pfy[i] < y0) y0 = pfy[i];
+        if (pfy[i] > y1) y1 = pfy[i];
+    }
+    for (y = y0; y < y1; y++) {
+        short rs = 0, re = pf_nr ? pf_rc[0] : n, ri = 0;
+        m = 0;
+        for (i = rs, j = re - 1; i < n; j = i++) {
+            short ya, yb;
+            if (i == re) {                      /* naechster Ring        */
+                rs = re;
+                re = ++ri < pf_nr ? rs + pf_rc[ri] : n;
+                j = re - 1;
+            }
+            if (pf_nr && i == rs)               /* Ringe offen (s. u.)   */
+                continue;
+            ya = pfy[j]; yb = pfy[i];
+            if ((ya <= y && yb > y) || (yb <= y && ya > y)) {
+                /* x gerundet, halbe Punkte aufwaerts (floor(x + 1/2);
+                   R_MF Flaechen: Kanten mit x,5 nach links, R_GDI Stern
+                   nach rechts) */
+                long dn = yb - ya, t = (long)(y - ya) * (pfx[i] - pfx[j]) * 2;
+                if (dn < 0) { dn = -dn; t = -t; }
+                t += dn;
+                dn *= 2;
+                pxd[m] = (signed char)(yb > ya ? 1 : -1);
+                pxs[m++] = pfx[j] + (short)(t >= 0 ? t / dn : -((-t + dn - 1) / dn));
+            }
+        }
+        for (i = 1; i < m; i++)               /* einfuegen sortieren   */
+            for (k = i; k > 0 && pxs[k - 1] > pxs[k]; k--) {
+                short t = pxs[k]; signed char u = pxd[k];
+                pxs[k] = pxs[k - 1]; pxs[k - 1] = t;
+                pxd[k] = pxd[k - 1]; pxd[k - 1] = u;
+            }
+        if (pf_wind) {                        /* WINDING: Umlauf != 0  */
+            short w = 0, xs = 0;
+            k = 0;
+            for (i = 0; i < m; i++) {
+                if (!w)
+                    xs = pxs[i];
+                w += pxd[i];
+                if (!w) {
+                    pxs[k++] = xs;              /* Spanne xs..pxs[i]     */
+                    pxs[k++] = pxs[i];
+                }
+            }
+            if (w && m) {                       /* offene Ringe: Umlauf
+                                                   kehrt nicht auf 0 -
+                                                   bis zur letzten Kante
+                                                   (R_MF Flaechen)        */
+                pxs[k++] = xs;
+                pxs[k++] = pxs[m - 1];
+            }
+            m = k;
+        }
+        for (i = 0; i + 1 < m; i += 2)
+            if (pxs[i] < pxs[i + 1])
+                if (br)                         /* gerastert wie Rectangle */
+                    gfill(d, pxs[i], y, pxs[i + 1], y + 1, br);
+                else
+                    cfill(d, pxs[i], y, pxs[i + 1], y + 1, c, 0);
+    }
+}
+/* Ellipsen bis 71x63 (a <= 35, b <= 31) genau wie Windows 3.1: das
+   Mittelpunktverfahren in ex_build trifft dort alle Groessen bis auf 39;
+   deren abweichende Zeilen stehen hier, gemessen mit R_ELL in Windows
+   for Workgroups 3.11 (ELL.w.h, alle 4.224 Groessen danach gleich,
+   Entscheidung des Nutzers 18.12.2026: Tabelle statt weiterer
+   Regelsuche). Je Eintrag a, b, dy, halbe Breite. */
+static const BYTE __far ex_ftab[] = {
+    3,2,1,3, 3,2,2,2, 3,15,13,1, 3,16,14,1, 4,4,3,2, 4,28,26,1,
+    4,29,27,1, 4,30,28,1, 6,11,9,3, 6,11,10,2, 6,22,20,2, 7,5,4,5,
+    7,31,29,2, 8,3,1,8, 8,3,2,7, 9,26,24,3, 9,26,25,2, 11,11,8,7,
+    12,27,24,5, 12,27,25,4, 14,4,1,14, 14,4,2,13, 14,26,22,7,
+    14,26,23,6, 15,3,0,15, 15,3,1,14, 15,4,1,15, 15,4,2,14, 15,7,3,14,
+    15,7,4,13, 15,14,9,11, 15,14,10,10, 15,30,26,7, 15,30,27,6,
+    20,8,3,19, 20,8,4,18, 22,5,1,22, 22,5,2,21, 23,5,1,23, 23,5,2,22,
+    24,5,1,24, 24,5,2,23, 26,14,7,22, 28,4,0,28, 28,4,1,27, 29,4,0,29,
+    29,4,1,28, 30,15,7,26, 32,2,0,32, 32,2,1,31, 32,6,1,32, 32,6,2,31,
+    32,10,3,31, 32,10,4,30, 33,2,0,33, 33,2,1,32, 33,6,1,33, 33,6,2,32,
+    34,2,0,34, 34,2,1,33, 34,6,1,34, 34,6,2,33, 35,2,0,35, 35,2,1,34,
+    35,6,1,35, 35,6,2,34
+};
+static void ex_fix(short a, short b)
+{
+    unsigned i;
+    for (i = 0; i < sizeof(ex_ftab); i += 4)
+        if (ex_ftab[i] == a && ex_ftab[i + 1] == b)
+            ex_tab[ex_ftab[i + 2]] = ex_ftab[i + 3];
+}
 
-/* aus dem vorderen Teil (Platz in gdi_TEXT) */
+/* aus gdi_TEXT hierher (Platz, 22.12.2026) */
 HFONT API CreateFont(short h, short w, short e, short o, short wt, BYTE it, BYTE ul,
                      BYTE so, BYTE cs, BYTE op, BYTE cp, BYTE q, BYTE pf, LPCSTR face)
 {

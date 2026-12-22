@@ -11,7 +11,7 @@
  * mciSendString mit derselben Befehlssprache als Text, Benachrichtigung
  * ueber MM_MCINOTIFY, MCI_WAIT. waveaudio nimmt seit 6.6 auch auf (RECORD,
  * SAVE, "open new", Format ueber SET; mmsystem.c mr_*). cdaudio (6.6)
- * spielt Audio-CDs ueber FAPI_CDAUDIO: der Ton laeuft im Laufwerk, hier
+ * spielt Audio-CDs ueber NKD_CDAUDIO: der Ton laeuft im Laufwerk, hier
  * nur TOC, Zeitformate (ms, MSF, TMSF), Zustand aus dem Unterkanal Q.
  *
  * Texte und Schluesselwoerter stehen in fernen Tabellen (DGROUP knapp).
@@ -444,7 +444,7 @@ static WORD cd_call(WORD fn, DWORD a, DWORD b, WORD len)
     c->q.b = b;
     c->q.len = len;
     c->q.buf = (WORD)(DWORD)(void FAR *)c->buf;
-    return fapi_sel(FAPI_CDAUDIO, mci_sel, c->drv, fn, (WORD)(DWORD)(void FAR *)&c->q);
+    return fapi_sel(NKD_CDAUDIO, mci_sel, c->drv, fn, (WORD)(DWORD)(void FAR *)&c->q);
 }
 static DWORD be32(BYTE FAR *b)
 {
@@ -456,7 +456,7 @@ static int cd_toc(void)
     BYTE FAR *e;
     WORD n, t;
     c->ok = 0;
-    if (c->drv == 0xFF || FAPI_FAILED(cd_call(CDA_TOC, 0, 0, sizeof(c->buf))))
+    if (c->drv == 0xFF || NK_FAILED(cd_call(CDA_TOC, 0, 0, sizeof(c->buf))))
         return 0;
     n = c->q.len;
     c->first = c->buf[2];
@@ -488,9 +488,9 @@ static void cd_stat(int force)
         return;
     c->tick = t;
     r = cd_call(CDA_STATUS, 0, 0, 16);
-    if (FAPI_FAILED(r)) {
+    if (NK_FAILED(r)) {
         c->ast = 0;
-        if (r == FAPI_ERR_NOTREADY)     /* CD heraus                     */
+        if (r == NK_E_NOTREADY)     /* CD heraus                     */
             c->ok = 0;
         return;
     }
@@ -576,9 +576,9 @@ static int cd_find(LPCSTR el)
             k = lc(el[0]) - 'a';
         c->drv = (BYTE)k;
         r = cd_call(CDA_STATUS, 0, 0, 16);
-        if (!FAPI_FAILED(r) || r == FAPI_ERR_NOTREADY)
+        if (!NK_FAILED(r) || r == NK_E_NOTREADY)
             return 1;
-        if (r == FAPI_ERROR && !FAPI_FAILED(cd_call(CDA_TOC, 0, 0, 4)))
+        if (r == NK_ERROR && !NK_FAILED(cd_call(CDA_TOC, 0, 0, 4)))
             return 1;                   /* ohne Unterkanal (QEMU)         */
         if (el && el[0] && el[1] == ':')
             break;
@@ -616,7 +616,7 @@ static DWORD cd_cmd(WORD id, WORD msg, DWORD fl, DWORD FAR *p)
         if (from >= to)
             return MCIERR_OUTOFRANGE;
         d_abort(id, MCI_NOTIFY_SUPERSEDED);
-        if (FAPI_FAILED(cd_call(CDA_PLAY, from, to, 0)))
+        if (NK_FAILED(cd_call(CDA_PLAY, from, to, 0)))
             return MCIERR_HARDWARE;
         d->mode = 1;
         d->to = to;
@@ -650,7 +650,7 @@ static DWORD cd_cmd(WORD id, WORD msg, DWORD fl, DWORD FAR *p)
         break;
     case MCI_RESUME:
         if (d->mode == 2) {
-            if (FAPI_FAILED(cd_call(CDA_RESUME, 0, 0, 0)))
+            if (NK_FAILED(cd_call(CDA_RESUME, 0, 0, 0)))
                 return MCIERR_HARDWARE;
             d->mode = 1;
             c->ptick = mm_qticks();
@@ -721,7 +721,7 @@ static DWORD cd_cmd(WORD id, WORD msg, DWORD fl, DWORD FAR *p)
             d->tfmt = f;
         }
         if (fl & MCI_SET_DOOR_OPEN) {
-            if (FAPI_FAILED(fapi_call(FAPI_EJECT, c->drv, 0, 0)))
+            if (NK_FAILED(fapi_call(FAPI_EJECT, c->drv, 0, 0)))
                 return MCIERR_HARDWARE;
             c->ok = 0;
             d->mode = 0;

@@ -855,7 +855,7 @@ Auftrag des Nutzers, `docs/DDI.md` „Übrige Klassen“): je `case DRV_INFO`
 die Treiber, die es dort gibt; setzt (99) voraus (drvinfo.h, DRV_INFO
 im Kernel). Doku: Ton-/Maus-DDI 1.0, Entwürfe DH_KBDEVENT/DH_COMREG/USB.
 
-(105) GDI-Pixelreste (main 23a2485 und 901d8f3, 17.12.2026, Auftrag des
+(105) erledigt 22.12.2026 – GDI-Pixelreste (main 23a2485 und 901d8f3, 17.12.2026, Auftrag des
 Nutzers, Fahrplan Schritt 5): gui/gdi.c `ell_sty` (Linienstile an
 Ellipse/Arc/Chord/Pie), `sty_bk`, Chord-Sehne ab Endpunkt auf dem Strahl,
 `pfill` mit floor(x + 1/2) und in GDI2_TEXT, `ex_build` a = 0; dazu das
@@ -863,7 +863,7 @@ Messprogramm gui/demo/r_ell.c (build.sh, w16ref.img). Reiner GUI-Code,
 286-tauglich (-2); kommt mit dem nächsten gui/-Abgleich von main.
 Prüfen: RUNALL wie main (R_MF 2, R_GDI 37 ungeklärt).
 
-(106) Ellipsen-Tabelle (main 7cf9d5a, 18.12.2026, Entscheidung des
+(106) erledigt 22.12.2026 – Ellipsen-Tabelle (main 7cf9d5a, 18.12.2026, Entscheidung des
 Nutzers): gui/gdi.c `ex_ftab`/`ex_fix` (GDI2_TEXT, 66 gemessene Zeilen
 für a <= 35, b <= 31), Aufruf am Ende von `ex_build`. Reiner GUI-Code,
 286-tauglich; mit dem nächsten gui/-Abgleich. Prüfen: RUNALL wie main
@@ -1042,7 +1042,7 @@ DH_KBDEVENT 47 und struct idc_ent (Nummern frei halten); kernel/kbd.c
 `kbd_event`, kernel/net.c IDC-Tabellen, `drv_poll` in `net_poll`,
 devhlp_dispatch in kernel.c. 286-tauglich. Prüfen: bauen, Tastatur,
 Netz (net_poll) unverändert.
-(121) Funde aus osFree-win16test (main 60c56b2, 21.12.2026,
+(121) erledigt 22.12.2026 – Funde aus osFree-win16test (main 60c56b2, 21.12.2026,
 docs/WIN16-TEST.md): gui/krnl.c Atomtabelle (eigenes 8-KB-Segment,
 128 Einträge, Namen bis 255), gui/u16x.c BuildCommDCB streng (vorher
 Endlosschleife), gui/ini.c GetSystem-/GetWindowsDirectory mit zu kleinem
@@ -1091,13 +1091,13 @@ task.bg = 2, FAPI_CWAIT 75h + cw_end in ipc7.c (Tabelle hinter den
 Warteschlangen, ipc_seg), FAPI_OS2ERR in fapi_abi.h, apps/fapios2.h
 (286-tauglich), OS2NTEST, DOSCALLS DosCWait/DosQ/SetFileInfo ohne
 Pfadtabelle (ersetzt (127) weitgehend).
-(129) main 9f006623 + 60bf732a (21.12.2026): eine Fehlertabelle
+(129) GUI-Teil erledigt 22.12.2026, os2/ mit (124) – main 9f006623 + 60bf732a (21.12.2026): eine Fehlertabelle
 FAPI -> DOS/OS/2 in include/fapi_err.h (FAPI_ERRCODE, FAPI_ERRCODE_ALT;
 FAPI_OS2ERR in fapi_abi.h ist jetzt FAPI_ERRCODE(.., FERR_OS2)), benutzt
 von os2/os2lib.c, kernel/dem.c (errmap) und gui/krnl.c (derr, Win16
 INT 21h; neu: Sperrverletzung -> 5 statt 2). Reine Makros, 286-tauglich.
 Doku docs/SUBSYSTEME-6X.md. Prüfen: OS2TEST/OS2NTEST, Box, RUNALL.
-(130) main 5f7cc50b..030c7f09 (21.12.2026): native API 6.x N0–N4 –
+(130) GUI-Teil erledigt 22.12.2026 – main 5f7cc50b..030c7f09 (21.12.2026): native API 6.x N0–N4 –
 include/natapi.h (NK_*/NKD_* = zweite Namen der FAPI-Nummern, Klassen
 N/D/H/V, NK_E_*/NK_ERROR/NK_FAILED), fapi_err.h auf NK_E_*,
 tools/nkcheck.py in build.sh; os2/, kernel/dem.c, redir.c (auf 5.x nur,

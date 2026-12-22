@@ -94,7 +94,7 @@ BOOL  API DeleteObject(HGDIOBJ o);
 
 struct avst {
     WORD  vfh, afh;                     /* Bild und Ton je eigenes Handle */
-    DWORD vseek, aseek;                 /* FAPI_SEEK: Stelle               */
+    DWORD vseek, aseek;                 /* NK_SEEK: Stelle               */
     WORD  w, h, bpp, codec;
     WORD  stride, rpb, nband;           /* Zeilen je Band                 */
     WORD  band[NBAND];
@@ -181,9 +181,9 @@ static DWORD ms2b(DWORD ms)
 static int rd(WORD fh, DWORD FAR *sk, DWORD at, WORD sel, WORD off, WORD n)
 {
     *sk = at;
-    if (FAPI_FAILED(fapi_sel(FAPI_SEEK, av_sel, fh, OFFOF(sk), 0)))
+    if (NK_FAILED(fapi_sel(NK_SEEK, av_sel, fh, OFFOF(sk), 0)))
         return 0;
-    return fapi_sel(FAPI_READ, sel, fh, off, n) == n;
+    return fapi_sel(NK_READ, sel, fh, off, n) == n;
 }
 #define FCC(a, b, c, d) ((DWORD)(a) | ((DWORD)(b) << 8) | ((DWORD)(c) << 16) | ((DWORD)(d) << 24))
 static DWORD rd32(const BYTE FAR *p) { return *(const DWORD FAR *)p; }
@@ -948,11 +948,11 @@ WORD av_open(LPCSTR path, DWORD style, int use_style, HWND parent)
     fmemset(A, 0, sizeof(struct avst));
     A->cur = NONE;
     fstrncpy(A->path, path, sizeof(A->path));
-    A->vfh = fapi_sel(FAPI_OPEN, av_sel, OFFOF(A->path), 0, 0);
-    A->afh = fapi_sel(FAPI_OPEN, av_sel, OFFOF(A->path), 0, 0);
-    if (FAPI_FAILED(A->vfh) || FAPI_FAILED(A->afh)) {
-        if (!FAPI_FAILED(A->vfh)) DosClose(A->vfh);
-        if (!FAPI_FAILED(A->afh)) DosClose(A->afh);
+    A->vfh = fapi_sel(NK_OPEN, av_sel, OFFOF(A->path), 0, 0);
+    A->afh = fapi_sel(NK_OPEN, av_sel, OFFOF(A->path), 0, 0);
+    if (NK_FAILED(A->vfh) || NK_FAILED(A->afh)) {
+        if (!NK_FAILED(A->vfh)) DosClose(A->vfh);
+        if (!NK_FAILED(A->afh)) DosClose(A->afh);
         A->vfh = A->afh = 0;
         av_close();
         return MCIERR_FILE_NOT_FOUND;
@@ -1099,7 +1099,7 @@ int av_feed(void)                       /* Tonthread/Hauptschleife, gesperrt */
                 e = ent(A->at, A->ai);
                 A->aleft = e[1];
                 A->aseek = e[0];
-                fapi_sel(FAPI_SEEK, av_sel, A->afh, OFFOF(&A->aseek), 0);
+                fapi_sel(NK_SEEK, av_sel, A->afh, OFFOF(&A->aseek), 0);
             }
             n = A->aleft > ABUF ? ABUF : (WORD)A->aleft;
             if (n > A->adleft)
@@ -1109,7 +1109,7 @@ int av_feed(void)                       /* Tonthread/Hauptschleife, gesperrt */
                 A->aleft = 0;
                 continue;
             }
-            if (fapi_sel(FAPI_READ, av_sel, A->afh, OFFOF(A->abuf), n) != n) {
+            if (fapi_sel(NK_READ, av_sel, A->afh, OFFOF(A->abuf), n) != n) {
                 A->adleft = 0;
                 return 0;
             }
@@ -1161,7 +1161,7 @@ static void audio_start(void)
         DWORD FAR *e = ent(A->at, i);
         A->aleft = e[1] - (ab - sum);
         A->aseek = e[0] + (ab - sum);
-        fapi_sel(FAPI_SEEK, av_sel, A->afh, OFFOF(&A->aseek), 0);
+        fapi_sel(NK_SEEK, av_sel, A->afh, OFFOF(&A->aseek), 0);
     } else
         A->adleft = 0;
     A->abase = b2ms(ab);

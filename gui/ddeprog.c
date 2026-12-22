@@ -64,7 +64,7 @@ static BYTE dd_chg;                     /* PROGRAMM.INI geaendert        */
 #define TMP    ((LPSTR)MKFP(dd_sel, 292 + 8 * 128))
 #define TB     ((LPSTR)MKFP(dd_sel, 292 + 8 * 128 + 284))
 #define ENT    ((LPSTR)MKFP(dd_sel, 292 + 8 * 128 + 308))
-#define DD_SIZE (292 + 8 * 128 + 308 + 160)
+#define DD_SIZE (292 + 8 * 128 + 308 + 260)
 
 static void numstr(LPSTR d, WORD v)
 {
@@ -177,8 +177,7 @@ static const char __far *const __far dflt[] = {
     "Zubeh\xF6r|60|160|360|160|0",
     "Uhr|CLOCK.EXE||0", "Rechner|CALC.EXE||0",
     "Klangrecorder|KLANGREC.EXE||0",
-    "CD-Spieler|CDSPIEL.EXE||0",
-    "Medienwiedergabe|MEDIA.EXE||0", 0, 0
+    "CD-Spieler|CDSPIEL.EXE||0", "Medienwiedergabe|MEDIA.EXE||0", 0, 0
 };
 static void defaults(void)
 {
@@ -310,6 +309,12 @@ static void cmd_additem(short na)
     p = put_field(p, na > 2 ? icon : "", 40);
     *p++ = '|';
     numstr(p, na > 3 ? anum(ARG(3)) : 0);
+    if (na > 6 && *ARG(6)) {                    /* DefDir (xPos, yPos    */
+        while (*p) p++;                         /* davor uebergangen)    */
+        *p++ = '|';
+        p = put_field(p, ARG(6), 48);
+        *p = 0;
+    }
     n = item_count(dd_cur);
     if (dd_repl >= 0 && dd_repl <= n) {         /* ReplaceItem: an den  */
         for (k = n; k > dd_repl; k--) {        /* alten Platz          */

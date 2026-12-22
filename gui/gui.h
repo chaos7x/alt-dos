@@ -19,6 +19,7 @@
 #define FAPI_NO_IMPL
 #endif
 #include "../apps/fapi.h"
+#include "../include/natapi.h"
 
 #define FAR     __far
 #define PASCAL  __pascal

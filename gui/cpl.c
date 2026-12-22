@@ -508,7 +508,7 @@ short API DlgDirList(HWND d, LPSTR spec, short idl, short ids, WORD attr)
     if (k) {
         fstrncpy(vi_a, spec, FAPI_PATHLEN);
         vi_a[k > 1 && vi_a[k - 1] == '\\' && vi_a[k - 2] != ':' ? k - 1 : k] = 0;
-        if (FAPI_FAILED(DosChDir(vi_a)))
+        if (NK_FAILED(DosChDir(vi_a)))
             return 0;
     }
     fstrncpy(dd_pat, spec && spec[k] ? spec + k : "*.*", sizeof(dd_pat));
@@ -517,8 +517,8 @@ short API DlgDirList(HWND d, LPSTR spec, short idl, short ids, WORD attr)
     if (lb) {
         SendMessage(lb, LB_RESETCONTENT, 0, 0);
         for (i = 0; ; i++) {
-            x = fapi_call(FAPI_FINDENTRY, (WORD)&dd_e, i, 0);
-            if (FAPI_FAILED(x))
+            x = fapi_call(NK_FINDENTRY, (WORD)&dd_e, i, 0);
+            if (NK_FAILED(x))
                 break;
             if (dd_e.attr & 0x10) {
                 if (!(attr & 0x10) || (dd_e.name[0] == '.' && !dd_e.name[1]))
@@ -539,7 +539,7 @@ short API DlgDirList(HWND d, LPSTR spec, short idl, short ids, WORD attr)
         }
         if (attr & 0x4000)                      /* DDL_DRIVES           */
             for (i = 0; i < 26; i++) {
-                if (FAPI_FAILED(DosQCurDirD(i, vi_b)))
+                if (NK_FAILED(DosQCurDirD(i, vi_b)))
                     continue;
                 dd_ln[0] = '['; dd_ln[1] = '-'; dd_ln[2] = (char)('a' + i);
                 dd_ln[3] = '-'; dd_ln[4] = ']'; dd_ln[5] = 0;

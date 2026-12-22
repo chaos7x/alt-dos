@@ -592,7 +592,7 @@ WORD API GetDriveType(WORD d)
     WORD r;
     fmemset(&fi, 0, sizeof fi);
     r = DosQFSInfo(d, &fi);
-    if (FAPI_FAILED(r))
+    if (NK_FAILED(r))
         return 0;
     if (fi.flags & FSI_REMOTE)
         return 4;                               /* DRIVE_REMOTE          */
@@ -614,7 +614,7 @@ DWORD API GetFreeSpace(WORD fl)
     static struct fapi_meminfo mi;
     (void)fl;
     fmemset(&mi, 0, sizeof mi);
-    if (FAPI_FAILED(DosMemInfo(&mi)))
+    if (NK_FAILED(DosMemInfo(&mi)))
         return 0x100000UL;
     if (mi.swap_kb > mi.swapped_kb)             /* wie Windows: freier Platz
                                                    der Auslagerungsdatei zaehlt
@@ -632,10 +632,10 @@ DWORD API LockResource(WORD h) { return GlobalLock(h); }
    des Tastaturbefehls F3h, -1 = nur abfragen -> bisheriger Wert */
 short API SetSpeed(short v)
 {
-    WORD o = fapi_call(FAPI_KBDRATE, 0xFFFF, 0, 0);
+    WORD o = fapi_call(NKD_KBDRATE, 0xFFFF, 0, 0);
     if (v != -1)
-        fapi_call(FAPI_KBDRATE, (WORD)v & 0x7F, 0, 0);
-    return FAPI_FAILED(o) ? -1 : (short)(o & 0x7F);
+        fapi_call(NKD_KBDRATE, (WORD)v & 0x7F, 0, 0);
+    return NK_FAILED(o) ? -1 : (short)(o & 0x7F);
 }
 /* Scancode <-> virtuelle Taste fuer die Tasten, die Programme nennen */
 static const BYTE vk_sc[][2] = {
@@ -828,7 +828,7 @@ LPSTR API FindEnvironmentString(LPCSTR name)
     for (i = 0; i < 31 && name && name[i]; i++)
         nm[i] = name[i];
     nm[i] = 0;
-    if (!i || FAPI_FAILED(DosGetEnv(nm, val, sizeof(val))))
+    if (!i || NK_FAILED(DosGetEnv(nm, val, sizeof(val))))
         return 0;
     return (LPSTR)val;
 }

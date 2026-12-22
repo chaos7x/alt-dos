@@ -367,7 +367,7 @@ DWORD API GetTabbedTextExtent(HDC dc, LPCSTR s, short n, short nt, short FAR *ta
 short API GetKBCodePage(void)
 {
     WORD cp = fapi_call(FAPI_CODEPAGE, 0, 0, 0);
-    return FAPI_FAILED(cp) || !cp ? 437 : (short)cp;
+    return NK_FAILED(cp) || !cp ? 437 : (short)cp;
 }
 
 

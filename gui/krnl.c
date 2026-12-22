@@ -12,9 +12,10 @@
  *
  * DOS: Win16-Programme rufen INT 21h direkt (Watcom-Bibliothek, DOS3Call).
  * Der Kernel leitet INT n aus Ring 3 an int_entry (gcrt.asm) weiter
- * (FAPI_SEGCTL SEG_INTHND); dos_int uebersetzt in FAPI-Aufrufe.
+ * (NK_SEGCTL SEG_INTHND); dos_int uebersetzt in FAPI-Aufrufe.
  */
 #include "gui.h"
+#include "../include/fapi_err.h"
 DWORD API GetTickCount(void);
 
 struct wtask wt[NWT];
@@ -241,7 +242,7 @@ int task_start(LPCSTR path, LPCSTR args, WORD show)
         WORD o = 0, i, l;
         for (i = 0; i < 64; i++) {
             l = DosEnvEntry(i, eb, sizeof(fbuf));
-            if (FAPI_FAILED(l) || !eb[0])
+            if (NK_FAILED(l) || !eb[0])
                 break;
             l = fstrlen(eb);
             if (o + l + 2 > FAPI_ENVSIZE)
@@ -359,7 +360,7 @@ static BOOL lh_grow(WORD ds, WORD need)
             nsz = 0xFFF0UL;
         if (nsz <= (DWORD)lim + 1)
             return 0;
-        if (FAPI_FAILED(fapi_call(FAPI_SEGCTL, SEG_REALLOC, ds, (WORD)nsz)))
+        if (NK_FAILED(fapi_call(NK_SEGCTL, SEG_REALLOC, ds, (WORD)nsz)))
             return 0;
         lim = lsl_(ds);
         add = (lim + 1 - h->end) & ~3u;
@@ -883,11 +884,11 @@ WORD API GlobalReAlloc(WORD h, DWORD size, WORD flags)
        dann; der Kernel aendert nur Daten */
     code = (lar_r(h | 7) & 0x0800) != 0;
     if (code)
-        fapi_call(FAPI_SEGCTL, SEG_TODATA, h | 7, 0);
-    rc = fapi_call(FAPI_SEGCTL, SEG_REALLOC, h | 7, (WORD)size);
+        fapi_call(NK_SEGCTL, SEG_TODATA, h | 7, 0);
+    rc = fapi_call(NK_SEGCTL, SEG_REALLOC, h | 7, (WORD)size);
     if (code)
-        fapi_call(FAPI_SEGCTL, SEG_TOCODE, h | 7, 0);
-    if (FAPI_FAILED(rc)) {
+        fapi_call(NK_SEGCTL, SEG_TOCODE, h | 7, 0);
+    if (NK_FAILED(rc)) {
         glogn("GlobalReAlloc gescheitert: ", (WORD)size);
         return 0;
     }
@@ -1123,7 +1124,7 @@ LPSTR API lstrcat(LPSTR d, LPCSTR s)
 
 
 /* ---- Dateien (KERNEL _lopen & Co., auch fuer INT 21h) ----------------
-   FAPI_SEEK kennt nur die Stelle vom Anfang: Stelle und Groesse fuehrt
+   NK_SEEK kennt nur die Stelle vom Anfang: Stelle und Groesse fuehrt
    die GUI je Handle selbst. */
 char fbuf[264];                         /* auch cpl.c (Arbeitspuffer)   */
 #define NFH 48
@@ -1200,8 +1201,8 @@ static int f_ent(void)
         b = fbuf;
     }
     for (i = 0; ; i++) {
-        x = fapi_call(FAPI_FINDENTRY, (WORD)&fd_e, i, dir[0] ? (WORD)dir : 0);
-        if (FAPI_FAILED(x)) {
+        x = fapi_call(NK_FINDENTRY, (WORD)&fd_e, i, dir[0] ? (WORD)dir : 0);
+        if (NK_FAILED(x)) {
             f_nodir = i == 0;
             return 0;
         }
@@ -1238,17 +1239,17 @@ static void hp_note(WORD h)
    gleich noch einmal ("Invalid Custom Directory specified in
    corelapp.ini"). Daher eine Kopie des Handles mit eigener Stelle: vor
    jedem Lesen/Schreiben setzt f_rw sie (HP_OWNPOS, auch beim Original). */
-static unsigned long f_sp;              /* FAPI_SEEK (f_open, f_seek)   */
+static unsigned long f_sp;              /* NK_SEEK (f_open, f_seek)   */
 static WORD f_reopen(void)
 {
     WORD k, h;
     if (!hp_sel)
-        return FAPI_ERR_INUSE;
+        return NK_E_INUSE;
     for (k = 0; k < NFH; k++)
         if (HP(k)[HP_TASK] == (BYTE)(cur_task + 1) && !fstricmp((LPCSTR)HP(k), fbuf)) {
             h = DosDup(k);
-            if (FAPI_FAILED(h) || h >= NFH) {
-                if (!FAPI_FAILED(h))
+            if (NK_FAILED(h) || h >= NFH) {
+                if (!NK_FAILED(h))
                     DosClose(h);
                 continue;
             }
@@ -1259,7 +1260,7 @@ static WORD f_reopen(void)
             HP(h)[HP_OWNPOS] = HP(k)[HP_OWNPOS] = 1;
             return h;
         }
-    return FAPI_ERR_INUSE;
+    return NK_E_INUSE;
 }
 static WORD f_open(LPCSTR name, WORD mode)
 {
@@ -1267,24 +1268,24 @@ static WORD f_open(LPCSTR name, WORD mode)
     if (mode & 3)
         rh_drop();
     fstrncpy(fbuf, name, sizeof(fbuf));
-    h = (mode & 3) ? fapi_call(FAPI_OPEN, (WORD)fbuf, OPEN_RW, 0)
-                   : fapi_call(FAPI_OPEN, (WORD)fbuf, 0, 0);
-    if (h == FAPI_ERR_INUSE && !(mode & 0x70))  /* Kompatibilitaetsmodus */
+    h = (mode & 3) ? fapi_call(NK_OPEN, (WORD)fbuf, OPEN_RW, 0)
+                   : fapi_call(NK_OPEN, (WORD)fbuf, 0, 0);
+    if (h == NK_E_INUSE && !(mode & 0x70))  /* Kompatibilitaetsmodus */
         return f_reopen();
-    if (!FAPI_FAILED(h) && h < NFH) {
+    if (!NK_FAILED(h) && h < NFH) {
                                         /* Groesse: hinter das Ende setzen,
-                                           FAPI_SEEK gibt die echte Stelle
+                                           NK_SEEK gibt die echte Stelle
                                            zurueck (vorher f_size: das ganze
                                            Verzeichnis Eintrag fuer Eintrag
                                            ueber DosFindEntry - mit 4 MB
                                            ohne Plattencache Tausende
                                            Lesezugriffe je Oeffnen) */
         f_sp = 0xFFFFFFFFUL;
-        if (FAPI_FAILED(fapi_call(FAPI_SEEK, h, (WORD)&f_sp, 0)))
+        if (NK_FAILED(fapi_call(NK_SEEK, h, (WORD)&f_sp, 0)))
             f_sp = f_size();
         fh[h].size = f_sp;
         f_sp = 0;
-        fapi_call(FAPI_SEEK, h, (WORD)&f_sp, 0);
+        fapi_call(NK_SEEK, h, (WORD)&f_sp, 0);
         fh[h].pos = 0;
         hp_note(h);
     }
@@ -1295,8 +1296,8 @@ static WORD f_create(LPCSTR name)
     WORD h;
     fstrncpy(fbuf, name, sizeof(fbuf));
     rh_drop();
-    h = fapi_call(FAPI_CREATE, (WORD)fbuf, 0, 0);
-    if (!FAPI_FAILED(h) && h < NFH) {
+    h = fapi_call(NK_CREATE, (WORD)fbuf, 0, 0);
+    if (!NK_FAILED(h) && h < NFH) {
         fh[h].pos = fh[h].size = 0;
         hp_note(h);
     }
@@ -1305,22 +1306,22 @@ static WORD f_create(LPCSTR name)
 static WORD f_rw(WORD fn, WORD h, void FAR *p, WORD n)
 {
     WORD got = 0, k, r;
-    if (!n && fn == FAPI_WRITE && h < NFH) {    /* wie DOS: 0 Byte schreiben */
+    if (!n && fn == NK_WRITE && h < NFH) {    /* wie DOS: 0 Byte schreiben */
         static unsigned long ns;                /* = Groesse auf die Stelle */
         ns = fh[h].pos;                         /* (Word 6: Hilfsdatei)    */
-        if (FAPI_FAILED(fapi_call(FAPI_NEWSIZE, h, (WORD)&ns, 0)))
+        if (NK_FAILED(fapi_call(NK_NEWSIZE, h, (WORD)&ns, 0)))
             return 0xFFFF;
         fh[h].size = ns;
         return 0;
     }
     if (hp_sel && h < NFH && HP(h)[HP_OWNPOS]) {
         f_sp = fh[h].pos;
-        fapi_call(FAPI_SEEK, h, (WORD)&f_sp, 0);
+        fapi_call(NK_SEEK, h, (WORD)&f_sp, 0);
     }
     while (n) {
         k = n > 0x7000 ? 0x7000 : n;
         r = fapi_sel(fn, SELOF(p), h, OFFOF(p) + got, k);
-        if (FAPI_FAILED(r))
+        if (NK_FAILED(r))
             return got ? got : 0xFFFF;
         got += r;
         n -= r;
@@ -1340,7 +1341,7 @@ static DWORD f_seek(WORD h, DWORD pos, WORD how)
         return 0xFFFFFFFFUL;
     if (how == 2 && hp_sel && HP(h)[HP_OWNPOS]) {
         f_sp = 0xFFFFFFFFUL;            /* die andere Kopie kann sie   */
-        if (!FAPI_FAILED(fapi_call(FAPI_SEEK, h, (WORD)&f_sp, 0)))
+        if (!NK_FAILED(fapi_call(NK_SEEK, h, (WORD)&f_sp, 0)))
             fh[h].size = f_sp;          /* veraendert haben            */
     }
     if (how == 1)
@@ -1348,7 +1349,7 @@ static DWORD f_seek(WORD h, DWORD pos, WORD how)
     else if (how == 2)
         pos += fh[h].size;
     f_sp = pos;
-    if (FAPI_FAILED(fapi_call(FAPI_SEEK, h, (WORD)&f_sp, 0)))
+    if (NK_FAILED(fapi_call(NK_SEEK, h, (WORD)&f_sp, 0)))
         return 0xFFFFFFFFUL;
     fh[h].pos = pos;
     return pos;
@@ -1357,14 +1358,14 @@ static DWORD f_seek(WORD h, DWORD pos, WORD how)
 WORD API _lopen(LPCSTR name, WORD mode)
 {
     WORD h = f_open(name, mode);
-    return FAPI_FAILED(h) ? 0xFFFF : h;
+    return NK_FAILED(h) ? 0xFFFF : h;
 }
 WORD API _lcreat(LPCSTR name, WORD attr)
 {
     WORD h;
     (void)attr;
     h = f_create(name);
-    return FAPI_FAILED(h) ? 0xFFFF : h;
+    return NK_FAILED(h) ? 0xFFFF : h;
 }
 /* Schliessen; ein mit 5701h gesetztes Datum wird danach eingetragen
    (beim Schliessen schreibt das Dateisystem sonst die jetzige Zeit) */
@@ -1384,8 +1385,8 @@ static void h_close(WORD h)
     }
 }
 WORD API _lclose(WORD h) { h_close(h); return 0; }
-WORD API _lread(WORD h, LPVOID p, WORD n) { return f_rw(FAPI_READ, h, p, n); }
-WORD API _lwrite(WORD h, LPCSTR p, WORD n) { return f_rw(FAPI_WRITE, h, (void FAR *)p, n); }
+WORD API _lread(WORD h, LPVOID p, WORD n) { return f_rw(NK_READ, h, p, n); }
+WORD API _lwrite(WORD h, LPCSTR p, WORD n) { return f_rw(NK_WRITE, h, (void FAR *)p, n); }
 DWORD API _llseek(WORD h, DWORD pos, short how) { return f_seek(h, pos, how); }
 
 /* voller Pfad wie Windows (OFSTRUCT.szPathName) */
@@ -1398,7 +1399,7 @@ void full_path(LPCSTR n, LPSTR out, WORD max)
         fstrncpy(out, n, max);
     } else {
         if (n[0] && n[1] == ':') {
-            if (FAPI_FAILED(DosQCurDirD(up(n[0]) - 'A', of_cur))) {
+            if (NK_FAILED(DosQCurDirD(up(n[0]) - 'A', of_cur))) {
                 of_cur[0] = up(n[0]); of_cur[1] = ':'; of_cur[2] = '\\'; of_cur[3] = 0;
             }
             n += 2;
@@ -1488,7 +1489,7 @@ WORD API OpenFile(LPCSTR name, BYTE FAR *of, WORD st)
     if (st & 0x200) {                           /* OF_DELETE                */
         fstrncpy(fbuf, p, sizeof(fbuf));
         rh_drop();
-        if (FAPI_FAILED(DosDelete(fbuf))) {
+        if (NK_FAILED(DosDelete(fbuf))) {
             *(WORD FAR *)(of + 2) = 2;
             return 0xFFFF;
         }
@@ -1501,11 +1502,11 @@ WORD API OpenFile(LPCSTR name, BYTE FAR *of, WORD st)
         /* wie Windows: Name ohne Pfad auch im Windows- und SYSTEM-
            Verzeichnis, beim Programm und im PATH suchen (MAIN.CPL oeffnet
            die .FOT-Dateien aus [fonts] so) */
-        if (FAPI_FAILED(h) && !(st & 0x8000) && path_find(name, p, 128))
+        if (NK_FAILED(h) && !(st & 0x8000) && path_find(name, p, 128))
             h = f_open(p, st & 0x73);
     }
-    if (w16_trace == 2) { glogs("OpenFile ", name); glogs(" -> ", FAPI_FAILED(h) ? "fehlt" : p); }
-    if (FAPI_FAILED(h) && (st & 0x4000)) {
+    if (w16_trace == 2) { glogs("OpenFile ", name); glogs(" -> ", NK_FAILED(h) ? "fehlt" : p); }
+    if (NK_FAILED(h) && (st & 0x4000)) {
         /* eingebaute Module (ATPCL, SOUND, MMSYSTEM ...) gibt es nicht als
            Datei - wie unter Windows im Systemverzeichnis melden. PowerPoint
            prueft den Druckertreiber so und nahm ohne ihn den Bildschirm
@@ -1532,7 +1533,7 @@ WORD API OpenFile(LPCSTR name, BYTE FAR *of, WORD st)
             return 1;
         }
     }
-    if (FAPI_FAILED(h)) {
+    if (NK_FAILED(h)) {
         *(WORD FAR *)(of + 2) = derr(h) == 5 ? 5 : 2;
         return 0xFFFF;
     }
@@ -1553,15 +1554,10 @@ static BYTE nr_drv;                             /* Laufwerk + 1, das    */
 static void err(struct iregs FAR *r, WORD c) { r->fl |= CF; r->ax = c; last_err = c; }
 static WORD derr(WORD f)
 {
-    switch (f) {
-    case FAPI_ERR_EXIST: return 80;
-    case FAPI_ERR_DENIED: case FAPI_ERR_INUSE: case FAPI_ERR_WP: return 5;
-    case FAPI_ERR_FULL: return 39;
-    case FAPI_ERR_NOTREADY:
-        if (!nr_drv) nr_drv = 0x80;             /* Laufwerk aus fbuf    */
-        return 21;
-    default: return 2;
-    }
+    WORD c = FAPI_ERRCODE(f, 2, FERR_DOS);      /* include/fapi_err.h */
+    if (c == 21 && !nr_drv)
+        nr_drv = 0x80;                          /* Laufwerk aus fbuf    */
+    return FAPI_ERRCODE_ALT(c);                 /* AX alter Aufrufe     */
 }
 
 /* Suchzustand wie DOS im reservierten Teil des DTA: Byte 0 Kennung 'S',
@@ -1604,7 +1600,7 @@ static void find(struct iregs FAR *r, int first)
                                                    erste Datei (WINWORD.EXE)
                                                    im Laufwerksfeld          */
             WORD dr = dir[0] && dir[1] == ':' ? up(dir[0]) - 'A' : DosQCurDisk();
-            if (FAPI_FAILED(DosLabel(dr, &f_lb, 0)) || !f_lb.label[0]) {
+            if (NK_FAILED(DosLabel(dr, &f_lb, 0)) || !f_lb.label[0]) {
                 err(r, 18);
                 return;
             }
@@ -1637,15 +1633,15 @@ static void find(struct iregs FAR *r, int first)
         at = dta[12];
     }
     for (;;) {
-        x = fapi_call(FAPI_FINDENTRY, (WORD)&fd_e, n++, dir[0] ? (WORD)dir : 0);
-        if (FAPI_FAILED(x)) {
+        x = fapi_call(NK_FINDENTRY, (WORD)&fd_e, n++, dir[0] ? (WORD)dir : 0);
+        if (NK_FAILED(x)) {
             *(WORD FAR *)(dta + 2) = n - 1;
-            if (x == FAPI_ERR_NOTREADY)
+            if (x == NK_E_NOTREADY)
                 nr_drv = dir[0] && dir[1] == ':' ? up(dir[0]) - 'A' + 1 : 0x81;
             /* wie MS-DOS (ISEARCH.ASM): kein Treffer im vorhandenen
                Verzeichnis 18, fehlendes Verzeichnis 3 (Aldus Setup
                prueft das Laufwerk mit "C:\__XX") */
-            if (first && x != FAPI_ERR_NOTREADY && bmod_sys(MKFP(r->ds, r->dx), 0)) {
+            if (first && x != NK_E_NOTREADY && bmod_sys(MKFP(r->ds, r->dx), 0)) {
                 /* eingebautes Modul im Systemverzeichnis (bmod_sys): wie
                    eine Datei von Windows 3.1 (10.03.1992 3:10), Groesse 0 -
                    ein Setup rechnet dann die volle neue Datei als Kosten */
@@ -1662,7 +1658,7 @@ static void find(struct iregs FAR *r, int first)
                 ok(r);
                 return;
             }
-            err(r, x == FAPI_ERR_NOTREADY ? 21 : first && n == 1 ? 3 : 18);
+            err(r, x == NK_E_NOTREADY ? 21 : first && n == 1 ? 3 : 18);
             return;
         }
         if ((fd_e.attr & 0x16) & ~(at & 0x16))
@@ -1776,7 +1772,7 @@ static BYTE dfree(WORD drv)
 {
     BYTE sh = 0;
     DWORD t;
-    if (!FAPI_FAILED(DosQFSInfo(drv, &fi)) && fi.bsize) {
+    if (!NK_FAILED(DosQFSInfo(drv, &fi)) && fi.bsize) {
         t = fi.sectors;
         if (fi.bsize == 2048) {                 /* CD: 2-KB-Cluster      */
             sh = 2;
@@ -1802,7 +1798,7 @@ static void ioctl_blk(struct iregs FAR *r)
     WORD drv = (r->bx & 0xFF) ? (r->bx & 0xFF) - 1 : DosQCurDisk();
     BYTE FAR *p, sh;
     DWORD n;
-    if (FAPI_FAILED(DosQFSInfo(drv, &fi)) || fi.bsize != 512) {
+    if (NK_FAILED(DosQFSInfo(drv, &fi)) || fi.bsize != 512) {
         err(r, (r->ax & 0xFF) == 0x08 ? 1 : 15);
         return;
     }
@@ -1811,7 +1807,7 @@ static void ioctl_blk(struct iregs FAR *r)
         ok(r);
         return;
     }
-    if (FAPI_FAILED(DosFreeSpace(drv, &fr)))
+    if (NK_FAILED(DosFreeSpace(drv, &fr)))
         fr = 0;
     sh = dfree(drv);
     n = fi.sectors;
@@ -1860,7 +1856,7 @@ static void dos_int1(void FAR *rv)
             for (d = 0; d < 26; d++) {
                 if (r->ax == 0x150B && d != r->cx)
                     continue;
-                if (FAPI_FAILED(DosQFSInfo(d, &fi)))
+                if (NK_FAILED(DosQFSInfo(d, &fi)))
                     continue;
                 if (fi.bsize == 2048 || !fstricmp(fi.fsname, "ISO9660")) {
                     if (!n++) first = d;
@@ -1986,20 +1982,20 @@ static void dos_int1(void FAR *rv)
     case 0x3B:
         fstrncpy(fbuf, MKFP(r->ds, r->dx), sizeof(fbuf));
         x = DosChDir(fbuf);
-        if (FAPI_FAILED(x)) err(r, 3); else ok(r);
+        if (NK_FAILED(x)) err(r, 3); else ok(r);
         return;
     case 0x47: {
         char FAR *d = MKFP(r->ds, r->si);
         WORD dr = (r->dx & 0xFF) ? (r->dx & 0xFF) - 1 : DosQCurDisk();
         static struct fapi_fsinfo qi;           /* wie MS-DOS: leeres  */
-        if (!FAPI_FAILED(DosQFSInfo(dr, &qi))   /* Laufwerk -> 15h     */
+        if (!NK_FAILED(DosQFSInfo(dr, &qi))   /* Laufwerk -> 15h     */
             && (qi.flags & FSI_NOMEDIA)) {      /* (WINFILE prueft so) */
             nr_drv = (BYTE)dr + 1;
             err(r, 21);
             return;
         }
         x = DosQCurDirD(dr, fbuf);
-        if (FAPI_FAILED(x)) {
+        if (NK_FAILED(x)) {
             err(r, 15);
             return;
         }
@@ -2011,7 +2007,7 @@ static void dos_int1(void FAR *rv)
     }
     case 0x3C: case 0x5B:
         x = f_create(MKFP(r->ds, r->dx));
-        if (FAPI_FAILED(x)) err(r, derr(x)); else { r->ax = x; ok(r); fsc(0x3C00, fbuf); }
+        if (NK_FAILED(x)) err(r, derr(x)); else { r->ax = x; ok(r); fsc(0x3C00, fbuf); }
         return;
     case 0x6C: {                                /* erweitert oeffnen/anlegen */
         BYTE ex;
@@ -2029,7 +2025,7 @@ static void dos_int1(void FAR *rv)
             x = f_create(MKFP(r->ds, r->si));
             r->cx = 2;
         }
-        if (FAPI_FAILED(x)) { err(r, derr(x)); return; }
+        if (NK_FAILED(x)) { err(r, derr(x)); return; }
         r->ax = x;
         ok(r);
         if (r->cx != 1) fsc(0x3C00, fbuf);
@@ -2037,7 +2033,7 @@ static void dos_int1(void FAR *rv)
     }
     case 0x3D:
         x = f_open(MKFP(r->ds, r->dx), r->ax & 0x73);
-        if (FAPI_FAILED(x)) err(r, derr(x)); else { r->ax = x; ok(r); }
+        if (NK_FAILED(x)) err(r, derr(x)); else { r->ax = x; ok(r); }
         return;
     case 0x3E:
         h_close(r->bx);
@@ -2046,7 +2042,7 @@ static void dos_int1(void FAR *rv)
     case 0x39: case 0x3A:                       /* Verzeichnis an/weg    */
         fstrncpy(fbuf, MKFP(r->ds, r->dx), sizeof(fbuf));
         x = ah == 0x39 ? DosMkDir(fbuf) : DosRmDir(fbuf);
-        if (FAPI_FAILED(x)) err(r, x == FAPI_ERR_EXIST ? 5 : derr(x));
+        if (NK_FAILED(x)) err(r, x == NK_E_EXIST ? 5 : derr(x));
         else { ok(r); fsc(ah << 8, fbuf); }
         return;
     case 0x56: {                                /* umbenennen/verschieben */
@@ -2055,7 +2051,7 @@ static void dos_int1(void FAR *rv)
         fstrncpy(to, MKFP(r->es, r->di), sizeof(to));
         rh_drop();
         x = DosMove(fbuf, to);
-        if (FAPI_FAILED(x)) err(r, derr(x));
+        if (NK_FAILED(x)) err(r, derr(x));
         else { ok(r); fsc(0x4100, fbuf); fsc(0x3C00, to); }
         return;
     }
@@ -2064,8 +2060,8 @@ static void dos_int1(void FAR *rv)
         /* Word 6 und Excel 5 (Datei wegschreiben ueber eine Kopie des
            Handles, ohne das Original zu schliessen). Stelle und Groesse
            fuehrt die GUI je Handle selbst - die Kopie uebernimmt sie */
-        x = ah == 0x45 ? DosDup(r->bx) : fapi_call(FAPI_DUP2, r->bx, r->cx, 0);
-        if (FAPI_FAILED(x)) { err(r, ah == 0x45 ? 4 : 6); return; }
+        x = ah == 0x45 ? DosDup(r->bx) : fapi_call(NK_DUP2, r->bx, r->cx, 0);
+        if (NK_FAILED(x)) { err(r, ah == 0x45 ? 4 : 6); return; }
         if (ah == 0x46)
             x = r->cx;
         if (x < NFH && r->bx < NFH) {
@@ -2079,7 +2075,7 @@ static void dos_int1(void FAR *rv)
         return;
     case 0x5C: {                                /* Bereich sperren (SHARE) */
         /* Word 6 prueft damit, ob SHARE geladen ist ("Sie muessen Windows
-           verlassen und SHARE.EXE laden"). Kernel: FAPI_FILELOCK (lokal
+           verlassen und SHARE.EXE laden"). Kernel: NK_FILELOCK (lokal
            immer erfolgreich, auf NET-USE-Laufwerken beim Server) */
         static struct fapi_lock lk;
         if ((r->ax & 0xFF) > 1) { err(r, 1); return; }
@@ -2087,8 +2083,8 @@ static void dos_int1(void FAR *rv)
         lk.len = MAKELONG(r->di, r->si);
         lk.flags = (r->ax & 0xFF) ? LOCK_UNLOCK : 0;
         x = DosFileLock(r->bx, (WORD)(void __near *)&lk);
-        if (x == FAPI_ERR_LOCKED) err(r, 0x21);
-        else if (FAPI_FAILED(x)) err(r, 6);
+        if (x == NK_E_LOCKED) err(r, 0x21);
+        else if (NK_FAILED(x)) err(r, 6);
         else ok(r);
         return;
     }
@@ -2123,14 +2119,14 @@ static void dos_int1(void FAR *rv)
         ok(r);
         return;
     case 0x3F: case 0x40:
-        x = f_rw(ah == 0x3F ? FAPI_READ : FAPI_WRITE, r->bx, MKFP(r->ds, r->dx), r->cx);
+        x = f_rw(ah == 0x3F ? NK_READ : NK_WRITE, r->bx, MKFP(r->ds, r->dx), r->cx);
         if (x == 0xFFFF) err(r, 5); else { r->ax = x; ok(r); }
         return;
     case 0x41:
         fstrncpy(fbuf, MKFP(r->ds, r->dx), sizeof(fbuf));
         rh_drop();
         x = DosDelete(fbuf);
-        if (FAPI_FAILED(x)) err(r, derr(x)); else { ok(r); fsc(0x4100, fbuf); }
+        if (NK_FAILED(x)) err(r, derr(x)); else { ok(r); fsc(0x4100, fbuf); }
         return;
     case 0x42: {
         DWORD p = f_seek(r->bx, MAKELONG(r->dx, r->cx), r->ax & 0xFF);
@@ -2153,9 +2149,9 @@ static void dos_int1(void FAR *rv)
         return;
     case 0x36: {
         WORD drv = (r->dx & 0xFF) ? (r->dx & 0xFF) - 1 : DosQCurDisk();
-        if (FAPI_FAILED(x = DosFreeSpace(drv, &fr))) {
+        if (NK_FAILED(x = DosFreeSpace(drv, &fr))) {
             r->ax = 0xFFFF;
-            last_err = x == FAPI_ERR_NOTREADY ? 21 : 15;
+            last_err = x == NK_E_NOTREADY ? 21 : 15;
             if (last_err == 21) nr_drv = drv + 1;
             return;
         }
@@ -2172,7 +2168,7 @@ static void dos_int1(void FAR *rv)
         if (ah == 0x12 || f[0] != 0xFF || !(f[6] & 8))
             return;
         dr = f[7] ? f[7] - 1 : (BYTE)DosQCurDisk();
-        if (FAPI_FAILED(DosLabel(dr, &f_lb, 0)) || !f_lb.label[0])
+        if (NK_FAILED(DosLabel(dr, &f_lb, 0)) || !f_lb.label[0])
             return;
         fmemset(d, 0, 44);
         d[0] = 0xFF; d[6] = 8; d[7] = dr + 1;
@@ -2189,7 +2185,7 @@ static void dos_int1(void FAR *rv)
     case 0x1F: case 0x32: {                     /* Zeit, WPWin-Setup);   */
         static BYTE __far dpb[33];              /* DPB: Jet (Access 2.0) */
         WORD drv = ah == 0x1F || ah == 0x1B || !(r->dx & 0xFF) ? DosQCurDisk() : (r->dx & 0xFF) - 1;
-        if (FAPI_FAILED(DosFreeSpace(drv, &fr))) {
+        if (NK_FAILED(DosFreeSpace(drv, &fr))) {
             r->ax |= 0xFF;
             return;
         }
@@ -2262,8 +2258,8 @@ static void dos_int1(void FAR *rv)
         } else {
             static struct fapi_finfo fi;
             fi.mask = 1; fi.attr = r->cx;
-            x = fapi_call(FAPI_SETFINFO, (WORD)fbuf, (WORD)&fi, 0);
-            if (FAPI_FAILED(x)) err(r, derr(x)); else { ok(r); fsc(0x4301, fbuf); }
+            x = fapi_call(NK_SETFINFO, (WORD)fbuf, (WORD)&fi, 0);
+            if (NK_FAILED(x)) err(r, derr(x)); else { ok(r); fsc(0x4301, fbuf); }
         }
         return;
     default:
@@ -2276,7 +2272,7 @@ static void dos_int1(void FAR *rv)
 /* ---- Schutzverletzung (6.6, wie Windows 3.1) ----------------------
    Eine Ausnahme in einem Win16-Programm (oder in GUI-Code, den es
    gerade aufgerufen hat) beendete frueher die ganze Oberflaeche. Jetzt
-   meldet der Kernel sie an xcpt_entry (FAPI_SEGCTL SEG_XCPTHND, eigener
+   meldet der Kernel sie an xcpt_entry (NK_SEGCTL SEG_XCPTHND, eigener
    Stapel): die Task des Programms bzw. der Vertreter eines FX-Kunden wird
    beendet, die Hauptschleife zeigt die Meldung. Ausnahmen in der
    Hauptschleife selbst oder in einem anderen Thread (Ton) beenden die
@@ -2295,7 +2291,7 @@ void gdi_xreset(void);
 short APIC _wsprintf(LPSTR out, LPCSTR fmt, ...);
 static void xc_arm(void)
 {
-    fapi_call(FAPI_SEGCTL, SEG_XCPTHND, 1, (WORD)(void *)&xc_reg);
+    fapi_call(NK_SEGCTL, SEG_XCPTHND, 1, (WORD)(void *)&xc_reg);
 }
 /* Stapelauszug ins GUI.LOG (wie Dr. Watson): DS/ES und 48 Worte ab
    SS:SP, damit sich der Aufrufer auch ohne GUITRACE finden laesst */
@@ -2342,9 +2338,9 @@ WORD q_sel;
 void krnl_init(void)
 {
     q_sel = seg_new(NWT * NQ * sizeof(MSG));
-    fapi_call(FAPI_SEGCTL, SEG_INTHND, SELOF((void FAR *)int_entry),
+    fapi_call(NK_SEGCTL, SEG_INTHND, SELOF((void FAR *)int_entry),
               OFFOF((void FAR *)int_entry));
-    fapi_call(FAPI_SEGCTL, SEG_NPHND, SELOF((void FAR *)np_entry),
+    fapi_call(NK_SEGCTL, SEG_NPHND, SELOF((void FAR *)np_entry),
               OFFOF((void FAR *)np_entry));
     xc_reg.ss = seg_new(XC_STK);
     xc_reg.sp = XC_STK;
@@ -2631,25 +2627,51 @@ fail:
     return i;
 }
 
+/* WinExec mit Arbeitsverzeichnis (Programm-Manager, Eigenschaft
+   "Arbeitsverzeichnis", .GRP-Kennung 8101h): wie Windows 3.1 vorher dorthin
+   wechseln - das Programm findet es als aktuelles Verzeichnis vor. Nicht
+   zurueckgestellt (Windows tat es auch nicht). 21.12.2026 */
+short API AnsiToOem(LPCSTR a, LPSTR o);
+WORD API GnExecDir(LPCSTR cmd, WORD show, LPCSTR dir)
+{
+    WORD i;
+    if (dir && *dir) {
+        for (i = 0; dir[i] && i < sizeof(fbuf) - 1; i++)
+            fbuf[i] = dir[i];
+        fbuf[i] = 0;
+        AnsiToOem(fbuf, fbuf);
+        if (!NK_FAILED(DosChDir(fbuf)) && fbuf[1] == ':')
+            DosSelectDisk(up(fbuf[0]) - 'A');
+    }
+    return WinExec(cmd, show);
+}
+
 /* ---- Atome: eine Tabelle fuer lokale und globale (wie USER.EXE es fuer
-   globale tut); Eintrag [Zaehler][Laenge][Name], Atom = C000h + Platz.
-   Zahlen (MAKEINTATOM, "#123") sind ihr eigenes Atom. ---- */
+   globale tut). Namen bis 255 Zeichen wie Windows (21.12.2026, win16test;
+   vorher fest 40): vorn NATOM Worte mit dem Ort je Platz (0 = frei), dahinter
+   die Eintraege [Zaehler][Laenge][Name] am Stueck; wird es eng, schiebt
+   atom_pack die lebenden zusammen. Atom = C000h + Platz. Zahlen
+   (MAKEINTATOM, "#123") sind ihr eigenes Atom. ---- */
 #define NATOM   128
-#define ATOMLEN 40
-static WORD atom_sel;
-#define ATOMP(i) ((BYTE FAR *)MKFP(atom_sel, (i) * (ATOMLEN + 2)))
+#define ATOMLEN 255
+#define ATOMSZ  8192u                   /* Segment: Ortstabelle + Namen  */
+static WORD atom_sel, atom_end;         /* atom_end: erstes freies Byte  */
+#define ATOMOFF(i) (((WORD FAR *)MKFP(atom_sel, 0))[i])
+#define ATOMP(i) ((BYTE FAR *)MKFP(atom_sel, ATOMOFF(i)))
 static int atom_num(LPCSTR s, WORD FAR *v)
 {
     WORD i, n = 0;
-    if (SELOF(s) == 0) {
-        *v = OFFOF(s);
+    if (SELOF(s) == 0) {                /* MAKEINTATOM: 1..BFFFh, sonst 0 */
+        *v = OFFOF(s) < 0xC000u ? OFFOF(s) : 0;
         return 1;
     }
     if (s[0] != '#')
         return 0;
     for (i = 1; s[i] >= '0' && s[i] <= '9'; i++)
         n = n * 10 + (s[i] - '0');
-    *v = n;
+    if (s[i])                           /* "#12x" ist ein Name (wie Wine) */
+        return 0;
+    *v = n < 0xC000u ? n : 0;
     return 1;
 }
 static short atom_look(LPCSTR s)
@@ -2658,8 +2680,11 @@ static short atom_look(LPCSTR s)
     if (!atom_sel || l > ATOMLEN)
         return -1;
     for (i = 0; i < NATOM; i++) {
-        BYTE FAR *p = ATOMP(i);
-        if (!p[0] || p[1] != l)
+        BYTE FAR *p;
+        if (!ATOMOFF(i))
+            continue;
+        p = ATOMP(i);
+        if (p[1] != l)
             continue;
         for (k = 0; k < l; k++) {
             BYTE a = p[2 + k], b = s[k];
@@ -2673,6 +2698,28 @@ static short atom_look(LPCSTR s)
     }
     return -1;
 }
+/* lebende Eintraege nach vorn schieben (aufsteigend nach Ort) */
+static void atom_pack(void)
+{
+    WORD to = NATOM * 2, last = 0, i, k, n;
+    BYTE FAR *b = MKFP(atom_sel, 0);
+    for (;;) {
+        short m = -1;
+        for (i = 0; i < NATOM; i++)
+            if (ATOMOFF(i) > last && (m < 0 || ATOMOFF(i) < ATOMOFF(m)))
+                m = (short)i;
+        if (m < 0)
+            break;
+        last = ATOMOFF(m);
+        n = b[last + 1] + 2;
+        for (k = 0; k < n; k++)         /* nach unten: vorwaerts sicher  */
+            b[to + k] = b[last + k];
+        ATOMOFF(m) = to;
+        last = to;                      /* weiter hinter dem neuen Ort   */
+        to += n;
+    }
+    atom_end = to;
+}
 WORD atom_add(LPCSTR s)
 {
     WORD v, i, l;
@@ -2681,11 +2728,15 @@ WORD atom_add(LPCSTR s)
         return v;
     if (!*s)                                    /* wie Windows: "" -> 0  */
         return 0;
+    l = fstrlen(s);
+    if (l > ATOMLEN)                            /* wie Windows: zu lang  */
+        return 0;
     if (!atom_sel) {
-        atom_sel = seg_new(NATOM * (ATOMLEN + 2));
+        atom_sel = seg_new(ATOMSZ);
         if (!atom_sel)
             return 0;
-        fmemset(MKFP(atom_sel, 0), 0, NATOM * (ATOMLEN + 2));
+        fmemset(MKFP(atom_sel, 0), 0, NATOM * 2);
+        atom_end = NATOM * 2;
     }
     f = atom_look(s);
     if (f >= 0) {
@@ -2693,15 +2744,19 @@ WORD atom_add(LPCSTR s)
             ATOMP(f)[0]++;
         return 0xC000u + f;
     }
-    l = fstrlen(s);
-    if (l > ATOMLEN)
-        l = ATOMLEN;
     for (i = 0; i < NATOM; i++)
-        if (!ATOMP(i)[0]) {
-            BYTE FAR *p = ATOMP(i);
+        if (!ATOMOFF(i)) {
+            BYTE FAR *p;
+            if (atom_end + l + 2 > ATOMSZ)
+                atom_pack();
+            if (atom_end + l + 2 > ATOMSZ)
+                break;
+            ATOMOFF(i) = atom_end;
+            p = ATOMP(i);
             p[0] = 1;
             p[1] = (BYTE)l;
             fmemcpy(p + 2, s, l);
+            atom_end += l + 2;
             return 0xC000u + i;
         }
     glog("Atomtabelle voll");
@@ -2718,17 +2773,19 @@ static WORD atom_find(LPCSTR s)
 }
 static WORD atom_del(WORD a)
 {
-    if (a >= 0xC000u && a - 0xC000u < NATOM && atom_sel) {
+    if (a >= 0xC000u && a - 0xC000u < NATOM && atom_sel &&
+        ATOMOFF(a - 0xC000u)) {
         BYTE FAR *p = ATOMP(a - 0xC000u);
-        if (p[0] && p[0] < 255)
-            p[0]--;
+        if (p[0] < 255 && !--p[0])      /* letzter Verweis: Platz frei   */
+            ATOMOFF(a - 0xC000u) = 0;
+        return 0;
     }
-    return 0;
+    return a < 0xC000u ? 0 : a;         /* Zahlenatome: immer Erfolg     */
 }
 static WORD atom_name(WORD a, LPSTR buf, short n)
 {
     WORD l;
-    if (!buf || n <= 0)
+    if (!buf || n <= 0 || !a)
         return 0;
     if (a < 0xC000u) {                          /* Zahl -> "#123"        */
         static char t[8];
@@ -2739,7 +2796,7 @@ static WORD atom_name(WORD a, LPSTR buf, short n)
         fstrncpy(buf, t + i, n);
         return fstrlen(buf);
     }
-    if (!atom_sel || a - 0xC000u >= NATOM || !ATOMP(a - 0xC000u)[0]) {
+    if (!atom_sel || a - 0xC000u >= NATOM || !ATOMOFF(a - 0xC000u)) {
         buf[0] = 0;
         return 0;
     }
@@ -2766,8 +2823,8 @@ static char tmpdir[FAPI_PATHLEN];
 static void tmp_dir(void)
 {
     WORD l;
-    if (FAPI_FAILED(DosGetEnv("TEMP", tmpdir, sizeof(tmpdir))) || !tmpdir[0])
-        if (FAPI_FAILED(DosGetEnv("TMP", tmpdir, sizeof(tmpdir))) || !tmpdir[0])
+    if (NK_FAILED(DosGetEnv("TEMP", tmpdir, sizeof(tmpdir))) || !tmpdir[0])
+        if (NK_FAILED(DosGetEnv("TMP", tmpdir, sizeof(tmpdir))) || !tmpdir[0])
             fstrncpy(tmpdir, "C:\\", sizeof(tmpdir));
     l = fstrlen(tmpdir);
     if (l && tmpdir[l - 1] != '\\' && l + 1 < sizeof(tmpdir)) {
@@ -2968,8 +3025,8 @@ static DWORD h_rw(WORD fn, WORD h, void FAR *p, DWORD n)
     }
     return got;
 }
-DWORD API _hread(WORD h, void FAR *p, DWORD n) { return h_rw(FAPI_READ, h, p, n); }
-DWORD API _hwrite(WORD h, const void FAR *p, DWORD n) { return h_rw(FAPI_WRITE, h, (void FAR *)p, n); }
+DWORD API _hread(WORD h, void FAR *p, DWORD n) { return h_rw(NK_READ, h, p, n); }
+DWORD API _hwrite(WORD h, const void FAR *p, DWORD n) { return h_rw(NK_WRITE, h, (void FAR *)p, n); }
 
 WORD API GetCurrentPDB(void) { return cur_task >= 0 ? wt[cur_task].psp : 0; }
 BOOL API IsTask(WORD t) { return t && t <= NWT && wt[t - 1].used; }
@@ -3036,7 +3093,7 @@ short API AccessResource(WORD hinst, WORD hres)
         return -1;
     m = HIWORD(r) - 1;
     h = f_open(wm[m].path, 0);
-    if (FAPI_FAILED(h))
+    if (NK_FAILED(h))
         return -1;
     if (f_seek(h, w16_res_pos(r), 0) == 0xFFFFFFFFUL) {
         h_close(h);

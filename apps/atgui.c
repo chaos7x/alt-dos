@@ -921,6 +921,7 @@ HWND GuiMDICreate(HWND client, const char *cls, const char *title, short x, shor
 
 /* ---- Programme, INI, Fensterliste -------------------------------------- */
 WORD GuiWinExec(const char *cmd, WORD show) { CALL(WinExec); gstr(cmd); gw(show); return RW(); }
+WORD GuiExecDir(const char *cmd, WORD show, const char *dir) { CALL(GnExecDir); gstr(cmd); gw(show); gstr(dir); return RW(); }
 HWND GuiGetWindow(HWND h, WORD cmd) { CALL(GetWindow); gw(h); gw(cmd); return RW(); }
 HMENU GuiGetMenu(HWND h) { CALL(GetMenu); gw(h); return RW(); }
 short GuiGetProfile(const char *file, const char *sec, const char *key, const char *def,
@@ -1022,6 +1023,7 @@ BOOL GuiTaskInfo(WORD i, void *g)
     return r;
 }
 BOOL GuiEndTask(WORD i, BOOL hart) { CALL(GnEndTask); gw(i); gw(hart); return RW(); }
+BOOL GuiSetHotKey(HWND h, WORD id, WORD key) { CALL(GnSetHotKey); gw(h); gw(id); gw(key); return RW(); }
 
 /* Zeichenbreiten first..last (hoechstens 256) der gewaehlten Schrift */
 void GuiGetCharWidth(HDC dc, WORD first, WORD last, short *buf)

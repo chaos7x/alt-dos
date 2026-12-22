@@ -1293,3 +1293,10 @@ Neu in 5.7:
   bleibt AT-DOS (`docs/KOMPATBOX.md`). QEMU, 86Box SCAT.
 - Netzkarten `WD8003.SYS`, `3C503.SYS`, `3C509.SYS`, `PCNETISA.SYS` aus der
   6.x (`docs/TREIBER.md`). 86Box SCAT.
+- GUI-Abgleich mit main (Win16-Korrekturen, Merkliste (105), (106), (121)):
+  Linienstile an Ellipsen, Ellipsentabelle, Atomtabelle, BuildCommDCB,
+  kleine Puffer bei GetSystem-/GetWindowsDirectory, CloseWindow, SetParent;
+  gemeinsame Fehlertabelle `include/fapi_err.h` und die `NK_*`-Namen aus
+  `include/natapi.h` ((129), (130), Kernel und Nummern unverändert). QEMU
+  RUNALL (12 MB, 16 Farben): 21 statt 42 ungeklärte Abweichungen
+  (R_GDI 20, nur Ellipsenringe wie main).

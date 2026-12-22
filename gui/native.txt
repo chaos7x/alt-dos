@@ -180,6 +180,9 @@ sndPlaySound
 # Medienwiedergabe MEDIA.EXE (18.12.2026)
 mciSendString
 mciGetErrorString
-# Verlauf im Task-Manager rollen (22.12.2026; auf main steht davor
-# GnSetHotKey/GnExecDir - auf 5.x beim Rueckport dahinter anhaengen)
+# Verlauf im Task-Manager rollen (22.12.2026)
 ScrollWindow
+# Tastenkombinationen des Programm-Managers (Rueckport main 6.7;
+# dort vor der Rollfunktion - Nummern je Linie verschieden)
+GnSetHotKey
+GnExecDir

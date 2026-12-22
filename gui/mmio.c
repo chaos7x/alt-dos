@@ -319,7 +319,7 @@ WORD API mmioOpen(LPSTR name, struct minfo FAR *in, DWORD fl)
         if (!name)
             return 0;
         fstrncpy(H->mp, name, sizeof(H->mp));
-        return FAPI_FAILED(fapi_sel(FAPI_DELETE, mio_sel, OFFOF(H->mp), 0, 0)) ? 0 : 1;
+        return NK_FAILED(fapi_sel(NK_DELETE, mio_sel, OFFOF(H->mp), 0, 0)) ? 0 : 1;
     }
     if (fl & MMIO_EXIST) {
         if (!name)
@@ -685,7 +685,7 @@ WORD API mmioRename(LPCSTR a, LPCSTR b, const void FAR *i, DWORD fl)
         return MMIOERR_OUTOFMEMORY;
     fstrncpy(H->mp, a, sizeof(H->mp));
     fstrncpy(H->nb, b, sizeof(H->nb));
-    return FAPI_FAILED(fapi_sel(FAPI_MOVE, mio_sel, OFFOF(H->mp), OFFOF(H->nb), 0)) ? MMIOERR_FILENOTFOUND : 0;
+    return NK_FAILED(fapi_sel(NK_MOVE, mio_sel, OFFOF(H->mp), OFFOF(H->nb), 0)) ? MMIOERR_FILENOTFOUND : 0;
 }
 
 /* ---- RIFF-Bloecke --------------------------------------------------------- */

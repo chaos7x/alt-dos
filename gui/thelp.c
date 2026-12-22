@@ -6,7 +6,7 @@
  *
  * Die "globale Halde" ist hier die LDT der GUI: GlobalFirst/Next laufen
  * ueber alle belegten Eintraege (LAR), Basis und Grenze kommen ueber
- * FAPI_SEGCTL SEG_GETDESC. Die lokale Halde eines Autodata ist die von
+ * NK_SEGCTL SEG_GETDESC. Die lokale Halde eines Autodata ist die von
  * krnl.c (Kopf bei DS:6, Bloecke mit Laengenwort, Bit 0 = belegt).
  * Module und Tasks sind die Tabellen wm[] und wt[] der GUI.
  */
@@ -77,7 +77,7 @@ static BOOL fill(struct gentry FAR *e, WORD sel)
     e->h = sel;
     e->bsize = (DWORD)lsl_(sel) + 1;
     e->addr = 0;
-    if (!FAPI_FAILED(fapi_sel(FAPI_SEGCTL, SELOF((void FAR *)&sd), SEG_GETDESC,
+    if (!NK_FAILED(fapi_sel(NK_SEGCTL, SELOF((void FAR *)&sd), SEG_GETDESC,
                               sel, OFFOF((void FAR *)&sd)))) {
         e->addr = sd.base;
         e->bsize = sd.limit + 1;

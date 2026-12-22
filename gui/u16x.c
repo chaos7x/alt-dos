@@ -801,7 +801,7 @@ WORD API WNetGetUser(LPSTR dev, LPSTR user, WORD FAR *n)
     fstrncpy(e.nm, "USERNAME", sizeof(e.nm));
     r = fapi_sel(FAPI_GETENV, SELOF((void FAR *)&e), OFFOF((void FAR *)e.nm),
                  OFFOF((void FAR *)e.u), sizeof(e.u));
-    if (FAPI_FAILED(r) || !e.u[0])
+    if (NK_FAILED(r) || !e.u[0])
         return 2;                                       /* nicht angemeldet */
     if (fstrlen(e.u) + 1 > *n) {
         *n = fstrlen(e.u) + 1;
@@ -849,7 +849,7 @@ static struct fapi_comcfg cm_cf;
 
 static int cm_cfg(int n, int set)
 {
-    return !FAPI_FAILED(fapi_sel(FAPI_COMCTL, SELOF((void FAR *)&cm_cf), n,
+    return !NK_FAILED(fapi_sel(NKD_COMCTL, SELOF((void FAR *)&cm_cf), n,
                                  OFFOF((void FAR *)&cm_cf), set));
 }
 static int cm_ok(short id) { return id >= 0 && id < NCOMM && cm_h[id]; }
@@ -868,8 +868,8 @@ short API OpenComm(LPCSTR name, WORD inq, WORD outq)
     k = nm[3] - '1';
     if (cm_h[lpt ? NCOMM + k : k])
         return -1;                                      /* IE_OPEN         */
-    h = fapi_sel(FAPI_OPEN, SELOF((LPSTR)nm), OFFOF((LPSTR)nm), 0, 0);
-    if (FAPI_FAILED(h))
+    h = fapi_sel(NK_OPEN, SELOF((LPSTR)nm), OFFOF((LPSTR)nm), 0, 0);
+    if (NK_FAILED(h))
         return -10;                                     /* IE_HARDWARE     */
     if (lpt) {
         cm_h[NCOMM + k] = h;
@@ -955,8 +955,8 @@ short API ReadComm(short id, LPSTR buf, short n)
         cm_unget[id] = -1;
     }
     if (k < n) {
-        r = fapi_sel(FAPI_READ, SELOF(buf), cm_h[id], OFFOF(buf) + k, n - k);
-        if (FAPI_FAILED(r)) {
+        r = fapi_sel(NK_READ, SELOF(buf), cm_h[id], OFFOF(buf) + k, n - k);
+        if (NK_FAILED(r)) {
             cm_err[id] |= 0x8000;
             return -k;
         }
@@ -969,8 +969,8 @@ short API WriteComm(short id, LPCSTR buf, short n)
     WORD r, h = id >= 0x80 && id < 0x83 ? cm_h[NCOMM + id - 0x80] : cm_ok(id) ? cm_h[id] : 0;
     if (!h || n < 0)
         return -1;
-    r = fapi_sel(FAPI_WRITE, SELOF(buf), h, OFFOF(buf), n);
-    if (FAPI_FAILED(r)) {
+    r = fapi_sel(NK_WRITE, SELOF(buf), h, OFFOF(buf), n);
+    if (NK_FAILED(r)) {
         if (id < NCOMM) cm_err[id] |= 0x0004;           /* CE_TXFULL       */
         return -1;
     }
@@ -1024,37 +1024,75 @@ BOOL API EnableCommNotification(short id, HWND h, short in, short out)
     (void)h; (void)in; (void)out;
     return cm_ok(id);
 }
-/* "COM1:9600,n,8,1" -> DCB */
+/* "COM1:9600,n,8,1" -> DCB. Streng wie Windows (win16test comm16.c):
+   COMn, dann ':' oder Leerzeichen, Baudrate Pflicht (11/15/30/60/12/24/
+   48/96/19 als Kurzform wie MODE), danach Paritaet, Datenbits, Stoppbits
+   durch Kommas, Leerzeichen um die Felder erlaubt, Tabulator und
+   Fremdes nicht, am Ende ein Komma oder Leerzeichen. Felder, die fehlen,
+   bleiben 0; fBinary und XON/XOFF wie Windows. */
+static LPCSTR cd_sp(LPCSTR s)
+{
+    while (*s == ' ')
+        s++;
+    return s;
+}
 short API BuildCommDCB(LPCSTR s, struct dcb16 FAR *d)
 {
-    WORD v = 0, k = 0;
-    if (up(s[0]) != 'C' || up(s[1]) != 'O' || up(s[2]) != 'M' || s[3] < '1' || s[3] > '4')
+    WORD v = 0, k;
+    BYTE c, id;
+    if (!s || !d)                       /* wie Windows: IE_BADID (win16test) */
         return -1;
+    if (up(s[0]) != 'C' || up(s[1]) != 'O' || up(s[2]) != 'M' || s[3] < '1' || s[3] > '9'
+        || (s[4] != ':' && s[4] != ' '))
+        return -1;
+    id = (BYTE)(s[3] - '1');
+    s = cd_sp(s + 5);
+    if (*s < '0' || *s > '9')
+        return -1;
+    for (; *s >= '0' && *s <= '9'; s++)
+        v = v * 10 + (*s - '0');
     fmemset(d, 0, sizeof(*d));
-    d->id = (BYTE)(s[3] - '1');
-    d->baud = 9600;
-    d->bytesize = 8;
-    s += 4;
-    if (*s == ':')
-        s++;
-    while (*s) {
-        while (*s == ' ' || *s == ',')
-            s++, k += (s[-1] == ',');
+    d->id = id;
+    d->baud = v == 11 ? 110 : v == 15 ? 150 : v == 30 ? 300 : v == 60 ? 600 :
+              v == 12 ? 1200 : v == 24 ? 2400 : v == 48 ? 4800 : v == 96 ? 9600 :
+              v == 19 ? 19200 : v;
+    for (k = 1; ; k++) {
+        s = cd_sp(s);
         if (!*s)
             break;
-        if (k == 0) {
-            for (v = 0; *s >= '0' && *s <= '9'; s++)
-                v = v * 10 + (*s - '0');
-            d->baud = v == 11 ? 110 : v == 15 ? 150 : v == 30 ? 300 : v == 60 ? 600 :
-                      v == 12 ? 1200 : v == 24 ? 2400 : v == 48 ? 4800 : v == 96 ? 9600 :
-                      v == 19 ? 19200 : v;
-            continue;
-        }
-        if (k == 1) d->parity = up(*s) == 'O' ? 1 : up(*s) == 'E' ? 2 : 0;
-        if (k == 2) d->bytesize = (BYTE)(*s - '0');
-        if (k == 3) d->stopbits = *s == '2' ? 2 : 0;
-        s++;
+        if (*s != ',')
+            return -1;
+        s = cd_sp(s + 1);
+        if (!*s)
+            break;                              /* Komma am Ende         */
+        c = up(*s++);
+        if (k == 1) {
+            if (c == 'N') d->parity = 0;
+            else if (c == 'O') d->parity = 1;
+            else if (c == 'E') d->parity = 2;
+            else if (c == 'M') d->parity = 3;
+            else if (c == 'S') d->parity = 4;
+            else return -1;
+        } else if (k == 2) {
+            if (c < '4' || c > '8')
+                return -1;
+            d->bytesize = c - '0';
+        } else if (k == 3) {
+            if (c == '1' && s[0] == '.' && s[1] == '5')
+                d->stopbits = 1, s += 2;        /* ONE5STOPBITS          */
+            else if (c == '1')
+                d->stopbits = 0;
+            else if (c == '2')
+                d->stopbits = 2;
+            else
+                return -1;
+        } else
+            return -1;
     }
+    d->flags1 = 1;                              /* fBinary               */
+    d->xon = 0x11;
+    d->xoff = 0x13;
+    d->xonlim = d->xofflim = 10;
     return 0;
 }
 
