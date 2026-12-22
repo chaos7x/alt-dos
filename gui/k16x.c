@@ -970,7 +970,7 @@ WORD win_flags(void)
     if (!wf_val) {
         wf_val = 0x0821;
         if (NK_FAILED(fapi_sel(FAPI_SYSINFO, SELOF((void FAR *)&wf_si),
-                                 OFFOF((void FAR *)&wf_si), 0, 0)))
+                                 OFFOF((void FAR *)&wf_si), 1, 0)))  /* 1: ohne BIOS-Texte */
             wf_val |= 0x0402;
         else
             wf_val |= (wf_si.cpu >= 4 ? 0x0008 : wf_si.cpu == 3 ? 0x0004 : 0x0002)

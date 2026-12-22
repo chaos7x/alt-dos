@@ -264,7 +264,7 @@ unsigned long __far rtc_stamp(void);    /* Datum << 16 | Uhrzeit im FAT-Format *
 int __far rtc_set(unsigned date, unsigned time);    /* 0 = ok              */
 void __far rom_str(unsigned long lin, unsigned len, char __far *out, unsigned max);
 struct fapi_sysinfo;
-void __far sys_info2(struct fapi_sysinfo __far *si, unsigned irq_used);  /* MSD */
+void __far sys_info2(struct fapi_sysinfo __far *si, unsigned irq_used, unsigned kurz);  /* MSD */
 
 /* ---- Blockgeraet: Diskette A: (floppy.c) ------------------------------- */
 /* floppy.c liegt in KCODE2: alle Einspruenge fern */

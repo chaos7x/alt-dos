@@ -410,10 +410,12 @@ static void snap(struct ed FAR *e)
     e->ucan = 1;
 }
 
+#define NVIS 80                         /* hoechstens sichtbare Zeilen   */
+static WORD __far ed_ols[NVIS];
 /* a..b durch s[0..n) ersetzen; -> 0 ok */
 static int repl(struct ed FAR *e, WORD a, WORD b, const char FAR *s, WORD n, int typing)
 {
-    WORD need, nh, lim = e->lim ? e->lim : 0xFE00u;
+    WORD need, nh, lim = e->lim ? e->lim : 0xFE00u, ln, onl = 0, k;
     char FAR *t;
     if (a > b) { WORD x = a; a = b; b = x; }
     if (b > e->len) b = e->len;
@@ -435,6 +437,19 @@ static int repl(struct ed FAR *e, WORD a, WORD b, const char FAR *s, WORD n, int
         }
         e->ht = nh;
     }
+    /* Aenderung nur in der Zeile der Schreibmarke? Dann reicht es, diese
+       Zeile neu zu zeichnen (vorher bei jedem Zeichen das ganze Feld).
+       Vergleich der sichtbaren Zeilenanfaenge vorher/nachher */
+    ln = 0xFFFF;
+    if (e->ml && !e->prop && !(e->pfl & (PF_DIRTY | PF_SEL)) && rows(e) < NVIS) {
+        ln = line_of(e, a);
+        onl = e->nl;
+        if (ln != e->pln || ln < e->ptop || ln - e->ptop >= rows(e) || line_of(e, b) != ln)
+            ln = 0xFFFF;
+        else
+            for (k = 0; k < NVIS && ln + k < onl; k++)
+                ed_ols[k] = LS(e)[ln + k];
+    }
     t = T(e);
     fmove(t + a + n, t + b, e->len - b);
     if (n) {
@@ -445,7 +460,23 @@ static int repl(struct ed FAR *e, WORD a, WORD b, const char FAR *s, WORD n, int
     t[e->len] = 0;
     e->sa = e->sc = a + n;
     e->mod = 1;
-    recalc(e);
+    if (ln != 0xFFFF && !e->wrap && n == 1 && a == b && s[0] != '\r' && s[0] != '\n' &&
+        s[0] != '\t') {
+        for (k = ln + 1; k < onl; k++)  /* ein Zeichen: Anfaenge ruecken */
+            LS(e)[k]++;                 /* nur weiter, kein recalc       */
+        k = col_of(e, ln, line_end(e, ln));
+        if (k > e->maxw)
+            e->maxw = k;
+    } else {
+        recalc(e);
+        if (ln != 0xFFFF && e->nl == onl && LS(e)[ln] == ed_ols[0]) {
+            for (k = 1; k < NVIS && ln + k < onl; k++)
+                if (LS(e)[ln + k] != (WORD)(ed_ols[k] + n - (b - a)))
+                    break;
+            if (k == NVIS || ln + k >= onl)
+                e->pfl &= ~PF_DIRTY;
+        }
+    }
     notify(e, EN_UPDATE);
     show_caret(e);
     notify(e, EN_CHANGE);
@@ -546,6 +577,15 @@ static void undo(struct ed FAR *e)
 }
 
 /* ---- Zeichnen ---- */
+static void ed_run(HDC dc, short x0, short y, short lh, const char FAR *lb,
+                   WORD a, WORD b, BYTE sel, BYTE fg)
+{
+    if (a >= b)
+        return;
+    if (sel)
+        dc_rawfill(dc, x0 + a * FONT_W, y, x0 + b * FONT_W, y + lh, 4);
+    dc_rawtext(dc, x0 + a * FONT_W, y, lb + a, b - a, sel ? 15 : fg);
+}
 static void paint(struct ed FAR *e, struct wnd FAR *w)
 {
     static struct { HDC hdc; BOOL er; RECT rc; BOOL r, i; BYTE x[16]; } ps;
@@ -556,7 +596,8 @@ static void paint(struct ed FAR *e, struct wnd FAR *w)
     int foc = GetFocus() == e->h, nohide = (w->style & 0x0100) != 0;  /* ES_NOHIDESEL */
     static BYTE __far fg;               /* -zu: nicht auf dem Stapel     */
     static RECT __far cr;
-    static char lb[96];
+    static char __far lb[SCR_WMAX / FONT_W];    /* vorher 96 Spalten: rechts
+                                           davon fehlte Text (ab 800x600) */
     if (!e->ml)
         y0 = w->cr.top + (w->cr.bottom - w->cr.top - e->lh) / 2;
     /* wie Windows 3.1 (R_CTL USER.Ctl.Farbe): Grund und Textfarbe ueber
@@ -567,6 +608,8 @@ static void paint(struct ed FAR *e, struct wnd FAR *w)
         dc_rawfill(dc, w->cr.left, w->cr.top, w->cr.right, w->cr.bottom, 15);
     for (k = 0; k < r && e->top + k < e->nl; k++) {
         WORD ln = e->top + k, i = LS(e)[ln], en = line_end(e, ln), c = 0, n = 0, cc = cols(e);
+        WORD n0 = 0;                    /* Anfang des laufenden Stuecks  */
+        BYTE osel = 0;
         short y = y0 + k * e->lh;
         if (y + e->lh <= w->cr.top + ps.rc.top || y >= w->cr.top + ps.rc.bottom)
             continue;                   /* Zeile nicht im neuen Bereich  */
@@ -597,10 +640,12 @@ static void paint(struct ed FAR *e, struct wnd FAR *w)
             for (; c < nc; c++) {
                 if (c >= e->left && n < sizeof(lb)) {
                     BYTE sel = (foc || nohide) && i >= a && i < b;
+                    if (sel != osel) {  /* Text am Stueck, nur an der    */
+                        ed_run(dc, x0, y, e->lh, lb, n0, n, osel, fg);
+                        n0 = n;         /* Markierung getrennt           */
+                        osel = sel;
+                    }
                     lb[n] = ch == '\t' ? ' ' : ch;
-                    if (sel)
-                        dc_rawfill(dc, x0 + n * FONT_W, y, x0 + (n + 1) * FONT_W, y + e->lh, 4);
-                    dc_rawtext(dc, x0 + n * FONT_W, y, lb + n, 1, sel ? 15 : fg);
                     n++;
                 }
                 if (ch != '\t') { c++; break; }
@@ -608,6 +653,7 @@ static void paint(struct ed FAR *e, struct wnd FAR *w)
             if (ch == '\t') c = nc;
             i++;
         }
+        ed_run(dc, x0, y, e->lh, lb, n0, n, osel, fg);
         /* Markierung ueber das Zeilenende (CR LF) */
         if ((foc || nohide) && a < b && en < (ln + 1 < e->nl ? LS(e)[ln + 1] : e->len) &&
             en >= a && en < b && n < cc)

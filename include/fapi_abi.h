@@ -161,7 +161,8 @@ struct fapi_comcfg {
     unsigned char  lsr, msr;        /* Status (LPT: Druckerstatus in lsr) */
     unsigned short base;            /* Portadresse                      */
 };
-/* Systemangaben fuer MSD: BX = struct fapi_sysinfo */
+/* Systemangaben fuer MSD: BX = struct fapi_sysinfo; CX = 1: bios_name und
+   vbios_name leer lassen (das ROM abzusuchen dauert auf dem 286 0,6 s) */
 #define FAPI_SYSINFO        0x49
 struct fapi_sysinfo {
     unsigned char  cpu;             /* 2 = 80286, 3 = 80386, 4 = 486+   */

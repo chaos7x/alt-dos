@@ -22,7 +22,7 @@ extern unsigned short fpu_ok, bios_equip, bios_ports[7];
 extern unsigned char apm_none;          /* kernel.c: APM=OFF              */
 
 /* DosSysInfo ohne die Treiberliste (die steht in kernel.c) */
-void __far sys_info2(struct fapi_sysinfo __far *si, unsigned irq_used)
+void __far sys_info2(struct fapi_sysinfo __far *si, unsigned irq_used, unsigned kurz)
 {
     unsigned i;
     si->cpu = cpu_486 ? 4 : cpu_386 ? 3 : 2;
@@ -47,8 +47,11 @@ void __far sys_info2(struct fapi_sysinfo __far *si, unsigned irq_used)
     si->kernel_kb = (unsigned)((KDATA_LIN + kdata_size - KCODE_LIN + 1023) >> 10) - (kinit_pg << 2) + k3_kb;
     si->irq_used = irq_used;
     si->uptime_s = uptime_s;
-    rom_str(0xF0000UL, 0xFFFF, si->bios_name, 64);
-    rom_str(0xC0000UL, 0x0800, si->vbios_name, 64);
+    si->bios_name[0] = si->vbios_name[0] = 0;
+    if (!kurz) {                            /* ROM absuchen dauert        */
+        rom_str(0xF0000UL, 0xFFFF, si->bios_name, 64);
+        rom_str(0xC0000UL, 0x0800, si->vbios_name, 64);
+    }
     for (i = 0; i < 6; i++) {               /* Treiber (bis 6.5 kernel.c) */
         unsigned k;
         si->drivers[i][0] = 0;

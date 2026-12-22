@@ -4166,7 +4166,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
     case FAPI_SYSINFO:
         if (!user_ok(usel, a1, sizeof(struct fapi_sysinfo), 1))
             return FAPI_ERROR;
-        sys_info2(MK_FP(usel, a1), ~pic_mask & ~4u);    /* k2misc.c */
+        sys_info2(MK_FP(usel, a1), ~pic_mask & ~4u, a2 == 1);  /* k2misc.c; 1: ohne BIOS-Texte */
         return 0;
 
     case FAPI_SUBST: {                          /* SUBST X: Pfad / X: /D */
