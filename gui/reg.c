@@ -938,6 +938,10 @@ void reg_idle(void)
     } else if (t - dtime >= 2000)
         reg_save();
 }
+static char __far lk_path[96];
+static DWORD lk_h, lk_t;
+static long lk_e;
+void reg_drop(void) { lk_path[0] = 0; }         /* vor jedem Schreiben, im Leerlauf */
 void reg_done(void) { if (!rem) reg_save(); }
 
 /* ---- SHELL (Windows 3.1) ---- */
@@ -984,7 +988,7 @@ LONG API RegCreateKey(DWORD key, LPCSTR sub, DWORD FAR *res)
 {
     WORD k;
     if (reg_load() && rem) {
-        LONG e = rc_err(rc_create(RH(key), sub ? sub : "", 0, 0, &rk, 0));
+        LONG e = (reg_drop(), rc_err(rc_create(RH(key), sub ? sub : "", 0, 0, &rk, 0)));
         if (res)
             *res = e ? 0 : rk;
         return e;
@@ -1024,6 +1028,7 @@ static LONG rem_deltree(DWORD key, LPCSTR sub)
             hs[++d] = rk2;
             continue;
         }
+        reg_drop();
         if ((e = rc_delkey(hs[d], "")) != 0)
             return rc_err(e);
         if (!d)
@@ -1052,6 +1057,7 @@ LONG API RegSetValue(DWORD key, LPCSTR sub, DWORD type, LPCSTR val, DWORD n)
         long e;
         if (type != REG_SZ)
             return ERROR_INVALID_PARAMETER;
+        reg_drop();
         if ((e = rc_create(RH(key), sub ? sub : "", 0, 0, &rk, 0)) == 0)
             e = rc_set_sz(rk, "", val ? val : "", (DWORD)-1L);
         return rc_err(e);
@@ -1116,7 +1122,7 @@ LONG API RegSetDword(LPCSTR path, LPCSTR name, DWORD v)
     static DWORD sv;                    /* -zu: kein Zeiger auf den Stapel */
     WORD k;
     if (path && reg_load() && rem)
-        return rc_err(rc_set_dword(path, name, v));
+        return reg_drop(), rc_err(rc_set_dword(path, name, v));
     if (!path || !hk_pref(path) || !reg_load()) {
         glogs("RegSetDword: Pfad/Registry ", path ? path : "");
         return ERROR_BADKEY;
@@ -1144,9 +1150,22 @@ LONG reg_get_str(LPCSTR path, LPCSTR name, LPSTR buf, WORD n)
     if (!n || !reg_load())
         return ERROR_BADKEY;
     if (rem) {
-        long e = rc_open(0, path, 0, &rk);
-        if (e)
-            return rc_err(e);
+        /* Schluessel der letzten Anfrage merken (auch: gibt es nicht).
+           Programme lesen [intl] und [windows] der WIN.INI Wert fuer
+           Wert, jede Anfrage an den Dienst kostet zwei Taskwechsel */
+        long e;
+        DWORD now = GetTickCount();
+        if (!lk_path[0] || now - lk_t > 500 || fstrcmp(lk_path, path)) {
+            lk_e = rc_open(0, path, 0, &rk);
+            lk_h = rk;
+            lk_t = now;
+            fstrncpy(lk_path, path, sizeof(lk_path));
+            if (fstrlen(path) >= sizeof(lk_path) || (lk_e && lk_e != 2L))
+                lk_path[0] = 0;
+        }
+        if (lk_e)
+            return rc_err(lk_e);
+        rk = lk_h;
         rn = n;
         e = rc_get_sz(rk, name, buf, &rn);
         return e == 234L ? ERROR_SUCCESS : rc_err(e);
@@ -1165,7 +1184,7 @@ LONG reg_set_str(LPCSTR path, LPCSTR name, LPCSTR s)
     if (!reg_load())
         return ERROR_BADKEY;
     if (rem) {
-        long e = rc_create(0, path, 0, 0, &rk, 0);
+        long e = (reg_drop(), rc_create(0, path, 0, 0, &rk, 0));
         if (!e)
             e = s ? rc_set_sz(rk, name, s, (DWORD)-1L) : rc_delval(rk, name);
         return rc_err(e);
@@ -1245,7 +1264,7 @@ LONG API RegSetValueEx(DWORD key, LPCSTR name, DWORD res, DWORD type,
     if (len > 0x7FF0UL)
         return ERROR_INVALID_PARAMETER;
     if (reg_load() && rem)
-        return rc_err(rc_set(RH(key), name ? name : "", type, data, len));
+        return reg_drop(), rc_err(rc_set(RH(key), name ? name : "", type, data, len));
     k = hkey(key);
     if (k == NONE)
         return ERROR_BADKEY;
@@ -1263,7 +1282,7 @@ LONG API RegDeleteValue(DWORD key, LPCSTR name)
 {
     WORD k, i;
     if (reg_load() && rem)
-        return rc_err(rc_delval(RH(key), name ? name : ""));
+        return reg_drop(), rc_err(rc_delval(RH(key), name ? name : ""));
     k = hkey(key);
     if (k == NONE)
         return ERROR_BADKEY;

@@ -55,7 +55,6 @@ struct tih {
     WORD FAR *gends;
     BYTE  prog, err;
     WORD  ip, end, sp, ctop, op;
-    DWORD cnt;
     struct frm cs[NCALL];
 };
 #define TX      0x08                    /* in fl: Punkt x beruehrt       */
@@ -142,7 +141,8 @@ static long dproj(long dx, long dy);
    gerundeten Massstab (FT_DivFix(ppem * 64, upem)) - zwei Rundungen; mit
    einer genauen Rechnung lagen einzelne Punkte 1/64 daneben, und das
    kann ueber eine spaetere Rundung ein ganzes Pixel werden */
-#define SCL(v)  muldiv((v), C->scl, 0x10000L)
+static long mulfix(long a, long b);
+#define SCL(v)  mulfix((v), C->scl)
 static BYTE g_raw;
 static long odist(struct zs *a, WORD p, struct zs *b, WORD q)
 {
@@ -172,6 +172,24 @@ static long muldiv(long a, long b, long c)
     if (!c)
         return neg ? -0x7FFFFFFFL : 0x7FFFFFFFL;
     q = umd(a, b, c);
+    return neg ? -(long)q : (long)q;
+}
+
+/* a * b / 65536 gerundet, wie muldiv(a, b, 0x10000L). Fast immer passt a
+   in 16 Bit (Schrifteinheiten): dann zwei Multiplikationen statt einer
+   64-Bit-Division */
+static DWORD mul16(WORD a, WORD b);
+#pragma aux mul16 = "mul dx" parm [ax] [dx] value [dx ax] modify exact [ax dx];
+static long mulfix(long a, long b)
+{
+    BYTE neg = 0;
+    DWORD q;
+    if (a < 0) { a = -a; neg = 1; }
+    if ((DWORD)a > 0xFFFFUL)
+        return muldiv(neg ? -a : a, b, 0x10000L);
+    if (b < 0) { b = -b; neg ^= 1; }
+    q = mul16((WORD)a, LOWORD(b));
+    q = mul16((WORD)a, HIWORD(b)) + HIWORD(q) + (LOWORD(q) >> 15);
     return neg ? -(long)q : (long)q;
 }
 
@@ -243,7 +261,7 @@ static long dot14(long ax, long ay, long bx, long by)
 {
     long t = ax * bx + ay * by;
     t += t < 0 ? 0x1FFF : 0x2000;
-    return t >> 14;
+    return (long)(short)HIWORD(t) * 4 + (LOWORD(t) >> 14);   /* t >> 14 */
 }
 
 static void fdp(void)
@@ -420,6 +438,10 @@ static WORD oplen(BYTE FAR *c, WORD ip, WORD end)
     return 1;
 }
 
+/* die meisten Befehle sind ein Byte lang */
+#define OPLEN(c, op, ip, end) ((op) >= 0xC0 || ((op) < 0xB0 && ((op) & 0xFE) != 0x40) ? \
+    1 : oplen(c, ip, end))
+
 /* bis zum passenden ELSE/EIF (want_else) bzw. EIF ueberspringen */
 static void skip_if(int want_else)
 {
@@ -427,7 +449,7 @@ static void skip_if(int want_else)
     WORD lvl = 1;
     while (C->ip < C->end) {
         BYTE op = c[C->ip];
-        C->ip += oplen(c, C->ip, C->end);
+        C->ip += OPLEN(c, op, C->ip, C->end);
         if (op == 0x58) lvl++;
         else if (op == 0x59) { if (!--lvl) return; }
         else if (op == 0x1B && lvl == 1 && want_else) return;
@@ -459,7 +481,7 @@ static void iup_run(int xd, WORD s, WORD e, WORD t1, WORD t2)
         if (o[p] <= o1) c[p] = o[p] + d1;
         else if (o[p] >= o2) c[p] = o[p] + d2;
         else if (u1 == u2 || c1 == c2) c[p] = c1;
-        else c[p] = c1 + muldiv(UV(p) - u1, sf, 0x10000L);    /* FT_MulFix */
+        else c[p] = c1 + mulfix(UV(p) - u1, sf);  /* FT_MulFix */
     }
     }
 }
@@ -530,13 +552,15 @@ static int run(BYTE prog, WORD start, WORD end)
 {
     BYTE FAR *c = code_of(prog);
     BYTE cp = prog;                             /* c gehoert zu cp       */
+    WORD cl = (WORD)300001UL, ch = (WORD)(300001UL >> 16) + 1;  /* hoechstens
+                                                   so viele Befehle       */
     C->prog = prog; C->ip = start; C->end = end; C->ctop = 0; C->err = 0;
     for (;;) {
         BYTE op;
         WORD pos;
         long a, b, d;
         struct zs *z;
-        if (C->err || ++C->cnt > 300000UL) {
+        if (C->err || (!--cl && !--ch)) {
 #ifdef TIDBG
             printf("TI Fehler prog %d ip %u op %02X sp %u ctop %u\n", C->prog, C->ip, C->op, C->sp, C->ctop);
 #endif
@@ -622,7 +646,7 @@ static int run(BYTE prog, WORD start, WORD end)
         case 0x00: case 0x01:                   /* SVTCA               */
             G.pvx = G.fvx = G.dvx = (short)(op ? 0x4000 : 0);
             G.pvy = G.fvy = G.dvy = (short)(op ? 0 : 0x4000);
-            fdp();
+            C->fdotp = 0x4000;                  /* wie fdp()            */
             break;
         case 0x02: case 0x03:                   /* SPVTCA              */
             G.pvx = G.dvx = (short)(op & 1 ? 0x4000 : 0);
@@ -751,9 +775,12 @@ static int run(BYTE prog, WORD start, WORD end)
         case 0x2C: {                            /* FDEF                */
             WORD f = (WORD)pop(), s = C->ip;
             if (f >= C->nfdef) { C->err = 1; break; }
-            while (C->ip < C->end && c[C->ip] != 0x2D) {
-                if (c[C->ip] == 0x2C || c[C->ip] == 0x89) { C->err = 1; break; }
-                C->ip += oplen(c, C->ip, C->end);
+            {
+                WORD i = s, e = C->end;
+                BYTE o;
+                for (; i < e && (o = c[i]) != 0x2D; i += OPLEN(c, o, i, e))
+                    if (o == 0x2C || o == 0x89) { C->err = 1; break; }
+                C->ip = i;
             }
             if (C->ip >= C->end) { C->err = 1; break; }
             FDEF[f].prog = C->prog; FDEF[f].act = 1;
@@ -1128,11 +1155,11 @@ static int ti_setup(WORD xs, WORD ppem, WORD upem)
     G.dbase = 9; G.dshift = 3; G.flip = 1; G.inhib = 0;
     G.per = 64; G.pha = 0; G.thr = 32;
     reset_gs();
-    C->sp = 0; C->cnt = 0;
+    C->sp = 0;
     if (C->nfpgm && run(0, 0, C->nfpgm))
         return -1;
     reset_gs();
-    C->sp = 0; C->cnt = 0;
+    C->sp = 0;
     if (C->nprep && run(1, 0, C->nprep))
         return -1;
     C->gdef = C->g;                             /* Zustand fuer Glyphen */
@@ -1199,7 +1226,7 @@ int ti_glyph(WORD xs, short FAR *x, short FAR *y, BYTE FAR *fl, WORD n,
     C->gends = ends;
     C->g = C->gdef;
     reset_gs();
-    C->sp = 0; C->cnt = 0;
+    C->sp = 0;
     if (ni && !C->gdef.inhib && run(2, 0, ni)) {
         rc = -1;                                /* Fehler: ungehintet   */
         for (k = 0; k < n + 2; k++) { z->cx[k] = z->ox[k]; z->cy[k] = z->oy[k]; }
