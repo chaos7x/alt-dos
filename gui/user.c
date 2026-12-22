@@ -2785,7 +2785,6 @@ static void key_char(HWND h, WORD m, BYTE ch, DWORD lp)
    der Kernel den Text-Task-Manager TASKMAN */
 static const char __far k_tmcls[] = "TaskMgr";
 static const char __far k_tmexe[] = "TASKMGR.EXE";
-static const char __far k_tmcad[] = "TASKMGR.EXE /C";
 short API GetClassName(HWND h, LPSTR s, short n);
 BOOL API BringWindowToTop(HWND h);
 BOOL API ShowWindow(HWND h, short cmd);
@@ -2910,7 +2909,7 @@ static void key_event(WORD k)
         return;
     }
     if (k == KEY_CTRLALTDEL) {          /* Dialog wie NT (TASKMGR /C)    */
-        WinExec(k_tmcad, 1);
+        cad_key();
         return;
     }
     if (scn == 0x0F && (sh & KBDSHIFT_ALT) && !(sh & KBDSHIFT_CTRL)) {

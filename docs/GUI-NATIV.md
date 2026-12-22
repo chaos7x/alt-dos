@@ -673,6 +673,10 @@ mehrfachem Drücken sofort neu, SysRq als Notausgang).
 - Notausgang im Kernel: liest die GUI die Taste 3 s nicht (Win16-
   Programm in einer Schleife) oder kommt sie binnen 3 s zweimal, setzt
   der Kernel `reboot_count` – geordneter Neustart wie in Textsitzungen.
+  Ein weiterer Druck nach mehr als 3 s, solange der Dialog da ist (auch
+  verborgen, während die Programme fragen), startet ebenfalls sofort neu,
+  wie der Dialog verspricht (`cad_key` in user2.c, 22.12.2026; vorher
+  geschah nichts Sichtbares). In QEMU geprüft.
 - SIG_SHUTDOWN (SHUTDOWN aus einer Textsitzung, Notausgang): GUI.EXE hat
   jetzt einen Signal-Handler (`gui_sig` in main.c; dafür merkt sich der
   Kernel CS/DS des Aufrufs von DosSetSigHandler, docs/KERNEL.md). Die
