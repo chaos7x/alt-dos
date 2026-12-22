@@ -1041,6 +1041,8 @@ von 6.6“; Zweig `6.6` bis 938c5f0, Merkliste (107)–(139)):
   `boot/cdboot.asm`): alle Disketten auf einer CD; der SCAT startet nicht
   von CD, dort SETUP von Diskette 1. SETUP schreibt Startcode in einen
   leeren MBR, setzt die Zielpartition aktiv und behält `MOUSE.SYS`.
+- **Task-Manager**: Speicherauslastung ohne Platten-Cache, der Cache
+  steht unter „Leistung“ in eigener Zeile (Merkliste (140)).
 - **Kernel**: SYS schreibt ATDOS.SYS am Stück (FAT, HPFS), Mausereignisse
   mit Zeitpunkt (`MOU_TIME`, Doppelklick), IDE.SYS erkennt ATAPI mit
   Status 00h, CD-Audio lehnt Wechselplatten ab, Zwischenablage erst beim

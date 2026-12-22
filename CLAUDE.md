@@ -1152,6 +1152,9 @@ kein Stapelfenster – beim CD-Start in QEMU gemessen: von `kstack` 818 der
 1.024 Byte nie berührt, `boot_f5` 0), 9546b70
 (Auslagerung mit Boxen, siehe (134)), VNE2000 und alles zu ATDOSCM.
 audio.c liegt dafür in KTEXT3 (KTEXT2 war um 4 Byte zu voll).
+(140) erledigt 22.12.2026 – TASKMGR zieht den Platten-Cache von der
+Speicherauslastung ab und zeigt ihn unter „Leistung“ in eigener Zeile
+(main 5642190, 6.6 836b2e1; Wunsch des Nutzers, auch für 5.6).
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
