@@ -429,6 +429,9 @@ QEMU `MMTEST A`/`V` 0 Fehler.
 
 Vorgemerkt (Karte des Nutzers, 22.12.2026, „Vormerken für 6.7“;
 begonnen wird nach der Freigabe von 6.6, `docs/FAHRPLAN.md` Schritt 5).
+Eng verwandt: „GUI ohne Schattenbild ab 256 Farben“ (`docs/FAHRPLAN.md`,
+`docs/OPTIMIERUNG.md` A9) – beides schreibt direkt in den Grafikspeicher,
+Messungen und Wege mit Beschleuniger gemeinsam planen.
 Heute macht der Prozessor alles: entpacken, Farben umrechnen und jedes
 Bild über StretchDIBits (Bitmap anlegen, füllen, StretchBlt) in den
 Grafikspeicher schieben. In True Color sind das vier Byte je Punkt; mit

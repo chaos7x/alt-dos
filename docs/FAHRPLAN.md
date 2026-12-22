@@ -187,6 +187,21 @@ Feature-Abschluss der 16-Bit-Linie.** Dazu gehören:
   Vergrößern und Umrechnen der Farben helfen, ist ebenso ungeprüft.
   Stufe 1 ist 286-tauglich zu halten (Rückport 5.7).
   Stand und Messwerte: `docs/MULTIMEDIA.md` „Schnellere Ausgabe (6.7/5.7)“.
+  Hängt eng mit dem nächsten Punkt zusammen (beide schreiben direkt in
+  den Grafikspeicher).
+- **GUI ohne Schattenbild ab 256 Farben** (vorgemerkt per Karte,
+  22.12.2026, „Vormerken und erst messen“; nur 6.7): Ab 256 Farben
+  zeichnet die GUI in eine Kopie des Bildschirms im Speicher und bringt
+  sie dann auf die Karte. Die Kopie kostet Breite × Höhe × Byte je Punkt,
+  bei 1024×768 True Color 3 MB – GUI.EXE wuchs damit auf 4,5 MB (Meldung
+  des Nutzers, 486 DX4/100 mit 32 MB; nachgemessen in QEMU: 640×480 mit
+  16 Farben 1,4 MB, 800×600 High Color 2,3 MB, 1024×768 True Color
+  4,48 MB). Ohne Kopie zeichnet die GUI direkt auf die Karte, wie bei 16
+  Farben schon seit 6.6. Lesen aus dem Bildspeicher ist langsam (XOR,
+  Rasteroperationen, Verschieben), deshalb zuerst nur mit Beschleuniger
+  (`MGA.SYS`, `W32.SYS`, `CIRRUS.SYS`) – und **vor dem Umbau das Tempo
+  messen**; gebaut wird nur, wenn es mit Beschleuniger stimmt. Siehe
+  „Schnellere Videoausgabe“ oben und `docs/OPTIMIERUNG.md` A9.
 - **SDK, DDK und Programmierdoku** (Entscheidung des Nutzers,
   22.12.2026: Konzept jetzt, Paket zur 6.7): Schnittstellen aufräumen,
   Paket mit Beispielen und Treibervorlagen, Referenz für FAPI und GUI –
