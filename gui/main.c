@@ -236,6 +236,7 @@ static void gui_sig(unsigned s)
 }
 /* Shell bzw. Programm des Aufrufs starten -> 0 oder Fehler (EXEC_ERR_*,
    bei Win16 ueber den eigenen Lader 2) */
+static BYTE __far sq0;                  /* auf 16 Farben zurueckgefallen */
 static BYTE lm_note;                    /* Rueckfall auf 16 Farben melden */
 static int shell_start(char *prog, char *p)
 {
@@ -362,7 +363,12 @@ void gui_main(void)
     }
     user_init();
     bda_init();                                 /* Selektor 0040h (Kernel) */
-    srv_init();
+    /* Speicher (samt Auslagerungsdatei) schon hier alle: das Schattenbild
+       abgeben wie unten beim Start der Shell, sonst endete die GUI gleich
+       wieder (4 MB mit 1024x768 True Color, 22.12.2026) */
+    sq0 = 0;
+    if (srv_init() && gdi_bpp() != 4 && !gdi_mode(4, 640, 480) && !srv_init())
+        sq0 = 1;                                /* Hinweis nach dem Start */
     gx_discard();                               /* A3: Code verwerfbar */
     /* eigene Shell: ohne Angabe bzw. alter Name PROGRAMM.EXE (bis
        03.12.2026) -> X:\DOS\PROGMAN.EXE; shell=PROGMAN.EXE einer
@@ -392,7 +398,11 @@ void gui_main(void)
         glogfn(s_lm, t);
         t = shell_start(prog, p);
         if (t == 0)
-            lm_note = 1;
+            sq0 = 1;
+    }
+    if (sq0) {
+        lm_note = 1;
+        user_repaint_all();                     /* Hintergrund des neuen Modus */
     }
     if (t != 0) {
         gdi_done();

@@ -479,12 +479,14 @@ static void px_connect(WORD sel)
     px_send(t, GQ_REPLY, 0);
 }
 
-void srv_init(void)
+/* 0 = ok; darf nach einem Fehler noch einmal gerufen werden */
+int srv_init(void)
 {
     WORD rc;
-    px_sel = seg_new(NWT * sizeof(struct px));
     if (!px_sel)
-        return;
+        px_sel = seg_new(NWT * sizeof(struct px));
+    if (!px_sel)
+        return 1;
     fmemset(MKFP(px_sel, 0), 0, NWT * sizeof(struct px));
     fmemset((void FAR *)&sq, 0, sizeof(sq));
     sq.order = QUE_FIFO;
@@ -492,6 +494,7 @@ void srv_init(void)
         srv_hq = sq.hq;
     else                                /* Fehlercode mit ins Protokoll  */
         glogn("GN: Warteschlange \\QUEUES\\ATGUI nicht angelegt, Fehler (hex) ", rc);
+    return FAPI_FAILED(rc);
 }
 
 /* einen gelesenen Eintrag (sq) verteilen */

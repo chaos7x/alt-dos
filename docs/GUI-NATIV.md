@@ -1422,6 +1422,12 @@ den Speichermangel statt nur „Programm nicht geladen“ (`fx_start`
 liefert den `EXEC_ERR_*`-Wert). Anlass: Fund des Nutzers auf 5.6 (286,
 4 MB, `PROTECTONLY=NO`, 800×600×256), dort in 86Box SCAT geprüft.
 
+Reicht der Speicher schon für die Warteschlange der eigenen Programme
+nicht (4 MB mit eingestelltem 1024×768 High oder True Color), endete die
+GUI sofort; auch dann fällt sie auf 640×480 mit 16 Farben zurück und zeigt
+den Hinweis. Nach jedem Rückfall wird der ganze Bildschirm neu gezeichnet
+(`user_repaint_all`). Von `main` übernommen (22.12.2026), in QEMU geprüft.
+
 ### Ablage in der Registry (04.12.2026)
 
 Frage des Nutzers, ob Windows Auflösung und Farbtiefe in der Registry

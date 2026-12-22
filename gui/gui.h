@@ -69,7 +69,7 @@ void __cdecl w16_stub(void);
 long __cdecl call16(void FAR *fn, WORD ds, WORD nw, WORD NP *w);
 long  call16f(void FAR *fn, WORD ds, WORD nw, const WORD FAR *w);   /* gsrv.c */
 /* gsrv.c: eigene FX-Programme (docs/GUI-NATIV.md) */
-void srv_init(void);
+int srv_init(void);
 void srv_poll(void);
 void srv_idle(void);
 int  srv_pending(void);
