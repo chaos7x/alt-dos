@@ -95,7 +95,7 @@ REM DEVICE=USBSTOR.SYS
 @treiber USBHID.SYS USB HAND
 REM USB-Tastatur und USB-Maus (Boot-Protokoll), nach dem Host-Treiber
 REM DEVICE=USBHID.SYS
-@treiber MGA.SYS GRAFIK HAND 102B:0519,102B:051A,102B:051B,102B:051F
+@treiber MGA.SYS GRAFIK PCI 102B:0519,102B:051A,102B:051B,102B:051F
 REM Matrox Millennium/Mystique/II: 2D-Einheit und Zeiger der Oberflaeche,
 REM Modus 1152x864. /R:75 = Bildwiederholrate in Hz (50-160)
 REM DEVICE=MGA.SYS
