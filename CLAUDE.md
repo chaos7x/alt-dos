@@ -75,7 +75,7 @@ der GUI: Dialog `TASKMGR /C`, ExitWindows mit EW_REBOOTSYSTEM/
 EW_ATDOS_POWEROFF/EW_ATDOS_FORCE, SIG_SHUTDOWN-Handler in GUI.EXE
 (`TASKMGR /Q`), MessageBox-Kürzel (main 2b41342, GUI) und im Kernel
 `KEY_CTRLALTDEL` über `vio_gui_key` sowie Signale mit CS/DS der Weiche
-(`TSIGCS`/`TSIGDS`, main 2b41342^ – Signalteil erledigt 22.12.2026, `sig_cs`/`sig_ds` in task.h; `KEY_CTRLALTDEL`/`vio_gui_key` offen, Strg+Alt+Entf startet ohne Nachfrage neu). (9) Bildlauf und
+(`TSIGCS`/`TSIGDS`, main 2b41342^ – Signalteil erledigt 22.12.2026, `sig_cs`/`sig_ds` in task.h; `KEY_CTRLALTDEL`/`KEY_TASKMGR` über `vio_gui_key` erledigt 22.12.2026, eigen `gk_cad`: IRQ 0 startet neu, wenn ein Programm den Scheduler anhält). (9) Bildlauf und
 BitBlt vom Bildschirm über die Latches (main 8304622, GUI): `win_scroll`
 mit `gdi_move`, ScrollDC verschiebt Bits (`gdi_dcscroll`), BitBlt
 Bildschirm -> Bildschirm über `gdi_move`, W16TEST `t_scroll`; setzt

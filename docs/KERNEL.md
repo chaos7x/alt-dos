@@ -13,7 +13,14 @@ CLAUDE.md nur noch mit Regeln und Verweisen). Text unverändert.
 
 - Strg+Alt+Entf ist zweistufig: Die Taste setzt `reboot_count`, der
   Scheduler schließt beim nächsten Durchlauf alle Dateien, ruft `blk_flush()`
-  und startet neu; IRQ 0 startet nach 5 s trotzdem neu.
+  und startet neu; IRQ 0 startet nach 5 s trotzdem neu. Läuft GUI.EXE im
+  Vordergrund, geht die Taste seit 5.7 zuerst an sie (`vio_gui_key` in
+  vio.c, `KEY_CTRLALTDEL`, ebenso Strg+Umschalt+Esc als `KEY_TASKMGR`);
+  der Tastenring `kbd_buf` ist dafür global. Zweiter Druck binnen 3 s
+  oder bei noch ungelesener Taste: sofort wie bisher. Ungelesen nach 10 s
+  schaltet `vio_flush` um (Task-Manager nach 3 s auf TASKMAN); läuft der
+  Scheduler nicht mehr, zählt IRQ 0 `gk_cad` 11 s herunter und setzt
+  `reboot_count` – `kbd_get` löscht `gk_cad`, sobald die GUI liest.
 
 - 287 je Task (in QEMU geprüft): Der 286 setzt bei jedem Hardware-
   Taskwechsel MSW.TS – vorher führte daher jeder 287-Befehl eines

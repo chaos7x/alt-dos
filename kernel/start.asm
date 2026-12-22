@@ -39,7 +39,7 @@ group CGROUP3 KTEXT3 KTEXT3END
 group DGROUP _DSTART CONST CONST2 _DATA _BSS _BSSEND
 
 extern preload_, reboot_
-extern _reboot_count
+extern _reboot_count, _gk_cad
 extern fpu_emu_
 extern _current, _gdir_t1
 extern gdt_build_, kmain_, fapi_dispatch_, fault_, kbd_irq_, devhlp_dispatch_
@@ -671,6 +671,14 @@ irq0:
         mov     ds, ax
         add     word [_ticks], 1
         adc     word [_ticks+2], 0
+        cmp     word [_gk_cad], 0           ; Oberflaeche liest Strg+Alt+Entf
+        je      .nogk                       ; nicht (Programm gibt nie ab):
+        dec     word [_gk_cad]              ; nach 11 s Neustart anfordern
+        jnz     .nogk
+        cmp     word [_reboot_count], 0
+        jne     .nogk
+        mov     word [_reboot_count], 500
+.nogk:
         cmp     word [_reboot_count], 0     ; Strg+Alt+Entf angefordert und
         je      .norb                       ; niemand gibt ab: nach 5 s
         dec     word [_reboot_count]        ; trotzdem neu starten

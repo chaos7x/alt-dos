@@ -287,6 +287,11 @@ extern unsigned kbd_sel;                /* Belegung (Kennung bei Offset 4)  */
 unsigned __far cp_from_uni(unsigned u); /* fat.c: Unicode -> aktive Codepage */
 unsigned __far cp437_uni(unsigned c);   /* fat.c: CP437 -> Unicode          */
 extern volatile unsigned char kbd_switch_req, kbd_break_req, kbd_tm_req;
+#define KBD_NBUF 32
+extern unsigned short kbd_buf[KBD_NBUF];
+extern unsigned char  kbd_head, kbd_tail;
+extern volatile unsigned gk_cad;        /* Strg+Alt+Entf ungelesen: Takte bis zum Neustart */
+int  __far vio_gui_key(unsigned k);     /* vio.c: Strg+Umschalt+Esc/Strg+Alt+Entf an die GUI */
 
 /* 5.6: IPC aus 6.5 (KTEXT3) */
 unsigned __far sem_fapi(unsigned usel, unsigned a1, unsigned a2, unsigned a3);    /* sem.c */

@@ -19,9 +19,15 @@
 
 volatile unsigned char kbd_switch_req, kbd_break_req, kbd_tm_req;
 
-#define NBUF 32
-static unsigned short buf[NBUF];
-static unsigned char  head, tail;
+#define NBUF KBD_NBUF
+/* Tastenring; global fuer vio_gui_key (vio.c, KTEXT3: Strg+Umschalt+Esc
+   und Strg+Alt+Entf an die Oberflaeche) - Zugriff nur bei IF aus */
+unsigned short kbd_buf[NBUF];
+unsigned char  kbd_head, kbd_tail;
+volatile unsigned gk_cad;
+#define buf   kbd_buf
+#define head  kbd_head
+#define tail  kbd_tail
 static unsigned char  shift, ctrl, alt, altgr, caps, e0, alt_only;
 static unsigned char  num, e1;          /* NumLock, Rest einer E1-Folge (Pause) */
 static unsigned char  scroll;           /* Rollen (nur LED und Abfrage)  */
@@ -142,6 +148,14 @@ static void put(unsigned short k)
     }
 }
 
+/* Strg+Alt+Entf: GUI im Vordergrund zeigt ihren Dialog (vio_gui_key),
+   sonst geordneter Neustart */
+static void cad(void)
+{
+    if (!vio_gui_key(KEY_CTRLALTDEL))
+        reboot_request();
+}
+
 /* Zeichen der aktiven Codepage aus der Vorlage; -> Anzahl Zeichen, die
    es dort nicht gibt (Taste liefert dann nur den Scancode) */
 int kbd_derive(void)
@@ -245,7 +259,7 @@ void kbd_irq(unsigned sc)
         else if (code == 0x1C && !rel) put(13 | (0x1C << 8));
         else if (code == 0x35 && !rel && !alt) put('/' | (0x35 << 8));  /* / */
         else if (code == 0x53 && !rel && ctrl && (alt || altgr))
-            reboot_request();               /* Strg+Alt+Entf (Entf-Taste)       */
+            cad();                          /* Strg+Alt+Entf (Entf-Taste)       */
         else if (!rel && code >= 0x47 && code <= 0x53)
             put(0xE0 | (code << 8));        /* graue Pfeile, Bild, Pos1, Ende,
                                                Einfg, Entf: wie das AT-BIOS  */
@@ -272,9 +286,10 @@ void kbd_irq(unsigned sc)
         return;
 
     if (ctrl && (alt || altgr) && code == 0x53)
-        reboot_request();                   /* Strg+Alt+Entf (Ziffernblock)     */
+        cad();                              /* Strg+Alt+Entf (Ziffernblock)     */
     if (ctrl && shift && !alt && !altgr && code == 0x01) {  /* Strg+Umschalt+ */
-        kbd_tm_req = 1;             /* Esc: Taskmanager (wie Windows NT) */
+        if (!vio_gui_key(KEY_TASKMGR))  /* Esc: Taskmanager (wie NT;     */
+            kbd_tm_req = 1;             /* GUI im Vordergrund: ihr eigener) */
         return;
     }
     if (alt && code == 0x01) {      /* Alt+Esc                          */
@@ -329,6 +344,8 @@ int kbd_get(void)
     if (head != tail) {
         k = buf[tail];
         tail = (unsigned char)((tail + 1) % NBUF);
+        if (k == KEY_CTRLALTDEL)
+            gk_cad = 0;             /* GUI lebt                         */
     }
     irq_restore(f);
     return k;
@@ -373,6 +390,7 @@ void kbd_flush(void)
 {
     unsigned f = irq_off();
     head = tail = 0;
+    gk_cad = 0;
     irq_restore(f);
 }
 

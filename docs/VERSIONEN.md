@@ -1245,10 +1245,21 @@ Neu in 5.7:
   auch 5.6): Wartet das laufende Programm in ProcBlock (Warteschlange der
   GUI), läuft der Scheduler mit gesperrten Interrupts; `end_programs`
   wartete dort auf die Uhr, die dann steht. `system_down` gibt sie jetzt
-  wie `main` frei. Nicht gespeicherte Texte gehen dabei wie bisher
-  verloren – den Dialog der 6.6 (`KEY_CTRLALTDEL`) hat 5.x noch nicht,
-  SHUTDOWN aus einer zweiten Sitzung fragt. Geprüft in QEMU und 86Box
-  (SCAT).
+  wie `main` frei. Geprüft in QEMU und 86Box (SCAT).
+- **Dialog bei Strg+Alt+Entf** (22.12.2026, von `main`, nur 5.7): In der
+  Oberfläche fragt „AT-DOS-Sicherheit“ (`TASKMGR /C`): Task-Manager, Neu
+  starten, Herunterfahren, Abbrechen; Programme mit nicht gespeicherten
+  Texten fragen vorher. Strg+Umschalt+Esc öffnet dort den grafischen
+  Task-Manager. Nochmals Strg+Alt+Entf startet sofort neu – auch nach
+  mehr als 3 s, solange der Dialog da ist (`cad_key` in gui/user2.c,
+  ebenso auf `main` und `6.6` behoben). Eigen auf 5.x: Liest die GUI die
+  Taste nicht, wartet der Kernel 10 s statt 3 s (ein 286 lädt Programme
+  länger), und weil ein Programm hier den Scheduler ganz anhalten kann,
+  zählt IRQ 0 mit (`gk_cad`): Neustart nach 16 s (`docs/KERNEL.md`).
+  Geprüft in QEMU (Dialog, Speichern-Frage, Ablehnen, Herunterfahren,
+  Task-Manager, zweites Strg+Alt+Entf, Win16-Programm in Endlosschleife,
+  Textmodus unverändert, RUNALL 21) und 86Box (SCAT, 4 MB: Dialog,
+  Speichern-Frage, Neustart, zweites Strg+Alt+Entf).
 - **Tempo auf dem 286, vierte Runde** (Auftrag des Nutzers, 22.12.2026:
   auch die größeren Umbauten für 5.7). GUI: Die Datei der zuletzt
   geladenen Ressource bleibt offen (`rh_drop` schließt sie im Leerlauf,
