@@ -1815,12 +1815,19 @@ static void nocon_std(int t)
 int task_top;
 static unsigned char kill_any;          /* ein vertagtes Beenden steht an */
 
-/* freier Taskplatz in [von, bis) oder -1 */
+/* freier Taskplatz in [von, bis) oder -1. Der Platz bleibt T_FREE, bis das
+   Programm geladen ist, und das Laden schlaeft (Platte, Laufwerkssperre):
+   'hold' merkt so lange, wer ihn vergeben bekam - sonst bekaemen zwei
+   gleichzeitige Starts denselben Platz, ein Programm ginge verloren und
+   sein Aufrufer wartete ewig. Frei mit task[t].hold = 0; stirbt der
+   Aufrufer vorher, raeumt task_end auf. */
+#define SLOT_MARK ((unsigned char)(current + 2))    /* 0/1: hold selbst  */
 static int free_slot(int von, int bis)
 {
     int t;
     for (t = von; t < bis; t++)
-        if (task[t].state == T_FREE) {
+        if (task[t].state == T_FREE && task[t].hold <= 1) {
+            task[t].hold = SLOT_MARK;
             if (t >= task_top)
                 task_top = t + 1;
             return t;
@@ -1857,43 +1864,55 @@ static int task_create(const char *cmd, int session, int parent, int from)
 {
     int t, err, d, b;
     unsigned n;
+    unsigned char nc = exec_nocon;              /* vor dem Laden: dabei   */
 
+    exec_nocon = 0;                             /* starten auch andere    */
     /* 6.5 (Stufe 5): Boxen nur in den Plaetzen 0..NBOX-1 (Tabellen in
        v86.c usw.), andere Programme zuerst dahinter */
     t = free_slot(NBOX, ntask);
     if (t < 0 && (t = free_slot(0, NBOX)) < 0)
         return -EXEC_ERR_NOSLOT;
-    if (slot_mem(t))
-        return -EXEC_ERR_NOMEM;
+    if (slot_mem(t)) {
+        err = EXEC_ERR_NOMEM;
+        goto fail;
+    }
     task[t].proc = (unsigned char)t;            /* eigener Prozess        */
     if (split_cmd(cmd, path, task[t].name, TARGS(t)) ||
-        resolve(from, path, &d, canon))
-        return -EXEC_ERR_NOTFOUND;
+        resolve(from, path, &d, canon)) {
+        err = EXEC_ERR_NOTFOUND;
+        goto fail;
+    }
     for (n = 0; canon[n]; n++)
         ;
 again:
     if (!ISBOX(t) && ((dos_session & DS_FORCE) || dos_kind(d, canon) ||
         (n > 4 && canon[n - 4] == '.' &&
         canon[n - 3] == 'I' && canon[n - 2] == 'M' && canon[n - 1] == 'G'))) {
-        err = (b = free_slot(0, NBOX)) < 0 ? EXEC_ERR_NOSLOT :
-              slot_mem(b) ? EXEC_ERR_NOMEM : 0;
-        if (err) {                      /* alle Box-Plaetze belegt      */
-            dos_session &= ~DS_FORCE;
-            return -err;
+        if ((b = free_slot(0, NBOX)) < 0) {     /* alle Box-Plaetze belegt */
+            err = EXEC_ERR_NOSLOT;
+            goto fail;
         }
         far_copy(KDATA, (unsigned)task[b].name, KDATA, (unsigned)task[t].name,
                  sizeof(task[t].name));
-        fscopy(TARGS(b), TARGS(t), FAPI_ARGLEN);
+        if (!(err = slot_mem(b) ? EXEC_ERR_NOMEM : 0))
+            fscopy(TARGS(b), TARGS(t), FAPI_ARGLEN);
+        task[t].hold = 0;
         t = b;
+        if (err)
+            goto fail;
     }
     err = load_program(t, d, canon);
     if (err == EXEC_ERR_DLL && (dos_session & (DS_BOUND | DS_FORCE)) == DS_BOUND) {
         dos_session |= DS_FORCE;                /* gebunden, Import fehlt: */
         goto again;                             /* DOS-Teil in einer Box   */
     }
-    dos_session &= ~DS_FORCE;
-    if (err)
+    if (err) {
+fail:
+        dos_session &= ~DS_FORCE;
+        task[t].hold = 0;                       /* Platz wieder frei      */
         return -err;
+    }
+    dos_session &= ~DS_FORCE;
     task[t].drive = from >= 0 ? task[PR(from)].drive : (unsigned char)sys_drive;
     far_copy(TD_SEL(t), TD_ENV, FP_SEG(ENVP(from)), FP_OFF(ENVP(from)), FAPI_ENVSIZE);
     if (ne_new == t) {                          /* OS/2 1.x: AX/BX Umgebung */
@@ -1921,12 +1940,10 @@ again:
     task[t].sig_tramp = task[t].sig_mask = 0;
     task[t].sig_pending = task[t].in_sig = 0;
     task[t].bg = 0;
-    task[t].nocon = exec_nocon ||               /* DETACH, auch die Kinder */
+    task[t].nocon = nc ||                       /* DETACH, auch die Kinder */
         (from >= 0 && task[from].nocon && task[from].session == session);
-    exec_nocon = 0;
     RCAB(t) = 0;
     CRCAB(t) = 0;
-    task[t].hold = 0;
     task[t].want_lock = 0;
     std_set(t, from >= 0 && task[from].nocon && task[from].session != session ?
                -1 : from);                      /* Standard-Handles erben; neue
@@ -1937,6 +1954,7 @@ again:
     dmab_new(t);
     if (task[t].v86)                            /* Vollbild, B800 = Puffer;  */
         v86_start(t, task[t].nocon || (from >= 0 && task[from].bg && task[from].session == session) ? -1 : session);
+    task[t].hold    = 0;
     task[t].state   = T_READY;
     return t;
 }
@@ -1956,7 +1974,10 @@ static void thread_end(int t)
     sem_task_end(t);
     np_task_end(t);
     for (i = 0; i < NTASK; i++)
-        if (task[i].state != T_FREE && task[i].parent == t)
+        if (task[i].state == T_FREE) {
+            if (task[i].hold == (unsigned char)(t + 2))
+                task[i].hold = 0;               /* mitten im EXEC beendet */
+        } else if (task[i].parent == t)
             task[i].parent = -1;
     task[t].state = T_FREE;
     vio_task_end(task[t].session, t);
@@ -2023,7 +2044,10 @@ static void task_end(int t)
     cw_end(t, task[t].bg == 2 ? p : -1, RCAB(t));   /* FAPI_CWAIT (ipc7.c) */
     np_task_end(t);                         /* DosCallNmPipe unterwegs    */
     for (i = 0; i < NTASK; i++)
-        if (task[i].state != T_FREE && task[i].parent == t)
+        if (task[i].state == T_FREE) {
+            if (task[i].hold == (unsigned char)(t + 2))
+                task[i].hold = 0;               /* mitten im EXEC beendet */
+        } else if (task[i].parent == t)
             task[i].parent = -1;
     task[t].state = T_FREE;
     vio_task_end(s, t);                     /* Vollbild zuruecknehmen   */
@@ -3514,10 +3538,15 @@ static unsigned thread_create(unsigned usel, unsigned off)
     ss = a->ss ? a->ss : ds;
     if (!sel_ok(p, cs, 0x98) || !sel_ok(p, ds, 0x90) || !sel_ok(p, ss, 0x90))
         return FAPI_ERROR;
-    if ((t = free_slot(NBOX, ntask)) < 0 || slot_mem(t))
+    if ((t = free_slot(NBOX, ntask)) < 0)
         return FAPI_ERR_FULL;
+    if (slot_mem(t)) {
+        task[t].hold = 0;
+        return FAPI_ERR_FULL;
+    }
     for (b = (unsigned char *)&task[t]; b < (unsigned char *)&task[t + 1]; b++)
         *b = 0;
+    task[t].hold = SLOT_MARK;                   /* dmab_new kann schlafen */
     task[t].proc = (unsigned char)p;
     task[t].prty = task[p].prty;
     task[t].session = task[p].session;
@@ -3538,6 +3567,7 @@ static unsigned thread_create(unsigned usel, unsigned off)
     ts->ds = ts->es = ds;
     ts->ldt = LDT_SEL(p);
     ts->eflags = 0x0202;
+    task[t].hold = 0;
     task[t].state = T_READY;
     return (unsigned)t;
 }
