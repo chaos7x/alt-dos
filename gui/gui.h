@@ -332,6 +332,8 @@ extern short scr_w, scr_h;
 #define SCR_HMAX 1200
 int  gdi_init(void);
 short API GetDeviceCaps(HDC h, short i);
+void gdi_logmem(void);
+extern BYTE lm_note;                        /* main.c: Hinweis 16 Farben */
 WORD gdi_bpp(void);                         /* Bit je Punkt der Anzeige */
 int  gdi_mode(WORD bits, WORD w, WORD h);     /* Anzeige wechseln (4/8/16 Bit) */
 void gdi_done(void);

@@ -5576,6 +5576,30 @@ static int s8_alloc(void)
     return 0;
 }
 
+/* Platz fuer das Schattenbild? Nach ihm muessen noch GUI_ROOM_KB frei
+   bleiben (frei + was der Platten-Cache abgibt; die Auslagerungsdatei
+   zaehlt nicht - mit ihr pendelten auf dem 286 mit 4 MB und
+   PROTECTONLY=NO die Segmente, die Oberflaeche war kaum bedienbar,
+   22.12.2026). Sonst 16 Farben direkt, ohne Schattenbild. 1 = Platz */
+#define GUI_ROOM_KB 768
+static struct fapi_meminfo rm_mi;
+static struct fapi_cacheinfo rm_ci;
+static int gdi_room(DWORD bytes)
+{
+    static const char __far s_rm[] = "Speicher: frei + Cache (KB) / Schattenbild (KB) ";
+    DWORD kb, need = (bytes + 1023) >> 10;
+    fmemset(&rm_mi, 0, sizeof rm_mi);
+    if (FAPI_FAILED(DosMemInfo(&rm_mi)))
+        return 1;
+    kb = rm_mi.free_kb32;
+    if (!FAPI_FAILED(DosCacheInfo(&rm_ci)) && rm_ci.kb > rm_ci.min_kb)
+        kb += rm_ci.kb - rm_ci.min_kb;
+    glogfn(s_rm, (WORD)kb);
+    glogfn(s_rm, (WORD)need);
+    return kb >= need + GUI_ROOM_KB;
+}
+void gdi_logmem(void) { gdi_room(0); }    /* main.c: nach dem Start ins GUI.LOG */
+
 /* Grafikmodus einstellen: want = Bit je Punkt (4 = 16 Farben, 8 = 256,
    16 = High Color) oder 0 (wie bisher: 256 ueber VIO_SVGA8, sonst 16),
    ww x hh; Schattenbild bzw. Direktzeichnen, Palette. 0 = ok */
@@ -5604,6 +5628,11 @@ static int gdi_setup(WORD want, WORD ww, WORD hh)
         scr_w = 640; scr_h = 480; vpitch = 640;
         if (!vmemkb)                    /* Chipweg: 640x480 braucht 512 KB */
             vmemkb = 512;               /* (2D-Einheit: Muster dahinter) */
+    }
+    if (b8 && !gdi_room((DWORD)scr_h * scr_w * bpx)) {   /* zu knapp */
+        VioSetGfx(0);
+        b8 = 0; hc = 0; bpx = 1;
+        lm_note = 1;                    /* main.c zeigt den Hinweis     */
     }
     if (b8 && s8_alloc()) {             /* zu wenig Speicher: 16 Farben */
         s8_free();
@@ -5692,6 +5721,7 @@ int gdi_mode(WORD want, WORD ww, WORD hh)
             return -1;
     }
     vm_diag = 0;
+    lm_note = 0;                        /* Hinweis nur beim Start       */
     bmgen++;                            /* Symbolspeicher: anderes Format */
     for (p = 0; p < RCN; p++)
         rc_ok[p] = 0;

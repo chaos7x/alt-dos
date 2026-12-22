@@ -236,7 +236,7 @@ static void gui_sig(unsigned s)
 }
 /* Shell bzw. Programm des Aufrufs starten -> 0 oder Fehler (EXEC_ERR_*,
    bei Win16 ueber den eigenen Lader 2) */
-static BYTE lm_note;                    /* Rueckfall auf 16 Farben melden */
+BYTE lm_note;                           /* Rueckfall auf 16 Farben melden (gdi.c) */
 static int shell_start(char *prog, char *p)
 {
     int t;
@@ -444,6 +444,7 @@ void gui_main(void)
         if (st_snd && (!busy || ++st_snd > 200)) {
             static const char __far k_st[] = "SystemStart";
             st_snd = 0;
+            gdi_logmem();                       /* Speicher nach dem Start */
             mm_sysnd(k_st, 0);
         }
         if (lm_note && !st_snd && !busy) {      /* nach dem Rueckfall oben */
@@ -451,7 +452,13 @@ void gui_main(void)
             static const char __far k_lmt[] =
                 "Zu wenig Arbeitsspeicher f\xFCr die eingestellte Aufl\xF6sung. "
                 "Die Oberfl\xE4" "che l\xE4uft daher mit 640 x 480 Punkten und 16 Farben.\n\n"
+#ifdef CPU386
                 "Mehr Platz schafft eine Auslagerungsdatei (SWAPPATH= in CONFIG.SYS).";
+#else   /* 5.x: Auslagerung pendelt (Segmente) */
+                "Mehr Platz schafft PROTECTONLY=YES in der CONFIG.SYS (gibt die "
+                "640 KB der DOS-Box frei) oder mehr Arbeitsspeicher. Die "
+                "Auslagerungsdatei hilft hier nicht: mit ihr wird die Oberfl\xE4" "che zu langsam.";
+#endif
             lm_note = 0;
             MessageBox(0, k_lmt, k_lmc, 0x40);  /* MB_ICONINFORMATION    */
         }
