@@ -20,6 +20,9 @@ Linux (GPLv2-only: nicht zusammen mit GPLv3-Code), GRUB (GPLv3+: macht das
 Ganze zu v3 – vorher fragen). Wine (LGPL) als abgegrenztes Teilsystem
 neben dem Kernel. Grundsatz bleibt: fremder Code passt selten zum
 16-Bit-System – meist selbst schreiben, fremden Code als Nachschlagewerk.
+SDK (Entscheidung des Nutzers, 22.12.2026): SDK-Teile bekommen zur 6.7
+einen Lizenzzusatz, damit Programme ihre Lizenz frei wählen; DDK und
+Treiber bleiben reine GPL (`docs/SDK-DDK.md` „Lizenz“).
 
 Produktname in der Zeitlinie: **AT-DOS** (AT = Rechnerklasse und Alternative).
 
@@ -1051,4 +1054,4 @@ Was zu einer späteren Version gehört, nicht vorziehen, sondern nachfragen.
 | `docs/KERNEL-7X.md` | 7.x: Anforderungen an den Kernel (neutrale API, fork/Copy-on-Write, Handles, Signale, POSIX-Dateisystem), API-Schichten (FAPI32/FAPI16, Win32/WOW, POSIX, Box), Laufwerksbuchstaben als feste Systemtabelle, Anregungen aus Impossible OS (Aufrufnummern, Objekt-Namensraum, Übergabeblock, A/B-Start, HAL) |
 | `docs/SUBSYSTEME-6X.md` | 6.x im Vergleich mit dem 7.x-Subsystemmodell: was schon passt (FAPI, OS/2-1.x-Schicht, Box/DEM, GUI nicht im Kernel), wo es abweicht (native API nur als Namen ohne eigenes Gate, Win16+GUI ein Prozess), kleine Schritte für 6.x (21.12.2026) |
 | `docs/NATIVE-API-6X.md` | Native API für 6.x: neutrale Teilmenge der FAPI (Klassen N/D/H/V), Header `include/natapi.h` ohne Kernelcode, Prüfung `tools/nkcheck.py`; N0–N4 umgesetzt 21.12.2026 (OS/2-Schicht, DEM, Win16 bytegleich umgestellt), N5 Regel, N6 offen; Kosten, Nutzen für 7.x |
-| `docs/SDK-DDK.md` | SDK, DDK und Programmierdoku für 6.7 (Konzept 22.12.2026, noch kein Code): Bestand, Probe außerhalb des Quellbaums, Aufräumliste der Schnittstellen, Paket, Referenz, Lizenzfrage, Stufen S0–S5 |
+| `docs/SDK-DDK.md` | SDK, DDK und Programmierdoku für 6.7 (Konzept 22.12.2026, noch kein Code): Bestand, Probe außerhalb des Quellbaums, Aufräumliste der Schnittstellen, Paket, Referenz, Lizenz (Ausnahme nur für Programme), Stufen S0–S5 |

@@ -209,19 +209,25 @@ Referenz nicht.
   Treiber nicht: 7.x hat ein eigenes 32-Bit-Format, nur die Aufträge
   bleiben gleich.
 
-## Lizenz (offen)
+## Lizenz
 
-Heute steht alles unter GPL-2.0-or-later. Startcode, Stub und
-Hilfsbibliothek landen in jedem gebauten Programm. Ohne Zusatz müsste
-also jedes fremde FX-Programm, das sie einbindet und weitergegeben
-wird, unter die GPL.
+Entscheidung des Nutzers (22.12.2026): **Ausnahme für Programme, nicht
+für Treiber.** Heute steht noch alles ohne Zusatz unter
+GPL-2.0-or-later; der Zusatz kommt mit dem Paket.
 
-Empfehlung: eine **Ausnahme für die SDK-Teile** (wie die Runtime-Ausnahme
-von GCC), aber nicht für die des DDK. Programme sind dann frei in der
-Lizenzwahl, Treiber und Ableger des Systems bleiben offen. Die
-Entscheidung liegt beim Nutzer und muss vor der ersten Auslieferung
-fallen. Vorher ist zu prüfen, ob in den betroffenen Dateien fremder Code
-steckt; der ließe sich nicht mit einer Ausnahme versehen.
+- **SDK-Teile** (Header der FAPI, Startcode, Stub, Hilfs- und
+  GUI-Bibliothek, Beispiele) bekommen einen Lizenzzusatz wie die
+  Runtime-Ausnahme von GCC: Wer sie in sein Programm einbindet, wählt
+  dessen Lizenz frei. Die Teile selbst bleiben GPL.
+- **DDK-Teile** (`drv.h`, `drvlib.h`, `dcrt0.asm`, Klassen-Header und
+  Vorlagen) bekommen keinen Zusatz: Wer damit Treiber, Dateisysteme,
+  Druck- oder Box-Module baut, stellt sie unter die GPL.
+- Kernel, Treiber und Werkzeuge bleiben reine GPL.
+
+Vor der ersten Auslieferung (S3) zu tun: Wortlaut des Zusatzes festlegen
+und mit dem Nutzer abstimmen, SPDX-Zeile der betroffenen Dateien
+ergänzen und prüfen, ob darin fremder Code steckt; der ließe sich nicht
+mit einer Ausnahme versehen.
 
 ## Stufen
 
