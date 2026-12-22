@@ -1225,6 +1225,18 @@ Neu in 5.7:
   dort mit GD5428 geprüft (GD5434 ISA zeigt im SCAT der 86Box schon
   beim BIOS kein Bild, geprüft auf dem 386DX/40 mit `main`). QEMU: RUNALL
   mit 16 und 256 Farben unverändert, MMTEST AVI/V/T 0 Fehler.
+- **Große Bildschirmmodi nur mit genug RAM** (Entscheidung des Nutzers,
+  22.12.2026, auch 6.7): Ab 256 Farben hält die GUI eine Kopie des
+  Bildschirms im RAM. Die Systemsteuerung („Anzeige“, `res_scan`) bietet
+  einen Modus nur an, wenn die Kopie höchstens ein Achtel des RAM belegt
+  und in den freien Speicher passt; der laufende Modus und 640×480 mit
+  16 Farben bleiben immer wählbar, sonst steht dort „Größere Modi brauchen
+  mehr Arbeitsspeicher.“. „Erweitert…“ zeigt weiter alle Modi. Reicht der
+  Speicher beim Start nicht einmal für die Warteschlange der eigenen
+  Programme, fällt die GUI jetzt wie beim Start der Shell auf 640×480 mit
+  16 Farben zurück (`gui_main`, `srv_init`), und der Bildschirm wird
+  danach ganz neu gezeichnet. QEMU (`-vga cirrus`, 4 und 12 MB): Auswahl
+  und Hinweis richtig, RUNALL mit 16 Farben unverändert.
 - **OS/2-1.x-Schicht** (Entscheidung des Nutzers, 22.12.2026; Merkliste
   (124)–(129), `docs/OS2-1X.md`): Textprogramme für OS/2 1.x und
   gebundene Family-API-Programme laufen nativ. DOSCALLS, VIOCALLS,

@@ -1163,10 +1163,50 @@ WORD muldiv(WORD a, WORD b, WORD c);
 DWORD mulw(WORD a, WORD b);
 #pragma aux mulw = "mul dx" parm [ax] [dx] value [dx ax];
 
+/* Ab 256 Farben haelt GUI.EXE eine Kopie des Bildschirms im Speicher
+   (Breite x Hoehe x Byte je Punkt). Modi, deren Kopie mehr als ein Achtel
+   des Arbeitsspeichers braucht, bietet die Liste nicht an (Entscheidung
+   des Nutzers, 22.12.2026, docs/OPTIMIERUNG.md A9); der laufende Modus
+   bleibt immer drin. Auf 5.x zaehlt ausserdem wie beim Start (gdi.c
+   gdi_room), was frei ist. Rueckgabe in KB, mem_lim = etwas fehlt */
+static BYTE mem_lim;
+static struct fapi_meminfo mi;
+static DWORD copy_kb(WORD w, WORD h, short c)
+{
+    DWORD n = mulw(w, h);
+    if (c == 0)
+        return 0;
+    if (c >= 2) n += n;
+    if (c == 3) n += n;
+    return (n + 1023) >> 10;
+}
+static DWORD copy_max(void)
+{
+    DWORD m;
+    mi.total_kb32 = 0;
+    if (FAPI_FAILED(DosMemInfo(&mi)) || !mi.total_kb32)
+        return 0xFFFFFFFFUL;
+    m = ((mi.total_kb32 + 1023) >> 10) << 7;    /* volle MB, davon 1/8  */
+#ifndef CPU386
+    {
+        static struct fapi_cacheinfo ci;
+        DWORD fr = mi.free_kb32 + copy_kb(GuiGetSystemMetrics(0),
+                                          GuiGetSystemMetrics(1), o_col);
+        if (!FAPI_FAILED(DosCacheInfo(&ci)) && ci.kb > ci.min_kb)
+            fr += ci.kb - ci.min_kb;
+        fr = fr > 768 ? fr - 768 : 0;           /* GUI_ROOM_KB in gdi.c */
+        if (fr < m)
+            m = fr;
+    }
+#endif
+    return m;
+}
+
 static void res_scan(void)
 {
     WORD i, k, j, bp;
     BYTE f;
+    DWORD lim;
     r_n = 1;
     r_w[0] = 640; r_h[0] = 480; r_f[0] = 0;
     for (i = 0; i < 128 && !FAPI_FAILED(VioVesa(VESA_MODE, i, &vm)); i++) {
@@ -1203,6 +1243,23 @@ static void res_scan(void)
     if (o_col == 1)                     /* 256 ueber VIO_SVGA8 (ohne VESA) */
         r_f[0] |= 2;
     j = GuiGetSystemMetrics(0);
+    lim = copy_max();
+    mem_lim = 0;
+    for (i = k = 0; k < (WORD)r_n; k++) {       /* zu grosse Modi weg   */
+        for (f = 1; f < 4; f++)
+            if ((r_f[k] & (1 << f)) && copy_kb(r_w[k], r_h[k], f) > lim &&
+                (f != (BYTE)o_col || r_w[k] != j ||
+                 r_h[k] != (WORD)GuiGetSystemMetrics(1))) {
+                r_f[k] &= ~(1 << f);
+                mem_lim = 1;
+            }
+        if (k && !r_f[k])                       /* 640x480: 16 Farben   */
+            continue;
+        r_w[i] = r_w[k];
+        r_h[i] = r_h[k];
+        r_f[i++] = r_f[k];
+    }
+    r_n = i;
     for (o_res = 0, k = 0; k < (WORD)r_n; k++)
         if (r_w[k] == j && r_h[k] == (WORD)GuiGetSystemMetrics(1))
             o_res = k;
@@ -1540,6 +1597,9 @@ static void a_anz(void)
     DlgItem(&d, 120, 148, 40, 10, 0xFFFF, SS_LEFT, "STATIC", "Weniger");
     DlgItem(&d, 172, 148, 40, 10, 0xFFFF, SS_RIGHT, "STATIC", "Mehr");
     DlgItem(&d, 118, 164, 96, 10, 14, SS_CENTER, "STATIC", "");
+    if (mem_lim)
+        DlgItem(&d, 8, 182, 150, 18, 0xFFFF, SS_LEFT, "STATIC",
+                "Gr\xF6\xDF" "ere Modi brauchen mehr Arbeitsspeicher.");
     DlgItem(&d, 162, 184, 56, 14, 16, BS_PUSHBUTTON | WS_TABSTOP, "BUTTON",
             "&Erweitert...");
     DlgItem(&d, 50, 204, 50, 14, IDOK, BS_DEFPUSHBUTTON | WS_TABSTOP, "BUTTON", "OK");
