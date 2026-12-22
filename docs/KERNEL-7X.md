@@ -45,6 +45,47 @@ das Folgende in den 7.x-Kernel von der ersten Fassung an.
    `docs/EXT-SCHREIBEN.md`), PROCFS (`docs/KERNEL.md`), Laufwerke ohne
    Buchstaben (`MOUNT=`).
 
+## RAM und Prozessorlast
+
+Dauervorgabe des Nutzers (22.12.2026): „optimiere die 7.x auch immer auf
+ram und Prozessorlast.“ Sie gilt für jedes Konzept und jeden Code der
+7.x, auch für Grafik und Subsysteme. Maßstab sind beide Zielplattformen
+(`docs/GRAFIK-7X.md`, Abschnitt 6): Auf dem P3B-F zählt jeder Durchlauf,
+unter Proxmox/QEMU vor allem der Leerlauf und der Speicher je VM.
+
+Regeln:
+
+- **Messen und dazuschreiben.** Ein Konzept nennt, was es an RAM (fest
+  und je Prozess, Thread, Fenster) und an Rechenzeit in häufigen Wegen
+  kostet. Neuer Code wird vorher und nachher gemessen, wie in
+  `docs/OPTIMIERUNG.md`.
+- **Stabilität geht vor.** Keine riskanten Schalter oder Kniffe für ein
+  paar Prozent.
+- **Nur zahlen, was läuft.** Subsysteme, Dienste und Treiber kommen erst
+  in den Speicher, wenn ein Programm sie braucht. Puffer entstehen beim
+  ersten Gebrauch.
+
+Teure Stellen der bisherigen Konzepte und der Weg, sie billig zu halten
+(Vorschlag, beim Entwurf zu prüfen; Größen gerechnet, nicht gemessen):
+
+| Stelle | Kosten | Vorschlag |
+|---|---|---|
+| Ein eigenes Bild im RAM je Fenster (Anzeigedienst) | 1024×768 mit 32 Bit 3 MB, 1920×1080 rund 8 MB, je Fenster in voller Größe | Fenster zeichnen direkt in ihren sichtbaren Bereich, wie 6.x; eigenes Bild nur auf Anforderung (`docs/GRAFIK-7X.md`, Abschnitt 3) |
+| GUI, Konsole und Subsysteme als eigene Prozesse | Prozesswechsel je Aufruf, dazu TLB-Verluste | Zeichenaufträge sammeln und im Stapel übergeben, große Daten über gemeinsamen Speicher, Abfragen möglichst ohne Prozesswechsel |
+| Copy-on-Write (Anforderung 2) | Verwaltung je Seite: 1 GB sind 262.144 Seiten, bei 16 Byte je Seite 4 MB | Eintrag je Seite klein halten; Verweise nur für wirklich geteilte Seiten zählen |
+| Kernelabbildung in 4-KB-Seiten | 1 GB abgebildet braucht 1 MB Seitentabellen und viele TLB-Einträge | 4-MB-Seiten und globale Seiten, wo die CPU sie kann (P3B-F ja) |
+| Win16-Programme als eigene Prozesse (WOW) | ohne Teilen die ganze Win16-Schicht je Programm | Code und feste Daten nur einmal im Speicher, je Prozess nur die eigenen Daten |
+| Win32-DLLs, auch einzelne aus Wine | groß; an verschobener Adresse geladen nicht mehr teilbar | feste, überschneidungsfreie Vorgabeadressen; Seiten erst beim Zugriff laden |
+| Kernelaufrufe über INT | mehr Takte als SYSENTER, bei jedem Aufruf | SYSENTER, wenn die CPU es kann, sonst INT |
+| HAL (indirekte Aufrufe) | klein, aber in jedem Interrupt | HAL nur an der Hardwaregrenze, nicht in innersten Schleifen |
+| Fester Zeittakt und Abfrageschleifen | halten jede VM auch im Leerlauf wach | im Leerlauf HLT, Zeitgeber nur auf den nächsten Termin; Dienste und Treiber warten auf Ereignisse |
+
+Lehre aus 6.x: Tabellen, die nach dem größten möglichen Wert bemessen
+sind, kosten unbemerkt viel. Bei 256 MB belegten allein die
+Cache-Einträge 228 KB, bis sie dem Bedarf folgten
+(`docs/OPTIMIERUNG.md`, A6). In 7.x beginnen Tabellen klein und wachsen,
+auch Handle-Tabellen und Aufrufwarteschlangen.
+
 ## Schichten der Programmierschnittstellen
 
 Entscheidung des Nutzers (19.12.2026, „So machen wir es“):

@@ -43,7 +43,9 @@ in Ring 3, im Kernel liegt nur der hardwarenahe Teil der Grafik-DDI
   (`docs/GUI-WIN16.md`).
 - Begründung: NT 4 zog die Grafik wegen der Hardware seiner Zeit in den
   Kernel (Kosten der Prozesswechsel). Auf heutiger Hardware und unter
-  QEMU sind diese Kosten gering; Stabilität geht vor.
+  QEMU sind diese Kosten gering; Stabilität geht vor. Auf dem P3B-F
+  zählen sie weiterhin, deshalb Zeichenaufträge sammeln und im Stapel
+  übergeben (`docs/KERNEL-7X.md`, „RAM und Prozessorlast“).
 
 ## 3. Schichten
 
@@ -62,6 +64,15 @@ der API-Schicht“ (`docs/GUI-WIN16.md`, „Regeln für die Win16-Schicht“)
 weitergedacht: dieser Kern wird in 7.x zum neutralen Anzeigedienst.
 Ebenso neutral ist die Konsole (`CONHOST`) als eigener Dienst für
 Textprogramme aller Subsysteme (`docs/KERNEL-7X.md`, „Konsole und CMD“).
+
+**RAM und Prozessorlast** (Dauervorgabe des Nutzers, 22.12.2026, Regeln
+in `docs/KERNEL-7X.md`). Vorschlag dazu: „Fenster als Flächen“ heißt
+nicht, dass jedes Fenster ein eigenes Bild im RAM hat. Vorgabe ist das
+Zeichnen direkt in den sichtbaren Bereich, wie in 6.x ohne Schattenbild
+(`docs/GUI-NATIV.md`); verdeckte Teile zeichnet das Programm beim
+Aufdecken neu. Ein eigenes Bild bekommt ein Fenster nur, wenn es eines
+braucht, etwa für Durchsichtigkeit in einem späteren Thema oder für
+X-Fenster, die es verlangen.
 
 ## 4. X11
 

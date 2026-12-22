@@ -922,6 +922,9 @@ ELF und Subsystem-Formate seit 17.12.2026 ebenda. Offen bzw. vorgemerkt:
   FAPI32-Programme, Startprüfung als natives `AUTOCHK.EXE`, CMD als
   FAPI32-Programm, Konsole `CONHOST` als neutraler Dienst):
   `docs/KERNEL-7X.md`.
+  Dauervorgabe des Nutzers (22.12.2026): 7.x immer auch auf RAM und
+  Prozessorlast optimieren – jedes Konzept nennt seine Kosten, Code wird
+  gemessen (dort „RAM und Prozessorlast“).
 - **5.x nicht vergessen** (Wunsch des Nutzers, 08.12.2026): 5.6 hat GUI,
   IPC und NE-Lader schon (Rückport aus 6.5). Sobald die GUI auf `main`
   fertig ist, folgt der nächste Rückport nach `5.x`: Zeichenschicht 6.6
@@ -1051,7 +1054,7 @@ Was zu einer späteren Version gehört, nicht vorziehen, sondern nachfragen.
 | `docs/BUILD-32.md` | Werkzeuge für 7.0 |
 | `docs/OS2-1X.md` | OS/2-1.x-Schicht (Stufe 1–4 umgesetzt 21.12.2026, nur `main`): DOSCALLS/VIOCALLS/KBDCALLS/MOUCALLS über FAPI für OS/2-1.x- und Family-API-Programme, FamilyAPI von osFree als Vorlage, Stufen |
 | `docs/GRAFIK-7X.md` | 7.x: Subsysteme wie NT, Grafik ohne Kernel-GUI, Anzeigedienst, X11, Zielplattformen, Anregungen aus Impossible OS/SDK (Look aus WinUI 3, Compositor) |
-| `docs/KERNEL-7X.md` | 7.x: Anforderungen an den Kernel (neutrale API, fork/Copy-on-Write, Handles, Signale, POSIX-Dateisystem), API-Schichten (FAPI32/FAPI16, Win32/WOW, POSIX, Box), Laufwerksbuchstaben als feste Systemtabelle, Anregungen aus Impossible OS (Aufrufnummern, Objekt-Namensraum, Übergabeblock, A/B-Start, HAL) |
+| `docs/KERNEL-7X.md` | 7.x: Anforderungen an den Kernel (neutrale API, fork/Copy-on-Write, Handles, Signale, POSIX-Dateisystem), Dauervorgabe RAM und Prozessorlast mit teuren Stellen, API-Schichten (FAPI32/FAPI16, Win32/WOW, POSIX, Box), Laufwerksbuchstaben als feste Systemtabelle, Anregungen aus Impossible OS (Aufrufnummern, Objekt-Namensraum, Übergabeblock, A/B-Start, HAL) |
 | `docs/SUBSYSTEME-6X.md` | 6.x im Vergleich mit dem 7.x-Subsystemmodell: was schon passt (FAPI, OS/2-1.x-Schicht, Box/DEM, GUI nicht im Kernel), wo es abweicht (native API nur als Namen ohne eigenes Gate, Win16+GUI ein Prozess), kleine Schritte für 6.x (21.12.2026) |
 | `docs/NATIVE-API-6X.md` | Native API für 6.x: neutrale Teilmenge der FAPI (Klassen N/D/H/V), Header `include/natapi.h` ohne Kernelcode, Prüfung `tools/nkcheck.py`; N0–N4 umgesetzt 21.12.2026 (OS/2-Schicht, DEM, Win16 bytegleich umgestellt), N5 Regel, N6 offen; Kosten, Nutzen für 7.x |
 | `docs/SDK-DDK.md` | SDK, DDK und Programmierdoku für 6.7 (Konzept 22.12.2026, noch kein Code): Bestand, Probe außerhalb des Quellbaums, Aufräumliste der Schnittstellen, Paket, Referenz, Lizenz (Ausnahme nur für Programme), Stufen S0–S5 |
