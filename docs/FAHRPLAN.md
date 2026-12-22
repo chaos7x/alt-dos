@@ -165,6 +165,21 @@ Feature-Abschluss der 16-Bit-Linie.** Dazu gehören:
   mit 7.0.
 - **Trennung von Kernel und Subsystemen** (vorgemerkt 22.12.2026, nur
   6.x), Abschnitt unten.
+- **Schnellere Videoausgabe** (vorgemerkt per Karte, 22.12.2026; begonnen
+  wird nach der Freigabe von 6.6): Heute macht der Prozessor alles –
+  entpacken, Farben umrechnen, jedes Bild über StretchDIBits in den
+  Grafikspeicher schieben; in True Color mit vier Byte je Punkt bremst
+  das spürbar (Meldung des Nutzers, Video-Test-CD in 86Box). Zwei Stufen:
+  1. Bilder ohne Umweg über eine Bitmap direkt in den Grafikspeicher
+     schreiben (in 16 Farben Vorschlag B12, `docs/OPTIMIERUNG.md`; ebenso
+     für 256 Farben, High und True Color), ähnlich DCI unter Windows 3.1.
+  2. Vergrößern und Farbumrechnung von der Karte machen lassen, als neue
+     Fähigkeit im Grafik-DDI (`docs/DDI.md`, nur hinten anfügen).
+     **Offen, noch nicht geprüft:** ob Matrox Millennium (`MGA.SYS`) und
+     S3 Trio3D das mit unseren Treibern hergeben – für den Trio3D gibt
+     es noch keinen eigenen Treiber, die Millennium hat womöglich keinen
+     Video-Skalierer; vor Beginn je Karte nachsehen.
+  Stand und Messwerte: `docs/MULTIMEDIA.md` „Schnellere Ausgabe (6.7)“.
 - **SDK, DDK und Programmierdoku** (Entscheidung des Nutzers,
   22.12.2026: Konzept jetzt, Paket zur 6.7): Schnittstellen aufräumen,
   Paket mit Beispielen und Treibervorlagen, Referenz für FAPI und GUI –
