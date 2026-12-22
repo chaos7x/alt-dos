@@ -152,7 +152,8 @@ static unsigned dp_lim[NBOX];          /* DPMI-Grenze in MB + 1 (0 = nicht
                                            gesetzt, FFFFh = keine Grenze) */
 static unsigned char idle_n[NBOX];     /* Abfragen im laufenden Kerneltakt */
 static unsigned char idle_sens[NBOX];  /* IDLE_SENSITIVITY + 1, 0 = Vorgabe */
-static unsigned idle_tk[NBOX];         /* Takt, zu dem idle_n zaehlt      */
+static unsigned char idle_ms[NBOX];    /* Maus der letzten Abfrage (Summe) */
+static unsigned char idle_tk[NBOX];    /* Takt, zu dem idle_n zaehlt      */
 
 unsigned long v86_pages;                /* Seiten aller Boxen (MEM)      */
 /* reicht der Speicher nicht (auch nicht nach dem Cache), lagert swap_out
@@ -2209,8 +2210,14 @@ static void int10(struct v86_frame *f, int t)
 /* Leerlauf wie IDLE_SENSITIVITY bei OS/2 (0-100, Vorgabe 75, 100 = aus):
    leere Tastaturabfrage, Uhr lesen (INT 1Ah 00h), Ruecklauf (3DAh) zaehlen
    je Kerneltakt; mehr als sens/4 + 1 davon -> bis zum naechsten Takt
-   schlafen. Ohne INI-Wert nicht bei Spielen mit eigenem Takt (pit_rl) -
-   Digger fragt in seiner Warteschleife staendig ab und lief langsamer. */
+   schlafen. Dazu zaehlen auch Port 64h ohne Taste, INT 1Ah 02h und INT 33h
+   0003h ohne Bewegung (22.12.2026). Ohne INI-Wert nicht bei Spielen mit
+   eigenem Takt (pit_rl) im Vordergrund - Digger fragt in seiner Warte-
+   schleife staendig ab und lief langsamer. Hinten gilt es auch fuer sie:
+   dort laeuft der Zeitgeber ohnehin nur mit den 100 Hz des Kernels.
+   Der 386 schafft je Takt weniger Abfragen (86Box, 386DX/40: INT 21h 0Bh
+   15, dazu INT 21h 2Ch 5) - dort gilt ein Drittel: sens/12 + 1. In beiden
+   Faellen geht dann rund 40 % der Zeit in die Abfragen. */
 /* Hat die Box seit dem letzten v86_poll in den Textbildschirm geschrieben?
    (Dirty-Bit von B8/B9; v86_poll loescht es) */
 static int scr_written(int t)
@@ -2231,15 +2238,16 @@ static int scr_written(int t)
    Bildschirm schreibt (NC, Programme gegen CGA-Schnee), wartet nicht */
 static void idle_poll(int t, int vid)
 {
-    unsigned sens = idle_sens[t] ? idle_sens[t] - 1u : 75u, tk;
-    if (sens >= 100 || (!idle_sens[t] && pit_rl[t]))
+    unsigned sens = idle_sens[t] ? idle_sens[t] - 1u : 75u;
+    unsigned char tk;
+    if (sens >= 100 || (!idle_sens[t] && pit_rl[t] && box_fg(t)))
         return;
-    tk = (unsigned)get_ticks();
+    tk = (unsigned char)get_ticks();
     if (tk != idle_tk[t]) {
         idle_tk[t] = tk;
         idle_n[t] = 0;
     }
-    if (++idle_n[t] >= sens / 4 + 1) {
+    if (++idle_n[t] >= (cpu_486 ? sens >> 2 : sens / 12) + 1) {
         idle_n[t] = 0;
         if (vid && scr_written(t))
             return;
@@ -2775,9 +2783,10 @@ static void svc(int n, struct v86_frame *f, int t)
             pci_svc(f);
             break;
         }
+        if (AH == 0x00 || AH == 0x02)
+            idle_poll(t, 0);                    /* Warteschleife?        */
         st = rtc_stamp();
         if (AH == 0x00) {
-            idle_poll(t, 0);                    /* Warteschleife?        */
             DX = rd16(BDA, 0x6C);
             CX = rd16(BDA, 0x6E);
             AL = rd8(BDA, 0x70);
@@ -2898,7 +2907,17 @@ static void svc(int n, struct v86_frame *f, int t)
         }
         break;
     case 0x33:                                  /* Maus: VMOUSE.SYS      */
+        k = AX;
         vdd_svc_int(0x33, f, t);
+        if (k == 3) {                           /* Maus abfragen: ohne   */
+            i = (CX ^ (CX >> 7) ^ (DX << 3) ^ (BX << 6)) & 0xFF;
+            if (i == idle_ms[t])                /* Bewegung Leerlauf     */
+                idle_poll(t, 1);
+            else {
+                idle_ms[t] = i;
+                idle_n[t] = 0;
+            }
+        }
         break;
     case 0x28:                                  /* DOS wartet: abgeben   */
         kf_box_ctl(BOX_SLEEP, 1);
@@ -3792,6 +3811,8 @@ static unsigned char port_in(int t, unsigned p)
             vcur[t] = (unsigned char)k;         /* ohne INT 9: abfragen  */
         return vcur[t];
     case 0x64:
+        if (kq_h[t] == kq_t[t] && !kbr[t][0])
+            idle_poll(t, 0);                    /* wartet auf eine Taste */
         return (unsigned char)(0x14 | (kq_h[t] != kq_t[t] || kbr[t][0]));
     case 0x61:
         tgl[t] ^= 0x10;                         /* Refresh-Bit kippt     */

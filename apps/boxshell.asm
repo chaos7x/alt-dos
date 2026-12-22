@@ -1733,9 +1733,12 @@ t_kauto   db "/K ", 0
 t_autoexec db "X:\AUTOEXEC.BAT", 0
 t_kbox    db "/K X:\DOS\MDOS\BOXAUTO.BAT ", 0   ; ruft die AUTOEXEC.BAT
 t_bpath   db " X:\DOS\MDOS", 0                   ; und stellt das vor PATH
-t_hello   db "DOS-Box von AT-DOS ", ATDOS_VER, " (FreeDOS-Kern, FreeCOM) - EXIT beendet die Box.", 13, 10, "$"
-t_hello2  db "DOS-Box von AT-DOS ", ATDOS_VER, " - EXIT beendet die Box.", 13, 10, "$"
-t_hello3  db "DOS-Box von AT-DOS ", ATDOS_VER, " (eigener Kern ATDOSCM, FreeCOM) - EXIT beendet die Box.", 13, 10, "$"
+t_hello   db "DOS-Box von AT-DOS ", ATDOS_VER, " (FreeDOS-Kern, FreeCOM) - EXIT beendet die Box.", 13, 10
+          db "H", 84h, "ngt sie: Strg+Alt+Ende bricht sie ab.", 13, 10, "$"
+t_hello2  db "DOS-Box von AT-DOS ", ATDOS_VER, " - EXIT beendet die Box.", 13, 10
+          db "H", 84h, "ngt sie: Strg+Alt+Ende bricht sie ab.", 13, 10, "$"
+t_hello3  db "DOS-Box von AT-DOS ", ATDOS_VER, " (eigener Kern ATDOSCM, FreeCOM) - EXIT beendet die Box.", 13, 10
+          db "H", 84h, "ngt sie: Strg+Alt+Ende bricht sie ab.", 13, 10, "$"
 t_acom    db "A:\COMMAND.COM", 0
 t_acmd    db " A:\ /E:1024 /C ", 0
 notfd     db 0
