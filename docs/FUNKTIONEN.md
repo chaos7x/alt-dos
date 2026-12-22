@@ -1871,9 +1871,10 @@ Vordergrund hat Vorrang vor MIDI-Programmen. SVGA-Modi (VESA, auch über das Ban
   (ab Pentium: CLI/STI ohne Falle – DPMI-Programme über CR4.PVI, sonst
   über CR4.VME wie OS/2 2.11/Windows 95; `OFF` schaltet beides ab),
   `IDLE_SENSITIVITY=n` (0–100 wie OS/2, Vorgabe 75, 100 = aus: wer im
-  Takt öfter leer die Tastatur, die Uhr oder den Strahlrücklauf abfragt,
-  gibt die Zeitscheibe ab; ohne Angabe nicht bei Spielen mit eigenem
-  Takt; wer dabei in den Textbildschirm schreibt – wie der Norton
+  Takt öfter leer die Tastatur, die Uhr, die ruhende Maus oder den
+  Strahlrücklauf abfragt,
+  gibt die Zeitscheibe ab; auf dem 386 gilt ein Drittel der Schwelle; ohne
+  Angabe nicht bei Spielen mit eigenem Takt im Vordergrund; wer dabei in den Textbildschirm schreibt – wie der Norton
   Commander, der vor jedem Zeichen auf den Rücklauf wartet –, gilt nicht
   als untätig), `ADLIB_COPY=ON` (Vorgabe aus: der Kernel schreibt die AdLib-
   Register der Box von Anfang an mit, damit ihre Instrumente zurückkommen,

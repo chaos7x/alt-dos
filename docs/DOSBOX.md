@@ -237,7 +237,8 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   START läuft der Takt weiter, Alt+Esc hin und zurück, Strg+C, Speicher
   danach wie vorher; XCOPY über NCR8XX neben BOXTEST, fsck sauber; isapc
   2 MB. Beobachtung: eine Box, die an 3DAh wartet, trappt pausenlos und
-  nimmt anderen ihre Zeitscheibe – später IDLE_SENSITIVITY wie OS/2.
+  nimmt anderen ihre Zeitscheibe (erledigt: `idle_poll`, siehe
+  „IDLE_SENSITIVITY“ unten).
   Vom Nutzer in 86Box (386SX, 4 MB) bestätigt: zwei BOXTEST gleichzeitig, dabei Dateien
   auf D: kopiert, CHKDSK ohne Fehler.
   Stufe 3, erster Schritt erledigt (in QEMU geprüft): FreeDOS in der
@@ -267,9 +268,8 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   hintereinander, INT 28h und INT 2Fh 1680h schlafen einen Takt; XCOPY
   neben einer wartenden FreeDOS-Box ist nicht langsamer. Geprüft: Start
   bis zur Eingabe, VER, DIR, TIME, deutsche Tasten, Strg+C bricht nur
-  die Zeile ab, EXIT. Offen: Box mit DOS hängt -> bisher kein Abschuss
-  (Strg+C gehört dem DOS; später eigene Taste oder über die Sitzungs-
-  liste); Schreiben aufs Abbild; MEM zählt Box-Speicher unter „BIOS“.
+  die Zeile ab, EXIT. Eine hängende Box beenden Strg+Alt+Ende und der
+  Taskmanager (Strg+Umschalt+Esc), siehe unten. Offen: Schreiben aufs Abbild; MEM zählt Box-Speicher unter „BIOS“.
   Vom Nutzer in 86Box (386, AT-DOS386) bestätigt: DOSBOX startet, VER,
   DIR, TIME gehen; COPY auf A: meldet wie vorgesehen „Laufwerk ist
   schreibgeschützt“ (A: ist das gemeinsame Startabbild aller Boxen –
@@ -364,7 +364,12 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   22 (`MEMINFO_V60` = 18 für total/free_kb32), Zeile „DOS-Boxen“.
   Strg+Alt+Ende (auch grau, E0-Zweig in kbd.c) bei einer Box im Vorder-
   grund -> kbd_break_req -> do_break beendet sie (in QEMU mit `jmp $`
-  geprüft). Erstes Codesegment 63,3 KB.
+  geprüft; 22.12.2026 mit neun Hängern: CLI + `jmp $`, CLI + HLT, Mode 13h,
+  eigener INT 8/9 mit schnellem Zeitgeber, zerstörte Vektoren, Stapel-
+  überlauf, DPMI, Endlosausgabe, Öffnen/Schließen in Schleife – im
+  Vollbild, dazu Stichproben mit START und im GUI-Fenster; Speicher danach
+  zurück; 86Box 386DX/40: Mode 13h, INT 8/9, DPMI). BOXSHELL nennt die
+  Taste in der Begrüßung. Erstes Codesegment 63,3 KB.
   Phase 4, erster Schritt erledigt: XMS/HMA/UMB (in QEMU mit einem
   Testprogramm geprüft: Erkennung, Version 3.00, Anlegen/Kopieren hin und
   zurück/Sperren -> 110000h/Freigeben, DOS in der HMA (3306h DH Bit 4),
@@ -1283,6 +1288,20 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   -> kein Schlaf. In QEMU mit SNOW.COM (10 Bilder, je Zeichen auf den
   Rücklauf warten) geprüft: 384 -> 7 BIOS-Takte; POLL.COM (nur 3DAh +
   INT 16h) im Hintergrund nimmt BUSY vorn weiter keine Zeit.
+  Nachgemessen (22.12.2026, Rechenzeit laut PS -ef über 10 s, je ein
+  kleines .COM): untätig erkannt waren INT 16h 01h, 3DAh, INT 1Ah 00h und
+  INT 21h 06h/08h/0Bh/2Ch/4406h; volle Last machten Port 64h ohne Taste,
+  INT 1Ah 02h, INT 33h 0003h und alles mit eigenem Zeitgeberteiler. Jetzt
+  zählen die ersten drei mit (Maus nur, wenn sich nichts bewegt und
+  niemand in den Textbildschirm schreibt), und die Ausnahme für `pit_rl`
+  gilt nur noch vorn (Digger). Auf dem 386 griff die Schwelle zu spät: der
+  386DX/40 schafft 1.524 INT 21h 0Bh je Sekunde, also 15 je Takt bei
+  Schwelle 19 – jedes Programm mit kbhit() lief mit voller Last. Dort
+  gilt jetzt sens/12 + 1 (7 statt 19, ab 486 weiter sens/4 + 1). QEMU und
+  86Box (386DX/40, 4 MB) geprüft: alle 0:00; GW-BASIC rechnet gleich
+  schnell (242 statt 243 BIOS-Takte). Grenze: wer nur den BIOS-Daten-
+  bereich liest (40:6Ch, 40:1Ah), löst keine Falle aus und kostet weiter
+  Rechenzeit.
   `XMS_MEMORY_LIMIT=-1` bzw. `EMS_MEMORY_LIMIT=-1` (Wunsch des Nutzers)
   = so viel, wie die Box ansprechen kann (63.424 KB XMS, 32.768 KB EMS):
   BOXSHELL `pnum` liefert bei `-` FFFFh, der Kernel kappt.
