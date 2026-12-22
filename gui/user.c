@@ -349,13 +349,23 @@ void clip_window(HWND h, int client, struct clip FAR *c)
         k = *c;
         for (i = 0; i < top; i++) {
             struct wnd FAR *o = &ww[i];
+            RECT q;
             if (!o->used || o->parent != me || !o->visible || !(o->style & WS_CHILD))
                 continue;
-            for (j = 0; j < k.n && !rover(&k.r[j], &o->wr); j++)
+            /* ein Kind deckt nur, was im Arbeitsbereich liegt (wie
+               Windows) - Access legt Leistenhalter und Leiste eine Zeile
+               ueber den Arbeitsbereich: Trennlinie der Menueleiste und
+               Rand des Halters blieben sonst ungezeichnet (22.12.2026) */
+            q = o->wr;
+            if (q.left < w->cr.left) q.left = w->cr.left;
+            if (q.top < w->cr.top) q.top = w->cr.top;
+            if (q.right > w->cr.right) q.right = w->cr.right;
+            if (q.bottom > w->cr.bottom) q.bottom = w->cr.bottom;
+            for (j = 0; j < k.n && !rover(&k.r[j], &q); j++)
                 ;
             if (j == k.n)
                 continue;
-            clip_sub((struct clip FAR *)&k, &o->wr);
+            clip_sub((struct clip FAR *)&k, &q);
             if (k.n >= NCLIP)
                 return;
         }

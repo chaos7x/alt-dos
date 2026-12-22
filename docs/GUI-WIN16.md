@@ -5145,9 +5145,23 @@ des verkleinerten Access stand die alte Statuszeile.
   einen leeren Bereich (wie Windows: unsichtbar).
 
 Geprüft in QEMU mit 1024×768×32 (Leiste grau, Symbol sauber,
-Wiederherstellen), RUNALL unverändert (R_GDI 20, sonst 0). Schon vorher
-da und noch offen: nach „Wiederherstellen“ aus dem Systemmenü des
-Symbols bleibt unter dem Fenster ein Streifen des Menüs stehen.
+Wiederherstellen), RUNALL unverändert (R_GDI 20, sonst 0).
+
+Siebter Nachtrag 22.12.2026 (86Box, Bilder des Nutzers): nach
+Vergrößern und Verkleinern fehlten rechter und unterer Rahmen
+(Programm-Manager, Access, Word), unter der Menüzeile von Access fehlte
+die Trennlinie, unter seiner Symbolleiste stand ein Streifen alter
+Bildreste, und nach „Wiederherstellen“ aus dem Systemmenü des Symbols
+blieb ein Stück des Menüs stehen. Eine Ursache: `clip_window` schnitt
+bei WS_CLIPCHILDREN das ganze Rechteck jedes Kindes aus dem
+Elternfenster – auch den Teil außerhalb des Arbeitsbereichs. Ein Kind
+mit altem, größerem Rechteck (Arbeitsbereich vor WM_SIZE) nahm so den
+Rahmen weg; Access legt Leistenhalter und Leiste eine Zeile über und
+links neben den Arbeitsbereich, das schnitt Menülinie und Halterrand
+weg. Jetzt zählt nur der Teil im Arbeitsbereich (wie Windows: Kinder
+sind darauf beschnitten). Geprüft in QEMU 1024×768×32
+(Programm-Manager verkleinern/vergrößern vorher und nachher, Access
+Formular und Wiederherstellen aus dem Symbol), RUNALL unverändert.
 
 ## Doppelklick nach dem Zeitpunkt des Klicks (18.12.2026, 6.6)
 
