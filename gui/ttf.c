@@ -1777,22 +1777,37 @@ long ml16(short a, short b);
 static short qpt(short a, short x, short b, short c, short d, short y)
 {
     long v = ml16(a, x) + ml16(b, c) + ml16(d, y);
-    return v < 0 ? -(short)(-v >> 12) : (short)(v >> 12);
+    /* >> 12 aus den Haelften: der 286 schiebt 32 Bit nur bitweise */
+    if (v < 0) {
+        v = -v;
+        return -(short)((HIWORD(v) << 4) | (LOWORD(v) >> 12));
+    }
+    return (short)((HIWORD(v) << 4) | (LOWORD(v) >> 12));
 }
+/* Gewichte der Teilpunkte i/n einer Kurve, je Teilung einmal gerechnet */
+static short qw[12 * 3];
+static BYTE qw_n;
 static void quad(short x0, short y0, short cx, short cy, short x1, short y1)
 {
-    short n, i, dx = x1 - x0, dy = y1 - y0, px = x0, py = y0;
+    short n, i, dx = x1 - x0, dy = y1 - y0, px = x0, py = y0, *q;
     if (dx < 0) dx = -dx;
     if (dy < 0) dy = -dy;
     n = (dx + dy) / 128 + 2;                    /* etwa alle 2 Punkte    */
     if (n > 12) n = 12;
-    for (i = 1; i <= n; i++) {
-        short t = i * 64 / n, u = 64 - t, a = u * u, b = 2 * u * t, c = t * t;
-        short x = qpt(a, x0, b, cx, c, x1);
-        short y = qpt(a, y0, b, cy, c, y1);
+    if (n != qw_n) {
+        qw_n = (BYTE)n;
+        for (q = qw, i = 1; i <= n; i++) {
+            short t = i * 64 / n, u = 64 - t;
+            *q++ = u * u; *q++ = 2 * u * t; *q++ = t * t;
+        }
+    }
+    for (q = qw, i = 1; i < n; i++, q += 3) {
+        short x = qpt(q[0], x0, q[1], cx, q[2], x1);
+        short y = qpt(q[0], y0, q[1], cy, q[2], y1);
         edge(px, py, x, y);
         px = x; py = y;
     }
+    edge(px, py, x1, y1);                       /* i = n: genau das Ende */
 }
 
 /* Konturen -> Kanten (Punkte ohne Kurvenmerker: Mittelpunkte einfuegen) */
@@ -1859,15 +1874,18 @@ static void cross(BYTE v, short o, WORD n)
     fmemset(kopf, 0, 512);
     kr_ok = 0;
     for (i = nedge; i; i--) {           /* von hinten: Liste in Reihenfolge */
-        short pa, pb, qa, qb, lo, hi, r, r1, c, d = 1;
+        short pa, pb, qa, qb, r, r1, c, d = 1;
         e -= 4;
-        pa = e[1 - v]; pb = e[3 - v]; qa = e[v]; qb = e[2 + v];
-        lo = pa; hi = pb;
-        if (lo > hi) { lo = pb; hi = pa; d = -1; }
-        r = ((lo + 31) >> 6) - o;               /* erste Mitte >= lo     */
-        r1 = ((hi + 31) >> 6) - o;              /* erste Mitte >= hi     */
-        if (r >= r1)                            /* trifft keine Mitte    */
+        if (v) { pa = e[0]; pb = e[2]; }
+        else { pa = e[1]; pb = e[3]; }
+        r = (pa + 31) >> 6;                     /* erste Mitte >= pa     */
+        r1 = (pb + 31) >> 6;                    /* erste Mitte >= pb     */
+        if (r == r1)                            /* trifft keine Mitte    */
             continue;
+        if (r > r1) { c = r; r = r1; r1 = c; d = -1; }
+        r -= o; r1 -= o;
+        if (v) { qa = e[1]; qb = e[3]; }
+        else { qa = e[0]; qb = e[2]; }
         if (r < 0) r = 0;
         if (r1 > (short)n) r1 = (short)n;
         for (c = (o + r) * 64 + 32; r < r1; r++, c += 64) {
@@ -1920,11 +1938,11 @@ static WORD hits(BYTE v, WORD r, short c)
 /* Zeilen fuellen -> Bitmap in W_ROW (pitch Bytes je Zeile) */
 static void fill(short x0, short y0, WORD w, WORD h, WORD pitch)
 {
-    BYTE FAR *bm = MKFP(ws, W_ROW);
+    BYTE FAR *bm = MKFP(ws, W_ROW), FAR *zl = bm;
     WORD r, k, n;
     fmemset(bm, 0, pitch * h);
     cross(0, y0, h);
-    for (r = 0; r < h; r++) {
+    for (r = 0; r < h; r++, zl += pitch) {
         short wind = 0;
         n = hits(0, r, (y0 + (short)r) * 64 + 32);
         for (k = 0; k + 1 < n; k++) {
@@ -1936,8 +1954,21 @@ static void fill(short x0, short y0, WORD w, WORD h, WORD pitch)
             pa = (a + 31) >> 6; pb = (b + 31) >> 6;     /* Mitten in [a,b) */
             if (pa >= pb && b > a)                      /* Ausfallschutz   */
                 pa = (a + b) / 128, pb = pa + 1;
-            for (p = pa < 0 ? 0 : pa; p < pb && p < (short)w; p++)
-                bm[r * pitch + (p >> 3)] |= 0x80 >> (p & 7);
+            if (pa < 0) pa = 0;
+            if (pb > (short)w) pb = (short)w;
+            if (pa < pb) {                      /* Stueck in ganzen Bytes */
+                BYTE FAR *q = zl + ((WORD)pa >> 3);
+                BYTE m0 = 0xFF >> (pa & 7), m1 = 0xFF << (7 - ((pb - 1) & 7));
+                p = ((WORD)(pb - 1) >> 3) - ((WORD)pa >> 3);
+                if (!p)
+                    *q |= m0 & m1;
+                else {
+                    *q++ |= m0;
+                    while (--p)
+                        *q++ = 0xFF;
+                    *q |= m1;
+                }
+            }
         }
     }
     /* Spalten: duenne waagerechte Striche (Querstrich des e) nicht

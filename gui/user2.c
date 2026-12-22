@@ -962,20 +962,24 @@ BOOL API UnionRect(LPRECT d, const RECT FAR *a, const RECT FAR *b)
 }
 
 /* ---- Texte (hier, weil user_TEXT auf main voll ist) ---------------- */
-static WORD ls_sel;
-static DWORD ls_id;                     /* Kennung aus w16_res_find      */
-void ls_drop(DWORD id)                  /* Block des Moduls HIWORD(id)   */
+#define LS_N    4                       /* gemerkte Bloecke              */
+static WORD __far ls_sel[LS_N];
+static DWORD __far ls_id[LS_N];         /* Kennung aus w16_res_find      */
+static WORD ls_next;
+void ls_drop(DWORD id)                  /* Bloecke des Moduls HIWORD(id) */
 {
-    if (ls_sel && HIWORD(id) == HIWORD(ls_id)) {
-        seg_del(ls_sel);
-        ls_sel = 0;
-    }
+    WORD i;
+    for (i = 0; i < LS_N; i++)
+        if (ls_sel[i] && HIWORD(id) == HIWORD(ls_id[i])) {
+            seg_del(ls_sel[i]);
+            ls_sel[i] = 0;
+        }
 }
 short API LoadString(WORD hinst, WORD id, LPSTR buf, short n)
 {
     int m = mod_of_inst(hinst);
     DWORD r;
-    WORD sel, o = 0, k;
+    WORD o = 0, k, i;
     BYTE FAR *p;
     if (n <= 0)
         return 0;
@@ -983,17 +987,21 @@ short API LoadString(WORD hinst, WORD id, LPSTR buf, short n)
     r = w16_res_find(m, MKFP(0, 6), MKFP(0, (id >> 4) + 1));
     if (!r)
         return 0;
-    /* den letzten Block behalten: Programme holen ihre Texte beim Start
+    /* die letzten Bloecke behalten: Programme holen ihre Texte beim Start
        der Reihe nach (NOTEPAD ueber 40), und jeder Aufruf oeffnete die
-       Datei neu. ls_drop verwirft ihn, wenn das Modul geht */
-    if (!ls_sel || ls_id != r) {
-        ls_drop(ls_id);
-        if (!(sel = w16_res_load(m, r)))
+       Datei neu. ls_drop verwirft sie, wenn das Modul geht */
+    for (i = 0; i < LS_N && (!ls_sel[i] || ls_id[i] != r); i++)
+        ;
+    if (i == LS_N) {
+        i = ls_next;
+        ls_next = (i + 1) & (LS_N - 1);
+        if (ls_sel[i])
+            seg_del(ls_sel[i]);
+        if (!(ls_sel[i] = w16_res_load(m, r)))
             return 0;
-        ls_sel = sel;
-        ls_id = r;
+        ls_id[i] = r;
     }
-    p = MKFP(ls_sel, 0);
+    p = MKFP(ls_sel[i], 0);
     for (k = 0; k < (id & 15); k++)
         o += p[o] + 1;
     k = p[o];

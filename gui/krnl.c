@@ -1264,6 +1264,8 @@ static WORD f_reopen(void)
 static WORD f_open(LPCSTR name, WORD mode)
 {
     WORD h;
+    if (mode & 3)
+        rh_drop();
     fstrncpy(fbuf, name, sizeof(fbuf));
     h = (mode & 3) ? fapi_call(FAPI_OPEN, (WORD)fbuf, OPEN_RW, 0)
                    : fapi_call(FAPI_OPEN, (WORD)fbuf, 0, 0);
@@ -1292,6 +1294,7 @@ static WORD f_create(LPCSTR name)
 {
     WORD h;
     fstrncpy(fbuf, name, sizeof(fbuf));
+    rh_drop();
     h = fapi_call(FAPI_CREATE, (WORD)fbuf, 0, 0);
     if (!FAPI_FAILED(h) && h < NFH) {
         fh[h].pos = fh[h].size = 0;
@@ -1484,6 +1487,7 @@ WORD API OpenFile(LPCSTR name, BYTE FAR *of, WORD st)
         return 0;
     if (st & 0x200) {                           /* OF_DELETE                */
         fstrncpy(fbuf, p, sizeof(fbuf));
+        rh_drop();
         if (FAPI_FAILED(DosDelete(fbuf))) {
             *(WORD FAR *)(of + 2) = 2;
             return 0xFFFF;
@@ -2049,6 +2053,7 @@ static void dos_int1(void FAR *rv)
         static char to[128];
         fstrncpy(fbuf, MKFP(r->ds, r->dx), sizeof(fbuf));
         fstrncpy(to, MKFP(r->es, r->di), sizeof(to));
+        rh_drop();
         x = DosMove(fbuf, to);
         if (FAPI_FAILED(x)) err(r, derr(x));
         else { ok(r); fsc(0x4100, fbuf); fsc(0x3C00, to); }
@@ -2123,6 +2128,7 @@ static void dos_int1(void FAR *rv)
         return;
     case 0x41:
         fstrncpy(fbuf, MKFP(r->ds, r->dx), sizeof(fbuf));
+        rh_drop();
         x = DosDelete(fbuf);
         if (FAPI_FAILED(x)) err(r, derr(x)); else { ok(r); fsc(0x4100, fbuf); }
         return;

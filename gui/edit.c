@@ -586,10 +586,11 @@ static void ed_run(HDC dc, short x0, short y, short lh, const char FAR *lb,
         dc_rawfill(dc, x0 + a * FONT_W, y, x0 + b * FONT_W, y + lh, 4);
     dc_rawtext(dc, x0 + a * FONT_W, y, lb + a, b - a, sel ? 15 : fg);
 }
+static HWND er_done;                    /* Grund eben gefuellt (WM_ERASEBKGND) */
 static void paint(struct ed FAR *e, struct wnd FAR *w)
 {
     static struct { HDC hdc; BOOL er; RECT rc; BOOL r, i; BYTE x[16]; } ps;
-    HDC dc = BeginPaint(e->h, (void FAR *)&ps);
+    HDC dc = (er_done = 0, BeginPaint(e->h, (void FAR *)&ps));
     char FAR *t = T(e);
     short r = rows(e), x0 = w->cr.left + 2, y0 = w->cr.top + 1, k;
     WORD a = e->sa < e->sc ? e->sa : e->sc, b = e->sa < e->sc ? e->sc : e->sa;
@@ -604,7 +605,10 @@ static void paint(struct ed FAR *e, struct wnd FAR *w)
        WM_CTLCOLOR (CTLCOLOR_EDIT) vom Elternteil, auch abgeschaltet weiss */
     fg = w->enabled ? 0 : 8;
     GetClientRect(e->h, &cr);
-    if (!ctl_color(e->h, dc, 1, &cr, &fg))
+    /* hat BeginPaint den Grund eben gefuellt, nur noch die Farben holen -
+       NOTEPAD fuellte sein ganzes Feld zweimal */
+    if (!ctl_color(e->h, dc, 1, er_done == e->h ? 0 : (const RECT FAR *)&cr, &fg) &&
+        er_done != e->h)
         dc_rawfill(dc, w->cr.left, w->cr.top, w->cr.right, w->cr.bottom, 15);
     for (k = 0; k < r && e->top + k < e->nl; k++) {
         WORD ln = e->top + k, i = LS(e)[ln], en = line_end(e, ln), c = 0, n = 0, cc = cols(e);
@@ -909,7 +913,8 @@ LONG WPROC edit_proc(HWND h, WORD m, WORD wp, DWORD lp)
     case WM_ERASEBKGND: {               /* 3.1: Grund mit dem Pinsel des */
         static RECT __far er;           /* Elternteils (R_CTL)           */
         GetClientRect(h, &er);
-        ctl_color(h, (HDC)wp, 1, &er, 0);
+        if (ctl_color(h, (HDC)wp, 1, &er, 0))
+            er_done = h;
         return 1;
     }
     case WM_PAINT:

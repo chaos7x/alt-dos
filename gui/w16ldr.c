@@ -58,6 +58,17 @@ static void lh_close(void)
     DosClose(lh);
     lh = 0xFFFF;
 }
+/* Datei der letzten Ressource bleibt offen, bis die Oberflaeche nichts zu
+   tun hat (main.c), ein anderes Modul dran ist oder jemand Dateien
+   loescht, umbenennt oder zum Schreiben oeffnet: NOTEPAD holt beim Start
+   13 Ressourcen, jede kostete eine Suche im Verzeichnis */
+static WORD rh = 0xFFFF, rh_m;
+void rh_drop(void)
+{
+    if (rh != 0xFFFF)
+        DosClose(rh);
+    rh = 0xFFFF;
+}
 static int lseek(unsigned long p)
 {
     lpos = p;
@@ -1582,6 +1593,7 @@ void w16_free(int m)
         return;
     th_notify(6, m + 1);                        /* NFY_DELMODULE         */
     ls_drop(MAKELONG(0, m + 1));
+    rh_drop();
     if (w->seg_sel && w->autodata)
         user_mod_free(w->seg[w->autodata - 1].sel);
     for (s = 0; w->seg_sel && s < w->nseg; s++)
@@ -1826,8 +1838,14 @@ WORD w16_res_load(int m, DWORD id)
     sel = l32 > 0xFFF0u ? g_huge(l32) : seg_new((WORD)l32);
     if (!sel)
         return 0;
-    fstrncpy(lpath, w->path, sizeof(lpath));
-    lh = DosOpen(lpath);
+    if (rh != 0xFFFF && rh_m == (WORD)m) {
+        lh = rh;
+        rh = 0xFFFF;
+    } else {
+        rh_drop();
+        fstrncpy(lpath, w->path, sizeof(lpath));
+        lh = DosOpen(lpath);
+    }
     len = 0;
     if (!FAPI_FAILED(lh) && !lseek(pos)) {
         WORD s = sel;
@@ -1845,14 +1863,16 @@ WORD w16_res_load(int m, DWORD id)
     } else
         len = 1;
     if (len) {
-        glogs("Ressource nicht lesbar: ", lpath); glogn(" h ", lh);
+        glogs("Ressource nicht lesbar: ", w->path); glogn(" h ", lh);
         if (!FAPI_FAILED(lh))
             lh_close();
         if (!g_hfree(sel))
             seg_del(sel);
         return 0;
     }
-    lh_close();
+    rh = lh;
+    rh_m = m;
+    lh = 0xFFFF;                        /* siehe lh_close                */
     return sel;
 }
 

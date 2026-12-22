@@ -1210,6 +1210,37 @@ ist bei 564b440e eingefroren und bekommt nur noch Fehlerbehebungen
 
 Neu in 5.7:
 
+- **Tempo auf dem 286, vierte Runde** (Auftrag des Nutzers, 22.12.2026:
+  auch die größeren Umbauten für 5.7). GUI: Die Datei der zuletzt
+  geladenen Ressource bleibt offen (`rh_drop` schließt sie im Leerlauf,
+  beim Entladen und vor Schreiben/Löschen/Umbenennen), `LoadString`
+  behält vier Textblöcke, `reg_get_str` den letzten Schlüssel (500 ms,
+  `reg_drop` vor jedem Schreiben), Textfelder füllen ihren Grund beim
+  Start nur einmal, 1- und 4-Bit-Bilder wandeln byteweise (`dib_row1`,
+  `nib4`). Runde Rechtecke füllen den geraden Teil am Stück
+  (`shp_draw`), `gdi_dirty` erkennt vorab, was schon vermerkt ist.
+  TrueType: `mulfix` und `dot14` ohne 32-Bit-Schieben, Gewichtetabelle
+  für Kurven, Füllen in ganzen Bytes. Kernel: `try_range` überspringt
+  belegte Bereiche (`full_lo`), `ldt_free` beginnt am ersten freien
+  Platz (`ldt_lo`). In ms auf dem SCAT (286/25, 4 MB), dritte -> vierte
+  Runde:
+
+  | Messung | 16 Farben | 256 Farben | Windows (16) |
+  |---|---|---|---|
+  | NOTEPAD starten | 561 -> 375 | 967 -> 787 | 396 |
+  | NOTEPAD, zweiter Start | 487 -> 303 | 752 -> 571 | 301 |
+  | WRITE starten | 1.728 -> 1.459 | 1.960 -> 1.721 | 1.179 |
+  | WRITE, zweiter Start | 1.095 -> 867 | 1.592 -> 1.352 | 884 |
+  | CALC starten | 1.014 -> 809 | 1.758 -> 1.172 | 646 |
+  | CARDFILE starten | 827 -> 658 | 1.238 -> 1.070 | 680 |
+  | TrueType, neue Größe | 565 -> 485 | 595 -> 514 | 261 |
+
+  Geprüft: QEMU RUNALL mit 16 und 256 Farben, alle 13 Protokolle wie
+  vorher; Bildvergleich NOTEPAD, WRITE, CALC, Textfelder, Bitmaps und
+  TrueType punktgleich; `try_range` mit `full_lo` gegen die alte Fassung
+  mit 445.000 Vergaben am Stück; zwei XCOPY gleichzeitig, Inhalt gleich,
+  `fsck.fat` sauber; 86Box SCAT wie oben.
+
 - **Tempo auf dem 286, dritte Runde** (Auftrag des Nutzers, 22.12.2026:
   Programmstart und TrueType „für 5.7 und 6.7“). `LoadString` behält den
   letzten Textblock (`ls_drop` verwirft ihn beim Entladen des Moduls) –
@@ -1237,4 +1268,4 @@ Neu in 5.7:
   Zufallsfällen; 210 Dateien mit langen und kurzen Namen kopiert und
   gelöscht, Inhalt gleich, `fsck.fat` sauber; 86Box SCAT wie oben. Der
   Rest verteilt sich auf viele kleine Posten (Bilder und Flächen
-  zeichnen, Segmente anlegen, Hinting) – hier lohnt kein weiterer Umbau.
+  zeichnen, Segmente anlegen, Hinting) – weiter in der vierten Runde.

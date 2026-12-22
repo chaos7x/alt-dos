@@ -99,7 +99,7 @@ static char logpath[FAPI_CURDIRLEN + 10];
    oeffnete jedes die Datei (sechsmal beim Start eines Programms) */
 static void lput(const char *s)
 {
-    static char l[100];
+    static char l[160];
     static WORD n;
     WORD h;
     if (logh == 0xFFFF)
@@ -478,6 +478,10 @@ void gui_main(void)
         }
         ran = busy;
         busy = 0;
+        if (!ran) {
+            rh_drop();
+            reg_drop();
+        }
         if (!any && !srv_pending())
             break;
         mm_pump_b(ran);

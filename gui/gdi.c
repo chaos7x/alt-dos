@@ -455,8 +455,21 @@ void gdi_dirty(short x0, short y0, short x1, short y1)
            einzeln (sonst ergaeben die vier Rahmenkanten eines Fensters
            wieder das ganze Fenster); volle Liste: wo es am wenigsten
            kostet */
-        short FAR *r = drl, i, bi = -1;
-        DWORD an = mulw(x1 - x0, y1 - y0), best = 0xFFFFFFFFUL;
+        static short last;              /* zuletzt getroffen: meist wieder */
+        short FAR *r, i, bi = -1;
+        DWORD an, best = 0xFFFFFFFFUL;
+        if (last < ndr) {
+            r = drl + last * 4;
+            if (x0 >= r[0] && y0 >= r[1] && x1 <= r[2] && y1 <= r[3])
+                return;
+        }
+        for (r = drl, i = 0; i < ndr; i++, r += 4)      /* steht schon drin */
+            if (x0 >= r[0] && y0 >= r[1] && x1 <= r[2] && y1 <= r[3]) {
+                last = i;
+                return;
+            }
+        r = drl;
+        an = mulw(x1 - x0, y1 - y0);
         for (i = 0; i < ndr; i++, r += 4) {
             DWORD ar = mulw(r[2] - r[0], r[3] - r[1]);
             DWORD au = mulw((x1 > r[2] ? x1 : r[2]) - (x0 < r[0] ? x0 : r[0]),
@@ -465,6 +478,7 @@ void gdi_dirty(short x0, short y0, short x1, short y1)
             if (g < best) { best = g; bi = i; }
         }
         if (bi >= 0 && (best <= 2048 || ndr >= NDR)) {
+            last = bi;
             r = drl + bi * 4;
             if (x0 < r[0]) r[0] = x0;
             if (y0 < r[1]) r[1] = y0;
@@ -1412,9 +1426,13 @@ static void span(short x0, short x1, short y, PIX c, BYTE rop)
 
 static void tgt_scr(void)
 {
-    short p;
-    for (p = 0; p < 4; p++)
-        tb[p] = MKFP(b8 ? s8[0] : gdir ? phys : pl[p], 0);
+    if (b8 || gdir)                     /* laeuft vor jedem Zeichnen     */
+        tb[0] = tb[1] = tb[2] = tb[3] = MKFP(b8 ? s8[0] : phys, 0);
+    else {
+        short p;
+        for (p = 0; p < 4; p++)
+            tb[p] = MKFP(pl[p], 0);
+    }
     tpitch = b8 ? rowb : 80; tw = SCR_W; th = SCR_H; tnp = NPC; tscr = 1;
 }
 
@@ -3203,9 +3221,14 @@ static BYTE wd_pat(DWORD rgb, BYTE mono)
                 pbc[j * 8 + i] = t ? PWHITE : 0;
             }
     } else {
+        static DWORD __far solid = 0xFFFFFFFFUL;    /* zuletzt: Vollfarbe */
+        if (rgb == solid)
+            return 0;
         for (i = 0; i < 16; i++)
-            if (vga_rgb[i] == (rgb & 0xFFFFFFUL))
+            if (vga_rgb[i] == (rgb & 0xFFFFFFUL)) {
+                solid = rgb;
                 return 0;
+            }
         mx = c[0] > c[1] ? c[0] : c[1];
         if (c[2] > mx) mx = c[2];
         wl = mx > 128 ? (BYTE)((mx - 127) >> 2) : 0;
@@ -4966,7 +4989,7 @@ static short rr_l(short l, short t, short r, short b, short ew, short eh, short 
 static void shp_draw(struct dcs FAR *d, short l, short t, short r, short b, short ew, short eh)
 {
     struct gobj FAR *br = optr(d->brush), FAR *pn = optr(d->pen);
-    short y, L, Lu, Ld, R, e, np, m;
+    short y, y2, L, Lu, Ld, R, e, np, m;
     BYTE ro;
     PIX c = 0;
     if (l > r) { y = l; l = r; r = y; }
@@ -5012,9 +5035,15 @@ static void shp_draw(struct dcs FAR *d, short l, short t, short r, short b, shor
         return;
     }
     ell_bot = (BYTE)np;
+    tgt(d);
+    if (tscr && !gdir && !gdi_sbon && ax0 == 32767 && b - t > 2)
+        for (y = 0; y < d->c.n; y++)    /* einmal ganz statt je Zeile    */
+            dirty_in(d->c.r[y].left, d->c.r[y].top, d->c.r[y].right, d->c.r[y].bottom,
+                     l, t, r, b);
     Lu = r;
     L = ew ? rr_l(l, t, r, b, ew, eh, t) : l;
-    for (y = t; y < b; y++) {
+    for (y = t; y < b; y = y2) {
+        y2 = y + 1;
         Ld = y + 1 >= b ? r : ew ? rr_l(l, t, r, b, ew, eh, y + 1) : l;
         if (L < r) {
             R = r - 1 - (L - l);
@@ -5022,15 +5051,20 @@ static void shp_draw(struct dcs FAR *d, short l, short t, short r, short b, shor
             e = Lu > Ld ? Lu : Ld;         /* Nachbar oben/unten draussen */
             if (e > R) e = R + 1;
             if (e <= L) e = L + 1;
+            /* gerader Teil zwischen den Ecken: alle Zeilen am Stueck
+               (die Knoepfe des Rechners sind fast nur das) */
+            if (Lu == l && L == l && Ld == l && y >= t + eh / 2)
+                for (; y2 < b - 1 && y2 + 1 < b - eh / 2; y2++)
+                    ;
             if (np) {
                 if (br && br->style != 1)
-                    gfill(d, L, y, R + 1, y + 1, br);
+                    gfill(d, L, y, R + 1, y2, br);
             } else {
                 if (br && br->style != 1 && e <= m - e)
-                    gfill(d, e, y, m - e + 1, y + 1, br);
-                cfill(d, L, y, e, y + 1, c, ro);
+                    gfill(d, e, y, m - e + 1, y2, br);
+                cfill(d, L, y, e, y2, c, ro);
                 if (m - e + 1 > e - 1)
-                    cfill(d, m - e + 1 > e ? m - e + 1 : e, y, R + 1, y + 1, c, ro);
+                    cfill(d, m - e + 1 > e ? m - e + 1 : e, y, R + 1, y2, c, ro);
             }
         }
         Lu = L;
@@ -6460,6 +6494,10 @@ DWORD API SetBitmapBits(HBITMAP o, DWORD n, const void FAR *bits)
     return (DWORD)b->pitch * b->h;
 }
 /* Farbteil eines Symbols: Bitmap -> 4 Bit gepackt (Zeile lp Byte) */
+/* vier Bits einer Ebene -> Bit 0 in vier gepackten Punkten (2 Byte) */
+static const WORD nib4[16] = {
+    0x0000, 0x0100, 0x1000, 0x1100, 0x0001, 0x0101, 0x1001, 0x1101,
+    0x0010, 0x0110, 0x1010, 0x1110, 0x0011, 0x0111, 0x1011, 0x1111 };
 void gdi_bm4(HBITMAP o, BYTE FAR *dst, WORD lp)
 {
     struct bmp FAR *b = bptr(o);
@@ -6475,7 +6513,22 @@ void gdi_bm4(HBITMAP o, BYTE FAR *dst, WORD lp)
                 r[p] = p < b->np ? bpl(b, p) + y * b->pitch : 0;
                 v[p] = 0;
             }
-            for (x = 0; x < b->w; x++, m >>= 1) {
+            x = 0;
+            if (b->np == 4)             /* acht Punkte je Schritt        */
+                for (; x + 8 <= b->w; x += 8, q += 4) {
+                    BYTE a0 = *r[0]++, a1 = *r[1]++, a2 = *r[2]++, a3 = *r[3]++;
+                    WORD t = nib4[a3 >> 4];
+                    t += t; t |= nib4[a2 >> 4];
+                    t += t; t |= nib4[a1 >> 4];
+                    t += t; t |= nib4[a0 >> 4];
+                    *(WORD FAR *)q = t;
+                    t = nib4[a3 & 15];
+                    t += t; t |= nib4[a2 & 15];
+                    t += t; t |= nib4[a1 & 15];
+                    t += t; t |= nib4[a0 & 15];
+                    *(WORD FAR *)(q + 2) = t;
+                }
+            for (; x < b->w; x++, m >>= 1) {
                 BYTE c = 0;
                 if (!m) {               /* naechste acht Punkte          */
                     m = 0x80;
@@ -7743,6 +7796,13 @@ static BYTE __far dr_rb[4096];          /* Zeile ueber eine Kachelgrenze */
 /* 24 Bit: Farbe des Punkts x (BGR) ueber den Farbspeicher von rgb2c */
 #define DIB24(row, x) rgb2c((DWORD)(row)[(x) * 3 + 2] | \
     ((DWORD)(row)[(x) * 3 + 1] << 8) | ((DWORD)(row)[(x) * 3] << 16))
+/* Farbnummer -> ihre vier Bits, je eins in jedem Byte (Ebene 0/1, 2/3);
+   dr_*: dasselbe schon ueber die Farbtabelle des DIB (dib_rows) */
+static const WORD sp_lo[16] = { 0, 1, 0x100, 0x101, 0, 1, 0x100, 0x101,
+                                0, 1, 0x100, 0x101, 0, 1, 0x100, 0x101 };
+static const WORD sp_hi[16] = { 0, 0, 0, 0, 1, 1, 1, 1,
+                                0x100, 0x100, 0x100, 0x100, 0x101, 0x101, 0x101, 0x101 };
+static WORD dr_lo[16], dr_hi[16];
 static void dib_rowfast(struct bmp FAR *b, WORD w, WORD bpp, const BYTE FAR *map,
                         const BYTE FAR *row, WORD y)
 {
@@ -7795,24 +7855,62 @@ static void dib_rowfast(struct bmp FAR *b, WORD w, WORD bpp, const BYTE FAR *map
         }
         return;
     }
-    for (x = 0; x < w; x += 8) {        /* 16 Farben in vier Ebenen      */
-        BYTE pl[4], m = 0x80, keep;
-        WORD n = w - x < 8 ? w - x : 8, i;
-        pl[0] = pl[1] = pl[2] = pl[3] = 0;
-        for (i = 0; i < n; i++, m >>= 1) {
-            BYTE c = map[DIBK(row, x + i, bpp)];
-            if (c > 15)
-                c = i16[c];
-            if (c & 1) pl[0] |= m;
-            if (c & 2) pl[1] |= m;
-            if (c & 4) pl[2] |= m;
-            if (c & 8) pl[3] |= m;
+    {                                   /* 16 Farben in vier Ebenen: je
+                                           Punkt vier Bits auf einmal     */
+        BYTE FAR *q = bpl(b, 0) + y * b->pitch;
+        BYTE FAR *q1 = bpl(b, 1) + y * b->pitch;
+        BYTE FAR *q2 = bpl(b, 2) + y * b->pitch;
+        BYTE FAR *q3 = bpl(b, 3) + y * b->pitch;
+        for (x = 0; x < w; x += 8, q++, q1++, q2++, q3++) {
+            WORD lo = 0, hi = 0, n = w - x < 8 ? w - x : 8;
+            BYTE keep;
+            if (bpp == 4 && n == 8) {
+                const BYTE FAR *e = row + (x >> 1);
+                for (k = 0; k < 4; k++) {
+                    WORD t = *e++;
+                    p = t >> 4; t &= 15;
+                    lo += lo; lo |= dr_lo[p]; lo += lo; lo |= dr_lo[t];
+                    hi += hi; hi |= dr_hi[p]; hi += hi; hi |= dr_hi[t];
+                }
+            } else {
+                for (p = 0; p < n; p++) {
+                    k = DIBK(row, x + p, bpp);
+                    if (bpp == 8) {
+                        k = map[k];
+                        if (k > 15)
+                            k = i16[k];
+                        lo += lo; lo |= sp_lo[k];
+                        hi += hi; hi |= sp_hi[k];
+                    } else {
+                        lo += lo; lo |= dr_lo[k];
+                        hi += hi; hi |= dr_hi[k];
+                    }
+                }
+                lo <<= 8 - n; hi <<= 8 - n;
+            }
+            keep = (BYTE)(n == 8 ? 0 : 0xFF >> n);
+            *q = (BYTE)((*q & keep) | (BYTE)lo);
+            *q1 = (BYTE)((*q1 & keep) | (BYTE)(lo >> 8));
+            *q2 = (BYTE)((*q2 & keep) | (BYTE)hi);
+            *q3 = (BYTE)((*q3 & keep) | (BYTE)(hi >> 8));
         }
-        keep = (BYTE)(n == 8 ? 0 : 0xFF >> n);
-        for (p = 0; p < 4; p++) {
-            BYTE FAR *q = bpl(b, p) + y * b->pitch + (x >> 3);
-            *q = (BYTE)((*q & keep) | pl[p]);
+    }
+}
+/* AND-Maske eines Symbols: 1 Bit nach einfarbig, ganze Bytes */
+static void dib_row1(struct bmp FAR *b, WORD w, const BYTE FAR *map,
+                     const BYTE FAR *row, WORD y)
+{
+    BYTE FAR *q = bpl(b, 0) + y * b->pitch;
+    BYTE a = monob[map[0]] ? 0xFF : 0, o = monob[map[1]] ? 0xFF : 0, v, keep;
+    for (;; w -= 8) {
+        v = *row++;
+        v = (BYTE)((v & o) | (~v & a));
+        if (w <= 8) {
+            keep = (BYTE)(w == 8 ? 0 : 0xFF >> w);
+            *q = (BYTE)((*q & keep) | (v & ~keep));
+            return;
         }
+        *q++ = v;
     }
 }
 static void dib_fill(struct bmp FAR *b, WORD w, WORD h, WORD bpp, const BYTE FAR *map,
@@ -7824,6 +7922,16 @@ static void dib_rows(struct bmp FAR *b, WORD w, WORD h, WORD bpp, const BYTE FAR
                      const BYTE FAR *bits, BYTE td, WORD r0, WORD nr)
 {
     WORD lp = (WORD)((((DWORD)w * bpp + 31) >> 5) << 2), x, y, p, r;
+    if (!w)
+        return;
+    if (b->np == 4 && bpp <= 4)
+        for (x = 0; x < (1u << bpp); x++) {
+            BYTE c = map[x];
+            if (c > 15)
+                c = i16[c];
+            dr_lo[x] = sp_lo[c];
+            dr_hi[x] = sp_hi[c];
+        }
     for (r = r0; r < r0 + nr && r < h; r++) {
         /* grosser Zeiger (Bits ueber 64 KB: Kacheln im Abstand 8) */
         DWORD l = (DWORD)OFFOF(bits) + mulw(r - r0, lp);
@@ -7838,6 +7946,10 @@ static void dib_rows(struct bmp FAR *b, WORD w, WORD h, WORD bpp, const BYTE FAR
         if ((bpp <= 8 && (b->np == 4 || b->np >= 8)) ||   /* schnelle Wege (6.6) */
             (bpp == 24 && (b->np == 4 || b->np == 8))) {
             dib_rowfast(b, w, bpp, map, row, y);
+            continue;
+        }
+        if (bpp == 1 && b->np == 1) {
+            dib_row1(b, w, map, row, y);
             continue;
         }
         for (x = 0; x < w; x++) {
