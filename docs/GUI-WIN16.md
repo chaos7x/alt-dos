@@ -860,9 +860,12 @@ FX-Programmen):
   geweckt). Ein beschäftigtes Programm behält so seinen Zeiger (Sanduhr).
   DefWindowProc fragt erst das Elternfenster, dann: Arbeitsbereich =
   Klassenzeiger des Fensters unter der Maus, Rahmen = Größenpfeil, sonst
-  Pfeil. Fenster ohne Task und FX-Programme (über den Server) bekommen den
-  Vorgabezeiger direkt – sonst zwei Umläufe je Mausbewegung. Modal gesperrte
-  Fenster: Pfeil.
+  Pfeil. Fenster ohne Task bekommen den Vorgabezeiger direkt, FX-Programme
+  (über den Server) seit 22.12.2026 auch beim nächsten Nachrichtenabruf,
+  aber ohne Umweg über ihre Fensterprozedur (sonst zwei Umläufe je
+  Mausbewegung). Ihre Klassen haben den Pfeil (`GuiRegisterClass` kennt
+  keinen Zeiger) – vorher blieb in PROGMAN und Systeminfo der Größenpfeil
+  vom Rand stehen. Modal gesperrte Fenster: Pfeil.
 - **WM_GETMINMAXINFO**: Vorgaben wie Windows (Maximalgröße/-lage,
   MinTrackSize drei Titelknöpfe, MaxTrackSize Bildschirm), beim Maximieren
   und beim Ziehen am Rahmen. Beim Ziehen mit der Maus fragt die Hauptschleife
