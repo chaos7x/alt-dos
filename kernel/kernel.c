@@ -376,6 +376,13 @@ static void system_down(int restart)
     int k;
     reboot_count = 0;
     going_down = 1;
+    /* der Neustart laeuft auf dem Stapel des Tasks, der gerade dran war -
+       wartete der (Warteschlange, Kind), kaeme schedule_next in
+       end_programs nie hierher zurueck; aus ProcBlock kommt der Scheduler
+       mit CLI - ohne STI steht die Uhr, die Frist dort endet nie (wie main) */
+    if (current >= 0)
+        task[current].state = T_READY;
+    enable_ints();
     vio_focus(boot_session);
     if (current >= 0)
         end_programs();

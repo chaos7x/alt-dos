@@ -1225,6 +1225,14 @@ Neu in 5.7:
   dort mit GD5428 geprüft (GD5434 ISA zeigt im SCAT der 86Box schon
   beim BIOS kein Bild, geprüft auf dem 386DX/40 mit `main`). QEMU: RUNALL
   mit 16 und 256 Farben unverändert, MMTEST AVI/V/T 0 Fehler.
+- **Strg+Alt+Entf in der Oberfläche** hielt den Rechner an (22.12.2026;
+  auch 5.6): Wartet das laufende Programm in ProcBlock (Warteschlange der
+  GUI), läuft der Scheduler mit gesperrten Interrupts; `end_programs`
+  wartete dort auf die Uhr, die dann steht. `system_down` gibt sie jetzt
+  wie `main` frei. Nicht gespeicherte Texte gehen dabei wie bisher
+  verloren – den Dialog der 6.6 (`KEY_CTRLALTDEL`) hat 5.x noch nicht,
+  SHUTDOWN aus einer zweiten Sitzung fragt. Geprüft in QEMU und 86Box
+  (SCAT).
 - **Tempo auf dem 286, vierte Runde** (Auftrag des Nutzers, 22.12.2026:
   auch die größeren Umbauten für 5.7). GUI: Die Datei der zuletzt
   geladenen Ressource bleibt offen (`rh_drop` schließt sie im Leerlauf,
