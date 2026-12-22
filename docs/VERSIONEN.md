@@ -1225,6 +1225,22 @@ Neu in 5.7:
   dort mit GD5428 geprüft (GD5434 ISA zeigt im SCAT der 86Box schon
   beim BIOS kein Bild, geprüft auf dem 386DX/40 mit `main`). QEMU: RUNALL
   mit 16 und 256 Farben unverändert, MMTEST AVI/V/T 0 Fehler.
+- **OS/2-1.x-Schicht** (Entscheidung des Nutzers, 22.12.2026; Merkliste
+  (124)–(129), `docs/OS2-1X.md`): Textprogramme für OS/2 1.x und
+  gebundene Family-API-Programme laufen nativ. DOSCALLS, VIOCALLS,
+  KBDCALLS, MOUCALLS, NLS, MSG, QUECALLS und SESMGR liegen in
+  `\DOS\SYSTEM` (Diskette 4, 29 KB). Kernel: Umgebungssegment beim Start
+  (`ne_env`, `SEG_OS2ENV`), DosSeek ab hier/Ende, Cursor abfragen,
+  `FAPI_FHINFO` (74h), `EXEC_PID` und `FAPI_CWAIT` (75h), 8 statt 6 DLLs
+  (Tabelle 32 KB, erst mit der ersten DLL), Signale mit CS/DS des
+  Aufrufers (`sig_cs`/`sig_ds` – vorher nur Programme mit einem
+  Codesegment, GUI.EXE bekam SIG_SHUTDOWN nie). Anders als auf `main`:
+  keine Threads (DosCreateThread meldet Fehler 87), keine
+  Dateifreigabe bei DosOpen, kein NETAPI, kein `BOUND=BOX` (fehlt eine
+  DLL oder Funktion, meldet CMD es; der DOS-Teil geht über RBOX).
+  Geprüft: OS2TEST, CLIBTEST, OS2NTEST und OS2THR (`\DEMO` der Platte) in
+  QEMU und 86Box (SCAT, 4 MB) mit gleichem Ergebnis, Strg+C an den
+  Handler, fehlende DLL, RUNALL unverändert (21), `fsck.fat` sauber.
 - **Strg+Alt+Entf in der Oberfläche** hielt den Rechner an (22.12.2026;
   auch 5.6): Wartet das laufende Programm in ProcBlock (Warteschlange der
   GUI), läuft der Scheduler mit gesperrten Interrupts; `end_programs`

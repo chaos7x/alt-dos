@@ -1,0 +1,418 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * VIOCALLS.DLL der OS/2-1.x-Schicht (docs/OS2-1X.md, Stufe 1): Vio* von
+ * OS/2 1.x ueber den logischen Bildschirmpuffer der Sitzung (FAPI
+ * VioGetBuf/VioShowBuf, 160 Byte je Zeile) und VioWrtTTY. Eigener Code
+ * nach der veroeffentlichten Schnittstelle (os2/ordinals.txt).
+ * Bildschirmkoordinaten wie OS/2: Zeile 0 = erste Zeile, die das
+ * Programm beschreiben darf (FAPI VioGetRows), 80 Spalten.
+ */
+#include "os2dll.h"
+
+const char os2_mod[] = "VIOCALLS";
+
+#define ERROR_VIO_MODE   355
+#define ERROR_VIO_COL    357
+#define ERROR_VIO_ROW    358
+
+static SEL lvb;                         /* Puffer der Sitzung (Alias)      */
+static unsigned rows;
+
+/* Puffer holen (einmal je Prozess) -> 0 = keiner */
+static unsigned char __far *buf(void)
+{
+    if (!lvb) {
+        unsigned s = F(NKD_VIOGETBUF, 0, 0, 0);
+        if (s >= NK_E_FIRST)
+            return 0;
+        lvb = s;
+    }
+    rows = F(NKD_VIOGETROWS, 0, 0, 0);
+    if (!rows || rows > 50)
+        rows = 25;
+    return (unsigned char __far *)MK_FP(lvb, 0);
+}
+
+static void show(unsigned from, unsigned to)
+{
+    if (to >= rows)
+        to = rows - 1;
+    F(NKD_VIOSHOWBUF, from, to, 0);
+}
+
+/* Lage pruefen -> Offset im Puffer oder FFFFh */
+static unsigned at(unsigned row, unsigned col, USHORT __far *err)
+{
+    if (!buf()) {
+        *err = ERROR_VIO_MODE;
+        return 0xFFFF;
+    }
+    if (row >= rows) {
+        *err = ERROR_VIO_ROW;
+        return 0xFFFF;
+    }
+    if (col >= 80) {
+        *err = ERROR_VIO_COL;
+        return 0xFFFF;
+    }
+    return row * 160 + col * 2;
+}
+
+/* n Zellen ab (row, col) schreiben; was: 1 Zeichen, 2 Attribut, 3 beides.
+   Quelle s (Schritt step) bzw. wiederholt (rep). Ende am Bildschirmende */
+static USHORT put(unsigned row, unsigned col, const unsigned char __far *s,
+                  unsigned n, int what, int rep)
+{
+    USHORT err = 0;
+    unsigned o = at(row, col, &err), end, i;
+    unsigned char __far *b = (unsigned char __far *)MK_FP(lvb, 0);
+    if (o == 0xFFFF)
+        return err;
+    end = rows * 160;
+    for (i = 0; i < n && o < end; i++, o += 2) {
+        const unsigned char __far *c = rep ? s : s + i * (what == 3 ? 2 : 1);
+        if (what == 3) {
+            b[o] = c[0];
+            b[o + 1] = c[1];
+        } else if (what == 1)
+            b[o] = c[0];
+        else
+            b[o + 1] = c[0];
+    }
+    if (i)
+        show(row, (o - 2) / 160);
+    return NO_ERROR;
+}
+
+USHORT API VIOWRTTTY(PSZ s, USHORT n, USHORT h)
+{
+    unsigned off = FP_OFF(s), k;
+    (void)h;
+    while (n) {                         /* FAPI nimmt bis 7FFFh            */
+        k = n > 0x4000 ? 0x4000 : n;
+        fx(NKD_VIOWRTTTY, FP_SEG(s), off, k, 0);
+        off += k;
+        n -= k;
+    }
+    return NO_ERROR;
+}
+
+USHORT API VIOWRTCHARSTR(PSZ s, USHORT n, USHORT row, USHORT col, USHORT h)
+{
+    (void)h;
+    return put(row, col, (const unsigned char __far *)s, n, 1, 0);
+}
+
+USHORT API VIOWRTCELLSTR(PSZ s, USHORT n, USHORT row, USHORT col, USHORT h)
+{
+    (void)h;
+    return put(row, col, (const unsigned char __far *)s, n / 2, 3, 0);
+}
+
+USHORT API VIOWRTCHARSTRATT(PSZ s, USHORT n, USHORT row, USHORT col,
+                            PBYTE attr, USHORT h)
+{
+    USHORT r;
+    (void)h;
+    r = put(row, col, (const unsigned char __far *)s, n, 1, 0);
+    return r ? r : put(row, col, attr, n, 2, 1);
+}
+
+USHORT API VIOWRTNCHAR(PBYTE c, USHORT n, USHORT row, USHORT col, USHORT h)
+{
+    (void)h;
+    return put(row, col, c, n, 1, 1);
+}
+
+USHORT API VIOWRTNATTR(PBYTE a, USHORT n, USHORT row, USHORT col, USHORT h)
+{
+    (void)h;
+    return put(row, col, a, n, 2, 1);
+}
+
+USHORT API VIOWRTNCELL(PBYTE c, USHORT n, USHORT row, USHORT col, USHORT h)
+{
+    (void)h;
+    return put(row, col, c, n, 3, 1);
+}
+
+/* Lesen: Zellen bzw. Zeichen ab (row, col), *pcb Bytes */
+static USHORT rd(PBYTE d, PUSHORT pcb, unsigned row, unsigned col, int cells)
+{
+    USHORT err = 0;
+    unsigned o = at(row, col, &err), end, i;
+    unsigned char __far *b = (unsigned char __far *)MK_FP(lvb, 0);
+    if (o == 0xFFFF)
+        return err;
+    end = rows * 160;
+    for (i = 0; i < *pcb && o < end; o += 2) {
+        d[i++] = b[o];
+        if (cells && i < *pcb)
+            d[i++] = b[o + 1];
+    }
+    *pcb = i;
+    return NO_ERROR;
+}
+
+USHORT API VIOREADCELLSTR(PBYTE d, PUSHORT pcb, USHORT row, USHORT col, USHORT h)
+{
+    (void)h;
+    return rd(d, pcb, row, col, 1);
+}
+
+USHORT API VIOREADCHARSTR(PBYTE d, PUSHORT pcb, USHORT row, USHORT col, USHORT h)
+{
+    (void)h;
+    return rd(d, pcb, row, col, 0);
+}
+
+/* Rollen im Rechteck top..bot, left..right um n (FFFFh/zu gross =
+   leeren) in Richtung dir: 0 hoch, 1 runter, 2 links, 3 rechts */
+static USHORT scroll(unsigned top, unsigned left, unsigned bot, unsigned right,
+                     unsigned n, PBYTE cell, int dir)
+{
+    unsigned char __far *b;
+    unsigned r, c, w, hgt;
+    if (!(b = buf()))
+        return ERROR_VIO_MODE;
+    if (bot >= rows)
+        bot = rows - 1;
+    if (right >= 80)
+        right = 79;
+    if (top > bot || left > right)
+        return NO_ERROR;
+    if (!n)
+        return NO_ERROR;
+    hgt = bot - top + 1;
+    w = right - left + 1;
+    if (dir < 2 && n > hgt)
+        n = hgt;
+    if (dir >= 2 && n > w)
+        n = w;
+    for (r = 0; r < hgt; r++)
+        for (c = 0; c < w; c++) {
+            unsigned rr = dir == 1 ? bot - r : top + r;
+            unsigned cc = dir == 3 ? right - c : left + c;
+            unsigned d = rr * 160 + cc * 2, sr = rr, sc = cc, in;
+            if (dir == 0) { sr = rr + n; in = sr <= bot; }
+            else if (dir == 1) { sr = rr - n; in = rr >= top + n; }
+            else if (dir == 2) { sc = cc + n; in = sc <= right; }
+            else { sc = cc - n; in = cc >= left + n; }
+            if (in) {
+                unsigned s = sr * 160 + sc * 2;
+                b[d] = b[s];
+                b[d + 1] = b[s + 1];
+            } else {
+                b[d] = cell[0];
+                b[d + 1] = cell[1];
+            }
+        }
+    show(top, bot);
+    return NO_ERROR;
+}
+
+USHORT API VIOSCROLLUP(USHORT t, USHORT l, USHORT b, USHORT r, USHORT n,
+                       PBYTE cell, USHORT h)
+{
+    (void)h;
+    return scroll(t, l, b, r, n, cell, 0);
+}
+
+USHORT API VIOSCROLLDN(USHORT t, USHORT l, USHORT b, USHORT r, USHORT n,
+                       PBYTE cell, USHORT h)
+{
+    (void)h;
+    return scroll(t, l, b, r, n, cell, 1);
+}
+
+USHORT API VIOSCROLLLF(USHORT t, USHORT l, USHORT b, USHORT r, USHORT n,
+                       PBYTE cell, USHORT h)
+{
+    (void)h;
+    return scroll(t, l, b, r, n, cell, 2);
+}
+
+USHORT API VIOSCROLLRT(USHORT t, USHORT l, USHORT b, USHORT r, USHORT n,
+                       PBYTE cell, USHORT h)
+{
+    (void)h;
+    return scroll(t, l, b, r, n, cell, 3);
+}
+
+/* ---- Cursor ----------------------------------------------------------- */
+
+static unsigned char cur_off;           /* VioSetCurType attr = -1         */
+
+USHORT API VIOGETCURPOS(PUSHORT row, PUSHORT col, USHORT h)
+{
+    unsigned p = F(NKD_VIOSETCURPOS, 0xFFFE, 0, 0);
+    (void)h;
+    *row = (p >> 8) & 0x7F;
+    *col = p & 0xFF;
+    return NO_ERROR;
+}
+
+USHORT API VIOSETCURPOS(USHORT row, USHORT col, USHORT h)
+{
+    USHORT err = 0;
+    (void)h;
+    if (at(row, col, &err) == 0xFFFF)
+        return err;
+    F(NKD_VIOSETCURPOS, (row << 8) | col, 0, 0);
+    if (cur_off)                        /* Lage merken, Cursor bleibt aus  */
+        F(NKD_VIOSETCURPOS, 0xFF00, 0, 0);
+    return NO_ERROR;
+}
+
+/* VIOCURSORINFO: yStart, cEnd, cx, attr (-1 = unsichtbar) */
+USHORT API VIOGETCURTYPE(PUSHORT ci, USHORT h)
+{
+    (void)h;
+    ci[0] = 14;
+    ci[1] = 15;
+    ci[2] = 1;
+    ci[3] = cur_off ? 0xFFFF : 0;
+    return NO_ERROR;
+}
+
+USHORT API VIOSETCURTYPE(PUSHORT ci, USHORT h)
+{
+    unsigned p;
+    (void)h;
+    cur_off = ci[3] == 0xFFFF;
+    p = F(NKD_VIOSETCURPOS, 0xFFFE, 0, 0) & 0x7FFF;
+    F(NKD_VIOSETCURPOS, cur_off ? 0xFF00 : p, 0, 0);
+    return NO_ERROR;
+}
+
+/* ---- Modus, Puffer ---------------------------------------------------- */
+
+/* VIOMODEINFO: cb, fbType, color, col, row, hres, vres (bis 12 Byte) */
+USHORT API VIOGETMODE(PBYTE m, USHORT h)
+{
+    static unsigned char mi[12];
+    unsigned cb = *(PUSHORT)m, i;
+    (void)h;
+    buf();
+    mi[2] = 1;                          /* VGMT_OTHER: Farbe, Text         */
+    mi[3] = 4;                          /* 16 Farben                       */
+    *(unsigned short *)(mi + 4) = 80;
+    *(unsigned short *)(mi + 6) = rows;
+    *(unsigned short *)(mi + 8) = 720;
+    *(unsigned short *)(mi + 10) = rows == 43 ? 350 : 400;
+    if (cb > 12)
+        cb = 12;
+    if (cb < 2)
+        return ERROR_VIO_INVALID_PARMS;
+    for (i = 2; i < cb; i++)
+        m[i] = mi[i];
+    *(PUSHORT)m = cb;
+    return NO_ERROR;
+}
+
+/* Nur Textmodus mit 80 Spalten; die Zeilenzahl stellt MODE CON ein */
+USHORT API VIOSETMODE(PBYTE m, USHORT h)
+{
+    unsigned cb = *(PUSHORT)m;
+    (void)h;
+    buf();
+    if (cb >= 3 && (m[2] & 2))          /* Grafik                          */
+        return ERROR_VIO_MODE;
+    if (cb >= 6 && *(PUSHORT)(m + 4) != 80)
+        return ERROR_VIO_MODE;
+    if (cb >= 8 && *(PUSHORT)(m + 6) != rows)
+        return ERROR_VIO_MODE;
+    return NO_ERROR;
+}
+
+USHORT API VIOGETBUF(PULONG p, PUSHORT cb, USHORT h)
+{
+    (void)h;
+    if (!buf())
+        return ERROR_VIO_MODE;
+    *p = (unsigned long)lvb << 16;
+    *cb = rows * 160;
+    return NO_ERROR;
+}
+
+USHORT API VIOSHOWBUF(USHORT off, USHORT cb, USHORT h)
+{
+    (void)h;
+    if (!buf() || !cb)
+        return NO_ERROR;
+    show(off / 160, (off + cb - 1) / 160);
+    return NO_ERROR;
+}
+
+/* VIOCONFIGINFO: cb, adapter, display, cbMemory (bis 10 Byte) */
+USHORT API VIOGETCONFIG(USHORT rsv, PUSHORT ci, USHORT h)
+{
+    unsigned cb = ci[0];
+    (void)rsv; (void)h;
+    if (cb >= 4)
+        ci[1] = 3;                      /* DISPLAY_VGA                     */
+    if (cb >= 6)
+        ci[2] = 3;                      /* Farbmonitor 8513                */
+    if (cb >= 10)
+        *(PULONG)(ci + 3) = 262144UL;
+    if (cb > 10)
+        ci[0] = 10;
+    return NO_ERROR;
+}
+
+USHORT API VIOGETANSI(PUSHORT on, USHORT h)
+{
+    (void)h;
+    *on = 1;
+    return NO_ERROR;
+}
+
+USHORT API VIOSETANSI(USHORT on, USHORT h)
+{
+    (void)h;
+    F(NKD_VIOSETANSI, on ? 1 : 0, 0, 0);
+    return NO_ERROR;
+}
+
+USHORT API VIOGETCP(USHORT rsv, PUSHORT cp, USHORT h)
+{
+    (void)rsv; (void)h;
+    *cp = F(FAPI_CODEPAGE, 0, 0, 0);
+    return NO_ERROR;
+}
+
+USHORT API VIOSETCP(USHORT rsv, USHORT cp, USHORT h)
+{
+    (void)rsv; (void)h;
+    return F(FAPI_CODEPAGE, cp, 0, 0) ? 355 : NO_ERROR;
+}
+
+/* Bildschirm sperren: eine Sitzung gehoert dem Programm ohnehin */
+USHORT API VIOSCRLOCK(USHORT wait, PBYTE st, USHORT h)
+{
+    (void)wait; (void)h;
+    *st = 0;
+    return NO_ERROR;
+}
+
+USHORT API VIOSCRUNLOCK(USHORT h)
+{
+    (void)h;
+    return NO_ERROR;
+}
+
+/* VioGetState/VioSetState: Palette, Rand, Blinken - angenommen, nichts
+   geaendert (Stufe 1) */
+USHORT API VIOGETSTATE(PUSHORT st, USHORT h)
+{
+    (void)h;
+    if (st[0] >= 6 && st[1] == 2)       /* VIOINTENSITY: blinken           */
+        st[2] = 0;
+    return NO_ERROR;
+}
+
+USHORT API VIOSETSTATE(PUSHORT st, USHORT h)
+{
+    (void)st; (void)h;
+    return NO_ERROR;
+}

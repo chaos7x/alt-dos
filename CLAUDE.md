@@ -75,7 +75,7 @@ der GUI: Dialog `TASKMGR /C`, ExitWindows mit EW_REBOOTSYSTEM/
 EW_ATDOS_POWEROFF/EW_ATDOS_FORCE, SIG_SHUTDOWN-Handler in GUI.EXE
 (`TASKMGR /Q`), MessageBox-Kürzel (main 2b41342, GUI) und im Kernel
 `KEY_CTRLALTDEL` über `vio_gui_key` sowie Signale mit CS/DS der Weiche
-(`TSIGCS`/`TSIGDS`, main 2b41342^ – auf 5.x Ablage je Task prüfen). (9) Bildlauf und
+(`TSIGCS`/`TSIGDS`, main 2b41342^ – Signalteil erledigt 22.12.2026, `sig_cs`/`sig_ds` in task.h; `KEY_CTRLALTDEL`/`vio_gui_key` offen, Strg+Alt+Entf startet ohne Nachfrage neu). (9) Bildlauf und
 BitBlt vom Bildschirm über die Latches (main 8304622, GUI): `win_scroll`
 mit `gdi_move`, ScrollDC verschiebt Bits (`gdi_dcscroll`), BitBlt
 Bildschirm -> Bildschirm über `gdi_move`, W16TEST `t_scroll`; setzt
@@ -1058,7 +1058,7 @@ Fernprozedur fertig ist (main 08fba1a, 21.12.2026, Office-Setup hing
 bei „Setup aktualisiert Ihr System“): gui/gsrv.c px_wait mit hold,
 px_proc merkt incall, px_batch zählt incall. Reiner GUI-Code (-2).
 Prüfen: Office-Setup aus „Programme“ mit Mausbewegung, RUNALL.
-(124) OS/2-1.x-Schicht Stufe 1 (main f3d87088 Kernel, 034295da DLLs,
+(124) erledigt 22.12.2026 (docs/VERSIONEN.md „OS/2-1.x-Schicht“) – OS/2-1.x-Schicht Stufe 1 (main f3d87088 Kernel, 034295da DLLs,
 21.12.2026, docs/OS2-1X.md): Kernel ne_env (Umgebungssegment wie OS/2,
 AX/BX beim Start, SEG_OS2ENV 14), FAPI_SEEK DX = 0/1/2, FAPI_VIOSETCURPOS
 BX = FFFEh fragt ab; os2/ (DOSCALLS/VIOCALLS/KBDCALLS/MOUCALLS/NLS/MSG,
@@ -1066,7 +1066,7 @@ BX = FFFEh fragt ab; os2/ (DOSCALLS/VIOCALLS/KBDCALLS/MOUCALLS/NLS/MSG,
 tests/os2/os2test.c, build.sh (Diskette 5, OS2TEST nur Platte). Auf 5.x
 SEG_HUGE/SEG_ALIAS/SEG_GETDESC pruefen (DosAllocHuge, DosCreateCSAlias,
 DosSizeSeg). Prüfen: \DEMO\OS2TEST > Datei, alle rc=0 wie auf main.
-(125) OS/2-1.x-Schicht Stufe 2/3 (main b7360ae9 Kernel, 3c140a5e DLLs,
+(125) erledigt 22.12.2026 ohne BOUND=BOX/Rückfall in die Box – OS/2-1.x-Schicht Stufe 2/3 (main b7360ae9 Kernel, 3c140a5e DLLs,
 21.12.2026): kernel.c dos_session als Bitfeld (DS_SESSION/DS_BOUNDBOX/
 DS_BOUND/DS_FORCE), dos_kind erkennt NEBOUND (0800h) und laesst
 gebundene Programme nativ laufen, task_create wiederholt bei
@@ -1076,22 +1076,22 @@ os2/quecalls.c, os2/sesmgr.c, DosQAppType in doscalls.c,
 tests/os2/clibtest.c, build.sh (Liste der DLLs, CLIBTEST nur Platte).
 Prüfen: \DEMO\CLIBTEST alle Zeilen wie auf main, gebundenes Programm
 nativ und mit fehlender DLL (Box).
-(126) OS/2-1.x-Schicht Stufe 4 (main c2636b06, 21.12.2026): os2/dosproc.c
+(126) erledigt 22.12.2026 (docs/VERSIONEN.md „OS/2-1.x-Schicht“) – OS/2-1.x-Schicht Stufe 4 (main c2636b06, 21.12.2026): os2/dosproc.c
 (in DOSCALLS gelinkt, build.sh o2src/o2obj, tools/os2stubs.py mit
 Komma-Liste), MOUCALLS ueber FAPI_MOUOPEN/READEVENT/SHOWPTR, os2dll.h
 os2_pid/os2_tid, tests/os2/os2thr.c (nur Platte). Reine DLL-Seite, kein
 Kernel. 5.x hat keine Threads: DosCreateThread meldet dort Fehler (im
 Test erwartet), Rest wie main. Prüfen: \DEMO\OS2THR ausser den
 Thread-Zeilen.
-(127) main e90372f7: DOSCALLS DosSetFileInfo/DosSetPathInfo (Pfad je
+(127) erledigt 22.12.2026 (docs/VERSIONEN.md „OS/2-1.x-Schicht“) – main e90372f7: DOSCALLS DosSetFileInfo/DosSetPathInfo (Pfad je
 Handle, Datum beim Schliessen), DosQFileInfo mit Datum. Nur os2/doscalls.c.
-(128) main f3b79e9a: FAPI sanft an OS/2 angeglichen: Kernel FAPI_FHINFO
+(128) erledigt 22.12.2026 (docs/VERSIONEN.md „OS/2-1.x-Schicht“) – main f3b79e9a: FAPI sanft an OS/2 angeglichen: Kernel FAPI_FHINFO
 74h (kernel.c, nutzt kf_hmeta), EXEC_PID/EXEC_PIDRET in FAPI_EXECPGM,
 task.bg = 2, FAPI_CWAIT 75h + cw_end in ipc7.c (Tabelle hinter den
 Warteschlangen, ipc_seg), FAPI_OS2ERR in fapi_abi.h, apps/fapios2.h
 (286-tauglich), OS2NTEST, DOSCALLS DosCWait/DosQ/SetFileInfo ohne
 Pfadtabelle (ersetzt (127) weitgehend).
-(129) GUI-Teil erledigt 22.12.2026, os2/ mit (124) – main 9f006623 + 60bf732a (21.12.2026): eine Fehlertabelle
+(129) erledigt 22.12.2026 – main 9f006623 + 60bf732a (21.12.2026): eine Fehlertabelle
 FAPI -> DOS/OS/2 in include/fapi_err.h (FAPI_ERRCODE, FAPI_ERRCODE_ALT;
 FAPI_OS2ERR in fapi_abi.h ist jetzt FAPI_ERRCODE(.., FERR_OS2)), benutzt
 von os2/os2lib.c, kernel/dem.c (errmap) und gui/krnl.c (derr, Win16
@@ -1609,6 +1609,7 @@ Was zu einer späteren Version gehört, nicht vorziehen, sondern nachfragen.
 | Dokument | Inhalt |
 |---|---|
 | `docs/VERSIONEN.md` | Rückporte aus 6.x (Teile 1–7), 5.2–5.6, Zweige, Meilensteine |
+| `docs/OS2-1X.md` | OS/2-1.x-Schicht (5.7): `os2/`, `tools/os2stubs.py`, `tests/os2/`; Abweichungen von `main` am Anfang |
 | `docs/KOMPATBOX.md` | Kompatibilitätsbox (5.1): Real-Mode-Ausflug, Redirector, Speicher, MS-DOS-Abbilder, Box-Ende |
 | `docs/KERNEL.md` | Treiber mit Interrupt, 287, Pfad-Regeln |
 | `docs/DATEISYSTEME.md` | Cache, CHKDSK/FORMAT, lange Namen, Joliet, JOIN |

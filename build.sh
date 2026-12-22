@@ -185,7 +185,7 @@ ALINK="option quiet format dos option nodefaultlibs \
 ARCAPPS="gzip gunzip tar zip unzip"
 LZHAPPS="unarj unzoo unlha lha arj zoo"        # ARJ/ZOO/LHA (lzh.c, lzhenc.c)
 GUIAPPS="gtest progman winfile notepad clock calc sysinfo control farben taskmgr druckman winhelp regedit klangrec cdspiel media"                # Programme der Oberflaeche (5.6, atgui.o, mkfx --gui)
-UTILAPPS="$ARCAPPS $LZHAPPS 7zdec 7za cat attrib move deltree tree label choice sort fc xcopy format sys edit mode mtest grafik fputest fpt fdisk diskcopy subst join ansi fm diskcomp comp replace expand compress cut head tail wc uniq tr strings md5sum sha1sum hexdump xxd dmesg fragtest semtest shrtest nptest ipctest play mixer undel scandisk msd print defrag taskman rbox convert eject aweload cdplay devload loop packdisk mkdosimg ping ipconfig nslookup nc netstat firewall wget ftp telnet sntp smbcli net net1 kinit klist kdestroy domjoin logon gpupdate hostname regsrv reg setup diff patch where du df touch tee xargs seq sleep timeout base64 sha256sum sed hexedit whois dig free uname at ps kill pstree top uptime tracert arp route curl backup restore $GUIAPPS corefont"
+UTILAPPS="$ARCAPPS $LZHAPPS 7zdec 7za cat attrib move deltree tree label choice sort fc xcopy format sys edit mode mtest grafik fputest fpt fdisk diskcopy subst join ansi fm diskcomp comp replace expand compress cut head tail wc uniq tr strings md5sum sha1sum hexdump xxd dmesg fragtest semtest shrtest nptest ipctest os2ntest play mixer undel scandisk msd print defrag taskman rbox convert eject aweload cdplay devload loop packdisk mkdosimg ping ipconfig nslookup nc netstat firewall wget ftp telnet sntp smbcli net net1 kinit klist kdestroy domjoin logon gpupdate hostname regsrv reg setup diff patch where du df touch tee xargs seq sleep timeout base64 sha256sum sed hexedit whois dig free uname at ps kill pstree top uptime tracert arp route curl backup restore $GUIAPPS corefont"
 wcc $CFLAGS -fo=$B/util.o apps/util.c
 # Programme der Oberflaeche: eigene Schnittstelle zu GUI.EXE (docs/GUI-NATIV.md)
 python3 tools/mknative.py gui/native.txt gui $B
@@ -408,6 +408,31 @@ osf_app() {     # osf_app NAME VERZ "EXPORTE" [CFLAGS]
 }
 osf_app cardfile cardfile "WNDPROC FILEOPENDLGPROC SEARCHDLGPROC ADDDLGPROC INDEXDLGPROC ABOUTDLGPROC"
 osf_app reversi reversi "WNDPROC DPPRODINFO DPEVE"
+# OS/2-1.x-Schicht (docs/OS2-1X.md): DLLs wie bei OS/2 1.x, ein NE-Modul
+# je DLL mit eigenen Daten je Prozess (manyautodata = MULTIPLEDATA);
+# fehlende Funktionen als Stummel aus tools/os2stubs.py
+O2FLAGS="-q -bt=os2 -ms -zu -2 -s -zl -zls -zp1 -os -wx -we -i=$B"
+wcc $O2FLAGS -fo=$B/os2lib.o os2/os2lib.c
+O2DLLS=""
+for o2m in doscalls viocalls kbdcalls moucalls nls msg quecalls sesmgr; do
+    o2M=$(echo $o2m | tr a-z A-Z)
+    wcc $O2FLAGS -fo=$B/os2_$o2m.o os2/$o2m.c
+    o2src=os2/$o2m.c; o2obj=$B/os2_$o2m.o
+    if [ $o2m = doscalls ]; then        # Stufe 4: Threads, Signale, Semaphoren ...
+        wcc $O2FLAGS -fo=$B/os2_dosproc.o os2/dosproc.c
+        o2src=$o2src,os2/dosproc.c; o2obj=$o2obj,$B/os2_dosproc.o
+    fi
+    python3 tools/os2stubs.py $o2M os2/ordinals.txt $o2src $B/os2_${o2m}_s.asm $B/os2_$o2m.exp
+    nasm -f obj -o $B/os2_${o2m}_s.o $B/os2_${o2m}_s.asm
+    wlink option quiet format os2 dll name $B/$o2m.dll \
+          option manyautodata, nodefaultlibs, modname=$o2M \
+          file $o2obj,$B/os2_${o2m}_s.o,$B/os2lib.o @$B/os2_$o2m.exp
+    O2DLLS="$O2DLLS  $B/$o2m.dll $o2M.DLL"
+done
+# Pruefprogramm mit dem OS/2-1.x-Laufzeitsystem von Watcom (tests/os2)
+wcl -q -bt=os2 -l=os2 -i=$WATCOM/h/os21x -fo=$B/os2test.o -fe=$B/os2test.exe tests/os2/os2test.c
+wcl -q -bt=os2 -l=os2 -i=$WATCOM/h/os21x -fo=$B/clibtest.o -fe=$B/clibtest.exe tests/os2/clibtest.c
+wcl -q -s -bt=os2 -l=os2 -i=$WATCOM/h/os21x -fo=$B/os2thr.o -fe=$B/os2thr.exe tests/os2/os2thr.c
 # Test-AVI fuer MCI avivideo (MMTEST AVI, Medienwiedergabe; eigenes Bild
 # und eigener Ton, MS Video 1 - docs/MULTIMEDIA.md Stufe 4)
 python3 tools/mkavi.py $B/avitest.avi
@@ -615,6 +640,8 @@ add_extra "$B/task_klangrec.exe KLANGREC.EXE  $B/task_cdspiel.exe CDSPIEL.EXE  $
 # (MIT, gwbasic/README.txt) fuer die Kompatibilitaetsbox (122)
 add_extra "$B/cardfile.exe CARDFILE.EXE  $B/reversi.exe REVERSI.EXE" "DOS/"
 add_extra "gwbasic/GWBASIC.EXE GWBASIC.EXE  gwbasic/LICENSE GWBASIC.LIC" "DOS/MDOS/"
+# OS/2-1.x-Schicht (Rueckport main 6.7, Merkliste (124)-(128))
+add_extra "$O2DLLS" "DOS/SYSTEM/"
 TARGET="-i $IMG" TO="::" copy_files
 # Diskette 1 laedt HPFS.IFS: HPFS-Partitionen bekommen beim Start von
 # Diskette ihre Buchstaben in Plattenreihenfolge (wie main 6.6,
@@ -697,6 +724,9 @@ while [ $# -gt 0 ]; do mcopy -o "$1" "c:$2"; shift 2; done
 # Test-AVIs fuer MCI avivideo (MMTEST AVI, Medienwiedergabe), nur Platte
 mcopy -o $B/avitest.avi c:DEMO/AVITEST.AVI
 mcopy -o $B/cvtest.avi c:DEMO/CVTEST.AVI
+# Pruefprogramme der OS/2-1.x-Schicht, nur Platte
+for f in os2test clibtest os2thr; do mcopy -o $B/$f.exe c:DEMO/$(echo $f | tr a-z A-Z).EXE; done
+mcopy -o $B/task_os2ntest.exe c:DEMO/OS2NTEST.EXE
 mdir -a c: | sed 's/^/  /'
 mdir c:DOS | sed 's/^/  /'
 # Startplatte mit HPFS (Rueckport 6.6): derselbe Inhalt, Bootblock boot/hpfsboot.asm

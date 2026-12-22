@@ -56,7 +56,12 @@ CAT und `\DOS\LINUX.MAC`. 5.2 steht im Zweig `5.2` (`v5.2`), 5.1 in `5.1`,
   DosLoadModule/DosGetProcAddr und FAPI_SEGCTL für den Lader der GUI
   (INT n aus Ring 3 an einen eigenen Handler über den #GP des 286; seit
   16.12.2026 auch Laden bei Bedarf, Ausnahme-Handler, Selektoren).
-  Höchstens 6 DLLs zugleich (Tabelle 25 KB, erst beim ersten NE-Programm).
+  Höchstens 8 DLLs zugleich (Tabelle 32 KB, erst mit der ersten DLL).
+- OS/2-1.x-Schicht (5.7, aus 6.7): Textprogramme für OS/2 1.x und
+  gebundene Programme (Family API) laufen nativ, die Bibliotheken
+  DOSCALLS, VIOCALLS, KBDCALLS, MOUCALLS, NLS, MSG, QUECALLS und SESMGR
+  liegen in `\DOS\SYSTEM`. Ohne Threads und ohne Presentation Manager
+  (`docs/OS2-1X.md`).
 - Grafische Oberfläche (5.6, aus 6.5): `GUI` startet den Server mit
   640×480 und der Shell „Programme“ – mit 256 Farben auf ET4000 (auch
   W32) und Cirrus (der Kernel stellt die Karte selbst ein, Modus
