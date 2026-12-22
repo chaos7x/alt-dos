@@ -862,7 +862,7 @@ für a <= 35, b <= 31), Aufruf am Ende von `ex_build`. Reiner GUI-Code,
 286-tauglich; mit dem nächsten gui/-Abgleich. Prüfen: RUNALL wie main
 (R_MF 0, R_GDI 20 ungeklärt, nur Ringe).
 
-(107) AVI-Wiedergabe, MCI avivideo, Medienwiedergabe (main ac738e8,
+(107) erledigt 22.12.2026 (Rückport aus 6.6, MMTEST AVI/V in QEMU 0 Fehler) – AVI-Wiedergabe, MCI avivideo, Medienwiedergabe (main ac738e8,
 18.12.2026, Entscheidung des Nutzers: Multimedia auch in 5.6): neu
 gui/avi.c (GX), apps/task_media.c (MEDIA.EXE, GUIAPPS, Diskette 5),
 tools/mkavi.py (AVITEST.AVI nur auf die Platte), MMTEST AVI/P; Aenderungen
@@ -874,18 +874,18 @@ wie KLANGREC) - pruefen, ob der Ton auf dem 286 reicht (sonst Vorrat
 groesser). mm_lkfree/mm_lkback sind ohne Thread wirkungslos. Pruefen:
 MMTEST AVI im SCAT (scata, SB16), RUNALL wie main.
 
-(108) PROGMAN sichert bei WM_ENDSESSION (main 53f8cfc, 18.12.2026, vom
+(108) erledigt 22.12.2026 – PROGMAN sichert bei WM_ENDSESSION (main 53f8cfc, 18.12.2026, vom
 Nutzer gemeldet): Lage/Größe der Gruppen gingen bei Ende über
 Strg+Alt+Entf, TASKMGR /Q oder ExitWindows verloren. Nur
 apps/task_progman.c (ein `case`), reine Programmlogik, 286-tauglich.
 Prüfen: Nebeneinander, Strg+Alt+Entf -> Herunterfahren, PROGRAMM.INI.
 
-(109) GetKeyState nach Menüwahl (main, 18.12.2026): `kmsg_sync()` in
+(109) erledigt 22.12.2026 – GetKeyState nach Menüwahl (main, 18.12.2026): `kmsg_sync()` in
 gui/user.c, Aufruf in gui/menu.c vor WM_COMMAND (menu_track,
 TrackPopupMenu), Deklaration gui/gui.h. Reiner GUI-Code, 286-tauglich.
 Prüfen: Datei, Umschalt+B gehalten -> kein Dialog, PROGRAMM.INI.
 
-(109) Audio-CD neben leerer Wechselplatte (main 0f4b8e8 + e037c6c,
+(109) erledigt 22.12.2026 (ohne dem.c, gibt es auf 5.x nicht) – Audio-CD neben leerer Wechselplatte (main 0f4b8e8 + e037c6c,
 18.12.2026, vom Nutzer am P3B-F mit ZIP und AIC7XXX gemeldet): Der
 CD-Spieler nahm die leere ZIP (meldete „nicht bereit“) für das
 CD-Laufwerk. Kernel: FAPI_CDAUDIO lehnt Laufwerke mit Blockgröße
@@ -895,13 +895,13 @@ dem.c `dem_cd_size` meldet 0 statt FFFFFFFFh (Datei-Manager zeigte
 Hinweis „Keine Dateien auf dieser CD (Audio-CD?)“. Prüfen: SCAT scata
 mit leerem Wechselträger vor der CD, CDPLAY ohne Laufwerk, WINFILE.
 
-(110) IDE.SYS: ATAPI mit Status 00h nach dem Reset (main d6b5164,
+(110) erledigt 22.12.2026 – IDE.SYS: ATAPI mit Status 00h nach dem Reset (main d6b5164,
 18.12.2026): Paketgeräte löschen DRDY (ATA-4), `probe` hielt Status 00h
 für „kein Gerät“ (86Box `ide_isa` fand das CD nicht). Jetzt bei 00h
 Signatur 14h/EBh prüfen und direkt zu IDENTIFY PACKET (Marke `atapi`).
 Nur drivers/ide.c, 286-tauglich. Prüfen: SCAT mit ATAPI-CD am IDE.
 
-(111) Cinepak + schneller Weg für 24-Bit-DIBs (main 4c37e1e, 18.12.2026):
+(111) erledigt 22.12.2026 – Cinepak + schneller Weg für 24-Bit-DIBs (main 4c37e1e, 18.12.2026):
 gui/avi.c `d_cvid` (Codebücher in eigenem Segment 48 KB, `cvsel`),
 gui/gdi.c `dib_rowfast` mit 24 Bit + `rgb2c`-Speicher 1024 Plätze
 (`RCN`, fern), tools/mkavi.py `--cvid` -> CVTEST.AVI (nur Platte),
@@ -909,13 +909,13 @@ MMTEST AVI/T. Reiner GUI-Code, 286-tauglich (keine 32-Bit-Rechnung außer
 DWORD-Masken). Auf dem 286 langsam erwartet (jedes Bild wird dekodiert);
 prüfen: MMTEST AVI im SCAT, RUNALL.
 
-(112) MSVIDEO als eingebautes Modul (main 9c27943, 18.12.2026): neu
+(112) erledigt 22.12.2026 – MSVIDEO als eingebautes Modul (main 9c27943, 18.12.2026): neu
 gui/msvideo.c (GX), MSVIDEO-Zeilen in gui/ordinals.txt, `MSVIDEO` in
 tools/mkexp.py MODS (hinten), exports.c `vfw_native` (MSVIDEO.DLL im
 Suchweg geht vor), build.sh GXFILES/Linkliste, MMTEST V. Reiner GUI-Code,
 286-tauglich. Prüfen: MMTEST V, RUNALL.
 
-(110) ATDOS.SYS am Stück (main 31d2244, 18.12.2026, Wunsch des Nutzers
+(110) erledigt 22.12.2026 (FAT und HPFS) – ATDOS.SYS am Stück (main 31d2244, 18.12.2026, Wunsch des Nutzers
 wie OS/2 OS2KRNL): SYS `cp_kernel` (alte Datei löschen, DosNewSize auf
 volle Größe, dann Daten); Kernel `ifs_setsize` ruft bei leerer Datei
 `fat_prealloc` (fat.c, Belegungszeiger auf freien Lauf) bzw.
@@ -926,7 +926,7 @@ ATDOS.SYS, `SYS A: C:` -> ein Bereich (tools/hpfsck.py); FAT16 mit
 Lücken -> mshowfat ein Lauf. Der HPFS-Zählfehler (9. Bereich) ist auf
 5.x schon behoben (b45acb6).
 
-(111) Kernel-Tabellen erst bei Bedarf (main dc88fbc, 18.12.2026,
+(111) erledigt 22.12.2026 (nur Zwischenablage; Cache-Segmente und cdra.c gibt es auf 5.x nicht) – Kernel-Tabellen erst bei Bedarf (main dc88fbc, 18.12.2026,
 Freigabe des Nutzers, docs/OPTIMIERUNG.md A6): Zwischenablage (16 KB)
 erst beim ersten Kopieren (`clip_init` aus `vio_open`/`vio_mou_reg` in
 `sel_finish` und `vio_clip_put`, kernel/vio.c) – gilt auch hier. Die
@@ -934,12 +934,12 @@ beiden anderen Teile nur, wenn 5.x den Code hat: Cache-Einträge
 segmentweise mit dem Cache (`bc_seg_add`, `bc_nmax`), CD-Vorauslesepuffer
 (kernel/cdra.c) erst nach dem ersten gelesenen Block, unter 4 MB 16 KB.
 286-tauglich. Prüfen: MEM vorher/nachher, Kopieren mit Maus und EDIT.
-(112) Access-2.0: Feld nach Auswahl aus der Aufklappliste leer (main
+(112) erledigt 22.12.2026 – Access-2.0: Feld nach Auswahl aus der Aufklappliste leer (main
 5f9d59f, 18.12.2026, vom Nutzer gemeldet; setzt (99) voraus):
 gui/user.c `sw_nored` – SetWindowPos mit SWP_NOREDRAW lässt ShowWindow
 beim Zeigen/Verstecken nichts ungültig machen; Test R_MSG
 „USER.Expose.nr.*“ samt Soll. Reine C-Logik, 286-tauglich.
-(113) Access-2.0: Klick aktiviert erst nach WM_MOUSEACTIVATE (main
+(113) erledigt 22.12.2026 – Access-2.0: Klick aktiviert erst nach WM_MOUSEACTIVATE (main
 681bb45, 18.12.2026, vom Nutzer gemeldet; setzt (99) und (112) voraus):
 gui/user.c `mc_act` – Hauptschleife aktiviert bei Klicks in den
 Arbeitsbereich von Win16-Fenstern nicht mehr selbst, `click_notify`
@@ -949,7 +949,7 @@ R_MSG „USER.Durch.Auswahl.*“ samt Soll. Reine C-Logik, 286-tauglich.
 86e453d, 18.12.2026): entfällt auf 5.x – keine V86-Boxen und kein
 ATDOSCM. Nur falls die Kompatibilitätsbox je Netz bekommt: DH_NETTAP
 (kernel/net.c) als Vorlage. Nichts zu tun.
-(114) Doppelklick nach dem Zeitpunkt des Klicks (main a12dce3 Kernel,
+(114) erledigt 22.12.2026 (ohne v86.c) – Doppelklick nach dem Zeitpunkt des Klicks (main a12dce3 Kernel,
 ce1cada GUI, 18.12.2026, vom Nutzer gemeldet: Fenster sprang beim
 Verschieben auf Vollbild): kernel/vio.c `struct mouev` mit Takt `t`,
 `vio_mou_read` 10 Byte (Puffer in kernel.c/v86.c), MouReadEvent
@@ -959,7 +959,7 @@ Systemfeld, MSG.time) und `mv_req` in `user_get_msg` gleich erledigen.
 Auf 5.x kein v86.c-Teil, falls dort kein `kf_vio_mou_read`. Kernel und
 GUI getrennt übernehmen; 286-tauglich. Prüfen: Programm, das nach
 einem Klick beschäftigt ist, Titel anklicken und kurz danach ziehen.
-(115) Maus im Fenster einer Textsitzung (main 833ffb5, 18.12.2026, vom
+(115) entfällt 22.12.2026 (5.x hat kein CONHOST mehr, 3e6655d) – Maus im Fenster einer Textsitzung (main 833ffb5, 18.12.2026, vom
 Nutzer gemeldet: MSD in DOS-Box und CMD-Fenster ohne Maus, im Vollbild
 mit): FAPI_VIOWIN `VW_MOUSE` (5) in include/fapi_abi.h, kernel/vio.c
 `vio_wmouse` + `wm_s`/`wm_br`/`wm_bc`/`wm_dx`/`wm_dy` (vio_mou_pos merkt
@@ -975,7 +975,7 @@ dann apps/atgui.c/h (`GuiSetHotKey`, `GuiExecDir`, WM_HOTKEY) und
 apps/task_progman.c (.GRP-Import, [Restrictions], Eigenschaftsdialog,
 Autostart; DGROUP 52 KB). Reiner 286-Code. Prüfen: PROGMAN.INI mit
 .GRP im Windows-Verzeichnis, erster Start, Strg+Alt+Taste, EditLevel=2.
-(117) Setup-CD wie NT/2000 (main 924fd54, 21.12.2026): boot/cdboot.asm
+(117) erledigt 22.12.2026 (QEMU: CD auf leere Platte bis zum Start von Platte) – Setup-CD wie NT/2000 (main 924fd54, 21.12.2026): boot/cdboot.asm
 (El Torito ohne Emulation, ISO 9660 als Micro-FSD bei B200h, ist schon
 286-Code), kernel/preload.c `boot_mufs` 4 (Ersatz-BPB "CD" bei Byte 54,
 ISO9660.IFS vorladen), kernel.c find_boot_vol (PVD Byte 80/821), kein
@@ -991,7 +991,7 @@ mmtest-Block, HDDOS5 (und WITH_GUI=0-Liste), apps/task_progman.c
 Standardgruppen (Kartei/Paintbrush in Zubehör, Gruppe Spiele). Win16-
 Code mit -2, läuft auf dem 286 ohne Änderung. Prüfen: die vier Programme
 aus dem Programm-Manager starten, Kartei speichern.
-(119) Access 2.0: CS_SAVEBITS, Menü, Nachrichten an zerstörte Fenster
+(119) erledigt 22.12.2026 (samt 9bdb0dc, 1c4eb70, 3b3fe75, 948e10b) – Access 2.0: CS_SAVEBITS, Menü, Nachrichten an zerstörte Fenster
 (main c2ecca4, 21.12.2026): gui/user.c `sb_cls`/`sb_chk`/`erase_now`,
 Sichern beim Zeigen, Zurückstellen beim Verstecken, `vis_all` in
 expose/paint_win, `user_get_msg` überspringt Nachrichten an zerstörte
@@ -1046,7 +1046,7 @@ Abweichung.
 (GWBASIC.EXE, LICENSE, README.txt), tools/gwbasic.sh, build.sh HDMDOS5
 auf Diskette 5 bzw. \DOS\MDOS der Platte. 8086-Code, läuft auch in der
 5.x-Box. Prüfen: GWBASIC in der Box, Datei schreiben, SYSTEM.
-(123) FX-Vertreter stellt den Aufruf des Kunden zurück, bis seine
+(123) erledigt 22.12.2026 – FX-Vertreter stellt den Aufruf des Kunden zurück, bis seine
 Fernprozedur fertig ist (main 08fba1a, 21.12.2026, Office-Setup hing
 bei „Setup aktualisiert Ihr System“): gui/gsrv.c px_wait mit hold,
 px_proc merkt incall, px_batch zählt incall. Reiner GUI-Code (-2).
@@ -1097,12 +1097,12 @@ tools/nkcheck.py in build.sh; os2/, kernel/dem.c, redir.c (auf 5.x nur,
 soweit vorhanden) und gui/*.c umbenannt (gui.h bindet natapi.h ein,
 os2/nls.c FAPI_FAILED als Brücke für apps/country.h). Reine Namen,
 286-tauglich; auf main bytegleich. Doku docs/NATIVE-API-6X.md.
-(131) main 49fc6c91 (21.12.2026): MOVE.EXE mit Platzhaltern in ein
+(131) erledigt 22.12.2026 – main 49fc6c91 (21.12.2026): MOVE.EXE mit Platzhaltern in ein
 Verzeichnis mit gleich langem Pfad (`MOVE C:\Z1\*.DAT C:\Z2`) meldete
 „Datei nicht gefunden“ – `same(sdir, to)` statt Längenvergleich, gleiche
 Zeile in apps/task_move.c. (e643e717, DIR/DEL in der Box, betrifft nur
 ATDOSCM.SYS, nicht 5.x.)
-(132) main c301732d (21.12.2026): SETUP behält `DEVICE=MOUSE.SYS` immer
+(132) erledigt 22.12.2026 – main c301732d (21.12.2026): SETUP behält `DEVICE=MOUSE.SYS` immer
 (`drv_on` C_MAUS -> 2, `hw_names` zeigt sie nur, wenn geladen) und
 MOUSE.SYS nennt beim Fehlschlag die COM-Ports (`com_seen`). 286-tauglich.
 (133) main 7b8be76c (22.12.2026): CMD sucht `.COM` vor `.EXE`, `.CMD`,
@@ -1117,29 +1117,41 @@ Warten `klock` abgibt; load_image teilt den Code, bevor es für die Daten
 schläft (Benutzer kann enden, `code_pin`), und hält SCRATCH über den
 Schlaf. d5d865a1 (XMS/EMS mit Auslagerung) betrifft nur die Box auf 6.x.
 
-(135) PROGMAN merkt die normale Lage der Gruppen laufend (main 63a62808,
+(135) erledigt 22.12.2026 – PROGMAN merkt die normale Lage der Gruppen laufend (main 63a62808,
 22.12.2026, vom Nutzer gemeldet): `grp_rect()` bei WM_SIZE/WM_MOVE,
 Zustand 2 = vergrößert; vorher verlor eine Gruppe, die beim Sichern
 Symbol war, ihre Größe. Nur apps/task_progman.c, mit (108). Prüfen:
 Nebeneinander, Gruppe zum Symbol, Herunterfahren, PROGRAMM.INI.
 
-(136) Größenpfeil der Maus blieb in FX-Programmen stehen (main 35cde724,
+(136) erledigt 22.12.2026 – Größenpfeil der Maus blieb in FX-Programmen stehen (main 35cde724,
 22.12.2026, vom Nutzer gemeldet): Klassen der FX-Programme bekommen den
 Pfeil (RegisterClass), Vorgabezeiger für sie über `cur_pending` statt
 direkt in `cur_req`. Nur gui/user.c.
 
-(137) MCI-Alias und Gerätename je Programm wie unter Windows (main
+(137) erledigt 22.12.2026 – MCI-Alias und Gerätename je Programm wie unter Windows (main
 6d71fc8, 6.6 c78b454, 22.12.2026, vom Nutzer gemeldet: zweite
 Medienwiedergabe „Der Alias wird schon benutzt“): `m_open` prüft
 doppelte Aliase nur im eigenen Task, `mciGetDeviceID` findet nur eigene
 Geräte (gui/mci.c); MEDIA.EXE erklärt MCIERR_DEVICE_OPEN
 (apps/task_media.c).
 
-(138) Oberfläche neben einem Video bedienbar (main 51cc1cd, 6.6 938c5f0,
+(138) erledigt 22.12.2026 – Oberfläche neben einem Video bedienbar (main 51cc1cd, 6.6 938c5f0,
 22.12.2026, vom Nutzer gemeldet): `av_tick` dekodiert je Durchlauf ein
 Bild und zeichnet beim Ziel bzw. alle 250 ms; `mm_pump_b(busy)` lässt
 das Video neben laufenden Programmen höchstens alle 50 ms dran
 (gui/avi.c, gui/mmsystem.c, gui/main.c, gui/gui.h).
+
+(139) erledigt 22.12.2026 – Rückport des Zweigs `6.6` bis 938c5f0
+(Wunsch des Nutzers, 22.12.2026: „alles Relevante von 6.6“): dazu ohne
+eigene Nummer SETUP schreibt Startcode in einen leeren MBR
+(6.6 12c3f25) und setzt die Zielpartition aktiv (6.6 c2f1dc6),
+CONFIG.SYS-Kopf mit `@VERSION@` (tools/mkhw.py, 6.6 52dccd0). Nicht
+übernommen: 9e40ad4 (SUBST/JOIN bei Bedarf, siehe (112) oben – 5.x
+legt Pfade und Pipe-Tabelle anders ab), 80bab7f (Startstapel; 5.x hat
+kein Stapelfenster – beim CD-Start in QEMU gemessen: von `kstack` 818 der
+1.024 Byte nie berührt, `boot_f5` 0), 9546b70
+(Auslagerung mit Boxen, siehe (134)), VNE2000 und alles zu ATDOSCM.
+audio.c liegt dafür in KTEXT3 (KTEXT2 war um 4 Byte zu voll).
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push

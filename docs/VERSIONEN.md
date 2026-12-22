@@ -1030,3 +1030,41 @@ ext-/exFAT-Punkte, Entscheidung des Nutzers):
 - Geprüft in 86Box SCAT (gw286ct, 287XL, AHA-154xC mit Audio-CD, SB16,
   8 MB): Start ohne Lesefehler, CDPLAY mit Inhaltsliste und Spur 2,
   CD-Spieler in der GUI spielt, KLANGREC nimmt 6 s auf und spielt sie ab.
+
+Nachgezogen aus `6.6` (22.12.2026, Wunsch des Nutzers: „alles Relevante
+von 6.6“; Zweig `6.6` bis 938c5f0, Merkliste (107)–(139)):
+- **Video**: AVI-Wiedergabe über MCI `avivideo` (MS Video 1, Cinepak),
+  MSVIDEO eingebaut, Medienwiedergabe MEDIA.EXE (Diskette 4), Alias je
+  Programm, Oberfläche neben dem Video bedienbar; Test-AVIs nur auf der
+  Platte (`\DEMO\AVITEST.AVI`, `CVTEST.AVI`).
+- **Setup-CD** wie NT/2000 (`atdos-cd.iso`, El Torito ohne Emulation,
+  `boot/cdboot.asm`): alle Disketten auf einer CD; der SCAT startet nicht
+  von CD, dort SETUP von Diskette 1. SETUP schreibt Startcode in einen
+  leeren MBR, setzt die Zielpartition aktiv und behält `MOUSE.SYS`.
+- **Kernel**: SYS schreibt ATDOS.SYS am Stück (FAT, HPFS), Mausereignisse
+  mit Zeitpunkt (`MOU_TIME`, Doppelklick), IDE.SYS erkennt ATAPI mit
+  Status 00h, CD-Audio lehnt Wechselplatten ab, Zwischenablage erst beim
+  ersten Kopieren. `audio.c` liegt jetzt in KTEXT3 (KTEXT2 war voll).
+- **Oberfläche**: Access-2.0-Funde (CS_SAVEBITS, Menü, Symbolleiste,
+  Aktivieren erst nach WM_MOUSEACTIVATE, SWP_NOREDRAW), GetKeyState nach
+  Menüwahl, Doppelklick nach dem Zeitpunkt des Klicks, Größenpfeil in
+  FX-Programmen, Kinder schneiden nur im Arbeitsbereich, FX-Vertreter
+  wartet auf seine Fernprozedur (Office-Setup), PROGMAN sichert beim
+  Herunterfahren und merkt die Lage laufend; MOVE mit Platzhaltern;
+  CONFIG.SYS-Kopf mit der Nummer aus `VERSION`.
+- Funde dabei (86Box SCAT): CD-Abfragen (FAPI_CDAUDIO) legten ihre
+  Antwort in DMABUF, der Kernel hielt dort aber noch den zuletzt
+  gelesenen Sektor für gültig – Dateien, die ein Programm neben dem
+  CD-Spieler schrieb, bekamen am Anfang jedes Sektors 16 Byte Müll.
+  `blk_cmd` vergisst den Sektor jetzt (`lc_dev`). Ohne Tonthread fütterte
+  nur die Hauptschleife den Ton nach, der kleine Vorrat lief beim
+  Dekodieren eines Bildes leer: MCI waveaudio und AVI-Ton nehmen dann
+  den großen Puffer (2-s-Film auf dem 286 in 5,5 statt 13 s, Cinepak 30
+  Bilder 21 statt 54 s – Video braucht eigentlich einen 386, wie VfW).
+- Geprüft: QEMU (Setup-CD auf leere 40-MB-Platte bis zum Start von
+  Platte, MMTEST AVI/V 0 Fehler, RUNALL 42 ungeklärt wie bisher) und
+  86Box SCAT (286/25, 8 MB, IDE-Platte, AHA-154xC mit Audio-CD, SB16:
+  Start, MMTEST AVI spielt, MMTEST C mit sauberer Protokolldatei).
+- Nicht übernommen: SUBST/JOIN-Pfade bei Bedarf (5.x legt sie anders
+  ab), Startstapel 4 KB (5.x braucht beim CD-Start nur ~200 Byte),
+  Auslagerung mit Boxen, VNE2000 und ATDOSCM (keine V86-Boxen).
