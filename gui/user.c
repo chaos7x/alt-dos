@@ -5778,30 +5778,6 @@ BOOL API IntersectRect(LPRECT d, const RECT FAR *a, const RECT FAR *b)
 LPSTR API AnsiNext(LPCSTR s) { return (LPSTR)(*s ? s + 1 : s); }
 LPSTR API AnsiPrev(LPCSTR a, LPCSTR s) { return (LPSTR)(s > a ? s - 1 : a); }
 
-short API LoadString(WORD hinst, WORD id, LPSTR buf, short n)
-{
-    int m = mod_of_inst(hinst);
-    DWORD r;
-    WORD sel, o = 0, k;
-    BYTE FAR *p;
-    if (n <= 0)
-        return 0;
-    buf[0] = 0;
-    r = w16_res_find(m, MKFP(0, 6), MKFP(0, (id >> 4) + 1));
-    if (!r || !(sel = w16_res_load(m, r)))
-        return 0;
-    p = MKFP(sel, 0);
-    for (k = 0; k < (id & 15); k++)
-        o += p[o] + 1;
-    k = p[o];
-    if (k > n - 1)
-        k = n - 1;
-    fmemcpy(buf, p + o + 1, k);
-    buf[k] = 0;
-    seg_del(sel);
-    return k;
-}
-
 /* ---- MessageBox ----------------------------------------------------- */
 static short mb_result;
 static LONG WPROC mb_proc(HWND h, WORD m, WORD wp, DWORD lp)

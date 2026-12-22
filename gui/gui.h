@@ -236,6 +236,8 @@ extern WORD   ld_dlen;
 void  lib_release(int m);                        /* krnl.c: wie FreeLibrary */
 int   w16_load(LPCSTR path);                     /* -> Modul 0.. oder -1 */
 void  w16_free(int m);
+void ls_drop(DWORD id);                 /* user2.c, Block von LoadString */
+int w16_selfload(DWORD id);
 DWORD w16_res_find(int m, LPCSTR type, LPCSTR name);  /* Lage<<?: s.u. */
 WORD  w16_res_load(int m, DWORD id);             /* -> Selektor */
 DWORD w16_res_size(DWORD id);

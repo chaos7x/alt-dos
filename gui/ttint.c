@@ -48,7 +48,7 @@ struct tih {
     WORD  nfdef, nidef, nstor, ncvt, nstack, ntw, ngz, nfpgm, nprep;
     struct gst g, gdef;
     long  fdotp;                        /* fv . pv (2.14)               */
-    struct zs z[2], FAR *z0, FAR *z1, FAR *z2;
+    struct zs z[2], *z0, *z1, *z2;
     /* Ausfuehrung */
     BYTE FAR *gcode;                    /* Glyphenbefehle (Puffer ttf.c) */
     WORD  gnc;                          /* Glyphe: Zahl der Konturen    */
@@ -62,8 +62,20 @@ struct tih {
 #define TY      0x10                    /*        y beruehrt            */
 #define ONC     0x01                    /* auf der Kurve                */
 
-static WORD xs0;
-#define C       ((struct tih FAR *)MKFP(xs0, 0))
+/* Der Kopf der aktuellen Schrift liegt waehrend der Arbeit in DGROUP
+   (ti_use holt ihn, ti_init schreibt ihn zurueck): im Schriftsegment
+   kostete jeder Zugriff ein Laden von ES, auf dem 286 rund 20 Takte,
+   und der Interpreter greift je Befehl zehn- bis zwanzigmal zu. Nach
+   ti_init aendert sich am Kopf nichts mehr, was bleiben muss */
+static WORD xs0;                        /* 0: ti ungueltig               */
+static struct tih ti;
+#define C       (&ti)
+static void ti_use(WORD xs)
+{
+    if (xs0 != xs)
+        fmemcpy((void FAR *)&ti, MKFP(xs, 0), sizeof(ti));
+    xs0 = xs;
+}
 #define G       (C->g)
 #define STK     ((long FAR *)MKFP(xs0, C->o_stack))
 #define CVT     ((long FAR *)MKFP(xs0, C->o_cvt))
@@ -97,19 +109,20 @@ int ti_layout(WORD xs, WORD nfpgm, WORD nprep, WORD ncvt, WORD maxpts,
     h->o_hdmx = (WORD)o;  o += 224;
     h->o_fpgm = (WORD)o;  o += nfpgm;
     h->o_prep = (WORD)o;  o += nprep;
+    xs0 = 0;                                    /* Kopf neu holen        */
     if (o > 0xFFF0UL)
         return -1;
     fmemset(MKFP(xs, sizeof(struct tih)), 0, (WORD)o - sizeof(struct tih));  /* Speicher, hdmx */
     return 0;
 }
-BYTE FAR *ti_fpgm(WORD xs) { xs0 = xs; return (BYTE FAR *)MKFP(xs, C->o_fpgm); }
-BYTE FAR *ti_prep(WORD xs) { xs0 = xs; return (BYTE FAR *)MKFP(xs, C->o_prep); }
-BYTE FAR *ti_cvtraw(WORD xs) { xs0 = xs; return (BYTE FAR *)MKFP(xs, C->o_gz); }
-BYTE FAR *ti_hdmx(WORD xs) { xs0 = xs; return (BYTE FAR *)MKFP(xs, C->o_hdmx); }
+BYTE FAR *ti_fpgm(WORD xs) { ti_use(xs); return (BYTE FAR *)MKFP(xs, C->o_fpgm); }
+BYTE FAR *ti_prep(WORD xs) { ti_use(xs); return (BYTE FAR *)MKFP(xs, C->o_prep); }
+BYTE FAR *ti_cvtraw(WORD xs) { ti_use(xs); return (BYTE FAR *)MKFP(xs, C->o_gz); }
+BYTE FAR *ti_hdmx(WORD xs) { ti_use(xs); return (BYTE FAR *)MKFP(xs, C->o_hdmx); }
 
 static void zone_set(WORD z, WORD base, WORD n)
 {
-    struct zs FAR *q = &C->z[z];
+    struct zs *q = &C->z[z];
     q->ox = (long FAR *)MKFP(xs0, base);
     q->oy = q->ox + n;
     q->cx = q->oy + n;
@@ -131,7 +144,7 @@ static long dproj(long dx, long dy);
    kann ueber eine spaetere Rundung ein ganzes Pixel werden */
 #define SCL(v)  muldiv((v), C->scl, 0x10000L)
 static BYTE g_raw;
-static long odist(struct zs FAR *a, WORD p, struct zs FAR *b, WORD q)
+static long odist(struct zs *a, WORD p, struct zs *b, WORD q)
 {
     if (a == &C->z[0] || b == &C->z[0] || g_raw)
         return dproj(a->ox[p] - b->ox[q], a->oy[p] - b->oy[q]);
@@ -255,7 +268,7 @@ static long dproj(long dx, long dy)
 }
 
 /* Punkt entlang fv um d (gemessen entlang pv) verschieben */
-static void mvp(struct zs FAR *z, WORD p, long d, int touch)
+static void mvp(struct zs *z, WORD p, long d, int touch)
 {
     if (G.fvx) {
         z->cx[p] += (G.fvx == 0x4000 && C->fdotp == 0x4000) ? d : muldiv(d, G.fvx, C->fdotp);
@@ -353,6 +366,28 @@ static void push(long v)
     STK[C->sp++] = v;
 }
 
+/* n Bytes bzw. Worte aus dem Programm auf den Stapel */
+static void pushb(BYTE FAR *c, WORD n)
+{
+    long FAR *q = &STK[C->sp];
+    if (C->sp + n > C->nstack) { C->err = 1; return; }
+    c += C->ip;
+    C->ip += n;
+    C->sp += n;
+    for (; n; n--)
+        *q++ = *c++;
+}
+static void pushw(BYTE FAR *c, WORD n)
+{
+    long FAR *q = &STK[C->sp];
+    if (C->sp + n > C->nstack) { C->err = 1; return; }
+    c += C->ip;
+    C->ip += 2 * n;
+    C->sp += n;
+    for (; n; n--, c += 2)
+        *q++ = (short)((WORD)c[0] << 8 | c[1]);
+}
+
 static BYTE FAR *code_of(BYTE prog)
 {
     if (prog == 0) return (BYTE FAR *)MKFP(xs0, C->o_fpgm);
@@ -360,13 +395,13 @@ static BYTE FAR *code_of(BYTE prog)
     return C->gcode;
 }
 
-static int pt_ok(struct zs FAR *z, long p)
+static int pt_ok(struct zs *z, long p)
 {
     if (p < 0 || p >= (long)z->n) { C->err = 1; return 0; }
     return 1;
 }
 
-static struct zs FAR *zp(long n)
+static struct zs *zp(long n)
 {
     if (n == 0) return &C->z[0];
     if (n == 1) return &C->z[1];
@@ -405,7 +440,7 @@ static void iup_run(int xd, WORD s, WORD e, WORD t1, WORD t2)
 {
     /* wie FreeType v35: Lage gegen die Originale, Verhaeltnis aus den
        Schrifteinheiten */
-    struct zs FAR *z = &C->z[1];
+    struct zs *z = &C->z[1];
     long FAR *o = xd ? z->ox : z->oy, FAR *c = xd ? z->cx : z->cy;
     short FAR *u = xd ? z->ux : z->uy;
     WORD ra = t1, rb = t2, p;           /* Bezugspunkte nach u geordnet */
@@ -430,7 +465,7 @@ static void iup_run(int xd, WORD s, WORD e, WORD t1, WORD t2)
 }
 static void iup(int xd)
 {
-    struct zs FAR *z = &C->z[1];
+    struct zs *z = &C->z[1];
     BYTE m = xd ? TX : TY;
     WORD k, s = 0, e, p, first, last;
     for (k = 0; k < C->gnc; k++) {
@@ -493,13 +528,14 @@ static void call_f(WORD f, WORD cnt)
 /* Befehle des Programms ausfuehren; 0 gut, -1 Fehler */
 static int run(BYTE prog, WORD start, WORD end)
 {
-    BYTE FAR *c;
+    BYTE FAR *c = code_of(prog);
+    BYTE cp = prog;                             /* c gehoert zu cp       */
     C->prog = prog; C->ip = start; C->end = end; C->ctop = 0; C->err = 0;
     for (;;) {
         BYTE op;
         WORD pos;
         long a, b, d;
-        struct zs FAR *z;
+        struct zs *z;
         if (C->err || ++C->cnt > 300000UL) {
 #ifdef TIDBG
             printf("TI Fehler prog %d ip %u op %02X sp %u ctop %u\n", C->prog, C->ip, C->op, C->sp, C->ctop);
@@ -512,21 +548,21 @@ static int run(BYTE prog, WORD start, WORD end)
             C->err = 1;                         /* Funktion ohne ENDF  */
             continue;
         }
-        c = code_of(C->prog);
+        if (C->prog != cp)
+            c = code_of(cp = C->prog);
         pos = C->ip;
         op = c[C->ip++];
         C->op = op;
         if (op >= 0xB0 && op <= 0xB7) {         /* PUSHB[n]            */
-            WORD k, n = op - 0xB0 + 1;
+            WORD n = op - 0xB0 + 1;
             if (C->ip + n > C->end) return -1;
-            for (k = 0; k < n; k++) push(c[C->ip++]);
+            pushb(c, n);
             continue;
         }
         if (op >= 0xB8 && op <= 0xBF) {         /* PUSHW[n]            */
-            WORD k, n = op - 0xB8 + 1;
+            WORD n = op - 0xB8 + 1;
             if (C->ip + 2 * n > C->end) return -1;
-            for (k = 0; k < n; k++, C->ip += 2)
-                push((short)((WORD)c[C->ip] << 8 | c[C->ip + 1]));
+            pushw(c, n);
             continue;
         }
         if (op >= 0xC0) {                       /* MDRP, MIRP          */
@@ -728,7 +764,7 @@ static int run(BYTE prog, WORD start, WORD end)
         case 0x2D:                              /* ENDF                */
             if (!C->ctop) { C->err = 1; break; }
             {
-                struct frm FAR *f = &C->cs[C->ctop - 1];
+                struct frm *f = &C->cs[C->ctop - 1];
                 if (f->cnt > 1) {               /* LOOPCALL: nochmal   */
                     f->cnt--;
                     if (f->fs < C->nfdef) {
@@ -765,7 +801,7 @@ static int run(BYTE prog, WORD start, WORD end)
         case 0x32: case 0x33:                   /* SHP                 */
         case 0x34: case 0x35:                   /* SHC                 */
         case 0x36: case 0x37: {                 /* SHZ                 */
-            struct zs FAR *rz = (op & 1) ? C->z0 : C->z1;
+            struct zs *rz = (op & 1) ? C->z0 : C->z1;
             WORD rp = (op & 1) ? G.rp1 : G.rp2;
             long dx = 0, dy = 0;
             if (!pt_ok(rz, rp)) break;
@@ -883,14 +919,11 @@ static int run(BYTE prog, WORD start, WORD end)
             break;
         }
         case 0x40: case 0x41: {                 /* NPUSHB, NPUSHW      */
-            WORD k, n;
+            WORD n;
             if (C->ip >= C->end) return -1;
             n = c[C->ip++];
             if (C->ip + (op == 0x41 ? 2 * n : n) > C->end) return -1;
-            for (k = 0; k < n; k++) {
-                if (op == 0x40) push(c[C->ip++]);
-                else { push((short)((WORD)c[C->ip] << 8 | c[C->ip + 1])); C->ip += 2; }
-            }
+            if (op == 0x40) pushb(c, n); else pushw(c, n);
             break;
         }
         case 0x42: b = pop(); a = pop();        /* WS                  */
@@ -1068,11 +1101,11 @@ static int run(BYTE prog, WORD start, WORD end)
 }
 
 /* ---- Schnittstelle --------------------------------------------------- */
-int ti_init(WORD xs, WORD ppem, WORD upem)
+static int ti_setup(WORD xs, WORD ppem, WORD upem)
 {
     BYTE FAR *raw;
     WORD k;
-    xs0 = xs;
+    ti_use(xs);
     C->ppem = ppem;
     C->upem = upem;
     C->scl = muldiv((long)ppem * 64, 0x10000L, upem);
@@ -1111,6 +1144,13 @@ int ti_init(WORD xs, WORD ppem, WORD upem)
     return C->gdef.inhib ? 1 : 0;
 }
 
+int ti_init(WORD xs, WORD ppem, WORD upem)
+{
+    int rc = ti_setup(xs, ppem, upem);
+    fmemcpy(MKFP(xs, 0), (void FAR *)&ti, sizeof(ti));
+    return rc;
+}
+
 /* Glyphe hinten. Einfach (ti_glyph): x/y in Schrifteinheiten rein,
    Phantompunkte aus lsb/adv/xmin. Zusammengesetzt (ti_comp, g_raw): x/y
    schon 26.6 = die gehinteten Komponenten, pp[] die Phantompunkte des
@@ -1123,10 +1163,10 @@ int ti_glyph(WORD xs, short FAR *x, short FAR *y, BYTE FAR *fl, WORD n,
              WORD FAR *ends, WORD nc, BYTE FAR *ins, WORD ni,
              short lsb, WORD adv, short xmin, long FAR *pp)
 {
-    struct zs FAR *z;
+    struct zs *z;
     WORD k;
     int rc = 0;
-    xs0 = xs;
+    ti_use(xs);
     if (n + 2 > C->ngz)
         return -1;
     z = &C->z[1];
@@ -1189,6 +1229,6 @@ int ti_comp(WORD xs, short FAR *x, short FAR *y, BYTE FAR *fl, WORD n,
 /* Schrifteinheiten -> 26.6 mit demselben Massstab (Versatz von Komponenten) */
 long ti_scale(WORD xs, long v)
 {
-    xs0 = xs;
+    ti_use(xs);
     return SCL(v);
 }

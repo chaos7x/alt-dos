@@ -1185,3 +1185,34 @@ ist bei 564b440e eingefroren und bekommt nur noch Fehlerbehebungen
 (`cherry-pick -x`), Neues zählt zur 5.7. `VERSION` steht auf 5.7
 (`FAPI_VERSION` 0546h). Die CI baut aus `5.x` weiter die Vorabversion
 `v5.x`, aus `5.6` die Testfassung `test-5.6`.
+
+Neu in 5.7:
+
+- **Tempo auf dem 286, dritte Runde** (Auftrag des Nutzers, 22.12.2026:
+  Programmstart und TrueType „für 5.7 und 6.7“). `LoadString` behält den
+  letzten Textblock (`ls_drop` verwirft ihn beim Entladen des Moduls) –
+  NOTEPAD öffnete dafür beim Start über 40-mal seine Datei. Kleine Stücke
+  einer Schriftdatei kommen aus einem 512-Byte-Abschnitt (`f_rd`),
+  GUI.LOG schreibt zeilenweise statt stückweise. Der Hinting-Interpreter
+  hat den Kopf seiner Schrift nah (`struct tih`), Kurven rechnen mit
+  16-Bit-Gewichten (`quad`). Kernel: `try_range` prüft gemischte Bytes am
+  Stück, `lookup`/`lookup_name` laufen im selben Sektor ohne `dir_entry`.
+  In ms auf dem SCAT (286/25, 4 MB), zweite Runde -> dritte Runde:
+
+  | Messung | 16 Farben | 256 Farben | Windows |
+  |---|---|---|---|
+  | NOTEPAD starten | 777 -> 561 | 1.182 -> 967 | 396 |
+  | NOTEPAD, zweiter Start | 696 -> 487 | 752 | 301 |
+  | WRITE starten | 2.165 -> 1.728 | 2.390 -> 1.960 | 1.179 |
+  | WRITE, zweiter Start | 1.363 -> 1.095 | 1.592 | 884 |
+  | CALC starten | 1.366 -> 1.014 | 1.758 | 646 |
+  | CARDFILE starten | 962 -> 827 | 1.238 | 680 |
+  | TrueType, neue Größe | 752 -> 565 | 782 -> 595 | 261 |
+
+  Geprüft: QEMU RUNALL mit 16 und 256 Farben, alle 13 Protokolle wie
+  vorher; Bildvergleich TrueType (viele Schriften und Größen)
+  punktgleich; `try_range` gegen die alte Fassung mit 60.000
+  Zufallsfällen; 210 Dateien mit langen und kurzen Namen kopiert und
+  gelöscht, Inhalt gleich, `fsck.fat` sauber; 86Box SCAT wie oben. Der
+  Rest verteilt sich auf viele kleine Posten (Bilder und Flächen
+  zeichnen, Segmente anlegen, Hinting) – hier lohnt kein weiterer Umbau.

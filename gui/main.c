@@ -94,19 +94,27 @@ int fstrcmp(LPCSTR a, LPCSTR b)
 /* Protokoll GUI.LOG im Verzeichnis beim Start (Fehlersuche); voller Pfad,
    denn Programme wechseln das Verzeichnis (PROGMAN ins Windows-Verz.) */
 static char logpath[FAPI_CURDIRLEN + 10];
-/* je Zeile oeffnen und schliessen: nach einem Absturz steht alles drin */
+/* je Zeile oeffnen und schliessen: nach einem Absturz steht alles drin.
+   Die Stuecke einer Zeile sammelt lput bis zum Zeilenende - vorher
+   oeffnete jedes die Datei (sechsmal beim Start eines Programms) */
 static void lput(const char *s)
 {
-    WORD n = 0, h;
+    static char l[100];
+    static WORD n;
+    WORD h;
     if (logh == 0xFFFF)
         return;
-    while (s[n])
-        n++;
-    h = DosAppend(logpath);
-    if (FAPI_FAILED(h))
-        return;
-    DosWrite(h, s, n);
-    DosClose(h);
+    for (; *s; s++) {
+        l[n++] = *s;
+        if (n < sizeof(l) && *s != '\n')
+            continue;
+        h = DosAppend(logpath);
+        if (!FAPI_FAILED(h)) {
+            DosWrite(h, l, n);
+            DosClose(h);
+        }
+        n = 0;
+    }
 }
 void glog(const char *s)
 {

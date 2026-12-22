@@ -108,6 +108,13 @@ static WORD npt, nedge;
 #define ED(i)   ((short FAR *)MKFP(ws, W_ED + (i) * 8))
 
 static WORD fh = 0xFFFF;                /* offene Datei                 */
+/* Kleine Stuecke (Kopffelder, Namen, loca, hmtx) aus einem gemerkten
+   Abschnitt der offenen Datei: vorher kostete jedes Wort ein Seek und ein
+   Read, beim Einlesen der Schriften ueber 1.000 Aufrufe */
+#define FBUF    512
+static BYTE __far fb[FBUF];
+static DWORD fb_pos;
+static WORD fb_n;                       /* 0 = nichts gemerkt            */
 static BYTE fh_face = 0xFF;
 
 static WORD be16(const BYTE FAR *p) { return (WORD)p[0] << 8 | p[1]; }
@@ -125,11 +132,29 @@ static int f_open(int face)
         _lclose(fh);
     fh = _lopen(FC(face)->path, 0);
     fh_face = fh == 0xFFFF ? 0xFF : (BYTE)face;
+    fb_n = 0;
     td_ok = 0;                                  /* Verzeichnis neu lesen */
     return fh == 0xFFFF ? -1 : 0;
 }
 static int f_rd(DWORD pos, void FAR *p, WORD n)
 {
+    if (n <= 64) {
+        if (!fb_n || pos < fb_pos || pos + n > fb_pos + fb_n) {
+            fb_pos = pos & ~(DWORD)(FBUF - 1);
+            if (pos + n > fb_pos + FBUF)
+                fb_pos = pos;
+            fb_n = 0;
+            if (_llseek(fh, fb_pos, 0) != fb_pos)
+                return -1;
+            fb_n = _lread(fh, fb, FBUF);
+            if (fb_n > FBUF)                    /* Lesefehler            */
+                fb_n = 0;
+            if (pos + n > fb_pos + fb_n)
+                return -1;
+        }
+        fmemcpy(p, fb + (WORD)(pos - fb_pos), n);
+        return 0;
+    }
     if (_llseek(fh, pos, 0) != pos)
         return -1;
     return _lread(fh, p, n) == n ? 0 : -1;
@@ -1745,6 +1770,15 @@ static void edge(short x0, short y0, short x1, short y1)
     e[0] = x0; e[1] = y0; e[2] = x1; e[3] = y1;
 }
 void tt_edge(short x0, short y0, short x1, short y1) { edge(x0, y0, x1, y1); }
+/* a * x + b * c + d * y (2.12) -> ganz, zur Null hin abgeschnitten; die
+   Gewichte sind hoechstens 4096, also reichen 16x16-Bit-Produkte */
+long ml16(short a, short b);
+#pragma aux ml16 = "imul dx" parm [ax] [dx] value [dx ax] modify exact [ax dx];
+static short qpt(short a, short x, short b, short c, short d, short y)
+{
+    long v = ml16(a, x) + ml16(b, c) + ml16(d, y);
+    return v < 0 ? -(short)(-v >> 12) : (short)(v >> 12);
+}
 static void quad(short x0, short y0, short cx, short cy, short x1, short y1)
 {
     short n, i, dx = x1 - x0, dy = y1 - y0, px = x0, py = y0;
@@ -1753,9 +1787,9 @@ static void quad(short x0, short y0, short cx, short cy, short x1, short y1)
     n = (dx + dy) / 128 + 2;                    /* etwa alle 2 Punkte    */
     if (n > 12) n = 12;
     for (i = 1; i <= n; i++) {
-        long t = (long)i * 64 / n, u = 64 - t;
-        short x = (short)((u * u * x0 + 2 * u * t * cx + t * t * x1) / 4096L);
-        short y = (short)((u * u * y0 + 2 * u * t * cy + t * t * y1) / 4096L);
+        short t = i * 64 / n, u = 64 - t, a = u * u, b = 2 * u * t, c = t * t;
+        short x = qpt(a, x0, b, cx, c, x1);
+        short y = qpt(a, y0, b, cy, c, y1);
         edge(px, py, x, y);
         px = x; py = y;
     }
@@ -1830,8 +1864,10 @@ static void cross(BYTE v, short o, WORD n)
         pa = e[1 - v]; pb = e[3 - v]; qa = e[v]; qb = e[2 + v];
         lo = pa; hi = pb;
         if (lo > hi) { lo = pb; hi = pa; d = -1; }
-        r = (lo >> 6) + ((lo & 63) > 32) - o;   /* erste Mitte >= lo     */
-        r1 = (hi >> 6) + ((hi & 63) > 32) - o;  /* erste Mitte >= hi     */
+        r = ((lo + 31) >> 6) - o;               /* erste Mitte >= lo     */
+        r1 = ((hi + 31) >> 6) - o;              /* erste Mitte >= hi     */
+        if (r >= r1)                            /* trifft keine Mitte    */
+            continue;
         if (r < 0) r = 0;
         if (r1 > (short)n) r1 = (short)n;
         for (c = (o + r) * 64 + 32; r < r1; r++, c += 64) {

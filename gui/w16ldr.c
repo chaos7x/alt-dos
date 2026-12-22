@@ -1581,6 +1581,7 @@ void w16_free(int m)
     if (!w->used || --w->refs)
         return;
     th_notify(6, m + 1);                        /* NFY_DELMODULE         */
+    ls_drop(MAKELONG(0, m + 1));
     if (w->seg_sel && w->autodata)
         user_mod_free(w->seg[w->autodata - 1].sel);
     for (s = 0; w->seg_sel && s < w->nseg; s++)
@@ -1782,6 +1783,12 @@ DWORD w16_res_bymdb(int m, WORD hr)
         return 0;
     o = hr - *(WORD FAR *)MKFP(wm[m].mdb, 0x24);
     return o >= 10 && o < wm[m].res_len ? MAKELONG(o, m + 1) : 0;
+}
+
+/* Modul der Ressource laedt sich selbst: sein Lader vergibt den Speicher */
+int w16_selfload(DWORD id)
+{
+    return wm[HIWORD(id) - 1].mdb != 0;
 }
 
 WORD w16_res_load(int m, DWORD id)
