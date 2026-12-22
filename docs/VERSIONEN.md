@@ -1070,3 +1070,12 @@ von 6.6“; Zweig `6.6` bis 938c5f0, Merkliste (107)–(139)):
 - Nicht übernommen: SUBST/JOIN-Pfade bei Bedarf (5.x legt sie anders
   ab), Startstapel 4 KB (5.x braucht beim CD-Start nur ~200 Byte),
   Auslagerung mit Boxen, VNE2000 und ATDOSCM (keine V86-Boxen).
+- Fund des Nutzers (22.12.2026, Build 240.446): 286 mit 4 MB,
+  `PROTECTONLY=NO` und 800×600 mit 256 Farben – GUI meldete nur
+  „Programm nicht geladen“. Die 640 KB der DOS-Box plus das Schattenbild
+  (~470 KB) ließen ohne Auslagerungsdatei keinen Platz für die Shell.
+  Jetzt gibt GUI.EXE dann das Schattenbild ab, läuft mit 640×480 und 16
+  Farben (direkt) und sagt es in einem Hinweis (Abhilfe SWAPPATH= oder
+  PROTECTONLY=YES); geht auch das nicht, nennt die Meldung den
+  Speichermangel. 86Box SCAT 4 MB: Rückfall mit Hinweis; mit
+  `SWAPPATH=C:\SWAP 2048` startet 800×600 wie eingestellt.

@@ -5629,6 +5629,8 @@ static int gdi_setup(WORD want, WORD ww, WORD hh)
     return 0;
 }
 
+WORD gdi_bpp(void) { return BPPV; }    /* main.c: Rueckfall auf 16 Farben */
+
 /* Systemsteuerung "Anzeige" (ChangeDisplay): Modus zur Laufzeit wechseln
    (bits 4/8/16). Altes Schattenbild weg, neu einstellen; geht der Wunsch
    nicht, der alte Modus, zuletzt 640x480 mit 16 Farben. 0 = wie gewuenscht */
