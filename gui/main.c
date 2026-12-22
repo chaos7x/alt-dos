@@ -397,8 +397,14 @@ void gui_main(void)
     if (t != 0) {
         gdi_done();
         if (t == EXEC_ERR_NOMEM)
+#ifdef CPU386
             puts("GUI: zu wenig Arbeitsspeicher f\x81r die Shell. Abhilfe: Auslagerungsdatei\r\n"
                  "(SWAPPATH= in CONFIG.SYS), siehe GUI.LOG\r\n");
+#else
+            puts("GUI: zu wenig Arbeitsspeicher f\x81r die Shell. Abhilfe: Auslagerungsdatei\r\n"
+                 "(SWAPPATH= in CONFIG.SYS) oder PROTECTONLY=YES (gibt die 640 KB der\r\n"
+                 "DOS-Box frei), siehe GUI.LOG\r\n");
+#endif
         else
             puts("GUI: Programm nicht geladen (siehe GUI.LOG)\r\n");
         glogn("task_start ", t);
