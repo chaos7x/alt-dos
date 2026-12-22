@@ -1079,3 +1079,12 @@ von 6.6“; Zweig `6.6` bis 938c5f0, Merkliste (107)–(139)):
   PROTECTONLY=YES); geht auch das nicht, nennt die Meldung den
   Speichermangel. 86Box SCAT 4 MB: Rückfall mit Hinweis; mit
   `SWAPPATH=C:\SWAP 2048` startet 800×600 wie eingestellt.
+  Nachtrag (22.12.2026, Nutzer: mit Auslagerungsdatei kam die GUI nach
+  ~10 Minuten Auslagern hoch und blieb zäh): GUI.EXE prüft jetzt vor dem
+  Schattenbild, ob danach noch 768 KB echter Speicher bleiben (frei +
+  Cache, ohne Auslagerungsdatei; gemessen braucht GUI + Programme nach
+  dem Start ~440 KB) – sonst gleich 640×480 mit 16 Farben direkt und der
+  Hinweis. 86Box SCAT 4 MB, PROTECTONLY=NO, mit und ohne
+  Auslagerungsdatei: 16 Farben, Menü unter 1 s, Systeminfo in ~10 s,
+  Auslagerungsdatei 0 KB belegt; mit PROTECTONLY=YES bleibt es bei 256
+  Farben. GUI.LOG nennt die Werte („Speicher: frei + Cache“).
