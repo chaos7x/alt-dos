@@ -127,7 +127,9 @@ CAT und `\DOS\LINUX.MAC`. 5.2 steht im Zweig `5.2` (`v5.2`), 5.1 in `5.1`,
 - Netzwerk (5.5, aus 6.2; Treiber auf Setup-Diskette 1, Werkzeuge auf Diskette 2):
   `NE2000.SYS` für NE1000/NE2000 und Nachbauten (ISA; sucht 300h, 280h,
   320h, 340h, 360h, 240h und den IRQ selbst, `/P:300 /I:3` legt fest,
-  `/NOIRQ` = Abfragebetrieb), darüber `TCPIP.SYS` mit ARP, IPv4, IPv6
+  `/NOIRQ` = Abfragebetrieb), seit 5.7 auch `WD8003.SYS` (WD8003/WD8013),
+  `3C503.SYS`, `3C509.SYS` (3Com EtherLink II/III) und `PCNETISA.SYS` (AMD
+  PCnet-ISA), darüber `TCPIP.SYS` mit ARP, IPv4, IPv6
   (SLAAC, ND), ICMP, UDP, TCP, DHCP-Client, DNS und Firewall (ab Werk an:
   eingehend nur Antworten und Regeln) – `DEVICE=TCPIP.SYS [/IP:a.b.c.d/n
   /GW:x /DNS:x] [/HOST:name] [/NOFW] [/NOIPV6]`. Werkzeuge wie unter 6.2:

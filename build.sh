@@ -456,6 +456,26 @@ for t in tcpip ne2000; do
           file $B/dcrt0.o file $B/net_$t.o 2>&1 | grep -v W1014 || true
     python3 tools/mkfx.py --driver $B/stub.bin $B/net_$t.bin $B/net_$t.map $B/net_$t.sys
 done
+# WD8003.SYS und 3C503.SYS: DP8390 mit gemeinsamem Speicher, eine Quelle
+# (3C503 mit -DEL2), 286-tauglich wie NE2000.SYS
+for t in wd8003 3c503; do
+    D=""; [ $t = 3c503 ] && D="-DEL2"
+    wcc $CFLAGS -zu $D -fo=$B/net_$t.o drivers/wd8003.c
+    python3 tools/initcheck.py -q --near-ok --roots init_ --seg ITEXT $B/net_$t.o || exit 1
+    wlink $LINK name $B/net_$t.bin option map=$B/net_$t.map \
+          file $B/dcrt0.o file $B/net_$t.o 2>&1 | grep -v W1014 || true
+    python3 tools/mkfx.py --driver $B/stub.bin $B/net_$t.bin $B/net_$t.map $B/net_$t.sys
+done
+# 3C509.SYS: 3Com EtherLink III ISA (3C509/3C509B), Port-E/A mit FIFO;
+# PCNETISA.SYS: PCnet-ISA/ISA+/ISA II/32 aus drivers/pcnet.c mit -DISA
+for t in 3c509 pcnetisa; do
+    S=drivers/el3.c; D=""; [ $t = pcnetisa ] && S=drivers/pcnet.c && D="-DISA"
+    wcc $CFLAGS -zu $D -fo=$B/net_$t.o $S
+    python3 tools/initcheck.py -q --near-ok --roots init_ --seg ITEXT $B/net_$t.o || exit 1
+    wlink $LINK name $B/net_$t.bin option map=$B/net_$t.map \
+          file $B/dcrt0.o file $B/net_$t.o 2>&1 | grep -v W1014 || true
+    python3 tools/mkfx.py --driver $B/stub.bin $B/net_$t.bin $B/net_$t.map $B/net_$t.sys
+done
 DOSFILES="$B/CONFIG.TXT CONFIG.TXT  LINUX.MAC LINUX.MAC  $B/task_dmesg.exe DMESG.EXE  $B/task_keyb.exe KEYB.EXE  $B/task_mem.exe MEM.EXE
        $B/task_more.exe MORE.EXE  $B/task_find.exe FIND.EXE  $B/task_grep.exe GREP.EXE
        $B/task_less.exe LESS.EXE  $B/task_chkdsk.exe CHKDSK.EXE
@@ -553,6 +573,7 @@ add_extra "$B/task_regsrv.exe REGSRV.EXE" "DOS/SYSTEM/"
 # SETUP schaltet ihn ohne 287 frei (treiber.def NOFPU)
 add_extra "$B/drv_emu387.sys EMU387.SYS" "DOS/SYSTEM/"
 add_extra "$B/drv_w32.sys W32.SYS  $B/drv_cirrus.sys CIRRUS.SYS" "DOS/SYSTEM/"
+add_extra "$B/net_wd8003.sys WD8003.SYS  $B/net_3c503.sys 3C503.SYS  $B/net_3c509.sys 3C509.SYS  $B/net_pcnetisa.sys PCNETISA.SYS" "DOS/SYSTEM/"
 # 5.6: Oberflaeche (GUI.EXE, eigene Programme mit ihren Symbolen)
 add_extra "$B/gui.exe GUI.EXE  $B/task_progman.exe PROGMAN.EXE  $B/task_winfile.exe WINFILE.EXE  $B/task_notepad.exe NOTEPAD.EXE  $B/task_clock.exe CLOCK.EXE  $B/task_calc.exe CALC.EXE  $B/task_sysinfo.exe SYSINFO.EXE  $B/task_control.exe CONTROL.EXE  $B/task_taskmgr.exe TASKMGR.EXE  $B/task_druckman.exe DRUCKMAN.EXE  $B/task_winhelp.exe WINHELP.EXE  $B/task_corefont.exe COREFONT.EXE" "DOS/"
 # freie Schriften der Oberflaeche (fonts/, SIL OFL 1.1, aus 6.6)

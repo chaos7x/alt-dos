@@ -60,11 +60,23 @@ REM von Hand, /NOFM /NOMPU /NOAWE abschalten, /MPU = MIDI an den MPU-401
 REM statt an den AWE-Synthesizer, /AWETEST Probeton der AWE
 DEVICE=SB16.SYS
 @text
-REM Netz (nur Platte): NE2000 (/P:300 /I:3), dann TCPIP /IP:a.b.c.d/n
+REM Netz (nur Platte): erst die Netzkarte, dann TCPIP /IP:a.b.c.d/n
 REM /GW:x /DNS:x /HOST:x
 @treiber NE2000.SYS NETZ ISA
 REM NE2000 (ISA: /P:300 /I:3 nur bei Bedarf)
 REM DEVICE=NE2000.SYS
+@treiber WD8003.SYS NETZ ISA
+REM WD8003/WD8013 (SMC): /P:280 /I:3, Speicher /M:D000
+REM DEVICE=WD8003.SYS
+@treiber 3C503.SYS NETZ ISA
+REM 3Com 3C503 (EtherLink II): /P:280 /I:3, /AUI = aeusserer Transceiver statt BNC
+REM DEVICE=3C503.SYS
+@treiber 3C509.SYS NETZ ISA
+REM 3C509/3C509B (3Com EtherLink III): sucht selbst, /I: nur bei Bedarf
+REM DEVICE=3C509.SYS
+@treiber PCNETISA.SYS NETZ ISA
+REM PCnet-ISA/ISA+/ISA II/32 (AMD): /P:300 /I:3 /D:5 nur bei Bedarf
+REM DEVICE=PCNETISA.SYS
 @treiber TCPIP.SYS PROTO NETZ
 REM TCP/IP: /IP:a.b.c.d/n /GW:x /DNS:x /HOST:x
 REM DEVICE=TCPIP.SYS

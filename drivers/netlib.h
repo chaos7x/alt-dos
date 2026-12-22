@@ -9,6 +9,12 @@
 #define NETLIB_H
 #include "../include/net.h"
 
+/* DRV_INFO aus der Anmeldung (net_reg reg des Treibers; drvinfo.h danach
+   einbinden): DDI, docs/DDI.md */
+#define NET_INFO(r, bus, caps, pci) \
+    drv_info_put((r), DRVC_NET, (bus), (caps) | (reg.irq ? DRVF_IRQ : 0) | DRVF_DEINIT, \
+                 reg.name, reg.io, reg.irq, 0xFF, (pci))
+
 typedef unsigned (*fent_t)(void __far *);
 extern fent_t fent_fn[5];
 #pragma aux fent_fn "_fent_fn"

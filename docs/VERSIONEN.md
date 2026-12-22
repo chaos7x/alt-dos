@@ -1291,3 +1291,5 @@ Neu in 5.7:
   sie durch.
 - `RMSIZE=n` (256–640 KB): Speicher der DOS-Box einstellbar, der Rest
   bleibt AT-DOS (`docs/KOMPATBOX.md`). QEMU, 86Box SCAT.
+- Netzkarten `WD8003.SYS`, `3C503.SYS`, `3C509.SYS`, `PCNETISA.SYS` aus der
+  6.x (`docs/TREIBER.md`). 86Box SCAT.

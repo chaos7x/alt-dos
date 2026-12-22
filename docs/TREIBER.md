@@ -345,3 +345,17 @@ CLAUDE.md nur noch mit Regeln und Verweisen). Text unverändert.
   512 KB). 86Box SCAT 286 mit GD5428 ISA: DMESG „Cirrus Logic GD5428
   (ID 98)“, GUI.LOG „2D-Einheit (CIRRUS.SYS)“ und „Mauszeiger in
   Hardware“, Zeiger folgt der Maus, Sitzungswechsel GUI ↔ CMD sauber.
+- Weitere Netzkarten für den ISA-Bus (5.7, 22.12.2026, aus main): `WD8003.SYS`
+  (WD8003/WD8013, SMC Elite16; DP8390 mit gemeinsamem Speicher, `/P:280
+  /I:3 /M:D000`), `3C503.SYS` (3Com EtherLink II, dieselbe Quelle mit
+  `-DEL2`; `/AUI`), `3C509.SYS` (EtherLink III, sucht über den ID-Port
+  selbst) und `PCNETISA.SYS` (AMD PCnet-ISA/ISA+/ISA II/32, Busmaster,
+  `/P:300 /I:3 /D:5`). Quellen `drivers/wd8003.c`, `el3.c`, `pcnet.c` wie
+  auf main, hier mit `-2` übersetzt; `DRV_INFO` beantworten sie schon,
+  der Kernel fragt auf 5.x noch nicht danach. Auf Setup-Diskette 4,
+  Schalter in `\DOS\CONFIG.TXT`, SETUP und `SETUP /HW` suchen sie.
+  86Box SCAT (286/25, 4 MB, SLiRP), je Karte Suche ohne Schalter, DHCP,
+  PING ohne Verlust, 200 KB per WGET Byte für Byte gleich, `SETUP /HW`
+  findet jeweils genau die gesteckte: WD8003EB
+  280h/IRQ 3, 3C503 300h/IRQ 3, 3C509B 300h/IRQ 10, Am79C960 300h/IRQ 3/
+  DMA 5.
