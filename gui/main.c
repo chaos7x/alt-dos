@@ -479,7 +479,7 @@ void gui_main(void)
         bda_tick();                             /* KERNEL __0040H         */
         gdi_flush();
         reg_idle();
-        srv_idle();                             /* = DosSleep(10)       */
+        srv_idle(ran);                          /* = DosSleep(10)       */
     }
     {   /* Klang zum Ende, ganz abspielen (Bild steht noch) */
         static const char __far k_ex[] = "SystemExit";

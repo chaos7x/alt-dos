@@ -1802,7 +1802,13 @@ static void outline(WORD nc)
     }
 }
 
-/* Zeilen fuellen -> Bitmap in W_ROW (pitch Bytes je Zeile) */
+/* a * b / c mit 32-Bit-Zwischenwert; |a| < |c|, das Ergebnis passt also
+   in 16 Bit */
+short md16(short a, short b, short c);
+#pragma aux md16 = "imul dx" "idiv bx" parm [ax] [dx] [bx] value [ax] modify exact [ax dx];
+/* Zeilen fuellen -> Bitmap in W_ROW (pitch Bytes je Zeile). Eine Kante
+   trifft die Zeilenmitte, wenn genau ein Ende darueber liegt - das
+   Aussortieren ist der haeufigste Schritt (286: 28 % beim Rastern) */
 static void fill(short x0, short y0, WORD w, WORD h, WORD pitch)
 {
     static short xs[64];
@@ -1815,12 +1821,14 @@ static void fill(short x0, short y0, WORD w, WORD h, WORD pitch)
         n = 0;
         for (i = 0; i < nedge && n < 64; i++) {
             short FAR *e = ED(i);
-            short ya = e[1], yb = e[3];
             signed char d = 1;
-            if (ya > yb) { short t = ya; ya = yb; yb = t; d = -1; }
-            if (yc < ya || yc >= yb)
+            if (e[1] > yc) {
+                if (e[3] > yc)
+                    continue;
+                d = -1;
+            } else if (e[3] <= yc)
                 continue;
-            xs[n] = (short)(e[0] + (long)(yc - e[1]) * (e[2] - e[0]) / (e[3] - e[1]));
+            xs[n] = (short)(e[0] + md16(yc - e[1], e[2] - e[0], e[3] - e[1]));
             ds[n] = d;
             for (k = n; k > 0 && xs[k - 1] > xs[k]; k--) {   /* sortieren */
                 short t = xs[k]; signed char td = ds[k];
@@ -1852,12 +1860,14 @@ static void fill(short x0, short y0, WORD w, WORD h, WORD pitch)
         n = 0;
         for (i = 0; i < nedge && n < 64; i++) {
             short FAR *e = ED(i);
-            short xa = e[0], xb = e[2];
             signed char d = 1;
-            if (xa > xb) { short t = xa; xa = xb; xb = t; d = -1; }
-            if (xc < xa || xc >= xb)
+            if (e[0] > xc) {
+                if (e[2] > xc)
+                    continue;
+                d = -1;
+            } else if (e[2] <= xc)
                 continue;
-            xs[n] = (short)(e[1] + (long)(xc - e[0]) * (e[3] - e[1]) / (e[2] - e[0]));
+            xs[n] = (short)(e[1] + md16(xc - e[0], e[3] - e[1], e[2] - e[0]));
             ds[n] = d;
             for (k = n; k > 0 && xs[k - 1] > xs[k]; k--) {
                 short t = xs[k]; signed char td = ds[k];

@@ -1096,3 +1096,50 @@ von 6.6“; Zweig `6.6` bis 938c5f0, Merkliste (107)–(139)):
   Programme auf, die sonst mit „zu wenig Speicher“ abbrächen. QEMU
   Setup-CD (Aktualisieren): 4 MB mit Zeile und SWAPPER.DAT beim Start,
   8 MB ohne.
+- **Tempo auf dem 286** (Fund und Auftrag des Nutzers, 22.12.2026: „Dos
+  und Win 3.1 laufen flüssiger“, „die ganze Liste“). Gemessen in 86Box
+  auf dem SCAT (286/25, 4 MB, ET4000/W32i, 640×480) mit einem
+  Win16-Messprogramm und Taktprofil, zum Vergleich Windows 3.1 auf
+  derselben Maschine.
+  Kernel: `far_copy` in Worten (`start.asm`; die C-Schleife brauchte 143
+  Takte je Byte und 45 % der Startzeit der GUI), Speichersuche
+  (`mem.c`) byteweise über die Belegungskarte und ab der ersten freien
+  Stelle, `bc_victim` überspringt abgegebene Cache-Stücke (ein ganz
+  abgegebener Cache ließ jeden Sektor die Tabelle zweimal durchlaufen),
+  `sys_info` sucht die BIOS-Texte nur einmal.
+  GUI: `text_run` setzt bei 16 Farben die ganze Textzeile erst im
+  Speicher zusammen (`tx_*`), 256 Farben über eine Vierertabelle
+  (`g8_tab`) statt Punkt für Punkt, `fast_row` am Stück, Bildschirm nach
+  Bildschirm immer über `gdi_move` (dessen verschobener Weg jetzt mit
+  `shlrow`), dünne Linien direkt (`fline`), TrueType mit MUL/DIV
+  (`umd286`, `udiv32` in `gcrt.asm`; gegen 120.000 Zufallswerte geprüft)
+  und schnellerem Aussortieren der Kanten (`fill`), `srv_idle` wartet
+  nicht mehr, solange ein Programm läuft.
+  Nebenbei behoben: BitBlt auf dem Bildschirm ein Stück nach rechts in
+  sich selbst verschmierte ab 256 Farben die Zeile.
+  In ms, alt -> neu (Windows 3.1 mit 16 Farben):
+
+  | Messung | 16 Farben | 256 Farben | Windows |
+  |---|---|---|---|
+  | GUI-Start bis Programm-Manager | | 28.000 -> 12.600 | |
+  | Fenster öffnen und schließen | 308 -> 126 | 700 -> 411 | 81 |
+  | Fenster neu zeichnen | 240 -> 60 | 473 -> 200 | 40 |
+  | Fenster verschieben | 63 -> 62 | 525 -> 35 | 43 |
+  | Bildlauf | 85 -> 67 | 915 -> 95 | 55 |
+  | Textzeile | 29 -> 5,9 | 55 -> 19 | 3,9 |
+  | TrueType, neue Größe | 2.234 -> 901 | 2.214 -> 918 | 261 |
+  | TrueType-Zeile | 40 -> 23 | 43 -> 28 | 7,0 |
+  | Bitmap 300×200 anzeigen | 248 -> 173 | 1.211 -> 18 | 49 |
+  | Bild auf dem Schirm kopieren | 559 -> 123 | 1.211 -> 12 | 97 |
+  | PeekMessage ohne Nachricht | 5,3 -> 1,7 | 5,3 -> 1,7 | 0,1 |
+  | 64 KB aus dem Cache lesen | 367 -> 41 | 367 -> 41 | 31 |
+  | NOTEPAD starten | 2.433 -> 1.455 | 2.738 -> 1.802 | 396 |
+  | WRITE starten | 7.115 -> 2.648 | 6.755 -> 2.801 | 1.179 |
+
+  Geprüft: QEMU RUNALL mit 16 und 256 Farben, alle 13 Protokolle wie
+  vorher; Bildvergleich Programm-Manager, WRITE und ein Zeichenprogramm
+  (Text, TrueType, BitBlt, Linien) punktgleich, bei 256 Farben bis auf
+  den behobenen Fehler; 86Box SCAT wie oben. Offen bleibt vor allem der
+  Programmstart (viele kleine Posten: FAT-Kette, Segmente, Ressourcen).
+- MSD.EXE liegt nicht mehr auf Diskette 1 (war auf 512 Byte voll),
+  sondern wie auf `main` auf einer späteren.
