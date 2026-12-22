@@ -471,6 +471,28 @@ BOOL API ExitWindows(DWORD rc, WORD res)
     return 1;
 }
 
+/* Strg+Alt+Entf (KEY_CTRLALTDEL): Dialog TASKMGR /C. Gibt es ihn schon -
+   sichtbar oder verborgen, waehrend die Programme gefragt werden -, gilt
+   sein Text: sofort neu starten, ohne zu fragen. Den Druck binnen 3 s
+   nimmt schon der Kernel (vio_gui_key). */
+static const char __far k_cadcls[] = "TmSec";
+static const char __far k_cadcmd[] = "TASKMGR.EXE /C";
+short API GetClassName(HWND h, LPSTR s, short n);
+WORD API WinExec(LPCSTR cmd, WORD show);
+void cad_key(void)
+{
+    short k;
+    char cn[12];
+    for (k = 0; k < NWND; k++)
+        if (ww[k].used && !(ww[k].style & WS_CHILD) &&
+            GetClassName(HW(k), cn, sizeof(cn)) && !fstricmp(cn, k_cadcls)) {
+            ew_down = 2;
+            ExitWindows(EW_ATDOS_FORCE, 0);
+            return;
+        }
+    WinExec(k_cadcmd, 1);
+}
+
 /* Windows beenden, DOS-Programm laufen lassen, Windows neu starten
    (SETUP ersetzt so Dateien, die offen sind). Den Befehl merkt sich
    ewx_sel, ausgefuehrt wird er nach der Hauptschleife (ewx_run). */
