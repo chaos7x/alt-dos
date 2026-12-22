@@ -406,6 +406,25 @@ zweite sieht ihn nicht und bekommt beim zweiten Video DEVICE_OPEN, 0
 Fehler; nicht in MMTEST übernommen, Diskette 2 ist voll); Medienwiedergabe
 mit mehreren Videos nacheinander unverändert.
 
+### Oberfläche neben einem Video (22.12.2026)
+
+Fund des Nutzers (86Box, P3B-F mit Millennium, 1024×768 True Color):
+Neben einem Video war die Oberfläche zäh, das Videofenster ließ sich
+kaum schließen. Ursache: `av_tick` dekodierte beim Aufholen bis zum
+fälligen Bild alles am Stück (bis zu einer Sekunde bis zum nächsten
+Schlüsselbild) und zeichnete jedes Mal; die Hauptschleife bediente
+dazwischen kaum Eingaben und FX-Programme. Die Medienwiedergabe stand
+in 86Box nach 5,4 s Film noch auf 0:00. Jetzt dekodiert `av_tick` je
+Durchlauf nur ein Bild (oder springt zum näheren Schlüsselbild) und
+zeichnet, sobald das Ziel erreicht ist, sonst alle 250 ms; laufen im
+selben Durchlauf Programme, kommt das Video höchstens alle 50 ms dran
+(`mm_pump_b` in gui/mmsystem.c, gemessen ab dem Ende des letzten
+Bildes). Prüfung: 86Box P3B-F/Millennium (`MGA.SYS` greift: 2D-Einheit
+Bit 0Fh, Zeiger in Hardware), CV_TEST2 320×240: Medienwiedergabe läuft
+gleichauf mit dem Film, Videofenster schließt während der Wiedergabe;
+86Box n386 `MMTEST A` 0 Fehler (Cinepak 2 s in 5.380 ms, vorher 5.570);
+QEMU `MMTEST A`/`V` 0 Fehler.
+
 ### Schnellere Ausgabe (6.7)
 
 Vorgemerkt (Karte des Nutzers, 22.12.2026, „Vormerken für 6.7“;

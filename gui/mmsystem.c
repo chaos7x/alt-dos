@@ -1524,13 +1524,25 @@ static void mm_thr_start(void)
     }
 }
 
-void mm_pump(void)
+/* busy: in diesem Durchlauf liefen Programme. Dann kommt das Video
+   hoechstens alle 50 ms dran (gerechnet ab dem Ende des letzten Bildes),
+   damit die Oberflaeche neben einem Video bedienbar bleibt, auch wenn
+   ein Bild laenger braucht als seine Zeit (True Color, langsame Karte) */
+void mm_pump_b(int busy)
 {
+    static WORD av_last;
     mm_lock();
     mm_pump_u();
     mm_unlock();
+    if (busy && (WORD)(mm_qticks() - av_last) < 5)
+        return;
     av_tick();                          /* Bild dekodieren: ohne Sperre,  */
-}                                       /* der Tonthread laeuft weiter    */
+    av_last = mm_qticks();              /* der Tonthread laeuft weiter    */
+}
+void mm_pump(void)
+{
+    mm_pump_b(0);
+}
 
 /* Task endet: was ihm gehoert, schliessen */
 static void mm_task_end_u(int t);
