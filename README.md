@@ -71,7 +71,7 @@ CAT und `\DOS\LINUX.MAC`. 5.2 steht im Zweig `5.2` (`v5.2`), 5.1 in `5.1`,
   `docs/VERSIONEN.md`) dieselbe Oberfläche wie auf main: Programm-
   Manager, Dateimanager, Editor, Uhr, Rechner, Befehlszeile im Fenster,
   Systemsteuerung, Task-Manager, Druck-Manager, Hilfe (WINHELP),
-  Registrierungs-Editor, OLE 2, Win16-Code wird bei Bedarf geladen, ein
+  Registrierungs-Editor, Kartei und Reversi (5.7, aus osFree), OLE 2, Win16-Code wird bei Bedarf geladen, ein
   abstürzendes Win16-Programm reißt die Oberfläche nicht mit; Windows-
   Verzeichnis `\DOS`, freie Schriften in `\DOS\FONTS`. Das Symbol „DOS-Box“ startet die
   Kompatibilitätsbox in eigener Sitzung oder holt die laufende nach vorn
@@ -427,7 +427,7 @@ CAT und `\DOS\LINUX.MAC`. 5.2 steht im Zweig `5.2` (`v5.2`), 5.1 in `5.1`,
   nach dem ersten Prompt geht es von selbst zurück zu AT-DOS; Alt+Esc
   wechselt danach sofort, EXIT und Strg+Alt+Entf starten sie neu) – AT-DOS steht, solange sie vorn ist; Alt+Esc wechselt
   zurück in die Sitzungen und wieder hinein, EXIT oder Strg+Alt+Entf
-  beendet sie. `RMSIZE=384` (256–640, Vorgabe 640) gibt der Box weniger
+  beendet sie. GW-BASIC liegt in `\DOS\MDOS` (5.7). `RMSIZE=384` (256–640, Vorgabe 640) gibt der Box weniger
   Speicher und lässt AT-DOS den Rest – mit `PROTECTONLY=NO` 256 KB mehr. Die AT-DOS-Laufwerke ab C: erscheinen in der Box als
   Netzlaufwerke (RBOX erledigt die Zugriffe); Platten direkt und der
   erweiterte Speicher bleiben für die Box unsichtbar. Die Box beginnt im

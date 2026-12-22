@@ -974,7 +974,7 @@ die Zelle der Box, vio_mou_delta gibt den Weg dazu), apps/task_conhost.c
 `mouse()` mit SetCapture. Reiner 286-Code; Box-Teil nur, wenn 5.x
 VMOUSE/VM_POS hat (sonst nur MouOpen-Programme). Prüfen: MAUSTEST/MSD
 im CONHOST-Fenster klicken.
-(116) Programm-Manager wie Windows 3.1 (main 022c883f + cc172423,
+(116) erledigt 22.12.2026 – Programm-Manager wie Windows 3.1 (main 022c883f + cc172423,
 21.12.2026): erst GUI (gui/user.c `GnSetHotKey`/`hotkey_hit` vor der
 F12-Spur in `key_event`, gui/krnl.c `GnExecDir`, gui/ddeprog.c AddItem
 mit DefDir, ENT 260, gui/native.txt hinten GnSetHotKey, GnExecDir),
@@ -991,7 +991,7 @@ bios_attach/vol_move bei 4, ks_20c, TEMP; apps/task_setup.c `on_cd`/`sub`
 atdos-cd.iso, CI. Auf 5.x gibt es keinen INT-13h-Rückfall – nichts zu
 überspringen. Prüfen: QEMU -cdrom -boot d mit leerer Platte bis zum Start
 von Platte; der SCAT startet nicht von CD (dort SETUP D: von Diskette 1).
-(118) Zubehör aus osFree (main 37f42ab, 21.12.2026): Verzeichnis
+(118) erledigt 22.12.2026 (nur Kartei und Reversi, Auswahl des Nutzers) – Zubehör aus osFree (main 37f42ab, 21.12.2026): Verzeichnis
 osfree/ (Kartei, Reversi, Minesweeper, Paintbrush, w16libc.c,
 w16math.asm, README.md) übernehmen, build.sh `osf_app` hinter dem
 mmtest-Block, HDDOS5 (und WITH_GUI=0-Liste), apps/task_progman.c
@@ -1049,7 +1049,7 @@ Endlosschleife), gui/ini.c GetSystem-/GetWindowsDirectory mit zu kleinem
 Puffer, gui/user.c CloseWindow, WM_SYSCOMMAND bei WS_DISABLED,
 SetParent-Antwort. Reiner GUI-Code (-2). Prüfen: RUNALL ohne neue
 Abweichung.
-(122) GW-BASIC für die Box (main d296c38, 21.12.2026): gwbasic/
+(122) erledigt 22.12.2026 (Diskette 4) – GW-BASIC für die Box (main d296c38, 21.12.2026): gwbasic/
 (GWBASIC.EXE, LICENSE, README.txt), tools/gwbasic.sh, build.sh HDMDOS5
 auf Diskette 5 bzw. \DOS\MDOS der Platte. 8086-Code, läuft auch in der
 5.x-Box. Prüfen: GWBASIC in der Box, Datei schreiben, SYSTEM.

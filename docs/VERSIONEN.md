@@ -1302,3 +1302,13 @@ Neu in 5.7:
   (R_GDI 20, nur Ellipsenringe wie main).
 - CMD `EXIT n` gibt n als Rückgabewert zurück; FM zeigt versteckte und
   Systemdateien (Alt+. blendet um), Dialogknöpfe mit Tab und Pfeilen. QEMU.
+- Programm-Manager wie Windows 3.1 (Merkliste (116)): Gruppen aus `.GRP`
+  bzw. PROGMAN.INI von Windows übernehmen (Datei → Windows-Gruppen
+  übernehmen), `[Restrictions]`, Eigenschaften mit Arbeitsverzeichnis,
+  Tastenkombination (als Text „Strg+Alt+N“) und „Als Symbol“, Gruppe
+  Autostart. QEMU: erster Start mit vier Gruppen, Strg+Alt+D startet den
+  Dateimanager; Übernahme von `.GRP` auf main geprüft (gleiche Quelle).
+- Kartei und Reversi aus osFree (`osfree/README.md`), GW-BASIC für die
+  DOS-Box in `\DOS\MDOS` (`gwbasic/README.txt`), alle auf Diskette 4.
+  Kartei/Reversi in QEMU, GW-BASIC im 86Box-SCAT (Programm eingeben,
+  RUN, SAVE).

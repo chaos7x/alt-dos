@@ -1,0 +1,38 @@
+Win16-Zubehör aus osFree
+========================
+
+Zwei Windows-3.1-Zubehörprogramme aus dem osFree-Projekt
+(https://github.com/osfree-project), als echte Win16-Programme (NE) für
+die Oberfläche von AT-DOS gebaut. Entscheidung des Nutzers vom
+21.12.2026 (Empfehlung 1 aus dem osFree-Abgleich). build.sh übersetzt
+sie mit Open Watcom ohne dessen Bibliotheken und legt sie auf
+Diskette 4 bzw. die Platte nach `\DOS`; der Programm-Manager trägt
+Kartei in „Zubehör“ und Reversi in „Spiele“ ein. Minesweeper und
+Paintbrush gibt es nur auf `main` (Auswahl des Nutzers für 5.7,
+22.12.2026).
+
+| Verzeichnis | Programm | Herkunft | Lizenz |
+|---|---|---|---|
+| `cardfile/` | `CARDFILE.EXE` Kartei („Wincards“) | osFree WIN16, `applications/cardfile`, Stand ef81d0d (18.12.2026) | BSD-3-Clause |
+| `reversi/` | `REVERSI.EXE` Reversi | osFree WIN16, `applications/reversi`, Stand ef81d0d | BSD-3-Clause, Bilder CC0-1.0 (`REUSE.toml`) |
+
+Die Lizenzen vertragen sich mit GPL-2.0-or-later. Die Quellen
+sind unverändert übernommen bis auf die Stellen, die im Dateikopf als
+„Geändert für AT-DOS“ vermerkt sind:
+
+- `cardfile/main.c`: Zeiger in `LPARAM` und `wsprintf` fern gemacht
+  (im kleinen Modell gingen sonst Listeneinträge und der Titel
+  verloren), Dateidialog unterscheidet Öffnen, Speichern unter und
+  Zusammenführen (vorher lud er in allen drei Fällen und verwarf die
+  Karten).
+
+Eigener Code (GPL-2.0-or-later): `w16libc.c` (die paar C-Funktionen,
+die die Programme brauchen: `malloc` über `LocalAlloc`, `sprintf` über
+`wvsprintf`, Zeichenketten, `rand`, `sscanf` für `%lx`) und
+`w16math.asm` (`__I4M`/`__U4M`).
+
+Bekannt: die Programme sind englisch.
+
+Geprüft auf 5.x in QEMU (Oberfläche, 12 MB): Kartei (Karte anlegen,
+speichern), Reversi (Start). Reine Programmlogik, daher kein
+86Box-Lauf.

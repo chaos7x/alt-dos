@@ -380,6 +380,34 @@ python3 tools/w16imp.py $B/mmtest.o $B/w16crt.o > $B/mmtest.lnk
 wlink option quiet format windows name $B/mmtest.exe \
       option stack=8192, heapsize=4096 option nodefaultlibs \
       file $B/w16crt.o,$B/mmtest.o @$B/mmtest.lnk
+# Win16-Zubehoer aus osFree (osfree/README.md: Kartei und
+# Reversi, BSD-3-Clause; auf main dazu Minesweeper, Paintbrush), ohne die
+# Watcom-Bibliotheken: osfree/w16libc.c + w16math.asm (eigener Code)
+wcc -q -bt=windows -zW -ms -s -zl -zls -2 -os -wx -i=$WATCOM/h/win \
+    -fo=$B/w16libc.o osfree/w16libc.c
+nasm -f obj -o $B/w16math.o osfree/w16math.asm
+osf_app() {     # osf_app NAME VERZ "EXPORTE" [CFLAGS]
+    osf_n=$1; osf_d=osfree/$2; osf_cf=$4; osf_objs=""
+    for osf_f in $osf_d/*.c; do
+        osf_o=$B/osf_$(basename $osf_f .c).o
+        wcc -q -bt=windows -zW -ms -s -zl -zls -2 -os $osf_cf -i=$WATCOM/h/win -i=$osf_d -fo=$osf_o $osf_f
+        osf_objs="$osf_objs,$osf_o"
+    done
+    python3 tools/w16imp.py $(echo $osf_objs | tr , " ") $B/w16libc.o $B/w16crt.o > $B/$osf_n.lnk
+    for osf_f in $3; do     # eigene Rueckrufe nicht importieren
+        grep -v "^import $osf_f " $B/$osf_n.lnk > $B/$osf_n.lnk2 || true
+        mv $B/$osf_n.lnk2 $B/$osf_n.lnk
+        echo "export $osf_f" >> $B/$osf_n.lnk
+    done
+    wlink option quiet format windows name $B/$osf_n.exe \
+          option stack=8192, heapsize=4096 option nodefaultlibs \
+          file $B/w16crt.o$osf_objs,$B/w16libc.o,$B/w16math.o @$B/$osf_n.lnk
+    wrc -q -bt=windows -r -i=$osf_d -i=$WATCOM/h/win -fo=$B/$osf_n.res $osf_d/*.rc
+    wrc -q -bt=windows $B/$osf_n.res $B/$osf_n.exe
+    rm -f $B/osf_*.o
+}
+osf_app cardfile cardfile "WNDPROC FILEOPENDLGPROC SEARCHDLGPROC ADDDLGPROC INDEXDLGPROC ABOUTDLGPROC"
+osf_app reversi reversi "WNDPROC DPPRODINFO DPEVE"
 # Test-AVI fuer MCI avivideo (MMTEST AVI, Medienwiedergabe; eigenes Bild
 # und eigener Ton, MS Video 1 - docs/MULTIMEDIA.md Stufe 4)
 python3 tools/mkavi.py $B/avitest.avi
@@ -583,6 +611,10 @@ add_extra "$B/hallow.exe HALLOW.EXE  $B/task_gtest.exe GTEST.EXE  $B/task_farben
 # Klangrecorder, CD-Spieler, CDPLAY und die Systemklaenge im Windows-
 # Verzeichnis (WIN.INI [sounds], CONTROL "Klang")
 add_extra "$B/task_klangrec.exe KLANGREC.EXE  $B/task_cdspiel.exe CDSPIEL.EXE  $B/task_cdplay.exe CDPLAY.EXE  $B/task_media.exe MEDIA.EXE  $B/GLOCKE.WAV GLOCKE.WAV  $B/HINWEIS.WAV HINWEIS.WAV  $B/STOPP.WAV STOPP.WAV  $B/FRAGE.WAV FRAGE.WAV  $B/STERN.WAV STERN.WAV  $B/ATSTART.WAV ATSTART.WAV  $B/ATENDE.WAV ATENDE.WAV" "DOS/"
+# Zubehoer aus osFree (Rueckport main 6.7, Merkliste (118)) und GW-BASIC
+# (MIT, gwbasic/README.txt) fuer die Kompatibilitaetsbox (122)
+add_extra "$B/cardfile.exe CARDFILE.EXE  $B/reversi.exe REVERSI.EXE" "DOS/"
+add_extra "gwbasic/GWBASIC.EXE GWBASIC.EXE  gwbasic/LICENSE GWBASIC.LIC" "DOS/MDOS/"
 TARGET="-i $IMG" TO="::" copy_files
 # Diskette 1 laedt HPFS.IFS: HPFS-Partitionen bekommen beim Start von
 # Diskette ihre Buchstaben in Plattenreihenfolge (wie main 6.6,
@@ -604,7 +636,7 @@ new_fd() {
     FD=$B/dos5-$NFD.img
     rm -f $FD
     mformat -i $FD -C -f 1440 -v "AT-DOS $NFD" ::
-    mmd -i $FD ::DOS ::DOS/SYSTEM ::DOS/GUI ::DOS/FONTS ::DEMO
+    mmd -i $FD ::DOS ::DOS/SYSTEM ::DOS/GUI ::DOS/FONTS ::DOS/MDOS ::DEMO
 }
 new_fd
 set -- $EXTRA

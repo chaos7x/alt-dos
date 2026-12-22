@@ -7,15 +7,32 @@
  * loeschen, Ausfuehren, Fenster anordnen, Oberflaeche beenden. Ablage in
  * PROGRAMM.INI im Verzeichnis der Oberflaeche (Windows-Verzeichnis, Vorgabe X:\DOS):
  *   [Gruppen]   1=Name|x|y|cx|cy|zustand (0 normal, 1 Symbol, 2 gross) ...
- *   [Gruppe n]  1=Titel|Befehl|Symboldatei|Nummer ...
+ *   [Gruppe n]  1=Titel|Befehl|Symboldatei|Nummer[|Arbeitsverzeichnis|
+ *               Tastenkombination|Als Symbol] ...
  * Laeuft als FX-Prozess neben GUI.EXE; Texte sind ANSI.
  * Dateinamen wie Windows 3.1 (PROGMAN, WINFILE, NOTEPAD, CLOCK, CALC,
  * 03.12.2026); Eintraege mit den alten Namen (PROGRAMM.EXE ...) nimmt
  * load() mit den neuen. Die INI behaelt ihren Namen (PROGMAN.INI waere
  * die von Windows, falls WINDIR dorthin zeigt).
+ *
+ * Seit 21.12.2026 wie der Programm-Manager von Windows 3.1 auch:
+ *  - Gruppendateien (.GRP, "PMCC") von Windows 3.x uebernehmen, einzeln
+ *    oder alle aus einer PROGMAN.INI ([Groups]); beim ersten Start von
+ *    selbst aus PROGMAN.INI im Windows-Verzeichnis
+ *  - [Restrictions] (NoRun, NoClose, NoSaveSettings, NoFileMenu,
+ *    EditLevel 0-4) aus PROGRAMM.INI oder PROGMAN.INI
+ *  - Eigenschaften mit Arbeitsverzeichnis, Tastenkombination, "Als Symbol",
+ *    Durchsuchen und Anderes Symbol
+ *  - Autostart-Gruppe ([Settings] Startup=, Vorgabe "Autostart"; mit
+ *    gedrueckter Umschalttaste uebersprungen)
+ * Aufbau der .GRP-Dateien und Verhalten nachgelesen in grpfile.c des
+ * Programm-Managers von Wine/osFree Janus (LGPL-2.1-or-later, U. Schmid,
+ * P. Schlaile; github.com/osfree-project/WIN16 applications/progman) -
+ * eigener Code, nichts uebernommen.
  */
 #include "fapi.h"
 #include "atgui.h"
+#include "../include/guiproto.h"
 
 #define NGRP    8
 #define NITEM   24
@@ -30,6 +47,7 @@
 #define ID_ENDE     105
 #define ID_VERSCH   106
 #define ID_KOPIE    107
+#define ID_IMPORT   108
 #define ID_AUTO     130                 /* Optionen                       */
 #define ID_MINRUN   131
 #define ID_SAVE     132
@@ -48,7 +66,10 @@ struct item {
     char  title[40];                    /* wie Windows 3.1 */
     char  cmd[72];
     char  icon[40];
-    BYTE  idx;
+    char  dir[48];                      /* Arbeitsverzeichnis             */
+    WORD  hot;                          /* Tastenkombination wie .GRP:    */
+    BYTE  idx;                          /* unten VK, 100h Umschalt, 200h  */
+    BYTE  minr;                         /* Strg, 400h Alt; Als Symbol     */
     HICON hi;
 };
 struct grp {
@@ -68,13 +89,18 @@ static HMENU hwinmenu;
 static char windir[80];
 static const char INI[] = "PROGRAMM.INI";
 static char line[200], tmp[200];
-static BYTE tpl[700];
+static BYTE tpl[1100];
 /* Optionen wie der Programm-Manager von Windows 3.1, [Settings] der INI:
    SaveSettings, AutoArrange, MinOnRun, Window (links oben rechts unten
    Zustand), Order (Gruppen von unten nach oben) */
 static BYTE o_save = 1, o_auto = 1, o_minrun;
 static HMENU hoptmenu;
 static short dcomb = -1;                /* Dialog mit Gruppenliste        */
+/* [Restrictions] wie Windows 3.1; EditLevel: 1 keine Gruppen anlegen,
+   loeschen, umbenennen; 2 auch keine Programme; 3 Befehlszeile fest;
+   4 keine Eigenschaft aenderbar */
+static BYTE r_norun, r_noclose, r_nosave, r_nofile, r_edit;
+static HMENU hfilemenu;
 
 /* ---- kleine Hilfen ------------------------------------------------------ */
 static short slen(const char *s) { short n = 0; while (s[n]) n++; return n; }
@@ -250,6 +276,11 @@ static void save_grp(short gi)
         scat(line, "|"); scat(line, it->cmd);
         scat(line, "|"); scat(line, it->icon);
         scat(line, "|"); num(line + slen(line), it->idx);
+        if (it->dir[0] || it->hot || it->minr) {
+            scat(line, "|"); scat(line, it->dir);
+            scat(line, "|"); num(line + slen(line), (short)it->hot);
+            scat(line, "|"); num(line + slen(line), it->minr);
+        }
         GuiWriteProfile(INI, sec, key, line);
     }
 }
@@ -280,7 +311,8 @@ static void save_list(void)
     for (i = 0; i < ng; i++) {
         struct grp *p = &g[i];
         grp_rect(i);
-        p->st = !p->h ? 0 : GuiIsIconic(p->h) ? 1 : GuiIsZoomed(p->h) ? 2 : 0;
+        if (p->h)                       /* noch nicht offen: wie geladen */
+            p->st = GuiIsIconic(p->h) ? 1 : GuiIsZoomed(p->h) ? 2 : 0;
         num(key, i + 1);
         scpy(line, p->name, sizeof(line));
         scat(line, "|"); num(line + slen(line), p->x);
@@ -302,6 +334,9 @@ static void add_item(short gi, const char *t, const char *c, const char *ic, sho
     scpy(it->cmd, c, sizeof(it->cmd));
     scpy(it->icon, ic, sizeof(it->icon));
     it->idx = (BYTE)idx;
+    it->dir[0] = 0;
+    it->hot = 0;
+    it->minr = 0;
     it->hi = 0;
 }
 
@@ -325,8 +360,21 @@ static void defaults(void)
     add_item(1, "Klangrecorder", "KLANGREC.EXE", "", 0);
     add_item(1, "CD-Spieler", "CDSPIEL.EXE", "", 0);
     add_item(1, "Medienwiedergabe", "MEDIA.EXE", "", 0);
+    add_item(1, "Kartei", "CARDFILE.EXE", "", 0);      /* osFree */
+    ng = 4;                             /* Autostart leer wie Windows 3.1 */
+    scpy(g[2].name, "Autostart", sizeof(g[2].name));
+    g[2].x = 110; g[2].y = 250; g[2].cx = 300; g[2].cy = 110;
+    g[2].n = 0;
+    g[2].st = 1;
+    scpy(g[3].name, "Spiele", sizeof(g[3].name));
+    g[3].x = 160; g[3].y = 200; g[3].cx = 240; g[3].cy = 110;
+    g[3].n = 0;
+    add_item(3, "Reversi", "REVERSI.EXE", "", 0);
+    g[3].st = 1;
     save_grp(0);
     save_grp(1);
+    save_grp(2);
+    save_grp(3);
 }
 
 /* alte Dateinamen der eigenen Programme (bis 03.12.2026) */
@@ -378,8 +426,13 @@ static void load(void)
             s = field(s, it->icon, sizeof(it->icon));
             renamed(it->cmd, sizeof(it->cmd));
             renamed(it->icon, sizeof(it->icon));
-            field(s, f, sizeof(f));
+            s = field(s, f, sizeof(f));
             it->idx = (BYTE)atoi_(f);
+            s = field(s, it->dir, sizeof(it->dir));
+            s = field(s, f, sizeof(f));
+            it->hot = (WORD)atoi_(f);
+            field(s, f, sizeof(f));
+            it->minr = (BYTE)(atoi_(f) != 0);
             it->hi = 0;
             g[i].n++;
         }
@@ -501,7 +554,7 @@ static void start(struct item *it)
     } else
         scpy(line, it->cmd, sizeof(line));
     GuiSetCursor(GuiLoadCursor(IDC_WAIT));
-    if (GuiWinExec(line, SW_SHOWNORMAL) < 32) {
+    if (GuiExecDir(line, it->minr ? SW_SHOWMINIMIZED : SW_SHOWNORMAL, it->dir) < 32) {
         scpy(tmp, "\"", sizeof(tmp));
         scat(tmp, it->cmd);
         scat(tmp, "\" lie\xDF sich nicht starten.");
@@ -800,34 +853,297 @@ static short dlg_field(const char *title, const char *label)
     return GuiDialogBox(tpl, d.n, hframe, dproc, 0);
 }
 
-/* Feld "Symbol" des Dialogs: "DATEI" oder "DATEI,Nummer" */
-static void icon_split(struct item *it, char *f)
+/* Tastenkombination als Text ("Strg+Alt+N", "Keine") und zurueck */
+static void hot_text(WORD k, char *d)
 {
-    short i;
-    it->idx = 0;
-    for (i = 0; f[i]; i++)
-        if (f[i] == ',') {
-            f[i] = 0;
-            it->idx = (BYTE)atoi_(f + i + 1);
+    BYTE vk = (BYTE)k;
+    d[0] = 0;
+    if (!vk) {
+        scpy(d, "Keine", 8);
+        return;
+    }
+    if (k & 0x200) scat(d, "Strg+");
+    if (k & 0x400) scat(d, "Alt+");
+    if (k & 0x100) scat(d, "Umschalt+");
+    d += slen(d);
+    if (vk >= 0x70 && vk <= 0x7B) {             /* F1..F12               */
+        *d++ = 'F';
+        num(d, vk - 0x6F);
+    } else {
+        d[0] = (char)vk;
+        d[1] = 0;
+    }
+}
+/* -> Schluessel, 0 = keine, 0xFFFF = ungueltig */
+static WORD hot_parse(const char *s)
+{
+    WORD m = 0;
+    char t[12];
+    short n;
+    while (*s == ' ') s++;
+    if (!*s || ieq(s, "Keine") || ieq(s, "Keins"))
+        return 0;
+    for (;;) {
+        for (n = 0; *s && *s != '+' && n < 11; s++)
+            if (*s != ' ') t[n++] = *s;
+        t[n] = 0;
+        if (*s != '+')
             break;
+        s++;
+        if (ieq(t, "Strg") || ieq(t, "Ctrl")) m |= 0x200;
+        else if (ieq(t, "Alt")) m |= 0x400;
+        else if (ieq(t, "Umschalt") || ieq(t, "Shift") || ieq(t, "Umsch")) m |= 0x100;
+        else return 0xFFFF;
+    }
+    if (n == 1) {
+        char c = (char)upc(t[0]);
+        if ((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9'))
+            return (m & 0x600) ? m | (BYTE)c : 0xFFFF;
+    }
+    if (n >= 2 && upc(t[0]) == 'F') {
+        short f = atoi_(t + 1);
+        if (f >= 1 && f <= 12)
+            return m | (0x6F + f);
+    }
+    return 0xFFFF;
+}
+
+/* Eigenschaften eines Programms: wie Windows 3.1 Beschreibung, Befehlszeile,
+   Arbeitsverzeichnis, Tastenkombination, Als Symbol, Durchsuchen, Anderes
+   Symbol (eigenes Fenster mit Vorschau) */
+static char d4[48], d5[24];             /* Arbeitsverzeichnis, Taste     */
+static BYTE dmin, didx;                 /* Als Symbol, Symbolnummer      */
+static HICON dhi;                       /* Vorschau                      */
+
+static void prev_icon(HWND h, short id, const char *f, short idx)
+{
+    HICON n = 0;
+    if (f[0])
+        n = icon_file(f, idx);
+    if (n <= 1)
+        n = 0;
+    GuiSendDlgItemMessage(h, id, 0x0400, n ? n : GuiLoadIcon(IDI_APPLICATION), 0);
+    if (dhi)                            /* STM_SETICON                   */
+        GuiDestroyIcon(dhi);
+    dhi = n;
+}
+
+static const char FILT_PRG[] = "Programme (*.EXE)|*.EXE|Stapeldateien (*.CMD)|*.CMD|"
+                               "Alle Dateien (*.*)|*.*";
+static const char FILT_ICO[] = "Programme (*.EXE)|*.EXE|Bibliotheken (*.DLL)|*.DLL|"
+                               "Symbole (*.ICO)|*.ICO|Alle Dateien (*.*)|*.*";
+
+/* Anderes Symbol: Datei (11), Durchsuchen (30), < (32) > (33), Bild (40),
+   Nummer (41) */
+static long iproc(HWND h, WORD m, WORD wp, DWORD lp)
+{
+    (void)lp;
+    if (m == WM_INITDIALOG) {
+        GuiSetDlgItemText(h, 11, d3);
+        dhi = 0;
+        prev_icon(h, 40, d3, didx);
+        num(tmp, didx);
+        GuiSetDlgItemText(h, 41, tmp);
+        return 1;
+    }
+    if (m != WM_COMMAND)
+        return 0;
+    if (wp == 30) {
+        GuiGetDlgItemText(h, 11, tmp, sizeof(d3));
+        if (GuiFileDialog(h, 0, "Durchsuchen", FILT_ICO, tmp, sizeof(d3)) && tmp[0]) {
+            GuiSetDlgItemText(h, 11, tmp);
+            wp = 34;                            /* neu: ab Nummer 0      */
+        } else
+            return 1;
+    }
+    if (wp == 32 || wp == 33 || wp == 34) {
+        short n = wp == 34 ? 0 : (short)didx + (wp == 33 ? 1 : -1);
+        GuiGetDlgItemText(h, 11, d3, sizeof(d3));
+        if (n < 0)
+            return 1;
+        if (wp == 33 && d3[0]) {                /* nicht hinter das letzte */
+            HICON t = icon_file(d3, n);
+            if (t <= 1)
+                return 1;
+            GuiDestroyIcon(t);
         }
-    scpy(it->icon, f, sizeof(it->icon));
+        didx = (BYTE)n;
+        prev_icon(h, 40, d3, didx);
+        num(tmp, didx);
+        GuiSetDlgItemText(h, 41, tmp);
+        return 1;
+    }
+    if (wp == IDOK || wp == IDCANCEL) {
+        if (wp == IDOK)
+            GuiGetDlgItemText(h, 11, d3, sizeof(d3));
+        if (dhi)
+            GuiDestroyIcon(dhi);
+        dhi = 0;
+        GuiEndDialog(h, wp);
+        return 1;
+    }
+    return 0;
+}
+
+static short dlg_symbol(HWND owner)
+{
+    struct dlgb d;
+    BYTE oi = didx;
+    char of[40];
+    scpy(of, d3, sizeof(of));
+    DlgBegin(&d, tpl, sizeof(tpl), WS_POPUP | WS_CAPTION | WS_SYSMENU, 60, 50, 216, 92,
+             "Anderes Symbol");
+    DlgItem(&d, 8, 10, 46, 10, 0xFFFF, SS_LEFT, "STATIC", "&Dateiname:");
+    DlgItem(&d, 56, 8, 152, 12, 11, ES_AUTOHSCROLL | WS_BORDER | WS_TABSTOP, "EDIT", "");
+    DlgItem(&d, 8, 30, 46, 10, 0xFFFF, SS_LEFT, "STATIC", "Symbol:");
+    DlgItem(&d, 56, 26, 20, 20, 40, SS_ICON, "STATIC", "");
+    DlgItem(&d, 86, 30, 20, 10, 41, SS_LEFT, "STATIC", "0");
+    DlgItem(&d, 110, 28, 18, 14, 32, BS_PUSHBUTTON | WS_TABSTOP, "BUTTON", "<");
+    DlgItem(&d, 130, 28, 18, 14, 33, BS_PUSHBUTTON | WS_TABSTOP, "BUTTON", ">");
+    DlgItem(&d, 152, 28, 56, 14, 30, BS_PUSHBUTTON | WS_TABSTOP, "BUTTON", "D&urchsuchen...");
+    okcancel(&d, 70, 216);
+    if (GuiDialogBox(tpl, d.n, owner, iproc, 0) == IDOK)
+        return 1;
+    scpy(d3, of, sizeof(d3));                   /* zurueck wie vorher    */
+    didx = oi;
+    return 0;
+}
+
+/* Eigenschaften: Beschreibung 11, Befehlszeile 12, Arbeitsverzeichnis 15,
+   Taste 16, Als Symbol 23, Durchsuchen 30, Anderes Symbol 31, Bild 40 */
+static long pproc(HWND h, WORD m, WORD wp, DWORD lp)
+{
+    (void)lp;
+    if (m == WM_INITDIALOG) {
+        GuiSetDlgItemText(h, 11, d1);
+        GuiSetDlgItemText(h, 12, d2);
+        GuiSetDlgItemText(h, 15, d4);
+        GuiSetDlgItemText(h, 16, d5);
+        GuiCheckDlgButton(h, 23, dmin);
+        dhi = 0;
+        {                                       /* Vorschau wie im Fenster */
+            struct item t;
+            scpy(t.icon, d3, sizeof(t.icon));
+            scpy(t.cmd, d2, sizeof(t.cmd));
+            t.idx = didx;
+            dhi = icon_for(&t);
+            GuiSendDlgItemMessage(h, 40, 0x0400, dhi, 0);
+        }
+        if (r_edit >= 3) {                      /* Befehlszeile fest     */
+            GuiEnableWindow(GuiGetDlgItem(h, 12), 0);
+            GuiEnableWindow(GuiGetDlgItem(h, 30), 0);
+        }
+        if (r_edit >= 4) {
+            short k;
+            static const short ids[] = { 11, 15, 16, 23, 31, 0 };
+            for (k = 0; ids[k]; k++)
+                GuiEnableWindow(GuiGetDlgItem(h, ids[k]), 0);
+        }
+        return 1;
+    }
+    if (m != WM_COMMAND)
+        return 0;
+    if (wp == 30) {                             /* Durchsuchen           */
+        GuiGetDlgItemText(h, 12, tmp, sizeof(d2));
+        if (GuiFileDialog(h, 0, "Durchsuchen", FILT_PRG, tmp, sizeof(d2)) && tmp[0]) {
+            GuiSetDlgItemText(h, 12, tmp);
+            GuiSetFocus(GuiGetDlgItem(h, 12));
+        }
+        return 1;
+    }
+    if (wp == 31) {                             /* Anderes Symbol        */
+        GuiGetDlgItemText(h, 12, d2, sizeof(d2));
+        if (!d3[0]) {                           /* Vorgabe: das Programm */
+            short i;
+            for (i = 0; d2[i] && d2[i] != ' ' && i < (short)sizeof(d3) - 1; i++)
+                d3[i] = d2[i];
+            d3[i] = 0;
+            didx = 0;
+        }
+        if (dhi)
+            GuiDestroyIcon(dhi);
+        dhi = 0;
+        dlg_symbol(h);
+        {
+            struct item t;
+            scpy(t.icon, d3, sizeof(t.icon));
+            scpy(t.cmd, d2, sizeof(t.cmd));
+            t.idx = didx;
+            dhi = icon_for(&t);
+            GuiSendDlgItemMessage(h, 40, 0x0400, dhi, 0);
+        }
+        return 1;
+    }
+    if (wp == IDOK) {
+        GuiGetDlgItemText(h, 16, d5, sizeof(d5));
+        if (hot_parse(d5) == 0xFFFF) {
+            GuiMessageBox(h, "Die Tastenkombination ist ung\xFCltig. M\xF6glich sind\n"
+                          "Strg+Alt+Taste, Strg+Umschalt+Taste, Strg+Alt+Umschalt+Taste\n"
+                          "(Taste A-Z, 0-9 oder F1-F12) oder \"Keine\".",
+                          "Eigenschaften", MB_OK | MB_ICONEXCLAMATION);
+            GuiSetFocus(GuiGetDlgItem(h, 16));
+            return 1;
+        }
+        GuiGetDlgItemText(h, 11, d1, sizeof(d1));
+        GuiGetDlgItemText(h, 12, d2, sizeof(d2));
+        GuiGetDlgItemText(h, 15, d4, sizeof(d4));
+        dmin = (BYTE)(GuiIsDlgButtonChecked(h, 23) != 0);
+    }
+    if (wp == IDOK || wp == IDCANCEL) {
+        if (dhi)
+            GuiDestroyIcon(dhi);
+        dhi = 0;
+        GuiEndDialog(h, wp);
+        return 1;
+    }
+    return 0;
 }
 
 static short dlg_item(const char *title)
 {
     struct dlgb d;
-    DlgBegin(&d, tpl, sizeof(tpl), WS_POPUP | WS_CAPTION | WS_SYSMENU, 50, 50, 220, 104, title);
-    DlgItem(&d, 8, 10, 56, 10, 0xFFFF, SS_LEFT, "STATIC", "&Titel:");
-    DlgItem(&d, 66, 8, 146, 12, 11, ES_AUTOHSCROLL | WS_BORDER | WS_TABSTOP, "EDIT", "");
-    DlgItem(&d, 8, 30, 56, 10, 0xFFFF, SS_LEFT, "STATIC", "&Befehl:");
-    DlgItem(&d, 66, 28, 146, 12, 12, ES_AUTOHSCROLL | WS_BORDER | WS_TABSTOP, "EDIT", "");
-    DlgItem(&d, 8, 50, 56, 10, 0xFFFF, SS_LEFT, "STATIC", "&Symbol:");
-    DlgItem(&d, 66, 48, 146, 12, 13, ES_AUTOHSCROLL | WS_BORDER | WS_TABSTOP, "EDIT", "");
-    DlgItem(&d, 8, 66, 204, 10, 0xFFFF, SS_LEFT, "STATIC",
-            "(.ICO oder Programm[,Nummer]; leer = aus dem Programm)");
-    okcancel(&d, 84, 220);
-    return GuiDialogBox(tpl, d.n, hframe, dproc, 0);
+    DlgBegin(&d, tpl, sizeof(tpl), WS_POPUP | WS_CAPTION | WS_SYSMENU, 36, 40, 278, 118, title);
+    DlgItem(&d, 8, 10, 76, 10, 0xFFFF, SS_LEFT, "STATIC", "&Beschreibung:");
+    DlgItem(&d, 86, 8, 110, 12, 11, ES_AUTOHSCROLL | WS_BORDER | WS_TABSTOP, "EDIT", "");
+    DlgItem(&d, 8, 26, 76, 10, 0xFFFF, SS_LEFT, "STATIC", "B&efehlszeile:");
+    DlgItem(&d, 86, 24, 110, 12, 12, ES_AUTOHSCROLL | WS_BORDER | WS_TABSTOP, "EDIT", "");
+    DlgItem(&d, 8, 42, 76, 10, 0xFFFF, SS_LEFT, "STATIC", "&Arbeitsverzeichnis:");
+    DlgItem(&d, 86, 40, 110, 12, 15, ES_AUTOHSCROLL | WS_BORDER | WS_TABSTOP, "EDIT", "");
+    DlgItem(&d, 8, 58, 76, 10, 0xFFFF, SS_LEFT, "STATIC", "&Tastenkombination:");
+    DlgItem(&d, 86, 56, 110, 12, 16, ES_AUTOHSCROLL | WS_BORDER | WS_TABSTOP, "EDIT", "");
+    DlgItem(&d, 86, 74, 100, 12, 23, BS_AUTOCHECKBOX | WS_TABSTOP, "BUTTON", "Als &Symbol");
+    DlgItem(&d, 12, 78, 20, 20, 40, SS_ICON, "STATIC", "");
+    DlgItem(&d, 204, 8, 66, 14, IDOK, BS_DEFPUSHBUTTON | WS_TABSTOP, "BUTTON", "OK");
+    DlgItem(&d, 204, 26, 66, 14, IDCANCEL, BS_PUSHBUTTON | WS_TABSTOP, "BUTTON", "Abbrechen");
+    DlgItem(&d, 204, 44, 66, 14, 30, BS_PUSHBUTTON | WS_TABSTOP, "BUTTON", "D&urchsuchen...");
+    DlgItem(&d, 204, 62, 66, 14, 31, BS_PUSHBUTTON | WS_TABSTOP, "BUTTON", "Anderes S&ymbol...");
+    DlgItem(&d, 8, 100, 262, 10, 0xFFFF, SS_LEFT, "STATIC",
+            "Tastenkombination z. B. Strg+Alt+N; Arbeitsverzeichnis leer = keins");
+    return GuiDialogBox(tpl, d.n, hframe, pproc, 0);
+}
+
+/* Dialogfelder aus einem Eintrag bzw. zurueck */
+static void dlg_from(struct item *it)
+{
+    scpy(d1, it->title, sizeof(d1));
+    scpy(d2, it->cmd, sizeof(d2));
+    scpy(d3, it->icon, sizeof(d3));
+    scpy(d4, it->dir, sizeof(d4));
+    hot_text(it->hot, d5);
+    dmin = it->minr;
+    didx = it->idx;
+}
+static void dlg_to(struct item *it)
+{
+    scpy(it->title, d1[0] ? d1 : d2, sizeof(it->title));
+    scpy(it->cmd, d2, sizeof(it->cmd));
+    scpy(it->icon, d3, sizeof(it->icon));
+    it->idx = didx;
+    scpy(it->dir, d4, sizeof(it->dir));
+    it->hot = hot_parse(d5);
+    if (it->hot == 0xFFFF)
+        it->hot = 0;
+    it->minr = dmin;
 }
 
 static short dlg_neu(void)
@@ -842,6 +1158,27 @@ static short dlg_neu(void)
     return GuiDialogBox(tpl, d.n, hframe, dproc, 0);
 }
 
+/* Tastenkombinationen aller Eintraege bei der Oberflaeche anmelden
+   (WM_HOTKEY, wp = Gruppe * NITEM + Eintrag + 1) */
+static void hk_all(void)
+{
+    short i, k;
+    if (!hframe)
+        return;
+    GuiSetHotKey(hframe, 0xFFFF, 0);
+    for (i = 0; i < ng; i++)
+        for (k = 0; k < g[i].n; k++)
+            if (g[i].it[k].hot)
+                GuiSetHotKey(hframe, (WORD)(i * NITEM + k + 1), g[i].it[k].hot);
+}
+
+static short denied(void)
+{
+    GuiMessageBox(hframe, "Diese Funktion ist vom Systemverwalter gesperrt.",
+                  "Programme", MB_OK | MB_ICONINFORMATION);
+    return 1;
+}
+
 static void cmd_neu(void)
 {
     short gi = active_grp();
@@ -849,6 +1186,14 @@ static void cmd_neu(void)
     d1[0] = d2[0] = d3[0] = 0;
     if (dlg_neu() != IDOK)
         return;
+    if (dsel == 0 && r_edit >= 1) {
+        denied();
+        return;
+    }
+    if (dsel == 1 && r_edit >= 2) {
+        denied();
+        return;
+    }
     if (dsel == 0) {
         if (ng >= NGRP) {
             GuiMessageBox(hframe, "Es gibt schon zu viele Gruppen.", "Programme", MB_OK);
@@ -876,16 +1221,18 @@ static void cmd_neu(void)
         GuiMessageBox(hframe, "Die Gruppe ist voll.", "Programme", MB_OK);
         return;
     }
-    d1[0] = d2[0] = d3[0] = 0;
+    d1[0] = d2[0] = d3[0] = d4[0] = 0;
+    scpy(d5, "Keine", sizeof(d5));
+    dmin = 0;
+    didx = 0;
     if (dlg_item("Neues Programm") != IDOK || !d2[0])
         return;
-    if (!d1[0])
-        scpy(d1, d2, sizeof(d1));
-    add_item(gi, d1, d2, "", 0);
-    icon_split(&g[gi].it[g[gi].n - 1], d3);
+    add_item(gi, "", "", "", 0);
+    dlg_to(&g[gi].it[g[gi].n - 1]);
     g[gi].sel = g[gi].n - 1;
     save_grp(gi);
     grp_inval(gi);
+    hk_all();
 }
 
 static void cmd_eigen(void)
@@ -896,6 +1243,10 @@ static void cmd_eigen(void)
         return;
     s = g[gi].sel;
     if (s < 0 || s >= g[gi].n) {               /* Gruppe umbenennen     */
+        if (r_edit >= 1) {
+            denied();
+            return;
+        }
         scpy(d1, g[gi].name, sizeof(d1));
         if (dlg_field("Gruppe", "&Name der Gruppe:") == IDOK && d1[0]) {
             scpy(g[gi].name, d1, sizeof(g[gi].name));
@@ -905,23 +1256,18 @@ static void cmd_eigen(void)
         return;
     }
     it = &g[gi].it[s];
-    scpy(d1, it->title, sizeof(d1));
-    scpy(d2, it->cmd, sizeof(d2));
-    scpy(d3, it->icon, sizeof(d3));
-    if (it->idx && d3[0]) {                     /* "PROGMAN.EXE,3"       */
-        scat(d3, ",");
-        num(d3 + slen(d3), it->idx);
-    }
-    if (dlg_item("Eigenschaften") != IDOK || !d2[0])
+    dlg_from(it);
+    if (dlg_item("Programmeigenschaften") != IDOK || !d2[0] || r_edit >= 4)
         return;
-    scpy(it->title, d1[0] ? d1 : d2, sizeof(it->title));
-    scpy(it->cmd, d2, sizeof(it->cmd));
-    icon_split(it, d3);
+    if (r_edit >= 3)                            /* Befehlszeile fest     */
+        scpy(d2, it->cmd, sizeof(d2));
+    dlg_to(it);
     if (it->hi)
         GuiDestroyIcon(it->hi);
     it->hi = 0;
     save_grp(gi);
     grp_inval(gi);
+    hk_all();
 }
 
 static void cmd_loeschen(void)
@@ -930,6 +1276,10 @@ static void cmd_loeschen(void)
     if (gi < 0)
         return;
     s = g[gi].sel;
+    if (s >= 0 && s < g[gi].n ? r_edit >= 2 : r_edit >= 1) {
+        denied();
+        return;
+    }
     if (s >= 0 && s < g[gi].n) {
         scpy(tmp, "Programm \"", sizeof(tmp));
         scat(tmp, g[gi].it[s].title);
@@ -945,6 +1295,7 @@ static void cmd_loeschen(void)
             g[gi].sel = g[gi].n - 1;
         save_grp(gi);
         grp_inval(gi);
+        hk_all();
         return;
     }
     scpy(tmp, "Gruppe \"", sizeof(tmp));
@@ -961,6 +1312,7 @@ static void cmd_loeschen(void)
     secname(tmp, ng);
     GuiWriteProfile(INI, tmp, 0, 0);
     save_list();
+    hk_all();
 }
 
 /* Programm in eine andere Gruppe verschieben (F7) oder kopieren (F8),
@@ -971,6 +1323,10 @@ static void cmd_movecopy(short copy)
     short gi = active_grp(), s, to;
     if (gi < 0 || (s = g[gi].sel) < 0 || s >= g[gi].n)
         return;
+    if (r_edit >= 2) {
+        denied();
+        return;
+    }
     DlgBegin(&d, tpl, sizeof(tpl), WS_POPUP | WS_CAPTION | WS_SYSMENU, 50, 50, 220, 84,
              copy ? "Programm kopieren" : "Programm verschieben");
     scpy(tmp, copy ? "Programm kopieren: " : "Programm verschieben: ", sizeof(tmp));
@@ -1013,6 +1369,7 @@ static void cmd_movecopy(short copy)
         save_grp(gi);
         grp_inval(gi);
     }
+    hk_all();
 }
 
 /* Optionen und Lage des Hauptfensters; Anordnung der Gruppen (Order) */
@@ -1030,6 +1387,8 @@ static void save_settings(void)
     RECT r;
     HWND c;
     short k, n = 0, ord[NGRP];
+    if (r_nosave)
+        return;
     save_list();
     if (!GuiIsIconic(hframe)) {
         short z = GuiIsZoomed(hframe);
@@ -1066,6 +1425,8 @@ static void cmd_ausf(void)
     if (dlg_field("Ausf\xFChren", "&Befehlszeile:") != IDOK || !d1[0])
         return;
     scpy(it.cmd, d1, sizeof(it.cmd));
+    it.dir[0] = 0;
+    it.minr = 0;
     start(&it);
 }
 
@@ -1089,6 +1450,341 @@ static void reload(void)
     load();
     for (i = 0; i < ng; i++)
         open_grp(i);
+    hk_all();
+}
+
+/* ---- Gruppendateien von Windows 3.x (.GRP) ----------------------------
+   Aufbau (Programm-Manager 3.0/3.1, alle Zahlen Intel-Wort):
+     0 "PMCC"  4 Pruefsumme  6 cbGroup (Beginn der Kennungen)  8 nCmdShow
+     10 rcNormal (4)  18 ptMin (2)  22 pName  24 cx/cyIcon, Format, frei
+     32 cItems  34 rgiItems[cItems] (0 = leerer Platz)
+   Eintrag: 0 pt (2)  4 iIcon  6 cbHeader  8 cbAND  10 cbXOR  12 pHeader
+     14 pAND  16 pXOR  18 pName  20 pCommand  22 pIconPath
+   Kennungen ab cbGroup: wID, wItem, cb (mit Kopf), Daten - 8000h "PMCC",
+     8101h Arbeitsverzeichnis, 8102h Tastenkombination, 8103h Als Symbol,
+     FFFFh Ende. Die eingebetteten Symbolbilder brauchen wir nicht: das
+     Symbol kommt wie sonst aus Datei und Nummer. */
+static WORD gh;                         /* offene .GRP-Datei             */
+static DWORD gsize;
+static char gdir[80];                   /* Verzeichnis der Quelle (ANSI) */
+static short imp_g, imp_i;              /* Zaehler fuer die Meldung      */
+
+static short grd(WORD off, void *buf, WORD n)
+{
+    unsigned long pos = off;
+    if ((DWORD)off + n > gsize)
+        return 0;
+    if (FAPI_FAILED(DosSeek(gh, &pos)) || pos != off)
+        return 0;
+    return DosRead(gh, buf, n) == n;
+}
+static WORD gw16(const BYTE *b, short i) { return b[i] | ((WORD)b[i + 1] << 8); }
+/* Zeichenkette bei off (bis 0) nach d */
+static void grd_str(WORD off, char *d, short n)
+{
+    short i;
+    d[0] = 0;
+    if (!off)
+        return;
+    for (i = 0; i < n - 1; i++) {
+        BYTE b[16];
+        short k, m = n - 1 - i < 16 ? n - 1 - i : 16;
+        if ((DWORD)off + i + m > gsize)
+            m = (short)(gsize - off - i);
+        if (m <= 0 || !grd(off + i, b, m))
+            break;
+        for (k = 0; k < m; k++, i++) {
+            d[i] = b[k];
+            if (!b[k])
+                return;
+        }
+        i--;
+    }
+    d[n - 1] = 0;
+}
+
+/* gibt es die Datei (ANSI-Pfad)? */
+static short f_exists(const char *a)
+{
+    static char o[90];
+    WORD h;
+    GuiAnsiToOem(a, o);
+    h = DosOpen(o);
+    if (FAPI_FAILED(h))
+        return 0;
+    DosClose(h);
+    return 1;
+}
+/* "WRITE.EXE /x" ohne Pfad: liegt die Datei im Verzeichnis der Quelle
+   (dem Windows-Verzeichnis), den Pfad davorsetzen - sonst faende sie
+   AT-DOS nicht */
+static void fix_path(char *s, short n)
+{
+    short i, k;
+    for (i = 0; s[i] && s[i] != ' '; i++)
+        if (s[i] == '\\' || s[i] == ':')
+            return;
+    if (!i || !gdir[0] || slen(gdir) + 1 + slen(s) >= n || ieq(gdir, windir))
+        return;                         /* eigenes Verzeichnis: findet sich */
+    scpy(line, gdir, sizeof(line));
+    scat(line, "\\");
+    k = slen(line);
+    scpy(line + k, s, i + 1);
+    if (!ends_with(line, ".EXE") && !ends_with(line, ".COM") && !ends_with(line, ".PIF")
+        && !ends_with(line, ".BAT") && !ends_with(line, ".CMD") && !ends_with(line, ".ICO")
+        && !ends_with(line, ".DLL"))
+        return;                         /* Dokument: dort sucht Windows  */
+    if (!f_exists(line))
+        return;
+    scat(line, s + i);
+    scpy(s, line, n);
+}
+
+/* gleiche Befehlszeile ohne Pfad ("WINFILE.EXE" = "C:\\DOS\\WINFILE.EXE") */
+static short same_cmd(const char *a, const char *b)
+{
+    short i, x = 0, y = 0;
+    for (i = 0; a[i] && a[i] != ' '; i++)
+        if (a[i] == '\\' || a[i] == ':') x = i + 1;
+    for (i = 0; b[i] && b[i] != ' '; i++)
+        if (b[i] == '\\' || b[i] == ':') y = i + 1;
+    return ieq(a + x, b + y);
+}
+
+static short find_grp(const char *name)
+{
+    short i;
+    for (i = 0; i < ng; i++)
+        if (ieq(g[i].name, name))
+            return i;
+    return -1;
+}
+
+/* eine .GRP-Datei (ANSI-Pfad) -> 1 = uebernommen */
+static short imp_grp(const char *path)
+{
+    static BYTE hd[36];
+    static BYTE id[24];
+    static BYTE map[64];                /* Platz in der Datei -> Eintrag */
+    static char nm[40];
+    WORD n, i, k, cb, off;
+    short gi, neu = 0;
+    unsigned long sz = 0xFFFFFFFFUL;
+    GuiAnsiToOem(path, line);
+    gh = DosOpen(line);
+    if (FAPI_FAILED(gh))
+        return 0;
+    gsize = 0xFFFFUL;
+    if (!FAPI_FAILED(DosSeek(gh, &sz)))         /* ans Ende: Groesse     */
+        gsize = sz > 0xFFFFUL ? 0xFFFFUL : sz;
+    if (!grd(0, hd, 34) || hd[0] != 'P' || hd[1] != 'M' || hd[2] != 'C' || hd[3] != 'C')
+        goto aus;
+    grd_str(gw16(hd, 22), nm, sizeof(g[0].name));
+    if (!nm[0])
+        goto aus;
+    n = gw16(hd, 32);
+    if (n > 64)
+        n = 64;
+    if ((gi = find_grp(nm)) < 0) {
+        if (ng >= NGRP)
+            goto aus;
+        gi = ng++;
+        neu = 1;
+        scpy(g[gi].name, nm, sizeof(g[gi].name));
+        g[gi].n = 0;
+        g[gi].x = (short)0x8000; g[gi].y = (short)0x8000;
+        g[gi].cx = (short)0x8000; g[gi].cy = (short)0x8000;
+        k = gw16(hd, 8);                        /* nCmdShow              */
+        g[gi].st = k == SW_SHOWMINIMIZED || k == 6 || k == 7;
+        g[gi].h = 0;
+        imp_g++;
+    }
+    for (i = 0; i < 64; i++)
+        map[i] = 0xFF;
+    for (i = 0; i < n && g[gi].n < NITEM; i++) {
+        struct item *it;
+        BYTE w[2];
+        if (!grd(34 + 2 * i, w, 2) || !(off = gw16(w, 0)) || !grd(off, id, 24))
+            continue;
+        it = &g[gi].it[g[gi].n];
+        grd_str(gw16(id, 18), it->title, sizeof(it->title));
+        grd_str(gw16(id, 20), it->cmd, sizeof(it->cmd));
+        grd_str(gw16(id, 22), it->icon, sizeof(it->icon));
+        if (!it->cmd[0])
+            continue;
+        fix_path(it->cmd, sizeof(it->cmd));
+        fix_path(it->icon, sizeof(it->icon));
+        it->idx = (BYTE)gw16(id, 4);
+        it->dir[0] = 0;
+        it->hot = 0;
+        it->minr = 0;
+        it->hi = 0;
+        if (!neu) {                             /* zusammenfuehren: gleiche */
+            for (k = 0; k < (WORD)g[gi].n; k++)  /* Befehlszeile nicht doppelt */
+                if (same_cmd(g[gi].it[k].cmd, it->cmd))
+                    break;
+            if (k < (WORD)g[gi].n)
+                continue;
+        }
+        if (!it->title[0])
+            scpy(it->title, it->cmd, sizeof(it->title));
+        map[i] = (BYTE)g[gi].n++;
+        imp_i++;
+    }
+    /* Kennungen: Arbeitsverzeichnis, Taste, Als Symbol */
+    for (off = gw16(hd, 6), k = 0; off && k < 400; k++) {
+        BYTE t[8];
+        struct item *it;
+        if (!grd(off, t, 6))
+            break;
+        i = gw16(t, 0);
+        cb = gw16(t, 4);
+        if (i == 0xFFFF || cb < 6)
+            break;
+        n = gw16(t, 2);
+        it = n < 64 && map[n] != 0xFF ? &g[gi].it[map[n]] : 0;
+        if (it && i == 0x8101)
+            grd_str(off + 6, it->dir, sizeof(it->dir));
+        else if (it && i == 0x8102 && cb >= 8 && grd(off + 6, t + 6, 2))
+            it->hot = gw16(t, 6);
+        else if (it && i == 0x8103)
+            it->minr = 1;
+        if ((DWORD)off + cb > 0xFFFFUL)
+            break;
+        off += cb;
+    }
+    save_grp(gi);
+    if (g[gi].h)
+        grp_inval(gi);
+aus:
+    DosClose(gh);
+    return 1;
+}
+
+/* Verzeichnis aus einem Pfad (ANSI) nach gdir */
+static void set_gdir(const char *p)
+{
+    short i, e = 0;
+    for (i = 0; p[i]; i++)
+        if (p[i] == '\\')
+            e = i;
+    scpy(gdir, p, e + 1 < (short)sizeof(gdir) ? e + 1 : sizeof(gdir));
+}
+
+/* alle Gruppen einer PROGMAN.INI ([Groups] Group1=...) oder eine .GRP */
+static void imp_file(const char *path)
+{
+    static char ini[80], gp[80];
+    char key[10];
+    short i, nl = 0;
+    imp_g = imp_i = 0;
+    set_gdir(path);
+    if (ends_with(path, ".GRP"))
+        imp_grp(path);
+    else {
+        scpy(ini, path, sizeof(ini));
+        for (i = 1; i <= 40; i++) {
+            scpy(key, "Group", sizeof(key));
+            num(key + 5, i);
+            if (!GuiGetProfile(ini, "Groups", key, "", gp, sizeof(gp)) || !gp[0])
+                continue;
+            if (gp[1] != ':' && gp[0] != '\\') {        /* relativ: neben  */
+                scpy(line, gdir, sizeof(line));        /* der INI          */
+                scat(line, "\\");
+                scat(line, gp);
+                scpy(gp, line, sizeof(gp));
+            }
+            imp_grp(gp);
+            nl++;
+        }
+        (void)nl;
+    }
+    save_list();
+}
+
+static void open_new(void)
+{
+    short i;
+    for (i = 0; i < ng; i++)
+        if (!g[i].h)
+            open_grp(i);
+    hk_all();
+}
+
+static void cmd_import(void)
+{
+    static const char filt[] = "Programm-Manager (PROGMAN.INI)|PROGMAN.INI|"
+                               "Gruppendateien (*.GRP)|*.GRP|Alle Dateien (*.*)|*.*";
+    if (r_edit >= 1) {
+        denied();
+        return;
+    }
+    scpy(tmp, "C:\\WINDOWS\\PROGMAN.INI", sizeof(tmp));
+    if (!GuiFileDialog(hframe, 0, "Windows-Gruppen \xFC" "bernehmen", filt, tmp, 80) || !tmp[0])
+        return;
+    imp_file(tmp);
+    open_new();
+    scpy(line, "\xDC" "bernommen: ", sizeof(line));
+    num(line + slen(line), imp_g);
+    scat(line, " neue Gruppe(n), ");
+    num(line + slen(line), imp_i);
+    scat(line, " Programm(e).");
+    if (ng >= NGRP)
+        scat(line, "\nWeitere Gruppen passen nicht (h\xF6" "chstens 8).");
+    GuiMessageBox(hframe, line, "Programme", MB_OK | MB_ICONINFORMATION);
+}
+
+/* [Restrictions]: aus PROGRAMM.INI, sonst PROGMAN.INI (wie Windows) */
+static BYTE restr(const char *key)
+{
+    short v = GuiGetProfileInt_(INI, "Restrictions", key, -1);
+    if (v < 0)
+        v = GuiGetProfileInt_("PROGMAN.INI", "Restrictions", key, 0);
+    return (BYTE)(v < 0 ? 0 : v > 9 ? 9 : v);
+}
+
+/* Autostart-Gruppe: alle Eintraege starten (Umschalttaste: nicht) */
+static void autostart(void)
+{
+    short gi, k;
+    char nm[24];
+    GuiGetProfile(INI, "Settings", "Startup", "Autostart", nm, sizeof(nm));
+    if ((gi = find_grp(nm)) < 0 || GuiGetKeyState(VK_SHIFT) < 0)
+        return;
+    for (k = 0; k < g[gi].n; k++) {
+        BYTE m = o_minrun;
+        o_minrun = 0;                   /* Shell bleibt offen            */
+        start(&g[gi].it[k]);
+        o_minrun = m;
+    }
+}
+
+/* Strg+Alt+Taste: laeuft das Programm schon (Modulname wie der Dateiname),
+   nach vorn holen, sonst starten - wie Windows 3.1 */
+static void hotkey(WORD id)
+{
+    static struct gtask t;
+    short gi = (short)((id - 1) / NITEM), k = (short)((id - 1) % NITEM), i, b = 0, e;
+    struct item *it;
+    char mn[9];
+    if (!id || gi >= ng || k >= g[gi].n)
+        return;
+    it = &g[gi].it[k];
+    for (i = 0; it->cmd[i] && it->cmd[i] != ' '; i++)
+        if (it->cmd[i] == '\\' || it->cmd[i] == ':')
+            b = i + 1;
+    for (e = b; it->cmd[e] && it->cmd[e] != ' ' && it->cmd[e] != '.' && e - b < 8; e++)
+        mn[e - b] = it->cmd[e];
+    mn[e - b] = 0;
+    for (i = 0; i < 64 && GuiTaskInfo(i, &t); i++)
+        if (t.used && t.main && ieq(t.name, mn)) {
+            if (GuiIsIconic(t.main))
+                GuiShowWindow(t.main, 9);       /* SW_RESTORE            */
+            GuiSetActiveWindow(t.main);
+            GuiBringWindowToTop(t.main);
+            return;
+        }
+    start(it);
 }
 
 /* ---- Rahmen ---------------------------------------------------------------- */
@@ -1098,6 +1794,9 @@ static long frameproc(HWND h, WORD m, WORD wp, DWORD lp)
     switch (m) {
     case PM_RELOAD:
         reload();
+        return 0;
+    case WM_HOTKEY:
+        hotkey(wp);
         return 0;
     case WM_CREATE:
         hclient = GuiCreateMDIClient(h, hwinmenu, ID_FIRST, ID_CLIENT);
@@ -1112,10 +1811,13 @@ static long frameproc(HWND h, WORD m, WORD wp, DWORD lp)
             return 0;
         case ID_EIGEN: cmd_eigen(); return 0;
         case ID_LOESCHEN: cmd_loeschen(); return 0;
-        case ID_AUSF: cmd_ausf(); return 0;
+        case ID_AUSF: if (!r_norun) cmd_ausf(); return 0;
+        case ID_IMPORT: cmd_import(); return 0;
         case ID_VERSCH: cmd_movecopy(0); return 0;
         case ID_KOPIE: cmd_movecopy(1); return 0;
         case ID_ENDE:                           /* mit Umschalt: nur die */
+            if (r_noclose && GuiGetKeyState(VK_SHIFT) >= 0)
+                return 0;
             if (GuiGetKeyState(VK_SHIFT) < 0) { /* Einstellungen sichern */
                 save_settings();
                 return 0;
@@ -1125,7 +1827,10 @@ static long frameproc(HWND h, WORD m, WORD wp, DWORD lp)
         case ID_AUTO:
         case ID_MINRUN:
         case ID_SAVE: {
-            BYTE *o = wp == ID_AUTO ? &o_auto : wp == ID_MINRUN ? &o_minrun : &o_save;
+            BYTE *o;
+            if (wp == ID_SAVE && r_nosave)
+                return 0;
+            o = wp == ID_AUTO ? &o_auto : wp == ID_MINRUN ? &o_minrun : &o_save;
             *o = (BYTE)!*o;
             GuiCheckMenuItem(hoptmenu, wp, *o ? MF_CHECKED : 0);
             save_opts();
@@ -1148,6 +1853,8 @@ static long frameproc(HWND h, WORD m, WORD wp, DWORD lp)
         }
         break;
     case WM_CLOSE:
+        if (r_noclose)                          /* [Restrictions] NoClose */
+            return 0;
         if (GuiMessageBox(h, "Die Oberfl\xE4" "che wird beendet.", "Programme",
                           MB_OKCANCEL | MB_ICONINFORMATION) != IDOK)
             return 0;
@@ -1184,7 +1891,24 @@ void main(void)
         GuiAnsiToOem(windir, od);
         DosMkDir(od);                       /* INI und Symbole liegen dort */
     }
-    load();
+    {                                   /* erster Start: Gruppen von     */
+        short first;                    /* Windows aus PROGMAN.INI im    */
+        GuiGetProfile(INI, "Gruppen", "1", "", line, sizeof(line)); /* WINDIR */
+        first = !line[0];
+        load();
+        if (first) {
+            scpy(tmp, windir, sizeof(tmp));
+            scat(tmp, "\\PROGMAN.INI");
+            scpy(line, tmp, sizeof(line));
+            if (f_exists(line))
+                imp_file(line);
+        }
+    }
+    r_norun = restr("NoRun");
+    r_noclose = restr("NoClose");
+    r_nosave = restr("NoSaveSettings");
+    r_nofile = restr("NoFileMenu");
+    r_edit = restr("EditLevel");
     o_save = (BYTE)(GuiGetProfileInt_(INI, "Settings", "SaveSettings", 1) != 0);
     o_auto = (BYTE)(GuiGetProfileInt_(INI, "Settings", "AutoArrange", 1) != 0);
     o_minrun = (BYTE)(GuiGetProfileInt_(INI, "Settings", "MinOnRun", 0) != 0);
@@ -1217,13 +1941,21 @@ void main(void)
     GuiAppendMenu(m1, MF_STRING, ID_LOESCHEN, "&L\xF6schen\tEntf");
     GuiAppendMenu(m1, MF_STRING, ID_EIGEN, "&Eigenschaften...\tAlt+Eingabetaste");
     GuiAppendMenu(m1, MF_SEPARATOR, 0, 0);
-    GuiAppendMenu(m1, MF_STRING, ID_AUSF, "&Ausf\xFChren...");
+    GuiAppendMenu(m1, MF_STRING | (r_norun ? MF_GRAYED : 0), ID_AUSF, "&Ausf\xFChren...");
+    GuiAppendMenu(m1, MF_STRING | (r_edit ? MF_GRAYED : 0), ID_IMPORT,
+                  "&Windows-Gruppen \xFC" "bernehmen...");
     GuiAppendMenu(m1, MF_SEPARATOR, 0, 0);
-    GuiAppendMenu(m1, MF_STRING, ID_ENDE, "Oberfl\xE4" "che &beenden...");
+    GuiAppendMenu(m1, MF_STRING | (r_noclose ? MF_GRAYED : 0), ID_ENDE,
+                  "Oberfl\xE4" "che &beenden...");
+    if (r_edit >= 2) {                          /* [Restrictions] EditLevel */
+        GuiEnableMenuItem(m1, ID_VERSCH, MF_GRAYED);
+        GuiEnableMenuItem(m1, ID_KOPIE, MF_GRAYED);
+    }
     hoptmenu = GuiCreatePopupMenu();
     GuiAppendMenu(hoptmenu, MF_STRING | (o_auto ? MF_CHECKED : 0), ID_AUTO, "&Automatisch anordnen");
     GuiAppendMenu(hoptmenu, MF_STRING | (o_minrun ? MF_CHECKED : 0), ID_MINRUN, "&Symbol nach Programmstart");
-    GuiAppendMenu(hoptmenu, MF_STRING | (o_save ? MF_CHECKED : 0), ID_SAVE,
+    GuiAppendMenu(hoptmenu, MF_STRING | (o_save && !r_nosave ? MF_CHECKED : 0) |
+                  (r_nosave ? MF_GRAYED : 0), ID_SAVE,
                   "&Einstellungen beim Beenden speichern");
     hwinmenu = GuiCreatePopupMenu();
     GuiAppendMenu(hwinmenu, MF_STRING, ID_UEBER, "\xDC" "ber&lappend\tUmschalt+F5");
@@ -1237,7 +1969,9 @@ void main(void)
     GuiAppendMenu(m3, MF_STRING | MF_GRAYED, ID_HLERN, "&Lernprogramm");
     GuiAppendMenu(m3, MF_SEPARATOR, 0, 0);
     GuiAppendMenu(m3, MF_STRING, ID_INFO, "Inf&o...");
-    GuiAppendMenu(mb, MF_POPUP, m1, "&Datei");
+    hfilemenu = m1;
+    if (!r_nofile)                              /* [Restrictions] NoFileMenu */
+        GuiAppendMenu(mb, MF_POPUP, m1, "&Datei");
     GuiAppendMenu(mb, MF_POPUP, hoptmenu, "&Optionen");
     GuiAppendMenu(mb, MF_POPUP, hwinmenu, "&Fenster");
     GuiAppendMenu(mb, MF_POPUP, m3, "&Hilfe");
@@ -1279,6 +2013,8 @@ void main(void)
         GuiShowWindow(hframe, v[4] == 3 ? SW_SHOWMAXIMIZED : SW_SHOWNORMAL);
     }
     GuiUpdateWindow(hframe);
+    hk_all();
+    autostart();
     GuiRun();
     GuiTerm();
     DosExit(0);
