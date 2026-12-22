@@ -246,8 +246,9 @@ Prozess. Rahmen:
 - **Nutzen auch ohne Übernahme**: 7.0 bekommt genau diesen Aufbau (WOW,
   USER/GDI in Ring 3, `docs/GRAFIK-7X.md`); die Messwerte liegen dann
   vorher vor.
-- Ob die Variante in 6.x bleibt, entscheidet der Nutzer nach den
-  Messungen. Was dafür zu bauen wäre: `docs/GUI-NATIV.md` „Vorgemerkt für
+- **Übernahme**: Funktioniert die Trennung gut, kann sie in eine 6.8
+  oder ähnliche reguläre Version einfließen (Nutzer, 22.12.2026); er
+  entscheidet das nach den Messungen. Was dafür zu bauen wäre: `docs/GUI-NATIV.md` „Vorgemerkt für
   6.99“.
 
 #### Punkt auf dem I: Pixelreste
