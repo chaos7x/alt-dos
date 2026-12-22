@@ -825,7 +825,14 @@ PROTECTONLY=YES danach Kernel Panic (#GP in `far_copy`) auf dem 286:
 hat aber 259 (256 Farben) bzw. 603 Einheiten zu 256 Byte; jetzt in
 Stücken zu 32 KB. QEMU prüft die Grenze nicht und lief weiter. Dazu nimmt
 `rb_vacate` Alias-Selektoren auf umgezogene Datensegmente mit
-(`rv_alias`; Win16-Aliase, nur durchgesehen, kein eigener Test). Geprüft:
+(`rv_alias`; Win16-Aliase, nur durchgesehen, kein eigener Test). (3) Mit
+der VESA-Moduswahl neben der GUI (4 MB, YES) „Speicher unter 640 KB ist
+belegt“: die Sicherung von `vbe12.c` liegt in einem Kernelsegment, das
+unten lag. `rb_vacate` verschiebt jetzt auch Segmente aus `kseg_alloc`
+(`D_KMOVE` im Deskriptor; nicht die von Treibern, nicht die für DMA) – wer
+sich eine lineare Adresse darin merkt, muss dort nachziehen
+(`cp_fontlin`). (4) Zieht der Textpuffer einer Sitzung um, stimmt nun auch
+sein Selektor `SCR_IDX` (blieb auf dem alten Speicher). Geprüft:
 QEMU 4 MB; 86Box SCAT 286 ET4000/W32i 640×480×256: 4 MB mit PROTECTONLY
 YES und NO, 16 MB mit YES – Box über das Symbol, VER/DIR, Alt+Esc und
 Symbol hin und zurück, EXIT, zweiter Start neben offenen Notizen; MEM

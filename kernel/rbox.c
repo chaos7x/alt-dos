@@ -128,8 +128,14 @@ unsigned long __far rb_ivt_lin(void)
    Deskriptor aendert sich, Taskwechsel laden ihn neu. Auch die von RBOX
    selbst (geladen, als oben schon alles voll war): es steht im FAPI-
    Aufruf, seine Register laedt erst der Ruecksprung, und rb_boot/
-   rb_load halten keine lineare Adresse seiner Segmente. Bleibt
-   etwas Festes (Kernelsegmente), meldet die Box es wie bisher. */
+   rb_load halten keine lineare Adresse seiner Segmente. Auch Kernel-
+   segmente aus kseg_alloc (D_KMOVE), die erst neben der GUI entstanden
+   (Sicherung von vbe12.c, Pipes, Zwischenablage) - nicht die von
+   Treibern (kseg_own) und nicht die fuer DMA. Bleibt etwas anderes
+   Festes, meldet die Box es wie bisher. */
+extern unsigned char kseg_own[NKSEG];
+extern unsigned cp_sel;                 /* kernel.c: Zeichensaetze    */
+extern unsigned long cp_fontlin;        /* lineare Adresse darin      */
 void __far kf_blk_flush(void);
 unsigned __far shr_at(unsigned i, unsigned *units);   /* shrseg.c */
 void __far shr_moved(unsigned i, unsigned pg);
@@ -233,10 +239,26 @@ static void rb_vacate(unsigned hi)
     for (j = 0; j < NTASK; j++) {
         if (!ses[j].used)
             continue;
+        i = irq_off();                      /* bis der Selektor stimmt   */
         ses[j].unit = rv_buf(ses[j].unit, (SBYTES + MEM_UNIT - 1) / MEM_UNIT, hi);
+        rv_base(&gdt[SCR_IDX(j)], ses[j].unit);     /* BUF() in vio.c    */
+        irq_restore(i);
         ses[j].save = rv_buf(ses[j].save, (NBYTES + MEM_UNIT - 1) / MEM_UNIT, hi);
         if (ses[j].gfx_save)
             ses[j].gfx_save = rv_buf(ses[j].gfx_save, GFX_UNITS(ses[j].gfx), hi);
+    }
+    for (j = 1; j < NKSEG; j++) {           /* Kernelsegmente            */
+        d = &gdt[KSEG_IDX(j)];
+        if (!d->access || !(d->rsv & D_KMOVE) || kseg_own[j])
+            continue;
+        s = (d->base_lo >> 8) | ((unsigned)d->base_hi << 8);
+        i = irq_off();
+        if ((nu = rv_buf(s, (d->limit >> 8) + 1, hi)) != s) {
+            rv_base(d, nu);
+            if (KSEG_IDX(j) * 8 == cp_sel && cp_fontlin)    /* CHCP      */
+                cp_fontlin += ((unsigned long)nu << 8) - ((unsigned long)s << 8);
+        }
+        irq_restore(i);
     }
     for (t = 0; t < NTASK; t++) {
         if (task[t].state == T_FREE)       /* auch RBOX selbst: lag es  */

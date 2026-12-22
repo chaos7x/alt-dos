@@ -66,6 +66,9 @@ extern unsigned kdata_size;         /* start.asm: Groesse von DGROUP       */
 
 struct desc  { unsigned short limit, base_lo; unsigned char base_hi, access; unsigned short rsv; };
 #define D_ALIAS     0x0010          /* rsv: Alias-Eintrag (AVL beim 386)   */
+#define D_KMOVE     0x0010          /* rsv in der GDT: Segment aus kseg_alloc,
+                                       nur ueber den Selektor benutzt - rbox.c
+                                       (rb_vacate) darf es verschieben      */
 
 #define ACC_KDATA   0x92
 
