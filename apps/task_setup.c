@@ -50,6 +50,13 @@ static struct fapi_drvinfo dv;
 static unsigned rows = 25, src = 0xFFFF, dst, update, start_mode;
 #define NDISK 8
 static unsigned long kbs[NDISK], kb_all, done_b, total_b;
+/* Auslagerungsdatei gleich einschalten: bis 4 MB RAM und genug Platz
+   (Entscheidung des Nutzers, 22.12.2026 - auf dem 286 mit 4 MB und
+   PROTECTONLY=NO fehlte der GUI sonst der Speicher) */
+#define SWAP_RAM_KB  4096
+#define SWAP_KB      2048
+static unsigned char swap_on;
+static const char swap_line[] = "SWAPPATH=C:\\SWAP 2048\r\n";
 static unsigned ndisk;                  /* Disketten laut SETUP.ID       */
 static int quit_rc = 3;
 static int want_hpfs;                   /* F4: danach in HPFS umwandeln  */
@@ -1021,7 +1028,7 @@ static int emit_all(unsigned h, unsigned tn)
 static int gen_cfg(const char *from, const char *to2, unsigned txt, int user)
 {
     static char sec[16], nm[16];
-    unsigned h, n, tn = 0, s0, i, j, e, mig = 0, done = 0;
+    unsigned h, n, tn = 0, s0, i, j, e, mig = 0, done = 0, sw;
     int r = 0;
     struct hwe *x;
     if (nhw) {
@@ -1048,7 +1055,12 @@ static int gen_cfg(const char *from, const char *to2, unsigned txt, int user)
         hw[i].uoff = 0xFFFF;
     }
     mig = tn != 0;                      /* ohne Marken: umstellen       */
+    sw = !swap_on;                      /* 1 = nichts einzutragen       */
     for (s0 = 0; s0 < n; s0 = line_end((char *)buf, s0, n)) {
+        for (j = s0; buf[j] == ' ' || buf[j] == '\t'; j++)
+            ;
+        if (pre((char *)buf + j, "SWAPPATH"))
+            sw = 1;                     /* schon eine eigene Zeile      */
         if (pre((char *)buf + s0, "REM @TREIBER "))
             mig = 0;
         if (user && cfg_drv((char *)buf + s0, nm) && (x = hw_find(nm)) != 0) {
@@ -1071,6 +1083,10 @@ static int gen_cfg(const char *from, const char *to2, unsigned txt, int user)
         return -1;
     for (s0 = 0; s0 < n; s0 = i) {
         i = line_end((char *)buf, s0, n);
+        if (!sw && pre((char *)buf + s0, "REM SWAPPATH=")) {
+            r |= wr(h, swap_line, sizeof(swap_line) - 1);   /* vor das Beispiel */
+            sw = 1;
+        }
         if (mig) {                      /* alte Datei ohne Marken       */
             if (cfg_drv((char *)buf + s0, nm) && hw_find(nm)) {
                 if (!done) {
@@ -1105,6 +1121,11 @@ static int gen_cfg(const char *from, const char *to2, unsigned txt, int user)
     }
     if (mig)
         n_marks++;
+    if (!sw) {                          /* ohne Beispielzeile: ans Ende */
+        if (n && buf[n - 1] != '\n')
+            r |= wr(h, "\r\n", 2);
+        r |= wr(h, swap_line, sizeof(swap_line) - 1);
+    }
     DosClose(h);
     return r;
 }
@@ -1461,6 +1482,12 @@ void main(void)
         while (key() != K_F3)
             ;
         leave();
+    }
+    {
+        static struct fapi_meminfo mi;
+        if (!FAPI_FAILED(DosMemInfo(&mi)) && mi.total_kb <= SWAP_RAM_KB &&
+            fr >= (update ? 0 : kb_all) + 64 + SWAP_KB + 512)
+            swap_on = 1;
     }
     k = same(fi.fsname, "FAT");         /* HPFS waehlbar                */
     screen(k ? "EINGABE=Einrichten  F4=Dateisystem wechseln  F3=Setup beenden"

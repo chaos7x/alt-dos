@@ -1088,3 +1088,11 @@ von 6.6“; Zweig `6.6` bis 938c5f0, Merkliste (107)–(139)):
   Auslagerungsdatei: 16 Farben, Menü unter 1 s, Systeminfo in ~10 s,
   Auslagerungsdatei 0 KB belegt; mit PROTECTONLY=YES bleibt es bei 256
   Farben. GUI.LOG nennt die Werte („Speicher: frei + Cache“).
+- SETUP schaltet bei höchstens 4 MB RAM die Auslagerungsdatei ein
+  (`SWAPPATH=C:\SWAP 2048` vor der REM-Beispielzeile, beim Aktualisieren
+  nur, wenn keine eigene `SWAPPATH`-Zeile steht; braucht 2,5 MB Platz
+  neben dem System; Entscheidung des Nutzers, 22.12.2026). Die GUI
+  rechnet sie beim Schattenbild nicht mit (siehe oben), sie fängt nur
+  Programme auf, die sonst mit „zu wenig Speicher“ abbrächen. QEMU
+  Setup-CD (Aktualisieren): 4 MB mit Zeile und SWAPPER.DAT beim Start,
+  8 MB ohne.
