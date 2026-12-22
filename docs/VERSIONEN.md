@@ -815,6 +815,21 @@ wartet bei einem Fehler auf eine Taste. Geprüft: QEMU isapc 4 MB (GUI
 Hänger vorher nachgestellt, jetzt Box über das Symbol neben der GUI,
 FreeDOS bootet, Alt+Esc zurück – GUI sauber und bedienbar, Symbol
 schaltet zur laufenden Box, Eingaben dort gehen.
+Symbol „DOS-Box“ wieder in Ordnung (22.12.2026, auch in 5.6): (1) der
+GUI-Rückport vom 16.12.2026 (75da7f3) hatte den Start über `RBOX /W` bzw.
+`RB_SHOW` in PROGMAN mit der Fassung von main überschrieben – „COMMAND.COM
+ließ sich nicht starten“. Der Zweig steht jetzt unter `#ifndef CPU386`,
+auch auf main, damit der nächste Rückport ihn behält. (2) Mit
+PROTECTONLY=YES danach Kernel Panic (#GP in `far_copy`) auf dem 286:
+`rv_move` rechnete die Blocklänge in 16 Bit, die Grafiksicherung der GUI
+hat aber 259 (256 Farben) bzw. 603 Einheiten zu 256 Byte; jetzt in
+Stücken zu 32 KB. QEMU prüft die Grenze nicht und lief weiter. Dazu nimmt
+`rb_vacate` Alias-Selektoren auf umgezogene Datensegmente mit
+(`rv_alias`; Win16-Aliase, nur durchgesehen, kein eigener Test). Geprüft:
+QEMU 4 MB; 86Box SCAT 286 ET4000/W32i 640×480×256: 4 MB mit PROTECTONLY
+YES und NO, 16 MB mit YES – Box über das Symbol, VER/DIR, Alt+Esc und
+Symbol hin und zurück, EXIT, zweiter Start neben offenen Notizen; MEM
+nach dem Ende der GUI mit und ohne Box gleich (QEMU).
 Loop/DoubleSpace/DriveSpace/PACKDISK erledigt: `kernel/loop.c` aus 6.1
 unverändert bis auf die Laufwerkssperren (vk_owner weg – auf 5.x läuft
 alles unter klock) und `blk[].grp`; übersetzt mit `-2` ohne 32-Bit-
