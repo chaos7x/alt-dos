@@ -1118,6 +1118,11 @@ Zustand 2 = vergrößert; vorher verlor eine Gruppe, die beim Sichern
 Symbol war, ihre Größe. Nur apps/task_progman.c, mit (108). Prüfen:
 Nebeneinander, Gruppe zum Symbol, Herunterfahren, PROGRAMM.INI.
 
+(136) Größenpfeil der Maus blieb in FX-Programmen stehen (main 35cde724,
+22.12.2026, vom Nutzer gemeldet): Klassen der FX-Programme bekommen den
+Pfeil (RegisterClass), Vorgabezeiger für sie über `cur_pending` statt
+direkt in `cur_req`. Nur gui/user.c.
+
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
 dorthin baut per CI das Release `vX.Y` mit `--latest=false` („neueste“
