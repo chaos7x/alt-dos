@@ -174,6 +174,12 @@ aus der VM des Nutzers gelesen, Code eigen):
   `GetKeyState` sah den alten Stand. Jetzt setzt `kmsg_sync()` (gui/user.c)
   ihn beim Wählen eines Menüeintrags auf den jetzigen, wie Windows
   (QEMU: Datei, Umschalt+B gehalten – kein Dialog, Lage gesichert).
+  Die normale Lage jeder Gruppe merkt PROGMAN laufend (`WM_SIZE`/
+  `WM_MOVE`, wie `rcNormal` bei Windows 3.1); `zustand` 0 normal, 1 Symbol,
+  2 vergrößert. Vorher las es die Lage erst beim Sichern, und eine Gruppe,
+  die dabei Symbol war, behielt die alte Größe (22.12.2026, vom Nutzer
+  gemeldet; QEMU: Nebeneinander, Zubehör zum Symbol, Herunterfahren –
+  `316|0|316|432|1` statt der Anfangsgröße).
 - Titel, die als ein Wort nicht in die Zelle passen („Systemsteuerung“),
   werden wie beim Original zweizeilig geteilt; die Markierung deckt beide
   Zeilen.

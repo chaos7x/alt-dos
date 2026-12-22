@@ -6,7 +6,7 @@
  * Doppelklick oder Eingabe, Gruppen und Programme anlegen, aendern,
  * loeschen, Ausfuehren, Fenster anordnen, Oberflaeche beenden. Ablage in
  * PROGRAMM.INI im Verzeichnis der Oberflaeche (Windows-Verzeichnis, Vorgabe X:\DOS):
- *   [Gruppen]   1=Name|x|y|cx|cy|zustand ...
+ *   [Gruppen]   1=Name|x|y|cx|cy|zustand (0 normal, 1 Symbol, 2 gross) ...
  *   [Gruppe n]  1=Titel|Befehl|Symboldatei|Nummer ...
  * Laeuft als FX-Prozess neben GUI.EXE; Texte sind ANSI.
  * Dateinamen wie Windows 3.1 (PROGMAN, WINFILE, NOTEPAD, CLOCK, CALC,
@@ -218,6 +218,25 @@ static void save_grp(short gi)
         GuiWriteProfile(INI, sec, key, line);
     }
 }
+/* normale Lage einer Gruppe merken (WM_SIZE/WM_MOVE): als Symbol oder
+   vergroessert bleibt die letzte normale stehen, wie bei Windows 3.1
+   (rcNormal). Vorher las save_list die Lage erst beim Sichern - eine
+   Gruppe, die dabei Symbol war, verlor ihre Groesse (vom Nutzer
+   gemeldet, 22.12.2026: "Microsoft Office" nach Neustart wieder in der
+   Anfangsgroesse) */
+static void grp_rect(short gi)
+{
+    struct grp *p = &g[gi];
+    RECT r;
+    POINT pt;
+    if (!p->h || GuiIsIconic(p->h) || GuiIsZoomed(p->h))
+        return;
+    GuiGetWindowRect(p->h, &r);
+    pt.x = r.left; pt.y = r.top;
+    GuiScreenToClient(hclient, &pt);
+    p->x = pt.x; p->y = pt.y;
+    p->cx = r.right - r.left; p->cy = r.bottom - r.top;
+}
 static void save_list(void)
 {
     char key[6];
@@ -225,16 +244,8 @@ static void save_list(void)
     GuiWriteProfile(INI, "Gruppen", 0, 0);
     for (i = 0; i < ng; i++) {
         struct grp *p = &g[i];
-        RECT r;
-        POINT pt;
-        if (p->h && !GuiIsIconic(p->h)) {
-            GuiGetWindowRect(p->h, &r);
-            pt.x = r.left; pt.y = r.top;
-            GuiScreenToClient(hclient, &pt);
-            p->x = pt.x; p->y = pt.y;
-            p->cx = r.right - r.left; p->cy = r.bottom - r.top;
-        }
-        p->st = p->h && GuiIsIconic(p->h) ? 1 : 0;
+        grp_rect(i);
+        p->st = !p->h ? 0 : GuiIsIconic(p->h) ? 1 : GuiIsZoomed(p->h) ? 2 : 0;
         num(key, i + 1);
         scpy(line, p->name, sizeof(line));
         scat(line, "|"); num(line + slen(line), p->x);
@@ -634,7 +645,11 @@ static long grpproc(HWND h, WORD m, WORD wp, DWORD lp)
             return 0;
         }
         break;
+    case WM_MOVE:
+        grp_rect(gi);
+        break;
     case WM_SIZE:
+        grp_rect(gi);
         sb_upd(h, gi);
         GuiInvalidateRect(h, 0, 1);
         break;
@@ -673,6 +688,8 @@ static void open_grp(short gi)
     sb_upd(p->h, gi);
     if (p->h && p->st == 1)
         GuiShowWindow(p->h, SW_MINIMIZE);
+    else if (p->h && p->st == 2)                /* vergroessert          */
+        GuiShowWindow(p->h, SW_SHOWMAXIMIZED);
 }
 
 static short active_grp(void)
