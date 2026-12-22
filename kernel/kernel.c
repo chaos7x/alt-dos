@@ -561,11 +561,17 @@ static void tmsg(int t, const char *a, const char *b, const char *c)
 unsigned char park_owner[NBOX];         /* je Box: Besitzer + 1 (boxld.c) */
 static int unpark(void)
 {
+    unsigned short w[8];
     int i;
     for (i = 0; i < NBOX; i++)
         if (park_owner[i]) {
             park_owner[i] = 0;
+            win_save(w);                /* task_end legt SCRATCH um: ohne
+                                           Sichern kopierte load_image den
+                                           Rest des Programms aus fremdem
+                                           Speicher (#GP beim Start)     */
             task_end(i);
+            win_restore(w);
             return 1;
         }
     return 0;
@@ -1171,43 +1177,42 @@ static int load_image(int drive, const char *path, struct fx_header *h,
     }
 
     ld_cu = ld_cn = ld_shared = 0;
-    if (csz && !(h->flags & FX_FLAG_DRIVER)) {  /* V2: Code teilen/laden */
-        ld_key = path_key(drive, path);
-        ld_fsize = f.size;
-        for (k = 0; k < NTASK; k++)
-            if (task[k].state != T_FREE && task[k].code_unit &&
-                TCKEY(k) == ld_key && TCFSIZE(k) == ld_fsize) {
-                ld_cu = task[k].code_unit;
-                ld_cn = task[k].code_cnt;
-                ld_shared = 1;
-                break;
-            }
-        if (!ld_shared) {               /* Programmbereich (segpg.c)     */
-            ld_cn = UNITS(csz);
-            if ((ld_cu = sa_new(ld_cn, 0)) == 0 ||
-                sa_fill(ld_cu, 0, SCRATCH, h->image_off, csz)) {
-                if (ld_cu)
-                    sa_free(ld_cu);
-                ld_cu = 0;
-                mem_free(tu, tn);
-                return EXEC_ERR_NOMEM;
-            }
-        }
-    }
     n = UNITS(seg);
     if (!(h->flags & FX_FLAG_DRIVER)) { /* Programm: Seiten im Programm- */
+        /* sa_new/sa_fill koennen schlafen (auslagern); derweil laedt oder
+           beendet eine andere Sitzung Programme. Deshalb die Daten zuerst,
+           der geteilte Code zuletzt (sonst gab ihn sein letzter Benutzer
+           inzwischen frei), und die ld_*-Werte erst nach dem Schlafen */
+        pg_t cu = 0;
         u = sa_new(n, 1);               /* bereich, BSS/Stapel beim      */
         if (u && sa_fill(u, 0, SCRATCH, h->image_off + csz, h->image_size - csz)) {
             sa_free(u);                 /* ersten Zugriff genullt        */
             u = 0;
         }
-        if (u == 0) {
-            if (csz && !ld_shared)
-                sa_free(ld_cu);
-            mem_free(tu, tn);
-            return EXEC_ERR_NOMEM;
+        if (u && csz) {                 /* V2: Code teilen/laden         */
+            unsigned long key = path_key(drive, path);
+            for (k = 0; k < NTASK; k++)
+                if (task[k].state != T_FREE && task[k].code_unit &&
+                    TCKEY(k) == key && TCFSIZE(k) == f.size)
+                    break;
+            if (k < NTASK)
+                cu = task[k].code_unit;
+            else if ((cu = sa_new(UNITS(csz), 0)) == 0 ||
+                     sa_fill(cu, 0, SCRATCH, h->image_off, csz)) {
+                if (cu)
+                    sa_free(cu);
+                sa_free(u);
+                u = 0;
+            }
+            ld_cu = cu;
+            ld_cn = UNITS(csz);
+            ld_shared = k < NTASK;
+            ld_key = key;
+            ld_fsize = f.size;
         }
         mem_free(tu, tn);
+        if (u == 0)
+            return EXEC_ERR_NOMEM;
         *unit = u;
         *cnt = n;
         *segsize = seg;

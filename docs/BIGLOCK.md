@@ -129,6 +129,12 @@ sofort) und 86Box 386DX/40 mit AHA-154x und Diskettenlaufwerk ohne
 
 ### Auslagerungsdatei: bleibt vorerst unter `klock` (Befund)
 
+Nachtrag 22.12.2026: Der Riegel `swap_excl` umschließt jetzt das ganze
+Aus- und Einlagern der Box-Seiten, `swap_make_run` und `sa_out`, nicht nur
+das E/A – beim Warten auf die Laufwerkssperre geht `klock` an andere, sie
+allein schützte `sw_buf` und die Einträge nicht (`docs/SPEICHER.md`,
+„Fehler unter Speichermangel“).
+
 Nachgesehen, ob eine eigene Sperre für den Puffer `sw_buf` reicht. Sie
 reicht nicht – an `klock` hängt dort mehr:
 
