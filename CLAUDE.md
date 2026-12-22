@@ -34,7 +34,7 @@ im selben Commit wie der Code nachziehen; gepusht wird direkt auf `main`.
 09.12.2026 – andere Sitzungen arbeiten parallel, z. B. an Netztreibern),
 vor dem Push noch einmal; gilt ebenso für `5.x`.
 
-## Aktueller Stand: AT-DOS 6.5 fertig (Zweig `6.5`, Release `v6.5`), Weiterarbeit auf `main` (6.6, Titel/VER seit 10.12.2026 „6.6“, `FAPI_VERSION` 063Ch)
+## Aktueller Stand: AT-DOS 6.5 fertig (Zweig `6.5`, Release `v6.5`), 6.6 zur Prüfung (Zweig `6.6`), Weiterarbeit auf `main` (6.7, Titel/VER seit 22.12.2026 „6.7“, `FAPI_VERSION` 0646h)
 
 6.6 zur Prüfung (16.12.2026, Fahrplan Schritt 3): Zweig `6.6` baut per CI
 die Testfassung `test-6.6`; Gesamttest und Funde in `docs/VERSIONEN.md`.

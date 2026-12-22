@@ -5,8 +5,9 @@ Emulator). Es sieht aus und fühlt sich an wie MS-DOS, kann aber mehrere
 Programme gleichzeitig laufen lassen, hat eine eigene grafische Oberfläche und
 startet sogar Programme für Windows 3.1.**
 
-Aktuelle Version: **6.5.1** (fertig, zum Herunterladen). Daran wird gerade
-gearbeitet: **6.6** – die Testfassung `test-6.6` liegt zum Ausprobieren bereit.
+Aktuelle Version: **6.5.1** (fertig, zum Herunterladen). **6.6** ist in der
+Prüfung – die Testfassung `test-6.6` liegt zum Ausprobieren bereit. Gearbeitet
+wird schon an **6.7**.
 
 ## Die Idee dahinter
 
@@ -104,7 +105,7 @@ heraus, was der 386 kann.
 Fertige Abbilder (Disketten und Festplatte) liegen unter
 [Releases](https://github.com/chaos7x/alt-dos/releases): **v6.5.1** ist die
 fertige Version, **test-6.6** die Testfassung von 6.6 vor der Freigabe,
-**latest** der neueste Zwischenstand (kann Fehler enthalten).
+**latest** der neueste Zwischenstand auf dem Weg zu 6.7 (kann Fehler enthalten).
 
 Was im Release liegt:
 
