@@ -446,6 +446,7 @@ unsigned kseg_alloc(unsigned long bytes)
     if (!u)
         return 0;
     set_desc(KSEG_IDX(i), (unsigned long)u << 8, (unsigned)(bytes - 1), ACC_KDATA);
+    gdt[KSEG_IDX(i)].rsv = D_KMOVE;     /* set_desc (bc_wsel) loescht es */
     zero_seg(KSEG_IDX(i) * 8, (unsigned)((bytes + 1) >> 1));
     return KSEG_IDX(i) * 8;
 }
