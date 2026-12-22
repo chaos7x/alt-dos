@@ -41,6 +41,10 @@ die Testfassung `test-6.6`; Gesamttest und Funde in `docs/VERSIONEN.md`.
 `v6.6` erst nach Freigabe durch den Nutzer. Vorher kommt noch Multimedia
 (Entscheidung des Nutzers, 17.12.2026: Klang wie Windows 3.1, Aufnahme,
 CD-Audio, AVI; auch per Rückport in 5.6) – `docs/MULTIMEDIA.md`.
+**`6.6` ist eingefroren** (Entscheidung des Nutzers, 22.12.2026): dorthin
+nur noch Fehlerbehebungen (per `cherry-pick -x` von `main`) und die schon
+zugesagte getrennte Cache-Anzeige im Task-Manager; alles Neue nur auf
+`main` für 6.7. Rückport nach 5.x weiter wie bisher.
 
 AT-DOS 6.5 ist fertig (Entscheidung des Nutzers, 03.12.2026: „Mach die
 temp Verbesserung noch rein und gib dann die 6.5 frei“): Zweig `6.5` =
