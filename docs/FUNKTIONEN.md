@@ -2382,7 +2382,7 @@ so viele Zahlen, wie es Disketten gibt; SETUP fragt sie der Reihe nach ab). Star
    `\DOS\CONFIG.TXT`): Treiber mit Erkennung AN, wenn geladen oder per
    PCI erkannt; PCI/ISA, wenn erkannt; die erste Netzkarte und dann
    TCPIP; HAND nur als REM, wenn die PCI-Kennung passt (VirtIO-Dienste,
-   UHCI, MGA); Box-Module immer; Dateisysteme ISO9660 aktiv, die übrigen
+   UHCI); eine erkannte Matrox (MGA) seit 22.12.2026 aktiv; Box-Module immer; Dateisysteme ISO9660 aktiv, die übrigen
    als REM (HPFS aktiv bei F4 oder HPFS-Ziel). In QEMU mit RTL8139: 5,4 statt 7,9 KB.
    Dazu `AUTOEXEC.CMD` (ohne den SETUP-Aufruf); danach `SYS`.
 3. Diskette 1 kopieren, Diskette 2 anfordern und kopieren (Fortschritts-

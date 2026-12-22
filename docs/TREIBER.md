@@ -1271,6 +1271,12 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
     1152×864×32 (3,98 MB) und 1600×1200×16 (3,84 MB), Box <-> GUI.
     Die Millennium II meldet in 86Box nur 2 MB (siehe oben), dort lässt
     sich das große Bild nicht nachstellen.
+  - SETUP schaltet `DEVICE=MGA.SYS` bei erkannter Karte (PCI-Kennung)
+    selbst ein (Entscheidung des Nutzers, 22.12.2026; vorher nur als REM),
+    ebenso `SETUP /HW` und Aktualisieren; ohne `/R` bleibt die Rate des
+    BIOS. Geprüft in 86Box P3B-F: Setup von CD mit Millennium II AGP (6.6)
+    und Millennium PCI (main), Start von Platte, Treiber geladen, GUI
+    800×600 mit 256 Farben über die 2D-Einheit und Zeiger in Hardware.
   - Bildwiederholrate (Stufe 2, 11.12.2026): `DEVICE=MGA.SYS /R:nn`
     (50–160 Hz). Das BIOS schaltet jeden VESA-Modus mit seiner Rate ein
     (bei der Millennium II 60 Hz). Nach jedem Einschalten (`DRV_GFX`,
