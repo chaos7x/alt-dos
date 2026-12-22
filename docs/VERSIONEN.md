@@ -1201,6 +1201,14 @@ von 6.6“; Zweig `6.6` bis 938c5f0, Merkliste (107)–(139)):
   TrueType-Rastern (Hinting) verteilt sich auf viele kleine Posten.
 - MSD.EXE liegt nicht mehr auf Diskette 1 (war auf 512 Byte voll),
   sondern wie auf `main` auf einer späteren.
+- **Strg+Alt+Entf in der Oberfläche** hielt den Rechner an (22.12.2026;
+  auch 5.6): Wartet das laufende Programm in ProcBlock (Warteschlange der
+  GUI), läuft der Scheduler mit gesperrten Interrupts; `end_programs`
+  wartete dort auf die Uhr, die dann steht. `system_down` gibt sie jetzt
+  wie `main` frei. Nicht gespeicherte Texte gehen dabei wie bisher
+  verloren – den Dialog der 6.6 (`KEY_CTRLALTDEL`) hat 5.x noch nicht,
+  SHUTDOWN aus einer zweiten Sitzung fragt. Geprüft in QEMU und 86Box
+  (SCAT).
 - **Oberfläche endete nach dem Speicher-Hinweis** (22.12.2026; auch 5.6
   und `main`): Mit 4 MB und `PROTECTONLY=NO` weicht GUI.EXE auf 16 Farben
   aus und zeigt einen Hinweis. Er kam, bevor PROGMAN verbunden war; blieb
