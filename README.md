@@ -1,4 +1,4 @@
-# alt-dos – AT-DOS 5.6 zur Prüfung (Zweig `5.6`, Testfassung `test-5.6`): IPC, NE-Lader und grafische Oberfläche aus 6.5 auf dem 286, 256 Farben auf ET4000 und Cirrus
+# alt-dos – AT-DOS 5.7 in Arbeit (Zweig `5.x`); 5.6 zur Prüfung (Zweig `5.6`, Testfassung `test-5.6`): IPC, NE-Lader und grafische Oberfläche aus 6.5 auf dem 286, 256 Farben auf ET4000 und Cirrus
 
 **AT-DOS** ist ein Hobby-Betriebssystem aus einer alternativen Zeitlinie.
 1986 zeigte Microsoft mit dem „Multitasking-DOS 4.0“ einen eigenen Weg zu

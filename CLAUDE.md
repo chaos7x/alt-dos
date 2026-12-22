@@ -27,7 +27,7 @@ Versionsnummer nur in der Datei `VERSION` (seit 14.12.2026, wie main;
 build.sh erzeugt `build/atver.h`/`atver.inc`) – Versionstexte nie fest
 schreiben.
 
-## Aktueller Stand: AT-DOS 5.6 zur Prüfung (Zweig 5.6, test-5.6), Weiterarbeit in 5.x
+## Aktueller Stand: AT-DOS 5.6 zur Prüfung (Zweig 5.6, test-5.6), Weiterarbeit auf `5.x` (5.7, Titel/VER seit 22.12.2026 „5.7“, `FAPI_VERSION` 0546h)
 
 **`5.6` ist eingefroren** (Entscheidung des Nutzers, 22.12.2026, wie `6.6`):
 Stand 564b440e, dorthin nur noch Fehlerbehebungen, einzeln per

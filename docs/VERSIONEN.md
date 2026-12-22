@@ -1179,3 +1179,9 @@ von 6.6“; Zweig `6.6` bis 938c5f0, Merkliste (107)–(139)):
   TrueType-Rastern (Hinting) verteilt sich auf viele kleine Posten.
 - MSD.EXE liegt nicht mehr auf Diskette 1 (war auf 512 Byte voll),
   sondern wie auf `main` auf einer späteren.
+
+5.7 (seit 22.12.2026 auf `5.x`, Entscheidung des Nutzers): Der Zweig `5.6`
+ist bei 564b440e eingefroren und bekommt nur noch Fehlerbehebungen
+(`cherry-pick -x`), Neues zählt zur 5.7. `VERSION` steht auf 5.7
+(`FAPI_VERSION` 0546h). Die CI baut aus `5.x` weiter die Vorabversion
+`v5.x`, aus `5.6` die Testfassung `test-5.6`.
