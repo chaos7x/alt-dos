@@ -1141,5 +1141,41 @@ von 6.6“; Zweig `6.6` bis 938c5f0, Merkliste (107)–(139)):
   (Text, TrueType, BitBlt, Linien) punktgleich, bei 256 Farben bis auf
   den behobenen Fehler; 86Box SCAT wie oben. Offen bleibt vor allem der
   Programmstart (viele kleine Posten: FAT-Kette, Segmente, Ressourcen).
+- **Tempo auf dem 286, zweite Runde** (Auftrag des Nutzers, 22.12.2026:
+  „Ja, und den Rest auch“). Kernel: `fat_walk` läuft die Clusterkette in
+  einem Zug vor (Programme laden heißt vor allem Dateizeiger versetzen),
+  `fat_read` merkt sich zusammenhängende Stücke, `try_range` springt bei
+  großen Anforderungen von Lücke zu Lücke, `ldt_free` mit laufendem
+  Zeiger, DosSysInfo mit CX = 1 ohne die BIOS-Texte (die GUI suchte sie
+  beim ersten Programmstart im ROM, 0,6 s).
+  GUI: Textfelder zeichnen Text am Stück (`ed_run`) und beim Tippen nur
+  die Zeile der Schreibmarke; 256 Farben mit `g8_rows`, TrueType mit
+  `bd_col`, verschobene Zeilen wortweise mit `shlrow` (alle in
+  `gcrt.asm`), Bitmaps bei 16 Farben ohne Zwischenspeicher auf die Karte
+  (`blt_card`), TrueType-Kanten tragen sich in Listen je Zeile ein
+  (`cross`, `hits`) statt je Zeile alle abzusuchen.
+  Nebenbei behoben: Textfelder zeigten rechts der 96. Spalte nichts (ab
+  800×600 sichtbar).
+  In ms auf dem SCAT wie oben, erste Runde -> zweite Runde:
+
+  | Messung | 16 Farben | 256 Farben | Windows |
+  |---|---|---|---|
+  | NOTEPAD starten | 1.455 -> 777 | 1.802 -> 1.182 | 396 |
+  | WRITE starten | 2.648 -> 2.165 | 2.801 -> 2.390 | 1.179 |
+  | CALC starten | 1.518 -> 1.366 | | 646 |
+  | Zeichen im Textfeld | 34 -> 12 | 61 -> 19 | 7,5 |
+  | Textzeile | 5,9 | 19 -> 15 | 3,9 |
+  | TrueType-Zeile | 23 -> 14 | 28 | 7,0 |
+  | TrueType, neue Größe | 901 -> 752 | 918 -> 782 | 261 |
+  | Bitmap 300×200 anzeigen | 173 -> 71 | 18 | 49 |
+
+  Geprüft: QEMU RUNALL mit 16 und 256 Farben, alle 13 Protokolle wie
+  vorher; Bildvergleich NOTEPAD (Tippen, Löschen, Markieren, Umbruch),
+  WRITE und Zeichenprogramm mit 412 Bitmaps in allen Lagen punktgleich
+  (16, 256, High Color); `fill` und `try_range` gegen die alte Fassung
+  mit Zufallswerten, `shlrow` mit 3.000 Fällen im CPU-Emulator;
+  zerstückelte Dateien und 150 kleine kopiert, Inhalt gleich, `fsck.fat`
+  sauber; 86Box SCAT wie oben. Der Rest beim Programmstart und beim
+  TrueType-Rastern (Hinting) verteilt sich auf viele kleine Posten.
 - MSD.EXE liegt nicht mehr auf Diskette 1 (war auf 512 Byte voll),
   sondern wie auf `main` auf einer späteren.

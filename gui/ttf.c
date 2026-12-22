@@ -1806,90 +1806,121 @@ static void outline(WORD nc)
    in 16 Bit */
 short md16(short a, short b, short c);
 #pragma aux md16 = "imul dx" "idiv bx" parm [ax] [dx] [bx] value [ax] modify exact [ax dx];
-/* Zeilen fuellen -> Bitmap in W_ROW (pitch Bytes je Zeile). Eine Kante
-   trifft die Zeilenmitte, wenn genau ein Ende darueber liegt - das
-   Aussortieren ist der haeufigste Schritt (286: 28 % beim Rastern) */
+/* Schnittpunkte der Kanten mit den Zeilenmitten (v = 0) bzw. Spalten-
+   mitten (v = 1). Jede Kante traegt sich einmal in die Listen der Zeilen
+   ein, die sie kreuzt - vorher suchte jede Zeile alle Kanten ab (286:
+   28 % der Zeit beim Rastern). Listen in W_BUF (die Rohdaten sind dann
+   verbraucht): WORD kopf[256], dahinter {Lage, Richtung, naechster}.
+   Voll (sehr grosse Zeichen): hits sucht wie frueher selbst. */
+#define KR_N    ((W_BUFN - 512) / 6)
+static short xs[64];
+static signed char ds[64];
+static BYTE kr_ok;
+static void cross(BYTE v, short o, WORD n)
+{
+    WORD FAR *kopf = MKFP(ws, W_BUF);
+    short FAR *k = MKFP(ws, W_BUF + 512);
+    short FAR *e = ED(nedge);
+    WORD i, m = 0;
+    fmemset(kopf, 0, 512);
+    kr_ok = 0;
+    for (i = nedge; i; i--) {           /* von hinten: Liste in Reihenfolge */
+        short pa, pb, qa, qb, lo, hi, r, r1, c, d = 1;
+        e -= 4;
+        pa = e[1 - v]; pb = e[3 - v]; qa = e[v]; qb = e[2 + v];
+        lo = pa; hi = pb;
+        if (lo > hi) { lo = pb; hi = pa; d = -1; }
+        r = (lo >> 6) + ((lo & 63) > 32) - o;   /* erste Mitte >= lo     */
+        r1 = (hi >> 6) + ((hi & 63) > 32) - o;  /* erste Mitte >= hi     */
+        if (r < 0) r = 0;
+        if (r1 > (short)n) r1 = (short)n;
+        for (c = (o + r) * 64 + 32; r < r1; r++, c += 64) {
+            if (m >= KR_N)
+                return;
+            k[0] = (short)(qa + md16(c - pa, qb - qa, pb - pa));
+            k[1] = d;
+            k[2] = (short)kopf[r];
+            kopf[r] = ++m;
+            k += 3;
+        }
+    }
+    kr_ok = 1;
+}
+/* Schnittpunkte der Zeile/Spalte r (Mitte c) sortiert nach xs/ds -> Zahl */
+static WORD hits(BYTE v, WORD r, short c)
+{
+    short FAR *e = ED(0);
+    WORD n = 0, i, k, m = kr_ok ? ((WORD FAR *)MKFP(ws, W_BUF))[r] : 0;
+    for (i = 0; n < 64; i++, e += 4) {
+        short x;
+        signed char d;
+        if (kr_ok) {
+            short FAR *q;
+            if (!m)
+                break;
+            q = (short FAR *)MKFP(ws, W_BUF + 512 - 6) + m * 3;
+            x = q[0];
+            d = (signed char)q[1];
+            m = (WORD)q[2];
+        } else {
+            short pa, pb;
+            if (i >= nedge)
+                break;
+            pa = e[1 - v]; pb = e[3 - v];
+            if ((pa > c) == (pb > c))
+                continue;
+            d = pa > c ? -1 : 1;
+            x = (short)(e[v] + md16(c - pa, e[2 + v] - e[v], pb - pa));
+        }
+        for (k = n; k > 0 && xs[k - 1] > x; k--) {      /* sortieren     */
+            xs[k] = xs[k - 1]; ds[k] = ds[k - 1];
+        }
+        xs[k] = x;
+        ds[k] = d;
+        n++;
+    }
+    return n;
+}
+/* Zeilen fuellen -> Bitmap in W_ROW (pitch Bytes je Zeile) */
 static void fill(short x0, short y0, WORD w, WORD h, WORD pitch)
 {
-    static short xs[64];
-    static signed char ds[64];
     BYTE FAR *bm = MKFP(ws, W_ROW);
-    WORD r, i, k, n;
+    WORD r, k, n;
     fmemset(bm, 0, pitch * h);
+    cross(0, y0, h);
     for (r = 0; r < h; r++) {
-        short yc = (y0 + (short)r) * 64 + 32;
-        n = 0;
-        for (i = 0; i < nedge && n < 64; i++) {
-            short FAR *e = ED(i);
-            signed char d = 1;
-            if (e[1] > yc) {
-                if (e[3] > yc)
-                    continue;
-                d = -1;
-            } else if (e[3] <= yc)
+        short wind = 0;
+        n = hits(0, r, (y0 + (short)r) * 64 + 32);
+        for (k = 0; k + 1 < n; k++) {
+            short a, b, pa, pb, p;
+            wind += ds[k];
+            if (!wind)
                 continue;
-            xs[n] = (short)(e[0] + md16(yc - e[1], e[2] - e[0], e[3] - e[1]));
-            ds[n] = d;
-            for (k = n; k > 0 && xs[k - 1] > xs[k]; k--) {   /* sortieren */
-                short t = xs[k]; signed char td = ds[k];
-                xs[k] = xs[k - 1]; ds[k] = ds[k - 1];
-                xs[k - 1] = t; ds[k - 1] = td;
-            }
-            n++;
-        }
-        {
-            short wind = 0;
-            for (k = 0; k + 1 < n; k++) {
-                short a, b, pa, pb, p;
-                wind += ds[k];
-                if (!wind)
-                    continue;
-                a = xs[k] - x0 * 64; b = xs[k + 1] - x0 * 64;
-                pa = (a + 31) >> 6; pb = (b + 31) >> 6;     /* Mitten in [a,b) */
-                if (pa >= pb && b > a)                      /* Ausfallschutz   */
-                    pa = (a + b) / 128, pb = pa + 1;
-                for (p = pa < 0 ? 0 : pa; p < pb && p < (short)w; p++)
-                    bm[r * pitch + (p >> 3)] |= 0x80 >> (p & 7);
-            }
+            a = xs[k] - x0 * 64; b = xs[k + 1] - x0 * 64;
+            pa = (a + 31) >> 6; pb = (b + 31) >> 6;     /* Mitten in [a,b) */
+            if (pa >= pb && b > a)                      /* Ausfallschutz   */
+                pa = (a + b) / 128, pb = pa + 1;
+            for (p = pa < 0 ? 0 : pa; p < pb && p < (short)w; p++)
+                bm[r * pitch + (p >> 3)] |= 0x80 >> (p & 7);
         }
     }
     /* Spalten: duenne waagerechte Striche (Querstrich des e) nicht
        ausfallen lassen - nur Stuecke ohne Zeilenmitte setzen */
+    cross(1, x0, w);
     for (r = 0; r < w; r++) {
-        short xc = (x0 + (short)r) * 64 + 32;
-        n = 0;
-        for (i = 0; i < nedge && n < 64; i++) {
-            short FAR *e = ED(i);
-            signed char d = 1;
-            if (e[0] > xc) {
-                if (e[2] > xc)
-                    continue;
-                d = -1;
-            } else if (e[2] <= xc)
+        short wind = 0;
+        n = hits(1, r, (x0 + (short)r) * 64 + 32);
+        for (k = 0; k + 1 < n; k++) {
+            short a, b, q;
+            wind += ds[k];
+            if (!wind)
                 continue;
-            xs[n] = (short)(e[1] + md16(xc - e[0], e[3] - e[1], e[2] - e[0]));
-            ds[n] = d;
-            for (k = n; k > 0 && xs[k - 1] > xs[k]; k--) {
-                short t = xs[k]; signed char td = ds[k];
-                xs[k] = xs[k - 1]; ds[k] = ds[k - 1];
-                xs[k - 1] = t; ds[k - 1] = td;
-            }
-            n++;
-        }
-        {
-            short wind = 0;
-            for (k = 0; k + 1 < n; k++) {
-                short a, b, q;
-                wind += ds[k];
-                if (!wind)
-                    continue;
-                a = xs[k] - y0 * 64; b = xs[k + 1] - y0 * 64;
-                if (b <= a || ((a + 31) >> 6) < ((b + 31) >> 6))
-                    continue;                           /* trifft eine Mitte */
-                q = (a + b) >> 7;
-                if (q >= 0 && q < (short)h)
-                    bm[q * pitch + (r >> 3)] |= 0x80 >> (r & 7);
-            }
+            a = xs[k] - y0 * 64; b = xs[k + 1] - y0 * 64;
+            if (b <= a || ((a + 31) >> 6) < ((b + 31) >> 6))
+                continue;                               /* trifft eine Mitte */
+            q = (a + b) >> 7;
+            if (q >= 0 && q < (short)h)
+                bm[q * pitch + (r >> 3)] |= 0x80 >> (r & 7);
         }
     }
 }

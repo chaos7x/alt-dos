@@ -1200,3 +1200,105 @@ tr_post:                                ; Flags des Aufgerufenen bleiben
         popf
         pop     bp
         retf
+
+segment GCRT_TEXT
+; void g8_rows(const WORD *tab, const BYTE *g, BYTE FAR *d, WORD n, WORD rest)
+; n Zeilen eines Zeichens mit 256 Farben: je Byte der Schrift (DS:AX...)
+; acht Punkte aus der Vierertabelle nach ES:DI. BX = Tabelle, SI = Schrift
+; (beide in DS), CX = Zeilen, DX = Zeilenlaenge - 8
+global g8_rows_
+g8_rows_:
+        push    bp
+        mov     bp, si
+        cld
+.l:     mov     al, [ds:bp]
+        inc     bp
+        mov     si, ax
+        and     si, 0F0h
+        shr     si, 1
+        shr     si, 1
+        add     si, bx
+        movsw
+        movsw
+        mov     si, ax
+        and     si, 0Fh
+        shl     si, 1
+        shl     si, 1
+        add     si, bx
+        movsw
+        movsw
+        add     di, dx
+        loop    .l
+        pop     bp
+        retf
+
+; void bd_col(src, dst, pitch, rows, sh8, mask): eine Bytespalte einer
+; 1-Bit-Bitmap im Schreibmodus 3 auf die Karte (Zeilenlaenge 80), je Byte
+; zwei Zielbytes; XCHG laedt die Latches und schreibt. DS:SI (DX = DS)
+; Quelle, ES:DI Ziel, BX = Quellzeile, AX = Zeilen, CL = 8 - Versatz,
+; CH = Maske
+global bd_col_
+bd_col_:
+        push    ds
+        mov     ds, dx
+        mov     dx, ax
+.l:     mov     al, [si]
+        add     si, bx
+        and     al, ch
+        jz      .n
+        xor     ah, ah
+        shl     ax, cl
+        or      ah, ah
+        jz      .a
+        xchg    [es:di], ah
+.a:     or      al, al
+        jz      .n
+        xchg    [es:di+1], al
+.n:     add     di, 80
+        dec     dx
+        jnz     .l
+        pop     ds
+        retf
+
+; void shlrow(src, dst, n, 8 - sh): n Bytes um sh (1-7) Bits nach links,
+; liest n + 1 Bytes. Wortweise: CL = 8 - sh, CH = 0FFh << sh, DH = Rest
+; des letzten Bytes, schon an seinem Platz
+global shlrow_
+shlrow_:
+        push    ds
+        mov     ds, dx
+        cld
+        mov     ch, cl
+        neg     ch
+        add     ch, 8                   ; sh
+        xchg    cl, ch
+        mov     dh, [si]
+        inc     si
+        shl     dh, cl
+        mov     ah, 0FFh
+        shl     ah, cl
+        xchg    cl, ch
+        mov     ch, ah
+        shr     bx, 1
+        pushf
+        jz      .r
+.l:     lodsw
+        xchg    al, ah
+        ror     ax, cl
+        mov     dl, ah
+        and     dl, ch                  ; Rest fuer das naechste Wort
+        xor     ah, dl
+        or      ah, dh
+        mov     dh, dl
+        xchg    al, ah
+        stosw
+        dec     bx
+        jnz     .l
+.r:     popf
+        jnc     .e
+        mov     al, [si]
+        shr     al, cl
+        or      al, dh
+        stosb
+.e:     pop     ds
+        retf

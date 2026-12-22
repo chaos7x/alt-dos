@@ -719,10 +719,9 @@ static BYTE acc;
 static int acc_move(short x0, short y0, short x1, short y1, short dx, short dy);
 static BYTE __far mvb[84], __far mvo[84];
 /* n Bytes, jedes aus zwei Quellbytes um cl nach links geschoben */
-void shlrow(const BYTE FAR *s, BYTE FAR *d, WORD n, BYTE sh);
-#pragma aux shlrow = "push ds" "mov ds,dx" \
-    "l1: lodsw" "dec si" "xchg al,ah" "shl ax,cl" "mov al,ah" "stosb" "dec bx" "jnz l1" \
-    "pop ds" parm [dx si] [es di] [bx] [cl] modify exact [ax bx si di];
+void shlrow_n(const BYTE FAR *s, BYTE FAR *d, WORD n, WORD rsh);     /* gcrt.asm */
+#pragma aux shlrow_n "shlrow_" far parm [dx si] [es di] [bx] [cx] modify exact [ax bx cx dx si di];
+#define shlrow(s, d, n, sh) shlrow_n(s, d, n, (WORD)(8 - (sh)))
 int gdi_move(short x0, short y0, short x1, short y1, short dx, short dy)
 {
     short y, ya, ye, st, p, o, db0, db1, sb0, nb, i, k;
@@ -1579,6 +1578,11 @@ static void g8_tab(BYTE fg, BYTE bg)
         *t++ = i & 1 ? fg : bg;
     }
 }
+void g8_rows(const WORD *tab, const BYTE *g, BYTE FAR *d, WORD n, WORD rest);   /* gcrt.asm */
+#pragma aux g8_rows "g8_rows_" far parm [bx] [si] [es di] [cx] [dx] modify exact [ax cx si di];
+void bd_col(const BYTE FAR *src, BYTE FAR *d, WORD pitch, WORD n, WORD shm);
+#pragma aux bd_col "bd_col_" far parm [dx si] [es di] [bx] [ax] [cx] modify exact [ax dx si di];
+static BYTE g8g[16];                    /* ein Zeichen fuer g8_rows      */
 #define G8H(b)  (g8t + (((b) & 0xF0) >> 3))     /* linke vier Punkte     */
 #define G8L(b)  (g8t + (((b) & 0x0F) << 1))     /* rechte vier Punkte    */
 /* acht Punkte bei w: gesetzte Bits in Farbe c (cc = c | c << 8), der Rest
@@ -1692,6 +1696,11 @@ static void glyph(short x, short y, BYTE ch, PIX fg, PIX bg, BYTE opaque,
                 g8_tab((BYTE)fg, (BYTE)bg);
             else
                 g8_tab(0, 0xFF);
+            if (opaque && eins) {
+                fmemcpy(g8g, g, 16);
+                g8_rows(g8t, g8g + r0, q, r1 - r0, tpitch - 8);
+                return;
+            }
             for (r = r0;;) {
                 WORD FAR *w = (WORD FAR *)q;
                 BYTE b = g[r];
@@ -1868,25 +1877,10 @@ static void bits_draw(short x, short y, const BYTE FAR *src, WORD w, WORD h, WOR
         BYTE lm = (BYTE)(w & 7 ? 0xFF << (8 - (w & 7)) : 0xFF);
         r = y < cy0 ? cy0 - y : 0;
         src += r * pitch;
-        for (; r < r1; r++, src += pitch) { /* kein Beschnitt: je Byte   */
-            BYTE FAR *d = tb[0] + (y + r) * tpitch + (x >> 3);  /* einmal */
-            BYTE rest = 0, b, m;
-            for (k = 0; k < nb; k++, d++) {
-                b = src[k];
-                if (k == nb - 1)
-                    b &= lm;
-                m = (BYTE)(rest | (b >> sh));
-                rest = sh ? (BYTE)(b << (8 - sh)) : 0;
-                if (m) {
-                    latch(d);
-                    *d = m;
-                }
-            }
-            if (rest) {
-                latch(d);
-                *d = rest;
-            }
-        }
+        if (r < r1)                     /* kein Beschnitt: Spalte fuer   */
+            for (k = 0; k < nb; k++)    /* Spalte, je zwei Zielbytes     */
+                bd_col(src + k, tb[0] + (y + r) * tpitch + (x >> 3) + k, pitch, r1 - r,
+                       (WORD)(8 - sh) | (k == nb - 1 ? (WORD)lm << 8 : 0xFF00U));
         return;
     }
     for (r = 0; r < (short)h; r++) {
@@ -6472,6 +6466,35 @@ void gdi_bm4(HBITMAP o, BYTE FAR *dst, WORD lp)
     WORD x, y, p;
     if (!b)
         return;
+    if (b->np <= 4 && !ISBAND(b)) {     /* Ebenen: je Zeile die Zeiger   */
+        const BYTE FAR *r[4];
+        for (y = 0; y < b->h; y++) {
+            BYTE FAR *q = dst + y * lp;
+            BYTE v[4], m = 0;
+            for (p = 0; p < 4; p++) {
+                r[p] = p < b->np ? bpl(b, p) + y * b->pitch : 0;
+                v[p] = 0;
+            }
+            for (x = 0; x < b->w; x++, m >>= 1) {
+                BYTE c = 0;
+                if (!m) {               /* naechste acht Punkte          */
+                    m = 0x80;
+                    for (p = 0; p < b->np; p++)
+                        v[p] = *r[p]++;
+                }
+                if (v[0] & m) c = b->np == 1 ? 15 : 1;
+                if (v[1] & m) c |= 2;
+                if (v[2] & m) c |= 4;
+                if (v[3] & m) c |= 8;
+                if (x & 1) {
+                    *q = (BYTE)((*q & 0xF0) | c);
+                    q++;
+                } else
+                    *q = (BYTE)((*q & 0x0F) | (c << 4));
+            }
+        }
+        return;
+    }
     for (y = 0; y < b->h; y++)
         for (x = 0; x < b->w; x++) {
             BYTE c = 0, FAR *q = dst + y * lp + (x >> 1);
@@ -6658,6 +6681,55 @@ static void src_align(const BYTE FAR *row, short np, short pos, BYTE FAR *o, sho
 }
 #undef SRC_R
 
+/* SRCCOPY einer Bitmap mit vier Ebenen (fsb/fsp) direkt auf die Karte:
+   in Streifen zu 16 Zeilen je Ebene (sonst sieht man halb kopierte
+   Farben), die Raender mit Maske, die Mitte am Stueck */
+static void blt_card(short x0, short y0, short x1, short y1, short sx, short sy)
+{
+    short b0 = x0 >> 3, n = ((x1 - 1) >> 3) - b0 + 1, pos = sx - (x0 & 7);
+    short j = pos >> 3, y, ye, p;
+    BYTE sh = (BYTE)(pos & 7), v;
+    BYTE mf = (BYTE)(0xFF >> (x0 & 7)), ml = (BYTE)(0xFF << (7 - ((x1 - 1) & 7)));
+    /* Quelle samt Nachbarbyte in der Zeile; links darf ein Byte fehlen
+       (Bitmap ab Spalte 0), das deckt die Maske mf ab */
+    BYTE innen = (BYTE)(j >= (n > 1 && sh ? -1 : 0) && j + n <= (short)fsp);
+    BYTE rand = (BYTE)(j + n == (short)fsp);    /* rechts kein Nachbar   */
+    if (n == 1)
+        mf &= ml;
+    dbeg(x0, y0, x1, y1);
+    for (; y0 < y1; y0 = ye, sy += 16) {
+        ye = y1 - y0 > 16 ? y0 + 16 : y1;
+        for (p = 0; p < 4; p++) {
+            const BYTE FAR *s = fsb[p] + (WORD)sy * fsp;
+            BYTE FAR *d = TBR(p, y0) + b0;
+            PL(p);
+            for (y = y0; y < ye; y++, s += fsp, d += tpitch) {
+                const BYTE FAR *q = s + j;
+                BYTE o = sh;
+                if (!innen) {                   /* Rand: erst ausrichten */
+                    src_align(s, (short)fsp, pos, mvb, n);
+                    q = mvb;
+                    o = 0;
+                }
+                v = !o ? q[0] : n == 1 && rand ? (BYTE)(q[0] << o) :
+                    (BYTE)(((j < 0 ? 0 : (WORD)q[0] << 8) | q[1]) >> (8 - o));
+                d[0] = (BYTE)((d[0] & ~mf) | (v & mf));
+                if (n == 1)
+                    continue;
+                if (n > 2) {
+                    if (o)
+                        shlrow(q + 1, d + 1, n - 2, o);
+                    else
+                        fmemcpy(d + 1, q + 1, n - 2);
+                }
+                q += n - 1;
+                v = !o ? q[0] : rand ? (BYTE)(q[0] << o) :
+                    (BYTE)((((WORD)q[0] << 8) | q[1]) >> (8 - o));
+                d[n - 1] = (BYTE)((d[n - 1] & ~ml) | (v & ml));
+            }
+        }
+    }
+}
 static BYTE __far blt_pd;               /* fast_row: Pinsel gerastert    */
 static short __far blt_poy;
 static void fast_row(BYTE r3, short useS, short yy, short x0, short x1, short sx, short sy,
@@ -7165,6 +7237,18 @@ static BOOL blt_i(HDC hd, short x, short y, short w, short h,
         for (k = 0; k < 8; k++)
             if (r3 & (1 << k))
                 mint[nmint++] = (BYTE)k;
+        if (r3 == 0xCC && useS && fsnp == 4 && tnp == 4 && tscr && gdir && !fsscr && !hc && !b8) {
+            for (k = 0; k < d->c.n; k++) {  /* Bitmap -> Karte, 16 Farben */
+                RECT c = d->c.r[k], q;
+                q.left = X; q.top = Y; q.right = X + W; q.bottom = Y + H;
+                rect_and(&c, &q);
+                if (c.left >= c.right || c.top >= c.bottom)
+                    continue;
+                blt_card(c.left, c.top, c.right, c.bottom, SX + (c.left - X), SY + (c.top - Y));
+                gdi_dirty(c.left, c.top, c.right, c.bottom);
+            }
+            return 1;
+        }
         /* Bildschirm -> Bildschirm mit SRCCOPY (6.6 Stufe 2): ueber
            gdi_move (Latches), in der richtigen Reihenfolge bei
            Ueberlappung. Mehrere Clip-Rechtecke nur, wenn Quelle und Ziel
