@@ -1155,10 +1155,12 @@ audio.c liegt dafür in KTEXT3 (KTEXT2 war um 4 Byte zu voll).
 (140) erledigt 22.12.2026 – TASKMGR zieht den Platten-Cache von der
 Speicherauslastung ab und zeigt ihn unter „Leistung“ in eigener Zeile
 (main 5642190, 6.6 836b2e1; Wunsch des Nutzers, auch für 5.6).
-(141) offen – TASKMGR „Leistung“: Säulen ragten ab etwa 80 % aus dem
+(141) erledigt 22.12.2026 – TASKMGR „Leistung“: Säulen ragten ab etwa 80 % aus dem
 Feld, die Karte flackerte (main af85780, 22.12.2026; `GuiScrollWindow`
 in native.txt, `gdi_move` ohne 2D-Einheit bei 256 Farben, `eqs`; alles
-286-Code). Der SYSINFO-Teil (Threads) betrifft 5.x nicht.
+286-Code). Der SYSINFO-Teil (Threads) betrifft 5.x nicht. `ScrollWindow`
+steht in native.txt auf 5.x direkt hinter mciGetErrorString – GnSetHotKey/
+GnExecDir (Programm-Manager 21.12.) beim Rückport dahinter anhängen.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push

@@ -25,7 +25,9 @@
 
 #define NP      96                      /* Plaetze im Kernel (NTASK)      */
 #define NA      16                      /* Tasks der Oberflaeche          */
-#define NHIST   64                      /* Verlauf (Punkte)               */
+#define NHIST   256                     /* Verlauf (Ring, Index BYTE)     */
+#define HSTEP   8                       /* Bildpunkte je Messung          */
+#define HGRID   (2 * HSTEP)             /* Gitterabstand = Rollschritt    */
 #define NCOL    7
 #define CW      20                      /* Zeichen je Spalte (erste: 48)  */
 #define RH      16                      /* Zeilenhoehe                    */
@@ -79,6 +81,7 @@ static DWORD lnow;
 static BYTE  pct[NP];                   /* CPU-Anteil je Platz            */
 static BYTE  cpu_all, mem_pct;
 static BYTE  hcpu[NHIST], hmem[NHIST];
+static BYTE  hpos;                      /* neueste Messung im Ring        */
 static short nproc, nthr;
 static DWORD up_ticks;
 
@@ -164,12 +167,18 @@ static void sample(void)
         u = u > ci.kb ? u - ci.kb : 0;
         mem_pct = mi.total_kb32 ? percent(u, mi.total_kb32) : 0;
     }
-    for (t = 0; t + 1 < NHIST; t++) {
-        hcpu[t] = hcpu[t + 1];
-        hmem[t] = hmem[t + 1];
-    }
-    hcpu[NHIST - 1] = cpu_all;
-    hmem[NHIST - 1] = mem_pct;
+    hpos++;
+    hcpu[hpos] = cpu_all;
+    hmem[hpos] = mem_pct;
+}
+
+/* gleicher Text? (same() aus util.c vergleicht nur ein Wort - Texte mit
+   Leerzeichen galten damit jeden Takt als neu) */
+static int eqs(const char *a, const char *b)
+{
+    while (*a && *a == *b)
+        a++, b++;
+    return *a == *b;
 }
 
 static char *cs(struct row *r, short j) { return j ? r->c[j] : r->c0; }
@@ -281,7 +290,7 @@ static void list_update(int all)
                 continue;
             }
             for (k = 0; c[k].h; k++)    /* sonst nur geaenderte Zellen    */
-                if (!same(cs(&rw[i], k), cs(&ro[i], k))) {
+                if (!eqs(cs(&rw[i], k), cs(&ro[i], k))) {
                     r.left = c[k].x; r.right = c[k].x + c[k].w;
                     GuiInvalidateRect(hlist, &r, 1);
                 }
@@ -309,38 +318,29 @@ static WORD uptime_min(void)          /* ohne 32-Bit-Division           */
     while (sec >= 6000UL) { sec -= 6000UL; min++; }
     return min;
 }
-static DWORD pf_sig = 0xFFFFFFFFUL;
-static void perf_update(int all)
-{
-    short gh = perf_gh();
-    DWORD sig = mi.free_kb32 + mi.swapped_kb + mi.box_kb + ci.kb
-                + ((DWORD)uptime_min() << 16) + ((WORD)nproc << 8) + (WORD)nthr;
-    RECT r;
-    r.left = 0; r.right = cw_;
-    r.top = 34; r.bottom = 40 + 2 * gh;
-    GuiInvalidateRect(hmain, &r, all);
-    if (all || sig != pf_sig) {
-        pf_sig = sig;
-        r.top = r.bottom; r.bottom = ch_ - 22;
-        GuiInvalidateRect(hmain, &r, 0);    /* draw_perf loescht selbst  */
-    }
-}
+static void draw_status(HDC dc, int all);
+static void perf_tick(HDC dc);
+static void perf_roll(void);
 
-/* Statuszeile: nur Felder, deren Wert sich geaendert hat */
-static BYTE st_v[3] = { 0xFF, 0xFF, 0xFF };
-static void status_update(int all)
+/* Werte des Takts anzeigen. Nur Geaendertes und direkt, nicht ueber
+   ungueltige Bereiche: die GUI vereinigt sie zu einer Huelle, und das
+   Loeschen eines Statusfeldes loeschte die ganze Karte "Leistung" mit -
+   auf dem 386 stand sie dann jede Sekunde kurz leer da */
+static void values_update(int all)
 {
-    BYTE v[3];
-    short w = (cw_ - 8) / 3, i;
-    RECT r;
-    v[0] = (BYTE)nproc; v[1] = cpu_all; v[2] = mem_pct;
-    r.top = ch_ - 20; r.bottom = ch_;
-    for (i = 0; i < 3; i++)
-        if (all || v[i] != st_v[i]) {
-            st_v[i] = v[i];
-            r.left = 4 + i * w; r.right = 4 + (i + 1) * w;
-            GuiInvalidateRect(hmain, &r, 1);
-        }
+    HDC dc;
+    if (all) {
+        GuiInvalidateRect(hmain, 0, 1);
+        return;
+    }
+    if (GuiIsIconic(hmain) || (dc = GuiGetDC(hmain)) == 0)
+        return;
+    draw_status(dc, 0);
+    if (tab == 2)
+        perf_tick(dc);
+    GuiReleaseDC(hmain, dc);
+    if (tab == 2)
+        perf_roll();
 }
 
 static void refresh(int all)
@@ -351,9 +351,7 @@ static void refresh(int all)
     else if (tab == 1)
         build_proc();
     list_update(all);
-    status_update(all);
-    if (tab == 2)
-        perf_update(all);
+    values_update(all);
 }
 
 static void timer_set(void)
@@ -430,86 +428,178 @@ static void draw_tabs(HDC dc)
     }
 }
 
-static void draw_status(HDC dc)
+/* Textzeile auf grauem Grund, nur wenn sie anders ist als angezeigt; der
+   Text bringt seinen Grund mit, Leerzeichen decken den alten Rest */
+#define LW      72
+static void put_line(HDC dc, short x, short y, char *old, const char *s, int all)
 {
-    char s[48];
-    short w = (cw_ - 8) / 3, i;
-    GuiSetBkMode(dc, TRANSPARENT);
-    for (i = 0; i < 3; i++)
-        sunken(dc, 4 + i * w, ch_ - 20, 4 + (i + 1) * w - 4, ch_ - 2);
-    scopy(s, "Prozesse: ", sizeof(s)); catnum(s, nproc);
-    GuiTextOut(dc, 8, ch_ - 19, s, -1);
-    scopy(s, "CPU: ", sizeof(s)); catnum(s, cpu_all); scat(s, " %", sizeof(s));
-    GuiTextOut(dc, 8 + w, ch_ - 19, s, -1);
-    scopy(s, "Speicher: ", sizeof(s)); catnum(s, mem_pct); scat(s, " %", sizeof(s));
-    GuiTextOut(dc, 8 + 2 * w, ch_ - 19, s, -1);
+    char b[LW + 24];
+    short n = slen(s), pad = (slen(old) - n) * 2;
+    if (!all && eqs(old, s))
+        return;
+    scopy(old, s, LW);
+    scopy(b, s, LW);
+    n = slen(b);
+    while (pad-- > 0 && n < (short)sizeof(b) - 1)
+        b[n++] = ' ';
+    b[n] = 0;
+    GuiTextOut(dc, x, y, b, -1);
+}
+static void grey_text(HDC dc)
+{
+    GuiSetBkMode(dc, OPAQUE);
+    GuiSetBkColor(dc, RGB(192, 192, 192));
+    GuiSetTextColor(dc, RGB(0, 0, 0));
 }
 
-/* Anzeige wie ein Messinstrument und Verlaufskurve (schwarz, gruen) */
-static void graph(HDC dc, short l, short t, short r, short b, const BYTE *h, BYTE v,
-                  const char *title, const char *val)
+static char st_s[3][LW], in_s[5][LW];   /* angezeigter Text               */
+
+static void draw_status(HDC dc, int all)
+{
+    char s[LW];
+    short w = (cw_ - 8) / 3, i;
+    if (all)
+        for (i = 0; i < 3; i++)
+            sunken(dc, 4 + i * w, ch_ - 20, 4 + (i + 1) * w - 4, ch_ - 2);
+    grey_text(dc);
+    scopy(s, "Prozesse: ", sizeof(s)); catnum(s, nproc);
+    put_line(dc, 8, ch_ - 19, st_s[0], s, all);
+    scopy(s, "CPU: ", sizeof(s)); catnum(s, cpu_all); scat(s, " %", sizeof(s));
+    put_line(dc, 8 + w, ch_ - 19, st_s[1], s, all);
+    scopy(s, "Speicher: ", sizeof(s)); catnum(s, mem_pct); scat(s, " %", sizeof(s));
+    put_line(dc, 8 + 2 * w, ch_ - 19, st_s[2], s, all);
+}
+
+/* Karte "Leistung": zwei Felder mit Saeule und Verlauf (schwarz, gruen).
+   Der Verlauf rollt alle zwei Messungen um HGRID Punkte. Weil das genau
+   der Gitterabstand ist, bleibt das Gitter dabei gleich, und es muss nur
+   das Band zwischen niedrigstem und hoechstem Punkt der Kurve wandern -
+   bei ruhiger Last wenige Zeilen statt des ganzen Feldes ueber den Bus */
+struct gbox { short l, r, t, b, gl; };  /* Feld ohne Ueberschrift; gl = Verlauf */
+static BYTE bar_v[2];                   /* angezeigter Wert der Saeulen   */
+
+static void perf_box(short i, struct gbox *g)
+{
+    short gh = perf_gh();
+    g->l = 14;
+    g->r = cw_ - 14;
+    g->t = 34 + i * (gh + 6) + 18;
+    g->b = g->t - 18 + gh;
+    g->gl = g->r - ((g->r - (g->l + 80)) & ~(HGRID - 1));
+}
+
+/* Oberkante der Saeule: 100 % endet 4 Punkte unter dem Feldrand */
+static short bar_top(const struct gbox *g, BYTE v)
+{
+    WORD h = (WORD)(g->b - 20 - (g->t + 4));
+    return g->b - 20 - (short)((WORD)v * h / 100u);
+}
+
+static void bar_val(HDC dc, const struct gbox *g, BYTE v)
+{
+    char s[8];
+    RECT k;
+    s[0] = 0; catnum(s, v); scat(s, " %", sizeof(s));
+    k.left = g->l; k.right = g->l + 70; k.top = g->b - 18; k.bottom = g->b;
+    GuiSetBkMode(dc, TRANSPARENT);
+    GuiSetTextColor(dc, RGB(0, 255, 0));
+    GuiDrawTextB(dc, s, -1, &k, DT_CENTER | DT_SINGLELINE | DT_NOPREFIX);
+    GuiSetTextColor(dc, RGB(0, 0, 0));
+}
+
+/* Punkt der Kurve vor k Messungen; gerade hpos = gerade gerollt, rechts
+   ist noch Platz fuer eine Messung */
+static short hist_x(const struct gbox *g, short k)
+{
+    return g->r - (hpos & 1 ? k : k + 1) * HSTEP;
+}
+static short hist_y(const struct gbox *g, const BYTE *h, short k)
+{
+    return g->b - 2 - (short)((WORD)h[(BYTE)(hpos - k)] * (WORD)(g->b - g->t - 4) / 100u);
+}
+static short hist_n(const struct gbox *g)       /* aelteste sichtbare     */
+{
+    short n = (g->r - g->gl) / HSTEP;
+    return n > NHIST - 4 ? NHIST - 4 : n;
+}
+/* Strecke von Messung k + 1 nach k. Steile Strecken setzen auch Punkte am
+   Endpunkt; liegt der auf dem Feldrand, den Rand wiederherstellen */
+static void hist_seg(HDC dc, const struct gbox *g, const BYTE *h, short k)
+{
+    RECT e;
+    GuiMoveTo(dc, hist_x(g, k + 1), hist_y(g, h, k + 1));
+    GuiLineTo(dc, hist_x(g, k), hist_y(g, h, k));
+    if (hist_x(g, k) >= g->r) {
+        e.left = g->r; e.right = g->r + 1; e.top = g->t; e.bottom = g->b;
+        GuiFillRect(dc, &e, br_ltgray);
+    }
+}
+
+/* Verlauf zwischen x0 und x1: Grund, Gitter, Kurve */
+static void curve(HDC dc, const struct gbox *g, const BYTE *h, short x0, short x1)
 {
     RECT k;
-    short i, gl = l + 80, gh = b - t - 22, y;
-    GuiSetBkMode(dc, TRANSPARENT);
-    GuiTextOut(dc, l, t, title, -1);
-    t += 18;
-    k.left = l; k.top = t; k.right = l + 70; k.bottom = b;
+    short k0, n = hist_n(g), y;
+    if (x0 < g->gl) x0 = g->gl;
+    if (x1 > g->r) x1 = g->r;
+    if (x0 >= x1)
+        return;
+    k.left = x0; k.right = x1; k.top = g->t; k.bottom = g->b;
     GuiFillRect(dc, &k, br_black);
-    k.left = gl; k.right = r;
-    GuiFillRect(dc, &k, br_black);
-    /* Saeule */
-    k.left = l + 20; k.right = l + 50; k.bottom = b - 20;
-    k.top = k.bottom - (short)((WORD)v * (WORD)(gh - 4) / 100u);
-    if (k.top < k.bottom)
-        GuiFillRect(dc, &k, br_bar);
-    GuiSetTextColor(dc, RGB(0, 255, 0));
-    k.left = l; k.right = l + 70; k.top = b - 18; k.bottom = b;
-    GuiDrawTextB(dc, val, -1, &k, DT_CENTER | DT_SINGLELINE | DT_NOPREFIX);
-    GuiSetTextColor(dc, RGB(0, 0, 0));
-    /* Gitter und Kurve */
     GuiSelectObjectB(dc, pn_grid);
-    for (y = t + 2; y < b; y += (b - t) / 5) {
-        GuiMoveTo(dc, gl, y); GuiLineTo(dc, r, y);
+    for (y = g->t + 2; y < g->b; y += (g->b - g->t) / 5) {
+        GuiMoveTo(dc, x0, y); GuiLineTo(dc, x1, y);
     }
-    for (i = gl + 2; i < r; i += 16) {
-        GuiMoveTo(dc, i, t); GuiLineTo(dc, i, b);
-    }
+    for (y = g->gl; y < x1; y += HGRID)
+        if (y >= x0) {
+            GuiMoveTo(dc, y, g->t); GuiLineTo(dc, y, g->b);
+        }
     GuiSelectObjectB(dc, pn_line);
-    for (i = 0; i < NHIST; i++) {
-        short x = gl + (short)((WORD)(r - gl - 2) * (WORD)i / (NHIST - 1)) + 1;
-        short yy = b - 2 - (short)((WORD)h[i] * (WORD)(b - t - 4) / 100u);
-        if (i)
-            GuiLineTo(dc, x, yy);
-        else
-            GuiMoveTo(dc, x, yy);
-    }
+    while (n > 0 && hist_x(g, n) < g->gl)
+        n--;
+    while (n > 1 && hist_x(g, n - 1) <= x0)     /* nur, was in x0..x1 liegt */
+        n--;
+    for (k0 = 0; k0 + 1 < n && hist_x(g, k0 + 1) >= x1; k0++)
+        ;
+    GuiMoveTo(dc, hist_x(g, n), hist_y(g, h, n));
+    while (--n > k0)
+        GuiLineTo(dc, hist_x(g, n), hist_y(g, h, n));
+    hist_seg(dc, g, h, k0);
     GuiSelectObjectB(dc, pn_black);
 }
 
-static void draw_perf(HDC dc, short bot)
+static void graph(HDC dc, short i, const RECT *p)
 {
-    char s[64], v[16];
-    short l = 14, r = cw_ - 14, gh = perf_gh(), y;
-    WORD min;
-    scopy(v, "", sizeof(v)); catnum(v, cpu_all); scat(v, " %", sizeof(v));
-    graph(dc, l, 34, r, 34 + gh, hcpu, cpu_all, "CPU-Auslastung", v);
-    scopy(v, "", sizeof(v)); catnum(v, mem_pct); scat(v, " %", sizeof(v));
-    graph(dc, l, 40 + gh, r, 40 + 2 * gh, hmem, mem_pct, "Speicherauslastung", v);
-    y = 48 + 2 * gh;
-    if (bot <= y)
-        return;                         /* Texte nicht ungueltig          */
-    {   /* ohne Loeschen ungueltig gemacht (sonst loeschte der vereinigte
-           Bereich auch die Kurven): Grund hier selbst                   */
-        RECT k;
-        k.left = 0; k.right = cw_; k.top = 40 + 2 * gh; k.bottom = ch_ - 22;
-        GuiFillRect(dc, &k, br_ltgray);
+    struct gbox g;
+    RECT k;
+    BYTE v = i ? mem_pct : cpu_all;
+    perf_box(i, &g);
+    if (p->bottom <= g.t - 18 || p->top >= g.b)
+        return;
+    if (p->left < g.gl) {               /* nicht nur der gerollte Streifen */
+        GuiSetBkMode(dc, TRANSPARENT);
+        GuiTextOut(dc, g.l, g.t - 18, i ? "Speicherauslastung" : "CPU-Auslastung", -1);
+        k.left = g.l; k.top = g.t; k.right = g.l + 70; k.bottom = g.b;
+        GuiFillRect(dc, &k, br_black);
+        k.left = g.l + 20; k.right = g.l + 50; k.bottom = g.b - 20;
+        k.top = bar_top(&g, v);
+        if (k.top < k.bottom)
+            GuiFillRect(dc, &k, br_bar);
+        bar_val(dc, &g, v);
+        bar_v[i] = v;
     }
-    GuiSetBkMode(dc, TRANSPARENT);
+    curve(dc, &g, i ? hmem : hcpu, p->left, p->right);
+}
+
+static void draw_info(HDC dc, int all)
+{
+    char s[LW];
+    short l = 14, y = 48 + 2 * perf_gh();
+    WORD min;
+    grey_text(dc);
     scopy(s, "Physischer Speicher (KB): gesamt ", sizeof(s)); catnum(s, mi.total_kb32);
     scat(s, ", frei ", sizeof(s)); catnum(s, mi.free_kb32);
-    GuiTextOut(dc, l, y, s, -1);
-    y += 18;
+    put_line(dc, l, y, in_s[0], s, all);
     if (ci.kb) {
         scopy(s, "Platten-Cache (KB): ", sizeof(s)); catnum(s, ci.kb);
         if (ci.max_kb > ci.min_kb && ci.kb > ci.min_kb) {
@@ -517,26 +607,98 @@ static void draw_perf(HDC dc, short bot)
         }
     } else
         scopy(s, "Platten-Cache: keiner", sizeof(s));
-    GuiTextOut(dc, l, y, s, -1);
+    put_line(dc, l, y + 18, in_s[1], s, all);
     if (mi.swap_kb) {
         scopy(s, "Auslagerungsdatei (KB): ", sizeof(s)); catnum(s, mi.swap_kb);
         scat(s, ", belegt ", sizeof(s)); catnum(s, mi.swapped_kb);
     } else
         scopy(s, "Auslagerungsdatei: keine", sizeof(s));
-    GuiTextOut(dc, l, y + 18, s, -1);
+    put_line(dc, l, y + 36, in_s[2], s, all);
     scopy(s, "Prozesse: ", sizeof(s)); catnum(s, nproc);
     scat(s, "   Threads: ", sizeof(s)); catnum(s, nthr);
     if (mi.box_kb) {
         scat(s, "   DOS-Boxen: ", sizeof(s)); catnum(s, mi.box_kb); scat(s, " KB", sizeof(s));
     }
-    GuiTextOut(dc, l, y + 36, s, -1);
+    put_line(dc, l, y + 54, in_s[3], s, all);
     min = uptime_min();
     scopy(s, "Laufzeit: ", sizeof(s));
     catnum(s, min / 60);
     scat(s, " Std. ", sizeof(s));
     catnum(s, min % 60);
     scat(s, " Min.", sizeof(s));
-    GuiTextOut(dc, l, y + 54, s, -1);
+    put_line(dc, l, y + 72, in_s[4], s, all);
+}
+
+static void draw_perf(HDC dc, const RECT *p)
+{
+    graph(dc, 0, p);
+    graph(dc, 1, p);
+    if (p->bottom > 48 + 2 * perf_gh())
+        draw_info(dc, 1);
+}
+
+/* je Takt: Saeulen nur um den Unterschied, Zahl und Texte nur wenn neu */
+static void perf_tick(HDC dc)
+{
+    struct gbox g;
+    RECT k;
+    short i, a, b;
+    for (i = 0; i < 2; i++) {
+        BYTE v = i ? mem_pct : cpu_all;
+        if (v == bar_v[i])
+            continue;
+        perf_box(i, &g);
+        a = bar_top(&g, bar_v[i]);
+        b = bar_top(&g, v);
+        k.left = g.l + 20; k.right = g.l + 50;
+        k.top = a < b ? a : b;
+        k.bottom = a < b ? b : a;
+        if (a != b)
+            GuiFillRect(dc, &k, b < a ? br_bar : br_black);
+        k.left = g.l; k.right = g.l + 70; k.top = g.b - 18; k.bottom = g.b;
+        GuiFillRect(dc, &k, br_black);
+        bar_val(dc, &g, v);
+        bar_v[i] = v;
+    }
+    draw_info(dc, 0);
+}
+
+/* Neue Messung in den Verlauf. Den Streifen, der beim Rollen frei wird,
+   zeichnet WM_PAINT; ist das Fenster verdeckt, macht ScrollWindow das
+   ganze Band ungueltig */
+static void perf_roll(void)
+{
+    struct gbox g;
+    RECT k;
+    HDC dc;
+    short i, j, n, y;
+    if (!(hpos & 1))
+        for (i = 0; i < 2; i++) {
+            const BYTE *h = i ? hmem : hcpu;
+            perf_box(i, &g);
+            k.left = g.gl; k.right = g.r;
+            k.top = k.bottom = hist_y(&g, h, 0);
+            n = hist_n(&g) + 2;         /* auch, was gerade hinausrollt   */
+            for (j = 1; j <= n; j++) {
+                y = hist_y(&g, h, j);
+                if (y < k.top) k.top = y;
+                if (y > k.bottom) k.bottom = y;
+            }
+            k.bottom++;
+            GuiScrollWindow(hmain, -HGRID, 0, &k, 0);
+            GuiUpdateWindow(hmain);     /* sonst rollt das zweite nicht   */
+        }
+    if ((dc = GuiGetDC(hmain)) == 0)
+        return;
+    GuiSelectObjectB(dc, pn_line);
+    for (i = 0; i < 2; i++) {
+        /* nach dem Rollen die vorige Strecke noch einmal: ihr Ende lag am
+           Rand und war abgeschnitten; sonst die neue */
+        perf_box(i, &g);
+        hist_seg(dc, &g, i ? hmem : hcpu, hpos & 1 ? 0 : 1);
+    }
+    GuiSelectObjectB(dc, pn_black);
+    GuiReleaseDC(hmain, dc);
 }
 
 /* ---- Liste (eigenes Kindfenster mit Bildlaufleiste) ------------------- */
@@ -871,9 +1033,9 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
         if (ps.rcPaint.top < 30)        /* nur, was ungueltig ist         */
             draw_tabs(dc);
         if (tab == 2 && ps.rcPaint.top < ch_ - 22 && ps.rcPaint.bottom > 30)
-            draw_perf(dc, ps.rcPaint.bottom);
+            draw_perf(dc, &ps.rcPaint);
         if (ps.rcPaint.bottom > ch_ - 22)
-            draw_status(dc);
+            draw_status(dc, 1);
         GuiEndPaint(h, &ps);
         return 0;
     case WM_DESTROY:
