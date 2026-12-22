@@ -686,16 +686,17 @@ int fx_kind(LPCSTR path)
 
 static char fx_cmd[FAPI_ARGLEN + FAPI_PATHLEN];
 /* FX-Programm der Oberflaeche losgeloest, andere FX- und DOS-Programme
-   (.EXE, .COM, .BAT) in eigener Sitzung. -> 0 gestartet */
+   (.EXE, .COM, .BAT) in eigener Sitzung. -> 0 gestartet, sonst
+   EXEC_ERR_* (1..5) */
 int fx_start(LPCSTR path, LPCSTR args)
 {
     int k = fx_kind(path);
     WORD n, a;
     if (k < 0)
-        return 2;                               /* keine Datei          */
+        return EXEC_ERR_NOTFOUND;               /* keine Datei          */
     n = fstrlen(path);
     if (n >= FAPI_PATHLEN)
-        return 2;
+        return EXEC_ERR_NOTFOUND;
     fmemcpy(fx_cmd, path, n);
     a = fstrlen(args);
     if (a > FAPI_ARGLEN - 2)
@@ -724,8 +725,9 @@ int fx_start(LPCSTR path, LPCSTR args)
         }
         ch[l - 1] = ' ';
     }
-    if (DosExecPgm(fx_cmd, k == 2 ? EXEC_DETACH : EXEC_ASYNC))
-        return 2;                       /* EXEC_ERR_* (1..5) oder FAPI_ERROR */
+    a = DosExecPgm(fx_cmd, k == 2 ? EXEC_DETACH : EXEC_ASYNC);
+    if (a)                              /* EXEC_ERR_* (1..5) oder NK_ERROR */
+        return a <= EXEC_ERR_DLL ? a : 2;   /* (GUI.EXE meldet NOMEM eigens) */
     if (k == 2) {
         grace_on = 1;
         grace_end = (WORD)DosQTicks() + 1000;
