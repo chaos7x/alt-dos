@@ -1269,7 +1269,12 @@ Neu in 5.7:
   gelöscht, Inhalt gleich, `fsck.fat` sauber; 86Box SCAT wie oben. Der
   Rest verteilt sich auf viele kleine Posten (Bilder und Flächen
   zeichnen, Segmente anlegen, Hinting) – weiter in der vierten Runde.
-  zeichnen, Segmente anlegen, Hinting) – hier lohnt kein weiterer Umbau.
+- **Oberfläche endete nach dem Speicher-Hinweis** (22.12.2026; auch 5.6
+  und `main`): Mit 4 MB und `PROTECTONLY=NO` weicht GUI.EXE auf 16 Farben
+  aus und zeigt einen Hinweis. Er kam, bevor PROGMAN verbunden war; blieb
+  er länger als 10 s stehen, war dessen Startfrist (`srv_pending`) vorbei
+  und die GUI beendete sich mit OK. Der Hinweis wartet jetzt auf die Shell.
+  Geprüft in 86Box (SCAT, 4 MB, mit und ohne `RMSIZE=384`).
 - **Auslagerung: zwei Fehler behoben** (Merkliste (134), 22.12.2026; auch
   5.6). (1) `SEG_ALIAS`/`SEG_SETDESC` (AllocSelector, AllocDStoCSAlias,
   Thunks von MakeProcInstance): der Alias-Eintrag kopiert die Basis. Wurde
