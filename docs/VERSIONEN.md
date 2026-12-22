@@ -82,6 +82,13 @@ Statuszeile); kmain läuft jetzt auf der 4-KB-Seite des Stapelfensters
 (`docs/KERNEL.md`), auch in `6.6`. Geprüft in QEMU (CD, Diskette,
 Platte) und 86Box P3B-F (Start von Platte).
 
+Nachgezogen in `6.6` (22.12.2026): BitBlt auf dem Bildschirm in sich
+selbst (Quelle und Ziel überlappt) verschmierte ab 256 Farben ohne
+2D-Einheit das Bild; `blt_i` kopiert die Zeilen jetzt in der richtigen
+Reihenfolge. Auf `main` läuft das über `gdi_move` (aac42462, mit dem
+Umbau fürs Tempo, der nicht in 6.6 kommt). QEMU: Bild mit 16 und 256
+Farben und High Color punktgleich mit `main`, RUNALL unverändert.
+
 AT-DOS 6.5 zur Prüfung (Entscheidung des Nutzers, 01.12.2026: „Mach erst
 einmal die 6.5 zum Test fertig“): Titel/VER „AT-DOS 6.5“, `FAPI_VERSION`
 0632h (VER zeigt „6.50“), Bootsektoren „6.5“. Ein Push auf `6.5` baut per

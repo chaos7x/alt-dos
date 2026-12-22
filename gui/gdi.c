@@ -6747,6 +6747,26 @@ static BOOL blt_i(HDC hd, short x, short y, short w, short h,
             rect_and(&c, &q);
             if (c.left >= c.right || c.top >= c.bottom)
                 continue;
+            if (r3 == 0xCC && fsscr && tscr && b8) {
+                /* Quelle und Ziel im Schattenbild ueberlappt: Zeilen in
+                   der richtigen Reihenfolge, nach rechts von hinten -
+                   sonst verschmierte BitBlt das Bild (22.12.2026) */
+                WORD nb = (WORD)(c.right - c.left) * bpx;
+                short i, m = c.bottom - c.top;
+                for (i = 0; i < m; i++) {
+                    const BYTE FAR *sp;
+                    BYTE FAR *dp;
+                    yy = Y > SY ? c.bottom - 1 - i : c.top + i;
+                    sp = SR8(SY + (yy - Y)) + (SX + (c.left - X)) * bpx;
+                    dp = SR8(yy) + c.left * bpx;
+                    if (Y == SY && X > SX)
+                        vmovsb(sp + nb - 1, dp + nb - 1, nb);
+                    else
+                        fmemcpy(dp, sp, nb);
+                }
+                gdi_dirty(c.left, c.top, c.right, c.bottom);
+                continue;
+            }
             for (yy = c.top; yy < c.bottom; yy++)
                 fast_row(r3, useS, yy, c.left, c.right, SX + (c.left - X), SY + (yy - Y),
                          P, dtx, dbk);
