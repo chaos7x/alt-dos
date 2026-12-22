@@ -1,0 +1,243 @@
+<!-- SPDX-License-Identifier: GPL-2.0-or-later -->
+# SDK, DDK und Programmierdoku
+
+Stand 22.12.2026, Auftrag des Nutzers („Jetzt Konzept, Paket zur 6.7“):
+Bestandsaufnahme und Aufbau, **noch kein Code**. Gebaut wird zur 6.7.
+
+## Kurzfassung
+
+- Die Teile sind fast alle da: Header, Startcode, Stub, Hilfsbibliothek,
+  Beispiele und Treibervorlagen. Es fehlt das **Paket**: heute kann
+  niemand ein Programm bauen, ohne den ganzen Quellbaum zu haben.
+- Die Probe außerhalb des Quellbaums ist gelungen: ein kleines
+  FX-Programm und ein kleiner Treiber ließen sich mit kopierten Dateien
+  bauen und liefen in AT-DOS 6.6 (QEMU). Beim Programm war dafür Handarbeit nötig.
+- Die größte Lücke ist die **Doku**: alle 117 FAPI-Aufrufe stehen in
+  einer Tabelle, aber ohne Fehlerwerte und Beispiele. Von den 172
+  Funktionen der GUI-Bibliothek nennt die Doku 21.
+- Vor der 6.7 sind neun Stellen aufzuräumen (Abschnitt „Aufräumen vor
+  der 6.7“), damit wir nichts veröffentlichen, was wir später brechen
+  müssen.
+- Ein eigenes SDK für Win16, OS/2 1.x oder DOS braucht es nicht.
+
+## Welche Programme das SDK abdeckt
+
+| Art | Werkzeuge | im SDK |
+|---|---|---|
+| FX-Textprogramm (FAPI) | `fapi.h`, `crt0.asm`, `mkfx.py`, Stub | ja |
+| FX-Programm der Oberfläche | dazu `atgui.h`/`atgui.c` | ja |
+| Win16 | Windows-3.1-SDK oder Open Watcom (`h/win`) | nur Verweis |
+| OS/2 1.x, Family API | Open Watcom (`-bt=os2 -l=os2`), volle C-Bibliothek | nur Verweis, `docs/OS2-1X.md` |
+| DOS-Box | beliebiger DOS-Compiler | nur Verweis |
+
+Der Unterschied gehört gleich nach vorn in die Anleitung: ein
+FX-Programm hat **höchstens 64 KB Code und 64 KB Daten** und keine
+C-Bibliothek. Wer `printf` oder mehr als 64 KB Code braucht, nimmt heute
+besser OS/2 1.x (Textprogramme) oder Win16.
+
+Die native API (`include/natapi.h`, `NK_*`) bleibt draußen. Sie ist nur
+für die Subsysteme im eigenen Quellbaum da (`docs/NATIVE-API-6X.md`) und
+darf sich ändern.
+
+## Bestand
+
+### SDK
+
+| Teil | Datei | Stand |
+|---|---|---|
+| Nummern, Strukturen, Fehler | `include/fapi_abi.h` | 117 Aufrufe, 72 Strukturen, vollständig |
+| Aufrufe für C | `apps/fapi.h` | vorhanden, 10 Aufrufe ohne Makro |
+| OS/2-Signaturen | `apps/fapios2.h` | vorhanden |
+| Startcode | `apps/crt0.asm` | vorhanden |
+| Hilfsfunktionen | `apps/util.c`, `util.h` | vorhanden, Namen ohne Präfix |
+| Oberfläche | `apps/atgui.h`, `atgui.c`, `gui/native.txt` | 172 Funktionen, Zwischenablage fehlt |
+| Dateiformat | `include/fx.h`, `tools/mkfx.py`, `tools/stub.asm` | vorhanden, braucht Python |
+| Beispiele | `apps/task_a.c`, `task_gtest.c` u. a. | vorhanden, nur über `build.sh` zu bauen |
+
+### DDK
+
+| Klasse | Schnittstelle | Vorlage | Stand |
+|---|---|---|---|
+| Rahmen, Platte | `include/drv.h`, `drivers/drvlib.h`, `dcrt0.asm` | `viorng.c` (Rahmen, 129 Zeilen) | stabil |
+| Netz | `include/net.h`, `netlib.h` | `ne2000.c` | stabil |
+| Grafik | `DDI_*`, `drivers/gfxddi.h` | `cirrus.c` | 1.0 |
+| Drucker | `include/pdi.h`, `pdr/pdrlib.h` | `pcl.c` (142 Zeilen) | 1.0 |
+| Dateisystem | `include/ifsmod.h`, `ifs/modutil.h` | `iso9660.c` | 1.0 |
+| USB | `include/usbddi.h`, `usblib.h` | `usbhid.c` | 1.0 |
+| Ton, Maus, Tastatur | `docs/DDI.md` | vorhandene Treiber | 1.0 |
+| Box-Module | `include/vdd.h` | `docs/VDD.md` | vorhanden, fehlt in `docs/DDI.md` |
+| Seriell | `DH_COMREG` | keine | nur Entwurf |
+
+Die Header sind also da, sie sind nur nicht einzeln weiterzugeben.
+
+### Doku
+
+- Regeln und Stand der Treiberschnittstellen: `docs/DDI.md`, gut.
+- FAPI: Tabelle in `docs/FUNKTIONEN.md`, eine Zeile je Aufruf. Nummern
+  stehen dort dezimal, in den Headern hexadezimal.
+- Einige Namen der Tabelle gibt es in `fapi.h` nicht, etwa
+  `DosCreateQueue` (dort `DosQueue(op, …)`), `DosTimerStart`
+  (`DosTimer(op, …)`) und `DosKlog`. Umgekehrt fehlen in der Tabelle
+  `DosAppend`, `DosDrvDdi`, `DosFreeSpaceKB` und einige andere.
+- `DH_NETCTL` und `DH_NETINFO` stehen in keinem Dokument.
+- Fehlersuche in eigenen Programmen ist nirgends beschrieben.
+
+## Probe außerhalb des Quellbaums
+
+Open Watcom (Stand Dezember 2026), Dateien in ein leeres Verzeichnis
+kopiert, Schalter wie `build.sh`:
+
+| Versuch | Ergebnis |
+|---|---|
+| Programm nur mit `fapi_abi.h` und `fapi.h` | **scheitert**: `atver.h` (erzeugt `build.sh`) und `fapi_err.h` fehlen, letzterer zieht `natapi.h` nach |
+| Programm mit allen Headern und `atver.h` von Hand | baut (301 Byte), läuft in QEMU |
+| Treiber mit `drv.h`, `drvlib.h`, `dcrt0.asm` | baut (780 Byte), `DEVLOAD` lädt ihn in QEMU |
+| Zwei C-Dateien, beide mit `fapi.h` | Warnung W1027: `puts` und die Signalweiche doppelt |
+| Multiplikation oder Division mit `long` | `__U4D` fehlt, solange keine Watcom-Bibliothek dazugelinkt wird |
+| C++ | `fapi.h` lässt sich übersetzen, `main` ohne Rückgabewert stört |
+| OS/2-1.x-Programm mit `printf` | baut ohne Zutun |
+
+Geprüft in QEMU mit dem CI-Abbild von `main` vom 22.12.2026. 86Box war nicht nötig,
+weil beide Proben keine Hardware ansprechen.
+
+## Aufräumen vor der 6.7
+
+Nach Wichtigkeit. 1 bis 4 sind Pflicht, weil sie sich nach der
+Veröffentlichung nur noch mit einem Bruch ändern lassen.
+
+1. **Packung der Strukturen festschreiben.** `fapi_abi.h`, `drv.h` und
+   `ifsmod.h` verlassen sich auf den Schalter `-zp1`. Mit der Vorgabe
+   von Watcom sind neun Strukturen anders groß (z. B. `fapi_dirent_s`
+   280 statt 278 Byte, `drv_req` 156 statt 155), und das Programm
+   übergibt still falsche Daten. Abhilfe: `#pragma pack(push, 1)` und
+   `pop` in den Headern; auch `drvlib.h` stellt die Packung heute nicht
+   wieder her.
+2. **Öffentlich und intern trennen.** Die 21 Aufrufe der Klasse V (z. B. `FAPI_UFS`)
+   und einzelne andere wie `FAPI_SEGCTL` und `FAPI_NBQ` sind vor allem
+   für mitgelieferte Programme gedacht. Jeder Aufruf bekommt eine
+   Kennzeichnung öffentlich oder intern; nur öffentliche kommen in die
+   Referenz und werden zugesagt. Auch intern bleibt die Nummer belegt.
+3. **Namen festlegen.** Tabelle, `fapi.h` und `fapios2.h` abgleichen; für
+   jeden öffentlichen Aufruf genau ein Name, nach der Regel OS/2-1.x-Name.
+   Heute ohne Makro in `fapi.h`: `KLOG`, `NET`, `RANDOM`, `UFS`,
+   `SEGCTL`, `VIOWIN`, `CDAUDIO`, `NBQ`, `FHINFO`, `CWAIT`.
+4. **Treiber müssen den Kernel fragen können.** Beim Laden erfährt ein
+   Treiber weder Kernel- noch DDI-Version. Vorschlag: ein neuer DevHlp
+   für beides; ältere Kernel antworten auf Unbekanntes schon heute mit
+   FFFFh, das genügt zur Unterscheidung.
+5. **Header einzeln nutzbar machen.** Versionsnummer für das SDK als
+   festen Header mitgeben (Zielversion wählbar, statt aus `VERSION`),
+   Fehlernummern von `natapi.h` lösen, `usbddi.h`, `nbapi.h`,
+   `drvinfo.h`, `gfxddi.h` und `modutil.h` binden selbst ein, was sie
+   brauchen.
+6. **Code aus den Headern nehmen.** `puts` und die Signalweiche aus
+   `fapi.h`, die Funktionen aus `fapios2.h` in eine kleine Bibliothek
+   `FAPI.LIB`. Dazu gehören die 32-Bit-Rechenhilfen, damit `long`
+   ohne Watcom-Bibliothek geht.
+7. **Oberfläche ergänzen.** Zwischenablage (`OpenClipboard` bis
+   `GetClipboardData`) und `UnregisterClass` haben in `atgui.h` keine
+   Entsprechung.
+8. **Lücken im DDK entscheiden.** `DH_COMREG` (seriell) entweder mit
+   einem ersten Abnehmer umsetzen oder in DDK 1.0 ausdrücklich
+   ausnehmen; Box-Module in die Klassentabelle von `docs/DDI.md`
+   aufnehmen; `DH_NETCTL` und `DH_NETINFO` beschreiben.
+9. **`mkfx` ohne Python.** Als kleines C-Programm, das unter Linux,
+   Windows und in AT-DOS selbst läuft. Dann genügt Open Watcom.
+
+## Aufbau des Pakets
+
+Ein Archiv `atdos-sdk-6.7.zip` am Release, SDK und DDK zusammen (die
+Header überschneiden sich, das Ganze ist klein). Auf die
+Setup-Disketten kommt es nicht, dort ist kein Platz.
+
+```
+ATSDK\
+  LIESMICH.TXT     erstes Programm in fünf Schritten
+  BIN\             MKFX, Stub
+  H\               fapi_abi.h, fapi.h, fapios2.h, atgui.h, fx.h, atver.h
+  LIB\             CRT0.OBJ, FAPI.LIB, UTIL.LIB, ATGUI.LIB
+  SRC\             Quellen der Bibliotheken
+  BEISPIEL\        je ein Ordner mit MAKEFILE (wmake)
+  DDK\H\           drv.h, drvlib.h, net.h, pdi.h, ifsmod.h, usbddi.h, vdd.h …
+  DDK\LIB\         DCRT0.OBJ, DCRT0FX2.OBJ
+  DDK\VORLAGE\     je Klasse ein Gerüst mit MAKEFILE
+  DOK\             FAPI-Referenz, GUI-Referenz, Treiberhandbuch
+```
+
+Bibliotheken als 286-Code, damit ein Programm auf 5.x und 6.x läuft.
+**Beispiele**: Hallo, Datei kopieren, Vollbild mit Maus, Threads und
+Semaphore, Fenster mit Menü und Dialog, Drucken. **Vorlagen im DDK**:
+leerer Treiber, Netzkarte, Druckmodul, nur lesendes Dateisystem,
+Grafikbeschleuniger, Box-Modul.
+
+## Doku
+
+Drei Texte, als Markdown im Repository und im Paket:
+
+- **Einstieg**: Werkzeuge einrichten, erstes Programm, welche
+  Programmart wofür, Grenzen, Fehlersuche (Spur in `DMESG`,
+  Panikbild, Map-Datei lesen).
+- **FAPI-Referenz** und **GUI-Referenz**: je Aufruf ein Eintrag.
+- **Treiberhandbuch**: Lebenslauf eines Treibers, DevHlp-Referenz,
+  Regeln für Interrupts und Sperren (heute verstreut in `CLAUDE.md`),
+  je Klasse ein Kapitel aus `docs/DDI.md`, Prüfen in 86Box.
+
+Muster eines Eintrags:
+
+```
+DosOpen                                   FAPI nnh, ab 5.0
+  Zweck, C-Aufruf, Parameter, Ergebnis
+  Fehler: FAPI_ERR_… und wann
+  Hinweise: blockiert, Unterschied zu OS/2 1.x
+  Beispiel
+```
+
+Kopf, Nummer, Klasse und „ab Version“ kommen aus den Headern, der Text
+von Hand. Ein Prüfwerkzeug wie `tools/nkcheck.py` bricht den Bau ab,
+wenn ein öffentlicher Aufruf keinen Eintrag hat. So veraltet die
+Referenz nicht.
+
+## Zusagen
+
+- SDK und DDK folgen den Regeln aus `docs/DDI.md`: nichts ändert seine
+  Bedeutung, Neues kommt hinten dazu, ein Bruch braucht eine neue
+  Hauptversion.
+- Ein mit SDK 6.7 gebautes Programm läuft auf jeder späteren 6.x. Auf
+  5.x läuft es, wenn es nur 286-Code und Aufrufe enthält, die es dort
+  gibt; die Referenz nennt je Aufruf die erste Version beider Linien.
+- 7.x führt FX-Programme weiter aus (`docs/KERNEL-7X.md`, FAPI16).
+  Treiber nicht: 7.x hat ein eigenes 32-Bit-Format, nur die Aufträge
+  bleiben gleich.
+
+## Lizenz (offen)
+
+Heute steht alles unter GPL-2.0-or-later. Startcode, Stub und
+Hilfsbibliothek landen in jedem gebauten Programm. Ohne Zusatz müsste
+also jedes fremde FX-Programm, das sie einbindet und weitergegeben
+wird, unter die GPL.
+
+Empfehlung: eine **Ausnahme für die SDK-Teile** (wie die Runtime-Ausnahme
+von GCC), aber nicht für die des DDK. Programme sind dann frei in der
+Lizenzwahl, Treiber und Ableger des Systems bleiben offen. Die
+Entscheidung liegt beim Nutzer und muss vor der ersten Auslieferung
+fallen. Vorher ist zu prüfen, ob in den betroffenen Dateien fremder Code
+steckt; der ließe sich nicht mit einer Ausnahme versehen.
+
+## Stufen
+
+| Stufe | Inhalt | Prüfung |
+|---|---|---|
+| S0 | dieses Konzept | erledigt 22.12.2026 |
+| S1 | Aufräumen 1–5: Packung, öffentlich/intern, Namen, Versionsabfrage, Header | Bau vorher/nachher bytegleich, wo nur Header betroffen sind |
+| S2 | Bibliotheken und `mkfx` in C (6, 7, 9) | beide `mkfx` liefern dasselbe Abbild |
+| S3 | Paket, Beispiele, Vorlagen (8) | CI entpackt das Archiv in ein leeres Verzeichnis und baut alles nur daraus |
+| S4 | Referenzen und Handbücher | Prüfwerkzeug: kein Aufruf ohne Eintrag |
+| S5 | Auslieferung mit `v6.7`, Header und Zusagen nach 5.7 | Beispiele laufen in QEMU und auf 86Box (386, 286) |
+
+S1 beginnt erst nach der Freigabe von 6.6. S4 ist der größte Brocken und kann neben S2 und S3 wachsen.
+Der Zeitpunkt passt: 6.7 ist der Abschluss der 16-Bit-Linie, danach
+ändern sich die Schnittstellen nicht mehr (`docs/FAHRPLAN.md`,
+Schritt 5).
+
+Auf `5.x` fehlen heute unter anderem `fapi_err.h`, `pdi.h`, `usbddi.h`
+und `vdd.h`. Was davon mit 5.7 kommt, entscheidet der Rückport.

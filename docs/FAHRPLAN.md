@@ -165,6 +165,10 @@ Feature-Abschluss der 16-Bit-Linie.** Dazu gehören:
   mit 7.0.
 - **Trennung von Kernel und Subsystemen** (vorgemerkt 22.12.2026, nur
   6.x), Abschnitt unten.
+- **SDK, DDK und Programmierdoku** (Entscheidung des Nutzers,
+  22.12.2026: Konzept jetzt, Paket zur 6.7): Schnittstellen aufräumen,
+  Paket mit Beispielen und Treibervorlagen, Referenz für FAPI und GUI –
+  `docs/SDK-DDK.md`.
 
 Schon auf `main` (Stand 21.12.2026, nicht im Zweig `6.6`, siehe
 `docs/VERSIONEN.md`): USB-DDI mit Tastatur/Maus (`docs/USB.md`),
