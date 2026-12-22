@@ -5629,11 +5629,13 @@ static int gdi_setup(WORD want, WORD ww, WORD hh)
         if (!vmemkb)                    /* Chipweg: 640x480 braucht 512 KB */
             vmemkb = 512;               /* (2D-Einheit: Muster dahinter) */
     }
+#ifndef CPU386  /* 5.x: Segmente pendeln; 6.x lagert seitenweise aus  */
     if (b8 && !gdi_room((DWORD)scr_h * scr_w * bpx)) {   /* zu knapp */
         VioSetGfx(0);
         b8 = 0; hc = 0; bpx = 1;
         lm_note = 1;                    /* main.c zeigt den Hinweis     */
     }
+#endif
     if (b8 && s8_alloc()) {             /* zu wenig Speicher: 16 Farben */
         s8_free();
         VioSetGfx(0);
