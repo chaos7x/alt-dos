@@ -187,8 +187,10 @@ Feature-Abschluss der 16-Bit-Linie.** Dazu gehören:
   „Schnellere Videoausgabe“ oben und `docs/OPTIMIERUNG.md` A9.
   **Gemessen 22.12.2026**: Die Kopie auf die Karte kostet nur rund 10 %
   der Zeichenzeit, Lesen von der Karte ist 8- bis 11-mal langsamer als
-  aus dem Hauptspeicher. Empfehlung: nicht bauen (`docs/OPTIMIERUNG.md`
-  „A9: Messung“); Entscheidung des Nutzers steht aus.
+  aus dem Hauptspeicher. **Entschieden** (Nutzer, 22.12.2026): die
+  Kopie bleibt, dafür bietet die Systemsteuerung bei wenig RAM keine
+  großen Modi mehr an (umgesetzt in 6.7 und 5.7, `docs/OPTIMIERUNG.md`
+  „A9: Messung“).
 - **SDK, DDK und Programmierdoku** (Entscheidung des Nutzers,
   22.12.2026: Konzept jetzt, Paket zur 6.7): Schnittstellen aufräumen,
   Paket mit Beispielen und Treibervorlagen, Referenz für FAPI und GUI –

@@ -290,7 +290,9 @@ das jeweilige Release). `5.x` = Weiterarbeit der 286-Linie (freigegeben:
   Windows 3.1, die GUI übernimmt sie beim Start; Anzeige (6.6) wie
   „Eigenschaften von Anzeige“ bei Windows 98/2000: Farben (16, 256, High
   Color mit 16 Bit je Punkt) und Bildschirmbereich (640×480 bis
-  1920×1200, was die Karte über VESA meldet) mit Bild des Bildschirms,
+  1920×1200, was die Karte über VESA meldet;
+  seit 6.7 nur Modi, deren Bildschirmkopie höchstens ein Achtel des
+  Arbeitsspeichers belegt, mit Hinweis) mit Bild des Bildschirms,
   „Erweitert…“ mit allen Modi der Karte, Umstellen sofort ohne Neustart,
   15 s zum Bestätigen, sonst zurück; Ablage wie bei Windows NT in der
   Registry (`HKEY_LOCAL_MACHINE\System\CurrentControlSet\Services\VESA\

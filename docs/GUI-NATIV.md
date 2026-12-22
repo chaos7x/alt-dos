@@ -1323,6 +1323,26 @@ Ablauf stellt zurück. Erst nach Ja landet die Einstellung in SYSTEM.INI
 (ohne Eintrag wie bisher: VIO_SVGA8, sonst 16 Farben; `GUICOLORS=1`
 erzwingt weiter 16).
 
+Grenze nach Arbeitsspeicher (Entscheidung des Nutzers, 22.12.2026, 6.7
+und 5.7; Anlass `docs/OPTIMIERUNG.md` A9): Ab 256 Farben hält die GUI eine
+Kopie des Bildschirms im RAM. `res_scan` in CONTROL.EXE bietet einen Modus
+nur an, wenn diese Kopie höchstens ein Achtel des Arbeitsspeichers belegt
+(auf volle MB aufgerundet): 4 MB -> 512 KB (bis 800×600 mit 256 Farben),
+8 MB -> 1 MB (1152×864 mit 256 Farben, 800×600 High Color), 16 MB -> 2 MB,
+32 MB -> 4 MB (1024×768 True Color). Der laufende Modus und 640×480 mit 16
+Farben bleiben immer wählbar; ist etwas entfallen, steht im Fenster
+„Größere Modi brauchen mehr Arbeitsspeicher.“. „Erweitert…“ zeigt weiter
+alle Modi der Karte. Auf 5.x zählt zusätzlich der freie Speicher
+(Segmente, wie `gdi_room`).
+
+Steht schon ein zu großer Modus in der Registry (4 MB, 1024×768 True oder
+High Color), endete die GUI beim Start sofort: für die Warteschlange der
+eigenen Programme war kein Speicher mehr da. `gui_main` gibt dann wie beim
+Start der Shell das Schattenbild ab, geht auf 640×480 mit 16 Farben und
+zeigt den Hinweis; danach wird der ganze Bildschirm neu gezeichnet
+(`user_repaint_all`, sonst blieb der Hintergrund schwarz). Geprüft in QEMU
+(4, 8, 32 MB; RUNALL mit 256 Farben unverändert), reine Programmlogik.
+
 GUI.EXE (gdi.c): `SCR_W`/`SCR_H` sind Variablen (`scr_w`/`scr_h`, Größt-
 werte `SCR_WMAX` 1280/`SCR_HMAX` 1024). 256 Farben über VESA: Modus
 suchen (`vesa_pick`, VESA_MODE, 8 Bit, Palette), einstellen mit dem neuen
