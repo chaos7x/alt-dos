@@ -20,8 +20,10 @@
  *
  * Alles laeuft unter der Kernelsperre (wiedereintrittsfest, zaehlend):
  * Auslagern setzt den Eintrag zuerst auf "nicht vorhanden", dann wird
- * geschrieben - wer die Seite in dem Moment braucht, wartet auf die
- * Sperre und liest danach. Nie ausgelagert: die ersten 64 KB (IVT, BDA,
+ * geschrieben - wer die Seite in dem Moment braucht, wartet auf den
+ * Riegel swap_excl und liest danach (die Kernelsperre allein reicht nicht:
+ * beim Warten auf die Laufwerkssperre geht sie an andere, und die fuellten
+ * bis 6.6 derweil sw_buf mit ihrer Seite). Nie ausgelagert: die ersten 64 KB (IVT, BDA,
  * HMA-Umlauf), A0000-BFFFF, C0000-C7FFF, F0000-10FFFF (Stummel, HMA),
  * Seiten ohne PTE_OWN oberhalb 640 KB (EMS-Rahmen, ROM, Bildspeicher),
  * EMS-Seiten selbst, Seitentabellen.
@@ -238,9 +240,18 @@ unsigned __far swap_out(unsigned n)
     if (!sw_sel || current < 0)
         return 0;
     kf_klock_enter();
+    if (swap_excl(1)) {
+        kf_klock_leave();
+        return 0;
+    }
     win_save(w);
     h = SH;
-    for (i = 0; i < 2 * NBOX && done < n; ) {  /* zwei Runden: A-Bits  */
+    /* A-Bits: eine Runde loescht sie, die naechste nimmt die Seiten. Der
+       Zeiger steht mitten in einer Box, deren Rest schon als Durchgang
+       zaehlt - daher drei Runden. Mit zweien fand sich nichts, wenn er
+       hinter allen belegten Seiten stand (XMS-Kopie nach einem Programm
+       mit viel EMS: Seitenfehler im Kernel)                             */
+    for (i = 0; i < 3 * NBOX && done < n; ) {
         t = h->ct;
         if (t >= NBOX || !pd_box[t]) {
             h->ct = (t + 1) % NBOX;
@@ -275,6 +286,7 @@ unsigned __far swap_out(unsigned n)
     }
     tlb_if(current);
     win_restore(w);
+    swap_excl(0);
     kf_klock_leave();
     return done;
 }
@@ -338,6 +350,10 @@ unsigned __far swap_make_run(unsigned n)
     if (!sw_sel || current < 0 || n == 0 || n > 16)
         return 0;
     kf_klock_enter();
+    if (swap_excl(1)) {
+        kf_klock_leave();
+        return 0;
+    }
     win_save(w);
     for (i = 0; i < MM_PG / 8; i++)
         ((unsigned char __far *)MK_FP(sw_sel, SH->mm))[i] = 0;
@@ -369,6 +385,7 @@ unsigned __far swap_make_run(unsigned n)
                 ok = 0;
     }
     win_restore(w);
+    swap_excl(0);
     kf_klock_leave();
     return ok;
 }
@@ -432,11 +449,14 @@ static int page_in(int t, unsigned long lp)
 int __far swap_need(int t, unsigned long lp)
 {
     unsigned short w[8];
-    int r;
+    int r = 0;
     kf_klock_enter();
-    win_save(w);
-    r = page_in(t, lp);
-    win_restore(w);
+    if (!swap_excl(1)) {
+        win_save(w);
+        r = page_in(t, lp);
+        win_restore(w);
+        swap_excl(0);
+    }
     kf_klock_leave();
     return r;
 }

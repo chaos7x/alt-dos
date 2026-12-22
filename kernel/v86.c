@@ -477,7 +477,11 @@ void __far v86_destroy(int t)
         capture(t);
     box_ses[t] = -1;
     /* laeuft gerade das CR3 der Box (sie beendet sich selbst)? Dann auf
-       das des Kernels - der Kernel lebt ganz im Alias */
+       das des Kernels - der Kernel lebt ganz im Alias. Auch im TSS: das
+       Schliessen der Dateien danach (task_end) kann auf die Platte warten,
+       und der Taskwechsel zurueck laedt CR3 von dort - das Verzeichnis ist
+       dann frei und womoeglich schon anders belegt */
+    TSS(t)->cr3 = paging_cr3();
     if (k2_get_cr3() == PG_LIN(pd_box[t]))
         k2_cr3((unsigned)paging_cr3(), (unsigned)(paging_cr3() >> 16));
     for (i = 1; i < 512; i++) {         /* eigene Seitentabellen (DPMI) */
@@ -648,12 +652,20 @@ unsigned long __far v86_create(int t, unsigned kb)
     box_ses[t] = -1;
     box_cm[t] = 0;
     wtr_n[t] = 0;
-    pd_box[t] = vp_alloc();
-    pt_box[t] = vp_alloc();
-    if (!pd_box[t] || !pt_box[t]) {
-        v86_destroy(t);
+    /* erst genullt eintragen: das zweite Belegen kann auslagern, und
+       swap_out geht dabei alle Boxen durch - eine Tabelle mit altem Inhalt
+       hielt es fuer Seiten dieser Box, schrieb darin herum und gab
+       fremde Seiten frei (Schutzverletzungen in anderen Programmen) */
+    p = own_page();
+    if (!(pt_box[t] = own_page()) || !p) {
+        if (p)
+            vp_free(p);
+        if (pt_box[t])
+            vp_free(pt_box[t]);
+        pt_box[t] = 0;
         return 0;
     }
+    pd_box[t] = p;
     /* Seitenverzeichnis: 0 = eigene Tabelle, ab 512 wie der Kernel */
     for (i = 0; i < 1024; i++) {
         e = 0;
@@ -1057,6 +1069,25 @@ static void wr16(unsigned seg, unsigned off, unsigned v)
     vwin(seg);
     *(unsigned char __far *)MK_FP(VWIN, off) = (unsigned char)v;
     *(unsigned char __far *)MK_FP(VWIN, (unsigned)(off + 1)) = (unsigned char)(v >> 8);
+}
+
+/* Vor dem Ruecksprung in die Box die Stapelseite holen, falls sie waehrend
+   des Dienstes ausgelagert wurde (Zugriff im Kernel -> swap_pf). Die CPU
+   kaeme ohne aus, 86Box nicht: RETF in V86 laedt dort CS = FFFFh, bevor es
+   den Seitenfehler meldet (RETF_a16, op_loadcs vor der Pruefung von abrt),
+   und die Box liefe bei FFFF:IP weiter. Zwei Zugriffe, weil die Ruecksprung-
+   adresse ueber eine Seitengrenze gehen kann. */
+void touch2(unsigned sel, unsigned off);        /* C-Lesen ohne Ziel wirft   */
+#pragma aux touch2 = \
+    "mov es, ax" \
+    "mov al, es:[bx]" \
+    "mov al, es:[bx+3]" \
+    parm [ax] [bx] modify exact [ax es];        /* Watcom trotz volatile weg */
+
+static void stk_in(struct v86_iret *r)
+{
+    vwin((unsigned)r->ss);
+    touch2(VWIN, (unsigned)r->esp);
 }
 
 static void push16(struct v86_iret *r, unsigned v)
@@ -1880,6 +1911,10 @@ void __far v86_tick(struct v86_iret *r)
     int t = current;
     if (!ISBOX(t) || !pt_box[t])                /* (auch t < 0)          */
         return;
+    if (r->eflags & 0x20000UL) {
+        stk_in(r);                              /* schlaeft evtl., daher vor */
+        irq_off();                              /* from_tick                 */
+    }
     from_tick = 1;                              /* je irq0 hoechstens ein */
     if (r->eflags & 0x20000UL) {                /* Takt (sonst schachteln */
         unsigned long ocs = r->cs, oip = r->eip;
@@ -7741,6 +7776,7 @@ unsigned __far v86_exc(struct v86_frame *f)
     }
     if (rc == 0) {
         unsigned long ocs = f->r.cs, oip = f->r.eip;
+        stk_in(&f->r);
         irq_off();                      /* bis zum IRETD                 */
         inject(&f->r, t);
         if (f->r.cs == ocs && f->r.eip == oip)

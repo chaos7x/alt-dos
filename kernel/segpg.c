@@ -704,6 +704,13 @@ unsigned __far sa_out(unsigned n)
     if (!sa_sel || !sw_sel || current < 0 || !sa_res)
         return 0;
     kf_klock_enter();
+    /* Riegel vor dem ersten geaenderten Eintrag: wartete erst swap_run_io
+       darauf, bekam ihn mitunter zuerst, wer die Seite braucht - und las
+       ihren Platz, bevor er geschrieben war (#GP im naechsten Programm) */
+    if (swap_excl(1)) {
+        kf_klock_leave();
+        return 0;
+    }
     win_save(w);
     for (look = 0; look < 2UL * 16 * SA_SLOTS && done < n; look++) {
         s = sa_hand;
@@ -794,6 +801,7 @@ unsigned __far sa_out(unsigned n)
             sa_runs++;
     }
     win_restore(w);
+    swap_excl(0);
     kf_klock_leave();
     return done;
 }

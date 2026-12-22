@@ -654,3 +654,32 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   Weitere Kandidaten (klein): SUBST/JOIN-Pfade 24 KB fest, Seite nur
   für den Deskriptor des Cache-Fensters (kseg_alloc(16)), KCODE3 (60 KB
   Box-Code) auch ohne Box.
+
+- Fehler unter Speichermangel mit mehreren Boxen (22.12.2026; gefunden
+  beim Umbau von XMS/EMS auf `main`, alle schon vorher da):
+  (1) `v86_create` trug das Seitenverzeichnis der neuen Box ein, bevor es
+  genullt war – holte es die nächste Seite durch Auslagern, ging der
+  Durchgang über alle Boxen durch den Inhalt der vorigen Benutzung.
+  (2) Der Riegel `swap_excl` deckte nur das E/A, nicht Auslagern, Umzug
+  (`swap_make_run`) und Einlagern der Box-Seiten – beim Warten auf die
+  Platte füllte ein anderer `sw_buf`. (3) `sa_out` setzte Einträge auf
+  „ausgelagert“, bevor es den Riegel hatte: wer die Seite brauchte, las
+  den Platz, ehe er geschrieben war. (4) Nach `v86_destroy` stand im TSS
+  noch das freigegebene Seitenverzeichnis; wartete `task_end` danach auf
+  die Platte (Dateien schließen), lud der Taskwechsel zurück CR3 von dort
+  – Dreifachfehler. (5) `unpark` (geparkte Box für ein neues Programm
+  aufgeben) legte SCRATCH um, während `load_image` daraus kopierte: das
+  Programm bekam einen leeren Datenteil und endete mit #GP. Dabei lädt
+  `load_image` jetzt erst die Daten, dann den geteilten Code, und setzt
+  `ld_*` erst nach dem letzten Schlafpunkt. Belastung (4 MB, je Lauf vier
+  Runden mit zwei Boxen per START und einer im Vordergrund, 1–1,5 MB
+  EMS/XMS mit Mustern): vorher 1 von 8 Läufen ohne Fehler, danach alle
+  (24 von 24, mit dem letzten Stand noch einmal 8 von 8, QEMU).
+  (6) `swap_out` sah in zwei Runden über die Boxen nach; stand der Zeiger
+  mitten in einer Box, reichte das nicht (Runde eins löscht nur die
+  Zugriffsbits) und es hieß „nichts frei“ – jetzt drei. (7) Nur in 86Box:
+  RETF in V86 lädt dort CS = FFFFh, bevor es den Seitenfehler der
+  ausgelagerten Stapelseite meldet; die Box lief bei FFFF:IP weiter (#UD).
+  `stk_in` in `v86.c` holt die Stapelseite deshalb vor jedem Rücksprung in
+  die Box (Falle und Takt). Watcom wirft Lesezugriffe ohne Ziel trotz
+  `volatile` weg, daher `#pragma aux touch2`.
