@@ -69,6 +69,11 @@ struct desc  { unsigned short limit, base_lo; unsigned char base_hi, access; uns
 #define D_KMOVE     0x0010          /* rsv in der GDT: Segment aus kseg_alloc,
                                        nur ueber den Selektor benutzt - rbox.c
                                        (rb_vacate) darf es verschieben      */
+#define D_PIN       0x0020          /* rsv: ein Alias zeigt auf dieses Segment
+                                       (SEG_ALIAS/SEG_SETDESC) - nicht
+                                       verschieben und nicht auslagern, sonst
+                                       behaelt der Alias die alte Basis (das
+                                       Bit beachten 286 und 386 nicht)    */
 
 #define ACC_KDATA   0x92
 
