@@ -45,9 +45,11 @@ extern char retf_entry[];
 extern char int29_entry[];
 extern char int2a_entry[];
 extern char int2f_entry[];
+extern char call5_entry[];
 
 u8 *lol_ptr(void) { return LOL; }
 u16 in_ax;
+static u16 in_cf;                       /* CF beim Aufruf                */
 static u8 prn_mode;                     /* 5D07h/5D08h                   */
 extern unsigned char cc_hit;
 
@@ -98,20 +100,27 @@ void set_err(struct frame __far *f, unsigned e)
     u8 cls = 13, act = 4, loc = 1;       /* Daten / Abbruch / unbekannt   */
     switch (e) {
     case E_NOFILE: case E_NOPATH: case E_NOMORE:
-        cls = 8; act = 3; loc = 2; break;           /* nicht gefunden     */
+        cls = 8; act = 3; break;           /* nicht gefunden     */
     case E_DENIED: case E_ACCESS: case 0x20: case 0x21:
-        cls = 3; act = 3; loc = 2; break;           /* Berechtigung       */
+        cls = 3; act = 3; break;           /* Berechtigung       */
     case E_NOMEM: case E_NOHANDLES:
         cls = 1; act = 4; loc = 5; break;           /* keine Mittel       */
     case E_MCB: case E_BLOCK:
         cls = 7; act = 5; loc = 5; break;
-    case E_DRIVE: case E_FUNC: case E_HANDLE:
+    case E_DRIVE:
+        cls = 8; act = 3; loc = 2; break;
+    case E_FUNC: case E_HANDLE:
         cls = 7; act = 4; loc = 1; break;
     }
     *(u16 *)(sda + SDA_EXTERR) = e;
     sda[SDA_CLASS] = cls;
     sda[SDA_ACTION] = act;
     sda[SDA_LOCUS] = loc;
+    if (e == 0x53) {                    /* INT 24h mit Fehler beantwortet: */
+        u8 ah = AH(f);                  /* AX alt wie MS-DOS, 59h: 53h   */
+        e = ah == 0x3F || ah == 0x40 || ah == 0x42 || ah == 0x44 || ah == 0x57 ||
+            ah == 0x5C || ah == 0x3E ? E_DENIED : E_NOPATH;
+    }
     f->ax = e;
     f->fl |= FL_CF;
 }
@@ -311,10 +320,15 @@ static void mem_fn(struct frame __far *f)
     case 0x58:
         switch (AL(f)) {
         case 0: f->ax = alloc_strat; break;
-        case 1: alloc_strat = (u8)f->bx; break;
+        case 1:                         /* 0-2, dazu 40h oder 80h        */
+            if ((f->bx & 0xFF3C) || (f->bx & 3) == 3 || (f->bx & 0xC0) == 0xC0)
+                set_err(f, E_FUNC);
+            else
+                alloc_strat = (u8)f->bx;
+            break;
         case 2: AL(f) = umb_link; break;
         case 3:                         /* UMBs verbinden/trennen       */
-            if ((f->bx & 1) && !umb_sc) {
+            if (f->bx > 1 || !umb_sc) {
                 set_err(f, E_FUNC);     /* keine UMBs (wie MS-DOS)       */
                 break;
             }
@@ -375,9 +389,29 @@ void datetime_fn(struct frame __far *f)
         CH(f) = (u8)bcd(r.cx >> 8);
         CL(f) = (u8)bcd(r.cx & 0xFF);
         DH(f) = (u8)bcd(r.dx >> 8);
-        r.ax = 0;                       /* Hundertstel aus dem Takt      */
-        bint(0x1A, &r);
-        DL(f) = (u8)(((r.dx % 18) * 100) / 18);
+        {
+            /* Hundertstel aus dem Takt (5,4925 je Takt), an die Sekunde der
+               Uhr gebunden: cs_base wandert nur so weit nach, dass beide
+               zusammenpassen - die Zeit laeuft damit nie rueckwaerts
+               (Stoppuhren in Programmen) */
+            static u32 cs_base;
+            u32 t, s;
+            u16 rem;
+            r.ax = 0;
+            bint(0x1A, &r);
+            t = ((u32)r.cx << 16) | r.dx;
+            t = (t << 2) + t + (t >> 1) - div32(t, 133, &rem);
+            s = mul32(mul32((u32)(CH(f) * 60 + CL(f)), 60) + DH(f), 100);
+            t -= s + cs_base;           /* Hundertstel (mit Vorzeichen)  */
+            if ((long)t < 0) {
+                cs_base += t;
+                t = 0;
+            } else if (t > 99) {
+                cs_base += t - 99;
+                t = 99;
+            }
+            DL(f) = (u8)t;
+        }
         break;
     case 0x2D:
         if (CH(f) > 23 || CL(f) > 59 || DH(f) > 59 || DL(f) > 99) {
@@ -406,10 +440,8 @@ static void country_fn(struct frame __far *f)
     };
     unsigned i;
     if (AL(f) != 0 && AL(f) != 49 && !(AL(f) == 0xFF && f->bx == 49)) {
-        if (f->dx == 0xFFFF) {      /* setzen: hinnehmen                  */
-            f->fl &= ~FL_CF;
-            return;
-        }
+        set_err(f, E_FUNC);         /* Land unbekannt wie MS-DOS ohne     */
+        return;                     /* passenden Eintrag in COUNTRY.SYS   */
     }
     if (f->dx == 0xFFFF)
         return;
@@ -464,6 +496,17 @@ static void nls_init(void)
                                i == 0xE1 ? 'S' : i);
 }
 
+/* Zeichen gross, auch Umlaute (65h 20h-22h) */
+static u8 nls_upc(u8 c)
+{
+    if (c >= 'a' && c <= 'z')
+        return c - 32;
+    if (c < 0x80)
+        return c;
+    nls_init();
+    return nls_up[2 + (c & 0x7F)];
+}
+
 /* ---- Verteiler ---------------------------------------------------------- */
 /* INT 21h 00h aus Code, dessen CS nicht der aktuelle PSP ist: MS-DOS
    (CTRLC.ASM reset_environment, ThisPDB = CS) macht dann einen Ruecksprung
@@ -483,6 +526,63 @@ static struct frame __far *old_exit(struct frame __far *f)
     return f;
 }
 
+/* Tag, Monat, Jahr, Tage seit 1.1.1980 und Wochentag in die SDA (30h-36h)
+   wie MS-DOS (DATE16), Redirectoren lesen sie dort */
+void sda_date(void)
+{
+    static const u16 cum[12] = { 0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334 };
+    struct frame t;
+    u16 y, m;
+    t.ax = 0x2A00;
+    datetime_fn((struct frame __far *)&t);
+    y = t.cx - 1980;
+    m = t.dx >> 8;
+    if (m < 1 || m > 12)
+        return;                         /* Uhr nicht gestellt            */
+    sda[SDA_DATE] = (u8)t.dx;
+    sda[SDA_DATE + 1] = (u8)m;
+    *(u16 *)(sda + SDA_DATE + 2) = y;
+    *(u16 *)(sda + SDA_DATE + 4) = y * 365 + ((y + 3) >> 2) + cum[m - 1] +
+                                   (m > 2 && !(y & 3)) + (t.dx & 0xFF) - 1;
+    sda[SDA_DATE + 6] = (u8)t.ax;
+}
+
+/* 5D00h: Aufruf fuer einen Server, Register aus der Liste bei DS:DX
+   (AX BX CX DX SI DI DS ES 0 UID PID). Nur Datei- und Verzeichnisaufrufe;
+   41h nimmt hier Platzhalter. DS, ES und der Rest bleiben die des
+   Aufrufers, zurueck kommen AX und CF. */
+u8 srv_call;
+static void server_call(struct frame __far *f)
+{
+    static struct frame t;
+    u16 __far *p = (u16 __far *)MK_FP(f->ds, f->dx);
+    u16 own = cur_psp();
+    u8 ah = (u8)(p[0] >> 8);
+    if ((ah < 0x39 || ah > 0x43) && ah != 0x4E && ah != 0x4F && ah != 0x56 &&
+        ah != 0x57 && ah != 0x5A && ah != 0x5B && ah != 0x5C && ah != 0x68 && ah != 0x6C) {
+        set_err(f, E_FUNC);
+        return;
+    }
+    t.ax = p[0];
+    t.bx = p[1];
+    t.cx = p[2];
+    t.dx = p[3];
+    t.si = p[4];
+    t.di = p[5];
+    t.ds = p[6];
+    t.es = p[7];
+    t.fl = 0;
+    if (p[10])
+        *(u16 *)(sda + SDA_PSP) = p[10];
+    srv_call = 1;
+    if (ah != 0x68)
+        file_fn((struct frame __far *)&t);
+    srv_call = 0;
+    *(u16 *)(sda + SDA_PSP) = own;
+    f->ax = t.ax;
+    f->fl |= t.fl & FL_CF;
+}
+
 static u8 prn_flag;                     /* 64h, nur gemerkt              */
 
 struct frame __far *int21_c(struct frame __far *f)
@@ -495,6 +595,7 @@ struct frame __far *int21_c(struct frame __far *f)
         W(p, 0x2E) = FP_OFF(f);         /* Stapel des Aufrufers im PSP   */
         W(p, 0x30) = FP_SEG(f);         /* wie MS-DOS (DISP.ASM): dorthin */
     }                                   /* kehrt das Ende eines Kindes   */
+    in_cf = f->fl & FL_CF;
     f->fl &= ~FL_CF;
     if (ah > 0x0C && sda[SDA_INDOS] == 1)
         net_crit();                     /* wie MS-DOS DSKROUT: INT 2Ah 82h */
@@ -518,7 +619,10 @@ struct frame __far *int21_c(struct frame __far *f)
         con_fn(f);
         break;
     case 0x0D:                          /* Platten zuruecksetzen         */
-    case 0x68: case 0x6A:               /* Datei festschreiben           */
+        break;
+    case 0x68: case 0x6A:               /* Datei festschreiben: ist sie  */
+        if (hnd_sft(f->bx) < 0)         /* schon, nur das Handle pruefen */
+            set_err(f, E_HANDLE);
         break;
     case 0x0E:
         if (drive_ok(DL(f)))
@@ -603,6 +707,7 @@ struct frame __far *int21_c(struct frame __far *f)
         case 2: { u8 o = brk; brk = DL(f) & 1; DL(f) = o; break; }
         case 5: DL(f) = (u8)(sys_drv + 1); break;
         case 6: f->bx = 0x1606; f->dx = in_hma ? 0x1000 : 0; break; /* DH 10h: HMA */
+        case 3: case 4: break;          /* frei: unveraendert            */
         default: AL(f) = 0xFF;
         }
         break;
@@ -611,9 +716,10 @@ struct frame __far *int21_c(struct frame __far *f)
         f->bx = (u16)(sda + SDA_INDOS);
         break;
     case 0x37:
-        if (AL(f) == 0)
+        if (AL(f) == 0)                 /* AX bleibt (MS-DOS 5/6)        */
             DL(f) = '/';
-        AL(f) = 0;
+        else if (AL(f) > 1)
+            DL(f) = 0xFF;
         break;
     case 0x38:
         country_fn(f);
@@ -658,9 +764,17 @@ struct frame __far *int21_c(struct frame __far *f)
             f->ds = kseg;
             f->si = (u16)sda;
             f->cx = SDA_SIZE;
-            f->dx = 0x18;
+            f->dx = SDA_SWAP;
+            sda_date();
+        } else if (AL(f) == 0) {        /* Aufruf fuer einen Server      */
+            server_call(f);
+        } else if (AL(f) == 1) {        /* alles festschreiben           */
         } else if (AL(f) == 0x0A) {     /* erweiterten Fehler setzen     */
-            *(u16 *)(sda + SDA_EXTERR) = W(f->ds, f->dx);
+            u16 o = f->dx;              /* AX, BH/BL, CH, ES:DI          */
+            *(u16 *)(sda + SDA_EXTERR) = W(f->ds, o);
+            sda[SDA_ACTION] = B(f->ds, o + 2);
+            sda[SDA_CLASS] = B(f->ds, o + 3);
+            sda[SDA_LOCUS] = B(f->ds, o + 5);
         } else if (AL(f) == 7) {        /* Druckumleitung: Modus (MS-DOS */
             DL(f) = prn_mode;           /* auch ohne Netz; COMMAND.COM   */
         } else if (AL(f) == 8) {        /* setzt ihn nach jedem Befehl)  */
@@ -684,7 +798,10 @@ struct frame __far *int21_c(struct frame __far *f)
             set_err(f, E_FUNC);
         break;
     case 0x65:
-        if (AL(f) == 0x01) {            /* erweiterte Laenderinfo        */
+        if (AL(f) >= 0x01 && AL(f) <= 0x07 &&
+            ((f->dx != 0xFFFF && f->dx != 49) || (f->bx != 0xFFFF && f->bx != 437))) {
+            set_err(f, E_FUNC);         /* anderes Land, andere Codepage */
+        } else if (AL(f) == 0x01) {     /* erweiterte Laenderinfo        */
             u16 n = f->cx < 41 ? f->cx : 41, i;
             static u8 ci[41];
             struct frame tf;
@@ -716,13 +833,11 @@ struct frame __far *int21_c(struct frame __far *f)
             f->cx = 5;
             f->ax = 437;
         } else if (AL(f) == 0x20) {            /* Zeichen DL gross              */
-            if (DL(f) >= 'a' && DL(f) <= 'z')
-                DL(f) -= 32;
+            DL(f) = AL(f) = nls_upc(DL(f));
         } else if (AL(f) == 0x21 || AL(f) == 0x22) {
             u16 i;
             for (i = 0; AL(f) == 0x21 ? i < f->cx : B(f->ds, f->dx + i); i++)
-                if (B(f->ds, f->dx + i) >= 'a' && B(f->ds, f->dx + i) <= 'z')
-                    B(f->ds, f->dx + i) -= 32;
+                B(f->ds, f->dx + i) = nls_upc(B(f->ds, f->dx + i));
         } else if (AL(f) == 0x23) {     /* Ja/Nein: AX 1 ja, 0 nein,     */
             u8 c = DL(f);               /* 2 weder noch (Land 049: J;    */
             if (c >= 'a' && c <= 'z')   /* Y nimmt die Box auch an)      */
@@ -732,6 +847,11 @@ struct frame __far *int21_c(struct frame __far *f)
             set_err(f, E_FUNC);
         break;
     default:
+        if (ah > 0x73 || (ah >= 0x6D && ah <= 0x70) || ah == 0x72) {
+            AL(f) = 0;                  /* unbekannt: nur AL = 0, CF des */
+            f->fl |= in_cf;             /* Aufrufers bleibt (MS-DOS)     */
+            break;
+        }
         file_fn(f);
         break;
     }
@@ -969,6 +1089,14 @@ void cm_main(void)
     setvec(0x29, int29_entry);
     setvec(0x2A, int2a_entry);
     setvec(0x2F, int2f_entry);
+    B(0, 0xC0) = 0xEA;                  /* INT 30h-Platz: JMP zum CP/M-  */
+    W(0, 0xC1) = (u16)call5_entry;      /* Einsprung (PSP:05h)           */
+    W(0, 0xC3) = kseg;
+    if (in_hma) {                       /* dieselbe Stelle mit A20 an    */
+        B(0xFFFF, 0xD0) = 0xEA;
+        W(0xFFFF, 0xD1) = (u16)call5_entry;
+        W(0xFFFF, 0xD3) = kseg;
+    }
     /* Nutzervektoren 60h-66h wie beim BIOS auf 0000:0000 (die Box legt
        jeden Vektor auf einen eigenen Stummel). DOS/4GW sucht in der IVT
        zwei gleiche benachbarte Vektoren als freie Plaetze und kreist

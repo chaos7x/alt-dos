@@ -87,7 +87,7 @@ struct devh {
     char name[8];
 };
 enum { DV_NUL, DV_CON, DV_AUX, DV_PRN, DV_CLOCK, DV_EMM, DV_IN, DV_OUT, DV_ERR,
-       DV_LPT1, DV_COM1, DV_BLK, NDEV };
+       DV_LPT1, DV_COM1, DV_LPT2, DV_LPT3, DV_COM2, DV_COM3, DV_COM4, DV_BLK, NDEV };
 #define DV_EXT  NDEV    /* Geraet aus der CONFIG.SYS der Box (sft.dev)  */
 
 /* Fehler (DOS) */
@@ -110,11 +110,13 @@ enum { DV_NUL, DV_CON, DV_AUX, DV_PRN, DV_CLOCK, DV_EMM, DV_IN, DV_OUT, DV_ERR,
 /* kern.c */
 /* SDA im Aufbau von MS-DOS 4.0-6.22 (CONST2.ASM, MS_DATA.ASM): Redirectoren
    in der Box (MS Client) lesen dort Namen und Zeiger (rdr.c) */
-#define SDA_SIZE    0x300
+#define SDA_SIZE    0x78C       /* 5D06h wie MS-DOS 5/6 (CX, DX = 1Ah)  */
+#define SDA_SWAP    0x1A
 extern u8  sda[SDA_SIZE];       /* bei DS:0320h wie MS-DOS (entry.asm)  */
 #define SDA_DTA     0x0C        /* DMAADD                        */
 #define SDA_PSP     0x10        /* aktueller PSP im SDA          */
 #define SDA_CURDRV  0x16
+#define SDA_DATE    0x30        /* DAY, MONTH, YEAR, DAYCNT, WEEKDAY    */
 #define SDA_FN1     0x9E        /* OPENBUF                       */
 #define SDA_FN2     0x11E       /* RenBuf                        */
 #define SDA_SATTR   0x24D       /* SATTRIB                       */
@@ -122,6 +124,8 @@ extern u8  sda[SDA_SIZE];       /* bei DS:0320h wie MS-DOS (entry.asm)  */
 #define SDA_CDS     0x282       /* THISCDS                       */
 #define SDA_WFP     0x292       /* WFP_START                     */
 #define SDA_RWFP    0x294       /* REN_WFP                       */
+#define SDA_SFN     0x28A       /* SFT-Nummer beim Oeffnen       */
+#define SDA_JFN     0x28C       /* Handle dazu, PJFN dahinter    */
 #define SDA_CDE     0x296       /* CURR_DIR_END                  */
 extern u16 kseg;
 extern u16 cur_psp(void);
@@ -138,6 +142,10 @@ extern struct devh devs[NDEV];
 extern char setver_dx_dummy;
 int  drive_ok(unsigned d);
 void set_err(struct frame __far *f, unsigned e);
+void sda_date(void);                    /* kern.c: Datum in die SDA      */
+u32  div32(u32 a, u16 d, u16 *r);       /* fcb.c                         */
+u32  mul32(u32 a, u16 b);
+extern u8 srv_call;                     /* 5D00h: Platzhalter bei 41h    */
 u16  mem_alloc(u16 paras, u16 owner, u16 *largest);
 void mem_free_owner(u16 psp);
 int  mem_free(u16 seg);
@@ -157,6 +165,8 @@ extern u8 crit_abort;
 unsigned crit24(unsigned ax, unsigned di, unsigned bp, unsigned si);
 int  canon(const char __far *in, char *out, unsigned *drv);
 int  dev_of(const char *path);
+char upc(char c);                       /* Grossbuchstabe in Dateinamen  */
+int  dev_dir(const char *path);         /* gibt es das Verzeichnis davor? */
 void file_init(void);
 void dpb_init(void);
 u16  dpb_first(void);
@@ -168,11 +178,14 @@ int  hnd_sft(unsigned h);
 unsigned h_read(unsigned h, u16 seg, u16 off, unsigned n, unsigned *err);
 unsigned h_write(unsigned h, u16 seg, u16 off, unsigned n, unsigned *err);
 void file_fn(struct frame __far *f);
+void datetime_fn(struct frame __far *f);
 int  open_path(const char *path, unsigned mode, unsigned act, unsigned attr, unsigned *res);
 void sft_close(int s);
 
 /* fcb.c */
 void fcb_fn(struct frame __far *f);
+void fcb_end(u16 psp);
+int  fcb_evict(int all);
 
 /* con.c */
 void con_out(unsigned c);

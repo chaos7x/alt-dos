@@ -83,6 +83,7 @@ static unsigned call(unsigned ax, struct rregs *r, u16 w)
     r->ds = kseg;                       /* wie MS-DOS: DS mit der SDA     */
     if (!r->es)
         r->es = kseg;
+    sda_date();                         /* Datum in der SDA wie MS-DOS   */
     bint_pw = w;
     bint(0x2F, r);
     if (!(r->fl & FL_CF))
@@ -158,6 +159,19 @@ unsigned rdr_open(int s, const char *p, unsigned mode, unsigned act,
             return 0x50;                /* existiert schon               */
         if (!ex && !(act & 0xF0))
             return E_NOFILE;
+    }
+    /* SFN, JFN und PJFN wie MS-DOS $OPEN/$CREAT: IFSHLP.SYS merkt sich
+       darueber, welche SFT-Eintraege dem Redirector gehoeren. Mit 0 im SFN
+       hielt es Eintrag 0 fuer die Netzdatei und reichte Handle-Aufrufe wie
+       5701h nicht weiter - COPY nach X: verlor das Datum der Quelle. */
+    {
+        u16 ps = cur_psp(), n = W(ps, 0x32), h, js = W(ps, 0x36), jo = W(ps, 0x34);
+        *(u16 *)(sda + SDA_SFN) = (u16)s;
+        for (h = 0; h < n && B(js, jo + h) != 0xFF; h++)
+            ;
+        *(u16 *)(sda + SDA_JFN) = h;
+        *(u16 *)(sda + SDA_JFN + 2) = jo + h;
+        *(u16 *)(sda + SDA_JFN + 4) = js;
     }
     rz(&r);
     prep(rdr_d, p, 0);

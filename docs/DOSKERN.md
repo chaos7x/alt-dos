@@ -552,7 +552,8 @@ löst lange Pfade über das DEM auf:
    Kern (E0h 31h) und lässt Redirector, CDS-Abgleich und „anderes DOS“
    weg. Noch nicht: FCB-Dateiarbeit (AL = FFh), UMB/HMA (MEM: 601 KB frei
    statt 627 mit FreeDOS), INT 25h/26h, INT 24h, CONFIG.SYS der Box,
-   DOSKEY – Stufen 3/4.
+   DOSKEY – Stufen 3/4 (inzwischen alles umgesetzt, Einzelheiten im
+   Abschnitt „Abgleich mit MS-DOS 6.22“).
    Geprüft: QEMU (16 MB) – FreeCOM interaktiv, DIR, COPY mit FC /B,
    TYPE | FIND, HALLO (Befehlszeile, ERRORLEVEL 5), FreeDOS-MEM (dabei
    behoben: 5803h BX = 1 muss ohne UMBs mit Fehler 1 scheitern, sonst
@@ -756,8 +757,8 @@ löst lange Pfade über das DEM auf:
    Laufwerksliste. DOOM bleibt dort mit 4 MB nach „DPMI memory“ stehen –
    mit FreeDOS genauso (Speicher der Maschine, nicht der Kern). Offen:
    MS-DOS-MEM zeigt bei XMS „Verwendet“ weiter einen falschen Wert (wie
-   mit dem MS-DOS-Abbild, `docs/BOX-BIOS.md`); CMD nimmt bei `LW` die
-   .EXE vor der .COM (MS-DOS umgekehrt).
+   mit dem MS-DOS-Abbild, `docs/BOX-BIOS.md`). CMD nahm bei `LW` die
+   .EXE vor der .COM, seit 22.12.2026 wie MS-DOS .COM zuerst.
 6. **7.0**: DEM als 32-Bit-C neu übersetzt (gleiche `struct dem_req`),
    DOS-Kern in der Box unverändert – wie bei NT x86/RISC.
 
@@ -1632,6 +1633,43 @@ umkopieren) und die übrigen DOSX-Dienste; fehlende DPMI-Funktionen im
 Wirt ergänzen, EMS 5900h nachziehen. Nur Standardmodus – WIN386 bleibt
 außen vor. Geschätzt 3–6 Tage, Risiko: welche Dienste KRNL zusätzlich
 erwartet.
+
+## Abgleich mit MS-DOS 6.22 (22.12.2026)
+
+Auftrag des Nutzers: alte Programme sollen mit dem eigenen Kern laufen
+wie mit MS-DOS. Ein Vergleichsprogramm (rund 380 Zeilen Ausgabe) lief
+unter echtem MS-DOS 6.22 in QEMU und in der Box; was abwich, ist behoben
+oder unten als bewusst genannt.
+
+- **FCB** (`atdoscm/fcb.c`): höchstens 16 SFT-Einträge für FCB, der am
+  längsten unbenutzte weicht und öffnet sich beim nächsten Zugriff neu
+  (wie FCBS=; 60 offene FCB gehen); Geräte über FCB, Kopien eines FCB,
+  Rückgabewerte von 14h/23h/24h/27h/28h; Programmende schließt sie.
+  BOXSHELL füllt FCB1/FCB2 im PSP auch beim Direktstart aus CMD.
+- **INT 24h**: leeres Laufwerk meldet AX = 3 und bei 59h 53h, AH = 1Ah.
+- **Handles**: SFT 0–2 gehören dauerhaft AUX, CON, PRN; 46h auf sich
+  selbst; 4400h–4411h prüfen Handle und Register; **67h** zurück auf 20
+  Handles ließ die alte Zahl im PSP stehen – das Programmende schloss
+  dann fremde Bytes als Handles, und das nächste Programm der Box gab
+  nichts mehr aus (alter Fehler).
+- **Namen und Pfade**: 60h, 29h, 3Dh/6Ch, 4300h/4301h, 56h, „..“ über den
+  Stamm hinaus, Geräte in Verzeichnissen (`IF EXIST C:\DIR\NUL`),
+  Umlaute groß/klein auch in 65h 20h–22h; LPT2/3 und COM2–4 als Geräte.
+- **System**: SDA in voller Größe (5D06h: 78Ch/1Ah) mit Tag, Monat, Jahr,
+  Tagen seit 1980 und Wochentag; 5D00h (Aufruf für einen Server), 5D0Ah;
+  CALL 5; Hundertstel in 2Ch laufen nie rückwärts; 33h, 37h, 38h, 58h,
+  68h, 6Ah und unbekannte Funktionen antworten wie 6.22.
+- **Kernel** (`kernel/dem.c`): leeres Laufwerk auch bei Suche und CHDIR,
+  Umlaute groß/klein, REN mit Platzhaltern meldet Teilfehler.
+- **CMD** sucht `.COM` vor `.EXE`, `.CMD`, `.BAT`.
+
+Bewusst anders: Codepage 437 und Land 49 fest (folgt COUNTRY= nicht),
+5803h mit UMB, 71h (lange Namen) und 7303h, 5D07h–5D09h ohne Netz ohne
+Fehler, MSD zeigt weiter „Non MS-DOS 6.22“ (Entscheidung des Nutzers).
+
+Geprüft: QEMU (Vergleich, BIOSCMP unverändert 38 bekannte Abweichungen,
+FreeCOM, COMMAND.COM 4.0, MS Network Client, `docs/DOSBOX.md`) und 86Box
+386DX/40 4 MB (AHA-154xC; Vergleich gleich wie in QEMU).
 
 ## Offene Fragen an den Nutzer
 

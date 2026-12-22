@@ -1218,7 +1218,8 @@ das jeweilige Release). `5.x` = Weiterarbeit der 286-Linie (freigegeben:
   heißt „n oder größer“ wie bei MS-DOS, `CMD /C` reicht den Wert durch –, `CALL`, `SHIFT`, `%0`–`%9`, `%NAME%`), `AUTOEXEC.BAT`
   beim Start (`CMD /P`), `CMD /C`; Programme werden wie bei
   COMMAND.COM erst im aktuellen Verzeichnis, dann über `PATH` gesucht
-  (`.EXE`, `.CMD`, `.BAT`; `.COM` wird als MS-DOS-Programm erkannt),
+  (`.COM`, `.EXE`, `.CMD`, `.BAT` in dieser Reihenfolge; `.COM` wird als
+  MS-DOS-Programm erkannt),
   Umleitung `<`, `>`, `>>` und Pipes `|` (echte Pipes, alle Teile laufen
   gleichzeitig), `RD`, `REN` (auch `*` und `?` wie MS-DOS), `CLS`, `VER` (mit Build-Nummer), `ECHO`, `START`, `SHUTDOWN` (`/H` anhalten, `/NOW` ohne Rückfrage, `/T:n` nach n Sekunden Countdown – Esc bricht ab, `/R`
   neu starten; auch `POWEROFF`, `REBOOT` = `SHUTDOWN /R`: schließt alle Dateien, leert die
