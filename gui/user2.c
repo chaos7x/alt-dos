@@ -960,3 +960,48 @@ BOOL API UnionRect(LPRECT d, const RECT FAR *a, const RECT FAR *b)
     d->left = r.left; d->top = r.top; d->right = r.right; d->bottom = r.bottom;
     return 1;
 }
+
+/* ---- Texte (hier, weil user_TEXT auf main voll ist) ---------------- */
+static WORD ls_sel;
+static DWORD ls_id;                     /* Kennung aus w16_res_find      */
+void ls_drop(DWORD id)                  /* Block des Moduls HIWORD(id)   */
+{
+    if (ls_sel && HIWORD(id) == HIWORD(ls_id)) {
+        seg_del(ls_sel);
+        ls_sel = 0;
+    }
+}
+short API LoadString(WORD hinst, WORD id, LPSTR buf, short n)
+{
+    int m = mod_of_inst(hinst);
+    DWORD r;
+    WORD sel, o = 0, k;
+    BYTE FAR *p;
+    if (n <= 0)
+        return 0;
+    buf[0] = 0;
+    r = w16_res_find(m, MKFP(0, 6), MKFP(0, (id >> 4) + 1));
+    if (!r)
+        return 0;
+    /* den letzten Block behalten: Programme holen ihre Texte beim Start
+       der Reihe nach (NOTEPAD ueber 40), und jeder Aufruf oeffnete die
+       Datei neu. ls_drop verwirft ihn, wenn das Modul geht */
+    if (!ls_sel || ls_id != r) {
+        ls_drop(ls_id);
+        if (!(sel = w16_res_load(m, r)))
+            return 0;
+        ls_sel = sel;
+        ls_id = r;
+    }
+    p = MKFP(ls_sel, 0);
+    for (k = 0; k < (id & 15); k++)
+        o += p[o] + 1;
+    k = p[o];
+    if (k > n - 1)
+        k = n - 1;
+    fmemcpy(buf, p + o + 1, k);
+    buf[k] = 0;
+    if (w16_selfload(r))
+        ls_drop(r);
+    return k;
+}
