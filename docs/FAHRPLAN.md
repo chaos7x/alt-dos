@@ -5,7 +5,7 @@ Stand 15.12.2026, mit dem Nutzer besprochen und von ihm freigegeben;
 ergänzt am 17.12.2026 (Abschluss der 16-Bit-Linie mit 6.7/5.7,
 Win32s ans Ende von 6.x, Versionsschema 7.x–9.x, Format und Treiber
 nach 6.x – grob, als Richtung gemeint) und am 22.12.2026 (Trennung von
-Kernel und Subsystemen in 6.7/6.8). Stand der Schritte nachgezogen am
+Kernel und Subsystemen in 6.7/6.8, Versuchsversion 6.99). Stand der Schritte nachgezogen am
 21.12.2026.
 Dieses Dokument sagt nur, **was in welcher Reihenfolge** kommt. Wie
 weit die einzelnen Arbeiten sind und wie sie geprüft wurden, steht in
@@ -223,12 +223,20 @@ der Freigabe von 6.6.
 - **Ausnahme Win16**: Win16 und GUI bleiben ein Prozess wie unter
   Windows 3.1, mit Rücksicht auf die schwachen Prozessoren der Zeit.
 
-**Versuch „Win16 und GUI getrennt“** (Machbarkeitsnachweis, Idee des
-Nutzers, 22.12.2026; per Karte für 6.7/6.8 vorgemerkt): Auf Pentium und
+**Versuchsversion 6.99: „Win16 und GUI getrennt“** (Machbarkeitsnachweis,
+Idee des Nutzers, 22.12.2026; erst für 6.7/6.8 vorgemerkt, am selben Tag
+als eigene Version 6.99 weit hinter die regulären gelegt, damit sich die
+Trennung der GUI dort frei ausprobieren lässt): Auf Pentium und
 Pentium II, eventuell auch auf dem 486, könnte auch diese Trennung
 tragen. NT 3.51 hielt Fenster und Zeichnen ebenfalls in einem eigenen
 Prozess. Rahmen:
 
+- **Versuch, keine reguläre Freigabe**: 6.7 und 6.8 hängen nicht davon
+  ab. Vorschlag, noch nicht entschieden: eigener Zweig `6.99`, damit
+  `main` stabil bleibt.
+- **Versionsnummer**: `FAPI_VERSION` rechnet Neben * 10 in ein Byte
+  (build.sh), das reicht nur bis 6.25. Aus 6.99 würde 63DEh statt einer
+  6.x – vor dem ersten Bau die Rechnung dafür anpassen.
 - **Abschaltbar**: Standard bleibt der gemeinsame Prozess, die
   getrennte Fassung ist eine wählbare Variante.
 - **Messen** auf 486, Pentium und Pentium II in 86Box gegen den
@@ -240,7 +248,7 @@ Prozess. Rahmen:
   vorher vor.
 - Ob die Variante in 6.x bleibt, entscheidet der Nutzer nach den
   Messungen. Was dafür zu bauen wäre: `docs/GUI-NATIV.md` „Vorgemerkt für
-  6.7/6.8“.
+  6.99“.
 
 #### Punkt auf dem I: Pixelreste
 

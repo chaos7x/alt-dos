@@ -24,7 +24,7 @@ GUI bleiben in 6.x ein Prozess wie Windows 3.1).
 **Nachtrag 22.12.2026** (Entscheidung des Nutzers): Die Trennung von
 Kernel und Subsystemen soll ab 6.7 oder 6.8 so weit wie möglich schon in
 die 6.x. Win16 und GUI bleiben die Ausnahme, ihre Trennung ist nur als
-abschaltbarer Versuch vorgemerkt – `docs/FAHRPLAN.md` Schritt 5. Die
+abschaltbarer Versuch (Version 6.99) vorgemerkt – `docs/FAHRPLAN.md` Schritt 5. Die
 Liste „Bewusst nicht für 6.x“ am Ende ist der Stand vom 21.12.2026 und
 wird vor Beginn Punkt für Punkt neu entschieden.
 

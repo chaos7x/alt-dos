@@ -3208,7 +3208,7 @@ Word 6 Strg+O unverändert; W16TEST 96 OK, 0 FEHLER.
 ## Schutzverletzung beendet nur das Programm (09.12.2026, 6.6)
 
 Entscheidung des Nutzers (09.12.2026): statt Win16 gleich in einen eigenen
-Prozess zu legen (`docs/GUI-NATIV.md` „Vorgemerkt für 6.7/6.8“, Wochen Arbeit,
+Prozess zu legen (`docs/GUI-NATIV.md` „Vorgemerkt für 6.99“, Wochen Arbeit,
 alle USER/GDI-Exporte mit Zeigerumsetzung über IPC) erst der Absturzschutz
 wie in Windows 3.1. Vorher beendete eine Ausnahme in einem Win16-Programm
 (oder in GUI-Code, den es mit einem falschen Zeiger aufrief) die ganze
