@@ -5122,6 +5122,30 @@ auswählen, und die Symbolleiste war wieder schwarz.
 Geprüft in QEMU (Liste rollen und auswählen, Kategorie-Liste, Leiste
 bleibt grau), R_MSG 0 ungeklärt.
 
+Sechster Nachtrag 22.12.2026 (Build 2118, 86Box P3B-F, 1024×768 True
+Color, Bilder des Nutzers): Leiste weiter schwarz, und unter dem Symbol
+des verkleinerten Access stand die alte Statuszeile.
+
+- **Symbolleiste in True Color**: das Leistenbild ist bei 1024×768×32
+  rund 112 KB groß und liegt deshalb in Streifen (`BM_BAND`); gemerkt
+  wurden bisher nur Bitmaps in einem Segment. gdi.c merkt jetzt auch die
+  zwei zuletzt gelöschten Streifen-Bitmaps (`bk_band`, Schlüssel Zeilen,
+  Zeilenlänge, Streifenhöhe) und gibt sie frei, wenn Speicher fehlt.
+  CreateFont ist dafür nach GDI2_TEXT gewandert (gdi_TEXT voll). Bei 16
+  und 256 Farben passte die Leiste in ein Segment – darum zeigte QEMU
+  mit Standardeinstellung den Fehler nicht.
+- **Symbolbeschriftung**: Access hat WS_CLIPCHILDREN; seine Kinder
+  rücken beim Verkleinern mit dem Symbol mit, der Leistenhalter lag
+  dabei unter der Beschriftung und schnitt sie aus dem Fenster-DC weg –
+  dort blieb das alte Bild (Statuszeile) stehen. `clip_window` schneidet
+  bei Symbolen keine Kinder mehr aus und gibt Kindern eines Symbols
+  einen leeren Bereich (wie Windows: unsichtbar).
+
+Geprüft in QEMU mit 1024×768×32 (Leiste grau, Symbol sauber,
+Wiederherstellen), RUNALL unverändert (R_GDI 20, sonst 0). Schon vorher
+da und noch offen: nach „Wiederherstellen“ aus dem Systemmenü des
+Symbols bleibt unter dem Fenster ein Streifen des Menüs stehen.
+
 ## Doppelklick nach dem Zeitpunkt des Klicks (18.12.2026, 6.6)
 
 Vom Nutzer gemeldet (Video, Build 2005, 86Box): beim Verschieben sprang

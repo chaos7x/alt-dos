@@ -2257,6 +2257,20 @@ static BYTE FAR *bpl(struct bmp FAR *b, WORD p)
 #define NKEEP 4
 static WORD bm_keep[NKEEP], bm_keepsz[NKEEP];   /* [NKEEP-1] = juengste */
 static BYTE bm_reuse;                   /* CreateCompatibleBitmap ruft    */
+/* dasselbe fuer Streifen-Bitmaps (High/True Color ueber 64 KB): die
+   Symbolleiste von Access ist bei 1024x768x32 rund 112 KB gross und
+   wurde dort weiter schwarz (vom Nutzer in 86Box gemeldet, Build 2118).
+   Zwei Plaetze, Schluessel Zeilen, Zeilenlaenge und Streifenhoehe */
+#define NKEEPB 2
+static struct { WORD sel, h, pitch; BYTE used; } __far bk_band[NKEEPB];
+static void band_del(WORD sel, BYTE used, WORD h)
+{
+    WORD FAR *v = (WORD FAR *)MKFP(sel, 0);
+    WORD p, n = (h + (1u << (used & 15)) - 1) >> (used & 15);
+    for (p = 0; p < n; p++)
+        seg_del(v[p]);
+    seg_del(sel);
+}
 static void bm_keepfree(void)           /* Speicher knapp: alle frei      */
 {
     WORD k;
@@ -2265,16 +2279,28 @@ static void bm_keepfree(void)           /* Speicher knapp: alle frei      */
             seg_del(bm_keep[k]);
             bm_keep[k] = 0;
         }
+    for (k = 0; k < NKEEPB; k++)
+        if (bk_band[k].sel) {
+            band_del(bk_band[k].sel, bk_band[k].used, bk_band[k].h);
+            bk_band[k].sel = 0;
+        }
 }
 static void bm_segfree(struct bmp FAR *b)
 {
     WORD p;
     if (ISBAND(b)) {
-        WORD FAR *v = (WORD FAR *)MKFP(b->sel, 0);
-        WORD n = (b->h + (1u << (b->used & 15)) - 1) >> (b->used & 15);
-        for (p = 0; p < n; p++)
-            seg_del(v[p]);
-        seg_del(b->sel);
+        if (bk_band[0].sel)
+            band_del(bk_band[0].sel, bk_band[0].used, bk_band[0].h);
+        for (p = 0; p < NKEEPB - 1; p++) {
+            bk_band[p].sel = bk_band[p + 1].sel;
+            bk_band[p].h = bk_band[p + 1].h;
+            bk_band[p].pitch = bk_band[p + 1].pitch;
+            bk_band[p].used = bk_band[p + 1].used;
+        }
+        bk_band[NKEEPB - 1].sel = b->sel;
+        bk_band[NKEEPB - 1].h = b->h;
+        bk_band[NKEEPB - 1].pitch = b->pitch;
+        bk_band[NKEEPB - 1].used = b->used;
     } else if (b->used == 2)
         for (p = 0; p < 4; p++)
             seg_del(BPS(b - bm)[p]);
@@ -2319,8 +2345,28 @@ static HGDIOBJ bm_new(WORD w, WORD h, BYTE np)
         while (((DWORD)pitch << (sh + 1)) <= 0xFFF0UL && sh < 14)
             sh++;
         n = (h + (1u << sh) - 1) >> sh;
-        if (!(bm[i].sel = seg_new(n * 2)))
-            goto fail;
+        for (k = bm_reuse ? NKEEPB : 0; k; k--)  /* juengste passende */
+            if (bk_band[k - 1].sel && bk_band[k - 1].h == h &&
+                bk_band[k - 1].pitch == pitch &&
+                bk_band[k - 1].used == (BYTE)(BM_BAND | sh))
+                break;
+        if (k) {
+            bm[i].sel = bk_band[--k].sel;       /* alter Inhalt bleibt  */
+            for (; k; k--) {
+                bk_band[k].sel = bk_band[k - 1].sel;
+                bk_band[k].h = bk_band[k - 1].h;
+                bk_band[k].pitch = bk_band[k - 1].pitch;
+                bk_band[k].used = bk_band[k - 1].used;
+            }
+            bk_band[0].sel = 0;
+            bm[i].used = (BYTE)(BM_BAND | sh);
+            goto made;
+        }
+        if (!(bm[i].sel = seg_new(n * 2))) {
+            bm_keepfree();
+            if (!(bm[i].sel = seg_new(n * 2)))
+                goto fail;
+        }
         v = (WORD FAR *)MKFP(bm[i].sel, 0);
         for (k = 0; k < n; k++) {
             r = h - (k << sh);
@@ -3528,19 +3574,7 @@ HFONT API CreateFontIndirect(void FAR *lf)
         fmemcpy(LF(OI(o)), lf, 50);
     return o;
 }
-HFONT API CreateFont(short h, short w, short e, short o, short wt, BYTE it, BYTE ul,
-                     BYTE so, BYTE cs, BYTE op, BYTE cp, BYTE q, BYTE pf, LPCSTR face)
-{
-    static BYTE l[50];
-    short *v = (short *)l;
-    fmemset((void FAR *)l, 0, 50);
-    v[0] = h; v[1] = w; v[2] = e; v[3] = o; v[4] = wt;
-    l[10] = it; l[11] = ul; l[12] = so; l[13] = cs; l[14] = op; l[15] = cp;
-    l[16] = q; l[17] = pf;
-    if (face)
-        fstrncpy((LPSTR)(l + 18), face, 32);
-    return CreateFontIndirect((void FAR *)l);
-}
+/* CreateFont steht am Ende (GDI2_TEXT, gdi_TEXT voll) */
 short pal_count(WORD hp);
 short API GetObject(HGDIOBJ o, short n, void FAR *buf)
 {
@@ -9322,4 +9356,19 @@ static void ex_fix(short a, short b)
     for (i = 0; i < sizeof(ex_ftab); i += 4)
         if (ex_ftab[i] == a && ex_ftab[i + 1] == b)
             ex_tab[ex_ftab[i + 2]] = ex_ftab[i + 3];
+}
+
+/* aus gdi_TEXT hierher (Platz, 22.12.2026) */
+HFONT API CreateFont(short h, short w, short e, short o, short wt, BYTE it, BYTE ul,
+                     BYTE so, BYTE cs, BYTE op, BYTE cp, BYTE q, BYTE pf, LPCSTR face)
+{
+    static BYTE l[50];
+    short *v = (short *)l;
+    fmemset((void FAR *)l, 0, 50);
+    v[0] = h; v[1] = w; v[2] = e; v[3] = o; v[4] = wt;
+    l[10] = it; l[11] = ul; l[12] = so; l[13] = cs; l[14] = op; l[15] = cp;
+    l[16] = q; l[17] = pf;
+    if (face)
+        fstrncpy((LPSTR)(l + 18), face, 32);
+    return CreateFontIndirect((void FAR *)l);
 }
