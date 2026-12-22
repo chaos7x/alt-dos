@@ -114,6 +114,7 @@ struct avst {
     DWORD abase;                        /* ms beim Start des Tons         */
     DWORD tbase, tacc;                  /* Uhr ohne Ton                   */
     WORD  tlast;
+    WORD  tdraw;                        /* letzte Ausgabe (mm_qticks)     */
     DWORD lastms;
     /* Tonstrom (Tonthread) */
     DWORD ai, aleft, adleft;
@@ -1250,6 +1251,7 @@ void av_seek(DWORD f)
 void av_tick(void)
 {
     DWORD f, k;
+    WORD now;
     if (!av_sel || !A->play)
         return;
     f = ms2f(av_clock());
@@ -1273,13 +1275,24 @@ void av_tick(void)
     A->pos = f;
     if (f == A->cur)
         return;
-    /* zurueck: zum letzten Schluesselbild springen statt alles dekodieren */
+    /* Je Aufruf nur ein Bild dekodieren, damit die Hauptschleife dazwischen
+       Eingaben und die anderen Programme bedient (Fund des Nutzers: neben
+       einem Video war die Oberflaeche zaeh, das Videofenster liess sich
+       nicht schliessen - show() dekodierte bis zu einer Sekunde am Stueck).
+       Liegt der naechste Schluessel naeher am Ziel, dort weiter; gezeigt
+       wird, sobald das Ziel erreicht ist, sonst alle 250 ms. */
     for (k = f; k > 0 && !is_key(k); k--)
         ;
-    if (A->cur != NONE && k > A->cur + 1)
-        A->cur = NONE;
-    show(f);
-    draw();
+    if (A->cur == NONE || A->cur > f || k > A->cur + 1)
+        A->cur = k;
+    else
+        A->cur++;
+    decode(A->cur);
+    now = mm_qticks();
+    if (A->cur == f || (WORD)(now - A->tdraw) >= 25) {
+        draw();
+        A->tdraw = now;
+    }
 }
 
 /* ---- Fenster und Ziel ---------------------------------------------------- */

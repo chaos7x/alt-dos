@@ -522,6 +522,7 @@ DWORD GetSysColor_c(WORD i);
 void  MessageBeep_c(void);
 /* ---- MMSYSTEM (mmsystem.c) ---- */
 void  mm_pump(void);                             /* Hauptschleife      */
+void  mm_pump_b(int busy);                       /* ebenso, Programme liefen */
 void  mm_task(int t);                            /* GetMessage: Rueckrufe */
 int   mm_has_work(int t);
 void  mm_task_end(int t);

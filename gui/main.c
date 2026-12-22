@@ -240,7 +240,7 @@ WORD API WinExec(LPCSTR cmd, WORD show);
 void gui_main(void)
 {
     char *p, *q;
-    int any, t, isprg, busy = 0;
+    int any, t, isprg, busy = 0, ran;
     WORD st_snd = 0;
     gui_ds = SELOF((void FAR *)&gui_ds);
     {   /* Codesegmente der GUI: erstes (gcrt) bis letztes vor den fernen
@@ -423,10 +423,11 @@ void gui_main(void)
             st_snd = 0;
             mm_sysnd(k_st, 0);
         }
+        ran = busy;
         busy = 0;
         if (!any && !srv_pending())
             break;
-        mm_pump();
+        mm_pump_b(ran);
         sys_timers();                           /* SYSTEM.CreateSystemTimer */
         ws_poll();                              /* WINSOCK: Async-Meldungen */
         nb_poll();                              /* NetBIOSCall: POST    */
