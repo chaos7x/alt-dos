@@ -1008,6 +1008,12 @@ WM_MOUSEACTIVATE (HTVSCROLL) aktivieren (R_MSG USER.Durch.Bild.*,
 UnionRect nach user2.c); gui/gdi.c `NKEEP` 4 gemerkte Bitmaps,
 `bm_keepfree`. Prüfen: Liste „Gesuchter Artikel“ rollen und wählen,
 Kategorie-Liste öffnen (Leiste bleibt grau).
+Dazu main 3b3fe75 (6.6 0aaebce): gui/gdi.c `bk_band` – auch zwei
+Streifen-Bitmaps (über 64 KB, High/True Color) merken; gui/user.c
+`clip_window`: Symbole schneiden keine Kinder aus, Kinder eines
+Symbols unsichtbar. Prüfen: Access in 1024×768 True Color (Leiste
+grau), Access verkleinern (Beschriftung sauber). Auf 5.x gibt es kein
+True Color – dort zählt nur der Teil in user.c.
 
 (112) SUBST/JOIN-Pfade und Pipe-Puffer erst bei Bedarf (main b099dff,
 21.12.2026, docs/OPTIMIERUNG.md A7): Pfade in eigenem Segment `pt_sel`
