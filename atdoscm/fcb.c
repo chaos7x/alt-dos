@@ -18,7 +18,7 @@
 /* 32 Bit x 16 Bit und 32 Bit / 16 Bit ohne Laufzeitbibliothek */
 u32 lmul(u16 a, u16 b);
 #pragma aux lmul = "mul dx" parm [ax] [dx] value [dx ax] modify exact [ax dx];
-static u32 mul32(u32 a, u16 b)
+u32 mul32(u32 a, u16 b)
 {
     return lmul((u16)a, b) + ((u32)(u16)((u16)(a >> 16) * b) << 16);
 }
@@ -28,7 +28,7 @@ u16 ldiv16(u16 hi, u16 lo, u16 d, u16 *rem);
     "mov [si], dx" \
     parm [dx] [ax] [bx] [si] value [ax] modify exact [ax dx];
 /* a / d (Ergebnis 32 Bit), Rest in *r */
-static u32 div32(u32 a, u16 d, u16 *r)
+u32 div32(u32 a, u16 d, u16 *r)
 {
     u16 rem, qh, ql;
     qh = ldiv16(0, (u16)(a >> 16), d, &rem);
@@ -72,8 +72,7 @@ static int fcb_path(u8 __far *b, const u8 __far *n, char *o)
     }
     o[l] = 0;
     for (k = 0; o[k]; k++)
-        if (o[k] >= 'a' && o[k] <= 'z')
-            o[k] -= 32;
+        o[k] = upc(o[k]);
     return 0;
 }
 
@@ -83,12 +82,77 @@ static void cpyq(char *d, const char *s)
         ;
 }
 
-/* geoeffnete SFT des FCB oder -1 */
+/* ---- FCB und SFT --------------------------------------------------------
+   Programme schliessen FCB oft nicht. MS-DOS haelt dafuer eine kleine
+   Tabelle (FCBS=), wirft den am laengsten unbenutzten Eintrag heraus und
+   oeffnet die Datei beim naechsten Zugriff neu - hier ebenso: hoechstens
+   NFCBS SFT-Eintraege fuer FCB, relcl der SFT traegt die Benutzungszeit. */
+#define NFCBS   16
+#define IS_FCB(s)   (sftab[s].refs && (sftab[s].mode & 0x8000))
+static u16 fcb_clk;
+
+/* aeltesten FCB-Eintrag schliessen (all = 0: nur wenn NFCBS erreicht) ->
+   1, wenn einer frei wurde */
+int fcb_evict(int all)
+{
+    unsigned s, n = 0, age = 0;
+    int old = -1;
+    for (s = 1; s < NSFT; s++)
+        if (IS_FCB(s)) {
+            n++;
+            if ((u16)(fcb_clk - sftab[s].relcl) >= age) {
+                age = (u16)(fcb_clk - sftab[s].relcl);
+                old = (int)s;
+            }
+        }
+    if (old < 0 || (!all && n < NFCBS))
+        return 0;
+    sft_close(old);
+    return 1;
+}
+
+/* Programmende: seine FCB schliessen */
+void fcb_end(u16 psp)
+{
+    unsigned s;
+    for (s = 1; s < NSFT; s++)
+        if (IS_FCB(s) && sftab[s].psp == psp)
+            sft_close((int)s);
+}
+
+static int fcb_open(const char *path, unsigned act, unsigned attr)
+{
+    unsigned res;
+    int s;
+    fcb_evict(0);
+    s = open_path(path, 2, act, attr, &res);
+    if (s < 0 && act == DEM_ACT_OPEN)
+        s = open_path(path, 0, act, 0, &res);
+    if (s >= 0) {
+        sftab[s].mode |= 0x8000;        /* FCB                           */
+        sftab[s].relcl = ++fcb_clk;
+    }
+    return s;
+}
+
+/* geoeffnete SFT des FCB (notfalls neu oeffnen) oder -1 */
 static int fcb_sft(u8 __far *b)
 {
-    u8 s = b[0x18];
-    if (b[0x19] != FCB_MARK || s >= NSFT || !sftab[s].refs)
+    int s = b[0x18];
+    unsigned i;
+    if (b[0x19] != FCB_MARK)
         return -1;
+    if (s < NSFT && IS_FCB(s)) {
+        for (i = 0; i < 11 && sftab[s].name[i] == upc((char)b[1 + i]); i++)
+            ;
+        if (i == 11) {
+            sftab[s].relcl = ++fcb_clk;
+            return s;
+        }
+    }
+    if (fcb_path(b, b + 1, fp) || (s = fcb_open(fp, DEM_ACT_OPEN, 0)) < 0)
+        return -1;
+    b[0x18] = (u8)s;
     return s;
 }
 
@@ -121,6 +185,15 @@ static u8 fcb_io(u8 __far *b, u32 rec, unsigned n, int wr, unsigned *done)
     len = mul32((u32)n, rs);
     if (len > 0xFFF0UL)
         return 2;                       /* ueber das Segment             */
+    if (sftab[s].flags & 0x80) {        /* Geraet (NUL, CON, PRN ...)    */
+        got = wr ? dev_write(sftab[s].hnd, &sftab[s], dta_seg, dta_off, (unsigned)len)
+                 : dev_read(sftab[s].hnd, &sftab[s], dta_seg, dta_off, (unsigned)len);
+        if (wr) {
+            *done = n;
+            return 0;
+        }
+        goto rd;
+    }
     q.handle = sftab[s].hnd;
     q.pos = mul32(rec, rs);
     q.size = sftab[s].size;
@@ -134,16 +207,17 @@ static u8 fcb_io(u8 __far *b, u32 rec, unsigned n, int wr, unsigned *done)
     D(FP_SEG(b), FP_OFF(b) + 0x10) = q.size;
     got = (unsigned)q.count;
     if (wr) {
-        sftab[s].flags &= ~0x40;
+        sftab[s].flags &= ~0x4040;
         *done = n;
         return 0;
     }
+rd:
     *done = (got + rs - 1) / rs;
     if (got == (unsigned)len)
         return 0;
     for (k = got; k < *done * rs; k++)  /* Rest des Satzes mit Nullen */
         B(dta_seg, dta_off + k) = 0;
-    return got ? 3 : 1;
+    return got % rs ? 3 : 1;            /* 3 nur bei angebrochenem Satz  */
 }
 
 static u32 cur_rec(u8 __far *b)
@@ -209,12 +283,22 @@ static void fcb_fail(struct frame __far *f, unsigned e)
     f->ax = ((u16)ah << 8) | 0xFF;
 }
 
+/* AL = 0 oder FFh mit erweitertem Fehler */
+static void fcb_rc(struct frame __far *f, unsigned e)
+{
+    u8 ah = AH(f);
+    if (e)
+        set_err(f, e);
+    f->fl &= ~FL_CF;
+    f->ax = ((u16)ah << 8) | (e ? 0xFF : 0);
+}
+
 void fcb_fn(struct frame __far *f)
 {
     u8 attr;
     u8 __far *p = FP(f->ds, f->dx);
     u8 __far *b = fcb_of(f, &attr);
-    unsigned res, done, i;
+    unsigned done, i;
     int s;
     u32 r;
     switch (AH(f)) {
@@ -223,23 +307,17 @@ void fcb_fn(struct frame __far *f)
             AL(f) = 0xFF;
             return;
         }
-        s = open_path(fp, 2, AH(f) == 0x0F ? DEM_ACT_OPEN : DEM_ACT_CREATE,
-                      attr & 0x27, &res);
-        if (s < 0 && AH(f) == 0x0F)
-            s = open_path(fp, 0, DEM_ACT_OPEN, 0, &res);
+        s = fcb_open(fp, AH(f) == 0x0F ? DEM_ACT_OPEN : DEM_ACT_CREATE, attr & 0x27);
         if (s < 0) {
-            u8 ah = AH(f);
-            set_err(f, (unsigned)-s);
-            f->fl &= ~FL_CF;
-            f->ax = ((u16)ah << 8) | 0xFF;
+            fcb_rc(f, (unsigned)-s);
             return;
         }
-        sftab[s].mode |= 0x8000;        /* FCB                           */
         fcb_fill(b, s);
         AL(f) = 0;
         return;
     case 0x10:
-        if ((s = fcb_sft(b)) >= 0) {
+        s = b[0x18];                    /* schon herausgefallen: war da  */
+        if (b[0x19] == FCB_MARK && (s = fcb_sft(b)) >= 0) {   /* schon zu */
             sftab[s].date = W(FP_SEG(b), FP_OFF(b) + 0x14);
             sftab[s].time = W(FP_SEG(b), FP_OFF(b) + 0x16);
             sft_close(s);
@@ -291,7 +369,7 @@ void fcb_fn(struct frame __far *f)
             return;
         }
         cpyq(q.path, fp);
-        AL(f) = dem(DEM_DELETE) ? 0xFF : 0;
+        fcb_rc(f, dem(DEM_DELETE));
         return;
     case 0x17: {
         static char np[128];
@@ -301,7 +379,7 @@ void fcb_fn(struct frame __far *f)
         }
         cpyq(q.path, fp);
         cpyq(q.path2, np);
-        AL(f) = dem(DEM_RENAME) ? 0xFF : 0;
+        fcb_rc(f, dem(DEM_RENAME));
         return;
     }
     case 0x14: case 0x15:               /* der Reihe nach                */
@@ -343,10 +421,8 @@ void fcb_fn(struct frame __far *f)
             return;
         }
         cpyq(q.path, fp);
-        if (!rs) {
-            AL(f) = 0xFF;
-            return;
-        }
+        if (!rs)
+            W(FP_SEG(b), FP_OFF(b) + 0x0E) = rs = 128;
         if (dem(DEM_GETATTR)) {
             AL(f) = 0xFF;
             return;
@@ -358,6 +434,7 @@ void fcb_fn(struct frame __far *f)
     }
     case 0x24:
         set_rnd(b, cur_rec(b));
+        AL(f) = 0;
         return;
     }
 }

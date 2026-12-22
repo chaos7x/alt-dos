@@ -1751,7 +1751,7 @@ NetBIOS, Fehler 7361).
   11xxh ohne Redirector davor endet mit Fehler 1, Treiber-INIT bekommt
   einen PSP wie bei SYSINIT, `bint` ist wiedereintrittsfest (der
   Redirector ruft zurück).
-- SFT-Eintrag 0 bleibt frei: bei MS-DOS hält ihn immer AUX. REDIR.EXE
+- SFT-Eintrag 0 gehört AUX (seit 22.12.2026 wie bei MS-DOS 0–2 = AUX, CON, PRN). REDIR.EXE
   fängt Handle-Aufrufe in INT 21h selbst ab und hielt eine lokale Datei
   in SFT 0 für seine – `COPY X:DATEI C:` schrieb dann auf die Netzdatei.
 - 5701h löscht wie MS-DOS `$FILE_TIMES` „unverändert“ (40h) und setzt
@@ -1772,7 +1772,20 @@ den Test lokal den Filter auf `inbound` gestellt; echte Karten im
 Promiscuous-Modus betrifft das nicht. Außerdem pcap nicht auf einem
 tap ohne Besitzer (kein Träger), sondern auf einem veth-Paar.
 
-**Offen:** Dateien, die der eigene Box-Kern nach X: schreibt, bekommen
-das Datum 8.2.1982 (Uhrzeit stimmt) – unter MS-DOS 6.22 in der Box nicht.
-REDIR.EXE fragt dafür weder INT 21h 2Ah/2Ch, INT 2Fh 120Dh noch CLOCK$;
-Quelle noch nicht gefunden. IPX (NWLINK) noch nicht versucht.
+**Datum 1982 (geklärt 22.12.2026):** zwei Dinge. (1) Der MS Client
+rechnet das Tagesdatum falsch um, sobald seit 1980 mehr als 16.383 Tage
+vergangen sind: ab 9.11.2024 schickt er dem Server beim Schließen ein
+Datum, das 16.384 Tage zu früh liegt (22.12.2026 -> 12.2.1982; mit
+Rechneruhr 7.11.2024 stimmt es). Echtes MS-DOS 6.22 in der Box schreibt
+mit FreeCOM dieselben Daten; mit der COMMAND.COM von 6.22 überschreibt Samba
+das falsche Datum mit der eigenen Uhr, vermutlich weil diese Shell anders schreibt
+(kein Schreiben mit Länge 0). Nicht unser Fehler, keine Umgehung.
+(2) COPY nach X: verlor auch das Datum der Quelle, unter MS-DOS nicht:
+IFSHLP.SYS merkt sich über SFN in der SDA (28Ah, dazu JFN/PJFN
+28Ch/28Eh), welche SFT-Einträge dem Redirector gehören. Dort stand immer
+0, also gingen 5701h und andere Handle-Aufrufe am Client vorbei
+(`atdoscm/rdr.c` `rdr_open`, behoben; auch die Ursache hinter „Eintrag 0
+bleibt frei“ oben). Geprüft in QEMU mit Samba: COPY C:→X: mit
+Quelldatum, X:→C:, X:→X:, 76-KB-Datei hin und zurück gleich.
+
+**Offen:** IPX (NWLINK) noch nicht versucht.

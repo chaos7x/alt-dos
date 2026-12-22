@@ -28,7 +28,6 @@ void do_open(struct frame __far *f, const char *path, unsigned mode,
 
 static char lp1[DEM_PATHLEN], lp2[DEM_PATHLEN];
 
-static char upc(char c) { return c >= 'a' && c <= 'z' ? (char)(c - 32) : c; }
 
 static void scp(char *d, const char *s)
 {

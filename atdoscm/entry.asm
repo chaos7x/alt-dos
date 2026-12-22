@@ -125,6 +125,8 @@ boot:   cli
         mov     sp, kstack_top
         sti
         jmp     short .low
+        times   0D0h - ($ - $$) nop     ; FFFF:00D0: hier steht mit HMA der
+        times   5 nop                   ; Sprung zu call5_entry (kern.c)
 .nohma: mov     ah, 02h                 ; HMA zurueck
         call    far [_xms_ent]
 .low:   push    ds
@@ -159,8 +161,8 @@ _lol_area: times 82h db 0               ; LoL-2 (erster MCB) .. LoL+7Fh
 global _bsec, _sda, _fast_table
 _bsec:  times 512 db 0
         times 320h - ($ - $$) db 0
-_sda:   times 300h db 0                 ; SDA_SIZE (cm.h)
-        times 0D30h - ($ - $$) db 0     ; frei (1808 Byte)
+_sda:   times 78Ch db 0                 ; SDA_SIZE (cm.h)
+        times 0D30h - ($ - $$) db 0     ; frei
 _fast_table:
         dw      2                       ; zwei Eintraege (FASTOPEN, FASTSEEK)
         dw      fast_ret wrt DGROUP, 0  ; Segment setzt file_init (= DS)
@@ -315,6 +317,28 @@ int22_entry_:
         jmp     .h
 
 ; INT 23h (Vorgabe): Programm abbrechen
+; CP/M-Einsprung (CALL 5 -> PSP:05h -> 0000:00C0 bzw. FFFF:00D0): CL =
+; Funktion bis 24h, sonst AL = 0. Stapel: 000Ah, PSP, IP des Aufrufers ->
+; Rahmen fuer IRET.
+global _call5_entry
+_call5_entry:
+        push    bp
+        mov     bp, sp
+        push    ax
+        mov     ax, [bp + 6]            ; IP des Aufrufers
+        mov     [bp + 2], ax
+        pushf
+        pop     ax
+        mov     [bp + 6], ax
+        pop     ax
+        pop     bp
+        cmp     cl, 24h
+        ja      .no
+        mov     ah, cl
+        jmp     int21_entry
+.no:    mov     al, 0
+        iret
+
 global int23_entry, int23_entry_, _int23_entry
 _int23_entry:
 int23_entry:

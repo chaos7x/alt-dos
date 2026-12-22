@@ -128,7 +128,9 @@ static void psp_make(u16 psp, u16 top, u16 parent, u16 env, u16 rip, u16 rcs)
         B(psp, i) = 0;
     W(psp, 0x00) = 0x20CD;
     W(psp, 0x02) = top;
-    B(psp, 0x05) = 0xC3;                /* CP/M-Einsprung: nicht da      */
+    B(psp, 0x05) = 0x9A;                /* CP/M-Einsprung wie MS-DOS:    */
+    W(psp, 0x06) = 0xFEF0;              /* CALL F01D:FEF0 = 0000:00C0    */
+    W(psp, 0x08) = 0xF01D;              /* bzw. mit A20 FFFF:00D0        */
     W(psp, 0x0A) = rip;
     W(psp, 0x0C) = rcs;
     D(psp, 0x0E) = D(0, 0x23 * 4);
@@ -201,7 +203,7 @@ static unsigned load(const char *path, unsigned mode, u16 pseg, u16 poff,
             isz = sftab[s].size - ((u32)hdr << 4);
     } else {
         isz = sftab[s].size;
-        if (isz > 0xFF00UL) {
+        if (!isz || isz > 0xFF00UL) {   /* leer: 0Bh wie MS-DOS          */
             e = E_FORMAT;
             goto out;
         }
@@ -251,6 +253,8 @@ static unsigned load(const char *path, unsigned mode, u16 pseg, u16 poff,
     mcb_name(psp, path);
     psp_make(psp, psp + W(psp - 1, 3), parent, env, rip, rcs);
     W(psp, 0x40) = prog_ver(path);
+    if (!W(psp, 0x40))                  /* wie MS-DOS immer gefuellt     */
+        W(psp, 0x40) = 0x1606;
 
     ld = psp + 0x10;                    /* minalloc = maxalloc = 0: oben  */
     if (exe && !*(u16 *)(h + 0x0A) && !*(u16 *)(h + 0x0C))  /* im Block wie */
@@ -457,6 +461,7 @@ struct frame __far *term(struct frame __far *f, unsigned type, unsigned rc, u16 
         dlock_end(psp);                 /* Laufwerkssperren (440Dh 4Ah)  */
         lfn_end(psp);                   /* LFN-Suchen (714Eh)            */
         close_all(psp);
+        fcb_end(psp);                   /* FCB, die offen blieben        */
         mem_free_owner(psp);
     }
     net_end(type == 3);                 /* Redirector: Prozess zu Ende   */

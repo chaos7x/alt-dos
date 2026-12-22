@@ -197,7 +197,7 @@ static unsigned set_line(const char *src, unsigned *pos, unsigned n)
 
 /* ---- Vervollstaendigen mit Tab (wie bash) ------------------------------
    Das Wort vor dem Cursor wird ergaenzt: erstes Wort aus internen Befehlen
-   und Programmen (.EXE/.CMD/.BAT) im aktuellen Verzeichnis und im PATH,
+   und Programmen (.COM/.EXE/.CMD/.BAT) im aktuellen Verzeichnis und im PATH,
    sonst aus Dateien und Verzeichnissen. Eindeutig: ganz einsetzen
    (Verzeichnis mit "\", Datei mit Leerzeichen); mehrdeutig: gemeinsamen
    Anfang einsetzen, zweites Tab listet die Moeglichkeiten. */
@@ -261,8 +261,8 @@ static void scan_dir(const char *dir, const char *p, unsigned pl, int progs)
             for (k = 0; e.name[k] && e.name[k] != '.' && k < CANDLEN - 1; k++)
                 nm[k] = e.name[k];
             nm[k] = 0;
-            if (!same(e.name + k, ".EXE") && !same(e.name + k, ".CMD") &&
-                !same(e.name + k, ".BAT"))
+            if (!same(e.name + k, ".COM") && !same(e.name + k, ".EXE") &&
+                !same(e.name + k, ".CMD") && !same(e.name + k, ".BAT"))
                 continue;
             add_cand(nm, 0);
         } else
@@ -3213,13 +3213,14 @@ static void show_prompt(void)
 }
 
 /* Programm suchen wie COMMAND.COM: aktuelles Verzeichnis, dann PATH; je
-   Verzeichnis .EXE, .CMD, .BAT, .COM. -> 0 nicht gefunden, 1 EXE,
+   Verzeichnis .COM, .EXE, .CMD, .BAT (.COM vor .EXE wie bei MS-DOS und
+   OS/2: LW.COM startet Lotus Works, nicht LW.EXE). -> 0 nicht gefunden, 1 EXE,
    2 Stapeldatei (.CMD, laeuft hier), 3 COM, 4 .BAT (gehoert ab 6.0 der
    DOS-Box: der Kernel startet sie wie .COM und DOS-.EXE dort) */
 static int find_program(const char *w, unsigned wl, char *out)
 {
-    static const char *const ext[4] = { ".EXE", ".CMD", ".BAT", ".COM" };
-    static const char type[4] = { 1, 2, 4, 3 };
+    static const char *const ext[4] = { ".COM", ".EXE", ".CMD", ".BAT" };
+    static const char type[4] = { 3, 1, 2, 4 };
     static char dir[FAPI_PATHLEN];
     const char *pp = 0;
     unsigned i, k, n, dl = 0;

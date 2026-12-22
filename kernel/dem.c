@@ -52,7 +52,15 @@ static unsigned long l32;
 
 /* ---- Namen ------------------------------------------------------------------ */
 
-static unsigned up(unsigned c) { return c >= 'a' && c <= 'z' ? c - 32 : c; }
+/* Grossbuchstabe, auch Umlaute (437 und 850 gleich): MS-DOS speichert und
+   vergleicht 8.3-Namen gross */
+static unsigned up(unsigned c)
+{                                           /* (keine Tabelle: DGROUP voll) */
+    if (c < 0x80)
+        return c >= 'a' && c <= 'z' ? c - 32 : c;
+    return c == 0x81 ? 0x9A : c == 0x82 ? 0x90 : c == 0x84 ? 0x8E : c == 0x86 ? 0x8F :
+           c == 0x87 ? 0x80 : c == 0x91 ? 0x92 : c == 0x94 ? 0x99 : c == 0xA4 ? 0xA5 : c;
+}
 
 /* "NAME.EXT" -> FCB-Form "NAME    EXT" (Platzhalter * -> ?) */
 static void to_fcb(const char *n, char *o)
@@ -147,6 +155,8 @@ static unsigned long phash(const char *p)
 
 /* Eintrag zu Pfad p in de suchen (Stamm: Verzeichnis) -> 0 gefunden */
 static char st_dir[80], st_fcb[11];
+#define st_nomed    (st_fcb[0] == 1)        /* letzte Suche: kein Medium (ohne
+                                               eigene Variable, DGROUP voll) */
 static int stat_path(const char *p)
 {
     const char *n = split(p, st_dir);
@@ -159,8 +169,11 @@ static int stat_path(const char *p)
     }
     to_fcb(n, tmpl);
     for (i = 0; ; i++) {
-        if (FAILED(FAPI(FAPI_FINDENTRY, KDATA, (unsigned)&de, i, (unsigned)st_dir)))
+        k = FAPI(FAPI_FINDENTRY, KDATA, (unsigned)&de, i, (unsigned)st_dir);
+        if (FAILED(k)) {
+            st_fcb[0] = k == FAPI_ERR_NOTREADY;
             return -1;
+        }
         to_fcb(de.name, st_fcb);
         for (k = 0; k < 11 && st_fcb[k] == tmpl[k]; k++)
             ;
@@ -179,7 +192,13 @@ static int no_dir(const char *p)
         return 0;
     return stat_path(np_dir) || !(de.attr & 0x10);
 }
-static unsigned nf(const char *p) { return no_dir(p) ? E_NOPATH : E_NOFILE; }
+/* Datei fehlt: 02h, 03h oder Laufwerk leer: 15h (die Box fragt dann ueber
+   INT 24h) */
+static unsigned nf(const char *p)
+{
+    unsigned r = no_dir(p) ? E_NOPATH : E_NOFILE;
+    return st_nomed ? E_NOTREADY : r;
+}
 
 /* ---- SHARE innerhalb der Box (18.11.2026) ----------------------------------
    Wie SHARE.EXE: oeffnet ein Programm der Box eine Datei, die die Box
@@ -469,7 +488,8 @@ static unsigned ren_wild(struct dem_req *q)
     }
     if (!hit)
         return err ? err : nf(q->path);
-    return 0;                                   /* wie MS-DOS: Teilerfolg */
+    return err;                                 /* Teilerfolg meldet MS-DOS
+                                                   auch als Fehler       */
 }
 
 static unsigned del_wild(struct dem_req *q)
@@ -1182,6 +1202,7 @@ unsigned __far dem_call(int t, struct dem_req *q)
 {
     unsigned r;
     q->err = 0;
+    st_fcb[0] = 0;
     if (!rb_sel)
         return q->err = E_DENIED;
     switch (q->fn) {
@@ -1211,7 +1232,8 @@ unsigned __far dem_call(int t, struct dem_req *q)
                                              : E_NOPATH);
         break;
     case DEM_CHDIR:
-        r = stat_path(q->path) || !(de.attr & 0x10) ? E_NOPATH : 0;
+        r = stat_path(q->path) ? (st_nomed ? E_NOTREADY : E_NOPATH)
+                               : de.attr & 0x10 ? 0 : E_NOPATH;
         break;
     case DEM_GETATTR:
         if (stat_path(q->path)) {

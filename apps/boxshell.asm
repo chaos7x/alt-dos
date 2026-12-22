@@ -164,6 +164,7 @@ next:   cmp     byte [owncm], 0
         mov     [pb_fcb1+2], cs
         mov     [pb_fcb2+2], cs
         push    dx                      ; Dateiname fuer 4B00h
+        call    set_fcbs
         call    std_on                  ; prog > datei aus CMD
         pop     dx
         mov     bx, pblock
@@ -687,6 +688,43 @@ pnum:                                   ; Dezimalzahl an ES:SI -> AX
         inc     si
         jmp     .n
 .x:     ret
+
+; ---- die ersten zwei Argumente als FCB (PSP:5Ch/6Ch) ---------------------
+; COMMAND.COM fuellt sie vor jedem Start, alte Programme (DOS 1.x) nehmen
+; ihre Dateinamen nur von dort - hier fuer die direkt gestarteten.
+set_fcbs:
+        push    cs
+        pop     es
+        cld
+        mov     si, tail + 1
+        mov     di, fcb
+        call    .one
+        mov     di, fcb2
+.one:   lodsb                           ; Trenner davor
+        call    .sep
+        je      .one
+        dec     si
+        push    si
+        mov     ax, 2901h
+        int     21h
+        pop     si
+.w:     lodsb                           ; Ende des Arguments
+        call    .sep
+        je      .back
+        cmp     al, 13
+        jne     .w
+.back:  dec     si
+        ret
+.sep:   cmp     al, ' '
+        je      .r
+        cmp     al, 9
+        je      .r
+        cmp     al, ','
+        je      .r
+        cmp     al, ';'
+        je      .r
+        cmp     al, '='
+.r:     ret
 
 ; ---- Programm direkt starten ---------------------------------------------
 ; Endet das erste Wort der Befehlszeile (cmd, CX Zeichen) auf .COM oder
@@ -1714,8 +1752,9 @@ drvpos    dw t_dosbox+7, t_setver, t_path+5, t_path+17, t_comspec, t_cmd+1
 pblock    dw 0                          ; Umgebung erben
 pb_tail   dw tail, 0
 pb_fcb1   dw fcb, 0
-pb_fcb2   dw fcb, 0
+pb_fcb2   dw fcb2, 0
 fcb       times 16 db 0
+fcb2      times 16 db 0
 tail      times 130 db 0
 cmd       times 122 db 0
 svtab     times SVSZ db 0               ; bleibt resident (LoL+37h)

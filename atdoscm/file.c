@@ -32,6 +32,11 @@ static const struct { u16 attr; char name[9]; } devdef[NDEV] = {
     { 0x8000, "ATERR$  " },
     { 0xA0C0, "LPT1    " },
     { 0x8000, "COM1    " },
+    { 0xA0C0, "LPT2    " },
+    { 0xA0C0, "LPT3    " },
+    { 0x8000, "COM2    " },
+    { 0x8000, "COM3    " },
+    { 0x8000, "COM4    " },
     { 0x0842, "\032ATDOS  " },         /* Blockgeraet: 26 Einheiten     */
 };
 
@@ -63,10 +68,11 @@ static int crit(unsigned fn, unsigned e)
     ah = 0x18;                          /* Fehler/Wiederholen; Ignorieren */
     if (fn == DEM_READ || fn == DEM_WRITE)  /* nur bei Daten (MS-DOS 4.0   */
         ah |= 0x20;                     /* BUF.ASM), sonst gilt es als F */
-    if (fn == DEM_WRITE || fn == DEM_MKDIR || fn == DEM_RMDIR || fn == DEM_DELETE ||
-        fn == DEM_RENAME || fn == DEM_SETATTR || fn == DEM_CLOSE)
+    if (fn == DEM_WRITE)
         ah |= 1;                        /* Schreiben                     */
-    ah |= fn == DEM_READ || fn == DEM_WRITE ? 6 : 4;   /* Daten/Verzeichnis */
+    /* Datenbereich bzw. FAT: Namensaufrufe scheitern bei MS-DOS schon beim
+       ersten Zugriff auf das Laufwerk (gemessen mit 6.22: AH = 1Ah) */
+    ah |= fn == DEM_READ || fn == DEM_WRITE ? 6 : 2;
     di = e == 0x13 ? 0 : e == 0x15 ? 2 : 0x0C;
     *(u16 *)(sda + SDA_EXTERR) = e;     /* wie MS-DOS vor INT 24h: der   */
     sda[SDA_CLASS] = e == 0x15 ? 2 : 11; /* Handler von COMMAND.COM 4.0  */
@@ -89,7 +95,7 @@ static int rc_s = -1;                   /* SFT-Platz, -1 = leer          */
 static u32 rc_pos;                      /* Dateistelle von rc_buf[0]     */
 static unsigned rc_len;
 
-static char upc(char c);
+char upc(char c);
 
 /* DEM_RENAME in ein anderes Verzeichnis? */
 static int moved(void)
@@ -136,7 +142,7 @@ unsigned dem(unsigned fn)
                                         /* Programm SetErrorMode(1) hat  */
         if (a == 2)                     /* Abbrechen: nach dem Aufruf    */
             crit_abort = 1;
-        return 0x53;                    /* Fehler auf INT 24h (MS-DOS)   */
+        return q.err = 0x53;            /* Fehler auf INT 24h (MS-DOS)   */
     }
 }
 
@@ -146,9 +152,18 @@ static u32 lin(u16 seg, u16 off)
 }
 
 /* ---- Pfade -------------------------------------------------------------- */
-static char upc(char c)
+char upc(char c)                 /* wie up() in kernel/dem.c      */
 {
-    return c >= 'a' && c <= 'z' ? (char)(c - 32) : c;
+    static const u8 hi[] = { 0x81, 0x9A, 0x82, 0x90, 0x84, 0x8E, 0x86, 0x8F, 0x87, 0x80,
+                             0x91, 0x92, 0x94, 0x99, 0xA4, 0xA5, 0 };
+    unsigned i;
+    if (c >= 'a' && c <= 'z')
+        return (char)(c - 32);
+    if ((u8)c >= 0x81 && (u8)c <= 0xA4)
+        for (i = 0; hi[i]; i += 2)
+            if (hi[i] == (u8)c)
+                return (char)hi[i + 1];
+    return c;
 }
 
 /* in (Box) -> out "X:\A\B" (gross, 8.3, . und .. aufgeloest); 0 oder Fehler */
@@ -194,6 +209,8 @@ static int canon8(const char __far *in, char *out, unsigned *drv)
         if (in[0] == '.' && in[1] == '.' &&
             (in[2] == 0 || in[2] == '\\' || in[2] == '/')) {
             in += 2;
+            if (o <= root)
+                return E_NOPATH;        /* ueber den Stamm hinaus        */
             while (o > root && out[o - 1] != '\\')
                 o--;
             if (o > root)
@@ -358,6 +375,24 @@ int dev_of(const char *path)
     return -1;
 }
 
+/* Verzeichnis vor einem Geraetenamen da? "C:\NIX\NUL" gibt es wie bei
+   MS-DOS nur, wenn C:\NIX da ist (IF EXIST C:\DIR\NUL in Stapeldateien);
+   \DEV\ gilt immer */
+int dev_dir(const char *path)
+{
+    unsigned i, l = 0;
+    for (i = 0; path[i] && i < DEM_PATHLEN - 1; i++) {
+        q.path[i] = path[i];
+        if (path[i] == '\\')
+            l = i;
+    }
+    if (l <= 2 || path[1] != ':' || RDR_PATH(path) ||
+        (l == 6 && path[3] == 'D' && path[4] == 'E' && path[5] == 'V'))
+        return 1;
+    q.path[l] = 0;
+    return !dem(DEM_CHDIR);
+}
+
 /* Attribut des Geraets hinter SFT s (eigener oder geladener Kopf) */
 u16 sft_dattr(int s)
 {
@@ -385,15 +420,15 @@ void file_init(void)
     devs[DV_BLK].intr = (u16)blk_intr;      /* (DEFRAG): entry.asm      */
 }
 
+/* Eintraege 0-2 gehoeren wie bei MS-DOS dauerhaft AUX, CON und PRN
+   (psp_handles) */
+static u8 sft_lo;
+
 static int sft_new(void)
 {
     int s;
-    /* Eintrag 0 bleibt frei: bei MS-DOS haelt ihn immer AUX (Handle 3
-       der ersten Shell). REDIR.EXE (MS Client) faengt Handle-Aufrufe in
-       INT 21h selbst ab und hielt eine Datei in SFT 0 fuer seine eigene -
-       Seek/Schreiben auf die lokale Zieldatei von COPY X: C: landeten auf
-       der Netzdatei. */
-    for (s = 1; s < NSFT; s++)
+    do
+    for (s = sft_lo; s < NSFT; s++)
         if (!sftab[s].refs) {
             u8 *p = (u8 *)&sftab[s];
             unsigned i;
@@ -402,6 +437,8 @@ static int sft_new(void)
             sftab[s].refs = 1;
             return s;
         }
+    while (fcb_evict(1));               /* voll: FCB weichen (sie oeffnen */
+                                        /* sich bei Bedarf neu)          */
     return -1;
 }
 
@@ -496,6 +533,8 @@ int open_path(const char *path, unsigned mode, unsigned act, unsigned attr, unsi
     int d = dev_of(path), s;
     unsigned i;
     if (d >= 0) {
+        if (!dev_dir(path))
+            return -E_NOPATH;
         if ((s = sft_dev(d, mode & 0xFF)) < 0)
             return -E_NOHANDLES;
         if (res)
@@ -584,15 +623,18 @@ void psp_handles(u16 psp, u16 parent)
             }
         }
     } else {
-        int s = sft_dev(DV_CON, 2);
-        if (s >= 0) {
-            j[0] = j[1] = j[2] = (u8)s;
-            sftab[s].refs = 3;
+        if (!sft_lo) {                  /* wie SYSINIT, bleiben offen    */
+            sft_dev(DV_AUX, 2);
+            sft_dev(DV_CON, 2);
+            sft_dev(DV_PRN, 1);
+            sft_lo = 3;
         }
-        if ((s = sft_dev(DV_AUX, 2)) >= 0)
-            j[3] = (u8)s;
-        if ((s = sft_dev(DV_PRN, 1)) >= 0)
-            j[4] = (u8)s;
+        j[0] = j[1] = j[2] = 1;
+        j[3] = 0;
+        j[4] = 2;
+        sftab[0].refs++;
+        sftab[1].refs += 3;
+        sftab[2].refs++;
     }
 }
 
@@ -710,7 +752,7 @@ unsigned h_write(unsigned h, u16 seg, u16 off, unsigned n, unsigned *err)
     }
     f->pos = q.pos;
     f->size = q.size;
-    f->flags &= ~0x40;                  /* geaendert                     */
+    f->flags &= ~0x4040;                /* geaendert, 5701h gilt nicht mehr */
     return (unsigned)q.count;
 }
 
@@ -738,7 +780,7 @@ static void find_out(u16 seg, u16 off)
 static int sepc(u8 c)
 {
     return c == ':' || c == '.' || c == ';' || c == ',' || c == '=' || c == '+' ||
-           c == ' ' || c == '\t' || c == '/' || c == '"' || c == '[' || c == ']' ||
+           c == ' ' || c == '\t' || c == '/' || c == '\\' || c == '"' || c == '[' || c == ']' ||
            c == '<' || c == '>' || c == '|' || c < ' ';
 }
 
@@ -807,6 +849,8 @@ static void parse_fn(struct frame __far *f)
     }
     if (wild && AL(f) != 0xFF)
         AL(f) = 1;
+    for (i = 12; i < 16; i++)           /* Block und Satzlaenge wie MS-DOS */
+        o[i] = 0;
     f->si = FP_OFF(s);
 }
 
@@ -1010,6 +1054,29 @@ void psp_jcopy(u16 n, u16 c)
         B(n, 0x18 + i) = s[i];
 }
 
+/* 4406h: Zeichen da? */
+static int in_ready(unsigned d)
+{
+    struct rregs r;
+    if (d == DV_CON)
+        return con_ready();
+    if (d == DV_PRN || d == DV_LPT1 || d == DV_LPT2 || d == DV_LPT3 || d == DV_CLOCK)
+        return 0;
+    if (d == DV_AUX || d == DV_COM1 || (d >= DV_COM2 && d <= DV_COM4)) {
+        r.ax = 0x0300;
+        r.dx = d >= DV_COM2 ? d - DV_COM2 + 1 : 0;
+        bint(0x14, &r);
+        return (r.ax & 0x8100) == 0x0100;
+    }
+    return 1;
+}
+
+/* 440Dh Kategorie 08h: diese Unterfunktionen gibt es (4411h fragt danach) */
+static int gen_ok(unsigned c)
+{
+    return c == 0x46 || c == 0x47 || c == 0x60 || c == 0x66 || c == 0x67;
+}
+
 /* ---- 44h IOCTL ---------------------------------------------------------- */
 static void ioctl_fn(struct frame __far *f)
 {
@@ -1030,20 +1097,28 @@ static void ioctl_fn(struct frame __far *f)
             f->ax = f->dx;                  /* MS-DOS 6.22: AX = DX       */
             break;
         case 0x01:
-            if (IS_DEV(s))
+            if (DH(f))
+                set_err(f, 0x0D);       /* ungueltige Daten              */
+            else if (!IS_DEV(s))
+                set_err(f, E_FUNC);
+            else
                 sftab[s].flags = (sftab[s].flags & ~0x20) | (DL(f) & 0x20);
             break;
         case 0x06:
             if (IS_DEV(s))
-                AL(f) = sftab[s].hnd != DV_CON || con_ready() ? 0xFF : 0;
+                AL(f) = in_ready(sftab[s].hnd) ? 0xFF : 0;
             else
                 AL(f) = sftab[s].pos < sftab[s].size ? 0xFF : 0;
             break;
-        case 0x07:
-            AL(f) = 0xFF;
+        case 0x07:                      /* Anschluss nicht da: 00h       */
+            d = sftab[s].hnd;
+            AL(f) = IS_DEV(s) &&
+                    ((d >= DV_LPT2 && d <= DV_LPT3 && !W(0x40, 0x0A + 2 * (d - DV_LPT2))) ||
+                     (d >= DV_COM2 && d <= DV_COM4 && !W(0x40, 0x02 + 2 * (d - DV_COM2))))
+                    ? 0 : 0xFF;
             break;
         case 0x0A:                      /* Handle fern? lokal: Flags     */
-            f->dx = IS_DEV(s) ? sft_dattr(s) : sftab[s].flags;
+            f->dx = sftab[s].flags;
             break;
         case 0x02:                      /* EMMXXXX0 u. a.: nichts        */
         case 0x03:
@@ -1106,6 +1181,13 @@ static void ioctl_fn(struct frame __far *f)
             set_err(f, E_FUNC);         /* (MSD: 4408h scheitert -> fern) */
             break;
         }
+        if (AL(f) == 0x11) {            /* 440Dh-Unterfunktion da?       */
+            if (CH(f) == 0x08 && gen_ok(CL(f)))
+                f->ax = 0;
+            else
+                set_err(f, E_DENIED);
+            break;
+        }
         if (AL(f) == 0x08 && d < 2) {   /* Diskette: wechselbar, ohne    */
             f->ax = 0;                  /* sie anzufassen (wie MS-DOS;   */
             break;                      /* Windows fragt beim Start alle */
@@ -1149,8 +1231,8 @@ static void ioctl_fn(struct frame __far *f)
             f->ax = 0;
         } else if (AL(f) == 0x0D && CH(f) == 0x08 && CL(f) == 0x47)
             f->ax = 0;                  /* Zugriff setzen: immer erlaubt */
-        else
-            set_err(f, E_FUNC);
+        else                            /* unbekannt: 05h wie MS-DOS     */
+            set_err(f, CH(f) == 0x08 ? E_DENIED : E_FUNC);
         break;
     case 0x0B:
         break;
@@ -1170,12 +1252,36 @@ static void cpy(char *d, const char *s)
 
 static int path_arg(struct frame __far *f, u16 seg, u16 off, char *out)
 {
-    unsigned e = canon(FP(seg, off), out, 0);
+    unsigned e = B(seg, off) || AH(f) == 0x4E || AH(f) == 0x60 ? canon(FP(seg, off), out, 0) :
+                 AH(f) == 0x3D || AH(f) == 0x6C ? E_NOFILE : E_NOPATH;  /* leerer Name */
     if (e) {
         set_err(f, e);
         return 0;
     }
     return 1;
+}
+
+/* Dateiname endet auf '\': kein Dateiname (03h) */
+static int file_arg(struct frame __far *f, u16 seg, u16 off, char *out)
+{
+    unsigned i;
+    if (!path_arg(f, seg, off, out))
+        return 0;
+    for (i = 0; B(seg, off + i); i++)
+        ;
+    if (B(seg, off + i - 1) == '\\' || B(seg, off + i - 1) == '/') {
+        set_err(f, E_NOPATH);
+        return 0;
+    }
+    return 1;
+}
+
+static int wild(const char *p)
+{
+    for (; *p; p++)
+        if (*p == '*' || *p == '?')
+            return 1;
+    return 0;
 }
 
 void do_open(struct frame __far *f, const char *path, unsigned mode,
@@ -1207,6 +1313,66 @@ void do_open(struct frame __far *f, const char *path, unsigned mode,
     f->ax = (u16)h;
     if (ext)
         f->cx = res;
+}
+
+/* 60h: kanonischer Name wie MS-DOS: Geraete ohne Verzeichnis "C:/NUL",
+   '*' als Fragezeichen, '\' am Ende bleibt */
+static void truename(struct frame __far *f)
+{
+    u8 __far *s = FP(f->ds, f->si);
+    unsigned i, l = 0, n, k, dir = 0, w = 0;
+    char *b;
+    for (i = 0; s[i]; i++) {
+        if (s[i] == '\\' || s[i] == '/')
+            dir = i + 1;
+        if (s[i] == '*')
+            w = 1;
+    }
+    if (!i || (i == 2 && s[1] == ':')) {
+        set_err(f, E_NOFILE);
+        return;
+    }
+    if (!path_arg(f, f->ds, f->si, p1))
+        return;
+    for (n = 0; p1[n]; n++)
+        if (p1[n] == '\\')
+            l = n;
+    b = p1 + l + 1;
+    if (p1[1] == ':' && dev_of(p1) >= 0 &&
+        (!dir || (l == 6 && p1[3] == 'D' && p1[4] == 'E' && p1[5] == 'V'))) {
+        p1[2] = '/';
+        for (i = 0; (p1[3 + i] = b[i]) != 0; i++)
+            ;
+        n = 3 + i;
+    } else if (w) {                     /* "X*.?" -> "X???????.?"        */
+        cpy(p2, b);
+        n = l + 1;
+        for (i = k = 0; p2[i] && p2[i] != '.'; i++)
+            for (; k < 8; k++) {
+                p1[n++] = p2[i] == '*' ? '?' : p2[i];
+                if (p2[i] != '*') {
+                    k++;
+                    break;
+                }
+            }
+        if (p2[i] == '.') {
+            p1[n++] = '.';
+            for (i++, k = 0; p2[i]; i++)
+                for (; k < 3; k++) {
+                    p1[n++] = p2[i] == '*' ? '?' : p2[i];
+                    if (p2[i] != '*') {
+                        k++;
+                        break;
+                    }
+                }
+        }
+        p1[n] = 0;
+    } else if (dir == i && i && p1[n - 1] != '\\') {
+        p1[n++] = '\\';
+        p1[n] = 0;
+    }
+    for (i = 0; i <= n; i++)
+        B(f->es, f->di + i) = (u8)p1[i];
 }
 
 void file_fn(struct frame __far *f)
@@ -1290,6 +1456,10 @@ void file_fn(struct frame __far *f)
             }
             return;
         }
+        if (!p1[3] && AH(f) != 0x3B) {  /* Stamm anlegen/loeschen: 05h   */
+            set_err(f, E_DENIED);
+            return;
+        }
         cpy(q.path, p1);
         if (AH(f) == 0x3B) {
             if (p1[3] && dem(DEM_CHDIR)) {
@@ -1360,17 +1530,29 @@ void file_fn(struct frame __far *f)
             }
             return;
         }
-        if (!path_arg(f, f->ds, f->dx, p1))
+        if (!file_arg(f, f->ds, f->dx, p1))
             return;
         do_open(f, p1, 2, AH(f) == 0x3C ? DEM_ACT_CREATE : DEM_ACT_NEW, CL(f), 0);
         return;
     case 0x3D:
-        if (!path_arg(f, f->ds, f->dx, p1))
+        if ((AL(f) & 0x0F) > 2 || (AL(f) & 0x70) > 0x40) {
+            set_err(f, E_ACCESS);
+            return;
+        }
+        if (!file_arg(f, f->ds, f->dx, p1))
             return;
         do_open(f, p1, AL(f), DEM_ACT_OPEN, 0, 0);
         return;
     case 0x6C:
-        if (!path_arg(f, f->ds, f->si, p1))
+        if (!DL(f) || (DL(f) & 0x0F) > 2 || (DL(f) & 0xF0) > 0x10) {
+            set_err(f, E_FUNC);
+            return;
+        }
+        if ((BL(f) & 0x0F) > 2 || (BL(f) & 0x70) > 0x40) {
+            set_err(f, E_ACCESS);
+            return;
+        }
+        if (!file_arg(f, f->ds, f->si, p1))
             return;
         do_open(f, p1, f->bx & 0xFF, DL(f), f->cx, 1);
         return;
@@ -1397,12 +1579,14 @@ void file_fn(struct frame __far *f)
             f->ax = n;
         return;
     case 0x41:
-        if (!path_arg(f, f->ds, f->dx, p1))
+        if (!file_arg(f, f->ds, f->dx, p1))
             return;
-        for (n = 0; p1[n] && p1[n] != '*' && p1[n] != '?'; n++)
-            ;
-        if (p1[n]) {                    /* Platzhalter nur ueber 5D00h  */
+        if (!srv_call && wild(p1)) {    /* Platzhalter nur ueber 5D00h  */
             set_err(f, E_NOPATH);
+            return;
+        }
+        if (dev_of(p1) >= 0) {          /* Geraet                        */
+            set_err(f, dev_dir(p1) ? E_DENIED : E_NOPATH);
             return;
         }
         if (RDR_PATH(p1)) {
@@ -1455,8 +1639,8 @@ void file_fn(struct frame __far *f)
     case 0x43:
         if (!path_arg(f, f->ds, f->dx, p1))
             return;
-        if (dev_of(p1) >= 0) {
-            f->cx = 0;
+        if (dev_of(p1) >= 0) {          /* Geraete haben kein Attribut   */
+            set_err(f, dev_dir(p1) ? E_NOFILE : E_NOPATH);
             return;
         }
         if (RDR_PATH(p1) && AL(f) <= 1) { /* 110Fh / 110Eh                 */
@@ -1472,8 +1656,12 @@ void file_fn(struct frame __far *f)
             if (dem(DEM_GETATTR))
                 set_err(f, q.err);
             else
-                f->cx = q.attr;
+                f->ax = f->cx = q.attr;     /* AX wie MS-DOS             */
         } else if (AL(f) == 1) {
+            if (f->cx & 0xD8) {         /* Verzeichnis, Bezeichnung ...  */
+                set_err(f, E_DENIED);
+                return;
+            }
             q.attr = f->cx;
             if (dem(DEM_SETATTR))
                 set_err(f, q.err);
@@ -1500,6 +1688,12 @@ void file_fn(struct frame __far *f)
             set_err(f, E_HANDLE);
             return;
         }
+        if (f->bx == f->cx) {           /* auf sich selbst: MS-DOS       */
+            jft(cur_psp())[f->bx] = 0xFF;   /* schliesst es und meldet 06h */
+            sft_close(s);
+            set_err(f, E_HANDLE);
+            return;
+        }
         if ((h = hnd_sft(f->cx)) >= 0)
             sft_close(h);
         jft(cur_psp())[f->cx] = (u8)s;
@@ -1513,6 +1707,28 @@ void file_fn(struct frame __far *f)
                 set_err(f, e);
             else
                 find_out(dta_seg, dta_off);
+            return;
+        }
+        if (dev_of(p1) >= 0) {          /* Geraet: Attribut 40h, ein     */
+            struct frame t;             /* Treffer (IF EXIST C:\DIR\NUL) */
+            if (!dev_dir(p1)) {
+                set_err(f, E_NOPATH);
+                return;
+            }
+            fcbname(p1, (char *)q.name);
+            q.name[8] = ' ';            /* "NUL.TXT" -> "NUL"            */
+            for (n = 0; n < 21; n++)
+                q.find[n] = 0;
+            q.find[0] = 0x7F;           /* 4Fh: keine weiteren           */
+            t.ax = 0x2A00;
+            datetime_fn((struct frame __far *)&t);
+            q.date = ((t.cx - 1980) << 9) | ((t.dx >> 8) << 5) | (t.dx & 0xFF);
+            t.ax = 0x2C00;
+            datetime_fn((struct frame __far *)&t);
+            q.time = (t.cx & 0xFF00) << 3 | (t.cx & 0xFF) << 5 | t.dx >> 9;
+            q.attr = 0x40;
+            q.size = 0;
+            find_out(dta_seg, dta_off);
             return;
         }
         cpy(q.path, p1);
@@ -1530,6 +1746,10 @@ void file_fn(struct frame __far *f)
                 set_err(f, e);
             else
                 find_out(dta_seg, dta_off);
+            return;
+        }
+        if (B(dta_seg, dta_off) == 0x7F) {
+            set_err(f, E_NOMORE);
             return;
         }
         for (n = 0; n < 21; n++)
@@ -1550,6 +1770,14 @@ void file_fn(struct frame __far *f)
                 set_err(f, 0x11);       /* nicht dasselbe Geraet         */
             else if ((e = rdr_path(0x1111, p1, p2, 0, &r)) != 0)
                 set_err(f, e);
+            return;
+        }
+        if (!srv_call && (wild(p1) || wild(p2))) {
+            set_err(f, E_NOPATH);
+            return;
+        }
+        if (p1[0] != p2[0]) {           /* anderes Laufwerk              */
+            set_err(f, 0x11);
             return;
         }
         cpy(q.path, p1);
@@ -1606,11 +1834,7 @@ void file_fn(struct frame __far *f)
             set_err(f, q.err);
         return;
     case 0x60:
-        if (!path_arg(f, f->ds, f->si, p1))
-            return;
-        for (n = 0; p1[n]; n++)
-            B(f->es, f->di + n) = (u8)p1[n];
-        B(f->es, f->di + n) = 0;
+        truename(f);
         return;
     case 0x67: {                        /* Zahl der Handles              */
         u16 p = cur_psp(), seg;
@@ -1628,10 +1852,13 @@ void file_fn(struct frame __far *f)
             if (W(p, 0x36) != p || W(p, 0x34) != 0x18) {
                 for (k = 0; k < 20; k++)
                     B(p, 0x18 + k) = k < old ? o[k] : 0xFF;
+                seg = W(p, 0x34) ? 0 : W(p, 0x36);
                 W(p, 0x34) = 0x18;
                 W(p, 0x36) = p;
+                if (seg)                /* Tabelle von 67h wieder frei   */
+                    mem_free(seg);
             }
-            W(p, 0x32) = n < old ? old : n;
+            W(p, 0x32) = 20;            /* so viele hat der PSP          */
             return;
         }
         if (n <= old)
@@ -1688,7 +1915,6 @@ void file_fn(struct frame __far *f)
         return;
     default:
         set_err(f, E_FUNC);
-        AL(f) = 0;
         return;
     }
 }

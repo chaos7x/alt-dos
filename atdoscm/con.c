@@ -477,11 +477,11 @@ unsigned dev_read(int d, struct sft *s, u16 seg, u16 off, unsigned n)
         return i;
     case DV_IN:
         return e0_std(0, seg, off, n);
-    case DV_AUX: case DV_COM1:
+    case DV_AUX: case DV_COM1: case DV_COM2: case DV_COM3: case DV_COM4:
         for (i = 0; i < n; i++) {
             struct rregs r;
             r.ax = 0x0200;
-            r.dx = 0;
+            r.dx = d >= DV_COM2 ? d - DV_COM2 + 1 : 0;
             bint(0x14, &r);
             if (r.ax & 0x8000)
                 break;
@@ -524,17 +524,17 @@ unsigned dev_write(int d, struct sft *s, u16 seg, u16 off, unsigned n)
         return e0_std(1, seg, off, n);
     case DV_ERR:
         return e0_std(2, seg, off, n);
-    case DV_PRN: case DV_LPT1:
+    case DV_PRN: case DV_LPT1: case DV_LPT2: case DV_LPT3:
         for (i = 0; i < n; i++) {
             r.ax = B(seg, off + i);
-            r.dx = 0;
+            r.dx = d >= DV_LPT2 ? d - DV_LPT2 + 1 : 0;
             bint(0x17, &r);
         }
         return n;
-    case DV_AUX: case DV_COM1:
+    case DV_AUX: case DV_COM1: case DV_COM2: case DV_COM3: case DV_COM4:
         for (i = 0; i < n; i++) {
             r.ax = 0x0100 | B(seg, off + i);
-            r.dx = 0;
+            r.dx = d >= DV_COM2 ? d - DV_COM2 + 1 : 0;
             bint(0x14, &r);
         }
         return n;
