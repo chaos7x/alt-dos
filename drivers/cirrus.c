@@ -440,7 +440,7 @@ static void ioctl(struct drv_ioc __far *q)
         iob[i] = u[i];
     switch (q->fn) {
     case DDI_INFO:                      /* 32 Bit erst ab GD5434         */
-        ddi_info_put(q, 0x5400, id, DDIC_FILL | DDIC_COPY | DDIC_CURSOR,
+        ddi_info_put(q, 0x5400, id, DDIC_FILL | DDIC_COPY | DDIC_ROWS | DDIC_CURSOR,
                      DDIB_8 | DDIB_15 | DDIB_16 | (id >= ID_5434 ? DDIB_32 : 0),
                      0, "CIRRUS.SYS");
         return;
@@ -482,7 +482,8 @@ static void ioctl(struct drv_ioc __far *q)
     }
     case MGA_FILL:
     case MGA_COPY:
-        if (n < (q->fn == MGA_FILL ? sizeof(struct mga_fill) : sizeof(struct mga_copy))) {
+    case DDI_ROWS:
+        if (q->fn != DDI_ROWS && n < (q->fn == MGA_FILL ? sizeof(struct mga_fill) : sizeof(struct mga_copy))) {
             q->status = DRV_ERR_CMD;
             return;
         }
@@ -490,7 +491,10 @@ static void ioctl(struct drv_ioc __far *q)
             q->status = DRV_ERR_NOTREADY;   /* Sitzung hinten, Textmodus */
             return;
         }
-        q->status = q->fn == MGA_FILL ? fill() : copy();
+        if (q->fn == DDI_ROWS)
+            ddi_rows_do(q, (struct ddi_copy *)iob, copy);
+        else
+            q->status = q->fn == MGA_FILL ? fill() : copy();
         return;
     }
     q->status = DRV_ERR_CMD;

@@ -20,9 +20,15 @@ static char lbuf[160];
    kosteten sie auf dem 386 den Grossteil der Zeit beim Zeichnen (Profil in
    86Box: span und fmemcpy zusammen ueber drei Viertel) */
 void fm_cpy(void FAR *d, const void FAR *s, WORD n);
+#ifdef CPU386                           /* REP MOVSD: Grafikspeicher am PCI  */
+#pragma aux fm_cpy = "push ds" "mov ds,dx" "mov ax,cx" "shr cx,2" \
+    0xF3 0x66 0xA5 "mov cx,ax" "and cx,3" "rep movsb" "pop ds" \
+    parm [es di] [dx si] [cx] modify [ax si di cx];
+#else
 #pragma aux fm_cpy = "push ds" "mov ds,dx" "shr cx,1" "rep movsw" \
     "adc cx,cx" "rep movsb" "pop ds" \
     parm [es di] [dx si] [cx] modify [si di cx];
+#endif
 void fm_set(void FAR *d, BYTE v, WORD n);
 #pragma aux fm_set = "mov ah,al" "shr cx,1" "rep stosw" "adc cx,cx" "rep stosb" \
     parm [es di] [al] [cx] modify [di cx ah];

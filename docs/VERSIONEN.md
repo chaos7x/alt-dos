@@ -1210,6 +1210,21 @@ ist bei 564b440e eingefroren und bekommt nur noch Fehlerbehebungen
 
 Neu in 5.7:
 
+- **Schnellere Videoausgabe** (Auftrag des Nutzers, 22.12.2026, wie auf
+  `main` für 6.7): Bilder von Filmen und StretchDIBits 1:1 gehen ohne
+  Umweg über eine Bitmap in den Grafikspeicher (`gdi_video`, `vid_out`
+  in gui/gdi.c, Zeilenroutinen `vr_*` in gui/gcrt.asm, 286-Code), Filme
+  ohne Palette werden gleich in Punktwerte des Bildschirms entpackt
+  (gui/avi.c), wirkungsloses RealizePalette kehrt sofort zurück
+  (gui/pal.c). `W32.SYS` und `CIRRUS.SYS` verdoppeln beim Vergrößern
+  gleiche Zeilen selbst (`DDI_ROWS`, Grafik-DDI 1.1, `docs/DDI.md`).
+  86Box 286/25 (SCAT) mit 16 Farben, MS Video 1 8 Bit, je Bild ohne
+  Entpacken: 160×120 2300 -> 109 ms, 320×240 10,4 s -> 275 ms, 640×400
+  34,6 s -> 609 ms; Entpacken 185 -> 176 ms. Mit 256 Farben auf demselben
+  286 und `W32.SYS` (ET4000/W32i): 38, 162 und 382 ms; `CIRRUS.SYS`
+  dort mit GD5428 geprüft (GD5434 ISA zeigt im SCAT der 86Box schon
+  beim BIOS kein Bild, geprüft auf dem 386DX/40 mit `main`). QEMU: RUNALL
+  mit 16 und 256 Farben unverändert, MMTEST AVI/V/T 0 Fehler.
 - **Tempo auf dem 286, vierte Runde** (Auftrag des Nutzers, 22.12.2026:
   auch die größeren Umbauten für 5.7). GUI: Die Datei der zuletzt
   geladenen Ressource bleibt offen (`rh_drop` schließt sie im Leerlauf,

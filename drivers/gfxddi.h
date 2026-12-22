@@ -41,4 +41,34 @@ static void ddi_info_put(struct drv_ioc __far *q, unsigned dev, unsigned rev,
     q->status = DRV_OK;
 }
 
+#ifndef DDI_ROWS_OWN
+/* DDI_ROWS ueber die Kopierroutine des Treibers: je Zeile ein Auftrag
+   struct ddi_copy in k. Prueft copy() (Rechteck im Bild, Sitzung vorn) */
+static void ddi_rows_do(struct drv_ioc __far *q, struct ddi_copy *k,
+                        unsigned (*copy1)(void))
+{
+    const struct ddi_rows __far *r = MK_FP(q->sel, q->off);
+    unsigned x, y, w, h, i, n = q->len;
+
+    q->status = DRV_ERR_CMD;
+    if (n < 9)
+        return;
+    x = r->x; y = r->y; w = r->w; h = r->h;
+    if (h > ((n - 8) << 3))
+        return;
+    q->status = DRV_OK;
+    for (i = 1; i < h; i++) {
+        if (!(r->bits[i >> 3] & (1 << (i & 7))))
+            continue;
+        k->sx = k->dx = x;
+        k->sy = y + i - 1;
+        k->dy = y + i;
+        k->w = w;
+        k->h = 1;
+        if ((q->status = copy1()) != DRV_OK)
+            return;
+    }
+}
+#endif
+
 #endif

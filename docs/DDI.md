@@ -80,7 +80,7 @@ mit `DH_NETPROTO`. Der Kernel vermittelt nur. Neue Karten (zuletzt
 WD8003 bis DP83815) kamen ohne Änderung am Stapel dazu. Keine Änderung
 nötig; Beschreibung in `docs/NETZWERK.md` „Kartentreiber <-> Kernel“.
 
-### Grafik (2D) – Version 1.0, umgesetzt
+### Grafik (2D) – Version 1.1, umgesetzt
 
 Kopfdatei `include/fapi_abi.h` (Abschnitt „Grafik-DDI“), Hilfe für
 Treiber `drivers/gfxddi.h`.
@@ -103,10 +103,11 @@ Treiber `drivers/gfxddi.h`.
   | 4 | `DDI_CURSOR` | `struct ddi_cursor` | Zeigerform 32×32, UND/XOR |
   | 5 | `DDI_CURPOS` | `struct ddi_curpos` | Zeiger an x, y (x = −32768: aus) |
   | 6–9 | vorgesehen | – | Strecken, Musterfüllung 8×8, einfarbige Bitmap aufziehen (Text), Linie |
+  | 10 | `DDI_ROWS` (ab 1.1) | `struct ddi_rows` | gestreckte Bilder: im Rechteck bekommt jede Zeile mit gesetztem Bit den Inhalt der Zeile darüber |
 
 - **`struct ddi_info`** (26 Byte): `dev`, `rev` (wie bisher die ersten
   4 Byte), `ver` (`DDI_VERSION`, Haupt << 8 | Neben), `size` (gelieferte
-  Byte), `caps` (`DDIC_FILL`, `DDIC_COPY`, `DDIC_CURSOR`, `DDIC_XMODE`;
+  Byte), `caps` (`DDIC_FILL`, `DDIC_COPY`, `DDIC_CURSOR`, `DDIC_XMODE`, `DDIC_ROWS`;
   vorgesehen `DDIC_STRETCH`, `DDIC_PATTERN`, `DDIC_MONO`, `DDIC_LINE`),
   `bpps` (`DDIB_8/15/16/24/32`), `vendor` (PCI, 0 = ISA), `name`.
   Nach `DDI_SETUP` gelten `caps` für den eingestellten Modus (W32 hat den
@@ -116,6 +117,13 @@ Treiber `drivers/gfxddi.h`.
   Treiber; nur 4 Byte (Treiber vor der DDI) -> Füllen, Kopieren, Zeiger
   wie bisher; sonst nur, was `caps` meldet. GUI.LOG: „DDI: <Name>“ und
   „2D-Einheit (DDI), Bit (hex) <caps>“.
+- **`DDI_ROWS`** (1.1, 22.12.2026, `docs/MULTIMEDIA.md` „Schnellere
+  Ausgabe“ auf `main`): Puffer 8 + (h + 7) / 8 Byte, Bit i = Zeile y + i,
+  Reihenfolge von oben nach unten. Ein Treiber mit eigener
+  Kopierroutine bekommt den Auftrag über `ddi_rows_do()`
+  (`drivers/gfxddi.h`) geschenkt; wer je Kopie auf die Karte warten
+  müsste, schreibt eine eigene Fassung (`DDI_ROWS_OWN`, `rows()` in
+  `drivers/mga.c`). Ohne `DDIC_ROWS` schreibt die GUI alle Zeilen selbst.
 - **Zustand und Sitzungen** bleiben wie gehabt: `DH_GFXFG` (darf ich
   zeichnen?), `DRV_GFX` (Bild kommt/geht, Zeiger herstellen),
   `DH_GFXMODE` (eigene Modi). Lehnt der Treiber hinten ab
