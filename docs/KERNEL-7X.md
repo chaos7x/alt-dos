@@ -86,6 +86,39 @@ Cache-Einträge 228 KB, bis sie dem Bedarf folgten
 (`docs/OPTIMIERUNG.md`, A6). In 7.x beginnen Tabellen klein und wachsen,
 auch Handle-Tabellen und Aufrufwarteschlangen.
 
+### Vorbilder: Linux und NT
+
+Vorgabe des Nutzers (22.12.2026): sich an Linux und NT orientieren, die
+dafür ausgereifte Methoden haben. Übernommen werden **Verfahren, kein
+Code**: Linux ist GPLv2-only (`CLAUDE.md`, Lizenz), zu NT dienen nur
+veröffentlichte Beschreibungen, nie geleakte Quellen. Die Auswahl ist ein
+Vorschlag, beim Entwurf zu prüfen; Angaben aus allgemeinem Fachwissen,
+vor dem Bauen je Punkt nachlesen.
+
+| Thema | Linux | NT | Für 7.x |
+|---|---|---|---|
+| Verwaltung je Seite | `struct page`, 32 Byte und mehr | PFN-Datenbank, 24–28 Byte auf x86 | 16 Byte sind ehrgeizig; an NT messen |
+| Geteilte Seiten | Zähler je Seite | Prototyp-PTEs nur für geteilte Bereiche | wie NT: private Seiten ohne Zusatzaufwand |
+| Dateien, Cache, Programmcode | ein Seiten-Cache für `read`, `mmap` und Programme | Section-Objekte, der Cache setzt darauf auf | ein gemeinsamer Cache; nichts liegt doppelt, Code teilt sich von selbst |
+| Speicher knapp | aktive und inaktive Seitenliste | Working Set je Prozess, Standby-Liste | freier Speicher dient als Cache; verdrängte Seiten bleiben zurückholbar |
+| Kleine Kernelobjekte | Slab-Verwaltung | Lookaside-Listen | Vorrat je Objektart statt ganzer Seiten |
+| Scheduler | O(1)-Scheduler (frühe 2.6) | Warteschlange je Priorität mit Bitmaske | Bitmaske: gleiche Kosten bei jeder Zahl von Threads |
+| Sperren in Programmen | Futex | Critical Section | Kernelaufruf nur, wenn wirklich jemand wartet |
+| Uhrzeit und ähnliche Abfragen | vDSO | gemeinsame Nur-Lese-Seite | Nur-Lese-Seite in jedem Prozess, ohne Kernelaufruf |
+| Kernelaufruf | Weiche in der vDSO: SYSENTER oder INT | ebenso seit XP | eine Weiche, beim Start gewählt |
+| Leerlauf | `NO_HZ`, Takt nur bei Bedarf | seit Windows 8 ebenso, Termine bündeln seit 7 | von Anfang an ohne festen Takt im Leerlauf, Termine bündeln |
+| Zeichenaufträge | X11: Puffer in Xlib, Bilder über MIT-SHM | GDI-Stapel je Thread | Stapel je Thread, Bilder über gemeinsamen Speicher |
+| Verdeckte Fenster | X11: Expose, Zwischenbild nur wahlweise | bis XP `WM_PAINT` mit Ausschnitt | wie oben: kein eigenes Bild als Vorgabe |
+| Subsysteme bei Bedarf | Dienststart beim ersten Zugriff (inetd) | OS/2 und POSIX erst beim ersten Programm | wie NT |
+| CPU-Varianten | Befehle beim Start einsetzen (`alternatives`) | eigene HAL und Kernel je Rechnerart | wenige Stellen beim Start festlegen, keine Abfrage im laufenden Weg |
+
+**WOW, beim Entwurf zu entscheiden:** NT startet Win16-Programme in der
+Vorgabe **gemeinsam** in einem Prozess und nur auf Wunsch getrennt
+(`START /SEPARATE`). Das spart RAM, dafür reißt ein Absturz die anderen
+Win16-Programme mit. Der Fahrplan sieht bisher eigene Prozesse vor; mit
+geteiltem Code könnte das bezahlbar sein. Erst messen, dann die Vorgabe
+wählen.
+
 ## Schichten der Programmierschnittstellen
 
 Entscheidung des Nutzers (19.12.2026, „So machen wir es“):
