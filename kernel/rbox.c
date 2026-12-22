@@ -148,16 +148,20 @@ static void rv_take(unsigned hi)            /* freie Einheiten festhalten */
         }
 }
 
-static unsigned rv_move(unsigned s, unsigned k)  /* Block s, k Einheiten   */
+/* Block s mit k Einheiten umziehen, in Stuecken zu 32 KB: die Grafik-
+   sicherung der GUI hat 259 (256 Farben) bzw. 603 Einheiten, k * MEM_UNIT
+   lief ueber 64 KB - auf dem 286 #GP, in QEMU still falsch kopiert */
+static unsigned rv_move(unsigned s, unsigned k)
 {
-    unsigned nu = mem_alloc(k);
+    unsigned nu = mem_alloc(k), o, n;
     if (!nu)
         return 0;
-    scratch_map((unsigned long)s << 8, k * MEM_UNIT - 1);
-    scratch2_map((unsigned long)nu << 8, k * MEM_UNIT - 1);
-    far_copy(SCRATCH2, 0, SCRATCH, 0, k >= 128 ? 0x8000 : k * MEM_UNIT);
-    if (k > 128)
-        far_copy(SCRATCH2, 0x8000, SCRATCH, 0x8000, (k - 128) * MEM_UNIT);
+    for (o = 0; o < k; o += n) {
+        n = k - o > 128 ? 128 : k - o;
+        scratch_map((unsigned long)(s + o) << 8, n * MEM_UNIT - 1);
+        scratch2_map((unsigned long)(nu + o) << 8, n * MEM_UNIT - 1);
+        far_copy(SCRATCH2, 0, SCRATCH, 0, n * MEM_UNIT);
+    }
     return nu;
 }
 
@@ -168,6 +172,28 @@ static void rv_base(struct desc __far *d, unsigned nu)
 }
 
 
+/* Alias-Eintraege (D_ALIAS) aller Programme auf den Block s mitnehmen */
+static void rv_alias(unsigned s, unsigned k, unsigned nu)
+{
+    unsigned b;
+    int t, i;
+    struct desc __far *d;
+
+    for (t = 0; t < NTASK; t++) {
+        if (task[t].state == T_FREE)
+            continue;
+        for (i = LDT_FIRST_FREE; i < NLDT; i++) {
+            d = LDT(t, i);
+            b = (d->base_lo >> 8) | ((unsigned)d->base_hi << 8);
+            if ((d->rsv & D_ALIAS) && b >= s && b < s + k) {
+                b = b - s + nu;
+                d->base_lo = (d->base_lo & 0xFF) | (b << 8);
+                d->base_hi = (unsigned char)(b >> 8);
+            }
+        }
+    }
+}
+
 /* Sitzungspuffer (Text, Vollbild-Sicherung, Grafik-Sicherung) umziehen:
    der Kernel rechnet ihre Adresse jedesmal aus ses[], nur die Alias-
    Deskriptoren (VioGetBuf, Grafik im Hintergrund) zeigen fest hinein -
@@ -175,27 +201,13 @@ static void rv_base(struct desc __far *d, unsigned nu)
    schreiben. */
 static unsigned rv_buf(unsigned s, unsigned k, unsigned hi)
 {
-    unsigned nu, f, b;
-    int t, i;
-    struct desc __far *d;
+    unsigned nu, f;
 
     if (!s || s >= hi || s + k <= RB_LO)
         return s;
     f = irq_off();
     if ((nu = rv_move(s, k)) != 0) {
-        for (t = 0; t < NTASK; t++) {
-            if (task[t].state == T_FREE)
-                continue;
-            for (i = LDT_FIRST_FREE; i < NLDT; i++) {
-                d = LDT(t, i);
-                b = (d->base_lo >> 8) | ((unsigned)d->base_hi << 8);
-                if ((d->rsv & D_ALIAS) && b >= s && b < s + k) {
-                    b = b - s + nu;
-                    d->base_lo = (d->base_lo & 0xFF) | (b << 8);
-                    d->base_hi = (unsigned char)(b >> 8);
-                }
-            }
-        }
+        rv_alias(s, k, nu);
         mem_free(s, k);
         s = nu;
     }
@@ -253,6 +265,7 @@ static void rb_vacate(unsigned hi)
             if (s >= hi || s + k <= RB_LO || !(nu = rv_move(s, k)))
                 continue;
             rv_base(d, nu);
+            rv_alias(s, k, nu);             /* Win16: Alias-Selektoren   */
             if (i == 1)
                 task[t].img_unit = nu;
             mem_free(s, k);
