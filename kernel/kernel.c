@@ -5995,7 +5995,8 @@ int __far blk_cmd(int dev, unsigned char cmd, unsigned char fn, unsigned long a,
     struct drv_req *r;
     int st;
     drv_lock(DLB(dev));
-    r = DRQB(dev);
+    lc_dev = -1;                        /* Antwort ueberschreibt DMABUF: */
+    r = DRQB(dev);                      /* der Sektor darin gilt nicht mehr */
     r->cmd = cmd;
     r->unit = blk[dev].unit;
     r->status = DRV_ERR_CMD;
