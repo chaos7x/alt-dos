@@ -61,6 +61,7 @@ static WORD fmt_ok(const PCMWAVEFORMAT FAR *f)
     return 0;
 }
 WORD mm_fmtchk(const PCMWAVEFORMAT FAR *f) { return fmt_ok(f); }
+static BYTE thr_on;                     /* 1 = Tonthread laeuft          */
 static int st_open(const PCMWAVEFORMAT FAR *f, BYTE who)
 {
     static struct fapi_audfmt af;
@@ -79,7 +80,11 @@ static int st_open(const PCMWAVEFORMAT FAR *f, BYTE who)
     seg = (WORD)(S->bps >> 5);
     if (seg < 512) seg = 512;
     if (seg > 8192) seg = 8192;
-    big = who == 2 && seg < 4096;
+    /* ohne Tonthread (5.x hat keine Threads) fuettert nur die Haupt-
+       schleife nach: MCI waveaudio und AVI-Ton dann ebenso gross, sonst
+       lief der Vorrat beim Dekodieren eines Bildes leer, der Ton stockte
+       und die Uhr des Videos mit ihm (286 in 86Box: 2 s in 13 s) */
+    big = (who == 2 || (who >= 3 && thr_on != 1)) && seg < 4096;
     if (big)
         seg = 4096;
     af.bits = (BYTE)f->wBitsPerSample | (big ? 0 : AUD_SMALL);
@@ -560,7 +565,6 @@ WORD API waveInGetErrorText(WORD e, LPSTR buf, WORD n) { return mm_errtext(e, bu
    Zusammenhang des Programms. Kein Puffer in der Schlange: die Daten
    gehen verloren (wie bei Windows). Waehrend der Aufnahme ist keine
    Wiedergabe zu hoeren (der Kernel laesst sie stumm weiterlaufen). */
-static BYTE thr_on;
 #define WI_BUF  4096
 #ifndef THR_STK
 #define THR_STK 2048
