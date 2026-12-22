@@ -185,6 +185,10 @@ Feature-Abschluss der 16-Bit-Linie.** Dazu gehören:
   (`MGA.SYS`, `W32.SYS`, `CIRRUS.SYS`) – und **vor dem Umbau das Tempo
   messen**; gebaut wird nur, wenn es mit Beschleuniger stimmt. Siehe
   „Schnellere Videoausgabe“ oben und `docs/OPTIMIERUNG.md` A9.
+  **Gemessen 22.12.2026**: Die Kopie auf die Karte kostet nur rund 10 %
+  der Zeichenzeit, Lesen von der Karte ist 8- bis 11-mal langsamer als
+  aus dem Hauptspeicher. Empfehlung: nicht bauen (`docs/OPTIMIERUNG.md`
+  „A9: Messung“); Entscheidung des Nutzers steht aus.
 - **SDK, DDK und Programmierdoku** (Entscheidung des Nutzers,
   22.12.2026: Konzept jetzt, Paket zur 6.7): Schnittstellen aufräumen,
   Paket mit Beispielen und Treibervorlagen, Referenz für FAPI und GUI –
