@@ -865,35 +865,177 @@ __I4M:
         pop     si
         retf
 
-; vorzeichenlos: Schieben und Abziehen, 32 Runden
+; vorzeichenlos. Bis 22.12.2026 Schieben und Abziehen in 32 Runden; der
+; 286 hat aber DIV 32/16: Teiler bis FFFFh in ein bzw. zwei Schritten,
+; groessere (Quotient passt dann in 16 Bit) mit beidseits gekuerztem
+; Naeherungswert, der hoechstens um 1 zu gross ist
 udiv32:                                 ; DX:AX / CX:BX (nah)
-        push    si
+        or      cx, cx
+        jnz     .gr
+        cmp     dx, bx
+        jae     .zwei
+        div     bx                      ; Quotient passt in 16 Bit
+        mov     bx, dx
+        xor     dx, dx
+        ret
+.zwei:  or      bx, bx
+        jz      .null
+        push    ax
+        mov     ax, dx
+        xor     dx, dx
+        div     bx
+        mov     cx, ax                  ; Quotient oben
+        pop     ax
+        div     bx
+        mov     bx, dx
+        mov     dx, cx
+        xor     cx, cx
+        ret
+.null:  mov     bx, ax                  ; Teiler 0 wie bisher: FFFFFFFFh,
+        mov     cx, dx                  ; Rest = Dividend
+        mov     ax, 0FFFFh
+        mov     dx, ax
+        ret
+.gr:    push    si
         push    di
         push    bp
-        xor     si, si                  ; Rest SI:DI
-        xor     di, di
-        mov     bp, 32
-.l:     shl     ax, 1
-        rcl     dx, 1
-        rcl     di, 1
-        rcl     si, 1
-        cmp     si, cx
-        jb      .n
-        ja      .s
-        cmp     di, bx
-        jb      .n
-.s:     sub     di, bx
-        sbb     si, cx
-        inc     ax
-.n:     dec     bp
-        jnz     .l
-        mov     bx, di
-        mov     cx, si
+        push    dx
+        push    ax
+        mov     si, bx                  ; Teiler DI:SI
+        mov     di, cx
+.k:     shr     dx, 1                   ; kuerzen, bis er in BX passt
+        rcr     ax, 1
+        shr     cx, 1
+        rcr     bx, 1
+        or      cx, cx
+        jnz     .k
+        div     bx
+        mov     bp, ax                  ; Naeherung q oder q + 1
+        mul     di
+        mov     cx, ax
+        mov     bx, dx                  ; ungleich 0: Produkt zu gross
+        mov     ax, bp
+        mul     si
+        add     dx, cx
+        adc     bx, 0
+        mov     cx, ax                  ; Produkt DX:CX
+        or      bx, bx                  ; POP laesst die Flags stehen
+        pop     ax
+        pop     bx                      ; BX:AX = Dividend
+        jnz     .zu
+        cmp     dx, bx
+        jb      .ok
+        ja      .zu
+        cmp     cx, ax
+        jbe     .ok
+.zu:    dec     bp
+        sub     cx, si
+        sbb     dx, di
+.ok:    sub     ax, cx                  ; Rest
+        sbb     bx, dx
+        mov     cx, bx
+        mov     bx, ax
+        mov     ax, bp
+        xor     dx, dx
         pop     bp
         pop     di
         pop     si
         ret
 
+; a * b / c gerundet mit 64-Bit-Zwischenwert (ttint.c muldiv), alle ohne
+; Vorzeichen: DX:AX = a, CX:BX = b, DI:SI = c (nicht 0) -> DX:AX,
+; Ueberlauf 7FFFFFFFh. In C (32 Runden) kostete das die Haelfte der Zeit
+; beim Rastern einer TrueType-Schrift (286/25, 22.12.2026)
+global umd286_
+umd286_:
+        push    bp
+        mov     bp, sp
+        push    bx                      ; -2  b unten
+        push    cx                      ; -4  b oben
+        push    si                      ; -6  c unten
+        push    di                      ; -8  c oben
+        push    ax                      ; -10 a unten
+        push    dx                      ; -12 a oben
+        mul     bx
+        push    ax                      ; -14 Produkt: CX:DI:SI:[-14]
+        mov     si, dx
+        xor     di, di
+        xor     cx, cx
+        mov     ax, [bp-12]
+        or      ax, ax
+        jz      .a0
+        mul     bx
+        add     si, ax
+        adc     di, dx
+.a0:    mov     ax, [bp-4]
+        or      ax, ax
+        jz      .b0
+        mul     word [bp-10]
+        add     si, ax
+        adc     di, dx
+        adc     cx, 0
+        mov     ax, [bp-4]
+        mul     word [bp-12]
+        add     di, ax
+        adc     cx, dx
+.b0:    mov     dx, [bp-8]              ; + c / 2
+        mov     ax, [bp-6]
+        shr     dx, 1
+        rcr     ax, 1
+        add     [bp-14], ax
+        adc     si, dx
+        adc     di, 0
+        adc     cx, 0
+        cmp     cx, [bp-8]              ; obere Haelfte >= c: Ueberlauf
+        ja      .ov
+        jb      .c
+        cmp     di, [bp-6]
+        jae     .ov
+.c:     mov     bx, [bp-6]
+        cmp     word [bp-8], 1
+        jae     .gr
+        mov     dx, di                  ; c bis FFFFh: zwei DIV
+        mov     ax, si
+        div     bx
+        mov     cx, ax
+        mov     ax, [bp-14]
+        div     bx
+        mov     dx, cx
+.e:     lea     sp, [bp-8]
+        pop     di
+        pop     si
+        pop     cx
+        pop     bx
+        pop     bp
+        retf
+.ov:    mov     ax, 0FFFFh
+        mov     dx, 7FFFh
+        jmp     .e
+.gr:    ja      .bit
+        or      bx, bx
+        jnz     .bit
+        mov     dx, di                  ; c = 10000h (16.16): Worte nehmen
+        mov     ax, si
+        jmp     .e
+.bit:   mov     ax, [bp-14]             ; selten: 32 Runden
+        mov     bx, 32
+.l:     shl     ax, 1
+        rcl     si, 1
+        rcl     di, 1
+        rcl     cx, 1
+        jc      .s
+        cmp     cx, [bp-8]
+        jb      .n
+        ja      .s
+        cmp     di, [bp-6]
+        jb      .n
+.s:     sub     di, [bp-6]
+        sbb     cx, [bp-8]
+        inc     ax
+.n:     dec     bx
+        jnz     .l
+        mov     dx, si
+        jmp     .e
 %endif
 
 __U4D:

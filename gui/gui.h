@@ -72,7 +72,7 @@ long  call16f(void FAR *fn, WORD ds, WORD nw, const WORD FAR *w);   /* gsrv.c */
 /* gsrv.c: eigene FX-Programme (docs/GUI-NATIV.md) */
 void srv_init(void);
 void srv_poll(void);
-void srv_idle(void);
+void srv_idle(int ran);
 int  srv_pending(void);
 int  px_waiting(int t);
 int  px_ready(int t);

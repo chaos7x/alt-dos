@@ -549,18 +549,36 @@ void srv_poll(void)
 }
 
 /* Statt DosSleep(10) in der Hauptschleife: auf die Schlange warten - ein
-   Aufruf eines Kunden weckt sofort (sonst kostete jeder Umlauf bis 10 ms) */
-void srv_idle(void)
+   Aufruf eines Kunden weckt sofort (sonst kostete jeder Umlauf bis 10 ms).
+   ran: im Umlauf lief ein Programm - dann nicht warten, nur andere
+   Prozesse vorlassen; ein Programm, das neben der Arbeit PeekMessage ruft,
+   stand sonst je Aufruf 5 ms (22.12.2026). Einmal je Sekunde doch: im
+   Leerlauf schreibt der Kernel den Platten-Cache. */
+void srv_idle(int ran)
 {
+    static WORD last;
+    WORD now;
+    if (ran) {
+        now = (WORD)DosQTicks();
+        if ((WORD)(now - last) >= 18) {
+            last = now;
+            ran = 0;
+        }
+    }
     if (srv_hq == 0xFFFF) {
-        DosSleep(10);
+        if (ran)
+            DosYield();
+        else
+            DosSleep(10);
         return;
     }
     fmemset((void FAR *)&sq, 0, sizeof(sq));
     sq.hq = srv_hq;
-    sq.ms = 10;
+    sq.ms = ran ? 0 : 10;
     if (!DosQueue(QUEUE_READ, &sq, 0))
         srv_route();
+    else if (ran)
+        DosYield();
 }
 
 /* Gestartetes FX-Programm hat noch nicht angeklopft (10 s) */

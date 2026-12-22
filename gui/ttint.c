@@ -139,54 +139,26 @@ static long odist(struct zs FAR *a, WORD p, struct zs FAR *b, WORD q)
 }
 
 /* ---- Rechnen ------------------------------------------------------------ */
+/* MUL/DIV mit 64-Bit-Zwischenwert in gcrt.asm, je eine Fassung fuer den
+   386 (6.6) und den 286 (22.12.2026) - die fruehere C-Fassung kostete im
+   Interpreter den Grossteil der Rechenzeit */
+DWORD umd(DWORD a, DWORD b, DWORD c);
 #ifdef CPU386
-/* 386-Fassung in gcrt.asm (6.6): MUL/DIV mit 64-Bit-Zwischenwert - die
-   C-Fassung unten kostete im Interpreter den Grossteil der Rechenzeit */
-DWORD umd386(DWORD a, DWORD b, DWORD c);
-#pragma aux umd386 "umd386_" far parm [dx ax] [cx bx] [di si] value [dx ax] modify exact [ax dx]
+#pragma aux umd "umd386_" far parm [dx ax] [cx bx] [di si] value [dx ax] modify exact [ax dx]
+#else
+#pragma aux umd "umd286_" far parm [dx ax] [cx bx] [di si] value [dx ax] modify exact [ax dx]
 #endif
 /* a * b / c mit 64-Bit-Zwischenwert, gerundet */
 static long muldiv(long a, long b, long c)
 {
     int neg = 0;
-    DWORD ua, ub, uc, q;
-#ifndef CPU386
-    DWORD lo, hi, p0, p1, p2, p3, t, r;
-    WORD k;
-#endif
+    DWORD q;
     if (a < 0) { a = -a; neg ^= 1; }
     if (b < 0) { b = -b; neg ^= 1; }
     if (c < 0) { c = -c; neg ^= 1; }
     if (!c)
         return neg ? -0x7FFFFFFFL : 0x7FFFFFFFL;
-    ua = a; ub = b; uc = c;
-#ifdef CPU386
-    q = umd386(ua, ub, uc);
-#else
-    if (ua < 0xB504UL && ub < 0xB504UL) {       /* passt in 32 Bit      */
-        q = (ua * ub + uc / 2) / uc;
-        return neg ? -(long)q : (long)q;
-    }
-    p0 = (ua & 0xFFFF) * (ub & 0xFFFF);
-    p1 = (ua & 0xFFFF) * (ub >> 16);
-    p2 = (ua >> 16) * (ub & 0xFFFF);
-    p3 = (ua >> 16) * (ub >> 16);
-    lo = p0;
-    hi = p3;
-    t = p1 << 16; lo += t; if (lo < t) hi++; hi += p1 >> 16;
-    t = p2 << 16; lo += t; if (lo < t) hi++; hi += p2 >> 16;
-    t = uc / 2; lo += t; if (lo < t) hi++;
-    if (hi >= uc)
-        return neg ? -0x7FFFFFFFL : 0x7FFFFFFFL;
-    r = hi; q = 0;
-    for (k = 0; k < 32; k++) {                  /* 64 / 32 bitweise     */
-        int top = (r & 0x80000000UL) != 0;
-        r = r << 1 | lo >> 31;
-        lo <<= 1;
-        q <<= 1;
-        if (top || r >= uc) { r -= uc; q |= 1; }
-    }
-#endif
+    q = umd(a, b, c);
     return neg ? -(long)q : (long)q;
 }
 

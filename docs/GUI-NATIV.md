@@ -989,6 +989,15 @@ drei behobenen Fehler. Offen: Laden eines Programms (~0,25 s), Neuzeichnen
 nach dem Schließen (Symbole über BitBlt), 4 Ebenen im Schattenbild statt
 Latches der Karte.
 
+Nachtrag 22.12.2026 (6.7 und 5.x, `docs/OPTIMIERUNG.md` B13): Text
+zeichnet `text_run` (`gui/gdi.c`) für alle Wege – bei 16 Farben direkt
+entsteht die ganze Zeile erst im Speicher (`tx_put`, Puffer hinter `W78_OFF`
+in `rb_sel`) und geht dann Zeile für Zeile auf die Karte, bei 256 Farben
+über die Vierertabelle `g8t`. BitBlt vom Bildschirm auf den Bildschirm
+läuft mit SRCCOPY immer über `gdi_move`. `srv_idle(ran)` wartet nur, wenn
+im Umlauf kein Programm lief, und einmal je Sekunde trotzdem (Platten-Cache
+im Leerlauf). Messung 286 gegen Windows 3.1: `docs/VERSIONEN.md` auf `5.x`.
+
 ## Direkt in den Bildspeicher (6.6, 03.12.2026)
 
 Auftrag des Nutzers („direkt mit dem großen Umbau der 6.6 weitermachen“):
