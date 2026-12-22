@@ -1135,6 +1135,12 @@ doppelte Aliase nur im eigenen Task, `mciGetDeviceID` findet nur eigene
 Geräte (gui/mci.c); MEDIA.EXE erklärt MCIERR_DEVICE_OPEN
 (apps/task_media.c).
 
+(138) Oberfläche neben einem Video bedienbar (main 51cc1cd, 6.6 938c5f0,
+22.12.2026, vom Nutzer gemeldet): `av_tick` dekodiert je Durchlauf ein
+Bild und zeichnet beim Ziel bzw. alle 250 ms; `mm_pump_b(busy)` lässt
+das Video neben laufenden Programmen höchstens alle 50 ms dran
+(gui/avi.c, gui/mmsystem.c, gui/main.c, gui/gui.h).
+
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
 dorthin baut per CI das Release `vX.Y` mit `--latest=false` („neueste“
