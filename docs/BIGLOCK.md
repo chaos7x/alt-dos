@@ -274,6 +274,23 @@ unter 80 KB frei. Ergebnis: bei 3 MB mit vier Boxen (unter der
 Untergrenze 4 MB/zwei Boxen) ist schlicht zu wenig Speicher; keine
 Änderung.
 
+### Taskplatz beim Programmstart (22.12.2026)
+
+Fund: Mit `RUN=C:\CMD.EXE /C ...` blieb der Start manchmal vor der ersten
+Eingabezeile stehen (386SX 4 MB in 86Box, QEMU 16 MB bei jedem Lauf).
+`free_slot()` gab einen Platz heraus, der bis zum Ende des Ladens `T_FREE`
+blieb; das Laden schläft aber (Platte, Laufwerkssperre). Zwei gleichzeitige
+Starts bekamen denselben Platz, das zweite Programm überschrieb das erste,
+und dessen Aufrufer wartete ewig in `T_WAIT`. Möglich war das bei jedem
+gleichzeitigen Start zweier Programme, nicht nur beim Hochfahren.
+
+Jetzt vermerkt `free_slot()` den Vergebenden in `task[t].hold`
+(`SLOT_MARK`, nur solange `T_FREE`), auch für Threads; `task_create()`
+gibt den Platz bei Fehlern zurück, `task_end()`/`thread_end()` räumen auf,
+wenn der Aufrufer mitten im EXEC endet. `exec_nocon` liest `task_create()`
+aus demselben Grund vor dem Laden. Regel: globale Merker und
+„frei“-Prüfungen gelten nie über einen Plattenzugriff hinweg.
+
 ## Start des Taskwechsels (vorgemerkt 24.11.2026)
 
 Der Startpfad in `kmain` läuft ohne Tasks (`current = -1`): `klock_enter`
