@@ -2257,6 +2257,20 @@ static BYTE FAR *bpl(struct bmp FAR *b, WORD p)
 #define NKEEP 4
 static WORD bm_keep[NKEEP], bm_keepsz[NKEEP];   /* [NKEEP-1] = juengste */
 static BYTE bm_reuse;                   /* CreateCompatibleBitmap ruft    */
+/* dasselbe fuer Streifen-Bitmaps (High/True Color ueber 64 KB): die
+   Symbolleiste von Access ist bei 1024x768x32 rund 112 KB gross und
+   wurde dort weiter schwarz (vom Nutzer in 86Box gemeldet, Build 2118).
+   Zwei Plaetze, Schluessel Zeilen, Zeilenlaenge und Streifenhoehe */
+#define NKEEPB 2
+static struct { WORD sel, h, pitch; BYTE used; } __far bk_band[NKEEPB];
+static void band_del(WORD sel, BYTE used, WORD h)
+{
+    WORD FAR *v = (WORD FAR *)MKFP(sel, 0);
+    WORD p, n = (h + (1u << (used & 15)) - 1) >> (used & 15);
+    for (p = 0; p < n; p++)
+        seg_del(v[p]);
+    seg_del(sel);
+}
 static void bm_keepfree(void)           /* Speicher knapp: alle frei      */
 {
     WORD k;
@@ -2265,16 +2279,24 @@ static void bm_keepfree(void)           /* Speicher knapp: alle frei      */
             seg_del(bm_keep[k]);
             bm_keep[k] = 0;
         }
+    for (k = 0; k < NKEEPB; k++)
+        if (bk_band[k].sel) {
+            band_del(bk_band[k].sel, bk_band[k].used, bk_band[k].h);
+            bk_band[k].sel = 0;
+        }
 }
 static void bm_segfree(struct bmp FAR *b)
 {
     WORD p;
     if (ISBAND(b)) {
-        WORD FAR *v = (WORD FAR *)MKFP(b->sel, 0);
-        WORD n = (b->h + (1u << (b->used & 15)) - 1) >> (b->used & 15);
-        for (p = 0; p < n; p++)
-            seg_del(v[p]);
-        seg_del(b->sel);
+        if (bk_band[0].sel)
+            band_del(bk_band[0].sel, bk_band[0].used, bk_band[0].h);
+        fmemmove((void FAR *)&bk_band[0], (void FAR *)&bk_band[1],
+                (NKEEPB - 1) * sizeof(bk_band[0]));
+        bk_band[NKEEPB - 1].sel = b->sel;
+        bk_band[NKEEPB - 1].h = b->h;
+        bk_band[NKEEPB - 1].pitch = b->pitch;
+        bk_band[NKEEPB - 1].used = b->used;
     } else if (b->used == 2)
         for (p = 0; p < 4; p++)
             seg_del(BPS(b - bm)[p]);
@@ -2319,8 +2341,24 @@ static HGDIOBJ bm_new(WORD w, WORD h, BYTE np)
         while (((DWORD)pitch << (sh + 1)) <= 0xFFF0UL && sh < 14)
             sh++;
         n = (h + (1u << sh) - 1) >> sh;
-        if (!(bm[i].sel = seg_new(n * 2)))
-            goto fail;
+        for (k = bm_reuse ? NKEEPB : 0; k; k--)  /* juengste passende */
+            if (bk_band[k - 1].sel && bk_band[k - 1].h == h &&
+                bk_band[k - 1].pitch == pitch &&
+                bk_band[k - 1].used == (BYTE)(BM_BAND | sh))
+                break;
+        if (k) {
+            bm[i].sel = bk_band[--k].sel;       /* alter Inhalt bleibt  */
+            fmemmove((void FAR *)&bk_band[1], (void FAR *)&bk_band[0],
+                     k * sizeof(bk_band[0]));
+            bk_band[0].sel = 0;
+            bm[i].used = (BYTE)(BM_BAND | sh);
+            goto made;
+        }
+        if (!(bm[i].sel = seg_new(n * 2))) {
+            bm_keepfree();
+            if (!(bm[i].sel = seg_new(n * 2)))
+                goto fail;
+        }
         v = (WORD FAR *)MKFP(bm[i].sel, 0);
         for (k = 0; k < n; k++) {
             r = h - (k << sh);
@@ -3525,55 +3563,7 @@ HFONT API CreateFontIndirect(void FAR *lf)
 }
 /* CreateFont: hinten in GDI2_TEXT (Platz in gdi_TEXT) */
 short pal_count(WORD hp);
-short API GetObject(HGDIOBJ o, short n, void FAR *buf)
-{
-    struct gobj FAR *g;
-    if (((o & 0xFF00u) == 0x5800u || o == GetStockObject(15)) && buf && n >= 2) {
-        short c = pal_count(o);
-        if (c < 0)
-            return 0;
-        *(WORD FAR *)buf = c;
-        return 2;
-    }
-    g = optr(o);
-    if (!g || !buf)
-        return 0;
-    fmemset(buf, 0, n);
-    if (g->type == OB_BRUSH && n >= 8) {
-        *(WORD FAR *)buf = g->style;
-        *(DWORD FAR *)((char FAR *)buf + 2) = g->color;
-        if (g->style == 2 && g->width)  /* lbHatch = HS_*                */
-            ((WORD FAR *)buf)[3] = pbk[g->width - 1] - 3;
-        return 8;
-    }
-    if (g->type == OB_PEN && n >= 10) {
-        WORD FAR *w = buf;
-        w[0] = g->style; w[1] = g->width;
-        *(DWORD FAR *)(w + 3) = g->color;
-        return 10;
-    }
-    if (g->type == OB_BITMAP && n >= 14) {   /* BITMAP                */
-        struct bmp FAR *b = &bm[(WORD)g->color];
-        WORD FAR *w = buf;
-        w[0] = 0; w[1] = b->w; w[2] = b->h; w[3] = b->pitch;
-        ((BYTE FAR *)buf)[8] = b->np >= 8 ? 1 : b->np;
-        ((BYTE FAR *)buf)[9] = b->np >= 8 ? b->np : 1;
-        if (dsn)                        /* DIB-Abschnitt: bmBits         */
-            *(DWORD FAR *)(w + 5) = ds_bits(o);
-        return 14;
-    }
-    if (g->type == OB_FONT && n >= 2) {
-        if (!g->stock && lf_sel) {
-            fmemcpy(buf, LF(OI(o)), n > 50 ? 50 : n);
-            return n > 50 ? 50 : n;
-        }
-        *(WORD FAR *)buf = FONT_H;
-        if (n >= 50)
-            fstrncpy((LPSTR)buf + 18, "System", 32);
-        return n > 50 ? 50 : n;
-    }
-    return 0;
-}
+/* GetObject: hinten in GDI2_TEXT (Platz in gdi_TEXT, 22.12.2026) */
 
 DWORD API SetTextColor(HDC h, DWORD c)
 {
@@ -9192,4 +9182,55 @@ HFONT API CreateFont(short h, short w, short e, short o, short wt, BYTE it, BYTE
     if (face)
         fstrncpy((LPSTR)(l + 18), face, 32);
     return CreateFontIndirect((void FAR *)l);
+}
+
+/* aus gdi_TEXT hierher (Platz, 22.12.2026) */
+short API GetObject(HGDIOBJ o, short n, void FAR *buf)
+{
+    struct gobj FAR *g;
+    if (((o & 0xFF00u) == 0x5800u || o == GetStockObject(15)) && buf && n >= 2) {
+        short c = pal_count(o);
+        if (c < 0)
+            return 0;
+        *(WORD FAR *)buf = c;
+        return 2;
+    }
+    g = optr(o);
+    if (!g || !buf)
+        return 0;
+    fmemset(buf, 0, n);
+    if (g->type == OB_BRUSH && n >= 8) {
+        *(WORD FAR *)buf = g->style;
+        *(DWORD FAR *)((char FAR *)buf + 2) = g->color;
+        if (g->style == 2 && g->width)  /* lbHatch = HS_*                */
+            ((WORD FAR *)buf)[3] = pbk[g->width - 1] - 3;
+        return 8;
+    }
+    if (g->type == OB_PEN && n >= 10) {
+        WORD FAR *w = buf;
+        w[0] = g->style; w[1] = g->width;
+        *(DWORD FAR *)(w + 3) = g->color;
+        return 10;
+    }
+    if (g->type == OB_BITMAP && n >= 14) {   /* BITMAP                */
+        struct bmp FAR *b = &bm[(WORD)g->color];
+        WORD FAR *w = buf;
+        w[0] = 0; w[1] = b->w; w[2] = b->h; w[3] = b->pitch;
+        ((BYTE FAR *)buf)[8] = b->np >= 8 ? 1 : b->np;
+        ((BYTE FAR *)buf)[9] = b->np >= 8 ? b->np : 1;
+        if (dsn)                        /* DIB-Abschnitt: bmBits         */
+            *(DWORD FAR *)(w + 5) = ds_bits(o);
+        return 14;
+    }
+    if (g->type == OB_FONT && n >= 2) {
+        if (!g->stock && lf_sel) {
+            fmemcpy(buf, LF(OI(o)), n > 50 ? 50 : n);
+            return n > 50 ? 50 : n;
+        }
+        *(WORD FAR *)buf = FONT_H;
+        if (n >= 50)
+            fstrncpy((LPSTR)buf + 18, "System", 32);
+        return n > 50 ? 50 : n;
+    }
+    return 0;
 }

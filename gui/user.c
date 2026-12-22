@@ -315,7 +315,10 @@ void clip_window(HWND h, int client, struct clip FAR *c)
                 clip_sub(c, &o->wr);
         }
         p = q;
-        if (!p->visible) {
+        /* Kinder eines Fensters als Symbol sind nicht zu sehen (wie
+           Windows); sie liegen noch, um die Lage des Symbols verschoben,
+           unter ihm (22.12.2026) */
+        if (!p->visible || (p->style & WS_MINIMIZE)) {
             c->n = 0;
             return;
         }
@@ -335,8 +338,11 @@ void clip_window(HWND h, int client, struct clip FAR *c)
        zeichnen sich selbst (vorher fuellte z. B. die Shell den Hinter-
        grund von Rahmen, MDI-Client und Gruppe uebereinander). Wird die
        Liste zu lang, bleibt es beim alten Bereich (lieber doppelt als
-       Loecher - clip_sub laesst sonst Stuecke fallen). */
-    if ((w->style & WS_CLIPCHILDREN) && c->n) {
+       Loecher - clip_sub laesst sonst Stuecke fallen). Nicht als Symbol:
+       die Kinder sind dann unsichtbar, liegen aber noch unter dem Symbol
+       (Access 2.0: Leistenhalter schnitt die Beschriftung weg, dort blieb
+       die alte Statuszeile stehen; 86Box, 22.12.2026) */
+    if ((w->style & WS_CLIPCHILDREN) && c->n && !(w->style & WS_MINIMIZE)) {
         struct clip k;
         short j;
         HWND me = HW(w - ww);
