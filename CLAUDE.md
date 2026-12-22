@@ -1107,6 +1107,12 @@ Warten `klock` abgibt; load_image teilt den Code, bevor es für die Daten
 schläft (Benutzer kann enden, `code_pin`), und hält SCRATCH über den
 Schlaf. d5d865a1 (XMS/EMS mit Auslagerung) betrifft nur die Box auf 6.x.
 
+(135) PROGMAN merkt die normale Lage der Gruppen laufend (main 63a62808,
+22.12.2026, vom Nutzer gemeldet): `grp_rect()` bei WM_SIZE/WM_MOVE,
+Zustand 2 = vergrößert; vorher verlor eine Gruppe, die beim Sichern
+Symbol war, ihre Größe. Nur apps/task_progman.c, mit (108). Prüfen:
+Nebeneinander, Gruppe zum Symbol, Herunterfahren, PROGRAMM.INI.
+
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
 dorthin baut per CI das Release `vX.Y` mit `--latest=false` („neueste“
