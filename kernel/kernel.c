@@ -62,7 +62,7 @@ extern unsigned short isr_table[48];
 extern unsigned short mem_conv_kb, mem_ext_kb;   /* vom BIOS, im Real Mode */
 extern unsigned char cpu_386, bios_date[9], bios_model, vga_ok;
 extern unsigned short fpu_ok, bios_equip, bios_ports[7];
-static void sys_info(struct fapi_sysinfo __far *si);
+static void sys_info(struct fapi_sysinfo __far *si, unsigned kurz);
 extern unsigned char bios_hdcount, bios_fdpt[32];    /* INT 41h/46h vom Start (IDE.SYS) */
 extern unsigned char  a20_ok;                     /* im Real Mode geprueft  */
 extern unsigned short fapi_dx;                    /* viertes FAPI-Argument  */
@@ -535,8 +535,9 @@ static void ldt_init(void)
 static unsigned ldt_free(int t)
 {
     unsigned idx;
-    for (idx = LDT_FIRST_FREE; idx < NLDT; idx++)
-        if (LDT(t, idx)->access == 0 && !NE_SH(idx))
+    struct desc __far *e = LDT(t, LDT_FIRST_FREE);
+    for (idx = LDT_FIRST_FREE; idx < NLDT; idx++, e++)
+        if (e->access == 0 && !NE_SH(idx))
             break;
     return idx;
 }
@@ -3651,7 +3652,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
     case FAPI_SYSINFO:
         if (!user_ok(usel, a1, sizeof(struct fapi_sysinfo), 1))
             return FAPI_ERROR;
-        sys_info(MK_FP(usel, a1));
+        sys_info(MK_FP(usel, a1), a2 == 1);    /* a2 = 1: ohne BIOS-Texte   */
         return 0;
 
     case FAPI_SUBST: {                          /* SUBST X: Pfad / X: /D */
@@ -4743,7 +4744,7 @@ static const char *drv_name(int d)
 }
 
 static char rom_names[129];             /* 1 = gelesen, BIOS, Grafik-BIOS */
-static void sys_info(struct fapi_sysinfo __far *si)
+static void sys_info(struct fapi_sysinfo __far *si, unsigned kurz)
 {
     unsigned i, k;
     si->cpu = cpu_386 ? 3 : 2;
@@ -4766,7 +4767,7 @@ static void sys_info(struct fapi_sysinfo __far *si)
     si->kernel_kb = (unsigned)((KDATA_LIN + kdata_size - KCODE_LIN + 1023) >> 10);
     si->irq_used = ~pic_mask & ~4u;         /* ohne Kaskade               */
     si->uptime_s = uptime_s;
-    if (!rom_names[0]) {                /* ROM nur einmal absuchen (0,6 s */
+    if (!rom_names[0] && !kurz) {       /* ROM nur einmal absuchen (0,6 s */
         rom_str(0xF0000UL, 0xFFFF, rom_names + 1, 64);      /* 286/25)   */
         rom_str(0xC0000UL, 0x0800, rom_names + 65, 64);
         rom_names[0] = 1;

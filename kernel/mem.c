@@ -35,6 +35,11 @@ unsigned skip_ff(const unsigned char __far *p, unsigned n);
 #pragma aux skip_ff = "mov al,0FFh" "cld" "repe scasb" "je l1" "inc cx" "l1:" \
     parm [es di] [cx] value [cx] modify [ax di];
 
+/* ebenso: erstes Byte gleich 0 (acht freie Einheiten) */
+unsigned skip_used(const unsigned char __far *p, unsigned n);
+#pragma aux skip_used = "xor al,al" "cld" "repne scasb" "jne l1" "inc cx" "l1:" \
+    parm [es di] [cx] value [cx] modify [ax di];
+
 /* n Einheiten ab u als belegt eintragen (waren alle frei) */
 static void take_range(unsigned u, unsigned n)
 {
@@ -100,6 +105,24 @@ static unsigned try_range(unsigned units, unsigned from, unsigned to)
     unsigned char b;
 
     while (u < to && u >= from) {       /* u >= from: Ueberlauf bei 16 MB */
+        if (run == 0 && units >= 15 && (u & 7) == 0 && u > from) {
+            /* 15 Einheiten am Stueck enthalten ein ganz freies Byte:
+               dorthin springen, dann die freien Bits davor mitnehmen  */
+            k = ((to - 1) >> 3) - (u >> 3) + 1;
+            k = skip_used(bitmap + (u >> 3), k);
+            if (k == 0)
+                return 0;
+            u = (((to - 1) >> 3) + 1 - k) << 3;
+            while (u > from && !USED(u - 1))
+                u--;
+            start = u;
+            while (u & 7) {
+                u++;
+                run++;
+            }
+            if (run == 0)
+                start = u;
+        }
         if ((u & 7) == 0) {
             b = bitmap[u >> 3];
             if (b == 0xFF) {            /* belegte Bytes ueberspringen   */

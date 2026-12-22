@@ -169,6 +169,31 @@ static unsigned next_cluster(int d, unsigned c)
     return valid(&vol[d], val) ? val : FAT_END;
 }
 
+/* n Schritte in der Kette weiter; bei FAT16 innerhalb eines FAT-Sektors
+   ohne Umweg ueber next_cluster (Programme laden heisst vor allem:
+   Dateizeiger kreuz und quer, auf dem 286 ein Viertel der Startzeit) */
+static unsigned fat_walk(int d, unsigned c, unsigned n)
+{
+    struct volume *v = &vol[d];
+    unsigned top = v->clusters + 2, s;
+    while (n) {
+        if (!valid(v, c))
+            return FAT_END;
+        if (!v->fat16) {
+            c = next_cluster(d, c);
+            n--;
+            continue;
+        }
+        s = c >> 8;
+        if (fat_load(d, s))
+            return FAT_END;
+        do {
+            c = ((unsigned *)fcache)[c & 255];
+        } while (--n && (c >> 8) == s && c >= 2 && c < top);
+    }
+    return valid(v, c) ? c : FAT_END;
+}
+
 static void fat_set(int d, unsigned c, unsigned val)
 {
     struct volume *v = &vol[d];
@@ -1057,7 +1082,7 @@ static int __far fat_read(struct ifs_file __far *f, unsigned long pos, unsigned 
 {
     int d = f->drive;
     struct volume *v = &vol[d];
-    unsigned csz = (unsigned)v->spc * 512, c, so, b, n, ra, done = 0;
+    unsigned csz = (unsigned)v->spc * 512, c, so, b, n, ra, done = 0, kend = 0, k;
     unsigned long cpos;
 
     if (pos >= f->size)
@@ -1072,11 +1097,16 @@ static int __far fat_read(struct ifs_file __far *f, unsigned long pos, unsigned 
         c = f->first;
         cpos = 0;
     }
-    while (pos - cpos >= csz) {                 /* zum Cluster vorlaufen */
+    if (pos - cpos >= csz) {                    /* zum Cluster vorlaufen */
+        unsigned long s = pos - cpos;
+        unsigned sh = 9;
+        for (b = v->spc; b > 1; b >>= 1)
+            sh++;
+        n = (unsigned)(s >> sh);
+        c = fat_walk(d, c, n);
+        cpos += (unsigned long)n << sh;
         if (!valid(v, c))
             return -1;
-        c = next_cluster(d, c);
-        cpos += csz;
     }
     while (done < len) {
         if (!valid(v, c))
@@ -1088,9 +1118,14 @@ static int __far fat_read(struct ifs_file __far *f, unsigned long pos, unsigned 
         ra = (unsigned)(csz - so + 511) >> 9;   /* voraus bis Clusterende */
         if (ra < 16 && len - done > csz - so) { /* und ueber folgende Cluster
                                                    am Stueck (main 8530906) */
-            unsigned k = c;
             unsigned need = (unsigned)((b + (unsigned long)(len - done) + 511) >> 9);
-            while (ra < need && ra < 16 && next_cluster(d, k) == k + 1) {
+            k = c;
+            while (ra < need && ra < 16) {
+                if (k >= kend) {                /* k..kend hintereinander */
+                    if (next_cluster(d, k) != k + 1)
+                        break;
+                    kend = k + 1;
+                }
                 k++;
                 ra += v->spc;
             }
@@ -1104,7 +1139,10 @@ static int __far fat_read(struct ifs_file __far *f, unsigned long pos, unsigned 
         done += n;
         pos  += n;
         if (pos - cpos >= csz) {
-            c = next_cluster(d, c);
+            k = next_cluster(d, c);
+            if (k != c + 1)
+                kend = 0;                       /* neues Stueck         */
+            c = k;
             cpos += csz;
         }
     }
