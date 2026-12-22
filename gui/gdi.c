@@ -5550,6 +5550,7 @@ static int s8_alloc(void)
    zaehlt nicht - mit ihr pendelten auf dem 286 mit 4 MB und
    PROTECTONLY=NO die Segmente, die Oberflaeche war kaum bedienbar,
    22.12.2026). Sonst 16 Farben direkt, ohne Schattenbild. 1 = Platz */
+#ifndef CPU386  /* nur 5.x, siehe gdi_setup (gdi.c ist auf 6.x voll) */
 #define GUI_ROOM_KB 768
 static struct fapi_meminfo rm_mi;
 static struct fapi_cacheinfo rm_ci;
@@ -5568,6 +5569,7 @@ static int gdi_room(DWORD bytes)
     return kb >= need + GUI_ROOM_KB;
 }
 void gdi_logmem(void) { gdi_room(0); }    /* main.c: nach dem Start ins GUI.LOG */
+#endif
 
 /* Grafikmodus einstellen: want = Bit je Punkt (4 = 16 Farben, 8 = 256,
    16 = High Color) oder 0 (wie bisher: 256 ueber VIO_SVGA8, sonst 16),

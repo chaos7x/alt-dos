@@ -386,7 +386,7 @@ void gui_main(void)
     /* Kein Speicher fuer die Shell: das Schattenbild (256 Farben/High
        Color, bei 800x600 rund 470 KB) abgeben und mit 640x480 und 16
        Farben (direkt, ohne Schattenbild) noch einmal versuchen - auf dem
-       286 mit 4 MB und PROTECTONLY=NO fehlte genau das (22.12.2026) */
+       286 mit 4 MB und PROTECTONLY=NO fehlte genau das (5.6, 22.12.2026) */
     if (t != 0 && t != EXEC_ERR_NOTFOUND && gdi_bpp() != 4 && !gdi_mode(4, 640, 480)) {
         static const char __far s_lm[] = "Start: zu wenig Speicher, jetzt 640x480 mit 16 Farben, Fehler (hex) ";
         glogfn(s_lm, t);
@@ -397,9 +397,14 @@ void gui_main(void)
     if (t != 0) {
         gdi_done();
         if (t == EXEC_ERR_NOMEM)
+#ifdef CPU386
+            puts("GUI: zu wenig Arbeitsspeicher f\x81r die Shell. Abhilfe: Auslagerungsdatei\r\n"
+                 "(SWAPPATH= in CONFIG.SYS), siehe GUI.LOG\r\n");
+#else
             puts("GUI: zu wenig Arbeitsspeicher f\x81r die Shell. Abhilfe: Auslagerungsdatei\r\n"
                  "(SWAPPATH= in CONFIG.SYS) oder PROTECTONLY=YES (gibt die 640 KB der\r\n"
                  "DOS-Box frei), siehe GUI.LOG\r\n");
+#endif
         else
             puts("GUI: Programm nicht geladen (siehe GUI.LOG)\r\n");
         glogn("task_start ", t);
@@ -453,9 +458,13 @@ void gui_main(void)
             static const char __far k_lmt[] =
                 "Zu wenig Arbeitsspeicher f\xFCr die eingestellte Aufl\xF6sung. "
                 "Die Oberfl\xE4" "che l\xE4uft daher mit 640 x 480 Punkten und 16 Farben.\n\n"
+#ifdef CPU386
+                "Mehr Platz schafft eine Auslagerungsdatei (SWAPPATH= in CONFIG.SYS).";
+#else   /* 5.x: Auslagerung pendelt (Segmente) */
                 "Mehr Platz schafft PROTECTONLY=YES in der CONFIG.SYS (gibt die "
                 "640 KB der DOS-Box frei) oder mehr Arbeitsspeicher. Die "
                 "Auslagerungsdatei hilft hier nicht: mit ihr wird die Oberfl\xE4" "che zu langsam.";
+#endif
             lm_note = 0;
             MessageBox(0, k_lmt, k_lmc, 0x40);  /* MB_ICONINFORMATION    */
         }
