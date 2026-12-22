@@ -726,7 +726,7 @@ int gdi_move(short x0, short y0, short x1, short y1, short dx, short dy)
         x0 + dx < 0 || y0 + dy < 0 || x1 + dx > SCR_W || y1 + dy > SCR_H)
         return 0;
     if (!gdir)
-        return acc ? acc_move(x0, y0, x1, y1, dx, dy) : 0;
+        return b8 ? acc_move(x0, y0, x1, y1, dx, dy) : 0;
     dbeg(dx < 0 ? x0 + dx : x0, dy < 0 ? y0 + dy : y0,
          dx > 0 ? x1 + dx : x1, dy > 0 ? y1 + dy : y1);
     if (dy > 0) { ya = y1 - 1; ye = y0 - 1; st = -1; }   /* von unten  */
@@ -1173,15 +1173,19 @@ static void acc_fill(short x0, short y0, short x1, short y1, PIX c)
 }
 /* Bereich verschieben (gdi_move ohne Direktzeichnen): Schatten Zeile fuer
    Zeile, Karte ueber die Einheit; Ausstehendes in der Quelle vorher auf
-   die Karte. Lehnt der Treiber ab, wird das Ziel normal kopiert. */
+   die Karte. Lehnt der Treiber ab oder gibt es keinen, wird das Ziel aus
+   dem Schatten kopiert (22.12.2026: vorher zeichnete ohne 2D-Einheit der
+   Aufrufer bei jedem Bildlauf alles neu). */
 static int acc_move(short x0, short y0, short x1, short y1, short dx, short dy)
 {
     short y, ya, ye, st;
     WORD n = (WORD)(x1 - x0) * bpx;
-    if (dx0 < dx1 && dx0 < x1 && dx1 > x0 && dy0 < y1 && dy1 > y0)
-        dr_blit();                      /* Quelle auf der Karte aktuell  */
-    acc_pre(x0, y0, x1, y1);
-    acc_pre(x0 + dx, y0 + dy, x1 + dx, y1 + dy);
+    if (acc) {
+        if (dx0 < dx1 && dx0 < x1 && dx1 > x0 && dy0 < y1 && dy1 > y0)
+            dr_blit();                  /* Quelle auf der Karte aktuell  */
+        acc_pre(x0, y0, x1, y1);
+        acc_pre(x0 + dx, y0 + dy, x1 + dx, y1 + dy);
+    }
     if (dy > 0) { ya = y1 - 1; ye = y0 - 1; st = -1; }
     else { ya = y0; ye = y1; st = 1; }
     for (y = ya; y != ye; y += st) {
@@ -1194,7 +1198,7 @@ static int acc_move(short x0, short y0, short x1, short y1, short dx, short dy)
     }
     acc_b[0] = x0; acc_b[1] = y0; acc_b[2] = x0 + dx; acc_b[3] = y0 + dy;
     acc_b[4] = x1 - x0; acc_b[5] = y1 - y0;
-    if (acc_call(MGA_COPY, 12))
+    if (!acc || acc_call(MGA_COPY, 12))
         gdi_dirty(x0 + dx, y0 + dy, x1 + dx, y1 + dy);
     return 1;
 }

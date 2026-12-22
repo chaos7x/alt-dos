@@ -180,3 +180,5 @@ sndPlaySound
 # Medienwiedergabe MEDIA.EXE (18.12.2026)
 mciSendString
 mciGetErrorString
+# Verlauf im Task-Manager rollen (22.12.2026)
+ScrollWindow

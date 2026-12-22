@@ -655,6 +655,40 @@ Karte „Prozesse“ gesamt 32 % → 5 %, GUI.EXE 27 % → 2 %; Karte „Leistun
 Bilder vollständig, die Kurve rückt jede Sekunde weiter (vorher seltener).
 QEMU: GUI.EXE 3 % → 0 %; W16TEST 115 OK; Excel 5 startet unverändert.
 
+**Karte „Leistung“ ohne Flackern (6.7, 22.12.2026, vom Nutzer auf dem
+386SX mit 4 MB, 800×600 High Color gemeldet, mit Video):**
+
+- Die Säulen (CPU und Speicher) ragten ab etwa 80 % aus dem Feld: die
+  Höhe war 16 Punkte zu groß gerechnet. `bar_top`: 100 % endet 4 Punkte
+  unter dem Feldrand.
+- Die Karte stand jede Sekunde kurz leer da: ein geändertes Statusfeld
+  wurde mit Löschen ungültig gemacht, die GUI vereinigt ungültige
+  Bereiche zu einer Hülle – das löschte die ganze Karte. Jetzt zeichnet
+  der Takt direkt (`values_update`, GetDC): Säulen nur um den
+  Unterschied, Texte nur bei neuem Wert und deckend.
+- Der Verlauf wird nicht mehr neu gezeichnet, sondern gerollt
+  (`GuiScrollWindow`, neu in `native.txt`): alle zwei Messungen um den
+  Gitterabstand (16 Punkte). Das Gitter bleibt dabei gleich, also wandert
+  nur das Band zwischen niedrigstem und höchstem Punkt der Kurve. 8 Punkte
+  je Messung, Ring mit 256 Messungen (vorher 64, auf die Breite gestreckt;
+  ab 1041 Punkten Breite lief die Rechnung über, die Kurve sprang zurück).
+- Texte mit Leerzeichen galten in jedem Takt als neu, auch Zellen der
+  Listen: `same()` aus util.c vergleicht nur ein Wort. Jetzt `eqs`.
+- `gdi_move` ohne Direktzeichnen (256 Farben, High/True Color) ging nur
+  mit 2D-Einheit; ohne sie zeichnete bei jedem Bildlauf der Aufrufer alles
+  neu. Jetzt immer im Schattenbild verschieben und das Ziel auf die Karte
+  kopieren – gilt auch für ScrollWindow und Fensterverschieben anderer
+  Programme.
+- Systeminfo zählte Threads als DOS-Boxen („davon DOS-Boxen 2“ ohne
+  offene Box); jetzt nur `kind` 1 und 2, Threads zählen zum Programm.
+
+86Box (arb1374, 386SX/40, 4 MB, ET4000/W32i, 800×600 High Color, nur der
+Task-Manager offen): Karte „Leistung“ 56 % → im Mittel 12 % (7 und 17 % im
+Wechsel, 8 % kostet schon die Karte „Anwendungen“), kein leeres Bild mehr.
+QEMU: 100 % Last mit BUSY, 16/256 Farben und High Color, Menü über dem
+Verlauf, maximiert bis 1280×1024; RUNALL in High Color Datei für Datei
+gleich wie vorher.
+
 ## Strg+Alt+Entf in der Oberfläche (6.6, 09.12.2026)
 
 Wunsch des Nutzers nach dem Task-Manager; Vorbild Windows NT (Dialog)

@@ -359,6 +359,7 @@ void  GuiSetWindowPos(HWND h, HWND after, short x, short y, short cx, short cy, 
 void  GuiGetClientRect(HWND h, RECT *r);
 void  GuiGetWindowRect(HWND h, RECT *r);
 void  GuiInvalidateRect(HWND h, const RECT *r, BOOL erase);
+void  GuiScrollWindow(HWND h, short dx, short dy, const RECT *r, const RECT *clip);
 void  GuiSetWindowText(HWND h, const char *s);
 short GuiGetWindowText(HWND h, char *buf, short n);
 short GuiGetWindowTextLength(HWND h);

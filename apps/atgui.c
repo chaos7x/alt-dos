@@ -448,6 +448,11 @@ void GuiInvalidateRect(HWND h, const RECT *r, BOOL e)
 {
     BATCH(InvalidateRect); gw(h); gdat(r, sizeof(RECT)); gw(e); gv();
 }
+void GuiScrollWindow(HWND h, short dx, short dy, const RECT *r, const RECT *clip)
+{
+    BATCH(ScrollWindow); gw(h); gw(dx); gw(dy);
+    gdat(r, sizeof(RECT)); gdat(clip, sizeof(RECT)); gv();
+}
 void GuiSetWindowText(HWND h, const char *s)
 {
     BATCH(SetWindowText); gw(h); gstr(s); gv();

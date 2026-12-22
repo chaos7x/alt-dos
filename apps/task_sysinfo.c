@@ -238,8 +238,9 @@ cpu_done:
             break;
         if (!pr.p.state)
             continue;
-        n++;
-        if (pr.p.kind)
+        if (pr.p.kind != 3)             /* Threads zaehlen zum Programm   */
+            n++;
+        if (pr.p.kind == 1 || pr.p.kind == 2)   /* laufend, geparkt       */
             box++;
         if (pr.p.flags & PROC_SELF)
             sec = pr.now;

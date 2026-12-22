@@ -1148,7 +1148,7 @@ struct fapi_proc {
                                        3 im Treiber                     */
     unsigned char  kind;            /* 0 FAPI-Programm, 1 DOS-Box, 2 geparkte
                                        DOS-Box (wartet auf das naechste DOS-
-                                       Programm ihres Besitzers)        */
+                                       Programm ihres Besitzers), 3 Thread */
     unsigned char  session;         /* Sitzung (0 = erste)              */
     unsigned char  parent;          /* Aufrufer, FFh = keiner           */
     unsigned char  flags;           /* PROC_SELF, PROC_PROT             */
