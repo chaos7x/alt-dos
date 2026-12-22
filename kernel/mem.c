@@ -142,6 +142,20 @@ static unsigned try_range(unsigned units, unsigned from, unsigned to)
                     goto found;
                 continue;
             }
+            if (to - u >= 8) {          /* gemischtes Byte am Stueck     */
+                unsigned char m;
+                for (m = 1; m; m <<= 1, u++) {
+                    if (b & m) {
+                        run = 0;
+                        continue;
+                    }
+                    if (run == 0)
+                        start = u;
+                    if (++run == units)
+                        goto found;
+                }
+                continue;
+            }
         }
         if (USED(u))
             run = 0;

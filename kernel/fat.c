@@ -883,7 +883,13 @@ static int lookup_name(int d, unsigned dc, const char *s, unsigned len,
     lfn_have = 0;
     if (!vol[d].vfat)
         ea_load(d, dc);                 /* lange Namen dieses Verzeichnisses */
-    for (i = 0; (e = dir_entry(d, dc, i)) != 0; i++) {
+    for (i = 0; ; i++) {
+        /* im selben Sektor einfach weiter: seit dem letzten dir_entry
+           liest hier niemand etwas anderes */
+        if (i & 15)
+            e += 32;
+        else if ((e = dir_entry(d, dc, i)) == 0)
+            break;
         if (e[0] == 0)
             return -1;
         if (lfn_feed(e))
@@ -925,7 +931,11 @@ static int lookup(int d, unsigned dc, const char *n, struct found *f)
     unsigned char __far *e;
     unsigned i, k;
 
-    for (i = 0; (e = dir_entry(d, dc, i)) != 0; i++) {
+    for (i = 0; ; i++) {
+        if (i & 15)                     /* wie lookup_name               */
+            e += 32;
+        else if ((e = dir_entry(d, dc, i)) == 0)
+            break;
         switch (kind(e)) {
         case 0: return -1;
         case 2: continue;
