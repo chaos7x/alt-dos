@@ -385,7 +385,46 @@ wie bei OLE 2). Prüfung `MMTEST V` (DrawDib gestreckt, Farben per
 GetPixel, IC* findet nichts): QEMU 0 Fehler; RUNALL unverändert.
 
 Offen: Dekompressoren über IC* (eigene Dekoder aus `avi.c` als
-Treiber), MCIWnd; schnellere Ausgabe von DIBs
-in 16 Farben (direkt in die Ebenen statt über eine Bitmap, Vorschlag B12 in
-`docs/OPTIMIERUNG.md`); Prüfung mit Programmen aus Windows 3.1, die
+Treiber), MCIWnd; schnellere Ausgabe (unten, für 6.7); Prüfung mit Programmen aus Windows 3.1, die
 MCIAVI benutzen.
+
+### Alias je Programm (22.12.2026)
+
+Fund des Nutzers mit der Video-Test-CD (86Box, test-6.6): Nach einem
+Video meldete die Medienwiedergabe „Der Alias wird schon benutzt.“ Die
+MCI-Aliase galten bei uns für alle Programme gemeinsam; eine zweite
+Medienwiedergabe (beide öffnen mit dem Alias `medienw`) bekam deshalb
+MCIERR_DUPLICATE_ALIAS. Unter Windows gelten Alias und Gerätename je
+Programm („in dieser Anwendung“). Jetzt ebenso: `m_open` prüft doppelte
+Aliase nur im eigenen Programm, `mciGetDeviceID` (und damit
+mciSendString) findet nur eigene Geräte (`gui/mci.c`). Weil `avi.c`
+nur ein Video zur Zeit kennt, bekommt die zweite Medienwiedergabe bei
+einem zweiten Video MCIERR_DEVICE_OPEN; MEDIA.EXE sagt dann, dass ein
+anderes Programm schon eine Datei dieser Art geöffnet hat. Prüfung in
+QEMU mit einem Prüflauf aus zwei Programmen (erstes öffnet `vid`, das
+zweite sieht ihn nicht und bekommt beim zweiten Video DEVICE_OPEN, 0
+Fehler; nicht in MMTEST übernommen, Diskette 2 ist voll); Medienwiedergabe
+mit mehreren Videos nacheinander unverändert.
+
+### Schnellere Ausgabe (6.7)
+
+Vorgemerkt (Karte des Nutzers, 22.12.2026, „Vormerken für 6.7“;
+begonnen wird nach der Freigabe von 6.6, `docs/FAHRPLAN.md` Schritt 5).
+Heute macht der Prozessor alles: entpacken, Farben umrechnen und jedes
+Bild über StretchDIBits (Bitmap anlegen, füllen, StretchBlt) in den
+Grafikspeicher schieben. In True Color sind das vier Byte je Punkt; mit
+256 Farben oder High Color und dem Video in Originalgröße geht es
+deutlich flotter. Gemessen (86Box 386DX/40, 16 Farben, `MMTEST T`):
+160×120 mit 8 Bit 187 ms, mit 24 Bit 664 ms je Bild.
+
+1. **Direkt in den Grafikspeicher**: DIB-Zeilen ohne Umweg über eine
+   Bitmap schreiben – in 16 Farben in die vier Ebenen (B12,
+   `docs/OPTIMIERUNG.md`), in 256 Farben, High und True Color Zeile für
+   Zeile ins Bildfenster. Entspricht dem, was unter Windows 3.1 später
+   DCI brachte.
+2. **Die Karte arbeiten lassen**: Vergrößern und Farbumrechnung (YUV,
+   Skalierer, Overlay) als neue Fähigkeit im Grafik-DDI
+   (`docs/DDI.md`). Offen und nicht geprüft: ob Matrox Millennium
+   (`MGA.SYS`) und S3 Trio3D das mit unseren Treibern hergeben; für den
+   Trio3D gibt es noch keinen eigenen Treiber.
+
