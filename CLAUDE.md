@@ -1128,6 +1128,13 @@ Nebeneinander, Gruppe zum Symbol, Herunterfahren, PROGRAMM.INI.
 Pfeil (RegisterClass), Vorgabezeiger für sie über `cur_pending` statt
 direkt in `cur_req`. Nur gui/user.c.
 
+(137) MCI-Alias und Gerätename je Programm wie unter Windows (main
+6d71fc8, 6.6 c78b454, 22.12.2026, vom Nutzer gemeldet: zweite
+Medienwiedergabe „Der Alias wird schon benutzt“): `m_open` prüft
+doppelte Aliase nur im eigenen Task, `mciGetDeviceID` findet nur eigene
+Geräte (gui/mci.c); MEDIA.EXE erklärt MCIERR_DEVICE_OPEN
+(apps/task_media.c).
+
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
 dorthin baut per CI das Release `vX.Y` mit `--latest=false` („neueste“
