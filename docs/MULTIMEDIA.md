@@ -425,7 +425,7 @@ gleichauf mit dem Film, Videofenster schließt während der Wiedergabe;
 86Box n386 `MMTEST A` 0 Fehler (Cinepak 2 s in 5.380 ms, vorher 5.570);
 QEMU `MMTEST A`/`V` 0 Fehler.
 
-### Schnellere Ausgabe (6.7)
+### Schnellere Ausgabe (6.7/5.7)
 
 Vorgemerkt (Karte des Nutzers, 22.12.2026, „Vormerken für 6.7“;
 begonnen wird nach der Freigabe von 6.6, `docs/FAHRPLAN.md` Schritt 5).
@@ -446,4 +446,11 @@ deutlich flotter. Gemessen (86Box 386DX/40, 16 Farben, `MMTEST T`):
    (`docs/DDI.md`). Offen und nicht geprüft: ob Matrox Millennium
    (`MGA.SYS`) und S3 Trio3D das mit unseren Treibern hergeben; für den
    Trio3D gibt es noch keinen eigenen Treiber.
+
+Ziel sind **6.7 und 5.7** (Wunsch des Nutzers, 22.12.2026). Dazu
+gehören außer Millennium und S3 auch **Tseng ET4000/W32 (`W32.SYS`)
+und Cirrus (`CIRRUS.SYS`)** – sie laufen auf 5.x und 6.x zugleich.
+Füllen, Kopieren und Mauszeiger in Hardware haben sie schon; was ihre
+Chips beim Vergrößern und Farbumrechnen können, ist noch zu prüfen.
+Stufe 1 bleibt 286-Code, damit sie nach 5.7 zurückgeht.
 

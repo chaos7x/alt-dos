@@ -37,7 +37,7 @@ ungetestet), und von Schritt 5 liegt auf `main` schon einiges (dort).
 | 2 | Tempo und Speicher | PowerPoint gegen Windows 3.1, Optimierungsliste, FPU |
 | 3 | 6.6 freigeben, Rückport 5.x | Multimedia und Klangauswahl vorab (17.12.2026), Release 6.6, 6.5 als überholt, Win16-Schicht nach 5.x |
 | 4 | Lücken schließen | PCMCIA, USB – alle vor 7.0 (Multimedia vorgezogen nach 3, Win32s ans Ende von 5) |
-| 5 | 6.7/5.7: Abschluss der 16-Bit-Linie | Win16 vervollständigen, Pixelreste, Programmfehler-Reste, Trennung von Kernel und Subsystemen (6.7/6.8), zuletzt Win32s (6.x) |
+| 5 | 6.7/5.7: Abschluss der 16-Bit-Linie | Win16 vervollständigen, Pixelreste, Programmfehler-Reste, schnellere Videoausgabe (6.7 und 5.7), Trennung von Kernel und Subsystemen (6.7/6.8), zuletzt Win32s (6.x) |
 | 6 | 7.0 | 32 Bit, WOW, UEFI, kleine HAL, ELF |
 
 Die Reihenfolge der Schritte steht fest. Innerhalb eines Schritts
@@ -179,7 +179,14 @@ Feature-Abschluss der 16-Bit-Linie.** Dazu gehören:
      S3 Trio3D das mit unseren Treibern hergeben – für den Trio3D gibt
      es noch keinen eigenen Treiber, die Millennium hat womöglich keinen
      Video-Skalierer; vor Beginn je Karte nachsehen.
-  Stand und Messwerte: `docs/MULTIMEDIA.md` „Schnellere Ausgabe (6.7)“.
+  Gilt für **6.7 und 5.7** (Wunsch des Nutzers, 22.12.2026: „nimm es
+  in die 5.7 und 6.7 mit auf“). Beschleunigt werden außer Millennium und
+  S3 auch **Tseng ET4000/W32 (`W32.SYS`) und Cirrus (`CIRRUS.SYS`)**,
+  weil beide auf 5.x und 6.x zugleich gebraucht werden. Füllen,
+  Kopieren und Mauszeiger können sie schon; ob ihre Chips beim
+  Vergrößern und Umrechnen der Farben helfen, ist ebenso ungeprüft.
+  Stufe 1 ist 286-tauglich zu halten (Rückport 5.7).
+  Stand und Messwerte: `docs/MULTIMEDIA.md` „Schnellere Ausgabe (6.7/5.7)“.
 - **SDK, DDK und Programmierdoku** (Entscheidung des Nutzers,
   22.12.2026: Konzept jetzt, Paket zur 6.7): Schnittstellen aufräumen,
   Paket mit Beispielen und Treibervorlagen, Referenz für FAPI und GUI –
