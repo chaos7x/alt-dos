@@ -1029,6 +1029,36 @@ enable_ints_:
         sti
         ret
 
+; void far_copy(dsel, doff, ssel, soff, n) - Watcom: AX, DX, BX, CX, n auf
+; dem Stapel (ret 2). In Worten (vorher C-Schleife Byte fuer Byte, auf dem
+; 286/25 143 Takte je Byte, 45 % der Startzeit der GUI). Nach vorn
+; ueberlappend (Ziel unter Quelle) erlaubt, nach hinten nicht.
+global far_copy_
+far_copy_:
+        push    si
+        push    di
+        push    cx
+        push    es
+        push    ds
+        mov     si, sp
+        mov     es, ax
+        mov     di, dx
+        mov     dx, [ss:si+12]
+        mov     ds, bx
+        mov     si, cx
+        mov     cx, dx
+        cld
+        shr     cx, 1
+        rep     movsw
+        adc     cx, cx                  ; CF: ungerade Laenge
+        rep     movsb
+        pop     ds
+        pop     es
+        pop     cx
+        pop     di
+        pop     si
+        ret     2
+
 ; unsigned long get_ticks(void)
 global get_ticks_
 get_ticks_:

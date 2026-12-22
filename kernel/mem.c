@@ -25,10 +25,44 @@ static unsigned      free_units, mem_end;
 #define SET(u)      (bitmap[(u) >> 3] |= (unsigned char)(1 << ((u) & 7)))
 #define CLR(u)      (bitmap[(u) >> 3] &= (unsigned char)~(1 << ((u) & 7)))
 
+/* Merker: ab 1 MB ist darunter nichts frei (try_alloc beginnt dort) */
+static unsigned      hint = MEM_HIGH_START;
+
+/* erstes Byte ungleich FFh in n > 0 Bytes ab p -> Restzahl samt diesem
+   Byte, 0 = alle FFh. Der belegte Teil der Karte ist bei 4 MB bis 2 KB
+   lang; in C kostete jede Suche auf dem 286/25 gut 2 ms */
+unsigned skip_ff(const unsigned char __far *p, unsigned n);
+#pragma aux skip_ff = "mov al,0FFh" "cld" "repe scasb" "je l1" "inc cx" "l1:" \
+    parm [es di] [cx] value [cx] modify [ax di];
+
+/* n Einheiten ab u als belegt eintragen (waren alle frei) */
+static void take_range(unsigned u, unsigned n)
+{
+    while (n && (u & 7)) {
+        SET(u);
+        u++;
+        n--;
+    }
+    for (; n >= 8; n -= 8, u += 8)
+        bitmap[u >> 3] = 0xFF;
+    while (n--) {
+        SET(u);
+        u++;
+    }
+}
+
 static void release_range(unsigned from, unsigned to)   /* [from, to) */
 {
     unsigned u;
+    if (from < hint && to > MEM_HIGH_START)
+        hint = from > MEM_HIGH_START ? from : MEM_HIGH_START;
     for (u = from; u < to; u++) {
+        if ((u & 7) == 0 && to - u >= 8 && bitmap[u >> 3] == 0xFF) {
+            bitmap[u >> 3] = 0;         /* ganzes Byte                   */
+            free_units += 8;
+            u += 7;
+            continue;
+        }
         if (USED(u)) {
             CLR(u);
             free_units++;
@@ -62,28 +96,47 @@ unsigned (*mem_reclaim)(unsigned units);
    moeglichst frei (5.1: er gehoert der Kompatibilitaetsbox) */
 static unsigned try_range(unsigned units, unsigned from, unsigned to)
 {
-    unsigned u, run = 0, start = 0;
+    unsigned u = from, run = 0, start = 0, k;
+    unsigned char b;
 
-    for (u = from; u != to; u++) {
-        if ((u & 7) == 0 && bitmap[u >> 3] == 0xFF) {
-            run = 0;                    /* ganzes Byte belegt: ueberspringen */
-            u += 7;
-            continue;
+    while (u < to && u >= from) {       /* u >= from: Ueberlauf bei 16 MB */
+        if ((u & 7) == 0) {
+            b = bitmap[u >> 3];
+            if (b == 0xFF) {            /* belegte Bytes ueberspringen   */
+                run = 0;
+                k = ((to - 1) >> 3) - (u >> 3) + 1;
+                k -= skip_ff(bitmap + (u >> 3), k);
+                if (k >= ((to - 1) >> 3) - (u >> 3) + 1)
+                    return 0;
+                u += k << 3;
+                continue;
+            }
+            if (b == 0 && units - run >= 8) {   /* acht freie am Stueck  */
+                if (run == 0)
+                    start = u;
+                u += 8;
+                if ((run += 8) == units)
+                    goto found;
+                continue;
+            }
         }
-        if (USED(u)) {
+        if (USED(u))
             run = 0;
-            continue;
+        else {
+            if (run == 0)
+                start = u;
+            if (++run == units)
+                goto found;
         }
-        if (run == 0)
-            start = u;
-        if (++run == units) {
-            for (u = start; u < start + units; u++)
-                SET(u);
-            free_units -= units;
-            return start;
-        }
+        u++;
     }
     return 0;
+found:
+    take_range(start, units);
+    free_units -= units;
+    if (start == hint)
+        hint = start + units;
+    return start;
 }
 
 static unsigned try_alloc(unsigned units)
@@ -91,7 +144,7 @@ static unsigned try_alloc(unsigned units)
     unsigned u;
     if (units == 0 || units > free_units)
         return 0;
-    u = try_range(units, MEM_HIGH_START, 0);
+    u = try_range(units, hint, mem_end);
     return u ? u : try_range(units, 1, MEM_HIGH_START);
 }
 

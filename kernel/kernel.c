@@ -219,13 +219,7 @@ void scratch2_map(unsigned long base, unsigned limit)
     set_desc(SCRATCH2 >> 3, base, limit, ACC_KDATA);
 }
 
-void far_copy(unsigned dsel, unsigned doff, unsigned ssel, unsigned soff, unsigned n)
-{
-    char __far *d = MK_FP(dsel, doff);
-    const char __far *s = MK_FP(ssel, soff);
-    while (n--)
-        *d++ = *s++;
-}
+/* far_copy steht in start.asm */
 
 void delay_ticks(unsigned n)
 {
@@ -4748,6 +4742,7 @@ static const char *drv_name(int d)
     return drv[d].name;
 }
 
+static char rom_names[129];             /* 1 = gelesen, BIOS, Grafik-BIOS */
 static void sys_info(struct fapi_sysinfo __far *si)
 {
     unsigned i, k;
@@ -4771,8 +4766,15 @@ static void sys_info(struct fapi_sysinfo __far *si)
     si->kernel_kb = (unsigned)((KDATA_LIN + kdata_size - KCODE_LIN + 1023) >> 10);
     si->irq_used = ~pic_mask & ~4u;         /* ohne Kaskade               */
     si->uptime_s = uptime_s;
-    rom_str(0xF0000UL, 0xFFFF, si->bios_name, 64);
-    rom_str(0xC0000UL, 0x0800, si->vbios_name, 64);
+    if (!rom_names[0]) {                /* ROM nur einmal absuchen (0,6 s */
+        rom_str(0xF0000UL, 0xFFFF, rom_names + 1, 64);      /* 286/25)   */
+        rom_str(0xC0000UL, 0x0800, rom_names + 65, 64);
+        rom_names[0] = 1;
+    }
+    for (i = 0; i < 64; i++) {
+        si->bios_name[i] = rom_names[1 + i];
+        si->vbios_name[i] = rom_names[65 + i];
+    }
     for (i = 0; i < 6; i++) {
         si->drivers[i][0] = 0;
         if (i < NDRV && drv[i].used)
@@ -5069,6 +5071,8 @@ static unsigned bc_victim(void)
 {
     unsigned n, i, dirty_c = BC_END;
     struct bce __far *e;
+    if (!bc_present)                    /* Cache ganz abgegeben: sonst   */
+        return BC_END;                  /* lief jeder Sektor leer durch  */
     for (n = 0; n < 2 * bc_n; n++) {
         i = bc_hand;
         if (++bc_hand >= bc_n)
@@ -5076,8 +5080,13 @@ static unsigned bc_victim(void)
         e = BCE(i);
         if (e->dev == -1)
             return i;
-        if (e->dev < 0)
-            continue;                   /* Stueck fehlt                  */
+        if (e->dev < 0) {               /* Stueck fehlt: ganz auslassen  */
+            i = BC_CHB - 1 - (i & (BC_CHB - 1));
+            n += i;
+            if ((bc_hand += i) >= bc_n)
+                bc_hand = 0;
+            continue;
+        }
         if (e->ref) {
             e->ref = 0;
             continue;
@@ -5343,7 +5352,7 @@ int blk_read_n(int dev, unsigned long lba, unsigned n)
     }
     bc_miss++;
     max = b->drv == -1 ? 1 : drv[b->drv].maxcnt;
-    if (b->bsize != 512 || !bc_n)
+    if (b->bsize != 512 || !bc_n || !bc_present)
         max = 1;                        /* ohne Cache haette es keinen Sinn */
     if (n > max)
         n = max;
