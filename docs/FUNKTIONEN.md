@@ -756,7 +756,7 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   aktiviert erst nach WM_MOUSEACTIVATE, MA_NOACTIVATE wird beachtet;
   CS_SAVEBITS stellt das Bild unter Popups zurück, Nachrichten an
   zerstörte Fenster entfallen, neue Bitmap gleicher Größe behält wie in
-  Windows den alten Inhalt (vier zuletzt gelöschte gemerkt), auch Klicks in
+  Windows den alten Inhalt (vier zuletzt gelöschte gemerkt, dazu zwei große in Streifen für High/True Color), auch Klicks in
   die Bildlaufleiste aktivieren erst nach WM_MOUSEACTIVATE)
 - Win16: Drucken – eingebauter Drucker „AT-DOS Laserdrucker“ (Treiber ATPCL):
   Druckerkontext als einfarbige Seitenbitmap (A4/Letter, 75/150/300 dpi, hoch/quer),
