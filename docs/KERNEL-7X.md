@@ -87,6 +87,43 @@ Kernel: native API (neutral, nur für Subsysteme, wie ntdll bei NT)
   der Box – sonst wäre es derselbe Fehler wie bei NT, nur mit FAPI statt
   Win32. Alle Subsysteme stehen gleichrangig auf der nativen API.
 
+## Laufwerksbuchstaben
+
+Entscheidung des Nutzers (22.12.2026): Laufwerksbuchstaben stehen als
+**feste Tabelle im System**, statt Laufwerke wie bei WSL unter `/mnt/c`
+zu zeigen. Der Kernel kennt nur den Baum ab `/` (Anforderung 5); die
+Buchstaben sind Verknüpfungen im Objekt-Namensraum (Abschnitt
+„Anregungen aus Impossible OS“, Punkt 2), wie `\DosDevices\C:` bei NT.
+
+- **Neutral, nicht in der Win32-Schicht**: Win16, Win32, FAPI, OS/2 und
+  die DOS-Box lesen dieselbe Tabelle und sehen `C:\`, `D:\` usw. Kein
+  Subsystem vergibt eigene Buchstaben.
+- **POSIX** braucht keine Buchstaben: das Systemlaufwerk ist dort `/`,
+  weitere Laufwerke hängen, wo man sie einhängt (etwa `/daten`). Ein
+  Laufwerk kann Buchstabe und Ordner zugleich haben, oder nur eines.
+
+Einzelheiten (Vorschlag, beim Entwurf zu prüfen):
+
+- **Zuordnung an der Partition, nicht an der Reihenfolge**: GPT-Kennung
+  der Partition, bei MBR Plattensignatur und Startsektor; Seriennummer
+  des Dateisystems nur ersatzweise, weil FORMAT sie ändert. Der
+  Buchstabe bleibt so gleich, wenn eine Platte dazukommt oder umgesteckt
+  wird. In 6.x richtet er sich dagegen nach der Plattenreihenfolge
+  (`docs/HPFS-NTFS.md`); nur `MOUNT=` geht dort schon nach Bezeichnung
+  oder Seriennummer.
+- **`C:` ist immer das laufende System** (wie `vol_move()` in 6.x), kein
+  Eintrag mit fester Kennung – sonst zeigte `C:` nach dem Wechsel der
+  Seite beim A/B-Start auf die falsche Partition.
+- **Neue Laufwerke** bekommen den nächsten freien Buchstaben und
+  behalten ihn. Der Buchstabe eines fehlenden Laufwerks bleibt
+  reserviert. Taucht eine Kennung doppelt auf (geklonte Platte), behält
+  das erste Laufwerk den Buchstaben, das zweite bekommt einen neuen.
+- **Netzlaufwerke und `SUBST`** gelten je Anmeldung und liegen über der
+  Systemtabelle, ohne sie zu ändern.
+- **Offen**: wo die Tabelle liegt. Sie muss vor Registry und
+  Subsystemen lesbar sein (`AUTOCHK.EXE`) und für beide Seiten des
+  A/B-Starts gelten.
+
 ## Werkzeuge und Startprüfung
 
 Entscheidung des Nutzers (19.12.2026):
@@ -149,7 +186,7 @@ Projektdateien `berichte/impossible-os-vergleich-7x.md`.
    eingehängtes Dateisystem (wie `\DosDevices\C:` bei NT). Das ist der
    Unterbau für den „Baum ab `/`“ aus Anforderung 5: `/` und `C:`
    zeigen auf dieselben Objekte, nur die Schreibweise gehört dem
-   Subsystem.
+   Subsystem. Vergabe der Buchstaben: Abschnitt „Laufwerksbuchstaben“.
 3. **Versionierter Übergabeblock.** UEFI-Lader und BIOS-Bootblock
    übergeben dem Kernel denselben Block (Kennung, Version, Größe,
    Prüfsumme, danach Speicherkarte, Bildspeicher, Startlaufwerk,
