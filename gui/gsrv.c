@@ -528,6 +528,10 @@ static void srv_route(void)
     if (t >= NWT || !(p = PX(t))->used)
         return;
     if (c == GQ_BYE) {
+        if ((WORD)sq.data) {
+            static const char __far k_by[] = "GN: Programm bricht ab, Fehler (hex) ";
+            glogfn(k_by, (WORD)sq.data);
+        }
         px_kill(t);
         return;
     }

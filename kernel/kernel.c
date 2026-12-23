@@ -3305,7 +3305,13 @@ unsigned fapi_dispatch(unsigned fn, unsigned usel, unsigned a1, unsigned a2)
        Warten auf die Kernelsperre laufen andere Tasks, deren FAPI-Aufrufe
        es ueberschreiben (so bekam DosWrite die Laenge eines anderen) */
     unsigned a3 = fapi_dx, r;
-    ifs_notready = 0;
+    /* ifs_notready gehoert zum Kontext je Task, gilt also nur unter der
+       Kernelsperre. Aufrufe ohne sie fassen kein Laufwerk an und duerfen
+       ihn nicht lesen: er stand noch vom letzten Aufruf eines anderen
+       Programms, und eine Wartezeit (DosQueue, FAPI_ERR_TIMEOUT), die
+       genau dann ablief, meldete "nicht bereit" - der Programm-Manager
+       beendete sich still, waehrend Excel lud und das ZIP-Laufwerk leer
+       war (vom Nutzer gemeldet, 23.12.2026) */
     if (fapi_nolock(fn, a1)) {
         r = fapi_inner(fn, usel, a1, a2, a3);
         /* die ruhende Oberflaeche wartet an ihrer Schlange, nicht in
@@ -3315,14 +3321,15 @@ unsigned fapi_dispatch(unsigned fn, unsigned usel, unsigned a1, unsigned a2)
             idle_write();
     } else {
         klock_enter();
+        ifs_notready = 0;
         r = fapi_inner(fn, usel, a1, a2, a3);
+        if (ifs_notready && r >= FAPI_ERR_FIRST)
+            r = FAPI_ERR_NOTREADY;      /* Diskettenlaufwerk leer        */
         if (bc_due())
             bc_flush();                 /* Frist um: verzoegerte Daten   */
         fd_sync();                      /* Spurpuffer der Diskette: nach */
         klock_leave();                  /* jedem Aufruf auf der Scheibe  */
     }
-    if (ifs_notready && r >= FAPI_ERR_FIRST)
-        r = FAPI_ERR_NOTREADY;          /* Diskettenlaufwerk leer        */
     if (kbd_break_req || kbd_switch_req || kbd_tm_req || reboot_count || resched_req ||
         get_ticks() - slice_start >= SLICE) {
         task[current].wake = 0;
