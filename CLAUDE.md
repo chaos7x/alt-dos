@@ -1243,6 +1243,11 @@ Ressource `FXR_LANG`, `FX_LOADMAX` (Symbole dürfen hinter 65.280 Byte
 liegen), Sprachfrage in SETUP. Braucht je Programm 10–20 % mehr
 Diskettenplatz (main hat dafür Diskette 6). Ob 5.7 es bekommt, ist noch
 nicht entschieden; Quelltext übernehmen geht auch ohne die .po-Dateien.
+(152) erledigt 23.12.2026 – Systemsteuerung Stufe 2 (main 68c271eb und
+der Nachtrag /HOST:): `apps/task_ctlsys.c` (System, Netzwerk),
+`apps/ctl_cfg.c` (CONFIG.SYS zeilenweise), `apps/ctl_util.c`. Dieselbe
+Quelle wie main; ohne CPU386 keine Sprachwahl, „Keine“ statt
+„Automatisch“ bei der Auslagerungsdatei, Grenzen 1024–8192 KB.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push

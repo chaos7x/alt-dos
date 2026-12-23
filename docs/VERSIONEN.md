@@ -1347,6 +1347,12 @@ Neu in 5.7:
   Bild nichts. Beschreibung auf `main` in `docs/GUI-NATIV.md`. Geprüft in
   QEMU (4 MB; Win16-Testreihe unverändert) und 86Box (SCAT 286/25, 4 MB,
   ET4000/W32i, AHA-154xC): serielle Maus, Sitzungswechsel.
+- **Systemsteuerung, Stufe 2** (23.12.2026, Merkliste (152)): „System“
+  (Auslagerungsdatei, Platten-Cache) und „Netzwerk“ (Adresse oder DHCP,
+  DNS, Rechnername, Firewall, IPv6; Zustand der Karten) in `CTLSYS.EXE`.
+  Geändert wird nur die betroffene Zeile der CONFIG.SYS, die alte Fassung
+  ist `CONFIG.BAK`. QEMU 4 MB und 16 MB mit NE2000: Werte nach dem
+  Neustart wirksam.
 - **OS/2-1.x-Schicht** (Entscheidung des Nutzers, 22.12.2026; Merkliste
   (124)–(129), `docs/OS2-1X.md`): Textprogramme für OS/2 1.x und
   gebundene Family-API-Programme laufen nativ. DOSCALLS, VIOCALLS,

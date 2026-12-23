@@ -12,31 +12,6 @@
  * Windows, damit Windows-Programme dieselben Einstellungen sehen.
  */
 
-static long cb_add(HWND h, short id, const char *s)
-{
-    return GuiSendMessageStr(GuiGetDlgItem(h, id), CB_ADDSTRING, 0, s);
-}
-static short cb_cur(HWND h, short id)
-{
-    return (short)GuiSendDlgItemMessage(h, id, CB_GETCURSEL, 0, 0);
-}
-static void cb_set(HWND h, short id, short i)
-{
-    GuiSendDlgItemMessage(h, id, CB_SETCURSEL, (WORD)i, 0);
-}
-static void cb_text(HWND h, short id, short i, char *out)
-{
-    out[0] = 0;
-    GuiSendMessageBuf(GuiGetDlgItem(h, id), CB_GETLBTEXT, i, out, 80, 1);
-}
-static short s_eq(const char *a, const char *b)
-{
-    while (*a && upc(*a) == upc(*b))
-        a++, b++;
-    return !*a && !*b;
-}
-#define LBL(x, y, w, t) DlgItem(&d, x, y, w, 10, 0xFFFF, SS_LEFT, "STATIC", t)
-
 /* ---- Farben -------------------------------------------------------------- */
 #define NCOL 21
 static const char *const col_de[NCOL] = {

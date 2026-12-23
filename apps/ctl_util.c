@@ -1,0 +1,104 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * ctl_util.c - Hilfen der Systemsteuerung, per #include in task_control.c
+ * und task_ctlsys.c. Erwartet line[] und tmp[] der Quelle.
+ */
+/* ---- kleine Hilfen ------------------------------------------------------ */
+static short slen(const char *s) { short n = 0; while (s[n]) n++; return n; }
+static void scpy(char *d, const char *s, short n)
+{
+    while (--n > 0 && *s)
+        *d++ = *s++;
+    *d = 0;
+}
+static void scat(char *d, const char *s) { scpy(d + slen(d), s, 300); }
+static char *num(char *d, WORD v)
+{
+    char t[6];
+    short n = 0;
+    do { t[n++] = (char)('0' + v % 10); v /= 10; } while (v);
+    while (n) *d++ = t[--n];
+    *d = 0;
+    return d;
+}
+static WORD atou(const char *s)
+{
+    WORD v = 0;
+    while (*s == ' ') s++;
+    while (*s >= '0' && *s <= '9') v = v * 10 + (*s++ - '0');
+    return v;
+}
+static short upc(char c) { return c >= 'a' && c <= 'z' ? c - 32 : (BYTE)c; }
+
+static void okcancel(struct dlgb *d, short y, short w)
+{
+    DlgItem(d, w / 2 - 54, y, 50, 14, IDOK, BS_DEFPUSHBUTTON | WS_TABSTOP, "BUTTON", "OK");
+    DlgItem(d, w / 2 + 4, y, 50, 14, IDCANCEL, BS_PUSHBUTTON | WS_TABSTOP, "BUTTON",
+            "Abbrechen");
+}
+#ifndef CTL_SMALL                       /* nur CONTROL.EXE                */
+static void lb_add(HWND h, short id, const char *s)
+{
+    GuiSendMessageStr(GuiGetDlgItem(h, id), LB_ADDSTRING, 0, s);
+}
+static short lb_cur(HWND h, short id)
+{
+    return (short)GuiSendDlgItemMessage(h, id, LB_GETCURSEL, 0, 0);
+}
+/* Regler (waagerechte Bildlaufleiste) */
+static void sb_init(HWND h, short id, short lo, short hi, short v)
+{
+    HWND c = GuiGetDlgItem(h, id);
+    GuiSetScrollRange(c, SB_CTL, lo, hi, 0);
+    GuiSetScrollPos(c, SB_CTL, v, 1);
+}
+/* WM_HSCROLL im Dialog: neue Stellung des Reglers (lo..hi), -1 = keiner */
+static short sb_move(HWND h, WORD wp, DWORD lp, short lo, short hi, short page)
+{
+    HWND c = HIWORD(lp);
+    short v = GuiGetScrollPos(c, SB_CTL);
+    (void)h;
+    switch (wp) {
+    case SB_LINEUP: v--; break;
+    case SB_LINEDOWN: v++; break;
+    case SB_PAGEUP: v -= page; break;
+    case SB_PAGEDOWN: v += page; break;
+    case SB_THUMBPOSITION: case SB_THUMBTRACK: v = (short)LOWORD(lp); break;
+    case SB_LEFT: v = lo; break;
+    case SB_RIGHT: v = hi; break;
+    default: return -1;
+    }
+    if (v < lo) v = lo;
+    if (v > hi) v = hi;
+    GuiSetScrollPos(c, SB_CTL, v, 1);
+    return v;
+}
+#endif
+
+/* Kombinationsfelder, Beschriftungen */
+static long cb_add(HWND h, short id, const char *s)
+{
+    return GuiSendMessageStr(GuiGetDlgItem(h, id), CB_ADDSTRING, 0, s);
+}
+static short cb_cur(HWND h, short id)
+{
+    return (short)GuiSendDlgItemMessage(h, id, CB_GETCURSEL, 0, 0);
+}
+static void cb_set(HWND h, short id, short i)
+{
+    GuiSendDlgItemMessage(h, id, CB_SETCURSEL, (WORD)i, 0);
+}
+#ifndef CTL_SMALL
+static void cb_text(HWND h, short id, short i, char *out)
+{
+    out[0] = 0;
+    GuiSendMessageBuf(GuiGetDlgItem(h, id), CB_GETLBTEXT, i, out, 80, 1);
+}
+#endif
+static short s_eq(const char *a, const char *b)
+{
+    while (*a && upc(*a) == upc(*b))
+        a++, b++;
+    return !*a && !*b;
+}
+#define LBL(x, y, w, t) DlgItem(&d, x, y, w, 10, 0xFFFF, SS_LEFT, "STATIC", t)
