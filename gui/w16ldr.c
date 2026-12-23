@@ -777,7 +777,9 @@ static BYTE np_busy;
    Kernel sie frei statt sie auszulagern, der naechste Zugriff gibt #NP
    und gx_reload liest Inhalt und Relokationen neu aus GUI.EXE (Pfad ueber
    MODULE_NAME mit Kennung 0). Nur Segmente hinter dem, in dem dieser
-   Lader steht (#NP-Weg: gcrt, main, krnl, w16ldr bleiben da), und vor dem
+   Lader steht (#NP-Weg: gcrt, main, krnl, w16ldr und exports bleiben da:
+   np_read braucht exp_find fuer die Importe; war es selbst verworfen,
+   wartete np_load auf np_busy, also auf sich selbst), und vor dem
    ersten mit Win16-Hilfen aus GXFLAGS (-zc: Texte im Code, die der Kernel
    per Zeiger lesen koennte). GUI.EXE hat nur interne Relokationen. */
 static WORD gx_lo, gx_hi;               /* LDT-Indizes [gx_lo, gx_hi)    */
