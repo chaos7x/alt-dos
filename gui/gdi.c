@@ -1020,15 +1020,18 @@ static void cur_draw(void)
     }
 }
 
-/* neue Zeigerform aus einem Formsegment (user.c: Kopf 8 Byte = Kennung,
-   Hotspot, Zeilen; je 32 Zeilen UND/XOR zu 4 Byte), 0 = kein Zeiger */
+/* neue Zeigerform aus einem Formsegment (cursor.c: CURSORICONINFO, je 32
+   Zeilen UND/XOR zu 4 Byte ab 12, belegte Zeilen bei 270), 0 = kein Zeiger */
 void gdi_setshape(WORD sel)
 {
     if (!rb_sel)
         return;
-    if (sel)
-        fmemcpy(MKFP(rb_sel, CS_OFF), MKFP(sel, 0), 264);
-    else
+    if (sel) {
+        /* hier wie bisher: Wort 1/2 Hotspot, 3 Zeilen, Masken ab 8 */
+        fmemcpy(MKFP(rb_sel, CS_OFF + 2), MKFP(sel, 0), 4);
+        fmemcpy(MKFP(rb_sel, CS_OFF + 8), MKFP(sel, 12), 256);
+        CS_W(3) = *(WORD FAR *)MKFP(sel, 270);
+    } else
         CS_W(3) = 0;
     cur_new = 1;
 }
