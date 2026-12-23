@@ -1966,6 +1966,17 @@ MEM zählt die echte Größe je Platz.
 Geprüft QEMU: 32 MB – GUI wächst beim Laden von Excel auf 2048, Excel
 startet; 4 MB – Start, Box, MEM, GUI.
 
+**Vorrat für DLLs des Kernel-Laders** (23.12.2026): Gemeinsame Segmente
+(`sh_alloc` in kernel/neload.c) brauchen einen Eintrag unter 512, der in
+allen Tasks frei ist. PowerPoint belegte in der GUI alle 512, danach
+scheiterte jedes DosLoadModule: das Druckmodul (PCL.PDR) fehlte, CreateIC
+gab 0 zurück, und PowerPoint meldete beim Öffnen einer Präsentation wieder
+„Unzureichende Systemressourcen“. `ldt_free` lässt jetzt das oberste
+Achtel der Anfangsgröße (448–511 bzw. 56–63) frei und wächst vorher;
+vergeben wird es nur, wenn die LDT nicht mehr wachsen kann. Geprüft in
+QEMU (PowerPoint mit zwei Präsentationen, Zeilen nach Druckermaß, RUNALL)
+und 86Box P3B-F.
+
 **Nächste Grenze: Speicher.** Mit 8 MB bricht Excel beim Laden ab
 („Laden abgebrochen“, noch vor dem Wachsen der LDT): unser Lader holt alle
 Segmente von EXCEL.EXE (4 MB Datei) und seinen DLLs sofort in den Speicher,
