@@ -216,6 +216,11 @@ USER.Expose.sb.getdc.weg.G nein
 USER.Expose.sb.getdc.weg.Bild 0
 USER.Expose.sb.getdc.leer.G nein
 USER.Expose.sb.getdc.leer.Bild 0
+USER.Expose.sb.kind.hide.G leer
+USER.Expose.sb.kind.show.G leer
+USER.Expose.sb.kind.move.G leer
+USER.Expose.sb.kind.G nein
+USER.Expose.sb.kind.Bild 0
 USER.Post.tot.abgeholt nein
 USER.Post.tot.PostMessage nein
 GDI.NeuBitmap.gleich.Punkt C0C0C0
