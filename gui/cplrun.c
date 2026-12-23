@@ -32,7 +32,7 @@ typedef struct {
 typedef LONG (CALLBACK *APPLET)(HWND, UINT, LPARAM, LPARAM);
 
 static char cls[] = "AtCplRun", ini[] = "CONTROL.INI";
-static char file[128], stand[24], title[140], sec[24], key[8], buf[200];
+static char file[128], stand[24], title[40], sec[24], key[8], buf[200];
 static CPLINFO ci;
 static NEWCPLINFO ni;
 static LONG data[MAXAPP];
@@ -121,6 +121,7 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     APPLET ap;
     RECT r;
     int list, n, i, k, nr, rc = 2;
+    WORD id;
     char *b;
     (void)show;
     cmd = word(cmd, buf, sizeof(buf), 0);
@@ -138,21 +139,24 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     for (b = file, i = 0; file[i]; i++)
         if (file[i] == '\\' || file[i] == ':')
             b = file + i + 1;
-    if (!list) {                                /* schon offen: nach vorn */
-        lstrcpy(title, stand);
-        lstrcat(title, " ");
-        lstrcat(title, file);
-        o = FindWindow(cls, title);
-        if (o) {
-            BringWindowToTop(popup(o));
-            return 0;
+    /* Kennung des Bereichs im Fensterwort: der Titel ist der der System-
+       steuerung, denn Module (ODBC) nehmen ihn fuer ihre Meldungen */
+    for (id = (WORD)nr + 1, i = 0; b[i]; i++)
+        id = id * 31 + (BYTE)b[i];
+    if (!list)                                  /* schon offen: nach vorn */
+        for (o = GetWindow(ctl, GW_HWNDFIRST); o; o = GetWindow(o, GW_HWNDNEXT)) {
+            GetClassName(o, buf, sizeof(buf));
+            if (!lstrcmpi(buf, cls) && GetWindowWord(o, 0) == id) {
+                BringWindowToTop(popup(o));
+                return 0;
+            }
         }
-    }
     if (!hp) {
         WNDCLASS wc;
         wc.style = 0;
         wc.lpfnWndProc = DefWindowProc;
-        wc.cbClsExtra = wc.cbWndExtra = 0;
+        wc.cbClsExtra = 0;
+        wc.cbWndExtra = 2;
         wc.hInstance = hi;
         wc.hIcon = 0;
         wc.hCursor = LoadCursor(0, IDC_ARROW);
@@ -165,10 +169,13 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
        des Moduls erscheinen dort */
     r.left = r.top = 100;
     r.right = r.bottom = 300;
-    if (IsWindow(ctl))
+    if (IsWindow(ctl)) {
         GetWindowRect(ctl, &r);
+        GetWindowText(ctl, title, sizeof(title));
+    }
     h = CreateWindow(cls, title, WS_POPUP, r.left, r.top, r.right - r.left,
                      r.bottom - r.top, 0, 0, hi, 0);
+    SetWindowWord(h, 0, list ? 0 : id);
     lib = LoadLibrary(file);
     if ((UINT)lib >= 32) {
         ap = (APPLET)GetProcAddress(lib, "CPlApplet");

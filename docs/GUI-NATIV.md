@@ -990,14 +990,16 @@ auf DHCP, Freigeben und Erneuern), Land gewechselt.
 
 ### Ausbau 6.7, Stufe 3 (23.12.2026)
 
-Fremde Module (`.CPL`: ODBC, Fax, Sound-Mapper ...) erscheinen als
+Fremde Module (`.CPL`, etwa Fax, oder ODBC aus Office) erscheinen als
 weitere Symbole hinter den eigenen Bereichen, auch im Menü
 „Einstellungen“. CONTROL ist ein FX-Programm und kann die Win16-DLL nicht
 selbst laden; das macht der Helfer `CPLRUN.EXE` (`gui/cplrun.c`, 2 KB,
 Diskette 6). Seite von CONTROL: `apps/ctl_cpl.c`.
 
-- **Gesucht** wird in `\DOS\SYSTEM` und in der CONTROL.INI unter
-  `[MMCPL]` (`Name=Pfad`, wie Windows). Unter `[don't load]` genannte
+- **Gesucht** wird nach `*.CPL` in `\DOS\SYSTEM` und in der CONTROL.INI
+  unter `[MMCPL]` (`Name=Pfad`, wie Windows, auch `.DLL`: Office trägt
+  dort `odbc=…\ODBCINST.DLL` ein). Der Sound-Mapper (MSACM.DRV, bei
+  Windows über `[drivers]`) fehlt: MMSYSTEM lädt keine fremden Treiber. Unter `[don't load]` genannte
   Dateien fehlen, ebenso MAIN.CPL, SND.CPL und CPWIN386.CPL aus Windows
   (dafür gibt es eigene Bereiche).
 - **Kosten**: ohne `.CPL` startet der Helfer nie. Sonst läuft er einmal je
@@ -1019,7 +1021,8 @@ Diskette 6). Seite von CONTROL: `apps/ctl_cpl.c`.
 Prüfmodul `\DEMO\CPLTEST.CPL` (`gui/demo/cpltest.c`, nur Platte). Geprüft
 in QEMU damit (alte und neue Form, `[MMCPL]`, `[don't load]`, sieben
 Module zugleich, zweites Öffnen, 4 MB), mit einem absichtlich abstürzenden
-Modul und einem Win32-Modul, die beide draußen bleiben; echte Module anderer Hersteller noch nicht.
+Modul und einem Win32-Modul, die beide draußen bleiben. ODBC aus Office 4.3c (4 und 16 MB): Symbol, Erklärung,
+Dialog „Datenquellen“, Unterdialoge.
 
 PROGMAN legt den Eintrag „Systemsteuerung“ in neuen Gruppen an (eine
 vorhandene PROGRAMM.INI bekommt ihn nicht von selbst).

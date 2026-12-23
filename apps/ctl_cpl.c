@@ -40,6 +40,12 @@ static short is_cpl(const char *s)
     short l = slen(s);
     return l > 4 && s_eq(s + l - 4, ".CPL");
 }
+/* in [MMCPL] auch DLLs: Office traegt odbc=...\ODBCINST.DLL ein */
+static short is_mod(const char *s)
+{
+    short l = slen(s);
+    return is_cpl(s) || (l > 4 && s_eq(s + l - 4, ".DLL"));
+}
 static void hex(char *d, WORD v)
 {
     short i;
@@ -126,12 +132,46 @@ static void cpl_file(HWND h, const char *path)
     ncf++;
 }
 
-/* alle Module: <Windows>\SYSTEM, dann CONTROL.INI [MMCPL] (Name=Pfad) */
+/* Module aus CONTROL.INI [MMCPL] (Name=Datei, ohne Pfad: \DOS\SYSTEM).
+   Treiber mit CPlApplet aus SYSTEM.INI [drivers] (Sound-Mapper MSACM.DRV)
+   bewusst nicht: MMSYSTEM laedt keine fremden Treiber */
+static void cpl_ini(HWND h)
+{
+    static char dir[80], path[160];
+    const char *b;
+    WORD n, i;
+    ckeys[0] = ckeys[1] = 0;
+    GuiGetProfile("CONTROL.INI", "MMCPL", 0, "", ckeys, sizeof(ckeys) - 1);
+    for (n = 0; n < sizeof(ckeys) - 1 && ckeys[n]; n += slen(ckeys + n) + 1) {
+        GuiGetProfile("CONTROL.INI", "MMCPL", ckeys + n, "", path, 80);
+        if (!is_mod(path))                      /* X=, NumApps= ...       */
+            continue;
+        i = (WORD)(base(path) - path);
+        if (!i) {
+            scpy(tmp, path, sizeof(tmp));
+            scpy(path, windir, 60);
+            scat(path, "\\SYSTEM\\");
+            i = slen(path);
+            scat(path, tmp);
+        }
+        b = path + i;
+        scpy(dir, path, sizeof(dir));
+        dir[i > 3 ? i - 1 : i] = 0;             /* C:\ behaelt den Strich */
+        for (i = 0; !FAPI_FAILED(DosFindEntry(&fe, i, dir)); i++)
+            if (!(fe.attr & 0x18) && s_eq(fe.name, b)) {
+                cpl_file(h, path);
+                break;
+            }
+    }
+}
+
+/* alle Module wie Windows: [MMCPL], dann <Windows>\SYSTEM\*.CPL */
 static void cpl_scan(HWND h)
 {
     static char dir[80], path[340];
     WORD n;
     ncx = ncf = 0;
+    cpl_ini(h);
     scpy(dir, windir, sizeof(dir) - 8);
     scat(dir, "\\SYSTEM");
     for (n = 0; !FAPI_FAILED(DosFindEntry(&fe, n, dir)); n++)
@@ -141,26 +181,6 @@ static void cpl_scan(HWND h)
             scat(path, fe.name);
             cpl_file(h, path);
         }
-    ckeys[0] = ckeys[1] = 0;
-    GuiGetProfile("CONTROL.INI", "MMCPL", 0, "", ckeys, sizeof(ckeys) - 1);
-    for (n = 0; n < sizeof(ckeys) - 1 && ckeys[n]; n += slen(ckeys + n) + 1) {
-        WORD i;
-        const char *b;
-        GuiGetProfile("CONTROL.INI", "MMCPL", ckeys + n, "", path, 80);
-        if (!is_cpl(path))                      /* X=, NumApps= ...       */
-            continue;
-        b = base(path);
-        scpy(dir, path, sizeof(dir));
-        i = (WORD)(b - path);
-        if (!i)
-            continue;
-        dir[i > 3 ? i - 1 : i] = 0;             /* C:\ behaelt den Strich */
-        for (i = 0; !FAPI_FAILED(DosFindEntry(&fe, i, dir)); i++)
-            if (!(fe.attr & 0x18) && s_eq(fe.name, b)) {
-                cpl_file(h, path);
-                break;
-            }
-    }
 }
 
 static void cpl_open(HWND h, short i)

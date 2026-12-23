@@ -1570,6 +1570,19 @@ static void cell(short i, RECT *r)
     r->bottom = r->top + CH;
 }
 
+static HFONT small_font(void)                   /* MS Sans Serif 8        */
+{
+    static HFONT f;
+    static LOGFONT lf;
+    if (!f) {
+        lf.lfHeight = -11;
+        lf.lfWeight = 400;
+        scpy(lf.lfFaceName, "MS Sans Serif", sizeof(lf.lfFaceName));
+        f = GuiCreateFontIndirect(&lf);
+    }
+    return f;
+}
+
 static void paint(HWND h)
 {
     PAINTSTRUCT ps;
@@ -1611,7 +1624,10 @@ static void paint(HWND h)
           GuiGetSysColor(20));
     r.left = 8; r.top = i + 4; r.bottom -= 2;
     GuiSetTextColor(dc, GuiGetSysColor(COLOR_BTNTEXT));
-    GuiDrawTextB(dc, sel < NAPP ? app_info[sel] : cx[sel - NAPP].info, -1, &r, DT_SINGLELINE | DT_VCENTER);
+    nm = sel < NAPP ? app_info[sel] : cx[sel - NAPP].info;
+    if ((short)LOWORD(GuiGetTextExtent(dc, nm, -1)) > r.right - 16)
+        GuiSelectObjectB(dc, small_font());     /* lang: schmaler         */
+    GuiDrawTextB(dc, nm, -1, &r, DT_SINGLELINE | DT_VCENTER);
     GuiEndPaint(h, &ps);
 }
 
