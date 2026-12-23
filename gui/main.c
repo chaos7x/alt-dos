@@ -434,6 +434,14 @@ void gui_main(void)
             MessageBox(0, xc_msg, cap, 0x10);   /* MB_ICONSTOP            */
             xc_msg[0] = 0;
         }
+        if (nm_note) {                          /* FX-Programm abgewiesen */
+            static const char __far k_nmc[] = "Programm starten";
+            static const char __far k_nmt[] =
+                "Nicht gen\xFCgend Arbeitsspeicher, um das Programm zu starten.\n\n"
+                "Bitte schlie\xDF" "en Sie andere Programme und versuchen Sie es noch einmal.";
+            nm_note = 0;
+            MessageBox(0, k_nmt, k_nmc, 0x30);  /* MB_ICONEXCLAMATION    */
+        }
         any = 0;
         for (t = 0; t < NWT; t++) {
             if (!wt[t].used)

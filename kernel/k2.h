@@ -75,6 +75,7 @@ unsigned __far kf_kseg_alloc(unsigned long bytes);
 #define blk_media(d)                kf_blk_media(d)
 #define blk_nomedia(d)              kf_blk_nomedia(d)
 #define kseg_alloc(b)               kf_kseg_alloc(b)
+unsigned __far kseg_tab(unsigned *slot, unsigned long bytes);   /* segpg.c */
 void __far kf_kbd_flush(void);
 #define kbd_flush()                 kf_kbd_flush()
 void __far kf_klog(unsigned s, unsigned o, unsigned n);

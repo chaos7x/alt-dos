@@ -1119,15 +1119,7 @@ static int ne_init(void)
    Programme ohne eigene DLLs (GUI.EXE) brauchen sie nicht (A4) */
 static int ne_tab(void)
 {
-    int m;
-    if (!ne_sel) {
-        ne_sel = kseg_alloc((unsigned long)NEMOD * NEMSZ);
-        if (!ne_sel)
-            return EXEC_ERR_NOMEM;
-        for (m = 0; m < NEMOD; m++)
-            M(m)->used = 0;
-    }
-    return 0;
+    return kseg_tab(&ne_sel, (unsigned long)NEMOD * NEMSZ) ? 0 : EXEC_ERR_NOMEM;
 }
 
 /* DLLs, die Task t braucht: Importe der EXE + geladene, mit Abhaengigkeiten */

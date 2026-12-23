@@ -134,6 +134,13 @@ static char qn_name[FAPI_PATHLEN];      /* nur zwischen Schlafpunkten     */
 #define Q(i)        ((struct que __far *)MK_FP(que_sel, (i) * sizeof(struct que)))
 #define EV_Q(i)     (0x51554500UL + (i))
 
+/* Segment beim ersten Bedarf anlegen -> 0 = kein Speicher. Kann schlafen:
+   vor dem Lesen von Namen rufen */
+static unsigned ipc_seg(void)
+{
+    return kseg_tab(&que_sel, (unsigned long)NQUE * sizeof(struct que));
+}
+
 static int q_find(const char *nm)
 {
     struct que __far *q;
@@ -277,6 +284,8 @@ static unsigned q_open(unsigned usel, unsigned noff, struct fapi_queue __far *p,
     struct que __far *q;
     unsigned j;
     int i;
+    if (create && !ipc_seg())
+        return FAPI_ERR_FULL;
     if (ipc_name(usel, noff, qn_name, pre, 8))
         return FAPI_ERROR;
     i = q_find(qn_name);
@@ -285,13 +294,6 @@ static unsigned q_open(unsigned usel, unsigned noff, struct fapi_queue __far *p,
             return FAPI_ERR_EXIST;
         if (p->order > QUE_PRIORITY)
             return FAPI_ERROR;
-        if (!que_sel) {
-            que_sel = kseg_alloc((unsigned long)NQUE * sizeof(struct que));
-            if (!que_sel)
-                return FAPI_ERR_FULL;
-            for (j = 0; j < NQUE; j++)
-                Q(j)->used = Q(j)->gen = 0;
-        }
         for (i = 0; i < NQUE && Q(i)->used; i++)
             ;
         if (i == NQUE)

@@ -444,6 +444,29 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   86Box 386DX/40 4 MB: 4 MB Prüfdaten in Bewegung (jedes Wort verglichen)
   und daneben DOS-Programme nacheinander, vorher 15 falsche Seiten bzw.
   Panik, jetzt fehlerfrei; 386SX/40 2 MB ebenso mit einer Box und SWPTEST.
+  Programme bei vollem Speicher (23.12.2026, alte Fehler, auch in 6.6):
+  NOTEPAD oder CALC startete, zeigte aber kein Fenster, und mit 2 MB
+  endete mitunter die ganze Oberfläche. (1) `kseg_alloc` lagert nicht aus.
+  Das erste Programm, das ein gemeinsames Segment anlegt, bekam bei vollem
+  Speicher die Tabelle dafür nicht und endete still. Tabellen, die ein
+  FAPI-Aufruf erst bei Bedarf anlegt (gemeinsame Segmente, Semaphoren,
+  Warteschlangen, Pipes, NE-Module, DEM), kommen jetzt über `kseg_tab`
+  (segpg.c): reicht es nicht, erst auslagern. `kseg_tab` kann schlafen –
+  Namen und freie Plätze erst danach suchen (`DosAllocShrSeg` suchte den
+  Platz vorher, zwei Programme hätten denselben bekommen können). (2) Die
+  Oberfläche lädt verworfene eigene Codesegmente nach und forderte dafür
+  Puffer an. War die Zusage (RAM und Auslagerungsdatei) gerade
+  ausgeschöpft, beendete sie sich („Segment nicht nachgeladen“). Kopf und
+  Puffer bleiben jetzt da (`gx_ts`, `gx_buf`), für Win16-Segmente hält sie
+  16 KB Zusage vor (`np_res`, kostet keine Seite). (3) Lehnte die
+  Oberfläche ein FX-Programm ab, bekam es keine Antwort und wartete
+  unsichtbar für immer; jetzt endet es, und es erscheint „Nicht genügend
+  Arbeitsspeicher, um das Programm zu starten“ (`GQ_NOMEM`, `nm_note`).
+  Geprüft: QEMU 2 und 4 MB mit 0 bis 24 belegten Blöcken, SEMTEST,
+  SHRTEST, NPTEST, IPCTEST; 86Box 386DX/40 4 MB und 386SX/40 2 MB, je
+  sieben Programme gleichzeitig. Offen: `NWND` (96 Fenster für alle
+  Programme zusammen) – ist die Tabelle voll, fehlen einem Programm Knöpfe
+  (Meldung nur im GUI.LOG).
   Win16 nach Wine (07.12.2026, Auftrag des Nutzers: „Das was wine
   unterstützt.“; Stand in `docs/GUI-WIN16.md` „Win16 nach Wine“):
   Ordinalzahlen aus den 16-Bit-Specs von Wine 2002 (`ordinals.txt` mit

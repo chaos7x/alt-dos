@@ -703,6 +703,9 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   Programme aus, statt den Start abzulehnen oder die Box abzubrechen; dabei
   behoben: nach einem gescheiterten Box-Start konnten andere Programme
   Daten verlieren
+- Programmstart bei vollem Speicher (6.6.1): der Kernel schafft auch für
+  seine eigenen Tabellen Platz; reicht es trotzdem nicht, meldet die
+  Oberfläche das, statt dass ein Programm still verschwindet
 - Win16: Laden bei Bedarf wie Windows (LOADONCALL) – Codesegmente ohne
   PRELOAD liest die Oberfläche erst beim ersten Aufruf (Segment „nicht
   vorhanden“, der Kernel meldet den Zugriff über FAPI_SEGCTL `SEG_NPHND`);

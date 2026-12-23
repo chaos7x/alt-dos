@@ -414,6 +414,13 @@ long call16f(void FAR *fn, WORD ds, WORD nw, const WORD FAR *w)
 }
 
 /* ---- Verbindung ------------------------------------------------------- */
+BYTE nm_note;                           /* Meldung faellig (main.c)       */
+static void srv_nomem(void)
+{
+    nm_note = 1;
+    grace_on = 0;                       /* es kommt keiner mehr           */
+    fx_wait = 0;                        /* WinExec darf zurueck           */
+}
 static void px_connect(WORD sel)
 {
     struct gnhdr FAR *h = MKFP(sel, 0);
@@ -429,16 +436,23 @@ static void px_connect(WORD sel)
         ;
     fstrncpy(qn, h->queue, sizeof(qn));
     fmemset((void FAR *)&sq, 0, sizeof(sq));
-    if (t == NWT || DosQueue(QUEUE_OPEN, &sq, qn)) {
-        glog("GN: kein Platz fuer einen Kunden");
-        seg_del(sel);
+    if (DosQueue(QUEUE_OPEN, &sq, qn)) {
+        seg_del(sel);                           /* Kunde ist schon weg   */
         return;
     }
-    stk = seg_new(PX_STK);
-    inst = seg_new(0);                          /* 64 KB, lokale Halde  */
-    if (!stk || !inst || !lh_init(inst, 16, 0xFFF0)) {
+    stk = t == NWT ? 0 : seg_new(PX_STK);
+    inst = stk ? seg_new(0) : 0;                /* 64 KB, lokale Halde  */
+    if (!inst || !lh_init(inst, 16, 0xFFF0)) {
+        /* absagen: ohne Antwort wartete das Programm fuer immer,
+           unsichtbar und mit seinem ganzen Speicher (23.12.2026) */
+        glog("GN: kein Platz fuer einen Kunden");
+        srv_nomem();
         seg_del(stk);
         seg_del(inst);
+        fmemset((void FAR *)&wq, 0, sizeof(wq));
+        wq.hq = sq.hq;
+        wq.request = GQ_QUIT;
+        DosQueue(QUEUE_WRITE, &wq, 0);
         DosQueue(QUEUE_CLOSE, &sq, 0);
         seg_del(sel);
         return;
@@ -508,6 +522,10 @@ static void srv_route(void)
     if (c == GQ_CONNECT) {
         px_cpid = sq.pid;               /* sq wird in px_connect neu belegt */
         px_connect((WORD)(sq.data >> 16));
+        return;
+    }
+    if (c == GQ_NOMEM) {                /* noch kein Vertreter            */
+        srv_nomem();
         return;
     }
     if (t >= NWT || !(p = PX(t))->used)

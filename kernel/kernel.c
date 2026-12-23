@@ -2936,6 +2936,7 @@ static struct pipe {
     unsigned char  used, rd, wr;        /* Eintraege der beiden Enden    */
 } pipes[NPIPE];
 static unsigned pipe_sel;
+unsigned __far kseg_tab(unsigned *slot, unsigned long bytes);   /* segpg.c */
 
 static int of_alloc(void)
 {
@@ -4628,11 +4629,12 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         int r, w, p;
         if (!user_ok(usel, a1, 4, 1))
             return FAPI_ERROR;
+        if (!kseg_tab(&pipe_sel, NPIPE * PIPESZ))   /* Puffer mit der ersten */
+            return FAPI_ERROR;                  /* Pipe; kann schlafen   */
         for (p = 0; p < NPIPE && pipes[p].used; p++)
             ;
-        if (p == NPIPE || (!pipe_sel && !(pipe_sel = kseg_alloc(NPIPE * PIPESZ))) ||
-            (r = of_alloc()) < 0)               /* Puffer mit der ersten */
-            return FAPI_ERROR;                  /* Pipe (21.12.2026)     */
+        if (p == NPIPE || (r = of_alloc()) < 0)
+            return FAPI_ERROR;
         if ((w = of_alloc()) < 0) {
             files[r].refs = 0;
             return FAPI_ERROR;
