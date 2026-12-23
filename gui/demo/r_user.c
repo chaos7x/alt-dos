@@ -924,6 +924,41 @@ static void scr1(LPCSTR key, int vis, int rect, DWORD xs)
     lg_num(b, kid_y(k, w));
     DestroyWindow(w);
 }
+/* ScrollWindow mit Ausschnitt (letztes Argument), Access 2.0 rollt so die
+   Tabelle unter den Spaltenkoepfen: wohin wandern sichtbares Kind (50/100),
+   verstecktes Kind (150/60), was ist danach im Fenster und im Kind
+   ungueltig, welche Bildpunkte stehen da (Strich bei y = 90 und y = 25) */
+static void scr2(LPCSTR key, int dx, int dy, int ky, const RECT FAR *r, const RECT FAR *c)
+{
+    HWND w, k, v;
+    RECT u, q;
+    HDC dc;
+    char b[80];
+    int i;
+    w = CreateWindow("R_CWDef", "", WS_POPUP | WS_VISIBLE, 20, 20, 300, 200, 0, 0, inst, NULL);
+    k = CreateWindow("R_CWDef", "", WS_CHILD | WS_BORDER | WS_VISIBLE, 50, ky, 100, 40, w,
+                     (HMENU)5, inst, NULL);
+    v = CreateWindow("R_CWDef", "", WS_CHILD | WS_BORDER, 150, 60, 50, 20, w, (HMENU)6, inst, NULL);
+    { MSG ms; for (i = 0; i < 50 && PeekMessage(&ms, 0, 0, 0, PM_REMOVE); i++) DispatchMessage(&ms); }
+    ValidateRect(w, NULL); ValidateRect(k, NULL);
+    dc = GetDC(w);
+    PatBlt(dc, 0, 90, 300, 1, BLACKNESS);
+    PatBlt(dc, 0, 25, 300, 1, BLACKNESS);
+    ReleaseDC(w, dc);
+    ScrollWindow(w, dx, dy, r, c);
+    SetRectEmpty(&u); SetRectEmpty(&q);
+    GetUpdateRect(w, &u, FALSE);
+    GetUpdateRect(k, &q, FALSE);
+    dc = GetDC(w);
+    wsprintf(b, "%d %d upd %d,%d,%d,%d kind %d,%d,%d,%d bild", kid_y(k, w), kid_y(v, w),
+             u.left, u.top, u.right, u.bottom, q.left, q.top, q.right, q.bottom);
+    for (i = 0; i < 200; i++)
+        if (GetPixel(dc, 250, i) == 0)
+            wsprintf(b + lstrlen(b), " %d", i);
+    ReleaseDC(w, dc);
+    lg_str(key, b);
+    DestroyWindow(w);
+}
 static void t_scroll(void)
 {
     lg_group("USER.Scroll");
@@ -932,6 +967,18 @@ static void t_scroll(void)
     scr1("Kind.sichtbar.null", 1, 0, 0);
     scr1("Kind.sichtbar.rect", 1, 1, 0);
     scr1("Kind.clipchildren.null", 1, 0, WS_CLIPCHILDREN);
+    {
+        RECT c, r;
+        SetRect(&c, 0, 20, 300, 200);
+        SetRect(&r, 0, 40, 300, 180);
+        scr2("Aus.ohne", 0, -13, 120, NULL, NULL);
+        scr2("Aus.clip", 0, -13, 120, NULL, &c);
+        scr2("Aus.clip.ab", 0, 13, 120, NULL, &c);
+        scr2("Aus.clip.rand", 0, -13, 25, NULL, &c);
+        scr2("Aus.clip.quer", -20, 0, 120, NULL, &c);
+        scr2("Aus.clip.rect", 0, -13, 120, &r, &c);
+        scr2("Aus.clip.weit", 0, -150, 120, NULL, &c);
+    }
 }
 
 int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)

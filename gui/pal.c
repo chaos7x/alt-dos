@@ -44,7 +44,8 @@ static int fgt = -2;                    /* ... von diesem Task          */
    nichts (Filme und Spiele rufen RealizePalette je Bild, und die Suche
    geht je Eintrag ueber 256 Plaetze). pal_touch: Eintraege geaendert */
 static struct { BYTE ok, bg; WORD j, n; } __far rz;
-void pal_touch(void) { rz.ok = 0; }
+WORD __far pal_gen = 1;                 /* Stand der Paletten (GetNearestPaletteIndex) */
+void pal_touch(void) { rz.ok = 0; pal_gen++; }
 
 /* Windows-Platz <-> Platz der Karte: 0-7 gleich, 8/9 -> 251/252,
    10-244 -> 16-250, 245 -> 255, 246/247 -> 253/254, 248-255 -> 8-15 */

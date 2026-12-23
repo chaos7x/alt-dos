@@ -333,7 +333,7 @@ static void update(struct ed FAR *e, WORD ol, int caret)
     }
     if (dt || dc) {
         rows_rect(e, &r, 0, rr, dc != 0);
-        if (!win_scroll(e->h, dc * FONT_W, -dt * e->lh, (const RECT FAR *)&r, 0)) {
+        if (!win_scroll(e->h, dc * FONT_W, -dt * e->lh, (const RECT FAR *)&r, 0, 0)) {
             redraw(e);
             return;
         }

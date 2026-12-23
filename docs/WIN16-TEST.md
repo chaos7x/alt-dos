@@ -1706,6 +1706,12 @@ nur unter /tmp. Daraus:
   Tastatur.
 - **USER.Scroll** (R_USER): ScrollWindow auf ein unsichtbares Fenster
   tut nichts (STRESS schob Inhalt in verdeckte Fenster).
+- **USER.Scroll.Aus** (R_USER): ScrollWindow mit Ausschnitt und ohne
+  Rechteck verschiebt nur im Ausschnitt, alle Kinder wandern mit (auch
+  versteckte), ungültig wird nur der frei gewordene Streifen (Access 2.0
+  rollt so seine Tabelle; AT-DOS zeichnete alles neu). Ragt ein Kind
+  vorher oder nachher aus dem Ausschnitt, zeichnet AT-DOS weiter den
+  ganzen Ausschnitt neu (3 gewollte Abweichungen; Soll aus WfW 3.11).
 - **IPC.Ole1** (R_IPC): OleRegisterServer prüft die Registrierung
   (`Klasse\protocol\StdFileEditing\server`) und meldet ohne Eintrag
   OLE_ERROR_CLASS; OleRevokeServer ruft Release des Servers (SRVRDEMO

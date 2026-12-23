@@ -947,7 +947,12 @@ static void blit8(short y0, short y1, short x0, short x1)
             return;
         lb = b;
         k = (WORD)(0x10000UL - off) < n && off ? (WORD)(0x10000UL - off) : n;
-        fmemcpy(MKFP(phys, off), src, k);
+        if ((off & 3) && k > 16) {      /* auf dem Bus ganze Doppelworte */
+            WORD v = 4 - (off & 3);
+            fmemcpy(MKFP(phys, off), src, v);
+            fmemcpy(MKFP(phys, off + v), src + v, k - v);
+        } else
+            fmemcpy(MKFP(phys, off), src, k);
         if (k < n) {
             if (b8_bank(++lb))
                 return;
@@ -1299,6 +1304,8 @@ static int acc_move(short x0, short y0, short x1, short y1, short dx, short dy)
     }
     if (!ok)
         gdi_dirty(x0 + dx, y0 + dy, x1 + dx, y1 + dy);
+    else if (gdi_sbon)
+        sb_out(x0 + dx, y0 + dy, x1 + dx, y1 + dy);
     return 1;
 }
 
@@ -8007,14 +8014,16 @@ BOOL API BitBlt(HDC hd, short x, short y, short w, short h, HDC hs, short sx, sh
    MM_TEXT mit einem sichtbaren Rechteck als Clip. s = Quelle (scr),
    a = Ziel (scr und clip geschnitten), beide logisch und ganz sichtbar.
    Verschiebt, was aus s nach a faellt (ueber gdi_move), und setzt a auf
-   die Huelle des Rests -> 1; sonst 0 (Aufrufer meldet alles). Excel
-   blaettert mit ScrollDC und zeichnet dann nur den gemeldeten Bereich. */
+   die Huelle des Rests -> 1; sonst 0 (Aufrufer meldet alles). Excel und
+   Word blaettern mit ScrollDC und zeichnen dann nur den gemeldeten
+   Bereich. Bis B23 nur mit 16 Farben direkt - ab 256 Farben zeichneten
+   sie bei jeder Zeile das ganze Dokument neu. */
 int gdi_dcscroll(HDC h, short dx, short dy, const RECT FAR *s, RECT FAR *a)
 {
     struct dcs FAR *d = dptr(h);
     RECT S, A, M, v;
     short kx, ky;
-    if (!d || d->mem || !d->hwnd || d->mm != 1 || d->c.n != 1 || !gdir || (!dx && !dy))
+    if (!d || d->mem || !d->hwnd || d->mm != 1 || d->c.n != 1 || !(gdir || b8) || (!dx && !dy))
         return 0;
     kx = LX(d, 0); ky = LY(d, 0);
     v = d->c.r[0];
@@ -9147,14 +9156,18 @@ WORD API RealizePalette(HDC h)
 
 /* PowerPoint 4: Paletten aendern (im 16-Farben-Bild ohne Wirkung auf die
    Anzeige - nur die gemerkten Eintraege) */
-static BYTE FAR *pal_ent(WORD hp, WORD FAR * FAR *cnt)
+static BYTE FAR *pal_rd(WORD hp, WORD FAR * FAR *cnt)     /* nur lesen */
 {
     WORD i = (hp - 0x5800u) >> 2;
     if ((hp & 0xFF00u) != 0x5800u || i >= NPAL || !pal_sel[i])
         return 0;
-    pal_touch();                        /* der Aufrufer aendert sie wohl */
     *cnt = MKFP(pal_sel[i], 2);
     return MKFP(pal_sel[i], 4);
+}
+static BYTE FAR *pal_ent(WORD hp, WORD FAR * FAR *cnt)
+{
+    pal_touch();                        /* der Aufrufer aendert sie wohl */
+    return pal_rd(hp, cnt);
 }
 WORD API SetPaletteEntries(WORD hp, WORD start, WORD n, const void FAR *in)
 {
@@ -9193,14 +9206,23 @@ BOOL API ResizePalette(WORD hp, WORD n)
     pal_sel[i] = s;
     return 1;
 }
+/* die letzten Antworten, solange sich keine Palette aendert (pal_gen):
+   PowerPoint nennt jede Farbe als PALETTERGB, rp() sucht sie je Pinsel und
+   Textfarbe ueber alle 256 Eintraege (B23) */
+extern WORD __far pal_gen;
+static struct { DWORD c; WORD hp, gen, v; } __far np_c[16];
 WORD API GetNearestPaletteIndex(WORD hp, DWORD c)
 {
     WORD FAR *cnt;
-    BYTE FAR *e = pal_ent(hp, &cnt);
-    WORD i, n, best = 0;
+    BYTE FAR *e = pal_rd(hp, &cnt);
+    WORD i, n, best = 0, m;
     DWORD bd = 0xFFFFFFFFUL;
     if ((BYTE)(c >> 24) == 1)           /* PALETTEINDEX(k): k (R_PAL)    */
         return (WORD)c;
+    c &= 0xFFFFFFUL;                    /* nur die Farbe zaehlt          */
+    m = ((BYTE)c ^ (BYTE)(c >> 8) ^ (BYTE)(c >> 15)) & 15;
+    if (e && np_c[m].gen == pal_gen && np_c[m].c == c && np_c[m].hp == hp)
+        return np_c[m].v;
     n = e ? *cnt : 16;
     for (i = 0; i < n; i++) {
         DWORD p = e ? MAKELONG(e[i * 4] | (WORD)e[i * 4 + 1] << 8, e[i * 4 + 2])
@@ -9208,8 +9230,17 @@ WORD API GetNearestPaletteIndex(WORD hp, DWORD c)
         short dr = (short)(BYTE)p - (short)(BYTE)c;
         short dg = (short)(BYTE)(p >> 8) - (short)(BYTE)(c >> 8);
         short db = (short)(BYTE)(p >> 16) - (short)(BYTE)(c >> 16);
-        DWORD d = (DWORD)((long)dr * dr) + (DWORD)((long)dg * dg) + (DWORD)((long)db * db);
-        if (d < bd) { bd = d; best = i; }
+        /* Quadrate bis 65025 passen in 16 Bit ohne Vorzeichen; PowerPoint
+           fragt je Folie Dutzende Farben ab, jede ueber 256 Eintraege  */
+        DWORD d = (DWORD)(WORD)(dr * dr) + (WORD)(dg * dg) + (WORD)(db * db);
+        if (d < bd) {
+            bd = d; best = i;
+            if (!d)
+                break;
+        }
+    }
+    if (e) {
+        np_c[m].c = c; np_c[m].hp = hp; np_c[m].gen = pal_gen; np_c[m].v = best;
     }
     return best;
 }

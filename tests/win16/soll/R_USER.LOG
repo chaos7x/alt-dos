@@ -318,4 +318,11 @@ USER.Scroll.Kind.unsichtbar.rect 50
 USER.Scroll.Kind.sichtbar.null 20
 USER.Scroll.Kind.sichtbar.rect 50
 USER.Scroll.Kind.clipchildren.null 20
+USER.Scroll.Aus.ohne "107 47 upd 0,187,300,200 kind 0,0,0,0 bild 12 77"
+USER.Scroll.Aus.clip "107 47 upd 0,187,300,200 kind 0,0,0,0 bild 77"
+USER.Scroll.Aus.clip.ab "133 73 upd 0,20,300,33 kind 0,0,0,0 bild 25 38 103"
+USER.Scroll.Aus.clip.rand "12 47 upd 0,187,300,200 kind 0,0,0,0 bild 77"
+USER.Scroll.Aus.clip.quer "120 60 upd 280,20,300,200 kind 0,0,0,0 bild 25 90"
+USER.Scroll.Aus.clip.rect "120 60 upd 0,167,300,180 kind 0,0,0,0 bild 25 77"
+USER.Scroll.Aus.clip.weit "-30 -90 upd 0,50,300,200 kind 0,0,0,0 bild 90"
 # Ende

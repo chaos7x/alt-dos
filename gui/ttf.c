@@ -78,7 +78,17 @@ static int fc_room(void)
 }
 
 /* ---- verwirklichte Schriften ---------------------------------------- */
-#define NRF     8               /* PowerPoint 4 nutzt reihum 6-7 Groessen */
+/* PowerPoint 4 nutzt beim Blaettern reihum gut 30 Groessen (Folie, Drucker,
+   Bildschirm): mit 8 Plaetzen wurden staendig Schriften neu eingerichtet
+   und Zeichen neu gerastert (B23). Mehr als NRF_MIN nur, solange reichlich
+   Hauptspeicher frei ist: 4 MB, ab 16 Plaetzen 8 MB */
+#ifdef CPU386
+#define NRF     32
+#else
+#define NRF     16              /* 5.x: rf_gid liegt dort immer im Speicher */
+#endif
+#define NRF_MIN 8
+#define NRF_KB(i) ((i) < 16 ? 4096UL : 8192UL)
 #define NCH     224             /* Zeichen 32..255                      */
 #define GC_HEAD (NCH * sizeof(struct ttg))
 #define GC_INIT (GC_HEAD + 0x1000u)     /* Glyphensegment am Anfang      */
@@ -122,6 +132,7 @@ WORD tt_rqwt = 400;                     /* lfWeight der Anfrage (gdi.c) */
 #define IS_RASTER(r) (!(r)->upem)
 #define GBASE(r)     (IS_RASTER(r) ? RS_GBASE(r) : GC_HEAD)
 static WORD rf_clock;
+DWORD free_kb(void);            /* user2.c                               */
 static BYTE rq_ital;            /* tt_realize: kursiv nachbilden        */
 
 /* Arbeitsspeicher fuer einen Umriss (ein Segment) */
@@ -1475,12 +1486,18 @@ static int rf_load(struct rfont *r, int with_cmap)
 /* freier Platz fuer eine verwirklichte Schrift (der aelteste) */
 static int rf_slot(void)
 {
-    int i, old = 0;
+    int i, old = -1;
     for (i = 0; i < NRF; i++) {
-        if (!rf[i].used) { old = i; break; }
-        if (rf[i].stamp < rf[old].stamp)
-            old = i;
+        if (!rf[i].used) {
+            if (i < NRF_MIN || free_kb() >= NRF_KB(i))
+                old = i;
+            break;
+        }
     }
+    if (old < 0)
+        for (old = i = 0; i < NRF; i++)
+            if (rf[i].used && rf[i].stamp < rf[old].stamp)
+                old = i;
     if (rf[old].used && rf[old].sel)
         seg_del(rf[old].sel);
     if (rf[old].used && rf[old].xsel) {
@@ -2464,6 +2481,7 @@ const BYTE FAR *tt_glyph(int ri, BYTE ch, const struct ttg FAR * FAR *gout)
     if (!nedge || xmax <= xmin) {
         g->w = g->h = 0;
         g->off = 0;
+        g->yo = 0;                              /* evtl. noch TT_ADVOK   */
         return (const BYTE FAR *)MKFP(r->sel, 0);
     }
     xmin >>= 6; ymin >>= 6;                     /* ganze Punkte (abrunden) */
@@ -2514,26 +2532,39 @@ const BYTE FAR *tt_glyph(int ri, BYTE ch, const struct ttg FAR * FAR *gout)
    Windows 3.1 rechnet in diesen Groessen ebenfalls linear). Mit der
    Tabelle ATwd in jeder Groesse, fuer die sie Angaben hat (tt_widths) */
 #define TT_LINADV 48
+#define TT_ADVOK (-32000)               /* yo ohne ok: nur adv gilt     */
 WORD tt_adv(int ri, BYTE ch)
 {
     struct rfont *r = &rf[ri];
     const struct ttg FAR *g;
+    struct ttg FAR *gs;
     WORD c = ch < 32 ? 0 : ch - 32, gid, adv;
     if (IS_RASTER(r)) {
         tt_glyph(ri, ch, &g);
         return g->adv;
     }
-    g = (const struct ttg FAR *)MKFP(r->sel, c * sizeof(struct ttg));
-    if (!g->ok && !IS_RASTER(r) && !r->kind &&
+    g = gs = (struct ttg FAR *)MKFP(r->sel, c * sizeof(struct ttg));
+    /* gerastert oder gemerkt (B23): PowerPoint und Word messen ganze
+       Absaetze mit der Druckerschrift, jede Breite kam sonst neu aus der
+       Datei */
+    if (g->ok || g->yo == TT_ADVOK)
+        return g->adv;
+    if (!r->kind &&
         (r->ppem >= TT_LINADV || (r->xsel && RWD(r))) && !f_open(r->face)) {
-        if (r->xsel && !RWD(r) && ti_hdmx(r->xsel)[c])
-            return ti_hdmx(r->xsel)[c] + r->bold;
         gid = RGID(r)[c];
-        adv = f_rd16(r->o_hmtx + (DWORD)(gid < r->nhm ? gid : r->nhm - 1) * 4);
-        adv = (WORD)scl(r, (short)adv) + r->bold;
-        if (r->xsel && RWD(r))
-            adv += (WORD)ti_hdmx(r->xsel)[c] - 128;
-        return adv > 255 ? 255 : adv;
+        if (r->xsel && !RWD(r) && ti_hdmx(r->xsel)[c])
+            adv = ti_hdmx(r->xsel)[c] + r->bold;
+        else {
+            adv = f_rd16(r->o_hmtx + (DWORD)(gid < r->nhm ? gid : r->nhm - 1) * 4);
+            adv = (WORD)scl(r, (short)adv) + r->bold;
+            if (r->xsel && RWD(r))
+                adv += (WORD)ti_hdmx(r->xsel)[c] - 128;
+        }
+        if (adv > 255)
+            adv = 255;
+        gs->adv = (BYTE)adv;            /* ok bleibt 0: noch kein Bild   */
+        gs->yo = TT_ADVOK;
+        return adv;
     }
     tt_glyph(ri, ch, &g);
     return g->adv;

@@ -579,15 +579,17 @@ void srv_poll(void)
    Aufruf eines Kunden weckt sofort (sonst kostete jeder Umlauf bis 10 ms).
    ran: im Umlauf lief ein Programm - dann nicht warten, nur andere
    Prozesse vorlassen; ein Programm, das neben der Arbeit PeekMessage ruft,
-   stand sonst je Aufruf 5 ms (22.12.2026). Einmal je Sekunde doch: im
-   Leerlauf schreibt der Kernel den Platten-Cache. */
+   stand sonst je Aufruf 5 ms (22.12.2026). Einmal je Sekunde doch, fuer
+   Prozesse mit niedrigerem Vorrang (bis B23 alle 180 ms: jeder sechste
+   Tastendruck in Word dauerte 10 ms laenger). Den Platten-Cache schreibt
+   der Kernel schon beim Nachsehen ohne Warten (idle_write). */
 void srv_idle(int ran)
 {
     static WORD last;
     WORD now;
     if (ran) {
         now = (WORD)DosQTicks();
-        if ((WORD)(now - last) >= 18) {
+        if ((WORD)(now - last) >= 100) {
             last = now;
             ran = 0;
         }
