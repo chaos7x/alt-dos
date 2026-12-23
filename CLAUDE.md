@@ -1235,6 +1235,14 @@ Paging, die Basis ist physisch. Win16-Testreihe wie vorher.
 MODE, CTTY, `gui/u16x.c` `NCOMM` 9, `DRV_VERSION` 0101h. `USBSER.SYS`
 (386-Code) nur zusammen mit der USB-DDI; dort auch die schnellen Plätze
 (`NFAST`) und das Rounding-Bit der Daueraufträge in OHCI.SYS mitnehmen.
+(151) Mehrsprachige Programme (`SET LANG=EN`, main b2e5440d, c0191e67,
+0cfc1517, 23.12.2026, `docs/MEHRSPRACHIG.md` dort): `kernel/nls.c`
+(16-Bit-Code, in `load_image` vor dem Verteilen des Abbilds),
+`tools/nls.py`, `nls/en/*.po`, `mkfx.py`/`mkfx.c` `--lang`,
+Ressource `FXR_LANG`, `FX_LOADMAX` (Symbole dürfen hinter 65.280 Byte
+liegen), Sprachfrage in SETUP. Braucht je Programm 10–20 % mehr
+Diskettenplatz (main hat dafür Diskette 6). Ob 5.7 es bekommt, ist noch
+nicht entschieden; Quelltext übernehmen geht auch ohne die .po-Dateien.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
