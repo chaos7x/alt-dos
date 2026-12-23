@@ -2411,6 +2411,15 @@ Die Verläufe in ALLGEM.PPT sind tatsächlich leicht grünstichig (z. B.
 RGB 7/35/113) – dort wechseln Dunkelblau+Dunkelgrün und Dunkelblau+Türkis
 weiter sichtbar, rechnerisch richtig.
 
+**Palettenschleife zwischen zwei Programmen** (23.12.2026): mit 256 Farben
+blieb PowerPoint nach „Neue Folie“ stehen, sobald Excel fertig gestartet
+war. `RealizePalette` nahm jeden Aufruf mit `bg` 0 als Vordergrund; beide
+Programme realisieren auf WM_PALETTECHANGED hin neu, nahmen sich so die
+Plätze gegenseitig weg und lösten die nächste Nachricht aus. Jetzt wie
+Windows: nur das aktive Programm (Task des aktiven Fensters, also auch
+seine Dialoge) ist Vordergrund, alle anderen Hintergrund (`user_palfg` in
+user2.c). QEMU, R_PAL8 0 ungeklärt.
+
 **Fenstertabelle voll** (08.12.2026): im Zoom-Dialog fehlten das Eingabefeld
 neben „Prozent:“ und PowerPoints Drehfeld (Klasse `UserControl`) – die
 Vorlage (POWERPNT.DLL, Dialog 80C2h) hat sie, CreateWindowEx gab still 0

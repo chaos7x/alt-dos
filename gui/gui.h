@@ -318,6 +318,7 @@ BYTE  pal_h2w(BYTE h);                  /* ... und zurueck               */
 void  pal_setuse(WORD u);               /* SetSystemPaletteUse          */
 extern BYTE __far pal_syschg;           /* letztes Realisieren aenderte den DAC */
 void  user_palchg(HWND h);                          /* user.c */
+short user_palfg(HWND h);                           /* user2.c */
 int   g_hfree(WORD h);
 DWORD g_hsize(WORD h);
 WORD  g_hrealloc(WORD h, DWORD size);
