@@ -376,6 +376,18 @@ extern DWORD vga_rgb[16];
 /* Zeichenflaeche eines DC: Ursprung + Clipping-Rechtecke (Bildschirm) */
 #define NCLIP   48
 struct clip { short n; RECT r[NCLIP]; };
+/* ---- Desktop, Bildschirmschoner, Blinken (desk.c, GXFLAGS: fern) ---- */
+extern BYTE FAR dsk_in;                          /* Eingabe kam (user_input) */
+void desk_init(void);
+void desk_poll(void);
+void desk_paint(HDC dc, struct clip FAR *c, BYTE col);
+void desk_saver(void);
+void com_ini(WORD n, WORD FAR *div, BYTE FAR *lcr);
+extern HWND ct_h;                                /* Fenster der Schreibmarke */
+void caret_paint(int fertig);
+void caret_blink(void);
+void edit_blink(void);
+void dlg_keep(HWND h, HWND f);
 void clip_window(HWND h, int client, struct clip FAR *c);
 void clip_sub(struct clip FAR *c, const RECT FAR *s);
 void clip_isect(struct clip FAR *c, const struct clip FAR *s, short dx, short dy);

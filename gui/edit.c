@@ -95,6 +95,10 @@ WORD API AnsiLowerBuff(LPSTR s, WORD n);
 HWND API SetFocus(HWND h);
 HWND API GetFocus(void);
 HWND API SetCapture(HWND h);
+BOOL API PatBlt(HDC h, short x, short y, short w, short hh, DWORD rop);
+BOOL API IsWindowVisible(HWND h);
+HDC  API GetDC(HWND h);
+short API ReleaseDC(HWND h, HDC dc);
 void API ReleaseCapture(void);
 short API GetKeyState(short vk);
 short API SetScrollPos(HWND h, short bar, short pos, BOOL redraw);
@@ -364,6 +368,34 @@ static void focus_draw(struct ed FAR *e)
         rows_rect(e, &r, k, k + 1, 0);
         InvalidateRect(e->h, (const RECT FAR *)&r, 0);
     }
+}
+
+/* Schreibmarke der EDIT-Felder: umgekehrt gezeichnet (Windows ebenso),
+   ed_vis = gerade zu sehen; edit_blink kehrt nur das kleine Rechteck um.
+   Bewegen und Tippen zeigen sie immer (die Zeile wird dann neu gemalt) */
+static HWND __far ed_ch;                /* Feld mit der Marke, 0 = keins  */
+static RECT __far ed_cr;                /* Client-Koordinaten             */
+static BYTE __far ed_vis = 1;
+static void ed_mark(HDC dc, struct wnd FAR *w, HWND h, short x, short y, short cy)
+{
+    x -= w->cr.left;
+    y -= w->cr.top;
+    ed_ch = h;
+    ed_cr.left = x; ed_cr.top = y; ed_cr.right = x + 2; ed_cr.bottom = y + cy;
+    if (ed_vis)
+        PatBlt(dc, x, y, 2, cy, 0x00550009UL);  /* DSTINVERT              */
+}
+void edit_blink(void)
+{
+    struct wnd FAR *w = ed_ch ? wptr(ed_ch) : 0;
+    HDC dc;
+    if (!w || w->need_paint || !IsWindowVisible(ed_ch))
+        return;
+    if ((dc = GetDC(ed_ch)) == 0)
+        return;
+    PatBlt(dc, ed_cr.left, ed_cr.top, 2, ed_cr.bottom - ed_cr.top, 0x00550009UL);
+    ReleaseDC(ed_ch, dc);
+    ed_vis ^= 1;
 }
 
 static void show_caret(struct ed FAR *e)
@@ -681,6 +713,8 @@ static void paint(struct ed FAR *e, struct wnd FAR *w)
             en >= a && en < b && n < cc)
             dc_rawfill(dc, x0 + n * FONT_W, y, x0 + n * FONT_W + 4, y + e->lh, 4);
     }
+    if (ed_ch == e->h)
+        ed_ch = 0;
     if (foc && e->prop) {                       /* Schreibmarke (Punkte) */
         WORD ln = line_of(e, e->sc), s0 = LS(e)[ln] + (e->wrap ? 0 : e->left);
         short cy = ln - e->top, cx;
@@ -689,14 +723,13 @@ static void paint(struct ed FAR *e, struct wnd FAR *w)
             if (cx > w->cr.right - 2)
                 cx = w->cr.right - 2;           /* Marke am Ende sichtbar */
             if (cx >= w->cr.left)
-                dc_rawfill(dc, cx, y0 + cy * e->lh, cx + 2, y0 + cy * e->lh + e->lh, 0);
+                ed_mark(dc, w, e->h, cx, y0 + cy * e->lh, e->lh);
         }
     } else if (foc) {                           /* Schreibmarke          */
         WORD ln = line_of(e, e->sc);
         short cx = col_of(e, ln, e->sc) - e->left, cy = ln - e->top;
         if (cy >= 0 && cy < r && cx >= 0 && cx <= cols(e))
-            dc_rawfill(dc, x0 + cx * FONT_W, y0 + cy * e->lh, x0 + cx * FONT_W + 2,
-                       y0 + cy * e->lh + e->lh, 0);
+            ed_mark(dc, w, e->h, x0 + cx * FONT_W, y0 + cy * e->lh, e->lh);
     }
     e->pln = line_of(e, e->sc);
     e->ptop = e->top;
@@ -917,6 +950,8 @@ LONG WPROC edit_proc(HWND h, WORD m, WORD wp, DWORD lp)
         return DefWindowProc(h, m, wp, lp);
     switch (m) {
     case WM_DESTROY:
+        if (ed_ch == h)                 /* Blinken: das Handle wird wieder vergeben */
+            ed_ch = 0;
         if (e->ht) lh_free(e->ds, e->ht);
         if (e->own) seg_del(e->own);
         if (e->lseg) seg_del(e->lseg);

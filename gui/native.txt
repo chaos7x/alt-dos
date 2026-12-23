@@ -186,3 +186,7 @@ ScrollWindow
 # dort vor der Rollfunktion - Nummern je Linie verschieden)
 GnSetHotKey
 GnExecDir
+# Systemsteuerung: Desktop, Maus, Schreibmarke (23.12.2026)
+SystemParametersInfo
+SetCaretBlinkTime
+ShowCursor

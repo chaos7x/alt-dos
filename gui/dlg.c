@@ -93,6 +93,9 @@ static struct dlg {
     short  result;
     WORD   defid;               /* DM_GETDEFID/DM_SETDEFID          */
 } dt[NDLG];
+/* Steuerelement mit dem Fokus, waehrend ein anderes Fenster aktiv ist:
+   kommt der Dialog zurueck, bekommt es ihn wieder (wie Windows) */
+static HWND __far dlg_sf[NDLG];
 
 static struct dlg *dptr_(HWND h)
 {
@@ -384,6 +387,14 @@ BOOL API IsDialogMessage(HWND d, MSG FAR *m)
     return 1;
 }
 
+/* aus activate() in user.c: h verliert die Aktivierung. Gleich hier merken,
+   nicht erst bei WM_ACTIVATE - das kommt bei FX-Programmen spaeter an */
+void dlg_keep(HWND h, HWND f)
+{
+    struct dlg *d = dptr_(h);
+    if (d)
+        dlg_sf[d - dt] = f && dlg_kid(h, f) ? f : 0;
+}
 /* Fensterprozedur der Dialoge; auch DefDlgProc fuer Dialoge mit eigener
    Klasse (Vorlage nennt eine Klasse des Programms, deren Prozedur alles
    Uebrige an DefDlgProc gibt - so die Medienwiedergabe) */
@@ -456,7 +467,9 @@ static LONG dlg_core(HWND h, WORD m, WORD wp, DWORD lp)
         }
         return 1;
     case WM_SETFOCUS: {
-        HWND c = GetNextDlgTabItem(h, 0, 0);
+        HWND c = d ? dlg_sf[d - dt] : 0;
+        if (!c || !wptr(c) || !dlg_kid(h, c) || !IsWindowVisible(c) || !IsWindowEnabled(c))
+            c = GetNextDlgTabItem(h, 0, 0);
         if (c) SetFocus(c);
         return 0;
     }

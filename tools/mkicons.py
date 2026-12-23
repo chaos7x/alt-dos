@@ -297,6 +297,40 @@ def i_cpanz():
     return p
 
 
+def i_cpdesk():
+    """Desktop: gemusterte Flaeche mit Bild und Fenster"""
+    p = Pic()
+    p.rect(1, 3, 30, 28, DCYN, BLK)
+    for y in range(4, 28):                      # Muster
+        for x in range(2, 30):
+            if x % 4 == y % 4:
+                p.px(x, y, CYN)
+    p.rect(4, 6, 17, 17, CYN, BLK)              # Bild: Himmel, Sonne, Berg
+    p.circle(13, 10, 2, YEL, YEL)
+    for i in range(5):
+        p.hline(5 + i, 13 - i, 16 - i, DGRN)
+    window(p, 14, 14, 28, 25)
+    return p
+
+
+def i_cpport():
+    """Anschluesse: 9poliger Stecker mit Kabel"""
+    p = Pic()
+    for i in range(12):                         # Gehaeuse (Trapez)
+        p.hline(3 + i // 4, 28 - i // 4, 6 + i, LGRY)
+    p.hline(3, 28, 5, BLK)
+    p.hline(6, 25, 18, BLK)
+    p.line(2, 6, 5, 17, BLK)
+    p.line(29, 6, 26, 17, BLK)
+    for x in range(7, 26, 4):                   # 5 + 4 Stifte
+        p.rect(x, 9, x + 1, 10, BLK)
+    for x in range(9, 24, 4):
+        p.rect(x, 13, x + 1, 14, BLK)
+    p.rect(12, 19, 19, 23, DGRY, BLK)           # Tuelle, Kabel
+    p.rect(14, 24, 17, 31, LGRY, BLK)
+    return p
+
+
 def i_cpdruck():
     p = Pic()
     p.rect(8, 2, 23, 12, WHT, BLK)              # Blatt oben
@@ -361,6 +395,7 @@ ICONS = {
     'STANDARD': i_programm, 'CONTROL': i_control, 'CPFARBE': i_cpfarbe,
     'CPMAUS': i_cpmaus, 'CPTAST': i_cptast, 'CPZEIT': i_cpzeit,
     'CPLAND': i_cpland, 'CPKLANG': i_cpklang, 'CPSCHR': i_cpschr,
+    'CPDESK': i_cpdesk, 'CPPORT': i_cpport,
     'CPANZ': i_cpanz, 'CPDRUCK': i_cpdruck, 'KLANGREC': i_klangrec,
     'CDSPIEL': i_cdspiel, 'MEDIA': i_media,
 }

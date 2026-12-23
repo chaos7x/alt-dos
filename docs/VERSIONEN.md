@@ -1313,6 +1313,16 @@ Neu in 5.7:
   16 Farben zurück (`gui_main`, `srv_init`), und der Bildschirm wird
   danach ganz neu gezeichnet. QEMU (`-vga cirrus`, 4 und 12 MB): Auswahl
   und Hinweis richtig, RUNALL mit 16 Farben unverändert.
+- **Systemsteuerung, Stufe 1** (Entscheidung des Nutzers, 23.12.2026,
+  Merkliste (149)): neue Bereiche Desktop (Hintergrundbild, Muster,
+  Bildschirmschoner `SCHONER.SCR`, Blinkrate) und Anschlüsse (`[ports]`),
+  Ländereinstellungen (`[intl]` und COUNTRY=), Farben einzeln mit eigenen
+  Schemata, Zeigergeschwindigkeit der Maus (MouShowPtr BX = 2,
+  `MOU_ACCEL`; BX = 3, `MOU_ISFG`, fragt, ob die Sitzung vorn ist),
+  Statuszeile. Ein Hintergrundbild kostet RAM (der Dialog nennt ihn), ohne
+  Bild nichts. Beschreibung auf `main` in `docs/GUI-NATIV.md`. Geprüft in
+  QEMU (4 MB; Win16-Testreihe unverändert) und 86Box (SCAT 286/25, 4 MB,
+  ET4000/W32i, AHA-154xC): serielle Maus, Sitzungswechsel.
 - **OS/2-1.x-Schicht** (Entscheidung des Nutzers, 22.12.2026; Merkliste
   (124)–(129), `docs/OS2-1X.md`): Textprogramme für OS/2 1.x und
   gebundene Family-API-Programme laufen nativ. DOSCALLS, VIOCALLS,

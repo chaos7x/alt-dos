@@ -1222,6 +1222,13 @@ einbindbar (`tests/sdk/header.sh`). Punkt 9 (main 5f9e354d):
 `tools/mkfx.c`, Vergleich in build.sh. Punkt 6 (main 4dde7d2f):
 `FAPI.LIB` (`sdk/`, 286-Code, Schalter `FAPI_LIB` in `fapi.h` und
 `fapios2.h`), Prüfprogramm `tests/sdk/libtest.c`.
+(149) erledigt 23.12.2026 – Systemsteuerung Stufe 1 (main bd1ee2c4,
+22d9cd64): `gui/desk.c` (Hintergrundbild, Muster, Bildschirmschoner,
+SystemParametersInfo, `[ports]` für OpenComm), blinkende Schreibmarke,
+`apps/ctl_win.c`, `SCHONER.SCR`, MouShowPtr `MOU_ACCEL`/`MOU_ISFG`.
+`gui/` und `apps/` wie main, native.txt eigene Nummern. Nicht nötig:
+`sa_phys` (3a1d7424, Direktzeichnen nach Alt+Esc) – 5.x hat kein
+Paging, die Basis ist physisch. Win16-Testreihe wie vorher.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push

@@ -75,7 +75,8 @@ CAT und `\DOS\LINUX.MAC`. 5.2 steht im Zweig `5.2` (`v5.2`), 5.1 in `5.1`,
   `\DEMO\HALLOW.EXE`. Seit dem GUI-Rückport aus 6.6 (16.12.2026,
   `docs/VERSIONEN.md`) dieselbe Oberfläche wie auf main: Programm-
   Manager, Dateimanager, Editor, Uhr, Rechner, Befehlszeile im Fenster,
-  Systemsteuerung, Task-Manager, Druck-Manager, Hilfe (WINHELP),
+  Systemsteuerung (seit 5.7 mit Hintergrundbild, Bildschirmschoner und
+  eigenen Farbschemata), Task-Manager, Druck-Manager, Hilfe (WINHELP),
   Registrierungs-Editor, Kartei und Reversi (5.7, aus osFree), OLE 2, Win16-Code wird bei Bedarf geladen, ein
   abstürzendes Win16-Programm reißt die Oberfläche nicht mit; Windows-
   Verzeichnis `\DOS`, freie Schriften in `\DOS\FONTS`. Das Symbol „DOS-Box“ startet die

@@ -393,6 +393,16 @@ void  GuiSetSysColors(short n, const short *idx, const DWORD *val);  /* Systemst
 void  GuiSetDoubleClickTime(WORD ms);
 WORD  GuiGetDoubleClickTime(void);
 BOOL  GuiSwapMouseButton(BOOL on);
+/* SystemParametersInfo wie Windows 3.1: pv/n Daten fuer den Server (nur
+   Schreiben, SPI_SET*), ini 1 = WIN.INI, 2 = WM_WININICHANGE */
+BOOL  GuiSysParam(WORD act, WORD p, const void *pv, WORD n, WORD ini);
+void  GuiSetCaretBlinkTime(WORD ms);
+#define SPI_SETMOUSE 0x04
+#define SPI_SETSCREENSAVETIMEOUT 0x0F
+#define SPI_SETSCREENSAVEACTIVE 0x11
+#define SPI_SETDESKWALLPAPER 0x14
+#define SPI_SETDESKPATTERN 0x15
+#define WM_WININICHANGE 0x001A
 /* Anzeige wechseln (16/256 Farben, Breite, Hoehe): 0 = ok, 1 = ging
    nicht (alter Modus bleibt), -1 = Fehler */
 short GuiChangeDisplay(WORD colors, WORD cx, WORD cy);
@@ -499,6 +509,7 @@ BOOL  GuiTrackPopupMenu(HMENU m, WORD fl, short x, short y, HWND h);
 /* ---- Symbole, Zeiger ------------------------------------------------- */
 HCURSOR GuiLoadCursor(WORD id);
 void  GuiSetCursor(HCURSOR c);
+void  GuiShowCursor(BOOL on);           /* zaehlt wie ShowCursor          */
 HICON GuiLoadIcon(WORD id);
 HICON GuiExtractIcon(const char *file, WORD idx);
 /* globale Tastenkombination (unten VK, oben 100h Umschalt, 200h Strg,

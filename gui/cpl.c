@@ -462,7 +462,6 @@ WORD API GetNextDriver(WORD h, DWORD fl) { (void)h; (void)fl; return 0; }
 
 /* ---- kleine USER-Reste ---------------------------------------------- */
 void API ClipCursor(const RECT FAR *r) { (void)r; }
-void API SetCaretBlinkTime(WORD ms) { (void)ms; }
 BOOL API EqualRect(const RECT FAR *a, const RECT FAR *b)
 {
     return a->left == b->left && a->top == b->top &&
