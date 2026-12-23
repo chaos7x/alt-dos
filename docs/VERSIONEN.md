@@ -1210,6 +1210,19 @@ ist bei 564b440e eingefroren und bekommt nur noch Fehlerbehebungen
 
 Neu in 5.7:
 
+- **Programmstart mit 256 Farben** (23.12.2026, auf `main` B17 in
+  `docs/OPTIMIERUNG.md`): Flächen ab 8 Bit je Punkt werden am Stück
+  gefüllt (`fillpx`/`rect_pat` in gui/gdi.c), `blit8` prüft die Bank nur
+  beim Wechsel, `rgb2c` rechnet in Worten, Textfelder zeichnen beim
+  Fokuswechsel nur die Zeile mit der Schreibmarke (`focus_draw`), und
+  verzögerte Daten schreibt der Kernel nicht mehr mitten in einen
+  Programmstart (`docs/DATEISYSTEME.md`). 86Box SCAT 286/25, 4 MB,
+  640×480 mit 256 Farben, erster/zweiter Start: NOTEPAD 785/572 ->
+  636/440 ms, WRITE 1.721/1.341 -> 1.598/1.176 ms, CALC 1.182/1.107 ->
+  1.012/947 ms, CARDFILE 1.070/980 -> 840/741 ms, Fenster mit Text 369 ->
+  294 ms; mit W32.SYS NOTEPAD 466/389 ms. RUNALL 16/256 Farben
+  unverändert, Bildvergleiche (8 und 16 Bit) punktgleich, Kopiertest mit
+  `fsck.fat` und hartem Abschalten sauber.
 - **Schnellere Videoausgabe** (Auftrag des Nutzers, 22.12.2026, wie auf
   `main` für 6.7): Bilder von Filmen und StretchDIBits 1:1 gehen ohne
   Umweg über eine Bitmap in den Grafikspeicher (`gdi_video`, `vid_out`

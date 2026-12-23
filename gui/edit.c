@@ -348,6 +348,24 @@ static void update(struct ed FAR *e, WORD ol, int caret)
     }
 }
 
+/* Eingabefokus gewechselt: ohne Markierung aendert sich nur die Zeile mit
+   der Schreibmarke - NOTEPAD zeichnete beim Start sein Feld zweimal */
+static void focus_draw(struct ed FAR *e)
+{
+    struct wnd FAR *w = wptr(e->h);
+    static RECT r;                      /* -zu: nicht auf dem Stapel     */
+    short k;
+    if (!w || !e->ml || e->sa != e->sc || (e->pfl & (PF_DIRTY | PF_SEL))) {
+        redraw(e);
+        return;
+    }
+    k = (short)(line_of(e, e->sc) - e->top);
+    if (k >= 0 && k <= (short)rows(e)) {
+        rows_rect(e, &r, k, k + 1, 0);
+        InvalidateRect(e->h, (const RECT FAR *)&r, 0);
+    }
+}
+
 static void show_caret(struct ed FAR *e)
 {
     WORD k = line_of(e, e->sc), c = col_of(e, k, e->sc);
@@ -921,11 +939,11 @@ LONG WPROC edit_proc(HWND h, WORD m, WORD wp, DWORD lp)
         paint(e, w);
         return 0;
     case WM_SETFOCUS:
-        redraw(e);
+        focus_draw(e);
         notify(e, EN_SETFOCUS);
         return 0;
     case WM_KILLFOCUS:
-        redraw(e);
+        focus_draw(e);
         /* Feld eines Kombinationsfelds: kein EN_KILLFOCUS, sondern die
            interne 041Bh(0,0) an das Kombinationsfeld, das daraufhin die
            Liste schliesst und CBN_KILLFOCUS meldet (Windows 3.1, R_MSG
