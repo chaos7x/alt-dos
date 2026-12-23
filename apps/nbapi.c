@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* SPDX-License-Identifier: GPL-2.0-or-later WITH eCos-exception-2.0 */
 /*
  * NetBios* fuer FAPI-Programme (Schnittstelle apps/nbapi.h). Der Kern
  * steht in include/nbapi.h und gilt ebenso fuer NETAPI.DLL der OS/2-1.x-

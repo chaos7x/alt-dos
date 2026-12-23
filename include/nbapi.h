@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* SPDX-License-Identifier: GPL-2.0-or-later WITH eCos-exception-2.0 */
 /*
  * NetBios* wie der LAN Manager von OS/2 (NETAPI.DLL): NetBiosOpen,
  * NetBiosClose, NetBiosSubmit, NetBiosEnum, NetBiosGetInfo - fuer FAPI-

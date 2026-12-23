@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* SPDX-License-Identifier: GPL-2.0-or-later WITH eCos-exception-2.0 */
 /*
  * NetBIOS fuer Win16-Programme (Stufe N2e, docs/NETBIOS-BOX.md):
  * Absprache zwischen dem Dienst NETBIOS.EXE und GUI.EXE (NetBIOSCall,

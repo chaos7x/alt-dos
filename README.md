@@ -192,3 +192,8 @@ Programmschnittstelle (FAPI) und alles Weitere in den Dokumenten unter
 GPL-2.0-or-later (GNU General Public License, Version 2 oder neuer), wie
 der FreeDOS-Kernel – siehe [LICENSE](LICENSE). Jede Quelldatei trägt eine
 `SPDX-License-Identifier`-Zeile.
+
+Wer Programme für AT-DOS schreibt, darf deren Lizenz frei wählen: Header,
+Startcode und Bibliotheken für Programme tragen die Ausnahme
+[eCos-exception-2.0](LICENSES/eCos-exception-2.0.txt). Für Treiber gilt
+sie nicht, die bleiben GPL.

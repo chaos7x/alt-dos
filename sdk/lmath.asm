@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-or-later
+; SPDX-License-Identifier: GPL-2.0-or-later WITH eCos-exception-2.0
 ; FAPI.LIB: Rechnen mit long im Small-Modell. Watcom ruft fuer Produkte
 ; und Quotienten von 32 Bit diese Routinen (nah): DX:AX * CX:BX -> DX:AX;
 ; DX:AX / CX:BX -> DX:AX Quotient, CX:BX Rest. Eigene Fassung (wie in

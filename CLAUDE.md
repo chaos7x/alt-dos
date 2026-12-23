@@ -20,9 +20,11 @@ Linux (GPLv2-only: nicht zusammen mit GPLv3-Code), GRUB (GPLv3+: macht das
 Ganze zu v3 – vorher fragen). Wine (LGPL) als abgegrenztes Teilsystem
 neben dem Kernel. Grundsatz bleibt: fremder Code passt selten zum
 16-Bit-System – meist selbst schreiben, fremden Code als Nachschlagewerk.
-SDK (Entscheidung des Nutzers, 22.12.2026): SDK-Teile bekommen zur 6.7
-einen Lizenzzusatz, damit Programme ihre Lizenz frei wählen; DDK und
-Treiber bleiben reine GPL (`docs/SDK-DDK.md` „Lizenz“).
+SDK (Entscheidung des Nutzers, 22./23.12.2026): SDK-Dateien (Programm-
+Header, crt0, Stub, util, atgui, `sdk/`) tragen die SPDX-Zeile
+`GPL-2.0-or-later WITH eCos-exception-2.0` (`LICENSES/`), damit Programme
+ihre Lizenz frei wählen; DDK, Treiber und Werkzeuge bleiben reine GPL
+(`docs/SDK-DDK.md` „Lizenz“).
 
 Produktname in der Zeitlinie: **AT-DOS** (AT = Rechnerklasse und Alternative).
 

@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* SPDX-License-Identifier: GPL-2.0-or-later WITH eCos-exception-2.0 */
 /*
  * FAPI-Version, fuer die uebersetzt wird (Haupt << 8 | Neben * 10, 6.7 =
  * 0646h). Hier im Quellbaum kommt sie aus der Datei VERSION (build.sh);

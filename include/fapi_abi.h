@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* SPDX-License-Identifier: GPL-2.0-or-later WITH eCos-exception-2.0 */
 /*
  * FAPI - Family API, Aufrufschnittstelle (AT-DOS 5.0/6.0, alternative Zeitlinie)
  *

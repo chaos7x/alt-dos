@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* SPDX-License-Identifier: GPL-2.0-or-later WITH eCos-exception-2.0 */
 /* Gemeinsame Hilfen fuer die Werkzeuge, siehe util.h */
 #define FAPI_NO_IMPL
 #include "fapi.h"

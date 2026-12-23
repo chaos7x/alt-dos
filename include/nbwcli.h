@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* SPDX-License-Identifier: GPL-2.0-or-later WITH eCos-exception-2.0 */
 /*
  * NetBIOS ueber den Dienst NETBIOS.EXE - Kundenseite (include/nbw.h),
  * einmal fuer alle Kunden: GUI.EXE (NetBIOSCall, gui/netbios.c), FAPI-

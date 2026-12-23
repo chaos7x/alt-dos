@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* SPDX-License-Identifier: GPL-2.0-or-later WITH eCos-exception-2.0 */
 /* Eine Fehlertabelle fuer alle Subsysteme (21.12.2026,
    docs/SUBSYSTEME-6X.md): FAPI_ERR_* aus fapi_abi.h (gleich den
    neutralen NK_E_* in natapi.h, hier nicht noetig) ->

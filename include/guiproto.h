@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* SPDX-License-Identifier: GPL-2.0-or-later WITH eCos-exception-2.0 */
 /*
  * Protokoll zwischen GUI.EXE (Server) und FX-Programmen der Oberflaeche
  * (Kundenbibliothek apps/atgui.c) - docs/GUI-NATIV.md.

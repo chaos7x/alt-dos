@@ -242,8 +242,7 @@ Referenz nicht.
 ## Lizenz
 
 Entscheidung des Nutzers (22.12.2026): **Ausnahme für Programme, nicht
-für Treiber.** Heute steht noch alles ohne Zusatz unter
-GPL-2.0-or-later; der Zusatz kommt mit dem Paket.
+für Treiber.** Umgesetzt am 23.12.2026 (Wortlaut unten).
 
 - **SDK-Teile** (Header der FAPI, Startcode, Stub, Hilfs- und
   GUI-Bibliothek, Beispiele) bekommen einen Lizenzzusatz wie die
@@ -254,7 +253,7 @@ GPL-2.0-or-later; der Zusatz kommt mit dem Paket.
   Druck- oder Box-Module baut, stellt sie unter die GPL.
 - Kernel, Treiber und Werkzeuge bleiben reine GPL.
 
-**Wortlaut** (Vorschlag 23.12.2026, wartet auf den Nutzer): kein eigener
+**Wortlaut** (Entscheidung des Nutzers, 23.12.2026): kein eigener
 Text, sondern die bekannte Ausnahme `eCos-exception-2.0` aus der
 SPDX-Liste. Sie passt genau auf unseren Fall, weil sie außer dem
 Einbinden auch Makros und Inline-Funktionen aus Headern nennt, und
@@ -280,8 +279,10 @@ auch wenn jemand sie verändert.
 Geprüft (23.12.2026): In den SDK-Dateien (`apps/fapi.h`, `fapios2.h`,
 `crt0.asm`, `util.*`, `atgui*`, `guiclip.c`, `sdk/`, `tools/stub.asm`,
 Programm-Header unter `include/`) ist keine fremde Herkunft vermerkt.
-Nach der Entscheidung bekommen sie die SPDX-Zeile, der Text kommt nach
-`LICENSES/`.
+Sie tragen seitdem die SPDX-Zeile mit der Ausnahme, der Text liegt in
+`LICENSES/eCos-exception-2.0.txt`. Neue Dateien, die in fremde Programme
+gelangen, bekommen dieselbe Zeile; alles andere bleibt bei
+`GPL-2.0-or-later`.
 
 ## Stufen
 

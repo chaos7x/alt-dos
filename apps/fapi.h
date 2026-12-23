@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* SPDX-License-Identifier: GPL-2.0-or-later WITH eCos-exception-2.0 */
 /*
  * FAPI fuer Anwendungen - der einzige Weg aus Ring 3 nach unten.
  * Aufruf ueber den Gate-Zeiger bei DS:0002 (siehe apps/crt0.asm): unter

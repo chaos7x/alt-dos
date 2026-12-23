@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* SPDX-License-Identifier: GPL-2.0-or-later WITH eCos-exception-2.0 */
 /*
  * atguiint.h - Innenleben von atgui.c fuer weitere Teile der Kunden-
  * bibliothek (guiclip.c). Nicht fuer Programme: die nehmen atgui.h.
