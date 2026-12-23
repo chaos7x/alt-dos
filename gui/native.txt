@@ -190,5 +190,16 @@ GnExecDir
 SystemParametersInfo
 SetCaretBlinkTime
 ShowCursor
+# Zwischenablage fuer eigene Programme (23.12.2026)
+GnClipPut
+GnClipGet
+GnClipSize
+IsClipboardFormatAvailable
+EnumClipboardFormats
+CountClipboardFormats
+GetClipboardOwner
+SetClipboardViewer
+ChangeClipboardChain
+RegisterClipboardFormat
 # Symbol zu einer Befehlszeile, auch Dokumente (24.12.2026)
 GnCmdIcon

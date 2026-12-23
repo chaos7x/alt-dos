@@ -184,12 +184,13 @@ ALINK="option quiet format dos option nodefaultlibs \
 # Werkzeuge mit gemeinsamer Hilfsbibliothek (apps/util.c)
 ARCAPPS="gzip gunzip tar zip unzip"
 LZHAPPS="unarj unzoo unlha lha arj zoo"        # ARJ/ZOO/LHA (lzh.c, lzhenc.c)
-GUIAPPS="gtest progman winfile notepad clock calc sysinfo conhost control colors taskmgr printman winhelp regedit soundrec cdplayer media atsaver ctlsys"                # Programme der Oberflaeche (5.6, atgui.o, mkfx --gui)
+GUIAPPS="gtest progman winfile notepad clock calc sysinfo conhost control colors taskmgr printman winhelp regedit soundrec cdplayer media atsaver ctlsys cliptest"                # Programme der Oberflaeche (5.6, atgui.o, mkfx --gui)
 UTILAPPS="$ARCAPPS $LZHAPPS 7zdec 7za cat attrib move deltree tree label choice sort fc xcopy format sys edit mode mousetst graphics fputest fpt fdisk cfdisk diskcopy subst join ansi fm diskcomp comp replace expand compress cut head tail wc uniq tr strings md5sum sha1sum hexdump xxd dmesg fragtest semtest shrtest nptest ipctest os2ntest play mixer undel scandisk msd print defrag taskman rbox convert eject aweload cdplay devload loop packdisk mkdosimg ping ipconfig nslookup nc netstat firewall wget ftp telnet sntp smbcli net net1 kinit klist kdestroy domjoin logon gpupdate hostname regsrv reg setup diff patch where du df touch tee xargs seq sleep timeout base64 sha256sum sed hexedit whois dig free uname at ps kill pstree top uptime tracert arp route curl backup restore $GUIAPPS corefont"
 wcc $CFLAGS -fo=$B/util.o apps/util.c
 # Programme der Oberflaeche: eigene Schnittstelle zu GUI.EXE (docs/GUI-NATIV.md)
 python3 tools/mknative.py gui/native.txt gui $B
 wcc $CFLAGS -fo=$B/atgui.o apps/atgui.c
+wcc $CFLAGS -fo=$B/guiclip.o apps/guiclip.c    # Zwischenablage, nur wo gebraucht (cliptest)
 wcc $CFLAGS -fo=$B/lzx.o apps/lzx.c          # LZX (Cabinet, COREFONT)
 wcc $CFLAGS -fo=$B/flate.o apps/flate.c      # Deflate, CRC-32 (Packprogramme)
 wcc $CFLAGS -fo=$B/partlib.o apps/partlib.c  # Partitionstabellen (FDISK, CFDISK)
@@ -254,6 +255,7 @@ for t in cmd keyb a b c mem more find grep less chkdsk ufat uhpfs $UTILAPPS; do
     [ $t = gpupdate ] && U="$U file $B/regcli_s.o"   # Puffer im eigenen Segment (DGROUP voll)
     case " cmd taskman taskmgr sntp " in *" $t "*) U="$U file $B/polcli.o" ;; esac
     [ $t = winhelp ] && U="$U file $B/hlpfile.o"      # Hilfedateien (docs/WINHELP.md)
+    [ $t = cliptest ] && U="$U file $B/guiclip.o"     # Zwischenablage (apps/guiclip.c)
     case " lha arj zoo " in *" $t "*) U="$U file $B/lzhenc.o" ;; esac
     [ $t = 7zdec ] && U="$U file $B/lzma.o file $B/bcj.o file $B/arcutil.o"   # 7z (lzma.c)
     [ $t = 7za ] && U="$U file $B/lzmaenc.o file $B/bcj.o file $B/arcutil.o"  # 7z-Packer
@@ -420,6 +422,13 @@ python3 tools/w16imp.py $B/mmtest.o $B/w16crt.o > $B/mmtest.lnk
 wlink option quiet format windows name $B/mmtest.exe \
       option stack=8192, heapsize=4096 option nodefaultlibs \
       file $B/w16crt.o,$B/mmtest.o @$B/mmtest.lnk
+# Win16-Gegenstelle zu CLIPTEST (nur Platte)
+wcc -q -bt=windows -zW -ms -s -zl -zls -2 -ox -wx -we -i=$WATCOM/h/win \
+    -fo=$B/clipw16.o gui/demo/clipw16.c
+python3 tools/w16imp.py $B/clipw16.o $B/w16crt.o > $B/clipw16.lnk
+wlink option quiet format windows name $B/clipw16.exe \
+      option stack=8192, heapsize=4096 option nodefaultlibs \
+      file $B/w16crt.o,$B/clipw16.o @$B/clipw16.lnk
 # Win16-Zubehoer aus osFree (osfree/README.md: Kartei und
 # Reversi, BSD-3-Clause; auf main dazu Minesweeper, Paintbrush), ohne die
 # Watcom-Bibliotheken: osfree/w16libc.c + w16math.asm (eigener Code)
@@ -768,6 +777,7 @@ while [ $# -gt 0 ]; do mcopy -o "$1" "c:$2"; shift 2; done
 mcopy -o $B/avitest.avi c:DEMO/AVITEST.AVI
 mcopy -o $B/cvtest.avi c:DEMO/CVTEST.AVI
 # Pruefprogramme der OS/2-1.x-Schicht, nur Platte
+for f in clipw16 task_cliptest; do mcopy -o $B/$f.exe c:DEMO/$(echo ${f#task_} | tr a-z A-Z).EXE; done   # nur Platte
 for f in os2test clibtest os2thr; do mcopy -o $B/$f.exe c:DEMO/$(echo $f | tr a-z A-Z).EXE; done
 mcopy -o $B/task_os2ntest.exe c:DEMO/OS2NTEST.EXE
 mdir -a c: | sed 's/^/  /'

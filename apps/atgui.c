@@ -14,8 +14,10 @@
 #include "atgui.h"
 #include "../include/guiproto.h"
 #include "../build/guinat.h"
+#include "atguiint.h"
 
-static WORD csel, ssel, px, hinst, hq_srv, hq_own;
+WORD guii_csel;                         /* gemeinsames Segment (atguiint.h) */
+static WORD ssel, px, hinst, hq_srv, hq_own;
 static struct fapi_queue rq, wq;
 static WORD csp = GN_CSTACK;            /* naechster freier Rahmen         */
 static WORD bat = GN_BATCH;             /* Ende des Buendels               */
@@ -29,7 +31,6 @@ static char qname[32];
 static WORD fo, fd, fi, fnw;
 static BYTE fbat;
 
-#define FP(o)    ((BYTE __far *)(((DWORD)csel << 16) | (WORD)(o)))
 #define FW(o)    ((WORD __far *)FP(o))
 #define FR(o)    ((struct gnfr __far *)FP(o))
 
@@ -38,7 +39,7 @@ static void fcpy(BYTE __far *d, const BYTE __far *s, WORD n)
     while (n--)
         *d++ = *s++;
 }
-static WORD slen(const char __far *s)
+WORD slen(const char __far *s)
 {
     WORD n = 0;
     while (s[n])
@@ -141,7 +142,7 @@ static void doproc(WORD off)
 }
 
 /* ---- Rahmen bauen ----------------------------------------------------- */
-static void gb(WORD fn, WORD nw, BYTE batch)
+void gb(WORD fn, WORD nw, BYTE batch)
 {
     if (batch && !flying && bat + GN_FRHDR + nw * 2 + 300 <= GN_BATCHEND) {
         fbat = 1;
@@ -161,7 +162,7 @@ static void gb(WORD fn, WORD nw, BYTE batch)
     fi = 0;
     fd = fo + GN_FRHDR + nw * 2;
 }
-static void gw(WORD v)
+void gw(WORD v)
 {
     FR(fo)->w[fi++] = v;
 }
@@ -198,14 +199,14 @@ static void gstr(const char *s)
     }
     gdat(s, slen(s) + 1);
 }
-static WORD gbuf(WORD n)                        /* Platz fuer Ergebnisse  */
+WORD gbuf(WORD n)                        /* Platz fuer Ergebnisse  */
 {
     WORD o = fd;
     fd = (fd + n + 1) & ~1u;
     gptr(o);
     return o;
 }
-static DWORD gcall(void)
+DWORD gcall(void)
 {
     WORD o = fo;
     FR(o)->size = fd - o;
@@ -314,16 +315,16 @@ BOOL GuiInit(const char *name)
     if (DosQueue(QUEUE_CREATE, &wq, qname))
         goto nomem;
     hq_own = wq.hq;
-    csel = DosAllocShrSeg(GN_SEGSIZE, 0);
-    if (FAPI_FAILED(csel))
+    guii_csel = DosAllocShrSeg(GN_SEGSIZE, 0);
+    if (FAPI_FAILED(guii_csel))
         goto nomem;
-    gs = DosGiveSeg(csel, rq.pid);
+    gs = DosGiveSeg(guii_csel, rq.pid);
     if (FAPI_FAILED(gs))
         goto nomem;
     h = (struct gnhdr __far *)FP(0);
     h->magic = GN_MAGIC;
     h->version = GN_VERSION;
-    h->csel = csel;
+    h->csel = guii_csel;
     for (i = 0; qname[i]; i++)
         h->queue[i] = qname[i];
     h->queue[i] = 0;
@@ -380,9 +381,7 @@ int GuiRun(void)
 }
 
 /* ---- Hilfen fuer die Huellen ----------------------------------------- */
-#define CALL(n)   gb(GA_##n, GA_NW_##n, 0)
 #define BATCH(n)  gb(GA_##n, GA_NW_##n, 1)
-#define RW()      ((WORD)gcall())
 
 static void out(void *d, WORD o, WORD n)        /* Ergebnis zurueck       */
 {
@@ -411,6 +410,14 @@ WORD GuiRegisterClass(const char *name, GUIPROC proc, WORD style, HBRUSH bg,
     *(DWORD __far *)(c + 18) = 0;
     *(DWORD __far *)(c + 22) = ((DWORD)ssel << 16) | fd;
     fd = (fd + n + 1) & ~1u;
+    return RW();
+}
+
+/* Klasse der eigenen Instanz abmelden; 0 = unbekannt oder es gibt noch ein
+   Fenster davon. Die Prozedur bleibt eingetragen (GuiProc) */
+BOOL GuiUnregisterClass(const char *name)
+{
+    CALL(UnregisterClass); gstr(name); gw(hinst);
     return RW();
 }
 
@@ -576,7 +583,7 @@ WORD GuiGetWindowWord(HWND h, short i) { CALL(GetWindowWord); gw(h); gw(i); retu
    Segment - weitergereicht an den Server muss es dessen Selektor sein */
 static DWORD lpfix(DWORD lp)
 {
-    return HIWORD(lp) == csel && csel ? MAKELONG(LOWORD(lp), ssel) : lp;
+    return HIWORD(lp) == guii_csel && guii_csel ? MAKELONG(LOWORD(lp), ssel) : lp;
 }
 
 long GuiCallWindowProc(DWORD p, HWND h, WORD m, WORD wp, DWORD lp)
@@ -1055,7 +1062,7 @@ void GuiGetCharWidth(HDC dc, WORD first, WORD last, short *buf)
     out(buf, o, n * 2);
 }
 /* Bild (DIB) in Baendern: bits/bi fern, zusammen hoechstens ~16 KB */
-static WORD gfdat(const void __far *p, WORD n)
+WORD gfdat(const void __far *p, WORD n)
 {
     WORD o = fd;
     fcpy(FP(fd), (const BYTE __far *)p, n);
