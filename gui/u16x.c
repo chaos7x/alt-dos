@@ -100,13 +100,6 @@ HMENU API LookupMenuHandle(HMENU h, short id) { (void)id; return h; }
 WORD API GetSystemDebugState(void) { return 0; }
 BOOL API ControlPanelInfo(WORD a, WORD b, LPSTR c) { (void)a; (void)b; (void)c; return 0; }
 HWND API GetDesktopHwnd(void) { return desktop; }
-BOOL API SetDeskPattern(void) { return 1; }
-BOOL API SetDeskWallPaper(LPCSTR f)
-{
-    WriteProfileString("Desktop", "Wallpaper", f ? f : "(None)");
-    user_repaint_all();
-    return 1;
-}
 void API SetSystemMenu(HWND h, HMENU m)
 {
     struct wnd FAR *w = wptr(h);
@@ -879,6 +872,7 @@ short API OpenComm(LPCSTR name, WORD inq, WORD outq)
     cm_err[k] = cm_ev[k] = 0;
     cm_unget[k] = -1;
     if (cm_cfg(k, 0)) {
+        com_ini(k, &cm_cf.divisor, &cm_cf.lcr);         /* WIN.INI [ports] */
         cm_cf.retry = 2;                                /* Lesen ohne Warten */
         cm_cfg(k, 1);
         cm_dcb[k].id = (BYTE)k;

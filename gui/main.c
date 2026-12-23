@@ -542,6 +542,7 @@ void gui_main(void)
         reg_idle();
         if (!ran)
             tt_idle();
+        desk_poll();                            /* Hintergrund, Schoner, Blinken */
         srv_idle(ran);                          /* = DosSleep(10)       */
     }
     {   /* Klang zum Ende, ganz abspielen (Bild steht noch) */

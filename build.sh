@@ -358,7 +358,7 @@ ALINK="option quiet format dos option nodefaultlibs \
 # Werkzeuge mit gemeinsamer Hilfsbibliothek (apps/util.c)
 ARCAPPS="gzip gunzip tar zip unzip"
 LZHAPPS="unarj unzoo unlha lha arj zoo"        # ARJ/ZOO/LHA (lzh.c, lzhenc.c)
-GUIAPPS="gtest progman winfile notepad clock calc sysinfo conhost control farben taskmgr druckman winhelp regedit klangrec cdspiel media"                # Programme der Oberflaeche (atgui.o, mkfx --gui)
+GUIAPPS="gtest progman winfile notepad clock calc sysinfo conhost control farben taskmgr druckman winhelp regedit klangrec cdspiel media schoner"        # Programme der Oberflaeche (atgui.o, mkfx --gui)
 UTILAPPS="$ARCAPPS $LZHAPPS 7zdec 7za attrib move deltree tree label choice sort fc xcopy format sys edit mode mtest grafik fputest fpt busy joytest fdisk diskcopy subst join ansi fm diskcomp comp replace expand compress cut head tail wc uniq tr cat strings md5sum sha1sum hexdump xxd dmesg fragtest swptest semtest shrtest nptest thrtest ipctest os2ntest nbftest $GUIAPPS play mixer undel scandisk msd print at backup restore defrag setver vesa vdemo taskman convert aweload eject cdplay devload loop packdisk setup ping ipconfig nslookup dig nc netstat firewall mkdosimg wget ftp telnet sntp netbios smbcli net kinit klist kdestroy ssh sftp domjoin logon gpupdate hostname net1 ps kill pstree top diff patch tracert arp route whois curl where du df touch tee xargs seq sleep share timeout uptime free power uname base64 sha256sum sed hexedit corefont regsrv reg qemuga"
 wcc $CFLAGS -fo=$B/util.o apps/util.c
 # Programme der Oberflaeche: eigene Schnittstelle zu GUI.EXE (docs/GUI-NATIV.md)
@@ -511,7 +511,7 @@ python3 tools/mkicons.py $B/icons
 icons_of() {
     case $1 in
         progman) N="PROGMAN GRUPPE STANDARD FENSTER DOS" ;;    # 0-4
-        control) N="CONTROL CPFARBE CPANZ CPMAUS CPTAST CPZEIT CPLAND CPKLANG CPSCHR CPDRUCK" ;;
+        control) N="CONTROL CPFARBE CPANZ CPMAUS CPTAST CPZEIT CPLAND CPKLANG CPSCHR CPDRUCK CPDESK CPPORT" ;;
         druckman) N="CPDRUCK" ;;
         winfile|notepad|clock|calc|sysinfo|klangrec|cdspiel|media) N=$(echo $1 | tr a-z A-Z) ;;
         *) N="" ;;
@@ -617,7 +617,7 @@ wcc $GCFLAGS -fo=$B/gui_gnatab.o $B/gnatab.c
 # Wine"): Modell large mit -zc -zt0 -zdp - Texte im Code, Daten in eigenen
 # Segmenten, nichts in DGROUP (dort sind nur noch wenige Bytes frei)
 GXFLAGS="-q -ml -zc -zt0 -zdp -zu -2 -s -zl -zls -zp1 -d0 -ox -wx -we -i=$B"
-GXFILES="k16x u16x g16x s16x thelp ddeml wsock mm16x print wing pal ole2 stg olereg clipbd olerpc oledh oleclip olemon oleip oleadv odisp onls otlb avi msvideo netbios"
+GXFILES="k16x u16x g16x s16x thelp ddeml wsock mm16x print wing pal ole2 stg olereg clipbd olerpc oledh oleclip olemon oleip oleadv odisp onls otlb avi msvideo netbios desk"
 for f in $GXFILES; do
     wcc $GXFLAGS -fo=$B/gui_$f.o gui/$f.c
 done
@@ -629,7 +629,7 @@ wlink option quiet format os2 name $B/gui.exe option stack=8192 \
       option nodefaultlibs option map=$B/gui.map \
       file $B/gui_gcrt.o,$B/gui_main.o,$B/gui_krnl.o,$B/gui_w16ldr.o \
       file $B/gui_gdi.o,$B/gui_user.o,$B/gui_cursor.o,$B/gui_menu.o,$B/gui_edit.o,$B/gui_dlg.o,$B/gui_combo.o,$B/gui_commdlg.o,$B/gui_misc.o,$B/gui_ole.o,$B/gui_reg.o,$B/gui_ini.o,$B/gui_icon.o,$B/gui_mdi.o,$B/gui_user2.o,$B/gui_mmsystem.o,$B/gui_mmio.o,$B/gui_mmmidi.o,$B/gui_mci.o,$B/gui_cpl.o,$B/gui_ttf.o,$B/gui_t1.o,$B/gui_ttint.o,$B/gui_ddeprog.o,$B/gui_gsrv.o,$B/gui_gnatab.o,$B/gui_exports.o,$B/gui_pdi.o,$B/gui_regcli.o \
-      file $B/gui_k16x.o,$B/gui_u16x.o,$B/gui_g16x.o,$B/gui_s16x.o,$B/gui_thelp.o,$B/gui_ddeml.o,$B/gui_wsock.o,$B/gui_mm16x.o,$B/gui_print.o,$B/gui_wing.o,$B/gui_pal.o,$B/gui_ole2.o,$B/gui_stg.o,$B/gui_olereg.o,$B/gui_olerpc.o,$B/gui_oledh.o,$B/gui_oleclip.o,$B/gui_olemon.o,$B/gui_oleip.o,$B/gui_oleadv.o,$B/gui_odisp.o,$B/gui_onls.o,$B/gui_otlb.o,$B/gui_clipbd.o,$B/gui_avi.o,$B/gui_msvideo.o,$B/gui_netbios.o
+      file $B/gui_k16x.o,$B/gui_u16x.o,$B/gui_g16x.o,$B/gui_s16x.o,$B/gui_thelp.o,$B/gui_ddeml.o,$B/gui_wsock.o,$B/gui_mm16x.o,$B/gui_print.o,$B/gui_wing.o,$B/gui_pal.o,$B/gui_ole2.o,$B/gui_stg.o,$B/gui_olereg.o,$B/gui_olerpc.o,$B/gui_oledh.o,$B/gui_oleclip.o,$B/gui_olemon.o,$B/gui_oleip.o,$B/gui_oleadv.o,$B/gui_odisp.o,$B/gui_onls.o,$B/gui_otlb.o,$B/gui_clipbd.o,$B/gui_avi.o,$B/gui_msvideo.o,$B/gui_netbios.o,$B/gui_desk.o
 # Druckmodule (Druck-DDI, include/pdi.h, docs/DDI.md): NE-DLLs ohne
 # Datensegment fuer DosLoadModule, 286-Code (-2, wie auf 5.x), Texte im
 # Code (-zc), DS bleibt das der GUI (-zdp, nie umgeladen); keine Relokationen,
@@ -899,7 +899,7 @@ HDDOS4="$B/task_kill.exe KILL.EXE  $B/task_power.exe POWER.EXE  $B/task_nslookup
 # 5 zu gross; dafuer diese Programme und die Klaenge hierher
 HDDOS6="$B/task_gpupdate.exe GPUPDATE.EXE  $B/task_backup.exe BACKUP.EXE  $B/task_restore.exe RESTORE.EXE
        $B/task_dig.exe DIG.EXE  $B/task_logon.exe LOGON.EXE  $B/task_kinit.exe KINIT.EXE
-       $B/task_progman.exe PROGMAN.EXE  $B/task_curl.exe CURL.EXE  $B/task_domjoin.exe DOMJOIN.EXE
+       $B/task_progman.exe PROGMAN.EXE  $B/task_schoner.exe SCHONER.SCR  $B/task_curl.exe CURL.EXE  $B/task_domjoin.exe DOMJOIN.EXE
        $B/task_corefont.exe COREFONT.EXE  $B/task_whois.exe WHOIS.EXE  $B/GLOCKE.WAV GLOCKE.WAV
        $B/HINWEIS.WAV HINWEIS.WAV  $B/STOPP.WAV STOPP.WAV  $B/FRAGE.WAV FRAGE.WAV
        $B/STERN.WAV STERN.WAV  $B/ATSTART.WAV ATSTART.WAV  $B/ATENDE.WAV ATENDE.WAV"
@@ -910,7 +910,7 @@ WITH_GUI=${WITH_GUI:-1}
 if [ "$WITH_GUI" = 0 ]; then
     HDDEMO=$(echo "$HDDEMO" | sed 's|[^ ]*/hallow\.exe HALLOW\.EXE||; s|[^ ]*/w16test\.exe W16TEST\.EXE||; s|[^ ]*/mmtest\.exe MMTEST\.EXE||; s|[^ ]*/task_gtest\.exe GTEST\.EXE||')
     HDDOS4=$(echo "$HDDOS4" | sed 's|[^ ]*/task_corefont\.exe COREFONT\.EXE||; s|[^ ]*/task_taskmgr\.exe TASKMGR\.EXE||; s|[^ ]*/task_winhelp\.exe WINHELP\.EXE||')
-    HDDOS3=$(echo "$HDDOS3" | sed 's|[^ ]*/gui\.exe GUI\.EXE||; s|[^ ]*/task_progman\.exe PROGMAN\.EXE||; s|[^ ]*/task_winfile\.exe WINFILE\.EXE||; s|[^ ]*/task_clock\.exe CLOCK\.EXE||; s|[^ ]*/task_calc\.exe CALC\.EXE||; s|[^ ]*/task_sysinfo\.exe SYSINFO\.EXE||; s|[^ ]*/task_conhost\.exe CONHOST\.EXE||; s|[^ ]*/task_control\.exe CONTROL\.EXE||')
+    HDDOS3=$(echo "$HDDOS3" | sed 's|[^ ]*/gui\.exe GUI\.EXE||; s|[^ ]*/task_winfile\.exe WINFILE\.EXE||; s|[^ ]*/task_clock\.exe CLOCK\.EXE||; s|[^ ]*/task_calc\.exe CALC\.EXE||; s|[^ ]*/task_sysinfo\.exe SYSINFO\.EXE||; s|[^ ]*/task_conhost\.exe CONHOST\.EXE||; s|[^ ]*/task_control\.exe CONTROL\.EXE||')
     HDDOS5=$(echo "$HDDOS5" | sed 's|[^ ]*/task_notepad\.exe NOTEPAD\.EXE||; s|[^ ]*/task_druckman\.exe DRUCKMAN\.EXE||; s|[^ ]*/task_klangrec\.exe KLANGREC\.EXE||; s|[^ ]*/task_cdspiel\.exe CDSPIEL\.EXE||; s|[^ ]*/task_media\.exe MEDIA\.EXE||; s|[^ ]*/task_sysinfo\.exe SYSINFO\.EXE||; s|[^ ]*/task_conhost\.exe CONHOST\.EXE||; s|[^ ]*/task_calc\.exe CALC\.EXE||; s|[^ ]*/task_clock\.exe CLOCK\.EXE||; s|[^ ]*/task_control\.exe CONTROL\.EXE||; s|[^ ]*/task_winfile\.exe WINFILE\.EXE||; s|[^ ]*/cardfile\.exe CARDFILE\.EXE||; s|[^ ]*/reversi\.exe REVERSI\.EXE||; s|[^ ]*/winmine\.exe WINMINE\.EXE||; s|[^ ]*/pbrush\.exe PBRUSH\.EXE||')
     HDGUI3=""
     HDSYS3=""

@@ -830,12 +830,14 @@ Doppelklick, Eingabe oder Menü „Einstellungen“ öffnet einen Bereich:
 
 | Bereich | Wirkung | Ablage |
 |---|---|---|
-| Farben | sechs Schemata, sofort (SetSysColors) | WIN.INI `[colors]` wie Windows 3.1 („R G B“) |
+| Farben | Schemata (auch eigene speichern und löschen), jedes Element einzeln mit Vorschau, Grundfarben und Rot/Grün/Blau, sofort (SetSysColors) | WIN.INI `[colors]` („R G B“), eigene Schemata CONTROL.INI `[color schemes]` wie Windows 3.1 |
+| Desktop (6.7) | Hintergrundbild (BMP, Mitte/Kacheln), Muster mit Editor, Bildschirmschoner (Wartezeit, Test, Einrichten), Blinkrate der Schreibmarke | WIN.INI `[Desktop]` Wallpaper, TileWallpaper, Pattern; `[windows]` ScreenSaveTimeOut, ScreenSaveActive, CursorBlinkRate; SYSTEM.INI `[boot]` SCRNSAVE.EXE |
 | Anzeige | Farben und Bildschirmbereich, sofort (ChangeDisplay), siehe unten | Registry wie NT: `HKEY_LOCAL_MACHINE\System\CurrentControlSet\Services\VESA\Device0`, `DefaultSettings.BitsPerPel`/`XResolution`/`YResolution` |
-| Maus | Doppelklickgeschwindigkeit, Tasten tauschen | `[windows]` DoubleClickSpeed, SwapMouseButtons |
+| Maus | Zeigergeschwindigkeit (6.7, sieben Stufen), Doppelklickgeschwindigkeit, Tasten tauschen | `[windows]` MouseSpeed, MouseThreshold1/2, DoubleClickSpeed, SwapMouseButtons |
 | Tastatur | Verzögerung, Wiederholrate (FAPI KbdRate, gleich zu spüren, Feld zum Probieren) | `[windows]` KeyboardDelay 0–3, KeyboardSpeed 0–31 |
 | Datum/Uhrzeit | DosSetDateTime, Eingabe im Format des Landes | – |
-| Land | Liste aus `apps/country.h` | `COUNTRY=` in X:\CONFIG.SYS (Zeile ersetzt oder angehängt), gilt nach dem Neustart |
+| Ländereinstellungen (6.7, vorher „Land“) | Land aus `apps/country.h`, dazu Datum, Uhrzeit, Zahlen, Währung, Listentrenner, Maße | WIN.INI `[intl]` (gilt sofort, WM_WININICHANGE); `COUNTRY=` in X:\CONFIG.SYS (gilt nach dem Neustart) |
+| Anschlüsse (6.7) | COM1–COM4: Baud, Datenbits, Parität, Stoppbits, Protokoll | WIN.INI `[ports]` wie Windows 3.1 |
 | Klang | wie Windows 3.1: Ereignisse und WAV-Dateien zuordnen, Test, „Systemklänge aktivieren“; dazu Gesamt, Digital, FM (AudMixer, sofort hörbar) – `docs/MULTIMEDIA.md` | `[sounds]`, `[windows]` Beep |
 | Schriftarten | Liste mit Anzeigenamen wie Windows 3.1 („AT Sans Bold (TrueType)“, siehe unten): TrueType-Dateien in `\DOS\FONTS` und Einträge aus `[fonts]`; „Laden…“ startet COREFONT (im Fenster), Entfernen löscht die Datei bzw. nur den `[fonts]`-Schlüssel | WIN.INI `[fonts]` (nur lesen und Schlüssel entfernen) |
 | Drucker | Standarddrucker, Anschluss je eingebautem Drucker (Laser-, Farbdrucker), „Als Standarddrucker“ | `[windows]` device=, `[devices]`, `[PrinterPorts]` wie Windows 3.1 |
@@ -853,6 +855,44 @@ CreateDC, StartDoc, StartPage, EndPage, EndDoc und StretchDIBits
 baut DOCINFO im gemeinsamen Segment, `GuiStretchDIBits` wie
 `GuiSetDIBitsToDevice` in Bändern); DeleteDC beendet wie bei Win16.
 Für den Klang (17.12.2026) sndPlaySound (`GuiPlaySound`).
+
+### Ausbau 6.7, Stufe 1 (23.12.2026)
+
+Wunsch des Nutzers (mit einem Bild der Systemsteuerung von Windows 3.1:
+„Wir brauchen da mehr“), drei Stufen freigegeben: 1. Bereiche von Windows,
+2. „System“ und „Netzwerk“, 3. fremde `.CPL`. Stufe 1:
+
+- **Aufteilung**: Farben, Desktop, Ländereinstellungen und Anschlüsse in
+  `apps/ctl_win.c` (von task_control.c eingebunden). Statuszeile mit einer
+  Erklärung zum gewählten Bereich. CONTROL.EXE hat 59.200 Byte, die Grenze
+  für FX-Dateien ist 65.280 – Stufe 2 braucht ein zweites Programm.
+- **Desktop** in `gui/desk.c`: GUI.EXE zeichnet Bild und Muster selbst
+  (`desk_paint`), auch für Win16 (SetDeskWallPaper, SetDeskPattern,
+  SystemParametersInfo). BMP mit 1, 4, 8 und 24 Bit, OS/2-Kopf, kleine
+  RLE-Bilder; geladen in Streifen bis 32 KB. Bilder mit mehr Farben als
+  der Bildschirm werden gerastert (Bayer 4x4). Der Dialog nennt den
+  Speicherbedarf; ohne Bild kostet der Desktop nichts.
+- **Bildschirmschoner**: jedes Programm nach Windows-Art (`/s` zeigen,
+  `/c` einrichten), Start über WM_SYSCOMMAND SC_SCREENSAVE an das aktive
+  Fenster (es darf ablehnen). Mitgeliefert `SCHONER.SCR`
+  (`apps/task_schoner.c`: Schwarz, Sterne, Linien, Laufschrift). Nur
+  solange die GUI vorn ist.
+- **Schreibmarke** blinkt jetzt (GetCaretBlinkTime/SetCaretBlinkTime);
+  BeginPaint/EndPaint nehmen sie wie Windows weg.
+- **Maus**: Beschleunigung im Kernel (`vio.c mou_scale`) nach den zwei
+  Schwellen von Windows, FAPI MouShowPtr BX = 2 (`MOU_ACCEL`).
+- **Anschlüsse**: OpenComm nimmt die Werte aus `[ports]`; bei der Vorgabe
+  9600,n,8,1 gilt weiter, was MODE eingestellt hat.
+- **Dialoge** geben den Fokus nach einem Fensterwechsel an das zuletzt
+  benutzte Steuerelement zurück, nicht an das erste.
+- **Schriftarten**: Puffer für lange Listen (12.000 Byte Namen).
+
+Dabei gefunden (alter Fehler, auch in 6.6): nach Alt+Esc zur GUI zurück
+stimmten mit 16 Farben die Farben neu gezeichneter Stellen nicht. Der
+Kernel fand den Merker `fapi_gdir` nicht, weil Programmdaten im
+Programmbereich (linear 1–2 GB) liegen, SCRATCH2 aber physische Adressen
+nimmt. Jetzt über `sa_phys` (segpg.c); ist die Seite ausgelagert, bleiben
+die Ports zu, und der erste Zugriff holt es nach (`vio_gdir_bg`).
 
 PROGMAN legt den Eintrag „Systemsteuerung“ in neuen Gruppen an (eine
 vorhandene PROGRAMM.INI bekommt ihn nicht von selbst).

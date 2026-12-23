@@ -185,3 +185,7 @@ GnSetHotKey
 GnExecDir
 # Verlauf im Task-Manager rollen (22.12.2026)
 ScrollWindow
+# Systemsteuerung: Desktop, Maus, Schreibmarke (23.12.2026)
+SystemParametersInfo
+SetCaretBlinkTime
+ShowCursor

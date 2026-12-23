@@ -532,6 +532,12 @@ void GuiSetSysColors(short n, const short *idx, const DWORD *val)
 }
 void GuiSetDoubleClickTime(WORD ms) { BATCH(SetDoubleClickTime); gw(ms); gv(); }
 WORD GuiGetDoubleClickTime(void) { CALL(GetDoubleClickTime); return RW(); }
+BOOL GuiSysParam(WORD act, WORD p, const void *pv, WORD n, WORD ini)
+{
+    CALL(SystemParametersInfo); gw(act); gw(p); gdat(pv, n); gw(ini);
+    return RW();
+}
+void GuiSetCaretBlinkTime(WORD ms) { BATCH(SetCaretBlinkTime); gw(ms); gv(); }
 BOOL GuiSwapMouseButton(BOOL on) { CALL(SwapMouseButton); gw(on); return RW(); }
 long GuiRegSetDword(const char *path, const char *name, DWORD v)
 {
@@ -801,6 +807,7 @@ BOOL GuiTrackPopupMenu(HMENU m, WORD fl, short x, short y, HWND h)
 
 /* ---- Symbole, Zeiger ---------------------------------------------------- */
 HCURSOR GuiLoadCursor(WORD id) { CALL(LoadCursor); gw(0); gw(0); gw(id); return RW(); }
+void GuiShowCursor(BOOL on) { BATCH(ShowCursor); gw(on); gv(); }
 void GuiSetCursor(HCURSOR c) { BATCH(SetCursor); gw(c); gv(); }
 HICON GuiLoadIcon(WORD id) { CALL(LoadIcon); gw(0); gw(0); gw(id); return RW(); }
 HICON GuiExtractIcon(const char *f, WORD idx)
@@ -929,7 +936,7 @@ short GuiGetProfile(const char *file, const char *sec, const char *key, const ch
 {
     WORD o;
     short r;
-    if (n > 1024) n = 1024;
+    if (n > 8192) n = 8192;             /* Schluessellisten, z. B. [fonts] */
     CALL(GetPrivateProfileString); gstr(sec); gstr(key); gstr(def ? def : "");
     o = gbuf(n); gw(n); gstr(file);
     r = (short)gcall();

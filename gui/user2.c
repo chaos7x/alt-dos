@@ -129,8 +129,11 @@ BOOL API SetWindowPlacement(HWND h, const struct wpl FAR *p)
     return 1;
 }
 
-/* ---- Schreibmarke: ein Rechteck, invertiert gezeichnet, ohne Blinken */
-static HWND ct_h;
+/* ---- Schreibmarke: ein Rechteck, invertiert gezeichnet. caret_blink
+   kommt im Takt von GetCaretBlinkTime (desk.c), BeginPaint/EndPaint
+   nehmen sie wie Windows fuer das Zeichnen weg (sonst blieben beim
+   naechsten Umkehren Reste stehen) */
+HWND ct_h;
 static short ct_x, ct_y, ct_w, ct_h2, ct_show;
 static BYTE ct_on;
 static void ct_xor(void)
@@ -144,6 +147,19 @@ static void ct_xor(void)
 }
 static void ct_off(void) { if (ct_on && wptr(ct_h)) ct_xor(); ct_on = 0; }
 static void ct_upd(void) { if (!ct_on && ct_show > 0 && wptr(ct_h)) ct_xor(); }
+void caret_paint(int fertig)
+{
+    if (fertig)
+        ct_upd();
+    else
+        ct_off();
+}
+void caret_blink(void)
+{
+    if (ct_show > 0 && wptr(ct_h))
+        ct_xor();
+    edit_blink();
+}
 void API CreateCaret(HWND h, WORD bm, short cx, short cy)
 {
     (void)bm;

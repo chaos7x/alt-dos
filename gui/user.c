@@ -1396,6 +1396,7 @@ static void activate(HWND h)
        WM_ACTIVATEAPP(1) (Excel haelt sich ohne WM_NCACTIVATE fuer
        inaktiv), dann das neue WM_NCACTIVATE(1)/WM_ACTIVATE(1) */
     if (o && oh != h) {
+        dlg_keep(oh, focus);
         o->need_ncpaint = 1, o->ncsub = 0, pend_any = 1;
         act_msg(oh, 0x0086, 0, 0);                  /* WM_NCACTIVATE */
         act_msg(oh, WM_ACTIVATE, 0, MAKELONG(h, 0));
@@ -3211,6 +3212,7 @@ void user_input(void)
     if (cs_on)
         cs_poll();
     while (n++ < 32 && MouReadEvent(&ev, MOU_XY | MOU_TIME) == 0) {
+        dsk_in = 1;                             /* Bildschirmschoner     */
         mev_t = ev_ticks(ev.time);              /* Zeit des Eintreffens  */
         mouse_event(ev.e.x, ev.e.y, ev.e.buttons);
         mev_t = 0;
@@ -3229,6 +3231,7 @@ void user_input(void)
         if (!k)
             break;
         k = KbdCharIn();
+        dsk_in = 1;
         key_event(k);
     }
 }
@@ -3249,8 +3252,7 @@ void user_paint_pending(void)
             for (k = 0; k < NWND; k++)
                 if (ww[k].used && ww[k].visible && !(ww[k].style & WS_CHILD))
                     clip_sub(&c, &ww[k].wr);
-            for (k = 0; k < c.n; k++)
-                gfx_fill(c.r[k].left, c.r[k].top, c.r[k].right, c.r[k].bottom, sc(C_DESK));
+            desk_paint(dc, &c, sc(C_DESK));     /* Farbe, Muster, Bild  */
             dc_release(dc);
         }
         desk_need = 0;
@@ -4307,6 +4309,8 @@ HDC API BeginPaint(HWND h, void FAR *pv)
         return 0;
     if (sb_cls(w))
         sb_take(w);
+    if (h == ct_h)                      /* Schreibmarke weg wie Windows   */
+        caret_paint(0);
     dc = own_dc(w) ? dc_own(h, 1) : dc_get(h, 1, 1);
     if (dc)
         paint_open++;
@@ -4341,10 +4345,11 @@ HDC API BeginPaint(HWND h, void FAR *pv)
 BOOL API EndPaint(HWND h, void FAR *pv)
 {
     struct paintst FAR *ps = pv;
-    (void)h;
     if (ps->hdc && paint_open > 0)
         paint_open--;
     dc_release(ps->hdc);
+    if (h == ct_h)
+        caret_paint(1);
     return 1;
 }
 HDC API GetDC(HWND h)
@@ -4867,6 +4872,8 @@ LONG API DefWindowProc(HWND h, WORD m, WORD wp, DWORD lp)
             ShowWindow(h, 9);
         else if ((wp & 0xFFF0) == SC_TASKLIST)  /* "Wechseln zu": wie Strg+Esc */
             taskmgr_key();                      /* (TASKMAN ist Textmodus)  */
+        else if ((wp & 0xFFF0) == 0xF140)       /* SC_SCREENSAVE            */
+            desk_saver();
         else if ((wp & 0xFFF0) == SC_MOUSEMENU) {
             short ht = hittest(w, LOWORD(lp), HIWORD(lp));
             if (ht == HTSYSMENU || (ht == HTCAPTION && (w->style & WS_MINIMIZE)))
@@ -6157,6 +6164,7 @@ void user_init(void)
     for (i = 0; i < 15; i++)                    /* eingebaute: Pfeil,    */
         cl[i].cursor = cursor_sys(i == 4 ? 1 : 0);  /* Edit: I-Balken    */
     win_ini();
+    desk_init();
     rset(&r, 0, 0, SCR_W, SCR_H);
     expose(&r);
     user_paint_pending();
@@ -6308,31 +6316,9 @@ void API AdjustWindowRect(RECT FAR *r, DWORD style, BOOL menu)
         r->top -= MENUH;
 }
 
-/* SystemParametersInfo: nur das Lesen der ueblichen Werte */
-BOOL API SystemParametersInfo(WORD act, WORD p, void FAR *pv, WORD ini)
-{
-    (void)ini; (void)p;
-    switch (act) {
-    case 0x0010: case 0x0012:                   /* SPI_GETSCREENSAVE... */
-    case 0x0001:                                /* SPI_GETBEEP          */
-        if (pv) *(short FAR *)pv = act == 1;
-        return 1;
-    case 0x000D: case 0x0018:                   /* ICONHORZ/VERTSPACING */
-        if (pv) *(short FAR *)pv = act == 0x0D ? 75 : 75;
-        return 1;
-    case 0x0016:                                /* SPI_GETKEYBOARDDELAY */
-    case 0x000A:                                /* SPI_GETKEYBOARDSPEED */
-    case 0x0019:                                /* SPI_GETICONTITLEWRAP */
-    case 0x001B:                                /* SPI_GETMENUDROPALIGN */
-        if (pv) *(short FAR *)pv = act == 0x19;
-        return 1;
-    }
-    return 0;
-}
-
 /* ---- fuer Write & Co. ---- */
 BOOL API FlashWindow(HWND h, BOOL inv) { (void)h; (void)inv; return 0; }
-WORD API GetCaretBlinkTime(void) { return 530; }
+/* SystemParametersInfo, GetCaretBlinkTime: desk.c */
 BOOL API InSendMessage(void) { return 0; }
 /* Ein Fenster, das selbst oder ueber einen Elternteil unsichtbar ist, hat
    wie unter Windows keinen ungueltigen Bereich (er gilt nur im sichtbaren

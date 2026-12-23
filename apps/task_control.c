@@ -4,12 +4,14 @@
  *
  * Eigener Entwurf, FX-Prozess. Fenster mit Symbolen wie die Gruppen der
  * Shell; Doppelklick oder Eingabe oeffnet den Bereich:
- *   Farben        Farbschema -> SetSysColors + WIN.INI [colors]
+ *   Farben        Schemata, einzelne Farben -> SetSysColors + WIN.INI [colors]
  *   Anzeige       Aufloesung/Farben -> ChangeDisplay + SYSTEM.INI [display]
- *   Maus          Doppelklick, Tasten tauschen -> WIN.INI [windows]
+ *   Maus          Geschwindigkeit, Doppelklick, Tasten -> WIN.INI [windows]
  *   Tastatur      Wiederholrate/-verzoegerung -> FAPI KbdRate + WIN.INI
  *   Datum/Uhrzeit DosSetDateTime (Format des Landes)
- *   Land          COUNTRY= in der CONFIG.SYS (gilt nach dem Neustart)
+ *   Laendereinst. WIN.INI [intl], COUNTRY= in der CONFIG.SYS
+ *   Desktop       Muster, Hintergrundbild, Bildschirmschoner, Blinkrate
+ *   Anschluesse   COM1-COM4 -> WIN.INI [ports] + DosComCtl
  *   Klang         Lautstaerke (AudMixer), Warnton -> WIN.INI
  *   Schriftarten  TrueType-Schriften in \DOS\FONTS, Core Fonts laden
  *   Drucker       Standarddrucker, Anschluss je Drucker -> WIN.INI [windows]
@@ -22,11 +24,12 @@
 #include "atgui.h"
 #include "country.h"
 
-#define NAPP    9
+#define NAPP    11
 #define CW      112                     /* Zelle eines Symbols            */
 #define CH      64
 #define COLS    4
 #define ROWS    ((NAPP + COLS - 1) / COLS)
+#define SH      22                      /* Statuszeile                    */
 #define ID_ITEM 100                     /* Menue: 100 + Bereich           */
 #define ID_ENDE 200
 #define ID_INFO 201
@@ -35,11 +38,24 @@ static HWND hmain;
 static HICON ico[NAPP];
 static short sel;
 static char windir[80], line[300], tmp[300];
-static BYTE tpl[1200];
+static BYTE tpl[2200];
 
 static const char *const app_name[NAPP] = {
-    "Farben", "Anzeige", "Maus", "Tastatur", "Datum/Uhrzeit", "Land", "Klang",
-    "Schriftarten", "Drucker" };
+    "Farben", "Anzeige", "Maus", "Tastatur", "Datum/Uhrzeit",
+    "L\xE4ndereinst.", "Klang", "Schriftarten", "Drucker", "Desktop", "Anschl\xFCsse" };
+/* Erklaerung in der Statuszeile */
+static const char *const app_info[NAPP] = {
+    "\xC4ndert die Farben, speichert eigene Schemata.",
+    "Stellt Aufl\xF6sung und Farben des Bildschirms ein.",
+    "Stellt Geschwindigkeit und Tasten der Maus ein.",
+    "Stellt die Tastenwiederholung ein.",
+    "Stellt Datum und Uhrzeit des Rechners.",
+    "L\xE4ndereinstellungen: Datum, Zeit, Zahlen, W\xE4hrung.",
+    "Kl\xE4nge f\xFCr Ereignisse und Lautst\xE4rke.",
+    "Zeigt, l\xE4" "dt und entfernt Schriftarten.",
+    "W\xE4hlt Standarddrucker und Druckeranschluss.",
+    "Hintergrundbild, Muster, Bildschirmschoner.",
+    "Stellt die seriellen Anschl\xFCsse COM1 bis COM4 ein." };
 
 /* ---- kleine Hilfen ------------------------------------------------------ */
 static short slen(const char *s) { short n = 0; while (s[n]) n++; return n; }
@@ -116,6 +132,24 @@ static void win_int(const char *key, WORD v)
     GuiWriteProfile("WIN.INI", "windows", key, tmp);
 }
 
+/* a * b / c ohne Bibliothek (Ergebnis < 65536) und a * b als DWORD */
+WORD muldiv(WORD a, WORD b, WORD c);
+#pragma aux muldiv = "mul dx" "div cx" parm [ax] [dx] [cx] value [ax] modify [dx];
+DWORD mulw(WORD a, WORD b);
+#pragma aux mulw = "mul dx" parm [ax] [dx] value [dx ax];
+
+static void fill(HDC dc, short l, short t, short r, short b, DWORD c)
+{
+    RECT q;
+    HBRUSH br = GuiCreateSolidBrush(c);
+    q.left = l; q.top = t; q.right = r; q.bottom = b;
+    GuiFillRect(dc, &q, br);
+    GuiDeleteObject(br);
+}
+static const DWORD vga16[16] = {
+    0x000000UL, 0x000080UL, 0x008000UL, 0x008080UL, 0x800000UL, 0x800080UL,
+    0x808000UL, 0xC0C0C0UL, 0x808080UL, 0x0000FFUL, 0x00FF00UL, 0x00FFFFUL,
+    0xFF0000UL, 0xFF00FFUL, 0xFFFF00UL, 0xFFFFFFUL };
 /* ---- Farben ------------------------------------------------------------ */
 /* Schemata in der Reihenfolge der COLOR_-Nummern (COLORREF 00BBGGRR) */
 #define NSCH 6
@@ -154,75 +188,28 @@ static const char *const col_key[21] = {
     "ButtonShadow", "GrayText", "ButtonText", "InactiveTitleText", "ButtonHilight" };
 static short cur_sch;
 
-static long d_farben(HWND h, WORD m, WORD wp, DWORD lp)
-{
-    short i;
-    (void)lp;
-    if (m == WM_INITDIALOG) {
-        for (i = 0; i < NSCH; i++)
-            lb_add(h, 11, sch_name[i]);
-        GuiSendDlgItemMessage(h, 11, LB_SETCURSEL, cur_sch, 0);
-        return 1;
-    }
-    if (m == WM_COMMAND && wp == 11 && HIWORD(lp) == LBN_DBLCLK)
-        wp = IDOK;
-    if (m == WM_COMMAND && (wp == IDOK || wp == IDCANCEL)) {
-        if (wp == IDOK && (i = lb_cur(h, 11)) >= 0)
-            cur_sch = i;
-        GuiEndDialog(h, wp);
-        return 1;
-    }
-    return 0;
-}
-
-static void a_farben(void)
-{
-    struct dlgb d;
-    static short idx[21];
-    char *p;
-    short i, k;
-    for (k = 0; k < NSCH; k++) {                /* welches gilt gerade?   */
-        for (i = 0; i < 21 && GuiGetSysColor(i) == sch[k][i]; i++)
-            ;
-        if (i == 21)
-            break;
-    }
-    cur_sch = k < NSCH ? k : 0;
-    DlgBegin(&d, tpl, sizeof(tpl), WS_POPUP | WS_CAPTION | WS_SYSMENU, 60, 40, 180, 110,
-             "Farben");
-    DlgItem(&d, 8, 6, 164, 10, 0xFFFF, SS_LEFT, "STATIC", "&Farbschema:");
-    DlgItem(&d, 8, 18, 164, 64, 11, LBS_NOTIFY | WS_BORDER | WS_VSCROLL | WS_TABSTOP,
-            "LISTBOX", "");
-    okcancel(&d, 88, 180);
-    if (GuiDialogBox(tpl, d.n, hmain, d_farben, 0) != IDOK)
-        return;
-    for (i = 0; i < 21; i++)
-        idx[i] = i;
-    GuiSetSysColors(21, idx, sch[cur_sch]);
-    for (i = 0; i < 21; i++) {
-        DWORD c = sch[cur_sch][i];
-        p = num(tmp, (WORD)(c & 255));
-        *p++ = ' ';
-        p = num(p, (WORD)((c >> 8) & 255));
-        *p++ = ' ';
-        num(p, (WORD)((c >> 16) & 255));
-        GuiWriteProfile("WIN.INI", "colors", col_key[i], tmp);
-    }
-}
-
 /* ---- Maus -------------------------------------------------------------- */
-static short m_dbl, m_swap;
+static short m_dbl, m_swap, m_spd;
+/* sieben Stufen -> Schwelle 1, Schwelle 2, MouseSpeed (SPI_SETMOUSE) */
+static const short m_tab[7][3] = {
+    { 0, 0, 0 }, { 10, 0, 1 }, { 7, 0, 1 }, { 4, 0, 1 }, { 4, 12, 2 }, { 4, 9, 2 }, { 4, 6, 2 } };
 
 static long d_maus(HWND h, WORD m, WORD wp, DWORD lp)
 {
     short v;
     if (m == WM_INITDIALOG) {
         sb_init(h, 11, 1, 20, m_dbl);
+        sb_init(h, 13, 0, 6, m_spd);
         GuiCheckDlgButton(h, 12, m_swap);
         return 1;
     }
     if (m == WM_HSCROLL) {
-        if ((v = sb_move(h, wp, lp, 1, 20, 4)) >= 0)
+        if (HIWORD(lp) == GuiGetDlgItem(h, 13)) {
+            if ((v = sb_move(h, wp, lp, 0, 6, 2)) >= 0 && v != m_spd) {
+                m_spd = v;                      /* gleich probieren       */
+                GuiSysParam(SPI_SETMOUSE, 0, m_tab[v], 6, 0);
+            }
+        } else if ((v = sb_move(h, wp, lp, 1, 20, 4)) >= 0)
             m_dbl = v;
         return 1;
     }
@@ -239,23 +226,41 @@ static void a_maus(void)
 {
     struct dlgb d;
     WORD ms = GuiGetDoubleClickTime();
-    short osw;
+    short osw, ospd, i;
+    static short old[3];
     if (ms < 100) ms = 100;
     if (ms > 2000) ms = 2000;
     m_dbl = 21 - ms / 100;                      /* 1 langsam .. 20 schnell */
     osw = m_swap = GuiSwapMouseButton(0);
     GuiSwapMouseButton(osw);
-    DlgBegin(&d, tpl, sizeof(tpl), WS_POPUP | WS_CAPTION | WS_SYSMENU, 60, 40, 200, 96,
+    old[0] = GuiGetProfileInt("WIN.INI", "windows", "MouseThreshold1", 5);
+    old[1] = GuiGetProfileInt("WIN.INI", "windows", "MouseThreshold2", 10);
+    old[2] = GuiGetProfileInt("WIN.INI", "windows", "MouseSpeed", 0);
+    for (m_spd = 0, i = 1; i < 7; i++)          /* naechste Stufe         */
+        if (m_tab[i][2] <= old[2] && (m_tab[i][2] < old[2] ||
+            (old[2] == 1 ? old[0] <= m_tab[i][0] : old[1] <= m_tab[i][1])))
+            m_spd = i;
+    ospd = m_spd;
+    DlgBegin(&d, tpl, sizeof(tpl), WS_POPUP | WS_CAPTION | WS_SYSMENU, 60, 40, 200, 134,
              "Maus");
     DlgItem(&d, 8, 6, 184, 10, 0xFFFF, SS_LEFT, "STATIC", "&Doppelklickgeschwindigkeit:");
     DlgItem(&d, 8, 30, 40, 10, 0xFFFF, SS_LEFT, "STATIC", "Langsam");
     DlgItem(&d, 152, 30, 40, 10, 0xFFFF, SS_RIGHT, "STATIC", "Schnell");
     DlgItem(&d, 8, 18, 184, 10, 11, SBS_HORZ | WS_TABSTOP, "SCROLLBAR", "");
-    DlgItem(&d, 8, 50, 184, 12, 12, BS_AUTOCHECKBOX | WS_TABSTOP, "BUTTON",
+    DlgItem(&d, 8, 46, 184, 10, 0xFFFF, SS_LEFT, "STATIC", "&Zeigergeschwindigkeit:");
+    DlgItem(&d, 8, 58, 184, 10, 13, SBS_HORZ | WS_TABSTOP, "SCROLLBAR", "");
+    DlgItem(&d, 8, 70, 40, 10, 0xFFFF, SS_LEFT, "STATIC", "Langsam");
+    DlgItem(&d, 152, 70, 40, 10, 0xFFFF, SS_RIGHT, "STATIC", "Schnell");
+    DlgItem(&d, 8, 90, 184, 12, 12, BS_AUTOCHECKBOX | WS_TABSTOP, "BUTTON",
             "Linke und rechte &Taste vertauschen");
-    okcancel(&d, 74, 200);
-    if (GuiDialogBox(tpl, d.n, hmain, d_maus, 0) != IDOK)
+    okcancel(&d, 112, 200);
+    if (GuiDialogBox(tpl, d.n, hmain, d_maus, 0) != IDOK) {
+        if (m_spd != ospd)
+            GuiSysParam(SPI_SETMOUSE, 0, old, 6, 0);
         return;
+    }
+    if (m_spd != ospd)
+        GuiSysParam(SPI_SETMOUSE, 0, m_tab[m_spd], 6, 1);
     ms = (21 - m_dbl) * 100;
     GuiSetDoubleClickTime(ms);
     GuiSwapMouseButton(m_swap);
@@ -418,35 +423,6 @@ static const char *const land_name[CTRY_N] = {
     "Australien", "T\xFCrkei", "Portugal", "Finnland", "Tschechien", "Slowakei" };
 static short l_sel;
 
-static long d_land(HWND h, WORD m, WORD wp, DWORD lp)
-{
-    WORD i;
-    if (m == WM_INITDIALOG) {
-        for (i = 0; i < CTRY_N; i++) {
-            char *p;
-            scpy(line, land_name[i], 40);
-            p = line + slen(line);
-            *p++ = ' '; *p++ = '(';
-            if (ctry_tab[i].code < 100) *p++ = '0';
-            if (ctry_tab[i].code < 10) *p++ = '0';
-            p = num(p, ctry_tab[i].code);
-            *p++ = ')'; *p = 0;
-            lb_add(h, 11, line);
-        }
-        GuiSendDlgItemMessage(h, 11, LB_SETCURSEL, l_sel, 0);
-        return 1;
-    }
-    if (m == WM_COMMAND && wp == 11 && HIWORD(lp) == LBN_DBLCLK)
-        wp = IDOK;
-    if (m == WM_COMMAND && (wp == IDOK || wp == IDCANCEL)) {
-        if (wp == IDOK && (short)(i = lb_cur(h, 11)) >= 0)
-            l_sel = i;
-        GuiEndDialog(h, wp);
-        return 1;
-    }
-    return 0;
-}
-
 /* COUNTRY=nnn in X:\CONFIG.SYS ersetzen oder anhaengen (bis 60 KB; eine
    groessere Datei bleibt unberuehrt - frueher wurde sie hinter 8 KB
    abgeschnitten und so zurueckgeschrieben) */
@@ -540,33 +516,6 @@ write:
     DosClose(h);
     DosFreeSeg(sel);
     return 1;
-}
-
-static void a_land(void)
-{
-    struct dlgb d;
-    WORD i;
-    l_sel = CTRY_DE;
-    for (i = 0; i < CTRY_N; i++)
-        if (ctry_tab[i].code == ctry.code)
-            l_sel = i;
-    DlgBegin(&d, tpl, sizeof(tpl), WS_POPUP | WS_CAPTION | WS_SYSMENU, 60, 30, 190, 130,
-             "Land");
-    DlgItem(&d, 8, 6, 174, 10, 0xFFFF, SS_LEFT, "STATIC", "&Land (Datum, Uhrzeit, Zahlen):");
-    DlgItem(&d, 8, 18, 174, 76, 11, LBS_NOTIFY | WS_BORDER | WS_VSCROLL | WS_TABSTOP,
-            "LISTBOX", "");
-    DlgItem(&d, 8, 96, 174, 10, 0xFFFF, SS_LEFT, "STATIC",
-            "Gilt nach dem Neustart (CONFIG.SYS).");
-    okcancel(&d, 110, 190);
-    if (GuiDialogBox(tpl, d.n, hmain, d_land, 0) != IDOK ||
-        ctry_tab[l_sel].code == ctry.code)
-        return;
-    if (!cfg_country(ctry_tab[l_sel].code))
-        GuiMessageBox(hmain, "CONFIG.SYS l\xE4\xDF" "t sich nicht schreiben.", "Land",
-                      MB_OK | MB_ICONEXCLAMATION);
-    else
-        GuiMessageBox(hmain, "Das Land ist in der CONFIG.SYS eingetragen und gilt "
-                      "nach dem n\xE4" "chsten Start.", "Land", MB_OK);
 }
 
 /* ---- Klang -------------------------------------------------------------- */
@@ -892,9 +841,9 @@ static void a_klang(void)
    name in \DOS\FONTS bzw. mit F_INI der Schluessel in [fonts]. Entfernen
    loescht die Datei bzw. nur den Schluessel (wie Windows 3.1 ohne
    "Schriftdatei auch loeschen"). */
-#define F_POOL  2400
+#define F_POOL  12000                   /* GUI.EXE fuehrt bis 240 Schnitte */
 #define F_INI   0x8000
-static char f_dir[80], f_pool[F_POOL], f_keys[1600];
+static char f_dir[80], f_pool[F_POOL], f_keys[8192];
 static WORD f_used;
 static BYTE f_buf[256];
 
@@ -1013,7 +962,7 @@ static void f_fill(HWND h)
     f_used = 0;
     /* DosFindEntry nimmt ein Verzeichnis, kein Muster (vorher stand hier
        \\*.TTF - die Liste blieb immer leer, vom Nutzer gemeldet) */
-    for (n = 0; c < 200 && !FAPI_FAILED(DosFindEntry(&fe, n, f_dir)); n++) {
+    for (n = 0; c < 500 && !FAPI_FAILED(DosFindEntry(&fe, n, f_dir)); n++) {
         if (fe.attr & 0x18)                     /* Verzeichnis, Bezeichnung */
             continue;
         l = slen(fe.name);
@@ -1038,7 +987,7 @@ static void f_fill(HWND h)
        Dateien aus \DOS\FONTS nicht doppelt */
     f_keys[0] = f_keys[1] = 0;
     GuiGetProfile("WIN.INI", "fonts", 0, "", f_keys, sizeof(f_keys) - 1);
-    for (o = 0; o < sizeof(f_keys) - 1 && f_keys[o] && c < 300; o += slen(f_keys + o) + 1) {
+    for (o = 0; o < sizeof(f_keys) - 1 && f_keys[o] && c < 800; o += slen(f_keys + o) + 1) {
         GuiGetProfile("WIN.INI", "fonts", f_keys + o, "", tmp, sizeof(tmp));
         if (!tmp[0])
             continue;
@@ -1129,7 +1078,8 @@ static void a_schr(void)
     GuiDialogBox(tpl, d.n, hmain, d_schr, 0);
 }
 
-/* ---- Hauptfenster ------------------------------------------------------- */
+#include "ctl_win.c"                     /* Farben, Desktop, Land, Anschluesse */
+
 /* ---- Anzeige ------------------------------------------------------------ */
 /* Aufloesung und Farbtiefe wie "Eigenschaften von Anzeige" bei Windows 98:
    Bild des Bildschirms (Fenster darin so gross, wie es bei der gewaehlten
@@ -1157,12 +1107,6 @@ static short wait_s;
 static const char k_dev[] =
     "HKEY_LOCAL_MACHINE\\System\\CurrentControlSet\\Services\\VESA\\Device0";
 static struct fapi_vesamode vm;
-/* a * b / c ohne Bibliothek (Ergebnis < 65536) und a * b als DWORD */
-WORD muldiv(WORD a, WORD b, WORD c);
-#pragma aux muldiv = "mul dx" "div cx" parm [ax] [dx] [cx] value [ax] modify [dx];
-DWORD mulw(WORD a, WORD b);
-#pragma aux mulw = "mul dx" parm [ax] [dx] value [dx ax];
-
 /* Ab 256 Farben haelt GUI.EXE eine Kopie des Bildschirms im Speicher
    (Breite x Hoehe x Byte je Punkt). Modi, deren Kopie mehr als ein Achtel
    des Arbeitsspeichers braucht, bietet die Liste nicht an (Entscheidung
@@ -1280,14 +1224,6 @@ static short res_ok(short k, short c)
     return c == 0 ? k == 0 : (r_f[k] & (c == 1 ? 2 : c == 2 ? 4 : 8)) != 0;
 }
 
-static void fill(HDC dc, short l, short t, short r, short b, DWORD c)
-{
-    RECT q;
-    HBRUSH br = GuiCreateSolidBrush(c);
-    q.left = l; q.top = t; q.right = r; q.bottom = b;
-    GuiFillRect(dc, &q, br);
-    GuiDeleteObject(br);
-}
 /* 3D-Kante: hell oben/links, dunkel unten/rechts */
 static void edge3(HDC dc, short l, short t, short r, short b, DWORD hi, DWORD lo)
 {
@@ -1336,10 +1272,6 @@ static long anz_bild(HWND h, WORD m, WORD wp, DWORD lp)
 }
 
 /* Farbleiste: 16 Grundfarben bzw. Regenbogen */
-static const DWORD vga16[16] = {
-    0x000000UL, 0x000080UL, 0x008000UL, 0x008080UL, 0x800000UL, 0x800080UL,
-    0x808000UL, 0xC0C0C0UL, 0x808080UL, 0x0000FFUL, 0x00FF00UL, 0x00FFFFUL,
-    0xFF0000UL, 0xFF00FFUL, 0xFFFF00UL, 0xFFFFFFUL };
 static DWORD hue(short i, short n)              /* 0..n-1 -> Farbe     */
 {
     WORD k = muldiv(i, 1530, n), s = k / 255, v = k % 255, r, g, b;
@@ -1741,6 +1673,7 @@ static void a_druck(void)
     GuiWriteProfile("WIN.INI", "windows", "Spooler", pr_spool ? "yes" : "no");
 }
 
+/* ---- Hauptfenster ------------------------------------------------------- */
 static void open_app(short i)
 {
     switch (i) {
@@ -1753,6 +1686,8 @@ static void open_app(short i)
     case 6: a_klang(); break;
     case 7: a_schr(); break;
     case 8: a_druck(); break;
+    case 9: a_desk(); break;
+    case 10: a_port(); break;
     }
 }
 
@@ -1791,6 +1726,15 @@ static void paint(HWND h)
             GuiSetTextColor(dc, 0x000000UL);
         GuiDrawTextB(dc, app_name[i], -1, &t, DT_CENTER | DT_SINGLELINE);
     }
+    GuiGetClientRect(h, &r);                    /* Statuszeile            */
+    i = r.bottom - SH;
+    fill(dc, 0, i, r.right, r.bottom, GuiGetSysColor(COLOR_BTNFACE));
+    fill(dc, 0, i, r.right, i + 1, 0);
+    edge3(dc, 4, i + 3, r.right - 4, r.bottom - 2, GuiGetSysColor(COLOR_BTNSHADOW),
+          GuiGetSysColor(20));
+    r.left = 8; r.top = i + 4; r.bottom -= 2;
+    GuiSetTextColor(dc, GuiGetSysColor(COLOR_BTNTEXT));
+    GuiDrawTextB(dc, app_info[sel], -1, &r, DT_SINGLELINE | DT_VCENTER);
     GuiEndPaint(h, &ps);
 }
 
@@ -1804,12 +1748,15 @@ static void select(HWND h, short i)
     sel = i;
     cell(sel, &r);
     GuiInvalidateRect(h, &r, 0);
+    GuiGetClientRect(h, &r);
+    r.top = r.bottom - SH;
+    GuiInvalidateRect(h, &r, 0);
 }
 
 static short hit(short x, short y)
 {
     short i = (y / CH) * COLS + x / CW;
-    return x >= 0 && x < COLS * CW && i < NAPP ? i : -1;
+    return x >= 0 && x < COLS * CW && y >= 0 && y < ROWS * CH && i < NAPP ? i : -1;
 }
 
 static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
@@ -1890,11 +1837,11 @@ void main(void)
     GuiRegisterClass("Systemsteuerung", mainproc, CS_DBLCLKS, 0, 0, 0);
     hmain = GuiCreateWindow(0, "Systemsteuerung", "Systemsteuerung",
                             WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX,
-                            120, 60, COLS * CW + 8, ROWS * CH + 50, 0, mb, 0);
+                            120, 60, COLS * CW + 8, ROWS * CH + SH + 50, 0, mb, 0);
     GuiGetWindowRect(hmain, &w);
     GuiGetClientRect(hmain, &c);
     GuiSetWindowPos(hmain, 0, 0, 0, (w.right - w.left) - c.right + COLS * CW,
-                    (w.bottom - w.top) - c.bottom + ROWS * CH, SWP_NOMOVE | SWP_NOZORDER);
+                    (w.bottom - w.top) - c.bottom + ROWS * CH + SH, SWP_NOMOVE | SWP_NOZORDER);
     GuiShowWindow(hmain, SW_SHOWNORMAL);
     GuiUpdateWindow(hmain);
     GuiRun();
