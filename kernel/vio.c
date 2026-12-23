@@ -232,15 +232,16 @@ static void cursor(void)
 static void title_bar(void)
 {
     static char n[] = "Sitzung ??";
+    enum { TCOL = sizeof("AT-DOS " ATDOS_VER) + 1 };    /* "5.7" / "5.7.1" */
     vfill(0, TITLE_ATTR);
     vputs(0, 1, "AT-DOS " ATDOS_VER, TITLE_ATTR);
     if (fg >= 0) {
         unsigned v = fg + 1;            /* 5.7: bis 10 Sitzungen        */
         n[8] = (char)(v >= 10 ? '1' : '0' + v);
         n[9] = (char)(v >= 10 ? '0' + v - 10 : 0);
-        vputs(0, 12, "\xB3", TITLE_ATTR);
-        vputs(0, 14, n, TITLE_ATTR);
-        vputs(0, 24 + (v >= 10), ses[fg].title, TITLE_ATTR);
+        vputs(0, TCOL, "\xB3", TITLE_ATTR);
+        vputs(0, TCOL + 2, n, TITLE_ATTR);
+        vputs(0, TCOL + 12 + (v >= 10), ses[fg].title, TITLE_ATTR);
     }
 }
 
