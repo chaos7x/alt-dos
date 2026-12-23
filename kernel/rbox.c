@@ -132,8 +132,17 @@ unsigned long __far rb_ivt_lin(void)
    rb_load halten keine lineare Adresse seiner Segmente. Auch Kernel-
    segmente aus kseg_alloc (D_KMOVE), die erst neben der GUI entstanden
    (Sicherung von vbe12.c, Pipes, Zwischenablage) - nicht die von
-   Treibern (kseg_own) und nicht die fuer DMA. Bleibt etwas anderes
-   Festes, meldet die Box es wie bisher. */
+   Treibern (kseg_own) und nicht die fuer DMA. Reicht der Platz oben
+   nicht (4 MB: unten lag mehr, als oben frei war, die Auslagerungsdatei
+   blieb leer), macht kf_mem_shrink ihn wie mem_get: Code ruhender
+   Programme verwerfen, Datensegmente auslagern (SWAPPATH=) - danach
+   beginnt der Durchgang neu, denn dabei aendern sich auch die Segmente
+   unten. Reicht es trotzdem nicht: FAPI_ERR_FULL; bleibt etwas anderes
+   Festes: FAPI_ERR_INUSE wie bisher. */
+unsigned __far kf_mem_shrink(unsigned n);
+unsigned __far kf_mem_free_kb(void);
+#define RV_FREE_KB  96                  /* danach fuers Abbild (rb_chunk) */
+static unsigned rv_short;               /* groesster Block ohne Platz    */
 extern unsigned char kseg_own[NKSEG];
 extern unsigned cp_sel;                 /* kernel.c: Zeichensaetze    */
 extern unsigned long cp_fontlin;        /* lineare Adresse darin      */
@@ -161,8 +170,11 @@ static void rv_take(unsigned hi)            /* freie Einheiten festhalten */
 static unsigned rv_move(unsigned s, unsigned k)
 {
     unsigned nu = mem_alloc(k), o, n;
-    if (!nu)
+    if (!nu) {
+        if (k > rv_short)
+            rv_short = k;
         return 0;
+    }
     for (o = 0; o < k; o += n) {
         n = k - o > 128 ? 128 : k - o;
         scratch_map((unsigned long)(s + o) << 8, n * MEM_UNIT - 1);
@@ -223,17 +235,12 @@ static unsigned rv_buf(unsigned s, unsigned k, unsigned hi)
     return s;
 }
 
-static void rb_vacate(unsigned hi)
+static void rv_pass(unsigned hi)            /* ein Durchgang             */
 {
-    unsigned u, i, k, s, nu;
+    unsigned i, k, s, nu;
     int t, j;
     struct desc __far *d;
 
-    for (i = 0; i < sizeof(rv_took); i++)
-        rv_took[i] = 0;
-    kf_blk_flush();                         /* Verzoegertes schreiben    */
-    mem_alloc(0xFFF0u);                     /* dann Cache-Stuecke ab     */
-    rv_take(hi);
     for (j = 0; j < 32; j++)                /* gemeinsame Segmente (D_ALIAS) */
         if ((s = shr_at(j, &k)) != 0 && (nu = rv_buf(s, k, hi)) != s)
             shr_moved(j, nu);
@@ -295,6 +302,30 @@ static void rb_vacate(unsigned hi)
             rv_take(hi);
         }
     }
+}
+
+static void rb_vacate(unsigned hi)
+{
+    unsigned u, i, n;
+
+    for (i = 0; i < sizeof(rv_took); i++)
+        rv_took[i] = 0;
+    kf_blk_flush();                         /* Verzoegertes schreiben    */
+    mem_alloc(0xFFF0u);                     /* dann Cache-Stuecke ab     */
+    rv_take(hi);
+    for (n = 0; n < 400; n++) {
+        rv_short = 0;
+        rv_pass(hi);
+        if (!(i = rv_short))
+            break;
+        while (!(u = mem_alloc(i)) && kf_mem_shrink(i))
+            rv_take(hi);                    /* unten Freigewordenes      */
+        if (!u)
+            break;
+        mem_free(u, i);
+    }
+    while (!rv_short && kf_mem_free_kb() < RV_FREE_KB && kf_mem_shrink(0))
+        rv_take(hi);
     for (u = RB_LO; u < hi; u++)            /* Festgehaltenes zurueck    */
         if (RV_BIT(u) & RV_MASK(u))
             mem_free(u, 1);
@@ -317,7 +348,7 @@ static unsigned rb_common(void)
         if (!mem_is_free(RB_LO, hi))
             rb_vacate(hi);
         if (!mem_is_free(RB_LO, hi))
-            return FAPI_ERR_INUSE;
+            return rv_short ? FAPI_ERR_FULL : FAPI_ERR_INUSE;
         mem_reserve(RB_LO, hi);
         rb_hold = rb_perm;                  /* wie OS/2 1.x: bleibt fest */
     }

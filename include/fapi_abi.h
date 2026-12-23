@@ -150,7 +150,8 @@ struct fapi_comcfg {
 #define FAPI_RBOX           0x55    /* 5.1, Kompatibilitaetsbox: BX = RB_*;
                                        RB_LOAD: CX = Selektor, DX = Laenge eines
                                        .COM (bis FE00h) -> 0, FAPI_ERR_INUSE
-                                       (Speicher unter 640 KB belegt), FAPI_ERROR;
+                                       (Speicher unter 640 KB belegt), FAPI_ERR_FULL
+                                       (zu wenig frei zum Raeumen), FAPI_ERROR;
                                        RB_BOOT: CX = Groesse eines Disketten-
                                        abbilds in KB (bis 2880) -> 0, Fehler wie
                                        RB_LOAD; RB_IMG: CX = Puffer, DX = Laenge

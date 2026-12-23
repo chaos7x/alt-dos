@@ -46,7 +46,8 @@ static unsigned open_or_die(const char *p)
 static void box_err(unsigned r)
 {
     puts(r == FAPI_ERR_INUSE ? "Speicher unter 640 KB ist belegt.\r\n" :
-         r == FAPI_ERR_FULL  ? "Zu wenig erweiterter Speicher f\x81r das Abbild.\r\n" :
+         r == FAPI_ERR_FULL  ? "Zu wenig freier Arbeitsspeicher f\x81r die DOS-Box. Programme schlie\xE1" "en\r\n"
+                               "oder in der CONFIG.SYS SWAPPATH= (Auslagerungsdatei) einschalten.\r\n" :
          "Die Box geht hier nicht (Kernel unter 1 MB oder schon belegt).\r\n");
     quit(3);
 }
