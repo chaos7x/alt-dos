@@ -30,8 +30,14 @@ void fm_cpy(void FAR *d, const void FAR *s, WORD n);
     parm [es di] [dx si] [cx] modify [si di cx];
 #endif
 void fm_set(void FAR *d, BYTE v, WORD n);
+#ifdef CPU386                           /* obere Haelfte von EAX ist frei */
+#pragma aux fm_set = "mov ah,al" "push ax" 0x66 0xC1 0xE0 0x10 "pop ax" \
+    "push cx" "shr cx,2" 0xF3 0x66 0xAB "pop cx" "and cx,3" "rep stosb" \
+    parm [es di] [al] [cx] modify [di cx ax];
+#else
 #pragma aux fm_set = "mov ah,al" "shr cx,1" "rep stosw" "adc cx,cx" "rep stosb" \
     parm [es di] [al] [cx] modify [di cx ah];
+#endif
 
 void fmemcpy(void FAR *d, const void FAR *s, WORD n)
 {

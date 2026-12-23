@@ -191,9 +191,12 @@ static DWORD __far rc_key[RCN];
 static BYTE __far rc_val[RCN], __far rc_ok[RCN];
 BYTE rgb2c(DWORD rgb)
 {
-    WORD h;
+    WORD h, l = (WORD)rgb, b;
     rgb &= 0xFFFFFFUL;
-    h = (WORD)(rgb ^ (rgb >> 7) ^ (rgb >> 13) ^ (rgb >> 19)) & (RCN - 1);
+    b = (WORD)(rgb >> 16);
+    /* rgb ^ rgb >> 7 ^ rgb >> 13 ^ rgb >> 19 in Worten: 32 Bit zu
+       schieben ist auf dem 286 eine Schleife je Bit */
+    h = (l ^ (l >> 7) ^ (b << 9) ^ (l >> 13) ^ (b << 3) ^ (b >> 3)) & (RCN - 1);
     if (rc_ok[h] != (BYTE)(b8 + 1) || rc_key[h] != rgb) {
         rc_key[h] = rgb;
         rc_val[h] = rgb2c_calc(rgb);
@@ -882,20 +885,27 @@ static int b8_bank(WORD b)
 static void blit8(short y0, short y1, short x0, short x1)
 {
     short y;
+    WORD n, xb, lb = 0xFFFF;            /* lb: Bank dieses Aufrufs - die
+                                           erste immer ueber b8_bank    */
+    DWORD lin;
     if (y0 < 0) y0 = 0;
     if (y1 > SCR_H) y1 = SCR_H;
     if (x0 < 0) x0 = 0;
     if (x1 > SCR_W) x1 = SCR_W;
-    for (y = y0; y < y1 && x0 < x1; y++) {
-        DWORD lin = mulw(y, vpitch) + (WORD)x0 * bpx;
-        WORD off = (WORD)lin, n = (x1 - x0) * bpx, k;
-        BYTE FAR *src = SR8(y) + x0 * bpx;
-        if (b8_bank((WORD)(lin >> 16)))
+    if (x0 >= x1)
+        return;
+    n = (x1 - x0) * bpx; xb = x0 * bpx;
+    lin = mulw(y0, vpitch) + xb;
+    for (y = y0; y < y1; y++, lin += vpitch) {
+        WORD off = (WORD)lin, b = (WORD)(lin >> 16), k;
+        BYTE FAR *src = SR8(y) + xb;
+        if (b != lb && b8_bank(b))
             return;
+        lb = b;
         k = (WORD)(0x10000UL - off) < n && off ? (WORD)(0x10000UL - off) : n;
         fmemcpy(MKFP(phys, off), src, k);
         if (k < n) {
-            if (b8_bank(cbank + 1))
+            if (b8_bank(++lb))
                 return;
             fmemcpy(MKFP(phys, 0), src + k, n - k);
         }
@@ -1521,6 +1531,7 @@ static void dfill(short x0, short y0, short x1, short y1, BYTE c, BYTE rop)
             col_xchg(d + b, n, 80);
 }
 
+static int fillpx(short x0, short y0, short x1, short y1, PIX c);
 static void rfill(short x0, short y0, short x1, short y1, PIX c, BYTE rop)
 {
     WORD b0 = x0 >> 3, b1 = (x1 - 1) >> 3, p, n = y1 - y0;
@@ -1531,10 +1542,12 @@ static void rfill(short x0, short y0, short x1, short y1, PIX c, BYTE rop)
         return;
     }
     if (tnp >= 8 || rop != 0 || TBAND) {
+        /* Karte zuerst: sie fuellt, waehrend die CPU den Schatten fuellt */
         if (tscr && acc && !rop && (DWORD)(WORD)(x1 - x0) * (WORD)(y1 - y0) >= 512)
             acc_fill(x0, y0, x1, y1, c);    /* Karte gleich mit         */
-        for (y = y0; y < y1; y++)
-            span(x0, x1, y, c, rop);
+        if (rop || TBAND || !fillpx(x0, y0, x1, y1, c))
+            for (y = y0; y < y1; y++)
+                span(x0, x1, y, c, rop);
         return;
     }
     if (!n)
@@ -1597,6 +1610,56 @@ static PIX getpx(short x, short y)
 
 /* gdi_TEXT ist voll: Zeichen und Text im zweiten Codesegment */
 #pragma code_seg("GDI2_TEXT")
+/* n Zeilen zu je w Byte mit dem Muster hi:lo fuellen (256 Farben: Byte
+   viermal, High Color: Wort zweimal, True Color: Punkt), pitch Byte bis
+   zur naechsten Zeile. Ueber span kostete jede Zeile auf dem 286 mehr als
+   das Schreiben selbst (Programmstart mit 256 Farben: 10-13 %). Ohne
+   CPU386 zaehlt nur lo. */
+void rect_pat(BYTE FAR *d, WORD n, WORD w, WORD pitch, WORD lo, WORD hi);
+#ifdef CPU386
+#pragma aux rect_pat = "push ax" "mov ax,cx" 0x66 0xC1 0xE0 0x10 "pop ax" \
+    "mov cx,si" 0xC1 0xE9 0x02 "push di" 0xF3 0x66 0xAB "mov cx,si" \
+    0x83 0xE1 0x03 "shr cx,1" "rep stosw" "adc cx,cx" "rep stosb" \
+    "pop di" "add di,dx" "dec bx" 0x75 0xE4 \
+    parm [es di] [bx] [si] [dx] [ax] [cx] modify [ax bx cx di];
+#else
+#pragma aux rect_pat = "mov cx,si" "shr cx,1" "push di" "rep stosw" \
+    "adc cx,cx" "rep stosb" "pop di" "add di,dx" "dec bx" 0x75 0xEF \
+    parm [es di] [bx] [si] [dx] [ax] [cx] modify [bx cx di];
+#endif
+/* Rechteck ab 8 Bit je Punkt setzen (rfill, ohne Streifen-Bitmaps), auf
+   dem Schirm je Segment des Schattenbilds ein Stueck. -> 0: nicht hier */
+static int fillpx(short x0, short y0, short x1, short y1, PIX c)
+{
+    WORD k, w, lo = (WORD)c, hi = lo, pit = tscr ? rowb : tpitch;
+    BYTE sh = tnp == 8 ? 0 : tnp == 16 ? 1 : 2;
+    if (y0 < 0) y0 = 0;                 /* letzte Sicherung wie in span  */
+    if (x0 < 0) x0 = 0;
+    if (y1 > th) y1 = th;
+    if (x1 > tw) x1 = tw;
+    if (x0 >= x1 || y0 >= y1)
+        return 1;
+    if (sh == 0)
+        lo = hi = (WORD)((lo & 0xFF) | (lo << 8));
+    else if (sh == 2) {
+#ifdef CPU386
+        hi = (WORD)(c >> 16);
+#else
+        return 0;
+#endif
+    }
+    w = (WORD)(x1 - x0) << sh;
+    for (; y0 < y1; y0 += k) {
+        k = y1 - y0;
+        if (tscr) {
+            WORD m = (1 << s8sh) - (y0 & ((1 << s8sh) - 1));
+            if (m < k)
+                k = m;
+        }
+        rect_pat(row8(y0) + ((WORD)x0 << sh), k, w, pit, lo, hi);
+    }
+    return 1;
+}
 /* 256 Farben: vier Punkte (halbes Byte einer Zeichenzeile) -> zwei Worte in
    den Farben fg/bg; vorher Punkt fuer Punkt, auf dem 286 64-82 % der Zeit
    beim Oeffnen, Verschieben und Rollen von Fenstern (22.12.2026,
