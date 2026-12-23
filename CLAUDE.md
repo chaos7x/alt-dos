@@ -1248,6 +1248,12 @@ der Nachtrag /HOST:): `apps/task_ctlsys.c` (System, Netzwerk),
 `apps/ctl_cfg.c` (CONFIG.SYS zeilenweise), `apps/ctl_util.c`. Dieselbe
 Quelle wie main; ohne CPU386 keine Sprachwahl, „Keine“ statt
 „Automatisch“ bei der Auslagerungsdatei, Grenzen 1024–8192 KB.
+(153) Zwischenablage und `GuiUnregisterClass` für eigene GUI-Programme
+(main eb167bfc, 23.12.2026): `apps/guiclip.c`, `apps/atguiint.h`,
+atgui.c/.h, `gui/clipbd.c` (`GnClipPut`/`GnClipGet`/`GnClipSize`),
+`gui/native.txt` (Nummern gleich halten: erst die Einträge davor
+übernehmen), `UnregisterClass` in user.c mit Besitzer. Alles 286-Code;
+Prüfung mit CLIPTEST/CLIPW16.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
