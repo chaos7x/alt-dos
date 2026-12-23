@@ -1185,6 +1185,11 @@ bleiben in Access ab der zweiten Auswahl Teile der Liste stehen; R_MSG
 USER.Expose.sb.kind.* (Soll + Gegenproben). Reiner GUI-Code (-2).
 Prüfen: „Gesuchter Artikel“ dreimal rollen und wählen (keine Reste).
 
+(144) erledigt 23.12.2026 – SETUP löscht beim Aktualisieren die alten
+.ICO-Dateien aus `\DOS` und `\DOS\GUI` (main 933d5eda, nur nach Name,
+Größe und CRC-32 mitgelieferte), PROGMAN findet alte Verweise auch mit
+Pfad. Nur 5.7, nicht 5.6 (eingefroren).
+
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
 dorthin baut per CI das Release `vX.Y` mit `--latest=false` („neueste“

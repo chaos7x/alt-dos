@@ -195,30 +195,49 @@ static const char *const old_ico[] = {
     "CPANZ", "CONTROL.EXE", "2", "CPMAUS", "CONTROL.EXE", "3",
     "CPTAST", "CONTROL.EXE", "4", "CPZEIT", "CONTROL.EXE", "5",
     "CPLAND", "CONTROL.EXE", "6", "CPKLANG", "CONTROL.EXE", "7",
-    "CPSCHR", "CONTROL.EXE", "8", "CPDRUCK", "CONTROL.EXE", "9", 0 };
+    "CPSCHR", "CONTROL.EXE", "8", "CPDRUCK", "CONTROL.EXE", "9",
+    /* Namen der ersten Fassungen (bis 03.12.2026) */
+    "DATEIEN", "WINFILE.EXE", "0", "NOTIZEN", "NOTEPAD.EXE", "0",
+    "RECHNER", "CALC.EXE", "0", "UHR", "CLOCK.EXE", "0",
+    "PROGRAMM", "PROGMAN.EXE", "0", 0 };
 
-/* Symbol idx aus Datei f (ohne Pfad: im Windows-Verzeichnis) */
+/* Symbol idx aus Datei f (ohne Pfad: im Windows-Verzeichnis, sonst suchen
+   wie beim Laden - bei alten Installationen ist es \DOS\GUI, die Programme
+   liegen aber in \DOS) */
 static HICON icon_file(const char *f, short idx)
 {
+    HICON h;
     if (f[1] == ':' || f[0] == '\\')
         scpy(tmp, f, sizeof(tmp));
     else {
         scpy(tmp, windir, sizeof(tmp));
         scat(tmp, "\\");
         scat(tmp, f);
+        h = GuiExtractIcon(tmp, idx);
+        return h > 1 ? h : GuiExtractIcon(f, idx);
     }
     return GuiExtractIcon(tmp, idx);
 }
 
 /* "NAME.ICO" ohne die Datei: Symbol aus dem Programm (Tabelle oben, sonst
-   NAME.EXE) */
+   NAME.EXE); mit Pfad nur in \DOS und \DOS\GUI, wo unsere .ICO lagen -
+   SETUP loescht sie beim Aktualisieren */
 static HICON icon_old(const char *f)
 {
     char n[13];
     short i, k;
-    for (i = 0; f[i]; i++)
-        if (f[i] == '\\' || f[i] == ':')
+    const char *s = f[0] && f[1] == ':' ? f + 2 : f;
+    for (i = k = 0; s[i]; i++)
+        if (s[i] == '\\')
+            k = i + 1;
+    if (k == 5 || k == 9) {
+        scpy(n, s, k + 1);
+        if (!ieq(n, k == 5 ? "\\DOS\\" : "\\DOS\\GUI\\"))
             return 0;
+    } else if (k || s != f)
+        return 0;
+    f = s + k;
+    i -= k;
     if (!ends_with(f, ".ICO") || i > 12)
         return 0;
     for (k = 0; k < i - 4; k++)
@@ -920,6 +939,8 @@ static void prev_icon(HWND h, short id, const char *f, short idx)
     HICON n = 0;
     if (f[0])
         n = icon_file(f, idx);
+        if (n <= 1)
+            n = icon_old(f);
     if (n <= 1)
         n = 0;
     GuiSendDlgItemMessage(h, id, 0x0400, n ? n : GuiLoadIcon(IDI_APPLICATION), 0);
