@@ -321,7 +321,7 @@ struct fapi_drvinfo {
                                        gesperrt). Wirkt auf NET-USE-
                                        Laufwerken beim Server; lokal immer
                                        0 (zwei Schreiber gibt es lokal nie) */
-#define FAPI_JOYSTICK       0x5F    /* Gameport (6.3): BX = struct
+#define FAPI_JOYSTICK       0x5F    /* Gameport (6.4): BX = struct
                                        fapi_joy -> 0, FAPI_ERROR (kein
                                        Gameport). Misst die vier Achsen
                                        ueber den PIT, hoechstens 3 ms mit
@@ -331,16 +331,16 @@ struct fapi_joy {
     unsigned       axis[4];             /* us bis Ende der Messung (X1, Y1,
                                            X2, Y2), FFFFh = nicht da     */
 };
-#define FAPI_KBDRATE        0x60    /* Wiederholrate (6.3): BX = Byte fuer
+#define FAPI_KBDRATE        0x60    /* Wiederholrate (6.4): BX = Byte fuer
                                        den Tastaturbefehl F3h (Bit 0-4 Rate,
                                        0 = 30/s .. 31 = 2/s; Bit 5-6
                                        Verzoegerung 250/500/750/1000 ms),
                                        FFFFh = nur abfragen -> AX = bisher.
                                        Gilt fuer die ganze Tastatur */
-#define FAPI_BEEP           0x61    /* Ton am PC-Lautsprecher (6.3, wie OS/2
+#define FAPI_BEEP           0x61    /* Ton am PC-Lautsprecher (6.4, wie OS/2
                                        DosBeep): BX = Hz (37-32767), CX = ms
                                        (auf 10 ms gerundet); wartet so lange */
-#define FAPI_SETTITLE       0x62    /* Titel der eigenen Sitzung (6.3, CMD
+#define FAPI_SETTITLE       0x62    /* Titel der eigenen Sitzung (6.4, CMD
                                        TITLE): BX = Text (bis 40 Zeichen),
                                        0 bzw. "" = wieder der Programmname */
 #define FAPI_UNINAME        0x63    /* Unicode-Original eines Namens (6.3,
@@ -354,7 +354,7 @@ struct fapi_joy {
                                        Zeichen, 0 = keins; Merken: legt der
                                        Task den Namen danach an, schreibt
                                        FAT das Original */
-#define FAPI_GETRES         0x64    /* Ressource eines NE-Moduls (6.3, wie
+#define FAPI_GETRES         0x64    /* Ressource eines NE-Moduls (6.4, wie
                                        DosGetResource von OS/2 1.x): BX =
                                        Modulkennung (0 = eigenes Programm,
                                        sonst FAPI_GETMOD bzw. AX beim DLL-
@@ -363,7 +363,7 @@ struct fapi_joy {
                                        Segments mit den Daten (DosFreeSeg
                                        gibt es frei), FAPI_ERROR = nicht da */
 #define FAPI_GETMOD         0x65    /* Kennung einer DLL des eigenen Tasks
-                                       (6.3, wie DosGetModHandle): BX = Name
+                                       (6.4, wie DosGetModHandle): BX = Name
                                        (ohne .DLL) -> AX = Kennung, 0 = nicht
                                        geladen */
 #define FAPI_SEGCTL         0x66    /* Segmente fuer einen Lader im Ring 3
@@ -1646,7 +1646,7 @@ struct fapi_fsinfo {
                                        EXEC_PIDRET | PID (Platz + 1, wie
                                        DosGetPID); bei BG/DETACH merkt der
                                        Kernel den Rueckgabewert fuer
-                                       FAPI_CWAIT (6.6)                  */
+                                       FAPI_CWAIT (6.7)                  */
 #define EXEC_PIDRET         0x4000
 #define EXEC_ERR_NOTFOUND   1
 #define EXEC_ERR_NOMEM      2
@@ -1732,7 +1732,7 @@ struct fapi_dirent_s {              /* DosFindEntry mit FIND_SNAME      */
 };
 
 
-/* ---- NetBIOS der DOS-Boxen (6.6, kernel/nbq.c, docs/NETBIOS-BOX.md) --- */
+/* ---- NetBIOS der DOS-Boxen (6.7, kernel/nbq.c, docs/NETBIOS-BOX.md) --- */
 #define FAPI_NBQ            0x73    /* Bruecke Box-Modul VNETBIOS.SYS <->
                                        Dienst NETBIOS.EXE: BX = NBQ_*, CX =
                                        struct fapi_nbq (DS), DX = Selektor
@@ -1765,7 +1765,7 @@ struct fapi_nbq {
     unsigned char  ncb[NBQ_NCB];    /* NBQ_GET: Kopie; NBQ_DONE: Ergebnis */
 };
 
-/* ---- Angleichung an OS/2 1.x (6.6, docs/FUNKTIONEN.md "OS/2-Namen") ---- */
+/* ---- Angleichung an OS/2 1.x (6.7, docs/FUNKTIONEN.md "OS/2-Namen") ---- */
 #define FAPI_FHINFO         0x74    /* Datei-Info ueber das Handle (wie
                                        DosQFileInfo/DosSetFileInfo): BX =
                                        Handle, CX = struct fapi_fhinfo, DX =

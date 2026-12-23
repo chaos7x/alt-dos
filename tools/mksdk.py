@@ -10,7 +10,8 @@ Quellbaum nach BAU/atsdk und packt daraus ein ZIP. Aenderungen auf dem Weg:
     ein (puts und Signalweiche kommen aus FAPI.LIB),
   - include/nbapi.h (Kern, Quelltext) heisst nbkern.h, weil es auch
     apps/nbapi.h gibt,
-  - Texte bekommen Zeilenenden CR LF und Codepage 437.
+  - Texte bekommen Zeilenenden CR LF und Codepage 437,
+  - Dokumente (.md) werden zu einfachem Text fuer dok/ (mdtext).
 Die Objektdateien und Bibliotheken (286-Code) hat build.sh vorher nach
 BAU/sdk gebaut; mkfx-Programme fuer DOS, Windows und Linux ebenso.
 
@@ -20,6 +21,7 @@ import os
 import re
 import shutil
 import sys
+import textwrap
 import zipfile
 
 B, OUT = sys.argv[1], sys.argv[2]
@@ -53,6 +55,7 @@ dazu('ddk/lib', B + '/sdk/dcrt0.obj', B + '/sdk/dcrt0fx2.obj')
 dazu('ddk/src', 'drivers/dcrt0.asm')
 DATEIEN['sdk.mif'] = 'sdk/paket/sdk.mif'
 DATEIEN['ddk/ddk.mif'] = 'sdk/paket/ddk.mif'
+DATEIEN['dok/fapi.txt'] = 'docs/FAPI-REFERENZ.md'
 DATEIEN['liesmich.txt'] = 'sdk/paket/liesmich.txt'
 DATEIEN['lizenz/gpl2.txt'] = 'LICENSE'
 DATEIEN['lizenz/ecosausn.txt'] = 'LICENSES/eCos-exception-2.0.txt'
@@ -91,8 +94,56 @@ def fapiver(t):
 ''' % (VERS, m.group(1))
 
 
+def mdtext(t, breite=78):
+    """Markdown -> Text: Ueberschriften unterstrichen, Tabellen in Spalten,
+    Beispiele eingerueckt, vorn ein Inhaltsverzeichnis"""
+    def glatt(s):
+        return re.sub(r'\*\*(.+?)\*\*', r'\1', s).replace('`', '')
+
+    def tabelle(z):
+        z = [[glatt(c.strip()) for c in x.strip('|').split('|')] for x in z]
+        del z[1]                                # Trennzeile
+        w = [max(len(x[i]) for x in z) for i in range(len(z[0]))]
+        w[-1] = max(20, breite - sum(w[:-1]) - 2 * (len(w) - 1))
+        z.insert(1, ['-' * min(b, max(len(x[i]) for x in z)) for i, b in enumerate(w)])
+        for x in z:
+            zellen = [textwrap.wrap(c, b) or [''] for c, b in zip(x, w)]
+            for k in range(max(map(len, zellen))):
+                yield '  '.join((c[k] if k < len(c) else '').ljust(b)
+                                for c, b in zip(zellen, w)).rstrip()
+
+    aus, tab, inhalt, code = [], [], [], False
+    for z in re.sub(r'<!--.*?-->\n', '', t, flags=re.S).split('\n') + ['']:
+        if tab and not z.startswith('|'):
+            aus += tabelle(tab)
+            tab = []
+        if z.startswith('```'):
+            code = not code
+        elif code:
+            aus.append(('    ' + z).rstrip())
+        elif z.startswith('|'):
+            tab.append(z)
+        elif re.match('#+ ', z):
+            n, s = z.split(' ', 1)
+            if len(n) > 1:
+                inhalt += textwrap.wrap(s, breite, initial_indent='  ' * (len(n) - 2),
+                                        subsequent_indent='      ')
+            aus += [s, ('=' if len(n) < 3 else '-') * len(s)]
+        else:
+            aus.append(glatt(z))
+    aus[3:3] = ['Inhalt', '------', ''] + inhalt + ['']
+    t = '\n'.join(aus).rstrip() + '\n'
+    for a, b in (('\u201e', '"'), ('\u201c', '"'), ('\u2013', '-'), ('\u2192', '->'),
+                 ('\u2026', '...'), ('\u00d7', 'x')):
+        t = t.replace(a, b)
+    return t
+
+
 def text(ziel, roh):
     t = roh.decode('utf-8').replace('\r\n', '\n')
+    if DATEIEN[ziel].endswith('.md'):
+        t = mdtext(t)
+        t.encode('cp437')                       # jedes Zeichen muss es geben
     if ziel == 'h/fapiver.h':
         t = fapiver(t)
     t = t.replace('@VERSION@', VERS)

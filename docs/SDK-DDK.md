@@ -5,7 +5,8 @@ Stand 22.12.2026, Auftrag des Nutzers („Jetzt Konzept, Paket zur 6.7“):
 Bestandsaufnahme und Aufbau. Gebaut wird zur 6.7. Seit 23.12.2026
 (Freigabe von 6.6 erfolgt) sind S1 und S2 erledigt: die ganze
 Aufräumliste ist auf `main` umgesetzt. Ebenfalls seit 23.12.2026 baut
-`build.sh` das Paket (S3); offen sind die Referenzen (S4) und die
+`build.sh` das Paket (S3), und die FAPI-Referenz ist fertig (erster Teil
+von S4); offen sind GUI-Referenz und Treiberhandbuch (S4) und die
 Auslieferung mit 6.7 (S5). Bestand und Probe unten beschreiben den Stand
 vom 22.12.2026.
 
@@ -17,8 +18,9 @@ vom 22.12.2026.
 - Die Probe außerhalb des Quellbaums ist gelungen: ein kleines
   FX-Programm und ein kleiner Treiber ließen sich mit kopierten Dateien
   bauen und liefen in AT-DOS 6.6 (QEMU). Beim Programm war dafür Handarbeit nötig.
-- Die größte Lücke ist die **Doku**: alle 117 FAPI-Aufrufe stehen in
-  einer Tabelle, aber ohne Fehlerwerte und Beispiele. Von den 172
+- Die größte Lücke war die **Doku**: alle 117 FAPI-Aufrufe standen nur in
+  einer Tabelle, ohne Fehlerwerte und Beispiele. Seit 23.12.2026 gibt es
+  `docs/FAPI-REFERENZ.md`. Offen ist die Oberfläche: von den 172
   Funktionen der GUI-Bibliothek nennt die Doku 21.
 - Vor der 6.7 waren neun Stellen aufzuräumen, alle sind erledigt (Abschnitt „Aufräumen vor
   der 6.7“), damit wir nichts veröffentlichen, was wir später brechen
@@ -195,7 +197,7 @@ ATSDK\
   DDK\H\           drv.h, drvlib.h, net.h, pdi.h, ifsmod.h, usbddi.h, vdd.h …
   DDK\LIB\         DCRT0.OBJ, DCRT0FX2.OBJ
   DDK\VORLAGE\     je Klasse ein Gerüst mit MAKEFILE
-  DOK\             FAPI-Referenz, GUI-Referenz, Treiberhandbuch (kommt mit S4)
+  DOK\             fapi.txt (FAPI-Referenz); GUI-Referenz, Treiberhandbuch folgen
 ```
 
 Bibliotheken als 286-Code, damit ein Programm auf 5.x und 6.x läuft.
@@ -248,7 +250,8 @@ Drei Texte, als Markdown im Repository und im Paket:
 - **Einstieg**: Werkzeuge einrichten, erstes Programm, welche
   Programmart wofür, Grenzen, Fehlersuche (Spur in `DMESG`,
   Panikbild, Map-Datei lesen).
-- **FAPI-Referenz** und **GUI-Referenz**: je Aufruf ein Eintrag.
+- **FAPI-Referenz** (`docs/FAPI-REFERENZ.md`, erledigt 23.12.2026) und
+  **GUI-Referenz** (offen): je Aufruf ein Eintrag.
 - **Treiberhandbuch**: Lebenslauf eines Treibers, DevHlp-Referenz,
   Regeln für Interrupts und Sperren (heute verstreut in `CLAUDE.md`),
   je Klasse ein Kapitel aus `docs/DDI.md`, Prüfen in 86Box.
@@ -267,6 +270,16 @@ Kopf, Nummer, Klasse und „ab Version“ kommen aus den Headern, der Text
 von Hand. Ein Prüfwerkzeug wie `tools/nkcheck.py` bricht den Bau ab,
 wenn ein öffentlicher Aufruf keinen Eintrag hat. So veraltet die
 Referenz nicht.
+
+Stand der FAPI-Referenz: alle 99 öffentlichen Aufrufe unter 166 C-Namen,
+nach Themen geordnet, Fehlerwerte am Kernel nachgelesen. Von Hand
+geschrieben; `tools/refcheck.py` (in `build.sh`) bricht den Bau ab, wenn ein
+Name der Header fehlt, Nummer oder Parameterzahl nicht stimmen, eine
+genannte Konstante oder Struktur nicht existiert oder eines der 23
+Beispiele sich nicht übersetzen lässt. `tests/sdk/reftest.c`
+(`build/reftest.exe`) prüft 178 Aussagen am laufenden System (QEMU, 0
+Fehler). `tools/mksdk.py` macht daraus `dok\fapi.txt`.
+**Ein neuer öffentlicher Aufruf braucht einen Eintrag dort.**
 
 ## Zusagen
 
@@ -333,7 +346,7 @@ gelangen, bekommen dieselbe Zeile; alles andere bleibt bei
 | S1 | Aufräumen 1–5: Packung, öffentlich/intern, Namen, Versionsabfrage, Header (erledigt 23.12.2026) | Bau vorher/nachher bytegleich, wo nur Header betroffen sind |
 | S2 | Bibliotheken und `mkfx` in C (6, 7 und 9 erledigt 23.12.2026) | beide `mkfx` liefern dasselbe Abbild |
 | S3 | Paket, Beispiele, Vorlagen (8) (erledigt 23.12.2026) | CI entpackt das Archiv in ein leeres Verzeichnis und baut alles nur daraus |
-| S4 | Referenzen und Handbücher | Prüfwerkzeug: kein Aufruf ohne Eintrag |
+| S4 | Referenzen und Handbücher (FAPI-Referenz erledigt 23.12.2026) | Prüfwerkzeug: kein Aufruf ohne Eintrag |
 | S5 | Auslieferung mit `v6.7`, Header und Zusagen nach 5.7 | Beispiele laufen in QEMU und auf 86Box (386, 286) |
 
 S4 ist der größte Brocken und kann neben S2 und S3 wachsen.

@@ -38,6 +38,7 @@ lib           crt0.obj, fapi.lib, util.lib, atgui.lib, netbios.lib,
 bin           mkfx baut aus dem Ergebnis des Linkers die FX-Datei:
               mkfx.exe (DOS), mkfxnt.exe (Windows), mkfx (Linux)
 src           Quellen dazu, mit Makefile
+dok           fapi.txt: alle Aufrufe mit Ergebnis, Fehlern und Beispielen
 beispiel      hallo, kopie, vollbild (Text und Maus), thread
               (Semaphoren), fenster (Menü und Dialog), drucken
 ddk\h         Header für Treiber: drv.h (Anforderungen, DevHlp) und je
@@ -68,7 +69,7 @@ Worauf man achten muss
 Lizenz
 
 Alles hier steht unter der GPL, Version 2 oder neuer. Für die Dateien, die
-in ein Programm gelangen (h, lib, src, beispiel, sdk.mif), gilt zusätzlich
+in ein Programm gelangen (h, lib, src, beispiel, dok, sdk.mif), gilt zusätzlich
 die Ausnahme eCos-exception-2.0: das eigene Programm darf jede Lizenz haben.
 Nur Änderungen an den SDK-Dateien selbst bleiben GPL. Für den Ordner ddk
 und für mkfx gilt sie nicht: Treiber und Module, die damit entstehen,

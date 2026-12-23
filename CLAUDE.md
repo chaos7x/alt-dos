@@ -563,7 +563,8 @@ Wiederaufnahme“ (`docs/TREIBER.md` „APM-Schlaf“).
   (`docs/FUNKTIONEN.md` „OS/2-Namen“). Jeder neue Aufruf bekommt in
   `include/natapi.h` eine Klasse (N/D/H/V, sonst bricht
   `tools/nkcheck.py` den Bau ab), dazu einen C-Namen in `apps/fapi.h`
-  oder `@INTERN` in `fapi_abi.h` (`tools/sdkcheck.py`, auch für neue
+  oder `@INTERN` in `fapi_abi.h` (`tools/sdkcheck.py`; öffentliche
+  Aufrufe außerdem in `docs/FAPI-REFERENZ.md`, `tools/refcheck.py`, auch für neue
   `DH_*`: in `docs/` beschreiben, `DRV_VERSION` erhöhen); neue gemeinsame
   Strukturen in `tests/sdk/groessen.c`, neue Header für Programme oder
   Treiber in `tests/sdk/header.sh` und `tools/mksdk.py` (Archiv) eintragen; die Subsysteme (`os2/`, `kernel/dem.c`,
@@ -1087,4 +1088,5 @@ Was zu einer späteren Version gehört, nicht vorziehen, sondern nachfragen.
 | `docs/SUBSYSTEME-6X.md` | 6.x im Vergleich mit dem 7.x-Subsystemmodell: was schon passt (FAPI, OS/2-1.x-Schicht, Box/DEM, GUI nicht im Kernel), wo es abweicht (native API nur als Namen ohne eigenes Gate, Win16+GUI ein Prozess), kleine Schritte für 6.x (21.12.2026) |
 | `docs/NATIVE-API-6X.md` | Native API für 6.x: neutrale Teilmenge der FAPI (Klassen N/D/H/V), Header `include/natapi.h` ohne Kernelcode, Prüfung `tools/nkcheck.py`; N0–N4 umgesetzt 21.12.2026 (OS/2-Schicht, DEM, Win16 bytegleich umgestellt), N5 Regel, N6 offen; Kosten, Nutzen für 7.x |
 | `docs/MEHRSPRACHIG.md` | Mehrsprachige Programme (6.7): `LANG=`, Texte in `nls/en/*.po`, `tools/nls.py`, Einsetzen beim Laden (`kernel/nls.c`), Regeln, Stufen |
-| `docs/SDK-DDK.md` | SDK, DDK und Programmierdoku für 6.7 (Konzept 22.12.2026; Aufräumliste und Paket umgesetzt 23.12.2026, offen S4 Referenz, S5 Auslieferung): Bestand, Probe außerhalb des Quellbaums, Aufräumliste der Schnittstellen, Paket, Referenz, Lizenz (Ausnahme nur für Programme), Stufen S0–S5 |
+| `docs/FAPI-REFERENZ.md` | Referenz aller öffentlichen FAPI-Aufrufe für Programmierer: C-Aufruf, Ergebnis, Fehler, Beispiele (im SDK `dok\fapi.txt`, geprüft von `tools/refcheck.py`, `tests/sdk/reftest.c`) |
+| `docs/SDK-DDK.md` | SDK, DDK und Programmierdoku für 6.7 (Konzept 22.12.2026; Aufräumliste und Paket umgesetzt 23.12.2026, FAPI-Referenz ebenso; offen S4 GUI-Referenz und Treiberhandbuch, S5 Auslieferung): Bestand, Probe außerhalb des Quellbaums, Aufräumliste der Schnittstellen, Paket, Referenz, Lizenz (Ausnahme nur für Programme), Stufen S0–S5 |

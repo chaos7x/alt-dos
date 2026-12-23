@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later WITH eCos-exception-2.0 */
 /*
- * OS/2-Namen fuer FAPI-Programme (6.6, sanfte Angleichung an die Family
+ * OS/2-Namen fuer FAPI-Programme (6.7, sanfte Angleichung an die Family
  * API von OS/2 1.x, docs/FUNKTIONEN.md "OS/2-Namen"). Nach apps/fapi.h
  * einbinden, nur wer sie braucht (es sind kleine Funktionen, keine
  * Makros; mit FAPI_LIB kommen sie aus FAPI.LIB, sdk/os2.c). Name, Parameter und Fehlernummern wie bei OS/2 1.x
