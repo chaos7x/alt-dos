@@ -1455,3 +1455,10 @@ Neu in 5.7:
   DOS-Box in `\DOS\MDOS` (`gwbasic/README.txt`), alle auf Diskette 4.
   Kartei/Reversi in QEMU, GW-BASIC im 86Box-SCAT (Programm eingeben,
   RUN, SAVE).
+- **Platten-Cache schreibt gebündelt** (23.12.2026, main f0bc899,
+  Merkliste (146)): Benachbarte geänderte Sektoren eines 2-KB-Blocks gehen
+  in einem Auftrag an IDE und AHA154X, nach einem Fehler einzeln. QEMU,
+  Auslagerungsdatei mit 4 MB anlegen und 145 Programme kopieren: 3.789
+  statt 14.884 Schreibbefehle. 86Box SCAT (286/25, 4 MB, AHA-1542C):
+  dasselbe Kopieren 34 statt 38 s, auf die IDE-Platte 38 statt 42 s;
+  Inhalte gleich, CHKDSK und `fsck.fat` sauber.

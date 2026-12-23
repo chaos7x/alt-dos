@@ -5169,16 +5169,23 @@ static void bc_wb(unsigned i)
 {
     struct bce __far *e = BCE(i);
     struct blkdev *b = &blk[e->dev];
-    unsigned s, tries;
+    unsigned s, tries, n;
 
-    for (s = 0; s < 4; s++) {
+    for (s = 0; s < 4; s += n) {
+        n = 1;
         if (!(e->dirty & (1 << s)))
             continue;
         for (tries = 0; tries < 2; tries++) {
             bc_win(i);
             req.cmd = DRV_WRITE;
             req.unit = b->unit;
-            req.count = 1;
+            /* benachbarte geaenderte Sektoren in einem Auftrag (main
+               f0bc899); nach einem Fehler einzeln */
+            n = 1;
+            if (!tries && (drv[b->drv].used & 4))
+                while (s + n < 4 && (e->dirty & (1 << (s + n))))
+                    n++;
+            req.count = (unsigned char)n;
             req.status = DRV_ERR_IO;
             req.lba = e->lba + s;
             req.buf_phys = BC_LIN(i) + (s << 9);
@@ -5192,7 +5199,7 @@ static void bc_wb(unsigned i)
             vio_kputs(boot_session, "\n\xFE Cache: Schreibfehler, Daten verloren!\n");
             e->valid &= ~(1 << s);
         }
-        e->dirty &= ~(1 << s);
+        e->dirty &= ~(((1 << n) - 1) << s);
         blk_dirty[e->dev] = 1;
     }
     if (bc_ndirty)
