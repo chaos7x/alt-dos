@@ -16,7 +16,8 @@
 #include "gui.h"
 
 #define MPERSEG 32                      /* Menues je Segment              */
-#define MSEGS   4
+#define MSEGS   8                       /* bei Bedarf; 128 Menues fuellten Word,
+                                           Excel, PowerPoint und Access       */
 #define NMENU   (MPERSEG * MSEGS)       /* Excel 5 braucht ueber 32       */
 #define NMI     32
 #define MTXT    40
