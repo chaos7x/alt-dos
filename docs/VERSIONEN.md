@@ -362,6 +362,14 @@ hin, beide bytegleich). Testfalle: NET sucht SMBCLI in \DOS des
 COMSPEC-Laufwerks – Start von Diskette braucht `SET COMSPEC=C:\CMD.EXE`.
 Ungeprüft auf 5.x: Kerberos/DOMJOIN/LOGON (gleicher Code wie main).
 
+AT-DOS 5.6 ist fertig (Entscheidung des Nutzers, 23.12.2026: „Beide
+freigeben“, zusammen mit 6.6): Zweig `5.6` = Stand der Freigabe (geprüfte
+Testfassung Build 240.469, a0621658, danach nur CI und Doku), ein Push
+dorthin baut per CI das Release `v5.6` (`--latest=false`, neueste ist
+`v6.6`) und löscht `test-5.6`. Text des Releases mit allen Änderungen von
+5.5 zu 5.6: `docs/releases/5.6.md` (die CI liest ihn von dort).
+Fehlerbehebungen für 5.6 auf `5.6` und `5.x` (bei Bedarf 5.6.1).
+
 AT-DOS 5.5 ist fertig (Entscheidung des Nutzers, 20.11.2026: „freigeben
 bitte“, nach seinen Tests auf SCAT und mr286 – Lotus Works mit und ohne
 LTEMM, MSCDEX in MSD, CONFIG.SYS über 4 KB): Zweig `5.5` = Stand der
