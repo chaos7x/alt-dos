@@ -659,6 +659,23 @@ python3 tools/w16imp.py $B/hallow.o $B/w16crt.o > $B/hallow.lnk
 wlink option quiet format windows name $B/hallow.exe \
       option stack=8192, heapsize=1024 option nodefaultlibs \
       file $B/w16crt.o,$B/hallow.o @$B/hallow.lnk
+# CPLRUN.EXE: Helfer der Systemsteuerung fuer fremde .CPL (Diskette 6),
+# CPLTEST.CPL: Pruefmodul dazu (nur Platte, \DEMO)
+wcc -q -bt=windows -zW -ms -s -zl -zls -2 -os -wx -we -i=$WATCOM/h/win \
+    -fo=$B/cplrun.o gui/cplrun.c
+python3 tools/w16imp.py $B/cplrun.o $B/w16crt.o > $B/cplrun.lnk
+wlink option quiet format windows name $B/cplrun.exe \
+      option stack=8192, heapsize=1024 option nodefaultlibs \
+      file $B/w16crt.o,$B/cplrun.o @$B/cplrun.lnk
+nasm -f obj -o $B/w16dll.o gui/demo/w16dll.asm
+wcc -q -bt=windows -zW -zu -ms -s -zl -zls -2 -os -wx -we -i=$WATCOM/h/win \
+    -fo=$B/cpltest.o gui/demo/cpltest.c
+python3 tools/w16imp.py $B/cpltest.o $B/w16dll.o > $B/cpltest.lnk
+wlink option quiet format windows dll name $B/cpltest.cpl \
+      option heapsize=1024 option nodefaultlibs \
+      file $B/w16dll.o,$B/cpltest.o @$B/cpltest.lnk
+wrc -q -bt=windows -r -i=$B/icons -i=$WATCOM/h/win -fo=$B/cpltest.res gui/demo/cpltest.rc
+wrc -q -bt=windows $B/cpltest.res $B/cpltest.cpl
 # Pruefprogramm der Win16-Ergaenzungen nach Wine (nur Platte)
 wcc -q -bt=windows -zW -ms -s -zl -zls -2 -ox -wx -we -i=$WATCOM/h/win \
     -fo=$B/w16test.o gui/demo/w16test.c
@@ -839,7 +856,7 @@ DEMOFILES="$B/bioscmp.com BIOSCMP.COM  $B/task_a.exe TASKA.EXE  $B/task_b.exe TA
 # Werkzeuge der Setup-Diskette 2 (Packprogramme, GNU-Textwerkzeuge, ...)
 HDDOS="$B/task_setver.exe SETVER.EXE  $B/task_klist.exe KLIST.EXE  $B/task_kdestroy.exe KDESTROY.EXE  $B/task_gzip.exe GZIP.EXE  $B/task_gunzip.exe GUNZIP.EXE  $B/task_tar.exe TAR.EXE  $B/task_zip.exe ZIP.EXE  $B/task_unzip.exe UNZIP.EXE  $B/task_unarj.exe UNARJ.EXE  $B/task_unzoo.exe UNZOO.EXE  $B/task_unlha.exe UNLHA.EXE  $B/task_7zdec.exe 7ZDEC.EXE  $B/task_lha.exe LHA.EXE  $B/task_arj.exe ARJ.EXE  $B/task_zoo.exe ZOO.EXE  $B/task_7za.exe 7ZA.EXE  $B/task_cat.exe CAT.EXE  $B/task_strings.exe STRINGS.EXE  $B/task_md5sum.exe MD5SUM.EXE  $B/task_sha1sum.exe SHA1SUM.EXE  $B/task_hexdump.exe HEXDUMP.EXE  $B/task_xxd.exe XXD.EXE  $B/task_loop.exe LOOP.EXE  $B/task_packdisk.exe PACKDISK.EXE  $B/task_mkdosimg.exe MKDOSIMG.EXE  $B/task_aweload.exe AWELOAD.EXE  $B/task_cut.exe CUT.EXE  $B/task_head.exe HEAD.EXE  $B/task_tail.exe TAIL.EXE  $B/task_wc.exe WC.EXE  $B/task_uniq.exe UNIQ.EXE  $B/task_tr.exe TR.EXE  $B/task_compress.exe COMPRESS.EXE  $B/task_ssh.exe SSH.EXE  $B/task_sftp.exe SFTP.EXE"
 # Testprogramme (Setup-Diskette 2)
-HDDEMO="$B/hallow.exe HALLOW.EXE  $B/w16test.exe W16TEST.EXE  $B/mmtest.exe MMTEST.EXE  $B/dosbench.com DOSBENCH.COM  $B/dosstruc.com DOSSTRUC.COM  $B/task_fragtest.exe FRAGTEST.EXE  $B/task_swptest.exe SWPTEST.EXE  $B/task_semtest.exe SEMTEST.EXE  $B/task_shrtest.exe SHRTEST.EXE  $B/task_nptest.exe NPTEST.EXE  $B/task_thrtest.exe THRTEST.EXE  $B/task_ipctest.exe IPCTEST.EXE  $B/task_os2ntest.exe OS2NTEST.EXE  $B/task_gtest.exe GTEST.EXE  $B/task_farben.exe FARBEN.EXE  $B/task_mtest.exe MAUSTEST.EXE  $B/task_fputest.exe FPUTEST.EXE  $B/task_busy.exe BUSY.EXE  $B/task_joytest.exe JOYTEST.EXE  $B/bgtest.com BGTEST.COM $B/bankt.com BANKT.COM  $B/svbg.com SVBG.COM  $B/opltest.com OPLTEST.COM  $B/fpuprob.com FPUPROB.COM  $B/task_fpt.exe FPT.EXE  $B/fptv86.com FPTV86.COM  $B/vbetest.com VBETEST.COM  $B/task_vdemo.exe VDEMO.EXE"
+HDDEMO="$B/hallow.exe HALLOW.EXE  $B/cpltest.cpl CPLTEST.CPL  $B/w16test.exe W16TEST.EXE  $B/mmtest.exe MMTEST.EXE  $B/dosbench.com DOSBENCH.COM  $B/dosstruc.com DOSSTRUC.COM  $B/task_fragtest.exe FRAGTEST.EXE  $B/task_swptest.exe SWPTEST.EXE  $B/task_semtest.exe SEMTEST.EXE  $B/task_shrtest.exe SHRTEST.EXE  $B/task_nptest.exe NPTEST.EXE  $B/task_thrtest.exe THRTEST.EXE  $B/task_ipctest.exe IPCTEST.EXE  $B/task_os2ntest.exe OS2NTEST.EXE  $B/task_gtest.exe GTEST.EXE  $B/task_farben.exe FARBEN.EXE  $B/task_mtest.exe MAUSTEST.EXE  $B/task_fputest.exe FPUTEST.EXE  $B/task_busy.exe BUSY.EXE  $B/task_joytest.exe JOYTEST.EXE  $B/bgtest.com BGTEST.COM $B/bankt.com BANKT.COM  $B/svbg.com SVBG.COM  $B/opltest.com OPLTEST.COM  $B/fpuprob.com FPUPROB.COM  $B/task_fpt.exe FPT.EXE  $B/fptv86.com FPTV86.COM  $B/vbetest.com VBETEST.COM  $B/task_vdemo.exe VDEMO.EXE"
 # Startabbild der DOS-Box (Phase 3): 360-KB-Diskette mit FreeDOS-Bootsektor,
 # KERNEL.SYS zuerst (der Bootsektor folgt der FAT-Kette), FreeCOM, BOXSHELL
 echo "DOS-Box: Startabbild freedos.img"
@@ -910,7 +927,7 @@ HDDOS4="$B/task_kill.exe KILL.EXE  $B/task_power.exe POWER.EXE  $B/task_nslookup
 # 5 zu gross; dafuer diese Programme und die Klaenge hierher
 HDDOS6="$B/task_gpupdate.exe GPUPDATE.EXE  $B/task_backup.exe BACKUP.EXE  $B/task_restore.exe RESTORE.EXE
        $B/task_dig.exe DIG.EXE  $B/task_logon.exe LOGON.EXE  $B/task_kinit.exe KINIT.EXE
-       $B/task_progman.exe PROGMAN.EXE  $B/task_schoner.exe SCHONER.SCR  $B/task_ctlsys.exe CTLSYS.EXE  $B/task_curl.exe CURL.EXE  $B/task_domjoin.exe DOMJOIN.EXE
+       $B/task_progman.exe PROGMAN.EXE  $B/task_schoner.exe SCHONER.SCR  $B/task_ctlsys.exe CTLSYS.EXE  $B/cplrun.exe CPLRUN.EXE  $B/task_curl.exe CURL.EXE  $B/task_domjoin.exe DOMJOIN.EXE
        $B/task_corefont.exe COREFONT.EXE  $B/task_whois.exe WHOIS.EXE  $B/GLOCKE.WAV GLOCKE.WAV
        $B/HINWEIS.WAV HINWEIS.WAV  $B/STOPP.WAV STOPP.WAV  $B/FRAGE.WAV FRAGE.WAV
        $B/STERN.WAV STERN.WAV  $B/ATSTART.WAV ATSTART.WAV  $B/ATENDE.WAV ATENDE.WAV"

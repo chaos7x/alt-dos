@@ -988,6 +988,39 @@ Neustart wirksam, zurück auf Automatisch = CONFIG.SYS wie vorher), 16 MB mit
 RTL8139 (feste Adresse, DNS und Name nach dem Neustart in IPCONFIG, zurück
 auf DHCP, Freigeben und Erneuern), Land gewechselt.
 
+### Ausbau 6.7, Stufe 3 (23.12.2026)
+
+Fremde Module (`.CPL`: ODBC, Fax, Sound-Mapper ...) erscheinen als
+weitere Symbole hinter den eigenen Bereichen, auch im Menü
+„Einstellungen“. CONTROL ist ein FX-Programm und kann die Win16-DLL nicht
+selbst laden; das macht der Helfer `CPLRUN.EXE` (`gui/cplrun.c`, 2 KB,
+Diskette 6). Seite von CONTROL: `apps/ctl_cpl.c`.
+
+- **Gesucht** wird in `\DOS\SYSTEM` und in der CONTROL.INI unter
+  `[MMCPL]` (`Name=Pfad`, wie Windows). Unter `[don't load]` genannte
+  Dateien fehlen, ebenso MAIN.CPL, SND.CPL und CPWIN386.CPL aus Windows
+  (dafür gibt es eigene Bereiche).
+- **Kosten**: ohne `.CPL` startet der Helfer nie. Sonst läuft er einmal je
+  Datei und legt Namen, Erklärung und Symbolnummer in der CONTROL.INI ab
+  (`[AT-DOS CPL]` Größe und Datum, `[CPL DATEI.CPL]` Bereiche), danach nur
+  noch beim Öffnen eines Bereichs, bis der Dialog zu ist.
+- **Schutz**: der Eintrag steht mit Anzahl 0 da, bevor das Modul geladen
+  wird. Stürzt es dabei ab oder ist es ein Win32-Modul, bleibt es draußen,
+  bis sich die Datei ändert. Ein Absturz trifft den Helfer, nicht die
+  Systemsteuerung.
+- **Ablauf** wie im SDK: INIT, GETCOUNT, NEWINQUIRE und INQUIRE, DBLCLK,
+  STOP, EXIT. Besitzer der Dialoge ist ein unsichtbares Fenster an der
+  Stelle der Systemsteuerung. Ein schon offener Bereich kommt nach vorn.
+- **Grenzen**: 12 Dateien, 17 Bereiche (das Fenster wächst bis 5 x 6
+  Symbole), die ersten 11 auch im Menü. Ein Symbol, das ein Modul nur zur
+  Laufzeit liefert (`hIcon` ohne Nummer), wird durch das erste der Datei
+  ersetzt.
+
+Prüfmodul `\DEMO\CPLTEST.CPL` (`gui/demo/cpltest.c`, nur Platte). Geprüft
+in QEMU damit (alte und neue Form, `[MMCPL]`, `[don't load]`, sieben
+Module zugleich, zweites Öffnen, 4 MB), mit einem absichtlich abstürzenden
+Modul und einem Win32-Modul, die beide draußen bleiben; echte Module anderer Hersteller noch nicht.
+
 PROGMAN legt den Eintrag „Systemsteuerung“ in neuen Gruppen an (eine
 vorhandene PROGRAMM.INI bekommt ihn nicht von selbst).
 

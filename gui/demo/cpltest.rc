@@ -1,0 +1,16 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+#include <windows.h>
+10 ICON CPDESK.ICO
+20 ICON CPPORT.ICO
+STRINGTABLE
+BEGIN
+    1 "Prüfmodul"
+    2 "Prüfmodul für fremde Bereiche der Systemsteuerung."
+END
+SPUR DIALOG 20, 20, 160, 60
+STYLE DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "CPLTEST: Nachrichten"
+BEGIN
+    LTEXT "", 10, 8, 10, 144, 16
+    DEFPUSHBUTTON "OK", IDOK, 55, 36, 50, 14
+END

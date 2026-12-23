@@ -550,8 +550,11 @@ msgstr "PrinterPorts"
 msgid ",ATPCL,"
 msgstr ",ATPCL,"
 
-msgid "CTLSYS.EXE lΣ▀t sich nicht starten."
-msgstr "CTLSYS.EXE could not be started."
+msgid "Das Programm fⁿr diesen Bereich fehlt (Setup-Diskette 6)."
+msgstr "The program for this item is missing (Setup disk 6)."
+
+msgid "Der Bereich lΣ▀t sich nicht ÷ffnen."
+msgstr "This item could not be opened."
 
 msgid "Systemsteuerung"
 msgstr "Control Panel"
