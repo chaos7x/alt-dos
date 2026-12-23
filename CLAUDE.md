@@ -1266,6 +1266,12 @@ segpg.c) – schafft erst Platz, kann schlafen, also Namen und Plätze erst
 danach suchen; `GQ_NOMEM`: abgewiesene FX-Programme enden mit Meldung statt
 unsichtbar zu warten; GUI hält Kopf und Puffer zum Nachladen ihres Codes
 vor (`gx_ts`, `gx_buf`; `np_res` nur mit CPU386). QEMU 3/4 MB, IPC-Tests.
+(156) erledigt 23.12.2026 – Excel flüssiger (main 47716131): MSCDEX-Frage
+ab C:, `pend_gen` in `gui/user.c`, `NDR` 24. Der Kernelteil dazu (main
+a3ee48f6: `chain_run`, `TLDTLO`, `try_alloc`) ist hier sinngemäß schon da
+(`fat_walk`, `ldt_lo`, `full_lo`); `sa_trim` gibt es nur auf main.
+Dazu der Hänger bei wenig Speicher: `exports` liegt beim Lader
+(`np_load`, main 5fbc7489), Prüfung in build.sh.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
