@@ -7,7 +7,8 @@
 ;                     (Disketten und Abbilder, wie bisher alle Treiber)
 ;   build/CONFIG.TXT  alle Abschnitte als Nachschlagewerk (\DOS)
 ;   build/HW.LST      eine Zeile je Treiber fuer SETUP (\DOS\SYSTEM)
-; Neue Treiber nur hier eintragen, nicht in CONFIG.SYS.
+; Neue Treiber nur hier eintragen, nicht in CONFIG.SYS; die englische
+; Erklaerung dazu in nls/en/treiber.def.
 ;
 ; Aufbau (Zeilen mit ';' sind Kommentare fuer Entwickler):
 ;   @abschnitt NAME          folgende Eintraege gehoeren zur Marke NAME

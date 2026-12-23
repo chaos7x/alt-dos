@@ -918,7 +918,8 @@ Weiterarbeit der 286-Linie an 5.7 (freigegeben: `5.0` bis `5.6`).
   Kernel setzt die Texte beim Laden ein, das kostet keinen Speicher.
   Übersetzt: alle Textprogramme und die Oberfläche samt Meldungsfenstern
   und Datei-Dialogen (auch für Win16-Programme), der Kernel (Start- und
-  Absturzmeldungen, Statuszeile), die Treiber und Dateisystem-Module –
+  Absturzmeldungen, Statuszeile), die Treiber und Dateisystem-Module,
+  die Erklärungen in CONFIG.SYS und CONFIG.TXT –
   `docs/MEHRSPRACHIG.md`
 - Schnellere Videos (6.7, 22.12.2026): Bilder gehen ohne Umweg in den
   Grafikspeicher, Matrox, ET4000/W32 und Cirrus verdoppeln beim

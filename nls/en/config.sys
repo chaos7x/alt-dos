@@ -1,0 +1,106 @@
+REM ========================================
+REM AT-DOS @VERSION@ - CONFIG.SYS
+REM Lines starting with REM are comments or examples; remove REM
+REM to enable them. At most 16 KB, up to 127 characters per line.
+REM ========================================
+
+REM --- Memory and files ---
+REM FILES=n      open files for all programs together (8-219; at least 64
+REM                from 4 MB, 120 from 8 MB - DOS boxes/Windows count too)
+FILES=30
+REM BUFFERS=n    lower limit of the disk cache in sectors (1-99)
+BUFFERS=20
+REM CACHE=kb,s,max  disk cache in the kernel: minimum size in KB, write
+REM   back after s seconds (0 = at once), maximum size in KB (up to 32768).
+REM   If omitted, depends on memory; in between it grows and shrinks with
+REM   the free memory. Example:
+REM CACHE=512,5,4096
+REM SWAPPATH=X:\dir kb  swap file SWAPPER.DAT for DOS boxes; if omitted,
+REM   up to 16 MB RAM X:\SWAP, 2x RAM (2-8 MB); OFF = none
+REM SWAPPATH=C:\SWAP 4096
+REM BOXCODE=RESIDENT  keep the DOS box code (64 KB) in memory; otherwise
+REM   it is loaded with the first box if there is less than 16 MB RAM
+REM LOOP=[X:,]file[,/RO]  image (ISO, IMG, VHD) as a drive, up to 8 lines
+REM LOOP=E:,C:\ISO\GAME.ISO
+REM RUN=program [arguments]  start detached like OS/2 (no keyboard, output
+REM   to NUL), up to 8 lines; without a path: root, \DOS, \DOS\SYSTEM
+REM RUN=PRINT.EXE /WORK
+REM Schedule service for AT (ends at once if nothing is scheduled)
+RUN=AT.EXE /SERVICE
+REM NetBIOS of the DOS boxes over TCP/IP (service for VNETBIOS.SYS, ends
+REM at once without TCPIP.SYS; /WINS:a.b.c.d) - put REM in front to disable
+RUN=NETBIOS.EXE
+REM The registry REGSRV starts when needed (user interface, REG)
+REM RUN=REGSRV.EXE
+REM Guest agent for Proxmox/QEMU (shows IP, shutdown), with VIOSER.SYS
+REM RUN=QEMUGA.EXE
+
+REM --- Device drivers (searched in: root, \DOS\SYSTEM, \DOS) ---
+REM @TREIBER GERAETE@
+
+REM --- File systems ---
+REM @TREIBER IFS@
+REM Long names on FAT12/16: AUTO (what the drive already uses, else EA),
+REM VFAT (like Windows 95) or EA (like OS/2, EA DATA. SF). FAT32 = VFAT.
+LONGNAMES=AUTO
+REM Check disks at startup that were not dismounted properly: all without
+REM this line, only some with AUTOCHECK=CD, none with AUTOCHECK= (empty)
+REM AUTOCHECK=CD
+REM State of the kernel as text files (like /proc), off by default;
+REM SET PROCFS=X: puts it on drive X:, SET PROCFS=C:\PROC in a directory
+REM without a letter (like JOIN, creates it empty); takes 22 KB
+REM SET PROCFS=P:
+REM Mount a partition by label (or serial number XXXX-XXXX) as a directory
+REM without its own letter (like /home, up to three lines; the directory
+REM must be empty or missing; if not clean, the partition keeps its letter
+REM until CHKDSK has run):
+REM MOUNT=DATA,C:\DATA
+REM Samples for profiling (100 per second, ~163 s, file PROFILE in the
+REM PROCFS, evaluate with tools/profsym.py):
+REM SET PROFILE=ON
+
+REM --- Country, code page, keyboard ---
+REM COUNTRY=nnn  date, time, numbers like MS-DOS: 001 USA, 002 Canada,
+REM 003 Latin America, 031 NL, 032 B, 033 F, 034 E, 039 I, 041 CH, 044 GB,
+REM 045 DK, 046 S, 047 N, 048 PL, 049 D, 351 P, 358 FIN, 420 CZ and more
+COUNTRY=049
+REM CODEPAGE=a,b  code pages (the first is used at startup, CHCP switches):
+REM 437 (built in), 737, 850, 852, 857, 858, 860, 863, 865, 866 - only
+REM from hard disk (CPnnn.FNT in \DOS\SYSTEM). Example:
+REM CODEPAGE=850,437
+REM Keyboard: KEYB in AUTOEXEC.CMD, e.g. KEYB US or KEYB PL,852
+
+REM --- Command interpreter and environment ---
+PROTSHELL=CMD.EXE /P
+REM SET NAME=VALUE creates variables for all sessions, e.g.:
+REM SET TEMP=D:\TEMP
+
+REM Language of the programs: DE (German, default) or EN (English):
+REM SET LANG=EN
+
+REM Programs at the same time (16-96, like THREADS= in OS/2); if omitted
+REM 32 below 8 MB, 64 below 32 MB, otherwise 96
+REM TASKS=64
+
+REM --- DOS boxes ---
+REM DOS in the HMA and upper memory blocks (UMB), like OS/2
+DOS=HIGH,UMB
+REM Conventional memory per box in KB (256-640)
+REM RMSIZE=640
+REM No EMS page frame (64 KB more UMB): EMS_FRAME_LOCATION=NONE
+REM EMS_FRAME_LOCATION=NONE
+REM Start DOS programs from CMD in their own session (like OS/2) instead
+REM of the same one (like NT):
+REM DOSSTART=SESSION
+REM Run bound programs (OS/2 1.x and DOS in one EXE) natively through the
+REM OS/2 1.x layer (default; if a function is missing, the DOS part runs
+REM in the box) or always in the box:
+REM BOUND=BOX
+REM Settings per program: \DOS\MDOS\DOSBOX.INI
+
+REM --- Hardware ---
+REM Do not configure ISA PnP cards (e.g. if a PnP BIOS does it)
+REM PNP=OFF
+REM SHUTDOWN powers off through ACPI/APM; APM=OFF: message only,
+REM ACPI=OFF: only through APM
+REM APM=OFF

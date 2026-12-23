@@ -1,0 +1,132 @@
+; SPDX-License-Identifier: GPL-2.0-or-later
+; Englische Erklaerungen zu tools/treiber.def (tools/mkhw.py): dieselben
+; Eintraege, je Treiber nur die REM-Erklaerung - Klasse, Erkennung und die
+; Treiberzeile selbst kommen aus tools/treiber.def. @text in derselben
+; Reihenfolge wie dort. Fehlt ein Eintrag, bleibt der Text deutsch.
+
+@abschnitt GERAETE
+@text
+REM BASEDEV= like DEVICE=, for disk drivers: loaded first, and the only
+REM lines used in safe boot (F5 at startup)
+@treiber PCMCIA.SYS
+REM PC Card socket (Intel 82365SL/ExCA), UNTESTED, from the data sheet only:
+REM sets up ATA cards as IDE channel 170h/1F0h and NE2000 network cards at
+REM 300h, must come BEFORE IDE.SYS/NE2000.SYS. /I:n IRQ of the network card,
+REM /M:D000 memory window, /S:n only socket n, /CB CardBus, /V verbose
+@treiber AHA154X.SYS
+REM Adaptec AHA-154x/BusLogic (ISA SCSI)          /NOIRQ = polling mode
+@treiber IDE.SYS
+REM IDE/ATAPI, MFM/RLL/ESDI. /DMA sets up bus master DMA itself (PIIX4:
+REM UDMA 2), /NODMA turns DMA off, /NOIRQ = polling mode
+@treiber NCR5380.SYS
+REM Trantor T130B (NCR 53C400). /P:350|340|250|240 port, /PIO without block
+@treiber NCR8XX.SYS
+REM PCI SCSI NCR/LSI 53C8xx. /NOIRQ = polling mode, /ID:n own ID
+@treiber AIC7XXX.SYS
+REM Adaptec AHA-2940/2940U(W)/2944UW (PCI). /ID:n own ID, /NOWIDE,
+REM /NOIRQ, /NODISC (devices do not disconnect from the bus)
+@treiber AHCI.SYS
+REM SATA disks and CDs on an AHCI controller (VMs, ICH6+). /NOIRQ
+@treiber VIOBLK.SYS
+REM VirtIO disks (QEMU/Proxmox), enabled by SETUP
+@treiber VIOSCSI.SYS
+REM VirtIO SCSI disks and CDs (Proxmox default), enabled by SETUP.
+REM /NOIRQ = polling mode
+@treiber VIOSER.SYS
+REM virtio-serial for the guest agent (Proxmox: Options, enable QEMU Guest
+REM Agent), needs RUN=QEMUGA.EXE above
+@treiber VIOBAL.SYS
+REM virtio-balloon: Proxmox takes memory back and sees the usage,
+REM needs RUN=QEMUGA.EXE (asks the driver every second)
+@treiber VIORNG.SYS
+REM virtio-rng: random numbers of the host for TLS/SSH (Proxmox: VirtIO RNG)
+@treiber USBD.SYS
+REM USB core: detects devices (also behind hubs), before all USB drivers
+@treiber EHCI.SYS
+REM USB 2.0 (480 Mbit/s), before UHCI.SYS/OHCI.SYS; hands slow devices over
+REM to these. /NOIRQ = polling mode
+@treiber UHCI.SYS
+REM USB host UHCI (Intel PIIX3/PIIX4, VIA), needs USBD.SYS first. /NOIRQ
+REM = polling mode. The USB keyboard of the BIOS then only works with USBHID
+@treiber OHCI.SYS
+REM USB host OHCI (SiS, ALi, OPTi, NEC, Apple), needs USBD.SYS first.
+REM /NOIRQ = polling mode
+@treiber USBSTOR.SYS
+REM USB sticks and disks (FAT, exFAT with EXFAT.IFS), after the host driver
+@treiber USBHID.SYS
+REM USB keyboard and USB mouse (boot protocol), after the host driver
+@treiber USBSER.SYS
+REM USB serial adapters (FTDI) as COM5 and up, after the host driver
+@treiber MGA.SYS
+REM Matrox Millennium/Mystique/II: 2D engine and pointer of the GUI,
+REM mode 1152x864. /R:75 = refresh rate in Hz (50-160)
+@treiber W32.SYS
+REM Tseng ET4000/W32(i/p): 2D engine and pointer of the GUI
+@treiber CIRRUS.SYS
+REM Cirrus GD5426-5480: 2D engine and pointer of the GUI
+@treiber S3VIRGE.SYS
+REM S3 Trio3D/2X and ViRGE: 2D engine and pointer of the GUI
+@treiber EMU387.SYS
+REM x87 emulator for computers without a 387 (floating point in programs,
+REM Win16 and DOS boxes). /NB not in DOS boxes, /F even with a 387 (testing)
+@treiber MOUSE.SYS
+REM Mouse: searches PS/2, serial, bus. /PS2 /COM1 /COM2 /BUS selects one
+@treiber SB16.SYS
+REM Sound Blaster 1.0-AWE64, OPL, MPU. /A:220 /I:5 /D:1 /H:5 /M:330
+REM set by hand, /NOFM /NOMPU /NOAWE turn off, /MPU = MIDI to the MPU-401
+REM instead of the AWE synthesizer, /AWETEST test tone of the AWE
+@text
+REM Network: first the card, then TCPIP. SETUP enters the one it finds.
+@treiber RTL8139.SYS
+@treiber PCNET.SYS
+@treiber E1000.SYS
+@treiber VIONET.SYS
+@treiber NE2000.SYS
+REM NE2000 (ISA: /P:300 /I:3 only if needed; also PCI clones)
+@treiber WD8003.SYS
+REM WD8003/WD8013 (SMC): /P:280 /I:3, memory /M:D000
+@treiber 3C503.SYS
+REM 3Com 3C503 (EtherLink II): /P:280 /I:3, /AUI = external transceiver instead of BNC
+@treiber 3C509.SYS
+REM 3C509/3C509B (3Com EtherLink III): detected automatically, /I: only if needed
+@treiber PCNETISA.SYS
+REM PCnet-ISA/ISA+/ISA II/32 (AMD): /P:300 /I:3 /D:5 only if needed
+@treiber E100.SYS
+REM Intel PRO/100 (82557/558/559, 82562 of the ICH): PCI, detected automatically
+@treiber TULIP.SYS
+REM DEC Tulip 21040/21041/21140/21143 (also old Hyper-V): PCI
+@treiber RHINE.SYS
+REM VIA Rhine I/II/III (VT86C100A, VT6102, VT6105): PCI
+@treiber EPIC.SYS
+REM SMC EtherPower II (EPIC/100 83C170/83C175): PCI
+@treiber DP83815.SYS
+REM NatSemi DP83815/DP83816 (Netgear FA311/FA312): PCI
+@treiber TCPIP.SYS
+REM TCP/IP: /IP:a.b.c.d/n /GW:x /DNS:x /HOST:x
+@text
+REM Box modules (like OS/2 VDDs): COM/LPT, sound, EMS, mouse; graphics on
+REM EGA/CGA: DEVICE=VEGA.SYS or VCGA.SYS
+@treiber VCOM.SYS
+@treiber VSB.SYS
+@treiber VEMS.SYS
+@treiber VMOUSE.SYS
+@treiber VNE2000.SYS
+REM NE2000 network card in every DOS box (MS Network Client, packet
+REM driver, IPX): own MAC per box, frames go through the card of the kernel
+REM (load after the card driver). /P:300 port, /I:3 IRQ (2-7), /N:0 card
+@treiber VNETBIOS.SYS
+REM NetBIOS (INT 5Ch) in every DOS box, over TCP/IP (NBT, ports 137-139,
+REM service NETBIOS.EXE) - without the MS Network Client
+
+@abschnitt IFS
+@treiber ISO9660.IFS
+REM CD-ROM: ISO 9660(:1999), Joliet, Rock Ridge (read-only)
+@treiber HPFS.IFS
+REM HPFS partitions (type 07h, like OS/2), read and write:
+@text
+REM ext2/ext3 (Linux) read and write, ext4 read-only; /RO read-only,
+REM /UID:n /GID:n owner of new files (default 0); this module used to be
+REM called EXT2.IFS (the old name still works). exFAT read-only
+REM (writing exFAT: EXFAT_RW):
+@treiber EXT.IFS
+@treiber EXFAT.IFS

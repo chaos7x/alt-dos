@@ -262,6 +262,7 @@ void main(void)
     } else {
         cp("DOS\\CHKDSK.EXE", 0, 0);  /* Pruefung beim Start braucht es */
         cp("DOS\\CONFIG.TXT", 0, 0);  /* Treiberbloecke fuer SETUP /HW  */
+        cp("DOS\\CONFIGEN.TXT", 0, 0);
     }
 
     if (ex) {                           /* ext2/3: UEXT, exFAT: UEXFAT   */

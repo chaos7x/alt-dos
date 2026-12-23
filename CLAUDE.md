@@ -934,7 +934,7 @@ ELF und Subsystem-Formate seit 17.12.2026 ebenda. Offen bzw. vorgemerkt:
   Byte 28) erledigt (12.12.2026); offen Stufe 4; Idee 7.0: FAT als Modul aus dem
   Kernel, Abschnitt in `docs/HPFS-NTFS.md`);
   mehrsprachige Programme (`SET LANG=EN`, ab 6.7, `docs/MEHRSPRACHIG.md`:
-  Stufe 1–6 erledigt 23.12.2026, GUI.EXE über `gui_*.po`, Kernel über `kernel_*.po`, Treiber/IFS über `drv_*.po`; neue deutsche Texte in `nls/en/*.po`
+  Stufe 1–7 erledigt 23.12.2026, GUI.EXE über `gui_*.po`, Kernel über `kernel_*.po`, Treiber/IFS über `drv_*.po`, CONFIG.SYS-Erklärungen in `nls/en/config.sys` und `nls/en/treiber.def`; neue deutsche Texte in `nls/en/*.po`
   nachtragen, Übersetzung nie länger als das Original),
   Leitlinien und Ideen in `docs/LEITLINIEN.md`.
 - **7.0**: 32-Bit-Kernel, UEFI, Win32, `klock` ganz weg

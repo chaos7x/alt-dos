@@ -1258,6 +1258,20 @@ static void ask_lang(const char *a)
     }
 }
 
+/* \DOS\CONFIG.TXT auf Laufwerk d nach path; laeuft Setup auf Englisch und
+   gibt es die englische Fassung (tools/mkhw.py), dann diese */
+static const char *cfg_txt(unsigned d)
+{
+    static char l[8];
+    if (!FAPI_FAILED(DosGetEnv("LANG", l, sizeof(l))) && same(l, "EN")) {
+        mk(path, d, "DOS\\CONFIGEN.TXT");
+        if (exists(path))
+            return path;
+    }
+    mk(path, d, "DOS\\CONFIG.TXT");
+    return path;
+}
+
 /* CONFIG.SYS von from nach to2: Treiberteile neu aus CONFIG.TXT (txt).
    user: from ist eine schon benutzte Datei - aktive Treiberzeilen dort
    gelten als eigene (Schalter bleiben, beim Aktualisieren bleiben sie
@@ -1272,8 +1286,7 @@ static int gen_cfg(const char *from, const char *to2, unsigned txt, int user)
     int r = 0;
     struct hwe *x;
     if (nhw) {
-        mk(path, txt, "DOS\\CONFIG.TXT");
-        h = DosOpen(path);
+        h = DosOpen(cfg_txt(txt));
         if (!FAPI_FAILED(h)) {
             tn = DosRead(h, tb, sizeof(tb) - 1);
             DosClose(h);
@@ -1380,7 +1393,9 @@ static int write_config(int again)
 {
     static char bak[FAPI_PATHLEN];
     mk(to, dst, "CONFIG.SYS");
-    mk(cs2, src, "CONFIG.SYS");
+    mk(cs2, src, "DOS\\SYSTEM\\CONFIGEN.SYS");    /* englische Erklaerungen */
+    if (!same(lang, "EN") || !exists(cs2))
+        mk(cs2, src, "CONFIG.SYS");
     if (!update)
         return again ? gen_cfg(to, to, dst, 1) : gen_cfg(cs2, to, src, 0);
     if (!again) {

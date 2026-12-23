@@ -212,7 +212,7 @@ msgid "dann aus. Mit ESC überspringen Sie die ISA-Suche."
 msgstr "this driver. Press ESC to skip the ISA search."
 
 msgid "@ bis @ENDE@ schreibt SETUP /HW neu, alle: \\DOS\\CONFIG.TXT\r\n"
-msgstr "@ to @ENDE@: rewritten by SETUP /HW, all: \\DOS\\CONFIG.TXT\r\n"
+msgstr "@ to @ENDE@:  written by SETUP /HW, all: \\DOS\\CONFIGEN.TXT\r\n"
 
 msgid "REM @TREIBER "
 msgstr "REM @TREIBER "
@@ -293,7 +293,7 @@ msgid "EINGABE=Neu starten  F3=Zur Eingabeaufforderung"
 msgstr "ENTER=Restart  F3=To the command prompt"
 
 msgid "\\DOS\\CONFIG.TXT fehlt oder ist zu groß - die CONFIG.SYS bleibt"
-msgstr "\\DOS\\CONFIG.TXT is missing or too large - CONFIG.SYS remains"
+msgstr "\\DOS\\CONFIGEN.TXT is missing or too big - CONFIG.SYS remains"
 
 msgid "unverändert."
 msgstr "unchanged."
@@ -387,7 +387,7 @@ msgid "CONFIG.SYS bekommt nur die Treiber, die ein Gerät gefunden haben"
 msgstr "CONFIG.SYS gets only the drivers that found a device"
 
 msgid "(alle mit Erklärung in \\DOS\\CONFIG.TXT). Erkannt:"
-msgstr "(all explained in \\DOS\\CONFIG.TXT). Detected:"
+msgstr "(all explained in \\DOS\\CONFIGEN.TXT). Detected:"
 
 msgid "Beim letzten Lauf hing"
 msgstr "Last run hung with:"

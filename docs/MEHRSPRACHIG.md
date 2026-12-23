@@ -89,7 +89,7 @@ auch im Codesegment Texte stehen dürfen.
 | 4 | GUI.EXE (NE-Format: Dialoge, MessageBox-Knöpfe, Systemmenü, Klang- und MCI-Meldungen) | 23.12.2026, QEMU |
 | 5 | Kernel (Startmeldungen, Titel- und Statuszeile, Absturzmeldungen) | 23.12.2026, QEMU |
 | 6 | Treiber und IFS-Module | 23.12.2026, QEMU und 86Box |
-| – | Erklärungen (REM) in CONFIG.SYS und CONFIG.TXT | offen |
+| 7 | Erklärungen (REM) in CONFIG.SYS und CONFIG.TXT | 23.12.2026, QEMU |
 
 Die Prüfprogramme in `\DEMO` bleiben deutsch. Gebundene Programme zeigen
 unter MS-DOS und in der DOS-Box weiter die deutschen Texte: dort lädt
@@ -176,9 +176,29 @@ greifen dort nicht. Stattdessen:
   „nicht gefunden“); 86Box 386DX/40 mit 4 MB englisch gestartet (AHA-154xC),
   dazu CIRRUS.SYS und NE2000.SYS. Meldungen für Fehler im Betrieb und
   die übrigen Karten nicht angesehen.
-- Offen: die REM-Erklärungen in CONFIG.SYS und CONFIG.TXT. Das sind keine
-  Programmtexte, sondern Dateien zum Bearbeiten: SETUP müsste je Sprache
-  eine eigene Fassung mitbringen.
+
+## CONFIG.SYS und CONFIG.TXT (Stufe 7)
+
+- `nls/en/config.sys` ist die englische Vorlage der CONFIG.SYS,
+  `nls/en/treiber.def` enthält nur die Erklärungen zu
+  `tools/treiber.def`. `tools/mkhw.py` baut daraus `CONFIGEN.SYS`
+  (`\DOS\SYSTEM`) und `CONFIGEN.TXT` (`\DOS`), beide auf Diskette 1
+  (zusammen 16 KB). Weichen die wirksamen Zeilen der Vorlagen voneinander
+  ab, bricht der Bau ab; eine fehlende Erklärung meldet er nur, sie
+  bleibt deutsch.
+- Neue Zeile in der CONFIG.SYS oder neuer Treiber: beide Dateien unter
+  `nls/en/` mit nachziehen.
+- SETUP nimmt auf Englisch `CONFIGEN.SYS` als Vorlage und die
+  Treiberteile aus `CONFIGEN.TXT` (auch `SETUP /HW`). Beim Aktualisieren
+  einer deutschen Installation auf Englisch werden nur die Treiberteile
+  englisch, der Rest der eigenen Datei bleibt; CONFIG.NEW ist ganz
+  englisch. Die Festplattenabbilder behalten die deutsche CONFIG.SYS.
+- `COUNTRY=049` und die deutsche Tastatur gelten auch für eine englische
+  Installation; Land und Tastatur stellt man wie bisher selbst ein.
+- Geprüft in QEMU: Installation von den sechs Disketten deutsch und
+  englisch samt Start von der Platte, CHKDSK und Vergleich aller Dateien,
+  Aktualisieren englisch über englisch und englisch über deutsch,
+  `SETUP /HW`, Setup-CD englisch.
 
 ## Setup-Disketten
 
