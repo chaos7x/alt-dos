@@ -67,6 +67,8 @@ extern volatile unsigned long ticks;    /* start.asm, 100 Hz             */
 unsigned char mou_nbtn;                 /* 0 = keine Maus                */
 int mx, my;                             /* Mickeys                       */
 static unsigned char mbtn;              /* Tasten jetzt                  */
+static unsigned mou_acc;                /* 0 = 1:1, s. MOU_ACCEL (fapi_abi.h) */
+static int mou_scale(int d);
 static unsigned char p_drawn;           /* Zeiger steht im Bildspeicher  */
 static unsigned p_idx;                  /* ... an dieser Zelle           */
 static unsigned short p_saved, p_inv;   /* Zelle vorher / mit Zeiger     */
@@ -1104,6 +1106,10 @@ void __far vio_mou_event(unsigned buttons, int dx, int dy)
     struct session *p;
     struct mouev *e;
 
+    if (gm && mou_acc) {                    /* Systemsteuerung, Maus    */
+        dx = mou_scale(dx);
+        dy = mou_scale(dy);
+    }
     mx += dx;
     my += dy;
     if (mx < 0) mx = 0;
@@ -1221,6 +1227,25 @@ int __far vio_mou_read(int s, unsigned char *e)
     ses[s].mq_n--;
     irq_restore(f);
     return 1;
+}
+
+/* FAPI_MOUSHOWPTR ab BX = 2 (6.7): Beschleunigung der Zeigerbewegung in
+   der Grafik (MOU_ACCEL), Sitzung vorn? (MOU_ISFG) */
+unsigned __far vio_mou_ctl(int s, unsigned fn, unsigned v)
+{
+    if (fn == MOU_ACCEL)
+        mou_acc = v;
+    return s >= 0 && s == fg;
+}
+static int mou_scale(int d)
+{
+    int a = d < 0 ? -d : d;
+    if (a > (int)(mou_acc & 127)) {
+        d += d;
+        if ((mou_acc & 0x8000) && a > (int)((mou_acc >> 7) & 127))
+            d += d;
+    }
+    return d;
 }
 
 void __far vio_mou_show(int s, int on)

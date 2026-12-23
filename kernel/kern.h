@@ -241,6 +241,7 @@ void __far vio_mou_event(unsigned buttons, int dx, int dy);  /* aus dem Interrup
 unsigned __far vio_mou_open(int s, int t);            /* -> Tasten, 0 = keine  */
 int __far vio_mou_read(int s, unsigned char *e);     /* 1 = Ereignis (10 Byte) */
 void __far vio_mou_show(int s, int on);
+unsigned __far vio_mou_ctl(int s, unsigned fn, unsigned v);
 int __far vio_paste(int take);                       /* Konsolenmaus: einfuegen */
 unsigned long __far vio_buf_lin(int s);               /* VioGetBuf: Pufferbasis */
 void __far vio_showbuf(int s, unsigned a, unsigned b);
