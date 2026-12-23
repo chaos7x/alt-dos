@@ -1229,6 +1229,12 @@ SystemParametersInfo, `[ports]` für OpenComm), blinkende Schreibmarke,
 `gui/` und `apps/` wie main, native.txt eigene Nummern. Nicht nötig:
 `sa_phys` (3a1d7424, Direktzeichnen nach Alt+Esc) – 5.x hat kein
 Paging, die Basis ist physisch. Win16-Testreihe wie vorher.
+(150) Seriell-DDI 1.0 (main 8969ecee, 23.12.2026): `include/comddi.h`
+(`DH_COMREG` 49), `kernel/comreg.c` (286-Code), Weichen in kernel.c
+(`dev_name`, `dev_open`, `com_io`, `FAPI_COMCTL`, `devhlp_dispatch`),
+MODE, CTTY, `gui/u16x.c` `NCOMM` 9, `DRV_VERSION` 0101h. `USBSER.SYS`
+(386-Code) nur zusammen mit der USB-DDI; dort auch die schnellen Plätze
+(`NFAST`) und das Rounding-Bit der Daueraufträge in OHCI.SYS mitnehmen.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
