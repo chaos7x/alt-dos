@@ -7229,7 +7229,7 @@ static void fast_row(BYTE r3, short useS, short yy, short x0, short x1, short sx
             }
             sr = (const BYTE FAR *)rbs + (sx & 7);
         }
-        if (sr && (r3 == 0xCC || r3 == 0x88 || r3 == 0x66 || r3 == 0xEE)) {
+        if (sr && (r3 == 0xCC || r3 == 0x88 || r3 == 0x66 || r3 == 0xEE || r3 == 0x22)) {
             WORD FAR *w = (WORD FAR *)d;    /* die haeufigen am Stueck   */
             const WORD FAR *q = (const WORD FAR *)sr;
             if (r3 == 0xCC) {
@@ -7241,6 +7241,8 @@ static void fast_row(BYTE r3, short useS, short yy, short x0, short x1, short sx
                 for (; i; i--) *w++ &= *q++;
             else if (r3 == 0x66)
                 for (; i; i--) *w++ ^= *q++;
+            else if (r3 == 0x22)            /* DSna: Bild ausstanzen     */
+                for (; i; i--) *w++ &= ~*q++;
             else
                 for (; i; i--) *w++ |= *q++;
             if (n & 1) {
@@ -7522,6 +7524,35 @@ static PIX sm_conv(short rx, short ry, BYTE smono, BYTE dmono, PIX sbk,
     return v;
 }
 
+/* Zeile einer Bitmap mit 8, 16 oder 32 Bit je Punkt in ein Schwarzweissbild:
+   Punkte in der Farbe key -> 1, alle anderen -> 0 */
+static void mono_row(short yy, short x0, short x1, short sx, short sy, PIX key)
+{
+    BYTE FAR *d = TBR(0, yy) + (x0 >> 3);
+    const BYTE FAR *q = srow8(sy);
+    BYTE m, v, w = (BYTE)(fsnp >> 3);   /* Byte je Punkt */
+    short n = x1 - x0;
+    q += (WORD)sx * w;
+    m = (BYTE)(0x80 >> (x0 & 7));
+    while (n > 0) {
+        BYTE a = 0;                     /* Bits dieses Zielbytes         */
+        v = 0;
+        for (; m && n > 0; m >>= 1, n--) {
+            a |= m;
+            if (w == 1) {
+                if (*q == (BYTE)key) v |= m;
+            } else if (w == 2) {
+                if (*(const WORD FAR *)q == (WORD)key) v |= m;
+            } else if (*(const DWORD FAR *)q == (DWORD)key)
+                v |= m;
+            q += w;
+        }
+        *d = (BYTE)((*d & ~a) | v);
+        d++;
+        m = 0x80;
+    }
+}
+
 static BOOL blt(HDC hd, short x, short y, short w, short h,
                 HDC hs, short sx, short sy, short sw, short sh, DWORD rop)
 {
@@ -7693,6 +7724,24 @@ static BOOL blt_i(HDC hd, short x, short y, short w, short h,
             for (yy = c.top; yy < c.bottom; yy++)
                 fast_row(r3, useS, yy, c.left, c.right, SX + (c.left - X), SY + (yy - Y),
                          P, dtx, dbk);
+            gdi_dirty(c.left, c.top, c.right, c.bottom);
+        }
+        return 1;
+    }
+    /* Farbbild -> Schwarzweissbild mit SRCCOPY (Maske, Hintergrundfarbe
+       des Quell-DC -> 1): zeilenweise statt Punkt fuer Punkt - Word 6
+       rechnet so beim Start die Maske seines Startbilds aus (B24) */
+    if (r3 == 0xCC && useS && dmono && !pdith && !fsscr && !tscr &&
+        fsnp >= 8 && SW == W && SH == H && !mx && !my &&
+        SX >= 0 && SY >= 0 && SX + W <= fsw && SY + H <= fsh) {
+        for (k = 0; k < d->c.n; k++) {
+            RECT c = d->c.r[k], q;
+            q.left = X; q.top = Y; q.right = X + W; q.bottom = Y + H;
+            rect_and(&c, &q);
+            if (c.left >= c.right || c.top >= c.bottom)
+                continue;
+            for (yy = c.top; yy < c.bottom; yy++)
+                mono_row(yy, c.left, c.right, SX + (c.left - X), SY + (yy - Y), sbk);
             gdi_dirty(c.left, c.top, c.right, c.bottom);
         }
         return 1;

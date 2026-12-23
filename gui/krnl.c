@@ -1809,7 +1809,8 @@ static void ioctl_blk(struct iregs FAR *r)
     WORD drv = (r->bx & 0xFF) ? (r->bx & 0xFF) - 1 : DosQCurDisk();
     BYTE FAR *p, sh;
     DWORD n;
-    if (NK_FAILED(DosQFSInfo(drv, &fi)) || fi.bsize != 512) {
+    if (NK_FAILED(DosQFSInfo((r->ax & 0xFF) == 0x08 ? drv | QFS_NOPROBE : drv, &fi)) ||
+        fi.bsize != 512) {
         err(r, (r->ax & 0xFF) == 0x08 ? 1 : 15);
         return;
     }
