@@ -1095,7 +1095,10 @@ static int code_drop(void)
                 continue;
             busy = 0;
             for (k = 0; k < NTASK; k++)
-                if (code_sharer(k, t) && (k == current || CSE(k)[3] == 0 ||
+                /* noch nie gelaufen (TSS steht in Ring 3): fehlt der Code
+                   beim ersten Taskwechsel, endet das in QEMU mit #TS im
+                   Kernel - wie bei SS in seg_out */
+                if (code_sharer(k, t) && (k == current || CSE(k)[3] == 0 || (tss[k].cs & 3) ||
                                           (LDT(k, 0)->access & 1)))
                     busy = 1;
             if (busy) {                 /* zweite Chance: A-Bits weg     */

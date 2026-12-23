@@ -1652,7 +1652,7 @@ unsigned __far ne_segctl(int t, unsigned op, unsigned a, unsigned b, unsigned ds
         if ((d->access & 0x98) != 0x90)
             return FAPI_ERROR;          /* nur Daten                       */
         oldn = PAGES((unsigned long)d->limit + 1);
-        newn = b ? PAGES(b) : 16;
+        newn = b ? PAGES(b) : (unsigned)(0x10000UL / MEM_PAGE);   /* 0 = 64 KB */
         if (newn != oldn) {
             bkl_hold++;
             u = kf_mem_get(newn);
